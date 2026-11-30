@@ -10,23 +10,29 @@ use Throwable;
  * Pra-cek struktur berkas OLE/CFB (`.xls`) sebelum reader vendor dibuka (CR-189; README Presensi BB-2).
  *
  * Latar belakang: `IOFactory::createReaderForFile` → `Xls::canRead` → `Shared\OLERead::read()` (PhpSpreadsheet 5.10) memercayai
- * field header CFB tanpa membandingkannya dengan ukuran berkas: jumlah blok BBD (0x2C), blok root (0x30), blok SBD (0x3C),
- * blok ekstensi MSAT (0x44) dan jumlahnya (0x48), entri MSAT, serta blok awal aliran di direktori. Indeks sektor dipakai
- * sebagai `getInt4d($rantai, $indeks * 4)`, dan fungsi itu MENGGANJAL string dengan nol sampai posisi yang diminta, jadi
- * satu indeks 0x00FFFFFF–0x7FFFFFFF di berkas ±150 KB meminta alokasi 64 MB–8 GB (fatal memori, 500; bukan 422), sebelum
- * pra-cek `.xls` BB-8 sempat berjalan.
+ * field header CFB tanpa membandingkannya dengan ukuran berkas. `getInt4d()` (OLERead.php:~300) MENGGANJAL string dengan nol
+ * sampai posisi yang diminta, jadi satu indeks 0x00FFFFFF–0x7FFFFFFF di berkas ±150 KB meminta alokasi 64 MB–8 GB (fatal
+ * memori, 500; bukan 422), sebelum pra-cek `.xls` BB-8 sempat berjalan. Rantai blok kecil juga dijalani vendor dengan
+ * `catchLoop()` (`in_array`, OLERead.php:161-167) sehingga rantai panjang menjadi kuadratik (fatal waktu).
  *
- * Kelas ini MENIRU jalur baca `OLERead::read()` + `getStream()` untuk aliran yang dipakai reader Xls (Workbook, Root
- * Entry, SummaryInformation, DocumentSummaryInformation) dan memeriksa setiap indeks sebelum dipakai: indeks sektor harus
- * di dalam berkas (jumlah sektor = (ukuran − 512) / 512 dibulatkan ke atas) atau penanda akhir rantai (−2); setiap rantai
- * dijalani dengan himpunan kunjungan (sehingga panjangnya ≤ jumlah sektor dan putaran ditolak); sektor yang
- * disambung vendor menjadi tabel rantai (BBD, SBD) dan direktori harus utuh di dalam berkas, supaya penyambungan vendor
- * tidak bergeser. Semua alokasi vendor jadi terikat oleh ukuran berkas (≤ batas unggah).
+ * Peta cek → baris vendor (OLERead.php):
+ * - header 0x2C/0x30/0x3C/0x44/0x48 (:88-100) → `periksa()`: jumlah BBD dan ekstensi di dalam [1, jumlah sektor];
+ * - MSAT header dan blok ekstensi (:105-128) → `bacaMsat()`: blok ekstensi dicek hanya bila vendor memakainya;
+ * - penyambungan tabel BBD (:131-139) → `bacaMsat()` (sektor BBD di dalam berkas; hanya sektor TERAKHIR boleh terpotong);
+ * - rantai SBD (:141-151) → `jalaniBesar()` + `sektorRantaiSah()`;
+ * - aliran direktori `readData()` (:155-156, :231-243) → `jalaniBesar()` untuk root, lalu `bacaDirektori()` (:249-);
+ * - `getStream()` aliran kecil (:172-197) → `periksaAliran()`: rantai Root Entry + rantai blok kecil dibatasi
+ *   ceil(ukuran/64) blok; aliran besar (:198-222) → rantai besar.
  *
- * TIDAK mengubah nilai hasil baca: berkas yang lolos dibaca vendor persis seperti sebelumnya. Yang ditolak hanya berkas
- * yang pasti gagal atau meledak di vendor (indeks di luar berkas, rantai melingkar atau putus, bagian terpotong). Ragu →
- * tolak. Berkas yang tanda tangan 8 byte pertamanya BUKAN CFB tidak diperiksa di sini (dilewatkan ke reader seperti
- * sebelumnya; reader lain tidak membaca struktur OLE).
+ * Aturan umum: indeks sektor harus di dalam berkas (jumlah sektor = ceil((ukuran − 512) / 512)) atau penanda akhir rantai
+ * (−2); setiap rantai dijalani dengan himpunan kunjungan (putaran ditolak, panjang ≤ jumlah sektor). Berkas dibaca SEKALI
+ * ke memori (≤ batas unggah) dan semua int4 diambil dari string itu.
+ *
+ * TIDAK mengubah nilai hasil baca: berkas yang lolos dibaca vendor persis seperti sebelumnya. Kebijakannya "ragu → tolak":
+ * struktur cacat yang tidak bisa dipastikan terikat ditolak, termasuk beberapa berkas cacat yang di vendor kebetulan tidak
+ * meledak (kategori penolakan baru; lihat README Presensi BB-2, bagian trade-off). Berkas yang tanda tangan 8 byte
+ * pertamanya BUKAN CFB tidak diperiksa di sini (dilewatkan ke reader seperti sebelumnya; reader lain tidak membaca struktur
+ * OLE).
  */
 final class PemeriksaOle
 {
@@ -38,8 +44,7 @@ final class PemeriksaOle
     private const AMBANG_KECIL = 0x1000; // OLERead::SMALL_BLOCK_THRESHOLD
     private const BLOK_ENTRI   = 0x80; // OLERead::PROPERTY_STORAGE_BLOCK_SIZE
 
-    /** @var resource|null */
-    private $berkas;
+    private string $data   = '';
     private int $ukuran    = 0;
     private int $sektor    = 0;
     private int $jumlahBbd = 0;
@@ -62,40 +67,28 @@ final class PemeriksaOle
             return $pemeriksa->periksa($path);
         } catch (Throwable) {
             return false;
-        } finally {
-            $pemeriksa->tutup();
         }
-    }
-
-    private function tutup(): void
-    {
-        if (is_resource($this->berkas)) {
-            fclose($this->berkas);
-        }
-
-        $this->berkas = null;
     }
 
     private function periksa(string $path): bool
     {
-        $berkas = @fopen($path, 'rb');
+        $data = @file_get_contents($path);
 
-        if ($berkas === false) {
+        if ($data === false) {
             return true; // tak terbuka: biarkan jalur lama menolaknya dengan pesan yang sama
         }
 
-        $this->berkas = $berkas;
-
-        if (fread($berkas, 8) !== self::TANDA) {
+        if (strncmp($data, self::TANDA, 8) !== 0) {
             return true;
         }
 
-        $ukuran = filesize($path);
+        $ukuran = strlen($data);
 
-        if ($ukuran === false || $ukuran < self::SEKTOR) {
+        if ($ukuran < self::SEKTOR) {
             return false;
         }
 
+        $this->data   = $data;
         $this->ukuran = $ukuran;
         $this->sektor = intdiv($ukuran - self::SEKTOR + self::SEKTOR - 1, self::SEKTOR);
 
@@ -121,7 +114,7 @@ final class PemeriksaOle
         if ($sbd !== self::AKHIR) {
             $rantai = $this->jalaniBesar($sbd);
 
-            if ($rantai === null || ! $this->semuaUtuh($rantai)) {
+            if ($rantai === null || ! $this->sektorRantaiSah($rantai)) {
                 return false;
             }
 
@@ -130,7 +123,7 @@ final class PemeriksaOle
 
         $dir = $this->jalaniBesar($akar);
 
-        if ($dir === null || $dir === [] || ! $this->semuaUtuh($dir)) {
+        if ($dir === null || $dir === [] || ! $this->sektorRantaiSah($dir)) {
             return false;
         }
 
@@ -196,7 +189,7 @@ final class PemeriksaOle
 
         // Hanya $jumlahBbd entri pertama yang dipakai vendor untuk menyusun tabel rantai besar.
         for ($i = 0; $i < $this->jumlahBbd; $i++) {
-            if (! isset($entri[$i]) || $entri[$i] < 0 || $entri[$i] >= $this->sektor || ! $this->utuh($entri[$i])) {
+            if (! isset($entri[$i]) || $entri[$i] < 0 || $entri[$i] >= $this->sektor || ! $this->sektorSah($entri[$i], $i === $this->jumlahBbd - 1)) {
                 return false;
             }
 
@@ -244,9 +237,12 @@ final class PemeriksaOle
     }
 
     /**
+     * Rantai blok kecil dibatasi `$maks` blok: aliran kecil < 4096 byte hanya butuh ceil(ukuran / 64) ≤ 64 blok, sedangkan
+     * vendor menjalaninya tanpa batas dengan `catchLoop()` kuadratik (OLERead.php:161-167, :188-195).
+     *
      * @return list<int>|null urutan blok kecil dari `$mulai`; indeks harus di dalam tabel SBD yang tersusun
      */
-    private function jalaniKecil(int $mulai): ?array
+    private function jalaniKecil(int $mulai, int $maks): ?array
     {
         $batas  = count($this->sbd) * self::ENTRI_SEKTOR;
         $lihat  = [];
@@ -254,7 +250,7 @@ final class PemeriksaOle
         $blok   = $mulai;
 
         while ($blok !== self::AKHIR) {
-            if ($blok < 0 || $blok >= $batas || isset($lihat[$blok])) {
+            if ($blok < 0 || $blok >= $batas || isset($lihat[$blok]) || count($urutan) >= $maks) {
                 return null;
             }
 
@@ -285,10 +281,16 @@ final class PemeriksaOle
 
         foreach ($dir as $sektor) {
             for ($i = 0; $i < self::SEKTOR / self::BLOK_ENTRI; $i++) {
-                $d = $this->baca(($sektor + 1) * self::SEKTOR + $i * self::BLOK_ENTRI, self::BLOK_ENTRI);
+                $pos = ($sektor + 1) * self::SEKTOR + $i * self::BLOK_ENTRI;
+
+                if ($pos >= $this->ukuran) {
+                    break 2; // data direktori berakhir di ujung berkas (sektor terakhir terpotong), seperti vendor
+                }
+
+                $d = $this->baca($pos, self::BLOK_ENTRI);
 
                 if ($d === null) {
-                    return null;
+                    return null; // entri terpotong di tengah: bentuknya tidak bisa dipastikan
                 }
 
                 $namaUkuran = ord($d[0x40]) | (ord($d[0x41]) << 8);
@@ -328,7 +330,7 @@ final class PemeriksaOle
         foreach ($aliran['aliran'] as [$awal, $ukuran]) {
             if ($ukuran < self::AMBANG_KECIL) {
                 // Aliran kecil memuat aliran Root Entry (rantai besar dari blok awal Root Entry) lebih dulu.
-                if ($aliran['akar'] === null || $this->jalaniBesar($aliran['akar'][0]) === null || $this->jalaniKecil($awal) === null) {
+                if ($aliran['akar'] === null || $this->jalaniBesar($aliran['akar'][0]) === null || $this->jalaniKecil($awal, intdiv(max($ukuran, 0) + 63, 64)) === null) {
                     return false;
                 }
 
@@ -343,17 +345,31 @@ final class PemeriksaOle
         return true;
     }
 
-    /** Sektor `$indeks` seluruhnya di dalam berkas. */
-    private function utuh(int $indeks): bool
+    /**
+     * Sektor `$indeks` sah: seluruhnya di dalam berkas, atau (hanya bila `$terakhir`, yaitu sektor terakhir yang disambung
+     * vendor) terpotong di ujung berkas asal awalnya di dalam berkas. Writer tertentu memotong entri FREESECT di ujung;
+     * entri yang benar-benar dirujuk di luar berkas tetap ditolak lewat `int4()`.
+     */
+    private function sektorSah(int $indeks, bool $terakhir): bool
     {
-        return ($indeks + 2) * self::SEKTOR <= $this->ukuran;
+        if ($indeks < 0) {
+            return false;
+        }
+
+        if (($indeks + 2) * self::SEKTOR <= $this->ukuran) {
+            return true;
+        }
+
+        return $terakhir && ($indeks + 1) * self::SEKTOR < $this->ukuran;
     }
 
-    /** @param list<int> $sektor */
-    private function semuaUtuh(array $sektor): bool
+    /** @param list<int> $sektor urutan rantai; hanya elemen terakhir yang boleh terpotong */
+    private function sektorRantaiSah(array $sektor): bool
     {
-        foreach ($sektor as $s) {
-            if (! $this->utuh($s)) {
+        $akhir = count($sektor) - 1;
+
+        foreach ($sektor as $i => $s) {
+            if (! $this->sektorSah($s, $i === $akhir)) {
                 return false;
             }
         }
@@ -363,13 +379,11 @@ final class PemeriksaOle
 
     private function baca(int $pos, int $panjang): ?string
     {
-        if ($pos < 0 || $pos + $panjang > $this->ukuran || ! is_resource($this->berkas) || fseek($this->berkas, $pos) !== 0) {
+        if ($pos < 0 || $pos + $panjang > $this->ukuran) {
             return null;
         }
 
-        $data = fread($this->berkas, $panjang);
-
-        return $data !== false && strlen($data) === $panjang ? $data : null;
+        return substr($this->data, $pos, $panjang);
     }
 
     /** Bilangan bulat 32 bit bertanda little-endian di `$pos` (seperti `OLERead::getInt4d`); null di luar berkas. */

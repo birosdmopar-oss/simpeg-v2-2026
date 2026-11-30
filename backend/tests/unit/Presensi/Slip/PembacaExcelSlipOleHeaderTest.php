@@ -24,7 +24,8 @@ use RuntimeException;
  * SummaryInformation) dengan field header/direktori/rantai diubah satu per satu, lalu dibaca di proses PHP tersendiri
  * (`tests/_support/Presensi/anak_baca_slip.php`) pada `memory_limit` 512M (syarat deploy) dan 256M dan `max_execution_time`
  * 30, supaya galat fatal dan kemacetan terlihat sebagai kegagalan test. Yang harus: 422 `PESAN_TIDAK_TERBACA` (pesan yang
- * sudah ada), cepat, puncak memori kecil.
+ * sudah ada), cepat, puncak memori kecil. Berkas sah (termasuk yang sektor BBD terakhirnya terpotong di ujung berkas)
+ * tetap diterima dengan nilai identik reader vendor langsung.
  *
  * @internal
  */
@@ -54,8 +55,9 @@ final class PembacaExcelSlipOleHeaderTest extends CIUnitTestCase
 
     /**
      * Setiap mutasi header/direktori/rantai menghasilkan berkas yang ditolak 422 dengan pesan baku, cepat, dan tanpa
-     * lonjakan memori. Sebelum CR-189 mayoritas fatal memori (hasil ukur ada di laporan CR); sisanya (rantai melingkar,
-     * berkas terpotong) sudah 422 lewat pengecualian vendor dan di sini sebagai pagar regresi.
+     * lonjakan memori. Sebelum CR-189 sebagian besar fatal memori atau waktu, sebagian lain sudah 422 lewat pengecualian
+     * vendor (di sini sebagai pagar regresi), dan beberapa berkas cacat dibaca vendor tanpa meledak tetapi kini ditolak
+     * (kategori penolakan baru, lihat README Presensi BB-2). Hasil ukur per mutasi ada di laporan CR.
      */
     #[DataProvider('mutasi')]
     public function testHeaderPalsuDitolakCepatDiProsesAnak(string $nama): void
@@ -81,7 +83,7 @@ final class PembacaExcelSlipOleHeaderTest extends CIUnitTestCase
      */
     public static function mutasi(): iterable
     {
-        yield 'jumlah BBD 0x2C = 200 (> jumlah sektor)' => ['bbd_200'];
+        yield 'jumlah BBD 0x2C = 200 (> 109 tanpa blok ekstensi; vendor membaca nol)' => ['bbd_200'];
         yield 'jumlah BBD 0x2C = 0x7FFFFFFF' => ['bbd_maks'];
         yield 'jumlah BBD 0x2C = 0' => ['bbd_nol'];
         yield 'jumlah BBD negatif' => ['bbd_negatif'];
@@ -106,6 +108,9 @@ final class PembacaExcelSlipOleHeaderTest extends CIUnitTestCase
         yield 'blok awal Workbook = 0x3FFFFFFF' => ['workbook_besar'];
         yield 'blok awal aliran kecil (SummaryInformation) di luar tabel SBD' => ['kecil_luar'];
         yield 'blok awal aliran kecil = 0x3FFFFFFF' => ['kecil_besar'];
+        yield 'blok awal Root Entry (wadah aliran kecil) = 0x3FFFFFFF' => ['akar_besar'];
+        yield 'blok awal DocumentSummaryInformation = 0x3FFFFFFF' => ['dokumen_besar'];
+        yield 'rantai blok kecil 128.000 slot untuk aliran 100 byte (vendor kuadratik)' => ['rantai_mini_panjang'];
         yield 'berkas terpotong tepat sesudah header' => ['potong_header'];
         yield 'berkas terpotong di tengah' => ['potong_tengah'];
         yield 'hanya tanda tangan CFB 8 byte' => ['tanda_saja'];
@@ -155,6 +160,28 @@ final class PembacaExcelSlipOleHeaderTest extends CIUnitTestCase
     }
 
     /**
+     * Pagar kesetiaan ke vendor: sektor BBD terakhir yang terpotong di ujung berkas (hanya entri FREESECT yang hilang)
+     * dibaca vendor dengan nilai identik, jadi tetap diterima.
+     */
+    public function testSektorBbdTerakhirTerpotongTetapDiterima(): void
+    {
+        $sah = $this->xlsSah();
+        $this->assertSame(strlen($sah), (self::terakhirBbd($sah) + 2) * 512, 'writer menaruh sektor BBD terakhir di ujung berkas');
+
+        $asli = $this->temp('.xls');
+        file_put_contents($asli, $sah);
+        $potong = $this->temp('.xls');
+        file_put_contents($potong, substr($sah, 0, -8));
+
+        $this->assertTrue(PemeriksaOle::lolos($potong));
+        $this->assertEquals((new PembacaExcelSlip(10000))->baca($asli)->nilai, (new PembacaExcelSlip(10000))->baca($potong)->nilai);
+
+        foreach (self::BATAS_MEMORI as $batas) {
+            $this->assertSame('DITERIMA', $this->bacaDiProsesAnak($potong, $batas)['status']);
+        }
+    }
+
+    /**
      * Pagar: berkas yang bukan CFB tidak disentuh pra-cek (lolos), jadi `.xlsx`, teks, dan berkas kosong berjalan seperti
      * sebelumnya (tolak/terima oleh jalur lama). Berkas CFB yang terpotong sebelum 512 byte ditolak.
      */
@@ -185,12 +212,14 @@ final class PembacaExcelSlipOleHeaderTest extends CIUnitTestCase
 
     /**
      * Berkas CFB palsu lewat `PembacaExcelSlip::baca` langsung (tanpa proses anak): pesan baku, kejadian dicatat tanpa
-     * rincian isi. Satu kasus cukup; sebaran kasus ada di test proses anak.
+     * rincian isi. Satu kasus cukup; sebaran kasus ada di test proses anak. Memakai `bbd_200` (main menerimanya dengan
+     * alokasi kecil, branch menolaknya), bukan `repro` (8 GB di main) yang bila menjadi pagar regresi mematikan seluruh
+     * PHPUnit; kasus 8 GB cukup di proses anak.
      */
     public function testBacaMenolakDenganPesanBaku(): void
     {
         $path = $this->temp('.xls');
-        file_put_contents($path, $this->rakit('repro'));
+        file_put_contents($path, $this->rakit('bbd_200'));
 
         try {
             (new PembacaExcelSlip(10000))->baca($path);
@@ -289,6 +318,15 @@ final class PembacaExcelSlipOleHeaderTest extends CIUnitTestCase
             case 'kecil_besar':
                 return self::isi($b, self::posisiEntri($b, "\x05SummaryInformation") + 0x74, self::LUAR_BESAR);
 
+            case 'akar_besar':
+                return self::isi($b, self::posisiEntri($b, 'Root Entry') + 0x74, self::LUAR_BESAR);
+
+            case 'dokumen_besar':
+                return self::isi($b, self::posisiEntri($b, "\x05DocumentSummaryInformation") + 0x74, self::LUAR_BESAR);
+
+            case 'rantai_mini_panjang':
+                return self::rakitMini(1000);
+
             case 'potong_header':
                 return substr($b, 0, 512);
 
@@ -328,6 +366,74 @@ final class PembacaExcelSlipOleHeaderTest extends CIUnitTestCase
         @unlink($path);
 
         return $isi;
+    }
+
+    /** Sektor BBD terakhir menurut header (entri MSAT ke `jumlahBbd - 1`). */
+    private static function terakhirBbd(string $data): int
+    {
+        return self::int($data, 0x4C + (self::int($data, 0x2C) - 1) * 4);
+    }
+
+    /**
+     * CFB sintetis: SBD berantai `$k` sektor dan aliran Workbook "kecil" (100 byte) yang rantai blok kecilnya menjalani
+     * SEMUA slot SBD (sah menurut batas indeks dan tanpa putaran, padahal aliran 100 byte hanya butuh 2 blok). Vendor
+     * menjalaninya dengan `catchLoop()` `in_array` kuadratik (K=1000 ≈ 18 detik).
+     */
+    private static function rakitMini(int $k): string
+    {
+        $b = 1;
+
+        while ($b * 128 < $b + 2 + $k) {
+            $b++;
+        }
+
+        $sektor = array_fill(0, $b + 1 + $k, str_repeat("\xFF", 512));
+        $fat    = array_fill(0, $b * 128, -1);
+
+        for ($i = 0; $i < $b; $i++) {
+            $fat[$i] = -3;
+        }
+
+        $fat[$b] = -2;
+
+        for ($i = 0; $i < $k; $i++) {
+            $fat[$b + 1 + $i] = $i === $k - 1 ? -2 : $b + 2 + $i;
+        }
+
+        for ($i = 0; $i < $b; $i++) {
+            $sektor[$i] = pack('V128', ...array_map(static fn (int $v): int => $v & 0xFFFFFFFF, array_slice($fat, $i * 128, 128)));
+        }
+
+        $slot = $k * 128;
+
+        for ($i = 0; $i < $k; $i++) {
+            $isi = [];
+
+            for ($j = 0; $j < 128; $j++) {
+                $g     = $i * 128 + $j;
+                $isi[] = ($g === $slot - 1 ? -2 : $g + 1) & 0xFFFFFFFF;
+            }
+
+            $sektor[$b + 1 + $i] = pack('V128', ...$isi);
+        }
+
+        $entri = static function (string $nama, int $tipe, int $awal, int $ukuran): string {
+            $n = $nama === '' ? '' : mb_convert_encoding($nama, 'UTF-16LE', 'UTF-8') . "\0\0";
+            $e = str_pad($n, 0x40, "\0") . pack('v', strlen($n)) . chr($tipe) . chr(1) . pack('V3', 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF);
+
+            return str_pad($e, 0x74, "\0") . pack('V3', $awal & 0xFFFFFFFF, $ukuran, 0);
+        };
+
+        $sektor[$b] = $entri('Root Entry', 5, -2, 0) . $entri('Workbook', 2, 0, 100) . $entri('', 0, -1, 0) . $entri('', 0, -1, 0);
+
+        $header = "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1" . str_repeat("\0", 16) . pack('v4', 0x3E, 3, 0xFFFE, 9) . pack('v', 6) . str_repeat("\0", 6)
+            . pack('V9', 0, $b, $b, 0, 0x1000, $b + 1, $k, 0xFFFFFFFE, 0);
+
+        for ($i = 0; $i < 109; $i++) {
+            $header .= pack('V', $i < $b ? $i : 0xFFFFFFFF);
+        }
+
+        return $header . implode('', $sektor);
     }
 
     /** Bilangan bulat 32 bit bertanda little-endian. */
