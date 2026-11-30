@@ -82,14 +82,22 @@ const TONES_V5 = {
 
   <div
     v-else
-    class="flex items-start gap-3 rounded-v5-md border border-[rgb(15_23_41/0.06)] py-3 pl-4 pr-3 text-[13px] leading-5"
+    class="flex items-start gap-3 rounded-v5-md border border-[rgb(15_23_41/0.06)] py-3 pl-4 pr-3"
     :class="TONES[tone].box"
     :role="tone === 'warning' || tone === 'danger' ? 'alert' : 'status'"
   >
     <component :is="TONES[tone].icon" class="h-5 w-5 shrink-0" :class="TONES_V5[tone].icon" aria-hidden="true" />
     <div class="min-w-0 flex-1">
       <p v-if="title" class="text-[14px] font-medium leading-[22px]" :class="TONES_V5[tone].title">{{ title }}</p>
-      <div :class="title ? 'mt-0.5 text-v5-text' : ''"><slot /></div>
+      <div
+        :class="
+          title
+            ? 'mt-0.5 text-[13px] leading-5 tracking-[-0.05px] text-v5-text'
+            : 'text-[14px] font-medium leading-[22px] tracking-[-0.1px]'
+        "
+      >
+        <slot />
+      </div>
     </div>
     <button
       v-if="dismissible"

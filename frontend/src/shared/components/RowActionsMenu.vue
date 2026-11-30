@@ -91,7 +91,7 @@ onBeforeUnmount(() => {
           :disabled="disabled || visible.length === 0"
           :aria-label="label"
           :data-testid="testid"
-          class="grid h-8 w-8 place-items-center rounded-full text-v5-text-secondary transition hover:bg-slate-100 hover:text-brand-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2 disabled:opacity-40 aria-expanded:bg-brand-secondary aria-expanded:text-brand-primary"
+          class="inline-grid h-8 w-8 place-items-center rounded-full text-v5-text-secondary transition hover:bg-slate-100 hover:text-brand-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2 disabled:opacity-40 aria-expanded:bg-brand-secondary aria-expanded:text-brand-primary"
         >
           <MoreVertical class="h-4 w-4" aria-hidden="true" />
         </button>

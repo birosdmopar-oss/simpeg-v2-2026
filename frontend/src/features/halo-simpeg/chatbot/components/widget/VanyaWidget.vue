@@ -322,7 +322,7 @@ const kelasChip =
           <span id="vanya-sisa" class="sr-only">Sisa {{ sisa }} karakter</span>
           <button
             type="submit"
-            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-primary text-white hover:bg-brand-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary disabled:opacity-50"
+            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-primary text-white hover:bg-brand-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2 disabled:opacity-50"
             aria-label="Kirim"
             data-testid="vanya-kirim"
             :disabled="state.mengetik || ketikan.trim() === ''"

@@ -8,7 +8,7 @@
  * Tanpa `tone`, nada dipetakan dari `danger` lama (true → destructive, false → confirmation) sehingga ±40 pemakai tidak
  * berubah perilakunya. `loading` tetap menonaktifkan kedua tombol dan menampilkan "Memproses..." (+ spinner).
  */
-import { CircleHelp, TriangleAlert, Trash2 } from 'lucide-vue-next'
+import { CircleAlert, CircleHelp, TriangleAlert, Trash2 } from 'lucide-vue-next'
 import {
   AlertDialogAction,
   AlertDialogCancel,
@@ -66,10 +66,16 @@ const GAYA: Record<ConfirmTone, { ikon: typeof Trash2 | null; lingkaran: string;
   },
 }
 
-const gaya = computed(() => GAYA[nada.value])
+/**
+ * R1 P1: `danger` lama tanpa `tone` (mis. Nonaktifkan akun, Tolak pengajuan) tetap bernuansa merah tetapi ikonnya
+ * peringatan netral; ikon tempat sampah hanya untuk `tone="destructive"` yang diisi eksplisit (aksi hapus).
+ */
+const gaya = computed(() =>
+  nada.value === 'destructive' && props.tone !== 'destructive' ? { ...GAYA.destructive, ikon: CircleAlert } : GAYA[nada.value],
+)
 
 const TOMBOL =
-  'inline-flex h-[38px] min-w-0 flex-1 items-center justify-center gap-2 rounded-full px-5 text-[14px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60'
+  'inline-flex h-[38px] w-full min-w-0 shrink-0 items-center justify-center gap-2 rounded-full px-5 sm:w-auto sm:flex-1 text-[14px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60'
 </script>
 
 <template>

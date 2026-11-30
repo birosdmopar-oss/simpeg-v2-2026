@@ -30,7 +30,8 @@ const id = useId()
 const attrs = useAttrs()
 /** Kelas & gaya ke wadah; sisanya (data-*, aria-*, name, dst.) ke input. */
 const wadah = computed(() => ({ class: attrs.class, style: attrs.style }))
-const keInput = computed(() => Object.fromEntries(Object.entries(attrs).filter(([k]) => k !== 'class' && k !== 'style')))
+/** `id` diabaikan: id internal dipakai `label for` (R1 P6). */
+const keInput = computed(() => Object.fromEntries(Object.entries(attrs).filter(([k]) => k !== 'class' && k !== 'style' && k !== 'id')))
 </script>
 
 <template>

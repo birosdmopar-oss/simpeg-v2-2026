@@ -359,3 +359,48 @@ describe('UiSearchInput meneruskan atribut ke <input>', () => {
     expect(input.classes()).toEqual(expect.arrayContaining(['h-[38px]', 'rounded-v5-md']))
   })
 })
+
+describe('R1 (review CR-195)', () => {
+  it('B1: pemicu ⋮ memakai inline-grid (ikut text-right sel Aksi), bukan grid blok', async () => {
+    const { default: RowActionsMenu } = await import('@/shared/components/RowActionsMenu.vue')
+    const w = mount(RowActionsMenu, { props: { actions: [{ key: 'edit', label: 'Edit' }], label: 'Aksi untuk Contoh', testid: 'x-actions-1' } })
+    const pemicu = w.get('[data-testid="x-actions-1"]')
+    expect(pemicu.classes()).toContain('inline-grid')
+    expect(pemicu.classes()).not.toContain('grid')
+  })
+
+  it('B2: tombol ConfirmDialog lebar penuh + tinggi 38 di layar sempit, flex-1 hanya mulai sm', async () => {
+    mount(ConfirmDialog, { props: { open: true, title: 'Hapus?', danger: true }, attachTo: document.body })
+    await flushPromises()
+    for (const b of document.querySelectorAll('[role="alertdialog"] button')) {
+      expect(b.className).toContain('w-full')
+      expect(b.className).toContain('h-[38px]')
+      expect(b.className).toContain('sm:flex-1')
+      expect(b.className.split(/\s+/)).not.toContain('flex-1')
+    }
+  })
+
+  it.each([
+    [{ danger: true }, 'lucide-circle-alert'],
+    [{ tone: 'destructive' }, 'lucide-trash2'],
+    [{ tone: 'warning' }, 'lucide-triangle-alert'],
+    [{}, 'lucide-circle-question'],
+  ] as const)('P1: ikon %o → %s (tempat sampah hanya tone destructive eksplisit)', async (props, ikon) => {
+    mount(ConfirmDialog, { props: { open: true, title: 'Konfirmasi', ...props }, attachTo: document.body })
+    await flushPromises()
+    const svg = document.querySelector('[data-ui="confirm-icon"] svg')!
+    expect(svg.getAttribute('class')).toContain(ikon)
+  })
+
+  it('P4: UiTableSkeleton membawa teks sr-only label di dalam region status', () => {
+    const w = mount(UiTableSkeleton, { props: { label: 'Memuat akun' } })
+    expect(w.get('.sr-only').text()).toBe('Memuat akun')
+  })
+
+  it('P6: id dari pemanggil tidak menimpa id internal UiSearchInput (label for tetap tersambung)', () => {
+    const w = mount(UiSearchInput, { attrs: { id: 'luar', 'data-testid': 'cari' } })
+    const input = w.get('input')
+    expect(input.attributes('id')).not.toBe('luar')
+    expect(w.get('label').attributes('for')).toBe(input.attributes('id'))
+  })
+})

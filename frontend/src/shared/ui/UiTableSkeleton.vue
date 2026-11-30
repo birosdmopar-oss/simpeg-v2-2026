@@ -13,6 +13,7 @@ const LEBAR = ['70%', '45%', '85%', '55%', '35%', '65%'] as const
 
 <template>
   <div role="status" aria-busy="true" :aria-label="label" class="w-full" data-ui="table-skeleton">
+    <span class="sr-only">{{ label }}</span>
     <div
       v-for="r in rows"
       :key="r"
