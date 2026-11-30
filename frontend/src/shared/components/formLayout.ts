@@ -11,7 +11,7 @@ export const FORM_GRID_CLASS = 'grid grid-cols-1 items-start gap-x-5 gap-y-4 md:
 export const FORM_WIDE_CLASS = 'md:col-span-2'
 
 /** Banner error di atas form (pesan 4xx/5xx backend), dua kolom penuh. */
-export const FORM_ALERT_CLASS = `${FORM_WIDE_CLASS} rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-body2 text-[#a52b2c]`
+export const FORM_ALERT_CLASS = `${FORM_WIDE_CLASS} rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-body2 text-danger-strong`
 
 /** Baris tombol Batal/Simpan di kanan bawah, dua kolom penuh. */
 export const FORM_ACTIONS_CLASS = `${FORM_WIDE_CLASS} flex justify-end gap-2 pt-2`

@@ -31,7 +31,8 @@
   }
 
   body {
-    @apply bg-slate-50 font-sans text-body1 text-slate-700;
+    /* CR-194 R1: warna teks dasar = V5 color/text/primary (#1D1D1F, token v5.text). */
+    @apply bg-slate-50 font-sans text-body1 text-v5-text;
   }
 
   /* Prinsip desain 1.2 "Aksesibilitas dan Inklusivitas" (WCAG 2.1 AA): fokus keyboard harus selalu terlihat. */

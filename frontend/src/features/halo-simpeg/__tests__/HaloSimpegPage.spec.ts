@@ -1220,7 +1220,7 @@ describe('CR-142 T-B3: kolom Aksi selalu terlihat (sticky kanan)', () => {
     svc.tiket.detail.mockResolvedValue({ ...DETAIL, id, belum_dibaca: false })
     const { w } = await pasang({ idTiket: id })
     const td = w.get(`[data-testid="halo-tiket-row-${id}"] td[data-kolom="aksi"]`)
-    expect(td.classes()).toContain('bg-[#E8F1FF]')
+    expect(td.classes()).toContain('bg-brand-secondary') // CR-194: primary-subtle (dulu bg-[#E8F1FF])
     expect(td.classes()).not.toContain('bg-white')
   })
 })

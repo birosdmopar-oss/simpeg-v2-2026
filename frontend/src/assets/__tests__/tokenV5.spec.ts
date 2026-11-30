@@ -39,7 +39,49 @@ function kontras(a: string, b: string): number {
   return (t! + 0.05) / (g! + 0.05)
 }
 
+/** Warna `fg` dengan opasitas `alpha` di atas `bg` (utilitas Tailwind `/NN`), sebagai heks. */
+function campur(fg: string, alpha: number, bg = '#FFFFFF'): string {
+  const ch = (h: string, i: number): number => Number.parseInt(h.slice(i, i + 2), 16)
+  return `#${[1, 3, 5].map((i) => Math.round(ch(fg, i) * alpha + ch(bg, i) * (1 - alpha)).toString(16).padStart(2, '0')).join('')}`
+}
+
 describe('token V5 global (CR-194)', () => {
+  it('R1: warna semantik = nilai V5 (DEFAULT / soft = subtle / strong)', async () => {
+    const w = (await tema()).colors
+    expect(w.success).toEqual({ DEFAULT: '#22A06B', soft: '#E6F7EF', strong: '#11774A' })
+    expect(w.warning).toEqual({ DEFAULT: '#F59E0B', soft: '#FEF4E2', strong: '#8A5208' })
+    expect(w.danger).toEqual({ DEFAULT: '#D70015', soft: '#FDECEE', strong: '#A50011' })
+    expect(w.info).toEqual({ DEFAULT: '#1593C9', soft: '#E6F4FB', strong: '#0B6690' })
+    const v5 = w.v5!
+    expect(v5.text).toMatchObject({ DEFAULT: '#1D1D1F', secondary: '#48484D', muted: '#636369' })
+  })
+
+  it.each([
+    ['badge/notice success: strong di atas soft', '#11774A', '#E6F7EF'],
+    ['badge/notice warning: strong di atas soft', '#8A5208', '#FEF4E2'],
+    ['badge/notice danger: strong di atas soft', '#A50011', '#FDECEE'],
+    ['badge/notice info: strong di atas soft', '#0B6690', '#E6F4FB'],
+    ['tombol solid error: putih di atas danger', '#FFFFFF', '#D70015'],
+    ['tombol solid error hover/pressed: putih di atas danger-strong', '#FFFFFF', '#A50011'],
+    ['tombol solid success: putih di atas success-strong', '#FFFFFF', '#11774A'],
+    ['tombol solid success hover: putih di atas success-strong/90', '#FFFFFF', campur('#11774A', 0.9)],
+    ['tombol solid warning: putih di atas warning-strong', '#FFFFFF', '#8A5208'],
+    ['tombol solid warning hover: putih di atas warning-strong/90', '#FFFFFF', campur('#8A5208', 0.9)],
+    ['tombol solid info: putih di atas info-strong', '#FFFFFF', '#0B6690'],
+    ['tombol solid info hover: putih di atas info-strong/90', '#FFFFFF', campur('#0B6690', 0.9)],
+    ['tombol outline/ghost error: danger di atas putih', '#D70015', '#FFFFFF'],
+    ['tombol soft error: danger di atas danger-soft', '#D70015', '#FDECEE'],
+    ['pagination halaman berikutnya: navy di atas tertiary/10', '#2D3F9A', campur('#4560E6', 0.1)],
+    ['pagination halaman berikutnya hover: navy di atas tertiary/15', '#2D3F9A', campur('#4560E6', 0.15)],
+    ['teks dasar body #1D1D1F di atas slate-50', '#1D1D1F', '#F8FAFC'],
+  ])('R1 kontras %s >= 4,5:1', (_n, a, b) => {
+    expect(kontras(a, b)).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('R1: cincin logo sidebar (elemen non-teks) biru aktif di atas panel putih >= 3:1', () => {
+    expect(kontras('#4560E6', '#FFFFFF')).toBeGreaterThanOrEqual(3)
+  })
+
   it('brand.* memakai nilai V5: primary navy (+hover/pressed), tertiary biru aktif, secondary primary-subtle, link, accent', async () => {
     const brand = (await tema()).colors.brand!
     expect(nilai(brand.primary)).toBe('#2D3F9A')

@@ -39,7 +39,7 @@ describe('UiButton', () => {
   it.each([
     ['solid', 'error', 'bg-danger'],
     ['outline', 'success', 'border-success'],
-    ['ghost', 'warning', 'text-warning'],
+    ['ghost', 'warning', 'text-warning-strong'], // CR-194 R1: teks warning V5 di atas putih memakai tingkat strong
     ['soft', 'secondary', 'bg-slate-100'],
   ] as const)('appearance %s + variant %s → kelas %s', (appearance, variant, cls) => {
     expect(mount(UiButton, { props: { appearance, variant } }).classes()).toContain(cls)
@@ -206,7 +206,8 @@ describe('UiPagination', () => {
     const buttons = w.findAll('nav button').filter((b) => /^\d+$/.test(b.text()))
     const active = buttons.find((b) => b.attributes('aria-current') === 'page')
     expect(active?.text()).toBe('3')
-    expect(buttons.find((b) => b.text() === '4')?.classes()).toContain('bg-brand-tertiary/15')
+    // CR-194 R1: tint lebih tipis + teks navy agar kontras >= 4,5:1 (dulu bg-brand-tertiary/15 + teks biru).
+    expect(buttons.find((b) => b.text() === '4')?.classes()).toEqual(expect.arrayContaining(['bg-brand-tertiary/10', 'text-brand-primary']))
   })
 
   it('tombol sebelumnya/berikutnya nonaktif di tepi; klik mengirim halaman', async () => {
@@ -292,7 +293,7 @@ describe('UiTabs', () => {
     w.unmount()
   })
 
-  it('varian pill: tab aktif kuning #FFC043; underline: garis biru', () => {
+  it('varian pill: tab aktif latar primary-subtle #EEF1FE (CR-194; dulu kuning); underline: garis biru', () => {
     expect(mount(UiTabs, { props: { modelValue: 'a', items, variant: 'pill' } }).findAll('[role="tab"]')[0].classes()).toContain('bg-brand-secondary')
     expect(mount(UiTabs, { props: { modelValue: 'a', items } }).findAll('[role="tab"]')[0].classes()).toContain('border-brand-tertiary')
   })
@@ -368,7 +369,8 @@ describe('UiAvatar — tidak tertimpa latar di belakangnya (CR-060)', () => {
 
     expect(w.classes()).toEqual(expect.arrayContaining(['relative', 'z-10']))
     // Latar transparan (mis. bg-brand-tertiary/10) membuat pita navy di belakangnya tembus; harus warna penuh.
-    expect(inisial.classes().some((c) => /^bg-\[#[0-9A-Fa-f]{6}\]$/.test(c))).toBe(true)
+    // CR-194 R1: latar opak memakai token primary-subtle (dulu heks bg-[#E8F1FF]).
+    expect(inisial.classes()).toContain('bg-brand-secondary')
     expect(inisial.classes().some((c) => /\/\d+$/.test(c) && c.startsWith('bg-'))).toBe(false)
   })
 })

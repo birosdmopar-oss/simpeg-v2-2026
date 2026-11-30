@@ -24,12 +24,13 @@ export default {
           link: '#3D58D8', // V5 brand/link — teks tautan
           accent: { DEFAULT: '#B85A00', hover: '#9E4D00' }, // V5 brand/accent — CTA "Tambah …"
         },
-        // 3.2.2 Warna Semantik. `soft` = versi latar (tint) untuk badge/ikon, bukan bagian dokumen
-        // tapi diturunkan dari warna yang sama agar kontras teks tetap >= WCAG AA.
-        success: { DEFAULT: '#28C76F', soft: '#E6F8EF' },
-        warning: { DEFAULT: '#FF9F43', soft: '#FFF2E4' },
-        danger: { DEFAULT: '#EA5455', soft: '#FDEBEB' },
-        info: { DEFAULT: '#00BAD1', soft: '#E0F7FA' },
+        // 3.2.2 Warna Semantik — nilai V5 (CR-194 R1, spesifikasi §2 color/status/*): DEFAULT = warna status (ikon,
+        // titik, border, latar tombol), `soft` = tint latar (V5 *-subtle), `strong` = teks di atas tint/putih (>= 4,5:1).
+        // Dulu: success #28C76F/#E6F8EF, warning #FF9F43/#FFF2E4, danger #EA5455/#FDEBEB, info #00BAD1/#E0F7FA.
+        success: { DEFAULT: '#22A06B', soft: '#E6F7EF', strong: '#11774A' },
+        warning: { DEFAULT: '#F59E0B', soft: '#FEF4E2', strong: '#8A5208' },
+        danger: { DEFAULT: '#D70015', soft: '#FDECEE', strong: '#A50011' },
+        info: { DEFAULT: '#1593C9', soft: '#E6F4FB', strong: '#0B6690' },
         muted: { DEFAULT: '#82868B', soft: '#F1F2F3' },
         // Status presensi harian (laporan Presensi 5C): DEFAULT = warna teks, soft = latar chip/baris, titik = penanda legenda.
         // Pasangan DEFAULT/soft >= 4,5:1 (diuji di features/presensi/__tests__/statusPresensi.spec.ts).

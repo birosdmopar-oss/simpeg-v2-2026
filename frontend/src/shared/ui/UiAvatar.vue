@@ -76,7 +76,7 @@ const showImage = computed(() => Boolean(props.src) && !failed.value)
     />
     <span
       v-else
-      class="inline-flex items-center justify-center bg-[#E8F1FF] font-semibold text-brand-tertiary ring-2 ring-white"
+      class="inline-flex items-center justify-center bg-brand-secondary font-semibold text-brand-tertiary ring-2 ring-white"
       :class="[SIZES[size].box, radius]"
       :aria-label="name || undefined"
       role="img"

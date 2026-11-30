@@ -128,7 +128,7 @@ const menuItemBase = 'flex w-full cursor-pointer items-center gap-3 rounded-xl p
       <div class="flex items-center gap-2 px-5 pb-3 pt-5" :class="ciut ? 'justify-center px-3' : 'justify-between'">
         <div class="flex min-w-0 items-center gap-3">
           <span
-            class="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-primary text-h6 font-bold text-white ring-2 ring-brand-secondary"
+            class="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-primary text-h6 font-bold text-white ring-2 ring-brand-tertiary"
             aria-hidden="true"
           >
             S
