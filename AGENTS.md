@@ -4,21 +4,38 @@ File ini dibaca oleh setiap coder dan agen AI (Claude Code lewat `CLAUDE.md`, Co
 mengerjakan repo ini. Aturan di sini **wajib** diikuti; bila ada aturan yang bertentangan dengan permintaan tugas,
 tanyakan dulu ke reviewer CR sebelum menyimpang.
 
-## 1. UI: aksi baris tabel lewat menu titik tiga (⋮)
+## 1. UI: aksi baris tabel lewat menu titik tiga (⋮) atau tombol ikon langsung
 
-Tujuannya supaya semua tabel **sama/seragam**.
+Tujuannya supaya semua tabel **sama/seragam**, tanpa menyembunyikan aksi tunggal/cepat di balik menu (MAKE-098).
 
 **Berlaku untuk:** setiap aksi per baris di halaman tabel / daftar data (Master Data, Manajemen Akun, Hari Libur,
-FAQ admin, dan semua tabel baru di fase berikutnya).
+FAQ admin, notifikasi, dan semua tabel baru di fase berikutnya).
 
 **Tidak berlaku untuk:** menu navigasi, top bar, sidebar, tombol level halaman (mis. "Tambah …"), filter & pencarian,
 paginasi, serta tombol di dalam form atau dialog.
 
-Wajib:
+**Pilih tampilan aksi baris:**
 
-1. Semua aksi baris ada di **satu tombol ⋮** di kolom **Aksi** paling kanan, memakai komponen
-   `frontend/src/shared/components/RowActionsMenu.vue` (tipe `RowAction` di `rowActions.ts`). Jangan membuat tombol
-   ikon aksi, tautan aksi, atau switch status terpisah per baris.
+- **Menu ⋮ (`RowActionsMenu`)** untuk **tabel kelola data** (CRUD, master, konfigurasi): baris yang punya aksi Edit /
+  ubah status / urutan / Pulihkan / Hapus, atau punya ≥ 3 aksi. Butir 1–7 di bawah berlaku penuh.
+- **Tombol ikon langsung (`UiIconButton` di `frontend/src/shared/ui`)** untuk:
+  - **daftar umpan** (notifikasi, kotak masuk, antrean persetujuan);
+  - baris yang hanya punya **satu** aksi (mis. "Lihat detail", "Buka", "Proses");
+  - baris yang punya **dua aksi cepat yang tidak destruktif** (mis. "Lihat laporan" + "Unduh PDF").
+- Ketentuan tombol ikon:
+  - Label kata kerja yang sama dengan butir 3 menjadi `aria-label` "<Aksi> <nama baris>" dan teks `UiTooltip`.
+  - Urutan mengikuti butir 2. Aksi destruktif paling kanan, merah, dan tetap memakai `ConfirmDialog`.
+  - Aksi yang tidak berlaku tidak ditampilkan; aksi yang berlaku tetapi sedang tidak boleh → disabled dengan tooltip
+    alasannya.
+  - Kolom Aksi tetap paling kanan (sticky seperti tabel lain); `testid` `<fitur>-<aksi>-<id>`.
+  - Bila baris semacam itu bisa memiliki ≥ 3 aksi atau aksi Edit/status, kembali ke menu ⋮.
+- **Jangan** mencampur ⋮ dan tombol ikon di kolom Aksi yang sama.
+
+Wajib (pola menu ⋮):
+
+1. Semua aksi baris tabel kelola ada di **satu tombol ⋮** di kolom **Aksi** paling kanan, memakai komponen
+   `frontend/src/shared/components/RowActionsMenu.vue` (tipe `RowAction` di `rowActions.ts`). Jangan membuat tautan aksi
+   atau switch status terpisah per baris, dan jangan memecah aksi tabel kelola menjadi tombol ikon.
 2. Urutan item: **Edit** → ubah status (**Aktifkan** / **Nonaktifkan**) → urutan (**Naikkan urutan** /
    **Turunkan urutan**) → aksi lain (mis. **Pulihkan**) → aksi destruktif (**Hapus**) paling bawah dengan
    `danger: true` (merah, otomatis diberi garis pemisah).
@@ -30,7 +47,8 @@ Wajib:
 5. Kolom **Status** hanya menampilkan badge (Aktif / Tidak Aktif / Dihapus); perubahan status lewat menu ⋮.
 6. Aksi destruktif atau berisiko tetap memakai `ConfirmDialog` sebelum dijalankan.
 7. Tombol ⋮ wajib diberi `label` "Aksi untuk <nama baris>" (jadi aria-label) dan `testid` `<fitur>-actions-<id>`.
-   Test Vitest membuka menu lalu memilih item berdasarkan `data-action`, bukan mengklik tombol ikon.
+   Test Vitest membuka menu lalu memilih item berdasarkan `data-action`. Untuk pola tombol ikon, test mengklik tombol
+   lewat `testid` `<fitur>-<aksi>-<id>` dan memeriksa `aria-label`-nya.
 
 ## 2. Aturan proyek yang sudah berlaku (ringkas)
 
