@@ -8,7 +8,7 @@ Alur `[CR]+[DBV]`:
 2. DB Validator (WS-2) me-review dan memberi approve. Keputusan Q1–Q2 di §3 diputus di PR ini.
 3. Reviewer CR me-merge dengan izin Horii.
 
-**Status:** ⏳ menunggu review DB Validator.
+**Status:** ✅ APPROVE WS-2 (DB Validator) @`f106a241`, 30-11-2026. Merge oleh reviewer CR dengan izin Horii.
 
 **Penulis:** coder ReadOne (izin `[#20-SesiNipDanRatingFaq]` sub #20.2, opsi (a)), 30-11-2026.
 
@@ -58,6 +58,19 @@ Rekonsiliasi laporan: `sumber = ditulis + dilewati + dibuang`.
 
 ## 3. Keputusan untuk DB Validator
 
+**Putusan WS-2 (30-11-2026, @`f106a241`):**
+- **Q1: T14, SETUJU.** Transaksi per tabel, jadi kegagalan `faq_rate` tidak me-rollback tabel lain. Induk `faq_article` (T7),
+  `pegawai` (T2), dan `pengguna` (T8, `id_pengguna` ← `id` legacy sehingga `created_by` tetap bermakna id akun) sudah ada
+  lebih dulu. T7 tidak bisa dipakai karena `pengguna` baru masuk di T8; T9 satu transaksi per tier. Urutan dikunci
+  `UrutanTierTest`.
+- **Q2: (i) gagal dengan jumlah, SETUJU.** Fail-closed dan sejalan dengan DBV-034; pesan hanya memuat jumlah. (ii) ditolak
+  karena membuang rating diam-diam; (iii) ditolak karena yatim baru ketahuan saat FK ditahan dipasang.
+- **Q3: NIP `0`, DIKONFIRMASI.** `Transformasi::rujukan` mengubah `''`/`'0'` menjadi NULL, lalu `AturanTahap2::faqRate`
+  membuang barisnya dengan kode `CR-176 nip kosong dibuang` (tercatat, masuk rekonsiliasi). NIP yang hanya berisi tab,
+  newline, atau U+200B berakhir di kode yang sama.
+
+Usulan coder di bawah dipertahankan sebagai catatan asal putusan.
+
 **Q1. Tier: T14 (diusulkan) atau T9.**
 - **T14 [V2, usulan]:** transaksi per tabel + `--jejak` (`TIER_PER_TABEL = [10, 11, 14]`). Kegagalan `faq_rate` hanya
   me-rollback `faq_rate`, tidak ikut me-rollback `pegawai_hist`/`pegawai_foto`/aturan lokasi di T9. Semua induk sudah
@@ -101,7 +114,27 @@ ikut dibuang sebagai "nip kosong". Tidak ada di data QB-14; dicatat agar DBV men
 
 Unit: `AturanImporTest::testFaqRateMembuangNipKosongSesudahNormalisasi`, `UrutanTierTest::testFaqRateDiTierKontenSesudahInduknya`.
 
-## 6. Yang tidak diubah
+## 6. Catatan runbook gladi (WS-2 INFO-1..5)
+
+- **INFO-1, angka wajib di laporan gladi.** Berdasarkan QB-14 (25-11) yang diharapkan: `sumber 49 = ditulis 49`, dibuang 0,
+  koreksi `nip …` dan `created_by yatim→NULL` 0. Angka yang menyimpang berarti data legacy berubah sejak 25-11 atau ada
+  artikel/akun yang tidak terbawa di T7/T8; periksa itu dulu sebelum lanjut.
+- **INFO-2, bergantung pada hasil T7.** Bila T7 membuang atau melewati artikel yang dirujuk rating, seluruh `faq_rate` gagal
+  (`Rujukan yatim faq_rate.id_faq_article`), sesuai Q2 (i). Menurut QB-14 semua rating menunjuk artikel aktif.
+- **INFO-3, positif palsu `periksaKunciSumber` (fail-closed).** Dua baris pada artikel yang sama dengan NIP kosong dalam
+  bentuk berbeda (NULL, `''`, atau hanya U+200B) dihitung sebagai kunci ganda, sehingga impor gagal padahal keduanya akan
+  dibuang. **Petunjuk:** bila muncul "ganda sesudah normalisasi" pada `faq_rate`, cek dulu baris ber-NIP kosong. Pasangan
+  (`''` dan U+200B) atau (NULL dan `''`) pada artikel yang sama gagal, tidak dibuang, karena `periksaKunciSumber` berjalan
+  sebelum `AturanTahap2::faqRate`. Petakan lewat berkas keputusan atau perbaiki sumbernya.
+- **INFO-4, NBSP (lanjutan INFO-2 DBV-034).** `kode()` tidak membuang NBSP. NIP dengan NBSP di belakang lolos
+  `periksaKunciSumber` sebagai kunci berbeda, lalu di `periksaRujukan` dianggap yatim oleh `array_diff` PHP walau MySQL
+  menemukannya; impor gagal berlabel "yatim" (fail-closed). Bila muncul "yatim" padahal NIP tampak benar, cek
+  `HEX()`/`LENGTH()`.
+- **INFO-5, perilaku mesin yang sudah ada.** Koreksi `nip karakter tak terlihat dibuang` dihitung di `ubahNilai`, juga untuk
+  baris yang kemudian dibuang `faqRate` (mis. NIP hanya U+200B), sehingga angka koreksi bisa lebih besar daripada baris
+  yang ditulis.
+
+## 7. Yang tidak diubah
 
 - Migration (`Migrations/`, `MigrationsDitahan/`), mesin `PengimporLegacy`/`Transformasi`/`DefinisiTabel`.
 - `FaqService`, `FaqRateModel`, FE.
