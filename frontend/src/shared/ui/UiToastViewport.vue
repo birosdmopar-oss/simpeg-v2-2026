@@ -2,12 +2,17 @@
 /**
  * Wadah toast V5 (CR-195; dipasang SEKALI di App.vue oleh CR-196). Halaman memanggil `useToast()`.
  *
- * - Posisi kanan atas DI BAWAH top navbar (`--sticky-top` dari main.css + offset) agar tidak menutupi lonceng dan CTA
- *   kartu; maksimal 3 (lihat useToast).
+ * - Posisi BAWAH-TENGAH viewport (R1 P3): CTA halaman ("Tambah …") dan lonceng ada di kanan atas, tombol paginasi di
+ *   kanan bawah, menu ⋮ terbuka di dekat barisnya — bawah-tengah paling sedikit menutupi. Maksimal 3 (lihat useToast).
+ *   Selama tampil, toast tetap bisa menutupi sebagian tengah baris paling bawah (mis. teks ringkasan paginasi).
+ * - Lapisan (R1 P3): `z-[45]` — di atas navbar (z-20), overlay/drawer seluler (z-30/40), tetapi DI BAWAH menu ⋮,
+ *   dropdown, dan popover radix (z-50) sehingga menu yang terbuka tidak tertutup. Selama ada dialog modal terbuka
+ *   (`[role=dialog|alertdialog][data-state=open]`) wadah naik ke `z-[60]` agar toast tetap terlihat di atas overlay.
  * - Pengumuman: dua live region tersembunyi yang SELALU ada di DOM — success/info di region sopan (`role="status"`,
  *   polite), error/warning di region tegas (`role="alert"`, assertive). Kartu yang terlihat berada DI LUAR live region
  *   (teksnya `aria-hidden`, tombol × berlabel pesan) sehingga × tidak ikut dibacakan (CR-196).
- * - Hitung mundur success/info/warning berhenti selama kartu di-hover/difokus (CR-196). Error tidak hilang sendiri.
+ * - Hitung mundur success/info/warning berhenti selama kartu di-hover ATAU difokus, dan baru berlanjut bila kartu tidak
+ *   di-hover DAN tidak difokus (R1 P2). Error tidak hilang sendiri.
  * - Tutup lewat × (aria-label "Tutup notifikasi: <pesan>") atau Esc saat fokus di kartu; fokus kembali ke elemen yang
  *   difokus sebelum masuk toast, cadangannya `#main-content` (CR-196).
  * - Saat dialog radix modal terbuka: wadah ber-`aria-live="off"` sehingga tidak ikut di-`aria-hidden` (pustaka aria-hidden
@@ -18,7 +23,7 @@
  * (`Notifikasi [ "…" ]`) ke pembaca layar; perilaku lain (batas, durasi, Esc, ×) dipenuhi di sini dan di useToast.
  */
 import { CircleAlert, CircleCheck, Info, TriangleAlert, X } from 'lucide-vue-next'
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import { type ToastItem, type ToastType, useToast } from './useToast'
 
@@ -37,6 +42,40 @@ const penting = computed(() => toast.items.value.filter(tegas))
 /** Urutan tampil: penting (error/warning) di atas, lalu success/info. */
 const terlihat = computed(() => [...penting.value, ...sopan.value])
 
+/** R1 P2: status hover/fokus per kartu — timer hanya lanjut bila keduanya tidak aktif. */
+const dihover = new Set<number>()
+const difokus = new Set<number>()
+
+function masuk(t: ToastItem, jenis: 'hover' | 'fokus'): void {
+  ;(jenis === 'hover' ? dihover : difokus).add(t.id)
+  toast.pause(t.id)
+}
+
+function keluar(t: ToastItem, jenis: 'hover' | 'fokus', event?: FocusEvent): void {
+  if (jenis === 'fokus') {
+    const tujuan = event?.relatedTarget as Node | null
+    if (tujuan && (event?.currentTarget as HTMLElement).contains(tujuan)) return
+    difokus.delete(t.id)
+  } else {
+    dihover.delete(t.id)
+  }
+  if (!dihover.has(t.id) && !difokus.has(t.id)) toast.resume(t.id)
+}
+
+/** R1 P3: naik ke atas overlay hanya selama dialog modal terbuka. */
+const adaDialog = ref(false)
+const PILIH_DIALOG = '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]'
+let pengamat: MutationObserver | null = null
+function periksaDialog(): void {
+  adaDialog.value = document.querySelector(PILIH_DIALOG) !== null
+}
+onMounted(() => {
+  periksaDialog()
+  pengamat = new MutationObserver(periksaDialog)
+  pengamat.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-state'] })
+})
+onBeforeUnmount(() => pengamat?.disconnect())
+
 /** Elemen yang difokus sebelum fokus masuk ke toast — tujuan fokus kembali setelah toast ditutup. */
 let fokusSebelum: HTMLElement | null = null
 
@@ -49,6 +88,8 @@ function tutup(t: ToastItem, event?: Event): void {
   const wadah = (event?.currentTarget as HTMLElement | null)?.closest('[data-ui="toast-viewport"]')
   const fokusDiToast = wadah?.contains(document.activeElement) ?? false
   toast.dismiss(t.id)
+  dihover.delete(t.id)
+  difokus.delete(t.id)
   if (!fokusDiToast) return
   const tujuan = fokusSebelum && document.contains(fokusSebelum) ? fokusSebelum : document.getElementById('main-content')
   tujuan?.focus()
@@ -64,8 +105,9 @@ const TUTUP =
   <section
     aria-label="Notifikasi"
     aria-live="off"
-    class="pointer-events-none fixed right-4 z-[60] flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2"
-    :style="{ top: 'calc(var(--sticky-top, 5rem) + 0.25rem)' }"
+    class="pointer-events-none fixed bottom-4 left-1/2 flex -translate-x-1/2 w-[min(24rem,calc(100vw-2rem))] flex-col gap-2"
+    :class="adaDialog ? 'z-[60]' : 'z-[45]'"
+    :data-lapisan="adaDialog ? 'dialog' : 'halaman'"
     data-ui="toast-viewport"
     @focusin="onFocusIn"
   >
@@ -86,10 +128,10 @@ const TUTUP =
       :data-type="t.type"
       data-ui="toast"
       @pointerdown.stop
-      @mouseenter="toast.pause(t.id)"
-      @mouseleave="toast.resume(t.id)"
-      @focusin="toast.pause(t.id)"
-      @focusout="toast.resume(t.id)"
+      @mouseenter="masuk(t, 'hover')"
+      @mouseleave="keluar(t, 'hover')"
+      @focusin="masuk(t, 'fokus')"
+      @focusout="keluar(t, 'fokus', $event)"
       @keydown.esc.stop="tutup(t, $event)"
     >
       <component :is="NADA[t.type].icon" class="mt-0.5 h-5 w-5 shrink-0" :class="NADA[t.type].ikon" aria-hidden="true" />

@@ -1,6 +1,6 @@
 /**
  * UiBreadcrumb — CR-196 (K12, menggantikan CR-062): link memakai biru tautan V5 `text-brand-link` (#3D58D8) dengan pemisah
- * "/" (pseudo-elemen, tidak ikut teks ruas); ruas terakhir teks biasa berwarna teks V5 dengan aria-current="page".
+ * "/" (pseudo-elemen ber-alt kosong `.breadcrumb-pemisah`, tidak ikut teks ruas dan tidak dibacakan); ruas terakhir teks biasa berwarna teks V5 dengan aria-current="page".
  */
 import { mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -41,7 +41,7 @@ describe('UiBreadcrumb — V5 (K12)', () => {
     const w = await mountCrumb([{ label: 'Beranda', to: '/' }, { label: 'Laporan', to: '/laporan' }, { label: 'Unit Kerja' }])
     const li = w.findAll('li')
     expect(li.map((x) => x.attributes('data-sep'))).toEqual([undefined, '/', '/'])
-    expect(li[1]!.classes()).toContain("before:content-['/']")
+    expect(li[1]!.classes()).toContain('breadcrumb-pemisah')
     expect(li.map((x) => x.text())).toEqual(['Beranda', 'Laporan', 'Unit Kerja'])
   })
 

@@ -2,7 +2,8 @@
 /**
  * Halaman 403 (ADR-024): sudah login tapi role tidak berhak — terpisah dari redirect /login.
  * CR-196 (K9): dibungkus RedesignShell (sidebar + topbar tetap) dan memakai State Message V5 tipe no-permission; rute
- * `/403` dan guard router tidak berubah. Kode "403" tidak ditampilkan (pola State Message), judul & teks tetap.
+ * `/403` dan guard router tidak berubah. Teks ikut main: kode "403" tetap tampil (elemen kecil di atas judul, R1 P4),
+ * judul h1 "Akses ditolak", deskripsi, dan tombol "Kembali ke Beranda".
  */
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
 import { UiButton, UiCard, UiStateMessage } from '@/shared/ui'
@@ -13,6 +14,7 @@ import { UiButton, UiCard, UiStateMessage } from '@/shared/ui'
     <UiCard glass data-testid="forbidden-page">
       <UiStateMessage
         type="no-permission"
+        code="403"
         title="Akses ditolak"
         title-tag="h1"
         description="Role akun Anda tidak memiliki hak akses ke halaman ini."

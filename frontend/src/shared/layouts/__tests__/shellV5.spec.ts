@@ -3,7 +3,11 @@
  * global dipasang sekali (K4) + perilaku toast tambahan (jeda saat hover/fokus, fokus kembali, × di luar live region,
  * klik × tidak dianggap klik di luar dialog), logo tanpa cincin (U-a), latar ambient & navbar tanpa pita.
  */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
@@ -16,16 +20,20 @@ vi.mock('@/features/auth/services/auth.service', () => ({
   authService: { me: vi.fn(), login: vi.fn(), logout: vi.fn().mockResolvedValue(undefined), changePassword: vi.fn() },
 }))
 
+import { authService } from '@/features/auth/services/auth.service'
 import { Role } from '@/features/auth/types'
 import App from '@/App.vue'
 import ForbiddenView from '@/shared/views/ForbiddenView.vue'
 import { UiToastViewport, useToast } from '@/shared/ui'
+import { ukuranStateToast } from '@/shared/ui/useToast'
 
 import RedesignShell from '../RedesignShell.vue'
 
 import { STUB_HOST_SHELL } from './shellJaringan'
 import { resetShellGlobal } from './shellReset'
 import { createShellRouter, loginAs } from './shellTestUtils'
+
+const cssUtama = readFileSync(resolve(__dirname, '../../../assets/main.css'), 'utf-8')
 
 enableAutoUnmount(afterEach)
 
@@ -57,6 +65,15 @@ describe('Shell V5 — breadcrumb bawaan (K12)', () => {
     expect(nav.findAll('li').map((li) => li.text())).toEqual(['Beranda', 'Hari Libur'])
     expect(nav.get('a').attributes('href')).toBe('/')
     expect(nav.get('[aria-current="page"]').text()).toBe('Hari Libur')
+  })
+
+  it('pemisah "/" memakai teks alternatif kosong (tidak dibacakan), dengan cadangan untuk peramban lama (R1 P1)', async () => {
+    const { wrapper } = await pasangShell('/uji-judul')
+    const li = wrapper.get('[data-testid="shell-breadcrumb"]').findAll('li')
+    expect(li[0]!.classes()).not.toContain('breadcrumb-pemisah')
+    expect(li[1]!.classes()).toContain('breadcrumb-pemisah')
+    const aturan = cssUtama.slice(cssUtama.indexOf('.breadcrumb-pemisah::before'))
+    expect(aturan.slice(0, aturan.indexOf('}'))).toMatch(/content: '\/';\s*content: '\/' \/ '';/)
   })
 
   it('halaman yang mengirim breadcrumbs tetap memakai isinya', async () => {
@@ -104,6 +121,16 @@ describe('403 di dalam shell (K9)', () => {
     expect(rute?.name).toBe('forbidden')
     expect(rute?.meta.title).toBe('Akses ditolak')
   })
+
+  it('tamu yang membuka /403 diarahkan ke /login?redirect=/403 (guard tidak berubah)', async () => {
+    setActivePinia(createPinia())
+    vi.mocked(authService.me).mockRejectedValue({ status: 401, message: 'x', errors: null, isNetworkError: false, original: new Error('x') })
+    const { default: router } = await import('@/router')
+    await router.replace('/login')
+    await router.push('/403')
+    expect(router.currentRoute.value.name).toBe('login')
+    expect(router.currentRoute.value.query).toEqual({ redirect: '/403' })
+  })
 })
 
 describe('Toast global (K4) + perilaku tambahan', () => {
@@ -143,6 +170,80 @@ describe('Toast global (K4) + perilaku tambahan', () => {
     vi.advanceTimersByTime(2500)
     await nextTick()
     expect(w.findAll('[data-ui="toast"]')).toHaveLength(0)
+  })
+
+  it('R1 P2: hover → fokus → mouse keluar: tetap berhenti selama fokus di toast; lanjut setelah fokus keluar', async () => {
+    const luar = document.createElement('button')
+    document.body.appendChild(luar)
+    const w = mount(UiToastViewport, { attachTo: document.body })
+    useToast().success('Tersimpan.')
+    await nextTick()
+    const kartu = w.get('[data-ui="toast"]')
+    await kartu.trigger('mouseenter')
+    await kartu.trigger('focusin')
+    await kartu.trigger('mouseleave')
+    vi.advanceTimersByTime(20_000)
+    await nextTick()
+    expect(w.findAll('[data-ui="toast"]')).toHaveLength(1)
+    // Fokus pindah antarelemen DI DALAM kartu tidak dihitung keluar.
+    await kartu.trigger('focusout', { relatedTarget: kartu.get('button').element })
+    vi.advanceTimersByTime(20_000)
+    await nextTick()
+    expect(w.findAll('[data-ui="toast"]')).toHaveLength(1)
+    await kartu.trigger('focusout', { relatedTarget: luar })
+    vi.advanceTimersByTime(5000)
+    await nextTick()
+    expect(w.findAll('[data-ui="toast"]')).toHaveLength(0)
+    luar.remove()
+  })
+
+  it('R1 P2: fokus keluar saat mouse masih di atas kartu: tetap berhenti sampai mouse keluar', async () => {
+    const w = mount(UiToastViewport, { attachTo: document.body })
+    useToast().info('Info.')
+    await nextTick()
+    const kartu = w.get('[data-ui="toast"]')
+    await kartu.trigger('focusin')
+    await kartu.trigger('mouseenter')
+    await kartu.trigger('focusout', { relatedTarget: null })
+    vi.advanceTimersByTime(20_000)
+    await nextTick()
+    expect(w.findAll('[data-ui="toast"]')).toHaveLength(1)
+    await kartu.trigger('mouseleave')
+    vi.advanceTimersByTime(5000)
+    await nextTick()
+    expect(w.findAll('[data-ui="toast"]')).toHaveLength(0)
+  })
+
+  it('R1 P2: toast yang tergusur toast ke-4 ikut dibersihkan dari state timer/jeda', async () => {
+    const t = useToast()
+    const pertama = t.success('Satu.')
+    t.pause(pertama)
+    t.success('Dua.')
+    t.success('Tiga.')
+    t.success('Empat.')
+    expect(t.items.value.map((x) => x.message)).toEqual(['Dua.', 'Tiga.', 'Empat.'])
+    expect(ukuranStateToast()).toEqual({ timer: 3, sisa: 3, mulai: 3 })
+    t.clear()
+    expect(ukuranStateToast()).toEqual({ timer: 0, sisa: 0, mulai: 0 })
+  })
+
+  it('R1 P3: bawah-tengah, z-[45] (di bawah menu/dropdown radix z-50); naik ke z-[60] hanya saat dialog modal terbuka', async () => {
+    vi.useRealTimers()
+    const w = mount(UiToastViewport, { attachTo: document.body })
+    const wadah = w.get('[data-ui="toast-viewport"]')
+    expect(wadah.classes()).toEqual(expect.arrayContaining(['bottom-4', 'left-1/2', '-translate-x-1/2', 'z-[45]']))
+    expect(wadah.attributes('data-lapisan')).toBe('halaman')
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    dialog.setAttribute('data-state', 'open')
+    document.body.appendChild(dialog)
+    await flushPromises()
+    expect(wadah.attributes('data-lapisan')).toBe('dialog')
+    expect(wadah.classes()).toContain('z-[60]')
+    dialog.setAttribute('data-state', 'closed')
+    await flushPromises()
+    expect(wadah.attributes('data-lapisan')).toBe('halaman')
+    dialog.remove()
   })
 
   it('warning memakai ikon *-strong', async () => {

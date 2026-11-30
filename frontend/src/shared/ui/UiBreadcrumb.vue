@@ -13,14 +13,18 @@ export type Crumb = { label: string; to?: RouteLocationRaw }
 
 defineProps<{ items: Crumb[] }>()
 
-/** Pemisah "/" (K12) sebagai pseudo-elemen: tidak masuk teks ruas dan tidak dibacakan. */
-const PEMISAH = "before:text-v5-text-muted before:content-['/']"
+/**
+ * Pemisah "/" (K12) sebagai pseudo-elemen `.breadcrumb-pemisah::before` (assets/main.css) dengan teks alternatif kosong
+ * (`content: "/" / ""`) sehingga tidak dibacakan pembaca layar dan tidak masuk teks ruas (R1 P1). Peramban lama yang
+ * belum mendukung teks alternatif memakai deklarasi cadangan `content: "/"`.
+ */
+const PEMISAH = 'breadcrumb-pemisah'
 </script>
 
 <template>
   <nav aria-label="Jejak halaman">
     <ol class="flex flex-wrap items-center gap-1.5 text-[13px] leading-5">
-      <!-- Pemisah "/" sebagai pseudo-elemen CSS (tidak ikut teks ruas maupun dibacakan; nav sudah bermakna daftar). -->
+      <!-- Pemisah "/" = pseudo-elemen CSS ber-alt kosong (lihat PEMISAH); nav + ol sudah bermakna jejak bagi pembaca layar. -->
       <li
         v-for="(item, index) in items"
         :key="index"

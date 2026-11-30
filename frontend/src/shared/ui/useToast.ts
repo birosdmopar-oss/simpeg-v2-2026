@@ -42,7 +42,7 @@ function jalankan(id: number, ms: number): void {
 function tampil(type: ToastType, message: string, opts: { title?: string; duration?: number } = {}): number {
   const id = ++urut
   const next = [...items.value, { id, type, message, title: opts.title, duration: opts.duration ?? DURASI[type] }]
-  for (const lama of next.slice(0, Math.max(0, next.length - TOAST_MAX))) hentikan(lama.id)
+  for (const lama of next.slice(0, Math.max(0, next.length - TOAST_MAX))) buang(lama.id)
   items.value = next.slice(-TOAST_MAX)
   const durasi = opts.duration ?? DURASI[type]
   if (Number.isFinite(durasi) && durasi > 0) jalankan(id, durasi)
@@ -70,10 +70,15 @@ function lanjut(id: number): void {
   jalankan(id, Math.max(1000, sisa.get(id) ?? 0))
 }
 
-function tutup(id: number): void {
+/** Hentikan timer dan hapus state jeda satu toast (dipakai saat ditutup maupun tergusur toast ke-4, R1 P2). */
+function buang(id: number): void {
   hentikan(id)
   sisa.delete(id)
   mulai.delete(id)
+}
+
+function tutup(id: number): void {
+  buang(id)
   items.value = items.value.filter((t) => t.id !== id)
 }
 
@@ -82,6 +87,11 @@ function bersihkan(): void {
   sisa.clear()
   mulai.clear()
   items.value = []
+}
+
+/** Hanya untuk test (R1 P2): jumlah entri timer/state jeda yang masih tersimpan. */
+export function ukuranStateToast(): { timer: number; sisa: number; mulai: number } {
+  return { timer: timer.size, sisa: sisa.size, mulai: mulai.size }
 }
 
 export function useToast() {

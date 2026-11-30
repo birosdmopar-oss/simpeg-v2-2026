@@ -107,6 +107,14 @@
     background-attachment: fixed;
   }
 
+  /* CR-196 R1 (P1): pemisah breadcrumb "/" — teks alternatif kosong agar tidak dibacakan; baris pertama cadangan untuk
+     peramban yang belum mendukung sintaks `content: <isi> / <alt>`. */
+  .breadcrumb-pemisah::before {
+    content: '/';
+    content: '/' / '';
+    color: theme('colors.v5.text.muted');
+  }
+
   /*
    * CR-196: pembungkus top navbar sticky tanpa pita gradien — lapisan kabur berwarna surface/page yang memudar di tepi
    * bawah, supaya isi yang digulir tidak terlihat di sela-sela navbar pill. Fallback: tanpa backdrop-filter / transparansi

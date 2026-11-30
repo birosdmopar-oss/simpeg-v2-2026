@@ -20,8 +20,10 @@ const props = withDefaults(
     compact?: boolean
     /** CR-196 (aditif): elemen judul, mis. `h1` bila State Message adalah isi utama halaman (403). */
     titleTag?: 'p' | 'h1' | 'h2' | 'h3'
+    /** CR-196 R1 (aditif): kode kecil di atas judul, mis. "403" pada halaman Akses ditolak. */
+    code?: string
   }>(),
-  { type: 'no-data', title: '', description: '', compact: false, titleTag: 'p' },
+  { type: 'no-data', title: '', description: '', compact: false, titleTag: 'p', code: '' },
 )
 
 const TIPE = {
@@ -48,6 +50,7 @@ const peran = computed(() => (props.type === 'error' || props.type === 'offline'
     <span class="grid place-items-center rounded-full" :class="[info.tone, compact ? 'h-10 w-10' : 'h-14 w-14']" aria-hidden="true">
       <component :is="info.icon" :class="compact ? 'h-5 w-5' : 'h-6 w-6'" />
     </span>
+    <p v-if="code" class="text-[13px] font-semibold uppercase tracking-[0.88px] text-v5-text-muted" data-ui="state-code">{{ code }}</p>
     <component :is="titleTag" class="text-[15px] font-semibold leading-6 text-v5-text">{{ judul }}</component>
     <p v-if="description || $slots.description" class="max-w-md text-[13px] leading-5 text-v5-text-muted">
       <slot name="description">{{ description }}</slot>
