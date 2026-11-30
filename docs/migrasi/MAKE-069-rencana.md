@@ -30,7 +30,7 @@ tiket lama (penomoran rencana), bukan tier SIASN di kode.
 | T12 | Layanan sisa (DBV-022 §5) | `jenis_layanan`, `jenis_pa`, `question_category` → `petugas_layanan`, `pa_layanan` → `riwayat_cuti_notif_kt`, `riwayat_ib`, `riwayat_pmk_req` → `riwayat_pmk` → `esign_hist` |
 | T12b | Halo Simpeg master (DBV-028, MAKE-097) — di kode sebagai bagian akhir tier 12 | `help_desk_contact`, `support_officer`, `officer_category` |
 | T13 | Tiket lama (sortir Fase 7 F-02, MAKE-086) | `disiplin_ticket` ← legacy `inbox`, `disiplin_ticket_msg` ← legacy `inbox_msg` |
-| T14 | Konten & interaksi Fase 7 (MAKE-089, DBV-032 §10) | `news_category`, `news`, `news_flag`, `jenis_dibo`, `dibo`, `popup`, `user_popup`, `banner`, `user_banner`, `skl` (+ form digital M2) |
+| T14 | Konten & interaksi Fase 7 (MAKE-089, DBV-032 §10) | `news_category`, `news`, `news_flag`, `jenis_dibo`, `dibo`, `popup`, `user_popup`, `banner`, `user_banner`, `skl` (+ form digital M2), `faq_rate` (CR-176, DBV-035) |
 | T15 (terakhir) | SIASN (B3) | `siasn_ref_unor`, `siasn_referensi`, `siasn_upload_arsip`, `double_riwayat_kp` |
 
 **Dibuat kosong (tidak ada tier):** `token`, `login_attempts`, `forgot_attempts` (A-01); `audit_logs`, `queue_jobs`,
