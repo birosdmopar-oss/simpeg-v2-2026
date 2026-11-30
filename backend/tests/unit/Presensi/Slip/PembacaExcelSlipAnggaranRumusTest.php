@@ -188,12 +188,28 @@ final class PembacaExcelSlipAnggaranRumusTest extends CIUnitTestCase
         // D1-b (keputusan Horii 25-11): MAXIFS kelas berkriteria; TEXTJOIN dibatasi hasil 4 MB.
         // Sengaja ±7% di atas batas per sel (855.776): mengunci pengali luas 6 kelas berkriteria untuk MAXIFS.
         yield 'MAXIFS empat pasang kriteria 10.000 baris' => $tk('=MAXIFS(GPP!$E$2:$E$10001,GPP!$C$2:$C$10001,">5",GPP!$A$2:$A$10001,">5",GPP!$C$2:$C$10001,"<90",GPP!$D$2:$D$10001,">5")');
-        // Review R4 P4: hasil nyata TEXTJOIN di atas 4 MB (6.000 huruf × 800 sel = 4,8 MB), bukan taksiran konservatif.
-        yield 'TEXTJOIN hasil nyata di atas 4 MB' => [[XlsxMentah::sel('AC2', str_repeat('a', 6000)), XlsxMentah::rumus('AB2', '=LEN(_xlfn.TEXTJOIN(",",TRUE,REPT($AC$2,400),REPT($AC$2,400)))')], []];
         // Review R4 B1 (R5): teks hasil SEL RUMUS ditaksir lewat pra-lintasan penaksir (dulu dianggap teks sel terpanjang).
         yield 'REPT teks hasil sel rumus 32.000 huruf' => [[XlsxMentah::rumus('AC2', '=REPT("a",32000)'), XlsxMentah::rumus('AB2', '=LEN(REPT($AC$2,20000))')], []];
         yield 'SUBSTITUTE sumber sel rumus 32.000 huruf' => [[XlsxMentah::rumus('AC2', '=REPT("a",32000)'), XlsxMentah::rumus('AB2', '=LEN(SUBSTITUTE($AC$2,"a",REPT("b",20000)))')], []];
         yield 'REPT teks rantai sel rumus' => [[XlsxMentah::rumus('AC2', '=REPT("a",32000)'), XlsxMentah::rumus('AD2', '=TRIM($AC$2)'), XlsxMentah::rumus('AB2', '=LEN(REPT($AD$2,20000))')], []];
+        // Review R5 B1/B3 (R6): byte teks hasil sel rumus menyebar lewat SEMUA pembungkus (fungsi, operator, nama, rentang).
+        $panjang = XlsxMentah::rumus('AC2', '=REPT("a",32000)');
+        yield 'REPT dibungkus IF' => [[$panjang, XlsxMentah::rumus('AB2', '=LEN(REPT(IF(TRUE,$AC$2,""),20000))')], []];
+        yield 'REPT dibungkus TRIM dan &""' => [[$panjang, XlsxMentah::rumus('AB2', '=LEN(REPT(TRIM($AC$2)&"",20000))')], []];
+        yield 'REPT dibungkus IFERROR(MID)' => [[$panjang, XlsxMentah::rumus('AB2', '=LEN(REPT(IFERROR(MID($AC$2,1,40000),""),20000))')], []];
+        yield 'REPT lewat INDEX atas rentang berisi sel rumus' => [[$panjang, XlsxMentah::rumus('AB2', '=LEN(REPT(INDEX($AC$2:$AD$2,1,1),20000))')], []];
+        yield 'REPT lewat nama terdefinisi ke sel rumus' => [[$panjang, XlsxMentah::rumus('AB2', '=LEN(REPT(TEKS_PANJANG,20000))')], [], ['TEKS_PANJANG' => 'GPP!$AC$2']];
+        yield 'REPT atas sel rumus berisi INDEX rentang (p02)' => [[$panjang, XlsxMentah::rumus('AD2', '=INDEX($AC$2:$AC$3,1)'), XlsxMentah::rumus('AB2', '=LEN(REPT($AD$2,20000))')], []];
+        yield 'SUBSTITUTE sumber dibungkus IF' => [[$panjang, XlsxMentah::rumus('AB2', '=LEN(SUBSTITUTE(IF(TRUE,$AC$2,""),"a",REPT("b",20000)))')], []];
+
+        // Rantai 10 sel rumus (lebih dari 8 tingkat pra-lintasan): ragu → batas atas 32.767 → ditolak.
+        $rantai = [$panjang];
+
+        for ($i = 0; $i < 10; $i++) {
+            $rantai[] = XlsxMentah::rumus(XlsxMentah::kolom(30 + $i) . '2', '=' . XlsxMentah::kolom(29 + $i) . '2&""');
+        }
+
+        yield 'REPT rantai 10 sel rumus' => [[...$rantai, XlsxMentah::rumus('AB2', '=LEN(REPT($AM$2,20000))')], []];
         yield 'REPT teks sel rumus berputar' => [[XlsxMentah::rumus('AC2', '=AD2&""'), XlsxMentah::rumus('AD2', '=AC2&""'), XlsxMentah::rumus('AB2', '=LEN(REPT($AC$2,20000))')], []];
         yield 'NETWORKDAYS tetap di luar daftar (D1-d)' => $gpp('=NETWORKDAYS(1,2958465)');
         yield 'XLOOKUP bernilai cari larik 1.000 × 1.000' => $tk('=SUM(_xlfn.XLOOKUP(GPP!$A$2:$A$1001,GPP!$A$2:$A$1001,GPP!$C$2:$C$1001))');
@@ -244,6 +260,9 @@ final class PembacaExcelSlipAnggaranRumusTest extends CIUnitTestCase
     {
         yield 'TEXT berformat sel rumus 32.000 ?, 80 sel' => ['=REPT("?",32000)', '=1', '=LEN(TEXT(1,$N$2))', 80];
         yield 'SEARCH teks cari dan sumber sel rumus, 250 sel' => ['=REPT("a",30000)', '=REPT("a",14999)&"b"', '=IFERROR(SEARCH($O$2,$N$2),0)', 250];
+        // R6 B2: pembungkus di tingkat atas (TRIM, UPPER/LOWER) tetap membawa byte hasil sel rumus.
+        yield 'TEXT berformat TRIM(sel rumus), 80 sel' => ['=REPT("?",32000)', '=1', '=LEN(TEXT(1,TRIM($N$2)))', 80];
+        yield 'SEARCH UPPER/LOWER atas sel rumus, 250 sel' => ['=REPT("a",30000)', '=REPT("a",14999)&"b"', '=ISNUMBER(SEARCH(UPPER($O$2),LOWER($N$2)))', 250];
     }
 
     /**
@@ -267,6 +286,76 @@ final class PembacaExcelSlipAnggaranRumusTest extends CIUnitTestCase
         $this->assertSamaDenganAcuan($acuan, $sheet);
         $this->assertEquals(0 + 8 + 1, $sheet['GPP'][2][28], 'GPP!AC2 = SEARCH tidak ada + LEN tanpa titik + FIND');
         $this->assertSame('1,000.00|Budi_Uji.', $sheet['GPP'][2][30]);
+    }
+
+    /**
+     * Review R5 (R6): pembungkus lazim (IF, TRIM, INDEX/VLOOKUP atas tabel GPP berisi angka dan nama, nama terdefinisi
+     * pendek) atas sel rumus PENDEK tetap murah dan diterima dengan nilai sama dengan kalkulator.
+     */
+    public function testPembungkusLazimAtasSelRumusPendekDiterimaDenganNilaiSama(): void
+    {
+        $gpp = [
+            'AB2' => '=TRIM(D2)&"."',
+            'AC2' => '=IFERROR(SEARCH("x",IF(E2>0,AB2,"")),0)+LEN(SUBSTITUTE(TRIM(AB2),".",""))',
+            'AD2' => '=TEXT(E2,IF(TRUE,FORMAT_PENDEK,"0"))&"|"&INDEX($AB$2:$AC$2,1,1)',
+            'AE2' => '=REPT(LEFT(AB2,1),3)&UPPER(VLOOKUP(A2,$A$2:$AB$2,28,FALSE))',
+        ];
+        $path = $this->xlsx(array_map(XlsxMentah::rumus(...), array_keys($gpp), $gpp), [], ['FORMAT_PENDEK' => '"#,##0"']);
+
+        $acuan = $this->nilaiKalkulator($path);
+        $sheet = $this->assertDiterima($path);
+
+        $this->assertCount(count($gpp), $acuan);
+        $this->assertSamaDenganAcuan($acuan, $sheet);
+        $this->assertSame('1,000|Budi Uji.', $sheet['GPP'][2][29]);
+        $this->assertSame('BBBBUDI UJI.', $sheet['GPP'][2][30]);
+    }
+
+    /**
+     * R6 (korpus): sel rumus yang merujuk sel rumus SESUDAHNYA (belum ditaksir) atau lewat nama memicu pra-lintasan sel
+     * itu di tengah taksiran; pra-lintasan mengambil sel dari koleksi sehingga objek `Cell` yang sedang ditaksir bisa lepas
+     * ("Coordinate no longer exists"). Penaksir hanya memakai judul sheet dan koordinat, jadi pola lazim ini tetap
+     * diterima dengan nilai sama (dulu 422 pada R6 awal: `data gaji - dummy`, `a14_nama_berantai`, `t_nama6_7`).
+     */
+    public function testRujukanMajuKeSelRumusDanNamaDiterimaDenganNilaiSama(): void
+    {
+        $gpp = [
+            'AB2' => '=AC2+AD2',
+            'AC2' => '=E2*2',
+            'AD2' => '=NILAI_DUA+1',
+            'AE2' => '=TRIM(AF2)&"-"&AC2',
+            'AF2' => '=D2',
+        ];
+        $path = $this->xlsx(array_map(XlsxMentah::rumus(...), array_keys($gpp), $gpp), [], ['NILAI_DUA' => 'GPP!$AC$2']);
+
+        $acuan = $this->nilaiKalkulator($path);
+        $sheet = $this->assertDiterima($path);
+
+        $this->assertCount(count($gpp), $acuan);
+        $this->assertSamaDenganAcuan($acuan, $sheet);
+        $this->assertEquals(2000 + 2001, $sheet['GPP'][2][27], 'GPP!AB2 = AC2 + AD2');
+        $this->assertSame('Budi Uji-2000', $sheet['GPP'][2][30]);
+    }
+
+    /**
+     * Review R5 P1 (R6): `TEXTJOIN` dengan hasil NYATA di atas 4 MB (700 sel × 6.000 huruf = 4,2 MB) ditolak oleh cabang 4 MB
+     * penggabung itu sendiri: anggaran per sel dan jumlah dibuat tak terbatas, sehingga mutasi yang mematikan cek 4 MB
+     * penggabung membuat test ini merah.
+     */
+    public function testTextjoinHasilNyataDiAtasEmpatMbDitolakOlehCabangEmpatMb(): void
+    {
+        $teks = str_repeat('a', 6000);
+        $tk   = XlsxMentah::baris(1, self::headerTk())
+            . '<row r="2">' . XlsxMentah::sel('A2', self::NIP) . XlsxMentah::sel('N2', $teks) . XlsxMentah::rumus('M2', '=LEN(_xlfn.TEXTJOIN(",",TRUE,$N$2:$N$701))') . '</row>';
+
+        for ($r = 3; $r <= 701; $r++) {
+            $tk .= '<row r="' . $r . '">' . XlsxMentah::sel('A' . $r, self::NIP) . XlsxMentah::sel('N' . $r, $teks) . '</row>';
+        }
+
+        $path = $this->temp('.xlsx');
+        XlsxMentah::tulis($path, ['GPP' => self::sheetGpp(), 'TK' => $tk]);
+
+        $this->assertDitolak($path, new PembacaExcelSlip(10000, maksBebanPerRumus: PHP_INT_MAX - 1, maksBebanRumus: PHP_INT_MAX - 1));
     }
 
     /**

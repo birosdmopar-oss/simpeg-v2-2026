@@ -218,8 +218,9 @@ class Presensi extends BaseConfig
     public const MAKS_BEBAN_PER_RUMUS_IMPOR = 800_000;
 
     /**
-     * Batas jumlah beban semua sel rumus GPP + TK. Diukur saat mesin tenang (1 satuan ±3,2–5,3 mikrodetik, terburuk ±6):
-     * 6 juta ≈ 36 detik hitung + taksir ±3 detik, di bawah batas waktu request impor 60 detik (tabel ukur BB-12).
+     * Batas jumlah beban semua sel rumus GPP + TK. Diukur saat mesin tenang (1 satuan ±3,2–5,3 mikrodetik untuk templat
+     * lazim, terburuk ±6): 6 juta ≈ 36 detik hitung + taksir ±3 detik, di bawah batas waktu request impor 60 detik (tabel
+     * ukur BB-12); kelas yang lebih mahal per satuan bisa lebih lama (39 sel `TEXTJOIN` atas 9.000 baris ±43 detik CPU).
      */
     public const MAKS_BEBAN_RUMUS_IMPOR = 6_000_000;
 
