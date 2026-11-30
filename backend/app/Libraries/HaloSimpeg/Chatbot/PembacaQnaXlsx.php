@@ -33,7 +33,8 @@ use ZipArchive;
  * kolom, `<col>`) membuka celah baru, karena `load()` membangun SELURUH workbook (semua sheet bernama sama, semua sel,
  * definisi kolom, terjemahan rumus shared per sel). Pembaca ini biayanya linear terhadap byte part sheet dan shared
  * strings yang dialirkan (parser SAX ext-xml ber-namespace di atas aliran `zip://`, `fread` 8.192 byte per potongan, byte
- * mentah dipindai lebih dulu: nilai `xmlns` ≤ 256 byte, ≤ 256 deklarasi per part, ≤ 1.024 atribut per tag), dan memorinya dibatasi jumlah
+ * mentah dipindai lebih dulu: nilai `xmlns` ≤ 256 byte, ≤ 256 deklarasi per tag dan ≤ 300 deklarasi berlaku di tag yang
+ * sedang terbuka, ≤ 1.024 atribut per tag, prefiks ≤ 64, markup ≤ 4.096 sesudah spasi dirapatkan), dan memorinya dibatasi jumlah
  * sel yang dipakai (≤ 4 × (baris maks + 1) + E1) serta shared string yang dirujuk sel-sel itu.
  *
  * Paritas nilai dengan main (read filter A-D/E1 + `rangeToArray(A1:D(maks+1), null, false, false, false)`):
@@ -525,6 +526,26 @@ final class PembacaQnaXlsx extends Xlsx
      */
     public const MAKS_DEKL_NS = 256;
 
+    /**
+     * Batas deklarasi namespace yang MASIH BERLAKU (jumlah deklarasi semua tag yang sedang terbuka, R10 B1): libxml mencari
+     * namespace secara linear per elemen/atribut berprefiks, jadi deklarasi bertumpuk lewat tag bersarang (200 × 256)
+     * memperlambat parse sampai timeout. Excel menulis ±10 di akar; extLst x14 satu per elemen yang langsung ditutup.
+     * 300 = batas per tag {@see MAKS_DEKL_NS} (256) + ruang untuk deklarasi akar/leluhur, sehingga satu tag berisi 256
+     * deklarasi di bawah akar sah tetap diterima; 20 tag bersarang × 256 (5.120 berlaku) → "rusak" (main menerimanya).
+     */
+    public const MAKS_NS_BERLAKU = 300;
+
+    /** Deklarasi namespace yang dilaporkan libxml untuk tag berikutnya (start_namespace_decl, sebelum handler elemen). */
+    private int $nsTunda = 0;
+
+    private int $nsBerlaku = 0;
+
+    /** @var list<int> deklarasi per tag terbuka */
+    private array $nsTumpuk = [];
+
+    /** Peringatan libxml → "rusak" (sheet); sharedStrings longgar seperti `@` vendor (R10 P1). */
+    private bool $ketatLibxml = true;
+
     /** Batas atribut (`=` di luar nilai ber-kutip) per tag (R8 B3, R9 P1). Excel menulis < 20 atribut per tag. */
     public const MAKS_ATRIBUT_TAG = 1024;
 
@@ -666,13 +687,18 @@ final class PembacaQnaXlsx extends Xlsx
         $this->rekam     = null;
         $this->henti     = false;
 
-        $this->alirkan($path, $entri);
+        $this->alirkan($path, $entri, false);
 
         return $this->sstHasil;
     }
 
-    private function alirkan(string $path, string $entri): void
+    private function alirkan(string $path, string $entri, bool $ketat = true): void
     {
+        $this->ketatLibxml = $ketat;
+        $this->nsTunda     = 0;
+        $this->nsBerlaku   = 0;
+        $this->nsTumpuk    = [];
+
         $aliran = @fopen('zip://' . $path . '#' . $entri, 'rb');
 
         if ($aliran === false) {
@@ -684,6 +710,7 @@ final class PembacaQnaXlsx extends Xlsx
         xml_parser_set_option($parser, XML_OPTION_CASE_FOLDING, false);
         xml_set_element_handler($parser, $this->buka(...), $this->tutup(...));
         xml_set_character_data_handler($parser, $this->teks(...));
+        xml_set_start_namespace_decl_handler($parser, $this->deklNs(...));
         $ekor            = '';
         $this->pStatus   = 0;
         $this->pSisa     = '';
@@ -727,14 +754,14 @@ final class PembacaQnaXlsx extends Xlsx
                     throw new RuntimeException('XML part xlsx tidak sah.');
                 }
 
-                self::periksaGalatLibxml();
+                $this->periksaGalatLibxml();
             }
 
             if (! $this->henti && xml_parse($parser, '', true) !== 1) {
                 throw new RuntimeException('XML part xlsx tidak sah.');
             }
 
-            self::periksaGalatLibxml();
+            $this->periksaGalatLibxml();
         } finally {
             fclose($aliran);
             libxml_clear_errors();
@@ -756,8 +783,16 @@ final class PembacaQnaXlsx extends Xlsx
         }
 
         $this->dalam++;
+        $this->nsTumpuk[] = $this->nsTunda;
+        $this->nsBerlaku += $this->nsTunda;
+        $this->nsTunda = 0;
 
-        // Lapis kedua, tidak bergantung pindai mentah (R9): URI nama elemen dan jumlah atribut.
+        if ($this->nsBerlaku > self::MAKS_NS_BERLAKU) {
+            throw new RuntimeException('Deklarasi namespace xlsx berlaku terlalu banyak.');
+        }
+
+        // Lapis kedua (pagar defensif, R9): URI nama elemen dan jumlah atribut. Tidak terjangkau lewat berkas yang lolos
+        // pindai mentah; dipertahankan bila pindai mentah berubah.
         $p = strrpos($nama, "\x1F");
 
         if (($p !== false && $p > self::MAKS_URI_NS) || count($atribut) > self::MAKS_ATRIBUT_TAG) {
@@ -888,6 +923,8 @@ final class PembacaQnaXlsx extends Xlsx
         if ($this->henti) {
             return;
         }
+
+        $this->nsBerlaku -= (int) array_pop($this->nsTumpuk);
 
         if ($this->dalamSel !== 0 && $this->dalam === $this->dalamSel) {
             $this->selesaiSel();
@@ -1042,13 +1079,26 @@ final class PembacaQnaXlsx extends Xlsx
      * Galat/peringatan libxml yang tidak menggagalkan `xml_parse` (mis. version 1.1, `xml:space` tidak sah, xmlns relatif)
      * → "rusak", seperti main yang menjadikan peringatan sebagai exception (R9 P2).
      */
-    private static function periksaGalatLibxml(): void
+    private function periksaGalatLibxml(): void
     {
-        if (libxml_get_errors() !== []) {
-            libxml_clear_errors();
+        if (libxml_get_errors() === []) {
+            return;
+        }
 
+        libxml_clear_errors();
+
+        if ($this->ketatLibxml) {
             throw new RuntimeException('XML part xlsx tidak sah.');
         }
+    }
+
+    /**
+     * R10 B1: libxml memanggil handler ini untuk setiap deklarasi namespace SEBELUM handler elemen tag yang memuatnya;
+     * jumlahnya didorong ke tumpukan di {@see buka()} dan dikurangi di {@see tutup()}.
+     */
+    private function deklNs(\XMLParser $parser, string|false $prefiks, string|false $uri): void
+    {
+        $this->nsTunda++;
     }
 
     /**
@@ -1230,10 +1280,10 @@ final class PembacaQnaXlsx extends Xlsx
     }
 
     /**
-     * Encoding part yang dialirkan (R6 B1): hanya UTF-8/UTF-16/UTF-32 dan keluarga yang kompatibel ASCII (US-ASCII,
-     * ISO-8859-*, windows-125x). Encoding lain (UTF-7, EBCDIC, …) membuat DOCTYPE bisa disamarkan dari pemeriksaan byte,
-     * lalu entitas internal diekspansi parser → "rusak". Deklarasi dibaca dari potongan pertama sesudah BOM, dengan byte nol
-     * dibuang (UTF-16/32 tanpa BOM tetap terbaca); awal dokumen selain `<` juga ditolak.
+     * Encoding part yang dialirkan (R6 B1, R9): hanya UTF-8 dan keluarga yang kompatibel ASCII (US-ASCII, ISO-8859-*,
+     * windows-125x). UTF-16/32 (BOM, byte nol di 1 KB pertama, atau deklarasi) → "rusak", karena byte ASCII pindai mentah
+     * bisa dipalsukan karakter UTF-16; encoding lain (UTF-7, EBCDIC, …) → "rusak", karena DOCTYPE bisa disamarkan dari
+     * pemeriksaan byte lalu entitas internal diekspansi parser. Awal dokumen selain `<` (sesudah BOM UTF-8) juga ditolak.
      */
     private static function periksaEncoding(string $potong): void
     {

@@ -1162,6 +1162,7 @@ final class ImporQnaPemindaiTest extends DatabaseTestCase
         $hasil = $this->jalankanWorker($berkas, '256M', 30);
         $this->assertSame(200, $hasil['status'] ?? null, 'tanpa fatal: ' . json_encode($hasil));
         $this->assertLessThan(self::DETIK_CI, $hasil['detik'] ?? INF);
+        $this->assertSame(0, $this->db->table('qna')->countAllResults(), 'baris tanpa kategori tidak tersimpan');
     }
 
     /**
@@ -1491,7 +1492,7 @@ final class ImporQnaPemindaiTest extends DatabaseTestCase
         $zip->addFromString('xl/worksheets/sheet1.xml', str_replace('@@', $pad, $xml));
         $zip->close();
 
-        if ($panjang > PembacaQnaXlsx::MAKS_PANJANG_PREFIKS) {
+        if ($panjang > 64) {
             $this->assertGalatBerkas(self::RUSAK, $berkas);
         } else {
             $this->assertSamaDenganMain($berkas);
@@ -1510,6 +1511,90 @@ final class ImporQnaPemindaiTest extends DatabaseTestCase
         yield '64 lintas potongan' => [64, true];
 
         yield '65 lintas potongan' => [65, true];
+    }
+
+    /**
+     * R10 B1: deklarasi namespace yang masih berlaku dibatasi lewat tumpukan tag terbuka (batas per tag saja meloloskan
+     * 200 tag bersarang × 256 deklarasi: di 167cbcbf FATAL 60 s). 3 × 100 deklarasi bersarang (> 300 berlaku) → "rusak"
+     * cepat; 2 × 100 bersarang dan 300 deklarasi berurutan yang langsung ditutup (pola extLst x14) → identik dengan main.
+     */
+    #[DataProvider('nsBersarang')]
+    public function testDeklarasiNamespaceBersarangDibatasi(int $sarang, int $perTag, bool $tutupLangsung, bool $ditolak): void
+    {
+        $tag = static function (int $i) use ($perTag): string {
+            $d = '';
+
+            for ($k = 0; $k < $perTag; $k++) {
+                $d .= " xmlns:p{$i}x{$k}=\"urn:uji:{$k}\"";
+            }
+
+            return "<q:n xmlns:q=\"urn:uji:q\"{$d}>";
+        };
+        $isi = '';
+
+        for ($i = 0; $i < $sarang; $i++) {
+            $isi .= $tag($i) . ($tutupLangsung ? '</q:n>' : '');
+        }
+
+        $isi .= $tutupLangsung ? '' : str_repeat('</q:n>', $sarang);
+        $berkas = $this->rakit('', '', [], '<extLst><ext uri="{00000000-0000-0000-0000-000000000176}">' . $isi . '</ext></extLst>');
+
+        if ($ditolak) {
+            $mulai = hrtime(true);
+            $this->assertGalatBerkas(self::RUSAK, $berkas);
+            $this->assertLessThan(self::DETIK_CI, (hrtime(true) - $mulai) / 1e9);
+        } else {
+            $this->assertSamaDenganMain($berkas);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{int, int, bool, bool}>
+     */
+    public static function nsBersarang(): iterable
+    {
+        yield '3 × 100 bersarang' => [3, 100, false, true];
+
+        yield '2 × 100 bersarang' => [2, 100, false, false];
+
+        yield '300 × 1 berurutan (extLst)' => [300, 1, true, false];
+
+        // Pola b_A5 reviewer (20 tag bersarang × 256): main menerimanya, di sini "rusak" (trade-off README).
+        yield '20 × 255 bersarang (pola b_A5)' => [20, 255, false, true];
+    }
+
+    /**
+     * R10 P1: peringatan libxml di sharedStrings TIDAK menolak berkas (paritas: vendor memuat sharedStrings dengan `@`),
+     * berbeda dengan part sheet ({@see testPeringatanLibxmlSheetDitolak}). Di 167cbcbf ditolak "rusak".
+     */
+    #[DataProvider('peringatanSst')]
+    public function testPeringatanLibxmlSharedStringsSepertiMain(string $varian): void
+    {
+        $berkas = $this->rakit('');
+        $zip    = new ZipArchive();
+        $this->assertTrue($zip->open($berkas));
+        $dekl = $varian === 'versi11' ? '<?xml version="1.1" encoding="UTF-8"?>' : '<?xml version="1.0" encoding="UTF-8"?>';
+        $t    = $varian === 'versi11' ? '<t>Q2</t>' : '<t xml:space="salah">Q2</t>';
+        $zip->addFromString('xl/sharedStrings.xml', $dekl . '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si>' . $t . '</si></sst>');
+        $rels = (string) $zip->getFromName('xl/_rels/workbook.xml.rels');
+        $zip->addFromString('xl/_rels/workbook.xml.rels', str_replace('</Relationships>', '<Relationship Id="rIdS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/></Relationships>', $rels));
+        $xml = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
+        $a2  = '<c r="A2" t="inlineStr"><is><t xml:space="preserve">Bagaimana cara mengajukan cuti?</t></is></c>';
+        $this->assertStringContainsString($a2, $xml);
+        $zip->addFromString('xl/worksheets/sheet1.xml', str_replace($a2, '<c r="A2" t="s"><v>0</v></c>', $xml));
+        $zip->close();
+
+        $this->assertSamaDenganMain($berkas);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function peringatanSst(): iterable
+    {
+        yield 'version 1.1' => ['versi11'];
+
+        yield 'xml:space tidak sah' => ['xmlSpace'];
     }
 
     /**
