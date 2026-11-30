@@ -103,8 +103,8 @@ use Throwable;
  * larik, jadi cukup beban dasarnya. Penaksiran berhenti begitu beban berjalan melewati batas yang diberikan pemanggil,
  * jadi penaksir sendiri tidak bisa dibuat bekerja lama.
  *
- * Yang TIDAK terlihat dari sini (README BB-11 (j)): nilai hasil rumus LAIN. Teks hasil `&` berantai lintas sel bisa lebih
- * panjang, dan memuat lebih banyak `*`, daripada teks terpanjang workbook.
+ * PANJANG teks hasil sel rumus lain ditaksir (R5–R7, {@see self::byteHasilRumus()}); yang TIDAK terlihat dari sini
+ * (README BB-11 (j)): jumlah `*` di teks hasil rumus lain (anggapan `*` terbanyak workbook).
  *
  * @phpstan-type Operand array{koordinat: list<string>|null, sheet: string|null, nama: string|null, galat: bool, nilai: mixed, baris: int, kolom: int, byte: int, rentang: bool, fungsi: string|null, bintang: int|null, sel: array{0: string, 1: string}|null}
  */
@@ -252,9 +252,9 @@ final class PenaksirBebanRumus
     private array $kataBerat = [];
 
     /**
-     * Batas atas byte teks satu nilai sel: teks terpanjang di workbook (sel bernilai teks dan literal teks di rumus),
-     * paling sedikit `BYTE_TEKS_ANGGAPAN_RUMUS_IMPOR`. Teks hasil rumus lain yang lebih panjang dari ini (hasil `&`
-     * berantai lintas sel) tidak terlihat dari sini (README BB-11 (j)).
+     * Batas atas byte teks satu nilai sel BUKAN rumus: teks terpanjang di workbook (sel bernilai teks dan literal teks di
+     * rumus), paling sedikit `BYTE_TEKS_ANGGAPAN_RUMUS_IMPOR`. Teks hasil sel rumus ditaksir terpisah
+     * ({@see self::byteHasilRumus()}, per rentang lewat {@see self::byteRumusRentang()}) dan tidak pernah di bawah nilai ini.
      */
     private int $byteSel = Presensi::BYTE_TEKS_ANGGAPAN_RUMUS_IMPOR;
 
@@ -286,6 +286,15 @@ final class PenaksirBebanRumus
      * @var array<string, int>
      */
     private array $byteRentang = [];
+
+    /**
+     * CR-181 R7 (B1): maksimum AWALAN byte teks hasil sel rumus per kolom ("sheet!indeks kolom" => [maks awalan per indeks
+     * baris sel rumus, indeks yang sedang dihitung atau -1]). Diperpanjang bertahap sejauh baris yang diminta, jadi kerja
+     * totalnya linear menurut jumlah sel rumus dan sel di bawah baris yang diminta belum ditaksir.
+     *
+     * @var array<string, array{0: list<int>, 1: int}>
+     */
+    private array $byteKolom = [];
 
     /**
      * Jumlah `*` terbanyak di satu nilai teks workbook (sel bernilai teks, literal di satu rumus atau nama terdefinisi):
@@ -730,7 +739,8 @@ final class PenaksirBebanRumus
         $baris  = $operator === '∪' ? $kiri['baris'] + $kanan['baris'] : max($kiri['baris'], $kanan['baris']);
         $kolom  = max($kiri['kolom'], $kanan['kolom']);
         $elemen = self::elemen($baris, $kolom);
-        $byte   = Presensi::BYTE_TEKS_ANGGAPAN_RUMUS_IMPOR;
+        // Irisan (spasi, `∩`) dan gabungan (`∪`) mengembalikan isi rujukan operandnya: byte = maks keduanya (R7 B3).
+        $byte = $operator === '∩' || $operator === '∪' ? max($kiri['byte'], $kanan['byte'], Presensi::BYTE_TEKS_ANGGAPAN_RUMUS_IMPOR) : Presensi::BYTE_TEKS_ANGGAPAN_RUMUS_IMPOR;
 
         $bintang = 0;
 
@@ -1153,6 +1163,37 @@ final class PenaksirBebanRumus
     }
 
     /**
+     * Maksimum byte teks hasil sel rumus kolom `$kolom` sheet `$sheet` dari sel rumus pertama sampai indeks `$sampai` (R7
+     * B1): batas atas yang aman untuk rentang mana pun di kolom itu yang berakhir di baris itu. Awalan diperpanjang bertahap
+     * dan di-cache; kueri bersarang yang meminta indeks yang sedang dihitung (putaran kolom) bernilai batas atas.
+     *
+     * @param list<int> $baris baris sel rumus kolom ini (terurut)
+     */
+    private function byteRumusKolom(string $sheet, int $kolom, array $baris, int $sampai): int
+    {
+        $kunci = $sheet . '!' . $kolom;
+        $batas = DataType::MAX_STRING_LENGTH;
+        $this->byteKolom[$kunci] ??= [[], -1];
+
+        if ($this->byteKolom[$kunci][1] !== -1 && $sampai >= $this->byteKolom[$kunci][1]) {
+            return $batas;
+        }
+
+        $huruf = Coordinate::stringFromColumnIndex($kolom);
+
+        for ($i = count($this->byteKolom[$kunci][0]); $i <= $sampai; $i++) {
+            $sebelum                    = $i > 0 ? $this->byteKolom[$kunci][0][$i - 1] : 0;
+            $this->byteKolom[$kunci][1] = $i;
+            $byte                       = $sebelum >= $batas ? $batas : max($sebelum, $this->byteHasilRumus($sheet, $huruf . $baris[$i]));
+            $this->byteKolom[$kunci][1] = -1;
+            // Diisi sesudah sel itu ditaksir: kueri bersarang di dalamnya bisa sudah memperpanjang awalan ini.
+            $this->byteKolom[$kunci][0][$i] ??= $byte;
+        }
+
+        return $this->byteKolom[$kunci][0][$sampai];
+    }
+
+    /**
      * Operand buram satu nilai (rujukan workbook eksternal, variabel `LET`): nilainya tidak terlihat dari teks rumus,
      * jadi teksnya dianggap paling panjang teks terpanjang workbook dan jumlah `*`-nya anggapan workbook. Rujukan
      * eksternal ditandai {@see self::EKSTERNAL} supaya operator `:` dengannya tidak dianggap rentang dinamis.
@@ -1358,8 +1399,19 @@ final class PenaksirBebanRumus
                 $daftar[$tengah] < $barisAwal ? $kiri = $tengah + 1 : $kanan = $tengah;
             }
 
-            for ($i = $kiri; $i < count($daftar) && $daftar[$i] <= $barisAkhir && $maks < $batas; $i++) {
-                $maks = max($maks, $this->byteHasilRumus($sheet, Coordinate::stringFromColumnIndex($kolom) . $daftar[$i]));
+            // Kolom ini memuat sel rumus di dalam rentang: pakai byte terbesar SELURUH sel rumus kolom itu (dihitung sekali
+            // per kolom, R7 B1). Menyisir sel per rentang membuat kerja kuadratik (`E# = SUM($F$2:O#)` 10.000 baris), dan
+            // kerja pra-lintasan tidak ditagih anggaran; per kolom totalnya linear menurut jumlah sel rumus.
+            if ($kiri < count($daftar) && $daftar[$kiri] <= $barisAkhir) {
+                // Indeks sel rumus terakhir ≤ $barisAkhir.
+                [$a, $b] = [$kiri, count($daftar)];
+
+                while ($a < $b) {
+                    $t                              = intdiv($a + $b, 2);
+                    $daftar[$t] <= $barisAkhir ? $a = $t + 1 : $b = $t;
+                }
+
+                $maks = max($maks, $this->byteRumusKolom($sheet, $kolom, $daftar, $a - 1));
             }
 
             if ($maks >= $batas) {
@@ -1391,8 +1443,17 @@ final class PenaksirBebanRumus
 
             // Kalkulator membuang baris judul/total; taksiran memakai seluruh rentang tabel.
             [$tinggi, $lebar] = $this->catatTabel($tabel);
+            $operand          = $this->operand([$nama], null, $nama, $tinggi, $lebar, true);
 
-            return $this->operand([$nama], null, $nama, $tinggi, $lebar, true);
+            // R7 B2: sama dengan rujukan terstruktur — tabel yang memuat sel rumus membawa byte hasil terbesarnya.
+            $lembarTabel = $tabel->getWorksheet()?->getTitle();
+
+            if ($lembarTabel !== null) {
+                [[$kolomAwal, $barisAwal], [$kolomAkhir, $barisAkhir]] = Coordinate::rangeBoundaries($tabel->getRange());
+                $operand['byte']                                       = max($operand['byte'], $this->byteRumusRentang($lembarTabel, $kolomAwal, (int) $barisAwal, $kolomAkhir, (int) $barisAkhir));
+            }
+
+            return $operand;
         }
 
         $cakupan = $terdefinisi->getScope();

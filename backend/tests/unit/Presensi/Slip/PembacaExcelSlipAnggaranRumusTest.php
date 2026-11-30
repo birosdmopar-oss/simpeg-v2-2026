@@ -211,6 +211,9 @@ final class PembacaExcelSlipAnggaranRumusTest extends CIUnitTestCase
 
         yield 'REPT rantai 10 sel rumus' => [[...$rantai, XlsxMentah::rumus('AB2', '=LEN(REPT($AM$2,20000))')], []];
         yield 'REPT teks sel rumus berputar' => [[XlsxMentah::rumus('AC2', '=AD2&""'), XlsxMentah::rumus('AD2', '=AC2&""'), XlsxMentah::rumus('AB2', '=LEN(REPT($AC$2,20000))')], []];
+        // Review R6 B3 (R7): irisan (spasi) mengembalikan isi rujukan operandnya; dulu byte operand dibuang (32), FATAL 512M.
+        yield 'REPT atas irisan rentang berisi sel rumus' => [[$panjang, XlsxMentah::rumus('AB2', '=LEN(REPT(($AC$2:$AC$3 $AC$2:$AD$2),20000))')], []];
+        yield 'REPT atas irisan rentang berisi teks konstanta' => [[XlsxMentah::sel('AC2', str_repeat('x', 30000)), XlsxMentah::rumus('AB2', '=LEN(REPT(($AC$2:$AC$3 $AC$2:$AD$2),20000))')], []];
         yield 'NETWORKDAYS tetap di luar daftar (D1-d)' => $gpp('=NETWORKDAYS(1,2958465)');
         yield 'XLOOKUP bernilai cari larik 1.000 × 1.000' => $tk('=SUM(_xlfn.XLOOKUP(GPP!$A$2:$A$1001,GPP!$A$2:$A$1001,GPP!$C$2:$C$1001))');
     }
@@ -883,6 +886,71 @@ final class PembacaExcelSlipAnggaranRumusTest extends CIUnitTestCase
      * Rentang kolom/baris penuh dipangkas ke data sheet rujukan, sama seperti kalkulator: `GPP!E:E` pada GPP dua baris
      * hanya dua sel, jadi tetap diterima walau batas per rumus kecil; ditulis eksplisit `E1:E1048576` tidak dipangkas.
      */
+    /**
+     * Review R6 B2 (R7): nama tabel POLOS (`INDEX(Tb,1,2)`) atas tabel yang memuat sel rumus membawa byte hasil sel rumus
+     * terbesarnya, sama dengan rujukan terstruktur `Tb[b]`. Dulu taksiran ±208 ribu, diterima, lalu FATAL 512M.
+     */
+    public function testNamaTabelPolosAtasSelRumusPanjangDitolak(): void
+    {
+        $buku = self::bukuSah();
+        $gpp  = $buku->getSheetByName(KolomGaji::SHEET_GPP);
+        $this->assertNotNull($gpp);
+
+        $gpp->setCellValue('AC1', 'a');
+        $gpp->setCellValue('AD1', 'b');
+        $gpp->setCellValue('AC2', 1);
+        $gpp->setCellValue('AD2', '=REPT("x",30000)');
+        $gpp->addTable(new Table('AC1:AD2', 'Tb'));
+        $gpp->setCellValue('AB2', '=LEN(REPT(INDEX(Tb,1,2),25000))');
+
+        $path   = $this->temp('.xlsx');
+        $writer = IOFactory::createWriter($buku, 'Xlsx');
+        $writer->setPreCalculateFormulas(false);
+        $writer->save($path);
+        $buku->disconnectWorksheets();
+
+        $this->assertDitolak($path);
+    }
+
+    /**
+     * Review R6 B1 (R7): taksiran byte hasil sel rumus atas rentang tidak boleh kuadratik. Pola d01/d02 review R6: kolom
+     * total berjalan `N# = SUM($O$2:X#)` atas kolom rumus, dijumlah satu sel `SUM($N$2:$N$…)`. Di R6 pra-lintasan menyisir
+     * ulang sel rumus per rentang tanpa ditagih anggaran (d01 10.000 baris 21 detik, d02 FATAL 90 detik); kini maksimum
+     * awalan per kolom, linear, dan berkas ditolak lewat anggaran dalam batas waktu.
+     */
+    #[DataProvider('totalBerjalanAtasKolomRumus')]
+    public function testTotalBerjalanAtasKolomRumusDitolakCepat(int $kolom, int $baris): void
+    {
+        $akhir  = XlsxMentah::kolom(15 + $kolom - 1);
+        $bawah  = $baris + 1;
+        $kepala = XlsxMentah::baris(1, self::headerTk());
+        $tk     = substr($kepala, 0, -strlen('</row>')) . XlsxMentah::rumus('Y1', '=SUM($N$2:$N$' . $bawah . ')') . '</row>';
+
+        for ($r = 2; $r <= $bawah; $r++) {
+            $tk .= '<row r="' . $r . '">' . XlsxMentah::sel('A' . $r, self::NIP) . XlsxMentah::rumus('N' . $r, '=SUM($O$2:' . $akhir . $r . ')');
+
+            for ($k = 15; $k < 15 + $kolom; $k++) {
+                $tk .= XlsxMentah::rumus(XlsxMentah::kolom($k) . $r, '=1*2');
+            }
+
+            $tk .= '</row>';
+        }
+
+        $path = $this->temp('.xlsx');
+        XlsxMentah::tulis($path, ['GPP' => self::sheetGpp(), 'TK' => $tk]);
+
+        $this->assertDitolak($path);
+    }
+
+    /**
+     * @return iterable<string, array{0: int, 1: int}>
+     */
+    public static function totalBerjalanAtasKolomRumus(): iterable
+    {
+        yield 'd01 kecil: satu kolom rumus, 6.000 baris' => [1, 6000];
+        yield 'd02 kecil: sepuluh kolom rumus, 3.000 baris' => [10, 3000];
+    }
+
     public function testRentangKolomPenuhDipangkasSepertiKalkulator(): void
     {
         $kecil = new PembacaExcelSlip(10000, maksBebanPerRumus: 100);
