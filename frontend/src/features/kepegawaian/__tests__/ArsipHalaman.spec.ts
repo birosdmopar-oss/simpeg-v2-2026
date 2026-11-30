@@ -241,7 +241,8 @@ describe('ArsipPage', () => {
   it('nama pegawai tidak dirender sebagai HTML', async () => {
     folderApi.mockResolvedValue(ringkas({ pegawai: { nip: NIP, nama: '<img src=x onerror=alert(1)>', glr_depan: null, glr_belakang: null } }))
     const { wrapper } = await pasang(`/arsip/${NIP}`)
-    expect(wrapper.find('img').exists()).toBe(false)
+    // CR-196: shell kini memuat logo <img> di sidebar; yang diuji hanya isi halaman.
+    expect(wrapper.find('[data-testid="arsip-page"] img').exists()).toBe(false)
     expect(wrapper.get('[data-testid="arsip-pegawai-nama"]').text()).toBe('<img src=x onerror=alert(1)>')
   })
 
