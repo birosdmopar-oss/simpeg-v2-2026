@@ -256,6 +256,17 @@ final class PenaksirBebanRumus
     private int $bebanTeks = 0;
 
     /**
+     * CR-181 R5 (B1): taksiran byte teks HASIL sel rumus ("judul sheet!koordinat" => byte), lewat pra-lintasan penaksir
+     * atas teks rumus sel itu (tanpa menghitung), paling besar `DataType::MAX_STRING_LENGTH`.
+     *
+     * @var array<string, int>
+     */
+    private array $byteRumus = [];
+
+    /** Kedalaman pra-lintasan sel rumus yang sedang berjalan (rantai sel rumus merujuk sel rumus). */
+    private int $kedalamanRumus = 0;
+
+    /**
      * Jumlah `*` terbanyak di satu nilai teks workbook (sel bernilai teks, literal di satu rumus atau nama terdefinisi):
      * anggapan untuk kriteria yang isinya tidak terlihat dari teks rumus (rujukan ke sel rumus, hasil fungsi).
      */
@@ -587,7 +598,17 @@ final class PenaksirBebanRumus
                 $rujukan            = $this->operand([$kolom . $baris], $ada ? $sheet : null);
                 $rujukan['sel']     = [$ada ? $sheet : $konteks->getTitle(), $kolom . $baris];
                 $rujukan['bintang'] = null;
-                $tumpukan[]         = $rujukan;
+
+                // Di dalam pra-lintasan hasil sel rumus (R5 B1): rujukan ke sel rumus lain membawa taksiran byte hasilnya
+                // sendiri, supaya rantai `G1 = F1`, `F1 = REPT("a",32000)` tidak menyembunyikan teks panjang.
+                if ($this->kedalamanRumus > 0) {
+                    $dirujuk = $this->buku->getSheetByName($rujukan['sel'][0])?->getCellCollection()->get($rujukan['sel'][1]);
+
+                    if ($dirujuk !== null && $dirujuk->getDataType() === DataType::TYPE_FORMULA) {
+                        $rujukan['byte'] = $this->byteHasilRumus($rujukan['sel'][0], $rujukan['sel'][1]);
+                    }
+                }
+                $tumpukan[] = $rujukan;
 
                 continue;
             }
@@ -680,7 +701,9 @@ final class PenaksirBebanRumus
         if ($operator === '&') {
             $byte = self::tambah($kiri['byte'], $kanan['byte']);
 
-            // Kalkulator menyusun teks hasil dulu, baru memeriksa batas 32.767 huruf (CR-181 R4 B4).
+            // Batas konservatif (CR-181 R4 B4): kalkulator memotong hasil `&` ke 32.767 huruf per langkah, tetapi taksiran
+            // byte operand bisa jauh di atas itu (larik, teks panjang), jadi hasil yang ditaksir di atas 4 MB ditolak. Rumus
+            // jalur cepat (tanpa diurai) tidak melewati pemeriksaan ini; dampaknya nol karena tanpa rentang/REPT.
             if ($byte > Presensi::MAKS_BYTE_HASIL_TEKS_RUMUS_IMPOR) {
                 throw new RuntimeException('Hasil & terlalu besar.');
             }
@@ -794,10 +817,11 @@ final class PenaksirBebanRumus
 
         // `SUBSTITUTE` menyusun hasilnya (`str_replace`) sebelum memeriksa panjang: tiap kemunculan teks lama diganti.
         if ($fungsi === 'SUBSTITUTE' && count($argumen) >= 3) {
-            $lama   = $argumen[1]['nilai'];
-            $sumber = $argumen[0]['byte'];
+            $lama = $argumen[1]['nilai'];
+            // Sumber = byte nilainya (literal, isi sel, atau taksiran hasil sel rumus), bukan byte mentah operand (R4 B1).
+            $sumber = $this->byteNilai($argumen[0])[0];
             $muncul = intdiv($sumber, is_string($lama) && str_starts_with($lama, '"') ? max(1, strlen($lama) - 2) : 1);
-            $byte   = self::tambah($sumber, self::kali($muncul, $argumen[2]['byte']));
+            $byte   = self::tambah($sumber, self::kali($muncul, $this->byteNilai($argumen[2])[0]));
 
             if ($byte > Presensi::MAKS_BYTE_HASIL_TEKS_RUMUS_IMPOR) {
                 throw new RuntimeException('Hasil SUBSTITUTE terlalu besar.');
@@ -1024,12 +1048,67 @@ final class PenaksirBebanRumus
 
                     return [strlen($isi instanceof RichText ? $isi->getPlainText() : (is_scalar($isi) ? (string) $isi : '')), true];
                 }
+
+                // Sel RUMUS: teks hasilnya ditaksir dari teks rumusnya (review R4 B1: `F1 = REPT("a",32000)` lalu
+                // `REPT($F$1,20000)` dulu dianggap seukuran teks sel terpanjang, lolos, lalu fatal memori).
+                if ($s !== null) {
+                    return [$this->byteHasilRumus($operand['sel'][0], $operand['sel'][1]), false];
+                }
             } elseif ($sel !== null) {
                 return [0, true];
             }
         }
 
         return [$operand['byte'], false];
+    }
+
+    /**
+     * Taksiran byte teks HASIL sel rumus `$sheet!$koordinat` (review R4 B1): penaksir dijalankan atas teks rumus sel itu
+     * (tanpa menghitung, tanpa menagih anggaran sel yang sedang ditaksir), hasilnya dibatasi teks terpanjang satu sel
+     * kalkulator (`DataType::MAX_STRING_LENGTH`). Berputar, terlalu dalam, tidak terurai, atau tidak terbatas → batas itu.
+     * Hasil di-cache per sel, jadi satu sel paling banyak ditaksir sekali.
+     */
+    private function byteHasilRumus(string $sheet, string $koordinat): int
+    {
+        $kunci = $sheet . '!' . $koordinat;
+
+        if (isset($this->byteRumus[$kunci])) {
+            return $this->byteRumus[$kunci];
+        }
+
+        $maks = DataType::MAX_STRING_LENGTH;
+
+        if ($this->kedalamanRumus >= self::MAKS_KEDALAMAN_NAMA) {
+            return $maks;
+        }
+
+        $lembar = $this->buku->getSheetByName($sheet);
+        $sel    = $lembar?->getCellCollection()->get($koordinat);
+        $rumus  = $sel?->getValue();
+
+        if ($lembar === null || $sel === null || ! is_string($rumus)) {
+            return $this->byteRumus[$kunci] = $maks;
+        }
+
+        // Penjaga putaran: selama sel ini ditaksir, rujukan balik ke sel ini dianggap batas atas.
+        $this->byteRumus[$kunci] = $maks;
+        $simpan                  = [$this->berjalan, $this->batas, $this->terbesar];
+        $this->kedalamanRumus++;
+
+        try {
+            $this->berjalan = 0;
+            $this->batas    = self::TAK_HINGGA;
+            $this->terbesar = [1, 1];
+            $hasil          = $this->jalankan($rumus, $lembar, $sel, 0);
+            $byte           = $hasil === null ? $maks : min($maks, max(0, $hasil['byte']));
+        } catch (Throwable) {
+            $byte = $maks;
+        } finally {
+            [$this->berjalan, $this->batas, $this->terbesar] = $simpan;
+            $this->kedalamanRumus--;
+        }
+
+        return $this->byteRumus[$kunci] = $byte;
     }
 
     /**

@@ -186,8 +186,15 @@ final class PembacaExcelSlipAnggaranRumusTest extends CIUnitTestCase
         // Review R3 P2: XLOOKUP kelas pencarian.
         yield 'XLOOKUP match_mode 2 wildcard berantai' => $tk('=_xlfn.XLOOKUP("*a*a*a*a*a*a*a*a*a*a*b",GPP!$D$2:$D$10001,GPP!$E$2:$E$10001,0,2)');
         // D1-b (keputusan Horii 25-11): MAXIFS kelas berkriteria; TEXTJOIN dibatasi hasil 4 MB.
+        // Sengaja ±7% di atas batas per sel (855.776): mengunci pengali luas 6 kelas berkriteria untuk MAXIFS.
         yield 'MAXIFS empat pasang kriteria 10.000 baris' => $tk('=MAXIFS(GPP!$E$2:$E$10001,GPP!$C$2:$C$10001,">5",GPP!$A$2:$A$10001,">5",GPP!$C$2:$C$10001,"<90",GPP!$D$2:$D$10001,">5")');
-        yield 'TEXTJOIN hasil di atas 4 MB' => [[XlsxMentah::sel('AC2', str_repeat('a', 6000)), XlsxMentah::rumus('AB2', '=LEN(_xlfn.TEXTJOIN(",",TRUE,$AC$2:$AC$1000))')], []];
+        // Review R4 P4: hasil nyata TEXTJOIN di atas 4 MB (6.000 huruf × 800 sel = 4,8 MB), bukan taksiran konservatif.
+        yield 'TEXTJOIN hasil nyata di atas 4 MB' => [[XlsxMentah::sel('AC2', str_repeat('a', 6000)), XlsxMentah::rumus('AB2', '=LEN(_xlfn.TEXTJOIN(",",TRUE,REPT($AC$2,400),REPT($AC$2,400)))')], []];
+        // Review R4 B1 (R5): teks hasil SEL RUMUS ditaksir lewat pra-lintasan penaksir (dulu dianggap teks sel terpanjang).
+        yield 'REPT teks hasil sel rumus 32.000 huruf' => [[XlsxMentah::rumus('AC2', '=REPT("a",32000)'), XlsxMentah::rumus('AB2', '=LEN(REPT($AC$2,20000))')], []];
+        yield 'SUBSTITUTE sumber sel rumus 32.000 huruf' => [[XlsxMentah::rumus('AC2', '=REPT("a",32000)'), XlsxMentah::rumus('AB2', '=LEN(SUBSTITUTE($AC$2,"a",REPT("b",20000)))')], []];
+        yield 'REPT teks rantai sel rumus' => [[XlsxMentah::rumus('AC2', '=REPT("a",32000)'), XlsxMentah::rumus('AD2', '=TRIM($AC$2)'), XlsxMentah::rumus('AB2', '=LEN(REPT($AD$2,20000))')], []];
+        yield 'REPT teks sel rumus berputar' => [[XlsxMentah::rumus('AC2', '=AD2&""'), XlsxMentah::rumus('AD2', '=AC2&""'), XlsxMentah::rumus('AB2', '=LEN(REPT($AC$2,20000))')], []];
         yield 'NETWORKDAYS tetap di luar daftar (D1-d)' => $gpp('=NETWORKDAYS(1,2958465)');
         yield 'XLOOKUP bernilai cari larik 1.000 × 1.000' => $tk('=SUM(_xlfn.XLOOKUP(GPP!$A$2:$A$1001,GPP!$A$2:$A$1001,GPP!$C$2:$C$1001))');
     }
@@ -207,6 +214,104 @@ final class PembacaExcelSlipAnggaranRumusTest extends CIUnitTestCase
 
         $this->assertEquals(1005, $sheet['GPP'][2][27], 'GPP!AB2 = nilai tersimpan (rentang eksternal)');
         $this->assertEquals(42, $sheet['GPP'][2][28], 'GPP!AC2 = nilai tersimpan (sel eksternal)');
+    }
+
+    /**
+     * Review R4 B1 (R5): format `TEXT` dan teks `SEARCH` yang berasal dari SEL RUMUS ditaksir dari teks hasil sel itu
+     * (pra-lintasan). Dulu 300 sel `TEXT(…,$N$2)` dengan N2 = `REPT("?",32000)` ditaksir ±20 ribu lalu FATAL 90 detik, dan
+     * 1.000 sel `SEARCH` atas teks sel rumus 65 detik CPU. Kini tiap panggilan ±85 ribu / ±30 ribu dan jumlahnya ditolak.
+     */
+    #[DataProvider('teksDariSelRumus')]
+    public function testTeksPanjangDariSelRumusDitolakLewatJumlahAnggaran(string $n2, string $o2, string $rumus, int $sel): void
+    {
+        $tk = XlsxMentah::baris(1, self::headerTk())
+            . '<row r="2">' . XlsxMentah::sel('A2', self::NIP) . XlsxMentah::rumus('N2', $n2) . XlsxMentah::rumus('O2', $o2) . '</row>';
+
+        for ($r = 3; $r < 3 + $sel; $r++) {
+            $tk .= '<row r="' . $r . '">' . XlsxMentah::sel('A' . $r, self::NIP) . XlsxMentah::rumus('M' . $r, $rumus) . '</row>';
+        }
+
+        $path = $this->temp('.xlsx');
+        XlsxMentah::tulis($path, ['GPP' => self::sheetGpp(), 'TK' => $tk]);
+
+        $this->assertDitolak($path);
+    }
+
+    /**
+     * @return iterable<string, array{0: string, 1: string, 2: string, 3: int}>
+     */
+    public static function teksDariSelRumus(): iterable
+    {
+        yield 'TEXT berformat sel rumus 32.000 ?, 80 sel' => ['=REPT("?",32000)', '=1', '=LEN(TEXT(1,$N$2))', 80];
+        yield 'SEARCH teks cari dan sumber sel rumus, 250 sel' => ['=REPT("a",30000)', '=REPT("a",14999)&"b"', '=IFERROR(SEARCH($O$2,$N$2),0)', 250];
+    }
+
+    /**
+     * Review R4 B1 (R5): pola lazim atas sel rumus PENDEK (`SEARCH("x",F2)`, `SUBSTITUTE(F2,".","")`, `TEXT` dengan format
+     * dari sel rumus) tetap murah dan diterima dengan nilai sama dengan kalkulator.
+     */
+    public function testPolaLazimAtasSelRumusPendekDiterimaDenganNilaiSama(): void
+    {
+        $gpp = [
+            'AB2' => '=D2&"."',
+            'AC2' => '=IFERROR(SEARCH("x",AB2),0)+LEN(SUBSTITUTE(AB2,".",""))+IFERROR(FIND("Budi",AB2),0)',
+            'AD2' => '="#,##0.00"',
+            'AE2' => '=TEXT(E2,AD2)&"|"&SUBSTITUTE(AB2," ","_")',
+        ];
+        $path = $this->xlsx(array_map(XlsxMentah::rumus(...), array_keys($gpp), $gpp));
+
+        $acuan = $this->nilaiKalkulator($path);
+        $sheet = $this->assertDiterima($path);
+
+        $this->assertCount(count($gpp), $acuan);
+        $this->assertSamaDenganAcuan($acuan, $sheet);
+        $this->assertEquals(0 + 8 + 1, $sheet['GPP'][2][28], 'GPP!AC2 = SEARCH tidak ada + LEN tanpa titik + FIND');
+        $this->assertSame('1,000.00|Budi_Uji.', $sheet['GPP'][2][30]);
+    }
+
+    /**
+     * Review R4 P3: batas 4 MB hasil teks (`&`, `CONCATENATE`, `CONCAT`, `REPLACE`) dikunci TANPA bergantung pada anggaran
+     * beban: anggaran per sel dan jumlah dibuat tak terbatas, sehingga yang menolak hanya cabang 4 MB itu (merah di 5aee2346).
+     */
+    #[DataProvider('hasilTeksDiAtasEmpatMb')]
+    public function testHasilTeksDiAtasEmpatMbDitolakTanpaBergantungAnggaran(string $rumus): void
+    {
+        $path = $this->xlsx([XlsxMentah::sel('AC2', str_repeat('a', 6000)), XlsxMentah::rumus('AB2', $rumus)]);
+
+        $this->assertDitolak($path, new PembacaExcelSlip(10000, maksBebanPerRumus: PHP_INT_MAX - 1, maksBebanRumus: PHP_INT_MAX - 1));
+    }
+
+    /**
+     * @return iterable<string, array{0: string}>
+     */
+    public static function hasilTeksDiAtasEmpatMb(): iterable
+    {
+        // Tiap REPT 6.000 × 500 = 3 MB (di bawah 4 MB), gabungannya 6 MB.
+        yield 'operator &' => ['=LEN(REPT($AC$2,500)&REPT($AC$2,500))'];
+        yield 'CONCATENATE' => ['=LEN(CONCATENATE(REPT($AC$2,500),REPT($AC$2,500)))'];
+        yield 'CONCAT' => ['=LEN(_xlfn.CONCAT(REPT($AC$2,500),REPT($AC$2,500)))'];
+        yield 'REPLACE' => ['=LEN(REPLACE(REPT($AC$2,500),1,1,REPT($AC$2,500)))'];
+        yield 'REPT tunggal' => ['=LEN(REPT($AC$2,800))'];
+    }
+
+    /**
+     * Review R4 P3: angka beban `REPT` dan `TEXT` dengan teks dari sel dikunci (AC2 = 6.000 huruf, jadi teks terpanjang
+     * workbook 6.000 byte dan beban teks panjang 6.000 / 128 = 46 per kurung/operator). `REPT($AC$2,100)` = beban dasar +
+     * 600.000 byte / 4; `TEXT(E2,AC2)` dengan format sel 6.000 byte (pasti, > 255) ditolak; format literal pendek murah.
+     */
+    public function testBebanReptDanTextDariSelDikunci(): void
+    {
+        $rept = '=REPT($AC$2,100)';
+        $path = $this->xlsx([XlsxMentah::sel('AC2', str_repeat('a', 6000)), XlsxMentah::rumus('AB2', $rept)]);
+        $teks = intdiv(6000, Presensi::BYTE_PER_BEBAN_TEKS_SEL_RUMUS_IMPOR);
+        // `=REPT($AC$2,100)`: dasar 8 + rujukan 6 + operator `=` 2 + kurung 7 + pemisah 4, beban teks panjang (46) untuk satu
+        // kurung dan satu operator, lalu byte hasil / 4.
+        $beban = 8 + 6 + 2 + 7 + 4 + 2 * $teks + intdiv(6000 * 100, Presensi::BYTE_PER_BEBAN_TEKS_RUMUS_IMPOR);
+
+        $this->assertDitolak($path, new PembacaExcelSlip(10000, maksBebanPerRumus: $beban - 1));
+        $this->assertDiterima($path, new PembacaExcelSlip(10000, maksBebanPerRumus: $beban));
+
+        $this->assertDitolak($this->xlsx([XlsxMentah::sel('AC2', str_repeat('0', 6000)), XlsxMentah::rumus('AB2', '=LEN(TEXT(E2,$AC$2))')]), new PembacaExcelSlip(10000, maksBebanPerRumus: PHP_INT_MAX - 1, maksBebanRumus: PHP_INT_MAX - 1));
     }
 
     /**
@@ -339,6 +444,9 @@ final class PembacaExcelSlipAnggaranRumusTest extends CIUnitTestCase
         yield 'DATEDIF per elemen' => ['=SUM(DATEDIF(A1:A600,B1:B600,"Y"))', 56 + 2 * 680 + 600 + 60];
         // Larik literal {1,2;3,4}: dua baris + satu larik × 20, operator atas 4 elemen.
         yield 'larik literal' => ['=SUM({1,2;3,4}*2)', 31 + 3 * 20 + 4];
+        // Review R4 P3: format TEXT hasil REPT 32.000 byte (tidak pasti) = dasar 38 (rujukan 6 + `=` 2 + dua kurung 14 + dua
+        // pemisah 8 + 8) + 32.000² / 12.000 per panggilan + byte hasil REPT / 4.
+        yield 'TEXT berformat hasil REPT 32.000 byte' => ['=TEXT(E2,REPT("?",32000))', 38 + intdiv(32000 * 32000, 12000) + intdiv(32000, 4)];
     }
 
     /**

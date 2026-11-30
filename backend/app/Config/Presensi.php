@@ -167,9 +167,11 @@ class Presensi extends BaseConfig
     public const BYTE_PER_BEBAN_TEKS_SEL_RUMUS_IMPOR = 128;
 
     /**
-     * Batas atas byte hasil `SUBSTITUTE` (teks sumber + kemunculan × teks pengganti, ditaksir dari teks terpanjang
-     * workbook dan literal di rumus): kalkulator menyusun hasilnya dulu, baru memeriksa batas 32.767 huruf, jadi hasil
-     * sementara puluhan MB menghabiskan memori. Lebih besar dari ini → ditolak.
+     * Batas atas byte hasil teks satu panggilan: `SUBSTITUTE` (teks sumber + kemunculan × teks pengganti), `REPT` (ulang ×
+     * teks), operator `&`, `CONCATENATE`, `CONCAT`, `REPLACE`, dan `TEXTJOIN` (jumlah byte teks + pemisah). Kalkulator
+     * menyusun hasil fungsi-fungsi ini dulu, baru memeriksa batas 32.767 huruf, jadi hasil sementara puluhan MB
+     * menghabiskan memori. Lebih besar dari ini → ditolak. Byte teks dari literal, isi sel bukan rumus, taksiran hasil sel
+     * rumus (CR-181 R5), atau teks terpanjang workbook.
      */
     public const MAKS_BYTE_HASIL_TEKS_RUMUS_IMPOR = 4 * 1024 * 1024;
 
