@@ -4,11 +4,11 @@
  * pilih bulan → tabel bawahan langsung dengan jumlah LKH per status; ⋮ "Lihat LKH" membuka daftar LKH bawahan itu pada
  * bulan yang sama (semua status kecuali dihapus). Penentuan bawahan oleh server.
  */
+import { Eye } from 'lucide-vue-next'
 import { formatTanggalIndonesia as tgl } from '@/shared/utils/dateTime'
 import { ref, watch } from 'vue'
 
-import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
-import { UiBadge, UiButton, UiNotice, UiTextField } from '@/shared/ui'
+import { UiBadge, UiButton, UiIconButton, UiNotice, UiTextField } from '@/shared/ui'
 
 import { describeApiError } from '../services/apiErrors'
 import { lkhService } from '../services/lkh.service'
@@ -102,12 +102,7 @@ async function lihat(row: LkhRekapItem): Promise<void> {
             <td class="px-4 py-3 text-right">{{ row.ditolak }}</td>
             <td class="px-4 py-3 text-right font-semibold">{{ row.total }}</td>
             <td class="sticky right-0 bg-white px-4 py-3 text-right">
-              <RowActionsMenu
-                :actions="[{ key: 'lihat', label: 'Lihat LKH' }]"
-                :label="`Aksi untuk rekap ${row.nama}`"
-                :testid="`lkh-rekap-actions-${row.nip}`"
-                @select="() => lihat(row)"
-              />
+              <UiIconButton :icon="Eye" :label="`Lihat LKH ${row.nama}`" :testid="`lkh-rekap-lihat-${row.nip}`" @click="lihat(row)" />
             </td>
           </tr>
         </tbody>
