@@ -7,13 +7,12 @@
  * 1.700 baris — tombol PDF dinonaktifkan dengan penjelasan saat lingkup kementerian, dan pesan 422 server tampil apa
  * adanya. Aksi per baris (⋮): "Lihat DRH". Akses role 1, 3, 4, 5, 8; data dari API, tidak ada data contoh.
  */
+import { FileText } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
-import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
-import type { RowAction } from '@/shared/components/rowActions'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiButton, UiCard, UiCheckbox, UiNotice, UiPagination, UiSearchInput, UiSelect, UiTextField } from '@/shared/ui'
+import { UiButton, UiCard, UiCheckbox, UiIconButton, UiNotice, UiPagination, UiSearchInput, UiSelect, UiTextField } from '@/shared/ui'
 import type { SelectOption } from '@/shared/ui'
 
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
@@ -211,7 +210,6 @@ async function unduh(format: DokumenFormat): Promise<void> {
   }
 }
 
-const AKSI: RowAction[] = [{ key: 'drh', label: 'Lihat DRH' }]
 
 async function onAksi(key: string, row: DokumenItem): Promise<void> {
   if (key !== 'drh') return
@@ -311,7 +309,7 @@ async function onAksi(key: string, row: DokumenItem): Promise<void> {
                   <td class="px-5 py-3 tabular-nums">{{ row.no }}</td>
                   <td v-for="k in kolom" :key="k.key" class="px-5 py-3 text-slate-800">{{ row[k.key] || '—' }}</td>
                   <td class="px-5 py-3 text-right">
-                    <RowActionsMenu :actions="AKSI" :label="`Aksi untuk ${row.nama}`" :testid="`dokumen-actions-${row.nip}`" @select="(key) => onAksi(key, row)" />
+                    <UiIconButton :icon="FileText" :label="`Lihat DRH ${row.nama}`" :testid="`dokumen-drh-${row.nip}`" @click="onAksi('drh', row)" />
                   </td>
                 </tr>
                 <tr v-if="data && items.length === 0">

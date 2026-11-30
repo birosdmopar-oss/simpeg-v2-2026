@@ -4,15 +4,13 @@
  * Aksi baris ⋮: Buka → Tandai dibaca → Hapus (ConfirmDialog). "Buka" menandai dibaca lalu membuka halaman sumber
  * (Q7-31: dibaca saat item dibuka). Hapus hanya untuk notifikasi riwayat (`dapat_dihapus`); layanan tanpa hapus (Q7-33).
  */
-import { CheckCheck } from 'lucide-vue-next'
+import { CheckCheck, ExternalLink, Trash2 } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { isApiError } from '@/lib/axios'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
-import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
-import type { RowAction } from '@/shared/components/rowActions'
-import { UiBadge, UiButton, UiNotice, UiPagination, UiSelect, type SelectOption } from '@/shared/ui'
+import { UiBadge, UiButton, UiIconButton, UiNotice, UiPagination, UiSelect, type SelectOption } from '@/shared/ui'
 import { formatApiDateTime } from '@/shared/utils/dateTime'
 
 import { useRingkasanNotifikasi } from '../composables/useRingkasanNotifikasi'
@@ -83,13 +81,9 @@ function toneStatus(label: string | null): 'success' | 'danger' | 'warning' | 'i
   }
 }
 
-function actionsFor(row: ItemNotifikasi): RowAction[] {
-  return [
-    { key: 'buka', label: 'Buka' },
-    { key: 'baca', label: 'Tandai dibaca', hidden: row.dibaca },
-    { key: 'hapus', label: 'Hapus', danger: true, hidden: !props.bolehHapus || !row.dapat_dihapus },
-  ]
-}
+/** MAKE-099 (AGENTS §1 daftar umpan): tombol ikon langsung; testid `notifikasi-<aksi>-<id>`. */
+const idUji = (row: ItemNotifikasi): string => row.id.replace(':', '-')
+const bolehHapusBaris = (row: ItemNotifikasi): boolean => props.bolehHapus && row.dapat_dihapus
 
 async function tandai(ids: string[] | 'semua'): Promise<void> {
   try {
@@ -188,13 +182,25 @@ async function hapus(): Promise<void> {
                 <UiBadge :tone="row.dibaca ? 'neutral' : 'primary'" size="sm">{{ row.dibaca ? 'Dibaca' : 'Belum Dibaca' }}</UiBadge>
               </div>
             </td>
-            <td class="sticky right-0 bg-white px-4 py-3 text-right">
-              <RowActionsMenu
-                :actions="actionsFor(row)"
-                :label="`Aksi untuk ${row.judul}`"
-                :testid="`notifikasi-actions-${row.id.replace(':', '-')}`"
-                @select="(key) => onAction(key, row)"
-              />
+            <td class="sticky right-0 whitespace-nowrap bg-white px-4 py-3 text-right">
+              <div class="inline-flex items-center gap-1">
+                <UiIconButton :icon="ExternalLink" :label="`Buka notifikasi ${row.judul}`" :testid="`notifikasi-buka-${idUji(row)}`" @click="onAction('buka', row)" />
+                <UiIconButton
+                  v-if="!row.dibaca"
+                  :icon="CheckCheck"
+                  :label="`Tandai dibaca notifikasi ${row.judul}`"
+                  :testid="`notifikasi-baca-${idUji(row)}`"
+                  @click="onAction('baca', row)"
+                />
+                <UiIconButton
+                  v-if="bolehHapusBaris(row)"
+                  :icon="Trash2"
+                  tone="danger"
+                  :label="`Hapus notifikasi ${row.judul}`"
+                  :testid="`notifikasi-hapus-${idUji(row)}`"
+                  @click="onAction('hapus', row)"
+                />
+              </div>
             </td>
           </tr>
         </tbody>

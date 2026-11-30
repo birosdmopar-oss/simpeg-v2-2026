@@ -15,10 +15,10 @@ vi.mock('@/features/auth/services/auth.service', () => ({
   authService: { me: vi.fn(), login: vi.fn(), logout: vi.fn().mockResolvedValue(undefined), changePassword: vi.fn() },
 }))
 
+import { clickIconAction, iconActions } from '@/shared/components/__tests__/iconActions.helpers'
 import { Role, type RoleCode } from '@/features/auth/types'
 import { resetHaloSimpeg, setRingkasanHalo } from '@/features/halo-simpeg/stores/haloSimpeg'
 import { api } from '@/lib/axios'
-import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/rowActionsMenu.helpers'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
 
 import DaftarNotifikasiTab from '../components/DaftarNotifikasiTab.vue'
@@ -134,23 +134,28 @@ describe('DaftarNotifikasiTab', () => {
     return { wrapper, router }
   }
 
-  it('aksi ⋮ per baris: Hapus hanya untuk riwayat, Tandai dibaca hanya yang belum dibaca', async () => {
+  it('aksi baris tombol ikon (MAKE-099): Hapus hanya untuk riwayat (merah, paling kanan), Tandai dibaca hanya yang belum dibaca', async () => {
     const { wrapper } = await mountTab()
     expect(wrapper.findAll('[data-testid^="notifikasi-row-"]')).toHaveLength(2)
 
-    expect((await rowMenuActions(wrapper, 'notifikasi-actions-alamat-5')).map((a) => a.label)).toEqual(['Buka', 'Tandai dibaca', 'Hapus'])
-    expect((await rowMenuActions(wrapper, 'notifikasi-actions-layanan-9')).map((a) => a.label)).toEqual(['Buka'])
+    expect(iconActions(wrapper, 'notifikasi-row-alamat:5')).toEqual([
+      { testid: 'notifikasi-buka-alamat-5', label: 'Buka notifikasi Riwayat Alamat', danger: false, disabled: false },
+      { testid: 'notifikasi-baca-alamat-5', label: 'Tandai dibaca notifikasi Riwayat Alamat', danger: false, disabled: false },
+      { testid: 'notifikasi-hapus-alamat-5', label: 'Hapus notifikasi Riwayat Alamat', danger: true, disabled: false },
+    ])
+    expect(iconActions(wrapper, 'notifikasi-row-layanan:9').map((a) => a.testid)).toEqual(['notifikasi-buka-layanan-9'])
+    expect(wrapper.find('[data-testid^="notifikasi-actions-"]').exists()).toBe(false)
   })
 
   it('role tanpa hak hapus tidak melihat Hapus', async () => {
     const { wrapper } = await mountTab(false)
-    expect((await rowMenuActions(wrapper, 'notifikasi-actions-alamat-5')).map((a) => a.label)).toEqual(['Buka', 'Tandai dibaca'])
+    expect(iconActions(wrapper, 'notifikasi-row-alamat:5').map((a) => a.testid)).toEqual(['notifikasi-buka-alamat-5', 'notifikasi-baca-alamat-5'])
   })
 
   it('Buka menandai dibaca lalu membuka halaman sumber (Q7-31)', async () => {
     const { wrapper, router } = await mountTab()
     const push = vi.spyOn(router, 'push')
-    await selectRowAction(wrapper, 'notifikasi-actions-alamat-5', 'buka')
+    await clickIconAction(wrapper, 'notifikasi-buka-alamat-5')
     await flushPromises()
 
     expect(post).toHaveBeenCalledWith('/notifikasi/baca', { ids: ['alamat:5'] })

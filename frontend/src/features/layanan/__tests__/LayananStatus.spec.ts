@@ -28,9 +28,9 @@ vi.mock('@/lib/axios', async (importOriginal) => {
 })
 vi.mock('@/features/master-data/services/master.service', () => ({ masterService: { options: vi.fn() } }))
 
+import { clickIconAction, iconActions } from '@/shared/components/__tests__/iconActions.helpers'
 import { Role } from '@/features/auth/types'
 import { masterService } from '@/features/master-data/services/master.service'
-import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/rowActionsMenu.helpers'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
 
 import * as berkas from '@/features/kepegawaian/services/berkasUnduhan'
@@ -191,23 +191,25 @@ describe('LayananStatusPage', () => {
     expect(baris.get('[data-testid="layanan-petugas"]').text()).toContain('PIC: Contoh PIC')
   })
 
-  it('tanpa PIC: catatan server tampil; ⋮ satu item Lihat detail dan membuka url_detail', async () => {
+  it('tanpa PIC: catatan server tampil; tombol ikon Lihat detail (MAKE-099) membuka url_detail', async () => {
     server.balasan['get /layanan/status'] = daftar([item({ petugas: [], catatan: 'PIC belum ditunjuk' })])
     const { wrapper, router } = await mountPage()
     expect(wrapper.get('[data-testid="layanan-petugas"]').text()).toContain('PIC belum ditunjuk')
 
-    expect((await rowMenuActions(wrapper, 'layanan-actions-tb-12')).map((a) => a.key)).toEqual(['detail'])
-    await selectRowAction(wrapper, 'layanan-actions-tb-12', 'detail')
+    expect(iconActions(wrapper, 'layanan-row-tb-12')).toEqual([
+      { testid: 'layanan-detail-tb-12', label: 'Lihat detail Tugas Belajar Contoh Pegawai, S.E.', danger: false, disabled: false },
+    ])
+    await clickIconAction(wrapper, 'layanan-detail-tb-12')
     await flushPromises()
 
     expect(router.currentRoute.value.path).toBe('/layanan/tb/12')
   })
 
-  it('tanpa hak detail (role 4/5): tidak ada menu ⋮', async () => {
+  it('tanpa hak detail (role 4/5): tidak ada tombol Lihat detail', async () => {
     server.balasan['get /layanan/status'] = daftar([item({ url_detail: null, aksi: { lihat_detail: '0' } })])
     const { wrapper } = await mountPage(Role.ADMIN_VIEW_ESELON1)
 
-    expect(wrapper.find('[data-testid="layanan-actions-tb-12"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="layanan-detail-tb-12"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="layanan-row-tb-12"]').text()).toContain('Contoh Pegawai')
   })
 

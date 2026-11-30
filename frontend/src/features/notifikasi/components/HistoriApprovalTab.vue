@@ -3,20 +3,18 @@
  * Tab "Histori Approval" (legacy `hr/notification/ah`): data yang sudah diproses pengguna pada bulan terpilih
  * (12 bulan terakhir, dari server). Aksi ⋮ "Buka" membuka halaman sumber.
  */
+import { ExternalLink } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { isApiError } from '@/lib/axios'
-import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
-import type { RowAction } from '@/shared/components/rowActions'
-import { UiBadge, UiNotice, UiPagination, UiSelect, type SelectOption } from '@/shared/ui'
+import { UiBadge, UiIconButton, UiNotice, UiPagination, UiSelect, type SelectOption } from '@/shared/ui'
 import { formatApiDateTime } from '@/shared/utils/dateTime'
 
 import { notifikasiService } from '../services/notifikasi.service'
 import type { HistoriApproval, ItemApproval } from '../types'
 
 const PER_PAGE = 20
-const AKSI: RowAction[] = [{ key: 'buka', label: 'Buka' }]
 const NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
 
 const router = useRouter()
@@ -106,11 +104,11 @@ function toneStatus(label: string | null): 'success' | 'danger' | 'warning' | 'n
               <span v-else class="text-slate-500">—</span>
             </td>
             <td class="sticky right-0 bg-white px-4 py-3 text-right">
-              <RowActionsMenu
-                :actions="AKSI"
-                :label="`Aksi untuk ${row.judul} ${row.nama ?? row.nip ?? ''}`"
-                :testid="`histori-actions-${row.id.replace(':', '-')}`"
-                @select="(key) => onAction(key, row)"
+              <UiIconButton
+                :icon="ExternalLink"
+                :label="`Buka ${row.judul} ${row.nama ?? row.nip ?? ''}`.trim()"
+                :testid="`histori-buka-${row.id.replace(':', '-')}`"
+                @click="onAction('buka', row)"
               />
             </td>
           </tr>
