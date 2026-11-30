@@ -241,7 +241,7 @@ const optionClass = (selectedNow: boolean): string[] => [
         side="bottom"
         align="start"
         :side-offset="4"
-        class="z-[60] w-44 rounded-xl border border-slate-200 bg-white p-2 text-body2 shadow-panel focus:outline-none"
+        class="z-[60] w-44 rounded-v5-lg border border-v5-border bg-white p-2 text-body2 shadow-v5-glass-regular focus:outline-none"
         role="dialog"
         aria-label="Pilih jam"
         data-testid="ui-time-panel"

@@ -71,10 +71,10 @@ describe('UiButton appearance="v5"', () => {
     expect(w.text()).toBe('Kembali ke halaman masuk')
   })
 
-  it('tampilan bawaan tidak berubah', () => {
+  it('tampilan bawaan (CR-195): pill navy 38 + glow token brand (bukan kelas appearance v5)', () => {
     const cls = mount(UiButton).classes()
-    expect(cls).toEqual(expect.arrayContaining(['bg-brand-primary', 'h-10', 'rounded-lg']))
-    expect(cls.some((c) => c.includes('v5'))).toBe(false)
+    expect(cls).toEqual(expect.arrayContaining(['bg-brand-primary', 'h-[38px]', 'rounded-full', 'shadow-v5-button']))
+    expect(cls).not.toContain('bg-v5-primary')
   })
 })
 
@@ -111,12 +111,12 @@ describe('UiTextField appearance="v5"', () => {
     expect(input.classes()).toContain('bg-v5-disabled')
   })
 
-  it('tampilan bawaan (stacked) tidak berubah: tanpa kelas v5 dan tanpa ikon di helper', () => {
+  it('tampilan bawaan stacked (CR-195): gaya field V5 berisi putih, border token danger, helper berikon', () => {
     const w = mount(UiTextField, { props: { label: 'L', state: 'error', helpText: 'Salah' } })
-    expect(w.find('label').classes()).toEqual(['mb-1', 'block', 'text-body2', 'font-medium', 'text-danger'])
-    expect(w.find('input').classes()).toEqual(expect.arrayContaining(['h-11', 'rounded-lg', 'border-danger']))
-    expect(w.html()).not.toContain('v5')
-    expect(w.find('p').find('svg').exists()).toBe(false)
+    expect(w.find('label').classes()).toEqual(expect.arrayContaining(['font-medium', 'text-v5-text']))
+    expect(w.find('input').classes()).toEqual(expect.arrayContaining(['h-[38px]', 'rounded-v5-md', 'border-danger', 'bg-white']))
+    expect(w.find('input').classes()).not.toContain('bg-v5-field')
+    expect(w.find('p').find('svg').exists()).toBe(true)
   })
 })
 
@@ -151,10 +151,10 @@ describe('UiNotice appearance="v5"', () => {
     expect(w.emitted('dismiss')).toHaveLength(1)
   })
 
-  it('tampilan bawaan tidak berubah', () => {
+  it('tampilan bawaan (CR-195): kotak Alert V5 (radius 12, tint), role sama, tanpa data-appearance', () => {
     const w = mount(UiNotice, { props: { tone: 'danger' }, slots: { default: 'x' } })
     expect(w.attributes('role')).toBe('alert')
-    expect(w.classes()).toEqual(expect.arrayContaining(['rounded-xl', 'bg-danger-soft']))
+    expect(w.classes()).toEqual(expect.arrayContaining(['rounded-v5-md', 'bg-danger-soft', 'text-danger-strong']))
     expect(w.attributes('data-appearance')).toBeUndefined()
   })
 })

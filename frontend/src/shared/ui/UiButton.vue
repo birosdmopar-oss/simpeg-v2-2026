@@ -3,9 +3,10 @@
  * Tombol — Laporan Redesign §3.3 (Gambar "Tombol"): 6 varian warna (Primary, Secondary, Error, Warning,
  * Info, Success) x 2 tampilan (Default/solid dan Outline).
  *
- * Catatan pemetaan (CR-194, V5 §3.1): "Primary" solid = aksi utama navy #2D3F9A (brand.primary, hover #3A52CC,
- * pressed #22348B). Outline/ghost/soft Primary memakai biru aktif #4560E6 (brand.tertiary). Varian `brand` = navy yang
- * sama (dipertahankan untuk pemanggil lama).
+ * Catatan pemetaan (CR-194/CR-195, V5 §3.1): "Primary" = aksi utama navy #2D3F9A (solid + glow; outline/ghost/soft
+ * juga navy — biru #4560E6 hanya untuk aktif/fokus). Varian `brand` = navy yang sama (pemanggil lama). `accent` =
+ * oranye #B85A00 untuk CTA halaman "Tambah …". Secondary = abu 12% + teks gelap. Warning solid = amber + teks gelap.
+ * Bentuk pill (radius penuh), md tinggi 38; ring fokus 2 lapis biru.
  *
  * Reusable: dipakai seluruh halaman redesign. Render sebagai <button> atau <RouterLink>/<a> lewat prop `to`/`href`.
  *
@@ -19,7 +20,7 @@ import type { RouteLocationRaw } from 'vue-router'
 
 const props = withDefaults(
   defineProps<{
-    variant?: 'primary' | 'secondary' | 'error' | 'warning' | 'info' | 'success' | 'brand'
+    variant?: 'primary' | 'secondary' | 'error' | 'warning' | 'info' | 'success' | 'brand' | 'accent'
     appearance?: 'solid' | 'outline' | 'ghost' | 'soft' | 'v5'
     size?: 'sm' | 'md' | 'lg'
     type?: 'button' | 'submit' | 'reset'
@@ -42,52 +43,63 @@ const props = withDefaults(
   },
 )
 
-const SOLID: Record<NonNullable<typeof props.variant>, string> = {
-  primary: 'bg-brand-primary text-white hover:bg-brand-primary-hover active:bg-brand-primary-pressed',
-  secondary: 'bg-muted text-white hover:bg-[#6f7378] active:bg-[#5d6166]',
+type Varian = 'primary' | 'secondary' | 'error' | 'warning' | 'info' | 'success' | 'brand' | 'accent'
+
+const SOLID: Record<Varian, string> = {
+  primary: 'bg-brand-primary text-white shadow-v5-button hover:bg-brand-primary-hover active:bg-brand-primary-pressed',
+  // CR-195: Secondary V5 = isi abu 12% + teks gelap (Batal, Kembali).
+  secondary: 'bg-v5-disabled text-v5-text hover:bg-v5-secondary-hover active:bg-v5-secondary-pressed',
   error: 'bg-danger text-white hover:bg-danger-strong active:bg-danger-strong',
-  // CR-194 R1: teks putih di atas warning/info/success V5 < 4,5:1, jadi solid memakai tingkat `strong`.
-  warning: 'bg-warning-strong text-white hover:bg-warning-strong/90 active:bg-warning-strong',
+  // CR-195: warning kembali amber V5 dengan teks gelap (#1D1D1F di atas #F59E0B ≈ 8:1).
+  warning: 'bg-warning text-v5-text hover:brightness-95 active:brightness-90',
+  // CR-194 R1: teks putih di atas info/success V5 < 4,5:1, jadi solid memakai tingkat `strong`.
   info: 'bg-info-strong text-white hover:bg-info-strong/90 active:bg-info-strong',
   success: 'bg-success-strong text-white hover:bg-success-strong/90 active:bg-success-strong',
-  brand: 'bg-brand-primary text-white hover:bg-brand-primary-hover active:bg-brand-primary-pressed',
+  brand: 'bg-brand-primary text-white shadow-v5-button hover:bg-brand-primary-hover active:bg-brand-primary-pressed',
+  // CR-195: CTA halaman "Tambah …" (D1), oranye #B85A00 + glow oranye.
+  accent: 'bg-brand-accent text-white shadow-v5-button-accent hover:bg-brand-accent-hover active:bg-brand-accent-hover',
 }
 
-const OUTLINE: Record<NonNullable<typeof props.variant>, string> = {
-  primary: 'border border-brand-tertiary text-brand-tertiary hover:bg-brand-tertiary/10',
-  secondary: 'border border-slate-300 text-muted hover:bg-muted-soft',
+// CR-195: outline/ghost/soft Primary memakai navy (#4560E6 khusus aktif/fokus).
+const OUTLINE: Record<Varian, string> = {
+  primary: 'border border-brand-primary text-brand-primary hover:bg-brand-primary/10',
+  secondary: 'border border-v5-border text-v5-text hover:bg-slate-50',
   error: 'border border-danger text-danger hover:bg-danger-soft',
   warning: 'border border-warning text-warning-strong hover:bg-warning-soft',
   info: 'border border-info text-info-strong hover:bg-info-soft',
   success: 'border border-success text-success-strong hover:bg-success-soft',
   brand: 'border border-brand-primary text-brand-primary hover:bg-brand-primary/10',
+  accent: 'border border-brand-accent text-brand-accent hover:bg-brand-accent/10',
 }
 
-const GHOST: Record<NonNullable<typeof props.variant>, string> = {
-  primary: 'text-brand-tertiary hover:bg-brand-tertiary/10',
-  secondary: 'text-slate-600 hover:bg-slate-100',
+const GHOST: Record<Varian, string> = {
+  primary: 'text-brand-primary hover:bg-brand-primary/10',
+  secondary: 'text-v5-text-secondary hover:bg-slate-100',
   error: 'text-danger hover:bg-danger-soft',
   warning: 'text-warning-strong hover:bg-warning-soft',
   info: 'text-info-strong hover:bg-info-soft',
   success: 'text-success-strong hover:bg-success-soft',
   brand: 'text-brand-primary hover:bg-brand-primary/10',
+  accent: 'text-brand-accent hover:bg-brand-accent/10',
 }
 
 /** Latar abu/tint lembut tanpa border — tombol "Export" / "Cetak" pada mockup bab 4. */
-const SOFT: Record<NonNullable<typeof props.variant>, string> = {
-  primary: 'bg-brand-tertiary/10 text-brand-tertiary hover:bg-brand-tertiary/20',
-  secondary: 'bg-slate-100 text-slate-600 hover:bg-slate-200',
+const SOFT: Record<Varian, string> = {
+  primary: 'bg-brand-primary/10 text-brand-primary hover:bg-brand-primary/15',
+  secondary: 'bg-slate-100 text-v5-text-secondary hover:bg-slate-200',
   error: 'bg-danger-soft text-danger hover:bg-danger/20',
   warning: 'bg-warning-soft text-warning-strong hover:bg-warning/20',
   info: 'bg-info-soft text-info-strong hover:bg-info/20',
   success: 'bg-success-soft text-success-strong hover:bg-success/20',
-  brand: 'bg-brand-primary/10 text-brand-primary hover:bg-brand-primary/20',
+  brand: 'bg-brand-primary/10 text-brand-primary hover:bg-brand-primary/15',
+  accent: 'bg-brand-accent/10 text-brand-accent-hover hover:bg-brand-accent/15',
 }
 
+/** CR-195: bentuk pill V5 (§3.1) — md tinggi 38 / padding 20 / Body Medium 14; sm 32; lg 48. */
 const SIZES = {
-  sm: 'h-8 gap-1.5 rounded-lg px-3 text-body2',
-  md: 'h-10 gap-2 rounded-lg px-4 text-body1',
-  lg: 'h-12 gap-2 rounded-xl px-5 text-body1',
+  sm: 'h-8 gap-1.5 rounded-full px-3.5 text-[13px]',
+  md: 'h-[38px] gap-2 rounded-full px-5 text-[14px]',
+  lg: 'h-12 gap-2 rounded-full px-6 text-[15px]',
 } as const
 
 /** V5 Primary (spesifikasi §3.1): pill 38, padding 20, gap 8, Body/Medium 14/22. */
@@ -110,8 +122,9 @@ const classes = computed(() =>
   props.appearance === 'v5'
     ? [V5_BASE, v5State.value, props.block ? 'w-full' : '']
     : [
-        'inline-flex select-none items-center justify-center font-medium transition',
-        'disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
+        'inline-flex select-none items-center justify-center font-medium leading-[22px] tracking-[-0.1px] transition',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2 focus-visible:ring-offset-white',
+        'disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
         SIZES[props.size],
         { solid: SOLID, outline: OUTLINE, ghost: GHOST, soft: SOFT }[props.appearance][props.variant],
         props.block ? 'w-full' : '',

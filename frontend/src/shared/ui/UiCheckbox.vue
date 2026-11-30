@@ -46,24 +46,24 @@ const id = useId()
         @change="emit('update:modelValue', ($event.target as HTMLInputElement).checked)"
       />
       <span
-        class="pointer-events-none flex h-5 w-5 items-center justify-center rounded-md border-2 transition"
+        class="pointer-events-none flex h-5 w-5 items-center justify-center rounded-[6px] border-[1.5px] transition"
         :class="[
           modelValue
             ? disabled
               ? 'border-transparent bg-brand-tertiary/40'
               : 'border-transparent bg-brand-tertiary'
             : disabled
-              ? 'border-slate-200 bg-slate-100'
+              ? 'border-v5-border bg-v5-disabled'
               : invalid
                 ? 'border-danger bg-white'
-                : 'border-slate-300 bg-white',
-          'peer-focus-visible:ring-2 peer-focus-visible:ring-brand-tertiary/50 peer-focus-visible:ring-offset-2',
+                : 'border-v5-border-strong bg-white group-hover:border-brand-tertiary',
+          'peer-focus-visible:ring-2 peer-focus-visible:ring-brand-tertiary peer-focus-visible:ring-offset-2',
         ]"
       >
         <Check v-if="modelValue" class="h-3.5 w-3.5 text-white" stroke-width="3" aria-hidden="true" />
       </span>
     </span>
-    <span v-if="label" class="text-body1" :class="disabled ? 'text-slate-400' : 'text-slate-700'">{{ label }}</span>
+    <span v-if="label" class="text-[14px]" :class="disabled ? 'text-v5-text-disabled' : 'text-v5-text'">{{ label }}</span>
     <slot />
   </label>
 </template>

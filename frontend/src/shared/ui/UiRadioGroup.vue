@@ -33,16 +33,16 @@ const id = useId()
 
 <template>
   <fieldset class="min-w-0" :aria-describedby="helpText ? `${id}-help` : undefined">
-    <legend v-if="label" class="mb-2 text-body2 font-medium" :class="state === 'error' ? 'text-danger' : 'text-slate-700'">
-      {{ label }}<span v-if="required" class="text-danger"> *</span>
+    <legend v-if="label" class="mb-2 text-[13px] font-medium leading-5" :class="state === 'error' ? 'text-danger-strong' : 'text-v5-text'">
+      {{ label }}<span v-if="required" class="text-danger-strong"> *</span>
     </legend>
 
     <div :class="direction === 'column' ? 'flex flex-col gap-y-2' : 'flex flex-wrap items-center gap-x-6 gap-y-2'">
       <label
         v-for="opt in options"
         :key="opt.value"
-        class="inline-flex items-center gap-2 text-body1"
-        :class="disabled || opt.disabled ? 'cursor-not-allowed text-slate-400' : 'cursor-pointer text-slate-700'"
+        class="group inline-flex items-center gap-2 text-[14px]"
+        :class="disabled || opt.disabled ? 'cursor-not-allowed text-v5-text-disabled' : 'cursor-pointer text-v5-text'"
       >
         <span class="relative inline-flex h-5 w-5 shrink-0">
           <input
@@ -56,9 +56,11 @@ const id = useId()
             @change="emit('update:modelValue', opt.value)"
           />
           <span
-            class="pointer-events-none flex h-5 w-5 items-center justify-center rounded-full border-2 bg-white transition peer-focus-visible:ring-2 peer-focus-visible:ring-brand-tertiary/50 peer-focus-visible:ring-offset-2"
+            class="pointer-events-none flex h-5 w-5 items-center justify-center rounded-full border-[1.5px] bg-white transition peer-focus-visible:ring-2 peer-focus-visible:ring-brand-tertiary peer-focus-visible:ring-offset-2"
             :class="[
-              modelValue === opt.value ? (disabled ? 'border-brand-tertiary/40' : 'border-brand-tertiary') : state === 'error' ? 'border-danger' : 'border-slate-300',
+              modelValue === opt.value
+                ? disabled ? 'border-brand-tertiary/40' : 'border-brand-tertiary'
+                : state === 'error' ? 'border-danger' : 'border-v5-border-strong group-hover:border-brand-tertiary',
             ]"
           >
             <span
@@ -72,7 +74,7 @@ const id = useId()
       </label>
     </div>
 
-    <p v-if="helpText" :id="`${id}-help`" class="mt-1 text-caption" :class="state === 'error' ? 'text-danger' : 'text-slate-500'">
+    <p v-if="helpText" :id="`${id}-help`" class="mt-1 text-[13px] leading-5" :class="state === 'error' ? 'text-danger-strong' : 'text-v5-text-muted'">
       {{ helpText }}
     </p>
   </fieldset>

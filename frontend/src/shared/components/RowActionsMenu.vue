@@ -12,6 +12,9 @@
  * saat navigasi panah, jadi alasannya tak pernah terbaca): item tetap bisa difokus, `aria-disabled="true"`, nama = label
  * (`aria-labelledby`), keterangan lewat `aria-describedby` tanpa opacity; `pilih()` menolak aksinya (menu tetap terbuka, tanpa
  * event). Item `disabled` tanpa keterangan tetap dilewati seperti sebelumnya.
+ *
+ * CR-195 (V5): panel kaca (glass-regular), item 36 px, sorotan keyboard/hover bercincin biru #4560E6, Hapus merah dengan
+ * pemisah. API `RowAction`, urutan item, dan label AGENTS §1 tidak berubah; pemicu tetap di luar UiTooltip (CR-068).
  */
 import { computed, onBeforeUnmount, ref, useId } from 'vue'
 import { MoreVertical } from 'lucide-vue-next'
@@ -88,7 +91,7 @@ onBeforeUnmount(() => {
           :disabled="disabled || visible.length === 0"
           :aria-label="label"
           :data-testid="testid"
-          class="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-brand-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary/60 disabled:opacity-40 aria-expanded:bg-slate-100 aria-expanded:text-brand-primary"
+          class="inline-grid h-8 w-8 place-items-center rounded-full text-v5-text-secondary transition hover:bg-slate-100 hover:text-brand-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2 disabled:opacity-40 aria-expanded:bg-brand-secondary aria-expanded:text-brand-primary"
         >
           <MoreVertical class="h-4 w-4" aria-hidden="true" />
         </button>
@@ -98,11 +101,11 @@ onBeforeUnmount(() => {
       <DropdownMenuContent
         align="end"
         :side-offset="4"
-        class="z-50 min-w-44 rounded-lg border border-slate-200 bg-white p-1 text-sm shadow-lg"
+        class="glass-regular z-50 min-w-48 rounded-v5-lg p-1.5 text-[14px]"
         :data-testid="testid ? `${testid}-menu` : undefined"
       >
         <template v-for="(action, i) in visible" :key="action.key">
-          <DropdownMenuSeparator v-if="action.danger && i > 0" class="my-1 h-px bg-slate-200" />
+          <DropdownMenuSeparator v-if="action.danger && i > 0" class="mx-1 my-1 h-px bg-v5-border-subtle" />
           <!-- as-child: props anak menang atas props radix (PrimitiveSlot), jadi `aria-disabled` item nonaktif berketerangan
                dipasang di anak; item lain tidak membawa atribut tambahan (DOM tetap satu div menuitem). -->
           <DropdownMenuItem
@@ -111,8 +114,8 @@ onBeforeUnmount(() => {
             :data-action="action.key"
             :aria-labelledby="action.keterangan ? idLabel(action.key) : undefined"
             :aria-describedby="action.keterangan ? idKeterangan(action.key) : undefined"
-            class="flex cursor-pointer select-none items-center gap-2 rounded-md px-2.5 py-1.5 outline-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 data-[nonaktif]:cursor-not-allowed"
-            :class="action.danger ? 'text-red-600 data-[highlighted]:bg-red-50' : 'text-slate-700 data-[highlighted]:bg-slate-100'"
+            class="flex min-h-9 cursor-pointer select-none items-center gap-2.5 rounded-v5-sm px-3 py-1.5 outline-none data-[highlighted]:ring-2 data-[highlighted]:ring-inset data-[highlighted]:ring-brand-tertiary data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 data-[nonaktif]:cursor-not-allowed"
+            :class="action.danger ? 'text-danger data-[highlighted]:bg-danger-soft' : 'text-v5-text data-[highlighted]:bg-brand-secondary'"
             @select="pilih(action, $event)"
           >
             <div v-bind="nonaktifTerfokus(action) ? { 'aria-disabled': 'true', 'data-nonaktif': '' } : {}">
@@ -120,7 +123,7 @@ onBeforeUnmount(() => {
               <template v-if="action.keterangan">
                 <span class="flex min-w-0 flex-col">
                   <span :id="idLabel(action.key)" :class="nonaktifTerfokus(action) ? 'opacity-40' : ''">{{ action.label }}</span>
-                  <span :id="idKeterangan(action.key)" class="max-w-64 whitespace-normal text-xs text-slate-600" data-keterangan>{{ action.keterangan }}</span>
+                  <span :id="idKeterangan(action.key)" class="max-w-64 whitespace-normal text-xs text-v5-text-secondary" data-keterangan>{{ action.keterangan }}</span>
                 </span>
               </template>
               <template v-else>{{ action.label }}</template>

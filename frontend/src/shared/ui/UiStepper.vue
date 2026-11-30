@@ -13,14 +13,15 @@ export type Step = { label: string; state: 'done' | 'current' | 'todo' }
 withDefaults(defineProps<{ steps: Step[]; tone?: 'info' | 'primary' | 'warning' }>(), { tone: 'info' })
 
 const TONES = {
-  info: { done: 'bg-info text-white', current: 'border-info text-info', line: 'bg-info', faint: 'border-info/30' },
+  // CR-195: teks status memakai *-strong / teks gelap agar >= 4,5:1.
+  info: { done: 'bg-info-strong text-white', current: 'border-info text-info-strong', line: 'bg-info', faint: 'border-info/30' },
   primary: {
     done: 'bg-brand-tertiary text-white',
     current: 'border-brand-tertiary text-brand-tertiary',
     line: 'bg-brand-tertiary',
     faint: 'border-brand-tertiary/30',
   },
-  warning: { done: 'bg-warning text-white', current: 'border-warning text-warning', line: 'bg-warning', faint: 'border-warning/30' },
+  warning: { done: 'bg-warning text-v5-text', current: 'border-warning text-warning-strong', line: 'bg-warning', faint: 'border-warning/30' },
 } as const
 </script>
 

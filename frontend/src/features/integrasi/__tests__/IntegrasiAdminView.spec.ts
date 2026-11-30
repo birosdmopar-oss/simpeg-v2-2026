@@ -13,10 +13,10 @@ vi.mock('../services/logIntegrasi.service', () => ({
   logIntegrasiService: { list: vi.fn(), tarikEkinerja: vi.fn() },
 }))
 
+import { clickIconAction } from '@/shared/components/__tests__/iconActions.helpers'
 import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { Role, type User } from '@/features/auth/types'
 import router from '@/router'
-import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/rowActionsMenu.helpers'
 import { buildNav } from '@/shared/layouts/nav.config'
 import { UiTextField } from '@/shared/ui'
 
@@ -175,14 +175,14 @@ describe('IntegrasiAdminView — log integrasi', () => {
     expect(lastQuery()).toEqual(query({ page: 3 }))
   })
 
-  it('menu ⋮: satu aksi "Lihat detail" → dialog detail berisi pesan teredaksi', async () => {
+  it('tombol ikon (MAKE-099): satu aksi "Lihat detail" → dialog detail berisi pesan teredaksi', async () => {
     const wrapper = await mountView()
 
-    const aksi = await rowMenuActions(wrapper, 'integrasi-actions-9')
-    expect(aksi.map((a) => [a.key, a.label, a.danger])).toEqual([['detail', 'Lihat detail', false]])
-    expect(wrapper.get('[data-testid="integrasi-actions-9"]').attributes('aria-label')).toBe('Aksi untuk log BSrE (e-sign) sign_pdf #9')
+    const tombol = wrapper.get('[data-testid="integrasi-detail-9"]')
+    expect(tombol.attributes('aria-label')).toBe('Lihat detail log BSrE (e-sign) sign_pdf #9')
+    expect(tombol.attributes('data-tone')).toBe('default')
 
-    await selectRowAction(wrapper, 'integrasi-actions-9', 'detail')
+    await clickIconAction(wrapper, 'integrasi-detail-9')
     const dialog = document.body.querySelector('[data-testid="integrasi-log-detail"]')
     expect(dialog).not.toBeNull()
     expect(dialog!.textContent).toContain('Gagal tanda tangan (teredaksi)')

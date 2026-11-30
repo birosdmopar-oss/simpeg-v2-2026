@@ -78,6 +78,28 @@ describe('token V5 global (CR-194)', () => {
     expect(kontras(a, b)).toBeGreaterThanOrEqual(4.5)
   })
 
+  it.each([
+    ['tombol solid warning: teks gelap di atas amber', '#1D1D1F', '#F59E0B'],
+    ['tombol accent outline/ghost: oranye di atas putih', '#B85A00', '#FFFFFF'],
+    ['tombol accent soft: accent-hover di atas accent/10', '#9E4D00', campur('#B85A00', 0.1)],
+    ['tombol accent soft hover: accent-hover di atas accent/15', '#9E4D00', campur('#B85A00', 0.15)],
+    ['tombol accent hover: putih di atas accent-hover', '#FFFFFF', '#9E4D00'],
+    ['tombol primary outline/ghost: navy di atas putih', '#2D3F9A', '#FFFFFF'],
+    ['tombol primary soft hover: navy di atas primary/15', '#2D3F9A', campur('#2D3F9A', 0.15)],
+    ['tombol secondary: teks gelap di atas abu 12% (di atas putih)', '#1D1D1F', campur('#787880', 0.12)],
+    ['badge netral: teks secondary di atas abu 12%', '#48484D', campur('#787880', 0.12)],
+    ['helper galat field stacked: danger di atas putih', '#D70015', '#FFFFFF'],
+    ['tab pill aktif: navy di atas primary-subtle', '#2D3F9A', '#EEF1FE'],
+    ['tab garis aktif: biru aktif di atas putih', '#4560E6', '#FFFFFF'],
+    ['item menu ⋮ tersorot: teks di atas primary-subtle', '#1D1D1F', '#EEF1FE'],
+    ['item menu ⋮ Hapus tersorot: danger di atas danger-soft', '#D70015', '#FDECEE'],
+    ['state message no-permission: warning-strong di atas soft', '#8A5208', '#FEF4E2'],
+    ['stepper warning selesai: teks gelap di atas amber', '#1D1D1F', '#F59E0B'],
+    ['stepper info selesai: putih di atas info-strong', '#FFFFFF', '#0B6690'],
+  ])('CR-195 kontras %s >= 4,5:1', (_n, a, b) => {
+    expect(kontras(a, b)).toBeGreaterThanOrEqual(4.5)
+  })
+
   it('R1: cincin logo sidebar (elemen non-teks) biru aktif di atas panel putih >= 3:1', () => {
     expect(kontras('#4560E6', '#FFFFFF')).toBeGreaterThanOrEqual(3)
   })

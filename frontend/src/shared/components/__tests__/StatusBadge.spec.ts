@@ -12,7 +12,7 @@ describe('StatusBadge', () => {
     [0, 'Menunggu', 'bg-warning-soft'],
     [1, 'Disetujui', 'bg-success-soft'],
     [2, 'Ditolak', 'bg-danger-soft'],
-    [10, 'Dihapus', 'bg-slate-100'],
+    [10, 'Dihapus', 'bg-v5-disabled'], // CR-195: netral = abu V5 12% (dulu bg-slate-100)
   ])('status %i → "%s" dengan warna %s', (status, label, tone) => {
     const badge = mount(StatusBadge, { props: { status } }).get('[data-testid="status-badge"]')
     expect(badge.text()).toBe(label)
@@ -33,6 +33,6 @@ describe('StatusBadge', () => {
   it('status tak dikenal → netral "Tidak diketahui"', () => {
     const badge = mount(StatusBadge, { props: { status: 7 } }).get('[data-testid="status-badge"]')
     expect(badge.text()).toBe('Tidak diketahui')
-    expect(badge.classes()).toContain('bg-slate-100')
+    expect(badge.classes()).toContain('bg-v5-disabled')
   })
 })
