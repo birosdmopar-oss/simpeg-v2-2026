@@ -3,8 +3,9 @@
  * Tombol — Laporan Redesign §3.3 (Gambar "Tombol"): 6 varian warna (Primary, Secondary, Error, Warning,
  * Info, Success) x 2 tampilan (Default/solid dan Outline).
  *
- * Catatan pemetaan: "Primary" pada dokumen tombol memakai biru #217AFF (warna tertiary palet), bukan navy.
- * Navy #1C3964 dipakai untuk elemen struktural (topbar, sidebar aktif) dan tersedia sebagai varian `brand`.
+ * Catatan pemetaan (CR-194, V5 §3.1): "Primary" solid = aksi utama navy #2D3F9A (brand.primary, hover #3A52CC,
+ * pressed #22348B). Outline/ghost/soft Primary memakai biru aktif #4560E6 (brand.tertiary). Varian `brand` = navy yang
+ * sama (dipertahankan untuk pemanggil lama).
  *
  * Reusable: dipakai seluruh halaman redesign. Render sebagai <button> atau <RouterLink>/<a> lewat prop `to`/`href`.
  *
@@ -42,13 +43,13 @@ const props = withDefaults(
 )
 
 const SOLID: Record<NonNullable<typeof props.variant>, string> = {
-  primary: 'bg-brand-tertiary text-white hover:bg-[#1667e0] active:bg-[#1259c4]',
+  primary: 'bg-brand-primary text-white hover:bg-brand-primary-hover active:bg-brand-primary-pressed',
   secondary: 'bg-muted text-white hover:bg-[#6f7378] active:bg-[#5d6166]',
   error: 'bg-danger text-white hover:bg-[#d84445] active:bg-[#c33a3b]',
   warning: 'bg-warning text-white hover:bg-[#f08f32] active:bg-[#dd8028]',
   info: 'bg-info text-white hover:bg-[#00a5ba] active:bg-[#008fa1]',
   success: 'bg-success text-white hover:bg-[#21b25f] active:bg-[#1c9b52]',
-  brand: 'bg-brand-primary text-white hover:bg-[#16304f] active:bg-[#112640]',
+  brand: 'bg-brand-primary text-white hover:bg-brand-primary-hover active:bg-brand-primary-pressed',
 }
 
 const OUTLINE: Record<NonNullable<typeof props.variant>, string> = {

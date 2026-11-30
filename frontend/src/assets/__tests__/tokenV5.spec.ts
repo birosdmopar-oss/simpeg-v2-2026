@@ -1,0 +1,100 @@
+/**
+ * CR-194 (izin #26.1) — fondasi token V5 global: nilai token brand/accent/link, Inter sebagai font global self-host
+ * (tanpa Google Fonts), kontras pasangan warna utama >= 4,5:1 (WCAG AA), dan material kaca + latar ambient beserta
+ * fallback-nya di main.css. jsdom tidak menghitung tampilan, jadi yang dikunci adalah nilai token dan teks aturan.
+ */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+import { describe, expect, it } from 'vitest'
+
+const akar = resolve(__dirname, '../../..')
+const baca = (rel: string): string => readFileSync(resolve(akar, rel), 'utf-8')
+
+type Warna = string | Record<string, string>
+interface Tema {
+  colors: Record<string, Record<string, Warna>>
+  fontFamily: Record<string, string[]>
+  borderRadius: Record<string, string>
+  boxShadow: Record<string, string>
+}
+
+async function tema(): Promise<Tema> {
+  const mod = (await import(/* @vite-ignore */ pathToFileURL(resolve(akar, 'tailwind.config.js')).href)) as {
+    default: { theme: { extend: Tema } }
+  }
+  return mod.default.theme.extend
+}
+
+const nilai = (w: Warna | undefined): string => (typeof w === 'string' ? w : (w?.DEFAULT ?? '')).toUpperCase()
+
+/** Kontras WCAG 2.x dua warna heks `#rrggbb` (pola statusPresensi.spec.ts). */
+function kontras(a: string, b: string): number {
+  const lum = (h: string): number => {
+    const c = [1, 3, 5].map((i) => Number.parseInt(h.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4))
+    return 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!
+  }
+  const [t, g] = [lum(a), lum(b)].sort((x, y) => y - x)
+  return (t! + 0.05) / (g! + 0.05)
+}
+
+describe('token V5 global (CR-194)', () => {
+  it('brand.* memakai nilai V5: primary navy (+hover/pressed), tertiary biru aktif, secondary primary-subtle, link, accent', async () => {
+    const brand = (await tema()).colors.brand!
+    expect(nilai(brand.primary)).toBe('#2D3F9A')
+    expect(brand.primary).toMatchObject({ hover: '#3A52CC', pressed: '#22348B' })
+    expect(nilai(brand.tertiary)).toBe('#4560E6')
+    expect(nilai(brand.secondary)).toBe('#EEF1FE')
+    expect(nilai(brand.link)).toBe('#3D58D8')
+    expect(nilai(brand.accent)).toBe('#B85A00')
+    expect(brand.accent).toMatchObject({ hover: '#9E4D00' })
+  })
+
+  it('token yang tidak termasuk CR-194 tetap: status presensi dan legacy', async () => {
+    const warna = (await tema()).colors
+    expect(nilai(warna.legacy!.primary)).toBe('#1A237E')
+    expect(nilai(warna.status!.kuning)).toBe('#8A5B00')
+  })
+
+  it('fontFamily.sans = Inter (self-host), font-v5 tetap alias yang sama; radius pill tersedia', async () => {
+    const t = await tema()
+    expect(t.fontFamily.sans![0]).toBe('"Inter Variable"')
+    expect(t.fontFamily.sans).not.toContain('"Public Sans"')
+    expect(t.fontFamily.v5).toEqual(t.fontFamily.sans)
+    expect(t.borderRadius['v5-pill']).toBe('999px')
+    expect(Object.keys(t.boxShadow)).toEqual(expect.arrayContaining(['v5-button-accent', 'v5-glass-thin', 'v5-glass-regular', 'v5-glass-thick']))
+  })
+
+  it('font diimpor global di main.ts; index.html tanpa Google Fonts', () => {
+    expect(baca('src/main.ts')).toContain("import '@fontsource-variable/inter'")
+    const html = baca('index.html')
+    expect(html).not.toMatch(/fonts\.googleapis\.com|fonts\.gstatic\.com/)
+    expect(html).not.toContain('Public+Sans')
+    expect(baca('src/features/auth/components/AuthCardLayout.vue')).not.toContain("import '@fontsource-variable/inter'")
+  })
+
+  it.each([
+    ['teks putih di atas navy primary', '#FFFFFF', '#2D3F9A'],
+    ['teks putih di atas primary hover', '#FFFFFF', '#3A52CC'],
+    ['tautan #3D58D8 di atas putih', '#3D58D8', '#FFFFFF'],
+    ['tautan #3D58D8 di atas surface/page', '#3D58D8', '#EEF1F8'],
+    ['teks putih di atas biru aktif (pagination/pilihan)', '#FFFFFF', '#4560E6'],
+    ['teks navy di atas primary-subtle (tab pill aktif)', '#2D3F9A', '#EEF1FE'],
+    ['teks putih di atas accent', '#FFFFFF', '#B85A00'],
+  ])('kontras %s >= 4,5:1', (_n, a, b) => {
+    expect(kontras(a, b)).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('main.css: material kaca thin/regular/thick + latar ambient, dengan fallback tanpa backdrop-filter, reduced transparency, forced colors', () => {
+    const css = baca('src/assets/main.css')
+    for (const k of ['.glass-thin', '.glass-regular', '.glass-thick', '.ambient-v5']) expect(css).toContain(k)
+    expect(css).toContain('backdrop-filter: blur(16px) saturate(1.2)')
+    expect(css).toContain('backdrop-filter: blur(28px) saturate(1.2)')
+    expect(css).toContain('backdrop-filter: blur(44px) saturate(1.2)')
+    expect(css).toContain('@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)))')
+    expect(css).toContain('@media (prefers-reduced-transparency: reduce)')
+    expect(css).toContain('@media (forced-colors: active)')
+    expect(css).not.toMatch(/Public Sans|googleapis/)
+  })
+})

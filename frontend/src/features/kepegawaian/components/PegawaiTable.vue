@@ -80,7 +80,7 @@ function actionsFor(row: PegawaiListItem): RowAction[] {
               <div class="min-w-0">
                 <RouterLink
                   :to="{ name: 'pegawai-detail', params: { nip: row.nip } }"
-                  class="block font-medium text-slate-900 hover:text-brand-tertiary hover:underline"
+                  class="block font-medium text-slate-900 hover:text-brand-link hover:underline"
                 >
                   {{ fullName(row) }}
                 </RouterLink>

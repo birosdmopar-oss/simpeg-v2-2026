@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Sidebar mengambang redesign (Laporan Redesign §4, Gambar 12): kartu putih bersudut besar berisi logo,
- * blok profil, lalu grup menu. Item aktif berlatar navy #1C3964 penuh.
+ * blok profil, lalu grup menu. Item aktif berlatar navy brand.primary (#2D3F9A sejak CR-194) penuh.
  *
  * - Mode ciut (ikon) HANYA di desktop (lg): `ciut = collapsed (preferensi) && isDesktop`. Drawer mobile SELALU mode penuh
  *   (logo + nama, profil lengkap, ikon + label) dan memakai tombol tutup (X); preferensi ciut tidak diubah saat viewport

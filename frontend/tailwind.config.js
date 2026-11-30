@@ -3,16 +3,26 @@
 // Token desain diambil langsung dari "Laporan Redesign Simpeg Kemenpar rev1" bab 3 (UI Components):
 // 3.1 Typhography, 3.2 Palet Warna, 3.3 Tombol, 3.4 Input, 3.5 Dropdown, 3.6 Checkbox, 3.7 Avatars.
 // Nilai `legacy` (ADR-020) dipertahankan sampai halaman lama selesai dimigrasi ke shell redesign.
+//
+// CR-194 (izin #26, K1/D1/D2): token V5 "Liquid Glass" menjadi default global. Nama token lama tetap (kelas pemakai
+// tidak perlu diganti), nilainya dipetakan ke peran V5 (spesifikasi desainer §2):
+//   brand.primary   #1C3964 → #2D3F9A  navy: aksi utama/tombol Primary, sidebar aktif, topbar, heading
+//   brand.tertiary  #217AFF → #4560E6  biru aktif/fokus: ring fokus, tab/halaman aktif, checkbox/radio, pilihan
+//   brand.secondary #FFC043 → #EEF1FE  latar terpilih (primary-subtle): tab pill aktif, cincin avatar
+//   brand.link      (baru)    #3D58D8  teks tautan
+//   brand.accent    (baru)    #B85A00  CTA halaman "Tambah …" (dipakai mulai CR-195)
 export default {
   content: ['./index.html', './src/**/*.{vue,ts}'],
   theme: {
     extend: {
       colors: {
-        // 3.2.1 Warna Primer
+        // 3.2.1 Warna Primer — nilai V5 (CR-194), lihat tabel pemetaan di atas.
         brand: {
-          primary: '#1C3964', // navy — sidebar aktif, topbar, heading
-          secondary: '#FFC043', // kuning — aksen tab aktif & garis identitas
-          tertiary: '#217AFF', // biru — aksi utama (tombol Primary, link, checkbox)
+          primary: { DEFAULT: '#2D3F9A', hover: '#3A52CC', pressed: '#22348B' }, // navy V5
+          secondary: '#EEF1FE', // V5 brand/primary-subtle — latar item terpilih (dulu kuning #FFC043)
+          tertiary: '#4560E6', // V5 brand/blue — aktif & fokus (dulu biru aksi #217AFF)
+          link: '#3D58D8', // V5 brand/link — teks tautan
+          accent: { DEFAULT: '#B85A00', hover: '#9E4D00' }, // V5 brand/accent — CTA "Tambah …"
         },
         // 3.2.2 Warna Semantik. `soft` = versi latar (tint) untuk badge/ikon, bukan bagian dokumen
         // tapi diturunkan dari warna yang sama agar kontras teks tetap >= WCAG AA.
@@ -37,8 +47,8 @@ export default {
           primary: '#1A237E',
           accent: '#E53935',
         },
-        // CR-190: token SIMPEG V5 "Liquid Glass" (spesifikasi desainer §2, keputusan D1). ADITIF: sementara hanya
-        // dipakai halaman auth (layout AuthCardLayout + prop `appearance="v5"`); token lama di atas tidak berubah.
+        // CR-190: token SIMPEG V5 "Liquid Glass" (spesifikasi desainer §2, keputusan D1). Dipakai halaman auth
+        // (layout AuthCardLayout + prop `appearance="v5"`) dan komponen V5; nilainya sama dengan peran brand.* di atas.
         v5: {
           primary: { DEFAULT: '#2D3F9A', hover: '#3A52CC', pressed: '#22348B' },
           blue: '#4560E6', // ring fokus
@@ -56,8 +66,10 @@ export default {
         },
       },
       fontFamily: {
-        sans: ['"Public Sans"', 'Montserrat', '"Open Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        // CR-190 (D2): Inter self-host (@fontsource-variable/inter, OFL), hanya lewat kelas `font-v5` di layout auth.
+        // CR-194 (D2): Inter self-host (@fontsource-variable/inter, OFL; diimpor di main.ts) untuk seluruh aplikasi,
+        // menggantikan Public Sans dari Google Fonts.
+        sans: ['"Inter Variable"', 'Inter', 'system-ui', 'sans-serif'],
+        // CR-190: alias lama layout auth; sama dengan `sans`.
         v5: ['"Inter Variable"', 'Inter', 'system-ui', 'sans-serif'],
       },
       // 3.1 Typhography — ukuran/line-height/weight persis dari tabel dokumen.
@@ -83,6 +95,8 @@ export default {
         'v5-lg': '18px',
         'v5-xl': '24px',
         'v5-2xl': '30px',
+        // CR-194: pill V5 (radius/full 999).
+        'v5-pill': '999px',
       },
       boxShadow: {
         card: '0 1px 2px 0 rgb(16 24 40 / 0.04), 0 1px 3px 0 rgb(16 24 40 / 0.06)',
@@ -93,6 +107,11 @@ export default {
         // CR-190: efek V5 (Liquid Glass Card, Shadow/Button Primary). Ring fokus V5 memakai utilitas ring-v5-blue/ring-v5-error + ring-offset putih.
         'v5-card': 'inset 0 1px 0 0 rgb(255 255 255 / 0.95), 0 30px 80px -16px rgb(28 33 64 / 0.28), 0 2px 8px 0 rgb(28 33 64 / 0.06)',
         'v5-button': '0 4px 14px 0 rgb(45 63 154 / 0.35), inset 0 1px 0 0 rgb(255 255 255 / 0.28)',
+        // CR-194: efek V5 lain (spesifikasi §2 Effects). Material kaca lengkap ada sebagai kelas di assets/main.css.
+        'v5-button-accent': '0 4px 14px 0 rgb(184 90 0 / 0.32), inset 0 1px 0 0 rgb(255 255 255 / 0.28)',
+        'v5-glass-thin': 'inset 0 1px 0 0 rgb(255 255 255 / 0.9), 0 2px 1px 0 rgb(28 33 64 / 0.03), 0 20px 6px -20px rgb(28 33 64 / 0.08)',
+        'v5-glass-regular': 'inset 0 1px 0 0 rgb(255 255 255 / 0.9), 0 2px 1px 0 rgb(28 33 64 / 0.04), 0 10px 32px 0 rgb(28 33 64 / 0.10)',
+        'v5-glass-thick': 'inset 0 1px 0 0 rgb(255 255 255 / 0.95), 0 6px 2px -4px rgb(28 33 64 / 0.06), 0 24px 64px 0 rgb(28 33 64 / 0.20)',
       },
       transitionDuration: {
         DEFAULT: '150ms',

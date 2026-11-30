@@ -14,7 +14,7 @@ const props = withDefaults(
     color?: string
     height?: number
   }>(),
-  { color: '#217AFF', height: 64 },
+  { color: '#4560E6', height: 64 },
 )
 
 const gradientId = useId()

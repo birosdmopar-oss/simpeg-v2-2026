@@ -23,7 +23,7 @@ const TONES = {
   warning: 'bg-warning-soft text-[#c96e17]',
   danger: 'bg-danger-soft text-[#c33a3b]',
   info: 'bg-info-soft text-[#00808f]',
-  secondary: 'bg-brand-secondary/20 text-[#8a6413]',
+  secondary: 'bg-v5-warning-subtle text-v5-warning-strong', // CR-194: dulu kuning brand.secondary
 } as const
 
 const DOTS = {
@@ -33,7 +33,7 @@ const DOTS = {
   warning: 'bg-warning',
   danger: 'bg-danger',
   info: 'bg-info',
-  secondary: 'bg-brand-secondary',
+  secondary: 'bg-v5-warning',
 } as const
 </script>
 

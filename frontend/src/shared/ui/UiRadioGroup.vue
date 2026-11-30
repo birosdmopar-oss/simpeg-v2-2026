@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Grup radio — dipakai "Jenis Kelamin" dan "Status Perkawinan" pada form Detail Pegawai (§4.1.6, Gambar 22).
- * Bulatan biru #217AFF saat terpilih (senada checkbox §3.6). Memakai <input type="radio"> asli sehingga
+ * Bulatan biru aktif brand.tertiary (#4560E6, CR-194) saat terpilih (senada checkbox §3.6). Memakai <input type="radio"> asli sehingga
  * navigasi panah, fokus, dan pembaca layar bekerja tanpa skrip tambahan.
  *
  * Reusable.

@@ -35,7 +35,7 @@ const TONES: Record<StatTone, { chipBg: string; chipText: string; stroke: string
   danger: { chipBg: 'bg-danger-soft', chipText: 'text-danger', stroke: '#EA5455', ring: 'border-danger/35' },
   warning: { chipBg: 'bg-warning-soft', chipText: 'text-warning', stroke: '#FF9F43', ring: 'border-warning/35' },
   info: { chipBg: 'bg-info-soft', chipText: 'text-info', stroke: '#00BAD1', ring: 'border-info/35' },
-  primary: { chipBg: 'bg-brand-tertiary/10', chipText: 'text-brand-tertiary', stroke: '#217AFF', ring: 'border-brand-tertiary/35' },
+  primary: { chipBg: 'bg-brand-tertiary/10', chipText: 'text-brand-tertiary', stroke: '#4560E6', ring: 'border-brand-tertiary/35' },
 }
 </script>
 

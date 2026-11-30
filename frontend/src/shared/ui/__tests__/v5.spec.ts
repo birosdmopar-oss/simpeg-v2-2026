@@ -73,7 +73,7 @@ describe('UiButton appearance="v5"', () => {
 
   it('tampilan bawaan tidak berubah', () => {
     const cls = mount(UiButton).classes()
-    expect(cls).toEqual(expect.arrayContaining(['bg-brand-tertiary', 'h-10', 'rounded-lg']))
+    expect(cls).toEqual(expect.arrayContaining(['bg-brand-primary', 'h-10', 'rounded-lg']))
     expect(cls.some((c) => c.includes('v5'))).toBe(false)
   })
 })

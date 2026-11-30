@@ -28,11 +28,11 @@ import {
 } from '..'
 
 describe('UiButton', () => {
-  it('bawaan: Primary solid biru #217AFF (bukan navy), type="button"', () => {
+  it('bawaan: Primary solid navy V5 #2D3F9A (CR-194; dulu biru #217AFF), type="button"', () => {
     const w = mount(UiButton, { slots: { default: 'Simpan' } })
     expect(w.element.tagName).toBe('BUTTON')
     expect(w.attributes('type')).toBe('button')
-    expect(w.classes()).toContain('bg-brand-tertiary')
+    expect(w.classes()).toContain('bg-brand-primary')
     expect(w.text()).toBe('Simpan')
   })
 
