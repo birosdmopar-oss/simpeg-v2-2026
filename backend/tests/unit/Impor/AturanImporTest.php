@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Impor;
 
+use App\Libraries\Impor\AturanTahap2;
 use App\Libraries\Impor\ImporGagal;
 use App\Libraries\Impor\Keputusan;
 use App\Libraries\Impor\PenjagaTujuan;
@@ -173,5 +174,14 @@ final class AturanImporTest extends CIUnitTestCase
     {
         PenjagaTujuan::periksa('simpeg_v2_t_up1', 'up1_legacy_salinan', 'simpeg_v2_t_up1', ['simpeg_v2']);
         $this->addToAssertionCount(1);
+    }
+
+    public function testFaqRateMembuangNipKosongSesudahNormalisasi(): void
+    {
+        // CR-176: nilai `nip` sudah dinormalisasi mesin (rujukan ''/0 → NULL, karakter tak terlihat dibuang → '').
+        $baris = ['id_faq_article' => 1, 'nip' => '000000000000000001', 'rate' => 1];
+        $this->assertSame($baris, AturanTahap2::faqRate($baris));
+        $this->assertSame(AturanTahap2::KODE_FAQ_RATE_NIP_KOSONG, AturanTahap2::faqRate(['nip' => null] + $baris));
+        $this->assertSame(AturanTahap2::KODE_FAQ_RATE_NIP_KOSONG, AturanTahap2::faqRate(['nip' => ''] + $baris));
     }
 }

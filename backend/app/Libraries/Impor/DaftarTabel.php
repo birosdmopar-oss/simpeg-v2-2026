@@ -737,6 +737,20 @@ final class DaftarTabel
                 kolomKode: ['nip'],
                 praPindai: AturanKonten::praPindaiSkl(...),
             ),
+            // CR-176 (DBV-035): rating FAQ. PK komposit (id_faq_article tidak unik) → kunciUrut, tanpa praPindai berkunci PK.
+            // NIP yatim → gagal dengan jumlah (rujukan, FK fk_nip_faqrate_to_peg masih ditahan); created_by yatim → NULL.
+            new DefinisiTabel(
+                'faq_rate',
+                'id_faq_article',
+                'G-10 D2, CR-176, DBV-035',
+                statusDomain: null,
+                khusus: AturanTahap2::faqRate(...),
+                domain: ['rate' => [1, 2]],
+                kolomKode: ['nip'],
+                yatimKeNull: ['created_by'],
+                kunciUrut: ['id_faq_article', 'nip'],
+                rujukan: ['nip' => ['pegawai', 'nip'], 'created_by' => ['pengguna', 'id_pengguna']],
+            ),
         ];
     }
 
