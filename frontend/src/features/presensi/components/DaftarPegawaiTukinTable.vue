@@ -2,14 +2,14 @@
 /**
  * Tabel daftar pegawai Laporan Tukin (PRD 5C §7.3; API `GET presensi/tukin/pegawai[-il]`). Kolom mengikuti respons API
  * (Nama + NIP, Gol/Ruang, Jabatan, Eselon, Unit/Satker, Pendidikan, Jenis Pegawai), bukan semua kolom legacy `list_lt.php`.
- * Aksi ⋮ (AGENTS.md §1): "Lihat laporan" lalu "Unduh PDF"; testid `tukin-actions-<nip>`.
+ * Aksi tombol ikon langsung (AGENTS.md §1, MAKE-099): "Lihat laporan" lalu "Unduh PDF"; testid `tukin-lihat-<nip>` dan
+ * `tukin-pdf-<nip>`. Unduh PDF nonaktif (dengan alasan di tooltip) selama satu unduhan berjalan.
  */
+import { Download, Eye } from 'lucide-vue-next'
 import { ref } from 'vue'
 
-import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
-import type { RowAction } from '@/shared/components/rowActions'
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
-import { UiAvatar } from '@/shared/ui'
+import { UiAvatar, UiIconButton } from '@/shared/ui'
 
 import type { PegawaiTukin } from '../types.laporan.tukin'
 
@@ -20,10 +20,6 @@ const emit = defineEmits<{ action: [key: 'lihat' | 'pdf', row: PegawaiTukin] }>(
 const wadah = ref<HTMLElement | null>(null)
 const { actionsShadow, updateActionsShadow } = useStickyActionsShadow(wadah, [() => props.items, () => props.memuat])
 
-const aksi = (): RowAction[] => [
-  { key: 'lihat', label: 'Lihat laporan' },
-  { key: 'pdf', label: 'Unduh PDF', disabled: props.mengunduh !== null },
-]
 const pendidikan = (p: PegawaiTukin['pendidikan']): string => [p.strata, p.jurusan].filter((s) => s !== '').join(' - ')
 </script>
 
@@ -68,8 +64,18 @@ const pendidikan = (p: PegawaiTukin['pendidikan']): string => [p.strata, p.jurus
           </td>
           <td class="min-w-[18rem] px-4 py-3 text-slate-700">{{ pendidikan(row.pendidikan) || '-' }}</td>
           <td class="min-w-[10rem] px-4 py-3 text-slate-700">{{ row.jenis_pegawai || '-' }}</td>
-          <td class="sticky right-0 bg-white px-4 py-3 text-right" :class="{ 'shadow-sticky-end': actionsShadow }">
-            <RowActionsMenu :actions="aksi()" :label="`Aksi untuk ${row.nama}`" :testid="`tukin-actions-${row.nip}`" @select="(key) => emit('action', key as 'lihat' | 'pdf', row)" />
+          <td class="sticky right-0 whitespace-nowrap bg-white px-4 py-3 text-right" :class="{ 'shadow-sticky-end': actionsShadow }">
+            <div class="inline-flex items-center gap-1">
+              <UiIconButton :icon="Eye" :label="`Lihat laporan ${row.nama}`" :testid="`tukin-lihat-${row.nip}`" @click="emit('action', 'lihat', row)" />
+              <UiIconButton
+                :icon="Download"
+                :label="`Unduh PDF ${row.nama}`"
+                :disabled="mengunduh !== null"
+                disabled-reason="Tunggu unduhan PDF yang sedang berjalan selesai."
+                :testid="`tukin-pdf-${row.nip}`"
+                @click="emit('action', 'pdf', row)"
+              />
+            </div>
           </td>
         </tr>
       </tbody>

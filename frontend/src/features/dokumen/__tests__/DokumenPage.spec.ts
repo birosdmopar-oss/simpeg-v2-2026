@@ -14,11 +14,11 @@ vi.mock('@/lib/axios', () => ({
 }))
 vi.mock('@/features/kepegawaian/services/berkasUnduhan', () => ({ ambilBerkas: vi.fn(), kirimBerkas: vi.fn(), simpanBerkas: vi.fn() }))
 
+import { clickIconAction } from '@/shared/components/__tests__/iconActions.helpers'
 import { Role } from '@/features/auth/types'
 import { ambilBerkas, kirimBerkas, simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 import type { LingkupTersedia } from '@/features/laporan/types'
 import { api } from '@/lib/axios'
-import { selectRowAction } from '@/shared/components/__tests__/rowActionsMenu.helpers'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
 
 import { paramsDokumen, pesanGalatUnduhan } from '../dokumen.service'
@@ -187,12 +187,12 @@ describe('DokumenPage — daftar & unduh (MAKE-037)', () => {
     expect(ambilBerkas).toHaveBeenCalledWith('/dokumen/pensiun/xlsx', 'dokumen_pensiun', { tahun: '2027', sampai: '2029' })
   })
 
-  it('aksi baris ⋮ "Lihat DRH" mengunduh DRH pegawai', async () => {
+  it('aksi baris tombol ikon "Lihat DRH" (MAKE-099) mengunduh DRH pegawai', async () => {
     pasangApi()
     const wrapper = await mountPage('duk')
-    expect(wrapper.get('[data-testid="dokumen-actions-198501012010011002"]').attributes('aria-label')).toBe('Aksi untuk Budi')
+    expect(wrapper.get('[data-testid="dokumen-drh-198501012010011002"]').attributes('aria-label')).toBe('Lihat DRH Budi')
 
-    await selectRowAction(wrapper, 'dokumen-actions-198501012010011002', 'drh')
+    await clickIconAction(wrapper, 'dokumen-drh-198501012010011002')
     await flushPromises()
     expect(ambilBerkas).toHaveBeenCalledWith('/pegawai/198501012010011002/drh', 'drh_198501012010011002')
     expect(simpanBerkas).toHaveBeenCalledWith(berkas)

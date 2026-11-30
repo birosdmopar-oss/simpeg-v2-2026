@@ -14,9 +14,7 @@ import { Eye, RefreshCw } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
-import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
-import type { RowAction } from '@/shared/components/rowActions'
-import { UiBadge, UiButton, UiPagination, UiSelect, UiTextField } from '@/shared/ui'
+import { UiBadge, UiButton, UiIconButton, UiPagination, UiSelect, UiTextField } from '@/shared/ui'
 
 import LogIntegrasiDetailDialog from '../components/LogIntegrasiDetailDialog.vue'
 import TarikEkinerjaDialog from '../components/TarikEkinerjaDialog.vue'
@@ -110,10 +108,6 @@ function http(row: LogIntegrasiRow): string {
 }
 
 /** Aksi baris (AGENTS.md §1): log baca-saja → hanya "Lihat detail". */
-function rowActions(): RowAction[] {
-  return [{ key: 'detail', label: 'Lihat detail', icon: Eye }]
-}
-
 function onRowAction(row: LogIntegrasiRow, key: string): void {
   if (key === 'detail') detail.value = { open: true, row }
 }
@@ -238,11 +232,11 @@ onMounted(() => {
               <UiBadge :tone="row.status === 1 ? 'success' : 'danger'" dot>{{ LABEL_STATUS[row.status] ?? row.status }}</UiBadge>
             </td>
             <td class="px-4 py-3 text-right">
-              <RowActionsMenu
-                :actions="rowActions()"
-                :label="`Aksi untuk log ${labelLayanan(row.layanan)} ${row.operasi} #${row.id_integrasi_log}`"
-                :testid="`integrasi-actions-${row.id_integrasi_log}`"
-                @select="onRowAction(row, $event)"
+              <UiIconButton
+                :icon="Eye"
+                :label="`Lihat detail log ${labelLayanan(row.layanan)} ${row.operasi} #${row.id_integrasi_log}`"
+                :testid="`integrasi-detail-${row.id_integrasi_log}`"
+                @click="onRowAction(row, 'detail')"
               />
             </td>
           </tr>

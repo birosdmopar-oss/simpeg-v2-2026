@@ -2,15 +2,14 @@
 /**
  * Tabel Status Layanan (Gambar 17 / PRD §6.11.1): Nama Pegawai (avatar + NIP) · Jenis Layanan (+ ringkasan) · Status Layanan
  * (`UiStepper` dari `tahap[]` + badge server) · PIC/Petugas · Aksi ⋮. Read-only: satu aksi "Lihat detail" (`aksi.lihat_detail`
- * dari server; tanpa itu — mis. role 4/5 — tidak ada menu). `layanan-actions-<jenis>-<id>`, kolom Aksi sticky kanan.
+ * dari server; tanpa itu — mis. role 4/5 — tidak ada menu). tombol ikon "Lihat detail" `layanan-detail-<jenis>-<id>` (MAKE-099), kolom Aksi sticky kanan.
  */
+import { Eye } from 'lucide-vue-next'
 import { formatTanggalIndonesia as tgl } from '@/shared/utils/dateTime'
 import { ref } from 'vue'
 
-import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
-import type { RowAction } from '@/shared/components/rowActions'
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
-import { UiAvatar, UiStepper } from '@/shared/ui'
+import { UiAvatar, UiIconButton, UiStepper } from '@/shared/ui'
 
 import { nadaStepper, tahapKeSteps } from '../tahapStepper'
 import type { LayananStatusItem } from '../types'
@@ -27,7 +26,6 @@ const emit = defineEmits<{ action: [key: string, row: LayananStatusItem] }>()
 const wadah = ref<HTMLElement | null>(null)
 const { actionsShadow, updateActionsShadow } = useStickyActionsShadow(wadah, [() => props.items, () => props.memuat])
 
-const aksi = (row: LayananStatusItem): RowAction[] => [{ key: 'detail', label: 'Lihat detail', hidden: !row.lihat_detail }]
 const kunci = (row: LayananStatusItem): string => `${row.jenis}-${row.id}`
 </script>
 
@@ -79,12 +77,12 @@ const kunci = (row: LayananStatusItem): string => `${row.jenis}-${row.id}`
             <span v-else class="text-slate-500">{{ row.catatan ?? '—' }}</span>
           </td>
           <td class="sticky right-0 bg-white px-4 py-3 text-right" :class="{ 'shadow-sticky-end': actionsShadow }">
-            <RowActionsMenu
+            <UiIconButton
               v-if="row.lihat_detail"
-              :actions="aksi(row)"
-              :label="`Aksi untuk ${row.jenis_layanan} ${row.nama}`"
-              :testid="`layanan-actions-${kunci(row)}`"
-              @select="(key) => emit('action', key, row)"
+              :icon="Eye"
+              :label="`Lihat detail ${row.jenis_layanan} ${row.nama}`"
+              :testid="`layanan-detail-${kunci(row)}`"
+              @click="emit('action', 'detail', row)"
             />
             <span v-else class="text-slate-400" aria-hidden="true">—</span>
           </td>

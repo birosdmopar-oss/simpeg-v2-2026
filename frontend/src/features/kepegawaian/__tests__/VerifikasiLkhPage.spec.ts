@@ -9,8 +9,9 @@ vi.mock('../services/lkh.service', () => ({
   lkhService: { list: vi.fn(), verifikasi: vi.fn(), opsi: vi.fn(), detail: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), process: vi.fn(), pdf: vi.fn(), rekap: vi.fn(), rekapBawahan: vi.fn() },
 }))
 
-import { Role } from '@/features/auth/types'
 import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/rowActionsMenu.helpers'
+import { clickIconAction } from '@/shared/components/__tests__/iconActions.helpers'
+import { Role } from '@/features/auth/types'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
 
 import { lkhService } from '../services/lkh.service'
@@ -173,7 +174,8 @@ describe('VerifikasiLkhPage', () => {
     expect(w.get('[data-testid="lkh-rekap-row-199001012015011001"]').text()).toContain('Ani')
     expect(q<HTMLInputElement>('[data-testid="lkh-rekap-bulan"] input')?.value).toBe('10/2026')
 
-    await selectRowAction(w, 'lkh-rekap-actions-199001012015011001', 'lihat')
+    expect(w.get('[data-testid="lkh-rekap-lihat-199001012015011001"]').attributes('aria-label')).toBe('Lihat LKH Ani')
+    await clickIconAction(w, 'lkh-rekap-lihat-199001012015011001')
     await flushPromises()
     expect(svc.rekapBawahan).toHaveBeenCalledWith('199001012015011001', '2026-10')
     expect(w.get('[data-testid="lkh-rekap-detail"]').text()).toContain('Disetujui')

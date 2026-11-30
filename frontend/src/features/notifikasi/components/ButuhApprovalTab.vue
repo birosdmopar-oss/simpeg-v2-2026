@@ -4,21 +4,18 @@
  * antrean modulnya, plus daftar riwayat lintas pegawai yang menunggu proses (role 1/3 — v2 tidak punya halaman antrean
  * riwayat lain). Proses tetap di halaman sumber (aksi ⋮ "Proses").
  */
-import { ArrowRight } from 'lucide-vue-next'
+import { ArrowRight, ClipboardCheck } from 'lucide-vue-next'
 import { onMounted, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 
 import { isApiError } from '@/lib/axios'
-import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
-import type { RowAction } from '@/shared/components/rowActions'
-import { UiBadge, UiNotice, UiPagination } from '@/shared/ui'
+import { UiBadge, UiIconButton, UiNotice, UiPagination } from '@/shared/ui'
 import { formatApiDateTime } from '@/shared/utils/dateTime'
 
 import { notifikasiService } from '../services/notifikasi.service'
 import type { ButuhApproval, ItemApproval } from '../types'
 
 const PER_PAGE = 20
-const AKSI: RowAction[] = [{ key: 'proses', label: 'Proses' }]
 
 const router = useRouter()
 const data = ref<ButuhApproval | null>(null)
@@ -95,11 +92,11 @@ function onAction(key: string, row: ItemApproval): void {
               </td>
               <td class="px-4 py-3"><UiBadge tone="warning" size="sm">{{ row.status_label ?? 'Menunggu' }}</UiBadge></td>
               <td class="sticky right-0 bg-white px-4 py-3 text-right">
-                <RowActionsMenu
-                  :actions="AKSI"
-                  :label="`Aksi untuk ${row.judul} ${row.nama ?? row.nip ?? ''}`"
-                  :testid="`butuh-approval-actions-${row.id.replace(':', '-')}`"
-                  @select="(key) => onAction(key, row)"
+                <UiIconButton
+                  :icon="ClipboardCheck"
+                  :label="`Proses ${row.judul} ${row.nama ?? row.nip ?? ''}`.trim()"
+                  :testid="`butuh-approval-proses-${row.id.replace(':', '-')}`"
+                  @click="onAction('proses', row)"
                 />
               </td>
             </tr>

@@ -27,9 +27,9 @@ vi.mock('@/lib/axios', async (importOriginal) => {
 })
 vi.mock('@/features/master-data/services/master.service', () => ({ masterService: { options: vi.fn(async () => []) } }))
 
+import { clickIconAction, iconActions } from '@/shared/components/__tests__/iconActions.helpers'
 import { Role, type RoleCode } from '@/features/auth/types'
 import * as berkas from '@/features/kepegawaian/services/berkasUnduhan'
-import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/rowActionsMenu.helpers'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
 import { bulanPeriodeTukinWib } from '../composables/useFilterLaporan'
 import { defineComponent, h } from 'vue'
@@ -108,7 +108,10 @@ describe('LaporanTukinDaftarPage', () => {
     expect(wrapper.get('[data-testid="filter-laporan"]').text()).toMatch(/Unit/)
     expect(minta('/presensi/tukin/pegawai')[0]!.params).toEqual({ page: 1, per_page: 25, unit_satker: '0' })
     expect(wrapper.get(`[data-testid="tukin-row-${NIP}"]`).text()).toContain('Budi Santoso')
-    expect((await rowMenuActions(wrapper, `tukin-actions-${NIP}`)).map((a) => [a.key, a.label])).toEqual([['lihat', 'Lihat laporan'], ['pdf', 'Unduh PDF']])
+    expect(iconActions(wrapper, `tukin-row-${NIP}`).map((a) => [a.testid, a.label.split(' ').slice(0, 2).join(' ')])).toEqual([
+      [`tukin-lihat-${NIP}`, 'Lihat laporan'],
+      [`tukin-pdf-${NIP}`, 'Unduh PDF'],
+    ])
   })
 
   it('CR-079: kolom panjang punya lebar minimum (sel ≤ ±2–3 baris teks, tabel menggulir horizontal) dan tinggi minimum wadah 20rem', async () => {
@@ -134,7 +137,7 @@ describe('LaporanTukinDaftarPage', () => {
   it('Lihat laporan membawa bulan filter ke halaman laporan', async () => {
     server.balasan['get /presensi/tukin/pegawai'] = sukses(daftar())
     const { wrapper, router } = await mountDaftar()
-    await selectRowAction(wrapper, `tukin-actions-${NIP}`, 'lihat')
+    await clickIconAction(wrapper, `tukin-lihat-${NIP}`)
     await flushPromises()
     expect(router.currentRoute.value.name).toBe('presensi-tukin-pegawai')
     expect(router.currentRoute.value.params.nip).toBe(NIP)
@@ -148,13 +151,13 @@ describe('LaporanTukinDaftarPage', () => {
     }
     const simpan = vi.spyOn(berkas, 'simpanBerkas').mockImplementation(() => undefined)
     const { wrapper } = await mountDaftar()
-    await selectRowAction(wrapper, `tukin-actions-${NIP}`, 'pdf')
+    await clickIconAction(wrapper, `tukin-pdf-${NIP}`)
     await flushPromises()
     expect(simpan).toHaveBeenCalledWith({ blob: expect.any(Blob), nama: `tukin_${NIP}_2026-10.pdf` })
 
     simpan.mockClear()
     server.balasan[`get /presensi/tukin/laporan/${NIP}/pdf`] = galat(422, 'data_tukin_belum_tersedia')
-    await selectRowAction(wrapper, `tukin-actions-${NIP}`, 'pdf')
+    await clickIconAction(wrapper, `tukin-pdf-${NIP}`)
     await flushPromises()
     expect(q('[data-testid="tukin-unduh-galat"]')?.textContent).toContain('belum tersedia')
     expect(simpan).not.toHaveBeenCalled()
