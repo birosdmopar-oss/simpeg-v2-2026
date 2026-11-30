@@ -30,10 +30,10 @@ withDefaults(
 defineEmits<{ dismiss: [] }>()
 
 const TONES = {
-  info: { box: 'border-info/30 bg-info-soft text-[#00646f]', icon: Info },
-  success: { box: 'border-success/30 bg-success-soft text-[#1c7a4a]', icon: CircleCheck },
-  warning: { box: 'border-warning/40 bg-warning-soft text-[#8a4f0f]', icon: TriangleAlert },
-  danger: { box: 'border-danger/30 bg-danger-soft text-[#a52b2c]', icon: CircleAlert },
+  info: { box: 'border-info/30 bg-info-soft text-info-strong', icon: Info },
+  success: { box: 'border-success/30 bg-success-soft text-success-strong', icon: CircleCheck },
+  warning: { box: 'border-warning/40 bg-warning-soft text-warning-strong', icon: TriangleAlert },
+  danger: { box: 'border-danger/30 bg-danger-soft text-danger-strong', icon: CircleAlert },
 } as const
 
 /** V5: latar `*-subtle`, ikon warna status, judul `*-strong` (kontras >= 4.5:1 di atas tint). */

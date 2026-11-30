@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Kotak Ceklis — Laporan Redesign §3.6. Empat state pada gambar: kosong, tercentang (biru #217AFF),
+ * Kotak Ceklis — Laporan Redesign §3.6. Empat state pada gambar: kosong, tercentang (biru aktif brand.tertiary #4560E6, CR-194),
  * disabled kosong (abu), disabled tercentang (biru pudar).
  *
  * Reusable. Input asli disembunyikan secara visual (bukan display:none) agar tetap fokusable.

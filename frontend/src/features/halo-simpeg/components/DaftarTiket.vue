@@ -268,7 +268,7 @@ const teksKosong = computed(() =>
             v-else
             :key="t.id"
             class="align-top"
-            :class="idAktif === t.id ? 'bg-[#E8F1FF]' : ''"
+            :class="idAktif === t.id ? 'bg-brand-secondary' : ''"
             :aria-current="idAktif === t.id ? 'true' : undefined"
             :data-testid="`halo-tiket-row-${t.id}`"
           >
@@ -299,7 +299,7 @@ const teksKosong = computed(() =>
             </td>
             <td
               class="sticky right-0 z-10 px-4 py-3 text-right"
-              :class="[idAktif === t.id ? 'bg-[#E8F1FF]' : 'bg-white', { 'shadow-sticky-end': actionsShadow }]"
+              :class="[idAktif === t.id ? 'bg-brand-secondary' : 'bg-white', { 'shadow-sticky-end': actionsShadow }]"
               data-kolom="aksi"
             >
               <RowActionsMenu :actions="aksiBaris(t)" :label="`Aksi untuk ${t.subjek}`" :testid="`halo-tiket-actions-${t.id}`" @select="onAksi(t, $event)" />

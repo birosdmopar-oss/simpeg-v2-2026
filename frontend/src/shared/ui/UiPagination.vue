@@ -61,7 +61,7 @@ function go(page: number): void {
           p === page
             ? 'bg-brand-tertiary text-white'
             : p === page + 1
-              ? 'bg-brand-tertiary/15 text-brand-tertiary hover:bg-brand-tertiary/25'
+              ? 'bg-brand-tertiary/10 text-brand-primary hover:bg-brand-tertiary/15'
               : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
         "
         :aria-current="p === page ? 'page' : undefined"

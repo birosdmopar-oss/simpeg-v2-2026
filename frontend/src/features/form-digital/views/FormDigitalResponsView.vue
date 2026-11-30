@@ -136,7 +136,7 @@ onMounted(() => void load())
               <button
                 v-if="row.berkas.includes(k.id)"
                 type="button"
-                class="inline-flex items-center gap-1 text-brand-tertiary hover:underline"
+                class="inline-flex items-center gap-1 text-brand-link hover:underline"
                 :data-testid="`form-digital-berkas-${row.id}-${k.id}`"
                 @click="unduhBerkas(row, k.id)"
               >

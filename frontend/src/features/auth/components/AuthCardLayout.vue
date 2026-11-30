@@ -5,7 +5,8 @@
  * blok brand (lockup logo Kemenpar | Wonderful Indonesia, wordmark SIMPEG), pembatas, isi halaman dari slot, dan
  * footer sertifikat elektronik BSrE.
  *
- * - Font Inter (self-host, @fontsource-variable/inter) hanya berlaku di dalam layout ini (`font-v5`).
+ * - Font Inter (self-host, @fontsource-variable/inter) diimpor global di src/main.ts sejak CR-194; layout ini tetap
+ *   memakai alias `font-v5`.
  * - Foto latar: `<picture>` AVIF → WebP → JPG; layar ≤ 1024 px memakai WebP 960 px. Foto Gunung Bromo dari Unsplash
  *   (1k7YRkRaXc0) masih aset sementara sampai ada foto resmi.
  * - Kaca: isi putih 72% (surface/card), `backdrop-filter: blur(44px) saturate(1.2)` (+ prefiks -webkit-). Fallback
@@ -14,8 +15,6 @@
  *   teks sertifikat tidak terlipat. Lebar < 360 px: footer bertumpuk (logo di atas, pemisah disembunyikan, teks rata
  *   tengah).
  */
-import '@fontsource-variable/inter'
-
 import bgJpg from '@/assets/auth/login-bg.jpg'
 import bgAvif from '@/assets/auth/login-bg.avif'
 import bgWebp from '@/assets/auth/login-bg.webp'

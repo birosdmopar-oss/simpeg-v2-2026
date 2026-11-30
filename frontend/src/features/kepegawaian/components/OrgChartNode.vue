@@ -29,7 +29,7 @@ defineProps<{ node: OrgNode }>()
       </p>
       <p v-if="node.sub" class="mt-1 text-caption text-slate-500">{{ node.sub }}</p>
       <template v-if="!node.jf">
-        <span class="my-2 block h-0.5 w-12 rounded-full bg-gradient-to-r from-brand-primary to-brand-secondary" aria-hidden="true" />
+        <span class="my-2 block h-0.5 w-12 rounded-full bg-gradient-to-r from-brand-primary to-brand-tertiary" aria-hidden="true" />
         <p v-if="node.pejabat" class="flex items-start gap-2 text-body2 text-slate-900">
           <span class="min-w-0 break-words">{{ node.pejabat }}</span>
           <UiBadge v-if="node.jenis === 'plt' || node.jenis === 'plh'" tone="warning" :data-testid="`org-node-${node.id}-jenis`">
@@ -70,12 +70,12 @@ defineProps<{ node: OrgNode }>()
   right: 50%;
   width: 50%;
   height: 1.5rem;
-  border-top: 2px solid theme('colors.brand.primary');
+  border-top: 2px solid theme('colors.brand.primary.DEFAULT');
 }
 .org-tree li::after {
   right: auto;
   left: 50%;
-  border-left: 2px solid theme('colors.brand.primary');
+  border-left: 2px solid theme('colors.brand.primary.DEFAULT');
 }
 .org-tree li:only-child::before,
 .org-tree li:only-child::after {
@@ -89,7 +89,7 @@ defineProps<{ node: OrgNode }>()
   border: 0 none;
 }
 .org-tree li:last-child::before {
-  border-right: 2px solid theme('colors.brand.primary');
+  border-right: 2px solid theme('colors.brand.primary.DEFAULT');
   border-radius: 0 0.75rem 0 0;
 }
 .org-tree li:first-child::after {
@@ -101,7 +101,7 @@ defineProps<{ node: OrgNode }>()
   top: 0;
   left: 50%;
   height: 1.5rem;
-  border-left: 2px solid theme('colors.brand.primary');
+  border-left: 2px solid theme('colors.brand.primary.DEFAULT');
 }
 /* Simpul akar tidak punya sambungan ke atas. */
 .org-tree > li {

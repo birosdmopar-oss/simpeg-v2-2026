@@ -19,11 +19,11 @@ withDefaults(
 const TONES = {
   neutral: 'bg-slate-100 text-slate-600',
   primary: 'bg-brand-tertiary/10 text-brand-tertiary',
-  success: 'bg-success-soft text-[#1c9b52]',
-  warning: 'bg-warning-soft text-[#c96e17]',
-  danger: 'bg-danger-soft text-[#c33a3b]',
-  info: 'bg-info-soft text-[#00808f]',
-  secondary: 'bg-brand-secondary/20 text-[#8a6413]',
+  success: 'bg-success-soft text-success-strong',
+  warning: 'bg-warning-soft text-warning-strong',
+  danger: 'bg-danger-soft text-danger-strong',
+  info: 'bg-info-soft text-info-strong',
+  secondary: 'bg-v5-warning-subtle text-v5-warning-strong', // CR-194: dulu kuning brand.secondary; nilai = warning
 } as const
 
 const DOTS = {
@@ -33,7 +33,7 @@ const DOTS = {
   warning: 'bg-warning',
   danger: 'bg-danger',
   info: 'bg-info',
-  secondary: 'bg-brand-secondary',
+  secondary: 'bg-v5-warning',
 } as const
 </script>
 

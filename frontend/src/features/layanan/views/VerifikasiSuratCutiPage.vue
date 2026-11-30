@@ -69,7 +69,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <main class="flex min-h-screen items-center justify-center bg-gradient-to-br from-brand-primary to-[#0f2447] px-4 py-10">
+  <main class="flex min-h-screen items-center justify-center bg-gradient-to-br from-brand-primary to-brand-primary-pressed px-4 py-10">
     <div class="w-full max-w-md">
       <div class="mb-6 text-center text-white">
         <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-white/10">
