@@ -52,7 +52,7 @@ defineEmits<{ select: [format: ExportFormat['key']] }>()
           @select="$emit('select', format.key)"
         >
           <FileText v-if="format.key === 'pdf'" class="h-4 w-4 text-danger" aria-hidden="true" />
-          <FileSpreadsheet v-else class="h-4 w-4 text-success" aria-hidden="true" />
+          <FileSpreadsheet v-else class="h-4 w-4 text-success-strong" aria-hidden="true" />
           {{ format.label }}
         </DropdownMenuItem>
       </DropdownMenuContent>

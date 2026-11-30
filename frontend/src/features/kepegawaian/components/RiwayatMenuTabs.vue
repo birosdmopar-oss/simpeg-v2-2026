@@ -94,7 +94,7 @@ watch(() => props.modelValue, () => void tampilkanAktif())
               <button
                 type="button"
                 class="w-full rounded-lg px-3 py-2 text-left text-body2 transition"
-                :class="menu.key === modelValue ? 'bg-brand-secondary font-medium text-brand-primary' : 'text-slate-700 hover:bg-slate-100'"
+                :class="menu.key === modelValue ? 'border-brand-tertiary/40 bg-brand-secondary font-semibold text-brand-primary' : 'text-slate-700 hover:bg-slate-100'"
                 :data-menu="menu.key"
                 @click="select(menu.key)"
               >

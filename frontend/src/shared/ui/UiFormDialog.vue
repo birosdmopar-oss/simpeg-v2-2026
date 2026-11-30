@@ -1,0 +1,68 @@
+<script setup lang="ts">
+/**
+ * Kerangka modal form V5 (CR-195, spesifikasi §3.3 Modal / §4.3): lebar 640 (`size="md"`, bawaan) atau 480/800,
+ * header berisi judul (+ deskripsi opsional) dan tombol ×, badan bergulir mandiri, footer kanan lewat slot `footer`
+ * (mis. Batal abu + Simpan navy). Backdrop terang dengan blur 6 (Elevation/Overlay).
+ *
+ * Dibangun di atas radix-vue Dialog seperti dialog form yang ada: fokus terkunci di dalam dialog, Esc dan tombol ×
+ * menutup (emit `update:open` false), dan fokus kembali ke pemicu saat ditutup. Isi form (field, validasi, submit)
+ * tetap milik pemanggil; komponen ini hanya tampilan.
+ */
+import { X } from 'lucide-vue-next'
+import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
+
+withDefaults(
+  defineProps<{
+    open: boolean
+    title: string
+    description?: string
+    size?: 'sm' | 'md' | 'lg'
+    /** Label aksesibel tombol × (bawaan "Tutup"). */
+    closeLabel?: string
+    testid?: string
+  }>(),
+  { description: '', size: 'md', closeLabel: 'Tutup', testid: undefined },
+)
+
+const emit = defineEmits<{ 'update:open': [value: boolean] }>()
+
+const LEBAR = { sm: 'max-w-[480px]', md: 'max-w-[640px]', lg: 'max-w-[800px]' } as const
+</script>
+
+<template>
+  <DialogRoot :open="open" @update:open="emit('update:open', $event)">
+    <DialogPortal>
+      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/20 backdrop-blur-[6px]" data-ui="form-dialog-overlay" />
+      <DialogContent
+        class="fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-v5-xl border border-white/75 bg-white shadow-v5-glass-thick focus:outline-none"
+        :class="LEBAR[size]"
+        :data-testid="testid"
+        data-ui="form-dialog"
+      >
+        <header class="flex items-start justify-between gap-4 px-6 pb-4 pt-6">
+          <div class="min-w-0">
+            <DialogTitle class="text-[22px] font-semibold leading-[30px] tracking-[-0.3px] text-v5-text">{{ title }}</DialogTitle>
+            <DialogDescription v-if="description" class="mt-1 text-[13px] leading-5 text-v5-text-muted">
+              {{ description }}
+            </DialogDescription>
+          </div>
+          <DialogClose
+            class="-mr-1 grid h-9 w-9 shrink-0 place-items-center rounded-full text-v5-text-muted transition hover:bg-slate-100 hover:text-v5-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2"
+            :aria-label="closeLabel"
+            data-ui="form-dialog-close"
+          >
+            <X class="h-5 w-5" aria-hidden="true" />
+          </DialogClose>
+        </header>
+
+        <div class="min-h-0 flex-1 overflow-y-auto px-6 pb-6" data-ui="form-dialog-body">
+          <slot />
+        </div>
+
+        <footer v-if="$slots.footer" class="flex justify-end gap-2 border-t border-v5-border-subtle px-6 py-4" data-ui="form-dialog-footer">
+          <slot name="footer" />
+        </footer>
+      </DialogContent>
+    </DialogPortal>
+  </DialogRoot>
+</template>

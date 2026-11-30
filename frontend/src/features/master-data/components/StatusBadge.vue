@@ -1,8 +1,11 @@
 <script setup lang="ts">
 /**
  * Badge status master (G-TC #7), status legacy: Aktif = hijau, Tidak Aktif = abu, Dihapus = merah.
+ * CR-195: pill bertitik V5 lewat UiBadge; label (AGENTS §1.5) dan `data-status` tetap.
  */
 import { computed } from 'vue'
+
+import { UiBadge } from '@/shared/ui'
 
 import { MASTER_STATUS_LABELS, type MasterStatus } from '../types'
 
@@ -13,15 +16,9 @@ const value = computed<MasterStatus>(() => {
   return s === '2' || s === '10' ? s : '1'
 })
 
-const CLASSES: Record<MasterStatus, string> = {
-  '1': 'bg-green-100 text-green-800',
-  '2': 'bg-slate-200 text-slate-600',
-  '10': 'bg-red-100 text-red-700',
-}
+const TONES: Record<MasterStatus, 'success' | 'neutral' | 'danger'> = { '1': 'success', '2': 'neutral', '10': 'danger' }
 </script>
 
 <template>
-  <span class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium" :class="CLASSES[value]" :data-status="value">
-    {{ MASTER_STATUS_LABELS[value] }}
-  </span>
+  <UiBadge :tone="TONES[value]" dot :data-status="value">{{ MASTER_STATUS_LABELS[value] }}</UiBadge>
 </template>

@@ -48,7 +48,8 @@ watch(
   { immediate: true },
 )
 
-const WARNA_PENGIRIM = ['bg-slate-100', 'bg-[#E8F1FF]', 'bg-[#EAF7EF]', 'bg-[#FFF4E5]', 'bg-[#F3EDFF]'] as const
+// CR-195: palet pengirim memakai token tint V5 (primary-subtle, success/warning/info soft) menggantikan heks lama.
+const WARNA_PENGIRIM = ['bg-slate-100', 'bg-brand-secondary', 'bg-success-soft', 'bg-warning-soft', 'bg-info-soft'] as const
 const warna = (p: Pesan): string => (p.milik_saya ? 'bg-brand-tertiary text-white' : (WARNA_PENGIRIM[p.urutan_pengirim % WARNA_PENGIRIM.length] ?? WARNA_PENGIRIM[0]))
 const waktu = (iso: string | null): string => (iso ? (formatApiDateTime(iso) ?? iso) : '—')
 

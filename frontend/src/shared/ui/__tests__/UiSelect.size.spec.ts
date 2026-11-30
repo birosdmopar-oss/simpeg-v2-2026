@@ -1,5 +1,5 @@
 /**
- * UiSelect `size` (CR-063): `md` (default, form/dialog) = h-11 / text-body1 / rounded-lg; `sm` = SAMA PERSIS dengan kotak
+ * UiSelect `size` (CR-063; CR-195): `md` (default, form/dialog) = field V5 h-[38px] / 14 px / rounded-v5-md; `sm` = SAMA PERSIS dengan kotak
  * pencarian di baris filter (py-2, text-sm, rounded-md, tanpa tinggi tetap) supaya dropdown dan pencarian sejajar setinggi.
  */
 import { mount } from '@vue/test-utils'
@@ -15,9 +15,9 @@ const trigger = (size?: 'md' | 'sm', extra: Record<string, unknown> = {}) =>
   mount(UiSelect, { props: { options, ariaLabel: 'Uji', ...(size ? { size } : {}), ...extra } }).get('[role="combobox"]')
 
 describe('UiSelect size', () => {
-  it('default = md: h-11, text-body1, rounded-lg (perilaku form/dialog tidak berubah)', () => {
+  it('default = md: field V5 h-[38px], text-[14px], rounded-v5-md (CR-195; dulu h-11/text-body1/rounded-lg)', () => {
     for (const t of [trigger(), trigger('md')]) {
-      expect(t.classes()).toEqual(expect.arrayContaining(['h-11', 'text-body1', 'rounded-lg', 'border']))
+      expect(t.classes()).toEqual(expect.arrayContaining(['h-[38px]', 'text-[14px]', 'rounded-v5-md', 'border']))
       expect(t.classes()).not.toContain('text-sm')
       expect(t.classes()).not.toContain('rounded-md')
     }

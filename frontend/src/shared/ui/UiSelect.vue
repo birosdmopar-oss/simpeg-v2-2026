@@ -18,7 +18,7 @@
  * BubbleSelect): pembawa nilai untuk <form>/`name` dan titik masuk bagi alat yang mengubah nilai lewat elemen native.
  * CR-028: dibungkus FormField.vue untuk tipe `select`; pesan error memakai role="alert".
  */
-import { Check, ChevronDown } from 'lucide-vue-next'
+import { Check, ChevronDown, CircleAlert } from 'lucide-vue-next'
 import { PopoverAnchor, PopoverContent, PopoverPortal, PopoverRoot } from 'radix-vue'
 import { computed, nextTick, onBeforeUnmount, ref, useAttrs, useId, watch } from 'vue'
 
@@ -47,6 +47,8 @@ const props = withDefaults(
     searchable?: boolean
     /** `md` = tinggi form (h-11); `sm` = setara kotak pencarian di baris filter (CR-063). */
     size?: 'md' | 'sm'
+    /** CR-195: `inline` = label di kiri (180 px), kontrol di kanan pada layar >= 640 px. Aditif. */
+    layout?: 'stacked' | 'inline'
   }>(),
   {
     modelValue: '',
@@ -62,6 +64,7 @@ const props = withDefaults(
     ariaLabel: undefined,
     searchable: false,
     size: 'md',
+    layout: 'stacked',
   },
 )
 
@@ -98,25 +101,34 @@ const activeId = computed(() => (open.value && active.value >= 0 ? optionId(acti
 
 const tone = computed(() => {
   // Field terkunci tetap menampilkan pesan error berwarna merah (mis. dropdown induk belum dipilih saat form dikirim).
+  // CR-195: warna field V5 (label tetap gelap saat galat; galat ditandai border + helper berikon).
   if (props.disabled) {
-    return { border: 'border-slate-200', label: 'text-slate-400', help: props.state === 'error' ? 'text-danger' : 'text-slate-400' }
+    return { border: 'border-v5-border', label: 'text-v5-text-disabled', help: props.state === 'error' ? 'text-danger' : 'text-v5-text-disabled' }
   }
-  if (props.state === 'error') return { border: 'border-danger', label: 'text-danger', help: 'text-danger' }
-  if (props.state === 'success') return { border: 'border-success', label: 'text-success', help: 'text-success' }
-  return { border: 'border-slate-300', label: 'text-slate-700', help: 'text-slate-500' }
+  if (props.state === 'error') return { border: 'border-danger', label: 'text-v5-text', help: 'text-danger' }
+  if (props.state === 'success') return { border: 'border-success', label: 'text-v5-text', help: 'text-success-strong' }
+  return { border: 'border-v5-border hover:border-v5-border-hover', label: 'text-v5-text', help: 'text-v5-text-muted' }
 })
 
+const inline = computed(() => props.layout === 'inline')
+
 /** Ukuran kotak: `sm` memakai utilitas yang sama dengan kotak pencarian (py-2 + text-sm + rounded-md), tanpa tinggi tetap. */
-const sizeClass = computed(() => (props.size === 'sm' ? 'rounded-md py-2 pl-3 pr-9 text-sm' : 'h-11 rounded-lg pl-3 pr-10 text-body1'))
+// CR-195: `md` = field V5 (38, radius 12). `sm` tetap utilitas kotak cari baris filter (CR-063) sampai halaman daftar
+// di-restyle (CR-197..199), supaya tinggi filter tetap sama dengan kotak cari mentah di halaman itu.
+const sizeClass = computed(() => (props.size === 'sm' ? 'rounded-md py-2 pl-3 pr-9 text-sm' : 'h-[38px] rounded-v5-md pl-[14px] pr-10 text-[14px]'))
 
 const boxClass = computed(() => [
   'flex w-full items-center border bg-white text-left outline-none transition',
   sizeClass.value,
   tone.value.border,
-  props.state === 'default' && !props.disabled ? 'focus:border-brand-tertiary focus:ring-2 focus:ring-brand-tertiary/25' : '',
-  open.value && props.state === 'default' ? 'border-brand-tertiary ring-2 ring-brand-tertiary/25' : '',
-  props.disabled ? 'cursor-not-allowed bg-slate-100 text-slate-400' : 'cursor-pointer',
-  current.value === '' && !props.disabled ? 'text-slate-400' : props.disabled ? '' : 'text-slate-900',
+  !props.disabled
+    ? props.state === 'error'
+      ? 'focus:ring-2 focus:ring-danger focus:ring-offset-2 focus:ring-offset-white'
+      : 'focus:border-brand-tertiary focus:ring-2 focus:ring-brand-tertiary focus:ring-offset-2 focus:ring-offset-white'
+    : '',
+  open.value && props.state === 'default' ? 'border-brand-tertiary' : '',
+  props.disabled ? 'cursor-not-allowed bg-v5-disabled text-v5-text-disabled' : 'cursor-pointer',
+  current.value === '' && !props.disabled ? 'text-v5-text-muted' : props.disabled ? '' : 'text-v5-text',
 ])
 
 function firstEnabled(from = 0, step = 1): number {
@@ -259,10 +271,23 @@ const displayText = computed(() => (selected.value ? selected.value.label : ''))
 </script>
 
 <template>
-  <div ref="root" :class="fullWidth ? 'w-full' : ''">
-    <label v-if="label" :id="labelId" :for="id" class="mb-1 block text-body2 font-medium" :class="tone.label">
-      {{ label }}<span v-if="required" class="text-danger"> *</span>
+  <div
+    ref="root"
+    :class="[fullWidth ? 'w-full' : '', inline ? 'sm:grid sm:grid-cols-[180px_minmax(0,1fr)] sm:items-start sm:gap-x-4' : '']"
+    :data-layout="inline ? 'inline' : undefined"
+  >
+    <label
+      v-if="label"
+      :id="labelId"
+      :for="id"
+      class="mb-1 block text-[13px] font-medium leading-5 tracking-[-0.05px]"
+      :class="[tone.label, inline ? 'sm:mb-0 sm:pt-[9px]' : '']"
+    >
+      {{ label }}<span v-if="required" class="text-danger-strong"> *</span>
     </label>
+
+    <!-- `contents` = tanpa kotak tambahan di layout stacked; layout inline memakainya sebagai kolom kanan. -->
+    <div :class="inline ? 'min-w-0' : 'contents'">
 
     <PopoverRoot :open="open" :modal="false" @update:open="(v: boolean) => (v ? openList() : closeList())">
       <PopoverAnchor as-child>
@@ -335,7 +360,7 @@ const displayText = computed(() => (selected.value ? selected.value.label : ''))
           </button>
           <ChevronDown
             class="pointer-events-none absolute top-1/2 h-4 w-4 -translate-y-1/2 transition-transform"
-            :class="[size === 'sm' ? 'right-2.5' : 'right-3', disabled ? 'text-slate-300' : 'text-slate-500', open ? 'rotate-180' : '']"
+            :class="[size === 'sm' ? 'right-2.5' : 'right-3', disabled ? 'text-v5-text-disabled' : 'text-v5-text-muted', open ? 'rotate-180' : '']"
             aria-hidden="true"
           />
         </div>
@@ -347,7 +372,7 @@ const displayText = computed(() => (selected.value ? selected.value.label : ''))
           align="start"
           :side-offset="4"
           :avoid-collisions="true"
-          class="z-[60] w-[var(--radix-popper-anchor-width)] min-w-40 rounded-xl border border-slate-200 bg-white p-1 text-body1 shadow-panel focus:outline-none"
+          class="z-[60] w-[var(--radix-popper-anchor-width)] min-w-40 rounded-v5-lg border border-v5-border bg-white p-1.5 text-[14px] shadow-v5-glass-regular focus:outline-none"
           data-testid="ui-select-panel"
           @open-auto-focus.prevent
           @close-auto-focus.prevent
@@ -365,10 +390,10 @@ const displayText = computed(() => (selected.value ? selected.value.label : ''))
               :aria-disabled="item.disabled || undefined"
               :data-value="item.value"
               :data-active="index === active || undefined"
-              class="flex cursor-pointer select-none items-center justify-between gap-2 rounded-lg px-3 py-2"
+              class="flex min-h-9 cursor-pointer select-none items-center justify-between gap-2 rounded-v5-sm px-3 py-2"
               :class="[
-                item.disabled ? 'cursor-not-allowed text-slate-300' : item.clear ? 'text-slate-400' : 'text-slate-700',
-                index === active && !item.disabled ? 'bg-slate-100' : '',
+                item.disabled ? 'cursor-not-allowed text-v5-text-disabled' : item.clear ? 'text-v5-text-muted' : 'text-v5-text',
+                index === active && !item.disabled ? 'bg-brand-secondary' : '',
                 !item.clear && item.value === current ? 'font-medium text-brand-primary' : '',
               ]"
               @mousedown.prevent
@@ -387,11 +412,13 @@ const displayText = computed(() => (selected.value ? selected.value.label : ''))
     <p
       v-if="helpText"
       :id="`${id}-help`"
-      class="mt-1 text-caption"
+      class="mt-1 flex items-start gap-1 text-[13px] leading-5"
       :class="tone.help"
       :role="state === 'error' ? 'alert' : undefined"
     >
-      {{ helpText }}
+      <CircleAlert v-if="state === 'error'" class="mt-[3px] h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      <span>{{ helpText }}</span>
     </p>
+    </div>
   </div>
 </template>

@@ -226,7 +226,7 @@ const isSelected = (m: number): boolean => {
         side="bottom"
         align="start"
         :side-offset="4"
-        class="z-[60] w-64 rounded-xl border border-slate-200 bg-white p-3 text-body2 shadow-panel focus:outline-none"
+        class="z-[60] w-64 rounded-v5-lg border border-v5-border bg-white p-3 text-body2 shadow-v5-glass-regular focus:outline-none"
         role="dialog"
         aria-label="Pilih bulan"
         data-testid="ui-month-panel"

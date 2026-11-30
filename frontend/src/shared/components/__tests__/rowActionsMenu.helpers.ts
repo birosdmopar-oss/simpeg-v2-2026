@@ -74,7 +74,8 @@ export function renderedActions(menu: HTMLElement): RenderedRowAction[] {
       label: keterangan ? teks.slice(0, teks.length - keterangan.length).trim() : teks,
       // Item nonaktif berketerangan tetap bisa difokus (MAKE-073 S1): ditandai `aria-disabled`, bukan `data-disabled`.
       disabled: item.hasAttribute('data-disabled') || item.getAttribute('aria-disabled') === 'true',
-      danger: item.classList.contains('text-red-600'),
+      // CR-195: warna merah item destruktif memakai token `text-danger` (dulu text-red-600).
+      danger: item.classList.contains('text-danger'),
       ...(keterangan ? { keterangan } : {}),
     }
   })

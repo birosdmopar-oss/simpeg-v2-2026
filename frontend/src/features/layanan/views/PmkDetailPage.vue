@@ -130,7 +130,7 @@ const labelKolom = (kolom: string): string => labelBerkas.value[kolom] ?? kolom
         <ul class="space-y-2 text-body2" data-testid="pmk-berkas">
           <li v-for="kolom in KOLOM_BERKAS_PMK" :key="kolom" class="flex items-center justify-between gap-3">
             <span class="text-slate-900">{{ labelKolom(kolom) }}</span>
-            <span :class="detail.berkas[kolom] ? 'text-success' : 'text-slate-500'">{{ detail.berkas[kolom] ? 'Sudah diunggah (unduh lewat menu Aksi)' : 'Belum ada' }}</span>
+            <span :class="detail.berkas[kolom] ? 'text-success-strong' : 'text-slate-500'">{{ detail.berkas[kolom] ? 'Sudah diunggah (unduh lewat menu Aksi)' : 'Belum ada' }}</span>
           </li>
         </ul>
       </UiCard>

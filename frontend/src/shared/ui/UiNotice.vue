@@ -16,7 +16,7 @@ withDefaults(
     tone?: 'info' | 'success' | 'warning' | 'danger'
     dismissible?: boolean
     appearance?: 'default' | 'v5'
-    /** Judul Alert V5 (hanya `appearance="v5"`). */
+    /** Judul Alert (opsional; berlaku untuk tampilan bawaan dan `v5`). */
     title?: string
   }>(),
   {
@@ -30,10 +30,11 @@ withDefaults(
 defineEmits<{ dismiss: [] }>()
 
 const TONES = {
-  info: { box: 'border-info/30 bg-info-soft text-info-strong', icon: Info },
-  success: { box: 'border-success/30 bg-success-soft text-success-strong', icon: CircleCheck },
-  warning: { box: 'border-warning/40 bg-warning-soft text-warning-strong', icon: TriangleAlert },
-  danger: { box: 'border-danger/30 bg-danger-soft text-danger-strong', icon: CircleAlert },
+  // CR-195: tampilan bawaan ikut V5 · Alert (tint *-subtle, ikon 20 warna status, teks *-strong); judul opsional.
+  info: { box: 'bg-info-soft text-info-strong', icon: Info },
+  success: { box: 'bg-success-soft text-success-strong', icon: CircleCheck },
+  warning: { box: 'bg-warning-soft text-warning-strong', icon: TriangleAlert },
+  danger: { box: 'bg-danger-soft text-danger-strong', icon: CircleAlert },
 } as const
 
 /** V5: latar `*-subtle`, ikon warna status, judul `*-strong` (kontras >= 4.5:1 di atas tint). */
@@ -81,16 +82,19 @@ const TONES_V5 = {
 
   <div
     v-else
-    class="flex items-start gap-3 rounded-xl border px-4 py-3 text-body2"
+    class="flex items-start gap-3 rounded-v5-md border border-[rgb(15_23_41/0.06)] py-3 pl-4 pr-3 text-[13px] leading-5"
     :class="TONES[tone].box"
     :role="tone === 'warning' || tone === 'danger' ? 'alert' : 'status'"
   >
-    <component :is="TONES[tone].icon" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-    <div class="min-w-0 flex-1"><slot /></div>
+    <component :is="TONES[tone].icon" class="h-5 w-5 shrink-0" :class="TONES_V5[tone].icon" aria-hidden="true" />
+    <div class="min-w-0 flex-1">
+      <p v-if="title" class="text-[14px] font-medium leading-[22px]" :class="TONES_V5[tone].title">{{ title }}</p>
+      <div :class="title ? 'mt-0.5 text-v5-text' : ''"><slot /></div>
+    </div>
     <button
       v-if="dismissible"
       type="button"
-      class="-m-1 rounded p-1 opacity-70 transition hover:opacity-100"
+      class="-m-1 rounded-v5-sm p-1 text-v5-text-muted transition hover:text-v5-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
       aria-label="Tutup pesan"
       @click="$emit('dismiss')"
     >

@@ -216,7 +216,7 @@ function onPointerDownOutside(e: CustomEvent<{ originalEvent: PointerEvent }>): 
 
 const navBtn = 'inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-brand-primary'
 const footBtn =
-  'rounded-lg px-2.5 py-1 text-body2 font-medium text-brand-tertiary transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent'
+  'rounded-full px-2.5 py-1 text-body2 font-medium text-brand-link transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent'
 
 const weeks = computed(() => monthMatrix(view.value.y, view.value.m))
 const title = computed(() => `${MONTH_NAMES[view.value.m - 1]} ${view.value.y}`)
@@ -282,7 +282,7 @@ function clear(): void {
         side="bottom"
         align="start"
         :side-offset="4"
-        class="z-[60] w-72 rounded-xl border border-slate-200 bg-white p-3 text-body2 shadow-panel focus:outline-none"
+        class="z-[60] w-72 rounded-v5-lg border border-v5-border bg-white p-3 text-body2 shadow-v5-glass-regular focus:outline-none"
         role="dialog"
         aria-label="Pilih tanggal"
         data-testid="ui-date-panel"

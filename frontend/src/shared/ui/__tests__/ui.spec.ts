@@ -80,11 +80,12 @@ describe('UiTextField', () => {
     expect(w.emitted('update:modelValue')?.[0]).toEqual(['Budi'])
   })
 
-  it('state error: border & label merah, aria-invalid, teks bantu ter-refer lewat aria-describedby', () => {
+  it('state error: border & teks bantu merah (label tetap gelap, V5 CR-195), aria-invalid, teks bantu ter-refer lewat aria-describedby', () => {
     const w = mount(UiTextField, { props: { label: 'NIK', state: 'error', helpText: 'NIK harus 16 digit' } })
     const input = w.get('input')
     expect(input.classes()).toContain('border-danger')
-    expect(w.get('label').classes()).toContain('text-danger')
+    expect(w.get('label').classes()).toContain('text-v5-text')
+    expect(w.get('[role="alert"]').classes()).toContain('text-danger')
     expect(input.attributes('aria-invalid')).toBe('true')
     expect(w.get(`#${input.attributes('aria-describedby')}`).text()).toBe('NIK harus 16 digit')
   })

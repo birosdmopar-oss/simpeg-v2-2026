@@ -14,6 +14,7 @@
  * Tipe `checkbox` (flag 1/0 master, CR-009): kotak centang dengan label di sampingnya; nilai '1' tercentang, emit
  * '1'/'0'.
  */
+import { CircleAlert } from 'lucide-vue-next'
 import { computed, defineAsyncComponent, ref, useId } from 'vue'
 
 import UiCheckbox from '@/shared/ui/UiCheckbox.vue'
@@ -41,9 +42,15 @@ const props = withDefaults(
     allowEmpty?: boolean
     /** CR-190: tampilan V5 untuk tipe text/password/number/date (UiTextField `appearance="v5"`). Aditif. */
     appearance?: 'default' | 'v5'
+    /**
+     * CR-195: `inline` = label kiri 180 px + kontrol kanan pada layar >= 640 px (form modal V5), bertumpuk di bawahnya.
+     * Aditif; bawaan `stacked` (label di atas, dipakai FORM_GRID_CLASS) tidak berubah.
+     */
+    layout?: 'stacked' | 'inline'
   }>(),
   {
     appearance: 'default',
+    layout: 'stacked',
     type: 'text',
     placeholder: '',
     error: '',
@@ -70,12 +77,24 @@ const helpText = computed(() => props.error || props.hint)
 
 /** Kelas kotak untuk textarea/html — senada dengan UiTextField (§3.4). */
 const areaClass = computed(() => [
-  'block w-full rounded-lg border bg-white px-3 py-2.5 text-body1 text-slate-900 outline-none transition placeholder:text-slate-400',
-  'disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400',
-  props.error ? 'border-danger' : 'border-slate-300 focus:border-brand-tertiary focus:ring-2 focus:ring-brand-tertiary/25',
+  // CR-195: senada field V5 (radius 12, border 16%, ring fokus 2 lapis).
+  'block w-full rounded-v5-md border bg-white px-[14px] py-2.5 text-[14px] leading-[22px] text-v5-text outline-none transition placeholder:text-v5-text-muted',
+  'disabled:cursor-not-allowed disabled:bg-v5-disabled disabled:text-v5-text-disabled',
+  props.error
+    ? 'border-danger focus:ring-2 focus:ring-danger focus:ring-offset-2'
+    : 'border-v5-border hover:border-v5-border-hover focus:border-brand-tertiary focus:ring-2 focus:ring-brand-tertiary focus:ring-offset-2',
 ])
 
-const labelClass = computed(() => ['block text-body2 font-medium', props.error ? 'text-danger' : 'text-slate-700'])
+const labelClass = computed(() => [
+  'block text-[13px] font-medium leading-5',
+  props.error ? 'text-danger-strong' : 'text-v5-text',
+  props.layout === 'inline' ? 'sm:pt-[9px]' : '',
+])
+
+/** CR-195: layout inline untuk textarea/html/checkbox — label kiri 180 px, kontrol (lebar penuh kolom kanan). */
+const inlineWrap = computed(() =>
+  props.layout === 'inline' ? 'sm:grid sm:grid-cols-[180px_minmax(0,1fr)] sm:items-start sm:gap-x-4' : '',
+)
 
 function onInput(event: Event): void {
   emit('update:modelValue', (event.target as HTMLInputElement | HTMLTextAreaElement).value)
@@ -101,6 +120,7 @@ function onCheck(value: boolean): void {
     :autocomplete="autocomplete"
     :inputmode="inputmode"
     :appearance="appearance === 'v5' ? 'v5' : 'stacked'"
+    :layout="layout"
     :state="state"
     :help-text="helpText"
     @update:model-value="emit('update:modelValue', $event)"
@@ -121,13 +141,14 @@ function onCheck(value: boolean): void {
     :required="required"
     :disabled="disabled"
     :clearable="allowEmpty"
+    :layout="layout"
     :state="state"
     :help-text="helpText"
     @update:model-value="emit('update:modelValue', $event)"
     @blur="emit('blur')"
   />
 
-  <div v-else class="w-full">
+  <div v-else class="w-full" :class="inlineWrap" :data-layout="layout === 'inline' ? 'inline' : undefined">
     <UiCheckbox
       v-if="type === 'checkbox'"
       :model-value="checked"
@@ -135,20 +156,21 @@ function onCheck(value: boolean): void {
       :disabled="disabled"
       :invalid="Boolean(error)"
       :described-by="error ? `${id}-error` : undefined"
+      :class="layout === 'inline' ? 'sm:col-start-2' : ''"
       @update:model-value="onCheck"
     >
-      <span class="text-body1" :class="error ? 'text-danger' : disabled ? 'text-slate-400' : 'text-slate-700'">
-        {{ label }}<span v-if="required" class="text-danger"> *</span>
+      <span class="text-[14px]" :class="error ? 'text-danger-strong' : disabled ? 'text-v5-text-disabled' : 'text-v5-text'">
+        {{ label }}<span v-if="required" class="text-danger-strong"> *</span>
       </span>
     </UiCheckbox>
 
     <div v-else-if="type === 'html'" class="mb-1 flex items-center justify-between gap-2">
       <label :for="id" :class="labelClass">
-        {{ label }}<span v-if="required" class="text-danger"> *</span>
+        {{ label }}<span v-if="required" class="text-danger-strong"> *</span>
       </label>
       <button
         type="button"
-        class="rounded-lg border border-slate-300 px-2.5 py-1 text-caption font-medium text-slate-700 hover:bg-slate-50"
+        class="rounded-full border border-v5-border px-3 py-1 text-caption font-medium text-v5-text hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
         :aria-pressed="previewing"
         :aria-controls="previewing ? `${id}-preview` : undefined"
         data-testid="html-preview-toggle"
@@ -157,8 +179,8 @@ function onCheck(value: boolean): void {
         {{ previewing ? 'Tutup pratinjau' : 'Pratinjau' }}
       </button>
     </div>
-    <label v-else :for="id" :class="[labelClass, 'mb-1']">
-      {{ label }}<span v-if="required" class="text-danger"> *</span>
+    <label v-else :for="id" :class="[labelClass, 'mb-1', layout === 'inline' ? 'sm:mb-0' : '']">
+      {{ label }}<span v-if="required" class="text-danger-strong"> *</span>
     </label>
 
     <textarea
@@ -195,7 +217,8 @@ function onCheck(value: boolean): void {
       <div
         v-if="previewing"
         :id="`${id}-preview`"
-        class="max-h-[50vh] min-h-[10rem] overflow-y-auto rounded-lg border border-dashed border-slate-300 bg-white p-3"
+        class="max-h-[50vh] min-h-[10rem] overflow-y-auto rounded-v5-md border border-dashed border-v5-border bg-white p-3"
+        :class="layout === 'inline' ? 'sm:col-start-2' : ''"
         data-testid="html-preview"
       >
         <p class="mb-2 text-xs text-slate-400">Pratinjau — tag/atribut di luar daftar yang diizinkan tidak ditampilkan.</p>
@@ -203,7 +226,15 @@ function onCheck(value: boolean): void {
       </div>
     </template>
 
-    <p v-if="error" :id="`${id}-error`" class="mt-1 text-caption text-danger" role="alert">{{ error }}</p>
-    <p v-else-if="hint" class="mt-1 text-caption text-slate-500">{{ hint }}</p>
+    <p
+      v-if="error"
+      :id="`${id}-error`"
+      class="mt-1 flex items-start gap-1 text-[13px] leading-5 text-danger-strong"
+      :class="layout === 'inline' ? 'sm:col-start-2' : ''"
+      role="alert"
+    >
+      <CircleAlert class="mt-[3px] h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span>{{ error }}</span>
+    </p>
+    <p v-else-if="hint" class="mt-1 text-[13px] leading-5 text-v5-text-muted" :class="layout === 'inline' ? 'sm:col-start-2' : ''">{{ hint }}</p>
   </div>
 </template>
