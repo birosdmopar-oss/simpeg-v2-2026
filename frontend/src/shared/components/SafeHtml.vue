@@ -55,7 +55,7 @@ const clean = computed(() => sanitizeHtml(props.html))
   margin-top: 0.25rem;
 }
 .safe-html a {
-  color: #217aff;
+  color: theme('colors.brand.link'); /* CR-194: brand.link V5 */
   text-decoration: underline;
 }
 .safe-html blockquote {

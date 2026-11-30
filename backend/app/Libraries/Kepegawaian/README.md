@@ -302,7 +302,10 @@ Perlakuan khusus:
   (`JwtService::revokeAllForUser`) di transaksi yang sama. `token.nip` (jejak A-01 D-7) tidak diarahkan ulang.
   Access token lama (claim NIP lama, berlaku sampai `exp`) ditolak **401** oleh `JwtAuthFilter` sejak CR-175 (akun tidak
   lagi memegang NIP claim); begitu pula sesudah hapus pegawai (`pengguna.nip` → NULL). Request yang lolos filter sesaat
-  sebelum koreksi di-commit masih bisa menulis/500 dengan NIP lama (sisa risiko, lihat `Libraries/Auth/README.md`).
+  sebelum koreksi di-commit lalu kena FK 1452 dengan NIP lama dijawab **401** oleh jaring terpusat `ApiController::_remap`
+  (CR-185; sesi terbukti basi saja, selain itu tetap 500). Sisa: cabang 1205/1213 berulang presensi ("Presensi bentrok
+  berulang.", 500) dan galat FK yang di service lain dibungkus `RuntimeException` tanpa kode (tidak dikenali jaring); lihat
+  `Libraries/Auth/README.md`.
 - **JSON array NIP** (`JsonArrayNip`, MAKE-011, keputusan user 13-10-2026): elemen = NIP lama di
   `dm_user_lokasi_presensi.target_peg`/`excl_peg` diganti NIP baru, dan awalan "NIP lama - " di `*_desc`; baris dikunci
   `FOR UPDATE`, NIP yang hanya mirip (awalan sama) tidak tersentuh. `user_lokasi_presensi` (tabel legacy) tidak dibuat di
@@ -410,6 +413,38 @@ Test: `tests/Kepegawaian/Riwayat/JabatanTest.php` (`use RiwayatBtcTrait` + `pasa
 
 ## Konket B-13, LKH B-12b, PDF (MAKE-013)
 
+**[CATAT] Kop seragam (keputusan Horii 24-11-2026, acuan gambar; CR-191).** Semua PDF unduhan memakai SATU komponen kop
+`app/Libraries/Pdf/KopResmi.php`: logo kementerian (kiri) | baris 1 nama kementerian (tebal 12,5pt, huruf besar), baris 2
+unit (tebal 11pt, huruf besar; kosong → baris dihilangkan), alamat (9pt) | logo Wonderful Indonesia (kanan), lalu satu
+garis hitam tipis 1pt (CR-192, keputusan Horii 25-11-2026; di CR-191 2pt). Ini **menggantikan** keputusan F7-15 "tanpa logo" (dokumen daftar, surat Cuti/TB/IB, DRH, LKH, tanda
+terima), tata letak kop legacy Slip Gaji, dan tata letak `MY_PDF_HEADER_UNIT` Laporan Tukin (dua garis).
+
+| PDF | Baris 2 (unit) | Alamat | Catatan |
+|---|---|---|---|
+| Slip Gaji | `web_config` `pdf_header_nama_unit` | `pdf_header_alamat_kementerian` | kop di dalam kotak dokumen |
+| Laporan Tukin per pegawai | unit; unit 6/7 → satker | cabang legacy unit/satker | logo kanan `satker.logo_uns` pada cabang legacy |
+| Rekap Tukin, dokumen daftar F-09, Struktur Organisasi | unit/satker lingkup (kementerian/Baperjakat: tanpa) | `satker`/`unit.alamat_pdf_header` → `pdf_header_alamat_kementerian` | Rekap Tukin dan Struktur **sebelumnya tanpa kop** |
+| Surat Cuti / Tugas Belajar / Izin Belajar | `pdf_header_nama_unit` (K2, baru) | `pdf_header_alamat_kementerian` | `KopDokumen::htmlSurat()` |
+| DRH | unit; unit 6/7 → satker | satker (6) / unit (≠ 7) → kementerian | |
+| LKH | unit pegawai | `unit.alamat_pdf_header` → kementerian | |
+| Tanda Terima Usulan | – | `pdf_header_alamat_kementerian` | |
+
+- Sumber teks per dokumen di tabel **tidak berubah** dari sebelum CR-191; hanya tata letaknya yang disatukan.
+- Baris 1 lewat rantai tunggal `KopResmi::nama()` di semua PDF: `pdf_header_nama_kementerian` → `nama_kementerian` →
+  `KopDokumen::NAMA_INSTANSI_BAWAAN`; "kosong" dinilai pada teks polosnya (mis. hanya `<br>`), jadi baris 1 tidak pernah
+  kosong (DRH/LKH/tanda terima sebelumnya memakai `??` saja dan bisa mencetak baris kosong).
+- Teks kop = **data** `web_config` (menu Web Config), bukan kode/seed (repo publik). Teks masukan dijadikan teks polos:
+  `<br>` dan penutup blok (`</p>`, `</div>`, `</li>`, `</tr>`, `<hr>`) → spasi (baris 1/2) atau ganti baris (alamat); tag
+  lain, termasuk tautan, dibuang dan isinya dipertahankan; semuanya di-escape.
+- Logo: `web_config` `logo_kementerian_pdf` / `logo_wonderful_pdf` (ASSET_PATH relatif dari `Config\Presensi::$akarAset`,
+  di-resolve `KopSlip::resolveAset` — aturan akar aset tidak berubah). Kosong / tidak sah / berkas tidak ada / bukan
+  PNG-JPEG → **logo bawaan repo** `app/Assets/Kop/` (PNG palet tanpa transparansi, supaya disematkan langsung tanpa topeng
+  alfa). Logo diskalakan ke kotak ±26 × 24 mm dengan rasio terjaga; logo dan blok teks yang lebih pendek diturunkan ke
+  tengah. Dokumen lanskap (dokumen daftar, Rekap Tukin, Struktur): kop dibatasi ±190 mm di tengah halaman.
+- `TcpdfRenderer`: bila kop lebih tinggi dari `marginAtasKop` (alamat berbaris banyak), badan dimulai tepat di bawah kop
+  (tidak menimpanya); halaman lanjutan selalu mulai di margin 10 mm, termasuk tabel tanpa `<thead>` yang melintasi
+  halaman (margin halaman dicatat ulang sesudah kop). `marginAtasKop` 42 (potret) / 40 (lanskap: dokumen daftar — sebelumnya 32 —, Rekap Tukin, Struktur).
+
 **PDF (ADR-033)** — `app/Libraries/Pdf/`: `PdfRendererInterface` (`app/Interfaces/`), `DokumenPdf` (judul, HTML badan, kop
 halaman pertama, kaki setiap halaman, orientasi, ukuran), `TcpdfRenderer` (TCPDF ^6.6, LGPL-3.0-or-later, via Composer;
 font inti helvetica; cache `WRITEPATH/cache/tcpdf/`), `Pdf::renderer()` / `Pdf::pakai()` (ganti renderer, mis. dompdf
@@ -447,9 +482,10 @@ role 1 (legacy delete :464-472; role 3 → 403) dan tidak dapat diubah/dihapus p
 terkini (legacy sp()). Keputusan user 13-10-2026: [V2] verifikator = siapa pun ber-role 1/2/3/6/7 yang NIP-nya =
 `nip_atasan` (legacy userAuth(['2']); atasan berakun 4/5/8 belum dibuka); role 1 boleh menimpa atasan dengan `nip_atasan`
 (NIP pegawai aktif, 422 bila tidak) — bawaan tetap atasan otomatis; PDF hanya untuk LKH Disetujui (selain itu 422
-`status`; legacy file_lckh dibuat saat disetujui), dibangkitkan saat diminta, QR kode legacy (waktu WIB), kop tanpa logo;
+`status`; legacy file_lckh dibuat saat disetujui), dibangkitkan saat diminta, QR kode legacy (waktu WIB), kop seragam berlogo (CR-191, lihat [CATAT] Kop seragam);
 [V2] baris kegiatan setengah terisi 422, catatan wajib tolak/revisi, hapus status 10. Rekap LKH bawahan (legacy
-list_rekap) belum dibawa.
+list_rekap) belum dibawa *(riwayat B-12b; sudah dibuat di MAKE-014 `94f978d4`: `LkhService::rekapBawahan`, lihat
+"B-20 penutup (MAKE-014)" di bawah)*.
 
 **Struktur organisasi per bulan & PDF:** `bulan` YYYY-MM mulai **2025-01** (keputusan user 13-10-2026; legacy sejak
 2022-01, tetapi bulan sebelum 2025 memakai templat so_062023/so_before_062023 yang belum di-port — TODO

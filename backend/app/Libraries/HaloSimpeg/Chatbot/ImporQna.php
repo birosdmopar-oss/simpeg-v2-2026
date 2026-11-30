@@ -15,16 +15,17 @@ use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\Database\Exceptions\DatabaseException;
 use CodeIgniter\HTTP\Files\UploadedFile;
 use Config\Chatbot;
-use PhpOffice\PhpSpreadsheet\Reader\IReadFilter;
 use PhpOffice\PhpSpreadsheet\Reader\Xlsx;
-use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use Throwable;
+use ZipArchive;
 
 /**
  * Impor QnA dari Excel template (PRD Fase 8 F8-37, AC-E10.15; `dev:libraries/hr/L_chatbot.php:405-468`).
  *
  * - Hanya `.xlsx` (diperiksa PhpSpreadsheet, bukan MIME browser), maks 2 MB dan 1.000 baris data; judul kolom harus sama
- *   dengan template (4 kolom, urutan sama) → selain itu 422 `errors.berkas` tanpa memproses baris.
+ *   dengan template (4 kolom, urutan sama) → selain itu 422 `errors.berkas` tanpa memproses baris. Berkas dibaca dengan
+ *   {@see PembacaQnaXlsx} (hanya sheet pertama, A1:D1001 + E1, aliran XMLReader; CR-182 R5), bukan `Reader\Xlsx::load()`,
+ *   sesudah pagar ukuran direktori ZIP.
  * - Satu transaksi semua-atau-tidak: ada galat baris → tidak ada yang tersimpan, laporan per baris (nomor baris Excel).
  * - Baris tanpa pertanyaan atau jawaban dilewati dan dilaporkan; baris tanpa kategori → galat; kategori/tag dicocokkan menurut
  *   judul (trim, perbandingan kolom `_ci`) di antara status 1/2, termasuk yang baru dibuat baris sebelumnya; cocok dengan
@@ -36,6 +37,9 @@ final class ImporQna
     public const JUDUL_KOLOM = ['Pertanyaan', 'Jawaban', 'Kategori', 'Tag (Pisahkan dengan koma)'];
 
     public const CONTOH = ['Bagaimana cara mengajukan cuti?', '<p>Ajukan lewat menu Layanan lalu pilih Cuti.</p>', 'Cuti', 'cuti, layanan'];
+
+    /** Batas jumlah ukuran sesudah dekompresi semua entri menurut direktori ZIP; berkas unggahan sendiri maks 2 MB. */
+    private const MAKS_BYTE_ISI = 32 * 1024 * 1024;
 
     private readonly BaseConnection $db;
 
@@ -193,58 +197,41 @@ final class ImporQna
         $path   = $berkas->getTempName();
         $maks   = $this->config->imporMaksBaris;
         $reader = new Xlsx();
-        $buku   = null;
-        $ekstra = '';
 
-        // Ukuran sheet diperiksa SEBELUM memuat: xlsx kecil dengan satu sel di baris 1.048.576 tidak boleh dimuat penuh ke
-        // memori. listWorksheetInfo memindai XML sheet tanpa membangun sel, tetapi isi part tetap ditampung utuh sebagai
-        // string dan `totalRows` = atribut `r` baris TERAKHIR (bukan maksimum). Impor slip memakai pemindai sendiri
-        // (`Presensi\Slip\PemindaiXlsx`, CR-177) karena itu; di sini berkas dibatasi 2 MB dan muatan dibatasi read filter.
+        // Desain CR-182 R5: berkas TIDAK dimuat dengan `Reader\Xlsx::load()`/`listWorksheetInfo()`. Yang dibaca hanya sheet
+        // pertama, sel A1:D(maks+1) dan E1, lewat {@see PembacaQnaXlsx} (aliran SAX berbatas byte dan elemen, henti dini;
+        // nilai identik dengan main). Urutan pagar (R1-1): ukuran isi dari direktori ZIP (tanpa dekompresi) ≤ 32 MB, BARU
+        // `canRead` vendor. `getFromName` vendor mengalokasikan sebesar ukuran di direktori ZIP (sudah dibatasi), dan aliran
+        // pembaca menghitung sendiri byte yang benar-benar terbaca, jadi PemindaiXlsx tidak diperlukan lagi.
         try {
+            $this->periksaUkuranZip($path, $reader);
+
             if (! $reader->canRead($path)) {
                 throw ValidationException::forField('berkas', 'Berkas harus berformat .xlsx.');
             }
 
-            // Sel kosong yang hanya bergaya (mis. border template sampai baris 1.500) tidak dihitung (review CR V-1).
-            $reader->setReadEmptyCells(false);
-            $info = $reader->listWorksheetInfo($path)[0] ?? null;
-
-            if ($info === null) {
-                throw ValidationException::forField('berkas', 'Berkas Excel rusak atau tidak dapat dibaca.');
-            }
-
-            if ((int) $info['totalRows'] - 1 > $maks) {
-                throw ValidationException::forField('berkas', "Jumlah baris data maksimal {$maks}.");
-            }
-
-            $reader->setReadDataOnly(true);
-            $reader->setLoadSheetsOnly([(string) $info['worksheetName']]);
-            $reader->setReadFilter(new class ($maks + 1) implements IReadFilter {
-                public function __construct(private readonly int $barisMaks)
-                {
-                }
-
-                public function readCell(string $columnAddress, int $row, string $worksheetName = ''): bool
-                {
-                    // Kolom E baris judul ikut dibaca untuk menolak judul kolom ekstra (review CR V-2).
-                    return ($row <= $this->barisMaks && in_array($columnAddress, ['A', 'B', 'C', 'D'], true)) || ($row === 1 && $columnAddress === 'E');
-                }
-            });
-
-            $buku   = $reader->load($path);
-            $sheet  = $buku->getSheet(0);
-            $akhir  = max(1, min($sheet->getHighestDataRow(), $maks + 1));
-            $sel    = $sheet->rangeToArray('A1:D' . $akhir, null, false, false, false);
-            $ekstra = trim(self::teks($sheet->getCell('E1')->getValue()));
+            $hasil = (new PembacaQnaXlsx())->bacaQna($path, $maks);
         } catch (ValidationException $e) {
             throw $e;
         } catch (Throwable) {
             throw ValidationException::forField('berkas', 'Berkas Excel rusak atau tidak dapat dibaca.');
-        } finally {
-            if ($buku instanceof Spreadsheet) {
-                $buku->disconnectWorksheets();
-            }
         }
+
+        if ($hasil === null) {
+            throw ValidationException::forField('berkas', 'Berkas harus berformat .xlsx.');
+        }
+
+        // Ada sel berisi di baris > maks+1 (pembaca berhenti di situ; termasuk urutan `r` acak).
+        if ($hasil['total_baris'] - 1 > $maks) {
+            throw ValidationException::forField('berkas', "Jumlah baris data maksimal {$maks}.");
+        }
+
+        if ($hasil['gagal']) {
+            throw ValidationException::forField('berkas', 'Berkas Excel rusak atau tidak dapat dibaca.');
+        }
+
+        $sel    = $hasil['sel'];
+        $ekstra = trim(self::teks($hasil['ekstra']));
 
         $judul = array_map(static fn (mixed $v): string => trim(self::teks($v)), $sel[0] ?? []);
 
@@ -323,6 +310,41 @@ final class ImporQna
         $kat ? $this->kategoriBaru++ : $this->tagBaru++;
 
         return $id;
+    }
+
+    /**
+     * Pemeriksaan ZIP sebelum reader vendor menyentuh berkas (R1-1): jumlah ukuran sesudah dekompresi semua entri menurut
+     * direktori ZIP (`statIndex`, tanpa dekompresi) ≤ {@see self::MAKS_BYTE_ISI}.
+     *
+     * Bukan ZIP: pesan format hanya bila `canRead` juga menolak (perilaku lama). `canRead` untuk berkas bukan ZIP hanya
+     * membaca header, jadi aman; xlsx bersandi (paket OLE terenkripsi) lolos `canRead` → "rusak" seperti main (R2-3).
+     */
+    private function periksaUkuranZip(string $path, Xlsx $reader): void
+    {
+        $zip = new ZipArchive();
+
+        if ($zip->open($path, ZipArchive::RDONLY) !== true) {
+            if (! $reader->canRead($path)) {
+                throw ValidationException::forField('berkas', 'Berkas harus berformat .xlsx.');
+            }
+
+            throw ValidationException::forField('berkas', 'Berkas Excel rusak atau tidak dapat dibaca.');
+        }
+
+        try {
+            $byte = 0;
+
+            for ($i = 0; $i < $zip->numFiles; $i++) {
+                $stat = $zip->statIndex($i);
+                $byte += $stat === false ? PHP_INT_MAX >> 1 : (int) $stat['size'];
+
+                if ($byte > self::MAKS_BYTE_ISI) {
+                    throw ValidationException::forField('berkas', 'Berkas Excel rusak atau tidak dapat dibaca.');
+                }
+            }
+        } finally {
+            $zip->close();
+        }
     }
 
     private static function teks(mixed $v): string

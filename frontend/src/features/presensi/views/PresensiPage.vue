@@ -274,7 +274,7 @@ const statusIzin = computed(() => {
           <div
             v-if="cek && cek.lokasi_terdekat && hariIni.wajib_geofence"
             class="flex items-start gap-2 rounded-xl p-3 text-body2"
-            :class="cek.dalam_radius ? 'bg-success-soft text-[#146c3a]' : 'bg-danger-soft text-[#9b2c2d]'"
+            :class="cek.dalam_radius ? 'bg-success-soft text-success-strong' : 'bg-danger-soft text-danger-strong'"
             role="status"
             data-testid="presensi-hasil-cek"
           >

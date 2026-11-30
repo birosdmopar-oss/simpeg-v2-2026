@@ -2,7 +2,8 @@
 /**
  * Tab — dua bentuk yang muncul di redesign:
  *  - `underline`: "Kehadiran Saya / Kehadiran Tim" (§4.2.1) dan "Pertanyaan Umum / Panduan Pengguna" (§4.2.4).
- *  - `pill`     : menu riwayat Detail Pegawai, tab aktif kuning #FFC043 (§4.1.6).
+ *  - `pill`     : menu riwayat Detail Pegawai, tab aktif berlatar primary-subtle #EEF1FE + teks navy (CR-194; dulu
+ *                 kuning #FFC043, §4.1.6).
  *
  * Reusable. Pola WAI-ARIA tablist: panah kiri/kanan berpindah tab, tab aktif saja yang fokusable.
  */
@@ -68,7 +69,7 @@ function move(delta: number): void {
           : [
               'rounded-lg px-4 py-2 text-body2',
               item.value === modelValue
-                ? 'bg-brand-secondary text-[#5b4306]'
+                ? 'bg-brand-secondary text-brand-primary'
                 : 'text-slate-600 hover:bg-slate-100',
             ],
       ]"

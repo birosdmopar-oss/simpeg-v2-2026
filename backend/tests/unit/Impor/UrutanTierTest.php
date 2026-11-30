@@ -41,4 +41,26 @@ final class UrutanTierTest extends CIUnitTestCase
 
         $this->assertArrayHasKey('riwayat_mutasi_jabatan', $tier);
     }
+
+    /**
+     * CR-176 (DBV-035): `faq_rate` di T14 (transaksi per tabel, gagal tidak ikut me-rollback tier lain), sesudah
+     * induknya `faq_article`, `pegawai` (rujukan NIP), dan `pengguna` (created_by).
+     */
+    public function testFaqRateDiTierKontenSesudahInduknya(): void
+    {
+        $tier = [];
+
+        for ($t = 1; $t <= DaftarTabel::TIER_MAKS; $t++) {
+            foreach (DaftarTabel::tier($t) as $def) {
+                $tier[$def->tabel] ??= $t;
+            }
+        }
+
+        $this->assertSame(14, $tier['faq_rate'] ?? null);
+        $this->assertContains(14, DaftarTabel::TIER_PER_TABEL);
+
+        foreach (['faq_article', 'pegawai', 'pengguna'] as $induk) {
+            $this->assertLessThan($tier['faq_rate'], $tier[$induk] ?? PHP_INT_MAX, "{$induk} sebelum faq_rate");
+        }
+    }
 }

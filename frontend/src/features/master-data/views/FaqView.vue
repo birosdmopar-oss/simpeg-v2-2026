@@ -258,7 +258,7 @@ onBeforeUnmount(cancelSearchTimer)
           <RouterLink
             v-if="activeQuery"
             :to="{ name: 'faq', query: { q: activeQuery } }"
-            class="mb-3 inline-flex items-center gap-1 text-sm text-brand-tertiary hover:underline"
+            class="mb-3 inline-flex items-center gap-1 text-sm text-brand-link hover:underline"
             data-testid="faq-back-results"
           >
             <ArrowLeft class="h-4 w-4" /> Kembali ke hasil pencarian
@@ -267,7 +267,7 @@ onBeforeUnmount(cancelSearchTimer)
           <p v-if="articleLoading" class="py-8 text-center text-sm text-slate-500">Memuat artikel...</p>
           <div v-else-if="articleError" class="space-y-2">
             <p class="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ articleError }}</p>
-            <RouterLink :to="{ name: 'faq' }" class="text-sm text-brand-tertiary hover:underline">Kembali ke daftar FAQ</RouterLink>
+            <RouterLink :to="{ name: 'faq' }" class="text-sm text-brand-link hover:underline">Kembali ke daftar FAQ</RouterLink>
           </div>
           <article v-else-if="article" class="space-y-5" data-testid="faq-detail">
             <header>
@@ -294,7 +294,7 @@ onBeforeUnmount(cancelSearchTimer)
                 <li v-for="item in article.related" :key="item.id">
                   <RouterLink
                     :to="articleLink(item.id)"
-                    class="inline-flex items-start gap-1.5 text-sm text-brand-tertiary hover:underline"
+                    class="inline-flex items-start gap-1.5 text-sm text-brand-link hover:underline"
                     :data-testid="`faq-related-${item.id}`"
                   >
                     <FileText class="mt-0.5 h-4 w-4 shrink-0" /> {{ item.title }}
@@ -318,7 +318,7 @@ onBeforeUnmount(cancelSearchTimer)
           </p>
           <ul v-else class="mt-3 divide-y divide-slate-100" data-testid="faq-results">
             <li v-for="item in results" :key="item.id" class="py-3">
-              <RouterLink :to="articleLink(item.id)" class="font-medium text-brand-primary hover:underline" :data-testid="`faq-result-${item.id}`">
+              <RouterLink :to="articleLink(item.id)" class="font-medium text-brand-link hover:underline" :data-testid="`faq-result-${item.id}`">
                 {{ item.title }}
               </RouterLink>
               <p class="text-xs text-slate-500">{{ item.topic.nama }} › {{ item.sub_topic.nama }}</p>

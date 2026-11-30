@@ -15,6 +15,7 @@ use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use App\Libraries\Kepegawaian\Struktur\StrukturService;
 use App\Libraries\ListQuery;
 use App\Libraries\Pdf\DokumenPdf;
+use App\Libraries\Pdf\KopResmi;
 use App\Libraries\Pdf\Pdf;
 use App\Libraries\Waktu\StempelUtc;
 use App\Models\Kepegawaian\LkhModel;
@@ -45,7 +46,7 @@ use DateTimeImmutable;
  * [V2]: tanpa pengecualian akun pengembang (USR_SADEV/USR_SPC); baris kegiatan setengah terisi ditolak 422 (legacy
  * membuangnya diam-diam); jam HH:MM; catatan wajib saat Tolak/Revisi; hapus = status 10 (setara trigger arsip legacy,
  * keputusan user); PDF hanya untuk LKH Disetujui (legacy regenerate_pdf/file_lckh) dan dibangkitkan saat diminta — QR =
- * kode LKH legacy (waktu WIB); kop tanpa logo.
+ * kode LKH legacy (waktu WIB); kop berlogo lewat `KopResmi` ([CATAT] kop seragam, keputusan Horii 24-11-2026, CR-191).
  *
  * Rekap LKH bawahan (MAKE-014, legacy `list_rekap`/`rekap` userAuth ['2']; keputusan user 13-10-2026: untuk siapa pun
  * yang menjadi atasan langsung, role LKH): bawahan = pegawai aktif yang snapshot jabatannya menunjuk jabatan pemanggil
@@ -90,7 +91,7 @@ final class LkhService implements LkhServiceInterface
     {
         $this->wajibRole($auth);
         $nip              = $this->nipSasaran($auth, $filter['nip'] ?? null, false);
-        [$page, $perPage] = $this->halaman($filter);
+        [$page, $perPage] = $this->halaman(ListQuery::from($filter, ['page', 'per_page']));
 
         $builder = $this->db()->table('riwayat_lckh')->where('nip', $nip)->whereNotIn('status', [self::DITOLAK, self::DIHAPUS]);
         $total   = $builder->countAllResults(false);
@@ -113,10 +114,13 @@ final class LkhService implements LkhServiceInterface
     {
         $this->wajibRole($auth);
         $nipSaya          = (string) $auth->nip();
-        [$page, $perPage] = $this->halaman($filter);
+        $query            = ListQuery::from($filter, ['page', 'per_page', 'search', 'status']);
+        [$page, $perPage] = $this->halaman($query);
 
         $builder = $this->db()->table('riwayat_lckh')->where('nip_atasan', $nipSaya === '' ? '-' : $nipSaya)->where('status !=', self::DIHAPUS);
-        $status  = (string) ($filter['status'] ?? (string) self::MENUNGGU);
+        // Jebakan (dijaga CR-184): `status` TIDAK dikirim = Menunggu (antrean legacy), sedangkan `status=` kosong = semua.
+        // ListQuery::string() menyamakan keduanya, jadi keberadaan key dibaca dari $filter mentah. Nilai di luar 0..3 = semua (tanpa 422).
+        $status = array_key_exists('status', $filter) ? $query->string('status') : (string) self::MENUNGGU;
 
         if (in_array($status, ['0', '1', '2', '3'], true)) {
             $builder->where('status', (int) $status);
@@ -128,11 +132,9 @@ final class LkhService implements LkhServiceInterface
             }
         }
 
-        $search = trim((string) ($filter['search'] ?? ''));
-
-        if ($search !== '') {
+        if ($query->filled('search')) {
             // CR-174: `%`, `_`, dan `!` dari masukan dicari sebagai teks biasa, bukan wildcard LIKE.
-            $s = ListQuery::likeLiteral($this->db(), $search);
+            $s = ListQuery::likeLiteral($this->db(), $query->string('search'));
             $builder->groupStart()->like('nama', $s)->orLike('nip', $s)->groupEnd();
         }
 
@@ -319,11 +321,13 @@ final class LkhService implements LkhServiceInterface
         $wc  = $this->webConfig();
         $uns = $this->db()->table('unit')->select('unit, alamat_pdf_header')->where('id_unit', $row['id_unit'])->get()->getRowArray();
 
-        $kop = '<table width="100%" cellpadding="0"><tr><td style="text-align:center;font-size:12pt;"><b>'
-            . esc(mb_strtoupper((string) ($wc['pdf_header_nama_kementerian'] ?? $wc['nama_kementerian'] ?? ''))) . '</b></td></tr>'
-            . '<tr><td style="text-align:center;font-size:9pt;"><b>' . esc(mb_strtoupper((string) ($row['unit'] ?? ''))) . '</b></td></tr>'
-            . '<tr><td style="text-align:center;font-size:8pt;">' . nl2br(esc((string) ($uns['alamat_pdf_header'] ?? $wc['pdf_header_alamat_kementerian'] ?? ''))) . '</td></tr></table>'
-            . '<hr style="height:2px;" />';
+        // Kop seragam (CR-191): sumber unit/alamat tidak berubah; nama lewat rantai tunggal `KopResmi::nama()`.
+        $kop = KopResmi::html(
+            esc(KopResmi::nama($wc)),
+            esc((string) ($row['unit'] ?? '')),
+            (string) ($uns['alamat_pdf_header'] ?? $wc['pdf_header_alamat_kementerian'] ?? ''),
+            ...KopResmi::logo($wc),
+        );
 
         // Kode legacy: id . yy(tgl_laporan) . '0' . strtotime(created_at) — legacy menyimpan jam dinding WIB; v2 menyimpan UTC (CR-086),
         // jadi epoch dihitung dari UTC (instan sama dengan jam dinding WIB legacy).
@@ -849,13 +853,13 @@ final class LkhService implements LkhServiceInterface
     }
 
     /**
-     * @param array<string, mixed> $filter
+     * Halaman + per_page dari ListQuery (CR-184): page 1..PAGE_MAX (selain itu 422), per_page dijepit 1..100.
      *
      * @return array{0: int, 1: int}
      */
-    private function halaman(array $filter): array
+    private function halaman(ListQuery $query): array
     {
-        return [max(1, (int) ($filter['page'] ?? 1)), min(100, max(1, (int) ($filter['per_page'] ?? 20)))];
+        return [$query->page(), $query->perPage(20, 100)];
     }
 
     /**

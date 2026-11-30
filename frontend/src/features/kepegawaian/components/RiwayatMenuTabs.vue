@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Baris tab riwayat Detail Pegawai (§4.1.6, Gambar 23–24): tab bergaya pil (aktif = kuning #FFC043) yang bisa
+ * Baris tab riwayat Detail Pegawai (§4.1.6, Gambar 23–24): tab bergaya pil (aktif = latar primary-subtle #EEF1FE + teks navy, CR-194; dulu kuning #FFC043) yang bisa
  * digulir dengan panah kiri/kanan, ditambah tombol "Semua Menu" yang membuka popup daftar lengkap dengan
  * kotak "Cari menu..." untuk mempersingkat waktu akses (anotasi dokumen).
  */
@@ -94,7 +94,7 @@ watch(() => props.modelValue, () => void tampilkanAktif())
               <button
                 type="button"
                 class="w-full rounded-lg px-3 py-2 text-left text-body2 transition"
-                :class="menu.key === modelValue ? 'bg-brand-secondary/25 font-medium text-[#5b4306]' : 'text-slate-700 hover:bg-slate-100'"
+                :class="menu.key === modelValue ? 'bg-brand-secondary font-medium text-brand-primary' : 'text-slate-700 hover:bg-slate-100'"
                 :data-menu="menu.key"
                 @click="select(menu.key)"
               >

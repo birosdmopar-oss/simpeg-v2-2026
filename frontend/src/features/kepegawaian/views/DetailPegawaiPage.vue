@@ -254,7 +254,7 @@ const crumbs = computed(() => [
               Pengajuan perubahan data umum ditolak{{ pengajuan.reason_note ? `: ${pengajuan.reason_note}` : '.' }}
             </UiNotice>
             <div v-if="pengajuan && !detail.aksi?.proses_biodata" class="mx-5 mt-2">
-              <button type="button" class="text-body2 font-medium text-brand-tertiary hover:underline" data-testid="btn-lihat-perubahan" @click="lihatPerubahan">
+              <button type="button" class="text-body2 font-medium text-brand-link hover:underline" data-testid="btn-lihat-perubahan" @click="lihatPerubahan">
                 {{ perubahanSaya ? 'Sembunyikan perubahan yang diajukan' : 'Lihat perubahan yang diajukan' }}
               </button>
               <UiNotice v-if="galatPerubahan" tone="danger" class="mt-2">{{ galatPerubahan }}</UiNotice>

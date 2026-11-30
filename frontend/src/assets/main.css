@@ -6,7 +6,7 @@
 
 @layer base {
   html {
-    /* Public Sans dimuat lewat <link> Google Fonts di index.html; fallback ada di fontFamily.sans. */
+    /* Inter (self-host @fontsource-variable/inter) diimpor di src/main.ts; fallback ada di fontFamily.sans. */
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
 
@@ -31,7 +31,8 @@
   }
 
   body {
-    @apply bg-slate-50 font-sans text-body1 text-slate-700;
+    /* CR-194 R1: warna teks dasar = V5 color/text/primary (#1D1D1F, token v5.text). */
+    @apply bg-slate-50 font-sans text-body1 text-v5-text;
   }
 
   /* Prinsip desain 1.2 "Aksesibilitas dan Inklusivitas" (WCAG 2.1 AA): fokus keyboard harus selalu terlihat. */
@@ -98,6 +99,86 @@
       radial-gradient(60rem 32rem at -10% -8%, rgb(33 122 255 / 0.18), transparent 60%),
       radial-gradient(44rem 28rem at -6% 78%, rgb(255 192 67 / 0.22), transparent 62%),
       linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+  }
+
+  /*
+   * CR-194: latar ambient V5 (surface/page #EEF1F8 + cahaya ambient blue/warm/teal, spesifikasi §2). Disiapkan sebagai
+   * kelas; dipasang di shell pada CR-196 (menggantikan .app-canvas).
+   */
+  .ambient-v5 {
+    background-color: #eef1f8;
+    background-image:
+      radial-gradient(56rem 30rem at -8% -10%, rgb(201 218 255 / 0.75), transparent 62%),
+      radial-gradient(44rem 26rem at 108% 8%, rgb(205 239 234 / 0.6), transparent 60%),
+      radial-gradient(40rem 26rem at -4% 96%, rgb(255 224 199 / 0.55), transparent 62%);
+    background-attachment: fixed;
+  }
+
+  /*
+   * CR-194: material kaca V5 (spesifikasi §2 Effects). Thin = chip/tooltip (blur 16), Regular = kartu/header/sidebar
+   * (blur 28), Thick = modal/dialog (blur 44). Blur hanya untuk kartu/panel, bukan sel tabel.
+   */
+  .glass-thin,
+  .glass-regular,
+  .glass-thick {
+    border: 1px solid rgb(255 255 255 / 0.75);
+  }
+
+  .glass-thin {
+    background-color: rgb(255 255 255 / 0.55);
+    -webkit-backdrop-filter: blur(16px) saturate(1.2);
+    backdrop-filter: blur(16px) saturate(1.2);
+    box-shadow: theme('boxShadow.v5-glass-thin');
+  }
+
+  .glass-regular {
+    background-color: rgb(255 255 255 / 0.72);
+    -webkit-backdrop-filter: blur(28px) saturate(1.2);
+    backdrop-filter: blur(28px) saturate(1.2);
+    box-shadow: theme('boxShadow.v5-glass-regular');
+  }
+
+  .glass-thick {
+    background-color: rgb(255 255 255 / 0.78);
+    -webkit-backdrop-filter: blur(44px) saturate(1.2);
+    backdrop-filter: blur(44px) saturate(1.2);
+    box-shadow: theme('boxShadow.v5-glass-thick');
+  }
+
+  /* Fallback kaca: tanpa backdrop-filter, transparansi dikurangi, atau kontras paksa → isi solid + border nyata. */
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .glass-thin,
+    .glass-regular,
+    .glass-thick {
+      background-color: #ffffff;
+      border-color: rgb(60 60 67 / 0.16);
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .glass-thin,
+    .glass-regular,
+    .glass-thick {
+      background-color: #ffffff;
+      border-color: rgb(60 60 67 / 0.16);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+
+    .ambient-v5 {
+      background-image: none;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .glass-thin,
+    .glass-regular,
+    .glass-thick {
+      background-color: Canvas;
+      border: 1px solid CanvasText;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
   }
 
   /*

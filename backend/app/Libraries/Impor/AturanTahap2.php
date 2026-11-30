@@ -22,6 +22,12 @@ final class AturanTahap2
 
     private const OLD_ID_MAKS = 2_147_483_647;
 
+    /**
+     * CR-176 — `faq_rate.nip` NULL atau kosong sesudah normalisasi `kolomKode` (termasuk isi hanya karakter tak terlihat
+     * seperti U+200B) → baris dibuang + dicatat; PK `(id_faq_article, nip)` NOT NULL.
+     */
+    public const KODE_FAQ_RATE_NIP_KOSONG = 'CR-176 nip kosong dibuang';
+
     private function __construct()
     {
     }
@@ -197,6 +203,19 @@ final class AturanTahap2
             $tujuan,
             "SELECT COUNT(*) AS n FROM `{$izin}` a WHERE a.kategori IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `{$jk}` j WHERE j.old_id = a.kategori)",
         )];
+    }
+
+    /**
+     * CR-176 (DBV-035) — rating FAQ: baris tanpa NIP sesudah normalisasi (`Transformasi::rujukan` membuat `''`/`0` NULL,
+     * `Transformasi::kode` membuang karakter tak terlihat lalu trim) dibuang dengan {@see KODE_FAQ_RATE_NIP_KOSONG}.
+     *
+     * @param array<string, mixed> $b
+     *
+     * @return array<string, mixed>|string
+     */
+    public static function faqRate(array $b): array|string
+    {
+        return $b['nip'] === null || $b['nip'] === '' ? self::KODE_FAQ_RATE_NIP_KOSONG : $b;
     }
 
     /**

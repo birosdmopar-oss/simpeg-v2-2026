@@ -75,7 +75,7 @@ onMounted(() => void load())
 
 <template>
   <article class="mx-auto flex max-w-3xl flex-col gap-4" data-testid="konten-berita-detail">
-    <RouterLink :to="{ name: ROUTE_PORTAL_BERITA }" class="inline-flex items-center gap-1 text-sm text-brand-tertiary hover:underline">
+    <RouterLink :to="{ name: ROUTE_PORTAL_BERITA }" class="inline-flex items-center gap-1 text-sm text-brand-link hover:underline">
       <ArrowLeft class="h-4 w-4" aria-hidden="true" /> Kembali ke berita
     </RouterLink>
 

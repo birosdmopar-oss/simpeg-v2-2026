@@ -96,6 +96,11 @@ final class PembacaExcelSlip
      */
     public function baca(string $path): HasilSlip
     {
+        // Sebelum reader vendor menyentuh berkas (CR-188): mengenali jenis berkas saja sudah menampung entri ZIP utuh.
+        $this->praCekArsip($path);
+        // Berkas CFB (.xls): struktur header divalidasi terhadap ukuran berkas sebelum OLERead dibuka (CR-189).
+        $this->praCekOle($path);
+
         try {
             $reader = IOFactory::createReaderForFile($path, self::READER);
             $xlsx   = $reader instanceof Xlsx;
@@ -192,6 +197,51 @@ final class PembacaExcelSlip
     }
 
     /**
+     * Ukuran isi arsip sebelum APA PUN dibaca darinya (CR-188). `IOFactory::createReaderForFile` menjalankan
+     * `Xlsx::canRead`, yang mendekompresi `_rels/.rels` utuh ke memori (dua kali) SEBELUM {@see PemindaiXlsx::pindai()}
+     * berjalan: `_rels/.rels` 700 MB (berkas ±3 MB) dulu berakhir fatal memori (500), bukan 422. Hanya entri itu yang
+     * ditampung utuh sebelum pemindai; entri lain yang dibaca utuh (`[Content_Types].xml`, relasi workbook,
+     * `xl/workbook.xml` lewat `listWorksheetNames`) baru dibaca sesudah pemindai dan sudah tertolak di sana. Sebagai pagar
+     * umum, jumlah ukuran SEMUA entri menurut direktori pusat ZIP dibandingkan dengan batas isi yang sama dengan
+     * {@see self::praCekXlsx()}, tanpa mendekompresi apa pun.
+     *
+     * Berkas yang bukan ZIP (`.xls`) tidak diperiksa di sini: struktur OLE-nya dipagari {@see self::praCekOle()} (CR-189).
+     *
+     * @throws BerkasImporDitolak
+     */
+    private function praCekArsip(string $path): void
+    {
+        $byte = PemindaiXlsx::ukuranTerdekompresi($path);
+
+        if ($byte !== null && $byte > $this->maksByteIsi) {
+            throw $this->isiTerlaluBesar();
+        }
+    }
+
+    /**
+     * Struktur berkas OLE/CFB (`.xls`) sebelum reader vendor dibuka (CR-189). `Xls::canRead` menjalankan
+     * `Shared\OLERead::read()`, yang memercayai field header (jumlah dan indeks sektor BBD/MSAT/SBD/direktori, blok awal
+     * aliran) dan mengganjal string dengan nol sampai posisi indeks itu: `.xls` ±150 KB berheader palsu dulu meminta
+     * alokasi 8 GB (fatal memori, 500) sebelum {@see self::praCekXls()} berjalan. {@see PemeriksaOle} menolak berkas CFB
+     * yang indeksnya di luar berkas, rantainya putus atau melingkar, atau bagiannya terpotong, dengan pesan yang sudah ada
+     * ({@see self::PESAN_TIDAK_TERBACA}, 422). Berkas yang lolos dibaca vendor persis seperti sebelumnya; berkas yang
+     * bukan CFB tidak disentuh.
+     *
+     * @throws BerkasImporDitolak
+     */
+    private function praCekOle(string $path): void
+    {
+        if (! PemeriksaOle::lolos($path)) {
+            throw self::tidakTerbaca(new BerkasImporDitolak('Struktur OLE tidak sah.'));
+        }
+    }
+
+    private function isiTerlaluBesar(): BerkasImporDitolak
+    {
+        return new BerkasImporDitolak('Isi berkas terlalu besar sesudah dibuka (maksimal ' . number_format($this->maksByteIsi / 1048576, 0, ',', '.') . ' MB).');
+    }
+
+    /**
      * Anggaran seluruh berkas `.xlsx` (lihat {@see PemindaiXlsx} dan docblock konstanta `Config\Presensi`). Urutan: ukuran
      * isi, jumlah sel, lalu struktur (satu pesan): bobot elemen, iterasi `<col>`, jumlah `<tablePart>`, dan byte teks yang
      * disalin pemuat per sel (shared string dan rumus shared; batasnya sama dengan batas ukuran isi).
@@ -207,7 +257,7 @@ final class PembacaExcelSlip
         }
 
         if ($ukuran['byte'] > $this->maksByteIsi) {
-            throw new BerkasImporDitolak('Isi berkas terlalu besar sesudah dibuka (maksimal ' . number_format($this->maksByteIsi / 1048576, 0, ',', '.') . ' MB).');
+            throw $this->isiTerlaluBesar();
         }
 
         $this->periksaSel($ukuran['sel']);

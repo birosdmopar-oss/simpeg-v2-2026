@@ -399,13 +399,13 @@ const kelasChip =
 }
 @keyframes vanya-denyut {
   0% {
-    box-shadow: 0 0 0 0 rgb(33 122 255 / 0.45);
+    box-shadow: 0 0 0 0 rgb(69 96 230 / 0.45);
   }
   70% {
-    box-shadow: 0 0 0 12px rgb(33 122 255 / 0);
+    box-shadow: 0 0 0 12px rgb(69 96 230 / 0);
   }
   100% {
-    box-shadow: 0 0 0 0 rgb(33 122 255 / 0);
+    box-shadow: 0 0 0 0 rgb(69 96 230 / 0);
   }
 }
 @keyframes vanya-titik {

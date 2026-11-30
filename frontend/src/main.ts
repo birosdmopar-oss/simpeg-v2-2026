@@ -1,6 +1,9 @@
 import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 
+// CR-194 (D2): Inter self-host untuk seluruh aplikasi (OFL, tanpa CDN); dimuat sebelum main.css.
+import '@fontsource-variable/inter'
+
 import App from './App.vue'
 import './assets/main.css'
 import { handlePasswordChangeRequired } from './features/auth/passwordChangeRequired'

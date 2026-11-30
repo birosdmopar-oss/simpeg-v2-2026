@@ -216,7 +216,7 @@ function hapusFilterPerluTindak(): void {
             </div>
             <PanelPerluTindak class="mb-3" @lihat-semua="lihatSemuaPerluTindak" />
             <div v-if="daftarAntrean.state.filter.perlu_tindak" class="mb-2 flex items-center gap-2 text-sm" data-testid="halo-filter-perlu-tindak">
-              <span class="rounded-full bg-warning-soft px-2 py-0.5 text-[#8a4f0f]">Hanya perlu ditindak</span>
+              <span class="rounded-full bg-warning-soft px-2 py-0.5 text-warning-strong">Hanya perlu ditindak</span>
               <UiButton size="sm" variant="secondary" appearance="ghost" data-testid="halo-hapus-filter-perlu-tindak" @click="hapusFilterPerluTindak">Hapus filter</UiButton>
             </div>
             <DaftarTiket :key="TAB_ANTREAN" :daftar="daftarAntrean" @aksi="suksesBaru = null" :id-aktif="idTiket" :kategori-petugas="kategoriPetugas" />

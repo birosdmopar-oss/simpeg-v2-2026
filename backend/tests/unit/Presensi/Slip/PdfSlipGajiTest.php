@@ -6,6 +6,7 @@ namespace Tests\Unit\Presensi\Slip;
 
 use App\Interfaces\PdfRendererInterface;
 use App\Libraries\Pdf\DokumenPdf;
+use App\Libraries\Pdf\KopResmi;
 use App\Libraries\Presensi\Slip\DataPdfSlip;
 use App\Libraries\Presensi\Slip\PdfSlipGaji;
 use App\Libraries\Presensi\SlipGaji\KolomGaji;
@@ -18,19 +19,26 @@ use RuntimeException;
 /**
  * PRD 5A §7.3.6 (PDF slip): PDF valid lewat TCPDF; isi view (identitas ter-escape, A. GPP → B. TK → C. Uang Makan →
  * Ringkasan, total termasuk uang makan F5-1, label uang makan bulan−1); QR wajib gambar (keluaran bukan `<img>` → gagal,
- * dilarang teks token); tanpa token → tanpa QR (U-3); logo hanya PNG/JPEG yang ada.
+ * dilarang teks token); tanpa token → tanpa QR (U-3); kop seragam `KopResmi` (CR-191; validasi logo PNG/JPEG di `KopResmiTest`).
  *
  * @internal
  */
 final class PdfSlipGajiTest extends CIUnitTestCase
 {
+    /** Objek halaman PDF (`/Type /Page`, bukan `/Pages`). */
+    private const POLA_HALAMAN = '/\/Type\s*\/Page\b(?!s)/';
+
     public function testPdfValidDenganQrGambar(): void
     {
         $isi = PdfSlipGaji::bawaan()->render($this->data());
 
         $this->assertStringStartsWith('%PDF-', $isi);
         $this->assertStringContainsString('%%EOF', $isi);
-        $this->assertMatchesRegularExpression('/\/Subtype\s*\/Image/', $isi, 'QR tertanam sebagai gambar');
+        // Logo kop bawaan selalu tertanam (CR-191), jadi QR dibuktikan dari JUMLAH gambar: tanpa token tepat dua logo;
+        // dengan token bertambah gambar QR (PNG QR beralfa = gambar + topengnya).
+        $tanpaQr = preg_match_all('/\/Subtype\s*\/Image/', PdfSlipGaji::bawaan()->render($this->data(urlQr: null)));
+        $this->assertSame(2, $tanpaQr, 'tanpa token: hanya dua logo kop');
+        $this->assertGreaterThan($tanpaQr, preg_match_all('/\/Subtype\s*\/Image/', $isi), 'QR tertanam sebagai gambar di samping dua logo');
     }
 
     public function testIsiViewUrutanBagianTotalDanEscape(): void
@@ -44,11 +52,18 @@ final class PdfSlipGajiTest extends CIUnitTestCase
         $this->assertSame('Slip Gaji Oktober 2026', $penangkap->dokumen->judul);
         $this->assertStringContainsString('Ana &lt;b&gt;&amp;&lt;/b&gt; Budi', $html);
         $this->assertStringNotContainsString('<b>&</b>', $html);
-        $this->assertStringContainsString('<img src="@QR" height="128" />', $html);
+        // CR-192: QR diperkecil ±34 mm (96 px TCPDF; sebelumnya 128 px = ±45 mm).
+        $this->assertSame(96, PdfSlipGaji::TINGGI_QR_PX);
+        $this->assertStringContainsString('<img src="@QR" height="96" />', $html);
         $this->assertStringContainsString('Jakarta, 20 Oktober 2026', $html);
         $this->assertStringContainsString('Dibuka: 20 Oktober 2026, 10:00 WIB', $html);
-        $this->assertStringContainsString('UNIT SDM', $html, 'nama kementerian satu baris, huruf besar');
+        // Kop seragam (CR-191): baris 1 dan baris 2 terpisah, alamat teks polos, dua logo bawaan (web_config kosong).
+        $this->assertStringContainsString('<span style="font-size:12.5pt;"><b>KEMENTERIAN UJI</b></span><br /><span style="font-size:11pt;"><b>UNIT SDM</b></span>', $html);
+        $this->assertStringContainsString('<span style="font-size:9pt;">Jl. Contoh laman</span>', $html);
         $this->assertStringNotContainsString('<a ', $html, 'tautan kop dibuang');
+        $this->assertStringContainsString(base64_encode((string) file_get_contents(KopResmi::logoBawaan(KopResmi::BERKAS_LOGO_KIRI))), $html, 'logo kiri bawaan');
+        $this->assertStringContainsString(base64_encode((string) file_get_contents(KopResmi::logoBawaan(KopResmi::BERKAS_LOGO_KANAN))), $html, 'logo kanan bawaan');
+        $this->assertLessThan(strpos($html, 'SLIP GAJI'), strpos($html, 'border-top:1px solid #000000'), 'garis kop di atas judul');
 
         $posisi = array_map(static fn (string $s): int|false => strpos($html, $s), [
             'A. GAJI POKOK &amp; PENDAPATAN (GPP)', 'B. TUNJANGAN KINERJA (TK)', 'C. UANG MAKAN', 'RINGKASAN PENGHASILAN',
@@ -61,6 +76,101 @@ final class PdfSlipGajiTest extends CIUnitTestCase
         $this->assertStringContainsString('Uang Makan (Presensi September 2026)', $html);
         // bersih_gpp 4.000.000 + bersih_tk 3.000.000 + uang makan 500.000 (F5-1).
         $this->assertMatchesRegularExpression('/Total Penghasilan Bulan Oktober 2026.*?7\.500\.000/s', $html);
+    }
+
+    /**
+     * CR-192 (masukan Horii 25-11-2026): tata letak kepala slip dan kolom nominal dirapikan — nilai/teks tidak berubah.
+     */
+    public function testTataLetakDirapikan(): void
+    {
+        $penangkap = $this->penangkap();
+        (new PdfSlipGaji($penangkap, static fn (string $teks, int $px): string => '<img src="@QR" height="' . $px . '" />'))
+            ->render($this->data(sen: ['potlain' => 0, 'potswrum' => 12_345_00]));
+
+        $this->assertNotNull($penangkap->dokumen);
+        $html = $penangkap->dokumen->html;
+
+        // Judul tebal ±11–12 pt dan label QR baru.
+        $this->assertStringContainsString('<td align="center" style="font-size: 11.5pt; font-weight: bold;">SLIP GAJI</td>', $html);
+        $this->assertStringContainsString('>Generated by SIMPEG v2</td>', $html);
+        $this->assertStringNotContainsString('Generated by SIMPEG<', $html);
+
+        // Urutan blok: kop → judul → kolom kiri (identitas → kalimat → Bulan/Tahun → "Menurut Rincian") → kolom kanan
+        // (QR → label → tanggal) → rincian.
+        $posisi = array_map(static fn (string $s): int|false => strpos($html, $s), [
+            'border-top:1px solid #000000', 'SLIP GAJI', '<td width="72%" valign="top">', '>Nama</td>', '>Satuan Kerja</td>',
+            'adalah benar pegawai Kementerian Pariwisata, mempunyai penghasilan bersih untuk bulan :',
+            '>Bulan</td>', '>Tahun</td>', 'Menurut Rincian di bawah ini :', '<td width="28%" valign="top" align="center">',
+            '<img src="@QR"', 'Generated by SIMPEG v2', 'Jakarta, 20 Oktober 2026', 'Dibuka: 20 Oktober 2026, 10:00 WIB',
+            'A. GAJI POKOK &amp; PENDAPATAN (GPP)',
+        ]);
+        $this->assertNotContains(false, $posisi);
+        $urut = $posisi;
+        sort($urut);
+        $this->assertSame($urut, $posisi);
+
+        // Kolom QR = tiga kelompok terpisah: QR | label (jarak kecil 5 px ≈ 1,8 mm) | tanggal + "Dibuka" (jarak 14 px ≈ 4,9 mm),
+        // tanggal dan "Dibuka" berurutan tanpa jarak tambahan.
+        $this->assertMatchesRegularExpression(
+            '/<img src="@QR" height="96" \/><\/td><\/tr><\/table>.*?line-height: 5px;">&nbsp;<\/td><\/tr>\s*<tr><td align="center"[^>]*>Generated by SIMPEG v2<\/td><\/tr>\s*'
+            . '<tr><td style="font-size: 1px; line-height: 14px;">&nbsp;<\/td><\/tr>\s*<tr><td align="center"[^>]*>Jakarta, 20 Oktober 2026<\/td><\/tr>\s*<tr><td align="center"[^>]*>Dibuka: /s',
+            $html,
+        );
+
+        // CR-193 (Horii 25-11-2026): kalimat pengantar + Bulan/Tahun + "Menurut Rincian" di KOLOM KIRI, langsung di bawah
+        // "Satuan Kerja" (seperti sebelum CR-192) — bukan selebar penuh di bawah kolom QR, yang menyisakan ruang kosong.
+        $kolomKiri = substr($html, (int) strpos($html, '<td width="72%" valign="top">'), (int) strpos($html, '<td width="28%" valign="top" align="center">') - (int) strpos($html, '<td width="72%" valign="top">'));
+
+        foreach (['>Satuan Kerja</td>', 'adalah benar pegawai', '>Bulan</td>', '<b>Oktober</b>', '>Tahun</td>', '<b>2026</b>', 'Menurut Rincian di bawah ini :'] as $bagian) {
+            $this->assertStringContainsString($bagian, $kolomKiri, $bagian . ' di kolom kiri');
+        }
+
+        $this->assertStringNotContainsString('<img', $kolomKiri, 'QR tetap di kolom kanan');
+        $this->assertStringContainsString('<td width="27%" align="left">Bulan</td><td width="3%" align="center">:</td><td width="70%" align="left"><b>Oktober</b></td>', $kolomKiri, 'Bulan/Tahun sekolom dengan identitas');
+
+        // Sesudah blok tanggal kolom kanan, tabel dua kolom ditutup dan rincian langsung menyusul (tanpa blok selebar penuh).
+        $sesudahKanan = substr($html, (int) strpos($html, 'Dibuka: 20 Oktober 2026, 10:00 WIB'), (int) strpos($html, 'A. GAJI POKOK &amp; PENDAPATAN (GPP)') - (int) strpos($html, 'Dibuka: 20 Oktober 2026, 10:00 WIB'));
+        $this->assertSame(2, substr_count($sesudahKanan, '</table>'), 'tabel blok tanggal dan tabel dua kolom ditutup; tidak ada tabel lain sebelum rincian');
+        $this->assertStringNotContainsString('<td width="68%"', $html);
+
+        // Kolom "Rp." dan nominal: setengah halaman 70|8|22 ("Rp." dekat ke angka); baris penuh memakai lebar sisi kanan
+        // (53 + 47×70% = 85,9; 47×8% = 3,76; 47×22% = 10,34) sehingga segaris tegak dengan sisi potongan.
+        $this->assertStringContainsString('<td width="70%" align="left" style="padding-left: 16px;">Potongan Lain-lain</td><td width="8%" align="right">Rp.</td><td width="22%" align="right">0</td>', $html, 'potongan nol tanpa tanda minus, seperti penghasilan nol');
+        $this->assertStringContainsString('<td width="8%" align="right">Rp.</td><td width="22%" align="right">-&nbsp;12.345</td>', $html, 'potongan bukan-nol tetap bertanda minus');
+        $this->assertStringNotContainsString('-&nbsp;0<', $html);
+        $this->assertStringContainsString('<td width="3.76%" align="right">Rp.</td><td width="10.34%" align="right">500.000</td>', $html, 'uang makan: kolom sejajar sisi potongan');
+        $this->assertMatchesRegularExpression('/<td width="85\.9%"[^>]*><b>Total Penghasilan Bulan Oktober 2026<\/b><\/td><td width="3\.76%"[^>]*><b>Rp\.<\/b><\/td><td width="10\.34%"[^>]*><b>7\.500\.000<\/b>/', $html);
+        $this->assertEqualsWithDelta(100.0, 85.9 + 3.76 + 10.34, 0.001);
+
+        // Ringkasan: diapit dua garis mendatar dan memakai kolom yang SAMA dengan baris lain (bukan kotak ber-padding yang
+        // menggeser "Rp."/nominal): tidak ada tabel bersarang di antara judul ringkasan dan total.
+        $ringkasan = substr($html, (int) strpos($html, 'RINGKASAN PENGHASILAN'));
+        $this->assertSame(2, substr_count($ringkasan, 'border-top: 1.2px solid #2c3e50'));
+        $this->assertStringNotContainsString('<table', substr($ringkasan, 0, (int) strpos($ringkasan, 'Total Penghasilan Bulan')));
+        $this->assertStringNotContainsString('cellpadding="8"', $html);
+        $this->assertSame(3, substr_count($ringkasan, '<td width="3.76%" align="right">Rp.</td><td width="10.34%" align="right">'), 'tiga baris ringkasan berkolom sama');
+    }
+
+    /**
+     * Slip wajib tetap SATU halaman (README Presensi PDF-6) walau kepala slip dirapikan (CR-192): kasus terburuk —
+     * nama instansi panjang (kalimat pengantar dua baris), QR, baris "Dibuka", dan Jabatan / Satuan Organisasi / Satuan
+     * Kerja panjang (masing-masing terlipat).
+     */
+    public function testSlipTetapSatuHalamanDenganNamaInstansiPanjang(): void
+    {
+        $panjang = 'Kementerian Pariwisata dan Ekonomi Kreatif/Badan Pariwisata dan Ekonomi Kreatif Republik Indonesia';
+
+        $terburuk = PdfSlipGaji::bawaan()->render($this->data(namaInstansi: $panjang, identitas: [
+            'jabatan' => 'Analis Sumber Daya Manusia Aparatur Ahli Muda pada Subbagian Contoh Perencanaan dan Pengembangan Karier Pegawai',
+            'unit'    => 'Deputi Bidang Contoh Pengembangan Destinasi dan Infrastruktur Pariwisata serta Ekonomi Kreatif Nasional',
+            'satker'  => 'Direktorat Contoh Tata Kelola Destinasi dan Pariwisata Berkelanjutan Wilayah Indonesia Bagian Timur',
+        ]));
+        $this->assertSame(1, preg_match_all(self::POLA_HALAMAN, $terburuk), 'satu halaman: identitas dan nama instansi panjang');
+
+        foreach ([null, $panjang] as $namaInstansi) {
+            $isi = PdfSlipGaji::bawaan()->render($this->data(namaInstansi: $namaInstansi));
+            $this->assertSame(1, preg_match_all(self::POLA_HALAMAN, $isi), 'satu halaman: ' . ($namaInstansi ?? 'bawaan'));
+        }
     }
 
     public function testBagianTkTanpaPajakDanTunjanganPajak(): void
@@ -95,9 +205,11 @@ final class PdfSlipGajiTest extends CIUnitTestCase
         $this->assertNotNull($penangkap->dokumen);
         $html = $penangkap->dokumen->html;
         $this->assertFalse($dipanggil);
-        $this->assertStringNotContainsString('<img', $html);
+        $this->assertSame(2, substr_count($html, '<img'), 'hanya dua logo kop (CR-191), tanpa QR');
+        $this->assertStringNotContainsString('Kode QR', $html);
         $this->assertStringNotContainsString('Dibuka:', $html);
-        $this->assertStringContainsString('Generated by SIMPEG', $html);
+        $this->assertStringContainsString('>Generated by SIMPEG v2</td>', $html, 'label QR (CR-192)');
+        $this->assertSame(1, substr_count($html, 'Generated by SIMPEG'));
     }
 
     public function testQrBukanGambarGagalTanpaMencetakToken(): void
@@ -124,34 +236,11 @@ final class PdfSlipGajiTest extends CIUnitTestCase
         $this->assertSame('Uang Makan', PdfSlipGaji::labelUangMakan('2026-10'));
     }
 
-    public function testLogoHanyaPngJpegYangAda(): void
-    {
-        $this->assertSame('', PdfSlipGaji::logo(null, 97));
-        $this->assertSame('', PdfSlipGaji::logo(WRITEPATH . 'tidak-ada-' . bin2hex(random_bytes(4)) . '.png', 97));
-
-        $teks = tempnam(sys_get_temp_dir(), 'slp');
-        $png  = tempnam(sys_get_temp_dir(), 'slp');
-        $this->assertIsString($teks);
-        $this->assertIsString($png);
-
-        try {
-            file_put_contents($teks, '<?php echo 1;');
-            $this->assertSame('', PdfSlipGaji::logo($teks, 97));
-
-            // PNG 1×1 piksel.
-            file_put_contents($png, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', true));
-            $this->assertStringStartsWith('<img src="@iVBOR', PdfSlipGaji::logo($png, 97));
-            $this->assertStringEndsWith('width="97" />', PdfSlipGaji::logo($png, 97));
-        } finally {
-            @unlink($teks);
-            @unlink($png);
-        }
-    }
-
     /**
-     * @param array<string, int> $sen
+     * @param array<string, int>    $sen
+     * @param array<string, string> $identitas pengganti sebagian identitas (mis. jabatan/unit/satker panjang)
      */
-    private function data(string $nama = 'Ana Budi', ?string $urlQr = 'https://contoh.test/verify/slip/token-rahasia', bool $dibuka = true, array $sen = []): DataPdfSlip
+    private function data(string $nama = 'Ana Budi', ?string $urlQr = 'https://contoh.test/verify/slip/token-rahasia', bool $dibuka = true, array $sen = [], ?string $namaInstansi = null, array $identitas = []): DataPdfSlip
     {
         $tambahan = $sen;
         $sen      = array_fill_keys(KolomGaji::semuaField(), 0);
@@ -167,7 +256,7 @@ final class PdfSlipGajiTest extends CIUnitTestCase
 
         return new DataPdfSlip(
             PeriodeSlip::buat(2026, 10),
-            ['nama' => $nama, 'nip' => '199001012020121001', 'pangkat' => 'Penata / III/c', 'jabatan' => 'Analis', 'unit' => 'Biro SDM', 'satker' => 'Sekretariat'],
+            [...['nama' => $nama, 'nip' => '199001012020121001', 'pangkat' => 'Penata / III/c', 'jabatan' => 'Analis', 'unit' => 'Biro SDM', 'satker' => 'Sekretariat'], ...$identitas],
             $sen,
             '9-2026',
             ['nama_kementerian' => 'Kementerian Uji<br>', 'nama_unit' => 'Unit<br />SDM', 'alamat' => 'Jl. Contoh <a href="https://contoh.test">laman</a>'],
@@ -176,6 +265,7 @@ final class PdfSlipGajiTest extends CIUnitTestCase
             $urlQr,
             new DateTimeImmutable('2026-10-20 02:00:00', $zona),
             $dibuka ? new DateTimeImmutable('2026-10-20 03:00:00', $zona) : null,
+            ...($namaInstansi === null ? [] : [$namaInstansi]),
         );
     }
 

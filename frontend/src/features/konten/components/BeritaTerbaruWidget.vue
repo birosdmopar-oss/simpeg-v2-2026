@@ -35,7 +35,7 @@ onMounted(async () => {
   <section v-if="daftar.length > 0" class="rounded-2xl bg-white p-4 shadow-panel" :aria-label="props.judul" data-testid="konten-berita-terbaru">
     <div class="flex items-center justify-between">
       <h2 class="text-h3 font-semibold text-slate-900">{{ props.judul }}</h2>
-      <RouterLink :to="{ name: ROUTE_PORTAL_BERITA }" class="text-body1 text-brand-tertiary hover:underline" data-testid="konten-berita-semua">
+      <RouterLink :to="{ name: ROUTE_PORTAL_BERITA }" class="text-body1 text-brand-link hover:underline" data-testid="konten-berita-semua">
         Lihat semua
       </RouterLink>
     </div>
