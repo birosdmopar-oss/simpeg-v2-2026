@@ -103,7 +103,7 @@ async function simpan(event: Event): Promise<void> {
               </div>
             </fieldset>
             <fieldset>
-              <legend class="mb-2 w-full border-b border-slate-200 pb-1 text-caption font-semibold uppercase tracking-wide text-success">TK (Rupiah)</legend>
+              <legend class="mb-2 w-full border-b border-slate-200 pb-1 text-caption font-semibold uppercase tracking-wide text-success-strong">TK (Rupiah)</legend>
               <div class="space-y-2">
                 <UiTextField
                   v-for="k in KOLOM_TK"

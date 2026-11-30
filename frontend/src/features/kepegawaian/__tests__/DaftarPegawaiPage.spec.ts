@@ -180,7 +180,7 @@ describe('DaftarPegawaiPage — data', () => {
     expect(kelas[0]).toContain('text-brand-tertiary')
     expect(kelas[1]).toContain('bg-info-soft')
     expect(kelas[2]).toContain('bg-v5-warning-subtle') // CR-194: badge secondary = nada warning V5 (dulu bg-brand-secondary/20)
-    expect(kelas[3]).toContain('bg-slate-100')
+    expect(kelas[3]).toContain('bg-v5-disabled') // CR-195: badge netral abu V5 (dulu bg-slate-100)
     // CR-054 (QA R2-I1): nama panjang tidak terbungkus; teks penuh di title.
     expect(kelas[1]).toContain('whitespace-nowrap')
     expect(wrapper.findAll('[data-testid="badge-jenis-pegawai"]')[1].attributes('data-tooltip')).toBe('Pegawai Pemerintah dengan Perjanjian Kerja')

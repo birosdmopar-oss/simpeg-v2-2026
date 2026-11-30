@@ -1,7 +1,14 @@
 <script setup lang="ts">
 /**
  * Modal konfirmasi aksi destructive (Tech Spec 9.1) — Radix Vue AlertDialog (ADR-020), styling Tailwind.
+ *
+ * CR-195 (V5 §3.3 Dialog / §4.4): lebar 440, ikon lingkaran di atas, judul + deskripsi rata tengah, dua tombol pill
+ * (Batal abu + konfirmasi). Fokus awal di Batal (bawaan radix AlertDialog). Prop aditif `tone`:
+ * `confirmation` (navy) | `destructive` (merah, mis. Hapus) | `warning` (amber, mis. Nonaktifkan) | `loading`.
+ * Tanpa `tone`, nada dipetakan dari `danger` lama (true → destructive, false → confirmation) sehingga ±40 pemakai tidak
+ * berubah perilakunya. `loading` tetap menonaktifkan kedua tombol dan menampilkan "Memproses..." (+ spinner).
  */
+import { CircleAlert, CircleHelp, TriangleAlert, Trash2 } from 'lucide-vue-next'
 import {
   AlertDialogAction,
   AlertDialogCancel,
@@ -12,8 +19,13 @@ import {
   AlertDialogRoot,
   AlertDialogTitle,
 } from 'radix-vue'
+import { computed } from 'vue'
 
-withDefaults(
+import UiSpinner from '@/shared/ui/UiSpinner.vue'
+
+export type ConfirmTone = 'confirmation' | 'destructive' | 'warning' | 'loading'
+
+const props = withDefaults(
   defineProps<{
     open: boolean
     title: string
@@ -22,37 +34,77 @@ withDefaults(
     cancelLabel?: string
     danger?: boolean
     loading?: boolean
+    tone?: ConfirmTone
   }>(),
-  { description: '', confirmLabel: 'Ya, lanjutkan', cancelLabel: 'Batal', danger: false, loading: false },
+  { description: '', confirmLabel: 'Ya, lanjutkan', cancelLabel: 'Batal', danger: false, loading: false, tone: undefined },
 )
 
 const emit = defineEmits<{ 'update:open': [value: boolean]; confirm: [] }>()
+
+const nada = computed<ConfirmTone>(() => props.tone ?? (props.danger ? 'destructive' : 'confirmation'))
+
+const GAYA: Record<ConfirmTone, { ikon: typeof Trash2 | null; lingkaran: string; tombol: string }> = {
+  confirmation: {
+    ikon: CircleHelp,
+    lingkaran: 'bg-brand-secondary text-brand-primary',
+    tombol: 'bg-brand-primary text-white shadow-v5-button hover:bg-brand-primary-hover active:bg-brand-primary-pressed',
+  },
+  destructive: {
+    ikon: Trash2,
+    lingkaran: 'bg-danger-soft text-danger',
+    tombol: 'bg-danger text-white hover:bg-danger-strong active:bg-danger-strong',
+  },
+  warning: {
+    ikon: TriangleAlert,
+    lingkaran: 'bg-warning-soft text-warning-strong',
+    tombol: 'bg-warning text-v5-text hover:brightness-95 active:brightness-90',
+  },
+  loading: {
+    ikon: null,
+    lingkaran: 'bg-brand-secondary text-brand-primary',
+    tombol: 'bg-brand-primary text-white shadow-v5-button hover:bg-brand-primary-hover active:bg-brand-primary-pressed',
+  },
+}
+
+/**
+ * R1 P1: `danger` lama tanpa `tone` (mis. Nonaktifkan akun, Tolak pengajuan) tetap bernuansa merah tetapi ikonnya
+ * peringatan netral; ikon tempat sampah hanya untuk `tone="destructive"` yang diisi eksplisit (aksi hapus).
+ */
+const gaya = computed(() =>
+  nada.value === 'destructive' && props.tone !== 'destructive' ? { ...GAYA.destructive, ikon: CircleAlert } : GAYA[nada.value],
+)
+
+const TOMBOL =
+  'inline-flex h-[38px] w-full min-w-0 shrink-0 items-center justify-center gap-2 rounded-full px-5 sm:w-auto sm:flex-1 text-[14px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60'
 </script>
 
 <template>
   <AlertDialogRoot :open="open" @update:open="emit('update:open', $event)">
     <AlertDialogPortal>
-      <AlertDialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
+      <AlertDialogOverlay class="fixed inset-0 z-40 bg-slate-900/20 backdrop-blur-[6px]" />
       <AlertDialogContent
-        class="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg bg-white p-6 shadow-xl focus:outline-none"
+        class="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-[440px] -translate-x-1/2 -translate-y-1/2 rounded-v5-xl border border-white/75 bg-white p-6 text-center shadow-v5-glass-thick focus:outline-none"
+        :data-tone="nada"
       >
-        <AlertDialogTitle class="text-lg font-semibold text-slate-900">{{ title }}</AlertDialogTitle>
-        <AlertDialogDescription v-if="description" class="mt-2 text-sm text-slate-600">
+        <span class="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-full" :class="gaya.lingkaran" aria-hidden="true" data-ui="confirm-icon">
+          <UiSpinner v-if="nada === 'loading'" size="lg" tone="current" decorative />
+          <component :is="gaya.ikon" v-else class="h-6 w-6" />
+        </span>
+        <AlertDialogTitle class="text-[20px] font-semibold leading-7 tracking-[-0.3px] text-v5-text">{{ title }}</AlertDialogTitle>
+        <AlertDialogDescription v-if="description" class="mt-2 text-[14px] leading-[22px] text-v5-text-secondary">
           {{ description }}
         </AlertDialogDescription>
-        <div class="mt-6 flex justify-end gap-2">
-          <AlertDialogCancel
-            class="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-            :disabled="loading"
-          >
+        <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row">
+          <AlertDialogCancel :class="[TOMBOL, 'bg-v5-disabled text-v5-text hover:bg-v5-secondary-hover']" :disabled="loading">
             {{ cancelLabel }}
           </AlertDialogCancel>
           <AlertDialogAction
-            class="rounded-md px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
-            :class="danger ? 'bg-red-600 hover:bg-red-700' : 'bg-brand-primary hover:bg-brand-primary/90'"
+            :class="[TOMBOL, gaya.tombol]"
             :disabled="loading"
+            :aria-busy="loading || undefined"
             @click.prevent="emit('confirm')"
           >
+            <UiSpinner v-if="loading" size="sm" tone="current" decorative />
             {{ loading ? 'Memproses...' : confirmLabel }}
           </AlertDialogAction>
         </div>

@@ -428,7 +428,7 @@ const helpText = (f: FieldDef): string => fieldError(f.name) || f.hint || ''
             <p
               v-if="catatanJamak[f.name]?.length"
               :id="`${testid}-${f.name}-catatan`"
-              class="mt-1 text-caption text-warning"
+              class="mt-1 text-caption text-warning-strong"
               :data-testid="`${testid}-catatan-${f.name}`"
             >
               Tidak ditemukan di pilihan, pilih ulang bila perlu: {{ catatanJamak[f.name]?.join(', ') }}

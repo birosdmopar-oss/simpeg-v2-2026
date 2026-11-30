@@ -67,7 +67,7 @@ const emit = defineEmits<{ 'update:open': [value: boolean]; cetak: [] }>()
             </section>
             <div>
               <section aria-labelledby="slip-detail-tk">
-                <h3 id="slip-detail-tk" class="mb-1 border-b border-slate-200 pb-1 text-caption font-semibold uppercase tracking-wide text-success">TK</h3>
+                <h3 id="slip-detail-tk" class="mb-1 border-b border-slate-200 pb-1 text-caption font-semibold uppercase tracking-wide text-success-strong">TK</h3>
                 <div v-for="k in KOLOM_TK" :key="k" class="flex justify-between gap-3 py-0.5 text-body2" :data-testid="`slip-detail-${k}`">
                   <span class="text-slate-700">{{ LABEL_KOLOM[k] }}</span>
                   <span class="whitespace-nowrap tabular-nums text-slate-900">{{ formatRupiah(slip.rincian[k] ?? '0.00') }}</span>

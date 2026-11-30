@@ -45,7 +45,7 @@ function move(delta: number): void {
     role="tablist"
     :aria-label="ariaLabel"
     class="flex items-center gap-1 overflow-x-auto scrollbar-slim"
-    :class="variant === 'underline' ? 'border-b border-slate-200' : ''"
+    :class="variant === 'underline' ? 'border-b border-v5-border-subtle' : ''"
     @keydown.left.prevent="move(-1)"
     @keydown.right.prevent="move(1)"
   >
@@ -57,26 +57,26 @@ function move(delta: number): void {
       role="tab"
       :aria-selected="item.value === modelValue"
       :tabindex="item.value === modelValue ? 0 : -1"
-      class="inline-flex shrink-0 items-center gap-2 whitespace-nowrap font-medium transition"
+      class="inline-flex shrink-0 items-center gap-2 whitespace-nowrap font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2"
       :class="[
         variant === 'underline'
           ? [
-              'border-b-2 px-4 py-2.5 text-body1',
+              'border-b-2 px-4 py-2.5 text-[14px]',
               item.value === modelValue
                 ? 'border-brand-tertiary text-brand-tertiary'
-                : 'border-transparent text-slate-500 hover:text-slate-700',
+                : 'border-transparent text-v5-text-muted hover:text-v5-text',
             ]
           : [
-              'rounded-lg px-4 py-2 text-body2',
+              'rounded-full border px-4 py-1.5 text-[13px]',
               item.value === modelValue
-                ? 'bg-brand-secondary text-brand-primary'
-                : 'text-slate-600 hover:bg-slate-100',
+                ? 'border-brand-tertiary/40 bg-brand-secondary font-semibold text-brand-primary'
+                : 'border-transparent text-v5-text-secondary hover:bg-slate-100',
             ],
       ]"
       @click="emit('update:modelValue', item.value)"
     >
       {{ item.label }}
-      <span v-if="item.badge !== undefined" class="rounded-full bg-slate-100 px-1.5 text-caption text-slate-600">
+      <span v-if="item.badge !== undefined" class="rounded-full bg-slate-100 px-1.5 text-caption text-v5-text-secondary">
         {{ item.badge }}
       </span>
     </button>

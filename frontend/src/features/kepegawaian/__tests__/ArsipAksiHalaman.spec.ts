@@ -170,7 +170,7 @@ describe('ekspor', () => {
   }
 
   async function ketikCari(wrapper: ReturnType<typeof mount>, teks: string): Promise<void> {
-    const input = wrapper.get('[data-testid="arsip-cari"] input')
+    const input = wrapper.get('[data-testid="arsip-cari"]') /* CR-195: UiSearchInput meneruskan data-testid ke <input> */
     await input.setValue(teks)
     await vi.advanceTimersByTimeAsync(400) // melewati debounce 300 ms
     await flushPromises()

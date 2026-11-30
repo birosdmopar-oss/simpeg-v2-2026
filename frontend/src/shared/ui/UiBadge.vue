@@ -17,7 +17,7 @@ withDefaults(
 )
 
 const TONES = {
-  neutral: 'bg-slate-100 text-slate-600',
+  neutral: 'bg-v5-disabled text-v5-text-secondary',
   primary: 'bg-brand-tertiary/10 text-brand-tertiary',
   success: 'bg-success-soft text-success-strong',
   warning: 'bg-warning-soft text-warning-strong',
@@ -27,7 +27,7 @@ const TONES = {
 } as const
 
 const DOTS = {
-  neutral: 'bg-slate-400',
+  neutral: 'bg-v5-border-strong',
   primary: 'bg-brand-tertiary',
   success: 'bg-success',
   warning: 'bg-warning',

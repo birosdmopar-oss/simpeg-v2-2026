@@ -3,6 +3,9 @@
  * Paginasi tabel — "Menampilkan 1 sampai 10 dari 50 data" (CR-141) + tombol angka, halaman aktif biru penuh dan
  * halaman berikutnya bertanda biru muda (§4.1.4, §4.1.5, §4.2.3).
  *
+ * CR-195 (V5): nomor halaman berbentuk pill, halaman aktif biru #4560E6 + `aria-current="page"`, tombol panah
+ * lingkaran bertepi. Teks info tetap pola CR-141 ("… sampai … dari … data").
+ *
  * Reusable.
  */
 import { ChevronLeft, ChevronRight } from 'lucide-vue-next'
@@ -39,12 +42,12 @@ function go(page: number): void {
 
 <template>
   <div class="flex flex-wrap items-center justify-between gap-3">
-    <p class="text-body2 text-slate-500">Menampilkan {{ from }} sampai {{ to }} dari {{ total }} data</p>
+    <p class="text-[13px] leading-5 text-v5-text-muted">Menampilkan {{ from }} sampai {{ to }} dari {{ total }} data</p>
 
     <nav class="flex items-center gap-1.5" aria-label="Paginasi">
       <button
         type="button"
-        class="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-500 transition hover:bg-slate-200 disabled:opacity-40"
+        class="inline-flex h-9 w-9 items-center justify-center rounded-full border border-v5-border bg-white text-v5-text-secondary transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2"
         :disabled="page <= 1"
         aria-label="Halaman sebelumnya"
         @click="go(page - 1)"
@@ -56,13 +59,13 @@ function go(page: number): void {
         v-for="p in pages"
         :key="p"
         type="button"
-        class="inline-flex h-9 min-w-9 items-center justify-center rounded-lg px-2 text-body2 font-medium transition"
+        class="inline-flex h-9 min-w-9 items-center justify-center rounded-full px-2 text-[14px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2"
         :class="
           p === page
             ? 'bg-brand-tertiary text-white'
             : p === page + 1
               ? 'bg-brand-tertiary/10 text-brand-primary hover:bg-brand-tertiary/15'
-              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              : 'text-v5-text hover:bg-slate-100'
         "
         :aria-current="p === page ? 'page' : undefined"
         @click="go(p)"
@@ -72,7 +75,7 @@ function go(page: number): void {
 
       <button
         type="button"
-        class="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-500 transition hover:bg-slate-200 disabled:opacity-40"
+        class="inline-flex h-9 w-9 items-center justify-center rounded-full border border-v5-border bg-white text-v5-text-secondary transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2"
         :disabled="page >= lastPage"
         aria-label="Halaman berikutnya"
         @click="go(page + 1)"

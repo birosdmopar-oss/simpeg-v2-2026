@@ -167,7 +167,7 @@ function onPointerDownOutside(e: CustomEvent<{ originalEvent: PointerEvent }>): 
         side="bottom"
         align="start"
         :side-offset="4"
-        class="z-[60] w-[var(--radix-popper-anchor-width)] min-w-40 rounded-xl border border-slate-200 bg-white p-1 text-body1 shadow-panel focus:outline-none"
+        class="z-[60] w-[var(--radix-popper-anchor-width)] min-w-40 rounded-v5-lg border border-v5-border bg-white p-1 text-body1 shadow-v5-glass-regular focus:outline-none"
         data-testid="ui-combobox-panel"
         @open-auto-focus.prevent
         @close-auto-focus.prevent
@@ -184,7 +184,7 @@ function onPointerDownOutside(e: CustomEvent<{ originalEvent: PointerEvent }>): 
             :aria-selected="i === active ? 'true' : 'false'"
             :data-active="i === active || undefined"
             class="cursor-pointer select-none truncate rounded-lg px-3 py-2 text-slate-700"
-            :class="i === active ? 'bg-slate-100' : ''"
+            :class="i === active ? 'bg-brand-secondary' : ''"
             @mousedown.prevent
             @mousemove="active = i"
             @click="choose(s.teks, s.asal)"

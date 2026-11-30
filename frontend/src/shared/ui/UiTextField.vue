@@ -16,6 +16,9 @@
  * dan browser tidak memblokir submit lebih dulu; pesan bantu pada state error memakai role="alert" agar diumumkan
  * pembaca layar; wadah input selalu `relative` supaya slot `suffix` (mis. tombol lihat password) bisa diposisikan.
  *
+ * CR-195: tampilan bawaan `stacked` ikut gaya field V5 (tinggi 38, radius 12, border 16%, ring fokus 2 lapis, helper
+ * galat berikon); `v5` (auth) sama tetapi isi kotak 72% putih. `layout="inline"` (aditif) = label kiri 180 px.
+ *
  * CR-190: `appearance="v5"` (aditif) = V5 · Input (spesifikasi §3.2): label di atas (13/20, tanda * merah), kotak tinggi
  * 38 radius 12, border #3C3C43 16%, ring fokus 2 lapis (merah saat error), helper error dengan ikon. Atribut ARIA
  * (aria-invalid, aria-describedby, role="alert" pada helper error) sama dengan tampilan lain.
@@ -36,6 +39,8 @@ const props = withDefaults(
     placeholder?: string
     type?: string
     appearance?: 'stacked' | 'outlined' | 'v5'
+    /** CR-195: `inline` = label di kiri (180 px) dan kontrol di kanan pada layar >= 640 px; di bawahnya bertumpuk. Aditif. */
+    layout?: 'stacked' | 'inline'
     state?: 'default' | 'error' | 'success'
     helpText?: string
     required?: boolean
@@ -60,6 +65,7 @@ const props = withDefaults(
     placeholder: '',
     type: 'text',
     appearance: 'stacked',
+    layout: 'stacked',
     state: 'default',
     helpText: '',
     required: false,
@@ -110,19 +116,23 @@ const tone = computed(() => {
     return { border: 'border-slate-200', label: 'text-slate-400', help: effState.value === 'error' ? 'text-danger' : 'text-slate-400' }
   }
   if (effState.value === 'error') return { border: 'border-danger', label: 'text-danger', help: 'text-danger' }
-  if (effState.value === 'success') return { border: 'border-success', label: 'text-success', help: 'text-success' }
+  if (effState.value === 'success') return { border: 'border-success', label: 'text-success-strong', help: 'text-success-strong' }
   return { border: 'border-slate-300', label: 'text-slate-700', help: 'text-slate-500' }
 })
 
 const isV5 = computed(() => props.appearance === 'v5')
+/** CR-195: tampilan stacked (bawaan) memakai gaya field V5 yang sama dengan `v5`, kecuali isi kotak putih penuh. */
+const gayaV5 = computed(() => props.appearance !== 'outlined')
+const inline = computed(() => props.layout === 'inline' && props.appearance !== 'outlined')
 
 /** CR-190: warna label/helper/border tampilan V5 (token `v5.*`). */
 const toneV5 = computed(() => {
   if (props.disabled) {
-    return { border: 'border-v5-border', label: 'text-v5-text-disabled', help: effState.value === 'error' ? 'text-v5-error-strong' : 'text-v5-text-disabled' }
+    return { border: 'border-v5-border', label: 'text-v5-text-disabled', help: effState.value === 'error' ? (isV5.value ? 'text-v5-error-strong' : 'text-danger') : 'text-v5-text-disabled' }
   }
-  if (effState.value === 'error') return { border: 'border-v5-error', label: 'text-v5-text', help: 'text-v5-error-strong' }
-  if (effState.value === 'success') return { border: 'border-v5-success', label: 'text-v5-text', help: 'text-v5-success-strong' }
+  // CR-195: stacked memakai token semantik (nilai sama dengan v5.*): border-danger/success, helper text-danger (5,6:1).
+  if (effState.value === 'error') return { border: isV5.value ? 'border-v5-error' : 'border-danger', label: 'text-v5-text', help: isV5.value ? 'text-v5-error-strong' : 'text-danger' }
+  if (effState.value === 'success') return { border: isV5.value ? 'border-v5-success' : 'border-success', label: 'text-v5-text', help: isV5.value ? 'text-v5-success-strong' : 'text-success-strong' }
   return { border: 'border-v5-border hover:border-v5-border-hover', label: 'text-v5-text', help: 'text-v5-text-muted' }
 })
 
@@ -133,12 +143,15 @@ const controlClassV5 = computed(() => [
   toneV5.value.border,
   props.disabled
     ? 'cursor-not-allowed bg-v5-disabled text-v5-text-disabled placeholder:text-v5-text-disabled'
+    : isV5.value ? 'bg-v5-field' : 'bg-white',
+  props.disabled
+    ? ''
     : effState.value === 'error'
-      ? 'bg-v5-field focus:ring-2 focus:ring-v5-error focus:ring-offset-2 focus:ring-offset-white'
-      : 'bg-v5-field focus:border-v5-blue focus:ring-2 focus:ring-v5-blue focus:ring-offset-2 focus:ring-offset-white',
+      ? 'focus:ring-2 focus:ring-v5-error focus:ring-offset-2 focus:ring-offset-white'
+      : 'focus:border-v5-blue focus:ring-2 focus:ring-v5-blue focus:ring-offset-2 focus:ring-offset-white',
 ])
 
-const controlClass = computed(() => isV5.value ? controlClassV5.value : [
+const controlClass = computed(() => gayaV5.value ? controlClassV5.value : [
   'block w-full rounded-lg bg-white px-3 text-body1 text-slate-900 outline-none transition',
   'placeholder:text-slate-400',
   props.appearance === 'outlined' ? 'h-12' : 'h-11',
@@ -150,24 +163,31 @@ const controlClass = computed(() => isV5.value ? controlClassV5.value : [
 ])
 
 const labelClass = computed(() =>
-  isV5.value
-    ? ['mb-1 block text-[13px] leading-5 tracking-[-0.05px]', toneV5.value.label]
+  gayaV5.value
+    ? [
+        'mb-1 block text-[13px] leading-5 tracking-[-0.05px]',
+        isV5.value ? '' : 'font-medium',
+        inline.value ? 'sm:mb-0 sm:pt-[9px]' : '',
+        toneV5.value.label,
+      ]
     : ['mb-1 block text-body2 font-medium', tone.value.label],
 )
 const helpClass = computed(() =>
-  isV5.value
+  gayaV5.value
     ? ['mt-1 flex items-start gap-1 text-[13px] leading-5 tracking-[-0.05px]', toneV5.value.help]
     : ['mt-1 text-caption', tone.value.help],
 )
 </script>
 
 <template>
-  <div :class="fullWidth ? 'w-full' : ''">
-    <!-- Tampilan stacked: label di atas kotak. -->
+  <div :class="[fullWidth ? 'w-full' : '', inline ? 'sm:grid sm:grid-cols-[180px_minmax(0,1fr)] sm:items-start sm:gap-x-4' : '']" :data-layout="inline ? 'inline' : undefined">
+    <!-- Tampilan stacked: label di atas kotak (layout inline: di kiri). -->
     <label v-if="label && appearance !== 'outlined'" :for="id" :class="labelClass">
-      {{ label }}<span v-if="required" :class="isV5 ? 'text-v5-error-strong' : 'text-danger'"> *</span>
+      {{ label }}<span v-if="required" :class="gayaV5 ? 'text-v5-error-strong' : 'text-danger'"> *</span>
     </label>
 
+    <!-- `contents` = tanpa kotak tambahan di layout stacked; layout inline memakainya sebagai kolom kanan. -->
+    <div :class="inline ? 'min-w-0' : 'contents'">
     <div class="relative">
       <!-- Tampilan outlined: label mengambang menimpa garis tepi (takik). -->
       <label
@@ -227,8 +247,9 @@ const helpClass = computed(() =>
       :class="helpClass"
       :role="effState === 'error' ? 'alert' : undefined"
     >
-      <CircleAlert v-if="isV5 && effState === 'error'" class="mt-[3px] h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-      {{ help }}
+      <CircleAlert v-if="gayaV5 && effState === 'error'" class="mt-[3px] h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      <span>{{ help }}</span>
     </p>
+    </div>
   </div>
 </template>

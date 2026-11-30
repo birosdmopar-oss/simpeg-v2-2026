@@ -16,8 +16,10 @@ withDefaults(
     /** `fill` = kartu mengisi sisa tinggi halaman isi-penuh (CR-069): header di atas, badan menjadi kolom flex yang
      *  menampung `.table-fill` (area gulir tabel). Hanya bermakna di dalam `.page-fill` pada lg ke atas. */
     fill?: boolean
+    /** CR-195: kartu kaca V5 (glass-regular, radius 24) untuk halaman V5; tetap cocok dengan `fill`/`page-fill`/`table-fill`. */
+    glass?: boolean
   }>(),
-  { title: '', subtitle: '', flush: false, accent: 'none', fill: false },
+  { title: '', subtitle: '', flush: false, accent: 'none', fill: false, glass: false },
 )
 
 const ACCENTS = {
@@ -30,8 +32,13 @@ const ACCENTS = {
 
 <template>
   <section
-    class="overflow-hidden rounded-card border border-slate-200 bg-white shadow-card"
-    :class="[ACCENTS[accent], fill ? 'flex min-h-0 flex-1 flex-col' : '']"
+    class="overflow-hidden"
+    :class="[
+      glass ? 'glass-regular rounded-v5-xl' : 'rounded-card border border-slate-200 bg-white shadow-card',
+      ACCENTS[accent],
+      fill ? 'flex min-h-0 flex-1 flex-col' : '',
+    ]"
+    :data-glass="glass || undefined"
   >
     <header
       v-if="title || $slots.header || $slots.actions"
@@ -40,8 +47,8 @@ const ACCENTS = {
     >
       <div>
         <slot name="header">
-          <h2 class="text-h5 text-slate-900">{{ title }}</h2>
-          <p v-if="subtitle" class="mt-0.5 text-body2 text-slate-500">{{ subtitle }}</p>
+          <h2 class="text-h5" :class="glass ? 'font-semibold text-v5-text' : 'text-slate-900'">{{ title }}</h2>
+          <p v-if="subtitle" class="mt-0.5 text-body2" :class="glass ? 'text-v5-text-muted' : 'text-slate-500'">{{ subtitle }}</p>
         </slot>
       </div>
       <div v-if="$slots.actions" class="flex flex-wrap items-center gap-2">
