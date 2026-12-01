@@ -23,10 +23,12 @@ vi.mock('../services/users.service', () => ({
 }))
 
 import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/rowActionsMenu.helpers'
+import { UiPagination, UiSelect, useToast } from '@/shared/ui'
 
 import { usersService } from '../services/users.service'
 import { useAuthStore } from '../stores/auth.store'
 import { Role, type User } from '../types'
+import UserFormDialog from '../components/UserFormDialog.vue'
 import UserManagementView from '../views/UserManagementView.vue'
 
 function userOf(id: number, nip: string | null, username: string, status: User['status']): User {
@@ -83,7 +85,13 @@ beforeEach(() => {
 // Hook after berjalan terbalik (stack): pembersihan body didaftarkan dulu agar jalan SETELAH auto-unmount.
 afterEach(() => {
   document.body.innerHTML = ''
+  useToast().clear()
 })
+
+/** Pesan toast yang sedang tampil (CR-197, K4): [tipe, pesan]. */
+function toasts(): Array<[string, string]> {
+  return useToast().items.value.map((t) => [t.type, t.message])
+}
 enableAutoUnmount(afterEach)
 
 describe('UserManagementView — menu aksi baris ⋮', () => {
@@ -146,7 +154,9 @@ describe('UserManagementView — menu aksi baris ⋮', () => {
 
     expect(usersService.remove).toHaveBeenCalledWith(2)
     expect(usersService.list).toHaveBeenCalledTimes(loadsBefore + 1)
-    expect(wrapper.get('p[role="status"]').text()).toBe('Akun budi dihapus.')
+    // CR-197 (K4): hasil aksi tabel = toast dengan teks main (dulu <p role="status"> inline).
+    expect(toasts()).toEqual([['success', 'Akun budi dihapus.']])
+    expect(wrapper.find('p[role="status"]').exists()).toBe(false)
     expect(dialogText()).toBeNull()
   })
 
@@ -170,7 +180,9 @@ describe('UserManagementView — menu aksi baris ⋮', () => {
 
     await selectRowAction(wrapper, `user-actions-${active.id_pengguna}`, 'edit')
 
-    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain('Edit Akun')
+    // CR-197 (K7): judul dialog edit "Ubah Akun"; label menu tetap "Edit".
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain('Ubah Akun')
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).not.toContain('Edit Akun')
     expect(dialogText()).toBeNull()
   })
 })
@@ -278,5 +290,168 @@ describe('UserManagementView — kolom Login terakhir (CR-023)', () => {
 
     expect(loginCell(wrapper, self.id_pengguna)).toBe('—')
     expect(loginCell(wrapper, inactive.id_pengguna)).toBe('bukan-tanggal')
+  })
+})
+
+/** Galat API ternormalisasi (bentuk ApiError lib/axios). */
+function apiError(message: string, extra: Partial<{ status: number | null; isNetworkError: boolean }> = {}) {
+  return { status: 500, message, errors: null, isNetworkError: false, original: {}, ...extra }
+}
+
+describe('UserManagementView — V5 (CR-197)', () => {
+  it('pola daftar V5: kartu kaca berisi h1 + CTA oranye "Tambah Akun", filter berlabel, UiSearchInput, UiPagination', async () => {
+    const wrapper = await mountView()
+    const kartu = wrapper.get('[data-glass]')
+    expect(kartu.get('h1').text()).toBe('Manajemen Akun')
+    const tambah = kartu.get('[data-testid="user-add"]')
+    expect(tambah.text()).toContain('Tambah Akun')
+    expect(tambah.classes()).toContain('bg-brand-accent')
+    expect(wrapper.findAllComponents(UiSelect).map((s) => s.props('label'))).toEqual(['Role', 'Status'])
+    const cari = wrapper.get<HTMLInputElement>('input[data-testid="user-search"]')
+    expect(cari.element.closest('[data-ui="table-toolbar"]')).not.toBeNull()
+    const pag = wrapper.getComponent(UiPagination)
+    expect(pag.props()).toMatchObject({ page: 1, perPage: 10, total: 3 })
+    // K6: kolom tetap seperti main.
+    expect(wrapper.findAll('th').map((th) => th.text())).toEqual(['Username', 'Nama', 'NIP', 'Role', 'Status', 'Login terakhir', 'Satker', 'Aksi'])
+    expect(wrapper.get('[data-testid="users-col-actions"]').classes()).toEqual(expect.arrayContaining(['sticky', 'right-0']))
+  })
+
+  it('K11: badge dan opsi filter status memakai "Tidak Aktif" (aksi menu tetap "Nonaktifkan")', async () => {
+    const wrapper = await mountView()
+    const badge = (id: number) => wrapper.get(`[data-testid="user-row-${id}"] [data-testid="user-status-badge"]`).text()
+    expect(badge(active.id_pengguna)).toBe('Aktif')
+    expect(badge(inactive.id_pengguna)).toBe('Tidak Aktif')
+    expect(wrapper.text()).not.toMatch(/\bNonaktif\b/)
+    const status = wrapper.findAllComponents(UiSelect).find((s) => s.props('label') === 'Status')!
+    expect(status.props('options')).toEqual([
+      { value: '1', label: 'Aktif' },
+      { value: '0', label: 'Tidak Aktif' },
+    ])
+    expect((await rowMenuActions(wrapper, `user-actions-${active.id_pengguna}`)).map((a) => a.label)).toContain('Nonaktifkan')
+  })
+
+  it('memuat: skeleton (aria-busy) menggantikan tabel; filter & pencarian tetap terlihat', async () => {
+    vi.mocked(usersService.list).mockReturnValue(new Promise(() => {}))
+    useAuthStore().setSession(self)
+    const wrapper = mount(UserManagementView, { attachTo: document.body })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="users-loading"] [aria-busy="true"]').exists()).toBe(true)
+    expect(wrapper.find('table').exists()).toBe(false)
+    expect(wrapper.find('input[data-testid="user-search"]').exists()).toBe(true)
+  })
+
+  it('belum ada akun (tanpa filter): State Message no-data + "Tambah Akun" membuka form tambah', async () => {
+    vi.mocked(usersService.list).mockResolvedValue({ items: [], total: 0, page: 1, per_page: 10 })
+    const wrapper = await mountView()
+    const pesan = wrapper.get('[data-testid="users-empty"] [data-ui="state-message"]')
+    expect(pesan.attributes('data-state')).toBe('no-data')
+    await wrapper.get('[data-testid="users-empty-add"]').trigger('click')
+    expect(wrapper.getComponent(UserFormDialog).props()).toMatchObject({ open: true, user: null })
+    expect(wrapper.findComponent(UiPagination).exists()).toBe(false)
+  })
+
+  it('pencarian tidak ditemukan: State Message no-result + "Reset Filter" mengosongkan cari & filter lalu memuat ulang', async () => {
+    vi.useFakeTimers()
+    try {
+      const wrapper = await mountView()
+      vi.mocked(usersService.list).mockResolvedValue({ items: [], total: 0, page: 1, per_page: 10 })
+      await wrapper.get('input[data-testid="user-search"]').setValue('zzz')
+      await vi.advanceTimersByTimeAsync(300)
+      await flushPromises()
+      const pesan = wrapper.get('[data-testid="users-empty"] [data-ui="state-message"]')
+      expect(pesan.attributes('data-state')).toBe('no-result')
+      expect(pesan.text()).toContain('Tidak ada akun yang cocok.')
+
+      vi.mocked(usersService.list).mockResolvedValue({ items: [self, active, inactive], total: 3, page: 1, per_page: 10 })
+      await wrapper.get('[data-testid="users-reset-filter"]').trigger('click')
+      await vi.advanceTimersByTimeAsync(300)
+      await flushPromises()
+      expect(vi.mocked(usersService.list).mock.lastCall?.[0]).toMatchObject({ search: '', user_level: '', status: '', page: 1 })
+      expect(wrapper.find('[data-testid="users-empty"]').exists()).toBe(false)
+      expect(wrapper.findAll('tbody tr')).toHaveLength(3)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('galat muat: State Message error dengan pesan backend + "Coba lagi" memanggil load ulang', async () => {
+    vi.mocked(usersService.list).mockRejectedValueOnce(apiError('Terjadi kesalahan server.'))
+    const wrapper = await mountView()
+    const pesan = wrapper.get('[data-testid="users-error"] [data-ui="state-message"]')
+    expect(pesan.attributes('data-state')).toBe('error')
+    expect(pesan.text()).toContain('Terjadi kesalahan server.')
+    expect(wrapper.find('table').exists()).toBe(false)
+    const sebelum = vi.mocked(usersService.list).mock.calls.length
+    await wrapper.get('[data-testid="users-retry"]').trigger('click')
+    await flushPromises()
+    expect(usersService.list).toHaveBeenCalledTimes(sebelum + 1)
+    expect(wrapper.findAll('tbody tr')).toHaveLength(3)
+  })
+
+  it('tanpa respons (jaringan): State Message offline + "Coba lagi"', async () => {
+    vi.mocked(usersService.list).mockRejectedValueOnce(apiError('Network Error', { status: null, isNetworkError: true }))
+    const wrapper = await mountView()
+    expect(wrapper.get('[data-testid="users-error"] [data-ui="state-message"]').attributes('data-state')).toBe('offline')
+    expect(wrapper.find('[data-testid="users-retry"]').exists()).toBe(true)
+  })
+
+  it('K4: toast teks main untuk nonaktifkan / aktifkan, dan toast error berisi pesan backend saat aksi gagal', async () => {
+    const wrapper = await mountView()
+    vi.mocked(usersService.setStatus).mockResolvedValue({ ...active, status: '0' })
+    await selectRowAction(wrapper, `user-actions-${active.id_pengguna}`, 'toggle')
+    dialogButton('Nonaktifkan').click()
+    await flushPromises()
+    expect(toasts()).toEqual([['success', 'Akun budi dinonaktifkan; tidak bisa lagi dipakai login.']])
+
+    useToast().clear()
+    vi.mocked(usersService.setStatus).mockResolvedValue({ ...inactive, status: '1' })
+    await selectRowAction(wrapper, `user-actions-${inactive.id_pengguna}`, 'toggle')
+    dialogButton('Aktifkan').click()
+    await flushPromises()
+    expect(toasts()).toEqual([['success', 'Akun sari diaktifkan.']])
+
+    useToast().clear()
+    vi.mocked(usersService.remove).mockRejectedValueOnce(apiError('Akun berada di luar satker Anda.', { status: 403 }))
+    await selectRowAction(wrapper, `user-actions-${active.id_pengguna}`, 'delete')
+    dialogButton('Hapus').click()
+    await flushPromises()
+    expect(toasts()).toEqual([['error', 'Akun berada di luar satker Anda.']])
+    expect(dialogText()).toBeNull()
+    // Galat aksi tidak menggantikan daftar dengan State Message galat muat.
+    expect(wrapper.find('[data-testid="users-error"]').exists()).toBe(false)
+    expect(wrapper.findAll('tbody tr')).toHaveLength(3)
+  })
+
+  it('K4: simpan dari dialog → toast teks main (tambah / ubah)', async () => {
+    const wrapper = await mountView()
+    await wrapper.get('[data-testid="user-add"]').trigger('click')
+    wrapper.getComponent(UserFormDialog).vm.$emit('saved', { ...active, username: 'baru' })
+    await flushPromises()
+    expect(toasts()).toEqual([['success', 'Akun baru dibuat dan bisa langsung dipakai login.']])
+
+    useToast().clear()
+    await selectRowAction(wrapper, `user-actions-${active.id_pengguna}`, 'edit')
+    wrapper.getComponent(UserFormDialog).vm.$emit('saved', active)
+    await flushPromises()
+    expect(toasts()).toEqual([['success', 'Akun budi diperbarui.']])
+  })
+})
+
+describe('UserManagementView — konfirmasi memproses (CR-197)', () => {
+  it('selama aksi berjalan dialog tetap terbuka dengan "Memproses..." (kedua tombol nonaktif); tertutup setelah selesai', async () => {
+    const wrapper = await mountView()
+    let selesai: (v: User) => void = () => {}
+    vi.mocked(usersService.setStatus).mockReturnValue(new Promise<User>((r) => (selesai = r)))
+    await selectRowAction(wrapper, `user-actions-${active.id_pengguna}`, 'toggle')
+    dialogButton('Nonaktifkan').click()
+    await flushPromises()
+    expect(dialogText()).toContain('Nonaktifkan akun budi?')
+    const tombol = [...document.body.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')]
+    expect(tombol.map((b) => b.textContent?.trim())).toEqual(['Batal', 'Memproses...'])
+    expect(tombol.every((b) => b.disabled)).toBe(true)
+    selesai({ ...active, status: '0' })
+    await flushPromises()
+    expect(dialogText()).toBeNull()
+    expect(toasts()).toEqual([['success', 'Akun budi dinonaktifkan; tidak bisa lagi dipakai login.']])
   })
 })
