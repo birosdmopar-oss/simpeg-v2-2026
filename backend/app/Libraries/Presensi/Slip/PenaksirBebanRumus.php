@@ -323,6 +323,13 @@ final class PenaksirBebanRumus
     private array $barisTertinggi = [];
 
     /**
+     * CR-181 R9 (B1): nama sheet seperti tertulis di rumus => judul asli sheet (indeks dan cache memakai judul asli).
+     *
+     * @var array<string, string>
+     */
+    private array $judulAsli = [];
+
+    /**
      * @var array<string, string> "judul sheet|baris" => kolom data tertinggi baris itu
      */
     private array $kolomTertinggi = [];
@@ -663,7 +670,9 @@ final class PenaksirBebanRumus
                     }
                 }
 
-                // Sheet yang tidak ada: kalkulator memakai rujukan tanpa sheet (= sheet sel yang dihitung).
+                // Sheet yang tidak ada: kalkulator memakai rujukan tanpa sheet (= sheet sel yang dihitung). Nama sheet dicari
+                // kalkulator tanpa peduli huruf besar/kecil (`gpp!` = `GPP!`), jadi dinormalkan ke judul aslinya (R9 B1).
+                $sheet              = $this->judulSheet($sheet);
                 $ada                = $sheet !== '' && $this->buku->getSheetByName($sheet) !== null;
                 $rujukan            = $this->operand([$kolom . $baris], $ada ? $sheet : null);
                 $rujukan['sel']     = [$ada ? $sheet : $konteks->getTitle(), $kolom . $baris];
@@ -867,8 +876,6 @@ final class PenaksirBebanRumus
 
                 if ($luas > 1) {
                     $this->pakai(self::kali($panggilan - 1, self::tambah(self::kali($luas, $pengali + $this->bebanTeks), self::kuadrat($a['baris'], $a['kolom'], $pembagi))));
-                    // R8 B1: sel rumus di rentang yang ditelusuri ulang ditagih lagi per panggilan.
-                    $this->pakai(self::kali($panggilan - 1, self::kali($a['rumus'], Presensi::BEBAN_SEL_RUMUS_RENTANG_RUMUS_IMPOR)));
                 }
             }
         }
@@ -1690,6 +1697,20 @@ final class PenaksirBebanRumus
     }
 
     /**
+     * Judul asli sheet untuk nama sheet di rumus (R9 B1). Kalkulator mencari sheet tanpa peduli huruf besar/kecil
+     * (`Spreadsheet::getSheetByName`), sedangkan indeks sel rumus per kolom dan cache byte memakai judul asli; tanpa
+     * normalisasi, `gpp!$E$2:E#` dianggap tidak memuat sel rumus. Sheet yang tidak ada dikembalikan apa adanya.
+     */
+    private function judulSheet(string $sheet): string
+    {
+        if ($sheet === '') {
+            return $sheet;
+        }
+
+        return $this->judulAsli[$sheet] ??= $this->buku->getSheetByName($sheet)?->getTitle() ?? $sheet;
+    }
+
+    /**
      * Sheet yang dipakai pengurai kalkulator untuk memangkas ujung rentang kolom/baris penuh: sheet pada pangkal rentang
      * (token sebelumnya), atau sheet sel yang dihitung. `null` = sheet itu tidak ada (kalkulator tidak memangkas).
      */
@@ -1735,7 +1756,7 @@ final class PenaksirBebanRumus
     {
         // Rujukan (sel, rentang, nama): teksnya paling panjang teks terpanjang workbook; jumlah `*`-nya belum diketahui.
         return [
-            'koordinat' => $koordinat, 'sheet' => $sheet, 'nama' => $nama, 'galat' => false, 'nilai' => null,
+            'koordinat' => $koordinat, 'sheet' => $sheet === null ? null : $this->judulSheet($sheet), 'nama' => $nama, 'galat' => false, 'nilai' => null,
             'baris'     => $baris, 'kolom' => $kolom, 'byte' => $koordinat === null ? Presensi::BYTE_TEKS_ANGGAPAN_RUMUS_IMPOR : $this->byteSel,
             'rentang'   => $rentang, 'fungsi' => null, 'bintang' => $koordinat === null ? 0 : null, 'sel' => null,
             'rumus'     => 0,

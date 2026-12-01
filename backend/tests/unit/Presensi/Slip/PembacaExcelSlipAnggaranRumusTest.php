@@ -989,8 +989,57 @@ final class PembacaExcelSlipAnggaranRumusTest extends CIUnitTestCase
     {
         yield 'c01 kecil: jumlah berjalan atas kolom rumus, 700 baris' => ['=SUM($O$2:O{r})', 700, true];
         yield 'e10 kecil: INDEX per baris atas kolom rumus, 500 baris' => ['=INDEX($O$2:$O${akhir},{k})', 500, true];
+        // Review R8 B1 (R9): kalkulator mencari sheet tanpa peduli huruf besar/kecil; dulu `tk!` lolos tagihan sel rumus.
+        yield 'c01 kecil, sheet huruf kecil tk!' => ['=SUM(tk!$O$2:O{r})', 700, true];
+        yield 'e10 kecil, sheet huruf kecil tk!' => ['=INDEX(tk!$O$2:$O${akhir},{k})', 500, true];
         yield 'c08 kecil (kontrol): jumlah berjalan atas kolom konstanta, 700 baris' => ['=SUM($O$2:O{r})', 700, false];
         yield 'e11 kecil (kontrol): INDEX per baris atas kolom konstanta, 500 baris' => ['=INDEX($O$2:$O${akhir},{k})', 500, false];
+    }
+
+    /**
+     * Review R8 B1 (R9): byte hasil sel rumus yang dirujuk lewat nama sheet huruf kecil (`gpp!`) tetap ditaksir. f12 review
+     * R8: `REPT(INDEX(gpp!$AD$2:$AD$3,1),25000)` atas sel `REPT("x",30000)` dulu diterima lalu FATAL 512M; `GPP!` ditolak.
+     */
+    public function testSheetHurufKecilAtasSelRumusPanjangDitolak(): void
+    {
+        $buku = self::bukuSah();
+        $gpp  = $buku->getSheetByName(KolomGaji::SHEET_GPP);
+        $this->assertNotNull($gpp);
+
+        $gpp->setCellValue('AD2', '=REPT("x",30000)');
+        $gpp->setCellValue('AB2', '=LEN(REPT(INDEX(gpp!$AD$2:$AD$3,1),25000))');
+
+        $path   = $this->temp('.xlsx');
+        $writer = IOFactory::createWriter($buku, 'Xlsx');
+        $writer->setPreCalculateFormulas(false);
+        $writer->save($path);
+        $buku->disconnectWorksheets();
+
+        $this->assertDitolak($path);
+    }
+
+    /**
+     * Review R8 P1 (R9): rentang atas sel rumus ditagih SEKALI per penjabaran, juga untuk pencarian bernilai cari larik
+     * (kalkulator mengambil hasil sel rumusnya sekali lalu memakai lariknya). f15 review R8: `MATCH` larik atas kolom rumus
+     * 400 baris di main ±3,9 detik, sama dengan atas kolom konstanta, tetapi di R8 ditaksir 8,7 juta dan ditolak palsu.
+     */
+    public function testMatchLarikAtasKolomRumusDiterima(): void
+    {
+        $baris = 400;
+        $akhir = $baris + 1;
+        $tk    = XlsxMentah::baris(1, self::headerTk());
+
+        for ($r = 2; $r <= $akhir; $r++) {
+            $tk .= '<row r="' . $r . '">' . XlsxMentah::sel('A' . $r, self::NIP)
+                . ($r <= 11 ? XlsxMentah::rumus('N' . $r, '=SUM(IFERROR(MATCH($P$2:$P$' . $akhir . '*' . (2 + $r % 2) . ',$O$2:$O$' . $akhir . ',0),0))') : '')
+                . XlsxMentah::rumus('O' . $r, '=P' . $r . '*2') . XlsxMentah::sel('P' . $r, ($r * 6007) % 9001) . '</row>';
+        }
+
+        $path = $this->temp('.xlsx');
+        XlsxMentah::tulis($path, ['GPP' => self::sheetGpp(), 'TK' => $tk]);
+
+        $sheet = $this->assertDiterima($path);
+        $this->assertSamaDenganAcuan($this->nilaiKalkulator($path), $sheet);
     }
 
     /**
