@@ -623,16 +623,16 @@ describe('MasterFormDialog — select opsional bisa dikosongkan (CR-011, row_jur
 })
 
 describe('MasterFormDialog — tata letak redesign (CR-028 / ISSUE-007)', () => {
-  it('form grid dua kolom di layar lebar; field html memakai dua kolom penuh; Batal/Simpan memakai UiButton', async () => {
+  it('CR-198 V5: form satu kolom (label kiri), field html bertumpuk selebar form di dialog 800; Batal/Simpan di footer dialog', async () => {
     mountDialog(null)
     await flushPromises()
-    const form = document.body.querySelector<HTMLFormElement>('form[data-testid="master-form"]')
-    expect(form?.classList).toContain('md:grid-cols-2')
+    const form = document.body.querySelector<HTMLFormElement>('form[data-testid="master-form"]')!
+    expect(form.classList).not.toContain('md:grid-cols-2')
+    expect(document.body.querySelector<HTMLElement>('[data-ui="form-dialog"]')?.className).toContain('max-w-[800px]')
     const title = document.body.querySelector<HTMLInputElement>('input[name="title"]')
-    expect(title?.closest('form > *')?.classList).not.toContain('md:col-span-2')
-    expect(contentTextarea().closest('form > *')?.classList).toContain('md:col-span-2')
-    const actions = submitButton().parentElement
-    expect(actions?.classList).toContain('md:col-span-2')
-    expect(Array.from(actions?.querySelectorAll('button') ?? []).map((b) => b.textContent?.trim())).toEqual(['Batal', 'Simpan'])
-  })
-})
+    expect(title?.closest('[data-layout="inline"]')).not.toBeNull()
+    expect(contentTextarea().closest('[data-layout="inline"]')).toBeNull()
+    const footer = document.body.querySelector('[data-ui="form-dialog-footer"]')!
+    expect(footer.contains(submitButton())).toBe(true)
+    expect(Array.from(footer.querySelectorAll('button')).map((b) => b.textContent?.trim())).toEqual(['Batal', 'Simpan'])
+  })})

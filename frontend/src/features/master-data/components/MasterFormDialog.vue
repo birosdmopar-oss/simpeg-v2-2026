@@ -16,17 +16,21 @@
  * ref-nya LAIN-LAIN; saat disembunyikan nilainya dikosongkan.
  * CR-026 (kelas jabatan, DBV-008): master `code_as_name` (kode = nama) hanya punya input kode (berlabel nama master,
  * dibatasi `id_range`) saat tambah dan tanpa input nama; nilai nama terkirim = kode, jadi kode tidak berubah saat edit.
+ *
+ * CR-198 (V5): kerangka UiFormDialog (640; 800 bila ada field html) dengan field `layout="inline"` (label kiri 180 px,
+ * bertumpuk < 640 px); field html, textarea lebar, dan grup checkbox tetap bertumpuk selebar form. Judul edit
+ * "Ubah <label>" (K7), tombol "Simpan" + spinner saat menyimpan. Field, placeholder berjenjang (K13), aturan wajib, galat
+ * 422 per field + notice inline, dan teks lain tetap main.
  */
 import { toTypedSchema } from '@vee-validate/zod'
-import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
 import { type TypedSchema, useForm } from 'vee-validate'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import FormField from '@/shared/components/FormField.vue'
-import { FORM_ACTIONS_CLASS, FORM_ALERT_CLASS, FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
+import { FORM_INLINE_ALERT_CLASS, FORM_INLINE_CLASS } from '@/shared/components/formLayout'
 import UiButton from '@/shared/ui/UiButton.vue'
+import UiFormDialog from '@/shared/ui/UiFormDialog.vue'
 
 import { resolveAncestorPath, useCascadeOptions } from '../composables/useCascadeOptions'
 import {
@@ -50,6 +54,8 @@ const emit = defineEmits<{ 'update:open': [value: boolean]; saved: [row: MasterR
 const isEdit = computed(() => props.row !== null)
 const submitting = ref(false)
 const formError = ref('')
+/** id <form>: tombol Simpan berada di footer dialog (di luar <form>) dan mengirim lewat atribut `form`. */
+const formId = `master-form-${useId()}`
 
 const chain = computed(() => ancestorChain(props.meta, props.allMeta))
 const cascade = useCascadeOptions(chain)
@@ -523,38 +529,22 @@ const { levels } = cascade
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="emit('update:open', $event)">
-    <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
-        class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
-        :class="hasHtmlField ? 'max-w-3xl' : 'max-w-2xl'"
-      >
-        <div class="mb-4 flex items-start justify-between">
-          <div>
-            <DialogTitle class="text-h5 font-semibold text-slate-900">{{ isEdit ? `Edit ${meta.label}` : `Tambah ${meta.label}` }}</DialogTitle>
-            <DialogDescription class="text-sm text-slate-500">
-              {{
-                isEdit
-                  ? `Kode ${rowId} (kode tidak dapat diubah)`
-                  : meta.auto_increment
-                    ? 'Kode dibuat otomatis oleh sistem.'
-                    : 'Kode tidak dapat diubah setelah disimpan.'
-              }}
-            </DialogDescription>
-          </div>
-          <DialogClose class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Tutup">
-            <X class="h-5 w-5" />
-          </DialogClose>
-        </div>
-
-        <form :class="FORM_GRID_CLASS" novalidate data-testid="master-form" @submit="onSubmit">
-          <p v-if="formError" :class="FORM_ALERT_CLASS" role="alert">
+  <UiFormDialog
+    :open="open"
+    :title="isEdit ? `Ubah ${meta.label}` : `Tambah ${meta.label}`"
+    :description="isEdit ? `Kode ${rowId} (kode tidak dapat diubah)` : meta.auto_increment ? 'Kode dibuat otomatis oleh sistem.' : 'Kode tidak dapat diubah setelah disimpan.'"
+    :size="hasHtmlField ? 'lg' : 'md'"
+    testid="master-form-dialog"
+    @update:open="emit('update:open', $event)"
+  >
+        <form :id="formId" :class="FORM_INLINE_CLASS" novalidate data-testid="master-form" @submit="onSubmit">
+          <p v-if="formError" :class="FORM_INLINE_ALERT_CLASS" role="alert">
             {{ formError }}
           </p>
 
           <FormField
             v-if="!isEdit && !meta.auto_increment"
+            layout="inline"
             :model-value="values[meta.primary_key]"
             :name="meta.primary_key"
             :label="codeLabel"
@@ -570,6 +560,7 @@ const { levels } = cascade
               :key="level.meta.key"
               :model-value="level.value"
               :name="index === levels.length - 1 ? meta.parent.field : `cascade_${level.meta.key}`"
+              layout="inline"
               :label="level.meta.label"
               type="select"
               :required="index === levels.length - 1"
@@ -583,6 +574,7 @@ const { levels } = cascade
 
           <FormField
             v-if="meta.name_required !== false && !meta.code_as_name"
+            layout="inline"
             :model-value="values[meta.name_field]"
             :name="meta.name_field"
             :label="meta.name_label"
@@ -602,7 +594,6 @@ const { levels } = cascade
               :empty-text="aturanOptionsLoading ? 'Memuat pilihan...' : 'Belum ada pilihan aktif.'"
               :hint="targetHint(field.name)"
               :error="fieldError(field.name)"
-              :class="FORM_WIDE_CLASS"
               @update:model-value="setTargets(field.name, $event)"
             />
             <CheckboxGroupField
@@ -614,11 +605,11 @@ const { levels } = cascade
               :columns="4"
               hint="Kosongkan semua untuk berlaku setiap hari."
               :error="fieldError(field.name)"
-              :class="FORM_WIDE_CLASS"
               @update:model-value="setDays($event)"
             />
             <FormField
               v-else-if="field.type === 'ref'"
+              layout="inline"
               :model-value="values[field.name]"
               :name="field.name"
               :label="field.label"
@@ -644,7 +635,7 @@ const { levels } = cascade
               :allow-empty="!field.required"
               :disabled="pendingFields.has(field.name)"
               :hint="fieldHint(field)"
-              :class="isWideField(field) ? FORM_WIDE_CLASS : ''"
+              :layout="isWideField(field) ? 'stacked' : 'inline'"
               :error="fieldError(field.name)"
               @update:model-value="updateField(field.name, $event)"
             />
@@ -652,6 +643,7 @@ const { levels } = cascade
 
           <FormField
             v-if="showOrder"
+            layout="inline"
             :model-value="values.order"
             name="order"
             :label="orderLabel"
@@ -661,16 +653,19 @@ const { levels } = cascade
             @update:model-value="updateField('order', $event)"
           />
 
-          <div :class="FORM_ACTIONS_CLASS">
-            <DialogClose as-child>
-              <UiButton variant="secondary" appearance="soft">Batal</UiButton>
-            </DialogClose>
-            <UiButton type="submit" :disabled="submitting || pendingFields.size > 0 || detailFailed">
-              {{ submitting ? 'Menyimpan...' : 'Simpan' }}
-            </UiButton>
-          </div>
         </form>
-      </DialogContent>
-    </DialogPortal>
-  </DialogRoot>
+
+    <template #footer>
+      <UiButton variant="secondary" data-testid="master-form-cancel" @click="emit('update:open', false)">Batal</UiButton>
+      <UiButton
+        type="submit"
+        :form="formId"
+        :loading="submitting"
+        :disabled="submitting || pendingFields.size > 0 || detailFailed"
+        data-testid="master-form-submit"
+      >
+        {{ submitting ? 'Menyimpan...' : 'Simpan' }}
+      </UiButton>
+    </template>
+  </UiFormDialog>
 </template>
