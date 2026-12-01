@@ -166,7 +166,7 @@ onMounted(() => void muat())
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 class="text-h2 font-semibold text-slate-900">Penyesuaian Tukin</h1>
-          <p class="text-body2 text-slate-500">Penyesuaian persen Tukin per NIP dan rentang bulan. Hanya Super Admin.</p>
+          <p class="text-body2 text-v5-text-secondary">Penyesuaian persen Tukin per NIP dan rentang bulan. Hanya Super Admin.</p>
         </div>
         <UiButton data-testid="penyesuaian-tukin-tambah" @click="tambah">
           <Plus class="h-4 w-4" aria-hidden="true" /> Tambah Penyesuaian

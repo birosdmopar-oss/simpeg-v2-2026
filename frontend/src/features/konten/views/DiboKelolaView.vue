@@ -144,7 +144,7 @@ onMounted(() => {
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h1 class="text-xl font-semibold text-slate-900">Kelola DIBO</h1>
-        <p class="text-sm text-slate-500">Dokumen yang dibagikan ke pegawai. Pegawai hanya melihat DIBO berstatus Aktif.</p>
+        <p class="text-sm text-v5-text-secondary">Dokumen yang dibagikan ke pegawai. Pegawai hanya melihat DIBO berstatus Aktif.</p>
       </div>
       <button
         type="button"

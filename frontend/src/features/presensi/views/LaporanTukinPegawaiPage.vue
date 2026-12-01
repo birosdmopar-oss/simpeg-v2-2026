@@ -121,7 +121,7 @@ async function unduhPdf(): Promise<void> {
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 class="text-h2 font-semibold text-slate-900">{{ saya ? 'Laporan Tukin Saya' : 'Laporan Tukin' }}</h1>
-          <p class="text-body2 text-slate-500">Rincian kehadiran dan potongan tunjangan kinerja per bulan.</p>
+          <p class="text-body2 text-v5-text-secondary">Rincian kehadiran dan potongan tunjangan kinerja per bulan.</p>
         </div>
         <div class="flex flex-wrap items-end gap-2">
           <UiButton v-if="!saya" variant="secondary" appearance="outline" data-testid="tukin-kembali" @click="router.back()">
@@ -137,7 +137,7 @@ async function unduhPdf(): Promise<void> {
 
       <UiNotice v-if="galat" tone="danger" data-testid="tukin-laporan-galat">{{ galat }}</UiNotice>
       <UiNotice v-if="noticeUnduh" tone="danger" data-testid="tukin-unduh-galat">{{ noticeUnduh }}</UiNotice>
-      <p v-if="memuat && data === null" class="text-body2 text-slate-500" data-testid="tukin-memuat">Memuat…</p>
+      <p v-if="memuat && data === null" class="text-body2 text-v5-text-secondary" data-testid="tukin-memuat">Memuat…</p>
 
       <template v-if="data">
         <UiCard title="Identitas">

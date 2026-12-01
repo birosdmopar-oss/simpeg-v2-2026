@@ -112,7 +112,7 @@ const catatan = computed(() => {
   <RedesignShell :breadcrumbs="crumbs">
     <UiNotice v-if="galat" tone="danger" class="mb-4" data-testid="cuti-detail-error">{{ galat }}</UiNotice>
     <UiNotice v-if="aksi.notice.value" :tone="aksi.notice.value.tone" class="mb-4" data-testid="cuti-detail-notice">{{ aksi.notice.value.text }}</UiNotice>
-    <p v-if="memuat && !detail" class="py-10 text-center text-body2 text-slate-500">Memuat…</p>
+    <p v-if="memuat && !detail" class="py-10 text-center text-body2 text-v5-text-secondary">Memuat…</p>
 
     <template v-if="detail">
       <UiCard :title="`${detail.nama_jenis_cuti} — ${detail.nama}`" :subtitle="`NIP ${detail.nip}`">

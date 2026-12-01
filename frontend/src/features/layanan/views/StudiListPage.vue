@@ -151,7 +151,7 @@ const kosongPesan = computed(() => (tab.value === 'pic' ? `Tidak ada ${cfg.judul
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 class="text-h2 font-semibold text-slate-900">{{ cfg.judul }}</h1>
-          <p class="text-body2 text-slate-500">Pengajuan, persetujuan, dan riwayat {{ cfg.judul }}.</p>
+          <p class="text-body2 text-v5-text-secondary">Pengajuan, persetujuan, dan riwayat {{ cfg.judul }}.</p>
         </div>
         <UiButton v-if="hasil?.can_create" :data-testid="`${cfg.testid}-ajukan`" @click="tambah">
           <Plus class="h-4 w-4" aria-hidden="true" /> Ajukan {{ cfg.singkatan }}

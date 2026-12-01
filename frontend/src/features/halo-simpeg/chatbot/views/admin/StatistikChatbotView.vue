@@ -50,11 +50,11 @@ onMounted(() => void muat())
   <section class="flex flex-col gap-4" data-testid="chatbot-statistik-page">
     <div>
       <h1 class="text-h2 font-semibold text-slate-900">Statistik Chatbot</h1>
-      <p class="text-body2 text-slate-500">Chatbot Manager · ringkasan interaksi pegawai dengan Vanya (waktu WIB)</p>
+      <p class="text-body2 text-v5-text-secondary">Chatbot Manager · ringkasan interaksi pegawai dengan Vanya (waktu WIB)</p>
     </div>
 
     <UiNotice v-if="failure" tone="danger"><span role="alert">{{ failure }}</span></UiNotice>
-    <p v-if="memuat" class="text-sm text-slate-500">Memuat...</p>
+    <p v-if="memuat" class="text-sm text-v5-text-secondary">Memuat...</p>
 
     <template v-if="data">
       <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" data-testid="chatbot-statistik-kpi">

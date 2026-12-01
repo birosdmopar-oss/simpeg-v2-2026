@@ -100,7 +100,7 @@ onMounted(() => {
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 class="text-h2 font-semibold text-slate-900">Rekap Kehadiran</h1>
-          <p class="text-body2 text-slate-500">Rekap kehadiran per pegawai untuk {{ judulBulan }}. Angka dihitung sampai hari ini untuk bulan berjalan.</p>
+          <p class="text-body2 text-v5-text-secondary">Rekap kehadiran per pegawai untuk {{ judulBulan }}. Angka dihitung sampai hari ini untuk bulan berjalan.</p>
         </div>
         <div class="flex flex-wrap gap-2">
           <UiExportMenu

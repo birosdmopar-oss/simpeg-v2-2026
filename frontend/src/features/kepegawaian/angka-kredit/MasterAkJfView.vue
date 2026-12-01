@@ -81,7 +81,7 @@ onMounted(() => void load())
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h1 class="text-xl font-semibold text-slate-900">Angka Kredit JF</h1>
-        <p class="text-sm text-slate-500">Angka kredit per jabatan fungsional dan gol. ruang — dipakai menghitung AK kumulatif riwayat angka kredit.</p>
+        <p class="text-sm text-v5-text-secondary">Angka kredit per jabatan fungsional dan gol. ruang — dipakai menghitung AK kumulatif riwayat angka kredit.</p>
       </div>
       <button
         type="button"

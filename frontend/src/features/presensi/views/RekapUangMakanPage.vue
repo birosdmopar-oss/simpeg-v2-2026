@@ -102,7 +102,7 @@ onMounted(() => {
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 class="text-h2 font-semibold text-slate-900">Rekap Uang Makan</h1>
-          <p class="text-body2 text-slate-500">Hari yang dibayar uang makan untuk {{ judulBulan }}, satu baris per pegawai dan hari.</p>
+          <p class="text-body2 text-v5-text-secondary">Hari yang dibayar uang makan untuk {{ judulBulan }}, satu baris per pegawai dan hari.</p>
         </div>
         <UiExportMenu
           label="Excel"

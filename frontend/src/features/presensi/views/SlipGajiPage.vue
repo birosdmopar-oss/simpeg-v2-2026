@@ -121,7 +121,7 @@ onMounted(() => muat())
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 class="text-h2 font-semibold text-slate-900">Slip Gaji</h1>
-          <p class="text-body2 text-slate-500">Lihat rincian penghasilan bersih Anda.</p>
+          <p class="text-body2 text-v5-text-secondary">Lihat rincian penghasilan bersih Anda.</p>
         </div>
         <UiButton
           v-if="keadaan === 'terbuka'"
@@ -149,17 +149,17 @@ onMounted(() => muat())
         <UiSelect v-model="dipilih" label="Bulan" :options="options" :disabled="membuka" />
       </div>
 
-      <p v-if="keadaan === 'memuat'" class="py-10 text-center text-slate-500">Memuat…</p>
+      <p v-if="keadaan === 'memuat'" class="py-10 text-center text-v5-text-secondary">Memuat…</p>
 
       <div v-else-if="keadaan === 'kosong' && !failure" class="flex flex-col items-center py-12 text-center" data-testid="slip-kosong">
         <CalendarX2 class="h-12 w-12 text-slate-300" aria-hidden="true" />
-        <p class="mt-3 text-slate-500">Tidak ada periode slip gaji yang tersedia saat ini.</p>
+        <p class="mt-3 text-v5-text-secondary">Tidak ada periode slip gaji yang tersedia saat ini.</p>
       </div>
 
       <div v-else-if="keadaan === 'belum-tersedia'" class="flex flex-col items-center py-12 text-center" data-testid="slip-belum-tersedia">
         <span class="flex h-16 w-16 items-center justify-center rounded-full bg-warning-soft text-amber-700"><FileSearch class="h-8 w-8" aria-hidden="true" /></span>
         <h2 class="mt-4 text-h4 font-semibold text-slate-900">Data Belum Tersedia</h2>
-        <p class="mt-2 max-w-sm text-body1 text-slate-500">
+        <p class="mt-2 max-w-sm text-body1 text-v5-text-secondary">
           Data slip gaji untuk periode <strong>{{ periode?.label }}</strong> belum tersedia. Silahkan pilih periode lain atau
           hubungi <strong>Admin SIMPEG</strong>.
         </p>
@@ -168,11 +168,11 @@ onMounted(() => muat())
       <div v-else-if="keadaan === 'sudah-dibuka'" class="flex flex-col items-center py-12 text-center" data-testid="slip-sudah-dibuka">
         <span class="flex h-16 w-16 items-center justify-center rounded-full bg-warning-soft text-amber-700"><Lock class="h-8 w-8" aria-hidden="true" /></span>
         <h2 class="mt-4 text-h4 font-semibold text-slate-900">Slip Gaji Sudah Dibuka</h2>
-        <p class="mt-2 text-body1 text-slate-500">Slip gaji periode <strong>{{ periode?.label }}</strong> sudah pernah diakses pada</p>
+        <p class="mt-2 text-body1 text-v5-text-secondary">Slip gaji periode <strong>{{ periode?.label }}</strong> sudah pernah diakses pada</p>
         <p class="mt-3 rounded-full bg-slate-100 px-4 py-1.5 text-body1 font-semibold text-slate-800" data-testid="slip-waktu-dibuka">
           {{ periode?.viewed_at_wib }}
         </p>
-        <p class="mt-3 max-w-sm text-body1 text-slate-500">
+        <p class="mt-3 max-w-sm text-body1 text-v5-text-secondary">
           Slip gaji hanya bisa dibuka 1 (satu) kali. Untuk membuka kembali, silahkan hubungi <strong>Admin SIMPEG</strong>.
         </p>
       </div>
@@ -180,7 +180,7 @@ onMounted(() => muat())
       <div v-else-if="keadaan === 'tersedia'" class="flex flex-col items-center py-12 text-center" data-testid="slip-tersedia">
         <span class="flex h-16 w-16 items-center justify-center rounded-full bg-success-soft text-green-700"><FileText class="h-8 w-8" aria-hidden="true" /></span>
         <h2 class="mt-4 text-h4 font-semibold text-slate-900">Data Slip Gaji Tersedia</h2>
-        <p class="mt-2 text-body1 text-slate-500">Slip gaji periode <strong>{{ periode?.label }}</strong> siap untuk diakses.</p>
+        <p class="mt-2 text-body1 text-v5-text-secondary">Slip gaji periode <strong>{{ periode?.label }}</strong> siap untuk diakses.</p>
         <p class="mt-2 font-semibold text-amber-800">Perhatian: Slip hanya dapat dibuka 1 kali.</p>
         <UiButton class="mt-5" data-testid="slip-lihat" @click="dialog = true">Lihat Slip Gaji</UiButton>
       </div>

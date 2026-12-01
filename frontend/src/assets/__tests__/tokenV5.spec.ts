@@ -161,4 +161,38 @@ describe('token V5 global (CR-194)', () => {
     expect(css).toContain('@media (forced-colors: active)')
     expect(css).not.toMatch(/Public Sans|googleapis/)
   })
+
+  it('CR-201: latar ambient = 4 bercak Figma (biru, teal, orchid, peach) di atas #eef1f8, fixed; mati pada reduced transparency & forced colors', () => {
+    const css = baca('src/assets/main.css')
+    const aturan = css.match(/\.ambient-v5 \{\s*background-color[^}]*\}/)?.[0] ?? ''
+    expect(aturan).toContain('background-color: #eef1f8')
+    expect(aturan).toContain('background-attachment: fixed')
+    const bercak = [...aturan.matchAll(/radial-gradient\([^)]*?at ([\d.]+)% ([\d.]+)%, (#[0-9a-f]{6})/g)].map((m) => [m[3], Number(m[1]), Number(m[2])])
+    expect(bercak).toEqual([
+      ['#c9daff', 12, 14], // biru kiri atas
+      ['#cdefea', 68, 8], // teal atas tengah-kanan
+      ['#e5dbfe', 40, 72], // orchid bawah tengah-kiri
+      ['#fedfc6', 96, 92], // peach kanan bawah
+    ])
+    for (const media of ['@media (prefers-reduced-transparency: reduce)', '@media (forced-colors: active)']) {
+      // Blok @media bisa muncul lebih dari sekali; salah satunya wajib mematikan gambar latar ambient.
+      const blok = css.split(media).slice(1).map((b) => b.slice(0, b.search(/\r?\n {2}\}\r?\n/)))
+      expect(blok.some((b) => /\.ambient-v5 \{\s*background-image: none;/.test(b)), media).toBe(true)
+    }
+  })
+
+  it('CR-201: tautan breadcrumb (brand-primary + pressed), teks, dan teks sekunder V5 >= 4,5:1 di atas setiap bercak terpekat (warna penuh)', async () => {
+    const w = (await tema()).colors
+    const primer = w.brand!.primary as Record<string, string>
+    const teks = w.v5!.text as Record<string, string>
+    expect(primer.DEFAULT!.toUpperCase()).toBe('#2D3F9A')
+    for (const latar of ['#C9DAFF', '#CDEFEA', '#E5DBFE', '#FEDFC6', '#EEF1F8']) {
+      expect(kontras(primer.DEFAULT!.toUpperCase(), latar), `link di ${latar}`).toBeGreaterThanOrEqual(4.5)
+      expect(kontras(primer.pressed!.toUpperCase(), latar), `link pressed di ${latar}`).toBeGreaterThanOrEqual(4.5)
+      expect(kontras(teks.DEFAULT!.toUpperCase(), latar), `teks di ${latar}`).toBeGreaterThanOrEqual(4.5)
+      expect(kontras(teks.secondary!.toUpperCase(), latar), `teks sekunder di ${latar}`).toBeGreaterThanOrEqual(4.5)
+    }
+    // #3D58D8 (brand-link) TIDAK lolos di atas bercak biru — alasan breadcrumb tidak memakainya.
+    expect(kontras('#3D58D8', '#C9DAFF')).toBeLessThan(4.5)
+  })
 })

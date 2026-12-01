@@ -224,7 +224,7 @@ describe('UiToastViewport + useToast', () => {
     t.error('Kedua.')
     await nextTick()
     const [satu, dua] = w.findAll('[data-ui="toast"]')
-    await satu!.get('button[aria-label="Tutup notifikasi"]').trigger('click')
+    await satu!.get('button[aria-label^="Tutup notifikasi"]').trigger('click')
     expect(w.findAll('[data-ui="toast"]').map((x) => x.text())).toEqual(['Kedua.'])
     ;(dua!.element as HTMLElement).focus()
     await dua!.trigger('keydown', { key: 'Escape' })

@@ -132,7 +132,7 @@ onMounted(() => {
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h1 class="text-xl font-semibold text-slate-900">Integrasi</h1>
-        <p class="text-sm text-slate-500">Log panggilan ke dan dari layanan luar (BKN, BSrE, SIASN, FCM, SIMAPI). Disimpan 180 hari.</p>
+        <p class="text-sm text-v5-text-secondary">Log panggilan ke dan dari layanan luar (BKN, BSrE, SIASN, FCM, SIMAPI). Disimpan 180 hari.</p>
       </div>
       <UiButton data-testid="integrasi-tarik-buka" @click="tarikOpen = true">
         <RefreshCw class="h-4 w-4" /> Tarik Ulang e-Kinerja

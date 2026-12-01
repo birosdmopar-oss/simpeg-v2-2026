@@ -146,7 +146,7 @@ onMounted(() => void load())
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h1 class="text-xl font-semibold text-slate-900">Form Digital</h1>
-        <p class="text-sm text-slate-500">Kuesioner yang wajib diisi pegawai sasaran selama periode aktif.</p>
+        <p class="text-sm text-v5-text-secondary">Kuesioner yang wajib diisi pegawai sasaran selama periode aktif.</p>
       </div>
       <button
         type="button"

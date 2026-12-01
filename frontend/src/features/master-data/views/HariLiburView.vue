@@ -218,7 +218,7 @@ onMounted(() => {
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h1 class="text-xl font-semibold text-slate-900">Hari Libur</h1>
-        <p class="text-sm text-slate-500">
+        <p class="text-sm text-v5-text-secondary">
           Daftar libur nasional dan cuti bersama. Hanya hari libur berstatus Aktif yang dihitung sebagai hari libur.
         </p>
       </div>

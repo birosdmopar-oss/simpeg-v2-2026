@@ -204,7 +204,7 @@ const kolom = computed(() => (props.bagian === 'kategori' ? 5 : props.bagian ===
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h1 class="text-h2 font-semibold text-slate-900">{{ JUDUL[bagian] }} Halo Simpeg</h1>
-        <p class="text-body2 text-slate-500">{{ DESKRIPSI[bagian] }}</p>
+        <p class="text-body2 text-v5-text-secondary">{{ DESKRIPSI[bagian] }}</p>
       </div>
       <UiButton :data-testid="`halo-${bagian}-tambah`" @click="tambah"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah {{ JUDUL[bagian] }}</UiButton>
     </div>
