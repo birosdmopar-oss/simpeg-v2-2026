@@ -205,7 +205,7 @@ onMounted(async () => {
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 class="text-h2 font-semibold text-slate-900">Data Presensi</h1>
-          <p class="text-body2 text-slate-500">
+          <p class="text-body2 text-v5-text-secondary">
             {{ nipDipilih ? `Presensi ${detail?.pegawai.nama ?? ''} (NIP ${nipDipilih})` : 'Lihat data presensi pegawai dalam lingkup Anda.' }}
           </p>
         </div>

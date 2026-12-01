@@ -145,7 +145,7 @@ const bolehPerpanjangan = computed(() => detail.value?.aksi.perpanjangan === tru
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 class="text-h2 font-semibold text-slate-900">{{ cfg.judul }}</h1>
-          <p class="text-body2 text-slate-500">{{ detail?.nama ?? detail?.nip ?? '' }}</p>
+          <p class="text-body2 text-v5-text-secondary">{{ detail?.nama ?? detail?.nip ?? '' }}</p>
         </div>
         <div v-if="detail" class="flex flex-wrap gap-2">
           <UiButton v-if="detail.aksi.ubah" variant="secondary" appearance="outline" :data-testid="`${cfg.testid}-ubah`" @click="formOpen = true">Ubah</UiButton>
@@ -158,7 +158,7 @@ const bolehPerpanjangan = computed(() => detail.value?.aksi.perpanjangan === tru
 
       <UiNotice v-if="notice" tone="success" :data-testid="`${cfg.testid}-detail-notice`">{{ notice }}</UiNotice>
       <UiNotice v-if="failure" tone="danger" :data-testid="`${cfg.testid}-detail-failure`">{{ failure }}</UiNotice>
-      <p v-if="memuat" class="py-6 text-center text-body2 text-slate-500">Memuat…</p>
+      <p v-if="memuat" class="py-6 text-center text-body2 text-v5-text-secondary">Memuat…</p>
 
       <template v-if="detail">
         <UiCard title="Status" class="shrink-0">

@@ -134,7 +134,7 @@ onMounted(() => {
   <section class="page-fill flex flex-col gap-4" data-testid="web-config-page">
     <div>
       <h1 class="text-xl font-semibold text-slate-900">Web Config</h1>
-      <p class="text-sm text-slate-500">
+      <p class="text-sm text-v5-text-secondary">
         Parameter sistem (identitas instansi, kop PDF, tarif potongan tukin, uang makan, dll.). Perubahan langsung dipakai
         aplikasi; menghapus nilai mengembalikannya ke nilai bawaan.
       </p>

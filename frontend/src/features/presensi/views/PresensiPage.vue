@@ -193,7 +193,7 @@ const statusIzin = computed(() => {
     <div class="mx-auto max-w-5xl space-y-5" data-testid="presensi-page" :aria-busy="memuat">
       <div>
         <h1 class="text-h2 font-semibold text-slate-900">Presensi Saya</h1>
-        <p class="text-body2 text-slate-500">Rekam presensi masuk dan pulang dari perangkat Anda.</p>
+        <p class="text-body2 text-v5-text-secondary">Rekam presensi masuk dan pulang dari perangkat Anda.</p>
       </div>
 
       <UiNotice v-if="failure" tone="danger" data-testid="presensi-failure">{{ failure }}</UiNotice>
@@ -296,7 +296,7 @@ const statusIzin = computed(() => {
           />
         </section>
       </div>
-      <p v-else-if="memuat" class="py-8 text-center text-body2 text-slate-500" role="status">Memuat status presensi…</p>
+      <p v-else-if="memuat" class="py-8 text-center text-body2 text-v5-text-secondary" role="status">Memuat status presensi…</p>
 
       <!-- Riwayat -->
       <section class="space-y-3" aria-labelledby="presensi-riwayat">

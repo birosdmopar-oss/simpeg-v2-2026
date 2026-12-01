@@ -98,7 +98,7 @@ onMounted(() => void muat())
   <section class="page-fill flex flex-col gap-4" data-testid="chatbot-riwayat-page">
     <div>
       <h1 class="text-h2 font-semibold text-slate-900">Riwayat Chat</h1>
-      <p class="text-body2 text-slate-500">Chatbot Manager · log percakapan anonim Vanya (waktu WIB)</p>
+      <p class="text-body2 text-v5-text-secondary">Chatbot Manager · log percakapan anonim Vanya (waktu WIB)</p>
     </div>
 
     <UiNotice v-if="failure" tone="danger"><span role="alert">{{ failure }}</span></UiNotice>

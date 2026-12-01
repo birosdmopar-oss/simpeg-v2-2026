@@ -186,7 +186,7 @@ onBeforeUnmount(cancelSearchTimer)
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h1 class="text-xl font-semibold text-slate-900">FAQ</h1>
-        <p class="text-sm text-slate-500">Pertanyaan yang sering diajukan dan panduan penggunaan SIMPEG.</p>
+        <p class="text-sm text-v5-text-secondary">Pertanyaan yang sering diajukan dan panduan penggunaan SIMPEG.</p>
       </div>
       <RouterLink
         v-if="auth.canManageMasterData"

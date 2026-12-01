@@ -216,7 +216,7 @@ const total = computed(() => (tab.value === 'riwayat' ? (dataRiwayat.value?.tota
     <div class="page-fill flex flex-col gap-4" data-testid="pmk-page">
     <div>
       <h1 class="text-h2 font-semibold text-slate-900">Peninjauan Masa Kerja (PMK)</h1>
-      <p class="text-body2 text-slate-500">Riwayat PMK final, pengajuan, dan proses persetujuan PIC.</p>
+      <p class="text-body2 text-v5-text-secondary">Riwayat PMK final, pengajuan, dan proses persetujuan PIC.</p>
     </div>
     <UiCard title="Daftar PMK" class="flex min-h-0 flex-1 flex-col" fill>
       <template #actions>

@@ -50,7 +50,7 @@ function onImporSelesai(periode: string | null): void {
     <div :class="tab === 'monitoring' ? 'page-fill flex flex-col gap-5' : 'space-y-5'" data-testid="slip-gaji-kelola-page">
       <div>
         <h1 class="text-h2 font-semibold text-slate-900">Kelola Slip Gaji</h1>
-        <p class="text-body2 text-slate-500">
+        <p class="text-body2 text-v5-text-secondary">
           {{ auth.role === Role.ADMIN_SATKER ? 'Monitor dan kelola slip gaji pegawai di satker Anda.' : 'Monitor dan kelola slip gaji seluruh pegawai.' }}
         </p>
       </div>

@@ -75,7 +75,7 @@ onMounted(async () => {
   <section class="flex flex-col gap-4" data-testid="konten-berita-portal">
     <div>
       <h1 class="text-xl font-semibold text-slate-900">Berita</h1>
-      <p class="text-sm text-slate-500">Berita dan pengumuman terbaru untuk Anda.</p>
+      <p class="text-sm text-v5-text-secondary">Berita dan pengumuman terbaru untuk Anda.</p>
     </div>
 
     <div class="flex flex-wrap gap-3 rounded-lg border border-slate-200 bg-white p-3">
@@ -94,7 +94,7 @@ onMounted(async () => {
     </div>
 
     <p v-if="error" class="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ error }}</p>
-    <p v-else-if="loading" class="text-sm text-slate-500" role="status">Memuat...</p>
+    <p v-else-if="loading" class="text-sm text-v5-text-secondary" role="status">Memuat...</p>
     <p v-else-if="items.length === 0" class="rounded-lg border border-slate-200 bg-white p-6 text-center text-sm text-slate-500" data-testid="berita-kosong">
       Belum ada berita yang cocok.
     </p>

@@ -118,7 +118,7 @@ onMounted(() => {
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h1 class="text-xl font-semibold text-slate-900">Survei Kepuasan Layanan</h1>
-        <p class="text-sm text-slate-500">
+        <p class="text-sm text-v5-text-secondary">
           Penilaian pegawai atas layanan kepegawaian yang telah selesai.
           <template v-if="ringkasan">Periode ringkasan {{ ringkasan.periode.dari }} s.d. {{ ringkasan.periode.sampai }}.</template>
         </p>

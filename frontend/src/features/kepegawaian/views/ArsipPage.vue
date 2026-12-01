@@ -70,8 +70,8 @@ function pilihPegawai(pilihan: string): void {
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 class="text-h2 font-semibold text-slate-900">Arsip</h1>
-          <p v-if="data" class="text-body2 text-slate-500" data-testid="arsip-pegawai-nama">{{ namaPegawai }}</p>
-          <p v-else-if="nip === ''" class="text-body2 text-slate-500">Pilih pegawai untuk melihat arsip berkasnya.</p>
+          <p v-if="data" class="text-body2 text-v5-text-secondary" data-testid="arsip-pegawai-nama">{{ namaPegawai }}</p>
+          <p v-else-if="nip === ''" class="text-body2 text-v5-text-secondary">Pilih pegawai untuk melihat arsip berkasnya.</p>
         </div>
         <UiButton v-if="nip !== ''" appearance="outline" :to="{ name: 'pegawai-detail', params: { nip } }" data-testid="arsip-ke-detail">Data Pegawai</UiButton>
       </div>

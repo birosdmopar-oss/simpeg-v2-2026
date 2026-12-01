@@ -173,7 +173,7 @@ onBeforeUnmount(() => {
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h1 class="text-h2 font-semibold text-slate-900">{{ jenis === 'kategori' ? 'Kategori QnA' : 'Tag QnA' }}</h1>
-        <p class="text-body2 text-slate-500">Chatbot Manager · {{ jenis === 'kategori' ? 'kelompok QnA dan bubble topik Vanya' : 'kata kunci tambahan pencocokan Vanya' }}</p>
+        <p class="text-body2 text-v5-text-secondary">Chatbot Manager · {{ jenis === 'kategori' ? 'kelompok QnA dan bubble topik Vanya' : 'kata kunci tambahan pencocokan Vanya' }}</p>
       </div>
       <div class="flex flex-wrap gap-2">
         <UiExportMenu v-if="jenis === 'tag'" :formats="EKSPOR" :disabled="mengekspor" data-testid="chatbot-tag-ekspor" @select="ekspor" />

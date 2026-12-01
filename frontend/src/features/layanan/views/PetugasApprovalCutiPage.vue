@@ -119,7 +119,7 @@ onMounted(() => void muat())
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 class="text-h2 font-semibold text-slate-900">Petugas Approval Cuti</h1>
-          <p class="text-body2 text-slate-500">Petugas yang memproses cuti per unit dan golongan pemohon.</p>
+          <p class="text-body2 text-v5-text-secondary">Petugas yang memproses cuti per unit dan golongan pemohon.</p>
         </div>
         <UiButton data-testid="pa-tambah" @click="tambah"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah Petugas</UiButton>
       </div>

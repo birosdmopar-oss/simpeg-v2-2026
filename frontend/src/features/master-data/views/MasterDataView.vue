@@ -411,7 +411,7 @@ onMounted(() => {
     <div class="flex shrink-0 flex-wrap items-center justify-between gap-3">
       <div>
         <h1 class="text-xl font-semibold text-slate-900">Master Data</h1>
-        <p class="text-sm text-slate-500">Referensi yang dipakai dropdown seluruh modul. Hanya Super Admin.</p>
+        <p class="text-sm text-v5-text-secondary">Referensi yang dipakai dropdown seluruh modul. Hanya Super Admin.</p>
       </div>
       <button
         v-if="meta"
@@ -549,7 +549,7 @@ onMounted(() => {
           </table>
         </div>
 
-        <p v-if="reorderHint" class="shrink-0 text-xs text-slate-500" data-testid="master-reorder-hint">{{ reorderHint }}</p>
+        <p v-if="reorderHint" class="shrink-0 text-xs text-v5-text-secondary" data-testid="master-reorder-hint">{{ reorderHint }}</p>
 
         <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 text-sm text-slate-600" data-testid="master-pagination">
           <span>{{ total }} data · halaman {{ page }} dari {{ totalPages }}</span>

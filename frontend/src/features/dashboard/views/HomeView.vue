@@ -67,7 +67,7 @@ onMounted(() => {
       <BannerCarousel v-if="KONTEN_BERANDA_AKTIF" />
 
       <p v-if="error" class="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ error }}</p>
-      <p v-else-if="loading && !ringkasan" class="text-sm text-slate-500" data-testid="beranda-memuat">Memuat ringkasan…</p>
+      <p v-else-if="loading && !ringkasan" class="text-sm text-v5-text-secondary" data-testid="beranda-memuat">Memuat ringkasan…</p>
 
       <template v-if="keluargaAdmin">
         <AdminDashboard v-if="dataAdmin" :ringkasan="dataAdmin" />

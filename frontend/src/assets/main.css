@@ -97,13 +97,18 @@
   /*
    * CR-194: latar ambient V5 (surface/page #EEF1F8 + cahaya ambient blue/warm/teal, spesifikasi §2). Dipasang di
    * RedesignShell sejak CR-196 (menggantikan .app-canvas lama yang masih memakai heks biru/kuning lama).
+   * CR-201 (keputusan Horii 01-12, opsi B): disamakan dengan frame Figma "background" 2331:182284 — 4 bercak CSS gradient
+   * (bukan gambar), warna disampel dari Figma: biru #C9DAFF kiri atas, teal #CDEFEA atas tengah-kanan, orchid #E5DBFE
+   * bawah tengah-kiri, peach #FEDFC6 kanan bawah. Ukuran/posisi dalam persen viewport (attachment fixed) agar keempat
+   * bercak tetap tampak di 375–1440. Dimatikan oleh prefers-reduced-transparency dan forced-colors (di bawah).
    */
   .ambient-v5 {
     background-color: #eef1f8;
     background-image:
-      radial-gradient(56rem 30rem at -8% -10%, rgb(201 218 255 / 0.75), transparent 62%),
-      radial-gradient(44rem 26rem at 108% 8%, rgb(205 239 234 / 0.6), transparent 60%),
-      radial-gradient(40rem 26rem at -4% 96%, rgb(255 224 199 / 0.55), transparent 62%);
+      radial-gradient(42% 52% at 12% 14%, #c9daff 0%, #c9daff 30%, rgb(201 218 255 / 0) 100%),
+      radial-gradient(34% 40% at 68% 8%, #cdefea 0%, #cdefea 25%, rgb(205 239 234 / 0) 100%),
+      radial-gradient(38% 46% at 40% 72%, #e5dbfe 0%, #e5dbfe 25%, rgb(229 219 254 / 0) 100%),
+      radial-gradient(38% 48% at 96% 92%, #fedfc6 0%, #fedfc6 30%, rgb(254 223 198 / 0) 100%);
     background-attachment: fixed;
   }
 
@@ -206,6 +211,11 @@
       border: 1px solid CanvasText;
       -webkit-backdrop-filter: none;
       backdrop-filter: none;
+    }
+
+    /* CR-201: bercak ambient dimatikan eksplisit (tidak bergantung pada perilaku forced-colors tiap peramban). */
+    .ambient-v5 {
+      background-image: none;
     }
   }
 
