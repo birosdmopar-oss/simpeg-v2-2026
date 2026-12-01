@@ -285,12 +285,15 @@
    * Panel gulir mandiri (CR-060): menempel di bawah top navbar sticky (lg ke atas), tinggi = viewport − navbar, dan
    * menggulir isinya sendiri sehingga menggulir panel tidak menggulir halaman/area data, dan sebaliknya. Di bawah lg
    * (layout bertumpuk) tidak menempel dan tidak dibatasi tinggi.
+   * CR-200 (E): rumus di bawah hanya benar saat panel sudah menempel; sebelum halaman digulir panel berada lebih rendah
+   * sehingga bagian bawahnya terpotong di luar layar (dan `contain` menahan gulir ke halaman). `usePanelMuatLayar`
+   * mengisi `--pane-max-h` dari posisi atas panel yang sebenarnya; rumus lama tetap menjadi fallback.
    */
   @media (min-width: 1024px) {
     .pane-scroll {
       position: sticky;
       top: var(--sticky-top);
-      max-height: calc(100vh - var(--sticky-top) - var(--shell-gap));
+      max-height: var(--pane-max-h, calc(100vh - var(--sticky-top) - var(--shell-gap)));
       overflow-y: auto;
       overscroll-behavior: contain;
     }
