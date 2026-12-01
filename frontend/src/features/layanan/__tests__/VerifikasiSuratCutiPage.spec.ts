@@ -90,3 +90,30 @@ describe('VerifikasiSuratCutiPage', () => {
     expect(rute?.meta?.requiresAuth).toBe(false)
   })
 })
+
+describe('VerifikasiSuratCutiPage — pola auth V5 (CR-200 A)', () => {
+  it('memakai AuthCardLayout (brand h1 SIMPEG), judul halaman h2, teks dan testid tetap; status TTE sebagai badge', async () => {
+    get.mockResolvedValue({
+      data: { status_keaslian: 'asli', jenis_surat: 'Surat Cuti', jenis_cuti: null, penanda_tangan: 'Pejabat Uji', tanggal_tanda_tangan: '2026-11-03', status_tte: 'ditandatangani' },
+    } as never)
+    const wrapper = await mountPage()
+    expect(wrapper.find('[data-testid="auth-layout"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="auth-card"] [data-testid="verifikasi-surat-cuti"]').exists()).toBe(true)
+    expect(wrapper.get('h1').text()).toBe('SIMPEG')
+    expect(wrapper.get('h2').text()).toBe('Verifikasi Surat Cuti')
+    expect(wrapper.text()).toContain('SIMPEG v2 · Kementerian Pariwisata')
+    expect(wrapper.get('[data-testid="verifikasi-asli"] h3').text()).toBe('Dokumen Asli')
+    const badge = wrapper.get('[data-testid="verifikasi-status-tte"] span')
+    expect(badge.text()).toBe('Ditandatangani elektronik')
+    expect(badge.classes()).toEqual(expect.arrayContaining(['rounded-full', 'bg-v5-success-subtle']))
+    expect(wrapper.get('a[href="/login"]').text()).toBe('Masuk')
+  })
+
+  it('memuat: teks "Memeriksa dokumen…" tetap, region aria-busy', async () => {
+    get.mockReturnValue(new Promise(() => {}) as never)
+    const wrapper = await mountPage()
+    const region = wrapper.get('[data-testid="verifikasi-surat-cuti"]')
+    expect(region.attributes('aria-busy')).toBe('true')
+    expect(region.text()).toBe('Memeriksa dokumen…')
+  })
+})
