@@ -68,10 +68,13 @@ function apply(): void {
     </PopoverTrigger>
 
     <PopoverPortal>
+      <!-- CR-200 R1 (keputusan Horii 01-12): jarak aman 16 px dari tepi layar (collision-padding) dan tinggi dibatasi
+           sisa ruang layar sehingga popover terlihat penuh dan bisa digulir di HP. -->
       <PopoverContent
         align="end"
         :side-offset="8"
-        class="z-50 w-[min(42rem,calc(100vw-2rem))] rounded-2xl border border-slate-200 bg-white p-4 shadow-panel"
+        :collision-padding="16"
+        class="z-50 flex max-h-[var(--radix-popover-content-available-height)] w-[min(42rem,calc(100vw-2rem))] flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-panel"
         data-testid="column-picker"
         aria-label="Pilih kolom tabel"
       >
@@ -89,7 +92,7 @@ function apply(): void {
           </button>
         </div>
 
-        <div class="scrollbar-slim max-h-80 overflow-y-auto pt-3">
+        <div class="scrollbar-slim max-h-80 min-h-0 flex-1 overflow-y-auto pt-3">
           <UiCheckbox
             :model-value="allChecked"
             :label="searching ? 'Pilih/batalkan semua hasil' : 'Pilih/batalkan semua kolom'"

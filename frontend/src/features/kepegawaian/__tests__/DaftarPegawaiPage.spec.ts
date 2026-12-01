@@ -351,6 +351,17 @@ describe('DaftarPegawaiPage — tampilan V5 (CR-200 D)', () => {
     expect(document.body.querySelector(`label[for="${cari?.id}"]`)?.textContent).toBe('Cari kolom')
   })
 
+  it('R1: popover Filter Kolom berjarak aman 16 px dari tepi layar dan tingginya dibatasi sisa ruang (bisa digulir)', async () => {
+    const { wrapper } = await mountList()
+    await wrapper.get('[data-testid="column-picker-trigger"]').trigger('click')
+    await flushPromises()
+    // collision-padding tidak dirender ke DOM (prop radix ke floating-ui): diperiksa di sumber komponen.
+    expect(readFileSync(resolve(__dirname, '../components/PegawaiColumnPicker.vue'), 'utf-8')).toContain(':collision-padding="16"')
+    const el = document.body.querySelector<HTMLElement>('[data-testid="column-picker"]')
+    expect(el?.className).toContain('max-h-[var(--radix-popover-content-available-height)]')
+    expect(el?.className).toContain('w-[min(42rem,calc(100vw-2rem))]')
+  })
+
   it('D2: toolbar satu kolom di < sm (kontrol selebar kartu), satu baris di ≥ sm', async () => {
     const { wrapper } = await mountList()
     const toolbar = wrapper.get('[data-testid="pegawai-list-page"] input[type="search"]').element.closest('.flex-col.sm\\:flex-row')
