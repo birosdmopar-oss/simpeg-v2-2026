@@ -280,6 +280,47 @@ describe('ConfirmDialog tone (aditif)', () => {
     await flushPromises()
     expect(document.querySelector('[data-ui="confirm-icon"] [data-ui="spinner"]')).not.toBeNull()
   })
+
+  it('CR-197 keepOpen: klik konfirmasi hanya emit confirm (dialog tidak menutup sendiri); Esc diabaikan selama loading', async () => {
+    const w = pasang({ keepOpen: true, confirmLabel: 'Nonaktifkan' })
+    await flushPromises()
+    const aksi = document.querySelector<HTMLButtonElement>('[role="alertdialog"] [data-ui="confirm-action"]')!
+    aksi.click()
+    await flushPromises()
+    expect(w.emitted('confirm')).toHaveLength(1)
+    expect(w.emitted('update:open')).toBeUndefined()
+
+    aksi.focus()
+    await w.setProps({ loading: true })
+    document.querySelector('[role="alertdialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(w.emitted('update:open')).toBeUndefined()
+    expect(document.querySelector('[role="alertdialog"]')).not.toBeNull()
+    expect(aksi.textContent?.trim()).toBe('Memproses...')
+    // R1 P1: aria-disabled (bukan disabled) → fokus tetap di tombol di dalam dialog; klik selama memproses diabaikan.
+    expect(aksi.disabled).toBe(false)
+    expect(aksi.getAttribute('aria-disabled')).toBe('true')
+    expect(document.activeElement).toBe(aksi)
+    expect(document.querySelector('[role="alertdialog"]')!.contains(document.activeElement)).toBe(true)
+    aksi.click()
+    await flushPromises()
+    expect(w.emitted('confirm')).toHaveLength(1)
+
+    await w.setProps({ loading: false })
+    document.querySelector('[role="alertdialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(w.emitted('update:open')?.at(-1)).toEqual([false])
+  })
+
+  it('tanpa keepOpen: tombol konfirmasi tetap AlertDialogAction (perilaku lama, menutup lewat update:open)', async () => {
+    const w = pasang({ confirmLabel: 'Hapus' })
+    await flushPromises()
+    expect(document.querySelector('[role="alertdialog"] [data-ui="confirm-action"]')).toBeNull()
+    ;([...document.querySelectorAll('[role="alertdialog"] button')].at(-1) as HTMLButtonElement).click()
+    await flushPromises()
+    expect(w.emitted('confirm')).toHaveLength(1)
+    expect(w.emitted('update:open')?.at(-1)).toEqual([false])
+  })
 })
 
 describe('UiButton varian baru & keputusan CR-195', () => {

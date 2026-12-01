@@ -7,6 +7,11 @@
  * - Sukses: backend mencabut SELURUH refresh token dan menghapus cookie sesi → store mengosongkan sesi lokal lalu
  *   halaman diarahkan ke login dengan pesan sukses. TIDAK memanggil /auth/logout (lihat auth.store changePassword).
  * - 422: pesan backend dipetakan ke field (password lama salah, kebijakan, konfirmasi).
+ *
+ * CR-197 (V5): tetap halaman (bukan modal) di dalam kartu kaca; field V5 (`appearance="v5"`, pola halaman auth
+ * CR-190), galat non-field sebagai Alert V5 inline, tombol V5 dengan spinner saat menyimpan. Istilah "Password",
+ * field, validasi, dan alur tetap main. Belum ada frame Figma halaman (Figma memakai modal), jadi mengikuti pola
+ * kartu auth V5.
  */
 import { toTypedSchema } from '@vee-validate/zod'
 import { useForm } from 'vee-validate'
@@ -14,6 +19,7 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { isApiError } from '@/lib/axios'
+import { UiButton, UiCard, UiNotice } from '@/shared/ui'
 
 import PasswordField from '../components/PasswordField.vue'
 import PasswordRulesChecklist from '../components/PasswordRulesChecklist.vue'
@@ -81,12 +87,15 @@ const onSubmit = handleSubmit(async (values) => {
 </script>
 
 <template>
-  <section class="mx-auto max-w-lg space-y-4">
-    <div>
-      <h1 class="text-xl font-semibold text-slate-800">Ganti Password</h1>
+  <section class="mx-auto w-full max-w-lg" data-testid="change-password-page">
+    <UiCard glass>
+      <template #header>
+        <h1 class="text-[22px] font-semibold leading-[30px] tracking-[-0.3px] text-v5-text">Ganti Password</h1>
+      </template>
+
       <div
         v-if="auth.mustChangePassword"
-        class="mt-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800"
+        class="mb-4 rounded-v5-md bg-warning-soft px-3 py-2 text-[13px] leading-5 text-warning-strong"
         role="status"
         data-testid="change-password-required"
       >
@@ -96,79 +105,67 @@ const onSubmit = handleSubmit(async (values) => {
         Backend hanya mencabut refresh token; access token yang sudah terbit di perangkat lain tetap sah sampai
         kedaluwarsa (jwt.accessTtl, default 3600 detik). Jangan menjanjikan sesi lain langsung terputus.
       -->
-      <p class="mt-1 text-sm text-v5-text-secondary" data-testid="change-password-note">
+      <p class="mb-4 text-[13px] leading-5 text-v5-text-secondary" data-testid="change-password-note">
         Setelah password diganti, Anda perlu masuk kembali. Sesi login Anda di perangkat lain tidak bisa diperpanjang
         lagi dan berakhir paling lambat 60 menit kemudian.
       </p>
-    </div>
 
-    <form
-      class="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
-      novalidate
-      data-testid="change-password-form"
-      @submit="onSubmit"
-    >
-      <div
-        v-if="banner"
-        class="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700"
-        role="alert"
-        data-testid="change-password-error"
-      >
-        {{ banner }}
-      </div>
+      <form class="flex flex-col gap-4" novalidate data-testid="change-password-form" @submit="onSubmit">
+        <UiNotice v-if="banner" appearance="v5" tone="danger" data-testid="change-password-error">
+          {{ banner }}
+        </UiNotice>
 
-      <!-- Untuk password manager: mengaitkan password baru dengan akun ini. -->
-      <input
-        type="text"
-        name="username"
-        autocomplete="username"
-        :value="username"
-        readonly
-        tabindex="-1"
-        aria-hidden="true"
-        class="sr-only"
-      />
+        <!-- Untuk password manager: mengaitkan password baru dengan akun ini. -->
+        <input
+          type="text"
+          name="username"
+          autocomplete="username"
+          :value="username"
+          readonly
+          tabindex="-1"
+          aria-hidden="true"
+          class="sr-only"
+        />
 
-      <PasswordField
-        v-model="oldPassword"
-        name="old_password"
-        label="Password lama"
-        autocomplete="current-password"
-        placeholder="Masukkan password saat ini"
-        required
-        :error="errors.old_password"
-      />
+        <PasswordField
+          v-model="oldPassword"
+          name="old_password"
+          label="Password lama"
+          autocomplete="current-password"
+          placeholder="Masukkan password saat ini"
+          required
+          appearance="v5"
+          :error="errors.old_password"
+        />
 
-      <PasswordField
-        v-model="newPassword"
-        name="new_password"
-        label="Password baru"
-        autocomplete="new-password"
-        placeholder="Masukkan password baru"
-        required
-        :error="errors.new_password"
-      />
+        <PasswordField
+          v-model="newPassword"
+          name="new_password"
+          label="Password baru"
+          autocomplete="new-password"
+          placeholder="Masukkan password baru"
+          required
+          appearance="v5"
+          :error="errors.new_password"
+        />
 
-      <PasswordField
-        v-model="confirmation"
-        name="new_password_confirmation"
-        label="Konfirmasi password baru"
-        autocomplete="new-password"
-        placeholder="Ulangi password baru"
-        required
-        :error="errors.new_password_confirmation"
-      />
+        <PasswordField
+          v-model="confirmation"
+          name="new_password_confirmation"
+          label="Konfirmasi password baru"
+          autocomplete="new-password"
+          placeholder="Ulangi password baru"
+          required
+          appearance="v5"
+          :error="errors.new_password_confirmation"
+        />
 
-      <PasswordRulesChecklist :password="newPassword ?? ''" :extra="formRules" />
+        <PasswordRulesChecklist :password="newPassword ?? ''" :extra="formRules" appearance="v5" />
 
-      <button
-        type="submit"
-        class="flex w-full items-center justify-center rounded-md bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
-        :disabled="submitting"
-        data-testid="change-password-submit"
-      >
-        {{ submitting ? 'Menyimpan...' : 'Simpan Password Baru' }}
-      </button>
-    </form>
+        <UiButton type="submit" appearance="v5" block :disabled="submitting" :loading="submitting" data-testid="change-password-submit">
+          {{ submitting ? 'Menyimpan...' : 'Simpan Password Baru' }}
+        </UiButton>
+      </form>
+    </UiCard>
   </section>
 </template>
