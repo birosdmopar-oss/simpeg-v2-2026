@@ -270,16 +270,43 @@ Urutan sesudah impor tier (operator; tanpa alamat atau kredensial di repo):
 2. Bila perlu: `php spark akun:bootstrap-admin --username=<u> --nama=<n> --konfirmasi=<db>` di terminal interaktif.
    Password acak tampil sekali, tidak masuk log/berkas/audit; akun wajib ganti password saat login pertama. Admin
    legacy hasil impor tetap bisa login dengan password lamanya (lalu wajib ganti, K-M2).
-3. `php spark lampiran:manifest --keluaran=<KERJA>/manifest.json --konfirmasi=<db>` — path unik dari kolom berkas
+3. `php spark impor:lampiran-cuti --konfirmasi=<db> --dry-run`, lalu tanpa `--dry-run` (CR-180b, DBV-036) — surat cuti
+   legacy dipetakan ke `document_attachment`: kode 45 bila `file_sc_signed_bef` + `file_surat_cuti` terisi
+   (`SuratCutiService::tteLegacy`), kode 44 bila hanya `file_surat_cuti`, `file_bukti` → kode 43. Path disimpan apa
+   adanya dan divalidasi dengan normalisasi yang sama dengan manifest (`PathLegacy` + dua regex ADR-038). Fail-closed:
+   path tidak sah / di luar pola / > 200 karakter (A5), NIP di path ≠ baris (A6), ekstensi (A7), satu path untuk >1 cuti
+   (A8), lampiran kode sama sudah ada dengan isi berbeda (A10), NIP tidak ada di `pegawai` (A11) atau beda byte (A12), atau
+   `file_sc_signed_bef` tanpa `file_surat_cuti` (A4) → keluar 1 dengan jumlah per kategori, **0 baris ditulis**. Satu
+   transaksi (gagal di tengah → rollback, 0 baris); jalan paralel ditolak kunci `GET_LOCK`; jalan ulang melewati baris yang sudah ada (A9). Keluaran per status: `sumber = kode45 + kode44 +
+   tanpa_surat(A1) + galat`, plus pemeriksaan silang kode 45 (tanpa `_signed.pdf`, tanpa `esign_hist` status 1) yang
+   hanya dilaporkan. `created_at` = `riwayat_cuti.updated_at` yang sudah UTC hasil impor (R1a), tanpa konversi ulang.
+   Tanpa token `surat_cuti_token` (Q7). Tanpa NIP/path/nama berkas di layar.
+4. `php spark lampiran:manifest --keluaran=<KERJA>/manifest.json --konfirmasi=<db>` — path unik dari kolom berkas
    (`ManifestLampiran::KOLOM`, termasuk `disiplin_ticket_msg.attachments` lampiran tiket lama sejak MAKE-097 T-8) sesudah impor (sudah `stripslashes`), dinormalisasi seperti `fixArsipPath`
    (`PathLegacy`); path tidak sah hanya dihitung. Manifest berisi nama berkas nyata: folder kerja di luar repo dan di
    luar folder sinkron cloud.
-4. `php spark lampiran:tarik --manifest=<KERJA>/manifest.json [--sumber=arsip|aplikasi]` dengan alamat dasar diisi
+   Rujukan `document_attachment` kode 43/44/45 diberi label `document_attachment.path#<kode>` (DBV-036 Q12).
+5. **Salin massal = rsync oleh tim server** (DBV-036 Q9, memperbarui K-M4): seluruh subtree `arsip/` dan
+   `assets/upload/` (Q10), tanpa `--delete`, tanpa mengikuti symlink, struktur relatif sama, bertahap S0–S3 (runbook
+   `docs/migrasi/MAKE-069-rencana.md` §4a). `lampiran:tarik` cukup untuk sisa/delta kecil:
+   `php spark lampiran:tarik --manifest=<KERJA>/manifest.json [--sumber=arsip|aplikasi]` dengan alamat dasar diisi
    operator lewat `--dasar-arsip`/`--dasar-aplikasi` atau env `LAMPIRAN_DASAR_ARSIP`/`LAMPIRAN_DASAR_APLIKASI` (K-M4
    opsi 1). Berurutan dengan `--jeda-ms` (bawaan 200), TLS verify, redirect tidak diikuti, retry terbatas 5xx/timeout,
    404 dicatat. Respons halaman login dihitung `butuh_login`; alat berhenti di `--ambang-login`. Bisa diulang untuk
    delta saat freeze (checksum sama → dilewati). Agen/coder TIDAK menjalankan langkah ini ke server mana pun.
-5. `php spark lampiran:periksa --manifest=<KERJA>/manifest.json` — jumlah ada/hilang/beda checksum per kolom.
+6. `php spark lampiran:periksa --manifest=<KERJA>/manifest.json --ambang-hilang=45:0.5 [--sha256-sumber=<KERJA>/sha256-sumber.txt]`
+   — jumlah ada/hilang/beda checksum dan `persen_hilang` = (hilang + beda_checksum) / (ada + hilang + beda_checksum) per
+   kolom (lampiran cuti per kode). `--sha256-sumber` = daftar format `sha256sum` (path relatif dari akar yang berisi
+   `arsip/` dan `assets/upload/`) dari tim server di sumber, untuk path yang belum punya sha256 di manifest (salinan
+   rsync); jumlah path yang tercakup dicetak, 0 = peringatan (akar daftar salah). **Kode keluar:** 0 = semua ada dan
+   cocok; 1 = ada yang hilang/beda tetapi di bawah ambang (bukan keputusan berhenti); **2 = ambang DBV-036 Q12
+   terlewati** (`document_attachment.path#45` > 0,5 %, dibandingkan tepat tanpa pembulatan) **atau label
+   `document_attachment.path#45` tidak ada di manifest** (ambang tidak dapat dibuktikan, mis. `impor:lampiran-cuti`
+   belum dijalankan) → **cutover berhenti**;
+   7 = opsi salah. Sampel §5 DBV-036 yang gagal juga menghentikan cutover.
+7. **URL QR surat cuti lama** (DBV-036 Q11, QA-31): host arsip lama diarahkan dengan **redirect 301** ke
+   `<ALAMAT_V2>/berkas/arsip/…` (dua regex ADR-038 yang sama); server arsip lama tetap hidup **baca-saja** sebagai
+   rollback. Uji positif/negatif sesudah pengalihan: DBV-036 §6 (hasil dicatat di `README-deploy.md` §1l tanpa host).
 
 Storage v2 (`LocalStorageAdapter`) membaca path legacy apa adanya (K-M3 opsi A); tulis berkas baru tetap memakai aturan
 segmen ketat.
@@ -303,6 +330,7 @@ segmen ketat.
 - `tests/Impor/ImporLegacyTier14FormTest.php`, `tests/unit/Impor/AturanFormDigitalTest.php` (MAKE-089 M2): konversi skema/jawaban, turunan filled, anak ikut induk.
 - `tests/Impor/BerkasKontenTest.php` (MAKE-089 M3): salin idempoten, kunci = tier 14, isi beda tidak ditimpa, traversal ditolak, sumber tidak berubah.
 - `tests/Impor/ImporLegacyMasterHaloTest.php` (T12b MAKE-097): `id_user` apa adanya, yatim dibuang per tabel, N1/N2/N4, Q9/Q10, Q2.
+- `tests/database/Lampiran/PemetaLampiranCutiTest.php` (CR-180b, DBV-036): kode 45/44/43, A1 per status, A4–A8/A10/A11 fail-closed tanpa data pribadi, idempoten, `--dry-run`, label manifest per kode, `--konfirmasi`, A12; `PemetaLampiranCutiTransaksiTest` (`db-isolasi-penuh`): rollback saat gagal di tengah penulisan, kunci jalan paralel; `tests/Layanan/Esign/LampiranCutiLegacyJalurBacaTest.php`: `tte()`/`pdfTte()`/`adaTte`/pagar TTE/URL Arsip atas berkas legacy; `tests/unit/Lampiran/PemeriksaLampiranSha256Test.php`: `--sha256-sumber`, cakupan, persen hilang, `--ambang-hilang` dan kode keluar.
 - `tests/Impor/ImporLegacyTiketLamaTest.php` (F-02): kelas sortir, eskalasi wajib diputus, manifest seimbang, `inbox` v2 = 0, command `impor:sortir-inbox`.
 - `tests/Impor/ImporLegacyTier1Test.php`, `ImporLegacyTier23Test.php`, `ImporLegacyTier456Test.php`,
   `ImporLegacySiasnTest.php` (B3: kunci ganda SKP, tier SIASN, skema `--sumber-siasn` huruf besar),

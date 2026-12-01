@@ -52,6 +52,12 @@ final class ManifestLampiran
     ];
 
     /**
+     * Kode `jenis_rwy` lampiran cuti (43 lampiran pengajuan, 44 surat belum TTE, 45 surat ber-TTE) yang rujukannya diberi
+     * label tersendiri `document_attachment.path#<kode>` (DBV-036 Q12).
+     */
+    public const KODE_CUTI = [43, 44, 45];
+
+    /**
      * @return array{versi: int, tujuan: string, berkas: array<string, array{sumber: string, rujukan: array<string, int>, sha256: string|null, hasil: string|null}>, tidak_sah: array<string, int>}
      */
     public static function bangun(BaseConnection $db): array
@@ -68,14 +74,18 @@ final class ManifestLampiran
                 }
 
                 $label = "{$tabel}.{$k}";
+                // CR-180b / DBV-036 Q12: lampiran cuti (kode 43/44/45) diberi label per kode agar `lampiran:periksa`
+                // melaporkan berkas hilang per kode (ambang kode 45).
+                $kode = $tabel === 'document_attachment' ? 'CASE WHEN `id_riwayat` IN (' . implode(', ', self::KODE_CUTI) . ') THEN `id_riwayat` ELSE 0 END' : '0';
                 // BINARY: path yang beda huruf besar/kecil, aksen, atau spasi akhir adalah berkas berbeda (review P-1).
-                $hasil = $db->query("SELECT MIN(`{$k}`) AS p, COUNT(*) AS n FROM `{$nama}` WHERE `{$k}` IS NOT NULL AND TRIM(`{$k}`) <> '' GROUP BY BINARY `{$k}`");
+                $hasil = $db->query("SELECT MIN(`{$k}`) AS p, COUNT(*) AS n, {$kode} AS kode FROM `{$nama}` WHERE `{$k}` IS NOT NULL AND TRIM(`{$k}`) <> '' GROUP BY BINARY `{$k}`, kode");
 
                 if (! $hasil instanceof ResultInterface) {
                     throw new RuntimeException("Galat DB saat membaca {$label}.");
                 }
 
                 foreach ($hasil->getResultArray() as $r) {
+                    $label  = (int) $r['kode'] === 0 ? "{$tabel}.{$k}" : "{$tabel}.{$k}#" . (int) $r['kode'];
                     $normal = PathLegacy::normalisasi((string) $r['p']);
 
                     if ($normal === null) {
