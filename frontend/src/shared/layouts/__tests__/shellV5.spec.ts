@@ -93,6 +93,35 @@ describe('Shell V5 — breadcrumb bawaan (K12)', () => {
     expect(logo.classes().some((c) => c.startsWith('ring'))).toBe(false)
     expect(wrapper.get('[data-testid="app-topbar"]').classes()).toEqual(expect.arrayContaining(['glass-regular', 'rounded-full']))
   })
+
+  it('CR-203: tombol ciut di DALAM header panel (rata kanan, sejajar logo), bukan mengambang di luar; saat ciut di bawah logo', async () => {
+    const { wrapper } = await pasangShell('/')
+    const panel = wrapper.get('[data-testid="sidebar-panel"]')
+    const header = panel.get('[data-testid="sidebar-header"]')
+    const tombol = wrapper.get('[data-testid="sidebar-collapse"]')
+    expect(header.element.contains(tombol.element)).toBe(true)
+    expect(tombol.element.parentElement).toBe(header.element)
+    // Rata kanan: logo di awal baris, tombol elemen terakhir dari header yang justify-between.
+    expect(header.classes()).toContain('justify-between')
+    expect(header.element.lastElementChild).toBe(tombol.element)
+    const kelas = tombol.classes()
+    expect(kelas.some((c) => c === 'absolute' || c.startsWith('-right-') || c.startsWith('-translate'))).toBe(false)
+    expect(kelas.some((c) => c === 'border' || c.startsWith('border-') || c.startsWith('shadow'))).toBe(false)
+    expect(kelas).toEqual(expect.arrayContaining(['h-8', 'w-8', 'rounded-full', 'hidden', 'lg:inline-flex', 'focus-visible:ring-v5-blue']))
+    expect(tombol.attributes('aria-label')).toBe('Ciutkan menu')
+    expect(tombol.attributes('aria-expanded')).toBe('true')
+
+    await tombol.trigger('click')
+    const tombolCiut = wrapper.get('[data-testid="sidebar-collapse"]')
+    expect(tombolCiut.attributes('aria-label')).toBe('Perluas menu')
+    expect(tombolCiut.attributes('aria-expanded')).toBe('false')
+    // Ciut (tanpa frame Figma): header bertumpuk — logo di atas, tombol » di bawahnya, tetap di dalam panel.
+    const headerCiut = wrapper.get('[data-testid="sidebar-header"]')
+    expect(headerCiut.classes()).toEqual(expect.arrayContaining(['flex-col', 'justify-center']))
+    expect(headerCiut.element.contains(tombolCiut.element)).toBe(true)
+    expect(headerCiut.element.firstElementChild?.contains(wrapper.get('[data-testid="sidebar-logo"]').element)).toBe(true)
+    await tombolCiut.trigger('click')
+  })
 })
 
 describe('403 di dalam shell (K9)', () => {

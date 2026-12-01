@@ -7,6 +7,14 @@
  * `confirmation` (navy) | `destructive` (merah, mis. Hapus) | `warning` (amber, mis. Nonaktifkan) | `loading`.
  * Tanpa `tone`, nada dipetakan dari `danger` lama (true → destructive, false → confirmation) sehingga ±40 pemakai tidak
  * berubah perilakunya. `loading` tetap menonaktifkan kedua tombol dan menampilkan "Memproses..." (+ spinner).
+ *
+ * CR-197 (aditif) `keepOpen`: tombol konfirmasi radix `AlertDialogAction` selalu menutup dialog saat diklik
+ * (`@click.prevent` tidak menahannya), sehingga state Memproses tidak pernah terlihat. Dengan `keepOpen` tombol
+ * konfirmasi menjadi tombol biasa: dialog tetap terbuka (Batal/Esc nonaktif selama `loading`) sampai pemanggil menutupnya
+ * lewat `update:open`. Pemanggil yang memakai `keepOpen` WAJIB menutup dialog sendiri pada sukses maupun gagal.
+ * Selama `loading` tombol konfirmasi memakai `aria-disabled` (bukan `disabled`) supaya fokus keyboard tidak lepas ke
+ * body (R1 P1); pemanggil mengembalikan fokus ke pemicu setelah dialog ditutup.
+ * Tanpa prop ini perilaku lama tidak berubah.
  */
 import { CircleAlert, CircleHelp, TriangleAlert, Trash2 } from 'lucide-vue-next'
 import {
@@ -35,11 +43,24 @@ const props = withDefaults(
     danger?: boolean
     loading?: boolean
     tone?: ConfirmTone
+    keepOpen?: boolean
   }>(),
-  { description: '', confirmLabel: 'Ya, lanjutkan', cancelLabel: 'Batal', danger: false, loading: false, tone: undefined },
+  { description: '', confirmLabel: 'Ya, lanjutkan', cancelLabel: 'Batal', danger: false, loading: false, tone: undefined, keepOpen: false },
 )
 
 const emit = defineEmits<{ 'update:open': [value: boolean]; confirm: [] }>()
+
+/** `keepOpen`: klik/Enter diabaikan selama memproses (tombol ber-aria-disabled, tetap bisa difokus). */
+function onKonfirmasi(): void {
+  if (props.loading) return
+  emit('confirm')
+}
+
+/** Selama memproses dengan `keepOpen`, Esc / klik luar tidak menutup dialog (aksi masih berjalan). */
+function onOpenChange(value: boolean): void {
+  if (!value && props.keepOpen && props.loading) return
+  emit('update:open', value)
+}
 
 const nada = computed<ConfirmTone>(() => props.tone ?? (props.danger ? 'destructive' : 'confirmation'))
 
@@ -79,7 +100,7 @@ const TOMBOL =
 </script>
 
 <template>
-  <AlertDialogRoot :open="open" @update:open="emit('update:open', $event)">
+  <AlertDialogRoot :open="open" @update:open="onOpenChange">
     <AlertDialogPortal>
       <AlertDialogOverlay class="fixed inset-0 z-40 bg-slate-900/20 backdrop-blur-[6px]" />
       <AlertDialogContent
@@ -99,6 +120,7 @@ const TOMBOL =
             {{ cancelLabel }}
           </AlertDialogCancel>
           <AlertDialogAction
+            v-if="!keepOpen"
             :class="[TOMBOL, gaya.tombol]"
             :disabled="loading"
             :aria-busy="loading || undefined"
@@ -107,6 +129,19 @@ const TOMBOL =
             <UiSpinner v-if="loading" size="sm" tone="current" decorative />
             {{ loading ? 'Memproses...' : confirmLabel }}
           </AlertDialogAction>
+          <!-- R1 P1: aria-disabled (bukan disabled) selama memproses supaya fokus tetap di tombol ini, di dalam dialog. -->
+          <button
+            v-else
+            type="button"
+            :class="[TOMBOL, gaya.tombol, loading ? 'cursor-not-allowed opacity-60' : '']"
+            :aria-disabled="loading || undefined"
+            :aria-busy="loading || undefined"
+            data-ui="confirm-action"
+            @click="onKonfirmasi"
+          >
+            <UiSpinner v-if="loading" size="sm" tone="current" decorative />
+            {{ loading ? 'Memproses...' : confirmLabel }}
+          </button>
         </div>
       </AlertDialogContent>
     </AlertDialogPortal>

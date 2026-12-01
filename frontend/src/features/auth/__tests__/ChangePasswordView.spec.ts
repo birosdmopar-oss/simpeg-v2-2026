@@ -163,6 +163,32 @@ describe('ChangePasswordView', () => {
     await wrapper.get('[data-testid="toggle-new_password"]').trigger('click')
     expect(wrapper.get('input[name="new_password"]').attributes('type')).toBe('text')
   })
+
+  it('CR-197 (V5): tetap halaman di kartu kaca berjudul h1 "Ganti Password"; tombol V5 berspinner saat menyimpan; galat = Alert V5', async () => {
+    let selesai: (v?: unknown) => void = () => {}
+    vi.mocked(authService.changePassword).mockReturnValue(new Promise((r) => (selesai = r)) as never)
+    const wrapper = await mountView()
+    const kartu = wrapper.get('[data-glass]')
+    expect(kartu.get('h1').text()).toBe('Ganti Password')
+    expect(kartu.find('form[data-testid="change-password-form"]').exists()).toBe(true)
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+
+    await fill(wrapper, { old_password: 'Rahasia2026', new_password: 'RahasiaBaru2026', new_password_confirmation: 'RahasiaBaru2026' })
+    await submit(wrapper)
+    await vi.waitFor(() => expect(wrapper.get('[data-testid="change-password-submit"]').text()).toBe('Menyimpan...'))
+    const tombol = wrapper.get('[data-testid="change-password-submit"]')
+    expect(tombol.attributes('disabled')).toBeDefined()
+    expect(tombol.find('svg').exists()).toBe(true)
+    selesai()
+    await flushPromises()
+
+    vi.mocked(authService.changePassword).mockRejectedValue(apiError(500, 'Terjadi kesalahan server.'))
+    const w2 = await mountView()
+    await fill(w2, { old_password: 'Rahasia2026', new_password: 'RahasiaBaru2026', new_password_confirmation: 'RahasiaBaru2026' })
+    await submit(w2)
+    await vi.waitFor(() => expect(w2.get('[data-testid="change-password-error"]').attributes('role')).toBe('alert'))
+    expect(w2.get('[data-testid="change-password-error"]').text()).toContain('Terjadi kesalahan server.')
+  })
 })
 
 describe('ChangePasswordView — wajib ganti password (MAKE-020)', () => {

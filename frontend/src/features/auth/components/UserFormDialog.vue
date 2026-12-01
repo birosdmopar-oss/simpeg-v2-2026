@@ -8,17 +8,21 @@
  *
  * Admin Satker (legacy L_user): pilihan role hanya Pegawai/PTT/PPPK (ditambah role akun yang sedang diedit agar tetap
  * tampil), dan role akunnya sendiri tidak bisa diubah. Backend UserService tetap penentu akhir (403).
+ *
+ * CR-197 (V5): kerangka UiFormDialog (640, judul + ×, footer Batal abu + Simpan navy) dengan field `layout="inline"`
+ * (label kiri 180 px, bertumpuk < 640 px). Judul edit "Ubah Akun" (K7); field, placeholder, aturan wajib, dan teks
+ * tetap main. Galat simpan tetap inline di form (pesan backend apa adanya; 422 dipetakan ke field). Opsi status
+ * "Tidak Aktif" (K11).
  */
 import { toTypedSchema } from '@vee-validate/zod'
-import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
 import { type TypedSchema, useForm } from 'vee-validate'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import FormField from '@/shared/components/FormField.vue'
-import { FORM_ACTIONS_CLASS, FORM_ALERT_CLASS, FORM_GRID_CLASS } from '@/shared/components/formLayout'
+import { FORM_INLINE_ALERT_CLASS, FORM_INLINE_CLASS } from '@/shared/components/formLayout'
 import UiButton from '@/shared/ui/UiButton.vue'
+import UiFormDialog from '@/shared/ui/UiFormDialog.vue'
 
 import { PASSWORD_POLICY_HINT } from '../schemas/password.schema'
 import { makeUserUpdateSchema, userCreateSchema } from '../schemas/user.schema'
@@ -34,6 +38,8 @@ const isEdit = computed(() => props.user !== null)
 /** NIP akun yang sedang diedit (null = akun tanpa NIP / form tambah). */
 const existingNip = computed(() => props.user?.nip ?? null)
 const submitting = ref(false)
+/** id <form> — tombol Simpan berada di footer dialog (di luar <form>) dan mengirim lewat atribut `form`. */
+const formId = `user-form-${useId()}`
 const formError = ref('')
 
 const roleOptions = computed(() =>
@@ -182,120 +188,113 @@ const onSubmit = handleSubmit(async (values) => {
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="emit('update:open', $event)">
-    <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
-        class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
-      >
-        <div class="mb-4 flex items-start justify-between">
-          <div>
-            <DialogTitle class="text-h5 font-semibold text-slate-900">{{ isEdit ? 'Edit Akun' : 'Tambah Akun' }}</DialogTitle>
-            <DialogDescription class="text-sm text-slate-500">
-              {{ isEdit ? (user?.nip ? `NIP ${user.nip}` : 'Akun tanpa NIP') : 'Username default sama dengan NIP.' }}
-            </DialogDescription>
-          </div>
-          <DialogClose class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Tutup">
-            <X class="h-5 w-5" />
-          </DialogClose>
-        </div>
+  <UiFormDialog
+    :open="open"
+    :title="isEdit ? 'Ubah Akun' : 'Tambah Akun'"
+    :description="isEdit ? (user?.nip ? `NIP ${user.nip}` : 'Akun tanpa NIP') : 'Username default sama dengan NIP.'"
+    testid="user-form-dialog"
+    @update:open="emit('update:open', $event)"
+  >
+    <form :id="formId" :class="FORM_INLINE_CLASS" novalidate data-testid="user-form" @submit="onSubmit">
+      <p v-if="formError" :class="FORM_INLINE_ALERT_CLASS" role="alert">
+        {{ formError }}
+      </p>
 
-        <form :class="FORM_GRID_CLASS" novalidate data-testid="user-form" @submit="onSubmit">
-          <p v-if="formError" :class="FORM_ALERT_CLASS" role="alert">
-            {{ formError }}
-          </p>
+      <FormField
+        v-model="user_level"
+        name="user_level"
+        label="Role"
+        type="select"
+        layout="inline"
+        required
+        :disabled="roleLocked"
+        :hint="roleLocked ? 'Role akun sendiri tidak dapat diubah.' : ''"
+        :options="roleOptions"
+        :error="errors.user_level"
+      />
 
-          <FormField
-            v-model="user_level"
-            name="user_level"
-            label="Role"
-            type="select"
-            required
-            :disabled="roleLocked"
-            :hint="roleLocked ? 'Role akun sendiri tidak dapat diubah.' : ''"
-            :options="roleOptions"
-            :error="errors.user_level"
-          />
+      <FormField
+        v-if="isEdit && existingNip !== null"
+        :model-value="existingNip"
+        name="nip_readonly"
+        label="NIP"
+        layout="inline"
+        disabled
+        hint="NIP tidak dapat diubah di sini (fitur ganti NIP)."
+      />
+      <FormField
+        v-else
+        v-model="nip"
+        name="nip"
+        :label="isEdit ? 'Tautkan NIP' : 'NIP'"
+        layout="inline"
+        placeholder="mis. 18 digit NIP"
+        inputmode="numeric"
+        :required="nipRequired"
+        :hint="isEdit ? `Isi untuk menautkan akun ke pegawai; NIP tidak bisa diubah setelah terisi. ${nipHint}` : nipHint"
+        :error="errors.nip"
+      />
+      <FormField
+        v-model="name"
+        name="name"
+        label="Nama"
+        layout="inline"
+        :required="withoutNip"
+        :hint="withoutNip ? 'Wajib untuk akun tanpa NIP.' : ''"
+        :error="errors.name"
+      />
+      <FormField v-model="email" name="email" label="Email" layout="inline" placeholder="opsional" autocomplete="email" :error="errors.email" />
+      <FormField
+        v-model="username"
+        name="username"
+        label="Username"
+        layout="inline"
+        :placeholder="isEdit ? '' : 'Kosongkan = NIP'"
+        :required="withoutNip"
+        :hint="!isEdit && withoutNip ? 'Wajib untuk akun tanpa NIP.' : ''"
+        :error="errors.username"
+      />
+      <FormField
+        v-model="password"
+        name="password"
+        label="Password"
+        type="password"
+        layout="inline"
+        autocomplete="new-password"
+        :required="!isEdit"
+        :hint="isEdit ? `Kosongkan jika tidak diganti. ${PASSWORD_POLICY_HINT} Mengganti password mencabut seluruh sesi akun.` : PASSWORD_POLICY_HINT"
+        :error="errors.password"
+      />
+      <FormField v-model="id_unit" name="id_unit" label="Unit" layout="inline" placeholder="mis. U01" :error="errors.id_unit" />
+      <FormField
+        v-model="id_satker"
+        name="id_satker"
+        label="Satker"
+        layout="inline"
+        placeholder="mis. S01"
+        :disabled="auth.role === Role.ADMIN_SATKER"
+        :hint="auth.role === Role.ADMIN_SATKER ? 'Admin Satker hanya dapat mengelola satkernya sendiri.' : ''"
+        :error="errors.id_satker"
+      />
+      <FormField
+        v-model="status"
+        name="status"
+        label="Status"
+        type="select"
+        layout="inline"
+        :options="[
+          { value: '1', label: 'Aktif' },
+          { value: '0', label: 'Tidak Aktif' },
+        ]"
+        :error="errors.status"
+      />
+    </form>
 
-          <FormField
-            v-if="isEdit && existingNip !== null"
-            :model-value="existingNip"
-            name="nip_readonly"
-            label="NIP"
-            disabled
-            hint="NIP tidak dapat diubah di sini (fitur ganti NIP)."
-          />
-          <FormField
-            v-else
-            v-model="nip"
-            name="nip"
-            :label="isEdit ? 'Tautkan NIP' : 'NIP'"
-            placeholder="mis. 18 digit NIP"
-            inputmode="numeric"
-            :required="nipRequired"
-            :hint="isEdit ? `Isi untuk menautkan akun ke pegawai; NIP tidak bisa diubah setelah terisi. ${nipHint}` : nipHint"
-            :error="errors.nip"
-          />
-          <FormField
-            v-model="name"
-            name="name"
-            label="Nama"
-            :required="withoutNip"
-            :hint="withoutNip ? 'Wajib untuk akun tanpa NIP.' : ''"
-            :error="errors.name"
-          />
-          <FormField v-model="email" name="email" label="Email" placeholder="opsional" autocomplete="email" :error="errors.email" />
-          <FormField
-            v-model="username"
-            name="username"
-            label="Username"
-            :placeholder="isEdit ? '' : 'Kosongkan = NIP'"
-            :required="withoutNip"
-            :hint="!isEdit && withoutNip ? 'Wajib untuk akun tanpa NIP.' : ''"
-            :error="errors.username"
-          />
-          <FormField
-            v-model="password"
-            name="password"
-            label="Password"
-            type="password"
-            autocomplete="new-password"
-            :required="!isEdit"
-            :hint="isEdit ? `Kosongkan jika tidak diganti. ${PASSWORD_POLICY_HINT} Mengganti password mencabut seluruh sesi akun.` : PASSWORD_POLICY_HINT"
-            :error="errors.password"
-          />
-          <FormField v-model="id_unit" name="id_unit" label="Unit" placeholder="mis. U01" :error="errors.id_unit" />
-          <FormField
-            v-model="id_satker"
-            name="id_satker"
-            label="Satker"
-            placeholder="mis. S01"
-            :disabled="auth.role === Role.ADMIN_SATKER"
-            :hint="auth.role === Role.ADMIN_SATKER ? 'Admin Satker hanya dapat mengelola satkernya sendiri.' : ''"
-            :error="errors.id_satker"
-          />
-          <FormField
-            v-model="status"
-            name="status"
-            label="Status"
-            type="select"
-            :options="[
-              { value: '1', label: 'Aktif' },
-              { value: '0', label: 'Nonaktif' },
-            ]"
-            :error="errors.status"
-          />
-
-          <div :class="FORM_ACTIONS_CLASS">
-            <DialogClose as-child>
-              <UiButton variant="secondary" appearance="soft">Batal</UiButton>
-            </DialogClose>
-            <UiButton type="submit" :disabled="submitting">
-              {{ submitting ? 'Menyimpan...' : 'Simpan' }}
-            </UiButton>
-          </div>
-        </form>
-      </DialogContent>
-    </DialogPortal>
-  </DialogRoot>
+    <template #footer>
+      <UiButton variant="secondary" data-testid="user-form-cancel" @click="emit('update:open', false)">Batal</UiButton>
+      <UiButton type="submit" :form="formId" :loading="submitting" :disabled="submitting" data-testid="user-form-submit">
+        {{ submitting ? 'Menyimpan...' : 'Simpan' }}
+      </UiButton>
+    </template>
+  </UiFormDialog>
 </template>

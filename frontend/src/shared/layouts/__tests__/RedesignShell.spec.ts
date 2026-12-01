@@ -265,17 +265,19 @@ describe('RedesignShell — sidebar: tombol ciut di tepi, dropdown profil, ciut 
     viewport = null
   })
 
-  it('H: tombol ciutkan di luar kontainer gulir, menjorok ke luar tepi kanan, label ARIA berganti, mode lebar tidak berubah', async () => {
+  it('H: tombol ciutkan di luar kontainer gulir, di header panel (CR-203: tidak lagi menjorok ke luar), label ARIA berganti, mode lebar tidak berubah', async () => {
     viewport = fakeViewport(true)
     const { wrapper } = await mountShell(Role.SUPER_ADMIN)
     const sidebar = wrapper.get('[data-testid="app-sidebar"]')
     const toggle = wrapper.get('[data-testid="sidebar-collapse"]')
     const nav = wrapper.get('[data-testid="nav-main"]')
 
-    // Di luar elemen yang overflow-y-auto (tidak terpotong), anak langsung <aside>, posisi absolut menjorok setengah.
+    // Di luar elemen yang overflow-y-auto (tidak ikut tergulir). CR-203: di header panel sejajar logo, tanpa posisi
+    // absolut di luar tepi panel (dulu anak langsung <aside> dengan -right-3).
     expect(nav.element.contains(toggle.element)).toBe(false)
-    expect(toggle.element.parentElement).toBe(sidebar.element)
-    expect(toggle.classes()).toEqual(expect.arrayContaining(['absolute', '-right-3', 'z-10', 'rounded-full']))
+    expect(toggle.element.parentElement).toBe(wrapper.get('[data-testid="sidebar-header"]').element)
+    expect(toggle.classes()).toEqual(expect.arrayContaining(['rounded-full', 'h-8', 'w-8']))
+    expect(toggle.classes()).not.toEqual(expect.arrayContaining(['absolute']))
     expect(nav.classes()).toContain('overflow-y-auto')
     // Di atas konten/navbar sticky tetapi di bawah dialog/dropdown (z-50).
     expect(sidebar.classes()).toContain('lg:z-30')
@@ -457,7 +459,7 @@ describe('RedesignShell — kontainer gulir menu menampung label sr-only (CR-060
 })
 
 describe('RedesignShell — scrollbar menu mengikuti sudut panel sidebar (CR-063)', () => {
-  it('panel sidebar overflow-hidden + rounded; nav memakai sidebar-scroll; tombol ciutkan, dropdown profil, dan tooltip di LUAR panel', async () => {
+  it('panel sidebar overflow-hidden + rounded; nav memakai sidebar-scroll; tombol ciutkan di header panel (CR-203); dropdown profil dan tooltip di LUAR panel', async () => {
     const viewport = fakeViewport(true)
     try {
       const { wrapper } = await mountShell(Role.SUPER_ADMIN)
@@ -471,10 +473,12 @@ describe('RedesignShell — scrollbar menu mengikuti sudut panel sidebar (CR-063
       expect(nav.classes()).toEqual(expect.arrayContaining(['sidebar-scroll', 'overflow-y-auto']))
       expect(panel.element.parentElement).toBe(sidebar.element)
 
-      // Yang tidak boleh terpotong ada di luar panel.
+      // CR-203: tombol ciutkan di dalam header panel (bukan di luar kontainer gulir menu, jadi tidak ikut terpotong/tergulir).
       const toggle = wrapper.get('[data-testid="sidebar-collapse"]')
-      expect(panel.element.contains(toggle.element)).toBe(false)
-      expect(toggle.element.parentElement).toBe(sidebar.element)
+      expect(panel.element.contains(toggle.element)).toBe(true)
+      expect(nav.element.contains(toggle.element)).toBe(false)
+
+      // Yang tidak boleh terpotong ada di luar panel.
 
       await wrapper.get('[data-testid="user-menu"]').trigger('click')
       await flushPromises()
