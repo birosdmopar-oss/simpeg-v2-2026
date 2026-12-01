@@ -112,8 +112,8 @@ const menuItemBase = 'flex w-full cursor-pointer items-center gap-3 rounded-v5-m
 
 <template>
   <!--
-    `z-40` mobile (drawer di atas overlay z-30); `lg:z-30` agar tombol ciut yang menjorok ke kolom konten tidak tertutup
-    pembungkus navbar sticky (z-20) dan tetap di bawah dialog/dropdown (z-50).
+    `z-40` mobile (drawer di atas overlay z-30); `lg:z-30` di atas pembungkus navbar sticky (z-20) dan tetap di bawah
+    dialog/dropdown (z-50). Sejak CR-203 tombol ciut berada di dalam panel (tidak lagi menjorok ke kolom konten).
   -->
   <aside
     class="fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col p-4 transition-transform duration-200 lg:sticky lg:top-0 lg:z-30 lg:h-screen lg:translate-x-0 lg:p-5 lg:pr-0"
@@ -123,15 +123,25 @@ const menuItemBase = 'flex w-full cursor-pointer items-center gap-3 rounded-v5-m
   >
     <!--
       Panel sidebar bersudut bulat: `overflow-hidden` memotong isi (termasuk scrollbar menu) mengikuti lengkung di semua
-      browser (CR-063). Yang TIDAK boleh terpotong ada di luar panel ini: tombol ciutkan (anak langsung <aside>) serta
-      dropdown profil dan tooltip menu (radix portal ke <body>).
+      browser (CR-063). Yang TIDAK boleh terpotong ada di luar panel ini: dropdown profil dan tooltip menu (radix portal
+      ke <body>). Tombol ciutkan ada di header panel (CR-203), jadi tidak perlu keluar dari panel.
     -->
     <div
       class="glass-regular flex min-h-0 flex-1 flex-col overflow-hidden rounded-v5-xl"
       data-testid="sidebar-panel"
     >
-      <!-- Logo (+ tombol tutup di drawer mobile) -->
-      <div class="flex items-center gap-2 px-5 pb-3 pt-5" :class="ciut ? 'justify-center px-3' : 'justify-between'">
+      <!--
+        Logo + tombol ciutkan/perluas (desktop) atau tombol tutup (drawer mobile). CR-203 (Figma 2307:145462): tombol ciut
+        DI DALAM header panel, rata kanan sejajar logo — bulat 32 px, latar abu lembut 8% (selisih terhadap panel setara
+        sampel Figma #EEEFF3 di atas #F8F9FD) tanpa border/bayangan, ikon #5D5D62 (sampel Figma); hover abu 12%
+        (dulu lingkaran putih berbingkai yang mengambang setengah di luar tepi kanan panel). Saat ciut (tanpa frame Figma,
+        AGENTS §3.6) tombol » berada di bawah logo, di tengah rel.
+      -->
+      <div
+        class="flex items-center gap-2 px-5 pb-3 pt-5"
+        :class="ciut ? 'flex-col justify-center gap-3 px-3' : 'justify-between'"
+        data-testid="sidebar-header"
+      >
         <div class="flex min-w-0 items-center gap-3">
           <img :src="logoKemenpar" alt="Logo Kementerian Pariwisata" class="h-10 w-10 shrink-0 object-contain" width="40" height="40" data-testid="sidebar-logo" />
           <span v-if="!ciut" class="truncate text-[20px] font-bold tracking-[-0.4px] text-v5-text">SIMPEG</span>
@@ -145,6 +155,19 @@ const menuItemBase = 'flex w-full cursor-pointer items-center gap-3 rounded-v5-m
           @click="closeMobile"
         >
           <X class="h-4 w-4" aria-hidden="true" />
+        </button>
+
+        <button
+          v-if="isDesktop"
+          type="button"
+          class="hidden h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[rgb(120_120_128/0.08)] text-[#5D5D62] transition hover:bg-v5-disabled hover:text-v5-text active:bg-v5-secondary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-v5-blue focus-visible:ring-offset-2 lg:inline-flex"
+          :aria-label="ciut ? 'Perluas menu' : 'Ciutkan menu'"
+          :aria-expanded="!ciut"
+          data-testid="sidebar-collapse"
+          @click="emit('update:collapsed', !collapsed)"
+        >
+          <ChevronsRight v-if="ciut" class="h-4 w-4" aria-hidden="true" />
+          <ChevronsLeft v-else class="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
 
@@ -279,21 +302,5 @@ const menuItemBase = 'flex w-full cursor-pointer items-center gap-3 rounded-v5-m
       </nav>
     </div>
 
-    <!--
-      Tombol ciutkan/perluas: di LUAR kartu dan kontainer gulir, menjorok setengah ke luar tepi kanan, sejajar logo
-      (Figma). Hanya desktop; tidak ada di drawer mobile.
-    -->
-    <button
-      v-if="isDesktop"
-      type="button"
-      class="absolute -right-3 top-[3.875rem] z-10 hidden h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-v5-border bg-white text-v5-text-secondary shadow-v5-glass-thin transition hover:bg-brand-secondary hover:text-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary lg:inline-flex"
-      :aria-label="ciut ? 'Perluas menu' : 'Ciutkan menu'"
-      :aria-expanded="!ciut"
-      data-testid="sidebar-collapse"
-      @click="emit('update:collapsed', !collapsed)"
-    >
-      <ChevronsRight v-if="ciut" class="h-4 w-4" aria-hidden="true" />
-      <ChevronsLeft v-else class="h-4 w-4" aria-hidden="true" />
-    </button>
   </aside>
 </template>
