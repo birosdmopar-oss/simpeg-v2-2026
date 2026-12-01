@@ -17,6 +17,7 @@ import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { Role, type RoleCode, type User } from '@/features/auth/types'
 import router from '@/router'
 import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/rowActionsMenu.helpers'
+import { useToast } from '@/shared/ui'
 
 import HariLiburFormDialog from '../components/HariLiburFormDialog.vue'
 import { HARI_LIBUR_READ_ROLES, type HariLiburRow } from '../hariLibur.types'
@@ -85,8 +86,13 @@ function confirmButton(): HTMLButtonElement {
 const year = String(new Date().getFullYear())
 const query = (override: Record<string, unknown> = {}) => ({ tahun: year, search: '', status: '', page: 1, per_page: 20, ...override })
 
+/** CR-199 (K4): hasil aksi = toast (dulu <p role="status"> / <p role="alert"> inline). */
+const toastSukses = (): string[] => useToast().items.value.filter((t) => t.type === 'success').map((t) => t.message)
+const toastGalat = (): string[] => useToast().items.value.filter((t) => t.type === 'error').map((t) => t.message)
+
 beforeEach(() => {
   document.body.innerHTML = ''
+  useToast().clear()
   vi.mocked(hariLiburService.list).mockReset().mockResolvedValue({ items: rows, total: rows.length, page: 1, per_page: 20 })
   vi.mocked(hariLiburService.setStatus).mockReset().mockResolvedValue({ ...rows[0]!, status: '2' })
   vi.mocked(hariLiburService.remove).mockReset().mockResolvedValue({ deleted: true, soft_delete: true, item: { ...rows[0]!, status: '10' } })
@@ -145,15 +151,15 @@ describe('HariLiburView', () => {
 
     await selectRowAction(wrapper, 'hari-libur-actions-2', 'deactivate')
     expect(hariLiburService.setStatus).toHaveBeenLastCalledWith('2', '2')
-    expect(wrapper.text()).toContain('"Cuti Bersama Idul Fitri" dinonaktifkan dan tidak lagi dihitung sebagai hari libur.')
+    expect(toastSukses()).toContain('"Cuti Bersama Idul Fitri" dinonaktifkan dan tidak lagi dihitung sebagai hari libur.')
 
     await selectRowAction(wrapper, 'hari-libur-actions-5', 'activate')
     expect(hariLiburService.setStatus).toHaveBeenLastCalledWith('5', '1')
-    expect(wrapper.text()).toContain('"Hari Raya Natal" diaktifkan dan dihitung sebagai hari libur.')
+    expect(toastSukses()).toContain('"Hari Raya Natal" diaktifkan dan dihitung sebagai hari libur.')
 
     await selectRowAction(wrapper, 'hari-libur-actions-4', 'restore')
     expect(hariLiburService.setStatus).toHaveBeenLastCalledWith('4', '1')
-    expect(wrapper.text()).toContain('"Hari Lahir Pancasila" dipulihkan dan kembali aktif.')
+    expect(toastSukses()).toContain('"Hari Lahir Pancasila" dipulihkan dan kembali aktif.')
     expect(hariLiburService.list).toHaveBeenCalledTimes(4)
     wrapper.unmount()
   })
@@ -168,7 +174,7 @@ describe('HariLiburView', () => {
     confirmButton().click()
     await flushPromises()
     expect(hariLiburService.remove).toHaveBeenCalledWith('2')
-    expect(wrapper.get('[role="status"]').text()).toBe(
+    expect(toastSukses()).toContain(
       '"Cuti Bersama Idul Fitri" dihapus dan tidak lagi dihitung sebagai hari libur; bisa dipulihkan lewat filter status Dihapus.',
     )
     expect(hariLiburService.list).toHaveBeenCalledTimes(2)
@@ -179,25 +185,25 @@ describe('HariLiburView', () => {
     confirmButton().click()
     await flushPromises()
     expect(hariLiburService.remove).toHaveBeenLastCalledWith('5')
-    expect(wrapper.get('[role="alert"]').text()).toBe('Data hari libur sedang diubah pengguna lain. Coba lagi.')
+    expect(toastGalat()).toContain('Data hari libur sedang diubah pengguna lain. Coba lagi.')
     await vi.waitFor(() => expect(document.body.querySelector('[role="alertdialog"]')).toBeNull())
     expect(hariLiburService.list).toHaveBeenCalledTimes(2)
     wrapper.unmount()
   })
 
-  it('pencarian menunggu 300 ms lalu memuat halaman 1; paginasi Berikutnya/Sebelumnya', async () => {
+  it('pencarian menunggu 300 ms lalu memuat halaman 1; paginasi Berikutnya/Sebelumnya (UiPagination V5, CR-199)', async () => {
     vi.mocked(hariLiburService.list).mockResolvedValue({ items: rows, total: 45, page: 1, per_page: 20 })
     const wrapper = await mountAs(Role.SUPER_ADMIN)
-    expect(wrapper.text()).toContain('45 data · halaman 1 dari 3')
+    expect(wrapper.text()).toContain('Menampilkan 1 sampai 20 dari 45 data')
 
-    await wrapper.get('[data-testid="hari-libur-next"]').trigger('click')
+    await wrapper.get('button[aria-label="Halaman berikutnya"]').trigger('click')
     await flushPromises()
     expect(hariLiburService.list).toHaveBeenLastCalledWith(query({ page: 2 }))
-    await wrapper.get('[data-testid="hari-libur-next"]').trigger('click')
+    await wrapper.get('button[aria-label="Halaman berikutnya"]').trigger('click')
     await flushPromises()
     expect(hariLiburService.list).toHaveBeenLastCalledWith(query({ page: 3 }))
-    expect(wrapper.get('[data-testid="hari-libur-next"]').attributes('disabled')).toBeDefined()
-    await wrapper.get('[data-testid="hari-libur-prev"]').trigger('click')
+    expect(wrapper.get('button[aria-label="Halaman berikutnya"]').attributes('disabled')).toBeDefined()
+    await wrapper.get('button[aria-label="Halaman sebelumnya"]').trigger('click')
     await flushPromises()
     expect(hariLiburService.list).toHaveBeenLastCalledWith(query({ page: 2 }))
 
@@ -221,14 +227,14 @@ describe('HariLiburView', () => {
     expect(dialog.props('row')).toEqual(rows[0])
     dialog.vm.$emit('saved', { ...rows[0]!, nama_libur: 'Cuti Bersama Lebaran' })
     await flushPromises()
-    expect(wrapper.get('[role="status"]').text()).toBe('Hari libur "Cuti Bersama Lebaran" diperbarui.')
+    expect(toastSukses()).toContain('Hari libur "Cuti Bersama Lebaran" diperbarui.')
     expect(hariLiburService.list).toHaveBeenCalledTimes(2)
 
     await wrapper.get('[data-testid="hari-libur-add"]').trigger('click')
     expect(dialog.props('row')).toBeNull()
     dialog.vm.$emit('saved', { ...rows[0]!, id_libur: 9, nama_libur: 'Hari Kemerdekaan' })
     await flushPromises()
-    expect(wrapper.get('[role="status"]').text()).toBe('Hari libur "Hari Kemerdekaan" ditambahkan.')
+    expect(toastSukses()).toContain('Hari libur "Hari Kemerdekaan" ditambahkan.')
     wrapper.unmount()
   })
 
@@ -251,7 +257,7 @@ describe('HariLiburView', () => {
     await selectRowAction(wrapper, 'hari-libur-actions-2', 'deactivate')
 
     expect(hariLiburService.setStatus).toHaveBeenCalledWith('2', '2')
-    expect(wrapper.get('[role="alert"]').text()).toBe('Data hari libur sedang diubah pengguna lain. Coba lagi.')
+    expect(toastGalat()).toEqual(['Data hari libur sedang diubah pengguna lain. Coba lagi.'])
     expect(hariLiburService.list).toHaveBeenCalledTimes(1)
     wrapper.unmount()
   })

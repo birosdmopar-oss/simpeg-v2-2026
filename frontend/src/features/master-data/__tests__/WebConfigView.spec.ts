@@ -15,6 +15,7 @@ vi.mock('../services/webConfig.service', () => ({
 import { Role } from '@/features/auth/types'
 import router from '@/router'
 import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/rowActionsMenu.helpers'
+import { useToast } from '@/shared/ui'
 
 import { webConfigService } from '../services/webConfig.service'
 import WebConfigView from '../views/WebConfigView.vue'
@@ -65,6 +66,7 @@ function dialogButton(label: string, role = 'dialog'): HTMLButtonElement {
 
 beforeEach(() => {
   document.body.innerHTML = ''
+  useToast().clear()
   vi.mocked(webConfigService.list).mockReset().mockResolvedValue(items)
   vi.mocked(webConfigService.save).mockReset()
   vi.mocked(webConfigService.remove).mockReset()
@@ -108,11 +110,13 @@ describe('WebConfigView', () => {
 
     const input = document.body.querySelector<HTMLInputElement>('input[name="config_value"]')
     if (!input) throw new Error('input nilai tidak ada')
-    // Tata letak form admin redesign (CR-028 / ISSUE-007): grid form, field dan baris tombol dua kolom penuh.
-    const form = document.body.querySelector<HTMLFormElement>('form[data-testid="web-config-form"]')
-    expect(form?.classList).toContain('md:grid-cols-2')
-    expect(input.closest('form > *')?.classList).toContain('md:col-span-2')
-    expect(document.body.querySelector('form[data-testid="web-config-form"] button[type="submit"]')?.parentElement?.classList).toContain('md:col-span-2')
+    // CR-199 (V5): pola UiFormDialog inline — satu kolom, label kiri; Simpan di footer dialog lewat atribut form.
+    const form = document.body.querySelector<HTMLFormElement>('form[data-testid="web-config-form"]')!
+    expect(form.classList).not.toContain('md:grid-cols-2')
+    expect(input.closest('[data-layout="inline"]')).not.toBeNull()
+    const simpan = document.body.querySelector<HTMLButtonElement>('[data-testid="web-config-form-submit"]')!
+    expect(form.contains(simpan)).toBe(false)
+    expect(simpan.getAttribute('form')).toBe(form.id)
     input.value = '1,5'
     input.dispatchEvent(new Event('input'))
     dialogButton('Simpan').click()
@@ -140,7 +144,7 @@ describe('WebConfigView', () => {
     dialogButton('Simpan').click()
     await flushPromises()
     expect(webConfigService.save).toHaveBeenLastCalledWith('TL1/PSW1', { config_value: '0.5', remark: '' })
-    expect(wrapper.text()).toContain('"TL1 / PSW1" disimpan.')
+    expect(useToast().items.value.map((t) => t.message)).toContain('"TL1 / PSW1" disimpan.')
     expect(webConfigService.list).toHaveBeenCalledTimes(2)
     wrapper.unmount()
   })
@@ -170,7 +174,7 @@ describe('WebConfigView', () => {
     dialogButton('Simpan').click()
     await flushPromises()
     expect(webConfigService.save).toHaveBeenCalledWith('rentang_puasa', { config_value: '2026-02-18..2026-03-19', remark: '' })
-    expect(wrapper.text()).toContain('"Rentang Puasa" disimpan.')
+    expect(useToast().items.value.map((t) => t.message)).toContain('"Rentang Puasa" disimpan.')
     wrapper.unmount()
   })
 
@@ -187,7 +191,7 @@ describe('WebConfigView', () => {
     dialogButton('Hapus', 'alertdialog').click()
     await flushPromises()
     expect(webConfigService.remove).toHaveBeenCalledWith('nama_kementerian')
-    expect(wrapper.text()).toContain('"Nama Kementerian" kembali ke nilai bawaan.')
+    expect(useToast().items.value.map((t) => t.message)).toContain('"Nama Kementerian" kembali ke nilai bawaan.')
     wrapper.unmount()
   })
 

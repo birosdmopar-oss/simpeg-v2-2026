@@ -5,25 +5,33 @@
  * (AGENTS.md bagian 1): Edit (key katalog) → Hapus (danger, hanya bila ada nilai tersimpan; nilai kembali ke bawaan,
  * lewat ConfirmDialog). Tabel ini tidak punya status 1/2/10, jadi kolom Keterangan hanya badge Bawaan/Tidak valid/
  * Tidak dikenal. Nilai HTML ditampilkan sebagai teks (tidak dirender).
+ *
+ * CR-199 (V5, izin #26.6, pola Master Data CR-198): satu kartu kaca (judul + subjudul main), toolbar UiSearchInput
+ * (U1, testid tetap; penyaringan di klien seperti main), tabel TETAP per grup (termasuk grup Kop Dokumen PDF CR-191) dengan
+ * label grup sticky kiri dan kolom Aksi sticky kanan, badge pill, State Message (memuat / tidak ditemukan + Reset Filter /
+ * galat + Coba lagi, fokus U10), toast teks main (K4), Hapus = ConfirmDialog merah keep-open + fokus kembali. Tanpa
+ * paginasi seperti main.
  */
-import { Pencil, Search, Trash2 } from 'lucide-vue-next'
-import { computed, onMounted, ref } from 'vue'
+import { Pencil, Trash2 } from 'lucide-vue-next'
+import { computed, nextTick, onMounted, ref } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
+import { UiBadge, UiButton, UiCard, UiSearchInput, UiStateMessage, UiTableSkeleton, useToast } from '@/shared/ui'
 
 import WebConfigFormDialog from '../components/WebConfigFormDialog.vue'
 import { webConfigService } from '../services/webConfig.service'
 import { WEB_CONFIG_TYPE_LABELS, type WebConfigItem } from '../webConfig.types'
 
+const toast = useToast()
 const items = ref<WebConfigItem[]>([])
 const search = ref('')
 const loading = ref(false)
 const error = ref('')
-const notice = ref('')
+const offline = ref(false)
 
 const formOpen = ref(false)
 const editing = ref<WebConfigItem | null>(null)
@@ -70,10 +78,12 @@ function messageOf(err: unknown, fallback: string): string {
 async function load(): Promise<void> {
   loading.value = true
   error.value = ''
+  offline.value = false
   try {
     items.value = await webConfigService.list()
   } catch (err) {
     error.value = messageOf(err, 'Gagal memuat web config.')
+    offline.value = isApiError(err) && err.isNetworkError
   } finally {
     loading.value = false
   }
@@ -96,7 +106,7 @@ function onRowAction(item: WebConfigItem, key: string): void {
 }
 
 function onSaved(item: WebConfigItem): void {
-  notice.value = `"${item.label}" disimpan.`
+  toast.success(`"${item.label}" disimpan.`)
   void load()
 }
 
@@ -108,112 +118,142 @@ const confirmDescription = computed(() => {
   return `Nilai tersimpan dihapus dan aplikasi kembali memakai nilai bawaan (${fallback}). Perubahan tercatat di log audit.`
 })
 
+const judul = ref<HTMLElement | null>(null)
+
+/** U10: Reset Filter (kosongkan cari, penyaringan di klien) → fokus ke kotak cari; Coba lagi → judul halaman. */
+async function resetFilter(): Promise<void> {
+  search.value = ''
+  await nextTick()
+  document.querySelector<HTMLElement>('input[data-testid="web-config-search"]')?.focus()
+}
+
+async function cobaLagi(): Promise<void> {
+  await load()
+  await nextTick()
+  judul.value?.focus()
+}
+
 async function onConfirmDelete(): Promise<void> {
   const item = confirm.value.item
   if (!item) return
+  const id = testidOf(item)
   confirm.value.loading = true
   try {
     await webConfigService.remove(item.config_name)
-    notice.value = item.known ? `"${item.label}" kembali ke nilai bawaan.` : `Key "${item.config_name}" dihapus.`
+    toast.success(item.known ? `"${item.label}" kembali ke nilai bawaan.` : `Key "${item.config_name}" dihapus.`)
     confirm.value.open = false
     await load()
   } catch (err) {
-    error.value = messageOf(err, 'Gagal menghapus.')
+    toast.error(messageOf(err, 'Gagal menghapus.'))
     confirm.value.open = false
   } finally {
     confirm.value.loading = false
   }
+  await nextTick()
+  const pemicu = document.querySelector<HTMLElement>(`[data-testid="web-config-actions-${id}"]`)
+  ;(pemicu ?? judul.value)?.focus()
 }
 
 onMounted(() => {
   void load()
 })
+
+const TH = 'whitespace-nowrap px-4 py-3 text-[12px] font-semibold uppercase leading-5 tracking-[0.4px] text-v5-text-muted'
 </script>
 
 <template>
-  <section class="page-fill flex flex-col gap-4" data-testid="web-config-page">
-    <div>
-      <h1 class="text-xl font-semibold text-slate-900">Web Config</h1>
-      <p class="text-sm text-v5-text-secondary">
-        Parameter sistem (identitas instansi, kop PDF, tarif potongan tukin, uang makan, dll.). Perubahan langsung dipakai
-        aplikasi; menghapus nilai mengembalikannya ke nilai bawaan.
-      </p>
-    </div>
+  <section class="page-fill flex flex-col" data-testid="web-config-page">
+    <UiCard glass fill flush>
+      <template #header>
+        <h1
+          ref="judul"
+          tabindex="-1"
+          class="rounded-v5-sm text-[22px] font-semibold leading-[30px] tracking-[-0.3px] text-v5-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
+        >
+          Web Config
+        </h1>
+        <p class="mt-0.5 max-w-3xl text-[13px] leading-5 text-v5-text-secondary">
+          Parameter sistem (identitas instansi, kop PDF, tarif potongan tukin, uang makan, dll.). Perubahan langsung dipakai
+          aplikasi; menghapus nilai mengembalikannya ke nilai bawaan.
+        </p>
+      </template>
 
-    <p v-if="notice" class="rounded-md border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-800" role="status">{{ notice }}</p>
-    <p v-if="error" class="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ error }}</p>
+      <div class="flex shrink-0 flex-wrap items-end gap-3 border-b border-v5-border-subtle px-5 pb-4" data-testid="web-config-filters">
+        <UiSearchInput v-model="search" placeholder="Cari nama atau key" label="Cari web config" class="min-w-[200px] flex-1 sm:max-w-md" data-testid="web-config-search" />
+      </div>
 
-    <div class="flex flex-wrap gap-3 rounded-lg border border-slate-200 bg-white p-3">
-      <label class="relative min-w-[200px] flex-1">
-        <Search class="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
-        <input
-          v-model="search"
-          type="search"
-          placeholder="Cari nama atau key"
-          class="w-full rounded-md border border-slate-300 py-2 pl-9 pr-3 text-sm focus:border-brand-tertiary focus:outline-none focus:ring-2 focus:ring-brand-tertiary/40"
-          data-testid="web-config-search"
-        />
-      </label>
-    </div>
-
-    <div ref="tableScroller" class="table-fill overflow-x-auto rounded-lg border border-slate-200 bg-white" data-testid="web-config-table-scroll" @scroll.passive="updateActionsShadow">
-      <table class="min-w-full text-sm">
-        <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
-          <tr>
-            <th class="px-4 py-3">Nama</th>
-            <th class="px-4 py-3">Nilai</th>
-            <th class="px-4 py-3">Tipe</th>
-            <th class="px-4 py-3">Keterangan</th>
-            <th
-              class="sticky right-0 z-10 whitespace-nowrap bg-slate-50 px-4 py-3 text-right"
-              :class="{ 'shadow-sticky-end': actionsShadow }"
-              data-testid="web-config-col-actions"
-            >
-              Aksi
-            </th>
-          </tr>
-        </thead>
-        <tbody v-if="loading">
-          <tr>
-            <td colspan="5" class="px-4 py-8 text-center text-slate-500">Memuat...</td>
-          </tr>
-        </tbody>
-        <tbody v-else-if="groups.length === 0">
-          <tr>
-            <td colspan="5" class="px-4 py-8 text-center text-slate-500">Tidak ada web config yang cocok.</td>
-          </tr>
-        </tbody>
-        <tbody v-for="group in loading ? [] : groups" v-else :key="group.name" class="divide-y divide-slate-100">
-          <tr class="bg-slate-50/60">
-            <!-- CR-058: label grup menempel di kiri area gulir (pasangan kolom Aksi sticky kanan), tidak ikut tergulir. -->
-            <th colspan="5" class="p-0 text-left text-xs font-semibold uppercase tracking-wide text-slate-600" scope="colgroup">
-              <span class="sticky left-0 inline-block whitespace-nowrap px-4 py-2" :data-testid="`web-config-group-${group.name}`">{{ group.name }}</span>
-            </th>
-          </tr>
-          <tr v-for="item in group.items" :key="item.config_name" class="group hover:bg-slate-50" :data-testid="`web-config-row-${testidOf(item)}`">
-            <td class="px-4 py-3">
-              <div class="font-medium text-slate-800">{{ item.label }}</div>
-              <code class="text-xs text-slate-500">{{ item.config_name }}</code>
-            </td>
-            <td class="max-w-md whitespace-pre-line break-words px-4 py-3 text-slate-700" data-testid="web-config-value">{{ display(item) }}</td>
-            <td class="px-4 py-3 text-slate-600">{{ item.type ? WEB_CONFIG_TYPE_LABELS[item.type] : '—' }}</td>
-            <td class="space-x-1 px-4 py-3">
-              <span v-if="!item.known" class="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800" data-badge="unknown">Tidak dikenal</span>
-              <span v-else-if="item.is_default" class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600" data-badge="default">Bawaan</span>
-              <span v-else-if="!item.valid" class="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700" data-badge="invalid">Tidak valid — memakai bawaan</span>
-            </td>
-            <td class="sticky right-0 z-10 bg-white px-4 py-3 text-right group-hover:bg-slate-50" :class="{ 'shadow-sticky-end': actionsShadow }">
-              <RowActionsMenu
-                :actions="rowActions(item)"
-                :label="`Aksi untuk ${item.label}`"
-                :testid="`web-config-actions-${testidOf(item)}`"
-                @select="onRowAction(item, $event)"
-              />
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+      <div v-if="loading" class="table-fill bg-white" data-testid="web-config-loading">
+        <UiTableSkeleton :rows="8" :cols="4" label="Memuat web config" />
+      </div>
+      <div v-else-if="error" class="table-fill bg-white" data-testid="web-config-error">
+        <UiStateMessage :type="offline ? 'offline' : 'error'" :description="error">
+          <template #actions>
+            <UiButton variant="secondary" data-testid="web-config-retry" @click="cobaLagi">Coba lagi</UiButton>
+          </template>
+        </UiStateMessage>
+      </div>
+      <div v-else-if="groups.length === 0" class="table-fill bg-white" data-testid="web-config-empty">
+        <UiStateMessage v-if="search.trim() !== ''" type="no-result" description="Tidak ada web config yang cocok.">
+          <template #actions>
+            <UiButton variant="secondary" data-testid="web-config-reset-filter" @click="resetFilter">Reset Filter</UiButton>
+          </template>
+        </UiStateMessage>
+        <UiStateMessage v-else type="no-data" description="Tidak ada web config yang cocok." />
+      </div>
+      <div
+        v-else
+        ref="tableScroller"
+        class="table-fill overflow-x-auto bg-white"
+        data-testid="web-config-table-scroll"
+        @scroll.passive="updateActionsShadow"
+      >
+        <table class="min-w-full text-[14px] leading-5">
+          <thead class="text-left">
+            <tr class="border-b border-v5-border-subtle">
+              <th :class="TH">Nama</th>
+              <th :class="TH">Nilai</th>
+              <th :class="TH">Tipe</th>
+              <th :class="TH">Keterangan</th>
+              <th
+                :class="[TH, 'sticky right-0 z-30 bg-slate-50 text-right', { 'shadow-sticky-end': actionsShadow }]"
+                data-testid="web-config-col-actions"
+              >
+                Aksi
+              </th>
+            </tr>
+          </thead>
+          <tbody v-for="group in groups" :key="group.name" class="divide-y divide-v5-border-subtle">
+            <tr class="bg-brand-secondary/60">
+              <!-- CR-058: label grup menempel di kiri area gulir (pasangan kolom Aksi sticky kanan), tidak ikut tergulir. -->
+              <th colspan="5" class="p-0 text-left text-[12px] font-semibold uppercase tracking-[0.4px] text-brand-primary" scope="colgroup">
+                <span class="sticky left-0 inline-block whitespace-nowrap px-4 py-2" :data-testid="`web-config-group-${group.name}`">{{ group.name }}</span>
+              </th>
+            </tr>
+            <tr v-for="item in group.items" :key="item.config_name" class="group hover:bg-slate-50" :data-testid="`web-config-row-${testidOf(item)}`">
+              <td class="px-4 py-3">
+                <div class="font-medium text-v5-text">{{ item.label }}</div>
+                <code class="text-[12px] text-v5-text-secondary">{{ item.config_name }}</code>
+              </td>
+              <td class="max-w-md whitespace-pre-line break-words px-4 py-3 text-v5-text" data-testid="web-config-value">{{ display(item) }}</td>
+              <td class="px-4 py-3 text-v5-text-secondary">{{ item.type ? WEB_CONFIG_TYPE_LABELS[item.type] : '—' }}</td>
+              <td class="px-4 py-3">
+                <UiBadge v-if="!item.known" tone="warning" dot data-badge="unknown">Tidak dikenal</UiBadge>
+                <UiBadge v-else-if="item.is_default" tone="neutral" dot data-badge="default">Bawaan</UiBadge>
+                <UiBadge v-else-if="!item.valid" tone="danger" dot data-badge="invalid">Tidak valid — memakai bawaan</UiBadge>
+              </td>
+              <td class="sticky right-0 z-10 bg-white px-4 py-3 text-right group-hover:bg-slate-50" :class="{ 'shadow-sticky-end': actionsShadow }">
+                <RowActionsMenu
+                  :actions="rowActions(item)"
+                  :label="`Aksi untuk ${item.label}`"
+                  :testid="`web-config-actions-${testidOf(item)}`"
+                  @select="onRowAction(item, $event)"
+                />
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </UiCard>
 
     <WebConfigFormDialog v-model:open="formOpen" :item="editing" @saved="onSaved" />
 
@@ -224,6 +264,7 @@ onMounted(() => {
       danger
       confirm-label="Hapus"
       :loading="confirm.loading"
+      keep-open
       @confirm="onConfirmDelete"
     />
   </section>

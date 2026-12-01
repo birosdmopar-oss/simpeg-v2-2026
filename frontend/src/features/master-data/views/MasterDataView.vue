@@ -294,7 +294,12 @@ watch(activeKey, async (key, previous) => {
   total.value = 0
   void loadFilterRefOptions()
   void tampilkanMasterAktif()
-  await filterCascade.init()
+  // CR-199 (catatan review CR-198): gagal memuat opsi filter induk tidak boleh menahan daftar di skeleton.
+  try {
+    await filterCascade.init()
+  } catch {
+    /* opsi filter induk kosong; daftar tetap dimuat */
+  }
   await load()
 })
 
