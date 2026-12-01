@@ -15,6 +15,7 @@ import { kosongkanFolderArsip } from '@/features/kepegawaian/arsip.cache'
 import { cabutObjectUrlArsip } from '@/features/kepegawaian/arsip.popup'
 import { resetSesiKonten } from '@/features/konten/sesi'
 import { isApiError } from '@/lib/axios'
+import { resetKeadaanSidebar } from '@/shared/layouts/sidebarState'
 
 import { authService } from '../services/auth.service'
 import {
@@ -51,6 +52,8 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   function clearSession(): void {
+    // CR-200 R1 (P2): keadaan sidebar (posisi gulir, submenu terbuka) milik sesi; jalur sesi habis juga mereset.
+    resetKeadaanSidebar()
     resetSesiKonten()
     kosongkanFolderArsip()
     cabutObjectUrlArsip()

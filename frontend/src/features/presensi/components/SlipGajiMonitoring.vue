@@ -14,7 +14,7 @@ import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
-import { UiBadge, UiNotice, UiPagination, UiSearchInput, UiSelect, UiStatTile } from '@/shared/ui'
+import { UiBadge, UiNotice, UiPagination, UiSearchInput, UiSelect, UiStatTile, UiTableSkeleton } from '@/shared/ui'
 import type { SelectOption } from '@/shared/ui'
 
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
@@ -243,7 +243,7 @@ defineExpose({ muat, periode })
         <tbody class="divide-y divide-slate-100">
           <!-- CR-082 (T5A-04): baris lama tetap terpasang selama muat ulang, supaya ⋮ yang memegang fokus tidak ikut lepas. -->
           <tr v-if="memuat && (!hasil || hasil.items.length === 0)">
-            <td colspan="8" class="px-4 py-8 text-center text-slate-500">Memuat...</td>
+            <td colspan="8" class="p-0"><UiTableSkeleton :rows="6" :cols="8" /></td>
           </tr>
           <tr v-else-if="!hasil || hasil.items.length === 0">
             <td colspan="8" class="px-4 py-8 text-center text-slate-500" data-testid="slipgaji-kosong">

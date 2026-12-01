@@ -209,12 +209,13 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
       </template>
 
       <div class="mt-2 flex min-h-0 flex-1 flex-col gap-5 pb-5">
-        <div class="flex flex-wrap items-center justify-between gap-3 px-5">
-          <div class="w-24">
+        <!-- CR-200 (D2): < sm satu kolom (kontrol selebar kartu, tinggi 38 seragam); ≥ sm satu baris, cari min 200 px. -->
+        <div class="flex flex-col gap-3 px-5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <div class="w-full sm:w-24">
             <UiSelect v-model="perPage" :options="PER_PAGE_OPTIONS" placeholder="10" aria-label="Jumlah baris" />
           </div>
-          <div class="flex flex-wrap items-center gap-3">
-            <div class="w-64 max-w-full"><UiSearchInput v-model="search" placeholder="Cari pegawai..." label="Cari pegawai" /></div>
+          <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+            <div class="w-full sm:w-64 sm:min-w-[200px]"><UiSearchInput v-model="search" placeholder="Cari pegawai..." label="Cari pegawai" /></div>
             <PegawaiColumnPicker v-model="columnKeys" />
           </div>
         </div>

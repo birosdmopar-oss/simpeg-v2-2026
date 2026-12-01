@@ -73,7 +73,8 @@ describe('main.css', () => {
     const aturan = blok?.[1] ?? ''
     expect(aturan).toMatch(/position:\s*sticky/)
     expect(aturan).toMatch(/top:\s*var\(--sticky-top\)/)
-    expect(aturan).toMatch(/max-height:\s*calc\(100vh - var\(--sticky-top\)/)
+    // CR-200 (E): tinggi dari posisi atas panel sebenarnya (--pane-max-h, usePanelMuatLayar); rumus lama = fallback.
+    expect(aturan).toMatch(/max-height:\s*var\(--pane-max-h,\s*calc\(100vh - var\(--sticky-top\)/)
     expect(aturan).toMatch(/overflow-y:\s*auto/)
     expect(aturan).toMatch(/overscroll-behavior:\s*contain/)
   })

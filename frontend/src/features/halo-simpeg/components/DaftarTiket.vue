@@ -20,7 +20,7 @@ import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
 import { formatApiDateTime } from '@/shared/utils/dateTime'
-import { UiBadge, UiButton, UiNotice, UiPagination, UiSearchInput, UiSelect, type SelectOption } from '@/shared/ui'
+import { UiBadge, UiButton, UiNotice, UiPagination, UiSearchInput, UiSelect, type SelectOption, UiTableSkeleton } from '@/shared/ui'
 
 import { KODE_GALAT_TIKET, PER_PAGE_MASTER, TAB_ANTREAN, TEKS_GALAT_TIKET } from '../constants'
 import { kategoriHaloService, kodeGalat } from '../services/master.service'
@@ -243,7 +243,7 @@ const teksKosong = computed(() =>
         </thead>
         <tbody class="divide-y divide-slate-100">
           <tr v-if="st.statusDaftar === 'memuat' && items.length === 0">
-            <td :colspan="antrean ? 7 : 6" class="px-4 py-8 text-center text-slate-500">Memuat...</td>
+            <td :colspan="antrean ? 7 : 6" class="p-0"><UiTableSkeleton :rows="6" :cols="antrean ? 7 : 6" /></td>
           </tr>
           <tr v-else-if="st.statusDaftar === 'galat'">
             <td :colspan="antrean ? 7 : 6" class="px-4 py-8 text-center" data-testid="halo-daftar-galat">

@@ -12,7 +12,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiBadge, UiButton, UiMonthPicker, UiNotice, UiPagination } from '@/shared/ui'
+import { UiBadge, UiButton, UiMonthPicker, UiNotice, UiPagination, UiTableSkeleton, UiContentSkeleton } from '@/shared/ui'
 
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 
@@ -134,20 +134,28 @@ const bulan = ref('')
 const page = ref(1)
 const perPage = 20
 const riwayat = ref<RiwayatPresensi | null>(null)
-const memuatRiwayat = ref(false)
+/**
+ * CR-200 R2 (pola B2): `true` sejak awal — riwayat baru diminta sesudah status hari ini dimuat, jadi tanpa ini tabel
+ * sempat menampilkan "Belum ada data" sebelum respons. Respons yang sudah digantikan (ganti bulan/halaman) dibuang.
+ */
+const memuatRiwayat = ref(true)
 const galatRiwayat = ref<string | null>(null)
+let urutanRiwayat = 0
 
 async function muatRiwayat(): Promise<void> {
+  const saya = ++urutanRiwayat
   memuatRiwayat.value = true
   galatRiwayat.value = null
   try {
-    riwayat.value = await presensiService.riwayatSaya(bulan.value, page.value, perPage)
-    if (!bulan.value) bulan.value = riwayat.value.bulan
+    const hasil = await presensiService.riwayatSaya(bulan.value, page.value, perPage)
+    if (saya !== urutanRiwayat) return
+    riwayat.value = hasil
+    if (!bulan.value) bulan.value = hasil.bulan
   } catch (err) {
+    if (saya !== urutanRiwayat) return
     galatRiwayat.value = describeApiError(err).message
-  } finally {
-    memuatRiwayat.value = false
   }
+  memuatRiwayat.value = false
 }
 watch(bulan, (_baru, lama) => {
   if (lama === '') return
@@ -296,7 +304,7 @@ const statusIzin = computed(() => {
           />
         </section>
       </div>
-      <p v-else-if="memuat" class="py-8 text-center text-body2 text-v5-text-secondary" role="status">Memuat status presensi…</p>
+      <UiContentSkeleton v-else-if="memuat" varian="kartu-aksi" label="Memuat status presensi" />
 
       <!-- Riwayat -->
       <section class="space-y-3" aria-labelledby="presensi-riwayat">
@@ -320,9 +328,9 @@ const statusIzin = computed(() => {
             </thead>
             <tbody class="divide-y divide-slate-100">
               <tr v-if="memuatRiwayat">
-                <td colspan="5" class="px-4 py-6 text-center text-slate-500">Memuat...</td>
+                <td colspan="5" class="p-0"><UiTableSkeleton :rows="6" :cols="5" /></td>
               </tr>
-              <tr v-else-if="!riwayat || riwayat.items.length === 0">
+              <tr v-else-if="riwayat && riwayat.items.length === 0">
                 <td colspan="5" class="px-4 py-6 text-center text-slate-500" data-testid="presensi-riwayat-kosong">Belum ada data presensi pada bulan ini.</td>
               </tr>
               <tr v-for="r in riwayat?.items ?? []" v-else :key="r.tgl" :data-testid="`presensi-riwayat-${r.tgl}`">

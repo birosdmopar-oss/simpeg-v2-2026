@@ -12,7 +12,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { isApiError } from '@/lib/axios'
 import ApprovalDialog from '@/shared/components/ApprovalDialog.vue'
 import type { ApprovalAksi, ApprovalPayload } from '@/shared/components/approvalActions'
-import { UiNotice } from '@/shared/ui'
+import { UiNotice, UiContentSkeleton } from '@/shared/ui'
 
 import { describeApiError } from '../services/apiErrors'
 import { pegawaiService } from '../services/pegawai.service'
@@ -111,7 +111,7 @@ async function onConfirm(payload: ApprovalPayload): Promise<void> {
           Pengajuan ini sudah diproses atau di luar lingkup Anda; tidak dapat disetujui/ditolak.
         </UiNotice>
         <img v-if="fotoUrl" :src="fotoUrl" alt="Foto yang diajukan" class="mb-3 h-28 w-24 rounded-lg object-cover" data-testid="pengajuan-foto" />
-        <p v-if="memuat" class="text-body2 text-slate-500">Memuat perubahan…</p>
+        <UiContentSkeleton v-if="memuat" varian="detail" label="Memuat perubahan" />
         <PerubahanBiodataTabel v-else-if="detail" :perubahan="perubahan" />
       </div>
     </template>

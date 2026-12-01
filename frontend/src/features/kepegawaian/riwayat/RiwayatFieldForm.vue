@@ -26,7 +26,7 @@ import { useForm } from 'vee-validate'
 import { onMounted, reactive, ref, type Ref, watch } from 'vue'
 
 import FormField from '@/shared/components/FormField.vue'
-import { UiButton, UiCheckbox, UiFileField, UiSelect, UiTextField } from '@/shared/ui'
+import { UiButton, UiCheckbox, UiFileField, UiSelect, UiTextField, UiContentSkeleton } from '@/shared/ui'
 
 import type { RiwayatValidationErrors } from '../services/apiErrors'
 
@@ -477,7 +477,7 @@ const helpText = (f: FieldDef): string => fieldError(f.name) || f.hint || ''
           <dd class="text-slate-900">{{ t.nilai(hasilPratinjau) || '—' }}</dd>
         </div>
       </dl>
-      <p v-else class="text-body2 text-slate-500">Memuat…</p>
+      <UiContentSkeleton v-else varian="form" />
     </section>
 
     <fieldset v-if="lampiran.length" class="mt-6 border-t border-slate-200 pt-5">

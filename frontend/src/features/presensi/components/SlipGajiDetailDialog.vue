@@ -8,7 +8,7 @@
 import { Printer, X } from 'lucide-vue-next'
 import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
 
-import { UiBadge, UiButton, UiNotice } from '@/shared/ui'
+import { UiBadge, UiButton, UiNotice, UiContentSkeleton } from '@/shared/ui'
 
 import { formatRupiah } from '../services/slipGaji.service'
 import { labelPeriode } from '../services/slipGajiAdmin.service'
@@ -36,7 +36,7 @@ const emit = defineEmits<{ 'update:open': [value: boolean]; cetak: [] }>()
           </DialogClose>
         </div>
 
-        <p v-if="memuat" class="py-8 text-center text-body2 text-slate-500" role="status">Memuat rincian…</p>
+        <UiContentSkeleton v-if="memuat" varian="detail" label="Memuat rincian" class="py-8" />
         <UiNotice v-else-if="error" tone="danger" data-testid="slip-detail-error">{{ error }}</UiNotice>
 
         <template v-else-if="slip">

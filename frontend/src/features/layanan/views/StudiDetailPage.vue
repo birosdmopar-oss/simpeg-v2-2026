@@ -14,7 +14,7 @@ import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiBadge, UiButton, UiCard, UiNotice, UiStepper } from '@/shared/ui'
+import { UiBadge, UiButton, UiCard, UiNotice, UiStepper, UiContentSkeleton } from '@/shared/ui'
 
 import StudiFormDialog from '../components/StudiFormDialog.vue'
 import StudiPerpanjanganDialog from '../components/StudiPerpanjanganDialog.vue'
@@ -158,7 +158,7 @@ const bolehPerpanjangan = computed(() => detail.value?.aksi.perpanjangan === tru
 
       <UiNotice v-if="notice" tone="success" :data-testid="`${cfg.testid}-detail-notice`">{{ notice }}</UiNotice>
       <UiNotice v-if="failure" tone="danger" :data-testid="`${cfg.testid}-detail-failure`">{{ failure }}</UiNotice>
-      <p v-if="memuat" class="py-6 text-center text-body2 text-v5-text-secondary">Memuat…</p>
+      <UiContentSkeleton v-if="memuat" varian="detail" class="py-6" />
 
       <template v-if="detail">
         <UiCard title="Status" class="shrink-0">

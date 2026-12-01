@@ -13,7 +13,7 @@ import { isApiError } from '@/lib/axios'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
-import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiSelect, type SelectOption } from '@/shared/ui'
+import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiSelect, type SelectOption, UiTableSkeleton } from '@/shared/ui'
 
 import ImporQnaDialog from '../../components/admin/ImporQnaDialog.vue'
 import QnaFormDialog from '../../components/admin/QnaFormDialog.vue'
@@ -252,7 +252,7 @@ onBeforeUnmount(() => {
           </thead>
           <tbody class="divide-y divide-slate-100">
             <tr v-if="memuat">
-              <td colspan="7" class="px-4 py-8 text-center text-slate-500">Memuat...</td>
+              <td colspan="7" class="p-0"><UiTableSkeleton :rows="6" :cols="7" /></td>
             </tr>
             <tr v-else-if="items.length === 0">
               <td colspan="7" class="px-4 py-8 text-center text-slate-500">Belum ada QnA yang cocok.</td>

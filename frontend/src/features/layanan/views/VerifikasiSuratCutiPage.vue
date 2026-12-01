@@ -5,12 +5,14 @@
  * `<meta name="robots" content="noindex, nofollow">`. Keadaan: memuat / "Dokumen Asli" (jenis surat, penanda tangan, tanggal
  * tanda tangan, status TTE "ditandatangani"/"belum" — tanpa NIP dan tanpa unduh PDF) / tidak ditemukan (pesan seragam) /
  * terlalu banyak permintaan (429). Satu-satunya tautan ke halaman berlogin = tombol "Masuk".
+ * CR-200 (A): tampilan memakai pola halaman auth V5 (AuthCardLayout, CR-190); judul halaman = h2 di bawah brand h1.
  */
-import { BadgeCheck, CircleX, Clock, ShieldCheck } from 'lucide-vue-next'
+import { BadgeCheck, CircleX, Clock, LoaderCircle, ShieldCheck } from 'lucide-vue-next'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { onBeforeRouteUpdate, useRoute } from 'vue-router'
 
 import { isApiError } from '@/lib/axios'
+import AuthCardLayout from '@/features/auth/components/AuthCardLayout.vue'
 import { UiButton } from '@/shared/ui'
 
 import { suratCutiPublikService, type VerifikasiSuratCuti } from '../services/suratCutiPublik.service'
@@ -69,61 +71,75 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <main class="flex min-h-screen items-center justify-center bg-gradient-to-br from-brand-primary to-brand-primary-pressed px-4 py-10">
-    <div class="w-full max-w-md">
-      <div class="mb-6 text-center text-white">
-        <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-white/10">
-          <ShieldCheck class="h-6 w-6" aria-hidden="true" />
+  <!-- CR-200 (A): pola halaman auth V5 (AuthCardLayout CR-190): latar foto, kartu glass, brand SIMPEG (h1). Figma
+       halaman verifikasi belum ada; isi, teks, dan alur tetap seperti sebelumnya. -->
+  <AuthCardLayout>
+    <div class="flex flex-col gap-5">
+      <div class="flex items-start gap-3">
+        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-v5-md bg-v5-primary/10 text-v5-primary">
+          <ShieldCheck class="h-5 w-5" aria-hidden="true" />
+        </span>
+        <div class="min-w-0">
+          <h2 class="text-[17px] font-semibold leading-[26px] tracking-[-0.25px] text-v5-text">Verifikasi Surat Cuti</h2>
+          <p class="text-[13px] leading-5 tracking-[-0.05px] text-v5-text-muted">SIMPEG v2 · Kementerian Pariwisata</p>
         </div>
-        <h1 class="text-2xl font-semibold">Verifikasi Surat Cuti</h1>
-        <p class="mt-1 text-sm text-white/80">SIMPEG v2 · Kementerian Pariwisata</p>
       </div>
 
-      <section class="rounded-xl bg-white p-6 shadow-xl" aria-live="polite" data-testid="verifikasi-surat-cuti" :aria-busy="keadaan === 'memuat'">
-        <p v-if="keadaan === 'memuat'" class="py-6 text-center text-slate-500">Memeriksa dokumen…</p>
+      <section aria-live="polite" data-testid="verifikasi-surat-cuti" :aria-busy="keadaan === 'memuat'">
+        <p v-if="keadaan === 'memuat'" class="flex items-center justify-center gap-2 py-6 text-[14px] leading-5 text-v5-text-muted">
+          <LoaderCircle class="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
+          Memeriksa dokumen…
+        </p>
 
-        <div v-else-if="keadaan === 'asli' && hasil" data-testid="verifikasi-asli">
-          <div class="flex items-center gap-3">
-            <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-success-soft text-green-700">
-              <BadgeCheck class="h-7 w-7" aria-hidden="true" />
-            </span>
-            <div>
-              <h2 class="text-h5 font-semibold text-slate-900">Dokumen Asli</h2>
-              <p class="text-body2 text-slate-500">Surat cuti ini diterbitkan oleh SIMPEG.</p>
+        <div v-else-if="keadaan === 'asli' && hasil" class="flex flex-col gap-4" data-testid="verifikasi-asli">
+          <div class="flex items-center gap-3 rounded-v5-lg border border-v5-success/25 bg-v5-success-subtle px-4 py-3">
+            <BadgeCheck class="h-7 w-7 shrink-0 text-v5-success-strong" aria-hidden="true" />
+            <div class="min-w-0">
+              <h3 class="text-[15px] font-semibold leading-[22px] text-v5-success-strong">Dokumen Asli</h3>
+              <p class="text-[13px] leading-5 text-v5-text-secondary">Surat cuti ini diterbitkan oleh SIMPEG.</p>
             </div>
           </div>
-          <dl class="mt-5 grid grid-cols-[8rem_minmax(0,1fr)] gap-x-3 gap-y-2 text-body1">
-            <dt class="text-slate-500">Jenis surat</dt>
-            <dd class="font-semibold text-slate-900" data-testid="verifikasi-jenis">{{ hasil.jenis_surat }}{{ hasil.jenis_cuti ? ` — ${hasil.jenis_cuti}` : '' }}</dd>
-            <dt class="text-slate-500">Penanda tangan</dt>
-            <dd class="text-slate-900" data-testid="verifikasi-penanda">{{ hasil.penanda_tangan ?? '-' }}</dd>
-            <dt class="text-slate-500">Tanggal tanda tangan</dt>
-            <dd class="text-slate-900">{{ hasil.tanggal_tanda_tangan ?? '-' }}</dd>
-            <dt class="text-slate-500">Status</dt>
-            <dd class="text-slate-900" data-testid="verifikasi-status-tte">
-              {{ hasil.status_tte === 'ditandatangani' ? 'Ditandatangani elektronik' : 'Belum ditandatangani elektronik' }}
+          <dl class="grid grid-cols-1 gap-x-3 gap-y-1 rounded-v5-lg border border-v5-border-subtle bg-white/70 px-4 py-3 text-[14px] leading-5 min-[400px]:grid-cols-[8.5rem_minmax(0,1fr)] min-[400px]:gap-y-2.5">
+            <dt class="text-[13px] text-v5-text-muted min-[400px]:text-[14px]">Jenis surat</dt>
+            <dd class="mb-1 font-semibold text-v5-text min-[400px]:mb-0" data-testid="verifikasi-jenis">{{ hasil.jenis_surat }}{{ hasil.jenis_cuti ? ` — ${hasil.jenis_cuti}` : '' }}</dd>
+            <dt class="text-[13px] text-v5-text-muted min-[400px]:text-[14px]">Penanda tangan</dt>
+            <dd class="mb-1 text-v5-text min-[400px]:mb-0" data-testid="verifikasi-penanda">{{ hasil.penanda_tangan ?? '-' }}</dd>
+            <dt class="text-[13px] text-v5-text-muted min-[400px]:text-[14px]">Tanggal tanda tangan</dt>
+            <dd class="mb-1 text-v5-text min-[400px]:mb-0">{{ hasil.tanggal_tanda_tangan ?? '-' }}</dd>
+            <dt class="text-[13px] text-v5-text-muted min-[400px]:text-[14px]">Status</dt>
+            <dd class="text-v5-text" data-testid="verifikasi-status-tte">
+              <span
+                class="inline-flex rounded-full px-2.5 py-0.5 text-[12px] font-semibold leading-5"
+                :class="hasil.status_tte === 'ditandatangani' ? 'bg-v5-success-subtle text-v5-success-strong' : 'bg-v5-warning-subtle text-v5-warning-strong'"
+              >
+                {{ hasil.status_tte === 'ditandatangani' ? 'Ditandatangani elektronik' : 'Belum ditandatangani elektronik' }}
+              </span>
             </dd>
           </dl>
         </div>
 
-        <div v-else-if="keadaan === 'tidak-ditemukan'" class="flex items-center gap-3" data-testid="verifikasi-tidak-ditemukan">
-          <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-danger-soft text-red-700">
-            <CircleX class="h-7 w-7" aria-hidden="true" />
-          </span>
-          <p class="text-body1 font-semibold text-slate-900">{{ TIDAK_DITEMUKAN }}</p>
+        <div
+          v-else-if="keadaan === 'tidak-ditemukan'"
+          class="flex items-center gap-3 rounded-v5-lg border border-v5-error/20 bg-v5-error-subtle px-4 py-3"
+          data-testid="verifikasi-tidak-ditemukan"
+        >
+          <CircleX class="h-7 w-7 shrink-0 text-v5-error-strong" aria-hidden="true" />
+          <p class="text-[14px] font-semibold leading-5 text-v5-error-strong">{{ TIDAK_DITEMUKAN }}</p>
         </div>
 
-        <div v-else class="flex items-center gap-3" :data-testid="keadaan === 'terlalu-banyak' ? 'verifikasi-429' : 'verifikasi-galat'">
-          <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-warning-soft text-amber-700">
-            <Clock class="h-7 w-7" aria-hidden="true" />
-          </span>
-          <p class="text-body1 text-slate-900">{{ pesan }}</p>
-        </div>
-
-        <div class="mt-6 border-t border-slate-200 pt-4 text-center">
-          <UiButton variant="secondary" appearance="outline" :to="{ name: 'login' }">Masuk</UiButton>
+        <div
+          v-else
+          class="flex items-center gap-3 rounded-v5-lg border border-v5-warning/25 bg-v5-warning-subtle px-4 py-3"
+          :data-testid="keadaan === 'terlalu-banyak' ? 'verifikasi-429' : 'verifikasi-galat'"
+        >
+          <Clock class="h-7 w-7 shrink-0 text-v5-warning-strong" aria-hidden="true" />
+          <p class="text-[14px] leading-5 text-v5-text">{{ pesan }}</p>
         </div>
       </section>
+
+      <div class="border-t border-v5-border-subtle pt-4">
+        <UiButton appearance="v5" variant="secondary" block :to="{ name: 'login' }">Masuk</UiButton>
+      </div>
     </div>
-  </main>
+  </AuthCardLayout>
 </template>

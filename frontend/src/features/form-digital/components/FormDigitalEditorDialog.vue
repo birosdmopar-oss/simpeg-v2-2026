@@ -13,6 +13,7 @@ import { pegawaiService } from '@/features/kepegawaian/services/pegawai.service'
 import { TargetPicker } from '@/features/konten'
 import { isApiError } from '@/lib/axios'
 import FormField from '@/shared/components/FormField.vue'
+import { UiContentSkeleton } from '@/shared/ui'
 import type { SelectOption } from '@/shared/ui'
 import UiButton from '@/shared/ui/UiButton.vue'
 import UiCheckbox from '@/shared/ui/UiCheckbox.vue'
@@ -202,7 +203,7 @@ async function simpan(): Promise<void> {
           </DialogClose>
         </div>
 
-        <p v-if="memuat" class="py-6 text-center text-sm text-slate-500">Memuat...</p>
+        <UiContentSkeleton v-if="memuat" varian="form" class="py-6" />
         <form v-else class="space-y-5" novalidate data-testid="form-digital-editor-form" @submit.prevent="simpan">
           <UiNotice v-if="formError" tone="danger">{{ formError }}</UiNotice>
 

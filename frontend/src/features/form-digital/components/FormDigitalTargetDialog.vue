@@ -9,7 +9,7 @@ import { computed, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import type { SelectOption } from '@/shared/ui'
-import { UiSelect } from '@/shared/ui'
+import { UiSelect, UiTableSkeleton } from '@/shared/ui'
 
 import { formDigitalService } from '../services/formDigital.service'
 import type { BarisTarget, FormRingkas } from '../types'
@@ -104,7 +104,7 @@ function goTo(n: number): void {
           </thead>
           <tbody class="divide-y divide-slate-100">
             <tr v-if="loading">
-              <td colspan="3" class="px-3 py-6 text-center text-slate-500">Memuat...</td>
+              <td colspan="3" class="p-0"><UiTableSkeleton :rows="6" :cols="3" /></td>
             </tr>
             <tr v-else-if="items.length === 0">
               <td colspan="3" class="px-3 py-6 text-center text-slate-500">Tidak ada penerima.</td>

@@ -18,7 +18,8 @@ import { type RouteLocationRaw, useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { isApiError } from '@/lib/axios'
 import SafeHtml from '@/shared/components/SafeHtml.vue'
-import { UiButton, UiCard, UiSearchInput, UiStateMessage } from '@/shared/ui'
+import { usePanelMuatLayar } from '@/shared/composables/usePanelMuatLayar'
+import { UiButton, UiCard, UiSearchInput, UiStateMessage, UiContentSkeleton } from '@/shared/ui'
 import { formatApiDateTime } from '@/shared/utils/dateTime'
 
 import FaqRatingWidget from '../components/FaqRatingWidget.vue'
@@ -62,6 +63,26 @@ function toggleTopic(id: string): void {
   else next.add(id)
   expanded.value = next
 }
+
+/**
+ * CR-200 (E): nav topik (panel gulir mandiri di lg) selalu muat di layar dan item aktif (deep link `/faq/:id`) digulir ke
+ * tampilan di dalam nav saja; di bawah lg halaman menggulir normal (artikel tampil lebih dulu).
+ */
+const navTopik = ref<HTMLElement | null>(null)
+const { perbarui: perbaruiNav, gulirKeAktif } = usePanelMuatLayar(navTopik)
+// CR-200 R1 (P1): gulir ke item aktif HANYA saat pohon selesai dimuat atau artikel aktif berganti; membuka/menutup
+// topik tidak boleh melompatkan nav ke artikel aktif (cukup perbarui tinggi panel).
+watch(
+  [treeLoading, () => article.value?.id],
+  async () => {
+    if (treeLoading.value) return
+    await nextTick()
+    perbaruiNav()
+    gulirKeAktif()
+  },
+  { flush: 'post' },
+)
+watch(expanded, () => perbaruiNav(), { flush: 'post' })
 
 function expandTopic(id: string): void {
   if (!expanded.value.has(id)) expanded.value = new Set([...expanded.value, id])
@@ -224,8 +245,8 @@ onBeforeUnmount(cancelSearchTimer)
     </UiCard>
 
     <div class="grid gap-4 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)] lg:items-start">
-      <nav class="glass-regular pane-scroll h-fit rounded-v5-xl p-2" aria-label="Topik FAQ" data-testid="faq-topic-nav">
-        <p v-if="treeLoading" class="px-3 py-6 text-center text-[13px] text-v5-text-secondary">Memuat...</p>
+      <nav ref="navTopik" class="glass-regular pane-scroll h-fit rounded-v5-xl p-2" aria-label="Topik FAQ" data-testid="faq-topic-nav">
+        <UiContentSkeleton v-if="treeLoading" varian="baris" class="px-3 py-6" />
         <UiStateMessage v-else-if="treeError" type="error" compact :description="treeError" data-testid="faq-tree-error">
           <template #actions>
             <UiButton variant="secondary" size="sm" data-testid="faq-tree-retry" @click="cobaLagiPohon">Coba lagi</UiButton>
@@ -280,7 +301,7 @@ onBeforeUnmount(cancelSearchTimer)
             <ArrowLeft class="h-4 w-4" /> Kembali ke hasil pencarian
           </RouterLink>
 
-          <p v-if="articleLoading" class="py-8 text-center text-[13px] text-v5-text-secondary">Memuat artikel...</p>
+          <UiContentSkeleton v-if="articleLoading" varian="detail" label="Memuat artikel" class="py-8" />
           <UiStateMessage v-else-if="articleError" type="error" compact :description="articleError">
             <template #actions>
               <RouterLink :to="{ name: 'faq' }" class="rounded-v5-sm text-[13px] font-medium text-brand-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary">Kembali ke daftar FAQ</RouterLink>

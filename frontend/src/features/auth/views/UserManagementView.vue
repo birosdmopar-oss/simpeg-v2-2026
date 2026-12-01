@@ -51,7 +51,12 @@ const items = ref<User[]>([])
 const total = ref(0)
 const page = ref(1)
 const perPage = ref(10)
-const loading = ref(false)
+/**
+ * CR-200 (B2, pola Master): `true` sejak awal supaya render pertama tidak menampilkan "belum ada data" sebelum respons;
+ * respons permintaan yang sudah digantikan (cari/filter cepat) dibuang lewat nomor urut.
+ */
+const loading = ref(true)
+let urutanMuat = 0
 /** Muat pertama belum selesai (skeleton awal 8 baris; muat ulang karena filter = 6 baris). */
 const firstLoad = ref(true)
 const error = ref('')
@@ -97,6 +102,7 @@ const tableScroller = ref<HTMLElement | null>(null)
 const { actionsShadow, updateActionsShadow } = useStickyActionsShadow(tableScroller, [items, loading])
 
 async function load(): Promise<void> {
+  const saya = ++urutanMuat
   loading.value = true
   error.value = ''
   offline.value = false
@@ -110,15 +116,16 @@ async function load(): Promise<void> {
       page: page.value,
       per_page: perPage.value,
     })
+    if (saya !== urutanMuat) return
     items.value = result.items
     total.value = result.total
   } catch (err) {
+    if (saya !== urutanMuat) return
     error.value = isApiError(err) ? err.message : 'Gagal memuat daftar akun.'
     offline.value = isApiError(err) && err.isNetworkError
-  } finally {
-    loading.value = false
-    firstLoad.value = false
   }
+  loading.value = false
+  firstLoad.value = false
 }
 
 let searchTimer: ReturnType<typeof setTimeout> | undefined

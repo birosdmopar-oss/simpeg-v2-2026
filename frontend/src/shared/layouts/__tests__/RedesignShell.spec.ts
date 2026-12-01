@@ -21,6 +21,7 @@ import { authService } from '@/features/auth/services/auth.service'
 import { Role, type RoleCode } from '@/features/auth/types'
 
 import RedesignShell from '../RedesignShell.vue'
+import { keadaanSidebar } from '../sidebarState'
 
 import { requestShell, STUB_HOST_SHELL } from './shellJaringan'
 import { resetShellGlobal } from './shellReset'
@@ -148,6 +149,19 @@ describe('RedesignShell — profil & sesi', () => {
 
     expect(authService.logout).toHaveBeenCalledTimes(1)
     expect(router.currentRoute.value.name).toBe('login')
+  })
+
+  it('CR-200 R1 (P2): "Keluar" mereset posisi gulir menu dan submenu terbuka (tidak terbawa ke akun berikutnya)', async () => {
+    const { wrapper } = await mountShell(Role.SUPER_ADMIN)
+    keadaanSidebar.gulirNav = 640
+    keadaanSidebar.submenuTerbuka = new Set(['laporan'])
+    await wrapper.get('[data-testid="user-menu"]').trigger('click')
+    await flushPromises()
+    document.body.querySelector<HTMLElement>('[data-testid="nav-logout"]')?.click()
+    await flushPromises()
+
+    expect(keadaanSidebar.gulirNav).toBe(0)
+    expect([...keadaanSidebar.submenuTerbuka]).toEqual([])
   })
 })
 

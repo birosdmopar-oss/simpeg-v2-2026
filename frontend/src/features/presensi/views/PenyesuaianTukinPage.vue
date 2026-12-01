@@ -14,7 +14,7 @@ import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiBadge, UiButton, UiNotice, UiPagination, UiSearchInput, UiSelect, UiTextField } from '@/shared/ui'
+import { UiBadge, UiButton, UiNotice, UiPagination, UiSearchInput, UiSelect, UiTextField, UiTableSkeleton } from '@/shared/ui'
 
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 
@@ -207,7 +207,7 @@ onMounted(() => void muat())
           <tbody class="divide-y divide-slate-100">
             <!-- CR-082 (T5A-04): baris lama tetap terpasang selama muat ulang (Aktifkan/Nonaktifkan memuat ulang daftar). -->
             <tr v-if="memuat && (!daftar || daftar.items.length === 0)">
-              <td colspan="7" class="px-4 py-8 text-center text-slate-500">Memuat...</td>
+              <td colspan="7" class="p-0"><UiTableSkeleton :rows="6" :cols="7" /></td>
             </tr>
             <tr v-else-if="!daftar || daftar.items.length === 0">
               <td colspan="7" class="px-4 py-8 text-center text-slate-500" data-testid="penyesuaian-tukin-kosong">Tidak ada penyesuaian untuk filter ini.</td>

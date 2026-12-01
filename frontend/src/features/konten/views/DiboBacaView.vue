@@ -9,7 +9,7 @@ import { onMounted, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import type { SelectOption } from '@/shared/ui'
-import { UiPagination, UiSelect } from '@/shared/ui'
+import { UiPagination, UiSelect, UiTableSkeleton } from '@/shared/ui'
 
 import { diboBacaService } from '../services/konten.service'
 import type { DiboBacaRow } from '../types'
@@ -122,7 +122,7 @@ onMounted(async () => {
         </thead>
         <tbody class="divide-y divide-slate-100">
           <tr v-if="loading">
-            <td colspan="5" class="px-4 py-8 text-center text-slate-500">Memuat...</td>
+            <td colspan="5" class="p-0"><UiTableSkeleton :rows="6" :cols="5" /></td>
           </tr>
           <tr v-else-if="items.length === 0">
             <td colspan="5" class="px-4 py-8 text-center text-slate-500" data-testid="dibo-kosong">Belum ada DIBO yang cocok.</td>

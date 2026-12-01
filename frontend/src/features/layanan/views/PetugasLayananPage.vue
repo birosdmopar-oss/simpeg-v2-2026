@@ -12,7 +12,7 @@ import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiSelect } from '@/shared/ui'
+import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiSelect, UiTableSkeleton } from '@/shared/ui'
 import type { SelectOption } from '@/shared/ui'
 
 import PetugasLayananFormDialog from '../components/PetugasLayananFormDialog.vue'
@@ -174,7 +174,7 @@ onMounted(async () => {
             </thead>
             <tbody class="divide-y divide-slate-100">
               <tr v-if="memuat">
-                <td colspan="8" class="px-4 py-8 text-center text-slate-500">Memuat...</td>
+                <td colspan="8" class="p-0"><UiTableSkeleton :rows="6" :cols="8" /></td>
               </tr>
               <tr v-else-if="!hasil || hasil.items.length === 0">
                 <td colspan="8" class="px-4 py-8 text-center text-slate-500" data-testid="layanan-petugas-kosong">Belum ada PIC.</td>

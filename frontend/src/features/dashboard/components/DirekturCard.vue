@@ -6,7 +6,7 @@
 import { onMounted, ref } from 'vue'
 
 import { isApiError } from '@/lib/axios'
-import { UiCard } from '@/shared/ui'
+import { UiCard, UiTableSkeleton } from '@/shared/ui'
 
 import { berandaService } from '../services/beranda.service'
 import type { DirekturPoliteknik } from '../types'
@@ -40,7 +40,7 @@ onMounted(async () => {
         </thead>
         <tbody class="divide-y divide-slate-100">
           <tr v-if="loading">
-            <td colspan="3" class="px-5 py-6 text-center text-slate-500">Memuat...</td>
+            <td colspan="3" class="p-0"><UiTableSkeleton :rows="6" :cols="3" /></td>
           </tr>
           <tr v-else-if="items.length === 0">
             <td colspan="3" class="px-5 py-6 text-center text-slate-500">Belum ada data direktur politeknik.</td>

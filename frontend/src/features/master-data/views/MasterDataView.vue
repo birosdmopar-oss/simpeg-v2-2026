@@ -18,6 +18,13 @@
  *   sukses (main tidak punya teksnya); galatnya toast error.
  * - Hanya Hapus yang berdialog (seperti main): ConfirmDialog merah + keepOpen, fokus kembali ke ⋮ baris (atau judul bila
  *   baris hilang). Nonaktifkan / Aktifkan / Pulihkan / urutan langsung jalan seperti main (U-c tidak berdampak di sini).
+ *
+ * CR-200 (B, diminta Horii 01-12): tiga keadaan daftar — memuat (termasuk belum pernah dimuat), kosong, ada data. State
+ * "belum ada data" + Tambah hanya sesudah respons daftar master AKTIF diterima dengan 0 baris: `loading` awal `true` dan
+ * dinyalakan sinkron saat master berganti (sebelum render), respons master/permintaan lama dibuang (nomor urut), dan
+ * daftar lama dikosongkan sebelum render. Selama meta dimuat tampil kerangka penuh yang stabil (skeleton menu kiri, baris
+ * filter, tabel, dan tempat tombol Tambah); isi nyata muncul dengan fade `motion-safe` tanpa pergeseran tata letak.
+ * CTA "Tambah <label>": sebelum meta siap hanya placeholder (label belum diketahui), aktif begitu meta siap.
  */
 import { ArrowDown, ArrowUp, Pencil, Plus, Power, PowerOff, RotateCcw, Trash2 } from 'lucide-vue-next'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
@@ -52,6 +59,8 @@ const router = useRouter()
 
 const metas = ref<MasterMeta[]>([])
 const metaError = ref('')
+/** CR-200 (B1): meta belum diterima → kerangka penuh (menu, filter, tabel, tempat CTA). */
+const metaLoading = ref(true)
 const activeKey = ref('')
 const meta = computed(() => metas.value.find((m) => m.key === activeKey.value) ?? null)
 /** K2: menu kiri dikelompokkan per grup (peta statis FE + "Lainnya"). */
@@ -82,7 +91,10 @@ const items = ref<MasterRow[]>([])
 const total = ref(0)
 const page = ref(1)
 const perPage = ref(20)
-const loading = ref(false)
+/** CR-200 (B2): `true` sejak awal — render pertama tidak pernah menampilkan "belum ada data" sebelum respons. */
+const loading = ref(true)
+/** Nomor permintaan daftar terakhir; respons yang sudah digantikan (pindah master / muat ulang) dibuang. */
+let urutanMuat = 0
 /** Muat pertama per master belum selesai (skeleton 8 baris; muat ulang 6 baris, paginasi tetap tampil — U7). */
 const firstLoad = ref(true)
 const error = ref('')
@@ -240,17 +252,21 @@ function nameOf(row: MasterRow): string {
 
 async function loadMeta(): Promise<void> {
   metaError.value = ''
+  metaLoading.value = true
   try {
     metas.value = await masterService.meta()
     const requested = typeof route.params.entity === 'string' ? route.params.entity : ''
     activeKey.value = metas.value.some((m) => m.key === requested) ? requested : (metas.value[0]?.key ?? '')
   } catch (err) {
     metaError.value = isApiError(err) ? err.message : 'Gagal memuat daftar master.'
+  } finally {
+    metaLoading.value = false
   }
 }
 
 async function load(): Promise<void> {
   if (!meta.value) return
+  const saya = ++urutanMuat
   loading.value = true
   error.value = ''
   offline.value = false
@@ -264,19 +280,22 @@ async function load(): Promise<void> {
       filters: activeFieldFilters(),
     })
     // Halaman terakhir jadi kosong setelah hapus/pulihkan/ubah status: mundur ke halaman terakhir yang ada.
+    if (saya !== urutanMuat) return
     const lastPage = Math.max(1, Math.ceil(result.total / perPage.value))
     if (result.items.length === 0 && result.total > 0 && page.value > lastPage) {
       page.value = lastPage
-      loading.value = false
       await load()
       return
     }
     items.value = result.items
     total.value = result.total
   } catch (err) {
+    if (saya !== urutanMuat) return
     error.value = isApiError(err) ? err.message : 'Gagal memuat data.'
     offline.value = isApiError(err) && err.isNetworkError
-  } finally {
+  }
+  // Hanya permintaan terakhir yang mengakhiri keadaan memuat (respons basi sudah keluar di atas).
+  if (saya === urutanMuat) {
     loading.value = false
     firstLoad.value = false
   }
@@ -284,6 +303,12 @@ async function load(): Promise<void> {
 
 watch(activeKey, async (key, previous) => {
   if (!key) return
+  // CR-200 (B2): watcher berjalan sebelum render (flush 'pre'); keadaan "memuat" dinyalakan di sini, bukan sesudah
+  // filterCascade.init(), supaya master baru tidak sempat merender "belum ada data" atau daftar master lama.
+  urutanMuat++
+  loading.value = true
+  error.value = ''
+  offline.value = false
   if (previous && route.params.entity !== key) void router.replace({ name: 'master-data', params: { entity: key } })
   search.value = ''
   statusFilter.value = ''
@@ -356,6 +381,8 @@ const filterAktif = computed(
 async function resetFilter(): Promise<void> {
   clearTimeout(searchTimer)
   tahanWatcher = true
+  // CR-200 R1: sama dengan watcher master — permintaan yang masih berjalan dibatalkan (responsnya dibuang) sebelum await.
+  urutanMuat++
   loading.value = true
   search.value = ''
   statusFilter.value = ''
@@ -555,8 +582,10 @@ onMounted(() => {
         </h1>
         <p class="mt-0.5 text-[13px] leading-5 text-v5-text-secondary">Referensi yang dipakai dropdown seluruh modul. Hanya Super Admin.</p>
       </template>
-      <template v-if="meta" #actions>
-        <UiButton variant="accent" data-testid="master-add" @click="openCreate"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah {{ meta.label }}</UiButton>
+      <template v-if="meta || metaLoading" #actions>
+        <UiButton v-if="meta" variant="accent" class="muncul" data-testid="master-add" @click="openCreate"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah {{ meta.label }}</UiButton>
+        <!-- CR-200 (B1): tempat CTA selama meta dimuat (label master belum diketahui) supaya header tidak bergeser. -->
+        <span v-else class="block h-10 w-40 rounded-full bg-[rgb(15_23_42/0.12)] motion-safe:animate-pulse" aria-hidden="true" data-testid="master-add-placeholder" />
       </template>
 
       <div v-if="metaError" class="border-t border-v5-border-subtle bg-white" data-testid="master-meta-error">
@@ -576,12 +605,20 @@ onMounted(() => {
           ref="navEl"
           class="pane-fill flex gap-3 overflow-x-auto border-b border-v5-border-subtle px-3 py-3 lg:flex-col lg:gap-4 lg:overflow-x-hidden lg:overflow-y-auto lg:border-b-0 lg:border-r"
           aria-label="Daftar master"
+          :aria-busy="metaLoading || undefined"
           data-testid="master-nav"
         >
+          <!-- CR-200 (B1): skeleton menu kiri selama meta dimuat (bentuk = label grup + tombol). -->
+          <template v-if="metaLoading">
+            <div v-for="g in 3" :key="`sk-g-${g}`" class="flex shrink-0 items-center gap-1 lg:flex-col lg:items-stretch" aria-hidden="true" data-testid="master-nav-skeleton">
+              <span class="mx-2 my-1 block h-3 w-20 rounded bg-[rgb(15_23_42/0.12)] motion-safe:animate-pulse lg:mx-3 lg:mb-2" />
+              <span v-for="b in 3" :key="b" class="block h-9 w-28 rounded-v5-md bg-[rgb(15_23_42/0.12)] motion-safe:animate-pulse lg:w-auto" />
+            </div>
+          </template>
           <div
             v-for="grup in grupMaster"
             :key="grup.key"
-            class="flex shrink-0 items-center gap-1 lg:flex-col lg:items-stretch"
+            class="muncul flex shrink-0 items-center gap-1 lg:flex-col lg:items-stretch"
             role="group"
             :aria-labelledby="`master-grup-${grup.key}`"
             :data-testid="`master-grup-${grup.key}`"
@@ -607,7 +644,20 @@ onMounted(() => {
           </div>
         </nav>
 
-        <div v-if="meta" class="flex min-h-0 min-w-0 flex-col" data-testid="master-data-pane">
+        <!-- CR-200 (B1): kerangka panel data selama meta dimuat (baris filter + tabel), ukuran setara isi nyata. -->
+        <div v-if="metaLoading" class="flex min-h-0 min-w-0 flex-col" data-testid="master-data-skeleton">
+          <div class="flex shrink-0 flex-wrap items-end gap-3 border-b border-v5-border-subtle px-5 py-3" aria-hidden="true">
+            <span class="block h-[38px] min-w-[200px] flex-1 rounded-v5-md bg-[rgb(15_23_42/0.12)] motion-safe:animate-pulse" />
+            <span class="flex w-full flex-col gap-1 sm:w-52">
+              <span class="block h-4 w-14 rounded bg-[rgb(15_23_42/0.12)] motion-safe:animate-pulse" />
+              <span class="block h-[38px] rounded-v5-md bg-[rgb(15_23_42/0.12)] motion-safe:animate-pulse" />
+            </span>
+          </div>
+          <div class="table-fill bg-white">
+            <UiTableSkeleton :rows="8" :cols="4" />
+          </div>
+        </div>
+        <div v-else-if="meta" class="flex min-h-0 min-w-0 flex-col" data-testid="master-data-pane">
           <!-- U6: pencarian satu baris dengan filter berlabel (turun ke baris berikut di layar sempit). -->
           <div class="flex shrink-0 flex-wrap items-end gap-3 border-b border-v5-border-subtle px-5 py-3" data-testid="master-filter-bar">
             <UiSearchInput
@@ -658,14 +708,14 @@ onMounted(() => {
           <div v-if="loading" class="table-fill bg-white" data-testid="master-loading">
             <UiTableSkeleton :rows="firstLoad ? 8 : 6" :cols="meta.parent ? 5 : 4" :label="`Memuat ${meta.label}`" />
           </div>
-          <div v-else-if="error" class="table-fill bg-white" data-testid="master-error">
+          <div v-else-if="error" class="muncul table-fill bg-white" data-testid="master-error">
             <UiStateMessage :type="offline ? 'offline' : 'error'" :description="error">
               <template #actions>
                 <UiButton variant="secondary" data-testid="master-retry" @click="cobaLagi">Coba lagi</UiButton>
               </template>
             </UiStateMessage>
           </div>
-          <div v-else-if="items.length === 0" class="table-fill bg-white" data-testid="master-empty">
+          <div v-else-if="items.length === 0" class="muncul table-fill bg-white" data-testid="master-empty">
             <UiStateMessage v-if="filterAktif" type="no-result" description="Belum ada data yang cocok.">
               <template #actions>
                 <UiButton variant="secondary" data-testid="master-reset-filter" @click="resetFilter">Reset Filter</UiButton>
@@ -680,7 +730,7 @@ onMounted(() => {
           <div
             v-else
             ref="tableScroller"
-            class="table-fill overflow-x-auto bg-white"
+            class="muncul table-fill overflow-x-auto bg-white"
             data-testid="master-table-scroll"
             @scroll.passive="updateActionsShadow"
           >
@@ -750,3 +800,22 @@ onMounted(() => {
     />
   </section>
 </template>
+
+<style scoped>
+/* CR-200 (B1): isi nyata menggantikan skeleton dengan fade singkat (opacity saja → tanpa pergeseran tata letak). */
+@media (prefers-reduced-motion: no-preference) {
+  .muncul {
+    animation: master-muncul 180ms ease-out;
+  }
+}
+
+@keyframes master-muncul {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+</style>

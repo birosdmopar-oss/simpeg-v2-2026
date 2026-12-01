@@ -14,6 +14,8 @@ import { ambilFolderArsip, kosongkanFolderArsip, simpanFolderArsip } from '@/fea
 import { catatObjectUrlArsip } from '@/features/kepegawaian/arsip.popup'
 import type { ArsipFolderResponse } from '@/features/kepegawaian/arsip.types'
 
+import { keadaanSidebar, resetKeadaanSidebar } from '@/shared/layouts/sidebarState'
+
 import { authService } from '../services/auth.service'
 import { useAuthStore } from '../stores/auth.store'
 import { Role, type User } from '../types'
@@ -164,5 +166,36 @@ describe('useAuthStore — cache folder Arsip terikat sesi (MAKE-096)', () => {
     catatObjectUrlArsip('blob:uji/logout', { closed: false } as unknown as Window)
     useAuthStore().clearSession()
     expect(cabut).toHaveBeenCalledWith('blob:uji/logout')
+  })
+})
+
+describe('useAuthStore — keadaan sidebar per sesi (CR-200 R1 P2)', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    resetKeadaanSidebar()
+    vi.mocked(authService.me).mockReset()
+    vi.mocked(authService.logout).mockReset()
+  })
+
+  it('logout mereset posisi gulir menu dan submenu terbuka', async () => {
+    vi.mocked(authService.logout).mockResolvedValue(undefined)
+    const store = useAuthStore()
+    store.setSession(user(Role.PEGAWAI))
+    keadaanSidebar.gulirNav = 500
+    keadaanSidebar.submenuTerbuka = new Set(['layanan'])
+    await store.logout()
+    expect(keadaanSidebar.gulirNav).toBe(0)
+    expect(keadaanSidebar.submenuTerbuka.size).toBe(0)
+  })
+
+  it('sesi habis (fetchCurrentUser 401) juga mereset keadaan sidebar', async () => {
+    vi.mocked(authService.me).mockRejectedValue(apiError(401))
+    const store = useAuthStore()
+    keadaanSidebar.gulirNav = 300
+    keadaanSidebar.submenuTerbuka = new Set(['presensi'])
+    await store.fetchCurrentUser()
+    expect(store.status).toBe('guest')
+    expect(keadaanSidebar.gulirNav).toBe(0)
+    expect(keadaanSidebar.submenuTerbuka.size).toBe(0)
   })
 })

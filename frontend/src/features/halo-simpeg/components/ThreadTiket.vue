@@ -20,7 +20,7 @@ import { isApiError } from '@/lib/axios'
 import FormField from '@/shared/components/FormField.vue'
 import { useIsDesktop } from '@/shared/composables/useIsDesktop'
 import { formatApiDateTime } from '@/shared/utils/dateTime'
-import { UiBadge, UiButton, UiCheckbox, UiFileField, UiNotice, UiTooltip } from '@/shared/ui'
+import { UiBadge, UiButton, UiCheckbox, UiFileField, UiNotice, UiTooltip, UiContentSkeleton } from '@/shared/ui'
 import { galatPerKolom } from '@/shared/utils/galatKolom'
 
 import { BATAS_TIKET, EKSTENSI_LAMPIRAN, KODE_GALAT_TIKET, TEKS_GALAT_TIKET } from '../constants'
@@ -190,7 +190,7 @@ async function kirim(): Promise<void> {
       </UiButton>
     </div>
 
-    <p v-if="detailTiket.statusDetail === 'memuat' && !detail" class="py-8 text-center text-sm text-slate-500">Memuat...</p>
+    <UiContentSkeleton v-if="detailTiket.statusDetail === 'memuat' && !detail" varian="daftar" class="py-8" />
     <div v-else-if="detailTiket.statusDetail === 'galat'" class="space-y-3 py-6" data-testid="halo-thread-galat">
       <p class="text-sm text-danger" role="alert">{{ detailTiket.galatDetail?.pesan }}</p>
       <UiButton

@@ -171,3 +171,18 @@ describe('routes.presensi — rute publik', () => {
     }
   })
 })
+
+describe('VerifikasiSlipPage — pola auth V5 (CR-200 A)', () => {
+  it('memakai AuthCardLayout (brand h1 SIMPEG), judul halaman h2, teks dan testid tetap', async () => {
+    get.mockResolvedValue({
+      data: { status_keaslian: 'asli', periode: '2026-11', label_periode: 'November 2026', satker_penerbit: 'Satker Uji', waktu_terbit: '2026-11-20 08:00', nama: 'Nama Uji' },
+    } as never)
+    const wrapper = await mountPage()
+    expect(wrapper.find('[data-testid="auth-card"] [data-testid="verifikasi-slip"]').exists()).toBe(true)
+    expect(wrapper.get('h1').text()).toBe('SIMPEG')
+    expect(wrapper.get('h2').text()).toBe('Verifikasi Slip Gaji')
+    expect(wrapper.get('[data-testid="verifikasi-asli"] h3').text()).toBe('Dokumen Asli')
+    expect(wrapper.get('[data-testid="verifikasi-periode"]').text()).toBe('November 2026')
+    expect(wrapper.get('[data-testid="verifikasi-nama"]').text()).toBe('Nama Uji')
+  })
+})

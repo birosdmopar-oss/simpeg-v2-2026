@@ -10,7 +10,7 @@ import { useRouter } from 'vue-router'
 
 import { isApiError } from '@/lib/axios'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
-import { UiBadge, UiButton, UiIconButton, UiNotice, UiPagination, UiSelect, type SelectOption } from '@/shared/ui'
+import { UiBadge, UiButton, UiIconButton, UiNotice, UiPagination, UiSelect, type SelectOption, UiTableSkeleton } from '@/shared/ui'
 import { formatApiDateTime } from '@/shared/utils/dateTime'
 
 import { useRingkasanNotifikasi } from '../composables/useRingkasanNotifikasi'
@@ -156,7 +156,7 @@ async function hapus(): Promise<void> {
         </thead>
         <tbody class="divide-y divide-slate-200">
           <tr v-if="memuat && !data">
-            <td colspan="5" class="px-4 py-8 text-center text-body2 text-slate-500">Memuat…</td>
+            <td colspan="5" class="p-0"><UiTableSkeleton :rows="6" :cols="5" /></td>
           </tr>
           <tr v-else-if="!data || data.items.length === 0">
             <td colspan="5" class="px-4 py-10 text-center text-body2 text-slate-500" data-testid="notifikasi-empty">

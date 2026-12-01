@@ -10,7 +10,7 @@ import { onMounted, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import { formatApiDateTime } from '@/shared/utils/dateTime'
-import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiSelect, UiTextField, type SelectOption } from '@/shared/ui'
+import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiSelect, UiTextField, type SelectOption, UiTableSkeleton } from '@/shared/ui'
 import { galatPerKolom } from '@/shared/utils/galatKolom'
 
 import { statistikChatbotService } from '../../services/chatbot.service'
@@ -144,7 +144,7 @@ onMounted(() => void muat())
           </thead>
           <tbody class="divide-y divide-slate-100">
             <tr v-if="memuat">
-              <td colspan="7" class="px-4 py-8 text-center text-slate-500">Memuat...</td>
+              <td colspan="7" class="p-0"><UiTableSkeleton :rows="6" :cols="7" /></td>
             </tr>
             <tr v-else-if="items.length === 0">
               <td colspan="7" class="px-4 py-8 text-center text-slate-500">Belum ada riwayat yang cocok.</td>

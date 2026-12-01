@@ -10,7 +10,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiButton, UiCard, UiNotice, UiSelect, type SelectOption } from '@/shared/ui'
+import { UiButton, UiCard, UiNotice, UiSelect, type SelectOption, UiContentSkeleton } from '@/shared/ui'
 
 import OrgChartNode from '../components/OrgChartNode.vue'
 import { describeApiError } from '../services/apiErrors'
@@ -97,7 +97,7 @@ const indent = (level: number): string => (level > 1 ? '─── ' : '─ ')
 
       <UiNotice v-if="errorUnduh" tone="danger" class="mb-3" data-testid="struktur-error-unduh">{{ errorUnduh }}</UiNotice>
       <UiNotice v-if="error" tone="danger" data-testid="struktur-error">{{ error }}</UiNotice>
-      <p v-else-if="memuat && !data" class="text-body2 text-slate-500">Memuat struktur organisasi…</p>
+      <UiContentSkeleton v-else-if="memuat && !data" varian="pohon" label="Memuat struktur organisasi" />
       <template v-else-if="data">
         <h2 class="mb-1 text-center text-h5 text-slate-900" data-testid="struktur-judul">
           Struktur Organisasi<br />{{ data.judul }}

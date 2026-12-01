@@ -16,7 +16,7 @@ import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import StatusBadge from '@/shared/components/StatusBadge.vue'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiSelect, UiTextField } from '@/shared/ui'
+import { UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiSelect, UiTextField, UiTableSkeleton } from '@/shared/ui'
 
 import KonketFormDialog from '../components/KonketFormDialog.vue'
 import { describeApiError } from '../services/apiErrors'
@@ -231,7 +231,7 @@ const STATUS_OPSI = [
           </thead>
           <tbody class="divide-y divide-slate-200">
             <tr v-if="memuat && !data">
-              <td :colspan="admin ? 7 : 5" class="px-4 py-8 text-center text-body2 text-slate-500">Memuat…</td>
+              <td :colspan="admin ? 7 : 5" class="p-0"><UiTableSkeleton :rows="6" :cols="admin ? 7 : 5" /></td>
             </tr>
             <tr v-else-if="!data || data.items.length === 0">
               <td :colspan="admin ? 7 : 5" class="px-4 py-10 text-center text-body2 text-slate-500" data-testid="konket-empty">

@@ -8,7 +8,7 @@
 import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 
 import { isApiError } from '@/lib/axios'
-import { UiAvatar, UiCard, UiCarouselPanel } from '@/shared/ui'
+import { UiAvatar, UiCard, UiCarouselPanel, UiContentSkeleton } from '@/shared/ui'
 
 import { berandaService } from '../services/beranda.service'
 import type { HariUlangTahun, UlangTahunItem } from '../types'
@@ -51,7 +51,7 @@ onBeforeUnmount(() => {
   <UiCard :title="JUDUL[hari]" :data-testid="`beranda-ulang-tahun-${hari}`">
     <div class="px-5 pb-5">
       <p v-if="error" class="text-sm text-red-700" role="alert">{{ error }}</p>
-      <p v-else-if="loading" class="text-sm text-slate-500">Memuat...</p>
+      <UiContentSkeleton v-else-if="loading" varian="daftar" />
       <UiCarouselPanel v-else :items="items" :label="JUDUL[hari]">
         <template #item="{ item }">
           <div class="flex items-center gap-4" :data-testid="`beranda-ulang-tahun-${hari}-item`">

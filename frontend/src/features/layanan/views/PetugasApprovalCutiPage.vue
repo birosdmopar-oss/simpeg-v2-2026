@@ -12,7 +12,7 @@ import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiButton, UiCard, UiNotice, UiPagination } from '@/shared/ui'
+import { UiButton, UiCard, UiNotice, UiPagination, UiTableSkeleton } from '@/shared/ui'
 
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 
@@ -144,7 +144,7 @@ onMounted(() => void muat())
               </thead>
               <tbody class="divide-y divide-slate-100">
                 <tr v-if="memuat">
-                  <td colspan="5" class="px-4 py-8 text-center text-slate-500">Memuat...</td>
+                  <td colspan="5" class="p-0"><UiTableSkeleton :rows="6" :cols="5" /></td>
                 </tr>
                 <tr v-else-if="!daftar || daftar.items.length === 0">
                   <td colspan="5" class="px-4 py-8 text-center text-slate-500" data-testid="pa-kosong">Belum ada petugas approval cuti.</td>

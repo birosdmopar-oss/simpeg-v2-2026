@@ -12,7 +12,7 @@ import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiTextField } from '@/shared/ui'
+import { UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiTextField, UiTableSkeleton } from '@/shared/ui'
 
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 
@@ -171,7 +171,7 @@ const tanpaData = computed(() => daftar.value !== null && daftar.value.items.len
             </thead>
             <tbody class="divide-y divide-slate-100">
               <tr v-if="memuat">
-                <td colspan="8" class="px-4 py-8 text-center text-slate-500">Memuat...</td>
+                <td colspan="8" class="p-0"><UiTableSkeleton :rows="6" :cols="8" /></td>
               </tr>
               <tr v-else-if="tanpaData">
                 <td colspan="8" class="px-4 py-8 text-center text-slate-500" data-testid="saldo-kosong">Belum ada saldo cuti untuk tahun ini.</td>

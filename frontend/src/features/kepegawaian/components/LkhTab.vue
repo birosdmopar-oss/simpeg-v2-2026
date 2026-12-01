@@ -13,7 +13,7 @@ import { onMounted, ref, watch } from 'vue'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
-import { UiBadge, UiButton, UiCard, UiNotice, UiPagination } from '@/shared/ui'
+import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiTableSkeleton } from '@/shared/ui'
 
 import { describeApiError } from '../services/apiErrors'
 import { simpanBerkas } from '../services/berkasUnduhan'
@@ -162,7 +162,7 @@ function tambah(): void {
         </thead>
         <tbody class="divide-y divide-slate-200">
           <tr v-if="memuat && !data">
-            <td colspan="5" class="px-4 py-8 text-center text-body2 text-slate-500">Memuat…</td>
+            <td colspan="5" class="p-0"><UiTableSkeleton :rows="6" :cols="5" /></td>
           </tr>
           <tr v-else-if="!data || data.items.length === 0">
             <td colspan="5" class="px-4 py-10 text-center text-body2 text-slate-500" data-testid="lkh-tab-empty">Belum ada laporan kerja harian.</td>

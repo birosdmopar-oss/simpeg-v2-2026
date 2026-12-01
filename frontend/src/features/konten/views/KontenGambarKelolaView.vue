@@ -12,7 +12,7 @@ import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import type { SelectOption } from '@/shared/ui'
-import { UiSelect } from '@/shared/ui'
+import { UiSelect, UiTableSkeleton } from '@/shared/ui'
 
 import GambarKonten from '../components/GambarKonten.vue'
 import KontenGambarFormDialog from '../components/KontenGambarFormDialog.vue'
@@ -220,7 +220,7 @@ onMounted(() => {
         </thead>
         <tbody class="divide-y divide-slate-100">
           <tr v-if="loading">
-            <td :colspan="ADA_STATUS ? 8 : 7" class="px-4 py-8 text-center text-slate-500">Memuat...</td>
+            <td :colspan="ADA_STATUS ? 8 : 7" class="p-0"><UiTableSkeleton :rows="6" :cols="ADA_STATUS ? 8 : 7" /></td>
           </tr>
           <tr v-else-if="items.length === 0">
             <td :colspan="ADA_STATUS ? 8 : 7" class="px-4 py-8 text-center text-slate-500">Belum ada {{ nama.toLowerCase() }} yang cocok.</td>

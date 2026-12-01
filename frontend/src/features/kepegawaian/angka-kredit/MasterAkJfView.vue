@@ -12,6 +12,7 @@ import { isApiError } from '@/lib/axios'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
+import { UiTableSkeleton } from '@/shared/ui'
 
 import AkJfFormDialog from './AkJfFormDialog.vue'
 import { akJfService, type AkJfRow } from './akJf.service'
@@ -131,7 +132,7 @@ onMounted(() => void load())
         </thead>
         <tbody class="divide-y divide-slate-100">
           <tr v-if="loading">
-            <td colspan="7" class="px-4 py-8 text-center text-slate-500">Memuat...</td>
+            <td colspan="7" class="p-0"><UiTableSkeleton :rows="6" :cols="7" /></td>
           </tr>
           <tr v-else-if="filtered.length === 0">
             <td colspan="7" class="px-4 py-8 text-center text-slate-500" data-testid="ak-jf-kosong">Belum ada angka kredit JF yang cocok.</td>

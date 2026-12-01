@@ -13,7 +13,7 @@ import { isApiError } from '@/lib/axios'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
-import { UiButton, UiCard, UiExportMenu, UiNotice, UiPagination, UiSearchInput, UiSelect, type SelectOption } from '@/shared/ui'
+import { UiButton, UiCard, UiExportMenu, UiNotice, UiPagination, UiSearchInput, UiSelect, type SelectOption, UiTableSkeleton } from '@/shared/ui'
 
 import MasterChatbotFormDialog, { type JenisMasterChatbot } from '../../components/admin/MasterChatbotFormDialog.vue'
 import StatusChatbotBadge from '../../components/admin/StatusChatbotBadge.vue'
@@ -204,7 +204,7 @@ onBeforeUnmount(() => {
           </thead>
           <tbody class="divide-y divide-slate-100">
             <tr v-if="memuat">
-              <td :colspan="jenis === 'kategori' ? 5 : 4" class="px-4 py-8 text-center text-slate-500">Memuat...</td>
+              <td :colspan="jenis === 'kategori' ? 5 : 4" class="p-0"><UiTableSkeleton :rows="6" :cols="jenis === 'kategori' ? 5 : 4" /></td>
             </tr>
             <tr v-else-if="items.length === 0">
               <td :colspan="jenis === 'kategori' ? 5 : 4" class="px-4 py-8 text-center text-slate-500">Belum ada {{ jenis }} yang cocok.</td>

@@ -11,7 +11,7 @@ import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import type { SelectOption } from '@/shared/ui'
-import { UiSelect } from '@/shared/ui'
+import { UiSelect, UiTableSkeleton } from '@/shared/ui'
 
 import DiboFormDialog from '../components/DiboFormDialog.vue'
 import { diboKelolaService, masterKontenService } from '../services/kelolaTeks.service'
@@ -178,7 +178,7 @@ onMounted(() => {
         </thead>
         <tbody class="divide-y divide-slate-100">
           <tr v-if="loading">
-            <td colspan="7" class="px-4 py-8 text-center text-slate-500">Memuat...</td>
+            <td colspan="7" class="p-0"><UiTableSkeleton :rows="6" :cols="7" /></td>
           </tr>
           <tr v-else-if="items.length === 0">
             <td colspan="7" class="px-4 py-8 text-center text-slate-500">Belum ada DIBO yang cocok.</td>

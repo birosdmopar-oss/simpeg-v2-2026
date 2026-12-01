@@ -434,16 +434,17 @@ describe('Chatbot Manager — review CR (M-1..M-3, M-9, M-11)', () => {
     const w = await pasang(RiwayatChatbotView)
     w.findAllComponents({ name: 'UiSelect' })[0]!.vm.$emit('update:modelValue', '1')
     await flushPromises()
-    // N-5: permintaan lama selesai lebih dulu → diabaikan dan "Memuat..." tetap tampil sampai permintaan terakhir selesai.
+    // N-5: permintaan lama selesai lebih dulu → diabaikan dan status memuat (CR-200: skeleton tabel) tetap tampil
+    // sampai permintaan terakhir selesai.
     pertama.lepas(daftar([riwayatRow(1, 'lama')]))
     await flushPromises()
-    expect(w.text()).toContain('Memuat...')
+    expect(w.find('[data-ui="table-skeleton"][aria-busy="true"]').exists()).toBe(true)
     expect(w.find('[data-testid="chatbot-riwayat-row-1"]').exists()).toBe(false)
     kedua.lepas(daftar([riwayatRow(2, 'baru')]))
     await flushPromises()
     expect(w.find('[data-testid="chatbot-riwayat-row-2"]').exists()).toBe(true)
     expect(w.find('[data-testid="chatbot-riwayat-row-1"]').exists()).toBe(false)
-    expect(w.text()).not.toContain('Memuat...')
+    expect(w.find('[data-ui="table-skeleton"]').exists()).toBe(false)
   })
 
   it('M-3: galat permintaan lama tidak menimpa hasil terbaru (Master)', async () => {

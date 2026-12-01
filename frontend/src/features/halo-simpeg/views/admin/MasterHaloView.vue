@@ -15,7 +15,7 @@ import { isApiError } from '@/lib/axios'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
-import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiSelect, type SelectOption } from '@/shared/ui'
+import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiSelect, type SelectOption, UiTableSkeleton } from '@/shared/ui'
 
 import MasterHaloFormDialog from '../../components/admin/MasterHaloFormDialog.vue'
 import PetugasFormDialog from '../../components/admin/PetugasFormDialog.vue'
@@ -246,7 +246,7 @@ const kolom = computed(() => (props.bagian === 'kategori' ? 5 : props.bagian ===
           </thead>
           <tbody class="divide-y divide-slate-100">
             <tr v-if="memuat && items.length === 0">
-              <td :colspan="kolom" class="px-4 py-8 text-center text-slate-500">Memuat...</td>
+              <td :colspan="kolom" class="p-0"><UiTableSkeleton :rows="6" :cols="kolom" /></td>
             </tr>
             <tr v-else-if="items.length === 0">
               <td :colspan="kolom" class="px-4 py-8 text-center text-slate-500" :data-testid="`halo-${bagian}-kosong`">

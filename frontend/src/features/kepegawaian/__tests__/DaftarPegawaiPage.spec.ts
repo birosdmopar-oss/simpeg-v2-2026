@@ -4,6 +4,9 @@
  * Debounce 250 ms ditunggu dengan timer sungguhan.
  */
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../services/pegawai.service', () => ({
@@ -333,5 +336,58 @@ describe('DaftarPegawaiPage — aksi & role', () => {
 
     const { wrapper } = await mountList(Role.MENTERI)
     expect(wrapper.find('[data-testid="add-pegawai"]').exists()).toBe(false)
+  })
+})
+
+describe('DaftarPegawaiPage — tampilan V5 (CR-200 D)', () => {
+  it('D1: kotak cari Filter Kolom = UiSearchInput V5 (38 px, radius V5), bukan input search bawaan', async () => {
+    const { wrapper } = await mountList()
+    await wrapper.get('[data-testid="column-picker-trigger"]').trigger('click')
+    await flushPromises()
+    const cari = document.body.querySelector<HTMLInputElement>('[data-testid="column-picker-search"]')
+    expect(cari?.classList.contains('rounded-v5-md')).toBe(true)
+    expect(cari?.classList.contains('h-[38px]')).toBe(true)
+    expect(cari?.getAttribute('placeholder')).toBe('Cari kolom...')
+    expect(document.body.querySelector(`label[for="${cari?.id}"]`)?.textContent).toBe('Cari kolom')
+  })
+
+  it('R1: popover Filter Kolom berjarak aman 16 px dari tepi layar dan tingginya dibatasi sisa ruang (bisa digulir)', async () => {
+    const { wrapper } = await mountList()
+    await wrapper.get('[data-testid="column-picker-trigger"]').trigger('click')
+    await flushPromises()
+    // collision-padding tidak dirender ke DOM (prop radix ke floating-ui): diperiksa di sumber komponen.
+    expect(readFileSync(resolve(__dirname, '../components/PegawaiColumnPicker.vue'), 'utf-8')).toContain(':collision-padding="16"')
+    const el = document.body.querySelector<HTMLElement>('[data-testid="column-picker"]')
+    expect(el?.className).toContain('max-h-[var(--radix-popover-content-available-height)]')
+    expect(el?.className).toContain('w-[min(42rem,calc(100vw-2rem))]')
+  })
+
+  it('D2: toolbar satu kolom di < sm (kontrol selebar kartu), satu baris di ≥ sm', async () => {
+    const { wrapper } = await mountList()
+    const toolbar = wrapper.get('[data-testid="pegawai-list-page"] input[type="search"]').element.closest('.flex-col.sm\\:flex-row')
+    expect(toolbar).not.toBeNull()
+    expect(wrapper.get('[data-testid="column-picker-trigger"]').classes()).toEqual(expect.arrayContaining(['w-full', 'sm:w-auto']))
+  })
+
+  it('D3: header satu baris berlatar opak (termasuk pojok Aksi) dengan garis bawah yang ikut menempel', async () => {
+    const { wrapper } = await mountList()
+    expect(wrapper.findAll('[data-testid="pegawai-table"] thead tr')).toHaveLength(1)
+    const ths = wrapper.findAll('[data-testid="pegawai-table"] thead th')
+    for (const th of ths) expect(th.classes()).toEqual(expect.arrayContaining(['bg-slate-50', 'shadow-[inset_0_-1px_0_rgb(226_232_240)]']))
+    expect(ths.at(-1)?.classes()).toEqual(expect.arrayContaining(['sticky', 'right-0']))
+  })
+
+  it('D3: header sticky bersama (main.css) di atas isi ber-z-10 (avatar, sel Aksi) dan di bawah navbar (z-20)', () => {
+    const css = readFileSync(resolve(__dirname, '../../../assets/main.css'), 'utf-8')
+    const z = (sel: string): number => {
+      const i = css.indexOf(`${sel} {`)
+      expect(i).toBeGreaterThan(-1)
+      return Number(/z-index:\s*(\d+)/.exec(css.slice(i, css.indexOf('}', i)))?.[1])
+    }
+    const header = z(':where(.table-fill) thead th')
+    const pojok = z(':where(.table-fill) thead th:is(.sticky, .col-sticky-kiri)')
+    expect(header).toBeGreaterThan(10)
+    expect(pojok).toBeGreaterThan(header)
+    expect(pojok).toBeLessThan(20)
   })
 })

@@ -161,7 +161,8 @@ describe('tab Instansi Lain', () => {
     selesaiPegawai({ items: [], total: 0, page: 1, per_page: 25, bulan: '2026-09', lingkup: {} })
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Memuat...')
+    // CR-200: status memuat tabel = skeleton (role status, aria-busy), bukan baris teks "Memuat...".
+    expect(wrapper.find('[data-ui="table-skeleton"][aria-busy="true"]').exists()).toBe(true)
   })
 })
 

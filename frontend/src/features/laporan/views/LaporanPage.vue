@@ -9,7 +9,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiBarChart, UiCard, UiDonutChart, UiExportMenu, UiNotice, UiProgressBar, UiSearchInput, UiSelect } from '@/shared/ui'
+import { UiBarChart, UiCard, UiDonutChart, UiExportMenu, UiNotice, UiProgressBar, UiSearchInput, UiSelect, UiContentSkeleton } from '@/shared/ui'
 import type { ExportFormat, SelectOption } from '@/shared/ui'
 
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
@@ -133,7 +133,7 @@ async function onExport(format: ExportFormat['key']): Promise<void> {
         </div>
         <p v-if="kosong" class="py-10 text-center text-slate-500" data-testid="laporan-kosong">Tidak ada data pada lingkup ini</p>
         <UiBarChart v-else-if="data" :categories="data.baris.map((b) => b.label)" :series="barSeries" :caption="judul" />
-        <p v-else-if="!failure" class="py-10 text-center text-slate-500">Memuat…</p>
+        <UiContentSkeleton v-else-if="!failure" varian="grafik" />
       </UiCard>
 
       <div v-if="data && !kosong" class="grid gap-5 lg:grid-cols-2">

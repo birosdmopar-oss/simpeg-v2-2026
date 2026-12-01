@@ -13,7 +13,7 @@ import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import type { SelectOption } from '@/shared/ui'
-import { UiSearchInput, UiSelect } from '@/shared/ui'
+import { UiSearchInput, UiSelect, UiTableSkeleton } from '@/shared/ui'
 
 import FormDigitalEditorDialog from '../components/FormDigitalEditorDialog.vue'
 import FormDigitalTargetDialog from '../components/FormDigitalTargetDialog.vue'
@@ -182,7 +182,7 @@ onMounted(() => void load())
         </thead>
         <tbody class="divide-y divide-slate-100">
           <tr v-if="loading">
-            <td colspan="8" class="px-4 py-8 text-center text-slate-500">Memuat...</td>
+            <td colspan="8" class="p-0"><UiTableSkeleton :rows="6" :cols="8" /></td>
           </tr>
           <tr v-else-if="items.length === 0">
             <td colspan="8" class="px-4 py-8 text-center text-slate-500">Belum ada form digital yang cocok.</td>

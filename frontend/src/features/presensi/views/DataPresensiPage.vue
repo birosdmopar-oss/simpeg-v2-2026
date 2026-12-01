@@ -16,7 +16,7 @@ import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiBadge, UiButton, UiNotice, UiPagination, UiSearchInput, UiSelect, UiTextField } from '@/shared/ui'
+import { UiBadge, UiButton, UiNotice, UiPagination, UiSearchInput, UiSelect, UiTextField, UiTableSkeleton } from '@/shared/ui'
 
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 
@@ -254,7 +254,7 @@ onMounted(async () => {
             <tbody class="divide-y divide-slate-100">
               <!-- CR-082 (T5A-04): baris lama tetap terpasang selama muat ulang (fokus ⋮ tidak ikut lepas). -->
               <tr v-if="memuatDaftar && (!daftar || daftar.items.length === 0)">
-                <td colspan="5" class="px-4 py-8 text-center text-slate-500">Memuat...</td>
+                <td colspan="5" class="p-0"><UiTableSkeleton :rows="6" :cols="5" /></td>
               </tr>
               <tr v-else-if="!daftar || daftar.items.length === 0">
                 <td colspan="5" class="px-4 py-8 text-center text-slate-500" data-testid="data-presensi-kosong">Tidak ada pegawai yang cocok.</td>
@@ -298,7 +298,7 @@ onMounted(async () => {
             </thead>
             <tbody class="divide-y divide-slate-100">
               <tr v-if="memuatDetail && (!detail || detail.items.length === 0)">
-                <td :colspan="adaAksiBaris ? 8 : 7" class="px-4 py-8 text-center text-slate-500">Memuat...</td>
+                <td :colspan="adaAksiBaris ? 8 : 7" class="p-0"><UiTableSkeleton :rows="6" :cols="adaAksiBaris ? 8 : 7" /></td>
               </tr>
               <tr v-else-if="!detail || detail.items.length === 0">
                 <td :colspan="adaAksiBaris ? 8 : 7" class="px-4 py-8 text-center text-slate-500" data-testid="data-presensi-detail-kosong">Belum ada data presensi.</td>

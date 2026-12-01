@@ -16,6 +16,7 @@ import { ROLE_LABELS } from '@/features/auth/types'
 import { BannerCarousel, PopupAktifDialog } from '@/features/konten'
 import { isApiError } from '@/lib/axios'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
+import { UiContentSkeleton } from '@/shared/ui'
 
 import AdminDashboard from '../components/AdminDashboard.vue'
 import PegawaiDashboard from '../components/PegawaiDashboard.vue'
@@ -67,7 +68,7 @@ onMounted(() => {
       <BannerCarousel v-if="KONTEN_BERANDA_AKTIF" />
 
       <p v-if="error" class="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ error }}</p>
-      <p v-else-if="loading && !ringkasan" class="text-sm text-v5-text-secondary" data-testid="beranda-memuat">Memuat ringkasan…</p>
+      <UiContentSkeleton v-else-if="loading && !ringkasan" varian="statistik" label="Memuat ringkasan" data-testid="beranda-memuat" />
 
       <template v-if="keluargaAdmin">
         <AdminDashboard v-if="dataAdmin" :ringkasan="dataAdmin" />

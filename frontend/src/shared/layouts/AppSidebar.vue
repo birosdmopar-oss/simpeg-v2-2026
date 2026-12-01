@@ -18,6 +18,11 @@
  * - Item ber-`badge`: angka di kanan label; saat ciut berganti titik penanda di ikon + jumlah `sr-only` (MAKE-073, AC-E08.12).
  *
  * Logo: aset `assets/auth/logo-kemenpar-128.png` (sama dengan halaman auth CR-190).
+ *
+ * CR-200 (F): setiap halaman memasang `RedesignShell` sendiri sehingga sidebar dipasang ulang tiap pindah rute. Posisi
+ * gulir `nav-main` dan submenu yang terbuka disimpan di `sidebarState.ts` (tingkat modul) lalu dipulihkan di `onMounted`
+ * (sebelum paint pertama, tanpa lompatan dari atas). Sesudah itu item aktif (`aria-current="page"`, termasuk anak
+ * submenu) digulir seperlunya ke dalam area menu bila berada di luar tampilan (hanya daftar menu, langsung tanpa animasi).
  */
 import { ChevronDown, ChevronsLeft, ChevronsRight, KeyRound, LogOut, X } from 'lucide-vue-next'
 import {
@@ -27,7 +32,7 @@ import {
   DropdownMenuRoot,
   DropdownMenuTrigger,
 } from 'radix-vue'
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import logoKemenpar from '@/assets/auth/logo-kemenpar-128.png'
@@ -35,6 +40,7 @@ import { useIsDesktop } from '@/shared/composables/useIsDesktop'
 import { UiAvatar, UiTooltip } from '@/shared/ui'
 
 import type { NavChild, NavGroup, NavItem } from './nav.config'
+import { keadaanSidebar } from './sidebarState'
 
 const props = defineProps<{
   groups: NavGroup[]
@@ -73,7 +79,18 @@ const isActive = (item: NavItem): boolean => isActivePath(pathOf(item.to))
 const isChildActive = (child: NavChild): boolean => isActivePath(pathOf(child.to))
 const hasActiveChild = (item: NavItem): boolean => (item.children ?? []).some(isChildActive)
 
-const openKeys = ref<Set<string>>(new Set())
+/** CR-200 (F): submenu terbuka dibagi antar-instans (bertahan saat sidebar dipasang ulang). */
+/** CR-200 R2: generasi keadaan saat sidebar ini dipasang; sesudah reset (Keluar) instans ini tidak menyimpan lagi. */
+const generasiSaya = keadaanSidebar.generasi
+const masihBerlaku = (): boolean => keadaanSidebar.generasi === generasiSaya
+const openKeys = ref<Set<string>>(keadaanSidebar.submenuTerbuka)
+watch(
+  openKeys,
+  (buka) => {
+    if (masihBerlaku()) keadaanSidebar.submenuTerbuka = new Set(buka)
+  },
+  { deep: true },
+)
 
 function syncOpenWithRoute(): void {
   for (const group of props.groups) {
@@ -94,6 +111,40 @@ function toggleParent(item: NavItem): void {
   if (openKeys.value.has(item.key)) openKeys.value.delete(item.key)
   else openKeys.value.add(item.key)
 }
+
+const navMain = ref<HTMLElement | null>(null)
+
+function simpanGulir(): void {
+  if (navMain.value && masihBerlaku()) keadaanSidebar.gulirNav = navMain.value.scrollTop
+}
+
+/** Gulir daftar menu seperlunya sampai item aktif terlihat; tidak berbuat apa-apa bila sudah terlihat. */
+function tampilkanItemAktif(): void {
+  const nav = navMain.value
+  const aktif = nav?.querySelector<HTMLElement>('[aria-current="page"]')
+  if (!nav || !aktif) return
+  const n = nav.getBoundingClientRect()
+  const a = aktif.getBoundingClientRect()
+  const ruang = 16
+  if (a.top < n.top) nav.scrollTop += a.top - n.top - ruang
+  else if (a.bottom > n.bottom) nav.scrollTop += a.bottom - n.bottom + ruang
+  else return
+  simpanGulir()
+}
+
+onMounted(() => {
+  if (navMain.value) navMain.value.scrollTop = keadaanSidebar.gulirNav
+  tampilkanItemAktif()
+})
+onBeforeUnmount(simpanGulir)
+// Pindah rute tanpa memasang ulang sidebar (mis. /faq/:id): item aktif baru tetap terlihat.
+watch(
+  () => route.path,
+  async () => {
+    await nextTick()
+    tampilkanItemAktif()
+  },
+)
 
 function closeMobile(): void {
   emit('update:mobileOpen', false)
@@ -221,7 +272,14 @@ const menuItemBase = 'flex w-full cursor-pointer items-center gap-3 rounded-v5-m
         Menu (area gulir mandiri). `relative` = kotak penampung bagi label `sr-only` (absolute) item menu saat ciut; tanpa itu
         label lolos dari overflow-y-auto dan menambah tinggi dokumen (window bisa tergulir beberapa piksel, CR-060).
       -->
-      <nav class="sidebar-scroll relative min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4" :class="ciut ? 'px-3' : ''" aria-label="Navigasi utama" data-testid="nav-main">
+      <nav
+        ref="navMain"
+        class="sidebar-scroll relative min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4"
+        :class="ciut ? 'px-3' : ''"
+        aria-label="Navigasi utama"
+        data-testid="nav-main"
+        @scroll.passive="simpanGulir"
+      >
         <div v-for="group in groups" :key="group.key" class="space-y-1">
           <p v-if="group.title && !ciut" class="px-3 pb-1 pt-1 text-[11px] font-bold uppercase leading-4 tracking-[0.88px] text-brand-primary">
             {{ group.title }}

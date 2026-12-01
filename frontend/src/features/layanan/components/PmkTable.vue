@@ -8,6 +8,7 @@ import { computed, ref } from 'vue'
 
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
+import { UiTableSkeleton } from '@/shared/ui'
 
 import { aksiBarisPmk, labelAksiPmk } from '../rowActionsPmk'
 import type { PmkItem } from '../types'
@@ -44,7 +45,7 @@ const periode = (r: PmkItem): string => `${tgl(r.tgl_awal)} s.d. ${tgl(r.tgl_akh
       </thead>
       <tbody class="divide-y divide-slate-200">
         <tr v-if="memuat && items.length === 0">
-          <td :colspan="kolom" class="px-4 py-8 text-center text-body2 text-slate-500">Memuat…</td>
+          <td :colspan="kolom" class="p-0"><UiTableSkeleton :rows="6" :cols="kolom" /></td>
         </tr>
         <tr v-else-if="items.length === 0">
           <td :colspan="kolom" class="px-4 py-10 text-center text-body2 text-slate-500" data-testid="pmk-empty">{{ kosong }}</td>

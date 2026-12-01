@@ -9,7 +9,7 @@ import { onMounted, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 
 import { isApiError } from '@/lib/axios'
-import { UiBadge, UiIconButton, UiNotice, UiPagination } from '@/shared/ui'
+import { UiBadge, UiIconButton, UiNotice, UiPagination, UiContentSkeleton } from '@/shared/ui'
 import { formatApiDateTime } from '@/shared/utils/dateTime'
 
 import { notifikasiService } from '../services/notifikasi.service'
@@ -47,7 +47,7 @@ function onAction(key: string, row: ItemApproval): void {
   <div data-testid="notifikasi-butuh-approval">
     <UiNotice v-if="galat" tone="danger" class="mb-4">{{ galat }}</UiNotice>
 
-    <p v-if="memuat && !data" class="py-8 text-center text-body2 text-slate-500">Memuat…</p>
+    <UiContentSkeleton v-if="memuat && !data" varian="daftar" class="py-8" />
     <p v-else-if="data && data.grup.length === 0" class="py-10 text-center text-body2 text-slate-500" data-testid="butuh-approval-empty">
       Tidak ada data yang menunggu persetujuan Anda.
     </p>

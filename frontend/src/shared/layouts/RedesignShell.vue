@@ -29,6 +29,7 @@ import { UiBreadcrumb, type Crumb } from '@/shared/ui'
 import AppSidebar from './AppSidebar.vue'
 import AppTopbar from './AppTopbar.vue'
 import { ACTIVE_PHASE, buildNav } from './nav.config'
+import { resetKeadaanSidebar } from './sidebarState'
 
 const props = defineProps<{ breadcrumbs?: Crumb[] }>()
 
@@ -161,6 +162,8 @@ async function logout(): Promise<void> {
   } finally {
     resetPengingatCuti()
     resetRingkasanNotifikasi()
+    // CR-200 R1 (P2): posisi gulir menu + submenu terbuka tidak terbawa ke akun berikutnya di tab yang sama.
+    resetKeadaanSidebar()
     await router.push({ name: 'login' })
   }
 }
