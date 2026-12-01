@@ -84,6 +84,15 @@ describe('Hari Libur V5', () => {
     expect(w.get('[data-testid="hari-libur-col-actions"]').classes()).toEqual(expect.arrayContaining(['sticky', 'right-0']))
   })
 
+  it('R1: kolom skeleton = jumlah kolom tabel (7 admin, 6 hanya baca)', async () => {
+    vi.mocked(hariLiburService.list).mockReturnValue(new Promise(() => {}))
+    let w = await pasangHariLibur()
+    expect(w.getComponent({ name: 'UiTableSkeleton' }).props('cols')).toBe(7)
+    w.unmount()
+    w = await pasangHariLibur(Role.MENTERI)
+    expect(w.getComponent({ name: 'UiTableSkeleton' }).props('cols')).toBe(6)
+  })
+
   it('peran hanya baca: tanpa CTA, tanpa filter Status, tanpa kolom Aksi (seperti main)', async () => {
     const w = await pasangHariLibur(Role.MENTERI)
     expect(w.find('[data-testid="hari-libur-add"]').exists()).toBe(false)
@@ -286,5 +295,23 @@ describe('Catatan review CR-198', () => {
     expect((berikut.element as HTMLButtonElement).disabled).toBe(true)
     expect(document.activeElement?.getAttribute('aria-current')).toBe('page')
     expect(document.activeElement?.textContent?.trim()).toBe('3')
+  })
+
+  it('(b) kasus negatif: perubahan page dari luar (bukan dari panah) tidak memindah fokus', async () => {
+    const luar = document.createElement('button')
+    document.body.appendChild(luar)
+    luar.focus()
+    const w = mount(UiPagination, { props: { page: 2, perPage: 10, total: 30 }, attachTo: document.body })
+    await w.setProps({ page: 3 })
+    await flushPromises()
+    expect(document.activeElement).toBe(luar)
+    // Klik angka halaman (bukan panah) ke halaman batas juga tidak memindah fokus.
+    const satu = w.findAll('nav button').find((b) => b.text() === '1')!
+    ;(satu.element as HTMLButtonElement).focus()
+    await satu.trigger('click')
+    await w.setProps({ page: 1 })
+    await flushPromises()
+    expect(document.activeElement).toBe(satu.element)
+    luar.remove()
   })
 })

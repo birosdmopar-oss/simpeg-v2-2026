@@ -331,7 +331,7 @@ const TH = 'whitespace-nowrap px-4 py-3 text-[12px] font-semibold uppercase lead
 
       <!-- Area data: skeleton / State Message / tabel (satu-satunya area gulir data, header sticky — CR-069). -->
       <div v-if="loading" class="table-fill bg-white" data-testid="hari-libur-loading">
-        <UiTableSkeleton :rows="firstLoad ? 8 : 6" :cols="canWrite ? 6 : 5" label="Memuat hari libur" />
+        <UiTableSkeleton :rows="firstLoad ? 8 : 6" :cols="canWrite ? 7 : 6" label="Memuat hari libur" />
       </div>
       <div v-else-if="error" class="table-fill bg-white" data-testid="hari-libur-error">
         <UiStateMessage :type="offline ? 'offline' : 'error'" :description="error">

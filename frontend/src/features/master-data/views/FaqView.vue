@@ -12,7 +12,7 @@
  * Membantu (FaqRatingWidget bergaya V5).
  */
 import { ArrowLeft, ChevronDown, ChevronRight, FileText } from 'lucide-vue-next'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { type RouteLocationRaw, useRoute, useRouter } from 'vue-router'
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
@@ -125,6 +125,15 @@ async function loadArticle(id: string): Promise<void> {
   }
 }
 
+const judul = ref<HTMLElement | null>(null)
+
+/** CR-199 R1 (U10): "Coba lagi" pada galat pohon → muat ulang lalu fokus ke judul halaman (tidak jatuh ke body). */
+async function cobaLagiPohon(): Promise<void> {
+  await loadTree()
+  await nextTick()
+  judul.value?.focus()
+}
+
 function onRated(rate: FaqRate): void {
   if (article.value) article.value.rating = { can_rate: false, rated: true, rate }
 }
@@ -191,7 +200,13 @@ onBeforeUnmount(cancelSearchTimer)
   <section class="space-y-4">
     <UiCard glass>
       <template #header>
-        <h1 class="text-[22px] font-semibold leading-[30px] tracking-[-0.3px] text-v5-text">FAQ</h1>
+        <h1
+          ref="judul"
+          tabindex="-1"
+          class="rounded-v5-sm text-[22px] font-semibold leading-[30px] tracking-[-0.3px] text-v5-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
+        >
+          FAQ
+        </h1>
         <p class="mt-0.5 text-[13px] leading-5 text-v5-text-secondary">Pertanyaan yang sering diajukan dan panduan penggunaan SIMPEG.</p>
       </template>
       <template v-if="auth.canManageMasterData" #actions>
@@ -213,7 +228,7 @@ onBeforeUnmount(cancelSearchTimer)
         <p v-if="treeLoading" class="px-3 py-6 text-center text-[13px] text-v5-text-secondary">Memuat...</p>
         <UiStateMessage v-else-if="treeError" type="error" compact :description="treeError" data-testid="faq-tree-error">
           <template #actions>
-            <UiButton variant="secondary" size="sm" data-testid="faq-tree-retry" @click="loadTree">Coba lagi</UiButton>
+            <UiButton variant="secondary" size="sm" data-testid="faq-tree-retry" @click="cobaLagiPohon">Coba lagi</UiButton>
           </template>
         </UiStateMessage>
         <UiStateMessage v-else-if="topics.length === 0" type="no-data" compact title="Belum ada FAQ." />
