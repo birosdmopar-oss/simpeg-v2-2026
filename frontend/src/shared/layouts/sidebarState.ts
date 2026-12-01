@@ -9,10 +9,16 @@ export const keadaanSidebar = {
   gulirNav: 0,
   /** Kunci submenu yang sedang terbuka. */
   submenuTerbuka: new Set<string>(),
+  /**
+   * CR-200 R2: naik setiap reset (Keluar / sesi berakhir). Sidebar yang dipasang sebelum reset tidak boleh menulis
+   * balik posisi lamanya saat dilepas (onBeforeUnmount berjalan SESUDAH reset ketika diarahkan ke halaman login).
+   */
+  generasi: 0,
 }
 
-/** Untuk test: kembalikan keadaan awal. */
+/** Kembalikan keadaan awal (Keluar, sesi berakhir, dan test); instans sidebar lama berhenti menyimpan. */
 export function resetKeadaanSidebar(): void {
   keadaanSidebar.gulirNav = 0
   keadaanSidebar.submenuTerbuka = new Set<string>()
+  keadaanSidebar.generasi++
 }

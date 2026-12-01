@@ -80,11 +80,14 @@ const isChildActive = (child: NavChild): boolean => isActivePath(pathOf(child.to
 const hasActiveChild = (item: NavItem): boolean => (item.children ?? []).some(isChildActive)
 
 /** CR-200 (F): submenu terbuka dibagi antar-instans (bertahan saat sidebar dipasang ulang). */
+/** CR-200 R2: generasi keadaan saat sidebar ini dipasang; sesudah reset (Keluar) instans ini tidak menyimpan lagi. */
+const generasiSaya = keadaanSidebar.generasi
+const masihBerlaku = (): boolean => keadaanSidebar.generasi === generasiSaya
 const openKeys = ref<Set<string>>(keadaanSidebar.submenuTerbuka)
 watch(
   openKeys,
   (buka) => {
-    keadaanSidebar.submenuTerbuka = new Set(buka)
+    if (masihBerlaku()) keadaanSidebar.submenuTerbuka = new Set(buka)
   },
   { deep: true },
 )
@@ -112,7 +115,7 @@ function toggleParent(item: NavItem): void {
 const navMain = ref<HTMLElement | null>(null)
 
 function simpanGulir(): void {
-  if (navMain.value) keadaanSidebar.gulirNav = navMain.value.scrollTop
+  if (navMain.value && masihBerlaku()) keadaanSidebar.gulirNav = navMain.value.scrollTop
 }
 
 /** Gulir daftar menu seperlunya sampai item aktif terlihat; tidak berbuat apa-apa bila sudah terlihat. */

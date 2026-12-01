@@ -118,4 +118,27 @@ describe('AppSidebar — posisi gulir & item aktif (CR-200 F)', () => {
     const lagi = b.w.findAll('button[aria-expanded]').find((x) => x.text().includes('Dokumen'))
     expect(lagi?.attributes('aria-expanded')).toBe('true')
   })
+
+  it('R2: reset (Keluar / sesi berakhir) lalu sidebar dilepas → posisi & submenu lama TIDAK ditulis balik', async () => {
+    tiruTataLetak(300)
+    const { w, nav } = await pasang('/')
+    nav.scrollTop = 640
+    await w.get('[data-testid="nav-main"]').trigger('scroll')
+    const tombol = w.findAll('button[aria-expanded]').find((b) => b.text().includes('Dokumen'))
+    await tombol?.trigger('click')
+    expect(keadaanSidebar.gulirNav).toBe(640)
+    expect(keadaanSidebar.submenuTerbuka.has('dokumen')).toBe(true)
+
+    // Urutan nyata: clearSession/logout mereset dulu, baru router ke login melepas shell (onBeforeUnmount → simpanGulir).
+    resetKeadaanSidebar()
+    w.unmount()
+    expect(keadaanSidebar.gulirNav).toBe(0)
+    expect(keadaanSidebar.submenuTerbuka.size).toBe(0)
+
+    // Sidebar baru (akun berikutnya) menyimpan lagi seperti biasa.
+    const b = await pasang('/faq')
+    b.nav.scrollTop = 120
+    await b.w.get('[data-testid="nav-main"]').trigger('scroll')
+    expect(keadaanSidebar.gulirNav).toBe(120)
+  })
 })
