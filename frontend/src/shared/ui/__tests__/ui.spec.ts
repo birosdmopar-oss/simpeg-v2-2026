@@ -208,6 +208,19 @@ describe('UiPagination', () => {
     expect(info.classes()).not.toContain('text-v5-text-muted')
   })
 
+  it('CR-198 (U7) disabled: semua tombol nonaktif + aria-busy; klik tidak memancarkan update:page', async () => {
+    const w = mount(UiPagination, { props: { page: 2, perPage: 10, total: 50, disabled: true } })
+    const tombol = w.findAll('nav button')
+    expect(tombol.every((b) => (b.element as HTMLButtonElement).disabled)).toBe(true)
+    expect(w.get('nav').attributes('aria-busy')).toBe('true')
+    await tombol.at(-1)!.trigger('click')
+    expect(w.emitted('update:page')).toBeUndefined()
+    await w.setProps({ disabled: false })
+    expect(w.get('nav').attributes('aria-busy')).toBeUndefined()
+    await w.findAll('nav button').at(-1)!.trigger('click')
+    expect(w.emitted('update:page')).toEqual([[3]])
+  })
+
   it('halaman aktif aria-current; halaman berikutnya bertanda biru muda', () => {
     const w = mountPg(3)
     const buttons = w.findAll('nav button').filter((b) => /^\d+$/.test(b.text()))

@@ -308,7 +308,8 @@ describe('UserManagementView — V5 (CR-197)', () => {
     expect(tambah.classes()).toContain('bg-brand-accent')
     expect(wrapper.findAllComponents(UiSelect).map((s) => s.props('label'))).toEqual(['Role', 'Status'])
     const cari = wrapper.get<HTMLInputElement>('input[data-testid="user-search"]')
-    expect(cari.element.closest('[data-ui="table-toolbar"]')).not.toBeNull()
+    // CR-198 (U6): cari satu baris dengan filter berlabel.
+    expect(cari.element.closest('[data-testid="users-filters"]')).not.toBeNull()
     const pag = wrapper.getComponent(UiPagination)
     expect(pag.props()).toMatchObject({ page: 1, perPage: 10, total: 3 })
     // K6: kolom tetap seperti main.
@@ -509,5 +510,31 @@ describe('UserManagementView — Reset Filter (CR-197 R1 P2)', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('UserManagementView — U6/U7 (CR-198)', () => {
+  it('U6: cari + Role + Status dalam satu baris filter (flex-wrap, sejajar bawah)', async () => {
+    const wrapper = await mountView()
+    const bar = wrapper.get('[data-testid="users-filters"]')
+    expect(bar.classes()).toEqual(expect.arrayContaining(['flex', 'flex-wrap', 'items-end']))
+    expect(bar.find('input[data-testid="user-search"]').exists()).toBe(true)
+    expect(bar.findAllComponents(UiSelect).map((s: { props: (k: string) => unknown }) => s.props('label'))).toEqual(['Role', 'Status'])
+  })
+
+  it('U7: paginasi tetap tampil saat memuat ulang, tombolnya nonaktif; aktif lagi setelah selesai', async () => {
+    const wrapper = await mountView()
+    expect(wrapper.getComponent(UiPagination).props('disabled')).toBe(false)
+    let selesai: (v: { items: User[]; total: number; page: number; per_page: number }) => void = () => {}
+    vi.mocked(usersService.list).mockReturnValue(new Promise((r) => (selesai = r)))
+    wrapper.findAllComponents(UiSelect).find((s) => s.props('label') === 'Status')!.vm.$emit('update:modelValue', '1')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="users-loading"]').exists()).toBe(true)
+    const pag = wrapper.getComponent(UiPagination)
+    expect(pag.props('disabled')).toBe(true)
+    expect(pag.findAll('nav button').every((b) => (b.element as HTMLButtonElement).disabled)).toBe(true)
+    selesai({ items: [self, active], total: 2, page: 1, per_page: 10 })
+    await flushPromises()
+    expect(wrapper.getComponent(UiPagination).props('disabled')).toBe(false)
   })
 })

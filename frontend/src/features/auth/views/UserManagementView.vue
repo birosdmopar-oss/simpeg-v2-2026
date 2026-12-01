@@ -13,6 +13,8 @@
  * - Konfirmasi: teks dan nada tetap main (Nonaktifkan masih merah; warning vs merah diputus di CR-198). `keep-open`:
  *   dialog tetap terbuka dengan tombol "Memproses..." sampai aksi selesai (onConfirm menutupnya, sukses maupun gagal).
  * - "Nonaktif" → "Tidak Aktif" pada badge dan filter (K11, AGENTS §1.5); aksi menu tetap "Nonaktifkan".
+ * - CR-198 (U6/U7, Horii 01-12): pencarian satu baris dengan filter berlabel (turun ke baris berikut di layar sempit);
+ *   UiPagination tetap tampil saat memuat ulang dengan tombol nonaktif.
  */
 import { ArrowDown, ArrowUp, ArrowUpDown, Pencil, Plus, Trash2, UserCheck, UserX } from 'lucide-vue-next'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
@@ -31,7 +33,6 @@ import {
   UiSelect,
   UiStateMessage,
   UiTableSkeleton,
-  UiTableToolbar,
   useToast,
 } from '@/shared/ui'
 import { formatApiDateTime } from '@/shared/utils/dateTime'
@@ -289,14 +290,22 @@ const TH = 'whitespace-nowrap px-4 py-3 text-[12px] font-semibold uppercase lead
         <UiButton variant="accent" data-testid="user-add" @click="openCreate"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah Akun</UiButton>
       </template>
 
-      <!-- Filter berlabel (label terlihat; opsi tetap main). -->
-      <div class="grid grid-cols-1 gap-3 px-5 pb-4 sm:grid-cols-2 lg:w-2/3" data-testid="users-filters">
+      <!-- U6: pencarian satu baris dengan filter berlabel (label terlihat; opsi tetap main). -->
+      <div class="flex flex-wrap items-end gap-3 border-b border-v5-border-subtle px-5 pb-4" data-testid="users-filters">
+        <UiSearchInput
+          v-model="search"
+          placeholder="Cari username / NIP / nama"
+          label="Cari akun"
+          class="min-w-[200px] flex-1"
+          data-testid="user-search"
+        />
         <UiSelect
           :model-value="roleFilter"
           :options="roleFilterOptions"
           clearable
           label="Role"
           placeholder="Semua role"
+          class="w-full sm:w-56"
           data-testid="user-role-filter"
           @update:model-value="roleFilter = $event === '' ? '' : (Number($event) as RoleCode)"
         />
@@ -306,17 +315,10 @@ const TH = 'whitespace-nowrap px-4 py-3 text-[12px] font-semibold uppercase lead
           clearable
           label="Status"
           placeholder="Semua status"
+          class="w-full sm:w-44"
           data-testid="user-status-filter"
           @update:model-value="statusFilter = $event as '0' | '1' | ''"
         />
-      </div>
-
-      <div class="border-t border-v5-border-subtle">
-        <UiTableToolbar label="Alat daftar akun">
-          <template #right>
-            <UiSearchInput v-model="search" placeholder="Cari username / NIP / nama" label="Cari akun" class="w-full sm:w-80" data-testid="user-search" />
-          </template>
-        </UiTableToolbar>
       </div>
 
       <!-- Area data: skeleton / State Message / tabel. -->
@@ -397,8 +399,9 @@ const TH = 'whitespace-nowrap px-4 py-3 text-[12px] font-semibold uppercase lead
         </table>
       </div>
 
-      <div v-if="!loading && !error && items.length > 0" class="border-t border-v5-border-subtle px-5 py-3" data-testid="users-pagination">
-        <UiPagination :page="page" :per-page="perPage" :total="total" @update:page="goTo" />
+      <!-- U7: tetap tampil saat memuat ulang (tombol nonaktif) supaya tinggi kartu tidak melompat. -->
+      <div v-if="!error && (total > 0 || (loading && !firstLoad))" class="border-t border-v5-border-subtle px-5 py-3" data-testid="users-pagination">
+        <UiPagination :page="page" :per-page="perPage" :total="total" :disabled="loading" @update:page="goTo" />
       </div>
     </UiCard>
 
