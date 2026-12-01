@@ -539,3 +539,33 @@ describe('UserManagementView — U6/U7 (CR-198)', () => {
     expect(wrapper.getComponent(UiPagination).props('disabled')).toBe(false)
   })
 })
+
+describe('UserManagementView — U10 fokus sesudah tombol State Message (CR-198)', () => {
+  it('Reset Filter → kotak cari; Coba lagi → h1; Tambah dari state → CTA saat dialog ditutup', async () => {
+    vi.mocked(usersService.list).mockResolvedValueOnce({ items: [], total: 0, page: 1, per_page: 10 })
+    const wrapper = await mountView()
+    // Tambah dari state kosong
+    await wrapper.get('[data-testid="users-empty-add"]').trigger('click')
+    await flushPromises()
+    wrapper.getComponent(UserFormDialog).vm.$emit('update:open', false)
+    await flushPromises()
+    await new Promise((r) => setTimeout(r, 0))
+    expect(document.activeElement).toBe(wrapper.get('[data-testid="user-add"]').element)
+
+    // Coba lagi
+    vi.mocked(usersService.list).mockRejectedValueOnce(apiError('Terjadi kesalahan server.'))
+    wrapper.findAllComponents(UiSelect).find((s) => s.props('label') === 'Status')!.vm.$emit('update:modelValue', '1')
+    await flushPromises()
+    await wrapper.get('[data-testid="users-retry"]').trigger('click')
+    await flushPromises()
+    expect(document.activeElement).toBe(wrapper.get('h1').element)
+
+    // Reset Filter
+    vi.mocked(usersService.list).mockResolvedValueOnce({ items: [], total: 0, page: 1, per_page: 10 })
+    wrapper.findAllComponents(UiSelect).find((s) => s.props('label') === 'Status')!.vm.$emit('update:modelValue', '0')
+    await flushPromises()
+    await wrapper.get('[data-testid="users-reset-filter"]').trigger('click')
+    await flushPromises()
+    expect(document.activeElement).toBe(wrapper.get('input[data-testid="user-search"]').element)
+  })
+})

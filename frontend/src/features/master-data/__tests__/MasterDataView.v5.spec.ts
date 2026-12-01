@@ -321,3 +321,36 @@ describe('MasterDataView V5 — toast (K4) dan Hapus keep-open', () => {
     expect(toasts()).toEqual([['success', 'Agama "Baru" ditambahkan.']])
   })
 })
+
+describe('MasterDataView V5 — U10 fokus sesudah tombol State Message (Horii 01-12)', () => {
+  it('Reset Filter → fokus ke kotak cari', async () => {
+    const w = await mountMaster('agama')
+    vi.mocked(masterService.list).mockResolvedValue(hasil([]))
+    w.findAllComponents(UiSelect).find((s) => s.props('label') === 'Status')!.vm.$emit('update:modelValue', '2')
+    await flushPromises()
+    vi.mocked(masterService.list).mockResolvedValue(hasil([baris('1', 'Satu')]))
+    await w.get('[data-testid="master-reset-filter"]').trigger('click')
+    await flushPromises()
+    expect(document.activeElement).toBe(w.get('input[data-testid="master-search"]').element)
+  })
+
+  it('Coba lagi → fokus ke judul halaman (h1)', async () => {
+    vi.mocked(masterService.list).mockRejectedValueOnce(apiError('Terjadi kesalahan server.'))
+    const w = await mountMaster('agama')
+    await w.get('[data-testid="master-retry"]').trigger('click')
+    await flushPromises()
+    expect(document.activeElement).toBe(w.get('h1').element)
+  })
+
+  it('Tambah dari state kosong → dialog form; saat dialog ditutup fokus kembali ke CTA kartu', async () => {
+    vi.mocked(masterService.list).mockResolvedValue(hasil([]))
+    const w = await mountMaster('agama')
+    await w.get('[data-testid="master-empty-add"]').trigger('click')
+    await flushPromises()
+    expect(w.getComponent(MasterFormDialog).props('open')).toBe(true)
+    w.getComponent(MasterFormDialog).vm.$emit('update:open', false)
+    await flushPromises()
+    await new Promise((r) => setTimeout(r, 0))
+    expect(document.activeElement).toBe(w.get('[data-testid="master-add"]').element)
+  })
+})

@@ -143,17 +143,20 @@ watch([roleFilter, statusFilter], () => {
  * ditahan sampai flush berikutnya, dan load() dipanggil sinkron sehingga `loading` sudah benar sebelum render: state
  * "belum ada data" tidak sempat tampil di antara reset dan hasil muat.
  */
-function resetFilter(): void {
+async function resetFilter(): Promise<void> {
   clearTimeout(searchTimer)
   tahanWatcher = true
   search.value = ''
   roleFilter.value = ''
   statusFilter.value = ''
   page.value = 1
-  void load()
+  const muat = load()
   void nextTick(() => {
     tahanWatcher = false
   })
+  await muat
+  await nextTick()
+  fokusKe('input[data-testid="user-search"]')
 }
 
 function toggleSort(key: SortKey): void {
@@ -218,6 +221,32 @@ function onUserAction(user: User, key: string): void {
 }
 
 const judul = ref<HTMLElement | null>(null)
+
+/**
+ * CR-198 R1 (U10, Horii 01-12): fokus keyboard sesudah tombol State Message dipakai dan state-nya hilang —
+ * Reset Filter → kotak cari; Coba lagi → judul halaman; Tambah → dialog form, lalu kembali ke CTA saat dialog ditutup.
+ */
+let tambahDariState = false
+function fokusKe(selector: string): void {
+  document.querySelector<HTMLElement>(selector)?.focus()
+}
+
+async function cobaLagi(): Promise<void> {
+  await load()
+  await nextTick()
+  judul.value?.focus()
+}
+
+function tambahDariStateKosong(): void {
+  tambahDariState = true
+  openCreate()
+}
+
+watch(formOpen, (buka) => {
+  if (buka || !tambahDariState) return
+  tambahDariState = false
+  setTimeout(() => fokusKe('[data-testid="user-add"]'), 0)
+})
 
 /**
  * R1 P1: setelah dialog konfirmasi (keep-open) ditutup dan daftar dimuat ulang, fokus kembali ke tombol ⋮ baris itu;
@@ -328,7 +357,7 @@ const TH = 'whitespace-nowrap px-4 py-3 text-[12px] font-semibold uppercase lead
       <div v-else-if="error" class="table-fill bg-white" data-testid="users-error">
         <UiStateMessage :type="offline ? 'offline' : 'error'" :description="error">
           <template #actions>
-            <UiButton variant="secondary" data-testid="users-retry" @click="load">Coba lagi</UiButton>
+            <UiButton variant="secondary" data-testid="users-retry" @click="cobaLagi">Coba lagi</UiButton>
           </template>
         </UiStateMessage>
       </div>
@@ -340,7 +369,7 @@ const TH = 'whitespace-nowrap px-4 py-3 text-[12px] font-semibold uppercase lead
         </UiStateMessage>
         <UiStateMessage v-else type="no-data">
           <template #actions>
-            <UiButton variant="accent" data-testid="users-empty-add" @click="openCreate"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah Akun</UiButton>
+            <UiButton variant="accent" data-testid="users-empty-add" @click="tambahDariStateKosong"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah Akun</UiButton>
           </template>
         </UiStateMessage>
       </div>

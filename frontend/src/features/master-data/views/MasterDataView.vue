@@ -366,6 +366,8 @@ async function resetFilter(): Promise<void> {
     /* opsi filter induk kosong; daftar tetap dimuat */
   }
   await load()
+  await nextTick()
+  fokusKe('input[data-testid="master-search"]')
 }
 
 async function onFilterLevel(index: number, value: string): Promise<void> {
@@ -476,6 +478,33 @@ function onRowAction(row: MasterRow, key: string): void {
 
 const judul = ref<HTMLElement | null>(null)
 
+/**
+ * CR-198 R1 (U10, Horii 01-12): fokus keyboard sesudah tombol State Message dipakai dan state-nya hilang —
+ * Reset Filter → kotak cari; Coba lagi → judul halaman; Tambah → dialog form, lalu kembali ke CTA saat dialog ditutup.
+ */
+let tambahDariState = false
+function fokusKe(selector: string): void {
+  document.querySelector<HTMLElement>(selector)?.focus()
+}
+
+async function cobaLagi(): Promise<void> {
+  await load()
+  await nextTick()
+  judul.value?.focus()
+}
+
+function tambahDariStateKosong(): void {
+  tambahDariState = true
+  openCreate()
+}
+
+watch(formOpen, (buka) => {
+  if (buka || !tambahDariState) return
+  tambahDariState = false
+  // Sesudah fokus-kembali bawaan dialog (radix) berjalan, arahkan ke CTA kartu (tombol state bisa sudah hilang).
+  setTimeout(() => fokusKe('[data-testid="master-add"]'), 0)
+})
+
 /** Setelah dialog Hapus (keep-open) ditutup dan daftar dimuat ulang: fokus ke ⋮ baris itu, atau ke judul bila hilang. */
 async function kembalikanFokus(id: string): Promise<void> {
   await nextTick()
@@ -580,7 +609,7 @@ onMounted(() => {
               v-model="search"
               :placeholder="`Cari kode / ${meta.name_label.toLowerCase()}`"
               :label="`Cari ${meta.label}`"
-              class="min-w-[160px] flex-1"
+              class="min-w-[200px] flex-1"
               data-testid="master-search"
             />
             <UiSelect
@@ -627,7 +656,7 @@ onMounted(() => {
           <div v-else-if="error" class="table-fill bg-white" data-testid="master-error">
             <UiStateMessage :type="offline ? 'offline' : 'error'" :description="error">
               <template #actions>
-                <UiButton variant="secondary" data-testid="master-retry" @click="load">Coba lagi</UiButton>
+                <UiButton variant="secondary" data-testid="master-retry" @click="cobaLagi">Coba lagi</UiButton>
               </template>
             </UiStateMessage>
           </div>
@@ -639,7 +668,7 @@ onMounted(() => {
             </UiStateMessage>
             <UiStateMessage v-else type="no-data">
               <template #actions>
-                <UiButton variant="accent" data-testid="master-empty-add" @click="openCreate"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah {{ meta.label }}</UiButton>
+                <UiButton variant="accent" data-testid="master-empty-add" @click="tambahDariStateKosong"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah {{ meta.label }}</UiButton>
               </template>
             </UiStateMessage>
           </div>
