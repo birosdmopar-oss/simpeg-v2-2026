@@ -11,6 +11,8 @@ vi.mock('../services/users.service', () => ({
   usersService: { create: vi.fn(), update: vi.fn() },
 }))
 
+import FormField from '@/shared/components/FormField.vue'
+
 import UserFormDialog from '../components/UserFormDialog.vue'
 import { NIP_REQUIRED_MESSAGE } from '../schemas/user.schema'
 import { usersService } from '../services/users.service'
@@ -268,16 +270,43 @@ describe('UserFormDialog — edit akun', () => {
   })
 })
 
-describe('UserFormDialog — tata letak redesign (CR-028 / ISSUE-007)', () => {
-  it('form grid dua kolom di layar lebar; tiap field sel grid langsung dengan label di atas', async () => {
+describe('UserFormDialog — tata letak V5 (CR-197, pola UiFormDialog)', () => {
+  it('modal V5 640: satu kolom, tiap field baris langsung di form dengan label sebelum kontrol (inline >= 640 px)', async () => {
     mountDialog(null)
     await flushPromises()
+    const dialog = document.body.querySelector<HTMLElement>('[data-ui="form-dialog"]')
+    expect(dialog?.className).toContain('max-w-[640px]')
     const form = document.body.querySelector<HTMLFormElement>('form[data-testid="user-form"]')
-    expect(form?.classList).toContain('md:grid-cols-2')
+    expect(form?.classList).not.toContain('md:grid-cols-2')
     for (const name of ['user_level', 'nip', 'name', 'email', 'username', 'password', 'id_unit', 'id_satker', 'status']) {
       const cell = field(name).closest('form > *')
       expect(cell?.parentElement, name).toBe(form)
       expect(cell?.querySelector('label')?.compareDocumentPosition(field(name)), name).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     }
+  })
+
+  it('judul "Tambah Akun" / "Ubah Akun" (K7); tombol Simpan di footer mengirim form lewat atribut form', async () => {
+    mountDialog(null)
+    await flushPromises()
+    expect(document.body.querySelector('[role="dialog"] h2')?.textContent).toBe('Tambah Akun')
+    const form = document.body.querySelector<HTMLFormElement>('form[data-testid="user-form"]')!
+    const simpan = document.body.querySelector<HTMLButtonElement>('[data-testid="user-form-submit"]')!
+    expect(simpan.textContent?.trim()).toBe('Simpan')
+    expect(simpan.type).toBe('submit')
+    expect(form.contains(simpan)).toBe(false)
+    expect(simpan.getAttribute('form')).toBe(form.id)
+    expect(form.id).not.toBe('')
+  })
+
+  it('edit: judul "Ubah Akun"; opsi status "Aktif" / "Tidak Aktif" (K11)', async () => {
+    const w = mountDialog(account())
+    await flushPromises()
+    expect(document.body.querySelector('[role="dialog"] h2')?.textContent).toBe('Ubah Akun')
+    const status = w.findAllComponents(FormField).find((f) => f.props('name') === 'status')!
+    expect(status.props('options')).toEqual([
+      { value: '1', label: 'Aktif' },
+      { value: '0', label: 'Tidak Aktif' },
+    ])
+    expect(w.findAllComponents(FormField).every((f) => f.props('layout') === 'inline')).toBe(true)
   })
 })

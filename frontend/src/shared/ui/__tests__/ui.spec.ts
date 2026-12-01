@@ -202,6 +202,12 @@ describe('UiPagination', () => {
     expect(mountPg(1, 0).text()).toContain('Menampilkan 0 sampai 0 dari 0 data')
   })
 
+  it('CR-197 (keputusan Horii 01-12): teks info memakai teks sekunder V5 #48484D, bukan muted', () => {
+    const info = mountPg(1).get('[data-ui="pagination-info"]')
+    expect(info.classes()).toContain('text-v5-text-secondary')
+    expect(info.classes()).not.toContain('text-v5-text-muted')
+  })
+
   it('halaman aktif aria-current; halaman berikutnya bertanda biru muda', () => {
     const w = mountPg(3)
     const buttons = w.findAll('nav button').filter((b) => /^\d+$/.test(b.text()))

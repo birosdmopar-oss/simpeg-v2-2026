@@ -5,6 +5,8 @@
  *
  * CR-195 (V5): nomor halaman berbentuk pill, halaman aktif biru #4560E6 + `aria-current="page"`, tombol panah
  * lingkaran bertepi. Teks info tetap pola CR-141 ("… sampai … dari … data").
+ * CR-197 (keputusan Horii 01-12): teks info berwarna teks sekunder V5 #48484D (bukan muted #636369) karena paginasi
+ * sering berada langsung di atas latar ambient (muted hanya 4,25:1 di atas bercak biru).
  *
  * Reusable.
  */
@@ -42,7 +44,7 @@ function go(page: number): void {
 
 <template>
   <div class="flex flex-wrap items-center justify-between gap-3">
-    <p class="text-[13px] leading-5 text-v5-text-muted">Menampilkan {{ from }} sampai {{ to }} dari {{ total }} data</p>
+    <p class="text-[13px] leading-5 text-v5-text-secondary" data-ui="pagination-info">Menampilkan {{ from }} sampai {{ to }} dari {{ total }} data</p>
 
     <nav class="flex items-center gap-1.5" aria-label="Paginasi">
       <button

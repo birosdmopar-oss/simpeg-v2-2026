@@ -3,15 +3,37 @@
  * Halaman Manajemen Akun (A-12, MTC-004/005): tabel sort/search, form tambah/edit, modal konfirmasi nonaktifkan/hapus.
  * Hanya dirender untuk role 1 & 3 (route meta roles + menu di AppShell); scoping satker ditegakkan backend.
  * Akun non-pegawai (DBV-010/CR-013) boleh tanpa NIP: baris milik sendiri dikenali lewat id_pengguna, bukan NIP.
+ *
+ * CR-197 (V5, izin #26.4): pola daftar V5 — satu kartu kaca berisi judul + CTA oranye "Tambah Akun", filter berlabel,
+ * toolbar pencarian `UiSearchInput` (debounce 300 ms tetap), tabel (kolom tetap seperti main, K6) dengan badge pill
+ * bertitik dan kolom Aksi sticky, lalu `UiPagination` (per_page tetap 10, tanpa pemilih jumlah baris, K5).
+ * - State (K8): skeleton saat memuat; State Message "belum ada data" (+ Tambah Akun) dibedakan dari "pencarian tidak
+ *   ditemukan" (+ Reset Filter), dan galat/luring (+ Coba lagi). Semua tombol hanya memanggil fungsi yang sudah ada.
+ * - Hasil aksi tabel dan simpan dari dialog tampil sebagai toast (K4) dengan teks main; galat form tetap inline di form.
+ * - Konfirmasi: teks dan nada tetap main (Nonaktifkan masih merah; warning vs merah diputus di CR-198). `keep-open`:
+ *   dialog tetap terbuka dengan tombol "Memproses..." sampai aksi selesai (onConfirm menutupnya, sukses maupun gagal).
+ * - "Nonaktif" → "Tidak Aktif" pada badge dan filter (K11, AGENTS §1.5); aksi menu tetap "Nonaktifkan".
  */
-import { ArrowDown, ArrowUp, ArrowUpDown, Pencil, Plus, Search, Trash2, UserCheck, UserX } from 'lucide-vue-next'
-import { computed, onMounted, ref, watch } from 'vue'
+import { ArrowDown, ArrowUp, ArrowUpDown, Pencil, Plus, Trash2, UserCheck, UserX } from 'lucide-vue-next'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
-import { UiSelect } from '@/shared/ui'
+import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
+import {
+  UiBadge,
+  UiButton,
+  UiCard,
+  UiPagination,
+  UiSearchInput,
+  UiSelect,
+  UiStateMessage,
+  UiTableSkeleton,
+  UiTableToolbar,
+  useToast,
+} from '@/shared/ui'
 import { formatApiDateTime } from '@/shared/utils/dateTime'
 
 import UserFormDialog from '../components/UserFormDialog.vue'
@@ -22,13 +44,18 @@ import { Role, ROLE_LABELS, type RoleCode, type User, type UserListQuery } from 
 type SortKey = NonNullable<UserListQuery['sort']>
 
 const auth = useAuthStore()
+const toast = useToast()
 
 const items = ref<User[]>([])
 const total = ref(0)
 const page = ref(1)
 const perPage = ref(10)
 const loading = ref(false)
+/** Muat pertama belum selesai (skeleton awal 8 baris; muat ulang karena filter = 6 baris). */
+const firstLoad = ref(true)
 const error = ref('')
+/** Galat muat karena tidak ada respons (luring / jaringan) → State Message tipe offline. */
+const offline = ref(false)
 const search = ref('')
 const roleFilter = ref<RoleCode | ''>('')
 const statusFilter = ref<'0' | '1' | ''>('')
@@ -37,7 +64,7 @@ const statusFilter = ref<'0' | '1' | ''>('')
 const roleFilterOptions = Object.entries(ROLE_LABELS).map(([code, label]) => ({ value: Number(code), label: `${code} — ${label}` }))
 const statusFilterOptions = [
   { value: '1', label: 'Aktif' },
-  { value: '0', label: 'Nonaktif' },
+  { value: '0', label: 'Tidak Aktif' },
 ]
 const sort = ref<SortKey>('username')
 const order = ref<'asc' | 'desc'>('asc')
@@ -52,9 +79,9 @@ const confirm = ref<{ open: boolean; kind: 'toggle' | 'delete'; user: User | nul
   loading: false,
 })
 
-const notice = ref('')
-
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / perPage.value)))
+/** Ada pencarian/filter aktif → daftar kosong berarti "tidak ditemukan", bukan "belum ada akun". */
+const filterAktif = computed(() => search.value.trim() !== '' || roleFilter.value !== '' || statusFilter.value !== '')
 
 const columns: Array<{ key: SortKey; label: string }> = [
   { key: 'username', label: 'Username' },
@@ -65,9 +92,13 @@ const columns: Array<{ key: SortKey; label: string }> = [
   { key: 'last_login_at', label: 'Login terakhir' },
 ]
 
+const tableScroller = ref<HTMLElement | null>(null)
+const { actionsShadow, updateActionsShadow } = useStickyActionsShadow(tableScroller, [items, loading])
+
 async function load(): Promise<void> {
   loading.value = true
   error.value = ''
+  offline.value = false
   try {
     const result = await usersService.list({
       search: search.value,
@@ -82,13 +113,18 @@ async function load(): Promise<void> {
     total.value = result.total
   } catch (err) {
     error.value = isApiError(err) ? err.message : 'Gagal memuat daftar akun.'
+    offline.value = isApiError(err) && err.isNetworkError
   } finally {
     loading.value = false
+    firstLoad.value = false
   }
 }
 
 let searchTimer: ReturnType<typeof setTimeout> | undefined
+/** R1 P2: watcher cari/filter ditahan selama resetFilter (yang memuat sendiri tepat sekali). */
+let tahanWatcher = false
 watch(search, () => {
+  if (tahanWatcher) return
   clearTimeout(searchTimer)
   searchTimer = setTimeout(() => {
     page.value = 1
@@ -96,9 +132,28 @@ watch(search, () => {
   }, 300)
 })
 watch([roleFilter, statusFilter], () => {
+  if (tahanWatcher) return
   page.value = 1
   void load()
 })
+
+/**
+ * K8 "Reset Filter": kosongkan cari + filter lalu muat ulang TEPAT SEKALI (R1 P2). Timer debounce dibatalkan, watcher
+ * ditahan sampai flush berikutnya, dan load() dipanggil sinkron sehingga `loading` sudah benar sebelum render: state
+ * "belum ada data" tidak sempat tampil di antara reset dan hasil muat.
+ */
+function resetFilter(): void {
+  clearTimeout(searchTimer)
+  tahanWatcher = true
+  search.value = ''
+  roleFilter.value = ''
+  statusFilter.value = ''
+  page.value = 1
+  void load()
+  void nextTick(() => {
+    tahanWatcher = false
+  })
+}
 
 function toggleSort(key: SortKey): void {
   if (sort.value === key) {
@@ -126,7 +181,7 @@ function openEdit(user: User): void {
 }
 
 function onSaved(user: User): void {
-  notice.value = editing.value ? `Akun ${user.username} diperbarui.` : `Akun ${user.username} dibuat dan bisa langsung dipakai login.`
+  toast.success(editing.value ? `Akun ${user.username} diperbarui.` : `Akun ${user.username} dibuat dan bisa langsung dipakai login.`)
   void load()
 }
 
@@ -161,6 +216,18 @@ function onUserAction(user: User, key: string): void {
   else if (key === 'delete') askDelete(user)
 }
 
+const judul = ref<HTMLElement | null>(null)
+
+/**
+ * R1 P1: setelah dialog konfirmasi (keep-open) ditutup dan daftar dimuat ulang, fokus kembali ke tombol ⋮ baris itu;
+ * bila barisnya tidak ada lagi (dihapus / berpindah halaman) fokus ke judul halaman.
+ */
+async function kembalikanFokus(id: number): Promise<void> {
+  await nextTick()
+  const pemicu = document.querySelector<HTMLElement>(`[data-testid="user-actions-${id}"]`)
+  ;(pemicu ?? judul.value)?.focus()
+}
+
 async function onConfirm(): Promise<void> {
   const target = confirm.value.user
   if (!target) return
@@ -169,19 +236,20 @@ async function onConfirm(): Promise<void> {
     if (confirm.value.kind === 'toggle') {
       const next = target.status === '1' ? '0' : '1'
       await usersService.setStatus(target.id_pengguna, next)
-      notice.value = next === '0' ? `Akun ${target.username} dinonaktifkan; tidak bisa lagi dipakai login.` : `Akun ${target.username} diaktifkan.`
+      toast.success(next === '0' ? `Akun ${target.username} dinonaktifkan; tidak bisa lagi dipakai login.` : `Akun ${target.username} diaktifkan.`)
     } else {
       await usersService.remove(target.id_pengguna)
-      notice.value = `Akun ${target.username} dihapus.`
+      toast.success(`Akun ${target.username} dihapus.`)
     }
     confirm.value.open = false
     await load()
   } catch (err) {
-    error.value = isApiError(err) ? err.message : 'Aksi gagal.'
+    toast.error(isApiError(err) ? err.message : 'Aksi gagal.')
     confirm.value.open = false
   } finally {
     confirm.value.loading = false
   }
+  await kembalikanFokus(target.id_pengguna)
 }
 
 const confirmText = computed(() => {
@@ -204,125 +272,135 @@ function formatDate(value: string | null): string {
 onMounted(() => {
   void load()
 })
+
+const TH = 'whitespace-nowrap px-4 py-3 text-[12px] font-semibold uppercase leading-5 tracking-[0.4px] text-v5-text-muted'
 </script>
 
 <template>
-  <section class="page-fill flex flex-col gap-4" data-testid="users-page">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 class="text-xl font-semibold text-slate-900">Manajemen Akun</h1>
-        <p class="text-sm text-v5-text-secondary">
+  <section class="page-fill flex flex-col" data-testid="users-page">
+    <UiCard glass fill flush>
+      <template #header>
+        <h1 ref="judul" tabindex="-1" class="rounded-v5-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary text-[22px] font-semibold leading-[30px] tracking-[-0.3px] text-v5-text">Manajemen Akun</h1>
+        <p class="mt-0.5 text-[13px] leading-5 text-v5-text-secondary" data-testid="users-subtitle">
           {{ auth.role === Role.ADMIN_SATKER ? `Akun di satker ${auth.user?.id_satker ?? ''}` : 'Seluruh akun pengguna' }}
         </p>
-      </div>
-      <button
-        type="button"
-        class="flex items-center gap-1.5 rounded-md bg-brand-primary px-4 py-2 text-sm font-medium text-white hover:bg-brand-primary/90"
-        data-testid="user-add"
-        @click="openCreate"
-      >
-        <Plus class="h-4 w-4" /> Tambah Akun
-      </button>
-    </div>
+      </template>
+      <template #actions>
+        <UiButton variant="accent" data-testid="user-add" @click="openCreate"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah Akun</UiButton>
+      </template>
 
-    <p v-if="notice" class="rounded-md border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-800" role="status">{{ notice }}</p>
-    <p v-if="error" class="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ error }}</p>
-
-    <div class="flex flex-wrap gap-3 rounded-lg border border-slate-200 bg-white p-3">
-      <label class="relative flex-1 min-w-[200px]">
-        <Search class="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
-        <input
-          v-model="search"
-          type="search"
-          placeholder="Cari username / NIP / nama"
-          class="w-full rounded-md border border-slate-300 py-2 pl-9 pr-3 text-sm focus:border-brand-tertiary focus:outline-none focus:ring-2 focus:ring-brand-tertiary/40"
-          data-testid="user-search"
+      <!-- Filter berlabel (label terlihat; opsi tetap main). -->
+      <div class="grid grid-cols-1 gap-3 px-5 pb-4 sm:grid-cols-2 lg:w-2/3" data-testid="users-filters">
+        <UiSelect
+          :model-value="roleFilter"
+          :options="roleFilterOptions"
+          clearable
+          label="Role"
+          placeholder="Semua role"
+          data-testid="user-role-filter"
+          @update:model-value="roleFilter = $event === '' ? '' : (Number($event) as RoleCode)"
         />
-      </label>
-      <UiSelect
-        :model-value="roleFilter"
-        :options="roleFilterOptions"
-        clearable
-        size="sm"
-        placeholder="Semua role"
-        aria-label="Filter role"
-        class="w-56"
-        data-testid="user-role-filter"
-        @update:model-value="roleFilter = $event === '' ? '' : (Number($event) as RoleCode)"
-      />
-      <UiSelect
-        :model-value="statusFilter"
-        :options="statusFilterOptions"
-        clearable
-        size="sm"
-        placeholder="Semua status"
-        aria-label="Filter status"
-        class="w-44"
-        data-testid="user-status-filter"
-        @update:model-value="statusFilter = $event as '0' | '1' | ''"
-      />
-    </div>
-
-    <div class="table-fill overflow-x-auto rounded-lg border border-slate-200 bg-white" data-testid="users-table-scroll">
-      <table class="min-w-full text-sm">
-        <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
-          <tr>
-            <th v-for="col in columns" :key="col.key" class="px-4 py-3">
-              <button type="button" class="flex items-center gap-1 hover:text-slate-800" @click="toggleSort(col.key)">
-                {{ col.label }}
-                <ArrowUp v-if="sort === col.key && order === 'asc'" class="h-3.5 w-3.5" />
-                <ArrowDown v-else-if="sort === col.key" class="h-3.5 w-3.5" />
-                <ArrowUpDown v-else class="h-3.5 w-3.5 opacity-40" />
-              </button>
-            </th>
-            <th class="px-4 py-3">Satker</th>
-            <th class="px-4 py-3 text-right">Aksi</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-slate-100">
-          <tr v-if="loading">
-            <td colspan="8" class="px-4 py-8 text-center text-slate-500">Memuat...</td>
-          </tr>
-          <tr v-else-if="items.length === 0">
-            <td colspan="8" class="px-4 py-8 text-center text-slate-500">Tidak ada akun yang cocok.</td>
-          </tr>
-          <tr v-for="u in items" v-else :key="u.id_pengguna" class="hover:bg-slate-50" :data-testid="`user-row-${u.id_pengguna}`">
-            <td class="px-4 py-3 font-medium text-slate-800">{{ u.username }}</td>
-            <td class="px-4 py-3 text-slate-700">{{ u.name ?? '—' }}</td>
-            <td class="px-4 py-3 font-mono text-xs text-slate-600">{{ u.nip ?? '—' }}</td>
-            <td class="px-4 py-3">{{ u.user_level }} — {{ ROLE_LABELS[u.user_level] }}</td>
-            <td class="px-4 py-3">
-              <span
-                class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium"
-                :class="u.status === '1' ? 'bg-green-100 text-green-800' : 'bg-slate-200 text-slate-600'"
-              >
-                {{ u.status === '1' ? 'Aktif' : 'Nonaktif' }}
-              </span>
-            </td>
-            <td class="px-4 py-3 text-slate-600">{{ formatDate(u.last_login_at) }}</td>
-            <td class="px-4 py-3 text-slate-600">{{ u.id_satker ?? '—' }}</td>
-            <td class="px-4 py-3">
-              <div class="flex justify-end">
-                <RowActionsMenu
-                  :actions="userActions(u)"
-                  :label="`Aksi untuk ${u.username}`"
-                  :testid="`user-actions-${u.id_pengguna}`"
-                  @select="onUserAction(u, $event)"
-                />
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <div class="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
-      <span>{{ total }} akun · halaman {{ page }} dari {{ totalPages }}</span>
-      <div class="flex gap-1">
-        <button type="button" class="rounded-md border border-slate-300 px-3 py-1.5 disabled:opacity-40" :disabled="page <= 1" @click="goTo(page - 1)">Sebelumnya</button>
-        <button type="button" class="rounded-md border border-slate-300 px-3 py-1.5 disabled:opacity-40" :disabled="page >= totalPages" @click="goTo(page + 1)">Berikutnya</button>
+        <UiSelect
+          :model-value="statusFilter"
+          :options="statusFilterOptions"
+          clearable
+          label="Status"
+          placeholder="Semua status"
+          data-testid="user-status-filter"
+          @update:model-value="statusFilter = $event as '0' | '1' | ''"
+        />
       </div>
-    </div>
+
+      <div class="border-t border-v5-border-subtle">
+        <UiTableToolbar label="Alat daftar akun">
+          <template #right>
+            <UiSearchInput v-model="search" placeholder="Cari username / NIP / nama" label="Cari akun" class="w-full sm:w-80" data-testid="user-search" />
+          </template>
+        </UiTableToolbar>
+      </div>
+
+      <!-- Area data: skeleton / State Message / tabel. -->
+      <div v-if="loading" class="table-fill bg-white" data-testid="users-loading">
+        <UiTableSkeleton :rows="firstLoad ? 8 : 6" :cols="6" label="Memuat daftar akun" />
+      </div>
+      <div v-else-if="error" class="table-fill bg-white" data-testid="users-error">
+        <UiStateMessage :type="offline ? 'offline' : 'error'" :description="error">
+          <template #actions>
+            <UiButton variant="secondary" data-testid="users-retry" @click="load">Coba lagi</UiButton>
+          </template>
+        </UiStateMessage>
+      </div>
+      <div v-else-if="items.length === 0" class="table-fill bg-white" data-testid="users-empty">
+        <UiStateMessage v-if="filterAktif" type="no-result" description="Tidak ada akun yang cocok.">
+          <template #actions>
+            <UiButton variant="secondary" data-testid="users-reset-filter" @click="resetFilter">Reset Filter</UiButton>
+          </template>
+        </UiStateMessage>
+        <UiStateMessage v-else type="no-data">
+          <template #actions>
+            <UiButton variant="accent" data-testid="users-empty-add" @click="openCreate"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah Akun</UiButton>
+          </template>
+        </UiStateMessage>
+      </div>
+      <div
+        v-else
+        ref="tableScroller"
+        class="table-fill overflow-x-auto bg-white"
+        data-testid="users-table-scroll"
+        @scroll.passive="updateActionsShadow"
+      >
+        <table class="min-w-full text-[14px] leading-5">
+          <thead class="text-left">
+            <tr class="border-b border-v5-border-subtle">
+              <th v-for="col in columns" :key="col.key" :class="TH" :aria-sort="sort === col.key ? (order === 'asc' ? 'ascending' : 'descending') : undefined">
+                <button type="button" class="-mx-1 flex items-center gap-1 rounded-v5-sm px-1 uppercase hover:text-v5-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary" @click="toggleSort(col.key)">
+                  {{ col.label }}
+                  <ArrowUp v-if="sort === col.key && order === 'asc'" class="h-3.5 w-3.5" aria-hidden="true" />
+                  <ArrowDown v-else-if="sort === col.key" class="h-3.5 w-3.5" aria-hidden="true" />
+                  <ArrowUpDown v-else class="h-3.5 w-3.5 opacity-40" aria-hidden="true" />
+                </button>
+              </th>
+              <th :class="TH">Satker</th>
+              <th :class="[TH, 'sticky right-0 z-10 bg-slate-50 text-right', { 'shadow-sticky-end': actionsShadow }]" data-testid="users-col-actions">
+                Aksi
+              </th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-v5-border-subtle">
+            <tr v-for="u in items" :key="u.id_pengguna" class="group hover:bg-slate-50" :data-testid="`user-row-${u.id_pengguna}`">
+              <td class="whitespace-nowrap px-4 py-4 font-medium text-v5-text">{{ u.username }}</td>
+              <td class="px-4 py-4 text-v5-text">{{ u.name ?? '—' }}</td>
+              <td class="whitespace-nowrap px-4 py-4 font-mono text-[13px] text-v5-text-secondary">{{ u.nip ?? '—' }}</td>
+              <td class="px-4 py-4 text-v5-text">{{ u.user_level }} — {{ ROLE_LABELS[u.user_level] }}</td>
+              <td class="px-4 py-4">
+                <UiBadge :tone="u.status === '1' ? 'success' : 'neutral'" dot data-testid="user-status-badge">
+                  {{ u.status === '1' ? 'Aktif' : 'Tidak Aktif' }}
+                </UiBadge>
+              </td>
+              <td class="whitespace-nowrap px-4 py-4 text-v5-text-secondary">{{ formatDate(u.last_login_at) }}</td>
+              <td class="px-4 py-4 text-v5-text-secondary">{{ u.id_satker ?? '—' }}</td>
+              <td
+                class="sticky right-0 z-10 bg-white px-4 py-4 group-hover:bg-slate-50"
+                :class="{ 'shadow-sticky-end': actionsShadow }"
+              >
+                <div class="flex justify-end">
+                  <RowActionsMenu
+                    :actions="userActions(u)"
+                    :label="`Aksi untuk ${u.username}`"
+                    :testid="`user-actions-${u.id_pengguna}`"
+                    @select="onUserAction(u, $event)"
+                  />
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div v-if="!loading && !error && items.length > 0" class="border-t border-v5-border-subtle px-5 py-3" data-testid="users-pagination">
+        <UiPagination :page="page" :per-page="perPage" :total="total" @update:page="goTo" />
+      </div>
+    </UiCard>
 
     <UserFormDialog v-model:open="formOpen" :user="editing" @saved="onSaved" />
 
@@ -333,6 +411,7 @@ onMounted(() => {
       :danger="confirm.kind === 'delete' || confirm.user?.status === '1'"
       :confirm-label="confirm.kind === 'delete' ? 'Hapus' : confirm.user?.status === '1' ? 'Nonaktifkan' : 'Aktifkan'"
       :loading="confirm.loading"
+      keep-open
       @confirm="onConfirm"
     />
   </section>
