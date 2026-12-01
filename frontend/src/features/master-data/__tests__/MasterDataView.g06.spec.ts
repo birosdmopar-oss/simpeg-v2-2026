@@ -165,7 +165,7 @@ describe('MasterDataView — master G-06 (DBV-005/CR-012)', () => {
     expect(await actionKeys(wrapper, '2')).toEqual(['edit', 'deactivate', 'delete'])
     expect(wrapper.get('[data-testid="master-reorder-hint"]').text()).toBe('Pilih Tingkat Hukuman Disiplin untuk mengubah urutan (urutan berlaku per induk).')
 
-    await wrapper.get('select[aria-label="Filter Tingkat Hukuman Disiplin"]').setValue('1')
+    await wrapper.get('select[aria-label="Tingkat Hukuman Disiplin"]').setValue('1')
     await flushPromises()
     expect(masterService.list).toHaveBeenLastCalledWith('jenis-hukdis', expect.objectContaining({ parent: '1', page: 1 }))
     expect(await rowMenuActions(wrapper, 'master-actions-2')).toEqual([

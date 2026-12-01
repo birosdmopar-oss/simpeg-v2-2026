@@ -14,6 +14,7 @@ vi.mock('../services/master.service', () => ({
 }))
 
 import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/rowActionsMenu.helpers'
+import { useToast } from '@/shared/ui'
 
 import { masterService } from '../services/master.service'
 import type { MasterMeta, MasterRow } from '../types'
@@ -91,7 +92,11 @@ beforeEach(() => {
 
 afterEach(() => {
   document.body.innerHTML = ''
+  useToast().clear()
 })
+
+/** CR-198 (K4): hasil aksi = toast (dulu <p role="status"> inline). */
+const pesanToast = (): string[] => useToast().items.value.map((t) => t.message)
 
 describe('MasterDataView — keterangan hapus', () => {
   it.each([
@@ -338,7 +343,7 @@ describe('MasterDataView — menu aksi baris ⋮ per status (CR-015)', () => {
     await selectRowAction(wrapper, 'master-actions-1', 'deactivate')
     expect(masterService.setStatus).toHaveBeenLastCalledWith('provinsi', '1', '2')
     expect(wrapper.get('[data-testid="master-row-1"] [data-status]').attributes('data-status')).toBe('2')
-    expect(wrapper.get('p[role="status"]').text()).toBe('"Aktif" dinonaktifkan dan tidak lagi muncul di dropdown.')
+    expect(pesanToast()).toEqual(['"Aktif" dinonaktifkan dan tidak lagi muncul di dropdown.'])
     expect(await actionKeys(wrapper, '1')).toEqual(['edit', 'activate', 'delete'])
 
     await selectRowAction(wrapper, 'master-actions-2', 'activate')
@@ -357,7 +362,7 @@ describe('MasterDataView — menu aksi baris ⋮ per status (CR-015)', () => {
 
     expect(masterService.setStatus).toHaveBeenCalledWith('provinsi', '3', '1')
     expect(masterService.list).toHaveBeenCalledTimes(loadsBefore + 1)
-    expect(wrapper.get('p[role="status"]').text()).toBe('"Terhapus" dipulihkan dan kembali aktif.')
+    expect(pesanToast()).toEqual(['"Terhapus" dipulihkan dan kembali aktif.'])
     wrapper.unmount()
   })
 
@@ -452,7 +457,8 @@ describe('MasterDataView — panel gulir mandiri (CR-060)', () => {
     const nav = wrapper.get('[data-testid="master-nav"]')
     const data = wrapper.get('[data-testid="master-data-pane"]')
     expect(nav.classes()).toContain('pane-fill')
-    expect(data.classes()).toEqual(expect.arrayContaining(['flex', 'flex-col', 'lg:h-full', 'lg:min-h-0']))
+    // CR-198: kolom data di dalam grid kartu kaca (baris grid minmax(0,1fr)) — flex kolom yang boleh menyusut.
+    expect(data.classes()).toEqual(expect.arrayContaining(['flex', 'flex-col', 'min-h-0']))
     // Dua panel terpisah: menu bukan di dalam area data, sehingga menggulir salah satunya tidak menggulir yang lain.
     expect(data.find('[data-testid="master-nav"]').exists()).toBe(false)
     expect(nav.find('[data-testid="master-data-pane"]').exists()).toBe(false)
@@ -463,17 +469,16 @@ describe('MasterDataView — panel gulir mandiri (CR-060)', () => {
 })
 
 describe('MasterDataView — baris filter sejajar (CR-060 regresi tata letak)', () => {
-  it('filter UiSelect memakai w-52 tanpa w-full sehingga sejajar di samping pencarian, bukan turun satu baris penuh', async () => {
+  it('filter UiSelect selebar w-52 dari sm (sejajar di samping pencarian, U6); penuh hanya di layar sempit', async () => {
     const wrapper = await mountMaster('kabupaten-kota')
     const status = wrapper.get('[data-testid="master-filter-status"]')
 
-    expect(status.classes()).toContain('w-52')
-    expect(status.classes()).not.toContain('w-full')
-    for (const filter of wrapper.findAll('[data-testid^="master-filter-"]')) {
-      expect(filter.classes(), filter.attributes('data-testid')).not.toContain('w-full')
+    expect(status.classes()).toEqual(expect.arrayContaining(['sm:w-52', 'w-full']))
+    for (const filter of wrapper.findAll('[data-testid^="master-filter-level-"], [data-testid="master-filter-status"]')) {
+      expect(filter.classes(), filter.attributes('data-testid')).toContain('sm:w-52')
     }
-    // Kotak cari tetap fleksibel di baris yang sama.
-    expect(wrapper.get('[data-testid="master-search"]').element.closest('label')?.className).toContain('flex-1')
+    // Kotak cari tetap fleksibel di baris yang sama (wadah UiSearchInput membawa kelas flex-1).
+    expect(wrapper.get('input[data-testid="master-search"]').element.closest('.flex-1')).not.toBeNull()
     wrapper.unmount()
   })
 })
@@ -500,7 +505,8 @@ describe('MasterDataView — bagian atas tetap, hanya isi tabel menggulir (CR-06
     }
     expect(filter.classes()).toContain('shrink-0')
     expect(paginasi.classes()).toContain('shrink-0')
-    expect(judul.element.closest('div.shrink-0')).not.toBeNull()
+    // CR-198: judul + CTA di header kartu kaca (di luar area gulir).
+    expect(judul.element.closest('header')).not.toBeNull()
     wrapper.unmount()
   })
 
@@ -529,10 +535,10 @@ describe('MasterDataView — bagian atas tetap, hanya isi tabel menggulir (CR-06
 })
 
 describe('MasterDataView — tinggi filter = tinggi kotak pencarian (CR-063)', () => {
-  it('semua dropdown filter memakai size sm (py-2 text-sm rounded-md) sama dengan kotak cari, bukan h-11', async () => {
+  it('CR-198: dropdown filter V5 setinggi kotak cari UiSearchInput (h-[38px], radius V5), bukan h-11', async () => {
     const wrapper = await mountMaster('kabupaten-kota')
-    const cari = wrapper.get('[data-testid="master-search"]').classes()
-    const bersama = ['py-2', 'text-sm', 'rounded-md', 'border']
+    const cari = wrapper.get('input[data-testid="master-search"]').classes()
+    const bersama = ['h-[38px]', 'rounded-v5-md', 'border']
     expect(cari).toEqual(expect.arrayContaining(bersama))
 
     const filters = wrapper.findAll('[data-testid="master-filter-bar"] [role="combobox"]')

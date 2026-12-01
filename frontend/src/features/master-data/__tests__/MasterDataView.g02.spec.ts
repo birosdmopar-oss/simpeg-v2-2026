@@ -228,7 +228,7 @@ describe('MasterDataView — master G-02 (DBV-008/CR-026)', () => {
     expect(await rowMenuActions(wrapper, 'master-actions-2')).toEqual([item('edit', 'Edit'), item('activate', 'Aktifkan'), item('delete', 'Hapus', false, true)])
     expect(wrapper.get('[data-testid="master-reorder-hint"]').text()).toBe(`Pilih ${parentLabel} untuk mengubah urutan (urutan berlaku per induk).`)
 
-    await wrapper.get(`select[aria-label="Filter ${parentLabel}"]`).setValue('1')
+    await wrapper.get(`select[aria-label="${parentLabel}"]`).setValue('1')
     await flushPromises()
     expect(masterService.list).toHaveBeenLastCalledWith(entity, expect.objectContaining({ parent: '1', page: 1 }))
     expect(await rowMenuActions(wrapper, 'master-actions-2')).toEqual([

@@ -174,7 +174,7 @@ describe('MasterDataView — master G-02 sisa (DBV-018/CR-032)', () => {
     expect(wrapper.findAll('thead th').map((th) => th.text())).toEqual(['Urutan', 'Kode', 'Sub Rumpun Jabatan', 'Rumpun Jabatan', 'Status', 'Aksi'])
     expect(await rowMenuActions(wrapper, 'master-actions-2')).toEqual([item('edit', 'Edit'), item('activate', 'Aktifkan'), item('delete', 'Hapus', false, true)])
 
-    await wrapper.get('select[aria-label="Filter Rumpun Jabatan"]').setValue('1')
+    await wrapper.get('select[aria-label="Rumpun Jabatan"]').setValue('1')
     await flushPromises()
     expect(masterService.list).toHaveBeenLastCalledWith('subrumpun-jabatan', expect.objectContaining({ parent: '1', page: 1 }))
     expect(await rowMenuActions(wrapper, 'master-actions-2')).toEqual([

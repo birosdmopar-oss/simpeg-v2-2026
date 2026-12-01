@@ -7,9 +7,20 @@
  * CR-009: filter field allowlist master (meta `filters`, mis. jenis diklat), item Naikkan/Turunkan urutan di menu hanya untuk mode shift dan
  * hanya saat daftar menampilkan satu lingkup urutan utuh (induk + `order_scope` terpilih, tanpa filter lain); mode
  * manual (mis. level pangkat) diubah lewat Edit karena nilainya tidak menggeser entri lain.
+ *
+ * CR-198 (V5, izin #26.5, pola halaman Akun CR-197): satu kartu kaca (judul + subjudul main, CTA oranye "Tambah <label>"),
+ * menu kiri master dikelompokkan per grup Figma + "Lainnya" (K2/U5, masterGroups.ts), baris filter berlabel dengan
+ * UiSearchInput di baris yang sama (U1/U6; testid dan debounce 300 ms tetap), tabel kolom tetap main (K6) dengan kolom
+ * Aksi sticky, dan UiPagination (per_page tetap) yang tetap tampil saat memuat ulang dengan tombol nonaktif (U7).
+ * - State (K8): skeleton; belum ada data (+ Tambah <label>); tidak ditemukan (+ Reset Filter, memuat sekali); galat /
+ *   luring (+ Coba lagi). Tombol hanya memanggil fungsi yang sudah ada.
+ * - Hasil aksi = toast teks main (K4); galat aksi = toast error berisi pesan backend. Naikkan/Turunkan urutan tanpa toast
+ *   sukses (main tidak punya teksnya); galatnya toast error.
+ * - Hanya Hapus yang berdialog (seperti main): ConfirmDialog merah + keepOpen, fokus kembali ke ⋮ baris (atau judul bila
+ *   baris hilang). Nonaktifkan / Aktifkan / Pulihkan / urutan langsung jalan seperti main (U-c tidak berdampak di sini).
  */
-import { ArrowDown, ArrowUp, Pencil, Plus, Power, PowerOff, RotateCcw, Search, Trash2 } from 'lucide-vue-next'
-import { computed, onMounted, ref, watch } from 'vue'
+import { ArrowDown, ArrowUp, Pencil, Plus, Power, PowerOff, RotateCcw, Trash2 } from 'lucide-vue-next'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { isApiError } from '@/lib/axios'
@@ -17,11 +28,21 @@ import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
-import { UiSelect } from '@/shared/ui'
+import {
+  UiButton,
+  UiCard,
+  UiPagination,
+  UiSearchInput,
+  UiSelect,
+  UiStateMessage,
+  UiTableSkeleton,
+  useToast,
+} from '@/shared/ui'
 
 import MasterFormDialog from '../components/MasterFormDialog.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import { useCascadeOptions } from '../composables/useCascadeOptions'
+import { kelompokkanMaster } from '../masterGroups'
 import { ancestorChain, formatDerivedName, isManualOrder } from '../schemas/master.schema'
 import { masterService } from '../services/master.service'
 import type { MasterFieldMeta, MasterMeta, MasterOption, MasterRow, MasterStatus } from '../types'
@@ -33,19 +54,48 @@ const metas = ref<MasterMeta[]>([])
 const metaError = ref('')
 const activeKey = ref('')
 const meta = computed(() => metas.value.find((m) => m.key === activeKey.value) ?? null)
+/** K2: menu kiri dikelompokkan per grup (peta statis FE + "Lainnya"). */
+const grupMaster = computed(() => kelompokkanMaster(metas.value))
+const navEl = ref<HTMLElement | null>(null)
+
+/**
+ * Master aktif selalu terlihat di menu kiri: panel menggulir sendiri (vertikal di lg, horizontal di layar sempit), jadi
+ * item di grup bawah bisa berada di luar tampilan. Hanya panel menu yang digulir (bukan halaman).
+ */
+async function tampilkanMasterAktif(): Promise<void> {
+  await nextTick()
+  const nav = navEl.value
+  const tombol = nav?.querySelector<HTMLElement>(`[data-testid="master-nav-${activeKey.value}"]`)
+  if (!nav || !tombol) return
+  const n = nav.getBoundingClientRect()
+  const t = tombol.getBoundingClientRect()
+  if (t.top < n.top || t.bottom > n.bottom) nav.scrollTop += t.top - n.top - 40
+  if (t.left < n.left || t.right > n.right) {
+    // Layar sempit: mulai dari label grup bila tombol masih muat sesudahnya, supaya konteks grup ikut terlihat.
+    const g = tombol.closest('[role="group"]')?.getBoundingClientRect()
+    const kiri = g && t.right - g.left <= n.width - 24 ? g.left : t.left
+    nav.scrollLeft += kiri - n.left - 12
+  }
+}
 
 const items = ref<MasterRow[]>([])
 const total = ref(0)
 const page = ref(1)
 const perPage = ref(20)
 const loading = ref(false)
+/** Muat pertama per master belum selesai (skeleton 8 baris; muat ulang 6 baris, paginasi tetap tampil — U7). */
+const firstLoad = ref(true)
 const error = ref('')
-const notice = ref('')
+/** Galat muat tanpa respons (luring / jaringan) → State Message tipe offline. */
+const offline = ref(false)
+const toast = useToast()
 const search = ref('')
 const statusFilter = ref<MasterStatus | ''>('')
 
 /** Header tabel menempel di atas area gulir tabel (CR-060); sel Aksi punya sticky kanan sendiri (z-30). */
 const thSticky = 'sticky top-0 z-20 bg-slate-50'
+/** Sel header V5 (pola Akun CR-197). */
+const TH = 'whitespace-nowrap px-4 py-3 text-[12px] font-semibold uppercase leading-5 tracking-[0.4px] text-v5-text-muted'
 
 /** Filter status: kosong = Aktif & Tidak Aktif (tanpa Dihapus), lewat `clearable` UiSelect. */
 const STATUS_FILTER_OPTIONS = [
@@ -189,6 +239,7 @@ function nameOf(row: MasterRow): string {
 }
 
 async function loadMeta(): Promise<void> {
+  metaError.value = ''
   try {
     metas.value = await masterService.meta()
     const requested = typeof route.params.entity === 'string' ? route.params.entity : ''
@@ -202,6 +253,7 @@ async function load(): Promise<void> {
   if (!meta.value) return
   loading.value = true
   error.value = ''
+  offline.value = false
   try {
     const result = await masterService.list(meta.value.key, {
       search: search.value.trim(),
@@ -223,8 +275,10 @@ async function load(): Promise<void> {
     total.value = result.total
   } catch (err) {
     error.value = isApiError(err) ? err.message : 'Gagal memuat data.'
+    offline.value = isApiError(err) && err.isNetworkError
   } finally {
     loading.value = false
+    firstLoad.value = false
   }
 }
 
@@ -235,8 +289,11 @@ watch(activeKey, async (key, previous) => {
   statusFilter.value = ''
   fieldFilters.value = {}
   page.value = 1
-  notice.value = ''
+  firstLoad.value = true
+  items.value = []
+  total.value = 0
   void loadFilterRefOptions()
+  void tampilkanMasterAktif()
   await filterCascade.init()
   await load()
 })
@@ -262,7 +319,10 @@ function onFieldFilter(name: string, value: string): void {
 }
 
 let searchTimer: ReturnType<typeof setTimeout> | undefined
+/** Watcher cari/status ditahan selama resetFilter (yang memuat sendiri tepat sekali, pola CR-197 R1). */
+let tahanWatcher = false
 watch(search, () => {
+  if (tahanWatcher) return
   clearTimeout(searchTimer)
   searchTimer = setTimeout(() => {
     page.value = 1
@@ -270,9 +330,45 @@ watch(search, () => {
   }, 300)
 })
 watch(statusFilter, () => {
+  if (tahanWatcher) return
   page.value = 1
   void load()
 })
+
+/** Ada cari / filter aktif → daftar kosong berarti "tidak ditemukan", bukan "belum ada data". */
+const filterAktif = computed(
+  () =>
+    search.value.trim() !== '' ||
+    statusFilter.value !== '' ||
+    Object.values(fieldFilters.value).some((v) => v !== '') ||
+    filterLevels.value.some((level) => level.value !== ''),
+)
+
+/**
+ * K8 "Reset Filter": kosongkan cari, status, filter field, dan filter induk berjenjang lalu muat ulang TEPAT sekali.
+ * `loading` dinyalakan sinkron sebelum render sehingga state "belum ada data" tidak sempat tampil.
+ */
+async function resetFilter(): Promise<void> {
+  clearTimeout(searchTimer)
+  tahanWatcher = true
+  loading.value = true
+  search.value = ''
+  statusFilter.value = ''
+  fieldFilters.value = {}
+  page.value = 1
+  void nextTick(() => {
+    tahanWatcher = false
+  })
+  // R1 P2: gagal memuat opsi filter induk tidak boleh menahan daftar di skeleton; daftar tetap dimuat (tanpa induk).
+  try {
+    await filterCascade.init()
+  } catch {
+    /* opsi filter induk kosong; daftar tetap dimuat */
+  }
+  await load()
+  await nextTick()
+  fokusKe('input[data-testid="master-search"]')
+}
 
 async function onFilterLevel(index: number, value: string): Promise<void> {
   await filterCascade.select(index, value)
@@ -296,20 +392,19 @@ function openEdit(row: MasterRow): void {
 }
 
 function onSaved(row: MasterRow): void {
-  notice.value = editing.value ? `${meta.value?.label} "${nameOf(row)}" diperbarui.` : `${meta.value?.label} "${nameOf(row)}" ditambahkan.`
+  toast.success(editing.value ? `${meta.value?.label} "${nameOf(row)}" diperbarui.` : `${meta.value?.label} "${nameOf(row)}" ditambahkan.`)
   void load()
 }
 
 async function toggleStatus(row: MasterRow, active: boolean): Promise<void> {
   if (!meta.value) return
   busyId.value = idOf(row)
-  error.value = ''
   try {
     const updated = await masterService.setStatus(meta.value.key, idOf(row), active ? '1' : '2')
     row.status = updated.status
-    notice.value = active ? `"${nameOf(row)}" diaktifkan dan kembali muncul di dropdown.` : `"${nameOf(row)}" dinonaktifkan dan tidak lagi muncul di dropdown.`
+    toast.success(active ? `"${nameOf(row)}" diaktifkan dan kembali muncul di dropdown.` : `"${nameOf(row)}" dinonaktifkan dan tidak lagi muncul di dropdown.`)
   } catch (err) {
-    error.value = isApiError(err) ? err.message : 'Gagal mengubah status.'
+    toast.error(isApiError(err) ? err.message : 'Gagal mengubah status.')
   } finally {
     busyId.value = ''
   }
@@ -319,13 +414,12 @@ async function toggleStatus(row: MasterRow, active: boolean): Promise<void> {
 async function restore(row: MasterRow): Promise<void> {
   if (!meta.value) return
   busyId.value = idOf(row)
-  error.value = ''
   try {
     await masterService.setStatus(meta.value.key, idOf(row), '1')
-    notice.value = `"${nameOf(row)}" dipulihkan dan kembali aktif.`
+    toast.success(`"${nameOf(row)}" dipulihkan dan kembali aktif.`)
     await load()
   } catch (err) {
-    error.value = isApiError(err) ? err.message : 'Gagal memulihkan data.'
+    toast.error(isApiError(err) ? err.message : 'Gagal memulihkan data.')
   } finally {
     busyId.value = ''
   }
@@ -337,12 +431,11 @@ async function move(row: MasterRow, delta: -1 | 1): Promise<void> {
   const target = (page.value - 1) * perPage.value + index + 1 + delta
   if (target < 1 || target > total.value) return
   busyId.value = idOf(row)
-  error.value = ''
   try {
     await masterService.reorder(meta.value.key, idOf(row), target)
     await load()
   } catch (err) {
-    error.value = isApiError(err) ? err.message : 'Gagal mengubah urutan.'
+    toast.error(isApiError(err) ? err.message : 'Gagal mengubah urutan.')
   } finally {
     busyId.value = ''
   }
@@ -383,21 +476,59 @@ function onRowAction(row: MasterRow, key: string): void {
   else if (key === 'delete') askDelete(row)
 }
 
+const judul = ref<HTMLElement | null>(null)
+
+/**
+ * CR-198 R1 (U10, Horii 01-12): fokus keyboard sesudah tombol State Message dipakai dan state-nya hilang —
+ * Reset Filter → kotak cari; Coba lagi → judul halaman; Tambah → dialog form, lalu kembali ke CTA saat dialog ditutup.
+ */
+let tambahDariState = false
+function fokusKe(selector: string): void {
+  document.querySelector<HTMLElement>(selector)?.focus()
+}
+
+async function cobaLagi(): Promise<void> {
+  await load()
+  await nextTick()
+  judul.value?.focus()
+}
+
+function tambahDariStateKosong(): void {
+  tambahDariState = true
+  openCreate()
+}
+
+watch(formOpen, (buka) => {
+  if (buka || !tambahDariState) return
+  tambahDariState = false
+  // Sesudah fokus-kembali bawaan dialog (radix) berjalan, arahkan ke CTA kartu (tombol state bisa sudah hilang).
+  setTimeout(() => fokusKe('[data-testid="master-add"]'), 0)
+})
+
+/** Setelah dialog Hapus (keep-open) ditutup dan daftar dimuat ulang: fokus ke ⋮ baris itu, atau ke judul bila hilang. */
+async function kembalikanFokus(id: string): Promise<void> {
+  await nextTick()
+  const pemicu = document.querySelector<HTMLElement>(`[data-testid="master-actions-${CSS.escape(id)}"]`)
+  ;(pemicu ?? judul.value)?.focus()
+}
+
 async function onConfirmDelete(): Promise<void> {
   const row = confirm.value.row
   if (!row || !meta.value) return
+  const id = idOf(row)
   confirm.value.loading = true
   try {
-    await masterService.remove(meta.value.key, idOf(row))
-    notice.value = `"${nameOf(row)}" dihapus. Data yang sudah memakainya tetap utuh; bisa dipulihkan lewat filter status Dihapus.`
+    await masterService.remove(meta.value.key, id)
+    toast.success(`"${nameOf(row)}" dihapus. Data yang sudah memakainya tetap utuh; bisa dipulihkan lewat filter status Dihapus.`)
     confirm.value.open = false
     await load()
   } catch (err) {
-    error.value = isApiError(err) ? err.message : 'Gagal menghapus.'
+    toast.error(isApiError(err) ? err.message : 'Gagal menghapus.')
     confirm.value.open = false
   } finally {
     confirm.value.loading = false
   }
+  await kembalikanFokus(id)
 }
 
 onMounted(() => {
@@ -407,159 +538,198 @@ onMounted(() => {
 
 <template>
   <!-- CR-060: dari lg halaman tidak menggulir; judul/aksi/filter tetap, hanya isi tabel (dan menu kiri) yang menggulir. -->
-  <section class="page-fill flex flex-col gap-4" data-testid="master-page">
-    <div class="flex shrink-0 flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 class="text-xl font-semibold text-slate-900">Master Data</h1>
-        <p class="text-sm text-v5-text-secondary">Referensi yang dipakai dropdown seluruh modul. Hanya Super Admin.</p>
-      </div>
-      <button
-        v-if="meta"
-        type="button"
-        class="flex items-center gap-1.5 rounded-md bg-brand-primary px-4 py-2 text-sm font-medium text-white hover:bg-brand-primary/90"
-        data-testid="master-add"
-        @click="openCreate"
-      >
-        <Plus class="h-4 w-4" /> Tambah {{ meta.label }}
-      </button>
-    </div>
-
-    <p v-if="metaError" class="shrink-0 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ metaError }}</p>
-
-    <!-- Menu kiri = panel gulir mandiri; kolom data = kolom flex (filter tetap, kartu tabel menggulir, paginasi tetap). -->
-    <div class="grid gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[220px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
-      <nav
-        class="pane-fill flex gap-1 overflow-x-auto rounded-lg border border-slate-200 bg-white p-2 lg:flex-col lg:overflow-x-hidden"
-        aria-label="Daftar master"
-        data-testid="master-nav"
-      >
-        <button
-          v-for="m in metas"
-          :key="m.key"
-          type="button"
-          class="whitespace-nowrap rounded-md px-3 py-2 text-left text-sm lg:whitespace-normal lg:break-words"
-          :class="m.key === activeKey ? 'bg-slate-100 font-medium text-brand-primary' : 'text-slate-600 hover:bg-slate-50'"
-          :aria-current="m.key === activeKey ? 'page' : undefined"
-          :data-testid="`master-nav-${m.key}`"
-          @click="activeKey = m.key"
+  <section class="page-fill flex flex-col" data-testid="master-page">
+    <UiCard glass fill flush>
+      <template #header>
+        <h1
+          ref="judul"
+          tabindex="-1"
+          class="rounded-v5-sm text-[22px] font-semibold leading-[30px] tracking-[-0.3px] text-v5-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
         >
-          {{ m.label }}
-        </button>
-      </nav>
+          Master Data
+        </h1>
+        <p class="mt-0.5 text-[13px] leading-5 text-v5-text-secondary">Referensi yang dipakai dropdown seluruh modul. Hanya Super Admin.</p>
+      </template>
+      <template v-if="meta" #actions>
+        <UiButton variant="accent" data-testid="master-add" @click="openCreate"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah {{ meta.label }}</UiButton>
+      </template>
 
-      <div v-if="meta" class="flex min-w-0 flex-col gap-4 lg:h-full lg:min-h-0" data-testid="master-data-pane">
-        <p v-if="notice" class="shrink-0 rounded-md border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-800" role="status">{{ notice }}</p>
-        <p v-if="error" class="shrink-0 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ error }}</p>
+      <div v-if="metaError" class="border-t border-v5-border-subtle bg-white" data-testid="master-meta-error">
+        <UiStateMessage type="error" :description="metaError">
+          <template #actions>
+            <UiButton variant="secondary" data-testid="master-meta-retry" @click="loadMeta">Coba lagi</UiButton>
+          </template>
+        </UiStateMessage>
+      </div>
 
-        <div class="flex shrink-0 flex-wrap gap-3 rounded-lg border border-slate-200 bg-white p-3" data-testid="master-filter-bar">
-          <label class="relative min-w-[200px] flex-1">
-            <Search class="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
-            <input
+      <!-- Menu kiri = panel gulir mandiri; kolom data = kolom flex (filter tetap, tabel menggulir, paginasi tetap). -->
+      <div
+        v-else
+        class="grid min-h-0 flex-1 border-t border-v5-border-subtle lg:grid-cols-[200px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] xl:grid-cols-[232px_minmax(0,1fr)]"
+      >
+        <nav
+          ref="navEl"
+          class="pane-fill flex gap-3 overflow-x-auto border-b border-v5-border-subtle px-3 py-3 lg:flex-col lg:gap-4 lg:overflow-x-hidden lg:overflow-y-auto lg:border-b-0 lg:border-r"
+          aria-label="Daftar master"
+          data-testid="master-nav"
+        >
+          <div
+            v-for="grup in grupMaster"
+            :key="grup.key"
+            class="flex shrink-0 items-center gap-1 lg:flex-col lg:items-stretch"
+            role="group"
+            :aria-labelledby="`master-grup-${grup.key}`"
+            :data-testid="`master-grup-${grup.key}`"
+          >
+            <p
+              :id="`master-grup-${grup.key}`"
+              class="whitespace-nowrap px-2 text-[11px] font-semibold uppercase leading-4 tracking-[0.88px] text-v5-text-muted lg:px-3 lg:pb-1"
+            >
+              {{ grup.label }}
+            </p>
+            <button
+              v-for="m in grup.items"
+              :key="m.key"
+              type="button"
+              class="whitespace-nowrap rounded-v5-md px-3 py-2 text-left text-[14px] leading-5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary lg:whitespace-normal lg:break-words"
+              :class="m.key === activeKey ? 'bg-brand-secondary font-medium text-brand-primary' : 'text-v5-text-secondary hover:bg-[rgb(29_29_31/0.05)] hover:text-v5-text'"
+              :aria-current="m.key === activeKey ? 'page' : undefined"
+              :data-testid="`master-nav-${m.key}`"
+              @click="activeKey = m.key"
+            >
+              {{ m.label }}
+            </button>
+          </div>
+        </nav>
+
+        <div v-if="meta" class="flex min-h-0 min-w-0 flex-col" data-testid="master-data-pane">
+          <!-- U6: pencarian satu baris dengan filter berlabel (turun ke baris berikut di layar sempit). -->
+          <div class="flex shrink-0 flex-wrap items-end gap-3 border-b border-v5-border-subtle px-5 py-3" data-testid="master-filter-bar">
+            <UiSearchInput
               v-model="search"
-              type="search"
               :placeholder="`Cari kode / ${meta.name_label.toLowerCase()}`"
-              class="w-full rounded-md border border-slate-300 py-2 pl-9 pr-3 text-sm focus:border-brand-tertiary focus:outline-none focus:ring-2 focus:ring-brand-tertiary/40"
+              :label="`Cari ${meta.label}`"
+              class="min-w-[200px] flex-1"
               data-testid="master-search"
             />
-          </label>
-          <UiSelect
-            v-for="(level, index) in filterLevels"
-            :key="level.meta.key"
-            :model-value="level.value"
-            :options="level.options.map((o) => ({ value: o.id, label: o.nama }))"
-            clearable
-            size="sm"
-            :placeholder="`Semua ${level.meta.label}`"
-            :disabled="level.loading || (index > 0 && !filterLevels[index - 1]?.value)"
-            :aria-label="`Filter ${level.meta.label}`"
-            class="w-52"
-            :data-testid="`master-filter-level-${level.meta.key}`"
-            @update:model-value="onFilterLevel(index, $event)"
-          />
-          <UiSelect
-            v-for="field in filterFields"
-            :key="field.name"
-            :model-value="fieldFilters[field.name] ?? ''"
-            :options="filterOptions(field)"
-            clearable
-            size="sm"
-            :placeholder="`Semua ${field.label}`"
-            :aria-label="`Filter ${field.label}`"
-            class="w-52"
-            :data-testid="`master-filter-${field.name}`"
-            @update:model-value="onFieldFilter(field.name, $event)"
-          />
-          <UiSelect
-            :model-value="statusFilter"
-            :options="STATUS_FILTER_OPTIONS"
-            clearable
-            size="sm"
-            placeholder="Aktif & Tidak Aktif"
-            aria-label="Filter status"
-            class="w-52"
-            data-testid="master-filter-status"
-            @update:model-value="statusFilter = $event as MasterStatus | ''"
-          />
-        </div>
+            <UiSelect
+              v-for="(level, index) in filterLevels"
+              :key="level.meta.key"
+              :model-value="level.value"
+              :options="level.options.map((o) => ({ value: o.id, label: o.nama }))"
+              clearable
+              :label="level.meta.label"
+              :placeholder="`Semua ${level.meta.label}`"
+              :disabled="level.loading || (index > 0 && !filterLevels[index - 1]?.value)"
+              class="w-full sm:w-52"
+              :data-testid="`master-filter-level-${level.meta.key}`"
+              @update:model-value="onFilterLevel(index, $event)"
+            />
+            <UiSelect
+              v-for="field in filterFields"
+              :key="field.name"
+              :model-value="fieldFilters[field.name] ?? ''"
+              :options="filterOptions(field)"
+              clearable
+              :label="field.label"
+              :placeholder="`Semua ${field.label}`"
+              class="w-full sm:w-52"
+              :data-testid="`master-filter-${field.name}`"
+              @update:model-value="onFieldFilter(field.name, $event)"
+            />
+            <UiSelect
+              :model-value="statusFilter"
+              :options="STATUS_FILTER_OPTIONS"
+              clearable
+              label="Status"
+              placeholder="Aktif & Tidak Aktif"
+              class="w-full sm:w-52"
+              data-testid="master-filter-status"
+              @update:model-value="statusFilter = $event as MasterStatus | ''"
+            />
+          </div>
 
-        <!-- Kartu tabel: satu-satunya area gulir data (table-fill); header tabel sticky di atasnya. -->
-        <div ref="tableScroller" class="table-fill overflow-x-auto rounded-lg border border-slate-200 bg-white" data-testid="master-table-scroll" @scroll.passive="updateActionsShadow">
-          <table class="min-w-full text-sm">
-            <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500" data-testid="master-thead">
-              <tr>
-                <th v-if="meta.has_order" :class="[thSticky, 'w-16 px-4 py-3']">Urutan</th>
-                <th :class="[thSticky, 'px-4 py-3']">Kode</th>
-                <th :class="[thSticky, 'px-4 py-3']">{{ meta.name_label }}</th>
-                <th v-if="meta.parent" :class="[thSticky, 'px-4 py-3']">{{ metas.find((m) => m.key === meta?.parent?.entity)?.label ?? 'Induk' }}</th>
-                <th :class="[thSticky, 'px-4 py-3']">Status</th>
-                <th
-                  class="sticky right-0 top-0 z-30 whitespace-nowrap bg-slate-50 px-4 py-3 text-right"
-                  :class="{ 'shadow-sticky-end': actionsShadow }"
-                  data-testid="master-col-actions"
-                >
-                  Aksi
-                </th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100">
-              <tr v-if="loading">
-                <td colspan="6" class="px-4 py-8 text-center text-slate-500">Memuat...</td>
-              </tr>
-              <tr v-else-if="items.length === 0">
-                <td colspan="6" class="px-4 py-8 text-center text-slate-500">Belum ada data yang cocok.</td>
-              </tr>
-              <tr v-for="(row, index) in items" v-else :key="idOf(row)" class="group hover:bg-slate-50" :data-testid="`master-row-${idOf(row)}`">
-                <td v-if="meta.has_order" class="px-4 py-3 text-slate-600">{{ row.order }}</td>
-                <td class="px-4 py-3 font-mono text-xs text-slate-600">{{ idOf(row) }}</td>
-                <td class="px-4 py-3 font-medium text-slate-800">{{ nameOf(row) }}</td>
-                <td v-if="meta.parent" class="px-4 py-3 text-slate-600">{{ row.parent_nama ?? '—' }}</td>
-                <td class="px-4 py-3">
-                  <StatusBadge :status="row.status ?? '1'" />
-                </td>
-                <td class="sticky right-0 z-10 bg-white px-4 py-3 text-right group-hover:bg-slate-50" :class="{ 'shadow-sticky-end': actionsShadow }">
-                  <RowActionsMenu
-                    :actions="rowActions(row, index)"
-                    :label="`Aksi untuk ${nameOf(row)}`"
-                    :testid="`master-actions-${idOf(row)}`"
-                    @select="onRowAction(row, $event)"
-                  />
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+          <!-- Area data: skeleton / State Message / tabel (satu-satunya area gulir data, header sticky). -->
+          <div v-if="loading" class="table-fill bg-white" data-testid="master-loading">
+            <UiTableSkeleton :rows="firstLoad ? 8 : 6" :cols="meta.parent ? 5 : 4" :label="`Memuat ${meta.label}`" />
+          </div>
+          <div v-else-if="error" class="table-fill bg-white" data-testid="master-error">
+            <UiStateMessage :type="offline ? 'offline' : 'error'" :description="error">
+              <template #actions>
+                <UiButton variant="secondary" data-testid="master-retry" @click="cobaLagi">Coba lagi</UiButton>
+              </template>
+            </UiStateMessage>
+          </div>
+          <div v-else-if="items.length === 0" class="table-fill bg-white" data-testid="master-empty">
+            <UiStateMessage v-if="filterAktif" type="no-result" description="Belum ada data yang cocok.">
+              <template #actions>
+                <UiButton variant="secondary" data-testid="master-reset-filter" @click="resetFilter">Reset Filter</UiButton>
+              </template>
+            </UiStateMessage>
+            <UiStateMessage v-else type="no-data">
+              <template #actions>
+                <UiButton variant="accent" data-testid="master-empty-add" @click="tambahDariStateKosong"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah {{ meta.label }}</UiButton>
+              </template>
+            </UiStateMessage>
+          </div>
+          <div
+            v-else
+            ref="tableScroller"
+            class="table-fill overflow-x-auto bg-white"
+            data-testid="master-table-scroll"
+            @scroll.passive="updateActionsShadow"
+          >
+            <table class="min-w-full text-[14px] leading-5">
+              <thead class="text-left" data-testid="master-thead">
+                <tr class="border-b border-v5-border-subtle">
+                  <th v-if="meta.has_order" :class="[thSticky, TH, 'w-16']">Urutan</th>
+                  <th :class="[thSticky, TH]">Kode</th>
+                  <th :class="[thSticky, TH]">{{ meta.name_label }}</th>
+                  <th v-if="meta.parent" :class="[thSticky, TH]">{{ metas.find((m) => m.key === meta?.parent?.entity)?.label ?? 'Induk' }}</th>
+                  <th :class="[thSticky, TH]">Status</th>
+                  <th
+                    :class="[TH, 'sticky right-0 top-0 z-30 bg-slate-50 text-right', { 'shadow-sticky-end': actionsShadow }]"
+                    data-testid="master-col-actions"
+                  >
+                    Aksi
+                  </th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-v5-border-subtle">
+                <tr v-for="(row, index) in items" :key="idOf(row)" class="group hover:bg-slate-50" :data-testid="`master-row-${idOf(row)}`">
+                  <td v-if="meta.has_order" class="px-4 py-4 text-v5-text-secondary">{{ row.order }}</td>
+                  <td class="whitespace-nowrap px-4 py-4 font-mono text-[13px] text-v5-text-secondary">{{ idOf(row) }}</td>
+                  <td class="px-4 py-4 font-medium text-v5-text">{{ nameOf(row) }}</td>
+                  <td v-if="meta.parent" class="px-4 py-4 text-v5-text-secondary">{{ row.parent_nama ?? '—' }}</td>
+                  <td class="px-4 py-4">
+                    <StatusBadge :status="row.status ?? '1'" />
+                  </td>
+                  <td class="sticky right-0 z-10 bg-white px-4 py-4 text-right group-hover:bg-slate-50" :class="{ 'shadow-sticky-end': actionsShadow }">
+                    <RowActionsMenu
+                      :actions="rowActions(row, index)"
+                      :label="`Aksi untuk ${nameOf(row)}`"
+                      :testid="`master-actions-${idOf(row)}`"
+                      @select="onRowAction(row, $event)"
+                    />
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
 
-        <p v-if="reorderHint" class="shrink-0 text-xs text-v5-text-secondary" data-testid="master-reorder-hint">{{ reorderHint }}</p>
+          <p v-if="reorderHint" class="shrink-0 border-t border-v5-border-subtle px-5 pt-3 text-xs text-v5-text-secondary" data-testid="master-reorder-hint">{{ reorderHint }}</p>
 
-        <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 text-sm text-slate-600" data-testid="master-pagination">
-          <span>{{ total }} data · halaman {{ page }} dari {{ totalPages }}</span>
-          <div class="flex gap-1">
-            <button type="button" class="rounded-md border border-slate-300 px-3 py-1.5 disabled:opacity-40" :disabled="page <= 1" @click="goTo(page - 1)">Sebelumnya</button>
-            <button type="button" class="rounded-md border border-slate-300 px-3 py-1.5 disabled:opacity-40" :disabled="page >= totalPages" @click="goTo(page + 1)">Berikutnya</button>
+          <!-- U7: paginasi tetap tampil saat memuat ulang (tombol nonaktif) supaya tinggi kartu tidak melompat. -->
+          <div
+            v-if="!error && (total > 0 || (loading && !firstLoad))"
+            class="shrink-0 border-t border-v5-border-subtle px-5 py-3"
+            data-testid="master-pagination"
+          >
+            <UiPagination :page="page" :per-page="perPage" :total="total" :disabled="loading" @update:page="goTo" />
           </div>
         </div>
       </div>
-    </div>
+    </UiCard>
 
     <MasterFormDialog v-if="meta" v-model:open="formOpen" :meta="meta" :all-meta="metas" :row="editing" @saved="onSaved" />
 
@@ -570,6 +740,7 @@ onMounted(() => {
       danger
       confirm-label="Hapus"
       :loading="confirm.loading"
+      keep-open
       @confirm="onConfirmDelete"
     />
   </section>
