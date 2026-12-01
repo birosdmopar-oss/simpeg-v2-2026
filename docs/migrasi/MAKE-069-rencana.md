@@ -257,7 +257,7 @@ yang disimpan di v2 dan yang dipakai manifest **wajib nilai sesudah `stripslashe
 **Alur runbook:**
 1. Alat impor menyalin kolom path (sesudah `stripslashes`, tanpa perubahan lain) dan membuat **manifest** di folder kerja (tidak di repo): daftar path unik yang
    harus disalin per sumber (`arsip/…` → server arsip, `assets/upload/…` → server aplikasi), tanpa penggantian nama.
-2. **Tarik lewat URL legacy, tanpa masuk server (K-M4 opsi 1, keputusan Horii 03-11-2026).** Legacy menyajikan berkas
+2. **Tarik lewat URL legacy, tanpa masuk server (K-M4 opsi 1, keputusan Horii 03-11-2026; diperbarui DBV-036 Q9 — salin massal kini rsync tim server, tarik hanya untuk sisa/delta kecil, lihat §4a).** Legacy menyajikan berkas
    lewat HTTP (`pathToSrc()`): `arsip/…` dari alamat dasar server arsip, `assets/upload/…` dari alamat dasar aplikasi.
    `php spark lampiran:tarik --manifest=<berkas> --dasar-arsip=<url> --dasar-aplikasi=<url> [--jeda-ms=<n>]`:
    - alamat dasar hanya lewat opsi/env saat jalan — tidak pernah di config repo, `.env.example`, log, atau laporan;
@@ -282,6 +282,35 @@ Kolom berkas (daftar final dari audit skema salinan): `document_attachment.path`
 `riwayat_tb_perpan.file_sperpan`, `riwayat_mutasi_jabatan.f_spmt/f_bapel`, `riwayat_skp_periodik.f_arsip_*`, lampiran
 tiket Halo Simpeg. Kolom milik tabel MAKE-056 ikut masuk manifest yang sama (path tidak diubah). Berkas yang dibangkitkan ulang
 v2 (PDF LKH, tanda terima) tidak disalin. Cara salin, volume, dan jendela waktu: K-M4.
+
+### 4a. Pembaruan DBV-036 (CR-180b, keputusan Horii 30-11-2026 Q1–Q12)
+
+Rinci di `backend/docs/db-review/DBV-036-pemetaan-lampiran-cuti-legacy.md`. Ringkas:
+
+- **Pemetaan surat cuti lama** (`php spark impor:lampiran-cuti`, sesudah `impor:legacy`, sebelum `lampiran:manifest`):
+  `riwayat_cuti` → `document_attachment` kode 45 (`file_sc_signed_bef` + `file_surat_cuti`), 44 (hanya
+  `file_surat_cuti`), 43 (`file_bukti`). Fail-closed, satu transaksi, idempoten, `--dry-run`. Tanpa token (Q7).
+- **K-M4 diperbarui (Q9):** salin massal ±409 GB memakai **rsync oleh tim server**, bukan tarik HTTP. `lampiran:manifest`
+  + `lampiran:periksa` tetap menjadi verifikator; `lampiran:periksa --sha256-sumber=<daftar>` membandingkan dengan
+  daftar `sha256sum` yang dibuat tim server di sumber. `lampiran:tarik` cukup untuk sisa/delta kecil.
+- **Cakupan rsync (Q10):** seluruh subtree `arsip/` dan `assets/upload/`, bukan hanya path manifest (QR lama bisa
+  menunjuk berkas yang tidak lagi dirujuk DB).
+- **Tahap salin (tim server; syarat dari WS-2):**
+
+  | Tahap | Isi | Syarat lolos |
+  |---|---|---|
+  | S0 | Inventaris ukuran/jumlah per subtree dan per tahun (tanpa nama); cek symlink di sumber | Angka dicatat; symlink = 0 atau diputus |
+  | S1 | rsync mode arsip **tanpa `--delete`**, tanpa mengikuti symlink, batas laju di jam kerja; hak tujuan 0640/0750, grup dibaca Nginx (ADR-038 §2.4) | Tanpa galat I/O; jumlah ≈ S0 |
+  | S2 | rsync delta berkala | Durasi delta < jendela cutover |
+  | S3 | Freeze unggahan legacy → rsync delta akhir → `impor:legacy` → `impor:lampiran-cuti` → `lampiran:manifest` → `lampiran:periksa --sha256-sumber` | Ambang Q12 di bawah; sha256 sampel DBV-036 §5 cocok |
+  | S4 | Host arsip lama dialihkan (Q11) | Uji URL QR lama DBV-036 §6 lolos |
+  | S5 | Rollback: host dikembalikan ke server arsip lama (baca-saja) | Diuji sebelum S4 |
+
+- **URL QR lama (Q11, QA-31):** host arsip lama → **redirect 301** ke `<ALAMAT_V2>/berkas/arsip/…` (dua regex ADR-038 yang
+  sama, `ReadmeBerkasNginxTest`); server arsip lama tetap hidup **baca-saja** sebagai rollback. Setelan Nginx/DNS di
+  luar repo; hasil uji dicatat di `README-deploy.md` §1l tanpa host.
+- **Ambang (Q12):** baris lampiran tetap dibuat walau berkasnya hilang; **cutover berhenti bila
+  `document_attachment.path#45` `persen_hilang` > 0,5** (keluaran `lampiran:periksa`) atau ada sampel DBV-036 §5 yang gagal.
 
 ## 5. Perubahan mesin yang dibutuhkan
 
@@ -308,8 +337,13 @@ v2 (PDF LKH, tanda terima) tidak disalin. Cara salin, volume, dan jendela waktu:
    lalu tiket lama (T13, sesudah daftar eskalasi F-02 diputus), lalu konten Fase 7 (T14, per tabel + `--jejak`), lalu tier SIASN (T15, terakhir). T10/T11 transaksi per tabel; terhenti → `--tier N --lanjut`.
 3. `integrasi:siapkan-akun-sistem` (sesudah T8 `pengguna`, Z-1).
 4. `akun:bootstrap-admin` bila diperlukan (terminal interaktif).
-5. `lampiran:manifest` → `lampiran:tarik` (alamat dasar https dari operator) → `lampiran:periksa`.
-6. Cron integrasi diaktifkan.
+5. `impor:lampiran-cuti --dry-run` → `impor:lampiran-cuti` (CR-180b/DBV-036; keluar 1 = galat fail-closed, cutover
+   berhenti sampai diputus).
+6. Salin berkas: rsync tim server S0–S3 (§4a, Q9/Q10) → `lampiran:manifest` → `lampiran:tarik` hanya untuk sisa/delta
+   kecil (alamat dasar https dari operator) → `lampiran:periksa --sha256-sumber=<daftar>`; ambang Q12 (kode 45 hilang
+   ≤ 0,5 %) dan sampel DBV-036 §5.
+7. Alihkan host arsip lama: redirect 301 ke `/berkas/…`, server lama baca-saja (Q11, S4/S5); uji URL QR lama.
+8. Cron integrasi diaktifkan.
 
 ## 7. Keputusan yang masih ditunggu
 
