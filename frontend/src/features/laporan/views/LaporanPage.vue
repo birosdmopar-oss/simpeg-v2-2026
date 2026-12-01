@@ -133,7 +133,7 @@ async function onExport(format: ExportFormat['key']): Promise<void> {
         </div>
         <p v-if="kosong" class="py-10 text-center text-slate-500" data-testid="laporan-kosong">Tidak ada data pada lingkup ini</p>
         <UiBarChart v-else-if="data" :categories="data.baris.map((b) => b.label)" :series="barSeries" :caption="judul" />
-        <UiContentSkeleton v-else-if="!failure" varian="detail" class="py-10" />
+        <UiContentSkeleton v-else-if="!failure" varian="grafik" />
       </UiCard>
 
       <div v-if="data && !kosong" class="grid gap-5 lg:grid-cols-2">

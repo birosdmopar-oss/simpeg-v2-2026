@@ -97,7 +97,7 @@ const indent = (level: number): string => (level > 1 ? '─── ' : '─ ')
 
       <UiNotice v-if="errorUnduh" tone="danger" class="mb-3" data-testid="struktur-error-unduh">{{ errorUnduh }}</UiNotice>
       <UiNotice v-if="error" tone="danger" data-testid="struktur-error">{{ error }}</UiNotice>
-      <UiContentSkeleton v-else-if="memuat && !data" varian="daftar" label="Memuat struktur organisasi" />
+      <UiContentSkeleton v-else-if="memuat && !data" varian="pohon" label="Memuat struktur organisasi" />
       <template v-else-if="data">
         <h2 class="mb-1 text-center text-h5 text-slate-900" data-testid="struktur-judul">
           Struktur Organisasi<br />{{ data.judul }}

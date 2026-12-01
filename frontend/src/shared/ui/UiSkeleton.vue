@@ -3,6 +3,8 @@
  * Blok skeleton V5 (CR-195, spesifikasi §3.3 Skeleton): bentuk `text` | `title` | `circle` | `rect` | `button`.
  * Blok bersifat dekoratif (`aria-hidden`); wadah pemakai (mis. UiTableSkeleton atau kartu) yang memberi `aria-busy`.
  * Denyut hanya berjalan bila pengguna tidak memilih `prefers-reduced-motion` (`motion-safe:`).
+ * CR-200 R2: warna blok abu gelap transparan 12% (bukan slate-200/80) agar kontras tetap cukup di atas kaca dan
+ * gradien latar; di atas putih setara ±slate-200.
  * `width` opsional (nilai CSS, mis. "60%" atau "8rem") untuk variasi panjang baris.
  */
 withDefaults(defineProps<{ shape?: 'text' | 'title' | 'circle' | 'rect' | 'button'; width?: string }>(), {
@@ -21,7 +23,7 @@ const SHAPES = {
 
 <template>
   <span
-    class="block bg-slate-200/80 motion-safe:animate-pulse"
+    class="block bg-[rgb(15_23_42/0.12)] motion-safe:animate-pulse"
     :class="SHAPES[shape]"
     :style="width ? { width } : undefined"
     aria-hidden="true"

@@ -585,7 +585,7 @@ onMounted(() => {
       <template v-if="meta || metaLoading" #actions>
         <UiButton v-if="meta" variant="accent" class="muncul" data-testid="master-add" @click="openCreate"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah {{ meta.label }}</UiButton>
         <!-- CR-200 (B1): tempat CTA selama meta dimuat (label master belum diketahui) supaya header tidak bergeser. -->
-        <span v-else class="block h-10 w-40 rounded-full bg-slate-200/80 motion-safe:animate-pulse" aria-hidden="true" data-testid="master-add-placeholder" />
+        <span v-else class="block h-10 w-40 rounded-full bg-[rgb(15_23_42/0.12)] motion-safe:animate-pulse" aria-hidden="true" data-testid="master-add-placeholder" />
       </template>
 
       <div v-if="metaError" class="border-t border-v5-border-subtle bg-white" data-testid="master-meta-error">
@@ -611,8 +611,8 @@ onMounted(() => {
           <!-- CR-200 (B1): skeleton menu kiri selama meta dimuat (bentuk = label grup + tombol). -->
           <template v-if="metaLoading">
             <div v-for="g in 3" :key="`sk-g-${g}`" class="flex shrink-0 items-center gap-1 lg:flex-col lg:items-stretch" aria-hidden="true" data-testid="master-nav-skeleton">
-              <span class="mx-2 my-1 block h-3 w-20 rounded bg-slate-200/80 motion-safe:animate-pulse lg:mx-3 lg:mb-2" />
-              <span v-for="b in 3" :key="b" class="block h-9 w-28 rounded-v5-md bg-slate-200/80 motion-safe:animate-pulse lg:w-auto" />
+              <span class="mx-2 my-1 block h-3 w-20 rounded bg-[rgb(15_23_42/0.12)] motion-safe:animate-pulse lg:mx-3 lg:mb-2" />
+              <span v-for="b in 3" :key="b" class="block h-9 w-28 rounded-v5-md bg-[rgb(15_23_42/0.12)] motion-safe:animate-pulse lg:w-auto" />
             </div>
           </template>
           <div
@@ -647,10 +647,10 @@ onMounted(() => {
         <!-- CR-200 (B1): kerangka panel data selama meta dimuat (baris filter + tabel), ukuran setara isi nyata. -->
         <div v-if="metaLoading" class="flex min-h-0 min-w-0 flex-col" data-testid="master-data-skeleton">
           <div class="flex shrink-0 flex-wrap items-end gap-3 border-b border-v5-border-subtle px-5 py-3" aria-hidden="true">
-            <span class="block h-[38px] min-w-[200px] flex-1 rounded-v5-md bg-slate-200/80 motion-safe:animate-pulse" />
+            <span class="block h-[38px] min-w-[200px] flex-1 rounded-v5-md bg-[rgb(15_23_42/0.12)] motion-safe:animate-pulse" />
             <span class="flex w-full flex-col gap-1 sm:w-52">
-              <span class="block h-4 w-14 rounded bg-slate-200/80 motion-safe:animate-pulse" />
-              <span class="block h-[38px] rounded-v5-md bg-slate-200/80 motion-safe:animate-pulse" />
+              <span class="block h-4 w-14 rounded bg-[rgb(15_23_42/0.12)] motion-safe:animate-pulse" />
+              <span class="block h-[38px] rounded-v5-md bg-[rgb(15_23_42/0.12)] motion-safe:animate-pulse" />
             </span>
           </div>
           <div class="table-fill bg-white">

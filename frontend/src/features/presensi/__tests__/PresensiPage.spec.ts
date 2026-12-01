@@ -190,3 +190,34 @@ describe('PresensiPage — rekam & riwayat', () => {
     expect(get).toHaveBeenCalledWith('/presensi/saya', { params: { page: 1, per_page: 20 } })
   })
 })
+
+describe('PresensiPage — memuat tanpa no-data dini (CR-200 R2)', () => {
+  it('selama status hari ini & riwayat belum tiba: skeleton kartu-aksi + skeleton tabel; "Belum ada data" baru sesudah respons 0 baris', async () => {
+    pasangGeolokasi()
+    let hariIniSelesai!: (v: unknown) => void
+    let riwayatSelesai!: (v: unknown) => void
+    get.mockImplementation(((url: string) =>
+      url === '/presensi/saya/hari-ini'
+        ? new Promise((r) => (hariIniSelesai = r))
+        : url === '/presensi/saya'
+          ? new Promise((r) => (riwayatSelesai = r))
+          : gagal(404)) as never)
+    post.mockImplementation(((url: string) => (url === '/presensi/cek-lokasi' ? ok({ wajib_geofence: false, dalam_radius: true, lokasi_terdekat: null }) : gagal(404))) as never)
+    await mountPage()
+
+    expect(testid('presensi-riwayat-kosong')).toBeNull()
+    expect(document.body.querySelector('[data-ui="content-skeleton"][data-varian="kartu-aksi"]')).not.toBeNull()
+    expect(document.body.querySelector('[data-testid="presensi-riwayat-tabel"] [data-ui="table-skeleton"]')).not.toBeNull()
+
+    hariIniSelesai({ data: HARI_INI({ wajib_geofence: '0' }) })
+    await flushPromises()
+    // Status hari ini sudah ada, riwayat masih ditahan → tetap skeleton tabel, bukan "Belum ada data".
+    expect(testid('presensi-riwayat-kosong')).toBeNull()
+    expect(document.body.querySelector('[data-testid="presensi-riwayat-tabel"] [data-ui="table-skeleton"]')).not.toBeNull()
+
+    riwayatSelesai({ data: { bulan: '2026-10', total: '0', page: '1', per_page: '20', items: [] } })
+    await flushPromises()
+    expect(testid('presensi-riwayat-kosong')).not.toBeNull()
+    expect(document.body.querySelector('[data-testid="presensi-riwayat-tabel"] [data-ui="table-skeleton"]')).toBeNull()
+  })
+})

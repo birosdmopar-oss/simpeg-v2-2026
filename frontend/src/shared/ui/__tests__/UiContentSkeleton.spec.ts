@@ -42,7 +42,41 @@ describe('UiContentSkeleton (CR-200 R1)', () => {
   it('varian detail: judul + pasangan label/nilai sejumlah `jumlah`', () => {
     const w = mount(UiContentSkeleton, { props: { varian: 'detail', jumlah: 5 } })
     expect(w.findAll('[data-shape="title"]')).toHaveLength(1)
-    expect(w.findAll('dl [data-ui="skeleton"]')).toHaveLength(10)
+    expect(w.find('dl').exists()).toBe(false)
+    expect(w.findAll('[data-skeleton-pasangan] [data-ui="skeleton"]')).toHaveLength(10)
+  })
+
+  it('R2 kartu-aksi (Presensi): dua kartu, dua tombol pill, baris ringkasan sejumlah `jumlah`', () => {
+    const w = mount(UiContentSkeleton, { props: { varian: 'kartu-aksi', label: 'Memuat status presensi' } })
+    expect(w.get('[role="status"]').attributes('aria-label')).toBe('Memuat status presensi')
+    expect(w.findAll('[data-skeleton-kartu]')).toHaveLength(2)
+    expect(w.findAll('[data-skeleton-tombol]').every((t) => t.classes().includes('rounded-full'))).toBe(true)
+    expect(w.findAll('[data-skeleton-tombol]')).toHaveLength(2)
+    expect(w.findAll('[data-skeleton-ringkasan]')).toHaveLength(3)
+  })
+
+  it('R2 grafik (Laporan): area 280 px seperti UiBarChart, 6 kategori × 2 batang, legenda 2', () => {
+    const w = mount(UiContentSkeleton, { props: { varian: 'grafik' } })
+    expect(w.find('[data-skeleton-grafik] [class~="h-[280px]"]').exists()).toBe(true)
+    const kategori = w.findAll('[data-skeleton-batang]')
+    expect(kategori).toHaveLength(6)
+    for (const k of kategori) expect(k.findAll('span')).toHaveLength(2)
+    expect(w.findAll('[data-skeleton-legenda]')).toHaveLength(2)
+  })
+
+  it('R2 pohon (Struktur): simpul akar + `jumlah` anak, masing-masing satu cucu', () => {
+    const w = mount(UiContentSkeleton, { props: { varian: 'pohon', jumlah: 4 } })
+    expect(w.findAll('[data-skeleton-pohon] [data-skeleton-simpul]')).toHaveLength(1 + 4 * 2)
+  })
+
+  it('R2: blok kustom & UiSkeleton memakai warna abu gelap transparan yang sama dan denyut motion-safe; dekorasi aria-hidden', () => {
+    for (const varian of ['kartu-aksi', 'grafik', 'pohon'] as const) {
+      const w = mount(UiContentSkeleton, { props: { varian } })
+      const hias = w.get('[role="status"] > [aria-hidden="true"]')
+      const blok = hias.findAll('[class~="motion-safe:animate-pulse"]')
+      expect(blok.length).toBeGreaterThan(0)
+      for (const b of blok) expect(b.classes()).toContain('bg-[rgb(15_23_42/0.12)]')
+    }
   })
 
   it('atribut pemakai (data-testid, class jarak) diteruskan ke wadah region', () => {
