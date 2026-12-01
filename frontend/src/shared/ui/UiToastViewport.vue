@@ -2,12 +2,19 @@
 /**
  * Wadah toast V5 (CR-195; dipasang SEKALI di App.vue oleh CR-196). Halaman memanggil `useToast()`.
  *
- * - Posisi BAWAH-TENGAH viewport (R1 P3): CTA halaman ("Tambah …") dan lonceng ada di kanan atas, tombol paginasi di
- *   kanan bawah, menu ⋮ terbuka di dekat barisnya — bawah-tengah paling sedikit menutupi. Maksimal 3 (lihat useToast).
- *   Selama tampil, toast tetap bisa menutupi sebagian tengah baris paling bawah (mis. teks ringkasan paginasi).
- * - Lapisan (R1 P3): `z-[45]` — di atas navbar (z-20), overlay/drawer seluler (z-30/40), tetapi DI BAWAH menu ⋮,
- *   dropdown, dan popover radix (z-50) sehingga menu yang terbuka tidak tertutup. Selama ada dialog modal terbuka
- *   (`[role=dialog|alertdialog][data-state=open]`) wadah naik ke `z-[60]` agar toast tetap terlihat di atas overlay.
+ * - Posisi (R1 P3, R2 P3-a), maksimal 3 kartu (lihat useToast):
+ *   - Layar ≥ lg: BAWAH-TENGAH viewport. CTA halaman ("Tambah …") dan lonceng ada di kanan atas, tombol paginasi di
+ *     kanan bawah, menu ⋮ terbuka di dekat barisnya — bawah-tengah paling sedikit menutupi. Selama tampil, toast tetap
+ *     bisa menutupi sebagian tengah baris paling bawah (mis. teks ringkasan paginasi; tidak interaktif).
+ *   - Layar < lg: ATAS, tepat di bawah navbar sticky (`top: var(--sticky-top)`), selebar layar dikurangi gutter. Di
+ *     seluler paginasi berada di ujung bawah halaman dan tidak bisa digulir keluar, sehingga toast bawah akan
+ *     menghalanginya; isi yang tertutup di atas masih bisa digulir keluar dari bawah toast.
+ * - Lapisan (R1 P3): `z-[45]` — di atas navbar (z-20) dan overlay/drawer seluler (z-30/40), tetapi DI BAWAH menu ⋮ dan
+ *   dropdown radix (z-50) serta popover pilihan/tanggal (UiSelect, UiCombobox, UiDatePicker dkk., z-60) sehingga menu
+ *   yang terbuka tidak tertutup. Selama ada elemen `[role=dialog|alertdialog][data-state=open]` wadah naik ke `z-[60]`
+ *   agar toast terlihat di atas overlay dialog modal. Pemilih itu juga menangkap popover radix (ber-`role="dialog"`);
+ *   akibatnya hanya lapisan toast ikut naik ke z-60, dan popover tetap di atas toast karena di-portal setelah wadah ini
+ *   (urutan DOM). Menu ⋮ (z-50) di DALAM dialog terbuka bisa berada di bawah toast bila posisinya bertumpuk (jarang).
  * - Pengumuman: dua live region tersembunyi yang SELALU ada di DOM — success/info di region sopan (`role="status"`,
  *   polite), error/warning di region tegas (`role="alert"`, assertive). Kartu yang terlihat berada DI LUAR live region
  *   (teksnya `aria-hidden`, tombol × berlabel pesan) sehingga × tidak ikut dibacakan (CR-196).
@@ -23,7 +30,7 @@
  * (`Notifikasi [ "…" ]`) ke pembaca layar; perilaku lain (batas, durasi, Esc, ×) dipenuhi di sini dan di useToast.
  */
 import { CircleAlert, CircleCheck, Info, TriangleAlert, X } from 'lucide-vue-next'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { type ToastItem, type ToastType, useToast } from './useToast'
 
@@ -45,6 +52,18 @@ const terlihat = computed(() => [...penting.value, ...sopan.value])
 /** R1 P2: status hover/fokus per kartu — timer hanya lanjut bila keduanya tidak aktif. */
 const dihover = new Set<number>()
 const difokus = new Set<number>()
+
+/** R2 (catatan 5): id toast yang hilang tanpa lewat × (tergusur toast ke-4, kedaluwarsa) dibuang dari kedua Set. */
+watch(
+  () => toast.items.value.map((t) => t.id),
+  (ids) => {
+    const ada = new Set(ids)
+    for (const kumpulan of [dihover, difokus]) for (const id of [...kumpulan]) if (!ada.has(id)) kumpulan.delete(id)
+  },
+)
+
+/** R2: jumlah id yang dilacak (khusus test). */
+defineExpose({ ukuranJeda: () => ({ dihover: dihover.size, difokus: difokus.size }) })
 
 function masuk(t: ToastItem, jenis: 'hover' | 'fokus'): void {
   ;(jenis === 'hover' ? dihover : difokus).add(t.id)
@@ -105,7 +124,7 @@ const TUTUP =
   <section
     aria-label="Notifikasi"
     aria-live="off"
-    class="pointer-events-none fixed bottom-4 left-1/2 flex -translate-x-1/2 w-[min(24rem,calc(100vw-2rem))] flex-col gap-2"
+    class="pointer-events-none fixed left-1/2 flex w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2 flex-col gap-2 max-lg:top-[var(--sticky-top)] lg:bottom-4"
     :class="adaDialog ? 'z-[60]' : 'z-[45]'"
     :data-lapisan="adaDialog ? 'dialog' : 'halaman'"
     data-ui="toast-viewport"

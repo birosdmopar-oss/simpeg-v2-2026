@@ -112,7 +112,11 @@ describe('403 di dalam shell (K9)', () => {
     expect(pesan.get('h1').text()).toBe('Akses ditolak')
     expect(pesan.text()).toContain('Role akun Anda tidak memiliki hak akses ke halaman ini.')
     expect(wrapper.get('[data-testid="forbidden-home"]').attributes('href')).toBe('/')
-    expect(wrapper.text()).not.toMatch(/\b403\b/)
+    // R2 (keputusan Horii): "403" besar seperti main — text-5xl, tebal, biru brand-primary (token V5 setara).
+    const kode = pesan.get('[data-ui="state-code"]')
+    expect(kode.text()).toBe('403')
+    expect(kode.classes()).toEqual(expect.arrayContaining(['text-5xl', 'font-bold', 'text-brand-primary']))
+    expect(kode.classes()).not.toContain('text-v5-text-muted')
   })
 
   it('rute /403 dan guard tidak berubah (rute bernama forbidden menunjuk ForbiddenView)', async () => {
@@ -227,11 +231,36 @@ describe('Toast global (K4) + perilaku tambahan', () => {
     expect(ukuranStateToast()).toEqual({ timer: 0, sisa: 0, mulai: 0 })
   })
 
-  it('R1 P3: bawah-tengah, z-[45] (di bawah menu/dropdown radix z-50); naik ke z-[60] hanya saat dialog modal terbuka', async () => {
+  it('R2 P3-a: id toast yang tergusur saat di-hover/difokus dibuang dari Set jeda', async () => {
+    const t = useToast()
+    const w = mount(UiToastViewport, { attachTo: document.body })
+    t.success('Satu.')
+    await nextTick()
+    const kartu = w.get('[data-ui="toast"]')
+    await kartu.trigger('mouseenter')
+    await kartu.trigger('focusin')
+    expect((w.vm as unknown as { ukuranJeda: () => object }).ukuranJeda()).toEqual({ dihover: 1, difokus: 1 })
+    t.success('Dua.')
+    t.success('Tiga.')
+    t.success('Empat.')
+    await nextTick()
+    expect(t.items.value.map((x) => x.message)).toEqual(['Dua.', 'Tiga.', 'Empat.'])
+    expect((w.vm as unknown as { ukuranJeda: () => object }).ukuranJeda()).toEqual({ dihover: 0, difokus: 0 })
+  })
+
+  it('R2 P3-a: < lg di atas tepat di bawah navbar sticky (--sticky-top); ≥ lg bawah-tengah', () => {
+    const w = mount(UiToastViewport, { attachTo: document.body })
+    const kelas = w.get('[data-ui="toast-viewport"]').classes()
+    expect(kelas).toEqual(expect.arrayContaining(['max-lg:top-[var(--sticky-top)]', 'lg:bottom-4', 'left-1/2', '-translate-x-1/2']))
+    // Tidak ada posisi bawah tanpa awalan breakpoint (di seluler toast bawah menutupi paginasi).
+    expect(kelas).not.toContain('bottom-4')
+  })
+
+  it('R1 P3: z-[45] (di bawah menu/dropdown radix z-50); naik ke z-[60] hanya saat dialog modal terbuka', async () => {
     vi.useRealTimers()
     const w = mount(UiToastViewport, { attachTo: document.body })
     const wadah = w.get('[data-ui="toast-viewport"]')
-    expect(wadah.classes()).toEqual(expect.arrayContaining(['bottom-4', 'left-1/2', '-translate-x-1/2', 'z-[45]']))
+    expect(wadah.classes()).toEqual(expect.arrayContaining(['left-1/2', '-translate-x-1/2', 'z-[45]']))
     expect(wadah.attributes('data-lapisan')).toBe('halaman')
     const dialog = document.createElement('div')
     dialog.setAttribute('role', 'dialog')
