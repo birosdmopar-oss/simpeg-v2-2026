@@ -104,7 +104,7 @@ final class PemetaLampiranCutiTransaksiTest extends DatabaseTestCase
     public function testJalanParalelDitolakKunci(): void
     {
         $this->kedua = Database::connect('tests', false);
-        $kunci       = 'simpeg:impor-lampiran-cuti:' . $this->db->getDatabase();
+        $kunci       = PemetaLampiranCuti::namaKunci($this->db->getDatabase());
         $this->assertSame(1, (int) $this->kedua->query('SELECT GET_LOCK(?, 0) AS k', [$kunci])->getRowArray()['k']);
 
         try {

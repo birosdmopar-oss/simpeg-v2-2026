@@ -8,8 +8,9 @@ Alur `[CR]+[DBV]`:
 2. DB Validator (WS-2) me-review dengan checklist §7 dan memberi approve.
 3. Reviewer CR me-merge dengan izin Horii.
 
-**Status:** ✅ APPROVE WS-2 (DB Validator) @`79b6564b`, 01-12-2026 (lihat "Keputusan DB Validator"). R1 (review CR P-1/P-2,
-C-3/C-5/C-7/C-8) mengubah kode; **WS-2 mengecek ulang bagian DB sesudah R1**. Angka gladi D-1..D-10 (§6) belum ada.
+**Status:** ✅ APPROVE WS-2 @`cd639700` (cek ulang R1), 01-12-2026; sebelumnya APPROVE @`79b6564b` (lihat "Keputusan DB
+Validator"). R2 (INFO-5 nama kunci `GET_LOCK`, INFO-6 label ambang) menyentuh `GET_LOCK`; WS-2 melihat sekilas lagi.
+Angka gladi D-1..D-10 (§6) belum ada.
 Merge oleh reviewer CR hanya dengan izin Horii.
 
 **Penulis:** Handling Case (izin #20.5, cakupan K2), 01-12-2026. Acuan: kerangka WS-2 "DBV-036 — KERANGKA review"
@@ -78,8 +79,8 @@ Aturan umum:
 - **Satu transaksi** per jalan (`transBegin` → `insertBatch` per 2.000 → `transCommit`; galat → `transRollback`, pesan DB
   diganti pesan umum karena bisa memuat nilai baris). R1: gagal **di tengah** penulisan (sesudah potongan pertama
   `insertBatch` CI4 per 100 baris) diuji dengan trigger `SIGNAL` → 0 baris, keluar 1.
-- **Kunci bernama** (R1, review CR C-3): `GET_LOCK('simpeg:impor-lampiran-cuti:<db>', 0)` di awal jalan, dilepas di
-  `finally`. Jalan kedua yang paralel langsung gagal ("Pemetaan lampiran cuti lain sedang berjalan …"), sehingga
+- **Kunci bernama** (R1, review CR C-3): `GET_LOCK(<nama>, 0)` di awal jalan, dilepas di `finally`. Nama (R2, INFO-5):
+  `simpeg:ilc:` + sha1(nama DB) = 51 karakter, di bawah batas 64 karakter user-lock untuk nama DB berapa pun panjangnya. Jalan kedua yang paralel langsung gagal ("Pemetaan lampiran cuti lain sedang berjalan …"), sehingga
   pemeriksaan A9/A10 di luar transaksi tulis tidak bisa berujung tulis ganda.
 - `--dry-run` menjalankan pemeriksaan yang sama dan menghasilkan angka yang sama, tanpa tulis.
 - Keluaran (layar) hanya jumlah per status/kode/kategori/kolom, **tanpa NIP, path, atau nama berkas** (diuji).
@@ -205,6 +206,14 @@ keluar 0/1/2/7) dan `PemetaLampiranCutiTest::testManifestMemberiLabelPerKodeCuti
   sumber NULL), **INFO-3** (daftar `sha256sum` dari akar berisi `arsip/` dan `assets/upload/`, path relatif; contoh perintah
   di runbook §4a), **INFO-4** (bukti dan surat satu cuti dengan path sama bukan A8). Semuanya sudah dicatat di §4 / runbook.
 
-**Cek ulang sesudah R1:** R1 mengubah kode (`PemetaLampiranCuti`: kunci `GET_LOCK`, A12; `PemeriksaLampiran` +
-`lampiran:periksa`: ambang, cakupan) dan menambah test `db-isolasi-penuh`. WS-2 mengecek ulang bagian DB pada commit R1.
-_Hasil cek ulang: belum._
+**✅ APPROVE WS-2 @`cd639700` (cek ulang R1, 01-12-2026).** Test `db-isolasi-penuh` aman (tanda kelas, trigger di-drop
+sebelum DB dipulihkan, koneksi kedua ditutup); `GET_LOCK` aman di MySQL 8.0 dan MariaDB 10.4 (bukan bagian transaksi,
+dilepas otomatis bila sesi putus); A12 hanya menolak beda byte (fail-closed sengaja, harapan gladi 0); ambang tepat.
+Catatan non-blok dan penyelesaiannya di R2:
+
+- **INFO-5** — nama user-lock maksimal 64 karakter; awalan lama 27 karakter + nama DB > 37 karakter akan galat. **R2:** nama
+  kunci `simpeg:ilc:` + sha1(nama DB) (51 karakter), `PemetaLampiranCuti::namaKunci()`, diuji ≤ 64 untuk nama DB panjang.
+- **INFO-6** — label ambang yang tidak ada di manifest hanya PERINGATAN, gerbang Q12 bisa terlewati diam-diam. **R2:**
+  `lampiran:periksa --ambang-hilang` dengan label tidak ada → GAGAL, keluar 2 (ambang tidak dapat dibuktikan); diuji.
+
+R2 menyentuh `GET_LOCK`; WS-2 melihat sekilas lagi. _Hasil: belum._

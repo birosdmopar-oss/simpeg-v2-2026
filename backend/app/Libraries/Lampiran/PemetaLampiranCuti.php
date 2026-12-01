@@ -106,7 +106,7 @@ final class PemetaLampiranCuti
     {
         // Review CR C-3: pemeriksaan A9/A10 berjalan di luar transaksi tulis; kunci bernama mencegah dua jalan paralel
         // pada DB yang sama menulis ganda. Tanpa menunggu: jalan kedua langsung gagal.
-        $kunci = 'simpeg:impor-lampiran-cuti:' . $this->db->getDatabase();
+        $kunci = self::namaKunci($this->db->getDatabase());
         $dapat = $this->db->query('SELECT GET_LOCK(?, 0) AS k', [$kunci]);
 
         if (! $dapat instanceof ResultInterface || (int) ($dapat->getRowArray()['k'] ?? 0) !== 1) {
@@ -198,6 +198,15 @@ final class PemetaLampiranCuti
         $laporan['ditulis'] = true;
 
         return $laporan;
+    }
+
+    /**
+     * Nama user-lock `GET_LOCK` per database. MySQL/MariaDB membatasi nama kunci 64 karakter (INFO-5 WS-2), jadi nama DB
+     * di-hash: `simpeg:ilc:` + sha1 = 51 karakter untuk nama DB berapa pun panjangnya.
+     */
+    public static function namaKunci(string $database): string
+    {
+        return 'simpeg:ilc:' . sha1($database);
     }
 
     /**
