@@ -13,7 +13,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { isApiError } from '@/lib/axios'
 import FormField from '@/shared/components/FormField.vue'
 import { FORM_ACTIONS_CLASS, FORM_ALERT_CLASS, FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
-import { type OpsiPilihBanyak, UiButton, UiNotice, UiPilihBanyak, UiRadioGroup } from '@/shared/ui'
+import { type OpsiPilihBanyak, UiButton, UiNotice, UiPilihBanyak, UiRadioGroup, UiContentSkeleton } from '@/shared/ui'
 import { galatPerKolom } from '@/shared/utils/galatKolom'
 
 import { qnaChatbotService } from '../../services/chatbot.service'
@@ -163,7 +163,7 @@ async function onSubmit(): Promise<void> {
           </DialogClose>
         </div>
 
-        <p v-if="memuatDetail" class="py-6 text-center text-sm text-slate-500" data-testid="chatbot-qna-memuat">Memuat...</p>
+        <UiContentSkeleton v-if="memuatDetail" varian="form" class="py-6" data-testid="chatbot-qna-memuat" />
         <form v-else :class="FORM_GRID_CLASS" novalidate data-testid="chatbot-qna-form" @submit.prevent="onSubmit">
           <p v-if="formError" :class="FORM_ALERT_CLASS" role="alert">{{ formError }}</p>
           <p v-if="!opsiSiap && opsiMemuat" :class="FORM_WIDE_CLASS" class="text-sm text-slate-500" data-testid="chatbot-qna-opsi-memuat">

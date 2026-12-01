@@ -10,7 +10,7 @@ import { X } from 'lucide-vue-next'
 import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
 import { computed, ref, watch } from 'vue'
 
-import { UiButton, UiNotice, UiSelect } from '@/shared/ui'
+import { UiButton, UiNotice, UiSelect, UiContentSkeleton } from '@/shared/ui'
 import type { SelectOption } from '@/shared/ui'
 
 import { urainGalatAksi } from '../../arsip.galat'
@@ -142,7 +142,7 @@ async function hubungkan(): Promise<void> {
           <UiSelect v-model="jenis" label="Jenis Riwayat" placeholder="Pilih jenis riwayat" required :disabled="busy" :options="opsiJenis" data-testid="arsip-hubungkan-jenis" />
 
           <template v-if="kode !== null && !tanpaPilihanData">
-            <p v-if="memuatOpsi" class="text-body2 text-slate-500" data-testid="arsip-hubungkan-memuat">Memuat data riwayat…</p>
+            <UiContentSkeleton v-if="memuatOpsi" varian="baris" label="Memuat data riwayat" data-testid="arsip-hubungkan-memuat" />
             <p v-else-if="opsi.length === 0 && !galat" class="text-body2 text-slate-600" data-testid="arsip-hubungkan-kosong">
               Tidak ada data riwayat berstatus Disetujui untuk jenis ini.
             </p>

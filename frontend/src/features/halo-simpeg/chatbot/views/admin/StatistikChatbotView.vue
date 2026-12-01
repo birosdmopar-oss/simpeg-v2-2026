@@ -8,7 +8,7 @@ import { MessageSquare, MessagesSquare, Target, ThumbsUp } from 'lucide-vue-next
 import { computed, onMounted, ref } from 'vue'
 
 import { isApiError } from '@/lib/axios'
-import { UiCard, UiNotice, UiStatTile } from '@/shared/ui'
+import { UiCard, UiNotice, UiStatTile, UiContentSkeleton } from '@/shared/ui'
 
 import { statistikChatbotService } from '../../services/chatbot.service'
 import type { StatistikChatbot } from '../../types'
@@ -54,7 +54,7 @@ onMounted(() => void muat())
     </div>
 
     <UiNotice v-if="failure" tone="danger"><span role="alert">{{ failure }}</span></UiNotice>
-    <p v-if="memuat" class="text-sm text-v5-text-secondary">Memuat...</p>
+    <UiContentSkeleton v-if="memuat" varian="statistik" />
 
     <template v-if="data">
       <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" data-testid="chatbot-statistik-kpi">

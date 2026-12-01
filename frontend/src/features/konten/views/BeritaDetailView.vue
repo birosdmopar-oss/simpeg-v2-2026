@@ -8,6 +8,7 @@ import { onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
 import { isApiError } from '@/lib/axios'
+import { UiContentSkeleton } from '@/shared/ui'
 import { bersihkanHtml } from '@/shared/ui/teksSederhana'
 
 import { ROUTE_PORTAL_BERITA } from '../routes'
@@ -79,7 +80,7 @@ onMounted(() => void load())
       <ArrowLeft class="h-4 w-4" aria-hidden="true" /> Kembali ke berita
     </RouterLink>
 
-    <p v-if="loading" class="text-sm text-v5-text-secondary" role="status">Memuat...</p>
+    <UiContentSkeleton v-if="loading" varian="detail" />
     <p v-else-if="error" class="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ error }}</p>
 
     <template v-else-if="berita">

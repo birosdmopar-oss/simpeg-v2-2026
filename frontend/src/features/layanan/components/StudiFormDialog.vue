@@ -13,7 +13,7 @@ import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { Role } from '@/features/auth/types'
 import { describeApiError, splitValidationErrors } from '@/features/kepegawaian/services/apiErrors'
 import { FORM_ACTIONS_CLASS, FORM_ALERT_CLASS, FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
-import { UiButton, UiFileField, UiNotice, UiSelect, UiTextField } from '@/shared/ui'
+import { UiButton, UiFileField, UiNotice, UiSelect, UiTextField, UiContentSkeleton } from '@/shared/ui'
 import type { SelectOption } from '@/shared/ui'
 
 import PegawaiPicker from './PegawaiPicker.vue'
@@ -207,7 +207,7 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
           </DialogClose>
         </div>
 
-        <p v-if="memuat" class="py-6 text-center text-body2 text-slate-500" :data-testid="`${cfg.testid}-form-memuat`">Memuat…</p>
+        <UiContentSkeleton v-if="memuat" varian="form" class="py-6" :data-testid="`${cfg.testid}-form-memuat`" />
 
         <form v-else :class="FORM_GRID_CLASS" novalidate :data-testid="`${cfg.testid}-form`" @submit.prevent="simpan">
           <p v-if="umum" role="alert" :class="FORM_ALERT_CLASS" :data-testid="`${cfg.testid}-form-error`">{{ umum }}</p>

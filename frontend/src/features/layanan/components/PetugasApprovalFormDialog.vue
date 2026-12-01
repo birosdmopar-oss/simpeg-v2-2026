@@ -12,7 +12,7 @@ import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { describeApiError, splitValidationErrors } from '@/features/kepegawaian/services/apiErrors'
 import { masterService } from '@/features/master-data/services/master.service'
 import { FORM_ACTIONS_CLASS, FORM_ALERT_CLASS, FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
-import { UiButton, UiNotice, UiSelect } from '@/shared/ui'
+import { UiButton, UiNotice, UiSelect, UiContentSkeleton } from '@/shared/ui'
 import type { SelectOption } from '@/shared/ui'
 
 import {
@@ -255,7 +255,7 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
           </DialogClose>
         </div>
 
-        <p v-if="memuat" class="py-6 text-center text-body2 text-slate-500" data-testid="pa-form-memuat">Memuat…</p>
+        <UiContentSkeleton v-if="memuat" varian="form" class="py-6" data-testid="pa-form-memuat" />
 
         <form v-else :class="FORM_GRID_CLASS" novalidate data-testid="pa-form" @submit.prevent="simpan">
           <p v-if="umum" role="alert" :class="FORM_ALERT_CLASS" data-testid="pa-form-error">{{ umum }}</p>

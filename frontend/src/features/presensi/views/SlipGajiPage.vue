@@ -12,7 +12,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiButton, UiNotice, UiSelect } from '@/shared/ui'
+import { UiButton, UiNotice, UiSelect, UiContentSkeleton } from '@/shared/ui'
 import type { SelectOption } from '@/shared/ui'
 
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
@@ -149,7 +149,7 @@ onMounted(() => muat())
         <UiSelect v-model="dipilih" label="Bulan" :options="options" :disabled="membuka" />
       </div>
 
-      <p v-if="keadaan === 'memuat'" class="py-10 text-center text-v5-text-secondary">Memuat…</p>
+      <UiContentSkeleton v-if="keadaan === 'memuat'" varian="detail" class="py-10" />
 
       <div v-else-if="keadaan === 'kosong' && !failure" class="flex flex-col items-center py-12 text-center" data-testid="slip-kosong">
         <CalendarX2 class="h-12 w-12 text-slate-300" aria-hidden="true" />

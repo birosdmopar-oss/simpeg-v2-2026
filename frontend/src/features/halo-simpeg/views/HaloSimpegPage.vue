@@ -16,7 +16,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { useIsDesktop } from '@/shared/composables/useIsDesktop'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { type Crumb, type TabItem, UiButton, UiCard, UiNotice, UiTabs } from '@/shared/ui'
+import { type Crumb, type TabItem, UiButton, UiCard, UiNotice, UiTabs, UiContentSkeleton } from '@/shared/ui'
 
 import DaftarTiket from '../components/DaftarTiket.vue'
 import EksporRekapDialog from '../components/EksporRekapDialog.vue'
@@ -198,7 +198,7 @@ function hapusFilterPerluTindak(): void {
     <div class="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" :class="RUANG_LAUNCHER_CLASS" data-testid="halo-halaman">
       <div v-if="tampilDaftar" ref="panelDaftarEl" class="flex min-w-0 flex-col gap-4" data-testid="halo-panel-daftar">
         <UiCard v-if="memuatAntrean" title="Antrean">
-          <p class="py-6 text-center text-sm text-slate-500" data-testid="halo-antrean-memuat">Memuat...</p>
+          <UiContentSkeleton varian="daftar" class="py-6" data-testid="halo-antrean-memuat" />
         </UiCard>
         <UiCard v-else-if="galatAntrean" title="Antrean">
           <!-- S2 (b): tab tetap ada agar "Tiket Saya" selalu bisa dipilih; S2 (c): UiNotice danger sudah role="alert". -->

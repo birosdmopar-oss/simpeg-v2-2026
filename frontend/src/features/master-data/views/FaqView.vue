@@ -19,7 +19,7 @@ import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { isApiError } from '@/lib/axios'
 import SafeHtml from '@/shared/components/SafeHtml.vue'
 import { usePanelMuatLayar } from '@/shared/composables/usePanelMuatLayar'
-import { UiButton, UiCard, UiSearchInput, UiStateMessage } from '@/shared/ui'
+import { UiButton, UiCard, UiSearchInput, UiStateMessage, UiContentSkeleton } from '@/shared/ui'
 import { formatApiDateTime } from '@/shared/utils/dateTime'
 
 import FaqRatingWidget from '../components/FaqRatingWidget.vue'
@@ -246,7 +246,7 @@ onBeforeUnmount(cancelSearchTimer)
 
     <div class="grid gap-4 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)] lg:items-start">
       <nav ref="navTopik" class="glass-regular pane-scroll h-fit rounded-v5-xl p-2" aria-label="Topik FAQ" data-testid="faq-topic-nav">
-        <p v-if="treeLoading" class="px-3 py-6 text-center text-[13px] text-v5-text-secondary">Memuat...</p>
+        <UiContentSkeleton v-if="treeLoading" varian="baris" class="px-3 py-6" />
         <UiStateMessage v-else-if="treeError" type="error" compact :description="treeError" data-testid="faq-tree-error">
           <template #actions>
             <UiButton variant="secondary" size="sm" data-testid="faq-tree-retry" @click="cobaLagiPohon">Coba lagi</UiButton>
@@ -301,7 +301,7 @@ onBeforeUnmount(cancelSearchTimer)
             <ArrowLeft class="h-4 w-4" /> Kembali ke hasil pencarian
           </RouterLink>
 
-          <p v-if="articleLoading" class="py-8 text-center text-[13px] text-v5-text-secondary">Memuat artikel...</p>
+          <UiContentSkeleton v-if="articleLoading" varian="detail" label="Memuat artikel" class="py-8" />
           <UiStateMessage v-else-if="articleError" type="error" compact :description="articleError">
             <template #actions>
               <RouterLink :to="{ name: 'faq' }" class="rounded-v5-sm text-[13px] font-medium text-brand-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary">Kembali ke daftar FAQ</RouterLink>

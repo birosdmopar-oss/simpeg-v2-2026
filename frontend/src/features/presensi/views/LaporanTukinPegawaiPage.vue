@@ -13,7 +13,7 @@ import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
 import { formatTanggalIndonesia as tgl } from '@/shared/utils/dateTime'
-import { UiButton, UiCard, UiNotice, UiTextField } from '@/shared/ui'
+import { UiButton, UiCard, UiNotice, UiTextField, UiContentSkeleton } from '@/shared/ui'
 
 import LegendaStatusPresensi from '../components/LegendaStatusPresensi.vue'
 import TabelHarianTukin from '../components/TabelHarianTukin.vue'
@@ -137,7 +137,7 @@ async function unduhPdf(): Promise<void> {
 
       <UiNotice v-if="galat" tone="danger" data-testid="tukin-laporan-galat">{{ galat }}</UiNotice>
       <UiNotice v-if="noticeUnduh" tone="danger" data-testid="tukin-unduh-galat">{{ noticeUnduh }}</UiNotice>
-      <p v-if="memuat && data === null" class="text-body2 text-v5-text-secondary" data-testid="tukin-memuat">Memuat…</p>
+      <UiContentSkeleton v-if="memuat && data === null" varian="detail" data-testid="tukin-memuat" />
 
       <template v-if="data">
         <UiCard title="Identitas">

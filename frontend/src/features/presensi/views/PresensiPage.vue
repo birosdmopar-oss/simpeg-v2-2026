@@ -12,7 +12,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiBadge, UiButton, UiMonthPicker, UiNotice, UiPagination, UiTableSkeleton } from '@/shared/ui'
+import { UiBadge, UiButton, UiMonthPicker, UiNotice, UiPagination, UiTableSkeleton, UiContentSkeleton } from '@/shared/ui'
 
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 
@@ -296,7 +296,7 @@ const statusIzin = computed(() => {
           />
         </section>
       </div>
-      <p v-else-if="memuat" class="py-8 text-center text-body2 text-v5-text-secondary" role="status">Memuat status presensi…</p>
+      <UiContentSkeleton v-else-if="memuat" varian="baris" label="Memuat status presensi" class="py-8" />
 
       <!-- Riwayat -->
       <section class="space-y-3" aria-labelledby="presensi-riwayat">

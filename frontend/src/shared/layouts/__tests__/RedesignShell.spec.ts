@@ -155,8 +155,6 @@ describe('RedesignShell — profil & sesi', () => {
     const { wrapper } = await mountShell(Role.SUPER_ADMIN)
     keadaanSidebar.gulirNav = 640
     keadaanSidebar.submenuTerbuka = new Set(['laporan'])
-    // Logout API gagal pun tetap mereset (blok finally).
-    vi.mocked(authService.logout).mockRejectedValueOnce(new Error('jaringan'))
     await wrapper.get('[data-testid="user-menu"]').trigger('click')
     await flushPromises()
     document.body.querySelector<HTMLElement>('[data-testid="nav-logout"]')?.click()

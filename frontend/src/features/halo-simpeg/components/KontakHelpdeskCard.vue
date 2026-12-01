@@ -6,7 +6,7 @@
 import { onMounted, ref } from 'vue'
 
 import { isApiError } from '@/lib/axios'
-import { UiCard } from '@/shared/ui'
+import { UiCard, UiContentSkeleton } from '@/shared/ui'
 
 import { kontakHaloService } from '../services/master.service'
 import type { KontakAktif } from '../types'
@@ -28,7 +28,7 @@ onMounted(async () => {
 
 <template>
   <UiCard title="Kontak Helpdesk" data-testid="halo-kontak">
-    <p v-if="memuat" class="text-sm text-slate-500">Memuat...</p>
+    <UiContentSkeleton v-if="memuat" varian="baris" />
     <p v-else-if="galat" class="text-sm text-danger" role="alert">{{ galat }}</p>
     <p v-else-if="kontak.length === 0" class="text-sm text-slate-500">Belum ada kontak helpdesk.</p>
     <ul v-else class="space-y-2 text-sm">
