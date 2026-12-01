@@ -381,6 +381,8 @@ const filterAktif = computed(
 async function resetFilter(): Promise<void> {
   clearTimeout(searchTimer)
   tahanWatcher = true
+  // CR-200 R1: sama dengan watcher master — permintaan yang masih berjalan dibatalkan (responsnya dibuang) sebelum await.
+  urutanMuat++
   loading.value = true
   search.value = ''
   statusFilter.value = ''

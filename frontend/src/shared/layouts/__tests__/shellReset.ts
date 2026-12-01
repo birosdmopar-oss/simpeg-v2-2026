@@ -3,6 +3,8 @@ import { resetPolling } from '@/features/halo-simpeg/composables/useRingkasanHal
 import { resetHaloSimpeg } from '@/features/halo-simpeg/stores/haloSimpeg'
 import { resetRingkasanNotifikasi } from '@/features/notifikasi/composables/useRingkasanNotifikasi'
 
+import { resetKeadaanSidebar } from '../sidebarState'
+
 import { requestShell } from './shellJaringan'
 
 export function resetShellGlobal(): void {
@@ -10,4 +12,6 @@ export function resetShellGlobal(): void {
   resetRingkasanNotifikasi()
   resetPolling()
   resetHaloSimpeg()
+  // CR-200 R1: posisi gulir / submenu sidebar tingkat modul tidak bocor antar test.
+  resetKeadaanSidebar()
 }

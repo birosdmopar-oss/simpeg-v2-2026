@@ -8,12 +8,12 @@ import { computed, ref } from 'vue'
 
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
+import { UiTableSkeleton } from '@/shared/ui'
 
 import { aksiBarisPmk, labelAksiPmk } from '../rowActionsPmk'
 import type { PmkItem } from '../types'
 
 import StatusLayananBadge from './StatusLayananBadge.vue'
-import { UiTableSkeleton } from '@/shared/ui'
 
 const props = withDefaults(
   defineProps<{ items: PmkItem[]; memuat?: boolean; tampilkanPegawai?: boolean; busyId?: number | null; kosong?: string; labelBerkas?: Record<string, string> }>(),

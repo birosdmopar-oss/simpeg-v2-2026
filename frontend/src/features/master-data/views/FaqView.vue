@@ -70,8 +70,10 @@ function toggleTopic(id: string): void {
  */
 const navTopik = ref<HTMLElement | null>(null)
 const { perbarui: perbaruiNav, gulirKeAktif } = usePanelMuatLayar(navTopik)
+// CR-200 R1 (P1): gulir ke item aktif HANYA saat pohon selesai dimuat atau artikel aktif berganti; membuka/menutup
+// topik tidak boleh melompatkan nav ke artikel aktif (cukup perbarui tinggi panel).
 watch(
-  [treeLoading, () => article.value?.id, expanded],
+  [treeLoading, () => article.value?.id],
   async () => {
     if (treeLoading.value) return
     await nextTick()
@@ -80,6 +82,7 @@ watch(
   },
   { flush: 'post' },
 )
+watch(expanded, () => perbaruiNav(), { flush: 'post' })
 
 function expandTopic(id: string): void {
   if (!expanded.value.has(id)) expanded.value = new Set([...expanded.value, id])

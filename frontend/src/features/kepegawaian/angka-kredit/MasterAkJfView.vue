@@ -12,10 +12,10 @@ import { isApiError } from '@/lib/axios'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
+import { UiTableSkeleton } from '@/shared/ui'
 
 import AkJfFormDialog from './AkJfFormDialog.vue'
 import { akJfService, type AkJfRow } from './akJf.service'
-import { UiTableSkeleton } from '@/shared/ui'
 
 const items = ref<AkJfRow[]>([])
 const loading = ref(false)

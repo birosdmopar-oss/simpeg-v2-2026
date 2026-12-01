@@ -9,9 +9,9 @@ import { ref } from 'vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
+import { UiTableSkeleton } from '@/shared/ui'
 
 import type { RiwayatPmkItem } from '../types'
-import { UiTableSkeleton } from '@/shared/ui'
 
 const props = withDefaults(defineProps<{ items: RiwayatPmkItem[]; memuat?: boolean; tampilkanNip?: boolean; bisaUbah?: boolean }>(), {
   memuat: false,

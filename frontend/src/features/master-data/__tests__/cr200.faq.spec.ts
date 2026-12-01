@@ -71,4 +71,31 @@ describe('FaqView — nav topik panjang (CR-200 E)', () => {
     expect(gulirKeAktif).toHaveBeenCalled()
     w.unmount()
   })
+
+  it('R1 (P1): membuka / menutup topik tidak melompatkan nav ke artikel aktif (hanya tinggi panel diperbarui)', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/faq/:id?', name: 'faq', component: FaqView },
+        { path: '/master/:entity?', name: 'master-data', component: { render: () => null } },
+      ],
+    })
+    await router.push('/faq/7')
+    await router.isReady()
+    const w = mount(FaqView, { global: { plugins: [router] }, attachTo: document.body })
+    await flushPromises()
+    const gulirAwal = gulirKeAktif.mock.calls.length
+    const perbaruiAwal = perbarui.mock.calls.length
+
+    await w.get('[data-testid="faq-topic-2"]').trigger('click')
+    await flushPromises()
+    await w.get('[data-testid="faq-topic-2"]').trigger('click')
+    await flushPromises()
+    await w.get('[data-testid="faq-topic-4"]').trigger('click')
+    await flushPromises()
+
+    expect(gulirKeAktif.mock.calls.length).toBe(gulirAwal)
+    expect(perbarui.mock.calls.length).toBeGreaterThan(perbaruiAwal)
+    w.unmount()
+  })
 })

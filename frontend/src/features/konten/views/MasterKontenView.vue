@@ -14,11 +14,11 @@ import FormField from '@/shared/components/FormField.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import { FORM_ACTIONS_CLASS, FORM_ALERT_CLASS } from '@/shared/components/formLayout'
+import { UiTableSkeleton } from '@/shared/ui'
 import UiButton from '@/shared/ui/UiButton.vue'
 
 import { masterKontenService } from '../services/kelolaTeks.service'
 import type { JenisMasterKonten, MasterKontenRow } from '../types'
-import { UiTableSkeleton } from '@/shared/ui'
 
 const props = defineProps<{ jenis: JenisMasterKonten }>()
 

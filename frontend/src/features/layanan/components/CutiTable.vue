@@ -9,12 +9,12 @@ import { computed, ref } from 'vue'
 
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
+import { UiTableSkeleton } from '@/shared/ui'
 
 import { aksiBarisCuti, labelAksiCuti } from '../rowActionsCuti'
 import type { CutiItem } from '../types'
 
 import StatusLayananBadge from './StatusLayananBadge.vue'
-import { UiTableSkeleton } from '@/shared/ui'
 
 const props = withDefaults(
   defineProps<{ items: CutiItem[]; memuat?: boolean; tampilkanPegawai?: boolean; busyId?: number | null; kosong?: string }>(),
