@@ -79,14 +79,14 @@ onMounted(() => void load())
       <ArrowLeft class="h-4 w-4" aria-hidden="true" /> Kembali ke berita
     </RouterLink>
 
-    <p v-if="loading" class="text-sm text-slate-500" role="status">Memuat...</p>
+    <p v-if="loading" class="text-sm text-v5-text-secondary" role="status">Memuat...</p>
     <p v-else-if="error" class="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ error }}</p>
 
     <template v-else-if="berita">
       <header class="flex flex-col gap-1">
-        <span v-if="berita.kategori" class="text-xs font-medium uppercase tracking-wide text-slate-500">{{ berita.kategori }}</span>
+        <span v-if="berita.kategori" class="text-xs font-medium uppercase tracking-wide text-v5-text-secondary">{{ berita.kategori }}</span>
         <h1 class="text-2xl font-semibold text-slate-900">{{ berita.judul }}</h1>
-        <p class="text-sm text-slate-500">
+        <p class="text-sm text-v5-text-secondary">
           <time v-if="fmt(berita.tanggal)" :datetime="berita.tanggal ?? undefined">{{ fmt(berita.tanggal) }}</time>
           <span v-if="berita.penulis"> · {{ berita.penulis }}</span>
         </p>

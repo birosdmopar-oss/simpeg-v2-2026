@@ -174,7 +174,7 @@ onMounted(() => {
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h1 class="text-xl font-semibold text-slate-900">{{ nama }}</h1>
-        <p class="text-sm text-slate-500">
+        <p class="text-sm text-v5-text-secondary">
           {{ jenis === 'popup' ? 'Pengumuman bergambar yang tampil sekali per sesi login selama periode berlaku.' : 'Gambar slider di beranda selama periode berlaku, diurut menurut urutan.' }}
         </p>
       </div>

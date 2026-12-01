@@ -120,7 +120,7 @@ async function onExport(format: ExportFormat['key']): Promise<void> {
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 class="text-h2 font-semibold text-slate-900">{{ judul }}</h1>
-          <p v-if="data" class="text-body2 text-slate-500">{{ data.lingkup.nama }} · Data per {{ periode }}</p>
+          <p v-if="data" class="text-body2 text-v5-text-secondary">{{ data.lingkup.nama }} · Data per {{ periode }}</p>
         </div>
         <div data-testid="laporan-export">
           <UiExportMenu :formats="FORMATS" :disabled="!data || mengekspor" @select="onExport" />

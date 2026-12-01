@@ -1,8 +1,13 @@
 <script setup lang="ts">
 /**
- * Breadcrumb di bawah topbar pada seluruh halaman shell. CR-196 (V5, keputusan K12): pemisah "/", tautan biru
- * `brand-link` (#3D58D8) menggantikan keputusan CR-062 (navy), ruas terakhir = halaman aktif berwarna teks dan ditandai
- * `aria-current="page"`. Ikon rumah pada ruas pertama. Isi (label/tujuan) tetap dari pemanggil.
+ * Breadcrumb di bawah topbar pada seluruh halaman shell. CR-196 (V5, keputusan K12): pemisah "/", ruas terakhir =
+ * halaman aktif berwarna teks dan ditandai `aria-current="page"`. Ikon rumah pada ruas pertama. Isi (label/tujuan) tetap
+ * dari pemanggil.
+ *
+ * Warna tautan — CR-201, keputusan Horii 01-12 (menggantikan K12 #3D58D8 KHUSUS breadcrumb): `brand-primary` (#2D3F9A),
+ * pressed `brand-primary-pressed` (#22348B). Breadcrumb berada langsung di atas bercak biru latar ambient (#C9DAFF);
+ * #3D58D8 hanya 4,17:1 di sana, #2D3F9A 6,53:1. Hover = garis bawah tanpa ganti warna (hover token #3A52CC hanya
+ * 4,59:1, terlalu tipis di atas gradasi). Token `brand-link` tetap dipakai tautan lain.
  *
  * Reusable.
  */
@@ -35,7 +40,7 @@ const PEMISAH = 'breadcrumb-pemisah'
         <RouterLink
           v-if="item.to && index < items.length - 1"
           :to="item.to"
-          class="inline-flex items-center gap-1.5 rounded-v5-sm px-0.5 text-brand-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
+          class="inline-flex items-center gap-1.5 rounded-v5-sm px-0.5 text-brand-primary hover:underline active:text-brand-primary-pressed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
         >
           <House v-if="index === 0" class="h-4 w-4" aria-hidden="true" />
           {{ item.label }}

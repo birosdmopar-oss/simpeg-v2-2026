@@ -1,5 +1,5 @@
 /**
- * UiBreadcrumb — CR-196 (K12, menggantikan CR-062): link memakai biru tautan V5 `text-brand-link` (#3D58D8) dengan pemisah
+ * UiBreadcrumb — CR-196 (K12) + CR-201 (keputusan Horii 01-12): link memakai `text-brand-primary` (#2D3F9A, kontras di atas bercak biru latar), dengan pemisah
  * "/" (pseudo-elemen ber-alt kosong `.breadcrumb-pemisah`, tidak ikut teks ruas dan tidak dibacakan); ruas terakhir teks biasa berwarna teks V5 dengan aria-current="page".
  */
 import { mount } from '@vue/test-utils'
@@ -23,14 +23,15 @@ async function mountCrumb(items: Array<{ label: string; to?: string }>) {
 }
 
 describe('UiBreadcrumb — V5 (K12)', () => {
-  it('semua link (ikon rumah + teks, dan tautan tengah) memakai text-brand-link; hover underline; ring fokus biru', async () => {
+  it('CR-201 (keputusan Horii 01-12): semua link memakai text-brand-primary (#2D3F9A), pressed brand-primary-pressed; hover underline; ring fokus biru', async () => {
     const w = await mountCrumb([{ label: 'Home', to: '/' }, { label: 'Laporan', to: '/laporan' }, { label: 'Unit Kerja' }])
     const links = w.findAll('a')
 
     expect(links.map((l) => l.text())).toEqual(['Home', 'Laporan'])
     for (const link of links) {
-      expect(link.classes(), link.text()).toContain('text-brand-link')
-      expect(link.classes(), link.text()).not.toContain('text-brand-primary')
+      expect(link.classes(), link.text()).toContain('text-brand-primary')
+      expect(link.classes(), link.text()).toContain('active:text-brand-primary-pressed')
+      expect(link.classes(), link.text()).not.toContain('text-brand-link')
       expect(link.classes(), link.text()).toContain('hover:underline')
       expect(link.classes(), link.text()).toContain('focus-visible:ring-brand-tertiary')
     }
@@ -52,7 +53,7 @@ describe('UiBreadcrumb — V5 (K12)', () => {
     expect(last.element.tagName).toBe('SPAN')
     expect(last.text()).toBe('Usulan Karpeg/Karis')
     expect(last.classes()).toContain('text-v5-text')
-    expect(last.classes()).not.toContain('text-brand-link')
+    expect(last.classes()).not.toContain('text-brand-primary')
     expect(w.findAll('a')).toHaveLength(1)
     expect(w.get('nav').attributes('aria-label')).toBe('Jejak halaman')
   })

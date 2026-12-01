@@ -95,7 +95,7 @@ onMounted(() => void load())
           <ArrowLeft class="h-4 w-4" /> Kembali
         </UiButton>
         <h1 class="mt-1 text-xl font-semibold text-slate-900">Respons Form Digital</h1>
-        <p class="text-sm text-slate-500">{{ total }} jawaban masuk.</p>
+        <p class="text-sm text-v5-text-secondary">{{ total }} jawaban masuk.</p>
       </div>
       <UiButton appearance="outline" :loading="mengunduh" data-testid="form-digital-unduh-xlsx" @click="unduhXlsx">
         <Download class="h-4 w-4" /> Unduh XLSX

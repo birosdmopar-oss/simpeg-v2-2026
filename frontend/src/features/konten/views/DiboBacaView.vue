@@ -88,7 +88,7 @@ onMounted(async () => {
   <section class="flex flex-col gap-4" data-testid="konten-dibo-baca">
     <div>
       <h1 class="text-xl font-semibold text-slate-900">DIBO</h1>
-      <p class="text-sm text-slate-500">Dokumen dan peraturan kepegawaian yang dibagikan untuk Anda.</p>
+      <p class="text-sm text-v5-text-secondary">Dokumen dan peraturan kepegawaian yang dibagikan untuk Anda.</p>
     </div>
 
     <div class="flex flex-wrap gap-3 rounded-lg border border-slate-200 bg-white p-3">

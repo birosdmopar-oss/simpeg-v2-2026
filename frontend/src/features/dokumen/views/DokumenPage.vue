@@ -231,7 +231,7 @@ async function onAksi(key: string, row: DokumenItem): Promise<void> {
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 class="text-h2 font-semibold text-slate-900">{{ judul }}</h1>
-          <p v-if="data" class="text-body2 text-slate-500">{{ data.lingkup.nama }} · {{ nf.format(data.total) }} pegawai · Data per {{ periode }}</p>
+          <p v-if="data" class="text-body2 text-v5-text-secondary">{{ data.lingkup.nama }} · {{ nf.format(data.total) }} pegawai · Data per {{ periode }}</p>
         </div>
         <div class="flex flex-col items-end gap-1">
           <div class="flex gap-2">
@@ -246,7 +246,7 @@ async function onAksi(key: string, row: DokumenItem): Promise<void> {
             </UiButton>
             <UiButton :disabled="!data || mengunduh !== null" :loading="mengunduh === 'xlsx'" data-testid="dokumen-unduh-xlsx" @click="unduh('xlsx')">Unduh XLSX</UiButton>
           </div>
-          <p v-if="data && alasanPdfTerkunci" class="max-w-sm text-right text-caption text-slate-500" data-testid="dokumen-pdf-alasan">{{ alasanPdfTerkunci }}</p>
+          <p v-if="data && alasanPdfTerkunci" class="max-w-sm text-right text-caption text-v5-text-secondary" data-testid="dokumen-pdf-alasan">{{ alasanPdfTerkunci }}</p>
         </div>
       </div>
 

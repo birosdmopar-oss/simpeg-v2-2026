@@ -212,7 +212,7 @@ onBeforeUnmount(() => {
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h1 class="text-h2 font-semibold text-slate-900">QnA</h1>
-        <p class="text-body2 text-slate-500">Chatbot Manager · pertanyaan dan jawaban sumber pengetahuan Vanya</p>
+        <p class="text-body2 text-v5-text-secondary">Chatbot Manager · pertanyaan dan jawaban sumber pengetahuan Vanya</p>
       </div>
       <div class="flex flex-wrap gap-2">
         <UiButton variant="secondary" appearance="outline" :disabled="mengunduh" data-testid="chatbot-qna-template" @click="unduhTemplate">

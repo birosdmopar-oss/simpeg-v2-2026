@@ -90,7 +90,7 @@ const mulaiNomor = computed(() => (filter.page - 1) * filter.perPage + 1)
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 class="text-h2 font-semibold text-slate-900">{{ il ? 'Rekap Tukin Instansi Lain' : 'Rekap Tukin' }}</h1>
-          <p class="text-body2 text-slate-500">Rekap potongan tunjangan kinerja seluruh pegawai pada lingkup dan bulan yang dipilih.</p>
+          <p class="text-body2 text-v5-text-secondary">Rekap potongan tunjangan kinerja seluruh pegawai pada lingkup dan bulan yang dipilih.</p>
         </div>
         <div v-if="auth.role === Role.SUPER_ADMIN" class="flex gap-2">
           <UiButton :appearance="il ? 'outline' : 'solid'" data-testid="rekap-tab-pegawai" @click="router.push({ name: 'presensi-rekap-tukin' })">Pegawai</UiButton>

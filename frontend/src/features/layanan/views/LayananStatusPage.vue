@@ -151,7 +151,7 @@ function onAction(key: string, row: LayananStatusItem): void {
     <div class="page-fill flex flex-col gap-4" data-testid="layanan-status-page">
       <div>
         <h1 class="text-h2 font-semibold text-slate-900">Status Layanan</h1>
-        <p class="text-body2 text-slate-500">Pantau tahap dan PIC seluruh pengajuan layanan.</p>
+        <p class="text-body2 text-v5-text-secondary">Pantau tahap dan PIC seluruh pengajuan layanan.</p>
       </div>
       <UiCard title="Daftar Pengajuan" class="flex min-h-0 flex-1 flex-col" fill>
         <template #actions>

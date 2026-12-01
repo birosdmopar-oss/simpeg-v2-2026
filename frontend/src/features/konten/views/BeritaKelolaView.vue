@@ -189,7 +189,7 @@ onMounted(() => {
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h1 class="text-xl font-semibold text-slate-900">Kelola Berita</h1>
-        <p class="text-sm text-slate-500">
+        <p class="text-sm text-v5-text-secondary">
           {{ adalahAdmin ? 'Tulis, setujui, dan hapus berita.' : 'Berita yang Anda tulis menunggu persetujuan admin sebelum tampil.' }}
         </p>
       </div>

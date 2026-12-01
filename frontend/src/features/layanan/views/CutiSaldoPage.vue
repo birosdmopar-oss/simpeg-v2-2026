@@ -128,7 +128,7 @@ const tanpaData = computed(() => daftar.value !== null && daftar.value.items.len
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 class="text-h2 font-semibold text-slate-900">Saldo Cuti</h1>
-          <p class="text-body2 text-slate-500">Saldo cuti pegawai per tahun dalam lingkup Anda.</p>
+          <p class="text-body2 text-v5-text-secondary">Saldo cuti pegawai per tahun dalam lingkup Anda.</p>
         </div>
         <UiButton data-testid="saldo-tambah" @click="tambah"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah Saldo</UiButton>
       </div>

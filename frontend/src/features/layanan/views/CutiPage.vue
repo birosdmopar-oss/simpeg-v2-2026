@@ -167,7 +167,7 @@ useFokusPemicu(aksi.hapusOpen, selectorMenuCuti)
     <div class="page-fill flex flex-col gap-4" data-testid="cuti-page">
     <div>
       <h1 class="text-h2 font-semibold text-slate-900">Cuti</h1>
-      <p class="text-body2 text-slate-500">Pengajuan cuti, persetujuan, dan monitoring cuti pegawai.</p>
+      <p class="text-body2 text-v5-text-secondary">Pengajuan cuti, persetujuan, dan monitoring cuti pegawai.</p>
     </div>
     <UiCard title="Daftar Cuti" class="flex min-h-0 flex-1 flex-col" fill>
       <template #actions>

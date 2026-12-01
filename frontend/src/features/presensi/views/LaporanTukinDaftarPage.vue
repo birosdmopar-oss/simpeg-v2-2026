@@ -96,7 +96,7 @@ async function onAction(key: 'lihat' | 'pdf', row: PegawaiTukin): Promise<void> 
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 class="text-h2 font-semibold text-slate-900">{{ il ? 'Laporan Tukin Instansi Lain' : 'Laporan Tukin' }}</h1>
-          <p class="text-body2 text-slate-500">Pilih bulan, lalu buka laporan tunjangan kinerja per pegawai atau unduh PDF-nya.</p>
+          <p class="text-body2 text-v5-text-secondary">Pilih bulan, lalu buka laporan tunjangan kinerja per pegawai atau unduh PDF-nya.</p>
         </div>
         <div v-if="auth.role === Role.SUPER_ADMIN" class="flex gap-2">
           <UiButton :appearance="il ? 'outline' : 'solid'" data-testid="tukin-tab-pegawai" @click="router.push({ name: 'presensi-tukin' })">Pegawai</UiButton>
