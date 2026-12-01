@@ -233,12 +233,24 @@
    * Header tabel menempel di atas area gulir tabel (CR-069). Berlaku di semua halaman daftar yang memakai kartu
    * `.table-fill`; `:where()` menjaga spesifisitas nol supaya kelas utilitas (mis. `sticky right-0 z-30` pada kolom
    * Aksi) tetap menang.
+   * CR-200 (D3): isi tabel yang punya z-index sendiri (avatar `relative z-10`, sel Aksi `sticky right-0 z-10`) muncul
+   * belakangan di DOM sehingga menimpa header ber-z yang sama saat digulir. Header dinaikkan ke z-16 (di atas isi ≤ z-10),
+   * tetap di bawah pembungkus navbar sticky (z-20, RedesignShell). Latar header tetap opak.
    */
   :where(.table-fill) thead th {
     position: sticky;
     top: 0;
-    z-index: 10;
+    z-index: 16;
     background-color: rgb(248 250 252);
+  }
+
+  /*
+   * Sel pojok header (kolom Aksi `sticky right-0`, kolom identitas `col-sticky-kiri`) di atas header lain dan di atas
+   * sel sticky isi. Selektor ini sengaja lebih spesifik daripada utilitas `z-*` di `<th>` (mis. `z-10` lama pada header
+   * Aksi yang setara dengan sel isi), tetapi tetap di bawah navbar (z-20).
+   */
+  :where(.table-fill) thead th:is(.sticky, .col-sticky-kiri) {
+    z-index: 18;
   }
 
   /*
@@ -261,11 +273,11 @@
   }
 
   /*
-   * Pojok header sticky: di atas header atas (z-10) dan kolom sticky (z-5), tetapi DI BAWAH pembungkus navbar sticky (z-20,
+   * Pojok header sticky: di atas header atas (z-16) dan kolom sticky (z-5), tetapi DI BAWAH pembungkus navbar sticky (z-20,
    * RedesignShell) supaya tidak menimpa navbar saat halaman menggulir di window (layar sempit, CR-077 T-03).
    */
   thead th.col-sticky-kiri {
-    z-index: 15;
+    z-index: 18;
     background-color: rgb(248 250 252);
   }
 

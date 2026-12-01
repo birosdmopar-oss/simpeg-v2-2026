@@ -39,6 +39,11 @@ function actionsFor(row: PegawaiListItem): RowAction[] {
     { key: 'hapus', label: 'Hapus', danger: true, hidden: !props.canDelete, disabled: props.busyNip === row.nip },
   ]
 }
+/**
+ * CR-200 (D3): header satu baris, latar opak slate-50 (termasuk pojok Aksi) dan garis bawah inset yang ikut menempel saat
+ * tabel digulir (baris pengatur jarak terpisah ikut sticky di top 0 sehingga garisnya hilang). z-index dari main.css.
+ */
+const TH = 'bg-slate-50 px-4 pb-3 pt-4 align-bottom shadow-[inset_0_-1px_0_rgb(226_232_240)]'
 </script>
 
 <template>
@@ -46,12 +51,11 @@ function actionsFor(row: PegawaiListItem): RowAction[] {
     <table class="w-full min-w-[52rem] border-collapse text-left text-body1" data-testid="pegawai-table">
       <thead>
         <tr class="text-body2 font-semibold text-slate-900">
-          <th v-for="column in columns" :key="column.key" scope="col" class="px-4 pt-4 align-bottom">
+          <th v-for="column in columns" :key="column.key" scope="col" :class="TH">
             {{ column.label }}
           </th>
-          <th scope="col" class="sticky right-0 bg-white px-4 pt-4 text-right align-bottom">Aksi</th>
+          <th scope="col" :class="[TH, 'sticky right-0 text-right']">Aksi</th>
         </tr>
-        <tr class="border-b border-slate-200" aria-hidden="true"><th :colspan="columns.length + 1" class="pb-3" /></tr>
       </thead>
 
       <tbody class="divide-y divide-slate-200">

@@ -5,11 +5,11 @@
  * tombol "Terapkan Kolom" dan tutup (×). Saat mencari, judul berubah jadi "Hasil pencarian ditemukan" dan
  * keadaan kosong menampilkan "Tidak ada hasil ditemukan…". Pilihan baru berlaku setelah "Terapkan Kolom" (teks Bahasa Indonesia sejak CR-150).
  */
-import { ChevronDown, Search, X } from 'lucide-vue-next'
+import { ChevronDown, X } from 'lucide-vue-next'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'radix-vue'
 import { computed, ref, watch } from 'vue'
 
-import { UiButton, UiCheckbox } from '@/shared/ui'
+import { UiButton, UiCheckbox, UiSearchInput } from '@/shared/ui'
 
 import { COLUMNS, groupPickableColumns } from '../columns'
 
@@ -61,7 +61,7 @@ function apply(): void {
 <template>
   <PopoverRoot v-model:open="open">
     <PopoverTrigger as-child>
-      <UiButton variant="secondary" appearance="soft" data-testid="column-picker-trigger" aria-haspopup="dialog">
+      <UiButton variant="secondary" appearance="soft" class="w-full sm:w-auto" data-testid="column-picker-trigger" aria-haspopup="dialog">
         Filter Kolom
         <template #icon-right><ChevronDown class="h-4 w-4" aria-hidden="true" /></template>
       </UiButton>
@@ -75,20 +75,13 @@ function apply(): void {
         data-testid="column-picker"
         aria-label="Pilih kolom tabel"
       >
-        <div class="flex items-center gap-3 border-b border-slate-200 pb-3">
-          <Search class="h-5 w-5 shrink-0 text-slate-500" aria-hidden="true" />
-          <input
-            v-model="query"
-            type="search"
-            placeholder="Cari kolom..."
-            aria-label="Cari kolom"
-            class="min-w-0 flex-1 bg-transparent text-body1 text-slate-900 outline-none placeholder:text-slate-400"
-            data-testid="column-picker-search"
-          />
+        <div class="flex flex-wrap items-center gap-3 border-b border-slate-200 pb-3">
+          <!-- CR-200 (D1): kotak cari V5 (UiSearchInput, 38 px, radius V5) menggantikan input search bawaan; < sm satu baris penuh. -->
+          <UiSearchInput v-model="query" placeholder="Cari kolom..." label="Cari kolom" class="min-w-0 basis-full sm:basis-0 sm:flex-1" data-testid="column-picker-search" />
           <UiButton size="sm" data-testid="column-picker-apply" @click="apply">Terapkan Kolom</UiButton>
           <button
             type="button"
-            class="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100"
+            class="ml-auto rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 sm:ml-0"
             aria-label="Tutup"
             @click="open = false"
           >
