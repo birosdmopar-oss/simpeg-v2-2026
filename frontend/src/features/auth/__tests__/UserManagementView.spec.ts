@@ -569,3 +569,21 @@ describe('UserManagementView — U10 fokus sesudah tombol State Message (CR-198)
     expect(document.activeElement).toBe(wrapper.get('input[data-testid="user-search"]').element)
   })
 })
+
+describe('UserManagementView — loading tanpa no-data dini (CR-200 B, pola Master)', () => {
+  it('render pertama = skeleton, bukan "belum ada data"; state kosong hanya sesudah respons 0 baris', async () => {
+    let selesai!: (v: { items: User[]; total: number; page: number; per_page: number }) => void
+    vi.mocked(usersService.list).mockReturnValue(new Promise((r) => (selesai = r)) as never)
+    useAuthStore().setSession(self)
+    const wrapper = mount(UserManagementView, { attachTo: document.body })
+    expect(wrapper.find('[data-testid="users-empty"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="users-loading"] [data-ui="table-skeleton"]').exists()).toBe(true)
+    await flushPromises()
+    expect(wrapper.find('[data-testid="users-empty"]').exists()).toBe(false)
+
+    selesai({ items: [], total: 0, page: 1, per_page: 10 })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="users-loading"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="users-empty"]').exists()).toBe(true)
+  })
+})

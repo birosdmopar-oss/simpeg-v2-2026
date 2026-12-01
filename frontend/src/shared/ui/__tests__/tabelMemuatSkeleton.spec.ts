@@ -12,11 +12,6 @@ import { describe, expect, it } from 'vitest'
 import { UiTableSkeleton } from '..'
 
 const SRC = resolve(__dirname, '../../..')
-/**
- * Sementara: dua halaman ini sudah memakai skeleton di CR-199 (branch terpisah). Hapus dari daftar ini sesudah CR-199
- * masuk main dan di-merge ke branch CR-200.
- */
-const MENUNGGU_CR199 = new Set(['features/master-data/views/HariLiburView.vue', 'features/master-data/views/WebConfigView.vue'])
 
 function semuaVue(dir: string): string[] {
   return readdirSync(dir).flatMap((nama) => {
@@ -31,7 +26,7 @@ describe('Tabel memuat = skeleton (CR-200 C)', () => {
     const pola = /<td\b[^>]*>\s*Memuat(?:\.\.\.|…)\s*<\/td>/
     const sisa = semuaVue(SRC)
       .map((p) => relative(SRC, p).split('\\').join('/'))
-      .filter((rel) => !MENUNGGU_CR199.has(rel) && pola.test(readFileSync(join(SRC, rel), 'utf-8')))
+      .filter((rel) => pola.test(readFileSync(join(SRC, rel), 'utf-8')))
     expect(sisa).toEqual([])
   })
 
