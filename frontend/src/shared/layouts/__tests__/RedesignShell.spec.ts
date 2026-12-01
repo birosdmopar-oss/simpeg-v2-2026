@@ -188,9 +188,10 @@ describe('RedesignShell — sidebar & layout', () => {
     expect(sidebar.classes()).toContain('-translate-x-full')
   })
 
-  it('breadcrumb hanya dirender bila diberikan; ruas terakhir bertanda halaman aktif', async () => {
+  it('breadcrumb (CR-196 K12): tanpa prop → bawaan dari rute (Beranda); dengan prop → isi pemanggil; ruas terakhir bertanda halaman aktif', async () => {
     const without = await mountShell(Role.SUPER_ADMIN)
-    expect(without.wrapper.find('nav[aria-label="Jejak halaman"]').exists()).toBe(false)
+    const bawaan = without.wrapper.get('nav[aria-label="Jejak halaman"]')
+    expect(bawaan.findAll('li').map((li) => li.text())).toEqual(['Beranda'])
     without.wrapper.unmount()
 
     const { wrapper } = await mountShell(Role.SUPER_ADMIN, '/', {}, [{ label: 'Home' }, { label: 'Daftar Pegawai' }])
@@ -311,7 +312,7 @@ describe('RedesignShell — sidebar: tombol ciut di tepi, dropdown profil, ciut 
       expect(item).not.toBeNull()
       const cls = [...(item?.classList ?? [])]
       // Padding horizontal, radius, dan w-full sama dengan item navigasi.
-      for (const shared of ['w-full', 'px-3', 'py-2.5', 'rounded-xl']) {
+      for (const shared of ['w-full', 'px-3', 'py-2.5', 'rounded-v5-md']) {
         expect(cls, shared).toContain(shared)
         expect(navItem, shared).toContain(shared)
       }
@@ -465,7 +466,7 @@ describe('RedesignShell — scrollbar menu mengikuti sudut panel sidebar (CR-063
       const nav = wrapper.get('[data-testid="nav-main"]')
 
       // Panel bersudut bulat memotong isinya (termasuk scrollbar) mengikuti lengkung; menu = turunan panel.
-      expect(panel.classes()).toEqual(expect.arrayContaining(['overflow-hidden', 'rounded-[1.75rem]']))
+      expect(panel.classes()).toEqual(expect.arrayContaining(['overflow-hidden', 'rounded-v5-xl', 'glass-regular']))
       expect(panel.element.contains(nav.element)).toBe(true)
       expect(nav.classes()).toEqual(expect.arrayContaining(['sidebar-scroll', 'overflow-y-auto']))
       expect(panel.element.parentElement).toBe(sidebar.element)

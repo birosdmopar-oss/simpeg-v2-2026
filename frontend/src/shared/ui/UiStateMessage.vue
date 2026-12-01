@@ -12,12 +12,22 @@ import { computed } from 'vue'
 
 export type StateMessageType = 'no-data' | 'no-result' | 'no-permission' | 'error' | 'offline'
 
-const props = withDefaults(defineProps<{ type?: StateMessageType; title?: string; description?: string; compact?: boolean }>(), {
-  type: 'no-data',
-  title: '',
-  description: '',
-  compact: false,
-})
+const props = withDefaults(
+  defineProps<{
+    type?: StateMessageType
+    title?: string
+    description?: string
+    compact?: boolean
+    /** CR-196 (aditif): elemen judul, mis. `h1` bila State Message adalah isi utama halaman (403). */
+    titleTag?: 'p' | 'h1' | 'h2' | 'h3'
+    /**
+     * CR-196 (aditif): kode di atas judul, mis. "403" pada halaman Akses ditolak. R2 (keputusan Horii): tampil besar
+     * seperti main — `text-5xl font-bold text-brand-primary` (token biru V5 yang menggantikan biru main).
+     */
+    code?: string
+  }>(),
+  { type: 'no-data', title: '', description: '', compact: false, titleTag: 'p', code: '' },
+)
 
 const TIPE = {
   'no-data': { icon: Inbox, title: 'Belum ada data', tone: 'bg-brand-secondary text-brand-primary' },
@@ -43,7 +53,8 @@ const peran = computed(() => (props.type === 'error' || props.type === 'offline'
     <span class="grid place-items-center rounded-full" :class="[info.tone, compact ? 'h-10 w-10' : 'h-14 w-14']" aria-hidden="true">
       <component :is="info.icon" :class="compact ? 'h-5 w-5' : 'h-6 w-6'" />
     </span>
-    <p class="text-[15px] font-semibold leading-6 text-v5-text">{{ judul }}</p>
+    <p v-if="code" class="text-5xl font-bold text-brand-primary" data-ui="state-code">{{ code }}</p>
+    <component :is="titleTag" class="text-[15px] font-semibold leading-6 text-v5-text">{{ judul }}</component>
     <p v-if="description || $slots.description" class="max-w-md text-[13px] leading-5 text-v5-text-muted">
       <slot name="description">{{ description }}</slot>
     </p>

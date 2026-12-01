@@ -93,17 +93,10 @@
 }
 
 @layer components {
-  /* Latar aplikasi redesign: gradasi lembut biru→oranye di belakang sidebar mengambang. */
-  .app-canvas {
-    background-image:
-      radial-gradient(60rem 32rem at -10% -8%, rgb(33 122 255 / 0.18), transparent 60%),
-      radial-gradient(44rem 28rem at -6% 78%, rgb(255 192 67 / 0.22), transparent 62%),
-      linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
-  }
 
   /*
-   * CR-194: latar ambient V5 (surface/page #EEF1F8 + cahaya ambient blue/warm/teal, spesifikasi §2). Disiapkan sebagai
-   * kelas; dipasang di shell pada CR-196 (menggantikan .app-canvas).
+   * CR-194: latar ambient V5 (surface/page #EEF1F8 + cahaya ambient blue/warm/teal, spesifikasi §2). Dipasang di
+   * RedesignShell sejak CR-196 (menggantikan .app-canvas lama yang masih memakai heks biru/kuning lama).
    */
   .ambient-v5 {
     background-color: #eef1f8;
@@ -112,6 +105,41 @@
       radial-gradient(44rem 26rem at 108% 8%, rgb(205 239 234 / 0.6), transparent 60%),
       radial-gradient(40rem 26rem at -4% 96%, rgb(255 224 199 / 0.55), transparent 62%);
     background-attachment: fixed;
+  }
+
+  /* CR-196 R1 (P1): pemisah breadcrumb "/" — teks alternatif kosong agar tidak dibacakan; baris pertama cadangan untuk
+     peramban yang belum mendukung sintaks `content: <isi> / <alt>`. */
+  .breadcrumb-pemisah::before {
+    content: '/';
+    content: '/' / '';
+    color: theme('colors.v5.text.muted');
+  }
+
+  /*
+   * CR-196: pembungkus top navbar sticky tanpa pita gradien — lapisan kabur berwarna surface/page yang memudar di tepi
+   * bawah, supaya isi yang digulir tidak terlihat di sela-sela navbar pill. Fallback: tanpa backdrop-filter / transparansi
+   * dikurangi → warna solid.
+   */
+  .navbar-sela {
+    background-color: rgb(238 241 248 / 0.72);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 0.75rem), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 0.75rem), transparent);
+  }
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .navbar-sela {
+      background-color: #eef1f8;
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .navbar-sela {
+      background-color: #eef1f8;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
   }
 
   /*

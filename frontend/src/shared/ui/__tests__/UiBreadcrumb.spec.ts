@@ -1,6 +1,6 @@
 /**
- * UiBreadcrumb (CR-062) — link breadcrumb memakai biru SIMPEG `text-brand-primary` (navy, sama dengan sidebar aktif/navbar),
- * bukan biru aksi `text-brand-tertiary`; ruas terakhir tetap teks biasa dengan aria-current="page".
+ * UiBreadcrumb — CR-196 (K12, menggantikan CR-062): link memakai biru tautan V5 `text-brand-link` (#3D58D8) dengan pemisah
+ * "/" (pseudo-elemen ber-alt kosong `.breadcrumb-pemisah`, tidak ikut teks ruas dan tidak dibacakan); ruas terakhir teks biasa berwarna teks V5 dengan aria-current="page".
  */
 import { mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -22,32 +22,38 @@ async function mountCrumb(items: Array<{ label: string; to?: string }>) {
   return mount(UiBreadcrumb, { props: { items }, global: { plugins: [router] } })
 }
 
-describe('UiBreadcrumb — warna link biru SIMPEG', () => {
-  it('semua link (ikon rumah + teks, dan tautan tengah) memakai text-brand-primary, bukan brand-tertiary; hover underline', async () => {
+describe('UiBreadcrumb — V5 (K12)', () => {
+  it('semua link (ikon rumah + teks, dan tautan tengah) memakai text-brand-link; hover underline; ring fokus biru', async () => {
     const w = await mountCrumb([{ label: 'Home', to: '/' }, { label: 'Laporan', to: '/laporan' }, { label: 'Unit Kerja' }])
     const links = w.findAll('a')
 
     expect(links.map((l) => l.text())).toEqual(['Home', 'Laporan'])
     for (const link of links) {
-      expect(link.classes(), link.text()).toContain('text-brand-primary')
-      expect(link.classes(), link.text()).not.toContain('text-brand-tertiary')
+      expect(link.classes(), link.text()).toContain('text-brand-link')
+      expect(link.classes(), link.text()).not.toContain('text-brand-primary')
       expect(link.classes(), link.text()).toContain('hover:underline')
+      expect(link.classes(), link.text()).toContain('focus-visible:ring-brand-tertiary')
     }
-    // Ikon rumah ada di dalam link pertama dan ikut warna teksnya.
     expect(links[0]?.find('svg').exists()).toBe(true)
-    expect(w.html()).not.toContain('brand-tertiary')
   })
 
-  it('ruas terakhir = teks biasa (bukan link) dengan aria-current="page" dan warna netral', async () => {
+  it('pemisah "/" di antara ruas (pseudo-elemen; teks ruas tetap bersih)', async () => {
+    const w = await mountCrumb([{ label: 'Beranda', to: '/' }, { label: 'Laporan', to: '/laporan' }, { label: 'Unit Kerja' }])
+    const li = w.findAll('li')
+    expect(li.map((x) => x.attributes('data-sep'))).toEqual([undefined, '/', '/'])
+    expect(li[1]!.classes()).toContain('breadcrumb-pemisah')
+    expect(li.map((x) => x.text())).toEqual(['Beranda', 'Laporan', 'Unit Kerja'])
+  })
+
+  it('ruas terakhir = teks biasa (bukan link) dengan aria-current="page" dan warna teks V5', async () => {
     const w = await mountCrumb([{ label: 'Home', to: '/' }, { label: 'Usulan Karpeg/Karis' }])
-    // Ruas terakhir = <span> (bukan link). Catatan: RouterLink sendiri menambah aria-current pada link rute aktif; yang diuji di sini
-    // hanya ruas terakhir komponen.
     const last = w.get('li:last-child span[aria-current="page"]')
 
     expect(last.element.tagName).toBe('SPAN')
     expect(last.text()).toBe('Usulan Karpeg/Karis')
-    expect(last.classes()).toContain('text-slate-600')
-    expect(last.classes()).not.toContain('text-brand-primary')
+    expect(last.classes()).toContain('text-v5-text')
+    expect(last.classes()).not.toContain('text-brand-link')
     expect(w.findAll('a')).toHaveLength(1)
+    expect(w.get('nav').attributes('aria-label')).toBe('Jejak halaman')
   })
 })

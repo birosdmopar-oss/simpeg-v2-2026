@@ -1,6 +1,9 @@
 <script setup lang="ts">
 /**
- * Shell aplikasi redesign: sidebar mengambang + topbar navy + breadcrumb + area konten.
+ * Shell aplikasi redesign: sidebar mengambang + topbar + breadcrumb + area konten.
+ * CR-196 (V5): latar ambient V5 (.ambient-v5), pembungkus navbar sticky tanpa pita gradien (lapisan kabur warna
+ * surface/page agar isi yang tergulir tidak terlihat di sela navbar), breadcrumb bawaan "Beranda / <judul rute>" bila
+ * halaman tidak mengirim `breadcrumbs`.
  * Satu-satunya shell setelah login: membungkus semua halaman (AppShell lama sudah dipensiunkan).
  *
  * - Menu diturunkan dari role sesi lewat `buildNav` (nav.config.ts); disembunyikan seluruhnya selama sesi wajib
@@ -9,7 +12,7 @@
  * - Aksesibilitas: tautan "Lewati ke konten", landmark <main id="main-content">.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { ROLE_LABELS } from '@/features/auth/types'
@@ -33,6 +36,18 @@ const COLLAPSE_KEY = 'simpeg.sidebar.collapsed'
 
 const auth = useAuthStore()
 const router = useRouter()
+const route = useRoute()
+
+/**
+ * CR-196 (K12): breadcrumb di semua halaman shell. Halaman yang mengirim `breadcrumbs` tetap memakai isinya; selain itu
+ * bawaan "Beranda / <meta.title rute>" (Beranda sendiri: satu ruas "Beranda").
+ */
+const jejak = computed<Crumb[]>(() => {
+  if (props.breadcrumbs?.length) return props.breadcrumbs
+  const judul = typeof route.meta.title === 'string' ? route.meta.title : ''
+  if (route.name === 'home') return [{ label: 'Beranda' }]
+  return judul ? [{ label: 'Beranda', to: { name: 'home' } }, { label: judul }] : []
+})
 
 function readCollapsed(): boolean {
   try {
@@ -70,7 +85,7 @@ onMounted(() => {
 })
 
 watch(
-  () => props.breadcrumbs?.length ?? 0,
+  () => jejak.value.length,
   () => void nextTick(measurePageTop),
 )
 
@@ -152,7 +167,7 @@ async function logout(): Promise<void> {
 </script>
 
 <template>
-  <div ref="rootEl" class="app-canvas min-h-screen" :style="{ '--page-top': pageTop }" data-testid="app-shell">
+  <div ref="rootEl" class="ambient-v5 min-h-screen" :style="{ '--page-top': pageTop }" data-testid="app-shell">
     <a
       href="#main-content"
       class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-brand-primary focus:shadow-panel"
@@ -181,18 +196,18 @@ async function logout(): Promise<void> {
 
       <div class="min-w-0 flex-1 p-4 lg:p-5">
         <!--
-          Top navbar sticky di semua halaman (AGENTS.md bagian 3, CR-060). Pembungkus menutup celah di atas navbar
-          dengan gradasi latar supaya konten yang digulir tidak terlihat di sela-sela navbar yang mengambang;
-          z-20 di bawah drawer/overlay mobile (z-30/40) dan dialog (z-50).
+          Top navbar sticky di semua halaman (AGENTS.md bagian 3, CR-060). CR-196: tanpa pita gradien — pembungkus memakai
+          lapisan kabur berwarna surface/page (.navbar-sela) yang memudar di tepi bawah, sehingga isi yang digulir tidak
+          terlihat di sela navbar pill; z-20 di bawah drawer/overlay mobile (z-30/40) dan dialog (z-50).
         -->
         <div
-          class="sticky top-0 z-20 -mx-4 -mt-4 bg-gradient-to-b from-slate-100 via-slate-100/90 to-transparent px-4 pb-3 pt-4 lg:-mx-5 lg:-mt-5 lg:px-5 lg:pt-5"
+          class="navbar-sela sticky top-0 z-20 -mx-4 -mt-4 px-4 pb-3 pt-4 lg:-mx-5 lg:-mt-5 lg:px-5 lg:pt-5"
           data-testid="app-topbar-sticky"
         >
           <AppTopbar :unread="unread" @open-menu="mobileOpen = true" @open-notifikasi="bukaNotifikasi" />
         </div>
 
-        <UiBreadcrumb v-if="breadcrumbs?.length" :items="breadcrumbs" class="mt-4 block" />
+        <UiBreadcrumb v-if="jejak.length" :items="jejak" class="mt-4 block" data-testid="shell-breadcrumb" />
 
         <!-- Izin & pendaftaran token push web (PRD Fase 6 F6-13, MAKE-066). -->
         <NotifikasiPushShell v-if="!auth.mustChangePassword" />
