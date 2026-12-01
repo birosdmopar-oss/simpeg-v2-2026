@@ -244,13 +244,19 @@ describe('HariLiburFormDialog', () => {
 })
 
 describe('HariLiburFormDialog — tata letak redesign (CR-028 / ISSUE-007)', () => {
-  it('form grid dua kolom di layar lebar; Keterangan dan baris tombol memakai dua kolom penuh', async () => {
+  it('CR-199 V5: UiFormDialog 640 satu kolom label kiri (inline); tanggal UiTextField date; Simpan di footer lewat atribut form', async () => {
     await mountDialog(null)
     const form = field<HTMLFormElement>('form[data-testid="hari-libur-form"]')
-    expect(form.classList).toContain('md:grid-cols-2')
-    // Tanggal Mulai & Selesai menjadi sel grid langsung (sebaris), bukan dibungkus grid terpisah.
-    expect(field('input[name="tgl_mulai"]').closest('form > *')?.parentElement).toBe(form)
-    expect(field('textarea[name="keterangan"]').closest('form > *')?.classList).toContain('md:col-span-2')
-    expect(field('button[type="submit"]').parentElement?.classList).toContain('md:col-span-2')
+    expect(form.classList).not.toContain('md:grid-cols-2')
+    expect(document.body.querySelector<HTMLElement>('[data-ui="form-dialog"]')?.className).toContain('max-w-[640px]')
+    expect(document.body.querySelector('[data-ui="form-dialog"] h2')?.textContent).toBe('Tambah Hari Libur')
+    for (const nama of ['tgl_mulai', 'tgl_akhir', 'nama_libur']) {
+      const kotak = field(`input[name="${nama}"]`)
+      expect(kotak.closest('form > *')?.parentElement, nama).toBe(form)
+      expect(kotak.closest('[data-layout="inline"]'), nama).not.toBeNull()
+    }
+    const simpan = field<HTMLButtonElement>('button[type="submit"]')
+    expect(form.contains(simpan)).toBe(false)
+    expect(simpan.getAttribute('form')).toBe(form.id)
   })
 })

@@ -11,11 +11,13 @@
  * supaya tinggi kartu tidak melompat dan halaman tidak bisa diganti di tengah muat. R1 P1: nonaktif selama memuat
  * memakai `aria-disabled` + klik diabaikan (BUKAN atribut `disabled`), sehingga fokus keyboard tetap di tombol yang baru
  * ditekan dan tidak jatuh ke body. Atribut `disabled` asli hanya untuk batas halaman (pertama/terakhir).
+ * CR-199 (catatan review CR-198): bila panah Sebelumnya/Berikutnya membawa ke halaman batas sehingga panah itu menjadi
+ * `disabled`, fokus dipindah ke tombol halaman aktif supaya tidak jatuh ke body.
  *
  * Reusable.
  */
 import { ChevronLeft, ChevronRight } from 'lucide-vue-next'
-import { computed } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 
 const props = withDefaults(
   defineProps<{
@@ -43,24 +45,41 @@ const pages = computed(() => {
   return Array.from({ length: size }, (_, i) => start + i)
 })
 
-function go(page: number): void {
+const navEl = ref<HTMLElement | null>(null)
+/** Panah yang baru ditekan akan menjadi disabled di halaman tujuan (batas) → pindahkan fokus saat halaman berganti. */
+let panahKeBatas = false
+
+function go(page: number, panah = false): void {
   if (props.disabled) return
-  if (page >= 1 && page <= lastPage.value && page !== props.page) emit('update:page', page)
+  if (page >= 1 && page <= lastPage.value && page !== props.page) {
+    panahKeBatas = panah && (page === 1 || page === lastPage.value)
+    emit('update:page', page)
+  }
 }
+
+watch(
+  () => props.page,
+  async () => {
+    if (!panahKeBatas) return
+    panahKeBatas = false
+    await nextTick()
+    navEl.value?.querySelector<HTMLElement>('[aria-current="page"]')?.focus()
+  },
+)
 </script>
 
 <template>
   <div class="flex flex-wrap items-center justify-between gap-3">
     <p class="text-[13px] leading-5 text-v5-text-secondary" data-ui="pagination-info">Menampilkan {{ from }} sampai {{ to }} dari {{ total }} data</p>
 
-    <nav class="flex items-center gap-1.5" aria-label="Paginasi" :aria-busy="disabled || undefined" data-ui="pagination-nav">
+    <nav ref="navEl" class="flex items-center gap-1.5" aria-label="Paginasi" :aria-busy="disabled || undefined" data-ui="pagination-nav">
       <button
         type="button"
         class="inline-flex h-9 w-9 items-center justify-center rounded-full border border-v5-border bg-white text-v5-text-secondary transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2"
         :disabled="page <= 1"
         :aria-disabled="disabled || undefined"
         aria-label="Halaman sebelumnya"
-        @click="go(page - 1)"
+        @click="go(page - 1, true)"
       >
         <ChevronLeft class="h-4 w-4" />
       </button>
@@ -90,7 +109,7 @@ function go(page: number): void {
         :disabled="page >= lastPage"
         :aria-disabled="disabled || undefined"
         aria-label="Halaman berikutnya"
-        @click="go(page + 1)"
+        @click="go(page + 1, true)"
       >
         <ChevronRight class="h-4 w-4" />
       </button>

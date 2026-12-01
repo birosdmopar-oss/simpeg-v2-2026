@@ -6,15 +6,14 @@
  * sedang berjalan) tampil sebagai pesan di atas form.
  */
 import { toTypedSchema } from '@vee-validate/zod'
-import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
 import { type TypedSchema, useForm } from 'vee-validate'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import FormField from '@/shared/components/FormField.vue'
-import { FORM_ACTIONS_CLASS, FORM_ALERT_CLASS, FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
+import { FORM_INLINE_ALERT_CLASS, FORM_INLINE_CLASS } from '@/shared/components/formLayout'
 import UiButton from '@/shared/ui/UiButton.vue'
+import UiFormDialog from '@/shared/ui/UiFormDialog.vue'
 
 import type { HariLiburFormValues, HariLiburPayload, HariLiburRow } from '../hariLibur.types'
 import { hariLiburSchema, jumlahHari } from '../schemas/hariLibur.schema'
@@ -27,6 +26,8 @@ const emit = defineEmits<{ 'update:open': [value: boolean]; saved: [row: HariLib
 const isEdit = computed(() => props.row !== null)
 const submitting = ref(false)
 const formError = ref('')
+/** CR-199: tombol Simpan di footer UiFormDialog (di luar <form>) mengirim lewat atribut `form`. */
+const formId = `hari-libur-form-${useId()}`
 const jenisOptions = ref<MasterOption[]>([])
 const jenisLoading = ref(false)
 
@@ -138,30 +139,20 @@ const onSubmit = handleSubmit(async (form) => {
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="emit('update:open', $event)">
-    <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
-        class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
-      >
-        <div class="mb-4 flex items-start justify-between">
-          <div>
-            <DialogTitle class="text-h5 font-semibold text-slate-900">{{ isEdit ? 'Ubah Hari Libur' : 'Tambah Hari Libur' }}</DialogTitle>
-            <DialogDescription class="text-sm text-slate-500">
-              Rentang tanggal tidak boleh bentrok dengan hari libur lain, termasuk yang tidak aktif atau dihapus.
-            </DialogDescription>
-          </div>
-          <DialogClose class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Tutup">
-            <X class="h-5 w-5" />
-          </DialogClose>
-        </div>
-
-        <form :class="FORM_GRID_CLASS" novalidate data-testid="hari-libur-form" @submit="onSubmit">
-          <p v-if="formError" :class="FORM_ALERT_CLASS" role="alert">{{ formError }}</p>
+  <UiFormDialog
+    :open="open"
+    :title="isEdit ? 'Ubah Hari Libur' : 'Tambah Hari Libur'"
+    description="Rentang tanggal tidak boleh bentrok dengan hari libur lain, termasuk yang tidak aktif atau dihapus."
+    testid="hari-libur-form-dialog"
+    @update:open="emit('update:open', $event)"
+  >
+        <form :id="formId" :class="FORM_INLINE_CLASS" novalidate data-testid="hari-libur-form" @submit="onSubmit">
+          <p v-if="formError" :class="FORM_INLINE_ALERT_CLASS" role="alert">{{ formError }}</p>
 
           <FormField
             :model-value="values.tgl_mulai"
             name="tgl_mulai"
+            layout="inline"
             label="Tanggal Mulai"
             type="date"
             required
@@ -171,6 +162,7 @@ const onSubmit = handleSubmit(async (form) => {
           <FormField
             :model-value="values.tgl_akhir"
             name="tgl_akhir"
+            layout="inline"
             label="Tanggal Selesai"
             type="date"
             required
@@ -182,6 +174,7 @@ const onSubmit = handleSubmit(async (form) => {
           <FormField
             :model-value="values.id_jenis_libur"
             name="id_jenis_libur"
+            layout="inline"
             label="Jenis Libur"
             type="select"
             required
@@ -195,6 +188,7 @@ const onSubmit = handleSubmit(async (form) => {
           <FormField
             :model-value="values.nama_libur"
             name="nama_libur"
+            layout="inline"
             label="Nama Libur"
             required
             hint="Maksimal 100 karakter; nama boleh sama dengan tahun lain."
@@ -207,7 +201,7 @@ const onSubmit = handleSubmit(async (form) => {
             name="keterangan"
             label="Keterangan"
             type="textarea"
-            :class="FORM_WIDE_CLASS"
+            layout="inline"
             :error="fieldError('keterangan')"
             @update:model-value="updateField('keterangan', $event)"
           />
@@ -216,6 +210,7 @@ const onSubmit = handleSubmit(async (form) => {
             v-if="!isEdit"
             :model-value="values.status"
             name="status"
+            layout="inline"
             label="Status"
             type="select"
             required
@@ -228,16 +223,13 @@ const onSubmit = handleSubmit(async (form) => {
             @update:model-value="updateField('status', $event)"
           />
 
-          <div :class="FORM_ACTIONS_CLASS">
-            <DialogClose as-child>
-              <UiButton variant="secondary" appearance="soft">Batal</UiButton>
-            </DialogClose>
-            <UiButton type="submit" :disabled="isSubmitting">
-              {{ submitting ? 'Menyimpan...' : 'Simpan' }}
-            </UiButton>
-          </div>
         </form>
-      </DialogContent>
-    </DialogPortal>
-  </DialogRoot>
+
+    <template #footer>
+      <UiButton variant="secondary" data-testid="hari-libur-form-cancel" @click="emit('update:open', false)">Batal</UiButton>
+      <UiButton type="submit" :form="formId" :loading="submitting" :disabled="isSubmitting" data-testid="hari-libur-form-submit">
+        {{ submitting ? 'Menyimpan...' : 'Simpan' }}
+      </UiButton>
+    </template>
+  </UiFormDialog>
 </template>
