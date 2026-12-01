@@ -88,6 +88,150 @@ class Presensi extends BaseConfig
      */
     public const MAKS_BYTE_ISI_IMPOR = 32 * 1024 * 1024;
 
+    // --- Anggaran beban hitung rumus impor Slip Gaji (CR-181) ---
+    // Sel rumus GPP/TK tetap dihitung ulang (legacy, AC-D10.9); yang dibatasi adalah perkiraan kerjanya, ditaksir dari teks
+    // rumus sebelum dihitung (`App\Libraries\Presensi\Slip\PenaksirBebanRumus`). Satu satuan beban ±5 mikrodetik hitung di
+    // mesin ukur saat tenang (±2× saat sibuk). Tabel ukur dan alasan angka: README `Libraries/Presensi` BB-12.
+
+    /**
+     * Beban tetap satu sel rumus. Beban dasar sel = nilai ini + rujukan sel × `BEBAN_RUJUKAN…` + operator ×
+     * `BEBAN_OPERATOR…` + kurung buka × `BEBAN_FUNGSI…` + pemisah argumen × `BEBAN_ARGUMEN…` + panjang² / pembagi di
+     * bawah, semuanya dihitung dari karakter teks rumus (`=C2` terukur ±56 mikrodetik, `=C2-D2` ±87,
+     * `=ROUND(IF(C2>0,C2*0.05+D2*0.1-E2,0),0)` ±330, PPh progresif 154 karakter ±600; tabel README BB-12).
+     */
+    public const BEBAN_DASAR_RUMUS_IMPOR = 8;
+
+    /** Beban tiap rujukan sel di teks rumus (huruf diikuti angka; mengambil nilai sel ±30 mikrodetik). */
+    public const BEBAN_RUJUKAN_RUMUS_IMPOR = 6;
+
+    /** Beban tiap karakter operator (`+ - * / ^ & < > = %` dan spasi) di teks rumus. */
+    public const BEBAN_OPERATOR_RUMUS_IMPOR = 2;
+
+    /** Beban tiap kurung buka (pemanggilan fungsi) di teks rumus. */
+    public const BEBAN_FUNGSI_RUMUS_IMPOR = 7;
+
+    /** Beban tiap pemisah argumen (`,` dan `;`) di teks rumus. */
+    public const BEBAN_ARGUMEN_RUMUS_IMPOR = 4;
+
+    /**
+     * Bagian kuadratik beban dasar = panjang² / nilai ini: biaya urai kalkulator tumbuh kuadratik menurut panjang teks
+     * (1.750 karakter ±16 ms, 8.050 karakter ±76 ms), dan penaksir mengurai rumus berentang sekali lagi.
+     */
+    public const PEMBAGI_KUADRAT_PANJANG_RUMUS_IMPOR = 3_000;
+
+    /** Panjang teks rumus terbesar = batas Excel; lebih panjang hanya bisa berasal dari berkas buatan → ditolak. */
+    public const MAKS_PANJANG_RUMUS_IMPOR = 8_192;
+
+    /** Beban tetap tiap rentang yang dijabarkan (operator `:` terukur ±100 mikrodetik walau rentangnya kecil). */
+    public const BEBAN_TETAP_RENTANG_RUMUS_IMPOR = 20;
+
+    /**
+     * Beban tambahan tiap SEL RUMUS di dalam rentang yang dijabarkan (CR-181 R8): kalkulator mengambil hasilnya lewat
+     * `getCalculatedValue` (±16–24 µs per elemen, elemen konstanta ±4–5 µs), jadi elemen sel rumus ditagih 1 + 4 satuan.
+     */
+    public const BEBAN_SEL_RUMUS_RENTANG_RUMUS_IMPOR = 4;
+
+    /**
+     * Beban satu rentang = beban tetap + baris × kolom + baris² × (kolom + 1) / (2 × nilai ini). Kalkulator menjabarkan
+     * rentang menjadi daftar sel dan biayanya tumbuh kuadratik menurut jumlah baris (`SUM` satu kolom: 2.500 baris
+     * 21 ms, 5.000 baris 55 ms, 10.000 baris 146 ms; 24 kolom × 10.000 baris 2,1 detik).
+     */
+    public const PEMBAGI_KUADRAT_BARIS_RUMUS_IMPOR = 6_000;
+
+    /**
+     * Pembagi suku kuadratik larik argumen `SUBTOTAL` (satu kolom: 2.500 baris 36 ms, 5.000 baris 128 ms, 10.000 baris
+     * 350 ms) dan `LOOKUP` (review R3: dua vektor 2.500–10.000 baris per satuan setara `VLOOKUP`).
+     */
+    public const PEMBAGI_KUADRAT_BARIS_SEDANG_RUMUS_IMPOR = 2_000;
+
+    /**
+     * Pembagi suku kuadratik larik argumen fungsi selain yang terukur lebih murah: `MAX`, `MATCH`, `COUNTIF`,
+     * `SUMPRODUCT` dan kebanyakan fungsi lain meratakan lariknya dengan biaya kuadratik ±7× `SUM` (`MAX` satu kolom:
+     * 2.500 baris 42 ms, 5.000 baris 169 ms, 10.000 baris 653 ms; 24 kolom × 10.000 baris 5,9 detik).
+     */
+    public const PEMBAGI_KUADRAT_BARIS_UMUM_RUMUS_IMPOR = 900;
+
+    /** Sel sheet rujukan per satuan beban untuk memangkas rentang kolom/baris penuh (`J:J`): kalkulator memindai indeks sel sheet itu. */
+    public const SEL_PER_BEBAN_PINDAI_RUMUS_IMPOR = 200;
+
+    /** Byte teks hasil `REPT` per satuan beban (tiap hasil disimpan ±3 salinan sampai impor selesai). */
+    public const BYTE_PER_BEBAN_TEKS_RUMUS_IMPOR = 4;
+
+    /**
+     * Panjang teks terkecil yang dianggap untuk operand yang bukan literal teks (rujukan sel, hasil fungsi). Yang dipakai
+     * penaksir = nilai ini atau teks terpanjang di workbook (sel bernilai teks dan literal teks di rumus), mana yang
+     * lebih besar.
+     */
+    public const BYTE_TEKS_ANGGAPAN_RUMUS_IMPOR = 32;
+
+    /**
+     * Byte teks terpanjang workbook per satuan beban, ditagihkan untuk TIAP kurung buka, operator, dan elemen larik:
+     * fungsi teks, pembandingan, dan pencarian menyalin atau mengubah huruf seluruh teks operandnya (teks 32.767 huruf:
+     * `PROPER` ±1,1 ms, `=` ±0,8 ms, `UPPER` ±0,55 ms, `MATCH` ±1 ms per sel yang dibandingkan). Workbook tanpa teks
+     * 128 byte atau lebih tidak terkena.
+     */
+    public const BYTE_PER_BEBAN_TEKS_SEL_RUMUS_IMPOR = 128;
+
+    /**
+     * Batas atas byte hasil teks satu panggilan: `SUBSTITUTE` (teks sumber + kemunculan × teks pengganti), `REPT` (ulang ×
+     * teks), operator `&`, `CONCATENATE`, `CONCAT`, `REPLACE`, dan `TEXTJOIN` (jumlah byte teks + pemisah). Kalkulator
+     * menyusun hasil fungsi-fungsi ini dulu, baru memeriksa batas 32.767 huruf, jadi hasil sementara puluhan MB
+     * menghabiskan memori. Lebih besar dari ini → ditolak. Byte teks dari literal, isi sel bukan rumus, taksiran hasil sel
+     * rumus (CR-181 R5), atau teks terpanjang workbook.
+     */
+    public const MAKS_BYTE_HASIL_TEKS_RUMUS_IMPOR = 4 * 1024 * 1024;
+
+    /**
+     * CR-181 R4 (B2): `TEXT` menafsirkan kode formatnya dengan biaya kuadratik menurut panjang format (format 32.000 `?`
+     * ±0,43 detik per panggilan). Tiap panggilan ditagih panjang format² / nilai ini.
+     */
+    public const PEMBAGI_KUADRAT_FORMAT_TEKS_RUMUS_IMPOR = 12_000;
+
+    /** Panjang kode format `TEXT` terbesar = batas Excel (255 karakter); format yang pasti lebih panjang → ditolak. */
+    public const MAKS_PANJANG_FORMAT_TEKS_RUMUS_IMPOR = 255;
+
+    /**
+     * CR-181 R4 (B3): `SEARCH`/`FIND` (`mb_stripos`/`mb_strpos`) pada kasus terburuk ±byte teks cari × byte teks sumber
+     * (15.000 × 30.000 byte ±0,1 detik per panggilan). Tiap panggilan ditagih hasil kali itu / nilai ini.
+     */
+    public const PEMBAGI_CARI_TEKS_RUMUS_IMPOR = 15_000;
+
+    /** Beban tetap tiap sel yang dicocokkan dengan kriteria berwildcard `*` (±15 mikrodetik di atas kriteria biasa). */
+    public const BEBAN_TETAP_WILDCARD_RUMUS_IMPOR = 4;
+
+    /**
+     * Langkah penelusuran balik pencocokan wildcard per satuan beban. Kriteria ber-`*` dijadikan pola `.*` berantai;
+     * langkahnya ±panjang teks pangkat jumlah `*` / faktorial jumlah `*` (teks 30 huruf: 4 bintang ±45 mikrodetik per
+     * sel, 5 bintang ±160, 7 ke atas ±2,7 ms saat mesin PCRE berhenti di `pcre.backtrack_limit` bawaan 1.000.000).
+     */
+    public const LANGKAH_PER_BEBAN_WILDCARD_RUMUS_IMPOR = 2_000;
+
+    /** Beban terbesar pencocokan wildcard per sel (mesin PCRE berhenti di batas penelusuran balik, ±2,7 ms). */
+    public const MAKS_BEBAN_WILDCARD_RUMUS_IMPOR = 600;
+
+    /**
+     * Byte teks per satuan beban untuk hasil operator `&` (teks sementara, dikalikan jumlah elemen bila operandnya
+     * larik): batas per sel × nilai ini = ±128 MB teks.
+     */
+    public const BYTE_PER_BEBAN_TEKS_LARIK_RUMUS_IMPOR = 256;
+
+    /**
+     * Batas beban SATU sel rumus: membatasi memori satu larik (±0,1 KB per elemen hasil operator, ±0,55 KB per baris
+     * rentang) dan waktu satu sel (±3–4 detik). Cukup untuk `INDEX(GPP!A2:Z10001,MATCH(…,GPP!A2:A10001,0),26)` (±606
+     * ribu) dan `VLOOKUP` ke GPP 10.000 baris × 40 kolom (±742 ribu); `MAX` atau `MATCH` bernilai cari larik atas seluruh
+     * GPP (1,4–2,1 juta) tetap ditolak.
+     */
+    public const MAKS_BEBAN_PER_RUMUS_IMPOR = 800_000;
+
+    /**
+     * Batas jumlah beban semua sel rumus GPP + TK. Diukur saat mesin tenang (1 satuan ±3,2–5,3 mikrodetik untuk templat
+     * lazim, terburuk ±6): 6 juta ≈ 36 detik hitung + taksir ±3 detik, di bawah batas waktu request impor 60 detik (tabel
+     * ukur BB-12); kelas yang lebih mahal per satuan bisa lebih lama (39 sel `TEXTJOIN` atas 9.000 baris ±43 detik CPU).
+     * Elemen rentang yang berupa sel rumus terukur ±16–24 µs, jadi ditagih tambahan
+     * {@see self::BEBAN_SEL_RUMUS_RENTANG_RUMUS_IMPOR} (CR-181 R8). Juga batas pra-lintasan sel rumus penaksir (R8 P1).
+     */
+    public const MAKS_BEBAN_RUMUS_IMPOR = 6_000_000;
+
     /** Masa berlaku pratinjau impor dalam detik (Q5A-05 default 30 menit). */
     public int $ttlPratinjauDetik = 1800;
 
