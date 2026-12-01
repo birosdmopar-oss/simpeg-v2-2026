@@ -448,10 +448,66 @@ describe('UserManagementView — konfirmasi memproses (CR-197)', () => {
     expect(dialogText()).toContain('Nonaktifkan akun budi?')
     const tombol = [...document.body.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')]
     expect(tombol.map((b) => b.textContent?.trim())).toEqual(['Batal', 'Memproses...'])
-    expect(tombol.every((b) => b.disabled)).toBe(true)
+    // R1 P1: Batal disabled; tombol konfirmasi aria-disabled sehingga fokus tetap di dalam alertdialog.
+    expect(tombol[0]!.disabled).toBe(true)
+    expect(tombol[1]!.getAttribute('aria-disabled')).toBe('true')
+    tombol[1]!.focus()
+    await flushPromises()
+    expect(document.body.querySelector('[role="alertdialog"]')!.contains(document.activeElement)).toBe(true)
     selesai({ ...active, status: '0' })
     await flushPromises()
+    await new Promise((r) => setTimeout(r, 0))
     expect(dialogText()).toBeNull()
     expect(toasts()).toEqual([['success', 'Akun budi dinonaktifkan; tidak bisa lagi dipakai login.']])
+    // Setelah ditutup, fokus kembali ke ⋮ baris yang sama.
+    expect(document.activeElement?.getAttribute('data-testid')).toBe(`user-actions-${active.id_pengguna}`)
+  })
+
+  it('baris hilang setelah hapus → fokus ke judul halaman (bukan body)', async () => {
+    const wrapper = await mountView()
+    vi.mocked(usersService.remove).mockResolvedValue()
+    vi.mocked(usersService.list).mockResolvedValue({ items: [self, inactive], total: 2, page: 1, per_page: 10 })
+    await selectRowAction(wrapper, `user-actions-${active.id_pengguna}`, 'delete')
+    dialogButton('Hapus').click()
+    await flushPromises()
+    await new Promise((r) => setTimeout(r, 0))
+    expect(dialogText()).toBeNull()
+    expect(document.activeElement).toBe(wrapper.get('h1').element)
+  })
+})
+
+describe('UserManagementView — Reset Filter (CR-197 R1 P2)', () => {
+  it('cari + Role aktif: Reset Filter memuat TEPAT sekali dan state "belum ada data" tidak pernah tampil', async () => {
+    vi.useFakeTimers()
+    try {
+      const wrapper = await mountView()
+      vi.mocked(usersService.list).mockResolvedValue({ items: [], total: 0, page: 1, per_page: 10 })
+      wrapper.findAllComponents(UiSelect).find((s) => s.props('label') === 'Role')!.vm.$emit('update:modelValue', Role.PEGAWAI)
+      await wrapper.get('input[data-testid="user-search"]').setValue('zzz')
+      await vi.advanceTimersByTimeAsync(300)
+      await flushPromises()
+      expect(wrapper.get('[data-testid="users-empty"] [data-ui="state-message"]').attributes('data-state')).toBe('no-result')
+
+      let selesai: (v: { items: User[]; total: number; page: number; per_page: number }) => void = () => {}
+      vi.mocked(usersService.list).mockReturnValue(new Promise((r) => (selesai = r)))
+      const sebelum = vi.mocked(usersService.list).mock.calls.length
+      await wrapper.get('[data-testid="users-reset-filter"]').trigger('click')
+      // Langsung sesudah klik: skeleton, bukan "belum ada data".
+      expect(wrapper.find('[data-state="no-data"]').exists()).toBe(false)
+      expect(wrapper.find('[data-testid="users-loading"]').exists()).toBe(true)
+      await vi.advanceTimersByTimeAsync(400)
+      await flushPromises()
+      expect(wrapper.find('[data-state="no-data"]').exists()).toBe(false)
+      expect(usersService.list).toHaveBeenCalledTimes(sebelum + 1)
+      expect(vi.mocked(usersService.list).mock.lastCall?.[0]).toMatchObject({ search: '', user_level: '', status: '', page: 1 })
+
+      selesai({ items: [self, active, inactive], total: 3, page: 1, per_page: 10 })
+      await flushPromises()
+      await vi.advanceTimersByTimeAsync(400)
+      expect(usersService.list).toHaveBeenCalledTimes(sebelum + 1)
+      expect(wrapper.findAll('tbody tr')).toHaveLength(3)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

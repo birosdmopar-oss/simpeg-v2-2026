@@ -290,12 +290,21 @@ describe('ConfirmDialog tone (aditif)', () => {
     expect(w.emitted('confirm')).toHaveLength(1)
     expect(w.emitted('update:open')).toBeUndefined()
 
+    aksi.focus()
     await w.setProps({ loading: true })
     document.querySelector('[role="alertdialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await flushPromises()
     expect(w.emitted('update:open')).toBeUndefined()
     expect(document.querySelector('[role="alertdialog"]')).not.toBeNull()
     expect(aksi.textContent?.trim()).toBe('Memproses...')
+    // R1 P1: aria-disabled (bukan disabled) → fokus tetap di tombol di dalam dialog; klik selama memproses diabaikan.
+    expect(aksi.disabled).toBe(false)
+    expect(aksi.getAttribute('aria-disabled')).toBe('true')
+    expect(document.activeElement).toBe(aksi)
+    expect(document.querySelector('[role="alertdialog"]')!.contains(document.activeElement)).toBe(true)
+    aksi.click()
+    await flushPromises()
+    expect(w.emitted('confirm')).toHaveLength(1)
 
     await w.setProps({ loading: false })
     document.querySelector('[role="alertdialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))

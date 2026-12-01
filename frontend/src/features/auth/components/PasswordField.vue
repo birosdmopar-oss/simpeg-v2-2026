@@ -2,7 +2,7 @@
 /**
  * Input password + tombol tampilkan/sembunyikan (pola LoginView), membungkus FormField. Dipakai halaman ganti dan
  * reset password. `autocomplete` wajib diisi supaya password manager membedakan password lama dan baru.
- * CR-190: `appearance="v5"` (aditif) hanya untuk halaman auth V5; halaman Ganti Password memakai tampilan bawaan.
+ * CR-190: `appearance="v5"` (aditif) untuk halaman auth V5; sejak CR-197 halaman Ganti Password juga memakai `v5`.
  */
 import { Eye, EyeOff } from 'lucide-vue-next'
 import { ref } from 'vue'

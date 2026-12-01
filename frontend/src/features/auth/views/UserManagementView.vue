@@ -15,7 +15,7 @@
  * - "Nonaktif" → "Tidak Aktif" pada badge dan filter (K11, AGENTS §1.5); aksi menu tetap "Nonaktifkan".
  */
 import { ArrowDown, ArrowUp, ArrowUpDown, Pencil, Plus, Trash2, UserCheck, UserX } from 'lucide-vue-next'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
@@ -121,7 +121,10 @@ async function load(): Promise<void> {
 }
 
 let searchTimer: ReturnType<typeof setTimeout> | undefined
+/** R1 P2: watcher cari/filter ditahan selama resetFilter (yang memuat sendiri tepat sekali). */
+let tahanWatcher = false
 watch(search, () => {
+  if (tahanWatcher) return
   clearTimeout(searchTimer)
   searchTimer = setTimeout(() => {
     page.value = 1
@@ -129,15 +132,27 @@ watch(search, () => {
   }, 300)
 })
 watch([roleFilter, statusFilter], () => {
+  if (tahanWatcher) return
   page.value = 1
   void load()
 })
 
-/** K8 "Reset Filter": kosongkan cari + filter; watcher di atas yang memuat ulang. */
+/**
+ * K8 "Reset Filter": kosongkan cari + filter lalu muat ulang TEPAT SEKALI (R1 P2). Timer debounce dibatalkan, watcher
+ * ditahan sampai flush berikutnya, dan load() dipanggil sinkron sehingga `loading` sudah benar sebelum render: state
+ * "belum ada data" tidak sempat tampil di antara reset dan hasil muat.
+ */
 function resetFilter(): void {
+  clearTimeout(searchTimer)
+  tahanWatcher = true
   search.value = ''
   roleFilter.value = ''
   statusFilter.value = ''
+  page.value = 1
+  void load()
+  void nextTick(() => {
+    tahanWatcher = false
+  })
 }
 
 function toggleSort(key: SortKey): void {
@@ -201,6 +216,18 @@ function onUserAction(user: User, key: string): void {
   else if (key === 'delete') askDelete(user)
 }
 
+const judul = ref<HTMLElement | null>(null)
+
+/**
+ * R1 P1: setelah dialog konfirmasi (keep-open) ditutup dan daftar dimuat ulang, fokus kembali ke tombol ⋮ baris itu;
+ * bila barisnya tidak ada lagi (dihapus / berpindah halaman) fokus ke judul halaman.
+ */
+async function kembalikanFokus(id: number): Promise<void> {
+  await nextTick()
+  const pemicu = document.querySelector<HTMLElement>(`[data-testid="user-actions-${id}"]`)
+  ;(pemicu ?? judul.value)?.focus()
+}
+
 async function onConfirm(): Promise<void> {
   const target = confirm.value.user
   if (!target) return
@@ -222,6 +249,7 @@ async function onConfirm(): Promise<void> {
   } finally {
     confirm.value.loading = false
   }
+  await kembalikanFokus(target.id_pengguna)
 }
 
 const confirmText = computed(() => {
@@ -252,7 +280,7 @@ const TH = 'whitespace-nowrap px-4 py-3 text-[12px] font-semibold uppercase lead
   <section class="page-fill flex flex-col" data-testid="users-page">
     <UiCard glass fill flush>
       <template #header>
-        <h1 class="text-[22px] font-semibold leading-[30px] tracking-[-0.3px] text-v5-text">Manajemen Akun</h1>
+        <h1 ref="judul" tabindex="-1" class="rounded-v5-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary text-[22px] font-semibold leading-[30px] tracking-[-0.3px] text-v5-text">Manajemen Akun</h1>
         <p class="mt-0.5 text-[13px] leading-5 text-v5-text-secondary" data-testid="users-subtitle">
           {{ auth.role === Role.ADMIN_SATKER ? `Akun di satker ${auth.user?.id_satker ?? ''}` : 'Seluruh akun pengguna' }}
         </p>
@@ -262,7 +290,7 @@ const TH = 'whitespace-nowrap px-4 py-3 text-[12px] font-semibold uppercase lead
       </template>
 
       <!-- Filter berlabel (label terlihat; opsi tetap main). -->
-      <div class="grid grid-cols-1 gap-3 px-5 pb-4 sm:grid-cols-2 lg:grid-cols-3" data-testid="users-filters">
+      <div class="grid grid-cols-1 gap-3 px-5 pb-4 sm:grid-cols-2 lg:w-2/3" data-testid="users-filters">
         <UiSelect
           :model-value="roleFilter"
           :options="roleFilterOptions"

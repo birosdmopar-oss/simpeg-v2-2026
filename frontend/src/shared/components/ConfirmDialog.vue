@@ -12,6 +12,8 @@
  * (`@click.prevent` tidak menahannya), sehingga state Memproses tidak pernah terlihat. Dengan `keepOpen` tombol
  * konfirmasi menjadi tombol biasa: dialog tetap terbuka (Batal/Esc nonaktif selama `loading`) sampai pemanggil menutupnya
  * lewat `update:open`. Pemanggil yang memakai `keepOpen` WAJIB menutup dialog sendiri pada sukses maupun gagal.
+ * Selama `loading` tombol konfirmasi memakai `aria-disabled` (bukan `disabled`) supaya fokus keyboard tidak lepas ke
+ * body (R1 P1); pemanggil mengembalikan fokus ke pemicu setelah dialog ditutup.
  * Tanpa prop ini perilaku lama tidak berubah.
  */
 import { CircleAlert, CircleHelp, TriangleAlert, Trash2 } from 'lucide-vue-next'
@@ -47,6 +49,12 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{ 'update:open': [value: boolean]; confirm: [] }>()
+
+/** `keepOpen`: klik/Enter diabaikan selama memproses (tombol ber-aria-disabled, tetap bisa difokus). */
+function onKonfirmasi(): void {
+  if (props.loading) return
+  emit('confirm')
+}
 
 /** Selama memproses dengan `keepOpen`, Esc / klik luar tidak menutup dialog (aksi masih berjalan). */
 function onOpenChange(value: boolean): void {
@@ -121,14 +129,15 @@ const TOMBOL =
             <UiSpinner v-if="loading" size="sm" tone="current" decorative />
             {{ loading ? 'Memproses...' : confirmLabel }}
           </AlertDialogAction>
+          <!-- R1 P1: aria-disabled (bukan disabled) selama memproses supaya fokus tetap di tombol ini, di dalam dialog. -->
           <button
             v-else
             type="button"
-            :class="[TOMBOL, gaya.tombol]"
-            :disabled="loading"
+            :class="[TOMBOL, gaya.tombol, loading ? 'cursor-not-allowed opacity-60' : '']"
+            :aria-disabled="loading || undefined"
             :aria-busy="loading || undefined"
             data-ui="confirm-action"
-            @click="emit('confirm')"
+            @click="onKonfirmasi"
           >
             <UiSpinner v-if="loading" size="sm" tone="current" decorative />
             {{ loading ? 'Memproses...' : confirmLabel }}
