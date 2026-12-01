@@ -18,6 +18,7 @@ import UiButton from '@/shared/ui/UiButton.vue'
 
 import { masterKontenService } from '../services/kelolaTeks.service'
 import type { JenisMasterKonten, MasterKontenRow } from '../types'
+import { UiTableSkeleton } from '@/shared/ui'
 
 const props = defineProps<{ jenis: JenisMasterKonten }>()
 
@@ -169,7 +170,7 @@ onMounted(() => void load())
         </thead>
         <tbody class="divide-y divide-slate-100">
           <tr v-if="loading">
-            <td colspan="4" class="px-4 py-8 text-center text-slate-500">Memuat...</td>
+            <td colspan="4" class="p-0"><UiTableSkeleton :rows="6" :cols="4" /></td>
           </tr>
           <tr v-else-if="items.length === 0">
             <td colspan="4" class="px-4 py-8 text-center text-slate-500">Belum ada data.</td>

@@ -8,7 +8,7 @@ import { ArrowLeft, Download, Paperclip } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
-import { UiSearchInput } from '@/shared/ui'
+import { UiSearchInput, UiTableSkeleton } from '@/shared/ui'
 import UiButton from '@/shared/ui/UiButton.vue'
 
 import { FORM_DIGITAL_ROUTE } from '../routes'
@@ -122,7 +122,7 @@ onMounted(() => void load())
         </thead>
         <tbody class="divide-y divide-slate-100">
           <tr v-if="loading">
-            <td :colspan="kolom.length + 5" class="px-4 py-8 text-center text-slate-500">Memuat...</td>
+            <td :colspan="kolom.length + 5" class="p-0"><UiTableSkeleton :rows="6" :cols="kolom.length + 5" /></td>
           </tr>
           <tr v-else-if="items.length === 0">
             <td :colspan="kolom.length + 5" class="px-4 py-8 text-center text-slate-500">Belum ada jawaban.</td>

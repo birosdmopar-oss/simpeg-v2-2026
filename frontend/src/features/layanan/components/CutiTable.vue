@@ -14,6 +14,7 @@ import { aksiBarisCuti, labelAksiCuti } from '../rowActionsCuti'
 import type { CutiItem } from '../types'
 
 import StatusLayananBadge from './StatusLayananBadge.vue'
+import { UiTableSkeleton } from '@/shared/ui'
 
 const props = withDefaults(
   defineProps<{ items: CutiItem[]; memuat?: boolean; tampilkanPegawai?: boolean; busyId?: number | null; kosong?: string }>(),
@@ -46,7 +47,7 @@ const periode = (r: CutiItem): string => (r.tgl_mulai === r.tgl_akhir ? tgl(r.tg
       </thead>
       <tbody class="divide-y divide-slate-200">
         <tr v-if="memuat && items.length === 0">
-          <td :colspan="kolom" class="px-4 py-8 text-center text-body2 text-slate-500">Memuat…</td>
+          <td :colspan="kolom" class="p-0"><UiTableSkeleton :rows="6" :cols="kolom" /></td>
         </tr>
         <tr v-else-if="items.length === 0">
           <td :colspan="kolom" class="px-4 py-10 text-center text-body2 text-slate-500" data-testid="cuti-empty">{{ kosong }}</td>

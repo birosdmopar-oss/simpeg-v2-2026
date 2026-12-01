@@ -11,7 +11,7 @@ import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { ApprovalAksi } from '@/shared/components/approvalActions'
 import type { RowAction } from '@/shared/components/rowActions'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiCard, UiNotice, UiPagination, UiSearchInput } from '@/shared/ui'
+import { UiCard, UiNotice, UiPagination, UiSearchInput, UiTableSkeleton } from '@/shared/ui'
 import { formatApiDateTime } from '@/shared/utils/dateTime'
 
 import PengajuanBiodataDialog from '../components/PengajuanBiodataDialog.vue'
@@ -111,7 +111,7 @@ const namaDipilih = computed(() => (dipilih.value ? fullName(dipilih.value) : ''
           </thead>
           <tbody class="divide-y divide-slate-200">
             <tr v-if="memuat && rows.length === 0">
-              <td colspan="5" class="px-4 py-8 text-center text-body2 text-slate-500">Memuat…</td>
+              <td colspan="5" class="p-0"><UiTableSkeleton :rows="6" :cols="5" /></td>
             </tr>
             <tr v-else-if="rows.length === 0">
               <td colspan="5" class="px-4 py-10 text-center text-body2 text-slate-500" data-testid="antrean-biodata-empty">Tidak ada pengajuan yang menunggu.</td>

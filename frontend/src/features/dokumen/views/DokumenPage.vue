@@ -12,7 +12,7 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiButton, UiCard, UiCheckbox, UiIconButton, UiNotice, UiPagination, UiSearchInput, UiSelect, UiTextField } from '@/shared/ui'
+import { UiButton, UiCard, UiCheckbox, UiIconButton, UiNotice, UiPagination, UiSearchInput, UiSelect, UiTextField, UiTableSkeleton } from '@/shared/ui'
 import type { SelectOption } from '@/shared/ui'
 
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
@@ -318,7 +318,7 @@ async function onAksi(key: string, row: DokumenItem): Promise<void> {
                   </td>
                 </tr>
                 <tr v-if="!data && memuat">
-                  <td :colspan="kolom.length + (isBaperjakat ? 3 : 2)" class="px-5 py-10 text-center text-slate-500">Memuat…</td>
+                  <td :colspan="kolom.length + (isBaperjakat ? 3 : 2)" class="p-0"><UiTableSkeleton :rows="6" :cols="kolom.length + (isBaperjakat ? 3 : 2)" /></td>
                 </tr>
               </tbody>
             </table>

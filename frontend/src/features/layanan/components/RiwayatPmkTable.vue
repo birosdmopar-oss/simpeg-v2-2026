@@ -11,6 +11,7 @@ import type { RowAction } from '@/shared/components/rowActions'
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
 
 import type { RiwayatPmkItem } from '../types'
+import { UiTableSkeleton } from '@/shared/ui'
 
 const props = withDefaults(defineProps<{ items: RiwayatPmkItem[]; memuat?: boolean; tampilkanNip?: boolean; bisaUbah?: boolean }>(), {
   memuat: false,
@@ -50,7 +51,7 @@ const periode = (r: RiwayatPmkItem): string => (r.tgl_awal && r.tgl_akhir ? `${t
       </thead>
       <tbody class="divide-y divide-slate-200">
         <tr v-if="memuat && items.length === 0">
-          <td colspan="8" class="px-4 py-8 text-center text-body2 text-slate-500">Memuat…</td>
+          <td colspan="8" class="p-0"><UiTableSkeleton :rows="6" :cols="8" /></td>
         </tr>
         <tr v-else-if="items.length === 0">
           <td colspan="8" class="px-4 py-10 text-center text-body2 text-slate-500" data-testid="riwayat-pmk-empty">Belum ada riwayat PMK.</td>

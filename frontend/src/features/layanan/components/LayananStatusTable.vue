@@ -9,7 +9,7 @@ import { formatTanggalIndonesia as tgl } from '@/shared/utils/dateTime'
 import { ref } from 'vue'
 
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
-import { UiAvatar, UiIconButton, UiStepper } from '@/shared/ui'
+import { UiAvatar, UiIconButton, UiStepper, UiTableSkeleton } from '@/shared/ui'
 
 import { nadaStepper, tahapKeSteps } from '../tahapStepper'
 import type { LayananStatusItem } from '../types'
@@ -43,7 +43,7 @@ const kunci = (row: LayananStatusItem): string => `${row.jenis}-${row.id}`
       </thead>
       <tbody class="divide-y divide-slate-200">
         <tr v-if="memuat && items.length === 0">
-          <td colspan="5" class="px-4 py-8 text-center text-body2 text-slate-500">Memuat…</td>
+          <td colspan="5" class="p-0"><UiTableSkeleton :rows="6" :cols="5" /></td>
         </tr>
         <tr v-else-if="items.length === 0">
           <td colspan="5" class="px-4 py-10 text-center text-body2 text-slate-500" data-testid="layanan-status-empty">{{ kosong }}</td>

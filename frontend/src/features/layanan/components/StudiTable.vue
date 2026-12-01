@@ -7,7 +7,7 @@ import { ref, toRef } from 'vue'
 
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
-import { UiBadge } from '@/shared/ui'
+import { UiBadge, UiTableSkeleton } from '@/shared/ui'
 
 import { aksiBarisStudi, labelAksiStudi } from '../rowActionsStudi'
 import type { StudiConfig } from '../studiConfig'
@@ -50,7 +50,7 @@ const tanggal = (t: string): string => (t ? t.split('-').reverse().join('/') : '
       </thead>
       <tbody class="divide-y divide-slate-100">
         <tr v-if="memuat">
-          <td colspan="6" class="px-4 py-8 text-center text-slate-500">Memuat...</td>
+          <td colspan="6" class="p-0"><UiTableSkeleton :rows="6" :cols="6" /></td>
         </tr>
         <tr v-else-if="rows.length === 0">
           <td colspan="6" class="px-4 py-8 text-center text-slate-500" :data-testid="`${cfg.testid}-kosong`">{{ kosongPesan }}</td>

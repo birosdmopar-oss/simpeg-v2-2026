@@ -6,7 +6,7 @@
  * (`table-fill`), angka rata kanan. Tanpa warna baris (legacy rekap tanpa warna); baris galat tetap tampil dengan penanda
  * dan pesan, tanpa menghilangkan baris lain. Blok penanda tangan hanya ada di berkas (Q5C-08).
  */
-import { UiBadge } from '@/shared/ui'
+import { UiBadge, UiTableSkeleton } from '@/shared/ui'
 
 import { angkaId } from '../format'
 import type { BarisRekapTukin, PenguranganRekap } from '../types.laporan.rekap'
@@ -41,7 +41,7 @@ const OFFSET_NIP = { '--sticky-kiri': '17rem' }
       </thead>
       <tbody class="divide-y divide-slate-200">
         <tr v-if="memuat && items.length === 0">
-          <td colspan="16" class="px-3 py-8 text-center text-slate-500">Memuat…</td>
+          <td colspan="16" class="p-0"><UiTableSkeleton :rows="6" :cols="16" /></td>
         </tr>
         <tr v-else-if="items.length === 0">
           <td colspan="16" class="px-3 py-10 text-center text-slate-500" data-testid="rekap-tukin-kosong">Tidak ada data untuk filter ini.</td>

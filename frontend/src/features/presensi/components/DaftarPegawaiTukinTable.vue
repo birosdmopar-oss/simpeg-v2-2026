@@ -9,7 +9,7 @@ import { Download, Eye } from 'lucide-vue-next'
 import { ref } from 'vue'
 
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
-import { UiAvatar, UiIconButton } from '@/shared/ui'
+import { UiAvatar, UiIconButton, UiTableSkeleton } from '@/shared/ui'
 
 import type { PegawaiTukin } from '../types.laporan.tukin'
 
@@ -40,7 +40,7 @@ const pendidikan = (p: PegawaiTukin['pendidikan']): string => [p.strata, p.jurus
       </thead>
       <tbody class="divide-y divide-slate-200">
         <tr v-if="memuat && items.length === 0">
-          <td colspan="8" class="px-4 py-8 text-center text-slate-500">Memuat…</td>
+          <td colspan="8" class="p-0"><UiTableSkeleton :rows="6" :cols="8" /></td>
         </tr>
         <tr v-else-if="items.length === 0">
           <td colspan="8" class="px-4 py-10 text-center text-slate-500" data-testid="tukin-pegawai-kosong">Tidak ada pegawai untuk filter ini.</td>

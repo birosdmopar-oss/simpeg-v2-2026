@@ -15,7 +15,7 @@ import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiTabs } from '@/shared/ui'
+import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiTabs, UiTableSkeleton } from '@/shared/ui'
 
 import PenugasanFormDialog from '../components/PenugasanFormDialog.vue'
 import { LABEL_PENUGASAN } from '../penugasan.config'
@@ -192,7 +192,7 @@ const aktif = (row: PenugasanItem): boolean => String(row.status) === '1'
             </thead>
             <tbody class="divide-y divide-slate-200">
               <tr v-if="memuat && !data">
-                <td colspan="6" class="px-4 py-8 text-center text-body2 text-slate-500">Memuat…</td>
+                <td colspan="6" class="p-0"><UiTableSkeleton :rows="6" :cols="6" /></td>
               </tr>
               <tr v-else-if="!data || data.items.length === 0">
                 <td colspan="6" class="px-4 py-10 text-center text-body2 text-slate-500" data-testid="penugasan-empty">

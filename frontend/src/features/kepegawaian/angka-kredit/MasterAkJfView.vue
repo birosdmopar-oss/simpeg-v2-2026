@@ -15,6 +15,7 @@ import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsSha
 
 import AkJfFormDialog from './AkJfFormDialog.vue'
 import { akJfService, type AkJfRow } from './akJf.service'
+import { UiTableSkeleton } from '@/shared/ui'
 
 const items = ref<AkJfRow[]>([])
 const loading = ref(false)
@@ -131,7 +132,7 @@ onMounted(() => void load())
         </thead>
         <tbody class="divide-y divide-slate-100">
           <tr v-if="loading">
-            <td colspan="7" class="px-4 py-8 text-center text-slate-500">Memuat...</td>
+            <td colspan="7" class="p-0"><UiTableSkeleton :rows="6" :cols="7" /></td>
           </tr>
           <tr v-else-if="filtered.length === 0">
             <td colspan="7" class="px-4 py-8 text-center text-slate-500" data-testid="ak-jf-kosong">Belum ada angka kredit JF yang cocok.</td>

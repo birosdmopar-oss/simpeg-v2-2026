@@ -12,7 +12,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiBadge, UiButton, UiMonthPicker, UiNotice, UiPagination } from '@/shared/ui'
+import { UiBadge, UiButton, UiMonthPicker, UiNotice, UiPagination, UiTableSkeleton } from '@/shared/ui'
 
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 
@@ -320,7 +320,7 @@ const statusIzin = computed(() => {
             </thead>
             <tbody class="divide-y divide-slate-100">
               <tr v-if="memuatRiwayat">
-                <td colspan="5" class="px-4 py-6 text-center text-slate-500">Memuat...</td>
+                <td colspan="5" class="p-0"><UiTableSkeleton :rows="6" :cols="5" /></td>
               </tr>
               <tr v-else-if="!riwayat || riwayat.items.length === 0">
                 <td colspan="5" class="px-4 py-6 text-center text-slate-500" data-testid="presensi-riwayat-kosong">Belum ada data presensi pada bulan ini.</td>

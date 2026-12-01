@@ -14,7 +14,7 @@ import { Eye, RefreshCw } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
-import { UiBadge, UiButton, UiIconButton, UiPagination, UiSelect, UiTextField } from '@/shared/ui'
+import { UiBadge, UiButton, UiIconButton, UiPagination, UiSelect, UiTextField, UiTableSkeleton } from '@/shared/ui'
 
 import LogIntegrasiDetailDialog from '../components/LogIntegrasiDetailDialog.vue'
 import TarikEkinerjaDialog from '../components/TarikEkinerjaDialog.vue'
@@ -210,7 +210,7 @@ onMounted(() => {
         </thead>
         <tbody class="divide-y divide-slate-100">
           <tr v-if="loading">
-            <td colspan="8" class="px-4 py-8 text-center text-slate-500">Memuat...</td>
+            <td colspan="8" class="p-0"><UiTableSkeleton :rows="6" :cols="8" /></td>
           </tr>
           <tr v-else-if="items.length === 0">
             <td colspan="8" class="px-4 py-8 text-center text-slate-500">Belum ada log integrasi yang cocok.</td>

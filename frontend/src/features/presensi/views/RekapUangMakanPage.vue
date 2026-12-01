@@ -12,7 +12,7 @@ import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiCard, UiExportMenu, UiNotice, UiPagination, UiSelect, UiTabs } from '@/shared/ui'
+import { UiCard, UiExportMenu, UiNotice, UiPagination, UiSelect, UiTabs, UiTableSkeleton } from '@/shared/ui'
 
 import FilterLaporanBar from '../components/FilterLaporanBar.vue'
 import { useFilterLaporan } from '../composables/useFilterLaporan'
@@ -147,7 +147,7 @@ onMounted(() => {
               </thead>
               <tbody class="divide-y divide-slate-100">
                 <tr v-if="memuat">
-                  <td colspan="2" class="px-4 py-8 text-center text-slate-500">Memuat...</td>
+                  <td colspan="2" class="p-0"><UiTableSkeleton :rows="6" :cols="2" /></td>
                 </tr>
                 <tr v-else-if="!daftar || daftar.items.length === 0">
                   <td colspan="2" class="px-4 py-8 text-center text-slate-500" data-testid="rekap-uang-makan-kosong">Tidak ada data untuk filter ini.</td>

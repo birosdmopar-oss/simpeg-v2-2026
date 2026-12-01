@@ -8,7 +8,7 @@ import { Eye } from 'lucide-vue-next'
 import { formatTanggalIndonesia as tgl } from '@/shared/utils/dateTime'
 import { ref, watch } from 'vue'
 
-import { UiBadge, UiButton, UiIconButton, UiNotice, UiTextField } from '@/shared/ui'
+import { UiBadge, UiButton, UiIconButton, UiNotice, UiTextField, UiTableSkeleton } from '@/shared/ui'
 
 import { describeApiError } from '../services/apiErrors'
 import { lkhService } from '../services/lkh.service'
@@ -86,7 +86,7 @@ async function lihat(row: LkhRekapItem): Promise<void> {
         </thead>
         <tbody class="divide-y divide-slate-200">
           <tr v-if="memuat && !rekap">
-            <td colspan="7" class="px-4 py-8 text-center text-body2 text-slate-500">Memuat…</td>
+            <td colspan="7" class="p-0"><UiTableSkeleton :rows="6" :cols="7" /></td>
           </tr>
           <tr v-else-if="!rekap || rekap.items.length === 0">
             <td colspan="7" class="px-4 py-10 text-center text-body2 text-slate-500" data-testid="lkh-rekap-empty">Tidak ada bawahan langsung.</td>

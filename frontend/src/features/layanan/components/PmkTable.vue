@@ -13,6 +13,7 @@ import { aksiBarisPmk, labelAksiPmk } from '../rowActionsPmk'
 import type { PmkItem } from '../types'
 
 import StatusLayananBadge from './StatusLayananBadge.vue'
+import { UiTableSkeleton } from '@/shared/ui'
 
 const props = withDefaults(
   defineProps<{ items: PmkItem[]; memuat?: boolean; tampilkanPegawai?: boolean; busyId?: number | null; kosong?: string; labelBerkas?: Record<string, string> }>(),
@@ -44,7 +45,7 @@ const periode = (r: PmkItem): string => `${tgl(r.tgl_awal)} s.d. ${tgl(r.tgl_akh
       </thead>
       <tbody class="divide-y divide-slate-200">
         <tr v-if="memuat && items.length === 0">
-          <td :colspan="kolom" class="px-4 py-8 text-center text-body2 text-slate-500">Memuat…</td>
+          <td :colspan="kolom" class="p-0"><UiTableSkeleton :rows="6" :cols="kolom" /></td>
         </tr>
         <tr v-else-if="items.length === 0">
           <td :colspan="kolom" class="px-4 py-10 text-center text-body2 text-slate-500" data-testid="pmk-empty">{{ kosong }}</td>

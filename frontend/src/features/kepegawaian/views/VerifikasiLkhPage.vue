@@ -17,7 +17,7 @@ import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiSelect, UiTabs } from '@/shared/ui'
+import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiSelect, UiTabs, UiTableSkeleton } from '@/shared/ui'
 
 import LkhFormDialog from '../components/LkhFormDialog.vue'
 import LkhProsesDialog from '../components/LkhProsesDialog.vue'
@@ -209,7 +209,7 @@ const STATUS_VERIF = [
             </thead>
             <tbody class="divide-y divide-slate-200">
               <tr v-if="memuat && !data">
-                <td colspan="5" class="px-4 py-8 text-center text-body2 text-slate-500">Memuat…</td>
+                <td colspan="5" class="p-0"><UiTableSkeleton :rows="6" :cols="5" /></td>
               </tr>
               <tr v-else-if="!data || data.items.length === 0">
                 <td colspan="5" class="px-4 py-10 text-center text-body2 text-slate-500" data-testid="lkh-empty">Belum ada laporan kerja harian.</td>
