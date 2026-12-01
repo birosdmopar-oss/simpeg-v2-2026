@@ -164,21 +164,37 @@ describe('token V5 global (CR-194)', () => {
 
   it('CR-201: latar ambient = 4 bercak Figma (biru, teal, orchid, peach) di atas #eef1f8, fixed; mati pada reduced transparency & forced colors', () => {
     const css = baca('src/assets/main.css')
-    const aturan = css.match(/\.ambient-v5 \{\s*background-color[^}]*\}/)?.[0] ?? ''
+    // CR-202: aturan latar dipakai bersama .ambient-v5 dan .navbar-sela; gradien di satu custom property.
+    const aturan = css.match(/\.ambient-v5,\s*\.navbar-sela \{[^}]*\}/)?.[0] ?? ''
     expect(aturan).toContain('background-color: #eef1f8')
+    expect(aturan).toContain('background-image: var(--ambient-v5-gambar)')
     expect(aturan).toContain('background-attachment: fixed')
-    const bercak = [...aturan.matchAll(/radial-gradient\([^)]*?at ([\d.]+)% ([\d.]+)%, (#[0-9a-f]{6})/g)].map((m) => [m[3], Number(m[1]), Number(m[2])])
+    const gambar = css.match(/--ambient-v5-gambar:[^;]*;/)?.[0] ?? ''
+    const bercak = [...gambar.matchAll(/radial-gradient\([^)]*?at ([\d.]+)% ([\d.]+)%, (#[0-9a-f]{6})/g)].map((m) => [m[3], Number(m[1]), Number(m[2])])
     expect(bercak).toEqual([
       ['#c9daff', 12, 14], // biru kiri atas
       ['#cdefea', 68, 8], // teal atas tengah-kanan
       ['#e5dbfe', 40, 72], // orchid bawah tengah-kiri
       ['#fedfc6', 96, 92], // peach kanan bawah
     ])
+    // Nilai gradien hanya ada sekali (tanpa duplikasi).
+    expect(css.match(/radial-gradient\(42% 52% at 12% 14%/g)).toHaveLength(1)
     for (const media of ['@media (prefers-reduced-transparency: reduce)', '@media (forced-colors: active)']) {
-      // Blok @media bisa muncul lebih dari sekali; salah satunya wajib mematikan gambar latar ambient.
+      // Blok @media bisa muncul lebih dari sekali; salah satunya wajib mematikan gambar latar ambient DAN sela navbar.
       const blok = css.split(media).slice(1).map((b) => b.slice(0, b.search(/\r?\n {2}\}\r?\n/)))
-      expect(blok.some((b) => /\.ambient-v5 \{\s*background-image: none;/.test(b)), media).toBe(true)
+      expect(blok.some((b) => /\.ambient-v5,\s*\.navbar-sela \{\s*background-image: none;/.test(b)), media).toBe(true)
     }
+  })
+
+  it('CR-202: .navbar-sela tanpa tint seragam (sumber pita pucat); mask pudar bawah tetap; Safari iOS kembali ke tint CR-196', () => {
+    const css = baca('src/assets/main.css')
+    const sela = [...css.matchAll(/(?<!,\r?)\n {2}\.navbar-sela \{[^}]*\}/g)].map((m) => m[0])
+    // Aturan khusus .navbar-sela (bukan daftar selektor bersama .ambient-v5) hanya satu.
+    expect(sela).toHaveLength(1)
+    expect(sela[0]).toContain('mask-image: linear-gradient(to bottom, #000 calc(100% - 0.75rem), transparent)')
+    expect(sela[0]).not.toMatch(/background-color|backdrop-filter/)
+    const ios = css.slice(css.indexOf('@supports (-webkit-touch-callout: none)'))
+    expect(ios.slice(0, ios.search(/\r?\n {2}\}\r?\n/))).toMatch(/\.navbar-sela \{\s*background-image: none;\s*background-color: rgb\(238 241 248 \/ 0\.72\);/)
   })
 
   it('CR-201: tautan breadcrumb (brand-primary + pressed), teks, dan teks sekunder V5 >= 4,5:1 di atas setiap bercak terpekat (warna penuh)', async () => {
