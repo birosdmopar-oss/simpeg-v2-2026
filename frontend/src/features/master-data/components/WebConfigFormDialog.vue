@@ -4,14 +4,13 @@
  * mengikuti tipe katalog: teks satu baris, textarea (teks panjang/HTML/daftar email), angka sebagai teks (tanpa koersi
  * float). Error 422 backend dipetakan ke field; nilai kosong ditolak (kembali ke bawaan lewat aksi Hapus di tabel).
  */
-import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import FormField from '@/shared/components/FormField.vue'
-import { FORM_ACTIONS_CLASS, FORM_ALERT_CLASS, FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
+import { FORM_INLINE_ALERT_CLASS, FORM_INLINE_CLASS } from '@/shared/components/formLayout'
 import UiButton from '@/shared/ui/UiButton.vue'
+import UiFormDialog from '@/shared/ui/UiFormDialog.vue'
 
 import { webConfigSchema } from '../schemas/webConfig.schema'
 import { webConfigService } from '../services/webConfig.service'
@@ -25,6 +24,8 @@ const remark = ref('')
 const errors = ref<{ config_value?: string; remark?: string }>({})
 const formError = ref('')
 const submitting = ref(false)
+/** CR-199: tombol Simpan di footer UiFormDialog (di luar <form>) mengirim lewat atribut `form`. */
+const formId = `web-config-form-${useId()}`
 
 const multiline = computed(() => ['textarea', 'html', 'email_list', 'date_range_list'].includes(props.item?.type ?? ''))
 const numeric = computed(() => ['integer', 'decimal', 'id_ref'].includes(props.item?.type ?? ''))
@@ -93,26 +94,16 @@ async function onSubmit(event: Event): Promise<void> {
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="emit('update:open', $event)">
-    <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
-        class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
-      >
-        <div class="mb-4 flex items-start justify-between gap-3">
-          <div>
-            <DialogTitle class="text-h5 font-semibold text-slate-900">Ubah {{ item?.label }}</DialogTitle>
-            <DialogDescription class="text-sm text-slate-500">
-              <code class="text-xs">{{ item?.config_name }}</code> — {{ item?.description }}
-            </DialogDescription>
-          </div>
-          <DialogClose class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Tutup">
-            <X class="h-5 w-5" />
-          </DialogClose>
-        </div>
-
-        <form :class="FORM_GRID_CLASS" novalidate data-testid="web-config-form" @submit="onSubmit">
-          <p v-if="formError" :class="FORM_ALERT_CLASS" role="alert">{{ formError }}</p>
+  <UiFormDialog
+    :open="open"
+    :title="`Ubah ${item?.label ?? ''}`"
+    :description="`${item?.config_name ?? ''} — ${item?.description ?? ''}`"
+    :size="multiline ? 'lg' : 'md'"
+    testid="web-config-form-dialog"
+    @update:open="emit('update:open', $event)"
+  >
+        <form :id="formId" :class="FORM_INLINE_CLASS" novalidate data-testid="web-config-form" @submit="onSubmit">
+          <p v-if="formError" :class="FORM_INLINE_ALERT_CLASS" role="alert">{{ formError }}</p>
 
           <FormField
             v-model="value"
@@ -122,22 +113,19 @@ async function onSubmit(event: Event): Promise<void> {
             :inputmode="numeric ? 'numeric' : undefined"
             required
             :hint="hint"
-            :class="FORM_WIDE_CLASS"
+            :layout="multiline ? 'stacked' : 'inline'"
             :error="errors.config_value"
           />
 
-          <FormField v-model="remark" name="remark" label="Keterangan" hint="Opsional, maksimal 255 karakter." :class="FORM_WIDE_CLASS" :error="errors.remark" />
+          <FormField v-model="remark" name="remark" label="Keterangan" hint="Opsional, maksimal 255 karakter." :layout="multiline ? 'stacked' : 'inline'" :error="errors.remark" />
 
-          <div :class="FORM_ACTIONS_CLASS">
-            <DialogClose as-child>
-              <UiButton variant="secondary" appearance="soft">Batal</UiButton>
-            </DialogClose>
-            <UiButton type="submit" :disabled="submitting">
-              {{ submitting ? 'Menyimpan...' : 'Simpan' }}
-            </UiButton>
-          </div>
         </form>
-      </DialogContent>
-    </DialogPortal>
-  </DialogRoot>
+
+    <template #footer>
+      <UiButton variant="secondary" data-testid="web-config-form-cancel" @click="emit('update:open', false)">Batal</UiButton>
+      <UiButton type="submit" :form="formId" :loading="submitting" :disabled="submitting" data-testid="web-config-form-submit">
+        {{ submitting ? 'Menyimpan...' : 'Simpan' }}
+      </UiButton>
+    </template>
+  </UiFormDialog>
 </template>

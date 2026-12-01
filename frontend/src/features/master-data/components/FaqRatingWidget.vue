@@ -4,12 +4,16 @@
  * Tampil hanya bila `rating.can_rate` (role 2/6/7 yang belum menilai); bila sudah menilai → ucapan terima kasih
  * tanpa tombol. Membantu = rate 1; Kurang Membantu = pilih alasan (4 teks baku legacy / "Lainnya" + teks bebas)
  * lalu kirim rate 2. Rating tidak bisa diubah/dihapus; hak menilai ditegakkan backend.
+ *
+ * CR-199 (V5): tetap Membantu / Kurang Membantu (bukan rating bintang Figma). Tombol pill + ikon, kartu bertint
+ * brand-secondary, tombol Kirim/Batal UiButton, pesan terima kasih bernada sukses V5. Teks dan alur tetap main
+ * (ucapan terima kasih tetap inline karena menggantikan tombol, bukan toast).
  */
 import { CircleCheck, ThumbsDown, ThumbsUp } from 'lucide-vue-next'
 import { computed, ref, useId } from 'vue'
 
 import { isApiError } from '@/lib/axios'
-import { UiRadioGroup, type RadioOption } from '@/shared/ui'
+import { UiButton, UiRadioGroup, type RadioOption } from '@/shared/ui'
 
 import { FAQ_RATE_REASONS, FAQ_REASON_OTHER, faqReasonSchema } from '../schemas/faq.schema'
 import { faqService } from '../services/faq.service'
@@ -93,32 +97,32 @@ async function submitReason(): Promise<void> {
 </script>
 
 <template>
-  <section v-if="visible" class="rounded-lg border border-slate-200 bg-slate-50 p-4" aria-live="polite" data-testid="faq-rating">
-    <p v-if="step === 'done'" class="flex items-center gap-2 text-sm font-medium text-green-700" data-testid="faq-rating-done">
-      <CircleCheck class="h-5 w-5 shrink-0" /> {{ doneMessage }}
+  <section v-if="visible" class="rounded-v5-lg border border-v5-border-subtle bg-brand-secondary/60 p-4" aria-live="polite" data-testid="faq-rating">
+    <p v-if="step === 'done'" class="flex items-center gap-2 text-[14px] font-medium text-success-strong" data-testid="faq-rating-done">
+      <CircleCheck class="h-5 w-5 shrink-0" aria-hidden="true" /> {{ doneMessage }}
     </p>
 
     <div v-else-if="step === 'ask'">
-      <p class="font-medium text-slate-800">Apakah artikel ini membantu?</p>
-      <p class="text-xs text-slate-500">Penilaian Anda membantu kami meningkatkan kualitas artikel ini.</p>
+      <p class="text-[14px] font-medium text-v5-text">Apakah artikel ini membantu?</p>
+      <p class="text-[13px] text-v5-text-secondary">Penilaian Anda membantu kami meningkatkan kualitas artikel ini.</p>
       <div class="mt-3 flex flex-wrap gap-2">
         <button
           type="button"
-          class="flex items-center gap-1.5 rounded-md border border-green-300 bg-white px-3 py-2 text-sm font-medium text-green-700 hover:bg-green-50 disabled:opacity-60"
+          class="inline-flex h-[38px] items-center gap-1.5 rounded-full border border-success/40 bg-white px-4 text-[14px] font-medium text-success-strong transition hover:bg-success-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
           :disabled="submitting"
           data-testid="faq-rate-yes"
           @click="send(1)"
         >
-          <ThumbsUp class="h-4 w-4" /> Membantu
+          <ThumbsUp class="h-4 w-4" aria-hidden="true" /> Membantu
         </button>
         <button
           type="button"
-          class="flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-60"
+          class="inline-flex h-[38px] items-center gap-1.5 rounded-full border border-v5-border bg-white px-4 text-[14px] font-medium text-v5-text transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
           :disabled="submitting"
           data-testid="faq-rate-no"
           @click="openReason"
         >
-          <ThumbsDown class="h-4 w-4" /> Kurang Membantu
+          <ThumbsDown class="h-4 w-4" aria-hidden="true" /> Kurang Membantu
         </button>
       </div>
     </div>
@@ -140,32 +144,25 @@ async function submitReason(): Promise<void> {
             maxlength="255"
             placeholder="Tuliskan alasan Anda"
             aria-label="Alasan lainnya"
-            class="block w-full rounded-md border px-3 py-2 text-sm shadow-sm outline-none focus:border-brand-tertiary focus:ring-2 focus:ring-brand-tertiary/40"
-            :class="fieldErrors.other ? 'border-red-500 bg-red-50' : 'border-slate-300 bg-white'"
+            class="block h-[38px] w-full rounded-v5-md border px-3 text-[14px] text-v5-text outline-none transition focus:border-brand-tertiary focus:ring-2 focus:ring-brand-tertiary focus:ring-offset-2"
+            :class="fieldErrors.other ? 'border-danger bg-danger-soft' : 'border-v5-border bg-white'"
             :aria-invalid="Boolean(fieldErrors.other)"
             :aria-describedby="fieldErrors.other ? `${radioName}-other-error` : undefined"
             data-testid="faq-reason-other"
           />
-          <p v-if="fieldErrors.other" :id="`${radioName}-other-error`" class="mt-1 text-xs text-red-600" role="alert">{{ fieldErrors.other }}</p>
+          <p v-if="fieldErrors.other" :id="`${radioName}-other-error`" class="mt-1 text-[12px] text-danger-strong" role="alert">{{ fieldErrors.other }}</p>
         </div>
-        <p v-if="fieldErrors.choice" :id="`${radioName}-error`" class="text-xs text-red-600" role="alert">{{ fieldErrors.choice }}</p>
+        <p v-if="fieldErrors.choice" :id="`${radioName}-error`" class="text-[12px] text-danger-strong" role="alert">{{ fieldErrors.choice }}</p>
       </div>
       <div class="flex gap-2">
-        <button
-          type="submit"
-          class="rounded-md bg-brand-primary px-4 py-2 text-sm font-medium text-white hover:bg-brand-primary/90 disabled:opacity-60"
-          :disabled="submitting"
-          data-testid="faq-reason-submit"
-        >
+        <UiButton type="submit" :loading="submitting" :disabled="submitting" data-testid="faq-reason-submit">
           {{ submitting ? 'Mengirim...' : 'Kirim' }}
-        </button>
-        <button type="button" class="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-white" :disabled="submitting" @click="cancelReason">
-          Batal
-        </button>
+        </UiButton>
+        <UiButton variant="secondary" :disabled="submitting" @click="cancelReason">Batal</UiButton>
       </div>
     </form>
 
-    <p v-if="serverError" class="mt-3 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert" data-testid="faq-rating-error">
+    <p v-if="serverError" class="mt-3 rounded-v5-md bg-danger-soft px-3 py-2 text-[13px] text-danger-strong" role="alert" data-testid="faq-rating-error">
       {{ serverError }}
     </p>
   </section>
