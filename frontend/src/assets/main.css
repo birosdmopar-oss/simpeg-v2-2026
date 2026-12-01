@@ -22,6 +22,13 @@
     /* Ruang yang dicadangkan di bawah wadah tabel di layar sempit untuk paginasi (mt-4 + tinggi tombol), supaya saat
      * halaman digulir sampai paginasi, batas kartu induk tidak mendorong header tabel ke bawah navbar (CR-070). */
     --table-foot: 6rem;
+
+    /* CR-201/CR-202: gambar latar ambient V5 (4 bercak), satu sumber untuk .ambient-v5 dan .navbar-sela. */
+    --ambient-v5-gambar:
+      radial-gradient(42% 52% at 12% 14%, #c9daff 0%, #c9daff 30%, rgb(201 218 255 / 0) 100%),
+      radial-gradient(34% 40% at 68% 8%, #cdefea 0%, #cdefea 25%, rgb(205 239 234 / 0) 100%),
+      radial-gradient(38% 46% at 40% 72%, #e5dbfe 0%, #e5dbfe 25%, rgb(229 219 254 / 0) 100%),
+      radial-gradient(38% 48% at 96% 92%, #fedfc6 0%, #fedfc6 30%, rgb(254 223 198 / 0) 100%);
   }
 
   @media (min-width: 1024px) {
@@ -101,14 +108,12 @@
    * (bukan gambar), warna disampel dari Figma: biru #C9DAFF kiri atas, teal #CDEFEA atas tengah-kanan, orchid #E5DBFE
    * bawah tengah-kiri, peach #FEDFC6 kanan bawah. Ukuran/posisi dalam persen viewport (attachment fixed) agar keempat
    * bercak tetap tampak di 375–1440. Dimatikan oleh prefers-reduced-transparency dan forced-colors (di bawah).
+   * CR-202: nilai gradien di `--ambient-v5-gambar` (:root) supaya .navbar-sela memakai latar yang sama persis.
    */
-  .ambient-v5 {
+  .ambient-v5,
+  .navbar-sela {
     background-color: #eef1f8;
-    background-image:
-      radial-gradient(42% 52% at 12% 14%, #c9daff 0%, #c9daff 30%, rgb(201 218 255 / 0) 100%),
-      radial-gradient(34% 40% at 68% 8%, #cdefea 0%, #cdefea 25%, rgb(205 239 234 / 0) 100%),
-      radial-gradient(38% 46% at 40% 72%, #e5dbfe 0%, #e5dbfe 25%, rgb(229 219 254 / 0) 100%),
-      radial-gradient(38% 48% at 96% 92%, #fedfc6 0%, #fedfc6 30%, rgb(254 223 198 / 0) 100%);
+    background-image: var(--ambient-v5-gambar);
     background-attachment: fixed;
   }
 
@@ -121,29 +126,29 @@
   }
 
   /*
-   * CR-196: pembungkus top navbar sticky tanpa pita gradien — lapisan kabur berwarna surface/page yang memudar di tepi
-   * bawah, supaya isi yang digulir tidak terlihat di sela-sela navbar pill. Fallback: tanpa backdrop-filter / transparansi
-   * dikurangi → warna solid.
+   * CR-196: pembungkus top navbar sticky (RedesignShell) yang menutupi isi yang digulir di sela-sela navbar pill, memudar di
+   * tepi bawah. CR-202: dulu tint seragam rgb(238 241 248 / .72) + blur, yang sejak latar 4 bercak (CR-201) terbaca
+   * sebagai pita pucat di sela sidebar–topbar (pembungkus melebar ke gutter lewat -mx/-mt). Kini latarnya = latar
+   * .ambient-v5 (aturan bersama di atas: dasar + `--ambient-v5-gambar`, attachment fixed). Karena keduanya sejajar
+   * viewport, sela menyatu tanpa sambungan, dan latar yang opak tetap menutupi isi yang digulir (blur tidak perlu).
+   * Transparansi dikurangi / forced-colors: keduanya polos #eef1f8 (di bawah), jadi tetap menyatu.
    */
   .navbar-sela {
-    background-color: rgb(238 241 248 / 0.72);
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
     -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 0.75rem), transparent);
     mask-image: linear-gradient(to bottom, #000 calc(100% - 0.75rem), transparent);
   }
 
-  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  /*
+   * CR-202: Safari iOS mengabaikan `background-attachment: fixed` (dirender `scroll`), sehingga gradien sela akan
+   * mengikuti kotaknya sendiri dan tidak sejajar dengan latar halaman. Di sana sela kembali memakai tint CR-196 (kabur
+   * + warna surface/page), bukan bercak yang salah tempat.
+   */
+  @supports (-webkit-touch-callout: none) {
     .navbar-sela {
-      background-color: #eef1f8;
-    }
-  }
-
-  @media (prefers-reduced-transparency: reduce) {
-    .navbar-sela {
-      background-color: #eef1f8;
-      -webkit-backdrop-filter: none;
-      backdrop-filter: none;
+      background-image: none;
+      background-color: rgb(238 241 248 / 0.72);
+      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(12px);
     }
   }
 
@@ -198,8 +203,12 @@
       backdrop-filter: none;
     }
 
-    .ambient-v5 {
+    .ambient-v5,
+    .navbar-sela {
       background-image: none;
+      background-color: #eef1f8;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
     }
   }
 
@@ -214,7 +223,8 @@
     }
 
     /* CR-201: bercak ambient dimatikan eksplisit (tidak bergantung pada perilaku forced-colors tiap peramban). */
-    .ambient-v5 {
+    .ambient-v5,
+    .navbar-sela {
       background-image: none;
     }
   }
