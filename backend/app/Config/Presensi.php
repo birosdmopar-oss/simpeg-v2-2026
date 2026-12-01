@@ -126,6 +126,12 @@ class Presensi extends BaseConfig
     public const BEBAN_TETAP_RENTANG_RUMUS_IMPOR = 20;
 
     /**
+     * Beban tambahan tiap SEL RUMUS di dalam rentang yang dijabarkan (CR-181 R8): kalkulator mengambil hasilnya lewat
+     * `getCalculatedValue` (±16–24 µs per elemen, elemen konstanta ±4–5 µs), jadi elemen sel rumus ditagih 1 + 4 satuan.
+     */
+    public const BEBAN_SEL_RUMUS_RENTANG_RUMUS_IMPOR = 4;
+
+    /**
      * Beban satu rentang = beban tetap + baris × kolom + baris² × (kolom + 1) / (2 × nilai ini). Kalkulator menjabarkan
      * rentang menjadi daftar sel dan biayanya tumbuh kuadratik menurut jumlah baris (`SUM` satu kolom: 2.500 baris
      * 21 ms, 5.000 baris 55 ms, 10.000 baris 146 ms; 24 kolom × 10.000 baris 2,1 detik).
@@ -221,6 +227,8 @@ class Presensi extends BaseConfig
      * Batas jumlah beban semua sel rumus GPP + TK. Diukur saat mesin tenang (1 satuan ±3,2–5,3 mikrodetik untuk templat
      * lazim, terburuk ±6): 6 juta ≈ 36 detik hitung + taksir ±3 detik, di bawah batas waktu request impor 60 detik (tabel
      * ukur BB-12); kelas yang lebih mahal per satuan bisa lebih lama (39 sel `TEXTJOIN` atas 9.000 baris ±43 detik CPU).
+     * Elemen rentang yang berupa sel rumus terukur ±16–24 µs, jadi ditagih tambahan
+     * {@see self::BEBAN_SEL_RUMUS_RENTANG_RUMUS_IMPOR} (CR-181 R8). Juga batas pra-lintasan sel rumus penaksir (R8 P1).
      */
     public const MAKS_BEBAN_RUMUS_IMPOR = 6_000_000;
 

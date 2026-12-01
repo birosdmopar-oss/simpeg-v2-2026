@@ -358,7 +358,7 @@ final class PembacaExcelSlip
                 }
 
                 // Penaksiran berhenti sendiri begitu melewati batas per sel atau sisa anggaran.
-                $penaksir ??= new PenaksirBebanRumus($buku);
+                $penaksir ??= new PenaksirBebanRumus($buku, $this->maksBebanRumus);
                 $batas = min($this->maksBebanPerRumus, $this->maksBebanRumus - $total);
                 $beban = $penaksir->beban($s, $batas);
 

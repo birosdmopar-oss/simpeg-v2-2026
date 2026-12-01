@@ -951,6 +951,70 @@ final class PembacaExcelSlipAnggaranRumusTest extends CIUnitTestCase
         yield 'd02 kecil: sepuluh kolom rumus, 3.000 baris' => [10, 3000];
     }
 
+    /**
+     * Review R7 K1 (R8): elemen rentang yang berupa SEL RUMUS dihitung kalkulator lewat `getCalculatedValue` (±16–24 µs
+     * per elemen, konstanta ±4–5 µs), jadi ditagih 4 satuan tambahan. c01 (jumlah berjalan 2.000 baris atas kolom rumus)
+     * dulu diterima 63 detik, c06/e10 FATAL 90 detik. Versi kecil dengan anggaran jumlah 1 juta: atas kolom rumus ditolak,
+     * pola yang sama atas kolom konstanta (c08/e11) tetap diterima dengan nilai sama dengan kalkulator.
+     */
+    #[DataProvider('rentangAtasKolom')]
+    public function testRentangAtasKolomRumusDitagihLebihMahal(string $rumus, int $baris, bool $kolomRumus): void
+    {
+        $tk = XlsxMentah::baris(1, self::headerTk());
+
+        for ($r = 2; $r <= $baris + 1; $r++) {
+            $tk .= '<row r="' . $r . '">' . XlsxMentah::sel('A' . $r, self::NIP)
+                . XlsxMentah::rumus('N' . $r, str_replace(['{r}', '{k}', '{akhir}'], [(string) $r, (string) ($r - 1), (string) ($baris + 1)], $rumus))
+                . ($kolomRumus ? XlsxMentah::rumus('O' . $r, '=1*2') : XlsxMentah::sel('O' . $r, 2)) . '</row>';
+        }
+
+        $path    = $this->temp('.xlsx');
+        $pembaca = new PembacaExcelSlip(10000, maksBebanRumus: 1_000_000);
+        XlsxMentah::tulis($path, ['GPP' => self::sheetGpp(), 'TK' => $tk]);
+
+        if ($kolomRumus) {
+            $this->assertDitolak($path, $pembaca);
+
+            return;
+        }
+
+        $sheet = $this->assertDiterima($path, $pembaca);
+        $this->assertSamaDenganAcuan($this->nilaiKalkulator($path), $sheet);
+    }
+
+    /**
+     * @return iterable<string, array{0: string, 1: int, 2: bool}>
+     */
+    public static function rentangAtasKolom(): iterable
+    {
+        yield 'c01 kecil: jumlah berjalan atas kolom rumus, 700 baris' => ['=SUM($O$2:O{r})', 700, true];
+        yield 'e10 kecil: INDEX per baris atas kolom rumus, 500 baris' => ['=INDEX($O$2:$O${akhir},{k})', 500, true];
+        yield 'c08 kecil (kontrol): jumlah berjalan atas kolom konstanta, 700 baris' => ['=SUM($O$2:O{r})', 700, false];
+        yield 'e11 kecil (kontrol): INDEX per baris atas kolom konstanta, 500 baris' => ['=INDEX($O$2:$O${akhir},{k})', 500, false];
+    }
+
+    /**
+     * Review R7 P1 (R8): pra-lintasan sel rumus (taksiran byte hasilnya) tidak menagih anggaran sel yang sedang ditaksir,
+     * jadi jumlahnya dibatasi tersendiri. e09b: satu sel `SUM($O$2:$O$…)` di atas ribuan sel rumus ±7 KB dulu baru ditolak
+     * sesudah ±49 detik; kini pra-lintasan berhenti di batas jumlah beban dan berkas ditolak cepat.
+     */
+    public function testPralintasanSelRumusPanjangDibatasi(): void
+    {
+        $baris   = 1500;
+        $panjang = '=' . implode('+', array_fill(0, 1700, '$C$2'));
+        $kepala  = XlsxMentah::baris(1, self::headerTk());
+        $tk      = substr($kepala, 0, -strlen('</row>')) . XlsxMentah::rumus('Y1', '=SUM($O$2:$O$' . ($baris + 1) . ')') . '</row>';
+
+        for ($r = 2; $r <= $baris + 1; $r++) {
+            $tk .= '<row r="' . $r . '">' . XlsxMentah::sel('A' . $r, self::NIP) . XlsxMentah::rumus('O' . $r, $panjang) . '</row>';
+        }
+
+        $path = $this->temp('.xlsx');
+        XlsxMentah::tulis($path, ['GPP' => self::sheetGpp(), 'TK' => $tk]);
+
+        $this->assertDitolak($path, new PembacaExcelSlip(10000, maksBebanRumus: 2_000_000));
+    }
+
     public function testRentangKolomPenuhDipangkasSepertiKalkulator(): void
     {
         $kecil = new PembacaExcelSlip(10000, maksBebanPerRumus: 100);
