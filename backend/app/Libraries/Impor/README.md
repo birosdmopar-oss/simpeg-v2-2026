@@ -300,7 +300,9 @@ Urutan sesudah impor tier (operator; tanpa alamat atau kredensial di repo):
    `arsip/` dan `assets/upload/`) dari tim server di sumber, untuk path yang belum punya sha256 di manifest (salinan
    rsync); jumlah path yang tercakup dicetak, 0 = peringatan (akar daftar salah). **Kode keluar:** 0 = semua ada dan
    cocok; 1 = ada yang hilang/beda tetapi di bawah ambang (bukan keputusan berhenti); **2 = ambang DBV-036 Q12
-   terlewati** (`document_attachment.path#45` > 0,5 %, dibandingkan tepat tanpa pembulatan) → **cutover berhenti**;
+   terlewati** (`document_attachment.path#45` > 0,5 %, dibandingkan tepat tanpa pembulatan) **atau label
+   `document_attachment.path#45` tidak ada di manifest** (ambang tidak dapat dibuktikan, mis. `impor:lampiran-cuti`
+   belum dijalankan) → **cutover berhenti**;
    7 = opsi salah. Sampel §5 DBV-036 yang gagal juga menghentikan cutover.
 7. **URL QR surat cuti lama** (DBV-036 Q11, QA-31): host arsip lama diarahkan dengan **redirect 301** ke
    `<ALAMAT_V2>/berkas/arsip/…` (dua regex ADR-038 yang sama); server arsip lama tetap hidup **baca-saja** sebagai

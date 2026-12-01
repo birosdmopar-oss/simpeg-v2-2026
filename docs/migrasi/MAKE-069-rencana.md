@@ -325,7 +325,8 @@ Rinci di `backend/docs/db-review/DBV-036-pemetaan-lampiran-cuti-legacy.md`. Ring
   luar repo; hasil uji dicatat di `README-deploy.md` §1l tanpa host.
 - **Ambang (Q12):** baris lampiran tetap dibuat walau berkasnya hilang. `lampiran:periksa --ambang-hilang=45:0.5`
   menghitung (hilang + beda_checksum) / total untuk `document_attachment.path#45` tanpa pembulatan; **kode keluar 2 =
-  ambang terlewati → cutover berhenti**. Kode keluar 1 (ada yang hilang di bawah ambang, termasuk modul lain) bukan
+  ambang terlewati, atau label `#45` tidak ada di manifest (pemetaan/manifest salah, ambang tidak dapat dibuktikan) →
+  cutover berhenti**. Kode keluar 1 (ada yang hilang di bawah ambang, termasuk modul lain) bukan
   keputusan berhenti. Sampel DBV-036 §5 yang gagal juga menghentikan cutover.
 
 ## 5. Perubahan mesin yang dibutuhkan

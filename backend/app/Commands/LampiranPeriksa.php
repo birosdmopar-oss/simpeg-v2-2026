@@ -26,7 +26,8 @@ use RuntimeException;
  * Kode keluar:
  *  - 0 ({@see EXIT_SUCCESS}) semua ada dan cocok;
  *  - 1 ({@see EXIT_ERROR}) ada yang hilang/beda/tidak sah tetapi TIDAK melewati ambang (atau manifest/daftar rusak);
- *  - 2 ({@see self::KELUAR_AMBANG}) ambang `--ambang-hilang` terlewati — DBV-036 Q12: `--ambang-hilang=45:0.5`, cutover
+ *  - 2 ({@see self::KELUAR_AMBANG}) ambang `--ambang-hilang` terlewati, ATAU label ambang tidak ada di manifest (ambang
+ *    tidak dapat dibuktikan; mis. `impor:lampiran-cuti` tidak dijalankan) — DBV-036 Q12: `--ambang-hilang=45:0.5`, cutover
  *    berhenti. Perbandingan tepat (bilangan bulat, tanpa pembulatan tampilan).
  *  - 7 ({@see EXIT_USER_INPUT}) opsi salah.
  */
@@ -36,7 +37,8 @@ class LampiranPeriksa extends BaseCommand
     protected $name        = 'lampiran:periksa';
     protected $description = 'Memeriksa berkas lampiran di storage v2 terhadap manifest (MAKE-069).';
     /**
-     * Kode keluar bila ambang `--ambang-hilang` terlewati (beda dari 1 = ada yang hilang di bawah ambang).
+     * Kode keluar bila ambang `--ambang-hilang` terlewati atau labelnya tidak ada di manifest (fail-closed; beda dari 1 =
+     * ada yang hilang di bawah ambang).
      */
     public const KELUAR_AMBANG = 2;
 
@@ -103,8 +105,13 @@ class LampiranPeriksa extends BaseCommand
             $h              = $hasil[$label] ?? null;
 
             if ($h === null) {
-                CLI::error("PERINGATAN: label {$label} tidak ada di manifest; ambang tidak dapat diperiksa.");
-            } elseif (PemeriksaLampiran::lewatAmbang($h, $batas)) {
+                // Review CR R2: di runbook S3 ini berarti pemetaan/manifest salah → fail-closed.
+                CLI::error("GAGAL: label {$label} tidak ada di manifest; ambang tidak dapat dibuktikan; cutover berhenti (DBV-036 Q12).");
+
+                return self::KELUAR_AMBANG;
+            }
+
+            if (PemeriksaLampiran::lewatAmbang($h, $batas)) {
                 CLI::error("AMBANG TERLEWATI ({$label}): hilang + beda_checksum melebihi ambang; cutover berhenti (DBV-036 Q12).");
 
                 return self::KELUAR_AMBANG;

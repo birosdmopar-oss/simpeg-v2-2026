@@ -149,9 +149,10 @@ final class PemeriksaLampiranSha256Test extends CIUnitTestCase
         $this->assertSame(LampiranPeriksa::KELUAR_AMBANG, $kode, '33,333… % > 33,3333 % → 2');
         $this->assertStringContainsString('AMBANG TERLEWATI (document_attachment.path#45)', $keluaran);
 
+        // Review CR R2: label ambang tidak ada di manifest → fail-closed, keluar 2 (ambang tidak dapat dibuktikan).
         [$kode, $keluaran] = $this->jalankan(['ambang-hilang' => '44:0.5']);
-        $this->assertSame(EXIT_ERROR, $kode);
-        $this->assertStringContainsString('PERINGATAN: label document_attachment.path#44 tidak ada di manifest', $keluaran);
+        $this->assertSame(LampiranPeriksa::KELUAR_AMBANG, $kode);
+        $this->assertStringContainsString('GAGAL: label document_attachment.path#44 tidak ada di manifest; ambang tidak dapat dibuktikan', $keluaran);
 
         [$kode] = $this->jalankan(['ambang-hilang' => '45:setengah']);
         $this->assertSame(EXIT_USER_INPUT, $kode);

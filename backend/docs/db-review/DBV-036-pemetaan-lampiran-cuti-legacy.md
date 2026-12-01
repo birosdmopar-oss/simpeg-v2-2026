@@ -50,7 +50,7 @@ Dokumen ini dirujuk dari repo publik: tanpa IP, host, path server, NIP, atau kre
 | Q9 | rsync tim server untuk salin massal; verifikasi `lampiran:manifest` + `lampiran:periksa` (sha256); `lampiran:tarik` untuk delta kecil (**K-M4 03-11 diperbarui**) | `lampiran:periksa --sha256-sumber=<daftar>`: daftar format `sha256sum` (path relatif) dari tim server di sumber dipakai untuk path yang belum punya sha256 di manifest → `beda_checksum` terdeteksi. Runbook MAKE-069 §4a |
 | Q10 | Cakupan rsync seluruh subtree `arsip/` dan `assets/upload/` | Runbook MAKE-069 §4a (tim server) |
 | Q11 | Host arsip lama → redirect 301 ke `/berkas/…`; server lama baca-saja sebagai rollback | Runbook MAKE-069 §4a S4/S5 dan README Impor langkah 7; setelan Nginx/DNS di luar repo |
-| Q12 | Cutover berhenti bila kode 45 hilang > 0,5 % atau ada sampel §5 gagal | Manifest memberi label `document_attachment.path#43/#44/#45`. R1 (review CR P-2): `lampiran:periksa --ambang-hilang=45:0.5` menghitung (hilang + beda_checksum) / (ada + hilang + beda_checksum) tanpa pembulatan (bilangan bulat) dan **keluar 2** bila terlewati; 1 = ada yang hilang di bawah ambang (bukan keputusan berhenti); 0 = lengkap. Runbook S3 memakai opsi ini |
+| Q12 | Cutover berhenti bila kode 45 hilang > 0,5 % atau ada sampel §5 gagal | Manifest memberi label `document_attachment.path#43/#44/#45`. R1 (review CR P-2): `lampiran:periksa --ambang-hilang=45:0.5` menghitung (hilang + beda_checksum) / (ada + hilang + beda_checksum) tanpa pembulatan (bilangan bulat) dan **keluar 2** bila terlewati atau (R2) bila label `#45` tidak ada di manifest (ambang tidak dapat dibuktikan); 1 = ada yang hilang di bawah ambang (bukan keputusan berhenti); 0 = lengkap. Runbook S3 memakai opsi ini |
 
 ## 2. Aturan pemetaan A1–A13
 
