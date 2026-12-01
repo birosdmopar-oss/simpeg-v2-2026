@@ -532,7 +532,8 @@ describe('UserManagementView — U6/U7 (CR-198)', () => {
     expect(wrapper.find('[data-testid="users-loading"]').exists()).toBe(true)
     const pag = wrapper.getComponent(UiPagination)
     expect(pag.props('disabled')).toBe(true)
-    expect(pag.findAll('nav button').every((b) => (b.element as HTMLButtonElement).disabled)).toBe(true)
+    // R1 P1: aria-disabled selama memuat (bukan disabled) supaya fokus tidak lepas ke body.
+    expect(pag.findAll('nav button').every((b) => b.attributes('aria-disabled') === 'true')).toBe(true)
     selesai({ items: [self, active], total: 2, page: 1, per_page: 10 })
     await flushPromises()
     expect(wrapper.getComponent(UiPagination).props('disabled')).toBe(false)

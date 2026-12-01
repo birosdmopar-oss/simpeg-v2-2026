@@ -359,7 +359,12 @@ async function resetFilter(): Promise<void> {
   void nextTick(() => {
     tahanWatcher = false
   })
-  await filterCascade.init()
+  // R1 P2: gagal memuat opsi filter induk tidak boleh menahan daftar di skeleton; daftar tetap dimuat (tanpa induk).
+  try {
+    await filterCascade.init()
+  } catch {
+    /* opsi filter induk kosong; daftar tetap dimuat */
+  }
   await load()
 }
 

@@ -635,4 +635,6 @@ describe('MasterFormDialog — tata letak redesign (CR-028 / ISSUE-007)', () => 
     const footer = document.body.querySelector('[data-ui="form-dialog-footer"]')!
     expect(footer.contains(submitButton())).toBe(true)
     expect(Array.from(footer.querySelectorAll('button')).map((b) => b.textContent?.trim())).toEqual(['Batal', 'Simpan'])
-  })})
+  })
+})
+

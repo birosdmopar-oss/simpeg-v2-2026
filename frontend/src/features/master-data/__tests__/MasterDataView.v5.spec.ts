@@ -174,6 +174,30 @@ describe('MasterDataView V5 — state (K8) dan paginasi (U7)', () => {
     }
   })
 
+  it('R1 P2: Reset Filter tetap memuat daftar walau opsi filter induk gagal dimuat (tidak tertahan di skeleton)', async () => {
+    vi.useFakeTimers()
+    try {
+      const w = await mountMaster('kabupaten-kota')
+      vi.mocked(masterService.list).mockResolvedValue(hasil([]))
+      await w.get('input[data-testid="master-search"]').setValue('zzz')
+      await vi.advanceTimersByTimeAsync(300)
+      await flushPromises()
+      expect(w.find('[data-testid="master-reset-filter"]').exists()).toBe(true)
+
+      vi.mocked(masterService.options).mockRejectedValue(new Error('opsi gagal'))
+      vi.mocked(masterService.list).mockResolvedValue(hasil([baris('1', 'Satu')]))
+      const sebelum = vi.mocked(masterService.list).mock.calls.length
+      await w.get('[data-testid="master-reset-filter"]').trigger('click')
+      await vi.advanceTimersByTimeAsync(400)
+      await flushPromises()
+      expect(masterService.list).toHaveBeenCalledTimes(sebelum + 1)
+      expect(w.find('[data-testid="master-loading"]').exists()).toBe(false)
+      expect(w.findAll('tbody tr')).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('galat muat: error + "Coba lagi" memuat ulang; tanpa respons → offline', async () => {
     vi.mocked(masterService.list).mockRejectedValueOnce(apiError('Terjadi kesalahan server.'))
     const w = await mountMaster('agama')
@@ -200,7 +224,16 @@ describe('MasterDataView V5 — state (K8) dan paginasi (U7)', () => {
     expect(w.find('[data-testid="master-loading"]').exists()).toBe(true)
     const pag = w.getComponent(UiPagination)
     expect(pag.props('disabled')).toBe(true)
-    expect(pag.findAll('nav button').every((b) => (b.element as HTMLButtonElement).disabled)).toBe(true)
+    // R1 P1: aria-disabled selama memuat (bukan disabled) supaya fokus tidak lepas ke body.
+    expect(pag.findAll('nav button').every((b) => b.attributes('aria-disabled') === 'true')).toBe(true)
+    // Klik tombol halaman selama memuat: diabaikan dan fokus tetap di tombol itu.
+    const berikut = pag.get('button[aria-label="Halaman berikutnya"]')
+    ;(berikut.element as HTMLButtonElement).focus()
+    const sebelum = vi.mocked(masterService.list).mock.calls.length
+    await berikut.trigger('click')
+    await flushPromises()
+    expect(masterService.list).toHaveBeenCalledTimes(sebelum)
+    expect(document.activeElement).toBe(berikut.element)
   })
 })
 
