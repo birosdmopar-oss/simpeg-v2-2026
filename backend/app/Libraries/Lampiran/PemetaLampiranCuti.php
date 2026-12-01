@@ -28,8 +28,8 @@ use Throwable;
  * sama dengan manifest dan halaman Arsip ({@see PathLegacy::normalisasi()} + {@see PenyajiUrlBerkas::polaLegacy()}),
  * dipanggil, bukan disalin. Kolom `riwayat_cuti` tidak diubah. Tanpa token `surat_cuti_token` (Q7).
  *
- * Fail-closed (A4–A8, A10, A11): seluruh baris diperiksa lebih dulu; bila ada satu kategori galat, TIDAK ada baris yang
- * ditulis. Penulisan dalam satu transaksi. Jalan ulang idempoten (A9). Laporan hanya jumlah per kategori/kolom/status,
+ * Fail-closed (A4–A8, A10–A12): seluruh baris diperiksa lebih dulu; bila ada satu kategori galat, TIDAK ada baris yang
+ * ditulis. Penulisan dalam satu transaksi; kunci bernama (`GET_LOCK`) menolak jalan paralel. Jalan ulang idempoten (A9). Laporan hanya jumlah per kategori/kolom/status,
  * tanpa NIP, path, atau nama berkas.
  *
  * `created_at` baris lampiran = `riwayat_cuti.updated_at` (cadangan `created_at`). Nilai itu SUDAH UTC: `impor:legacy`
@@ -70,6 +70,12 @@ final class PemetaLampiranCuti
 
     public const A11 = 'A11 NIP tidak ada di pegawai';
 
+    /**
+     * A12 (review CR C-8): NIP baris cocok dengan `pegawai.nip` menurut collation (mis. NBSP/karakter tak terlihat di akhir,
+     * sama dengan pemeriksaan FK) tetapi beda byte. Fail-closed; cek `HEX()` saat gladi.
+     */
+    public const A12 = 'A12 NIP baris beda byte dengan pegawai.nip';
+
     public const SILANG_TANPA_SIGNED = 'kode 45 tanpa akhiran _signed.pdf';
 
     public const SILANG_TANPA_ESIGN = 'kode 45 tanpa esign_hist status 1';
@@ -97,6 +103,36 @@ final class PemetaLampiranCuti
      * }
      */
     public function jalankan(bool $dryRun): array
+    {
+        // Review CR C-3: pemeriksaan A9/A10 berjalan di luar transaksi tulis; kunci bernama mencegah dua jalan paralel
+        // pada DB yang sama menulis ganda. Tanpa menunggu: jalan kedua langsung gagal.
+        $kunci = 'simpeg:impor-lampiran-cuti:' . $this->db->getDatabase();
+        $dapat = $this->db->query('SELECT GET_LOCK(?, 0) AS k', [$kunci]);
+
+        if (! $dapat instanceof ResultInterface || (int) ($dapat->getRowArray()['k'] ?? 0) !== 1) {
+            throw new RuntimeException('Pemetaan lampiran cuti lain sedang berjalan di database ini.');
+        }
+
+        try {
+            return $this->proses($dryRun);
+        } finally {
+            $this->db->query('SELECT RELEASE_LOCK(?)', [$kunci]);
+        }
+    }
+
+    /**
+     * @return array{
+     *     ditulis: bool,
+     *     per_status: array<int|string, array{sumber: int, 45: int, 44: int, tanpa_surat: int, galat: int}>,
+     *     bukti: array<int|string, array{terisi: int, 43: int, kosong: int, galat: int}>,
+     *     baru: array<int, int>,
+     *     sudah_ada: array<int, int>,
+     *     galat: array<string, array<string, int>>,
+     *     silang: array<string, int>,
+     *     info: array<string, int>
+     * }
+     */
+    private function proses(bool $dryRun): array
     {
         $jenis   = $this->jenisRwy();
         $esign   = $this->idEsignSah();
@@ -229,7 +265,8 @@ final class PemetaLampiranCuti
         $normal = PathLegacy::normalisasi($path);
 
         $kategori = match (true) {
-            (int) $r['ada_pegawai'] !== 1                                    => self::A11,
+            $r['nip_pegawai'] === null                                       => self::A11,
+            (string) $r['nip_pegawai'] !== $nip                              => self::A12,
             $normal === null || ! PenyajiUrlBerkas::polaLegacy($normal)      => self::A5,
             mb_strlen($path) > self::PANJANG_PATH                            => self::A5_PANJANG,
             self::nipPathBeda($normal, $nip)                                 => self::A6,
@@ -414,8 +451,8 @@ final class PemetaLampiranCuti
     }
 
     /**
-     * Baris `riwayat_cuti` per batch kunci, dengan penanda NIP ada di `pegawai` (A11; JOIN memakai collation kolom,
-     * sama dengan pemeriksaan FK `document_attachment.NIP`).
+     * Baris `riwayat_cuti` per batch kunci, dengan `pegawai.nip` padanannya (A11 bila NULL; A12 bila beda byte; JOIN memakai
+     * collation kolom, sama dengan pemeriksaan FK `document_attachment.NIP`).
      *
      * @return iterable<array<string, mixed>>
      */
@@ -428,7 +465,7 @@ final class PemetaLampiranCuti
         do {
             $hasil = $this->db->query(
                 "SELECT rc.id_riwayat_cuti, rc.nip, rc.status, rc.file_bukti, rc.file_sc_signed_bef, rc.file_surat_cuti, rc.created_at, rc.updated_at,
-                        CASE WHEN p.nip IS NULL THEN 0 ELSE 1 END AS ada_pegawai
+                        p.nip AS nip_pegawai
                    FROM `{$rc}` rc LEFT JOIN `{$peg}` p ON p.nip = rc.nip
                   WHERE rc.id_riwayat_cuti > ? ORDER BY rc.id_riwayat_cuti LIMIT " . self::BATCH,
                 [$dari],

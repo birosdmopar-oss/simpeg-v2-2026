@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Database\Lampiran;
 
+use App\Commands\ImporLampiranCuti;
 use App\Libraries\Lampiran\ManifestLampiran;
 use App\Libraries\Lampiran\PemetaLampiranCuti;
 use CodeIgniter\Test\StreamFilterTrait;
+use Config\Services;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\DatabaseTestCase;
 
@@ -249,6 +251,58 @@ final class PemetaLampiranCutiTest extends DatabaseTestCase
         $this->assertSame(['document_attachment.path#45' => 1, 'riwayat_cuti.file_surat_cuti' => 1], $m[self::SURAT_TTE]['rujukan']);
         $this->assertSame(['document_attachment.path#43' => 1, 'riwayat_cuti.file_bukti' => 1], $m['arsip/000000000000000001/cuti/ss_x.pdf']['rujukan']);
         $this->assertSame(['document_attachment.path' => 1], $m['arsip/000000000000000001/rw/sk.pdf']['rujukan']);
+    }
+
+    /**
+     * Review CR C-8: `--konfirmasi` salah/kosong → keluar 7 tanpa tulis (juga dry-run).
+     */
+    public function testKonfirmasiSalahTanpaTulis(): void
+    {
+        $this->cuti(['status' => 1, 'file_surat_cuti' => self::SURAT_TTE]);
+
+        foreach ([['konfirmasi' => 'db_lain'], ['konfirmasi' => 'db_lain', 'dry-run' => null], []] as $opsi) {
+            $this->resetStreamFilterBuffer();
+            $kode = (new ImporLampiranCuti(Services::logger(), Services::commands()))->run($opsi);
+
+            $this->assertSame(EXIT_USER_INPUT, $kode);
+            $this->assertStringContainsString('--konfirmasi harus sama persis', $this->getStreamFilterBuffer());
+        }
+
+        $this->assertSame(0, $this->db->table('document_attachment')->countAllResults());
+    }
+
+    /**
+     * Review CR C-8: A10 untuk kode 43 (lampiran pengajuan sudah ada dengan path berbeda).
+     */
+    public function testLampiranPengajuanSudahAdaBerbedaGagal(): void
+    {
+        $id = $this->cuti(['status' => 1, 'file_surat_cuti' => null, 'file_bukti' => 'arsip/000000000000000001/cuti/ss_x.pdf']);
+        $this->db->table('document_attachment')->insert(['NIP' => self::NIP, 'id_riwayat' => 43, 'id_entri' => (string) $id, 'path' => '2025/01/' . str_repeat('a', 32) . '.pdf']);
+
+        $lap = (new PemetaLampiranCuti($this->db))->jalankan(false);
+
+        $this->assertSame([PemetaLampiranCuti::A10 => ['file_bukti' => 1]], $lap['galat']);
+        $this->assertSame(1, $this->db->table('document_attachment')->countAllResults(), 'tanpa baris baru');
+    }
+
+    /**
+     * Review CR C-8 (A12, INFO-4 DBV-035): NIP baris berakhiran NBSP cocok dengan `pegawai.nip` menurut collation (FK pun
+     * menerimanya) tetapi beda byte → A12 fail-closed (NBSP tidak dibuang), juga untuk path `assets/upload/` (tanpa A6).
+     */
+    public function testNipBerNbspGagalA12(): void
+    {
+        $this->db->query('SET FOREIGN_KEY_CHECKS = 0');
+
+        try {
+            $this->cuti(['status' => 1, 'nip' => self::NIP . "\u{00A0}", 'file_surat_cuti' => 'assets/upload/cuti/x.pdf']);
+        } finally {
+            $this->db->query('SET FOREIGN_KEY_CHECKS = 1');
+        }
+
+        $lap = (new PemetaLampiranCuti($this->db))->jalankan(false);
+
+        $this->assertSame([PemetaLampiranCuti::A12 => ['file_surat_cuti' => 1]], $lap['galat']);
+        $this->assertSame(0, $this->db->table('document_attachment')->countAllResults());
     }
 
     // ---- Bantuan -------------------------------------------------------------------------------------------------

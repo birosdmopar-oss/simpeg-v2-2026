@@ -293,6 +293,20 @@ Rinci di `backend/docs/db-review/DBV-036-pemetaan-lampiran-cuti-legacy.md`. Ring
 - **K-M4 diperbarui (Q9):** salin massal ±409 GB memakai **rsync oleh tim server**, bukan tarik HTTP. `lampiran:manifest`
   + `lampiran:periksa` tetap menjadi verifikator; `lampiran:periksa --sha256-sumber=<daftar>` membandingkan dengan
   daftar `sha256sum` yang dibuat tim server di sumber. `lampiran:tarik` cukup untuk sisa/delta kecil.
+- **Daftar sha256 sumber (tim server, tanpa host di repo).** Dibuat dari akar salinan lama yang berisi `arsip/` dan
+  `assets/upload/`, dengan path relatif, mis.:
+
+  ```bash
+  cd <AKAR_ARSIP_LAMA>
+  find arsip assets/upload -type f -print0 | xargs -0 sha256sum > <KERJA>/sha256-sumber.txt
+  ```
+
+  `lampiran:periksa` mencetak `sha256 acuan dari daftar sumber: <n> path`; n = 0 berarti akar daftar salah (dibuat
+  ulang). Nama berkas berisi `\` atau baris baru ditulis `sha256sum` dengan awalan `\`, dan nama non-UTF-8 tidak sah:
+  seluruh daftar ditolak (fail-closed, pesan hanya nomor baris); buang/tangani baris itu lalu buat ulang.
+- **Waktu hash:** pembandingan sha256 **penuh** dilakukan di S1/S2 (di luar jendela cutover). Di S3 cukup daftar
+  **delta** (berkas yang berubah/baru sejak S2) + sampel DBV-036 §5, karena meng-hash seluruh ±409 GB tidak muat di
+  jendela 00.00–01.00.
 - **Cakupan rsync (Q10):** seluruh subtree `arsip/` dan `assets/upload/`, bukan hanya path manifest (QR lama bisa
   menunjuk berkas yang tidak lagi dirujuk DB).
 - **Tahap salin (tim server; syarat dari WS-2):**
@@ -302,15 +316,17 @@ Rinci di `backend/docs/db-review/DBV-036-pemetaan-lampiran-cuti-legacy.md`. Ring
   | S0 | Inventaris ukuran/jumlah per subtree dan per tahun (tanpa nama); cek symlink di sumber | Angka dicatat; symlink = 0 atau diputus |
   | S1 | rsync mode arsip **tanpa `--delete`**, tanpa mengikuti symlink, batas laju di jam kerja; hak tujuan 0640/0750, grup dibaca Nginx (ADR-038 §2.4) | Tanpa galat I/O; jumlah ≈ S0 |
   | S2 | rsync delta berkala | Durasi delta < jendela cutover |
-  | S3 | Freeze unggahan legacy → rsync delta akhir → `impor:legacy` → `impor:lampiran-cuti` → `lampiran:manifest` → `lampiran:periksa --sha256-sumber` | Ambang Q12 di bawah; sha256 sampel DBV-036 §5 cocok |
+  | S3 | Freeze unggahan legacy → rsync delta akhir → `impor:legacy` → `impor:lampiran-cuti` → `lampiran:manifest` → `lampiran:periksa --ambang-hilang=45:0.5 --sha256-sumber=<daftar delta>` | Kode keluar ≠ 2 (ambang Q12); sha256 sampel DBV-036 §5 cocok |
   | S4 | Host arsip lama dialihkan (Q11) | Uji URL QR lama DBV-036 §6 lolos |
   | S5 | Rollback: host dikembalikan ke server arsip lama (baca-saja) | Diuji sebelum S4 |
 
 - **URL QR lama (Q11, QA-31):** host arsip lama → **redirect 301** ke `<ALAMAT_V2>/berkas/arsip/…` (dua regex ADR-038 yang
   sama, `ReadmeBerkasNginxTest`); server arsip lama tetap hidup **baca-saja** sebagai rollback. Setelan Nginx/DNS di
   luar repo; hasil uji dicatat di `README-deploy.md` §1l tanpa host.
-- **Ambang (Q12):** baris lampiran tetap dibuat walau berkasnya hilang; **cutover berhenti bila
-  `document_attachment.path#45` `persen_hilang` > 0,5** (keluaran `lampiran:periksa`) atau ada sampel DBV-036 §5 yang gagal.
+- **Ambang (Q12):** baris lampiran tetap dibuat walau berkasnya hilang. `lampiran:periksa --ambang-hilang=45:0.5`
+  menghitung (hilang + beda_checksum) / total untuk `document_attachment.path#45` tanpa pembulatan; **kode keluar 2 =
+  ambang terlewati → cutover berhenti**. Kode keluar 1 (ada yang hilang di bawah ambang, termasuk modul lain) bukan
+  keputusan berhenti. Sampel DBV-036 §5 yang gagal juga menghentikan cutover.
 
 ## 5. Perubahan mesin yang dibutuhkan
 
@@ -340,8 +356,8 @@ Rinci di `backend/docs/db-review/DBV-036-pemetaan-lampiran-cuti-legacy.md`. Ring
 5. `impor:lampiran-cuti --dry-run` → `impor:lampiran-cuti` (CR-180b/DBV-036; keluar 1 = galat fail-closed, cutover
    berhenti sampai diputus).
 6. Salin berkas: rsync tim server S0–S3 (§4a, Q9/Q10) → `lampiran:manifest` → `lampiran:tarik` hanya untuk sisa/delta
-   kecil (alamat dasar https dari operator) → `lampiran:periksa --sha256-sumber=<daftar>`; ambang Q12 (kode 45 hilang
-   ≤ 0,5 %) dan sampel DBV-036 §5.
+   kecil (alamat dasar https dari operator) → `lampiran:periksa --ambang-hilang=45:0.5 --sha256-sumber=<daftar>`;
+   kode keluar 2 = ambang Q12 terlewati → berhenti; sampel DBV-036 §5.
 7. Alihkan host arsip lama: redirect 301 ke `/berkas/…`, server lama baca-saja (Q11, S4/S5); uji URL QR lama.
 8. Cron integrasi diaktifkan.
 

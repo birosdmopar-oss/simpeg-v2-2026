@@ -8,7 +8,9 @@ Alur `[CR]+[DBV]`:
 2. DB Validator (WS-2) me-review dengan checklist §7 dan memberi approve.
 3. Reviewer CR me-merge dengan izin Horii.
 
-**Status:** ⏳ menunggu review DB Validator. Angka gladi D-1..D-10 (§6) belum ada.
+**Status:** ✅ APPROVE WS-2 (DB Validator) @`79b6564b`, 01-12-2026 (lihat "Keputusan DB Validator"). R1 (review CR P-1/P-2,
+C-3/C-5/C-7/C-8) mengubah kode; **WS-2 mengecek ulang bagian DB sesudah R1**. Angka gladi D-1..D-10 (§6) belum ada.
+Merge oleh reviewer CR hanya dengan izin Horii.
 
 **Penulis:** Handling Case (izin #20.5, cakupan K2), 01-12-2026. Acuan: kerangka WS-2 "DBV-036 — KERANGKA review"
 30-11-2026 (di luar repo) dan keputusan Horii 30-11-2026 "setuju semua usulan WS-2" (Q1–Q12).
@@ -27,7 +29,7 @@ Dokumen ini dirujuk dari repo publik: tanpa IP, host, path server, NIP, atau kre
 
 | Hal | Isi |
 |---|---|
-| Perubahan | Command baru `impor:lampiran-cuti` (`App\Commands\ImporLampiranCuti` + `App\Libraries\Lampiran\PemetaLampiranCuti`). Label manifest per kode lampiran cuti (`ManifestLampiran`). `lampiran:periksa` mendapat `--sha256-sumber` dan `persen_hilang`. README Impor dan runbook `docs/migrasi/MAKE-069-rencana.md` §4a/§6 |
+| Perubahan | Command baru `impor:lampiran-cuti` (`App\Commands\ImporLampiranCuti` + `App\Libraries\Lampiran\PemetaLampiranCuti`). Label manifest per kode lampiran cuti (`ManifestLampiran`). `lampiran:periksa` mendapat `--sha256-sumber`, `persen_hilang`, dan (R1) `--ambang-hilang=<kode>:<persen>` dengan kode keluar 2. README Impor dan runbook `docs/migrasi/MAKE-069-rencana.md` §4a/§6 |
 | Skema berubah? | **Tidak.** Tanpa migration, tanpa DDL. `riwayat_cuti` [K] (DBV-022), `document_attachment` [K], `surat_cuti_token` [V2] (DBV-030) tidak diubah |
 | Aplikasi berubah? | Tidak. Jalur baca v2 (`SuratCutiService::tte()`/`adaTte()`, `VerifikasiSuratCutiService::pdfTte()`, pagar `EsignCutiService`, Arsip F-10) dan FE tidak disentuh |
 | Data ditulis | Baris `document_attachment` kode 45/44/43 saja. `riwayat_cuti` tidak diubah |
@@ -48,7 +50,7 @@ Dokumen ini dirujuk dari repo publik: tanpa IP, host, path server, NIP, atau kre
 | Q9 | rsync tim server untuk salin massal; verifikasi `lampiran:manifest` + `lampiran:periksa` (sha256); `lampiran:tarik` untuk delta kecil (**K-M4 03-11 diperbarui**) | `lampiran:periksa --sha256-sumber=<daftar>`: daftar format `sha256sum` (path relatif) dari tim server di sumber dipakai untuk path yang belum punya sha256 di manifest → `beda_checksum` terdeteksi. Runbook MAKE-069 §4a |
 | Q10 | Cakupan rsync seluruh subtree `arsip/` dan `assets/upload/` | Runbook MAKE-069 §4a (tim server) |
 | Q11 | Host arsip lama → redirect 301 ke `/berkas/…`; server lama baca-saja sebagai rollback | Runbook MAKE-069 §4a S4/S5 dan README Impor langkah 7; setelan Nginx/DNS di luar repo |
-| Q12 | Cutover berhenti bila kode 45 hilang > 0,5 % atau ada sampel §5 gagal | Manifest memberi label `document_attachment.path#43/#44/#45`; `lampiran:periksa` mencetak `persen_hilang` per label. Runbook: `document_attachment.path#45` `persen_hilang` > 0,5 → berhenti |
+| Q12 | Cutover berhenti bila kode 45 hilang > 0,5 % atau ada sampel §5 gagal | Manifest memberi label `document_attachment.path#43/#44/#45`. R1 (review CR P-2): `lampiran:periksa --ambang-hilang=45:0.5` menghitung (hilang + beda_checksum) / (ada + hilang + beda_checksum) tanpa pembulatan (bilangan bulat) dan **keluar 2** bila terlewati; 1 = ada yang hilang di bawah ambang (bukan keputusan berhenti); 0 = lengkap. Runbook S3 memakai opsi ini |
 
 ## 2. Aturan pemetaan A1–A13
 
@@ -68,13 +70,17 @@ dipanggil, bukan disalin) lalu `PenyajiUrlBerkas::polaLegacy()` (dua regex ADR-0
 | A9 | Sudah ada tepat satu baris kode sama untuk `id_entri` itu, dengan `path` dan `NIP` sama | Dilewati | `sudah_ada(A9)` per kode |
 | A10 | Sudah ada baris kelompok sama (surat = 44/45, bukti = 43) untuk `id_entri` itu dengan kode, path, atau NIP berbeda, atau lebih dari satu baris | Tidak dipetakan | **galat** `A10 …` per kolom |
 | A11 | `riwayat_cuti.nip` tidak ada di `pegawai` (JOIN memakai collation kolom, sama dengan pemeriksaan FK) | Tidak dipetakan (mencegah MySQL 1452) | **galat** `A11 …` per kolom |
-| A12 | NIP dengan NBSP/karakter tak terlihat | Mengikuti normalisasi `kode()` impor [K]; sisa yang tidak cocok jatuh ke A11 | — |
+| A12 | NIP dengan NBSP/karakter tak terlihat (normalisasi `kode()` impor [K] tidak membuang NBSP) | R1: collation `utf8mb4_unicode_ci` (dan FK) **mencocokkan** NIP berakhiran NBSP dengan `pegawai.nip`, jadi kasus ini tidak jatuh ke A11. Kini dibandingkan byte dengan `pegawai.nip` padanannya: beda → tidak dipetakan | **galat** `A12 …` per kolom (cek `HEX()` saat gladi) |
 | A13 | Berkas hilang / ukuran 0 / bukan PDF di storage | Tidak diperiksa saat pemetaan | `lampiran:periksa` per kode + sampel §5 (ambang Q12) |
 
 Aturan umum:
 - **Fail-closed:** semua baris diperiksa dulu. Bila ada satu galat, **tidak ada baris yang ditulis** dan command keluar 1.
 - **Satu transaksi** per jalan (`transBegin` → `insertBatch` per 2.000 → `transCommit`; galat → `transRollback`, pesan DB
-  diganti pesan umum karena bisa memuat nilai baris).
+  diganti pesan umum karena bisa memuat nilai baris). R1: gagal **di tengah** penulisan (sesudah potongan pertama
+  `insertBatch` CI4 per 100 baris) diuji dengan trigger `SIGNAL` → 0 baris, keluar 1.
+- **Kunci bernama** (R1, review CR C-3): `GET_LOCK('simpeg:impor-lampiran-cuti:<db>', 0)` di awal jalan, dilepas di
+  `finally`. Jalan kedua yang paralel langsung gagal ("Pemetaan lampiran cuti lain sedang berjalan …"), sehingga
+  pemeriksaan A9/A10 di luar transaksi tulis tidak bisa berujung tulis ganda.
 - `--dry-run` menjalankan pemeriksaan yang sama dan menghasilkan angka yang sama, tanpa tulis.
 - Keluaran (layar) hanya jumlah per status/kode/kategori/kolom, **tanpa NIP, path, atau nama berkas** (diuji).
 - Info tambahan (bukan galat): jumlah path `assets/upload/` dan path `arsip/` di luar bentuk `arsip/<nip>/cuti/<nama>`.
@@ -103,12 +109,20 @@ GALAT <kategori> (<kolom>): <n>           (bila ada; jalan ditahan)
   R1a). Command membaca `riwayat_cuti` **v2 hasil impor**, dan `impor:legacy` sudah mengonversi DATETIME legacy WIB → UTC
   (`Transformasi::waktuUtc`, aturan umum R1a). Jadi nilainya disalin tanpa konversi; konversi kedua akan menggeser 7 jam.
   Cadangan bila `updated_at` NULL: `riwayat_cuti.created_at` (juga sudah UTC). Test mengunci nilai disalin persis.
+  Syarat (review CR C-1, WS-2): `riwayat_cuti.updated_at` ber-`ON UPDATE CURRENT_TIMESTAMP`, jadi pemetaan dijalankan
+  langsung sesudah impor, sebelum aplikasi/cron aktif dan tanpa perbaikan manual di antaranya (urutan MAKE-069 §6 sudah
+  begitu); N1 juga bergantung pada `impor:legacy --zona-sumber=WIB` yang benar. Bila `updated_at` dan `created_at` sumber
+  sama-sama NULL, `created_at` lampiran NULL (INFO-2 WS-2; dihitung saat gladi).
 - **N2 [V2] berkas keputusan untuk A4/A6 belum dibuat.** Kerangka menyebut A4/A6 "kecuali lewat berkas keputusan".
-  Karena D-1/D-3 belum ada, PR ini hanya fail-closed. Bila angka gladi menunjukkan A4/A6 > 0, jalur keputusan
-  (daftar `id_riwayat_cuti` di folder kerja) diusulkan sebagai CR lanjutan.
+  Karena D-1/D-3 belum ada, PR ini hanya fail-closed. Bila angka gladi menunjukkan A4/A6 > 0 (G-4/G-5), jalur keputusan
+  (daftar `id_riwayat_cuti` di folder kerja) dibuat sebagai CR lanjutan **dan dijadwalkan sebelum gladi akhir** (review
+  CR C-7); sampai itu ada, cutover tertahan oleh fail-closed.
 - **N3 [V2] A1 mencakup karakter tak terlihat**, sedangkan `tteLegacy` memakai `trim` biasa. Akibatnya: `file_surat_cuti`
   berisi U+200B saja + `file_sc_signed_bef` terisi → A4 (galat), bukan 45. Pagar CR-180a tetap mengunci TTE ulang untuk
-  baris itu (arah aman).
+  baris itu (arah aman). Kasus tepi lain (review CR C-2, INFO-1 WS-2): (i) `file_sc_signed_bef` hanya karakter tak
+  terlihat + surat sah → kode 45 (ikut pagar), terlihat di pemeriksaan silang bila tanpa `_signed.pdf`/`esign_hist` —
+  cek `HEX(file_sc_signed_bef)` baris itu saat gladi; (ii) kedua kolom hanya karakter tak terlihat → A1, sementara pagar
+  menganggapnya TTE (TTE ulang terkunci, tidak ada surat tampil). Arah aman; jumlahnya diminta di D-1.
 - **N4 [V2] path > 200 karakter** digolongkan A5 (`A5 path lebih dari 200 karakter`), supaya tidak terpotong/ditolak
   MySQL di tengah transaksi.
 - **N5 [K] tanpa `audit_logs`.** Baris ditulis lewat query builder (seperti `impor:legacy`), bukan
@@ -118,6 +132,14 @@ GALAT <kategori> (<kolom>): <n>           (bila ada; jalan ditahan)
 - **N7 [K]** kode 43/44/45 adalah [V2] (`SeedJenisRwyLayananFase4`, tidak ada di legacy), jadi `document_attachment`
   hasil impor legacy tidak memuat kode itu; A10 hanya terpicu bila v2 sudah dipakai sebelum pemetaan (D-10) atau
   bila pemetaan diulang sesudah data berubah. Prasyarat: bila kode 43/44/45 tidak ada di `jenis_rwy`, command gagal.
+- **N8 [V2] (R1) A12 eksplisit** — lihat tabel §2.
+- **N9 [K] (review CR C-4)** — saat insert gagal, CI4 (`MySQLi\Connection`) menulis pesan galat MySQL ke `writable/logs`
+  sebelum exception diganti pesan umum; pesan 1062/1366 bisa memuat potongan nilai. Sama dengan `impor:legacy`; log di
+  server, tidak di repo.
+- **N10 (review CR C-6)** — angka per status (`kode45`/`kode44`) adalah **klasifikasi**; baris yang kemudian kena A8/A10
+  tetap terhitung di sana. Angka yang benar-benar ditulis ada di `kode N: baru=`.
+- **N11 (INFO-4 WS-2)** — `file_bukti` dan `file_surat_cuti` pada cuti yang **sama** yang menunjuk path sama bukan A8; dua
+  baris (43 + 44/45) ditulis. Tidak terjadi menurut pola nama legacy (`ss_…` vs `co_…`).
 
 ## 5. Sampel PDF dan uji URL QR lama
 
@@ -141,7 +163,7 @@ negatif di luar regex/folder/traversal) mengikuti kerangka WS-2 §5–§6 tanpa 
 | G-7 | A10 / A11 | D-10 / impor | 0 | _belum_ |
 | G-8 | `--dry-run` = jalan sungguhan | gladi | Identik | _belum_ |
 | G-9 | Inventaris S0 dan laju salin | D-5 | Durasi delta S2 < jendela cutover | _belum_ |
-| G-10 | `lampiran:periksa` `document_attachment.path#45` `persen_hilang` | gladi | ≤ 0,5 (D-8) | _belum_ |
+| G-10 | `lampiran:periksa --ambang-hilang=45:0.5` untuk `document_attachment.path#45` (hilang + beda_checksum) | gladi | Kode keluar ≠ 2 (≤ 0,5 %, D-8) | _belum_ |
 | G-11 | Sampel §5 lolos | D-9 | 100 % kode 45 kriteria 1–5 | _belum_ |
 | G-12 | Uji URL QR lama (positif/negatif) | D-7 | Semua lolos | _belum_ |
 
@@ -151,9 +173,9 @@ negatif di luar regex/folder/traversal) mengikuti kerangka WS-2 §5–§6 tanpa 
 |---|---|---|
 | 1 | Kriteria 44/45 = `tteLegacy` (dipanggil); test A2/A3/A4 | `PemetaLampiranCuti::jalankan`; `PemetaLampiranCutiTest::testKode45Dan44Dan43DitulisApaAdanya`, kasus `A4 hanya file_sc_signed_bef` |
 | 2 | Normalisasi sama dengan `ManifestLampiran`; test traversal, absolut, byte kontrol, ter-encode, di luar regex | `PathLegacy::normalisasi` + `PenyajiUrlBerkas::polaLegacy`; provider `kasusGalat` (A5 ×12) |
-| 3 | A6, A7, A8, A10, A11 gagal dengan jumlah; pesan tanpa NIP/path | provider `kasusGalat`, `testPathDirujukDuaCutiGagal`, `testNipTidakAdaDiPegawaiGagalSebelumFk`, `testIdempotenDanSudahAdaBerbedaGagal`; `assertBebasDataPribadi` |
+| 3 | A6, A7, A8, A10, A11 gagal dengan jumlah; pesan tanpa NIP/path | provider `kasusGalat`, `testPathDirujukDuaCutiGagal`, `testNipTidakAdaDiPegawaiGagalSebelumFk`, `testIdempotenDanSudahAdaBerbedaGagal`; R1: `testLampiranPengajuanSudahAdaBerbedaGagal` (A10 kode 43), `testNipBerNbspGagalA12`, `testKonfirmasiSalahTanpaTulis`; `assertBebasDataPribadi` |
 | 4 | Idempoten; `--dry-run` angka sama tanpa tulis | `testIdempotenDanSudahAdaBerbedaGagal`, `testDryRunAngkaSamaTanpaTulis` |
-| 5 | Satu transaksi; fail-closed → 0 baris; `DatabaseTestCase` | provider `kasusGalat` (baris sah ikut tertahan); tanpa DDL/koneksi kedua (`SET FOREIGN_KEY_CHECKS` sesi hanya untuk menyusun data A11), jadi tanpa `db-isolasi-penuh` |
+| 5 | Satu transaksi; fail-closed → 0 baris; `DatabaseTestCase` | provider `kasusGalat` (baris sah ikut tertahan; `SET FOREIGN_KEY_CHECKS` sesi hanya untuk menyusun data A11/A12, tanpa tanda). R1: `PemetaLampiranCutiTransaksiTest` `#[Group('db-isolasi-penuh')]` (trigger DDL + koneksi kedua): gagal di tengah penulisan 150 baris → 0 baris, pesan umum, keluar 1 (mutasi tanpa `transBegin`/`transRollback` merah); jalan paralel ditolak kunci |
 | 6 | Isi baris; `riwayat_cuti` tidak diubah | `testKode45Dan44Dan43DitulisApaAdanya` |
 | 7 | Jalur baca end-to-end | `tests/Layanan/Esign/LampiranCutiLegacyJalurBacaTest.php`: `tte()`, `pdfTte()`, `adaTte`, pagar TTE tetap mengunci walau `file_sc_signed_bef` dikosongkan, Arsip `url_berkas` = `/berkas/<path>` |
 | 8 | Rekonsiliasi per status tanpa data pribadi | `testTanpaSuratDibuangTercatatDanRekonsiliasiPerStatus` |
@@ -162,9 +184,27 @@ negatif di luar regex/folder/traversal) mengikuti kerangka WS-2 §5–§6 tanpa 
 | 11 | Data uji sintetis; tanpa host/IP/path server | Semua test |
 | 12 | Dokumen ini memuat Q1–Q12 dan angka gladi | §1, §6 |
 
-Q9/Q12 tambahan: `tests/unit/Lampiran/PemeriksaLampiranSha256Test.php` (daftar `sha256sum`, beda checksum, persen hilang,
-daftar rusak ditolak tanpa path) dan `PemetaLampiranCutiTest::testManifestMemberiLabelPerKodeCuti`.
+Q9/Q12 tambahan: `tests/unit/Lampiran/PemeriksaLampiranSha256Test.php` (daftar `sha256sum`, beda checksum, cakupan daftar
+dan peringatan 0, daftar rusak/tidak ada ditolak tanpa path, ambang di bawah / tepat / di atas 0,5 % (0,504 %), kode
+keluar 0/1/2/7) dan `PemetaLampiranCutiTest::testManifestMemberiLabelPerKodeCuti`.
 
 ## Keputusan DB Validator
 
-_Belum ada._
+**✅ APPROVE WS-2 @`79b6564b` (01-12-2026).** Ringkasan putusan (dokumen kerja WS-2 di luar repo):
+
+- Checklist §7 butir 1–12 terpenuhi; skema tidak berubah; tidak ada data nyata.
+- **N1 BENAR** (bukti: `DaftarTabel` `riwayat_cuti` tanpa `waktuBisnis`; `PengimporLegacy` memanggil
+  `Transformasi::waktuUtc` untuk kolom `datetime`; konversi kedua menggeser 7 jam). Syarat: pemetaan sebelum aplikasi/cron
+  aktif (`updated_at` ber-`ON UPDATE`); urutan MAKE-069 §6 memenuhi.
+- **N2 SETUJU** (berkas keputusan A4/A6 = CR lanjutan hanya bila G-4/G-5 > 0; sampai itu fail-closed menahan cutover).
+- **N3 SETUJU.** **N4 SETUJU** (`mb_strlen` tepat untuk VARCHAR(200)).
+- `SET FOREIGN_KEY_CHECKS` di test A11 aman tanpa `db-isolasi-penuh` (variabel sesi, bukan DDL; dipulihkan di `finally`).
+- `--sha256-sumber` dan `persen_hilang` benar; label `#43/#44/#45` lolos MySQL 8.0 dan MariaDB 10.4 (CI #1081).
+- Slot gladi G-1..G-12 kosong diterima; bukan syarat merge, tetapi wajib diisi di gladi sebelum cutover.
+- Catatan non-blok: **INFO-1** (kebalikan N3, cek `HEX(file_sc_signed_bef)` saat gladi), **INFO-2** (`created_at` NULL bila
+  sumber NULL), **INFO-3** (daftar `sha256sum` dari akar berisi `arsip/` dan `assets/upload/`, path relatif; contoh perintah
+  di runbook §4a), **INFO-4** (bukti dan surat satu cuti dengan path sama bukan A8). Semuanya sudah dicatat di §4 / runbook.
+
+**Cek ulang sesudah R1:** R1 mengubah kode (`PemetaLampiranCuti`: kunci `GET_LOCK`, A12; `PemeriksaLampiran` +
+`lampiran:periksa`: ambang, cakupan) dan menambah test `db-isolasi-penuh`. WS-2 mengecek ulang bagian DB pada commit R1.
+_Hasil cek ulang: belum._
