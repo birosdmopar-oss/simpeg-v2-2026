@@ -90,7 +90,11 @@ function goTo(next: number): void {
   void load()
 }
 
+/** CR-212 R2 (N1): kotak tanggal dipasang ulang saat reset supaya teks tidak sah (model sudah '') tidak tertinggal. */
+const kunciTanggal = ref(0)
+
 function resetFilter(): void {
+  kunciTanggal.value += 1
   layanan.value = ''
   status.value = ''
   tanggalMulai.value = ''
@@ -169,6 +173,7 @@ onMounted(() => {
         @update:model-value="status = ($event ?? '') as '' | '1' | '2'"
       />
       <UiTextField
+        :key="`mulai-${kunciTanggal}`"
         v-model="tanggalMulai"
         type="date"
         label="Dari tanggal"
@@ -179,6 +184,7 @@ onMounted(() => {
         data-testid="integrasi-filter-mulai"
       />
       <UiTextField
+        :key="`selesai-${kunciTanggal}`"
         v-model="tanggalSelesai"
         type="date"
         label="Sampai tanggal"

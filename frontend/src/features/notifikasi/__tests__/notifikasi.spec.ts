@@ -101,6 +101,11 @@ describe('useRingkasanNotifikasi', () => {
     expect(totalRingkasan({ ...RINGKASAN, berita_belum_dibaca: 4 })).toBe(7)
   })
 
+  it('CR-212 R2 (putusan Horii): tiket Halo TIDAK dihitung di angka lonceng/menu Notifikasi', () => {
+    expect(totalRingkasan({ ...RINGKASAN, tiket_belum_dibaca: 5 })).toBe(3)
+    expect(totalRingkasan({ ...RINGKASAN, notifikasi_belum_dibaca: 0, butuh_approval: 0, tiket_belum_dibaca: 9 })).toBe(0)
+  })
+
   it('satu instance bersama, polling 60 detik, galat mempertahankan nilai terakhir', async () => {
     vi.useFakeTimers()
     const Pemakai = { setup: () => useRingkasanNotifikasi(), render: () => h('div') }

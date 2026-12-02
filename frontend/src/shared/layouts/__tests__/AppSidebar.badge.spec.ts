@@ -47,7 +47,7 @@ describe('AppSidebar — badge item (CR-212: angka hitung menggantikan titik)', 
     expect(badge.text()).toBe('4')
     expect(badge.attributes('aria-hidden')).toBe('true')
     expect(badge.classes()).not.toContain('absolute')
-    expect(w.get('[data-testid="nav-halo"]').attributes('aria-label')).toBe('Halo Simpeg, 4 belum dibaca')
+    expect(w.get('[data-testid="nav-halo"]').attributes('aria-label')).toBe('Halo Simpeg, 4 perlu perhatian')
   })
 
   it('ciut (desktop): angka tetap terlihat, menempel di sudut ikon; tanpa titik; aria-label menyertakan jumlah', async () => {
@@ -56,7 +56,7 @@ describe('AppSidebar — badge item (CR-212: angka hitung menggantikan titik)', 
     expect(badge.text()).toBe('4')
     expect(badge.classes()).toEqual(expect.arrayContaining(['absolute', 'ring-2', 'ring-white']))
     expect(w.find('[data-testid="nav-halo-titik"]').exists()).toBe(false)
-    expect(w.get('[data-testid="nav-halo"]').attributes('aria-label')).toBe('Halo Simpeg, 4 belum dibaca')
+    expect(w.get('[data-testid="nav-halo"]').attributes('aria-label')).toBe('Halo Simpeg, 4 perlu perhatian')
   })
 
   it.each([
@@ -68,7 +68,7 @@ describe('AppSidebar — badge item (CR-212: angka hitung menggantikan titik)', 
     for (const ciut of [false, true]) {
       const w = await pasang(ciut, n)
       expect(w.get('[data-testid="nav-halo-badge"]').text()).toBe(teks)
-      expect(w.get('[data-testid="nav-halo"]').attributes('aria-label')).toBe(`Halo Simpeg, ${n} belum dibaca`)
+      expect(w.get('[data-testid="nav-halo"]').attributes('aria-label')).toBe(`Halo Simpeg, ${n} perlu perhatian`)
       w.unmount()
     }
   })

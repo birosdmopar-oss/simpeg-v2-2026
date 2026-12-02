@@ -56,10 +56,14 @@ function berhenti(): void {
   if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', saatTerlihat)
 }
 
-/** Jumlah semua angka lonceng; `null` (sumber belum tersedia) dihitung 0. */
+/**
+ * Angka lonceng & menu Notifikasi: notifikasi belum dibaca + butuh approval + berita belum dibaca; `null` dihitung 0.
+ * CR-212 R2 (putusan Horii 02-12): `tiket_belum_dibaca` TIDAK dihitung di sini — tiket Halo hanya dihitung di menu
+ * Halo Simpeg (`Ringkasan.badge`), supaya tidak dobel.
+ */
 export function totalRingkasan(r: RingkasanNotifikasi | null): number {
   if (!r) return 0
-  return r.notifikasi_belum_dibaca + r.butuh_approval + (r.berita_belum_dibaca ?? 0) + (r.tiket_belum_dibaca ?? 0)
+  return r.notifikasi_belum_dibaca + r.butuh_approval + (r.berita_belum_dibaca ?? 0)
 }
 
 export function useRingkasanNotifikasi(): {

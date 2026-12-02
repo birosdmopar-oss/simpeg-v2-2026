@@ -21,11 +21,16 @@ enableAutoUnmount(afterEach)
 
 const q = <E extends Element = HTMLElement>(sel: string) => document.body.querySelector<E>(sel)
 
+/** Seperti browser: `beforeinput` (ditangani UiDatePicker per segmen) lalu, bila tidak dibatalkan, perubahan bawaan + `input`. */
 async function ketikHuruf(el: HTMLInputElement, teks: string): Promise<void> {
   for (const ch of teks) {
-    const pos = el.selectionStart ?? el.value.length
-    el.setRangeText(ch, pos, el.selectionEnd ?? pos, 'end')
-    el.dispatchEvent(new InputEvent('input', { data: ch, inputType: 'insertText', bubbles: true }))
+    const ev = new InputEvent('beforeinput', { data: ch, inputType: 'insertText', bubbles: true, cancelable: true })
+    el.dispatchEvent(ev)
+    if (!ev.defaultPrevented) {
+      const pos = el.selectionStart ?? el.value.length
+      el.setRangeText(ch, pos, el.selectionEnd ?? pos, 'end')
+      el.dispatchEvent(new InputEvent('input', { data: ch, inputType: 'insertText', bubbles: true }))
+    }
     await flushPromises()
   }
 }

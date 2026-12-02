@@ -362,6 +362,26 @@ const klikKonfirmasi = (): void => {
   ;([...document.querySelectorAll('[role="alertdialog"] button')].find((b) => b.textContent?.trim() === 'Hapus') as HTMLButtonElement).click()
 }
 
+describe('Chatbot Manager — Riwayat: Atur ulang tanggal tidak sah (CR-212 R2 N1)', () => {
+  it('ketik 31/02 di "Dari" (galat, model kosong) → Atur ulang mengosongkan teks dan galat', async () => {
+    svc.stat.riwayat.mockResolvedValue({ items: [], total: 0, page: 1, per_page: 25 })
+    const w = await pasang(RiwayatChatbotView)
+    const dari = () => w.get('[data-testid="chatbot-riwayat-dari"] input').element as HTMLInputElement
+    dari().focus()
+    for (const ch of '31022026') {
+      const ev = new InputEvent('beforeinput', { data: ch, inputType: 'insertText', bubbles: true, cancelable: true })
+      dari().dispatchEvent(ev)
+      await flushPromises()
+    }
+    expect(dari().value).toBe('31/02/2026')
+    expect(w.get('[data-testid="chatbot-riwayat-dari"]').text()).toContain('Format tanggal tidak valid')
+    await w.get('[data-testid="chatbot-riwayat-reset"]').trigger('click')
+    await flushPromises()
+    expect(dari().value).toBe('')
+    expect(w.get('[data-testid="chatbot-riwayat-dari"]').text()).not.toContain('Format tanggal tidak valid')
+  })
+})
+
 describe('Chatbot Manager — review CR (M-1..M-3, M-9, M-11)', () => {
   it('M-1: sesudah impor sukses tombol Impor hilang dan berkas dilepas (tidak bisa impor dua kali)', async () => {
     svc.qna.impor.mockResolvedValue({ ditambah: 2, kategori_baru: 0, tag_baru: 0, dilewati: [], galat: [] })

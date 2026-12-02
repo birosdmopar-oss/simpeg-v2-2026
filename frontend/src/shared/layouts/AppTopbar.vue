@@ -39,7 +39,7 @@ defineEmits<{ 'open-menu': []; 'open-notifikasi': [] }>()
     <button
       type="button"
       class="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-v5-text-secondary transition hover:bg-[rgb(29_29_31/0.05)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
-      :aria-label="unread > 0 ? `Notifikasi, ${unread} belum dibaca` : 'Notifikasi'"
+      :aria-label="unread > 0 ? `Notifikasi, ${unread} perlu perhatian` : 'Notifikasi'"
       data-testid="topbar-bell"
       @click="$emit('open-notifikasi')"
     >

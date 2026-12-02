@@ -84,7 +84,14 @@ watch([dari, sampai, cocok, feedback], () => {
 })
 watch(page, () => void muat())
 
+/**
+ * CR-212 R2 (N1): kotak tanggal dipasang ulang saat Atur ulang — teks tanggal tidak sah (model sudah '') tidak tertinggal,
+ * karena '' → '' tidak terlihat sebagai perubahan nilai oleh picker.
+ */
+const kunciTanggal = ref(0)
+
 function reset(): void {
+  kunciTanggal.value += 1
   dari.value = ''
   sampai.value = ''
   cocok.value = ''
@@ -106,6 +113,7 @@ onMounted(() => void muat())
     <UiCard title="Log Chat" flush fill class="flex min-h-0 flex-1 flex-col">
       <div class="flex flex-wrap items-end gap-3 border-b border-slate-100 p-4">
         <UiTextField
+          :key="`dari-${kunciTanggal}`"
           v-model="dari"
           type="date"
           label="Dari"
@@ -116,6 +124,7 @@ onMounted(() => void muat())
           data-testid="chatbot-riwayat-dari"
         />
         <UiTextField
+          :key="`sampai-${kunciTanggal}`"
           v-model="sampai"
           type="date"
           label="Sampai"

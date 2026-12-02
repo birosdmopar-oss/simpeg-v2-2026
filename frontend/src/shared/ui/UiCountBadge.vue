@@ -8,7 +8,7 @@
  * - Warna putih di atas `danger` (#D70015), kontras ±5,6:1 (≥ 4,5:1, WCAG AA teks kecil).
  * - `overlay` = menempel di sudut kanan atas ikon (lonceng, sidebar ciut) dengan cincin putih; tanpa `overlay` = sebaris
  *   di kanan label menu.
- * - Selalu `aria-hidden`: jumlah dibacakan lewat `aria-label` pemicu/tautan pemakai (mis. "Notifikasi, 3 belum dibaca"),
+ * - Selalu `aria-hidden`: jumlah dibacakan lewat `aria-label` pemicu/tautan pemakai (mis. "Notifikasi, 3 perlu perhatian"),
  *   supaya pembaca layar tidak membaca "99+" tanpa konteks.
  */
 import { computed } from 'vue'

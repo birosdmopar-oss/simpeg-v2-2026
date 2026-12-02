@@ -51,7 +51,7 @@ describe('Lonceng topbar (RedesignShell) — ACTIVE_PHASE ≥ FASE_LONCENG', () 
   it('angka hitung + label jumlah dari ringkasan; klik membuka Pusat Notifikasi', async () => {
     const { wrapper, router } = await mountShell(Role.PEGAWAI)
     const bell = wrapper.get('[data-testid="topbar-bell"]')
-    expect(bell.attributes('aria-label')).toBe('Notifikasi, 3 belum dibaca')
+    expect(bell.attributes('aria-label')).toBe('Notifikasi, 3 perlu perhatian')
     expect(bell.get('[data-testid="topbar-bell-badge"]').text()).toBe('3')
 
     await bell.trigger('click')
@@ -62,7 +62,7 @@ describe('Lonceng topbar (RedesignShell) — ACTIVE_PHASE ≥ FASE_LONCENG', () 
   it('CR-212: menu Notifikasi di sidebar memakai angka yang sama dengan lonceng (penuh & ciut), aria-label berjumlah', async () => {
     const { wrapper } = await mountShell(Role.PEGAWAI)
     expect(wrapper.get('[data-testid="nav-notifikasi-badge"]').text()).toBe('3')
-    expect(wrapper.get('[data-testid="nav-notifikasi"]').attributes('aria-label')).toBe('Notifikasi, 3 belum dibaca')
+    expect(wrapper.get('[data-testid="nav-notifikasi"]').attributes('aria-label')).toBe('Notifikasi, 3 perlu perhatian')
   })
 
   it.each([
@@ -77,7 +77,15 @@ describe('Lonceng topbar (RedesignShell) — ACTIVE_PHASE ≥ FASE_LONCENG', () 
       if (teks === null) expect(el.exists()).toBe(false)
       else expect(el.text()).toBe(teks)
     }
-    expect(wrapper.get('[data-testid="topbar-bell"]').attributes('aria-label')).toBe(n > 0 ? `Notifikasi, ${n} belum dibaca` : 'Notifikasi')
+    expect(wrapper.get('[data-testid="topbar-bell"]').attributes('aria-label')).toBe(n > 0 ? `Notifikasi, ${n} perlu perhatian` : 'Notifikasi')
+  })
+
+  it('CR-212 R2: tiket_belum_dibaca tidak ikut angka lonceng & menu Notifikasi (tiket hanya di menu Halo)', async () => {
+    get.mockReset().mockResolvedValue({ data: { ...RINGKASAN, tiket_belum_dibaca: 7 } } as never)
+    const { wrapper } = await mountShell(Role.PEGAWAI)
+    expect(wrapper.get('[data-testid="topbar-bell-badge"]').text()).toBe('3')
+    expect(wrapper.get('[data-testid="nav-notifikasi-badge"]').text()).toBe('3')
+    expect(wrapper.get('[data-testid="topbar-bell"]').attributes('aria-label')).toBe('Notifikasi, 3 perlu perhatian')
   })
 
   it('role tanpa halaman notifikasi: klik lonceng tidak berpindah', async () => {

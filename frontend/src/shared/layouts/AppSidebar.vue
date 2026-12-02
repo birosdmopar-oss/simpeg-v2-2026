@@ -16,7 +16,7 @@
  *   (CR-060 butir G). Fungsi logout sudah ada sejak Fase 1 sehingga tidak boleh hilang.
  * - Daftar menu = area gulir mandiri (`overflow-y-auto`); tinggi sidebar = viewport (`lg:h-screen`).
  * - Item ber-`badge`: angka (`UiCountBadge`, > 99 → "99+") di kanan label; saat ciut angka menempel di sudut ikon
- *   (CR-212, menggantikan titik penanda MAKE-073). Jumlah dibacakan lewat `aria-label` tautan "<Label>, n belum dibaca".
+ *   (CR-212, menggantikan titik penanda MAKE-073). Jumlah dibacakan lewat `aria-label` tautan "<Label>, n perlu perhatian".
  *
  * Logo: aset `assets/auth/logo-kemenpar-128.png` (sama dengan halaman auth CR-190).
  *
@@ -242,7 +242,7 @@ const itemCiut = 'justify-center gap-0 px-0'
 
 /** CR-212: nama aksesibel item ber-badge menyertakan jumlah (angka asli, bukan "99+"); tanpa badge → label teks biasa. */
 function labelBadge(item: NavItem): string | undefined {
-  return item.badge && item.badge > 0 ? `${item.label}, ${item.badge} belum dibaca` : undefined
+  return item.badge && item.badge > 0 ? `${item.label}, ${item.badge} perlu perhatian` : undefined
 }
 const menuItemBase = 'flex w-full cursor-pointer items-center gap-3 rounded-v5-md px-3 py-2.5 text-[14px] leading-5 outline-none'
 </script>
