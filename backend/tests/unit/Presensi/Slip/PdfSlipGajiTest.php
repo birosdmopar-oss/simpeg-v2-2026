@@ -167,6 +167,18 @@ final class PdfSlipGajiTest extends CIUnitTestCase
         ]));
         $this->assertSame(1, preg_match_all(self::POLA_HALAMAN, $terburuk), 'satu halaman: identitas dan nama instansi panjang');
 
+        // CR-207: kop lengkap ala legacy (baris 1 dua baris config digabung, baris 2, alamat tiga baris) tetap satu halaman.
+        $kopLengkap = PdfSlipGaji::bawaan()->render($this->data(namaInstansi: $panjang, identitas: [
+            'jabatan' => 'Analis Sumber Daya Manusia Aparatur Ahli Muda pada Subbagian Contoh Perencanaan dan Pengembangan Karier Pegawai',
+            'unit'    => 'Deputi Bidang Contoh Pengembangan Destinasi dan Infrastruktur Pariwisata serta Ekonomi Kreatif Nasional',
+            'satker'  => 'Direktorat Contoh Tata Kelola Destinasi dan Pariwisata Berkelanjutan Wilayah Indonesia Bagian Timur',
+        ], kop: [
+            'nama_kementerian' => 'Kementerian Contoh<br/>Republik Indonesia',
+            'nama_unit'        => 'Sekretariat Kementerian',
+            'alamat'           => 'Gedung Contoh, Jalan Contoh Nomor 1, Jakarta 10000<br/>Telepon (021) 000000, Pesawat 0000; Pos-el: surat@contoh.test<br/>Laman: contoh.test',
+        ]));
+        $this->assertSame(1, preg_match_all(self::POLA_HALAMAN, $kopLengkap), 'satu halaman: kop lengkap tiga baris alamat (CR-207)');
+
         foreach ([null, $panjang] as $namaInstansi) {
             $isi = PdfSlipGaji::bawaan()->render($this->data(namaInstansi: $namaInstansi));
             $this->assertSame(1, preg_match_all(self::POLA_HALAMAN, $isi), 'satu halaman: ' . ($namaInstansi ?? 'bawaan'));
@@ -240,7 +252,7 @@ final class PdfSlipGajiTest extends CIUnitTestCase
      * @param array<string, int>    $sen
      * @param array<string, string> $identitas pengganti sebagian identitas (mis. jabatan/unit/satker panjang)
      */
-    private function data(string $nama = 'Ana Budi', ?string $urlQr = 'https://contoh.test/verify/slip/token-rahasia', bool $dibuka = true, array $sen = [], ?string $namaInstansi = null, array $identitas = []): DataPdfSlip
+    private function data(string $nama = 'Ana Budi', ?string $urlQr = 'https://contoh.test/verify/slip/token-rahasia', bool $dibuka = true, array $sen = [], ?string $namaInstansi = null, array $identitas = [], array $kop = []): DataPdfSlip
     {
         $tambahan = $sen;
         $sen      = array_fill_keys(KolomGaji::semuaField(), 0);
@@ -259,7 +271,7 @@ final class PdfSlipGajiTest extends CIUnitTestCase
             [...['nama' => $nama, 'nip' => '199001012020121001', 'pangkat' => 'Penata / III/c', 'jabatan' => 'Analis', 'unit' => 'Biro SDM', 'satker' => 'Sekretariat'], ...$identitas],
             $sen,
             '9-2026',
-            ['nama_kementerian' => 'Kementerian Uji<br>', 'nama_unit' => 'Unit<br />SDM', 'alamat' => 'Jl. Contoh <a href="https://contoh.test">laman</a>'],
+            [...['nama_kementerian' => 'Kementerian Uji<br>', 'nama_unit' => 'Unit<br />SDM', 'alamat' => 'Jl. Contoh <a href="https://contoh.test">laman</a>'], ...$kop],
             null,
             null,
             $urlQr,
