@@ -13,6 +13,10 @@
  * Kontainer pratinjau dirender v-if, jadi aria-controls tombol hanya dipasang selama pratinjau terbuka.
  * Tipe `checkbox` (flag 1/0 master, CR-009): kotak centang dengan label di sampingnya; nilai '1' tercentang, emit
  * '1'/'0'.
+ *
+ * CR-212: `maxChars` (tipe textarea) = batas keras per code point (seperti `mb_strlen` BE): karakter ke-(maks+1) tidak
+ * masuk saat diketik, tempelan dipotong di batas, dan penghitung "n/maks" tampil di kanan baris bantu
+ * (`shared/ui/batasKarakter.ts`).
  */
 import { CircleAlert } from 'lucide-vue-next'
 import { computed, defineAsyncComponent, ref, useId } from 'vue'
@@ -20,6 +24,7 @@ import { computed, defineAsyncComponent, ref, useId } from 'vue'
 import UiCheckbox from '@/shared/ui/UiCheckbox.vue'
 import UiSelect from '@/shared/ui/UiSelect.vue'
 import UiTextField from '@/shared/ui/UiTextField.vue'
+import { panjangKarakter, rapikanKeBatas, teksHitung, tempelDalamBatas, tolakSisipanLebih } from '@/shared/ui/batasKarakter'
 
 // Dimuat saat pratinjau dibuka saja: FormField dipakai halaman login, DOMPurify tidak perlu ikut di bundel itu.
 const SafeHtml = defineAsyncComponent(() => import('./SafeHtml.vue'))
@@ -47,6 +52,8 @@ const props = withDefaults(
      * Aditif; bawaan `stacked` (label di atas, dipakai FORM_GRID_CLASS) tidak berubah.
      */
     layout?: 'stacked' | 'inline'
+    /** CR-212: batas keras jumlah karakter (code point) untuk tipe textarea + penghitung "n/maks". */
+    maxChars?: number
   }>(),
   {
     appearance: 'default',
@@ -62,6 +69,7 @@ const props = withDefaults(
     options: () => [],
     name: undefined,
     allowEmpty: false,
+    maxChars: undefined,
   },
 )
 
@@ -97,7 +105,28 @@ const inlineWrap = computed(() =>
 )
 
 function onInput(event: Event): void {
-  emit('update:modelValue', (event.target as HTMLInputElement | HTMLTextAreaElement).value)
+  const el = event.target as HTMLInputElement | HTMLTextAreaElement
+  // IME: jangan memangkas di tengah komposisi; dirapikan saat `compositionend`.
+  const sedangKomposisi = (event as InputEvent).isComposing === true
+  emit('update:modelValue', batasAktif.value && !sedangKomposisi ? rapikanKeBatas(el, props.maxChars as number) : el.value)
+}
+
+const batasAktif = computed(() => props.type === 'textarea' && typeof props.maxChars === 'number' && props.maxChars > 0)
+const jumlahKarakter = computed(() => panjangKarakter(String(props.modelValue ?? '')))
+const describedBy = computed(() => [props.error ? `${id}-error` : '', batasAktif.value ? `${id}-hitung` : ''].filter(Boolean).join(' ') || undefined)
+
+function onBeforeInput(event: Event): void {
+  if (batasAktif.value) tolakSisipanLebih(event, props.maxChars as number)
+}
+
+function onPaste(event: ClipboardEvent): void {
+  if (!batasAktif.value) return
+  const baru = tempelDalamBatas(event, props.maxChars as number)
+  if (baru !== null) emit('update:modelValue', baru)
+}
+
+function onCompositionEnd(event: CompositionEvent): void {
+  if (batasAktif.value) emit('update:modelValue', rapikanKeBatas(event.target as HTMLTextAreaElement, props.maxChars as number))
 }
 
 const checked = computed(() => String(props.modelValue ?? '') === '1')
@@ -193,7 +222,10 @@ function onCheck(value: boolean): void {
       :disabled="disabled"
       rows="3"
       :aria-invalid="Boolean(error)"
-      :aria-describedby="error ? `${id}-error` : undefined"
+      :aria-describedby="describedBy"
+      @beforeinput="onBeforeInput"
+      @paste="onPaste"
+      @compositionend="onCompositionEnd"
       @input="onInput"
       @blur="emit('blur')"
     />
@@ -235,6 +267,21 @@ function onCheck(value: boolean): void {
     >
       <CircleAlert class="mt-[3px] h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span>{{ error }}</span>
     </p>
-    <p v-else-if="hint" class="mt-1 text-[13px] leading-5 text-v5-text-muted" :class="layout === 'inline' ? 'sm:col-start-2' : ''">{{ hint }}</p>
+    <p v-else-if="hint && !batasAktif" class="mt-1 text-[13px] leading-5 text-v5-text-muted" :class="layout === 'inline' ? 'sm:col-start-2' : ''">{{ hint }}</p>
+    <!-- CR-212: baris bantu + penghitung "n/maks" di kanan (saat galat, penghitung di baris sendiri di bawah galat). -->
+    <p
+      v-if="batasAktif"
+      class="mt-1 flex items-start gap-3 text-[13px] leading-5 text-v5-text-muted"
+      :class="[layout === 'inline' ? 'sm:col-start-2' : '', error || !hint ? 'justify-end' : 'justify-between']"
+    >
+      <span v-if="hint && !error">{{ hint }}</span>
+      <span
+        :id="`${id}-hitung`"
+        class="shrink-0 tabular-nums"
+        :class="jumlahKarakter >= (maxChars as number) ? 'font-medium text-v5-text' : ''"
+        data-ui="hitung-karakter"
+        >{{ teksHitung(jumlahKarakter, maxChars as number) }}</span
+      >
+    </p>
   </div>
 </template>

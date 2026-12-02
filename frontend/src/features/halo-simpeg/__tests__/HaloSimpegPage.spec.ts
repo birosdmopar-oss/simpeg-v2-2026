@@ -234,6 +234,23 @@ describe('thread tiket', () => {
     expect(w.get('[data-testid="halo-thread-kategori"]').text()).toBe('—')
   })
 
+  it('CR-212: kotak Balasan menahan 5.000 code point (tempel 5.001 dipotong) dan menampilkan penghitung n/5.000', async () => {
+    svc.tiket.detail.mockResolvedValue({ ...DETAIL, belum_dibaca: false, bisa_balas: true })
+    const { w } = await pasang({ idTiket: DETAIL.id })
+    const area = w.get('[data-testid="halo-balas-form"] textarea').element as HTMLTextAreaElement
+    expect(w.get('[data-testid="halo-balas-form"] [data-ui="hitung-karakter"]').text()).toBe('0/5.000')
+    const ev = new Event('paste', { bubbles: true, cancelable: true })
+    Object.defineProperty(ev, 'clipboardData', { value: { getData: () => '😀'.repeat(5001) } })
+    area.dispatchEvent(ev)
+    await flushPromises()
+    expect(ev.defaultPrevented).toBe(true)
+    expect([...area.value]).toHaveLength(5000)
+    expect(w.get('[data-testid="halo-balas-form"] [data-ui="hitung-karakter"]').text()).toBe('5.000/5.000')
+    const ketik = new InputEvent('beforeinput', { data: 'x', inputType: 'insertText', bubbles: true, cancelable: true })
+    area.dispatchEvent(ketik)
+    expect(ketik.defaultPrevented).toBe(true)
+  })
+
   it('balas kosong → galat klien; 422 tiket_ditutup → pesan BE + detail dimuat ulang', async () => {
     svc.tiket.detail.mockResolvedValue({ ...DETAIL, belum_dibaca: false, bisa_balas: true })
     const { w } = await pasang({ idTiket: DETAIL.id })
@@ -769,10 +786,14 @@ describe('Q4: Unduh lampiran lewat ⋮ saat unduhan lain berjalan', () => {
 })
 
 describe('Q6 (4, 5): galat ⋮ Tutup dan galat per kolom yang tepat', () => {
-  /** Elemen pesan galat yang ditautkan `aria-describedby` milik kontrol. */
+  /** Elemen pesan galat yang ditautkan `aria-describedby` milik kontrol (penghitung karakter CR-212 dilewati). */
   const galatKontrol = (el: Element | null): string => {
     const ids = (el?.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean)
-    return ids.map((i) => document.getElementById(i)?.textContent?.trim() ?? '').join(' ')
+    return ids
+      .map((i) => document.getElementById(i))
+      .filter((e) => e?.getAttribute('data-ui') !== 'hitung-karakter')
+      .map((e) => e?.textContent?.trim() ?? '')
+      .join(' ')
   }
 
   it.each([

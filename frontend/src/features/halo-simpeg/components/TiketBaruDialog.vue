@@ -169,6 +169,7 @@ async function onSubmit(): Promise<void> {
             type="textarea"
             required
             :hint="`Maksimal ${BATAS_TIKET.pesan.toLocaleString('id-ID')} karakter.`"
+            :max-chars="BATAS_TIKET.pesan"
             :error="err('pesan')"
             :class="FORM_WIDE_CLASS"
           />
