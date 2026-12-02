@@ -46,7 +46,7 @@ final class KopLaporanTukin
     }
 
     /**
-     * @param array<string, mixed> $wc nilai `WebConfigService::values()`
+     * @param array<string, mixed> $wc nilai `WebConfigService::mentah()` (CR-207; `values()` membuang HTML legacy `<br>`)
      */
     public static function html(BaseConnection $db, array $wc, Presensi $config, ?int $idUnit, ?int $idSatker): string
     {

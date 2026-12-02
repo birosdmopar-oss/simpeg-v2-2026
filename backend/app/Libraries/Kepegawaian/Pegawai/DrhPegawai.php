@@ -28,6 +28,7 @@ use Throwable;
  * (TCPDF, ADR-033): format HTML/DOCX legacy dan `drh_generator` (ZIP massal role 1) tidak dibuat. Data riwayat hanya
  * baca (tabel WS-1/WS-2, status 1, urutan legacy). Kop = nama kementerian + unit (unit 6/7: satker) + alamat header,
  * berlogo lewat `KopResmi` ([CATAT] kop seragam, keputusan Horii 24-11-2026, CR-191 — menggantikan "tanpa logo");
+ * unit 6 beralamat satker memakai logo kanan `satker.logo_uns` seperti legacy (CR-207, keputusan Horii 02-12-2026);
  * foto pegawai disematkan bila berkasnya tersedia.
  */
 final class DrhPegawai
@@ -239,19 +240,23 @@ final class DrhPegawai
         $wc = service('webConfigService')->mentah();
         $db = $this->db();
 
-        $idUnit  = (int) ($pmj['id_unit'] ?? 0);
-        $unitPdf = in_array($idUnit, [6, 7], true) ? (string) ($pmj['satker'] ?? '') : (string) ($pmj['unit'] ?? '');
-        $alamat  = (string) ($wc['pdf_header_alamat_kementerian'] ?? '');
-        $sumber  = $idUnit === 6
-            ? $db->table('satker')->select('alamat_pdf_header')->where('id_satker', (int) ($pmj['id_satker'] ?? 0))->get()->getRow('alamat_pdf_header')
-            : ($idUnit !== 7 ? $db->table('unit')->select('alamat_pdf_header')->where('id_unit', $idUnit)->get()->getRow('alamat_pdf_header') : null);
+        $idUnit    = (int) ($pmj['id_unit'] ?? 0);
+        $unitPdf   = in_array($idUnit, [6, 7], true) ? (string) ($pmj['satker'] ?? '') : (string) ($pmj['unit'] ?? '');
+        $alamat    = (string) ($wc['pdf_header_alamat_kementerian'] ?? '');
+        $logoKanan = null;
+        $sumber    = $idUnit === 6
+            ? $db->table('satker')->select('alamat_pdf_header, logo_uns')->where('id_satker', (int) ($pmj['id_satker'] ?? 0))->get()->getRowArray()
+            : ($idUnit !== 7 ? $db->table('unit')->select('alamat_pdf_header')->where('id_unit', $idUnit)->get()->getRowArray() : null);
 
-        if (is_string($sumber) && trim($sumber) !== '') {
-            $alamat = $sumber;
+        if (is_array($sumber) && is_string($sumber['alamat_pdf_header']) && trim($sumber['alamat_pdf_header']) !== '') {
+            $alamat = $sumber['alamat_pdf_header'];
+            // CR-207: unit 6 beralamat satker → logo kanan = `satker.logo_uns` [K L_employee.php:7158-7161]. Tidak ada / tidak
+            // sah (traversal, bukan PNG/JPEG, berkas tidak ada) → `logo_wonderful_pdf` / bawaan, lewat `KopResmi::logo()`.
+            $logoKanan = $idUnit === 6 ? ($sumber['logo_uns'] ?? null) : null;
         }
 
         // Kop seragam (CR-191): sumber unit/alamat di atas tidak berubah; nama lewat rantai tunggal `KopResmi::nama()`.
-        return KopResmi::html(esc(KopResmi::nama($wc)), esc($unitPdf), $alamat, ...KopResmi::logo($wc));
+        return KopResmi::html(esc(KopResmi::nama($wc)), esc($unitPdf), $alamat, ...KopResmi::logo($wc, logoKananUtama: $logoKanan));
     }
 
     /**

@@ -104,7 +104,7 @@ final class KopSlipTest extends CIUnitTestCase
     {
         $hasil = KopSlip::dariWebConfig(['nama_kementerian' => '', 'pdf_header_nama_kementerian' => null], $this->akar);
 
-        $this->assertSame(['nama_kementerian' => KopDokumen::NAMA_INSTANSI_BAWAAN, 'nama_unit' => '', 'alamat' => ''], $hasil['kop'], 'nama kop tidak pernah kosong (rantai tunggal CR-191)');
+        $this->assertSame(['nama_kementerian' => KopDokumen::NAMA_INSTANSI_BAWAAN, 'nama_unit' => 'SEKRETARIAT KEMENTERIAN', 'alamat' => ''], $hasil['kop'], 'nama kop tidak pernah kosong (rantai tunggal CR-191); baris 2 bawaan legacy (CR-207)');
         $this->assertNull($hasil['logoKiri']);
         $this->assertNull($hasil['logoKanan']);
         $this->assertSame(KopDokumen::NAMA_INSTANSI_BAWAAN, $hasil['namaInstansi']);
@@ -115,6 +115,22 @@ final class KopSlipTest extends CIUnitTestCase
         // CR-191: "kosong" dinilai pada teks polos — header hanya `<br>` juga jatuh ke nama_kementerian.
         $hasil = KopSlip::dariWebConfig(['pdf_header_nama_kementerian' => '<br />', 'nama_kementerian' => 'Kementerian Uji'], $this->akar);
         $this->assertSame('Kementerian Uji', $hasil['kop']['nama_kementerian']);
+    }
+
+    /**
+     * CR-207 [K `Lsl_gaji.php:542`]: `pdf_header_nama_unit` kosong (termasuk teks polos kosong) → "SEKRETARIAT KEMENTERIAN";
+     * terisi → dipakai apa adanya. Alamat kosong tetap kosong (keputusan reviewer K2: tanpa literal alamat kantor).
+     */
+    public function testNamaUnitBawaanLegacy(): void
+    {
+        foreach ([null, '', '   ', '<br />', 12] as $kosong) {
+            $hasil = KopSlip::dariWebConfig(['pdf_header_nama_unit' => $kosong], $this->akar);
+            $this->assertSame(KopSlip::NAMA_UNIT_BAWAAN, $hasil['kop']['nama_unit'], var_export($kosong, true));
+            $this->assertSame('', $hasil['kop']['alamat']);
+        }
+
+        $this->assertSame('SEKRETARIAT KEMENTERIAN', KopSlip::NAMA_UNIT_BAWAAN);
+        $this->assertSame('Biro<br />Uji', KopSlip::dariWebConfig(['pdf_header_nama_unit' => ' Biro<br />Uji '], $this->akar)['kop']['nama_unit']);
     }
 
     public function testDirektoriAbsolut(): void

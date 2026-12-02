@@ -421,15 +421,16 @@ terima), tata letak kop legacy Slip Gaji, dan tata letak `MY_PDF_HEADER_UNIT` La
 
 | PDF | Baris 2 (unit) | Alamat | Catatan |
 |---|---|---|---|
-| Slip Gaji | `web_config` `pdf_header_nama_unit` | `pdf_header_alamat_kementerian` | kop di dalam kotak dokumen |
+| Slip Gaji | `web_config` `pdf_header_nama_unit`; kosong → `SEKRETARIAT KEMENTERIAN` (CR-207) | `pdf_header_alamat_kementerian` | kop di dalam kotak dokumen; **ikut legacy (CR-207, keputusan Horii 02-12-2026):** hanya `web_config`, sama untuk semua pegawai (unit 6/7 tanpa aturan khusus) [K `Lsl_gaji.php:541-549`] |
 | Laporan Tukin per pegawai | unit; unit 6/7 → satker | cabang legacy unit/satker | logo kanan `satker.logo_uns` pada cabang legacy |
 | Rekap Tukin, dokumen daftar F-09, Struktur Organisasi | unit/satker lingkup (kementerian/Baperjakat: tanpa) | `satker`/`unit.alamat_pdf_header` → `pdf_header_alamat_kementerian` | Rekap Tukin dan Struktur **sebelumnya tanpa kop** |
 | Surat Cuti / Tugas Belajar / Izin Belajar | `pdf_header_nama_unit` (K2, baru) | `pdf_header_alamat_kementerian` | `KopDokumen::htmlSurat()` |
-| DRH | unit; unit 6/7 → satker | satker (6) / unit (≠ 7) → kementerian | |
+| DRH | unit; unit 6/7 → satker | satker (6) / unit (≠ 7) → kementerian | unit 6 beralamat satker → logo kanan `satker.logo_uns`, tidak sah → logo kanan biasa (CR-207) [K `L_employee.php:7158-7161`] |
 | LKH | unit pegawai | `unit.alamat_pdf_header` → kementerian | |
 | Tanda Terima Usulan | – | `pdf_header_alamat_kementerian` | |
 
 - Sumber teks per dokumen di tabel **tidak berubah** dari sebelum CR-191; hanya tata letaknya yang disatukan.
+- **Nilai `web_config` kop dibaca MENTAH** (`WebConfigService::mentah()`) oleh SEMUA PDF (CR-207): Slip, dokumen daftar/surat (`KopDokumen`), dan Laporan Tukin sebelumnya memakai `values()`, yang mengganti HTML bukan-keluaran-sanitizer (mis. `<br>` legacy/impor) dengan bawaan kosong sehingga baris 1/alamat hilang; DRH/LKH/tanda terima sudah `mentah()`. Aman karena `KopResmi` menjadikan teks polos lalu meng-escape, dan logo divalidasi `KopSlip::resolveAset`.
 - Baris 1 lewat rantai tunggal `KopResmi::nama()` di semua PDF: `pdf_header_nama_kementerian` → `nama_kementerian` →
   `KopDokumen::NAMA_INSTANSI_BAWAAN`; "kosong" dinilai pada teks polosnya (mis. hanya `<br>`), jadi baris 1 tidak pernah
   kosong (DRH/LKH/tanda terima sebelumnya memakai `??` saja dan bisa mencetak baris kosong).
