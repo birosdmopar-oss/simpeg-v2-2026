@@ -125,3 +125,51 @@ describe('AppSidebar — penanda meta.menuAktif (CR-205)', () => {
     expect(rute?.meta?.menuAktif).toBe(menu?.to)
   })
 })
+
+describe('AppSidebar — penanda daftar prioritas (CR-206 D2)', () => {
+  const ruteTukinNip = async (r: ReturnType<typeof createShellRouter>) => {
+    const { presensiRoutes } = await import('@/features/presensi/routes.presensi')
+    const POLA = '/presensi/tukin/:nip(\\d+)'
+    const asli = presensiRoutes.find((x) => x.path === POLA)
+    r.addRoute({ path: POLA, name: 'presensi-tukin-pegawai', component: { render: () => null }, meta: asli?.meta })
+  }
+  async function pasangTukin(role: RoleCode) {
+    const router = createShellRouter()
+    await ruteTukinNip(router)
+    await router.push(`/presensi/tukin/${NIP_SAYA}`)
+    const w = mount(AppSidebar, {
+      props: { groups: nav(role, NIP_SAYA), collapsed: false, mobileOpen: false, userName: 'Uji', userSubtitle: 'Uji' },
+      global: { plugins: [router] },
+      attachTo: document.body,
+    })
+    await flushPromises()
+    return w
+  }
+
+  it.each([
+    [Role.SUPER_ADMIN, 'Laporan Tukin'],
+    [Role.ADMIN_SATKER, 'Laporan Tukin'],
+    [Role.PEGAWAI, 'Laporan Tukin Saya'],
+    [Role.PTT, 'Laporan Tukin Saya'],
+    [Role.PPPK, 'Laporan Tukin Saya'],
+  ])('/presensi/tukin/<nip> peran %i → hanya "%s"', async (role, label) => {
+    expect(aktif(await pasangTukin(role))).toEqual([label])
+  })
+
+  it('setiap entri meta.menuAktif di semua rute aplikasi = path menu yang ada di nav.config (tidak terabaikan diam-diam)', async () => {
+    const { default: router } = await import('@/router')
+    const pathMenu = new Set(
+      Object.values(Role).flatMap((role) =>
+        buildNav(role, 99, NIP_SAYA).flatMap((g) =>
+          g.items.flatMap((i) => [i.to, ...(i.children ?? []).map((c) => c.to)]).filter((t) => t !== undefined).map((t) => router.resolve(t).path),
+        ),
+      ),
+    )
+    const penanda = router.getRoutes().flatMap((r) => {
+      const m = r.meta.menuAktif
+      return m === undefined ? [] : Array.isArray(m) ? m : [m]
+    })
+    expect(penanda.length).toBeGreaterThanOrEqual(3)
+    for (const p of penanda) expect(pathMenu, p).toContain(router.resolve(p).path)
+  })
+})

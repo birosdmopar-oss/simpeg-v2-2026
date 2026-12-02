@@ -40,8 +40,11 @@ declare module 'vue-router' {
      * CR-205: path menu sidebar yang disorot untuk halaman ini bila path halaman bukan turunan menu induknya
      * (mis. `/presensi/tukin/rekap-il` → "Rekap Tukin" `/presensi/tukin/rekap`). Dipakai hanya bila menu itu terlihat
      * untuk peran saat ini; selain itu sidebar memakai cocok-terpanjang (CR-204).
+     * CR-206 (D2): boleh daftar prioritas — dipakai yang pertama terlihat untuk peran ini (mis. `/presensi/tukin/:nip`:
+     * "Laporan Tukin" untuk admin, "Laporan Tukin Saya" untuk pegawai). Setiap entri dinormalisasi lewat `router.resolve`
+     * seperti path menu, dan test memastikan setiap entri menunjuk path menu yang ada di nav.config.
      */
-    menuAktif?: string
+    menuAktif?: string | readonly string[]
   }
 }
 
