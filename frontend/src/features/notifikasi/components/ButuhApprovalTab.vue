@@ -2,7 +2,7 @@
 /**
  * Tab "Butuh Approval" (legacy `hr/notification/need_approval`): ringkasan antrean per modul dengan tautan ke halaman
  * antrean modulnya, plus daftar riwayat lintas pegawai yang menunggu proses (role 1/3 — v2 tidak punya halaman antrean
- * riwayat lain). Proses tetap di halaman sumber (aksi ⋮ "Proses").
+ * riwayat lain). Proses tetap di halaman sumber (tombol ikon "Proses").
  */
 import { ArrowRight, ClipboardCheck } from 'lucide-vue-next'
 import { onMounted, ref, watch } from 'vue'
