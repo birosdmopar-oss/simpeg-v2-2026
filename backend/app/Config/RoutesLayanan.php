@@ -45,6 +45,8 @@ $routes->group('api/v1', ['namespace' => 'App\Controllers\Api\Layanan', 'filter'
     $routes->get('cuti/(:num)/esign/status', 'CutiEsignController::status/$1');
     $routes->get('cuti/(:num)/lampiran', 'CutiController::lampiran/$1', $cuti);
     $routes->get('cuti/(:num)/surat', 'CutiController::surat/$1', $cuti);
+    // CR-210 (C-c): PDF cetak langsung berkop unit/satker, padanan legacy `detail?format=pdf` (tidak disimpan).
+    $routes->get('cuti/(:num)/cetak', 'CutiController::cetak/$1', $cuti);
 });
 
 // --- F6-18 Q6-22/Q6-23 (PRD Fase 6 v1.0f, MAKE-065): surat cuti ber-token PUBLIK tanpa `jwt`; filter `throttle`

@@ -78,6 +78,24 @@ final class CutiController extends ApiController
         return $this->unduhBerkas($id, 'surat');
     }
 
+    /**
+     * CR-210: PDF cetak langsung surat cuti berkop unit/satker (padanan legacy `detail?format=pdf`, tampil di browser
+     * `inline` seperti legacy `Output(..., 'I')`). Tidak disimpan.
+     */
+    public function cetak(int $id): ResponseInterface
+    {
+        $berkas = $this->cuti()->cetak(service('authContext'), $id);
+
+        return $this->response
+            ->setStatusCode(200)
+            ->setContentType('application/pdf')
+            ->setHeader('Content-Disposition', 'inline; filename="' . $berkas['nama'] . '"')
+            ->setHeader('X-Content-Type-Options', 'nosniff')
+            ->removeHeader('Cache-Control')
+            ->setHeader('Cache-Control', 'private, no-store')
+            ->setBody($berkas['isi']);
+    }
+
     private function unduhBerkas(int $id, string $jenis): ResponseInterface
     {
         $berkas = $this->cuti()->unduh(service('authContext'), $id, $jenis);
