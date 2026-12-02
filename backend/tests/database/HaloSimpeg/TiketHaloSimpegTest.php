@@ -328,6 +328,23 @@ final class TiketHaloSimpegTest extends DatabaseTestCase
 
     // ================================================================================================== balas
 
+    /**
+     * CR-213 (CR-212 FE menahan input): balasan tiket dibatasi 5.000 code point (`mb_strlen`, karakter multibyte dihitung satu)
+     * — 5.001 → 422 dengan pesan yang sama dengan buat tiket; tepat 5.000 diterima.
+     */
+    public function testBalasanMaksimal5000KarakterCodePoint(): void
+    {
+        $t = $this->tiket($this->pemilik, $this->k1, null);
+
+        $lebih = $this->sebagai($this->admin)->post(self::URL . "tiket/{$t}/pesan", ['msg' => str_repeat('é', 5001)]);
+        $lebih->assertStatus(422);
+        $this->assertSame(['Pesan maksimal 5.000 karakter.'], $this->json($lebih)['errors']['msg']);
+        $this->assertSame(5000, config(\Config\HaloSimpeg::class)->maksPesan);
+
+        $this->pasangThrottlerHs();
+        $this->sebagai($this->admin)->post(self::URL . "tiket/{$t}/pesan", ['msg' => str_repeat('é', 5000)])->assertStatus(201);
+    }
+
     public function testBalasanDitolakTidakMemakanKuota(): void
     {
         $tutup = $this->tiket($this->pemilik, $this->k1, null, ['status' => 1, 'allow_reply' => 0]);

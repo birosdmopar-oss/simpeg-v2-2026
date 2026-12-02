@@ -646,6 +646,11 @@ final class BeritaService
             throw ValidationException::forField('judul', 'Judul wajib diisi (maks ' . self::JUDUL_MAKS . ' karakter).');
         }
 
+        // CR-213: judul teks polos satu baris — UTF-8 sah, tanpa karakter kontrol (NUL, ESC, ganti baris, dst.).
+        if (preg_match('//u', $judul) !== 1 || preg_match('/\p{Cc}/u', $judul) === 1) {
+            throw ValidationException::forField('judul', 'Judul berisi karakter yang tidak sah.');
+        }
+
         $idKategori = isset($input['id_kategori']) && ctype_digit((string) $input['id_kategori']) ? (int) $input['id_kategori'] : 0;
         $kategori   = $idKategori > 0 ? $this->db->table('news_category')->where('id_news_category', $idKategori)->get()->getRowArray() : null;
 
@@ -682,7 +687,8 @@ final class BeritaService
         foreach (['!Y-m-d H:i', '!Y-m-d'] as $f) {
             $d = DateTimeImmutable::createFromFormat($f, $s, $zona);
 
-            if ($d !== false && $d->format(substr($f, 1)) === $s) {
+            // CR-213: tahun 1900..9999 — tahun di bawah rentang DATETIME (mis. 0001) dulu diterima dan tersimpan sebagai tanggal sampah.
+            if ($d !== false && $d->format(substr($f, 1)) === $s && (int) $d->format('Y') >= 1900) {
                 return $d->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
             }
         }
