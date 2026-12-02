@@ -16,6 +16,7 @@ import { authService } from '@/features/auth/services/auth.service'
 import { Role, type RoleCode, type User } from '@/features/auth/types'
 import { KARPEG_KARIS_ROLES, KONKET_ROLES, LKH_ROLES, PEGAWAI_LIST_ROLES } from '@/features/kepegawaian/roles'
 
+import indexHtml from '../../../index.html?raw'
 import router from '../index'
 
 function apiError(status: number) {
@@ -78,10 +79,17 @@ describe('router — /pegawai/:nip dan /struktur-organisasi', () => {
     expect(router.currentRoute.value.name).toBe('org-structure')
   })
 
-  it('judul dokumen mengikuti route', async () => {
+  it('CR-212: judul tab statis, tidak berubah mengikuti rute', async () => {
     loginAs(Role.SUPER_ADMIN)
+    document.title = 'SIMPEG | Kementrian Pariwisata Republik Indonesia'
     await router.push('/struktur-organisasi')
-    expect(document.title).toBe('Struktur Organisasi · SIMPEG v2')
+    expect(document.title).toBe('SIMPEG | Kementrian Pariwisata Republik Indonesia')
+    await router.push('/')
+    expect(document.title).toBe('SIMPEG | Kementrian Pariwisata Republik Indonesia')
+  })
+
+  it('CR-212: index.html memuat judul statis persis permintaan Horii', () => {
+    expect(indexHtml).toContain('<title>SIMPEG | Kementrian Pariwisata Republik Indonesia</title>')
   })
 })
 
