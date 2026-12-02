@@ -357,6 +357,14 @@ describe('UiStepper, UiStatTile, UiBadge, UiCard, UiNotice, UiSearchInput', () =
     expect(w.get('span.truncate').text()).toBe('Pegawai Pemerintah dengan Perjanjian Kerja')
   })
 
+  it('badge wrap (CR-204): teks panjang membungkus di dalam badge, tanpa nowrap/elipsis', () => {
+    const w = mount(UiBadge, { props: { wrap: true }, slots: { default: 'Sudah Dibuka (02-12-2026 08:15:30)' } })
+    expect(w.classes()).toEqual(expect.arrayContaining(['whitespace-normal', 'max-w-full']))
+    expect(w.classes()).not.toContain('whitespace-nowrap')
+    expect(w.find('span.truncate').exists()).toBe(false)
+    expect(w.text()).toBe('Sudah Dibuka (02-12-2026 08:15:30)')
+  })
+
   it('card: judul, subjudul, slot aksi & footer; tanpa header bila tak ada judul/slot', () => {
     const w = mount(UiCard, { props: { title: 'Judul', subtitle: 'Sub' }, slots: { actions: '<button>Aksi</button>', footer: 'Kaki', default: 'Isi' } })
     expect(w.get('h2').text()).toBe('Judul')

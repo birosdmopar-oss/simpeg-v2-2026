@@ -2,8 +2,11 @@
 /**
  * Popup "Filter Kolom" Daftar Pegawai (§4.1.5, Gambar 20 & 21): tombol terbelah "Filter Kolom ▾" membuka panel
  * berisi pencarian kolom, "Pilih/batalkan semua kolom/hasil", daftar kolom dikelompokkan per huruf dalam dua lajur,
- * tombol "Terapkan Kolom" dan tutup (×). Saat mencari, judul berubah jadi "Hasil pencarian ditemukan" dan
- * keadaan kosong menampilkan "Tidak ada hasil ditemukan…". Pilihan baru berlaku setelah "Terapkan Kolom" (teks Bahasa Indonesia sejak CR-150).
+ * dan tutup (×). Saat mencari, judul berubah jadi "Hasil pencarian ditemukan" dan keadaan kosong menampilkan
+ * "Tidak ada hasil ditemukan…" (teks Bahasa Indonesia sejak CR-150).
+ * CR-204 (permintaan Horii 02-12): setiap centang/lepas kolom dan "Pilih/batalkan semua" langsung berlaku ke tabel
+ * (emit `update:modelValue`, urutan mengikuti COLUMNS, kolom terkunci Nama/NIP selalu ikut); popover tetap terbuka
+ * sehingga beberapa kolom bisa dicentang berturut-turut. Tombol "Terapkan Kolom" dihapus; tutup lewat × / Esc / klik di luar.
  */
 import { ChevronDown, X } from 'lucide-vue-next'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'radix-vue'
@@ -21,11 +24,15 @@ const query = ref('')
 const draft = ref<Set<string>>(new Set(props.modelValue))
 
 watch(open, (isOpen) => {
-  if (isOpen) {
-    draft.value = new Set(props.modelValue)
-    query.value = ''
-  }
+  if (isOpen) query.value = ''
 })
+// Pilihan selalu mengikuti nilai induk (mis. dipulihkan dari penyimpanan atau diubah dari luar).
+watch(
+  () => props.modelValue,
+  (v) => {
+    draft.value = new Set(v)
+  },
+)
 
 const groups = computed(() => groupPickableColumns(query.value))
 const listed = computed(() => groups.value.flatMap((g) => g.columns))
@@ -36,7 +43,7 @@ function toggle(key: string, checked: boolean): void {
   const next = new Set(draft.value)
   if (checked) next.add(key)
   else next.delete(key)
-  draft.value = next
+  terapkan(next)
 }
 
 function toggleAll(checked: boolean): void {
@@ -45,16 +52,16 @@ function toggleAll(checked: boolean): void {
     if (checked) next.add(column.key)
     else next.delete(column.key)
   }
-  draft.value = next
+  terapkan(next)
 }
 
-function apply(): void {
-  // Urutan mengikuti definisi COLUMNS; kolom terkunci (Nama/NIP) selalu ikut.
+/** CR-204: langsung berlaku. Urutan mengikuti definisi COLUMNS; kolom terkunci (Nama/NIP) selalu ikut. */
+function terapkan(next: Set<string>): void {
+  draft.value = next
   emit(
     'update:modelValue',
-    COLUMNS.filter((c) => c.locked || draft.value.has(c.key)).map((c) => c.key),
+    COLUMNS.filter((c) => c.locked || next.has(c.key)).map((c) => c.key),
   )
-  open.value = false
 }
 </script>
 
@@ -78,13 +85,13 @@ function apply(): void {
         data-testid="column-picker"
         aria-label="Pilih kolom tabel"
       >
-        <div class="flex flex-wrap items-center gap-3 border-b border-slate-200 pb-3">
-          <!-- CR-200 (D1): kotak cari V5 (UiSearchInput, 38 px, radius V5) menggantikan input search bawaan; < sm satu baris penuh. -->
-          <UiSearchInput v-model="query" placeholder="Cari kolom..." label="Cari kolom" class="min-w-0 basis-full sm:basis-0 sm:flex-1" data-testid="column-picker-search" />
-          <UiButton size="sm" data-testid="column-picker-apply" @click="apply">Terapkan Kolom</UiButton>
+        <div class="flex items-center gap-3 border-b border-slate-200 pb-3">
+          <!-- CR-200 (D1): kotak cari V5 (UiSearchInput, 38 px, radius V5) menggantikan input search bawaan.
+               CR-204: tanpa tombol Terapkan, cari mengisi sisa baris di samping × di semua lebar. -->
+          <UiSearchInput v-model="query" placeholder="Cari kolom..." label="Cari kolom" class="min-w-0 flex-1" data-testid="column-picker-search" />
           <button
             type="button"
-            class="ml-auto rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 sm:ml-0"
+            class="shrink-0 rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100"
             aria-label="Tutup"
             @click="open = false"
           >

@@ -68,11 +68,32 @@ function pathOf(to: NavItem['to'] | NavChild['to']): string | null {
   return router.resolve(to).path
 }
 
-/** Aktif bila path sama, atau path halaman berada di bawahnya (mis. /pegawai/1985… → menu Daftar Pegawai). */
-function isActivePath(path: string | null): boolean {
-  if (!path) return false
+/** Cocok bila path sama, atau path halaman berada di bawahnya (mis. /pegawai/1985… → menu Daftar Pegawai). */
+function cocok(path: string): boolean {
   if (path === '/') return route.path === '/'
   return route.path === path || route.path.startsWith(`${path}/`)
+}
+
+/**
+ * CR-204 (permintaan Horii 02-12): di antara menu yang terlihat, hanya yang path-nya paling spesifik (cocok-terpanjang)
+ * yang aktif — /presensi/slip-gaji hanya "Slip Gaji" (bukan juga "Presensi Saya"), /presensi/slip-gaji/kelola hanya
+ * "Kelola Slip Gaji". Halaman turunan tanpa menu sendiri tetap mengaktifkan induknya (/pegawai/<nip> → Daftar Pegawai).
+ */
+const pathAktif = computed<string | null>(() => {
+  let terbaik: string | null = null
+  for (const group of props.groups) {
+    for (const item of group.items) {
+      for (const to of [item.to, ...(item.children ?? []).map((c) => c.to)]) {
+        const path = pathOf(to)
+        if (path && cocok(path) && (terbaik === null || path.length > terbaik.length)) terbaik = path
+      }
+    }
+  }
+  return terbaik
+})
+
+function isActivePath(path: string | null): boolean {
+  return path !== null && path === pathAktif.value
 }
 
 const isActive = (item: NavItem): boolean => isActivePath(pathOf(item.to))
