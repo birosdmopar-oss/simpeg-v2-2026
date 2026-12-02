@@ -7,6 +7,8 @@ namespace Tests\Impor;
 use App\Libraries\Impor\ImporGagal;
 use App\Libraries\Impor\Keputusan;
 use App\Libraries\Impor\PengimporLegacy;
+use App\Libraries\MasterData\WebConfigTypes;
+use Config\WebConfig;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\Support\Impor\ImporLegacyTestCase;
 
@@ -95,6 +97,62 @@ final class ImporLegacyTier1Test extends ImporLegacyTestCase
         $this->assertSame(['TL1/PSW1'], array_column($this->db->table('web_config')->get()->getResultArray(), 'config_name'));
         $this->assertSame(['G-09 REVIEW' => 1], $lap['web_config']['dibuang']);
         $this->assertSame(3, $lap['sub_group_jabatan']['ditulis']);
+    }
+
+    /**
+     * CR-208: `web_config` bertipe HTML (tiga key kop PDF) dinormalisasi SEKALI saat impor lewat sanitizer yang sama
+     * (`WebConfigImport::row()` → `WebConfigTypes::normalize`), sehingga lolos `isValidStored` dan halaman Web Config /
+     * `get()` tidak menandainya "Tidak valid — memakai bawaan". Nilai yang gagal (kosong setelah sanitasi) tidak ditulis dan
+     * tercatat `G-09 REVIEW` tanpa isi nilai; key non-HTML tidak berubah.
+     */
+    public function testWebConfigHtmlKopDinormalisasiSaatImpor(): void
+    {
+        $this->isiLegacyDasar();
+        $this->src->table('web_config')->insertBatch([
+            ['id_web_config' => 21, 'config_name' => 'pdf_header_nama_kementerian', 'config_value' => 'Kementerian Contoh<br>Republik Indonesia'],
+            ['id_web_config' => 22, 'config_name' => 'pdf_header_alamat_kementerian', 'config_value' => '<p>Jalan A &amp; B<br/>Telepon 000</p><p>Pos-el: <a href="mailto:surat@contoh.test">surat@contoh.test</a> &nbsp;Laman: contoh.test</p>'],
+            // addslashes legacy (`Lm_web.php:204-210`) + `<br>`.
+            ['id_web_config' => 23, 'config_name' => 'pdf_header_nama_unit', 'config_value' => "Biro Contoh\'s<br>Umum"],
+            ['id_web_config' => 24, 'config_name' => 'TL1/PSW1', 'config_value' => '0.5'],
+            ['id_web_config' => 25, 'config_name' => 'nama_kementerian', 'config_value' => 'Kementerian Contoh'],
+        ]);
+
+        $lap = $this->impor();
+        $wc  = array_column($this->db->table('web_config')->get()->getResultArray(), 'config_value', 'config_name');
+        $kat = config(WebConfig::class)->keys;
+
+        $this->assertSame('Kementerian Contoh<br />Republik Indonesia', $wc['pdf_header_nama_kementerian']);
+        $this->assertSame("Biro Contoh's<br />Umum", $wc['pdf_header_nama_unit'], 'stripslashes + <br> dinormalisasi');
+        $this->assertStringContainsString('<p>Jalan A &amp; B<br />Telepon 000</p>', $wc['pdf_header_alamat_kementerian']);
+        $this->assertStringContainsString('surat@contoh.test</a>', $wc['pdf_header_alamat_kementerian']);
+
+        foreach (['pdf_header_nama_kementerian', 'pdf_header_nama_unit', 'pdf_header_alamat_kementerian'] as $key) {
+            $this->assertTrue(WebConfigTypes::isValidStored($kat[$key], $wc[$key]), "{$key} lolos isValidStored");
+            $this->assertSame($wc[$key], service('webConfigService')->values()[$key], "{$key}: values() = nilai tersimpan, bukan bawaan");
+            $detail = service('webConfigService')->get($key);
+            $this->assertTrue($detail['valid'], "{$key}: halaman Web Config tidak menandai Tidak valid");
+            $this->assertSame($wc[$key], $detail['effective']);
+        }
+
+        $this->assertSame('0.5', $wc['TL1/PSW1'], 'key non-HTML tidak berubah');
+        $this->assertSame('Kementerian Contoh', $wc['nama_kementerian']);
+        $this->assertSame(5, $lap['web_config']['ditulis']);
+    }
+
+    public function testWebConfigHtmlGagalNormalisasiTercatatReviewTanpaNilai(): void
+    {
+        $this->isiLegacyDasar();
+        $this->src->table('web_config')->insertBatch([
+            ['id_web_config' => 21, 'config_name' => 'pdf_header_nama_unit', 'config_value' => '<script>rahasia_uji()</script>'],
+            ['id_web_config' => 22, 'config_name' => 'pdf_header_alamat_kementerian', 'config_value' => '<br>'],
+            ['id_web_config' => 23, 'config_name' => 'pdf_header_nama_kementerian', 'config_value' => 'Kementerian Contoh'],
+        ]);
+
+        $lap = $this->impor();
+
+        $this->assertSame(['pdf_header_nama_kementerian'], array_column($this->db->table('web_config')->get()->getResultArray(), 'config_name'), 'nilai gagal tidak ditulis');
+        $this->assertSame(['G-09 REVIEW' => 2], $lap['web_config']['dibuang'], 'tercatat, tidak dibuang diam-diam');
+        $this->assertStringNotContainsString('rahasia_uji', (string) json_encode($lap), 'laporan tanpa isi nilai');
     }
 
     public function testR1aZonaUtcTidakMengonversi(): void
