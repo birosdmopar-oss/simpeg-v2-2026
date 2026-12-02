@@ -15,7 +15,8 @@
  * - Blok profil membuka menu "Ganti Password" / "Keluar"; panel selebar trigger dan item seragam dengan item nav
  *   (CR-060 butir G). Fungsi logout sudah ada sejak Fase 1 sehingga tidak boleh hilang.
  * - Daftar menu = area gulir mandiri (`overflow-y-auto`); tinggi sidebar = viewport (`lg:h-screen`).
- * - Item ber-`badge`: angka di kanan label; saat ciut berganti titik penanda di ikon + jumlah `sr-only` (MAKE-073, AC-E08.12).
+ * - Item ber-`badge`: angka (`UiCountBadge`, > 99 → "99+") di kanan label; saat ciut angka menempel di sudut ikon
+ *   (CR-212, menggantikan titik penanda MAKE-073). Jumlah dibacakan lewat `aria-label` tautan "<Label>, n belum dibaca".
  *
  * Logo: aset `assets/auth/logo-kemenpar-128.png` (sama dengan halaman auth CR-190).
  *
@@ -37,7 +38,7 @@ import { useRoute, useRouter, type RouteLocationNormalized } from 'vue-router'
 
 import logoKemenpar from '@/assets/auth/logo-kemenpar-128.png'
 import { useIsDesktop } from '@/shared/composables/useIsDesktop'
-import { UiAvatar, UiTooltip } from '@/shared/ui'
+import { UiAvatar, UiCountBadge, UiTooltip } from '@/shared/ui'
 
 import type { NavChild, NavGroup, NavItem } from './nav.config'
 import { prefetchRute, prefetchSaatIdle } from './prefetchRute'
@@ -238,6 +239,11 @@ const itemIdle = 'text-v5-text-secondary hover:bg-[rgb(29_29_31/0.05)] hover:tex
 const itemActive = 'bg-brand-secondary font-semibold text-brand-primary'
 /** Mode ciut: ikon di tengah kolom tanpa jarak label. */
 const itemCiut = 'justify-center gap-0 px-0'
+
+/** CR-212: nama aksesibel item ber-badge menyertakan jumlah (angka asli, bukan "99+"); tanpa badge → label teks biasa. */
+function labelBadge(item: NavItem): string | undefined {
+  return item.badge && item.badge > 0 ? `${item.label}, ${item.badge} belum dibaca` : undefined
+}
 const menuItemBase = 'flex w-full cursor-pointer items-center gap-3 rounded-v5-md px-3 py-2.5 text-[14px] leading-5 outline-none'
 </script>
 
@@ -414,6 +420,7 @@ const menuItemBase = 'flex w-full cursor-pointer items-center gap-3 rounded-v5-m
                 :to="item.to"
                 :class="[itemBase, 'relative', ciut ? itemCiut : '', isActive(item) ? itemActive : itemIdle]"
                 :aria-current="isActive(item) ? 'page' : undefined"
+                :aria-label="labelBadge(item)"
                 :data-testid="`nav-${item.key}`"
                 @click="klikMenu(item.to, $event)"
                 @mouseenter="muatAwal(item.to)"
@@ -421,22 +428,8 @@ const menuItemBase = 'flex w-full cursor-pointer items-center gap-3 rounded-v5-m
               >
                 <component :is="item.icon" class="h-5 w-5 shrink-0" aria-hidden="true" />
                 <span :class="ciut ? 'sr-only' : 'flex-1 truncate'">{{ item.label }}</span>
-                <!-- Ciut: angka badge tidak muat → titik penanda di sudut ikon + jumlah untuk pembaca layar (AC-E08.12). -->
-                <template v-if="item.badge && ciut">
-                  <span class="sr-only">({{ item.badge }})</span>
-                  <span
-                    class="absolute left-1/2 top-1.5 ml-1 h-2.5 w-2.5 rounded-full bg-danger ring-2 ring-white"
-                    aria-hidden="true"
-                    :data-testid="`nav-${item.key}-titik`"
-                  />
-                </template>
-                <span
-                  v-if="item.badge && !ciut"
-                  :data-testid="`nav-${item.key}-badge`"
-                  class="inline-flex min-w-5 items-center justify-center rounded-full bg-danger px-1.5 text-caption font-medium text-white"
-                >
-                  {{ item.badge }}
-                </span>
+                <!-- CR-212: angka hitung; saat ciut menempel di sudut kanan atas ikon (menggantikan titik penanda). -->
+                <UiCountBadge :count="item.badge" :overlay="ciut" :class="ciut ? 'left-1/2 top-1 ml-1' : ''" :testid="`nav-${item.key}-badge`" />
               </RouterLink>
             </UiTooltip>
           </template>

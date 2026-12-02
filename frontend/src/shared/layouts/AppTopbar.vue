@@ -2,11 +2,13 @@
 /**
  * Topbar (Laporan Redesign §4, Gambar 12): judul sistem di kiri, lonceng notifikasi di kanan.
  * CR-196 (V5): pill kaca putih (glass-regular, radius penuh) dengan teks gelap; tombol ikon bulat bercincin fokus biru.
- * Titik merah pada lonceng hanya muncul bila `unread > 0`. Angkanya dari Pusat Notifikasi F-08 (MAKE-085,
+ * Angka hitung (CR-212, `UiCountBadge`, > 99 → "99+") pada lonceng hanya muncul bila `unread > 0`. Angkanya dari Pusat Notifikasi F-08 (MAKE-085,
  * `useRingkasanNotifikasi`, dipasang RedesignShell); klik lonceng memancarkan `open-notifikasi`.
  * Di layar < lg tersedia tombol hamburger untuk membuka sidebar.
  */
 import { Bell, Menu } from 'lucide-vue-next'
+
+import { UiCountBadge } from '@/shared/ui'
 
 withDefaults(defineProps<{ title?: string; unread?: number }>(), {
   title: 'Sistem Informasi Kepegawaian',
@@ -42,11 +44,7 @@ defineEmits<{ 'open-menu': []; 'open-notifikasi': [] }>()
       @click="$emit('open-notifikasi')"
     >
       <Bell class="h-5 w-5" aria-hidden="true" />
-      <span
-        v-if="unread > 0"
-        class="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full bg-danger ring-2 ring-white"
-        aria-hidden="true"
-      />
+      <UiCountBadge :count="unread" overlay class="left-1/2 top-0.5 ml-0.5" testid="topbar-bell-badge" />
     </button>
   </header>
 </template>

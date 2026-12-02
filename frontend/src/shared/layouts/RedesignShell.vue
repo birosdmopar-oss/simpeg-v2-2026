@@ -29,6 +29,7 @@ import { UiBreadcrumb, type Crumb } from '@/shared/ui'
 import AppSidebar from './AppSidebar.vue'
 import AppTopbar from './AppTopbar.vue'
 import { ACTIVE_PHASE, buildNav, type NavGroup } from './nav.config'
+import { sisipBadgeMenu } from './navBadge'
 import { pindahPenuh } from './pindahPenuh'
 import { prefetchRute } from './prefetchRute'
 import { resetKeadaanSidebar } from './sidebarState'
@@ -191,17 +192,6 @@ watch(
     if (guest) setTimeout(pastikanKeLogin, 0)
   },
 )
-let tampilanTerakhir: { groups: NavGroup[]; userName: string; userSubtitle: string } = { groups: [], userName: '', userSubtitle: '' }
-const tampilan = computed(() => {
-  if (sesiBerakhir.value) return tampilanTerakhir
-  tampilanTerakhir = {
-    groups: auth.mustChangePassword ? [] : sisipBadgeHalo(buildNav(auth.role, undefined, auth.user?.nip ?? null), ringkasanHalo.badge.value),
-    userName: auth.user?.name ?? auth.user?.username ?? 'Pengguna',
-    userSubtitle: auth.user?.nip ?? (auth.role ? ROLE_LABELS[auth.role] : ''),
-  }
-  return tampilanTerakhir
-})
-
 /**
  * Lonceng F-08 (MAKE-085): angka dari `useRingkasanNotifikasi` (singleton, polling 60 detik), dimuat ulang tiap pindah
  * halaman. Klik lonceng → Pusat Notifikasi untuk role yang punya halamannya (Q7-29); role lain tetap melihat angka saja.
@@ -211,6 +201,20 @@ const tampilan = computed(() => {
 const loncengAktif = ACTIVE_PHASE >= FASE_LONCENG
 const lonceng = loncengAktif ? useRingkasanNotifikasi() : null
 const unread = computed(() => (lonceng === null || auth.mustChangePassword ? 0 : lonceng.total.value))
+let tampilanTerakhir: { groups: NavGroup[]; userName: string; userSubtitle: string } = { groups: [], userName: '', userSubtitle: '' }
+const tampilan = computed(() => {
+  if (sesiBerakhir.value) return tampilanTerakhir
+  tampilanTerakhir = {
+    // CR-212: angka hitung item Notifikasi = angka lonceng (total ringkasan F-08), tanpa API baru.
+    groups: auth.mustChangePassword
+      ? []
+      : sisipBadgeMenu(sisipBadgeHalo(buildNav(auth.role, undefined, auth.user?.nip ?? null), ringkasanHalo.badge.value), 'notifikasi', unread.value),
+    userName: auth.user?.name ?? auth.user?.username ?? 'Pengguna',
+    userSubtitle: auth.user?.nip ?? (auth.role ? ROLE_LABELS[auth.role] : ''),
+  }
+  return tampilanTerakhir
+})
+
 watch(
   () => router.currentRoute.value.fullPath,
   () => {
