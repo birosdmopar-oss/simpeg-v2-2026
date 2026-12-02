@@ -40,6 +40,7 @@ import { useIsDesktop } from '@/shared/composables/useIsDesktop'
 import { UiAvatar, UiTooltip } from '@/shared/ui'
 
 import type { NavChild, NavGroup, NavItem } from './nav.config'
+import { prefetchRute, prefetchSaatIdle } from './prefetchRute'
 import { keadaanSidebar } from './sidebarState'
 
 const props = defineProps<{
@@ -90,14 +91,49 @@ const pathMenu = computed<string[]>(() =>
  * "Rekap Tukin"). Penanda dipakai hanya bila menu itu terlihat untuk peran ini; selain itu cocok-terpanjang.
  */
 const pathAktif = computed<string | null>(() => {
+  // CR-206: item yang baru diklik langsung tersorot selama router masih memuat halaman tujuannya.
+  if (pathDiklik.value !== null) return pathDiklik.value
+  // CR-206 (D2): penanda boleh berupa daftar prioritas; yang dipakai = path pertama yang terlihat untuk peran ini.
+  // Dinormalisasi lewat router.resolve (sama seperti path menu), jadi penanda bentuk lain tidak terabaikan diam-diam.
   const penanda = route.meta.menuAktif
-  if (penanda && pathMenu.value.includes(penanda)) return penanda
+  for (const kandidat of penanda === undefined ? [] : Array.isArray(penanda) ? penanda : [penanda]) {
+    const path = pathOf(kandidat)
+    if (path !== null && pathMenu.value.includes(path)) return path
+  }
   let terbaik: string | null = null
   for (const path of pathMenu.value) {
     if (cocok(path) && (terbaik === null || path.length > terbaik.length)) terbaik = path
   }
   return terbaik
 })
+
+/**
+ * CR-206 (permintaan Horii 02-12): umpan balik instan. Path menu yang diklik (klik biasa, tanpa tombol pengubah yang
+ * membuka tab baru) disorot sampai navigasi berakhir; berhasil → sidebar halaman baru mengikuti rute final, gagal/batal
+ * (termasuk klik menu yang sedang aktif) → sorotan kembali ke menu aktif.
+ */
+const pathDiklik = ref<string | null>(null)
+const lepasAfterEach = router.afterEach(() => {
+  pathDiklik.value = null
+})
+// Galat navigasi (mis. chunk gagal dimuat) tidak melewati afterEach.
+const lepasOnError = router.onError(() => {
+  pathDiklik.value = null
+})
+onBeforeUnmount(() => {
+  lepasAfterEach()
+  lepasOnError()
+})
+
+function klikMenu(to: NavItem['to'] | NavChild['to'], event: MouseEvent): void {
+  if (!(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0)) pathDiklik.value = pathOf(to)
+  closeMobile()
+}
+
+/** CR-206: chunk halaman menu dimuat lebih dulu saat kursor/fokus berada di item (tanpa request API). */
+function muatAwal(to: NavItem['to'] | NavChild['to']): void {
+  if (to) void prefetchRute(router, to)
+}
 
 function isActivePath(path: string | null): boolean {
   return path !== null && path === pathAktif.value
@@ -160,10 +196,15 @@ function tampilkanItemAktif(): void {
   simpanGulir()
 }
 
+/** CR-206: saat peramban idle, muat lebih dulu chunk halaman semua menu yang terlihat untuk peran ini saja. */
+let batalPrefetchIdle: () => void = () => {}
 onMounted(() => {
   if (navMain.value) navMain.value.scrollTop = keadaanSidebar.gulirNav
   tampilkanItemAktif()
+  const tujuan = props.groups.flatMap((g) => g.items.flatMap((i) => [i.to, ...(i.children ?? []).map((c) => c.to)]))
+  batalPrefetchIdle = prefetchSaatIdle(router, tujuan.filter((t): t is NonNullable<typeof t> => Boolean(t)))
 })
+onBeforeUnmount(() => batalPrefetchIdle())
 onBeforeUnmount(simpanGulir)
 // Pindah rute tanpa memasang ulang sidebar (mis. /faq/:id): item aktif baru tetap terlihat.
 watch(
@@ -341,7 +382,9 @@ const menuItemBase = 'flex w-full cursor-pointer items-center gap-3 rounded-v5-m
                     :class="[itemBase, 'pl-4 text-body2', isChildActive(child) ? itemActive : itemIdle]"
                     :aria-current="isChildActive(child) ? 'page' : undefined"
                     :data-testid="`nav-${child.key}`"
-                    @click="closeMobile"
+                    @click="klikMenu(child.to, $event)"
+                    @mouseenter="muatAwal(child.to)"
+                    @focus="muatAwal(child.to)"
                   >
                     <span
                       class="h-2 w-2 shrink-0 rounded-full border-2"
@@ -361,7 +404,9 @@ const menuItemBase = 'flex w-full cursor-pointer items-center gap-3 rounded-v5-m
                 :class="[itemBase, 'relative', ciut ? itemCiut : '', isActive(item) ? itemActive : itemIdle]"
                 :aria-current="isActive(item) ? 'page' : undefined"
                 :data-testid="`nav-${item.key}`"
-                @click="closeMobile"
+                @click="klikMenu(item.to, $event)"
+                @mouseenter="muatAwal(item.to)"
+                @focus="muatAwal(item.to)"
               >
                 <component :is="item.icon" class="h-5 w-5 shrink-0" aria-hidden="true" />
                 <span :class="ciut ? 'sr-only' : 'flex-1 truncate'">{{ item.label }}</span>

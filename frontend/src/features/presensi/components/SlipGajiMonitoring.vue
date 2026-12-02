@@ -256,7 +256,7 @@ defineExpose({ muat, periode })
             <td colspan="8" class="p-0"><UiTableSkeleton :rows="6" :cols="8" /></td>
           </tr>
           <tr v-else-if="!hasil || hasil.items.length === 0">
-            <td colspan="8" class="px-4 py-8 text-center text-slate-500" data-testid="slipgaji-kosong">
+            <td colspan="8" class="px-3 py-8 text-center text-slate-500" data-testid="slipgaji-kosong">
               <template v-if="hasil && hasil.ringkasan.jumlah === 0 && !search && status === 'semua'">
                 Data slip gaji periode {{ labelPeriode(periode) }} belum tersedia. Impor data dari Biro Perencanaan Keuangan lewat tab Impor, atau pilih periode lain.
               </template>

@@ -19,6 +19,7 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { isApiError } from '@/lib/axios'
+import { prefetchRute } from '@/shared/layouts/prefetchRute'
 import { UiButton, UiCard, UiNotice } from '@/shared/ui'
 
 import PasswordField from '../components/PasswordField.vue'
@@ -61,6 +62,8 @@ function isField(name: string): name is Field {
 const onSubmit = handleSubmit(async (values) => {
   banner.value = null
   submitting.value = true
+  // CR-206: sukses berarti sesi dikosongkan lalu pindah ke login; chunk login dimuat lebih dulu selagi API berjalan.
+  void prefetchRute(router, { name: 'login' })
   try {
     await auth.changePassword(values)
     await router.replace({ name: 'login', query: { reason: 'password-changed' } })

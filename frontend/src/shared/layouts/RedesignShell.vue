@@ -28,7 +28,8 @@ import { UiBreadcrumb, type Crumb } from '@/shared/ui'
 
 import AppSidebar from './AppSidebar.vue'
 import AppTopbar from './AppTopbar.vue'
-import { ACTIVE_PHASE, buildNav } from './nav.config'
+import { ACTIVE_PHASE, buildNav, type NavGroup } from './nav.config'
+import { prefetchRute } from './prefetchRute'
 import { resetKeadaanSidebar } from './sidebarState'
 
 const props = defineProps<{ breadcrumbs?: Crumb[] }>()
@@ -127,11 +128,24 @@ watch(collapsed, (value) => {
  * role 1–7, tidak wajib ganti password), disisipkan ke item `halo` tanpa mengubah `buildNav`.
  */
 const ringkasanHalo = useRingkasanHalo()
-const groups = computed(() =>
-  auth.mustChangePassword ? [] : sisipBadgeHalo(buildNav(auth.role, undefined, auth.user?.nip ?? null), ringkasanHalo.badge.value),
-)
-const userName = computed(() => auth.user?.name ?? auth.user?.username ?? 'Pengguna')
-const userSubtitle = computed(() => auth.user?.nip ?? (auth.role ? ROLE_LABELS[auth.role] : ''))
+/**
+ * CR-206 (permintaan Horii 02-12): logout tanpa celah. Sejak Keluar diklik (`sedangKeluar`) atau sesi dikosongkan oleh
+ * jalur mana pun (sesi habis / authFailureHandler, sesudah ganti password, `status` jadi 'guest'), shell memakai menu dan
+ * identitas TERAKHIR (dibekukan) sampai halaman login menggantikannya — tidak ada satu render pun dengan menu tanpa peran.
+ * Selama itu shell inert dan ditutup lapisan tipis "Keluar…" (aksi lain tidak bisa diklik).
+ */
+const sedangKeluar = ref(false)
+const sesiBerakhir = computed(() => sedangKeluar.value || auth.status === 'guest')
+let tampilanTerakhir: { groups: NavGroup[]; userName: string; userSubtitle: string } = { groups: [], userName: '', userSubtitle: '' }
+const tampilan = computed(() => {
+  if (sesiBerakhir.value) return tampilanTerakhir
+  tampilanTerakhir = {
+    groups: auth.mustChangePassword ? [] : sisipBadgeHalo(buildNav(auth.role, undefined, auth.user?.nip ?? null), ringkasanHalo.badge.value),
+    userName: auth.user?.name ?? auth.user?.username ?? 'Pengguna',
+    userSubtitle: auth.user?.nip ?? (auth.role ? ROLE_LABELS[auth.role] : ''),
+  }
+  return tampilanTerakhir
+})
 
 /**
  * Lonceng F-08 (MAKE-085): angka dari `useRingkasanNotifikasi` (singleton, polling 60 detik), dimuat ulang tiap pindah
@@ -157,6 +171,10 @@ function bukaNotifikasi(): void {
 }
 
 async function logout(): Promise<void> {
+  if (sedangKeluar.value) return
+  sedangKeluar.value = true
+  // CR-206: halaman login dimuat lebih dulu selagi API logout berjalan, supaya perpindahan sesudahnya instan.
+  void prefetchRute(router, { name: 'login' })
   try {
     await auth.logout()
   } finally {
@@ -164,7 +182,11 @@ async function logout(): Promise<void> {
     resetRingkasanNotifikasi()
     // CR-200 R1 (P2): posisi gulir menu + submenu terbuka tidak terbawa ke akun berikutnya di tab yang sama.
     resetKeadaanSidebar()
-    await router.push({ name: 'login' })
+    try {
+      await router.push({ name: 'login' })
+    } finally {
+      sedangKeluar.value = false
+    }
   }
 }
 </script>
@@ -178,13 +200,13 @@ async function logout(): Promise<void> {
       Lewati ke konten
     </a>
 
-    <div class="flex">
+    <div class="flex" :inert="sesiBerakhir || undefined" :aria-busy="sesiBerakhir || undefined">
       <AppSidebar
         v-model:collapsed="collapsed"
         v-model:mobile-open="mobileOpen"
-        :groups="groups"
-        :user-name="userName"
-        :user-subtitle="userSubtitle"
+        :groups="tampilan.groups"
+        :user-name="tampilan.userName"
+        :user-subtitle="tampilan.userSubtitle"
         @logout="logout"
       />
 
@@ -226,5 +248,10 @@ async function logout(): Promise<void> {
     <InteraksiPopupHost />
     <!-- Widget chatbot Vanya (PRD Fase 8 v1.1 F8-30/F8-43/F8-50): role UL_PEGAWAI, gerbang fase di komponen. -->
     <VanyaWidget v-if="!auth.mustChangePassword" />
+
+    <!-- CR-206: lapisan tipis selama keluar; menahan klik (termasuk dialog/widget) sampai halaman login tampil. -->
+    <div v-if="sesiBerakhir" class="fixed inset-0 z-[60] cursor-progress bg-white/40" data-testid="shell-keluar">
+      <span role="status" class="sr-only">Keluar…</span>
+    </div>
   </div>
 </template>

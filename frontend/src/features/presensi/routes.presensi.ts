@@ -76,7 +76,8 @@ export const presensiRoutes: RouteRecordRaw[] = [
     path: '/presensi/tukin/:nip(\\d+)',
     name: 'presensi-tukin-pegawai',
     component: () => import('./views/LaporanTukinPegawaiPage.vue'),
-    meta: { roles: TUKIN_PER_PEGAWAI_ROLES, title: 'Laporan Tukin' },
+    // CR-206 (D2): admin (1/3) → "Laporan Tukin"; pegawai (2/6/7, tanpa menu Laporan Tukin) → "Laporan Tukin Saya".
+    meta: { roles: TUKIN_PER_PEGAWAI_ROLES, title: 'Laporan Tukin', menuAktif: ['/presensi/tukin', '/presensi/tukin/saya'] },
   },
   {
     // Rekap Kehadiran (5B MAKE-042, F5B-10; PRD 5C §6): role 1, 3, 4.
