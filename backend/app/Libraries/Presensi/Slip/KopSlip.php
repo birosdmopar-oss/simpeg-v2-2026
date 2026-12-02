@@ -33,7 +33,7 @@ final class KopSlip
     public const NAMA_UNIT_BAWAAN = 'SEKRETARIAT KEMENTERIAN';
 
     /**
-     * @param array<string, mixed> $wc nilai `WebConfigService::values()`
+     * @param array<string, mixed> $wc nilai `WebConfigService::mentah()` (CR-207; `values()` membuang HTML legacy `<br>`)
      *
      * @return array{kop: array{nama_kementerian: string, nama_unit: string, alamat: string}, logoKiri: string|null, logoKanan: string|null, namaInstansi: string}
      */

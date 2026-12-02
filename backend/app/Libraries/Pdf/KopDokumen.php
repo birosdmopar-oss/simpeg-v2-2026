@@ -98,14 +98,17 @@ final class KopDokumen
     }
 
     /**
-     * Nilai `web_config` bertipe dan ter-cache; tabel belum ada / gagal → kosong (dokumen tetap terbit dengan kop minimal).
+     * Nilai `web_config` MENTAH ter-cache (CR-207, sama dengan DRH/LKH/tanda terima): `values()` mengganti HTML yang bukan
+     * keluaran sanitizer (mis. `<br>` legacy) dengan bawaan kosong sehingga alamat kop hilang; teks kop tetap dijadikan teks
+     * polos ter-escape oleh `KopResmi`, logo divalidasi `KopSlip::resolveAset`. Tabel belum ada / gagal → kosong (dokumen
+     * tetap terbit dengan kop minimal).
      *
      * @return array<string, mixed>
      */
     private static function webConfig(): array
     {
         try {
-            return Services::webConfigService()->values();
+            return Services::webConfigService()->mentah();
         } catch (Throwable) {
             return [];
         }

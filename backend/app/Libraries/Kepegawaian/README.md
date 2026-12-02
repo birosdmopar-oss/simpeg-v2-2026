@@ -430,6 +430,7 @@ terima), tata letak kop legacy Slip Gaji, dan tata letak `MY_PDF_HEADER_UNIT` La
 | Tanda Terima Usulan | – | `pdf_header_alamat_kementerian` | |
 
 - Sumber teks per dokumen di tabel **tidak berubah** dari sebelum CR-191; hanya tata letaknya yang disatukan.
+- **Nilai `web_config` kop dibaca MENTAH** (`WebConfigService::mentah()`) oleh SEMUA PDF (CR-207): Slip, dokumen daftar/surat (`KopDokumen`), dan Laporan Tukin sebelumnya memakai `values()`, yang mengganti HTML bukan-keluaran-sanitizer (mis. `<br>` legacy/impor) dengan bawaan kosong sehingga baris 1/alamat hilang; DRH/LKH/tanda terima sudah `mentah()`. Aman karena `KopResmi` menjadikan teks polos lalu meng-escape, dan logo divalidasi `KopSlip::resolveAset`.
 - Baris 1 lewat rantai tunggal `KopResmi::nama()` di semua PDF: `pdf_header_nama_kementerian` → `nama_kementerian` →
   `KopDokumen::NAMA_INSTANSI_BAWAAN`; "kosong" dinilai pada teks polosnya (mis. hanya `<br>`), jadi baris 1 tidak pernah
   kosong (DRH/LKH/tanda terima sebelumnya memakai `??` saja dan bisa mencetak baris kosong).

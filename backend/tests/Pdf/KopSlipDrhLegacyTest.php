@@ -8,6 +8,7 @@ use App\Interfaces\PdfRendererInterface;
 use App\Libraries\Kepegawaian\Pegawai\DrhPegawai;
 use App\Libraries\MasterData\WebConfigService;
 use App\Libraries\Pdf\DokumenPdf;
+use App\Libraries\Pdf\KopDokumen;
 use App\Libraries\Pdf\KopResmi;
 use App\Libraries\Pdf\Pdf;
 use App\Libraries\Presensi\Slip\KopSlip;
@@ -16,6 +17,7 @@ use App\Libraries\Presensi\Slip\SlipGajiData;
 use App\Libraries\Presensi\Slip\TokenSlipService;
 use Config\Presensi;
 use DateTimeImmutable;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\DatabaseTestCase;
 use Tests\Support\Kepegawaian\RiwayatUjiTrait;
 
@@ -166,6 +168,40 @@ final class KopSlipDrhLegacyTest extends DatabaseTestCase
             $this->assertSame(1, substr_count($kop, $this->b64(KopResmi::BERKAS_LOGO_KIRI)), $kasus);
             $this->assertSame(1, substr_count($kop, $this->b64(KopResmi::BERKAS_LOGO_KANAN)), $kasus);
         }
+    }
+
+    /**
+     * CR-207 (temuan reviewer): alamat `web_config` HTML legacy yang bukan keluaran sanitizer (`<br>`, `<br/>`, `<p>`) dulu
+     * dibuang `values()` ke bawaan kosong → alamat hilang dari kop Slip (DRH membaca `mentah()` sehingga tampil). Kini kop
+     * Slip, surat (`KopDokumen`), dan DRH membaca sumber yang sama: alamat tampil dan identik.
+     */
+    #[DataProvider('alamatHtmlLegacy')]
+    public function testAlamatHtmlLegacyTampilDiKopSlipSamaDenganDrh(string $alamat): void
+    {
+        $this->db->table('web_config')->where('config_name', 'pdf_header_alamat_kementerian')->update(['config_value' => $alamat]);
+        service('cacheService')->invalidate(WebConfigService::CACHE_KEY);
+
+        $harap = '<span style="font-size:9pt;">Jalan A Nomor 1<br />' . '
+' . 'Telepon B 000</span>';
+        $slip = $this->htmlSlip($this->nip['unit7']);
+        $drh  = $this->kopDrh($this->nip['unit7']);
+
+        $this->assertStringContainsString($harap, $slip, 'Slip');
+        $this->assertStringContainsString($harap, $drh, 'DRH unit 7 = alamat web_config');
+        $this->assertStringContainsString($harap, KopDokumen::htmlSurat($this->db), 'surat Cuti/TB/IB');
+        $this->assertStringContainsString($harap, KopDokumen::html(null, null, $this->db), 'dokumen daftar');
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function alamatHtmlLegacy(): iterable
+    {
+        yield '<br>' => ['Jalan A Nomor 1<br>Telepon B 000'];
+        yield '<br/>' => ['Jalan A Nomor 1<br/>Telepon B 000'];
+        yield '<br /> (sanitizer)' => ['Jalan A Nomor 1<br />Telepon B 000'];
+        yield '<p>' => ['<p>Jalan A Nomor 1</p><p>Telepon B 000</p>'];
+        yield '<a> dibuang, isi tetap' => ['Jalan A Nomor 1<br><a href="https://contoh.test">Telepon B 000</a>'];
     }
 
     private function htmlSlip(string $nip): string

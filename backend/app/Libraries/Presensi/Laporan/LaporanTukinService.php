@@ -121,7 +121,7 @@ final class LaporanTukinService
     {
         [$p, $data] = $this->siapkan($auth, $nip, $query);
         $config     = $this->config ?? config(Presensi::class);
-        $kop        = KopLaporanTukin::html($this->db, ($this->webConfig ?? service('webConfigService'))->values(), $config, $data['identitas']['id_unit'], $data['identitas']['id_satker']);
+        $kop        = KopLaporanTukin::html($this->db, ($this->webConfig ?? service('webConfigService'))->mentah(), $config, $data['identitas']['id_unit'], $data['identitas']['id_satker']);
         $rp         = $this->rupiahKonket($nip, $data['harian']);
 
         $html = view('pdf/laporan_tukin_pegawai', [

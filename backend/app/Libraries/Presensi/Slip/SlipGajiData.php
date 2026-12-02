@@ -178,8 +178,10 @@ final class SlipGajiData
         $nip     = (string) $row['nip'];
         $periode = PeriodeSlip::buat((int) $row['tahun'], (int) $row['bulan']);
         $p       = $this->pegawai($nip);
-        $kop     = KopSlip::dariWebConfig(Services::webConfigService()->values(), $this->config->akarAset);
-        $mentah  = $row['qr_token'] === null ? null : $this->token->mentah($row['qr_token_enkripsi'] ?? null);
+        // CR-207: nilai mentah (sama dengan DRH), bukan `values()` — HTML legacy `<br>` tidak lolos `isValidStored` dan
+        // dulu diganti bawaan kosong sehingga alamat hilang dari kop. Teks kop dijadikan teks polos ter-escape oleh KopResmi.
+        $kop    = KopSlip::dariWebConfig(Services::webConfigService()->mentah(), $this->config->akarAset);
+        $mentah = $row['qr_token'] === null ? null : $this->token->mentah($row['qr_token_enkripsi'] ?? null);
 
         $data = new DataPdfSlip(
             $periode,
