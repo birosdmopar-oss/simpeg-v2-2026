@@ -319,6 +319,35 @@ describe('DaftarPegawaiPage — popup Filter Kolom', () => {
     expect(kosong).not.toContain('Jenis Pegawai')
     expect(picker()).not.toBeNull()
   })
+  it('CR-205 (saran review CR-204): pilih/batalkan semua dalam mode cari hanya mengubah kolom hasil yang tampil', async () => {
+    const { wrapper } = await mountList()
+    await wrapper.get('[data-testid="column-picker-trigger"]').trigger('click')
+    await flushPromises()
+    const cari = document.body.querySelector<HTMLInputElement>('[data-testid="column-picker-search"]')
+    if (!cari) throw new Error('kotak cari tidak ada')
+    cari.value = 'jenis'
+    cari.dispatchEvent(new Event('input'))
+    await flushPromises()
+    const hasil = [...(picker()?.querySelectorAll('ul label') ?? [])].map((l) => l.textContent?.trim())
+    expect(hasil).toEqual(['Jenis Kelamin', 'Jenis Pegawai', 'Jenis Status'])
+
+    const semua = checkbox('Pilih/batalkan semua hasil')
+    if (!semua) throw new Error('checkbox semua hasil tidak ada')
+    semua.checked = true
+    semua.dispatchEvent(new Event('change'))
+    await flushPromises()
+    expect(headers(wrapper)).toEqual(expect.arrayContaining(['Jenis Kelamin', 'Jenis Pegawai', 'Jenis Status', 'Jabatan']))
+    expect(headers(wrapper)).not.toContain('Agama')
+
+    semua.checked = false
+    semua.dispatchEvent(new Event('change'))
+    await flushPromises()
+    const sisa = headers(wrapper)
+    for (const h of ['Jenis Kelamin', 'Jenis Pegawai', 'Jenis Status']) expect(sisa).not.toContain(h)
+    expect(sisa).toEqual(expect.arrayContaining(['Jabatan', 'Satuan Kerja']))
+    expect(sisa.some((h) => h.includes('Nama'))).toBe(true)
+    expect(picker()).not.toBeNull()
+  })
 })
 
 describe('DaftarPegawaiPage — aksi & role', () => {

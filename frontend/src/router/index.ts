@@ -36,6 +36,12 @@ declare module 'vue-router' {
     /** Halaman khusus tamu: kalau sudah login diarahkan ke beranda. */
     guestOnly?: boolean
     title?: string
+    /**
+     * CR-205: path menu sidebar yang disorot untuk halaman ini bila path halaman bukan turunan menu induknya
+     * (mis. `/presensi/tukin/rekap-il` → "Rekap Tukin" `/presensi/tukin/rekap`). Dipakai hanya bila menu itu terlihat
+     * untuk peran saat ini; selain itu sidebar memakai cocok-terpanjang (CR-204).
+     */
+    menuAktif?: string
   }
 }
 

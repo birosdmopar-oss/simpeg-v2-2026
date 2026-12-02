@@ -104,7 +104,8 @@ export const presensiRoutes: RouteRecordRaw[] = [
     path: '/presensi/tukin/rekap-il',
     name: 'presensi-rekap-tukin-il',
     component: () => import('./views/RekapTukinIlPage.vue'),
-    meta: { roles: REKAP_TUKIN_IL_ROLES, title: 'Rekap Tukin Instansi Lain' },
+    // CR-205: path bukan turunan `/presensi/tukin/rekap/`, jadi menu "Rekap Tukin" disorot lewat `menuAktif`.
+    meta: { roles: REKAP_TUKIN_IL_ROLES, title: 'Rekap Tukin Instansi Lain', menuAktif: '/presensi/tukin/rekap' },
   },
   {
     // Penyesuaian Tukin per NIP (5B MAKE-045, F5B-14; PRD 5C §6): role 1 saja.
