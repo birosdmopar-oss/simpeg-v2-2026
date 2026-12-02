@@ -98,6 +98,22 @@ describe('AppSidebar — sorotan klik instan (CR-206)', () => {
     expect(aktif(w)).toEqual(['Beranda'])
   })
 
+  it('R1 catatan 1: klik A lalu B beruntun → A yang dibatalkan tidak mengembalikan sorotan; B tetap tersorot sampai selesai', async () => {
+    const { w, router, a, b } = await pasang()
+    await w.get('[data-testid="nav-grup"]').trigger('click')
+    await w.get('[data-testid="nav-a"]').trigger('click', { button: 0 })
+    await w.get('[data-testid="nav-b"]').trigger('click', { button: 0 })
+    expect(aktif(w)).toEqual(['Menu B'])
+    a.lepas()
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/')
+    expect(aktif(w)).toEqual(['Menu B'])
+    b.lepas()
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/b')
+    expect(aktif(w)).toEqual(['Menu B'])
+  })
+
   it('klik dengan Ctrl (buka tab baru) tidak mengubah sorotan', async () => {
     const { w } = await pasang()
     await w.get('[data-testid="nav-a"]').trigger('click', { button: 0, ctrlKey: true })
@@ -117,6 +133,7 @@ describe('AppSidebar — prefetch (CR-206)', () => {
   })
 
   it('idle (sesudah jeda, berurutan): memuat chunk semua menu yang terlihat saja, bukan rute lain di router', async () => {
+    Object.defineProperty(navigator, 'connection', { value: { effectiveType: '4g' }, configurable: true })
     const { a, b, rahasia } = await pasang({ idle: true })
     await vi.advanceTimersByTimeAsync(1000)
     expect(a.pemuat).not.toHaveBeenCalled()
@@ -128,10 +145,11 @@ describe('AppSidebar — prefetch (CR-206)', () => {
     b.lepas()
     await vi.advanceTimersByTimeAsync(10_000)
     expect(rahasia).not.toHaveBeenCalled()
+    Reflect.deleteProperty(navigator, 'connection')
   })
 
-  it('idle dimatikan saat navigator.connection.saveData', async () => {
-    Object.defineProperty(navigator, 'connection', { value: { saveData: true }, configurable: true })
+  it('idle dimatikan saat saveData (koneksi 4g) dan saat Network Information API tidak ada', async () => {
+    Object.defineProperty(navigator, 'connection', { value: { effectiveType: '4g', saveData: true }, configurable: true })
     try {
       const { a, b } = await pasang({ idle: true })
       await vi.advanceTimersByTimeAsync(10_000)
@@ -140,5 +158,14 @@ describe('AppSidebar — prefetch (CR-206)', () => {
     } finally {
       Reflect.deleteProperty(navigator, 'connection')
     }
+  })
+
+  it('tanpa Network Information API: idle tidak jalan, tetapi hover tetap memuat chunk', async () => {
+    const { w, a, b } = await pasang({ idle: true })
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(a.pemuat).not.toHaveBeenCalled()
+    expect(b.pemuat).not.toHaveBeenCalled()
+    await w.get('[data-testid="nav-a"]').trigger('mouseenter')
+    expect(a.pemuat).toHaveBeenCalledTimes(1)
   })
 })

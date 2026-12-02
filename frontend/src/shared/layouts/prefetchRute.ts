@@ -45,10 +45,15 @@ export function prefetchRute(router: Router, to: RouteLocationRaw): Promise<void
   return Promise.all(unduhan).then(() => undefined)
 }
 
-/** Mode hemat data peramban (`navigator.connection.saveData`) → prefetch idle dimatikan. */
-export function hematData(): boolean {
-  const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
-  return conn?.saveData === true
+/**
+ * CR-206 R1 (putusan Horii 02-12, opsi c): prefetch idle hanya bila Network Information API ada, `effectiveType` '4g',
+ * dan `saveData` tidak aktif. API tidak ada (Safari/Firefox), koneksi lebih lambat, atau hemat data → idle mati;
+ * prefetch hover/fokus tetap selalu aktif.
+ */
+export function bolehPrefetchIdle(): boolean {
+  const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection
+  if (!conn) return false
+  return conn.effectiveType === '4g' && conn.saveData !== true
 }
 
 type JadwalIdle = (cb: () => void) => number
@@ -78,7 +83,7 @@ function jadwalIdle(): { jadwal: JadwalIdle; batal: BatalIdle } {
 export const JEDA_PREFETCH_IDLE = 2500
 
 export function prefetchSaatIdle(router: Router, daftar: RouteLocationRaw[], mulaiSetelah = JEDA_PREFETCH_IDLE): () => void {
-  if (hematData() || daftar.length === 0) return () => {}
+  if (!bolehPrefetchIdle() || daftar.length === 0) return () => {}
   const { jadwal, batal } = jadwalIdle()
   const antre = [...daftar]
   let id: number | null = null

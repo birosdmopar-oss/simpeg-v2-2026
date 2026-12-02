@@ -33,7 +33,7 @@ import {
   DropdownMenuTrigger,
 } from 'radix-vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter, type RouteLocationNormalized } from 'vue-router'
 
 import logoKemenpar from '@/assets/auth/logo-kemenpar-128.png'
 import { useIsDesktop } from '@/shared/composables/useIsDesktop'
@@ -113,14 +113,25 @@ const pathAktif = computed<string | null>(() => {
  * (termasuk klik menu yang sedang aktif) → sorotan kembali ke menu aktif.
  */
 const pathDiklik = ref<string | null>(null)
-const lepasAfterEach = router.afterEach(() => {
+// CR-206 R1 (catatan 1): hanya akhir navigasi TERAKHIR yang mereset sorotan; navigasi lama yang dibatalkan karena klik
+// berikutnya tidak mengembalikan sorotan ke menu lama selagi tujuan baru masih dimuat.
+let tujuanNav: RouteLocationNormalized | null = null
+const lepasBeforeEach = router.beforeEach((to) => {
+  tujuanNav = to
+})
+const lepasAfterEach = router.afterEach((to) => {
+  if (tujuanNav !== null && to !== tujuanNav) return
+  tujuanNav = null
   pathDiklik.value = null
 })
 // Galat navigasi (mis. chunk gagal dimuat) tidak melewati afterEach.
-const lepasOnError = router.onError(() => {
+const lepasOnError = router.onError((_err, to) => {
+  if (tujuanNav !== null && to !== tujuanNav) return
+  tujuanNav = null
   pathDiklik.value = null
 })
 onBeforeUnmount(() => {
+  lepasBeforeEach()
   lepasAfterEach()
   lepasOnError()
 })

@@ -79,6 +79,21 @@ describe('useNavigasiMuat (CR-206)', () => {
     expect(router.currentRoute.value.path).toBe('/lambat2')
   })
 
+  it('R1 catatan 4: galat navigasi lama (chunk gagal) tidak mematikan indikator navigasi baru yang masih berjalan', async () => {
+    const { router, memuat, rusak, lambat2 } = await siapkan()
+    const lama = router.push('/rusak').catch(() => {})
+    await flushPromises()
+    const baru = router.push('/lambat2')
+    await flushPromises()
+    rusak.gagal(new Error('chunk lama gagal'))
+    await lama
+    await flushPromises()
+    expect(memuat.value).toBe(true)
+    lambat2.lepas()
+    await baru
+    expect(memuat.value).toBe(false)
+  })
+
   it('lepas() mencabut hook router', async () => {
     const { router, memuat, lepas } = await siapkan()
     lepas()

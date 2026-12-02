@@ -53,4 +53,17 @@ describe('UiNavProgress (CR-206)', () => {
     const garis = w.get('.nav-progress-garis')
     expect(garis.classes()).toEqual(expect.arrayContaining(['bg-brand-primary', 'w-full', 'motion-safe:w-2/5']))
   })
+
+  it('R1 catatan 2: wadah role=status selalu ada di DOM; teks kosong saat tidak memuat, berisi label saat tampil', async () => {
+    const w = mount(UiNavProgress, { props: { aktif: false } })
+    const status = () => w.get('[data-ui="nav-progress-status"]')
+    expect(status().attributes('role')).toBe('status')
+    expect(status().text()).toBe('')
+    await w.setProps({ aktif: true })
+    vi.advanceTimersByTime(150)
+    await w.vm.$nextTick()
+    expect(status().text()).toBe('Memuat halaman')
+    await w.setProps({ aktif: false })
+    expect(status().text()).toBe('')
+  })
 })

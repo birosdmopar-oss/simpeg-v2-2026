@@ -1,7 +1,7 @@
 /**
  * CR-206 (permintaan Horii 02-12): `true` selama router sedang berpindah halaman (menunggu guard dan chunk halaman
  * tujuan), untuk `UiNavProgress`. Perpindahan yang dibatalkan karena digantikan navigasi baru tidak mematikan indikator
- * navigasi baru itu (dicocokkan lewat tujuan terakhir). Gagal/galat mematikan indikator.
+ * navigasi baru itu (dicocokkan lewat tujuan terakhir). Gagal/galat navigasi terakhir mematikan indikator.
  */
 import { onBeforeUnmount, ref, type Ref } from 'vue'
 import { useRouter, type RouteLocationNormalized, type Router } from 'vue-router'
@@ -20,7 +20,9 @@ export function pasangNavigasiMuat(router: Router): { memuat: Ref<boolean>; lepa
       memuat.value = false
     }
   })
-  const lepasGalat = router.onError(() => {
+  // CR-206 R1 (catatan 4): galat navigasi lama tidak mematikan indikator navigasi baru yang masih berjalan.
+  const lepasGalat = router.onError((_err, to) => {
+    if (tujuan !== null && to !== tujuan) return
     tujuan = null
     memuat.value = false
   })

@@ -25,6 +25,8 @@ import type { NavGroup } from '../nav.config'
 import RedesignShell from '../RedesignShell.vue'
 import { keadaanSidebar } from '../sidebarState'
 
+import { pindahPenuh } from '../pindahPenuh'
+
 import { STUB_HOST_SHELL } from './shellJaringan'
 import { resetShellGlobal } from './shellReset'
 import { createShellRouter, loginAs } from './shellTestUtils'
@@ -37,6 +39,7 @@ enableAutoUnmount(afterEach)
 beforeEach(() => {
   vi.mocked(authService.logout).mockReset().mockResolvedValue(undefined)
 })
+afterEach(() => vi.restoreAllMocks())
 
 const menuDari = (groups: NavGroup[]) => groups.flatMap((g) => g.items.map((i) => i.label))
 
@@ -87,8 +90,9 @@ describe('RedesignShell — keluar tanpa celah (CR-206)', () => {
     await flushPromises()
 
     // Fase 1: API logout berjalan → lapisan tampil, shell inert, menu tetap.
-    expect(document.body.querySelector('[data-testid="shell-keluar"]')?.textContent).toContain('Keluar…')
-    expect(s.wrapper.get('.flex').attributes('inert')).toBeDefined()
+    expect(document.body.querySelector('[data-testid="shell-keluar"]')).not.toBeNull()
+    expect(document.body.querySelector('[data-testid="shell-keluar-status"]')?.textContent).toBe('Keluar…')
+    expect(s.wrapper.get('[data-testid="shell-isi"]').attributes('inert')).toBeDefined()
 
     // Fase 2: sesi sudah dikosongkan (peran null), halaman login belum selesai dimuat.
     selesaiLogout()
@@ -134,5 +138,98 @@ describe('RedesignShell — keluar tanpa celah (CR-206)', () => {
     for (const menu of s.propSelamaKeluar) expect(menu).toEqual(s.awal)
     for (const dom of s.domSelamaKeluar) expect(dom).toEqual(s.navAwal)
     expect(menuDari(s.wrapper.findComponent(AppSidebar).props('groups') as NavGroup[])).toEqual(s.awal)
+  })
+
+  it('R1 catatan 2: wadah live region status selalu ada; kosong sebelum keluar, "Keluar…" sesudahnya', async () => {
+    const s = await pasangShell()
+    const status = () => document.body.querySelector('[data-testid="shell-keluar-status"]')
+    expect(status()?.getAttribute('role')).toBe('status')
+    expect(status()?.textContent).toBe('')
+    useAuthStore().clearSession()
+    await flushPromises()
+    expect(status()?.textContent).toBe('Keluar…')
+    s.amat.disconnect()
+  })
+})
+
+describe('RedesignShell — lapisan "Keluar…" tidak tertinggal (CR-206 R1-1)', () => {
+  const ke = () => vi.spyOn(pindahPenuh, 'ke').mockImplementation(() => {})
+  /** Halaman login "gagal dimuat" sebanyak `kali` percobaan (guard melempar, seperti chunk gagal). */
+  function gagalkanLogin(router: Awaited<ReturnType<typeof pasangShell>>['router'], kali: number) {
+    let sisa = kali
+    router.beforeResolve((to) => {
+      if (to.name === 'login' && sisa > 0) {
+        sisa--
+        throw new Error('chunk login gagal')
+      }
+    })
+    router.onError(() => {})
+  }
+
+  it('(a) Keluar → push ke login gagal → dicoba replace sekali → berhasil ke login; tanpa penolakan tak tertangani', async () => {
+    const s = await pasangShell()
+    const spy = ke()
+    gagalkanLogin(s.router, 1)
+    await s.wrapper.get('[data-testid="user-menu"]').trigger('click')
+    await flushPromises()
+    document.body.querySelector<HTMLElement>('[data-testid="nav-logout"]')?.click()
+    await flushPromises()
+    await new Promise((r) => setTimeout(r, 0))
+    await flushPromises()
+    expect(s.router.currentRoute.value.name).toBe('login')
+    expect(spy).not.toHaveBeenCalled()
+    s.amat.disconnect()
+  })
+
+  it('(a) Keluar → push DAN replace ke login gagal → pindah penuh ke /login (tidak terkunci di balik lapisan)', async () => {
+    const s = await pasangShell()
+    const spy = ke()
+    gagalkanLogin(s.router, 99)
+    await s.wrapper.get('[data-testid="user-menu"]').trigger('click')
+    await flushPromises()
+    document.body.querySelector<HTMLElement>('[data-testid="nav-logout"]')?.click()
+    await flushPromises()
+    await new Promise((r) => setTimeout(r, 0))
+    await flushPromises()
+    expect(spy).toHaveBeenCalledTimes(1)
+    expect(spy).toHaveBeenCalledWith('/login')
+    s.amat.disconnect()
+  })
+
+  it('(b) sesi dikosongkan tanpa push (mis. 403 password_change_required lalu /auth/me gagal) → shell sendiri ke login + redirect', async () => {
+    const s = await pasangShell()
+    const spy = ke()
+    useAuthStore().clearSession()
+    await flushPromises()
+    await new Promise((r) => setTimeout(r, 0))
+    await flushPromises()
+    expect(s.router.currentRoute.value.name).toBe('login')
+    expect(s.router.currentRoute.value.query.redirect).toBe('/pegawai')
+    expect(spy).not.toHaveBeenCalled()
+    s.amat.disconnect()
+  })
+
+  it('(c) jalur authFailureHandler: clearSession + push login gagal → replace ulang berhasil; gagal terus → pindah penuh', async () => {
+    const s = await pasangShell()
+    const spy = ke()
+    gagalkanLogin(s.router, 1)
+    useAuthStore().clearSession()
+    void s.router.push({ name: 'login', query: { redirect: '/pegawai' } }).catch(() => {})
+    await flushPromises()
+    await new Promise((r) => setTimeout(r, 0))
+    await flushPromises()
+    expect(s.router.currentRoute.value.name).toBe('login')
+    expect(spy).not.toHaveBeenCalled()
+    s.amat.disconnect()
+
+    const t = await pasangShell()
+    gagalkanLogin(t.router, 99)
+    useAuthStore().clearSession()
+    void t.router.push({ name: 'login', query: { redirect: '/pegawai' } }).catch(() => {})
+    await flushPromises()
+    await new Promise((r) => setTimeout(r, 0))
+    await flushPromises()
+    expect(spy).toHaveBeenCalledWith('/login?redirect=/pegawai')
+    t.amat.disconnect()
   })
 })

@@ -12,7 +12,7 @@
  * - Aksesibilitas: tautan "Lewati ke konten", landmark <main id="main-content">.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter, type RouteLocationNormalized, type RouteLocationRaw } from 'vue-router'
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { ROLE_LABELS } from '@/features/auth/types'
@@ -29,6 +29,7 @@ import { UiBreadcrumb, type Crumb } from '@/shared/ui'
 import AppSidebar from './AppSidebar.vue'
 import AppTopbar from './AppTopbar.vue'
 import { ACTIVE_PHASE, buildNav, type NavGroup } from './nav.config'
+import { pindahPenuh } from './pindahPenuh'
 import { prefetchRute } from './prefetchRute'
 import { resetKeadaanSidebar } from './sidebarState'
 
@@ -136,6 +137,60 @@ const ringkasanHalo = useRingkasanHalo()
  */
 const sedangKeluar = ref(false)
 const sesiBerakhir = computed(() => sedangKeluar.value || auth.status === 'guest')
+
+/**
+ * CR-206 R1-1: lapisan "Keluar…" tidak boleh tertinggal. Shell melacak navigasi ke login (pola `tujuan`: hanya navigasi
+ * terakhir yang dihitung). Bila sesi sudah guest dan TIDAK sedang menuju login — clearSession tanpa push (403
+ * password_change_required lalu /auth/me gagal), atau push ke login gagal (chunk gagal, guard melempar) — shell mencoba
+ * `router.replace(login)` sekali; bila tetap gagal, pindah penuh (`window.location.assign`) ke halaman login.
+ */
+let tujuanNav: RouteLocationNormalized | null = null
+let menujuLogin = false
+let upayaLogin = 0
+let keluarManual = false
+function lokasiLogin(): RouteLocationRaw {
+  const sekarang = router.currentRoute.value.fullPath
+  return { name: 'login', query: keluarManual || sekarang === '/' ? {} : { redirect: sekarang } }
+}
+function pastikanKeLogin(): void {
+  if (auth.status !== 'guest' || menujuLogin || upayaLogin > 1 || router.currentRoute.value.name === 'login') return
+  const tujuan = lokasiLogin()
+  upayaLogin++
+  if (upayaLogin === 1) {
+    // Galat/gagal replace ditangani hook onError/afterEach di bawah (memanggil fungsi ini lagi → pindah penuh).
+    router.replace(tujuan).catch(() => {})
+    return
+  }
+  pindahPenuh.ke(router.resolve(tujuan).href)
+}
+const lepasNavSebelum = router.beforeEach((to) => {
+  tujuanNav = to
+  menujuLogin = to.name === 'login'
+})
+const lepasNavSesudah = router.afterEach((to, _from, gagal) => {
+  if (to !== tujuanNav) return
+  tujuanNav = null
+  menujuLogin = false
+  if (gagal) queueMicrotask(pastikanKeLogin)
+})
+const lepasNavGalat = router.onError((_err, to) => {
+  if (tujuanNav !== null && to !== tujuanNav) return
+  tujuanNav = null
+  menujuLogin = false
+  queueMicrotask(pastikanKeLogin)
+})
+onBeforeUnmount(() => {
+  lepasNavSebelum()
+  lepasNavSesudah()
+  lepasNavGalat()
+})
+// Sesi dikosongkan tanpa ada yang mengarahkan ke login → arahkan sendiri (sesudah pemanggil sempat memulai push-nya).
+watch(
+  () => auth.status === 'guest',
+  (guest) => {
+    if (guest) setTimeout(pastikanKeLogin, 0)
+  },
+)
 let tampilanTerakhir: { groups: NavGroup[]; userName: string; userSubtitle: string } = { groups: [], userName: '', userSubtitle: '' }
 const tampilan = computed(() => {
   if (sesiBerakhir.value) return tampilanTerakhir
@@ -173,6 +228,7 @@ function bukaNotifikasi(): void {
 async function logout(): Promise<void> {
   if (sedangKeluar.value) return
   sedangKeluar.value = true
+  keluarManual = true
   // CR-206: halaman login dimuat lebih dulu selagi API logout berjalan, supaya perpindahan sesudahnya instan.
   void prefetchRute(router, { name: 'login' })
   try {
@@ -184,6 +240,9 @@ async function logout(): Promise<void> {
     resetKeadaanSidebar()
     try {
       await router.push({ name: 'login' })
+    } catch {
+      // CR-206 R1-1: push gagal (chunk/guard) tidak dibiarkan menjadi penolakan tak tertangani; afterEach/onError di atas
+      // sudah menjadwalkan upaya ulang / pindah penuh ke login.
     } finally {
       sedangKeluar.value = false
     }
@@ -193,65 +252,68 @@ async function logout(): Promise<void> {
 
 <template>
   <div ref="rootEl" class="ambient-v5 min-h-screen" :style="{ '--page-top': pageTop }" data-testid="app-shell">
-    <a
-      href="#main-content"
-      class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-brand-primary focus:shadow-panel"
-    >
-      Lewati ke konten
-    </a>
+    <!-- CR-206 R1 (catatan 3): selama keluar seluruh isi shell (skip-link, sidebar, konten, widget) inert. -->
+    <div data-testid="shell-isi" :inert="sesiBerakhir || undefined" :aria-busy="sesiBerakhir || undefined">
+      <a
+        href="#main-content"
+        class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-brand-primary focus:shadow-panel"
+      >
+        Lewati ke konten
+      </a>
 
-    <div class="flex" :inert="sesiBerakhir || undefined" :aria-busy="sesiBerakhir || undefined">
-      <AppSidebar
-        v-model:collapsed="collapsed"
-        v-model:mobile-open="mobileOpen"
-        :groups="tampilan.groups"
-        :user-name="tampilan.userName"
-        :user-subtitle="tampilan.userSubtitle"
-        @logout="logout"
-      />
+      <div class="flex">
+        <AppSidebar
+          v-model:collapsed="collapsed"
+          v-model:mobile-open="mobileOpen"
+          :groups="tampilan.groups"
+          :user-name="tampilan.userName"
+          :user-subtitle="tampilan.userSubtitle"
+          @logout="logout"
+        />
 
-      <!-- Latar gelap di belakang drawer (mobile). -->
-      <div
-        v-if="mobileOpen"
-        class="fixed inset-0 z-30 bg-slate-900/40 lg:hidden"
-        aria-hidden="true"
-        data-testid="sidebar-overlay"
-        @click="mobileOpen = false"
-      />
-
-      <div class="min-w-0 flex-1 p-4 lg:p-5">
-        <!--
-          Top navbar sticky di semua halaman (AGENTS.md bagian 3, CR-060). CR-196: tanpa pita gradien — pembungkus memakai
-          lapisan kabur berwarna surface/page (.navbar-sela) yang memudar di tepi bawah, sehingga isi yang digulir tidak
-          terlihat di sela navbar pill; z-20 di bawah drawer/overlay mobile (z-30/40) dan dialog (z-50).
-        -->
+        <!-- Latar gelap di belakang drawer (mobile). -->
         <div
-          class="navbar-sela sticky top-0 z-20 -mx-4 -mt-4 px-4 pb-3 pt-4 lg:-mx-5 lg:-mt-5 lg:px-5 lg:pt-5"
-          data-testid="app-topbar-sticky"
-        >
-          <AppTopbar :unread="unread" @open-menu="mobileOpen = true" @open-notifikasi="bukaNotifikasi" />
+          v-if="mobileOpen"
+          class="fixed inset-0 z-30 bg-slate-900/40 lg:hidden"
+          aria-hidden="true"
+          data-testid="sidebar-overlay"
+          @click="mobileOpen = false"
+        />
+
+        <div class="min-w-0 flex-1 p-4 lg:p-5">
+          <!--
+            Top navbar sticky di semua halaman (AGENTS.md bagian 3, CR-060). CR-196: tanpa pita gradien — pembungkus memakai
+            lapisan kabur berwarna surface/page (.navbar-sela) yang memudar di tepi bawah, sehingga isi yang digulir tidak
+            terlihat di sela navbar pill; z-20 di bawah drawer/overlay mobile (z-30/40) dan dialog (z-50).
+          -->
+          <div
+            class="navbar-sela sticky top-0 z-20 -mx-4 -mt-4 px-4 pb-3 pt-4 lg:-mx-5 lg:-mt-5 lg:px-5 lg:pt-5"
+            data-testid="app-topbar-sticky"
+          >
+            <AppTopbar :unread="unread" @open-menu="mobileOpen = true" @open-notifikasi="bukaNotifikasi" />
+          </div>
+
+          <UiBreadcrumb v-if="jejak.length" :items="jejak" class="mt-4 block" data-testid="shell-breadcrumb" />
+
+          <!-- Izin & pendaftaran token push web (PRD Fase 6 F6-13, MAKE-066). -->
+          <NotifikasiPushShell v-if="!auth.mustChangePassword" />
+
+          <main id="main-content" ref="mainEl" class="mt-4" tabindex="-1">
+            <slot />
+          </main>
         </div>
-
-        <UiBreadcrumb v-if="jejak.length" :items="jejak" class="mt-4 block" data-testid="shell-breadcrumb" />
-
-        <!-- Izin & pendaftaran token push web (PRD Fase 6 F6-13, MAKE-066). -->
-        <NotifikasiPushShell v-if="!auth.mustChangePassword" />
-
-        <main id="main-content" ref="mainEl" class="mt-4" tabindex="-1">
-          <slot />
-        </main>
       </div>
-    </div>
 
-    <!-- Pengingat persetujuan cuti sekali per sesi setelah login (PRD Fase 4 §6.4.7). -->
-    <PengingatCutiShell />
-    <InteraksiPopupHost />
-    <!-- Widget chatbot Vanya (PRD Fase 8 v1.1 F8-30/F8-43/F8-50): role UL_PEGAWAI, gerbang fase di komponen. -->
-    <VanyaWidget v-if="!auth.mustChangePassword" />
+      <!-- Pengingat persetujuan cuti sekali per sesi setelah login (PRD Fase 4 §6.4.7). -->
+      <PengingatCutiShell />
+      <InteraksiPopupHost />
+      <!-- Widget chatbot Vanya (PRD Fase 8 v1.1 F8-30/F8-43/F8-50): role UL_PEGAWAI, gerbang fase di komponen. -->
+      <VanyaWidget v-if="!auth.mustChangePassword" />
+    </div>
 
     <!-- CR-206: lapisan tipis selama keluar; menahan klik (termasuk dialog/widget) sampai halaman login tampil. -->
-    <div v-if="sesiBerakhir" class="fixed inset-0 z-[60] cursor-progress bg-white/40" data-testid="shell-keluar">
-      <span role="status" class="sr-only">Keluar…</span>
-    </div>
+    <div v-if="sesiBerakhir" class="fixed inset-0 z-[60] cursor-progress bg-white/40" data-testid="shell-keluar" />
+    <!-- CR-206 R1 (catatan 2): wadah live region selalu ada; hanya teksnya yang berganti agar dibacakan. -->
+    <span role="status" class="sr-only" data-testid="shell-keluar-status">{{ sesiBerakhir ? 'Keluar…' : '' }}</span>
   </div>
 </template>
