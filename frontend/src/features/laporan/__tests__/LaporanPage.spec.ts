@@ -163,12 +163,12 @@ describe('LaporanPage', () => {
     expect(wrapper.text()).toContain('Komposisi per Unit Kerja Eselon I')
   })
 
-  it('CR-064 T4: tombol dan item ekspor berbahasa Indonesia ("Ekspor" / "Ekspor Excel")', async () => {
+  it('CR-064 T4 + CR-212: satu format → tombol langsung "Ekspor Excel" berbahasa Indonesia, tooltip ".xlsx — isi"', async () => {
     const { wrapper } = await mountPage('pendidikan')
-    expect(wrapper.get('[data-testid="export-trigger"]').text()).toBe('Ekspor')
-    await wrapper.get('[data-testid="export-trigger"]').trigger('click')
-    await flushPromises()
-    expect(document.body.querySelector('[data-format="xlsx"]')?.textContent?.trim()).toBe('Ekspor Excel')
+    const tombol = wrapper.get('[data-testid="export-trigger"]')
+    expect(tombol.text()).toBe('Ekspor Excel')
+    expect(tombol.attributes('data-format')).toBe('xlsx')
+    expect(tombol.attributes('data-tooltip')).toBe('.xlsx — Jumlah pegawai sesuai lingkup')
     expect(wrapper.text()).not.toContain('Export')
     expect(document.body.textContent).not.toContain('Export')
   })
@@ -239,12 +239,11 @@ describe('LaporanPage', () => {
   it('ekspor Excel mengunduh statistik/{jenis}/xlsx dengan lingkup aktif', async () => {
     vi.mocked(ambilBerkas).mockResolvedValue({ blob: new Blob(['PK']), nama: 'statistik_pendidikan.xlsx' })
     const { wrapper } = await mountPage('pendidikan')
+    // CR-212: satu format → tombol langsung (tanpa menu), satu klik = satu unduhan.
     await wrapper.get('[data-testid="export-trigger"]').trigger('click')
     await flushPromises()
-    const formats = [...document.body.querySelectorAll('[data-format]')].map((n) => n.getAttribute('data-format'))
-    expect(formats).toEqual(['xlsx'])
-    ;(document.body.querySelector('[data-format="xlsx"]') as HTMLElement).click()
-    await flushPromises()
+    expect(document.body.querySelector('[data-testid="export-menu"]')).toBeNull()
+    expect(ambilBerkas).toHaveBeenCalledTimes(1)
     expect(ambilBerkas).toHaveBeenCalledWith('/statistik/pendidikan/xlsx', 'statistik_pendidikan', {})
     expect(simpanBerkas).toHaveBeenCalledWith({ blob: expect.any(Blob), nama: 'statistik_pendidikan.xlsx' })
   })

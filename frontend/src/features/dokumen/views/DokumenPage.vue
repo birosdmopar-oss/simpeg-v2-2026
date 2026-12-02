@@ -12,8 +12,8 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiButton, UiCard, UiCheckbox, UiIconButton, UiNotice, UiPagination, UiSearchInput, UiSelect, UiTextField, UiTableSkeleton } from '@/shared/ui'
-import type { SelectOption } from '@/shared/ui'
+import { UiCard, UiCheckbox, UiExportMenu, UiIconButton, UiNotice, UiPagination, UiSearchInput, UiSelect, UiTextField, UiTableSkeleton } from '@/shared/ui'
+import type { ExportFormat, SelectOption } from '@/shared/ui'
 
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
@@ -50,6 +50,11 @@ const failure = ref<string | null>(null)
 const galatUnduh = ref<string | null>(null)
 const memuat = ref(false)
 const mengunduh = ref<DokumenFormat | null>(null)
+/** CR-212: pola label ekspor seragam "<Format> (.<ekst>) — <isi>"; PDF nonaktif bila melewati batas baris. */
+const formatEkspor = computed<ExportFormat[]>(() => [
+  { key: 'pdf', isi: isBaperjakat.value ? 'Pegawai terpilih' : 'Kolom ringkas', disabled: alasanPdfTerkunci.value !== null },
+  { key: 'xlsx', isi: isBaperjakat.value ? 'Pegawai terpilih' : 'Kolom lengkap' },
+])
 
 const terpilih = ref<Set<string>>(new Set())
 const bap = reactive({ judul: '', subjudul: '', teks: '' })
@@ -234,18 +239,8 @@ async function onAksi(key: string, row: DokumenItem): Promise<void> {
           <p v-if="data" class="text-body2 text-v5-text-secondary">{{ data.lingkup.nama }} · {{ nf.format(data.total) }} pegawai · Data per {{ periode }}</p>
         </div>
         <div class="flex flex-col items-end gap-1">
-          <div class="flex gap-2">
-            <UiButton
-              appearance="outline"
-              :disabled="!data || alasanPdfTerkunci !== null || mengunduh !== null"
-              :loading="mengunduh === 'pdf'"
-              data-testid="dokumen-unduh-pdf"
-              @click="unduh('pdf')"
-            >
-              Unduh PDF
-            </UiButton>
-            <UiButton :disabled="!data || mengunduh !== null" :loading="mengunduh === 'xlsx'" data-testid="dokumen-unduh-xlsx" @click="unduh('xlsx')">Unduh XLSX</UiButton>
-          </div>
+          <!-- CR-212: dua format → satu tombol "Ekspor" ber-menu (UiExportMenu); PDF terkunci = item nonaktif + alasan di bawah. -->
+          <UiExportMenu :formats="formatEkspor" :disabled="!data" :loading="mengunduh !== null" testid="dokumen-ekspor" @select="(f) => f !== 'csv' && unduh(f)" />
           <p v-if="data && alasanPdfTerkunci" class="max-w-sm text-right text-caption text-v5-text-secondary" data-testid="dokumen-pdf-alasan">{{ alasanPdfTerkunci }}</p>
         </div>
       </div>

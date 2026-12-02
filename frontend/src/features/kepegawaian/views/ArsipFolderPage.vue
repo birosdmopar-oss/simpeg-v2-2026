@@ -51,9 +51,10 @@ function folderTakDitemukan(error: unknown): boolean {
   return typeof badan === 'object' && badan !== null && badan.code === KODE_FOLDER_TAK_ADA
 }
 const JEDA_CARI_MS = 300
+// CR-212: pola label ekspor seragam "<Format> (.<ekst>) — <isi>" (UiExportMenu).
 const FORMAT_EKSPOR: ExportFormat[] = [
-  { key: 'xlsx', label: 'Ekspor Excel' },
-  { key: 'csv', label: 'Ekspor CSV' },
+  { key: 'xlsx', isi: 'Daftar arsip sesuai filter' },
+  { key: 'csv', isi: 'Daftar arsip sesuai filter' },
 ]
 
 const route = useRoute()
@@ -313,7 +314,7 @@ async function ekspor(format: ExportFormat['key']): Promise<void> {
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <div v-if="!folderTidakAda" data-testid="arsip-ekspor">
-            <UiExportMenu :formats="FORMAT_EKSPOR" label="Ekspor" :disabled="mengekspor || loading" @select="ekspor" />
+            <UiExportMenu :formats="FORMAT_EKSPOR" :disabled="loading" :loading="mengekspor" @select="ekspor" />
           </div>
           <UiButton appearance="outline" :to="{ name: 'arsip-pegawai', params: { nip } }" data-testid="arsip-kembali">Semua folder</UiButton>
         </div>

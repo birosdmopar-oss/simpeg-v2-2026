@@ -104,13 +104,8 @@ onMounted(() => {
           <h1 class="text-h2 font-semibold text-slate-900">Rekap Uang Makan</h1>
           <p class="text-body2 text-v5-text-secondary">Hari yang dibayar uang makan untuk {{ judulBulan }}, satu baris per pegawai dan hari.</p>
         </div>
-        <UiExportMenu
-          label="Excel"
-          :formats="[{ key: 'xlsx', label: 'Excel (NIP | Tanggal Absen)' }]"
-          :disabled="sedangUnduh"
-          data-testid="rekap-uang-makan-ekspor"
-          @select="unduh"
-        />
+        <!-- CR-212: satu format → tombol langsung "Ekspor Excel" + tooltip ".xlsx — NIP | Tanggal Absen". -->
+        <UiExportMenu :formats="[{ key: 'xlsx', isi: 'NIP | Tanggal Absen' }]" :loading="sedangUnduh" testid="rekap-uang-makan-ekspor" @select="unduh" />
       </div>
 
       <UiNotice v-if="notice" tone="success" data-testid="rekap-uang-makan-notice">{{ notice }}</UiNotice>

@@ -51,9 +51,10 @@ const idUnit = ref('')
 const idSatker = ref('')
 const mengekspor = ref(false)
 const noticeEkspor = ref('')
+// CR-212: pola label ekspor seragam "<Format> (.<ekst>) — <isi>" (UiExportMenu).
 const FORMAT_EKSPOR = [
-  { key: 'xlsx' as const, label: 'Ekspor Excel (.xlsx)' },
-  { key: 'csv' as const, label: 'Ekspor CSV' },
+  { key: 'xlsx' as const, isi: 'Status layanan sesuai filter' },
+  { key: 'csv' as const, isi: 'Status layanan sesuai filter' },
 ]
 const unitOpsi = ref<SelectOption[]>([])
 const satkerOpsi = ref<SelectOption[]>([])
@@ -155,7 +156,7 @@ function onAction(key: string, row: LayananStatusItem): void {
       </div>
       <UiCard title="Daftar Pengajuan" class="flex min-h-0 flex-1 flex-col" fill>
         <template #actions>
-          <UiExportMenu v-if="data?.can_export" :formats="FORMAT_EKSPOR" :disabled="mengekspor" @select="ekspor" />
+          <UiExportMenu v-if="data?.can_export" :formats="FORMAT_EKSPOR" :loading="mengekspor" @select="ekspor" />
         </template>
         <div class="mb-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4" data-testid="layanan-status-filter">
           <UiSelect v-if="filterUnit" v-model="idUnit" label="Unit" placeholder="Semua Unit" :options="unitOpsi" clearable />

@@ -103,19 +103,15 @@ onMounted(() => {
           <p class="text-body2 text-v5-text-secondary">Rekap kehadiran per pegawai untuk {{ judulBulan }}. Angka dihitung sampai hari ini untuk bulan berjalan.</p>
         </div>
         <div class="flex flex-wrap gap-2">
+          <!-- CR-212: dua varian berformat sama → satu tombol "Ekspor" ber-menu; teks varian lama dipertahankan isinya. -->
           <UiExportMenu
-            label="Excel Ringkas"
-            :formats="[{ key: 'xlsx', label: 'Excel ringkas (seluruh lingkup)' }]"
-            :disabled="sedangUnduh !== ''"
-            data-testid="rekap-kehadiran-ekspor-ringkas"
-            @select="unduh('ringkas')"
-          />
-          <UiExportMenu
-            label="Excel Harian"
-            :formats="[{ key: 'xlsx', label: 'Excel harian (seluruh lingkup)' }]"
-            :disabled="sedangUnduh !== ''"
-            data-testid="rekap-kehadiran-ekspor-harian"
-            @select="unduh('harian')"
+            :formats="[
+              { key: 'xlsx', id: 'ringkas', isi: 'Ringkas, seluruh lingkup' },
+              { key: 'xlsx', id: 'harian', isi: 'Harian, seluruh lingkup' },
+            ]"
+            :loading="sedangUnduh !== ''"
+            testid="rekap-kehadiran-ekspor"
+            @select="(_f, id) => unduh(id === 'harian' ? 'harian' : 'ringkas')"
           />
         </div>
       </div>

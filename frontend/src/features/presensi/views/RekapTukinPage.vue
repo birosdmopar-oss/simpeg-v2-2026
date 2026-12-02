@@ -33,9 +33,10 @@ const { filter, param, unitOpsi, satkerOpsi, jenisPegawaiOpsi, muatOpsi } = useF
 const perPageOpsi = PER_PAGE_LAPORAN.map((n) => ({ value: String(n), label: String(n) }))
 const perPage = computed({ get: () => String(filter.perPage), set: (v: string) => (filter.perPage = Number(v)) })
 
+// CR-212: pola label ekspor seragam (UiExportMenu); isi mengikuti batas server (XLSX seluruh lingkup, PDF unit/satker).
 const FORMAT_EKSPOR = computed(() => [
-  { key: 'xlsx' as const, label: 'Ekspor Excel (.xlsx)' },
-  ...(props.il ? [] : [{ key: 'pdf' as const, label: 'Ekspor PDF' }]),
+  { key: 'xlsx' as const, isi: 'Seluruh lingkup sesuai filter' },
+  ...(props.il ? [] : [{ key: 'pdf' as const, isi: 'Per unit/satker sesuai filter' }]),
 ])
 
 const data = ref<RekapTukin | null>(null)
@@ -100,7 +101,7 @@ const mulaiNomor = computed(() => (filter.page - 1) * filter.perPage + 1)
 
       <UiCard title="Rekap Potongan Tukin" class="flex min-h-0 flex-1 flex-col" fill>
         <template #actions>
-          <UiExportMenu :formats="FORMAT_EKSPOR" :disabled="mengekspor || data === null" @select="ekspor" />
+          <UiExportMenu :formats="FORMAT_EKSPOR" :disabled="data === null" :loading="mengekspor" @select="ekspor" />
         </template>
 
         <FilterLaporanBar

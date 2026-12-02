@@ -28,7 +28,8 @@ const failure = ref<string | null>(null)
 const memuat = ref(false)
 const mengekspor = ref(false)
 
-const FORMATS: ExportFormat[] = [{ key: 'xlsx', label: 'Ekspor Excel' }]
+// CR-212: satu format → tombol langsung "Ekspor Excel" + tooltip ".xlsx — <isi>".
+const FORMATS: ExportFormat[] = [{ key: 'xlsx', isi: 'Jumlah pegawai sesuai lingkup' }]
 const nf = new Intl.NumberFormat('id-ID')
 const tipe = computed<LaporanTipe>(() => (isLaporanTipe(route.params.tipe) ? route.params.tipe : 'unit-kerja'))
 
@@ -123,7 +124,7 @@ async function onExport(format: ExportFormat['key']): Promise<void> {
           <p v-if="data" class="text-body2 text-v5-text-secondary">{{ data.lingkup.nama }} · Data per {{ periode }}</p>
         </div>
         <div data-testid="laporan-export">
-          <UiExportMenu :formats="FORMATS" :disabled="!data || mengekspor" @select="onExport" />
+          <UiExportMenu :formats="FORMATS" :disabled="!data" :loading="mengekspor" @select="onExport" />
         </div>
       </div>
 
