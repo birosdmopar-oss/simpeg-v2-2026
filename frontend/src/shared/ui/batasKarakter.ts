@@ -8,7 +8,9 @@
  * - `paste` → `tempelDalamBatas`: tempelan yang melebihi sisa ruang dipotong di batas lalu disisipkan di posisi kursor
  *   (isi sesudah kursor tidak ikut terpotong);
  * - `input` → `rapikanKeBatas`: pengaman terakhir (seret-lepas, IME, autokoreksi) — isi dipangkas ke batas.
+ * Direktif `vBatasKarakter` (di bawah) memasang ketiganya sekaligus.
  */
+import type { Directive } from 'vue'
 
 export function panjangKarakter(teks: string): number {
   return Array.from(teks).length
@@ -73,4 +75,67 @@ export function rapikanKeBatas(el: ElTeks, maks: number): string {
 /** Teks penghitung "n/5.000" (angka berformat id-ID). */
 export function teksHitung(n: number, maks: number): string {
   return `${n.toLocaleString('id-ID')}/${maks.toLocaleString('id-ID')}`
+}
+
+/* ------------------------------------------------------------------------------------------------------------------ */
+/**
+ * CR-212 R2 (U2 disetujui Horii): direktif \`v-batas-karakter="n"\` — batas keras code point untuk \`<input>\`/\`<textarea>\`
+ * mana pun (dipakai \`UiTextField\`, \`UiSearchInput\`, \`FormField\`, dan elemen native di fitur) menggantikan \`maxlength\`
+ * native (UTF-16). Nilai \`undefined\`/0 = tanpa batas. Sesudah memotong, direktif memancarkan ulang event \`input\` supaya
+ * \`v-model\` / handler pemakai menerima nilai yang sudah dipotong.
+ */
+
+interface StatusBatas {
+  maks: number | undefined
+  lepas: () => void
+}
+const STATUS_BATAS = new WeakMap<ElTeks, StatusBatas>()
+
+function pancarUlang(el: ElTeks): void {
+  el.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
+export const vBatasKarakter: Directive<ElTeks, number | null | undefined> = {
+  mounted(el, binding) {
+    const st: StatusBatas = { maks: binding.value ?? undefined, lepas: () => {} }
+    const maks = (): number | null => (typeof st.maks === 'number' && st.maks > 0 ? st.maks : null)
+    const sebelum = (e: Event): void => {
+      const m = maks()
+      if (m !== null) tolakSisipanLebih(e, m)
+    }
+    const tempel = (e: Event): void => {
+      const m = maks()
+      if (m !== null && tempelDalamBatas(e as ClipboardEvent, m) !== null) pancarUlang(el)
+    }
+    const rapikan = (): void => {
+      const m = maks()
+      if (m !== null && panjangKarakter(el.value) > m) {
+        rapikanKeBatas(el, m)
+        pancarUlang(el)
+      }
+    }
+    // IME: jangan memangkas di tengah komposisi; dirapikan saat `compositionend`.
+    const masuk = (e: Event): void => {
+      if (!(e as InputEvent).isComposing) rapikan()
+    }
+    el.addEventListener('beforeinput', sebelum)
+    el.addEventListener('paste', tempel)
+    el.addEventListener('input', masuk)
+    el.addEventListener('compositionend', rapikan)
+    st.lepas = () => {
+      el.removeEventListener('beforeinput', sebelum)
+      el.removeEventListener('paste', tempel)
+      el.removeEventListener('input', masuk)
+      el.removeEventListener('compositionend', rapikan)
+    }
+    STATUS_BATAS.set(el, st)
+  },
+  updated(el, binding) {
+    const st = STATUS_BATAS.get(el)
+    if (st) st.maks = binding.value ?? undefined
+  },
+  beforeUnmount(el) {
+    STATUS_BATAS.get(el)?.lepas()
+    STATUS_BATAS.delete(el)
+  },
 }

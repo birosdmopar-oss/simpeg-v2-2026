@@ -15,6 +15,7 @@ import UiFormDialog from '@/shared/ui/UiFormDialog.vue'
 import { webConfigSchema } from '../schemas/webConfig.schema'
 import { webConfigService } from '../services/webConfig.service'
 import { WEB_CONFIG_TYPE_LABELS, type WebConfigItem } from '../webConfig.types'
+import { WEB_CONFIG_REMARK_MAX } from '../schemas/webConfig.schema'
 
 const props = defineProps<{ open: boolean; item: WebConfigItem | null }>()
 const emit = defineEmits<{ 'update:open': [value: boolean]; saved: [item: WebConfigItem] }>()
@@ -29,6 +30,8 @@ const formId = `web-config-form-${useId()}`
 
 const multiline = computed(() => ['textarea', 'html', 'email_list', 'date_range_list'].includes(props.item?.type ?? ''))
 const numeric = computed(() => ['integer', 'decimal', 'id_ref'].includes(props.item?.type ?? ''))
+/** CR-212 R2: tipe text dibatasi keras `max_length` (bawaan 255, sama dengan webConfigValueError); tipe lain tidak. */
+const batasNilai = computed(() => (props.item?.type === 'text' ? (props.item.constraints.max_length ?? 255) : undefined))
 
 const hint = computed(() => {
   const item = props.item
@@ -111,13 +114,14 @@ async function onSubmit(event: Event): Promise<void> {
             label="Nilai"
             :type="multiline ? 'textarea' : 'text'"
             :inputmode="numeric ? 'numeric' : undefined"
+            :max-chars="batasNilai"
             required
             :hint="hint"
             :layout="multiline ? 'stacked' : 'inline'"
             :error="errors.config_value"
           />
 
-          <FormField v-model="remark" name="remark" label="Keterangan" hint="Opsional, maksimal 255 karakter." :layout="multiline ? 'stacked' : 'inline'" :error="errors.remark" />
+          <FormField v-model="remark" name="remark" label="Keterangan" :max-chars="WEB_CONFIG_REMARK_MAX" hint="Opsional, maksimal 255 karakter." :layout="multiline ? 'stacked' : 'inline'" :error="errors.remark" />
 
         </form>
 

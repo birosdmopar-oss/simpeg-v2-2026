@@ -22,6 +22,7 @@ import { laporanService } from '@/features/laporan/laporan.service'
 import type { LingkupPilihan, LingkupTersedia } from '@/features/laporan/types'
 
 import { dokumenService, isDokumenJenis, pesanGalatUnduhan } from '../dokumen.service'
+import { panjangKarakter, vBatasKarakter } from '@/shared/ui/batasKarakter'
 import {
   BAPERJAKAT_JUDUL_MAKS,
   BAPERJAKAT_NIP_MAKS,
@@ -184,7 +185,7 @@ function validasiBaperjakat(): boolean {
   if (terpilih.value.size === 0) bapErrors.nip = 'Pilih minimal satu pegawai.'
   else if (terpilih.value.size > BAPERJAKAT_NIP_MAKS) bapErrors.nip = `Maksimal ${nf.format(BAPERJAKAT_NIP_MAKS)} pegawai per dokumen.`
   if (bap.judul.trim() === '') bapErrors.judul = 'Judul wajib diisi.'
-  else if (bap.judul.trim().length > BAPERJAKAT_JUDUL_MAKS) bapErrors.judul = `Judul maksimal ${BAPERJAKAT_JUDUL_MAKS} karakter.`
+  else if (panjangKarakter(bap.judul.trim()) > BAPERJAKAT_JUDUL_MAKS) bapErrors.judul = `Judul maksimal ${BAPERJAKAT_JUDUL_MAKS} karakter.`
   return !bapErrors.judul && !bapErrors.nip
 }
 
@@ -265,13 +266,14 @@ async function onAksi(key: string, row: DokumenItem): Promise<void> {
             label="Judul"
             name="judul"
             required
+            :max-chars="BAPERJAKAT_JUDUL_MAKS"
             :state="bapErrors.judul ? 'error' : 'default'"
             :help-text="bapErrors.judul ?? `Maks. ${BAPERJAKAT_JUDUL_MAKS} karakter`"
           />
-          <UiTextField v-model="bap.subjudul" label="Subjudul" name="subjudul" :help-text="`Opsional, maks. ${BAPERJAKAT_JUDUL_MAKS} karakter`" />
+          <UiTextField v-model="bap.subjudul" label="Subjudul" name="subjudul" :max-chars="BAPERJAKAT_JUDUL_MAKS" :help-text="`Opsional, maks. ${BAPERJAKAT_JUDUL_MAKS} karakter`" />
           <label class="md:col-span-2">
             <span class="mb-1 block text-body2 font-medium text-slate-700">Teks</span>
-            <textarea v-model="bap.teks" rows="3" :maxlength="BAPERJAKAT_TEKS_MAKS" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-body1" data-testid="dokumen-bap-teks" />
+            <textarea v-model="bap.teks" v-batas-karakter="BAPERJAKAT_TEKS_MAKS" rows="3" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-body1" data-testid="dokumen-bap-teks" />
           </label>
         </div>
         <p v-if="bapErrors.nip" role="alert" class="mt-2 text-caption text-danger" data-testid="dokumen-bap-nip-galat">{{ bapErrors.nip }}</p>

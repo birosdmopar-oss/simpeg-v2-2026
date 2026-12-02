@@ -108,7 +108,7 @@ async function onSubmit(): Promise<void> {
 
         <form :class="FORM_GRID_CLASS" novalidate :data-testid="`chatbot-${jenis}-form`" @submit.prevent="onSubmit">
           <p v-if="formError" :class="FORM_ALERT_CLASS" role="alert">{{ formError }}</p>
-          <FormField v-model="form.judul" name="judul" :label="NAMA[jenis]" required :class="FORM_WIDE_CLASS" :error="err('judul')" />
+          <FormField v-model="form.judul" name="judul" :label="NAMA[jenis]" required :max-chars="MAKS[jenis]" :class="FORM_WIDE_CLASS" :error="err('judul')" />
           <div v-if="jenis === 'kategori'" :class="FORM_WIDE_CLASS" data-testid="chatbot-kategori-bubble">
             <UiRadioGroup v-model="form.bubble" name="tampil_bubble" label="Bubble Vanya" :options="YA_TIDAK" />
             <p class="mt-1 text-caption text-slate-500">Jika "Ya", kategori ini tampil sebagai bubble topik di chat Vanya (mis. Cuti, SIMPEG, Kinerja, MT).</p>

@@ -89,6 +89,7 @@ async function simpan(): Promise<void> {
             v-model="nama"
             label="Nama Arsip"
             required
+            :max-chars="NAMA_ARSIP_MAKS"
             autocomplete="off"
             :disabled="busy"
             :state="galatKolom ? 'error' : 'default'"

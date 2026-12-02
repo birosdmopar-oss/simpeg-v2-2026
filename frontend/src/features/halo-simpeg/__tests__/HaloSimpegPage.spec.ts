@@ -325,14 +325,16 @@ describe('form tiket baru', () => {
     return { ...ctx, form }
   }
 
-  it('batas subjek 250: 251 karakter ditolak klien tanpa request', async () => {
+  it('CR-212 R2: subjek ditahan di 250 code point (251 → dipotong 250, tanpa galat panjang); kategori kosong → tanpa request', async () => {
     const { form } = await bukaDialog()
     const subjek = form().querySelector('input[name="subjek"]') as HTMLInputElement
     subjek.value = 'a'.repeat(251)
     subjek.dispatchEvent(new Event('input'))
+    await flushPromises()
+    expect(subjek.value).toBe('a'.repeat(250))
     form().dispatchEvent(new Event('submit'))
     await flushPromises()
-    expect(document.body.textContent).toContain('Subjek maksimal 250 karakter.')
+    expect(document.body.textContent).not.toContain('Subjek maksimal 250 karakter.')
     expect(document.body.textContent).toContain('Kategori wajib dipilih.')
     expect(svc.tiket.buat).not.toHaveBeenCalled()
   })

@@ -8,6 +8,7 @@ import { z } from 'zod'
 import { utf8ByteLength } from '@/shared/utils/byteLength'
 
 import type { MasterFieldMeta, MasterMeta, MasterRow } from '../types'
+import { panjangKarakter } from '@/shared/ui/batasKarakter'
 
 /** Sama dengan regex backend: huruf/angka/titik/strip/garis bawah, tanpa spasi. */
 export const MASTER_CODE_PATTERN = /^[A-Za-z0-9._-]+$/
@@ -144,12 +145,15 @@ export function fieldsMissingFromRow(meta: MasterMeta, row: MasterRow | null): M
  *            bila field ref-nya bernilai kode sistem (LAIN-LAIN); selain itu opsional (backend mengosongkannya).
  */
 export function buildMasterSchema(meta: MasterMeta, isEdit: boolean, all: MasterMeta[] = []) {
-  const nameSchema = z
-    .string({ required_error: `${meta.name_label} wajib diisi.` })
-    .trim()
-    .max(meta.name_max_length, `${meta.name_label} maksimal ${meta.name_max_length} karakter.`)
+  // CR-212 R2: panjang dihitung per code point seperti mb_strlen BE (bukan satuan UTF-16 .max()).
+  const nameBase = z.string({ required_error: `${meta.name_label} wajib diisi.` }).trim()
+  const nameMaks = (s: string) => panjangKarakter(s) <= meta.name_max_length
+  const nameMaksPesan = `${meta.name_label} maksimal ${meta.name_max_length} karakter.`
   const shape: Record<string, z.ZodTypeAny> = {
-    [meta.name_field]: meta.name_required === false ? nameSchema.optional() : nameSchema.min(1, `${meta.name_label} wajib diisi.`),
+    [meta.name_field]:
+      meta.name_required === false
+        ? nameBase.refine(nameMaks, nameMaksPesan).optional()
+        : nameBase.min(1, `${meta.name_label} wajib diisi.`).refine(nameMaks, nameMaksPesan),
   }
 
   if (meta.has_order) {
@@ -178,8 +182,8 @@ export function buildMasterSchema(meta: MasterMeta, isEdit: boolean, all: Master
                 message: `${codeLabel} harus bilangan bulat ${range[0]} sampai ${range[1]}.`,
               })
           : code
-              .max(meta.id_max_length, `Kode maksimal ${meta.id_max_length} karakter.`)
               .regex(MASTER_CODE_PATTERN, 'Kode hanya boleh huruf, angka, titik, strip, atau garis bawah (tanpa spasi).')
+              .refine((s) => panjangKarakter(s) <= meta.id_max_length, `Kode maksimal ${meta.id_max_length} karakter.`)
   }
 
   if (meta.parent) {

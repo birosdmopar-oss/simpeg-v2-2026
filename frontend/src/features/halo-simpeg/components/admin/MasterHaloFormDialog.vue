@@ -18,6 +18,7 @@ import { galatPerKolom } from '@/shared/utils/galatKolom'
 import { kategoriFormSchema, kontakFormSchema } from '../../schemas'
 import { kategoriHaloService, kontakHaloService } from '../../services/master.service'
 import type { Kategori, Kontak, StatusMaster } from '../../types'
+import { BATAS_MASTER } from '../../constants'
 
 export type JenisMasterHalo = 'kategori' | 'kontak'
 
@@ -118,10 +119,18 @@ async function onSubmit(): Promise<void> {
 
         <form :class="FORM_GRID_CLASS" novalidate :data-testid="`halo-${jenis}-form`" @submit.prevent="onSubmit">
           <p v-if="formError" :class="FORM_ALERT_CLASS" role="alert" :data-testid="`halo-${jenis}-form-galat`">{{ formError }}</p>
-          <FormField v-model="form.nama" name="nama" :label="jenis === 'kategori' ? 'Nama Kategori' : 'Nama'" required :error="err('nama')" :class="FORM_WIDE_CLASS" />
+          <FormField
+            v-model="form.nama"
+            name="nama"
+            :label="jenis === 'kategori' ? 'Nama Kategori' : 'Nama'"
+            required
+            :max-chars="jenis === 'kategori' ? BATAS_MASTER.namaKategori : BATAS_MASTER.namaKontak"
+            :error="err('nama')"
+            :class="FORM_WIDE_CLASS"
+          />
           <template v-if="jenis === 'kontak'">
-            <FormField v-model="form.kontak" name="kontak" label="Nomor Kontak" required :error="err('kontak')" />
-            <FormField v-model="form.email" name="email" label="Email" :error="err('email')" />
+            <FormField v-model="form.kontak" name="kontak" label="Nomor Kontak" required :max-chars="BATAS_MASTER.nomorKontak" :error="err('kontak')" />
+            <FormField v-model="form.email" name="email" label="Email" :max-chars="BATAS_MASTER.emailKontak" :error="err('email')" />
           </template>
           <div v-if="isEdit" :class="FORM_WIDE_CLASS">
             <UiRadioGroup v-model="form.status" name="status" label="Status" :options="STATUS" />

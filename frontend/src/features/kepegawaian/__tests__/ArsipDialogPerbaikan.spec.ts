@@ -88,7 +88,7 @@ describe('ArsipEditDialog — perbaikan review', () => {
     expect(wrapper.emitted('basi')).toHaveLength(1)
   })
 
-  it('batas 255 dihitung per code point: 130 emoji diterima, 256 huruf ditolak di klien', async () => {
+  it('batas 255 dihitung per code point: 130 emoji diterima, 256 huruf ditahan di 255 (CR-212 R2)', async () => {
     ubahNama.mockResolvedValue(undefined)
     const wrapper = mount(ArsipEditDialog, { props: { open: true, nip: NIP, item: berkas() }, attachTo: document.body })
     await flushPromises()
@@ -109,10 +109,10 @@ describe('ArsipEditDialog — perbaikan review', () => {
     input2.value = 'a'.repeat(256)
     input2.dispatchEvent(new Event('input'))
     await flushPromises()
+    expect(input2.value).toBe('a'.repeat(255))
     q<HTMLElement>('[data-testid="arsip-edit-simpan"]')?.click()
     await flushPromises()
-    expect(ubahNama).not.toHaveBeenCalled()
-    expect(q('[data-testid="arsip-edit-nama"]')?.textContent).toContain('Nama arsip maksimal 255 karakter.')
+    expect(ubahNama).toHaveBeenCalledWith(NIP, expect.anything(), 'a'.repeat(255))
   })
 
   it('422 errors.tag bukan baris basi → tidak memancarkan basi', async () => {

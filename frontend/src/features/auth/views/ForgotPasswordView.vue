@@ -24,6 +24,7 @@ import TurnstileWidget from '../components/TurnstileWidget.vue'
 import { forgotPasswordSchema } from '../schemas/password.schema'
 import { authService } from '../services/auth.service'
 import type { ForgotPasswordResponse } from '../types'
+import { USERNAME_MAX } from '../types'
 
 type BannerKind = 'rate-limit' | 'captcha' | 'network' | 'generic'
 
@@ -148,6 +149,7 @@ const onSubmit = handleSubmit(async (values) => {
         name="username"
         label="Username / NIP"
         placeholder="Masukkan username atau NIP"
+        :max-chars="USERNAME_MAX"
         autocomplete="username"
         required
         appearance="v5"

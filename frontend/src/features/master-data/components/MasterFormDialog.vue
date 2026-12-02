@@ -549,6 +549,7 @@ const { levels } = cascade
             :name="meta.primary_key"
             :label="codeLabel"
             required
+            :max-chars="meta.id_digits ?? (meta.id_range ? undefined : meta.id_max_length)"
             :hint="codeHint"
             :error="fieldError(meta.primary_key)"
             @update:model-value="updateField(meta.primary_key, $event)"
@@ -579,6 +580,7 @@ const { levels } = cascade
             :name="meta.name_field"
             :label="meta.name_label"
             required
+            :max-chars="meta.name_max_length"
             :error="fieldError(meta.name_field)"
             @update:model-value="updateField(meta.name_field, $event)"
           />

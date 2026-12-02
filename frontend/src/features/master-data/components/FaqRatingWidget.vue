@@ -18,6 +18,7 @@ import { UiButton, UiRadioGroup, type RadioOption } from '@/shared/ui'
 import { FAQ_RATE_REASONS, FAQ_REASON_OTHER, faqReasonSchema } from '../schemas/faq.schema'
 import { faqService } from '../services/faq.service'
 import type { FaqRate, FaqRating } from '../types'
+import { vBatasKarakter } from '@/shared/ui/batasKarakter'
 
 const props = defineProps<{ articleId: string; rating: FaqRating }>()
 const emit = defineEmits<{ rated: [rate: FaqRate] }>()
@@ -94,6 +95,8 @@ async function submitReason(): Promise<void> {
   fieldErrors.value = {}
   await send(2, parsed.data)
 }
+/** CR-212 R2: batas keras alasan lainnya (sebelumnya `maxlength="255"` native UTF-16); code point seperti BE. */
+const FAQ_ALASAN_MAKS = 255
 </script>
 
 <template>
@@ -140,8 +143,8 @@ async function submitReason(): Promise<void> {
         <div v-if="choice === FAQ_REASON_OTHER" class="pl-7">
           <input
             v-model="other"
+            v-batas-karakter="FAQ_ALASAN_MAKS"
             type="text"
-            maxlength="255"
             placeholder="Tuliskan alasan Anda"
             aria-label="Alasan lainnya"
             class="block h-[38px] w-full rounded-v5-md border px-3 text-[14px] text-v5-text outline-none transition focus:border-brand-tertiary focus:ring-2 focus:ring-brand-tertiary focus:ring-offset-2"

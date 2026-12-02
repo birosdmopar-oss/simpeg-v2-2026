@@ -4,11 +4,15 @@
  */
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
-import { defineComponent, h, ref } from 'vue'
+import { defineComponent, h, ref, withDirectives } from 'vue'
 
+import { loginSchema } from '@/features/auth/schemas/login.schema'
+import { userCreateSchema } from '@/features/auth/schemas/user.schema'
 import FormField from '@/shared/components/FormField.vue'
 
-import { panjangKarakter, potongKarakter, teksHitung } from '../batasKarakter'
+import { panjangKarakter, potongKarakter, teksHitung, vBatasKarakter } from '../batasKarakter'
+import UiSearchInput from '../UiSearchInput.vue'
+import UiTextField from '../UiTextField.vue'
 
 const MAKS = 10
 
@@ -143,5 +147,82 @@ describe('batasKarakter (CR-212)', () => {
     expect(w.find('[data-ui="hitung-karakter"]').exists()).toBe(false)
     area().setSelectionRange(10, 10)
     expect(ketik(area(), 'X')).toBe(true)
+  })
+})
+
+describe('vBatasKarakter + maxChars komponen bersama (CR-212 R2)', () => {
+  const ketikEv = (el: HTMLInputElement | HTMLTextAreaElement, data: string) => {
+    const ev = new InputEvent('beforeinput', { data, inputType: 'insertText', bubbles: true, cancelable: true })
+    el.dispatchEvent(ev)
+    return ev.defaultPrevented
+  }
+
+  it('direktif pada <input>/<textarea> native + v-model: ketik ke-(n+1) ditolak, isi kelebihan dipotong dan v-model ikut', async () => {
+    const nilai = ref('')
+    const Host = defineComponent({
+      directives: { batasKarakter: vBatasKarakter },
+      setup: () => () =>
+        h('div', [
+          withDirectives(h('textarea', { value: nilai.value, onInput: (e: Event) => (nilai.value = (e.target as HTMLTextAreaElement).value) }), [[vBatasKarakter, 5]]),
+        ]),
+    })
+    const w = mount(Host, { attachTo: document.body })
+    const ta = w.get('textarea').element as HTMLTextAreaElement
+    ta.value = '😀😀😀😀😀😀😀'
+    ta.dispatchEvent(new Event('input', { bubbles: true }))
+    await w.vm.$nextTick()
+    expect(nilai.value).toBe('😀😀😀😀😀')
+    ta.setSelectionRange(ta.value.length, ta.value.length)
+    expect(ketikEv(ta, 'x')).toBe(true)
+  })
+
+  it.each([
+    ['UiTextField', UiTextField, { label: 'Nama' }, 'input'],
+    ['UiSearchInput', UiSearchInput, {}, 'input'],
+    ['UiTextField suggestions (UiCombobox)', UiTextField, { label: 'Akun', suggestions: ['a'] }, 'input[role="combobox"]'],
+  ])('%s maxChars=3: tempel/ketik dibatasi code point', async (_n, komp, props, sel) => {
+    const nilai = ref('')
+    const Host = defineComponent({
+      setup: () => () => h(komp as never, { ...props, maxChars: 3, modelValue: nilai.value, 'onUpdate:modelValue': (v: string) => (nilai.value = v) }),
+    })
+    const w = mount(Host, { attachTo: document.body })
+    const el = w.get(sel).element as HTMLInputElement
+    el.value = 'abcdef'
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+    await w.vm.$nextTick()
+    expect(nilai.value).toBe('abc')
+    el.setSelectionRange(3, 3)
+    expect(ketikEv(el, 'z')).toBe(true)
+    expect(el.getAttribute('maxlength')).toBeNull()
+  })
+
+  it('FormField tipe teks meneruskan maxChars ke UiTextField (tanpa penghitung)', async () => {
+    const nilai = ref('')
+    const Host = defineComponent({
+      setup: () => () => h(FormField, { label: 'Nama', maxChars: 4, modelValue: nilai.value, 'onUpdate:modelValue': (v: string) => (nilai.value = v) }),
+    })
+    const w = mount(Host, { attachTo: document.body })
+    const el = w.get('input').element as HTMLInputElement
+    el.value = '123456'
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+    await w.vm.$nextTick()
+    expect(nilai.value).toBe('1234')
+    expect(w.find('[data-ui="hitung-karakter"]').exists()).toBe(false)
+  })
+})
+
+describe('skema zod menghitung code point seperti BE (CR-212 R2)', () => {
+  it('nama akun 150 emoji lolos (UTF-16 = 300), 151 ditolak', () => {
+    const lolos = userCreateSchema.safeParse({ name: '😀'.repeat(150), username: 'uji', user_level: 1, password: 'Rahasia#2026x' })
+    expect(lolos.success || !lolos.error.issues.some((i) => i.path[0] === 'name')).toBe(true)
+    const gagal = userCreateSchema.safeParse({ name: '😀'.repeat(151), username: 'uji', user_level: 1, password: 'Rahasia#2026x' })
+    expect(gagal.success).toBe(false)
+    expect(gagal.error?.issues.some((i) => i.path[0] === 'name' && i.message.includes('maksimal 150'))).toBe(true)
+  })
+
+  it('username login 100 emoji lolos batas, 101 ditolak', () => {
+    const pesan = (u: string) => loginSchema.safeParse({ username: u, password: 'x', captcha_token: 'x' }).error?.issues.map((i) => i.message) ?? []
+    expect(pesan('😀'.repeat(100))).not.toContain('Username maksimal 100 karakter.')
+    expect(pesan('😀'.repeat(101))).toContain('Username maksimal 100 karakter.')
   })
 })

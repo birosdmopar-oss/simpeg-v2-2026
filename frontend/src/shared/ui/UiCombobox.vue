@@ -15,6 +15,8 @@
 import { PopoverAnchor, PopoverContent, PopoverPortal, PopoverRoot } from 'radix-vue'
 import { computed, nextTick, ref } from 'vue'
 
+import { vBatasKarakter } from './batasKarakter'
+
 const props = withDefaults(
   defineProps<{
     modelValue?: string | null
@@ -33,6 +35,8 @@ const props = withDefaults(
     ariaLabel?: string
     /** false = saran tidak disaring teks ketikan (hasil server). Bawaan true (perilaku lama). */
     saringLokal?: boolean
+    /** CR-212 R2: batas keras jumlah karakter (code point). */
+    maxChars?: number
   }>(),
   {
     modelValue: '',
@@ -154,6 +158,7 @@ function onPointerDownOutside(e: CustomEvent<{ originalEvent: PointerEvent }>): 
           :aria-describedby="describedby"
           :aria-label="ariaLabel"
           data-testid="ui-combobox-input"
+          v-batas-karakter="maxChars"
           @input="onInput"
           @focus="emit('focus')"
           @keydown="onKeydown"

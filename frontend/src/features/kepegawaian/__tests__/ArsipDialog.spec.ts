@@ -108,17 +108,13 @@ describe('ArsipEditDialog (Ubah Nama)', () => {
     expect(ubahNama).not.toHaveBeenCalled()
   })
 
-  it('256 karakter → ditolak di klien; 255 karakter diterima', async () => {
+  it('CR-212 R2: nama ditahan di 255 karakter (256 → dipotong 255) lalu tersimpan', async () => {
     ubahNama.mockResolvedValue(undefined)
     await pasang()
     await ketik('[data-testid="arsip-edit-nama"]', 'a'.repeat(256))
     q<HTMLElement>('[data-testid="arsip-edit-simpan"]')?.click()
     await flushPromises()
-    expect(q('[data-testid="arsip-edit-dialog"]')?.textContent).toContain('maksimal 255 karakter')
-    expect(ubahNama).not.toHaveBeenCalled()
-    await ketik('[data-testid="arsip-edit-nama"]', 'a'.repeat(255))
-    q<HTMLElement>('[data-testid="arsip-edit-simpan"]')?.click()
-    await flushPromises()
+    expect(q('[data-testid="arsip-edit-dialog"]')?.textContent).not.toContain('Nama arsip maksimal 255 karakter.')
     expect(ubahNama).toHaveBeenCalledWith(NIP, 77, 'a'.repeat(255))
   })
 

@@ -14,9 +14,10 @@
  * Tipe `checkbox` (flag 1/0 master, CR-009): kotak centang dengan label di sampingnya; nilai '1' tercentang, emit
  * '1'/'0'.
  *
- * CR-212: `maxChars` (tipe textarea) = batas keras per code point (seperti `mb_strlen` BE): karakter ke-(maks+1) tidak
- * masuk saat diketik, tempelan dipotong di batas, dan penghitung "n/maks" tampil di kanan baris bantu
- * (`shared/ui/batasKarakter.ts`).
+ * CR-212: `maxChars` = batas keras per code point (seperti `mb_strlen` BE): karakter ke-(maks+1) tidak masuk saat diketik,
+ * tempelan dipotong di batas. Logikanya direktif `vBatasKarakter` di `shared/ui/batasKarakter.ts` (R2); FormField hanya
+ * memasangnya. Tipe textarea menampilkan penghitung "n/maks" (aria-live) di kanan baris bantu; tipe teks meneruskan
+ * `maxChars` ke `UiTextField`.
  */
 import { CircleAlert } from 'lucide-vue-next'
 import { computed, defineAsyncComponent, ref, useId } from 'vue'
@@ -24,7 +25,7 @@ import { computed, defineAsyncComponent, ref, useId } from 'vue'
 import UiCheckbox from '@/shared/ui/UiCheckbox.vue'
 import UiSelect from '@/shared/ui/UiSelect.vue'
 import UiTextField from '@/shared/ui/UiTextField.vue'
-import { panjangKarakter, rapikanKeBatas, teksHitung, tempelDalamBatas, tolakSisipanLebih } from '@/shared/ui/batasKarakter'
+import { panjangKarakter, teksHitung, vBatasKarakter } from '@/shared/ui/batasKarakter'
 
 // Dimuat saat pratinjau dibuka saja: FormField dipakai halaman login, DOMPurify tidak perlu ikut di bundel itu.
 const SafeHtml = defineAsyncComponent(() => import('./SafeHtml.vue'))
@@ -105,29 +106,12 @@ const inlineWrap = computed(() =>
 )
 
 function onInput(event: Event): void {
-  const el = event.target as HTMLInputElement | HTMLTextAreaElement
-  // IME: jangan memangkas di tengah komposisi; dirapikan saat `compositionend`.
-  const sedangKomposisi = (event as InputEvent).isComposing === true
-  emit('update:modelValue', batasAktif.value && !sedangKomposisi ? rapikanKeBatas(el, props.maxChars as number) : el.value)
+  emit('update:modelValue', (event.target as HTMLInputElement | HTMLTextAreaElement).value)
 }
 
 const batasAktif = computed(() => props.type === 'textarea' && typeof props.maxChars === 'number' && props.maxChars > 0)
 const jumlahKarakter = computed(() => panjangKarakter(String(props.modelValue ?? '')))
 const describedBy = computed(() => [props.error ? `${id}-error` : '', batasAktif.value ? `${id}-hitung` : ''].filter(Boolean).join(' ') || undefined)
-
-function onBeforeInput(event: Event): void {
-  if (batasAktif.value) tolakSisipanLebih(event, props.maxChars as number)
-}
-
-function onPaste(event: ClipboardEvent): void {
-  if (!batasAktif.value) return
-  const baru = tempelDalamBatas(event, props.maxChars as number)
-  if (baru !== null) emit('update:modelValue', baru)
-}
-
-function onCompositionEnd(event: CompositionEvent): void {
-  if (batasAktif.value) emit('update:modelValue', rapikanKeBatas(event.target as HTMLTextAreaElement, props.maxChars as number))
-}
 
 const checked = computed(() => String(props.modelValue ?? '') === '1')
 
@@ -144,6 +128,7 @@ function onCheck(value: boolean): void {
     :label="label"
     :type="type"
     :placeholder="placeholder"
+    :max-chars="maxChars"
     :required="required"
     :disabled="disabled"
     :autocomplete="autocomplete"
@@ -223,9 +208,7 @@ function onCheck(value: boolean): void {
       rows="3"
       :aria-invalid="Boolean(error)"
       :aria-describedby="describedBy"
-      @beforeinput="onBeforeInput"
-      @paste="onPaste"
-      @compositionend="onCompositionEnd"
+      v-batas-karakter="maxChars"
       @input="onInput"
       @blur="emit('blur')"
     />

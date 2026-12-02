@@ -7,7 +7,20 @@
  */
 import { z } from 'zod'
 
+import { panjangKarakter } from '@/shared/ui/batasKarakter'
+
 import { fieldVisible, fieldWajib, type FieldDef } from './riwayat.config'
+
+/**
+ * CR-212 R2: batas keras karakter kolom riwayat untuk input (`maxChars`) — angka sama dengan skema di bawah:
+ * teks 255 / textarea 1000 (atau `f.max`), angka 20, rujukan 50; tanggal & pilihan tanpa batas ketik.
+ */
+export function batasField(f: FieldDef): number | undefined {
+  if (f.type === 'date' || f.type === 'select') return undefined
+  if (f.type === 'number') return 20
+  if (f.type === 'ref') return 50
+  return f.max ?? (f.type === 'textarea' ? 1000 : 255)
+}
 
 function fieldSchema(f: FieldDef): z.ZodTypeAny {
   const max = f.max ?? (f.type === 'textarea' ? 1000 : 255)
@@ -18,7 +31,7 @@ function fieldSchema(f: FieldDef): z.ZodTypeAny {
     const allowed = (f.options ?? []).map((o) => o.value)
     base = z.string().trim().refine((v) => v === '' || allowed.includes(v), `${f.label} tidak valid`)
   } else if (f.type === 'ref') base = z.string().trim().max(50, `${f.label} tidak valid`)
-  else base = z.string().trim().max(max, `${f.label} maksimal ${max} karakter`)
+  else base = z.string().trim().refine((s) => panjangKarakter(s) <= max, `${f.label} maksimal ${max} karakter`) // code point (CR-212 R2)
   return f.required && !f.showWhen ? z.string().trim().min(1, `${f.label} wajib diisi`).pipe(base) : base
 }
 
