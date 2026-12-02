@@ -570,6 +570,31 @@ class CutiService
         return ['isi' => (string) $hasil['isi'], 'nama' => (string) ($hasil['lampiran']['display_name'] ?? 'berkas'), 'mime' => $mime !== '' ? $mime : 'application/octet-stream'];
     }
 
+    /**
+     * PDF cetak langsung surat cuti (CR-210, C-c) — padanan legacy `Cuti::detail()?format=pdf` [K `controllers/hr/rwy/
+     * Cuti.php:378-443`, `rwy/L_cuti.php:812-866`]: hak akses sama dengan melihat detail cuti ({@see self::bolehLihat()};
+     * tidak berhak → 404), TANPA syarat status (legacy tidak membatasi status), dibentuk saat diminta, tidak disimpan.
+     * Nama berkas legacy `surat_cuti_{nip}_{ddmmYYYY}[_{ddmmYYYY}].pdf` (tanpa angka acak).
+     *
+     * @return array{isi: string, nama: string}
+     */
+    public function cetak(AuthContext $auth, int $id): array
+    {
+        $this->wajibRoleRoute($auth);
+
+        $cuti = $this->ambil($id) ?? throw new NotFoundException();
+
+        if (! $this->bolehLihat($auth, $cuti)) {
+            throw new NotFoundException();
+        }
+
+        $tgl  = static fn (mixed $t): string => implode('', array_reverse(explode('-', substr((string) $t, 0, 10))));
+        $nama = 'surat_cuti_' . $cuti['nip'] . '_' . $tgl($cuti['tgl_mulai'])
+            . ((string) $cuti['tgl_mulai'] !== (string) $cuti['tgl_akhir'] ? '_' . $tgl($cuti['tgl_akhir']) : '') . '.pdf';
+
+        return ['isi' => (new SuratCutiService($this->db))->renderCetak($cuti), 'nama' => $nama];
+    }
+
     // ------------------------------------------------------------------
     // Akses & aksi
     // ------------------------------------------------------------------

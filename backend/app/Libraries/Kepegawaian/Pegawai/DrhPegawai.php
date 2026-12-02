@@ -13,7 +13,7 @@ use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use App\Libraries\Kepegawaian\Lampiran\KolomBerkas;
 use App\Libraries\Kepegawaian\Struktur\StrukturService;
 use App\Libraries\Pdf\DokumenPdf;
-use App\Libraries\Pdf\KopResmi;
+use App\Libraries\Pdf\KopDokumen;
 use App\Libraries\Pdf\Pdf;
 use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\I18n\Time;
@@ -232,31 +232,16 @@ final class DrhPegawai
     }
 
     /**
+     * Kop DRH: aturan legacy `MY_PDF_HEADER_UNIT` lewat fungsi bersama {@see KopDokumen::htmlPegawai()} (CR-210), acuan
+     * snapshot jabatan sekarang, logo satker unit 6 hanya bila alamat satker terisi [K `L_employee.php:7150-7163`].
+     *
      * @param array<string, mixed> $pmj
      */
     private function kop(array $pmj): string
     {
-        // Nilai mentah lewat WebConfigService (cache bersama), bukan baca tabel + cek information_schema per panggilan (CR-162).
-        $wc = service('webConfigService')->mentah();
-        $db = $this->db();
+        $id = static fn (mixed $v): ?int => $v === null || $v === '' ? null : (int) $v;
 
-        $idUnit    = (int) ($pmj['id_unit'] ?? 0);
-        $unitPdf   = in_array($idUnit, [6, 7], true) ? (string) ($pmj['satker'] ?? '') : (string) ($pmj['unit'] ?? '');
-        $alamat    = (string) ($wc['pdf_header_alamat_kementerian'] ?? '');
-        $logoKanan = null;
-        $sumber    = $idUnit === 6
-            ? $db->table('satker')->select('alamat_pdf_header, logo_uns')->where('id_satker', (int) ($pmj['id_satker'] ?? 0))->get()->getRowArray()
-            : ($idUnit !== 7 ? $db->table('unit')->select('alamat_pdf_header')->where('id_unit', $idUnit)->get()->getRowArray() : null);
-
-        if (is_array($sumber) && is_string($sumber['alamat_pdf_header']) && trim($sumber['alamat_pdf_header']) !== '') {
-            $alamat = $sumber['alamat_pdf_header'];
-            // CR-207: unit 6 beralamat satker → logo kanan = `satker.logo_uns` [K L_employee.php:7158-7161]. Tidak ada / tidak
-            // sah (traversal, bukan PNG/JPEG, berkas tidak ada) → `logo_wonderful_pdf` / bawaan, lewat `KopResmi::logo()`.
-            $logoKanan = $idUnit === 6 ? ($sumber['logo_uns'] ?? null) : null;
-        }
-
-        // Kop seragam (CR-191): sumber unit/alamat di atas tidak berubah; nama lewat rantai tunggal `KopResmi::nama()`.
-        return KopResmi::html(esc(KopResmi::nama($wc)), esc($unitPdf), $alamat, ...KopResmi::logo($wc, logoKananUtama: $logoKanan));
+        return KopDokumen::htmlPegawai($id($pmj['id_unit'] ?? null), $id($pmj['id_satker'] ?? null), $pmj['unit'] ?? null, $pmj['satker'] ?? null, true, $this->db());
     }
 
     /**

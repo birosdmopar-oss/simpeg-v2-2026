@@ -15,7 +15,7 @@ use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use App\Libraries\Kepegawaian\Struktur\StrukturService;
 use App\Libraries\ListQuery;
 use App\Libraries\Pdf\DokumenPdf;
-use App\Libraries\Pdf\KopResmi;
+use App\Libraries\Pdf\KopDokumen;
 use App\Libraries\Pdf\Pdf;
 use App\Libraries\Waktu\StempelUtc;
 use App\Models\Kepegawaian\LkhModel;
@@ -46,7 +46,7 @@ use DateTimeImmutable;
  * [V2]: tanpa pengecualian akun pengembang (USR_SADEV/USR_SPC); baris kegiatan setengah terisi ditolak 422 (legacy
  * membuangnya diam-diam); jam HH:MM; catatan wajib saat Tolak/Revisi; hapus = status 10 (setara trigger arsip legacy,
  * keputusan user); PDF hanya untuk LKH Disetujui (legacy regenerate_pdf/file_lckh) dan dibangkitkan saat diminta — QR =
- * kode LKH legacy (waktu WIB); kop berlogo lewat `KopResmi` ([CATAT] kop seragam, keputusan Horii 24-11-2026, CR-191).
+ * kode LKH legacy (waktu WIB); kop berlogo lewat `KopResmi` ([CATAT] kop seragam, keputusan Horii 24-11-2026, CR-191); isi kop ikut berkas legacy `file_lckh` lewat `KopDokumen::htmlPegawai()` (CR-210, L-1).
  *
  * Rekap LKH bawahan (MAKE-014, legacy `list_rekap`/`rekap` userAuth ['2']; keputusan user 13-10-2026: untuk siapa pun
  * yang menjadi atasan langsung, role LKH): bawahan = pegawai aktif yang snapshot jabatannya menunjuk jabatan pemanggil
@@ -318,16 +318,12 @@ final class LkhService implements LkhServiceInterface
             throw ValidationException::forField('status', 'PDF LKH tersedia setelah laporan disetujui atasan.');
         }
 
-        $wc  = $this->webConfig();
-        $uns = $this->db()->table('unit')->select('unit, alamat_pdf_header')->where('id_unit', $row['id_unit'])->get()->getRowArray();
-
-        // Kop seragam (CR-191): sumber unit/alamat tidak berubah; nama lewat rantai tunggal `KopResmi::nama()`.
-        $kop = KopResmi::html(
-            esc(KopResmi::nama($wc)),
-            esc((string) ($row['unit'] ?? '')),
-            (string) ($uns['alamat_pdf_header'] ?? $wc['pdf_header_alamat_kementerian'] ?? ''),
-            ...KopResmi::logo($wc),
-        );
+        // CR-210 (keputusan Horii 02-12-2026, L-1): kop ikut berkas legacy `file_lckh` (`generatePDF`, `rwy/L_lkh.php:37-62`,
+        // `:1186-1205`) lewat fungsi bersama DRH — acuan baris LKH (unit/satker saat LKH dibuat); baris 2 unit (6/7 → satker);
+        // alamat unit (∉ {6, 7}) / satker (unit 6) bila terisi → `web_config` (dulu alamat unit '' tidak jatuh ke `web_config`);
+        // logo satker unit 6 bila `logo_uns` sah, TANPA syarat alamat.
+        $id  = static fn (mixed $v): ?int => $v === null || $v === '' ? null : (int) $v;
+        $kop = KopDokumen::htmlPegawai($id($row['id_unit'] ?? null), $id($row['id_satker'] ?? null), $row['unit'] ?? null, $row['satker'] ?? null, false, $this->db());
 
         // Kode legacy: id . yy(tgl_laporan) . '0' . strtotime(created_at) — legacy menyimpan jam dinding WIB; v2 menyimpan UTC (CR-086),
         // jadi epoch dihitung dari UTC (instan sama dengan jam dinding WIB legacy).
@@ -860,15 +856,6 @@ final class LkhService implements LkhServiceInterface
     private function halaman(ListQuery $query): array
     {
         return [$query->page(), $query->perPage(20, 100)];
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private function webConfig(): array
-    {
-        // Nilai mentah lewat WebConfigService (cache bersama), bukan baca tabel + cek information_schema per panggilan (CR-162).
-        return service('webConfigService')->mentah();
     }
 
     private function wajibRole(AuthContext $auth): void

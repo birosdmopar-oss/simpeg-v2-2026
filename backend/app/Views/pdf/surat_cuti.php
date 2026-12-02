@@ -12,6 +12,9 @@ use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
  * @var array<string, mixed> $dataset  baris `riwayat_cuti`
  * @var string               $tglSurat tanggal pengajuan (WIB, Y-m-d)
  * @var string               $qr       tag <img> QR dari Pdf::qrImg()
+ * @var bool|null            $cetak    CR-210: PDF cetak langsung (padanan legacy `rwy/L_cuti.php` `detail()` format pdf) —
+ *                                     tanpa kalimat "sah setelah ditandatangani secara elektronik" dan QR (blok itu tambahan
+ *                                     v2 untuk berkas resmi, Q6-23; view legacy tidak memilikinya)
  */
 $tgl = static fn (?string $t): string => $t === null || $t === '' ? '' : TanggalBisnis::formatIndonesia(substr($t, 0, 10));
 $e   = static fn (mixed $v): string => esc((string) ($v ?? ''));
@@ -165,7 +168,9 @@ table td.td-title { font-weight: bold; }
         <td width="45%" style="text-align: center; line-height: 1;"><div style="font-size: 2px; line-height: 30;"><span>TTD</span>##</div><div style="font-size: 8px; line-height: .2;">&nbsp;</div><?= $e($dataset['nama_yang_menyetujui']) ?><br/>NIP. <?= $e($dataset['nip_yang_menyetujui']) ?></td>
     </tr>
 </table>
+<?php if (! ($cetak ?? false)): ?>
 <br/>
 <table width="100%" cellpadding="0" nobr="true">
     <tr><td width="75%" style="font-size: 7pt;">Dokumen ini dihasilkan SIMPEG dan sah setelah ditandatangani secara elektronik.</td><td width="25%" style="text-align: right;"><?= $qr ?></td></tr>
 </table>
+<?php endif ?>

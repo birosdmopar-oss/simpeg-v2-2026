@@ -301,6 +301,7 @@ final class KontrakMatriksRoleTest extends CIUnitTestCase
             'GET api/v1/cuti/([0-9]+)/esign/status'        => self::JWT, // cek sertifikat sebelum passphrase (service)
             'GET api/v1/cuti/([0-9]+)/lampiran'            => [1, 2, 3, 6, 7],
             'GET api/v1/cuti/([0-9]+)/surat'               => [1, 2, 3, 6, 7],
+            'GET api/v1/cuti/([0-9]+)/cetak'               => [1, 2, 3, 6, 7], // CR-210: sama dengan lihat detail
 
             // Modul C — Fase 4 C-10 Dashboard Status Layanan & PIC (MAKE-025 M6): PRD §5.5, route role 1–7 (role 8 → 403);
             // lingkup per role di LayananDashboardService (PegawaiScope), tulis PIC role 1 saja di PetugasLayananService.

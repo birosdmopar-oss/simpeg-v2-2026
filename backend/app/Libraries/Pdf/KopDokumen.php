@@ -57,6 +57,63 @@ final class KopDokumen
         return self::susun(null, null, $db, true, false);
     }
 
+    /**
+     * Kop per pegawai dengan aturan legacy `MY_PDF_HEADER_UNIT` (CR-210). SATU fungsi untuk DRH, LKH, dan cetak langsung
+     * Surat Cuti. Pemanggil menentukan acuan data unit/satker:
+     * - DRH: snapshot jabatan sekarang;
+     * - LKH: baris `riwayat_lckh`;
+     * - cetak cuti: `riwayat_mutasi_jabatan` saat `tgl_mulai`.
+     *
+     * Aturan:
+     * - **Baris 2:** nama unit; unit 6/7 → nama satker [K `L_employee.php:7163`, `rwy/L_cuti.php:837`,
+     *   `rwy/L_lkh.php:1204`].
+     * - **Alamat:**
+     *   - unit ∉ {6, 7} dengan `unit.alamat_pdf_header` terisi → alamat unit;
+     *   - unit 6 dengan `satker.alamat_pdf_header` terisi → alamat satker;
+     *   - selain itu `pdf_header_alamat_kementerian`.
+     * - **Logo kanan unit 6** = `satker.logo_uns`, divalidasi `KopResmi::logo()`; tidak sah/tidak ada → logo kanan biasa.
+     *   - `$logoSatkerWajibAlamat = true`: hanya bila alamat satker terisi (DRH, cetak cuti: `L_employee.php:7158-7161`,
+     *     `rwy/L_cuti.php:831-834`);
+     *   - `false`: cukup bila logo terisi (LKH berkas: `rwy/L_lkh.php:1195-1201`).
+     *
+     * "Terisi" berarti teks tidak kosong setelah `trim` (legacy `!= ''`). Nilai `web_config` dibaca mentah (CR-207).
+     */
+    public static function htmlPegawai(?int $idUnit, ?int $idSatker, ?string $unit, ?string $satker, bool $logoSatkerWajibAlamat, ?BaseConnection $db = null): string
+    {
+        $db ??= Database::connect();
+        $wc         = self::webConfig();
+        $alamat     = (string) ($wc['pdf_header_alamat_kementerian'] ?? '');
+        $logoKanan  = null;
+        $terisi     = static fn (mixed $v): bool => is_string($v) && trim($v) !== '';
+        $unit6Atau7 = in_array($idUnit, [PegawaiScope::UNIT_UPT, PegawaiScope::UNIT_LAIN], true);
+
+        if ($idUnit !== null && ! $unit6Atau7) {
+            $alamatUnit = $db->table('unit')->select('alamat_pdf_header')->where('id_unit', $idUnit)->get()->getRow('alamat_pdf_header');
+
+            if ($terisi($alamatUnit)) {
+                $alamat = (string) $alamatUnit;
+            }
+        } elseif ($idUnit === PegawaiScope::UNIT_UPT && $idSatker !== null) {
+            $sat = $db->table('satker')->select('alamat_pdf_header, logo_uns')->where('id_satker', $idSatker)->get()->getRowArray();
+
+            if (is_array($sat)) {
+                $alamatSatker = $terisi($sat['alamat_pdf_header']);
+
+                if ($alamatSatker) {
+                    $alamat = (string) $sat['alamat_pdf_header'];
+                }
+
+                if ($alamatSatker || ! $logoSatkerWajibAlamat) {
+                    $logoKanan = $sat['logo_uns'] ?? null;
+                }
+            }
+        }
+
+        $baris2 = (string) ($unit6Atau7 ? $satker : $unit);
+
+        return KopResmi::html(esc(KopResmi::nama($wc)), esc($baris2), $alamat, ...KopResmi::logo($wc, logoKananUtama: $logoKanan));
+    }
+
     private static function susun(?int $idUnit, ?int $idSatker, ?BaseConnection $db, bool $unitWebConfig, bool $lanskap): string
     {
         $db ??= Database::connect();

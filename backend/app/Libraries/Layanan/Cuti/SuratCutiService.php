@@ -148,9 +148,44 @@ class SuratCutiService implements PenerbitSuratCutiInterface
             'dataset'  => $cuti,
             'tglSurat' => $this->tanggalSurat((string) ($cuti['created_at'] ?? '')),
             'qr'       => $url === null ? '' : Pdf::qrImg($url),
-        ]);
+            'cetak'    => false,
+        ], ['saveData' => false]);
 
         return Pdf::renderer()->render(new DokumenPdf('Surat Cuti ' . (string) $cuti['nama'], $html, KopDokumen::htmlSurat($this->db), marginAtasKop: 42));
+    }
+
+    /**
+     * PDF cetak langsung (CR-210, keputusan Horii 02-12-2026 C-c) — padanan legacy `rwy/L_cuti.php` `detail()` format pdf
+     * (`:812-866`): dibentuk saat diminta, TIDAK disimpan, tanpa TTE, tidak masuk Arsip. Berkas resmi/TTE tetap
+     * {@see self::render()} (kop kementerian). Isi surat = templat yang sama (view legacy sama untuk kedua jalur) tanpa
+     * blok kalimat TTE + QR (tambahan v2 berkas resmi). Kop per pegawai `MY_PDF_HEADER_UNIT` lewat
+     * {@see KopDokumen::htmlPegawai()} (logo satker unit 6 hanya bila alamat satker terisi), acuan jabatan pemohon SAAT
+     * CUTI MULAI: `riwayat_mutasi_jabatan` status 1, `jenis_jabatan` 1, `tmtsk <= tgl_mulai`, terbaru
+     * [K `rwy/L_cuti.php:813-820`; [V2] urutan kedua `id_riwayat_mutasi_jabatan` DESC supaya deterministik]. Tanpa
+     * jabatan → baris 2 kosong, alamat `web_config`. Kaki "SIMPEG v2" (legacy "SIMPEG Kemenpar", `:856`).
+     *
+     * @param array<string, mixed> $cuti baris `riwayat_cuti`
+     */
+    public function renderCetak(array $cuti): string
+    {
+        $db  = $this->db ?? db_connect();
+        $rmj = $db->table('riwayat_mutasi_jabatan')
+            ->select('id_unit, id_satker, unit, satker')
+            ->where('nip', (string) $cuti['nip'])->where('status', 1)->where('jenis_jabatan', 1)
+            ->where('tmtsk <=', (string) $cuti['tgl_mulai'])
+            ->orderBy('tmtsk', 'DESC')->orderBy('id_riwayat_mutasi_jabatan', 'DESC')
+            ->get(1)->getRowArray() ?? [];
+        $id  = static fn (mixed $v): ?int => $v === null || $v === '' ? null : (int) $v;
+        $kop = KopDokumen::htmlPegawai($id($rmj['id_unit'] ?? null), $id($rmj['id_satker'] ?? null), $rmj['unit'] ?? null, $rmj['satker'] ?? null, true, $db);
+
+        $html = view('pdf/surat_cuti', [
+            'dataset'  => $cuti,
+            'tglSurat' => $this->tanggalSurat((string) ($cuti['created_at'] ?? '')),
+            'qr'       => '',
+            'cetak'    => true,
+        ], ['saveData' => false]); // data view tidak terbawa ke render berkas resmi berikutnya dalam request yang sama
+
+        return Pdf::renderer()->render(new DokumenPdf('Surat Cuti ' . (string) $cuti['nama'], $html, $kop, kakiHtml: 'SIMPEG v2', marginAtasKop: 42));
     }
 
     /**
