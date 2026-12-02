@@ -85,11 +85,13 @@ final class CutiController extends ApiController
     public function cetak(int $id): ResponseInterface
     {
         $berkas = $this->cuti()->cetak(service('authContext'), $id);
+        // CR-211 (review CR-210 no. 2): nama berkas disanitasi seperti unduhBerkas (ASCII + filename* UTF-8).
+        $ascii = (string) preg_replace('/[^A-Za-z0-9._-]+/', '_', $berkas['nama']);
 
         return $this->response
             ->setStatusCode(200)
             ->setContentType('application/pdf')
-            ->setHeader('Content-Disposition', 'inline; filename="' . $berkas['nama'] . '"')
+            ->setHeader('Content-Disposition', 'inline; filename="' . $ascii . '"; filename*=UTF-8\'\'' . rawurlencode($berkas['nama']))
             ->setHeader('X-Content-Type-Options', 'nosniff')
             ->removeHeader('Cache-Control')
             ->setHeader('Cache-Control', 'private, no-store')

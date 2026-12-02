@@ -204,7 +204,8 @@ final class KopPegawaiCutiLkhTest extends DatabaseTestCase
         $this->assertStringContainsString('<b>SATKER CUTI UJI</b>', $renderer->kop);
         $this->assertStringContainsString('Jalan Satker Enam', $renderer->kop);
         $this->assertSame(2, substr_count($renderer->kop, $this->b64(KopResmi::BERKAS_LOGO_KIRI)), 'logo satker unit 6 beralamat');
-        $this->assertSame('SIMPEG v2', $renderer->kaki);
+        $this->assertSame('SIMPEG v2 Kemenpar', $renderer->kaki, 'K-2 Horii (CR-211)');
+        $this->assertSame('SIMPEG v2 Kemenpar', SuratCutiService::KAKI_CETAK);
         $this->assertStringNotContainsString('sah setelah ditandatangani secara elektronik', $renderer->html, 'blok TTE/QR berkas resmi tidak ada');
         $this->assertStringContainsString('FORMULIR PERMINTAAN DAN PEMBERIAN CUTI', $renderer->html);
         $this->assertSame($lampiranSebelum, $this->db->table('document_attachment')->countAllResults(), 'tidak disimpan');
@@ -215,6 +216,7 @@ final class KopPegawaiCutiLkhTest extends DatabaseTestCase
         $this->assertStringContainsString('<b>SEKRETARIAT UJI</b>', $renderer->kop);
         $this->assertStringNotContainsString('SATKER CUTI UJI', $renderer->kop);
         $this->assertStringContainsString('sah setelah ditandatangani secara elektronik', $renderer->html);
+        $this->assertSame('', $renderer->kaki, 'berkas resmi/TTE tanpa kaki (CR-211 tidak mengubahnya)');
     }
 
     public function testCetakCutiHakAksesSamaDenganDetailTanpaSyaratStatus(): void
@@ -229,6 +231,44 @@ final class KopPegawaiCutiLkhTest extends DatabaseTestCase
         $lain = $this->buatPemohon(2);
         $this->expectException(NotFoundException::class);
         $this->cutiService()->cetak($lain['auth'], $id);
+    }
+
+    /** CR-211 (review CR-210 no. 3): role 3 di dalam / di luar lingkup dan ketua tim. */
+    public function testCetakCutiRole3LingkupDanKetuaTim(): void
+    {
+        ['id' => $id, 'a' => $a] = $this->cutiFinal();
+        Pdf::pakai($this->penangkap());
+        $satker = (int) $this->db->table('pegawai_mutasi_jabatan')->where('nip', $a['pemohon']['nip'])->get()->getRow('id_satker');
+        $dalam  = $this->authUntukAkun($this->buatAkunUntuk($this->buatPegawaiDiSatker($satker), Role::ADMIN_SATKER));
+        $luar   = $this->authUntukAkun($this->buatAkunUntuk($this->buatPegawaiDiSatker($this->buatSatker()), Role::ADMIN_SATKER));
+
+        $this->assertSame('%PDF-uji', $this->cutiService()->cetak($dalam, $id)['isi'], 'role 3 dalam lingkup');
+
+        $kt = $this->buatPemohon(2);
+        $this->db->table('riwayat_cuti_notif_kt')->insert(['id_riwayat_cuti' => $id, 'nip_kt' => $kt['nip'], 'status' => 0]);
+        $this->assertSame('%PDF-uji', $this->cutiService()->cetak($kt['auth'], $id)['isi'], 'ketua tim');
+
+        $this->expectException(NotFoundException::class);
+        $this->cutiService()->cetak($luar, $id);
+    }
+
+    /** CR-211 (review CR-210 no. 3): hanya jabatan utama (`jenis_jabatan` 1); `tmtsk` sama → baris terbaru (id terbesar). */
+    public function testCetakCutiFilterJenisJabatanDanTieBreakTmtsk(): void
+    {
+        ['id' => $id, 'a' => $a] = $this->cutiFinal();
+        $nip                     = $a['pemohon']['nip'];
+        $this->buatRiwayatMutasiJabatan($nip, ['tmtsk' => '2026-03-01', 'id_unit' => 6, 'id_satker' => $this->satker['u6_lengkap'], 'unit' => 'Unit UPT Uji', 'satker' => 'Satker Lama Uji']);
+        $this->buatRiwayatMutasiJabatan($nip, ['tmtsk' => '2026-03-01', 'id_unit' => 6, 'id_satker' => $this->satker['u6_lengkap'], 'unit' => 'Unit UPT Uji', 'satker' => 'Satker Terbaru Uji']);
+        // Jabatan tambahan (bukan nomenklatur utama) sesudahnya tetapi sebelum tgl_mulai → diabaikan.
+        $this->buatRiwayatMutasiJabatan($nip, ['tmtsk' => '2026-06-01', 'jenis_jabatan' => 2, 'id_unit' => 7, 'id_satker' => $this->satker['u7'], 'unit' => 'Unit Lain Uji', 'satker' => 'Satker Tambahan Uji']);
+
+        $renderer = $this->penangkap();
+        Pdf::pakai($renderer);
+        $this->cutiService()->cetak($a['pemohon']['auth'], $id);
+
+        $this->assertStringContainsString('<b>SATKER TERBARU UJI</b>', $renderer->kop);
+        $this->assertStringNotContainsString('SATKER LAMA UJI', $renderer->kop);
+        $this->assertStringNotContainsString('SATKER TAMBAHAN UJI', $renderer->kop);
     }
 
     public function testCetakCutiJumlahHalamanSamaDenganBerkasResmi(): void
@@ -252,7 +292,8 @@ final class KopPegawaiCutiLkhTest extends DatabaseTestCase
         $res = $this->asUser($akun)->get("api/v1/cuti/{$id}/cetak");
         $res->assertStatus(200);
         $this->assertSame('application/pdf', explode(';', $res->response()->getHeaderLine('Content-Type'))[0]);
-        $this->assertSame('inline; filename="surat_cuti_' . $a['pemohon']['nip'] . '_04112026_06112026.pdf"', $res->response()->getHeaderLine('Content-Disposition'));
+        $nama = 'surat_cuti_' . $a['pemohon']['nip'] . '_04112026_06112026.pdf';
+        $this->assertSame('inline; filename="' . $nama . '"; filename*=UTF-8\'\'' . $nama, $res->response()->getHeaderLine('Content-Disposition'), 'disanitasi seperti unduhBerkas (CR-211)');
         $this->assertStringContainsString('no-store', $res->response()->getHeaderLine('Cache-Control'));
         $this->assertStringStartsWith('%PDF-', (string) $res->response()->getBody());
 

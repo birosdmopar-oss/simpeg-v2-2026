@@ -27,6 +27,9 @@ class SuratCutiService implements PenerbitSuratCutiInterface
 {
     public const BATAS_MB = 5;
 
+    /** Kaki PDF cetak langsung (CR-211, keputusan Horii 02-12-2026 K-2; legacy "SIMPEG Kemenpar" `rwy/L_cuti.php:856`). */
+    public const KAKI_CETAK = 'SIMPEG v2 Kemenpar';
+
     public function __construct(
         private readonly ?BaseConnection $db = null,
         private readonly ?AttachmentServiceInterface $lampiran = null,
@@ -162,7 +165,8 @@ class SuratCutiService implements PenerbitSuratCutiInterface
      * {@see KopDokumen::htmlPegawai()} (logo satker unit 6 hanya bila alamat satker terisi), acuan jabatan pemohon SAAT
      * CUTI MULAI: `riwayat_mutasi_jabatan` status 1, `jenis_jabatan` 1, `tmtsk <= tgl_mulai`, terbaru
      * [K `rwy/L_cuti.php:813-820`; [V2] urutan kedua `id_riwayat_mutasi_jabatan` DESC supaya deterministik]. Tanpa
-     * jabatan → baris 2 kosong, alamat `web_config`. Kaki "SIMPEG v2" (legacy "SIMPEG Kemenpar", `:856`).
+     * jabatan → baris 2 kosong, alamat `web_config`. Kaki {@see self::KAKI_CETAK} (legacy "SIMPEG Kemenpar", `:856`; keputusan Horii 02-12-2026 K-2, CR-211) — hanya
+     * PDF cetak; berkas resmi/TTE tanpa kaki.
      *
      * @param array<string, mixed> $cuti baris `riwayat_cuti`
      */
@@ -185,7 +189,7 @@ class SuratCutiService implements PenerbitSuratCutiInterface
             'cetak'    => true,
         ], ['saveData' => false]); // data view tidak terbawa ke render berkas resmi berikutnya dalam request yang sama
 
-        return Pdf::renderer()->render(new DokumenPdf('Surat Cuti ' . (string) $cuti['nama'], $html, $kop, kakiHtml: 'SIMPEG v2', marginAtasKop: 42));
+        return Pdf::renderer()->render(new DokumenPdf('Surat Cuti ' . (string) $cuti['nama'], $html, $kop, kakiHtml: self::KAKI_CETAK, marginAtasKop: 42));
     }
 
     /**
