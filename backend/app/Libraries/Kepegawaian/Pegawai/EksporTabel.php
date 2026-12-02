@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Libraries\Kepegawaian\Pegawai;
 
+use App\Libraries\Xlsx\PenataLembar;
 use RuntimeException;
 use ZipArchive;
 
@@ -105,7 +106,17 @@ final class EksporTabel
             throw new RuntimeException('Tidak dapat membuat berkas ekspor.');
         }
 
-        $sheet = self::esc(mb_substr(preg_replace('/[\[\]\*\?\/\\\\:]/u', ' ', $judulSheet) ?? 'Data', 0, 31));
+        $namaSheet = mb_substr(preg_replace('/[\[\]\*\?\/\\\\:]/u', ' ', $judulSheet) ?? 'Data', 0, 31);
+        $sheet     = self::esc($namaSheet);
+        $kutip     = self::esc("'" . str_replace("'", "''", $namaSheet) . "'");
+
+        // CR-213: tampilan "siap baca" lewat aturan bersama PenataLembar — isi sel tetap teks (inlineStr), urutan kolom tetap.
+        $jumlahKol   = max(1, count($header));
+        $akhir       = self::kolom($jumlahKol - 1);
+        $lebar       = PenataLembar::lebarKolom($header, $baris);
+        $barisHeader = count($atas) + 1;
+        $barisAkhir  = $barisHeader + count($baris);
+        $kunci       = PenataLembar::kolomKunci($header);
 
         $zip->addFromString('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
@@ -121,33 +132,45 @@ final class EksporTabel
             . '</Relationships>');
         $zip->addFromString('xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-            . '<sheets><sheet name="' . $sheet . '" sheetId="1" r:id="rId1"/></sheets></workbook>');
+            . '<bookViews><workbookView activeTab="0"/></bookViews>'
+            . '<sheets><sheet name="' . $sheet . '" sheetId="1" r:id="rId1"/></sheets>'
+            . '<definedNames>'
+            . '<definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">' . $kutip . '!$A$' . $barisHeader . ':$' . $akhir . '$' . $barisAkhir . '</definedName>'
+            . '<definedName name="_xlnm.Print_Titles" localSheetId="0">' . $kutip . '!$' . $barisHeader . ':$' . $barisHeader . '</definedName>'
+            . '</definedNames></workbook>');
         $zip->addFromString('xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
             . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
             . '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
             . '</Relationships>');
-        // Gaya 0 = biasa, 1 = tebal (header).
+        // Gaya (CR-213): 0 = data (bawaan sel tanpa `s`: garis tepi, rata atas, wrap, format "@" teks), 1 = judul (tebal),
+        // 2 = teks atas multi-baris, 3 = header (tebal, latar lembut, garis tepi, rata tengah, wrap), 4 = teks atas biasa.
+        $tepi  = static fn (string $sisi): string => '<' . $sisi . ' style="thin"><color rgb="FF' . PenataLembar::WARNA_GARIS . '"/></' . $sisi . '>';
+        $garis = $tepi('left') . $tepi('right') . $tepi('top') . $tepi('bottom') . '<diagonal/>';
         $zip->addFromString('xl/styles.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
             . '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>'
-            . '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>'
-            . '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
+            . '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'
+            . '<fill><patternFill patternType="solid"><fgColor rgb="FF' . PenataLembar::WARNA_HEADER . '"/><bgColor indexed="64"/></patternFill></fill></fills>'
+            . '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>' . $garis . '</border></borders>'
             . '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-            . '<cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
-            . '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs>'
-            . '</styleSheet>');
+            . '<cellXfs count="5">'
+            . '<xf numFmtId="49" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'
+            . '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
+            . '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'
+            . '<xf numFmtId="49" fontId="1" fillId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
+            . '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+            . '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>');
 
         $rows   = '';
         $n      = 0;
         $gabung = [];
-        $akhir  = self::kolom(max(0, count($header) - 1));
 
         // Baris atas (judul/subjudul/teks): satu sel A, digabung selebar header.
         foreach ($atas as $a) {
             $n++;
             $teks   = $a['teks'];
-            $gaya   = ($a['gaya'] ?? '') === 'judul' ? ' s="1"' : (($a['gaya'] ?? '') === 'wrap' ? ' s="2"' : '');
+            $gaya   = ($a['gaya'] ?? '') === 'judul' ? ' s="1"' : (($a['gaya'] ?? '') === 'wrap' ? ' s="2"' : ' s="4"');
             $tinggi = ($a['gaya'] ?? '') === 'wrap' ? ' ht="' . (15 * (substr_count(str_replace("\r\n", "\n", $teks), "\n") + 1)) . '" customHeight="1"' : '';
             $sel    = $teks === '' ? '' : '<c r="A' . $n . '" t="inlineStr"' . $gaya . '><is><t xml:space="preserve">' . self::esc($teks) . '</t></is></c>';
 
@@ -161,19 +184,35 @@ final class EksporTabel
         foreach ([$header, ...$baris] as $i => $r) {
             $n++;
             $sel  = '';
-            $gaya = $i === 0 ? ' s="1"' : '';
+            $gaya = $i === 0 ? ' s="3"' : '';
 
             foreach ($r as $j => $v) {
                 $sel .= '<c r="' . self::kolom($j) . $n . '" t="inlineStr"' . $gaya . '><is><t xml:space="preserve">' . self::esc($v) . '</t></is></c>';
             }
 
-            $rows .= '<row r="' . $n . '">' . $sel . '</row>';
+            // Header: ruang tombol autofilter (±2 karakter) tidak dipakai teks, jadi tinggi dihitung dengan lebar dikurangi 2.
+            $ht = PenataLembar::tinggiBaris($r, $i === 0 ? array_map(static fn (int $w): int => $w - 2, $lebar) : $lebar);
+            $rows .= '<row r="' . $n . '"' . ($ht === null ? '' : ' ht="' . $ht . '" customHeight="1"') . '>' . $sel . '</row>';
         }
 
         $merge = $gabung === [] ? '' : '<mergeCells count="' . count($gabung) . '">' . implode('', $gabung) . '</mergeCells>';
+        $cols  = '';
+
+        foreach ($lebar as $j => $w) {
+            $cols .= '<col min="' . ($j + 1) . '" max="' . ($j + 1) . '" width="' . $w . '" customWidth="1"/>';
+        }
+
+        $pane = '<pane' . ($kunci > 0 ? ' xSplit="' . $kunci . '"' : '') . ' ySplit="' . $barisHeader . '" topLeftCell="' . self::kolom($kunci) . ($barisHeader + 1)
+            . '" activePane="' . ($kunci > 0 ? 'bottomRight' : 'bottomLeft') . '" state="frozen"/>';
+        $view   = '<sheetViews><sheetView tabSelected="1" workbookViewId="0">' . $pane . '<selection activeCell="A1" sqref="A1"/></sheetView></sheetViews>';
+        $saring = '<autoFilter ref="A' . $barisHeader . ':' . $akhir . $barisAkhir . '"/>';
+        $cetak  = '<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>'
+            . '<pageSetup paperSize="9" orientation="' . (PenataLembar::lanskap($jumlahKol) ? 'landscape' : 'portrait') . '" fitToWidth="1" fitToHeight="0"/>';
 
         $zip->addFromString('xl/worksheets/sheet1.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            . '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' . $rows . '</sheetData>' . $merge . '</worksheet>');
+            . '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            . '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:' . $akhir . max(1, $n) . '"/>' . $view
+            . '<cols>' . $cols . '</cols><sheetData>' . $rows . '</sheetData>' . $saring . $merge . $cetak . '</worksheet>');
         $zip->close();
 
         $isi = (string) file_get_contents($tmp);

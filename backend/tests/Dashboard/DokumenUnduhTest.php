@@ -227,13 +227,13 @@ final class DokumenUnduhTest extends DatabaseTestCase
 
         // CR-064 T3: judul, subjudul, dan teks ada DI ATAS header 37 kolom (baris 1-3, kosong baris 4, header baris 5).
         $this->assertMatchesRegularExpression('#<c r="A1" t="inlineStr" s="1"><is><t xml:space="preserve">Bahan Sidang Baperjakat</t>#', $sheet);
-        $this->assertStringContainsString('<c r="A2" t="inlineStr"><is><t xml:space="preserve">Periode I</t>', $sheet);
+        $this->assertStringContainsString('<c r="A2" t="inlineStr" s="4"><is><t xml:space="preserve">Periode I</t>', $sheet);
         $this->assertMatchesRegularExpression('#<c r="A3" t="inlineStr" s="2"><is><t xml:space="preserve">Daftar calon\.</t>#', $sheet);
-        $this->assertMatchesRegularExpression('#<c r="A5" t="inlineStr" s="1"><is><t xml:space="preserve">NO</t></is></c><c r="B5" t="inlineStr" s="1"><is><t xml:space="preserve">NAMA</t>#', $sheet, 'header di baris 5');
+        $this->assertMatchesRegularExpression('#<c r="A5" t="inlineStr" s="3"><is><t xml:space="preserve">NO</t></is></c><c r="B5" t="inlineStr" s="3"><is><t xml:space="preserve">NAMA</t>#', $sheet, 'header di baris 5');
         $this->assertStringContainsString('<mergeCell ref="A1:AL1"/>', $sheet, 'judul digabung selebar header 38 kolom (NO + 37)');
         // Dokumen daftar lain (DUK) tidak berubah: header tetap baris 1.
         $duk = $this->sheet($this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/duk/xlsx')->response()->getBody());
-        $this->assertMatchesRegularExpression('#<row r="1"><c r="A1" t="inlineStr" s="1"><is><t xml:space="preserve">NO</t>#', $duk);
+        $this->assertMatchesRegularExpression('#<row r="1"( ht="\d+" customHeight="1")?><c r="A1" t="inlineStr" s="3"><is><t xml:space="preserve">NO</t>#', $duk);
 
         $audit = $this->auditUnduhan('baperjakat');
         $this->assertCount(2, $audit);
