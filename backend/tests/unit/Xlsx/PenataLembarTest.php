@@ -77,6 +77,37 @@ final class PenataLembarTest extends CIUnitTestCase
         $this->assertSame(['Judul', ''], [(string) $sheet->getCell('A1')->getValue(), (string) $sheet->getCell('B1')->getValue()]);
     }
 
+    /**
+     * Review CR-213 M-1: gaya bawaan (xf 0) POLOS — sel di luar tabel (mis. Z500) dan baris judul gabungan tanpa garis dan
+     * tanpa format "@" (angka yang diketik pengguna tetap angka); hanya header/data tabel yang bergaris dan berformat teks.
+     */
+    public function testGayaBawaanPolosDiLuarTabel(): void
+    {
+        $isi   = EksporTabel::xlsx(['NIP', 'Nama'], [[self::NIP, 'Ana']], 'Data', [['teks' => 'Judul', 'gaya' => 'judul'], ['teks' => 'Subjudul'], ['teks' => '']]);
+        $sheet = $this->baca($isi)->getActiveSheet();
+
+        foreach (['Z500', 'C3', 'B1', 'A2', 'B2', 'A7'] as $sel) {
+            $gaya = $sheet->getStyle($sel);
+            $this->assertSame('none', $gaya->getBorders()->getBottom()->getBorderStyle(), "{$sel} tanpa garis");
+            $this->assertSame('General', $gaya->getNumberFormat()->getFormatCode(), "{$sel} format General");
+        }
+
+        foreach (['A4', 'B5'] as $sel) {
+            $this->assertSame('thin', $sheet->getStyle($sel)->getBorders()->getBottom()->getBorderStyle(), "{$sel} tabel bergaris");
+            $this->assertSame('@', $sheet->getStyle($sel)->getNumberFormat()->getFormatCode(), "{$sel} teks");
+        }
+
+        $styles = (string) $this->zip($isi)->getFromName('xl/styles.xml');
+        $this->assertStringContainsString('<cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>', $styles, 'xf 0 polos');
+    }
+
+    public function testTanpaKolomTidakMenulisColsKosong(): void
+    {
+        $sheet = (string) $this->zip(EksporTabel::xlsx([], [], 'Kosong'))->getFromName('xl/worksheets/sheet1.xml');
+
+        $this->assertStringNotContainsString('<cols></cols>', $sheet, 'review CR-213 L-1: <cols> kosong memicu perbaikan Excel');
+    }
+
     public function testNamaSheetBertandaKutipAmanDiDefinedName(): void
     {
         $zip = $this->zip(EksporTabel::xlsx(['NIP'], [[self::NIP]], "Pegawai's <Data>"));
@@ -137,8 +168,11 @@ final class PenataLembarTest extends CIUnitTestCase
 
             $kode = (string) file_get_contents($f->getPathname());
 
-            if (str_contains($kode, '(new Xlsx(') || str_contains($kode, 'spreadsheetml.sheet.main+xml')) {
-                $penulis[str_replace('\\', '/', substr($f->getPathname(), strlen(APPPATH)))] = str_contains($kode, 'PenataLembar');
+            // Review CR-213 L-4: semua cara menulis XLSX (writer PhpSpreadsheet langsung/IOFactory, XML mentah); penata wajib
+            // DIPANGGIL (bukan sekadar disebut di use/komentar).
+            // `new Xlsx(` saja tidak dipakai: reader (ImporQna) juga bernama Xlsx; writer dikenali dari impor `Writer\Xlsx`.
+            if (preg_match('/Writer\\\\Xlsx\b|createWriter\(|spreadsheetml\.sheet\.main\+xml/', $kode) === 1) {
+                $penulis[str_replace('\\', '/', substr($f->getPathname(), strlen(APPPATH)))] = preg_match('/PenataLembar::(terapkan|lebarKolom)\(/', $kode) === 1;
             }
         }
 

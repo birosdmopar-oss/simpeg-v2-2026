@@ -740,7 +740,7 @@ final class ImporQnaPemindaiTest extends DatabaseTestCase
             $rels = (string) $zip->getFromName('xl/_rels/workbook.xml.rels');
             $zip->addFromString('xl/_rels/workbook.xml.rels', str_replace('</Relationships>', '<Relationship Id="rIdS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/></Relationships>', $rels));
             $xml = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
-            $zip->addFromString('xl/worksheets/sheet1.xml', str_replace('<c r="A2" t="inlineStr"><is><t xml:space="preserve">Bagaimana cara mengajukan cuti?</t></is></c>', '<c r="A2" t="s"><v>0</v></c>', $xml));
+            $zip->addFromString('xl/worksheets/sheet1.xml', str_replace('<c r="A2" t="inlineStr" s="4"><is><t xml:space="preserve">Bagaimana cara mengajukan cuti?</t></is></c>', '<c r="A2" t="s"><v>0</v></c>', $xml));
         }
 
         $zip->close();
@@ -775,7 +775,7 @@ final class ImporQnaPemindaiTest extends DatabaseTestCase
         $this->assertTrue($zip->open($berkas));
         $xml = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
         $xml = (string) preg_replace('~<row r="1">.*?</row>~s', '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="C1" t="s"><v>2</v></c><c r="D1" t="s"><v>3</v></c></row>', $xml);
-        $zip->addFromString('xl/worksheets/sheet1.xml', str_replace('<c r="A2" t="inlineStr"><is><t xml:space="preserve">Bagaimana cara mengajukan cuti?</t></is></c>', '<c r="A2" t="s"><v>4</v></c>', $xml));
+        $zip->addFromString('xl/worksheets/sheet1.xml', str_replace('<c r="A2" t="inlineStr" s="4"><is><t xml:space="preserve">Bagaimana cara mengajukan cuti?</t></is></c>', '<c r="A2" t="s"><v>4</v></c>', $xml));
         $rels = (string) $zip->getFromName('xl/_rels/workbook.xml.rels');
         $zip->addFromString('xl/_rels/workbook.xml.rels', str_replace('</Relationships>', '<Relationship Id="rIdS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/></Relationships>', $rels));
         $zip->close();
@@ -1004,7 +1004,7 @@ final class ImporQnaPemindaiTest extends DatabaseTestCase
             $rels = (string) $zip->getFromName('xl/_rels/workbook.xml.rels');
             $zip->addFromString('xl/_rels/workbook.xml.rels', str_replace('</Relationships>', '<Relationship Id="rIdS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/></Relationships>', $rels));
             $xml = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
-            $zip->addFromString('xl/worksheets/sheet1.xml', str_replace('<c r="A2" t="inlineStr"><is><t xml:space="preserve">Bagaimana cara mengajukan cuti?</t></is></c>', '<c r="A2" t="s"><v>0</v></c>', $xml));
+            $zip->addFromString('xl/worksheets/sheet1.xml', str_replace('<c r="A2" t="inlineStr" s="4"><is><t xml:space="preserve">Bagaimana cara mengajukan cuti?</t></is></c>', '<c r="A2" t="s"><v>0</v></c>', $xml));
         }
 
         $zip->close();
@@ -1186,7 +1186,7 @@ final class ImporQnaPemindaiTest extends DatabaseTestCase
         $zip    = new ZipArchive();
         $this->assertTrue($zip->open($berkas));
         $xml = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
-        $a2  = '<c r="A2" t="inlineStr"><is><t xml:space="preserve">Bagaimana cara mengajukan cuti?</t></is></c>';
+        $a2  = '<c r="A2" t="inlineStr" s="4"><is><t xml:space="preserve">Bagaimana cara mengajukan cuti?</t></is></c>';
         $this->assertStringContainsString($a2, $xml);
 
         if ($varian === 'sst') {
@@ -1349,7 +1349,7 @@ final class ImporQnaPemindaiTest extends DatabaseTestCase
             $rels = (string) $zip->getFromName('xl/_rels/workbook.xml.rels');
             $zip->addFromString('xl/_rels/workbook.xml.rels', str_replace('</Relationships>', '<Relationship Id="rIdS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/></Relationships>', $rels));
             $sheet = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
-            $zip->addFromString('xl/worksheets/sheet1.xml', str_replace('<c r="A2" t="inlineStr"><is><t xml:space="preserve">Bagaimana cara mengajukan cuti?</t></is></c>', '<c r="A2" t="s"><v>0</v></c>', $sheet));
+            $zip->addFromString('xl/worksheets/sheet1.xml', str_replace('<c r="A2" t="inlineStr" s="4"><is><t xml:space="preserve">Bagaimana cara mengajukan cuti?</t></is></c>', '<c r="A2" t="s"><v>0</v></c>', $sheet));
         } else {
             $xml = (string) $zip->getFromName($nama);
 
@@ -1579,7 +1579,7 @@ final class ImporQnaPemindaiTest extends DatabaseTestCase
         $rels = (string) $zip->getFromName('xl/_rels/workbook.xml.rels');
         $zip->addFromString('xl/_rels/workbook.xml.rels', str_replace('</Relationships>', '<Relationship Id="rIdS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/></Relationships>', $rels));
         $xml = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
-        $a2  = '<c r="A2" t="inlineStr"><is><t xml:space="preserve">Bagaimana cara mengajukan cuti?</t></is></c>';
+        $a2  = '<c r="A2" t="inlineStr" s="4"><is><t xml:space="preserve">Bagaimana cara mengajukan cuti?</t></is></c>';
         $this->assertStringContainsString($a2, $xml);
         $zip->addFromString('xl/worksheets/sheet1.xml', str_replace($a2, '<c r="A2" t="s"><v>0</v></c>', $xml));
         $zip->close();

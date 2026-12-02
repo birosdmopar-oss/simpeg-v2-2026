@@ -239,7 +239,7 @@ final class EksporTiketTest extends DatabaseTestCase
             ['3', (string) $awal, 'Kepegawaian', 'Penanya Ekspor', $this->nipPemilik, 'Terima kasih', '01/11/2026 10:00'],
             ['4', (string) $akhir, 'Kepegawaian', 'Penanya Ekspor', $this->nipPemilik, 'Pertanyaan akhir', '30/11/2026 23:59'],
         ], array_slice($sel, self::BARIS_HEADER + 1));
-        $this->assertStringContainsString('t="inlineStr"><is><t xml:space="preserve">' . $this->nipPemilik . '</t>', $this->sheetXml($r), 'AC-E09.4');
+        $this->assertStringContainsString('t="inlineStr" s="4"><is><t xml:space="preserve">' . $this->nipPemilik . '</t>', $this->sheetXml($r), 'AC-E09.4');
 
         $audit = $this->db->table('audit_logs')->where('entity', EksporTiketService::ENTITY_AUDIT)->get()->getResultArray();
         $this->assertCount(1, $audit);

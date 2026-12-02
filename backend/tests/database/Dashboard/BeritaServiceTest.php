@@ -157,6 +157,19 @@ final class BeritaServiceTest extends DatabaseTestCase
         $this->assertSame(0, $this->db->table('news')->countAllResults());
     }
 
+    /** Review CR-213 L-3: tab di tengah judul (berita lama) diubah menjadi spasi, tidak ditolak — berita lama tetap bisa diedit. */
+    public function testJudulBerTabDiubahMenjadiSpasi(): void
+    {
+        $svc = $this->service();
+        $id  = $svc->buat($this->admin, $this->input(['judul' => "Judul\tlama\tber-tab"]))['id'];
+        $this->assertSame('Judul lama ber-tab', $svc->detail($this->admin, $id)['judul']);
+
+        // Baris lama yang tersimpan ber-tab (impor legacy) tetap bisa diubah dengan judul yang sama.
+        $this->db->table('news')->where('id_news', $id)->update(['title' => "Judul\tlama"]);
+        $svc->ubah($this->admin, $id, $this->input(['judul' => "Judul\tlama"]));
+        $this->assertSame('Judul lama', $svc->detail($this->admin, $id)['judul']);
+    }
+
     public function testBeritaAdminShowNotifNolTanpaNotifDate(): void
     {
         $r   = $this->service()->buat($this->admin, $this->input());

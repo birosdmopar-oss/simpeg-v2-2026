@@ -143,8 +143,10 @@ final class EksporTabel
             . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
             . '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
             . '</Relationships>');
-        // Gaya (CR-213): 0 = data (bawaan sel tanpa `s`: garis tepi, rata atas, wrap, format "@" teks), 1 = judul (tebal),
-        // 2 = teks atas multi-baris, 3 = header (tebal, latar lembut, garis tepi, rata tengah, wrap), 4 = teks atas biasa.
+        // Gaya (CR-213 R1): 0 = bawaan POLOS (sel tanpa `s` dan semua sel di luar tabel — tanpa garis, format General, supaya
+        // angka yang diketik pengguna di luar tabel tetap angka), 1 = judul (tebal), 2 = teks atas multi-baris, 3 = header
+        // (tebal, latar lembut, garis tepi, rata tengah, wrap), 4 = data tabel (ditulis eksplisit: garis tepi, rata atas,
+        // wrap, format "@" teks).
         $tepi  = static fn (string $sisi): string => '<' . $sisi . ' style="thin"><color rgb="FF' . PenataLembar::WARNA_GARIS . '"/></' . $sisi . '>';
         $garis = $tepi('left') . $tepi('right') . $tepi('top') . $tepi('bottom') . '<diagonal/>';
         $zip->addFromString('xl/styles.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -155,11 +157,11 @@ final class EksporTabel
             . '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>' . $garis . '</border></borders>'
             . '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
             . '<cellXfs count="5">'
-            . '<xf numFmtId="49" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'
+            . '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
             . '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
             . '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'
             . '<xf numFmtId="49" fontId="1" fillId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
-            . '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+            . '<xf numFmtId="49" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'
             . '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>');
 
         $rows   = '';
@@ -170,7 +172,7 @@ final class EksporTabel
         foreach ($atas as $a) {
             $n++;
             $teks   = $a['teks'];
-            $gaya   = ($a['gaya'] ?? '') === 'judul' ? ' s="1"' : (($a['gaya'] ?? '') === 'wrap' ? ' s="2"' : ' s="4"');
+            $gaya   = ($a['gaya'] ?? '') === 'judul' ? ' s="1"' : (($a['gaya'] ?? '') === 'wrap' ? ' s="2"' : '');
             $tinggi = ($a['gaya'] ?? '') === 'wrap' ? ' ht="' . (15 * (substr_count(str_replace("\r\n", "\n", $teks), "\n") + 1)) . '" customHeight="1"' : '';
             $sel    = $teks === '' ? '' : '<c r="A' . $n . '" t="inlineStr"' . $gaya . '><is><t xml:space="preserve">' . self::esc($teks) . '</t></is></c>';
 
@@ -184,7 +186,7 @@ final class EksporTabel
         foreach ([$header, ...$baris] as $i => $r) {
             $n++;
             $sel  = '';
-            $gaya = $i === 0 ? ' s="3"' : '';
+            $gaya = $i === 0 ? ' s="3"' : ' s="4"';
 
             foreach ($r as $j => $v) {
                 $sel .= '<c r="' . self::kolom($j) . $n . '" t="inlineStr"' . $gaya . '><is><t xml:space="preserve">' . self::esc($v) . '</t></is></c>';
@@ -212,7 +214,7 @@ final class EksporTabel
         $zip->addFromString('xl/worksheets/sheet1.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
             . '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:' . $akhir . max(1, $n) . '"/>' . $view
-            . '<cols>' . $cols . '</cols><sheetData>' . $rows . '</sheetData>' . $saring . $merge . $cetak . '</worksheet>');
+            . ($cols === '' ? '' : '<cols>' . $cols . '</cols>') . '<sheetData>' . $rows . '</sheetData>' . $saring . $merge . $cetak . '</worksheet>');
         $zip->close();
 
         $isi = (string) file_get_contents($tmp);

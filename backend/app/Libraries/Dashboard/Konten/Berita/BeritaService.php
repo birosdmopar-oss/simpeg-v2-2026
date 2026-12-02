@@ -640,7 +640,9 @@ final class BeritaService
      */
     private function validasi(AuthContext $auth, array $input): array
     {
-        $judul = isset($input['judul']) ? trim((string) $input['judul']) : '';
+        // Review CR-213 L-3: tab di tengah judul (data lama) menjadi spasi supaya berita lama tetap bisa diubah; karakter
+        // kontrol lain tetap ditolak di bawah.
+        $judul = isset($input['judul']) ? trim(str_replace("\t", ' ', (string) $input['judul'])) : '';
 
         if ($judul === '' || mb_strlen($judul) > self::JUDUL_MAKS) {
             throw ValidationException::forField('judul', 'Judul wajib diisi (maks ' . self::JUDUL_MAKS . ' karakter).');

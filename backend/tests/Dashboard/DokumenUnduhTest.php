@@ -227,7 +227,7 @@ final class DokumenUnduhTest extends DatabaseTestCase
 
         // CR-064 T3: judul, subjudul, dan teks ada DI ATAS header 37 kolom (baris 1-3, kosong baris 4, header baris 5).
         $this->assertMatchesRegularExpression('#<c r="A1" t="inlineStr" s="1"><is><t xml:space="preserve">Bahan Sidang Baperjakat</t>#', $sheet);
-        $this->assertStringContainsString('<c r="A2" t="inlineStr" s="4"><is><t xml:space="preserve">Periode I</t>', $sheet);
+        $this->assertStringContainsString('<c r="A2" t="inlineStr"><is><t xml:space="preserve">Periode I</t>', $sheet);
         $this->assertMatchesRegularExpression('#<c r="A3" t="inlineStr" s="2"><is><t xml:space="preserve">Daftar calon\.</t>#', $sheet);
         $this->assertMatchesRegularExpression('#<c r="A5" t="inlineStr" s="3"><is><t xml:space="preserve">NO</t></is></c><c r="B5" t="inlineStr" s="3"><is><t xml:space="preserve">NAMA</t>#', $sheet, 'header di baris 5');
         $this->assertStringContainsString('<mergeCell ref="A1:AL1"/>', $sheet, 'judul digabung selebar header 38 kolom (NO + 37)');
