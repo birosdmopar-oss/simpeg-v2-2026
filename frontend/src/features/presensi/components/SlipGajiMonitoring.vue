@@ -58,6 +58,15 @@ const opsiStatus: SelectOption[] = [
   { value: 'belum', label: 'Belum Dibuka' },
 ]
 
+/**
+ * CR-205: "1 Desember 2026, 08:15:30 WIB" dipecah menjadi bagian tanggal dan jam (teks tetap sama, termasuk koma dan
+ * spasi). Masing-masing tidak terputus, tetapi boleh turun baris di antaranya sehingga kolom bisa menyempit.
+ */
+function pecahWaktu(teks: string): string[] {
+  const i = teks.lastIndexOf(', ')
+  return i < 0 ? [teks] : [teks.slice(0, i + 1), teks.slice(i + 2)]
+}
+
 const tableScroller = ref<HTMLElement | null>(null)
 const { actionsShadow, updateActionsShadow } = useStickyActionsShadow(tableScroller, [hasil, memuat])
 
@@ -228,16 +237,17 @@ defineExpose({ muat, periode })
       @scroll.passive="updateActionsShadow"
     >
       <table class="min-w-full text-sm">
+        <!-- CR-205: padding sel 12 px (bukan 16) agar delapan kolom muat tanpa gulir di 1440. -->
         <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
           <tr>
-            <th class="whitespace-nowrap px-4 py-3">NIP</th>
-            <th class="min-w-[12rem] px-4 py-3">Nama Pegawai</th>
-            <th class="min-w-[16rem] px-4 py-3">Unit / Satker</th>
-            <th class="whitespace-nowrap px-4 py-3">Periode</th>
-            <th class="whitespace-nowrap px-4 py-3">Status</th>
-            <th class="whitespace-nowrap px-4 py-3">Waktu Dibuka</th>
-            <th class="whitespace-nowrap px-4 py-3">IP Address</th>
-            <th class="sticky right-0 z-10 whitespace-nowrap bg-slate-50 px-4 py-3 text-right" :class="{ 'shadow-sticky-end': actionsShadow }">Aksi</th>
+            <th class="whitespace-nowrap px-3 py-3">NIP</th>
+            <th class="min-w-[9rem] px-3 py-3">Nama Pegawai</th>
+            <th class="min-w-[12rem] px-3 py-3">Unit / Satker</th>
+            <th class="whitespace-nowrap px-3 py-3">Periode</th>
+            <th class="whitespace-nowrap px-3 py-3">Status</th>
+            <th class="whitespace-nowrap px-3 py-3">Waktu Dibuka</th>
+            <th class="whitespace-nowrap px-3 py-3">IP Address</th>
+            <th class="sticky right-0 z-10 whitespace-nowrap bg-slate-50 px-3 py-3 text-right" :class="{ 'shadow-sticky-end': actionsShadow }">Aksi</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
@@ -254,16 +264,22 @@ defineExpose({ muat, periode })
             </td>
           </tr>
           <tr v-for="row in hasil?.items ?? []" v-else :key="row.id" class="group hover:bg-slate-50" :data-testid="`slipgaji-row-${row.id}`">
-            <td class="whitespace-nowrap px-4 py-3 tabular-nums text-slate-700">{{ row.nip }}</td>
-            <td class="px-4 py-3 font-medium text-slate-800">{{ row.nama ?? '-' }}</td>
-            <td class="px-4 py-3 text-slate-600">{{ row.unit_satker || '-' }}</td>
-            <td class="whitespace-nowrap px-4 py-3 text-slate-600">{{ labelPeriode(row.periode) }}</td>
-            <td class="px-4 py-3" :data-testid="`slipgaji-status-${row.id}`">
+            <td class="whitespace-nowrap px-3 py-3 tabular-nums text-slate-700">{{ row.nip }}</td>
+            <td class="px-3 py-3 font-medium text-slate-800">{{ row.nama ?? '-' }}</td>
+            <td class="px-3 py-3 text-slate-600">{{ row.unit_satker || '-' }}</td>
+            <td class="whitespace-nowrap px-3 py-3 text-slate-600">{{ labelPeriode(row.periode) }}</td>
+            <td class="px-3 py-3" :data-testid="`slipgaji-status-${row.id}`">
               <UiBadge :tone="row.dibuka ? 'success' : 'warning'" size="sm" class="whitespace-nowrap">{{ row.dibuka ? 'Sudah Dibuka' : 'Belum Dibuka' }}</UiBadge>
             </td>
-            <td class="whitespace-nowrap px-4 py-3 text-slate-600">{{ row.viewed_at_wib ?? '-' }}</td>
-            <td class="whitespace-nowrap px-4 py-3 tabular-nums text-slate-600">{{ row.viewed_ip ?? '-' }}</td>
-            <td class="sticky right-0 z-10 bg-white px-4 py-3 text-right group-hover:bg-slate-50" :class="{ 'shadow-sticky-end': actionsShadow }">
+            <!-- CR-205: tanggal dan jam boleh turun baris (tiap bagian utuh) agar kolom ini tidak terdorong ke bawah kolom Aksi. -->
+            <td class="px-3 py-3 text-slate-600" :data-testid="`slipgaji-waktu-${row.id}`">
+              <template v-if="row.viewed_at_wib">
+                <template v-for="(bagian, i) in pecahWaktu(row.viewed_at_wib)" :key="i">{{ i > 0 ? ' ' : '' }}<span class="whitespace-nowrap">{{ bagian }}</span></template>
+              </template>
+              <template v-else>-</template>
+            </td>
+            <td class="whitespace-nowrap px-3 py-3 tabular-nums text-slate-600">{{ row.viewed_ip ?? '-' }}</td>
+            <td class="sticky right-0 z-10 bg-white px-3 py-3 text-right group-hover:bg-slate-50" :class="{ 'shadow-sticky-end': actionsShadow }">
               <RowActionsMenu
                 :actions="aksiBaris(row)"
                 :label="`Aksi untuk ${row.nama ?? row.nip}`"

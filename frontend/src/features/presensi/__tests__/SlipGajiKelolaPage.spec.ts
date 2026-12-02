@@ -107,6 +107,22 @@ describe('SlipGajiKelolaPage — Monitoring', () => {
     expect(testid('slipgaji-row-12')?.textContent).toContain('4 Oktober 2026, 10:00 WIB')
   })
 
+  it('CR-205: sel Waktu Dibuka utuh — tanggal dan jam boleh turun baris (tiap bagian tidak terputus), teks tetap; tanpa elipsis', async () => {
+    server()
+    await mountPage()
+    const sel = testid('slipgaji-waktu-12')
+    expect(sel?.textContent?.trim()).toBe('4 Oktober 2026, 10:00 WIB')
+    expect(sel?.classList).not.toContain('whitespace-nowrap')
+    expect(sel?.classList).not.toContain('truncate')
+    const bagian = [...(sel?.querySelectorAll('span') ?? [])]
+    expect(bagian.map((b) => b.textContent)).toEqual(['4 Oktober 2026,', '10:00 WIB'])
+    for (const b of bagian) expect(b.classList).toContain('whitespace-nowrap')
+    expect(testid('slipgaji-waktu-11')?.textContent?.trim()).toBe('-')
+    // Lebar minimum kolom panjang diperkecil dan padding sel 12 px agar delapan kolom muat di 1440 (bukti ukur di laporan).
+    const th = [...document.body.querySelectorAll('[data-testid="slipgaji-table-scroll"] thead th')]
+    expect(th.map((t) => t.className.includes('px-3'))).toEqual(Array(8).fill(true))
+  })
+
   it('filter satker hanya untuk role 1; role 3 tanpa filter & tanpa memuat opsi satker', async () => {
     server()
     const satker = await mountPage(Role.ADMIN_SATKER)

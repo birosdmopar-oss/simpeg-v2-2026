@@ -79,15 +79,22 @@ function cocok(path: string): boolean {
  * yang aktif — /presensi/slip-gaji hanya "Slip Gaji" (bukan juga "Presensi Saya"), /presensi/slip-gaji/kelola hanya
  * "Kelola Slip Gaji". Halaman turunan tanpa menu sendiri tetap mengaktifkan induknya (/pegawai/<nip> → Daftar Pegawai).
  */
+const pathMenu = computed<string[]>(() =>
+  props.groups.flatMap((group) =>
+    group.items.flatMap((item) => [item.to, ...(item.children ?? []).map((c) => c.to)].map(pathOf)),
+  ).filter((p): p is string => p !== null),
+)
+
+/**
+ * CR-205: halaman yang path-nya bukan turunan menu induknya memberi `meta.menuAktif` (mis. /presensi/tukin/rekap-il →
+ * "Rekap Tukin"). Penanda dipakai hanya bila menu itu terlihat untuk peran ini; selain itu cocok-terpanjang.
+ */
 const pathAktif = computed<string | null>(() => {
+  const penanda = route.meta.menuAktif
+  if (penanda && pathMenu.value.includes(penanda)) return penanda
   let terbaik: string | null = null
-  for (const group of props.groups) {
-    for (const item of group.items) {
-      for (const to of [item.to, ...(item.children ?? []).map((c) => c.to)]) {
-        const path = pathOf(to)
-        if (path && cocok(path) && (terbaik === null || path.length > terbaik.length)) terbaik = path
-      }
-    }
+  for (const path of pathMenu.value) {
+    if (cocok(path) && (terbaik === null || path.length > terbaik.length)) terbaik = path
   }
   return terbaik
 })
