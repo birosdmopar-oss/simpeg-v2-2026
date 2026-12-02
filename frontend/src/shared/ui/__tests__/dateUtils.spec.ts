@@ -12,12 +12,14 @@ import {
   formatDisplay,
   formatLong,
   formatMonthDisplay,
+  maskTanggal,
   monthMatrix,
   parseIso,
   parseMonth,
   parseMonthTyped,
   parseTime,
   parseTimeTyped,
+  posisiSesudahDigit,
   parseTyped,
   today,
   toIso,
@@ -119,5 +121,32 @@ describe('bulan', () => {
     for (const bad of ['13/2026', '10/26', 'Oktober']) expect(parseMonthTyped(bad), bad).toBeNull()
     expect(toMonth({ y: 2026, m: 3 })).toBe('2026-03')
     expect(formatMonthDisplay('2026-03')).toBe('03/2026')
+  })
+})
+
+describe('maskTanggal / posisiSesudahDigit (CR-212)', () => {
+  it.each([
+    ['2', false, '2'],
+    ['23', false, '23/'],
+    ['23', true, '23'],
+    ['23/', true, '23/'],
+    ['231', false, '23/1'],
+    ['23/12', false, '23/12/'],
+    ['23122026', false, '23/12/2026'],
+    ['231220269', false, '23/12/2026'],
+    ['2/3/2026', false, '02/03/2026'],
+    ['2026-12-23', false, '23/12/2026'],
+    ['2026-1-5', false, '05/01/2026'],
+    ['23.12.2026', false, '23/12/2026'],
+    ['ab/', false, ''],
+  ])('%s (hapus=%s) → %s', (raw, hapus, hasil) => {
+    expect(maskTanggal(raw, hapus)).toBe(hasil)
+  })
+
+  it('kursor sesudah digit ke-n melompati garis miring otomatis', () => {
+    expect(posisiSesudahDigit('23/12/2026', 0)).toBe(0)
+    expect(posisiSesudahDigit('23/12/2026', 1)).toBe(1)
+    expect(posisiSesudahDigit('23/12/2026', 2)).toBe(3)
+    expect(posisiSesudahDigit('23/12/2026', 8)).toBe(10)
   })
 })

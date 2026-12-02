@@ -166,3 +166,51 @@ export const formatMonthDisplay = (value: string): string => {
   const p = parseMonth(value)
   return p ? `${pad(p.m)}/${pad(p.y, 4)}` : value
 }
+
+/**
+ * CR-212: masker ketik tanggal `dd/mm/yyyy` untuk `UiDatePicker`.
+ * - Digit masuk ke segmen hari (2) → bulan (2) → tahun (4); garis miring disisipkan otomatis begitu segmen penuh
+ *   (mengetik `23` → `23/`), kecuali saat menghapus (`hapus`), supaya Backspace tidak "terpantul".
+ * - Pemisah yang diketik (`/`, `-`, `.`, spasi) menutup segmen; segmen 1 digit diberi nol depan (`2/3/2026` → `02/03/2026`).
+ * - Teks ISO `yyyy-mm-dd` (mis. ditempel) dikenali dan diubah ke `dd/mm/yyyy`.
+ * - Kelebihan digit (> 8) dibuang.
+ */
+export function maskTanggal(raw: string, hapus = false): string {
+  const t = raw.trim()
+  const iso = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(t)
+  if (iso) return `${iso[3].padStart(2, '0')}/${iso[2].padStart(2, '0')}/${iso[1]}`
+
+  const PANJANG = [2, 2, 4]
+  const seg: string[] = ['']
+  for (const ch of t) {
+    const i = seg.length - 1
+    if (/\d/.test(ch)) {
+      if (seg[i].length >= PANJANG[i]) {
+        if (i === 2) break
+        seg.push(ch)
+      } else seg[i] += ch
+    } else if (/[/.\-\s]/.test(ch) && seg[i] !== '' && i < 2) {
+      seg[i] = seg[i].padStart(2, '0')
+      seg.push('')
+    }
+  }
+  while (seg.length > 1 && seg[seg.length - 1] === '' && hapus && !/[/.\-\s]$/.test(t)) seg.pop()
+  let hasil = seg.join('/')
+  const i = seg.length - 1
+  if (!hapus && i < 2 && seg[i].length === PANJANG[i]) hasil += '/'
+  return hasil
+}
+
+/** Posisi kursor sesudah masker: sesudah digit ke-`n` (jumlah digit di kiri kursor sebelum masker). */
+export function posisiSesudahDigit(masked: string, n: number): number {
+  if (n <= 0) return 0
+  let hitung = 0
+  for (let i = 0; i < masked.length; i += 1) {
+    if (/\d/.test(masked[i])) hitung += 1
+    if (hitung === n) {
+      // Lompati garis miring otomatis tepat sesudah digit itu.
+      return masked[i + 1] === '/' ? i + 2 : i + 1
+    }
+  }
+  return masked.length
+}

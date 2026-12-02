@@ -4,9 +4,12 @@
  * (kolom ketik + tombol kalender + popup kalender); label/help/state dipasang pembungkusnya (UiTextField type="date").
  *
  * Nilai tetap string `YYYY-MM-DD` ('' = kosong), jadi skema/zod dan API tidak berubah. Tampilan `dd/mm/yyyy`.
- * Mengetik manual: `dd/mm/yyyy`, `dd-mm-yyyy`, `dd.mm.yyyy`, `ddmmyyyy`, atau `yyyy-mm-dd`; nilai terkirim begitu
- * lengkap dan sah, dikoreksi/ditolak saat blur (format salah atau di luar min/max → nilai dikosongkan + pesan lewat
- * event `invalid`). Zona waktu: semua komponen kalender lokal, tanpa toISOString().
+ * Mengetik manual (CR-212, masker `dd/mm/yyyy`, `maskTanggal`): digit langsung dirapikan — `23` → `23/`, garis miring
+ * otomatis, Backspace tidak memantulkan garis miring, pemisah `-`/`.` diterima, tempelan `23/12/2026` atau
+ * `2026-12-23` dikenali. Nilai terkirim begitu lengkap dan sah; tanggal lengkap yang tidak sah (31/02) atau di luar
+ * min/max langsung memancarkan pesan `invalid` (galat inline) dan nilai model dikosongkan, tidak pernah tanggal salah.
+ * Blur merapikan sisanya (isian belum lengkap → dikosongkan + pesan). Zona waktu: semua komponen kalender lokal, tanpa
+ * toISOString().
  *
  * Popup kalender (radix-vue Popover, aman di dalam dialog): grid bulan Senin–Minggu, navigasi bulan/tahun, hari
  * di luar min/max ditandai `aria-disabled`. Keyboard di grid: ←/→ ±1 hari, ↑/↓ ±1 pekan, Home/End awal/akhir pekan,
@@ -22,10 +25,12 @@ import {
   compareYmd,
   formatDisplay,
   formatLong,
+  maskTanggal,
   monthMatrix,
   MONTH_NAMES,
   parseIso,
   parseTyped,
+  posisiSesudahDigit,
   toIso,
   today,
   weekdayMon0,
@@ -106,12 +111,38 @@ function setValue(value: string): void {
   emit('update:modelValue', value)
 }
 
+const PESAN_FORMAT = 'Format tanggal tidak valid. Gunakan hh/bb/tttt.'
+const PESAN_RENTANG = 'Tanggal di luar rentang yang diizinkan.'
+
+/** CR-212: masker `dd/mm/yyyy` + kursor dipertahankan sesudah digit yang sama; tanggal lengkap langsung divalidasi. */
 function onInput(e: Event): void {
-  draft.value = (e.target as HTMLInputElement).value
-  emit('invalid', '')
-  if (draft.value.trim() === '') return setValue('')
-  const parsed = parseTyped(draft.value)
-  if (parsed && inRange(parsed)) setValue(toIso(parsed))
+  const el = e.target as HTMLInputElement
+  const raw = el.value
+  const hapus = (e as InputEvent).inputType?.startsWith('delete') ?? false
+  const kursor = el.selectionStart ?? raw.length
+  const diAkhir = kursor >= raw.length
+  const digitKiri = raw.slice(0, kursor).replace(/\D/g, '').length
+  const masked = maskTanggal(raw, hapus)
+  draft.value = masked
+  if (el.value !== masked) {
+    el.value = masked
+    const pos = diAkhir ? masked.length : posisiSesudahDigit(masked, digitKiri)
+    if (document.activeElement === el) el.setSelectionRange(pos, pos)
+  }
+
+  if (masked === '') {
+    emit('invalid', '')
+    return setValue('')
+  }
+  if (masked.length < 10) return emit('invalid', '')
+  const parsed = parseTyped(masked)
+  if (parsed && inRange(parsed)) {
+    emit('invalid', '')
+    if (toIso(parsed) !== lastEmitted) setValue(toIso(parsed))
+    return
+  }
+  if (lastEmitted !== '') setValue('')
+  emit('invalid', parsed ? PESAN_RENTANG : PESAN_FORMAT)
 }
 
 /** Rapikan teks: sah → `dd/mm/yyyy`; kosong → kosong; salah/di luar rentang → nilai dikosongkan + pesan. */
@@ -129,7 +160,7 @@ function commit(): void {
     return
   }
   if (lastEmitted !== '') setValue('')
-  emit('invalid', parsed ? 'Tanggal di luar rentang yang diizinkan.' : 'Format tanggal tidak valid. Gunakan hh/bb/tttt.')
+  emit('invalid', parsed ? PESAN_RENTANG : PESAN_FORMAT)
 }
 
 function onBlur(): void {

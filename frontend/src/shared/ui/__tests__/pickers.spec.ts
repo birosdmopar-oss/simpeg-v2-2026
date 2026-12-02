@@ -62,6 +62,106 @@ describe('bukan input native bawaan browser', () => {
   })
 })
 
+describe('UiDatePicker — masker ketik dd/mm/yyyy (CR-212)', () => {
+  /** Ketik satu per satu seperti keyboard: karakter disisipkan di kursor lalu event input (insertText). */
+  async function ketikHuruf(el: HTMLInputElement, teks: string): Promise<void> {
+    for (const ch of teks) {
+      const pos = el.selectionStart ?? el.value.length
+      el.setRangeText(ch, pos, el.selectionEnd ?? pos, 'end')
+      el.dispatchEvent(new InputEvent('input', { data: ch, inputType: 'insertText', bubbles: true }))
+      await flushPromises()
+    }
+  }
+
+  async function backspace(el: HTMLInputElement): Promise<void> {
+    const pos = el.selectionStart ?? el.value.length
+    el.setRangeText('', Math.max(0, pos - 1), pos, 'end')
+    el.dispatchEvent(new InputEvent('input', { inputType: 'deleteContentBackward', bubbles: true }))
+    await flushPromises()
+  }
+
+  async function tempel(el: HTMLInputElement, teks: string): Promise<void> {
+    el.value = teks
+    el.dispatchEvent(new InputEvent('input', { inputType: 'insertFromPaste', bubbles: true }))
+    await flushPromises()
+  }
+
+  const kolom = () => q<HTMLInputElement>('input[name="uji"]') as HTMLInputElement
+
+  it('mengetik 23 → "23/", lalu bulan → "23/12/", lalu tahun → nilai model YYYY-MM-DD', async () => {
+    mountField('date')
+    kolom().focus()
+    await ketikHuruf(kolom(), '23')
+    expect(kolom().value).toBe('23/')
+    expect(nilai()).toBe('')
+    await ketikHuruf(kolom(), '12')
+    expect(kolom().value).toBe('23/12/')
+    await ketikHuruf(kolom(), '2026')
+    expect(kolom().value).toBe('23/12/2026')
+    expect(nilai()).toBe('2026-12-23')
+    await ketikHuruf(kolom(), '9')
+    expect(kolom().value).toBe('23/12/2026') // digit ke-9 dibuang
+  })
+
+  it('Backspace wajar: tidak memantulkan garis miring otomatis', async () => {
+    mountField('date')
+    kolom().focus()
+    await ketikHuruf(kolom(), '231')
+    expect(kolom().value).toBe('23/1')
+    await backspace(kolom())
+    expect(kolom().value).toBe('23/')
+    await backspace(kolom())
+    expect(kolom().value).toBe('23')
+    await backspace(kolom())
+    expect(kolom().value).toBe('2')
+  })
+
+  it('pemisah diketik menutup segmen dengan nol depan: 2/3/2026 → 02/03/2026', async () => {
+    mountField('date')
+    kolom().focus()
+    await ketikHuruf(kolom(), '2/3/2026')
+    expect(kolom().value).toBe('02/03/2026')
+    expect(nilai()).toBe('2026-03-02')
+  })
+
+  it.each([
+    ['23/12/2026', '23/12/2026'],
+    ['2026-12-23', '23/12/2026'],
+    ['23-12-2026', '23/12/2026'],
+    ['23122026', '23/12/2026'],
+  ])('tempel %s dikenali → tampil %s, nilai 2026-12-23', async (teks, tampil) => {
+    mountField('date')
+    await tempel(kolom(), teks)
+    expect(kolom().value).toBe(tampil)
+    expect(nilai()).toBe('2026-12-23')
+  })
+
+  it('tanggal tidak sah (31/02) → galat inline langsung, nilai model tidak menyimpan tanggal salah', async () => {
+    mountField('date', '2026-02-10')
+    kolom().focus()
+    kolom().value = ''
+    await ketikHuruf(kolom(), '31022026')
+    expect(kolom().value).toBe('31/02/2026')
+    expect(nilai()).toBe('')
+    expect(q('[role="alert"]')?.textContent).toContain('Format tanggal tidak valid')
+    expect(kolom().getAttribute('aria-invalid')).toBe('true')
+    await backspace(kolom())
+    await ketikHuruf(kolom(), '5')
+    expect(nilai()).toBe('')
+    kolom().setSelectionRange(0, 10)
+    await tempel(kolom(), '28/02/2026')
+    expect(nilai()).toBe('2026-02-28')
+    expect(q('[role="alert"]')).toBeNull()
+  })
+
+  it('popup kalender tetap tersedia di samping masker', async () => {
+    mountField('date')
+    q<HTMLButtonElement>('[data-testid="ui-date-toggle"]')?.click()
+    await flushPromises()
+    expect(q('[data-testid="ui-date-panel"]')?.getAttribute('role')).toBe('dialog')
+  })
+})
+
 describe('UiDatePicker', () => {
   it('menampilkan dd/mm/yyyy dari nilai YYYY-MM-DD; mengetik tanggal lengkap mengirim YYYY-MM-DD (semua format ketikan)', async () => {
     mountField('date', '2026-08-17')
@@ -219,7 +319,9 @@ describe('UiDatePicker', () => {
 
     const input = q<HTMLInputElement>('input[name="uji"]') as HTMLInputElement
     await ketik(input, '01/10/2026')
-    expect(nilai()).toBe('2026-10-12') // di luar rentang: tidak dikirim
+    // CR-212: di luar rentang → nilai lama tidak dipertahankan, galat inline langsung tampil (tanpa menunggu blur).
+    expect(nilai()).toBe('')
+    expect(q('[role="alert"]')?.textContent).toContain('di luar rentang')
     input.dispatchEvent(new Event('blur'))
     await flushPromises()
     expect(nilai()).toBe('')
