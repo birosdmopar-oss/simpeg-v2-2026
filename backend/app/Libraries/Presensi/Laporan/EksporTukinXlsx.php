@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Libraries\Presensi\Laporan;
 
+use App\Libraries\Xlsx\PenataLembar;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
@@ -116,6 +117,9 @@ final class EksporTukinXlsx
 
         $sheet->getPageSetup()->setOrientation(PageSetup::ORIENTATION_LANDSCAPE)->setPaperSize(PageSetup::PAPERSIZE_A4)->setFitToWidth(1)->setFitToHeight(0)->setHorizontalCentered(true);
         $sheet->getPageSetup()->setPrintArea('A1:Q' . ($r + 10));
+        // CR-213: templat legacy yang dikunci uji paritas (header baris 7–8, data mulai 9, kolom F..O) — tata letak, lebar,
+        // dan sel TIDAK diubah; hanya freeze NO/NAMA/NIP + header, judul cetak berulang baris 7–8, sel aktif A1.
+        PenataLembar::terapkan($sheet, 7, 8, 15, 3, false, false);
 
         $aliran = fopen('php://memory', 'w+b');
 

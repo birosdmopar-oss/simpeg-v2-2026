@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Libraries\Presensi\Laporan;
 
 use App\Libraries\Presensi\Rekap\KlasifikasiKehadiran;
+use App\Libraries\Xlsx\PenataLembar;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -61,6 +62,7 @@ final class EksporRekapXlsx
         }
 
         $sheet->getStyle([1, $r, count($header), $r])->getFont()->setBold(true);
+        $barisHeader = $r;
 
         foreach ($baris as $isi) {
             $r++;
@@ -71,6 +73,9 @@ final class EksporRekapXlsx
                     : self::teks($sheet, $i + 1, $r, (string) $nilai);
             }
         }
+
+        // CR-213: tampilan siap baca (gaya header/data, lebar, freeze, autofilter, cetak); isi sel tidak berubah.
+        PenataLembar::terapkan($sheet, $barisHeader, $barisHeader, max(1, count($header)), PenataLembar::kolomKunci($header));
 
         return self::tulis($buku);
     }
@@ -138,6 +143,21 @@ final class EksporRekapXlsx
         }
 
         $sheet->getPageSetup()->setOrientation(PageSetup::ORIENTATION_LANDSCAPE)->setPaperSize(PageSetup::PAPERSIZE_A4)->setFitToWidth(1)->setFitToHeight(0);
+
+        // CR-213: templat grid legacy (header dua baris bergabung) — tata letak tetap; hanya lebar kolom (identitas mengikuti
+        // isi, tanggal sempit), freeze NO/NAMA/NIP + header, judul cetak berulang, sel aktif A1. Tanpa autofilter.
+        $sampel = array_map(static fn (array $b): array => [(string) $b['no'], $b['nama'], $b['nip'], $b['unit'], $b['satker']], array_slice($baris, 0, PenataLembar::SAMPEL));
+
+        foreach (PenataLembar::lebarKolom(['NO', 'NAMA', 'NIP', 'UNIT ES.I', 'UNIT ES.II'], $sampel) as $j => $w) {
+            $sheet->getColumnDimension(PenataLembar::huruf($j))->setWidth($w);
+        }
+
+        for ($i = 0; $i < $jumlah; $i++) {
+            $sheet->getColumnDimension(PenataLembar::huruf(5 + $i))->setWidth(5);
+        }
+
+        $sheet->getColumnDimension(PenataLembar::huruf($akhir - 1))->setWidth(20);
+        PenataLembar::terapkan($sheet, 7, 8, $akhir, 3, false, false);
 
         return self::tulis($buku);
     }

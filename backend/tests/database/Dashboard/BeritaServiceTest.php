@@ -10,6 +10,7 @@ use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Libraries\Auth\AuthContext;
 use App\Libraries\Dashboard\Konten\Berita\BeritaService;
+use App\Libraries\Dashboard\Konten\Berita\SanitasiBerita;
 use App\Libraries\Dashboard\Konten\JenisMaster;
 use App\Libraries\Dashboard\Konten\MasterKontenService;
 use DateTimeImmutable;
@@ -100,6 +101,73 @@ final class BeritaServiceTest extends DatabaseTestCase
         }
 
         $this->assertSame(0, $this->db->table('news')->countAllResults());
+    }
+
+    /**
+     * CR-213 (pemeriksaan sanitasi Berita): payload XSS umum dibuang saat simpan, dan yang tampil (detail/daftar/ringkasan)
+     * hanya hasil bersih; judul disimpan sebagai teks polos apa adanya (di-escape saat tampil, tidak pernah dirender HTML).
+     */
+    public function testXssUmumDibuangSaatSimpanDanTampil(): void
+    {
+        $payload = '<p>Aman</p><img src=x onerror=alert(1)><svg onload=alert(1)><iframe src="https://x.test"></iframe>'
+            . '<a href="JaVaScRiPt:alert(1)">a</a><a href="java&#115;cript:alert(1)">b</a><a href="data:text/html;base64,PHNjcmlwdD4=">c</a>'
+            . '<a href=" javascript:alert(1)">d</a><p style="background:url(javascript:alert(1))">e</p><details open ontoggle=alert(1)>f</details>'
+            . '<object data="x.swf"></object><form action="x"><input></form><a href="https://ok.test" onmouseover="x()">ok</a>';
+        $svc = $this->service();
+        $id  = $svc->buat($this->admin, $this->input(['judul' => '<script>alert(1)</script> Judul', 'isi' => $payload]))['id'];
+
+        $simpan = (string) $this->db->table('news')->where('id_news', $id)->get()->getRow('news');
+        $this->assertDoesNotMatchRegularExpression('/<script|onerror|onload|ontoggle|onmouseover|<iframe|<svg|<img|<object|<form|<input|javascript|data:|style=|<details/i', $simpan);
+        $this->assertStringContainsString('<a href="https://ok.test">ok</a>', $simpan);
+
+        $detail = $svc->detail($this->admin, $id);
+        $this->assertSame($simpan, $detail['isi']);
+        $this->assertSame('<script>alert(1)</script> Judul', $detail['judul'], 'judul teks polos (FE menginterpolasi, tanpa v-html)');
+        $this->assertDoesNotMatchRegularExpression('/<|>/', SanitasiBerita::ringkasan($simpan), 'ringkasan teks polos');
+    }
+
+    /** CR-213: tanggal terbit hanya `Y-m-d` / `Y-m-d H:i` yang sah, tahun 1900..9999; selain itu 422 (bukan 500/tanggal sampah). */
+    public function testTanggalTerbitTidakSahDitolak422(): void
+    {
+        foreach (['2026-02-30', '2026-13-01', '31-12-2026', '02/12/2026', '2026-12-02T10:00', '2026-12-02 25:00', '0001-01-01', '0999-12-31', '1899-12-31', '10000-01-01', '', ' ', 'abc', '2026-1-5'] as $tgl) {
+            try {
+                $this->service()->buat($this->admin, $this->input(['publish_at' => $tgl]));
+                $this->fail("Harus 422: '{$tgl}'");
+            } catch (ValidationException $e) {
+                $this->assertArrayHasKey('publish_at', $e->getErrors() ?? [], $tgl);
+            }
+        }
+
+        $this->assertSame(0, $this->db->table('news')->countAllResults());
+        $this->assertGreaterThan(0, $this->service()->buat($this->admin, $this->input(['publish_at' => '2026-12-02 08:30']))['id']);
+    }
+
+    /** CR-213: judul berbyte UTF-8 tidak sah / berkarakter kontrol ditolak 422 (bukan galat DB / teks rusak tersimpan). */
+    public function testJudulTidakSahDitolak(): void
+    {
+        foreach (["Judul \xC3\x28 rusak", "Judul\x00nol", "Judul\x1Bescape", "Judul\nbaru"] as $judul) {
+            try {
+                $this->service()->buat($this->admin, $this->input(['judul' => $judul]));
+                $this->fail('Harus 422: ' . bin2hex($judul));
+            } catch (ValidationException $e) {
+                $this->assertArrayHasKey('judul', $e->getErrors() ?? []);
+            }
+        }
+
+        $this->assertSame(0, $this->db->table('news')->countAllResults());
+    }
+
+    /** Review CR-213 L-3: tab di tengah judul (berita lama) diubah menjadi spasi, tidak ditolak — berita lama tetap bisa diedit. */
+    public function testJudulBerTabDiubahMenjadiSpasi(): void
+    {
+        $svc = $this->service();
+        $id  = $svc->buat($this->admin, $this->input(['judul' => "Judul\tlama\tber-tab"]))['id'];
+        $this->assertSame('Judul lama ber-tab', $svc->detail($this->admin, $id)['judul']);
+
+        // Baris lama yang tersimpan ber-tab (impor legacy) tetap bisa diubah dengan judul yang sama.
+        $this->db->table('news')->where('id_news', $id)->update(['title' => "Judul\tlama"]);
+        $svc->ubah($this->admin, $id, $this->input(['judul' => "Judul\tlama"]));
+        $this->assertSame('Judul lama', $svc->detail($this->admin, $id)['judul']);
     }
 
     public function testBeritaAdminShowNotifNolTanpaNotifDate(): void

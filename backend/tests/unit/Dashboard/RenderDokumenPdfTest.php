@@ -184,8 +184,8 @@ final class RenderDokumenPdfTest extends CIUnitTestCase
         $this->assertStringContainsString('<c r="A2" t="inlineStr"><is><t xml:space="preserve">Periode I</t>', $xml);
         $this->assertMatchesRegularExpression('#<row r="3" ht="45" customHeight="1"><c r="A3" t="inlineStr" s="2"><is><t xml:space="preserve">Baris satu\nBaris dua\nBaris tiga</t>#', $xml);
         $this->assertStringContainsString('<row r="4"></row>', $xml, 'baris kosong pemisah');
-        $this->assertMatchesRegularExpression('#<row r="5"><c r="A5" t="inlineStr" s="1"><is><t xml:space="preserve">NO</t>.*?NIP</t>#s', $xml, 'header di baris 5, tebal');
-        $this->assertStringContainsString('<c r="B6" t="inlineStr"><is><t xml:space="preserve">Budi</t>', $xml);
+        $this->assertMatchesRegularExpression('#<row r="5"><c r="A5" t="inlineStr" s="3"><is><t xml:space="preserve">NO</t>.*?NIP</t>#s', $xml, 'header di baris 5, gaya header (CR-213)');
+        $this->assertStringContainsString('<c r="B6" t="inlineStr" s="4"><is><t xml:space="preserve">Budi</t>', $xml);
         // Judul, subjudul, dan teks digabung selebar header (A:C); baris kosong tidak.
         $this->assertStringContainsString('<mergeCells count="3"><mergeCell ref="A1:C1"/><mergeCell ref="A2:C2"/><mergeCell ref="A3:C3"/></mergeCells>', $xml);
     }
@@ -193,7 +193,7 @@ final class RenderDokumenPdfTest extends CIUnitTestCase
     public function testXlsxTanpaBarisAtasTidakBerubahDanTeksTetapAntiRumus(): void
     {
         $biasa = $this->sheet(EksporTabel::xlsx(['NAMA'], [['Budi']]));
-        $this->assertStringContainsString('<row r="1"><c r="A1" t="inlineStr" s="1">', $biasa, 'header tetap baris 1');
+        $this->assertStringContainsString('<row r="1"><c r="A1" t="inlineStr" s="3">', $biasa, 'header tetap baris 1 (gaya header CR-213)');
         $this->assertStringNotContainsString('mergeCells', $biasa);
 
         // Teks yang berawalan rumus tetap sel teks murni (inlineStr), tidak pernah <f>.
