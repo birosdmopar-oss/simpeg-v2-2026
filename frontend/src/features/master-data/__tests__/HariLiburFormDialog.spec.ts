@@ -122,7 +122,7 @@ describe('HariLiburFormDialog', () => {
     // Setelah tanggal selesai diubah pengguna, perubahan tanggal mulai tidak lagi menimpanya.
     await setValue('input[name="tgl_akhir"]', '2026-08-17')
     await setValue('input[name="tgl_mulai"]', '2026-08-16')
-    expect(field<HTMLInputElement>('input[name="tgl_akhir"]').value).toBe('2026-08-17')
+    expect(field<HTMLInputElement>('input[name="tgl_akhir"]').value).toBe('17/08/2026') // CR-212: masker dd/mm/yyyy
     expect(document.body.textContent).toContain('2 hari')
     expect(document.body.textContent).not.toContain('Tanggal selesai harus tanggal yang valid')
     wrapper.unmount()

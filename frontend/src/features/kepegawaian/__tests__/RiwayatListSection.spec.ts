@@ -335,7 +335,7 @@ describe('RiwayatListSection — tambah/ubah/hapus', () => {
     // Isian yang diketik dan berkas terpilih tidak dikosongkan oleh render ulang sesudah galat.
     expect(field('id_jenjang_pendidikan')?.value).toBe('7')
     expect(field('no_ijazah')?.value).toBe('IJZ-BARU')
-    expect(field('tgl_lulus')?.value).toBe('2012-08-30')
+    expect(field('tgl_lulus')?.value).toBe('30/08/2012') // CR-212: masker dd/mm/yyyy
     expect(q('[data-testid="riwayat-berkas-14"]')?.textContent).toContain('ijazah.pdf')
 
     svc.create.mockResolvedValueOnce({})

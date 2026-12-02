@@ -138,7 +138,7 @@ function onInput(e: Event): void {
   const parsed = parseTyped(masked)
   if (parsed && inRange(parsed)) {
     emit('invalid', '')
-    if (toIso(parsed) !== lastEmitted) setValue(toIso(parsed))
+    setValue(toIso(parsed)) // selalu dipancarkan (seperti sebelum CR-212): pemakai memakai event ini sebagai tanda "disentuh".
     return
   }
   if (lastEmitted !== '') setValue('')
