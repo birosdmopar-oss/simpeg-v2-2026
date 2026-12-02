@@ -5,6 +5,8 @@
  *
  * Reusable. Selalu satu baris (CR-054, QA R2-I1): teks panjang tidak terbungkus di dalam pil; bila wadahnya lebih sempit,
  * badge dibatasi lebar wadah (`max-w-full`) dan teksnya dipotong elipsis, jadi pemakai memberi `title` berisi teks penuh.
+ * CR-204: `wrap` = teks panjang boleh turun baris di dalam badge (tanpa elipsis), untuk badge berisi teks lengkap yang
+ * wajib terbaca utuh di wadah sempit (mis. "Sudah Dibuka (tanggal jam)" di dialog rincian slip).
  */
 withDefaults(
   defineProps<{
@@ -12,8 +14,10 @@ withDefaults(
     size?: 'sm' | 'md'
     /** Titik kecil di depan teks (dipakai daftar Kategori Berita §4.2.3). */
     dot?: boolean
+    /** CR-204: izinkan teks membungkus ke baris berikutnya (sudut membulat, bukan pil). */
+    wrap?: boolean
   }>(),
-  { tone: 'neutral', size: 'sm', dot: false },
+  { tone: 'neutral', size: 'sm', dot: false, wrap: false },
 )
 
 const TONES = {
@@ -39,10 +43,14 @@ const DOTS = {
 
 <template>
   <span
-    class="inline-flex max-w-full items-center gap-1.5 whitespace-nowrap rounded-full font-medium"
-    :class="[TONES[tone], size === 'sm' ? 'px-2 py-0.5 text-caption' : 'px-2.5 py-1 text-body2']"
+    class="inline-flex max-w-full items-center gap-1.5 font-medium"
+    :class="[
+      TONES[tone],
+      size === 'sm' ? 'px-2 py-0.5 text-caption' : 'px-2.5 py-1 text-body2',
+      wrap ? 'whitespace-normal rounded-xl' : 'whitespace-nowrap rounded-full',
+    ]"
   >
-    <span v-if="dot" class="h-1.5 w-1.5 rounded-full" :class="DOTS[tone]" aria-hidden="true" />
-    <span class="min-w-0 truncate"><slot /></span>
+    <span v-if="dot" class="h-1.5 w-1.5 shrink-0 rounded-full" :class="DOTS[tone]" aria-hidden="true" />
+    <span class="min-w-0" :class="wrap ? 'break-words' : 'truncate'"><slot /></span>
   </span>
 </template>

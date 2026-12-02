@@ -262,22 +262,62 @@ describe('DaftarPegawaiPage — popup Filter Kolom', () => {
   const checkbox = (label: string) =>
     [...(picker()?.querySelectorAll('label') ?? [])].find((l) => l.textContent?.trim() === label)?.querySelector('input') ?? undefined
 
-  it('memilih Agama lalu Terapkan Kolom menambah kolom; Nama/NIP terkunci', async () => {
+  const centang = async (label: string, nilai: boolean) => {
+    const input = checkbox(label)
+    if (!input) throw new Error(`checkbox ${label} tidak ada`)
+    input.focus()
+    input.checked = nilai
+    input.dispatchEvent(new Event('change'))
+    await flushPromises()
+    return input
+  }
+
+  it('CR-204: centang Agama langsung menambah kolom tanpa tombol; popover tetap terbuka dan fokus tetap di checkbox', async () => {
     const { wrapper } = await mountList()
     await wrapper.get('[data-testid="column-picker-trigger"]').trigger('click')
     await flushPromises()
     expect(checkbox('Nama/NIP')).toBeUndefined()
     expect(checkbox('Jenis Pegawai')?.checked).toBe(true)
+    expect(document.body.querySelector('[data-testid="column-picker-apply"]')).toBeNull()
+    expect(picker()?.textContent).not.toContain('Terapkan Kolom')
 
-    const input = checkbox('Agama')
-    if (!input) throw new Error('checkbox Agama tidak ada')
-    input.checked = true
-    input.dispatchEvent(new Event('change'))
-    await flushPromises()
-    document.body.querySelector<HTMLElement>('[data-testid="column-picker-apply"]')?.click()
-    await flushPromises()
+    const input = await centang('Agama', true)
     expect(headers(wrapper)).toContain('Agama')
     expect(wrapper.get(`[data-testid="pegawai-row-${ITEMS[0].nip}"]`).text()).toContain('Islam')
+    expect(picker()).not.toBeNull()
+    expect(document.activeElement).toBe(input)
+
+    // Lepas lagi → kolom langsung hilang; popover tetap terbuka untuk centang berikutnya.
+    await centang('Agama', false)
+    expect(headers(wrapper)).not.toContain('Agama')
+    await centang('Jenis Pegawai', false)
+    expect(headers(wrapper)).not.toContain('Jenis Pegawai')
+    expect(picker()).not.toBeNull()
+  })
+
+  it('CR-204: Pilih/batalkan semua langsung berlaku; kolom terkunci Nama/NIP selalu ada', async () => {
+    const { wrapper } = await mountList()
+    await wrapper.get('[data-testid="column-picker-trigger"]').trigger('click')
+    await flushPromises()
+    const semua = checkbox('Pilih/batalkan semua kolom')
+    if (!semua) throw new Error('checkbox semua tidak ada')
+
+    semua.checked = true
+    semua.dispatchEvent(new Event('change'))
+    await flushPromises()
+    const penuh = headers(wrapper)
+    expect(penuh).toEqual(expect.arrayContaining(['Agama', 'Jenis Pegawai']))
+    expect(penuh[0]).toContain('Nama')
+    expect(picker()).not.toBeNull()
+
+    semua.checked = false
+    semua.dispatchEvent(new Event('change'))
+    await flushPromises()
+    const kosong = headers(wrapper)
+    expect(kosong.some((h) => h.includes('Nama'))).toBe(true)
+    expect(kosong).not.toContain('Agama')
+    expect(kosong).not.toContain('Jenis Pegawai')
+    expect(picker()).not.toBeNull()
   })
 })
 

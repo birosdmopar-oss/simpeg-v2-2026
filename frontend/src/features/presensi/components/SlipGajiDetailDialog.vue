@@ -40,21 +40,24 @@ const emit = defineEmits<{ 'update:open': [value: boolean]; cetak: [] }>()
         <UiNotice v-else-if="error" tone="danger" data-testid="slip-detail-error">{{ error }}</UiNotice>
 
         <template v-else-if="slip">
-          <dl class="grid gap-x-6 gap-y-1 rounded-xl bg-slate-50 p-4 text-body2 sm:grid-cols-2" data-testid="slip-detail-identitas">
-            <div class="flex gap-2"><dt class="w-28 shrink-0 text-slate-500">Nama</dt><dd class="font-semibold text-slate-900">{{ slip.pegawai.nama ?? '-' }}</dd></div>
-            <div class="flex gap-2"><dt class="w-28 shrink-0 text-slate-500">Periode</dt><dd class="font-semibold text-slate-900">{{ slip.label || labelPeriode(slip.periode) }}</dd></div>
-            <div class="flex gap-2"><dt class="w-28 shrink-0 text-slate-500">NIP</dt><dd class="font-semibold tabular-nums text-slate-900">{{ slip.nip }}</dd></div>
-            <div class="flex gap-2"><dt class="w-28 shrink-0 text-slate-500">Satker/Unit</dt><dd class="text-slate-800">{{ slip.pegawai.satker !== '-' ? slip.pegawai.satker : slip.pegawai.unit }}</dd></div>
-            <div class="flex gap-2"><dt class="w-28 shrink-0 text-slate-500">Pangkat/Gol</dt><dd class="text-slate-800">{{ slip.pegawai.pangkat }}</dd></div>
-            <div class="flex gap-2">
-              <dt class="w-28 shrink-0 text-slate-500">Status Slip</dt>
-              <dd data-testid="slip-detail-status">
-                <UiBadge v-if="slip.dibuka" tone="success" size="sm">Sudah Dibuka ({{ slip.viewed_at_wib ?? '-' }})</UiBadge>
+          <!-- CR-204 (permintaan Horii 02-12): lajur grid minmax(0,1fr) + baris/dd min-w-0 sehingga isi panjang (badge status,
+               Satker/Unit, Jabatan) membungkus di dalam kotak, tidak menimpa lajur sebelah. Di < sm label di atas nilai
+               sehingga nilai (mis. NIP 18 digit) mendapat lebar penuh kotak dan tidak terpotong di tengah angka. -->
+          <dl class="grid gap-x-6 gap-y-2 rounded-xl bg-slate-50 p-4 text-body2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:gap-y-1" data-testid="slip-detail-identitas">
+            <div class="flex min-w-0 flex-col sm:flex-row sm:gap-2"><dt class="shrink-0 text-slate-500 sm:w-28">Nama</dt><dd class="min-w-0 break-words font-semibold text-slate-900">{{ slip.pegawai.nama ?? '-' }}</dd></div>
+            <div class="flex min-w-0 flex-col sm:flex-row sm:gap-2"><dt class="shrink-0 text-slate-500 sm:w-28">Periode</dt><dd class="min-w-0 break-words font-semibold text-slate-900">{{ slip.label || labelPeriode(slip.periode) }}</dd></div>
+            <div class="flex min-w-0 flex-col sm:flex-row sm:gap-2"><dt class="shrink-0 text-slate-500 sm:w-28">NIP</dt><dd class="min-w-0 font-semibold tabular-nums text-slate-900">{{ slip.nip }}</dd></div>
+            <div class="flex min-w-0 flex-col sm:flex-row sm:gap-2"><dt class="shrink-0 text-slate-500 sm:w-28">Satker/Unit</dt><dd class="min-w-0 break-words text-slate-800">{{ slip.pegawai.satker !== '-' ? slip.pegawai.satker : slip.pegawai.unit }}</dd></div>
+            <div class="flex min-w-0 flex-col sm:flex-row sm:gap-2"><dt class="shrink-0 text-slate-500 sm:w-28">Pangkat/Gol</dt><dd class="min-w-0 break-words text-slate-800">{{ slip.pegawai.pangkat }}</dd></div>
+            <div class="flex min-w-0 flex-col sm:flex-row sm:gap-2">
+              <dt class="shrink-0 text-slate-500 sm:w-28">Status Slip</dt>
+              <dd class="flex min-w-0 flex-wrap items-start" data-testid="slip-detail-status">
+                <UiBadge v-if="slip.dibuka" tone="success" size="sm" wrap>Sudah Dibuka ({{ slip.viewed_at_wib ?? '-' }})</UiBadge>
                 <UiBadge v-else tone="warning" size="sm">Belum Dibuka</UiBadge>
               </dd>
             </div>
-            <div class="flex gap-2"><dt class="w-28 shrink-0 text-slate-500">Jabatan</dt><dd class="text-slate-800">{{ slip.pegawai.jabatan }}</dd></div>
-            <div class="flex gap-2"><dt class="w-28 shrink-0 text-slate-500">IP Akses</dt><dd class="tabular-nums text-slate-800">{{ slip.viewed_ip ?? '-' }}</dd></div>
+            <div class="flex min-w-0 flex-col sm:flex-row sm:gap-2"><dt class="shrink-0 text-slate-500 sm:w-28">Jabatan</dt><dd class="min-w-0 break-words text-slate-800">{{ slip.pegawai.jabatan }}</dd></div>
+            <div class="flex min-w-0 flex-col sm:flex-row sm:gap-2"><dt class="shrink-0 text-slate-500 sm:w-28">IP Akses</dt><dd class="min-w-0 break-words tabular-nums text-slate-800">{{ slip.viewed_ip ?? '-' }}</dd></div>
           </dl>
 
           <div class="mt-4 grid gap-6 md:grid-cols-2">
