@@ -280,6 +280,7 @@ function onCheck(value: boolean): void {
         class="shrink-0 tabular-nums"
         :class="jumlahKarakter >= (maxChars as number) ? 'font-medium text-v5-text' : ''"
         data-ui="hitung-karakter"
+        aria-live="polite"
         >{{ teksHitung(jumlahKarakter, maxChars as number) }}</span
       >
     </p>

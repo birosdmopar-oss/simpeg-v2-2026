@@ -7,7 +7,8 @@
  * Mengetik manual (CR-212, masker `dd/mm/yyyy`, `maskTanggal`): digit langsung dirapikan — `23` → `23/`, garis miring
  * otomatis, Backspace tidak memantulkan garis miring, pemisah `-`/`.` diterima, tempelan `23/12/2026` atau
  * `2026-12-23` dikenali. Nilai terkirim begitu lengkap dan sah; tanggal lengkap yang tidak sah (31/02) atau di luar
- * min/max langsung memancarkan pesan `invalid` (galat inline) dan nilai model dikosongkan, tidak pernah tanggal salah.
+ * min/max langsung memancarkan pesan `invalid` (galat inline, didahulukan UiTextField atas galat form). R1 (putusan
+ * Horii 02-12): teks ketikan TETAP tampil di kotak; nilai model kosong (tidak pernah tanggal salah), jadi form tidak tersimpan.
  * Blur merapikan sisanya (isian belum lengkap → dikosongkan + pesan). Zona waktu: semua komponen kalender lokal, tanpa
  * toISOString().
  *
@@ -23,6 +24,7 @@ import {
   addDays,
   addMonths,
   compareYmd,
+  editTanggal,
   formatDisplay,
   formatLong,
   maskTanggal,
@@ -31,6 +33,7 @@ import {
   parseIso,
   parseTyped,
   posisiSesudahDigit,
+  tanggalLengkap,
   toIso,
   today,
   weekdayMon0,
@@ -102,8 +105,12 @@ const maxYmd = computed(() => parseIso(props.max ?? ''))
 const selected = computed(() => parseIso(props.modelValue ?? ''))
 const now = today()
 
+/** CR-212 R1: tanpa min/max, tahun wajar 1900–2099 (menolak tahun seperti 0202 / 1220 hasil salah ketik). */
+const TAHUN_MIN: YMD = { y: 1900, m: 1, d: 1 }
+const TAHUN_MAX: YMD = { y: 2099, m: 12, d: 31 }
+
 function inRange(p: YMD): boolean {
-  return (!minYmd.value || compareYmd(p, minYmd.value) >= 0) && (!maxYmd.value || compareYmd(p, maxYmd.value) <= 0)
+  return compareYmd(p, minYmd.value ?? TAHUN_MIN) >= 0 && compareYmd(p, maxYmd.value ?? TAHUN_MAX) <= 0
 }
 
 function setValue(value: string): void {
@@ -114,28 +121,23 @@ function setValue(value: string): void {
 const PESAN_FORMAT = 'Format tanggal tidak valid. Gunakan hh/bb/tttt.'
 const PESAN_RENTANG = 'Tanggal di luar rentang yang diizinkan.'
 
-/** CR-212: masker `dd/mm/yyyy` + kursor dipertahankan sesudah digit yang sama; tanggal lengkap langsung divalidasi. */
-function onInput(e: Event): void {
-  const el = e.target as HTMLInputElement
-  const raw = el.value
-  const hapus = (e as InputEvent).inputType?.startsWith('delete') ?? false
-  const kursor = el.selectionStart ?? raw.length
-  const diAkhir = kursor >= raw.length
-  const digitKiri = raw.slice(0, kursor).replace(/\D/g, '').length
-  const masked = maskTanggal(raw, hapus)
-  draft.value = masked
-  if (el.value !== masked) {
-    el.value = masked
-    const pos = diAkhir ? masked.length : posisiSesudahDigit(masked, digitKiri)
-    if (document.activeElement === el) el.setSelectionRange(pos, pos)
-  }
-
-  if (masked === '') {
+/**
+ * CR-212 R1: setelah teks berubah — hanya teks LENGKAP (`dd/mm/yyyy`) yang memperbarui model:
+ * - lengkap & sah (dalam min/max, tahun wajar) → nilai ISO dipancarkan, galat hilang;
+ * - lengkap tetapi tidak sah (31/02, di luar rentang) → teks TETAP tampil, galat inline langsung, model dikosongkan
+ *   (tidak pernah tanggal salah; form dengan tanggal wajib tidak bisa disimpan) — putusan Horii 02-12;
+ * - belum lengkap → model TIDAK diubah (tidak ada emit di tengah ketikan, jadi filter tidak memuat ulang), galat hilang;
+ *   dirapikan saat blur;
+ * - dikosongkan → model ''.
+ */
+function validasiKetikan(teks: string): void {
+  if (teks === '') {
     emit('invalid', '')
-    return setValue('')
+    if (lastEmitted !== '') setValue('')
+    return
   }
-  if (masked.length < 10) return emit('invalid', '')
-  const parsed = parseTyped(masked)
+  if (!tanggalLengkap(teks)) return emit('invalid', '')
+  const parsed = parseTyped(teks)
   if (parsed && inRange(parsed)) {
     emit('invalid', '')
     setValue(toIso(parsed)) // selalu dipancarkan (seperti sebelum CR-212): pemakai memakai event ini sebagai tanda "disentuh".
@@ -145,6 +147,59 @@ function onInput(e: Event): void {
   emit('invalid', parsed ? PESAN_RENTANG : PESAN_FORMAT)
 }
 
+function terapkan(el: HTMLInputElement, teks: string, kursor: number): void {
+  draft.value = teks
+  el.value = teks
+  if (document.activeElement === el) el.setSelectionRange(kursor, kursor)
+  validasiKetikan(teks)
+}
+
+/**
+ * CR-212 R1 (review T1/S1): ketik, tempel, Backspace, dan Delete ditangani per segmen (`editTanggal`) sebelum browser
+ * mengubah teks — digit tidak meluber ke segmen berikut, kursor tepat, `/` dilompati saat menghapus.
+ */
+function onBeforeInput(e: Event): void {
+  const ev = e as InputEvent
+  const el = ev.target as HTMLInputElement
+  const t = ev.inputType ?? ''
+  let aksi: Parameters<typeof editTanggal>[3] | null = null
+  if (t === 'insertText' || t === 'insertFromPaste' || t === 'insertReplacementText') {
+    const data = ev.data ?? ev.dataTransfer?.getData('text/plain') ?? ''
+    if (data !== '') aksi = { jenis: 'sisip', data }
+  } else if (t === 'deleteContentBackward') aksi = { jenis: 'hapus-mundur' }
+  else if (t === 'deleteContentForward') aksi = { jenis: 'hapus-maju' }
+  if (!aksi) return // jenis lain (IME, seret-lepas, hapus kata) → ditangani onInput sebagai pengaman
+  ev.preventDefault()
+  const mulai = el.selectionStart ?? el.value.length
+  const akhir = el.selectionEnd ?? mulai
+  const hasil = editTanggal(el.value, mulai, akhir, aksi)
+  if (hasil) terapkan(el, hasil.teks, hasil.kursor)
+}
+
+/** Tempel (`paste`) — Chrome tidak selalu memberi data di `beforeinput`; ditangani di sini lewat clipboard. */
+function onPaste(e: ClipboardEvent): void {
+  const data = e.clipboardData?.getData('text/plain') ?? ''
+  if (data === '') return
+  e.preventDefault()
+  const el = e.target as HTMLInputElement
+  const mulai = el.selectionStart ?? el.value.length
+  const akhir = el.selectionEnd ?? mulai
+  const hasil = editTanggal(el.value, mulai, akhir, { jenis: 'sisip', data })
+  if (hasil) terapkan(el, hasil.teks, hasil.kursor)
+}
+
+/** Pengaman untuk perubahan yang tidak lewat `beforeinput` (IME, isi otomatis, seret-lepas): masker teks utuh. */
+function onInput(e: Event): void {
+  const el = e.target as HTMLInputElement
+  const raw = el.value
+  const hapus = (e as InputEvent).inputType?.startsWith('delete') ?? false
+  const kursor = el.selectionStart ?? raw.length
+  const diAkhir = kursor >= raw.length
+  const digitKiri = raw.slice(0, kursor).replace(/\D/g, '').length
+  const masked = maskTanggal(raw, hapus)
+  terapkan(el, masked, diAkhir ? masked.length : posisiSesudahDigit(masked, digitKiri))
+}
+
 /** Rapikan teks: sah → `dd/mm/yyyy`; kosong → kosong; salah/di luar rentang → nilai dikosongkan + pesan. */
 function commit(): void {
   const text = draft.value.trim()
@@ -152,7 +207,8 @@ function commit(): void {
     if (lastEmitted !== '') setValue('')
     return
   }
-  const parsed = parseTyped(text)
+  // CR-212 R1: hanya teks lengkap dd/mm/yyyy (atau ISO utuh) yang diterima; sisa ketikan tak lengkap tidak ditebak.
+  const parsed = tanggalLengkap(text) || /^\d{4}-\d{2}-\d{2}$/.test(text) ? parseTyped(text) : null
   if (parsed && inRange(parsed)) {
     const iso = toIso(parsed)
     if (iso !== lastEmitted) setValue(iso)
@@ -289,6 +345,8 @@ function clear(): void {
           aria-haspopup="dialog"
           :aria-expanded="open"
           data-testid="ui-date-input"
+          @beforeinput="onBeforeInput"
+          @paste="onPaste"
           @input="onInput"
           @keydown="onInputKeydown"
           @blur="onBlur"

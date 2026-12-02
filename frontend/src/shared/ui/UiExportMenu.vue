@@ -61,7 +61,17 @@ function pilih(f: ExportFormat): void {
 </script>
 
 <template>
-  <UiTooltip v-if="tunggal" :content="tooltipTunggal">
+  <!-- CR-212 R1: tombol tunggal nonaktif dibungkus span supaya tooltip tetap muncul saat hover (tombol disabled tidak
+       menerima event pointer). -->
+  <UiTooltip v-if="tunggal && (disabled || tunggal.disabled)" :content="tooltipTunggal">
+    <span class="inline-flex" data-ui="ekspor-nonaktif">
+      <UiButton variant="secondary" appearance="soft" disabled :data-testid="testid" :data-format="tunggal.key">
+        <template #icon-left><Download class="h-4 w-4" aria-hidden="true" /></template>
+        Ekspor {{ NAMA_FORMAT[tunggal.key] }}
+      </UiButton>
+    </span>
+  </UiTooltip>
+  <UiTooltip v-else-if="tunggal" :content="tooltipTunggal">
     <UiButton
       variant="secondary"
       appearance="soft"

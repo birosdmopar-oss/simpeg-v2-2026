@@ -39,7 +39,10 @@ describe('UiExportMenu — satu format (CR-212)', () => {
 
   it('tanpa isi: tooltip hanya ekstensi; disabled/loading tidak memancarkan select', async () => {
     const w = mount(UiExportMenu, { props: { formats: [{ key: 'xlsx' }], disabled: true }, attachTo: document.body })
-    expect(w.get('[data-testid="export-trigger"]').attributes('data-tooltip')).toBe('.xlsx')
+    // R1: saat nonaktif, pemicu tooltip = span pembungkus (tombol disabled tidak menerima hover).
+    const bungkus = w.get('[data-ui="ekspor-nonaktif"]')
+    expect(bungkus.attributes('data-tooltip')).toBe('.xlsx')
+    expect(bungkus.get('[data-testid="export-trigger"]').attributes('disabled')).toBeDefined()
     await w.get('[data-testid="export-trigger"]').trigger('click')
     await w.setProps({ disabled: false, loading: true })
     await w.get('[data-testid="export-trigger"]').trigger('click')

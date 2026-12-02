@@ -127,6 +127,7 @@ describe('batasKarakter (CR-212)', () => {
     const { w, area } = pasang('abc')
     const hitung = w.get('[data-ui="hitung-karakter"]')
     expect(hitung.text()).toBe('3/10')
+    expect(hitung.attributes('aria-live')).toBe('polite') // CR-212 R1
     expect(w.text()).toContain('Maksimal 10 karakter.')
     expect(area().getAttribute('aria-describedby')).toBe(hitung.attributes('id'))
 

@@ -105,10 +105,14 @@ const pickerProps = computed(() =>
       }
     : { min: props.min, max: props.max, ...(props.placeholder ? { placeholder: props.placeholder } : {}) },
 )
-/** Pesan format salah dari picker (kosong = sah); hanya dipakai bila pemanggil tidak memberi help text sendiri. */
+/**
+ * Pesan format/rentang salah dari picker (kosong = sah). CR-212 R1 (putusan Horii 02-12): bila ada, pesan ini
+ * DIDAHULUKAN atas help text/galat pemanggil — teks tanggal tidak sah tetap tampil di kotak, model tidak berisi nilai
+ * salah (kosong), dan galat yang terlihat menjelaskan sebabnya (bukan "wajib diisi").
+ */
 const pickerMessage = ref('')
-const help = computed(() => props.helpText || pickerMessage.value)
-const effState = computed(() => (props.state === 'default' && pickerMessage.value && !props.helpText ? 'error' : props.state))
+const help = computed(() => pickerMessage.value || props.helpText)
+const effState = computed(() => (pickerMessage.value && !props.disabled ? 'error' : props.state))
 
 const tone = computed(() => {
   // Field terkunci tetap menampilkan pesan error berwarna merah (mis. dropdown induk belum dipilih saat form dikirim).
