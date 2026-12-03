@@ -115,6 +115,16 @@ describe('ArsipEditDialog — perbaikan review', () => {
     expect(ubahNama).toHaveBeenCalledWith(NIP, expect.anything(), 'a'.repeat(255))
   })
 
+  it('CR-212 R3: validasi klien tetap menolak 256 karakter bila nilai tidak lewat ketikan (nama awal dari server)', async () => {
+    ubahNama.mockResolvedValue(undefined)
+    mount(ArsipEditDialog, { props: { open: true, nip: NIP, item: berkas({ tag: 'a'.repeat(256) }) }, attachTo: document.body })
+    await flushPromises()
+    q<HTMLElement>('[data-testid="arsip-edit-simpan"]')?.click()
+    await flushPromises()
+    expect(ubahNama).not.toHaveBeenCalled()
+    expect(q('[data-testid="arsip-edit-nama"]')?.textContent).toContain('Nama arsip maksimal 255 karakter.')
+  })
+
   it('422 errors.tag bukan baris basi → tidak memancarkan basi', async () => {
     ubahNama.mockRejectedValue(galat(422, 'x', { tag: ['Nama arsip tidak valid.'] }))
     const wrapper = mount(ArsipEditDialog, { props: { open: true, nip: NIP, item: berkas() }, attachTo: document.body })

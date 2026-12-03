@@ -95,7 +95,10 @@ async function submitReason(): Promise<void> {
   fieldErrors.value = {}
   await send(2, parsed.data)
 }
-/** CR-212 R2: batas keras alasan lainnya (sebelumnya `maxlength="255"` native UTF-16); code point seperti BE. */
+/**
+ * CR-212 R2: batas keras alasan lainnya 255 code point (sebelumnya `maxlength="255"` native UTF-16). Catatan: BE
+ * (`FaqService`) membatasi 255 BYTE, jadi teks multibyte yang lolos di sini tetap bisa ditolak BE (pesan BE tampil).
+ */
 const FAQ_ALASAN_MAKS = 255
 </script>
 

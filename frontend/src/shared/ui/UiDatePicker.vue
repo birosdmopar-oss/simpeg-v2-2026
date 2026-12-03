@@ -18,7 +18,7 @@
  */
 import { CalendarDays, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-vue-next'
 import { PopoverAnchor, PopoverContent, PopoverPortal, PopoverRoot } from 'radix-vue'
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import {
   addDays,
@@ -113,21 +113,28 @@ watch(
 )
 
 /**
- * CR-212 R2 (N2): selama ada galat picker, submit `<form>` pemilik input ini dibatalkan (listener capture di document,
- * jalan sebelum handler `@submit` form) dan fokus kembali ke kotak tanggal — berlaku juga untuk tanggal OPSIONAL yang
- * modelnya kosong. Semua form bertanggal di aplikasi memakai `<form>`; halaman filter tidak punya submit.
+ * CR-212 R2/R3 (N2): penjaga submit `<form>` pemilik input ini (listener capture di document, jalan sebelum handler
+ * `@submit` form; dipasang sejak mount, tidak menunggu watch):
+ * - draft yang diubah tetapi belum di-commit (mis. kalender masih terbuka, atau Simpan diklik tanpa blur) divalidasi
+ *   dulu — ketikan tak lengkap tidak meloloskan nilai lama;
+ * - selama ada galat picker, submit dibatalkan dan fokus kembali ke kotak tanggal — berlaku juga untuk tanggal
+ *   OPSIONAL yang modelnya kosong.
+ * Semua form bertanggal di aplikasi memakai `<form>` (Form Digital: tombol Simpan `type="submit" form=…`).
  */
 function jagaSubmit(e: Event): void {
   const form = input.value?.form
-  if (!tidakSah.value || !form || e.target !== form) return
+  if (!form || e.target !== form) return
+  if (diubah) {
+    commit()
+    diubah = false
+  }
+  if (!tidakSah.value) return
   e.preventDefault()
   e.stopImmediatePropagation()
+  if (open.value) closeCalendar(false)
   input.value?.focus()
 }
-watch(tidakSah, (v) => {
-  if (v) document.addEventListener('submit', jagaSubmit, true)
-  else document.removeEventListener('submit', jagaSubmit, true)
-})
+onMounted(() => document.addEventListener('submit', jagaSubmit, true))
 onBeforeUnmount(() => document.removeEventListener('submit', jagaSubmit, true))
 
 const minYmd = computed(() => parseIso(props.min ?? ''))

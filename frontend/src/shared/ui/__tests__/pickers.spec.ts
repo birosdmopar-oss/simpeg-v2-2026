@@ -414,6 +414,56 @@ describe('UiDatePicker — masker ketik dd/mm/yyyy (CR-212)', () => {
     expect(kirim).toHaveBeenLastCalledWith('')
   })
 
+  it('R3: kalender terbuka + Simpan dengan draft tak lengkap → draft divalidasi dulu, submit diblok, nilai lama tidak lolos', async () => {
+    const kirim = vi.fn()
+    const Host = defineComponent({
+      setup: () => ({ tgl: ref('2026-12-23') }),
+      render() {
+        return h('form', { novalidate: true, onSubmit: (e: Event) => (e.preventDefault(), kirim(this.tgl)) }, [
+          h(UiTextField, { label: 'Tanggal', type: 'date', name: 'tgl', modelValue: this.tgl, 'onUpdate:modelValue': (v: string) => (this.tgl = v) }),
+        ])
+      },
+    })
+    mount(Host, { attachTo: document.body })
+    const el = q<HTMLInputElement>('input[name="tgl"]') as HTMLInputElement
+    el.focus()
+    el.setSelectionRange(10, 10)
+    await backspace(el)
+    expect(el.value).toBe('23/12/202')
+    q<HTMLButtonElement>('[data-testid="ui-date-toggle"]')?.click()
+    await flushPromises()
+    expect(q('[data-testid="ui-date-panel"]')).not.toBeNull()
+    // Sinkron, tanpa menunggu tick: penjaga terpasang sejak mount.
+    const ev = new Event('submit', { bubbles: true, cancelable: true })
+    q<HTMLFormElement>('form')?.dispatchEvent(ev)
+    expect(ev.defaultPrevented).toBe(true)
+    expect(kirim).not.toHaveBeenCalled()
+    await flushPromises()
+    expect(q('[role="alert"]')?.textContent).toContain('Format tanggal tidak valid')
+    expect(el.value).toBe('23/12/202')
+  })
+
+  it('R3: galat lalu submit di tick yang sama tetap diblok (penjaga tidak bergantung watch)', async () => {
+    const kirim = vi.fn()
+    const Host = defineComponent({
+      setup: () => ({ tgl: ref('') }),
+      render() {
+        return h('form', { novalidate: true, onSubmit: (e: Event) => (e.preventDefault(), kirim()) }, [
+          h(UiTextField, { label: 'Tanggal', type: 'date', name: 'tgl', modelValue: this.tgl, 'onUpdate:modelValue': (v: string) => (this.tgl = v) }),
+        ])
+      },
+    })
+    mount(Host, { attachTo: document.body })
+    const el = q<HTMLInputElement>('input[name="tgl"]') as HTMLInputElement
+    el.focus()
+    for (const ch of '3102202') el.dispatchEvent(new InputEvent('beforeinput', { data: ch, inputType: 'insertText', bubbles: true, cancelable: true }))
+    el.dispatchEvent(new InputEvent('beforeinput', { data: '6', inputType: 'insertText', bubbles: true, cancelable: true }))
+    const ev = new Event('submit', { bubbles: true, cancelable: true })
+    q<HTMLFormElement>('form')?.dispatchEvent(ev)
+    expect(ev.defaultPrevented).toBe(true)
+    expect(kirim).not.toHaveBeenCalled()
+  })
+
   it('S2: filter tidak memuat ulang di tengah ketikan — model hanya dipancarkan saat tanggal lengkap & sah', async () => {
     const w = mount(UiDatePicker, { props: { modelValue: '2026-12-23' }, attachTo: document.body })
     const el = w.get('input').element as HTMLInputElement

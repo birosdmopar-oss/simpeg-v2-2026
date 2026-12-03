@@ -108,6 +108,11 @@ describe('skema form tiket (batas §7.3a, teks BE)', () => {
     expect(pesan(tiketBaruFormSchema.safeParse({ ...sah, pesan: huruf(5001) }))).toContain(TT.pesanMaks)
   })
 
+  it('CR-212 R3: subjek dihitung per code point — 250 emoji lolos (UTF-16 500), 251 emoji ditolak', () => {
+    expect(tiketBaruFormSchema.safeParse({ ...sah, subjek: '😀'.repeat(250) }).success).toBe(true)
+    expect(pesan(tiketBaruFormSchema.safeParse({ ...sah, subjek: '😀'.repeat(251) }))).toContain(TT.subjekMaks)
+  })
+
   it('P5 (a) / Q6 (3): baris baru dihitung CRLF seperti multipart/mb_strlen BE — kasus pembeda untuk kedua skema', () => {
     // 4.995 huruf + 3 baris baru di tengah (trim tidak memangkasnya): LF 4.998 (akan lolos bila dihitung LF), CRLF 5.001 → ditolak.
     const pembeda = 'a'.repeat(4992) + '\na'.repeat(3)
