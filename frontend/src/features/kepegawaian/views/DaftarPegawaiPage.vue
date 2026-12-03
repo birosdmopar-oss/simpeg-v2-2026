@@ -64,6 +64,7 @@ import { DEFAULT_COLUMN_KEYS, fullName, type KunciUrut } from '../columns'
 import { describeApiError, type ApiFailure } from '../services/apiErrors'
 import { simpanBerkas } from '../services/berkasUnduhan'
 import { pegawaiService } from '../services/pegawai.service'
+import { teksKonfirmasiHapusPegawai } from '../teksHapusPegawai'
 import type { KriteriaPencarian, PegawaiListItem } from '../types'
 
 const auth = useAuthStore()
@@ -639,7 +640,7 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
     <ConfirmDialog
       :open="deleteOpen"
       title="Hapus pegawai?"
-      :description="deleting ? `Data ${fullName(deleting)} (${deleting.nip}) akan dihapus PERMANEN. Pegawai yang masih punya riwayat, jabatan, atau akun login tidak dapat dihapus.` : ''"
+      :description="deleting ? teksKonfirmasiHapusPegawai(fullName(deleting), deleting.nip) : ''"
       confirm-label="Ya, hapus"
       danger
       @update:open="(v) => (deleteOpen = v)"

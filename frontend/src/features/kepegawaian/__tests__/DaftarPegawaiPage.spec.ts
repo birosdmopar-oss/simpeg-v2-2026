@@ -651,6 +651,24 @@ describe('DaftarPegawaiPage — aksi & role', () => {
     await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(2))
   })
 
+  it('CR-219: kalimat konfirmasi hapus sesuai backend — permanen, akun dinonaktifkan dan dilepas dari NIP (tidak dihapus, tidak menghalangi), data terkait menghalangi', async () => {
+    const { wrapper } = await mountList()
+    await selectRowAction(wrapper, `pegawai-actions-${first.nip}`, 'hapus')
+    await flushPromises()
+    const dialog = document.body.querySelector('[role="alertdialog"]') as HTMLElement
+    expect(dialog).not.toBeNull()
+    expect(dialog.textContent).toContain('Hapus pegawai?')
+    expect(document.getElementById(dialog.getAttribute('aria-describedby') ?? '')?.textContent?.trim()).toBe(
+      `Apakah Anda yakin akan menghapus data pegawai ${first.nama} (${first.nip})? Data dan foto pegawai dihapus PERMANEN. ` +
+        'Akun login pegawai ini dinonaktifkan dan dilepas dari NIP (tidak ikut dihapus). ' +
+        'Pegawai yang masih punya data terkait (riwayat, jabatan, pengajuan, dll.) tidak dapat dihapus.',
+    )
+    // Kalimat lama yang keliru (akun login menghalangi hapus) tidak ada lagi.
+    expect(dialog.textContent).not.toContain('atau akun login tidak dapat dihapus')
+    const tombol = [...dialog.querySelectorAll('button')].map((b) => b.textContent?.trim())
+    expect(tombol).toEqual(expect.arrayContaining(['Batal', 'Ya, hapus']))
+  })
+
   it('"Hapus" ditolak 422 (masih punya data terkait) → pesan server ditampilkan', async () => {
     hapus.mockRejectedValue(apiError(422, { nip: ['Pegawai tidak dapat dihapus karena masih memiliki data terkait (riwayat, jabatan, akun, dll.).'] }))
     const { wrapper } = await mountList()

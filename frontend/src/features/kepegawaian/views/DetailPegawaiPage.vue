@@ -35,6 +35,7 @@ import { ARSIP_ROLES, PEGAWAI_LIST_ROLES } from '../roles'
 import { describeApiError, type ApiFailure } from '../services/apiErrors'
 import { simpanBerkas } from '../services/berkasUnduhan'
 import { pegawaiService } from '../services/pegawai.service'
+import { teksKonfirmasiHapusPegawai } from '../teksHapusPegawai'
 import type { ApprovalAksi } from '@/shared/components/approvalActions'
 
 import type { BiodataResult, KoreksiNipResult, PegawaiDetail, PengajuanBiodataDetail, PerubahanBiodata, RiwayatMenu } from '../types'
@@ -301,7 +302,7 @@ const crumbs = computed(() => [
     <ConfirmDialog
       :open="confirmDelete"
       title="Hapus pegawai?"
-      :description="detail ? `Data ${detail.nama} (${detail.nip}) akan dihapus PERMANEN. Pegawai yang masih punya riwayat, jabatan, atau akun login tidak dapat dihapus.` : ''"
+      :description="detail ? teksKonfirmasiHapusPegawai(detail.nama, detail.nip) : ''"
       confirm-label="Ya, hapus"
       danger
       @update:open="(v) => (confirmDelete = v)"
