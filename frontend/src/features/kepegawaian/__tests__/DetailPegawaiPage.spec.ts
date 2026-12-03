@@ -340,7 +340,14 @@ describe('DetailPegawaiPage — aksi kartu', () => {
     await flushPromises()
     document.body.querySelector<HTMLElement>('[data-action="hapus-pegawai"]')?.click()
     await flushPromises()
-    expect(document.body.textContent).toContain('PERMANEN')
+    // CR-219 R1: kalimat yang sama dengan Daftar Pegawai (satu fungsi teks), sesuai perilaku backend.
+    const dialog = document.body.querySelector('[role="alertdialog"]') as HTMLElement
+    expect(document.getElementById(dialog.getAttribute('aria-describedby') ?? '')?.textContent?.trim()).toBe(
+      `Apakah Anda yakin akan menghapus data pegawai ${pegawaiDetail().nama} (${NIP})? Data dan foto pegawai dihapus PERMANEN. ` +
+        'Akun login pegawai ini dinonaktifkan dan dilepas dari NIP (tidak ikut dihapus). ' +
+        'Pegawai yang masih punya data terkait (riwayat, jabatan, pengajuan, dll.) tidak dapat dihapus.',
+    )
+    expect(dialog.textContent).not.toContain('atau akun login tidak dapat dihapus')
     const ya = [...document.body.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Ya, hapus'))
     ya?.click()
     await vi.waitFor(() => expect(hapus).toHaveBeenCalledWith(NIP))
