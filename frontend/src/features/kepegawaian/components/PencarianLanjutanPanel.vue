@@ -4,12 +4,16 @@
  * role 1, 3, 4, 5). Baris kriteria: penghubung (AND/OR, mulai baris ke-2) → Jenis Riwayat → Jenis Data (Data Terakhir /
  * Seluruh Riwayat) → Atribut → Operator → Nilai (pilihan master bila atribut berpilihan, selain itu teks; `IN`/`NOT IN`
  * dipisah koma). Katalog & whitelist dari server (`GET pegawai/pencarian/katalog`); galat 422 per `kriteria.<i>.<kunci>`.
+ *
+ * CR-215 (V5, visual saja): tiap kriteria berupa kartu "Kriteria N" (baris 1 Jenis Riwayat · Jenis Data; baris 2 Atribut ·
+ * Operator · Nilai) dan penghubung berupa pil DAN/ATAU di antara kartu (`UiRadioGroup appearance="pill"`). Field, urutan,
+ * nilai yang dikirim, teks, dan `data-testid`/`data-field` tidak berubah.
  */
 import { Plus, Trash2 } from 'lucide-vue-next'
 import { computed, onMounted, reactive, ref } from 'vue'
 
 import { masterService } from '@/features/master-data/services/master.service'
-import { UiButton, UiNotice, UiSelect, UiTextField, type SelectOption } from '@/shared/ui'
+import { UiButton, UiNotice, UiRadioGroup, UiSelect, UiTextField, type RadioOption, type SelectOption } from '@/shared/ui'
 
 import { describeApiError } from '../services/apiErrors'
 import { pegawaiService } from '../services/pegawai.service'
@@ -28,7 +32,7 @@ const kosong = (): Baris => ({ _kunci: ++kunci, jenis_rwy: '', jenis_data: 'rwy'
 const baris = ref<Baris[]>([kosong()])
 
 const LABEL_DATA: Record<'last' | 'rwy', string> = { last: 'Data Terakhir', rwy: 'Seluruh Riwayat' }
-const HUBUNG: SelectOption[] = [
+const HUBUNG: RadioOption[] = [
   { value: 'AND', label: 'DAN (AND)' },
   { value: 'OR', label: 'ATAU (OR)' },
 ]
@@ -118,91 +122,97 @@ const galatUmum = computed(() => props.errors?.kriteria ?? '')
 <template>
   <form class="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4" data-testid="pencarian-lanjutan" @submit.prevent="cari">
     <UiNotice v-if="galatKatalog" tone="danger">{{ galatKatalog }}</UiNotice>
-    <div
-      v-for="(b, i) in baris"
-      :key="b._kunci"
-      class="grid items-end gap-2 md:grid-cols-[7rem_1fr_1fr_1.3fr_7rem_1.5fr_auto]"
-      :data-testid="`pencarian-baris-${i}`"
-    >
-      <UiSelect
-        v-if="i > 0"
-        :model-value="b.hubung"
-        label="Penghubung"
-        :options="HUBUNG"
-        data-field="hubung"
-        :state="galat(i, 'hubung') ? 'error' : 'default'"
-        :help-text="galat(i, 'hubung')"
-        @update:model-value="(v) => (b.hubung = v === 'OR' ? 'OR' : 'AND')"
-      />
-      <span v-else class="hidden md:block" aria-hidden="true" />
-      <UiSelect
-        :model-value="b.jenis_rwy"
-        label="Jenis Riwayat"
-        placeholder="Pilih"
-        :options="opsiJenis"
-        data-field="jenis_rwy"
-        :state="galat(i, 'jenis_rwy') ? 'error' : 'default'"
-        :help-text="galat(i, 'jenis_rwy')"
-        @update:model-value="(v) => setJenis(b, v)"
-      />
-      <UiSelect
-        :model-value="b.jenis_data"
-        label="Jenis Data"
-        :options="opsiData(b)"
-        :disabled="!b.jenis_rwy"
-        data-field="jenis_data"
-        :state="galat(i, 'jenis_data') ? 'error' : 'default'"
-        :help-text="galat(i, 'jenis_data')"
-        @update:model-value="(v) => setData(b, v)"
-      />
-      <UiSelect
-        :model-value="b.atribut"
-        label="Atribut"
-        placeholder="Pilih"
-        :options="opsiAtribut(b)"
-        :disabled="!b.jenis_rwy"
-        data-field="atribut"
-        :state="galat(i, 'atribut') ? 'error' : 'default'"
-        :help-text="galat(i, 'atribut')"
-        @update:model-value="(v) => setAtribut(b, v)"
-      />
-      <UiSelect
-        :model-value="b.operator"
-        label="Operator"
-        :options="opsiOperator"
-        data-field="operator"
-        :state="galat(i, 'operator') ? 'error' : 'default'"
-        :help-text="galat(i, 'operator')"
-        @update:model-value="(v) => (b.operator = v)"
-      />
-      <UiSelect
-        v-if="opsiNilai(b)"
-        :model-value="b.nilai"
-        label="Nilai"
-        placeholder="Pilih"
-        :options="opsiNilai(b) ?? []"
-        data-field="nilai"
-        :state="galat(i, 'nilai') ? 'error' : 'default'"
-        :help-text="galat(i, 'nilai')"
-        @update:model-value="(v) => (b.nilai = v)"
-      />
-      <UiTextField
-        v-else
-        v-model="b.nilai"
-        label="Nilai"
-        :placeholder="['IN', 'NOT IN'].includes(b.operator) ? 'Pisahkan dengan koma' : 'Kata kunci'"
-        data-field="nilai"
-        :state="galat(i, 'nilai') ? 'error' : 'default'"
-        :help-text="galat(i, 'nilai')"
-      />
-      <button
-        type="button"
-        class="mb-1 rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-danger"
-        :aria-label="`Hapus kriteria ${i + 1}`"
-        @click="hapus(i)"
-      >
-        <Trash2 class="h-4 w-4" aria-hidden="true" />
-      </button>
+    <div v-for="(b, i) in baris" :key="b._kunci" class="space-y-3" :data-testid="`pencarian-baris-${i}`">
+      <div v-if="i > 0" class="flex justify-center">
+        <UiRadioGroup
+          :model-value="b.hubung"
+          :label="`Penghubung kriteria ${i} dan ${i + 1}`"
+          label-hidden
+          appearance="pill"
+          :options="HUBUNG"
+          data-field="hubung"
+          :state="galat(i, 'hubung') ? 'error' : 'default'"
+          :help-text="galat(i, 'hubung')"
+          @update:model-value="(v) => (b.hubung = v === 'OR' ? 'OR' : 'AND')"
+        />
+      </div>
+      <section class="rounded-v5-md border border-v5-border-subtle bg-white p-4" :aria-label="`Kriteria ${i + 1}`">
+        <div class="mb-3 flex items-center justify-between gap-3">
+          <p class="text-[13px] font-semibold leading-5 text-v5-text">Kriteria {{ i + 1 }}</p>
+          <button
+            type="button"
+            class="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
+            :aria-label="`Hapus kriteria ${i + 1}`"
+            @click="hapus(i)"
+          >
+            <Trash2 class="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+        <div class="grid items-start gap-3 md:grid-cols-2">
+          <UiSelect
+            :model-value="b.jenis_rwy"
+            label="Jenis Riwayat"
+            placeholder="Pilih"
+            :options="opsiJenis"
+            data-field="jenis_rwy"
+            :state="galat(i, 'jenis_rwy') ? 'error' : 'default'"
+            :help-text="galat(i, 'jenis_rwy')"
+            @update:model-value="(v) => setJenis(b, v)"
+          />
+          <UiSelect
+            :model-value="b.jenis_data"
+            label="Jenis Data"
+            :options="opsiData(b)"
+            :disabled="!b.jenis_rwy"
+            data-field="jenis_data"
+            :state="galat(i, 'jenis_data') ? 'error' : 'default'"
+            :help-text="galat(i, 'jenis_data')"
+            @update:model-value="(v) => setData(b, v)"
+          />
+        </div>
+        <div class="mt-3 grid items-start gap-3 md:grid-cols-[1.3fr_8rem_1.5fr]">
+          <UiSelect
+            :model-value="b.atribut"
+            label="Atribut"
+            placeholder="Pilih"
+            :options="opsiAtribut(b)"
+            :disabled="!b.jenis_rwy"
+            data-field="atribut"
+            :state="galat(i, 'atribut') ? 'error' : 'default'"
+            :help-text="galat(i, 'atribut')"
+            @update:model-value="(v) => setAtribut(b, v)"
+          />
+          <UiSelect
+            :model-value="b.operator"
+            label="Operator"
+            :options="opsiOperator"
+            data-field="operator"
+            :state="galat(i, 'operator') ? 'error' : 'default'"
+            :help-text="galat(i, 'operator')"
+            @update:model-value="(v) => (b.operator = v)"
+          />
+          <UiSelect
+            v-if="opsiNilai(b)"
+            :model-value="b.nilai"
+            label="Nilai"
+            placeholder="Pilih"
+            :options="opsiNilai(b) ?? []"
+            data-field="nilai"
+            :state="galat(i, 'nilai') ? 'error' : 'default'"
+            :help-text="galat(i, 'nilai')"
+            @update:model-value="(v) => (b.nilai = v)"
+          />
+          <UiTextField
+            v-else
+            v-model="b.nilai"
+            label="Nilai"
+            :placeholder="['IN', 'NOT IN'].includes(b.operator) ? 'Pisahkan dengan koma' : 'Kata kunci'"
+            data-field="nilai"
+            :state="galat(i, 'nilai') ? 'error' : 'default'"
+            :help-text="galat(i, 'nilai')"
+          />
+        </div>
+      </section>
     </div>
     <p v-if="galatUmum" role="alert" class="text-caption text-danger">{{ galatUmum }}</p>
     <div class="flex flex-wrap gap-2">

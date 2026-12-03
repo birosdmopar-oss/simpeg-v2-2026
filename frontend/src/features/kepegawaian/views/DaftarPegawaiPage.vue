@@ -20,7 +20,7 @@ import { isApiError } from '@/lib/axios'
 import { Role } from '@/features/auth/types'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiButton, UiCard, UiExportMenu, UiNotice, UiPagination, UiSearchInput, UiSelect } from '@/shared/ui'
+import { UiButton, UiCard, UiExportMenu, UiNotice, UiPagination, UiSearchInput, UiSelect, UiStateMessage } from '@/shared/ui'
 
 import PegawaiColumnPicker from '../components/PegawaiColumnPicker.vue'
 import PegawaiFilterPanel, { type PegawaiFilter } from '../components/PegawaiFilterPanel.vue'
@@ -198,7 +198,7 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
 
     <UiCard title="Daftar Pegawai" flush fill>
       <template #actions>
-        <UiButton v-if="isSuperAdmin" class="whitespace-nowrap" data-testid="add-pegawai" @click="tambahOpen = true">
+        <UiButton v-if="isSuperAdmin" variant="accent" class="whitespace-nowrap" data-testid="add-pegawai" @click="tambahOpen = true">
           <template #icon-left><Plus class="h-4 w-4" aria-hidden="true" /></template>
           Data Pegawai
         </UiButton>
@@ -230,7 +230,10 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
         </UiNotice>
         <div v-else-if="bolehFilter" class="px-5"><PegawaiFilterPanel v-model="filter" /></div>
 
-        <UiNotice v-if="failure" :tone="failure.kind === 'unavailable' ? 'info' : 'danger'" class="mx-5" data-testid="pegawai-failure">{{ failure.message }}</UiNotice>
+        <!-- CR-215: galat memuat memakai State Message V5; teks = pesan yang sama seperti sebelumnya. -->
+        <div v-if="failure" data-testid="pegawai-failure">
+          <UiStateMessage :type="failure.kind === 'unavailable' ? 'no-data' : 'error'" :title="failure.message" />
+        </div>
 
         <PegawaiTable
           v-if="!failure"

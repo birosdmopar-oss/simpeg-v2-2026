@@ -7,6 +7,7 @@
  * CR-204 (permintaan Horii 02-12): setiap centang/lepas kolom dan "Pilih/batalkan semua" langsung berlaku ke tabel
  * (emit `update:modelValue`, urutan mengikuti COLUMNS, kolom terkunci Nama/NIP selalu ikut); popover tetap terbuka
  * sehingga beberapa kolom bisa dicentang berturut-turut. Tombol "Terapkan Kolom" dihapus; tutup lewat × / Esc / klik di luar.
+ * CR-215 (V5, visual saja): popup berjudul "Filter Kolom", lebar 340 px, daftar satu lajur; perilaku dan teks lain tetap.
  */
 import { ChevronDown, X } from 'lucide-vue-next'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'radix-vue'
@@ -81,14 +82,12 @@ function terapkan(next: Set<string>): void {
         align="end"
         :side-offset="8"
         :collision-padding="16"
-        class="z-50 flex max-h-[var(--radix-popover-content-available-height)] w-[min(42rem,calc(100vw-2rem))] flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-panel"
+        class="z-50 flex max-h-[var(--radix-popover-content-available-height)] w-[min(340px,calc(100vw-2rem))] flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-panel"
         data-testid="column-picker"
         aria-label="Pilih kolom tabel"
       >
-        <div class="flex items-center gap-3 border-b border-slate-200 pb-3">
-          <!-- CR-200 (D1): kotak cari V5 (UiSearchInput, 38 px, radius V5) menggantikan input search bawaan.
-               CR-204: tanpa tombol Terapkan, cari mengisi sisa baris di samping × di semua lebar. -->
-          <UiSearchInput v-model="query" placeholder="Cari kolom..." label="Cari kolom" class="min-w-0 flex-1" data-testid="column-picker-search" />
+        <div class="flex items-center justify-between gap-3 pb-3">
+          <p class="text-[15px] font-semibold leading-6 text-v5-text" data-testid="column-picker-title">Filter Kolom</p>
           <button
             type="button"
             class="shrink-0 rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100"
@@ -97,6 +96,10 @@ function terapkan(next: Set<string>): void {
           >
             <X class="h-5 w-5" aria-hidden="true" />
           </button>
+        </div>
+        <!-- CR-200 (D1): kotak cari V5 (UiSearchInput, 38 px, radius V5) menggantikan input search bawaan. -->
+        <div class="border-b border-slate-200 pb-3">
+          <UiSearchInput v-model="query" placeholder="Cari kolom..." label="Cari kolom" class="w-full" data-testid="column-picker-search" />
         </div>
 
         <div class="scrollbar-slim max-h-80 min-h-0 flex-1 overflow-y-auto pt-3">
@@ -115,8 +118,8 @@ function terapkan(next: Set<string>): void {
             Tidak ada hasil ditemukan...
           </p>
 
-          <div v-else class="columns-1 gap-x-8 sm:columns-2">
-            <section v-for="group in groups" :key="group.letter" class="mb-3 break-inside-avoid">
+          <div v-else>
+            <section v-for="group in groups" :key="group.letter" class="mb-3">
               <p class="mb-1 text-overline text-slate-400">{{ group.letter }}</p>
               <ul class="space-y-2">
                 <li v-for="column in group.columns" :key="column.key">

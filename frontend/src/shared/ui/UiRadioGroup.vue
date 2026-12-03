@@ -4,6 +4,10 @@
  * Bulatan biru aktif brand.tertiary (#4560E6, CR-194) saat terpilih (senada checkbox §3.6). Memakai <input type="radio"> asli sehingga
  * navigasi panah, fokus, dan pembaca layar bekerja tanpa skrip tambahan.
  *
+ * CR-215 (aditif): `appearance="pill"` = pil bersegmen (mis. penghubung DAN/ATAU antar kriteria Pencarian Lanjutan, V5):
+ * radio asli tetap pembawa nilai (tersembunyi), pil terpilih navy, fokus bercincin. `labelHidden` menyembunyikan legend
+ * secara visual (tetap dibaca pembaca layar).
+ *
  * Reusable.
  */
 import { useId } from 'vue'
@@ -22,8 +26,23 @@ withDefaults(
     helpText?: string
     /** `column` = satu opsi per baris (daftar alasan panjang); default `row` membungkus ke samping. */
     direction?: 'row' | 'column'
+    /** `pill` = pil bersegmen dalam satu kapsul (CR-215); default `radio` = bulatan + label. */
+    appearance?: 'radio' | 'pill'
+    /** Legend hanya untuk pembaca layar (CR-215). */
+    labelHidden?: boolean
   }>(),
-  { modelValue: '', label: '', name: undefined, required: false, disabled: false, state: 'default', helpText: '', direction: 'row' },
+  {
+    modelValue: '',
+    label: '',
+    name: undefined,
+    required: false,
+    disabled: false,
+    state: 'default',
+    helpText: '',
+    direction: 'row',
+    appearance: 'radio',
+    labelHidden: false,
+  },
 )
 
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
@@ -33,11 +52,49 @@ const id = useId()
 
 <template>
   <fieldset class="min-w-0" :aria-describedby="helpText ? `${id}-help` : undefined">
-    <legend v-if="label" class="mb-2 text-[13px] font-medium leading-5" :class="state === 'error' ? 'text-danger-strong' : 'text-v5-text'">
+    <legend
+      v-if="label"
+      :class="labelHidden ? 'sr-only' : ['mb-2 text-[13px] font-medium leading-5', state === 'error' ? 'text-danger-strong' : 'text-v5-text']"
+    >
       {{ label }}<span v-if="required" class="text-danger-strong"> *</span>
     </legend>
 
-    <div :class="direction === 'column' ? 'flex flex-col gap-y-2' : 'flex flex-wrap items-center gap-x-6 gap-y-2'">
+    <div
+      v-if="appearance === 'pill'"
+      class="inline-flex rounded-full border bg-white p-0.5"
+      :class="state === 'error' ? 'border-danger' : 'border-v5-border-strong'"
+      data-ui="radio-pill"
+    >
+      <label
+        v-for="opt in options"
+        :key="opt.value"
+        class="relative"
+        :class="disabled || opt.disabled ? 'cursor-not-allowed' : 'cursor-pointer'"
+      >
+        <input
+          type="radio"
+          class="peer absolute inset-0 h-full w-full opacity-0 disabled:cursor-not-allowed"
+          :name="name ?? id"
+          :value="opt.value"
+          :checked="modelValue === opt.value"
+          :disabled="disabled || opt.disabled"
+          :data-testid="opt.testid"
+          @change="emit('update:modelValue', opt.value)"
+        />
+        <span
+          class="pointer-events-none block rounded-full px-3 py-1 text-[13px] font-medium leading-5 transition peer-focus-visible:ring-2 peer-focus-visible:ring-brand-tertiary peer-focus-visible:ring-offset-2"
+          :class="
+            modelValue === opt.value
+              ? disabled ? 'bg-brand-primary/40 text-white' : 'bg-brand-primary text-white'
+              : disabled || opt.disabled ? 'text-v5-text-disabled' : 'text-v5-text-secondary peer-hover:bg-slate-100'
+          "
+        >
+          {{ opt.label }}
+        </span>
+      </label>
+    </div>
+
+    <div v-else :class="direction === 'column' ? 'flex flex-col gap-y-2' : 'flex flex-wrap items-center gap-x-6 gap-y-2'">
       <label
         v-for="opt in options"
         :key="opt.value"
