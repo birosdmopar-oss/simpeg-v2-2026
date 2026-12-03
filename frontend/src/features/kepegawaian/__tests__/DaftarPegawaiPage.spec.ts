@@ -507,6 +507,9 @@ describe('DaftarPegawaiPage — tampilan V5 visual murni (CR-215)', () => {
     await flushPromises()
     const el = document.body.querySelector<HTMLElement>('[data-testid="column-picker"]')
     expect(el?.querySelector('[data-testid="column-picker-title"]')?.textContent).toBe('Filter Kolom')
+    // Catatan review CR-215: popup berlabel judulnya (aria-labelledby), bukan aria-label terpisah.
+    expect(el?.getAttribute('aria-label')).toBeNull()
+    expect(document.getElementById(el?.getAttribute('aria-labelledby') ?? '')?.textContent).toBe('Filter Kolom')
     expect(el?.querySelector('button[aria-label="Tutup"]')).not.toBeNull()
     expect(el?.innerHTML).not.toContain('columns-2')
   })

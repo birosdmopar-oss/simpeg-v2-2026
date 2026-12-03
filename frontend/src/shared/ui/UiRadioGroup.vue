@@ -85,7 +85,7 @@ const id = useId()
           class="pointer-events-none block rounded-full px-3 py-1 text-[13px] font-medium leading-5 transition peer-focus-visible:ring-2 peer-focus-visible:ring-brand-tertiary peer-focus-visible:ring-offset-2"
           :class="
             modelValue === opt.value
-              ? disabled ? 'bg-brand-primary/40 text-white' : 'bg-brand-primary text-white'
+              ? disabled || opt.disabled ? 'bg-brand-primary/40 text-white' : 'bg-brand-primary text-white'
               : disabled || opt.disabled ? 'text-v5-text-disabled' : 'text-v5-text-secondary peer-hover:bg-slate-100'
           "
         >

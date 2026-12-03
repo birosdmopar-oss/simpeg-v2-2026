@@ -7,6 +7,7 @@
  * Dibangun di atas radix-vue Dialog seperti dialog form yang ada: fokus terkunci di dalam dialog, Esc dan tombol ×
  * menutup (emit `update:open` false), dan fokus kembali ke pemicu saat ditutup. Isi form (field, validasi, submit)
  * tetap milik pemanggil; komponen ini hanya tampilan.
+ * Tanpa `description`, `aria-describedby` tidak dipasang (CR-216 R1; radix kalau tidak akan menunjuk id yang tidak ada).
  */
 import { X } from 'lucide-vue-next'
 import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
@@ -38,6 +39,7 @@ const LEBAR = { sm: 'max-w-[480px]', md: 'max-w-[640px]', lg: 'max-w-[800px]' } 
         :class="LEBAR[size]"
         :data-testid="testid"
         data-ui="form-dialog"
+        v-bind="description ? {} : { 'aria-describedby': undefined }"
       >
         <header class="flex items-start justify-between gap-4 px-6 pb-4 pt-6">
           <div class="min-w-0">

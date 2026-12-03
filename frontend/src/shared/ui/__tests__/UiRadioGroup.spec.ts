@@ -49,6 +49,33 @@ describe('UiRadioGroup', () => {
     expect(pil.findAll('label > span')[1].classes()).toContain('bg-brand-primary')
   })
 
+  it.each(['radio', 'pill'] as const)('%s: radio asli bisa menerima fokus keyboard (masuk urutan Tab, tidak disembunyikan dari fokus)', (appearance) => {
+    // Perpindahan pilihan dengan tombol panah adalah perilaku bawaan browser untuk radio se-`name`; jsdom tidak
+    // menjalankannya, jadi yang diuji di sini prasyaratnya: radio asli ada di DOM, se-nama, dan bisa difokus.
+    const w = mount(UiRadioGroup, { props: { modelValue: 'AND', options: OPSI, label: 'Penghubung', appearance }, attachTo: document.body })
+    const radio = w.findAll('input[type="radio"]')
+    const kedua = radio[1].element as HTMLInputElement
+    kedua.focus()
+    expect(document.activeElement).toBe(kedua)
+    for (const r of radio) {
+      expect(r.attributes('tabindex')).toBeUndefined()
+      expect(r.attributes('aria-hidden')).toBeUndefined()
+      expect(r.classes()).not.toContain('sr-only')
+    }
+    w.unmount()
+  })
+
+  it('pil: opsi terpilih yang dinonaktifkan per-opsi tampil redup seperti grup nonaktif', () => {
+    const w = mount(UiRadioGroup, {
+      props: { modelValue: 'AND', options: [{ value: 'AND', label: 'DAN', disabled: true }, OPSI[1]], label: 'Penghubung', appearance: 'pill' },
+    })
+    const teks = w.findAll('[data-ui="radio-pill"] label > span')
+    expect(teks[0].classes()).toContain('bg-brand-primary/40')
+    expect(teks[0].classes()).not.toContain('bg-brand-primary')
+    expect(w.findAll('input[type="radio"]')[0].attributes('disabled')).toBeDefined()
+    expect(w.findAll('input[type="radio"]')[1].attributes('disabled')).toBeUndefined()
+  })
+
   it('pil: nonaktif tidak bisa dipilih; galat menampilkan teks bantu yang dirujuk aria-describedby', () => {
     const w = mount(UiRadioGroup, {
       props: { modelValue: 'AND', options: OPSI, label: 'Penghubung', appearance: 'pill', disabled: true, state: 'error', helpText: 'Penghubung tidak sah.' },
