@@ -11,7 +11,7 @@
  */
 import { ChevronDown, X } from 'lucide-vue-next'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'radix-vue'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 
 import { UiButton, UiCheckbox, UiSearchInput } from '@/shared/ui'
 
@@ -21,6 +21,7 @@ const props = defineProps<{ modelValue: string[] }>()
 const emit = defineEmits<{ 'update:modelValue': [value: string[]] }>()
 
 const open = ref(false)
+const idJudul = useId()
 const query = ref('')
 const draft = ref<Set<string>>(new Set(props.modelValue))
 
@@ -84,10 +85,10 @@ function terapkan(next: Set<string>): void {
         :collision-padding="16"
         class="z-50 flex max-h-[var(--radix-popover-content-available-height)] w-[min(340px,calc(100vw-2rem))] flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-panel"
         data-testid="column-picker"
-        aria-label="Pilih kolom tabel"
+        :aria-labelledby="idJudul"
       >
         <div class="flex items-center justify-between gap-3 pb-3">
-          <p class="text-[15px] font-semibold leading-6 text-v5-text" data-testid="column-picker-title">Filter Kolom</p>
+          <p :id="idJudul" class="text-[15px] font-semibold leading-6 text-v5-text" data-testid="column-picker-title">Filter Kolom</p>
           <button
             type="button"
             class="shrink-0 rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100"
