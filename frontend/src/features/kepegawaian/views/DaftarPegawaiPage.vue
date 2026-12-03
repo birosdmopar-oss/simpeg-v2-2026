@@ -411,6 +411,20 @@ async function confirmDelete(): Promise<void> {
   }
 }
 
+/**
+ * Kalimat konfirmasi hapus (CR-219), disesuaikan dengan `SiklusPegawai::hapus` di backend: baris pegawai dan galeri
+ * fotonya dihapus fisik; akun login ber-NIP itu TIDAK dihapus dan TIDAK menghalangi hapus — dilepas dari NIP dan
+ * dinonaktifkan; yang menghalangi (422) hanyalah data terkait ber-FK (riwayat, jabatan, pengajuan, dll.). Kalimat tanya
+ * pembuka mengikuti legacy (`views/hr/employee/form.php:496`: "Apakah anda yakin akan menghapus data pegawai <nama>?").
+ */
+function teksKonfirmasiHapus(row: PegawaiListItem): string {
+  return (
+    `Apakah Anda yakin akan menghapus data pegawai ${fullName(row)} (${row.nip})? ` +
+    'Data dan foto pegawai dihapus PERMANEN. Akun login pegawai ini dinonaktifkan dan dilepas dari NIP (tidak ikut dihapus). ' +
+    'Pegawai yang masih punya data terkait (riwayat, jabatan, pengajuan, dll.) tidak dapat dihapus.'
+  )
+}
+
 /** Pesan 422 server (mis. "masih memiliki data terkait") bila ada; selain itu pesan baku per jenis galat. */
 function pesanServer(error: unknown): string {
   return (isApiError(error) ? Object.values(error.errors ?? {})[0]?.[0] : undefined) ?? describeApiError(error).message
@@ -639,7 +653,7 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
     <ConfirmDialog
       :open="deleteOpen"
       title="Hapus pegawai?"
-      :description="deleting ? `Data ${fullName(deleting)} (${deleting.nip}) akan dihapus PERMANEN. Pegawai yang masih punya riwayat, jabatan, atau akun login tidak dapat dihapus.` : ''"
+      :description="deleting ? teksKonfirmasiHapus(deleting) : ''"
       confirm-label="Ya, hapus"
       danger
       @update:open="(v) => (deleteOpen = v)"
