@@ -853,7 +853,7 @@ describe('DaftarPegawaiPage — R1 CR-217: satu permintaan per aksi dan 422 lamb
     await klikPanel('pencarian-tambah')
     await panel().findAll('[role="tab"]')[0].trigger('click')
     await flushPromises()
-    expect(panel().get('[data-testid="filter-terapkan"]').exists()).toBe(true)
+    expect(panel().find('[data-testid="filter-terapkan"]').exists()).toBe(true)
     expect(panel().get('[data-testid="pegawai-filter"]').isVisible()).toBe(true)
     await panel().findAll('[role="tab"]')[1].trigger('click')
     await flushPromises()
