@@ -10,6 +10,8 @@
  * - CR-212 R3: tombol Simpan = `type="submit"` milik `<form>` (atribut `form`), supaya penjaga submit UiDatePicker
  *   berlaku; galat format/rentang tanggal (`@invalid`) ditampilkan di bawah pertanyaan + `aria-invalid` dan menahan
  *   Simpan (juga untuk tanggal opsional); teks/paragraf dibatasi keras `maks` pertanyaan (code point, sama dengan BE).
+ * - CR-214 (putusan Horii 03-12): Enter di kotak satu baris (teks, angka, tanggal) TIDAK mengirim kuesioner — kuesioner
+ *   hanya dikirim lewat tombol Simpan. Enter di textarea tetap baris baru; Enter/Spasi pada tombol tetap berfungsi.
  */
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
 import { computed, reactive, ref, useId, watch } from 'vue'
@@ -126,6 +128,13 @@ async function simpan(): Promise<void> {
   }
 }
 
+/** CR-214: tahan pengiriman implisit (Enter) dari `<input>` satu baris di form ini; tombol & textarea tidak disentuh. */
+const JENIS_TOMBOL = new Set(['submit', 'button', 'reset', 'image'])
+function tahanEnter(e: KeyboardEvent): void {
+  const t = e.target
+  if (e.key === 'Enter' && t instanceof HTMLInputElement && !JENIS_TOMBOL.has(t.type)) e.preventDefault()
+}
+
 function tahan(e: Event): void {
   e.preventDefault()
 }
@@ -150,7 +159,7 @@ const opsiRadio = (p: Pertanyaan) => (p.opsi ?? []).map((o) => ({ value: o, labe
             {{ form.keterangan || 'Mohon lengkapi form berikut.' }}
           </DialogDescription>
         </div>
-        <form :id="idForm" class="flex-1 space-y-5 overflow-y-auto px-5 py-4" novalidate @submit.prevent="simpan">
+        <form :id="idForm" class="flex-1 space-y-5 overflow-y-auto px-5 py-4" novalidate @submit.prevent="simpan" @keydown="tahanEnter">
           <UiNotice v-if="umum" tone="danger" data-testid="form-isian-galat">{{ umum }}</UiNotice>
           <div v-for="p in pertanyaan" :key="p.id" :data-testid="`form-isian-q-${p.id}`">
             <FormField
