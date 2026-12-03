@@ -15,6 +15,9 @@
  * - Filter Cepat dan Pencarian Lanjutan tidak pernah aktif bersamaan: menerapkan yang satu melepas yang lain. Saat
  *   pencarian lanjutan aktif: satu chip "Pencarian lanjutan · N kriteria" (×, "Ubah") dan kotak cari nonaktif.
  * - Pemilih jumlah baris pindah ke kaki tabel.
+ * - R1 (putusan Horii 03-12): status "Semua" tampil sebagai chip "Status: Semua" (ikut dihitung; × mengembalikan ke
+ *   bawaan Aktif). Penghematan tinggi di ≥ lg: kaki tabel satu baris (label "Baris per halaman" hanya untuk pembaca
+ *   layar di bawah xl) dan, mulai xl, "+ Data Pegawai" pindah ke toolbar; di bawah xl tombol itu tetap di kepala kartu.
  * - Fokus sesudah chip dihapus pindah ke × chip berikutnya; bila chip habis ke tautan "Reset", lalu tombol Filter
  *   (tidak jatuh ke body).
  *
@@ -243,7 +246,8 @@ type KunciChip = 'status' | 'id_unit' | 'id_satker' | 'id_jenis_pegawai'
 const chips = computed<{ kunci: KunciChip; teks: string }[]>(() => {
   const f = filter.value
   const daftar: { kunci: KunciChip; teks: string }[] = []
-  if (f.status) daftar.push({ kunci: 'status', teks: `Status: ${f.status === '1' ? 'Aktif' : 'Tidak Aktif'}` })
+  // Status selalu punya chip: Aktif / Tidak Aktif / Semua (status kosong = keduanya).
+  daftar.push({ kunci: 'status', teks: `Status: ${f.status === '1' ? 'Aktif' : f.status === '2' ? 'Tidak Aktif' : 'Semua'}` })
   if (f.id_unit) daftar.push({ kunci: 'id_unit', teks: `Unit Kerja: ${labelFilter.value.unit || f.id_unit}` })
   if (f.id_satker) daftar.push({ kunci: 'id_satker', teks: `Satuan Kerja: ${labelFilter.value.satker || f.id_satker}` })
   if (f.id_jenis_pegawai) daftar.push({ kunci: 'id_jenis_pegawai', teks: `Jenis Pegawai: ${labelFilter.value.jenis || f.id_jenis_pegawai}` })
@@ -277,8 +281,10 @@ function fokusSetelahChip(indeks: number): void {
 
 function hapusChip(kunci: KunciChip): void {
   const indeks = chips.value.findIndex((c) => c.kunci === kunci)
+  // × pada chip Status: Aktif / Tidak Aktif → "Semua"; × pada "Status: Semua" → kembali ke bawaan (Aktif).
+  const nilai = kunci === 'status' && filter.value.status === '' ? BAWAAN.status : ''
   // Melepas Unit Kerja ikut melepas Satuan Kerja di bawahnya (berjenjang).
-  filter.value = { ...filter.value, [kunci]: '', ...(kunci === 'id_unit' ? { id_satker: '' } : {}) }
+  filter.value = { ...filter.value, [kunci]: nilai, ...(kunci === 'id_unit' ? { id_satker: '' } : {}) }
   fokusSetelahChip(indeks)
   void muatSegera()
 }
@@ -353,7 +359,9 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
 
     <UiCard title="Daftar Pegawai" flush fill>
       <template #actions>
-        <UiButton v-if="isSuperAdmin" variant="accent" class="whitespace-nowrap" data-testid="add-pegawai" @click="tambahOpen = true">
+        <!-- R1: di ≥ xl tombol ini pindah ke toolbar (lihat `add-pegawai-toolbar`); di bawah xl tetap di kepala kartu —
+             di lg (1024) lima kontrol tidak muat sebaris dan toolbar justru turun ke baris kedua (terukur −30 px tabel). -->
+        <UiButton v-if="isSuperAdmin" variant="accent" class="whitespace-nowrap xl:hidden" data-testid="add-pegawai" @click="tambahOpen = true">
           <template #icon-left><Plus class="h-4 w-4" aria-hidden="true" /></template>
           Data Pegawai
         </UiButton>
@@ -397,11 +405,15 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
           </UiButton>
           <PegawaiColumnPicker v-model="columnKeys" />
           <UiExportMenu :formats="EXPORT_FORMATS" :loading="mengekspor" @select="ekspor" />
+          <UiButton v-if="isSuperAdmin" variant="accent" class="hidden whitespace-nowrap xl:inline-flex" data-testid="add-pegawai-toolbar" @click="tambahOpen = true">
+            <template #icon-left><Plus class="h-4 w-4" aria-hidden="true" /></template>
+            Data Pegawai
+          </UiButton>
         </div>
 
         <!-- Chip filter aktif (role 8 tanpa filter → tanpa baris chip). -->
         <ul
-          v-if="bolehFilter && (kriteria || chips.length > 0 || !filterBawaan)"
+          v-if="bolehFilter"
           class="flex flex-wrap items-center gap-2 px-5"
           aria-label="Filter aktif"
           data-testid="filter-chips"
@@ -459,10 +471,11 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
         />
 
         <!-- CR-217 (H5): pemilih jumlah baris di kaki tabel, di samping paginasi. -->
-        <div v-if="!failure" class="flex flex-col gap-3 px-5 sm:flex-row sm:items-center" data-testid="pegawai-kaki">
+        <!-- R1: satu baris di ≥ lg (pemilih baris · "Menampilkan …" · paginasi); label hanya tampil mulai xl. -->
+        <div v-if="!failure" class="flex flex-col gap-3 px-5 lg:flex-row lg:items-center" data-testid="pegawai-kaki">
           <div class="flex shrink-0 items-center gap-2">
-            <span class="text-[13px] leading-5 text-v5-text-secondary" aria-hidden="true">Baris per halaman</span>
-            <div class="w-24"><UiSelect v-model="perPage" :options="PER_PAGE_OPTIONS" placeholder="10" aria-label="Baris per halaman" data-testid="pegawai-per-halaman" /></div>
+            <span class="text-[13px] leading-5 text-v5-text-secondary lg:hidden xl:inline" aria-hidden="true" data-testid="label-per-halaman">Baris per halaman</span>
+            <div class="w-24 lg:w-20 xl:w-24"><UiSelect v-model="perPage" :options="PER_PAGE_OPTIONS" placeholder="10" aria-label="Baris per halaman" data-testid="pegawai-per-halaman" /></div>
           </div>
           <div class="min-w-0 flex-1"><UiPagination v-model:page="page" :per-page="Number(perPage)" :total="total" /></div>
         </div>

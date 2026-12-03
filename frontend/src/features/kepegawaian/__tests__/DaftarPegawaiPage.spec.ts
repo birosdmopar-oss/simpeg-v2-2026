@@ -374,7 +374,7 @@ describe('DaftarPegawaiPage — data', () => {
     expect(list).toHaveBeenCalledTimes(1)
   })
 
-  it('CR-217 (N2): sesudah chip dihapus fokus pindah ke × chip berikutnya, lalu ke "Reset", lalu ke tombol Filter — tidak jatuh ke body', async () => {
+  it('CR-217 (N2 + C1): sesudah chip dihapus fokus pindah ke × chip pada posisi yang sama — tidak jatuh ke body; "Status: Semua" tampil sebagai chip', async () => {
     const options = vi.mocked(masterService.options)
     options.mockImplementation(async (entity: string) => (entity === 'jenis-pegawai' ? [{ id: '1', nama: 'PNS', parent: null }] : []))
     const { wrapper } = await mountList()
@@ -382,27 +382,80 @@ describe('DaftarPegawaiPage — data', () => {
     await panel().get('[data-testid="pegawai-filter-jenis"] select').setValue('1')
     await klikPanel('filter-terapkan')
     const hapus = (kunci: string) => wrapper.get(`[data-testid="chip-${kunci}"] button`).element as HTMLButtonElement
+    const teksChip = () => wrapper.findAll('[data-testid="filter-chips"] [data-ui="chip"]').map((c) => c.text())
+    expect(teksChip()).toEqual(['Status: Aktif', 'Jenis Pegawai: PNS'])
+    expect(wrapper.get('[data-testid="filter-jumlah"]').text()).toBe('2')
 
-    // Dua chip: Status, Jenis Pegawai. Hapus Status lewat tombol berfokus → fokus ke × chip yang kini di posisi itu.
-    hapus('status').focus()
+    // Hapus chip terakhir (Jenis Pegawai) lewat tombol berfokus → fokus ke × chip terakhir yang tersisa (Status).
+    hapus('id_jenis_pegawai').focus()
     ;(document.activeElement as HTMLButtonElement).click()
     await flushPromises()
-    expect(document.activeElement).toBe(hapus('id_jenis_pegawai'))
-    expect(document.activeElement?.getAttribute('aria-label')).toBe('Hapus filter Jenis Pegawai: PNS')
+    expect(teksChip()).toEqual(['Status: Aktif'])
+    expect(document.activeElement).toBe(hapus('status'))
 
-    // Chip terakhir dihapus → tinggal tautan Reset (status "Semua" bukan bawaan) → fokus ke Reset.
+    // C1: × pada "Status: Aktif" → status Semua tampil sebagai chip "Status: Semua" (ikut dihitung), Reset muncul,
+    // dan fokus tetap di × chip Status (bukan body).
+    list.mockClear()
     ;(document.activeElement as HTMLButtonElement).click()
     await flushPromises()
-    expect(wrapper.findAll('[data-testid="filter-chips"] [data-ui="chip"]')).toHaveLength(0)
-    expect(document.activeElement).toBe(wrapper.get('[data-testid="filter-reset"]').element)
+    expect(list.mock.lastCall?.[0]).toMatchObject({ status: '' })
+    expect(teksChip()).toEqual(['Status: Semua'])
+    expect(wrapper.get('[data-testid="filter-jumlah"]').text()).toBe('1')
+    expect(wrapper.get('[data-testid="filter-trigger"]').attributes('aria-label')).toBe('Filter, 1 aktif')
+    expect(wrapper.find('[data-testid="filter-reset"]').exists()).toBe(true)
+    expect(document.activeElement).toBe(hapus('status'))
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Hapus filter Status: Semua')
 
-    // Reset → kembali ke Status: Aktif → fokus ke × chip Status (bukan body).
+    // C1: × pada "Status: Semua" → kembali ke bawaan (Aktif); Reset hilang; fokus tetap di × chip Status.
     ;(document.activeElement as HTMLButtonElement).click()
     await flushPromises()
+    expect(list.mock.lastCall?.[0]).toMatchObject({ status: '1' })
+    expect(teksChip()).toEqual(['Status: Aktif'])
+    expect(wrapper.find('[data-testid="filter-reset"]').exists()).toBe(false)
     expect(document.activeElement).toBe(hapus('status'))
     expect(document.activeElement).not.toBe(document.body)
+
+    // "Status: Tidak Aktif" × → Semua; tautan Reset → Aktif, fokus ke × chip Status.
+    await bukaFilter(wrapper)
+    await panel().get('[data-testid="pegawai-filter-status"] input[value="2"]').setValue(true)
+    await klikPanel('filter-terapkan')
+    expect(teksChip()).toEqual(['Status: Tidak Aktif'])
+    await wrapper.get('[data-testid="chip-status"] button').trigger('click')
+    await flushPromises()
+    expect(teksChip()).toEqual(['Status: Semua'])
+    ;(wrapper.get('[data-testid="filter-reset"]').element as HTMLButtonElement).focus()
+    ;(document.activeElement as HTMLButtonElement).click()
+    await flushPromises()
+    expect(teksChip()).toEqual(['Status: Aktif'])
+    expect(document.activeElement).toBe(hapus('status'))
     options.mockReset()
     options.mockResolvedValue([])
+  })
+
+  it('CR-217 R1: Status "Semua" dari panel → chip "Status: Semua"; kaki tabel satu baris di ≥ lg; "+ Data Pegawai" di toolbar mulai xl', async () => {
+    const { wrapper } = await mountList()
+    await bukaFilter(wrapper)
+    await panel().get('[data-testid="pegawai-filter-status"] input[value=""]').setValue(true)
+    await klikPanel('filter-terapkan')
+    expect(wrapper.get('[data-testid="chip-status"]').text()).toBe('Status: Semua')
+    expect(list.mock.lastCall?.[0]).toMatchObject({ status: '' })
+
+    // Kaki: kolom di bawah lg, baris di ≥ lg; label terlihat di < lg dan ≥ xl, tetapi nama aksesibel select selalu ada.
+    expect(wrapper.get('[data-testid="pegawai-kaki"]').classes()).toEqual(expect.arrayContaining(['flex-col', 'lg:flex-row', 'lg:items-center']))
+    expect(wrapper.get('[data-testid="label-per-halaman"]').classes()).toEqual(expect.arrayContaining(['lg:hidden', 'xl:inline']))
+    expect(wrapper.get('[data-testid="pegawai-per-halaman"] select').attributes('aria-label')).toBe('Baris per halaman')
+
+    // Tombol tambah: kepala kartu di bawah xl, toolbar mulai xl; keduanya membuka dialog yang sama; hanya role 1.
+    expect(wrapper.get('[data-testid="add-pegawai"]').classes()).toContain('xl:hidden')
+    const diToolbar = wrapper.get('[data-testid="pegawai-toolbar"] [data-testid="add-pegawai-toolbar"]')
+    expect(diToolbar.classes()).toEqual(expect.arrayContaining(['hidden', 'xl:inline-flex', 'bg-brand-accent']))
+    await diToolbar.trigger('click')
+    await flushPromises()
+    expect(document.body.querySelector('[data-field="nip"]')).not.toBeNull()
+    wrapper.unmount()
+    document.body.innerHTML = ''
+    const satker = await mountList(Role.ADMIN_SATKER)
+    expect(satker.wrapper.find('[data-testid="add-pegawai-toolbar"]').exists()).toBe(false)
   })
 
   it('CR-217 (N2): role tanpa chip tersisa → fokus jatuh ke tombol Filter', async () => {
