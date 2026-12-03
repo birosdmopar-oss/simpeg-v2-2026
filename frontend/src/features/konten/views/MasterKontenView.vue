@@ -22,7 +22,7 @@ import type { JenisMasterKonten, MasterKontenRow } from '../types'
 
 const props = defineProps<{ jenis: JenisMasterKonten }>()
 
-const judul = computed(() => (props.jenis === 'dibo-jenis' ? 'Jenis DIBO' : 'Kategori Berita'))
+const judul = computed(() => (props.jenis === 'dibo-jenis' ? 'Jenis Kamus Kepegawaian' : 'Kategori Berita'))
 const svc = computed(() => masterKontenService(props.jenis))
 const LABEL = { '1': 'Aktif', '2': 'Tidak Aktif', '10': 'Dihapus' } as const
 const KELAS = { '1': 'bg-green-100 text-green-800', '2': 'bg-slate-200 text-slate-600', '10': 'bg-red-100 text-red-700' } as const

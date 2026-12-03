@@ -207,7 +207,7 @@ final class DiboService
         if (! $this->db->transStatus()) {
             $this->hapusDiam(array_values($kunci));
 
-            throw new ApiException('Gagal menyimpan DIBO.', 500);
+            throw new ApiException('Gagal menyimpan kamus kepegawaian.', 500);
         }
 
         return $this->barisKelola($this->ambil((int) $id) + ['jenis' => $this->namaJenis($nilai['id_jenis_dibo'])]);
@@ -262,7 +262,7 @@ final class DiboService
         if (! $this->db->transStatus()) {
             $this->hapusDiam(array_values($baru));
 
-            throw new ApiException('Gagal menyimpan DIBO.', 500);
+            throw new ApiException('Gagal menyimpan kamus kepegawaian.', 500);
         }
 
         $this->hapusDiam($lepas); // berkas lama dihapus SETELAH commit (legacy L_dibo.php:271-)
@@ -464,7 +464,7 @@ final class DiboService
         $r = $this->db->table('dibo')->where('id_dibo', $id)->get()->getRowArray();
 
         if (! is_array($r)) {
-            throw new NotFoundException('DIBO tidak ditemukan.');
+            throw new NotFoundException('Kamus kepegawaian tidak ditemukan.');
         }
 
         return $r;
@@ -480,7 +480,7 @@ final class DiboService
     private function wajibAdmin(AuthContext $auth): void
     {
         if ((int) $auth->role() !== Role::SUPER_ADMIN) {
-            throw new ApiException('Anda tidak berhak mengelola DIBO.', 403);
+            throw new ApiException('Anda tidak berhak mengelola kamus kepegawaian.', 403);
         }
     }
 

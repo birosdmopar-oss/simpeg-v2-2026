@@ -39,7 +39,7 @@ enum JenisMaster: string
 
     public function label(): string
     {
-        return $this === self::BeritaKategori ? 'Kategori berita' : 'Jenis DIBO';
+        return $this === self::BeritaKategori ? 'Kategori berita' : 'Jenis kamus kepegawaian';
     }
 
     public function model(): BaseAuditableModel

@@ -262,7 +262,7 @@ const NAV: NavGroup[] = [
     // Fase 7 konten admin (MAKE-079..082): phase 7 (sebelum CR-135 tersembunyi, pola F7-14; QA lewat URL langsung).
     items: [
       { key: 'berita', label: 'Portal Berita', icon: Newspaper, to: { name: 'konten-berita' }, phase: 7 },
-      { key: 'konten-dibo-baca', label: 'DIBO', icon: Files, to: { name: 'konten-dibo' }, phase: 7 },
+      { key: 'konten-dibo-baca', label: 'Kamus Kepegawaian', icon: Files, to: { name: 'konten-dibo' }, phase: 7 },
       { key: 'konten-berita-kelola', label: 'Kelola Berita', icon: Newspaper, to: { name: 'konten-berita-kelola' }, roles: KONTEN_BERITA_ROLES, phase: 7 },
       {
         key: 'konten-admin',
@@ -274,8 +274,8 @@ const NAV: NavGroup[] = [
           { key: 'konten-popup', label: 'Popup', to: { name: 'konten-popup-kelola' } },
           { key: 'konten-banner', label: 'Banner', to: { name: 'konten-banner-kelola' } },
           { key: 'konten-berita-kategori', label: 'Kategori Berita', to: { name: 'konten-berita-kategori' } },
-          { key: 'konten-dibo', label: 'DIBO', to: { name: 'konten-dibo-kelola' } },
-          { key: 'konten-dibo-jenis', label: 'Jenis DIBO', to: { name: 'konten-dibo-jenis' } },
+          { key: 'konten-dibo', label: 'Kamus Kepegawaian', to: { name: 'konten-dibo-kelola' } },
+          { key: 'konten-dibo-jenis', label: 'Jenis Kamus Kepegawaian', to: { name: 'konten-dibo-jenis' } },
         ],
       },
       // Fase 7 F-06 form digital (MAKE-083, Jalur B): role 1, phase 7.

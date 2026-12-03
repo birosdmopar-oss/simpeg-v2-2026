@@ -96,8 +96,8 @@ async function onSubmit(): Promise<void> {
       >
         <div class="mb-4 flex items-start justify-between">
           <div>
-            <DialogTitle class="text-h5 font-semibold text-slate-900">{{ isEdit ? 'Ubah DIBO' : 'Tambah DIBO' }}</DialogTitle>
-            <DialogDescription class="text-sm text-slate-500">Pegawai hanya melihat DIBO berstatus Aktif.</DialogDescription>
+            <DialogTitle class="text-h5 font-semibold text-slate-900">{{ isEdit ? 'Ubah Kamus Kepegawaian' : 'Tambah Kamus Kepegawaian' }}</DialogTitle>
+            <DialogDescription class="text-sm text-slate-500">Pegawai hanya melihat kamus kepegawaian berstatus Aktif.</DialogDescription>
           </div>
           <DialogClose class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Tutup">
             <X class="h-5 w-5" />
