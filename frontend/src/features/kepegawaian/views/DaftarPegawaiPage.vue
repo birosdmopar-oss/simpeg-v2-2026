@@ -18,6 +18,11 @@
  * - R1 (putusan Horii 03-12): status "Semua" tampil sebagai chip "Status: Semua" (ikut dihitung; × mengembalikan ke
  *   bawaan Aktif). Penghematan tinggi di ≥ lg: kaki tabel satu baris (label "Baris per halaman" hanya untuk pembaca
  *   layar di bawah xl) dan, mulai xl, "+ Data Pegawai" pindah ke toolbar; di bawah xl tombol itu tetap di kepala kartu.
+ * CR-218 (putusan H4, H6, H7):
+ * - Urut lewat judul kolom (klik kolom yang sama membalik arah; kolom lain mulai naik); dropdown Urutkan/Arah dihapus.
+ * - Keadaan kosong dibedakan menurut sebab (pencarian lanjutan / kata kunci / filter / belum ada data) dengan tombol yang
+ *   hanya memanggil fungsi yang sudah ada; galat memuat punya "Muat Ulang"; paginasi disembunyikan saat kosong.
+ * - Toast untuk sukses hapus dan gagal ekspor; gagal hapus (422, pesan panjang) tetap pemberitahuan di halaman.
  * - Fokus sesudah chip dihapus pindah ke × chip berikutnya; bila chip habis ke tautan "Reset", lalu tombol Filter
  *   (tidak jatuh ke body).
  *
@@ -46,6 +51,7 @@ import {
   UiSelect,
   UiStateMessage,
   UiTabs,
+  useToast,
   type TabItem,
 } from '@/shared/ui'
 
@@ -54,7 +60,7 @@ import PegawaiFilterPanel, { type LabelFilter, type PegawaiFilter } from '../com
 import PencarianLanjutanPanel from '../components/PencarianLanjutanPanel.vue'
 import PegawaiTable from '../components/PegawaiTable.vue'
 import TambahPegawaiDialog from '../components/TambahPegawaiDialog.vue'
-import { DEFAULT_COLUMN_KEYS, fullName } from '../columns'
+import { DEFAULT_COLUMN_KEYS, fullName, type KunciUrut } from '../columns'
 import { describeApiError, type ApiFailure } from '../services/apiErrors'
 import { simpanBerkas } from '../services/berkasUnduhan'
 import { pegawaiService } from '../services/pegawai.service'
@@ -62,6 +68,7 @@ import type { KriteriaPencarian, PegawaiListItem } from '../types'
 
 const auth = useAuthStore()
 const router = useRouter()
+const toast = useToast()
 
 const isSuperAdmin = computed(() => auth.role === Role.SUPER_ADMIN)
 /** WS2 §3.4.2 #12: filter disembunyikan untuk role 8 (Pimpinan); pencarian tetap ada. */
@@ -241,6 +248,26 @@ function tutupLanjutan(): void {
   void muatSegera()
 }
 
+/** Klik judul kolom: kolom yang sama membalik arah, kolom lain mulai naik. Berlaku juga saat pencarian lanjutan aktif. */
+function urutkan(kunci: KunciUrut): void {
+  const sama = filter.value.sort === kunci
+  filter.value = { ...filter.value, sort: kunci, order: sama && filter.value.order === 'asc' ? 'desc' : 'asc' }
+  void muatSegera()
+}
+
+/** Sebab daftar kosong, menentukan pesan dan tombolnya (H7). */
+const sebabKosong = computed<'lanjutan' | 'cari' | 'filter' | 'belum-ada'>(() => {
+  if (kriteria.value) return 'lanjutan'
+  if (search.value.trim()) return 'cari'
+  if (bolehFilter.value && !filterBawaan.value) return 'filter'
+  return 'belum-ada'
+})
+
+function hapusPencarian(): void {
+  search.value = ''
+  void nextTick(() => akarEl.value?.querySelector<HTMLElement>('[data-testid="pegawai-toolbar"] input[type="search"]')?.focus())
+}
+
 // ── Chip filter aktif ───────────────────────────────────────────────────────────────────────────────────────────
 type KunciChip = 'status' | 'id_unit' | 'id_satker' | 'id_jenis_pegawai'
 const chips = computed<{ kunci: KunciChip; teks: string }[]>(() => {
@@ -308,7 +335,7 @@ async function ekspor(format: 'pdf' | 'xlsx' | 'csv'): Promise<void> {
       : await pegawaiService.ekspor(format, kolom, { search: search.value || undefined, ...(bolehFilter.value ? filter.value : {}) })
     simpanBerkas(berkas)
   } catch (error) {
-    notice.value = `Gagal mengekspor: ${pesanServer(error)}`
+    toast.error(`Gagal mengekspor: ${pesanServer(error)}`)
   } finally {
     mengekspor.value = false
   }
@@ -329,7 +356,7 @@ async function confirmDelete(): Promise<void> {
   busyNip.value = row.nip
   try {
     await pegawaiService.hapus(row.nip)
-    notice.value = `Data pegawai ${fullName(row)} (${row.nip}) dihapus permanen.`
+    toast.success(`Data pegawai ${fullName(row)} (${row.nip}) dihapus permanen.`)
     void load()
   } catch (error) {
     notice.value = `Gagal menghapus pegawai: ${pesanServer(error)}`
@@ -457,7 +484,11 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
 
         <!-- CR-215: galat memuat memakai State Message V5; teks = pesan yang sama seperti sebelumnya. -->
         <div v-if="failure" data-testid="pegawai-failure">
-          <UiStateMessage :type="failure.kind === 'unavailable' ? 'no-data' : 'error'" :title="failure.message" />
+          <UiStateMessage :type="failure.kind === 'unavailable' ? 'no-data' : 'error'" :title="failure.message">
+            <template #actions>
+              <UiButton variant="secondary" data-testid="pegawai-muat-ulang" @click="load()">Muat Ulang</UiButton>
+            </template>
+          </UiStateMessage>
         </div>
 
         <PegawaiTable
@@ -467,12 +498,59 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
           :loading="loading"
           :can-delete="isSuperAdmin"
           :busy-nip="busyNip"
+          :sort="filter.sort"
+          :order="filter.order"
           @action="onAction"
-        />
+          @sort="urutkan"
+        >
+          <template #kosong>
+            <UiStateMessage
+              v-if="sebabKosong === 'lanjutan'"
+              type="no-result"
+              title="Tidak ada pegawai yang memenuhi kriteria"
+              description="Ubah kriteria pencarian lanjutan untuk melihat data lain."
+              data-sebab="lanjutan"
+            >
+              <template #actions>
+                <UiButton variant="secondary" data-testid="kosong-ubah-kriteria" @click="bukaPanel('lanjutan')">Ubah Kriteria</UiButton>
+              </template>
+            </UiStateMessage>
+            <UiStateMessage
+              v-else-if="sebabKosong === 'cari'"
+              type="no-result"
+              title="Pegawai tidak ditemukan"
+              description="Ubah kata kunci untuk melihat data lain."
+              data-sebab="cari"
+            >
+              <template #actions>
+                <UiButton variant="secondary" data-testid="kosong-hapus-pencarian" @click="hapusPencarian">Hapus pencarian</UiButton>
+              </template>
+            </UiStateMessage>
+            <UiStateMessage
+              v-else-if="sebabKosong === 'filter'"
+              type="no-result"
+              title="Tidak ada pegawai yang cocok"
+              description="Ubah atau reset filter untuk melihat data lain."
+              data-sebab="filter"
+            >
+              <template #actions>
+                <UiButton variant="secondary" data-testid="kosong-reset" @click="resetFilter">Reset</UiButton>
+              </template>
+            </UiStateMessage>
+            <UiStateMessage v-else type="no-data" title="Belum ada data pegawai" data-sebab="belum-ada">
+              <template v-if="isSuperAdmin" #actions>
+                <UiButton variant="accent" data-testid="kosong-tambah" @click="tambahOpen = true">
+                  <template #icon-left><Plus class="h-4 w-4" aria-hidden="true" /></template>
+                  Data Pegawai
+                </UiButton>
+              </template>
+            </UiStateMessage>
+          </template>
+        </PegawaiTable>
 
         <!-- CR-217 (H5): pemilih jumlah baris di kaki tabel, di samping paginasi. -->
         <!-- R1: satu baris di ≥ lg (pemilih baris · "Menampilkan …" · paginasi); label hanya tampil mulai xl. -->
-        <div v-if="!failure" class="flex flex-col gap-3 px-5 lg:flex-row lg:items-center" data-testid="pegawai-kaki">
+        <div v-if="!failure && (loading || rows.length > 0)" class="flex flex-col gap-3 px-5 lg:flex-row lg:items-center" data-testid="pegawai-kaki">
           <div class="flex shrink-0 items-center gap-2">
             <span class="text-[13px] leading-5 text-v5-text-secondary lg:hidden xl:inline" aria-hidden="true" data-testid="label-per-halaman">Baris per halaman</span>
             <div class="w-24 lg:w-20 xl:w-24"><UiSelect v-model="perPage" :options="PER_PAGE_OPTIONS" placeholder="10" aria-label="Baris per halaman" data-testid="pegawai-per-halaman" /></div>

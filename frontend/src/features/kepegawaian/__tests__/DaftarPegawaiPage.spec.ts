@@ -16,6 +16,7 @@ vi.mock('@/features/master-data/services/master.service', () => ({ masterService
 
 import { Role, type RoleCode } from '@/features/auth/types'
 import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/rowActionsMenu.helpers'
+import { useToast } from '@/shared/ui'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
 
 import { masterService } from '@/features/master-data/services/master.service'
@@ -69,6 +70,7 @@ afterEach(() => {
 enableAutoUnmount(afterEach)
 
 beforeEach(() => {
+  useToast().clear()
   list.mockReset()
   list.mockResolvedValue({ items: ITEMS, total: 57, page: 1, per_page: 10 })
 })
@@ -286,8 +288,9 @@ describe('DaftarPegawaiPage — data', () => {
     expect(options).toHaveBeenCalledWith('satker', '5')
     await pilih('pegawai-filter-satker', '50')
     await pilih('pegawai-filter-jenis', '1')
-    await pilih('pegawai-filter-sort', 'gol_ruang')
-    await pilih('pegawai-filter-order', 'desc')
+    // CR-218 (H4): Urutkan/Arah tidak lagi ada di panel (urut lewat judul kolom).
+    expect(panel().find('[data-testid="pegawai-filter-sort"]').exists()).toBe(false)
+    expect(panel().find('[data-testid="pegawai-filter-order"]').exists()).toBe(false)
     await settle()
     // Draf belum berlaku: tidak ada permintaan baru dan chip belum berubah.
     expect(list).not.toHaveBeenCalled()
@@ -296,7 +299,7 @@ describe('DaftarPegawaiPage — data', () => {
     await klikPanel('filter-terapkan')
     expect(panel().exists()).toBe(false)
     expect(list).toHaveBeenCalledTimes(1)
-    expect(list).toHaveBeenLastCalledWith({ page: 1, per_page: 10, search: undefined, status: '2', id_unit: '5', id_satker: '50', id_jenis_pegawai: '1', sort: 'gol_ruang', order: 'desc' })
+    expect(list).toHaveBeenLastCalledWith({ page: 1, per_page: 10, search: undefined, status: '2', id_unit: '5', id_satker: '50', id_jenis_pegawai: '1', sort: 'nama', order: 'asc' })
     expect(wrapper.findAll('[data-testid="filter-chips"] [data-ui="chip"]').map((c) => c.text())).toEqual([
       'Status: Tidak Aktif', 'Unit Kerja: Unit A', 'Satuan Kerja: Satker A1', 'Jenis Pegawai: PNS',
     ])
@@ -313,6 +316,10 @@ describe('DaftarPegawaiPage — data', () => {
     await wrapper.get('[data-testid="chip-status"] button').trigger('click')
     await flushPromises()
     expect(list.mock.lastCall?.[0]).toMatchObject({ status: '', id_jenis_pegawai: '1' })
+    // Urutan yang dipilih lewat judul kolom dipertahankan oleh Reset.
+    await wrapper.get('[data-testid="urut-gol_ruang"]').trigger('click')
+    await wrapper.get('[data-testid="urut-gol_ruang"]').trigger('click')
+    await flushPromises()
     await wrapper.get('[data-testid="filter-reset"]').trigger('click')
     await flushPromises()
     expect(list).toHaveBeenLastCalledWith({ page: 1, per_page: 10, search: undefined, status: '1', id_unit: '', id_satker: '', id_jenis_pegawai: '', sort: 'gol_ruang', order: 'desc' })
@@ -504,11 +511,18 @@ describe('DaftarPegawaiPage — data', () => {
   ])('galat %i → pesan jelas tanpa tabel/keadaan kosong dan tanpa data contoh', async (status, message) => {
     list.mockRejectedValue(apiError(status))
     const { wrapper } = await mountList()
-    expect(wrapper.get('[data-testid="pegawai-failure"]').text()).toBe(message)
-    // Saat galat: tabel, keadaan kosong "Tidak ada pegawai yang cocok", dan paginasi disembunyikan.
+    expect(wrapper.get('[data-testid="pegawai-failure"] [data-ui="state-message"] p').text()).toBe(message)
+    // CR-218 (H7): "Muat Ulang" memanggil muat yang sama; berhasil → tabel kembali.
+    list.mockResolvedValue({ items: ITEMS, total: 57, page: 1, per_page: 10 })
+    list.mockClear()
     expect(wrapper.find('[data-testid="pegawai-table"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="pegawai-empty"]').exists()).toBe(false)
     expect(wrapper.find('nav[aria-label="Paginasi"]').exists()).toBe(false)
+    await wrapper.get('[data-testid="pegawai-muat-ulang"]').trigger('click')
+    await flushPromises()
+    expect(list).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('[data-testid="pegawai-failure"]').exists()).toBe(false)
+    expect(rows(wrapper)).toHaveLength(10)
   })
 })
 
@@ -630,7 +644,9 @@ describe('DaftarPegawaiPage — aksi & role', () => {
     expect(ya).toBeDefined()
     ya?.click()
     await vi.waitFor(() => expect(hapus).toHaveBeenCalledWith(first.nip))
-    await vi.waitFor(() => expect(wrapper.text()).toContain('dihapus permanen'))
+    // CR-218 (H6): sukses hapus = toast (teks tetap), bukan pemberitahuan di halaman.
+    await vi.waitFor(() => expect(useToast().items.value.filter((t) => t.type === 'success').map((t) => t.message)).toEqual([`Data pegawai ${first.nama} (${first.nip}) dihapus permanen.`]))
+    expect(wrapper.text()).not.toContain('dihapus permanen')
     await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(2))
   })
 
@@ -640,7 +656,9 @@ describe('DaftarPegawaiPage — aksi & role', () => {
     await selectRowAction(wrapper, `pegawai-actions-${first.nip}`, 'hapus')
     await flushPromises()
     ;[...document.body.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Ya, hapus'))?.click()
+    // H6: gagal hapus (pesan panjang) tetap pemberitahuan di halaman, bukan toast.
     await vi.waitFor(() => expect(wrapper.text()).toContain('masih memiliki data terkait'))
+    expect(useToast().items.value).toHaveLength(0)
   })
 
   it('"Lihat detail" membuka /pegawai/:nip', async () => {
@@ -740,14 +758,13 @@ describe('DaftarPegawaiPage — tampilan V5 visual murni (CR-215)', () => {
     expect(wrapper.find('[data-testid="pegawai-empty"]').exists()).toBe(false)
   })
 
-  it('kosong: UiStateMessage tipe no-result dengan teks yang sama seperti sebelumnya', async () => {
+  it('kosong (bawaan, tanpa kata kunci): UiStateMessage tipe no-data "Belum ada data pegawai" (CR-218: pesan per sebab)', async () => {
     list.mockResolvedValue({ items: [], total: 0, page: 1, per_page: 10 })
     const { wrapper } = await mountList()
     const pesan = wrapper.get('[data-testid="pegawai-empty"] [data-ui="state-message"]')
-    expect(pesan.attributes('data-state')).toBe('no-result')
+    expect(pesan.attributes('data-state')).toBe('no-data')
     expect(pesan.attributes('role')).toBe('status')
-    expect(pesan.text()).toContain('Tidak ada pegawai yang cocok')
-    expect(pesan.text()).toContain('Ubah kata kunci untuk melihat data lain.')
+    expect(pesan.text()).toContain('Belum ada data pegawai')
   })
 
   it.each([
@@ -912,5 +929,139 @@ describe('DaftarPegawaiPage — R1 CR-217: satu permintaan per aksi dan 422 lamb
     await flushPromises()
     expect(panel().findAll('[data-testid^="pencarian-baris-"]')).toHaveLength(2)
     expect((panel().get('[data-testid="pencarian-baris-0"] [data-field="nilai"] input').element as HTMLInputElement).value).toBe('budi')
+  })
+})
+
+describe('DaftarPegawaiPage — urut judul kolom, kosong per sebab, toast (CR-218)', () => {
+  const sortTh = (w: ReturnType<typeof mount>, kunci: string) => w.get(`[data-testid="urut-${kunci}"]`).element.closest('th') as HTMLElement
+
+  it('H4: judul kolom ber-urut punya tombol + aria-sort; bawaan Nama/NIP naik; kolom tanpa kunci urut berjudul teks biasa', async () => {
+    const { wrapper } = await mountList()
+    expect(sortTh(wrapper, 'nama_nip').getAttribute('aria-sort')).toBe('ascending')
+    for (const k of ['jabatan', 'satker', 'gol_ruang']) expect(sortTh(wrapper, k).getAttribute('aria-sort')).toBe('none')
+    // Jenis Pegawai tidak punya kunci urut di server.
+    expect(wrapper.find('[data-testid="urut-jenis_pegawai"]').exists()).toBe(false)
+    const jenis = wrapper.findAll('[data-testid="pegawai-table"] thead th').find((th) => th.text() === 'Jenis Pegawai')
+    expect(jenis?.attributes('aria-sort')).toBeUndefined()
+    expect(jenis?.find('button').exists()).toBe(false)
+    expect(wrapper.findAll('[data-testid="pegawai-table"] thead th').at(-1)?.text()).toBe('Aksi')
+  })
+
+  it('H4: klik judul kolom mengirim sort/order ke server (halaman kembali 1); klik lagi membalik arah; kolom lain mulai naik', async () => {
+    const { wrapper } = await mountList()
+    list.mockClear()
+    await wrapper.get('[data-testid="urut-jabatan"]').trigger('click')
+    await flushPromises()
+    expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, sort: 'jabatan', order: 'asc', status: '1' }))
+    expect(sortTh(wrapper, 'jabatan').getAttribute('aria-sort')).toBe('ascending')
+    expect(sortTh(wrapper, 'nama_nip').getAttribute('aria-sort')).toBe('none')
+
+    await wrapper.get('[data-testid="urut-jabatan"]').trigger('click')
+    await flushPromises()
+    expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ sort: 'jabatan', order: 'desc' }))
+    expect(sortTh(wrapper, 'jabatan').getAttribute('aria-sort')).toBe('descending')
+
+    await wrapper.get('[data-testid="urut-satker"]').trigger('click')
+    await flushPromises()
+    expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ sort: 'satker', order: 'asc' }))
+    expect(list).toHaveBeenCalledTimes(3)
+  })
+
+  it('H4: kolom Unit Kerja (dipilih lewat Filter Kolom) ikut bisa diurutkan; urut juga dipakai pencarian lanjutan', async () => {
+    vi.mocked(pegawaiService.katalogPencarian).mockResolvedValue(KATALOG)
+    vi.mocked(pegawaiService.pencarian).mockResolvedValue({ items: ITEMS.slice(0, 2), total: 2, page: 1, per_page: 10 })
+    const { wrapper } = await mountList()
+    await wrapper.get('[data-testid="urut-gol_ruang"]').trigger('click')
+    await flushPromises()
+    await bukaFilter(wrapper, 'lanjutan')
+    await panel().get('[data-testid="pencarian-baris-0"] [data-field="jenis_rwy"] select').setValue('umum')
+    await panel().get('[data-testid="pencarian-baris-0"] [data-field="atribut"] select').setValue('nama')
+    await panel().get('[data-testid="pencarian-baris-0"] [data-field="nilai"] input').setValue('budi')
+    await panel().get('[data-testid="pencarian-lanjutan"]').trigger('submit')
+    await flushPromises()
+    expect(vi.mocked(pegawaiService.pencarian).mock.lastCall?.[1]).toEqual({ page: 1, per_page: 10, sort: 'gol_ruang', order: 'asc' })
+    await wrapper.get('[data-testid="urut-gol_ruang"]').trigger('click')
+    await flushPromises()
+    expect(vi.mocked(pegawaiService.pencarian).mock.lastCall?.[1]).toEqual({ page: 1, per_page: 10, sort: 'gol_ruang', order: 'desc' })
+  })
+
+  it('H7: kosong karena kata kunci → "Pegawai tidak ditemukan" + "Hapus pencarian" (mengosongkan cari, fokus ke kotak cari); paginasi disembunyikan', async () => {
+    const { wrapper } = await mountList()
+    list.mockResolvedValue({ items: [], total: 0, page: 1, per_page: 10 })
+    await wrapper.get('input[type="search"]').setValue('zzz')
+    await settle()
+    const pesan = wrapper.get('[data-testid="pegawai-empty"] [data-ui="state-message"]')
+    expect(pesan.attributes('data-sebab')).toBe('cari')
+    expect(pesan.text()).toContain('Pegawai tidak ditemukan')
+    expect(wrapper.find('[data-testid="pegawai-kaki"]').exists()).toBe(false)
+    list.mockResolvedValue({ items: ITEMS, total: 57, page: 1, per_page: 10 })
+    await wrapper.get('[data-testid="kosong-hapus-pencarian"]').trigger('click')
+    await settle()
+    expect(list.mock.lastCall?.[0]).toMatchObject({ search: undefined })
+    expect(rows(wrapper)).toHaveLength(10)
+    expect(document.activeElement).toBe(wrapper.get('[data-testid="pegawai-toolbar"] input[type="search"]').element)
+    expect(wrapper.find('[data-testid="pegawai-kaki"]').exists()).toBe(true)
+  })
+
+  it('H7: kosong karena filter → "Tidak ada pegawai yang cocok" + "Reset" (kembali ke Status: Aktif)', async () => {
+    const { wrapper } = await mountList()
+    list.mockResolvedValue({ items: [], total: 0, page: 1, per_page: 10 })
+    await bukaFilter(wrapper)
+    await panel().get('[data-testid="pegawai-filter-status"] input[value="2"]').setValue(true)
+    await klikPanel('filter-terapkan')
+    const pesan = wrapper.get('[data-testid="pegawai-empty"] [data-ui="state-message"]')
+    expect(pesan.attributes('data-sebab')).toBe('filter')
+    expect(pesan.text()).toContain('Tidak ada pegawai yang cocok')
+    await wrapper.get('[data-testid="kosong-reset"]').trigger('click')
+    await flushPromises()
+    expect(list.mock.lastCall?.[0]).toMatchObject({ status: '1' })
+  })
+
+  it('H7: kosong karena pencarian lanjutan → "Tidak ada pegawai yang memenuhi kriteria" + "Ubah Kriteria" (membuka panel di tab Pencarian Lanjutan)', async () => {
+    vi.mocked(pegawaiService.katalogPencarian).mockResolvedValue(KATALOG)
+    vi.mocked(pegawaiService.pencarian).mockResolvedValue({ items: [], total: 0, page: 1, per_page: 10 })
+    const { wrapper } = await mountList()
+    await bukaFilter(wrapper, 'lanjutan')
+    await panel().get('[data-testid="pencarian-baris-0"] [data-field="jenis_rwy"] select').setValue('umum')
+    await panel().get('[data-testid="pencarian-baris-0"] [data-field="atribut"] select').setValue('nama')
+    await panel().get('[data-testid="pencarian-baris-0"] [data-field="nilai"] input').setValue('budi')
+    await panel().get('[data-testid="pencarian-lanjutan"]').trigger('submit')
+    await flushPromises()
+    const pesan = wrapper.get('[data-testid="pegawai-empty"] [data-ui="state-message"]')
+    expect(pesan.attributes('data-sebab')).toBe('lanjutan')
+    expect(pesan.text()).toContain('Tidak ada pegawai yang memenuhi kriteria')
+    await wrapper.get('[data-testid="kosong-ubah-kriteria"]').trigger('click')
+    await flushPromises()
+    expect(panel().findAll('[role="tab"]')[1].attributes('aria-selected')).toBe('true')
+    expect(panel().findAll('[data-testid^="pencarian-baris-"]')).toHaveLength(1)
+  })
+
+  it('H7: belum ada data → tombol "+ Data Pegawai" hanya role 1 dan membuka dialog Tambah; role 3 tanpa tombol; role 8 kosong tanpa kata kunci = belum ada data', async () => {
+    list.mockResolvedValue({ items: [], total: 0, page: 1, per_page: 10 })
+    const admin = await mountList()
+    expect(admin.wrapper.get('[data-testid="pegawai-empty"] [data-ui="state-message"]').attributes('data-sebab')).toBe('belum-ada')
+    await admin.wrapper.get('[data-testid="kosong-tambah"]').trigger('click')
+    await flushPromises()
+    expect(document.body.querySelector('[data-field="nip"]')).not.toBeNull()
+    admin.wrapper.unmount()
+    document.body.innerHTML = ''
+
+    const satker = await mountList(Role.ADMIN_SATKER)
+    expect(satker.wrapper.find('[data-testid="kosong-tambah"]').exists()).toBe(false)
+    satker.wrapper.unmount()
+    document.body.innerHTML = ''
+
+    const pimpinan = await mountList(Role.PIMPINAN)
+    expect(pimpinan.wrapper.get('[data-testid="pegawai-empty"] [data-ui="state-message"]').attributes('data-sebab')).toBe('belum-ada')
+  })
+
+  it('H6: gagal ekspor → toast galat (teks tetap), bukan pemberitahuan di halaman', async () => {
+    vi.mocked(pegawaiService.ekspor).mockRejectedValue(apiError(500))
+    const { wrapper } = await mountList()
+    await pilihFormat('xlsx')
+    const galat = useToast().items.value.filter((t) => t.type === 'error').map((t) => t.message)
+    expect(galat).toHaveLength(1)
+    expect(galat[0]).toMatch(/^Gagal mengekspor: /)
+    expect(wrapper.text()).not.toContain('Gagal mengekspor')
   })
 })
