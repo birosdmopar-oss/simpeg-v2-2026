@@ -64,6 +64,18 @@ describe('UiDrawer', () => {
     expect((document.querySelector('[data-ui="drawer"]') as HTMLElement).className).toContain('sm:max-w-[480px]')
   })
 
+  it('R1: tanpa deskripsi → tanpa aria-describedby (tidak menunjuk id yang tidak ada); dengan deskripsi → menunjuk elemennya', async () => {
+    const w = mount(UiDrawer, { props: { open: true, title: 'Filter' }, attachTo: document.body })
+    await flushPromises()
+    const panel = document.querySelector('[data-ui="drawer"]') as HTMLElement
+    expect(panel.hasAttribute('aria-describedby')).toBe(false)
+    expect(document.getElementById(panel.getAttribute('aria-labelledby')!)?.textContent).toBe('Filter')
+    await w.setProps({ description: 'Saring daftar.' })
+    await flushPromises()
+    const id = (document.querySelector('[data-ui="drawer"]') as HTMLElement).getAttribute('aria-describedby')
+    expect(document.getElementById(id ?? '')?.textContent?.trim()).toBe('Saring daftar.')
+  })
+
   it('fokus terperangkap: isi halaman di luar panel disembunyikan dari pembaca layar dan tidak bisa diklik; Tab tetap di dalam panel', async () => {
     const w = mount(Pemakai, { attachTo: document.body })
     await w.get('[data-testid="pemicu"]').trigger('click')

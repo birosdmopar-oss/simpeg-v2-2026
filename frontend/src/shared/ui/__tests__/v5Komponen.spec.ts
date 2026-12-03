@@ -160,6 +160,14 @@ describe('UiFormDialog', () => {
     expect(document.activeElement).toBe(pemicu)
   })
 
+  it('CR-216 R1: tanpa deskripsi → tanpa aria-describedby (tidak menunjuk id yang tidak ada)', async () => {
+    mount(UiFormDialog, { props: { open: true, title: 'Ubah Agama' }, attachTo: document.body })
+    await flushPromises()
+    const dialog = document.querySelector('[data-ui="form-dialog"]') as HTMLElement
+    expect(dialog.hasAttribute('aria-describedby')).toBe(false)
+    expect(document.getElementById(dialog.getAttribute('aria-labelledby')!)?.textContent).toBe('Ubah Agama')
+  })
+
   it('tombol × menutup (emit update:open false)', async () => {
     const w = mount(UiFormDialog, { props: { open: true, title: 'Ubah Agama' }, attachTo: document.body })
     await flushPromises()

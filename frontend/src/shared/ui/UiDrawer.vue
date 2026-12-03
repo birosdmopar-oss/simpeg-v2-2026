@@ -8,6 +8,7 @@
  * Dibangun di atas radix-vue Dialog seperti `UiFormDialog`: `role="dialog"` berlabel judul, fokus terkunci di dalam
  * panel, Esc / klik backdrop / tombol × menutup (emit `update:open` false), dan fokus kembali ke pemicu saat ditutup.
  * Isi (field, tombol, logika terapkan) milik pemanggil; komponen ini hanya kerangka.
+ * Tanpa `description`, `aria-describedby` tidak dipasang (radix kalau tidak akan menunjuk id yang tidak ada).
  */
 import { X } from 'lucide-vue-next'
 import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
@@ -39,6 +40,7 @@ const LEBAR = { sm: 'sm:max-w-[480px]', md: 'sm:max-w-[640px]' } as const
         :class="LEBAR[size]"
         :data-testid="testid"
         data-ui="drawer"
+        v-bind="description ? {} : { 'aria-describedby': undefined }"
       >
         <header class="flex items-start justify-between gap-4 px-6 pb-3 pt-6">
           <div class="min-w-0">
