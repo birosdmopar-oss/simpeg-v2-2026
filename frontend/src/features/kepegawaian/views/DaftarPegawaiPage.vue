@@ -140,8 +140,13 @@ const PER_PAGE_OPTIONS = ['10', '25', '50'].map((v) => ({ value: v, label: v }))
 
 let requestId = 0
 let timer: ReturnType<typeof setTimeout> | null = null
-/** `muatSegera` sudah memuat sendiri: perubahan `page` ke 1 yang dibuatnya tidak boleh memicu muat kedua (R1 S1/S2). */
-let lewatiPantauPage = false
+/**
+ * Nomor halaman yang diubah oleh kode yang sudah memuat sendiri (`muatSegera` → 1, mundur ke halaman terakhir): pantauan
+ * `page` melewati tepat perubahan ke nilai itu, supaya tidak ada muat kedua.
+ */
+let halamanDilewati: number | null = null
+/** Kata kunci yang dipakai pada muat daftar terakhir (sesudah debounce) — dasar pesan kosong, bukan isi kotak cari. */
+const cariBerlaku = ref('')
 
 /** Hasil satu kali muat: `basi` = respons dibuang karena ada permintaan yang lebih baru. */
 type HasilMuat = 'ok' | '422' | 'gagal' | 'basi'
@@ -150,17 +155,26 @@ async function load(opsi: { pertahankanGalat?: boolean } = {}): Promise<HasilMua
   const current = ++requestId
   loading.value = true
   failure.value = null
+  const kataKunci = search.value
   try {
     const result = kriteria.value
-      ? await pegawaiService.pencarian(kriteria.value, { page: page.value, per_page: Number(perPage.value), sort: filter.value.sort, order: filter.value.order })
+      ? await pegawaiService.pencarian(kriteria.value, { page: page.value, per_page: Number(perPage.value), ...urutBerlaku() })
       : await pegawaiService.list({
           page: page.value,
           per_page: Number(perPage.value),
-          search: search.value || undefined,
-          ...(bolehFilter.value ? filter.value : {}),
+          search: kataKunci || undefined,
+          ...paramFilter(),
         })
     // Abaikan respons yang sudah basi (pengguna keburu mengubah pencarian).
     if (current !== requestId) return 'basi'
+    cariBerlaku.value = kriteria.value ? '' : kataKunci
+    // Halaman lewat batas (mis. baris terakhir di halaman terakhir dihapus): mundur ke halaman terakhir, satu muat ulang.
+    const terakhir = Math.max(1, Math.ceil(result.total / Number(perPage.value)))
+    if (result.items.length === 0 && result.total > 0 && page.value > terakhir) {
+      halamanDilewati = terakhir
+      page.value = terakhir
+      return await load(opsi)
+    }
     rows.value = result.items
     total.value = result.total
     if (!opsi.pertahankanGalat) galatKriteria.value = {}
@@ -180,6 +194,11 @@ async function load(opsi: { pertahankanGalat?: boolean } = {}): Promise<HasilMua
   }
 }
 
+/** Urutan selalu dikirim (juga role 8 yang tidak punya filter): judul kolom bisa diklik oleh semua role. */
+const urutBerlaku = (): Pick<PegawaiFilter, 'sort' | 'order'> => ({ sort: filter.value.sort, order: filter.value.order })
+/** Status/unit/satker/jenis hanya untuk role yang punya filter; urutan untuk semua. */
+const paramFilter = (): Partial<PegawaiFilter> => (bolehFilter.value ? filter.value : urutBerlaku())
+
 function schedule(resetPage: boolean): void {
   if (resetPage) page.value = 1
   if (timer) clearTimeout(timer)
@@ -194,7 +213,7 @@ function muatSegera(opsi: { pertahankanGalat?: boolean } = {}): Promise<HasilMua
   if (timer) clearTimeout(timer)
   timer = null
   if (page.value !== 1) {
-    lewatiPantauPage = true
+    halamanDilewati = 1
     page.value = 1
   }
   return load(opsi)
@@ -202,9 +221,9 @@ function muatSegera(opsi: { pertahankanGalat?: boolean } = {}): Promise<HasilMua
 
 watch([search, perPage], () => schedule(true))
 watch(page, (baru) => {
-  // Flag hanya melewati perubahan ke halaman 1 yang dibuat `muatSegera`; perubahan lain tetap dimuat (flag tak tertinggal).
-  const lewati = lewatiPantauPage && baru === 1
-  lewatiPantauPage = false
+  // Hanya perubahan ke nilai yang dicatat yang dilewati; catatan selalu dilepas supaya tidak tertinggal.
+  const lewati = halamanDilewati === baru
+  halamanDilewati = null
   if (!lewati) schedule(false)
 })
 
@@ -282,7 +301,7 @@ function urutkan(kunci: KunciUrut): void {
 /** Sebab daftar kosong, menentukan pesan dan tombolnya (H7). */
 const sebabKosong = computed<'lanjutan' | 'cari' | 'filter' | 'belum-ada'>(() => {
   if (kriteria.value) return 'lanjutan'
-  if (search.value.trim()) return 'cari'
+  if (cariBerlaku.value.trim()) return 'cari'
   if (bolehFilter.value && !filterBawaan.value) return 'filter'
   return 'belum-ada'
 })
@@ -355,8 +374,8 @@ async function ekspor(format: 'pdf' | 'xlsx' | 'csv'): Promise<void> {
   try {
     // Selalu memakai sumber yang BERLAKU (kriteria atau filter), bukan draf di panel.
     const berkas = kriteria.value
-      ? await pegawaiService.eksporPencarian(format, kolom, kriteria.value)
-      : await pegawaiService.ekspor(format, kolom, { search: search.value || undefined, ...(bolehFilter.value ? filter.value : {}) })
+      ? await pegawaiService.eksporPencarian(format, kolom, kriteria.value, urutBerlaku())
+      : await pegawaiService.ekspor(format, kolom, { search: search.value || undefined, ...paramFilter() })
     simpanBerkas(berkas)
   } catch (error) {
     toast.error(`Gagal mengekspor: ${pesanServer(error)}`)
@@ -377,6 +396,8 @@ async function confirmDelete(): Promise<void> {
   deleteOpen.value = false
   const row = deleting.value
   if (!row) return
+  // Pemberitahuan lama (mis. "Gagal menghapus …" dari percobaan sebelumnya) tidak boleh tertinggal di samping hasil baru.
+  notice.value = null
   busyNip.value = row.nip
   try {
     await pegawaiService.hapus(row.nip)
@@ -574,7 +595,7 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
 
         <!-- CR-217 (H5): pemilih jumlah baris di kaki tabel, di samping paginasi. -->
         <!-- R1: satu baris di ≥ lg (pemilih baris · "Menampilkan …" · paginasi); label hanya tampil mulai xl. -->
-        <div v-if="!failure && (loading || rows.length > 0)" class="flex flex-col gap-3 px-5 lg:flex-row lg:items-center" data-testid="pegawai-kaki">
+        <div v-if="!failure && (loading || total > 0)" class="flex flex-col gap-3 px-5 lg:flex-row lg:items-center" data-testid="pegawai-kaki">
           <div class="flex shrink-0 items-center gap-2">
             <span class="text-[13px] leading-5 text-v5-text-secondary lg:hidden xl:inline" aria-hidden="true" data-testid="label-per-halaman">Baris per halaman</span>
             <div class="w-24 lg:w-20 xl:w-24"><UiSelect v-model="perPage" :options="PER_PAGE_OPTIONS" placeholder="10" aria-label="Baris per halaman" data-testid="pegawai-per-halaman" /></div>

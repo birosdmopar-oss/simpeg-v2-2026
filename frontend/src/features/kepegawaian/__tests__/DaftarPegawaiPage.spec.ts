@@ -157,7 +157,7 @@ describe('DaftarPegawaiPage — ekspor & pencarian lanjutan (MAKE-014)', () => {
     expect(wrapper.get(`[id="${cari.attributes('aria-describedby')}"]`).text()).toBe('Tidak dipakai saat pencarian lanjutan aktif.')
 
     await pilihFormat('csv')
-    expect(pegawaiService.eksporPencarian).toHaveBeenCalledWith('csv', ['jabatan', 'satker', 'gol_ruang', 'jenis_pegawai'], kriteria)
+    expect(pegawaiService.eksporPencarian).toHaveBeenCalledWith('csv', ['jabatan', 'satker', 'gol_ruang', 'jenis_pegawai'], kriteria, { sort: 'nama', order: 'asc' })
 
     // "Ubah" membuka panel di tab Pencarian Lanjutan dengan kriteria terakhir.
     await wrapper.get('[data-testid="chip-lanjutan-ubah"]').trigger('click')
@@ -502,7 +502,8 @@ describe('DaftarPegawaiPage — data', () => {
     expect(wrapper.find('[data-testid="pegawai-toolbar"] input[type="search"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="column-picker-trigger"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="export-trigger"]').exists()).toBe(true)
-    expect(list).toHaveBeenCalledWith({ page: 1, per_page: 10, search: undefined })
+    // CR-218 R1 (S1): tanpa filter, tetapi urutan tetap dikirim.
+    expect(list).toHaveBeenCalledWith({ page: 1, per_page: 10, search: undefined, sort: 'nama', order: 'asc' })
   })
 
   it.each([
@@ -1178,5 +1179,112 @@ describe('DaftarPegawaiPage — catatan review CR-217 R1 (dikerjakan di CR-218)'
     expect(opsi).not.toContain('Satker B1')
     options.mockReset()
     options.mockResolvedValue([])
+  })
+})
+
+describe('DaftarPegawaiPage — R1 CR-218', () => {
+  const hapusBarisPertama = async (wrapper: ReturnType<typeof mount>, nip: string): Promise<void> => {
+    await selectRowAction(wrapper, `pegawai-actions-${nip}`, 'hapus')
+    await flushPromises()
+    ;[...document.body.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Ya, hapus'))?.click()
+  }
+
+  it('S1: role 8 (tanpa filter) — klik judul kolom mengirim sort/order ke daftar dan ke ekspor; status/unit/satker/jenis tetap tidak dikirim', async () => {
+    const klik = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
+    Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:x'), revokeObjectURL: vi.fn() })
+    vi.mocked(pegawaiService.ekspor).mockReset()
+    vi.mocked(pegawaiService.ekspor).mockResolvedValue({ blob: new Blob(['x']), nama: 'daftar.xlsx' })
+    const { wrapper } = await mountList(Role.PIMPINAN)
+    list.mockClear()
+    await wrapper.get('[data-testid="urut-jabatan"]').trigger('click')
+    await wrapper.get('[data-testid="urut-jabatan"]').trigger('click')
+    await flushPromises()
+    expect(list).toHaveBeenLastCalledWith({ page: 1, per_page: 10, search: undefined, sort: 'jabatan', order: 'desc' })
+    expect((wrapper.get('[data-testid="urut-jabatan"]').element.closest('th') as HTMLElement).getAttribute('aria-sort')).toBe('descending')
+    await pilihFormat('xlsx')
+    expect(vi.mocked(pegawaiService.ekspor).mock.lastCall?.[2]).toEqual({ search: undefined, sort: 'jabatan', order: 'desc' })
+    klik.mockRestore()
+  })
+
+  it('R4: ekspor pencarian lanjutan mengikuti urutan judul kolom yang sedang berlaku', async () => {
+    const klik = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
+    Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:x'), revokeObjectURL: vi.fn() })
+    vi.mocked(pegawaiService.katalogPencarian).mockResolvedValue(KATALOG)
+    vi.mocked(pegawaiService.pencarian).mockReset()
+    vi.mocked(pegawaiService.pencarian).mockResolvedValue({ items: ITEMS.slice(0, 2), total: 2, page: 1, per_page: 10 })
+    vi.mocked(pegawaiService.eksporPencarian).mockReset()
+    vi.mocked(pegawaiService.eksporPencarian).mockResolvedValue({ blob: new Blob(['x']), nama: 'pencarian.xlsx' })
+    const { wrapper } = await mountList()
+    await bukaFilter(wrapper, 'lanjutan')
+    await panel().get('[data-testid="pencarian-baris-0"] [data-field="jenis_rwy"] select').setValue('umum')
+    await panel().get('[data-testid="pencarian-baris-0"] [data-field="atribut"] select').setValue('nama')
+    await panel().get('[data-testid="pencarian-baris-0"] [data-field="nilai"] input').setValue('budi')
+    await panel().get('[data-testid="pencarian-lanjutan"]').trigger('submit')
+    await flushPromises()
+    await wrapper.get('[data-testid="urut-satker"]').trigger('click')
+    await wrapper.get('[data-testid="urut-satker"]').trigger('click')
+    await flushPromises()
+    await pilihFormat('xlsx')
+    expect(vi.mocked(pegawaiService.eksporPencarian).mock.lastCall?.[3]).toEqual({ sort: 'satker', order: 'desc' })
+    klik.mockRestore()
+  })
+
+  it('S2: hapus baris terakhir di halaman terakhir → mundur ke halaman terakhir (satu muat ulang), paginasi tetap ada, bukan "Belum ada data"', async () => {
+    // 21 data, 10 per halaman: halaman 3 berisi 1 baris.
+    list.mockImplementation(async (q) => {
+      if (q.page === 3) return { items: ITEMS.slice(0, 1), total: 21, page: 3, per_page: 10 }
+      return { items: ITEMS, total: 21, page: q.page, per_page: 10 }
+    })
+    hapus.mockResolvedValue({ deleted: true, soft_delete: false, item: ITEMS[0] as never })
+    const { wrapper } = await mountList()
+    await wrapper.findAll('nav[aria-label="Paginasi"] button').find((b) => b.text() === '3')?.trigger('click')
+    await settle()
+    expect(rows(wrapper)).toHaveLength(1)
+
+    // Sesudah hapus: halaman 3 kosong tetapi total 20 → halaman terakhir = 2.
+    list.mockImplementation(async (q) => {
+      if (q.page >= 3) return { items: [], total: 20, page: q.page, per_page: 10 }
+      return { items: ITEMS, total: 20, page: q.page, per_page: 10 }
+    })
+    list.mockClear()
+    await hapusBarisPertama(wrapper, ITEMS[0].nip)
+    await vi.waitFor(() => expect(hapus).toHaveBeenCalled())
+    await settle()
+    await settle()
+    expect(list.mock.calls.map((c) => c[0].page)).toEqual([3, 2])
+    expect(rows(wrapper)).toHaveLength(10)
+    expect(wrapper.find('[data-testid="pegawai-empty"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="pegawai-kaki"] nav[aria-label="Paginasi"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="pegawai-kaki"]').text()).toContain('dari 20 data')
+  })
+
+  it('S2: kaki tabel mengikuti total — kosong sungguhan (total 0) tanpa kaki', async () => {
+    list.mockResolvedValue({ items: [], total: 0, page: 1, per_page: 10 })
+    const { wrapper } = await mountList()
+    expect(wrapper.find('[data-testid="pegawai-kaki"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="pegawai-empty"] [data-ui="state-message"]').attributes('data-sebab')).toBe('belum-ada')
+  })
+
+  it('R1: pemberitahuan "Gagal menghapus…" dari percobaan sebelumnya hilang saat hapus berikutnya dikonfirmasi dan berhasil', async () => {
+    hapus.mockRejectedValueOnce(apiError(422, { nip: ['Pegawai tidak dapat dihapus karena masih memiliki data terkait (riwayat, jabatan, akun, dll.).'] }))
+    const { wrapper } = await mountList()
+    await hapusBarisPertama(wrapper, ITEMS[0].nip)
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Gagal menghapus pegawai'))
+    hapus.mockResolvedValue({ deleted: true, soft_delete: false, item: ITEMS[1] as never })
+    await hapusBarisPertama(wrapper, ITEMS[1].nip)
+    await vi.waitFor(() => expect(useToast().items.value.some((t) => t.type === 'success')).toBe(true))
+    expect(wrapper.text()).not.toContain('Gagal menghapus pegawai')
+  })
+
+  it('R2: sebab kosong memakai kata kunci yang sudah diterapkan, bukan ketikan yang belum dimuat', async () => {
+    list.mockResolvedValue({ items: [], total: 0, page: 1, per_page: 10 })
+    const { wrapper } = await mountList()
+    const sebab = () => wrapper.get('[data-testid="pegawai-empty"] [data-ui="state-message"]').attributes('data-sebab')
+    expect(sebab()).toBe('belum-ada')
+    await wrapper.get('input[type="search"]').setValue('zzz')
+    // Belum lewat debounce: daftar kosong ini masih hasil tanpa kata kunci.
+    expect(sebab()).toBe('belum-ada')
+    await settle()
+    expect(sebab()).toBe('cari')
   })
 })
