@@ -7,14 +7,18 @@
  *
  * Penyimpangan disengaja dari mockup: tombol ⋮ berada di kolom "Aksi" paling KANAN (menempel saat digulir),
  * bukan di kiri seperti Gambar 18 — aturan proyek AGENTS.md §1 mewajibkan semua tabel seragam. Menunggu keputusan.
+ *
+ * CR-218 (V5, putusan H4): urut lewat judul kolom (`UiSortableTh`, `aria-sort`) untuk kolom yang punya kunci `sort` di
+ * server (Nama/NIP → nama, Jabatan, Satuan Kerja, Unit Kerja, KP (Gol)); kolom lain berjudul teks biasa. Komponen ini
+ * hanya memancarkan `sort`; halaman yang menentukan arah. Isi keadaan kosong bisa diganti lewat slot `kosong`.
  */
 import { computed } from 'vue'
 
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
-import { UiAvatar, UiBadge, UiStateMessage, UiTableSkeleton, UiTooltip } from '@/shared/ui'
+import { UiAvatar, UiBadge, UiSortableTh, UiStateMessage, UiTableSkeleton, UiTooltip } from '@/shared/ui'
 
-import { COLUMN_BY_KEY, fullName, nadaJenisPegawai } from '../columns'
+import { COLUMN_BY_KEY, fullName, nadaJenisPegawai, type KunciUrut } from '../columns'
 import type { PegawaiListItem } from '../types'
 
 const props = defineProps<{
@@ -24,10 +28,14 @@ const props = defineProps<{
   canDelete: boolean
   /** NIP yang sedang dihapus: item "Hapus" baris itu nonaktif (AGENTS.md §1.4). */
   busyNip?: string | null
+  /** Kunci dan arah urut yang sedang berlaku (untuk `aria-sort` dan ikon judul kolom). */
+  sort?: KunciUrut
+  order?: 'asc' | 'desc'
 }>()
 
 const emit = defineEmits<{
   action: [key: 'detail' | 'hapus', row: PegawaiListItem]
+  sort: [key: KunciUrut]
 }>()
 
 const columns = computed(() => props.columnKeys.map((k) => COLUMN_BY_KEY[k]).filter(Boolean))
@@ -50,9 +58,17 @@ const TH = 'bg-slate-50 px-4 pb-3 pt-4 align-bottom shadow-[inset_0_-1px_0_rgb(2
     <table class="w-full min-w-[52rem] border-collapse text-left text-body1" data-testid="pegawai-table">
       <thead>
         <tr class="text-body2 font-semibold text-slate-900">
-          <th v-for="column in columns" :key="column.key" scope="col" :class="TH">
-            {{ column.label }}
-          </th>
+          <UiSortableTh
+            v-for="column in columns"
+            :key="column.key"
+            :class="TH"
+            :label="column.label"
+            :sortable="!!column.sort"
+            :active="!!column.sort && column.sort === sort"
+            :order="order"
+            :testid="`urut-${column.key}`"
+            @sort="column.sort && emit('sort', column.sort)"
+          />
           <th scope="col" :class="[TH, 'sticky right-0 text-right']">Aksi</th>
         </tr>
       </thead>
@@ -67,7 +83,9 @@ const TH = 'bg-slate-50 px-4 pb-3 pt-4 align-bottom shadow-[inset_0_-1px_0_rgb(2
 
         <tr v-else-if="rows.length === 0">
           <td :colspan="columns.length + 1" class="p-0" data-testid="pegawai-empty">
-            <UiStateMessage type="no-result" title="Tidak ada pegawai yang cocok" description="Ubah kata kunci untuk melihat data lain." />
+            <slot name="kosong">
+              <UiStateMessage type="no-result" title="Tidak ada pegawai yang cocok" description="Ubah kata kunci untuk melihat data lain." />
+            </slot>
           </td>
         </tr>
 

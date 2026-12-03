@@ -18,6 +18,11 @@
  * - R1 (putusan Horii 03-12): status "Semua" tampil sebagai chip "Status: Semua" (ikut dihitung; × mengembalikan ke
  *   bawaan Aktif). Penghematan tinggi di ≥ lg: kaki tabel satu baris (label "Baris per halaman" hanya untuk pembaca
  *   layar di bawah xl) dan, mulai xl, "+ Data Pegawai" pindah ke toolbar; di bawah xl tombol itu tetap di kepala kartu.
+ * CR-218 (putusan H4, H6, H7):
+ * - Urut lewat judul kolom (klik kolom yang sama membalik arah; kolom lain mulai naik); dropdown Urutkan/Arah dihapus.
+ * - Keadaan kosong dibedakan menurut sebab (pencarian lanjutan / kata kunci / filter / belum ada data) dengan tombol yang
+ *   hanya memanggil fungsi yang sudah ada; galat memuat punya "Muat Ulang"; paginasi disembunyikan saat kosong.
+ * - Toast untuk sukses hapus dan gagal ekspor; gagal hapus (422, pesan panjang) tetap pemberitahuan di halaman.
  * - Fokus sesudah chip dihapus pindah ke × chip berikutnya; bila chip habis ke tautan "Reset", lalu tombol Filter
  *   (tidak jatuh ke body).
  *
@@ -46,6 +51,7 @@ import {
   UiSelect,
   UiStateMessage,
   UiTabs,
+  useToast,
   type TabItem,
 } from '@/shared/ui'
 
@@ -54,7 +60,7 @@ import PegawaiFilterPanel, { type LabelFilter, type PegawaiFilter } from '../com
 import PencarianLanjutanPanel from '../components/PencarianLanjutanPanel.vue'
 import PegawaiTable from '../components/PegawaiTable.vue'
 import TambahPegawaiDialog from '../components/TambahPegawaiDialog.vue'
-import { DEFAULT_COLUMN_KEYS, fullName } from '../columns'
+import { DEFAULT_COLUMN_KEYS, fullName, type KunciUrut } from '../columns'
 import { describeApiError, type ApiFailure } from '../services/apiErrors'
 import { simpanBerkas } from '../services/berkasUnduhan'
 import { pegawaiService } from '../services/pegawai.service'
@@ -62,6 +68,7 @@ import type { KriteriaPencarian, PegawaiListItem } from '../types'
 
 const auth = useAuthStore()
 const router = useRouter()
+const toast = useToast()
 
 const isSuperAdmin = computed(() => auth.role === Role.SUPER_ADMIN)
 /** WS2 §3.4.2 #12: filter disembunyikan untuk role 8 (Pimpinan); pencarian tetap ada. */
@@ -70,6 +77,8 @@ const bolehFilter = computed(() => auth.role !== Role.PIMPINAN)
 const bolehLanjutan = computed(() => ([Role.SUPER_ADMIN, Role.ADMIN_SATKER, Role.ADMIN_VIEW_ESELON1, Role.MENTERI] as number[]).includes(auth.role ?? 0))
 const kriteria = ref<KriteriaPencarian[] | null>(null)
 const galatKriteria = ref<Record<string, string>>({})
+/** Galat non-422 (500/jaringan) saat "Cari" pencarian lanjutan; tampil di dalam panel. */
+const galatCari = ref('')
 const mengekspor = ref(false)
 // CR-212: pola label ekspor seragam "<Format> (.<ekst>) — <isi>" (UiExportMenu).
 const EXPORT_FORMATS = [
@@ -88,6 +97,19 @@ const labelFilter = ref<LabelFilter>({ unit: '', satker: '', jenis: '' })
 type TabPanel = 'cepat' | 'lanjutan'
 const panelOpen = ref(false)
 const tab = ref<TabPanel>('cepat')
+/**
+ * Tab Pencarian Lanjutan baru dipasang (dan katalognya baru di-GET) saat pertama kali dibuka selama panel terbuka; sesudah
+ * itu tetap terpasang (v-show) supaya kriteria tidak hilang saat pindah tab. Di-reset saat panel ditutup.
+ */
+const pernahLanjutan = ref(false)
+watch(
+  [tab, panelOpen],
+  ([t, buka]) => {
+    if (!buka) pernahLanjutan.value = false
+    else if (t === 'lanjutan') pernahLanjutan.value = true
+  },
+  { flush: 'sync' },
+)
 const TAB: TabItem[] = [
   { value: 'cepat', label: 'Filter Cepat' },
   { value: 'lanjutan', label: 'Pencarian Lanjutan' },
@@ -118,8 +140,13 @@ const PER_PAGE_OPTIONS = ['10', '25', '50'].map((v) => ({ value: v, label: v }))
 
 let requestId = 0
 let timer: ReturnType<typeof setTimeout> | null = null
-/** `muatSegera` sudah memuat sendiri: perubahan `page` ke 1 yang dibuatnya tidak boleh memicu muat kedua (R1 S1/S2). */
-let lewatiPantauPage = false
+/**
+ * Nomor halaman yang diubah oleh kode yang sudah memuat sendiri (`muatSegera` → 1, mundur ke halaman terakhir): pantauan
+ * `page` melewati tepat perubahan ke nilai itu, supaya tidak ada muat kedua.
+ */
+let halamanDilewati: number | null = null
+/** Kata kunci yang dipakai pada muat daftar terakhir (sesudah debounce) — dasar pesan kosong, bukan isi kotak cari. */
+const cariBerlaku = ref('')
 
 /** Hasil satu kali muat: `basi` = respons dibuang karena ada permintaan yang lebih baru. */
 type HasilMuat = 'ok' | '422' | 'gagal' | 'basi'
@@ -128,17 +155,26 @@ async function load(opsi: { pertahankanGalat?: boolean } = {}): Promise<HasilMua
   const current = ++requestId
   loading.value = true
   failure.value = null
+  const kataKunci = search.value
   try {
     const result = kriteria.value
-      ? await pegawaiService.pencarian(kriteria.value, { page: page.value, per_page: Number(perPage.value), sort: filter.value.sort, order: filter.value.order })
+      ? await pegawaiService.pencarian(kriteria.value, { page: page.value, per_page: Number(perPage.value), ...urutBerlaku() })
       : await pegawaiService.list({
           page: page.value,
           per_page: Number(perPage.value),
-          search: search.value || undefined,
-          ...(bolehFilter.value ? filter.value : {}),
+          search: kataKunci || undefined,
+          ...paramFilter(),
         })
     // Abaikan respons yang sudah basi (pengguna keburu mengubah pencarian).
     if (current !== requestId) return 'basi'
+    cariBerlaku.value = kriteria.value ? '' : kataKunci
+    // Halaman lewat batas (mis. baris terakhir di halaman terakhir dihapus): mundur ke halaman terakhir, satu muat ulang.
+    const terakhir = Math.max(1, Math.ceil(result.total / Number(perPage.value)))
+    if (result.items.length === 0 && result.total > 0 && page.value > terakhir) {
+      halamanDilewati = terakhir
+      page.value = terakhir
+      return await load(opsi)
+    }
     rows.value = result.items
     total.value = result.total
     if (!opsi.pertahankanGalat) galatKriteria.value = {}
@@ -158,6 +194,11 @@ async function load(opsi: { pertahankanGalat?: boolean } = {}): Promise<HasilMua
   }
 }
 
+/** Urutan selalu dikirim (juga role 8 yang tidak punya filter): judul kolom bisa diklik oleh semua role. */
+const urutBerlaku = (): Pick<PegawaiFilter, 'sort' | 'order'> => ({ sort: filter.value.sort, order: filter.value.order })
+/** Status/unit/satker/jenis hanya untuk role yang punya filter; urutan untuk semua. */
+const paramFilter = (): Partial<PegawaiFilter> => (bolehFilter.value ? filter.value : urutBerlaku())
+
 function schedule(resetPage: boolean): void {
   if (resetPage) page.value = 1
   if (timer) clearTimeout(timer)
@@ -172,19 +213,18 @@ function muatSegera(opsi: { pertahankanGalat?: boolean } = {}): Promise<HasilMua
   if (timer) clearTimeout(timer)
   timer = null
   if (page.value !== 1) {
-    lewatiPantauPage = true
+    halamanDilewati = 1
     page.value = 1
   }
   return load(opsi)
 }
 
 watch([search, perPage], () => schedule(true))
-watch(page, () => {
-  if (lewatiPantauPage) {
-    lewatiPantauPage = false
-    return
-  }
-  schedule(false)
+watch(page, (baru) => {
+  // Hanya perubahan ke nilai yang dicatat yang dilewati; catatan selalu dilepas supaya tidak tertinggal.
+  const lewati = halamanDilewati === baru
+  halamanDilewati = null
+  if (!lewati) schedule(false)
 })
 
 onMounted(load)
@@ -196,6 +236,7 @@ onBeforeUnmount(() => {
 function bukaPanel(tujuan: TabPanel): void {
   draf.value = { ...filter.value }
   galatKriteria.value = {}
+  galatCari.value = ''
   tab.value = tujuan === 'lanjutan' && bolehLanjutan.value ? 'lanjutan' : 'cepat'
   panelOpen.value = true
 }
@@ -217,6 +258,7 @@ function resetDraf(): void {
 /** "Cari" Pencarian Lanjutan. 422 → galat per kriteria tampil di panel dan sumber daftar sebelumnya dipulihkan. */
 async function cariLanjutan(isi: KriteriaPencarian[]): Promise<void> {
   const sebelum = kriteria.value
+  galatCari.value = ''
   kriteria.value = isi
   const hasil = await muatSegera()
   // Diputuskan dari hasil permintaan INI, bukan dari keadaan bersama (yang bisa ditimpa permintaan lain).
@@ -225,8 +267,16 @@ async function cariLanjutan(isi: KriteriaPencarian[]): Promise<void> {
     await muatSegera({ pertahankanGalat: true })
     return
   }
+  // 500/jaringan: bukan sukses — pesan tampil di panel, sumber sebelumnya dipulihkan, filter cepat tidak disentuh.
+  if (hasil === 'gagal') {
+    const pesan = failure.value?.message ?? ''
+    kriteria.value = sebelum
+    await muatSegera()
+    galatCari.value = pesan
+    return
+  }
   // Disusul permintaan yang lebih baru: jangan menyimpulkan apa pun; panel tetap terbuka.
-  if (hasil === 'basi') return
+  if (hasil !== 'ok') return
   // Berhasil: Filter Cepat dilepas (kembali ke bawaan) supaya keduanya tidak aktif bersamaan.
   filter.value = { ...BAWAAN, sort: filter.value.sort, order: filter.value.order }
   labelFilter.value = { unit: '', satker: '', jenis: '' }
@@ -239,6 +289,26 @@ function tutupLanjutan(): void {
   kriteria.value = null
   fokusSetelahChip(0)
   void muatSegera()
+}
+
+/** Klik judul kolom: kolom yang sama membalik arah, kolom lain mulai naik. Berlaku juga saat pencarian lanjutan aktif. */
+function urutkan(kunci: KunciUrut): void {
+  const sama = filter.value.sort === kunci
+  filter.value = { ...filter.value, sort: kunci, order: sama && filter.value.order === 'asc' ? 'desc' : 'asc' }
+  void muatSegera()
+}
+
+/** Sebab daftar kosong, menentukan pesan dan tombolnya (H7). */
+const sebabKosong = computed<'lanjutan' | 'cari' | 'filter' | 'belum-ada'>(() => {
+  if (kriteria.value) return 'lanjutan'
+  if (cariBerlaku.value.trim()) return 'cari'
+  if (bolehFilter.value && !filterBawaan.value) return 'filter'
+  return 'belum-ada'
+})
+
+function hapusPencarian(): void {
+  search.value = ''
+  void nextTick(() => akarEl.value?.querySelector<HTMLElement>('[data-testid="pegawai-toolbar"] input[type="search"]')?.focus())
 }
 
 // ── Chip filter aktif ───────────────────────────────────────────────────────────────────────────────────────────
@@ -304,11 +374,11 @@ async function ekspor(format: 'pdf' | 'xlsx' | 'csv'): Promise<void> {
   try {
     // Selalu memakai sumber yang BERLAKU (kriteria atau filter), bukan draf di panel.
     const berkas = kriteria.value
-      ? await pegawaiService.eksporPencarian(format, kolom, kriteria.value)
-      : await pegawaiService.ekspor(format, kolom, { search: search.value || undefined, ...(bolehFilter.value ? filter.value : {}) })
+      ? await pegawaiService.eksporPencarian(format, kolom, kriteria.value, urutBerlaku())
+      : await pegawaiService.ekspor(format, kolom, { search: search.value || undefined, ...paramFilter() })
     simpanBerkas(berkas)
   } catch (error) {
-    notice.value = `Gagal mengekspor: ${pesanServer(error)}`
+    toast.error(`Gagal mengekspor: ${pesanServer(error)}`)
   } finally {
     mengekspor.value = false
   }
@@ -326,10 +396,12 @@ async function confirmDelete(): Promise<void> {
   deleteOpen.value = false
   const row = deleting.value
   if (!row) return
+  // Pemberitahuan lama (mis. "Gagal menghapus …" dari percobaan sebelumnya) tidak boleh tertinggal di samping hasil baru.
+  notice.value = null
   busyNip.value = row.nip
   try {
     await pegawaiService.hapus(row.nip)
-    notice.value = `Data pegawai ${fullName(row)} (${row.nip}) dihapus permanen.`
+    toast.success(`Data pegawai ${fullName(row)} (${row.nip}) dihapus permanen.`)
     void load()
   } catch (error) {
     notice.value = `Gagal menghapus pegawai: ${pesanServer(error)}`
@@ -457,7 +529,11 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
 
         <!-- CR-215: galat memuat memakai State Message V5; teks = pesan yang sama seperti sebelumnya. -->
         <div v-if="failure" data-testid="pegawai-failure">
-          <UiStateMessage :type="failure.kind === 'unavailable' ? 'no-data' : 'error'" :title="failure.message" />
+          <UiStateMessage :type="failure.kind === 'unavailable' ? 'no-data' : 'error'" :title="failure.message">
+            <template #actions>
+              <UiButton variant="secondary" data-testid="pegawai-muat-ulang" @click="load()">Muat Ulang</UiButton>
+            </template>
+          </UiStateMessage>
         </div>
 
         <PegawaiTable
@@ -467,12 +543,59 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
           :loading="loading"
           :can-delete="isSuperAdmin"
           :busy-nip="busyNip"
+          :sort="filter.sort"
+          :order="filter.order"
           @action="onAction"
-        />
+          @sort="urutkan"
+        >
+          <template #kosong>
+            <UiStateMessage
+              v-if="sebabKosong === 'lanjutan'"
+              type="no-result"
+              title="Tidak ada pegawai yang memenuhi kriteria"
+              description="Ubah kriteria pencarian lanjutan untuk melihat data lain."
+              data-sebab="lanjutan"
+            >
+              <template #actions>
+                <UiButton variant="secondary" data-testid="kosong-ubah-kriteria" @click="bukaPanel('lanjutan')">Ubah Kriteria</UiButton>
+              </template>
+            </UiStateMessage>
+            <UiStateMessage
+              v-else-if="sebabKosong === 'cari'"
+              type="no-result"
+              title="Pegawai tidak ditemukan"
+              description="Ubah kata kunci untuk melihat data lain."
+              data-sebab="cari"
+            >
+              <template #actions>
+                <UiButton variant="secondary" data-testid="kosong-hapus-pencarian" @click="hapusPencarian">Hapus pencarian</UiButton>
+              </template>
+            </UiStateMessage>
+            <UiStateMessage
+              v-else-if="sebabKosong === 'filter'"
+              type="no-result"
+              title="Tidak ada pegawai yang cocok"
+              description="Ubah atau reset filter untuk melihat data lain."
+              data-sebab="filter"
+            >
+              <template #actions>
+                <UiButton variant="secondary" data-testid="kosong-reset" @click="resetFilter">Reset</UiButton>
+              </template>
+            </UiStateMessage>
+            <UiStateMessage v-else type="no-data" title="Belum ada data pegawai" data-sebab="belum-ada">
+              <template v-if="isSuperAdmin" #actions>
+                <UiButton variant="accent" data-testid="kosong-tambah" @click="tambahOpen = true">
+                  <template #icon-left><Plus class="h-4 w-4" aria-hidden="true" /></template>
+                  Data Pegawai
+                </UiButton>
+              </template>
+            </UiStateMessage>
+          </template>
+        </PegawaiTable>
 
         <!-- CR-217 (H5): pemilih jumlah baris di kaki tabel, di samping paginasi. -->
         <!-- R1: satu baris di ≥ lg (pemilih baris · "Menampilkan …" · paginasi); label hanya tampil mulai xl. -->
-        <div v-if="!failure" class="flex flex-col gap-3 px-5 lg:flex-row lg:items-center" data-testid="pegawai-kaki">
+        <div v-if="!failure && (loading || total > 0)" class="flex flex-col gap-3 px-5 lg:flex-row lg:items-center" data-testid="pegawai-kaki">
           <div class="flex shrink-0 items-center gap-2">
             <span class="text-[13px] leading-5 text-v5-text-secondary lg:hidden xl:inline" aria-hidden="true" data-testid="label-per-halaman">Baris per halaman</span>
             <div class="w-24 lg:w-20 xl:w-24"><UiSelect v-model="perPage" :options="PER_PAGE_OPTIONS" placeholder="10" aria-label="Baris per halaman" data-testid="pegawai-per-halaman" /></div>
@@ -491,7 +614,8 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
       <!-- R1 (C2): kedua tab tetap terpasang selama panel terbuka (v-show), supaya kriteria yang sedang diisi tidak
            hilang saat berpindah tab. -->
       <PegawaiFilterPanel v-show="tab === 'cepat'" ref="panelCepat" v-model="draf" />
-      <div v-if="bolehLanjutan" v-show="tab === 'lanjutan'" class="space-y-4">
+      <div v-if="bolehLanjutan && pernahLanjutan" v-show="tab === 'lanjutan'" class="space-y-4">
+        <UiNotice v-if="galatCari" tone="danger" data-testid="pencarian-galat">{{ galatCari }}</UiNotice>
         <UiNotice tone="info" data-testid="pencarian-info">
           Pencarian lanjutan hanya menampilkan pegawai aktif; filter dan pencarian biasa tidak dipakai.
         </UiNotice>

@@ -1,13 +1,15 @@
 <script setup lang="ts">
 /**
  * Isi tab "Filter Cepat" pada panel samping Daftar Pegawai (B-20 penutup, MAKE-014; legacy
- * `views/hr/employee/list.php` :86-157): status pegawai, unit → satuan kerja (bertingkat), jenis pegawai, dan urutan.
+ * `views/hr/employee/list.php` :86-157): status pegawai, unit → satuan kerja (bertingkat), dan jenis pegawai.
  * Opsi dari master options (G-02/G-03, entri aktif). Hanya UX — lingkup pemanggil (PegawaiScope) tetap ditegakkan
  * server, jadi role 3 hanya mendapat pegawai dalam lingkupnya meski memilih unit lain.
  *
  * CR-217 (V5): `v-model` di sini adalah DRAF — baru berlaku ke daftar setelah halaman menekan "Terapkan". Status berupa
  * radio Aktif / Tidak Aktif / Semua (pilihan "Semua" dipertahankan, putusan H3). `labels()` (expose) memberi nama opsi
- * yang sedang dipilih untuk teks chip filter aktif. Urutkan/Arah masih di sini sampai urut lewat judul kolom (CR-218).
+ * yang sedang dipilih untuk teks chip filter aktif.
+ * CR-218 (H4): dropdown Urutkan/Arah dihapus; urut lewat judul kolom tabel (nilai `sort`/`order` tetap bagian dari model
+ * supaya ikut terkirim, tetapi tidak diubah di panel ini).
  */
 import { onMounted, ref, watch } from 'vue'
 
@@ -28,18 +30,6 @@ const STATUS: RadioOption[] = [
   { value: '1', label: 'Aktif' },
   { value: '2', label: 'Tidak Aktif' },
   { value: '', label: 'Semua' },
-]
-const URUT: SelectOption[] = [
-  { value: 'nama', label: 'Nama' },
-  { value: 'nip', label: 'NIP' },
-  { value: 'jabatan', label: 'Jabatan' },
-  { value: 'unit', label: 'Unit Kerja' },
-  { value: 'satker', label: 'Satuan Kerja' },
-  { value: 'gol_ruang', label: 'Golongan' },
-]
-const ARAH: SelectOption[] = [
-  { value: 'asc', label: 'Naik (A–Z)' },
-  { value: 'desc', label: 'Turun (Z–A)' },
 ]
 
 const unit = ref<SelectOption[]>([])
@@ -62,13 +52,17 @@ onMounted(async () => {
   if (model.value.id_unit) satker.value = await muat('satker', model.value.id_unit)
 })
 
+let urutSatker = 0
 watch(
   () => model.value.id_unit,
   async (idUnit, lama) => {
     if (idUnit === lama) return
     // Opsi lama dibuang dulu supaya satker unit sebelumnya tidak bisa dipilih selagi opsi baru dimuat.
+    const ini = ++urutSatker
     satker.value = []
-    satker.value = idUnit ? await muat('satker', idUnit) : []
+    const hasil = idUnit ? await muat('satker', idUnit) : []
+    // Penjaga urutan (A → B → A): respons yang datang terlambat untuk unit lama tidak menimpa opsi unit terakhir.
+    if (ini === urutSatker) satker.value = hasil
   },
 )
 
@@ -130,21 +124,5 @@ defineExpose({ labels })
       data-testid="pegawai-filter-jenis"
       @update:model-value="(v) => set('id_jenis_pegawai', v)"
     />
-    <div class="grid gap-4 sm:grid-cols-2">
-      <UiSelect
-        :model-value="model.sort"
-        label="Urutkan"
-        :options="URUT"
-        data-testid="pegawai-filter-sort"
-        @update:model-value="(v) => set('sort', v as PegawaiFilter['sort'])"
-      />
-      <UiSelect
-        :model-value="model.order"
-        label="Arah"
-        :options="ARAH"
-        data-testid="pegawai-filter-order"
-        @update:model-value="(v) => set('order', v as PegawaiFilter['order'])"
-      />
-    </div>
   </div>
 </template>

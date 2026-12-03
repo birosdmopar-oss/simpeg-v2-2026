@@ -5,11 +5,15 @@
  * `GET pegawai` (MAKE-010): biodata `pegawai` + snapshot jabatan (`pegawai_mutasi_jabatan`) + pangkat (`pegawai_kp`).
  * Kolom legacy lain (90 kolom `L_employee::list`) belum dibawa (kartu lanjutan); ekspor memakai kolom yang sama (MAKE-014).
  */
-import type { PegawaiListItem } from './types'
+import type { PegawaiListItem, PegawaiListQuery } from './types'
+
+export type KunciUrut = NonNullable<PegawaiListQuery['sort']>
 
 export interface PegawaiColumn {
   key: string
   label: string
+  /** Kunci `sort` server untuk kolom ini (CR-218); tanpa nilai = kolom tidak bisa diurutkan (judul tanpa tombol). */
+  sort?: KunciUrut
   /** Kolom terkunci selalu tampil dan tidak ada di popup Filter Kolom. */
   locked?: boolean
   /** Teks yang dipakai untuk filter kolom & isi sel. */
@@ -24,12 +28,12 @@ const JENIS_KELAMIN: Record<number, string> = { 1: 'Laki-laki', 2: 'Perempuan' }
 const text = (value: string | null | undefined): string => value ?? ''
 
 export const COLUMNS: PegawaiColumn[] = [
-  { key: 'nama_nip', label: 'Nama/NIP', locked: true, value: (r) => `${fullName(r)} ${r.nip}` },
+  { key: 'nama_nip', label: 'Nama/NIP', locked: true, sort: 'nama', value: (r) => `${fullName(r)} ${r.nip}` },
   { key: 'nip_lama', label: 'NIP Lama', value: (r) => text(r.nip_lama) },
-  { key: 'jabatan', label: 'Jabatan', value: (r) => text(r.jabatan) },
-  { key: 'satker', label: 'Satuan Kerja', value: (r) => text(r.satker) },
-  { key: 'unit', label: 'Unit Kerja', value: (r) => text(r.unit) },
-  { key: 'gol_ruang', label: 'KP (Gol)', value: (r) => text(r.gol_ruang) },
+  { key: 'jabatan', label: 'Jabatan', sort: 'jabatan', value: (r) => text(r.jabatan) },
+  { key: 'satker', label: 'Satuan Kerja', sort: 'satker', value: (r) => text(r.satker) },
+  { key: 'unit', label: 'Unit Kerja', sort: 'unit', value: (r) => text(r.unit) },
+  { key: 'gol_ruang', label: 'KP (Gol)', sort: 'gol_ruang', value: (r) => text(r.gol_ruang) },
   { key: 'pangkat', label: 'Pangkat', value: (r) => text(r.pangkat) },
   { key: 'jenis_pegawai', label: 'Jenis Pegawai', value: (r) => text(r.jenis_pegawai) },
   { key: 'jenis_status', label: 'Jenis Status', value: (r) => text(r.jenis_status) },

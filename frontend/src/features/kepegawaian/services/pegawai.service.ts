@@ -78,8 +78,9 @@ export const pegawaiService = {
     return data
   },
 
-  eksporPencarian(format: 'csv' | 'xlsx', kolom: string[], kriteria: KriteriaPencarian[]): Promise<BerkasUnduhan> {
-    return kirimBerkas('/pegawai/pencarian/export', { format, kolom: kolom.join(','), kriteria }, 'pencarian_pegawai')
+  /** `urut` (CR-218 R1): urutan yang sedang tampil di tabel, supaya berkas ekspor berurutan sama. */
+  eksporPencarian(format: 'csv' | 'xlsx', kolom: string[], kriteria: KriteriaPencarian[], urut: Pick<PegawaiListQuery, 'sort' | 'order'> = {}): Promise<BerkasUnduhan> {
+    return kirimBerkas('/pegawai/pencarian/export', { format, kolom: kolom.join(','), kriteria, ...urut }, 'pencarian_pegawai')
   },
 
   async detail(nip: string): Promise<PegawaiDetail> {
