@@ -8,12 +8,11 @@
  * Penyimpangan disengaja dari mockup: tombol ⋮ berada di kolom "Aksi" paling KANAN (menempel saat digulir),
  * bukan di kiri seperti Gambar 18 — aturan proyek AGENTS.md §1 mewajibkan semua tabel seragam. Menunggu keputusan.
  */
-import { SearchX } from 'lucide-vue-next'
 import { computed } from 'vue'
 
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
-import { UiAvatar, UiBadge, UiTooltip } from '@/shared/ui'
+import { UiAvatar, UiBadge, UiStateMessage, UiTableSkeleton, UiTooltip } from '@/shared/ui'
 
 import { COLUMN_BY_KEY, fullName, nadaJenisPegawai } from '../columns'
 import type { PegawaiListItem } from '../types'
@@ -59,20 +58,16 @@ const TH = 'bg-slate-50 px-4 pb-3 pt-4 align-bottom shadow-[inset_0_-1px_0_rgb(2
       </thead>
 
       <tbody class="divide-y divide-slate-200">
-        <template v-if="loading && rows.length === 0">
-          <tr v-for="n in 5" :key="`s-${n}`" aria-hidden="true">
-            <td v-for="column in columns" :key="column.key" class="px-4 py-4">
-              <div class="h-4 w-3/4 animate-pulse rounded bg-slate-200" />
-            </td>
-            <td class="sticky right-0 bg-white px-4 py-4" />
-          </tr>
-        </template>
+        <!-- CR-215: skeleton dan keadaan kosong memakai komponen V5 bersama (UiTableSkeleton / UiStateMessage); teks tetap. -->
+        <tr v-if="loading && rows.length === 0">
+          <td :colspan="columns.length + 1" class="p-0" data-testid="pegawai-loading">
+            <UiTableSkeleton :rows="8" :cols="Math.min(columns.length, 6)" label="Memuat data pegawai" />
+          </td>
+        </tr>
 
         <tr v-else-if="rows.length === 0">
-          <td :colspan="columns.length + 1" class="px-4 py-14 text-center" data-testid="pegawai-empty">
-            <SearchX class="mx-auto mb-3 h-8 w-8 text-slate-300" aria-hidden="true" />
-            <p class="text-body1 font-medium text-slate-700">Tidak ada pegawai yang cocok</p>
-            <p class="text-body2 text-slate-500">Ubah kata kunci untuk melihat data lain.</p>
+          <td :colspan="columns.length + 1" class="p-0" data-testid="pegawai-empty">
+            <UiStateMessage type="no-result" title="Tidak ada pegawai yang cocok" description="Ubah kata kunci untuk melihat data lain." />
           </td>
         </tr>
 

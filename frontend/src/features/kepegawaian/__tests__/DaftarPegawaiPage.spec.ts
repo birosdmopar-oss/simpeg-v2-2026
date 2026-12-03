@@ -109,7 +109,8 @@ describe('DaftarPegawaiPage — ekspor & pencarian lanjutan (MAKE-014)', () => {
     await baris0().get('[data-field="nilai"] input').setValue('budi')
     await wrapper.get('[data-testid="pencarian-tambah"]').trigger('click')
     const baris1 = wrapper.get('[data-testid="pencarian-baris-1"]')
-    await baris1.get('[data-field="hubung"] select').setValue('OR')
+    // CR-215: penghubung = pil radio DAN/ATAU di antara kartu (dulu dropdown); nilai yang dikirim tetap AND/OR.
+    await baris1.get('[data-field="hubung"] input[value="OR"]').setValue(true)
     await baris1.get('[data-field="jenis_rwy"] select').setValue('jabatan')
     expect(baris1.findAll('[data-field="jenis_data"] option').map((o) => o.text())).toContain('Data Terakhir')
     await baris1.get('[data-field="atribut"] select').setValue('jabatan')
@@ -428,7 +429,8 @@ describe('DaftarPegawaiPage — tampilan V5 (CR-200 D)', () => {
     expect(readFileSync(resolve(__dirname, '../components/PegawaiColumnPicker.vue'), 'utf-8')).toContain(':collision-padding="16"')
     const el = document.body.querySelector<HTMLElement>('[data-testid="column-picker"]')
     expect(el?.className).toContain('max-h-[var(--radix-popover-content-available-height)]')
-    expect(el?.className).toContain('w-[min(42rem,calc(100vw-2rem))]')
+    // CR-215: lebar popup 340 px (satu lajur), tetap dibatasi lebar layar.
+    expect(el?.className).toContain('w-[min(340px,calc(100vw-2rem))]')
   })
 
   it('D2: toolbar satu kolom di < sm (kontrol selebar kartu), satu baris di ≥ sm', async () => {
@@ -458,5 +460,75 @@ describe('DaftarPegawaiPage — tampilan V5 (CR-200 D)', () => {
     expect(header).toBeGreaterThan(10)
     expect(pojok).toBeGreaterThan(header)
     expect(pojok).toBeLessThan(20)
+  })
+})
+
+describe('DaftarPegawaiPage — tampilan V5 visual murni (CR-215)', () => {
+  it('memuat pertama: UiTableSkeleton (role status, aria-busy) di dalam tabel; header kolom tetap ada', async () => {
+    list.mockReturnValue(new Promise(() => undefined))
+    const { wrapper } = await mountList()
+    const kerangka = wrapper.get('[data-testid="pegawai-loading"] [data-ui="table-skeleton"]')
+    expect(kerangka.attributes('role')).toBe('status')
+    expect(kerangka.attributes('aria-busy')).toBe('true')
+    expect(kerangka.attributes('aria-label')).toBe('Memuat data pegawai')
+    expect(wrapper.findAll('[data-testid="pegawai-table"] thead th').length).toBeGreaterThan(1)
+    expect(wrapper.find('[data-testid="pegawai-empty"]').exists()).toBe(false)
+  })
+
+  it('kosong: UiStateMessage tipe no-result dengan teks yang sama seperti sebelumnya', async () => {
+    list.mockResolvedValue({ items: [], total: 0, page: 1, per_page: 10 })
+    const { wrapper } = await mountList()
+    const pesan = wrapper.get('[data-testid="pegawai-empty"] [data-ui="state-message"]')
+    expect(pesan.attributes('data-state')).toBe('no-result')
+    expect(pesan.attributes('role')).toBe('status')
+    expect(pesan.text()).toContain('Tidak ada pegawai yang cocok')
+    expect(pesan.text()).toContain('Ubah kata kunci untuk melihat data lain.')
+  })
+
+  it.each([
+    [404, 'error', 'alert'],
+    [501, 'no-data', 'status'],
+  ])('galat %i: UiStateMessage tipe %s (role %s)', async (status, tipe, peran) => {
+    list.mockRejectedValue(apiError(status))
+    const { wrapper } = await mountList()
+    const pesan = wrapper.get('[data-testid="pegawai-failure"] [data-ui="state-message"]')
+    expect(pesan.attributes('data-state')).toBe(tipe)
+    expect(pesan.attributes('role')).toBe(peran)
+  })
+
+  it('tombol "+ Data Pegawai" memakai varian aksen (CTA Tambah V5)', async () => {
+    const { wrapper } = await mountList()
+    expect(wrapper.get('[data-testid="add-pegawai"]').classes()).toContain('bg-brand-accent')
+  })
+
+  it('popup Filter Kolom: berjudul "Filter Kolom", tombol Tutup tetap ada, daftar satu lajur', async () => {
+    const { wrapper } = await mountList()
+    await wrapper.get('[data-testid="column-picker-trigger"]').trigger('click')
+    await flushPromises()
+    const el = document.body.querySelector<HTMLElement>('[data-testid="column-picker"]')
+    expect(el?.querySelector('[data-testid="column-picker-title"]')?.textContent).toBe('Filter Kolom')
+    expect(el?.querySelector('button[aria-label="Tutup"]')).not.toBeNull()
+    expect(el?.innerHTML).not.toContain('columns-2')
+  })
+
+  it('Pencarian Lanjutan: kartu "Kriteria N" berlabel; penghubung = grup radio pil berlabel, bawaan DAN', async () => {
+    vi.mocked(pegawaiService.katalogPencarian).mockResolvedValue(KATALOG)
+    const { wrapper } = await mountList()
+    await wrapper.get('[data-testid="pencarian-toggle"]').trigger('click')
+    await flushPromises()
+    const baris0 = wrapper.get('[data-testid="pencarian-baris-0"]')
+    expect(baris0.get('section').attributes('aria-label')).toBe('Kriteria 1')
+    expect(baris0.text()).toContain('Kriteria 1')
+    expect(baris0.find('[data-field="hubung"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="pencarian-tambah"]').trigger('click')
+    const hubung = wrapper.get('[data-testid="pencarian-baris-1"] [data-field="hubung"]')
+    expect(hubung.element.tagName).toBe('FIELDSET')
+    expect(hubung.get('legend').text()).toBe('Penghubung kriteria 1 dan 2')
+    expect(hubung.findAll('input[type="radio"]').map((r) => r.attributes('value'))).toEqual(['AND', 'OR'])
+    expect((hubung.get('input[value="AND"]').element as HTMLInputElement).checked).toBe(true)
+    expect(hubung.text()).toContain('DAN (AND)')
+    expect(hubung.text()).toContain('ATAU (OR)')
+    expect(wrapper.find('[data-testid="pencarian-baris-1"] button[aria-label="Hapus kriteria 2"]').exists()).toBe(true)
   })
 })
