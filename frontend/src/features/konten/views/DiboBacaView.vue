@@ -43,7 +43,7 @@ async function load(): Promise<void> {
     items.value = r.items
     total.value = r.total
   } catch (e) {
-    error.value = isApiError(e) ? e.message : 'Gagal memuat DIBO.'
+    error.value = isApiError(e) ? e.message : 'Gagal memuat kamus kepegawaian.'
   } finally {
     loading.value = false
   }
@@ -87,7 +87,7 @@ onMounted(async () => {
 <template>
   <section class="flex flex-col gap-4" data-testid="konten-dibo-baca">
     <div>
-      <h1 class="text-xl font-semibold text-slate-900">DIBO</h1>
+      <h1 class="text-xl font-semibold text-slate-900">Kamus Digital Kepegawaian</h1>
       <p class="text-sm text-v5-text-secondary">Dokumen dan peraturan kepegawaian yang dibagikan untuk Anda.</p>
     </div>
 
@@ -125,7 +125,7 @@ onMounted(async () => {
             <td colspan="5" class="p-0"><UiTableSkeleton :rows="6" :cols="5" /></td>
           </tr>
           <tr v-else-if="items.length === 0">
-            <td colspan="5" class="px-4 py-8 text-center text-slate-500" data-testid="dibo-kosong">Belum ada DIBO yang cocok.</td>
+            <td colspan="5" class="px-4 py-8 text-center text-slate-500" data-testid="dibo-kosong">Belum ada kamus kepegawaian yang cocok.</td>
           </tr>
           <tr v-for="row in items" v-else :key="row.id" class="hover:bg-slate-50" :data-testid="`dibo-row-${row.id}`">
             <td class="whitespace-nowrap px-4 py-3 font-medium text-slate-800">{{ row.nomor || '—' }}</td>
@@ -143,7 +143,7 @@ onMounted(async () => {
                   type="button"
                   class="inline-flex items-center gap-1 rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                   :disabled="mengunduh === `${row.id}-${no}`"
-                  :aria-label="`Unduh berkas ${no} DIBO ${row.nomor}`"
+                  :aria-label="`Unduh berkas ${no} kamus kepegawaian ${row.nomor}`"
                   :data-testid="`dibo-unduh-${row.id}-${no}`"
                   @click="unduh(row, no)"
                 >

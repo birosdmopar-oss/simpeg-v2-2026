@@ -25,7 +25,7 @@ describe('buildNav — fase aktif 8 (rilis menu Fase 8, CR-135)', () => {
   })
 
   // Menu lengkap per role (urut sidebar). Role 1: "Halo Simpeg" dua kali = master admin (Pengaturan) + halaman tiket (Pusat Bantuan).
-  const BERITA = ['Portal Berita', 'DIBO']
+  const BERITA = ['Portal Berita', 'Kamus Kepegawaian']
   it.each([
     [
       Role.SUPER_ADMIN,
@@ -90,7 +90,7 @@ describe('buildNav — fase aktif 8 (rilis menu Fase 8, CR-135)', () => {
 
   it('Struktur Organisasi untuk semua role login (dan tanpa role)', () => {
     expect(rolesWith('Struktur Organisasi')).toEqual(Object.values(Role))
-    expect(labels(null)).toEqual(['Beranda', 'Struktur Organisasi', 'Portal Berita', 'DIBO', 'FAQ'])
+    expect(labels(null)).toEqual(['Beranda', 'Struktur Organisasi', 'Portal Berita', 'Kamus Kepegawaian', 'FAQ'])
   })
 
   it('Pengajuan Data Umum (antrean B-04) = role 1, 3', () => {

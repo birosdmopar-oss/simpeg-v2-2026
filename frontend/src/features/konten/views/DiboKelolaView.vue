@@ -51,7 +51,7 @@ async function load(): Promise<void> {
     items.value = r.items
     total.value = r.total
   } catch (e) {
-    error.value = pesan(e, 'Gagal memuat DIBO.')
+    error.value = pesan(e, 'Gagal memuat kamus kepegawaian.')
   } finally {
     loading.value = false
   }
@@ -62,7 +62,7 @@ async function loadJenis(): Promise<void> {
     const jenis = await masterKontenService('dibo-jenis').list()
     opsiJenis.value = jenis.filter((j) => j.status === '1').map((j) => ({ value: j.id, label: j.nama }))
   } catch (e) {
-    error.value = `Gagal memuat jenis DIBO. ${pesan(e, '')}`.trim()
+    error.value = `Gagal memuat jenis kamus kepegawaian. ${pesan(e, '')}`.trim()
   }
 }
 
@@ -77,7 +77,7 @@ function goTo(n: number): void {
 }
 
 function onSaved(): void {
-  notice.value = editing.value ? 'DIBO diperbarui.' : 'DIBO ditambahkan.'
+  notice.value = editing.value ? 'Kamus kepegawaian diperbarui.' : 'Kamus kepegawaian ditambahkan.'
   void load()
 }
 
@@ -110,9 +110,9 @@ function onRowAction(row: DiboRow, key: string): void {
   if (key === 'edit') {
     editing.value = row
     formOpen.value = true
-  } else if (key === 'deactivate') void jalankan(() => diboKelolaService.setStatus(row.id, '2'), 'DIBO dinonaktifkan.', 'Gagal mengubah status.')
-  else if (key === 'activate') void jalankan(() => diboKelolaService.setStatus(row.id, '1'), 'DIBO diaktifkan.', 'Gagal mengubah status.')
-  else if (key === 'restore') void jalankan(() => diboKelolaService.setStatus(row.id, '1'), 'DIBO dipulihkan.', 'Gagal memulihkan.')
+  } else if (key === 'deactivate') void jalankan(() => diboKelolaService.setStatus(row.id, '2'), 'Kamus kepegawaian dinonaktifkan.', 'Gagal mengubah status.')
+  else if (key === 'activate') void jalankan(() => diboKelolaService.setStatus(row.id, '1'), 'Kamus kepegawaian diaktifkan.', 'Gagal mengubah status.')
+  else if (key === 'restore') void jalankan(() => diboKelolaService.setStatus(row.id, '1'), 'Kamus kepegawaian dipulihkan.', 'Gagal memulihkan.')
   else if (key === 'delete') confirm.value = { open: true, row, loading: false }
 }
 
@@ -122,7 +122,7 @@ async function onConfirmDelete(): Promise<void> {
   confirm.value.loading = true
   try {
     await diboKelolaService.remove(row.id)
-    notice.value = 'DIBO dihapus; bisa dipulihkan lewat filter status Dihapus.'
+    notice.value = 'Kamus kepegawaian dihapus; bisa dipulihkan lewat filter status Dihapus.'
     confirm.value.open = false
     await load()
   } catch (e) {
@@ -143,8 +143,8 @@ onMounted(() => {
   <section class="page-fill flex flex-col gap-4" data-testid="konten-dibo-kelola">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 class="text-xl font-semibold text-slate-900">Kelola DIBO</h1>
-        <p class="text-sm text-v5-text-secondary">Dokumen yang dibagikan ke pegawai. Pegawai hanya melihat DIBO berstatus Aktif.</p>
+        <h1 class="text-xl font-semibold text-slate-900">Kelola Kamus Kepegawaian</h1>
+        <p class="text-sm text-v5-text-secondary">Dokumen yang dibagikan ke pegawai. Pegawai hanya melihat kamus kepegawaian berstatus Aktif.</p>
       </div>
       <button
         type="button"
@@ -152,7 +152,7 @@ onMounted(() => {
         data-testid="konten-dibo-add"
         @click="(editing = null), (formOpen = true)"
       >
-        <Plus class="h-4 w-4" /> Tambah DIBO
+        <Plus class="h-4 w-4" /> Tambah Kamus Kepegawaian
       </button>
     </div>
 
@@ -181,7 +181,7 @@ onMounted(() => {
             <td colspan="7" class="p-0"><UiTableSkeleton :rows="6" :cols="7" /></td>
           </tr>
           <tr v-else-if="items.length === 0">
-            <td colspan="7" class="px-4 py-8 text-center text-slate-500">Belum ada DIBO yang cocok.</td>
+            <td colspan="7" class="px-4 py-8 text-center text-slate-500">Belum ada kamus kepegawaian yang cocok.</td>
           </tr>
           <tr v-for="row in items" v-else :key="row.id" class="hover:bg-slate-50" :data-testid="`konten-dibo-row-${row.id}`">
             <td class="whitespace-nowrap px-4 py-3 font-medium text-slate-800">{{ row.nomor || '—' }}</td>
@@ -197,7 +197,7 @@ onMounted(() => {
             <td class="px-4 py-3 text-right">
               <RowActionsMenu
                 :actions="rowActions(row)"
-                :label="`Aksi untuk DIBO ${row.nomor}`"
+                :label="`Aksi untuk kamus kepegawaian ${row.nomor}`"
                 :testid="`konten-dibo-actions-${row.id}`"
                 @select="onRowAction(row, $event)"
               />
@@ -219,7 +219,7 @@ onMounted(() => {
 
     <ConfirmDialog
       v-model:open="confirm.open"
-      title="Hapus DIBO ini?"
+      title="Hapus kamus kepegawaian ini?"
       description="Statusnya menjadi Dihapus sehingga tidak tampil ke pegawai, dan bisa dipulihkan."
       danger
       confirm-label="Hapus"
