@@ -77,6 +77,8 @@ const bolehFilter = computed(() => auth.role !== Role.PIMPINAN)
 const bolehLanjutan = computed(() => ([Role.SUPER_ADMIN, Role.ADMIN_SATKER, Role.ADMIN_VIEW_ESELON1, Role.MENTERI] as number[]).includes(auth.role ?? 0))
 const kriteria = ref<KriteriaPencarian[] | null>(null)
 const galatKriteria = ref<Record<string, string>>({})
+/** Galat non-422 (500/jaringan) saat "Cari" pencarian lanjutan; tampil di dalam panel. */
+const galatCari = ref('')
 const mengekspor = ref(false)
 // CR-212: pola label ekspor seragam "<Format> (.<ekst>) — <isi>" (UiExportMenu).
 const EXPORT_FORMATS = [
@@ -95,6 +97,19 @@ const labelFilter = ref<LabelFilter>({ unit: '', satker: '', jenis: '' })
 type TabPanel = 'cepat' | 'lanjutan'
 const panelOpen = ref(false)
 const tab = ref<TabPanel>('cepat')
+/**
+ * Tab Pencarian Lanjutan baru dipasang (dan katalognya baru di-GET) saat pertama kali dibuka selama panel terbuka; sesudah
+ * itu tetap terpasang (v-show) supaya kriteria tidak hilang saat pindah tab. Di-reset saat panel ditutup.
+ */
+const pernahLanjutan = ref(false)
+watch(
+  [tab, panelOpen],
+  ([t, buka]) => {
+    if (!buka) pernahLanjutan.value = false
+    else if (t === 'lanjutan') pernahLanjutan.value = true
+  },
+  { flush: 'sync' },
+)
 const TAB: TabItem[] = [
   { value: 'cepat', label: 'Filter Cepat' },
   { value: 'lanjutan', label: 'Pencarian Lanjutan' },
@@ -186,12 +201,11 @@ function muatSegera(opsi: { pertahankanGalat?: boolean } = {}): Promise<HasilMua
 }
 
 watch([search, perPage], () => schedule(true))
-watch(page, () => {
-  if (lewatiPantauPage) {
-    lewatiPantauPage = false
-    return
-  }
-  schedule(false)
+watch(page, (baru) => {
+  // Flag hanya melewati perubahan ke halaman 1 yang dibuat `muatSegera`; perubahan lain tetap dimuat (flag tak tertinggal).
+  const lewati = lewatiPantauPage && baru === 1
+  lewatiPantauPage = false
+  if (!lewati) schedule(false)
 })
 
 onMounted(load)
@@ -203,6 +217,7 @@ onBeforeUnmount(() => {
 function bukaPanel(tujuan: TabPanel): void {
   draf.value = { ...filter.value }
   galatKriteria.value = {}
+  galatCari.value = ''
   tab.value = tujuan === 'lanjutan' && bolehLanjutan.value ? 'lanjutan' : 'cepat'
   panelOpen.value = true
 }
@@ -224,6 +239,7 @@ function resetDraf(): void {
 /** "Cari" Pencarian Lanjutan. 422 → galat per kriteria tampil di panel dan sumber daftar sebelumnya dipulihkan. */
 async function cariLanjutan(isi: KriteriaPencarian[]): Promise<void> {
   const sebelum = kriteria.value
+  galatCari.value = ''
   kriteria.value = isi
   const hasil = await muatSegera()
   // Diputuskan dari hasil permintaan INI, bukan dari keadaan bersama (yang bisa ditimpa permintaan lain).
@@ -232,8 +248,16 @@ async function cariLanjutan(isi: KriteriaPencarian[]): Promise<void> {
     await muatSegera({ pertahankanGalat: true })
     return
   }
+  // 500/jaringan: bukan sukses — pesan tampil di panel, sumber sebelumnya dipulihkan, filter cepat tidak disentuh.
+  if (hasil === 'gagal') {
+    const pesan = failure.value?.message ?? ''
+    kriteria.value = sebelum
+    await muatSegera()
+    galatCari.value = pesan
+    return
+  }
   // Disusul permintaan yang lebih baru: jangan menyimpulkan apa pun; panel tetap terbuka.
-  if (hasil === 'basi') return
+  if (hasil !== 'ok') return
   // Berhasil: Filter Cepat dilepas (kembali ke bawaan) supaya keduanya tidak aktif bersamaan.
   filter.value = { ...BAWAAN, sort: filter.value.sort, order: filter.value.order }
   labelFilter.value = { unit: '', satker: '', jenis: '' }
@@ -569,7 +593,8 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
       <!-- R1 (C2): kedua tab tetap terpasang selama panel terbuka (v-show), supaya kriteria yang sedang diisi tidak
            hilang saat berpindah tab. -->
       <PegawaiFilterPanel v-show="tab === 'cepat'" ref="panelCepat" v-model="draf" />
-      <div v-if="bolehLanjutan" v-show="tab === 'lanjutan'" class="space-y-4">
+      <div v-if="bolehLanjutan && pernahLanjutan" v-show="tab === 'lanjutan'" class="space-y-4">
+        <UiNotice v-if="galatCari" tone="danger" data-testid="pencarian-galat">{{ galatCari }}</UiNotice>
         <UiNotice tone="info" data-testid="pencarian-info">
           Pencarian lanjutan hanya menampilkan pegawai aktif; filter dan pencarian biasa tidak dipakai.
         </UiNotice>

@@ -1065,3 +1065,118 @@ describe('DaftarPegawaiPage — urut judul kolom, kosong per sebab, toast (CR-21
     expect(wrapper.text()).not.toContain('Gagal mengekspor')
   })
 })
+
+describe('DaftarPegawaiPage — catatan review CR-217 R1 (dikerjakan di CR-218)', () => {
+  const katalog = () => vi.mocked(pegawaiService.katalogPencarian)
+
+  it('katalog pencarian lanjutan baru di-GET saat tab Pencarian Lanjutan pertama kali dibuka, sekali per pembukaan panel', async () => {
+    katalog().mockReset()
+    katalog().mockResolvedValue(KATALOG)
+    const { wrapper } = await mountList()
+    await bukaFilter(wrapper)
+    expect(katalog()).not.toHaveBeenCalled()
+    expect(panel().find('[data-testid="pencarian-lanjutan"]').exists()).toBe(false)
+    await klikPanel('filter-terapkan')
+    expect(katalog()).not.toHaveBeenCalled()
+
+    await bukaFilter(wrapper, 'lanjutan')
+    expect(katalog()).toHaveBeenCalledTimes(1)
+    await panel().get('[data-testid="pencarian-baris-0"] [data-field="jenis_rwy"] select').setValue('umum')
+    await panel().findAll('[role="tab"]')[0].trigger('click')
+    await panel().findAll('[role="tab"]')[1].trigger('click')
+    await flushPromises()
+    // Pindah tab tidak memuat ulang katalog dan tidak menghapus isi.
+    expect(katalog()).toHaveBeenCalledTimes(1)
+    expect((panel().get('[data-testid="pencarian-baris-0"] [data-field="jenis_rwy"] select').element as HTMLSelectElement).value).toBe('umum')
+  })
+
+  it('Cari gagal 500 → bukan sukses: panel tetap terbuka dengan pesan, tanpa chip lanjutan, filter cepat tidak ter-reset, daftar sebelumnya pulih', async () => {
+    const options = vi.mocked(masterService.options)
+    options.mockImplementation(async (entity: string) => (entity === 'jenis-pegawai' ? [{ id: '1', nama: 'PNS', parent: null }] : []))
+    katalog().mockResolvedValue(KATALOG)
+    vi.mocked(pegawaiService.pencarian).mockReset()
+    vi.mocked(pegawaiService.pencarian).mockRejectedValue(apiError(500))
+    const { wrapper } = await mountList()
+    await bukaFilter(wrapper)
+    await panel().get('[data-testid="pegawai-filter-jenis"] select').setValue('1')
+    await klikPanel('filter-terapkan')
+    await bukaFilter(wrapper, 'lanjutan')
+    await panel().get('[data-testid="pencarian-baris-0"] [data-field="jenis_rwy"] select').setValue('umum')
+    await panel().get('[data-testid="pencarian-baris-0"] [data-field="atribut"] select').setValue('nama')
+    await panel().get('[data-testid="pencarian-baris-0"] [data-field="nilai"] input').setValue('budi')
+    list.mockClear()
+    await panel().get('[data-testid="pencarian-lanjutan"]').trigger('submit')
+    await flushPromises()
+
+    expect(panel().exists()).toBe(true)
+    expect(panel().get('[data-testid="pencarian-galat"]').text().length).toBeGreaterThan(0)
+    expect(wrapper.find('[data-testid="chip-lanjutan"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="pegawai-failure"]').exists()).toBe(false)
+    // Filter cepat yang berlaku tetap (Jenis Pegawai: PNS) dan daftar dimuat ulang darinya tepat sekali.
+    expect(wrapper.get('[data-testid="chip-id_jenis_pegawai"]').text()).toBe('Jenis Pegawai: PNS')
+    expect(list).toHaveBeenCalledTimes(1)
+    expect(list.mock.lastCall?.[0]).toMatchObject({ id_jenis_pegawai: '1', status: '1' })
+    expect(rows(wrapper)).toHaveLength(10)
+    // Kriteria yang diisi tidak hilang, bisa diperbaiki dan dicoba lagi.
+    expect((panel().get('[data-testid="pencarian-baris-0"] [data-field="nilai"] input').element as HTMLInputElement).value).toBe('budi')
+    options.mockReset()
+    options.mockResolvedValue([])
+  })
+
+  it('pantauan halaman: sesudah aksi segera di halaman 3, pindah halaman berikutnya tetap memuat (flag tidak tertinggal)', async () => {
+    const { wrapper } = await mountList()
+    const ke = async (n: string) => {
+      await wrapper.findAll('nav[aria-label="Paginasi"] button').find((b) => b.text() === n)?.trigger('click')
+      await settle()
+    }
+    await ke('3')
+    await wrapper.get('[data-testid="chip-status"] button').trigger('click')
+    await settle()
+    list.mockClear()
+    await ke('2')
+    expect(list).toHaveBeenCalledTimes(1)
+    expect(list.mock.lastCall?.[0]).toMatchObject({ page: 2 })
+    // Aksi segera di halaman 1 (page tidak berubah) lalu pindah halaman: tetap satu muat per langkah.
+    await ke('1')
+    list.mockClear()
+    await wrapper.get('[data-testid="chip-status"] button').trigger('click')
+    await settle()
+    expect(list).toHaveBeenCalledTimes(1)
+    await ke('2')
+    expect(list).toHaveBeenCalledTimes(2)
+    expect(list.mock.lastCall?.[0]).toMatchObject({ page: 2 })
+  })
+
+  it('opsi satker: respons terlambat untuk unit lama (A → B → A) tidak menimpa opsi unit terakhir', async () => {
+    const options = vi.mocked(masterService.options)
+    const tunda: Record<string, (v: { id: string; nama: string; parent: string | null }[]) => void> = {}
+    let panggilanA = 0
+    options.mockImplementation((entity: string, parent?: string | null) => {
+      if (entity === 'unit') return Promise.resolve([{ id: 'A', nama: 'Unit A', parent: null }, { id: 'B', nama: 'Unit B', parent: null }])
+      if (entity === 'satker' && parent === 'B') return new Promise((selesai) => (tunda.B = selesai))
+      if (entity === 'satker' && parent === 'A') {
+        panggilanA++
+        return Promise.resolve([{ id: 'A1', nama: 'Satker A1', parent: 'A' }])
+      }
+      return Promise.resolve([])
+    })
+    const { wrapper } = await mountList()
+    await bukaFilter(wrapper)
+    const unit = () => panel().get('[data-testid="pegawai-filter-unit"] select')
+    await unit().setValue('A')
+    await flushPromises()
+    await unit().setValue('B')
+    await flushPromises()
+    await unit().setValue('A')
+    await flushPromises()
+    expect(panggilanA).toBe(2)
+    // Respons unit B baru datang sekarang: harus diabaikan.
+    tunda.B([{ id: 'B1', nama: 'Satker B1', parent: 'B' }])
+    await flushPromises()
+    const opsi = panel().findAll('[data-testid="pegawai-filter-satker"] option').map((o) => o.text())
+    expect(opsi).toContain('Satker A1')
+    expect(opsi).not.toContain('Satker B1')
+    options.mockReset()
+    options.mockResolvedValue([])
+  })
+})

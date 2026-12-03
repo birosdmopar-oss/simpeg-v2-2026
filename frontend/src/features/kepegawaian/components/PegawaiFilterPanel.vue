@@ -52,13 +52,17 @@ onMounted(async () => {
   if (model.value.id_unit) satker.value = await muat('satker', model.value.id_unit)
 })
 
+let urutSatker = 0
 watch(
   () => model.value.id_unit,
   async (idUnit, lama) => {
     if (idUnit === lama) return
     // Opsi lama dibuang dulu supaya satker unit sebelumnya tidak bisa dipilih selagi opsi baru dimuat.
+    const ini = ++urutSatker
     satker.value = []
-    satker.value = idUnit ? await muat('satker', idUnit) : []
+    const hasil = idUnit ? await muat('satker', idUnit) : []
+    // Penjaga urutan (A → B → A): respons yang datang terlambat untuk unit lama tidak menimpa opsi unit terakhir.
+    if (ini === urutSatker) satker.value = hasil
   },
 )
 
