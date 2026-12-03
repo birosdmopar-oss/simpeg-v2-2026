@@ -95,6 +95,21 @@ async function pilihLingkup(wrapper: Awaited<ReturnType<typeof mountPage>>, nila
   await flushPromises()
 }
 
+/** CR-212: ekspor lewat UiExportMenu "Ekspor" (menu PDF/Excel), bukan dua tombol "Unduh PDF"/"Unduh XLSX". */
+const menuEkspor = () => document.body.querySelector('[data-testid="export-menu"]')
+async function bukaEkspor(): Promise<void> {
+  if (!menuEkspor()) document.body.querySelector<HTMLElement>('[data-testid="dokumen-ekspor"]')?.click()
+  await flushPromises()
+}
+async function pilihEkspor(format: 'pdf' | 'xlsx'): Promise<void> {
+  await bukaEkspor()
+  document.body.querySelector<HTMLElement>(`[data-testid="export-menu"] [data-format="${format}"]`)?.click()
+  await flushPromises()
+}
+async function pdfNonaktif(): Promise<boolean> {
+  await bukaEkspor()
+  return document.body.querySelector('[data-testid="export-menu"] [data-format="pdf"]')?.hasAttribute('data-disabled') ?? false
+}
 const panggilDaftar = (jenis: DokumenJenis) => get.mock.calls.filter(([url]) => url === `/dokumen/${jenis}`)
 
 enableAutoUnmount(afterEach)
@@ -123,7 +138,7 @@ describe('DokumenPage — daftar & unduh (MAKE-037)', () => {
     expect(header).not.toContain('NIP LAMA') // kolom lengkap hanya di XLSX
     expect(wrapper.get('[data-testid="dokumen-row-196805152000032001"]').text()).toContain('Citra, S.H.')
 
-    await wrapper.get('[data-testid="dokumen-unduh-xlsx"]').trigger('click')
+    await pilihEkspor('xlsx')
     await flushPromises()
     expect(ambilBerkas).toHaveBeenCalledWith('/dokumen/duk/xlsx', 'dokumen_duk', {})
     expect(simpanBerkas).toHaveBeenCalledWith(berkas)
@@ -140,14 +155,14 @@ describe('DokumenPage — daftar & unduh (MAKE-037)', () => {
     pasangApi()
     const wrapper = await mountPage('duk')
 
-    expect(wrapper.get('[data-testid="dokumen-unduh-pdf"]').attributes('disabled')).toBeDefined()
+    expect(await pdfNonaktif()).toBe(true)
     expect(wrapper.get('[data-testid="dokumen-pdf-alasan"]').text()).toContain('PDF hanya tersedia per unit/satker')
 
     await pilihLingkup(wrapper, 'satker:31')
     expect(panggilDaftar('duk').at(-1)?.[1]).toEqual({ params: { lingkup: 'satker', id: '31', page: '1', per_page: '20' } })
     expect(wrapper.find('[data-testid="dokumen-pdf-alasan"]').exists()).toBe(false)
 
-    await wrapper.get('[data-testid="dokumen-unduh-pdf"]').trigger('click')
+    await pilihEkspor('pdf')
     await flushPromises()
     expect(ambilBerkas).toHaveBeenCalledWith('/dokumen/duk/pdf', 'dokumen_duk', { lingkup: 'satker', id: '31' })
   })
@@ -157,14 +172,14 @@ describe('DokumenPage — daftar & unduh (MAKE-037)', () => {
     const wrapper = await mountPage('nominatif')
     await pilihLingkup(wrapper, 'unit:3')
 
-    expect(wrapper.get('[data-testid="dokumen-unduh-pdf"]').attributes('disabled')).toBeDefined()
+    expect(await pdfNonaktif()).toBe(true)
     expect(wrapper.get('[data-testid="dokumen-pdf-alasan"]').text()).toContain('Persempit lingkup atau unduh XLSX')
 
     // Data berubah di server sesudah daftar dimuat: 422 tetap terbaca.
     pasangApi({ total: 2 })
     await pilihLingkup(wrapper, 'satker:31')
     vi.mocked(ambilBerkas).mockRejectedValueOnce(galatBlob(422, { status: 'error', message: 'Validasi gagal.', errors: { lingkup: ['Persempit lingkup atau unduh XLSX.'] } }))
-    await wrapper.get('[data-testid="dokumen-unduh-pdf"]').trigger('click')
+    await pilihEkspor('pdf')
     await flushPromises()
     expect(wrapper.get('[data-testid="dokumen-unduh-galat"]').text()).toBe('Persempit lingkup atau unduh XLSX.')
     expect(simpanBerkas).not.toHaveBeenCalled()
@@ -182,7 +197,7 @@ describe('DokumenPage — daftar & unduh (MAKE-037)', () => {
     await flushPromises()
     expect(panggilDaftar('pensiun').at(-1)?.[1]).toEqual({ params: { page: '1', per_page: '20', tahun: '2027', sampai: '2029' } })
 
-    await wrapper.get('[data-testid="dokumen-unduh-xlsx"]').trigger('click')
+    await pilihEkspor('xlsx')
     await flushPromises()
     expect(ambilBerkas).toHaveBeenCalledWith('/dokumen/pensiun/xlsx', 'dokumen_pensiun', { tahun: '2027', sampai: '2029' })
   })
@@ -210,7 +225,7 @@ describe('DokumenPage — Baperjakat (MAKE-037)', () => {
     pasangApi()
     const wrapper = await mountPage('baperjakat')
 
-    await wrapper.get('[data-testid="dokumen-unduh-xlsx"]').trigger('click')
+    await pilihEkspor('xlsx')
     await flushPromises()
     expect(kirimBerkas).not.toHaveBeenCalled()
     expect(wrapper.get('[data-testid="dokumen-bap-nip-galat"]').text()).toBe('Pilih minimal satu pegawai.')
@@ -222,7 +237,7 @@ describe('DokumenPage — Baperjakat (MAKE-037)', () => {
     await wrapper.get('[data-testid="dokumen-bap-teks"]').setValue('Catatan')
     expect(wrapper.get('[data-testid="dokumen-baperjakat"]').text()).toContain('1 pegawai dipilih')
 
-    await wrapper.get('[data-testid="dokumen-unduh-xlsx"]').trigger('click')
+    await pilihEkspor('xlsx')
     await flushPromises()
     expect(kirimBerkas).toHaveBeenCalledWith('/dokumen/baperjakat/xlsx', { nip: ['198501012010011002'], judul: 'Rapat Baperjakat', teks: 'Catatan' }, 'dokumen_baperjakat')
   })
@@ -241,7 +256,7 @@ describe('DokumenPage — Baperjakat (MAKE-037)', () => {
     expect(wrapper.get('[data-testid="dokumen-baperjakat"]').text()).toContain('1 pegawai dipilih')
 
     vi.mocked(kirimBerkas).mockRejectedValueOnce(galatBlob(422, { status: 'error', message: 'Validasi gagal.', errors: { nip: ['NIP tidak ditemukan, nonaktif, atau di luar lingkup Anda: 198501012010011002.'] } }))
-    await wrapper.get('[data-testid="dokumen-unduh-pdf"]').trigger('click')
+    await pilihEkspor('pdf')
     await flushPromises()
     expect(kirimBerkas).toHaveBeenCalledWith('/dokumen/baperjakat/pdf', { nip: ['198501012010011002'], judul: 'Baperjakat' }, 'dokumen_baperjakat')
     expect(wrapper.get('[data-testid="dokumen-unduh-galat"]').text()).toContain('di luar lingkup Anda')

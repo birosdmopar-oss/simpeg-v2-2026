@@ -4,6 +4,8 @@
  */
 export { default as UiAvatar } from './UiAvatar.vue'
 export { default as UiBadge } from './UiBadge.vue'
+export { default as UiCountBadge } from './UiCountBadge.vue'
+export { panjangKarakter, potongKarakter, teksHitung, vBatasKarakter } from './batasKarakter'
 export { default as UiBarChart } from './UiBarChart.vue'
 export { default as UiBreadcrumb } from './UiBreadcrumb.vue'
 export { default as UiButton } from './UiButton.vue'

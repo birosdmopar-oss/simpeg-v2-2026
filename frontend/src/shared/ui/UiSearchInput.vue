@@ -7,10 +7,14 @@
  * `class`/`style` pemanggil tetap di wadah (lebar), atribut lain — termasuk `data-testid` dan `aria-label` —
  * diteruskan ke `<input>` supaya test dan pembaca layar menyasar kotak ketiknya.
  *
+ * CR-212 R2: `maxChars` = batas keras code point (direktif `vBatasKarakter`), pengganti `maxlength` native UTF-16.
+ *
  * Reusable.
  */
 import { Search } from 'lucide-vue-next'
 import { computed, useAttrs, useId } from 'vue'
+
+import { vBatasKarakter } from './batasKarakter'
 
 defineOptions({ inheritAttrs: false })
 
@@ -20,8 +24,9 @@ withDefaults(
     placeholder?: string
     label?: string
     size?: 'md' | 'lg'
+    maxChars?: number
   }>(),
-  { modelValue: '', placeholder: 'Cari...', label: 'Cari', size: 'md' },
+  { modelValue: '', placeholder: 'Cari...', label: 'Cari', size: 'md', maxChars: undefined },
 )
 
 const emit = defineEmits<{ 'update:modelValue': [value: string]; submit: [] }>()
@@ -47,6 +52,7 @@ const keInput = computed(() => Object.fromEntries(Object.entries(attrs).filter((
         class="w-full rounded-v5-md border border-v5-border bg-white pl-10 pr-3 text-[14px] text-v5-text outline-none transition placeholder:text-v5-text-muted hover:border-v5-border-hover focus:border-brand-tertiary focus:ring-2 focus:ring-brand-tertiary focus:ring-offset-2 focus:ring-offset-white"
         :class="size === 'lg' ? 'h-12' : 'h-[38px]'"
         v-bind="keInput"
+        v-batas-karakter="maxChars"
         @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)"
         @keyup.enter="emit('submit')"
       />

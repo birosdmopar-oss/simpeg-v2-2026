@@ -161,7 +161,7 @@ async function onSubmit(): Promise<void> {
             :error="err('id_kategori')"
             :class="FORM_WIDE_CLASS"
           />
-          <FormField v-model="form.subjek" name="subjek" label="Subjek" required :error="err('subjek')" :class="FORM_WIDE_CLASS" />
+          <FormField v-model="form.subjek" name="subjek" label="Subjek" required :max-chars="BATAS_TIKET.subjek" :error="err('subjek')" :class="FORM_WIDE_CLASS" />
           <FormField
             v-model="form.pesan"
             name="pesan"
@@ -169,6 +169,7 @@ async function onSubmit(): Promise<void> {
             type="textarea"
             required
             :hint="`Maksimal ${BATAS_TIKET.pesan.toLocaleString('id-ID')} karakter.`"
+            :max-chars="BATAS_TIKET.pesan"
             :error="err('pesan')"
             :class="FORM_WIDE_CLASS"
           />

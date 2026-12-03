@@ -6,7 +6,7 @@
  * **Gerbang:** aktif hanya bila `ACTIVE_PHASE >= 8` **dan** role sesi ∈ 1–7 **dan** `!auth.mustChangePassword` (preseden
  * lonceng dan widget Vanya). `watch` atas syarat: begitu syarat tidak terpenuhi (logout, ganti role, wajib ganti password)
  * polling dihentikan dan angka dikosongkan lewat `resetHaloSimpeg()`; begitu terpenuhi lagi, polling dimulai.
- * Lonceng tetap memakai `tiket_belum_dibaca` ringkasan notifikasi (= `Ringkasan.total`) dan memuat ulang sendiri.
+ * CR-212 R2 (putusan Horii): lonceng & menu Notifikasi TIDAK lagi menghitung `tiket_belum_dibaca`; tiket hanya di menu Halo.
  */
 import { computed, effectScope, getCurrentScope, onScopeDispose, watch, type ComputedRef, type EffectScope } from 'vue'
 

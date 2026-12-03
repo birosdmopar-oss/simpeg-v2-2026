@@ -143,6 +143,26 @@ describe('DataPresensiPage', () => {
   })
 })
 
+describe('CR-212 R3: kotak tanggal bersih saat pegawai berganti', () => {
+  it('ketik 31/02 di "Dari tanggal" pegawai A → buka pegawai B → teks & galat tanggal kosong', async () => {
+    server(false)
+    const { router } = await mountPage('/presensi/data?nip=199001012020011001')
+    const mulai = () => document.body.querySelector<HTMLInputElement>('[data-testid="data-presensi-tgl-mulai"] input') as HTMLInputElement
+    mulai().focus()
+    for (const ch of '31022026') {
+      mulai().dispatchEvent(new InputEvent('beforeinput', { data: ch, inputType: 'insertText', bubbles: true, cancelable: true }))
+      await flushPromises()
+    }
+    expect(mulai().value).toBe('31/02/2026')
+    expect(testid('data-presensi-tgl-mulai')?.textContent).toContain('Format tanggal tidak valid')
+    await router.push('/presensi/data?nip=199002022020012002')
+    await flushPromises()
+    await flushPromises()
+    expect(mulai().value).toBe('')
+    expect(testid('data-presensi-tgl-mulai')?.textContent).not.toContain('Format tanggal tidak valid')
+  })
+})
+
 describe('CR-082 T5A-04: fokus setelah Hapus memuat ulang detail', () => {
   it('Hapus lalu muat ulang → baris lama tetap terpasang; fokus pindah ke ⋮ baris tetangga, bukan body', async () => {
     const DETAIL_SETELAH = { ...DETAIL(true), items: DETAIL(true).items.filter((b) => b.tgl !== '2026-10-27'), total: '2' }

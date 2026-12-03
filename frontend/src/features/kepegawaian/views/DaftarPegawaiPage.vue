@@ -46,9 +46,10 @@ const lanjutanOpen = ref(false)
 const kriteria = ref<KriteriaPencarian[] | null>(null)
 const galatKriteria = ref<Record<string, string>>({})
 const mengekspor = ref(false)
+// CR-212: pola label ekspor seragam "<Format> (.<ekst>) — <isi>" (UiExportMenu).
 const EXPORT_FORMATS = [
-  { key: 'xlsx' as const, label: 'Ekspor Excel (.xlsx)' },
-  { key: 'csv' as const, label: 'Ekspor CSV' },
+  { key: 'xlsx' as const, isi: 'Kolom tampil sesuai filter' },
+  { key: 'csv' as const, isi: 'Kolom tampil sesuai filter' },
 ]
 const filter = ref<PegawaiFilter>({ status: '1', id_unit: '', id_satker: '', id_jenis_pegawai: '', sort: 'nama', order: 'asc' })
 
@@ -205,7 +206,7 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
           <template #icon-left><SlidersHorizontal class="h-4 w-4" aria-hidden="true" /></template>
           Pencarian Lanjutan
         </UiButton>
-        <UiExportMenu :formats="EXPORT_FORMATS" :disabled="mengekspor" @select="ekspor" />
+        <UiExportMenu :formats="EXPORT_FORMATS" :loading="mengekspor" @select="ekspor" />
       </template>
 
       <div class="mt-2 flex min-h-0 flex-1 flex-col gap-5 pb-5">

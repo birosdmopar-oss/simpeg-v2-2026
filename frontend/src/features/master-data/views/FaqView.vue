@@ -7,7 +7,7 @@
  * Kelola konten ada di halaman Master Data (role 1).
  *
  * CR-199 (V5, izin #26.6): tetap navigasi topik → sub topik → artikel seperti main (bukan accordion Figma). Kartu kaca
- * untuk judul + pencarian (UiSearchInput, testid/maxlength/debounce tetap), daftar topik, dan panel konten; tautan V5;
+ * untuk judul + pencarian (UiSearchInput, testid/debounce tetap; batas karakter `maxChars` CR-212 R2), daftar topik, dan panel konten; tautan V5;
  * State Message untuk galat/kosong (Coba lagi memanggil loadTree yang sudah ada). Rating tetap Membantu / Kurang
  * Membantu (FaqRatingWidget bergaya V5).
  */
@@ -236,7 +236,7 @@ onBeforeUnmount(cancelSearchTimer)
 
       <UiSearchInput
         v-model="searchInput"
-        :maxlength="FAQ_SEARCH_MAX_LENGTH"
+        :max-chars="FAQ_SEARCH_MAX_LENGTH"
         placeholder="Cari pertanyaan atau panduan…"
         label="Cari FAQ"
         class="max-w-xl"

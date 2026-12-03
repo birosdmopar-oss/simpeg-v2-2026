@@ -139,10 +139,9 @@ describe('ekspor', () => {
     svc.unduh.mockResolvedValue(berkas)
     const { wrapper } = await mountPage(Role.SUPER_ADMIN)
 
-    wrapper.findComponent({ name: 'UiExportMenu' }).vm.$emit('select', 'xlsx')
-    await flushPromises()
-    const pilihan = wrapper.findAllComponents({ name: 'UiExportMenu' })[1]
-    pilihan?.vm.$emit('select', 'xlsx')
+    // CR-212: satu tombol "Ekspor" dengan dua varian (id ringkas / harian).
+    expect(wrapper.findAllComponents({ name: 'UiExportMenu' })).toHaveLength(1)
+    wrapper.findComponent({ name: 'UiExportMenu' }).vm.$emit('select', 'xlsx', 'harian')
     await flushPromises()
 
     expect(svc.unduh).toHaveBeenCalledWith('xlsx-harian', expect.objectContaining({ bulan: expect.any(String) }))

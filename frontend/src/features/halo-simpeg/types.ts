@@ -177,7 +177,10 @@ export interface TiketDetail extends TiketBaris {
   pesan: Pesan[]
 }
 
-/** §6.2: `badge` = distinct(belum dibaca ∪ perlu_tindak) untuk menu, bisa > `total`; `total` = angka lonceng `tiket_belum_dibaca`. */
+/**
+ * §6.2: `badge` = distinct(belum dibaca ∪ perlu_tindak) untuk menu Halo Simpeg, bisa > `total`; `total` = jumlah tiket
+ * belum dibaca. CR-212 R2 (putusan Horii): tiket TIDAK lagi dihitung di angka lonceng/menu Notifikasi — hanya di menu Halo.
+ */
 export interface Ringkasan {
   belum_dibaca_saya: number
   belum_dibaca_petugas: number

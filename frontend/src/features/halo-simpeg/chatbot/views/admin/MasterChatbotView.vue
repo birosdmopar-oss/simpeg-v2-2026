@@ -29,7 +29,8 @@ const FILTER_STATUS: SelectOption[] = [
   { value: '1', label: 'Aktif' },
   { value: '2', label: 'Tidak Aktif' },
 ]
-const EKSPOR = [{ key: 'xlsx' as const, label: 'Ekspor Excel (.xlsx)' }]
+// CR-212: satu format → tombol langsung "Ekspor Excel" + tooltip ".xlsx — Daftar tag".
+const EKSPOR = [{ key: 'xlsx' as const, isi: 'Daftar tag' }]
 const JUDUL = { kategori: 'Kategori', tag: 'Tag' } as const
 
 const svc = computed(() => (props.jenis === 'kategori' ? kategoriChatbotService : tagChatbotService))
@@ -176,7 +177,7 @@ onBeforeUnmount(() => {
         <p class="text-body2 text-v5-text-secondary">Chatbot Manager · {{ jenis === 'kategori' ? 'kelompok QnA dan bubble topik Vanya' : 'kata kunci tambahan pencocokan Vanya' }}</p>
       </div>
       <div class="flex flex-wrap gap-2">
-        <UiExportMenu v-if="jenis === 'tag'" :formats="EKSPOR" :disabled="mengekspor" data-testid="chatbot-tag-ekspor" @select="ekspor" />
+        <UiExportMenu v-if="jenis === 'tag'" :formats="EKSPOR" :loading="mengekspor" testid="chatbot-tag-ekspor" @select="ekspor" />
         <UiButton :data-testid="`chatbot-${jenis}-tambah`" @click="tambah"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah {{ JUDUL[jenis] }}</UiButton>
       </div>
     </div>

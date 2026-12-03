@@ -25,10 +25,10 @@ import UiButton from '@/shared/ui/UiButton.vue'
 import UiFormDialog from '@/shared/ui/UiFormDialog.vue'
 
 import { PASSWORD_POLICY_HINT } from '../schemas/password.schema'
-import { makeUserUpdateSchema, userCreateSchema } from '../schemas/user.schema'
+import { KODE_UNIT_SATKER_MAX, makeUserUpdateSchema, userCreateSchema } from '../schemas/user.schema'
 import { usersService } from '../services/users.service'
 import { useAuthStore } from '../stores/auth.store'
-import { NIP_MAX_DIGITS, Role, ROLE_LABELS, type RoleCode, UL_PEGAWAI, type User, type UserUpdatePayload } from '../types'
+import { ACCOUNT_EMAIL_MAX, ACCOUNT_NAME_MAX, NIP_MAX_DIGITS, Role, ROLE_LABELS, type RoleCode, UL_PEGAWAI, type User, type UserUpdatePayload, USERNAME_MAX } from '../types'
 
 const props = defineProps<{ open: boolean; user: User | null }>()
 const emit = defineEmits<{ 'update:open': [value: boolean]; saved: [user: User] }>()
@@ -238,16 +238,18 @@ const onSubmit = handleSubmit(async (values) => {
         v-model="name"
         name="name"
         label="Nama"
+        :max-chars="ACCOUNT_NAME_MAX"
         layout="inline"
         :required="withoutNip"
         :hint="withoutNip ? 'Wajib untuk akun tanpa NIP.' : ''"
         :error="errors.name"
       />
-      <FormField v-model="email" name="email" label="Email" layout="inline" placeholder="opsional" autocomplete="email" :error="errors.email" />
+      <FormField v-model="email" name="email" label="Email" layout="inline" placeholder="opsional" autocomplete="email" :max-chars="ACCOUNT_EMAIL_MAX" :error="errors.email" />
       <FormField
         v-model="username"
         name="username"
         label="Username"
+        :max-chars="USERNAME_MAX"
         layout="inline"
         :placeholder="isEdit ? '' : 'Kosongkan = NIP'"
         :required="withoutNip"
@@ -265,11 +267,12 @@ const onSubmit = handleSubmit(async (values) => {
         :hint="isEdit ? `Kosongkan jika tidak diganti. ${PASSWORD_POLICY_HINT} Mengganti password mencabut seluruh sesi akun.` : PASSWORD_POLICY_HINT"
         :error="errors.password"
       />
-      <FormField v-model="id_unit" name="id_unit" label="Unit" layout="inline" placeholder="mis. U01" :error="errors.id_unit" />
+      <FormField v-model="id_unit" name="id_unit" label="Unit" layout="inline" placeholder="mis. U01" :max-chars="KODE_UNIT_SATKER_MAX" :error="errors.id_unit" />
       <FormField
         v-model="id_satker"
         name="id_satker"
         label="Satker"
+        :max-chars="KODE_UNIT_SATKER_MAX"
         layout="inline"
         placeholder="mis. S01"
         :disabled="auth.role === Role.ADMIN_SATKER"

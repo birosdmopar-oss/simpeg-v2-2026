@@ -120,6 +120,7 @@ async function muatDetail(): Promise<void> {
   }
 }
 
+// CR-212 R3: kotak tanggal ber-:key nip → dipasang ulang saat pegawai berganti (teks/galat tanggal lama tidak tertinggal).
 watch(nipDipilih, (nip) => {
   notice.value = ''
   tglMulai.value = ''
@@ -277,8 +278,8 @@ onMounted(async () => {
       <!-- Detail presensi pegawai -->
       <template v-else>
         <div class="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-3">
-          <UiTextField v-model="tglMulai" type="date" label="Dari tanggal" class="w-44" data-testid="data-presensi-tgl-mulai" />
-          <UiTextField v-model="tglAkhir" type="date" label="Sampai tanggal" class="w-44" data-testid="data-presensi-tgl-akhir" />
+          <UiTextField :key="`mulai-${nipDipilih}`" v-model="tglMulai" type="date" label="Dari tanggal" class="w-44" data-testid="data-presensi-tgl-mulai" />
+          <UiTextField :key="`akhir-${nipDipilih}`" v-model="tglAkhir" type="date" label="Sampai tanggal" class="w-44" data-testid="data-presensi-tgl-akhir" />
           <p class="pb-2 text-caption text-slate-500">Tanpa rentang: 100 data terbaru.</p>
         </div>
         <UiNotice v-if="galatDetail" tone="danger" data-testid="data-presensi-galat-detail">{{ galatDetail }}</UiNotice>

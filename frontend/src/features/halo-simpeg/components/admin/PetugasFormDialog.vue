@@ -23,6 +23,7 @@ import { galatPerKolom } from '@/shared/utils/galatKolom'
 import { cariKandidatSchema, petugasFormSchema } from '../../schemas'
 import { kategoriHaloService, petugasHaloService } from '../../services/master.service'
 import type { KategoriOpsi, Petugas, PetugasKandidat, StatusMaster } from '../../types'
+import { BATAS_MASTER } from '../../constants'
 
 const props = defineProps<{ open: boolean; row: Petugas | null }>()
 const emit = defineEmits<{ 'update:open': [value: boolean]; saved: [peringatan: string | null] }>()
@@ -201,6 +202,7 @@ async function onSubmit(): Promise<void> {
             <UiTextField
               :model-value="form.akun"
               name="akun"
+              :max-chars="BATAS_MASTER.cariKandidatMaks"
               label="Akun Petugas"
               type="text"
               required
@@ -227,8 +229,8 @@ async function onSubmit(): Promise<void> {
               :error="err('kategori')"
             />
           </div>
-          <FormField v-model="form.email" name="email" label="Email" required :error="err('email')" />
-          <FormField v-model="form.no_hp" name="no_hp" label="No HP" :error="err('no_hp')" />
+          <FormField v-model="form.email" name="email" label="Email" required :max-chars="BATAS_MASTER.emailPetugas" :error="err('email')" />
+          <FormField v-model="form.no_hp" name="no_hp" label="No HP" :max-chars="BATAS_MASTER.noHpPetugas" :error="err('no_hp')" />
           <div v-if="isEdit" :class="FORM_WIDE_CLASS">
             <UiRadioGroup v-model="form.status" name="status" label="Status" :options="STATUS" />
           </div>

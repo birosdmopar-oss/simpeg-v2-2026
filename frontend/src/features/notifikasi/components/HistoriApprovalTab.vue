@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Tab "Histori Approval" (legacy `hr/notification/ah`): data yang sudah diproses pengguna pada bulan terpilih
- * (12 bulan terakhir, dari server). Aksi ⋮ "Buka" membuka halaman sumber.
+ * (12 bulan terakhir, dari server). Tombol ikon "Buka" membuka halaman sumber.
  */
 import { ExternalLink } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'

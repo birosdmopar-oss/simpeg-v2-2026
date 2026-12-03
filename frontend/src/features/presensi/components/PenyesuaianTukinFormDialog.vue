@@ -88,6 +88,8 @@ async function simpan(event: Event): Promise<void> {
     menyimpan.value = false
   }
 }
+/** CR-212 R2: batas keras alasan (sama dengan teks bantu "Maks. 255 karakter" dan BE). */
+const ALASAN_PENYESUAIAN_MAKS = 255
 </script>
 
 <template>
@@ -164,6 +166,7 @@ async function simpan(event: Event): Promise<void> {
             name="alasan"
             label="Alasan"
             required
+            :max-chars="ALASAN_PENYESUAIAN_MAKS"
             :disabled="menyimpan"
             :state="errors.alasan ? 'error' : 'default'"
             :help-text="errors.alasan ?? 'Maks. 255 karakter, mis. Predikat Kinerja Sangat Kurang.'"

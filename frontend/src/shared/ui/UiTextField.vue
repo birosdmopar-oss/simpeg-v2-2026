@@ -30,6 +30,7 @@ import UiCombobox from './UiCombobox.vue'
 import UiDatePicker from './UiDatePicker.vue'
 import UiMonthPicker from './UiMonthPicker.vue'
 import UiTimePicker from './UiTimePicker.vue'
+import { vBatasKarakter } from './batasKarakter'
 import { hasWidthClass } from './widthClass'
 
 const props = withDefaults(
@@ -58,6 +59,8 @@ const props = withDefaults(
     /** Batas tanggal `YYYY-MM-DD` (inklusif), hanya untuk type="date". */
     min?: string
     max?: string
+    /** CR-212 R2: batas keras jumlah karakter (code point, seperti `mb_strlen` BE) untuk kotak teks biasa. */
+    maxChars?: number
   }>(),
   {
     modelValue: '',
@@ -79,6 +82,7 @@ const props = withDefaults(
     saringLokal: true,
     min: undefined,
     max: undefined,
+    maxChars: undefined,
   },
 )
 
@@ -102,13 +106,18 @@ const pickerProps = computed(() =>
         inputmode: props.inputmode,
         autocomplete: props.autocomplete,
         placeholder: props.placeholder,
+        maxChars: props.maxChars,
       }
     : { min: props.min, max: props.max, ...(props.placeholder ? { placeholder: props.placeholder } : {}) },
 )
-/** Pesan format salah dari picker (kosong = sah); hanya dipakai bila pemanggil tidak memberi help text sendiri. */
+/**
+ * Pesan format/rentang salah dari picker (kosong = sah). CR-212 R1 (putusan Horii 02-12): bila ada, pesan ini
+ * DIDAHULUKAN atas help text/galat pemanggil — teks tanggal tidak sah tetap tampil di kotak, model tidak berisi nilai
+ * salah (kosong), dan galat yang terlihat menjelaskan sebabnya (bukan "wajib diisi").
+ */
 const pickerMessage = ref('')
-const help = computed(() => props.helpText || pickerMessage.value)
-const effState = computed(() => (props.state === 'default' && pickerMessage.value && !props.helpText ? 'error' : props.state))
+const help = computed(() => pickerMessage.value || props.helpText)
+const effState = computed(() => (pickerMessage.value && !props.disabled ? 'error' : props.state))
 
 const tone = computed(() => {
   // Field terkunci tetap menampilkan pesan error berwarna merah (mis. dropdown induk belum dipilih saat form dikirim).
@@ -234,6 +243,7 @@ const helpClass = computed(() =>
         :class="controlClass"
         :aria-invalid="state === 'error' || undefined"
         :aria-describedby="helpText ? `${id}-help` : undefined"
+        v-batas-karakter="maxChars"
         @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)"
         @blur="emit('blur')"
         @focus="emit('focus')"

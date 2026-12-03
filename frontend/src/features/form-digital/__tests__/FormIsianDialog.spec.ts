@@ -114,3 +114,73 @@ describe('FormIsianDialog', () => {
     expect(q('[data-testid="form-isian-q-umur"]')!.textContent).toContain('Minimal 18.')
   })
 })
+
+describe('FormIsianDialog — tanggal tidak sah & batas karakter (CR-212 R3)', () => {
+  const formTanggal = (wajib: boolean): FormSaya => ({
+    ...form,
+    form: { versi: 1, pertanyaan: [{ id: 'tgl', tipe: 'tanggal', label: 'Tanggal', wajib }, { id: 'nama', tipe: 'teks', label: 'Nama', wajib: false, maks: 5 }] },
+  })
+
+  async function ketikTanggal(teks: string): Promise<HTMLInputElement> {
+    const el = q<HTMLInputElement>('#fi-tgl') ?? q<HTMLInputElement>('[data-testid="form-isian-q-tgl"] input')!
+    el.focus()
+    el.setSelectionRange(0, el.value.length)
+    for (const ch of teks) {
+      el.dispatchEvent(new InputEvent('beforeinput', { data: ch, inputType: 'insertText', bubbles: true, cancelable: true }))
+      await flushPromises()
+    }
+    return el
+  }
+
+  it('tanggal OPSIONAL 31/02/2026 → galat tampil + aria-invalid; Simpan tidak terkirim; diperbaiki → terkirim', async () => {
+    svc.isi.mockReset().mockResolvedValue({ id: 1 })
+    mount(FormIsianDialog, { props: { form: formTanggal(false) }, attachTo: document.body })
+    await flushPromises()
+    const el = await ketikTanggal('31022026')
+    expect(el.value).toBe('31/02/2026')
+    const galat = q('[data-testid="form-isian-galat-tgl"]')!
+    expect(galat.textContent).toContain('Format tanggal tidak valid')
+    expect(galat.getAttribute('role')).toBe('alert')
+    expect(el.getAttribute('aria-invalid')).toBe('true')
+    expect(el.getAttribute('aria-describedby')).toBe(galat.id)
+
+    q<HTMLButtonElement>('[data-testid="form-isian-simpan"]')!.click()
+    await flushPromises()
+    expect(svc.isi).not.toHaveBeenCalled()
+
+    await ketikTanggal('28022026')
+    expect(q('[data-testid="form-isian-galat-tgl"]')).toBeNull()
+    q<HTMLButtonElement>('[data-testid="form-isian-simpan"]')!.click()
+    await flushPromises()
+    expect(svc.isi).toHaveBeenCalledWith(7, { tgl: '2026-02-28' }, {})
+  })
+
+  it('tanggal WAJIB 31/02 → Simpan menampilkan galat format, bukan "Wajib diisi."', async () => {
+    svc.isi.mockReset()
+    mount(FormIsianDialog, { props: { form: formTanggal(true) }, attachTo: document.body })
+    await flushPromises()
+    await ketikTanggal('31022026')
+    q<HTMLButtonElement>('[data-testid="form-isian-simpan"]')!.click()
+    await flushPromises()
+    expect(svc.isi).not.toHaveBeenCalled()
+    const teks = q('[data-testid="form-isian-galat-tgl"]')!.textContent
+    expect(teks).toContain('Format tanggal tidak valid')
+    expect(teks).not.toContain('Wajib diisi.')
+  })
+
+  it('Simpan = tombol submit milik form (atribut form) — penjaga submit berlaku', async () => {
+    mount(FormIsianDialog, { props: { form: formTanggal(false) }, attachTo: document.body })
+    await flushPromises()
+    const tombol = q<HTMLButtonElement>('[data-testid="form-isian-simpan"]')!
+    expect(tombol.type).toBe('submit')
+    expect(tombol.form).toBe(q('form'))
+  })
+
+  it('teks ber-maks dibatasi keras code point (maks 5)', async () => {
+    mount(FormIsianDialog, { props: { form: formTanggal(false) }, attachTo: document.body })
+    await flushPromises()
+    isiTeks('[data-testid="form-isian-q-nama"] input', '😀😀😀😀😀😀😀')
+    await flushPromises()
+    expect([...q<HTMLInputElement>('[data-testid="form-isian-q-nama"] input')!.value]).toHaveLength(5)
+  })
+})

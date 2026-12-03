@@ -4,14 +4,12 @@
  * (jumlah + rata-rata, Q7-26), tabel berhalaman dengan filter jenis/rating/periode/cari, unduh XLSX (audit di server).
  * Kritik/saran dirender sebagai TEKS (menutup XSS legacy). Rekap baca-saja: tanpa kolom Aksi ⋮.
  */
-import { Download } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import FormField from '@/shared/components/FormField.vue'
 import type { SelectOption } from '@/shared/ui'
-import { UiSearchInput, UiSelect, UiTableSkeleton } from '@/shared/ui'
-import UiButton from '@/shared/ui/UiButton.vue'
+import { UiExportMenu, UiSearchInput, UiSelect, UiTableSkeleton } from '@/shared/ui'
 
 import { surveiLayananService } from '../services/surveiLayanan.service'
 import { LABEL_RATING, type BarisSkl, type QuerySkl, type RingkasanSkl } from '../types'
@@ -123,7 +121,8 @@ onMounted(() => {
           <template v-if="ringkasan">Periode ringkasan {{ ringkasan.periode.dari }} s.d. {{ ringkasan.periode.sampai }}.</template>
         </p>
       </div>
-      <UiButton appearance="outline" :loading="mengunduh" data-testid="skl-unduh-xlsx" @click="unduh"><Download class="h-4 w-4" /> Unduh XLSX</UiButton>
+      <!-- CR-212: satu format → tombol langsung "Ekspor Excel" + tooltip ".xlsx — <isi>" (UiExportMenu). -->
+      <UiExportMenu :formats="[{ key: 'xlsx', isi: 'Survei sesuai filter' }]" :loading="mengunduh" testid="skl-unduh-xlsx" @select="unduh" />
     </div>
 
     <p v-if="error" class="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ error }}</p>

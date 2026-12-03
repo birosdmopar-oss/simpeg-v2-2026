@@ -7,9 +7,12 @@
  * - Pertanyaan dirender dari skema; label/bantuan/opsi sebagai TEKS (bukan HTML — menutup XSS formBuilder legacy).
  * - Validasi wajib di klien hanya untuk UX; validasi mengikat di server (422 per field ditampilkan di bawah pertanyaan).
  * - 201 → `selesai`. 409 `sudah_diisi` → `selesai` dengan pesan (form tidak ditampilkan lagi).
+ * - CR-212 R3: tombol Simpan = `type="submit"` milik `<form>` (atribut `form`), supaya penjaga submit UiDatePicker
+ *   berlaku; galat format/rentang tanggal (`@invalid`) ditampilkan di bawah pertanyaan + `aria-invalid` dan menahan
+ *   Simpan (juga untuk tanggal opsional); teks/paragraf dibatasi keras `maks` pertanyaan (code point, sama dengan BE).
  */
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, useId, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import FormField from '@/shared/components/FormField.vue'
@@ -31,6 +34,10 @@ const teks = reactive<Record<string, string>>({})
 const ganda = reactive<Record<string, string[]>>({})
 const berkas = reactive<Record<string, File | null>>({})
 const galat = ref<Record<string, string>>({})
+/** CR-212 R3: galat format/rentang dari UiDatePicker per pertanyaan tanggal (kosong = sah). */
+const galatTanggal = reactive<Record<string, string>>({})
+const idForm = useId()
+const pesanTanggal = (id: string): string => galatTanggal[id] || galat.value[id] || ''
 const umum = ref('')
 const sibuk = ref(false)
 
@@ -47,6 +54,7 @@ watch(
       else if (p.tipe === 'berkas') berkas[p.id] = null
       else teks[p.id] = ''
     }
+    for (const k of Object.keys(galatTanggal)) delete galatTanggal[k]
     galat.value = {}
     umum.value = ''
   },
@@ -73,7 +81,11 @@ function nilai(p: Pertanyaan): NilaiJawaban {
 
 async function simpan(): Promise<void> {
   const lokal: Record<string, string> = {}
-  for (const p of pertanyaan.value) if (p.wajib && kosong(p)) lokal[p.id] = 'Wajib diisi.'
+  for (const p of pertanyaan.value) {
+    // Tanggal tidak sah (31/02, di luar rentang) menahan Simpan, termasuk pertanyaan opsional.
+    if (p.tipe === 'tanggal' && galatTanggal[p.id]) lokal[p.id] = galatTanggal[p.id]
+    else if (p.wajib && kosong(p)) lokal[p.id] = 'Wajib diisi.'
+  }
   galat.value = lokal
   umum.value = ''
   if (Object.keys(lokal).length > 0) return
@@ -138,7 +150,7 @@ const opsiRadio = (p: Pertanyaan) => (p.opsi ?? []).map((o) => ({ value: o, labe
             {{ form.keterangan || 'Mohon lengkapi form berikut.' }}
           </DialogDescription>
         </div>
-        <form class="flex-1 space-y-5 overflow-y-auto px-5 py-4" novalidate @submit.prevent="simpan">
+        <form :id="idForm" class="flex-1 space-y-5 overflow-y-auto px-5 py-4" novalidate @submit.prevent="simpan">
           <UiNotice v-if="umum" tone="danger" data-testid="form-isian-galat">{{ umum }}</UiNotice>
           <div v-for="p in pertanyaan" :key="p.id" :data-testid="`form-isian-q-${p.id}`">
             <FormField
@@ -150,6 +162,7 @@ const opsiRadio = (p: Pertanyaan) => (p.opsi ?? []).map((o) => ({ value: o, labe
               :name="p.id"
               :error="galat[p.id]"
               :hint="p.bantuan"
+              :max-chars="p.maks"
             />
             <template v-else-if="p.tipe === 'teks' || p.tipe === 'angka'">
               <UiTextField
@@ -161,6 +174,7 @@ const opsiRadio = (p: Pertanyaan) => (p.opsi ?? []).map((o) => ({ value: o, labe
                 :help-text="galat[p.id] ?? p.bantuan"
                 :state="galat[p.id] ? 'error' : 'default'"
                 :name="p.id"
+                :max-chars="p.tipe === 'teks' ? p.maks : undefined"
               />
             </template>
             <UiRadioGroup
@@ -197,9 +211,23 @@ const opsiRadio = (p: Pertanyaan) => (p.opsi ?? []).map((o) => ({ value: o, labe
               <label :for="`fi-${p.id}`" class="mb-1 block text-body1 font-medium text-slate-800">
                 {{ p.label }}<span v-if="p.wajib" class="text-danger"> *</span>
               </label>
-              <UiDatePicker :id="`fi-${p.id}`" v-model="teks[p.id]" :invalid="!!galat[p.id]" :required="p.wajib" />
-              <p v-if="galat[p.id] || p.bantuan" class="mt-1 text-body2" :class="galat[p.id] ? 'text-danger' : 'text-slate-500'">
-                {{ galat[p.id] ?? p.bantuan }}
+              <UiDatePicker
+                :id="`fi-${p.id}`"
+                v-model="teks[p.id]"
+                :invalid="!!pesanTanggal(p.id)"
+                :required="p.wajib"
+                :describedby="pesanTanggal(p.id) || p.bantuan ? `fi-${p.id}-bantu` : undefined"
+                @invalid="(m: string) => (galatTanggal[p.id] = m)"
+              />
+              <p
+                v-if="pesanTanggal(p.id) || p.bantuan"
+                :id="`fi-${p.id}-bantu`"
+                class="mt-1 text-body2"
+                :class="pesanTanggal(p.id) ? 'text-danger' : 'text-slate-500'"
+                :role="pesanTanggal(p.id) ? 'alert' : undefined"
+                :data-testid="`form-isian-galat-${p.id}`"
+              >
+                {{ pesanTanggal(p.id) || p.bantuan }}
               </p>
             </div>
             <div v-else-if="p.tipe === 'berkas'">
@@ -215,7 +243,7 @@ const opsiRadio = (p: Pertanyaan) => (p.opsi ?? []).map((o) => ({ value: o, labe
           </div>
         </form>
         <div class="flex justify-end border-t border-slate-200 px-5 py-3">
-          <UiButton :loading="sibuk" data-testid="form-isian-simpan" @click="simpan">Simpan</UiButton>
+          <UiButton type="submit" :form="idForm" :loading="sibuk" data-testid="form-isian-simpan">Simpan</UiButton>
         </div>
       </DialogContent>
     </DialogPortal>

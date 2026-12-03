@@ -166,3 +166,178 @@ export const formatMonthDisplay = (value: string): string => {
   const p = parseMonth(value)
   return p ? `${pad(p.m)}/${pad(p.y, 4)}` : value
 }
+
+/**
+ * CR-212: masker ketik tanggal `dd/mm/yyyy` untuk `UiDatePicker`.
+ * - Digit masuk ke segmen hari (2) → bulan (2) → tahun (4); garis miring disisipkan otomatis begitu segmen penuh
+ *   (mengetik `23` → `23/`), kecuali saat menghapus (`hapus`), supaya Backspace tidak "terpantul".
+ * - Pemisah yang diketik (`/`, `-`, `.`, spasi) menutup segmen; segmen 1 digit diberi nol depan (`2/3/2026` → `02/03/2026`).
+ * - Teks ISO `yyyy-mm-dd` (mis. ditempel) dikenali dan diubah ke `dd/mm/yyyy`.
+ * - Kelebihan digit (> 8) dibuang.
+ */
+export function maskTanggal(raw: string, hapus = false): string {
+  const t = raw.trim()
+  const iso = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(t)
+  if (iso) return `${iso[3].padStart(2, '0')}/${iso[2].padStart(2, '0')}/${iso[1]}`
+
+  const PANJANG = [2, 2, 4]
+  const seg: string[] = ['']
+  for (const ch of t) {
+    const i = seg.length - 1
+    if (/\d/.test(ch)) {
+      if (seg[i].length >= PANJANG[i]) {
+        if (i === 2) break
+        seg.push(ch)
+      } else seg[i] += ch
+    } else if (/[/.\-\s]/.test(ch) && seg[i] !== '' && i < 2) {
+      seg[i] = seg[i].padStart(2, '0')
+      seg.push('')
+    }
+  }
+  while (seg.length > 1 && seg[seg.length - 1] === '' && hapus && !/[/.\-\s]$/.test(t)) seg.pop()
+  let hasil = seg.join('/')
+  const i = seg.length - 1
+  if (!hapus && i < 2 && seg[i].length === PANJANG[i]) hasil += '/'
+  return hasil
+}
+
+/** Posisi kursor sesudah masker: sesudah digit ke-`n` (jumlah digit di kiri kursor sebelum masker). */
+export function posisiSesudahDigit(masked: string, n: number): number {
+  if (n <= 0) return 0
+  let hitung = 0
+  for (let i = 0; i < masked.length; i += 1) {
+    if (/\d/.test(masked[i])) hitung += 1
+    if (hitung === n) {
+      // Lompati garis miring otomatis tepat sesudah digit itu.
+      return masked[i + 1] === '/' ? i + 2 : i + 1
+    }
+  }
+  return masked.length
+}
+
+/**
+ * CR-212 R1 (review T1/S1): penyuntingan teks tanggal `dd/mm/yyyy` per SEGMEN (hari 2, bulan 2, tahun 4), dipanggil dari
+ * `beforeinput` `UiDatePicker`. Digit tidak pernah meluber ke segmen berikut:
+ * - segmen penuh → digit MENIMPA digit di posisi kursor (kursor di ujung segmen penuh → lompat ke segmen berikut);
+ * - segmen belum penuh → disisipkan di dalam segmen itu saja; segmen jadi penuh di ujung → `/` otomatis;
+ * - Backspace sesudah `/` / Delete sebelum `/` melompati `/` lalu menghapus digit (`/` di ujung teks dihapus sendiri);
+ * - pemisah (`/ - .` spasi) di ujung segmen hari/bulan → segmen diberi nol depan lalu pindah ke segmen berikut.
+ * Mengembalikan teks + posisi kursor baru, atau `null` bila aksi ditolak (tidak ada perubahan).
+ */
+export type HasilEditTanggal = { teks: string; kursor: number }
+export type AksiEditTanggal = { jenis: 'sisip'; data: string } | { jenis: 'hapus-mundur' } | { jenis: 'hapus-maju' }
+
+const PANJANG_SEGMEN = [2, 2, 4]
+
+function awalSegmen(segs: string[], i: number): number {
+  let pos = 0
+  for (let k = 0; k < i; k += 1) pos += segs[k].length + 1
+  return pos
+}
+
+function segmenDiKursor(segs: string[], c: number): number {
+  for (let i = 0; i < segs.length; i += 1) if (c <= awalSegmen(segs, i) + segs[i].length) return i
+  return segs.length - 1
+}
+
+/** `/` sisa di ujung tanpa isi sesudahnya dirapikan ("23//" → "23/", "//" → ""). */
+function rapikanUjung(teks: string): string {
+  let t = teks
+  while (t.endsWith('/') && (t.length === 1 || t[t.length - 2] === '/')) t = t.slice(0, -1)
+  return t
+}
+
+function hapusRentang(teks: string, a: number, b: number): string {
+  return teks.slice(0, a) + teks.slice(a, b).replace(/[^/]/g, '') + teks.slice(b)
+}
+
+function sisipDigit(teks: string, c: number, d: string): HasilEditTanggal | null {
+  const segs = teks === '' ? [''] : teks.split('/')
+  if (segs.length > 3) return null
+  let i = segmenDiKursor(segs, c)
+  let akhir = awalSegmen(segs, i) + segs[i].length
+  if (c === akhir && segs[i].length >= PANJANG_SEGMEN[i]) {
+    if (i >= 2) return null
+    if (segs.length === i + 1) segs.push('')
+    i += 1
+    c = awalSegmen(segs, i)
+    akhir = c + segs[i].length
+  }
+  const o = c - awalSegmen(segs, i)
+  const seg = segs[i]
+  segs[i] = seg.length >= PANJANG_SEGMEN[i] ? seg.slice(0, o) + d + seg.slice(o + 1) : seg.slice(0, o) + d + seg.slice(o)
+  c += 1
+  // Segmen jadi penuh dan kursor di ujungnya → `/` otomatis (bila belum ada) dan kursor melompatinya.
+  if (i < 2 && segs[i].length === PANJANG_SEGMEN[i] && c === awalSegmen(segs, i) + segs[i].length) {
+    if (segs.length === i + 1) segs.push('')
+    c += 1
+  }
+  return { teks: segs.join('/'), kursor: c }
+}
+
+function sisipPemisah(teks: string, c: number): HasilEditTanggal | null {
+  const segs = teks === '' ? [''] : teks.split('/')
+  const i = segmenDiKursor(segs, c)
+  if (i >= 2 || segs[i] === '' || c !== awalSegmen(segs, i) + segs[i].length) return null
+  segs[i] = segs[i].padStart(2, '0')
+  if (segs.length === i + 1) segs.push('')
+  return { teks: segs.join('/'), kursor: awalSegmen(segs, i + 1) }
+}
+
+export function editTanggal(teks: string, mulai: number, akhir: number, aksi: AksiEditTanggal): HasilEditTanggal | null {
+  let t = teks
+  let c = mulai
+  const adaSeleksi = akhir > mulai
+  if (adaSeleksi) {
+    if (mulai === 0 && akhir >= teks.length) t = ''
+    else t = hapusRentang(teks, mulai, akhir)
+  }
+
+  if (aksi.jenis === 'sisip') {
+    const data = aksi.data
+    // Tempel tanggal utuh (mis. "2026-12-23", "23/12/2026") menggantikan isi bila kotak kosong / seluruhnya terpilih.
+    if (data.length > 1 && t === '') {
+      const m = maskTanggal(data)
+      return m === '' ? null : { teks: m, kursor: m.length }
+    }
+    let hasil: HasilEditTanggal | null = adaSeleksi ? { teks: t, kursor: c } : null
+    for (const ch of data) {
+      const r = /\d/.test(ch) ? sisipDigit(t, c, ch) : /[/.\-\s]/.test(ch) ? sisipPemisah(t, c) : null
+      if (r) {
+        t = r.teks
+        c = r.kursor
+        hasil = r
+      }
+    }
+    return hasil ? { teks: hasil.teks, kursor: hasil.kursor } : null
+  }
+
+  if (adaSeleksi) return { teks: rapikanUjung(t), kursor: Math.min(c, rapikanUjung(t).length) }
+
+  if (aksi.jenis === 'hapus-mundur') {
+    if (c === 0) return null
+    if (t[c - 1] === '/') {
+      if (c === t.length) return { teks: t.slice(0, c - 1), kursor: c - 1 }
+      if (c - 2 < 0 || t[c - 2] === '/') return { teks: t, kursor: c - 1 }
+      const baru = rapikanUjung(t.slice(0, c - 2) + t.slice(c - 1))
+      return { teks: baru, kursor: Math.min(c - 2, baru.length) }
+    }
+    const baru = rapikanUjung(t.slice(0, c - 1) + t.slice(c))
+    return { teks: baru, kursor: Math.min(c - 1, baru.length) }
+  }
+
+  // hapus-maju
+  if (c >= t.length) return null
+  if (t[c] === '/') {
+    if (c + 1 >= t.length || t[c + 1] === '/') return { teks: t, kursor: c + 1 }
+    const baru = rapikanUjung(t.slice(0, c + 1) + t.slice(c + 2))
+    return { teks: baru, kursor: Math.min(c + 1, baru.length) }
+  }
+  const baru = rapikanUjung(t.slice(0, c) + t.slice(c + 1))
+  return { teks: baru, kursor: Math.min(c, baru.length) }
+}
+
+/** Teks tanggal lengkap `dd/mm/yyyy` (semua segmen penuh) — hanya teks lengkap yang boleh memperbarui model. */
+export function tanggalLengkap(teks: string): boolean {
+  return /^\d{2}\/\d{2}\/\d{4}$/.test(teks)
+}

@@ -34,6 +34,7 @@ import { fieldVisible, fieldWajib, type BerkasKolomDef, type FieldDef, type Lamp
 import { buildRiwayatSchema } from './riwayat.schema'
 import type { BerkasMap } from './riwayat.service'
 import { useRiwayatRefOptions } from './riwayatCascade'
+import { batasField } from './riwayat.schema'
 
 const props = withDefaults(
   defineProps<{
@@ -390,6 +391,7 @@ const helpText = (f: FieldDef): string => fieldError(f.name) || f.hint || ''
             :error="fieldError(f.name)"
             :hint="f.hint"
             :placeholder="f.placeholder"
+            :max-chars="batasField(f)"
             :data-field="f.name"
           />
           <UiSelect
@@ -459,6 +461,7 @@ const helpText = (f: FieldDef): string => fieldError(f.name) || f.hint || ''
             :type="f.type === 'date' ? 'date' : 'text'"
             :inputmode="f.type === 'number' ? 'numeric' : undefined"
             :placeholder="f.placeholder"
+            :max-chars="batasField(f)"
             :state="fieldError(f.name) ? 'error' : 'default'"
             :help-text="helpText(f)"
             :data-field="f.name"

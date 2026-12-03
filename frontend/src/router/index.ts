@@ -192,8 +192,7 @@ router.beforeEach(async (to) => {
   return true
 })
 
-router.afterEach((to) => {
-  document.title = to.meta.title ? `${to.meta.title} · SIMPEG v2` : 'SIMPEG v2'
-})
+// CR-212 (permintaan Horii 02-12): judul tab browser statis di semua halaman (lihat index.html), tidak disusun per rute.
+// `meta.title` rute tetap dipakai hal lain (breadcrumb, judul halaman).
 
 export default router

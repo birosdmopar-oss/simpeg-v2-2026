@@ -126,14 +126,15 @@ describe('EksporRekapDialog — periode', () => {
     expect(w.findAllComponents({ name: 'UiDatePicker' }).map((c) => c.props('max'))).toEqual([HARI_MOCK, HARI_MOCK])
   })
 
-  it('besok (WIB) ditolak picker: nilai tidak diterima + pesan rentang; kirim → wajib diisi, tanpa request', async () => {
+  it('besok (WIB) ditolak picker: nilai tidak diterima + pesan rentang; kirim → tanpa request, galat rentang tetap (CR-212 R1)', async () => {
     await pasang()
     await ketik('ds', tampil(geser(HARI_INI, -5)))
     await ketik('de', tampil(BESOK))
     expect(bantuan('de')).toContain('Tanggal di luar rentang yang diizinkan.')
     await kirim()
     expect(svc.ekspor).not.toHaveBeenCalled()
-    expect(bantuan('de')).toContain(TEKS_EKSPOR.wajib)
+    // CR-212 R1 (putusan Horii): galat picker didahulukan atas "wajib diisi" — teks tetap tampil dan sebabnya jelas.
+    expect(bantuan('de')).toContain('Tanggal di luar rentang yang diizinkan.')
   })
 
   it('batas silang: de < ds ditolak picker (min = ds); ds > de ditolak picker (max = de)', async () => {
@@ -148,7 +149,7 @@ describe('EksporRekapDialog — periode', () => {
     // Ketikan ds di luar batas mengosongkan nilai ds (perilaku UiDatePicker) → kirim ditolak klien, tanpa request.
     await kirim()
     expect(svc.ekspor).not.toHaveBeenCalled()
-    expect(bantuan('ds')).toContain(TEKS_EKSPOR.wajib)
+    expect(bantuan('ds')).toContain('Tanggal di luar rentang yang diizinkan.') // CR-212 R1: galat picker didahulukan
   })
 })
 

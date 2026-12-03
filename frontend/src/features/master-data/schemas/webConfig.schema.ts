@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { utf8ByteLength } from '@/shared/utils/byteLength'
 
 import type { WebConfigItem } from '../webConfig.types'
+import { panjangKarakter } from '@/shared/ui/batasKarakter'
 
 export const WEB_CONFIG_TEXT_MAX_BYTES = 65_535
 export const WEB_CONFIG_REMARK_MAX = 255
@@ -125,6 +126,6 @@ export function webConfigSchema(item: Pick<WebConfigItem, 'type' | 'constraints'
       const message = webConfigValueError(item, value)
       if (message) ctx.addIssue({ code: z.ZodIssueCode.custom, message })
     }),
-    remark: z.string().trim().max(WEB_CONFIG_REMARK_MAX, `Keterangan maksimal ${WEB_CONFIG_REMARK_MAX} karakter.`),
+    remark: z.string().trim().refine((s) => panjangKarakter(s) <= WEB_CONFIG_REMARK_MAX, `Keterangan maksimal ${WEB_CONFIG_REMARK_MAX} karakter.`),
   })
 }

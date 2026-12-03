@@ -11,6 +11,7 @@ import { z } from 'zod'
 
 import { ACCOUNT_EMAIL_MAX, ACCOUNT_NAME_MAX, NIP_MAX_DIGITS, UL_PEGAWAI, USERNAME_MAX } from '../types'
 import { newPasswordSchema } from './password.schema'
+import { panjangKarakter } from '@/shared/ui/batasKarakter'
 
 export const NIP_REQUIRED_MESSAGE = 'NIP wajib diisi untuk role Pegawai/PTT/PPPK.'
 export const NAME_REQUIRED_MESSAGE = 'Nama wajib diisi untuk akun tanpa NIP.'
@@ -23,20 +24,28 @@ const nip = z
   .optional()
   .or(z.literal(''))
 
-const name = z.string().trim().max(ACCOUNT_NAME_MAX, `Nama maksimal ${ACCOUNT_NAME_MAX} karakter.`).optional().or(z.literal(''))
+// CR-212 R2: batas panjang dihitung per code point seperti mb_strlen BE (bukan satuan UTF-16 .max()).
+const maks = (n: number) => (s: string) => panjangKarakter(s) <= n
+
+const name = z
+  .string()
+  .trim()
+  .refine(maks(ACCOUNT_NAME_MAX), `Nama maksimal ${ACCOUNT_NAME_MAX} karakter.`)
+  .optional()
+  .or(z.literal(''))
 
 const email = z
   .string()
   .trim()
-  .max(ACCOUNT_EMAIL_MAX, `Email maksimal ${ACCOUNT_EMAIL_MAX} karakter.`)
   .email('Email tidak valid.')
+  .refine(maks(ACCOUNT_EMAIL_MAX), `Email maksimal ${ACCOUNT_EMAIL_MAX} karakter.`)
   .optional()
   .or(z.literal(''))
 
 const username = z
   .string()
   .trim()
-  .max(USERNAME_MAX, `Username maksimal ${USERNAME_MAX} karakter.`)
+  .refine(maks(USERNAME_MAX), `Username maksimal ${USERNAME_MAX} karakter.`)
   .optional()
   .or(z.literal(''))
 
@@ -45,7 +54,8 @@ const passwordRule = newPasswordSchema
 
 const userLevel = z.coerce.number({ message: 'Role wajib dipilih.' }).int().min(1, 'Role wajib dipilih.').max(8, 'Role tidak valid.')
 
-const optionalCode = z.string().trim().max(10, 'Maksimal 10 karakter.').optional().or(z.literal(''))
+export const KODE_UNIT_SATKER_MAX = 10
+const optionalCode = z.string().trim().refine(maks(KODE_UNIT_SATKER_MAX), 'Maksimal 10 karakter.').optional().or(z.literal(''))
 
 interface AccountValues {
   nip?: string

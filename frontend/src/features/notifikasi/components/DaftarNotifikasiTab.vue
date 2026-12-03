@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Tab "Notifikasi" (legacy `hr/notification/index`): daftar gabungan milik pengguna, terbaru dulu.
- * Aksi baris ⋮: Buka → Tandai dibaca → Hapus (ConfirmDialog). "Buka" menandai dibaca lalu membuka halaman sumber
+ * Aksi baris tombol ikon (MAKE-099, CR-212): Buka → Tandai dibaca → Hapus (merah, ConfirmDialog). "Buka" menandai dibaca lalu membuka halaman sumber
  * (Q7-31: dibaca saat item dibuka). Hapus hanya untuk notifikasi riwayat (`dapat_dihapus`); layanan tanpa hapus (Q7-33).
  */
 import { CheckCheck, ExternalLink, Trash2 } from 'lucide-vue-next'

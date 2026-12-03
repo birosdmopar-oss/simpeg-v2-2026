@@ -1,6 +1,6 @@
 /**
  * F-08 Pusat Notifikasi (MAKE-085): klien (amplop dibuka interceptor, normalisasi), composable lonceng singleton
- * (polling, null ≠ 0, galat dipertahankan), tab daftar (⋮ Buka/Tandai dibaca/Hapus, Hapus tersembunyi untuk layanan,
+ * (polling, null ≠ 0, galat dipertahankan), tab daftar (tombol ikon Buka/Tandai dibaca/Hapus, Hapus tersembunyi untuk layanan,
  * Buka menandai dibaca lalu membuka halaman sumber), tab per role, dan lonceng topbar (titik merah + klik).
  */
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
@@ -101,6 +101,11 @@ describe('useRingkasanNotifikasi', () => {
     expect(totalRingkasan({ ...RINGKASAN, berita_belum_dibaca: 4 })).toBe(7)
   })
 
+  it('CR-212 R2 (putusan Horii): tiket Halo TIDAK dihitung di angka lonceng/menu Notifikasi', () => {
+    expect(totalRingkasan({ ...RINGKASAN, tiket_belum_dibaca: 5 })).toBe(3)
+    expect(totalRingkasan({ ...RINGKASAN, notifikasi_belum_dibaca: 0, butuh_approval: 0, tiket_belum_dibaca: 9 })).toBe(0)
+  })
+
   it('satu instance bersama, polling 60 detik, galat mempertahankan nilai terakhir', async () => {
     vi.useFakeTimers()
     const Pemakai = { setup: () => useRingkasanNotifikasi(), render: () => h('div') }
@@ -167,6 +172,25 @@ describe('DaftarNotifikasiTab', () => {
     await wrapper.get('[data-testid="notifikasi-baca-semua"]').trigger('click')
     await flushPromises()
     expect(post).toHaveBeenCalledWith('/notifikasi/baca', { semua: true })
+  })
+
+  it('CR-212: tombol ikon = <button type="button"> yang bisa difokus Tab dengan aria-label; Hapus membuka ConfirmDialog sebelum API', async () => {
+    const { wrapper } = await mountTab()
+    for (const id of ['notifikasi-buka-alamat-5', 'notifikasi-baca-alamat-5', 'notifikasi-hapus-alamat-5']) {
+      const tombol = wrapper.get(`[data-testid="${id}"]`)
+      expect(tombol.element.tagName).toBe('BUTTON')
+      expect(tombol.attributes('type')).toBe('button')
+      expect(tombol.attributes('tabindex')).not.toBe('-1')
+      expect(tombol.attributes('title')).toBeUndefined()
+      expect(tombol.attributes('aria-label')).toMatch(/notifikasi Riwayat Alamat$/)
+      ;(tombol.element as HTMLButtonElement).focus()
+      expect(document.activeElement).toBe(tombol.element)
+    }
+    await clickIconAction(wrapper, 'notifikasi-hapus-alamat-5')
+    await flushPromises()
+    const dialog = document.body.querySelector('[role="alertdialog"], [role="dialog"]')
+    expect(dialog?.textContent).toContain('Hapus notifikasi?')
+    expect(del).not.toHaveBeenCalled()
   })
 })
 

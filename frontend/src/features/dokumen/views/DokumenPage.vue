@@ -12,8 +12,8 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiButton, UiCard, UiCheckbox, UiIconButton, UiNotice, UiPagination, UiSearchInput, UiSelect, UiTextField, UiTableSkeleton } from '@/shared/ui'
-import type { SelectOption } from '@/shared/ui'
+import { UiCard, UiCheckbox, UiExportMenu, UiIconButton, UiNotice, UiPagination, UiSearchInput, UiSelect, UiTextField, UiTableSkeleton } from '@/shared/ui'
+import type { ExportFormat, SelectOption } from '@/shared/ui'
 
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
@@ -22,6 +22,7 @@ import { laporanService } from '@/features/laporan/laporan.service'
 import type { LingkupPilihan, LingkupTersedia } from '@/features/laporan/types'
 
 import { dokumenService, isDokumenJenis, pesanGalatUnduhan } from '../dokumen.service'
+import { panjangKarakter, vBatasKarakter } from '@/shared/ui/batasKarakter'
 import {
   BAPERJAKAT_JUDUL_MAKS,
   BAPERJAKAT_NIP_MAKS,
@@ -50,6 +51,11 @@ const failure = ref<string | null>(null)
 const galatUnduh = ref<string | null>(null)
 const memuat = ref(false)
 const mengunduh = ref<DokumenFormat | null>(null)
+/** CR-212: pola label ekspor seragam "<Format> (.<ekst>) — <isi>"; PDF nonaktif bila melewati batas baris. */
+const formatEkspor = computed<ExportFormat[]>(() => [
+  { key: 'pdf', isi: isBaperjakat.value ? 'Pegawai terpilih' : 'Kolom ringkas', disabled: alasanPdfTerkunci.value !== null },
+  { key: 'xlsx', isi: isBaperjakat.value ? 'Pegawai terpilih' : 'Kolom lengkap' },
+])
 
 const terpilih = ref<Set<string>>(new Set())
 const bap = reactive({ judul: '', subjudul: '', teks: '' })
@@ -179,7 +185,7 @@ function validasiBaperjakat(): boolean {
   if (terpilih.value.size === 0) bapErrors.nip = 'Pilih minimal satu pegawai.'
   else if (terpilih.value.size > BAPERJAKAT_NIP_MAKS) bapErrors.nip = `Maksimal ${nf.format(BAPERJAKAT_NIP_MAKS)} pegawai per dokumen.`
   if (bap.judul.trim() === '') bapErrors.judul = 'Judul wajib diisi.'
-  else if (bap.judul.trim().length > BAPERJAKAT_JUDUL_MAKS) bapErrors.judul = `Judul maksimal ${BAPERJAKAT_JUDUL_MAKS} karakter.`
+  else if (panjangKarakter(bap.judul.trim()) > BAPERJAKAT_JUDUL_MAKS) bapErrors.judul = `Judul maksimal ${BAPERJAKAT_JUDUL_MAKS} karakter.`
   return !bapErrors.judul && !bapErrors.nip
 }
 
@@ -234,18 +240,8 @@ async function onAksi(key: string, row: DokumenItem): Promise<void> {
           <p v-if="data" class="text-body2 text-v5-text-secondary">{{ data.lingkup.nama }} · {{ nf.format(data.total) }} pegawai · Data per {{ periode }}</p>
         </div>
         <div class="flex flex-col items-end gap-1">
-          <div class="flex gap-2">
-            <UiButton
-              appearance="outline"
-              :disabled="!data || alasanPdfTerkunci !== null || mengunduh !== null"
-              :loading="mengunduh === 'pdf'"
-              data-testid="dokumen-unduh-pdf"
-              @click="unduh('pdf')"
-            >
-              Unduh PDF
-            </UiButton>
-            <UiButton :disabled="!data || mengunduh !== null" :loading="mengunduh === 'xlsx'" data-testid="dokumen-unduh-xlsx" @click="unduh('xlsx')">Unduh XLSX</UiButton>
-          </div>
+          <!-- CR-212: dua format → satu tombol "Ekspor" ber-menu (UiExportMenu); PDF terkunci = item nonaktif + alasan di bawah. -->
+          <UiExportMenu :formats="formatEkspor" :disabled="!data" :loading="mengunduh !== null" testid="dokumen-ekspor" @select="(f) => f !== 'csv' && unduh(f)" />
           <p v-if="data && alasanPdfTerkunci" class="max-w-sm text-right text-caption text-v5-text-secondary" data-testid="dokumen-pdf-alasan">{{ alasanPdfTerkunci }}</p>
         </div>
       </div>
@@ -270,13 +266,14 @@ async function onAksi(key: string, row: DokumenItem): Promise<void> {
             label="Judul"
             name="judul"
             required
+            :max-chars="BAPERJAKAT_JUDUL_MAKS"
             :state="bapErrors.judul ? 'error' : 'default'"
             :help-text="bapErrors.judul ?? `Maks. ${BAPERJAKAT_JUDUL_MAKS} karakter`"
           />
-          <UiTextField v-model="bap.subjudul" label="Subjudul" name="subjudul" :help-text="`Opsional, maks. ${BAPERJAKAT_JUDUL_MAKS} karakter`" />
+          <UiTextField v-model="bap.subjudul" label="Subjudul" name="subjudul" :max-chars="BAPERJAKAT_JUDUL_MAKS" :help-text="`Opsional, maks. ${BAPERJAKAT_JUDUL_MAKS} karakter`" />
           <label class="md:col-span-2">
             <span class="mb-1 block text-body2 font-medium text-slate-700">Teks</span>
-            <textarea v-model="bap.teks" rows="3" :maxlength="BAPERJAKAT_TEKS_MAKS" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-body1" data-testid="dokumen-bap-teks" />
+            <textarea v-model="bap.teks" v-batas-karakter="BAPERJAKAT_TEKS_MAKS" rows="3" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-body1" data-testid="dokumen-bap-teks" />
           </label>
         </div>
         <p v-if="bapErrors.nip" role="alert" class="mt-2 text-caption text-danger" data-testid="dokumen-bap-nip-galat">{{ bapErrors.nip }}</p>

@@ -91,7 +91,11 @@ describe('FaqRatingWidget', () => {
     await wrapper.get('[data-testid="faq-reason-other-radio"]').setValue(true)
 
     const other = wrapper.get('[data-testid="faq-reason-other"]')
-    expect(other.attributes('maxlength')).toBe('255')
+    // CR-212 R2: maxlength native (UTF-16) diganti batas keras code point 255.
+    expect(other.attributes('maxlength')).toBeUndefined()
+    await other.setValue('😀'.repeat(256))
+    expect([...(other.element as HTMLInputElement).value]).toHaveLength(255)
+    await other.setValue('')
 
     await wrapper.get('[data-testid="faq-reason-form"]').trigger('submit')
     await flushPromises()

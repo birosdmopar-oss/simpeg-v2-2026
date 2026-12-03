@@ -19,6 +19,7 @@ import type { HariLiburFormValues, HariLiburPayload, HariLiburRow } from '../har
 import { hariLiburSchema, jumlahHari } from '../schemas/hariLibur.schema'
 import { hariLiburService } from '../services/hariLibur.service'
 import type { MasterOption, MasterSettableStatus } from '../types'
+import { HARI_LIBUR_NAMA_MAX } from '../schemas/hariLibur.schema'
 
 const props = defineProps<{ open: boolean; row: HariLiburRow | null }>()
 const emit = defineEmits<{ 'update:open': [value: boolean]; saved: [row: HariLiburRow] }>()
@@ -189,6 +190,7 @@ const onSubmit = handleSubmit(async (form) => {
             :model-value="values.nama_libur"
             name="nama_libur"
             layout="inline"
+            :max-chars="HARI_LIBUR_NAMA_MAX"
             label="Nama Libur"
             required
             hint="Maksimal 100 karakter; nama boleh sama dengan tahun lain."

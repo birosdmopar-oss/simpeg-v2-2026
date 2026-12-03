@@ -1,5 +1,5 @@
 /**
- * Lonceng topbar F-08 saat dibuka (ACTIVE_PHASE ≥ FASE_LONCENG, penutup Fase 7): titik merah + label jumlah dari ringkasan,
+ * Lonceng topbar F-08 saat dibuka (ACTIVE_PHASE ≥ FASE_LONCENG, penutup Fase 7): angka hitung (CR-212) + label jumlah dari ringkasan,
  * klik membuka Pusat Notifikasi untuk role yang punya halamannya. ACTIVE_PHASE dimock 7.
  */
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
@@ -48,15 +48,44 @@ describe('Lonceng topbar (RedesignShell) — ACTIVE_PHASE ≥ FASE_LONCENG', () 
     return { wrapper, router }
   }
 
-  it('titik merah + label jumlah dari ringkasan; klik membuka Pusat Notifikasi', async () => {
+  it('angka hitung + label jumlah dari ringkasan; klik membuka Pusat Notifikasi', async () => {
     const { wrapper, router } = await mountShell(Role.PEGAWAI)
     const bell = wrapper.get('[data-testid="topbar-bell"]')
-    expect(bell.attributes('aria-label')).toBe('Notifikasi, 3 belum dibaca')
-    expect(bell.find('span').exists()).toBe(true)
+    expect(bell.attributes('aria-label')).toBe('Notifikasi, 3 perlu perhatian')
+    expect(bell.get('[data-testid="topbar-bell-badge"]').text()).toBe('3')
 
     await bell.trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.path).toBe('/notifikasi')
+  })
+
+  it('CR-212: menu Notifikasi di sidebar memakai angka yang sama dengan lonceng (penuh & ciut), aria-label berjumlah', async () => {
+    const { wrapper } = await mountShell(Role.PEGAWAI)
+    expect(wrapper.get('[data-testid="nav-notifikasi-badge"]').text()).toBe('3')
+    expect(wrapper.get('[data-testid="nav-notifikasi"]').attributes('aria-label')).toBe('Notifikasi, 3 perlu perhatian')
+  })
+
+  it.each([
+    [0, null],
+    [99, '99'],
+    [100, '99+'],
+  ])('CR-212: total %i → lonceng & menu "%s" (0 → tanpa badge)', async (n, teks) => {
+    get.mockReset().mockResolvedValue({ data: { ...RINGKASAN, notifikasi_belum_dibaca: n, butuh_approval: 0 } } as never)
+    const { wrapper } = await mountShell(Role.PEGAWAI)
+    for (const id of ['topbar-bell-badge', 'nav-notifikasi-badge']) {
+      const el = wrapper.find(`[data-testid="${id}"]`)
+      if (teks === null) expect(el.exists()).toBe(false)
+      else expect(el.text()).toBe(teks)
+    }
+    expect(wrapper.get('[data-testid="topbar-bell"]').attributes('aria-label')).toBe(n > 0 ? `Notifikasi, ${n} perlu perhatian` : 'Notifikasi')
+  })
+
+  it('CR-212 R2: tiket_belum_dibaca tidak ikut angka lonceng & menu Notifikasi (tiket hanya di menu Halo)', async () => {
+    get.mockReset().mockResolvedValue({ data: { ...RINGKASAN, tiket_belum_dibaca: 7 } } as never)
+    const { wrapper } = await mountShell(Role.PEGAWAI)
+    expect(wrapper.get('[data-testid="topbar-bell-badge"]').text()).toBe('3')
+    expect(wrapper.get('[data-testid="nav-notifikasi-badge"]').text()).toBe('3')
+    expect(wrapper.get('[data-testid="topbar-bell"]').attributes('aria-label')).toBe('Notifikasi, 3 perlu perhatian')
   })
 
   it('role tanpa halaman notifikasi: klik lonceng tidak berpindah', async () => {

@@ -6,28 +6,14 @@
  * dan gerbangnya lewat `buildNav` tiruan (`HaloShell.spec.ts`).
  */
 import type { NavGroup } from '@/shared/layouts/nav.config'
+import { sisipBadgeMenu } from '@/shared/layouts/navBadge'
 
 export const KUNCI_MENU_HALO = 'halo'
 
 /**
  * Salinan `groups` dengan `badge` di item `halo`. `badge` ≤ 0 / bukan angka → badge dihapus; item tidak ada (role/fase
- * tidak melihatnya) → `groups` dikembalikan apa adanya.
+ * tidak melihatnya) → `groups` dikembalikan apa adanya. Logikanya bersama `sisipBadgeMenu` (CR-212).
  */
 export function sisipBadgeHalo(groups: NavGroup[], badge: number | null | undefined): NavGroup[] {
-  const ada = groups.some((g) => g.items.some((i) => i.key === KUNCI_MENU_HALO))
-  if (!ada) return groups
-  const angka = typeof badge === 'number' && Number.isFinite(badge) && badge > 0 ? Math.floor(badge) : undefined
-  return groups.map((g) =>
-    g.items.some((i) => i.key === KUNCI_MENU_HALO)
-      ? {
-          ...g,
-          items: g.items.map((i) => {
-            if (i.key !== KUNCI_MENU_HALO) return i
-            const baru = { ...i, badge: angka }
-            if (angka === undefined) delete baru.badge
-            return baru
-          }),
-        }
-      : g,
-  )
+  return sisipBadgeMenu(groups, KUNCI_MENU_HALO, badge)
 }

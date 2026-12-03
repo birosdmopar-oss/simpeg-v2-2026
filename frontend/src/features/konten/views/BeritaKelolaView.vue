@@ -21,6 +21,7 @@ import BeritaFormDialog from '../components/BeritaFormDialog.vue'
 import { kelolaService } from '../services/kelola.service'
 import { beritaKelolaService, masterKontenService } from '../services/kelolaTeks.service'
 import type { BeritaKelolaRow, StatusBerita } from '../types'
+import { vBatasKarakter } from '@/shared/ui/batasKarakter'
 
 const auth = useAuthStore()
 const adalahAdmin = computed(() => auth.role === 1)
@@ -182,6 +183,8 @@ onMounted(() => {
   void load()
   void loadOpsi()
 })
+/** CR-212 R2: batas keras alasan penolakan (sebelumnya `maxlength="1000"` native UTF-16); code point seperti BE. */
+const ALASAN_TOLAK_MAKS = 1000
 </script>
 
 <template>
@@ -288,8 +291,8 @@ onMounted(() => {
               <textarea
                 id="berita-alasan"
                 v-model="tolak.alasan"
+                v-batas-karakter="ALASAN_TOLAK_MAKS"
                 rows="4"
-                maxlength="1000"
                 class="w-full rounded-xl border border-slate-300 p-3 text-body1 font-normal text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary/50"
                 :aria-invalid="tolak.galat ? 'true' : undefined"
                 :aria-describedby="tolak.galat ? 'berita-alasan-galat' : undefined"

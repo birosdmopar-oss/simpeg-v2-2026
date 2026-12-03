@@ -12,12 +12,16 @@ import {
   formatDisplay,
   formatLong,
   formatMonthDisplay,
+  editTanggal,
+  maskTanggal,
   monthMatrix,
   parseIso,
   parseMonth,
   parseMonthTyped,
   parseTime,
   parseTimeTyped,
+  posisiSesudahDigit,
+  tanggalLengkap,
   parseTyped,
   today,
   toIso,
@@ -119,5 +123,67 @@ describe('bulan', () => {
     for (const bad of ['13/2026', '10/26', 'Oktober']) expect(parseMonthTyped(bad), bad).toBeNull()
     expect(toMonth({ y: 2026, m: 3 })).toBe('2026-03')
     expect(formatMonthDisplay('2026-03')).toBe('03/2026')
+  })
+})
+
+describe('maskTanggal / posisiSesudahDigit (CR-212)', () => {
+  it.each([
+    ['2', false, '2'],
+    ['23', false, '23/'],
+    ['23', true, '23'],
+    ['23/', true, '23/'],
+    ['231', false, '23/1'],
+    ['23/12', false, '23/12/'],
+    ['23122026', false, '23/12/2026'],
+    ['231220269', false, '23/12/2026'],
+    ['2/3/2026', false, '02/03/2026'],
+    ['2026-12-23', false, '23/12/2026'],
+    ['2026-1-5', false, '05/01/2026'],
+    ['23.12.2026', false, '23/12/2026'],
+    ['ab/', false, ''],
+  ])('%s (hapus=%s) → %s', (raw, hapus, hasil) => {
+    expect(maskTanggal(raw, hapus)).toBe(hasil)
+  })
+
+  it('kursor sesudah digit ke-n melompati garis miring otomatis', () => {
+    expect(posisiSesudahDigit('23/12/2026', 0)).toBe(0)
+    expect(posisiSesudahDigit('23/12/2026', 1)).toBe(1)
+    expect(posisiSesudahDigit('23/12/2026', 2)).toBe(3)
+    expect(posisiSesudahDigit('23/12/2026', 8)).toBe(10)
+  })
+})
+
+describe('editTanggal (CR-212 R1, per segmen)', () => {
+  const sisip = (data: string) => ({ jenis: 'sisip' as const, data })
+  const mundur = { jenis: 'hapus-mundur' as const }
+  const maju = { jenis: 'hapus-maju' as const }
+
+  it.each([
+    ['ketik ke kotak kosong', '', 0, 0, sisip('2'), { teks: '2', kursor: 1 }],
+    ['segmen hari penuh → "/" otomatis', '2', 1, 1, sisip('3'), { teks: '23/', kursor: 3 }],
+    ['pemisah: nol depan', '2', 1, 1, sisip('/'), { teks: '02/', kursor: 3 }],
+    ['sisip di tengah hari yang belum penuh (tidak meluber ke bulan)', '2/12/2026', 1, 1, sisip('5'), { teks: '25/12/2026', kursor: 3 }],
+    ['sisip di awal hari yang belum penuh', '3/12/2026', 0, 0, sisip('2'), { teks: '23/12/2026', kursor: 1 }],
+    ['segmen penuh → timpa', '23/12/2026', 3, 3, sisip('0'), { teks: '23/02/2026', kursor: 4 }],
+    ['kursor di ujung hari penuh → lompat ke bulan lalu timpa', '23/12/2026', 2, 2, sisip('0'), { teks: '23/02/2026', kursor: 4 }],
+    ['tahun penuh di ujung → ditolak', '23/12/2026', 10, 10, sisip('9'), null],
+    ['Backspace sesudah "/" → hapus digit sebelum "/"', '23/12/2026', 3, 3, mundur, { teks: '2/12/2026', kursor: 1 }],
+    ['Backspace "/" di ujung teks → hanya "/"', '23/', 3, 3, mundur, { teks: '23', kursor: 2 }],
+    ['Delete sebelum "/" → hapus digit sesudah "/"', '23/12/2026', 2, 2, maju, { teks: '23/2/2026', kursor: 3 }],
+    ['Delete digit biasa', '23/12/2026', 0, 0, maju, { teks: '3/12/2026', kursor: 0 }],
+    ['seleksi bulan lalu ketik → hanya bulan', '23/12/2026', 3, 5, sisip('0'), { teks: '23/0/2026', kursor: 4 }],
+    ['seleksi bulan lalu hapus → "/" dipertahankan', '23/12/2026', 3, 5, mundur, { teks: '23//2026', kursor: 3 }],
+    ['seleksi semua lalu ketik', '23/12/2026', 0, 10, sisip('1'), { teks: '1', kursor: 1 }],
+    ['tempel ISO ke kotak kosong', '', 0, 0, sisip('2026-12-23'), { teks: '23/12/2026', kursor: 10 }],
+    ['tempel menggantikan seluruh isi terpilih', '01/01/2020', 0, 10, sisip('23/12/2026'), { teks: '23/12/2026', kursor: 10 }],
+    ['huruf ditolak', '23', 2, 2, sisip('a'), null],
+  ])('%s', (_n, teks, a, b, aksi, hasil) => {
+    expect(editTanggal(teks, a, b, aksi)).toEqual(hasil)
+  })
+
+  it('tanggalLengkap hanya dd/mm/yyyy penuh', () => {
+    expect(tanggalLengkap('23/12/2026')).toBe(true)
+    expect(tanggalLengkap('2/12/2026')).toBe(false)
+    expect(tanggalLengkap('23/12/202')).toBe(false)
   })
 })

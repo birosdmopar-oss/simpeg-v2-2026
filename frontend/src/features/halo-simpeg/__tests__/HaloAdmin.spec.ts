@@ -321,10 +321,10 @@ describe('R8: kandidat petugas', () => {
     expect(opsi().map((o) => o.textContent?.trim())).toEqual(['Siti'])
   })
 
-  it('51 karakter → tanpa panggilan kandidat; mengetik tanpa memilih → "Akun petugas wajib dipilih."', async () => {
+  it('CR-212 R2: kata kunci ditahan di 50 code point (karakter ke-51 tidak masuk); mengetik tanpa memilih → "Akun petugas wajib dipilih."', async () => {
     const { ketik, isiSisa } = await bukaForm()
     await ketik('a'.repeat(51))
-    expect(svc.petugas.kandidat).not.toHaveBeenCalled()
+    expect((document.querySelector('input[name="akun"]') as HTMLInputElement).value).toBe('a'.repeat(50))
     await isiSisa()
     expect(svc.petugas.tambah).not.toHaveBeenCalled()
     expect(document.body.textContent).toContain('Akun petugas wajib dipilih.')

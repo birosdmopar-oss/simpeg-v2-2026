@@ -296,6 +296,7 @@ async function kirim(): Promise<void> {
             type="textarea"
             required
             :hint="`Maksimal ${BATAS_TIKET.pesan.toLocaleString('id-ID')} karakter.`"
+            :max-chars="BATAS_TIKET.pesan"
             :error="errBalas('pesan')"
           />
           <UiFileField

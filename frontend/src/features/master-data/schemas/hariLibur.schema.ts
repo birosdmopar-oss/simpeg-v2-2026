@@ -6,6 +6,7 @@
 import { z } from 'zod'
 
 import { utf8ByteLength } from '@/shared/utils/byteLength'
+import { panjangKarakter } from '@/shared/ui/batasKarakter'
 
 export const HARI_LIBUR_YEAR_MIN = 1900
 export const HARI_LIBUR_YEAR_MAX = 2100
@@ -53,7 +54,7 @@ export const hariLiburSchema = z
         z
           .string()
           .min(1, 'Nama libur wajib diisi.')
-          .max(HARI_LIBUR_NAMA_MAX, `Nama libur maksimal ${HARI_LIBUR_NAMA_MAX} karakter.`),
+          .refine((s) => panjangKarakter(s) <= HARI_LIBUR_NAMA_MAX, `Nama libur maksimal ${HARI_LIBUR_NAMA_MAX} karakter.`),
       ),
     keterangan: z
       .string()

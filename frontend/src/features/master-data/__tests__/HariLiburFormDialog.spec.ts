@@ -113,16 +113,22 @@ describe('HariLiburFormDialog', () => {
   it('tanggal mulai diketik per digit: tanggal selesai ikut tahun akhir, berhenti mengikuti setelah disentuh', async () => {
     const wrapper = await mountDialog(null)
 
-    // Urutan event `input` Chromium saat mengetik 0 8 1 7 2 0 2 6 di input tanggal.
-    for (const value of ['0002-08-17', '0020-08-17', '0202-08-17', '2026-08-17']) {
+    // CR-212 R1: masker dd/mm/yyyy — ketikan belum lengkap tidak memperbarui model, jadi tanggal selesai baru ikut
+    // begitu tanggal mulai lengkap dan sah (tidak lagi mengikuti tahun antara seperti 0002/0020/0202).
+    for (const value of ['1', '17', '1708', '170820', '1708202']) {
       await setValue('input[name="tgl_mulai"]', value)
-      expect(field<HTMLInputElement>('input[name="tgl_akhir"]').value).toBe(value.split('-').reverse().join('/'))
+      expect(field<HTMLInputElement>('input[name="tgl_akhir"]').value).toBe('')
     }
+    await setValue('input[name="tgl_mulai"]', '17082026')
+    expect(field<HTMLInputElement>('input[name="tgl_mulai"]').value).toBe('17/08/2026')
+    expect(field<HTMLInputElement>('input[name="tgl_akhir"]').value).toBe('17/08/2026')
+    await setValue('input[name="tgl_mulai"]', '18082026')
+    expect(field<HTMLInputElement>('input[name="tgl_akhir"]').value).toBe('18/08/2026')
 
     // Setelah tanggal selesai diubah pengguna, perubahan tanggal mulai tidak lagi menimpanya.
     await setValue('input[name="tgl_akhir"]', '2026-08-17')
     await setValue('input[name="tgl_mulai"]', '2026-08-16')
-    expect(field<HTMLInputElement>('input[name="tgl_akhir"]').value).toBe('2026-08-17')
+    expect(field<HTMLInputElement>('input[name="tgl_akhir"]').value).toBe('17/08/2026') // CR-212: masker dd/mm/yyyy
     expect(document.body.textContent).toContain('2 hari')
     expect(document.body.textContent).not.toContain('Tanggal selesai harus tanggal yang valid')
     wrapper.unmount()
