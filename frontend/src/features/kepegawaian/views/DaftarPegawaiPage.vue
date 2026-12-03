@@ -1,18 +1,29 @@
 <script setup lang="ts">
 /**
  * Halaman Daftar Pegawai (§4.1.5, Gambar 18–21) — Fase 3, B-20 (pemilik WS-2). Data dari `GET pegawai` (disaring
- * lingkup pemanggil di backend). Pencarian, panel filter (status, unit → satker, jenis pegawai, urutan; MAKE-014 —
+ * lingkup pemanggil di backend). Pencarian, filter (status, unit → satker, jenis pegawai, urutan; MAKE-014 —
  * disembunyikan untuk role 8 sesuai WS2 §3.4.2 #12), "Filter Kolom", tabel, paginasi. Pencarian lanjutan (role 1, 3, 4, 5;
  * legacy advsearch) mengganti sumber daftar dengan `POST pegawai/pencarian`; Export CSV/XLSX mengikuti sumber aktif
  * (filter atau kriteria) dan kolom yang sedang tampil (`GET pegawai/export` / `POST pegawai/pencarian/export`).
  * Akses: role 1, 3, 4, 5, 8; tombol "+ Data Pegawai" dan aksi "Hapus" hanya role 1.
+ *
+ * CR-217 (V5, Figma B-20; putusan Horii H1, H2, H3, H5, H8, H9):
+ * - Toolbar satu baris: Cari · Filter (angka) · Filter Kolom · Ekspor; kepala kartu hanya "+ Data Pegawai".
+ * - Filter dan Pencarian Lanjutan berada di panel samping bertab. Filter Cepat punya DRAF (`draf`) yang baru berlaku ke
+ *   `filter` saat "Terapkan"; tabel, paginasi, chip, angka, dan ekspor hanya membaca `filter`/`kriteria` yang berlaku.
+ * - Chip filter aktif di bawah toolbar (× menghapus satu filter, "Reset" kembali ke Status: Aktif).
+ * - Filter Cepat dan Pencarian Lanjutan tidak pernah aktif bersamaan: menerapkan yang satu melepas yang lain. Saat
+ *   pencarian lanjutan aktif: satu chip "Pencarian lanjutan · N kriteria" (×, "Ubah") dan kotak cari nonaktif.
+ * - Pemilih jumlah baris pindah ke kaki tabel.
+ * - Fokus sesudah chip dihapus pindah ke × chip berikutnya; bila chip habis ke tautan "Reset", lalu tombol Filter
+ *   (tidak jatuh ke body).
  *
  * Tanpa data contoh: galat endpoint (mis. 404/501) tampil sebagai keadaan galat yang jelas.
  * Tambah (TambahPegawaiDialog) dan Hapus (⋮ → ConfirmDialog → `DELETE pegawai/{nip}`, hapus PERMANEN ikut legacy;
  * 422 bila pegawai masih punya data terkait) tersambung B-05 (MAKE-011).
  */
 import { Plus, SlidersHorizontal } from 'lucide-vue-next'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
@@ -20,10 +31,23 @@ import { isApiError } from '@/lib/axios'
 import { Role } from '@/features/auth/types'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiButton, UiCard, UiExportMenu, UiNotice, UiPagination, UiSearchInput, UiSelect, UiStateMessage } from '@/shared/ui'
+import {
+  UiButton,
+  UiCard,
+  UiChip,
+  UiDrawer,
+  UiExportMenu,
+  UiNotice,
+  UiPagination,
+  UiSearchInput,
+  UiSelect,
+  UiStateMessage,
+  UiTabs,
+  type TabItem,
+} from '@/shared/ui'
 
 import PegawaiColumnPicker from '../components/PegawaiColumnPicker.vue'
-import PegawaiFilterPanel, { type PegawaiFilter } from '../components/PegawaiFilterPanel.vue'
+import PegawaiFilterPanel, { type LabelFilter, type PegawaiFilter } from '../components/PegawaiFilterPanel.vue'
 import PencarianLanjutanPanel from '../components/PencarianLanjutanPanel.vue'
 import PegawaiTable from '../components/PegawaiTable.vue'
 import TambahPegawaiDialog from '../components/TambahPegawaiDialog.vue'
@@ -37,12 +61,10 @@ const auth = useAuthStore()
 const router = useRouter()
 
 const isSuperAdmin = computed(() => auth.role === Role.SUPER_ADMIN)
-/** WS2 §3.4.2 #12: panel filter disembunyikan untuk role 8 (Pimpinan); pencarian tetap ada. */
+/** WS2 §3.4.2 #12: filter disembunyikan untuk role 8 (Pimpinan); pencarian tetap ada. */
 const bolehFilter = computed(() => auth.role !== Role.PIMPINAN)
-/** Status bawaan Aktif (legacy list.php initComplete; keputusan user 13-10-2026 Q-M6-3). */
 /** Pencarian lanjutan: role 1, 3, 4, 5 (legacy advsearch). */
 const bolehLanjutan = computed(() => ([Role.SUPER_ADMIN, Role.ADMIN_SATKER, Role.ADMIN_VIEW_ESELON1, Role.MENTERI] as number[]).includes(auth.role ?? 0))
-const lanjutanOpen = ref(false)
 const kriteria = ref<KriteriaPencarian[] | null>(null)
 const galatKriteria = ref<Record<string, string>>({})
 const mengekspor = ref(false)
@@ -51,7 +73,26 @@ const EXPORT_FORMATS = [
   { key: 'xlsx' as const, isi: 'Kolom tampil sesuai filter' },
   { key: 'csv' as const, isi: 'Kolom tampil sesuai filter' },
 ]
-const filter = ref<PegawaiFilter>({ status: '1', id_unit: '', id_satker: '', id_jenis_pegawai: '', sort: 'nama', order: 'asc' })
+/** Status bawaan Aktif (legacy list.php initComplete; keputusan user 13-10-2026 Q-M6-3). */
+const BAWAAN: PegawaiFilter = { status: '1', id_unit: '', id_satker: '', id_jenis_pegawai: '', sort: 'nama', order: 'asc' }
+/** Filter yang BERLAKU (dikirim ke server). */
+const filter = ref<PegawaiFilter>({ ...BAWAAN })
+/** Draf di panel samping; disalin dari `filter` tiap panel dibuka, berlaku saat "Terapkan". */
+const draf = ref<PegawaiFilter>({ ...BAWAAN })
+/** Nama opsi filter yang berlaku, untuk teks chip. */
+const labelFilter = ref<LabelFilter>({ unit: '', satker: '', jenis: '' })
+
+type TabPanel = 'cepat' | 'lanjutan'
+const panelOpen = ref(false)
+const tab = ref<TabPanel>('cepat')
+const TAB: TabItem[] = [
+  { value: 'cepat', label: 'Filter Cepat' },
+  { value: 'lanjutan', label: 'Pencarian Lanjutan' },
+]
+const panelCepat = ref<InstanceType<typeof PegawaiFilterPanel> | null>(null)
+const panelLanjutan = ref<InstanceType<typeof PencarianLanjutanPanel> | null>(null)
+const idFormLanjutan = useId()
+const idCariNonaktif = useId()
 
 const search = ref('')
 const columnKeys = ref<string[]>([...DEFAULT_COLUMN_KEYS])
@@ -75,7 +116,7 @@ const PER_PAGE_OPTIONS = ['10', '25', '50'].map((v) => ({ value: v, label: v }))
 let requestId = 0
 let timer: ReturnType<typeof setTimeout> | null = null
 
-async function load(): Promise<void> {
+async function load(opsi: { pertahankanGalat?: boolean } = {}): Promise<void> {
   const current = ++requestId
   loading.value = true
   failure.value = null
@@ -92,7 +133,7 @@ async function load(): Promise<void> {
     if (current !== requestId) return
     rows.value = result.items
     total.value = result.total
-    galatKriteria.value = {}
+    if (!opsi.pertahankanGalat) galatKriteria.value = {}
   } catch (error) {
     if (current !== requestId) return
     rows.value = []
@@ -113,7 +154,15 @@ function schedule(resetPage: boolean): void {
   timer = setTimeout(load, 250)
 }
 
-watch([search, perPage, filter], () => schedule(true))
+/** Muat segera (aksi eksplisit: Terapkan, hapus chip, Reset, Cari); membatalkan muat tertunda. */
+function muatSegera(opsi: { pertahankanGalat?: boolean } = {}): Promise<void> {
+  if (timer) clearTimeout(timer)
+  timer = null
+  page.value = 1
+  return load(opsi)
+}
+
+watch([search, perPage], () => schedule(true))
 watch(page, () => schedule(false))
 
 onMounted(load)
@@ -121,19 +170,102 @@ onBeforeUnmount(() => {
   if (timer) clearTimeout(timer)
 })
 
-function cariLanjutan(isi: KriteriaPencarian[]): void {
+// ── Panel samping ───────────────────────────────────────────────────────────────────────────────────────────────
+function bukaPanel(tujuan: TabPanel): void {
+  draf.value = { ...filter.value }
   galatKriteria.value = {}
-  kriteria.value = isi
-  page.value = 1
-  void load()
+  tab.value = tujuan === 'lanjutan' && bolehLanjutan.value ? 'lanjutan' : 'cepat'
+  panelOpen.value = true
 }
 
+/** "Terapkan" Filter Cepat: draf menjadi filter berlaku; pencarian lanjutan (bila aktif) dilepas. */
+function terapkan(): void {
+  labelFilter.value = panelCepat.value?.labels() ?? labelFilter.value
+  filter.value = { ...draf.value }
+  kriteria.value = null
+  panelOpen.value = false
+  void muatSegera()
+}
+
+/** "Reset" di kaki panel Filter Cepat: draf kembali ke bawaan (Status: Aktif); berlaku setelah "Terapkan". */
+function resetDraf(): void {
+  draf.value = { ...BAWAAN, sort: draf.value.sort, order: draf.value.order }
+}
+
+/** "Cari" Pencarian Lanjutan. 422 → galat per kriteria tampil di panel dan sumber daftar sebelumnya dipulihkan. */
+async function cariLanjutan(isi: KriteriaPencarian[]): Promise<void> {
+  const sebelum = kriteria.value
+  kriteria.value = isi
+  await muatSegera()
+  if (Object.keys(galatKriteria.value).length > 0) {
+    kriteria.value = sebelum
+    await muatSegera({ pertahankanGalat: true })
+    return
+  }
+  // Berhasil: Filter Cepat dilepas (kembali ke bawaan) supaya keduanya tidak aktif bersamaan.
+  filter.value = { ...BAWAAN, sort: filter.value.sort, order: filter.value.order }
+  labelFilter.value = { unit: '', satker: '', jenis: '' }
+  panelOpen.value = false
+}
+
+/** × pada chip pencarian lanjutan: kembali ke daftar dengan filter bawaan (Status: Aktif). */
 function tutupLanjutan(): void {
   galatKriteria.value = {}
   kriteria.value = null
-  lanjutanOpen.value = false
-  page.value = 1
-  void load()
+  fokusSetelahChip(0)
+  void muatSegera()
+}
+
+// ── Chip filter aktif ───────────────────────────────────────────────────────────────────────────────────────────
+type KunciChip = 'status' | 'id_unit' | 'id_satker' | 'id_jenis_pegawai'
+const chips = computed<{ kunci: KunciChip; teks: string }[]>(() => {
+  const f = filter.value
+  const daftar: { kunci: KunciChip; teks: string }[] = []
+  if (f.status) daftar.push({ kunci: 'status', teks: `Status: ${f.status === '1' ? 'Aktif' : 'Tidak Aktif'}` })
+  if (f.id_unit) daftar.push({ kunci: 'id_unit', teks: `Unit Kerja: ${labelFilter.value.unit || f.id_unit}` })
+  if (f.id_satker) daftar.push({ kunci: 'id_satker', teks: `Satuan Kerja: ${labelFilter.value.satker || f.id_satker}` })
+  if (f.id_jenis_pegawai) daftar.push({ kunci: 'id_jenis_pegawai', teks: `Jenis Pegawai: ${labelFilter.value.jenis || f.id_jenis_pegawai}` })
+  return daftar
+})
+const filterBawaan = computed(() => {
+  const f = filter.value
+  return f.status === BAWAAN.status && !f.id_unit && !f.id_satker && !f.id_jenis_pegawai
+})
+/** Angka pada tombol Filter: jumlah chip filter, atau jumlah kriteria saat pencarian lanjutan aktif. */
+const jumlahAktif = computed(() => (kriteria.value ? kriteria.value.length : chips.value.length))
+
+const akarEl = ref<HTMLElement | null>(null)
+
+/**
+ * Sesudah chip/tautan yang berfokus hilang dari DOM: pindahkan fokus ke tombol × chip pada posisi yang sama (atau chip
+ * terakhir), kalau tidak ada ke tautan "Reset", kalau tidak ada ke tombol Filter — supaya fokus tidak jatuh ke body.
+ */
+function fokusSetelahChip(indeks: number): void {
+  void nextTick(() => {
+    const akar = akarEl.value
+    if (!akar) return
+    const tombol = [...akar.querySelectorAll<HTMLElement>('[data-testid="filter-chips"] [data-ui="chip-remove"]')]
+    const tujuan =
+      tombol[Math.min(indeks, tombol.length - 1)] ??
+      akar.querySelector<HTMLElement>('[data-testid="filter-reset"]') ??
+      akar.querySelector<HTMLElement>('[data-testid="filter-trigger"]')
+    tujuan?.focus()
+  })
+}
+
+function hapusChip(kunci: KunciChip): void {
+  const indeks = chips.value.findIndex((c) => c.kunci === kunci)
+  // Melepas Unit Kerja ikut melepas Satuan Kerja di bawahnya (berjenjang).
+  filter.value = { ...filter.value, [kunci]: '', ...(kunci === 'id_unit' ? { id_satker: '' } : {}) }
+  fokusSetelahChip(indeks)
+  void muatSegera()
+}
+
+function resetFilter(): void {
+  filter.value = { ...BAWAAN, sort: filter.value.sort, order: filter.value.order }
+  labelFilter.value = { unit: '', satker: '', jenis: '' }
+  fokusSetelahChip(0)
+  void muatSegera()
 }
 
 async function ekspor(format: 'pdf' | 'xlsx' | 'csv'): Promise<void> {
@@ -142,6 +274,7 @@ async function ekspor(format: 'pdf' | 'xlsx' | 'csv'): Promise<void> {
   // Kolom tampil tanpa Nama/NIP (server selalu menyertakannya paling kiri).
   const kolom = columnKeys.value.filter((k) => k !== 'nama_nip')
   try {
+    // Selalu memakai sumber yang BERLAKU (kriteria atau filter), bukan draf di panel.
     const berkas = kriteria.value
       ? await pegawaiService.eksporPencarian(format, kolom, kriteria.value)
       : await pegawaiService.ekspor(format, kolom, { search: search.value || undefined, ...(bolehFilter.value ? filter.value : {}) })
@@ -193,7 +326,7 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
 
 <template>
   <RedesignShell :breadcrumbs="crumbs">
-    <div class="page-fill flex flex-col gap-4" data-testid="pegawai-list-page">
+    <div ref="akarEl" class="page-fill flex flex-col gap-4" data-testid="pegawai-list-page">
     <UiNotice v-if="notice" tone="info" dismissible class="mb-4" @dismiss="notice = null">{{ notice }}</UiNotice>
 
     <UiCard title="Daftar Pegawai" flush fill>
@@ -202,33 +335,91 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
           <template #icon-left><Plus class="h-4 w-4" aria-hidden="true" /></template>
           Data Pegawai
         </UiButton>
-        <UiButton v-if="bolehLanjutan" variant="secondary" appearance="soft" class="whitespace-nowrap" data-testid="pencarian-toggle" @click="lanjutanOpen = !lanjutanOpen">
-          <template #icon-left><SlidersHorizontal class="h-4 w-4" aria-hidden="true" /></template>
-          Pencarian Lanjutan
-        </UiButton>
-        <UiExportMenu :formats="EXPORT_FORMATS" :loading="mengekspor" @select="ekspor" />
       </template>
 
-      <div class="mt-2 flex min-h-0 flex-1 flex-col gap-5 pb-5">
-        <!-- CR-200 (D2): < sm satu kolom (kontrol selebar kartu, tinggi 38 seragam); ≥ sm satu baris, cari min 200 px. -->
-        <div class="flex flex-col gap-3 px-5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-          <div class="w-full sm:w-24">
-            <UiSelect v-model="perPage" :options="PER_PAGE_OPTIONS" placeholder="10" aria-label="Jumlah baris" />
+      <div class="mt-2 flex min-h-0 flex-1 flex-col gap-4 pb-5">
+        <!-- CR-217: toolbar satu baris (Cari · Filter · Filter Kolom · Ekspor). CR-200 (D2): < sm satu kolom (kontrol
+             selebar kartu, tinggi 38 seragam); ≥ sm satu baris, cari min 200 px. -->
+        <div class="flex flex-col gap-3 px-5 sm:flex-row sm:flex-wrap sm:items-start" data-testid="pegawai-toolbar">
+          <div class="w-full sm:min-w-[200px] sm:flex-1">
+            <UiSearchInput
+              v-model="search"
+              placeholder="Cari pegawai..."
+              label="Cari pegawai"
+              :disabled="!!kriteria"
+              :aria-describedby="kriteria ? idCariNonaktif : undefined"
+            />
+            <p v-if="kriteria" :id="idCariNonaktif" class="mt-1 text-[12px] leading-4 text-v5-text-muted" data-testid="cari-nonaktif">
+              Tidak dipakai saat pencarian lanjutan aktif.
+            </p>
           </div>
-          <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-            <div class="w-full sm:w-64 sm:min-w-[200px]"><UiSearchInput v-model="search" placeholder="Cari pegawai..." label="Cari pegawai" /></div>
-            <PegawaiColumnPicker v-model="columnKeys" />
-          </div>
+          <UiButton
+            v-if="bolehFilter"
+            variant="secondary"
+            appearance="soft"
+            class="w-full whitespace-nowrap sm:w-auto"
+            data-testid="filter-trigger"
+            aria-haspopup="dialog"
+            :aria-label="jumlahAktif > 0 ? `Filter, ${jumlahAktif} aktif` : 'Filter'"
+            @click="bukaPanel(kriteria ? 'lanjutan' : 'cepat')"
+          >
+            <template #icon-left><SlidersHorizontal class="h-4 w-4" aria-hidden="true" /></template>
+            Filter
+            <span
+              v-if="jumlahAktif > 0"
+              class="ml-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-primary px-1.5 text-[11px] font-semibold leading-none tabular-nums text-white"
+              aria-hidden="true"
+              data-testid="filter-jumlah"
+              >{{ jumlahAktif }}</span
+            >
+          </UiButton>
+          <PegawaiColumnPicker v-model="columnKeys" />
+          <UiExportMenu :formats="EXPORT_FORMATS" :loading="mengekspor" @select="ekspor" />
         </div>
 
-        <div v-if="bolehLanjutan && lanjutanOpen" class="px-5">
-          <PencarianLanjutanPanel :errors="galatKriteria" @cari="cariLanjutan" @reset="tutupLanjutan" />
-        </div>
-        <UiNotice v-if="kriteria" tone="info" class="mx-5" data-testid="pencarian-aktif">
-          Menampilkan hasil pencarian lanjutan (pegawai aktif); filter dan pencarian biasa tidak dipakai.
-          <button type="button" class="ml-2 font-medium underline" data-testid="pencarian-aktif-reset" @click="tutupLanjutan">Kembali ke daftar</button>
-        </UiNotice>
-        <div v-else-if="bolehFilter" class="px-5"><PegawaiFilterPanel v-model="filter" /></div>
+        <!-- Chip filter aktif (role 8 tanpa filter → tanpa baris chip). -->
+        <ul
+          v-if="bolehFilter && (kriteria || chips.length > 0 || !filterBawaan)"
+          class="flex flex-wrap items-center gap-2 px-5"
+          aria-label="Filter aktif"
+          data-testid="filter-chips"
+        >
+          <template v-if="kriteria">
+            <li>
+              <UiChip
+                :label="`Pencarian lanjutan · ${kriteria.length} kriteria`"
+                remove-label="Hapus pencarian lanjutan"
+                testid="chip-lanjutan"
+                @remove="tutupLanjutan"
+              />
+            </li>
+            <li>
+              <button
+                type="button"
+                class="rounded-v5-sm px-1 text-[13px] font-medium text-brand-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
+                data-testid="chip-lanjutan-ubah"
+                @click="bukaPanel('lanjutan')"
+              >
+                Ubah
+              </button>
+            </li>
+          </template>
+          <template v-else>
+            <li v-for="c in chips" :key="c.kunci">
+              <UiChip :label="c.teks" :remove-label="`Hapus filter ${c.teks}`" :testid="`chip-${c.kunci}`" @remove="hapusChip(c.kunci)" />
+            </li>
+            <li v-if="!filterBawaan">
+              <button
+                type="button"
+                class="rounded-v5-sm px-1 text-[13px] font-medium text-brand-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
+                data-testid="filter-reset"
+                @click="resetFilter"
+              >
+                Reset
+              </button>
+            </li>
+          </template>
+        </ul>
 
         <!-- CR-215: galat memuat memakai State Message V5; teks = pesan yang sama seperti sebelumnya. -->
         <div v-if="failure" data-testid="pegawai-failure">
@@ -245,12 +436,42 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
           @action="onAction"
         />
 
-        <div v-if="!failure" class="px-5">
-          <UiPagination v-model:page="page" :per-page="Number(perPage)" :total="total" />
+        <!-- CR-217 (H5): pemilih jumlah baris di kaki tabel, di samping paginasi. -->
+        <div v-if="!failure" class="flex flex-col gap-3 px-5 sm:flex-row sm:items-center" data-testid="pegawai-kaki">
+          <div class="flex shrink-0 items-center gap-2">
+            <span class="text-[13px] leading-5 text-v5-text-secondary" aria-hidden="true">Baris per halaman</span>
+            <div class="w-24"><UiSelect v-model="perPage" :options="PER_PAGE_OPTIONS" placeholder="10" aria-label="Baris per halaman" data-testid="pegawai-per-halaman" /></div>
+          </div>
+          <div class="min-w-0 flex-1"><UiPagination v-model:page="page" :per-page="Number(perPage)" :total="total" /></div>
         </div>
       </div>
     </UiCard>
     </div>
+
+    <UiDrawer v-if="bolehFilter" v-model:open="panelOpen" title="Filter" testid="filter-panel">
+      <template v-if="bolehLanjutan" #tabs>
+        <UiTabs v-model="tab" :items="TAB" aria-label="Jenis filter" />
+      </template>
+
+      <PegawaiFilterPanel v-if="tab === 'cepat'" ref="panelCepat" v-model="draf" />
+      <div v-else class="space-y-4">
+        <UiNotice tone="info" data-testid="pencarian-info">
+          Pencarian lanjutan hanya menampilkan pegawai aktif; filter dan pencarian biasa tidak dipakai.
+        </UiNotice>
+        <PencarianLanjutanPanel ref="panelLanjutan" :form-id="idFormLanjutan" :awal="kriteria" :errors="galatKriteria" @cari="cariLanjutan" />
+      </div>
+
+      <template #footer>
+        <template v-if="tab === 'cepat'">
+          <UiButton variant="secondary" data-testid="filter-reset-draf" @click="resetDraf">Reset</UiButton>
+          <UiButton data-testid="filter-terapkan" @click="terapkan">Terapkan</UiButton>
+        </template>
+        <template v-else>
+          <UiButton variant="secondary" data-testid="pencarian-reset" @click="panelLanjutan?.reset()">Reset</UiButton>
+          <UiButton type="submit" :form="idFormLanjutan" :loading="loading" data-testid="pencarian-cari">Cari</UiButton>
+        </template>
+      </template>
+    </UiDrawer>
 
     <TambahPegawaiDialog v-if="isSuperAdmin" v-model:open="tambahOpen" @created="onCreated" />
 

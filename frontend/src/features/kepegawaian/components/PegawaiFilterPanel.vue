@@ -1,14 +1,18 @@
 <script setup lang="ts">
 /**
- * Panel filter Daftar Pegawai (B-20 penutup, MAKE-014; legacy `views/hr/employee/list.php` :86-157): status pegawai,
- * unit → satuan kerja (bertingkat), jenis pegawai, dan urutan. Opsi dari master options (G-02/G-03, entri aktif).
- * Hanya UX — lingkup pemanggil (PegawaiScope) tetap ditegakkan server, jadi role 3 hanya mendapat pegawai dalam
- * lingkupnya meski memilih unit lain.
+ * Isi tab "Filter Cepat" pada panel samping Daftar Pegawai (B-20 penutup, MAKE-014; legacy
+ * `views/hr/employee/list.php` :86-157): status pegawai, unit → satuan kerja (bertingkat), jenis pegawai, dan urutan.
+ * Opsi dari master options (G-02/G-03, entri aktif). Hanya UX — lingkup pemanggil (PegawaiScope) tetap ditegakkan
+ * server, jadi role 3 hanya mendapat pegawai dalam lingkupnya meski memilih unit lain.
+ *
+ * CR-217 (V5): `v-model` di sini adalah DRAF — baru berlaku ke daftar setelah halaman menekan "Terapkan". Status berupa
+ * radio Aktif / Tidak Aktif / Semua (pilihan "Semua" dipertahankan, putusan H3). `labels()` (expose) memberi nama opsi
+ * yang sedang dipilih untuk teks chip filter aktif. Urutkan/Arah masih di sini sampai urut lewat judul kolom (CR-218).
  */
 import { onMounted, ref, watch } from 'vue'
 
 import { masterService } from '@/features/master-data/services/master.service'
-import { UiSelect, type SelectOption } from '@/shared/ui'
+import { UiRadioGroup, UiSelect, type RadioOption, type SelectOption } from '@/shared/ui'
 
 import type { PegawaiListQuery } from '../types'
 
@@ -16,12 +20,14 @@ export type PegawaiFilter = Required<Pick<PegawaiListQuery, 'status' | 'id_unit'
   sort: NonNullable<PegawaiListQuery['sort']>
   order: NonNullable<PegawaiListQuery['order']>
 }
+export type LabelFilter = { unit: string; satker: string; jenis: string }
 
 const model = defineModel<PegawaiFilter>({ required: true })
 
-const STATUS: SelectOption[] = [
+const STATUS: RadioOption[] = [
   { value: '1', label: 'Aktif' },
   { value: '2', label: 'Tidak Aktif' },
+  { value: '', label: 'Semua' },
 ]
 const URUT: SelectOption[] = [
   { value: 'nama', label: 'Nama' },
@@ -68,15 +74,26 @@ watch(
 function set<K extends keyof PegawaiFilter>(key: K, value: PegawaiFilter[K]): void {
   model.value = { ...model.value, [key]: value }
 }
+
+const namaOpsi = (opsi: SelectOption[], nilai: string): string => opsi.find((o) => String(o.value) === nilai)?.label ?? ''
+
+/** Nama opsi yang sedang dipilih (untuk teks chip); kosong bila tidak dipilih atau opsinya belum termuat. */
+function labels(): LabelFilter {
+  return {
+    unit: namaOpsi(unit.value, model.value.id_unit),
+    satker: namaOpsi(satker.value, model.value.id_satker),
+    jenis: namaOpsi(jenis.value, model.value.id_jenis_pegawai),
+  }
+}
+
+defineExpose({ labels })
 </script>
 
 <template>
-  <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-6" data-testid="pegawai-filter">
-    <UiSelect
+  <div class="grid gap-4" data-testid="pegawai-filter">
+    <UiRadioGroup
       :model-value="model.status"
       label="Status Pegawai"
-      placeholder="Semua"
-      clearable
       :options="STATUS"
       data-testid="pegawai-filter-status"
       @update:model-value="(v) => set('status', v)"
@@ -109,19 +126,21 @@ function set<K extends keyof PegawaiFilter>(key: K, value: PegawaiFilter[K]): vo
       data-testid="pegawai-filter-jenis"
       @update:model-value="(v) => set('id_jenis_pegawai', v)"
     />
-    <UiSelect
-      :model-value="model.sort"
-      label="Urutkan"
-      :options="URUT"
-      data-testid="pegawai-filter-sort"
-      @update:model-value="(v) => set('sort', v as PegawaiFilter['sort'])"
-    />
-    <UiSelect
-      :model-value="model.order"
-      label="Arah"
-      :options="ARAH"
-      data-testid="pegawai-filter-order"
-      @update:model-value="(v) => set('order', v as PegawaiFilter['order'])"
-    />
+    <div class="grid gap-4 sm:grid-cols-2">
+      <UiSelect
+        :model-value="model.sort"
+        label="Urutkan"
+        :options="URUT"
+        data-testid="pegawai-filter-sort"
+        @update:model-value="(v) => set('sort', v as PegawaiFilter['sort'])"
+      />
+      <UiSelect
+        :model-value="model.order"
+        label="Arah"
+        :options="ARAH"
+        data-testid="pegawai-filter-order"
+        @update:model-value="(v) => set('order', v as PegawaiFilter['order'])"
+      />
+    </div>
   </div>
 </template>

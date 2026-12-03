@@ -8,6 +8,11 @@
  * CR-215 (V5, visual saja): tiap kriteria berupa kartu "Kriteria N" (baris 1 Jenis Riwayat · Jenis Data; baris 2 Atribut ·
  * Operator · Nilai) dan penghubung berupa pil DAN/ATAU di antara kartu (`UiRadioGroup appearance="pill"`). Field, urutan,
  * nilai yang dikirim, teks, dan `data-testid`/`data-field` tidak berubah.
+ *
+ * CR-217: panel ini menjadi isi tab "Pencarian Lanjutan" pada panel samping. Tombol "Cari" dan "Reset" berada di kaki
+ * panel samping (milik halaman): "Cari" mengirim form ini lewat atribut `form` (`formId`), "Reset" memanggil `reset()`
+ * (expose) yang mengosongkan kriteria menjadi satu kartu kosong. `awal` = kriteria yang sedang berlaku, supaya "Ubah"
+ * membuka panel dengan isi terakhir.
  */
 import { Plus, Trash2 } from 'lucide-vue-next'
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -19,8 +24,8 @@ import { describeApiError } from '../services/apiErrors'
 import { pegawaiService } from '../services/pegawai.service'
 import type { KatalogPencarian, KriteriaPencarian } from '../types'
 
-const props = defineProps<{ errors?: Record<string, string> }>()
-const emit = defineEmits<{ cari: [kriteria: KriteriaPencarian[]]; reset: [] }>()
+const props = defineProps<{ errors?: Record<string, string>; formId?: string; awal?: KriteriaPencarian[] | null }>()
+const emit = defineEmits<{ cari: [kriteria: KriteriaPencarian[]] }>()
 
 type Baris = KriteriaPencarian & { _kunci: number }
 
@@ -29,7 +34,7 @@ const galatKatalog = ref('')
 const pilihanMaster = reactive<Record<string, SelectOption[]>>({})
 let kunci = 0
 const kosong = (): Baris => ({ _kunci: ++kunci, jenis_rwy: '', jenis_data: 'rwy', atribut: '', operator: '=', nilai: '', hubung: 'AND' })
-const baris = ref<Baris[]>([kosong()])
+const baris = ref<Baris[]>(props.awal?.length ? props.awal.map((k) => ({ ...k, _kunci: ++kunci })) : [kosong()])
 
 const LABEL_DATA: Record<'last' | 'rwy', string> = { last: 'Data Terakhir', rwy: 'Seluruh Riwayat' }
 const HUBUNG: RadioOption[] = [
@@ -40,6 +45,11 @@ const HUBUNG: RadioOption[] = [
 onMounted(async () => {
   try {
     katalog.value = await pegawaiService.katalogPencarian()
+    // Kriteria awal ("Ubah"): muat pilihan master untuk atribut berpilihan yang sudah terisi.
+    for (const b of baris.value) {
+      const pilihan = atributDari(b)?.pilihan
+      if (typeof pilihan === 'string') void muatPilihan(pilihan)
+    }
   } catch (e) {
     galatKatalog.value = describeApiError(e).message
   }
@@ -112,15 +122,16 @@ function cari(): void {
 
 function reset(): void {
   baris.value = [kosong()]
-  emit('reset')
 }
+
+defineExpose({ reset })
 
 const galat = (i: number, k: string): string => props.errors?.[`kriteria.${i}.${k}`] ?? ''
 const galatUmum = computed(() => props.errors?.kriteria ?? '')
 </script>
 
 <template>
-  <form class="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4" data-testid="pencarian-lanjutan" @submit.prevent="cari">
+  <form :id="formId" class="space-y-3" data-testid="pencarian-lanjutan" @submit.prevent="cari">
     <UiNotice v-if="galatKatalog" tone="danger">{{ galatKatalog }}</UiNotice>
     <div v-for="(b, i) in baris" :key="b._kunci" class="space-y-3" :data-testid="`pencarian-baris-${i}`">
       <div v-if="i > 0" class="flex justify-center">
@@ -215,10 +226,9 @@ const galatUmum = computed(() => props.errors?.kriteria ?? '')
       </section>
     </div>
     <p v-if="galatUmum" role="alert" class="text-caption text-danger">{{ galatUmum }}</p>
-    <div class="flex flex-wrap gap-2">
+    <div class="flex flex-wrap items-center gap-3">
       <UiButton type="button" variant="secondary" :disabled="baris.length >= MAKS_KRITERIA" data-testid="pencarian-tambah" @click="tambah"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah kriteria</UiButton>
-      <UiButton type="submit" data-testid="pencarian-cari">Cari</UiButton>
-      <UiButton type="button" variant="secondary" appearance="soft" data-testid="pencarian-reset" @click="reset">Kembali ke daftar</UiButton>
+      <p class="text-[13px] leading-5 text-v5-text-muted" data-testid="pencarian-maks">Maksimal {{ MAKS_KRITERIA }} kriteria.</p>
     </div>
   </form>
 </template>

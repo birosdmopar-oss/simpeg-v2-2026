@@ -58,7 +58,7 @@ const LEBAR = { sm: 'sm:max-w-[480px]', md: 'sm:max-w-[640px]' } as const
           </DialogClose>
         </header>
 
-        <div v-if="$slots.tabs" class="shrink-0 border-b border-v5-border-subtle px-6" data-ui="drawer-tabs">
+        <div v-if="$slots.tabs" class="shrink-0 px-6" data-ui="drawer-tabs">
           <slot name="tabs" />
         </div>
 

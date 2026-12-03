@@ -3,7 +3,7 @@
  * galat 404/501 tanpa data contoh, popup "Filter Kolom", aksi baris ⋮ per role (AGENTS.md §1), tombol role 1.
  * Debounce 250 ms ditunggu dengan timer sungguhan.
  */
-import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { DOMWrapper, enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
@@ -46,6 +46,21 @@ async function mountList(role: RoleCode = Role.SUPER_ADMIN) {
 }
 
 const rows = (w: ReturnType<typeof mount>) => w.findAll('[data-testid^="pegawai-row-"]')
+/** Panel samping (UiDrawer) di-portal ke body: isinya dicari dari document.body. */
+const badan = () => new DOMWrapper(document.body)
+const panel = () => badan().find('[data-testid="filter-panel"]')
+async function bukaFilter(w: ReturnType<typeof mount>, tab?: 'lanjutan'): Promise<void> {
+  await w.get('[data-testid="filter-trigger"]').trigger('click')
+  await flushPromises()
+  if (tab) {
+    await panel().findAll('[role="tab"]')[1].trigger('click')
+    await flushPromises()
+  }
+}
+async function klikPanel(testid: string): Promise<void> {
+  await panel().get(`[data-testid="${testid}"]`).trigger('click')
+  await flushPromises()
+}
 const headers = (w: ReturnType<typeof mount>) => w.findAll('thead tr:first-child th').map((th) => th.text())
 
 afterEach(() => {
@@ -95,27 +110,30 @@ describe('DaftarPegawaiPage — ekspor & pencarian lanjutan (MAKE-014)', () => {
     klik.mockRestore()
   })
 
-  it('Pencarian Lanjutan (role 1): kriteria → POST pegawai/pencarian; 422 per baris; export memakai kriteria; kembali ke daftar', async () => {
+  it('Pencarian Lanjutan (role 1): tab di panel samping → POST pegawai/pencarian; chip ringkasan; export memakai kriteria; × kembali ke daftar', async () => {
     const klik = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
     vi.mocked(pegawaiService.eksporPencarian).mockResolvedValue({ blob: new Blob(['x']), nama: 'pencarian.csv' })
     const { wrapper } = await mountList()
-    await wrapper.get('[data-testid="pencarian-toggle"]').trigger('click')
-    await flushPromises()
+    await bukaFilter(wrapper, 'lanjutan')
 
-    const baris0 = () => wrapper.get('[data-testid="pencarian-baris-0"]')
+    const baris0 = () => panel().get('[data-testid="pencarian-baris-0"]')
     await baris0().get('[data-field="jenis_rwy"] select').setValue('umum')
     await baris0().get('[data-field="atribut"] select').setValue('nama')
     await baris0().get('[data-field="operator"] select').setValue('LIKE')
     await baris0().get('[data-field="nilai"] input').setValue('budi')
-    await wrapper.get('[data-testid="pencarian-tambah"]').trigger('click')
-    const baris1 = wrapper.get('[data-testid="pencarian-baris-1"]')
+    await klikPanel('pencarian-tambah')
+    const baris1 = panel().get('[data-testid="pencarian-baris-1"]')
     // CR-215: penghubung = pil radio DAN/ATAU di antara kartu (dulu dropdown); nilai yang dikirim tetap AND/OR.
     await baris1.get('[data-field="hubung"] input[value="OR"]').setValue(true)
     await baris1.get('[data-field="jenis_rwy"] select').setValue('jabatan')
     expect(baris1.findAll('[data-field="jenis_data"] option').map((o) => o.text())).toContain('Data Terakhir')
     await baris1.get('[data-field="atribut"] select').setValue('jabatan')
     await baris1.get('[data-field="nilai"] input').setValue('Analis')
-    await wrapper.get('[data-testid="pencarian-lanjutan"]').trigger('submit')
+    // Tombol "Cari" di kaki panel mengirim form lewat atribut `form`.
+    const form = panel().get('[data-testid="pencarian-lanjutan"]')
+    expect(panel().get('[data-testid="pencarian-cari"]').attributes('form')).toBe(form.attributes('id'))
+    expect(panel().get('[data-testid="pencarian-cari"]').attributes('type')).toBe('submit')
+    await form.trigger('submit')
     await flushPromises()
 
     const kriteria = [
@@ -123,40 +141,71 @@ describe('DaftarPegawaiPage — ekspor & pencarian lanjutan (MAKE-014)', () => {
       { jenis_rwy: 'jabatan', jenis_data: 'last', atribut: 'jabatan', operator: '=', nilai: 'Analis', hubung: 'OR' },
     ]
     expect(pegawaiService.pencarian).toHaveBeenCalledWith(kriteria, { page: 1, per_page: 10, sort: 'nama', order: 'asc' })
-    expect(wrapper.find('[data-testid="pencarian-aktif"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="pegawai-filter"]').exists()).toBe(false)
+    // Berhasil: panel tertutup, satu chip ringkasan + "Ubah", chip filter cepat hilang, angka Filter = jumlah kriteria.
+    expect(panel().exists()).toBe(false)
+    expect(wrapper.get('[data-testid="chip-lanjutan"]').text()).toBe('Pencarian lanjutan · 2 kriteria')
+    expect(wrapper.find('[data-testid="chip-status"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="filter-jumlah"]').text()).toBe('2')
+    expect(wrapper.get('[data-testid="filter-trigger"]').attributes('aria-label')).toBe('Filter, 2 aktif')
     expect(rows(wrapper)).toHaveLength(2)
+    // H8: kotak cari nonaktif dengan keterangan yang dirujuk aria-describedby.
+    const cari = wrapper.get('[data-testid="pegawai-toolbar"] input[type="search"]')
+    expect(cari.attributes('disabled')).toBeDefined()
+    expect(cari.classes()).toEqual(expect.arrayContaining(['disabled:bg-slate-100', 'disabled:cursor-not-allowed']))
+    expect(wrapper.get(`[id="${cari.attributes('aria-describedby')}"]`).text()).toBe('Tidak dipakai saat pencarian lanjutan aktif.')
 
     await pilihFormat('csv')
     expect(pegawaiService.eksporPencarian).toHaveBeenCalledWith('csv', ['jabatan', 'satker', 'gol_ruang', 'jenis_pegawai'], kriteria)
 
-    // Atribut berpilihan → pilihan tetap; 422 server tampil di baris.
+    // "Ubah" membuka panel di tab Pencarian Lanjutan dengan kriteria terakhir.
+    await wrapper.get('[data-testid="chip-lanjutan-ubah"]').trigger('click')
+    await flushPromises()
+    expect(panel().findAll('[role="tab"]')[1].attributes('aria-selected')).toBe('true')
+    expect(panel().findAll('[data-testid^="pencarian-baris-"]')).toHaveLength(2)
+    expect((baris0().get('[data-field="nilai"] input').element as HTMLInputElement).value).toBe('budi')
+    expect((panel().get('[data-testid="pencarian-baris-1"] [data-field="hubung"] input[value="OR"]').element as HTMLInputElement).checked).toBe(true)
+
+    // Atribut berpilihan → pilihan tetap; 422 server tampil di kartu, panel tetap terbuka, kriteria lama tetap berlaku.
     await baris0().get('[data-field="operator"] select').setValue('=')
     await baris0().get('[data-field="atribut"] select').setValue('jenis_kelamin')
     expect(baris0().findAll('[data-field="nilai"] option').map((o) => o.text())).toEqual(['Pilih', 'Laki-laki', 'Perempuan'])
     vi.mocked(pegawaiService.pencarian).mockRejectedValueOnce(apiError(422, { 'kriteria.0.nilai': ['Nilai wajib diisi (maksimal 255 karakter).'] }))
-    await wrapper.get('[data-testid="pencarian-lanjutan"]').trigger('submit')
+    await panel().get('[data-testid="pencarian-lanjutan"]').trigger('submit')
     await flushPromises()
+    expect(panel().exists()).toBe(true)
     expect(baris0().text()).toContain('Nilai wajib diisi')
+    expect(vi.mocked(pegawaiService.pencarian).mock.lastCall?.[0]).toEqual(kriteria)
+    expect(wrapper.get('[data-testid="chip-lanjutan"]').text()).toBe('Pencarian lanjutan · 2 kriteria')
+    expect(rows(wrapper)).toHaveLength(2)
 
-    // Batas 10 kriteria di UI (sesuai server).
-    for (let i = 0; i < 8; i++) await wrapper.get('[data-testid="pencarian-tambah"]').trigger('click')
-    expect(wrapper.findAll('[data-testid^="pencarian-baris-"]')).toHaveLength(10)
-    expect(wrapper.get('[data-testid="pencarian-tambah"]').attributes('disabled')).toBeDefined()
+    // Batas 10 kriteria di UI (sesuai server) + teks bantu.
+    for (let i = 0; i < 8; i++) await klikPanel('pencarian-tambah')
+    expect(panel().findAll('[data-testid^="pencarian-baris-"]')).toHaveLength(10)
+    expect(panel().get('[data-testid="pencarian-tambah"]').attributes('disabled')).toBeDefined()
+    expect(panel().get('[data-testid="pencarian-maks"]').text()).toBe('Maksimal 10 kriteria.')
 
-    // Panel ditutup → kriteria aktif tetap bisa direset dari pemberitahuan.
-    await wrapper.get('[data-testid="pencarian-toggle"]').trigger('click')
-    expect(wrapper.find('[data-testid="pencarian-lanjutan"]').exists()).toBe(false)
-    await wrapper.get('[data-testid="pencarian-aktif-reset"]').trigger('click')
+    // "Reset" di kaki panel mengosongkan kriteria menjadi satu kartu (belum mengubah yang berlaku).
+    await klikPanel('pencarian-reset')
+    expect(panel().findAll('[data-testid^="pencarian-baris-"]')).toHaveLength(1)
+    expect(wrapper.find('[data-testid="chip-lanjutan"]').exists()).toBe(true)
+
+    // Panel ditutup; × pada chip → kembali ke daftar dengan filter bawaan (Status: Aktif).
+    await panel().get('[aria-label="Tutup"]').trigger('click')
     await flushPromises()
-    expect(wrapper.find('[data-testid="pencarian-aktif"]').exists()).toBe(false)
-    expect(list).toHaveBeenCalledTimes(2)
+    list.mockClear()
+    await wrapper.get('[data-testid="chip-lanjutan"] button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="chip-lanjutan"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="chip-status"]').text()).toBe('Status: Aktif')
+    expect(wrapper.get('[data-testid="pegawai-toolbar"] input[type="search"]').attributes('disabled')).toBeUndefined()
+    expect(list).toHaveBeenCalledTimes(1)
+    expect(list).toHaveBeenLastCalledWith({ page: 1, per_page: 10, search: undefined, status: '1', id_unit: '', id_satker: '', id_jenis_pegawai: '', sort: 'nama', order: 'asc' })
     klik.mockRestore()
   })
 
-  it.each([Role.PIMPINAN])('role %i: tanpa tombol Pencarian Lanjutan, Export tetap ada', async (role) => {
+  it.each([Role.PIMPINAN])('role %i: tanpa tombol Filter (jadi tanpa Pencarian Lanjutan), Export tetap ada', async (role) => {
     const { wrapper } = await mountList(role)
-    expect(wrapper.find('[data-testid="pencarian-toggle"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="filter-trigger"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="export-trigger"]').exists()).toBe(true)
   })
 })
@@ -205,7 +254,7 @@ describe('DaftarPegawaiPage — data', () => {
     expect(list).toHaveBeenLastCalledWith({ page: 1, per_page: 10, search: 'budi', status: '1', id_unit: '', id_satker: '', id_jenis_pegawai: '', sort: 'nama', order: 'asc' })
   })
 
-  it('panel filter (MAKE-014): status, unit → satker bertingkat, jenis, urutan dikirim ke server; halaman kembali 1', async () => {
+  it('Filter Cepat (MAKE-014, CR-217): draf di panel samping baru dikirim setelah Terapkan; unit → satker bertingkat; chip + angka; halaman kembali 1', async () => {
     const options = vi.mocked(masterService.options)
     options.mockImplementation(async (entity: string, parent?: string | null) => {
       if (entity === 'unit') return [{ id: '5', nama: 'Unit A', parent: null }]
@@ -214,12 +263,25 @@ describe('DaftarPegawaiPage — data', () => {
     })
     const { wrapper } = await mountList()
     const pilih = async (testid: string, nilai: string) => {
-      await wrapper.get(`[data-testid="${testid}"] select`).setValue(nilai)
+      await panel().get(`[data-testid="${testid}"] select`).setValue(nilai)
       await flushPromises()
     }
-    expect(wrapper.get('[data-testid="pegawai-filter-satker"] select').attributes('disabled')).toBeDefined()
+    // Bawaan: satu chip "Status: Aktif", angka 1, tanpa tautan Reset; panel belum ada di DOM.
+    expect(wrapper.findAll('[data-testid="filter-chips"] [data-ui="chip"]').map((c) => c.text())).toEqual(['Status: Aktif'])
+    expect(wrapper.get('[data-testid="filter-jumlah"]').text()).toBe('1')
+    expect(wrapper.find('[data-testid="filter-reset"]').exists()).toBe(false)
+    expect(panel().exists()).toBe(false)
+    expect(wrapper.find('[data-testid="pegawai-filter"]').exists()).toBe(false)
 
-    await pilih('pegawai-filter-status', '2')
+    await bukaFilter(wrapper)
+    expect(panel().attributes('role')).toBe('dialog')
+    expect(panel().findAll('[role="tab"]').map((t) => t.text())).toEqual(['Filter Cepat', 'Pencarian Lanjutan'])
+    // H3: Status tetap punya "Semua".
+    expect(panel().findAll('[data-testid="pegawai-filter-status"] input[type="radio"]').map((r) => r.attributes('value'))).toEqual(['1', '2', ''])
+    expect(panel().get('[data-testid="pegawai-filter-satker"] select').attributes('disabled')).toBeDefined()
+
+    list.mockClear()
+    await panel().get('[data-testid="pegawai-filter-status"] input[value="2"]').setValue(true)
     await pilih('pegawai-filter-unit', '5')
     expect(options).toHaveBeenCalledWith('satker', '5')
     await pilih('pegawai-filter-satker', '50')
@@ -227,20 +289,159 @@ describe('DaftarPegawaiPage — data', () => {
     await pilih('pegawai-filter-sort', 'gol_ruang')
     await pilih('pegawai-filter-order', 'desc')
     await settle()
+    // Draf belum berlaku: tidak ada permintaan baru dan chip belum berubah.
+    expect(list).not.toHaveBeenCalled()
+    expect(wrapper.findAll('[data-testid="filter-chips"] [data-ui="chip"]').map((c) => c.text())).toEqual(['Status: Aktif'])
 
+    await klikPanel('filter-terapkan')
+    expect(panel().exists()).toBe(false)
+    expect(list).toHaveBeenCalledTimes(1)
     expect(list).toHaveBeenLastCalledWith({ page: 1, per_page: 10, search: undefined, status: '2', id_unit: '5', id_satker: '50', id_jenis_pegawai: '1', sort: 'gol_ruang', order: 'desc' })
+    expect(wrapper.findAll('[data-testid="filter-chips"] [data-ui="chip"]').map((c) => c.text())).toEqual([
+      'Status: Tidak Aktif', 'Unit Kerja: Unit A', 'Satuan Kerja: Satker A1', 'Jenis Pegawai: PNS',
+    ])
+    expect(wrapper.get('[data-testid="filter-jumlah"]').text()).toBe('4')
+    expect(wrapper.get('[data-testid="chip-id_unit"] button').attributes('aria-label')).toBe('Hapus filter Unit Kerja: Unit A')
 
-    // Ganti unit → satker yang tidak cocok dikosongkan.
-    await pilih('pegawai-filter-unit', '')
-    await settle()
-    expect(list.mock.lastCall?.[0]).toMatchObject({ id_unit: '', id_satker: '' })
+    // × pada chip Unit Kerja ikut melepas Satuan Kerja; langsung berlaku.
+    await wrapper.get('[data-testid="chip-id_unit"] button').trigger('click')
+    await flushPromises()
+    expect(list.mock.lastCall?.[0]).toMatchObject({ status: '2', id_unit: '', id_satker: '', id_jenis_pegawai: '1' })
+    expect(wrapper.findAll('[data-testid="filter-chips"] [data-ui="chip"]').map((c) => c.text())).toEqual(['Status: Tidak Aktif', 'Jenis Pegawai: PNS'])
+
+    // × pada chip Status = "Semua" (tanpa status); tautan Reset mengembalikan ke Status: Aktif (urutan dipertahankan).
+    await wrapper.get('[data-testid="chip-status"] button').trigger('click')
+    await flushPromises()
+    expect(list.mock.lastCall?.[0]).toMatchObject({ status: '', id_jenis_pegawai: '1' })
+    await wrapper.get('[data-testid="filter-reset"]').trigger('click')
+    await flushPromises()
+    expect(list).toHaveBeenLastCalledWith({ page: 1, per_page: 10, search: undefined, status: '1', id_unit: '', id_satker: '', id_jenis_pegawai: '', sort: 'gol_ruang', order: 'desc' })
+    expect(wrapper.findAll('[data-testid="filter-chips"] [data-ui="chip"]').map((c) => c.text())).toEqual(['Status: Aktif'])
+    expect(wrapper.find('[data-testid="filter-reset"]').exists()).toBe(false)
     options.mockReset()
     options.mockResolvedValue([])
   })
 
-  it('role 8 (Pimpinan): panel filter disembunyikan, pencarian tetap', async () => {
+  it('CR-217: panel ditutup tanpa Terapkan → draf dibuang; ekspor dan daftar tetap memakai filter yang berlaku; Reset di panel hanya mengubah draf', async () => {
+    const klik = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
+    Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:x'), revokeObjectURL: vi.fn() })
+    vi.mocked(pegawaiService.ekspor).mockResolvedValue({ blob: new Blob(['x']), nama: 'daftar.xlsx' })
+    const { wrapper } = await mountList()
+    await bukaFilter(wrapper)
+    list.mockClear()
+    await panel().get('[data-testid="pegawai-filter-status"] input[value="2"]').setValue(true)
+    await panel().get('[aria-label="Tutup"]').trigger('click')
+    await flushPromises()
+    await settle()
+    expect(list).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-testid="chip-status"]').text()).toBe('Status: Aktif')
+    await pilihFormat('xlsx')
+    expect(vi.mocked(pegawaiService.ekspor).mock.lastCall?.[2]).toMatchObject({ status: '1' })
+
+    // Dibuka lagi: draf disalin ulang dari filter berlaku (Aktif), bukan sisa draf tadi.
+    await bukaFilter(wrapper)
+    expect((panel().get('[data-testid="pegawai-filter-status"] input[value="1"]').element as HTMLInputElement).checked).toBe(true)
+    await panel().get('[data-testid="pegawai-filter-status"] input[value=""]').setValue(true)
+    await klikPanel('filter-reset-draf')
+    expect((panel().get('[data-testid="pegawai-filter-status"] input[value="1"]').element as HTMLInputElement).checked).toBe(true)
+    expect(panel().exists()).toBe(true)
+    expect(list).not.toHaveBeenCalled()
+    klik.mockRestore()
+  })
+
+  it('CR-217: menerapkan Filter Cepat saat pencarian lanjutan aktif melepas pencarian lanjutan', async () => {
+    vi.mocked(pegawaiService.katalogPencarian).mockResolvedValue(KATALOG)
+    vi.mocked(pegawaiService.pencarian).mockResolvedValue({ items: ITEMS.slice(0, 2), total: 2, page: 1, per_page: 10 })
+    const { wrapper } = await mountList()
+    await bukaFilter(wrapper, 'lanjutan')
+    await panel().get('[data-testid="pencarian-baris-0"] [data-field="jenis_rwy"] select').setValue('umum')
+    await panel().get('[data-testid="pencarian-baris-0"] [data-field="atribut"] select').setValue('nama')
+    await panel().get('[data-testid="pencarian-baris-0"] [data-field="nilai"] input').setValue('budi')
+    await panel().get('[data-testid="pencarian-lanjutan"]').trigger('submit')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="chip-lanjutan"]').exists()).toBe(true)
+
+    // Tombol Filter saat pencarian lanjutan aktif membuka tab Pencarian Lanjutan; pindah ke Filter Cepat lalu Terapkan.
+    await wrapper.get('[data-testid="filter-trigger"]').trigger('click')
+    await flushPromises()
+    expect(panel().findAll('[role="tab"]')[1].attributes('aria-selected')).toBe('true')
+    await panel().findAll('[role="tab"]')[0].trigger('click')
+    await flushPromises()
+    list.mockClear()
+    await klikPanel('filter-terapkan')
+    expect(wrapper.find('[data-testid="chip-lanjutan"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="chip-status"]').text()).toBe('Status: Aktif')
+    expect(list).toHaveBeenCalledTimes(1)
+  })
+
+  it('CR-217 (N2): sesudah chip dihapus fokus pindah ke × chip berikutnya, lalu ke "Reset", lalu ke tombol Filter — tidak jatuh ke body', async () => {
+    const options = vi.mocked(masterService.options)
+    options.mockImplementation(async (entity: string) => (entity === 'jenis-pegawai' ? [{ id: '1', nama: 'PNS', parent: null }] : []))
+    const { wrapper } = await mountList()
+    await bukaFilter(wrapper)
+    await panel().get('[data-testid="pegawai-filter-jenis"] select').setValue('1')
+    await klikPanel('filter-terapkan')
+    const hapus = (kunci: string) => wrapper.get(`[data-testid="chip-${kunci}"] button`).element as HTMLButtonElement
+
+    // Dua chip: Status, Jenis Pegawai. Hapus Status lewat tombol berfokus → fokus ke × chip yang kini di posisi itu.
+    hapus('status').focus()
+    ;(document.activeElement as HTMLButtonElement).click()
+    await flushPromises()
+    expect(document.activeElement).toBe(hapus('id_jenis_pegawai'))
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Hapus filter Jenis Pegawai: PNS')
+
+    // Chip terakhir dihapus → tinggal tautan Reset (status "Semua" bukan bawaan) → fokus ke Reset.
+    ;(document.activeElement as HTMLButtonElement).click()
+    await flushPromises()
+    expect(wrapper.findAll('[data-testid="filter-chips"] [data-ui="chip"]')).toHaveLength(0)
+    expect(document.activeElement).toBe(wrapper.get('[data-testid="filter-reset"]').element)
+
+    // Reset → kembali ke Status: Aktif → fokus ke × chip Status (bukan body).
+    ;(document.activeElement as HTMLButtonElement).click()
+    await flushPromises()
+    expect(document.activeElement).toBe(hapus('status'))
+    expect(document.activeElement).not.toBe(document.body)
+    options.mockReset()
+    options.mockResolvedValue([])
+  })
+
+  it('CR-217 (N2): role tanpa chip tersisa → fokus jatuh ke tombol Filter', async () => {
+    vi.mocked(pegawaiService.katalogPencarian).mockResolvedValue(KATALOG)
+    vi.mocked(pegawaiService.pencarian).mockResolvedValue({ items: [], total: 0, page: 1, per_page: 10 })
+    const { wrapper } = await mountList()
+    await bukaFilter(wrapper, 'lanjutan')
+    await panel().get('[data-testid="pencarian-baris-0"] [data-field="jenis_rwy"] select').setValue('umum')
+    await panel().get('[data-testid="pencarian-baris-0"] [data-field="atribut"] select').setValue('nama')
+    await panel().get('[data-testid="pencarian-baris-0"] [data-field="nilai"] input').setValue('budi')
+    await panel().get('[data-testid="pencarian-lanjutan"]').trigger('submit')
+    await flushPromises()
+    const x = wrapper.get('[data-testid="chip-lanjutan"] button')
+    expect(x.attributes('aria-label')).toBe('Hapus pencarian lanjutan')
+    ;(x.element as HTMLButtonElement).focus()
+    ;(document.activeElement as HTMLButtonElement).click()
+    await flushPromises()
+    // Chip lanjutan hilang, chip Status: Aktif muncul → fokus ke ×-nya.
+    expect(document.activeElement).toBe(wrapper.get('[data-testid="chip-status"] button').element)
+  })
+
+  it('CR-217 (H5): pemilih jumlah baris di kaki tabel berlabel "Baris per halaman"; nilainya dikirim dan halaman kembali 1', async () => {
+    const { wrapper } = await mountList()
+    const kaki = wrapper.get('[data-testid="pegawai-kaki"]')
+    expect(kaki.text()).toContain('Baris per halaman')
+    expect(kaki.find('nav[aria-label="Paginasi"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="pegawai-toolbar"] [data-testid="pegawai-per-halaman"]').exists()).toBe(false)
+    await kaki.get('[data-testid="pegawai-per-halaman"] select').setValue('25')
+    await settle()
+    expect(list.mock.lastCall?.[0]).toMatchObject({ page: 1, per_page: 25 })
+  })
+
+  it('role 8 (Pimpinan): tanpa tombol Filter dan tanpa baris chip; cari, Filter Kolom, Ekspor tetap', async () => {
     const { wrapper } = await mountList(Role.PIMPINAN)
-    expect(wrapper.find('[data-testid="pegawai-filter"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="filter-trigger"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="filter-chips"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="pegawai-toolbar"] input[type="search"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="column-picker-trigger"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="export-trigger"]').exists()).toBe(true)
     expect(list).toHaveBeenCalledWith({ page: 1, per_page: 10, search: undefined })
   })
 
@@ -433,6 +634,17 @@ describe('DaftarPegawaiPage — tampilan V5 (CR-200 D)', () => {
     expect(el?.className).toContain('w-[min(340px,calc(100vw-2rem))]')
   })
 
+  it('CR-217: toolbar berurutan Cari · Filter · Filter Kolom · Ekspor; kepala kartu hanya "+ Data Pegawai"', async () => {
+    const { wrapper } = await mountList()
+    const toolbar = wrapper.get('[data-testid="pegawai-toolbar"]')
+    const urutan = toolbar.findAll('input[type="search"], [data-testid="filter-trigger"], [data-testid="column-picker-trigger"], [data-testid="export-trigger"]')
+    expect(urutan.map((e) => e.attributes('data-testid') ?? 'cari')).toEqual(['cari', 'filter-trigger', 'column-picker-trigger', 'export-trigger'])
+    expect(toolbar.find('[data-testid="add-pegawai"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="pencarian-toggle"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="filter-trigger"]').attributes('aria-haspopup')).toBe('dialog')
+    expect(wrapper.get('[data-testid="filter-trigger"]').classes()).toEqual(expect.arrayContaining(['w-full', 'sm:w-auto']))
+  })
+
   it('D2: toolbar satu kolom di < sm (kontrol selebar kartu), satu baris di ≥ sm', async () => {
     const { wrapper } = await mountList()
     const toolbar = wrapper.get('[data-testid="pegawai-list-page"] input[type="search"]').element.closest('.flex-col.sm\\:flex-row')
@@ -517,21 +729,20 @@ describe('DaftarPegawaiPage — tampilan V5 visual murni (CR-215)', () => {
   it('Pencarian Lanjutan: kartu "Kriteria N" berlabel; penghubung = grup radio pil berlabel, bawaan DAN', async () => {
     vi.mocked(pegawaiService.katalogPencarian).mockResolvedValue(KATALOG)
     const { wrapper } = await mountList()
-    await wrapper.get('[data-testid="pencarian-toggle"]').trigger('click')
-    await flushPromises()
-    const baris0 = wrapper.get('[data-testid="pencarian-baris-0"]')
+    await bukaFilter(wrapper, 'lanjutan')
+    const baris0 = panel().get('[data-testid="pencarian-baris-0"]')
     expect(baris0.get('section').attributes('aria-label')).toBe('Kriteria 1')
     expect(baris0.text()).toContain('Kriteria 1')
     expect(baris0.find('[data-field="hubung"]').exists()).toBe(false)
 
-    await wrapper.get('[data-testid="pencarian-tambah"]').trigger('click')
-    const hubung = wrapper.get('[data-testid="pencarian-baris-1"] [data-field="hubung"]')
+    await klikPanel('pencarian-tambah')
+    const hubung = panel().get('[data-testid="pencarian-baris-1"] [data-field="hubung"]')
     expect(hubung.element.tagName).toBe('FIELDSET')
     expect(hubung.get('legend').text()).toBe('Penghubung kriteria 1 dan 2')
     expect(hubung.findAll('input[type="radio"]').map((r) => r.attributes('value'))).toEqual(['AND', 'OR'])
     expect((hubung.get('input[value="AND"]').element as HTMLInputElement).checked).toBe(true)
     expect(hubung.text()).toContain('DAN (AND)')
     expect(hubung.text()).toContain('ATAU (OR)')
-    expect(wrapper.find('[data-testid="pencarian-baris-1"] button[aria-label="Hapus kriteria 2"]').exists()).toBe(true)
+    expect(panel().find('[data-testid="pencarian-baris-1"] button[aria-label="Hapus kriteria 2"]').exists()).toBe(true)
   })
 })
