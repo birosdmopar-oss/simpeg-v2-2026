@@ -115,8 +115,13 @@ const PER_PAGE_OPTIONS = ['10', '25', '50'].map((v) => ({ value: v, label: v }))
 
 let requestId = 0
 let timer: ReturnType<typeof setTimeout> | null = null
+/** `muatSegera` sudah memuat sendiri: perubahan `page` ke 1 yang dibuatnya tidak boleh memicu muat kedua (R1 S1/S2). */
+let lewatiPantauPage = false
 
-async function load(opsi: { pertahankanGalat?: boolean } = {}): Promise<void> {
+/** Hasil satu kali muat: `basi` = respons dibuang karena ada permintaan yang lebih baru. */
+type HasilMuat = 'ok' | '422' | 'gagal' | 'basi'
+
+async function load(opsi: { pertahankanGalat?: boolean } = {}): Promise<HasilMuat> {
   const current = ++requestId
   loading.value = true
   failure.value = null
@@ -130,19 +135,21 @@ async function load(opsi: { pertahankanGalat?: boolean } = {}): Promise<void> {
           ...(bolehFilter.value ? filter.value : {}),
         })
     // Abaikan respons yang sudah basi (pengguna keburu mengubah pencarian).
-    if (current !== requestId) return
+    if (current !== requestId) return 'basi'
     rows.value = result.items
     total.value = result.total
     if (!opsi.pertahankanGalat) galatKriteria.value = {}
+    return 'ok'
   } catch (error) {
-    if (current !== requestId) return
+    if (current !== requestId) return 'basi'
     rows.value = []
     total.value = 0
     if (kriteria.value && isApiError(error) && error.status === 422 && error.errors) {
       galatKriteria.value = Object.fromEntries(Object.entries(error.errors).map(([k, v]) => [k, v?.[0] ?? '']))
-      return
+      return '422'
     }
     failure.value = describeApiError(error)
+    return 'gagal'
   } finally {
     if (current === requestId) loading.value = false
   }
@@ -154,16 +161,28 @@ function schedule(resetPage: boolean): void {
   timer = setTimeout(load, 250)
 }
 
-/** Muat segera (aksi eksplisit: Terapkan, hapus chip, Reset, Cari); membatalkan muat tertunda. */
-function muatSegera(opsi: { pertahankanGalat?: boolean } = {}): Promise<void> {
+/**
+ * Muat segera (aksi eksplisit: Terapkan, hapus chip, Reset, Cari): membatalkan muat tertunda, kembali ke halaman 1, dan
+ * memuat TEPAT SATU KALI — pantauan `page` dilewati supaya tidak memasang muat kedua yang membuat respons pertama basi.
+ */
+function muatSegera(opsi: { pertahankanGalat?: boolean } = {}): Promise<HasilMuat> {
   if (timer) clearTimeout(timer)
   timer = null
-  page.value = 1
+  if (page.value !== 1) {
+    lewatiPantauPage = true
+    page.value = 1
+  }
   return load(opsi)
 }
 
 watch([search, perPage], () => schedule(true))
-watch(page, () => schedule(false))
+watch(page, () => {
+  if (lewatiPantauPage) {
+    lewatiPantauPage = false
+    return
+  }
+  schedule(false)
+})
 
 onMounted(load)
 onBeforeUnmount(() => {
@@ -196,12 +215,15 @@ function resetDraf(): void {
 async function cariLanjutan(isi: KriteriaPencarian[]): Promise<void> {
   const sebelum = kriteria.value
   kriteria.value = isi
-  await muatSegera()
-  if (Object.keys(galatKriteria.value).length > 0) {
+  const hasil = await muatSegera()
+  // Diputuskan dari hasil permintaan INI, bukan dari keadaan bersama (yang bisa ditimpa permintaan lain).
+  if (hasil === '422') {
     kriteria.value = sebelum
     await muatSegera({ pertahankanGalat: true })
     return
   }
+  // Disusul permintaan yang lebih baru: jangan menyimpulkan apa pun; panel tetap terbuka.
+  if (hasil === 'basi') return
   // Berhasil: Filter Cepat dilepas (kembali ke bawaan) supaya keduanya tidak aktif bersamaan.
   filter.value = { ...BAWAAN, sort: filter.value.sort, order: filter.value.order }
   labelFilter.value = { unit: '', satker: '', jenis: '' }
@@ -453,8 +475,10 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
         <UiTabs v-model="tab" :items="TAB" aria-label="Jenis filter" />
       </template>
 
-      <PegawaiFilterPanel v-if="tab === 'cepat'" ref="panelCepat" v-model="draf" />
-      <div v-else class="space-y-4">
+      <!-- R1 (C2): kedua tab tetap terpasang selama panel terbuka (v-show), supaya kriteria yang sedang diisi tidak
+           hilang saat berpindah tab. -->
+      <PegawaiFilterPanel v-show="tab === 'cepat'" ref="panelCepat" v-model="draf" />
+      <div v-if="bolehLanjutan" v-show="tab === 'lanjutan'" class="space-y-4">
         <UiNotice tone="info" data-testid="pencarian-info">
           Pencarian lanjutan hanya menampilkan pegawai aktif; filter dan pencarian biasa tidak dipakai.
         </UiNotice>

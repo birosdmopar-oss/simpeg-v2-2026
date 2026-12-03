@@ -66,13 +66,17 @@ watch(
   () => model.value.id_unit,
   async (idUnit, lama) => {
     if (idUnit === lama) return
+    // Opsi lama dibuang dulu supaya satker unit sebelumnya tidak bisa dipilih selagi opsi baru dimuat.
+    satker.value = []
     satker.value = idUnit ? await muat('satker', idUnit) : []
-    if (model.value.id_satker && !satker.value.some((o) => String(o.value) === model.value.id_satker)) set('id_satker', '')
   },
 )
 
 function set<K extends keyof PegawaiFilter>(key: K, value: PegawaiFilter[K]): void {
-  model.value = { ...model.value, [key]: value }
+  // R1 (S3): ganti Unit Kerja langsung (sinkron) mengosongkan Satuan Kerja di draf — tidak menunggu opsi satker termuat,
+  // supaya "Terapkan" yang ditekan cepat tidak mengirim satker milik unit sebelumnya.
+  const kosongkanSatker = key === 'id_unit' && value !== model.value.id_unit
+  model.value = { ...model.value, [key]: value, ...(kosongkanSatker ? { id_satker: '' } : {}) }
 }
 
 const namaOpsi = (opsi: SelectOption[], nilai: string): string => opsi.find((o) => String(o.value) === nilai)?.label ?? ''
