@@ -184,3 +184,56 @@ describe('FormIsianDialog — tanggal tidak sah & batas karakter (CR-212 R3)', (
     expect([...q<HTMLInputElement>('[data-testid="form-isian-q-nama"] input')!.value]).toHaveLength(5)
   })
 })
+
+describe('FormIsianDialog — Enter tidak mengirim kuesioner (CR-214)', () => {
+  const formLengkap: FormSaya = {
+    ...form,
+    form: {
+      versi: 1,
+      pertanyaan: [
+        { id: 'nama', tipe: 'teks', label: 'Nama', wajib: false, maks: 255 },
+        { id: 'umur', tipe: 'angka', label: 'Umur', wajib: false },
+        { id: 'tgl', tipe: 'tanggal', label: 'Tanggal', wajib: false },
+        { id: 'saran', tipe: 'paragraf', label: 'Saran', wajib: false, maks: 5000 },
+      ],
+    },
+  }
+  const enter = (el: Element) => {
+    const ev = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+    el.dispatchEvent(ev)
+    return ev
+  }
+
+  it.each([
+    ['teks', '[data-testid="form-isian-q-nama"] input'],
+    ['angka', '[data-testid="form-isian-q-umur"] input'],
+    ['tanggal', '#fi-tgl'],
+  ])('Enter di kotak %s ditahan (pengiriman implisit dibatalkan) dan isi() tidak dipanggil', async (_n, sel) => {
+    svc.isi.mockReset().mockResolvedValue({ id: 1 })
+    mount(FormIsianDialog, { props: { form: formLengkap }, attachTo: document.body })
+    await flushPromises()
+    isiTeks('[data-testid="form-isian-q-nama"] input', 'Budi')
+    const ev = enter(q(sel)!)
+    await flushPromises()
+    expect(ev.defaultPrevented).toBe(true)
+    expect(svc.isi).not.toHaveBeenCalled()
+  })
+
+  it('Enter di textarea tidak ditahan (baris baru tetap bisa)', async () => {
+    mount(FormIsianDialog, { props: { form: formLengkap }, attachTo: document.body })
+    await flushPromises()
+    const ta = q<HTMLTextAreaElement>('[data-testid="form-isian-q-saran"] textarea')!
+    expect(enter(ta).defaultPrevented).toBe(false)
+  })
+
+  it('klik Simpan tetap mengirim', async () => {
+    svc.isi.mockReset().mockResolvedValue({ id: 1 })
+    mount(FormIsianDialog, { props: { form: formLengkap }, attachTo: document.body })
+    await flushPromises()
+    isiTeks('[data-testid="form-isian-q-nama"] input', 'Budi')
+    await flushPromises()
+    q<HTMLButtonElement>('[data-testid="form-isian-simpan"]')!.click()
+    await flushPromises()
+    expect(svc.isi).toHaveBeenCalledWith(7, { nama: 'Budi' }, {})
+  })
+})

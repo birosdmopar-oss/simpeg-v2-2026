@@ -129,10 +129,13 @@ function jagaSubmit(e: Event): void {
     diubah = false
   }
   if (!tidakSah.value) return
+  // CR-214 (R-b): `stopPropagation`, bukan `stopImmediatePropagation` — submit tidak sampai ke `@submit` form, tetapi
+  // penjaga picker lain di document tetap jalan sehingga galat SEMUA tanggal tidak sah tampil. Fokus ke yang pertama.
+  const sudahDiblok = e.defaultPrevented
   e.preventDefault()
-  e.stopImmediatePropagation()
+  e.stopPropagation()
   if (open.value) closeCalendar(false)
-  input.value?.focus()
+  if (!sudahDiblok) input.value?.focus()
 }
 onMounted(() => document.addEventListener('submit', jagaSubmit, true))
 onBeforeUnmount(() => document.removeEventListener('submit', jagaSubmit, true))

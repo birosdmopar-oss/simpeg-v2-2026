@@ -464,6 +464,40 @@ describe('UiDatePicker — masker ketik dd/mm/yyyy (CR-212)', () => {
     expect(kirim).not.toHaveBeenCalled()
   })
 
+  it('CR-214 (R-b): dua tanggal tidak sah dalam satu form → galat KEDUANYA tampil saat submit, fokus ke yang pertama', async () => {
+    const kirim = vi.fn()
+    const Host = defineComponent({
+      setup: () => ({ a: ref(''), b: ref('') }),
+      render() {
+        return h('form', { novalidate: true, onSubmit: (e: Event) => (e.preventDefault(), kirim()) }, [
+          h(UiTextField, { label: 'Mulai', type: 'date', name: 'a', modelValue: this.a, 'onUpdate:modelValue': (v: string) => (this.a = v) }),
+          h(UiTextField, { label: 'Akhir', type: 'date', name: 'b', modelValue: this.b, 'onUpdate:modelValue': (v: string) => (this.b = v) }),
+        ])
+      },
+    })
+    mount(Host, { attachTo: document.body })
+    const a = q<HTMLInputElement>('input[name="a"]') as HTMLInputElement
+    const b = q<HTMLInputElement>('input[name="b"]') as HTMLInputElement
+    a.focus()
+    await ketikHuruf(a, '310220')
+    b.focus()
+    await ketikHuruf(b, '1501')
+    // Kalender picker kedua masih terbuka: blur tidak meng-commit draftnya, jadi hanya penjaga submit-nya sendiri yang
+    // memvalidasi — penjaga picker pertama tidak boleh menghentikan penjaga lain (R-b).
+    qa('[data-testid="ui-date-toggle"]')[1]?.click()
+    await flushPromises()
+    expect(q('[data-testid="ui-date-panel"]')).not.toBeNull()
+    const ev = new Event('submit', { bubbles: true, cancelable: true })
+    q<HTMLFormElement>('form')?.dispatchEvent(ev)
+    await flushPromises()
+    expect(ev.defaultPrevented).toBe(true)
+    expect(kirim).not.toHaveBeenCalled()
+    expect(a.getAttribute('aria-invalid')).toBe('true')
+    expect(b.getAttribute('aria-invalid')).toBe('true')
+    expect(document.getElementById(b.getAttribute('aria-describedby') ?? '')?.textContent).toContain('Format tanggal tidak valid')
+    expect(document.activeElement).toBe(a)
+  })
+
   it('S2: filter tidak memuat ulang di tengah ketikan — model hanya dipancarkan saat tanggal lengkap & sah', async () => {
     const w = mount(UiDatePicker, { props: { modelValue: '2026-12-23' }, attachTo: document.body })
     const el = w.get('input').element as HTMLInputElement
