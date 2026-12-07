@@ -49,14 +49,14 @@ const kartu = computed<Kartu[]>(() => [
     <li v-for="k in kartu" :key="k.param">
       <RouterLink
         :to="{ name: 'arsip-folder', params: { nip, folder: k.param } }"
-        class="flex h-full flex-col gap-2 rounded-card border border-slate-200 bg-white p-4 shadow-card transition hover:border-brand-tertiary focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary/60"
+        class="flex h-full flex-col gap-2 rounded-v5-lg border border-v5-border-subtle bg-white p-4 transition hover:border-brand-tertiary hover:bg-slate-50/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary/60"
         :data-testid="`arsip-folder-${k.param}`"
       >
-        <span class="flex items-center gap-2 text-body1 font-semibold text-slate-900">
+        <span class="flex items-center gap-2 text-[0.9375rem] font-semibold leading-6 text-v5-text">
           <component :is="k.semua ? FolderOpen : Folder" class="h-5 w-5 shrink-0 text-brand-tertiary" aria-hidden="true" />
           <span class="min-w-0 break-words">{{ k.label }}</span>
         </span>
-        <span class="text-body2 text-slate-600" :data-testid="`arsip-folder-jumlah-${k.param}`">{{ nf.format(k.jumlah) }} berkas</span>
+        <span class="text-[0.8125rem] leading-5 text-v5-text-muted" :data-testid="`arsip-folder-jumlah-${k.param}`">{{ nf.format(k.jumlah) }} berkas</span>
         <span v-if="k.hilang > 0 || k.takDapatDibuka > 0" class="flex flex-wrap gap-1.5">
           <UiBadge v-if="k.hilang > 0" tone="danger" :data-testid="`arsip-folder-hilang-${k.param}`">{{ nf.format(k.hilang) }} berkas hilang</UiBadge>
           <UiBadge v-if="k.takDapatDibuka > 0" tone="warning" :data-testid="`arsip-folder-tak-dapat-dibuka-${k.param}`">

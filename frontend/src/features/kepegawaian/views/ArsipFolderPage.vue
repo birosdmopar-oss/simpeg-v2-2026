@@ -304,33 +304,37 @@ async function ekspor(format: ExportFormat['key']): Promise<void> {
 
 <template>
   <RedesignShell :breadcrumbs="crumbs">
-    <div class="flex flex-col gap-5" data-testid="arsip-folder-page" :aria-busy="loading">
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 class="text-h2 font-semibold text-slate-900" data-testid="arsip-folder-judul">{{ namaFolder }}</h1>
-          <p class="text-body2 text-v5-text-secondary">
+    <!-- CR-234 (P6, AGENTS §3.4): halaman tabel = page-fill + kartu kaca fill + table-fill; judul di dalam kartu.
+         Figma V5 untuk halaman Arsip belum ada (AGENTS §3.6): pola mengikuti Manajemen Akun. -->
+    <section class="page-fill flex flex-col" data-testid="arsip-folder-page" :aria-busy="loading">
+      <UiCard glass fill flush>
+        <template #header>
+          <h1 class="text-[1.375rem] font-semibold leading-[1.875rem] tracking-[-0.3px] text-v5-text" data-testid="arsip-folder-judul">{{ namaFolder }}</h1>
+          <p class="mt-0.5 text-[0.8125rem] leading-5 text-v5-text-secondary">
             {{ namaPegawai }}<template v-if="hasil"> · {{ nf.format(hasil.total) }} berkas</template>
           </p>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
+        </template>
+        <template #actions>
           <div v-if="!folderTidakAda" data-testid="arsip-ekspor">
             <UiExportMenu :formats="FORMAT_EKSPOR" :disabled="loading" :loading="mengekspor" @select="ekspor" />
           </div>
           <UiButton appearance="outline" :to="{ name: 'arsip-pegawai', params: { nip } }" data-testid="arsip-kembali">Semua folder</UiButton>
+        </template>
+
+        <div v-if="pesan || galatRingkas" class="space-y-3 px-5 pb-3">
+          <UiNotice v-if="pesan" :tone="pesan.tone" dismissible data-testid="arsip-pesan" @dismiss="pesan = null">{{ pesan.text }}</UiNotice>
+          <UiNotice v-if="galatRingkas" tone="danger" data-testid="arsip-galat-folder">
+            <span>{{ galatRingkas }}</span>
+            <UiButton size="sm" appearance="outline" class="ml-3" data-testid="arsip-folder-coba-lagi" @click="muatRingkas(true)">Coba lagi</UiButton>
+          </UiNotice>
         </div>
-      </div>
 
-      <UiNotice v-if="pesan" :tone="pesan.tone" dismissible data-testid="arsip-pesan" @dismiss="pesan = null">{{ pesan.text }}</UiNotice>
+        <div v-if="folderTidakAda" class="px-5 pb-5">
+          <UiNotice tone="danger" data-testid="arsip-failure">{{ failure }}</UiNotice>
+        </div>
 
-      <UiNotice v-if="galatRingkas" tone="danger" data-testid="arsip-galat-folder">
-        <span>{{ galatRingkas }}</span>
-        <UiButton size="sm" appearance="outline" class="ml-3" data-testid="arsip-folder-coba-lagi" @click="muatRingkas(true)">Coba lagi</UiButton>
-      </UiNotice>
-
-      <UiNotice v-if="folderTidakAda" tone="danger" data-testid="arsip-failure">{{ failure }}</UiNotice>
-
-      <UiCard v-else title="Berkas">
-        <div class="mb-4 flex flex-wrap items-end gap-4">
+        <template v-else>
+        <div class="flex flex-wrap items-end gap-4 border-b border-v5-border-subtle px-5 pb-4" data-testid="arsip-filter">
           <div class="w-full max-w-md">
             <UiSearchInput v-model="cari" placeholder="Cari nama arsip" label="Cari arsip" data-testid="arsip-cari" @submit="cariSekarang" />
           </div>
@@ -350,10 +354,12 @@ async function ekspor(format: ExportFormat['key']): Promise<void> {
             </div>
           </template>
         </div>
-        <UiNotice v-if="failure" tone="danger" class="mb-3" data-testid="arsip-failure">
-          <span>{{ failure }}</span>
-          <UiButton size="sm" appearance="outline" class="ml-3" data-testid="arsip-coba-lagi" @click="muatBerkas">Coba lagi</UiButton>
-        </UiNotice>
+        <div v-if="failure" class="table-fill bg-white p-5">
+          <UiNotice tone="danger" data-testid="arsip-failure">
+            <span>{{ failure }}</span>
+            <UiButton size="sm" appearance="outline" class="ml-3" data-testid="arsip-coba-lagi" @click="muatBerkas">Coba lagi</UiButton>
+          </UiNotice>
+        </div>
         <ArsipBerkasTable
           v-else
           :items="hasil?.items ?? []"
@@ -366,11 +372,12 @@ async function ekspor(format: ExportFormat['key']): Promise<void> {
           @hubungkan="bukaHubungkan"
           @hapus="bukaHapus"
         />
-        <div v-if="hasil && hasil.total > hasil.per_page" class="mt-4 flex justify-end">
+        <div v-if="hasil && hasil.total > hasil.per_page" class="border-t border-v5-border-subtle bg-white px-5 py-4">
           <UiPagination v-model:page="page" :per-page="hasil.per_page" :total="hasil.total" />
         </div>
+        </template>
       </UiCard>
-    </div>
+    </section>
 
     <ArsipEditDialog v-model:open="editOpen" :nip="nip" :item="editItem" @done="sesudahMutasi" @basi="muatUlangBasi" />
     <ArsipHubungkanDialog
