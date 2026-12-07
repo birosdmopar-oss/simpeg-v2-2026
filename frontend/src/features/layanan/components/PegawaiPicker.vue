@@ -5,9 +5,10 @@
  * Dipakai form PMK (dan dapat dipakai form Modul C lain).
  *
  * CR-234 (audit C B1–B4): memakai `UiPencarianServer` (kotak cari V5 berikon, status petunjuk/memuat/kosong/galat,
- * hasil server tanpa saring ulang, pilih lewat indeks saran). `nip` dikosongkan induk → kotak ikut dikosongkan.
+ * hasil server tanpa saring ulang, pilih lewat indeks saran). `nip` dikosongkan induk → kotak ikut dikosongkan lewat
+ * `kosongkan()`; pengosongan akibat ketikan pengguna sendiri tidak mengosongkan kotak (fokus & ketikan tetap, R1 P1).
  */
-import { ref, watch } from 'vue'
+import { ref, useTemplateRef, watch } from 'vue'
 
 import { pegawaiService } from '@/features/kepegawaian/services/pegawai.service'
 import { UiPencarianServer, type SaranServer } from '@/shared/ui'
@@ -15,12 +16,14 @@ import { UiPencarianServer, type SaranServer } from '@/shared/ui'
 const props = withDefaults(defineProps<{ nip?: string; invalid?: boolean; error?: string; label?: string }>(), { nip: '', invalid: false, error: '', label: 'Pegawai' })
 const emit = defineEmits<{ pilih: [nip: string] }>()
 
-/** Kunci pasang ulang kotak cari saat induk mengosongkan pilihan. */
-const reset = ref(0)
+const kotak = useTemplateRef<{ kosongkan: () => void }>('kotak')
+/** true = nip dikosongkan karena pengguna mengetik ulang (bukan oleh induk) → kotak jangan dikosongkan. */
+const dariKetik = ref(false)
 watch(
   () => props.nip,
   (nip, lama) => {
-    if (nip === '' && lama) reset.value++
+    if (nip === '' && lama && !dariKetik.value) kotak.value?.kosongkan()
+    dariKetik.value = false
   },
 )
 
@@ -35,19 +38,22 @@ async function cari(kata: string): Promise<SaranServer[]> {
 }
 
 function onUbah(): void {
-  if (props.nip) emit('pilih', '')
+  if (!props.nip) return
+  dariKetik.value = true
+  emit('pilih', '')
 }
 </script>
 
 <template>
   <div data-testid="pegawai-picker">
     <UiPencarianServer
-      :key="reset"
+      ref="kotak"
       :cari="cari"
       :label="label"
       label-terlihat
       required
       :invalid="invalid || !!error"
+      teks-petunjuk="Ketik minimal 3 huruf NIP atau nama pegawai."
       teks-memuat="Mencari pegawai..."
       teks-kosong="Pegawai tidak ditemukan."
       teks-galat="Pencarian pegawai gagal. Coba lagi."

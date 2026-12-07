@@ -31,8 +31,10 @@ const emit = defineEmits<{ pilih: [nip: string, label: string] }>()
     :placeholder="placeholder"
     :disabled="disabled"
     kosongkan-setelah-pilih
+    teks-petunjuk="Ketik minimal 3 huruf NIP atau nama pegawai."
     teks-memuat="Mencari pegawai..."
     teks-kosong="Pegawai tidak ditemukan."
+    teks-galat="Pencarian pegawai gagal. Coba lagi."
     testid="pencarian-pegawai"
     @pilih="(nip, label) => emit('pilih', nip, label)"
   />

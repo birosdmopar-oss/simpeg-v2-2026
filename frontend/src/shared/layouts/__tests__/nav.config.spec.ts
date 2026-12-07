@@ -238,15 +238,18 @@ describe('buildNav — Arsip (F-10, MAKE-091)', () => {
   })
 
   it('CR-234 (P5, legacy): role 2/6/7 melihat Arsip tepat setelah Kelola Data; admin 1/3/4/5 tetap sesudah Verifikasi LKH', () => {
-    const urutan = (role: RoleCode) => buildNav(role, 7).find((g) => g.key === 'kepegawaian')!.items.map((i) => i.key)
+    // NIP sintetis: tanpa NIP "Kelola Data" (nipAkun) tersaring dan urutan tidak teruji (R1 P2).
+    const urutan = (role: RoleCode) => buildNav(role, 7, '000000000000000001').find((g) => g.key === 'kepegawaian')!.items.map((i) => i.key)
     for (const role of [Role.PEGAWAI, Role.PTT, Role.PPPK]) {
       const k = urutan(role)
+      expect(k.indexOf('data-saya'), `role ${role}`).toBeGreaterThanOrEqual(0)
       expect(k.indexOf('arsip'), `role ${role}`).toBe(k.indexOf('data-saya') + 1)
     }
     for (const role of [Role.SUPER_ADMIN, Role.ADMIN_SATKER, Role.ADMIN_VIEW_ESELON1, Role.MENTERI]) {
       const k = urutan(role)
       expect(k.filter((x) => x === 'arsip'), `role ${role}`).toHaveLength(1)
-      expect(k.indexOf('arsip'), `role ${role}`).toBeGreaterThan(k.indexOf('pegawai'))
+      const sebelum = k.includes('lkh-verifikasi') ? 'lkh-verifikasi' : 'karpeg-karis'
+      expect(k.indexOf('arsip'), `role ${role}`).toBe(k.indexOf(sebelum) + 1)
     }
   })
 

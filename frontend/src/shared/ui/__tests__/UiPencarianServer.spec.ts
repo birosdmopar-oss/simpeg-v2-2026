@@ -146,3 +146,64 @@ describe('UiPencarianServer', () => {
     expect(cari).not.toHaveBeenCalled()
   })
 })
+
+describe('UiPencarianServer — R1 (CR-234)', () => {
+  it('C1: label kembar → klik saran kedua memilih value saran kedua (indeks menang atas label-persis)', async () => {
+    const kembar = [
+      { value: 'A', label: '0001 — Budi' },
+      { value: 'B', label: '0001 — Budi' },
+    ]
+    const { w, input } = pasang({}, vi.fn(async () => kembar))
+    await ketik(input, 'budi')
+    opsi()[1]!.click()
+    await flushPromises()
+    expect(w.emitted('pilih')).toEqual([['B', '0001 — Budi']])
+  })
+
+  it('C1: keyboard ↓↓ Enter pada label kembar memilih yang kedua, sekali', async () => {
+    const kembar = [
+      { value: 'A', label: 'Sama' },
+      { value: 'B', label: 'Sama' },
+    ]
+    const { w, input } = pasang({}, vi.fn(async () => kembar))
+    await ketik(input, 'sam')
+    await input.trigger('keydown', { key: 'ArrowDown' })
+    await input.trigger('keydown', { key: 'ArrowDown' })
+    await input.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    expect(w.emitted('pilih')).toEqual([['B', 'Sama']])
+  })
+
+  it('C2: jawaban permintaan lama yang datang saat jeda ketikan baru tidak menimpa status "Mencari..."', async () => {
+    const lepas: ((v: SaranServer[]) => void)[] = []
+    const cari = vi.fn(() => new Promise<SaranServer[]>((r) => lepas.push(r)))
+    const { input, status } = pasang({}, cari)
+    await ketik(input, 'bud')
+    await input.setValue('budi')
+    expect(status().text()).toBe('Mencari...')
+    lepas[0]!([])
+    await flushPromises()
+    expect(status().text()).toBe('Mencari...')
+    expect(opsi()).toHaveLength(0)
+  })
+
+  it('C9: nonaktif → status dikosongkan', async () => {
+    const { w, input, status } = pasang()
+    await input.setValue('bu')
+    expect(status().text()).toBe('Ketik minimal 3 huruf.')
+    await w.setProps({ disabled: true })
+    expect(status().text()).toBe('')
+  })
+
+  it('kosongkan() dari luar mengosongkan kotak, saran, dan status tanpa memasang ulang (input sama)', async () => {
+    const { w, input, status } = pasang()
+    await ketik(input, 'contoh')
+    const el = input.element
+    ;(w.vm as unknown as { kosongkan: () => void }).kosongkan()
+    await flushPromises()
+    expect(w.get('input').element).toBe(el)
+    expect((el as HTMLInputElement).value).toBe('')
+    expect(status().text()).toBe('')
+    expect(opsi()).toHaveLength(0)
+  })
+})

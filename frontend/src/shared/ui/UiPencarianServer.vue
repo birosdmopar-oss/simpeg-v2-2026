@@ -9,7 +9,9 @@
  *   galat. Kalimat bisa diganti pemanggil.
  * - B3: hasil server ditampilkan apa adanya (`saringLokal=false`), tidak disaring ulang dengan teks ketikan.
  * - B4: pilihan dipetakan lewat indeks saran (`pilih` UiCombobox). Teks yang persis sama dengan label saran (mis. ditempel)
- *   tetap dianggap memilih saran itu, sekali saja (pilihan berikutnya dari UiCombobox diabaikan karena saran sudah kosong).
+ *   tetap dianggap memilih saran itu, sekali saja. Pemilihan label-persis ditunda ke microtask dan dibatalkan bila
+ *   UiCombobox memancarkan `pilih(indeks)` pada giliran yang sama, sehingga indeks yang menang (label kembar, R1 C1).
+ * - `kosongkan()` (defineExpose) mengosongkan kotak dari luar tanpa memasang ulang komponen (fokus tetap, R1 P1).
  *
  * `cari(kata)` dipanggil setelah `minHuruf` huruf dan jeda `jeda` ms; jawaban usang (ketikan sudah berubah) diabaikan.
  * Memilih saran memancarkan `pilih(value, label)`; `kosongkanSetelahPilih` mengosongkan kotak (mode tambah-banyak).
@@ -69,11 +71,14 @@ const saran = ref<SaranServer[]>([])
 const keadaan = ref<'diam' | 'petunjuk' | 'memuat' | 'kosong' | 'ada' | 'galat'>('diam')
 let timer: ReturnType<typeof setTimeout> | undefined
 let token = 0
+/** Indeks saran dari teks label-persis yang menunggu microtask; -1 = tidak ada (R1 C1). */
+let tundaPersis = -1
 
 onBeforeUnmount(() => clearTimeout(timer))
 
 const petunjuk = computed(() => props.teksPetunjuk || `Ketik minimal ${props.minHuruf} huruf.`)
 const pesan = computed(() => {
+  if (props.disabled) return ''
   switch (keadaan.value) {
     case 'petunjuk':
       return petunjuk.value
@@ -105,9 +110,14 @@ async function jalankan(kata: string): Promise<void> {
 function onInput(nilai: string): void {
   const persis = saran.value.findIndex((s) => s.label === nilai)
   if (persis >= 0) {
-    onPilih(persis)
+    teks.value = nilai
+    tundaPersis = persis
+    queueMicrotask(() => {
+      if (tundaPersis === persis) onPilih(persis)
+    })
     return
   }
+  tundaPersis = -1
   teks.value = nilai
   emit('ubah')
   clearTimeout(timer)
@@ -118,11 +128,14 @@ function onInput(nilai: string): void {
     keadaan.value = kata.length === 0 ? 'diam' : 'petunjuk'
     return
   }
+  // R1 C2: jawaban permintaan sebelumnya tidak boleh menimpa status "memuat" ketikan baru.
+  token++
   keadaan.value = 'memuat'
   timer = setTimeout(() => void jalankan(kata), props.jeda)
 }
 
 function onPilih(indeks: number): void {
+  tundaPersis = -1
   const s = saran.value[indeks]
   if (!s) return
   emit('pilih', s.value, s.label)
@@ -132,6 +145,17 @@ function onPilih(indeks: number): void {
   keadaan.value = 'diam'
   teks.value = props.kosongkanSetelahPilih ? '' : s.label
 }
+
+/** Kosongkan kotak dari luar (mis. induk melepas pilihan) tanpa memasang ulang komponen. */
+function kosongkan(): void {
+  token++
+  tundaPersis = -1
+  clearTimeout(timer)
+  saran.value = []
+  keadaan.value = 'diam'
+  teks.value = ''
+}
+defineExpose({ kosongkan })
 
 const kelasKontrol = computed(() => [
   'block h-[2.375rem] w-full rounded-v5-md border pl-10 pr-3 text-[0.875rem] leading-[1.375rem] text-v5-text outline-none transition placeholder:text-v5-text-muted',
