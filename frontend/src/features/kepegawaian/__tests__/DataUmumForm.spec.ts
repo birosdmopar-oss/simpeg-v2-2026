@@ -217,3 +217,29 @@ describe('DataUmumForm — kirim', () => {
     expect(update).not.toHaveBeenCalled()
   })
 })
+
+describe('DataUmumForm — catatan review CR-230 (CR-231)', () => {
+  it('radio V5 → payload: memilih opsi lain mengirim kodenya (1/2) apa adanya', async () => {
+    await mountForm(Role.SUPER_ADMIN, lengkap())
+    const radios = [...document.body.querySelectorAll<HTMLInputElement>('[data-field="jenis_kelamin"] input[type="radio"]')]
+    const lain = radios.find((r) => !r.checked)!
+    lain.checked = true
+    lain.dispatchEvent(new Event('change'))
+    await flushPromises()
+    await submit()
+    await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(1))
+    expect(update.mock.calls[0][1]).toMatchObject({ jenis_kelamin: lain.value })
+  })
+
+  it('pengajuan: 422 sesudah "Ya, ajukan" → galat di isian + banner, tidak emit saved', async () => {
+    update.mockRejectedValueOnce(apiError(422, { no_hp: ['Nomor HP tidak valid.'] }))
+    const wrapper = await mountForm(Role.PEGAWAI, lengkap({ aksi: { ubah_biodata: true, ubah_langsung: false, koreksi_nip: false, proses_biodata: false } }))
+    await submit()
+    await yaAjukan()
+    await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(1))
+    await vi.waitFor(() => expect(q('[data-field="no_hp"]')?.textContent ?? '').toContain('Nomor HP tidak valid.'))
+    expect(q('[data-testid="data-umum-general-error"]')?.textContent).toContain('Periksa kembali isian Anda')
+    expect(q('[role="alertdialog"]')).toBeNull()
+    expect(wrapper.emitted('saved')).toBeUndefined()
+  })
+})
