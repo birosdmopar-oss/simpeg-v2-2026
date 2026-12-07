@@ -310,15 +310,15 @@ onMounted(() => {
   void load()
 })
 
-const TH = 'whitespace-nowrap px-4 py-3 text-[12px] font-semibold uppercase leading-5 tracking-[0.4px] text-v5-text-muted'
+const TH = 'whitespace-nowrap px-4 py-3 text-[0.75rem] font-semibold uppercase leading-5 tracking-[0.4px] text-v5-text-muted'
 </script>
 
 <template>
   <section class="page-fill flex flex-col" data-testid="users-page">
     <UiCard glass fill flush>
       <template #header>
-        <h1 ref="judul" tabindex="-1" class="rounded-v5-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary text-[22px] font-semibold leading-[30px] tracking-[-0.3px] text-v5-text">Manajemen Akun</h1>
-        <p class="mt-0.5 text-[13px] leading-5 text-v5-text-secondary" data-testid="users-subtitle">
+        <h1 ref="judul" tabindex="-1" class="rounded-v5-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary text-[1.375rem] font-semibold leading-[1.875rem] tracking-[-0.3px] text-v5-text">Manajemen Akun</h1>
+        <p class="mt-0.5 text-[0.8125rem] leading-5 text-v5-text-secondary" data-testid="users-subtitle">
           {{ auth.role === Role.ADMIN_SATKER ? `Akun di satker ${auth.user?.id_satker ?? ''}` : 'Seluruh akun pengguna' }}
         </p>
       </template>
@@ -332,7 +332,7 @@ const TH = 'whitespace-nowrap px-4 py-3 text-[12px] font-semibold uppercase lead
           v-model="search"
           placeholder="Cari username / NIP / nama"
           label="Cari akun"
-          class="min-w-[200px] flex-1"
+          class="min-w-[12.5rem] flex-1"
           data-testid="user-search"
         />
         <UiSelect
@@ -387,7 +387,7 @@ const TH = 'whitespace-nowrap px-4 py-3 text-[12px] font-semibold uppercase lead
         data-testid="users-table-scroll"
         @scroll.passive="updateActionsShadow"
       >
-        <table class="min-w-full text-[14px] leading-5">
+        <table class="min-w-full text-[0.875rem] leading-5">
           <thead class="text-left">
             <tr class="border-b border-v5-border-subtle">
               <th v-for="col in columns" :key="col.key" :class="TH" :aria-sort="sort === col.key ? (order === 'asc' ? 'ascending' : 'descending') : undefined">
@@ -408,7 +408,7 @@ const TH = 'whitespace-nowrap px-4 py-3 text-[12px] font-semibold uppercase lead
             <tr v-for="u in items" :key="u.id_pengguna" class="group hover:bg-slate-50" :data-testid="`user-row-${u.id_pengguna}`">
               <td class="whitespace-nowrap px-4 py-4 font-medium text-v5-text">{{ u.username }}</td>
               <td class="px-4 py-4 text-v5-text">{{ u.name ?? '—' }}</td>
-              <td class="whitespace-nowrap px-4 py-4 font-mono text-[13px] text-v5-text-secondary">{{ u.nip ?? '—' }}</td>
+              <td class="whitespace-nowrap px-4 py-4 font-mono text-[0.8125rem] text-v5-text-secondary">{{ u.nip ?? '—' }}</td>
               <td class="px-4 py-4 text-v5-text">{{ u.user_level }} — {{ ROLE_LABELS[u.user_level] }}</td>
               <td class="px-4 py-4">
                 <UiBadge :tone="u.status === '1' ? 'success' : 'neutral'" dot data-testid="user-status-badge">

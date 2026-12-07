@@ -93,12 +93,12 @@ const onSubmit = handleSubmit(async (values) => {
   <section class="mx-auto w-full max-w-lg" data-testid="change-password-page">
     <UiCard glass>
       <template #header>
-        <h1 class="text-[22px] font-semibold leading-[30px] tracking-[-0.3px] text-v5-text">Ganti Password</h1>
+        <h1 class="text-[1.375rem] font-semibold leading-[1.875rem] tracking-[-0.3px] text-v5-text">Ganti Password</h1>
       </template>
 
       <div
         v-if="auth.mustChangePassword"
-        class="mb-4 rounded-v5-md bg-warning-soft px-3 py-2 text-[13px] leading-5 text-warning-strong"
+        class="mb-4 rounded-v5-md bg-warning-soft px-3 py-2 text-[0.8125rem] leading-5 text-warning-strong"
         role="status"
         data-testid="change-password-required"
       >
@@ -108,7 +108,7 @@ const onSubmit = handleSubmit(async (values) => {
         Backend hanya mencabut refresh token; access token yang sudah terbit di perangkat lain tetap sah sampai
         kedaluwarsa (jwt.accessTtl, default 3600 detik). Jangan menjanjikan sesi lain langsung terputus.
       -->
-      <p class="mb-4 text-[13px] leading-5 text-v5-text-secondary" data-testid="change-password-note">
+      <p class="mb-4 text-[0.8125rem] leading-5 text-v5-text-secondary" data-testid="change-password-note">
         Setelah password diganti, Anda perlu masuk kembali. Sesi login Anda di perangkat lain tidak bisa diperpanjang
         lagi dan berakhir paling lambat 60 menit kemudian.
       </p>

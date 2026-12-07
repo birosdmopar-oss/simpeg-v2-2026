@@ -56,12 +56,12 @@ describe('UiDrawer', () => {
     const w = mount(UiDrawer, { props: { open: true, title: 'Filter' }, attachTo: document.body })
     await flushPromises()
     const panel = document.querySelector('[data-ui="drawer"]') as HTMLElement
-    for (const kelas of ['fixed', 'right-0', 'inset-y-0', 'w-full', 'sm:max-w-[640px]']) expect(panel.className).toContain(kelas)
+    for (const kelas of ['fixed', 'right-0', 'inset-y-0', 'w-full', 'sm:max-w-[40rem]']) expect(panel.className).toContain(kelas)
     expect(panel.querySelector('[data-ui="drawer-body"]')?.className).toContain('overflow-y-auto')
     expect(panel.querySelector('[data-ui="drawer-tabs"]')).toBeNull()
     expect(panel.querySelector('[data-ui="drawer-footer"]')).toBeNull()
     await w.setProps({ size: 'sm' })
-    expect((document.querySelector('[data-ui="drawer"]') as HTMLElement).className).toContain('sm:max-w-[480px]')
+    expect((document.querySelector('[data-ui="drawer"]') as HTMLElement).className).toContain('sm:max-w-[30rem]')
   })
 
   it('R1: tanpa deskripsi → tanpa aria-describedby (tidak menunjuk id yang tidak ada); dengan deskripsi → menunjuk elemennya', async () => {

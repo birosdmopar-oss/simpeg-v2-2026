@@ -149,7 +149,7 @@ const galatUmum = computed(() => props.errors?.kriteria ?? '')
       </div>
       <section class="rounded-v5-md border border-v5-border-subtle bg-white p-4" :aria-label="`Kriteria ${i + 1}`">
         <div class="mb-3 flex items-center justify-between gap-3">
-          <p class="text-[13px] font-semibold leading-5 text-v5-text">Kriteria {{ i + 1 }}</p>
+          <p class="text-[0.8125rem] font-semibold leading-5 text-v5-text">Kriteria {{ i + 1 }}</p>
           <button
             type="button"
             class="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
@@ -228,7 +228,7 @@ const galatUmum = computed(() => props.errors?.kriteria ?? '')
     <p v-if="galatUmum" role="alert" class="text-caption text-danger">{{ galatUmum }}</p>
     <div class="flex flex-wrap items-center gap-3">
       <UiButton type="button" variant="secondary" :disabled="baris.length >= MAKS_KRITERIA" data-testid="pencarian-tambah" @click="tambah"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah kriteria</UiButton>
-      <p class="text-[13px] leading-5 text-v5-text-muted" data-testid="pencarian-maks">Maksimal {{ MAKS_KRITERIA }} kriteria.</p>
+      <p class="text-[0.8125rem] leading-5 text-v5-text-muted" data-testid="pencarian-maks">Maksimal {{ MAKS_KRITERIA }} kriteria.</p>
     </div>
   </form>
 </template>

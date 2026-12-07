@@ -33,7 +33,7 @@ defineEmits<{ 'open-menu': []; 'open-notifikasi': [] }>()
       >
         <Menu class="h-5 w-5" aria-hidden="true" />
       </button>
-      <p class="truncate text-[14px] font-medium">{{ title }}</p>
+      <p class="truncate text-[0.875rem] font-medium">{{ title }}</p>
     </div>
 
     <button

@@ -98,7 +98,7 @@ onMounted(() => void load())
     <p v-if="error" class="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ error }}</p>
 
     <div class="flex flex-wrap gap-3 rounded-lg border border-slate-200 bg-white p-3">
-      <label class="relative min-w-[200px] flex-1">
+      <label class="relative min-w-[12.5rem] flex-1">
         <Search class="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
         <input
           v-model="search"

@@ -227,7 +227,7 @@ defineExpose({ muat, periode })
         data-testid="slipgaji-satker"
       />
       <UiSelect v-model="status" :options="opsiStatus" size="sm" aria-label="Status pembukaan" class="w-44" data-testid="slipgaji-status" />
-      <UiSearchInput v-model="search" placeholder="Cari NIP / nama" label="Cari NIP atau nama pegawai" class="min-w-[200px] flex-1" data-testid="slipgaji-search" />
+      <UiSearchInput v-model="search" placeholder="Cari NIP / nama" label="Cari NIP atau nama pegawai" class="min-w-[12.5rem] flex-1" data-testid="slipgaji-search" />
     </div>
 
     <div

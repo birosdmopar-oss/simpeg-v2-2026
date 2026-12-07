@@ -235,7 +235,7 @@ onBeforeUnmount(() => {
         <UiSelect v-model="statusFilter" :options="FILTER_STATUS" clearable size="sm" placeholder="Semua status" aria-label="Filter status" class="w-40" />
         <UiSelect v-model="kategoriFilter" :options="opsiKategori" clearable searchable size="sm" placeholder="Semua kategori" aria-label="Filter kategori" class="w-52" />
         <UiSelect v-model="tagFilter" :options="opsiTag" clearable searchable size="sm" placeholder="Semua tag" aria-label="Filter tag" class="w-44" />
-        <UiSearchInput v-model="search" placeholder="Cari pertanyaan" label="Cari pertanyaan" class="min-w-[200px] flex-1" />
+        <UiSearchInput v-model="search" placeholder="Cari pertanyaan" label="Cari pertanyaan" class="min-w-[12.5rem] flex-1" />
       </div>
       <div class="table-fill scrollbar-slim overflow-x-auto">
         <table class="min-w-full text-sm">

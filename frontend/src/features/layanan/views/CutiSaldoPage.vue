@@ -152,7 +152,7 @@ const tanpaData = computed(() => daftar.value !== null && daftar.value.items.len
       <UiCard title="Daftar Saldo" flush fill class="flex min-h-0 flex-1 flex-col">
         <div class="flex flex-wrap items-end gap-3 border-b border-slate-100 p-4">
           <UiTextField v-model="tahun" type="number" label="Tahun" class="w-36" data-testid="saldo-filter-tahun" />
-          <UiSearchInput v-model="search" placeholder="Cari NIP / nama" label="Cari NIP atau nama pegawai" class="min-w-[200px] flex-1" data-testid="saldo-search" />
+          <UiSearchInput v-model="search" placeholder="Cari NIP / nama" label="Cari NIP atau nama pegawai" class="min-w-[12.5rem] flex-1" data-testid="saldo-search" />
         </div>
 
         <div ref="tableScroller" class="table-fill scrollbar-slim overflow-x-auto" data-testid="saldo-table-scroll" @scroll.passive="updateActionsShadow">

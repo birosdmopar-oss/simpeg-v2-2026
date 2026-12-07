@@ -101,7 +101,7 @@ onBeforeUnmount(() => {
       <DropdownMenuContent
         align="end"
         :side-offset="4"
-        class="glass-regular z-50 min-w-48 rounded-v5-lg p-1.5 text-[14px]"
+        class="glass-regular z-50 min-w-48 rounded-v5-lg p-1.5 text-[0.875rem]"
         :data-testid="testid ? `${testid}-menu` : undefined"
       >
         <template v-for="(action, i) in visible" :key="action.key">

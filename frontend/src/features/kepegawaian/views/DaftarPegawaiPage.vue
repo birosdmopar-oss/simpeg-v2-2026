@@ -444,7 +444,7 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
         <!-- CR-217: toolbar satu baris (Cari · Filter · Filter Kolom · Ekspor). CR-200 (D2): < sm satu kolom (kontrol
              selebar kartu, tinggi 38 seragam); ≥ sm satu baris, cari min 200 px. -->
         <div class="flex flex-col gap-3 px-5 sm:flex-row sm:flex-wrap sm:items-start" data-testid="pegawai-toolbar">
-          <div class="w-full sm:min-w-[200px] sm:flex-1">
+          <div class="w-full sm:min-w-[12.5rem] sm:flex-1">
             <UiSearchInput
               v-model="search"
               placeholder="Cari pegawai..."
@@ -452,7 +452,7 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
               :disabled="!!kriteria"
               :aria-describedby="kriteria ? idCariNonaktif : undefined"
             />
-            <p v-if="kriteria" :id="idCariNonaktif" class="mt-1 text-[12px] leading-4 text-v5-text-muted" data-testid="cari-nonaktif">
+            <p v-if="kriteria" :id="idCariNonaktif" class="mt-1 text-[0.75rem] leading-4 text-v5-text-muted" data-testid="cari-nonaktif">
               Tidak dipakai saat pencarian lanjutan aktif.
             </p>
           </div>
@@ -470,7 +470,7 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
             Filter
             <span
               v-if="jumlahAktif > 0"
-              class="ml-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-primary px-1.5 text-[11px] font-semibold leading-none tabular-nums text-white"
+              class="ml-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-primary px-1.5 text-[0.6875rem] font-semibold leading-none tabular-nums text-white"
               aria-hidden="true"
               data-testid="filter-jumlah"
               >{{ jumlahAktif }}</span
@@ -503,7 +503,7 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
             <li>
               <button
                 type="button"
-                class="rounded-v5-sm px-1 text-[13px] font-medium text-brand-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
+                class="rounded-v5-sm px-1 text-[0.8125rem] font-medium text-brand-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
                 data-testid="chip-lanjutan-ubah"
                 @click="bukaPanel('lanjutan')"
               >
@@ -518,7 +518,7 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
             <li v-if="!filterBawaan">
               <button
                 type="button"
-                class="rounded-v5-sm px-1 text-[13px] font-medium text-brand-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
+                class="rounded-v5-sm px-1 text-[0.8125rem] font-medium text-brand-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
                 data-testid="filter-reset"
                 @click="resetFilter"
               >
@@ -598,7 +598,7 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
         <!-- R1: satu baris di ≥ lg (pemilih baris · "Menampilkan …" · paginasi); label hanya tampil mulai xl. -->
         <div v-if="!failure && (loading || total > 0)" class="flex flex-col gap-3 px-5 lg:flex-row lg:items-center" data-testid="pegawai-kaki">
           <div class="flex shrink-0 items-center gap-2">
-            <span class="text-[13px] leading-5 text-v5-text-secondary lg:hidden xl:inline" aria-hidden="true" data-testid="label-per-halaman">Baris per halaman</span>
+            <span class="text-[0.8125rem] leading-5 text-v5-text-secondary lg:hidden xl:inline" aria-hidden="true" data-testid="label-per-halaman">Baris per halaman</span>
             <div class="w-24 lg:w-20 xl:w-24"><UiSelect v-model="perPage" :options="PER_PAGE_OPTIONS" placeholder="10" aria-label="Baris per halaman" data-testid="pegawai-per-halaman" /></div>
           </div>
           <div class="min-w-0 flex-1"><UiPagination v-model:page="page" :per-page="Number(perPage)" :total="total" /></div>

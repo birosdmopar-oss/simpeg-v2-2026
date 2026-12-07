@@ -233,7 +233,7 @@ function closeMobile(): void {
 
 /** Kelas dasar item nav = juga item menu profil (padding horizontal dan radius seragam, CR-060 G). */
 const itemBase =
-  'group flex w-full items-center gap-3 rounded-v5-md px-3 py-2.5 text-[14px] leading-5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-0'
+  'group flex w-full items-center gap-3 rounded-v5-md px-3 py-2.5 text-[0.875rem] leading-5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-0'
 const itemIdle = 'text-v5-text-secondary hover:bg-[rgb(29_29_31/0.05)] hover:text-v5-text'
 /** CR-196: aktif = tint primary-subtle + teks navy (Figma V5), bukan navy penuh. */
 const itemActive = 'bg-brand-secondary font-semibold text-brand-primary'
@@ -244,7 +244,7 @@ const itemCiut = 'justify-center gap-0 px-0'
 function labelBadge(item: NavItem): string | undefined {
   return item.badge && item.badge > 0 ? `${item.label}, ${item.badge} perlu perhatian` : undefined
 }
-const menuItemBase = 'flex w-full cursor-pointer items-center gap-3 rounded-v5-md px-3 py-2.5 text-[14px] leading-5 outline-none'
+const menuItemBase = 'flex w-full cursor-pointer items-center gap-3 rounded-v5-md px-3 py-2.5 text-[0.875rem] leading-5 outline-none'
 </script>
 
 <template>
@@ -281,7 +281,7 @@ const menuItemBase = 'flex w-full cursor-pointer items-center gap-3 rounded-v5-m
       >
         <div class="flex min-w-0 items-center gap-3">
           <img :src="logoKemenpar" alt="Logo Kementerian Pariwisata" class="h-10 w-10 shrink-0 object-contain" width="40" height="40" data-testid="sidebar-logo" />
-          <span v-if="!ciut" class="truncate text-[20px] font-bold tracking-[-0.4px] text-v5-text">SIMPEG</span>
+          <span v-if="!ciut" class="truncate text-[1.25rem] font-bold tracking-[-0.4px] text-v5-text">SIMPEG</span>
         </div>
 
         <button
@@ -320,9 +320,9 @@ const menuItemBase = 'flex w-full cursor-pointer items-center gap-3 rounded-v5-m
             <UiAvatar :name="userName" size="md" />
             <span v-if="!ciut" class="min-w-0 flex-1">
               <UiTooltip :content="userName">
-                <span class="block truncate text-[14px] font-semibold text-v5-text" data-testid="user-name">{{ userName }}</span>
+                <span class="block truncate text-[0.875rem] font-semibold text-v5-text" data-testid="user-name">{{ userName }}</span>
               </UiTooltip>
-              <span class="block truncate text-[12px] text-v5-text-muted">{{ userSubtitle }}</span>
+              <span class="block truncate text-[0.75rem] text-v5-text-muted">{{ userSubtitle }}</span>
             </span>
             <ChevronDown v-if="!ciut" class="h-4 w-4 shrink-0 text-v5-text-muted" aria-hidden="true" />
           </DropdownMenuTrigger>
@@ -332,7 +332,7 @@ const menuItemBase = 'flex w-full cursor-pointer items-center gap-3 rounded-v5-m
               align="start"
               :side-offset="6"
               :collision-padding="8"
-              class="glass-regular z-50 w-[var(--radix-dropdown-menu-trigger-width)] min-w-48 rounded-v5-lg p-1.5 text-[14px]"
+              class="glass-regular z-50 w-[var(--radix-dropdown-menu-trigger-width)] min-w-48 rounded-v5-lg p-1.5 text-[0.875rem]"
               data-testid="user-menu-panel"
             >
               <DropdownMenuItem
@@ -367,7 +367,7 @@ const menuItemBase = 'flex w-full cursor-pointer items-center gap-3 rounded-v5-m
         @scroll.passive="simpanGulir"
       >
         <div v-for="group in groups" :key="group.key" class="space-y-1">
-          <p v-if="group.title && !ciut" class="px-3 pb-1 pt-1 text-[11px] font-bold uppercase leading-4 tracking-[0.88px] text-brand-primary">
+          <p v-if="group.title && !ciut" class="px-3 pb-1 pt-1 text-[0.6875rem] font-bold uppercase leading-4 tracking-[0.88px] text-brand-primary">
             {{ group.title }}
           </p>
           <hr v-else-if="group.title" class="mx-3 border-v5-border-subtle" />

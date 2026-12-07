@@ -224,11 +224,11 @@ onBeforeUnmount(cancelSearchTimer)
         <h1
           ref="judul"
           tabindex="-1"
-          class="rounded-v5-sm text-[22px] font-semibold leading-[30px] tracking-[-0.3px] text-v5-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
+          class="rounded-v5-sm text-[1.375rem] font-semibold leading-[1.875rem] tracking-[-0.3px] text-v5-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
         >
           FAQ
         </h1>
-        <p class="mt-0.5 text-[13px] leading-5 text-v5-text-secondary">Pertanyaan yang sering diajukan dan panduan penggunaan SIMPEG.</p>
+        <p class="mt-0.5 text-[0.8125rem] leading-5 text-v5-text-secondary">Pertanyaan yang sering diajukan dan panduan penggunaan SIMPEG.</p>
       </template>
       <template v-if="auth.canManageMasterData" #actions>
         <UiButton variant="secondary" :to="{ name: 'master-data', params: { entity: 'faq-article' } }" data-testid="faq-manage">Kelola FAQ</UiButton>
@@ -244,7 +244,7 @@ onBeforeUnmount(cancelSearchTimer)
       />
     </UiCard>
 
-    <div class="grid gap-4 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)] lg:items-start">
+    <div class="grid gap-4 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:items-start">
       <nav ref="navTopik" class="glass-regular pane-scroll h-fit rounded-v5-xl p-2" aria-label="Topik FAQ" data-testid="faq-topic-nav">
         <UiContentSkeleton v-if="treeLoading" varian="baris" class="px-3 py-6" />
         <UiStateMessage v-else-if="treeError" type="error" compact :description="treeError" data-testid="faq-tree-error">
@@ -257,7 +257,7 @@ onBeforeUnmount(cancelSearchTimer)
           <li v-for="topic in topics" :key="topic.id">
             <button
               type="button"
-              class="flex w-full items-center gap-1.5 rounded-v5-md px-2 py-2 text-left text-[14px] font-semibold text-v5-text hover:bg-[rgb(29_29_31/0.05)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
+              class="flex w-full items-center gap-1.5 rounded-v5-md px-2 py-2 text-left text-[0.875rem] font-semibold text-v5-text hover:bg-[rgb(29_29_31/0.05)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
               :aria-expanded="expanded.has(topic.id)"
               :data-testid="`faq-topic-${topic.id}`"
               @click="toggleTopic(topic.id)"
@@ -266,14 +266,14 @@ onBeforeUnmount(cancelSearchTimer)
               {{ topic.nama }}
             </button>
             <div v-if="expanded.has(topic.id)" class="mb-2 space-y-2 pl-6">
-              <p v-if="topic.sub_topics.length === 0" class="px-2 text-[13px] text-v5-text-secondary">Belum ada sub topik.</p>
+              <p v-if="topic.sub_topics.length === 0" class="px-2 text-[0.8125rem] text-v5-text-secondary">Belum ada sub topik.</p>
               <div v-for="sub in topic.sub_topics" :key="sub.id">
-                <p class="px-2 pt-1 text-[11px] font-semibold uppercase tracking-[0.88px] text-v5-text-muted">{{ sub.nama }}</p>
+                <p class="px-2 pt-1 text-[0.6875rem] font-semibold uppercase tracking-[0.88px] text-v5-text-muted">{{ sub.nama }}</p>
                 <ul class="mt-1 space-y-0.5">
                   <li v-for="item in sub.articles" :key="item.id">
                     <RouterLink
                       :to="articleLink(item.id)"
-                      class="block rounded-v5-md px-2 py-1.5 text-[14px] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
+                      class="block rounded-v5-md px-2 py-1.5 text-[0.875rem] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
                       :class="articleId === item.id ? 'bg-brand-secondary font-medium text-brand-primary' : 'text-v5-text-secondary hover:bg-[rgb(29_29_31/0.05)] hover:text-v5-text'"
                       :aria-current="articleId === item.id ? 'page' : undefined"
                       :data-testid="`faq-article-${item.id}`"
@@ -281,7 +281,7 @@ onBeforeUnmount(cancelSearchTimer)
                       {{ item.title }}
                     </RouterLink>
                   </li>
-                  <li v-if="sub.articles.length === 0" class="px-2 py-1 text-[13px] text-v5-text-secondary">Belum ada artikel.</li>
+                  <li v-if="sub.articles.length === 0" class="px-2 py-1 text-[0.8125rem] text-v5-text-secondary">Belum ada artikel.</li>
                 </ul>
               </div>
             </div>
@@ -295,7 +295,7 @@ onBeforeUnmount(cancelSearchTimer)
           <RouterLink
             v-if="activeQuery"
             :to="{ name: 'faq', query: { q: activeQuery } }"
-            class="mb-3 inline-flex items-center gap-1 rounded-v5-sm text-[13px] font-medium text-brand-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
+            class="mb-3 inline-flex items-center gap-1 rounded-v5-sm text-[0.8125rem] font-medium text-brand-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
             data-testid="faq-back-results"
           >
             <ArrowLeft class="h-4 w-4" /> Kembali ke hasil pencarian
@@ -304,13 +304,13 @@ onBeforeUnmount(cancelSearchTimer)
           <UiContentSkeleton v-if="articleLoading" varian="detail" label="Memuat artikel" class="py-8" />
           <UiStateMessage v-else-if="articleError" type="error" compact :description="articleError">
             <template #actions>
-              <RouterLink :to="{ name: 'faq' }" class="rounded-v5-sm text-[13px] font-medium text-brand-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary">Kembali ke daftar FAQ</RouterLink>
+              <RouterLink :to="{ name: 'faq' }" class="rounded-v5-sm text-[0.8125rem] font-medium text-brand-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary">Kembali ke daftar FAQ</RouterLink>
             </template>
           </UiStateMessage>
           <article v-else-if="article" class="space-y-5" data-testid="faq-detail">
             <header>
               <nav aria-label="Jejak halaman">
-                <ol class="flex flex-wrap items-center gap-1 text-[12px] text-v5-text-secondary">
+                <ol class="flex flex-wrap items-center gap-1 text-[0.75rem] text-v5-text-secondary">
                   <li>FAQ</li>
                   <li aria-hidden="true">›</li>
                   <li>{{ article.topic.nama }}</li>
@@ -318,8 +318,8 @@ onBeforeUnmount(cancelSearchTimer)
                   <li>{{ article.sub_topic.nama }}</li>
                 </ol>
               </nav>
-              <h2 class="mt-1 text-[20px] font-semibold leading-7 tracking-[-0.3px] text-v5-text">{{ article.title }}</h2>
-              <p v-if="formatUpdated(article.updated_at)" class="text-[12px] text-v5-text-secondary">Diperbarui {{ formatUpdated(article.updated_at) }}</p>
+              <h2 class="mt-1 text-[1.25rem] font-semibold leading-7 tracking-[-0.3px] text-v5-text">{{ article.title }}</h2>
+              <p v-if="formatUpdated(article.updated_at)" class="text-[0.75rem] text-v5-text-secondary">Diperbarui {{ formatUpdated(article.updated_at) }}</p>
             </header>
 
             <SafeHtml :html="article.content" empty-text="Artikel ini belum berisi konten." />
@@ -327,28 +327,28 @@ onBeforeUnmount(cancelSearchTimer)
             <FaqRatingWidget :key="article.id" :article-id="article.id" :rating="article.rating" @rated="onRated" />
 
             <section class="border-t border-v5-border-subtle pt-4">
-              <h3 class="text-[14px] font-semibold text-v5-text">Artikel Terkait</h3>
+              <h3 class="text-[0.875rem] font-semibold text-v5-text">Artikel Terkait</h3>
               <ul v-if="article.related.length > 0" class="mt-2 space-y-1">
                 <li v-for="item in article.related" :key="item.id">
                   <RouterLink
                     :to="articleLink(item.id)"
-                    class="inline-flex items-start gap-1.5 rounded-v5-sm text-[14px] text-brand-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
+                    class="inline-flex items-start gap-1.5 rounded-v5-sm text-[0.875rem] text-brand-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
                     :data-testid="`faq-related-${item.id}`"
                   >
                     <FileText class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> {{ item.title }}
                   </RouterLink>
                 </li>
               </ul>
-              <p v-else class="mt-2 text-[13px] text-v5-text-secondary">Belum ada artikel terkait.</p>
+              <p v-else class="mt-2 text-[0.8125rem] text-v5-text-secondary">Belum ada artikel terkait.</p>
             </section>
           </article>
         </template>
 
         <!-- Hasil pencarian -->
         <template v-else-if="activeQuery">
-          <h2 class="text-[14px] font-semibold text-v5-text">Hasil pencarian "{{ activeQuery }}"</h2>
-          <p v-if="searchLoading" class="py-8 text-center text-[13px] text-v5-text-secondary">Mencari...</p>
-          <p v-else-if="searchError" class="mt-3 rounded-v5-md bg-danger-soft px-3 py-2 text-[13px] text-danger-strong" role="alert">
+          <h2 class="text-[0.875rem] font-semibold text-v5-text">Hasil pencarian "{{ activeQuery }}"</h2>
+          <p v-if="searchLoading" class="py-8 text-center text-[0.8125rem] text-v5-text-secondary">Mencari...</p>
+          <p v-else-if="searchError" class="mt-3 rounded-v5-md bg-danger-soft px-3 py-2 text-[0.8125rem] text-danger-strong" role="alert">
             {{ searchError }}
           </p>
           <UiStateMessage v-else-if="results.length === 0" type="no-result" compact title="Tidak ada artikel yang cocok. Coba kata kunci lain." />
@@ -357,13 +357,13 @@ onBeforeUnmount(cancelSearchTimer)
               <RouterLink :to="articleLink(item.id)" class="rounded-v5-sm font-medium text-brand-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary" :data-testid="`faq-result-${item.id}`">
                 {{ item.title }}
               </RouterLink>
-              <p class="text-[12px] text-v5-text-secondary">{{ item.topic.nama }} › {{ item.sub_topic.nama }}</p>
-              <p v-if="item.snippet" class="mt-1 text-[14px] text-v5-text-secondary">{{ item.snippet }}</p>
+              <p class="text-[0.75rem] text-v5-text-secondary">{{ item.topic.nama }} › {{ item.sub_topic.nama }}</p>
+              <p v-if="item.snippet" class="mt-1 text-[0.875rem] text-v5-text-secondary">{{ item.snippet }}</p>
             </li>
           </ul>
         </template>
 
-        <p v-else class="text-[14px] text-v5-text-secondary">Pilih pertanyaan di daftar topik, atau gunakan kolom pencarian.</p>
+        <p v-else class="text-[0.875rem] text-v5-text-secondary">Pilih pertanyaan di daftar topik, atau gunakan kolom pencarian.</p>
       </div>
     </div>
   </section>

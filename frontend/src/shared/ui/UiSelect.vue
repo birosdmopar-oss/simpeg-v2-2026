@@ -115,7 +115,7 @@ const inline = computed(() => props.layout === 'inline')
 /** Ukuran kotak: `sm` memakai utilitas yang sama dengan kotak pencarian (py-2 + text-sm + rounded-md), tanpa tinggi tetap. */
 // CR-195: `md` = field V5 (38, radius 12). `sm` tetap utilitas kotak cari baris filter (CR-063) sampai halaman daftar
 // di-restyle (CR-197..199), supaya tinggi filter tetap sama dengan kotak cari mentah di halaman itu.
-const sizeClass = computed(() => (props.size === 'sm' ? 'rounded-md py-2 pl-3 pr-9 text-sm' : 'h-[38px] rounded-v5-md pl-[14px] pr-10 text-[14px]'))
+const sizeClass = computed(() => (props.size === 'sm' ? 'rounded-md py-2 pl-3 pr-9 text-sm' : 'h-[2.375rem] rounded-v5-md pl-[0.875rem] pr-10 text-[0.875rem]'))
 
 const boxClass = computed(() => [
   'flex w-full items-center border bg-white text-left outline-none transition',
@@ -273,15 +273,15 @@ const displayText = computed(() => (selected.value ? selected.value.label : ''))
 <template>
   <div
     ref="root"
-    :class="[fullWidth ? 'w-full' : '', inline ? 'sm:grid sm:grid-cols-[180px_minmax(0,1fr)] sm:items-start sm:gap-x-4' : '']"
+    :class="[fullWidth ? 'w-full' : '', inline ? 'sm:grid sm:grid-cols-[11.25rem_minmax(0,1fr)] sm:items-start sm:gap-x-4' : '']"
     :data-layout="inline ? 'inline' : undefined"
   >
     <label
       v-if="label"
       :id="labelId"
       :for="id"
-      class="mb-1 block text-[13px] font-medium leading-5 tracking-[-0.05px]"
-      :class="[tone.label, inline ? 'sm:mb-0 sm:pt-[9px]' : '']"
+      class="mb-1 block text-[0.8125rem] font-medium leading-5 tracking-[-0.05px]"
+      :class="[tone.label, inline ? 'sm:mb-0 sm:pt-[0.5625rem]' : '']"
     >
       {{ label }}<span v-if="required" class="text-danger-strong"> *</span>
     </label>
@@ -372,7 +372,7 @@ const displayText = computed(() => (selected.value ? selected.value.label : ''))
           align="start"
           :side-offset="4"
           :avoid-collisions="true"
-          class="z-[60] w-[var(--radix-popper-anchor-width)] min-w-40 rounded-v5-lg border border-v5-border bg-white p-1.5 text-[14px] shadow-v5-glass-regular focus:outline-none"
+          class="z-[60] w-[var(--radix-popper-anchor-width)] min-w-40 rounded-v5-lg border border-v5-border bg-white p-1.5 text-[0.875rem] shadow-v5-glass-regular focus:outline-none"
           data-testid="ui-select-panel"
           @open-auto-focus.prevent
           @close-auto-focus.prevent
@@ -412,11 +412,11 @@ const displayText = computed(() => (selected.value ? selected.value.label : ''))
     <p
       v-if="helpText"
       :id="`${id}-help`"
-      class="mt-1 flex items-start gap-1 text-[13px] leading-5"
+      class="mt-1 flex items-start gap-1 text-[0.8125rem] leading-5"
       :class="tone.help"
       :role="state === 'error' ? 'alert' : undefined"
     >
-      <CircleAlert v-if="state === 'error'" class="mt-[3px] h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      <CircleAlert v-if="state === 'error'" class="mt-[0.1875rem] h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       <span>{{ helpText }}</span>
     </p>
     </div>

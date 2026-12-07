@@ -239,7 +239,7 @@ onMounted(async () => {
             class="w-56"
             data-testid="data-presensi-satker"
           />
-          <UiSearchInput v-model="search" placeholder="Cari NIP / nama" label="Cari NIP atau nama pegawai" class="min-w-[200px] flex-1" data-testid="data-presensi-search" />
+          <UiSearchInput v-model="search" placeholder="Cari NIP / nama" label="Cari NIP atau nama pegawai" class="min-w-[12.5rem] flex-1" data-testid="data-presensi-search" />
         </div>
         <div ref="tableScroller" class="table-fill scrollbar-slim overflow-x-auto rounded-2xl border border-slate-200 bg-white" @scroll.passive="updateActionsShadow">
           <table class="min-w-full text-sm" data-testid="data-presensi-pegawai">

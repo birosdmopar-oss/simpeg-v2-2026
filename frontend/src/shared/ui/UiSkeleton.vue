@@ -17,7 +17,7 @@ const SHAPES = {
   title: 'h-5 w-2/3 rounded-full',
   circle: 'h-10 w-10 rounded-full',
   rect: 'h-24 w-full rounded-v5-md',
-  button: 'h-[38px] w-28 rounded-full',
+  button: 'h-[2.375rem] w-28 rounded-full',
 } as const
 </script>
 

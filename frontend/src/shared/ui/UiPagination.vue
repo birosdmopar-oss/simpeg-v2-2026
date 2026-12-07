@@ -70,7 +70,7 @@ watch(
 
 <template>
   <div class="flex flex-wrap items-center justify-between gap-3">
-    <p class="text-[13px] leading-5 text-v5-text-secondary" data-ui="pagination-info">Menampilkan {{ from }} sampai {{ to }} dari {{ total }} data</p>
+    <p class="text-[0.8125rem] leading-5 text-v5-text-secondary" data-ui="pagination-info">Menampilkan {{ from }} sampai {{ to }} dari {{ total }} data</p>
 
     <nav ref="navEl" class="flex items-center gap-1.5" aria-label="Paginasi" :aria-busy="disabled || undefined" data-ui="pagination-nav">
       <button
@@ -88,7 +88,7 @@ watch(
         v-for="p in pages"
         :key="p"
         type="button"
-        class="inline-flex h-9 min-w-9 items-center justify-center rounded-full px-2 text-[14px] font-medium transition aria-disabled:cursor-not-allowed aria-disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2"
+        class="inline-flex h-9 min-w-9 items-center justify-center rounded-full px-2 text-[0.875rem] font-medium transition aria-disabled:cursor-not-allowed aria-disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2"
         :class="
           p === page
             ? 'bg-brand-tertiary text-white'

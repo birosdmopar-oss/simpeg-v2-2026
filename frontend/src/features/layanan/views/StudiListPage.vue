@@ -165,7 +165,7 @@ const kosongPesan = computed(() => (tab.value === 'pic' ? `Tidak ada ${cfg.judul
 
       <UiCard :title="`Daftar ${cfg.judul}`" flush fill class="flex min-h-0 flex-1 flex-col">
         <div class="flex flex-wrap items-end gap-3 border-b border-slate-100 p-4">
-          <UiSearchInput v-model="search" placeholder="Cari NIP / nama" :label="`Cari ${cfg.judul}`" class="min-w-[200px] flex-1" :data-testid="`${cfg.testid}-search`" />
+          <UiSearchInput v-model="search" placeholder="Cari NIP / nama" :label="`Cari ${cfg.judul}`" class="min-w-[12.5rem] flex-1" :data-testid="`${cfg.testid}-search`" />
         </div>
         <StudiTable :rows="hasil?.items ?? []" :cfg="cfg" :memuat="memuat" :kosong-pesan="kosongPesan" @aksi="onAksi" />
         <div v-if="hasil && hasil.total > PER_PAGE" class="p-4">

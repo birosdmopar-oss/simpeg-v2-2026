@@ -535,10 +535,10 @@ describe('MasterDataView — bagian atas tetap, hanya isi tabel menggulir (CR-06
 })
 
 describe('MasterDataView — tinggi filter = tinggi kotak pencarian (CR-063)', () => {
-  it('CR-198: dropdown filter V5 setinggi kotak cari UiSearchInput (h-[38px], radius V5), bukan h-11', async () => {
+  it('CR-198: dropdown filter V5 setinggi kotak cari UiSearchInput (h-[2.375rem], radius V5), bukan h-11', async () => {
     const wrapper = await mountMaster('kabupaten-kota')
     const cari = wrapper.get('input[data-testid="master-search"]').classes()
-    const bersama = ['h-[38px]', 'rounded-v5-md', 'border']
+    const bersama = ['h-[2.375rem]', 'rounded-v5-md', 'border']
     expect(cari).toEqual(expect.arrayContaining(bersama))
 
     const filters = wrapper.findAll('[data-testid="master-filter-bar"] [role="combobox"]')

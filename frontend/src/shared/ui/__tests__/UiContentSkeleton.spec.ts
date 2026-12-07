@@ -31,7 +31,7 @@ describe('UiContentSkeleton (CR-200 R1)', () => {
   it.each([
     ['baris', 3, '[data-ui="skeleton"]', 3],
     ['daftar', 3, '[data-shape="circle"]', 3],
-    ['form', 4, '.h-\\[38px\\]', 4],
+    ['form', 4, '.h-\\[2\\.375rem\\]', 4],
     ['statistik', 4, '.rounded-v5-md', 4],
   ] as const)('varian %s: %i blok utama sesuai bentuk', (varian, _bawaan, pemilih, jumlah) => {
     const w = mount(UiContentSkeleton, { props: { varian } })
@@ -57,7 +57,7 @@ describe('UiContentSkeleton (CR-200 R1)', () => {
 
   it('R2 grafik (Laporan): area 280 px seperti UiBarChart, 6 kategori × 2 batang, legenda 2', () => {
     const w = mount(UiContentSkeleton, { props: { varian: 'grafik' } })
-    expect(w.find('[data-skeleton-grafik] [class~="h-[280px]"]').exists()).toBe(true)
+    expect(w.find('[data-skeleton-grafik] [class~="h-[17.5rem]"]').exists()).toBe(true)
     const kategori = w.findAll('[data-skeleton-batang]')
     expect(kategori).toHaveLength(6)
     for (const k of kategori) expect(k.findAll('span')).toHaveLength(2)

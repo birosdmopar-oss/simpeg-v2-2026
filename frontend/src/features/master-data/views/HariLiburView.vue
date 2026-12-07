@@ -290,7 +290,7 @@ onMounted(() => {
   void load()
 })
 
-const TH = 'whitespace-nowrap px-4 py-3 text-[12px] font-semibold uppercase leading-5 tracking-[0.4px] text-v5-text-muted'
+const TH = 'whitespace-nowrap px-4 py-3 text-[0.75rem] font-semibold uppercase leading-5 tracking-[0.4px] text-v5-text-muted'
 </script>
 
 <template>
@@ -300,11 +300,11 @@ const TH = 'whitespace-nowrap px-4 py-3 text-[12px] font-semibold uppercase lead
         <h1
           ref="judul"
           tabindex="-1"
-          class="rounded-v5-sm text-[22px] font-semibold leading-[30px] tracking-[-0.3px] text-v5-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
+          class="rounded-v5-sm text-[1.375rem] font-semibold leading-[1.875rem] tracking-[-0.3px] text-v5-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
         >
           Hari Libur
         </h1>
-        <p class="mt-0.5 text-[13px] leading-5 text-v5-text-secondary">
+        <p class="mt-0.5 text-[0.8125rem] leading-5 text-v5-text-secondary">
           Daftar libur nasional dan cuti bersama. Hanya hari libur berstatus Aktif yang dihitung sebagai hari libur.
         </p>
       </template>
@@ -314,7 +314,7 @@ const TH = 'whitespace-nowrap px-4 py-3 text-[12px] font-semibold uppercase lead
 
       <!-- U6: pencarian satu baris dengan filter berlabel (turun ke baris berikut di layar sempit). -->
       <div class="flex shrink-0 flex-wrap items-end gap-3 border-b border-v5-border-subtle px-5 pb-4" data-testid="hari-libur-filters">
-        <UiSearchInput v-model="search" placeholder="Cari nama libur" label="Cari hari libur" class="min-w-[200px] flex-1" data-testid="hari-libur-search" />
+        <UiSearchInput v-model="search" placeholder="Cari nama libur" label="Cari hari libur" class="min-w-[12.5rem] flex-1" data-testid="hari-libur-search" />
         <UiSelect v-model="tahun" :options="tahunOptions" clearable label="Tahun" placeholder="Semua tahun" class="w-full sm:w-40" data-testid="hari-libur-tahun" />
         <UiSelect
           v-if="canWrite"
@@ -359,7 +359,7 @@ const TH = 'whitespace-nowrap px-4 py-3 text-[12px] font-semibold uppercase lead
         data-testid="hari-libur-table-scroll"
         @scroll.passive="updateActionsShadow"
       >
-        <table class="min-w-full text-[14px] leading-5">
+        <table class="min-w-full text-[0.875rem] leading-5">
           <thead class="text-left">
             <tr class="border-b border-v5-border-subtle">
               <th :class="TH">Tanggal</th>

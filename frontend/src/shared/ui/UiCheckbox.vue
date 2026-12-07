@@ -46,7 +46,7 @@ const id = useId()
         @change="emit('update:modelValue', ($event.target as HTMLInputElement).checked)"
       />
       <span
-        class="pointer-events-none flex h-5 w-5 items-center justify-center rounded-[6px] border-[1.5px] transition"
+        class="pointer-events-none flex h-5 w-5 items-center justify-center rounded-[0.375rem] border-[1.5px] transition"
         :class="[
           modelValue
             ? disabled
@@ -63,7 +63,7 @@ const id = useId()
         <Check v-if="modelValue" class="h-3.5 w-3.5 text-white" stroke-width="3" aria-hidden="true" />
       </span>
     </span>
-    <span v-if="label" class="text-[14px]" :class="disabled ? 'text-v5-text-disabled' : 'text-v5-text'">{{ label }}</span>
+    <span v-if="label" class="text-[0.875rem]" :class="disabled ? 'text-v5-text-disabled' : 'text-v5-text'">{{ label }}</span>
     <slot />
   </label>
 </template>

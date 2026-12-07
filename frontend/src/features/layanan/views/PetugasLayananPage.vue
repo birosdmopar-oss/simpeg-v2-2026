@@ -155,7 +155,7 @@ onMounted(async () => {
         <div class="flex flex-wrap items-end gap-3 border-b border-slate-100 p-4">
           <UiSelect v-model="idJenis" :options="jenisOpsi" size="sm" aria-label="Filter jenis layanan" class="w-60" data-testid="layanan-petugas-filter-jenis" />
           <UiSelect v-model="status" :options="statusOpsi" size="sm" aria-label="Filter status" class="w-44" data-testid="layanan-petugas-filter-status" />
-          <UiSearchInput v-model="search" placeholder="Cari NIP / nama" label="Cari NIP atau nama PIC" class="min-w-[200px] flex-1" data-testid="layanan-petugas-search" />
+          <UiSearchInput v-model="search" placeholder="Cari NIP / nama" label="Cari NIP atau nama PIC" class="min-w-[12.5rem] flex-1" data-testid="layanan-petugas-search" />
         </div>
 
         <div ref="tableScroller" class="table-fill scrollbar-slim overflow-x-auto" data-testid="layanan-petugas-table-scroll" @scroll.passive="updateActionsShadow">

@@ -87,7 +87,7 @@ const helpText = computed(() => props.error || props.hint)
 /** Kelas kotak untuk textarea/html — senada dengan UiTextField (§3.4). */
 const areaClass = computed(() => [
   // CR-195: senada field V5 (radius 12, border 16%, ring fokus 2 lapis).
-  'block w-full rounded-v5-md border bg-white px-[14px] py-2.5 text-[14px] leading-[22px] text-v5-text outline-none transition placeholder:text-v5-text-muted',
+  'block w-full rounded-v5-md border bg-white px-[0.875rem] py-2.5 text-[0.875rem] leading-[1.375rem] text-v5-text outline-none transition placeholder:text-v5-text-muted',
   'disabled:cursor-not-allowed disabled:bg-v5-disabled disabled:text-v5-text-disabled',
   props.error
     ? 'border-danger focus:ring-2 focus:ring-danger focus:ring-offset-2'
@@ -95,14 +95,14 @@ const areaClass = computed(() => [
 ])
 
 const labelClass = computed(() => [
-  'block text-[13px] font-medium leading-5',
+  'block text-[0.8125rem] font-medium leading-5',
   props.error ? 'text-danger-strong' : 'text-v5-text',
-  props.layout === 'inline' ? 'sm:pt-[9px]' : '',
+  props.layout === 'inline' ? 'sm:pt-[0.5625rem]' : '',
 ])
 
 /** CR-195: layout inline untuk textarea/html/checkbox — label kiri 180 px, kontrol (lebar penuh kolom kanan). */
 const inlineWrap = computed(() =>
-  props.layout === 'inline' ? 'sm:grid sm:grid-cols-[180px_minmax(0,1fr)] sm:items-start sm:gap-x-4' : '',
+  props.layout === 'inline' ? 'sm:grid sm:grid-cols-[11.25rem_minmax(0,1fr)] sm:items-start sm:gap-x-4' : '',
 )
 
 function onInput(event: Event): void {
@@ -173,7 +173,7 @@ function onCheck(value: boolean): void {
       :class="layout === 'inline' ? 'sm:col-start-2' : ''"
       @update:model-value="onCheck"
     >
-      <span class="text-[14px]" :class="error ? 'text-danger-strong' : disabled ? 'text-v5-text-disabled' : 'text-v5-text'">
+      <span class="text-[0.875rem]" :class="error ? 'text-danger-strong' : disabled ? 'text-v5-text-disabled' : 'text-v5-text'">
         {{ label }}<span v-if="required" class="text-danger-strong"> *</span>
       </span>
     </UiCheckbox>
@@ -244,17 +244,17 @@ function onCheck(value: boolean): void {
     <p
       v-if="error"
       :id="`${id}-error`"
-      class="mt-1 flex items-start gap-1 text-[13px] leading-5 text-danger-strong"
+      class="mt-1 flex items-start gap-1 text-[0.8125rem] leading-5 text-danger-strong"
       :class="layout === 'inline' ? 'sm:col-start-2' : ''"
       role="alert"
     >
-      <CircleAlert class="mt-[3px] h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span>{{ error }}</span>
+      <CircleAlert class="mt-[0.1875rem] h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span>{{ error }}</span>
     </p>
-    <p v-else-if="hint && !batasAktif" class="mt-1 text-[13px] leading-5 text-v5-text-muted" :class="layout === 'inline' ? 'sm:col-start-2' : ''">{{ hint }}</p>
+    <p v-else-if="hint && !batasAktif" class="mt-1 text-[0.8125rem] leading-5 text-v5-text-muted" :class="layout === 'inline' ? 'sm:col-start-2' : ''">{{ hint }}</p>
     <!-- CR-212: baris bantu + penghitung "n/maks" di kanan (saat galat, penghitung di baris sendiri di bawah galat). -->
     <p
       v-if="batasAktif"
-      class="mt-1 flex items-start gap-3 text-[13px] leading-5 text-v5-text-muted"
+      class="mt-1 flex items-start gap-3 text-[0.8125rem] leading-5 text-v5-text-muted"
       :class="[layout === 'inline' ? 'sm:col-start-2' : '', error || !hint ? 'justify-end' : 'justify-between']"
     >
       <span v-if="hint && !error">{{ hint }}</span>

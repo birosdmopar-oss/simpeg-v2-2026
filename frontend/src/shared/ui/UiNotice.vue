@@ -56,14 +56,14 @@ const TONES_V5 = {
   >
     <component :is="TONES[tone].icon" class="h-5 w-5 shrink-0" :class="TONES_V5[tone].icon" aria-hidden="true" />
     <div class="min-w-0 flex-1">
-      <p v-if="title" class="text-[14px] font-medium leading-[22px] tracking-[-0.1px]" :class="TONES_V5[tone].title">
+      <p v-if="title" class="text-[0.875rem] font-medium leading-[1.375rem] tracking-[-0.1px]" :class="TONES_V5[tone].title">
         {{ title }}
       </p>
       <div
         :class="
           title
-            ? 'mt-0.5 text-[13px] leading-5 tracking-[-0.05px] text-v5-text'
-            : ['text-[14px] font-medium leading-[22px] tracking-[-0.1px]', TONES_V5[tone].title]
+            ? 'mt-0.5 text-[0.8125rem] leading-5 tracking-[-0.05px] text-v5-text'
+            : ['text-[0.875rem] font-medium leading-[1.375rem] tracking-[-0.1px]', TONES_V5[tone].title]
         "
       >
         <slot />
@@ -88,12 +88,12 @@ const TONES_V5 = {
   >
     <component :is="TONES[tone].icon" class="h-5 w-5 shrink-0" :class="TONES_V5[tone].icon" aria-hidden="true" />
     <div class="min-w-0 flex-1">
-      <p v-if="title" class="text-[14px] font-medium leading-[22px]" :class="TONES_V5[tone].title">{{ title }}</p>
+      <p v-if="title" class="text-[0.875rem] font-medium leading-[1.375rem]" :class="TONES_V5[tone].title">{{ title }}</p>
       <div
         :class="
           title
-            ? 'mt-0.5 text-[13px] leading-5 tracking-[-0.05px] text-v5-text'
-            : 'text-[14px] font-medium leading-[22px] tracking-[-0.1px]'
+            ? 'mt-0.5 text-[0.8125rem] leading-5 tracking-[-0.05px] text-v5-text'
+            : 'text-[0.875rem] font-medium leading-[1.375rem] tracking-[-0.1px]'
         "
       >
         <slot />

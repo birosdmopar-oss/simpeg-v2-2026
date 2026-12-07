@@ -29,7 +29,7 @@ const labelHapus = computed(() => props.removeLabel || `Hapus ${props.label}`.tr
 
 <template>
   <span
-    class="inline-flex max-w-full items-center gap-1 rounded-full bg-brand-secondary py-1 pl-3 text-[13px] font-medium leading-5 text-brand-primary"
+    class="inline-flex max-w-full items-center gap-1 rounded-full bg-brand-secondary py-1 pl-3 text-[0.8125rem] font-medium leading-5 text-brand-primary"
     :class="removable ? 'pr-1' : 'pr-3'"
     :data-testid="testid"
     data-ui="chip"

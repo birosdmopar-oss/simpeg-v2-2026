@@ -38,12 +38,12 @@ import logoWonderful from '@/assets/auth/logo-wonderful-indonesia.png'
         <img :src="bgJpg" alt="" class="h-full w-full object-cover" decoding="async" fetchpriority="high" />
       </picture>
       <div class="auth-overlay absolute inset-0" />
-      <div class="auth-light absolute left-1/2 top-1/2 h-[820px] w-[900px] -translate-x-1/2 -translate-y-1/2" />
+      <div class="auth-light absolute left-1/2 top-1/2 h-[51.25rem] w-[56.25rem] -translate-x-1/2 -translate-y-1/2" />
     </div>
 
     <div class="flex min-h-screen items-center justify-center px-4 py-10">
       <section
-        class="auth-glass w-full max-w-[460px] overflow-hidden rounded-v5-2xl"
+        class="auth-glass w-full max-w-[28.75rem] overflow-hidden rounded-v5-2xl"
         data-testid="auth-card"
       >
         <div class="flex flex-col gap-6 px-6 pb-7 pt-9 min-[480px]:px-10">
@@ -61,17 +61,17 @@ import logoWonderful from '@/assets/auth/logo-wonderful-indonesia.png'
               <img
                 :src="logoWonderful"
                 alt="Logo Wonderful Indonesia"
-                class="h-14 w-[140px] object-contain"
+                class="h-14 w-[8.75rem] object-contain"
                 width="140"
                 height="56"
               />
             </div>
             <div class="flex flex-col items-center gap-1">
-              <h1 class="text-[30px] font-bold leading-9 tracking-[-0.9px] text-v5-primary">SIMPEG</h1>
-              <p class="text-[11px] font-bold uppercase leading-4 tracking-[0.88px] text-v5-text-muted">
+              <h1 class="text-[1.875rem] font-bold leading-9 tracking-[-0.9px] text-v5-primary">SIMPEG</h1>
+              <p class="text-[0.6875rem] font-bold uppercase leading-4 tracking-[0.88px] text-v5-text-muted">
                 Sistem Informasi Kepegawaian
               </p>
-              <p class="text-[13px] leading-5 tracking-[-0.05px] text-v5-text-muted">
+              <p class="text-[0.8125rem] leading-5 tracking-[-0.05px] text-v5-text-muted">
                 Kementerian Pariwisata Republik Indonesia
               </p>
             </div>
@@ -89,14 +89,14 @@ import logoWonderful from '@/assets/auth/logo-wonderful-indonesia.png'
           <img
             :src="logoBsre"
             alt="Logo Balai Besar Sertifikasi Elektronik"
-            class="h-6 w-[73px] shrink-0 object-contain min-[480px]:h-8 min-[480px]:w-[97px]"
+            class="h-6 w-[4.5625rem] shrink-0 object-contain min-[480px]:h-8 min-[480px]:w-[6.0625rem]"
             width="97"
             height="32"
           />
           <span class="hidden h-7 w-px shrink-0 bg-v5-border min-[360px]:block" aria-hidden="true" />
           <div class="min-w-0 text-center min-[360px]:text-left">
-            <p class="text-[12px] font-medium leading-5 tracking-[-0.05px] text-v5-text min-[480px]:text-[13px]">Tersertifikasi Sertifikat Elektronik</p>
-            <p class="text-[11px] leading-4 tracking-[0.05px] text-v5-text-muted">Badan Siber dan Sandi Negara (BSSN)</p>
+            <p class="text-[0.75rem] font-medium leading-5 tracking-[-0.05px] text-v5-text min-[480px]:text-[0.8125rem]">Tersertifikasi Sertifikat Elektronik</p>
+            <p class="text-[0.6875rem] leading-4 tracking-[0.05px] text-v5-text-muted">Badan Siber dan Sandi Negara (BSSN)</p>
           </div>
         </footer>
       </section>

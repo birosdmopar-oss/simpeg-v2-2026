@@ -81,13 +81,13 @@ onBeforeUnmount(() => {
           <ShieldCheck class="h-5 w-5" aria-hidden="true" />
         </span>
         <div class="min-w-0">
-          <h2 class="text-[17px] font-semibold leading-[26px] tracking-[-0.25px] text-v5-text">Verifikasi Slip Gaji</h2>
-          <p class="text-[13px] leading-5 tracking-[-0.05px] text-v5-text-muted">SIMPEG v2 · Kementerian Pariwisata</p>
+          <h2 class="text-[1.0625rem] font-semibold leading-[1.625rem] tracking-[-0.25px] text-v5-text">Verifikasi Slip Gaji</h2>
+          <p class="text-[0.8125rem] leading-5 tracking-[-0.05px] text-v5-text-muted">SIMPEG v2 · Kementerian Pariwisata</p>
         </div>
       </div>
 
       <section aria-live="polite" data-testid="verifikasi-slip" :aria-busy="keadaan === 'memuat'">
-        <p v-if="keadaan === 'memuat'" class="flex items-center justify-center gap-2 py-6 text-[14px] leading-5 text-v5-text-muted">
+        <p v-if="keadaan === 'memuat'" class="flex items-center justify-center gap-2 py-6 text-[0.875rem] leading-5 text-v5-text-muted">
           <LoaderCircle class="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
           Memeriksa dokumen…
         </p>
@@ -96,18 +96,18 @@ onBeforeUnmount(() => {
           <div class="flex items-center gap-3 rounded-v5-lg border border-v5-success/25 bg-v5-success-subtle px-4 py-3">
             <BadgeCheck class="h-7 w-7 shrink-0 text-v5-success-strong" aria-hidden="true" />
             <div class="min-w-0">
-              <h3 class="text-[15px] font-semibold leading-[22px] text-v5-success-strong">Dokumen Asli</h3>
-              <p class="text-[13px] leading-5 text-v5-text-secondary">Slip gaji ini diterbitkan oleh SIMPEG.</p>
+              <h3 class="text-[0.9375rem] font-semibold leading-[1.375rem] text-v5-success-strong">Dokumen Asli</h3>
+              <p class="text-[0.8125rem] leading-5 text-v5-text-secondary">Slip gaji ini diterbitkan oleh SIMPEG.</p>
             </div>
           </div>
-          <dl class="grid grid-cols-1 gap-x-3 gap-y-1 rounded-v5-lg border border-v5-border-subtle bg-white/70 px-4 py-3 text-[14px] leading-5 min-[400px]:grid-cols-[8.5rem_minmax(0,1fr)] min-[400px]:gap-y-2.5">
-            <dt class="text-[13px] text-v5-text-muted min-[400px]:text-[14px]">Periode</dt>
+          <dl class="grid grid-cols-1 gap-x-3 gap-y-1 rounded-v5-lg border border-v5-border-subtle bg-white/70 px-4 py-3 text-[0.875rem] leading-5 min-[400px]:grid-cols-[8.5rem_minmax(0,1fr)] min-[400px]:gap-y-2.5">
+            <dt class="text-[0.8125rem] text-v5-text-muted min-[400px]:text-[0.875rem]">Periode</dt>
             <dd class="mb-1 font-semibold text-v5-text min-[400px]:mb-0" data-testid="verifikasi-periode">{{ hasil.label_periode }}</dd>
-            <dt class="text-[13px] text-v5-text-muted min-[400px]:text-[14px]">Nama</dt>
+            <dt class="text-[0.8125rem] text-v5-text-muted min-[400px]:text-[0.875rem]">Nama</dt>
             <dd class="mb-1 text-v5-text min-[400px]:mb-0" data-testid="verifikasi-nama">{{ hasil.nama ?? '-' }}</dd>
-            <dt class="text-[13px] text-v5-text-muted min-[400px]:text-[14px]">Satker penerbit</dt>
+            <dt class="text-[0.8125rem] text-v5-text-muted min-[400px]:text-[0.875rem]">Satker penerbit</dt>
             <dd class="mb-1 text-v5-text min-[400px]:mb-0">{{ hasil.satker_penerbit ?? '-' }}</dd>
-            <dt class="text-[13px] text-v5-text-muted min-[400px]:text-[14px]">Waktu terbit</dt>
+            <dt class="text-[0.8125rem] text-v5-text-muted min-[400px]:text-[0.875rem]">Waktu terbit</dt>
             <dd class="text-v5-text">{{ hasil.waktu_terbit }}</dd>
           </dl>
         </div>
@@ -118,7 +118,7 @@ onBeforeUnmount(() => {
           data-testid="verifikasi-tidak-ditemukan"
         >
           <CircleX class="h-7 w-7 shrink-0 text-v5-error-strong" aria-hidden="true" />
-          <p class="text-[14px] font-semibold leading-5 text-v5-error-strong">{{ TIDAK_DITEMUKAN }}</p>
+          <p class="text-[0.875rem] font-semibold leading-5 text-v5-error-strong">{{ TIDAK_DITEMUKAN }}</p>
         </div>
 
         <div
@@ -127,7 +127,7 @@ onBeforeUnmount(() => {
           :data-testid="keadaan === 'terlalu-banyak' ? 'verifikasi-429' : 'verifikasi-galat'"
         >
           <Clock class="h-7 w-7 shrink-0 text-v5-warning-strong" aria-hidden="true" />
-          <p class="text-[14px] leading-5 text-v5-text">{{ pesan }}</p>
+          <p class="text-[0.875rem] leading-5 text-v5-text">{{ pesan }}</p>
         </div>
       </section>
 

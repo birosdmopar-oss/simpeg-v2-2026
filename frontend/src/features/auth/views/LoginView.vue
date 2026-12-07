@@ -117,7 +117,7 @@ const onSubmit = handleSubmit(async (values) => {
 <template>
   <AuthCardLayout>
     <form class="flex flex-col gap-4" novalidate data-testid="login-form" @submit="onSubmit">
-      <h2 class="mb-2 text-[17px] font-semibold leading-[26px] tracking-[-0.25px] text-v5-text">Masuk</h2>
+      <h2 class="mb-2 text-[1.0625rem] font-semibold leading-[1.625rem] tracking-[-0.25px] text-v5-text">Masuk</h2>
 
       <UiNotice v-if="notice && !banner" appearance="v5" tone="success" data-testid="login-notice">
         {{ notice }}
@@ -157,8 +157,8 @@ const onSubmit = handleSubmit(async (values) => {
             :aria-label="showPassword ? 'Sembunyikan password' : 'Tampilkan password'"
             @click="showPassword = !showPassword"
           >
-            <EyeOff v-if="showPassword" class="h-[18px] w-[18px]" />
-            <Eye v-else class="h-[18px] w-[18px]" />
+            <EyeOff v-if="showPassword" class="h-[1.125rem] w-[1.125rem]" />
+            <Eye v-else class="h-[1.125rem] w-[1.125rem]" />
           </button>
         </template>
       </FormField>
@@ -172,10 +172,10 @@ const onSubmit = handleSubmit(async (values) => {
         />
         <p
           v-if="submitCount > 0 && errors.captcha_token"
-          class="flex items-start gap-1 text-[13px] leading-5 tracking-[-0.05px] text-v5-error-strong"
+          class="flex items-start gap-1 text-[0.8125rem] leading-5 tracking-[-0.05px] text-v5-error-strong"
           role="alert"
         >
-          <CircleAlert class="mt-[3px] h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <CircleAlert class="mt-[0.1875rem] h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           {{ errors.captcha_token }}
         </p>
       </div>
@@ -184,7 +184,7 @@ const onSubmit = handleSubmit(async (values) => {
         {{ submitting ? 'Memproses...' : 'Masuk' }}
       </UiButton>
 
-      <p v-if="resetEnabled" class="text-center text-[13px] leading-5">
+      <p v-if="resetEnabled" class="text-center text-[0.8125rem] leading-5">
         <RouterLink
           :to="{ name: 'forgot-password' }"
           class="rounded-v5-sm font-medium text-v5-link hover:underline focus-visible:ring-2 focus-visible:ring-v5-blue focus-visible:ring-offset-2 focus-visible:ring-offset-white focus-visible:outline-none"
@@ -193,7 +193,7 @@ const onSubmit = handleSubmit(async (values) => {
           Lupa password?
         </RouterLink>
       </p>
-      <p v-else class="text-center text-[13px] leading-5 text-v5-text-muted" data-testid="login-forgot-contact-admin">
+      <p v-else class="text-center text-[0.8125rem] leading-5 text-v5-text-muted" data-testid="login-forgot-contact-admin">
         Lupa password? Hubungi Admin Kepegawaian satker Anda.
       </p>
     </form>

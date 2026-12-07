@@ -35,7 +35,7 @@ describe('MasterFormDialog V5', () => {
     const w = pasang('jabatan')
     await flushPromises()
     const dialog = document.body.querySelector<HTMLElement>('[data-ui="form-dialog"]')!
-    expect(dialog.className).toContain('max-w-[640px]')
+    expect(dialog.className).toContain('max-w-[40rem]')
     expect(dialog.querySelector('h2')?.textContent).toBe('Tambah Jabatan')
     const form = document.body.querySelector<HTMLFormElement>('form[data-testid="master-form"]')!
     const simpan = document.body.querySelector<HTMLButtonElement>('[data-testid="master-form-submit"]')!

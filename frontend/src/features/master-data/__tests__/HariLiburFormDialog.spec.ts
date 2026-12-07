@@ -254,7 +254,7 @@ describe('HariLiburFormDialog — tata letak redesign (CR-028 / ISSUE-007)', () 
     await mountDialog(null)
     const form = field<HTMLFormElement>('form[data-testid="hari-libur-form"]')
     expect(form.classList).not.toContain('md:grid-cols-2')
-    expect(document.body.querySelector<HTMLElement>('[data-ui="form-dialog"]')?.className).toContain('max-w-[640px]')
+    expect(document.body.querySelector<HTMLElement>('[data-ui="form-dialog"]')?.className).toContain('max-w-[40rem]')
     expect(document.body.querySelector('[data-ui="form-dialog"] h2')?.textContent).toBe('Tambah Hari Libur')
     for (const nama of ['tgl_mulai', 'tgl_akhir', 'nama_libur']) {
       const kotak = field(`input[name="${nama}"]`)

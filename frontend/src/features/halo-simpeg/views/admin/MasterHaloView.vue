@@ -218,7 +218,7 @@ const kolom = computed(() => (props.bagian === 'kategori' ? 5 : props.bagian ===
     <UiCard :title="`Daftar ${JUDUL[bagian]}`" flush fill class="flex min-h-0 flex-1 flex-col">
       <div class="flex flex-wrap items-end gap-3 border-b border-slate-100 p-4">
         <UiSelect v-model="statusFilter" :options="FILTER_STATUS" clearable size="sm" placeholder="Semua status" aria-label="Filter status" class="w-44" />
-        <UiSearchInput v-model="search" :placeholder="`Cari ${JUDUL[bagian].toLowerCase()}`" :label="`Cari ${JUDUL[bagian].toLowerCase()}`" class="min-w-[200px] flex-1" />
+        <UiSearchInput v-model="search" :placeholder="`Cari ${JUDUL[bagian].toLowerCase()}`" :label="`Cari ${JUDUL[bagian].toLowerCase()}`" class="min-w-[12.5rem] flex-1" />
       </div>
       <div class="table-fill scrollbar-slim overflow-x-auto">
         <table class="min-w-full text-sm">

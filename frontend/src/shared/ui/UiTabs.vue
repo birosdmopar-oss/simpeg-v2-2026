@@ -61,13 +61,13 @@ function move(delta: number): void {
       :class="[
         variant === 'underline'
           ? [
-              'border-b-2 px-4 py-2.5 text-[14px]',
+              'border-b-2 px-4 py-2.5 text-[0.875rem]',
               item.value === modelValue
                 ? 'border-brand-tertiary text-brand-tertiary'
                 : 'border-transparent text-v5-text-muted hover:text-v5-text',
             ]
           : [
-              'rounded-full border px-4 py-1.5 text-[13px]',
+              'rounded-full border px-4 py-1.5 text-[0.8125rem]',
               item.value === modelValue
                 ? 'border-brand-tertiary/40 bg-brand-secondary font-semibold text-brand-primary'
                 : 'border-transparent text-v5-text-secondary hover:bg-slate-100',

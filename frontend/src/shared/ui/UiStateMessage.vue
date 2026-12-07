@@ -54,8 +54,8 @@ const peran = computed(() => (props.type === 'error' || props.type === 'offline'
       <component :is="info.icon" :class="compact ? 'h-5 w-5' : 'h-6 w-6'" />
     </span>
     <p v-if="code" class="text-5xl font-bold text-brand-primary" data-ui="state-code">{{ code }}</p>
-    <component :is="titleTag" class="text-[15px] font-semibold leading-6 text-v5-text">{{ judul }}</component>
-    <p v-if="description || $slots.description" class="max-w-md text-[13px] leading-5 text-v5-text-muted">
+    <component :is="titleTag" class="text-[0.9375rem] font-semibold leading-6 text-v5-text">{{ judul }}</component>
+    <p v-if="description || $slots.description" class="max-w-md text-[0.8125rem] leading-5 text-v5-text-muted">
       <slot name="description">{{ description }}</slot>
     </p>
     <div v-if="$slots.actions" class="mt-1 flex flex-wrap items-center justify-center gap-2">

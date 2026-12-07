@@ -30,7 +30,7 @@ const teks = computed(() => (angka.value > props.max ? `${props.max}+` : String(
     aria-hidden="true"
     data-ui="count-badge"
     :data-testid="testid"
-    class="inline-flex h-[1.125rem] min-w-[1.125rem] shrink-0 items-center justify-center rounded-full bg-danger px-1 text-[11px] font-semibold leading-none tabular-nums text-white"
+    class="inline-flex h-[1.125rem] min-w-[1.125rem] shrink-0 items-center justify-center rounded-full bg-danger px-1 text-[0.6875rem] font-semibold leading-none tabular-nums text-white"
     :class="overlay ? 'pointer-events-none absolute ring-2 ring-white' : ''"
     >{{ teks }}</span
   >

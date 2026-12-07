@@ -156,7 +156,7 @@ const menuItem =
         :alt="`Kode QR NIP ${detail.nip}`"
         width="72"
         height="72"
-        class="mt-3 h-[72px] w-[72px] shrink-0 rounded border border-slate-200 bg-white p-1"
+        class="mt-3 h-[4.5rem] w-[4.5rem] shrink-0 rounded border border-slate-200 bg-white p-1"
         data-testid="pegawai-qr"
       />
 

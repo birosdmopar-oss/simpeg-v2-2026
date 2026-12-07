@@ -96,7 +96,7 @@ const gaya = computed(() =>
 )
 
 const TOMBOL =
-  'inline-flex h-[38px] w-full min-w-0 shrink-0 items-center justify-center gap-2 rounded-full px-5 sm:w-auto sm:flex-1 text-[14px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60'
+  'inline-flex h-[2.375rem] w-full min-w-0 shrink-0 items-center justify-center gap-2 rounded-full px-5 sm:w-auto sm:flex-1 text-[0.875rem] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60'
 </script>
 
 <template>
@@ -104,15 +104,15 @@ const TOMBOL =
     <AlertDialogPortal>
       <AlertDialogOverlay class="fixed inset-0 z-40 bg-slate-900/20 backdrop-blur-[6px]" />
       <AlertDialogContent
-        class="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-[440px] -translate-x-1/2 -translate-y-1/2 rounded-v5-xl border border-white/75 bg-white p-6 text-center shadow-v5-glass-thick focus:outline-none"
+        class="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-[27.5rem] -translate-x-1/2 -translate-y-1/2 rounded-v5-xl border border-white/75 bg-white p-6 text-center shadow-v5-glass-thick focus:outline-none"
         :data-tone="nada"
       >
         <span class="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-full" :class="gaya.lingkaran" aria-hidden="true" data-ui="confirm-icon">
           <UiSpinner v-if="nada === 'loading'" size="lg" tone="current" decorative />
           <component :is="gaya.ikon" v-else class="h-6 w-6" />
         </span>
-        <AlertDialogTitle class="text-[20px] font-semibold leading-7 tracking-[-0.3px] text-v5-text">{{ title }}</AlertDialogTitle>
-        <AlertDialogDescription v-if="description" class="mt-2 text-[14px] leading-[22px] text-v5-text-secondary">
+        <AlertDialogTitle class="text-[1.25rem] font-semibold leading-7 tracking-[-0.3px] text-v5-text">{{ title }}</AlertDialogTitle>
+        <AlertDialogDescription v-if="description" class="mt-2 text-[0.875rem] leading-[1.375rem] text-v5-text-secondary">
           {{ description }}
         </AlertDialogDescription>
         <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row">

@@ -79,7 +79,7 @@ describe('Hari Libur V5', () => {
     expect(kartu.get('[data-testid="hari-libur-add"]').classes()).toContain('bg-brand-accent')
     const bar = w.get('[data-testid="hari-libur-filters"]')
     expect(bar.classes()).toEqual(expect.arrayContaining(['flex', 'flex-wrap', 'items-end']))
-    expect(bar.get('input[data-testid="hari-libur-search"]').element.closest('.min-w-\\[200px\\]')).not.toBeNull()
+    expect(bar.get('input[data-testid="hari-libur-search"]').element.closest('.min-w-\\[12\\.5rem\\]')).not.toBeNull()
     expect(w.findAllComponents(UiSelect).map((s) => s.props('label'))).toEqual(['Tahun', 'Status'])
     expect(w.get('[data-testid="hari-libur-col-actions"]').classes()).toEqual(expect.arrayContaining(['sticky', 'right-0']))
   })

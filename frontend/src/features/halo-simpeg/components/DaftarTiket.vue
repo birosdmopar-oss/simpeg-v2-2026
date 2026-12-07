@@ -199,7 +199,7 @@ const teksKosong = computed(() =>
 <template>
   <div class="flex min-h-0 flex-1 flex-col gap-3" :data-testid="antrean ? 'halo-daftar-antrean' : 'halo-daftar-saya'">
     <div class="flex flex-wrap items-end gap-3">
-      <UiSearchInput v-model="cari" placeholder="Cari subjek atau pesan" label="Cari percakapan" class="min-w-[200px] flex-1" />
+      <UiSearchInput v-model="cari" placeholder="Cari subjek atau pesan" label="Cari percakapan" class="min-w-[12.5rem] flex-1" />
       <UiSelect v-model="status" :options="FILTER_STATUS" clearable size="sm" placeholder="Semua status" aria-label="Filter status" class="w-36" />
       <UiSelect v-model="baca" :options="FILTER_BACA" size="sm" aria-label="Filter baca" class="w-40" data-testid="halo-filter-baca" />
       <UiSelect

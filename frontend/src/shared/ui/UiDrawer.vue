@@ -28,7 +28,7 @@ withDefaults(
 
 const emit = defineEmits<{ 'update:open': [value: boolean] }>()
 
-const LEBAR = { sm: 'sm:max-w-[480px]', md: 'sm:max-w-[640px]' } as const
+const LEBAR = { sm: 'sm:max-w-[30rem]', md: 'sm:max-w-[40rem]' } as const
 </script>
 
 <template>
@@ -44,8 +44,8 @@ const LEBAR = { sm: 'sm:max-w-[480px]', md: 'sm:max-w-[640px]' } as const
       >
         <header class="flex items-start justify-between gap-4 px-6 pb-3 pt-6">
           <div class="min-w-0">
-            <DialogTitle class="text-[22px] font-semibold leading-[30px] tracking-[-0.3px] text-v5-text">{{ title }}</DialogTitle>
-            <DialogDescription v-if="description" class="mt-1 text-[13px] leading-5 text-v5-text-muted">
+            <DialogTitle class="text-[1.375rem] font-semibold leading-[1.875rem] tracking-[-0.3px] text-v5-text">{{ title }}</DialogTitle>
+            <DialogDescription v-if="description" class="mt-1 text-[0.8125rem] leading-5 text-v5-text-muted">
               {{ description }}
             </DialogDescription>
           </div>
