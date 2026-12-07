@@ -3,6 +3,7 @@
  * Tab "Data Umum" Detail Pegawai — biodata dari kolom `pegawai` (DDL B-01), hanya-lihat. Ubah biodata = DataUmumForm
  * (B-03, MAKE-010); verifikasi pengajuan dengan perbandingan di ApprovalDialog slot `diff` = B-04 (MAKE-011).
  * Kode `jenis_kelamin` / `status_pernikahan` mengikuti COMMENT DDL.
+ * CR-230 (Figma 2431:23505): label 13 px abu di atas nilai 15 px, dua kolom; urutan & label tetap main.
  */
 import { computed } from 'vue'
 
@@ -50,10 +51,10 @@ const rows = computed(() => {
 </script>
 
 <template>
-  <dl class="grid gap-x-6 gap-y-4 px-5 py-5 md:grid-cols-2" data-testid="data-umum">
+  <dl class="grid gap-x-8 gap-y-4 px-5 py-5 md:grid-cols-2" data-testid="data-umum">
     <div v-for="row in rows" :key="row.key" :data-field="row.key">
-      <dt class="text-body2 font-medium text-slate-500">{{ row.label }}</dt>
-      <dd class="mt-0.5 text-body1 text-slate-900">{{ row.value || '—' }}</dd>
+      <dt class="text-[0.8125rem] leading-5 text-v5-text-muted">{{ row.label }}</dt>
+      <dd class="mt-0.5 break-words text-[0.9375rem] font-medium leading-6 text-v5-text">{{ row.value || '—' }}</dd>
     </div>
   </dl>
 </template>

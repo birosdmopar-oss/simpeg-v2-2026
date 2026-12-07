@@ -11,6 +11,11 @@
  *   menandai pengajuan itu Ditolak (legacy `L_employee.php:410-418`).
  * - Pengaju dengan pengajuan menunggu: pemberitahuan bahwa pengajuan itu akan diganti (satu pengajuan per NIP).
  * Galat 422 per kolom diteruskan ke form; `errors.foto` ditampilkan di isian foto.
+ *
+ * CR-230 (P1-a Kelola Data V5, Figma 2431:25546 / 2508:222045 / 2435:26705): isian V5 (`RiwayatFieldForm appearance="v5"`,
+ * Jenis Kelamin & Status Pernikahan sebagai radio, foto = dropzone), banner galat berjudul. Jalur pengajuan (P-15) kini
+ * dikonfirmasi dulu ("Ajukan perubahan data?"); pemberitahuan "pengajuan sebelumnya akan diganti" dipindah ke dalam
+ * dialog itu sebagai kotak peringatan (perilaku sama). Jalur langsung Super Admin tetap seperti main.
  */
 import { computed, ref } from 'vue'
 
@@ -54,6 +59,8 @@ const readonlyFields = computed(() => {
 const busy = ref(false)
 const serverErrors = ref<RiwayatValidationErrors | null>(null)
 const confirmOpen = ref(false)
+/** CR-230 (P-15): konfirmasi sebelum mengajukan (jalur pengajuan). */
+const ajukanOpen = ref(false)
 let tertunda: { values: Record<string, string>; berkas: BerkasMap } | null = null
 
 function onSubmit(values: Record<string, string>, berkas: BerkasMap): void {
@@ -62,11 +69,17 @@ function onSubmit(values: Record<string, string>, berkas: BerkasMap): void {
     confirmOpen.value = true
     return
   }
+  if (!langsung.value) {
+    tertunda = { values, berkas }
+    ajukanOpen.value = true
+    return
+  }
   void kirim(values, berkas)
 }
 
 function onConfirm(): void {
   confirmOpen.value = false
+  ajukanOpen.value = false
   if (tertunda) void kirim(tertunda.values, tertunda.berkas)
   tertunda = null
 }
@@ -85,6 +98,7 @@ async function kirim(values: Record<string, string>, berkas: BerkasMap): Promise
       fields: split.fields,
       berkas: fotoError ? { [FOTO_SLOT]: fotoError } : {},
       general: failure.kind === 'validation' ? split.general.filter((m) => m !== fotoError) : [failure.message],
+      kind: failure.kind,
     }
   } finally {
     busy.value = false
@@ -94,7 +108,7 @@ async function kirim(values: Record<string, string>, berkas: BerkasMap): Promise
 
 <template>
   <div data-testid="data-umum-form">
-    <p class="mb-4 text-body2 text-slate-500">
+    <p class="mb-4 text-[0.8125rem] leading-5 text-v5-text-muted">
       <template v-if="langsung">Perubahan langsung tersimpan ke data pegawai.</template>
       <template v-else>Perubahan diajukan dan berlaku setelah disetujui admin.</template>
       Kolom bertanda (*) wajib diisi.
@@ -103,9 +117,6 @@ async function kirim(values: Record<string, string>, berkas: BerkasMap): Promise
     <UiNotice v-if="langsung && menunggu" tone="warning" class="mb-4" data-testid="data-umum-peringatan-pengajuan">
       Pegawai ini punya pengajuan perubahan data umum yang menunggu verifikasi. Menyimpan perubahan langsung akan menolak
       pengajuan tersebut.
-    </UiNotice>
-    <UiNotice v-else-if="!langsung && menunggu" tone="info" class="mb-4" data-testid="data-umum-pengajuan-diganti">
-      Pengajuan sebelumnya yang belum diverifikasi akan diganti oleh pengajuan ini.
     </UiNotice>
 
     <div v-if="readonlyFields.length" class="mb-5 grid gap-x-6 gap-y-5 md:grid-cols-2" data-testid="data-umum-readonly">
@@ -116,6 +127,7 @@ async function kirim(values: Record<string, string>, berkas: BerkasMap): Promise
         :label="f.label"
         :type="f.key === 'tgl_lahir' ? 'date' : 'text'"
         readonly
+        appearance="v5"
         help-text="Hanya dapat diubah Super Admin."
         :data-field="f.key"
       />
@@ -132,6 +144,7 @@ async function kirim(values: Record<string, string>, berkas: BerkasMap): Promise
       :submit-label="langsung ? 'Simpan' : 'Ajukan Perubahan'"
       cancel-label="Batal"
       testid="data-umum"
+      appearance="v5"
       @submit="onSubmit"
       @cancel="emit('cancel')"
     />
@@ -145,5 +158,19 @@ async function kirim(values: Record<string, string>, berkas: BerkasMap): Promise
       @update:open="(v) => (confirmOpen = v)"
       @confirm="onConfirm"
     />
+
+    <ConfirmDialog
+      :open="ajukanOpen"
+      title="Ajukan perubahan data?"
+      description="Perubahan diajukan dan berlaku setelah disetujui admin."
+      confirm-label="Ya, ajukan"
+      tone="confirmation"
+      @update:open="(v) => (ajukanOpen = v)"
+      @confirm="onConfirm"
+    >
+      <UiNotice v-if="menunggu" tone="warning" data-testid="data-umum-pengajuan-diganti">
+        Pengajuan sebelumnya yang belum diverifikasi akan diganti oleh pengajuan ini.
+      </UiNotice>
+    </ConfirmDialog>
   </div>
 </template>

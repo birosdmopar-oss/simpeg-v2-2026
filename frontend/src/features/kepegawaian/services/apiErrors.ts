@@ -48,6 +48,8 @@ export interface RiwayatValidationErrors {
   berkas: Record<number, string>
   /** errors.berkas (endpoint lampiran), berkas.<id> untuk kode yang tidak ada di form, atau kunci lain yang tidak dikenali. */
   general: string[]
+  /** CR-230 (aditif): jenis kegagalan kirim (untuk judul banner galat form V5); tanpa nilai = galat validasi/umum. */
+  kind?: ApiFailureKind
 }
 
 /**

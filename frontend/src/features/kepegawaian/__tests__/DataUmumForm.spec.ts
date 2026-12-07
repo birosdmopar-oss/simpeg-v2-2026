@@ -49,6 +49,15 @@ async function submit(): Promise<void> {
   await flushPromises()
 }
 
+/** CR-230 (P-15): jalur pengajuan dikonfirmasi dulu lewat dialog "Ajukan perubahan data?". */
+async function yaAjukan(): Promise<void> {
+  await vi.waitFor(() => expect(document.body.querySelector('[role="alertdialog"]')?.textContent ?? '').toContain('Ajukan perubahan data?'))
+  const ya = [...document.body.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')].find((b) => b.textContent?.includes('Ya, ajukan'))
+  if (!ya) throw new Error('tombol Ya, ajukan tidak ada')
+  ya.click()
+  await flushPromises()
+}
+
 const lengkap = (extra: Parameters<typeof pegawaiDetail>[2] = {}) =>
   pegawaiDetail([], { npwp: '11', bpjs_kes: '22', no_taspen: '33', jenis_kerabat: 'Sepupu Jauh', no_telp_kerabat: '44', ada_foto: true }, extra)
 
@@ -107,6 +116,8 @@ describe('DataUmumForm — kirim', () => {
     expect((field('jenis_kerabat_lain') as HTMLInputElement).value).toBe('Sepupu Jauh')
     await setInput('no_hp', '0812-9999')
     await submit()
+    expect(update).not.toHaveBeenCalled()
+    await yaAjukan()
 
     await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(1))
     const [nip, payload, foto] = update.mock.calls[0]
@@ -142,14 +153,60 @@ describe('DataUmumForm — kirim', () => {
     await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(1))
   })
 
-  it('pengaju dengan pengajuan menunggu: diberi tahu pengajuan lama akan diganti; tanpa konfirmasi', async () => {
+  it('CR-230 (P-15): pengaju dengan pengajuan menunggu → peringatan "akan diganti" di dalam dialog konfirmasi; kirim setelah "Ya, ajukan"', async () => {
     const menunggu = { id_pegawai_hist: 9, flag_update: 1, reason_note: null, created_at: null, updated_at: null, notif_date: null }
     await mountForm(Role.PEGAWAI, lengkap({ pengajuan: menunggu, aksi: { ubah_biodata: true, ubah_langsung: false, koreksi_nip: false, proses_biodata: false } }))
-    expect(q('[data-testid="data-umum-pengajuan-diganti"]')?.textContent).toContain('akan diganti')
+    expect(q('[data-testid="data-umum-pengajuan-diganti"]')).toBeNull()
     expect(q('[data-testid="data-umum-peringatan-pengajuan"]')).toBeNull()
 
     await submit()
+    await vi.waitFor(() => expect(q('[role="alertdialog"] [data-testid="data-umum-pengajuan-diganti"]')?.textContent).toContain('akan diganti'))
+    expect(q('[role="alertdialog"]')?.textContent).toContain('berlaku setelah disetujui admin')
+    expect(update).not.toHaveBeenCalled()
+    await yaAjukan()
     await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(1))
+  })
+
+  it('CR-230 (P-15): pengajuan tanpa pengajuan menunggu → dialog tanpa peringatan; "Batal" tidak mengirim', async () => {
+    await mountForm(Role.PEGAWAI, lengkap({ aksi: { ubah_biodata: true, ubah_langsung: false, koreksi_nip: false, proses_biodata: false } }))
+    await submit()
+    await vi.waitFor(() => expect(q('[role="alertdialog"]')?.textContent ?? '').toContain('Ajukan perubahan data?'))
+    expect(q('[data-testid="data-umum-pengajuan-diganti"]')).toBeNull()
+    ;[...document.body.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')].find((b) => b.textContent?.trim() === 'Batal')?.click()
+    await flushPromises()
+    await vi.waitFor(() => expect(q('[role="alertdialog"]')).toBeNull())
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('CR-230: Super Admin (jalur langsung) tanpa pengajuan menunggu → langsung kirim tanpa dialog', async () => {
+    await mountForm(Role.SUPER_ADMIN, lengkap())
+    await submit()
+    await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(1))
+    expect(q('[role="alertdialog"]')).toBeNull()
+  })
+
+  it('CR-230: isian V5 — Jenis Kelamin & Status Pernikahan berupa radio (nilai tetap 1/2); foto = dropzone', async () => {
+    await mountForm(Role.SUPER_ADMIN, lengkap())
+    for (const name of ['jenis_kelamin', 'status_pernikahan']) {
+      const radios = document.body.querySelectorAll<HTMLInputElement>(`[data-field="${name}"] input[type="radio"]`)
+      expect([...radios].map((r) => r.value), name).toEqual(['1', '2'])
+      expect(q(`[data-field="${name}"] [role="combobox"]`), name).toBeNull()
+    }
+    expect(q('[data-testid="data-umum-berkas-0"] [data-testid="file-dropzone"]')?.getAttribute('data-appearance')).toBe('dropzone')
+  })
+
+  it('CR-230: 422 → banner berjudul "Periksa kembali isian Anda" + jumlah isian; jaringan → "Tidak dapat terhubung ke server"', async () => {
+    update.mockRejectedValueOnce(apiError(422, { npwp: ['Wajib diisi (angka).'], nik: ['Wajib diisi.'] }))
+    await mountForm(Role.SUPER_ADMIN, lengkap())
+    await submit()
+    await vi.waitFor(() => expect(q('[data-testid="data-umum-general-error"]')?.textContent ?? '').toContain('Periksa kembali isian Anda'))
+    expect(q('[data-testid="data-umum-jumlah-galat"]')?.textContent).toContain('Ada 2 isian yang belum valid.')
+    expect(q('[data-testid="data-umum-general-error"]')?.getAttribute('role')).toBe('alert')
+
+    update.mockRejectedValueOnce(apiError(null))
+    await submit()
+    await vi.waitFor(() => expect(q('[data-testid="data-umum-general-error"]')?.textContent ?? '').toContain('Tidak dapat terhubung ke server'))
+    expect(q('[data-testid="data-umum-jumlah-galat"]')).toBeNull()
   })
 
   it('foto wajib dipilih bila pegawai belum punya foto (legacy)', async () => {

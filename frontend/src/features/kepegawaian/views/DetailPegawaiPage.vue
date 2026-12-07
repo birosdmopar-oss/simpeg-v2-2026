@@ -10,16 +10,23 @@
  *
  * Galat: 403 (izin/lingkup — termasuk NIP yang tidak ada bagi role ber-lingkup), 404, 501 (stub) ditampilkan sebagai
  * keadaan halaman, tidak pernah sebagai data contoh. Cetak DRH, Arsip Data Umum (MAKE-014) dan hapus pegawai (B-05) tersambung; Cetak Data Umum belum.
+ *
+ * CR-230 (P1-a Kelola Data V5, Figma 2431:23505 / 2431:24295 / 2431:24977 / 2508:222718): kartu kaca berjudul "Kelola Data"
+ * membungkus kartu identitas + tab (garis bawah, P-25) + kartu isi; memuat = `UiContentSkeleton varian="detail"`; galat =
+ * `UiStateMessage` (tombol "Coba lagi" + "Kembali ke Daftar Pegawai" tetap main, tautan "Hubungi Halo Simpeg" hanya bagi
+ * role Halo, P-24); hasil simpan/ajukan/proses/hapus/koreksi = toast (teks tetap main; judul "Pengajuan terkirim", P-26).
  */
+import { LifeBuoy } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { isApiError } from '@/lib/axios'
 import { Role } from '@/features/auth/types'
+import { HALO_ROLES } from '@/features/halo-simpeg/constants'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiButton, UiCard, UiNotice } from '@/shared/ui'
+import { UiButton, UiCard, UiContentSkeleton, UiNotice, UiStateMessage, tipeStateKegagalan, useToast, type StateMessageType } from '@/shared/ui'
 
 import DataUmumForm from '../components/DataUmumForm.vue'
 import DataUmumView from '../components/DataUmumView.vue'
@@ -45,12 +52,12 @@ const DATA_UMUM = 'data-umum'
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const toast = useToast()
 
 const nip = computed(() => String(route.params.nip ?? ''))
 const detail = ref<PegawaiDetail | null>(null)
 const loading = ref(true)
 const failure = ref<ApiFailure | null>(null)
-const notice = ref<string | null>(null)
 const confirmDelete = ref(false)
 const editing = ref(false)
 const koreksiOpen = ref(false)
@@ -78,7 +85,7 @@ async function cetakDrh(): Promise<void> {
   try {
     simpanBerkas(await pegawaiService.drh(detail.value.nip))
   } catch (error) {
-    notice.value = `Gagal mencetak DRH: ${describeApiError(error).message}`
+    toast.error(`Gagal mencetak DRH: ${describeApiError(error).message}`)
   } finally {
     mencetak.value = false
   }
@@ -150,9 +157,8 @@ async function lihatPerubahan(): Promise<void> {
 
 function onSaved(result: BiodataResult): void {
   editing.value = false
-  notice.value = result.jalur === 'langsung'
-    ? 'Data umum pegawai berhasil disimpan.'
-    : 'Perubahan data umum berhasil diajukan dan menunggu verifikasi admin.'
+  if (result.jalur === 'langsung') toast.success('Data umum pegawai berhasil disimpan.')
+  else toast.success('Perubahan data umum berhasil diajukan dan menunggu verifikasi admin.', { title: 'Pengajuan terkirim' })
   void load()
 }
 
@@ -162,7 +168,7 @@ function bukaProses(mode: ApprovalAksi): void {
 }
 
 function onProcessed(hasil: PengajuanBiodataDetail): void {
-  notice.value = Number(hasil.pengajuan.flag_update) === 3 ? 'Pengajuan perubahan data umum disetujui.' : 'Pengajuan perubahan data umum ditolak.'
+  toast.success(Number(hasil.pengajuan.flag_update) === 3 ? 'Pengajuan perubahan data umum disetujui.' : 'Pengajuan perubahan data umum ditolak.')
   void load()
 }
 
@@ -172,17 +178,17 @@ async function hapusPegawai(): Promise<void> {
   busyDelete.value = true
   try {
     await pegawaiService.hapus(detail.value.nip)
-    notice.value = 'Pegawai dihapus permanen.'
+    toast.success('Pegawai dihapus permanen.')
     void router.push({ name: 'pegawai-list' })
   } catch (error) {
-    notice.value = `Gagal menghapus pegawai: ${(isApiError(error) ? Object.values(error.errors ?? {})[0]?.[0] : undefined) ?? describeApiError(error).message}`
+    toast.error(`Gagal menghapus pegawai: ${(isApiError(error) ? Object.values(error.errors ?? {})[0]?.[0] : undefined) ?? describeApiError(error).message}`)
   } finally {
     busyDelete.value = false
   }
 }
 
 function onKoreksi(result: KoreksiNipResult): void {
-  notice.value = `NIP berhasil dikoreksi dari ${result.nip_lama} menjadi ${result.nip_baru}.`
+  toast.success(`NIP berhasil dikoreksi dari ${result.nip_lama} menjadi ${result.nip_baru}.`)
   void router.replace({ name: 'pegawai-detail', params: { nip: result.nip_baru }, query: route.query })
 }
 
@@ -199,6 +205,21 @@ const failureTitle = computed(() => {
   }
 })
 
+/** CR-230: ikon/nada State Message per jenis galat (jaringan = luring, CR-229). */
+const failureType = computed<StateMessageType>(() => {
+  switch (failure.value?.kind) {
+    case 'not-found':
+      return 'no-result'
+    case 'forbidden':
+      return 'no-permission'
+    default:
+      return tipeStateKegagalan(failure.value?.kind ?? 'other')
+  }
+})
+const bisaCobaLagi = computed(() => failure.value?.kind === 'other' || failure.value?.kind === 'network')
+/** P-24: tautan Halo Simpeg di state galat hanya untuk role yang boleh membuka Halo Simpeg. */
+const bisaHalo = computed(() => bisaCobaLagi.value && role.value !== null && HALO_ROLES.includes(role.value))
+
 /** D-F15: "Daftar Pegawai" hanya ditautkan bagi role yang boleh membukanya (1, 3, 4, 5, 8). */
 const crumbs = computed(() => [
   { label: 'Home', to: { name: 'home' } },
@@ -209,76 +230,89 @@ const crumbs = computed(() => [
 
 <template>
   <RedesignShell :breadcrumbs="crumbs">
-    <div class="space-y-4">
-      <UiNotice v-if="notice" tone="info" dismissible @dismiss="notice = null">{{ notice }}</UiNotice>
-
-      <div v-if="loading" class="h-40 animate-pulse rounded-card bg-white/70" aria-busy="true" aria-label="Memuat data pegawai" />
-
-      <UiCard v-else-if="failure || !detail" :title="failureTitle" data-testid="pegawai-failure" :data-kind="failure?.kind">
-        <p class="text-body1 text-slate-600">{{ failure?.message }}</p>
-        <div class="mt-4 flex flex-wrap gap-2">
-          <UiButton v-if="failure?.kind === 'other' || failure?.kind === 'network'" variant="primary" data-testid="pegawai-retry" @click="load">Coba lagi</UiButton>
-          <UiButton variant="primary" appearance="soft" :to="{ name: 'pegawai-list' }">Kembali ke Daftar Pegawai</UiButton>
+    <UiCard glass title="Kelola Data" flush data-testid="kelola-data">
+      <div class="border-t border-white/60">
+        <div v-if="loading" class="space-y-4 p-5" aria-busy="true">
+          <UiContentSkeleton varian="baris" :jumlah="3" label="Memuat data pegawai" />
+          <div class="rounded-card bg-white px-5 py-4"><UiContentSkeleton varian="detail" label="Memuat data umum" /></div>
         </div>
-      </UiCard>
 
-      <template v-else>
-        <PegawaiHeaderCard
-          :detail="detail"
-          :can-print="canPrint"
-          :can-delete="canDelete"
-          :can-koreksi-nip="detail.aksi?.koreksi_nip ?? false"
-          :can-buka-arsip="canBukaArsip"
-          :deleting="busyDelete"
-          @koreksi-nip="koreksiOpen = true"
-          @arsip="arsipOpen = true"
-          :print-kinds="['drh']"
-          @print="(kind) => kind === 'drh' && cetakDrh()"
-          @delete="confirmDelete = true"
-        />
-
-        <RiwayatMenuTabs v-model="tab" :menus="menus" />
-
-        <UiCard v-if="tab === DATA_UMUM" title="Data Umum" subtitle="Biodata pegawai" flush>
-          <template v-if="(detail.aksi?.ubah_biodata || detail.aksi?.proses_biodata) && !editing" #actions>
-            <template v-if="detail.aksi?.proses_biodata && pengajuan">
-              <UiButton variant="success" appearance="soft" data-testid="btn-setujui-pengajuan" @click="bukaProses('setujui')">Setujui Pengajuan</UiButton>
-              <UiButton variant="error" appearance="soft" data-testid="btn-tolak-pengajuan" @click="bukaProses('tolak')">Tolak Pengajuan</UiButton>
+        <div v-else-if="failure || !detail" class="m-5 rounded-card bg-white" data-testid="pegawai-failure" :data-kind="failure?.kind">
+          <UiStateMessage :type="failureType" :title="failureTitle" :description="failure?.message" title-tag="h2">
+            <template #actions>
+              <UiButton v-if="bisaCobaLagi" variant="primary" data-testid="pegawai-retry" @click="load">Coba lagi</UiButton>
+              <UiButton variant="primary" appearance="soft" :to="{ name: 'pegawai-list' }">Kembali ke Daftar Pegawai</UiButton>
+              <UiButton v-if="bisaHalo" variant="primary" appearance="ghost" :to="{ name: 'halo-simpeg' }" data-testid="pegawai-halo">
+                <template #icon-left><LifeBuoy class="h-4 w-4" aria-hidden="true" /></template>
+                Hubungi Halo Simpeg
+              </UiButton>
             </template>
-            <UiButton v-if="detail.aksi?.ubah_biodata" class="whitespace-nowrap" data-testid="btn-ubah-data-umum" @click="editing = true">Ubah Data Umum</UiButton>
-          </template>
-          <div class="mt-3 border-t border-slate-200">
-            <UiNotice v-if="pengajuan?.flag_update === 1" tone="info" class="mx-5 mt-4" data-testid="pengajuan-status">
-              Pengajuan perubahan data umum sedang menunggu verifikasi admin.
-            </UiNotice>
-            <UiNotice v-else-if="pengajuan?.flag_update === 2" tone="danger" class="mx-5 mt-4" data-testid="pengajuan-status">
-              Pengajuan perubahan data umum ditolak{{ pengajuan.reason_note ? `: ${pengajuan.reason_note}` : '.' }}
-            </UiNotice>
-            <div v-if="pengajuan && !detail.aksi?.proses_biodata" class="mx-5 mt-2">
-              <button type="button" class="text-body2 font-medium text-brand-link hover:underline" data-testid="btn-lihat-perubahan" @click="lihatPerubahan">
-                {{ perubahanSaya ? 'Sembunyikan perubahan yang diajukan' : 'Lihat perubahan yang diajukan' }}
-              </button>
-              <UiNotice v-if="galatPerubahan" tone="danger" class="mt-2">{{ galatPerubahan }}</UiNotice>
-              <div v-if="perubahanSaya" class="mt-2 rounded-lg border border-slate-200 p-3" data-testid="perubahan-saya">
-                <PerubahanBiodataTabel :perubahan="perubahanSaya" />
-              </div>
-            </div>
-            <div v-if="editing" class="px-5 py-5">
-              <DataUmumForm :detail="detail" @saved="onSaved" @cancel="editing = false" />
-            </div>
-            <DataUmumView v-else :pegawai="detail" />
-          </div>
-        </UiCard>
+          </UiStateMessage>
+        </div>
 
-        <RiwayatTabHost
-          v-else-if="activeTab"
-          :key="`${detail.nip}-${activeTab.descriptor.jenis}`"
-          :nip="detail.nip"
-          :descriptor="activeTab.descriptor"
-          :config="activeTab.config"
-        />
-      </template>
-    </div>
+        <template v-else>
+          <PegawaiHeaderCard
+            :detail="detail"
+            :can-print="canPrint"
+            :can-delete="canDelete"
+            :can-koreksi-nip="detail.aksi?.koreksi_nip ?? false"
+            :can-buka-arsip="canBukaArsip"
+            :deleting="busyDelete"
+            dalam-bingkai
+            @koreksi-nip="koreksiOpen = true"
+            @arsip="arsipOpen = true"
+            :print-kinds="['drh']"
+            @print="(kind) => kind === 'drh' && cetakDrh()"
+            @delete="confirmDelete = true"
+          />
+
+          <div class="px-5">
+            <RiwayatMenuTabs v-model="tab" :menus="menus" />
+          </div>
+
+          <div class="p-5">
+            <UiCard v-if="tab === DATA_UMUM" title="Data Umum" subtitle="Biodata pegawai" flush>
+              <template v-if="(detail.aksi?.ubah_biodata || detail.aksi?.proses_biodata) && !editing" #actions>
+                <template v-if="detail.aksi?.proses_biodata && pengajuan">
+                  <UiButton variant="success" appearance="soft" data-testid="btn-setujui-pengajuan" @click="bukaProses('setujui')">Setujui Pengajuan</UiButton>
+                  <UiButton variant="error" appearance="soft" data-testid="btn-tolak-pengajuan" @click="bukaProses('tolak')">Tolak Pengajuan</UiButton>
+                </template>
+                <UiButton v-if="detail.aksi?.ubah_biodata" variant="secondary" appearance="soft" class="whitespace-nowrap" data-testid="btn-ubah-data-umum" @click="editing = true">Ubah Data Umum</UiButton>
+              </template>
+              <div class="mt-3 border-t border-slate-200">
+                <UiNotice v-if="pengajuan?.flag_update === 1" tone="info" class="mx-5 mt-4" data-testid="pengajuan-status">
+                  Pengajuan perubahan data umum sedang menunggu verifikasi admin.
+                </UiNotice>
+                <UiNotice v-else-if="pengajuan?.flag_update === 2" tone="danger" class="mx-5 mt-4" data-testid="pengajuan-status">
+                  Pengajuan perubahan data umum ditolak{{ pengajuan.reason_note ? `: ${pengajuan.reason_note}` : '.' }}
+                </UiNotice>
+                <div v-if="pengajuan && !detail.aksi?.proses_biodata" class="mx-5 mt-2">
+                  <button type="button" class="text-body2 font-medium text-brand-link hover:underline" data-testid="btn-lihat-perubahan" @click="lihatPerubahan">
+                    {{ perubahanSaya ? 'Sembunyikan perubahan yang diajukan' : 'Lihat perubahan yang diajukan' }}
+                  </button>
+                  <UiNotice v-if="galatPerubahan" tone="danger" class="mt-2">{{ galatPerubahan }}</UiNotice>
+                  <div v-if="perubahanSaya" class="mt-2 rounded-lg border border-slate-200 p-3" data-testid="perubahan-saya">
+                    <PerubahanBiodataTabel :perubahan="perubahanSaya" />
+                  </div>
+                </div>
+                <div v-if="editing" class="px-5 py-5">
+                  <DataUmumForm :detail="detail" @saved="onSaved" @cancel="editing = false" />
+                </div>
+                <DataUmumView v-else :pegawai="detail" />
+              </div>
+            </UiCard>
+
+            <RiwayatTabHost
+              v-else-if="activeTab"
+              :key="`${detail.nip}-${activeTab.descriptor.jenis}`"
+              :nip="detail.nip"
+              :descriptor="activeTab.descriptor"
+              :config="activeTab.config"
+            />
+          </div>
+        </template>
+      </div>
+    </UiCard>
 
     <PengajuanBiodataDialog
       v-if="detail && pengajuan"
