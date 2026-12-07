@@ -10,22 +10,38 @@
  *   (`can_process`, baris Menunggu; ApprovalDialog, alasan wajib saat tolak).
  *
  * Berkas kolom diunduh lewat `…/{id}/berkas/{kolom}`. Hapus = status 10 (ConfirmDialog). Pesan galat baku (apiErrors).
+ *
+ * CR-233 (P3-a Kartu V5, Figma Flow 07): memuat = `UiTableSkeleton`, kosong = `UiStateMessage` di badan tabel, galat =
+ * `UiStateMessage` + "Coba lagi" (+ "Hubungi Halo Simpeg" bagi role Halo, P-24), paginasi klien (data sudah utuh di klien),
+ * hasil simpan/hapus/proses/unduh = toast (teks main), dialog form V5. Pengusul dikonfirmasi dulu sebelum mengajukan (P-15).
  */
-import { FileSearch, Plus } from 'lucide-vue-next'
+import { LifeBuoy, Plus } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { Role, type RoleCode } from '@/features/auth/types'
+import { HALO_ROLES } from '@/features/halo-simpeg/constants'
 import ApprovalDialog from '@/shared/components/ApprovalDialog.vue'
 import { approvalRowActions, type ApprovalAksi, type ApprovalPayload } from '@/shared/components/approvalActions'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import StatusBadge from '@/shared/components/StatusBadge.vue'
-import { UiButton, UiCard, UiNotice, UiSelect } from '@/shared/ui'
+import {
+  UiButton,
+  UiCard,
+  UiNotice,
+  UiPagination,
+  UiSelect,
+  UiStateMessage,
+  UiTableSkeleton,
+  tipeStateKegagalan,
+  useToast,
+  type StateMessageType,
+} from '@/shared/ui'
 import { formatApiDateTime } from '@/shared/utils/dateTime'
 
-import { describeApiError, splitValidationErrors, type ApiFailure } from '../services/apiErrors'
+import { describeApiError, splitValidationErrors, type ApiFailure, type ApiFailureKind } from '../services/apiErrors'
 import { STATUS_RIWAYAT, STATUS_RIWAYAT_LABELS, type RiwayatRow } from '../types'
 
 import BerkasKolomDialog from './BerkasKolomDialog.vue'
@@ -38,6 +54,7 @@ import { simpanBerkas } from '../services/berkasUnduhan'
 const props = defineProps<{ config: UsulanConfig }>()
 
 const auth = useAuthStore()
+const toast = useToast()
 
 /** Pengusul = role ber-izin `tambah` Definisi Karpeg/Karis (pemilik usulan, legacy userAuth 2, 7). */
 const PENGUSUL: readonly RoleCode[] = [Role.PEGAWAI, Role.PPPK]
@@ -47,13 +64,12 @@ const saya = ref<UsulanSaya | null>(null)
 const antrean = ref<UsulanAntrean | null>(null)
 const loading = ref(true)
 const failure = ref<ApiFailure | null>(null)
-const notice = ref<{ tone: 'success' | 'danger'; text: string } | null>(null)
 const statusFilter = ref('')
 
 const formOpen = ref(false)
 const editing = ref<RiwayatRow | null>(null)
 const saving = ref(false)
-const formErrors = ref<{ fields: Record<string, string>; umum: string[] } | null>(null)
+const formErrors = ref<{ fields: Record<string, string>; umum: string[]; kind?: ApiFailureKind } | null>(null)
 
 const berkasRow = ref<RiwayatRow | null>(null)
 const berkasOpen = ref(false)
@@ -69,6 +85,10 @@ const processError = ref('')
 
 const pk = computed(() => `id_riwayat_${props.config.jenis}`)
 const rows = computed<RiwayatRow[]>(() => (modeSaya.value ? saya.value?.items : antrean.value?.items) ?? [])
+/** Paginasi klien (CR-233): endpoint usulan mengirim seluruh baris sekaligus. */
+const PER_PAGE = 10
+const page = ref(1)
+const paged = computed(() => rows.value.slice((page.value - 1) * PER_PAGE, page.value * PER_PAGE))
 const rowId = (row: RiwayatRow): string => String(row[pk.value] ?? '')
 const rowStatus = (row: RiwayatRow): number => Number(row.status ?? STATUS_RIWAYAT.MENUNGGU)
 const rowNip = (row: RiwayatRow): string => String(row.nip ?? '')
@@ -102,7 +122,15 @@ async function load(): Promise<void> {
   }
 }
 onMounted(load)
-watch(statusFilter, () => void load())
+watch(statusFilter, () => {
+  page.value = 1
+  void load()
+})
+// Baris berkurang (hapus/filter) → halaman tidak melewati halaman terakhir.
+watch(rows, (r) => {
+  const akhir = Math.max(1, Math.ceil(r.length / PER_PAGE))
+  if (page.value > akhir) page.value = akhir
+})
 watch(() => props.config.jenis, () => void load())
 
 function rowActions(row: RiwayatRow): RowAction[] {
@@ -155,7 +183,7 @@ async function unduhTandaTerima(row: RiwayatRow): Promise<void> {
     const berkas = await usulanService.tandaTerima(props.config.jenis, id)
     simpanBerkas(berkas)
   } catch (error) {
-    notice.value = { tone: 'danger', text: describeApiError(error).message }
+    toast.error(describeApiError(error).message)
   } finally {
     unduhId.value = null
   }
@@ -167,7 +195,36 @@ function openCreate(): void {
   formOpen.value = true
 }
 
-async function onSubmit(values: Record<string, string>, berkas: BerkasMap): Promise<void> {
+/** P-15: pengusul (role 2/7) mengajukan usulan → konfirmasi dulu; isian ditahan sampai "Ya, ajukan". */
+const ajukanOpen = ref(false)
+let tertunda: [Record<string, string>, BerkasMap] | null = null
+
+function onSubmit(values: Record<string, string>, berkas: BerkasMap): void {
+  if (modeSaya.value) {
+    tertunda = [values, berkas]
+    ajukanOpen.value = true
+    return
+  }
+  void simpan(values, berkas)
+}
+
+/** Batal/Esc mengosongkan isian tertunda; ditunda ke akhir event karena radix menutup dialog sebelum `confirm` (CR-231). */
+function onAjukanOpen(v: boolean): void {
+  ajukanOpen.value = v
+  if (!v)
+    setTimeout(() => {
+      if (!ajukanOpen.value) tertunda = null
+    }, 0)
+}
+
+function onAjukan(): void {
+  ajukanOpen.value = false
+  const kirim = tertunda
+  tertunda = null
+  if (kirim) void simpan(...kirim)
+}
+
+async function simpan(values: Record<string, string>, berkas: BerkasMap): Promise<void> {
   const nip = saya.value?.pegawai.nip ?? ''
   saving.value = true
   formErrors.value = null
@@ -175,13 +232,13 @@ async function onSubmit(values: Record<string, string>, berkas: BerkasMap): Prom
     if (editing.value) await riwayatService.update(nip, props.config.jenis, rowId(editing.value), props.config.fields, values, berkas)
     else await riwayatService.create(nip, props.config.jenis, props.config.fields, values, berkas)
     formOpen.value = false
-    notice.value = { tone: 'success', text: `${judul.value}: usulan tersimpan dan menunggu proses.` }
+    toast.success(`${judul.value}: usulan tersimpan dan menunggu proses.`, { title: 'Pengajuan terkirim' })
     await load()
   } catch (error) {
     const kunci = [...props.config.fields.map((f) => f.name), ...props.config.berkas.map((b) => `berkas.${b.kolom}`)]
     const split = splitValidationErrors(error, kunci)
     const failed = describeApiError(error)
-    formErrors.value = failed.kind === 'validation' ? { fields: split.fields, umum: split.general } : { fields: {}, umum: [failed.message] }
+    formErrors.value = failed.kind === 'validation' ? { fields: split.fields, umum: split.general, kind: 'validation' } : { fields: {}, umum: [failed.message], kind: failed.kind }
   } finally {
     saving.value = false
   }
@@ -194,10 +251,10 @@ async function confirmDelete(): Promise<void> {
   try {
     // Mode pengusul: NIP pemilik dari identitas sesi (usulan/saya), bukan dari baris.
     await riwayatService.remove(saya.value?.pegawai.nip ?? rowNip(row), props.config.jenis, rowId(row))
-    notice.value = { tone: 'success', text: 'Usulan dihapus.' }
+    toast.success('Usulan dihapus.')
     await load()
   } catch (error) {
-    notice.value = { tone: 'danger', text: describeApiError(error).message }
+    toast.error(describeApiError(error).message)
   }
 }
 
@@ -209,7 +266,7 @@ async function onProcess(payload: ApprovalPayload): Promise<void> {
   try {
     await riwayatService.process(rowNip(row), props.config.jenis, rowId(row), payload)
     processOpen.value = false
-    notice.value = { tone: 'success', text: payload.aksi === 'setujui' ? 'Usulan disetujui.' : 'Usulan ditolak.' }
+    toast.success(payload.aksi === 'setujui' ? 'Usulan disetujui.' : 'Usulan ditolak.')
     await load()
   } catch (error) {
     const split = splitValidationErrors(error, ['reason_note', 'aksi', 'status'])
@@ -219,13 +276,28 @@ async function onProcess(payload: ApprovalPayload): Promise<void> {
   }
 }
 
+const failureType = computed<StateMessageType>(() => {
+  switch (failure.value?.kind) {
+    case 'forbidden':
+      return 'no-permission'
+    case 'not-found':
+      return 'no-result'
+    default:
+      return tipeStateKegagalan(failure.value?.kind ?? 'other')
+  }
+})
+const bisaCobaLagi = computed(() => failure.value?.kind === 'other' || failure.value?.kind === 'network')
+const bisaHalo = computed(() => bisaCobaLagi.value && auth.role !== null && HALO_ROLES.includes(auth.role))
+const colspan = computed(() => (modeSaya.value ? 4 : 7) + (props.config.fields.length ? 1 : 0))
+
+const TH = 'bg-slate-50 px-5 pb-3 pt-4 align-bottom text-[0.8125rem] font-semibold text-v5-text shadow-[inset_0_-1px_0_rgb(226_232_240)]'
+const TD = 'px-5 py-4 text-[0.875rem] text-v5-text'
+
 const jumlahBerkas = (row: RiwayatRow): number => props.config.berkas.filter((b) => String(row[b.kolom] ?? '') !== '').length
 </script>
 
 <template>
   <div class="space-y-4" :data-testid="`usulan-${config.jenis}`">
-    <UiNotice v-if="notice" :tone="notice.tone" dismissible data-testid="usulan-notice" @dismiss="notice = null">{{ notice.text }}</UiNotice>
-
     <UiCard :title="modeSaya ? `Usulan ${judul}` : `Antrean Usulan ${config.title}`" :subtitle="modeSaya ? 'Daftar usulan Anda.' : 'Usulan seluruh pegawai.'" flush>
       <template #actions>
         <UiButton v-if="modeSaya && saya?.can_create" :disabled="!saya.syarat_terpenuhi" data-testid="usulan-add" @click="openCreate">
@@ -238,62 +310,81 @@ const jumlahBerkas = (row: RiwayatRow): number => props.config.berkas.filter((b)
         Lengkapi data riwayat keluarga terlebih dahulu sebelum mengajukan {{ judul }}.
       </UiNotice>
 
-      <UiNotice v-if="failure" :tone="failure.kind === 'unavailable' ? 'info' : 'danger'" class="mx-5 mt-3" data-testid="usulan-failure">{{ failure.message }}</UiNotice>
+      <div v-if="failure" class="mt-3 border-t border-slate-200" data-testid="usulan-failure" :data-kind="failure.kind">
+        <UiStateMessage :type="failureType" :title="failure.message" compact>
+          <template v-if="bisaCobaLagi" #actions>
+            <UiButton variant="primary" data-testid="usulan-retry" @click="load">Coba lagi</UiButton>
+            <UiButton v-if="bisaHalo" variant="primary" appearance="ghost" :to="{ name: 'halo-simpeg' }" data-testid="usulan-halo">
+              <template #icon-left><LifeBuoy class="h-4 w-4" aria-hidden="true" /></template>
+              Hubungi Halo Simpeg
+            </UiButton>
+          </template>
+        </UiStateMessage>
+      </div>
 
       <template v-else>
-        <div v-if="!modeSaya" class="mt-3 flex flex-wrap items-center gap-3 border-t border-slate-200 px-5 py-4">
-          <div class="w-56"><UiSelect v-model="statusFilter" :options="STATUS_OPTIONS" placeholder="Semua status" clearable aria-label="Saring status" data-field="status" /></div>
+        <div class="mt-3 flex flex-wrap items-center gap-3 border-t border-slate-200 px-5 py-4" :class="modeSaya ? 'sr-only' : ''">
+          <!-- Jumlah hasil diumumkan pembaca layar (pola CR-231 R1). -->
+          <p class="sr-only" aria-live="polite" data-testid="usulan-jumlah">{{ rows.length }} data</p>
+          <div v-if="!modeSaya" class="w-56"><UiSelect v-model="statusFilter" :options="STATUS_OPTIONS" placeholder="Semua status" clearable aria-label="Saring status" data-field="status" /></div>
         </div>
 
-        <div class="scrollbar-slim overflow-x-auto">
+        <div class="scrollbar-slim overflow-x-auto" :class="modeSaya ? 'mt-3 border-t border-slate-200' : ''">
           <table class="w-full min-w-[44rem] border-collapse text-left text-body1" data-testid="usulan-table">
             <thead>
-              <tr class="border-y border-slate-200 text-body2 font-semibold text-slate-900">
+              <tr>
                 <template v-if="!modeSaya">
-                  <th scope="col" class="px-5 py-3">NIP</th>
-                  <th scope="col" class="px-5 py-3">Nama</th>
-                  <th scope="col" class="px-5 py-3">Satuan/Unit Kerja</th>
+                  <th scope="col" :class="TH">NIP</th>
+                  <th scope="col" :class="TH">Nama</th>
+                  <th scope="col" :class="TH">Satuan/Unit Kerja</th>
                 </template>
-                <th scope="col" class="px-5 py-3">Tgl. Permohonan</th>
-                <th v-if="config.fields.length" scope="col" class="px-5 py-3">Jenis Permohonan</th>
-                <th scope="col" class="px-5 py-3">Berkas</th>
-                <th scope="col" class="px-5 py-3">Status</th>
-                <th scope="col" class="sticky right-0 bg-white px-5 py-3 text-right">Aksi</th>
+                <th scope="col" :class="TH">Tgl. Permohonan</th>
+                <th v-if="config.fields.length" scope="col" :class="TH">Jenis Permohonan</th>
+                <th scope="col" :class="TH">Berkas</th>
+                <th scope="col" :class="TH">Status</th>
+                <th scope="col" :class="[TH, 'sticky right-0 text-right']">Aksi</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-200">
-              <tr v-if="loading"><td colspan="8" class="px-5 py-4"><div class="h-4 w-2/3 animate-pulse rounded bg-slate-200" /></td></tr>
+              <tr v-if="loading">
+                <td :colspan="colspan" class="p-0" data-testid="usulan-loading">
+                  <UiTableSkeleton :rows="5" :cols="Math.min(colspan, 6)" label="Memuat usulan" />
+                </td>
+              </tr>
               <tr v-else-if="rows.length === 0">
-                <td colspan="8" class="px-5 py-12 text-center" data-testid="usulan-empty">
-                  <FileSearch class="mx-auto mb-3 h-8 w-8 text-slate-300" aria-hidden="true" />
-                  <p class="text-body1 font-medium text-slate-700">Belum ada usulan</p>
+                <td :colspan="colspan" class="p-0" data-testid="usulan-empty">
+                  <UiStateMessage type="no-data" title="Belum ada usulan" compact />
                 </td>
               </tr>
-              <tr v-for="row in rows" v-else :key="rowId(row)" :data-testid="`usulan-row-${rowId(row)}`">
-                <template v-if="!modeSaya">
-                  <td class="px-5 py-3 text-slate-800">{{ row.nip }}</td>
-                  <td class="px-5 py-3 text-slate-800">{{ [row.glr_awal, row.nama, row.glr_akhir].filter(Boolean).join(' ') }}</td>
-                  <td class="px-5 py-3 text-slate-600">{{ row.satker || row.unit || '—' }}</td>
-                </template>
-                <td class="px-5 py-3 text-slate-800">{{ formatApiDateTime(String(row.created_at ?? '')) || '—' }}</td>
-                <td v-if="config.fields.length" class="px-5 py-3 text-slate-800">{{ row.jenis_permohonan ?? '—' }}</td>
-                <td class="px-5 py-3 text-slate-600">{{ jumlahBerkas(row) }} berkas</td>
-                <td class="px-5 py-3">
-                  <StatusBadge :status="rowStatus(row)" />
-                  <p v-if="rowStatus(row) === STATUS_RIWAYAT.DITOLAK && row.reason_note" class="mt-1 max-w-56 text-caption text-slate-500">{{ row.reason_note }}</p>
-                </td>
-                <td class="sticky right-0 bg-white px-5 py-3 text-right">
-                  <RowActionsMenu
-                    :actions="rowActions(row)"
-                    :label="`Aksi untuk ${rowLabel(row)}`"
-                    :testid="`usulan-actions-${rowId(row)}`"
-                    @select="(key) => onAction(key, row)"
-                  />
-                </td>
-              </tr>
+              <template v-else>
+                <tr v-for="row in paged" :key="rowId(row)" class="transition-colors hover:bg-slate-50/70" :data-testid="`usulan-row-${rowId(row)}`">
+                  <template v-if="!modeSaya">
+                    <td :class="TD">{{ row.nip }}</td>
+                    <td :class="TD">{{ [row.glr_awal, row.nama, row.glr_akhir].filter(Boolean).join(' ') }}</td>
+                    <td :class="[TD, 'text-v5-text-muted']">{{ row.satker || row.unit || '—' }}</td>
+                  </template>
+                  <td :class="TD">{{ formatApiDateTime(String(row.created_at ?? '')) || '—' }}</td>
+                  <td v-if="config.fields.length" :class="TD">{{ row.jenis_permohonan ?? '—' }}</td>
+                  <td :class="[TD, 'text-v5-text-muted']">{{ jumlahBerkas(row) }} berkas</td>
+                  <td class="px-5 py-4">
+                    <StatusBadge :status="rowStatus(row)" />
+                    <p v-if="rowStatus(row) === STATUS_RIWAYAT.DITOLAK && row.reason_note" class="mt-1 max-w-56 text-caption text-v5-text-muted">{{ row.reason_note }}</p>
+                  </td>
+                  <td class="sticky right-0 bg-white px-5 py-4 text-right">
+                    <RowActionsMenu
+                      :actions="rowActions(row)"
+                      :label="`Aksi untuk ${rowLabel(row)}`"
+                      :testid="`usulan-actions-${rowId(row)}`"
+                      @select="(key) => onAction(key, row)"
+                    />
+                  </td>
+                </tr>
+              </template>
             </tbody>
           </table>
         </div>
+
+        <div class="border-t border-slate-200 px-5 py-4"><UiPagination v-model:page="page" :per-page="PER_PAGE" :total="rows.length" /></div>
       </template>
     </UiCard>
 
@@ -327,6 +418,16 @@ const jumlahBerkas = (row: RiwayatRow): number => props.config.berkas.filter((b)
       danger
       @update:open="(v) => (deleteOpen = v)"
       @confirm="confirmDelete"
+    />
+
+    <ConfirmDialog
+      :open="ajukanOpen"
+      :title="editing ? 'Ajukan perubahan data?' : `Ajukan usulan ${judul}?`"
+      description="Usulan dikirim ke admin dan diproses setelah disetujui."
+      confirm-label="Ya, ajukan"
+      tone="confirmation"
+      @update:open="onAjukanOpen"
+      @confirm="onAjukan"
     />
   </div>
 </template>
