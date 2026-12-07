@@ -20,13 +20,18 @@
  * argumen KETIGA event `submit` (`jamak: Record<kolom, string[]>`) supaya handler dua-argumen yang sudah ada tidak
  * berubah tipe. Saat Edit, `loadFrom` mencocokkan teks kolom baris ke label opsi; potongan yang tidak cocok ditampilkan
  * sebagai catatan (tidak dibuang diam-diam).
+ *
+ * CR-230 (aditif, P1-a Kelola Data V5): `appearance="v5"` = isian teks `UiTextField appearance="v5"`, isian `select`
+ * ber-`kontrol: 'radio'` sebagai `UiRadioGroup`, berkas `UiFileField appearance="dropzone"`, dan galat server di atas tombol
+ * menjadi banner `UiNotice` berjudul (422: "Periksa kembali isian Anda" + jumlah isian yang belum valid; jaringan: "Tidak
+ * dapat terhubung ke server"). Tanpa prop ini tampilan lama tidak berubah (tab riwayat menyusul di CR-231).
  */
 import { toTypedSchema } from '@vee-validate/zod'
 import { useForm } from 'vee-validate'
-import { onMounted, reactive, ref, type Ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, type Ref, watch } from 'vue'
 
 import FormField from '@/shared/components/FormField.vue'
-import { UiButton, UiCheckbox, UiFileField, UiSelect, UiTextField, UiContentSkeleton } from '@/shared/ui'
+import { UiButton, UiCheckbox, UiFileField, UiNotice, UiRadioGroup, UiSelect, UiTextField, UiContentSkeleton } from '@/shared/ui'
 
 import type { RiwayatValidationErrors } from '../services/apiErrors'
 
@@ -58,6 +63,8 @@ const props = withDefaults(
     cancelLabel?: string
     /** Awalan data-testid agar beberapa form di satu halaman tidak bentrok. */
     testid?: string
+    /** CR-230: `v5` = tampilan isian/berkas/banner galat V5 (Figma Fase 3). */
+    appearance?: 'default' | 'v5'
   }>(),
   {
     lampiran: () => [],
@@ -73,6 +80,7 @@ const props = withDefaults(
     submitLabel: 'Simpan',
     cancelLabel: 'Batal',
     testid: 'riwayat',
+    appearance: 'default',
   },
 )
 
@@ -373,6 +381,16 @@ const fileError = (id: number): string => berkasError[id] ?? (berkasServerDijawa
 const kolomError = (def: BerkasKolomDef): string =>
   berkasError[def.kolom] || (berkasServerDijawab[`berkas.${def.kolom}`] ? '' : (props.serverErrors?.fields[`berkas.${def.kolom}`] ?? ''))
 const helpText = (f: FieldDef): string => fieldError(f.name) || f.hint || ''
+
+const v5 = computed(() => props.appearance === 'v5')
+/** CR-230: jumlah isian yang ditolak server (422) — untuk banner galat V5. */
+const jumlahGalatServer = computed(() => Object.keys(props.serverErrors?.fields ?? {}).length + Object.keys(props.serverErrors?.berkas ?? {}).length)
+const bannerV5 = computed(() => v5.value && Boolean(props.serverErrors) && (props.serverErrors!.general.length > 0 || jumlahGalatServer.value > 0))
+const judulBanner = computed(() => {
+  if (props.serverErrors?.kind === 'network') return 'Tidak dapat terhubung ke server'
+  if (!props.serverErrors?.kind || props.serverErrors.kind === 'validation') return 'Periksa kembali isian Anda'
+  return ''
+})
 </script>
 
 <template>
@@ -436,6 +454,19 @@ const helpText = (f: FieldDef): string => fieldError(f.name) || f.hint || ''
               Tidak ditemukan di pilihan, pilih ulang bila perlu: {{ catatanJamak[f.name]?.join(', ') }}
             </p>
           </fieldset>
+          <UiRadioGroup
+            v-else-if="f.type === 'select' && f.kontrol === 'radio' && v5"
+            v-model="models[f.name].value"
+            :label="f.label"
+            :name="`${testid}-${f.name}`"
+            :required="wajib(f)"
+            :disabled="busy"
+            :options="f.options ?? []"
+            :state="fieldError(f.name) ? 'error' : 'default'"
+            :help-text="helpText(f)"
+            :data-field="f.name"
+            @update:model-value="onEdited(f.name)"
+          />
           <UiSelect
             v-else-if="f.type === 'select'"
             v-model="models[f.name].value"
@@ -465,6 +496,7 @@ const helpText = (f: FieldDef): string => fieldError(f.name) || f.hint || ''
             :state="fieldError(f.name) ? 'error' : 'default'"
             :help-text="helpText(f)"
             :data-field="f.name"
+            :appearance="v5 ? 'v5' : undefined"
             @update:model-value="onEdited(f.name)"
           />
         </div>
@@ -494,6 +526,7 @@ const helpText = (f: FieldDef): string => fieldError(f.name) || f.hint || ''
             :allowed="def.ekstensi"
             :max-mb="def.batas_mb"
             :disabled="busy"
+            :appearance="v5 ? 'dropzone' : 'default'"
             @change="(file) => onFile(def, file)"
           />
           <p v-if="fileError(def.id_riwayat)" role="alert" class="mt-1 text-caption text-danger" :data-testid="`${testid}-berkas-error-${def.id_riwayat}`">
@@ -513,6 +546,7 @@ const helpText = (f: FieldDef): string => fieldError(f.name) || f.hint || ''
             :allowed="def.ekstensi ?? ['pdf']"
             :max-mb="def.batas_mb ?? 5"
             :disabled="busy"
+            :appearance="v5 ? 'dropzone' : 'default'"
             @change="(file) => onFileKolom(def, file)"
           />
           <p v-if="kolomTerisi[def.kolom]" class="mt-1 text-caption text-slate-500">Sudah ada; pilih berkas untuk mengganti.</p>
@@ -528,7 +562,13 @@ const helpText = (f: FieldDef): string => fieldError(f.name) || f.hint || ''
       </div>
     </fieldset>
 
-    <ul v-if="serverErrors?.general.length" role="alert" class="mt-5 space-y-1 rounded-lg bg-danger-soft px-3 py-2 text-body2 text-danger" :data-testid="`${testid}-general-error`">
+    <UiNotice v-if="bannerV5" tone="danger" :title="judulBanner" class="mt-5" :data-testid="`${testid}-general-error`">
+      <p v-if="judulBanner === 'Periksa kembali isian Anda' && jumlahGalatServer > 0" :data-testid="`${testid}-jumlah-galat`">
+        Ada {{ jumlahGalatServer }} isian yang belum valid.
+      </p>
+      <p v-for="message in serverErrors?.general ?? []" :key="message">{{ message }}</p>
+    </UiNotice>
+    <ul v-else-if="!v5 && serverErrors?.general.length" role="alert" class="mt-5 space-y-1 rounded-lg bg-danger-soft px-3 py-2 text-body2 text-danger" :data-testid="`${testid}-general-error`">
       <li v-for="message in serverErrors.general" :key="message">{{ message }}</li>
     </ul>
 
