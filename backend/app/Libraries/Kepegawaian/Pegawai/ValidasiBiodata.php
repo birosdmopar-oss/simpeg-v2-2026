@@ -158,11 +158,16 @@ final class ValidasiBiodata
      * @return array{param: array<string, mixed>, email: string} kolom `pegawai` hasil normalisasi (hanya isian role
      *                                                               itu + nama master turunannya) dan email akhir
      *
+     * @param list<string>         $kolomTerkunci CR-228 (review integrasi C-2): kolom kelompok yang sedang diajukan — galatnya
+     *                                            diabaikan bila nilainya sama dengan nilai aktif (tidak dikirim / dikirim
+     *                                            sama). Data legacy yang kosong di isian wajib tidak boleh memblok pengajuan
+     *                                            field lain selama kelompok itu ditinjau; kolom bergalat tidak masuk `param`.
+     *
      * @throws ValidationException 422 per kolom
      */
-    public function periksa(int $role, array $data, array $pegawai, ?string $email): array
+    public function periksa(int $role, array $data, array $pegawai, ?string $email, array $kolomTerkunci = []): array
     {
-        return $this->normalisasi($role, $data, $pegawai, $email, true);
+        return $this->normalisasi($role, $data, $pegawai, $email, true, $kolomTerkunci);
     }
 
     /**
@@ -188,7 +193,7 @@ final class ValidasiBiodata
      *
      * @throws ValidationException 422 per kolom (hanya bila $lempar)
      */
-    private function normalisasi(int $role, array $data, array $pegawai, ?string $email, bool $lempar): array
+    private function normalisasi(int $role, array $data, array $pegawai, ?string $email, bool $lempar, array $kolomTerkunci = []): array
     {
         $this->errors = [];
         $isian        = self::isianUntuk($role);
@@ -247,6 +252,15 @@ final class ValidasiBiodata
             $this->isianSuperAdmin($nilai, $pegawai, $param);
         } else {
             $this->gelarMuatPengajuan($pegawai);
+        }
+
+        foreach (array_keys($this->errors) as $kolom) {
+            $aktif = $kolom === 'email' ? $email : ($pegawai[$kolom] ?? null);
+
+            if (in_array($kolom, $kolomTerkunci, true)
+                && (! array_key_exists($kolom, $data) || trim((string) $data[$kolom]) === trim((string) $aktif))) {
+                unset($this->errors[$kolom], $param[$kolom]);
+            }
         }
 
         if ($lempar && $this->errors !== []) {

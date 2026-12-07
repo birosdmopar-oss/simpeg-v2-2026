@@ -39,10 +39,12 @@ interface RiwayatRegistryInterface
 
     /**
      * Descriptor tab Detail Pegawai untuk pemanggil atas pegawai $nip (bentuk beku, README kontrak):
-     * `{jenis, label, can_view, can_create, can_edit, can_delete, can_process}`, dihitung dari izin Definisi × role
-     * pemanggil × PegawaiScope. Hanya jenis ber-alur bukan usulan dan yang can_view-nya true.
+     * `{jenis, label, alur, can_view, can_create, can_edit, can_delete, can_process}`, dihitung dari izin Definisi × role
+     * pemanggil × PegawaiScope. Hanya jenis ber-alur bukan usulan dan yang can_view-nya true. `alur` (aditif CR-228) =
+     * nilai AlurRiwayat (`self-service` | `admin`; tab non-engine = null): baris Menunggu hanya terkunci pada alur
+     * `self-service` (KunciPengajuan).
      *
-     * @return list<array{jenis: string, label: string, can_view: bool, can_create: bool, can_edit: bool, can_delete: bool, can_process: bool}>
+     * @return list<array{jenis: string, label: string, alur: string|null, can_view: bool, can_create: bool, can_edit: bool, can_delete: bool, can_process: bool}>
      */
     public function descriptorUntuk(AuthContext $auth, string $nip): array;
 }
