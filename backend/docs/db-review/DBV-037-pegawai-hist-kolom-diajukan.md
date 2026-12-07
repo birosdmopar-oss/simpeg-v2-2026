@@ -8,7 +8,8 @@ Alur `[CR]+[DBV]`:
 2. DB Validator (WS-2) me-review dan memberi approve. Keputusan Q1–Q4 di §4 diputus di PR ini.
 3. Reviewer CR me-merge dengan izin Horii.
 
-**Status:** menunggu review WS-2. **JANGAN** jalankan migration di Dev/Production sebelum disetujui DB Validator.
+**Status:** ✅ APPROVE WS-2 (DB Validator) @`c0938508`, 07-12-2026 — Q1–Q4 disetujui sesuai usulan (§4a), tiga catatan
+non-blok C-1..C-3 (§5). Merge oleh reviewer CR dengan izin Horii, bersamaan dengan FE CR-228.
 
 **Penulis:** coder Handling Case, 07-12-2026. Dasar: putusan Horii 07-12-2026 CR-228 K1–K5 + keputusan reviewer D-1..D-5
 (rancangan disetujui reviewer).
@@ -89,6 +90,15 @@ baris yang sudah ditarik → 404 (status 10 = dihapus, sama dengan baris dihapus
 | Q3 | Data lama (`NULL`): backfill dari diff hist vs `pegawai` atau biarkan NULL. | **Biarkan NULL** (D-4, putusan reviewer) [V2]. Diff hist vs `pegawai` saat ini tidak bisa membedakan field yang diajukan dari field yang berubah sesudahnya; NULL aman karena mengunci semua dan approve tetap menyalin seperti dulu. Impor legacy otomatis NULL. |
 | Q4 | Banyak baris `flag_update = 1` per NIP kini sah. Perlu penjaga skema (mis. indeks unik) atas kombinasi NIP + kelompok? | **Tidak** [I]. Penjaga ada di aplikasi dalam transaksi `FOR UPDATE` per NIP (baris `pegawai` dikunci lebih dulu); kelompok dalam teks tidak bisa dijaga indeks. Rekonsiliasi impor `rekonsiliasiPegawaiHist` tetap benar (memakai EXISTS). |
 
+### 4a. Putusan WS-2 (APPROVE 07-12-2026 @`c0938508`)
+
+| Q | Putusan | Ringkas alasan WS-2 |
+|---|---|---|
+| Q1 | **Setuju kolom teks** | Daftar selalu dibaca utuh bersama barisnya, tidak pernah dipakai di WHERE/JOIN; isi tertutup (≤ 21 kelompok). |
+| Q2 | **Setuju `VARCHAR(500)`** | Isi terpanjang 208 karakter ASCII; `SET` mengunci daftar di DDL, `TEXT` tidak perlu. |
+| Q3 | **Setuju NULL tanpa backfill (D-4)** | Fail-safe: NULL/isi tak dikenal = semua kelompok terkunci dan approve menyalin seperti sebelum CR-228; backfill dari selisih hist vs `pegawai` justru salah. |
+| Q4 | **Setuju tanpa penjaga skema** | Indeks unik (nip, flag_update) melarang perilaku K1 yang sah; penjagaan aplikasi benar karena semua jalur mengunci `pegawai` FOR UPDATE lebih dulu, lalu `pegawai_hist` (urutan sama, tanpa deadlock silang). |
+
 ## 5. Dampak lain [K]/[I]
 
 - **Impor legacy:** definisi `pegawai_hist` tidak berubah; kolom baru = NULL. Aturan K-M9b (satu baris terbaru per NIP)
@@ -97,9 +107,17 @@ baris yang sudah ditarik → 404 (status 10 = dihapus, sama dengan baris dihapus
   Tidak ada kueri lain yang menganggap satu baris aktif per NIP selain `pengajuanTerakhir` (tetap baris terbaru). [I]
 - **Ukuran baris:** +maks. 2.000 byte (utf8mb4) pada tabel yang jumlah barisnya kecil (pengajuan biodata). ALTER
   berjalan di MySQL 8.0 dan MariaDB 10.4 (CI). [I]
-- **Rollback:** `down()` hanya DROP COLUMN; kode sebelum CR-228 tidak membaca kolom ini. Bila beberapa baris
-  `flag_update = 1` per NIP sudah terbentuk, kode lama memperlakukan baris terbaru sebagai pengajuan aktif (perilaku
-  lama). [I]
+- **Rollback:** `down()` hanya DROP COLUMN; kode sebelum CR-228 tidak membaca kolom ini.
+  **C-1 (WS-2): sebelum `down()`**, selesaikan (setujui/tolak) pengajuan aktif sampai tersisa **≤ 1 baris `flag_update = 1`
+  per NIP**. Kode lama menampilkan semua baris itu di antrean dan menyetujui baris lama dengan menyalin SEMUA kolom
+  biodata, sehingga hasil pengajuan lain tertimpa (bug yang ditutup CR-228). Cek wajib 0 baris:
+  `SELECT nip FROM pegawai_hist WHERE flag_update = 1 GROUP BY nip HAVING COUNT(*) > 1`.
+- **C-2 (WS-2, catatan):** isi kosong/tidak dikenal diperlakukan seperti NULL (kunci & salin semua). Setiap penggantian
+  nama kelompok di `KelompokBiodata` WAJIB lewat DBV baru disertai pemetaan nama lama atau migrasi data
+  `kolom_diajukan`, agar pengajuan lama tidak berubah menjadi "kunci semua".
+- **C-3 (WS-2, catatan):** kueri kunci `WHERE nip = ? AND flag_update = ? FOR UPDATE` memakai indeks `nip` saja (InnoDB
+  mengunci semua baris hist NIP itu); jumlahnya kecil per NIP sehingga indeks gabungan (nip, flag_update) tidak perlu
+  sekarang. Bila riwayat pengajuan per NIP tumbuh besar, ajukan indeks itu lewat DBV terpisah.
 
 ## 6. Test
 

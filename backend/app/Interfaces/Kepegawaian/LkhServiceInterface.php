@@ -79,7 +79,9 @@ interface LkhServiceInterface
      * Descriptor tab non-engine `lkh` untuk Detail Pegawai (MAKE-014; bentuk sama dengan descriptor engine), atau null
      * bila pemanggil tidak boleh melihat LKH pegawai itu (hak = `daftar(['nip' => $nip])`).
      *
-     * @return array{jenis: string, label: string, can_view: bool, can_create: bool, can_edit: bool, can_delete: bool, can_process: bool}|null
+     * `alur` = null (bukan riwayat engine; tidak terkena kunci pengajuan CR-228).
+     *
+     * @return array{jenis: string, label: string, alur: string|null, can_view: bool, can_create: bool, can_edit: bool, can_delete: bool, can_process: bool}|null
      */
     public function descriptorTab(AuthContext $auth, string $nip): ?array;
 

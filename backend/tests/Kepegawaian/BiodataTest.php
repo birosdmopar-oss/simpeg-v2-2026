@@ -517,6 +517,34 @@ final class BiodataTest extends DatabaseTestCase
         $this->assertSame(['888', '0812 55'], [$this->pegawai($nip)['no_taspen'], $this->pegawai($nip)['no_hp']]);
     }
 
+    public function testPegawaiTanpaFotoYangFotonyaDiajukanTetapBisaMengajukanFieldLain(): void
+    {
+        // Review integrasi C-1: kewajiban foto (pegawai.foto kosong) tidak berlaku selama kelompok foto sedang ditinjau.
+        [$nip, $auth] = $this->aktorSelaras(['foto' => null]);
+        $this->assertErrors(['foto'], fn () => $this->service()->ubah($auth, $nip, $this->isian(['no_hp' => '0812-1111'])));
+
+        $this->service()->ubah($auth, $nip, $this->isian(), $this->berkasPng('foto1.png'));
+        $this->service()->ubah($auth, $nip, $this->isian(['no_hp' => '0812-1111']));
+
+        $this->assertSame(['foto', 'no_hp'], array_column($this->db->table('pegawai_hist')->where('nip', $nip)->orderBy('id_pegawai_hist', 'ASC')->get()->getResultArray(), 'kolom_diajukan'));
+    }
+
+    public function testIsianWajibKosongPadaKelompokTerkunciTidakMemblokFieldLain(): void
+    {
+        // Review integrasi C-2: data legacy bpjs_kes kosong (wajib) → pegawai mengajukan BPJS; selama ditinjau, pengajuan
+        // field lain yang membawa nilai aktif (kosong/tidak dikirim) tidak gagal "wajib diisi". Isian wajib lain tetap dijaga.
+        [$nip, $auth] = $this->aktorSelaras(['bpjs_kes' => null]);
+        $this->service()->ubah($auth, $nip, $this->isian());
+        $this->assertSame('bpjs_kes', $this->db->table('pegawai_hist')->where('nip', $nip)->get()->getRow()->kolom_diajukan);
+
+        $this->service()->ubah($auth, $nip, array_diff_key($this->isian(['no_hp' => '0812-1111']), ['bpjs_kes' => 1]));
+        $this->service()->ubah($auth, $nip, $this->isian(['npwp' => '99', 'bpjs_kes' => '']));
+        $this->assertSame(['bpjs_kes', 'no_hp', 'npwp'], array_column($this->db->table('pegawai_hist')->where('nip', $nip)->orderBy('id_pegawai_hist', 'ASC')->get()->getResultArray(), 'kolom_diajukan'));
+        $this->assertNull($this->pegawai($nip)['bpjs_kes'], 'pegawai tidak berubah sampai disetujui');
+
+        $this->assertErrors(['nik'], fn () => $this->service()->ubah($auth, $nip, $this->isian(['nik' => '', 'bpjs_kes' => ''])));
+    }
+
     public function testFotoPengajuanHanyaBilaKelompokFotoDiajukan(): void
     {
         // Review R-4: pengajuan tanpa foto membawa salinan foto profil — bukan "foto pengajuan".
@@ -543,14 +571,16 @@ final class BiodataTest extends DatabaseTestCase
      * Pegawai role 2 yang biodatanya sama persis dengan {@see self::isian()} (termasuk email akun): pengajuan hanya
      * berisi kelompok yang diubah test.
      *
+     * @param array<string, mixed> $override kolom `pegawai` yang berbeda (mis. data legacy kosong)
+     *
      * @return array{0: string, 1: AuthContext, 2: array<string, mixed>}
      */
-    private function aktorSelaras(): array
+    private function aktorSelaras(array $override = []): array
     {
-        $nip = $this->pegawaiLengkap([], [
+        $nip = $this->pegawaiLengkap([], array_merge([
             'npwp'            => '11', 'nik' => '22', 'bpjs_kes' => '33', 'no_taspen' => '44', 'no_hp' => '55',
             'no_telp_kerabat' => '66', 'jenis_kelamin' => 1,
-        ]);
+        ], $override));
         $id = $this->buatAkunUntuk($nip, Role::PEGAWAI, ['email' => 'pegawai@contoh.test']);
 
         return [$nip, $this->authUntukAkun($id), (array) $this->db->table('pengguna')->where('id_pengguna', $id)->get()->getRowArray()];

@@ -215,14 +215,22 @@ final class BiodataService implements BiodataServiceInterface
             throw new ForbiddenException('Data pegawai yang sudah dihapus tidak bisa diubah.');
         }
 
-        $akun     = $db->table('pengguna')->select('id_pengguna, email')->where('nip', $nip)->get()->getRowArray();
-        $validasi = new ValidasiBiodata($db);
-        $hasil    = $validasi->periksa($role, $data, $pegawai, is_array($akun) ? $akun['email'] : null);
-        $param    = $hasil['param'];
-        $email    = $hasil['email'];
-        $adaFoto  = $foto instanceof UploadedFile && $foto->getError() !== UPLOAD_ERR_NO_FILE;
+        $akun = $db->table('pengguna')->select('id_pengguna, email')->where('nip', $nip)->get()->getRowArray();
+        // CR-228: semua pengajuan aktif NIP ini (terkunci; `pegawai` sudah FOR UPDATE di atas) → kelompok yang dikunci.
+        // Dibaca SEBELUM validasi: kewajiban isian/foto pada kelompok yang sedang ditinjau tidak boleh memblok pengajuan
+        // field lain (review integrasi C-1/C-2).
+        $tabelHist  = $db->escapeIdentifiers($db->prefixTable('pegawai_hist'));
+        $aktif      = $db->query("SELECT id_pegawai_hist, kolom_diajukan FROM {$tabelHist} WHERE nip = ? AND flag_update = ? FOR UPDATE", [$nip, PegawaiHistModel::FLAG_DIAJUKAN])->getResultArray();
+        $terkunci   = KelompokBiodata::terkunci($aktif);
+        $kolomKunci = [...KelompokBiodata::kolom(array_keys($terkunci)), ...(isset($terkunci['email']) ? ['email'] : [])];
+        $validasi   = new ValidasiBiodata($db);
+        $hasil      = $validasi->periksa($role, $data, $pegawai, is_array($akun) ? $akun['email'] : null, $kolomKunci);
+        $param      = $hasil['param'];
+        $email      = $hasil['email'];
+        $adaFoto    = $foto instanceof UploadedFile && $foto->getError() !== UPLOAD_ERR_NO_FILE;
 
-        if (! $adaFoto && (string) ($pegawai['foto'] ?? '') === '') {
+        // Foto wajib bila pegawai belum punya foto — kecuali foto sedang diajukan (C-1: tanpa ini pengajuan berikutnya buntu).
+        if (! $adaFoto && (string) ($pegawai['foto'] ?? '') === '' && ! isset($terkunci['foto'])) {
             throw ValidationException::forField('foto', 'Foto pegawai wajib diunggah.');
         }
 
@@ -238,10 +246,6 @@ final class BiodataService implements BiodataServiceInterface
         $sekarang     = gmdate('Y-m-d H:i:s');
         $pegawaiModel = new PegawaiModel($db);
         $histModel    = new PegawaiHistModel($db);
-        $tabelHist    = $db->escapeIdentifiers($db->prefixTable('pegawai_hist'));
-        // CR-228: semua pengajuan aktif NIP ini (terkunci; `pegawai` sudah FOR UPDATE di atas) → kelompok yang dikunci.
-        $aktif    = $db->query("SELECT id_pegawai_hist, kolom_diajukan FROM {$tabelHist} WHERE nip = ? AND flag_update = ? FOR UPDATE", [$nip, PegawaiHistModel::FLAG_DIAJUKAN])->getResultArray();
-        $terkunci = KelompokBiodata::terkunci($aktif);
         // Pembanding = data sekarang yang dinormalisasi dengan jalur yang sama (review S-1): nilai tersimpan tidak kanonis
         // (NPWP berformat, sisa `*_lain`, spasi) tidak dianggap berubah. Email = email akun; pegawai tanpa akun tidak punya
         // email yang bisa diajukan/disinkron (ApprovalBiodata::sinkronEmail).

@@ -173,10 +173,11 @@ final class RiwayatRegistryTest extends CIUnitTestCase
     {
         $registry = $this->registryContoh(FakePegawaiScope::izinkanSemua());
 
-        // Bentuk beku: urutan key dan tipe; karpeg (alur usulan) tidak menjadi tab.
+        // Bentuk beku: urutan key dan tipe; karpeg (alur usulan) tidak menjadi tab. `alur` aditif CR-228.
         $this->assertSame([[
             'jenis'       => 'pendidikan',
             'label'       => 'Riwayat Pendidikan',
+            'alur'        => 'self-service',
             'can_view'    => true,
             'can_create'  => true,
             'can_edit'    => true,
@@ -186,7 +187,7 @@ final class RiwayatRegistryTest extends CIUnitTestCase
 
         foreach ([Role::PEGAWAI, Role::PTT, Role::PPPK] as $role) {
             $this->assertSame(
-                [['jenis' => 'pendidikan', 'label' => 'Riwayat Pendidikan', 'can_view' => true, 'can_create' => true, 'can_edit' => true, 'can_delete' => false, 'can_process' => false]],
+                [['jenis' => 'pendidikan', 'label' => 'Riwayat Pendidikan', 'alur' => 'self-service', 'can_view' => true, 'can_create' => true, 'can_edit' => true, 'can_delete' => false, 'can_process' => false]],
                 $registry->descriptorUntuk($this->auth($role), self::NIP),
                 "role {$role}",
             );
@@ -205,7 +206,7 @@ final class RiwayatRegistryTest extends CIUnitTestCase
 
         $hanyaLihat = FakePegawaiScope::izinkanHanya([self::NIP], []);
         $this->assertSame(
-            [['jenis' => 'pendidikan', 'label' => 'Riwayat Pendidikan', 'can_view' => true, 'can_create' => false, 'can_edit' => false, 'can_delete' => false, 'can_process' => false]],
+            [['jenis' => 'pendidikan', 'label' => 'Riwayat Pendidikan', 'alur' => 'self-service', 'can_view' => true, 'can_create' => false, 'can_edit' => false, 'can_delete' => false, 'can_process' => false]],
             $this->registryContoh($hanyaLihat)->descriptorUntuk($this->auth(Role::ADMIN_SATKER), self::NIP),
         );
         // Lingkup ditanya sekali per jalur per permintaan; can_process memakai jalur proses (bolehProses, CR-045).

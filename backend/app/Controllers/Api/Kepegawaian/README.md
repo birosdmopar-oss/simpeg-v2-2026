@@ -361,7 +361,7 @@ lewat `DocumentAttachmentModel` (`document_attachment` `update`/`delete`). Izin 
 descriptor ini.
 
 ```json
-{ "jenis": "pendidikan", "label": "Riwayat Pendidikan",
+{ "jenis": "pendidikan", "label": "Riwayat Pendidikan", "alur": "self-service",
   "can_view": true, "can_create": true, "can_edit": true, "can_delete": false, "can_process": false }
 ```
 
@@ -376,6 +376,9 @@ Descriptor engine:
 - `can_create` / `can_edit` / `can_delete` = izin `tambah` / `ubah` / `hapus` **dan** `PegawaiScope::bolehUbah`;
   `can_process` = izin `proses` **dan** `PegawaiScope::bolehProses` (jalur proses CR-045, sama dengan
   `RiwayatEngine::proses()`; aditif MAKE-006).
+- `alur` (aditif CR-228) = nilai `AlurRiwayat` Definisi: `self-service` atau `admin`. Baris Menunggu/Diproses hanya
+  terkunci (`KunciPengajuan`) pada alur `self-service`; alur `admin` tidak pernah terkunci. Descriptor non-engine
+  (`lkh`) = `null`.
 - Jenis yang `can_view`-nya false **tidak** dimasukkan; jenis ber-alur `usulan` (`karpeg`, `kariskarsu`) tidak pernah
   menjadi tab.
 - `can_edit`/`can_delete` adalah hak umum atas jenis itu; penguncian per baris (baris Disetujui untuk UL_PEGAWAI)
