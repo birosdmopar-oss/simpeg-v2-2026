@@ -4,12 +4,15 @@
  * + satu isian berkas per kolom berkas (`berkas[<kolom>]`). Berkas wajib harus dipilih saat AJUKAN, dan saat UBAH bila
  * kolomnya masih kosong (berkas yang dipilih saat ubah MENGGANTI berkas lama). Galat server 422 (`errors.<kolom DDL>`,
  * `errors["berkas.<kolom>"]`, `errors.keluarga`) ditampilkan di isiannya / sebagai pesan umum.
+ *
+ * CR-233 (P3-a Kartu V5): kerangka `UiFormDialog` (40rem), berkas = dropzone, ringkasan galat berjudul ("Periksa kembali
+ * isian Anda" + jumlah isian / "Tidak dapat terhubung ke server", teks CR-230). Isian & berkas tetap main (P-9).
  */
-import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
 import { computed, reactive, ref, watch } from 'vue'
 
-import { UiButton, UiFileField, UiSelect } from '@/shared/ui'
+import { UiButton, UiFileField, UiFormDialog, UiNotice, UiSelect } from '@/shared/ui'
+
+import type { ApiFailureKind } from '../services/apiErrors'
 
 import type { RiwayatRow } from '../types'
 
@@ -25,7 +28,7 @@ const props = withDefaults(
     row: RiwayatRow | null
     busy?: boolean
     /** Galat 422 server: kunci kolom DDL / `berkas.<kolom>`; `umum` = pesan lain. */
-    serverErrors?: { fields: Record<string, string>; umum: string[] } | null
+    serverErrors?: { fields: Record<string, string>; umum: string[]; kind?: ApiFailureKind } | null
   }>(),
   { busy: false, serverErrors: null },
 )
@@ -89,74 +92,70 @@ function submit(): void {
   emit('submit', { ...values }, kirim)
 }
 
+const jumlahGalatServer = computed(() => Object.keys(props.serverErrors?.fields ?? {}).length)
+const adaBanner = computed(() => Boolean(props.serverErrors) && (props.serverErrors!.umum.length > 0 || jumlahGalatServer.value > 0))
+const judulBanner = computed(() => {
+  if (props.serverErrors?.kind === 'network') return 'Tidak dapat terhubung ke server'
+  if (!props.serverErrors?.kind || props.serverErrors.kind === 'validation') return 'Periksa kembali isian Anda'
+  return ''
+})
+
 const error = (key: string): string => errors.value[key] ?? (serverDijawab[key] ? '' : (props.serverErrors?.fields[key] ?? ''))
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="emit('update:open', $event)">
-    <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
-        class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
-        data-testid="usulan-dialog"
-      >
-        <div class="mb-5 flex items-start justify-between gap-3">
-          <div>
-            <DialogTitle class="text-h5 text-slate-900">{{ row ? 'Ubah' : 'Ajukan' }} {{ config.singular }}</DialogTitle>
-            <DialogDescription class="text-body2 text-slate-500">
-              Berkas {{ config.ekstensi.map((e) => e.toUpperCase()).join(', ') }}, maksimal {{ config.batas_mb }} MB. Kolom bertanda (*) wajib.
-            </DialogDescription>
-          </div>
-          <DialogClose class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Tutup">
-            <X class="h-5 w-5" aria-hidden="true" />
-          </DialogClose>
+  <UiFormDialog
+    :open="open"
+    :title="`${row ? 'Ubah' : 'Ajukan'} ${config.singular}`"
+    :description="`Berkas ${config.ekstensi.map((e) => e.toUpperCase()).join(', ')}, maksimal ${config.batas_mb} MB. Kolom bertanda (*) wajib.`"
+    testid="usulan-dialog"
+    @update:open="emit('update:open', $event)"
+  >
+    <form id="usulan-form" novalidate data-testid="usulan-form" @submit.prevent="submit">
+      <UiNotice v-if="row?.reason_note" tone="danger" class="mb-4" data-testid="usulan-alasan">Alasan penolakan: {{ row.reason_note }}</UiNotice>
+
+      <div v-for="f in config.fields" :key="f.name" class="mb-5">
+        <UiSelect
+          v-model="values[f.name]"
+          :label="f.label"
+          :required="fieldWajib(f, values)"
+          :disabled="busy"
+          :options="f.options ?? []"
+          :placeholder="`Pilih ${f.label.toLowerCase()}...`"
+          :state="error(f.name) ? 'error' : 'default'"
+          :help-text="error(f.name)"
+          :data-field="f.name"
+        />
+      </div>
+
+      <div class="grid gap-x-6 gap-y-5 md:grid-cols-2">
+        <div v-for="def in visibleBerkas" :key="def.kolom" :data-testid="`usulan-berkas-${def.kolom}`">
+          <UiFileField
+            :label="wajib(def) ? `${def.label} *` : def.label"
+            :allowed="config.ekstensi"
+            :max-mb="config.batas_mb"
+            :disabled="busy"
+            appearance="dropzone"
+            @change="(file) => onFile(def, file)"
+          />
+          <p v-if="row && row[def.kolom]" class="mt-1 text-caption text-v5-text-muted">Sudah ada; pilih berkas untuk mengganti.</p>
+          <p v-if="error(`berkas.${def.kolom}`)" role="alert" class="mt-1 text-caption text-danger" :data-testid="`usulan-berkas-error-${def.kolom}`">
+            {{ error(`berkas.${def.kolom}`) }}
+          </p>
         </div>
+      </div>
 
-        <form novalidate data-testid="usulan-form" @submit.prevent="submit">
-          <div v-if="row?.reason_note" class="mb-4 rounded-lg bg-danger-soft px-3 py-2 text-body2 text-danger" data-testid="usulan-alasan">
-            Alasan penolakan: {{ row.reason_note }}
-          </div>
+      <UiNotice v-if="adaBanner" tone="danger" :title="judulBanner" class="mt-5" data-testid="usulan-general-error">
+        <p v-if="judulBanner === 'Periksa kembali isian Anda' && jumlahGalatServer > 0" data-testid="usulan-jumlah-galat">
+          Ada {{ jumlahGalatServer }} isian yang belum valid.
+        </p>
+        <p v-for="m in serverErrors?.umum ?? []" :key="m">{{ m }}</p>
+      </UiNotice>
+    </form>
 
-          <div v-for="f in config.fields" :key="f.name" class="mb-5">
-            <UiSelect
-              v-model="values[f.name]"
-              :label="f.label"
-              :required="fieldWajib(f, values)"
-              :disabled="busy"
-              :options="f.options ?? []"
-              :placeholder="`Pilih ${f.label.toLowerCase()}...`"
-              :state="error(f.name) ? 'error' : 'default'"
-              :help-text="error(f.name)"
-              :data-field="f.name"
-            />
-          </div>
-
-          <div class="grid gap-x-6 gap-y-5 md:grid-cols-2">
-            <div v-for="def in visibleBerkas" :key="def.kolom" :data-testid="`usulan-berkas-${def.kolom}`">
-              <UiFileField
-                :label="wajib(def) ? `${def.label} *` : def.label"
-                :allowed="config.ekstensi"
-                :max-mb="config.batas_mb"
-                :disabled="busy"
-                @change="(file) => onFile(def, file)"
-              />
-              <p v-if="row && row[def.kolom]" class="mt-1 text-caption text-slate-500">Sudah ada; pilih berkas untuk mengganti.</p>
-              <p v-if="error(`berkas.${def.kolom}`)" role="alert" class="mt-1 text-caption text-danger" :data-testid="`usulan-berkas-error-${def.kolom}`">
-                {{ error(`berkas.${def.kolom}`) }}
-              </p>
-            </div>
-          </div>
-
-          <ul v-if="serverErrors?.umum.length" role="alert" class="mt-5 space-y-1 rounded-lg bg-danger-soft px-3 py-2 text-body2 text-danger" data-testid="usulan-general-error">
-            <li v-for="m in serverErrors.umum" :key="m">{{ m }}</li>
-          </ul>
-
-          <div class="mt-6 flex justify-end gap-3">
-            <UiButton variant="secondary" appearance="soft" :disabled="busy" @click="emit('update:open', false)">Batal</UiButton>
-            <UiButton type="submit" :loading="busy" data-testid="usulan-save">{{ row ? 'Simpan Perubahan' : 'Ajukan' }}</UiButton>
-          </div>
-        </form>
-      </DialogContent>
-    </DialogPortal>
-  </DialogRoot>
+    <template #footer>
+      <UiButton variant="secondary" appearance="soft" :disabled="busy" @click="emit('update:open', false)">Batal</UiButton>
+      <UiButton type="submit" form="usulan-form" :loading="busy" data-testid="usulan-save">{{ row ? 'Simpan Perubahan' : 'Ajukan' }}</UiButton>
+    </template>
+  </UiFormDialog>
 </template>
