@@ -3,6 +3,8 @@
  * (`karpeg`, `kariskarsu`) — bukan tab Detail Pegawai. Isian & berkas kolom disalin dari Definisi backend
  * `Riwayat/Definisi/Karpeg.php` / `Kariskarsu.php` (legacy `karpeg/form.php`, `kariskarsu/form.php`).
  */
+import { Role, type RoleCode } from '@/features/auth/types'
+
 import type { JenisEngine } from '../types'
 
 import { S, type BerkasKolomDef, type FieldDef } from './riwayat.config'
@@ -23,6 +25,10 @@ export interface UsulanConfig {
 }
 
 const EKSTENSI = ['jpg', 'jpeg', 'png', 'gif', 'pdf', 'xls', 'xlsx', 'doc', 'docx']
+
+/** Pengusul usulan mandiri = role ber-izin `tambah` Definisi Karpeg/Karis (pemilik usulan, legacy userAuth 2, 7). Role
+ * lain (1/4/5) melihat antrean. Dipakai UsulanMandiri (mode) dan halaman (pola gulir page-fill antrean, CR-235). */
+export const USULAN_PENGUSUL_ROLES: readonly RoleCode[] = [Role.PEGAWAI, Role.PPPK]
 
 export const USULAN_KARPEG: UsulanConfig = {
   jenis: 'karpeg',

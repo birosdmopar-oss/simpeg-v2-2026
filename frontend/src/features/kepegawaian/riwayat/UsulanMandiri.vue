@@ -19,7 +19,6 @@ import { LifeBuoy, Plus } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
-import { Role, type RoleCode } from '@/features/auth/types'
 import { HALO_ROLES } from '@/features/halo-simpeg/constants'
 import ApprovalDialog from '@/shared/components/ApprovalDialog.vue'
 import { approvalRowActions, type ApprovalAksi, type ApprovalPayload } from '@/shared/components/approvalActions'
@@ -46,7 +45,7 @@ import { STATUS_RIWAYAT, STATUS_RIWAYAT_LABELS, type RiwayatRow } from '../types
 
 import BerkasKolomDialog from './BerkasKolomDialog.vue'
 import { riwayatService, type BerkasMap } from './riwayat.service'
-import type { UsulanConfig } from './usulan.config'
+import { USULAN_PENGUSUL_ROLES, type UsulanConfig } from './usulan.config'
 import UsulanFormDialog from './UsulanFormDialog.vue'
 import { usulanService, type UsulanAntrean, type UsulanSaya } from './usulan.service'
 import { simpanBerkas } from '../services/berkasUnduhan'
@@ -56,9 +55,10 @@ const props = defineProps<{ config: UsulanConfig }>()
 const auth = useAuthStore()
 const toast = useToast()
 
-/** Pengusul = role ber-izin `tambah` Definisi Karpeg/Karis (pemilik usulan, legacy userAuth 2, 7). */
-const PENGUSUL: readonly RoleCode[] = [Role.PEGAWAI, Role.PPPK]
-const modeSaya = computed(() => auth.role !== null && PENGUSUL.includes(auth.role))
+const modeSaya = computed(() => auth.role !== null && USULAN_PENGUSUL_ROLES.includes(auth.role))
+/** CR-235 (AGENTS §3.4): antrean = tabel panjang → mengisi tinggi halaman (page-fill), hanya badan tabel menggulir.
+ *  Mode pengusul (daftar usulan sendiri yang pendek + tombol Ajukan) tetap menggulir normal. */
+const isiPenuh = computed(() => !modeSaya.value)
 
 const saya = ref<UsulanSaya | null>(null)
 const antrean = ref<UsulanAntrean | null>(null)
@@ -297,8 +297,8 @@ const jumlahBerkas = (row: RiwayatRow): number => props.config.berkas.filter((b)
 </script>
 
 <template>
-  <div class="space-y-4" :data-testid="`usulan-${config.jenis}`">
-    <UiCard :title="modeSaya ? `Usulan ${judul}` : `Antrean Usulan ${config.title}`" :subtitle="modeSaya ? 'Daftar usulan Anda.' : 'Usulan seluruh pegawai.'" flush>
+  <div :class="isiPenuh ? 'flex min-h-0 flex-1 flex-col' : 'space-y-4'" :data-testid="`usulan-${config.jenis}`">
+    <UiCard :fill="isiPenuh" :title="modeSaya ? `Usulan ${judul}` : `Antrean Usulan ${config.title}`" :subtitle="modeSaya ? 'Daftar usulan Anda.' : 'Usulan seluruh pegawai.'" flush>
       <template #actions>
         <UiButton v-if="modeSaya && saya?.can_create" :disabled="!saya.syarat_terpenuhi" data-testid="usulan-add" @click="openCreate">
           <template #icon-left><Plus class="h-4 w-4" aria-hidden="true" /></template>
@@ -329,7 +329,7 @@ const jumlahBerkas = (row: RiwayatRow): number => props.config.berkas.filter((b)
           <div class="w-56"><UiSelect v-model="statusFilter" :options="STATUS_OPTIONS" placeholder="Semua status" clearable aria-label="Saring status" data-field="status" /></div>
         </div>
 
-        <div class="scrollbar-slim overflow-x-auto" :class="modeSaya ? 'mt-3 border-t border-slate-200' : ''">
+        <div class="scrollbar-slim overflow-x-auto" :class="modeSaya ? 'mt-3 border-t border-slate-200' : 'table-fill bg-white'" data-testid="usulan-gulir">
           <table class="w-full min-w-[44rem] border-collapse text-left text-body1" data-testid="usulan-table">
             <thead>
               <tr>
