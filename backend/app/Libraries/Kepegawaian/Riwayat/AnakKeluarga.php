@@ -281,6 +281,9 @@ final class AnakKeluarga
      */
     private function jagaTulis(RiwayatDefinisi $d, AuthContext $auth, array $induk, bool $hapus): void
     {
+        // CR-228: anak = bagian isi keluarga; keluarga yang sedang ditinjau terkunci untuk semua role (KunciPengajuan).
+        KunciPengajuan::jaga($d, (int) $auth->role(), $this->status($d, $induk));
+
         if ($this->status($d, $induk) !== StatusRiwayat::Disetujui) {
             return;
         }

@@ -30,6 +30,7 @@ use Tests\Support\Kepegawaian\PegawaiFixtureTrait;
  */
 final class ApprovalBiodataTest extends DatabaseTestCase
 {
+    use \Tests\Support\Kepegawaian\GalatApiTrait;
     use AuthTestTrait;
     use FeatureTestTrait;
     use LampiranUjiTrait;
@@ -105,8 +106,8 @@ final class ApprovalBiodataTest extends DatabaseTestCase
         $hist = $this->baris('pegawai_hist', 'id_pegawai_hist', $id);
         $this->assertSame([2, 'NPWP tidak sesuai', 1], [(int) $hist['flag_update'], $hist['reason_note'], (int) $hist['show_notif']]);
 
-        // Sudah diproses → 422, tidak bisa diproses ulang.
-        $this->assertErrors(['aksi'], fn () => $this->service()->prosesPengajuan($super, $id, 'setujui', null));
+        // Sudah diproses → 409 (CR-228 D-5; sebelumnya 422), tidak bisa diproses ulang.
+        $this->assertGalatApi(409, 'pengajuan_sudah_diproses', [], fn () => $this->service()->prosesPengajuan($super, $id, 'setujui', null));
     }
 
     public function testLingkupAdminSatkerDanUrutanPemeriksaan(): void

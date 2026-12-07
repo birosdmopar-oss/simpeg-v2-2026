@@ -40,7 +40,7 @@ final class StubRiwayatService implements RiwayatServiceInterface
         throw new BelumTersediaException(self::FITUR);
     }
 
-    public function proses(AuthContext $auth, string $nip, string $jenis, int $id, string $aksi, ?string $reasonNote): array
+    public function proses(AuthContext $auth, string $nip, string $jenis, int $id, string $aksi, ?string $reasonNote, ?string $versi = null): array
     {
         throw new BelumTersediaException(self::FITUR);
     }

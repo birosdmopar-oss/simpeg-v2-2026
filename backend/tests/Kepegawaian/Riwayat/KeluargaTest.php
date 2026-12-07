@@ -29,6 +29,7 @@ use Tests\Support\Kepegawaian\RiwayatUjiTrait;
  */
 final class KeluargaTest extends DatabaseTestCase
 {
+    use \Tests\Support\Kepegawaian\GalatApiTrait;
     use AuthTestTrait;
     use FeatureTestTrait;
     use RiwayatBtcTrait;
@@ -196,10 +197,13 @@ final class KeluargaTest extends DatabaseTestCase
 
     public function testPegawaiMengubahAnakMemicuNotifikasiDiubah(): void
     {
-        // Sama dengan RiwayatEngine::ubah(): keluarga diajukan ulang (status 0) → event riwayatNotifikasi tipe 3 sesudah commit.
+        // Sama dengan RiwayatEngine::ubah(): keluarga ditolak lalu diajukan ulang (status 0) → event riwayatNotifikasi tipe 3
+        // sesudah commit. CR-228: keluarga yang sedang Menunggu terkunci (anak tidak bisa ditulis).
         [$nipPegawai, $pegawai] = $this->aktor(Role::PEGAWAI);
         $kel                    = (int) $this->engine()->tambah($pegawai, $nipPegawai, 'keluarga', $this->dataKeluarga('2017-07-07'), [20 => $this->berkasUji('nikah.pdf')])['id_riwayat_keluarga'];
-        $this->notifikasiUji    = [];
+        $this->assertGalatApi(422, 'data_sedang_ditinjau', ['status'], fn () => $this->anak()->tambah($pegawai, $nipPegawai, $kel, $this->dataAnak(1), $this->berkasUji('akte.pdf')));
+        $this->engine()->proses($this->admin, $nipPegawai, 'keluarga', $kel, 'tolak', 'lengkapi anak');
+        $this->notifikasiUji = [];
 
         $this->anak()->tambah($pegawai, $nipPegawai, $kel, $this->dataAnak(1), $this->berkasUji('akte.pdf'));
 
@@ -209,7 +213,8 @@ final class KeluargaTest extends DatabaseTestCase
             [$this->notifikasiUji[0]['tipe'], $this->notifikasiUji[0]['jenis'], $this->notifikasiUji[0]['nip'], (int) $this->notifikasiUji[0]['id'], $this->notifikasiUji[0]['status']],
         );
 
-        // Admin mengubah anak: tanpa notifikasi diajukan ulang.
+        // Admin mengubah anak (keluarga yang sudah diputus): tanpa notifikasi diajukan ulang.
+        $this->engine()->proses($this->admin, $nipPegawai, 'keluarga', $kel, 'tolak', 'x');
         $this->notifikasiUji = [];
         $this->anak()->tambah($this->admin, $nipPegawai, $kel, $this->dataAnak(2), $this->berkasUji('akte.pdf'));
         $this->assertSame([], $this->notifikasiUji);

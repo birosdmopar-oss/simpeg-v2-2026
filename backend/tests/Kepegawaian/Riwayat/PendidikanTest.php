@@ -33,6 +33,7 @@ use Tests\Support\Kepegawaian\RiwayatUjiTrait;
  */
 final class PendidikanTest extends DatabaseTestCase
 {
+    use \Tests\Support\Kepegawaian\GalatApiTrait;
     use AuthTestTrait;
     use FeatureTestTrait;
     use RiwayatBtcTrait;
@@ -140,7 +141,8 @@ final class PendidikanTest extends DatabaseTestCase
         $tab = array_column(service('riwayatRegistry')->descriptorUntuk($this->pegawai, $this->nip), null, 'jenis')['pendidikan'];
         $this->assertSame([true, false, false, false], [$tab['can_view'], $tab['can_create'], $tab['can_edit'], $tab['can_delete']]);
 
-        // Admin & role 7 (PPPK) tidak terpengaruh.
+        // Admin & role 7 (PPPK) tidak terpengaruh (baris ditolak dulu: Menunggu terkunci sejak CR-228).
+        $this->engine()->proses($this->admin, $this->nip, 'pendidikan', $id, 'tolak', 'perbaiki');
         [, $adminSatker] = $this->aktor(Role::ADMIN_SATKER, [], $this->idSatker);
         $this->tambah($this->admin, $this->dataS1(['tgl_lulus' => '2019-08-30']));
         $this->engine()->ubah($adminSatker, $this->nip, 'pendidikan', $id, ['institusi_pendidikan' => 'Y']);
@@ -150,8 +152,11 @@ final class PendidikanTest extends DatabaseTestCase
 
     public function testRole1MemilihStatusSaatUbahDanTolakWajibAlasan(): void
     {
-        // M-2 + L-1 (keputusan user 12-10; legacy views/hr/employee/rwy/pendidikan/form.php:59-76).
+        // M-2 + L-1 (keputusan user 12-10; legacy views/hr/employee/rwy/pendidikan/form.php:59-76). CR-228 K5: baris
+        // Menunggu tidak bisa diputus lewat ubah (422) — lewat proses; pilihan status saat ubah berlaku untuk baris lain.
         $id = (int) $this->tambah($this->pegawai, $this->dataS1())['id_riwayat_pendidikan'];
+        $this->assertGalatApi(422, 'data_sedang_diajukan', ['status'], fn () => $this->engine()->ubah($this->admin, $this->nip, 'pendidikan', $id, ['status' => 1]));
+        $this->engine()->proses($this->admin, $this->nip, 'pendidikan', $id, 'tolak', 'perbaiki');
 
         $this->assertErrors(['reason_note'], fn () => $this->engine()->ubah($this->admin, $this->nip, 'pendidikan', $id, ['status' => '2']));
         $this->assertErrors(['reason_note'], fn () => $this->engine()->ubah($this->admin, $this->nip, 'pendidikan', $id, ['status' => '2', 'reason_note' => str_repeat('x', 256)]));
@@ -212,7 +217,9 @@ final class PendidikanTest extends DatabaseTestCase
             $this->assertCount(1, $this->lampiranUji->daftar($this->nip, $kode, $id), "kode {$kode}");
         }
 
-        // Ubah tanpa berkas baru: Ijazah sudah ada (legacy vp() edit hanya mewajibkan bila belum ada).
+        // Ubah tanpa berkas baru: Ijazah sudah ada (legacy vp() edit hanya mewajibkan bila belum ada). Baris ditolak dulu:
+        // Menunggu terkunci sejak CR-228.
+        $this->engine()->proses($this->admin, $this->nip, 'pendidikan', (int) $id, 'tolak', 'perbaiki');
         $this->engine()->ubah($this->pegawai, $this->nip, 'pendidikan', (int) $id, ['institusi_pendidikan' => 'Politeknik Pariwisata']);
     }
 
@@ -300,6 +307,7 @@ final class PendidikanTest extends DatabaseTestCase
         $this->assertErrors(['tgl_lulus'], fn () => $this->tambah($this->pegawai, $this->dataS1()));
 
         // Baris sendiri tidak dihitung; baris ditolak (status 2) membebaskan tanggalnya.
+        $this->engine()->proses($this->admin, $this->nip, 'pendidikan', $id, 'tolak', 'Ijazah tidak terbaca');
         $this->engine()->ubah($this->pegawai, $this->nip, 'pendidikan', $id, ['tgl_lulus' => '2012-08-30', 'institusi_pendidikan' => 'Kampus']);
         $this->engine()->proses($this->admin, $this->nip, 'pendidikan', $id, 'tolak', 'Ijazah tidak terbaca');
         $this->tambah($this->pegawai, $this->dataS1());

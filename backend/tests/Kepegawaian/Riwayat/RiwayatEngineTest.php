@@ -30,6 +30,7 @@ use Tests\Support\Kepegawaian\RiwayatUjiTrait;
  */
 final class RiwayatEngineTest extends DatabaseTestCase
 {
+    use \Tests\Support\Kepegawaian\GalatApiTrait;
     use RiwayatUjiTrait;
 
     private string $nip;
@@ -137,7 +138,32 @@ final class RiwayatEngineTest extends DatabaseTestCase
     {
         $id = (int) $this->engine()->tambah($this->admin, $this->nip, 'pendidikan', ['tgl_lulus' => '2010-08-30'])['id_riwayat_pendidikan'];
 
-        $this->assertErrors(['status'], fn () => $this->engine()->proses($this->admin, $this->nip, 'pendidikan', $id, 'setujui', null));
+        // CR-228 D-5: 409 (sebelumnya 422 errors.status).
+        $this->assertGalatApi(409, 'pengajuan_sudah_diproses', [], fn () => $this->engine()->proses($this->admin, $this->nip, 'pendidikan', $id, 'setujui', null));
+    }
+
+    public function testVersiPengajuanBerbeda409(): void
+    {
+        // CR-228: `versi` = updated_at baris yang dilihat admin; berbeda → 409 pengajuan_berubah, baris tidak diproses.
+        $id  = (int) $this->engine()->tambah($this->pegawai, $this->nip, 'pendidikan', ['tgl_lulus' => '2010-08-30'])['id_riwayat_pendidikan'];
+        $row = $this->db->table('riwayat_pendidikan')->where('id_riwayat_pendidikan', $id)->get()->getRowArray();
+
+        $this->assertGalatApi(409, 'pengajuan_berubah', [], fn () => $this->engine()->proses($this->admin, $this->nip, 'pendidikan', $id, 'setujui', null, '2000-01-01 00:00:00'));
+        $this->assertSame('0', (string) $this->db->table('riwayat_pendidikan')->where('id_riwayat_pendidikan', $id)->get()->getRow()->status);
+
+        $hasil = $this->engine()->proses($this->admin, $this->nip, 'pendidikan', $id, 'setujui', null, (string) $row['updated_at']);
+        $this->assertSame('1', (string) $hasil['status']);
+    }
+
+    public function testPemilikMenarikPengajuanLaluTidakBisaDiproses(): void
+    {
+        // CR-228 D-1: pemilik boleh menghapus (menarik) baris Menunggu; sesudahnya baris tidak bisa diproses.
+        $id = (int) $this->engine()->tambah($this->pegawai, $this->nip, 'pendidikan', ['tgl_lulus' => '2010-08-30'])['id_riwayat_pendidikan'];
+
+        $this->engine()->hapus($this->pegawai, $this->nip, 'pendidikan', $id);
+
+        $this->assertSame('10', (string) $this->db->table('riwayat_pendidikan')->where('id_riwayat_pendidikan', $id)->get()->getRow()->status);
+        $this->assertStatus(404, fn () => $this->engine()->proses($this->admin, $this->nip, 'pendidikan', $id, 'setujui', null));
     }
 
     public function testAdminInputLangsungStatus1DanSnapshot(): void
@@ -179,16 +205,21 @@ final class RiwayatEngineTest extends DatabaseTestCase
         $this->assertSame('0', (string) $row['status']);
         $this->assertSame(RiwayatEngine::NOTIF_DIUBAH, end($this->notifikasiUji)['tipe']);
 
-        // Role 1 mengubah → status tetap.
+        // CR-228 (K5, D-2): baris Menunggu tidak boleh diubah role 1 maupun role 3 — proses dulu.
+        [, $adminSatker] = $this->aktor(Role::ADMIN_SATKER);
+        $this->assertGalatApi(422, 'data_sedang_diajukan', ['status'], fn () => $this->engine()->ubah($this->admin, $this->nip, 'pendidikan', $id, ['institusi_pendidikan' => 'Kampus']));
+        $this->assertGalatApi(422, 'data_sedang_diajukan', ['status'], fn () => $this->engine()->ubah($adminSatker, $this->nip, 'pendidikan', $id, []));
+        $this->assertGalatApi(422, 'data_sedang_ditinjau', ['status'], fn () => $this->engine()->ubah($this->pegawai, $this->nip, 'pendidikan', $id, ['tgl_lulus' => '2010-09-02']));
+        $this->engine()->proses($this->admin, $this->nip, 'pendidikan', $id, 'tolak', 'perbaiki lagi');
+
+        // Role 1 mengubah baris Ditolak → status tetap.
         $row = $this->engine()->ubah($this->admin, $this->nip, 'pendidikan', $id, ['institusi_pendidikan' => 'Kampus']);
-        $this->assertSame('0', (string) $row['status']);
+        $this->assertSame('2', (string) $row['status']);
         $this->assertNull($this->snapshotUji('pegawai_pendidikan', $this->nip));
 
-        // Role 3 mengubah → status 1, snapshot + afterApprove + penanda notifikasi.
-        [, $adminSatker] = $this->aktor(Role::ADMIN_SATKER);
-        $row             = $this->engine()->ubah($adminSatker, $this->nip, 'pendidikan', $id, []);
+        // Role 3 mengubah → status 1, snapshot + afterApprove.
+        $row = $this->engine()->ubah($adminSatker, $this->nip, 'pendidikan', $id, []);
         $this->assertSame('1', (string) $row['status']);
-        $this->assertSame('1', (string) $row['show_notif']);
         $this->assertSame((string) $id, (string) $this->snapshotUji('pegawai_pendidikan', $this->nip)['id_riwayat_pendidikan']);
     }
 
@@ -246,12 +277,13 @@ final class RiwayatEngineTest extends DatabaseTestCase
 
     public function testGuardUbahMemakaiStatusTerkiniDiDalamTransaksi(): void
     {
-        // F1 (TOCTOU): baris dibaca berstatus 0, lalu disetujui "paralel" sebelum transaksi engine → pegawai ditolak 403
-        // oleh guard yang diulang atas baca ulang terkunci; data dan snapshot tidak berubah.
+        // F1 (TOCTOU): baris dibaca berstatus 2 (Ditolak; sejak CR-228 baris 0 sudah terkunci di pemeriksaan awal), lalu
+        // disetujui "paralel" sebelum transaksi engine → pegawai ditolak 403 oleh guard yang diulang atas baca ulang
+        // terkunci; data dan snapshot tidak berubah.
         $id = (int) $this->engine()->tambah($this->pegawai, $this->nip, 'pendidikan', ['tgl_lulus' => '2010-08-30'])['id_riwayat_pendidikan'];
         $this->engine()->proses($this->admin, $this->nip, 'pendidikan', $id, 'setujui', null);
         $snap = $this->snapshotUji('pegawai_pendidikan', $this->nip);
-        $this->db->table('riwayat_pendidikan')->where('id_riwayat_pendidikan', $id)->update(['status' => 0]);
+        $this->db->table('riwayat_pendidikan')->where('id_riwayat_pendidikan', $id)->update(['status' => 2]);
 
         $this->pendidikanUji->saatValidate = function (): void {
             $this->db->table('riwayat_pendidikan')->where('nip', $this->nip)->update(['status' => 1]);
@@ -269,6 +301,7 @@ final class RiwayatEngineTest extends DatabaseTestCase
     public function testUbahBarisYangDihapusParalel404(): void
     {
         $id = (int) $this->engine()->tambah($this->pegawai, $this->nip, 'pendidikan', ['tgl_lulus' => '2010-08-30'])['id_riwayat_pendidikan'];
+        $this->engine()->proses($this->admin, $this->nip, 'pendidikan', $id, 'tolak', 'perbaiki'); // CR-228: baris 0 terkunci
 
         $this->pendidikanUji->saatValidate = function (): void {
             $this->db->table('riwayat_pendidikan')->where('nip', $this->nip)->update(['status' => 10]);
@@ -279,19 +312,35 @@ final class RiwayatEngineTest extends DatabaseTestCase
 
     public function testStatusBaruDariBacaUlangBukanBacaAwal(): void
     {
-        // Role 3 mengubah baris yang (paralel) sudah ditolak: status baru dihitung dari keadaan terkini.
-        [, $adminSatker] = $this->aktor(Role::ADMIN_SATKER);
-        $id              = $this->sisipRiwayat($this->pendidikanUji, $this->nip, ['tgl_lulus' => '2010-08-30', 'status' => 0]);
+        // Role 1 (status tetap) mengubah baris Ditolak yang (paralel) sudah disetujui: status dari keadaan terkini (1, bukan 2).
+        $id = $this->sisipRiwayat($this->pendidikanUji, $this->nip, ['tgl_lulus' => '2010-08-30', 'status' => 2]);
 
         $this->pendidikanUji->saatValidate = function (): void {
-            $this->db->table('riwayat_pendidikan')->where('nip', $this->nip)->update(['status' => 2]);
+            $this->db->table('riwayat_pendidikan')->where('nip', $this->nip)->update(['status' => 1]);
         };
 
-        $row = $this->engine()->ubah($adminSatker, $this->nip, 'pendidikan', $id, ['glr_akhir' => 'S.E.']);
+        $row = $this->engine()->ubah($this->admin, $this->nip, 'pendidikan', $id, ['glr_akhir' => 'S.E.']);
 
         $this->assertSame('1', (string) $row['status']);
-        $this->assertSame('0', (string) $row['show_notif'], 'transisi 2 → 1 bukan dari Menunggu');
         $this->assertSame((string) $id, (string) $this->snapshotUji('pegawai_pendidikan', $this->nip)['id_riwayat_pendidikan']);
+    }
+
+    public function testKunciBarisMenungguMemakaiStatusTerkiniDiDalamTransaksi(): void
+    {
+        // CR-228: baris Ditolak yang (paralel) diajukan ulang menjadi Menunggu → role 3 ditolak 422 atas baca ulang
+        // terkunci; isi tidak berubah.
+        [, $adminSatker] = $this->aktor(Role::ADMIN_SATKER);
+        $id              = $this->sisipRiwayat($this->pendidikanUji, $this->nip, ['tgl_lulus' => '2010-08-30', 'status' => 2]);
+
+        $this->pendidikanUji->saatValidate = function (): void {
+            $this->db->table('riwayat_pendidikan')->where('nip', $this->nip)->update(['status' => 0]);
+        };
+
+        $this->assertGalatApi(422, 'data_sedang_diajukan', ['status'], fn () => $this->engine()->ubah($adminSatker, $this->nip, 'pendidikan', $id, ['glr_akhir' => 'S.E.']));
+
+        $row = $this->db->table('riwayat_pendidikan')->where('id_riwayat_pendidikan', $id)->get()->getRowArray();
+        $this->assertSame(['0', null], [(string) $row['status'], $row['glr_akhir']]);
+        $this->assertSame(0, $this->db->transDepth);
     }
 
     public function testStatusNullDataLamaSaatDiubah(): void
@@ -448,6 +497,7 @@ final class RiwayatEngineTest extends DatabaseTestCase
         $this->assertSame('S1', $row['jenjang_pendidikan_singkat'], 'beforeSave mengisi kolom turunan');
 
         // Data lama yang merujuk master yang kemudian dinonaktifkan tetap bisa diubah tanpa mengganti rujukannya.
+        $this->engine()->proses($this->admin, $this->nip, 'pendidikan', (int) $row['id_riwayat_pendidikan'], 'tolak', 'perbaiki'); // CR-228
         $this->db->table('jenjang_pendidikan')->where('id_jenjang_pendidikan', $aktif)->update(['status' => 2]);
         $this->engine()->ubah($this->pegawai, $this->nip, 'pendidikan', (int) $row['id_riwayat_pendidikan'], ['id_jenjang_pendidikan' => $aktif, 'glr_akhir' => 'S.T.']);
     }
@@ -475,7 +525,8 @@ final class RiwayatEngineTest extends DatabaseTestCase
         $id  = (string) $row['id_riwayat_pendidikan'];
         $this->assertCount(1, $this->lampiranUji->daftar($this->nip, 14, $id));
 
-        // Ubah tanpa berkas baru: lampiran wajib sudah ada → lolos.
+        // Ubah (baris Ditolak; Menunggu terkunci sejak CR-228) tanpa berkas baru: lampiran wajib sudah ada → lolos.
+        $this->engine()->proses($this->admin, $this->nip, 'pendidikan', (int) $id, 'tolak', 'perbaiki');
         $this->engine()->ubah($this->pegawai, $this->nip, 'pendidikan', (int) $id, ['glr_akhir' => 'S.Kom.']);
     }
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Libraries\Kepegawaian\Riwayat;
 
 use App\Constants\Role;
+use App\Exceptions\ApiException;
 use App\Exceptions\ForbiddenException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
@@ -263,7 +264,7 @@ final class RiwayatEngine implements RiwayatServiceInterface
         });
     }
 
-    public function proses(AuthContext $auth, string $nip, string $jenis, int $id, string $aksi, ?string $reasonNote): array
+    public function proses(AuthContext $auth, string $nip, string $jenis, int $id, string $aksi, ?string $reasonNote, ?string $versi = null): array
     {
         $d = $this->siapkan($auth, $nip, $jenis, AksiRiwayat::Proses);
 
@@ -284,12 +285,12 @@ final class RiwayatEngine implements RiwayatServiceInterface
 
         $statusBaru = $aksi === self::AKSI_SETUJUI ? StatusRiwayat::Disetujui : StatusRiwayat::Ditolak;
 
-        $row = $this->transaksi(function () use ($d, $auth, $nip, $id, $aksi, $catatan, $statusBaru): array {
+        $row = $this->transaksi(function () use ($d, $auth, $nip, $id, $aksi, $catatan, $statusBaru, $versi): array {
             $this->kunciPegawai($nip);
 
             $lama       = $this->barisTerkunci($d, $nip, $id);
             $statusLama = $this->statusDari($d, $lama);
-            $this->jagaProses($statusLama);
+            $this->jagaProses($statusLama, $versi, $lama);
 
             $data = $this->tandaiNotifikasi($d, $statusLama, $statusBaru, [
                 $d->kolomStatus() => $this->nilaiStatus($d, $statusBaru),
@@ -457,13 +458,16 @@ final class RiwayatEngine implements RiwayatServiceInterface
     }
 
     /**
-     * Baris Disetujui terkunci untuk UL_PEGAWAI (bila kunciBarisDisetujui()) → 403.
+     * Baris Disetujui terkunci untuk UL_PEGAWAI (bila kunciBarisDisetujui()) → 403. CR-228: baris yang sedang ditinjau
+     * (Menunggu) terkunci untuk semua role sampai diproses → 422 (KunciPengajuan).
      */
     private function jagaUbah(RiwayatDefinisi $d, int $role, ?StatusRiwayat $status): void
     {
         if ($status === StatusRiwayat::Disetujui && $d->kunciBarisDisetujui() && in_array($role, Role::UL_PEGAWAI, true)) {
             throw new ForbiddenException('Data yang sudah disetujui tidak dapat diubah.');
         }
+
+        KunciPengajuan::jaga($d, $role, $status);
     }
 
     /**
@@ -478,13 +482,21 @@ final class RiwayatEngine implements RiwayatServiceInterface
     }
 
     /**
-     * [V2] Hanya baris 0 Menunggu (atau 3 bila flag Diproses aktif) yang dapat diproses → 422 `errors.status`; legacy
-     * tidak menjaga ini.
+     * [V2] Hanya baris 0 Menunggu (atau 3 bila flag Diproses aktif) yang dapat diproses; legacy tidak menjaga ini. CR-228
+     * (D-5): selain itu → 409 `pengajuan_sudah_diproses` (sebelumnya 422 `errors.status`); `versi` (= `updated_at` baris
+     * yang dilihat) dikirim dan berbeda → 409 `pengajuan_berubah`.
+     *
+     * @param array<string, mixed>|null $baris
      */
-    private function jagaProses(?StatusRiwayat $status): void
+    private function jagaProses(?StatusRiwayat $status, ?string $versi = null, ?array $baris = null): void
     {
-        if (! in_array($status, [StatusRiwayat::Menunggu, StatusRiwayat::Diproses], true)) {
-            throw ValidationException::forField('status', 'Hanya data berstatus Menunggu yang dapat diproses.');
+        if (! KunciPengajuan::sedangDitinjau($status)) {
+            throw new ApiException('Pengajuan ini sudah diproses atau tidak lagi berlaku.', 409, null, 'pengajuan_sudah_diproses');
+        }
+
+        if ($versi !== null && trim($versi) !== '' && $baris !== null && array_key_exists('updated_at', $baris)
+            && trim($versi) !== (string) $baris['updated_at']) {
+            throw new ApiException('Pengajuan berubah sejak dibuka; muat ulang.', 409, null, 'pengajuan_berubah');
         }
     }
 

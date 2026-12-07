@@ -71,5 +71,5 @@ interface RiwayatServiceInterface
      *
      * @return array<string, mixed> baris setelah diproses
      */
-    public function proses(AuthContext $auth, string $nip, string $jenis, int $id, string $aksi, ?string $reasonNote): array;
+    public function proses(AuthContext $auth, string $nip, string $jenis, int $id, string $aksi, ?string $reasonNote, ?string $versi = null): array;
 }

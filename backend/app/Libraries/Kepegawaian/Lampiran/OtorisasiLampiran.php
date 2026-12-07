@@ -13,6 +13,7 @@ use App\Interfaces\Kepegawaian\RiwayatRegistryInterface;
 use App\Libraries\Auth\AuthContext;
 use App\Libraries\Kepegawaian\Riwayat\AksiRiwayat;
 use App\Libraries\Kepegawaian\Riwayat\AturanLampiran;
+use App\Libraries\Kepegawaian\Riwayat\KunciPengajuan;
 use App\Libraries\Kepegawaian\Riwayat\RiwayatDefinisi;
 use App\Libraries\Kepegawaian\Riwayat\StatusRiwayat;
 use CodeIgniter\Database\BaseConnection;
@@ -377,7 +378,8 @@ final class OtorisasiLampiran
     }
 
     /**
-     * Baris Disetujui terkunci untuk UL_PEGAWAI bila Definisi menguncinya (`kunciBarisDisetujui()`) → 403.
+     * Baris Disetujui terkunci untuk UL_PEGAWAI bila Definisi menguncinya (`kunciBarisDisetujui()`) → 403. CR-228: lampiran
+     * baris yang sedang ditinjau (Menunggu) terkunci untuk semua role → 422 (KunciPengajuan).
      */
     private function bukanBarisTerkunci(RiwayatDefinisi $definisi, AuthContext $auth, ?StatusRiwayat $status): void
     {
@@ -386,6 +388,8 @@ final class OtorisasiLampiran
             && in_array($auth->role(), Role::UL_PEGAWAI, true)) {
             throw new ForbiddenException('Data yang sudah disetujui tidak dapat diubah.');
         }
+
+        KunciPengajuan::jaga($definisi, (int) $auth->role(), $status);
     }
 
     /**

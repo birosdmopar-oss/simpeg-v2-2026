@@ -80,8 +80,13 @@ final class LampiranEndpointTest extends DatabaseTestCase
         // Definisi contoh tanpa override bolehAksiUntuk (default true): pegawai tanpa snapshot pegawai_kp (bukan CPNS)
         // tetap boleh unggah/hapus — CR-046 tidak mengubah Definisi tanpa hook.
         $this->assertSame(0, $this->db->table('pegawai_kp')->where('nip', $this->nip)->countAllResults());
-        // Pegawai hanya mengelola lampiran baris yang belum disetujui (baris Disetujui terkunci, kunciBarisDisetujui()).
-        $idEntri = (string) $this->buatRiwayatPendidikanUji($this->nip, 0);
+        // Pegawai hanya mengelola lampiran baris yang belum disetujui (baris Disetujui terkunci, kunciBarisDisetujui()) dan
+        // tidak sedang ditinjau (CR-228: baris Menunggu terkunci → 422 data_sedang_ditinjau) — di sini baris Ditolak.
+        $menunggu = (string) $this->buatRiwayatPendidikanUji($this->nip, 0);
+        $tolak    = $this->unggah($pegawai, $this->nip, 14, $menunggu, $this->berkasPdf());
+        $this->assertSame(422, $tolak->response()->getStatusCode(), (string) $tolak->response()->getBody());
+        $this->assertSame('data_sedang_ditinjau', $this->json($tolak)['code'] ?? null);
+        $idEntri = (string) $this->buatRiwayatPendidikanUji($this->nip, 2);
 
         $unggah = $this->unggah($pegawai, $this->nip, 14, $idEntri, $this->berkasPdf('Ijazah S1 ✓.pdf'));
         $this->assertSame(201, $unggah->response()->getStatusCode(), (string) $unggah->response()->getBody());
@@ -120,7 +125,7 @@ final class LampiranEndpointTest extends DatabaseTestCase
     {
         $this->pakaiDefinisiProduksi();
         $pegawai = $this->akun($this->nip, Role::PEGAWAI);
-        $idEntri = (string) $this->buatRiwayatPendidikanUji($this->nip, 0);
+        $idEntri = (string) $this->buatRiwayatPendidikanUji($this->nip, 2); // Ditolak: Menunggu terkunci sejak CR-228
 
         // Selama CPNS: aturan lama (boleh unggah & hapus lampiran baris sendiri yang belum disetujui).
         $this->jadikanCpns($this->nip, true);

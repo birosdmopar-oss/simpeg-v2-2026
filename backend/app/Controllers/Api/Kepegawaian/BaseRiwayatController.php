@@ -61,7 +61,7 @@ abstract class BaseRiwayatController extends ApiController
         $data   = $this->payload();
         $errors = [];
 
-        foreach (['aksi', 'reason_note'] as $field) {
+        foreach (['aksi', 'reason_note', 'versi'] as $field) {
             if (isset($data[$field]) && ! is_string($data[$field])) {
                 $errors[$field] = [self::NON_TEXT_FIELD_MESSAGE];
             }
@@ -71,10 +71,11 @@ abstract class BaseRiwayatController extends ApiController
             throw new ValidationException('Validasi gagal.', $errors);
         }
 
-        $aksi = isset($data['aksi']) ? (string) $data['aksi'] : '';
-        $note = isset($data['reason_note']) ? (string) $data['reason_note'] : null;
+        $aksi  = isset($data['aksi']) ? (string) $data['aksi'] : '';
+        $note  = isset($data['reason_note']) ? (string) $data['reason_note'] : null;
+        $versi = isset($data['versi']) ? (string) $data['versi'] : null; // CR-228: pengaman versi (opsional)
 
-        return $this->respondSuccess($this->service()->proses($this->auth(), $nip, $jenis, (int) $id, $aksi, $note));
+        return $this->respondSuccess($this->service()->proses($this->auth(), $nip, $jenis, (int) $id, $aksi, $note, $versi));
     }
 
     /**

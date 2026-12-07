@@ -12,6 +12,7 @@ use App\Libraries\Auth\AuthContext;
 use App\Libraries\Kepegawaian\Lampiran\KolomBerkas;
 use App\Libraries\Kepegawaian\Lampiran\LocalStorageAdapter;
 use App\Libraries\Kepegawaian\Pegawai\BiodataService;
+use App\Libraries\Kepegawaian\Pegawai\KelompokBiodata;
 use App\Libraries\Kepegawaian\Scope\PegawaiScope;
 use App\Models\Kepegawaian\PegawaiHistModel;
 use CodeIgniter\Database\Exceptions\DatabaseException;
@@ -27,14 +28,15 @@ use Tests\Support\Kepegawaian\PegawaiFixtureTrait;
 
 /**
  * B-03 Biodata dua jalur (MAKE-010) dengan PegawaiScope + penyimpanan berkas NYATA: role 1 langsung ke `pegawai`
- * (pengajuan aktif → flag 2 tanpa alasan, keputusan user 13-10-2026), role 2/3/6/7 lewat `flag_update` + satu
- * `pegawai_hist` per NIP (`pegawai` tidak berubah), lingkup role 3 (`validateAccess_AP`), hak isian per role ikut form
+ * (CR-228: field yang sedang diajukan ditolak 422), role 2/3/6/7 lewat `flag_update` + satu `pegawai_hist` per
+ * pengajuan (`kolom_diajukan`, kunci per field CR-228; `pegawai` tidak berubah), lingkup role 3 (`validateAccess_AP`), hak isian per role ikut form
  * legacy (isian tanpa hak yang berbeda → 422), foto profil + galeri `pegawai_foto`.
  *
  * @internal
  */
 final class BiodataTest extends DatabaseTestCase
 {
+    use \Tests\Support\Kepegawaian\GalatApiTrait;
     use AuthTestTrait;
     use FeatureTestTrait;
     use LampiranUjiTrait;
@@ -98,24 +100,27 @@ final class BiodataTest extends DatabaseTestCase
         $this->assertSame(['08121111', 'saya@contoh.test', 1, null], [$hist[0]['no_hp'], $hist[0]['email'], (int) $hist[0]['flag_update'], $hist[0]['reason_note']]);
         $this->assertSame($sebelum['nama'], $hist[0]['nama'], 'salinan pegawai + perubahan');
 
-        // Pengajuan kedua memperbarui pengajuan aktif, bukan menambah baris.
-        $this->service()->ubah($auth, $nip, $this->isian(['no_hp' => '0812-2222']));
+        $this->assertContains('no_hp', explode(',', (string) $hist[0]['kolom_diajukan']), 'CR-228: kelompok yang diajukan tercatat');
+
+        // CR-228 (Horii 07-12-2026): field yang sedang ditinjau tidak bisa diajukan lagi — tidak menimpa pengajuan aktif.
+        $this->assertGalatApi(422, 'field_sedang_ditinjau', ['no_hp'], fn () => $this->service()->ubah($auth, $nip, $this->isian(['no_hp' => '0812-2222'])));
         $hist = $this->db->table('pegawai_hist')->where('nip', $nip)->get()->getResultArray();
         $this->assertCount(1, $hist);
-        $this->assertSame('08122222', $hist[0]['no_hp']);
+        $this->assertSame('08121111', $hist[0]['no_hp'], 'pengajuan yang sedang ditinjau tidak berubah');
     }
 
-    public function testRole1MenimpaPengajuanAktifMenjadiDitolakTanpaAlasan(): void
+    public function testRole1TidakBolehMengubahLangsungFieldYangSedangDiajukan(): void
     {
+        // CR-228 K5 (Horii 07-12-2026; legacy :410-418 menolak pengajuan aktif tanpa alasan): ditolak 422, pengajuan tetap.
         [$nip, $auth] = $this->aktor(Role::PEGAWAI);
+        $sebelum      = $this->pegawai($nip);
         $this->service()->ubah($auth, $nip, $this->isian(['no_hp' => '0812-1111']));
 
-        $this->service()->ubah($this->auth(Role::SUPER_ADMIN), $nip, $this->isian(['no_hp' => '0813-0000']));
+        $this->assertGalatApi(422, 'field_sedang_diajukan', ['no_hp'], fn () => $this->service()->ubah($this->auth(Role::SUPER_ADMIN), $nip, $this->isian(['no_hp' => '0813-0000'])));
 
         $hist = $this->db->table('pegawai_hist')->where('nip', $nip)->get()->getRowArray();
-        $this->assertSame([PegawaiHistModel::FLAG_DITOLAK, null, 1], [(int) $hist['flag_update'], $hist['reason_note'], (int) $hist['show_notif']]);
-        $this->assertNotNull($hist['notif_date']);
-        $this->assertSame(['08130000', 0], [$this->pegawai($nip)['no_hp'], (int) $this->pegawai($nip)['flag_update']]);
+        $this->assertSame([PegawaiHistModel::FLAG_DIAJUKAN, null], [(int) $hist['flag_update'], $hist['reason_note']]);
+        $this->assertSame([$sebelum['no_hp'], 1], [$this->pegawai($nip)['no_hp'], (int) $this->pegawai($nip)['flag_update']]);
     }
 
     public function testRoleDanLingkup(): void
@@ -265,19 +270,19 @@ final class BiodataTest extends DatabaseTestCase
         $this->assertSame([], $this->berkasDiAkarUji(), 'berkas foto dikompensasi');
     }
 
-    public function testPengajuanUlangDenganFotoBaruMembuangFotoPengajuanLama(): void
+    public function testFotoYangSedangDitinjauTidakBisaDiajukanLagi(): void
     {
+        // CR-228: tidak ada lagi "pengajuan diganti" — foto pengajuan kedua ditolak, berkas foto pertama tetap.
         [$nip, $auth] = $this->aktor(Role::PEGAWAI);
 
         $this->service()->ubah($auth, $nip, $this->isian(), $this->berkasPng('foto1.png'));
         $fotoLama = (string) $this->db->table('pegawai_hist')->where('nip', $nip)->get()->getRow()->foto;
         $this->assertContains($fotoLama, $this->berkasDiAkarUji());
 
-        $this->service()->ubah($auth, $nip, $this->isian(), $this->berkasPng('foto2.png'));
-        $fotoBaru = (string) $this->db->table('pegawai_hist')->where('nip', $nip)->get()->getRow()->foto;
+        $this->assertGalatApi(422, 'field_sedang_ditinjau', ['foto'], fn () => $this->service()->ubah($auth, $nip, $this->isian(), $this->berkasPng('foto2.png')));
 
-        $this->assertNotSame($fotoLama, $fotoBaru);
-        $this->assertSame([$fotoBaru], $this->berkasDiAkarUji(), 'foto pengajuan lama dibuang, foto pegawai tidak tersentuh');
+        $this->assertSame($fotoLama, (string) $this->db->table('pegawai_hist')->where('nip', $nip)->get()->getRow()->foto);
+        $this->assertSame([$fotoLama], $this->berkasDiAkarUji(), 'berkas foto kedua dikompensasi, foto pertama tetap');
     }
 
     public function testEmailDipakaiAkunLain(): void
@@ -343,6 +348,160 @@ final class BiodataTest extends DatabaseTestCase
         $foto->assertStatus(200);
         $this->assertStringStartsWith('image/png', $foto->response()->getHeaderLine('Content-Type'));
         $this->asUser($akun)->get("api/v1/pegawai/{$lain}/foto")->assertStatus(403);
+    }
+
+    // ------------------------------------------------------------------
+    // CR-228 (Horii 07-12-2026): kunci pengajuan per field — satu baris `pegawai_hist` per pengajuan + `kolom_diajukan`
+    // ------------------------------------------------------------------
+
+    public function testTanpaPerubahanDitolakTanpaMenulisPengajuan(): void
+    {
+        [$nip, $auth] = $this->aktorSelaras();
+
+        $this->assertGalatApi(422, 'tanpa_perubahan', ['biodata'], fn () => $this->service()->ubah($auth, $nip, $this->isian()));
+        $this->assertSame(0, $this->db->table('pegawai_hist')->where('nip', $nip)->countAllResults());
+    }
+
+    public function testFieldLainBolehDiajukanSelamaFieldLainDitinjau(): void
+    {
+        [$nip, $auth, $akun] = $this->aktorSelaras();
+
+        $this->service()->ubah($auth, $nip, $this->isian(['no_hp' => '0812-1111']));
+        $this->service()->ubah($auth, $nip, $this->isian(['npwp' => '99.999', 'email' => 'baru@contoh.test']));
+
+        $hist = $this->db->table('pegawai_hist')->where('nip', $nip)->orderBy('id_pegawai_hist', 'ASC')->get()->getResultArray();
+        $this->assertCount(2, $hist, 'dua pengajuan berjalan bersamaan');
+        $this->assertSame(['no_hp', 'npwp,email'], array_column($hist, 'kolom_diajukan'));
+        $this->assertSame([PegawaiHistModel::FLAG_DIAJUKAN, PegawaiHistModel::FLAG_DIAJUKAN], array_map('intval', array_column($hist, 'flag_update')));
+        $this->assertSame(['55', '11', 1], [$this->pegawai($nip)['no_hp'], $this->pegawai($nip)['npwp'], (int) $this->pegawai($nip)['flag_update']]);
+
+        // Pengajuan campuran (satu field terkunci + satu field bebas) → 422 seluruhnya, tidak ada yang ditulis.
+        $e = $this->assertGalatApi(422, 'field_sedang_ditinjau', ['no_hp'], fn () => $this->service()->ubah($auth, $nip, $this->isian(['no_hp' => '0813', 'nik' => '777'])));
+        $this->assertArrayNotHasKey('nik', $e->getErrors() ?? []);
+        $this->assertSame(2, $this->db->table('pegawai_hist')->where('nip', $nip)->countAllResults());
+        $this->assertSame('22', $this->pegawai($nip)['nik']);
+
+        // Detail pegawai: kelompok terkunci + daftar pengajuan aktif (FE mengunci isian).
+        $detail = $this->json($this->asUser($akun)->get("api/v1/pegawai/{$nip}"))['data'];
+        $this->assertSame(['npwp', 'no_hp', 'email'], array_values(array_intersect(array_keys(KelompokBiodata::KOLOM), $detail['kolom_terkunci'])));
+        $this->assertCount(2, $detail['pengajuan_aktif']);
+        $this->assertSame(['No. HP'], $detail['pengajuan_aktif'][0]['label_kolom']);
+    }
+
+    public function testSetujuiHanyaMenyalinKelompokPengajuanItu(): void
+    {
+        [$nip, $auth] = $this->aktorSelaras();
+        $super        = $this->auth(Role::SUPER_ADMIN);
+        $this->service()->ubah($auth, $nip, $this->isian(['no_hp' => '0812-1111']));
+        $this->service()->ubah($auth, $nip, $this->isian(['npwp' => '99.999']));
+        [$hHp, $hNpwp] = array_map('intval', array_column($this->db->table('pegawai_hist')->where('nip', $nip)->orderBy('id_pegawai_hist', 'ASC')->get()->getResultArray(), 'id_pegawai_hist'));
+
+        // Detail pengajuan hanya memuat kelompoknya.
+        $detail = $this->service()->pengajuan($super, $hNpwp);
+        $this->assertSame(['npwp'], array_column($detail['perubahan'], 'kolom'));
+        $this->assertSame(['npwp'], $detail['pengajuan']['kolom_diajukan']);
+
+        // Setujui NPWP: no_hp tidak ikut tersalin; pengajuan no_hp masih aktif → flag pegawai tetap 1.
+        $this->service()->prosesPengajuan($super, $hNpwp, 'setujui', null);
+        $this->assertSame(['99999', '55', 1], [$this->pegawai($nip)['npwp'], $this->pegawai($nip)['no_hp'], (int) $this->pegawai($nip)['flag_update']]);
+
+        // Setujui no_hp: NPWP yang sudah disetujui tidak kembali ke nilai snapshot lama pengajuan no_hp.
+        $this->service()->prosesPengajuan($super, $hHp, 'setujui', null);
+        $this->assertSame(['99999', '08121111'], [$this->pegawai($nip)['npwp'], $this->pegawai($nip)['no_hp']]);
+        $this->assertSame(PegawaiHistModel::FLAG_DISETUJUI, (int) $this->pegawai($nip)['flag_update'], 'tidak ada lagi pengajuan aktif');
+
+        // Field yang sudah diputus bisa diajukan lagi.
+        $this->service()->ubah($auth, $nip, $this->isian(['npwp' => '99.999', 'no_hp' => '0812-1111', 'nik' => '888']));
+        $this->assertSame('nik', $this->db->table('pegawai_hist')->where('nip', $nip)->orderBy('id_pegawai_hist', 'DESC')->get()->getRow()->kolom_diajukan);
+    }
+
+    public function testTolakSatuPengajuanTidakMenyentuhPengajuanLain(): void
+    {
+        [$nip, $auth] = $this->aktorSelaras();
+        $super        = $this->auth(Role::SUPER_ADMIN);
+        $this->service()->ubah($auth, $nip, $this->isian(['no_hp' => '0812-1111']));
+        $this->service()->ubah($auth, $nip, $this->isian(['npwp' => '99.999']));
+        [$hHp, $hNpwp] = array_map('intval', array_column($this->db->table('pegawai_hist')->where('nip', $nip)->orderBy('id_pegawai_hist', 'ASC')->get()->getResultArray(), 'id_pegawai_hist'));
+
+        $this->service()->prosesPengajuan($super, $hHp, 'tolak', 'Nomor tidak aktif');
+
+        $this->assertSame(PegawaiHistModel::FLAG_DIAJUKAN, (int) $this->db->table('pegawai_hist')->where('id_pegawai_hist', $hNpwp)->get()->getRow()->flag_update);
+        $this->assertSame(['55', '11', 1], [$this->pegawai($nip)['no_hp'], $this->pegawai($nip)['npwp'], (int) $this->pegawai($nip)['flag_update']]);
+
+        // no_hp sudah diputus → boleh diajukan lagi walau NPWP masih ditinjau.
+        $this->service()->ubah($auth, $nip, $this->isian(['no_hp' => '0812-2222']));
+        $this->assertSame(3, $this->db->table('pegawai_hist')->where('nip', $nip)->countAllResults());
+    }
+
+    public function testVersiPengajuanBerbeda409DanSudahDiproses409(): void
+    {
+        [$nip, $auth] = $this->aktorSelaras();
+        $super        = $this->auth(Role::SUPER_ADMIN);
+        $this->service()->ubah($auth, $nip, $this->isian(['no_hp' => '0812-1111']));
+        $hist = $this->db->table('pegawai_hist')->where('nip', $nip)->get()->getRowArray();
+
+        $this->assertGalatApi(409, 'pengajuan_berubah', [], fn () => $this->service()->prosesPengajuan($super, (int) $hist['id_pegawai_hist'], 'setujui', null, '2000-01-01 00:00:00'));
+        $this->assertSame('55', $this->pegawai($nip)['no_hp']);
+
+        $this->service()->prosesPengajuan($super, (int) $hist['id_pegawai_hist'], 'setujui', null, (string) $hist['updated_at']);
+        $this->assertSame('08121111', $this->pegawai($nip)['no_hp']);
+        $this->assertGalatApi(409, 'pengajuan_sudah_diproses', [], fn () => $this->service()->prosesPengajuan($super, (int) $hist['id_pegawai_hist'], 'tolak', 'x'));
+    }
+
+    public function testRole1BolehMengubahFieldLainSelamaPengajuanAktif(): void
+    {
+        // K5 hanya mengunci field yang diajukan; field lain tetap bisa diubah langsung, pengajuan tetap aktif.
+        [$nip, $auth] = $this->aktorSelaras();
+        $this->service()->ubah($auth, $nip, $this->isian(['no_hp' => '0812-1111']));
+
+        $hasil = $this->service()->ubah($this->auth(Role::SUPER_ADMIN), $nip, $this->isian(['npwp' => '77']));
+
+        $this->assertSame('langsung', $hasil['jalur']);
+        $this->assertSame(['77', '55', 1], [$this->pegawai($nip)['npwp'], $this->pegawai($nip)['no_hp'], (int) $this->pegawai($nip)['flag_update']]);
+        $this->assertSame(PegawaiHistModel::FLAG_DIAJUKAN, (int) $this->db->table('pegawai_hist')->where('nip', $nip)->get()->getRow()->flag_update);
+    }
+
+    public function testPengajuanLamaTanpaKolomDiajukanMengunciSemuaDanDisalinUtuh(): void
+    {
+        // D-4: tanpa backfill — NULL (pengajuan sebelum CR-228) mengunci semua kelompok; disetujui → salin seperti dulu.
+        [$nip, $auth] = $this->aktorSelaras();
+        $this->service()->ubah($auth, $nip, $this->isian(['no_hp' => '0812-1111']));
+        $hist = $this->db->table('pegawai_hist')->where('nip', $nip)->get()->getRowArray();
+        $this->db->table('pegawai_hist')->where('id_pegawai_hist', $hist['id_pegawai_hist'])->update(['kolom_diajukan' => null, 'npwp' => '4242']);
+
+        $this->assertGalatApi(422, 'field_sedang_ditinjau', ['npwp'], fn () => $this->service()->ubah($auth, $nip, $this->isian(['npwp' => '1234'])));
+        $this->assertGalatApi(422, 'field_sedang_diajukan', ['nik'], fn () => $this->service()->ubah($this->auth(Role::SUPER_ADMIN), $nip, $this->isian(['nik' => '1234'])));
+
+        $this->service()->prosesPengajuan($this->auth(Role::SUPER_ADMIN), (int) $hist['id_pegawai_hist'], 'setujui', null);
+        $this->assertSame(['08121111', '4242'], [$this->pegawai($nip)['no_hp'], $this->pegawai($nip)['npwp']]);
+    }
+
+    public function testPemilikDanAdminSatkerDiluarLingkupTidakBisaMemprosesPengajuan(): void
+    {
+        [$nip, $auth] = $this->aktorSelaras();
+        $this->service()->ubah($auth, $nip, $this->isian(['no_hp' => '0812-1111']));
+        $id = (int) $this->db->table('pegawai_hist')->where('nip', $nip)->get()->getRow()->id_pegawai_hist;
+
+        $this->assertForbidden(fn () => $this->service()->prosesPengajuan($this->auth(Role::ADMIN_SATKER, $this->buatSatker()), $id, 'setujui', null));
+        $this->assertForbidden(fn () => $this->service()->prosesPengajuan($auth, $id, 'setujui', null));
+        $this->assertSame(PegawaiHistModel::FLAG_DIAJUKAN, (int) $this->db->table('pegawai_hist')->where('id_pegawai_hist', $id)->get()->getRow()->flag_update);
+    }
+
+    /**
+     * Pegawai role 2 yang biodatanya sama persis dengan {@see self::isian()} (termasuk email akun): pengajuan hanya
+     * berisi kelompok yang diubah test.
+     *
+     * @return array{0: string, 1: AuthContext, 2: array<string, mixed>}
+     */
+    private function aktorSelaras(): array
+    {
+        $nip = $this->pegawaiLengkap([], [
+            'npwp'            => '11', 'nik' => '22', 'bpjs_kes' => '33', 'no_taspen' => '44', 'no_hp' => '55',
+            'no_telp_kerabat' => '66', 'jenis_kelamin' => 1,
+        ]);
+        $id = $this->buatAkunUntuk($nip, Role::PEGAWAI, ['email' => 'pegawai@contoh.test']);
+
+        return [$nip, $this->authUntukAkun($id), (array) $this->db->table('pengguna')->where('id_pengguna', $id)->get()->getRowArray()];
     }
 
     private function service(): BiodataService
