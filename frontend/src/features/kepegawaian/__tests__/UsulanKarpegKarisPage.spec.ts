@@ -405,3 +405,22 @@ describe('Usulan Karpeg/Karis — tampilan V5 (CR-233)', () => {
     expect(toastTeks().some((t) => t.startsWith('Pengajuan terkirim|'))).toBe(true)
   })
 })
+
+describe('Usulan Karpeg/Karis — pola gulir page-fill (CR-235)', () => {
+  it('antrean (role 1/4/5): section page-fill → kartu kaca fill → kartu tabel fill → wadah table-fill', async () => {
+    await mountPage(Role.SUPER_ADMIN)
+    expect(q('[data-testid="usulan-karpeg-karis-section"]')?.classList.contains('page-fill')).toBe(true)
+    const gulir = q('[data-testid="usulan-gulir"]')!
+    expect(gulir.classList.contains('table-fill')).toBe(true)
+    expect(gulir.querySelector('[data-testid="usulan-table"]')).not.toBeNull()
+    // Rantai tinggi: setiap pembungkus antara page-fill dan table-fill adalah kolom flex yang boleh menyusut (min-h-0).
+    expect(q('[data-testid="usulan-karpeg"]')?.className).toContain('min-h-0')
+    expect(q('[data-testid="usulan-karpeg"]')?.parentElement?.className).toContain('min-h-0')
+  })
+
+  it('pengusul (role 2): daftar pendek tetap menggulir normal (tanpa page-fill/table-fill)', async () => {
+    await mountPage(Role.PEGAWAI)
+    expect(q('[data-testid="usulan-karpeg-karis-section"]')?.classList.contains('page-fill')).toBe(false)
+    expect(q('[data-testid="usulan-gulir"]')?.classList.contains('table-fill')).toBe(false)
+  })
+})
