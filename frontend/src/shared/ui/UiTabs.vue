@@ -8,7 +8,11 @@
  *                 Pegawai, frame `2428:16478`): garis dasar tipis, tab aktif teks navy tebal + garis bawah navy 2px, tab
  *                 lain teks sekunder. Varian terpisah supaya tab `underline` modul lain tidak berubah.
  *
- * Reusable. Pola WAI-ARIA tablist: panah kiri/kanan berpindah tab, tab aktif saja yang fokusable.
+ * Reusable. Pola WAI-ARIA tablist: panah kiri/kanan berpindah tab, Home/End ke tab pertama/terakhir (CR-229 R1), tab aktif
+ * saja yang fokusable.
+ *
+ * CR-229 R1: `underline-v5` tanpa `-mb-px` — tablist ber-`overflow-x-auto` (overflow-y ikut auto) memotong garis aktif 2px
+ * menjadi 1px; kini sama dengan varian `underline` lama (garis aktif 2px utuh di atas garis dasar).
  */
 import { computed, ref, watch } from 'vue'
 
@@ -36,10 +40,13 @@ watch(
 
 const activeIndex = computed(() => props.items.findIndex((item) => item.value === props.modelValue))
 
+function pilih(index: number): void {
+  emit('update:modelValue', props.items[index].value)
+  tabRefs.value[index]?.focus()
+}
+
 function move(delta: number): void {
-  const next = (activeIndex.value + delta + props.items.length) % props.items.length
-  emit('update:modelValue', props.items[next].value)
-  tabRefs.value[next]?.focus()
+  pilih((activeIndex.value + delta + props.items.length) % props.items.length)
 }
 </script>
 
@@ -51,6 +58,8 @@ function move(delta: number): void {
     :class="variant === 'underline' || variant === 'underline-v5' ? 'border-b border-v5-border-subtle' : ''"
     @keydown.left.prevent="move(-1)"
     @keydown.right.prevent="move(1)"
+    @keydown.home.prevent="items.length && pilih(0)"
+    @keydown.end.prevent="items.length && pilih(items.length - 1)"
   >
     <button
       v-for="(item, index) in items"
@@ -64,7 +73,7 @@ function move(delta: number): void {
       :class="[
         variant === 'underline-v5'
           ? [
-              '-mb-px border-b-2 px-4 py-3 text-[0.875rem] leading-5',
+              'border-b-2 px-4 py-3 text-[0.875rem] leading-5',
               item.value === modelValue
                 ? 'border-brand-primary font-semibold text-brand-primary'
                 : 'border-transparent text-v5-text-secondary hover:border-v5-border hover:text-v5-text',

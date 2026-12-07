@@ -11,6 +11,8 @@
  * tombol "Hapus" untuk mengosongkan pilihan; galat jenis/ukuran = kotak merah putus-putus berikon + pesan. Input file asli
  * tetap menutupi area (klik / Enter / Spasi membuka pemilih; kartu terpilih bisa diklik untuk mengganti berkas). Galat
  * ditautkan ke input lewat `aria-describedby`. Tanpa prop ini tampilan lama tidak berubah.
+ * CR-229 R1: kartu berkas terpilih juga memberi umpan balik saat berkas baru diseret (garis putus-putus + "Lepaskan berkas
+ * di sini" menggantikan ukuran), karena melepas berkas di situ mengganti pilihan.
  *
  * Reusable.
  */
@@ -158,14 +160,18 @@ function hapus(): void {
       <!-- CR-229 dropzone V5: kartu berkas terpilih. -->
       <div
         v-else-if="fileName"
-        class="flex items-center gap-3 rounded-v5-md border border-brand-tertiary/50 bg-white px-4 py-3 transition peer-focus-visible:ring-2 peer-focus-visible:ring-brand-tertiary peer-focus-visible:ring-offset-2"
+        class="flex items-center gap-3 rounded-v5-md border px-4 py-3 transition peer-focus-visible:ring-2 peer-focus-visible:ring-brand-tertiary peer-focus-visible:ring-offset-2"
+        :class="seret ? 'border-dashed border-brand-tertiary bg-brand-tertiary/5' : 'border-brand-tertiary/50 bg-white'"
+        :data-seret="seret || undefined"
         data-testid="file-preview"
       >
         <img v-if="pratinjau" :src="pratinjau" alt="Pratinjau berkas terpilih" class="h-10 w-10 shrink-0 rounded object-cover" />
         <FileText v-else class="h-6 w-6 shrink-0" :class="pdf ? 'text-danger' : 'text-brand-primary'" aria-hidden="true" />
         <div class="min-w-0 flex-1">
           <p class="truncate text-[0.875rem] font-medium leading-5 text-v5-text">{{ fileName }}</p>
-          <p class="text-[0.75rem] leading-4 text-v5-text-muted">{{ ukuran(fileSize) }}</p>
+          <p class="text-[0.75rem] leading-4" :class="seret ? 'font-medium text-brand-tertiary' : 'text-v5-text-muted'">
+            {{ seret ? 'Lepaskan berkas di sini' : ukuran(fileSize) }}
+          </p>
         </div>
         <button
           type="button"

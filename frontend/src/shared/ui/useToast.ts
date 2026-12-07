@@ -56,10 +56,12 @@ function jalankan(id: number, ms: number): void {
 
 function tampil(type: ToastType, message: string, opts: ToastOptions = {}): number {
   const id = ++urut
-  const next = [...items.value, { id, type, message, title: opts.title, duration: opts.duration ?? DURASI[type], action: opts.action }]
+  // CR-229 R1 (a11y): toast beraksi tidak hilang sendiri (aksi harus sempat dijangkau keyboard/pembaca layar), kecuali
+  // pemanggil memberi `duration` eksplisit.
+  const durasi = opts.duration ?? (opts.action ? Number.POSITIVE_INFINITY : DURASI[type])
+  const next = [...items.value, { id, type, message, title: opts.title, duration: durasi, action: opts.action }]
   for (const lama of next.slice(0, Math.max(0, next.length - TOAST_MAX))) buang(lama.id)
   items.value = next.slice(-TOAST_MAX)
-  const durasi = opts.duration ?? DURASI[type]
   if (Number.isFinite(durasi) && durasi > 0) jalankan(id, durasi)
   return id
 }

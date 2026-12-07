@@ -129,6 +129,21 @@ describe('Toast aksi (CR-229)', () => {
     await nextTick()
     expect(w.find('[data-ui="toast-action"]').exists()).toBe(false)
   })
+
+  it('R1 a11y: toast beraksi tidak hilang sendiri (aksi sempat dijangkau); duration eksplisit tetap dihormati; tanpa aksi tetap 5 detik', () => {
+    vi.useFakeTimers()
+    try {
+      const t = useToast()
+      t.info('Data diperbarui.', { action: { label: 'Muat ulang', onClick: () => {} } })
+      t.success('Tersimpan.')
+      t.info('Sementara.', { duration: 2000, action: { label: 'Urungkan', onClick: () => {} } })
+      expect(t.items.value.map((i) => i.duration)).toEqual([Number.POSITIVE_INFINITY, 5000, 2000])
+      vi.advanceTimersByTime(60_000)
+      expect(t.items.value.map((i) => i.message)).toEqual(['Data diperbarui.'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
 
 describe('UiFileField dropzone V5 (CR-229)', () => {
@@ -159,6 +174,21 @@ describe('UiFileField dropzone V5 (CR-229)', () => {
     expect(w.emitted('change')).toEqual([[expect.any(File)], [null]])
     expect(w.find('[data-testid="file-preview"]').exists()).toBe(false)
     expect(document.activeElement).toBe(input)
+  })
+
+  it('R1: berkas diseret ke kartu terpilih → umpan balik putus-putus + "Lepaskan berkas di sini"; lepas mengganti pilihan', async () => {
+    const w = mount(UiFileField, { props: { label: 'Ijazah', allowed: ['pdf'], maxMb: 5, appearance: 'dropzone' }, attachTo: document.body })
+    pilih(w.get('input[type="file"]').element as HTMLInputElement, berkas('lama.pdf'))
+    await nextTick()
+    const zona = w.get('[data-testid="file-dropzone"]')
+    await zona.trigger('dragenter')
+    const kartu = w.get('[data-testid="file-preview"]')
+    expect(kartu.attributes('data-seret')).toBe('true')
+    expect(kartu.classes()).toEqual(expect.arrayContaining(['border-dashed', 'border-brand-tertiary']))
+    expect(kartu.text()).toContain('Lepaskan berkas di sini')
+    await zona.trigger('drop', { dataTransfer: { files: [berkas('baru.pdf')] } })
+    expect(w.get('[data-testid="file-preview"]').attributes('data-seret')).toBeUndefined()
+    expect(w.get('[data-testid="file-preview"]').text()).toContain('baru.pdf')
   })
 
   it('galat jenis: kotak merah + pesan role=alert ditautkan ke input (aria-describedby, aria-invalid)', async () => {
@@ -210,6 +240,23 @@ describe('UiTabs underline-v5 (CR-229, P-25)', () => {
     await list.trigger('keydown', { key: 'ArrowLeft' })
     await nextTick()
     expect(pilihan.value).toBe('umum')
+    // R1: Home/End ke tab pertama/terakhir + fokus ikut.
+    await list.trigger('keydown', { key: 'End' })
+    await nextTick()
+    expect(pilihan.value).toBe('keluarga')
+    expect(document.activeElement).toBe(tabs()[2]!.element)
+    await list.trigger('keydown', { key: 'Home' })
+    await nextTick()
+    expect(pilihan.value).toBe('umum')
+    expect(document.activeElement).toBe(tabs()[0]!.element)
+  })
+
+  it('R1: garis aktif underline-v5 2px utuh — tanpa -mb-px (tablist overflow-x-auto memotongnya jadi 1px)', () => {
+    const w = mount(UiTabs, { props: { items, modelValue: 'umum', variant: 'underline-v5' } })
+    for (const tab of w.findAll('[role="tab"]')) {
+      expect(tab.classes()).toContain('border-b-2')
+      expect(tab.classes()).not.toContain('-mb-px')
+    }
   })
 
   it('varian underline lama tidak berubah (modul lain)', () => {
