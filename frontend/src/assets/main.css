@@ -34,6 +34,13 @@
   @media (min-width: 1024px) {
     html {
       --shell-gap: 1.25rem;
+      /*
+       * CR-220 (putusan Horii 03-12, opsi 4): skala tampilan desktop 90% — semua ukuran rem mengecil 0,9 seperti zoom
+       * browser 90%. Persen (bukan 14.4px) supaya setelan ukuran font browser pengguna tetap dihormati. Di bawah 1024 px
+       * tetap 100% (target sentuh HP tidak mengecil). Breakpoint sengaja tidak digeser. Kelas arbitrer [Npx] sudah
+       * dikonversi ke rem; px yang sengaja dipertahankan dijaga test `skalaPx.spec.ts`. Jangan pakai CSS `zoom`.
+       */
+      font-size: 90%;
     }
   }
 

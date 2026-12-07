@@ -275,7 +275,7 @@ describe('UserFormDialog — tata letak V5 (CR-197, pola UiFormDialog)', () => {
     mountDialog(null)
     await flushPromises()
     const dialog = document.body.querySelector<HTMLElement>('[data-ui="form-dialog"]')
-    expect(dialog?.className).toContain('max-w-[640px]')
+    expect(dialog?.className).toContain('max-w-[40rem]')
     const form = document.body.querySelector<HTMLFormElement>('form[data-testid="user-form"]')
     expect(form?.classList).not.toContain('md:grid-cols-2')
     for (const name of ['user_level', 'nip', 'name', 'email', 'username', 'password', 'id_unit', 'id_satker', 'status']) {

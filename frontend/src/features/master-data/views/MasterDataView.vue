@@ -107,7 +107,7 @@ const statusFilter = ref<MasterStatus | ''>('')
 /** Header tabel menempel di atas area gulir tabel (CR-060); sel Aksi punya sticky kanan sendiri (z-30). */
 const thSticky = 'sticky top-0 z-20 bg-slate-50'
 /** Sel header V5 (pola Akun CR-197). */
-const TH = 'whitespace-nowrap px-4 py-3 text-[12px] font-semibold uppercase leading-5 tracking-[0.4px] text-v5-text-muted'
+const TH = 'whitespace-nowrap px-4 py-3 text-[0.75rem] font-semibold uppercase leading-5 tracking-[0.4px] text-v5-text-muted'
 
 /** Filter status: kosong = Aktif & Tidak Aktif (tanpa Dihapus), lewat `clearable` UiSelect. */
 const STATUS_FILTER_OPTIONS = [
@@ -576,11 +576,11 @@ onMounted(() => {
         <h1
           ref="judul"
           tabindex="-1"
-          class="rounded-v5-sm text-[22px] font-semibold leading-[30px] tracking-[-0.3px] text-v5-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
+          class="rounded-v5-sm text-[1.375rem] font-semibold leading-[1.875rem] tracking-[-0.3px] text-v5-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
         >
           Master Data
         </h1>
-        <p class="mt-0.5 text-[13px] leading-5 text-v5-text-secondary">Referensi yang dipakai dropdown seluruh modul. Hanya Super Admin.</p>
+        <p class="mt-0.5 text-[0.8125rem] leading-5 text-v5-text-secondary">Referensi yang dipakai dropdown seluruh modul. Hanya Super Admin.</p>
       </template>
       <template v-if="meta || metaLoading" #actions>
         <UiButton v-if="meta" variant="accent" class="muncul" data-testid="master-add" @click="openCreate"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah {{ meta.label }}</UiButton>
@@ -599,7 +599,7 @@ onMounted(() => {
       <!-- Menu kiri = panel gulir mandiri; kolom data = kolom flex (filter tetap, tabel menggulir, paginasi tetap). -->
       <div
         v-else
-        class="grid min-h-0 flex-1 border-t border-v5-border-subtle lg:grid-cols-[200px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] xl:grid-cols-[232px_minmax(0,1fr)]"
+        class="grid min-h-0 flex-1 border-t border-v5-border-subtle lg:grid-cols-[12.5rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] xl:grid-cols-[14.5rem_minmax(0,1fr)]"
       >
         <nav
           ref="navEl"
@@ -625,7 +625,7 @@ onMounted(() => {
           >
             <p
               :id="`master-grup-${grup.key}`"
-              class="whitespace-nowrap px-2 text-[11px] font-semibold uppercase leading-4 tracking-[0.88px] text-v5-text-muted lg:px-3 lg:pb-1"
+              class="whitespace-nowrap px-2 text-[0.6875rem] font-semibold uppercase leading-4 tracking-[0.88px] text-v5-text-muted lg:px-3 lg:pb-1"
             >
               {{ grup.label }}
             </p>
@@ -633,7 +633,7 @@ onMounted(() => {
               v-for="m in grup.items"
               :key="m.key"
               type="button"
-              class="whitespace-nowrap rounded-v5-md px-3 py-2 text-left text-[14px] leading-5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary lg:whitespace-normal lg:break-words"
+              class="whitespace-nowrap rounded-v5-md px-3 py-2 text-left text-[0.875rem] leading-5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary lg:whitespace-normal lg:break-words"
               :class="m.key === activeKey ? 'bg-brand-secondary font-medium text-brand-primary' : 'text-v5-text-secondary hover:bg-[rgb(29_29_31/0.05)] hover:text-v5-text'"
               :aria-current="m.key === activeKey ? 'page' : undefined"
               :data-testid="`master-nav-${m.key}`"
@@ -647,10 +647,10 @@ onMounted(() => {
         <!-- CR-200 (B1): kerangka panel data selama meta dimuat (baris filter + tabel), ukuran setara isi nyata. -->
         <div v-if="metaLoading" class="flex min-h-0 min-w-0 flex-col" data-testid="master-data-skeleton">
           <div class="flex shrink-0 flex-wrap items-end gap-3 border-b border-v5-border-subtle px-5 py-3" aria-hidden="true">
-            <span class="block h-[38px] min-w-[200px] flex-1 rounded-v5-md bg-[rgb(15_23_42/0.12)] motion-safe:animate-pulse" />
+            <span class="block h-[2.375rem] min-w-[12.5rem] flex-1 rounded-v5-md bg-[rgb(15_23_42/0.12)] motion-safe:animate-pulse" />
             <span class="flex w-full flex-col gap-1 sm:w-52">
               <span class="block h-4 w-14 rounded bg-[rgb(15_23_42/0.12)] motion-safe:animate-pulse" />
-              <span class="block h-[38px] rounded-v5-md bg-[rgb(15_23_42/0.12)] motion-safe:animate-pulse" />
+              <span class="block h-[2.375rem] rounded-v5-md bg-[rgb(15_23_42/0.12)] motion-safe:animate-pulse" />
             </span>
           </div>
           <div class="table-fill bg-white">
@@ -664,7 +664,7 @@ onMounted(() => {
               v-model="search"
               :placeholder="`Cari kode / ${meta.name_label.toLowerCase()}`"
               :label="`Cari ${meta.label}`"
-              class="min-w-[200px] flex-1"
+              class="min-w-[12.5rem] flex-1"
               data-testid="master-search"
             />
             <UiSelect
@@ -734,7 +734,7 @@ onMounted(() => {
             data-testid="master-table-scroll"
             @scroll.passive="updateActionsShadow"
           >
-            <table class="min-w-full text-[14px] leading-5">
+            <table class="min-w-full text-[0.875rem] leading-5">
               <thead class="text-left" data-testid="master-thead">
                 <tr class="border-b border-v5-border-subtle">
                   <th v-if="meta.has_order" :class="[thSticky, TH, 'w-16']">Urutan</th>
@@ -753,7 +753,7 @@ onMounted(() => {
               <tbody class="divide-y divide-v5-border-subtle">
                 <tr v-for="(row, index) in items" :key="idOf(row)" class="group hover:bg-slate-50" :data-testid="`master-row-${idOf(row)}`">
                   <td v-if="meta.has_order" class="px-4 py-4 text-v5-text-secondary">{{ row.order }}</td>
-                  <td class="whitespace-nowrap px-4 py-4 font-mono text-[13px] text-v5-text-secondary">{{ idOf(row) }}</td>
+                  <td class="whitespace-nowrap px-4 py-4 font-mono text-[0.8125rem] text-v5-text-secondary">{{ idOf(row) }}</td>
                   <td class="px-4 py-4 font-medium text-v5-text">{{ nameOf(row) }}</td>
                   <td v-if="meta.parent" class="px-4 py-4 text-v5-text-secondary">{{ row.parent_nama ?? '—' }}</td>
                   <td class="px-4 py-4">

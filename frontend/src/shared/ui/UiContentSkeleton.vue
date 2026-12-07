@@ -63,7 +63,7 @@ const lebar = (i: number): string => LEBAR[(i - 1) % LEBAR.length]
     <div v-else-if="varian === 'form'" class="space-y-4 py-2">
       <div v-for="i in n" :key="i" class="space-y-2">
         <UiSkeleton width="8rem" />
-        <span class="block h-[38px] w-full rounded-v5-md bg-[rgb(15_23_42/0.12)] motion-safe:animate-pulse" aria-hidden="true" />
+        <span class="block h-[2.375rem] w-full rounded-v5-md bg-[rgb(15_23_42/0.12)] motion-safe:animate-pulse" aria-hidden="true" />
       </div>
     </div>
 
@@ -111,7 +111,7 @@ const lebar = (i: number): string => LEBAR[(i - 1) % LEBAR.length]
 
     <!-- Laporan: pola UiBarChart (area 280 px, pl-10, garis bantu, batang berpasangan per kategori, label, legenda). -->
     <div v-else-if="varian === 'grafik'" aria-hidden="true" data-skeleton-grafik>
-      <div class="relative h-[280px] pl-10 pt-6">
+      <div class="relative h-[17.5rem] pl-10 pt-6">
         <div v-for="g in 5" :key="g" class="absolute inset-x-0 flex items-center" :style="{ bottom: `${(g - 1) * 25}%` }">
           <span :class="BLOK" class="mr-2 h-2.5 w-6 rounded" />
           <span class="h-px flex-1 bg-[rgb(15_23_42/0.08)]" />

@@ -707,7 +707,7 @@ describe('DaftarPegawaiPage — tampilan V5 (CR-200 D)', () => {
     await flushPromises()
     const cari = document.body.querySelector<HTMLInputElement>('[data-testid="column-picker-search"]')
     expect(cari?.classList.contains('rounded-v5-md')).toBe(true)
-    expect(cari?.classList.contains('h-[38px]')).toBe(true)
+    expect(cari?.classList.contains('h-[2.375rem]')).toBe(true)
     expect(cari?.getAttribute('placeholder')).toBe('Cari kolom...')
     expect(document.body.querySelector(`label[for="${cari?.id}"]`)?.textContent).toBe('Cari kolom')
   })
@@ -721,7 +721,7 @@ describe('DaftarPegawaiPage — tampilan V5 (CR-200 D)', () => {
     const el = document.body.querySelector<HTMLElement>('[data-testid="column-picker"]')
     expect(el?.className).toContain('max-h-[var(--radix-popover-content-available-height)]')
     // CR-215: lebar popup 340 px (satu lajur), tetap dibatasi lebar layar.
-    expect(el?.className).toContain('w-[min(340px,calc(100vw-2rem))]')
+    expect(el?.className).toContain('w-[min(21.25rem,calc(100vw-2rem))]')
   })
 
   it('CR-217: toolbar berurutan Cari · Filter · Filter Kolom · Ekspor; kepala kartu hanya "+ Data Pegawai"', async () => {

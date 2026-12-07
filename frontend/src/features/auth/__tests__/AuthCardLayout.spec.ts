@@ -56,7 +56,7 @@ describe('AuthCardLayout (V5)', () => {
   })
 
   it('kartu memakai kelas kaca, dengan fallback solid untuk tanpa backdrop-filter, reduced transparency, dan forced colors', () => {
-    expect(pasang().get('[data-testid="auth-card"]').classes()).toEqual(expect.arrayContaining(['auth-glass', 'rounded-v5-2xl', 'max-w-[460px]']))
+    expect(pasang().get('[data-testid="auth-card"]').classes()).toEqual(expect.arrayContaining(['auth-glass', 'rounded-v5-2xl', 'max-w-[28.75rem]']))
     expect(sumber).toContain('-webkit-backdrop-filter: blur(44px) saturate(1.2)')
     expect(sumber).toContain('@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)))')
     expect(sumber).toContain('@media (prefers-reduced-transparency: reduce)')

@@ -103,9 +103,9 @@ const onSubmit = handleSubmit(async (values) => {
   <AuthCardLayout>
     <form class="flex flex-col gap-4" novalidate data-testid="reset-form" @submit="onSubmit">
       <div class="mb-2">
-        <h2 class="text-[17px] font-semibold leading-[26px] tracking-[-0.25px] text-v5-text">Buat Password Baru</h2>
+        <h2 class="text-[1.0625rem] font-semibold leading-[1.625rem] tracking-[-0.25px] text-v5-text">Buat Password Baru</h2>
         <!-- Lihat ChangePasswordView: access token lain tetap sah sampai kedaluwarsa (jwt.accessTtl, default 60 menit). -->
-        <p class="mt-1 text-[13px] leading-5 tracking-[-0.05px] text-v5-text-muted" data-testid="reset-note">
+        <p class="mt-1 text-[0.8125rem] leading-5 tracking-[-0.05px] text-v5-text-muted" data-testid="reset-note">
           Setelah berhasil, masuk dengan password baru. Sesi login akun ini di perangkat lain tidak bisa diperpanjang
           lagi dan berakhir paling lambat 60 menit kemudian.
         </p>
@@ -115,7 +115,7 @@ const onSubmit = handleSubmit(async (values) => {
         <p>{{ tokenRejected }}</p>
         <RouterLink
           :to="{ name: 'forgot-password' }"
-          class="mt-1 inline-block rounded-v5-sm text-[13px] font-medium leading-5 text-v5-link underline focus-visible:ring-2 focus-visible:ring-v5-blue focus-visible:ring-offset-2 focus-visible:ring-offset-white focus-visible:outline-none"
+          class="mt-1 inline-block rounded-v5-sm text-[0.8125rem] font-medium leading-5 text-v5-link underline focus-visible:ring-2 focus-visible:ring-v5-blue focus-visible:ring-offset-2 focus-visible:ring-offset-white focus-visible:outline-none"
           data-testid="reset-request-new"
         >
           Minta tautan reset baru
@@ -138,7 +138,7 @@ const onSubmit = handleSubmit(async (values) => {
             appearance="v5"
             :error="errors.token"
           />
-          <p class="text-[13px] leading-5 tracking-[-0.05px] text-v5-text-muted">
+          <p class="text-[0.8125rem] leading-5 tracking-[-0.05px] text-v5-text-muted">
             Tidak punya tautan?
             <RouterLink
               :to="{ name: 'forgot-password' }"
@@ -189,7 +189,7 @@ const onSubmit = handleSubmit(async (values) => {
 
       <RouterLink
         :to="{ name: 'login' }"
-        class="mx-auto inline-flex items-center gap-1 rounded-v5-sm text-[13px] font-medium leading-5 text-v5-link hover:underline focus-visible:ring-2 focus-visible:ring-v5-blue focus-visible:ring-offset-2 focus-visible:ring-offset-white focus-visible:outline-none"
+        class="mx-auto inline-flex items-center gap-1 rounded-v5-sm text-[0.8125rem] font-medium leading-5 text-v5-link hover:underline focus-visible:ring-2 focus-visible:ring-v5-blue focus-visible:ring-offset-2 focus-visible:ring-offset-white focus-visible:outline-none"
       >
         <ArrowLeft class="h-4 w-4" aria-hidden="true" />
         Kembali ke halaman masuk

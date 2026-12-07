@@ -155,8 +155,8 @@ const TUTUP =
     >
       <component :is="NADA[t.type].icon" class="mt-0.5 h-5 w-5 shrink-0" :class="NADA[t.type].ikon" aria-hidden="true" />
       <div class="min-w-0 flex-1" aria-hidden="true">
-        <p v-if="t.title" class="text-[14px] font-medium leading-[22px] text-v5-text">{{ t.title }}</p>
-        <p class="text-[13px] leading-5" :class="t.title ? 'text-v5-text-secondary' : 'text-v5-text'">{{ t.message }}</p>
+        <p v-if="t.title" class="text-[0.875rem] font-medium leading-[1.375rem] text-v5-text">{{ t.title }}</p>
+        <p class="text-[0.8125rem] leading-5" :class="t.title ? 'text-v5-text-secondary' : 'text-v5-text'">{{ t.message }}</p>
       </div>
       <button type="button" :class="TUTUP" :aria-label="`Tutup notifikasi: ${t.message}`" @click="tutup(t, $event)">
         <X class="h-4 w-4" aria-hidden="true" />

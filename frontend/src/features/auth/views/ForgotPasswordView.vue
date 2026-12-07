@@ -48,7 +48,7 @@ const bannerTone = computed<'danger' | 'warning'>(() => (banner.value?.kind === 
 
 /** CR-190: tautan "Kembali ke halaman masuk" gaya V5 (warna tautan + panah). */
 const LINK_KEMBALI =
-  'mx-auto inline-flex items-center gap-1 rounded-v5-sm text-[13px] font-medium leading-5 text-v5-link hover:underline focus-visible:ring-2 focus-visible:ring-v5-blue focus-visible:ring-offset-2 focus-visible:ring-offset-white focus-visible:outline-none'
+  'mx-auto inline-flex items-center gap-1 rounded-v5-sm text-[0.8125rem] font-medium leading-5 text-v5-link hover:underline focus-visible:ring-2 focus-visible:ring-v5-blue focus-visible:ring-offset-2 focus-visible:ring-offset-white focus-visible:outline-none'
 
 /** Token hanya dikembalikan backend di development; kotak ini tidak pernah tampil di build production. */
 const devToken = computed(() => (import.meta.env.DEV && result.value?.token ? result.value.token : null))
@@ -99,13 +99,13 @@ const onSubmit = handleSubmit(async (values) => {
 <template>
   <AuthCardLayout>
     <div v-if="result" class="flex flex-col gap-4" data-testid="forgot-result">
-      <h2 class="mb-2 text-[17px] font-semibold leading-[26px] tracking-[-0.25px] text-v5-text">Permintaan diterima</h2>
+      <h2 class="mb-2 text-[1.0625rem] font-semibold leading-[1.625rem] tracking-[-0.25px] text-v5-text">Permintaan diterima</h2>
 
       <!-- CR-190: pola frame Tautan Terkirim (2234-73379): Alert sukses (role="status" di root UiNotice, satu live
            region) berisi pesan backend + catatan masa berlaku. -->
       <UiNotice appearance="v5" tone="success">
         <p data-testid="forgot-message">{{ result.message }}</p>
-        <p class="mt-0.5 text-[13px] font-normal leading-5 tracking-[-0.05px] text-v5-text">
+        <p class="mt-0.5 text-[0.8125rem] font-normal leading-5 tracking-[-0.05px] text-v5-text">
           Tautan reset hanya berlaku sementara dan hanya bisa dipakai sekali. Jika tidak menerima tautan, hubungi
           Admin Kepegawaian satker Anda.
         </p>
@@ -113,7 +113,7 @@ const onSubmit = handleSubmit(async (values) => {
 
       <div
         v-if="devToken"
-        class="rounded-v5-md border border-dashed border-v5-warning bg-v5-warning-subtle px-3 py-2 text-[13px] leading-5 text-v5-warning-strong"
+        class="rounded-v5-md border border-dashed border-v5-warning bg-v5-warning-subtle px-3 py-2 text-[0.8125rem] leading-5 text-v5-warning-strong"
         data-testid="forgot-dev-token"
       >
         <p class="font-semibold">Mode pengembangan</p>
@@ -134,8 +134,8 @@ const onSubmit = handleSubmit(async (values) => {
 
     <form v-else class="flex flex-col gap-4" novalidate data-testid="forgot-form" @submit="onSubmit">
       <div class="mb-2">
-        <h2 class="text-[17px] font-semibold leading-[26px] tracking-[-0.25px] text-v5-text">Lupa Password</h2>
-        <p class="mt-1 text-[13px] leading-5 tracking-[-0.05px] text-v5-text-muted">
+        <h2 class="text-[1.0625rem] font-semibold leading-[1.625rem] tracking-[-0.25px] text-v5-text">Lupa Password</h2>
+        <p class="mt-1 text-[0.8125rem] leading-5 tracking-[-0.05px] text-v5-text-muted">
           Masukkan username/NIP akun Anda. Jika terdaftar, tautan untuk membuat password baru akan dikirimkan.
         </p>
       </div>
@@ -165,10 +165,10 @@ const onSubmit = handleSubmit(async (values) => {
         />
         <p
           v-if="submitCount > 0 && errors.captcha_token"
-          class="flex items-start gap-1 text-[13px] leading-5 tracking-[-0.05px] text-v5-error-strong"
+          class="flex items-start gap-1 text-[0.8125rem] leading-5 tracking-[-0.05px] text-v5-error-strong"
           role="alert"
         >
-          <CircleAlert class="mt-[3px] h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <CircleAlert class="mt-[0.1875rem] h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           {{ errors.captcha_token }}
         </p>
       </div>

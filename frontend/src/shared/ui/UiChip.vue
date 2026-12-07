@@ -29,7 +29,7 @@ const labelHapus = computed(() => props.removeLabel || `Hapus ${props.label}`.tr
 
 <template>
   <span
-    class="inline-flex max-w-full items-center gap-1 rounded-full bg-brand-secondary py-1 pl-3 text-[13px] font-medium leading-5 text-brand-primary"
+    class="inline-flex max-w-full items-center gap-1 rounded-full bg-brand-secondary py-1 pl-3 text-[0.8125rem] font-medium leading-5 text-brand-primary"
     :class="removable ? 'pr-1' : 'pr-3'"
     :data-testid="testid"
     data-ui="chip"
@@ -38,7 +38,7 @@ const labelHapus = computed(() => props.removeLabel || `Hapus ${props.label}`.tr
     <button
       v-if="removable"
       type="button"
-      class="grid h-6 w-6 shrink-0 place-items-center rounded-full text-brand-primary transition hover:bg-brand-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary disabled:cursor-not-allowed disabled:opacity-50"
+      class="-my-1 grid h-7 w-7 shrink-0 place-items-center rounded-full text-brand-primary transition hover:bg-brand-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary disabled:cursor-not-allowed disabled:opacity-50"
       :aria-label="labelHapus"
       :disabled="disabled"
       data-ui="chip-remove"

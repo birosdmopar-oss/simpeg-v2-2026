@@ -46,7 +46,7 @@ onBeforeUnmount(hentikan)
   <div>
     <div
       v-if="tampil"
-      class="pointer-events-none fixed inset-x-0 top-0 z-[70] h-[3px] overflow-hidden bg-brand-primary/15"
+      class="pointer-events-none fixed inset-x-0 top-0 z-[70] h-[0.1875rem] overflow-hidden bg-brand-primary/15"
       aria-hidden="true"
       data-ui="nav-progress"
     >

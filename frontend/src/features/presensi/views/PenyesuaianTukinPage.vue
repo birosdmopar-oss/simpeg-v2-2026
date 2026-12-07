@@ -177,7 +177,7 @@ onMounted(() => void muat())
       <UiNotice v-if="failure" tone="danger" data-testid="penyesuaian-tukin-failure">{{ failure }}</UiNotice>
 
       <div class="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-3">
-        <UiSearchInput v-model="nip" placeholder="Cari NIP" label="Cari NIP" class="min-w-[200px] flex-1" data-testid="penyesuaian-tukin-cari" />
+        <UiSearchInput v-model="nip" placeholder="Cari NIP" label="Cari NIP" class="min-w-[12.5rem] flex-1" data-testid="penyesuaian-tukin-cari" />
         <UiTextField v-model="bulan" type="month" label="Bulan berlaku" class="w-52" data-testid="penyesuaian-tukin-bulan" />
         <UiSelect
           v-model="status"

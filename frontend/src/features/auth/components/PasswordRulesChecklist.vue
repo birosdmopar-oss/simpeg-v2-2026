@@ -27,7 +27,7 @@ const items = computed<PasswordChecklistItem[]>(() => [
   <ul
     :class="
       isV5
-        ? 'space-y-1 rounded-v5-md border border-v5-border-subtle bg-v5-field px-3 py-2.5 text-[13px] leading-5 tracking-[-0.05px]'
+        ? 'space-y-1 rounded-v5-md border border-v5-border-subtle bg-v5-field px-3 py-2.5 text-[0.8125rem] leading-5 tracking-[-0.05px]'
         : 'space-y-1 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs'
     "
     aria-label="Syarat password"

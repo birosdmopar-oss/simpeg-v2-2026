@@ -190,7 +190,7 @@ onBeforeUnmount(() => {
     <UiCard :title="`Daftar ${JUDUL[jenis]}`" flush fill class="flex min-h-0 flex-1 flex-col">
       <div class="flex flex-wrap items-end gap-3 border-b border-slate-100 p-4">
         <UiSelect v-model="statusFilter" :options="FILTER_STATUS" clearable size="sm" placeholder="Semua status" aria-label="Filter status" class="w-44" />
-        <UiSearchInput v-model="search" :placeholder="`Cari ${jenis}`" :label="`Cari judul ${jenis}`" class="min-w-[200px] flex-1" />
+        <UiSearchInput v-model="search" :placeholder="`Cari ${jenis}`" :label="`Cari judul ${jenis}`" class="min-w-[12.5rem] flex-1" />
       </div>
       <div class="table-fill scrollbar-slim overflow-x-auto">
         <table class="min-w-full text-sm">

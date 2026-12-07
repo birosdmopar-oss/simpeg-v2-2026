@@ -32,14 +32,14 @@ const niceMax = computed(() => {
 
 const ticks = computed(() => Array.from({ length: 6 }, (_, i) => Math.round((niceMax.value / 5) * i)))
 const pct = (value: number): number => (value / niceMax.value) * 100
-const width = computed(() => `${Math.max(props.categories.length * props.minCategoryWidth, 320)}px`)
+const width = computed(() => `${Math.max(props.categories.length * props.minCategoryWidth, 320) / 16}rem`) // CR-220: rem supaya ikut skala 90%
 </script>
 
 <template>
   <figure class="w-full">
     <div class="scrollbar-slim overflow-x-auto pb-2">
       <div :style="{ minWidth: width }">
-        <div class="relative pl-10 pt-6" :style="{ height: `${height}px` }" role="img" :aria-label="caption || 'Diagram batang'">
+        <div class="relative pl-10 pt-6" :style="{ height: `${height / 16}rem` }" role="img" :aria-label="caption || 'Diagram batang'">
           <!-- Garis bantu + sumbu Y -->
           <div v-for="tick in ticks" :key="tick" class="pointer-events-none absolute inset-x-0 flex items-center" :style="{ bottom: `${pct(tick)}%` }">
             <span class="w-8 pr-2 text-right text-caption text-slate-400">{{ tick }}</span>

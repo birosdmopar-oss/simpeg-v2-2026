@@ -91,11 +91,11 @@ export default {
       borderRadius: {
         card: '0.875rem', // radius kartu & panel pada mockup redesign
         // CR-190: radius V5 (aditif; rounded-lg/xl/2xl bawaan tidak berubah).
-        'v5-sm': '10px',
-        'v5-md': '12px',
-        'v5-lg': '18px',
-        'v5-xl': '24px',
-        'v5-2xl': '30px',
+        'v5-sm': '0.625rem',
+        'v5-md': '0.75rem',
+        'v5-lg': '1.125rem',
+        'v5-xl': '1.5rem',
+        'v5-2xl': '1.875rem',
         // CR-194: pill V5 (radius/full 999).
         'v5-pill': '999px',
       },

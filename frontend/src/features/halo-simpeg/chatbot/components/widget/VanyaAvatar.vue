@@ -3,6 +3,8 @@
  * Avatar Vanya (F8-45): ilustrasi SVG widget dev (`dev:VP:29-62`) di-port sebagai komponen Vue. Foto opsional (PN8-7) =
  * aset statis FE yang belum diserahkan, jadi selalu SVG. Dekoratif: label ada di tombol/kepala jendela. `useId` menjaga id
  * gradien unik bila beberapa avatar tampil bersamaan (launcher, kepala jendela, avatar mini tiap balon).
+ * CR-220 R1: `size` (px pada skala 100%) diterapkan dalam rem lewat `style`, bukan atribut px SVG, supaya ikut skala 90%
+ * desktop bersama wadahnya (rem + overflow-hidden) dan tidak terpotong.
  */
 import { useId } from 'vue'
 
@@ -12,7 +14,7 @@ const gradien = `vanya-bg-${useId()}`
 </script>
 
 <template>
-  <svg :width="size" :height="size" viewBox="0 0 64 64" aria-hidden="true" focusable="false" class="block rounded-full" data-testid="vanya-avatar">
+  <svg :style="{ width: `${size / 16}rem`, height: `${size / 16}rem` }" viewBox="0 0 64 64" aria-hidden="true" focusable="false" class="block max-h-full max-w-full rounded-full" data-testid="vanya-avatar">
     <defs>
       <linearGradient :id="gradien" x1="0" y1="0" x2="1" y2="1">
         <stop offset="0" stop-color="#ffe3f0" />

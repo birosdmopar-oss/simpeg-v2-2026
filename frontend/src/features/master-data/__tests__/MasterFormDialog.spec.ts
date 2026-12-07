@@ -628,7 +628,7 @@ describe('MasterFormDialog — tata letak redesign (CR-028 / ISSUE-007)', () => 
     await flushPromises()
     const form = document.body.querySelector<HTMLFormElement>('form[data-testid="master-form"]')!
     expect(form.classList).not.toContain('md:grid-cols-2')
-    expect(document.body.querySelector<HTMLElement>('[data-ui="form-dialog"]')?.className).toContain('max-w-[800px]')
+    expect(document.body.querySelector<HTMLElement>('[data-ui="form-dialog"]')?.className).toContain('max-w-[50rem]')
     const title = document.body.querySelector<HTMLInputElement>('input[name="title"]')
     expect(title?.closest('[data-layout="inline"]')).not.toBeNull()
     expect(contentTextarea().closest('[data-layout="inline"]')).toBeNull()

@@ -143,7 +143,7 @@ describe('UiFormDialog', () => {
     expect(document.getElementById(dialog.getAttribute('aria-describedby')!)?.textContent?.trim()).toBe('Isi data agama.')
     expect(dialog.contains(document.activeElement)).toBe(true)
     expect(dialog.querySelector('[aria-label="Tutup"]')).not.toBeNull()
-    expect(dialog.className).toContain('max-w-[640px]')
+    expect(dialog.className).toContain('max-w-[40rem]')
     expect(dialog.querySelector('[data-ui="form-dialog-footer"] [data-testid="batal"]')).not.toBeNull()
   })
 
@@ -268,7 +268,7 @@ describe('ConfirmDialog tone (aditif)', () => {
     await new Promise((r) => setTimeout(r, 0))
     expect(document.activeElement?.textContent?.trim()).toBe('Batal')
     const isi = document.querySelector('[role="alertdialog"]') as HTMLElement
-    expect(isi.className).toContain('max-w-[440px]')
+    expect(isi.className).toContain('max-w-[27.5rem]')
     expect(isi.querySelector('[data-ui="confirm-icon"]')?.getAttribute('aria-hidden')).toBe('true')
   })
 
@@ -363,7 +363,7 @@ describe('layout form inline (aditif)', () => {
   it('UiTextField layout="inline": grid label 180 px | kontrol, label tetap terhubung ke input', () => {
     const w = mount(UiTextField, { props: { label: 'Nama Agama', required: true, layout: 'inline', state: 'error', helpText: 'Wajib diisi.' } })
     expect(w.attributes('data-layout')).toBe('inline')
-    expect(w.classes()).toEqual(expect.arrayContaining(['sm:grid', 'sm:grid-cols-[180px_minmax(0,1fr)]']))
+    expect(w.classes()).toEqual(expect.arrayContaining(['sm:grid', 'sm:grid-cols-[11.25rem_minmax(0,1fr)]']))
     const label = w.get('label')
     expect(label.text()).toBe('Nama Agama *')
     expect(label.attributes('for')).toBe(w.get('input').attributes('id'))
@@ -405,7 +405,7 @@ describe('UiSearchInput meneruskan atribut ke <input>', () => {
     expect(input.attributes('aria-label')).toBe('Cari akun')
     expect(w.classes()).toContain('w-64')
     expect(w.attributes('data-testid')).toBeUndefined()
-    expect(input.classes()).toEqual(expect.arrayContaining(['h-[38px]', 'rounded-v5-md']))
+    expect(input.classes()).toEqual(expect.arrayContaining(['h-[2.375rem]', 'rounded-v5-md']))
   })
 })
 
@@ -423,7 +423,7 @@ describe('R1 (review CR-195)', () => {
     await flushPromises()
     for (const b of document.querySelectorAll('[role="alertdialog"] button')) {
       expect(b.className).toContain('w-full')
-      expect(b.className).toContain('h-[38px]')
+      expect(b.className).toContain('h-[2.375rem]')
       expect(b.className).toContain('sm:flex-1')
       expect(b.className.split(/\s+/)).not.toContain('flex-1')
     }

@@ -146,7 +146,7 @@ const toneV5 = computed(() => {
 })
 
 const controlClassV5 = computed(() => [
-  'block h-[38px] w-full rounded-v5-md border px-[14px] text-[14px] leading-[22px] tracking-[-0.1px] text-v5-text outline-none transition',
+  'block h-[2.375rem] w-full rounded-v5-md border px-[0.875rem] text-[0.875rem] leading-[1.375rem] tracking-[-0.1px] text-v5-text outline-none transition',
   'placeholder:text-v5-text-muted',
   slots.suffix ? 'pr-10' : '',
   toneV5.value.border,
@@ -174,22 +174,22 @@ const controlClass = computed(() => gayaV5.value ? controlClassV5.value : [
 const labelClass = computed(() =>
   gayaV5.value
     ? [
-        'mb-1 block text-[13px] leading-5 tracking-[-0.05px]',
+        'mb-1 block text-[0.8125rem] leading-5 tracking-[-0.05px]',
         isV5.value ? '' : 'font-medium',
-        inline.value ? 'sm:mb-0 sm:pt-[9px]' : '',
+        inline.value ? 'sm:mb-0 sm:pt-[0.5625rem]' : '',
         toneV5.value.label,
       ]
     : ['mb-1 block text-body2 font-medium', tone.value.label],
 )
 const helpClass = computed(() =>
   gayaV5.value
-    ? ['mt-1 flex items-start gap-1 text-[13px] leading-5 tracking-[-0.05px]', toneV5.value.help]
+    ? ['mt-1 flex items-start gap-1 text-[0.8125rem] leading-5 tracking-[-0.05px]', toneV5.value.help]
     : ['mt-1 text-caption', tone.value.help],
 )
 </script>
 
 <template>
-  <div :class="[fullWidth ? 'w-full' : '', inline ? 'sm:grid sm:grid-cols-[180px_minmax(0,1fr)] sm:items-start sm:gap-x-4' : '']" :data-layout="inline ? 'inline' : undefined">
+  <div :class="[fullWidth ? 'w-full' : '', inline ? 'sm:grid sm:grid-cols-[11.25rem_minmax(0,1fr)] sm:items-start sm:gap-x-4' : '']" :data-layout="inline ? 'inline' : undefined">
     <!-- Tampilan stacked: label di atas kotak (layout inline: di kiri). -->
     <label v-if="label && appearance !== 'outlined'" :for="id" :class="labelClass">
       {{ label }}<span v-if="required" :class="gayaV5 ? 'text-v5-error-strong' : 'text-danger'"> *</span>
@@ -257,7 +257,7 @@ const helpClass = computed(() =>
       :class="helpClass"
       :role="effState === 'error' ? 'alert' : undefined"
     >
-      <CircleAlert v-if="gayaV5 && effState === 'error'" class="mt-[3px] h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      <CircleAlert v-if="gayaV5 && effState === 'error'" class="mt-[0.1875rem] h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       <span>{{ help }}</span>
     </p>
     </div>

@@ -97,14 +97,14 @@ const SOFT: Record<Varian, string> = {
 
 /** CR-195: bentuk pill V5 (§3.1) — md tinggi 38 / padding 20 / Body Medium 14; sm 32; lg 48. */
 const SIZES = {
-  sm: 'h-8 gap-1.5 rounded-full px-3.5 text-[13px]',
-  md: 'h-[38px] gap-2 rounded-full px-5 text-[14px]',
-  lg: 'h-12 gap-2 rounded-full px-6 text-[15px]',
+  sm: 'h-8 gap-1.5 rounded-full px-3.5 text-[0.8125rem]',
+  md: 'h-[2.375rem] gap-2 rounded-full px-5 text-[0.875rem]',
+  lg: 'h-12 gap-2 rounded-full px-6 text-[0.9375rem]',
 } as const
 
 /** V5 Primary (spesifikasi §3.1): pill 38, padding 20, gap 8, Body/Medium 14/22. */
 const V5_BASE =
-  'inline-flex h-[38px] select-none items-center justify-center gap-2 rounded-full px-5 text-[14px] font-medium leading-[22px] tracking-[-0.1px] transition focus-visible:ring-2 focus-visible:ring-v5-blue focus-visible:ring-offset-2 focus-visible:ring-offset-white focus-visible:outline-none'
+  'inline-flex h-[2.375rem] select-none items-center justify-center gap-2 rounded-full px-5 text-[0.875rem] font-medium leading-[1.375rem] tracking-[-0.1px] transition focus-visible:ring-2 focus-visible:ring-v5-blue focus-visible:ring-offset-2 focus-visible:ring-offset-white focus-visible:outline-none'
 
 const v5State = computed(() => {
   if (props.disabled && !props.loading) return 'cursor-not-allowed bg-v5-disabled text-v5-text-disabled'
@@ -122,7 +122,7 @@ const classes = computed(() =>
   props.appearance === 'v5'
     ? [V5_BASE, v5State.value, props.block ? 'w-full' : '']
     : [
-        'inline-flex select-none items-center justify-center font-medium leading-[22px] tracking-[-0.1px] transition',
+        'inline-flex select-none items-center justify-center font-medium leading-[1.375rem] tracking-[-0.1px] transition',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2 focus-visible:ring-offset-white',
         'disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
         SIZES[props.size],

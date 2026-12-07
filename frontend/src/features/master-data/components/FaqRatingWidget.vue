@@ -104,17 +104,17 @@ const FAQ_ALASAN_MAKS = 255
 
 <template>
   <section v-if="visible" class="rounded-v5-lg border border-v5-border-subtle bg-brand-secondary/60 p-4" aria-live="polite" data-testid="faq-rating">
-    <p v-if="step === 'done'" class="flex items-center gap-2 text-[14px] font-medium text-success-strong" data-testid="faq-rating-done">
+    <p v-if="step === 'done'" class="flex items-center gap-2 text-[0.875rem] font-medium text-success-strong" data-testid="faq-rating-done">
       <CircleCheck class="h-5 w-5 shrink-0" aria-hidden="true" /> {{ doneMessage }}
     </p>
 
     <div v-else-if="step === 'ask'">
-      <p class="text-[14px] font-medium text-v5-text">Apakah artikel ini membantu?</p>
-      <p class="text-[13px] text-v5-text-secondary">Penilaian Anda membantu kami meningkatkan kualitas artikel ini.</p>
+      <p class="text-[0.875rem] font-medium text-v5-text">Apakah artikel ini membantu?</p>
+      <p class="text-[0.8125rem] text-v5-text-secondary">Penilaian Anda membantu kami meningkatkan kualitas artikel ini.</p>
       <div class="mt-3 flex flex-wrap gap-2">
         <button
           type="button"
-          class="inline-flex h-[38px] items-center gap-1.5 rounded-full border border-success/40 bg-white px-4 text-[14px] font-medium text-success-strong transition hover:bg-success-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+          class="inline-flex h-[2.375rem] items-center gap-1.5 rounded-full border border-success/40 bg-white px-4 text-[0.875rem] font-medium text-success-strong transition hover:bg-success-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
           :disabled="submitting"
           data-testid="faq-rate-yes"
           @click="send(1)"
@@ -123,7 +123,7 @@ const FAQ_ALASAN_MAKS = 255
         </button>
         <button
           type="button"
-          class="inline-flex h-[38px] items-center gap-1.5 rounded-full border border-v5-border bg-white px-4 text-[14px] font-medium text-v5-text transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+          class="inline-flex h-[2.375rem] items-center gap-1.5 rounded-full border border-v5-border bg-white px-4 text-[0.875rem] font-medium text-v5-text transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
           :disabled="submitting"
           data-testid="faq-rate-no"
           @click="openReason"
@@ -150,15 +150,15 @@ const FAQ_ALASAN_MAKS = 255
             type="text"
             placeholder="Tuliskan alasan Anda"
             aria-label="Alasan lainnya"
-            class="block h-[38px] w-full rounded-v5-md border px-3 text-[14px] text-v5-text outline-none transition focus:border-brand-tertiary focus:ring-2 focus:ring-brand-tertiary focus:ring-offset-2"
+            class="block h-[2.375rem] w-full rounded-v5-md border px-3 text-[0.875rem] text-v5-text outline-none transition focus:border-brand-tertiary focus:ring-2 focus:ring-brand-tertiary focus:ring-offset-2"
             :class="fieldErrors.other ? 'border-danger bg-danger-soft' : 'border-v5-border bg-white'"
             :aria-invalid="Boolean(fieldErrors.other)"
             :aria-describedby="fieldErrors.other ? `${radioName}-other-error` : undefined"
             data-testid="faq-reason-other"
           />
-          <p v-if="fieldErrors.other" :id="`${radioName}-other-error`" class="mt-1 text-[12px] text-danger-strong" role="alert">{{ fieldErrors.other }}</p>
+          <p v-if="fieldErrors.other" :id="`${radioName}-other-error`" class="mt-1 text-[0.75rem] text-danger-strong" role="alert">{{ fieldErrors.other }}</p>
         </div>
-        <p v-if="fieldErrors.choice" :id="`${radioName}-error`" class="text-[12px] text-danger-strong" role="alert">{{ fieldErrors.choice }}</p>
+        <p v-if="fieldErrors.choice" :id="`${radioName}-error`" class="text-[0.75rem] text-danger-strong" role="alert">{{ fieldErrors.choice }}</p>
       </div>
       <div class="flex gap-2">
         <UiButton type="submit" :loading="submitting" :disabled="submitting" data-testid="faq-reason-submit">
@@ -168,7 +168,7 @@ const FAQ_ALASAN_MAKS = 255
       </div>
     </form>
 
-    <p v-if="serverError" class="mt-3 rounded-v5-md bg-danger-soft px-3 py-2 text-[13px] text-danger-strong" role="alert" data-testid="faq-rating-error">
+    <p v-if="serverError" class="mt-3 rounded-v5-md bg-danger-soft px-3 py-2 text-[0.8125rem] text-danger-strong" role="alert" data-testid="faq-rating-error">
       {{ serverError }}
     </p>
   </section>

@@ -28,7 +28,7 @@ const PEMISAH = 'breadcrumb-pemisah'
 
 <template>
   <nav aria-label="Jejak halaman">
-    <ol class="flex flex-wrap items-center gap-1.5 text-[13px] leading-5">
+    <ol class="flex flex-wrap items-center gap-1.5 text-[0.8125rem] leading-5">
       <!-- Pemisah "/" = pseudo-elemen CSS ber-alt kosong (lihat PEMISAH); nav + ol sudah bermakna jejak bagi pembaca layar. -->
       <li
         v-for="(item, index) in items"

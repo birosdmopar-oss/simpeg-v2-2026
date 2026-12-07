@@ -12,7 +12,7 @@ describe('UiButton appearance="v5"', () => {
   it('pill 38 navy + glow, ring fokus 2 lapis; tidak memakai kelas tampilan bawaan', () => {
     const w = mount(UiButton, { props: { appearance: 'v5', block: true }, slots: { default: 'Masuk' } })
     const cls = w.classes()
-    expect(cls).toEqual(expect.arrayContaining(['h-[38px]', 'rounded-full', 'bg-v5-primary', 'text-white', 'shadow-v5-button', 'w-full']))
+    expect(cls).toEqual(expect.arrayContaining(['h-[2.375rem]', 'rounded-full', 'bg-v5-primary', 'text-white', 'shadow-v5-button', 'w-full']))
     expect(cls).toEqual(expect.arrayContaining(['hover:bg-v5-primary-hover', 'active:bg-v5-primary-pressed']))
     // R1 P3: ring utilitas (menang atas :focus-visible global main.css), bukan box-shadow yang tertimpa.
     expect(cls).toEqual(
@@ -42,7 +42,7 @@ describe('UiButton appearance="v5"', () => {
 
   it('variant secondary: isi abu V5 12%, teks gelap, tanpa glow navy', () => {
     const cls = mount(UiButton, { props: { appearance: 'v5', variant: 'secondary' } }).classes()
-    expect(cls).toEqual(expect.arrayContaining(['h-[38px]', 'rounded-full', 'bg-v5-disabled', 'text-v5-text', 'hover:bg-v5-secondary-hover', 'focus-visible:ring-v5-blue']))
+    expect(cls).toEqual(expect.arrayContaining(['h-[2.375rem]', 'rounded-full', 'bg-v5-disabled', 'text-v5-text', 'hover:bg-v5-secondary-hover', 'focus-visible:ring-v5-blue']))
     expect(cls).not.toContain('bg-v5-primary')
     expect(cls).not.toContain('shadow-v5-button')
   })
@@ -73,7 +73,7 @@ describe('UiButton appearance="v5"', () => {
 
   it('tampilan bawaan (CR-195): pill navy 38 + glow token brand (bukan kelas appearance v5)', () => {
     const cls = mount(UiButton).classes()
-    expect(cls).toEqual(expect.arrayContaining(['bg-brand-primary', 'h-[38px]', 'rounded-full', 'shadow-v5-button']))
+    expect(cls).toEqual(expect.arrayContaining(['bg-brand-primary', 'h-[2.375rem]', 'rounded-full', 'shadow-v5-button']))
     expect(cls).not.toContain('bg-v5-primary')
   })
 })
@@ -87,7 +87,7 @@ describe('UiTextField appearance="v5"', () => {
     const input = w.find('input')
     expect(label.attributes('for')).toBe(input.attributes('id'))
     expect(input.attributes('aria-required')).toBe('true')
-    expect(input.classes()).toEqual(expect.arrayContaining(['h-[38px]', 'rounded-v5-md', 'border-v5-border']))
+    expect(input.classes()).toEqual(expect.arrayContaining(['h-[2.375rem]', 'rounded-v5-md', 'border-v5-border']))
     expect(input.classes()).toEqual(expect.arrayContaining(['focus:ring-2', 'focus:ring-v5-blue', 'focus:ring-offset-2', 'focus:ring-offset-white']))
     expect(input.attributes('aria-invalid')).toBeUndefined()
   })
@@ -114,7 +114,7 @@ describe('UiTextField appearance="v5"', () => {
   it('tampilan bawaan stacked (CR-195): gaya field V5 berisi putih, border token danger, helper berikon', () => {
     const w = mount(UiTextField, { props: { label: 'L', state: 'error', helpText: 'Salah' } })
     expect(w.find('label').classes()).toEqual(expect.arrayContaining(['font-medium', 'text-v5-text']))
-    expect(w.find('input').classes()).toEqual(expect.arrayContaining(['h-[38px]', 'rounded-v5-md', 'border-danger', 'bg-white']))
+    expect(w.find('input').classes()).toEqual(expect.arrayContaining(['h-[2.375rem]', 'rounded-v5-md', 'border-danger', 'bg-white']))
     expect(w.find('input').classes()).not.toContain('bg-v5-field')
     expect(w.find('p').find('svg').exists()).toBe(true)
   })

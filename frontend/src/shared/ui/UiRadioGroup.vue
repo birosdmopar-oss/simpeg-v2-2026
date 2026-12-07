@@ -54,7 +54,7 @@ const id = useId()
   <fieldset class="min-w-0" :aria-describedby="helpText ? `${id}-help` : undefined">
     <legend
       v-if="label"
-      :class="labelHidden ? 'sr-only' : ['mb-2 text-[13px] font-medium leading-5', state === 'error' ? 'text-danger-strong' : 'text-v5-text']"
+      :class="labelHidden ? 'sr-only' : ['mb-2 text-[0.8125rem] font-medium leading-5', state === 'error' ? 'text-danger-strong' : 'text-v5-text']"
     >
       {{ label }}<span v-if="required" class="text-danger-strong"> *</span>
     </legend>
@@ -82,7 +82,7 @@ const id = useId()
           @change="emit('update:modelValue', opt.value)"
         />
         <span
-          class="pointer-events-none block rounded-full px-3 py-1 text-[13px] font-medium leading-5 transition peer-focus-visible:ring-2 peer-focus-visible:ring-brand-tertiary peer-focus-visible:ring-offset-2"
+          class="pointer-events-none block rounded-full px-3 py-1 text-[0.8125rem] font-medium leading-5 transition peer-focus-visible:ring-2 peer-focus-visible:ring-brand-tertiary peer-focus-visible:ring-offset-2"
           :class="
             modelValue === opt.value
               ? disabled || opt.disabled ? 'bg-brand-primary/40 text-white' : 'bg-brand-primary text-white'
@@ -98,7 +98,7 @@ const id = useId()
       <label
         v-for="opt in options"
         :key="opt.value"
-        class="group inline-flex items-center gap-2 text-[14px]"
+        class="group inline-flex items-center gap-2 text-[0.875rem]"
         :class="disabled || opt.disabled ? 'cursor-not-allowed text-v5-text-disabled' : 'cursor-pointer text-v5-text'"
       >
         <span class="relative inline-flex h-5 w-5 shrink-0">
@@ -131,7 +131,7 @@ const id = useId()
       </label>
     </div>
 
-    <p v-if="helpText" :id="`${id}-help`" class="mt-1 text-[13px] leading-5" :class="state === 'error' ? 'text-danger-strong' : 'text-v5-text-muted'">
+    <p v-if="helpText" :id="`${id}-help`" class="mt-1 text-[0.8125rem] leading-5" :class="state === 'error' ? 'text-danger-strong' : 'text-v5-text-muted'">
       {{ helpText }}
     </p>
   </fieldset>

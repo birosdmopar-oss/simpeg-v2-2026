@@ -158,7 +158,7 @@ onMounted(() => {
   void load()
 })
 
-const TH = 'whitespace-nowrap px-4 py-3 text-[12px] font-semibold uppercase leading-5 tracking-[0.4px] text-v5-text-muted'
+const TH = 'whitespace-nowrap px-4 py-3 text-[0.75rem] font-semibold uppercase leading-5 tracking-[0.4px] text-v5-text-muted'
 </script>
 
 <template>
@@ -168,18 +168,18 @@ const TH = 'whitespace-nowrap px-4 py-3 text-[12px] font-semibold uppercase lead
         <h1
           ref="judul"
           tabindex="-1"
-          class="rounded-v5-sm text-[22px] font-semibold leading-[30px] tracking-[-0.3px] text-v5-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
+          class="rounded-v5-sm text-[1.375rem] font-semibold leading-[1.875rem] tracking-[-0.3px] text-v5-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
         >
           Web Config
         </h1>
-        <p class="mt-0.5 max-w-3xl text-[13px] leading-5 text-v5-text-secondary">
+        <p class="mt-0.5 max-w-3xl text-[0.8125rem] leading-5 text-v5-text-secondary">
           Parameter sistem (identitas instansi, kop PDF, tarif potongan tukin, uang makan, dll.). Perubahan langsung dipakai
           aplikasi; menghapus nilai mengembalikannya ke nilai bawaan.
         </p>
       </template>
 
       <div class="flex shrink-0 flex-wrap items-end gap-3 border-b border-v5-border-subtle px-5 pb-4" data-testid="web-config-filters">
-        <UiSearchInput v-model="search" placeholder="Cari nama atau key" label="Cari web config" class="min-w-[200px] flex-1 sm:max-w-md" data-testid="web-config-search" />
+        <UiSearchInput v-model="search" placeholder="Cari nama atau key" label="Cari web config" class="min-w-[12.5rem] flex-1 sm:max-w-md" data-testid="web-config-search" />
       </div>
 
       <div v-if="loading" class="table-fill bg-white" data-testid="web-config-loading">
@@ -207,7 +207,7 @@ const TH = 'whitespace-nowrap px-4 py-3 text-[12px] font-semibold uppercase lead
         data-testid="web-config-table-scroll"
         @scroll.passive="updateActionsShadow"
       >
-        <table class="min-w-full text-[14px] leading-5">
+        <table class="min-w-full text-[0.875rem] leading-5">
           <thead class="text-left">
             <tr class="border-b border-v5-border-subtle">
               <th :class="TH">Nama</th>
@@ -225,14 +225,14 @@ const TH = 'whitespace-nowrap px-4 py-3 text-[12px] font-semibold uppercase lead
           <tbody v-for="group in groups" :key="group.name" class="divide-y divide-v5-border-subtle">
             <tr class="bg-brand-secondary/60">
               <!-- CR-058: label grup menempel di kiri area gulir (pasangan kolom Aksi sticky kanan), tidak ikut tergulir. -->
-              <th colspan="5" class="p-0 text-left text-[12px] font-semibold uppercase tracking-[0.4px] text-brand-primary" scope="colgroup">
+              <th colspan="5" class="p-0 text-left text-[0.75rem] font-semibold uppercase tracking-[0.4px] text-brand-primary" scope="colgroup">
                 <span class="sticky left-0 inline-block whitespace-nowrap px-4 py-2" :data-testid="`web-config-group-${group.name}`">{{ group.name }}</span>
               </th>
             </tr>
             <tr v-for="item in group.items" :key="item.config_name" class="group hover:bg-slate-50" :data-testid="`web-config-row-${testidOf(item)}`">
               <td class="px-4 py-3">
                 <div class="font-medium text-v5-text">{{ item.label }}</div>
-                <code class="text-[12px] text-v5-text-secondary">{{ item.config_name }}</code>
+                <code class="text-[0.75rem] text-v5-text-secondary">{{ item.config_name }}</code>
               </td>
               <td class="max-w-md whitespace-pre-line break-words px-4 py-3 text-v5-text" data-testid="web-config-value">{{ display(item) }}</td>
               <td class="px-4 py-3 text-v5-text-secondary">{{ item.type ? WEB_CONFIG_TYPE_LABELS[item.type] : '—' }}</td>
