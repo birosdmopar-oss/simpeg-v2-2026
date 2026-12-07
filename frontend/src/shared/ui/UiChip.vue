@@ -38,7 +38,7 @@ const labelHapus = computed(() => props.removeLabel || `Hapus ${props.label}`.tr
     <button
       v-if="removable"
       type="button"
-      class="grid h-6 w-6 shrink-0 place-items-center rounded-full text-brand-primary transition hover:bg-brand-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary disabled:cursor-not-allowed disabled:opacity-50"
+      class="-my-1 grid h-7 w-7 shrink-0 place-items-center rounded-full text-brand-primary transition hover:bg-brand-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary disabled:cursor-not-allowed disabled:opacity-50"
       :aria-label="labelHapus"
       :disabled="disabled"
       data-ui="chip-remove"
