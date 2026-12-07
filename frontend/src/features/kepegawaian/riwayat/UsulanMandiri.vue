@@ -323,10 +323,10 @@ const jumlahBerkas = (row: RiwayatRow): number => props.config.berkas.filter((b)
       </div>
 
       <template v-else>
-        <div class="mt-3 flex flex-wrap items-center gap-3 border-t border-slate-200 px-5 py-4" :class="modeSaya ? 'sr-only' : ''">
-          <!-- Jumlah hasil diumumkan pembaca layar (pola CR-231 R1). -->
-          <p class="sr-only" aria-live="polite" data-testid="usulan-jumlah">{{ rows.length }} data</p>
-          <div v-if="!modeSaya" class="w-56"><UiSelect v-model="statusFilter" :options="STATUS_OPTIONS" placeholder="Semua status" clearable aria-label="Saring status" data-field="status" /></div>
+        <!-- Jumlah hasil diumumkan pembaca layar (pola CR-231 R1); di luar wadah filter agar ada di kedua mode. -->
+        <p class="sr-only" aria-live="polite" data-testid="usulan-jumlah">{{ rows.length }} data</p>
+        <div v-if="!modeSaya" class="mt-3 flex flex-wrap items-center gap-3 border-t border-slate-200 px-5 py-4">
+          <div class="w-56"><UiSelect v-model="statusFilter" :options="STATUS_OPTIONS" placeholder="Semua status" clearable aria-label="Saring status" data-field="status" /></div>
         </div>
 
         <div class="scrollbar-slim overflow-x-auto" :class="modeSaya ? 'mt-3 border-t border-slate-200' : ''">
