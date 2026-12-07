@@ -95,6 +95,10 @@ describe('UiRadioGroup — ARIA wajib & galat (CR-231)', () => {
     expect(w.attributes('aria-required')).toBe('true')
     expect(w.attributes('aria-invalid')).toBe('true')
     expect(w.attributes('aria-describedby')).toBeTruthy()
+    const idLegend = w.attributes('aria-labelledby')
+    expect(idLegend).toBeTruthy()
+    expect(w.get('legend').attributes('id')).toBe(idLegend)
+    expect(w.get('legend').text()).toContain('Penghubung')
     expect(w.findAll('input[required]')).toHaveLength(0)
   })
 

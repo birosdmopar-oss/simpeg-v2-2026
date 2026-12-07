@@ -313,10 +313,22 @@ function onSubmit(teks: Record<string, string>, berkas: BerkasMap, jamak: Record
   void simpan(teks, berkas, jamak)
 }
 
+/**
+ * Batal/Esc mengosongkan nilai tertunda. Radix `AlertDialogAction` menutup dialog (update:open false) SEBELUM `confirm`
+ * dipancarkan pada klik yang sama, jadi pengosongan ditunda ke akhir event agar "Ya, ajukan" tetap mendapat nilainya.
+ */
+function onAjukanOpen(v: boolean): void {
+  ajukanOpen.value = v
+  if (!v) setTimeout(() => {
+    if (!ajukanOpen.value) tertunda = null
+  }, 0)
+}
+
 function onAjukan(): void {
   ajukanOpen.value = false
-  if (tertunda) void simpan(...tertunda)
+  const kirim = tertunda
   tertunda = null
+  if (kirim) void simpan(...kirim)
 }
 
 async function simpan(teks: Record<string, string>, berkas: BerkasMap, jamak: Record<string, string[]> = {}): Promise<void> {
@@ -329,7 +341,8 @@ async function simpan(teks: Record<string, string>, berkas: BerkasMap, jamak: Re
     else await riwayatService.create(props.nip, jenis.value, formFields.value, values, berkas)
     formOpen.value = false
     page.value = 1
-    toast.success(`Data ${props.config.singular} tersimpan.`, mengajukan.value ? { title: 'Pengajuan terkirim' } : {})
+    if (mengajukan.value) toast.success(`Data ${props.config.singular} diajukan dan menunggu persetujuan admin.`, { title: 'Pengajuan terkirim' })
+    else toast.success(`Data ${props.config.singular} tersimpan.`)
     await load()
   } catch (error) {
     const split = splitValidationErrors(
@@ -423,6 +436,8 @@ const TH = 'bg-slate-50 px-5 pb-3 pt-4 align-bottom text-[0.8125rem] font-semibo
 
       <template v-else>
         <div class="mt-3 flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 px-5 py-4">
+          <!-- CR-231 R1: jumlah hasil diumumkan pembaca layar (pengganti penghitung "N data" yang terlihat). -->
+          <p class="sr-only" aria-live="polite" data-testid="riwayat-jumlah">{{ filtered.length }} data</p>
           <div class="w-64 max-w-full"><UiSearchInput v-model="search" :placeholder="`Cari ${config.title.toLowerCase()}...`" :label="`Cari ${config.title.toLowerCase()}`" /></div>
         </div>
 
@@ -469,7 +484,7 @@ const TH = 'bg-slate-50 px-5 pb-3 pt-4 align-bottom text-[0.8125rem] font-semibo
                       {{ row.reason_note }}
                     </p>
                   </td>
-                  <td v-if="hasActions" class="sticky right-0 bg-white px-5 py-3 text-right">
+                  <td v-if="hasActions" class="sticky right-0 bg-white px-5 py-4 text-right">
                     <RowActionsMenu
                       :actions="rowActions(row)"
                       :label="`Aksi untuk ${rowLabel(row)}`"
@@ -559,7 +574,7 @@ const TH = 'bg-slate-50 px-5 pb-3 pt-4 align-bottom text-[0.8125rem] font-semibo
       description="Perubahan diajukan dan berlaku setelah disetujui admin."
       confirm-label="Ya, ajukan"
       tone="confirmation"
-      @update:open="(v) => (ajukanOpen = v)"
+      @update:open="onAjukanOpen"
       @confirm="onAjukan"
     />
   </div>

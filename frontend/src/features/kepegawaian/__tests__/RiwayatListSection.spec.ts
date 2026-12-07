@@ -909,9 +909,14 @@ describe('RiwayatListSection — tampilan V5 (CR-231)', () => {
     expect(wrapper.findAll('thead th').length).toBeGreaterThan(0)
   })
 
-  it('cari tanpa hasil → State Message "Tidak ada data yang cocok"', async () => {
+  it('cari tanpa hasil → State Message "Tidak ada data yang cocok"; jumlah hasil diumumkan (sr-only, aria-live)', async () => {
     const wrapper = await mountTab()
+    const jumlah = wrapper.get('[data-testid="riwayat-jumlah"]')
+    expect(jumlah.attributes('aria-live')).toBe('polite')
+    expect(jumlah.classes()).toContain('sr-only')
+    expect(jumlah.text()).toBe('3 data')
     await wrapper.get('input[type="search"]').setValue('zzz-tidak-ada')
+    expect(jumlah.text()).toBe('0 data')
     expect(wrapper.get('[data-testid="riwayat-empty"]').text()).toContain('Tidak ada data yang cocok')
   })
 
@@ -988,6 +993,7 @@ describe('RiwayatListSection — tampilan V5 (CR-231)', () => {
     expect(svc.create).not.toHaveBeenCalled()
     ;[...document.body.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')].find((b) => b.textContent?.trim() === 'Batal')?.click()
     await flushPromises()
+    await vi.waitFor(() => expect(q('[role="alertdialog"]')).toBeNull())
     expect(svc.create).not.toHaveBeenCalled()
 
     await submitForm()
@@ -996,7 +1002,7 @@ describe('RiwayatListSection — tampilan V5 (CR-231)', () => {
     await vi.waitFor(() => expect(svc.create).toHaveBeenCalledTimes(1))
     expect(svc.create.mock.calls[0][3]).toMatchObject({ id_jenjang_pendidikan: '7', tgl_lulus: '2012-08-30' })
     await flushPromises()
-    expect(toastTeks()).toContain('Pengajuan terkirim|Data pendidikan tersimpan.')
+    expect(toastTeks()).toEqual(['Pengajuan terkirim|Data pendidikan diajukan dan menunggu persetujuan admin.'])
   })
 
   it('P-15 pegawai mengubah baris → judul "Ajukan perubahan data?"; 422 sesudah "Ya, ajukan" → galat di form, dialog tetap terbuka', async () => {

@@ -56,12 +56,14 @@ const id = useId()
     role="radiogroup"
     :aria-required="required || undefined"
     :aria-invalid="state === 'error' || undefined"
+    :aria-labelledby="label ? `${id}-legend` : undefined"
     :aria-describedby="helpText ? `${id}-help` : undefined"
   >
     <!-- CR-231 (catatan review CR-230): role radiogroup + aria-required/aria-invalid agar "wajib" & galat terbaca pembaca
          layar (tanda * hanya visual); tanpa atribut `required` asli supaya tidak memicu validasi bawaan browser. -->
     <legend
       v-if="label"
+      :id="`${id}-legend`"
       :class="labelHidden ? 'sr-only' : ['mb-2 text-[0.8125rem] font-medium leading-5', state === 'error' ? 'text-danger-strong' : 'text-v5-text']"
     >
       {{ label }}<span v-if="required" class="text-danger-strong"> *</span>
