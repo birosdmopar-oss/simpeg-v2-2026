@@ -155,6 +155,14 @@ final class RiwayatEngineTest extends DatabaseTestCase
         $this->assertSame('1', (string) $hasil['status']);
     }
 
+    public function testProsesBarisStatusNullBukanSudahDiproses(): void
+    {
+        // Review R-5: data lama ber-status NULL belum pernah diajukan → 422 errors.status (bukan 409 "sudah diproses").
+        $id = $this->sisipRiwayat($this->pendidikanUji, $this->nip, ['tgl_lulus' => '2010-08-30', 'status' => null]);
+
+        $this->assertErrors(['status'], fn () => $this->engine()->proses($this->admin, $this->nip, 'pendidikan', $id, 'setujui', null));
+    }
+
     public function testPemilikMenarikPengajuanLaluTidakBisaDiproses(): void
     {
         // CR-228 D-1: pemilik boleh menghapus (menarik) baris Menunggu; sesudahnya baris tidak bisa diproses.

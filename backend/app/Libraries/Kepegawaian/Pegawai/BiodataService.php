@@ -215,11 +215,12 @@ final class BiodataService implements BiodataServiceInterface
             throw new ForbiddenException('Data pegawai yang sudah dihapus tidak bisa diubah.');
         }
 
-        $akun    = $db->table('pengguna')->select('id_pengguna, email')->where('nip', $nip)->get()->getRowArray();
-        $hasil   = (new ValidasiBiodata($db))->periksa($role, $data, $pegawai, is_array($akun) ? $akun['email'] : null);
-        $param   = $hasil['param'];
-        $email   = $hasil['email'];
-        $adaFoto = $foto instanceof UploadedFile && $foto->getError() !== UPLOAD_ERR_NO_FILE;
+        $akun     = $db->table('pengguna')->select('id_pengguna, email')->where('nip', $nip)->get()->getRowArray();
+        $validasi = new ValidasiBiodata($db);
+        $hasil    = $validasi->periksa($role, $data, $pegawai, is_array($akun) ? $akun['email'] : null);
+        $param    = $hasil['param'];
+        $email    = $hasil['email'];
+        $adaFoto  = $foto instanceof UploadedFile && $foto->getError() !== UPLOAD_ERR_NO_FILE;
 
         if (! $adaFoto && (string) ($pegawai['foto'] ?? '') === '') {
             throw ValidationException::forField('foto', 'Foto pegawai wajib diunggah.');
@@ -241,14 +242,21 @@ final class BiodataService implements BiodataServiceInterface
         // CR-228: semua pengajuan aktif NIP ini (terkunci; `pegawai` sudah FOR UPDATE di atas) → kelompok yang dikunci.
         $aktif    = $db->query("SELECT id_pegawai_hist, kolom_diajukan FROM {$tabelHist} WHERE nip = ? AND flag_update = ? FOR UPDATE", [$nip, PegawaiHistModel::FLAG_DIAJUKAN])->getResultArray();
         $terkunci = KelompokBiodata::terkunci($aktif);
-        // Email = email akun; pegawai tanpa akun tidak punya email yang bisa diajukan/disinkron (ApprovalBiodata::sinkronEmail).
-        $diubah  = KelompokBiodata::berubah(array_merge($pegawai, $param), $pegawai, is_array($akun) ? $email : null, is_array($akun) ? $akun['email'] : null, $adaFoto);
+        // Pembanding = data sekarang yang dinormalisasi dengan jalur yang sama (review S-1): nilai tersimpan tidak kanonis
+        // (NPWP berformat, sisa `*_lain`, spasi) tidak dianggap berubah. Email = email akun; pegawai tanpa akun tidak punya
+        // email yang bisa diajukan/disinkron (ApprovalBiodata::sinkronEmail).
+        $acuan   = $validasi->normalAktif($role, $pegawai, is_array($akun) ? $akun['email'] : null);
+        $diubah  = KelompokBiodata::berubah(array_merge($pegawai, $param), array_merge($pegawai, $acuan['param']), is_array($akun) ? $email : null, is_array($akun) ? $acuan['email'] : null, $adaFoto);
         $bentrok = array_intersect_key($terkunci, array_flip($diubah));
 
         if ($role === Role::SUPER_ADMIN) {
             if ($bentrok !== []) {
                 throw self::galatKunci($bentrok, 'field_sedang_diajukan', 'sedang diajukan pegawai (pengajuan #%d). Setujui atau tolak pengajuan itu lebih dulu.');
             }
+
+            // Kelompok yang sedang diajukan tidak berubah nilainya (sudah dicek di atas); kolomnya juga tidak ditulis ulang
+            // dalam bentuk ternormalisasi, supaya yang tersimpan tetap persis seperti saat pengajuan dibuat.
+            $param = array_diff_key($param, array_flip(KelompokBiodata::kolom(array_keys($terkunci))));
 
             if ($adaFoto) {
                 $param['foto'] = $kolom->simpan($foto, self::aturanFoto(), 'pegawai', 'foto', 'foto');

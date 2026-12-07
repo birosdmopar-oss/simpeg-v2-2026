@@ -48,7 +48,8 @@ final class KunciPengajuan
             throw new ApiException($pesan, 422, ['status' => [$pesan]], self::KODE_PEMILIK);
         }
 
-        $pesan = 'Data ini sedang diajukan pegawai. Proses (setujui/tolak) pengajuan ini lebih dulu.';
+        // Netral: pada alur Usulan pengajunya role 3, bukan pegawai (review R-5).
+        $pesan = 'Data ini sedang menunggu persetujuan. Setujui atau tolak pengajuan ini lebih dulu sebelum mengubahnya.';
 
         throw new ApiException($pesan, 422, ['status' => [$pesan]], self::KODE_ADMIN);
     }

@@ -152,7 +152,7 @@ final class ApprovalBiodata
         $email   = $this->emailAkun($nip);
 
         return [
-            'pengajuan'   => self::denganKelompok($this->tampil($hist)),
+            'pengajuan'   => ['ada_foto' => KelompokBiodata::fotoDiajukan($hist)] + self::denganKelompok($this->tampil($hist)),
             'pegawai'     => $this->tampil($pegawai) + ['email' => $email],
             'perubahan'   => $this->perubahan($hist, $pegawai, $email),
             'can_process' => (int) $hist['flag_update'] === PegawaiHistModel::FLAG_DIAJUKAN
@@ -171,9 +171,8 @@ final class ApprovalBiodata
             throw new ForbiddenException('Anda tidak berhak melihat pengajuan ini.');
         }
 
-        $path = (string) ($hist['foto'] ?? '');
-
-        return $path === '' ? null : $path;
+        // CR-228 (review R-4): hanya foto yang benar-benar diajukan; baris tanpa kelompok `foto` → null (404).
+        return KelompokBiodata::fotoDiajukan($hist) ? (string) $hist['foto'] : null;
     }
 
     /**

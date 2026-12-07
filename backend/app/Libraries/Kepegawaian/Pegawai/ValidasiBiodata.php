@@ -162,6 +162,34 @@ final class ValidasiBiodata
      */
     public function periksa(int $role, array $data, array $pegawai, ?string $email): array
     {
+        return $this->normalisasi($role, $data, $pegawai, $email, true);
+    }
+
+    /**
+     * CR-228 (review S-1): data SEKARANG dinormalisasi dengan jalur yang sama seperti {@see self::periksa()} tanpa masukan
+     * klien — pembanding kunci per field, supaya nilai tersimpan yang tidak kanonis (NPWP berformat, sisa `*_lain`, spasi
+     * di ujung) tidak terbaca sebagai "berubah". Galat diabaikan: kolom yang gagal tidak ada di `param` (pemanggil memakai
+     * nilai mentah), dan permintaan yang membawanya ikut gagal di {@see self::periksa()}.
+     *
+     * @param array<string, mixed> $pegawai baris `pegawai` sekarang
+     *
+     * @return array{param: array<string, mixed>, email: string}
+     */
+    public function normalAktif(int $role, array $pegawai, ?string $email): array
+    {
+        return $this->normalisasi($role, [], $pegawai, $email, false);
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     * @param array<string, mixed> $pegawai
+     *
+     * @return array{param: array<string, mixed>, email: string}
+     *
+     * @throws ValidationException 422 per kolom (hanya bila $lempar)
+     */
+    private function normalisasi(int $role, array $data, array $pegawai, ?string $email, bool $lempar): array
+    {
         $this->errors = [];
         $isian        = self::isianUntuk($role);
         $nilai        = [];
@@ -221,7 +249,7 @@ final class ValidasiBiodata
             $this->gelarMuatPengajuan($pegawai);
         }
 
-        if ($this->errors !== []) {
+        if ($lempar && $this->errors !== []) {
             throw new ValidationException('Validasi gagal.', $this->errors);
         }
 

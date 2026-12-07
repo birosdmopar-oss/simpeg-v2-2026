@@ -490,6 +490,11 @@ final class RiwayatEngine implements RiwayatServiceInterface
      */
     private function jagaProses(?StatusRiwayat $status, ?string $versi = null, ?array $baris = null): void
     {
+        if ($status === null) {
+            // Data lama/impor ber-status NULL: belum pernah diajukan, bukan "sudah diproses" (review R-5) → 422 seperti dulu.
+            throw ValidationException::forField('status', 'Hanya data berstatus Menunggu yang dapat diproses.');
+        }
+
         if (! KunciPengajuan::sedangDitinjau($status)) {
             throw new ApiException('Pengajuan ini sudah diproses atau tidak lagi berlaku.', 409, null, 'pengajuan_sudah_diproses');
         }

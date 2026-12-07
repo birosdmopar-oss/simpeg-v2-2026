@@ -487,6 +487,58 @@ final class BiodataTest extends DatabaseTestCase
         $this->assertSame(PegawaiHistModel::FLAG_DIAJUKAN, (int) $this->db->table('pegawai_hist')->where('id_pegawai_hist', $id)->get()->getRow()->flag_update);
     }
 
+    public function testDataTersimpanTidakKanonisTidakDianggapBerubah(): void
+    {
+        // Review S-1: NPWP berformat, sisa provinsi_lahir_lain (bukan LAIN-LAIN), spasi di ujung → dinormalisasi saat
+        // simpan, tetapi bukan perubahan yang diajukan; isian yang tidak dikirim diambil dari data tersimpan.
+        $nip = $this->pegawaiLengkap([], [
+            'npwp'            => '12.345.678.9-012.000', 'nik' => '22', 'bpjs_kes' => '33', 'no_taspen' => '44', 'no_hp' => '55',
+            'no_telp_kerabat' => '66 ', 'jenis_kelamin' => 1, 'provinsi_lahir_lain' => 'sisa lama', 'jenis_kerabat' => ' Orang Tua ',
+        ]);
+        $auth  = $this->authUntukAkun($this->buatAkunUntuk($nip, Role::PEGAWAI, ['email' => 'pegawai@contoh.test']));
+        $isian = array_diff_key($this->isian(), array_flip(['npwp', 'no_telp_kerabat', 'jenis_kerabat']));
+
+        $this->assertGalatApi(422, 'tanpa_perubahan', ['biodata'], fn () => $this->service()->ubah($auth, $nip, $isian));
+
+        $this->service()->ubah($auth, $nip, ['no_hp' => '0812-1111'] + $isian);
+        $this->assertSame('no_hp', $this->db->table('pegawai_hist')->where('nip', $nip)->get()->getRow()->kolom_diajukan);
+
+        // Kelompok lain tetap bebas: pegawai mengajukan NIK, Super Admin mengubah No. TASPEN langsung.
+        $this->service()->ubah($auth, $nip, ['nik' => '777'] + $isian);
+        $this->service()->ubah($this->auth(Role::SUPER_ADMIN), $nip, ['no_taspen' => '999'] + $isian);
+        $this->assertSame(['no_hp', 'nik'], array_column($this->db->table('pegawai_hist')->where('nip', $nip)->orderBy('id_pegawai_hist', 'ASC')->get()->getResultArray(), 'kolom_diajukan'));
+        $this->assertSame(['999', '55', '22'], [$this->pegawai($nip)['no_taspen'], $this->pegawai($nip)['no_hp'], $this->pegawai($nip)['nik']]);
+        $this->assertSame('12345678901200', substr((string) $this->pegawai($nip)['npwp'], 0, 14), 'kolom bebas tetap dinormalisasi jalur langsung');
+
+        // Jalur langsung tidak menulis ulang kolom kelompok yang sedang diajukan (no_hp tetap persis).
+        $this->db->table('pegawai')->where('nip', $nip)->update(['no_hp' => '0812 55']);
+        $this->db->table('pegawai_hist')->where('nip', $nip)->where('kolom_diajukan', 'no_hp')->update(['no_hp' => '08121111']);
+        $this->service()->ubah($this->auth(Role::SUPER_ADMIN), $nip, ['no_taspen' => '888'] + array_diff_key($isian, ['no_hp' => 1]));
+        $this->assertSame(['888', '0812 55'], [$this->pegawai($nip)['no_taspen'], $this->pegawai($nip)['no_hp']]);
+    }
+
+    public function testFotoPengajuanHanyaBilaKelompokFotoDiajukan(): void
+    {
+        // Review R-4: pengajuan tanpa foto membawa salinan foto profil — bukan "foto pengajuan".
+        [$nip, $auth] = $this->aktorSelaras();
+        $super        = $this->auth(Role::SUPER_ADMIN);
+        $this->service()->ubah($auth, $nip, $this->isian(['no_hp' => '0812-1111']));
+        $this->service()->ubah($auth, $nip, $this->isian(), $this->berkasPng('foto1.png'));
+        [$hHp, $hFoto] = array_map('intval', array_column($this->db->table('pegawai_hist')->where('nip', $nip)->orderBy('id_pegawai_hist', 'ASC')->get()->getResultArray(), 'id_pegawai_hist'));
+
+        $this->assertFalse($this->service()->pengajuan($super, $hHp)['pengajuan']['ada_foto']);
+        $this->assertTrue($this->service()->pengajuan($super, $hFoto)['pengajuan']['ada_foto']);
+        $this->assertSame(['foto'], $this->service()->pengajuan($super, $hFoto)['pengajuan']['kolom_diajukan']);
+        $this->assertNotEmpty($this->service()->fotoPengajuan($super, $hFoto)['isi']);
+
+        try {
+            $this->service()->fotoPengajuan($super, $hHp);
+            $this->fail('Seharusnya 404');
+        } catch (NotFoundException) {
+            $this->addToAssertionCount(1);
+        }
+    }
+
     /**
      * Pegawai role 2 yang biodatanya sama persis dengan {@see self::isian()} (termasuk email akun): pengajuan hanya
      * berisi kelompok yang diubah test.

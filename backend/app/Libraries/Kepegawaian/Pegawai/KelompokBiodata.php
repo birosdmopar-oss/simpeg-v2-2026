@@ -119,7 +119,9 @@ final class KelompokBiodata
     }
 
     /**
-     * Isi `kolom_diajukan` → daftar kelompok; NULL/kosong → null (pengajuan lama = semua kelompok).
+     * Isi `kolom_diajukan` → daftar kelompok; NULL/kosong → null (pengajuan lama = semua kelompok). Isi yang tidak memuat
+     * satu pun kelompok yang dikenal (mis. kelompok diganti nama kelak) juga → null: lebih aman mengunci & menyalin semua
+     * daripada tidak mengunci apa pun.
      *
      * @return list<string>|null
      */
@@ -129,7 +131,22 @@ final class KelompokBiodata
             return null;
         }
 
-        return array_values(array_intersect(array_keys(self::KOLOM), array_map('trim', explode(',', $nilai))));
+        $kelompok = array_values(array_intersect(array_keys(self::KOLOM), array_map('trim', explode(',', $nilai))));
+
+        return $kelompok === [] ? null : $kelompok;
+    }
+
+    /**
+     * Pengajuan memuat foto (kelompok `foto` diajukan, atau pengajuan lama NULL) — baris hist lain hanya membawa salinan
+     * foto profil saat itu, bukan foto yang diajukan.
+     *
+     * @param array<string, mixed> $hist baris `pegawai_hist`
+     */
+    public static function fotoDiajukan(array $hist): bool
+    {
+        $kelompok = self::urai($hist['kolom_diajukan'] ?? null);
+
+        return ($kelompok === null || in_array('foto', $kelompok, true)) && (string) ($hist['foto'] ?? '') !== '';
     }
 
     /**

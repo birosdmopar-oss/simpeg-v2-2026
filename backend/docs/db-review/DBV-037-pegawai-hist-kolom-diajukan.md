@@ -65,7 +65,8 @@ ALTER TABLE `pegawai_hist`
 | Aksi | Perilaku |
 |---|---|
 | Pengajuan (role 2/3/6/7) | Baris aktif NIP dikunci `FOR UPDATE`. Kelompok yang berubah dihitung; bila ada yang sedang ditinjau → 422 `field_sedang_ditinjau` (tidak ada yang ditulis). Bila tidak ada perubahan → 422 `tanpa_perubahan`. Selain itu **INSERT** baris baru (`flag_update = 1`, `kolom_diajukan` = kelompok yang berubah); `pegawai.flag_update = 1`. Tidak pernah UPDATE pengajuan aktif. |
-| Ubah langsung role 1 (K5) | Kelompok yang berubah dan sedang diajukan → 422 `field_sedang_diajukan`; kelompok lain tetap ditulis langsung. Pengajuan aktif **tidak lagi** ditolak otomatis. |
+| Ubah langsung role 1 (K5) | Kelompok yang berubah dan sedang diajukan → 422 `field_sedang_diajukan`; kelompok lain tetap ditulis langsung, kolom kelompok yang sedang diajukan tidak ditulis ulang. Pengajuan aktif **tidak lagi** ditolak otomatis. |
+| "Berubah" | Dibandingkan dengan data sekarang yang dinormalisasi lewat jalur validasi yang sama (R1 review S-1), jadi nilai tersimpan tidak kanonis (NPWP berformat, sisa `*_lain`, spasi) tidak terbaca sebagai perubahan. Isi tanpa kelompok yang dikenal → diperlakukan seperti NULL. |
 | Setujui | Hanya kolom kelompok pengajuan itu yang disalin ke `pegawai` (NULL → semua kolom, seperti dulu). Email akun hanya disinkron bila kelompok `email` diajukan; foto hanya bila `foto` diajukan. |
 | Tolak | Hanya baris itu yang berubah `flag_update = 2`. |
 | `pegawai.flag_update` | Sesudah proses = 1 bila masih ada pengajuan aktif lain untuk NIP itu, selain itu 2/3 seperti sebelumnya. |
@@ -73,8 +74,9 @@ ALTER TABLE `pegawai_hist`
 
 Riwayat (K4, D-1, D-2, tanpa skema): baris berstatus 0 Menunggu (atau 3 Diproses bila aktif) pada alur self-service /
 usulan tidak bisa diubah isinya, lampirannya, atau anak keluarganya oleh role mana pun → 422 `data_sedang_ditinjau`
-(pemilik) / `data_sedang_diajukan` (admin). Pemilik tetap boleh menghapus (menarik) baris Menunggu (D-1). Proses baris
-yang bukan Menunggu → 409.
+(pemilik) / `data_sedang_diajukan` (admin). Pemilik tetap boleh menghapus (menarik) baris Menunggu (D-1); memproses
+baris yang sudah ditarik → 404 (status 10 = dihapus, sama dengan baris dihapus lain). Proses baris yang sudah diputus →
+409; status NULL (impor, belum pernah diajukan) → 422 `errors.status`.
 
 ## 4. Keputusan untuk DB Validator
 
