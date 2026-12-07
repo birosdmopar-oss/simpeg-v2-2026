@@ -31,6 +31,7 @@ import {
   UiStateMessage,
   UiTableSkeleton,
   useToast,
+  tipeStateGalat,
 } from '@/shared/ui'
 
 import HariLiburFormDialog from '../components/HariLiburFormDialog.vue'
@@ -127,7 +128,7 @@ async function load(): Promise<void> {
     total.value = result.total
   } catch (err) {
     error.value = messageOf(err, 'Gagal memuat hari libur.')
-    offline.value = isApiError(err) && err.isNetworkError
+    offline.value = tipeStateGalat(err) === 'offline'
   } finally {
     loading.value = false
     firstLoad.value = false

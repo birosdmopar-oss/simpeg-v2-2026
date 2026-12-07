@@ -21,6 +21,7 @@ vi.mock('../riwayat/riwayat.service', async (importOriginal) => {
 
 import { Role, type RoleCode } from '@/features/auth/types'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
+import { useToast } from '@/shared/ui'
 
 import { lampiranService } from '../services/lampiran.service'
 import { lkhService } from '../services/lkh.service'
@@ -62,7 +63,11 @@ afterEach(() => {
 })
 enableAutoUnmount(afterEach)
 
+/** CR-230: hasil aksi tampil sebagai toast (bukan UiNotice di halaman). */
+const toastTeks = () => useToast().items.value.map((t) => `${t.title ?? ''}|${t.message}`)
+
 beforeEach(() => {
+  useToast().clear()
   detail.mockReset()
   detail.mockResolvedValue(pegawaiDetail(TABS))
 })
@@ -105,7 +110,7 @@ describe('DetailPegawaiPage — data', () => {
     expect(wrapper.find('[data-testid="btn-ubah-data-umum"]').exists()).toBe(false)
   })
 
-  it('"Ubah Data Umum" (aksi.ubah_biodata) membuka form; pengajuan → pemberitahuan + detail dimuat ulang', async () => {
+  it('"Ubah Data Umum" (aksi.ubah_biodata) membuka form; pengajuan → konfirmasi (P-15) → toast "Pengajuan terkirim" + detail dimuat ulang', async () => {
     detail.mockResolvedValue(
       pegawaiDetail(TABS, { npwp: '1', bpjs_kes: '2', no_taspen: '3', jenis_kerabat: 'Anak', no_telp_kerabat: '4', ada_foto: true }, {
         aksi: { ubah_biodata: true, ubah_langsung: false, koreksi_nip: false, proses_biodata: false },
@@ -123,9 +128,11 @@ describe('DetailPegawaiPage — data', () => {
     await flushPromises()
     await new Promise((r) => setTimeout(r, 0))
     await flushPromises()
+    await vi.waitFor(() => expect(document.body.querySelector('[role="alertdialog"]')?.textContent ?? '').toContain('Ajukan perubahan data?'))
+    ;[...document.body.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')].find((b) => b.textContent?.includes('Ya, ajukan'))?.click()
 
     await vi.waitFor(() => expect(updateBiodata).toHaveBeenCalledWith(NIP, expect.objectContaining({ no_telp_kerabat: '4' }), null))
-    await vi.waitFor(() => expect(wrapper.text()).toContain('berhasil diajukan dan menunggu verifikasi admin'))
+    await vi.waitFor(() => expect(toastTeks()).toContain('Pengajuan terkirim|Perubahan data umum berhasil diajukan dan menunggu verifikasi admin.'))
     await vi.waitFor(() => expect(detail).toHaveBeenCalledTimes(2))
     await vi.waitFor(() => expect(wrapper.find('[data-testid="data-umum-form"]').exists()).toBe(false))
   })
@@ -141,6 +148,54 @@ describe('DetailPegawaiPage — data', () => {
     expect(card.attributes('data-kind')).toBe(kind)
     expect(card.text()).toContain(title)
     expect(wrapper.find('[data-testid="pegawai-header"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="pegawai-retry"]').exists()).toBe(false)
+  })
+
+  it('CR-230: bingkai kaca "Kelola Data" membungkus kartu identitas (tanpa pita), tab garis bawah (P-25), dan kartu Data Umum', async () => {
+    const { wrapper } = await mountDetail()
+    const bingkai = wrapper.get('[data-testid="kelola-data"]')
+    expect(bingkai.attributes('data-glass')).toBe('true')
+    expect(bingkai.get('h2').text()).toBe('Kelola Data')
+    expect(bingkai.get('[data-testid="pegawai-header"]').attributes('data-bingkai')).toBe('true')
+    expect(bingkai.get('[data-testid="riwayat-tabs"] [role="tab"][aria-selected="true"]').classes()).toEqual(expect.arrayContaining(['border-b-2', 'border-brand-primary']))
+    expect(bingkai.find('[data-testid="data-umum"]').exists()).toBe(true)
+  })
+
+  it('CR-230: memuat → skeleton detail di dalam bingkai (aria-busy), bukan blok pulse', async () => {
+    detail.mockReturnValue(new Promise(() => {}))
+    const { wrapper } = await mountDetail()
+    const sibuk = wrapper.get('[data-testid="kelola-data"] [aria-busy="true"]')
+    expect(sibuk.find('[data-ui="content-skeleton"][data-varian="detail"]').exists()).toBe(true)
+    expect(wrapper.find('.animate-pulse.h-40').exists()).toBe(false)
+  })
+
+  it.each([
+    [404, 'no-result'],
+    [403, 'no-permission'],
+    [501, 'no-data'],
+    [500, 'error'],
+    [null, 'offline'],
+  ] as const)('CR-230: galat %s → UiStateMessage tipe %s', async (status, tipe) => {
+    detail.mockRejectedValue(apiError(status))
+    const { wrapper } = await mountDetail()
+    expect(wrapper.get('[data-testid="pegawai-failure"] [data-state]').attributes('data-state')).toBe(tipe)
+  })
+
+  it('CR-230 (P-24): galat jaringan/lainnya → "Coba lagi" memuat ulang; tautan "Hubungi Halo Simpeg" hanya untuk role Halo', async () => {
+    detail.mockRejectedValueOnce(apiError(500))
+    const { wrapper } = await mountDetail(`/pegawai/${NIP}`, Role.PEGAWAI)
+    expect(wrapper.get('[data-testid="pegawai-halo"]').text()).toContain('Hubungi Halo Simpeg')
+    await wrapper.get('[data-testid="pegawai-retry"]').trigger('click')
+    await flushPromises()
+    expect(detail).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('[data-testid="pegawai-failure"]').exists()).toBe(false)
+  })
+
+  it('CR-230 (P-24): role di luar Halo Simpeg (Pimpinan) tidak diberi tautan Halo', async () => {
+    detail.mockRejectedValue(apiError(null))
+    const { wrapper } = await mountDetail(`/pegawai/${NIP}`, Role.PIMPINAN)
+    expect(wrapper.find('[data-testid="pegawai-retry"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="pegawai-halo"]').exists()).toBe(false)
   })
 })
 
@@ -281,7 +336,7 @@ describe('DetailPegawaiPage — aksi kartu', () => {
     const tolak = [...document.body.querySelectorAll<HTMLButtonElement>('button')].filter((b) => b.textContent?.trim() === 'Tolak').at(-1)
     tolak?.click()
     await vi.waitFor(() => expect(prosesPengajuan).toHaveBeenCalledWith(9, { aksi: 'tolak', reason_note: 'Lengkapi NPWP' }))
-    await vi.waitFor(() => expect(wrapper.text()).toContain('Pengajuan perubahan data umum ditolak.'))
+    await vi.waitFor(() => expect(toastTeks()).toContain('|Pengajuan perubahan data umum ditolak.'))
   })
 
   it('MAKE-014: pemilik melihat perubahan yang diajukannya (tanpa tombol proses)', async () => {

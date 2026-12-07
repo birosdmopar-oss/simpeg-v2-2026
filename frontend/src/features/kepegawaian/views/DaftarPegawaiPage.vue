@@ -50,6 +50,7 @@ import {
   UiSearchInput,
   UiSelect,
   UiStateMessage,
+  tipeStateKegagalan,
   UiTabs,
   useToast,
   type TabItem,
@@ -530,7 +531,7 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
 
         <!-- CR-215: galat memuat memakai State Message V5; teks = pesan yang sama seperti sebelumnya. -->
         <div v-if="failure" data-testid="pegawai-failure">
-          <UiStateMessage :type="failure.kind === 'unavailable' ? 'no-data' : 'error'" :title="failure.message">
+          <UiStateMessage :type="tipeStateKegagalan(failure.kind)" :title="failure.message">
             <template #actions>
               <UiButton variant="secondary" data-testid="pegawai-muat-ulang" @click="load()">Muat Ulang</UiButton>
             </template>

@@ -79,6 +79,11 @@ export interface FieldDef {
   /** Lebar penuh (2 kolom) pada form. */
   wide?: boolean
   /**
+   * CR-230 (aditif): isian `select` ditampilkan sebagai pilihan radio (`UiRadioGroup`) bila form ber-`appearance="v5"`.
+   * Pilihan, nilai, dan validasi tetap sama dengan `select`.
+   */
+  kontrol?: 'radio'
+  /**
    * Isian `ref` induk (sama dengan `MasterField::dependsOn` Definisi): opsi isian ini disaring `?parent=<nilai induk>`
    * dan dikosongkan saat induk berganti (dropdown berjenjang lewat `useCascadeOptions`).
    */

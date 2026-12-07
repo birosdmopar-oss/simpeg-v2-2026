@@ -3,6 +3,8 @@
  * Baris tab riwayat Detail Pegawai (§4.1.6, Gambar 23–24): tab bergaya pil (aktif = latar primary-subtle #EEF1FE + teks navy, CR-194; dulu kuning #FFC043) yang bisa
  * digulir dengan panah kiri/kanan, ditambah tombol "Semua Menu" yang membuka popup daftar lengkap dengan
  * kotak "Cari menu..." untuk mempersingkat waktu akses (anotasi dokumen).
+ *
+ * CR-230 (putusan Horii P-25 07-12): tab bergaris bawah `underline-v5` (Figma Fase 3 Kelola Data) menggantikan pil CR-194.
  */
 import { ChevronLeft, ChevronRight, Search } from 'lucide-vue-next'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'radix-vue'
@@ -47,18 +49,18 @@ watch(() => props.modelValue, () => void tampilkanAktif())
 </script>
 
 <template>
-  <div class="flex items-center gap-2" data-testid="riwayat-tabs">
+  <div class="flex items-end gap-2" data-testid="riwayat-tabs">
     <div ref="wrap" class="min-w-0 flex-1">
       <UiTabs
         :model-value="modelValue"
         :items="items"
-        variant="pill"
+        variant="underline-v5"
         aria-label="Menu riwayat pegawai"
         @update:model-value="select"
       />
     </div>
 
-    <div class="hidden shrink-0 items-center sm:flex">
+    <div class="hidden shrink-0 items-center self-center sm:flex">
       <button type="button" class="rounded-lg p-1.5 text-slate-400 transition hover:bg-white hover:text-slate-700" aria-label="Gulir menu ke kiri" @click="scroll(-1)">
         <ChevronLeft class="h-4 w-4" aria-hidden="true" />
       </button>
@@ -69,7 +71,7 @@ watch(() => props.modelValue, () => void tampilkanAktif())
 
     <PopoverRoot v-model:open="open">
       <PopoverTrigger as-child>
-        <UiButton variant="secondary" appearance="outline" class="shrink-0" data-testid="semua-menu">Semua Menu</UiButton>
+        <UiButton variant="secondary" appearance="outline" class="shrink-0 self-center" data-testid="semua-menu">Semua Menu</UiButton>
       </PopoverTrigger>
       <PopoverPortal>
         <PopoverContent

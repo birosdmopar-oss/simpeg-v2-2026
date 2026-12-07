@@ -15,6 +15,10 @@
  * Selama `loading` tombol konfirmasi memakai `aria-disabled` (bukan `disabled`) supaya fokus keyboard tidak lepas ke
  * body (R1 P1); pemanggil mengembalikan fokus ke pemicu setelah dialog ditutup.
  * Tanpa prop ini perilaku lama tidak berubah.
+ *
+ * CR-229 (aditif, P8 fondasi V5 Fase 3): slot bawaan = isi tambahan di antara deskripsi dan tombol, rata kiri — mis. kotak
+ * peringatan (`UiNotice`) atau isian alasan (`UiTextarea`) pada dialog Tolak. Fokus tetap terkunci di dialog (radix
+ * FocusScope), sehingga isian di slot bisa dicapai dengan Tab. Tanpa slot, tampilan tidak berubah.
  */
 import { CircleAlert, CircleHelp, TriangleAlert, Trash2 } from 'lucide-vue-next'
 import {
@@ -115,6 +119,9 @@ const TOMBOL =
         <AlertDialogDescription v-if="description" class="mt-2 text-[0.875rem] leading-[1.375rem] text-v5-text-secondary">
           {{ description }}
         </AlertDialogDescription>
+        <div v-if="$slots.default" class="mt-4 text-left" data-ui="confirm-isi">
+          <slot />
+        </div>
         <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row">
           <AlertDialogCancel :class="[TOMBOL, 'bg-v5-disabled text-v5-text hover:bg-v5-secondary-hover']" :disabled="loading">
             {{ cancelLabel }}

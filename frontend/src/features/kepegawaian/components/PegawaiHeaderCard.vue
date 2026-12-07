@@ -7,6 +7,9 @@
  *  - "⋯" untuk aksi jarang & berisiko (role 1): "Koreksi NIP" (B-06) lalu "Hapus Pegawai" paling bawah (merah).
  * Foto: `GET pegawai/{nip}/foto` (blob → object URL) bila `ada_foto`; gagal/tidak ada → avatar inisial. Status = kolom
  * `pegawai.status` (1 Aktif, 2 Tidak Aktif, 10 Dihapus — COMMENT DDL).
+ *
+ * CR-230 (aditif): `dalamBingkai` = kartu identitas di dalam bingkai "Kelola Data" V5 (Figma 2431:23505): tanpa pita,
+ * garis, dan bayangan kartu sendiri; foto bulat sejajar. Aksi (Arsip, Cetak, ⋯) tetap main.
  */
 import { Calendar, Folder, FolderOpen, IdCard, MoreHorizontal, PencilLine, Trash2, Upload, UserRound } from 'lucide-vue-next'
 import {
@@ -36,6 +39,8 @@ const props = withDefaults(
     deleting?: boolean
     /** Jenis cetak yang tersedia (aditif MAKE-014: DRH tersambung; Cetak Data Umum belum). */
     printKinds?: Array<'data-umum' | 'drh'>
+    /** CR-230: ditampilkan di dalam bingkai "Kelola Data" (tanpa pita & kartu sendiri). */
+    dalamBingkai?: boolean
   }>(),
   {
     canKoreksiNip: false,
@@ -109,20 +114,24 @@ const menuItem =
 </script>
 
 <template>
-  <section class="overflow-hidden rounded-card border border-slate-200 bg-white shadow-card" data-testid="pegawai-header">
-    <!-- Pita identitas: navy di kiri melengkung ke oranye. -->
-    <div class="relative h-6 bg-warning" aria-hidden="true">
+  <section
+    :class="dalamBingkai ? '' : 'overflow-hidden rounded-card border border-slate-200 bg-white shadow-card'"
+    :data-bingkai="dalamBingkai || undefined"
+    data-testid="pegawai-header"
+  >
+    <!-- Pita identitas: navy di kiri melengkung ke oranye (tidak dipakai di dalam bingkai V5). -->
+    <div v-if="!dalamBingkai" class="relative h-6 bg-warning" aria-hidden="true">
       <div class="absolute inset-y-0 left-0 w-[44%] rounded-br-[1.25rem] bg-brand-primary" />
     </div>
 
-    <div class="flex flex-wrap items-start gap-5 px-5 pb-5">
+    <div class="flex flex-wrap items-start gap-5" :class="dalamBingkai ? 'px-5 pb-2 pt-4' : 'px-5 pb-5'">
       <UiAvatar
         :name="detail.nama"
         :src="fotoUrl"
         size="2xl"
-        shape="rounded"
+        :shape="dalamBingkai ? 'circle' : 'rounded'"
         alt=""
-        class="-mt-3"
+        :class="dalamBingkai ? '' : '-mt-3'"
       />
 
       <!-- CR-049 D-F9: kolom identitas minimal 14rem; tombol aksi turun ke baris sendiri di layar sempit. -->

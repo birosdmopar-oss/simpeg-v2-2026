@@ -6,9 +6,17 @@
  * Berkas juga bisa diseret-lepas ke kolom; berkas yang lolos ditampilkan pratinjaunya (gambar = gambar kecil, selain
  * itu nama + ukuran) — CR-049 D-F6. Pesan tolak jenis/ukuran tetap sama untuk pilih maupun seret.
  *
+ * CR-229 (aditif, P8 fondasi V5 Fase 3; Figma "Upload Dokumen · Semua State" `2437:34817`): `appearance="dropzone"` =
+ * kotak putus-putus ber-tombol pil "Pilih berkas"; berkas terpilih tampil sebagai kartu bergaris (nama + ukuran) dengan
+ * tombol "Hapus" untuk mengosongkan pilihan; galat jenis/ukuran = kotak merah putus-putus berikon + pesan. Input file asli
+ * tetap menutupi area (klik / Enter / Spasi membuka pemilih; kartu terpilih bisa diklik untuk mengganti berkas). Galat
+ * ditautkan ke input lewat `aria-describedby`. Tanpa prop ini tampilan lama tidak berubah.
+ * CR-229 R1: kartu berkas terpilih juga memberi umpan balik saat berkas baru diseret (garis putus-putus + "Lepaskan berkas
+ * di sini" menggantikan ukuran), karena melepas berkas di situ mengganti pilihan.
+ *
  * Reusable.
  */
-import { File as FileIcon, FileText, Upload } from 'lucide-vue-next'
+import { CircleAlert, File as FileIcon, FileText, Upload } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, ref, useId } from 'vue'
 
 import { fileExtension, fileExtensionError } from '@/shared/utils/fileExtension'
@@ -22,8 +30,10 @@ const props = withDefaults(
     /** Baris pertama petunjuk, mis. "Berkas yang diunggah Arsip status". */
     hint?: string
     disabled?: boolean
+    /** CR-229: `dropzone` = tampilan Uploader V5 (Figma `2437:34817`). */
+    appearance?: 'default' | 'dropzone'
   }>(),
-  { hint: '', disabled: false },
+  { hint: '', disabled: false, appearance: 'default' },
 )
 
 const emit = defineEmits<{ change: [file: File | null] }>()
@@ -38,6 +48,7 @@ const pratinjau = ref<string | null>(null)
 const pdf = ref(false)
 
 const accept = computed(() => props.allowed.map((ext) => `.${ext}`).join(','))
+const dropzone = computed(() => props.appearance === 'dropzone')
 
 function lepasPratinjau(): void {
   if (pratinjau.value) URL.revokeObjectURL(pratinjau.value)
@@ -96,6 +107,13 @@ function onDrop(event: DragEvent): void {
   const file = event.dataTransfer?.files?.[0]
   if (file) proses(file)
 }
+
+/** CR-229 (dropzone): kosongkan pilihan berkas lewat tombol "Hapus" pada kartu terpilih; fokus kembali ke kolom. */
+function hapus(): void {
+  if (input.value) input.value.value = ''
+  proses(null)
+  input.value?.focus()
+}
 </script>
 
 <template>
@@ -105,6 +123,7 @@ function onDrop(event: DragEvent): void {
     <div
       class="relative"
       data-testid="file-dropzone"
+      :data-appearance="appearance"
       @dragenter.prevent="seret = !disabled"
       @dragover.prevent="seret = !disabled"
       @dragleave.prevent="seret = false"
@@ -117,11 +136,14 @@ function onDrop(event: DragEvent): void {
         class="peer absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
         :accept="accept"
         :disabled="disabled"
-        :aria-describedby="`${id}-hint`"
+        :aria-describedby="error ? `${id}-error ${id}-hint` : `${id}-hint`"
         :aria-invalid="error ? true : undefined"
         @change="onPick"
       />
+
+      <!-- Tampilan lama (bawaan). -->
       <div
+        v-if="!dropzone"
         class="flex h-11 items-center gap-2 rounded-lg border bg-white px-3 text-body1 transition peer-focus-visible:ring-2 peer-focus-visible:ring-brand-tertiary/40"
         :class="[
           error ? 'border-danger' : seret ? 'border-dashed border-brand-tertiary bg-brand-tertiary/5' : 'border-slate-300',
@@ -134,10 +156,62 @@ function onDrop(event: DragEvent): void {
           {{ seret ? 'Lepaskan berkas di sini' : fileName || 'Unggah berkas atau seret berkas ke sini' }}
         </span>
       </div>
+
+      <!-- CR-229 dropzone V5: kartu berkas terpilih. -->
+      <div
+        v-else-if="fileName"
+        class="flex items-center gap-3 rounded-v5-md border px-4 py-3 transition peer-focus-visible:ring-2 peer-focus-visible:ring-brand-tertiary peer-focus-visible:ring-offset-2"
+        :class="seret ? 'border-dashed border-brand-tertiary bg-brand-tertiary/5' : 'border-brand-tertiary/50 bg-white'"
+        :data-seret="seret || undefined"
+        data-testid="file-preview"
+      >
+        <img v-if="pratinjau" :src="pratinjau" alt="Pratinjau berkas terpilih" class="h-10 w-10 shrink-0 rounded object-cover" />
+        <FileText v-else class="h-6 w-6 shrink-0" :class="pdf ? 'text-danger' : 'text-brand-primary'" aria-hidden="true" />
+        <div class="min-w-0 flex-1">
+          <p class="truncate text-[0.875rem] font-medium leading-5 text-v5-text">{{ fileName }}</p>
+          <p class="text-[0.75rem] leading-4" :class="seret ? 'font-medium text-brand-tertiary' : 'text-v5-text-muted'">
+            {{ seret ? 'Lepaskan berkas di sini' : ukuran(fileSize) }}
+          </p>
+        </div>
+        <button
+          type="button"
+          class="relative z-10 shrink-0 rounded-full px-3 py-1 text-[0.8125rem] font-semibold text-brand-primary transition hover:bg-brand-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary disabled:cursor-not-allowed disabled:opacity-50"
+          :disabled="disabled"
+          :aria-label="`Hapus berkas ${fileName}`"
+          data-testid="file-hapus"
+          @click="hapus"
+        >
+          Hapus
+        </button>
+      </div>
+
+      <!-- CR-229 dropzone V5: kosong / seret / galat. -->
+      <div
+        v-else
+        class="flex flex-col items-center gap-2 rounded-v5-md border border-dashed px-4 py-5 text-center transition peer-focus-visible:ring-2 peer-focus-visible:ring-brand-tertiary peer-focus-visible:ring-offset-2"
+        :class="[
+          error ? 'border-danger bg-danger-soft' : seret ? 'border-brand-tertiary bg-brand-tertiary/5' : 'border-brand-tertiary/50 bg-white',
+          disabled ? 'opacity-60' : '',
+        ]"
+      >
+        <span v-if="error" class="grid h-9 w-9 place-items-center rounded-full bg-white text-danger" aria-hidden="true">
+          <CircleAlert class="h-5 w-5" />
+        </span>
+        <p class="text-[0.875rem] font-medium leading-5 text-v5-text">
+          {{ seret ? 'Lepaskan berkas di sini' : 'Unggah berkas atau seret berkas ke sini' }}
+        </p>
+        <span
+          v-if="!error"
+          class="rounded-full bg-v5-disabled px-4 py-1.5 text-[0.8125rem] font-medium text-v5-text"
+          aria-hidden="true"
+          data-ui="file-pilih"
+          >Pilih berkas</span
+        >
+      </div>
     </div>
 
-    <p v-if="error" class="mt-1 text-caption text-danger" role="alert">{{ error }}</p>
-    <div v-else-if="fileName" class="mt-2 flex items-center gap-3 rounded-lg border border-slate-200 p-2" data-testid="file-preview">
+    <p v-if="error" :id="`${id}-error`" class="mt-1 text-caption text-danger" role="alert">{{ error }}</p>
+    <div v-else-if="fileName && !dropzone" class="mt-2 flex items-center gap-3 rounded-lg border border-slate-200 p-2" data-testid="file-preview">
       <img v-if="pratinjau" :src="pratinjau" alt="Pratinjau berkas terpilih" class="h-14 w-14 rounded object-cover" />
       <FileText v-else class="h-8 w-8 shrink-0" :class="pdf ? 'text-danger' : 'text-slate-400'" aria-hidden="true" />
       <div class="min-w-0 text-body2">
