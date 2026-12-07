@@ -19,7 +19,7 @@ import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { isApiError } from '@/lib/axios'
 import SafeHtml from '@/shared/components/SafeHtml.vue'
 import { usePanelMuatLayar } from '@/shared/composables/usePanelMuatLayar'
-import { UiButton, UiCard, UiSearchInput, UiStateMessage, UiContentSkeleton } from '@/shared/ui'
+import { UiButton, UiCard, UiSearchInput, UiStateMessage, UiContentSkeleton, tipeStateGalat } from '@/shared/ui'
 import { formatApiDateTime } from '@/shared/utils/dateTime'
 
 import FaqRatingWidget from '../components/FaqRatingWidget.vue'
@@ -33,6 +33,8 @@ const auth = useAuthStore()
 const topics = ref<FaqTopic[]>([])
 const treeLoading = ref(false)
 const treeError = ref('')
+/** CR-229: tipe State Message galat pohon (jaringan = offline). */
+const treeErrorType = ref<'offline' | 'error'>('error')
 const expanded = ref(new Set<string>())
 
 const activeQuery = computed(() => (typeof route.query.q === 'string' ? route.query.q.trim() : ''))
@@ -46,6 +48,7 @@ const searchError = ref('')
 const article = ref<FaqArticleDetail | null>(null)
 const articleLoading = ref(false)
 const articleError = ref('')
+const articleErrorType = ref<'offline' | 'error'>('error')
 
 /** Nomor urut request: respons lama (pencarian/artikel sebelumnya) diabaikan. */
 let searchSeq = 0
@@ -97,6 +100,7 @@ async function loadTree(): Promise<void> {
     if (first && expanded.value.size === 0) expandTopic(first.id)
   } catch (err) {
     treeError.value = isApiError(err) ? err.message : 'Gagal memuat daftar FAQ.'
+    treeErrorType.value = tipeStateGalat(err)
   } finally {
     treeLoading.value = false
   }
@@ -141,6 +145,7 @@ async function loadArticle(id: string): Promise<void> {
     if (seq !== articleSeq) return
     article.value = null
     articleError.value = isApiError(err) ? err.message : 'Artikel tidak dapat dibuka.'
+    articleErrorType.value = tipeStateGalat(err)
   } finally {
     if (seq === articleSeq) articleLoading.value = false
   }
@@ -247,7 +252,7 @@ onBeforeUnmount(cancelSearchTimer)
     <div class="grid gap-4 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:items-start">
       <nav ref="navTopik" class="glass-regular pane-scroll h-fit rounded-v5-xl p-2" aria-label="Topik FAQ" data-testid="faq-topic-nav">
         <UiContentSkeleton v-if="treeLoading" varian="baris" class="px-3 py-6" />
-        <UiStateMessage v-else-if="treeError" type="error" compact :description="treeError" data-testid="faq-tree-error">
+        <UiStateMessage v-else-if="treeError" :type="treeErrorType" compact :description="treeError" data-testid="faq-tree-error">
           <template #actions>
             <UiButton variant="secondary" size="sm" data-testid="faq-tree-retry" @click="cobaLagiPohon">Coba lagi</UiButton>
           </template>
@@ -302,7 +307,7 @@ onBeforeUnmount(cancelSearchTimer)
           </RouterLink>
 
           <UiContentSkeleton v-if="articleLoading" varian="detail" label="Memuat artikel" class="py-8" />
-          <UiStateMessage v-else-if="articleError" type="error" compact :description="articleError">
+          <UiStateMessage v-else-if="articleError" :type="articleErrorType" compact :description="articleError">
             <template #actions>
               <RouterLink :to="{ name: 'faq' }" class="rounded-v5-sm text-[0.8125rem] font-medium text-brand-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary">Kembali ke daftar FAQ</RouterLink>
             </template>

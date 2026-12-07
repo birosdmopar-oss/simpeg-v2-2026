@@ -4,8 +4,15 @@
  *  - `underline`: "Kehadiran Saya / Kehadiran Tim" (§4.2.1) dan "Pertanyaan Umum / Panduan Pengguna" (§4.2.4).
  *  - `pill`     : menu riwayat Detail Pegawai, tab aktif berlatar primary-subtle #EEF1FE + teks navy (CR-194; dulu
  *                 kuning #FFC043, §4.1.6).
+ *  - `underline-v5` (CR-229, putusan Horii P-25 07-12): tab bergaris bawah Figma V5 Fase 3 (Kelola Data / Detail
+ *                 Pegawai, frame `2428:16478`): garis dasar tipis, tab aktif teks navy tebal + garis bawah navy 2px, tab
+ *                 lain teks sekunder. Varian terpisah supaya tab `underline` modul lain tidak berubah.
  *
- * Reusable. Pola WAI-ARIA tablist: panah kiri/kanan berpindah tab, tab aktif saja yang fokusable.
+ * Reusable. Pola WAI-ARIA tablist: panah kiri/kanan berpindah tab, Home/End ke tab pertama/terakhir (CR-229 R1), tab aktif
+ * saja yang fokusable.
+ *
+ * CR-229 R1: `underline-v5` tanpa `-mb-px` — tablist ber-`overflow-x-auto` (overflow-y ikut auto) memotong garis aktif 2px
+ * menjadi 1px; kini sama dengan varian `underline` lama (garis aktif 2px utuh di atas garis dasar).
  */
 import { computed, ref, watch } from 'vue'
 
@@ -15,7 +22,7 @@ const props = withDefaults(
   defineProps<{
     modelValue: string
     items: TabItem[]
-    variant?: 'underline' | 'pill'
+    variant?: 'underline' | 'pill' | 'underline-v5'
     ariaLabel?: string
   }>(),
   { variant: 'underline', ariaLabel: 'Tab' },
@@ -33,10 +40,13 @@ watch(
 
 const activeIndex = computed(() => props.items.findIndex((item) => item.value === props.modelValue))
 
+function pilih(index: number): void {
+  emit('update:modelValue', props.items[index].value)
+  tabRefs.value[index]?.focus()
+}
+
 function move(delta: number): void {
-  const next = (activeIndex.value + delta + props.items.length) % props.items.length
-  emit('update:modelValue', props.items[next].value)
-  tabRefs.value[next]?.focus()
+  pilih((activeIndex.value + delta + props.items.length) % props.items.length)
 }
 </script>
 
@@ -45,9 +55,11 @@ function move(delta: number): void {
     role="tablist"
     :aria-label="ariaLabel"
     class="flex items-center gap-1 overflow-x-auto scrollbar-slim"
-    :class="variant === 'underline' ? 'border-b border-v5-border-subtle' : ''"
+    :class="variant === 'underline' || variant === 'underline-v5' ? 'border-b border-v5-border-subtle' : ''"
     @keydown.left.prevent="move(-1)"
     @keydown.right.prevent="move(1)"
+    @keydown.home.prevent="items.length && pilih(0)"
+    @keydown.end.prevent="items.length && pilih(items.length - 1)"
   >
     <button
       v-for="(item, index) in items"
@@ -59,7 +71,14 @@ function move(delta: number): void {
       :tabindex="item.value === modelValue ? 0 : -1"
       class="inline-flex shrink-0 items-center gap-2 whitespace-nowrap font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2"
       :class="[
-        variant === 'underline'
+        variant === 'underline-v5'
+          ? [
+              'border-b-2 px-4 py-3 text-[0.875rem] leading-5',
+              item.value === modelValue
+                ? 'border-brand-primary font-semibold text-brand-primary'
+                : 'border-transparent text-v5-text-secondary hover:border-v5-border hover:text-v5-text',
+            ]
+          : variant === 'underline'
           ? [
               'border-b-2 px-4 py-2.5 text-[0.875rem]',
               item.value === modelValue

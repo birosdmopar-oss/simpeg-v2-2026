@@ -44,6 +44,7 @@ import {
   UiStateMessage,
   UiTableSkeleton,
   useToast,
+  tipeStateGalat,
 } from '@/shared/ui'
 
 import MasterFormDialog from '../components/MasterFormDialog.vue'
@@ -100,6 +101,8 @@ const firstLoad = ref(true)
 const error = ref('')
 /** Galat muat tanpa respons (luring / jaringan) → State Message tipe offline. */
 const offline = ref(false)
+/** CR-229: tipe State Message galat meta master (jaringan = offline). */
+const metaErrorType = ref<'offline' | 'error'>('error')
 const toast = useToast()
 const search = ref('')
 const statusFilter = ref<MasterStatus | ''>('')
@@ -259,6 +262,7 @@ async function loadMeta(): Promise<void> {
     activeKey.value = metas.value.some((m) => m.key === requested) ? requested : (metas.value[0]?.key ?? '')
   } catch (err) {
     metaError.value = isApiError(err) ? err.message : 'Gagal memuat daftar master.'
+    metaErrorType.value = tipeStateGalat(err)
   } finally {
     metaLoading.value = false
   }
@@ -292,7 +296,7 @@ async function load(): Promise<void> {
   } catch (err) {
     if (saya !== urutanMuat) return
     error.value = isApiError(err) ? err.message : 'Gagal memuat data.'
-    offline.value = isApiError(err) && err.isNetworkError
+    offline.value = tipeStateGalat(err) === 'offline'
   }
   // Hanya permintaan terakhir yang mengakhiri keadaan memuat (respons basi sudah keluar di atas).
   if (saya === urutanMuat) {
@@ -589,7 +593,7 @@ onMounted(() => {
       </template>
 
       <div v-if="metaError" class="border-t border-v5-border-subtle bg-white" data-testid="master-meta-error">
-        <UiStateMessage type="error" :description="metaError">
+        <UiStateMessage :type="metaErrorType" :description="metaError">
           <template #actions>
             <UiButton variant="secondary" data-testid="master-meta-retry" @click="loadMeta">Coba lagi</UiButton>
           </template>

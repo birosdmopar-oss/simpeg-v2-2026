@@ -20,7 +20,7 @@ import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
-import { UiBadge, UiButton, UiCard, UiSearchInput, UiStateMessage, UiTableSkeleton, useToast } from '@/shared/ui'
+import { UiBadge, UiButton, UiCard, UiSearchInput, UiStateMessage, UiTableSkeleton, tipeStateGalat, useToast } from '@/shared/ui'
 
 import WebConfigFormDialog from '../components/WebConfigFormDialog.vue'
 import { webConfigService } from '../services/webConfig.service'
@@ -83,7 +83,7 @@ async function load(): Promise<void> {
     items.value = await webConfigService.list()
   } catch (err) {
     error.value = messageOf(err, 'Gagal memuat web config.')
-    offline.value = isApiError(err) && err.isNetworkError
+    offline.value = tipeStateGalat(err) === 'offline'
   } finally {
     loading.value = false
   }

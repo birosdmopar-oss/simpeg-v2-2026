@@ -15,9 +15,8 @@
  * '1'/'0'.
  *
  * CR-212: `maxChars` = batas keras per code point (seperti `mb_strlen` BE): karakter ke-(maks+1) tidak masuk saat diketik,
- * tempelan dipotong di batas. Logikanya direktif `vBatasKarakter` di `shared/ui/batasKarakter.ts` (R2); FormField hanya
- * memasangnya. Tipe textarea menampilkan penghitung "n/maks" (aria-live) di kanan baris bantu; tipe teks meneruskan
- * `maxChars` ke `UiTextField`.
+ * tempelan dipotong di batas (direktif `vBatasKarakter`, `shared/ui/batasKarakter.ts`). Tipe teks meneruskan `maxChars` ke
+ * `UiTextField`; tipe textarea dirender `UiTextarea` (CR-229) dengan penghitung "n/maks".
  */
 import { CircleAlert } from 'lucide-vue-next'
 import { computed, defineAsyncComponent, ref, useId } from 'vue'
@@ -25,7 +24,7 @@ import { computed, defineAsyncComponent, ref, useId } from 'vue'
 import UiCheckbox from '@/shared/ui/UiCheckbox.vue'
 import UiSelect from '@/shared/ui/UiSelect.vue'
 import UiTextField from '@/shared/ui/UiTextField.vue'
-import { panjangKarakter, teksHitung, vBatasKarakter } from '@/shared/ui/batasKarakter'
+import UiTextarea from '@/shared/ui/UiTextarea.vue'
 
 // Dimuat saat pratinjau dibuka saja: FormField dipakai halaman login, DOMPurify tidak perlu ikut di bundel itu.
 const SafeHtml = defineAsyncComponent(() => import('./SafeHtml.vue'))
@@ -109,9 +108,6 @@ function onInput(event: Event): void {
   emit('update:modelValue', (event.target as HTMLInputElement | HTMLTextAreaElement).value)
 }
 
-const batasAktif = computed(() => props.type === 'textarea' && typeof props.maxChars === 'number' && props.maxChars > 0)
-const jumlahKarakter = computed(() => panjangKarakter(String(props.modelValue ?? '')))
-const describedBy = computed(() => [props.error ? `${id}-error` : '', batasAktif.value ? `${id}-hitung` : ''].filter(Boolean).join(' ') || undefined)
 
 const checked = computed(() => String(props.modelValue ?? '') === '1')
 
@@ -144,6 +140,22 @@ function onCheck(value: boolean): void {
       <slot name="suffix" />
     </template>
   </UiTextField>
+
+  <UiTextarea
+    v-else-if="type === 'textarea'"
+    :model-value="modelValue ?? ''"
+    :name="name"
+    :label="label"
+    :placeholder="placeholder"
+    :required="required"
+    :disabled="disabled"
+    :error="error"
+    :hint="hint"
+    :max-chars="maxChars"
+    :layout="layout"
+    @update:model-value="emit('update:modelValue', $event)"
+    @blur="emit('blur')"
+  />
 
   <UiSelect
     v-else-if="type === 'select'"
@@ -197,23 +209,7 @@ function onCheck(value: boolean): void {
       {{ label }}<span v-if="required" class="text-danger-strong"> *</span>
     </label>
 
-    <textarea
-      v-if="type === 'textarea'"
-      :id="id"
-      :name="name"
-      :value="String(modelValue ?? '')"
-      :placeholder="placeholder"
-      :class="areaClass"
-      :disabled="disabled"
-      rows="3"
-      :aria-invalid="Boolean(error)"
-      :aria-describedby="describedBy"
-      v-batas-karakter="maxChars"
-      @input="onInput"
-      @blur="emit('blur')"
-    />
-
-    <template v-else-if="type === 'html'">
+    <template v-if="type === 'html'">
       <textarea
         v-show="!previewing"
         :id="id"
@@ -250,22 +246,6 @@ function onCheck(value: boolean): void {
     >
       <CircleAlert class="mt-[0.1875rem] h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span>{{ error }}</span>
     </p>
-    <p v-else-if="hint && !batasAktif" class="mt-1 text-[0.8125rem] leading-5 text-v5-text-muted" :class="layout === 'inline' ? 'sm:col-start-2' : ''">{{ hint }}</p>
-    <!-- CR-212: baris bantu + penghitung "n/maks" di kanan (saat galat, penghitung di baris sendiri di bawah galat). -->
-    <p
-      v-if="batasAktif"
-      class="mt-1 flex items-start gap-3 text-[0.8125rem] leading-5 text-v5-text-muted"
-      :class="[layout === 'inline' ? 'sm:col-start-2' : '', error || !hint ? 'justify-end' : 'justify-between']"
-    >
-      <span v-if="hint && !error">{{ hint }}</span>
-      <span
-        :id="`${id}-hitung`"
-        class="shrink-0 tabular-nums"
-        :class="jumlahKarakter >= (maxChars as number) ? 'font-medium text-v5-text' : ''"
-        data-ui="hitung-karakter"
-        aria-live="polite"
-        >{{ teksHitung(jumlahKarakter, maxChars as number) }}</span
-      >
-    </p>
+    <p v-else-if="hint" class="mt-1 text-[0.8125rem] leading-5 text-v5-text-muted" :class="layout === 'inline' ? 'sm:col-start-2' : ''">{{ hint }}</p>
   </div>
 </template>

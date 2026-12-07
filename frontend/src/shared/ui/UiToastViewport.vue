@@ -114,6 +114,15 @@ function tutup(t: ToastItem, event?: Event): void {
   tujuan?.focus()
 }
 
+/** CR-229: jalankan aksi toast (mis. "Coba lagi"), lalu tutup toast-nya. */
+function jalankanAksi(t: ToastItem, event: Event): void {
+  const aksi = t.action
+  tutup(t, event)
+  aksi?.onClick()
+}
+
+const AKSI =
+  'shrink-0 self-center rounded-full px-3 py-1 text-[0.8125rem] font-semibold text-brand-primary transition hover:bg-brand-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary'
 const KARTU =
   'glass-regular pointer-events-auto flex w-full items-start gap-3 rounded-v5-lg px-4 py-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary'
 const TUTUP =
@@ -158,6 +167,9 @@ const TUTUP =
         <p v-if="t.title" class="text-[0.875rem] font-medium leading-[1.375rem] text-v5-text">{{ t.title }}</p>
         <p class="text-[0.8125rem] leading-5" :class="t.title ? 'text-v5-text-secondary' : 'text-v5-text'">{{ t.message }}</p>
       </div>
+      <button v-if="t.action" type="button" :class="AKSI" data-ui="toast-action" @click="jalankanAksi(t, $event)">
+        {{ t.action.label }}
+      </button>
       <button type="button" :class="TUTUP" :aria-label="`Tutup notifikasi: ${t.message}`" @click="tutup(t, $event)">
         <X class="h-4 w-4" aria-hidden="true" />
       </button>
