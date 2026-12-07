@@ -212,9 +212,9 @@ function terkunci(row: RiwayatRow, roles: readonly number[] | undefined): boolea
  * Admin tetap boleh MELIHAT/mengunduh lampiran, anak, dan berkas sebelum memutus: dialognya dibuka dalam mode baca
  * (`bacaSaja`, tanpa unggah/hapus/tambah/ubah).
  */
-// Alur `admin` tidak dikunci BE (KunciPengajuan) → FE juga tidak mengunci; tanpa `alur` diperlakukan self-service.
+// Hanya alur `self-service` dikunci BE (KunciPengajuan); alur `admin` dan tab tanpa alur (null/tanpa nilai) tidak.
 const sedangDitinjau = (row: RiwayatRow): boolean =>
-  props.descriptor.alur !== 'admin' && (rowStatus(row) === STATUS_RIWAYAT.MENUNGGU || rowStatus(row) === STATUS_RIWAYAT.DIPROSES)
+  props.descriptor.alur === 'self-service' && (rowStatus(row) === STATUS_RIWAYAT.MENUNGGU || rowStatus(row) === STATUS_RIWAYAT.DIPROSES)
 const pemilik = computed(() => auth.role !== null && UL_PEGAWAI.includes(auth.role))
 /** Admin pada baris yang sedang ditinjau: lampiran/anak hanya dilihat/diunduh. */
 const bacaSaja = (row: RiwayatRow | null): boolean => row !== null && sedangDitinjau(row) && !pemilik.value

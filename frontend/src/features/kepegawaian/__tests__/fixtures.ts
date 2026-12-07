@@ -59,7 +59,7 @@ export function pegawai(overrides: Partial<Pegawai> = {}): Pegawai {
 }
 
 export function descriptor(jenis: RiwayatTabDescriptor['jenis'], label: string, overrides: Partial<RiwayatTabDescriptor> = {}): RiwayatTabDescriptor {
-  return { jenis, label, can_view: true, can_create: true, can_edit: true, can_delete: true, can_process: false, ...overrides }
+  return { jenis, label, alur: 'self-service', can_view: true, can_create: true, can_edit: true, can_delete: true, can_process: false, ...overrides }
 }
 
 export function pegawaiDetail(

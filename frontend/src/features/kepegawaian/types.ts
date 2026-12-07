@@ -62,7 +62,7 @@ export interface RiwayatTabDescriptor {
   can_edit: boolean
   can_delete: boolean
   can_process: boolean
-  /** CR-228 (aditif): alur jenis; `admin` (Jabatan, KP, KGB, AK, Hukdis, …) tidak dikunci saat status Menunggu. Tanpa nilai = self-service. */
+  /** CR-228 (aditif): alur jenis; `admin` (Jabatan, KP, KGB, AK, Hukdis, …) tidak dikunci saat status Menunggu. Hanya `self-service` yang dikunci saat Menunggu. */
   alur?: 'self-service' | 'admin' | 'usulan' | null
 }
 
