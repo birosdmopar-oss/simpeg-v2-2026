@@ -51,7 +51,15 @@ const id = useId()
 </script>
 
 <template>
-  <fieldset class="min-w-0" :aria-describedby="helpText ? `${id}-help` : undefined">
+  <fieldset
+    class="min-w-0"
+    role="radiogroup"
+    :aria-required="required || undefined"
+    :aria-invalid="state === 'error' || undefined"
+    :aria-describedby="helpText ? `${id}-help` : undefined"
+  >
+    <!-- CR-231 (catatan review CR-230): role radiogroup + aria-required/aria-invalid agar "wajib" & galat terbaca pembaca
+         layar (tanda * hanya visual); tanpa atribut `required` asli supaya tidak memicu validasi bawaan browser. -->
     <legend
       v-if="label"
       :class="labelHidden ? 'sr-only' : ['mb-2 text-[0.8125rem] font-medium leading-5', state === 'error' ? 'text-danger-strong' : 'text-v5-text']"

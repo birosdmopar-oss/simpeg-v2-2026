@@ -30,6 +30,7 @@ import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { Role, type RoleCode, type User } from '@/features/auth/types'
 import { masterService } from '@/features/master-data/services/master.service'
 import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/rowActionsMenu.helpers'
+import { useToast } from '@/shared/ui'
 
 import ak from '../riwayat/jenis/ak'
 import akSiasn from '../riwayat/jenis/ak-siasn'
@@ -90,7 +91,10 @@ afterEach(() => {
 })
 enableAutoUnmount(afterEach)
 
+const toastTeks = () => useToast().items.value.map((t) => `${t.title ?? ''}|${t.message}`)
+
 beforeEach(() => {
+  useToast().clear()
   setActivePinia(createPinia())
   useAuthStore().setSession(akun(Role.SUPER_ADMIN))
   for (const fn of Object.values(svc)) fn.mockReset()
@@ -274,7 +278,7 @@ describe('RiwayatListSection — proses (Setujui/Tolak)', () => {
 
     expect(svc.process).toHaveBeenCalledWith(NIP, 'pendidikan', '2', { aksi: 'tolak', reason_note: 'Ijazah tidak terbaca' })
     expect(svc.list).toHaveBeenCalledTimes(2)
-    expect(wrapper.get('[data-testid="riwayat-notice"]').text()).toContain('ditolak')
+    expect(toastTeks().some((t) => t.includes('ditolak'))).toBe(true)
   })
 
   it('galat server saat proses (422 reason_note) tampil di dialog', async () => {
@@ -407,7 +411,7 @@ describe('RiwayatListSection — tambah/ubah/hapus', () => {
     await vi.waitFor(() => expect(svc.update).toHaveBeenCalled())
     await flushPromises()
     expect(svc.update).toHaveBeenCalledWith(NIP, 'pendidikan', '1', uji.fields, expect.objectContaining({ no_ijazah: 'IJZ-1' }), {})
-    expect(wrapper.get('[data-testid="riwayat-notice"]').text()).toContain('tersimpan')
+    expect(toastTeks()).toContain('|Data pendidikan tersimpan.')
   })
 
   it('edit baris tanpa lampiran wajib (data impor) → berkas wajib diunggah (legacy vp())', async () => {
@@ -428,7 +432,7 @@ describe('RiwayatListSection — tambah/ubah/hapus', () => {
     confirm?.click()
     await flushPromises()
     expect(svc.remove).toHaveBeenCalledWith(NIP, 'pendidikan', '3')
-    expect(wrapper.get('[data-testid="riwayat-notice"]').text()).toBe('Anda tidak berhak mengakses data ini.')
+    expect(useToast().items.value.map((t) => [t.type, t.message])).toEqual([['error', 'Anda tidak berhak mengakses data ini.']])
   })
 
   it('Lampiran: dialog berisi ArsipTable per kode (GET lampiran baris itu)', async () => {
@@ -889,5 +893,125 @@ describe('RiwayatListSection — pratinjau isian turunan AK (MAKE-017)', () => {
     await flushPromises()
     expect(svc.pratinjau).not.toHaveBeenCalled()
     expect(q('[data-testid="riwayat-pratinjau"]')).toBeNull()
+  })
+})
+
+describe('RiwayatListSection — tampilan V5 (CR-231)', () => {
+  it('memuat → kerangka tabel; kosong → State Message "Belum ada …" di badan tabel (header tetap)', async () => {
+    let lepas: (v: never[]) => void = () => {}
+    svc.list.mockReturnValue(new Promise((r) => (lepas = r)) as never)
+    const wrapper = await mountTab()
+    expect(wrapper.get('[data-testid="riwayat-loading"]').find('[aria-busy="true"], [role="status"]').exists()).toBe(true)
+    lepas([])
+    await flushPromises()
+    expect(wrapper.find('[data-testid="riwayat-loading"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="riwayat-empty"]').text()).toContain(`Belum ada ${uji.title.toLowerCase()}`)
+    expect(wrapper.findAll('thead th').length).toBeGreaterThan(0)
+  })
+
+  it('cari tanpa hasil → State Message "Tidak ada data yang cocok"', async () => {
+    const wrapper = await mountTab()
+    await wrapper.get('input[type="search"]').setValue('zzz-tidak-ada')
+    expect(wrapper.get('[data-testid="riwayat-empty"]').text()).toContain('Tidak ada data yang cocok')
+  })
+
+  it('header kolom = UiSortableTh (tombol urut di dalam th, aria-sort di th)', async () => {
+    const wrapper = await mountTab()
+    const tombol = wrapper.get('[data-testid="riwayat-sort-tgl_lulus"]')
+    await tombol.trigger('click')
+    expect(tombol.element.closest('th')?.getAttribute('aria-sort')).toBe('ascending')
+  })
+
+  it('galat server (500) → "Coba lagi" memuat ulang; tautan Halo hanya untuk role Halo (P-24)', async () => {
+    svc.list.mockRejectedValueOnce(apiError(500))
+    const wrapper = await mountTab()
+    expect(wrapper.get('[data-testid="riwayat-failure"]').attributes('data-kind')).toBe('other')
+    expect(wrapper.find('[data-testid="riwayat-halo"]').text()).toContain('Hubungi Halo Simpeg')
+    await wrapper.get('[data-testid="riwayat-retry"]').trigger('click')
+    await flushPromises()
+    expect(svc.list).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('[data-testid="riwayat-failure"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="riwayat-row-1"]').exists()).toBe(true)
+  })
+
+  it('PIMPINAN (bukan role Halo) → tanpa tautan Halo; 403 → tanpa "Coba lagi"', async () => {
+    useAuthStore().setSession(akun(Role.PIMPINAN))
+    svc.list.mockRejectedValueOnce(apiError(500))
+    const wrapper = await mountTab()
+    expect(wrapper.find('[data-testid="riwayat-retry"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="riwayat-halo"]').exists()).toBe(false)
+    svc.list.mockRejectedValueOnce(apiError(403))
+    const w2 = await mountTab()
+    expect(w2.find('[data-testid="riwayat-retry"]').exists()).toBe(false)
+  })
+
+  it('badge "Hanya lihat" bila descriptor tanpa aksi apa pun; tidak tampil bila ada hak', async () => {
+    const lihat = await mountTab({ can_create: false, can_edit: false, can_delete: false, can_process: false })
+    expect(lihat.get('[data-testid="riwayat-hanya-lihat"]').text()).toBe('Hanya lihat')
+    expect(lihat.find('[data-testid="riwayat-add"]').exists()).toBe(false)
+    const ubah = await mountTab()
+    expect(ubah.find('[data-testid="riwayat-hanya-lihat"]').exists()).toBe(false)
+  })
+
+  it('dialog form V5: UiFormDialog (role dialog, judul "Tambah …"), isian appearance v5', async () => {
+    const wrapper = await mountTab()
+    await openCreate(wrapper)
+    const dialog = q('[data-testid="riwayat-dialog"]')
+    expect(dialog?.getAttribute('role')).toBe('dialog')
+    expect(dialog?.textContent).toContain('Tambah pendidikan')
+    expect(dialog?.textContent).toContain('Kolom bertanda (*) wajib diisi.')
+  })
+
+  it('admin menyimpan → langsung create tanpa konfirmasi pengajuan; toast tersimpan tanpa judul pengajuan', async () => {
+    svc.create.mockResolvedValue({})
+    const wrapper = await mountTab()
+    await openCreate(wrapper)
+    await setInput('id_jenjang_pendidikan', '7')
+    await setInput('tgl_lulus', '2012-08-30')
+    await submitForm()
+    await vi.waitFor(() => expect(svc.create).toHaveBeenCalledTimes(1))
+    expect(q('[role="alertdialog"]')).toBeNull()
+    await flushPromises()
+    expect(toastTeks()).toContain('|Data pendidikan tersimpan.')
+  })
+
+  it('P-15 pegawai (role 2) menambah → konfirmasi "Ajukan penambahan riwayat?"; Batal tidak mengirim; "Ya, ajukan" → create + toast "Pengajuan terkirim"', async () => {
+    useAuthStore().setSession(akun(Role.PEGAWAI))
+    svc.create.mockResolvedValue({})
+    const wrapper = await mountTab()
+    await openCreate(wrapper)
+    await setInput('id_jenjang_pendidikan', '7')
+    await setInput('tgl_lulus', '2012-08-30')
+    await submitForm()
+    await vi.waitFor(() => expect(q('[role="alertdialog"]')?.textContent).toContain('Ajukan penambahan riwayat?'))
+    expect(q('[role="alertdialog"]')?.textContent).toContain('Perubahan diajukan dan berlaku setelah disetujui admin.')
+    expect(svc.create).not.toHaveBeenCalled()
+    ;[...document.body.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')].find((b) => b.textContent?.trim() === 'Batal')?.click()
+    await flushPromises()
+    expect(svc.create).not.toHaveBeenCalled()
+
+    await submitForm()
+    await vi.waitFor(() => expect(q('[role="alertdialog"]')).not.toBeNull())
+    ;[...document.body.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')].find((b) => b.textContent?.trim() === 'Ya, ajukan')?.click()
+    await vi.waitFor(() => expect(svc.create).toHaveBeenCalledTimes(1))
+    expect(svc.create.mock.calls[0][3]).toMatchObject({ id_jenjang_pendidikan: '7', tgl_lulus: '2012-08-30' })
+    await flushPromises()
+    expect(toastTeks()).toContain('Pengajuan terkirim|Data pendidikan tersimpan.')
+  })
+
+  it('P-15 pegawai mengubah baris → judul "Ajukan perubahan data?"; 422 sesudah "Ya, ajukan" → galat di form, dialog tetap terbuka', async () => {
+    useAuthStore().setSession(akun(Role.PEGAWAI))
+    svc.update.mockRejectedValueOnce(apiError(422, { tgl_lulus: ['Tanggal lulus tidak valid.'] }))
+    const wrapper = await mountTab()
+    await selectRowAction(wrapper, 'riwayat-actions-2', 'edit')
+    await flushPromises()
+    await submitForm()
+    await vi.waitFor(() => expect(q('[role="alertdialog"]')?.textContent).toContain('Ajukan perubahan data?'))
+    ;[...document.body.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')].find((b) => b.textContent?.trim() === 'Ya, ajukan')?.click()
+    await vi.waitFor(() => expect(svc.update).toHaveBeenCalledTimes(1))
+    await flushPromises()
+    expect(q('[data-testid="riwayat-dialog"]')?.textContent).toContain('Tanggal lulus tidak valid.')
+    expect(q('[data-testid="riwayat-general-error"]')?.textContent).toContain('Periksa kembali isian Anda')
+    expect(toastTeks()).toEqual([])
   })
 })

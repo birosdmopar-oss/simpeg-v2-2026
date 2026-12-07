@@ -14,11 +14,18 @@
  * Role di `config.pilihStatusSaatUbah` (KP/KGB/Pendidikan role 1, ikut legacy) mendapat isian `status` di form Edit
  * (bawaan Disetujui, sama dengan form legacy) dan `reason_note` yang wajib bila memilih Ditolak; role lain tidak
  * mengirim status (server menghitungnya).
+ *
+ * CR-231 (P2-a Riwayat V5, Figma Flow 03–06): header kolom `UiSortableTh`, memuat = `UiTableSkeleton`, kosong = `UiStateMessage`
+ * di badan tabel, galat = `UiStateMessage` + "Coba lagi" (+ "Hubungi Halo Simpeg" bagi role Halo, P-24), hasil
+ * simpan/hapus/proses = toast (teks main), badge "Hanya lihat" bila descriptor tidak memberi aksi apa pun, dialog form V5.
+ * Pegawai (role 2/6/7) yang menyimpan = pengajuan (alur SelfService, status Menunggu): dikonfirmasi dulu (P-15).
  */
-import { ChevronDown, ChevronsUpDown, ChevronUp, FileSearch, Plus } from 'lucide-vue-next'
+import { LifeBuoy, Plus } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
+import { UL_PEGAWAI } from '@/features/auth/types'
+import { HALO_ROLES } from '@/features/halo-simpeg/constants'
 
 import ApprovalDialog from '@/shared/components/ApprovalDialog.vue'
 import { approvalRowActions, type ApprovalAksi, type ApprovalPayload } from '@/shared/components/approvalActions'
@@ -26,7 +33,19 @@ import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import StatusBadge from '@/shared/components/StatusBadge.vue'
-import { UiButton, UiCard, UiNotice, UiPagination, UiSearchInput } from '@/shared/ui'
+import {
+  UiBadge,
+  UiButton,
+  UiCard,
+  UiPagination,
+  UiSearchInput,
+  UiSortableTh,
+  UiStateMessage,
+  UiTableSkeleton,
+  tipeStateKegagalan,
+  useToast,
+  type StateMessageType,
+} from '@/shared/ui'
 
 import { describeApiError, splitValidationErrors, type ApiFailure, type RiwayatValidationErrors } from '../services/apiErrors'
 import { lampiranService } from '../services/lampiran.service'
@@ -58,6 +77,7 @@ const STATUS_FIELDS: FieldDef[] = [
 ]
 
 const auth = useAuthStore()
+const toast = useToast()
 
 const jenis = computed(() => props.config.jenis as JenisEngine)
 
@@ -66,7 +86,6 @@ const loading = ref(true)
 const failure = ref<ApiFailure | null>(null)
 const search = ref('')
 const page = ref(1)
-const notice = ref<{ tone: 'success' | 'danger'; text: string } | null>(null)
 
 const formOpen = ref(false)
 const editing = ref<RiwayatRow | null>(null)
@@ -139,7 +158,6 @@ watch(
   () => {
     page.value = 1
     search.value = ''
-    notice.value = null
     void load()
   },
 )
@@ -153,12 +171,13 @@ const filtered = computed(() => {
 /** Urutan klik header (CR-049 D-F7): null = urutan server; klik kolom sama membalik arah. */
 const urut = ref<{ key: string; arah: 'ascending' | 'descending' } | null>(null)
 
+const urutAktif = (col: ColumnDef): boolean => urut.value?.key === col.key
+const urutArah = (): 'asc' | 'desc' => (urut.value?.arah === 'descending' ? 'desc' : 'asc')
+
 function urutkan(col: ColumnDef): void {
   urut.value = urut.value?.key === col.key && urut.value.arah === 'ascending' ? { key: col.key, arah: 'descending' } : { key: col.key, arah: 'ascending' }
   page.value = 1
 }
-
-const ariaSort = (col: ColumnDef): 'ascending' | 'descending' | 'none' => (urut.value?.key === col.key ? urut.value.arah : 'none')
 
 const sorted = computed(() => {
   const u = urut.value
@@ -280,7 +299,27 @@ const initialValues = computed<Record<string, string> | null>(() => {
   return pilihStatus.value ? { status: String(STATUS_RIWAYAT.DISETUJUI), reason_note: '', ...values } : values
 })
 
-async function onSubmit(teks: Record<string, string>, berkas: BerkasMap, jamak: Record<string, string[]> = {}): Promise<void> {
+/** P-15: pegawai (UL_PEGAWAI 2/6/7) menyimpan = pengajuan (AlurRiwayat SelfService → Menunggu); admin langsung tersimpan. */
+const mengajukan = computed(() => auth.role !== null && (UL_PEGAWAI as readonly number[]).includes(auth.role))
+const ajukanOpen = ref(false)
+let tertunda: [Record<string, string>, BerkasMap, Record<string, string[]>] | null = null
+
+function onSubmit(teks: Record<string, string>, berkas: BerkasMap, jamak: Record<string, string[]> = {}): void {
+  if (mengajukan.value) {
+    tertunda = [teks, berkas, jamak]
+    ajukanOpen.value = true
+    return
+  }
+  void simpan(teks, berkas, jamak)
+}
+
+function onAjukan(): void {
+  ajukanOpen.value = false
+  if (tertunda) void simpan(...tertunda)
+  tertunda = null
+}
+
+async function simpan(teks: Record<string, string>, berkas: BerkasMap, jamak: Record<string, string[]> = {}): Promise<void> {
   saving.value = true
   formErrors.value = null
   // Nilai multiselect (MAKE-018) digabung ke payload sebagai array ID.
@@ -290,7 +329,7 @@ async function onSubmit(teks: Record<string, string>, berkas: BerkasMap, jamak: 
     else await riwayatService.create(props.nip, jenis.value, formFields.value, values, berkas)
     formOpen.value = false
     page.value = 1
-    notice.value = { tone: 'success', text: `Data ${props.config.singular} tersimpan.` }
+    toast.success(`Data ${props.config.singular} tersimpan.`, mengajukan.value ? { title: 'Pengajuan terkirim' } : {})
     await load()
   } catch (error) {
     const split = splitValidationErrors(
@@ -299,7 +338,7 @@ async function onSubmit(teks: Record<string, string>, berkas: BerkasMap, jamak: 
       props.config.lampiran.map((l) => l.id_riwayat),
     )
     const failed = describeApiError(error)
-    formErrors.value = failed.kind === 'validation' ? split : { fields: {}, berkas: {}, general: [failed.message] }
+    formErrors.value = failed.kind === 'validation' ? { ...split, kind: 'validation' } : { fields: {}, berkas: {}, general: [failed.message], kind: failed.kind }
   } finally {
     saving.value = false
   }
@@ -311,11 +350,11 @@ async function confirmDelete(): Promise<void> {
   if (!row) return
   try {
     await riwayatService.remove(props.nip, jenis.value, rowId(row))
-    notice.value = { tone: 'success', text: `Data ${rowLabel(row)} dihapus.` }
+    toast.success(`Data ${rowLabel(row)} dihapus.`)
     await load()
     if (page.value > 1 && paged.value.length === 0) page.value -= 1
   } catch (error) {
-    notice.value = { tone: 'danger', text: describeApiError(error).message }
+    toast.error(describeApiError(error).message)
   }
 }
 
@@ -327,7 +366,7 @@ async function onProcess(payload: ApprovalPayload): Promise<void> {
   try {
     await riwayatService.process(props.nip, jenis.value, rowId(row), payload)
     processOpen.value = false
-    notice.value = { tone: 'success', text: payload.aksi === 'setujui' ? `Data ${rowLabel(row)} disetujui.` : `Data ${rowLabel(row)} ditolak.` }
+    toast.success(payload.aksi === 'setujui' ? `Data ${rowLabel(row)} disetujui.` : `Data ${rowLabel(row)} ditolak.`)
     await load()
   } catch (error) {
     const split = splitValidationErrors(error, ['reason_note', 'aksi'])
@@ -338,70 +377,95 @@ async function onProcess(payload: ApprovalPayload): Promise<void> {
 }
 
 const colspan = computed(() => props.config.columns.length + 1 + (hasActions.value ? 1 : 0))
+
+/** CR-231 (a6-1): tanpa aksi apa pun dari descriptor → badge "Hanya lihat". */
+const hanyaLihat = computed(
+  () => !props.descriptor.can_create && !props.descriptor.can_edit && !props.descriptor.can_delete && !props.descriptor.can_process,
+)
+const failureType = computed<StateMessageType>(() => {
+  switch (failure.value?.kind) {
+    case 'forbidden':
+      return 'no-permission'
+    case 'not-found':
+      return 'no-result'
+    default:
+      return tipeStateKegagalan(failure.value?.kind ?? 'other')
+  }
+})
+const bisaCobaLagi = computed(() => failure.value?.kind === 'other' || failure.value?.kind === 'network')
+const bisaHalo = computed(() => bisaCobaLagi.value && auth.role !== null && HALO_ROLES.includes(auth.role))
+
+const TH = 'bg-slate-50 px-5 pb-3 pt-4 align-bottom text-[0.8125rem] font-semibold text-v5-text shadow-[inset_0_-1px_0_rgb(226_232_240)]'
 </script>
 
 <template>
   <div class="space-y-4" :data-testid="`riwayat-section-${config.jenis}`">
-    <UiNotice v-if="notice" :tone="notice.tone" dismissible data-testid="riwayat-notice" @dismiss="notice = null">{{ notice.text }}</UiNotice>
-
     <UiCard :title="config.title" :subtitle="config.subtitle" flush>
       <template #actions>
+        <UiBadge v-if="hanyaLihat" tone="neutral" data-testid="riwayat-hanya-lihat">Hanya lihat</UiBadge>
         <UiButton v-if="canCreate" data-testid="riwayat-add" @click="openCreate">
           <template #icon-left><Plus class="h-4 w-4" aria-hidden="true" /></template>
           Tambah {{ config.singular }}
         </UiButton>
       </template>
 
-      <UiNotice v-if="failure" :tone="failure.kind === 'unavailable' ? 'info' : 'danger'" class="mx-5 mt-3" data-testid="riwayat-failure">
-        {{ failure.message }}
-      </UiNotice>
+      <div v-if="failure" class="mt-3 border-t border-slate-200" data-testid="riwayat-failure" :data-kind="failure.kind">
+        <UiStateMessage :type="failureType" :title="failure.message" compact>
+          <template v-if="bisaCobaLagi" #actions>
+            <UiButton variant="primary" data-testid="riwayat-retry" @click="load">Coba lagi</UiButton>
+            <UiButton v-if="bisaHalo" variant="primary" appearance="ghost" :to="{ name: 'halo-simpeg' }" data-testid="riwayat-halo">
+              <template #icon-left><LifeBuoy class="h-4 w-4" aria-hidden="true" /></template>
+              Hubungi Halo Simpeg
+            </UiButton>
+          </template>
+        </UiStateMessage>
+      </div>
 
       <template v-else>
-        <div class="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-5 py-4">
+        <div class="mt-3 flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 px-5 py-4">
           <div class="w-64 max-w-full"><UiSearchInput v-model="search" :placeholder="`Cari ${config.title.toLowerCase()}...`" :label="`Cari ${config.title.toLowerCase()}`" /></div>
-          <p class="text-body2 text-slate-500" aria-live="polite">{{ filtered.length }} data</p>
         </div>
 
         <div class="scrollbar-slim overflow-x-auto">
           <table class="w-full min-w-[40rem] border-collapse text-left text-body1" data-testid="riwayat-table">
             <thead>
-              <tr class="border-y border-slate-200 text-body2 font-semibold text-slate-900">
-                <th v-for="col in config.columns" :key="col.key" scope="col" class="px-5 py-3" :aria-sort="ariaSort(col)">
-                  <button
-                    type="button"
-                    class="inline-flex items-center gap-1 rounded hover:text-brand-tertiary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary/40"
-                    :data-testid="`riwayat-sort-${col.key}`"
-                    @click="urutkan(col)"
-                  >
-                    {{ col.label }}
-                    <ChevronUp v-if="ariaSort(col) === 'ascending'" class="h-3.5 w-3.5" aria-hidden="true" />
-                    <ChevronDown v-else-if="ariaSort(col) === 'descending'" class="h-3.5 w-3.5" aria-hidden="true" />
-                    <ChevronsUpDown v-else class="h-3.5 w-3.5 text-slate-300" aria-hidden="true" />
-                  </button>
-                </th>
-                <th scope="col" class="px-5 py-3">Status</th>
-                <th v-if="hasActions" scope="col" class="sticky right-0 bg-white px-5 py-3 text-right">Aksi</th>
+              <tr>
+                <UiSortableTh
+                  v-for="col in config.columns"
+                  :key="col.key"
+                  :class="TH"
+                  :label="col.label"
+                  :active="urutAktif(col)"
+                  :order="urutArah()"
+                  :testid="`riwayat-sort-${col.key}`"
+                  @sort="urutkan(col)"
+                />
+                <th scope="col" :class="TH">Status</th>
+                <th v-if="hasActions" scope="col" :class="[TH, 'sticky right-0 text-right']">Aksi</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-200">
-              <template v-if="loading">
-                <tr v-for="n in 3" :key="`s-${n}`" aria-hidden="true">
-                  <td :colspan="colspan" class="px-5 py-4"><div class="h-4 w-2/3 animate-pulse rounded bg-slate-200" /></td>
-                </tr>
-              </template>
+              <tr v-if="loading">
+                <td :colspan="colspan" class="p-0" data-testid="riwayat-loading">
+                  <UiTableSkeleton :rows="PER_PAGE" :cols="Math.min(colspan, 6)" :label="`Memuat ${config.title.toLowerCase()}`" />
+                </td>
+              </tr>
               <tr v-else-if="filtered.length === 0">
-                <td :colspan="colspan" class="px-5 py-12 text-center" data-testid="riwayat-empty">
-                  <FileSearch class="mx-auto mb-3 h-8 w-8 text-slate-300" aria-hidden="true" />
-                  <p class="text-body1 font-medium text-slate-700">{{ search ? 'Tidak ada data yang cocok' : `Belum ada ${config.title.toLowerCase()}` }}</p>
-                  <p v-if="canCreate && !search" class="text-body2 text-slate-500">Gunakan "Tambah {{ config.singular }}" untuk menambahkan.</p>
+                <td :colspan="colspan" class="p-0" data-testid="riwayat-empty">
+                  <UiStateMessage
+                    :type="search ? 'no-result' : 'no-data'"
+                    :title="search ? 'Tidak ada data yang cocok' : `Belum ada ${config.title.toLowerCase()}`"
+                    :description="canCreate && !search ? `Gunakan &quot;Tambah ${config.singular}&quot; untuk menambahkan.` : ''"
+                    compact
+                  />
                 </td>
               </tr>
               <template v-else>
                 <tr v-for="row in paged" :key="rowId(row)" class="transition-colors hover:bg-slate-50/70" :data-testid="`riwayat-row-${rowId(row)}`">
-                  <td v-for="col in config.columns" :key="col.key" class="px-5 py-3 text-slate-800">{{ cell(row, col) }}</td>
-                  <td class="px-5 py-3">
+                  <td v-for="col in config.columns" :key="col.key" class="px-5 py-4 text-[0.875rem] text-v5-text">{{ cell(row, col) }}</td>
+                  <td class="px-5 py-4">
                     <StatusBadge :status="rowStatus(row)" />
-                    <p v-if="rowStatus(row) === STATUS_RIWAYAT.DITOLAK && row.reason_note" class="mt-1 max-w-56 text-caption text-slate-500">
+                    <p v-if="rowStatus(row) === STATUS_RIWAYAT.DITOLAK && row.reason_note" class="mt-1 max-w-56 text-caption text-v5-text-muted">
                       {{ row.reason_note }}
                     </p>
                   </td>
@@ -487,6 +551,16 @@ const colspan = computed(() => props.config.columns.length + 1 + (hasActions.val
       danger
       @update:open="(v) => (deleteOpen = v)"
       @confirm="confirmDelete"
+    />
+
+    <ConfirmDialog
+      :open="ajukanOpen"
+      :title="editing ? 'Ajukan perubahan data?' : 'Ajukan penambahan riwayat?'"
+      description="Perubahan diajukan dan berlaku setelah disetujui admin."
+      confirm-label="Ya, ajukan"
+      tone="confirmation"
+      @update:open="(v) => (ajukanOpen = v)"
+      @confirm="onAjukan"
     />
   </div>
 </template>
