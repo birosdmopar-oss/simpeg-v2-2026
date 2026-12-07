@@ -272,7 +272,7 @@ describe('RiwayatListSection — proses (Setujui/Tolak)', () => {
     q('[data-testid="approval-confirm"]')?.click()
     await flushPromises()
 
-    expect(svc.process).toHaveBeenCalledWith(NIP, 'pendidikan', '2', { aksi: 'tolak', reason_note: 'Ijazah tidak terbaca' })
+    expect(svc.process).toHaveBeenCalledWith(NIP, 'pendidikan', '2', { aksi: 'tolak', reason_note: 'Ijazah tidak terbaca', versi: null })
     expect(svc.list).toHaveBeenCalledTimes(2)
     expect(wrapper.get('[data-testid="riwayat-notice"]').text()).toContain('ditolak')
   })
@@ -433,12 +433,13 @@ describe('RiwayatListSection — tambah/ubah/hapus', () => {
 
   it('Lampiran: dialog berisi ArsipTable per kode (GET lampiran baris itu)', async () => {
     const wrapper = await mountTab({}, pendidikan)
-    await selectRowAction(wrapper, 'riwayat-actions-2', 'lampiran')
+    // CR-228: baris Menunggu (2) terkunci bagi admin; pakai baris Ditolak (3).
+    await selectRowAction(wrapper, 'riwayat-actions-3', 'lampiran')
     await flushPromises()
     expect(q('[data-testid="riwayat-lampiran-dialog"]')?.textContent).toContain('Lampiran S1')
     for (const kode of [14, 39, 40]) {
-      expect(q(`[data-testid="arsip-${kode}-2"]`)).not.toBeNull()
-      expect(lampiranSvc.list).toHaveBeenCalledWith(NIP, { id_riwayat: kode, id_entri: '2' })
+      expect(q(`[data-testid="arsip-${kode}-3"]`)).not.toBeNull()
+      expect(lampiranSvc.list).toHaveBeenCalledWith(NIP, { id_riwayat: kode, id_entri: '3' })
     }
   })
 })
@@ -493,7 +494,7 @@ describe('RiwayatListSection — isian berjenjang, bersyarat, dan status', () =>
   })
 
   it('role 1 edit KP: isian status (bawaan Disetujui), alasan wajib bila Ditolak; 422 errors.status dipetakan ke isian', async () => {
-    svc.list.mockResolvedValue([{ id_riwayat_kp: 9, status: 0, id_jenis_kp: 7, id_pangkat: 7, tmtsk: '2015-04-01', no_sk: 'SK', tgl_sk: '2015-04-01', gaji_pokok: 1, mker_th: 1, mker_bl: 1, gol_ruang: 'III/a' }])
+    svc.list.mockResolvedValue([{ id_riwayat_kp: 9, status: 2, id_jenis_kp: 7, id_pangkat: 7, tmtsk: '2015-04-01', no_sk: 'SK', tgl_sk: '2015-04-01', gaji_pokok: 1, mker_th: 1, mker_bl: 1, gol_ruang: 'III/a' }])
     lampiranSvc.list.mockResolvedValue([{ id_attachment: 1 } as never])
     svc.update.mockRejectedValueOnce(apiError(422, { status: ['Status tidak valid.'] }))
     const wrapper = await mountTab({}, kp)
@@ -520,7 +521,7 @@ describe('RiwayatListSection — isian berjenjang, bersyarat, dan status', () =>
 
   it('role 3 edit KP: tanpa isian status', async () => {
     useAuthStore().setSession(akun(Role.ADMIN_SATKER))
-    svc.list.mockResolvedValue([{ id_riwayat_kp: 9, status: 0, tmtsk: '2015-04-01' }])
+    svc.list.mockResolvedValue([{ id_riwayat_kp: 9, status: 2, tmtsk: '2015-04-01' }])
     const wrapper = await mountTab({}, kp)
     await selectRowAction(wrapper, 'riwayat-actions-9', 'edit')
     await flushPromises()
@@ -551,7 +552,9 @@ describe('RiwayatListSection — kunci baris Disetujui & isian hitung', () => {
     const wrapper = await mountTab({}, pendidikan)
     const items = await rowMenuActions(wrapper, 'riwayat-actions-1')
     expect(items.filter((i) => ['edit', 'hapus'].includes(i.key)).map((i) => i.disabled)).toEqual([true, true])
-    expect((await rowMenuActions(wrapper, 'riwayat-actions-2')).find((i) => i.key === 'edit')?.disabled).toBe(false)
+    // CR-228: baris Menunggu (2) tidak bisa diubah isinya (sedang ditinjau admin); baris Ditolak (3) boleh (= ajukan ulang).
+    expect((await rowMenuActions(wrapper, 'riwayat-actions-2')).find((i) => i.key === 'edit')?.disabled).toBe(true)
+    expect((await rowMenuActions(wrapper, 'riwayat-actions-3')).find((i) => i.key === 'edit')?.disabled).toBe(false)
   })
 
   it('hukdis edit: mengubah TMT atau jenis mengosongkan akhir & masa (dihitung ulang server), kecuali diisi lagi', async () => {

@@ -2,6 +2,7 @@
 /**
  * Antrean pengajuan perubahan Data Umum (B-04 × B-20 penutup, pemilik WS-2, MAKE-014; legacy `hr/employee/index` daftar
  * `flag_update` + notifikasi `need_approval`). Data `GET biodata/pengajuan` (role 1, 3; lingkup jalur proses di server).
+ * CR-228: satu pegawai bisa punya beberapa pengajuan (satu baris per pengajuan) dengan kolom `Kolom Diajukan` (`label_kolom`).
  * Pencarian, paginasi, menu ⋮ per baris: Setujui → Tolak (PengajuanBiodataDialog dengan diff) → Lihat pegawai.
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -99,10 +100,11 @@ const namaDipilih = computed(() => (dipilih.value ? fullName(dipilih.value) : ''
       <UiNotice v-if="notice" :tone="notice.tone" class="mb-4" data-testid="antrean-biodata-notice">{{ notice.text }}</UiNotice>
 
       <div class="table-fill scrollbar-slim overflow-x-auto">
-        <table class="w-full min-w-[44rem] border-collapse text-left text-body1" data-testid="antrean-biodata-table">
+        <table class="w-full min-w-[52rem] border-collapse text-left text-body1" data-testid="antrean-biodata-table">
           <thead>
             <tr class="border-b border-slate-200 text-body2 font-semibold text-slate-900">
               <th scope="col" class="px-4 py-3">Pegawai</th>
+              <th scope="col" class="px-4 py-3">Kolom Diajukan</th>
               <th scope="col" class="px-4 py-3">Jabatan</th>
               <th scope="col" class="px-4 py-3">Unit / Satker</th>
               <th scope="col" class="px-4 py-3">Diajukan</th>
@@ -111,16 +113,17 @@ const namaDipilih = computed(() => (dipilih.value ? fullName(dipilih.value) : ''
           </thead>
           <tbody class="divide-y divide-slate-200">
             <tr v-if="memuat && rows.length === 0">
-              <td colspan="5" class="p-0"><UiTableSkeleton :rows="6" :cols="5" /></td>
+              <td colspan="6" class="p-0"><UiTableSkeleton :rows="6" :cols="6" /></td>
             </tr>
             <tr v-else-if="rows.length === 0">
-              <td colspan="5" class="px-4 py-10 text-center text-body2 text-slate-500" data-testid="antrean-biodata-empty">Tidak ada pengajuan yang menunggu.</td>
+              <td colspan="6" class="px-4 py-10 text-center text-body2 text-slate-500" data-testid="antrean-biodata-empty">Tidak ada pengajuan yang menunggu.</td>
             </tr>
             <tr v-for="row in rows" v-else :key="row.id_pegawai_hist" :data-testid="`antrean-biodata-row-${row.id_pegawai_hist}`">
               <td class="px-4 py-3">
                 <span class="block font-medium text-slate-900">{{ fullName(row) }}</span>
                 <span class="block text-body2 text-slate-500">{{ row.nip }}</span>
               </td>
+              <td class="px-4 py-3 text-slate-700" :data-testid="`antrean-biodata-kolom-${row.id_pegawai_hist}`">{{ (row.label_kolom ?? []).join(', ') || '—' }}</td>
               <td class="px-4 py-3 text-slate-700">{{ row.jabatan ?? '—' }}</td>
               <td class="px-4 py-3 text-slate-700">{{ [row.unit, row.satker].filter(Boolean).join(' / ') || '—' }}</td>
               <td class="px-4 py-3 text-slate-700">{{ formatApiDateTime(row.tgl_permohonan ?? '') || '—' }}</td>
@@ -147,6 +150,7 @@ const namaDipilih = computed(() => (dipilih.value ? fullName(dipilih.value) : ''
       :id-hist="dipilih.id_pegawai_hist"
       :nama="namaDipilih"
       @processed="onProcessed"
+      @stale="muat"
     />
   </RedesignShell>
 </template>

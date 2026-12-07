@@ -147,6 +147,15 @@ export interface PengajuanBiodata {
   notif_date: string | null
 }
 
+/** CR-228: satu pengajuan biodata yang sedang berjalan (`GET pegawai/{nip}` → `pengajuan_aktif[]`). */
+export interface PengajuanAktif {
+  id_pegawai_hist: number
+  kolom_diajukan: string[] | null
+  label_kolom: string[]
+  versi: string | null
+  created_at: string | null
+}
+
 /** Hak aksi pemanggil atas pegawai ini, dihitung backend (role × PegawaiScope). */
 export interface AksiPegawai {
   ubah_biodata: boolean
@@ -166,7 +175,7 @@ export interface PerubahanBiodata {
 
 /** `GET biodata/pengajuan/{id}` → `data` (B-04). */
 export interface PengajuanBiodataDetail {
-  pengajuan: Record<string, unknown> & PengajuanBiodata & { nip: string; nama: string; ada_foto: boolean }
+  pengajuan: Record<string, unknown> & PengajuanBiodata & { nip: string; nama: string; ada_foto: boolean; kolom_diajukan?: string[] | null; label_kolom?: string[]; versi?: string | null }
   pegawai: Record<string, unknown> & { nip: string; nama: string; ada_foto: boolean; email: string | null }
   perubahan: PerubahanBiodata[]
   can_process: boolean
@@ -183,6 +192,10 @@ export interface PengajuanBiodataItem {
   satker: string | null
   jabatan: string | null
   tgl_permohonan: string | null
+  /** CR-228: kelompok isian yang diajukan (null = pengajuan lama, semua), labelnya, dan versi untuk proses. */
+  kolom_diajukan?: string[] | null
+  label_kolom?: string[]
+  versi?: string | null
 }
 
 /** `POST pegawai` → `data` (B-05): akun A-09 dengan password awal yang dikembalikan SEKALI. */
@@ -206,6 +219,9 @@ export interface PegawaiDetail extends Pegawai {
   jabatan_aktif: JabatanAktif | null
   pangkat_aktif: PangkatAktif | null
   pengajuan: PengajuanBiodata | null
+  /** CR-228: semua pengajuan aktif + kunci kelompok isian yang sedang ditinjau admin (kosong = tidak ada kunci). */
+  pengajuan_aktif?: PengajuanAktif[]
+  kolom_terkunci?: string[]
   aksi: AksiPegawai
   tabs: RiwayatTabDescriptor[]
 }

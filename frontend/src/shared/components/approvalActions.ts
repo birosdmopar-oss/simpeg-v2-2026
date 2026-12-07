@@ -7,6 +7,8 @@ export type ApprovalAksi = 'setujui' | 'tolak'
 export interface ApprovalPayload {
   aksi: ApprovalAksi
   reason_note: string
+  /** CR-228: versi pengajuan/baris saat dibuka (`updated_at`); beda dengan server → 409. Opsional. */
+  versi?: string | null
 }
 
 export interface ApprovalActionOptions {

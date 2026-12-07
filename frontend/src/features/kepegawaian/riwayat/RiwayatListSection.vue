@@ -19,6 +19,7 @@ import { ChevronDown, ChevronsUpDown, ChevronUp, FileSearch, Plus } from 'lucide
 import { computed, onMounted, ref, watch } from 'vue'
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
+import { UL_PEGAWAI } from '@/features/auth/types'
 
 import ApprovalDialog from '@/shared/components/ApprovalDialog.vue'
 import { approvalRowActions, type ApprovalAksi, type ApprovalPayload } from '@/shared/components/approvalActions'
@@ -26,8 +27,9 @@ import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import StatusBadge from '@/shared/components/StatusBadge.vue'
-import { UiButton, UiCard, UiNotice, UiPagination, UiSearchInput } from '@/shared/ui'
+import { UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, useToast } from '@/shared/ui'
 
+import { galatKonflikProses } from '../kunciPengajuan'
 import { describeApiError, splitValidationErrors, type ApiFailure, type RiwayatValidationErrors } from '../services/apiErrors'
 import { lampiranService } from '../services/lampiran.service'
 import { STATUS_RIWAYAT, STATUS_RIWAYAT_LABELS, type JenisEngine, type RiwayatRow, type RiwayatTabDescriptor } from '../types'
@@ -58,6 +60,7 @@ const STATUS_FIELDS: FieldDef[] = [
 ]
 
 const auth = useAuthStore()
+const toast = useToast()
 
 const jenis = computed(() => props.config.jenis as JenisEngine)
 
@@ -203,14 +206,23 @@ function terkunci(row: RiwayatRow, roles: readonly number[] | undefined): boolea
   return rowStatus(row) === STATUS_RIWAYAT.DISETUJUI && auth.role !== null && (roles ?? []).includes(auth.role)
 }
 
+/**
+ * CR-228 (K4): baris Menunggu/Diproses sedang ditinjau admin → isi tidak bisa diubah siapa pun; lampiran dan anak hanya
+ * boleh ditambah/diubah PEMILIK (UL_PEGAWAI, putusan S-2; versi baris naik sehingga admin yang membuka lebih dulu mendapat 409).
+ */
+const sedangDitinjau = (row: RiwayatRow): boolean => rowStatus(row) === STATUS_RIWAYAT.MENUNGGU || rowStatus(row) === STATUS_RIWAYAT.DIPROSES
+const pemilik = computed(() => auth.role !== null && UL_PEGAWAI.includes(auth.role))
+
 function rowActions(row: RiwayatRow): RowAction[] {
   const busy = processBusy.value && processing.value === row
+  const ditinjau = sedangDitinjau(row)
+  const tulisPelengkapTerkunci = ditinjau && !pemilik.value
   return [
-    { key: 'edit', label: 'Edit', hidden: !canEdit.value, disabled: terkunci(row, props.config.kunciUbahDisetujuiRole) },
+    { key: 'edit', label: 'Edit', hidden: !canEdit.value, disabled: ditinjau || terkunci(row, props.config.kunciUbahDisetujuiRole) },
     ...approvalRowActions({ canProcess: props.descriptor.can_process, status: rowStatus(row), busy }),
-    { key: 'lampiran', label: 'Lampiran', hidden: !hasLampiran.value },
-    { key: 'anak', label: 'Anak', hidden: !props.config.kelolaAnak },
-    { key: 'berkas', label: 'Berkas', hidden: berkasKolom.value.length === 0 },
+    { key: 'lampiran', label: 'Lampiran', hidden: !hasLampiran.value, disabled: tulisPelengkapTerkunci },
+    { key: 'anak', label: 'Anak', hidden: !props.config.kelolaAnak, disabled: tulisPelengkapTerkunci },
+    { key: 'berkas', label: 'Berkas', hidden: berkasKolom.value.length === 0, disabled: ditinjau },
     { key: 'hapus', label: 'Hapus', danger: true, hidden: !props.descriptor.can_delete, disabled: terkunci(row, props.config.kunciHapusDisetujuiRole) },
   ]
 }
@@ -325,11 +337,19 @@ async function onProcess(payload: ApprovalPayload): Promise<void> {
   processBusy.value = true
   processError.value = ''
   try {
-    await riwayatService.process(props.nip, jenis.value, rowId(row), payload)
+    await riwayatService.process(props.nip, jenis.value, rowId(row), { ...payload, versi: (row.updated_at as string | null | undefined) ?? null })
     processOpen.value = false
     notice.value = { tone: 'success', text: payload.aksi === 'setujui' ? `Data ${rowLabel(row)} disetujui.` : `Data ${rowLabel(row)} ditolak.` }
     await load()
   } catch (error) {
+    const konflik = galatKonflikProses(error)
+    if (konflik) {
+      // CR-228: 409 (sudah diproses/berubah) atau 404 (ditarik pemilik) → toast berpesan server + muat ulang daftar.
+      processOpen.value = false
+      toast.error(konflik.pesan)
+      await load()
+      return
+    }
     const split = splitValidationErrors(error, ['reason_note', 'aksi'])
     processError.value = split.fields.reason_note ?? split.general[0] ?? describeApiError(error).message
   } finally {

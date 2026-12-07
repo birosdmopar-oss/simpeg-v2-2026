@@ -9,8 +9,11 @@
  *   legacy (`views/hr/employee/form.php:147-190`).
  * - Super Admin + pengajuan pegawai yang masih menunggu: peringatan + ConfirmDialog sebelum simpan, karena backend
  *   menandai pengajuan itu Ditolak (legacy `L_employee.php:410-418`).
- * - Pengaju dengan pengajuan menunggu: pemberitahuan bahwa pengajuan itu akan diganti (satu pengajuan per NIP).
- * Galat 422 per kolom diteruskan ke form; `errors.foto` ditampilkan di isian foto.
+ * CR-228 (kunci pengajuan per field): isian yang kelompoknya ada di `detail.kolom_terkunci` (sedang ditinjau admin)
+ * dinonaktifkan dengan keterangan "Sedang ditinjau admin" dan tetap terkirim bernilai aktif; pemberitahuan "pengajuan
+ * sebelumnya akan diganti" dihapus (pengajuan tidak pernah ditimpa lagi). `errors` 422 memakai KUNCI KELOMPOK backend
+ * (`tempat_lahir`, `agama`, …) → dipetakan ke isian form (`kunciPengajuan.ts`); `errors.biodata` (`tanpa_perubahan`) dan kunci
+ * lain masuk galat umum; `errors.foto` ditampilkan di isian foto.
  *
  * CR-230 (P1-a Kelola Data V5, Figma 2431:25546 / 2508:222045 / 2435:26705): isian V5 (`RiwayatFieldForm appearance="v5"`,
  * Jenis Kelamin & Status Pernikahan sebagai radio, foto = dropzone), banner galat berjudul. Jalur pengajuan (P-15) kini
@@ -27,7 +30,8 @@ import { UiNotice, UiTextField } from '@/shared/ui'
 import { dataUmumFields, dataUmumInitial, FOTO_SLOT, fotoLampiran } from '../dataUmum.config'
 import RiwayatFieldForm from '../riwayat/RiwayatFieldForm.vue'
 import type { BerkasMap } from '../riwayat/riwayat.service'
-import { describeApiError, splitValidationErrors, type RiwayatValidationErrors } from '../services/apiErrors'
+import { pecahGalatKelompok, petaKunci } from '../kunciPengajuan'
+import { describeApiError, type RiwayatValidationErrors } from '../services/apiErrors'
 import { pegawaiService } from '../services/pegawai.service'
 import type { BiodataResult, PegawaiDetail } from '../types'
 
@@ -38,7 +42,15 @@ const auth = useAuthStore()
 
 const fields = computed(() => dataUmumFields(auth.role))
 const initial = computed(() => dataUmumInitial(props.detail, props.detail.email, fields.value))
-const lampiran = computed(() => [fotoLampiran()])
+/** CR-228: isian terkunci (nama isian → keterangan); foto terkunci → dropzone diganti keterangan. */
+const terkunci = computed(() =>
+  petaKunci(
+    props.detail.kolom_terkunci,
+    fields.value.map((f) => f.name),
+  ),
+)
+const fotoTerkunci = computed(() => (props.detail.kolom_terkunci ?? []).includes('foto'))
+const lampiran = computed(() => (fotoTerkunci.value ? [] : [fotoLampiran()]))
 const tersimpan = computed(() => ({ [FOTO_SLOT]: props.detail.ada_foto ? 1 : 0 }))
 
 const langsung = computed(() => props.detail.aksi.ubah_langsung)
@@ -92,12 +104,15 @@ async function kirim(values: Record<string, string>, berkas: BerkasMap): Promise
     emit('saved', result)
   } catch (error) {
     const failure = describeApiError(error)
-    const split = splitValidationErrors(error, fields.value.map((f) => f.name))
-    const fotoError = isApiError(error) ? error.errors?.foto?.[0] : undefined
+    const errors = isApiError(error) && error.status === 422 ? (error.errors ?? {}) : {}
+    const pertama = Object.fromEntries(Object.entries(errors).flatMap(([k, v]) => (v?.[0] ? [[k, v[0]]] : [])))
+    const fotoError = pertama.foto
+    const tanpaFoto = Object.fromEntries(Object.entries(pertama).filter(([k]) => k !== 'foto'))
+    const pecah = pecahGalatKelompok(tanpaFoto, fields.value.map((f) => f.name))
     serverErrors.value = {
-      fields: split.fields,
+      fields: pecah.fields,
       berkas: fotoError ? { [FOTO_SLOT]: fotoError } : {},
-      general: failure.kind === 'validation' ? split.general.filter((m) => m !== fotoError) : [failure.message],
+      general: failure.kind === 'validation' ? pecah.general : [failure.message],
       kind: failure.kind,
     }
   } finally {
@@ -133,6 +148,10 @@ async function kirim(values: Record<string, string>, berkas: BerkasMap): Promise
       />
     </div>
 
+    <UiNotice v-if="fotoTerkunci" tone="info" class="mb-4" data-testid="data-umum-foto-terkunci">
+      Foto: sedang ditinjau admin.
+    </UiNotice>
+
     <RiwayatFieldForm
       :fields="fields"
       :lampiran="lampiran"
@@ -140,6 +159,7 @@ async function kirim(values: Record<string, string>, berkas: BerkasMap): Promise
       :initial="initial"
       :lampiran-tersimpan="tersimpan"
       :server-errors="serverErrors"
+      :terkunci="terkunci"
       :busy="busy"
       :submit-label="langsung ? 'Simpan' : 'Ajukan Perubahan'"
       cancel-label="Batal"
@@ -167,10 +187,6 @@ async function kirim(values: Record<string, string>, berkas: BerkasMap): Promise
       tone="confirmation"
       @update:open="(v) => (ajukanOpen = v)"
       @confirm="onConfirm"
-    >
-      <UiNotice v-if="menunggu" tone="warning" data-testid="data-umum-pengajuan-diganti">
-        Pengajuan sebelumnya yang belum diverifikasi akan diganti oleh pengajuan ini.
-      </UiNotice>
-    </ConfirmDialog>
+    />
   </div>
 </template>

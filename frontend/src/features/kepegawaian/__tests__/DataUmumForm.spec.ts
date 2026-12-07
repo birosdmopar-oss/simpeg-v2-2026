@@ -153,15 +153,15 @@ describe('DataUmumForm — kirim', () => {
     await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(1))
   })
 
-  it('CR-230 (P-15): pengaju dengan pengajuan menunggu → peringatan "akan diganti" di dalam dialog konfirmasi; kirim setelah "Ya, ajukan"', async () => {
+  it('CR-228: pengaju dengan pengajuan menunggu → dialog konfirmasi TANPA peringatan "akan diganti" (aturan lama dihapus)', async () => {
     const menunggu = { id_pegawai_hist: 9, flag_update: 1, reason_note: null, created_at: null, updated_at: null, notif_date: null }
     await mountForm(Role.PEGAWAI, lengkap({ pengajuan: menunggu, aksi: { ubah_biodata: true, ubah_langsung: false, koreksi_nip: false, proses_biodata: false } }))
-    expect(q('[data-testid="data-umum-pengajuan-diganti"]')).toBeNull()
     expect(q('[data-testid="data-umum-peringatan-pengajuan"]')).toBeNull()
 
     await submit()
-    await vi.waitFor(() => expect(q('[role="alertdialog"] [data-testid="data-umum-pengajuan-diganti"]')?.textContent).toContain('akan diganti'))
-    expect(q('[role="alertdialog"]')?.textContent).toContain('berlaku setelah disetujui admin')
+    await vi.waitFor(() => expect(q('[role="alertdialog"]')?.textContent ?? '').toContain('Ajukan perubahan data?'))
+    expect(q('[data-testid="data-umum-pengajuan-diganti"]')).toBeNull()
+    expect(q('[role="alertdialog"]')?.textContent).not.toContain('akan diganti')
     expect(update).not.toHaveBeenCalled()
     await yaAjukan()
     await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(1))

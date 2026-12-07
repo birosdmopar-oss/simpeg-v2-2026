@@ -321,6 +321,7 @@ const crumbs = computed(() => [
       :id-hist="pengajuan.id_pegawai_hist"
       :nama="detail.nama"
       @processed="onProcessed"
+      @stale="load"
     />
 
     <ArsipKepegawaianDialog v-if="detail" v-model:open="arsipOpen" :nip="detail.nip" :nama="detail.nama" />
