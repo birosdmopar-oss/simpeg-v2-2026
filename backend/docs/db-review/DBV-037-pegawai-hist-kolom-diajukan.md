@@ -73,8 +73,10 @@ ALTER TABLE `pegawai_hist`
 | Proses ulang | Baris yang bukan `flag_update = 1` → 409 `pengajuan_sudah_diproses` (D-5, sebelumnya 422). `versi` (= `updated_at` yang dilihat admin) dikirim dan berbeda → 409 `pengajuan_berubah`. |
 
 Riwayat (K4, D-1, D-2, tanpa skema): baris berstatus 0 Menunggu (atau 3 Diproses bila aktif) pada alur self-service /
-usulan tidak bisa diubah isinya, lampirannya, atau anak keluarganya oleh role mana pun → 422 `data_sedang_ditinjau`
-(pemilik) / `data_sedang_diajukan` (admin). Pemilik tetap boleh menghapus (menarik) baris Menunggu (D-1); memproses
+usulan tidak bisa diubah isinya oleh role mana pun → 422 `data_sedang_ditinjau` (pemilik) / `data_sedang_diajukan`
+(admin). Isi pelengkap (lampiran, anak keluarga) boleh ditulis pemilik (S-2, Horii 07-12-2026); setiap tulisan menaikkan
+`updated_at` baris induk minimal +1 detik (kolom yang sudah ada, tanpa skema baru) sehingga proses dengan versi lama → 409
+`pengajuan_berubah`; admin tetap 422. Pemilik tetap boleh menghapus (menarik) baris Menunggu (D-1); memproses
 baris yang sudah ditarik → 404 (status 10 = dihapus, sama dengan baris dihapus lain). Proses baris yang sudah diputus →
 409; status NULL (impor, belum pernah diajukan) → 422 `errors.status`.
 

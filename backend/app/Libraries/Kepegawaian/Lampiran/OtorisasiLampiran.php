@@ -168,7 +168,7 @@ final class OtorisasiLampiran
 
         $definisi = $this->definisi($idRiwayat);
         $this->kunciPegawai($nip);
-        $this->bukanBarisTerkunci($definisi, $auth, $this->entriMilik($definisi, $nip, $idEntri, true, $idRiwayat));
+        $this->naikkanVersiBila($definisi, $nip, $this->bukanBarisTerkunci($definisi, $auth, $this->entriMilik($definisi, $nip, $idEntri, true, $idRiwayat)), $idEntri, $idRiwayat);
     }
 
     /**
@@ -189,8 +189,30 @@ final class OtorisasiLampiran
         }
 
         $definisi = $this->definisi($idRiwayat);
-        $this->bukanBarisTerkunci($definisi, $auth, $this->entriMilik($definisi, $nip, $idEntri, true, $idRiwayat));
+        $naik     = $this->bukanBarisTerkunci($definisi, $auth, $this->entriMilik($definisi, $nip, $idEntri, true, $idRiwayat));
         $this->bukanLampiranWajibTerakhir($nip, $idRiwayat, $idEntri, true);
+        $this->naikkanVersiBila($definisi, $nip, $naik, $idEntri, $idRiwayat);
+    }
+
+    /**
+     * CR-228 S-2: lampiran baris Menunggu ditulis pemilik → versi baris induk dinaikkan (admin dengan versi lama → 409).
+     * Entri baris anak (`entriLampiran()`) → induknya.
+     */
+    private function naikkanVersiBila(RiwayatDefinisi $definisi, string $nip, bool $naik, string $idEntri, int $idRiwayat): void
+    {
+        if (! $naik) {
+            return;
+        }
+
+        $anak    = $definisi->entriLampiran($idRiwayat);
+        $idInduk = $idEntri;
+
+        if ($anak !== null) {
+            $row     = $this->koneksi()->table($anak['tabel'])->select($anak['induk'])->where($anak['pk'], $idEntri)->get()->getRowArray();
+            $idInduk = (string) ($row[$anak['induk']] ?? '');
+        }
+
+        KunciPengajuan::naikkanVersi($this->koneksi(), $definisi, $nip, $idInduk);
     }
 
     /**
@@ -379,9 +401,10 @@ final class OtorisasiLampiran
 
     /**
      * Baris Disetujui terkunci untuk UL_PEGAWAI bila Definisi menguncinya (`kunciBarisDisetujui()`) → 403. CR-228: lampiran
-     * baris yang sedang ditinjau (Menunggu) terkunci untuk semua role → 422 (KunciPengajuan).
+     * baris yang sedang ditinjau (Menunggu) terkunci untuk admin → 422; pemilik boleh (S-2) → true = versi induk wajib
+     * dinaikkan (KunciPengajuan).
      */
-    private function bukanBarisTerkunci(RiwayatDefinisi $definisi, AuthContext $auth, ?StatusRiwayat $status): void
+    private function bukanBarisTerkunci(RiwayatDefinisi $definisi, AuthContext $auth, ?StatusRiwayat $status): bool
     {
         if ($status === StatusRiwayat::Disetujui
             && $definisi->kunciBarisDisetujui()
@@ -389,7 +412,7 @@ final class OtorisasiLampiran
             throw new ForbiddenException('Data yang sudah disetujui tidak dapat diubah.');
         }
 
-        KunciPengajuan::jaga($definisi, (int) $auth->role(), $status);
+        return KunciPengajuan::jaga($definisi, (int) $auth->role(), $status, true);
     }
 
     /**

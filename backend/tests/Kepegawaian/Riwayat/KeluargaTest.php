@@ -197,13 +197,11 @@ final class KeluargaTest extends DatabaseTestCase
 
     public function testPegawaiMengubahAnakMemicuNotifikasiDiubah(): void
     {
-        // Sama dengan RiwayatEngine::ubah(): keluarga ditolak lalu diajukan ulang (status 0) → event riwayatNotifikasi tipe 3
-        // sesudah commit. CR-228: keluarga yang sedang Menunggu terkunci (anak tidak bisa ditulis).
+        // Sama dengan RiwayatEngine::ubah(): keluarga diajukan ulang (status 0) → event riwayatNotifikasi tipe 3 sesudah
+        // commit. CR-228 S-2: pemilik boleh menambah anak pada keluarga Menunggu (versi induk naik).
         [$nipPegawai, $pegawai] = $this->aktor(Role::PEGAWAI);
         $kel                    = (int) $this->engine()->tambah($pegawai, $nipPegawai, 'keluarga', $this->dataKeluarga('2017-07-07'), [20 => $this->berkasUji('nikah.pdf')])['id_riwayat_keluarga'];
-        $this->assertGalatApi(422, 'data_sedang_ditinjau', ['status'], fn () => $this->anak()->tambah($pegawai, $nipPegawai, $kel, $this->dataAnak(1), $this->berkasUji('akte.pdf')));
-        $this->engine()->proses($this->admin, $nipPegawai, 'keluarga', $kel, 'tolak', 'lengkapi anak');
-        $this->notifikasiUji = [];
+        $this->notifikasiUji    = [];
 
         $this->anak()->tambah($pegawai, $nipPegawai, $kel, $this->dataAnak(1), $this->berkasUji('akte.pdf'));
 
@@ -218,6 +216,34 @@ final class KeluargaTest extends DatabaseTestCase
         $this->notifikasiUji = [];
         $this->anak()->tambah($this->admin, $nipPegawai, $kel, $this->dataAnak(2), $this->berkasUji('akte.pdf'));
         $this->assertSame([], $this->notifikasiUji);
+    }
+
+    public function testPemilikMenambahAnakPadaKeluargaMenungguMenaikkanVersi(): void
+    {
+        // CR-228 S-2 (Horii 07-12-2026): anak = isi pelengkap. Pemilik boleh menulis anak pada keluarga Menunggu; versi
+        // (updated_at induk) berubah → admin yang memproses dengan versi lama 409; admin satker tetap 422 (D-2).
+        $satker                 = $this->buatSatker();
+        [$nipPegawai, $pegawai] = $this->aktor(Role::PEGAWAI, [], $satker);
+        [, $adminSatker]        = $this->aktor(Role::ADMIN_SATKER, [], $satker);
+        $kel                    = (int) $this->engine()->tambah($pegawai, $nipPegawai, 'keluarga', $this->dataKeluarga('2017-07-07'), [20 => $this->berkasUji('nikah.pdf')])['id_riwayat_keluarga'];
+        $versi                  = fn (): string => (string) $this->db->table('riwayat_keluarga')->where('id_riwayat_keluarga', $kel)->get()->getRow()->updated_at;
+        $v0                     = $versi();
+
+        $anak = $this->anak()->tambah($pegawai, $nipPegawai, $kel, $this->dataAnak(1), $this->berkasUji('akte.pdf'));
+        $v1   = $versi();
+        $this->assertGreaterThan($v0, $v1, 'tambah anak menaikkan versi');
+        $this->assertSame('0', (string) $this->db->table('riwayat_keluarga')->where('id_riwayat_keluarga', $kel)->get()->getRow()->status);
+
+        $this->anak()->ubah($pegawai, $nipPegawai, $kel, (int) $anak['id_detail_anak'], ['nama' => 'Anak Satu'], null);
+        $this->assertGreaterThan($v1, $versi(), 'ubah anak menaikkan versi');
+
+        // Admin satker: tulis anak tetap 422; isi baris induk tetap terkunci untuk pemilik (K4).
+        $this->assertGalatApi(422, 'data_sedang_diajukan', ['status'], fn () => $this->anak()->tambah($adminSatker, $nipPegawai, $kel, $this->dataAnak(2), $this->berkasUji('akte.pdf')));
+        $this->assertGalatApi(422, 'data_sedang_ditinjau', ['status'], fn () => $this->engine()->ubah($pegawai, $nipPegawai, 'keluarga', $kel, ['kota_perkawinan' => 'Bandung']));
+
+        // Proses dengan versi lama → 409; versi terkini → diproses.
+        $this->assertGalatApi(409, 'pengajuan_berubah', [], fn () => $this->engine()->proses($adminSatker, $nipPegawai, 'keluarga', $kel, 'setujui', null, $v0));
+        $this->assertSame('1', (string) $this->engine()->proses($adminSatker, $nipPegawai, 'keluarga', $kel, 'setujui', null, $versi())['status']);
     }
 
     public function testKeluargaDihapusAnakDanAkte404(): void

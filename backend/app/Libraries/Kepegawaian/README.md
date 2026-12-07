@@ -351,8 +351,9 @@ kelompoknya diajukan); `pegawai.flag_update` tetap 1 selama masih ada pengajuan 
 `flag_update` 1 → 409 `pengajuan_sudah_diproses` (D-5); `versi` (= `updated_at`) berbeda → 409 `pengajuan_berubah`.
 `GET pegawai/{nip}` memuat `pengajuan_aktif` (+ `kolom_diajukan`, `label_kolom`, `versi`) dan `kolom_terkunci`.
 Riwayat (K4/D-1/D-2): `Riwayat\KunciPengajuan` — baris 0 Menunggu / 3 Diproses alur self-service/usulan tidak bisa
-diubah isi/lampiran/anak keluarganya oleh role mana pun (422 `data_sedang_ditinjau` pemilik / `data_sedang_diajukan`
-admin); pemilik tetap boleh menghapus (menarik) baris Menunggu.
+diubah isinya oleh role mana pun (422 `data_sedang_ditinjau` pemilik / `data_sedang_diajukan` admin); isi pelengkap
+(lampiran, anak keluarga) boleh ditulis pemilik (S-2) dengan versi induk dinaikkan (`KunciPengajuan::naikkanVersi`, proses
+dengan versi lama → 409), admin tetap 422; pemilik tetap boleh menghapus (menarik) baris Menunggu.
 
 ## Approval biodata B-04 & siklus pegawai B-05 (`Pegawai/`, MAKE-011)
 

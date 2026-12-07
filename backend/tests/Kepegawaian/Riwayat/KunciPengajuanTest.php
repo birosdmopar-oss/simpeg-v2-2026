@@ -36,6 +36,21 @@ final class KunciPengajuanTest extends CIUnitTestCase
         }
     }
 
+    public function testIsiPelengkapBarisDitinjauBolehUntukPemilikSaja(): void
+    {
+        // S-2: anak/lampiran → pemilik boleh (true = naikkan versi); admin tetap 422.
+        $d = $this->definisi(AlurRiwayat::SelfService);
+
+        foreach (Role::UL_PEGAWAI as $role) {
+            $this->assertTrue(KunciPengajuan::jaga($d, $role, StatusRiwayat::Menunggu, true));
+            $this->assertFalse(KunciPengajuan::jaga($d, $role, StatusRiwayat::Ditolak, true), 'bukan ditinjau → tanpa naik versi');
+        }
+
+        foreach ([Role::SUPER_ADMIN, Role::ADMIN_SATKER] as $role) {
+            $this->assertGalatApi(422, KunciPengajuan::KODE_ADMIN, ['status'], static fn () => KunciPengajuan::jaga($d, $role, StatusRiwayat::Menunggu, true));
+        }
+    }
+
     public function testBarisDiputusDataLamaDanAlurAdminTidakTerkunci(): void
     {
         $self = $this->definisi(AlurRiwayat::Usulan);
