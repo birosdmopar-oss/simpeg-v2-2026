@@ -328,6 +328,15 @@ describe('Riwayat — aksi baris Menunggu (CR-228 K4, S-2)', () => {
     expect(q('[data-testid="anak-add"]')).not.toBeNull()
   })
 
+  it('alur Admin (KP/Jabatan/…): baris status 0 TIDAK dikunci (BE tidak mengunci); alur self-service dikunci', async () => {
+    const admin = await mountTab(Role.SUPER_ADMIN, [pendidikanRow(1, { status: 0 })], { can_process: true, alur: 'admin' })
+    expect(disabled(await rowMenuActions(admin, 'riwayat-actions-1'))).toMatchObject({ edit: false, lampiran: false, anak: false })
+    admin.unmount()
+    document.body.innerHTML = ''
+    const self = await mountTab(Role.SUPER_ADMIN, [pendidikanRow(1, { status: 0 })], { can_process: true, alur: 'self-service' })
+    expect(disabled(await rowMenuActions(self, 'riwayat-actions-1'))).toMatchObject({ edit: true })
+  })
+
   it('pemilik (role 2/6/7): Edit terkunci pada baris Menunggu, tetapi Lampiran dan Anak tetap aktif (S-2); Hapus (tarik) aktif', async () => {
     for (const role of [Role.PEGAWAI, Role.PTT, Role.PPPK]) {
       const wrapper = await mountTab(role, [pendidikanRow(1, { status: 0 })])

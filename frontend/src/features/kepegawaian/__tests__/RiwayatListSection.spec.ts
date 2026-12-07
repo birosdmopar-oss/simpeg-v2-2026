@@ -493,10 +493,10 @@ describe('RiwayatListSection — isian berjenjang, bersyarat, dan status', () =>
   })
 
   it('role 1 edit KP: isian status (bawaan Disetujui), alasan wajib bila Ditolak; 422 errors.status dipetakan ke isian', async () => {
-    svc.list.mockResolvedValue([{ id_riwayat_kp: 9, status: 2, id_jenis_kp: 7, id_pangkat: 7, tmtsk: '2015-04-01', no_sk: 'SK', tgl_sk: '2015-04-01', gaji_pokok: 1, mker_th: 1, mker_bl: 1, gol_ruang: 'III/a' }])
+    svc.list.mockResolvedValue([{ id_riwayat_kp: 9, status: 0, id_jenis_kp: 7, id_pangkat: 7, tmtsk: '2015-04-01', no_sk: 'SK', tgl_sk: '2015-04-01', gaji_pokok: 1, mker_th: 1, mker_bl: 1, gol_ruang: 'III/a' }])
     lampiranSvc.list.mockResolvedValue([{ id_attachment: 1 } as never])
     svc.update.mockRejectedValueOnce(apiError(422, { status: ['Status tidak valid.'] }))
-    const wrapper = await mountTab({}, kp)
+    const wrapper = await mountTab({ alur: 'admin' }, kp)
     await selectRowAction(wrapper, 'riwayat-actions-9', 'edit')
     await flushPromises()
     expect(field('status')?.value).toBe('1')
@@ -520,8 +520,8 @@ describe('RiwayatListSection — isian berjenjang, bersyarat, dan status', () =>
 
   it('role 3 edit KP: tanpa isian status', async () => {
     useAuthStore().setSession(akun(Role.ADMIN_SATKER))
-    svc.list.mockResolvedValue([{ id_riwayat_kp: 9, status: 2, tmtsk: '2015-04-01' }])
-    const wrapper = await mountTab({}, kp)
+    svc.list.mockResolvedValue([{ id_riwayat_kp: 9, status: 0, tmtsk: '2015-04-01' }])
+    const wrapper = await mountTab({ alur: 'admin' }, kp)
     await selectRowAction(wrapper, 'riwayat-actions-9', 'edit')
     await flushPromises()
     expect(field('status')).toBeNull()
