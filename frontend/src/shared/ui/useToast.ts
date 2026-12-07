@@ -8,10 +8,24 @@
  * - State bersifat modul (satu antrean untuk seluruh aplikasi) supaya halaman cukup memanggil `useToast().success(...)`.
  * - Timer hilang-sendiri dikelola di sini (bukan radix Toast: radix-vue 1.9.17 mengumumkan teks toast sebagai larik
  *   mentah `["…"]` ke pembaca layar, lihat UiToastViewport).
+ * - CR-229 (aditif): `action: { label, onClick }` opsional — satu tombol aksi di kartu (mis. "Coba lagi" pada galat
+ *   jaringan, Figma `2435:32180`). Klik menjalankan `onClick` lalu menutup toast.
  */
 import { readonly, ref } from 'vue'
 
 export type ToastType = 'success' | 'error' | 'warning' | 'info'
+
+/** CR-229: tombol aksi opsional pada toast. */
+export interface ToastAction {
+  label: string
+  onClick: () => void
+}
+
+export interface ToastOptions {
+  title?: string
+  duration?: number
+  action?: ToastAction
+}
 
 export interface ToastItem {
   id: number
@@ -20,6 +34,7 @@ export interface ToastItem {
   title?: string
   /** Milidetik; `Infinity` = tidak hilang sendiri. */
   duration: number
+  action?: ToastAction
 }
 
 export const TOAST_MAX = 3
@@ -39,9 +54,9 @@ function jalankan(id: number, ms: number): void {
   timer.set(id, setTimeout(() => tutup(id), ms))
 }
 
-function tampil(type: ToastType, message: string, opts: { title?: string; duration?: number } = {}): number {
+function tampil(type: ToastType, message: string, opts: ToastOptions = {}): number {
   const id = ++urut
-  const next = [...items.value, { id, type, message, title: opts.title, duration: opts.duration ?? DURASI[type] }]
+  const next = [...items.value, { id, type, message, title: opts.title, duration: opts.duration ?? DURASI[type], action: opts.action }]
   for (const lama of next.slice(0, Math.max(0, next.length - TOAST_MAX))) buang(lama.id)
   items.value = next.slice(-TOAST_MAX)
   const durasi = opts.duration ?? DURASI[type]
@@ -98,10 +113,10 @@ export function useToast() {
   return {
     items: readonly(items),
     show: tampil,
-    success: (message: string, opts?: { title?: string; duration?: number }) => tampil('success', message, opts),
-    error: (message: string, opts?: { title?: string; duration?: number }) => tampil('error', message, opts),
-    warning: (message: string, opts?: { title?: string; duration?: number }) => tampil('warning', message, opts),
-    info: (message: string, opts?: { title?: string; duration?: number }) => tampil('info', message, opts),
+    success: (message: string, opts?: ToastOptions) => tampil('success', message, opts),
+    error: (message: string, opts?: ToastOptions) => tampil('error', message, opts),
+    warning: (message: string, opts?: ToastOptions) => tampil('warning', message, opts),
+    info: (message: string, opts?: ToastOptions) => tampil('info', message, opts),
     dismiss: tutup,
     pause: jeda,
     resume: lanjut,

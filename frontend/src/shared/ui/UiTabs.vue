@@ -4,6 +4,9 @@
  *  - `underline`: "Kehadiran Saya / Kehadiran Tim" (§4.2.1) dan "Pertanyaan Umum / Panduan Pengguna" (§4.2.4).
  *  - `pill`     : menu riwayat Detail Pegawai, tab aktif berlatar primary-subtle #EEF1FE + teks navy (CR-194; dulu
  *                 kuning #FFC043, §4.1.6).
+ *  - `underline-v5` (CR-229, putusan Horii P-25 07-12): tab bergaris bawah Figma V5 Fase 3 (Kelola Data / Detail
+ *                 Pegawai, frame `2428:16478`): garis dasar tipis, tab aktif teks navy tebal + garis bawah navy 2px, tab
+ *                 lain teks sekunder. Varian terpisah supaya tab `underline` modul lain tidak berubah.
  *
  * Reusable. Pola WAI-ARIA tablist: panah kiri/kanan berpindah tab, tab aktif saja yang fokusable.
  */
@@ -15,7 +18,7 @@ const props = withDefaults(
   defineProps<{
     modelValue: string
     items: TabItem[]
-    variant?: 'underline' | 'pill'
+    variant?: 'underline' | 'pill' | 'underline-v5'
     ariaLabel?: string
   }>(),
   { variant: 'underline', ariaLabel: 'Tab' },
@@ -45,7 +48,7 @@ function move(delta: number): void {
     role="tablist"
     :aria-label="ariaLabel"
     class="flex items-center gap-1 overflow-x-auto scrollbar-slim"
-    :class="variant === 'underline' ? 'border-b border-v5-border-subtle' : ''"
+    :class="variant === 'underline' || variant === 'underline-v5' ? 'border-b border-v5-border-subtle' : ''"
     @keydown.left.prevent="move(-1)"
     @keydown.right.prevent="move(1)"
   >
@@ -59,7 +62,14 @@ function move(delta: number): void {
       :tabindex="item.value === modelValue ? 0 : -1"
       class="inline-flex shrink-0 items-center gap-2 whitespace-nowrap font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2"
       :class="[
-        variant === 'underline'
+        variant === 'underline-v5'
+          ? [
+              '-mb-px border-b-2 px-4 py-3 text-[0.875rem] leading-5',
+              item.value === modelValue
+                ? 'border-brand-primary font-semibold text-brand-primary'
+                : 'border-transparent text-v5-text-secondary hover:border-v5-border hover:text-v5-text',
+            ]
+          : variant === 'underline'
           ? [
               'border-b-2 px-4 py-2.5 text-[0.875rem]',
               item.value === modelValue

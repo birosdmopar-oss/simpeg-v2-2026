@@ -133,7 +133,10 @@ describe('batasKarakter (CR-212)', () => {
     expect(hitung.text()).toBe('3/10')
     expect(hitung.attributes('aria-live')).toBe('polite') // CR-212 R1
     expect(w.text()).toContain('Maksimal 10 karakter.')
-    expect(area().getAttribute('aria-describedby')).toBe(hitung.attributes('id'))
+    // CR-229 (UiTextarea): teks bantu ikut ditautkan, bersama penghitung.
+    const terkait = area().getAttribute('aria-describedby')?.split(' ') ?? []
+    expect(terkait).toContain(hitung.attributes('id'))
+    expect(terkait.map((i) => document.getElementById(i)?.textContent?.trim())).toContain('Maksimal 10 karakter.')
 
     const galat = pasang('abc', { error: 'Pesan wajib diisi.' })
     const ids = galat.area().getAttribute('aria-describedby')?.split(' ') ?? []

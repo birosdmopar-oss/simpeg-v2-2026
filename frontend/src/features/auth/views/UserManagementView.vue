@@ -34,6 +34,7 @@ import {
   UiStateMessage,
   UiTableSkeleton,
   useToast,
+  tipeStateGalat,
 } from '@/shared/ui'
 import { formatApiDateTime } from '@/shared/utils/dateTime'
 
@@ -122,7 +123,7 @@ async function load(): Promise<void> {
   } catch (err) {
     if (saya !== urutanMuat) return
     error.value = isApiError(err) ? err.message : 'Gagal memuat daftar akun.'
-    offline.value = isApiError(err) && err.isNetworkError
+    offline.value = tipeStateGalat(err) === 'offline'
   }
   loading.value = false
   firstLoad.value = false
