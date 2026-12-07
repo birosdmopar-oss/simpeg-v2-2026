@@ -3,17 +3,15 @@
  * Pencarian pegawai sisi-server untuk pemilih target (PRD Fase 7 v2.0): mengetik ≥ 3 huruf (NIP/nama) memanggil `cari`
  * (debounce 300 ms) dan hasilnya menjadi saran; memilih saran memancarkan `pilih(nip, label)` lalu kolom dikosongkan.
  * Tidak pernah memuat seluruh pegawai sekaligus. Pola sama dengan `PegawaiPicker` Modul C (GET pegawai?search=).
+ *
+ * CR-234 (audit C B1–B4): memakai `UiPencarianServer` (kotak cari V5 berikon, status petunjuk/memuat/kosong/galat,
+ * hasil server tanpa saring ulang, pilih lewat indeks saran).
  */
-import { onBeforeUnmount, ref } from 'vue'
+import { UiPencarianServer, type SaranServer } from '@/shared/ui'
 
-import { UiCombobox } from '@/shared/ui'
+export type HasilPegawai = SaranServer
 
-export interface HasilPegawai {
-  value: string
-  label: string
-}
-
-const props = withDefaults(
+withDefaults(
   defineProps<{
     cari: (kata: string) => Promise<HasilPegawai[]>
     label: string
@@ -24,56 +22,20 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{ pilih: [nip: string, label: string] }>()
-
-const teks = ref('')
-const saran = ref<HasilPegawai[]>([])
-let timer: ReturnType<typeof setTimeout> | undefined
-let token = 0
-
-onBeforeUnmount(() => clearTimeout(timer))
-
-async function jalankan(kata: string): Promise<void> {
-  const saya = ++token
-  try {
-    const hasil = await props.cari(kata)
-    if (saya === token) saran.value = hasil
-  } catch {
-    if (saya === token) saran.value = []
-  }
-}
-
-function onInput(nilai: string): void {
-  const dipilih = saran.value.find((s) => s.label === nilai)
-
-  if (dipilih) {
-    emit('pilih', dipilih.value, dipilih.label)
-    teks.value = ''
-    saran.value = []
-    token++
-    return
-  }
-
-  teks.value = nilai
-  clearTimeout(timer)
-
-  if (nilai.trim().length < 3) {
-    token++
-    saran.value = []
-    return
-  }
-
-  timer = setTimeout(() => void jalankan(nilai.trim()), 300)
-}
 </script>
 
 <template>
-  <UiCombobox
-    :model-value="teks"
-    :suggestions="saran.map((s) => s.label)"
+  <UiPencarianServer
+    :cari="cari"
+    :label="label"
     :placeholder="placeholder"
-    :aria-label="label"
     :disabled="disabled"
-    data-testid="pencarian-pegawai"
-    @update:model-value="onInput"
+    kosongkan-setelah-pilih
+    teks-petunjuk="Ketik minimal 3 huruf NIP atau nama pegawai."
+    teks-memuat="Mencari pegawai..."
+    teks-kosong="Pegawai tidak ditemukan."
+    teks-galat="Pencarian pegawai gagal. Coba lagi."
+    testid="pencarian-pegawai"
+    @pilih="(nip, label) => emit('pilih', nip, label)"
   />
 </template>

@@ -409,3 +409,61 @@ describe('ArsipFolderPage — pemulihan galat, keadaan kosong, cache folder', ()
     expect(folderApi).not.toHaveBeenCalled()
   })
 })
+
+describe('Arsip tampilan V5 (CR-234)', () => {
+  it('/arsip: judul "Arsip Kepegawaian" di kartu kaca; pemilih = kotak cari V5 dengan petunjuk & "Pegawai tidak ditemukan."', async () => {
+    vi.useFakeTimers()
+    try {
+      pegawaiList.mockResolvedValue({ items: [], total: 0, page: 1, per_page: 10 } as never)
+      const router = await routerArsip('/arsip')
+      const wrapper = mount(ArsipPage, { global: { plugins: [router] }, attachTo: document.body })
+      await flushPromises()
+      expect(wrapper.get('[data-testid="arsip-judul"]').text()).toBe('Arsip Kepegawaian')
+      const input = wrapper.get('[data-testid="arsip-pemilih-pegawai"] input[role="combobox"]')
+      expect(input.classes()).toEqual(expect.arrayContaining(['w-full', 'pl-10']))
+      await input.setValue('bu')
+      expect(wrapper.get('[data-testid="arsip-pemilih-status"]').text()).toBe('Ketik minimal 3 huruf NIP atau nama pegawai.')
+      await input.setValue('zzz')
+      expect(wrapper.get('[data-testid="arsip-pemilih-status"]').text()).toBe('Mencari pegawai...')
+      await vi.advanceTimersByTimeAsync(301)
+      await flushPromises()
+      expect(wrapper.get('[data-testid="arsip-pemilih-status"]').text()).toBe('Pegawai tidak ditemukan.')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('pemilih: hasil server tidak disaring ulang (label tanpa ketikan tetap tampil) dan dipilih lewat klik', async () => {
+    vi.useFakeTimers()
+    try {
+      pegawaiList.mockResolvedValue({ items: [{ nip: NIP, nama: 'Budi Contoh', glr_awal: null, glr_akhir: null }], total: 1, page: 1, per_page: 10 } as never)
+      folderApi.mockResolvedValue(ringkas())
+      const router = await routerArsip('/arsip')
+      const wrapper = mount(ArsipPage, { global: { plugins: [router] }, attachTo: document.body })
+      await flushPromises()
+      await wrapper.get('[data-testid="arsip-pemilih-pegawai"] input').setValue('nip-lama-01')
+      await vi.advanceTimersByTimeAsync(301)
+      await flushPromises()
+      const opsi = document.body.querySelector<HTMLElement>('[role="listbox"] [role="option"]')
+      expect(opsi?.textContent).toContain('Budi Contoh')
+      opsi!.click()
+      await vi.advanceTimersByTimeAsync(0)
+      await flushPromises()
+      expect(router.currentRoute.value.params.nip).toBe(NIP)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('folder berkas: page-fill + kartu kaca fill, tabel di wadah table-fill, judul folder di dalam kartu', async () => {
+    folderApi.mockResolvedValue(ringkas())
+    berkasApi.mockResolvedValue(hasilBerkas([berkas(1)]))
+    const router = await routerArsip(`/arsip/${NIP}/semua`)
+    const wrapper = mount(ArsipFolderPage, { global: { plugins: [router] }, attachTo: document.body })
+    await flushPromises()
+    const halaman = wrapper.get('[data-testid="arsip-folder-page"]')
+    expect(halaman.classes()).toContain('page-fill')
+    expect(halaman.find('[data-testid="arsip-folder-judul"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="arsip-berkas-table"]').element.closest('.table-fill')).not.toBeNull()
+  })
+})

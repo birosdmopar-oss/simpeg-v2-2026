@@ -45,7 +45,7 @@ import {
 import type { Component } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 
-import { USER_MANAGEMENT_ROLES, type RoleCode } from '@/features/auth/types'
+import { UL_PEGAWAI, USER_MANAGEMENT_ROLES, type RoleCode } from '@/features/auth/types'
 import { DOKUMEN_ROLES } from '@/features/dokumen/types'
 import { CHATBOT_ADMIN_ROLES } from '@/features/halo-simpeg/chatbot/constants'
 import { HALO_ADMIN_ROLES, HALO_ROLES } from '@/features/halo-simpeg/constants'
@@ -91,6 +91,10 @@ import {
 import { MASTER_DATA_ROLES } from '@/features/master-data/types'
 import { WEB_CONFIG_ROLES } from '@/features/master-data/webConfig.types'
 
+
+/** CR-234: Arsip dua letak — role pegawai (2/6/7) setelah Kelola Data (legacy), admin (1/3/4/5) tetap di tempat lama. */
+const ARSIP_PEGAWAI_ROLES: readonly RoleCode[] = ARSIP_ROLES.filter((r) => UL_PEGAWAI.includes(r))
+const ARSIP_ADMIN_ROLES: readonly RoleCode[] = ARSIP_ROLES.filter((r) => !UL_PEGAWAI.includes(r))
 /**
  * Fase tertinggi yang menunya ditampilkan. 8 sejak rilis menu Fase 8 (CR-135, H8-11 (a), F8-50; sign-off Horii 18-11-2026):
  * Fase 6 (Integrasi), 7 (Pusat Notifikasi, Arsip, Laporan, Dokumen, konten admin), dan 8 (Halo Simpeg, Chatbot Manager)
@@ -154,6 +158,8 @@ const NAV: NavGroup[] = [
     items: [
       // Legacy "Kelola Data" (hr/employee/edit, data sendiri) — CR-049 ISSUE-034.
       { key: 'data-saya', label: 'Kelola Data', icon: ClipboardPen, roles: DATA_SAYA_ROLES, phase: 3, nipAkun: true },
+      // CR-234 (putusan Horii P5, legacy sidebar pegawai/ptt/pppk): role 2/6/7 melihat Arsip tepat setelah Kelola Data.
+      { key: 'arsip', label: 'Arsip', icon: Folder, to: { name: 'arsip' }, roles: ARSIP_PEGAWAI_ROLES, phase: 7 },
       { key: 'pegawai', label: 'Daftar Pegawai', icon: Users, to: { name: 'pegawai-list' }, roles: PEGAWAI_LIST_ROLES, phase: 3 },
       // B-04 antrean pengajuan perubahan Data Umum (MAKE-014).
       { key: 'biodata-antrean', label: 'Pengajuan Data Umum', icon: UserCheck, to: { name: 'biodata-antrean' }, roles: BIODATA_PROSES_ROLES, phase: 3 },
@@ -172,7 +178,7 @@ const NAV: NavGroup[] = [
       },
       { key: 'lkh-verifikasi', label: 'Verifikasi LKH', icon: ClipboardCheck, to: { name: 'lkh-verifikasi' }, roles: LKH_ROLES, phase: 3 },
       // Fase 7 (F-10 Arsip Digital).
-      { key: 'arsip', label: 'Arsip', icon: Folder, to: { name: 'arsip' }, roles: ARSIP_ROLES, phase: 7 },
+      { key: 'arsip', label: 'Arsip', icon: Folder, to: { name: 'arsip' }, roles: ARSIP_ADMIN_ROLES, phase: 7 },
       // Fase 4 (Layanan & Approval): submenu per role PRD Fase 4 §6.11.2; grup tampil bila minimal satu anak tampil.
       {
         key: 'layanan',

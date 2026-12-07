@@ -32,7 +32,7 @@ describe('buildNav — fase aktif 8 (rilis menu Fase 8, CR-135)', () => {
       ['Beranda', 'Notifikasi', ...FASE3_MENUS, 'Arsip', 'Layanan', 'Presensi', 'Laporan', 'Dokumen', ...BERITA, 'Kelola Berita', 'Kelola Konten', 'Form Digital', 'Survei Layanan',
         'Master Data', 'Angka Kredit JF', 'Web Config', 'Hari Libur', 'Manajemen Akun', 'Integrasi', 'Chatbot Manager', 'Halo Simpeg', 'Halo Simpeg', 'FAQ'],
     ],
-    [Role.PEGAWAI, ['Beranda', 'Notifikasi', 'Struktur Organisasi', 'Usulan Konket', 'Usulan Karpeg/Karis', 'Verifikasi LKH', 'Arsip', 'Layanan', 'Presensi', ...BERITA, 'Halo Simpeg', 'FAQ']],
+    [Role.PEGAWAI, ['Beranda', 'Notifikasi', 'Arsip', 'Struktur Organisasi', 'Usulan Konket', 'Usulan Karpeg/Karis', 'Verifikasi LKH', 'Layanan', 'Presensi', ...BERITA, 'Halo Simpeg', 'FAQ']],
     [
       Role.ADMIN_SATKER,
       ['Beranda', 'Notifikasi', 'Daftar Pegawai', 'Pengajuan Data Umum', 'Struktur Organisasi', 'Plt/Plh', 'Usulan Konket', 'Verifikasi LKH', 'Arsip', 'Layanan', 'Presensi', 'Laporan', 'Dokumen',
@@ -46,8 +46,8 @@ describe('buildNav — fase aktif 8 (rilis menu Fase 8, CR-135)', () => {
       Role.MENTERI,
       ['Beranda', 'Daftar Pegawai', 'Struktur Organisasi', 'Plt/Plh', 'Usulan Konket', 'Usulan Karpeg/Karis', 'Arsip', 'Layanan', 'Presensi', 'Laporan', 'Dokumen', ...BERITA, 'Hari Libur', 'Halo Simpeg', 'FAQ'],
     ],
-    [Role.PTT, ['Beranda', 'Notifikasi', 'Struktur Organisasi', 'Usulan Konket', 'Verifikasi LKH', 'Arsip', 'Layanan', 'Presensi', ...BERITA, 'Halo Simpeg', 'FAQ']],
-    [Role.PPPK, ['Beranda', 'Notifikasi', 'Struktur Organisasi', 'Usulan Konket', 'Usulan Karpeg/Karis', 'Verifikasi LKH', 'Arsip', 'Layanan', 'Presensi', ...BERITA, 'Halo Simpeg', 'FAQ']],
+    [Role.PTT, ['Beranda', 'Notifikasi', 'Arsip', 'Struktur Organisasi', 'Usulan Konket', 'Verifikasi LKH', 'Layanan', 'Presensi', ...BERITA, 'Halo Simpeg', 'FAQ']],
+    [Role.PPPK, ['Beranda', 'Notifikasi', 'Arsip', 'Struktur Organisasi', 'Usulan Konket', 'Usulan Karpeg/Karis', 'Verifikasi LKH', 'Layanan', 'Presensi', ...BERITA, 'Halo Simpeg', 'FAQ']],
     [Role.PIMPINAN, ['Beranda', 'Daftar Pegawai', 'Struktur Organisasi', 'Laporan', 'Dokumen', ...BERITA, 'Hari Libur', 'FAQ']],
   ])('role %i melihat menu sesuai Matriks v2 + menu Fase 6–8', (role, harapan) => {
     expect(labels(role)).toEqual(harapan)
@@ -235,6 +235,22 @@ describe('buildNav — Arsip (F-10, MAKE-091)', () => {
     expect(arsip(Role.PEGAWAI, 7)).toMatchObject({ label: 'Arsip', to: { name: 'arsip' }, phase: 7 })
     const grup = buildNav(Role.PEGAWAI, 7).find((g) => g.items.some((i) => i.key === 'arsip'))
     expect(grup?.key).toBe('kepegawaian')
+  })
+
+  it('CR-234 (P5, legacy): role 2/6/7 melihat Arsip tepat setelah Kelola Data; admin 1/3/4/5 tetap sesudah Verifikasi LKH', () => {
+    // NIP sintetis: tanpa NIP "Kelola Data" (nipAkun) tersaring dan urutan tidak teruji (R1 P2).
+    const urutan = (role: RoleCode) => buildNav(role, 7, '000000000000000001').find((g) => g.key === 'kepegawaian')!.items.map((i) => i.key)
+    for (const role of [Role.PEGAWAI, Role.PTT, Role.PPPK]) {
+      const k = urutan(role)
+      expect(k.indexOf('data-saya'), `role ${role}`).toBeGreaterThanOrEqual(0)
+      expect(k.indexOf('arsip'), `role ${role}`).toBe(k.indexOf('data-saya') + 1)
+    }
+    for (const role of [Role.SUPER_ADMIN, Role.ADMIN_SATKER, Role.ADMIN_VIEW_ESELON1, Role.MENTERI]) {
+      const k = urutan(role)
+      expect(k.filter((x) => x === 'arsip'), `role ${role}`).toHaveLength(1)
+      const sebelum = k.includes('lkh-verifikasi') ? 'lkh-verifikasi' : 'karpeg-karis'
+      expect(k.indexOf('arsip'), `role ${role}`).toBe(k.indexOf(sebelum) + 1)
+    }
   })
 
   it('ikut gerbang fase 7 tanpa `rilis` (QF10-3): tampil pada fase aktif 8 (CR-135), tersembunyi di fase 6', () => {
