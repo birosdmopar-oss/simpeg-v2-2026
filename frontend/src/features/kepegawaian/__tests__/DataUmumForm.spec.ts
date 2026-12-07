@@ -138,19 +138,15 @@ describe('DataUmumForm — kirim', () => {
     expect(wrapper.emitted('saved')).toBeUndefined()
   })
 
-  it('Super Admin + pengajuan menunggu: peringatan; simpan minta konfirmasi dulu, baru kirim setelah "Ya, simpan"', async () => {
+  it('CR-228 (K5): Super Admin + pengajuan menunggu → notice tetap tampil (teks menunggu putusan Horii) tetapi simpan TANPA dialog "Tolak pengajuan pegawai?"', async () => {
     const menunggu = { id_pegawai_hist: 9, flag_update: 1, reason_note: null, created_at: null, updated_at: null, notif_date: null }
     await mountForm(Role.SUPER_ADMIN, lengkap({ pengajuan: menunggu }))
     expect(q('[data-testid="data-umum-peringatan-pengajuan"]')?.textContent).toContain('menolak')
 
     await submit()
-    await vi.waitFor(() => expect(document.body.textContent).toContain('Menyimpan akan menolak pengajuan pegawai yang menunggu'))
-    expect(update).not.toHaveBeenCalled()
-
-    const ya = [...document.body.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Ya, simpan'))
-    expect(ya).toBeDefined()
-    ya?.click()
     await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(1))
+    expect(q('[role="alertdialog"]')).toBeNull()
+    expect(document.body.textContent).not.toContain('Tolak pengajuan pegawai?')
   })
 
   it('CR-228: pengaju dengan pengajuan menunggu → dialog konfirmasi TANPA peringatan "akan diganti" (aturan lama dihapus)', async () => {

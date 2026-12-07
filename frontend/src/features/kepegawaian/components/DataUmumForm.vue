@@ -7,18 +7,18 @@
  * Jalur ditentukan backend: Super Admin → langsung tersimpan; role 2/3/6/7 → pengajuan menunggu verifikasi (B-04).
  * - Isian yang hanya boleh diubah Super Admin (nama, gelar, tanggal lahir) tampil READONLY untuk role lain, ikut form
  *   legacy (`views/hr/employee/form.php:147-190`).
- * - Super Admin + pengajuan pegawai yang masih menunggu: peringatan + ConfirmDialog sebelum simpan, karena backend
- *   menandai pengajuan itu Ditolak (legacy `L_employee.php:410-418`).
  * CR-228 (kunci pengajuan per field): isian yang kelompoknya ada di `detail.kolom_terkunci` (sedang ditinjau admin)
  * dinonaktifkan dengan keterangan "Sedang ditinjau admin" dan tetap terkirim bernilai aktif; pemberitahuan "pengajuan
  * sebelumnya akan diganti" dihapus (pengajuan tidak pernah ditimpa lagi). `errors` 422 memakai KUNCI KELOMPOK backend
  * (`tempat_lahir`, `agama`, …) → dipetakan ke isian form (`kunciPengajuan.ts`); `errors.biodata` (`tanpa_perubahan`) dan kunci
- * lain masuk galat umum; `errors.foto` ditampilkan di isian foto.
+ * lain masuk galat umum; `errors.foto` ditampilkan di isian foto (bila slot foto tidak tampil → galat umum).
+ * K5: Super Admin TIDAK lagi menolak pengajuan aktif saat menyimpan langsung (isian yang sedang diajukan → 422
+ * `field_sedang_diajukan`), jadi dialog konfirmasi "Tolak pengajuan pegawai?" dihapus; teks notice peringatan Super Admin
+ * dipertahankan sementara menunggu putusan teks Horii.
  *
  * CR-230 (P1-a Kelola Data V5, Figma 2431:25546 / 2508:222045 / 2435:26705): isian V5 (`RiwayatFieldForm appearance="v5"`,
  * Jenis Kelamin & Status Pernikahan sebagai radio, foto = dropzone), banner galat berjudul. Jalur pengajuan (P-15) kini
- * dikonfirmasi dulu ("Ajukan perubahan data?"); pemberitahuan "pengajuan sebelumnya akan diganti" dipindah ke dalam
- * dialog itu sebagai kotak peringatan (perilaku sama). Jalur langsung Super Admin tetap seperti main.
+ * dikonfirmasi dulu ("Ajukan perubahan data?"). Jalur langsung Super Admin langsung mengirim.
  */
 import { computed, ref } from 'vue'
 
@@ -70,17 +70,11 @@ const readonlyFields = computed(() => {
 
 const busy = ref(false)
 const serverErrors = ref<RiwayatValidationErrors | null>(null)
-const confirmOpen = ref(false)
 /** CR-230 (P-15): konfirmasi sebelum mengajukan (jalur pengajuan). */
 const ajukanOpen = ref(false)
 let tertunda: { values: Record<string, string>; berkas: BerkasMap } | null = null
 
 function onSubmit(values: Record<string, string>, berkas: BerkasMap): void {
-  if (langsung.value && menunggu.value) {
-    tertunda = { values, berkas }
-    confirmOpen.value = true
-    return
-  }
   if (!langsung.value) {
     tertunda = { values, berkas }
     ajukanOpen.value = true
@@ -90,7 +84,6 @@ function onSubmit(values: Record<string, string>, berkas: BerkasMap): void {
 }
 
 function onConfirm(): void {
-  confirmOpen.value = false
   ajukanOpen.value = false
   if (tertunda) void kirim(tertunda.values, tertunda.berkas)
   tertunda = null
@@ -107,12 +100,14 @@ async function kirim(values: Record<string, string>, berkas: BerkasMap): Promise
     const errors = isApiError(error) && error.status === 422 ? (error.errors ?? {}) : {}
     const pertama = Object.fromEntries(Object.entries(errors).flatMap(([k, v]) => (v?.[0] ? [[k, v[0]]] : [])))
     const fotoError = pertama.foto
+    // Slot foto tidak tampil saat foto terkunci → galatnya masuk galat umum supaya tidak hilang.
+    const fotoUmum = fotoError && fotoTerkunci.value ? [fotoError] : []
     const tanpaFoto = Object.fromEntries(Object.entries(pertama).filter(([k]) => k !== 'foto'))
     const pecah = pecahGalatKelompok(tanpaFoto, fields.value.map((f) => f.name))
     serverErrors.value = {
       fields: pecah.fields,
-      berkas: fotoError ? { [FOTO_SLOT]: fotoError } : {},
-      general: failure.kind === 'validation' ? pecah.general : [failure.message],
+      berkas: fotoError && !fotoTerkunci.value ? { [FOTO_SLOT]: fotoError } : {},
+      general: failure.kind === 'validation' ? [...pecah.general, ...fotoUmum] : [failure.message],
       kind: failure.kind,
     }
   } finally {
@@ -167,16 +162,6 @@ async function kirim(values: Record<string, string>, berkas: BerkasMap): Promise
       appearance="v5"
       @submit="onSubmit"
       @cancel="emit('cancel')"
-    />
-
-    <ConfirmDialog
-      :open="confirmOpen"
-      title="Tolak pengajuan pegawai?"
-      description="Menyimpan akan menolak pengajuan pegawai yang menunggu verifikasi. Lanjutkan?"
-      confirm-label="Ya, simpan"
-      danger
-      @update:open="(v) => (confirmOpen = v)"
-      @confirm="onConfirm"
     />
 
     <ConfirmDialog

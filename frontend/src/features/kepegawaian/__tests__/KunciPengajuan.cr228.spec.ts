@@ -14,6 +14,10 @@ vi.mock('../riwayat/riwayat.service', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../riwayat/riwayat.service')>()
   return { ...actual, riwayatService: { tabs: vi.fn(), list: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), process: vi.fn(), unduhKolomBerkas: vi.fn(), pratinjau: vi.fn() } }
 })
+vi.mock('../riwayat/anak.service', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../riwayat/anak.service')>()
+  return { ...actual, anakService: { list: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn() } }
+})
 vi.mock('../services/lampiran.service', () => ({ lampiranService: { list: vi.fn(), upload: vi.fn(), download: vi.fn(), remove: vi.fn() } }))
 vi.mock('@/features/master-data/services/master.service', () => ({ masterService: { options: vi.fn().mockResolvedValue([]) } }))
 
@@ -26,7 +30,10 @@ import { useToast } from '@/shared/ui'
 import DataUmumForm from '../components/DataUmumForm.vue'
 import PengajuanBiodataDialog from '../components/PengajuanBiodataDialog.vue'
 import { isianTerkunci, pecahGalatKelompok } from '../kunciPengajuan'
+import keluargaCfg from '../riwayat/jenis/keluarga'
 import pendidikan from '../riwayat/jenis/pendidikan'
+import { anakService } from '../riwayat/anak.service'
+import { lampiranService } from '../services/lampiran.service'
 import { D, R, T, type RiwayatJenisConfig } from '../riwayat/riwayat.config'
 import { riwayatService } from '../riwayat/riwayat.service'
 import RiwayatTabHost from '../riwayat/RiwayatTabHost.vue'
@@ -37,6 +44,8 @@ import { apiError, descriptor, NIP, pegawaiDetail, pendidikanRow } from './fixtu
 
 const svc = vi.mocked(pegawaiService)
 const riwayat = vi.mocked(riwayatService)
+const lampiranSvc = vi.mocked(lampiranService)
+const anakSvc = vi.mocked(anakService)
 const q = <T extends Element = HTMLElement>(sel: string) => document.body.querySelector<T>(sel)
 
 afterEach(() => {
@@ -48,6 +57,9 @@ beforeEach(() => {
   setActivePinia(createPinia())
   for (const fn of Object.values(svc)) fn.mockReset()
   for (const fn of Object.values(riwayat)) fn.mockReset()
+  for (const fn of Object.values(lampiranSvc)) fn.mockReset()
+  for (const fn of Object.values(anakSvc)) fn.mockReset()
+  lampiranSvc.list.mockResolvedValue([])
   useToast().clear()
 })
 
@@ -70,6 +82,12 @@ describe('kunciPengajuan — pemetaan kelompok → isian', () => {
     )
     expect(hasil.fields).toEqual({ id_provinsi_lahir: 'A', id_agama: 'B', npwp: 'C' })
     expect(hasil.general).toEqual(['Tidak ada perubahan yang diajukan.'])
+  })
+
+  it('pecahGalatKelompok: pesan kedua untuk isian yang sama tidak dibuang (masuk umum)', () => {
+    const hasil = pecahGalatKelompok({ id_agama: 'A', agama: 'B' }, ['id_agama'])
+    expect(hasil.fields).toEqual({ id_agama: 'A' })
+    expect(hasil.general).toEqual(['B'])
   })
 })
 
@@ -118,6 +136,20 @@ describe('DataUmumForm — isian terkunci (CR-228)', () => {
     await mountForm(Role.SUPER_ADMIN, pegawaiDetail([], { npwp: '11', bpjs_kes: '22', no_taspen: '33', jenis_kerabat: 'Orang Tua', no_telp_kerabat: '44', ada_foto: false }, { kolom_terkunci: ['foto'] }))
     expect(q('[data-testid="data-umum-foto-terkunci"]')?.textContent).toContain('sedang ditinjau admin')
     expect(q('[data-testid="data-umum-berkas-0"]')).toBeNull()
+  })
+
+  it('foto terkunci + errors.foto dari server → masuk galat umum (slot foto tidak tampil)', async () => {
+    svc.updateBiodata.mockRejectedValue(apiError(422, { foto: ['Foto sedang ditinjau admin (pengajuan #3).'] }))
+    await mountForm(Role.SUPER_ADMIN, pegawaiDetail([], { npwp: '11', bpjs_kes: '22', no_taspen: '33', jenis_kerabat: 'Orang Tua', no_telp_kerabat: '44', ada_foto: true }, { kolom_terkunci: ['foto'] }))
+    await submit()
+    await vi.waitFor(() => expect(q('[data-testid="data-umum-general-error"]')?.textContent ?? '').toContain('pengajuan #3'))
+  })
+
+  it('isian wajib yang terkunci dan kosong di data aktif tidak memblokir pengajuan isian lain', async () => {
+    svc.updateBiodata.mockResolvedValue({ jalur: 'langsung', pegawai: lengkap(), pengajuan: null })
+    await mountForm(Role.SUPER_ADMIN, pegawaiDetail([], { npwp: '', bpjs_kes: '22', no_taspen: '33', jenis_kerabat: 'Orang Tua', no_telp_kerabat: '44', ada_foto: true }, { kolom_terkunci: ['npwp'] }))
+    await submit()
+    await vi.waitFor(() => expect(svc.updateBiodata).toHaveBeenCalledTimes(1))
   })
 
   it('422 dengan KUNCI KELOMPOK → galat inline di isian form; tanpa_perubahan (errors.biodata) → galat umum', async () => {
@@ -244,17 +276,56 @@ describe('Riwayat — aksi baris Menunggu (CR-228 K4, S-2)', () => {
   }
   const disabled = (acts: { key: string; disabled: boolean }[]) => Object.fromEntries(acts.map((a) => [a.key, a.disabled]))
 
-  it('admin (role 1/3): Edit, Lampiran, Anak terkunci pada baris Menunggu; baris Disetujui tidak', async () => {
+  it('admin (role 1/3): hanya Edit terkunci pada baris Menunggu; Lampiran, Anak, Berkas tetap AKTIF (admin harus bisa melihat sebelum memutus)', async () => {
     for (const role of [Role.SUPER_ADMIN, Role.ADMIN_SATKER]) {
       const wrapper = await mountTab(role, [pendidikanRow(1, { status: 0 }), pendidikanRow(2, { status: 1 })], { can_process: true })
       const menunggu = disabled(await rowMenuActions(wrapper, 'riwayat-actions-1'))
-      expect(menunggu, `role ${role}`).toMatchObject({ edit: true, lampiran: true, anak: true })
+      expect(menunggu, `role ${role}`).toMatchObject({ edit: true, lampiran: false, anak: false })
       expect(menunggu.setujui).toBe(false)
       const disetujui = disabled(await rowMenuActions(wrapper, 'riwayat-actions-2'))
       expect(disetujui, `role ${role}`).toMatchObject({ edit: false, lampiran: false, anak: false })
       wrapper.unmount()
       document.body.innerHTML = ''
     }
+  })
+
+  it('admin pada baris Menunggu: dialog Lampiran dibuka MODE BACA (tanpa unggah/hapus); pemilik tetap bisa unggah', async () => {
+    lampiranSvc.list.mockResolvedValue([{ id_attachment: 5, nama_berkas: 'ijazah.pdf', ukuran: 100, created_at: null } as never])
+    const admin = await mountTab(Role.SUPER_ADMIN, [pendidikanRow(1, { status: 0 })], { can_process: true })
+    await selectRowAction(admin, 'riwayat-actions-1', 'lampiran')
+    await flushPromises()
+    expect(q('[data-testid="riwayat-lampiran-dialog"]')).not.toBeNull()
+    expect(q('[data-testid="arsip-14-1"]')).not.toBeNull()
+    expect(q('[data-testid="arsip-upload"]')).toBeNull()
+    admin.unmount()
+    document.body.innerHTML = ''
+
+    const pemilik = await mountTab(Role.PEGAWAI, [pendidikanRow(1, { status: 0 })])
+    await selectRowAction(pemilik, 'riwayat-actions-1', 'lampiran')
+    await flushPromises()
+    expect(q('[data-testid="arsip-upload"]')).not.toBeNull()
+  })
+
+  it('admin pada keluarga Menunggu: dialog Anak mode baca (tanpa Tambah Anak); pemilik boleh tambah', async () => {
+    anakSvc.list.mockResolvedValue([])
+    const cfg = { ...keluargaCfg }
+    useAuthStore().setSession(akun(Role.SUPER_ADMIN))
+    riwayat.list.mockResolvedValue([{ id_riwayat_keluarga: 5, status: 0, nama_pasangan: 'Pasangan', urutan_perkawinan: 1 }])
+    const admin = mount(RiwayatTabHost, { props: { nip: NIP, descriptor: descriptor(cfg.jenis, cfg.title, { can_process: true }), config: cfg }, attachTo: document.body })
+    await flushPromises()
+    await selectRowAction(admin, 'riwayat-actions-5', 'anak')
+    await flushPromises()
+    expect(q('[data-testid="keluarga-anak-dialog"]')).not.toBeNull()
+    expect(q('[data-testid="anak-add"]')).toBeNull()
+    admin.unmount()
+    document.body.innerHTML = ''
+
+    useAuthStore().setSession(akun(Role.PEGAWAI))
+    const pemilik = mount(RiwayatTabHost, { props: { nip: NIP, descriptor: descriptor(cfg.jenis, cfg.title), config: cfg }, attachTo: document.body })
+    await flushPromises()
+    await selectRowAction(pemilik, 'riwayat-actions-5', 'anak')
+    await flushPromises()
+    expect(q('[data-testid="anak-add"]')).not.toBeNull()
   })
 
   it('pemilik (role 2/6/7): Edit terkunci pada baris Menunggu, tetapi Lampiran dan Anak tetap aktif (S-2); Hapus (tarik) aktif', async () => {

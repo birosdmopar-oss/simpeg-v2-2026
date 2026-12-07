@@ -433,13 +433,12 @@ describe('RiwayatListSection — tambah/ubah/hapus', () => {
 
   it('Lampiran: dialog berisi ArsipTable per kode (GET lampiran baris itu)', async () => {
     const wrapper = await mountTab({}, pendidikan)
-    // CR-228: baris Menunggu (2) terkunci bagi admin; pakai baris Ditolak (3).
-    await selectRowAction(wrapper, 'riwayat-actions-3', 'lampiran')
+    await selectRowAction(wrapper, 'riwayat-actions-2', 'lampiran')
     await flushPromises()
     expect(q('[data-testid="riwayat-lampiran-dialog"]')?.textContent).toContain('Lampiran S1')
     for (const kode of [14, 39, 40]) {
-      expect(q(`[data-testid="arsip-${kode}-3"]`)).not.toBeNull()
-      expect(lampiranSvc.list).toHaveBeenCalledWith(NIP, { id_riwayat: kode, id_entri: '3' })
+      expect(q(`[data-testid="arsip-${kode}-2"]`)).not.toBeNull()
+      expect(lampiranSvc.list).toHaveBeenCalledWith(NIP, { id_riwayat: kode, id_entri: '2' })
     }
   })
 })

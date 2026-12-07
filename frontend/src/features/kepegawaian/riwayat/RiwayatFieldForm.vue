@@ -92,7 +92,8 @@ const emit = defineEmits<{ submit: [values: Record<string, string>, berkas: Berk
 const blank = (): Record<string, string> => Object.fromEntries(props.fields.map((f) => [f.name, props.initial[f.name] ?? '']))
 
 const { errors, values, handleSubmit, resetForm, defineField, setFieldError, setFieldValue } = useForm<Record<string, string>>({
-  validationSchema: toTypedSchema(buildRiwayatSchema(props.fields.map((f) => (props.terkunci[f.name] ? { ...f, required: false, requiredWhen: undefined } : f)))),
+  // Skema dihitung ulang bila `terkunci` berubah (detail dimuat ulang): isian terkunci tidak diwajibkan.
+  validationSchema: computed(() => toTypedSchema(buildRiwayatSchema(props.fields.map((f) => (props.terkunci[f.name] ? { ...f, required: false, requiredWhen: undefined } : f))))),
   initialValues: blank(),
 })
 

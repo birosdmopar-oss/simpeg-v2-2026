@@ -41,8 +41,9 @@ export function pecahGalatKelompok(errors: Record<string, string>, namaIsian: re
   const general: string[] = []
   for (const [kunci, pesan] of Object.entries(errors)) {
     const sasaran = namaIsian.includes(kunci) ? kunci : isianKelompok(kunci).find((n) => namaIsian.includes(n) && ISIAN_KELOMPOK[kunci] !== undefined)
+    // Pesan kedua untuk isian yang sama (atau tanpa isian di form) tidak dibuang: masuk galat umum.
     if (sasaran && !(sasaran in fields)) fields[sasaran] = pesan
-    else if (!sasaran) general.push(pesan)
+    else general.push(pesan)
   }
   return { fields, general }
 }
@@ -51,6 +52,6 @@ export function pecahGalatKelompok(errors: Record<string, string>, namaIsian: re
 export function galatKonflikProses(error: unknown): { jenis: 'konflik' | 'hilang'; pesan: string } | null {
   if (!isApiError(error)) return null
   if (error.status === 409) return { jenis: 'konflik', pesan: error.message || 'Pengajuan ini sudah diproses atau berubah. Muat ulang.' }
-  if (error.status === 404) return { jenis: 'hilang', pesan: error.message || 'Pengajuan tidak ditemukan; mungkin sudah ditarik.' }
+  if (error.status === 404) return { jenis: 'hilang', pesan: error.message || 'Data tidak ditemukan.' }
   return null
 }
