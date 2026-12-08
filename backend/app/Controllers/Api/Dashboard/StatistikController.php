@@ -21,6 +21,14 @@ final class StatistikController extends ApiController
         return $this->respondSuccess($this->service()->lingkupTersedia(service('authContext')));
     }
 
+    /**
+     * Kop halaman cetak Laporan (CR-238), lingkup dari query.
+     */
+    public function kop(): ResponseInterface
+    {
+        return $this->respondSuccess($this->service()->kop(service('authContext'), $this->query()));
+    }
+
     public function statistik(string $jenis): ResponseInterface
     {
         return $this->respondSuccess($this->service()->statistik(service('authContext'), $jenis, $this->query()));

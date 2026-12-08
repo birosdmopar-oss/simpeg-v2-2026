@@ -19,6 +19,8 @@ $routes->group('api/v1', ['namespace' => 'App\Controllers\Api\Dashboard', 'filte
 
     // F-03 statistik (MAKE-036): `statistik/lingkup` didaftarkan sebelum `statistik/(:segment)`.
     $routes->get('statistik/lingkup', 'StatistikController::lingkup', $laporan);
+    // CR-238: kop halaman cetak Laporan, sebelum `statistik/(:segment)`.
+    $routes->get('statistik/kop', 'StatistikController::kop', $laporan);
     // CR-224: `statistik/semua/xlsx` (unduh semua) sebelum `statistik/(:segment)/xlsx`; PDF per statistik.
     $routes->get('statistik/semua/xlsx', 'StatistikController::semua', $laporan);
     $routes->get('statistik/(:segment)/xlsx', 'StatistikController::xlsx/$1', $laporan);
