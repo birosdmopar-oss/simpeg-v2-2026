@@ -33,6 +33,7 @@ vi.mock('@/lib/axios', async (importOriginal) => {
 import { dokumenService } from '@/features/dokumen/dokumen.service'
 
 import { laporanService } from '../laporan.service'
+import type { StatistikData } from '../types'
 
 const sukses = (data: unknown): Balasan => ({ status: 200, body: { status: 'success', data } })
 
@@ -70,7 +71,7 @@ describe('laporanService — amplop backend nyata lewat klien asli', () => {
       cache: { hit: false, ttl: 900 },
     })
 
-    const data = await laporanService.statistik('golongan')
+    const data = (await laporanService.statistik('golongan')) as StatistikData
 
     expect(data.baris[0]?.nilai).toEqual([1200, 300])
     expect(data.baris[0]?.total).toBe(1500)

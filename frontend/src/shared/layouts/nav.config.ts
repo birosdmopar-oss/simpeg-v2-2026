@@ -226,13 +226,18 @@ const NAV: NavGroup[] = [
         roles: LAPORAN_ROLES,
         phase: 7,
         children: [
+          // CR-225: 11 item urutan & label menu legacy (`sidebar_menu/super_admin.php:75-105`, teks disetujui Horii 08-12).
           { key: 'laporan-unit', label: 'Unit Kerja', to: '/laporan/unit-kerja' },
           { key: 'laporan-jk', label: 'Jenis Kelamin', to: '/laporan/jenis-kelamin' },
           { key: 'laporan-struktural', label: 'Struktural', to: '/laporan/eselon' },
-          { key: 'laporan-jabatan', label: 'Jabatan', to: '/laporan/jabatan' },
-          { key: 'laporan-pendidikan', label: 'Pendidikan', to: '/laporan/pendidikan' },
-          { key: 'laporan-usia', label: 'Usia', to: '/laporan/usia' },
           { key: 'laporan-golongan', label: 'Golongan', to: '/laporan/golongan' },
+          { key: 'laporan-pendidikan', label: 'Strata Pendidikan', to: '/laporan/pendidikan' },
+          { key: 'laporan-usia', label: 'Usia', to: '/laporan/usia' },
+          { key: 'laporan-jabatan', label: 'Jabatan', to: '/laporan/jabatan' },
+          { key: 'laporan-fungsional', label: 'Fungsional', to: '/laporan/fungsional' },
+          { key: 'laporan-detail-jf', label: 'Detil JF', to: '/laporan/detail-jf' },
+          { key: 'laporan-agama', label: 'Agama', to: '/laporan/agama' },
+          { key: 'laporan-kinerja', label: 'Kinerja', to: '/laporan/kinerja' },
         ],
       },
       // Fase 7 F-09 MAKE-037: generator dokumen (hr/document/* = role 1, 3, 4, 5, 8). `phase: 7` tanpa `rilis` (sebelum
