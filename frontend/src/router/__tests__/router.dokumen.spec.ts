@@ -34,6 +34,12 @@ const HARAP: Record<DokumenJenis, readonly number[]> = {
   nominatif: [1, 4, 5, 8],
   pensiun: [1, 3, 4, 5, 8],
   baperjakat: [1, 4, 5, 8],
+  // CR-227 (= ROLE_PER_JENIS CR-226; legacy Document.php :60/:108/:132/:180/:204).
+  kp: [1, 3, 4, 5, 8],
+  kgb: [1, 3, 4, 5, 8],
+  'tanda-jasa': [1, 3, 4, 5, 8],
+  'alamat-struktural': [1, 4, 5, 8],
+  'ulang-tahun': [1, 3, 4, 5, 8],
 }
 
 describe('router — /dokumen/:jenis per role (CR-223)', () => {

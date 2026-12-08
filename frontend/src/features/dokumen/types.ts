@@ -11,8 +11,11 @@ import { Role, type RoleCode } from '@/features/auth/types'
  */
 export const DOKUMEN_ROLES: readonly RoleCode[] = LAPORAN_ROLES
 
-/** Empat jenis dokumen (PRD §6.2), sama dengan segmen `{jenis}` endpoint. */
-export const DOKUMEN_JENIS = ['duk', 'nominatif', 'pensiun', 'baperjakat'] as const
+/**
+ * Sembilan jenis dokumen = segmen `{jenis}` endpoint, urutan menu legacy (`sidebar_menu/super_admin.php:40-64`): 4 jenis
+ * F-09 + 5 jenis CR-226/CR-227 (slug K-6).
+ */
+export const DOKUMEN_JENIS = ['duk', 'nominatif', 'kp', 'pensiun', 'kgb', 'tanda-jasa', 'alamat-struktural', 'ulang-tahun', 'baperjakat'] as const
 export type DokumenJenis = (typeof DOKUMEN_JENIS)[number]
 
 const PIMPINAN_DAN_ADMIN: readonly RoleCode[] = [Role.SUPER_ADMIN, Role.ADMIN_VIEW_ESELON1, Role.MENTERI, Role.PIMPINAN]
@@ -25,22 +28,65 @@ const PIMPINAN_DAN_ADMIN: readonly RoleCode[] = [Role.SUPER_ADMIN, Role.ADMIN_VI
 export const DOKUMEN_ROLES_JENIS: Readonly<Record<DokumenJenis, readonly RoleCode[]>> = {
   duk: PIMPINAN_DAN_ADMIN,
   nominatif: PIMPINAN_DAN_ADMIN,
+  // CR-227 (= `ROLE_PER_JENIS` CR-226): KP :60, KGB :108 (legacy juga 7, tidak dibuka), Tanda Jasa :132, Ulang Tahun :204 =
+  // 1, 3, 4, 5, 8; Alamat Struktural :180 = 1, 4, 5, 8 (Admin Satker tanpa Alamat, `sidebar_menu/pegawai_admin.php`).
+  kp: LAPORAN_ROLES,
   pensiun: LAPORAN_ROLES,
+  kgb: LAPORAN_ROLES,
+  'tanda-jasa': LAPORAN_ROLES,
+  'alamat-struktural': PIMPINAN_DAN_ADMIN,
+  'ulang-tahun': LAPORAN_ROLES,
   baperjakat: PIMPINAN_DAN_ADMIN,
 }
 
-/** Label submenu per jenis. */
+/** Label submenu per jenis; 5 jenis CR-227 = label menu legacy (K-7), 4 jenis lama tetap label v2. */
 export const DOKUMEN_LABEL: Record<DokumenJenis, string> = {
   duk: 'DUK',
   nominatif: 'Nominatif',
+  kp: 'Daftar KP',
   pensiun: 'Proyeksi Pensiun',
+  kgb: 'Daftar KGB',
+  'tanda-jasa': 'Tanda Jasa',
+  'alamat-struktural': 'Alamat Struktural',
+  'ulang-tahun': 'Ulang Tahun',
   baperjakat: 'Baperjakat',
 }
 
+/** K-1/K-2: lima jenis CR-226 hanya XLSX (legacy Excel + CSV; CSV tidak dibawa), tanpa PDF/cetak. */
+export const DOKUMEN_HANYA_XLSX: readonly DokumenJenis[] = ['kp', 'kgb', 'tanda-jasa', 'alamat-struktural', 'ulang-tahun']
+
+export interface OpsiFilter {
+  value: string
+  label: string
+}
+
+/** K-9: Periode KP (`views/hr/document/kp.php:19-24`, putusan Horii: "Oktober"). Param `periode_kp`. */
+export const OPSI_PERIODE_KP: readonly OpsiFilter[] = [
+  { value: 'april', label: 'April' },
+  { value: 'oktober', label: 'Oktober' },
+]
+/** Jenis Pegawai KGB (`kgb.php:14-21`; v2 PNS/PPPK sesuai populasi CR-226). Param `jenis_pegawai`. */
+export const OPSI_JENIS_PEGAWAI_KGB: readonly OpsiFilter[] = [
+  { value: '1', label: 'PNS' },
+  { value: '6', label: 'PPPK' },
+]
+/** Eselon Alamat Struktural (`alamat_st.php:45-52`). Param `eselon`. */
+export const OPSI_ESELON_ALAMAT: readonly OpsiFilter[] = [
+  { value: '1', label: 'Eselon I' },
+  { value: '2', label: 'Eselon II' },
+  { value: '3', label: 'Koordinator' },
+  { value: '4', label: 'Subkoordinator' },
+]
+/** Bulan Ulang Tahun (`bday.php:19-25`, nama bulan Indonesia; bawaan bulan berjalan). Param `bulan`. */
+export const OPSI_BULAN: readonly OpsiFilter[] = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'].map(
+  (label, i) => ({ value: String(i + 1), label }),
+)
+
 /**
- * Kolom inti tabel halaman (key `items`); label diambil dari `kolom` respons. Kolom lengkap (37 / 11) ada di XLSX.
+ * Kolom inti tabel halaman (key `items`); label diambil dari `kolom` respons. Kolom lengkap (37 / 11) ada di XLSX. Jenis
+ * tanpa entri (5 jenis CR-227, 7–13 kolom legacy) menampilkan semua `kolom` respons apa adanya (XLSX = JSON).
  */
-export const KOLOM_INTI: Record<DokumenJenis, readonly string[]> = {
+export const KOLOM_INTI: Partial<Record<DokumenJenis, readonly string[]>> = {
   duk: ['nama', 'nip', 'gol_ruang', 'tmtsk_pangkat', 'jabatan', 'satker', 'tmtsk_cpns', 'tgl_lahir'],
   nominatif: ['nama', 'nip', 'gol_ruang', 'jabatan', 'satker', 'strata', 'tgl_lahir', 'jenis_kelamin'],
   pensiun: ['nama', 'nip', 'tgl_lahir', 'jabatan', 'satker', 'eselon', 'tgl_pensiun', 'usia_th'],
@@ -64,8 +110,10 @@ export interface DokumenData {
   jenis: DokumenJenis
   judul: string
   lingkup: LingkupStatistik
-  /** Pensiun: `{tahun, sampai}`; jenis lain kosong. */
-  parameter: { tahun?: number; sampai?: number } | unknown[]
+  /** Pensiun: `{tahun, sampai}`; CR-226: filter kanonik (`{periode_kp}`, `{bulan}`, …); jenis lain kosong. */
+  parameter: Record<string, string | number> | unknown[]
+  /** CR-226 (aditif): subjudul legacy (Tanda Jasa menyebut tahun acuan). */
+  subjudul?: string
   /** key → label kolom lengkap (37 atau 11). */
   kolom: Record<string, string>
   items: DokumenItem[]
@@ -81,6 +129,11 @@ export interface DokumenQuery {
   per_page?: number
   tahun?: string
   sampai?: string
+  /** CR-227 filter per jenis (K-9). */
+  periode_kp?: string
+  jenis_pegawai?: string
+  eselon?: string
+  bulan?: string
 }
 
 /** Body `POST dokumen/baperjakat/{pdf|xlsx}`. */
