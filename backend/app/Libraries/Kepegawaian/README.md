@@ -354,6 +354,10 @@ Riwayat (K4/D-1/D-2): `Riwayat\KunciPengajuan` — baris 0 Menunggu / 3 Diproses
 diubah isinya oleh role mana pun (422 `data_sedang_ditinjau` pemilik / `data_sedang_diajukan` admin); isi pelengkap
 (lampiran, anak keluarga) boleh ditulis pemilik (S-2) dengan versi induk dinaikkan (`KunciPengajuan::naikkanVersi`, proses
 dengan versi lama → 409), admin tetap 422; pemilik tetap boleh menghapus (menarik) baris Menunggu.
+**CR-236 (putusan Horii 08-12-2026, K-1 = (b) ikut legacy):** alur **Usulan** (Karpeg, Karis/Karsu) dikecualikan —
+pemilik (UL_PEGAWAI) BOLEH mengubah usulan Menunggu, termasuk mengganti berkas ([K] `Karpeg.php:121`, `Kariskarsu.php:149`
+`status NOT IN ('1','10')`); setiap ubah menaikkan versi (`naikkanVersi`), jadi admin yang memproses dengan versi lama
+mendapat 409 `pengajuan_berubah`. Admin tidak berizin `ubah` usulan (403). Riwayat self-service tetap terkunci (K4).
 
 ## Approval biodata B-04 & siklus pegawai B-05 (`Pegawai/`, MAKE-011)
 

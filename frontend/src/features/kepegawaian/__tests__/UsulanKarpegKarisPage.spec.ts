@@ -245,7 +245,7 @@ describe('Usulan Karpeg/Karis — antrean', () => {
     await selectRowAction(body(), 'usulan-actions-2', 'setujui')
     q<HTMLButtonElement>('[data-testid="approval-confirm"]')?.click()
     await flushPromises()
-    expect(riwayat.process).toHaveBeenCalledWith(NIP, 'karpeg', '2', { aksi: 'setujui', reason_note: '' })
+    expect(riwayat.process).toHaveBeenCalledWith(NIP, 'karpeg', '2', { aksi: 'setujui', reason_note: '', versi: null })
   })
 
   it('role 4: antrean tanpa Setujui/Tolak', async () => {
@@ -367,7 +367,7 @@ describe('Usulan Karpeg/Karis — tampilan V5 (CR-233)', () => {
     expect(q('[role="dialog"], [role="alertdialog"]')?.textContent).toContain('Pegawai 12')
     q<HTMLButtonElement>('[data-testid="approval-confirm"]')?.click()
     await flushPromises()
-    expect(riwayat.process).toHaveBeenCalledWith(NIP, 'karpeg', '12', { aksi: 'setujui', reason_note: '' })
+    expect(riwayat.process).toHaveBeenCalledWith(NIP, 'karpeg', '12', { aksi: 'setujui', reason_note: '', versi: null })
   })
 
   it('R1: hapus satu-satunya baris di halaman 2 → halaman dijepit kembali ke halaman 1', async () => {
@@ -403,6 +403,59 @@ describe('Usulan Karpeg/Karis — tampilan V5 (CR-233)', () => {
     expect(values).toEqual({ jenis_permohonan: 'Permohonan Pertama' })
     expect(berkas).toEqual({})
     expect(toastTeks().some((t) => t.startsWith('Pengajuan terkirim|'))).toBe(true)
+  })
+})
+
+describe('Usulan Karpeg/Karis — kunci pengajuan (CR-236)', () => {
+  const VERSI = '2026-12-08 02:00:00'
+
+  async function setujuiBaris2(): Promise<void> {
+    await selectRowAction(body(), 'usulan-actions-2', 'setujui')
+    q<HTMLButtonElement>('[data-testid="approval-confirm"]')?.click()
+    await flushPromises()
+  }
+
+  it('putusan (b) ikut legacy: Edit pemilik tetap aktif pada baris Menunggu, nonaktif pada Disetujui', async () => {
+    await mountPage(Role.PEGAWAI)
+    const menunggu = await rowMenuActions(body(), 'usulan-actions-2')
+    expect(menunggu.find((i) => i.key === 'edit')?.disabled).toBe(false)
+    expect(menunggu.find((i) => i.key === 'hapus')?.disabled).toBe(false)
+    expect((await rowMenuActions(body(), 'usulan-actions-1')).find((i) => i.key === 'edit')?.disabled).toBe(true)
+  })
+
+  it('proses mengirim versi = updated_at baris yang dilihat', async () => {
+    usulan.antrean.mockResolvedValue({ can_process: true, items: [baris(2, 0, { nama: 'Budi', updated_at: VERSI })] })
+    riwayat.process.mockResolvedValue({})
+    await mountPage(Role.SUPER_ADMIN)
+    await setujuiBaris2()
+    expect(riwayat.process).toHaveBeenCalledWith(NIP, 'karpeg', '2', { aksi: 'setujui', reason_note: '', versi: VERSI })
+  })
+
+  it.each([
+    [409, 'Pengajuan berubah sejak dibuka; muat ulang.'],
+    [404, 'Usulan Kartu Pegawai tidak ditemukan.'],
+  ])('%i saat proses → dialog ditutup, toast pesan server, antrean dimuat ulang', async (status, pesan) => {
+    usulan.antrean.mockResolvedValue({ can_process: true, items: [baris(2, 0, { nama: 'Budi', updated_at: VERSI })] })
+    riwayat.process.mockRejectedValueOnce({ ...apiError(status), message: pesan })
+    await mountPage(Role.SUPER_ADMIN)
+    expect(usulan.antrean).toHaveBeenCalledTimes(1)
+    await setujuiBaris2()
+    await vi.waitFor(() => expect(toastTeks()).toContain(`|${pesan}`))
+    expect(usulan.antrean).toHaveBeenCalledTimes(2)
+    expect(q('[data-testid="approval-confirm"]')).toBeNull()
+  })
+
+  it('422 saat simpan edit → pesan server tampil di form, dialog tetap terbuka', async () => {
+    const pesan = 'Data ini sedang ditinjau admin. Tunggu hingga disetujui atau ditolak.'
+    riwayat.update.mockRejectedValueOnce(apiError(422, { status: [pesan] }))
+    await mountPage(Role.PEGAWAI)
+    await selectRowAction(body(), 'usulan-actions-2', 'edit')
+    await flushPromises()
+    q('[data-testid="usulan-form"]')?.dispatchEvent(new Event('submit'))
+    await flushPromises()
+    await klikKonfirmasi()
+    await vi.waitFor(() => expect(q('[data-testid="usulan-dialog"]')?.textContent ?? '').toContain(pesan))
+    expect(toastTeks()).toEqual([])
   })
 })
 

@@ -186,10 +186,10 @@ final class RiwayatEngine implements RiwayatServiceInterface
 
             // Baca ulang SESUDAH kunci: guard dan status baru dihitung dari keadaan terkini, bukan hasil baca sebelum
             // transaksi (ubah/proses/hapus paralel tidak bisa menyelinap di antaranya).
-            $lama       = $this->barisTerkunci($d, $nip, $id);
-            $statusLama = $this->statusDari($d, $lama);
-            $this->jagaUbah($d, $role, $statusLama);
-            $statusBaru = $pilihan ?? $d->statusSetelahUbah($role, $statusLama);
+            $lama         = $this->barisTerkunci($d, $nip, $id);
+            $statusLama   = $this->statusDari($d, $lama);
+            $naikkanVersi = $this->jagaUbah($d, $role, $statusLama);
+            $statusBaru   = $pilihan ?? $d->statusSetelahUbah($role, $statusLama);
 
             $data = $d->beforeSave($data, $lama, $auth);
             $data = $this->buangMentah($d, $data);
@@ -213,6 +213,11 @@ final class RiwayatEngine implements RiwayatServiceInterface
             }
 
             $this->simpanBerkas($d, $nip, $id, $berkas);
+
+            if ($naikkanVersi) {
+                // CR-236: pemilik mengubah usulan Menunggu → versi pasti berubah (admin dengan versi lama → 409).
+                KunciPengajuan::naikkanVersi($this->db(), $d, $nip, $id, isset($lama['updated_at']) ? (string) $lama['updated_at'] : null);
+            }
 
             if ($statusLama === StatusRiwayat::Disetujui || $statusBaru === StatusRiwayat::Disetujui) {
                 $this->snapshot()->sinkronkan($d, $nip, $auth);
@@ -459,15 +464,17 @@ final class RiwayatEngine implements RiwayatServiceInterface
 
     /**
      * Baris Disetujui terkunci untuk UL_PEGAWAI (bila kunciBarisDisetujui()) → 403. CR-228: baris yang sedang ditinjau
-     * (Menunggu) terkunci untuk semua role sampai diproses → 422 (KunciPengajuan).
+     * (Menunggu) terkunci untuk semua role sampai diproses → 422 (KunciPengajuan); kecuali usulan milik pemilik (CR-236).
+     *
+     * @return bool true = usulan Menunggu diubah pemilik: versi WAJIB dinaikkan di transaksi yang sama
      */
-    private function jagaUbah(RiwayatDefinisi $d, int $role, ?StatusRiwayat $status): void
+    private function jagaUbah(RiwayatDefinisi $d, int $role, ?StatusRiwayat $status): bool
     {
         if ($status === StatusRiwayat::Disetujui && $d->kunciBarisDisetujui() && in_array($role, Role::UL_PEGAWAI, true)) {
             throw new ForbiddenException('Data yang sudah disetujui tidak dapat diubah.');
         }
 
-        KunciPengajuan::jaga($d, $role, $status);
+        return KunciPengajuan::jaga($d, $role, $status);
     }
 
     /**
