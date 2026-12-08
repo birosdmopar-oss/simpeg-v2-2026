@@ -50,7 +50,11 @@ final class DokumenService
     /**
      * @var list<string>
      */
-    public const JENIS = [KolomDokumen::DUK, KolomDokumen::NOMINATIF, KolomDokumen::PENSIUN, KolomDokumen::BAPERJAKAT];
+    public const JENIS = [
+        KolomDokumen::DUK, KolomDokumen::NOMINATIF, KolomDokumen::PENSIUN, KolomDokumen::BAPERJAKAT,
+        // CR-226: lima dokumen legacy berikutnya (DokumenLanjutan).
+        DokumenLanjutan::KP, DokumenLanjutan::KGB, DokumenLanjutan::TANDA_JASA, DokumenLanjutan::ALAMAT, DokumenLanjutan::ULANG_TAHUN,
+    ];
 
     /**
      * CR-223: role per jenis (tabel legacy di docblock kelas). Diperiksa SESUDAH role umum (403) dan jenis (404).
@@ -62,6 +66,12 @@ final class DokumenService
         KolomDokumen::NOMINATIF  => [Role::SUPER_ADMIN, Role::ADMIN_VIEW_ESELON1, Role::MENTERI, Role::PIMPINAN],
         KolomDokumen::BAPERJAKAT => [Role::SUPER_ADMIN, Role::ADMIN_VIEW_ESELON1, Role::MENTERI, Role::PIMPINAN],
         KolomDokumen::PENSIUN    => [Role::SUPER_ADMIN, Role::ADMIN_SATKER, Role::ADMIN_VIEW_ESELON1, Role::MENTERI, Role::PIMPINAN],
+        // CR-226 (Document.php :60, :108 tanpa 7 — putusan (a), :132, :180, :204).
+        DokumenLanjutan::KP          => [Role::SUPER_ADMIN, Role::ADMIN_SATKER, Role::ADMIN_VIEW_ESELON1, Role::MENTERI, Role::PIMPINAN],
+        DokumenLanjutan::KGB         => [Role::SUPER_ADMIN, Role::ADMIN_SATKER, Role::ADMIN_VIEW_ESELON1, Role::MENTERI, Role::PIMPINAN],
+        DokumenLanjutan::TANDA_JASA  => [Role::SUPER_ADMIN, Role::ADMIN_SATKER, Role::ADMIN_VIEW_ESELON1, Role::MENTERI, Role::PIMPINAN],
+        DokumenLanjutan::ALAMAT      => [Role::SUPER_ADMIN, Role::ADMIN_VIEW_ESELON1, Role::MENTERI, Role::PIMPINAN],
+        DokumenLanjutan::ULANG_TAHUN => [Role::SUPER_ADMIN, Role::ADMIN_SATKER, Role::ADMIN_VIEW_ESELON1, Role::MENTERI, Role::PIMPINAN],
     ];
 
     public const PER_PAGE_DEFAULT = 20;
@@ -74,6 +84,13 @@ final class DokumenService
     public const UNDUH_PER_MENIT = 6;
 
     public const ENTITY_AUDIT = 'dokumen_unduhan';
+
+    /**
+     * CR-226 K-10 (putusan Horii 08-12-2026): tampilan JSON Alamat Struktural (alamat rumah, No. HP, email akun) dicatat.
+     */
+    public const ENTITY_AUDIT_TAMPILAN = 'dokumen_tampilan';
+
+    public const PESAN_PDF_TIDAK_ADA = 'PDF tidak tersedia untuk dokumen ini; unduh XLSX.';
 
     /**
      * Fallback LOCKED F7-15 (ADR-034): PDF hanya per unit/satker dan maksimal PDF_MAKS_BARIS baris; XLSX tetap seluruh
@@ -113,6 +130,10 @@ final class DokumenService
         $this->wajibRole($auth);
         $this->wajibJenis($jenis);
         $this->wajibRoleJenis($auth, $jenis);
+
+        if (DokumenLanjutan::dikenal($jenis)) {
+            return $this->daftarLanjutan($auth, $jenis, $query);
+        }
 
         $q       = ListQuery::from($query, ['lingkup', 'id', 'search', 'page', 'per_page', 'tahun', 'sampai']);
         $lingkup = $this->statistik()->lingkup($auth, $q);
@@ -171,6 +192,15 @@ final class DokumenService
 
         if ($jenis === KolomDokumen::BAPERJAKAT) {
             throw new NotFoundException('Baperjakat diunduh lewat POST dengan daftar NIP.');
+        }
+
+        if (DokumenLanjutan::dikenal($jenis)) {
+            // CR-226 K-1 = A: legacy hanya Excel (+ CSV, K-2 tidak dibawa) → PDF tidak ada.
+            if ($format === 'pdf') {
+                throw new NotFoundException(self::PESAN_PDF_TIDAK_ADA);
+            }
+
+            return $this->unduhLanjutan($auth, $jenis, $query);
         }
 
         $q       = ListQuery::from($query, ['lingkup', 'id', 'search', 'tahun', 'sampai']);
@@ -251,6 +281,121 @@ final class DokumenService
         $this->catatUnduhan($auth, KolomDokumen::BAPERJAKAT, $format, $lingkup, ['judul' => $input['judul'], 'jumlah_nip' => count($input['nip'])], $jumlah);
 
         return $berkas;
+    }
+
+    // ------------------------------------------------------------------
+    // CR-226 — lima dokumen legacy berikutnya (DokumenLanjutan)
+    // ------------------------------------------------------------------
+
+    /**
+     * @param array<string, mixed> $query
+     *
+     * @return array<string, mixed>
+     */
+    private function daftarLanjutan(AuthContext $auth, string $jenis, array $query): array
+    {
+        $q       = ListQuery::from($query, ['lingkup', 'id', 'search', 'page', 'per_page', ...DokumenLanjutan::PARAMETER[$jenis]]);
+        $lingkup = $this->lingkupLanjutan($auth, $jenis, $q);
+        $page    = $q->page();
+        $perPage = $q->perPage(self::PER_PAGE_DEFAULT, self::PER_PAGE_MAX);
+        $hariIni = TanggalBisnis::hariIni();
+        $dok     = $this->lanjutan($hariIni);
+        // Urutan galat F-09: lingkup lebih dulu, lalu validasi parameter per jenis.
+        $filter = $dok->filter($jenis, $q);
+        $semua  = $dok->baris($auth, $jenis, $lingkup, $filter, $q->string('search'));
+        $total  = count($semua);
+        $items  = [];
+
+        foreach (array_slice($semua, ($page - 1) * $perPage, $perPage) as $i => $r) {
+            $item = ['no' => ($page - 1) * $perPage + $i + 1] + array_intersect_key($r, DokumenLanjutan::KOLOM[$jenis]);
+
+            if ($jenis === DokumenLanjutan::ALAMAT) {
+                $item['ada_foto'] = ($r['ada_foto'] ?? '0') === '1';
+            }
+
+            $items[] = $item;
+        }
+
+        if ($jenis === DokumenLanjutan::ALAMAT) {
+            ($this->audit ?? new AuditLogModel())->record(self::ENTITY_AUDIT_TAMPILAN, $jenis, 'create', null, [
+                'jenis'     => $jenis,
+                'lingkup'   => $lingkup->tipe,
+                'id'        => $lingkup->id,
+                'parameter' => $filter + ['search' => $q->string('search'), 'page' => $page, 'per_page' => $perPage],
+                'jumlah'    => count($items),
+            ], $auth->idPengguna(), $auth->nip());
+        }
+
+        return [
+            'jenis'     => $jenis,
+            'judul'     => DokumenLanjutan::JUDUL[$jenis],
+            'subjudul'  => $dok->subjudul($jenis, $filter),
+            'lingkup'   => $lingkup->toArray(),
+            'parameter' => $filter,
+            'kolom'     => DokumenLanjutan::KOLOM[$jenis],
+            'items'     => $items,
+            'total'     => $total,
+            'page'      => $page,
+            'per_page'  => $perPage,
+            'periode'   => $hariIni,
+        ];
+    }
+
+    /**
+     * XLSX dengan baris yang sama dengan daftar (filter + pencarian + lingkup, tanpa paginasi); filter tertulis di
+     * baris atas (spesifikasi R1 §7, review no. 4).
+     *
+     * @param array<string, mixed> $query
+     *
+     * @return array{isi: string, nama: string, mime: string}
+     */
+    private function unduhLanjutan(AuthContext $auth, string $jenis, array $query): array
+    {
+        $q       = ListQuery::from($query, ['lingkup', 'id', 'search', ...DokumenLanjutan::PARAMETER[$jenis]]);
+        $lingkup = $this->lingkupLanjutan($auth, $jenis, $q);
+        $hariIni = TanggalBisnis::hariIni();
+        $dok     = $this->lanjutan($hariIni);
+        $filter  = $dok->filter($jenis, $q);
+        $search  = $q->string('search');
+        $this->wajibThrottle($auth);
+        $semua = $dok->baris($auth, $jenis, $lingkup, $filter, $search);
+        $kolom = array_keys(DokumenLanjutan::KOLOM[$jenis]);
+        $rows  = [];
+
+        foreach ($semua as $i => $r) {
+            $rows[] = [(string) ($i + 1), ...array_map(static fn (string $k): string => $r[$k] ?? '', $kolom)];
+        }
+
+        $atas = [
+            ['teks' => DokumenLanjutan::JUDUL[$jenis], 'gaya' => 'judul'],
+            ['teks' => $dok->subjudul($jenis, $filter)],
+            ['teks' => $lingkup->nama],
+        ];
+
+        foreach (DokumenLanjutan::labelFilter($filter, $search) as $teks) {
+            $atas[] = ['teks' => $teks];
+        }
+
+        $atas[] = ['teks' => ''];
+        $nama   = sprintf('dokumen_%s%s_%s%s_%s.xlsx', $jenis, DokumenLanjutan::akhiranBerkas($filter), $lingkup->tipe, $lingkup->id ?? '', date('YmdHis'));
+        $isi    = EksporTabel::xlsx(['NO', ...array_values(DokumenLanjutan::KOLOM[$jenis])], $rows, DokumenLanjutan::JUDUL[$jenis], $atas);
+
+        $this->catatUnduhan($auth, $jenis, 'xlsx', $lingkup, $filter + ['search' => $search], count($rows));
+
+        return ['isi' => $isi, 'nama' => $nama, 'mime' => EksporTabel::MIME[EksporTabel::XLSX]];
+    }
+
+    /**
+     * Lingkup F-09. Ulang Tahun (K-5 = A, ikut legacy): Admin Satker TIDAK dibatasi akun — bawaan kementerian.
+     */
+    private function lingkupLanjutan(AuthContext $auth, string $jenis, ListQuery $q): LingkupStatistik
+    {
+        return $this->statistik()->lingkup($auth, $q, $jenis === DokumenLanjutan::ULANG_TAHUN);
+    }
+
+    private function lanjutan(string $hariIni): DokumenLanjutan
+    {
+        return new DokumenLanjutan($this->koneksi(), $this->scope ?? Services::pegawaiScope(), $hariIni);
     }
 
     // ------------------------------------------------------------------

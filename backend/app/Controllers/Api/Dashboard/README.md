@@ -60,7 +60,7 @@ Padanan legacy `hr/document/*` (`DocumentController` di spek): DUK, Nominatif, P
 
 | Method | Path | Keterangan |
 |---|---|---|
-| GET | `api/v1/dokumen/{jenis}` | Daftar JSON berhalaman; `jenis` ∈ `duk`, `nominatif`, `pensiun`, `baperjakat` |
+| GET | `api/v1/dokumen/{jenis}` | Daftar JSON berhalaman; `jenis` ∈ `duk`, `nominatif`, `pensiun`, `baperjakat` (+ 5 jenis CR-226 di bawah) |
 | GET | `api/v1/dokumen/{jenis}/pdf` | PDF lanskap A4 sinkron (`?inline=1` → `inline`, selain itu `attachment`); `jenis` ∈ `duk`, `nominatif`, `pensiun` |
 | GET | `api/v1/dokumen/{jenis}/xlsx` | XLSX seluruh kolom legacy; `jenis` ∈ `duk`, `nominatif`, `pensiun` |
 | POST | `api/v1/dokumen/baperjakat/pdf`, `api/v1/dokumen/baperjakat/xlsx` | Body JSON `{ nip: string[1..2000] unik, judul: ≤150 (wajib), subjudul?: ≤150, teks?: ≤1000 }` |
@@ -98,6 +98,63 @@ Kop PDF (`Libraries/Pdf/KopDokumen.php`): nama kementerian dari `web_config` (`p
 Nama berkas `{jenis}_{lingkup}{id}_{YmdHis}.{pdf|xlsx}`; header `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`.
 
 **Throttle:** unduhan PDF/XLSX maks 6 per menit per akun (key `dok_unduh_<id_pengguna>`) → 429; JSON tidak dibatasi.
+
+### CR-226 — lima dokumen legacy berikutnya (`DokumenLanjutan`)
+
+Putusan Horii 08-12-2026 atas spesifikasi `0812_cr226_spesifikasi_dokumen.md` R1 (K-1..K-10). Endpoint sama dengan
+di atas (`GET dokumen/{jenis}`, `GET dokumen/{jenis}/xlsx`). Filter route `$laporan` dan `KontrakMatriksRoleTest` tidak
+berubah; hak per jenis lewat `DokumenService::ROLE_PER_JENIS`.
+
+| `jenis` | Legacy | Role | Parameter tambahan | Kolom (XLSX = JSON) |
+|---|---|---|---|---|
+| `kp` | `hr/document/kp` (Document.php:60) | 1, 3, 4, 5, 8 | `periode_kp` = `april` \| `oktober` | NAMA, NIP, KP (GOL), KP (TMT), PERIODE KP, PANGKAT, JABATAN, SATKER, STRATA |
+| `kgb` | `hr/document/kgb` (:108, legacy juga 7) | 1, 3, 4, 5, 8 (role 7 tidak dibuka, putusan (a)) | `jenis_pegawai` = `1` \| `6` | NAMA, NIP, TMT KGB, KGB (TH), KGB (BL), NO SK KGB TERAKHIR, TMT KGB TERAKHIR, GAJI KGB TERAKHIR, ESELON, JABATAN, SATKER, KP (GOL), JENIS PEGAWAI |
+| `tanda-jasa` | `hr/document/tj` (:132) | 1, 3, 4, 5, 8 | — | NAMA, NIP, TMT CPNS, LAMA BEKERJA, TANDA JASA TERAKHIR, TGL. PENGHARGAAN TERAKHIR, TANDA JASA BERIKUTNYA, JABATAN, SATKER |
+| `alamat-struktural` | `hr/document/alamat_st` (:180) | 1, 4, 5, 8 | `eselon` = `1`..`4` (3 Koordinator, 4 Subkoordinator) | NAMA, NIP, JABATAN, ALAMAT KANTOR, ALAMAT RUMAH, NO. HP, EMAIL (+ `ada_foto` di JSON) |
+| `ulang-tahun` | `hr/document/bday` (:204) | 1, 3, 4, 5, 8 | `bulan` = `1`..`12` (bawaan bulan berjalan) | NAMA, NIP, TGL. LAHIR, USIA (TH), SATKER, ESELON, JABATAN |
+
+- **K-1/K-2:** legacy hanya Excel + CSV → **XLSX saja**; `GET dokumen/{jenis}/pdf` untuk kelima jenis → **404**
+  "PDF tidak tersedia untuk dokumen ini; unduh XLSX." CSV tidak dibawa.
+- **K-3:** kolom = kolom yang tampil/diekspor legacy (`exportOptions ':visible'`); Alamat 7 kolom tanpa FOTO [V2].
+- **XLSX mengikuti filter** yang sama dengan daftar (filter per jenis + `search` + lingkup, tanpa paginasi). Baris atas:
+  judul, subjudul legacy, nama lingkup, lalu filter aktif ("Periode: Oktober", "Jenis Pegawai: PPPK", "Eselon: …",
+  "Bulan: Februari", "Pencarian: …"). Nama berkas `dokumen_{jenis}[_{filter}]_{lingkup}{id}_{YmdHis}.xlsx`, mis.
+  `dokumen_kp_oktober_satker12_…`, `dokumen_ulang-tahun_02_kementerian_…` (pencarian tidak masuk nama berkas). Throttle
+  dan audit `dokumen_unduhan` sama dengan F-09 (`parameter` = filter + `search`).
+- Respons JSON = bentuk F-09 ditambah `subjudul` (aditif; Tanda Jasa menyebut tahun acuan). `parameter` = filter kanonik
+  (`{"periode_kp": "oktober"}`, `{"bulan": "2"}`, …); `total` = jumlah baris sesudah filter + `search`.
+- **Urutan galat** (F-09): role umum 403 → jenis 404 → role per jenis 403 → lingkup (422/404/403) → parameter per jenis 422.
+- **Populasi & aturan** [K] (rinci di `Libraries/Dashboard/Dokumen/DokumenLanjutan.php`):
+  - KP: PNS aktif, `tgl_kp` (`RekomendasiKp`, port `get_all_kp`) di tahun berjalan. Deviasi [I]: lingkup unit/satker
+    memakai perilaku `get_all_kp` (tepi `gol_ruang` kosong), sama dengan kartu beranda.
+  - KGB **K-4 = B per lingkup** (= kartu beranda): kementerian PNS + PPPK, unit/satker PNS saja untuk semua role; TMT
+    KGB berikutnya (`RekomendasiKgb`) di tahun berjalan. `gol_ruang` PPPK dari `pmj.gol_pppk`. B-8: legacy role 3 hanya
+    14 kolom untuk header 16 — v2 13 kolom yang sama untuk semua role.
+  - Tanda Jasa: PNS aktif; tahun acuan = tahun berjalan bila bulan < 9, selain itu tahun depan; baris bila tanggal
+    penghargaan (`ProyeksiTandaJasa`) ≤ `{acuan}-08-01`, semua lingkup (yang tertunggak ikut). Tanda jasa terakhir =
+    `riwayat_tanda_jasa` 26/27/28 status 1 dengan `tgl_sertifikat` terbaru.
+  - Alamat Struktural: aktif, jabatan Nomenklatur (`jenis_jabatan` 1), struktural (`id_group_jabatan` 1) atau
+    koordinator/subkoordinator (`jenis_jabatan_koord` 1/2), tanpa saring jenis pegawai; urut kelas jabatan DESC,
+    golongan DESC, TMT pangkat ASC, urutan unit/satker. Teks alamat tanpa HTML (baris "\n"). Foto lewat `ada_foto` +
+    endpoint foto pegawai.
+  - Ulang Tahun: aktif, bulan lahir = `bulan`; urut tanggal lalu nama [V2] (legacy tanpa urutan); usia = umur hari ini.
+    Subjudul legacy "Daftar pegawai yang berulang tahun per bulan" (Document.php:220; bulan ada di `parameter`/baris
+    filter XLSX). Deviasi kecil [V2]: tanggal lahir tidak valid (kosong/`0000-00-00`) dilewati — legacy `new DateTime()`
+    akan galat atau memakai tanggal hari ini.
+  - Urutan sekunder semua jenis: `nama`, `nip`.
+- **K-5 = A (putusan Horii, ikut legacy; berbeda dari rekomendasi spesifikasi):** Ulang Tahun **tidak** dibatasi
+  satker/unit akun Admin Satker — bawaan lingkup kementerian, dan Admin Satker boleh memilih unit/satker mana pun
+  (`StatistikService::lingkup(..., tanpaBatasAkun: true)`, tanpa `PegawaiScope`). Untuk FE: daftar pilihan lingkup
+  `statistik/lingkup` tetap terbatas akun; jenis ini cukup memakai bawaan kementerian.
+- **K-10 = B:** tampilan JSON Alamat Struktural (alamat rumah, No. HP, email akun) dicatat di `audit_logs`
+  (`entity` `dokumen_tampilan`, `entity_id` `alamat-struktural`, `event` `create`, `after_json` lingkup + parameter +
+  jumlah baris halaman), selain audit unduhan XLSX.
+- Kartu beranda KP/TJ (kementerian) = `total` dokumen (dikunci test). **Kartu TJ lingkup satker/unit berbeda** dari
+  dokumen: kartu menghitung tanggal penghargaan TEPAT `{acuan}-08-01` (`=`, `L_user::dashboard_satker/unit` [K]),
+  dokumen memakai `≤ {acuan}-08-01` untuk semua lingkup (LD:346-384), sehingga dokumen satker/unit juga memuat yang
+  tertunggak dan bisa lebih banyak dari kartu. KGB: kartu memakai "≤ tahun berjalan", dokumen
+  "= tahun berjalan" (legacy), tetapi `RekomendasiKgb` tidak pernah menghasilkan TMT sebelum tahun berjalan, sehingga
+  angkanya sama (dikunci test).
 
 **Audit (F7-27):** setiap unduhan berhasil dicatat di `audit_logs` (`entity` `dokumen_unduhan`, `entity_id` = jenis, `event` `create`, `after_json` `{jenis, format, lingkup, id, parameter, jumlah_baris}`); dicatat sesudah berkas dibangun, kegagalan audit → 500 (fail-closed). 401/403/404/422/429 tidak diaudit.
 
