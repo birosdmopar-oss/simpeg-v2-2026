@@ -69,7 +69,7 @@ final class DokumenLanjutanTest extends DatabaseTestCase
             $this->db->table('group_jabatan')->insert(['id_group_jabatan' => 1, 'group_jabatan' => 'Struktural', 'status' => 1]);
         }
 
-        foreach ([1 => 'E.I (uji)', 2 => 'E.II (uji)'] as $id => $nama) {
+        foreach ([1 => 'E.I (uji)', 2 => 'E.II (uji)', 3 => 'E.III (uji)'] as $id => $nama) {
             if ($this->db->table('sub_group_jabatan')->where('id_sub_group_jabatan', $id)->countAllResults() === 0) {
                 $this->db->table('sub_group_jabatan')->insert(['id_sub_group_jabatan' => $id, 'id_group_jabatan' => 1, 'sub_group_jabatan' => $nama, 'status' => 1]);
             }
@@ -159,6 +159,51 @@ final class DokumenLanjutanTest extends DatabaseTestCase
         $this->assertSame(count($this->data($this->adminSatker(), 'kgb')['items']), $this->kartu($this->adminSatker(), 'kgb'));
     }
 
+    public function testKgbCabangTertunggakDanKartuSamaDenganDokumen(): void
+    {
+        // Cabang RekomendasiKgb [K] LE:4175-4192 per 2026-05-10: > 36 bulan → acuan + 4, lalu + 2 sampai ≥ hari ini;
+        // 24–36 bulan → hari ini; < 24 bulan → acuan + 2.
+        Time::setTestNow('2026-05-10 09:00:00', 'Asia/Jakarta');
+        $lama36Lewat = $this->pnsCpns('2010-03-01', ['nama' => 'Lama Maret']); // … 2026-03-01 < hari ini → 2028-03-01
+        $lama36      = $this->pnsCpns('2010-07-01', ['nama' => 'Lama Juli']);  // … 2026-07-01 ≥ hari ini
+        $antara      = $this->pnsCpns('2023-12-01', ['nama' => 'Antara']);     // 29 bulan → hari ini
+        $baru        = $this->pnsCpns('2024-06-01', ['nama' => 'Baru']);       // 23 bulan → 2026-06-01
+        $super       = $this->akun(Role::SUPER_ADMIN);
+
+        $tmt = array_column($this->data($super, 'kgb')['items'], 'tmtsk_kgb', 'nip');
+        $this->assertEquals([$lama36 => '01 Jul 2026', $antara => '10 May 2026', $baru => '01 Jun 2026'], array_intersect_key($tmt, array_flip([$lama36, $antara, $baru])));
+        $this->assertArrayNotHasKey($lama36Lewat, $tmt, 'TMT 2028 → bukan tahun berjalan');
+
+        // Kartu "≤ tahun berjalan" = dokumen "= tahun berjalan" pada ketiga cabang (kementerian dan satker).
+        $this->assertSame(count($tmt), $this->kartu($super, 'kgb'));
+        $this->assertSame($this->data($this->adminSatker(), 'kgb')['total'], $this->kartu($this->adminSatker(), 'kgb'));
+    }
+
+    public function testAdminSatkerTidakMelihatSatkerLainKecualiUlangTahun(): void
+    {
+        // Lingkup F7-22 untuk KP/KGB/TJ (daftar & XLSX bawaan); Ulang Tahun ikut legacy (K-5) tetap menampilkan satker lain.
+        Time::setTestNow('2026-05-10 09:00:00', 'Asia/Jakarta');
+        $kpSendiri = $this->pnsKp('2022-03-01', ['nama' => 'Kp Sendiri']);
+        $kpLain    = $this->pnsKp('2022-03-01', ['nama' => 'Kp Lain', 'tgl_lahir' => '1982-05-20'], $this->satker2);
+        $kgbLain   = $this->pnsCpns('2024-03-01', ['nama' => 'Kgb Lain'], $this->satker2);
+        $tjLain    = $this->pnsCpns('2016-03-01', ['nama' => 'Tj Lain'], $this->satker2);
+        $super     = $this->akun(Role::SUPER_ADMIN);
+        $admin     = $this->adminSatker();
+
+        foreach (['kp' => [$kpLain, 'Kp Lain'], 'kgb' => [$kgbLain, 'Kgb Lain'], 'tanda-jasa' => [$tjLain, 'Tj Lain']] as $jenis => [$nip, $nama]) {
+            $this->assertContains($nip, array_column($this->data($super, $jenis)['items'], 'nip'), "{$jenis}: memenuhi syarat (kementerian)");
+            $this->assertNotContains($nip, array_column($this->data($admin, $jenis)['items'], 'nip'), "{$jenis}: bukan satker Admin Satker");
+            $res = $this->asUser($admin)->get(self::BASE . "/{$jenis}/xlsx");
+            $res->assertStatus(200);
+            $teks = array_merge(...array_map(static fn (array $b): array => array_map('strval', $b), $this->sel((string) $res->response()->getBody())));
+            $this->assertNotContains($nama, $teks, "{$jenis}: XLSX bawaan Admin Satker");
+        }
+
+        $this->assertContains($kpSendiri, array_column($this->data($admin, 'kp')['items'], 'nip'));
+        // K-5: Ulang Tahun Mei menampilkan pegawai satker lain untuk Admin Satker.
+        $this->assertContains($kpLain, array_column($this->data($admin, 'ulang-tahun', ['bulan' => '5'])['items'], 'nip'));
+    }
+
     public function testKgbRole7DitolakPutusanA(): void
     {
         $this->asUser($this->akun(Role::PPPK))->get(self::BASE . '/kgb')->assertStatus(403);
@@ -212,6 +257,8 @@ final class DokumenLanjutanTest extends DatabaseTestCase
         $es2   = $this->pejabat(['id_group_jabatan' => 1, 'id_sub_group_jabatan' => 2, 'kelas_jabatan' => 15, 'jabatan' => 'Direktur Uji'], ['nama' => 'Dewi', 'no_hp' => '0811']);
         $koord = $this->pejabat(['jenis_jabatan_koord' => 1, 'jabatan_koord' => 'Koordinator Uji', 'kelas_jabatan' => 9], ['nama' => 'Gita']);
         $sub   = $this->pejabat(['jenis_jabatan_koord' => 2, 'jabatan_koord' => 'Subkoordinator Uji', 'kelas_jabatan' => 8], ['nama' => 'Hadi']);
+        // B-7: struktural eselon III memakai sub group asli 3 → tersaring bersama Koordinator pada eselon=3 (ikut legacy).
+        $es3 = $this->pejabat(['id_group_jabatan' => 1, 'id_sub_group_jabatan' => 3, 'kelas_jabatan' => 11, 'jabatan' => 'Kepala Bagian Uji'], ['nama' => 'Iwan']);
         $this->pejabat(['jenis_jabatan_koord' => 3, 'kelas_jabatan' => 7], ['nama' => 'Staf']);                 // bukan pejabat
         $this->pejabat(['id_group_jabatan' => 1, 'id_sub_group_jabatan' => 2, 'jenis_jabatan' => 2], ['nama' => 'Plt']); // bukan Nomenklatur
         $this->alamatRumah($es2, ['alamat' => 'Jl. Uji 1', 'kelurahan' => 'MENTENG', 'kecamatan' => 'MENTENG', 'kabupaten_kota' => 'KOTA JAKARTA PUSAT', 'provinsi' => 'DKI JAKARTA', 'kd_pos' => '10310']);
@@ -219,13 +266,13 @@ final class DokumenLanjutanTest extends DatabaseTestCase
         $super = $this->akun(Role::SUPER_ADMIN);
 
         $data = $this->data($super, 'alamat-struktural');
-        $this->assertSame([$es2, $koord, $sub], array_column($data['items'], 'nip'), 'kelas jabatan DESC');
-        $this->assertSame(['Direktur Uji', 'Koordinator Uji', 'Subkoordinator Uji'], array_column($data['items'], 'jabatan'));
+        $this->assertSame([$es2, $es3, $koord, $sub], array_column($data['items'], 'nip'), 'kelas jabatan DESC');
+        $this->assertSame(['Direktur Uji', 'Kepala Bagian Uji', 'Koordinator Uji', 'Subkoordinator Uji'], array_column($data['items'], 'jabatan'));
         $this->assertSame("Jl. Uji 1\nKel. Menteng, Kec. Menteng\nKota Jakarta Pusat, DKI Jakarta, 10310\nNo. HP : 0811", $data['items'][0]['alamat_rumah']);
-        $this->assertSame([true, false, false], array_column($data['items'], 'ada_foto'));
+        $this->assertSame([true, false, false, false], array_column($data['items'], 'ada_foto'));
         $this->assertSame(['nama', 'nip', 'jabatan', 'alamat_kantor', 'alamat_rumah', 'no_hp', 'email'], array_keys($data['kolom']));
 
-        $this->assertSame([$koord], array_column($this->data($super, 'alamat-struktural', ['eselon' => '3'])['items'], 'nip'));
+        $this->assertSame([$es3, $koord], array_column($this->data($super, 'alamat-struktural', ['eselon' => '3'])['items'], 'nip'));
         $this->assertSame([$es2], array_column($this->data($super, 'alamat-struktural', ['eselon' => '2'])['items'], 'nip'));
 
         // K-10: tampilan JSON dicatat.
@@ -255,6 +302,7 @@ final class DokumenLanjutanTest extends DatabaseTestCase
         $this->assertSame([$lain, $tanpa, $kabisat], array_column($data['items'], 'nip'), 'urut tanggal; satker lain & tanpa pmj ikut');
         $this->assertSame(['29 Feb 1992', '33'], [$data['items'][2]['tgl_lahir'], $data['items'][2]['usia_th']]);
         $this->assertSame(['bulan' => '2'], $data['parameter']);
+        $this->assertSame('Daftar pegawai yang berulang tahun per bulan', $data['subjudul'], 'Document.php:220');
         $this->assertSame(1, $this->data($admin, 'ulang-tahun', ['bulan' => '03'])['total']);
         $this->assertSame([$lain], array_column($this->data($admin, 'ulang-tahun', ['lingkup' => 'satker', 'id' => (string) $this->satker2])['items'], 'nip'));
         $this->asUser($admin)->get(self::BASE . '/ulang-tahun', ['bulan' => '13'])->assertStatus(422);
@@ -345,9 +393,9 @@ final class DokumenLanjutanTest extends DatabaseTestCase
     /**
      * @param array<string, mixed> $override
      */
-    private function pnsKp(string $tmtPangkat, array $override = []): string
+    private function pnsKp(string $tmtPangkat, array $override = [], ?int $satker = null): string
     {
-        $nip = $this->buatPegawaiDiSatker($this->satker, array_merge(['id_jenis_pegawai' => 1], $override));
+        $nip = $this->buatPegawaiDiSatker($satker ?? $this->satker, array_merge(['id_jenis_pegawai' => 1], $override));
         $this->db->table('riwayat_kp')->insert(['nip' => $nip, 'tmtsk' => $tmtPangkat, 'id_jenis_kp' => 3, 'id_pangkat' => $this->idPangkat, 'status' => 1]);
         $this->db->table('pegawai_kp')->insert([
             'nip'      => $nip, 'id_riwayat_kp' => (int) $this->db->insertID(), 'tmtsk' => $tmtPangkat, 'tgl_sk' => $tmtPangkat,
@@ -363,9 +411,9 @@ final class DokumenLanjutanTest extends DatabaseTestCase
     /**
      * @param array<string, mixed> $override
      */
-    private function pnsCpns(string $tmtCpns, array $override = []): string
+    private function pnsCpns(string $tmtCpns, array $override = [], ?int $satker = null): string
     {
-        $nip = $this->buatPegawaiDiSatker($this->satker, array_merge(['id_jenis_pegawai' => 1, 'jenis_pegawai' => 'PNS'], $override));
+        $nip = $this->buatPegawaiDiSatker($satker ?? $this->satker, array_merge(['id_jenis_pegawai' => 1, 'jenis_pegawai' => 'PNS'], $override));
         $this->db->table('riwayat_kp')->insert(['nip' => $nip, 'tmtsk' => $tmtCpns, 'id_jenis_kp' => 3, 'id_pangkat' => $this->idPangkat, 'status' => 1]);
         $this->db->table('pegawai_cpns')->insert([
             'nip'      => $nip, 'id_riwayat_kp' => (int) $this->db->insertID(), 'tmtsk' => $tmtCpns, 'tgl_sk' => $tmtCpns,

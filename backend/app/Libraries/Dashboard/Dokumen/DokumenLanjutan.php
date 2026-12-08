@@ -265,7 +265,8 @@ final class DokumenLanjutan
             self::KGB        => "Daftar pegawai yang akan naik gaji pada tahun {$tahun}",
             self::TANDA_JASA => 'Daftar pegawai yang akan menerima penghargaan pada tahun ' . $this->tahunAcuanTj(),
             self::ALAMAT     => 'Daftar alamat pejabat struktural yang terdaftar didalam simpeg',
-            default          => 'Daftar pegawai yang berulang tahun bulan ' . self::BULAN[(int) ($filter['bulan'] ?? 1)],
+            // [K] Document.php:220 (bulan ada di baris filter XLSX / `parameter`).
+            default => 'Daftar pegawai yang berulang tahun per bulan',
         };
     }
 

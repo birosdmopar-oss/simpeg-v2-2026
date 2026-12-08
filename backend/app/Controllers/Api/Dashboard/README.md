@@ -138,6 +138,9 @@ berubah; hak per jenis lewat `DokumenService::ROLE_PER_JENIS`.
     golongan DESC, TMT pangkat ASC, urutan unit/satker. Teks alamat tanpa HTML (baris "\n"). Foto lewat `ada_foto` +
     endpoint foto pegawai.
   - Ulang Tahun: aktif, bulan lahir = `bulan`; urut tanggal lalu nama [V2] (legacy tanpa urutan); usia = umur hari ini.
+    Subjudul legacy "Daftar pegawai yang berulang tahun per bulan" (Document.php:220; bulan ada di `parameter`/baris
+    filter XLSX). Deviasi kecil [V2]: tanggal lahir tidak valid (kosong/`0000-00-00`) dilewati — legacy `new DateTime()`
+    akan galat atau memakai tanggal hari ini.
   - Urutan sekunder semua jenis: `nama`, `nip`.
 - **K-5 = A (putusan Horii, ikut legacy; berbeda dari rekomendasi spesifikasi):** Ulang Tahun **tidak** dibatasi
   satker/unit akun Admin Satker — bawaan lingkup kementerian, dan Admin Satker boleh memilih unit/satker mana pun
@@ -146,7 +149,10 @@ berubah; hak per jenis lewat `DokumenService::ROLE_PER_JENIS`.
 - **K-10 = B:** tampilan JSON Alamat Struktural (alamat rumah, No. HP, email akun) dicatat di `audit_logs`
   (`entity` `dokumen_tampilan`, `entity_id` `alamat-struktural`, `event` `create`, `after_json` lingkup + parameter +
   jumlah baris halaman), selain audit unduhan XLSX.
-- Kartu beranda KP/TJ (kementerian) = `total` dokumen (dikunci test). KGB: kartu memakai "≤ tahun berjalan", dokumen
+- Kartu beranda KP/TJ (kementerian) = `total` dokumen (dikunci test). **Kartu TJ lingkup satker/unit berbeda** dari
+  dokumen: kartu menghitung tanggal penghargaan TEPAT `{acuan}-08-01` (`=`, `L_user::dashboard_satker/unit` [K]),
+  dokumen memakai `≤ {acuan}-08-01` untuk semua lingkup (LD:346-384), sehingga dokumen satker/unit juga memuat yang
+  tertunggak dan bisa lebih banyak dari kartu. KGB: kartu memakai "≤ tahun berjalan", dokumen
   "= tahun berjalan" (legacy), tetapi `RekomendasiKgb` tidak pernah menghasilkan TMT sebelum tahun berjalan, sehingga
   angkanya sama (dikunci test).
 
