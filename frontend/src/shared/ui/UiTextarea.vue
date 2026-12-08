@@ -10,6 +10,8 @@
  *   di kanan baris bantu; saat galat penghitung tetap tampil di baris sendiri di bawah galat.
  * - `layout="inline"`: label kiri 180 px + isian kanan pada layar ≥ 640 px (form modal V5, CR-195).
  * - Keyboard: textarea asli (Tab, Enter = baris baru, Shift+Tab).
+ * - CR-232 (aditif): `testid` = `data-testid` pada textarea (pesan galatnya `<testid>-error`); `ariaRequired` (bila diisi)
+ *   menimpa `aria-required` turunan `required`, mis. "false" eksplisit untuk isian opsional.
  */
 import { CircleAlert } from 'lucide-vue-next'
 import { computed, useId } from 'vue'
@@ -32,6 +34,10 @@ const props = withDefaults(
     layout?: 'stacked' | 'inline'
     /** id elemen textarea; bawaan dibuat otomatis. */
     id?: string
+    /** CR-232: `data-testid` textarea; galatnya memakai `<testid>-error`. */
+    testid?: string
+    /** CR-232: menimpa `aria-required` bawaan (turunan `required`). */
+    ariaRequired?: boolean
   }>(),
   {
     modelValue: '',
@@ -46,6 +52,8 @@ const props = withDefaults(
     maxChars: undefined,
     layout: 'stacked',
     id: undefined,
+    testid: undefined,
+    ariaRequired: undefined,
   },
 )
 
@@ -103,13 +111,14 @@ function onInput(event: Event): void {
       :class="kelasIsian"
       :disabled="disabled"
       :readonly="readonly"
-      :aria-required="required || undefined"
+      :aria-required="ariaRequired ?? (required || undefined)"
+      :data-testid="testid"
       :aria-invalid="Boolean(error)"
       :aria-describedby="describedBy"
       @input="onInput"
       @blur="emit('blur')"
     />
-    <p v-if="error" :id="`${idIsian}-error`" class="mt-1 flex items-start gap-1 text-[0.8125rem] leading-5 text-danger-strong" :class="kolomKanan" role="alert">
+    <p v-if="error" :id="`${idIsian}-error`" class="mt-1 flex items-start gap-1 text-[0.8125rem] leading-5 text-danger-strong" :class="kolomKanan" role="alert" :data-testid="testid ? `${testid}-error` : undefined">
       <CircleAlert class="mt-[0.1875rem] h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span>{{ error }}</span>
     </p>
     <p v-else-if="hint && !batasAktif" :id="`${idIsian}-hint`" class="mt-1 text-[0.8125rem] leading-5 text-v5-text-muted" :class="kolomKanan">{{ hint }}</p>

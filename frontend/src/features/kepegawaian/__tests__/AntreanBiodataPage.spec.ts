@@ -12,6 +12,7 @@ vi.mock('../services/pegawai.service', () => ({
 import { Role } from '@/features/auth/types'
 import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/rowActionsMenu.helpers'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
+import { useToast } from '@/shared/ui'
 
 import { pegawaiService } from '../services/pegawai.service'
 import AntreanBiodataPage from '../views/AntreanBiodataPage.vue'
@@ -37,6 +38,7 @@ afterEach(() => {
 enableAutoUnmount(afterEach)
 
 beforeEach(() => {
+  useToast().clear()
   for (const fn of Object.values(svc)) fn.mockReset()
   svc.antreanPengajuan.mockResolvedValue({ items: [item], total: 1, page: 1, per_page: 20 })
   svc.pengajuan.mockResolvedValue({
@@ -75,7 +77,9 @@ describe('AntreanBiodataPage', () => {
     expect(document.body.querySelector('[data-testid="pengajuan-diff"] [data-kolom="no_hp"]')?.textContent).toContain('0822')
     document.body.querySelector<HTMLButtonElement>('[data-testid="approval-confirm"]')?.click()
     await vi.waitFor(() => expect(svc.prosesPengajuan).toHaveBeenCalledWith(9, expect.objectContaining({ aksi: 'setujui' })))
-    await vi.waitFor(() => expect(wrapper.get('[data-testid="antrean-biodata-notice"]').text()).toContain('disetujui'))
+    // CR-232: hasil proses = toast (bukan notice di atas tabel), teks tetap.
+    await vi.waitFor(() => expect(useToast().items.value.map((t) => t.message)).toContain('Pengajuan perubahan data umum disetujui.'))
+    expect(wrapper.find('[data-testid="antrean-biodata-notice"]').exists()).toBe(false)
     expect(svc.antreanPengajuan).toHaveBeenCalledTimes(2)
   })
 

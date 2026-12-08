@@ -409,6 +409,9 @@ describe('DetailPegawaiPage — aksi kartu', () => {
     await vi.waitFor(() => expect(document.body.querySelector('[data-testid="pengajuan-foto"]')?.getAttribute('src')).toBe('blob:pengajuan'))
     expect(fotoPengajuan).toHaveBeenCalledWith(9)
     expect(document.body.querySelector('[data-testid="pengajuan-tidak-bisa-diproses"]')).not.toBeNull()
+    // CR-232 (A13-4): UiNotice V5 berjudul; teks isi tetap main.
+    expect(document.body.querySelector('[data-testid="pengajuan-tidak-bisa-diproses"]')?.textContent).toContain('Pengajuan tidak dapat diproses')
+    expect(document.body.querySelector('[data-testid="pengajuan-tidak-bisa-diproses"]')?.textContent).toContain('sudah diproses atau di luar lingkup Anda')
     expect(document.body.querySelector<HTMLButtonElement>('[data-testid="approval-confirm"]')?.disabled).toBe(true)
 
     // Tutup dialog → object URL dicabut.

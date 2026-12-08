@@ -31,8 +31,10 @@ Kontrak API: `backend/app/Controllers/Api/Notifikasi/README.md`. PRD Fase 7 v2.0
 - `router/index.ts`: `notifikasiRoutes`.
 
 ## Catatan
-- Tanpa frame Figma untuk halaman ini (mockup `67fa7678` hanya punya topbar): mengikuti pola halaman daftar lain
-  (AGENTS.md §3.6).
+- Tab Histori Approval mengikuti Figma Flow 14 (CR-232): tabel V5 (header abu sticky, badge ber-titik, `UiPagination`),
+  `table-fill` di dalam `UiCard fill`, kosong/galat/jaringan = `UiStateMessage` (`no-data` / `error` + "Muat Ulang" /
+  `offline` + "Coba Lagi"). Filter jenis/status, kolom approver, dan detail hanya-baca (P-6) belum ada. Halaman lain
+  (Notifikasi, Butuh Approval) tanpa frame Figma: mengikuti pola halaman daftar lain (AGENTS.md §3.6).
 - "Buka" menandai dibaca lalu membuka `url_fe` (Q7-31). Hapus hanya untuk notifikasi riwayat (`dapat_dihapus`, Q7-33).
 
 Catatan: `berita_belum_dibaca` kini angka (sumber berita F-07 aktif). `tiket_belum_dibaca` diisi BE sejak MAKE-071 (binding
