@@ -22,6 +22,10 @@ use CodeIgniter\Database\BaseConnection;
  *   PEMILIK (UL_PEGAWAI); setiap tulisan itu menaikkan versi induk ({@see self::naikkanVersi()}) sehingga admin yang memproses
  *   dengan `versi` lama mendapat 409 `pengajuan_berubah`. Admin (role 1/3) tetap 422. Isi baris induk tetap terkunci.
  * - Alur `Admin` (Jabatan, KP, Hukdis, …) tidak dijaga: barisnya bukan pengajuan pegawai.
+ * - CR-236 (putusan Horii 08-12-2026, K-1 = (b) ikut legacy): alur `Usulan` (Karpeg, Karis/Karsu) — PEMILIK (UL_PEGAWAI)
+ *   boleh mengubah usulan Menunggu ([K] `Karpeg.php:121`, `Kariskarsu.php:149`: `status NOT IN ('1','10')`); versi induk
+ *   dinaikkan ({@see self::naikkanVersi()}) sehingga admin yang memproses dengan `versi` lama mendapat 409
+ *   `pengajuan_berubah`. Riwayat biasa tetap terkunci (K4). Admin tidak punya izin `ubah` usulan (403 lebih dulu).
  */
 final class KunciPengajuan
 {
@@ -40,8 +44,8 @@ final class KunciPengajuan
     /**
      * @param bool $pelengkap tulisan isi pelengkap (anak keluarga, lampiran), bukan isi baris induk (S-2)
      *
-     * @return bool true = tulisan pelengkap pemilik pada baris yang sedang ditinjau: pemanggil WAJIB memanggil
-     *              {@see self::naikkanVersi()} di transaksi yang sama
+     * @return bool true = tulisan pelengkap pemilik, atau ubah usulan oleh pemilik (CR-236), pada baris yang sedang
+     *              ditinjau: pemanggil WAJIB memanggil {@see self::naikkanVersi()} di transaksi yang sama
      *
      * @throws ApiException 422 bila baris sedang ditinjau
      */
@@ -51,7 +55,7 @@ final class KunciPengajuan
             return false;
         }
 
-        if ($pelengkap && in_array($role, Role::UL_PEGAWAI, true)) {
+        if (($pelengkap || $d->alur() === AlurRiwayat::Usulan) && in_array($role, Role::UL_PEGAWAI, true)) {
             return true;
         }
 

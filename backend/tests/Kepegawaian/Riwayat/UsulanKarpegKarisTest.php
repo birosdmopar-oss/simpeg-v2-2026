@@ -122,6 +122,65 @@ final class UsulanKarpegKarisTest extends DatabaseTestCase
         $this->assertStatusApi(403, fn () => $this->engine()->hapus($this->pegawai, $this->nip, 'karpeg', $id));
     }
 
+    public function testCr236PemilikBolehUbahUsulanMenungguIkutLegacy(): void
+    {
+        // Putusan Horii 08-12-2026 K-1 = (b): [K] Karpeg.php:121 / Kariskarsu.php:149 `status NOT IN ('1','10')`.
+        $this->sisipRiwayat(new Keluarga(), $this->nip, ['urutan_perkawinan' => 1, 'tgl_perkawinan' => '2015-05-05', 'nama_pasangan' => 'Pasangan', 'status' => 1]);
+        $karpeg = $this->ajukan();
+        $karis  = $this->engine()->tambah($this->pegawai, $this->nip, 'kariskarsu', [], $this->berkasLengkap());
+
+        foreach (['karpeg' => [$karpeg, 'id_riwayat_karpeg'], 'kariskarsu' => [$karis, 'id_riwayat_kariskarsu']] as $jenis => [$row, $pk]) {
+            $id   = (int) $row[$pk];
+            $baru = $this->engine()->ubah($this->pegawai, $this->nip, $jenis, $id, [], ['file_5' => $this->berkasUji('foto.pdf')]);
+
+            $this->assertSame('0', (string) $baru['status'], "{$jenis}: tetap Menunggu");
+            $this->assertNotSame($row['file_5'], $baru['file_5'], "{$jenis}: berkas terganti");
+            $this->assertGreaterThan((string) $row['updated_at'], (string) $baru['updated_at'], "{$jenis}: versi naik");
+
+            // Admin tidak berhak mengubah usulan (izin `ubah` hanya pemilik).
+            $this->assertStatusApi(403, fn () => $this->engine()->ubah($this->admin, $this->nip, $jenis, $id, [], ['file_5' => $this->berkasUji('foto.pdf')]));
+        }
+
+        // Lewat HTTP: 200.
+        $id = (int) $karpeg['id_riwayat_karpeg'];
+        $this->asUser($this->akunPegawai)->put("api/v1/pegawai/{$this->nip}/riwayat/karpeg/{$id}", ['jenis_permohonan' => Karpeg::PERTAMA])->assertStatus(200);
+    }
+
+    public function testCr236RiwayatBiasaTetapTerkunciK4(): void
+    {
+        // Pengecualian HANYA alur Usulan: riwayat SelfService (Keluarga) Menunggu tetap 422 untuk pemilik.
+        $kel = $this->sisipRiwayat(new Keluarga(), $this->nip, ['urutan_perkawinan' => 1, 'tgl_perkawinan' => '2015-05-05', 'nama_pasangan' => 'Pasangan', 'status' => 0]);
+
+        try {
+            $this->engine()->ubah($this->pegawai, $this->nip, 'keluarga', $kel, ['kota_perkawinan' => 'Bandung']);
+            $this->fail('Diharapkan 422');
+        } catch (ApiException $e) {
+            $this->assertSame([422, 'data_sedang_ditinjau'], [$e->getStatusCode(), $e->getKode()]);
+        }
+    }
+
+    public function testCr236VersiLamaSesudahPemilikUbah409DanSudahDiproses409DanDitarik404(): void
+    {
+        $row   = $this->ajukan();
+        $id    = (int) $row['id_riwayat_karpeg'];
+        $versi = (string) $row['updated_at']; // versi yang dibuka admin
+
+        // Pemilik mengubah pada detik yang sama → versi tetap berubah → admin dengan versi lama 409 pengajuan_berubah.
+        $this->engine()->ubah($this->pegawai, $this->nip, 'karpeg', $id, [], ['file_5' => $this->berkasUji('foto.pdf')]);
+        $this->assertKodeApi(409, 'pengajuan_berubah', fn () => $this->engine()->proses($this->admin, $this->nip, 'karpeg', $id, 'setujui', null, $versi));
+
+        // Lewat HTTP dengan versi terkini → diproses; diproses ulang → 409 pengajuan_sudah_diproses.
+        $terkini = (string) $this->db->table('riwayat_karpeg')->where('id_riwayat_karpeg', $id)->get()->getRow()->updated_at;
+        $url     = "api/v1/pegawai/{$this->nip}/riwayat/karpeg/{$id}/process";
+        $this->asUser($this->akunAdmin)->withBodyFormat('json')->post($url, ['aksi' => 'tolak', 'reason_note' => 'Foto buram', 'versi' => $terkini])->assertStatus(200);
+        $this->assertKodeApi(409, 'pengajuan_sudah_diproses', fn () => $this->engine()->proses($this->admin, $this->nip, 'karpeg', $id, 'setujui', null));
+
+        // Usulan Menunggu yang ditarik (dihapus) pemilik → 404 saat diproses.
+        $tarik = (int) $this->ajukan()['id_riwayat_karpeg'];
+        $this->engine()->hapus($this->pegawai, $this->nip, 'karpeg', $tarik);
+        $this->asUser($this->akunAdmin)->withBodyFormat('json')->post("api/v1/pegawai/{$this->nip}/riwayat/karpeg/{$tarik}/process", ['aksi' => 'setujui'])->assertStatus(404);
+    }
+
     public function testHapusStatus10DanProsesHanyaRole1(): void
     {
         $id          = (int) $this->ajukan()['id_riwayat_karpeg'];
@@ -336,6 +395,19 @@ final class UsulanKarpegKarisTest extends DatabaseTestCase
         $engine = service('riwayatService');
 
         return $engine;
+    }
+
+    private function assertKodeApi(int $status, string $kode, Closure $aksi): void
+    {
+        try {
+            $aksi();
+        } catch (ApiException $e) {
+            $this->assertSame([$status, $kode], [$e->getStatusCode(), $e->getKode()], $e->getMessage());
+
+            return;
+        }
+
+        $this->fail("Diharapkan {$status} {$kode}");
     }
 
     private function assertStatusApi(int $status, Closure $aksi): void

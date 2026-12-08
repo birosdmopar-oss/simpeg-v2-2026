@@ -14,6 +14,10 @@
  * CR-233 (P3-a Kartu V5, Figma Flow 07): memuat = `UiTableSkeleton`, kosong = `UiStateMessage` di badan tabel, galat =
  * `UiStateMessage` + "Coba lagi" (+ "Hubungi Halo Simpeg" bagi role Halo, P-24), paginasi klien (data sudah utuh di klien),
  * hasil simpan/hapus/proses/unduh = toast (teks main), dialog form V5. Pengusul dikonfirmasi dulu sebelum mengajukan (P-15).
+ *
+ * CR-236 (putusan Horii 08-12-2026, K-1 = (b) ikut legacy `karpeg/list.php:115`): pemilik tetap boleh Edit usulan Menunggu
+ * (versi naik di BE). Proses mengirim `versi` (= `updated_at` baris yang dilihat); 409 (sudah diproses / berubah) atau 404
+ * (ditarik pemilik) → toast pesan server + muat ulang (pola CR-228 `galatKonflikProses`).
  */
 import { LifeBuoy, Plus } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
@@ -48,6 +52,7 @@ import { riwayatService, type BerkasMap } from './riwayat.service'
 import { USULAN_PENGUSUL_ROLES, type UsulanConfig } from './usulan.config'
 import UsulanFormDialog from './UsulanFormDialog.vue'
 import { usulanService, type UsulanAntrean, type UsulanSaya } from './usulan.service'
+import { galatKonflikProses } from '../kunciPengajuan'
 import { simpanBerkas } from '../services/berkasUnduhan'
 
 const props = defineProps<{ config: UsulanConfig }>()
@@ -264,11 +269,19 @@ async function onProcess(payload: ApprovalPayload): Promise<void> {
   processBusy.value = true
   processError.value = ''
   try {
-    await riwayatService.process(rowNip(row), props.config.jenis, rowId(row), payload)
+    await riwayatService.process(rowNip(row), props.config.jenis, rowId(row), { ...payload, versi: (row.updated_at as string | null | undefined) ?? null })
     processOpen.value = false
     toast.success(payload.aksi === 'setujui' ? 'Usulan disetujui.' : 'Usulan ditolak.')
     await load()
   } catch (error) {
+    const konflik = galatKonflikProses(error)
+    if (konflik) {
+      // CR-236: 409 (sudah diproses/berubah) atau 404 (ditarik pemilik) → toast berpesan server + muat ulang antrean.
+      processOpen.value = false
+      toast.error(konflik.pesan)
+      await load()
+      return
+    }
     const split = splitValidationErrors(error, ['reason_note', 'aksi', 'status'])
     processError.value = split.fields.reason_note ?? split.fields.status ?? split.general[0] ?? describeApiError(error).message
   } finally {
