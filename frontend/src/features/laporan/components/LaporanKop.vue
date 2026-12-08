@@ -1,59 +1,92 @@
 <script setup lang="ts">
 /**
- * Slot kop halaman cetak laporan (CR-225, putusan Horii 08-12 Q1 bertahap). Padanan legacy `print/<v>.php:179`
- * `<div class="p-header">{$headerHtml}</div>` (kop yang sama dengan PDF). Endpoint kop menyusul lewat CR-238 BE; selama
- * `kop` null, komponen tidak merender apa pun (halaman cetak tanpa kop). Saat endpoint ada, cukup isi
- * `laporanService.kop()` — tata letak di sini sudah mengikuti kop PDF (logo kiri, teks tengah, logo kanan, garis bawah).
+ * Kop halaman cetak laporan = kop seragam CR-191 (`backend/app/Libraries/Pdf/KopResmi.php`), data dari
+ * `GET statistik/kop` (CR-238): logo kiri | baris 1 (tebal 12,5 pt) · baris 2 (tebal 11 pt, dihilangkan bila kosong) ·
+ * alamat (9 pt, baris demi baris) | logo kanan, lalu satu garis hitam tipis 1 pt. Lebar kolom ikut KopResmi
+ * (`KOLOM_POTRET` 15/70/15 %, `KOLOM_LANSKAP` 15,5 pengisi + 10,5/48/10,5 %). Padanan legacy `print/<v>.php:179`.
+ * `kop` null (belum dimuat / gagal) → tidak merender apa pun.
  */
 import type { KopLaporan } from '../types'
 
-defineProps<{ kop: KopLaporan | null }>()
+withDefaults(defineProps<{ kop: KopLaporan | null; lanskap?: boolean }>(), { lanskap: false })
 </script>
 
 <template>
-  <header v-if="kop" class="kop" data-testid="laporan-kop">
-    <img v-if="kop.logo_kiri_url" :src="kop.logo_kiri_url" alt="" class="kop-logo" />
-    <div class="kop-teks">
-      <p class="kop-kementerian">{{ kop.nama_kementerian }}</p>
-      <p v-if="kop.nama_unit" class="kop-unit">{{ kop.nama_unit }}</p>
-      <p v-if="kop.alamat" class="kop-alamat">{{ kop.alamat }}</p>
+  <header v-if="kop" class="kop" :class="lanskap ? 'kop-lanskap' : 'kop-potret'" data-testid="laporan-kop">
+    <div class="kop-baris">
+      <div class="kop-logo kiri">
+        <img v-if="kop.logo_kiri" :src="kop.logo_kiri" alt="" data-testid="laporan-kop-logo-kiri" />
+      </div>
+      <div class="kop-teks">
+        <p class="kop-baris1" data-testid="laporan-kop-baris1">{{ kop.baris1 }}</p>
+        <p v-if="kop.baris2" class="kop-baris2" data-testid="laporan-kop-baris2">{{ kop.baris2 }}</p>
+        <p v-for="(a, i) in kop.alamat" :key="i" class="kop-alamat">{{ a }}</p>
+      </div>
+      <div class="kop-logo kanan">
+        <img v-if="kop.logo_kanan" :src="kop.logo_kanan" alt="" data-testid="laporan-kop-logo-kanan" />
+      </div>
     </div>
-    <img v-if="kop.logo_kanan_url" :src="kop.logo_kanan_url" alt="" class="kop-logo" />
+    <div class="kop-garis" data-testid="laporan-kop-garis" />
   </header>
 </template>
 
 <style scoped>
+/* Ukuran kertas (pt/mm) ikut KopResmi; di luar penjaga skala px (blok <style>). */
 .kop {
+  margin-bottom: 4mm;
+  font-family: Arial, Helvetica, sans-serif;
+  color: #000;
+}
+.kop-baris {
   display: flex;
   align-items: center;
-  gap: 4mm;
-  padding-bottom: 3mm;
-  margin-bottom: 4mm;
-  border-bottom: 2px solid #000;
-  font-family: Arial, sans-serif;
 }
-.kop-logo {
-  height: 20mm;
-  width: auto;
+.kop-potret .kop-logo {
+  width: 15%;
+}
+.kop-potret .kop-teks {
+  width: 70%;
+}
+.kop-lanskap .kop-baris {
+  padding: 0 15.5%;
+}
+.kop-lanskap .kop-logo {
+  width: 15.2%;
+}
+.kop-lanskap .kop-teks {
+  width: 69.6%;
+}
+.kop-logo.kiri {
+  text-align: left;
+}
+.kop-logo.kanan {
+  text-align: right;
+}
+.kop-logo img {
+  height: 24mm;
+  max-width: 100%;
+  object-fit: contain;
 }
 .kop-teks {
-  flex: 1;
   text-align: center;
+  line-height: 1.15;
 }
-.kop-kementerian {
+.kop-teks p {
   margin: 0;
-  font-size: 12pt;
+}
+.kop-baris1 {
+  font-size: 12.5pt;
   font-weight: 700;
-  text-transform: uppercase;
 }
-.kop-unit {
-  margin: 0;
+.kop-baris2 {
   font-size: 11pt;
   font-weight: 700;
-  text-transform: uppercase;
 }
 .kop-alamat {
-  margin: 1mm 0 0;
   font-size: 9pt;
+}
+.kop-garis {
+  margin-top: 1.4mm;
+  border-top: 1pt solid #000;
 }
 </style>

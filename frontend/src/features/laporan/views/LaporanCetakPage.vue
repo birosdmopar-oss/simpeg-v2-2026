@@ -68,9 +68,10 @@ async function load(): Promise<void> {
   memuat.value = true
   failure.value = null
   try {
-    const [hasil, kopHasil] = await Promise.all([laporanService.statistik(tipe.value, pilihan.value), laporanService.kop().catch(() => null)])
-    data.value = hasil
+    // CR-238: kop gagal dimuat → halaman tetap dicetak tanpa kop (tanpa teks tambahan).
+    const [hasil, kopHasil] = await Promise.all([laporanService.statistik(tipe.value, pilihan.value), laporanService.kop(pilihan.value).catch(() => null)])
     kop.value = kopHasil
+    data.value = hasil
   } catch (error) {
     data.value = null
     failure.value = describeApiError(error).message
@@ -79,11 +80,21 @@ async function load(): Promise<void> {
   }
 }
 
-/** Cetak otomatis sekali setelah data tampil; grafik diberi waktu menyelesaikan animasi batangnya (≤ 500 ms). */
+/** Logo kop (data-URI) selesai didekode sebelum dicetak; gagal dekode tidak menahan cetak. */
+async function logoKopSiap(): Promise<void> {
+  const logo = [...document.querySelectorAll<HTMLImageElement>('[data-testid="laporan-kop"] img')]
+  await Promise.all(logo.map((img) => (typeof img.decode === 'function' ? img.decode().catch(() => undefined) : undefined)))
+}
+
+/**
+ * Cetak otomatis sekali setelah kop + data tampil (kop dimuat bersama data; logonya didekode dulu); grafik diberi waktu
+ * menyelesaikan animasi batangnya (≤ 500 ms).
+ */
 watch(data, async (d) => {
   if (!d || sudahCetak || CETAK_TANPA_OTOMATIS.includes(tipe.value)) return
   sudahCetak = true
   await nextTick()
+  await logoKopSiap()
   timer = setTimeout(() => window.print(), bergrafik.value ? 700 : 100)
 })
 
@@ -106,7 +117,7 @@ function tutup(): void {
     </div>
 
     <section class="kertas" :class="lanskap ? 'kertas-lanskap' : 'kertas-potret'" :data-orientasi="lanskap ? 'lanskap' : 'potret'">
-      <LaporanKop :kop="kop" />
+      <LaporanKop :kop="kop" :lanskap="lanskap" />
 
       <div v-if="failure" class="no-print galat" role="alert" data-testid="laporan-cetak-failure">
         <p>{{ failure }}</p>

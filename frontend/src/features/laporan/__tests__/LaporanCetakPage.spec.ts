@@ -58,8 +58,16 @@ afterEach(() => {
 })
 enableAutoUnmount(afterEach)
 
-async function pasang(path: string, data: unknown) {
-  get.mockResolvedValue({ data, headers: {} } as never)
+/** `kop`: objek kop (CR-238) atau 'gagal' (endpoint kop galat → halaman tanpa kop). */
+async function pasang(path: string, data: unknown, kop: unknown = 'gagal') {
+  get.mockImplementation(((url: string) => {
+    if (url === '/statistik/kop') {
+      return kop === 'gagal'
+        ? Promise.reject({ status: 500, message: 'x', errors: null, isNetworkError: false, original: {} })
+        : Promise.resolve({ data: { lingkup: { tipe: 'kementerian', id: null, nama: 'K' }, kop }, headers: {} })
+    }
+    return Promise.resolve({ data, headers: {} })
+  }) as never)
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { render: () => null } }, ...laporanRoutes] })
   await router.push(path)
   await router.isReady()
@@ -174,5 +182,58 @@ describe('LaporanCetakPage — teks & header legacy (CR-225 R1)', () => {
     const w = await pasang('/laporan/detail-jf/cetak', POHON)
     expect(w.find('[data-testid="laporan-cetak-header-grup"]').exists()).toBe(false)
     expect(w.get('[data-testid="laporan-cetak-pohon"]').findAll('thead th').map((t) => t.text())).toEqual(['NO', 'JABATAN FUNGSIONAL', 'PNS', 'PPPK', 'GRAND TOTAL'])
+  })
+})
+
+describe('LaporanCetakPage — kop CR-238', () => {
+  const LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='
+  const KOP = { baris1: 'KEMENTERIAN CONTOH', baris2: 'SATKER CONTOH', alamat: ['Jalan Contoh No. 1', 'Kota Contoh'], logo_kiri: LOGO, logo_kanan: null }
+
+  it('memanggil statistik/kop dengan lingkup yang sama; kop seragam: logo kiri, baris 1–2, alamat per baris, garis 1 pt', async () => {
+    const w = await pasang('/laporan/eselon/cetak?lingkup=satker&id=31', matriks('eselon'), KOP)
+    expect(get).toHaveBeenCalledWith('/statistik/kop', { params: { lingkup: 'satker', id: '31' } })
+    const kop = w.get('[data-testid="laporan-kop"]')
+    expect(kop.get('[data-testid="laporan-kop-baris1"]').text()).toBe('KEMENTERIAN CONTOH')
+    expect(kop.get('[data-testid="laporan-kop-baris2"]').text()).toBe('SATKER CONTOH')
+    expect(kop.findAll('.kop-alamat').map((a) => a.text())).toEqual(['Jalan Contoh No. 1', 'Kota Contoh'])
+    expect(kop.get('[data-testid="laporan-kop-logo-kiri"]').attributes('src')).toBe(LOGO)
+    expect(kop.find('[data-testid="laporan-kop-logo-kanan"]').exists()).toBe(false)
+    expect(kop.find('[data-testid="laporan-kop-garis"]').exists()).toBe(true)
+    // Kop berada di atas judul (urutan legacy print/<v>.php:179-181).
+    const urutan = [...w.element.querySelectorAll('[data-testid="laporan-kop"], [data-testid="laporan-cetak-judul"]')].map((e) => e.getAttribute('data-testid'))
+    expect(urutan).toEqual(['laporan-kop', 'laporan-cetak-judul'])
+  })
+
+  it('kementerian: baris 2 kosong tidak dirender', async () => {
+    const w = await pasang('/laporan/unit-kerja/cetak', matriks('unit-kerja'), { ...KOP, baris2: '' })
+    expect(w.find('[data-testid="laporan-kop-baris2"]').exists()).toBe(false)
+  })
+
+  it('kop gagal dimuat → halaman tetap jalan tanpa kop dan tanpa teks tambahan; cetak otomatis tetap', async () => {
+    const w = await pasang('/laporan/agama/cetak', matriks('agama'), 'gagal')
+    expect(w.find('[data-testid="laporan-kop"]').exists()).toBe(false)
+    expect(w.find('[data-testid="laporan-cetak-failure"]').exists()).toBe(false)
+    expect(w.find('[role="alert"]').exists()).toBe(false)
+    expect(w.find('[data-testid="laporan-cetak-tabel"]').exists()).toBe(true)
+    await vi.advanceTimersByTimeAsync(800)
+    expect(cetak).toHaveBeenCalledTimes(1)
+  })
+
+  it('cetak otomatis menunggu kop: selama kop belum dijawab, halaman belum dicetak', async () => {
+    let lepasKop: (v: unknown) => void = () => {}
+    get.mockImplementation(((url: string) =>
+      url === '/statistik/kop' ? new Promise((r) => (lepasKop = r)) : Promise.resolve({ data: matriks('eselon'), headers: {} })) as never)
+    const router = createRouter({ history: createMemoryHistory(), routes: laporanRoutes })
+    await router.push('/laporan/eselon/cetak')
+    const w = mount(LaporanCetakPage, { global: { plugins: [router] }, attachTo: document.body })
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(cetak).not.toHaveBeenCalled()
+    expect(w.find('[data-testid="laporan-cetak-tabel"]').exists()).toBe(false)
+    lepasKop({ data: { lingkup: { tipe: 'kementerian', id: null, nama: 'K' }, kop: KOP }, headers: {} })
+    await flushPromises()
+    expect(w.find('[data-testid="laporan-kop"]').exists()).toBe(true)
+    await vi.advanceTimersByTimeAsync(800)
+    expect(cetak).toHaveBeenCalledTimes(1)
   })
 })

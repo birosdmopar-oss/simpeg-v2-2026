@@ -22,15 +22,9 @@ Padanan legacy `hr/chart/*`. Kontrak API: `backend/app/Controllers/Api/Dashboard
   (`CETAK_LANSKAP`, `@page lanskap`).
 - Cetak otomatis sekali setelah data/grafik siap, kecuali `CETAK_TANPA_OTOMATIS` (Detil JF, ikut legacy).
 
-### Kop (Q1 bertahap — BELUM TERSAMBUNG)
+### Kop (CR-238)
 
-Endpoint kop belum ada; menyusul lewat **CR-238 BE** (ReadOne). Sementara halaman cetak **tanpa kop**.
-
-Yang sudah disiapkan:
-- tipe `KopLaporan` di `types.ts`: `{ nama_kementerian, nama_unit, alamat, logo_kiri_url, logo_kanan_url }` = usulan
-  `0812_cr225_usulan_cetak.md` §3, dari `KopDokumen`/`KopResmi` yang sama dengan PDF;
-- komponen `components/LaporanKop.vue` merender kop bila tidak null;
-- `laporanService.kop()` sekarang selalu mengembalikan `null` (dipanggil halaman cetak bersama data statistik).
-
-Saat CR-238 di main: isi `laporanService.kop()` dengan `GET` endpoint kop, tambahkan parameter lingkup (`pilihan`, sama dengan statistik) dan teruskan `pilihan.value` dari `LaporanCetakPage`, sesuaikan
-`KopLaporan` dengan kontrak final, dan tambahkan test. Galat kop tidak menggagalkan halaman (ditangkap → tanpa kop).
+Kop seragam CR-191 dari `GET statistik/kop?lingkup=&id=` (lingkup sama dengan statistik): `laporanService.kop(pilihan)` →
+`components/LaporanKop.vue` (logo kiri | baris 1 · baris 2 · alamat | logo kanan, garis 1 pt, lebar kolom ikut
+`KopResmi`; lanskap untuk Strata Pendidikan). Kop dimuat bersamaan dengan data; gagal dimuat → halaman dicetak tanpa kop
+(tanpa teks tambahan). Cetak otomatis menunggu kop + data (logo didekode) + grafik.
