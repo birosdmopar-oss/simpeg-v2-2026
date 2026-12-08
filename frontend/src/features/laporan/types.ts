@@ -141,16 +141,22 @@ export type LaporanData = StatistikData | DetailJfData
 export const isDetailJf = (d: LaporanData | null): d is DetailJfData => d?.jenis === 'detail-jf'
 
 /**
- * Kop halaman cetak (Q1 bertahap, putusan Horii 08-12): endpoint kop menyusul lewat CR-238 BE. Bentuk = usulan
- * `0812_cr225_usulan_cetak.md` §3 (dari `KopDokumen`/`KopResmi` yang sama dengan PDF). Selama belum ada, halaman
- * cetak tanpa kop (slot kosong).
+ * Kop halaman cetak = kop seragam CR-191 (`KopDokumen::data`, sama dengan kop PDF statistik), dari
+ * `GET statistik/kop` (CR-238): teks sudah huruf besar seperti tercetak, `baris2` kosong untuk kementerian, logo
+ * data-URI `data:image/png|jpeg;base64,…` atau null.
  */
 export interface KopLaporan {
-  nama_kementerian: string
-  nama_unit: string | null
-  alamat: string | null
-  logo_kiri_url: string | null
-  logo_kanan_url: string | null
+  baris1: string
+  baris2: string
+  alamat: string[]
+  logo_kiri: string | null
+  logo_kanan: string | null
+}
+
+/** `GET statistik/kop` → `data`. */
+export interface KopResponse {
+  lingkup: LingkupStatistik
+  kop: KopLaporan
 }
 
 /** Nilai pemilih lingkup di halaman: '' = bawaan server, `kementerian`, `unit:<id>`, `satker:<id>`. */

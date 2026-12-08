@@ -5,7 +5,7 @@
  *   GET statistik/{jenis}/xlsx    unduh XLSX (blob; nama dari Content-Disposition)
  *   GET statistik/{jenis}/pdf     unduh PDF (hanya 8 jenis `LAPORAN_PDF`, K-1)
  *   GET statistik/semua/xlsx      unduh semua: satu XLSX 11 sheet untuk lingkup yang sama
- * Kop halaman cetak (CR-238 BE) belum ada: `kop()` selalu null sampai endpoint tersedia (lihat README fitur).
+ *   GET statistik/kop             kop halaman cetak (CR-238; kop seragam CR-191) untuk lingkup yang sama
  * Tidak ada data contoh di runtime — fixture hanya di `__tests__/`.
  */
 import { api } from '@/lib/axios'
@@ -18,6 +18,7 @@ import {
   LAPORAN_TIPE,
   type DetailJfData,
   type KopLaporan,
+  type KopResponse,
   type LaporanData,
   type LaporanTipe,
   type LaporanTipeCetak,
@@ -90,11 +91,9 @@ export const laporanService = {
     return ambilBerkas('/statistik/semua/xlsx', 'statistik_semua', paramUnduh(pilihan))
   },
 
-  /**
-   * Q1 bertahap: endpoint kop CR-238 belum ada → null (halaman cetak tanpa kop). Saat tersedia, tambahkan parameter
-   * lingkup (`pilihan: LingkupPilihan`, sama dengan statistik) dan panggil endpoint di sini.
-   */
-  async kop(): Promise<KopLaporan | null> {
-    return null
+  /** CR-238: kop halaman cetak untuk lingkup yang sama dengan statistiknya (galat ditangani pemanggil → tanpa kop). */
+  async kop(pilihan: LingkupPilihan = ''): Promise<KopLaporan> {
+    const { data } = await api.get<KopResponse>('/statistik/kop', { params: lingkupKeQuery(pilihan) })
+    return data.kop
   },
 }
