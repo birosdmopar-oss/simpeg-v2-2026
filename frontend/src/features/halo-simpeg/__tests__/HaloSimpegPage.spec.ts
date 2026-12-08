@@ -42,7 +42,7 @@ import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { Role, type RoleCode, type User } from '@/features/auth/types'
 import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/rowActionsMenu.helpers'
 
-import { RUANG_LAUNCHER_CLASS } from '../constants'
+import { RUANG_LAUNCHER_CLASS, TEKS_GALAT_TIKET } from '../constants'
 import { muatRingkasan, resetHaloSimpeg, setRingkasanHalo } from '../stores/haloSimpeg'
 import { bukaTiket, daftarAntrean, detailTiket } from '../stores/tiket'
 import type { Halaman, TiketBaris, TiketDetail } from '../types'
@@ -466,13 +466,13 @@ describe('perilaku inti (review B2 P6)', () => {
     ...over,
   })
 
-  async function isiDanKirimTiketBaru(): Promise<void> {
+  async function isiDanKirimTiketBaru(isi = 'Isi'): Promise<void> {
     const form = document.querySelector('[data-testid="halo-tiket-baru-form"]') as HTMLFormElement
     const subjek = form.querySelector('input[name="subjek"]') as HTMLInputElement
     subjek.value = 'Baru'
     subjek.dispatchEvent(new Event('input'))
     const pesan = form.querySelector('textarea') as HTMLTextAreaElement
-    pesan.value = 'Isi'
+    pesan.value = isi
     pesan.dispatchEvent(new Event('input'))
     ;(form.querySelector('[role="combobox"]') as HTMLElement).click()
     await flushPromises()
@@ -586,6 +586,29 @@ describe('perilaku inti (review B2 P6)', () => {
     expect(router.currentRoute.value.fullPath).toBe('/halo-simpeg/tiket/42')
     expect(document.querySelector('[data-testid="halo-tiket-baru-dialog"]')).toBeNull()
     expect(svc.tiket.list.mock.calls.length).toBe(muatSebelum + 1)
+  })
+
+  it('CR-221: pesan 5.000 karakter berisi Enter (= 1) terkirim dari Tiket Baru dan Balas, penghitung 5.000/5.000', async () => {
+    const isi = 'a'.repeat(4988) + '\naa'.repeat(4)
+    expect([...isi]).toHaveLength(5000)
+    const { w } = await pasang({ role: Role.PEGAWAI })
+    svc.tiket.buat.mockResolvedValueOnce({ tiket: detailId(42), pesan: null })
+    await w.get('[data-testid="halo-tiket-baru"]').trigger('click')
+    await flushPromises()
+    await isiDanKirimTiketBaru(isi)
+    expect(document.body.textContent).not.toContain(TEKS_GALAT_TIKET.pesanMaks)
+    expect(svc.tiket.buat).toHaveBeenCalledTimes(1)
+    expect(svc.tiket.buat.mock.calls[0][0].pesan).toBe(isi)
+
+    svc.tiket.detail.mockResolvedValue({ ...DETAIL, belum_dibaca: false, bisa_balas: true })
+    const balas = await pasang({ idTiket: DETAIL.id })
+    svc.tiket.balas.mockResolvedValueOnce({ pesan: null, tiket: DETAIL })
+    await balas.w.get('[data-testid="halo-balas-form"] textarea').setValue(isi)
+    expect(balas.w.get('[data-testid="halo-balas-form"] [data-ui="hitung-karakter"]').text()).toBe('5.000/5.000')
+    await balas.w.get('[data-testid="halo-balas-form"]').trigger('submit')
+    await flushPromises()
+    expect(balas.w.text()).not.toContain(TEKS_GALAT_TIKET.pesanMaks)
+    expect(svc.tiket.balas).toHaveBeenCalledTimes(1)
   })
 
   it('9. ditutup_oleh_label terisi → nama penutup tampil', async () => {

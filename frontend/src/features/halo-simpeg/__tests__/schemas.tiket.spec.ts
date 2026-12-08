@@ -12,6 +12,7 @@ import {
   halaman,
   hapusSchema,
   hasilBalasSchema,
+  panjangPesan,
   ringkasanSchema,
   tiketBaruFormSchema,
   tiketBarisSchema,
@@ -113,17 +114,20 @@ describe('skema form tiket (batas §7.3a, teks BE)', () => {
     expect(pesan(tiketBaruFormSchema.safeParse({ ...sah, subjek: '😀'.repeat(251) }))).toContain(TT.subjekMaks)
   })
 
-  it('P5 (a) / Q6 (3): baris baru dihitung CRLF seperti multipart/mb_strlen BE — kasus pembeda untuk kedua skema', () => {
-    // 4.995 huruf + 3 baris baru di tengah (trim tidak memangkasnya): LF 4.998 (akan lolos bila dihitung LF), CRLF 5.001 → ditolak.
-    const pembeda = 'a'.repeat(4992) + '\na'.repeat(3)
-    expect(pembeda.length).toBe(4998)
-    expect(pesan(tiketBaruFormSchema.safeParse({ ...sah, pesan: pembeda }))).toContain(TT.pesanMaks)
-    expect(pesan(balasFormSchema.safeParse({ pesan: pembeda, arsip: null, ingatkan_24_jam: false }))).toContain(TT.pesanMaks)
-    // 4.996 huruf + 2 baris baru di tengah: LF 4.998, CRLF 5.000 → lolos di kedua skema (batas tepat).
-    const batas = 'a'.repeat(4994) + '\na'.repeat(2)
-    expect(batas.length).toBe(4998)
-    expect(tiketBaruFormSchema.safeParse({ ...sah, pesan: batas }).success).toBe(true)
-    expect(balasFormSchema.safeParse({ pesan: batas, arsip: null, ingatkan_24_jam: false }).success).toBe(true)
+  it('CR-221: Enter dihitung 1 (LF, CRLF, atau CR) per code point, sama dengan BE — 5.000 lolos, 5.001 ditolak di kedua skema', () => {
+    expect(panjangPesan('a\nb')).toBe(3)
+    expect(panjangPesan('a\r\nb')).toBe(3)
+    expect(panjangPesan('a\rb')).toBe(3)
+    expect(panjangPesan(' 😀\r\n😀 ')).toBe(3)
+    for (const enter of ['\n', '\r\n', '\r']) {
+      // 4.992 huruf + 4 Enter di tengah = 5.000 (dulu CRLF 5.004 → ditolak) → lolos; satu huruf lagi → 5.001 ditolak.
+      const batas = 'a'.repeat(4988) + `${enter}aa`.repeat(4)
+      expect(panjangPesan(batas)).toBe(5000)
+      expect(tiketBaruFormSchema.safeParse({ ...sah, pesan: batas }).success).toBe(true)
+      expect(balasFormSchema.safeParse({ pesan: batas, arsip: null, ingatkan_24_jam: false }).success).toBe(true)
+      expect(pesan(tiketBaruFormSchema.safeParse({ ...sah, pesan: `${batas}a` }))).toContain(TT.pesanMaks)
+      expect(pesan(balasFormSchema.safeParse({ pesan: `${batas}a`, arsip: null, ingatkan_24_jam: false }))).toContain(TT.pesanMaks)
+    }
   })
 
   it('balas: pesan wajib, batas 5.000 code point sesudah trim', () => {

@@ -345,6 +345,41 @@ final class TiketHaloSimpegTest extends DatabaseTestCase
         $this->sebagai($this->admin)->post(self::URL . "tiket/{$t}/pesan", ['msg' => str_repeat('é', 5000)])->assertStatus(201);
     }
 
+    /**
+     * CR-221 (putusan Horii 03-12-2026 opsi 1): Enter = 1. CRLF/CR dinormalkan ke LF SEBELUM batas 5.000 code point dan sebelum
+     * disimpan — pesan 5.000 berisi CRLF (dulu `mb_strlen` 5.004 → 422) diterima dan tersimpan LF; 5.001 ditolak. Buat & balas.
+     */
+    public function testEnterDihitungSatuDanTersimpanLfSaatBuatDanBalas(): void
+    {
+        foreach (["\r\n", "\r", "\n"] as $i => $enter) {
+            $isi = str_repeat('é', 4988) . str_repeat($enter . 'éé', 4);
+
+            $this->pasangThrottlerHs();
+            $lebih = $this->sebagai($this->pemilik)->post(self::URL . 'tiket', ['id_question_category' => $this->k1, 'subject' => 'S', 'msg' => $isi . 'é']);
+            $lebih->assertStatus(422);
+            $this->assertSame(['Pesan maksimal 5.000 karakter.'], $this->json($lebih)['errors']['msg'], "buat 5.001 #{$i}");
+
+            $this->pasangThrottlerHs();
+            $buat = $this->sebagai($this->pemilik)->post(self::URL . 'tiket', ['id_question_category' => $this->k1, 'subject' => 'S', 'msg' => $isi]);
+            $buat->assertStatus(201);
+            $id        = (int) $this->db->table('disiplin_ticket')->selectMax('id_inbox')->get()->getRow()->id_inbox;
+            $tersimpan = (string) $this->db->table('disiplin_ticket_msg')->where('id_inbox', $id)->get()->getRow()->msg;
+            $this->assertSame(str_replace(["\r\n", "\r"], "\n", $isi), $tersimpan, "buat tersimpan LF #{$i}");
+            $this->assertSame(5000, mb_strlen($tersimpan));
+            $this->assertStringNotContainsString("\r", $tersimpan);
+
+            $this->pasangThrottlerHs();
+            $balasLebih = $this->sebagai($this->admin)->post(self::URL . "tiket/{$id}/pesan", ['msg' => $isi . 'é']);
+            $balasLebih->assertStatus(422);
+            $this->assertSame(['Pesan maksimal 5.000 karakter.'], $this->json($balasLebih)['errors']['msg'], "balas 5.001 #{$i}");
+
+            $this->pasangThrottlerHs();
+            $this->sebagai($this->admin)->post(self::URL . "tiket/{$id}/pesan", ['msg' => $isi])->assertStatus(201);
+            $balasan = (string) $this->db->table('disiplin_ticket_msg')->where('id_inbox', $id)->orderBy('id_inbox_msg', 'DESC')->get()->getRow()->msg;
+            $this->assertSame(str_replace(["\r\n", "\r"], "\n", $isi), $balasan, "balas tersimpan LF #{$i}");
+        }
+    }
+
     public function testBalasanDitolakTidakMemakanKuota(): void
     {
         $tutup = $this->tiket($this->pemilik, $this->k1, null, ['status' => 1, 'allow_reply' => 0]);

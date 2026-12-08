@@ -263,7 +263,7 @@ final class TiketService extends MasterHaloSimpeg
         $errors   = [];
         $kategori = self::teksDari($in, 'id_question_category', $errors);
         $subjek   = self::teksDari($in, 'subject', $errors);
-        $pesan    = self::teksDari($in, 'msg', $errors);
+        $pesan    = self::pesanDari($in, $errors);
 
         if (! isset($errors['id_question_category'])) {
             if ($kategori === '') {
@@ -358,7 +358,7 @@ final class TiketService extends MasterHaloSimpeg
         $this->wajibThrottle('hs_pesan_' . $akses->idPengguna, $this->config->throttlePesanKapasitas, $this->config->throttlePesanDetik, self::PESAN_THROTTLE_PESAN);
 
         $errors   = [];
-        $pesan    = self::teksDari($in, 'msg', $errors);
+        $pesan    = self::pesanDari($in, $errors);
         $ingat    = array_key_exists('ingatkan_24_jam', $in) && $in['ingatkan_24_jam'] !== null && $in['ingatkan_24_jam'] !== '' ? $in['ingatkan_24_jam'] : '0';
         $ingatkan = in_array($ingat, [0, 1, '0', '1'], true) ? (int) $ingat : null;
         $this->periksaPesan($pesan, $errors);
@@ -732,6 +732,19 @@ final class TiketService extends MasterHaloSimpeg
     private static function trimUnicode(string $s): string
     {
         return preg_replace('/^[\p{Z}\s\x{180E}\x{200B}-\x{200D}\x{2060}\x{FEFF}]+|[\p{Z}\s\x{180E}\x{200B}-\x{200D}\x{2060}\x{FEFF}]+$/u', '', $s) ?? $s;
+    }
+
+    /**
+     * Isi pesan tiket/balasan (`msg`) dengan baris baru dinormalkan: CRLF dan CR → LF SEBELUM validasi panjang dan sebelum
+     * disimpan (CR-221, putusan Horii 03-12-2026 opsi 1). Browser mengirim Enter di textarea sebagai CRLF; tanpa normalisasi
+     * `mb_strlen` menghitung Enter = 2, sedangkan penghitung FE = 1, sehingga pesan ≤ 5.000 di FE ditolak 422.
+     *
+     * @param array<string, mixed>  $in
+     * @param array<string, string> $errors
+     */
+    private static function pesanDari(array $in, array &$errors): string
+    {
+        return str_replace(["\r\n", "\r"], "\n", self::teksDari($in, 'msg', $errors));
     }
 
     /**
