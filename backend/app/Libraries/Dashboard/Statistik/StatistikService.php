@@ -45,6 +45,14 @@ final class StatistikService
 
     public const GOLONGAN = 'golongan';
 
+    public const FUNGSIONAL = 'fungsional';
+
+    public const DETAIL_JF = 'detail-jf';
+
+    public const AGAMA = 'agama';
+
+    public const KINERJA = 'kinerja';
+
     /**
      * Jenis statistik → judul (F7-1).
      *
@@ -58,6 +66,36 @@ final class StatistikService
         self::PENDIDIKAN    => 'Formasi Strata Pendidikan',
         self::USIA          => 'Formasi Usia',
         self::GOLONGAN      => 'Formasi Golongan',
+        self::FUNGSIONAL    => 'Formasi Fungsional',
+        self::DETAIL_JF     => 'Detil Jabatan Fungsional',
+        self::AGAMA         => 'Formasi Agama',
+        self::KINERJA       => 'Formasi Berdasarkan Kinerja',
+    ];
+
+    /**
+     * Jenis yang punya PDF (CR-224 K-1 = legacy: 8 laporan ber-tombol PDF). Fungsional, Usia, Golongan hanya XLSX → 404.
+     *
+     * @var list<string>
+     */
+    public const JENIS_PDF = [self::UNIT_KERJA, self::JENIS_KELAMIN, self::ESELON, self::PENDIDIKAN, self::JABATAN, self::DETAIL_JF, self::AGAMA, self::KINERJA];
+
+    /**
+     * "Unduh semua" (CR-224 K-3 = legacy `L_chart.php::download_all` :5413-6515): nama sheet → jenis, urutan tetap.
+     *
+     * @var array<string, string>
+     */
+    public const LEMBAR_SEMUA = [
+        'Unit Kerja' => self::UNIT_KERJA,
+        'Jabatan'    => self::JABATAN,
+        'Struktural' => self::ESELON,
+        'JF'         => self::FUNGSIONAL,
+        'Gol'        => self::GOLONGAN,
+        'Strata'     => self::PENDIDIKAN,
+        'Agama'      => self::AGAMA,
+        'Gender'     => self::JENIS_KELAMIN,
+        'Usia'       => self::USIA,
+        'Detail JF'  => self::DETAIL_JF,
+        'Kinerja'    => self::KINERJA,
     ];
 
     /**
@@ -143,7 +181,7 @@ final class StatistikService
         $this->wajibJenis($jenis);
 
         $lingkup     = $this->lingkup($auth, ListQuery::from($query, ['lingkup', 'id']));
-        $key         = StatistikCache::key($jenis, $lingkup, $auth);
+        $key         = StatistikCache::key($this->kunciJenis($jenis), $lingkup, $auth);
         $cache       = $this->cacheService();
         $tersimpan   = null;
         $bolehSimpan = false;
@@ -183,14 +221,107 @@ final class StatistikService
     public function xlsx(AuthContext $auth, string $jenis, array $query): array
     {
         $laporan = $this->statistik($auth, $jenis, $query);
+        $lembar  = self::lembar($laporan);
+        $nama    = sprintf('statistik_%s_%s%s_%s.xlsx', $jenis, $laporan['lingkup']['tipe'], $laporan['lingkup']['id'] ?? '', date('YmdHis'));
+        $isi     = EksporTabel::xlsx($lembar['header'], $lembar['baris'], mb_substr((string) $laporan['judul'], 0, 31));
+
+        $this->catatUnduhan($auth, 'statistik_' . $jenis, EksporTabel::XLSX, $laporan, $lembar['jumlah']);
+
+        return ['isi' => $isi, 'nama' => $nama, 'mime' => EksporTabel::MIME[EksporTabel::XLSX]];
+    }
+
+    /**
+     * PDF satu statistik (CR-224 K-1): hanya {@see JENIS_PDF}; jenis lain yang dikenal → 404 seperti jenis tidak dikenal.
+     *
+     * @param array<string, mixed> $query
+     *
+     * @return array{isi: string, nama: string, mime: string}
+     */
+    public function pdf(AuthContext $auth, string $jenis, array $query): array
+    {
+        $this->wajibRole($auth);
+
+        if (! in_array($jenis, self::JENIS_PDF, true)) {
+            throw new NotFoundException('PDF tidak tersedia untuk statistik ini.');
+        }
+
+        $laporan = $this->statistik($auth, $jenis, $query);
+        $isi     = (new RenderStatistikPdf($this->db))->render($laporan, $this->pencetak($auth));
+        $nama    = sprintf('statistik_%s_%s%s_%s.pdf', $jenis, $laporan['lingkup']['tipe'], $laporan['lingkup']['id'] ?? '', date('YmdHis'));
+
+        $this->catatUnduhan($auth, 'statistik_' . $jenis, 'pdf', $laporan, self::lembar($laporan)['jumlah']);
+
+        return ['isi' => $isi, 'nama' => $nama, 'mime' => 'application/pdf'];
+    }
+
+    /**
+     * "Unduh semua" (CR-224 K-3): satu XLSX, sheet {@see LEMBAR_SEMUA} untuk lingkup yang sama.
+     *
+     * @param array<string, mixed> $query
+     *
+     * @return array{isi: string, nama: string, mime: string}
+     */
+    public function semua(AuthContext $auth, array $query): array
+    {
+        $this->wajibRole($auth);
+
+        $sheet   = [];
+        $pertama = null;
+        $jumlah  = 0;
+
+        foreach (self::LEMBAR_SEMUA as $judul => $jenis) {
+            $laporan = $this->statistik($auth, $jenis, $query);
+            $pertama ??= $laporan;
+            $lembar = self::lembar($laporan);
+            $jumlah += $lembar['jumlah'];
+            $sheet[] = ['judul' => $judul, 'header' => $lembar['header'], 'baris' => $lembar['baris']];
+        }
+
+        /** @var array<string, mixed> $pertama */
+        $nama = sprintf('statistik_semua_%s%s_%s.xlsx', $pertama['lingkup']['tipe'], $pertama['lingkup']['id'] ?? '', date('YmdHis'));
+        $isi  = EksporTabel::xlsxBanyak($sheet);
+
+        $this->catatUnduhan($auth, 'statistik_semua', EksporTabel::XLSX, $pertama, $jumlah);
+
+        return ['isi' => $isi, 'nama' => $nama, 'mime' => EksporTabel::MIME[EksporTabel::XLSX]];
+    }
+
+    /**
+     * Isi lembar ekspor satu statistik (F7-11): judul sebagai header sel tunggal, lalu nama lingkup, periode, baris kosong,
+     * header tabel, data, SUBTOTAL (+ PERSENTASE Kinerja) atau pohon Detil JF dengan GRAND TOTAL.
+     *
+     * @param array<string, mixed> $laporan
+     *
+     * @return array{header: list<string>, baris: list<list<string>>, jumlah: int}
+     */
+    public static function lembar(array $laporan): array
+    {
         $periode = date('d M Y', strtotime((string) $laporan['periode']) ?: time());
         $header  = [(string) $laporan['judul']];
         $baris   = [
             [(string) $laporan['lingkup']['nama']],
             ['Periode: ' . $periode],
             [],
-            ['NO', mb_strtoupper((string) $laporan['label_kategori']), ...array_map(static fn (array $s): string => mb_strtoupper($s['label']), $laporan['seri']), 'TOTAL'],
         ];
+
+        if (isset($laporan['kelompok'])) {
+            $baris[] = ['NO', 'JABATAN FUNGSIONAL', 'PNS', 'PPPK', 'TOTAL'];
+
+            foreach ($laporan['kelompok'] as $i => $k) {
+                $baris[] = [(string) ($i + 1), (string) $k['label'], (string) $k['pns'], (string) $k['pppk'], (string) $k['total']];
+
+                foreach ($k['jabatan'] as $jab) {
+                    $baris[] = ['', '   ' . $jab['label'], (string) $jab['pns'], (string) $jab['pppk'], (string) $jab['total']];
+                }
+            }
+
+            $g       = $laporan['grand_total'];
+            $baris[] = ['', 'GRAND TOTAL', (string) $g['pns'], (string) $g['pppk'], (string) $g['total']];
+
+            return ['header' => $header, 'baris' => $baris, 'jumlah' => count($laporan['kelompok'])];
+        }
+
+        $baris[] = ['NO', mb_strtoupper((string) $laporan['label_kategori']), ...array_map(static fn (array $s): string => mb_strtoupper($s['label']), $laporan['seri']), 'TOTAL'];
 
         foreach ($laporan['baris'] as $i => $b) {
             $baris[] = [(string) ($i + 1), (string) $b['label'], ...array_map('strval', $b['nilai']), (string) $b['total']];
@@ -198,12 +329,15 @@ final class StatistikService
 
         $baris[] = ['', 'SUBTOTAL', ...array_map('strval', $laporan['subtotal']), (string) $laporan['total']];
 
-        $nama = sprintf('statistik_%s_%s%s_%s.xlsx', $jenis, $laporan['lingkup']['tipe'], $laporan['lingkup']['id'] ?? '', date('YmdHis'));
-        $isi  = EksporTabel::xlsx($header, $baris, mb_substr((string) $laporan['judul'], 0, 31));
+        if (isset($laporan['persentase'])) {
+            // Format XLSX legacy (`L_chart.php`:5243-5257): `number_format(x, 2) . '%'` (titik desimal, "25.00%"); kolom total
+            // "100%" (0.00% bila total 0, B-6 tidak ditiru).
+            $persen  = $laporan['persentase'];
+            $totalP  = (float) array_pop($persen);
+            $baris[] = ['', 'PERSENTASE', ...array_map(static fn ($p): string => number_format((float) $p, 2, '.', '') . '%', $persen), $totalP > 0 ? '100%' : '0.00%'];
+        }
 
-        $this->catatUnduhan($auth, 'statistik_' . $jenis, EksporTabel::XLSX, $laporan, count($laporan['baris']));
-
-        return ['isi' => $isi, 'nama' => $nama, 'mime' => EksporTabel::MIME[EksporTabel::XLSX]];
+        return ['header' => $header, 'baris' => $baris, 'jumlah' => count($laporan['baris'])];
     }
 
     // ------------------------------------------------------------------
@@ -336,9 +470,99 @@ final class StatistikService
     {
         $hariIni = TanggalBisnis::hariIni();
         $kueri   = $this->kueri();
-        $hasil   = $kueri->hitung($auth, $jenis, $lingkup, $hariIni);
+
+        if ($jenis === self::DETAIL_JF) {
+            return self::susunPohon($jenis, self::JENIS[$jenis], $lingkup, $kueri->detailJf($auth, $lingkup), $hariIni);
+        }
+
+        if ($jenis === self::KINERJA) {
+            $hasil = $kueri->kinerja($auth, $lingkup, $hariIni);
+
+            return self::susunKinerja(
+                BentukLaporan::susun($jenis, self::JENIS[$jenis], $lingkup, $kueri->kategori($lingkup), $hasil['seri'], $hasil['matriks'], $hariIni),
+                $hasil['liar'],
+                $hasil['periode_bkn'],
+            );
+        }
+
+        $hasil = $kueri->hitung($auth, $jenis, $lingkup, $hariIni);
 
         return BentukLaporan::susun($jenis, self::JENIS[$jenis], $lingkup, $kueri->kategori($lingkup), $hasil['seri'], $hasil['matriks'], $hariIni);
+    }
+
+    /**
+     * Kinerja (CR-224 K-5 = legacy opsi a): total baris = jumlah SEMUA sel termasuk `hasil_akhir` di luar 5 predikat
+     * ("liar", tidak punya kolom; `L_chart.php`:4864-4866); PERSENTASE per predikat = subtotal / total × 100 (2 desimal,
+     * kolom total 100), 0 bila total 0 (B-6 bagi nol tidak ditiru).
+     *
+     * @param array<string, mixed>                 $laporan
+     * @param array<string, int>                   $liar
+     * @param array{id: string, nama: string}|null $periodeBkn
+     *
+     * @return array<string, mixed>
+     */
+    private static function susunKinerja(array $laporan, array $liar, ?array $periodeBkn): array
+    {
+        foreach ($laporan['baris'] as $i => $b) {
+            $laporan['baris'][$i]['total'] += $liar[(string) $b['kategori_id']] ?? 0;
+        }
+
+        $total            = array_sum(array_column($laporan['baris'], 'total'));
+        $laporan['total'] = $total;
+        $persen           = array_map(static fn (int $n): float => $total > 0 ? round($n / $total * 100, 2) : 0.0, $laporan['subtotal']);
+        $persen[]         = $total > 0 ? 100.0 : 0.0;
+
+        $laporan['persentase']  = $persen;
+        $laporan['periode_bkn'] = $periodeBkn;
+
+        return $laporan;
+    }
+
+    /**
+     * Bentuk pohon Detil JF (CR-224 §7.2).
+     *
+     * @param list<array{label: string, pns: int, pppk: int, total: int, jabatan: list<array{label: string, pns: int, pppk: int, total: int}>}> $kelompok
+     *
+     * @return array<string, mixed>
+     */
+    private static function susunPohon(string $jenis, string $judul, LingkupStatistik $lingkup, array $kelompok, string $periode): array
+    {
+        return [
+            'jenis'       => $jenis,
+            'judul'       => $judul,
+            'lingkup'     => $lingkup->toArray(),
+            'kolom'       => ['PNS', 'PPPK', 'TOTAL'],
+            'kelompok'    => $kelompok,
+            'grand_total' => [
+                'pns'   => array_sum(array_column($kelompok, 'pns')),
+                'pppk'  => array_sum(array_column($kelompok, 'pppk')),
+                'total' => array_sum(array_column($kelompok, 'total')),
+            ],
+            'periode' => $periode,
+        ];
+    }
+
+    /**
+     * Kunci cache per jenis; Kinerja menyertakan bulan berjalan supaya pergantian bulan tidak menyajikan periode lama.
+     */
+    private function kunciJenis(string $jenis): string
+    {
+        return $jenis === self::KINERJA ? $jenis . str_replace('-', '', substr(TanggalBisnis::hariIni(), 0, 7)) : $jenis;
+    }
+
+    private function pencetak(AuthContext $auth): string
+    {
+        $id = $auth->idPengguna();
+
+        if ($id !== null) {
+            $username = $this->koneksi()->table('pengguna')->select('username')->where('id_pengguna', $id)->get()->getRow('username');
+
+            if (is_string($username) && $username !== '') {
+                return $username;
+            }
+        }
+
+        return $auth->nip() ?? ('akun #' . ($id ?? 0));
     }
 
     /**

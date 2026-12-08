@@ -99,7 +99,7 @@ final class StatistikEksporTest extends DatabaseTestCase
     public function testRoleTanpaHakTidakMengunduhDanTidakDiaudit(): void
     {
         $this->asRole(Role::PEGAWAI)->get(self::BASE . '/unit-kerja/xlsx')->assertStatus(403);
-        $this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/agama/xlsx')->assertStatus(404);
+        $this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/tidak-ada/xlsx')->assertStatus(404);
         $this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/unit-kerja/xlsx', ['lingkup' => 'x'])->assertStatus(422);
 
         $this->assertSame(0, $this->db->table('audit_logs')->where('entity', 'dokumen_unduhan')->countAllResults());

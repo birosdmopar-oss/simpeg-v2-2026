@@ -92,6 +92,17 @@ final class EksporTabel
      */
     public static function xlsx(array $header, array $baris, string $judulSheet = 'Data', array $atas = []): string
     {
+        return self::xlsxBanyak([['judul' => $judulSheet, 'header' => $header, 'baris' => $baris, 'atas' => $atas]]);
+    }
+
+    /**
+     * XLSX beberapa sheet (CR-224 "unduh semua"), tiap sheet persis seperti {@see xlsx()} (gaya, lebar, beku, autofilter,
+     * cetak). Sheet pertama aktif. Satu sheet = keluaran {@see xlsx()} yang sama byte demi byte.
+     *
+     * @param non-empty-list<array{judul: string, header: list<string>, baris: list<list<string>>, atas?: list<array{teks: string, gaya?: string}>}> $sheet
+     */
+    public static function xlsxBanyak(array $sheet): string
+    {
         $tmp = tempnam(sys_get_temp_dir(), 'xlsx');
 
         if ($tmp === false) {
@@ -106,24 +117,33 @@ final class EksporTabel
             throw new RuntimeException('Tidak dapat membuat berkas ekspor.');
         }
 
-        $namaSheet = mb_substr(preg_replace('/[\[\]\*\?\/\\\\:]/u', ' ', $judulSheet) ?? 'Data', 0, 31);
-        $sheet     = self::esc($namaSheet);
-        $kutip     = self::esc("'" . str_replace("'", "''", $namaSheet) . "'");
+        $override = '';
+        $daftar   = '';
+        $nama     = '';
+        $relasi   = '';
+        $jumlah   = count($sheet);
+        $isiSheet = [];
 
-        // CR-213: tampilan "siap baca" lewat aturan bersama PenataLembar — isi sel tetap teks (inlineStr), urutan kolom tetap.
-        $jumlahKol   = max(1, count($header));
-        $akhir       = self::kolom($jumlahKol - 1);
-        $lebar       = PenataLembar::lebarKolom($header, $baris);
-        $barisHeader = count($atas) + 1;
-        $barisAkhir  = $barisHeader + count($baris);
-        $kunci       = PenataLembar::kolomKunci($header);
+        foreach ($sheet as $i => $s) {
+            $no        = $i + 1;
+            $namaSheet = mb_substr(preg_replace('/[\[\]\*\?\/\\\\:]/u', ' ', $s['judul']) ?? 'Data', 0, 31);
+            $kutip     = self::esc("'" . str_replace("'", "''", $namaSheet) . "'");
+            $isi       = self::xmlSheet($s['header'], $s['baris'], $s['atas'] ?? [], $i === 0);
+
+            $override .= '<Override PartName="/xl/worksheets/sheet' . $no . '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
+            $daftar .= '<sheet name="' . self::esc($namaSheet) . '" sheetId="' . $no . '" r:id="rId' . $no . '"/>';
+            $nama .= '<definedName name="_xlnm._FilterDatabase" localSheetId="' . $i . '" hidden="1">' . $kutip . '!$A$' . $isi['barisHeader'] . ':$' . $isi['akhir'] . '$' . $isi['barisAkhir'] . '</definedName>'
+                . '<definedName name="_xlnm.Print_Titles" localSheetId="' . $i . '">' . $kutip . '!$' . $isi['barisHeader'] . ':$' . $isi['barisHeader'] . '</definedName>';
+            $relasi .= '<Relationship Id="rId' . $no . '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' . $no . '.xml"/>';
+            $isiSheet[$no] = $isi['xml'];
+        }
 
         $zip->addFromString('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
             . '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
             . '<Default Extension="xml" ContentType="application/xml"/>'
             . '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
-            . '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+            . $override
             . '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
             . '</Types>');
         $zip->addFromString('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -133,15 +153,12 @@ final class EksporTabel
         $zip->addFromString('xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
             . '<bookViews><workbookView activeTab="0"/></bookViews>'
-            . '<sheets><sheet name="' . $sheet . '" sheetId="1" r:id="rId1"/></sheets>'
-            . '<definedNames>'
-            . '<definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">' . $kutip . '!$A$' . $barisHeader . ':$' . $akhir . '$' . $barisAkhir . '</definedName>'
-            . '<definedName name="_xlnm.Print_Titles" localSheetId="0">' . $kutip . '!$' . $barisHeader . ':$' . $barisHeader . '</definedName>'
-            . '</definedNames></workbook>');
+            . '<sheets>' . $daftar . '</sheets>'
+            . '<definedNames>' . $nama . '</definedNames></workbook>');
         $zip->addFromString('xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-            . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
-            . '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+            . $relasi
+            . '<Relationship Id="rId' . ($jumlah + 1) . '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
             . '</Relationships>');
         // Gaya (CR-213 R1): 0 = bawaan POLOS (sel tanpa `s` dan semua sel di luar tabel — tanpa garis, format General, supaya
         // angka yang diketik pengguna di luar tabel tetap angka), 1 = judul (tebal), 2 = teks atas multi-baris, 3 = header
@@ -163,6 +180,37 @@ final class EksporTabel
             . '<xf numFmtId="49" fontId="1" fillId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
             . '<xf numFmtId="49" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'
             . '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>');
+
+        foreach ($isiSheet as $no => $xml) {
+            $zip->addFromString('xl/worksheets/sheet' . $no . '.xml', $xml);
+        }
+
+        $zip->close();
+
+        $isi = (string) file_get_contents($tmp);
+        @unlink($tmp);
+
+        return $isi;
+    }
+
+    /**
+     * XML satu worksheet + koordinat yang dipakai workbook (definedNames).
+     *
+     * @param list<string>                             $header
+     * @param list<list<string>>                       $baris
+     * @param list<array{teks: string, gaya?: string}> $atas
+     *
+     * @return array{xml: string, akhir: string, barisHeader: int, barisAkhir: int}
+     */
+    private static function xmlSheet(array $header, array $baris, array $atas, bool $terpilih): array
+    {
+        // CR-213: tampilan "siap baca" lewat aturan bersama PenataLembar — isi sel tetap teks (inlineStr), urutan kolom tetap.
+        $jumlahKol   = max(1, count($header));
+        $akhir       = self::kolom($jumlahKol - 1);
+        $lebar       = PenataLembar::lebarKolom($header, $baris);
+        $barisHeader = count($atas) + 1;
+        $barisAkhir  = $barisHeader + count($baris);
+        $kunci       = PenataLembar::kolomKunci($header);
 
         $rows   = '';
         $n      = 0;
@@ -206,21 +254,20 @@ final class EksporTabel
 
         $pane = '<pane' . ($kunci > 0 ? ' xSplit="' . $kunci . '"' : '') . ' ySplit="' . $barisHeader . '" topLeftCell="' . self::kolom($kunci) . ($barisHeader + 1)
             . '" activePane="' . ($kunci > 0 ? 'bottomRight' : 'bottomLeft') . '" state="frozen"/>';
-        $view   = '<sheetViews><sheetView tabSelected="1" workbookViewId="0">' . $pane . '<selection activeCell="A1" sqref="A1"/></sheetView></sheetViews>';
+        $view   = '<sheetViews><sheetView' . ($terpilih ? ' tabSelected="1"' : '') . ' workbookViewId="0">' . $pane . '<selection activeCell="A1" sqref="A1"/></sheetView></sheetViews>';
         $saring = '<autoFilter ref="A' . $barisHeader . ':' . $akhir . $barisAkhir . '"/>';
         $cetak  = '<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>'
             . '<pageSetup paperSize="9" orientation="' . (PenataLembar::lanskap($jumlahKol) ? 'landscape' : 'portrait') . '" fitToWidth="1" fitToHeight="0"/>';
 
-        $zip->addFromString('xl/worksheets/sheet1.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            . '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-            . '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:' . $akhir . max(1, $n) . '"/>' . $view
-            . ($cols === '' ? '' : '<cols>' . $cols . '</cols>') . '<sheetData>' . $rows . '</sheetData>' . $saring . $merge . $cetak . '</worksheet>');
-        $zip->close();
-
-        $isi = (string) file_get_contents($tmp);
-        @unlink($tmp);
-
-        return $isi;
+        return [
+            'xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                . '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+                . '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:' . $akhir . max(1, $n) . '"/>' . $view
+                . ($cols === '' ? '' : '<cols>' . $cols . '</cols>') . '<sheetData>' . $rows . '</sheetData>' . $saring . $merge . $cetak . '</worksheet>',
+            'akhir'       => $akhir,
+            'barisHeader' => $barisHeader,
+            'barisAkhir'  => $barisAkhir,
+        ];
     }
 
     /** Huruf kolom Excel dari indeks 0 (A, B, …, Z, AA, …). */
