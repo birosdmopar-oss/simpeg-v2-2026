@@ -46,7 +46,7 @@ import type { Component } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 
 import { UL_PEGAWAI, USER_MANAGEMENT_ROLES, type RoleCode } from '@/features/auth/types'
-import { DOKUMEN_ROLES } from '@/features/dokumen/types'
+import { DOKUMEN_ROLES, DOKUMEN_ROLES_JENIS } from '@/features/dokumen/types'
 import { CHATBOT_ADMIN_ROLES } from '@/features/halo-simpeg/chatbot/constants'
 import { HALO_ADMIN_ROLES, HALO_ROLES } from '@/features/halo-simpeg/constants'
 import { INTEGRASI_ADMIN_ROLES } from '@/features/integrasi/integrasi.types'
@@ -244,10 +244,11 @@ const NAV: NavGroup[] = [
         roles: DOKUMEN_ROLES,
         phase: 7,
         children: [
-          { key: 'dokumen-duk', label: 'DUK', to: '/dokumen/duk' },
-          { key: 'dokumen-nominatif', label: 'Nominatif', to: '/dokumen/nominatif' },
-          { key: 'dokumen-pensiun', label: 'Proyeksi Pensiun', to: '/dokumen/pensiun' },
-          { key: 'dokumen-baperjakat', label: 'Baperjakat', to: '/dokumen/baperjakat' },
+          // CR-223: per jenis ikut legacy (Admin Satker hanya Proyeksi Pensiun, `sidebar_menu/pegawai_admin.php`).
+          { key: 'dokumen-duk', label: 'DUK', to: '/dokumen/duk', roles: DOKUMEN_ROLES_JENIS.duk },
+          { key: 'dokumen-nominatif', label: 'Nominatif', to: '/dokumen/nominatif', roles: DOKUMEN_ROLES_JENIS.nominatif },
+          { key: 'dokumen-pensiun', label: 'Proyeksi Pensiun', to: '/dokumen/pensiun', roles: DOKUMEN_ROLES_JENIS.pensiun },
+          { key: 'dokumen-baperjakat', label: 'Baperjakat', to: '/dokumen/baperjakat', roles: DOKUMEN_ROLES_JENIS.baperjakat },
         ],
       },
     ],

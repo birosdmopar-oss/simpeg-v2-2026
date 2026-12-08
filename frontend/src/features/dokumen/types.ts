@@ -3,14 +3,31 @@
  * bagian F-09; PRD Fase 7 §6.2, §7.2).
  */
 import { LAPORAN_ROLES, type LingkupStatistik } from '@/features/laporan/types'
-import type { RoleCode } from '@/features/auth/types'
+import { Role, type RoleCode } from '@/features/auth/types'
 
-/** `hr/document/*` Matriks v2 = role 1, 3, 4, 5, 8 (sama dengan laporan statistik); role 3 dibatasi satker/unit akun. */
+/**
+ * Menu induk Dokumen = gabungan role semua jenis = role 1, 3, 4, 5, 8 (sama dengan laporan statistik); role 3 dibatasi
+ * satker/unit akun. Hak per jenis: {@link DOKUMEN_ROLES_JENIS}.
+ */
 export const DOKUMEN_ROLES: readonly RoleCode[] = LAPORAN_ROLES
 
 /** Empat jenis dokumen (PRD §6.2), sama dengan segmen `{jenis}` endpoint. */
 export const DOKUMEN_JENIS = ['duk', 'nominatif', 'pensiun', 'baperjakat'] as const
 export type DokumenJenis = (typeof DOKUMEN_JENIS)[number]
+
+const PIMPINAN_DAN_ADMIN: readonly RoleCode[] = [Role.SUPER_ADMIN, Role.ADMIN_VIEW_ESELON1, Role.MENTERI, Role.PIMPINAN]
+
+/**
+ * CR-223 (putusan Horii 03-12 + 08-12 opsi (a)): role per jenis ikut legacy `controllers/hr/Document.php` `userAuth` — DUK
+ * :12, Nominatif :36, Baperjakat :237 = 1, 4, 5, 8; Pensiun :84 = 1, 3, 4, 5, (7), 8 → v2 1, 3, 4, 5, 8 (role 7 tidak dibuka).
+ * Sama dengan `DokumenService::ROLE_PER_JENIS` (backend yang menegakkan; ini hanya menu + guard UX).
+ */
+export const DOKUMEN_ROLES_JENIS: Readonly<Record<DokumenJenis, readonly RoleCode[]>> = {
+  duk: PIMPINAN_DAN_ADMIN,
+  nominatif: PIMPINAN_DAN_ADMIN,
+  pensiun: LAPORAN_ROLES,
+  baperjakat: PIMPINAN_DAN_ADMIN,
+}
 
 /** Label submenu per jenis. */
 export const DOKUMEN_LABEL: Record<DokumenJenis, string> = {

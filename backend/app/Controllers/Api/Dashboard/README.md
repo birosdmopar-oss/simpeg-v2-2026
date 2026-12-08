@@ -46,7 +46,7 @@ XLSX: satu sheet — baris 1 judul (tebal), nama lingkup, `Periode: <d M Y>`, he
 
 ## F-09 Generator Dokumen (MAKE-037) — `DokumenController`
 
-Padanan legacy `hr/document/*` (`DocumentController` di spek): DUK, Nominatif, Proyeksi Pensiun, Baperjakat. Role **1, 3, 4, 5, 8** (Matriks v2); role 3 hanya satker/unit akunnya (`PegawaiScope`, PRD F7-22). Lingkup `lingkup`/`id` sama dengan statistik (F-03 di atas). Sumber = snapshot `pegawai_*`; tanpa cache (selalu kueri langsung).
+Padanan legacy `hr/document/*` (`DocumentController` di spek): DUK, Nominatif, Proyeksi Pensiun, Baperjakat. Role **1, 3, 4, 5, 8** (Matriks v2) di filter route; role 3 hanya satker/unit akunnya (`PegawaiScope`, PRD F7-22). **CR-223** (putusan Horii 03-12 + 08-12 opsi (a)): hak per jenis ikut legacy `controllers/hr/Document.php` userAuth (`DokumenService::ROLE_PER_JENIS`) — **DUK** (:12), **Nominatif** (:36), **Baperjakat** (:237) hanya role **1, 4, 5, 8**; **Proyeksi Pensiun** (:84, legacy juga 7) role **1, 3, 4, 5, 8** (role 7 tidak dibuka). Role lain → 403 untuk daftar, PDF, XLSX, dan POST Baperjakat; urutan: role umum (403) → jenis tidak dikenal (404) → role per jenis (403). Jenis legacy lain (KP :60, KGB :108, Tanda Jasa :132, Alamat Struktural :180, Ulang Tahun :204) menyusul CR-226. Lingkup `lingkup`/`id` sama dengan statistik (F-03 di atas). Sumber = snapshot `pegawai_*`; tanpa cache (selalu kueri langsung).
 
 | Method | Path | Keterangan |
 |---|---|---|
