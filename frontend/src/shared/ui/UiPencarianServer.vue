@@ -1,0 +1,204 @@
+<script setup lang="ts">
+/**
+ * Kotak cari dengan saran dari server (CR-234, audit C Arsip B1–B4) — dipakai pemilih pegawai Arsip, Layanan
+ * (`PegawaiPicker`), dan Konten (`PencarianPegawai`). Membungkus `UiCombobox` (role combobox/listbox, keyboard ↓/↑/Enter/
+ * Esc/Tab) dengan gaya V5 Input · Search (ikon kaca pembesar, tinggi 38, radius 12, ring fokus), lalu menambah:
+ *
+ * - B1: kotak selebar wadah, bergaya (bukan input polos tanpa border/padding yang terpotong).
+ * - B2: status di bawah kotak (`role="status"`, dirujuk `aria-describedby`): petunjuk minimal huruf, memuat, tidak ditemukan,
+ *   galat. Kalimat bisa diganti pemanggil.
+ * - B3: hasil server ditampilkan apa adanya (`saringLokal=false`), tidak disaring ulang dengan teks ketikan.
+ * - B4: pilihan dipetakan lewat indeks saran (`pilih` UiCombobox). Teks yang persis sama dengan label saran (mis. ditempel)
+ *   tetap dianggap memilih saran itu, sekali saja. Pemilihan label-persis ditunda ke microtask dan dibatalkan bila
+ *   UiCombobox memancarkan `pilih(indeks)` pada giliran yang sama, sehingga indeks yang menang (label kembar, R1 C1).
+ * - `kosongkan()` (defineExpose) mengosongkan kotak dari luar tanpa memasang ulang komponen (fokus tetap, R1 P1).
+ *
+ * `cari(kata)` dipanggil setelah `minHuruf` huruf dan jeda `jeda` ms; jawaban usang (ketikan sudah berubah) diabaikan.
+ * Memilih saran memancarkan `pilih(value, label)`; `kosongkanSetelahPilih` mengosongkan kotak (mode tambah-banyak).
+ * Mengetik ulang setelah memilih memancarkan `ubah` agar pemanggil dapat melepas pilihan lama.
+ */
+import { Search } from 'lucide-vue-next'
+import { computed, onBeforeUnmount, ref, useId } from 'vue'
+
+import UiCombobox from './UiCombobox.vue'
+
+export interface SaranServer {
+  value: string
+  label: string
+}
+
+const props = withDefaults(
+  defineProps<{
+    cari: (kata: string) => Promise<SaranServer[]>
+    /** Nama aksesibel kotak (label terlihat bila `labelTerlihat`). */
+    label: string
+    labelTerlihat?: boolean
+    required?: boolean
+    placeholder?: string
+    disabled?: boolean
+    invalid?: boolean
+    minHuruf?: number
+    jeda?: number
+    kosongkanSetelahPilih?: boolean
+    teksPetunjuk?: string
+    teksMemuat?: string
+    teksKosong?: string
+    teksGalat?: string
+    testid?: string
+  }>(),
+  {
+    labelTerlihat: false,
+    required: false,
+    placeholder: 'Cari NIP atau nama pegawai (min. 3 huruf)',
+    disabled: false,
+    invalid: false,
+    minHuruf: 3,
+    jeda: 300,
+    kosongkanSetelahPilih: false,
+    teksPetunjuk: '',
+    teksMemuat: 'Mencari...',
+    teksKosong: 'Tidak ada hasil yang cocok.',
+    teksGalat: 'Pencarian gagal. Coba lagi.',
+    testid: 'ui-pencarian-server',
+  },
+)
+
+const emit = defineEmits<{ pilih: [value: string, label: string]; ubah: [] }>()
+
+const id = useId()
+const teks = ref('')
+const saran = ref<SaranServer[]>([])
+const keadaan = ref<'diam' | 'petunjuk' | 'memuat' | 'kosong' | 'ada' | 'galat'>('diam')
+let timer: ReturnType<typeof setTimeout> | undefined
+let token = 0
+/** Indeks saran dari teks label-persis yang menunggu microtask; -1 = tidak ada (R1 C1). */
+let tundaPersis = -1
+
+onBeforeUnmount(() => clearTimeout(timer))
+
+const petunjuk = computed(() => props.teksPetunjuk || `Ketik minimal ${props.minHuruf} huruf.`)
+const pesan = computed(() => {
+  if (props.disabled) return ''
+  switch (keadaan.value) {
+    case 'petunjuk':
+      return petunjuk.value
+    case 'memuat':
+      return props.teksMemuat
+    case 'kosong':
+      return props.teksKosong
+    case 'galat':
+      return props.teksGalat
+    default:
+      return ''
+  }
+})
+
+async function jalankan(kata: string): Promise<void> {
+  const saya = ++token
+  try {
+    const hasil = await props.cari(kata)
+    if (saya !== token) return
+    saran.value = hasil
+    keadaan.value = hasil.length ? 'ada' : 'kosong'
+  } catch {
+    if (saya !== token) return
+    saran.value = []
+    keadaan.value = 'galat'
+  }
+}
+
+function onInput(nilai: string): void {
+  const persis = saran.value.findIndex((s) => s.label === nilai)
+  if (persis >= 0) {
+    teks.value = nilai
+    tundaPersis = persis
+    queueMicrotask(() => {
+      if (tundaPersis === persis) onPilih(persis)
+    })
+    return
+  }
+  tundaPersis = -1
+  teks.value = nilai
+  emit('ubah')
+  clearTimeout(timer)
+  const kata = nilai.trim()
+  if (kata.length < props.minHuruf) {
+    token++
+    saran.value = []
+    keadaan.value = kata.length === 0 ? 'diam' : 'petunjuk'
+    return
+  }
+  // R1 C2: jawaban permintaan sebelumnya tidak boleh menimpa status "memuat" ketikan baru.
+  token++
+  keadaan.value = 'memuat'
+  timer = setTimeout(() => void jalankan(kata), props.jeda)
+}
+
+function onPilih(indeks: number): void {
+  tundaPersis = -1
+  const s = saran.value[indeks]
+  if (!s) return
+  emit('pilih', s.value, s.label)
+  token++
+  clearTimeout(timer)
+  saran.value = []
+  keadaan.value = 'diam'
+  teks.value = props.kosongkanSetelahPilih ? '' : s.label
+}
+
+/** Kosongkan kotak dari luar (mis. induk melepas pilihan) tanpa memasang ulang komponen. */
+function kosongkan(): void {
+  token++
+  tundaPersis = -1
+  clearTimeout(timer)
+  saran.value = []
+  keadaan.value = 'diam'
+  teks.value = ''
+}
+defineExpose({ kosongkan })
+
+const kelasKontrol = computed(() => [
+  'block h-[2.375rem] w-full rounded-v5-md border pl-10 pr-3 text-[0.875rem] leading-[1.375rem] text-v5-text outline-none transition placeholder:text-v5-text-muted',
+  props.invalid ? 'border-v5-error' : 'border-v5-border hover:border-v5-border-hover',
+  props.disabled
+    ? 'cursor-not-allowed bg-v5-disabled text-v5-text-disabled placeholder:text-v5-text-disabled'
+    : props.invalid
+      ? 'bg-white focus:ring-2 focus:ring-v5-error focus:ring-offset-2 focus:ring-offset-white'
+      : 'bg-white focus:border-v5-blue focus:ring-2 focus:ring-v5-blue focus:ring-offset-2 focus:ring-offset-white',
+])
+</script>
+
+<template>
+  <div class="w-full" :data-testid="testid" :data-keadaan="keadaan">
+    <label :for="id" :class="labelTerlihat ? 'mb-1 block text-[0.8125rem] leading-5 text-v5-text' : 'sr-only'">
+      {{ label }}<span v-if="required" class="text-v5-error-strong" aria-hidden="true"> *</span>
+    </label>
+    <div class="relative">
+      <Search class="pointer-events-none absolute left-3.5 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-v5-text-muted" aria-hidden="true" />
+      <UiCombobox
+        :id="id"
+        :model-value="teks"
+        :suggestions="saran.map((s) => s.label)"
+        :saring-lokal="false"
+        :placeholder="placeholder"
+        :disabled="disabled"
+        :invalid="invalid"
+        :required="required"
+        :control-class="kelasKontrol"
+        :describedby="pesan ? `${id}-status` : undefined"
+        inputmode="search"
+        @update:model-value="onInput"
+        @pilih="onPilih"
+      />
+    </div>
+    <p
+      :id="`${id}-status`"
+      role="status"
+      class="mt-1 min-h-5 text-[0.8125rem] leading-5"
+      :class="keadaan === 'galat' ? 'text-v5-error-strong' : 'text-v5-text-muted'"
+      :data-testid="`${testid}-status`"
+    >
+      {{ pesan }}
+    </p>
+  </div>
+</template>

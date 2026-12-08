@@ -72,7 +72,7 @@ describe('RedesignShell — menu', () => {
   it('Pegawai melihat menu Fase 3 miliknya tanpa Daftar Pegawai', async () => {
     const { wrapper } = await mountShell(Role.PEGAWAI)
     expect(wrapper.get('[data-testid="nav-main"]').findAll('a').map((a) => a.text())).toEqual([
-      'Beranda', 'Notifikasi', 'Struktur Organisasi', 'Usulan Konket', 'Usulan Karpeg/Karis', 'Verifikasi LKH', 'Arsip', 'Portal Berita', 'Kamus Kepegawaian', 'Halo Simpeg', 'FAQ',
+      'Beranda', 'Notifikasi', 'Arsip', 'Struktur Organisasi', 'Usulan Konket', 'Usulan Karpeg/Karis', 'Verifikasi LKH', 'Portal Berita', 'Kamus Kepegawaian', 'Halo Simpeg', 'FAQ',
     ])
     expect(wrapper.find('[data-testid="nav-pegawai"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="nav-struktur"]').attributes('href')).toBe('/struktur-organisasi')

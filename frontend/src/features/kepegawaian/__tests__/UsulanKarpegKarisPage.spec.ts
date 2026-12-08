@@ -16,12 +16,13 @@ vi.mock('../riwayat/riwayat.service', async (importOriginal) => {
 import { Role, type RoleCode } from '@/features/auth/types'
 import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/rowActionsMenu.helpers'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
+import { useToast } from '@/shared/ui'
 
 import { riwayatService } from '../riwayat/riwayat.service'
 import { usulanService } from '../riwayat/usulan.service'
 import UsulanKarpegKarisPage from '../views/UsulanKarpegKarisPage.vue'
 
-import { NIP } from './fixtures'
+import { apiError, NIP } from './fixtures'
 
 const usulan = vi.mocked(usulanService)
 const riwayat = vi.mocked(riwayatService)
@@ -58,7 +59,10 @@ afterEach(() => {
 })
 enableAutoUnmount(afterEach)
 
+const toastTeks = () => useToast().items.value.map((t) => `${t.title ?? ''}|${t.message}`)
+
 beforeEach(() => {
+  useToast().clear()
   for (const fn of [...Object.values(usulan), ...Object.values(riwayat)]) fn.mockReset()
   usulan.saya.mockResolvedValue(saya())
   usulan.antrean.mockResolvedValue({ can_process: true, items: [baris(2, 0, { nama: 'Budi', satker: 'Biro SDM' })] })
@@ -77,6 +81,29 @@ async function mountPage(role: RoleCode, query = '') {
 
 const body = () => new DOMWrapper(document.body)
 const q = <T extends Element = HTMLElement>(sel: string) => document.body.querySelector<T>(sel)
+
+/** CR-233 (P-15): pengusul mengonfirmasi dulu lewat dialog "Ajukan usulan …?" / "Ajukan perubahan data?". */
+async function klikKonfirmasi(label: 'Ya, ajukan' | 'Batal' = 'Ya, ajukan'): Promise<void> {
+  await vi.waitFor(() => expect(q('[role="alertdialog"]')).not.toBeNull())
+  ;[...document.body.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')].find((b) => b.textContent?.trim() === label)?.click()
+  await flushPromises()
+}
+
+async function isiLengkap(): Promise<void> {
+  q<HTMLButtonElement>('[data-testid="usulan-add"]')?.click()
+  await flushPromises()
+  const select = q<HTMLSelectElement>('[data-field="jenis_permohonan"] select')!
+  select.value = 'Permohonan Pertama'
+  select.dispatchEvent(new Event('change'))
+  for (const kolom of ['file_1', 'file_2', 'file_3', 'file_4', 'file_5']) {
+    const input = q<HTMLInputElement>(`[data-testid="usulan-berkas-${kolom}"] input[type="file"]`)!
+    Object.defineProperty(input, 'files', { value: [new File(['%PDF'], `${kolom}.pdf`, { type: 'application/pdf' })], configurable: true })
+    input.dispatchEvent(new Event('change'))
+  }
+  await flushPromises()
+  q('[data-testid="usulan-form"]')?.dispatchEvent(new Event('submit'))
+  await flushPromises()
+}
 
 describe('Usulan Karpeg/Karis — pengusul (role 2)', () => {
   it('memuat usulan saya; Edit/Hapus nonaktif untuk baris Disetujui; label ⋮ & testid', async () => {
@@ -137,6 +164,8 @@ describe('Usulan Karpeg/Karis — pengusul (role 2)', () => {
     await flushPromises()
     q('[data-testid="usulan-form"]')?.dispatchEvent(new Event('submit'))
     await flushPromises()
+    expect(riwayat.create).not.toHaveBeenCalled()
+    await klikKonfirmasi()
 
     expect(riwayat.create).toHaveBeenCalledTimes(1)
     const [nip, jenis, , values, berkas] = riwayat.create.mock.calls[0]!
@@ -161,6 +190,7 @@ describe('Usulan Karpeg/Karis — pengusul (role 2)', () => {
     await flushPromises()
     q('[data-testid="usulan-form"]')?.dispatchEvent(new Event('submit'))
     await flushPromises()
+    await klikKonfirmasi()
     expect(Object.keys(riwayat.create.mock.calls[0]![4] ?? {}).sort()).toEqual(['file_1', 'file_2', 'file_3', 'file_4', 'file_5'])
   })
 
@@ -172,6 +202,7 @@ describe('Usulan Karpeg/Karis — pengusul (role 2)', () => {
     ;[...document.body.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Ya, hapus')?.click()
     await flushPromises()
     expect(riwayat.remove).toHaveBeenCalledWith(NIP, 'karpeg', '2')
+    expect(toastTeks()).toContain('|Usulan dihapus.')
   })
 
   it('Karis/Karsu: judul menurut jenis kelamin; tanpa riwayat keluarga → Ajukan nonaktif + keterangan', async () => {
@@ -221,5 +252,175 @@ describe('Usulan Karpeg/Karis — antrean', () => {
     usulan.antrean.mockResolvedValue({ can_process: false, items: [baris(2, 0, { nama: 'Budi' })] })
     await mountPage(Role.ADMIN_VIEW_ESELON1)
     expect((await rowMenuActions(body(), 'usulan-actions-2')).map((i) => i.key)).toEqual(['berkas'])
+  })
+})
+
+describe('Usulan Karpeg/Karis — tampilan V5 (CR-233)', () => {
+  it('kartu kaca berjudul + tab bergaris bawah; dialog form = UiFormDialog dengan dropzone', async () => {
+    await mountPage(Role.PEGAWAI)
+    expect(q('[data-testid="usulan-karpeg-karis-page"]')?.textContent).toContain('Usulan Karpeg/Karis')
+    q<HTMLButtonElement>('[data-testid="usulan-add"]')?.click()
+    await flushPromises()
+    expect(q('[data-testid="usulan-dialog"]')?.getAttribute('role')).toBe('dialog')
+    expect(q('[data-testid="usulan-berkas-file_1"] [data-testid="file-dropzone"]')?.getAttribute('data-appearance')).toBe('dropzone')
+    expect(q('[data-testid="usulan-save"]')?.getAttribute('form')).toBe('usulan-form')
+  })
+
+  it('P-15: Batal pada konfirmasi tidak mengirim; "Ya, ajukan" → create + toast "Pengajuan terkirim"', async () => {
+    riwayat.create.mockResolvedValue({})
+    await mountPage(Role.PEGAWAI)
+    await isiLengkap()
+    expect(q('[role="alertdialog"]')?.textContent).toContain('Ajukan usulan')
+    await klikKonfirmasi('Batal')
+    await vi.waitFor(() => expect(q('[role="alertdialog"]')).toBeNull())
+    expect(riwayat.create).not.toHaveBeenCalled()
+    q('[data-testid="usulan-form"]')?.dispatchEvent(new Event('submit'))
+    await flushPromises()
+    await klikKonfirmasi()
+    expect(riwayat.create).toHaveBeenCalledTimes(1)
+    expect(toastTeks().some((t) => t.startsWith('Pengajuan terkirim|') && t.endsWith('usulan tersimpan dan menunggu proses.'))).toBe(true)
+  })
+
+  it('edit pengusul → judul konfirmasi "Ajukan perubahan data?"', async () => {
+    await mountPage(Role.PEGAWAI)
+    await selectRowAction(body(), 'usulan-actions-2', 'edit')
+    await flushPromises()
+    q('[data-testid="usulan-form"]')?.dispatchEvent(new Event('submit'))
+    await flushPromises()
+    await vi.waitFor(() => expect(q('[role="alertdialog"]')?.textContent).toContain('Ajukan perubahan data?'))
+  })
+
+  it('422 sesudah "Ya, ajukan" → banner "Periksa kembali isian Anda" + jumlah isian; jaringan → "Tidak dapat terhubung ke server"', async () => {
+    riwayat.create.mockRejectedValueOnce(apiError(422, { jenis_permohonan: ['Jenis permohonan tidak valid.'] }))
+    await mountPage(Role.PEGAWAI)
+    await isiLengkap()
+    await klikKonfirmasi()
+    await vi.waitFor(() => expect(q('[data-testid="usulan-general-error"]')?.textContent ?? '').toContain('Periksa kembali isian Anda'))
+    expect(q('[data-testid="usulan-jumlah-galat"]')?.textContent).toContain('Ada 1 isian yang belum valid.')
+    expect(q('[data-field="jenis_permohonan"]')?.textContent).toContain('Jenis permohonan tidak valid.')
+    expect(q('[data-testid="usulan-dialog"]')).not.toBeNull()
+
+    riwayat.create.mockRejectedValueOnce(apiError(null))
+    q('[data-testid="usulan-form"]')?.dispatchEvent(new Event('submit'))
+    await flushPromises()
+    await klikKonfirmasi()
+    await vi.waitFor(() => expect(q('[data-testid="usulan-general-error"]')?.textContent ?? '').toContain('Tidak dapat terhubung ke server'))
+    expect(toastTeks()).toEqual([])
+  })
+
+  it('memuat → kerangka tabel; kosong → State Message "Belum ada usulan"', async () => {
+    let lepas: (v: unknown) => void = () => {}
+    usulan.saya.mockReturnValue(new Promise((r) => (lepas = r)) as never)
+    await mountPage(Role.PEGAWAI)
+    expect(q('[data-testid="usulan-loading"]')).not.toBeNull()
+    lepas(saya({ items: [] }))
+    await flushPromises()
+    expect(q('[data-testid="usulan-loading"]')).toBeNull()
+    expect(q('[data-testid="usulan-empty"]')?.textContent).toContain('Belum ada usulan')
+  })
+
+  it('galat 500 → "Coba lagi" memuat ulang + tautan Halo (role Halo); 403 tanpa Coba lagi', async () => {
+    usulan.saya.mockRejectedValueOnce(apiError(500))
+    const pertama = await mountPage(Role.PEGAWAI)
+    expect(q('[data-testid="usulan-failure"]')?.getAttribute('data-kind')).toBe('other')
+    expect(q('[data-testid="usulan-halo"]')?.textContent).toContain('Hubungi Halo Simpeg')
+    q<HTMLButtonElement>('[data-testid="usulan-retry"]')?.click()
+    await flushPromises()
+    expect(usulan.saya).toHaveBeenCalledTimes(2)
+    expect(q('[data-testid="usulan-row-1"]')).not.toBeNull()
+
+    pertama.unmount()
+    usulan.antrean.mockRejectedValueOnce(apiError(403))
+    await mountPage(Role.SUPER_ADMIN)
+    expect(q('[data-testid="usulan-failure"]')).not.toBeNull()
+    expect(q('[data-testid="usulan-retry"]')).toBeNull()
+  })
+
+  it('paginasi klien 10 baris per halaman; jumlah hasil diumumkan (sr-only aria-live)', async () => {
+    usulan.antrean.mockResolvedValue({ can_process: true, items: Array.from({ length: 12 }, (_, i) => baris(i + 1, 0, { nama: `Pegawai ${i + 1}` })) })
+    await mountPage(Role.SUPER_ADMIN)
+    expect(document.body.querySelectorAll('[data-testid^="usulan-row-"]')).toHaveLength(10)
+    const jumlah = q('[data-testid="usulan-jumlah"]')!
+    expect(jumlah.getAttribute('aria-live')).toBe('polite')
+    expect(jumlah.textContent).toBe('12 data')
+    q<HTMLButtonElement>('[aria-label="Halaman berikutnya"]')!.click()
+    await flushPromises()
+    expect([...document.body.querySelectorAll('[data-testid^="usulan-row-"]')].map((r) => r.getAttribute('data-testid'))).toEqual(['usulan-row-11', 'usulan-row-12'])
+  })
+
+  it('antrean: Setujui → toast "Usulan disetujui."', async () => {
+    riwayat.process.mockResolvedValue({})
+    await mountPage(Role.SUPER_ADMIN)
+    await selectRowAction(body(), 'usulan-actions-2', 'setujui')
+    q<HTMLButtonElement>('[data-testid="approval-confirm"]')?.click()
+    await flushPromises()
+    expect(toastTeks()).toContain('|Usulan disetujui.')
+  })
+
+  it('R1: aksi ⋮ pada baris di halaman 2 bekerja pada baris yang benar', async () => {
+    riwayat.process.mockResolvedValue({})
+    usulan.antrean.mockResolvedValue({ can_process: true, items: Array.from({ length: 12 }, (_, i) => baris(i + 1, 0, { nama: `Pegawai ${i + 1}` })) })
+    await mountPage(Role.SUPER_ADMIN)
+    q<HTMLButtonElement>('[aria-label="Halaman berikutnya"]')!.click()
+    await flushPromises()
+    await selectRowAction(body(), 'usulan-actions-12', 'setujui')
+    expect(q('[role="dialog"], [role="alertdialog"]')?.textContent).toContain('Pegawai 12')
+    q<HTMLButtonElement>('[data-testid="approval-confirm"]')?.click()
+    await flushPromises()
+    expect(riwayat.process).toHaveBeenCalledWith(NIP, 'karpeg', '12', { aksi: 'setujui', reason_note: '' })
+  })
+
+  it('R1: hapus satu-satunya baris di halaman 2 → halaman dijepit kembali ke halaman 1', async () => {
+    const sebelas = Array.from({ length: 11 }, (_, i) => baris(i + 1, 0))
+    usulan.saya.mockResolvedValueOnce(saya({ items: sebelas })).mockResolvedValueOnce(saya({ items: sebelas.slice(0, 10) }))
+    riwayat.remove.mockResolvedValue()
+    await mountPage(Role.PEGAWAI)
+    q<HTMLButtonElement>('[aria-label="Halaman berikutnya"]')!.click()
+    await flushPromises()
+    expect([...document.body.querySelectorAll('[data-testid^="usulan-row-"]')].map((r) => r.getAttribute('data-testid'))).toEqual(['usulan-row-11'])
+    await selectRowAction(body(), 'usulan-actions-11', 'hapus')
+    ;[...document.body.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Ya, hapus')?.click()
+    await flushPromises()
+    expect(riwayat.remove).toHaveBeenCalledWith(NIP, 'karpeg', '11')
+    expect(document.body.querySelectorAll('[data-testid^="usulan-row-"]')).toHaveLength(10)
+    expect(q('[data-testid="usulan-row-1"]')).not.toBeNull()
+    expect(q('[data-ui="pagination-nav"] [aria-current="page"]')?.textContent?.trim()).toBe('1')
+  })
+
+  it('R1: edit → "Ajukan perubahan data?" → "Ya, ajukan" → update(nip, jenis, id, fields, values, berkas)', async () => {
+    riwayat.update.mockResolvedValue({})
+    await mountPage(Role.PEGAWAI)
+    await selectRowAction(body(), 'usulan-actions-2', 'edit')
+    await flushPromises()
+    q('[data-testid="usulan-form"]')?.dispatchEvent(new Event('submit'))
+    await flushPromises()
+    expect(q('[role="alertdialog"]')?.textContent).toContain('Ajukan perubahan data?')
+    expect(riwayat.update).not.toHaveBeenCalled()
+    await klikKonfirmasi()
+    expect(riwayat.update).toHaveBeenCalledTimes(1)
+    const [nip, jenis, id, , values, berkas] = riwayat.update.mock.calls[0]!
+    expect([nip, jenis, id]).toEqual([NIP, 'karpeg', '2'])
+    expect(values).toEqual({ jenis_permohonan: 'Permohonan Pertama' })
+    expect(berkas).toEqual({})
+    expect(toastTeks().some((t) => t.startsWith('Pengajuan terkirim|'))).toBe(true)
+  })
+})
+
+describe('Usulan Karpeg/Karis — pola gulir page-fill (CR-235)', () => {
+  it('antrean (role 1/4/5): section page-fill → kartu kaca fill → kartu tabel fill → wadah table-fill', async () => {
+    await mountPage(Role.SUPER_ADMIN)
+    expect(q('[data-testid="usulan-karpeg-karis-section"]')?.classList.contains('page-fill')).toBe(true)
+    const gulir = q('[data-testid="usulan-gulir"]')!
+    expect(gulir.classList.contains('table-fill')).toBe(true)
+    expect(gulir.querySelector('[data-testid="usulan-table"]')).not.toBeNull()
+    // Rantai tinggi: setiap pembungkus antara page-fill dan table-fill adalah kolom flex yang boleh menyusut (min-h-0).
+    expect(q('[data-testid="usulan-karpeg"]')?.className).toContain('min-h-0')
+    expect(q('[data-testid="usulan-karpeg"]')?.parentElement?.className).toContain('min-h-0')
+  })
+
+  it('pengusul (role 2): daftar pendek tetap menggulir normal (tanpa page-fill/table-fill)', async () => {
+    await mountPage(Role.PEGAWAI)
+    expect(q('[data-testid="usulan-karpeg-karis-section"]')?.classList.contains('page-fill')).toBe(false)
+    expect(q('[data-testid="usulan-gulir"]')?.classList.contains('table-fill')).toBe(false)
   })
 })

@@ -87,3 +87,24 @@ describe('UiRadioGroup', () => {
     expect(w.get('[data-ui="radio-pill"]').classes()).toContain('border-danger')
   })
 })
+
+describe('UiRadioGroup — ARIA wajib & galat (CR-231)', () => {
+  it('fieldset role radiogroup; required → aria-required, galat → aria-invalid; tanpa atribut required asli', () => {
+    const w = mount(UiRadioGroup, { props: { modelValue: '', options: OPSI, label: 'Penghubung', required: true, state: 'error', helpText: 'Wajib dipilih.' } })
+    expect(w.attributes('role')).toBe('radiogroup')
+    expect(w.attributes('aria-required')).toBe('true')
+    expect(w.attributes('aria-invalid')).toBe('true')
+    expect(w.attributes('aria-describedby')).toBeTruthy()
+    const idLegend = w.attributes('aria-labelledby')
+    expect(idLegend).toBeTruthy()
+    expect(w.get('legend').attributes('id')).toBe(idLegend)
+    expect(w.get('legend').text()).toContain('Penghubung')
+    expect(w.findAll('input[required]')).toHaveLength(0)
+  })
+
+  it('bawaan: tanpa aria-required / aria-invalid', () => {
+    const w = mount(UiRadioGroup, { props: { modelValue: 'AND', options: OPSI, label: 'Penghubung' } })
+    expect(w.attributes('aria-required')).toBeUndefined()
+    expect(w.attributes('aria-invalid')).toBeUndefined()
+  })
+})
