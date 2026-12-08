@@ -348,12 +348,14 @@ final class StatistikService
      * Lingkup dari query: validasi bentuk (422), keberadaan unit/satker status 1 (404), hak akun (403). Tanpa `lingkup`
      * → kementerian (role 1/4/5/8) atau satker/unit akun (role 3).
      */
-    public function lingkup(AuthContext $auth, ListQuery $query): LingkupStatistik
+    public function lingkup(AuthContext $auth, ListQuery $query, bool $tanpaBatasAkun = false): LingkupStatistik
     {
         $tipe = $query->string('lingkup');
-        $akun = $auth->role() === Role::ADMIN_SATKER ? $this->lingkupAkun($auth) : null;
+        // CR-226 K-5 (Ulang Tahun ikut legacy): Admin Satker tidak dibatasi satker/unit akun → seperti role lintas satker.
+        $batasi = $auth->role() === Role::ADMIN_SATKER && ! $tanpaBatasAkun;
+        $akun   = $batasi ? $this->lingkupAkun($auth) : null;
 
-        if ($auth->role() === Role::ADMIN_SATKER && $akun === null) {
+        if ($batasi && $akun === null) {
             throw new ForbiddenException('Lingkup akun tidak valid.');
         }
 

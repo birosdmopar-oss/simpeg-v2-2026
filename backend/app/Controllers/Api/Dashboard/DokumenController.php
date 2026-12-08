@@ -11,7 +11,8 @@ use CodeIgniter\HTTP\ResponseInterface;
 
 /**
  * F-09 Generator Dokumen (MAKE-037) — padanan legacy `hr/document/*` (`DocumentController` di spek): DUK, Nominatif,
- * Proyeksi Pensiun, Baperjakat. Kontrak endpoint: README modul ini. Role 1, 3, 4, 5, 8 lewat filter route; lingkup,
+ * Proyeksi Pensiun, Baperjakat; CR-226: KP, KGB, Tanda Jasa, Alamat Struktural, Ulang Tahun (XLSX saja). Kontrak
+ * endpoint: README modul ini. Role 1, 3, 4, 5, 8 lewat filter route; lingkup,
  * throttle, dan audit di service.
  */
 final class DokumenController extends ApiController

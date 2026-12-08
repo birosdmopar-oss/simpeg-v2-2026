@@ -26,6 +26,7 @@ $routes->group('api/v1', ['namespace' => 'App\Controllers\Api\Dashboard', 'filte
     $routes->get('statistik/(:segment)', 'StatistikController::statistik/$1', $laporan);
 
     // F-09 generator dokumen (MAKE-037): duk|nominatif|pensiun|baperjakat; Baperjakat unduh lewat POST (daftar NIP).
+    // CR-226: kp|kgb|tanda-jasa|alamat-struktural|ulang-tahun (XLSX saja); hak per jenis di DokumenService.
     $routes->post('dokumen/baperjakat/pdf', 'DokumenController::baperjakatPdf', $laporan);
     $routes->post('dokumen/baperjakat/xlsx', 'DokumenController::baperjakatXlsx', $laporan);
     $routes->get('dokumen/(:segment)/pdf', 'DokumenController::pdf/$1', $laporan);

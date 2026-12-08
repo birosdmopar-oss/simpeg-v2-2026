@@ -130,7 +130,8 @@ final class DokumenEndpointTest extends DatabaseTestCase
         $satkerA2 = $this->dataDokumen($this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/nominatif', ['lingkup' => 'satker', 'id' => (string) $this->satker['A2']]));
         $this->assertSame(['Fajar'], $this->namaItems($satkerA2));
 
-        $this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/kp')->assertStatus(404);
+        // Jenis tak dikenal → 404 (`kp` kini jenis sah CR-226; slug legacy `alamat_st` tidak dipakai v2).
+        $this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/alamat_st')->assertStatus(404);
         $this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/duk', ['lingkup' => 'unit', 'id' => '999999'])->assertStatus(404);
         $this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/duk', ['lingkup' => 'provinsi'])->assertStatus(422);
         $this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/duk', ['page' => '0'])->assertStatus(422);
