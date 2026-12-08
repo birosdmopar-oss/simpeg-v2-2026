@@ -28,8 +28,30 @@ final class StatistikController extends ApiController
 
     public function xlsx(string $jenis): ResponseInterface
     {
-        $berkas = $this->service()->xlsx(service('authContext'), $jenis, $this->query());
+        return $this->unduh($this->service()->xlsx(service('authContext'), $jenis, $this->query()));
+    }
 
+    /**
+     * PDF satu statistik (CR-224): hanya 8 jenis legacy ber-PDF; lainnya 404.
+     */
+    public function pdf(string $jenis): ResponseInterface
+    {
+        return $this->unduh($this->service()->pdf(service('authContext'), $jenis, $this->query()));
+    }
+
+    /**
+     * Unduh semua statistik dalam satu XLSX 11 sheet (CR-224).
+     */
+    public function semua(): ResponseInterface
+    {
+        return $this->unduh($this->service()->semua(service('authContext'), $this->query()));
+    }
+
+    /**
+     * @param array{isi: string, nama: string, mime: string} $berkas
+     */
+    private function unduh(array $berkas): ResponseInterface
+    {
         return $this->response
             ->setStatusCode(200)
             ->setHeader('Content-Type', $berkas['mime'])

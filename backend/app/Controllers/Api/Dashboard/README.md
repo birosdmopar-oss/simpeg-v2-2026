@@ -11,8 +11,10 @@ Padanan legacy `hr/chart/*` (`ChartController` di spek). Role **1, 3, 4, 5, 8** 
 | Method | Path | Keterangan |
 |---|---|---|
 | GET | `api/v1/statistik/lingkup` | Lingkup yang boleh dipilih akun: `{ kementerian: { nama } \| null, unit: [{ id, nama, satker: [{ id, nama }] }] }` (unit/satker status 1 urut `order`, lalu id) |
-| GET | `api/v1/statistik/{jenis}` | Statistik; `jenis` ∈ `unit-kerja`, `jenis-kelamin`, `jabatan`, `eselon`, `pendidikan`, `usia`, `golongan` |
+| GET | `api/v1/statistik/{jenis}` | Statistik; `jenis` ∈ `unit-kerja`, `jenis-kelamin`, `jabatan`, `eselon`, `pendidikan`, `usia`, `golongan`, `fungsional`, `agama`, `kinerja`, `detail-jf` (CR-224) |
 | GET | `api/v1/statistik/{jenis}/xlsx` | Unduh XLSX statistik yang sama; dicatat di `audit_logs` (`entity` `dokumen_unduhan`, `entity_id` `statistik_{jenis}`, `event` `create`) |
+| GET | `api/v1/statistik/{jenis}/pdf` | CR-224: PDF satu statistik (A4 potret, kop `KopDokumen`, tanpa grafik), **hanya** `unit-kerja`, `jenis-kelamin`, `eselon`, `pendidikan`, `jabatan`, `detail-jf`, `agama`, `kinerja` (8 laporan ber-PDF di legacy); jenis lain → 404. Audit `format` `pdf` |
+| GET | `api/v1/statistik/semua/xlsx` | CR-224: unduh semua — satu XLSX 11 sheet urutan legacy (`Unit Kerja`, `Jabatan`, `Struktural`, `JF`, `Gol`, `Strata`, `Agama`, `Gender`, `Usia`, `Detail JF`, `Kinerja`) untuk lingkup yang sama; berkas `statistik_semua_{lingkup}{id}_{YmdHis}.xlsx`; audit `entity_id` `statistik_semua` |
 
 Query `statistik/{jenis}` dan `/xlsx`:
 
@@ -43,6 +45,12 @@ Populasi: `pegawai.status = 1` AND `id_jenis_pegawai IN (1 PNS, 6 PPPK)`; sumber
 Cache (F0-14): key `dashboard_stat_{jenis}_{lingkup}_{id}_{scope}` (scope `all` / `s<id_satker>` / `u<id_unit>` akun role 3), TTL 900 detik; dihapus oleh listener event riwayat (`Config\Events`) dan hook `PegawaiModel`; jalur tulis lain basi paling lama TTL (lihat `Libraries/Dashboard/Statistik/StatistikCache.php`). `cache.hit` di respons untuk QA.
 
 XLSX: satu sheet — baris 1 judul (tebal), nama lingkup, `Periode: <d M Y>`, header kolom, data, baris `SUBTOTAL`; nama berkas `statistik_{jenis}_{lingkup}{id}_{YmdHis}.xlsx`, `Content-Disposition: attachment`, `Cache-Control: private, no-store` (persis, CR-151).
+
+CR-224 (spesifikasi `0712_cr224_spesifikasi_laporan.md`, putusan Horii 08-12, mengikuti legacy `L_chart.php`):
+- `fungsional`: seri = sub golongan JF (group 2) status 1 urut **nama**; `agama`: seri = master agama status 1 urut `order` (tanpa agama tidak dihitung).
+- `kinerja`: selalu **bulan berjalan** (tanpa param); periode BKN `tahun`/`bulan` `jenis_periode` NULL status 1 tanpa id `SKPManual*`, urut id; `hasil_akhir` dinormalisasi `UPPER(TRIM())` ke 5 predikat (`sangat-baik`, `baik`, `butuh-perbaikan`, `kurang`, `sangat-kurang`); nilai lain ikut **total baris** tetapi tanpa kolom (legacy). Tambahan respons: `persentase` (per predikat + total, 2 desimal; 0 bila total 0) dan `periode_bkn` (`{id, nama}` atau `null`). XLSX/PDF menambah baris `PERSENTASE`.
+- `detail-jf` (bentuk **pohon**): `{jenis, judul, lingkup, kolom: ["PNS","PPPK","TOTAL"], kelompok: [{label, pns, pppk, total, jabatan: [{label, pns, pppk, total}]}], grand_total: {pns, pppk, total}, periode, cache}`; kelompok per NAMA sub golongan → NAMA jabatan; PNS/PPPK dari teks `pegawai.jenis_pegawai` (legacy); satker status 1 di semua lingkup. XLSX/PDF: `NO | JABATAN FUNGSIONAL | PNS | PPPK | TOTAL`, penutup `GRAND TOTAL`.
+- PRD Fase 7 F7-11 ("tanpa PDF/print server, tanpa unduh semua") dibalik putusan Horii 03-12.
 
 ## F-09 Generator Dokumen (MAKE-037) — `DokumenController`
 

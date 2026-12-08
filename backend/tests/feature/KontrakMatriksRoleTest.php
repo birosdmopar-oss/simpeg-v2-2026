@@ -101,7 +101,9 @@ final class KontrakMatriksRoleTest extends CIUnitTestCase
             'GET api/v1/survei-layanan/saya'      => [2, 6],
             'POST api/v1/survei-layanan'          => [2, 6],
             'GET api/v1/statistik/lingkup'        => [1, 3, 4, 5, 8],
+            'GET api/v1/statistik/semua/xlsx'     => [1, 3, 4, 5, 8],
             'GET api/v1/statistik/([^/]+)/xlsx'   => [1, 3, 4, 5, 8],
+            'GET api/v1/statistik/([^/]+)/pdf'    => [1, 3, 4, 5, 8],
             'GET api/v1/statistik/([^/]+)'        => [1, 3, 4, 5, 8],
             // F-09 generator dokumen (MAKE-037): Matriks Bagian 2 `hr/document/duk|nominatif|pensiun|baperjakat` = 1, 3, 4, 5, 8.
             'POST api/v1/dokumen/baperjakat/pdf'  => [1, 3, 4, 5, 8],

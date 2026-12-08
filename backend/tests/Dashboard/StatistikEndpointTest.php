@@ -156,6 +156,14 @@ final class StatistikEndpointTest extends DatabaseTestCase
             foreach ([[], ['lingkup' => 'unit', 'id' => (string) $this->unit['B']], ['lingkup' => 'satker', 'id' => (string) $this->satker['B1']]] as $q) {
                 $data = $this->dataStatistik($this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/' . $jenis, $q));
                 $this->assertSame($jenis, $data['jenis']);
+
+                if (isset($data['kelompok'])) {
+                    // CR-224 Detil JF: bentuk pohon.
+                    $this->assertSame(array_sum(array_column($data['kelompok'], 'total')), $data['grand_total']['total'], $jenis);
+
+                    continue;
+                }
+
                 $this->assertSame(count($data['seri']), count($data['subtotal']), $jenis);
                 $this->assertSame(array_sum($data['subtotal']), $data['total'], $jenis);
             }
@@ -180,7 +188,8 @@ final class StatistikEndpointTest extends DatabaseTestCase
 
     public function testJenisAtauUnitTidakDikenal404(): void
     {
-        $this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/agama')->assertStatus(404);
+        // CR-224: `agama` kini jenis sah; contoh jenis tak dikenal diganti.
+        $this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/tidak-ada')->assertStatus(404);
         $this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/unit-kerja', ['lingkup' => 'unit', 'id' => '999999'])->assertStatus(404);
         $this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/unit-kerja', ['lingkup' => 'satker', 'id' => '999999'])->assertStatus(404);
         // Unit nonaktif = tidak ada.
