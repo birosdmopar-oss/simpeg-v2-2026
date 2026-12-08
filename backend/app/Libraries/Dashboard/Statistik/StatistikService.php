@@ -296,7 +296,8 @@ final class StatistikService
      */
     public static function lembar(array $laporan): array
     {
-        $periode = date('d M Y', strtotime((string) $laporan['periode']) ?: time());
+        // CR-237: "Periode: 8 Desember 2026" seperti legacy (`dateToUserFull_local`, `L_chart.php` judul Excel).
+        $periode = TanggalBisnis::valid((string) $laporan['periode']) ? TanggalBisnis::formatIndonesia((string) $laporan['periode']) : TanggalBisnis::formatIndonesia(TanggalBisnis::hariIni());
         $header  = [(string) $laporan['judul']];
         $baris   = [
             [(string) $laporan['lingkup']['nama']],

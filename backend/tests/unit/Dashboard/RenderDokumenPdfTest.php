@@ -7,6 +7,9 @@ namespace Tests\Unit\Dashboard;
 use App\Libraries\Dashboard\Dokumen\KolomDokumen;
 use App\Libraries\Dashboard\Dokumen\RenderDokumenPdf;
 use App\Libraries\Dashboard\Statistik\LingkupStatistik;
+use App\Libraries\Dashboard\Statistik\RenderStatistikPdf;
+use App\Libraries\Dashboard\Statistik\StatistikService;
+use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use App\Libraries\Kepegawaian\Pegawai\EksporTabel;
 use App\Libraries\Pdf\DokumenPdf;
 use App\Libraries\Pdf\KopDokumen;
@@ -151,6 +154,33 @@ final class RenderDokumenPdfTest extends CIUnitTestCase
         $this->assertSame('{total}', DokumenPdf::TOKEN_TOTAL);
         // Pencetak di-escape (tanpa injeksi HTML).
         $this->assertStringNotContainsString('<script>', RenderDokumenPdf::kaki('<script>x</script>'));
+    }
+
+    public function testKakiMemakaiWaktuBulanIndonesia(): void
+    {
+        // CR-237: "Dicetak 8 Desember 2026, 10:15 oleh …" (legacy `dateTimeToUserFull_local`), bukan "08 Dec 2026 10:15".
+        $kaki = RenderDokumenPdf::kaki('budi.admin');
+
+        $this->assertStringContainsString('Dicetak ' . TanggalBisnis::formatIndonesiaJam(new \DateTimeImmutable()), $kaki);
+        $this->assertDoesNotMatchRegularExpression('/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/', $kaki);
+    }
+
+    public function testHtmlStatistikPeriodeBulanIndonesia(): void
+    {
+        // CR-237: PDF statistik dan lembar XLSX statistik — "Periode: 17 Agustus 2026", tanpa "Aug".
+        $laporan = [
+            'jenis'          => 'agama', 'judul' => 'Formasi Agama', 'periode' => '2026-08-17',
+            'lingkup'        => ['tipe' => 'kementerian', 'id' => null, 'nama' => 'Kementerian Contoh'],
+            'label_kategori' => 'Unit Kerja Eselon I', 'seri' => [['key' => 'a1', 'label' => 'Agama Contoh']],
+            'baris'          => [['kategori_id' => '1', 'label' => 'Unit Contoh', 'nilai' => [1], 'total' => 1]], 'subtotal' => [1], 'total' => 1,
+        ];
+
+        $html = RenderStatistikPdf::html($laporan);
+        $this->assertStringContainsString('Periode: 17 Agustus 2026', $html);
+        $this->assertStringNotContainsString('Aug', $html);
+
+        $lembar = StatistikService::lembar(['periode' => '2026-12-08'] + $laporan);
+        $this->assertSame(['Periode: 8 Desember 2026'], $lembar['baris'][1]);
     }
 
     public function testSubjudulPensiunMenyebutPeriodeProyeksi(): void

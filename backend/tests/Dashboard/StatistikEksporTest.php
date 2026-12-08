@@ -68,7 +68,8 @@ final class StatistikEksporTest extends DatabaseTestCase
 
         $sheet = $this->sheet($isi);
         $this->assertStringContainsString('Formasi Unit Kerja', $sheet);
-        $this->assertStringContainsString('Periode: ' . date('d M Y', strtotime(TanggalBisnis::hariIni())), $sheet);
+        // CR-237: periode berbulan Indonesia (dulu `d M Y` Inggris).
+        $this->assertStringContainsString('Periode: ' . TanggalBisnis::formatIndonesia(TanggalBisnis::hariIni()), $sheet);
         $this->assertStringContainsString('UNIT KERJA ESELON I', $sheet);
         $this->assertStringContainsString('PNS', $sheet);
         $this->assertStringContainsString('PPPK', $sheet);

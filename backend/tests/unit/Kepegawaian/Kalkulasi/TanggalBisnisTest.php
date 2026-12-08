@@ -170,6 +170,40 @@ final class TanggalBisnisTest extends CIUnitTestCase
         TanggalBisnis::selisihBulanPenuh('2026-04-02', '2026-04-01');
     }
 
+    /**
+     * CR-237: 12 bulan Indonesia, hari 1 tanpa nol depan dan hari terakhir bulan (legacy `dateToUserFull_local` `j F Y`).
+     *
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function bulanIndonesia(): iterable
+    {
+        $nama  = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+        $akhir = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+        foreach ($nama as $i => $n) {
+            $bulan = sprintf('%02d', $i + 1);
+
+            yield $n => ["2026-{$bulan}-01", "2026-{$bulan}-" . $akhir[$i], $n];
+        }
+    }
+
+    #[DataProvider('bulanIndonesia')]
+    public function testFormatIndonesiaSemuaBulanHariPertamaDanTerakhir(string $awal, string $akhir, string $bulan): void
+    {
+        $this->assertSame("1 {$bulan} 2026", TanggalBisnis::formatIndonesia($awal));
+        $this->assertSame((int) substr($akhir, 8) . " {$bulan} 2026", TanggalBisnis::formatIndonesia($akhir));
+    }
+
+    public function testFormatIndonesiaJamZonaWibDanTanpaNolDepanHari(): void
+    {
+        // UTC 03:15 = WIB 10:15 (legacy `dateTimeToUserFull_local` "j F Y, H:i").
+        $this->assertSame('8 Desember 2026, 10:15', TanggalBisnis::formatIndonesiaJam(new DateTimeImmutable('2026-12-08 03:15:00', new DateTimeZone('UTC'))));
+        $this->assertSame('31 Agustus 2026, 23:59', TanggalBisnis::formatIndonesiaJam(new DateTimeImmutable('2026-08-31 23:59:00', new DateTimeZone('Asia/Jakarta'))));
+        // Lewat tengah malam UTC → hari berikutnya di WIB.
+        $this->assertSame('1 Januari 2027, 06:30', TanggalBisnis::formatIndonesiaJam(new DateTimeImmutable('2026-12-31 23:30:00', new DateTimeZone('UTC'))));
+        $this->assertMatchesRegularExpression('/^\d{1,2} [A-Z][a-z]+ \d{4}, \d{2}:\d{2}$/', TanggalBisnis::formatIndonesiaJam(new DateTimeImmutable()));
+    }
+
     public function testAwalBulanDanFormatIndonesia(): void
     {
         $this->assertSame('2026-04-01', TanggalBisnis::awalBulan('2026-04-15'));
