@@ -174,10 +174,11 @@ export class KontrakHaloError extends Error {
 export const panjang = (s: string): number => [...s.trim()].length
 
 /**
- * Panjang isi pesan (`msg`) seperti yang diterima BE: multipart mengirim baris baru sebagai CRLF, dan `mb_strlen` menghitungnya
- * 2 code point (review B2 P5 (a)). Dipakai validasi klien pesan tiket/balasan (dan penghitung karakter bila ada).
+ * Panjang isi pesan (`msg`) per code point dengan Enter = 1 (CR-221, putusan Horii 03-12-2026 opsi 1): sama dengan BE, yang
+ * menormalkan CRLF/CR → LF sebelum `mb_strlen`, dan sama dengan penghitung `UiTextarea` (`maxChars`). Dipakai validasi klien
+ * pesan tiket/balasan.
  */
-export const panjangPesan = (s: string): number => [...s.trim().replace(/\r?\n/g, '\r\n')].length
+export const panjangPesan = (s: string): number => panjang(s.replace(/\r\n?/g, '\n'))
 
 const pesanWajib = z
   .string()
