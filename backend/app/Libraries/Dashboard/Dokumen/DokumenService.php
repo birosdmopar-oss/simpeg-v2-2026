@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Libraries\Dashboard\Dokumen;
 
+use App\Constants\Role;
 use App\Exceptions\ForbiddenException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\TooManyRequestsException;
@@ -27,6 +28,20 @@ use Config\Services;
  * Padanan legacy `controllers/hr/Document.php` + `libraries/hr/L_document.php` (di legacy bukan PDF; F7-15 [V2]).
  *
  * Hak: role 1, 3, 4, 5, 8 (Matriks v2 `hr/document/*`); role 3 terbatas satker/unit akun (`PegawaiScope`, F7-22).
+ * CR-223 (putusan Horii 03-12 + 08-12 opsi (a)): hak per JENIS ikut legacy `controllers/hr/Document.php` `userAuth`:
+ *
+ * | Jenis      | Legacy (path:baris)                            | v2                                       |
+ * |------------|------------------------------------------------|------------------------------------------|
+ * | duk        | Document.php:12 ['1','4','5','8']              | 1, 4, 5, 8                               |
+ * | nominatif  | Document.php:36 ['1','4','5','8']              | 1, 4, 5, 8                               |
+ * | baperjakat | Document.php:237 ['1','4','5','8']             | 1, 4, 5, 8                               |
+ * | pensiun    | Document.php:84 ['1','3','4','5','7','8']      | 1, 3, 4, 5, 8 (opsi (a): tanpa role 7)   |
+ * | alamat_st  | Document.php:180 ['1','4','5','8']             | belum ada (CR-226)                       |
+ * | kp, tj, bday | :60, :132, :204 ['1','3','4','5','8']        | belum ada (CR-226)                       |
+ * | kgb        | Document.php:108 ['1','3','4','5','7','8']     | belum ada (CR-226; opsi (a) tanpa 7)     |
+ *
+ * Menu Admin Satker legacy (`views/template/sidebar_menu/pegawai_admin.php:30-42`) hanya KP, Pensiun, KGB, Tanda Jasa,
+ * Ulang Tahun; menu PPPK (`pppk.php`) tanpa Dokumen. Role 7 tidak dibuka (legacy `get_all_pensiun` tanpa lingkup).
  * Lingkup `lingkup`/`id` memakai aturan yang sama dengan statistik (`StatistikService::lingkup`). Pabrik statis
  * (tidak ada entri `Config\Services`).
  */
@@ -36,6 +51,18 @@ final class DokumenService
      * @var list<string>
      */
     public const JENIS = [KolomDokumen::DUK, KolomDokumen::NOMINATIF, KolomDokumen::PENSIUN, KolomDokumen::BAPERJAKAT];
+
+    /**
+     * CR-223: role per jenis (tabel legacy di docblock kelas). Diperiksa SESUDAH role umum (403) dan jenis (404).
+     *
+     * @var array<string, list<int>>
+     */
+    public const ROLE_PER_JENIS = [
+        KolomDokumen::DUK        => [Role::SUPER_ADMIN, Role::ADMIN_VIEW_ESELON1, Role::MENTERI, Role::PIMPINAN],
+        KolomDokumen::NOMINATIF  => [Role::SUPER_ADMIN, Role::ADMIN_VIEW_ESELON1, Role::MENTERI, Role::PIMPINAN],
+        KolomDokumen::BAPERJAKAT => [Role::SUPER_ADMIN, Role::ADMIN_VIEW_ESELON1, Role::MENTERI, Role::PIMPINAN],
+        KolomDokumen::PENSIUN    => [Role::SUPER_ADMIN, Role::ADMIN_SATKER, Role::ADMIN_VIEW_ESELON1, Role::MENTERI, Role::PIMPINAN],
+    ];
 
     public const PER_PAGE_DEFAULT = 20;
 
@@ -85,6 +112,7 @@ final class DokumenService
     {
         $this->wajibRole($auth);
         $this->wajibJenis($jenis);
+        $this->wajibRoleJenis($auth, $jenis);
 
         $q       = ListQuery::from($query, ['lingkup', 'id', 'search', 'page', 'per_page', 'tahun', 'sampai']);
         $lingkup = $this->statistik()->lingkup($auth, $q);
@@ -139,6 +167,7 @@ final class DokumenService
     {
         $this->wajibRole($auth);
         $this->wajibJenis($jenis);
+        $this->wajibRoleJenis($auth, $jenis);
 
         if ($jenis === KolomDokumen::BAPERJAKAT) {
             throw new NotFoundException('Baperjakat diunduh lewat POST dengan daftar NIP.');
@@ -190,6 +219,7 @@ final class DokumenService
     public function baperjakat(AuthContext $auth, string $format, array $body): array
     {
         $this->wajibRole($auth);
+        $this->wajibRoleJenis($auth, KolomDokumen::BAPERJAKAT);
 
         $input = BaperjakatInput::dari($body);
 
@@ -363,6 +393,16 @@ final class DokumenService
     {
         if (! $auth->isAuthenticated() || ! in_array($auth->role(), StatistikService::ROLE_LIHAT, true)) {
             throw new ForbiddenException('Anda tidak berhak mengakses dokumen kepegawaian.');
+        }
+    }
+
+    /**
+     * CR-223: role tanpa hak atas jenis ini (mis. Admin Satker untuk DUK/Nominatif/Baperjakat) → 403.
+     */
+    private function wajibRoleJenis(AuthContext $auth, string $jenis): void
+    {
+        if (! in_array($auth->role(), self::ROLE_PER_JENIS[$jenis] ?? [], true)) {
+            throw new ForbiddenException('Anda tidak berhak mengakses dokumen ini.');
         }
     }
 

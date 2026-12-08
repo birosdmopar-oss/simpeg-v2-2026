@@ -220,6 +220,18 @@ describe('buildNav — fase berikutnya', () => {
     expect(dokumen?.children?.map((c) => c.to)).toEqual(['/dokumen/duk', '/dokumen/nominatif', '/dokumen/pensiun', '/dokumen/baperjakat'])
     expect(Object.values(Role).flatMap((r) => labels(r, 6))).not.toContain('Dokumen')
   })
+
+  it('CR-223: anak Dokumen per role ikut legacy — Admin Satker hanya Proyeksi Pensiun; role 1/4/5/8 keempatnya', () => {
+    const anak = (role: (typeof Role)[keyof typeof Role]) =>
+      buildNav(role, 7)
+        .flatMap((g) => g.items)
+        .find((i) => i.key === 'dokumen')
+        ?.children?.map((c) => c.label)
+    for (const role of [Role.SUPER_ADMIN, Role.ADMIN_VIEW_ESELON1, Role.MENTERI, Role.PIMPINAN]) {
+      expect(anak(role), `role ${role}`).toEqual(['DUK', 'Nominatif', 'Proyeksi Pensiun', 'Baperjakat'])
+    }
+    expect(anak(Role.ADMIN_SATKER)).toEqual(['Proyeksi Pensiun'])
+  })
 })
 
 describe('buildNav — Arsip (F-10, MAKE-091)', () => {

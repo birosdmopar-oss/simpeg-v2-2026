@@ -33,6 +33,11 @@ declare module 'vue-router' {
     requiresAuth?: boolean
     /** Kode role (App\Constants\Role backend) yang boleh mengakses; kosong = semua role login. */
     roles?: readonly number[]
+    /**
+     * CR-223: role per nilai satu parameter rute (mis. `/dokumen/:jenis`), diperiksa sesudah `roles`; nilai yang tidak
+     * terdaftar atau role di luar daftarnya → /403. Guard global, jadi berlaku juga saat hanya parameter yang berganti.
+     */
+    rolesParam?: { param: string; roles: Readonly<Record<string, readonly number[]>> }
     /** Halaman khusus tamu: kalau sudah login diarahkan ke beranda. */
     guestOnly?: boolean
     title?: string
@@ -187,6 +192,14 @@ router.beforeEach(async (to) => {
 
   if (to.meta.roles && to.meta.roles.length > 0 && (auth.role === null || !to.meta.roles.includes(auth.role))) {
     return { name: 'forbidden' }
+  }
+
+  if (to.meta.rolesParam) {
+    const nilai = to.params[to.meta.rolesParam.param]
+    const izin = typeof nilai === 'string' ? to.meta.rolesParam.roles[nilai] : undefined
+    if (izin === undefined || auth.role === null || !izin.includes(auth.role)) {
+      return { name: 'forbidden' }
+    }
   }
 
   return true
