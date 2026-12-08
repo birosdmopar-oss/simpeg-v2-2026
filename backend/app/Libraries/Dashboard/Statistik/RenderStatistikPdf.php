@@ -36,14 +36,10 @@ final class RenderStatistikPdf
         $idUnit   = $lingkup['tipe'] === LingkupStatistik::UNIT ? (int) $lingkup['id'] : null;
         $idSatker = $lingkup['tipe'] === LingkupStatistik::SATKER ? (int) $lingkup['id'] : null;
         $judul    = (string) $laporan['judul'];
-        $html     = '<h3 style="text-align:center;">' . esc(mb_strtoupper($judul)) . '</h3>'
-            . '<div style="text-align:center;font-size:9pt;">' . esc(mb_strtoupper((string) $lingkup['nama'])) . '<br>Periode: '
-            . esc(self::tanggal((string) $laporan['periode'])) . '</div><br>'
-            . (isset($laporan['kelompok']) ? self::tabelPohon($laporan) : self::tabelMatriks($laporan));
 
         return Pdf::renderer()->render(new DokumenPdf(
             $judul,
-            $html,
+            self::html($laporan),
             KopDokumen::html($idUnit, $idSatker, $this->db, true),
             RenderDokumenPdf::kaki($pencetak),
             self::ORIENTASI,
@@ -51,6 +47,19 @@ final class RenderStatistikPdf
             RenderDokumenPdf::MARGIN_ATAS_KOP,
             10.0,
         ));
+    }
+
+    /**
+     * Badan HTML PDF (judul, lingkup, periode, tabel) — dipisah agar isinya bisa diuji tanpa membuka PDF terkompresi.
+     *
+     * @param array<string, mixed> $laporan
+     */
+    public static function html(array $laporan): string
+    {
+        return '<h3 style="text-align:center;">' . esc(mb_strtoupper((string) $laporan['judul'])) . '</h3>'
+            . '<div style="text-align:center;font-size:9pt;">' . esc(mb_strtoupper((string) $laporan['lingkup']['nama'])) . '<br>Periode: '
+            . esc(self::tanggal((string) $laporan['periode'])) . '</div><br>'
+            . (isset($laporan['kelompok']) ? self::tabelPohon($laporan) : self::tabelMatriks($laporan));
     }
 
     /**
@@ -151,9 +160,13 @@ final class RenderStatistikPdf
         return number_format($n, 0, ',', '.');
     }
 
+    /**
+     * Format PDF legacy (`print/kinerja_pdf.php`:105-106, `decimalToUser(number_format(x, 2))`): 2 desimal, nol di belakang
+     * dibuang (`+ 0`), koma desimal — "25%", "24,69%", "7,4%", "100%".
+     */
     public static function persen(float $p): string
     {
-        return number_format($p, 2, ',', '.') . '%';
+        return str_replace('.', ',', (string) (round($p, 2) + 0)) . '%';
     }
 
     private static function tanggal(string $ymd): string

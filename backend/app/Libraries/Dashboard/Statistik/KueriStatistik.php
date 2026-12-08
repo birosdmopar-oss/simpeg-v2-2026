@@ -377,8 +377,14 @@ final class KueriStatistik
 
         $this->scope->terapkanKeQuery($b, $auth, 'peg.nip');
 
-        $rows = $b->select('sgj.sub_group_jabatan AS sgj, jab.jabatan AS jab, peg.jenis_pegawai AS jp, COUNT(DISTINCT peg.nip) AS total', false)
-            ->groupBy(['sgj', 'jab', 'jp'])
+        // PNS/PPPK dihitung di SQL (ikut collation, R1 review): teks lain (mis. CPNS) tidak masuk kolom mana pun (K-6).
+        $rows = $b->select(
+            'sgj.sub_group_jabatan AS sgj, jab.jabatan AS jab, '
+            . "COUNT(DISTINCT CASE WHEN peg.jenis_pegawai = 'PNS' THEN peg.nip END) AS pns, "
+            . "COUNT(DISTINCT CASE WHEN peg.jenis_pegawai = 'PPPK' THEN peg.nip END) AS pppk",
+            false,
+        )
+            ->groupBy(['sgj', 'jab'])
             ->orderBy('sgj', 'ASC')
             ->orderBy('jab', 'ASC')
             ->get()
@@ -389,9 +395,8 @@ final class KueriStatistik
         foreach ($rows as $r) {
             $g    = (string) ($r['sgj'] ?? '');
             $j    = (string) ($r['jab'] ?? '');
-            $n    = (int) $r['total'];
-            $pns  = $r['jp'] === 'PNS' ? $n : 0;
-            $pppk = $r['jp'] === 'PPPK' ? $n : 0;
+            $pns  = (int) $r['pns'];
+            $pppk = (int) $r['pppk'];
 
             $kelompok[$g] ??= ['label' => $g, 'pns' => 0, 'pppk' => 0, 'total' => 0, 'jabatan' => []];
             $kelompok[$g]['pns'] += $pns;
@@ -434,7 +439,6 @@ final class KueriStatistik
 
     // ------------------------------------------------------------------
     // Builder dasar & agregasi
-
     // ------------------------------------------------------------------
 
     /**

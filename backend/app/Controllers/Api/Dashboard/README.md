@@ -50,6 +50,8 @@ CR-224 (spesifikasi `0712_cr224_spesifikasi_laporan.md`, putusan Horii 08-12, me
 - `fungsional`: seri = sub golongan JF (group 2) status 1 urut **nama**; `agama`: seri = master agama status 1 urut `order` (tanpa agama tidak dihitung).
 - `kinerja`: selalu **bulan berjalan** (tanpa param); periode BKN `tahun`/`bulan` `jenis_periode` NULL status 1 tanpa id `SKPManual*`, urut id; `hasil_akhir` dinormalisasi `UPPER(TRIM())` ke 5 predikat (`sangat-baik`, `baik`, `butuh-perbaikan`, `kurang`, `sangat-kurang`); nilai lain ikut **total baris** tetapi tanpa kolom (legacy). Tambahan respons: `persentase` (per predikat + total, 2 desimal; 0 bila total 0) dan `periode_bkn` (`{id, nama}` atau `null`). XLSX/PDF menambah baris `PERSENTASE`.
 - `detail-jf` (bentuk **pohon**): `{jenis, judul, lingkup, kolom: ["PNS","PPPK","TOTAL"], kelompok: [{label, pns, pppk, total, jabatan: [{label, pns, pppk, total}]}], grand_total: {pns, pppk, total}, periode, cache}`; kelompok per NAMA sub golongan → NAMA jabatan; PNS/PPPK dari teks `pegawai.jenis_pegawai` (legacy); satker status 1 di semua lingkup. XLSX/PDF: `NO | JABATAN FUNGSIONAL | PNS | PPPK | TOTAL`, penutup `GRAND TOTAL`.
+- Cache: kunci Kinerja menyertakan bulan berjalan `YYYYMM` (`kinerja202612`), sehingga pergantian bulan tidak menyajikan periode lama; TTL tetap 900 s.
+- Format PERSENTASE ikut legacy per keluaran: XLSX `25.00%` (titik, 2 desimal), PDF `25%`/`24,69%` (koma, nol di belakang dibuang); kolom total `100%`.
 - PRD Fase 7 F7-11 ("tanpa PDF/print server, tanpa unduh semua") dibalik putusan Horii 03-12.
 
 ## F-09 Generator Dokumen (MAKE-037) — `DokumenController`

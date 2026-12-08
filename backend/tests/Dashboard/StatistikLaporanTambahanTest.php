@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Dashboard;
 
 use App\Constants\Role;
+use App\Libraries\Dashboard\Statistik\RenderStatistikPdf;
+use App\Libraries\Dashboard\Statistik\StatistikService;
 use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use CodeIgniter\Test\FeatureTestTrait;
 use Config\Services;
@@ -42,6 +44,11 @@ final class StatistikLaporanTambahanTest extends DatabaseTestCase
     /** @var array<string, string> */
     private array $nip = [];
 
+    /** @var array<string, int> */
+    private array $jab = [];
+
+    private string $lahir = '';
+
     private string $periodeId = 'PERIODE-UJI-CR224';
 
     protected function setUp(): void
@@ -74,7 +81,9 @@ final class StatistikLaporanTambahanTest extends DatabaseTestCase
             $jab["{$sat}|{$nama}"] = (int) $this->db->insertID();
         }
 
-        $lahir = date('Y-m-d', strtotime(TanggalBisnis::hariIni() . ' -40 years -100 days'));
+        $this->jab   = $jab;
+        $lahir       = date('Y-m-d', strtotime(TanggalBisnis::hariIni() . ' -40 years -100 days'));
+        $this->lahir = $lahir;
         // A1: PNS Pranata, PPPK Pranata, PNS teks "CPNS" Analis, PNS Pranata subgol nonaktif; A2: PNS tanpa agama; B1: PNS Pranata.
         $this->nip['a'] = $this->jf('A1', 1, 'PNS', 'Pranata Uji', $jab['A1|Pranata Komputer Ahli'], 'Agama Uji Satu', $lahir);
         $this->nip['b'] = $this->jf('A1', 6, 'PPPK', 'Pranata Uji', $jab['A1|Pranata Komputer Ahli'], 'Agama Uji Dua', $lahir);
@@ -126,11 +135,11 @@ final class StatistikLaporanTambahanTest extends DatabaseTestCase
         return $nip;
     }
 
-    private function skp(string $nip, string $hasil, ?string $periode = null): void
+    private function skp(string $nip, string $hasil, ?string $periode = null, string $skp = 'x', int $status = 1): void
     {
         $this->db->table('riwayat_skp_periodik')->insert([
-            'id_pns' => 'pns-' . $nip, 'periode_id' => $periode ?? $this->periodeId, 'skp_id' => 'skp-' . $nip . '-' . ($periode ?? 'x'),
-            'nip'    => $nip, 'nama' => 'Pegawai Uji', 'hasil_akhir' => $hasil,
+            'id_pns' => 'pns-' . $nip, 'periode_id' => $periode ?? $this->periodeId, 'skp_id' => 'skp-' . $nip . '-' . ($periode ?? $skp),
+            'nip'    => $nip, 'nama' => 'Pegawai Uji', 'hasil_akhir' => $hasil, 'status' => $status,
         ]);
     }
 
@@ -204,13 +213,64 @@ final class StatistikLaporanTambahanTest extends DatabaseTestCase
         $this->assertSame(['pns' => 1, 'pppk' => 0, 'total' => 1], $satker['grand_total']);
     }
 
+    public function testKinerjaSkpStatus10DanNipDuaSkpTetapDihitung(): void
+    {
+        // K-5 = legacy: tanpa saring status SKP; NIP dengan dua SKP di periode yang sama terhitung di kedua predikat.
+        $this->skp($this->nip['a'], 'BAIK', null, 'kedua', 10);
+
+        $data = $this->dataStatistik($this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/kinerja'));
+
+        $this->assertSame(['sangat-baik' => 1, 'baik' => 2, 'butuh-perbaikan' => 0, 'kurang' => 0, 'sangat-kurang' => 0], $this->nilaiBaris($data, 'Unit A'));
+        $this->assertSame(4, $data['baris'][0]['total'], 'jumlah sel: a dua kali + b + nilai liar');
+        $this->assertSame(5, $data['total']);
+    }
+
+    public function testDetailJfSatkerNonaktifLingkupUnitDanHurufCampur(): void
+    {
+        // K-7: pegawai JF di satker NONAKTIF (unit aktif) tidak dihitung di lingkup kementerian.
+        $this->satker['A3'] = $this->buatSatker($this->unit['A'], ['satker' => 'Satker A3 Nonaktif', 'order' => 3, 'status' => 0]);
+        $this->jf('A3', 1, 'PNS', 'Pranata Uji', $this->jab['A1|Pranata Komputer Ahli'], 'Agama Uji Satu', $this->lahir);
+        // Teks jenis pegawai berhuruf campur ikut collation (R1 review): "pns" = PNS.
+        $this->jf('A2', 1, 'pns', 'Pranata Uji', $this->jab['A1|Pranata Komputer Ahli'], 'Agama Uji Satu', $this->lahir);
+
+        $kem = $this->dataStatistik($this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/detail-jf'));
+        $this->assertSame(['pns' => 3, 'pppk' => 1, 'total' => 4], $kem['grand_total'], 'satker nonaktif tidak dihitung; "pns" terhitung PNS');
+
+        $unitA = $this->dataStatistik($this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/detail-jf', ['lingkup' => 'unit', 'id' => (string) $this->unit['A']]));
+        $this->assertSame(['tipe' => 'unit', 'id' => $this->unit['A']], ['tipe' => $unitA['lingkup']['tipe'], 'id' => $unitA['lingkup']['id']]);
+        $this->assertSame([['label' => 'Pranata Komputer Ahli', 'pns' => 2, 'pppk' => 1, 'total' => 3]], $unitA['kelompok'][1]['jabatan']);
+        $this->assertSame(['pns' => 2, 'pppk' => 1, 'total' => 3], $unitA['grand_total']);
+
+        $unitB = $this->dataStatistik($this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/detail-jf', ['lingkup' => 'unit', 'id' => (string) $this->unit['B']]));
+        $this->assertSame(['pns' => 1, 'pppk' => 0, 'total' => 1], $unitB['grand_total']);
+    }
+
+    public function testIsiHtmlPdfKinerjaDanDetailJf(): void
+    {
+        $kin  = $this->dataStatistik($this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/kinerja'));
+        $html = RenderStatistikPdf::html($kin);
+        $this->assertStringContainsString('FORMASI BERDASARKAN KINERJA', $html);
+        $this->assertStringContainsString('SUBTOTAL', $html);
+        $this->assertStringContainsString('PERSENTASE', $html);
+        $this->assertStringContainsString('>25%<', $html, 'format PDF legacy: koma, nol di belakang dibuang');
+        $this->assertStringContainsString('>100%<', $html);
+
+        $jf   = $this->dataStatistik($this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/detail-jf'));
+        $html = RenderStatistikPdf::html($jf);
+        $this->assertStringContainsString('JABATAN FUNGSIONAL', $html);
+        $this->assertStringContainsString('GRAND TOTAL', $html);
+        $this->assertStringContainsString('Pranata Komputer Ahli', $html);
+        $this->assertSame('24,69%', RenderStatistikPdf::persen(24.69));
+        $this->assertSame('7,4%', RenderStatistikPdf::persen(7.4));
+    }
+
     public function testPdfHanyaUntukDelapanJenisLegacy(): void
     {
         foreach (['fungsional', 'usia', 'golongan', 'tidak-ada'] as $jenis) {
             $this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/' . $jenis . '/pdf')->assertStatus(404);
         }
 
-        foreach (['kinerja', 'detail-jf', 'agama', 'unit-kerja'] as $jenis) {
+        foreach (StatistikService::JENIS_PDF as $jenis) {
             $result = $this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/' . $jenis . '/pdf');
             $result->assertStatus(200);
             $result->assertHeader('Content-Type', 'application/pdf');
@@ -218,7 +278,7 @@ final class StatistikLaporanTambahanTest extends DatabaseTestCase
         }
 
         $format = array_map(static fn (array $r): mixed => json_decode((string) $r['after_json'], true)['format'] ?? null, $this->db->table('audit_logs')->where('entity', 'dokumen_unduhan')->get()->getResultArray());
-        $this->assertSame(['pdf', 'pdf', 'pdf', 'pdf'], $format, 'audit unduhan PDF; 404 tidak diaudit');
+        $this->assertSame(array_fill(0, 8, 'pdf'), $format, 'audit unduhan PDF 8 jenis; 404 tidak diaudit');
     }
 
     public function testXlsxDetailJfDanKinerja(): void
@@ -232,7 +292,8 @@ final class StatistikLaporanTambahanTest extends DatabaseTestCase
         $kin   = $this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/kinerja/xlsx');
         $sheet = $this->sheetXml((string) $kin->response()->getBody());
         $this->assertStringContainsString('PERSENTASE', $sheet[0]);
-        $this->assertStringContainsString('25.00%', $sheet[0]);
+        $this->assertStringContainsString('25.00%', $sheet[0], 'format XLSX legacy: titik, 2 desimal');
+        $this->assertStringContainsString('>100%<', $sheet[0]);
     }
 
     public function testUnduhSemuaSebelasSheetUrutanLegacy(): void
@@ -247,6 +308,10 @@ final class StatistikLaporanTambahanTest extends DatabaseTestCase
         $this->assertStringContainsString('GRAND TOTAL', (string) $zip->getFromName('xl/worksheets/sheet10.xml'));
         $this->assertStringContainsString('PERSENTASE', (string) $zip->getFromName('xl/worksheets/sheet11.xml'));
         $zip->close();
+
+        $audit = $this->db->table('audit_logs')->where('entity', 'dokumen_unduhan')->where('entity_id', 'statistik_semua')->get()->getResultArray();
+        $this->assertCount(1, $audit, 'satu audit untuk unduh semua');
+        $this->assertSame('xlsx', json_decode((string) $audit[0]['after_json'], true)['format'] ?? null);
     }
 
     public function testRoleDanLingkupAdminSatker(): void

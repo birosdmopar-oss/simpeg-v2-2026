@@ -330,7 +330,11 @@ final class StatistikService
         $baris[] = ['', 'SUBTOTAL', ...array_map('strval', $laporan['subtotal']), (string) $laporan['total']];
 
         if (isset($laporan['persentase'])) {
-            $baris[] = ['', 'PERSENTASE', ...array_map(static fn ($p): string => number_format((float) $p, 2, '.', '') . '%', $laporan['persentase'])];
+            // Format XLSX legacy (`L_chart.php`:5243-5257): `number_format(x, 2) . '%'` (titik desimal, "25.00%"); kolom total
+            // "100%" (0.00% bila total 0, B-6 tidak ditiru).
+            $persen  = $laporan['persentase'];
+            $totalP  = (float) array_pop($persen);
+            $baris[] = ['', 'PERSENTASE', ...array_map(static fn ($p): string => number_format((float) $p, 2, '.', '') . '%', $persen), $totalP > 0 ? '100%' : '0.00%'];
         }
 
         return ['header' => $header, 'baris' => $baris, 'jumlah' => count($laporan['baris'])];
