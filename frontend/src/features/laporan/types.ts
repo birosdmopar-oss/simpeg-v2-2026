@@ -7,19 +7,67 @@ import { Role, type RoleCode } from '@/features/auth/types'
 /** `hr/chart/*` Matriks v2 = role 1, 3, 4, 5, 8; role 3 dibatasi satker/unit akun oleh backend (PegawaiScope). */
 export const LAPORAN_ROLES: readonly RoleCode[] = [Role.SUPER_ADMIN, Role.ADMIN_SATKER, Role.ADMIN_VIEW_ESELON1, Role.MENTERI, Role.PIMPINAN]
 
-/** Tujuh jenis statistik (PRD F7-1), sama dengan segmen `{jenis}` endpoint. */
-export const LAPORAN_TIPE = ['unit-kerja', 'jenis-kelamin', 'jabatan', 'eselon', 'pendidikan', 'usia', 'golongan'] as const
+/**
+ * Sebelas jenis statistik = segmen `{jenis}` endpoint. CR-225: urutan = menu Laporan legacy
+ * (`views/template/sidebar_menu/super_admin.php:75-105`); 4 jenis baru CR-224 (fungsional, detail-jf, agama, kinerja).
+ */
+export const LAPORAN_TIPE = [
+  'unit-kerja',
+  'jenis-kelamin',
+  'eselon',
+  'golongan',
+  'pendidikan',
+  'usia',
+  'jabatan',
+  'fungsional',
+  'detail-jf',
+  'agama',
+  'kinerja',
+] as const
 export type LaporanTipe = (typeof LAPORAN_TIPE)[number]
 
-/** Label submenu/judul pendek per tipe (nav mengikuti mockup Gambar 15 + 4 tipe tambahan). */
+/** Label submenu/judul pendek per tipe = label menu legacy (CR-225, teks disetujui Horii 08-12). */
 export const LAPORAN_LABEL: Record<LaporanTipe, string> = {
   'unit-kerja': 'Unit Kerja',
   'jenis-kelamin': 'Jenis Kelamin',
-  jabatan: 'Jabatan',
   eselon: 'Struktural',
-  pendidikan: 'Pendidikan',
-  usia: 'Usia',
   golongan: 'Golongan',
+  pendidikan: 'Strata Pendidikan',
+  usia: 'Usia',
+  jabatan: 'Jabatan',
+  fungsional: 'Fungsional',
+  'detail-jf': 'Detil JF',
+  agama: 'Agama',
+  kinerja: 'Kinerja',
+}
+
+/**
+ * K-1 (putusan Horii 08-12): PDF dan Cetak hanya untuk 8 laporan yang di legacy punya tombolnya
+ * (`views/hr/chart/<v>.php:14-15`); Golongan, Usia, Fungsional = Excel saja. Excel dan Unduh semua = 11 laporan.
+ */
+export const LAPORAN_PDF: readonly LaporanTipe[] = ['unit-kerja', 'jenis-kelamin', 'eselon', 'pendidikan', 'jabatan', 'detail-jf', 'agama', 'kinerja']
+export const LAPORAN_CETAK = LAPORAN_PDF
+export type LaporanTipeCetak = (typeof LAPORAN_CETAK)[number]
+/** Halaman cetak bergrafik batang (legacy `print/<v>.php` ber-`#chart`); Strata Pendidikan & Detil JF tanpa grafik. */
+export const CETAK_BERGRAFIK: readonly LaporanTipe[] = ['unit-kerja', 'jenis-kelamin', 'eselon', 'jabatan', 'agama', 'kinerja']
+/** Strata Pendidikan dicetak A4 lanskap (legacy `print/education.php:168`). */
+export const CETAK_LANSKAP: readonly LaporanTipe[] = ['pendidikan']
+/** Q2 (ikut legacy): Detil JF tidak cetak otomatis (`print/detail_jf.php:265-268`); 7 lainnya cetak otomatis sekali. */
+export const CETAK_TANPA_OTOMATIS: readonly LaporanTipe[] = ['detail-jf']
+
+/**
+ * Header grup kolom halaman cetak (CR-225 R1) = teks literal legacy `views/hr/chart/print/<v>.php` (baris kedua thead,
+ * colspan = seri + TOTAL): unit_kerja.php:193, gender.php:193, eselon.php:193, education.php:189, jabatan.php:193,
+ * agama.php:193, kinerja.php:193. Detil JF tanpa header grup (detail_jf.php:210-214).
+ */
+export const CETAK_HEADER_GRUP: Partial<Record<LaporanTipeCetak, string>> = {
+  'unit-kerja': 'JENIS PEGAWAI',
+  'jenis-kelamin': 'JENIS KELAMIN',
+  eselon: 'JABATAN STRUKTURAL',
+  pendidikan: 'STRATA PENDIDIKAN',
+  jabatan: 'JABATAN PEGAWAI',
+  agama: 'AGAMA',
+  kinerja: 'NILAI KINERJA',
 }
 
 export type LingkupTipe = 'kementerian' | 'unit' | 'satker'
@@ -52,7 +100,7 @@ export interface StatistikBaris {
 
 /** `GET statistik/{jenis}` → `data`. */
 export interface StatistikData {
-  jenis: LaporanTipe
+  jenis: Exclude<LaporanTipe, 'detail-jf'>
   judul: string
   lingkup: LingkupStatistik
   /** Judul kolom pertama tabel ("Unit Kerja Eselon I" / "Satuan Kerja"). */
@@ -65,6 +113,44 @@ export interface StatistikData {
   /** Tanggal data (Y-m-d). */
   periode: string
   cache: { hit: boolean; ttl: number }
+  /** Kinerja (CR-224): persen per predikat + total (2 desimal; 0 bila total 0). */
+  persentase?: number[]
+  /** Kinerja: periode BKN bulan berjalan; null = belum ada (tabel nol, ikut legacy — tanpa teks tambahan). */
+  periode_bkn?: { id: string; nama: string } | null
+}
+
+/** Detil JF (CR-224 §7.2, bentuk pohon): kelompok sub golongan → jabatan. */
+export interface DetailJfAngka {
+  label: string
+  pns: number
+  pppk: number
+  total: number
+}
+export interface DetailJfData {
+  jenis: 'detail-jf'
+  judul: string
+  lingkup: LingkupStatistik
+  kolom: string[]
+  kelompok: Array<DetailJfAngka & { jabatan: DetailJfAngka[] }>
+  grand_total: { pns: number; pppk: number; total: number }
+  periode: string
+  cache: { hit: boolean; ttl: number }
+}
+
+export type LaporanData = StatistikData | DetailJfData
+export const isDetailJf = (d: LaporanData | null): d is DetailJfData => d?.jenis === 'detail-jf'
+
+/**
+ * Kop halaman cetak (Q1 bertahap, putusan Horii 08-12): endpoint kop menyusul lewat CR-238 BE. Bentuk = usulan
+ * `0812_cr225_usulan_cetak.md` §3 (dari `KopDokumen`/`KopResmi` yang sama dengan PDF). Selama belum ada, halaman
+ * cetak tanpa kop (slot kosong).
+ */
+export interface KopLaporan {
+  nama_kementerian: string
+  nama_unit: string | null
+  alamat: string | null
+  logo_kiri_url: string | null
+  logo_kanan_url: string | null
 }
 
 /** Nilai pemilih lingkup di halaman: '' = bawaan server, `kementerian`, `unit:<id>`, `satker:<id>`. */

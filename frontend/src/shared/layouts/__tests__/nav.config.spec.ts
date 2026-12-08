@@ -195,13 +195,25 @@ describe('buildNav — fase 2 (sebelum B-20 penutup)', () => {
 })
 
 describe('buildNav — fase berikutnya', () => {
-  it('menaikkan fase aktif memunculkan menu berikutnya lengkap dengan submenu (Laporan → 7 anak, MAKE-036)', () => {
+  it('menaikkan fase aktif memunculkan menu berikutnya lengkap dengan submenu (Laporan → 11 anak urutan legacy, MAKE-036 + CR-225)', () => {
     expect(labels(Role.SUPER_ADMIN, 4)).toContain('Layanan')
     const laporan = buildNav(Role.SUPER_ADMIN, 7)
       .flatMap((g) => g.items)
       .find((i) => i.key === 'laporan')
-    expect(laporan?.children?.map((c) => c.label)).toEqual(['Unit Kerja', 'Jenis Kelamin', 'Struktural', 'Jabatan', 'Pendidikan', 'Usia', 'Golongan'])
-    expect(laporan?.children?.map((c) => c.to)).toEqual(['/laporan/unit-kerja', '/laporan/jenis-kelamin', '/laporan/eselon', '/laporan/jabatan', '/laporan/pendidikan', '/laporan/usia', '/laporan/golongan'])
+    expect(laporan?.children?.map((c) => c.label)).toEqual(['Unit Kerja', 'Jenis Kelamin', 'Struktural', 'Golongan', 'Strata Pendidikan', 'Usia', 'Jabatan', 'Fungsional', 'Detil JF', 'Agama', 'Kinerja'])
+    expect(laporan?.children?.map((c) => c.to)).toEqual([
+      '/laporan/unit-kerja',
+      '/laporan/jenis-kelamin',
+      '/laporan/eselon',
+      '/laporan/golongan',
+      '/laporan/pendidikan',
+      '/laporan/usia',
+      '/laporan/jabatan',
+      '/laporan/fungsional',
+      '/laporan/detail-jf',
+      '/laporan/agama',
+      '/laporan/kinerja',
+    ])
   })
 
   it('Laporan (fase 7) = role 1, 3, 4, 5, 8 (hr/chart/*), tampil pada fase aktif 8 (CR-135), tersembunyi di fase 6', () => {

@@ -1,0 +1,323 @@
+<script setup lang="ts">
+/**
+ * Halaman cetak laporan (CR-225, putusan Horii 08-12 K-1: cetak = halaman terpisah, bukan PDF). Padanan legacy
+ * `views/hr/chart/print/<v>.php` (`format=print`), hanya untuk 8 tipe ber-cetak (`LAPORAN_CETAK`); dibuka di tab baru dari
+ * tombol "Cetak" halaman laporan dengan lingkup yang sama (`?lingkup=&id=`). Tanpa layout aplikasi.
+ *
+ * Isi = legacy: kop (slot opsional, Q1 bertahap — endpoint CR-238 belum ada), judul + nama lingkup, "Periode: <tanggal>",
+ * grafik batang (6 tipe, `CETAK_BERGRAFIK`), tabel NO | kategori | seri… | TOTAL dengan SUBTOTAL (Kinerja + PERSENTASE),
+ * Detil JF = pohon + GRAND TOTAL. R1: teks tetap ditulis HURUF BESAR literal seperti legacy, header grup kolom per jenis
+ * (`CETAK_HEADER_GRUP`), tanggal periode format `dateToUserFull_local2` ("08 Desember 2026"). A4 potret; Strata Pendidikan lanskap. Cetak otomatis sekali setelah data (dan grafik)
+ * siap, kecuali Detil JF (Q2 ikut legacy). Bar "Cetak"/"Tutup" tidak ikut tercetak. Data dari `GET statistik/{jenis}`.
+ */
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+
+import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
+import { UiBarChart, UiButton, UiContentSkeleton } from '@/shared/ui'
+
+import LaporanKop from '../components/LaporanKop.vue'
+import { formatPersen, formatTanggalLegacy } from '../format'
+import { isLaporanCetak, laporanService } from '../laporan.service'
+import {
+  CETAK_BERGRAFIK,
+  CETAK_HEADER_GRUP,
+  CETAK_LANSKAP,
+  CETAK_TANPA_OTOMATIS,
+  SERI_PALET,
+  isDetailJf,
+  type KopLaporan,
+  type LaporanData,
+  type LaporanTipeCetak,
+  type LingkupPilihan,
+} from '../types'
+
+const route = useRoute()
+
+const tipe = computed<LaporanTipeCetak>(() => (isLaporanCetak(route.params.tipe) ? route.params.tipe : 'unit-kerja'))
+/** `?lingkup=&id=` (dari halaman laporan) → nilai pemilih lingkup. */
+const pilihan = computed<LingkupPilihan>(() => {
+  const l = route.query.lingkup
+  const id = Number(route.query.id)
+  if (l === 'kementerian') return 'kementerian'
+  if ((l === 'unit' || l === 'satker') && Number.isInteger(id) && id > 0) return `${l}:${id}`
+  return ''
+})
+
+const data = ref<LaporanData | null>(null)
+const kop = ref<KopLaporan | null>(null)
+const failure = ref<string | null>(null)
+const memuat = ref(false)
+
+const matriks = computed(() => (data.value && !isDetailJf(data.value) ? data.value : null))
+const pohon = computed(() => (isDetailJf(data.value) ? data.value : null))
+const bergrafik = computed(() => CETAK_BERGRAFIK.includes(tipe.value))
+const lanskap = computed(() => CETAK_LANSKAP.includes(tipe.value))
+const headerGrup = computed(() => CETAK_HEADER_GRUP[tipe.value] ?? null)
+const nf = new Intl.NumberFormat('id-ID')
+const warna = (i: number): string => SERI_PALET[i % SERI_PALET.length] ?? '#1e3a8a'
+const barSeries = computed(() =>
+  (matriks.value?.seri ?? []).map((s, i) => ({ label: s.label, color: warna(i), values: (matriks.value?.baris ?? []).map((b) => b.nilai[i] ?? 0) })),
+)
+
+let sudahCetak = false
+let timer: ReturnType<typeof setTimeout> | undefined
+onBeforeUnmount(() => clearTimeout(timer))
+
+async function load(): Promise<void> {
+  memuat.value = true
+  failure.value = null
+  try {
+    const [hasil, kopHasil] = await Promise.all([laporanService.statistik(tipe.value, pilihan.value), laporanService.kop().catch(() => null)])
+    data.value = hasil
+    kop.value = kopHasil
+  } catch (error) {
+    data.value = null
+    failure.value = describeApiError(error).message
+  } finally {
+    memuat.value = false
+  }
+}
+
+/** Cetak otomatis sekali setelah data tampil; grafik diberi waktu menyelesaikan animasi batangnya (≤ 500 ms). */
+watch(data, async (d) => {
+  if (!d || sudahCetak || CETAK_TANPA_OTOMATIS.includes(tipe.value)) return
+  sudahCetak = true
+  await nextTick()
+  timer = setTimeout(() => window.print(), bergrafik.value ? 700 : 100)
+})
+
+watch([tipe, pilihan], () => void load(), { immediate: true })
+
+function cetak(): void {
+  window.print()
+}
+
+function tutup(): void {
+  window.close()
+}
+</script>
+
+<template>
+  <div class="halaman-cetak" data-testid="laporan-cetak-page" :aria-busy="memuat">
+    <div class="no-print bar-cetak" data-testid="laporan-cetak-bar">
+      <UiButton :disabled="!data" data-testid="laporan-cetak-cetak" @click="cetak">Cetak</UiButton>
+      <UiButton variant="secondary" appearance="outline" data-testid="laporan-cetak-tutup" @click="tutup">Tutup</UiButton>
+    </div>
+
+    <section class="kertas" :class="lanskap ? 'kertas-lanskap' : 'kertas-potret'" :data-orientasi="lanskap ? 'lanskap' : 'potret'">
+      <LaporanKop :kop="kop" />
+
+      <div v-if="failure" class="no-print galat" role="alert" data-testid="laporan-cetak-failure">
+        <p>{{ failure }}</p>
+        <UiButton variant="primary" data-testid="laporan-cetak-coba-lagi" @click="load">Coba lagi</UiButton>
+      </div>
+      <UiContentSkeleton v-else-if="!data" varian="baris" :jumlah="8" />
+
+      <template v-else>
+        <h1 class="judul" data-testid="laporan-cetak-judul">{{ data.judul }}<br />{{ data.lingkup.nama }}</h1>
+        <p class="periode" data-testid="laporan-cetak-periode">Periode: {{ formatTanggalLegacy(data.periode) }}</p>
+
+        <div v-if="matriks && bergrafik" class="grafik" data-testid="laporan-cetak-grafik">
+          <UiBarChart :categories="matriks.baris.map((b) => b.label)" :series="barSeries" :caption="matriks.judul" />
+        </div>
+
+        <table v-if="matriks" class="tabel" data-testid="laporan-cetak-tabel">
+          <thead>
+            <!-- Legacy print/<v>.php:190-200: NO & kategori rowspan 2, header grup di atas seri + TOTAL. -->
+            <tr v-if="headerGrup" data-testid="laporan-cetak-header-grup">
+              <th rowspan="2" class="kanan kolom-no">NO</th>
+              <th rowspan="2">{{ matriks.label_kategori }}</th>
+              <th :colspan="matriks.seri.length + 1" class="tengah">{{ headerGrup }}</th>
+            </tr>
+            <tr>
+              <template v-if="!headerGrup">
+                <th class="kanan kolom-no">NO</th>
+                <th>{{ matriks.label_kategori }}</th>
+              </template>
+              <th v-for="s in matriks.seri" :key="s.key" class="tengah">{{ s.label }}</th>
+              <th class="tengah">TOTAL</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(b, i) in matriks.baris" :key="b.kategori_id">
+              <td class="kanan">{{ i + 1 }}</td>
+              <td>{{ b.label }}</td>
+              <td v-for="(s, n) in matriks.seri" :key="s.key" class="tengah">{{ nf.format(b.nilai[n] ?? 0) }}</td>
+              <td class="tengah">{{ nf.format(b.total) }}</td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr data-testid="laporan-cetak-subtotal">
+              <th colspan="2" class="kanan">SUBTOTAL</th>
+              <th v-for="(s, n) in matriks.seri" :key="s.key" class="tengah">{{ nf.format(matriks.subtotal[n] ?? 0) }}</th>
+              <th class="tengah">{{ nf.format(matriks.total) }}</th>
+            </tr>
+            <tr v-if="matriks.persentase" data-testid="laporan-cetak-persentase">
+              <th colspan="2" class="kanan">PERSENTASE</th>
+              <th v-for="(s, n) in matriks.seri" :key="s.key" class="tengah">{{ formatPersen(matriks.persentase[n] ?? 0) }}</th>
+              <th class="tengah">{{ formatPersen(matriks.persentase[matriks.seri.length] ?? 0) }}</th>
+            </tr>
+          </tfoot>
+        </table>
+
+        <table v-if="pohon" class="tabel" data-testid="laporan-cetak-pohon">
+          <thead>
+            <tr>
+              <!-- Legacy print/detail_jf.php:210-214 (kolom ketiga = "Grand Total"). -->
+              <th class="kanan kolom-no">NO</th>
+              <th>JABATAN FUNGSIONAL</th>
+              <th class="tengah kolom-angka">PNS</th>
+              <th class="tengah kolom-angka">PPPK</th>
+              <th class="tengah kolom-angka">GRAND TOTAL</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template v-for="(k, i) in pohon.kelompok" :key="`k-${i}`">
+              <tr class="baris-kelompok">
+                <td class="kanan">{{ i + 1 }}</td>
+                <td>{{ k.label }}</td>
+                <td class="tengah">{{ nf.format(k.pns) }}</td>
+                <td class="tengah">{{ nf.format(k.pppk) }}</td>
+                <td class="tengah">{{ nf.format(k.total) }}</td>
+              </tr>
+              <tr v-for="(j, n) in k.jabatan" :key="`k-${i}-${n}`">
+                <td colspan="2" class="menjorok">{{ j.label }}</td>
+                <td class="tengah">{{ nf.format(j.pns) }}</td>
+                <td class="tengah">{{ nf.format(j.pppk) }}</td>
+                <td class="tengah">{{ nf.format(j.total) }}</td>
+              </tr>
+            </template>
+          </tbody>
+          <tfoot>
+            <tr data-testid="laporan-cetak-grand-total">
+              <th colspan="2" class="kanan">GRAND TOTAL</th>
+              <th class="tengah">{{ nf.format(pohon.grand_total.pns) }}</th>
+              <th class="tengah">{{ nf.format(pohon.grand_total.pppk) }}</th>
+              <th class="tengah">{{ nf.format(pohon.grand_total.total) }}</th>
+            </tr>
+          </tfoot>
+        </table>
+      </template>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+/* Tata letak cetak ikut legacy `print/<v>.php` (paper-css A4, padding 10 mm, tabel bergaris, header abu). Ukuran memakai
+   mm/pt (kertas), di luar penjaga skala px (blok <style>). */
+.halaman-cetak {
+  min-height: 100vh;
+  background: #e5e7eb;
+  padding: 6mm 0;
+  color: #333;
+}
+.bar-cetak {
+  display: flex;
+  justify-content: center;
+  gap: 3mm;
+  margin-bottom: 5mm;
+}
+.kertas {
+  margin: 0 auto;
+  background: #fff;
+  padding: 10mm;
+  box-shadow: 0 1mm 4mm rgb(0 0 0 / 0.15);
+}
+.kertas-potret {
+  width: 210mm;
+  min-height: 297mm;
+}
+.kertas-lanskap {
+  width: 297mm;
+  min-height: 210mm;
+  page: lanskap;
+}
+.judul {
+  margin: 0;
+  text-align: center;
+  font-size: 11pt;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.periode {
+  margin: 1mm 0 5mm;
+  text-align: center;
+  font-size: 11pt;
+}
+.grafik {
+  margin: 0 0 5mm;
+  break-inside: avoid;
+}
+.galat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3mm;
+  padding: 10mm 0;
+}
+.tabel {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 9.5pt;
+}
+.tabel th,
+.tabel td {
+  border: 1px solid #333;
+  padding: 1.3mm 1.6mm;
+  vertical-align: top;
+}
+.tabel th {
+  background: #f5f5f5;
+  font-weight: 800;
+  text-transform: uppercase;
+  text-align: left;
+}
+.tabel tr {
+  break-inside: avoid;
+}
+.tabel .kanan {
+  text-align: right;
+}
+.tabel .tengah {
+  text-align: center;
+}
+.kolom-no {
+  width: 10mm;
+}
+.kolom-angka {
+  width: 26mm;
+}
+.baris-kelompok td {
+  font-weight: 700;
+}
+.menjorok {
+  padding-left: 17mm !important;
+}
+
+@page {
+  size: A4;
+  margin: 0;
+}
+@page lanskap {
+  size: A4 landscape;
+}
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  .halaman-cetak {
+    background: #fff;
+    padding: 0;
+    min-height: 0;
+  }
+  .kertas {
+    box-shadow: none;
+    margin: 0;
+  }
+  .kertas-potret,
+  .kertas-lanskap {
+    min-height: 0;
+  }
+}
+</style>
