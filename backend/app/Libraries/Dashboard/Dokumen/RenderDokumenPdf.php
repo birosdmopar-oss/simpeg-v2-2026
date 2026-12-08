@@ -10,6 +10,7 @@ use App\Libraries\Pdf\DokumenPdf;
 use App\Libraries\Pdf\KopDokumen;
 use App\Libraries\Pdf\Pdf;
 use CodeIgniter\Database\BaseConnection;
+use DateTimeImmutable;
 
 /**
  * PDF dokumen daftar F-09 (PRD Fase 7 F7-15, §7.2.7): lanskap A4, sinkron (TCPDF via `Pdf::renderer()`), kop
@@ -105,7 +106,7 @@ final class RenderDokumenPdf
     public static function kaki(string $pencetak): string
     {
         return '<table width="100%"><tr>'
-            . '<td width="75%" style="font-size:7pt;">Dicetak ' . esc(TanggalBisnis::formatIndonesiaJam()) . ' oleh ' . esc($pencetak) . ' &mdash; SIMPEG v2</td>'
+            . '<td width="75%" style="font-size:7pt;">Dicetak ' . esc(TanggalBisnis::formatIndonesiaJam(new DateTimeImmutable())) . ' oleh ' . esc($pencetak) . ' &mdash; SIMPEG v2</td>'
             . '<td width="25%" style="font-size:7pt;text-align:right;">Halaman ' . DokumenPdf::TOKEN_HALAMAN . ' dari ' . DokumenPdf::TOKEN_TOTAL . '</td>'
             . '</tr></table>';
     }

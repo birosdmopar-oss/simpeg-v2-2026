@@ -161,7 +161,7 @@ final class RenderDokumenPdfTest extends CIUnitTestCase
         // CR-237: "Dicetak 8 Desember 2026, 10:15 oleh …" (legacy `dateTimeToUserFull_local`), bukan "08 Dec 2026 10:15".
         $kaki = RenderDokumenPdf::kaki('budi.admin');
 
-        $this->assertStringContainsString('Dicetak ' . TanggalBisnis::formatIndonesiaJam(), $kaki);
+        $this->assertStringContainsString('Dicetak ' . TanggalBisnis::formatIndonesiaJam(new \DateTimeImmutable()), $kaki);
         $this->assertDoesNotMatchRegularExpression('/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/', $kaki);
     }
 

@@ -201,11 +201,12 @@ final class TanggalBisnis
 
     /**
      * Format waktu "8 Desember 2026, 10:15" di zona bisnis WIB (legacy `dateTimeToUserFull_local`,
-     * `helpers/function_helper.php:1187-1190` = `dateToUserFull_local` + ", H:i"; CR-237). Tanpa argumen = sekarang.
+     * `helpers/function_helper.php:1187-1190` = `dateToUserFull_local` + ", H:i"; CR-237). Waktu wajib diberikan pemanggil
+     * (kelas kalkulasi murni tidak membaca jam sendiri, `KalkulasiMurniTest`).
      */
-    public static function formatIndonesiaJam(?DateTimeInterface $waktu = null): string
+    public static function formatIndonesiaJam(DateTimeInterface $waktu): string
     {
-        $wib = DateTimeImmutable::createFromInterface($waktu ?? new DateTimeImmutable())->setTimezone(new DateTimeZone(self::ZONA));
+        $wib = DateTimeImmutable::createFromInterface($waktu)->setTimezone(new DateTimeZone(self::ZONA));
 
         return sprintf('%d %s %s, %s', (int) $wib->format('j'), self::NAMA_BULAN[(int) $wib->format('n')], $wib->format('Y'), $wib->format('H:i'));
     }

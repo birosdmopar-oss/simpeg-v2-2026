@@ -201,7 +201,7 @@ final class TanggalBisnisTest extends CIUnitTestCase
         $this->assertSame('31 Agustus 2026, 23:59', TanggalBisnis::formatIndonesiaJam(new DateTimeImmutable('2026-08-31 23:59:00', new DateTimeZone('Asia/Jakarta'))));
         // Lewat tengah malam UTC → hari berikutnya di WIB.
         $this->assertSame('1 Januari 2027, 06:30', TanggalBisnis::formatIndonesiaJam(new DateTimeImmutable('2026-12-31 23:30:00', new DateTimeZone('UTC'))));
-        $this->assertMatchesRegularExpression('/^\d{1,2} [A-Z][a-z]+ \d{4}, \d{2}:\d{2}$/', TanggalBisnis::formatIndonesiaJam());
+        $this->assertMatchesRegularExpression('/^\d{1,2} [A-Z][a-z]+ \d{4}, \d{2}:\d{2}$/', TanggalBisnis::formatIndonesiaJam(new DateTimeImmutable()));
     }
 
     public function testAwalBulanDanFormatIndonesia(): void
