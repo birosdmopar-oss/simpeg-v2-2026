@@ -71,11 +71,11 @@ const memuat = ref(false)
 const mengunduh = ref<DokumenFormat | null>(null)
 /**
  * CR-212: pola label ekspor seragam "<Format> (.<ekst>) — <isi>"; PDF nonaktif bila melewati batas baris. CR-227 K-1: lima
- * jenis baru hanya XLSX → satu tombol langsung "Ekspor Excel".
+ * jenis baru hanya XLSX → satu tombol langsung "Ekspor Excel" bertooltip ".xlsx" (semua kolom sudah tampil di tabel, R1).
  */
 const formatEkspor = computed<ExportFormat[]>(() =>
   hanyaXlsx.value
-    ? [{ key: 'xlsx', isi: 'Kolom lengkap' }]
+    ? [{ key: 'xlsx' }]
     : [
         { key: 'pdf', isi: isBaperjakat.value ? 'Pegawai terpilih' : 'Kolom ringkas', disabled: alasanPdfTerkunci.value !== null },
         { key: 'xlsx', isi: isBaperjakat.value ? 'Pegawai terpilih' : 'Kolom lengkap' },
@@ -194,6 +194,8 @@ watch(
     jenisPegawai.value = ''
     eselon.value = ''
     bulan.value = bulanAwal
+    // R1: kolom, judul, dan ekspor jenis lama tidak tampil sesaat selama jenis baru dimuat.
+    data.value = null
     search.value = ''
     page.value = 1
     galatUnduh.value = null
@@ -319,7 +321,7 @@ async function onAksi(key: string, row: DokumenItem): Promise<void> {
         </div>
       </div>
 
-      <UiCard title="Filter" :subtitle="isBaperjakat ? 'Daftar pegawai aktif; centang pegawai yang dimasukkan ke dokumen' : 'Kolom lengkap tersedia di XLSX'">
+      <UiCard title="Filter" :subtitle="isBaperjakat ? 'Daftar pegawai aktif; centang pegawai yang dimasukkan ke dokumen' : hanyaXlsx ? '' : 'Kolom lengkap tersedia di XLSX'">
         <div class="grid gap-4 md:grid-cols-3">
           <div v-if="lingkupOptions.length" data-testid="dokumen-lingkup">
             <UiSelect v-model="pilihan" label="Lingkup" :options="lingkupOptions" placeholder="Lingkup bawaan akun" clearable />
@@ -390,7 +392,9 @@ async function onAksi(key: string, row: DokumenItem): Promise<void> {
                     />
                   </td>
                   <td class="px-5 py-3 tabular-nums">{{ row.no }}</td>
-                  <td v-for="k in kolom" :key="k.key" class="px-5 py-3 text-slate-800">{{ row[k.key] || '—' }}</td>
+                  <!-- CR-227 R1: teks multi-baris (Alamat Struktural memakai "
+") ditampilkan per baris. -->
+                  <td v-for="k in kolom" :key="k.key" class="whitespace-pre-line px-5 py-3 text-slate-800">{{ row[k.key] || '—' }}</td>
                   <td class="px-5 py-3 text-right">
                     <UiIconButton :icon="FileText" :label="`Lihat DRH ${row.nama}`" :testid="`dokumen-drh-${row.nip}`" @click="onAksi('drh', row)" />
                   </td>
