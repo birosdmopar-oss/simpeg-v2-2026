@@ -29,3 +29,12 @@ describe('PerubahanBiodataTabel V5', () => {
     expect(w.find('table').exists()).toBe(false)
   })
 })
+
+describe('PerubahanBiodataTabel — nilai panjang', () => {
+  it('sel data boleh patah di mana saja (email/URL tanpa spasi tidak terpotong di layar sempit)', () => {
+    const w = mount(PerubahanBiodataTabel, { props: { perubahan: [{ kolom: 'email', lama: null, baru: 'nama.panjang.sekali@subdomain.kementerian-pariwisata.go.id' }] } })
+    const sel = w.findAll('tbody td')
+    expect(sel).toHaveLength(3)
+    expect(sel.every((td) => td.classes().includes('[overflow-wrap:anywhere]'))).toBe(true)
+  })
+})

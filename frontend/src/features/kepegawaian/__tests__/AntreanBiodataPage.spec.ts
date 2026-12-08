@@ -89,4 +89,15 @@ describe('AntreanBiodataPage', () => {
     await flushPromises()
     expect(router.currentRoute.value.params.nip).toBe(NIP)
   })
+
+  it('notice galat muat dikosongkan saat muat berikutnya berhasil (tidak basi setelah proses)', async () => {
+    svc.antreanPengajuan.mockRejectedValueOnce({ status: 500, message: 'Antrean gagal dimuat.', errors: null, isNetworkError: false, original: new Error('x') })
+    const { wrapper } = await mountPage()
+    expect(wrapper.find('[data-testid="antrean-biodata-notice"]').exists()).toBe(true)
+
+    svc.antreanPengajuan.mockResolvedValue({ items: [item], total: 1, page: 1, per_page: 20 })
+    await wrapper.get('input').setValue('Budi')
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="antrean-biodata-row-9"]').exists()).toBe(true), { timeout: 3000 })
+    expect(wrapper.find('[data-testid="antrean-biodata-notice"]').exists()).toBe(false)
+  })
 })

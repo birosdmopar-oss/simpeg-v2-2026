@@ -47,6 +47,7 @@ async function muat(): Promise<void> {
     if (saya !== token) return
     rows.value = hasil.items
     total.value = hasil.total
+    notice.value = null // R1: notice galat muat sebelumnya tidak boleh basi setelah muat berhasil
   } catch (e) {
     if (saya !== token) return
     rows.value = []

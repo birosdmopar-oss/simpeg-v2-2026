@@ -11,7 +11,7 @@
  * CR-232 (V5 Fase 3, Figma Flow 13 `2446:45963`/`2446:46199`/`2446:46453`): tampilan dialog V5 seperti `ConfirmDialog`
  * (CR-195) — lebar 440 (dengan slot `diff` dilebarkan agar tabel perbandingan terbaca), ikon dalam lingkaran (navy =
  * Setujui, merah = Tolak), judul + deskripsi rata tengah, dua tombol pill, overlay blur. Alasan memakai `UiTextarea` V5
- * (galat merah berikon; penghitung "n/255 byte" sebagai teks bantu karena batasnya byte, bukan karakter). API prop/emit dan
+ * (galat merah berikon; batas 255 byte tetap divalidasi, tanpa teks bantu penghitung — putusan Horii 08-12). API prop/emit dan
  * semua testid tidak berubah.
  */
 import { CircleAlert, CircleHelp } from 'lucide-vue-next'
@@ -70,7 +70,6 @@ const reasonError = computed(() => {
 })
 
 const shownError = computed(() => (touched.value ? reasonError.value : ''))
-const byteTerpakai = computed(() => new TextEncoder().encode(reason.value.trim()).length)
 
 const TOMBOL =
   'inline-flex h-[2.375rem] w-full min-w-0 shrink-0 items-center justify-center gap-2 rounded-full px-5 sm:w-auto sm:flex-1 text-[0.875rem] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60'
@@ -119,7 +118,6 @@ function submit(): void {
             :required="isTolak"
             :aria-required="isTolak"
             :error="shownError"
-            :hint="`${byteTerpakai}/${REASON_MAX_BYTES} byte`"
             :rows="3"
             testid="approval-reason"
             @blur="touched = true"

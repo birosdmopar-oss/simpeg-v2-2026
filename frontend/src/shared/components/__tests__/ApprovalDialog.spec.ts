@@ -202,11 +202,11 @@ describe('ApprovalDialog V5 (CR-232)', () => {
     expect(label?.textContent).toContain(teks)
   })
 
-  it('galat alasan: textarea aria-invalid + aria-describedby ke pesan role=alert; penghitung byte tampil', async () => {
+  it('galat alasan: textarea aria-invalid + aria-describedby ke pesan role=alert; tanpa teks bantu penghitung', async () => {
     await mountDialog({ mode: 'tolak' })
-    expect(document.body.textContent).toContain('0/255 byte')
+    expect(document.body.textContent).not.toContain('/255 byte')
     await typeReason('é')
-    expect(document.body.textContent).toContain('2/255 byte')
+    expect(document.body.textContent).not.toContain('/255 byte')
     await typeReason('   ')
     await clickConfirm()
     const ta = q<HTMLTextAreaElement>('approval-reason')!
@@ -240,5 +240,15 @@ describe('ApprovalDialog V5 (CR-232)', () => {
   it('dilebarkan dengan slot diff', async () => {
     await mountDialog({ mode: 'setujui' }, { diff: '<p>x</p>' })
     expect(q('approval-dialog')?.className).toContain('max-w-[36rem]')
+  })
+
+  it('fokus awal berada di dalam dialog; tombol punya cincin fokus-visible', async () => {
+    await mountDialog({ mode: 'setujui' })
+    await flushPromises()
+    const dialog = q('approval-dialog')!
+    expect(dialog.contains(document.activeElement)).toBe(true)
+    const tombol = Array.from(dialog.querySelectorAll('button'))
+    expect(tombol).toHaveLength(2)
+    expect(tombol.every((b) => b.className.includes('focus-visible:ring-2'))).toBe(true)
   })
 })

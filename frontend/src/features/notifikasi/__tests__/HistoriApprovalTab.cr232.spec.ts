@@ -38,7 +38,7 @@ describe('HistoriApprovalTab V5', () => {
     expect(wrapper.find('.table-fill [data-testid="histori-table"]').exists()).toBe(true)
     expect(wrapper.findAll('thead th')[0].classes()).toContain('bg-slate-50')
     expect(wrapper.findAll('thead th').map((th) => th.text())).toEqual(['Waktu', 'Jenis', 'Pegawai', 'Status', 'Aksi'])
-    const badge = wrapper.get('[data-testid="histori-row-alamat:5"] [data-ui="badge"], [data-testid="histori-row-alamat:5"] span.inline-flex')
+    const badge = wrapper.get('[data-testid="histori-row-alamat:5"] td:nth-child(4) span')
     expect(badge.text()).toBe('Disetujui')
     expect(badge.find('span.rounded-full[aria-hidden="true"]').exists()).toBe(true)
     expect(wrapper.find('[data-state="no-data"]').exists()).toBe(false)
@@ -71,11 +71,18 @@ describe('HistoriApprovalTab V5', () => {
     expect(wrapper.find('[data-testid="histori-row-alamat:5"]').exists()).toBe(true)
   })
 
-  it('jaringan terputus (status null) → state offline + "Coba Lagi"', async () => {
-    histori.mockRejectedValueOnce(galatApi('Network Error', null))
+  it('jaringan terputus (status null) → state offline + "Coba Lagi" memuat ulang', async () => {
+    histori.mockRejectedValueOnce(galatApi('Network Error', null)).mockResolvedValueOnce({ ...dasar, items: [ITEM as never] })
     const wrapper = await pasang()
 
     expect(wrapper.get('[data-testid="histori-galat"]').attributes('data-state')).toBe('offline')
-    expect(wrapper.get('[data-testid="histori-muat-ulang"]').text()).toBe('Coba Lagi')
+    const tombol = wrapper.get('[data-testid="histori-muat-ulang"]')
+    expect(tombol.text()).toBe('Coba Lagi')
+
+    await tombol.trigger('click')
+    await flushPromises()
+    expect(histori).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('[data-testid="histori-galat"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="histori-row-alamat:5"]').exists()).toBe(true)
   })
 })

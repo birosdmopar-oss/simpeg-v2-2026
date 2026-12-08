@@ -102,7 +102,7 @@ function toneStatus(label: string | null): 'success' | 'danger' | 'warning' | 'n
           </thead>
           <tbody class="divide-y divide-slate-200">
             <tr v-if="memuat && !data">
-              <td colspan="5" class="p-0"><UiTableSkeleton :rows="6" :cols="5" label="Memuat histori approval" /></td>
+              <td colspan="5" class="p-0"><UiTableSkeleton :rows="6" :cols="5" /></td>
             </tr>
             <tr v-else-if="!data || data.items.length === 0">
               <td colspan="5" class="p-0" data-testid="histori-empty">
