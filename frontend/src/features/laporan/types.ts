@@ -55,6 +55,21 @@ export const CETAK_LANSKAP: readonly LaporanTipe[] = ['pendidikan']
 /** Q2 (ikut legacy): Detil JF tidak cetak otomatis (`print/detail_jf.php:265-268`); 7 lainnya cetak otomatis sekali. */
 export const CETAK_TANPA_OTOMATIS: readonly LaporanTipe[] = ['detail-jf']
 
+/**
+ * Header grup kolom halaman cetak (CR-225 R1) = teks literal legacy `views/hr/chart/print/<v>.php` (baris kedua thead,
+ * colspan = seri + TOTAL): unit_kerja.php:193, gender.php:193, eselon.php:193, education.php:189, jabatan.php:193,
+ * agama.php:193, kinerja.php:193. Detil JF tanpa header grup (detail_jf.php:210-214).
+ */
+export const CETAK_HEADER_GRUP: Partial<Record<LaporanTipeCetak, string>> = {
+  'unit-kerja': 'JENIS PEGAWAI',
+  'jenis-kelamin': 'JENIS KELAMIN',
+  eselon: 'JABATAN STRUKTURAL',
+  pendidikan: 'STRATA PENDIDIKAN',
+  jabatan: 'JABATAN PEGAWAI',
+  agama: 'AGAMA',
+  kinerja: 'NILAI KINERJA',
+}
+
 export type LingkupTipe = 'kementerian' | 'unit' | 'satker'
 
 export interface LingkupStatistik {

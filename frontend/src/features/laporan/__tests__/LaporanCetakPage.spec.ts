@@ -69,13 +69,13 @@ async function pasang(path: string, data: unknown) {
 }
 
 describe('LaporanCetakPage', () => {
-  it('memuat statistik dengan lingkup dari query; judul + lingkup + "Periode: 8 Desember 2026"; tabel + Subtotal; tanpa kop', async () => {
+  it('memuat statistik dengan lingkup dari query; judul + lingkup + "Periode: 08 Desember 2026" (dateToUserFull_local2); tabel + SUBTOTAL; tanpa kop', async () => {
     const w = await pasang('/laporan/eselon/cetak?lingkup=satker&id=31', matriks('eselon'))
     expect(get).toHaveBeenCalledWith('/statistik/eselon', { params: { lingkup: 'satker', id: '31' } })
     expect(w.get('[data-testid="laporan-cetak-judul"]').text()).toContain('Formasi eselon')
     expect(w.get('[data-testid="laporan-cetak-judul"]').text()).toContain('Satker Uji')
-    expect(w.get('[data-testid="laporan-cetak-periode"]').text()).toBe('Periode: 8 Desember 2026')
-    expect(w.get('[data-testid="laporan-cetak-subtotal"]').findAll('th').map((t) => t.text())).toEqual(['Subtotal', '3', '1', '4'])
+    expect(w.get('[data-testid="laporan-cetak-periode"]').text()).toBe('Periode: 08 Desember 2026')
+    expect(w.get('[data-testid="laporan-cetak-subtotal"]').findAll('th').map((t) => t.text())).toEqual(['SUBTOTAL', '3', '1', '4'])
     expect(w.find('[data-testid="laporan-kop"]').exists()).toBe(false)
     expect(w.find('[data-testid="laporan-cetak-grafik"]').exists()).toBe(true)
   })
@@ -92,7 +92,7 @@ describe('LaporanCetakPage', () => {
   it('Detil JF (Q2 ikut legacy): pohon + Grand Total, tanpa grafik, TIDAK cetak otomatis', async () => {
     const w = await pasang('/laporan/detail-jf/cetak', POHON)
     expect(w.get('[data-testid="laporan-cetak-pohon"]').text()).toContain('Analis Kebijakan')
-    expect(w.get('[data-testid="laporan-cetak-grand-total"]').findAll('th').map((t) => t.text())).toEqual(['Grand Total', '5', '1', '6'])
+    expect(w.get('[data-testid="laporan-cetak-grand-total"]').findAll('th').map((t) => t.text())).toEqual(['GRAND TOTAL', '5', '1', '6'])
     expect(w.find('[data-testid="laporan-cetak-grafik"]').exists()).toBe(false)
     await vi.advanceTimersByTimeAsync(5000)
     expect(cetak).not.toHaveBeenCalled()
@@ -106,7 +106,7 @@ describe('LaporanCetakPage', () => {
 
   it('Kinerja: baris Persentase (format legacy "24,69%")', async () => {
     const w = await pasang('/laporan/kinerja/cetak', matriks('kinerja', { persentase: [75.31, 24.69, 100], periode_bkn: null }))
-    expect(w.get('[data-testid="laporan-cetak-persentase"]').findAll('th').map((t) => t.text())).toEqual(['Persentase', '75,31%', '24,69%', '100%'])
+    expect(w.get('[data-testid="laporan-cetak-persentase"]').findAll('th').map((t) => t.text())).toEqual(['PERSENTASE', '75,31%', '24,69%', '100%'])
   })
 
   it('bar Cetak/Tutup: Cetak memanggil window.print, Tutup menutup tab', async () => {
@@ -148,5 +148,31 @@ describe('routes.laporan (CR-225)', () => {
   it('rute laporan menerima 11 tipe; meta role sama (1/3/4/5/8) di kedua rute', () => {
     for (const t of ['unit-kerja', 'fungsional', 'detail-jf', 'agama', 'kinerja']) expect(router.resolve(`/laporan/${t}`).name).toBe('laporan')
     for (const r of laporanRoutes) expect(r.meta?.roles).toEqual(LAPORAN_ROLES)
+  })
+})
+
+describe('LaporanCetakPage — teks & header legacy (CR-225 R1)', () => {
+  it.each([
+    ['unit-kerja', 'JENIS PEGAWAI'],
+    ['jenis-kelamin', 'JENIS KELAMIN'],
+    ['eselon', 'JABATAN STRUKTURAL'],
+    ['pendidikan', 'STRATA PENDIDIKAN'],
+    ['jabatan', 'JABATAN PEGAWAI'],
+    ['agama', 'AGAMA'],
+    ['kinerja', 'NILAI KINERJA'],
+  ] as const)('%s: header grup "%s" (colspan seri + TOTAL), NO & kategori rowspan 2, teks literal huruf besar', async (tipe, grup) => {
+    const w = await pasang(`/laporan/${tipe}/cetak`, matriks(tipe))
+    const baris = w.get('[data-testid="laporan-cetak-header-grup"]')
+    const th = baris.findAll('th')
+    expect(th.map((t) => t.text())).toEqual(['NO', 'Satuan Kerja', grup])
+    expect(th[0]!.attributes('rowspan')).toBe('2')
+    expect(th[2]!.attributes('colspan')).toBe('3')
+    expect(w.get('[data-testid="laporan-cetak-tabel"]').findAll('thead tr')[1]!.findAll('th').map((t) => t.text())).toEqual(['Seri A', 'Seri B', 'TOTAL'])
+  })
+
+  it('Detil JF: header literal legacy NO | JABATAN FUNGSIONAL | PNS | PPPK | GRAND TOTAL tanpa header grup', async () => {
+    const w = await pasang('/laporan/detail-jf/cetak', POHON)
+    expect(w.find('[data-testid="laporan-cetak-header-grup"]').exists()).toBe(false)
+    expect(w.get('[data-testid="laporan-cetak-pohon"]').findAll('thead th').map((t) => t.text())).toEqual(['NO', 'JABATAN FUNGSIONAL', 'PNS', 'PPPK', 'GRAND TOTAL'])
   })
 })

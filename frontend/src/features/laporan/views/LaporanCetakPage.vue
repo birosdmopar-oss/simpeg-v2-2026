@@ -6,7 +6,8 @@
  *
  * Isi = legacy: kop (slot opsional, Q1 bertahap — endpoint CR-238 belum ada), judul + nama lingkup, "Periode: <tanggal>",
  * grafik batang (6 tipe, `CETAK_BERGRAFIK`), tabel NO | kategori | seri… | TOTAL dengan SUBTOTAL (Kinerja + PERSENTASE),
- * Detil JF = pohon + GRAND TOTAL. A4 potret; Strata Pendidikan lanskap. Cetak otomatis sekali setelah data (dan grafik)
+ * Detil JF = pohon + GRAND TOTAL. R1: teks tetap ditulis HURUF BESAR literal seperti legacy, header grup kolom per jenis
+ * (`CETAK_HEADER_GRUP`), tanggal periode format `dateToUserFull_local2` ("08 Desember 2026"). A4 potret; Strata Pendidikan lanskap. Cetak otomatis sekali setelah data (dan grafik)
  * siap, kecuali Detil JF (Q2 ikut legacy). Bar "Cetak"/"Tutup" tidak ikut tercetak. Data dari `GET statistik/{jenis}`.
  */
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
@@ -14,13 +15,13 @@ import { useRoute } from 'vue-router'
 
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 import { UiBarChart, UiButton, UiContentSkeleton } from '@/shared/ui'
-import { formatTanggalIndonesia } from '@/shared/utils/dateTime'
 
 import LaporanKop from '../components/LaporanKop.vue'
-import { formatPersen } from '../format'
+import { formatPersen, formatTanggalLegacy } from '../format'
 import { isLaporanCetak, laporanService } from '../laporan.service'
 import {
   CETAK_BERGRAFIK,
+  CETAK_HEADER_GRUP,
   CETAK_LANSKAP,
   CETAK_TANPA_OTOMATIS,
   SERI_PALET,
@@ -52,6 +53,7 @@ const matriks = computed(() => (data.value && !isDetailJf(data.value) ? data.val
 const pohon = computed(() => (isDetailJf(data.value) ? data.value : null))
 const bergrafik = computed(() => CETAK_BERGRAFIK.includes(tipe.value))
 const lanskap = computed(() => CETAK_LANSKAP.includes(tipe.value))
+const headerGrup = computed(() => CETAK_HEADER_GRUP[tipe.value] ?? null)
 const nf = new Intl.NumberFormat('id-ID')
 const warna = (i: number): string => SERI_PALET[i % SERI_PALET.length] ?? '#1e3a8a'
 const barSeries = computed(() =>
@@ -114,7 +116,7 @@ function tutup(): void {
 
       <template v-else>
         <h1 class="judul" data-testid="laporan-cetak-judul">{{ data.judul }}<br />{{ data.lingkup.nama }}</h1>
-        <p class="periode" data-testid="laporan-cetak-periode">Periode: {{ formatTanggalIndonesia(data.periode) }}</p>
+        <p class="periode" data-testid="laporan-cetak-periode">Periode: {{ formatTanggalLegacy(data.periode) }}</p>
 
         <div v-if="matriks && bergrafik" class="grafik" data-testid="laporan-cetak-grafik">
           <UiBarChart :categories="matriks.baris.map((b) => b.label)" :series="barSeries" :caption="matriks.judul" />
@@ -122,11 +124,19 @@ function tutup(): void {
 
         <table v-if="matriks" class="tabel" data-testid="laporan-cetak-tabel">
           <thead>
+            <!-- Legacy print/<v>.php:190-200: NO & kategori rowspan 2, header grup di atas seri + TOTAL. -->
+            <tr v-if="headerGrup" data-testid="laporan-cetak-header-grup">
+              <th rowspan="2" class="kanan kolom-no">NO</th>
+              <th rowspan="2">{{ matriks.label_kategori }}</th>
+              <th :colspan="matriks.seri.length + 1" class="tengah">{{ headerGrup }}</th>
+            </tr>
             <tr>
-              <th class="kanan kolom-no">No</th>
-              <th>{{ matriks.label_kategori }}</th>
+              <template v-if="!headerGrup">
+                <th class="kanan kolom-no">NO</th>
+                <th>{{ matriks.label_kategori }}</th>
+              </template>
               <th v-for="s in matriks.seri" :key="s.key" class="tengah">{{ s.label }}</th>
-              <th class="tengah">Total</th>
+              <th class="tengah">TOTAL</th>
             </tr>
           </thead>
           <tbody>
@@ -139,12 +149,12 @@ function tutup(): void {
           </tbody>
           <tfoot>
             <tr data-testid="laporan-cetak-subtotal">
-              <th colspan="2" class="kanan">Subtotal</th>
+              <th colspan="2" class="kanan">SUBTOTAL</th>
               <th v-for="(s, n) in matriks.seri" :key="s.key" class="tengah">{{ nf.format(matriks.subtotal[n] ?? 0) }}</th>
               <th class="tengah">{{ nf.format(matriks.total) }}</th>
             </tr>
             <tr v-if="matriks.persentase" data-testid="laporan-cetak-persentase">
-              <th colspan="2" class="kanan">Persentase</th>
+              <th colspan="2" class="kanan">PERSENTASE</th>
               <th v-for="(s, n) in matriks.seri" :key="s.key" class="tengah">{{ formatPersen(matriks.persentase[n] ?? 0) }}</th>
               <th class="tengah">{{ formatPersen(matriks.persentase[matriks.seri.length] ?? 0) }}</th>
             </tr>
@@ -154,9 +164,12 @@ function tutup(): void {
         <table v-if="pohon" class="tabel" data-testid="laporan-cetak-pohon">
           <thead>
             <tr>
-              <th class="kanan kolom-no">No</th>
-              <th>Jabatan Fungsional</th>
-              <th v-for="k in pohon.kolom" :key="k" class="tengah kolom-angka">{{ k }}</th>
+              <!-- Legacy print/detail_jf.php:210-214 (kolom ketiga = "Grand Total"). -->
+              <th class="kanan kolom-no">NO</th>
+              <th>JABATAN FUNGSIONAL</th>
+              <th class="tengah kolom-angka">PNS</th>
+              <th class="tengah kolom-angka">PPPK</th>
+              <th class="tengah kolom-angka">GRAND TOTAL</th>
             </tr>
           </thead>
           <tbody>
@@ -178,7 +191,7 @@ function tutup(): void {
           </tbody>
           <tfoot>
             <tr data-testid="laporan-cetak-grand-total">
-              <th colspan="2" class="kanan">Grand Total</th>
+              <th colspan="2" class="kanan">GRAND TOTAL</th>
               <th class="tengah">{{ nf.format(pohon.grand_total.pns) }}</th>
               <th class="tengah">{{ nf.format(pohon.grand_total.pppk) }}</th>
               <th class="tengah">{{ nf.format(pohon.grand_total.total) }}</th>

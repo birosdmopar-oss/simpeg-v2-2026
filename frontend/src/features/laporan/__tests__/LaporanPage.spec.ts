@@ -359,7 +359,14 @@ describe('LaporanPage — CR-225 (11 laporan, PDF/Cetak/Unduh semua)', () => {
     const baris = wrapper.get('[data-testid="laporan-persentase"]')
     expect(baris.findAll('td').map((t) => t.text())).toEqual(['Persentase', '25%', '75%', '100%'])
     expect(wrapper.text()).not.toContain('Periode BKN')
-    expect(wrapper.find('[data-field="bulan"]').exists()).toBe(false)
+    // K-4: tanpa pemilih bulan — satu-satunya pemilih di halaman = Lingkup; tidak ada input bulan dan kueri tanpa `bulan`.
+    expect(wrapper.findAll('[role="combobox"]')).toHaveLength(1)
+    expect(wrapper.get('[data-testid="laporan-lingkup"]').find('[role="combobox"]').exists()).toBe(true)
+    expect(wrapper.find('input[type="month"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toMatch(/Bulan/)
+    const kueri = get.mock.calls.filter(([u]) => u === '/statistik/kinerja').map(([, c]) => (c as { params?: Record<string, unknown> })?.params ?? {})
+    expect(kueri.length).toBeGreaterThan(0)
+    for (const q of kueri) expect(q).not.toHaveProperty('bulan')
   })
 
   it('Detil JF: tabel pohon (kelompok bernomor → jabatan) + Grand Total, tanpa grafik', async () => {
@@ -379,5 +386,63 @@ describe('LaporanPage — CR-225 (11 laporan, PDF/Cetak/Unduh semua)', () => {
   it('laporan bergrafik (matriks) tetap menggulir normal, bukan page-fill', async () => {
     const { wrapper } = await mountPage('agama')
     expect(wrapper.get('[data-testid="laporan-page"]').classes()).not.toContain('page-fill')
+  })
+})
+
+describe('LaporanPage — CR-225 R1 (lingkup terpilih, race)', () => {
+  async function pilihSatker31(wrapper: Awaited<ReturnType<typeof mountPage>>['wrapper']): Promise<void> {
+    const select = wrapper.get('[data-testid="laporan-lingkup"] select').element as HTMLSelectElement
+    select.value = 'satker:31'
+    select.dispatchEvent(new Event('change'))
+    await flushPromises()
+  }
+
+  it('PDF, Unduh semua, dan Cetak memakai lingkup terpilih (satker:31)', async () => {
+    vi.mocked(ambilBerkas).mockResolvedValue({ blob: new Blob(['x']), nama: 'x' })
+    const buka = vi.spyOn(window, 'open').mockReturnValue(null)
+    const { wrapper } = await mountPage('eselon')
+    await pilihSatker31(wrapper)
+
+    await wrapper.get('[data-testid="export-trigger"]').trigger('click')
+    await flushPromises()
+    ;[...document.body.querySelectorAll<HTMLElement>('[data-testid="export-menu"] [role="menuitem"]')].find((e) => e.textContent?.includes('PDF'))!.click()
+    await flushPromises()
+    expect(ambilBerkas).toHaveBeenCalledWith('/statistik/eselon/pdf', 'statistik_eselon', { lingkup: 'satker', id: '31' })
+
+    await wrapper.get('[data-testid="laporan-unduh-semua"]').trigger('click')
+    await flushPromises()
+    expect(ambilBerkas).toHaveBeenCalledWith('/statistik/semua/xlsx', 'statistik_semua', { lingkup: 'satker', id: '31' })
+
+    await wrapper.get('[data-testid="laporan-cetak"]').trigger('click')
+    expect(buka).toHaveBeenCalledWith('/laporan/eselon/cetak?lingkup=satker&id=31', '_blank', 'noopener')
+    buka.mockRestore()
+  })
+
+  it('gagal unduh semua memakai teks yang ada "Gagal mengekspor: …"', async () => {
+    vi.mocked(ambilBerkas).mockRejectedValue({ status: 500, message: 'x', errors: null, isNetworkError: false, original: {} })
+    const { wrapper } = await mountPage('usia')
+    await wrapper.get('[data-testid="laporan-unduh-semua"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Gagal mengekspor:')
+    expect(wrapper.text()).not.toContain('Gagal mengunduh')
+  })
+
+  it('race: respons basi tipe lama (matriks) yang datang belakangan tidak menimpa tipe baru (Detil JF)', async () => {
+    const DETAIL = { jenis: 'detail-jf', judul: 'Detil Jabatan Fungsional', lingkup: { tipe: 'kementerian', id: null, nama: 'K' }, kolom: ['PNS', 'PPPK', 'TOTAL'], kelompok: [], grand_total: { pns: 0, pppk: 0, total: 0 }, periode: '2026-12-08', cache: { hit: false, ttl: 900 } }
+    let lepasLama: (v: unknown) => void = () => {}
+    get.mockImplementation(((url: string) => {
+      if (url === '/statistik/lingkup') return envelope(LINGKUP)
+      if (url === '/statistik/agama') return new Promise((r) => (lepasLama = r))
+      if (url === '/statistik/detail-jf') return envelope(DETAIL)
+      return envelope(statistik('usia'))
+    }) as never)
+    const { wrapper, router } = await mountPage('agama')
+    await router.push('/laporan/detail-jf')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="laporan-pohon"]').exists()).toBe(true)
+    lepasLama({ data: statistik('agama'), headers: {} })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="laporan-page"] h1').text()).toBe('Detil Jabatan Fungsional')
+    expect(wrapper.find('[data-testid="laporan-pohon"]').exists()).toBe(true)
   })
 })

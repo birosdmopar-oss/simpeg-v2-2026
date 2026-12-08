@@ -82,16 +82,22 @@ async function muatLingkup(): Promise<void> {
   }
 }
 
+/** R1: token permintaan — respons basi (tipe/lingkup sudah berganti, mis. matriks → pohon) diabaikan. */
+let permintaan = 0
 async function load(): Promise<void> {
+  const ini = ++permintaan
   memuat.value = true
   failure.value = null
   try {
-    mentah.value = await laporanService.statistik(tipe.value, pilihan.value)
+    const hasil = await laporanService.statistik(tipe.value, pilihan.value)
+    if (ini === permintaan) mentah.value = hasil
   } catch (error) {
-    mentah.value = null
-    failure.value = describeApiError(error).message
+    if (ini === permintaan) {
+      mentah.value = null
+      failure.value = describeApiError(error).message
+    }
   } finally {
-    memuat.value = false
+    if (ini === permintaan) memuat.value = false
   }
 }
 
@@ -146,7 +152,7 @@ async function unduhSemua(): Promise<void> {
   try {
     simpanBerkas(await laporanService.semuaXlsx(pilihan.value))
   } catch (error) {
-    notice.value = `Gagal mengunduh: ${describeApiError(error).message}`
+    notice.value = `Gagal mengekspor: ${describeApiError(error).message}`
   } finally {
     mengunduhSemua.value = false
   }
@@ -193,7 +199,7 @@ function cetak(): void {
         <div v-if="lingkupOptions.length" class="mb-4 max-w-md px-5" data-testid="laporan-lingkup">
           <UiSelect v-model="pilihan" label="Lingkup" :options="lingkupOptions" placeholder="Lingkup bawaan akun" clearable />
         </div>
-        <UiContentSkeleton v-if="!pohon && !failure" varian="pohon" class="px-5 pb-5" />
+        <UiContentSkeleton v-if="!pohon && !failure" varian="baris" class="px-5 pb-5" />
         <div v-if="pohon" class="table-fill scrollbar-slim overflow-x-auto pb-2">
           <table class="w-full min-w-[36rem] border-collapse text-left text-body1" data-testid="laporan-pohon">
             <thead>
