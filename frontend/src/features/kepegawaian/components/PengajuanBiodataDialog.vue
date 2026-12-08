@@ -6,6 +6,7 @@
  * proses nonaktif. Kirim `POST biodata/pengajuan/{id}/process`. Galat 403/404/422 ditampilkan; sukses → `processed`.
  * Dibuka dari Detail Pegawai dan halaman antrean `AntreanBiodataPage` (MAKE-014); pemilik melihat perubahannya di Data
  * Umum lewat `PerubahanBiodataTabel`.
+ * CR-232: pemberitahuan "tidak dapat diproses" = `UiNotice appearance="v5"` berjudul (Figma `2446:38197`); teks isi tetap main.
  *
  * CR-228: proses mengirim `versi` (dari detail) sebagai pengaman; 409 (`pengajuan_sudah_diproses`/`pengajuan_berubah`) dan
  * 404 (pengajuan ditarik) → toast berpesan server, dialog ditutup, dan `stale` dipancarkan supaya induk memuat ulang
@@ -120,7 +121,7 @@ async function onConfirm(payload: ApprovalPayload): Promise<void> {
   >
     <template #diff>
       <div data-testid="pengajuan-diff">
-        <UiNotice v-if="detail && !bolehProses" tone="warning" class="mb-3" data-testid="pengajuan-tidak-bisa-diproses">
+        <UiNotice v-if="detail && !bolehProses" appearance="v5" tone="warning" title="Pengajuan tidak dapat diproses" class="mb-3" data-testid="pengajuan-tidak-bisa-diproses">
           Pengajuan ini sudah diproses atau di luar lingkup Anda; tidak dapat disetujui/ditolak.
         </UiNotice>
         <img v-if="fotoUrl" :src="fotoUrl" alt="Foto yang diajukan" class="mb-3 h-28 w-24 rounded-lg object-cover" data-testid="pengajuan-foto" />

@@ -176,3 +176,79 @@ describe('approvalRowActions — item ⋮ Setujui/Tolak', () => {
     ])
   })
 })
+
+/** CR-232 (V5): ikon per mode, lebar, keyboard + ARIA (label textarea, Esc, Tab, alert galat), penghitung byte. */
+describe('ApprovalDialog V5 (CR-232)', () => {
+  it.each([
+    { mode: 'setujui' as const, kelas: 'bg-brand-secondary' },
+    { mode: 'tolak' as const, kelas: 'bg-danger-soft' },
+  ])('mode $mode: ikon lingkaran $kelas; judul + deskripsi rata tengah', async ({ mode, kelas }) => {
+    await mountDialog({ mode })
+    expect(document.body.querySelector('[data-ui="approval-icon"]')?.className).toContain(kelas)
+    expect(document.body.querySelector('[role="dialog"] .text-center')).not.toBeNull()
+  })
+
+  it.each([
+    { mode: 'tolak' as const, teks: '*' },
+    { mode: 'setujui' as const, teks: '(opsional)' },
+  ])('mode $mode: role dialog berjudul + berdeskripsi; textarea berlabel "Alasan" $teks', async ({ mode, teks }) => {
+    await mountDialog({ mode })
+    const dialog = document.body.querySelector('[role="dialog"]')!
+    expect(dialog.getAttribute('aria-labelledby')).toBeTruthy()
+    expect(dialog.getAttribute('aria-describedby')).toBeTruthy()
+    const ta = q<HTMLTextAreaElement>('approval-reason')!
+    const label = document.body.querySelector(`label[for="${ta.id}"]`)
+    expect(label?.textContent).toContain('Alasan')
+    expect(label?.textContent).toContain(teks)
+  })
+
+  it('galat alasan: textarea aria-invalid + aria-describedby ke pesan role=alert; tanpa teks bantu penghitung', async () => {
+    await mountDialog({ mode: 'tolak' })
+    expect(document.body.textContent).not.toContain('/255 byte')
+    await typeReason('é')
+    expect(document.body.textContent).not.toContain('/255 byte')
+    await typeReason('   ')
+    await clickConfirm()
+    const ta = q<HTMLTextAreaElement>('approval-reason')!
+    const err = q('approval-reason-error')!
+    expect(err.getAttribute('role')).toBe('alert')
+    expect(ta.getAttribute('aria-invalid')).toBe('true')
+    expect(ta.getAttribute('aria-describedby')).toContain(err.id)
+  })
+
+  it('Esc menutup dialog lewat update:open', async () => {
+    const wrapper = await mountDialog({ mode: 'setujui' })
+    q('approval-dialog')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(wrapper.emitted('update:open')).toEqual([[false]])
+  })
+
+  it('urutan fokus Tab: alasan → Batal → konfirmasi; tombol konfirmasi bertipe submit (Enter di form memproses)', async () => {
+    await mountDialog({ mode: 'setujui' })
+    const fokusbel = Array.from(document.body.querySelectorAll<HTMLElement>('[role="dialog"] textarea, [role="dialog"] button')).map(
+      (el) => el.getAttribute('data-testid') ?? el.textContent?.trim(),
+    )
+    expect(fokusbel).toEqual(['approval-reason', 'Batal', 'approval-confirm'])
+    expect(q<HTMLButtonElement>('approval-confirm')?.type).toBe('submit')
+  })
+
+  it('lebar 440 tanpa slot diff', async () => {
+    await mountDialog({ mode: 'setujui' })
+    expect(q('approval-dialog')?.className).toContain('max-w-[27.5rem]')
+  })
+
+  it('dilebarkan dengan slot diff', async () => {
+    await mountDialog({ mode: 'setujui' }, { diff: '<p>x</p>' })
+    expect(q('approval-dialog')?.className).toContain('max-w-[36rem]')
+  })
+
+  it('fokus awal berada di dalam dialog; tombol punya cincin fokus-visible', async () => {
+    await mountDialog({ mode: 'setujui' })
+    await flushPromises()
+    const dialog = q('approval-dialog')!
+    expect(dialog.contains(document.activeElement)).toBe(true)
+    const tombol = Array.from(dialog.querySelectorAll('button'))
+    expect(tombol).toHaveLength(2)
+    expect(tombol.every((b) => b.className.includes('focus-visible:ring-2'))).toBe(true)
+  })
+})

@@ -12,7 +12,7 @@ import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { ApprovalAksi } from '@/shared/components/approvalActions'
 import type { RowAction } from '@/shared/components/rowActions'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiCard, UiNotice, UiPagination, UiSearchInput, UiTableSkeleton } from '@/shared/ui'
+import { UiCard, UiNotice, UiPagination, UiSearchInput, UiTableSkeleton, useToast } from '@/shared/ui'
 import { formatApiDateTime } from '@/shared/utils/dateTime'
 
 import PengajuanBiodataDialog from '../components/PengajuanBiodataDialog.vue'
@@ -31,7 +31,8 @@ const total = ref(0)
 const page = ref(1)
 const search = ref('')
 const memuat = ref(false)
-const notice = ref<{ tone: 'danger' | 'success'; text: string } | null>(null)
+const toast = useToast()
+const notice = ref<{ tone: 'danger'; text: string } | null>(null)
 const prosesOpen = ref(false)
 const prosesMode = ref<ApprovalAksi>('setujui')
 const dipilih = ref<PengajuanBiodataItem | null>(null)
@@ -46,6 +47,7 @@ async function muat(): Promise<void> {
     if (saya !== token) return
     rows.value = hasil.items
     total.value = hasil.total
+    notice.value = null // R1: notice galat muat sebelumnya tidak boleh basi setelah muat berhasil
   } catch (e) {
     if (saya !== token) return
     rows.value = []
@@ -84,10 +86,8 @@ function onAction(key: string, row: PengajuanBiodataItem): void {
 }
 
 function onProcessed(hasil: PengajuanBiodataDetail): void {
-  notice.value = {
-    tone: 'success',
-    text: Number(hasil.pengajuan.flag_update) === 3 ? 'Pengajuan perubahan data umum disetujui.' : 'Pengajuan perubahan data umum ditolak.',
-  }
+  // CR-232 (A13-5): hasil proses = toast (bukan notice di atas tabel); teks tetap main.
+  toast.success(Number(hasil.pengajuan.flag_update) === 3 ? 'Pengajuan perubahan data umum disetujui.' : 'Pengajuan perubahan data umum ditolak.')
   void muat()
 }
 

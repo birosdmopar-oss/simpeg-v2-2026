@@ -7,12 +7,18 @@
  * - Emit `confirm` dengan payload body `POST …/{id}/process`: `{ aksi, reason_note }`.
  * Dialog tidak menutup sendiri saat confirm: pemanggil menutup setelah request berhasil (pola ConfirmDialog).
  * `disabled` (aditif MAKE-011): tombol Setujui/Tolak nonaktif, mis. server menyatakan data tidak lagi bisa diproses.
+ *
+ * CR-232 (V5 Fase 3, Figma Flow 13 `2446:45963`/`2446:46199`/`2446:46453`): tampilan dialog V5 seperti `ConfirmDialog`
+ * (CR-195) — lebar 440 (dengan slot `diff` dilebarkan agar tabel perbandingan terbaca), ikon dalam lingkaran (navy =
+ * Setujui, merah = Tolak), judul + deskripsi rata tengah, dua tombol pill, overlay blur. Alasan memakai `UiTextarea` V5
+ * (galat merah berikon; batas 255 byte tetap divalidasi, tanpa teks bantu penghitung — putusan Horii 08-12). API prop/emit dan
+ * semua testid tidak berubah.
  */
-import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
-import { computed, ref, useId, watch } from 'vue'
+import { CircleAlert, CircleHelp } from 'lucide-vue-next'
+import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
+import { computed, ref, watch } from 'vue'
 
-import { UiButton } from '@/shared/ui'
+import { UiSpinner, UiTextarea } from '@/shared/ui'
 
 import type { ApprovalAksi, ApprovalPayload } from './approvalActions'
 
@@ -38,8 +44,6 @@ const emit = defineEmits<{ 'update:open': [value: boolean]; confirm: [payload: A
 
 const reason = ref('')
 const touched = ref(false)
-const reasonId = useId()
-const errorId = useId()
 
 // Setiap kali dialog dibuka (atau mode berganti), mulai dari alasan kosong.
 watch(
@@ -67,6 +71,9 @@ const reasonError = computed(() => {
 
 const shownError = computed(() => (touched.value ? reasonError.value : ''))
 
+const TOMBOL =
+  'inline-flex h-[2.375rem] w-full min-w-0 shrink-0 items-center justify-center gap-2 rounded-full px-5 sm:w-auto sm:flex-1 text-[0.875rem] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60'
+
 function submit(): void {
   touched.value = true
   if (reasonError.value || props.loading || props.disabled) return
@@ -77,57 +84,67 @@ function submit(): void {
 <template>
   <DialogRoot :open="open" @update:open="emit('update:open', $event)">
     <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
+      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/20 backdrop-blur-[6px]" />
       <DialogContent
-        class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
+        class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-v5-xl border border-white/75 bg-white p-6 shadow-v5-glass-thick focus:outline-none"
+        :class="$slots.diff ? 'max-w-[36rem]' : 'max-w-[27.5rem]'"
         :data-mode="mode"
         data-testid="approval-dialog"
       >
-        <div class="mb-4 flex items-start justify-between gap-3">
-          <div>
-            <DialogTitle class="text-h5 text-slate-900">{{ title }}</DialogTitle>
-            <DialogDescription class="text-body2 text-slate-500">
-              {{ description || (isTolak ? 'Tuliskan alasan penolakan; alasan dikirim ke pengusul.' : 'Periksa data sebelum menyetujui.') }}
-            </DialogDescription>
-          </div>
-          <DialogClose class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Tutup">
-            <X class="h-5 w-5" aria-hidden="true" />
-          </DialogClose>
+        <span
+          class="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-full"
+          :class="isTolak ? 'bg-danger-soft text-danger' : 'bg-brand-secondary text-brand-primary'"
+          aria-hidden="true"
+          data-ui="approval-icon"
+        >
+          <CircleAlert v-if="isTolak" class="h-6 w-6" />
+          <CircleHelp v-else class="h-6 w-6" />
+        </span>
+        <div class="text-center">
+          <DialogTitle class="text-[1.25rem] font-semibold leading-7 tracking-[-0.3px] text-v5-text">{{ title }}</DialogTitle>
+          <DialogDescription class="mt-2 text-[0.875rem] leading-[1.375rem] text-v5-text-secondary">
+            {{ description || (isTolak ? 'Tuliskan alasan penolakan; alasan dikirim ke pengusul.' : 'Periksa data sebelum menyetujui.') }}
+          </DialogDescription>
         </div>
 
-        <div v-if="$slots.diff" class="mb-4" data-testid="approval-diff">
+        <div v-if="$slots.diff" class="mt-4 text-left" data-testid="approval-diff">
           <slot name="diff" />
         </div>
 
-        <form novalidate @submit.prevent="submit">
-          <label :for="reasonId" class="mb-1.5 block text-body2 font-medium text-slate-700">
-            Alasan<span v-if="isTolak" class="text-danger" aria-hidden="true"> *</span>
-            <span v-else class="font-normal text-slate-400"> (opsional)</span>
-          </label>
-          <textarea
-            :id="reasonId"
+        <form novalidate class="mt-4 text-left" @submit.prevent="submit">
+          <UiTextarea
             v-model="reason"
-            rows="3"
-            class="w-full rounded-xl border px-3 py-2 text-body2 text-slate-800 focus:outline-none focus:ring-2"
-            :class="shownError ? 'border-danger focus:ring-danger/30' : 'border-slate-300 focus:ring-brand-primary/30'"
+            :label="isTolak ? 'Alasan' : 'Alasan (opsional)'"
+            :required="isTolak"
             :aria-required="isTolak"
-            :aria-invalid="shownError ? 'true' : undefined"
-            :aria-describedby="shownError ? errorId : undefined"
-            data-testid="approval-reason"
+            :error="shownError"
+            :rows="3"
+            testid="approval-reason"
             @blur="touched = true"
           />
-          <p v-if="shownError" :id="errorId" role="alert" class="mt-1 text-caption text-danger" data-testid="approval-reason-error">
-            {{ shownError }}
-          </p>
-          <p v-if="error" role="alert" class="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-body2 text-danger" data-testid="approval-error">
+          <p v-if="error" role="alert" class="mt-3 rounded-v5-md bg-danger-soft px-3 py-2 text-body2 text-danger-strong" data-testid="approval-error">
             {{ error }}
           </p>
 
-          <div class="mt-6 flex justify-end gap-2">
-            <UiButton type="button" appearance="soft" variant="secondary" :disabled="loading" @click="emit('update:open', false)">Batal</UiButton>
-            <UiButton type="submit" :variant="isTolak ? 'error' : 'primary'" :loading="loading" :disabled="disabled" data-testid="approval-confirm">
+          <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row">
+            <button type="button" :class="[TOMBOL, 'bg-v5-disabled text-v5-text hover:bg-v5-secondary-hover']" :disabled="loading" @click="emit('update:open', false)">
+              Batal
+            </button>
+            <button
+              type="submit"
+              :class="[
+                TOMBOL,
+                isTolak
+                  ? 'bg-danger text-white hover:bg-danger-strong active:bg-danger-strong'
+                  : 'bg-brand-primary text-white shadow-v5-button hover:bg-brand-primary-hover active:bg-brand-primary-pressed',
+              ]"
+              :disabled="loading || disabled"
+              :aria-busy="loading || undefined"
+              data-testid="approval-confirm"
+            >
+              <UiSpinner v-if="loading" size="sm" tone="current" decorative />
               {{ confirmLabel }}
-            </UiButton>
+            </button>
           </div>
         </form>
       </DialogContent>
