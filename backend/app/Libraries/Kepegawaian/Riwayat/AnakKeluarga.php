@@ -281,6 +281,10 @@ final class AnakKeluarga
      */
     private function jagaTulis(RiwayatDefinisi $d, AuthContext $auth, array $induk, bool $hapus): void
     {
+        // CR-228: keluarga yang sedang ditinjau terkunci untuk admin; anak = isi pelengkap, pemilik boleh (S-2, versi induk
+        // dinaikkan di perbaruiInduk()).
+        KunciPengajuan::jaga($d, (int) $auth->role(), $this->status($d, $induk), true);
+
         if ($this->status($d, $induk) !== StatusRiwayat::Disetujui) {
             return;
         }
@@ -339,6 +343,11 @@ final class AnakKeluarga
 
         $model = new RiwayatModel($d, $this->koneksi()->getFieldNames($d->tabel()), $this->koneksi());
         $model->withActor($auth, static fn () => $model->update($idKeluarga, $data));
+
+        if (KunciPengajuan::jaga($d, (int) $auth->role(), $this->status($d, $induk), true)) {
+            // CR-228 S-2: anak keluarga Menunggu ditulis pemilik → versi pengajuan berubah (admin dengan versi lama → 409).
+            KunciPengajuan::naikkanVersi($this->koneksi(), $d, $nip, $idKeluarga, isset($induk['updated_at']) ? (string) $induk['updated_at'] : null);
+        }
         // MAKE-060 A5b: UPDATE riwayat_keluarga (jumlah_anak/status) = trigger keluarga legacy.
         PencatatPerubahan::catat($this->koneksi(), $d->tabel(), AturanTrigger::UPDATE, $induk, $this->induk($d, $nip, $idKeluarga, false));
 

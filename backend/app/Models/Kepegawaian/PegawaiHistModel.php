@@ -7,8 +7,9 @@ namespace App\Models\Kepegawaian;
 use App\Models\BaseAuditableModel;
 
 /**
- * Tabel `pegawai_hist` (B-01 DBV-012) — pengajuan perubahan biodata (B-03 jalur approval, B-04 proses), satu pengajuan
- * aktif (`flag_update` 1) per NIP. `flag_update`: 0 tanpa pengajuan, 1 diajukan, 2 ditolak, 3 disetujui (COMMENT DDL);
+ * Tabel `pegawai_hist` (B-01 DBV-012) — pengajuan perubahan biodata (B-03 jalur approval, B-04 proses). Sejak CR-228
+ * (DBV-037) satu baris = satu pengajuan berisi kelompok isian `kolom_diajukan`; boleh beberapa pengajuan aktif per NIP
+ * selama kelompoknya tidak beririsan (sebelumnya satu pengajuan aktif per NIP yang ditimpa). `flag_update`: 0 tanpa pengajuan, 1 diajukan, 2 ditolak, 3 disetujui (COMMENT DDL);
  * default DDL 0, jadi service menulis 1 secara eksplisit (dok DBV-012 3.1.2).
  */
 class PegawaiHistModel extends BaseAuditableModel
@@ -29,7 +30,7 @@ class PegawaiHistModel extends BaseAuditableModel
         'nama', 'glr_awal', 'glr_akhir', 'tgl_lahir', 'provinsi_lahir', 'provinsi_lahir_lain', 'kabupaten_kota_lahir',
         'kabupaten_kota_lahir_lain', 'agama', 'jenis_kelamin', 'npwp', 'nik', 'bpjs_kes', 'bpjs_ket', 'no_taspen', 'no_hp',
         'jenis_kerabat', 'no_telp_kerabat', 'status_pernikahan', 'jenis_pegawai', 'jenis_status', 'tmt_status', 'foto',
-        'keterangan', 'email', 'status', 'flag_update', 'id_pns_siasn', 'siasn_flag', 'siasn_lu', 'created_at',
+        'keterangan', 'email', 'status', 'flag_update', 'kolom_diajukan', 'id_pns_siasn', 'siasn_flag', 'siasn_lu', 'created_at',
         'updated_at', 'updated_by', 'approved_by', 'reason_note', 'show_notif', 'notif_date', 'show_ua_upt',
         'show_ua_deputi', 'show_ua_biro',
     ];

@@ -64,8 +64,10 @@ final class RiwayatTabEndpointTest extends DatabaseTestCase
         $result->assertStatus(200);
         $tabs = $this->json($result)['data']['tabs'];
         $this->assertSame(['kp', 'kgb', 'pendidikan', 'hukdis'], array_column($tabs, 'jenis'));
+        // CR-228 (aditif): `alur` = AlurRiwayat; FE hanya mengunci baris Menunggu pada alur self-service.
+        $this->assertSame(['admin', 'admin', 'self-service', 'admin'], array_column($tabs, 'alur'));
         $this->assertSame(
-            ['jenis' => 'hukdis', 'label' => 'Riwayat Hukuman Disiplin', 'can_view' => true, 'can_create' => true, 'can_edit' => true, 'can_delete' => true, 'can_process' => false],
+            ['jenis' => 'hukdis', 'label' => 'Riwayat Hukuman Disiplin', 'alur' => 'admin', 'can_view' => true, 'can_create' => true, 'can_edit' => true, 'can_delete' => true, 'can_process' => false],
             $tabs[3],
         );
     }

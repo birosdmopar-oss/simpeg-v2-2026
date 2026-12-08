@@ -73,6 +73,34 @@ beforeEach(() => {
 })
 
 describe('DetailPegawaiPage — data', () => {
+  it.each([
+    { jumlah: 2, proses: true },
+    { jumlah: 2, proses: false },
+    { jumlah: 1, proses: true },
+  ])('jumlah pengajuan aktif $jumlah dengan hak proses $proses', async ({ jumlah, proses }) => {
+    const aktif = Array.from({ length: jumlah }, (_, i) => ({
+      id_pegawai_hist: 9 + i, kolom_diajukan: [i ? 'email' : 'agama'], label_kolom: [i ? 'Email' : 'Agama'], versi: null, created_at: null,
+    }))
+    detail.mockResolvedValue(pegawaiDetail(TABS, {}, {
+      pengajuan_aktif: aktif,
+      pengajuan: { id_pegawai_hist: 8 + jumlah, flag_update: 1, reason_note: null, created_at: null, updated_at: null, notif_date: null },
+      aksi: { ubah_biodata: true, ubah_langsung: proses, koreksi_nip: proses, proses_biodata: proses },
+    }))
+    const { wrapper, router } = await mountDetail(`/pegawai/${NIP}`, proses ? Role.SUPER_ADMIN : Role.PEGAWAI)
+    const notice = wrapper.find('[data-testid="pengajuan-banyak"]')
+    const tautan = wrapper.find('[data-testid="link-antrean-biodata"]')
+    expect(notice.exists()).toBe(jumlah > 1)
+    if (jumlah > 1) expect(notice.text()).toContain('Ada 2 pengajuan perubahan data umum yang menunggu verifikasi.')
+    expect(tautan.exists()).toBe(jumlah > 1 && proses)
+    if (jumlah > 1 && proses) {
+      expect(tautan.text()).toBe('Proses di Pengajuan Data Umum')
+      expect(tautan.attributes('href')).toBe(router.resolve({ name: 'biodata-antrean' }).href)
+    }
+    expect(wrapper.find('[data-testid="pengajuan-status"]').exists()).toBe(jumlah === 1)
+    expect(wrapper.find('[data-testid="btn-setujui-pengajuan"]').exists()).toBe(jumlah === 1 && proses)
+    expect(wrapper.find('[data-testid="btn-tolak-pengajuan"]').exists()).toBe(jumlah === 1 && proses)
+  })
+
   it('memanggil GET pegawai/{nip}; kartu identitas dari kolom DDL (glr_awal, nama, glr_akhir, status, tgl_lahir)', async () => {
     const { wrapper } = await mountDetail()
     expect(detail).toHaveBeenCalledWith(NIP)
@@ -335,7 +363,7 @@ describe('DetailPegawaiPage — aksi kartu', () => {
     await flushPromises()
     const tolak = [...document.body.querySelectorAll<HTMLButtonElement>('button')].filter((b) => b.textContent?.trim() === 'Tolak').at(-1)
     tolak?.click()
-    await vi.waitFor(() => expect(prosesPengajuan).toHaveBeenCalledWith(9, { aksi: 'tolak', reason_note: 'Lengkapi NPWP' }))
+    await vi.waitFor(() => expect(prosesPengajuan).toHaveBeenCalledWith(9, { aksi: 'tolak', reason_note: 'Lengkapi NPWP', versi: null }))
     await vi.waitFor(() => expect(toastTeks()).toContain('|Pengajuan perubahan data umum ditolak.'))
   })
 

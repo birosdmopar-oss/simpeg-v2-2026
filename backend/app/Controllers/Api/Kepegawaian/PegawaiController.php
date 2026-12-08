@@ -156,12 +156,14 @@ class PegawaiController extends ApiController
         $data   = $this->payload();
         $aksi   = $data['aksi'] ?? null;
         $alasan = $data['reason_note'] ?? null;
+        $versi  = $data['versi'] ?? null; // CR-228: pengaman versi (opsional)
 
         return $this->respondSuccess($this->biodata()->prosesPengajuan(
             service('authContext'),
             (int) $id,
             is_string($aksi) ? $aksi : '',
             is_string($alasan) ? $alasan : null,
+            is_string($versi) ? $versi : null,
         ));
     }
 

@@ -45,7 +45,7 @@ final class StubBiodataService implements BiodataServiceInterface
         throw new BelumTersediaException('foto pengajuan biodata');
     }
 
-    public function prosesPengajuan(AuthContext $auth, int $idHist, string $aksi, ?string $reasonNote): array
+    public function prosesPengajuan(AuthContext $auth, int $idHist, string $aksi, ?string $reasonNote, ?string $versi = null): array
     {
         throw new BelumTersediaException('proses pengajuan biodata');
     }

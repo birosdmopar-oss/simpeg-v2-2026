@@ -142,7 +142,7 @@ final class PegawaiEndpointTest extends DatabaseTestCase
         $data = $this->json($this->asUser($super)->get("api/v1/pegawai/{$nip}"))['data'];
 
         // Descriptor engine lalu non-engine WS-2 `lkh` (MAKE-014).
-        $lkh = ['jenis' => 'lkh', 'label' => 'Laporan Kerja Harian', 'can_view' => true, 'can_create' => true, 'can_edit' => true, 'can_delete' => true, 'can_process' => false];
+        $lkh = ['jenis' => 'lkh', 'label' => 'Laporan Kerja Harian', 'alur' => null, 'can_view' => true, 'can_create' => true, 'can_edit' => true, 'can_delete' => true, 'can_process' => false];
         $this->assertSame([...service('riwayatRegistry')->descriptorUntuk($auth, $nip), $lkh], $data['tabs']);
         $this->assertSame(['kp', 'pendidikan', 'hukdis', 'lkh'], array_column($data['tabs'], 'jenis'));
         $this->assertSame('pegawai@contoh.test', $data['email']);

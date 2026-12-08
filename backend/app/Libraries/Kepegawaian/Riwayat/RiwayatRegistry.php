@@ -161,7 +161,8 @@ final class RiwayatRegistry implements RiwayatRegistryInterface
                 continue;
             }
 
-            $descriptor = ['jenis' => $d->jenis(), 'label' => $d->label()];
+            // CR-228 (review integrasi P-1, aditif): FE meniru KunciPengajuan — alur `admin` tidak dikunci saat Menunggu.
+            $descriptor = ['jenis' => $d->jenis(), 'label' => $d->label(), 'alur' => $d->alur()->value];
 
             foreach (AksiRiwayat::cases() as $aksi) {
                 $boleh = $d->boleh($aksi, $role);
@@ -181,7 +182,7 @@ final class RiwayatRegistry implements RiwayatRegistryInterface
                 $descriptor[$aksi->kunciDescriptor()] = $boleh;
             }
 
-            /** @var array{jenis: string, label: string, can_view: bool, can_create: bool, can_edit: bool, can_delete: bool, can_process: bool} $descriptor */
+            /** @var array{jenis: string, label: string, alur: string|null, can_view: bool, can_create: bool, can_edit: bool, can_delete: bool, can_process: bool} $descriptor */
             $hasil[] = $descriptor;
         }
 

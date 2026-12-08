@@ -81,7 +81,8 @@ final class LampiranEndpointTest extends DatabaseTestCase
         // tetap boleh unggah/hapus — CR-046 tidak mengubah Definisi tanpa hook.
         $this->assertSame(0, $this->db->table('pegawai_kp')->where('nip', $this->nip)->countAllResults());
         // Pegawai hanya mengelola lampiran baris yang belum disetujui (baris Disetujui terkunci, kunciBarisDisetujui()).
-        $idEntri = (string) $this->buatRiwayatPendidikanUji($this->nip, 0);
+        // Baris Ditolak di sini; baris Menunggu: testLampiranBarisMenungguPemilikBolehVersiNaikAdminTidak (CR-228 S-2).
+        $idEntri = (string) $this->buatRiwayatPendidikanUji($this->nip, 2);
 
         $unggah = $this->unggah($pegawai, $this->nip, 14, $idEntri, $this->berkasPdf('Ijazah S1 ✓.pdf'));
         $this->assertSame(201, $unggah->response()->getStatusCode(), (string) $unggah->response()->getBody());
@@ -116,11 +117,35 @@ final class LampiranEndpointTest extends DatabaseTestCase
         $this->asUser($pegawai)->delete("api/v1/pegawai/{$this->nip}/lampiran/{$baru}")->assertStatus(422);
     }
 
+    public function testLampiranBarisMenungguPemilikBolehVersiNaikAdminTidak(): void
+    {
+        // CR-228 S-2 (Horii 07-12-2026): lampiran = isi pelengkap. Pemilik boleh unggah/hapus pada baris Menunggu dan
+        // versi baris (updated_at) naik; admin satker 422 data_sedang_diajukan.
+        $pegawai  = $this->akun($this->nip, Role::PEGAWAI);
+        $admin3   = $this->akun($this->buatPegawaiDiSatker($this->satker), Role::ADMIN_SATKER);
+        $menunggu = $this->buatRiwayatPendidikanUji($this->nip, 0);
+        $versi    = fn (): string => (string) $this->db->table('riwayat_pendidikan')->where('id_riwayat_pendidikan', $menunggu)->get()->getRow()->updated_at;
+        $v0       = $versi();
+
+        $unggah = $this->unggah($pegawai, $this->nip, 14, (string) $menunggu, $this->berkasPdf());
+        $this->assertSame(201, $unggah->response()->getStatusCode(), (string) $unggah->response()->getBody());
+        $v1 = $versi();
+        $this->assertNotSame($v0, $v1, 'unggah menaikkan versi');
+        $kedua = (int) $this->json($this->unggah($pegawai, $this->nip, 14, (string) $menunggu, $this->berkasPdf('kedua.pdf')))['data']['id_attachment'];
+
+        $this->asUser($pegawai)->delete("api/v1/pegawai/{$this->nip}/lampiran/{$kedua}")->assertStatus(200);
+        $this->assertGreaterThan($v1, $versi(), 'unggah kedua + hapus menaikkan versi');
+
+        $tolak = $this->unggah($admin3, $this->nip, 14, (string) $menunggu, $this->berkasPdf());
+        $this->assertSame(422, $tolak->response()->getStatusCode(), (string) $tolak->response()->getBody());
+        $this->assertSame('data_sedang_diajukan', $this->json($tolak)['code'] ?? null);
+    }
+
     public function testRole2PnsTidakBolehUnggahHapusLampiranPendidikanNyata(): void
     {
         $this->pakaiDefinisiProduksi();
         $pegawai = $this->akun($this->nip, Role::PEGAWAI);
-        $idEntri = (string) $this->buatRiwayatPendidikanUji($this->nip, 0);
+        $idEntri = (string) $this->buatRiwayatPendidikanUji($this->nip, 2); // Ditolak: Menunggu terkunci sejak CR-228
 
         // Selama CPNS: aturan lama (boleh unggah & hapus lampiran baris sendiri yang belum disetujui).
         $this->jadikanCpns($this->nip, true);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Libraries\Kepegawaian\Pegawai;
 
 use App\Constants\Role;
+use App\Exceptions\ApiException;
 use App\Exceptions\ForbiddenException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
@@ -36,7 +37,13 @@ use Throwable;
  *   Bug legacy tidak ditiru: `sp_process` menyalin seluruh pengajuan ke `pegawai` juga saat ditolak (:1098).
  * - Penanda notifikasi seperti trigger `pegawai_hist_beUpd` (1 → 2/3: `show_notif` 1, `notif_date`), `approved_by`,
  *   `show_ua_upt` (role 3 bersatker) / `show_ua_deputi` (role 3 tanpa satker) / `show_ua_biro` (role 1) (:1095-1103).
- * - Pengajuan yang sudah diproses, atau `pegawai.flag_update` ≠ 1 (legacy :430-433) → 422 `errors.aksi`.
+ * - CR-228 (Horii 07-12-2026, K1): beberapa pengajuan aktif per NIP (kelompok tidak beririsan, `kolom_diajukan`
+ *   DBV-037). Setujui hanya menyalin kolom KELOMPOK pengajuan itu (email akun hanya bila `email` diajukan, foto galeri
+ *   hanya bila `foto` diajukan); NULL = pengajuan lama → seluruh KOLOM_BIODATA seperti sebelumnya. `pegawai.flag_update`
+ *   = 1 selama masih ada pengajuan aktif lain, selain itu 3/2. Diff detail hanya kelompok pengajuan itu.
+ * - Pengaman versi (K1, D-5): pengajuan yang sudah diproses, atau `pegawai.flag_update` ≠ 1 (legacy :430-433) → 409
+ *   `pengajuan_sudah_diproses` (sebelumnya 422 `errors.aksi`); `versi` (= `updated_at` pengajuan yang dilihat) dikirim dan
+ *   berbeda → 409 `pengajuan_berubah`.
  *
  * Deviasi [V2]: yang disalin hanya kolom biodata (bukan `status`, `nip`, kolom SIASN/audit — legacy menyalin baris
  * pengajuan utuh termasuk `status` saat pengajuan dibuat); legacy `process` tidak memeriksa lingkup role 3 (hanya
@@ -89,7 +96,7 @@ final class ApprovalBiodata
         $perPage = $query->perPage(self::PER_PAGE_DEFAULT, self::PER_PAGE_MAX);
 
         $builder = $this->db->table('pegawai_hist')
-            ->select('pegawai_hist.id_pegawai_hist, pegawai_hist.nip, pegawai_hist.nama, pegawai_hist.glr_awal, pegawai_hist.glr_akhir, pegawai_hist.created_at, pegawai_hist.updated_at')
+            ->select('pegawai_hist.id_pegawai_hist, pegawai_hist.nip, pegawai_hist.nama, pegawai_hist.glr_awal, pegawai_hist.glr_akhir, pegawai_hist.kolom_diajukan, pegawai_hist.created_at, pegawai_hist.updated_at')
             ->select('pegawai_mutasi_jabatan.unit, pegawai_mutasi_jabatan.satker, pegawai_mutasi_jabatan.jabatan')
             ->join('pegawai_mutasi_jabatan', 'pegawai_mutasi_jabatan.nip = pegawai_hist.nip', 'left')
             ->where('pegawai_hist.flag_update', PegawaiHistModel::FLAG_DIAJUKAN);
@@ -102,12 +109,12 @@ final class ApprovalBiodata
         if ($this->scope instanceof PegawaiScopeProsesInterface) {
             $this->scope->terapkanKeQueryProses($builder, $auth, 'pegawai_hist.nip');
             $total = (clone $builder)->countAllResults();
-            $rows  = $builder->orderBy('pegawai_hist.updated_at', 'DESC')->orderBy('pegawai_hist.id_pegawai_hist', 'DESC')
+            $rows  = $builder->orderBy('pegawai_hist.created_at', 'DESC')->orderBy('pegawai_hist.id_pegawai_hist', 'DESC')
                 ->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
         } else {
             // Scope tanpa filter query jalur proses (fake test): saring per baris dengan bolehProses().
             $semua = array_values(array_filter(
-                $builder->orderBy('pegawai_hist.updated_at', 'DESC')->orderBy('pegawai_hist.id_pegawai_hist', 'DESC')->get()->getResultArray(),
+                $builder->orderBy('pegawai_hist.created_at', 'DESC')->orderBy('pegawai_hist.id_pegawai_hist', 'DESC')->get()->getResultArray(),
                 fn (array $row): bool => $this->scope->bolehProses($auth, (string) $row['nip']),
             ));
             $total = count($semua);
@@ -116,9 +123,9 @@ final class ApprovalBiodata
 
         return [
             'items' => array_map(static function (array $row): array {
-                $row['tgl_permohonan'] = $row['updated_at'] ?? $row['created_at'];
+                $row['tgl_permohonan'] = $row['created_at'] ?? $row['updated_at'];
 
-                return $row;
+                return self::denganKelompok($row);
             }, $rows),
             'total'    => $total,
             'page'     => $page,
@@ -145,7 +152,7 @@ final class ApprovalBiodata
         $email   = $this->emailAkun($nip);
 
         return [
-            'pengajuan'   => $this->tampil($hist),
+            'pengajuan'   => ['ada_foto' => KelompokBiodata::fotoDiajukan($hist)] + self::denganKelompok($this->tampil($hist)),
             'pegawai'     => $this->tampil($pegawai) + ['email' => $email],
             'perubahan'   => $this->perubahan($hist, $pegawai, $email),
             'can_process' => (int) $hist['flag_update'] === PegawaiHistModel::FLAG_DIAJUKAN
@@ -164,15 +171,14 @@ final class ApprovalBiodata
             throw new ForbiddenException('Anda tidak berhak melihat pengajuan ini.');
         }
 
-        $path = (string) ($hist['foto'] ?? '');
-
-        return $path === '' ? null : $path;
+        // CR-228 (review R-4): hanya foto yang benar-benar diajukan; baris tanpa kelompok `foto` → null (404).
+        return KelompokBiodata::fotoDiajukan($hist) ? (string) $hist['foto'] : null;
     }
 
     /**
      * @return array<string, mixed> detail pengajuan sesudah diproses
      */
-    public function proses(AuthContext $auth, int $id, string $aksi, ?string $reasonNote): array
+    public function proses(AuthContext $auth, int $id, string $aksi, ?string $reasonNote, ?string $versi = null): array
     {
         // Urutan: role (403) → pengajuan ada (404) → lingkup proses (403) → validasi (422).
         $this->wajibRoleProses($auth);
@@ -200,7 +206,7 @@ final class ApprovalBiodata
         $this->db->transBegin();
 
         try {
-            $this->prosesTerkunci($auth, $id, $nip, $aksi, $alasan === '' ? null : $alasan);
+            $this->prosesTerkunci($auth, $id, $nip, $aksi, $alasan === '' ? null : $alasan, $versi);
 
             if ($this->db->transStatus() === false) {
                 throw new \RuntimeException('Transaksi proses biodata gagal.');
@@ -218,7 +224,7 @@ final class ApprovalBiodata
         return $this->detail($auth, $id) + ['email_skipped' => $this->emailDilewati];
     }
 
-    private function prosesTerkunci(AuthContext $auth, int $id, string $nip, string $aksi, ?string $alasan): void
+    private function prosesTerkunci(AuthContext $auth, int $id, string $nip, string $aksi, ?string $alasan, ?string $versi): void
     {
         $tPegawai = $this->db->escapeIdentifiers($this->db->prefixTable('pegawai'));
         $tHist    = $this->db->escapeIdentifiers($this->db->prefixTable('pegawai_hist'));
@@ -230,8 +236,16 @@ final class ApprovalBiodata
         }
 
         if ((int) $hist['flag_update'] !== PegawaiHistModel::FLAG_DIAJUKAN || (int) $pegawai['flag_update'] !== PegawaiHistModel::FLAG_DIAJUKAN) {
-            throw ValidationException::forField('aksi', 'Pengajuan ini sudah diproses atau tidak lagi berlaku.');
+            throw new ApiException('Pengajuan ini sudah diproses atau tidak lagi berlaku.', 409, null, 'pengajuan_sudah_diproses');
         }
+
+        if ($versi !== null && trim($versi) !== '' && trim($versi) !== (string) ($hist['updated_at'] ?? '')) {
+            throw new ApiException('Pengajuan berubah sejak dibuka; muat ulang.', 409, null, 'pengajuan_berubah');
+        }
+
+        $kelompok  = KelompokBiodata::urai($hist['kolom_diajukan'] ?? null);
+        $lainAktif = $this->db->table('pegawai_hist')->where('nip', $nip)->where('flag_update', PegawaiHistModel::FLAG_DIAJUKAN)
+            ->where('id_pegawai_hist !=', $id)->countAllResults() > 0;
 
         $sekarang = gmdate('Y-m-d H:i:s');
         $flag     = $aksi === 'setujui' ? PegawaiHistModel::FLAG_DISETUJUI : PegawaiHistModel::FLAG_DITOLAK;
@@ -252,10 +266,13 @@ final class ApprovalBiodata
             'show_ua_biro'   => $auth->role() === Role::SUPER_ADMIN ? 1 : 0,
         ]));
 
-        $ubahPegawai = ['flag_update' => $flag, 'updated_by' => $auth->idPengguna(), 'updated_at' => $sekarang];
+        $ubahPegawai = ['flag_update' => $lainAktif ? PegawaiHistModel::FLAG_DIAJUKAN : $flag, 'updated_by' => $auth->idPengguna(), 'updated_at' => $sekarang];
 
         if ($flag === PegawaiHistModel::FLAG_DISETUJUI) {
-            $ubahPegawai += array_intersect_key($hist, array_flip(self::KOLOM_BIODATA));
+            // CR-228: hanya kolom kelompok pengajuan ini — nilai kolom lain di hist adalah salinan lama dan menyalinnya akan
+            // mengembalikan field yang sudah disetujui lewat pengajuan lain. NULL (pengajuan lama, mengunci semua) = semua.
+            $kolom = $kelompok === null ? self::KOLOM_BIODATA : array_values(array_intersect(self::KOLOM_BIODATA, KelompokBiodata::kolom($kelompok)));
+            $ubahPegawai += array_intersect_key($hist, array_flip($kolom));
         }
 
         $pegawaiModel = new PegawaiModel($this->db);
@@ -267,14 +284,16 @@ final class ApprovalBiodata
             return;
         }
 
-        $foto = (string) ($hist['foto'] ?? '');
+        $foto = $kelompok === null || in_array('foto', $kelompok, true) ? (string) ($hist['foto'] ?? '') : '';
 
         if ($foto !== '' && $foto !== (string) ($pegawai['foto'] ?? '') && $this->db->table('pegawai_foto')->where('nip', $nip)->where('foto', $foto)->countAllResults() === 0) {
             $fotoModel = new PegawaiFotoModel($this->db);
             $fotoModel->withActor($auth, static fn () => $fotoModel->insert(['nip' => $nip, 'foto' => $foto, 'created_at' => $sekarang]));
         }
 
-        $this->emailDilewati = ! $this->sinkronEmail($auth, $nip, $hist['email'] === null ? null : (string) $hist['email']);
+        if ($kelompok === null || in_array('email', $kelompok, true)) {
+            $this->emailDilewati = ! $this->sinkronEmail($auth, $nip, $hist['email'] === null ? null : (string) $hist['email']);
+        }
     }
 
     /**
@@ -318,9 +337,12 @@ final class ApprovalBiodata
      */
     private function perubahan(array $hist, array $pegawai, ?string $email): array
     {
-        $hasil = [];
+        $hasil    = [];
+        $kelompok = KelompokBiodata::urai($hist['kolom_diajukan'] ?? null);
+        // CR-228: hanya kelompok pengajuan ini (NULL = pengajuan lama → semua kolom seperti sebelumnya).
+        $daftar = $kelompok === null ? self::KOLOM_BIODATA : array_values(array_intersect(self::KOLOM_BIODATA, KelompokBiodata::kolom($kelompok)));
 
-        foreach (self::KOLOM_BIODATA as $kolom) {
+        foreach ($daftar as $kolom) {
             $lama = $pegawai[$kolom] ?? null;
             $baru = $hist[$kolom] ?? null;
 
@@ -332,11 +354,29 @@ final class ApprovalBiodata
             }
         }
 
-        if ((string) $email !== (string) ($hist['email'] ?? '')) {
+        if (($kelompok === null || in_array('email', $kelompok, true)) && (string) $email !== (string) ($hist['email'] ?? '')) {
             $hasil[] = ['kolom' => 'email', 'lama' => $email, 'baru' => $hist['email']];
         }
 
         return $hasil;
+    }
+
+    /**
+     * CR-228: `kolom_diajukan` (list kelompok; null = pengajuan lama, semua), `label_kolom`, `versi` (= `updated_at`, dikirim
+     * balik saat proses).
+     *
+     * @param array<string, mixed> $row baris `pegawai_hist`
+     *
+     * @return array<string, mixed>
+     */
+    public static function denganKelompok(array $row): array
+    {
+        $kelompok              = KelompokBiodata::urai($row['kolom_diajukan'] ?? null);
+        $row['kolom_diajukan'] = $kelompok;
+        $row['label_kolom']    = KelompokBiodata::label($kelompok ?? array_keys(KelompokBiodata::KOLOM));
+        $row['versi']          = $row['updated_at'] ?? null;
+
+        return $row;
     }
 
     /**

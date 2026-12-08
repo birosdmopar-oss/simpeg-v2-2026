@@ -65,6 +65,8 @@ const props = withDefaults(
     testid?: string
     /** CR-230: `v5` = tampilan isian/berkas/banner galat V5 (Figma Fase 3). */
     appearance?: 'default' | 'v5'
+    /** CR-228: isian terkunci (nama isian → keterangan, mis. "Sedang ditinjau admin"); dinonaktifkan, nilai tetap nilai aktif. */
+    terkunci?: Record<string, string>
   }>(),
   {
     lampiran: () => [],
@@ -81,6 +83,7 @@ const props = withDefaults(
     cancelLabel: 'Batal',
     testid: 'riwayat',
     appearance: 'default',
+    terkunci: () => ({}),
   },
 )
 
@@ -89,7 +92,8 @@ const emit = defineEmits<{ submit: [values: Record<string, string>, berkas: Berk
 const blank = (): Record<string, string> => Object.fromEntries(props.fields.map((f) => [f.name, props.initial[f.name] ?? '']))
 
 const { errors, values, handleSubmit, resetForm, defineField, setFieldError, setFieldValue } = useForm<Record<string, string>>({
-  validationSchema: toTypedSchema(buildRiwayatSchema(props.fields)),
+  // Skema dihitung ulang bila `terkunci` berubah (detail dimuat ulang): isian terkunci tidak diwajibkan.
+  validationSchema: computed(() => toTypedSchema(buildRiwayatSchema(props.fields.map((f) => (props.terkunci[f.name] ? { ...f, required: false, requiredWhen: undefined } : f))))),
   initialValues: blank(),
 })
 
@@ -242,7 +246,8 @@ async function onRefChange(f: FieldDef, value: string): Promise<void> {
 
 const visible = (f: FieldDef): boolean => fieldVisible(f, values as Record<string, string | undefined>)
 /** Tanda wajib (*) isian: `required`, atau `requiredWhen` yang terpenuhi untuk nilai form saat ini. */
-const wajib = (f: FieldDef): boolean => fieldWajib(f, values as Record<string, string | undefined>)
+const wajib = (f: FieldDef): boolean => !props.terkunci[f.name] && fieldWajib(f, values as Record<string, string | undefined>)
+const terkunciIsian = (f: FieldDef): boolean => Boolean(props.terkunci[f.name])
 
 // Isian hitung (`compute`): diperbarui setiap kali isian lain berubah; hanya-baca selama hasilnya bukan null. Saat
 // Edit, nilai tersimpan baris tidak ditimpa sampai pengguna mengubah isian (baris legacy, mis. kategori SKP lama).
@@ -380,7 +385,7 @@ const fieldError = (name: string): string => galatJamak[name] || (errors.value[n
 const fileError = (id: number): string => berkasError[id] ?? (berkasServerDijawab[id] ? '' : (props.serverErrors?.berkas[id] ?? ''))
 const kolomError = (def: BerkasKolomDef): string =>
   berkasError[def.kolom] || (berkasServerDijawab[`berkas.${def.kolom}`] ? '' : (props.serverErrors?.fields[`berkas.${def.kolom}`] ?? ''))
-const helpText = (f: FieldDef): string => fieldError(f.name) || f.hint || ''
+const helpText = (f: FieldDef): string => fieldError(f.name) || props.terkunci[f.name] || f.hint || ''
 
 const v5 = computed(() => props.appearance === 'v5')
 /** CR-230: jumlah isian yang ditolak server (422) — untuk banner galat V5. */
@@ -405,9 +410,9 @@ const judulBanner = computed(() => {
             :name="f.name"
             :label="f.label"
             :required="wajib(f)"
-            :disabled="busy"
+            :disabled="busy || terkunciIsian(f)"
             :error="fieldError(f.name)"
-            :hint="f.hint"
+            :hint="terkunci[f.name] || f.hint"
             :placeholder="f.placeholder"
             :max-chars="batasField(f)"
             :data-field="f.name"
@@ -417,7 +422,7 @@ const judulBanner = computed(() => {
             :model-value="models[f.name].value"
             :label="f.label"
             :required="wajib(f)"
-            :disabled="busy"
+            :disabled="busy || terkunciIsian(f)"
             :options="refs.options(f.name)"
             :placeholder="`Pilih ${f.label.toLowerCase()}...`"
             :clearable="!wajib(f)"
@@ -460,7 +465,7 @@ const judulBanner = computed(() => {
             :label="f.label"
             :name="`${testid}-${f.name}`"
             :required="wajib(f)"
-            :disabled="busy"
+            :disabled="busy || terkunciIsian(f)"
             :options="f.options ?? []"
             :state="fieldError(f.name) ? 'error' : 'default'"
             :help-text="helpText(f)"
@@ -472,7 +477,7 @@ const judulBanner = computed(() => {
             v-model="models[f.name].value"
             :label="f.label"
             :required="wajib(f)"
-            :disabled="busy"
+            :disabled="busy || terkunciIsian(f)"
             :options="f.options ?? []"
             :placeholder="`Pilih ${f.label.toLowerCase()}...`"
             :clearable="!wajib(f)"
@@ -487,7 +492,7 @@ const judulBanner = computed(() => {
             :suggestions="f.suggestEntity ? refs.saran(f.name) : undefined"
             :label="f.label"
             :required="wajib(f)"
-            :disabled="busy"
+            :disabled="busy || terkunciIsian(f)"
             :readonly="terkunciHitung(f)"
             :type="f.type === 'date' ? 'date' : 'text'"
             :inputmode="f.type === 'number' ? 'numeric' : undefined"

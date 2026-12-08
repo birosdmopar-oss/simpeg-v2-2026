@@ -148,6 +148,7 @@ final class SkemaD1
                 'email'                     => 'varchar(256) null',
                 'status'                    => 'tinyint',
                 'flag_update'               => 'tinyint',
+                'kolom_diajukan'            => 'varchar(500) null', // DBV-037 (CR-228)
                 'id_pns_siasn'              => 'varchar(100) null',
                 'siasn_flag'                => 'tinyint null',
                 'siasn_lu'                  => 'datetime null',
@@ -180,6 +181,7 @@ final class SkemaD1
                 'status_pernikahan' => '1: Menikah, 2: Tidak Menikah',
                 'status'            => '1: Aktif, 2: Tidak Aktif, 10: Deleted',
                 'flag_update'       => '0: No Update, 1: Update Exist, 2: Update Rejected, 3: Update Approved',
+                'kolom_diajukan'    => 'CR-228: kelompok isian biodata yang diajukan (dipisah koma); NULL = pengajuan lama, mengunci semua',
                 'show_notif'        => '0: Not Show, 1: Show, 3: Viewed',
             ],
             'primary' => ['id_pegawai_hist'],

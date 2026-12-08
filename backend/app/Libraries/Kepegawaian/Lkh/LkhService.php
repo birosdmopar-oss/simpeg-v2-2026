@@ -370,6 +370,7 @@ final class LkhService implements LkhServiceInterface
         return [
             'jenis'       => 'lkh',
             'label'       => 'Laporan Kerja Harian',
+            'alur'        => null, // CR-228: bukan riwayat engine, tidak terkena KunciPengajuan
             'can_view'    => true,
             'can_create'  => $tulis,
             'can_edit'    => $tulis,

@@ -47,6 +47,7 @@ import {
   type StateMessageType,
 } from '@/shared/ui'
 
+import { galatKonflikProses } from '../kunciPengajuan'
 import { describeApiError, splitValidationErrors, type ApiFailure, type RiwayatValidationErrors } from '../services/apiErrors'
 import { lampiranService } from '../services/lampiran.service'
 import { STATUS_RIWAYAT, STATUS_RIWAYAT_LABELS, type JenisEngine, type RiwayatRow, type RiwayatTabDescriptor } from '../types'
@@ -222,10 +223,24 @@ function terkunci(row: RiwayatRow, roles: readonly number[] | undefined): boolea
   return rowStatus(row) === STATUS_RIWAYAT.DISETUJUI && auth.role !== null && (roles ?? []).includes(auth.role)
 }
 
+/**
+ * CR-228 (K4): baris Menunggu/Diproses sedang ditinjau admin → isi tidak bisa diubah siapa pun; lampiran dan anak hanya
+ * boleh ditambah/diubah PEMILIK (UL_PEGAWAI, putusan S-2; versi baris naik sehingga admin yang membuka lebih dulu mendapat 409).
+ * Admin tetap boleh MELIHAT/mengunduh lampiran, anak, dan berkas sebelum memutus: dialognya dibuka dalam mode baca
+ * (`bacaSaja`, tanpa unggah/hapus/tambah/ubah).
+ */
+// Hanya alur `self-service` dikunci BE (KunciPengajuan); alur `admin` dan tab tanpa alur (null/tanpa nilai) tidak.
+const sedangDitinjau = (row: RiwayatRow): boolean =>
+  props.descriptor.alur === 'self-service' && (rowStatus(row) === STATUS_RIWAYAT.MENUNGGU || rowStatus(row) === STATUS_RIWAYAT.DIPROSES)
+const pemilik = computed(() => auth.role !== null && UL_PEGAWAI.includes(auth.role))
+/** Admin pada baris yang sedang ditinjau: lampiran/anak hanya dilihat/diunduh. */
+const bacaSaja = (row: RiwayatRow | null): boolean => row !== null && sedangDitinjau(row) && !pemilik.value
+
 function rowActions(row: RiwayatRow): RowAction[] {
   const busy = processBusy.value && processing.value === row
+  const ditinjau = sedangDitinjau(row)
   return [
-    { key: 'edit', label: 'Edit', hidden: !canEdit.value, disabled: terkunci(row, props.config.kunciUbahDisetujuiRole) },
+    { key: 'edit', label: 'Edit', hidden: !canEdit.value, disabled: ditinjau || terkunci(row, props.config.kunciUbahDisetujuiRole) },
     ...approvalRowActions({ canProcess: props.descriptor.can_process, status: rowStatus(row), busy }),
     { key: 'lampiran', label: 'Lampiran', hidden: !hasLampiran.value },
     { key: 'anak', label: 'Anak', hidden: !props.config.kelolaAnak },
@@ -377,11 +392,19 @@ async function onProcess(payload: ApprovalPayload): Promise<void> {
   processBusy.value = true
   processError.value = ''
   try {
-    await riwayatService.process(props.nip, jenis.value, rowId(row), payload)
+    await riwayatService.process(props.nip, jenis.value, rowId(row), { ...payload, versi: (row.updated_at as string | null | undefined) ?? null })
     processOpen.value = false
     toast.success(payload.aksi === 'setujui' ? `Data ${rowLabel(row)} disetujui.` : `Data ${rowLabel(row)} ditolak.`)
     await load()
   } catch (error) {
+    const konflik = galatKonflikProses(error)
+    if (konflik) {
+      // CR-228: 409 (sudah diproses/berubah) atau 404 (ditarik pemilik) → toast berpesan server + muat ulang daftar.
+      processOpen.value = false
+      toast.error(konflik.pesan)
+      await load()
+      return
+    }
     const split = splitValidationErrors(error, ['reason_note', 'aksi'])
     processError.value = split.fields.reason_note ?? split.general[0] ?? describeApiError(error).message
   } finally {
@@ -524,6 +547,7 @@ const TH = 'bg-slate-50 px-5 pb-3 pt-4 align-bottom text-[0.8125rem] font-semibo
       :descriptor="descriptor"
       :id-entri="rowId(lampiranRow)"
       :subject="rowLabel(lampiranRow)"
+      :baca-saja="bacaSaja(lampiranRow)"
     />
 
     <KeluargaAnakDialog
@@ -532,7 +556,7 @@ const TH = 'bg-slate-50 px-5 pb-3 pt-4 align-bottom text-[0.8125rem] font-semibo
       :nip="nip"
       :id-keluarga="rowId(anakRow)"
       :subject="rowLabel(anakRow)"
-      :izin-ubah="descriptor.can_edit"
+      :izin-ubah="descriptor.can_edit && !bacaSaja(anakRow)"
       :terkunci-ubah="terkunci(anakRow, config.kunciUbahDisetujuiRole)"
       :terkunci-hapus="terkunci(anakRow, config.kunciHapusDisetujuiRole)"
       @changed="load"

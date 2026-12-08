@@ -13,6 +13,8 @@ import type { RiwayatTabDescriptor } from '../types'
 import type { RiwayatJenisConfig } from './riwayat.config'
 
 defineProps<{
+  /** CR-228: mode baca (admin pada baris yang sedang ditinjau) — hanya melihat/mengunduh, tanpa unggah/hapus. */
+  bacaSaja?: boolean
   open: boolean
   nip: string
   config: RiwayatJenisConfig
@@ -50,8 +52,8 @@ const emit = defineEmits<{ 'update:open': [value: boolean] }>()
             :target="{ id_riwayat: def.id_riwayat, id_entri: idEntri }"
             :aturan="def"
             :title="def.label"
-            :can-upload="descriptor.can_create || descriptor.can_edit"
-            :can-delete="descriptor.can_delete || descriptor.can_edit"
+            :can-upload="!bacaSaja && (descriptor.can_create || descriptor.can_edit)"
+            :can-delete="!bacaSaja && (descriptor.can_delete || descriptor.can_edit)"
           />
         </div>
       </DialogContent>

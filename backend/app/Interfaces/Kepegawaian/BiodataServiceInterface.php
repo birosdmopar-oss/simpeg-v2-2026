@@ -17,7 +17,8 @@ interface BiodataServiceInterface
 {
     /**
      * Ubah biodata (Matriks `hr/employee/edit` = role 1, 2, 3, 6, 7). Role 1 → langsung ke `pegawai`; role 2/3/6/7 →
-     * `pegawai.flag_update` = 1 + satu `pegawai_hist` diajukan per NIP (pengajuan aktif diperbarui, bukan ditambah).
+     * `pegawai.flag_update` = 1 + satu baris `pegawai_hist` BARU per pengajuan (`kolom_diajukan`). CR-228: kelompok isian yang
+     * sedang diajukan → 422 `field_sedang_ditinjau` / `field_sedang_diajukan` (role 1); tanpa perubahan → 422 `tanpa_perubahan`.
      * Urutan: role (403) → lingkup `bolehUbah` (403) → NIP (404) → validasi (422 per kolom DDL; berkas foto `foto`).
      *
      * @param array<string, mixed> $data kolom DDL `pegawai` + `email` (akun) + `jenis_kerabat_lain`
@@ -74,9 +75,10 @@ interface BiodataServiceInterface
 
     /**
      * B-04: `$aksi` 'setujui' | 'tolak' (alasan wajib saat tolak, 422). Urutan 403 role → 404 → 403 lingkup proses →
-     * 422 validasi/status.
+     * 422 validasi. CR-228: sudah diproses → 409 `pengajuan_sudah_diproses`; `$versi` (= `versi`/`updated_at` pengajuan
+     * yang dilihat, opsional) berbeda → 409 `pengajuan_berubah`.
      *
      * @return array<string, mixed> detail pengajuan sesudah diproses
      */
-    public function prosesPengajuan(AuthContext $auth, int $idHist, string $aksi, ?string $reasonNote): array;
+    public function prosesPengajuan(AuthContext $auth, int $idHist, string $aksi, ?string $reasonNote, ?string $versi = null): array;
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Libraries\Kepegawaian\Pegawai;
 
 use App\Constants\Role;
+use App\Exceptions\ApiException;
 use App\Exceptions\ForbiddenException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
@@ -30,12 +31,14 @@ use Throwable;
  *
  * - Role (Matriks `hr/employee/edit/{nip?}` = 1, 2, 3, 6, 7) → 403; lingkup `PegawaiScope::bolehUbah` (UL_PEGAWAI hanya
  *   NIP sendiri, role 3 `validateAccess_AP`) → 403; NIP → 404; pegawai berstatus 10 Dihapus → 403 [V2].
- * - Role 1 = jalur LANGSUNG: kolom `pegawai` diperbarui, `flag_update` = 0, email akun `pengguna` disinkron bila berubah
- *   (:420-440). Pengajuan aktif (flag 1) ditandai 2 Ditolak TANPA alasan (:410-418) dengan `show_notif` 1 + `notif_date`
- *   seperti trigger `pegawai_hist_beUpd` [K] (keputusan user 13-10-2026: murni legacy).
- * - Role 2/3/6/7 = jalur PENGAJUAN: `pegawai.flag_update` = 1, `pegawai` lain tidak berubah; satu `pegawai_hist` per NIP —
- *   pengajuan aktif (flag 1) diperbarui, selain itu baris baru = salinan `pegawai` + perubahan + email, `approved_by`/
- *   `reason_note` NULL, `show_*` 0 (:444-466).
+ * - Role 1 = jalur LANGSUNG: kolom `pegawai` diperbarui, email akun `pengguna` disinkron bila berubah (:420-440).
+ *   CR-228 K5 (Horii 07-12-2026, menyimpang dari legacy :410-418 yang menolak pengajuan aktif tanpa alasan): kelompok yang
+ *   sedang diajukan (KelompokBiodata) tidak boleh diubah langsung → 422 `field_sedang_diajukan`; pengajuan aktif TIDAK
+ *   lagi ditolak otomatis; `flag_update` = 1 selama masih ada pengajuan aktif, selain itu 0.
+ * - Role 2/3/6/7 = jalur PENGAJUAN (CR-228 K1, menyimpang dari legacy :444-466 yang menimpa pengajuan aktif): setiap
+ *   pengajuan = baris `pegawai_hist` BARU berisi hanya kelompok yang berubah (`kolom_diajukan`, DBV-037; kolom lain =
+ *   salinan `pegawai`). Kelompok yang sedang ditinjau pengajuan aktif lain → 422 `field_sedang_ditinjau` tanpa menulis apa
+ *   pun; tanpa perubahan → 422 `tanpa_perubahan`. `pegawai.flag_update` = 1, `pegawai` lain tidak berubah.
  * - Foto profil (`foto`, jpg/jpeg/png, 5 MB [K] :358-371) wajib bila pegawai belum punya foto (:916-923). Disimpan lewat
  *   KolomBerkas (penyimpanan v2, bukan arsip remote legacy). Jalur langsung: `pegawai.foto` + baris `pegawai_foto` bila
  *   pasangan (nip, foto) belum ada (pengganti trigger `pegawai_afUpd`, dok DBV-012 5.1); jalur pengajuan:
@@ -157,9 +160,9 @@ final class BiodataService implements BiodataServiceInterface
         return ['isi' => $isi, 'mime' => self::mimeGambar($isi, 'Foto pengajuan tidak tersedia.'), 'nama' => 'foto_pengajuan_' . $idHist . '.' . pathinfo((string) $path, PATHINFO_EXTENSION)];
     }
 
-    public function prosesPengajuan(AuthContext $auth, int $idHist, string $aksi, ?string $reasonNote): array
+    public function prosesPengajuan(AuthContext $auth, int $idHist, string $aksi, ?string $reasonNote, ?string $versi = null): array
     {
-        return $this->approval()->proses($auth, $idHist, $aksi, $reasonNote);
+        return $this->approval()->proses($auth, $idHist, $aksi, $reasonNote, $versi);
     }
 
     private function approval(): ApprovalBiodata
@@ -212,13 +215,22 @@ final class BiodataService implements BiodataServiceInterface
             throw new ForbiddenException('Data pegawai yang sudah dihapus tidak bisa diubah.');
         }
 
-        $akun    = $db->table('pengguna')->select('id_pengguna, email')->where('nip', $nip)->get()->getRowArray();
-        $hasil   = (new ValidasiBiodata($db))->periksa($role, $data, $pegawai, is_array($akun) ? $akun['email'] : null);
-        $param   = $hasil['param'];
-        $email   = $hasil['email'];
-        $adaFoto = $foto instanceof UploadedFile && $foto->getError() !== UPLOAD_ERR_NO_FILE;
+        $akun = $db->table('pengguna')->select('id_pengguna, email')->where('nip', $nip)->get()->getRowArray();
+        // CR-228: semua pengajuan aktif NIP ini (terkunci; `pegawai` sudah FOR UPDATE di atas) → kelompok yang dikunci.
+        // Dibaca SEBELUM validasi: kewajiban isian/foto pada kelompok yang sedang ditinjau tidak boleh memblok pengajuan
+        // field lain (review integrasi C-1/C-2).
+        $tabelHist  = $db->escapeIdentifiers($db->prefixTable('pegawai_hist'));
+        $aktif      = $db->query("SELECT id_pegawai_hist, kolom_diajukan FROM {$tabelHist} WHERE nip = ? AND flag_update = ? FOR UPDATE", [$nip, PegawaiHistModel::FLAG_DIAJUKAN])->getResultArray();
+        $terkunci   = KelompokBiodata::terkunci($aktif);
+        $kolomKunci = [...KelompokBiodata::kolom(array_keys($terkunci)), ...(isset($terkunci['email']) ? ['email'] : [])];
+        $validasi   = new ValidasiBiodata($db);
+        $hasil      = $validasi->periksa($role, $data, $pegawai, is_array($akun) ? $akun['email'] : null, $kolomKunci);
+        $param      = $hasil['param'];
+        $email      = $hasil['email'];
+        $adaFoto    = $foto instanceof UploadedFile && $foto->getError() !== UPLOAD_ERR_NO_FILE;
 
-        if (! $adaFoto && (string) ($pegawai['foto'] ?? '') === '') {
+        // Foto wajib bila pegawai belum punya foto — kecuali foto sedang diajukan (C-1: tanpa ini pengajuan berikutnya buntu).
+        if (! $adaFoto && (string) ($pegawai['foto'] ?? '') === '' && ! isset($terkunci['foto'])) {
             throw ValidationException::forField('foto', 'Foto pegawai wajib diunggah.');
         }
 
@@ -234,15 +246,27 @@ final class BiodataService implements BiodataServiceInterface
         $sekarang     = gmdate('Y-m-d H:i:s');
         $pegawaiModel = new PegawaiModel($db);
         $histModel    = new PegawaiHistModel($db);
-        $aktif        = $db->table('pegawai_hist')->where('nip', $nip)->where('flag_update', PegawaiHistModel::FLAG_DIAJUKAN)
-            ->orderBy('id_pegawai_hist', 'DESC')->get()->getRowArray();
+        // Pembanding = data sekarang yang dinormalisasi dengan jalur yang sama (review S-1): nilai tersimpan tidak kanonis
+        // (NPWP berformat, sisa `*_lain`, spasi) tidak dianggap berubah. Email = email akun; pegawai tanpa akun tidak punya
+        // email yang bisa diajukan/disinkron (ApprovalBiodata::sinkronEmail).
+        $acuan   = $validasi->normalAktif($role, $pegawai, is_array($akun) ? $akun['email'] : null);
+        $diubah  = KelompokBiodata::berubah(array_merge($pegawai, $param), array_merge($pegawai, $acuan['param']), is_array($akun) ? $email : null, is_array($akun) ? $acuan['email'] : null, $adaFoto);
+        $bentrok = array_intersect_key($terkunci, array_flip($diubah));
 
         if ($role === Role::SUPER_ADMIN) {
+            if ($bentrok !== []) {
+                throw self::galatKunci($bentrok, 'field_sedang_diajukan', 'sedang diajukan pegawai (pengajuan #%d). Setujui atau tolak pengajuan itu lebih dulu.');
+            }
+
+            // Kelompok yang sedang diajukan tidak berubah nilainya (sudah dicek di atas); kolomnya juga tidak ditulis ulang
+            // dalam bentuk ternormalisasi, supaya yang tersimpan tetap persis seperti saat pengajuan dibuat.
+            $param = array_diff_key($param, array_flip(KelompokBiodata::kolom(array_keys($terkunci))));
+
             if ($adaFoto) {
                 $param['foto'] = $kolom->simpan($foto, self::aturanFoto(), 'pegawai', 'foto', 'foto');
             }
 
-            $param['flag_update'] = PegawaiHistModel::FLAG_TANPA;
+            $param['flag_update'] = $aktif === [] ? PegawaiHistModel::FLAG_TANPA : PegawaiHistModel::FLAG_DIAJUKAN;
             $param['updated_at']  = $sekarang;
             $param['updated_by']  = $auth->idPengguna();
             $lamaSimapi           = PencatatPerubahan::baca($db, 'pegawai', 'nip', $nip);
@@ -259,17 +283,6 @@ final class BiodataService implements BiodataServiceInterface
                 $fotoModel->withActor($auth, static fn () => $fotoModel->insert(['nip' => $nip, 'foto' => $param['foto'], 'created_at' => $sekarang]));
             }
 
-            if (is_array($aktif)) {
-                // [K] :410-418 + trigger pegawai_hist_beUpd: tanpa alasan (keputusan user 13-10-2026).
-                $histModel->withActor($auth, static fn () => $histModel->update((int) $aktif['id_pegawai_hist'], [
-                    'flag_update' => PegawaiHistModel::FLAG_DITOLAK,
-                    'show_notif'  => 1,
-                    'notif_date'  => $sekarang,
-                    'updated_at'  => $sekarang,
-                    'updated_by'  => $auth->idPengguna(),
-                ]));
-            }
-
             if (! $emailBentrok) {
                 $this->sinkronEmail($db, $auth, is_array($akun) ? $akun : null, $email);
             }
@@ -277,17 +290,16 @@ final class BiodataService implements BiodataServiceInterface
             return ['jalur' => 'langsung', 'pegawai' => $this->baris($db, $nip), 'pengajuan' => null, 'email_skipped' => $emailBentrok];
         }
 
+        if ($diubah === []) {
+            throw new ApiException('Tidak ada perubahan yang diajukan.', 422, ['biodata' => ['Tidak ada perubahan yang diajukan.']], 'tanpa_perubahan');
+        }
+
+        if ($bentrok !== []) {
+            throw self::galatKunci($bentrok, 'field_sedang_ditinjau', 'sedang ditinjau admin (pengajuan #%d). Tunggu hingga disetujui atau ditolak.');
+        }
+
         if ($adaFoto) {
             $param['foto'] = $kolom->simpan($foto, self::aturanFoto(), 'pegawai_hist', 'foto', 'foto');
-
-            // Foto pengajuan aktif sebelumnya diganti: berkasnya dibuang setelah transaksi, kecuali masih foto pegawai
-            // atau ada di galeri `pegawai_foto` (PenjagaBerkas hanya memeriksa pegawai_hist.foto).
-            $fotoLama = is_array($aktif) ? (string) ($aktif['foto'] ?? '') : '';
-
-            if ($fotoLama !== '' && $fotoLama !== (string) ($pegawai['foto'] ?? '')
-                && $db->table('pegawai_foto')->where('foto', $fotoLama)->countAllResults() === 0) {
-                $kolom->hapus($fotoLama, 'pegawai_hist', 'foto');
-            }
         }
 
         $lamaSimapi = PencatatPerubahan::baca($db, 'pegawai', 'nip', $nip);
@@ -298,13 +310,16 @@ final class BiodataService implements BiodataServiceInterface
         ]));
         PencatatPerubahan::sesudahUbah($db, 'pegawai', 'nip', $nip, $lamaSimapi); // MAKE-060 A5b (trigger UPDATE pegawai legacy)
 
+        // Hanya kelompok yang diajukan membawa nilai baru; kolom lain = salinan `pegawai` (kolom NOT NULL tetap terisi) dan
+        // tidak pernah disalin balik saat disetujui (ApprovalBiodata memakai `kolom_diajukan`).
         $kolomHist = array_flip($db->getFieldNames('pegawai_hist') ?: []);
-        $pengajuan = array_intersect_key(array_merge($pegawai, $param), $kolomHist);
-        unset($pengajuan['id_pegawai_hist'], $pengajuan['created_at']);
+        $pengajuan = array_intersect_key(array_merge($pegawai, array_intersect_key($param, array_flip(KelompokBiodata::kolom($diubah)))), $kolomHist);
+        unset($pengajuan['id_pegawai_hist']);
         $pengajuan = array_merge($pengajuan, [
             'nip'            => $nip,
-            'email'          => $email,
+            'email'          => in_array('email', $diubah, true) ? $email : (is_array($akun) ? $akun['email'] : null),
             'flag_update'    => PegawaiHistModel::FLAG_DIAJUKAN,
+            'kolom_diajukan' => KelompokBiodata::gabung($diubah),
             'approved_by'    => null,
             'reason_note'    => null,
             'show_notif'     => 0,
@@ -314,21 +329,31 @@ final class BiodataService implements BiodataServiceInterface
             'show_ua_biro'   => 0,
             'updated_by'     => $auth->idPengguna(),
             'updated_at'     => $sekarang,
+            'created_at'     => $sekarang,
         ]);
-
-        if (is_array($aktif)) {
-            $id = (int) $aktif['id_pegawai_hist'];
-            $histModel->withActor($auth, static fn () => $histModel->update($id, $pengajuan));
-        } else {
-            $pengajuan['created_at'] = $sekarang;
-            $id                      = (int) $histModel->withActor($auth, static fn () => $histModel->insert($pengajuan));
-        }
+        $id = (int) $histModel->withActor($auth, static fn () => $histModel->insert($pengajuan));
 
         $hist = $db->table('pegawai_hist')
-            ->select('id_pegawai_hist, flag_update, reason_note, created_at, updated_at, notif_date')
+            ->select('id_pegawai_hist, flag_update, kolom_diajukan, reason_note, created_at, updated_at, notif_date')
             ->where('id_pegawai_hist', $id)->get()->getRowArray();
 
         return ['jalur' => 'pengajuan', 'pegawai' => $this->baris($db, $nip), 'pengajuan' => is_array($hist) ? $hist : null, 'email_skipped' => false];
+    }
+
+    /**
+     * CR-228: 422 per kelompok yang terkunci pengajuan aktif, dengan `code` mesin (`errors.<kelompok>`).
+     *
+     * @param array<string, int> $bentrok kelompok => id pengajuan yang menguncinya
+     */
+    private static function galatKunci(array $bentrok, string $kode, string $format): ApiException
+    {
+        $errors = [];
+
+        foreach ($bentrok as $kelompok => $idHist) {
+            $errors[$kelompok] = [(KelompokBiodata::LABEL[$kelompok] ?? $kelompok) . ' ' . sprintf($format, $idHist)];
+        }
+
+        return new ApiException((string) reset($errors)[0], 422, $errors, $kode);
     }
 
     /**

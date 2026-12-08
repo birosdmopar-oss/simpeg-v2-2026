@@ -336,6 +336,11 @@ final class PegawaiService implements PegawaiServiceInterface
         $hasil['jabatan_aktif'] = is_array($pmj) ? $pmj : null;
         $hasil['pangkat_aktif'] = is_array($kp) ? $kp : null;
         $hasil['pengajuan']     = $this->pengajuanTerakhir($db, $pegawai);
+        // CR-228: semua pengajuan aktif + kelompok isian yang terkunci (FE mengunci isian itu, "Sedang ditinjau admin").
+        $aktif = $db->table('pegawai_hist')->select('id_pegawai_hist, kolom_diajukan, created_at, updated_at')
+            ->where('nip', $nip)->where('flag_update', PegawaiHistModel::FLAG_DIAJUKAN)->orderBy('id_pegawai_hist', 'ASC')->get()->getResultArray();
+        $hasil['pengajuan_aktif'] = array_map(ApprovalBiodata::denganKelompok(...), $aktif);
+        $hasil['kolom_terkunci']  = array_keys(KelompokBiodata::terkunci($aktif));
 
         $bolehUbah     = in_array($auth->role(), self::ROLE_UBAH_BIODATA, true) && (int) $pegawai['status'] !== 10 && $scope->bolehUbah($auth, $nip);
         $hasil['aksi'] = [

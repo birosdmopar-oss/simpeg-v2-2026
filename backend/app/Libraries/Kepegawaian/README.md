@@ -135,7 +135,7 @@ dok DBV-012 §5.2); tipe notifikasi 1/2/3 (`helpers/function_helper.php:588`).
 yang dihapus tetap tersimpan. Penanda baca notifikasi (`show_notif = 3` saat detail dibuka dari notifikasi, legacy
 `L_kp.php:84-87`) belum dibawa — milik fitur notifikasi (H-0x), bukan GET riwayat. Push FCM tidak dikirim engine:
 engine hanya memicu event `riwayatNotifikasi` (token perangkat `firebase_token` = H-01). Proses hanya dari status 0/3
-(422 `errors.status`) — legacy tidak menjaganya. Urutan daftar default PK DESC (`urutanDaftar()`) — legacy KP
+(409 `pengajuan_sudah_diproses` sejak CR-228; sebelumnya 422 `errors.status`) — legacy tidak menjaganya. Urutan daftar default PK DESC (`urutanDaftar()`) — legacy KP
 `ORDER BY status ASC, tmtsk ASC` dan hanya status 0/1 (`L_kp.php:27`); Definisi jenis nyata meng-override sesuai legacy
 jenisnya mulai M2.
 
@@ -332,13 +332,28 @@ registry ⊇ semua FK ke `pegawai(nip)` di skema, endpoint).
 | `ValidasiBiodata` | Isian per role ikut form legacy, normalisasi `set_param` (digit, nama master turunan, "Kerabat Lain"), kewajiban `validate_param`; [V2] format email/tanggal, panjang DDL, master aktif bila berubah, kabupaten milik provinsi (kecuali 9999), jenis status milik status pegawai; isian tanpa hak yang nilainya berbeda → 422 (keputusan reviewer 13-10-2026; nilai sama diterima karena form legacy mengirim isian readonly apa adanya) |
 | `App\Models\Kepegawaian\PegawaiModel`, `PegawaiHistModel`, `PegawaiFotoModel` | Model auditable + `PelakuAuditTrait` (pelaku = AuthContext pemanggil, tulis gagal → DatabaseException) |
 
-Keputusan [K]/[V2] B-03: role 1 menimpa pengajuan aktif → `flag_update` 2 TANPA alasan + `show_notif`/`notif_date`
-(trigger `pegawai_hist_beUpd`, keputusan user 13-10-2026); jalur pengajuan menolak gelar > 12/24 karakter (panjang
+Keputusan [K]/[V2] B-03: jalur pengajuan menolak gelar > 12/24 karakter (panjang
 `pegawai_hist.glr_awal`/`glr_akhir` [K], sementara sampai DBV-020 melebarkannya) dengan arahan menghubungi admin;
-pengajuan ulang dengan foto baru membuang foto pengajuan sebelumnya (kecuali masih foto pegawai/galeri); kolom `status` pegawai tidak dibuka di biodata (B-05, MAKE-011);
+kolom `status` pegawai tidak dibuka di biodata (B-05, MAKE-011);
 arsip status/arsip data umum (`document_attachment` ARSIP_RWY `status_du`/`arsip_du`) ditunda ke M6; pegawai status 10
 tidak bisa diubah [V2]; email akun hanya disinkron pada jalur langsung (jalur pengajuan menyimpannya di `pegawai_hist.email`
 sampai disetujui B-04).
+
+**Kunci pengajuan per field (CR-228, putusan Horii 07-12-2026 K1–K5, DBV-037).** Satuan kunci = KELOMPOK isian
+(`KelompokBiodata`: satu isian form bisa menulis beberapa kolom, mis. `tempat_lahir`, `agama`, `status_pegawai`; plus
+`email` akun dan `foto`). Setiap pengajuan = **satu baris baru** `pegawai_hist` dengan `kolom_diajukan` = kelompok yang
+berubah (dipisah koma); pengajuan aktif tidak pernah ditimpa. Kelompok yang sedang diajukan → 422
+`field_sedang_ditinjau` (pengaju) / `field_sedang_diajukan` (role 1, K5 — menggantikan "role 1 menolak pengajuan aktif
+tanpa alasan" sebelumnya); kelompok lain boleh diajukan/diubah, jadi beberapa pengajuan bisa berjalan bersamaan. Tanpa
+perubahan → 422 `tanpa_perubahan`. Setujui menyalin **hanya** kolom kelompok pengajuan itu (email/galeri foto hanya bila
+kelompoknya diajukan); `pegawai.flag_update` tetap 1 selama masih ada pengajuan aktif lain. `kolom_diajukan` NULL
+(pengajuan lama / impor legacy, tanpa backfill D-4) = mengunci semua kelompok dan disalin utuh. Proses baris yang bukan
+`flag_update` 1 → 409 `pengajuan_sudah_diproses` (D-5); `versi` (= `updated_at`) berbeda → 409 `pengajuan_berubah`.
+`GET pegawai/{nip}` memuat `pengajuan_aktif` (+ `kolom_diajukan`, `label_kolom`, `versi`) dan `kolom_terkunci`.
+Riwayat (K4/D-1/D-2): `Riwayat\KunciPengajuan` — baris 0 Menunggu / 3 Diproses alur self-service/usulan tidak bisa
+diubah isinya oleh role mana pun (422 `data_sedang_ditinjau` pemilik / `data_sedang_diajukan` admin); isi pelengkap
+(lampiran, anak keluarga) boleh ditulis pemilik (S-2) dengan versi induk dinaikkan (`KunciPengajuan::naikkanVersi`, proses
+dengan versi lama → 409), admin tetap 422; pemilik tetap boleh menghapus (menarik) baris Menunggu.
 
 ## Approval biodata B-04 & siklus pegawai B-05 (`Pegawai/`, MAKE-011)
 

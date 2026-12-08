@@ -276,7 +276,7 @@ describe('RiwayatListSection — proses (Setujui/Tolak)', () => {
     q('[data-testid="approval-confirm"]')?.click()
     await flushPromises()
 
-    expect(svc.process).toHaveBeenCalledWith(NIP, 'pendidikan', '2', { aksi: 'tolak', reason_note: 'Ijazah tidak terbaca' })
+    expect(svc.process).toHaveBeenCalledWith(NIP, 'pendidikan', '2', { aksi: 'tolak', reason_note: 'Ijazah tidak terbaca', versi: null })
     expect(svc.list).toHaveBeenCalledTimes(2)
     expect(toastTeks().some((t) => t.includes('ditolak'))).toBe(true)
   })
@@ -500,7 +500,7 @@ describe('RiwayatListSection — isian berjenjang, bersyarat, dan status', () =>
     svc.list.mockResolvedValue([{ id_riwayat_kp: 9, status: 0, id_jenis_kp: 7, id_pangkat: 7, tmtsk: '2015-04-01', no_sk: 'SK', tgl_sk: '2015-04-01', gaji_pokok: 1, mker_th: 1, mker_bl: 1, gol_ruang: 'III/a' }])
     lampiranSvc.list.mockResolvedValue([{ id_attachment: 1 } as never])
     svc.update.mockRejectedValueOnce(apiError(422, { status: ['Status tidak valid.'] }))
-    const wrapper = await mountTab({}, kp)
+    const wrapper = await mountTab({ alur: 'admin' }, kp)
     await selectRowAction(wrapper, 'riwayat-actions-9', 'edit')
     await flushPromises()
     expect(field('status')?.value).toBe('1')
@@ -525,7 +525,7 @@ describe('RiwayatListSection — isian berjenjang, bersyarat, dan status', () =>
   it('role 3 edit KP: tanpa isian status', async () => {
     useAuthStore().setSession(akun(Role.ADMIN_SATKER))
     svc.list.mockResolvedValue([{ id_riwayat_kp: 9, status: 0, tmtsk: '2015-04-01' }])
-    const wrapper = await mountTab({}, kp)
+    const wrapper = await mountTab({ alur: 'admin' }, kp)
     await selectRowAction(wrapper, 'riwayat-actions-9', 'edit')
     await flushPromises()
     expect(field('status')).toBeNull()
@@ -555,7 +555,9 @@ describe('RiwayatListSection — kunci baris Disetujui & isian hitung', () => {
     const wrapper = await mountTab({}, pendidikan)
     const items = await rowMenuActions(wrapper, 'riwayat-actions-1')
     expect(items.filter((i) => ['edit', 'hapus'].includes(i.key)).map((i) => i.disabled)).toEqual([true, true])
-    expect((await rowMenuActions(wrapper, 'riwayat-actions-2')).find((i) => i.key === 'edit')?.disabled).toBe(false)
+    // CR-228: baris Menunggu (2) tidak bisa diubah isinya (sedang ditinjau admin); baris Ditolak (3) boleh (= ajukan ulang).
+    expect((await rowMenuActions(wrapper, 'riwayat-actions-2')).find((i) => i.key === 'edit')?.disabled).toBe(true)
+    expect((await rowMenuActions(wrapper, 'riwayat-actions-3')).find((i) => i.key === 'edit')?.disabled).toBe(false)
   })
 
   it('hukdis edit: mengubah TMT atau jenis mengosongkan akhir & masa (dihitung ulang server), kecuali diisi lagi', async () => {
@@ -1009,7 +1011,7 @@ describe('RiwayatListSection — tampilan V5 (CR-231)', () => {
     useAuthStore().setSession(akun(Role.PEGAWAI))
     svc.update.mockRejectedValueOnce(apiError(422, { tgl_lulus: ['Tanggal lulus tidak valid.'] }))
     const wrapper = await mountTab()
-    await selectRowAction(wrapper, 'riwayat-actions-2', 'edit')
+    await selectRowAction(wrapper, 'riwayat-actions-3', 'edit')
     await flushPromises()
     await submitForm()
     await vi.waitFor(() => expect(q('[role="alertdialog"]')?.textContent).toContain('Ajukan perubahan data?'))

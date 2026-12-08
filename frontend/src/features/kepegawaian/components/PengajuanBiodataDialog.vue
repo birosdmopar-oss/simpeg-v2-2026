@@ -6,14 +6,19 @@
  * proses nonaktif. Kirim `POST biodata/pengajuan/{id}/process`. Galat 403/404/422 ditampilkan; sukses → `processed`.
  * Dibuka dari Detail Pegawai dan halaman antrean `AntreanBiodataPage` (MAKE-014); pemilik melihat perubahannya di Data
  * Umum lewat `PerubahanBiodataTabel`.
+ *
+ * CR-228: proses mengirim `versi` (dari detail) sebagai pengaman; 409 (`pengajuan_sudah_diproses`/`pengajuan_berubah`) dan
+ * 404 (pengajuan ditarik) → toast berpesan server, dialog ditutup, dan `stale` dipancarkan supaya induk memuat ulang
+ * daftar/detail.
  */
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import ApprovalDialog from '@/shared/components/ApprovalDialog.vue'
 import type { ApprovalAksi, ApprovalPayload } from '@/shared/components/approvalActions'
-import { UiNotice, UiContentSkeleton } from '@/shared/ui'
+import { UiNotice, UiContentSkeleton, useToast } from '@/shared/ui'
 
+import { galatKonflikProses } from '../kunciPengajuan'
 import { describeApiError } from '../services/apiErrors'
 import { pegawaiService } from '../services/pegawai.service'
 import type { PengajuanBiodataDetail, PerubahanBiodata } from '../types'
@@ -23,7 +28,8 @@ import PerubahanBiodataTabel from './PerubahanBiodataTabel.vue'
 /** `idHist` dinormalkan service; tetap diterima sebagai string/angka (MySQLi mengirim INT sebagai string, CR-049). */
 const props = defineProps<{ open: boolean; mode: ApprovalAksi; idHist: number | string; nama: string }>()
 const idHist = computed(() => Number(props.idHist))
-const emit = defineEmits<{ 'update:open': [value: boolean]; processed: [detail: PengajuanBiodataDetail] }>()
+const emit = defineEmits<{ 'update:open': [value: boolean]; processed: [detail: PengajuanBiodataDetail]; stale: [] }>()
+const toast = useToast()
 
 const detail = ref<PengajuanBiodataDetail | null>(null)
 const memuat = ref(false)
@@ -81,10 +87,17 @@ async function onConfirm(payload: ApprovalPayload): Promise<void> {
   busy.value = true
   error.value = ''
   try {
-    const hasil = await pegawaiService.prosesPengajuan(idHist.value, payload)
+    const hasil = await pegawaiService.prosesPengajuan(idHist.value, { ...payload, versi: detail.value?.pengajuan.versi ?? null })
     emit('processed', hasil)
     emit('update:open', false)
   } catch (e) {
+    const konflik = galatKonflikProses(e)
+    if (konflik) {
+      toast.error(konflik.pesan)
+      emit('update:open', false)
+      emit('stale')
+      return
+    }
     const pesan = isApiError(e) ? Object.values(e.errors ?? {})[0]?.[0] : undefined
     error.value = pesan ?? describeApiError(e).message
   } finally {
