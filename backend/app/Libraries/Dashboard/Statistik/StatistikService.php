@@ -15,6 +15,7 @@ use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use App\Libraries\Kepegawaian\Pegawai\EksporTabel;
 use App\Libraries\ListQuery;
 use App\Libraries\MasterData\WebConfigService;
+use App\Libraries\Pdf\KopDokumen;
 use App\Models\AuditLogModel;
 use CodeIgniter\Database\BaseConnection;
 use Config\Database;
@@ -166,6 +167,30 @@ final class StatistikService
         }
 
         return ['kementerian' => $kemen, 'unit' => $unit];
+    }
+
+    /**
+     * Kop halaman cetak Laporan (CR-238): isi kop yang sama dengan PDF statistik (`KopDokumen::data`, sumber `KopDokumen::html`)
+     * untuk lingkup dari query; role & lingkup sama dengan {@see statistik()} (Admin Satker lintas lingkup → 403).
+     *
+     * @param array<string, mixed> $query
+     *
+     * @return array{lingkup: array<string, mixed>, kop: array{baris1: string, baris2: string, alamat: list<string>, logo_kiri: string|null, logo_kanan: string|null}}
+     */
+    public function kop(AuthContext $auth, array $query): array
+    {
+        $this->wajibRole($auth);
+
+        $lingkup = $this->lingkup($auth, ListQuery::from($query, ['lingkup', 'id']));
+
+        return [
+            'lingkup' => $lingkup->toArray(),
+            'kop'     => KopDokumen::data(
+                $lingkup->tipe === LingkupStatistik::UNIT ? $lingkup->id : null,
+                $lingkup->tipe === LingkupStatistik::SATKER ? $lingkup->id : null,
+                $this->db,
+            ),
+        ];
     }
 
     /**

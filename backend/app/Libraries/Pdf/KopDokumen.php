@@ -114,7 +114,40 @@ final class KopDokumen
         return KopResmi::html(esc(KopResmi::nama($wc)), esc($baris2), $alamat, ...KopResmi::logo($wc, logoKananUtama: $logoKanan));
     }
 
+    /**
+     * Isi kop yang SAMA dengan {@see self::html()} sebagai data (CR-238, kop halaman cetak Laporan FE): teks persis seperti
+     * yang dicetak `KopResmi::html` (huruf besar, baris kosong dihilangkan) + logo data-URI (bukan path server).
+     *
+     * @return array{baris1: string, baris2: string, alamat: list<string>, logo_kiri: string|null, logo_kanan: string|null}
+     */
+    public static function data(?int $idUnit, ?int $idSatker, ?BaseConnection $db = null): array
+    {
+        $k      = self::komponen($idUnit, $idSatker, $db, false);
+        $baris1 = KopResmi::satuBaris($k['baris1']);
+        $alamat = KopResmi::teksAlamat($k['alamat']);
+
+        return [
+            'baris1'     => mb_strtoupper($baris1 !== '' ? $baris1 : self::NAMA_INSTANSI_BAWAAN),
+            'baris2'     => mb_strtoupper(KopResmi::satuBaris($k['baris2'])),
+            'alamat'     => $alamat === '' ? [] : explode("\n", $alamat),
+            'logo_kiri'  => KopResmi::dataUri($k['logoKiri'], KopResmi::BERKAS_LOGO_KIRI),
+            'logo_kanan' => KopResmi::dataUri($k['logoKanan'], KopResmi::BERKAS_LOGO_KANAN),
+        ];
+    }
+
     private static function susun(?int $idUnit, ?int $idSatker, ?BaseConnection $db, bool $unitWebConfig, bool $lanskap): string
+    {
+        $k = self::komponen($idUnit, $idSatker, $db, $unitWebConfig);
+
+        return KopResmi::html($k['baris1'], $k['baris2'], $k['alamat'], $k['logoKiri'], $k['logoKanan'], lanskap: $lanskap);
+    }
+
+    /**
+     * Komponen kop (baris 1/2 dalam bentuk masukan `KopResmi::html`, alamat, path logo) — satu sumber untuk HTML PDF dan data.
+     *
+     * @return array{baris1: string, baris2: string, alamat: string, logoKiri: string|null, logoKanan: string|null}
+     */
+    private static function komponen(?int $idUnit, ?int $idSatker, ?BaseConnection $db, bool $unitWebConfig): array
     {
         $db ??= Database::connect();
         $wc     = self::webConfig();
@@ -151,7 +184,7 @@ final class KopDokumen
 
         [$logoKiri, $logoKanan] = KopResmi::logo($wc);
 
-        return KopResmi::html(esc(KopResmi::nama($wc)), $baris2, $alamat, $logoKiri, $logoKanan, lanskap: $lanskap);
+        return ['baris1' => esc(KopResmi::nama($wc)), 'baris2' => $baris2, 'alamat' => $alamat, 'logoKiri' => $logoKiri, 'logoKanan' => $logoKanan];
     }
 
     /**

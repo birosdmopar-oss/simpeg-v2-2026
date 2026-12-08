@@ -198,6 +198,33 @@ final class KopResmi
     }
 
     /**
+     * Logo sebagai data-URI (CR-238, kop halaman cetak FE): berkas sama dengan {@see self::img()} — `$path` tidak sah →
+     * `$berkasBawaan`; hanya PNG/JPEG; tidak ada → null. Path server tidak pernah dikeluarkan.
+     */
+    public static function dataUri(?string $path, string $berkasBawaan): ?string
+    {
+        foreach ([$path, self::logoBawaan($berkasBawaan)] as $calon) {
+            if ($calon === null || $calon === '' || ! is_file($calon)) {
+                continue;
+            }
+
+            $info = @getimagesize($calon);
+
+            if ($info === false || $info[0] < 1 || $info[1] < 1 || ! in_array($info[2], [IMAGETYPE_PNG, IMAGETYPE_JPEG], true)) {
+                continue;
+            }
+
+            $isi = @file_get_contents($calon);
+
+            if ($isi !== false) {
+                return 'data:' . ($info[2] === IMAGETYPE_PNG ? 'image/png' : 'image/jpeg') . ';base64,' . base64_encode($isi);
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Tag `<img>` logo tersemat yang muat di kotak logo; `$path` tidak sah → `$berkasBawaan`; bawaan pun tidak ada → ''.
      */
     private static function img(?string $path, string $berkasBawaan): string

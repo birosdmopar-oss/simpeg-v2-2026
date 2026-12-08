@@ -11,6 +11,7 @@ Padanan legacy `hr/chart/*` (`ChartController` di spek). Role **1, 3, 4, 5, 8** 
 | Method | Path | Keterangan |
 |---|---|---|
 | GET | `api/v1/statistik/lingkup` | Lingkup yang boleh dipilih akun: `{ kementerian: { nama } \| null, unit: [{ id, nama, satker: [{ id, nama }] }] }` (unit/satker status 1 urut `order`, lalu id) |
+| GET | `api/v1/statistik/kop` | CR-238: kop halaman cetak Laporan untuk lingkup `lingkup`/`id` (role/lingkup sama dengan statistik; Admin Satker lintas lingkup 403): `{ lingkup: {tipe,id,nama}, kop: { baris1, baris2, alamat: [baris…], logo_kiri, logo_kanan } }` — isi SAMA dengan kop PDF statistik (`KopDokumen::data` dari sumber `KopDokumen::html`): teks huruf besar seperti tercetak, `baris2` kosong untuk kementerian, logo `data:image/png|jpeg;base64,…` (logo `web_config` atau bawaan repo; tanpa path server) atau `null` |
 | GET | `api/v1/statistik/{jenis}` | Statistik; `jenis` ∈ `unit-kerja`, `jenis-kelamin`, `jabatan`, `eselon`, `pendidikan`, `usia`, `golongan`, `fungsional`, `agama`, `kinerja`, `detail-jf` (CR-224) |
 | GET | `api/v1/statistik/{jenis}/xlsx` | Unduh XLSX statistik yang sama; dicatat di `audit_logs` (`entity` `dokumen_unduhan`, `entity_id` `statistik_{jenis}`, `event` `create`) |
 | GET | `api/v1/statistik/{jenis}/pdf` | CR-224: PDF satu statistik (A4 potret, kop `KopDokumen`, tanpa grafik), **hanya** `unit-kerja`, `jenis-kelamin`, `eselon`, `pendidikan`, `jabatan`, `detail-jf`, `agama`, `kinerja` (8 laporan ber-PDF di legacy); jenis lain → 404. Audit `format` `pdf` |
