@@ -249,10 +249,16 @@ const NAV: NavGroup[] = [
         roles: DOKUMEN_ROLES,
         phase: 7,
         children: [
-          // CR-223: per jenis ikut legacy (Admin Satker hanya Proyeksi Pensiun, `sidebar_menu/pegawai_admin.php`).
+          // CR-223/CR-227: 9 item urutan legacy (`sidebar_menu/super_admin.php:40-64`), per jenis ikut role legacy
+          // (Admin Satker: KP, Pensiun, KGB, Tanda Jasa, Ulang Tahun — `sidebar_menu/pegawai_admin.php`).
           { key: 'dokumen-duk', label: 'DUK', to: '/dokumen/duk', roles: DOKUMEN_ROLES_JENIS.duk },
           { key: 'dokumen-nominatif', label: 'Nominatif', to: '/dokumen/nominatif', roles: DOKUMEN_ROLES_JENIS.nominatif },
+          { key: 'dokumen-kp', label: 'Daftar KP', to: '/dokumen/kp', roles: DOKUMEN_ROLES_JENIS.kp },
           { key: 'dokumen-pensiun', label: 'Proyeksi Pensiun', to: '/dokumen/pensiun', roles: DOKUMEN_ROLES_JENIS.pensiun },
+          { key: 'dokumen-kgb', label: 'Daftar KGB', to: '/dokumen/kgb', roles: DOKUMEN_ROLES_JENIS.kgb },
+          { key: 'dokumen-tanda-jasa', label: 'Tanda Jasa', to: '/dokumen/tanda-jasa', roles: DOKUMEN_ROLES_JENIS['tanda-jasa'] },
+          { key: 'dokumen-alamat-struktural', label: 'Alamat Struktural', to: '/dokumen/alamat-struktural', roles: DOKUMEN_ROLES_JENIS['alamat-struktural'] },
+          { key: 'dokumen-ulang-tahun', label: 'Ulang Tahun', to: '/dokumen/ulang-tahun', roles: DOKUMEN_ROLES_JENIS['ulang-tahun'] },
           { key: 'dokumen-baperjakat', label: 'Baperjakat', to: '/dokumen/baperjakat', roles: DOKUMEN_ROLES_JENIS.baperjakat },
         ],
       },

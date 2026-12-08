@@ -278,3 +278,98 @@ describe('dokumen.service', () => {
     expect(await pesanGalatUnduhan(new Error('x'))).toBe('Terjadi kesalahan. Coba lagi.')
   })
 })
+
+describe('DokumenPage — 5 jenis CR-227 (XLSX saja, filter per jenis)', () => {
+  /** Pilih opsi UiSelect filter lewat elemen native di dalamnya (`data-field`). */
+  async function pilihFilter(wrapper: Awaited<ReturnType<typeof mountPage>>, field: string, nilai: string): Promise<void> {
+    await wrapper.get(`[data-field="${field}"] select`).setValue(nilai)
+    await flushPromises()
+  }
+
+  it.each(['kp', 'kgb', 'tanda-jasa', 'alamat-struktural', 'ulang-tahun'] as const)('%s: hanya Excel (tombol langsung "Ekspor Excel", tanpa PDF)', async (jenis) => {
+    pasangApi()
+    const wrapper = await mountPage(jenis)
+    const tombol = wrapper.get('[data-testid="dokumen-ekspor"]')
+    expect(tombol.attributes('data-format')).toBe('xlsx')
+    expect(tombol.text()).toBe('Ekspor Excel')
+    expect(wrapper.find('[data-testid="dokumen-pdf-alasan"]').exists()).toBe(false)
+  })
+
+  it('semua kolom respons ditampilkan (tanpa kolom inti) untuk jenis baru', async () => {
+    pasangApi()
+    const wrapper = await mountPage('kgb')
+    expect(wrapper.get('[data-testid="dokumen-table"] thead').text()).toContain('NIP LAMA')
+  })
+
+  it('KP: filter "Periode" April/Oktober → periode_kp ke daftar dan XLSX (bersama search + lingkup)', async () => {
+    vi.useFakeTimers()
+    pasangApi()
+    const wrapper = await mountPage('kp')
+    const opsi = [...wrapper.get('[data-field="periode_kp"] select').element.querySelectorAll('option:not([value=""])')].map((o) => o.textContent?.trim())
+    expect(opsi).toEqual(['April', 'Oktober'])
+    await pilihLingkup(wrapper, 'satker:31')
+    await pilihFilter(wrapper, 'periode_kp', 'oktober')
+    expect(panggilDaftar('kp').at(-1)?.[1]).toEqual({ params: { lingkup: 'satker', id: '31', page: '1', per_page: '20', periode_kp: 'oktober' } })
+    await wrapper.get('[data-testid="dokumen-page"] input[type="search"]').setValue('budi')
+    await vi.advanceTimersByTimeAsync(350)
+    await flushPromises()
+    await pilihEkspor('xlsx')
+    expect(ambilBerkas).toHaveBeenLastCalledWith('/dokumen/kp/xlsx', 'dokumen_kp', { lingkup: 'satker', id: '31', search: 'budi', periode_kp: 'oktober' })
+  })
+
+  it('KGB: "Jenis Pegawai" PNS/PPPK → jenis_pegawai', async () => {
+    pasangApi()
+    const wrapper = await mountPage('kgb')
+    await pilihFilter(wrapper, 'jenis_pegawai', '6')
+    expect(panggilDaftar('kgb').at(-1)?.[1]).toEqual({ params: { page: '1', per_page: '20', jenis_pegawai: '6' } })
+    await pilihEkspor('xlsx')
+    expect(ambilBerkas).toHaveBeenLastCalledWith('/dokumen/kgb/xlsx', 'dokumen_kgb', { jenis_pegawai: '6' })
+  })
+
+  it('Alamat Struktural: "Eselon" Eselon I/II/Koordinator/Subkoordinator → eselon', async () => {
+    pasangApi()
+    const wrapper = await mountPage('alamat-struktural')
+    const opsi = [...wrapper.get('[data-field="eselon"] select').element.querySelectorAll('option:not([value=""])')].map((o) => o.textContent?.trim())
+    expect(opsi).toEqual(['Eselon I', 'Eselon II', 'Koordinator', 'Subkoordinator'])
+    await pilihFilter(wrapper, 'eselon', '3')
+    expect(panggilDaftar('alamat-struktural').at(-1)?.[1]).toEqual({ params: { page: '1', per_page: '20', eselon: '3' } })
+  })
+
+  it('Ulang Tahun: "Bulan" bawaan bulan berjalan (tanggal lokal), ganti bulan → bulan', async () => {
+    pasangApi()
+    const wrapper = await mountPage('ulang-tahun')
+    const bulanIni = String(new Date().getMonth() + 1)
+    expect(panggilDaftar('ulang-tahun')[0]?.[1]).toEqual({ params: { page: '1', per_page: '20', bulan: bulanIni } })
+    const opsi = [...wrapper.get('[data-field="bulan"] select').element.querySelectorAll('option:not([value=""])')].map((o) => o.textContent?.trim())
+    expect(opsi[0]).toBe('Januari')
+    expect(opsi).toHaveLength(12)
+    await pilihFilter(wrapper, 'bulan', '2')
+    expect(panggilDaftar('ulang-tahun').at(-1)?.[1]).toEqual({ params: { page: '1', per_page: '20', bulan: '2' } })
+    await pilihEkspor('xlsx')
+    expect(ambilBerkas).toHaveBeenLastCalledWith('/dokumen/ulang-tahun/xlsx', 'dokumen_ulang-tahun', { bulan: '2' })
+  })
+
+  it('Tanda Jasa: tanpa filter khusus; subjudul legacy dari server ditampilkan', async () => {
+    pasangApi()
+    get.mockImplementation(((url: string) => {
+      if (url === '/statistik/lingkup') return envelope(LINGKUP)
+      return envelope({ ...dokumen('tanda-jasa'), subjudul: 'Subjudul uji 2027' })
+    }) as never)
+    const wrapper = await mountPage('tanda-jasa')
+    expect(wrapper.get('[data-testid="dokumen-subjudul"]').text()).toBe('Subjudul uji 2027')
+    expect(wrapper.find('[data-field="periode_kp"]').exists()).toBe(false)
+    expect(panggilDaftar('tanda-jasa')[0]?.[1]).toEqual({ params: { page: '1', per_page: '20' } })
+  })
+
+  it('pindah jenis mereset filter tanpa muat ganda', async () => {
+    pasangApi()
+    const wrapper = await mountPage('kp')
+    await pilihFilter(wrapper, 'periode_kp', 'april')
+    const router = (wrapper.vm as unknown as { $router: import('vue-router').Router }).$router
+    get.mockClear()
+    await router.push('/dokumen/kgb')
+    await flushPromises()
+    expect(panggilDaftar('kgb')).toHaveLength(1)
+    expect(panggilDaftar('kgb')[0]?.[1]).toEqual({ params: { page: '1', per_page: '20' } })
+  })
+})

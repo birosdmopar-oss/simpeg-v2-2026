@@ -6,6 +6,11 @@
  * (lintas halaman) + judul/subjudul/teks → POST. Fallback PDF F7-15 (ADR-034): PDF hanya per unit/satker dan maksimal
  * 1.700 baris — tombol PDF dinonaktifkan dengan penjelasan saat lingkup kementerian, dan pesan 422 server tampil apa
  * adanya. Aksi per baris (⋮): "Lihat DRH". Akses role 1, 3, 4, 5, 8; data dari API, tidak ada data contoh.
+ *
+ * CR-227 (putusan Horii 08-12, kontrak CR-226): + Daftar KP, Daftar KGB, Tanda Jasa, Alamat Struktural, Ulang Tahun —
+ * XLSX saja (K-1), semua kolom respons ditampilkan, filter per jenis berlabel legacy (`views/hr/document/*.php`): Periode
+ * (KP, `periode_kp`), Jenis Pegawai (KGB), Eselon (Alamat), Bulan (Ulang Tahun, bawaan bulan berjalan). Unduhan XLSX
+ * mengikuti filter + pencarian + lingkup aktif.
  */
 import { FileText } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
@@ -27,13 +32,19 @@ import {
   BAPERJAKAT_JUDUL_MAKS,
   BAPERJAKAT_NIP_MAKS,
   BAPERJAKAT_TEKS_MAKS,
+  DOKUMEN_HANYA_XLSX,
   DOKUMEN_LABEL,
   KOLOM_INTI,
+  OPSI_BULAN,
+  OPSI_ESELON_ALAMAT,
+  OPSI_JENIS_PEGAWAI_KGB,
+  OPSI_PERIODE_KP,
   PDF_MAKS_BARIS,
   type DokumenData,
   type DokumenFormat,
   type DokumenItem,
   type DokumenJenis,
+  type DokumenQuery,
 } from '../types'
 
 const PER_PAGE = 20
@@ -47,15 +58,29 @@ const search = ref('')
 const page = ref(1)
 const tahun = ref('')
 const sampai = ref('')
+// CR-227 filter per jenis (nilai = param kanonik backend; '' = semua).
+const periodeKp = ref('')
+const jenisPegawai = ref('')
+const eselon = ref('')
+/** Ulang Tahun: bawaan bulan berjalan (tanggal lokal, legacy `bday.php` `$month`). */
+const bulanBerjalan = (): string => String(new Date().getMonth() + 1)
+const bulan = ref(bulanBerjalan())
 const failure = ref<string | null>(null)
 const galatUnduh = ref<string | null>(null)
 const memuat = ref(false)
 const mengunduh = ref<DokumenFormat | null>(null)
-/** CR-212: pola label ekspor seragam "<Format> (.<ekst>) — <isi>"; PDF nonaktif bila melewati batas baris. */
-const formatEkspor = computed<ExportFormat[]>(() => [
-  { key: 'pdf', isi: isBaperjakat.value ? 'Pegawai terpilih' : 'Kolom ringkas', disabled: alasanPdfTerkunci.value !== null },
-  { key: 'xlsx', isi: isBaperjakat.value ? 'Pegawai terpilih' : 'Kolom lengkap' },
-])
+/**
+ * CR-212: pola label ekspor seragam "<Format> (.<ekst>) — <isi>"; PDF nonaktif bila melewati batas baris. CR-227 K-1: lima
+ * jenis baru hanya XLSX → satu tombol langsung "Ekspor Excel".
+ */
+const formatEkspor = computed<ExportFormat[]>(() =>
+  hanyaXlsx.value
+    ? [{ key: 'xlsx', isi: 'Kolom lengkap' }]
+    : [
+        { key: 'pdf', isi: isBaperjakat.value ? 'Pegawai terpilih' : 'Kolom ringkas', disabled: alasanPdfTerkunci.value !== null },
+        { key: 'xlsx', isi: isBaperjakat.value ? 'Pegawai terpilih' : 'Kolom lengkap' },
+      ],
+)
 
 const terpilih = ref<Set<string>>(new Set())
 const bap = reactive({ judul: '', subjudul: '', teks: '' })
@@ -64,6 +89,25 @@ const bapErrors = reactive<{ judul?: string; nip?: string }>({})
 const jenis = computed<DokumenJenis>(() => (isDokumenJenis(route.params.jenis) ? route.params.jenis : 'duk'))
 const isBaperjakat = computed(() => jenis.value === 'baperjakat')
 const isPensiun = computed(() => jenis.value === 'pensiun')
+const hanyaXlsx = computed(() => DOKUMEN_HANYA_XLSX.includes(jenis.value))
+
+/** Filter khusus jenis aktif → query (K-9; nilai kosong dibuang `paramsDokumen`). */
+const filterJenis = computed<DokumenQuery>(() => {
+  switch (jenis.value) {
+    case 'pensiun':
+      return { tahun: tahun.value, sampai: sampai.value }
+    case 'kp':
+      return { periode_kp: periodeKp.value }
+    case 'kgb':
+      return { jenis_pegawai: jenisPegawai.value }
+    case 'alamat-struktural':
+      return { eselon: eselon.value }
+    case 'ulang-tahun':
+      return { bulan: bulan.value }
+    default:
+      return {}
+  }
+})
 
 /** Opsi pemilih lingkup (pola laporan): kementerian (bila boleh), tiap unit, lalu satker di bawahnya. */
 const lingkupOptions = computed<SelectOption[]>(() => {
@@ -86,6 +130,7 @@ const lingkupKementerian = computed(() => pilihan.value === 'kementerian' || (pi
 
 /** Alasan tombol PDF dinonaktifkan (fallback F7-15), atau null bila PDF boleh dicoba. */
 const alasanPdfTerkunci = computed<string | null>(() => {
+  if (hanyaXlsx.value) return null
   if (isBaperjakat.value) {
     return terpilih.value.size > PDF_MAKS_BARIS ? `PDF Baperjakat maksimal ${nf.format(PDF_MAKS_BARIS)} pegawai; kurangi pilihan atau unduh XLSX.` : null
   }
@@ -102,21 +147,26 @@ async function muatLingkup(): Promise<void> {
   }
 }
 
+/** Token permintaan: respons basi (jenis/filter sudah berganti) diabaikan. */
+let permintaan = 0
 async function load(): Promise<void> {
+  const ini = ++permintaan
   memuat.value = true
   failure.value = null
   try {
-    data.value = await dokumenService.daftar(jenis.value, pilihan.value, {
+    const hasil = await dokumenService.daftar(jenis.value, pilihan.value, {
       search: search.value,
       page: page.value,
       per_page: PER_PAGE,
-      ...(isPensiun.value ? { tahun: tahun.value, sampai: sampai.value } : {}),
+      ...filterJenis.value,
     })
+    if (ini === permintaan) data.value = hasil
   } catch (error) {
+    if (ini !== permintaan) return
     data.value = null
     failure.value = await pesanGalatUnduhan(error)
   } finally {
-    memuat.value = false
+    if (ini === permintaan) memuat.value = false
   }
 }
 
@@ -133,9 +183,17 @@ onBeforeUnmount(() => {
 })
 
 void muatLingkup()
+/** Reset filter saat jenis berganti tidak boleh memicu muat ulang kedua dari watcher filter. */
+let lewatiFilter = false
 watch(
   jenis,
   () => {
+    const bulanAwal = bulanBerjalan()
+    lewatiFilter = periodeKp.value !== '' || jenisPegawai.value !== '' || eselon.value !== '' || bulan.value !== bulanAwal
+    periodeKp.value = ''
+    jenisPegawai.value = ''
+    eselon.value = ''
+    bulan.value = bulanAwal
     search.value = ''
     page.value = 1
     galatUnduh.value = null
@@ -150,10 +208,24 @@ watch(pilihan, () => {
   void load()
 })
 watch([search, tahun, sampai], muatTertunda)
+// Filter pilihan (bukan ketikan): langsung muat ulang dari halaman 1.
+watch([periodeKp, jenisPegawai, eselon, bulan], () => {
+  if (lewatiFilter) {
+    lewatiFilter = false
+    return
+  }
+  page.value = 1
+  galatUnduh.value = null
+  void load()
+})
 watch(page, () => void load())
 
 /** Kolom inti yang memang ada di respons (label dari server). */
-const kolom = computed(() => KOLOM_INTI[jenis.value].filter((k) => data.value?.kolom[k] !== undefined).map((k) => ({ key: k, label: data.value?.kolom[k] ?? k })))
+const kolom = computed(() =>
+  (KOLOM_INTI[jenis.value] ?? Object.keys(data.value?.kolom ?? {}))
+    .filter((k) => data.value?.kolom[k] !== undefined)
+    .map((k) => ({ key: k, label: data.value?.kolom[k] ?? k })),
+)
 const items = computed<DokumenItem[]>(() => data.value?.items ?? [])
 const judul = computed(() => data.value?.judul ?? `Dokumen ${DOKUMEN_LABEL[jenis.value]}`)
 const crumbs = computed(() => [{ label: 'Home', to: { name: 'home' } }, { label: 'Dokumen' }, { label: judul.value }])
@@ -206,7 +278,7 @@ async function unduh(format: DokumenFormat): Promise<void> {
         })
       : await dokumenService.unduh(jenis.value as Exclude<DokumenJenis, 'baperjakat'>, format, pilihan.value, {
           search: search.value,
-          ...(isPensiun.value ? { tahun: tahun.value, sampai: sampai.value } : {}),
+          ...filterJenis.value,
         })
     simpanBerkas(berkas)
   } catch (error) {
@@ -237,6 +309,7 @@ async function onAksi(key: string, row: DokumenItem): Promise<void> {
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 class="text-h2 font-semibold text-slate-900">{{ judul }}</h1>
+          <p v-if="data?.subjudul" class="text-body2 text-v5-text-secondary" data-testid="dokumen-subjudul">{{ data.subjudul }}</p>
           <p v-if="data" class="text-body2 text-v5-text-secondary">{{ data.lingkup.nama }} · {{ nf.format(data.total) }} pegawai · Data per {{ periode }}</p>
         </div>
         <div class="flex flex-col items-end gap-1">
@@ -252,6 +325,19 @@ async function onAksi(key: string, row: DokumenItem): Promise<void> {
             <UiSelect v-model="pilihan" label="Lingkup" :options="lingkupOptions" placeholder="Lingkup bawaan akun" clearable />
           </div>
           <UiSearchInput v-model="search" placeholder="Cari nama atau NIP" label="Cari pegawai" />
+          <!-- CR-227: filter per jenis, label & opsi ikut legacy views/hr/document/*.php. -->
+          <div v-if="jenis === 'kp'" data-testid="dokumen-filter-periode-kp">
+            <UiSelect v-model="periodeKp" label="Periode" :options="[...OPSI_PERIODE_KP]" placeholder="Semua" clearable data-field="periode_kp" />
+          </div>
+          <div v-if="jenis === 'kgb'" data-testid="dokumen-filter-jenis-pegawai">
+            <UiSelect v-model="jenisPegawai" label="Jenis Pegawai" :options="[...OPSI_JENIS_PEGAWAI_KGB]" placeholder="Semua" clearable data-field="jenis_pegawai" />
+          </div>
+          <div v-if="jenis === 'alamat-struktural'" data-testid="dokumen-filter-eselon">
+            <UiSelect v-model="eselon" label="Eselon" :options="[...OPSI_ESELON_ALAMAT]" placeholder="Semua" clearable data-field="eselon" />
+          </div>
+          <div v-if="jenis === 'ulang-tahun'" data-testid="dokumen-filter-bulan">
+            <UiSelect v-model="bulan" label="Bulan" :options="[...OPSI_BULAN]" data-field="bulan" />
+          </div>
           <div v-if="isPensiun" class="grid grid-cols-2 gap-3" data-testid="dokumen-rentang">
             <UiTextField v-model="tahun" label="Tahun" placeholder="Tahun berjalan" name="tahun" />
             <UiTextField v-model="sampai" label="Sampai" placeholder="Opsional" name="sampai" help-text="Maks. 4 tahun sesudah Tahun" />

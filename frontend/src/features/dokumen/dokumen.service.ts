@@ -1,7 +1,7 @@
 /**
  * Klien endpoint generator dokumen F-09 (MAKE-037) lewat `api` (`@/lib/axios`, ADR-022):
  *   GET  dokumen/{jenis}                 daftar JSON berhalaman (`lingkup`, `id`, `search`, `page`, `per_page`; pensiun + `tahun`, `sampai`)
- *   GET  dokumen/{jenis}/{pdf|xlsx}      unduh (blob; nama dari Content-Disposition)
+ *   GET  dokumen/{jenis}/{pdf|xlsx}      unduh (blob; nama dari Content-Disposition); 5 jenis CR-227 hanya xlsx
  *   POST dokumen/baperjakat/{pdf|xlsx}   unduh Baperjakat dari NIP terpilih + judul/subjudul/teks
  * Lingkup memakai pemilih yang sama dengan laporan statistik (`statistik/lingkup`). Tidak ada data contoh di runtime.
  */
@@ -66,9 +66,10 @@ export const dokumenService = {
     return { ...data, total: Number(data.total), page: Number(data.page), per_page: Number(data.per_page) }
   },
 
+  /** Unduhan mengikuti filter + lingkup aktif, tanpa paginasi (CR-226: XLSX = filter daftar). */
   unduh(jenis: Exclude<DokumenJenis, 'baperjakat'>, format: DokumenFormat, pilihan: LingkupPilihan, query: DokumenQuery = {}): Promise<BerkasUnduhan> {
-    const { search, tahun, sampai } = query
-    return ambilBerkas(`/dokumen/${jenis}/${format}`, `dokumen_${jenis}`, paramsDokumen(pilihan, { search, tahun, sampai }))
+    const filter: DokumenQuery = Object.fromEntries(Object.entries(query).filter(([k]) => k !== 'page' && k !== 'per_page'))
+    return ambilBerkas(`/dokumen/${jenis}/${format}`, `dokumen_${jenis}`, paramsDokumen(pilihan, filter))
   },
 
   baperjakat(format: DokumenFormat, body: BaperjakatBody): Promise<BerkasUnduhan> {

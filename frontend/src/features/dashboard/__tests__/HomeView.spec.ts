@@ -91,15 +91,17 @@ afterEach(() => {
 })
 
 describe('HomeView — kartu admin M2a', () => {
-  it('4 kartu pengingat berlabel legacy; hanya Pensiun bertautan ke Proyeksi Pensiun', async () => {
+  it('4 kartu pengingat berlabel legacy; tiap kartu bertautan ke dokumennya (Q7-37, CR-227 K-8)', async () => {
     vi.mocked(berandaService.ringkasan).mockResolvedValue(admin('donut'))
     const wrapper = await mountAs(Role.SUPER_ADMIN)
 
     const kartu = wrapper.findAll('[data-testid^="beranda-pengingat-"]')
     expect(kartu.map((k) => k.text())).toEqual(['12Pensiun', '1.340Naik Pangkat', '7Tanda Jasa', '0KGB'])
-    expect(wrapper.get('[data-testid="beranda-pengingat-pensiun"] a').attributes('href')).toBe('/dokumen/pensiun')
-    for (const kode of ['kp', 'tj', 'kgb']) {
-      expect(wrapper.find(`[data-testid="beranda-pengingat-${kode}"] a`).exists()).toBe(false)
+    const tujuan = { pensiun: ['/dokumen/pensiun', 'Proyeksi Pensiun'], kp: ['/dokumen/kp', 'Daftar KP'], tj: ['/dokumen/tanda-jasa', 'Tanda Jasa'], kgb: ['/dokumen/kgb', 'Daftar KGB'] }
+    for (const [kode, [href, label]] of Object.entries(tujuan)) {
+      const a = wrapper.get(`[data-testid="beranda-pengingat-${kode}"] a`)
+      expect(a.attributes('href'), kode).toBe(href)
+      expect(a.attributes('aria-label'), kode).toContain(`buka ${label}`)
     }
   })
 

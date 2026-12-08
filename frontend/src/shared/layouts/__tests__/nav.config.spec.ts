@@ -222,27 +222,37 @@ describe('buildNav — fase berikutnya', () => {
     expect(Object.values(Role).flatMap((r) => labels(r, 6))).not.toContain('Laporan')
   })
 
-  it('Dokumen (fase 7, MAKE-037) = role 1, 3, 4, 5, 8 (hr/document/*), 4 anak, tersembunyi di fase 6', () => {
+  it('Dokumen (fase 7, MAKE-037) = role 1, 3, 4, 5, 8 (hr/document/*), 9 anak urutan legacy (CR-227), tersembunyi di fase 6', () => {
     const punya = Object.values(Role).filter((r) => buildNav(r, 7).flatMap((g) => g.items).some((i) => i.key === 'dokumen'))
     expect(punya).toEqual([1, 3, 4, 5, 8])
     const dokumen = buildNav(Role.SUPER_ADMIN, 7)
       .flatMap((g) => g.items)
       .find((i) => i.key === 'dokumen')
-    expect(dokumen?.children?.map((c) => c.label)).toEqual(['DUK', 'Nominatif', 'Proyeksi Pensiun', 'Baperjakat'])
-    expect(dokumen?.children?.map((c) => c.to)).toEqual(['/dokumen/duk', '/dokumen/nominatif', '/dokumen/pensiun', '/dokumen/baperjakat'])
+    expect(dokumen?.children?.map((c) => c.label)).toEqual(['DUK', 'Nominatif', 'Daftar KP', 'Proyeksi Pensiun', 'Daftar KGB', 'Tanda Jasa', 'Alamat Struktural', 'Ulang Tahun', 'Baperjakat'])
+    expect(dokumen?.children?.map((c) => c.to)).toEqual([
+      '/dokumen/duk',
+      '/dokumen/nominatif',
+      '/dokumen/kp',
+      '/dokumen/pensiun',
+      '/dokumen/kgb',
+      '/dokumen/tanda-jasa',
+      '/dokumen/alamat-struktural',
+      '/dokumen/ulang-tahun',
+      '/dokumen/baperjakat',
+    ])
     expect(Object.values(Role).flatMap((r) => labels(r, 6))).not.toContain('Dokumen')
   })
 
-  it('CR-223: anak Dokumen per role ikut legacy — Admin Satker hanya Proyeksi Pensiun; role 1/4/5/8 keempatnya', () => {
+  it('CR-223/CR-227: anak Dokumen per role ikut legacy — Admin Satker KP, Pensiun, KGB, Tanda Jasa, Ulang Tahun (tanpa Alamat); role 1/4/5/8 kesembilannya', () => {
     const anak = (role: (typeof Role)[keyof typeof Role]) =>
       buildNav(role, 7)
         .flatMap((g) => g.items)
         .find((i) => i.key === 'dokumen')
         ?.children?.map((c) => c.label)
     for (const role of [Role.SUPER_ADMIN, Role.ADMIN_VIEW_ESELON1, Role.MENTERI, Role.PIMPINAN]) {
-      expect(anak(role), `role ${role}`).toEqual(['DUK', 'Nominatif', 'Proyeksi Pensiun', 'Baperjakat'])
+      expect(anak(role), `role ${role}`).toEqual(['DUK', 'Nominatif', 'Daftar KP', 'Proyeksi Pensiun', 'Daftar KGB', 'Tanda Jasa', 'Alamat Struktural', 'Ulang Tahun', 'Baperjakat'])
     }
-    expect(anak(Role.ADMIN_SATKER)).toEqual(['Proyeksi Pensiun'])
+    expect(anak(Role.ADMIN_SATKER)).toEqual(['Daftar KP', 'Proyeksi Pensiun', 'Daftar KGB', 'Tanda Jasa', 'Ulang Tahun'])
   })
 })
 
