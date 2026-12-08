@@ -61,6 +61,11 @@ final class PemetaLampiranCutiTransaksiTest extends DatabaseTestCase
             $this->kedua = null;
         }
 
+        // Kegagalan yang disimulasikan meninggalkan `transStatus` false di koneksi bersama; CI4 tidak meresetnya di
+        // `transBegin()` berikutnya sehingga test sesudahnya (mis. StatusHarianKoneksiTest → AkunSistemIntegrasi) ikut gagal
+        // bila urutan shard berubah (terungkap di CR-238).
+        $this->db->resetTransStatus();
+
         parent::tearDown();
     }
 
