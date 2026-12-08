@@ -200,6 +200,17 @@ final class TanggalBisnis
     }
 
     /**
+     * Format waktu "8 Desember 2026, 10:15" di zona bisnis WIB (legacy `dateTimeToUserFull_local`,
+     * `helpers/function_helper.php:1187-1190` = `dateToUserFull_local` + ", H:i"; CR-237). Tanpa argumen = sekarang.
+     */
+    public static function formatIndonesiaJam(?DateTimeInterface $waktu = null): string
+    {
+        $wib = DateTimeImmutable::createFromInterface($waktu ?? new DateTimeImmutable())->setTimezone(new DateTimeZone(self::ZONA));
+
+        return sprintf('%d %s %s, %s', (int) $wib->format('j'), self::NAMA_BULAN[(int) $wib->format('n')], $wib->format('Y'), $wib->format('H:i'));
+    }
+
+    /**
      * Pecah tanggal kalender `YYYY-MM-DD` menjadi [tahun, bulan, hari]. Hanya format + `checkdate` (tanpa batas
      * 1900–2100) agar hasil aritmetika di atas 2100 tetap bisa dirangkai; string lain → `InvalidArgumentException`.
      *

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Libraries\Dashboard\Dokumen;
 
 use App\Libraries\Dashboard\Statistik\LingkupStatistik;
+use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use App\Libraries\Pdf\DokumenPdf;
 use App\Libraries\Pdf\KopDokumen;
 use App\Libraries\Pdf\Pdf;
@@ -74,9 +75,10 @@ final class RenderDokumenPdf
             'judul'    => $judul,
             'subjudul' => $ekstra['subjudul'] ?? $this->subjudul($lingkup, $jenis, $ekstra['proyeksi'] ?? null),
             'teks'     => $ekstra['teks'] ?? '',
-            'periode'  => KolomDokumen::tanggal($hariIni),
-            'jumlah'   => count($baris),
-            'tabel'    => self::tabel($kolom, $baris),
+            // CR-237: "Data per 8 Desember 2026" (bulan Indonesia, `dateToUserFull_local`); sel tabel tetap `d M Y` legacy.
+            'periode' => TanggalBisnis::valid($hariIni) ? TanggalBisnis::formatIndonesia($hariIni) : '',
+            'jumlah'  => count($baris),
+            'tabel'   => self::tabel($kolom, $baris),
         ]);
         $kaki = self::kaki($pencetak);
 
@@ -96,13 +98,14 @@ final class RenderDokumenPdf
     }
 
     /**
-     * Kaki setiap halaman: "Dicetak <waktu> oleh <username> — SIMPEG v2" di kiri dan "Halaman x dari y" di kanan
+     * Kaki setiap halaman: "Dicetak <8 Desember 2026, 10:15 (WIB)> oleh <username> — SIMPEG v2" di kiri (waktu
+     * `TanggalBisnis::formatIndonesiaJam`, legacy `dateTimeToUserFull_local`, CR-237) dan "Halaman x dari y" di kanan
      * (token diisi `TcpdfRenderer::Footer`, CR-064 T7/T8; PRD §7.2.6).
      */
     public static function kaki(string $pencetak): string
     {
         return '<table width="100%"><tr>'
-            . '<td width="75%" style="font-size:7pt;">Dicetak ' . esc(date('d M Y H:i')) . ' oleh ' . esc($pencetak) . ' &mdash; SIMPEG v2</td>'
+            . '<td width="75%" style="font-size:7pt;">Dicetak ' . esc(TanggalBisnis::formatIndonesiaJam()) . ' oleh ' . esc($pencetak) . ' &mdash; SIMPEG v2</td>'
             . '<td width="25%" style="font-size:7pt;text-align:right;">Halaman ' . DokumenPdf::TOKEN_HALAMAN . ' dari ' . DokumenPdf::TOKEN_TOTAL . '</td>'
             . '</tr></table>';
     }

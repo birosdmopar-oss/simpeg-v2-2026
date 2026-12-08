@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Libraries\Dashboard\Statistik;
 
 use App\Libraries\Dashboard\Dokumen\RenderDokumenPdf;
+use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use App\Libraries\Pdf\DokumenPdf;
 use App\Libraries\Pdf\KopDokumen;
 use App\Libraries\Pdf\Pdf;
@@ -171,8 +172,7 @@ final class RenderStatistikPdf
 
     private static function tanggal(string $ymd): string
     {
-        $t = strtotime($ymd);
-
-        return $t === false ? $ymd : date('d M Y', $t);
+        // CR-237: "8 Desember 2026" (legacy `dateToUserFull_local`).
+        return TanggalBisnis::valid($ymd) ? TanggalBisnis::formatIndonesia($ymd) : $ymd;
     }
 }
