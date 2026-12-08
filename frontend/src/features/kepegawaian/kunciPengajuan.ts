@@ -7,6 +7,12 @@
 import { isApiError } from '@/lib/axios'
 
 export const KETERANGAN_DITINJAU = 'Sedang ditinjau admin'
+export const KETERANGAN_DIAJUKAN = 'Sedang diajukan pegawai'
+
+export function teksKolomDiajukan(kolomDiajukan?: readonly string[] | null, labelKolom?: readonly string[]): string {
+  if (kolomDiajukan === null) return 'Semua kolom (pengajuan lama)'
+  return labelKolom?.join(', ') || '—'
+}
 
 /** Kelompok backend → isian form (hanya yang namanya berbeda atau berisi lebih dari satu isian). */
 export const ISIAN_KELOMPOK: Record<string, readonly string[]> = {
@@ -26,9 +32,13 @@ export function isianTerkunci(kolomTerkunci: readonly string[] | undefined | nul
 }
 
 /** Isian form → keterangan kunci, hanya untuk isian yang ada di `namaIsian`. */
-export function petaKunci(kolomTerkunci: readonly string[] | undefined | null, namaIsian: readonly string[]): Record<string, string> {
+export function petaKunci(
+  kolomTerkunci: readonly string[] | undefined | null,
+  namaIsian: readonly string[],
+  keterangan = KETERANGAN_DITINJAU,
+): Record<string, string> {
   const kunci = isianTerkunci(kolomTerkunci)
-  return Object.fromEntries(namaIsian.filter((n) => kunci.has(n)).map((n) => [n, KETERANGAN_DITINJAU]))
+  return Object.fromEntries(namaIsian.filter((n) => kunci.has(n)).map((n) => [n, keterangan]))
 }
 
 /**

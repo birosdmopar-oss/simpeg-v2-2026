@@ -8,13 +8,12 @@
  * - Isian yang hanya boleh diubah Super Admin (nama, gelar, tanggal lahir) tampil READONLY untuk role lain, ikut form
  *   legacy (`views/hr/employee/form.php:147-190`).
  * CR-228 (kunci pengajuan per field): isian yang kelompoknya ada di `detail.kolom_terkunci` (sedang ditinjau admin)
- * dinonaktifkan dengan keterangan "Sedang ditinjau admin" dan tetap terkirim bernilai aktif; pemberitahuan "pengajuan
+ * dinonaktifkan dengan keterangan sesuai hak ubah langsung dan tetap terkirim bernilai aktif; pemberitahuan "pengajuan
  * sebelumnya akan diganti" dihapus (pengajuan tidak pernah ditimpa lagi). `errors` 422 memakai KUNCI KELOMPOK backend
  * (`tempat_lahir`, `agama`, …) → dipetakan ke isian form (`kunciPengajuan.ts`); `errors.biodata` (`tanpa_perubahan`) dan kunci
  * lain masuk galat umum; `errors.foto` ditampilkan di isian foto (bila slot foto tidak tampil → galat umum).
  * K5: Super Admin TIDAK lagi menolak pengajuan aktif saat menyimpan langsung (isian yang sedang diajukan → 422
- * `field_sedang_diajukan`), jadi dialog konfirmasi "Tolak pengajuan pegawai?" dihapus; teks notice peringatan Super Admin
- * dipertahankan sementara menunggu putusan teks Horii.
+ * `field_sedang_diajukan`). Notice menjelaskan isian yang dikunci dan bahwa isian lain tersimpan langsung.
  *
  * CR-230 (P1-a Kelola Data V5, Figma 2431:25546 / 2508:222045 / 2435:26705): isian V5 (`RiwayatFieldForm appearance="v5"`,
  * Jenis Kelamin & Status Pernikahan sebagai radio, foto = dropzone), banner galat berjudul. Jalur pengajuan (P-15) kini
@@ -30,7 +29,7 @@ import { UiNotice, UiTextField } from '@/shared/ui'
 import { dataUmumFields, dataUmumInitial, FOTO_SLOT, fotoLampiran } from '../dataUmum.config'
 import RiwayatFieldForm from '../riwayat/RiwayatFieldForm.vue'
 import type { BerkasMap } from '../riwayat/riwayat.service'
-import { pecahGalatKelompok, petaKunci } from '../kunciPengajuan'
+import { KETERANGAN_DIAJUKAN, KETERANGAN_DITINJAU, pecahGalatKelompok, petaKunci } from '../kunciPengajuan'
 import { describeApiError, type RiwayatValidationErrors } from '../services/apiErrors'
 import { pegawaiService } from '../services/pegawai.service'
 import type { BiodataResult, PegawaiDetail } from '../types'
@@ -42,18 +41,20 @@ const auth = useAuthStore()
 
 const fields = computed(() => dataUmumFields(auth.role))
 const initial = computed(() => dataUmumInitial(props.detail, props.detail.email, fields.value))
+const langsung = computed(() => props.detail.aksi.ubah_langsung)
+const keteranganKunci = computed(() => langsung.value ? KETERANGAN_DIAJUKAN : KETERANGAN_DITINJAU)
 /** CR-228: isian terkunci (nama isian → keterangan); foto terkunci → dropzone diganti keterangan. */
 const terkunci = computed(() =>
   petaKunci(
     props.detail.kolom_terkunci,
     fields.value.map((f) => f.name),
+    keteranganKunci.value,
   ),
 )
 const fotoTerkunci = computed(() => (props.detail.kolom_terkunci ?? []).includes('foto'))
 const lampiran = computed(() => (fotoTerkunci.value ? [] : [fotoLampiran()]))
 const tersimpan = computed(() => ({ [FOTO_SLOT]: props.detail.ada_foto ? 1 : 0 }))
 
-const langsung = computed(() => props.detail.aksi.ubah_langsung)
 const menunggu = computed(() => props.detail.pengajuan?.flag_update === 1)
 
 /** Isian Super Admin yang tampil readonly bagi role lain (form legacy). */
@@ -125,8 +126,7 @@ async function kirim(values: Record<string, string>, berkas: BerkasMap): Promise
     </p>
 
     <UiNotice v-if="langsung && menunggu" tone="warning" class="mb-4" data-testid="data-umum-peringatan-pengajuan">
-      Pegawai ini punya pengajuan perubahan data umum yang menunggu verifikasi. Menyimpan perubahan langsung akan menolak
-      pengajuan tersebut.
+      Pegawai ini punya pengajuan yang menunggu verifikasi. Isian yang sedang diajukan dikunci; isian lain tersimpan langsung.
     </UiNotice>
 
     <div v-if="readonlyFields.length" class="mb-5 grid gap-x-6 gap-y-5 md:grid-cols-2" data-testid="data-umum-readonly">
@@ -144,7 +144,7 @@ async function kirim(values: Record<string, string>, berkas: BerkasMap): Promise
     </div>
 
     <UiNotice v-if="fotoTerkunci" tone="info" class="mb-4" data-testid="data-umum-foto-terkunci">
-      Foto: sedang ditinjau admin.
+      Foto: {{ keteranganKunci }}.
     </UiNotice>
 
     <RiwayatFieldForm

@@ -130,6 +130,7 @@ watch(nip, () => {
 }, { immediate: true })
 
 const pengajuan = computed(() => detail.value?.pengajuan ?? null)
+const jumlahPengajuanAktif = computed(() => detail.value?.pengajuan_aktif?.length ?? 0)
 /** Arsip Data Umum = dialog arsip 37/38 (MAKE-014). */
 const arsipOpen = ref(false)
 
@@ -273,14 +274,23 @@ const crumbs = computed(() => [
           <div class="p-5">
             <UiCard v-if="tab === DATA_UMUM" title="Data Umum" subtitle="Biodata pegawai" flush>
               <template v-if="(detail.aksi?.ubah_biodata || detail.aksi?.proses_biodata) && !editing" #actions>
-                <template v-if="detail.aksi?.proses_biodata && pengajuan">
+                <template v-if="detail.aksi?.proses_biodata && pengajuan && jumlahPengajuanAktif <= 1">
                   <UiButton variant="success" appearance="soft" data-testid="btn-setujui-pengajuan" @click="bukaProses('setujui')">Setujui Pengajuan</UiButton>
                   <UiButton variant="error" appearance="soft" data-testid="btn-tolak-pengajuan" @click="bukaProses('tolak')">Tolak Pengajuan</UiButton>
                 </template>
                 <UiButton v-if="detail.aksi?.ubah_biodata" variant="secondary" appearance="soft" class="whitespace-nowrap" data-testid="btn-ubah-data-umum" @click="editing = true">Ubah Data Umum</UiButton>
               </template>
               <div class="mt-3 border-t border-slate-200">
-                <UiNotice v-if="pengajuan?.flag_update === 1" tone="info" class="mx-5 mt-4" data-testid="pengajuan-status">
+                <UiNotice v-if="jumlahPengajuanAktif > 1" tone="info" class="mx-5 mt-4" data-testid="pengajuan-banyak">
+                  Ada {{ jumlahPengajuanAktif }} pengajuan perubahan data umum yang menunggu verifikasi.
+                  <RouterLink
+                    v-if="detail.aksi?.proses_biodata"
+                    :to="{ name: 'biodata-antrean' }"
+                    class="text-body2 font-medium text-brand-link hover:underline"
+                    data-testid="link-antrean-biodata"
+                  >Proses di Pengajuan Data Umum</RouterLink>
+                </UiNotice>
+                <UiNotice v-else-if="pengajuan?.flag_update === 1" tone="info" class="mx-5 mt-4" data-testid="pengajuan-status">
                   Pengajuan perubahan data umum sedang menunggu verifikasi admin.
                 </UiNotice>
                 <UiNotice v-else-if="pengajuan?.flag_update === 2" tone="danger" class="mx-5 mt-4" data-testid="pengajuan-status">

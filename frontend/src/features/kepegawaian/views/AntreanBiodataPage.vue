@@ -17,6 +17,7 @@ import { formatApiDateTime } from '@/shared/utils/dateTime'
 
 import PengajuanBiodataDialog from '../components/PengajuanBiodataDialog.vue'
 import { fullName } from '../columns'
+import { teksKolomDiajukan } from '../kunciPengajuan'
 import { describeApiError } from '../services/apiErrors'
 import { pegawaiService } from '../services/pegawai.service'
 import type { PengajuanBiodataDetail, PengajuanBiodataItem } from '../types'
@@ -123,7 +124,7 @@ const namaDipilih = computed(() => (dipilih.value ? fullName(dipilih.value) : ''
                 <span class="block font-medium text-slate-900">{{ fullName(row) }}</span>
                 <span class="block text-body2 text-slate-500">{{ row.nip }}</span>
               </td>
-              <td class="px-4 py-3 text-slate-700" :data-testid="`antrean-biodata-kolom-${row.id_pegawai_hist}`">{{ (row.label_kolom ?? []).join(', ') || '—' }}</td>
+              <td class="px-4 py-3 text-slate-700" :data-testid="`antrean-biodata-kolom-${row.id_pegawai_hist}`">{{ teksKolomDiajukan(row.kolom_diajukan, row.label_kolom) }}</td>
               <td class="px-4 py-3 text-slate-700">{{ row.jabatan ?? '—' }}</td>
               <td class="px-4 py-3 text-slate-700">{{ [row.unit, row.satker].filter(Boolean).join(' / ') || '—' }}</td>
               <td class="px-4 py-3 text-slate-700">{{ formatApiDateTime(row.tgl_permohonan ?? '') || '—' }}</td>

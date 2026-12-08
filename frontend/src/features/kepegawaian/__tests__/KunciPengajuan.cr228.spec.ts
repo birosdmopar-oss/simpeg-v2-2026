@@ -29,7 +29,7 @@ import { useToast } from '@/shared/ui'
 
 import DataUmumForm from '../components/DataUmumForm.vue'
 import PengajuanBiodataDialog from '../components/PengajuanBiodataDialog.vue'
-import { isianTerkunci, pecahGalatKelompok } from '../kunciPengajuan'
+import { isianTerkunci, KETERANGAN_DIAJUKAN, pecahGalatKelompok, petaKunci, teksKolomDiajukan } from '../kunciPengajuan'
 import keluargaCfg from '../riwayat/jenis/keluarga'
 import pendidikan from '../riwayat/jenis/pendidikan'
 import { anakService } from '../riwayat/anak.service'
@@ -67,6 +67,19 @@ const lengkap = (extra: Parameters<typeof pegawaiDetail>[2] = {}) =>
   pegawaiDetail([], { npwp: '11', bpjs_kes: '22', no_taspen: '33', jenis_kerabat: 'Orang Tua', no_telp_kerabat: '44', ada_foto: true }, extra)
 
 describe('kunciPengajuan — pemetaan kelompok → isian', () => {
+  it('petaKunci memberi keterangan sesuai hak ubah langsung', () => {
+    expect(petaKunci(['agama'], ['id_agama', 'email'])).toEqual({ id_agama: 'Sedang ditinjau admin' })
+    expect(petaKunci(['agama'], ['id_agama', 'email'], KETERANGAN_DIAJUKAN)).toEqual({ id_agama: 'Sedang diajukan pegawai' })
+  })
+
+  it('teksKolomDiajukan membedakan pengajuan lama dari daftar atau properti yang belum tersedia', () => {
+    const label = ['Agama', 'Email']
+    expect(teksKolomDiajukan(null, label)).toBe('Semua kolom (pengajuan lama)')
+    expect(teksKolomDiajukan(['agama', 'email'], label)).toBe('Agama, Email')
+    expect(teksKolomDiajukan(undefined, label)).toBe('Agama, Email')
+    expect(teksKolomDiajukan(undefined, undefined)).toBe('—')
+  })
+
   it('kelompok berisi beberapa isian dan kelompok bernama sama dengan isian', () => {
     expect([...isianTerkunci(['tempat_lahir', 'npwp'])].sort()).toEqual(
       ['id_kabupaten_kota_lahir', 'id_provinsi_lahir', 'kabupaten_kota_lahir_lain', 'npwp', 'provinsi_lahir_lain'].sort(),
@@ -105,14 +118,14 @@ describe('DataUmumForm — isian terkunci (CR-228)', () => {
     await flushPromises()
   }
 
-  it('isian di kolom_terkunci dinonaktifkan + "Sedang ditinjau admin"; isian lain tetap aktif; payload memakai nilai aktif', async () => {
+  it('isian di kolom_terkunci dinonaktifkan + "Sedang diajukan pegawai"; isian lain tetap aktif; payload memakai nilai aktif', async () => {
     svc.updateBiodata.mockResolvedValue({ jalur: 'langsung', pegawai: lengkap(), pengajuan: null })
     await mountForm(Role.SUPER_ADMIN, lengkap({ kolom_terkunci: ['npwp', 'tempat_lahir'] }))
 
     const npwp = q<HTMLInputElement>('[data-field="npwp"] input, input[data-field="npwp"]')
     expect(npwp?.disabled).toBe(true)
-    expect(q('[data-field="npwp"]')?.textContent).toContain('Sedang ditinjau admin')
-    expect(q('[data-field="id_provinsi_lahir"]')?.textContent).toContain('Sedang ditinjau admin')
+    expect(q('[data-field="npwp"]')?.textContent).toContain('Sedang diajukan pegawai')
+    expect(q('[data-field="id_provinsi_lahir"]')?.textContent).toContain('Sedang diajukan pegawai')
     expect(q<HTMLInputElement>('[data-field="no_hp"] input, input[data-field="no_hp"]')?.disabled).toBe(false)
 
     const hp = q<HTMLInputElement>('[data-field="no_hp"] input, input[data-field="no_hp"]')
@@ -130,11 +143,12 @@ describe('DataUmumForm — isian terkunci (CR-228)', () => {
     await mountForm(Role.SUPER_ADMIN, lengkap())
     expect(q<HTMLInputElement>('[data-field="npwp"] input, input[data-field="npwp"]')?.disabled).toBe(false)
     expect(document.body.textContent).not.toContain('Sedang ditinjau admin')
+    expect(document.body.textContent).not.toContain('Sedang diajukan pegawai')
   })
 
   it('foto terkunci → dropzone diganti keterangan dan foto tidak wajib', async () => {
     await mountForm(Role.SUPER_ADMIN, pegawaiDetail([], { npwp: '11', bpjs_kes: '22', no_taspen: '33', jenis_kerabat: 'Orang Tua', no_telp_kerabat: '44', ada_foto: false }, { kolom_terkunci: ['foto'] }))
-    expect(q('[data-testid="data-umum-foto-terkunci"]')?.textContent).toContain('sedang ditinjau admin')
+    expect(q('[data-testid="data-umum-foto-terkunci"]')?.textContent).toContain('Sedang diajukan pegawai')
     expect(q('[data-testid="data-umum-berkas-0"]')).toBeNull()
   })
 

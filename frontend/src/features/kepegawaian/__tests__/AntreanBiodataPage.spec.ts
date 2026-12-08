@@ -48,6 +48,12 @@ beforeEach(() => {
 })
 
 describe('AntreanBiodataPage', () => {
+  it('menampilkan semua kolom untuk pengajuan lama meski label tersedia', async () => {
+    svc.antreanPengajuan.mockResolvedValue({ items: [{ ...item, kolom_diajukan: null, label_kolom: ['Agama'] }], total: 1, page: 1, per_page: 20 })
+    const { wrapper } = await mountPage()
+    expect(wrapper.get('[data-testid="antrean-biodata-kolom-9"]').text()).toBe('Semua kolom (pengajuan lama)')
+  })
+
   it('daftar antrean + ⋮ Setujui → Tolak → Lihat pegawai; label aksesibel', async () => {
     const { wrapper } = await mountPage()
     expect(svc.antreanPengajuan).toHaveBeenCalledWith({ page: 1, per_page: 20, search: undefined })
