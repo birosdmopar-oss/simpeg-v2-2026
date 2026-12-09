@@ -43,6 +43,31 @@ final class NotifikasiController extends ApiController
         return $this->tanpaCache($this->respondSuccess($this->service()->butuhApproval(service('authContext'), $this->query())));
     }
 
+    /**
+     * CR-240: antrean Butuh Approval terpadu (role 1/3).
+     */
+    public function antrean(): ResponseInterface
+    {
+        return $this->tanpaCache($this->respondSuccess($this->service()->antrean(service('authContext'), $this->query())));
+    }
+
+    /**
+     * CR-240 K-6: XLSX antrean sesuai filter.
+     */
+    public function antreanXlsx(): ResponseInterface
+    {
+        $berkas = $this->service()->antreanXlsx(service('authContext'), $this->query());
+
+        return $this->response
+            ->setStatusCode(200)
+            ->setHeader('Content-Type', $berkas['mime'])
+            ->setHeader('Content-Disposition', 'attachment; filename="' . $berkas['nama'] . '"')
+            ->setHeader('X-Content-Type-Options', 'nosniff')
+            ->removeHeader('Cache-Control')
+            ->setHeader('Cache-Control', 'private, no-store')
+            ->setBody($berkas['isi']);
+    }
+
     public function historiApproval(): ResponseInterface
     {
         return $this->tanpaCache($this->respondSuccess($this->service()->historiApproval(service('authContext'), $this->query())));
