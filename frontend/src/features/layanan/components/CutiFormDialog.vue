@@ -5,16 +5,21 @@
  * tanggal akhir jenis Besar, hari libur, dan kuota dari kalkulator `POST cuti/hitung-lama` (`useHitungLama`, debounce
  * 300 ms) — FE TIDAK menghitung apa pun dan Simpan tidak dikunci hasilnya. Galat 422 ditampilkan per kolom.
  * Role 1: memilih pegawai (NIP) dan status 0/1; role 2/7: untuk diri sendiri.
+ *
+ * CR-248 (V5 Fase 4, Figma B-06..B-11, B-16): kerangka `UiFormDialog size="xl"` dengan `KalkulatorCutiPanel` di slot
+ * `samping` (kanan ≥ 1024 px, turun ke bawah isi form di layar lebih sempit). Urutan isian IKUT LEGACY (CR-253 §2 / K-2):
+ * Pegawai (admin) → Jenis → Lampiran → Status (admin) → Tgl Mulai → Durasi / Tgl Akhir → Telp → Alamat → Keterangan →
+ * Atasan Langsung → Ketua Tim → PyB / info Eselon I. Atasan Langsung = isian V5 terkunci. Peringatan "Pejabat belum
+ * memiliki akun aktif …" (D-12 b19-2, teks Figma B-11) bila `bisa_memproses` atasan langsung / PyB terpilih = false.
+ * Selain itu ikut main: Tanggal Akhir Cuti Besar tidak dikunci, Ketua Tim tetap daftar centang, galat inline pesan server.
  */
-import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
 import { computed, reactive, ref, watch } from 'vue'
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { Role } from '@/features/auth/types'
 import { describeApiError, splitValidationErrors } from '@/features/kepegawaian/services/apiErrors'
-import { FORM_ACTIONS_CLASS, FORM_ALERT_CLASS, FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
-import { UiButton, UiCheckbox, UiFileField, UiNotice, UiRadioGroup, UiSearchInput, UiSelect, UiTextarea, UiTextField, UiContentSkeleton } from '@/shared/ui'
+import { FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
+import { UiButton, UiCheckbox, UiContentSkeleton, UiFileField, UiFormDialog, UiNotice, UiRadioGroup, UiSearchInput, UiSelect, UiTextarea, UiTextField } from '@/shared/ui'
 
 import { BERKAS_BUKTI, DURASI_OPSI } from '../cutiJenis'
 import { useHitungLama } from '../composables/useHitungLama'
@@ -87,6 +92,17 @@ const ketuaTersaring = computed(() => {
   return kata === '' ? semua : semua.filter((k) => k.nama.toLowerCase().includes(kata) || k.nip.includes(kata))
 })
 const bisaDiisi = computed(() => opsi.value !== null && opsi.value.can_create)
+/** D-12 b19-2: atasan langsung atau PyB terpilih belum punya akun aktif (`bisa_memproses` dari server). */
+const pejabatTanpaAkun = computed(() => {
+  const o = opsi.value
+  if (!o || !tampilPejabat.value) return false
+  const pyb = o.pyb.find((p) => p.nip === isian.nip_yang_menyetujui)
+  return (o.atasan_langsung !== null && !o.atasan_langsung.bisa_memproses) || (tampilPyb.value && pyb !== undefined && !pyb.bisa_memproses)
+})
+const atasanTeks = computed(() => {
+  const a = opsi.value?.atasan_langsung
+  return a ? (a.jabatan ? `${a.nama} — ${a.jabatan}` : a.nama) : ''
+})
 
 function reset(): void {
   opsi.value = null
@@ -219,184 +235,192 @@ const pesan = (k: string): string | undefined => errors.value[k] || kalkulator.g
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="(v) => (v ? emit('update:open', true) : tutup())">
-    <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
-        class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
-        data-testid="cuti-form-dialog"
-      >
-        <div class="mb-5 flex items-start justify-between gap-3">
-          <div>
-            <DialogTitle class="text-h5 text-slate-900">{{ edit ? 'Ubah' : 'Ajukan' }} Cuti</DialogTitle>
-            <DialogDescription class="text-body2 text-slate-500">
-              Lama cuti dan sisa kuota dihitung oleh sistem; keputusan akhir tetap pada validasi server saat disimpan.
-            </DialogDescription>
-          </div>
-          <DialogClose :disabled="busy" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Tutup">
-            <X class="h-5 w-5" aria-hidden="true" />
-          </DialogClose>
+  <UiFormDialog
+    :open="open"
+    :title="`${edit ? 'Ubah' : 'Ajukan'} Cuti`"
+    description="Lama cuti dan sisa kuota dihitung oleh sistem; keputusan akhir tetap pada validasi server saat disimpan."
+    size="xl"
+    testid="cuti-form-dialog"
+    @update:open="(v) => (v ? emit('update:open', true) : tutup())"
+  >
+    <UiContentSkeleton v-if="memuatOpsi" varian="form" class="py-6" data-testid="cuti-form-memuat" />
+
+    <form v-else id="cuti-form" :class="FORM_GRID_CLASS" novalidate data-testid="cuti-form" @submit.prevent="simpan">
+      <UiNotice v-if="umum" appearance="v5" tone="danger" :class="FORM_WIDE_CLASS" role="alert" data-testid="cuti-form-error">{{ umum }}</UiNotice>
+
+      <PegawaiPicker v-if="admin && !edit" :class="FORM_WIDE_CLASS" :nip="isian.nip" :error="errors.nip" data-field="nip" @pilih="onPilihPegawai" />
+
+      <UiNotice v-if="opsi && !bisaDiisi" appearance="v5" tone="warning" :class="FORM_WIDE_CLASS" data-testid="cuti-tidak-bisa">
+        Tidak ada jenis cuti yang dapat diajukan untuk pegawai ini.
+      </UiNotice>
+
+      <template v-if="opsi && bisaDiisi">
+        <UiSelect
+          v-model="isian.id_jenis_cuti"
+          :class="FORM_WIDE_CLASS"
+          label="Jenis Cuti"
+          placeholder="Pilih jenis cuti..."
+          :options="jenisOpsi"
+          required
+          :state="state('id_jenis_cuti')"
+          :help-text="pesan('id_jenis_cuti')"
+          data-field="id_jenis_cuti"
+          data-testid="cuti-jenis"
+        />
+
+        <div :class="FORM_WIDE_CLASS" data-field="file_bukti">
+          <UiFileField
+            :label="lampiranWajib && !edit ? 'Lampiran Bukti *' : 'Lampiran Bukti'"
+            :allowed="[...BERKAS_BUKTI.allowed]"
+            :max-mb="BERKAS_BUKTI.maxMb"
+            :hint="lampiranWajib && !edit ? 'Wajib untuk jenis cuti ini.' : 'Opsional.'"
+            appearance="dropzone"
+            @change="(f) => (berkas = f)"
+          />
+          <span v-if="errors.file_bukti" role="alert" class="mt-1 block text-caption text-danger" data-testid="cuti-file-error">{{ errors.file_bukti }}</span>
         </div>
 
-        <UiContentSkeleton v-if="memuatOpsi" varian="form" class="py-6" data-testid="cuti-form-memuat" />
+        <UiRadioGroup
+          v-if="admin"
+          v-model="isian.status"
+          label="Status Pengajuan"
+          :options="[
+            { value: '0', label: 'Diajukan (menunggu persetujuan)' },
+            { value: '1', label: 'Langsung disetujui' },
+          ]"
+          :state="state('status')"
+          :help-text="pesan('status')"
+          :class="FORM_WIDE_CLASS"
+          data-field="status"
+        />
 
-        <form v-else :class="FORM_GRID_CLASS" novalidate data-testid="cuti-form" @submit.prevent="simpan">
-          <p v-if="umum" role="alert" :class="FORM_ALERT_CLASS" data-testid="cuti-form-error">{{ umum }}</p>
+        <UiTextField
+          v-model="isian.tgl_mulai"
+          type="date"
+          label="Tanggal Mulai"
+          appearance="v5"
+          required
+          :state="state('tgl_mulai')"
+          :help-text="pesan('tgl_mulai')"
+          data-field="tgl_mulai"
+          data-testid="cuti-tgl-mulai"
+        />
+        <UiSelect
+          v-if="pakaiDurasi"
+          v-model="isian.durasi"
+          label="Durasi"
+          placeholder="Pilih durasi..."
+          :options="DURASI_OPSI"
+          required
+          :state="state('durasi')"
+          :help-text="pesan('durasi')"
+          data-field="durasi"
+          data-testid="cuti-durasi"
+        />
+        <UiTextField
+          v-else
+          v-model="isian.tgl_akhir"
+          type="date"
+          label="Tanggal Akhir"
+          appearance="v5"
+          required
+          :state="state('tgl_akhir')"
+          :help-text="pesan('tgl_akhir')"
+          data-field="tgl_akhir"
+          data-testid="cuti-tgl-akhir"
+        />
+        <p v-if="state('lama_cuti') === 'error'" role="alert" class="text-caption text-danger" :class="FORM_WIDE_CLASS" data-testid="cuti-lama-error">
+          {{ pesan('lama_cuti') }}
+        </p>
 
-          <PegawaiPicker v-if="admin && !edit" :class="FORM_WIDE_CLASS" :nip="isian.nip" :error="errors.nip" @pilih="onPilihPegawai" />
+        <UiTextField
+          v-model="isian.no_telp_saat_cuti"
+          label="No. Telepon Saat Cuti"
+          appearance="v5"
+          required
+          inputmode="tel"
+          :state="state('no_telp_saat_cuti')"
+          :help-text="pesan('no_telp_saat_cuti')"
+          data-field="no_telp_saat_cuti"
+          data-testid="cuti-telp"
+        />
+        <UiTextField
+          v-model="isian.alamat_saat_cuti"
+          label="Alamat Saat Cuti"
+          appearance="v5"
+          required
+          :state="state('alamat_saat_cuti')"
+          :help-text="pesan('alamat_saat_cuti')"
+          data-field="alamat_saat_cuti"
+          data-testid="cuti-alamat"
+        />
+        <UiTextarea
+          v-model="isian.keterangan"
+          :class="FORM_WIDE_CLASS"
+          label="Keterangan"
+          required
+          :rows="3"
+          :error="errors.keterangan"
+          data-field="keterangan"
+          testid="cuti-keterangan"
+        />
 
-          <UiNotice v-if="opsi && !bisaDiisi" tone="warning" :class="FORM_WIDE_CLASS" data-testid="cuti-tidak-bisa">
-            Tidak ada jenis cuti yang dapat diajukan untuk pegawai ini.
-          </UiNotice>
-
-          <template v-if="opsi && bisaDiisi">
-            <UiRadioGroup
-              v-if="admin"
-              v-model="isian.status"
-              label="Status Pengajuan"
-              :options="[
-                { value: '0', label: 'Diajukan (menunggu persetujuan)' },
-                { value: '1', label: 'Langsung disetujui' },
-              ]"
-              :state="state('status')"
-              :help-text="pesan('status')"
-              :class="FORM_WIDE_CLASS"
-            />
-
-            <UiSelect
-              v-model="isian.id_jenis_cuti"
-              label="Jenis Cuti"
-              placeholder="Pilih jenis cuti..."
-              :options="jenisOpsi"
-              required
-              :state="state('id_jenis_cuti')"
-              :help-text="pesan('id_jenis_cuti')"
-              data-testid="cuti-jenis"
-            />
-            <UiTextField
-              v-model="isian.tgl_mulai"
-              type="date"
-              label="Tanggal Mulai"
-              required
-              :state="state('tgl_mulai')"
-              :help-text="pesan('tgl_mulai')"
-              data-testid="cuti-tgl-mulai"
-            />
-            <UiSelect
-              v-if="pakaiDurasi"
-              v-model="isian.durasi"
-              label="Durasi"
-              placeholder="Pilih durasi..."
-              :options="DURASI_OPSI"
-              required
-              :state="state('durasi')"
-              :help-text="pesan('durasi')"
-              data-testid="cuti-durasi"
-            />
-            <UiTextField
-              v-else
-              v-model="isian.tgl_akhir"
-              type="date"
-              label="Tanggal Akhir"
-              required
-              :state="state('tgl_akhir')"
-              :help-text="pesan('tgl_akhir')"
-              data-testid="cuti-tgl-akhir"
-            />
-
-            <KalkulatorCutiPanel
-              :class="FORM_WIDE_CLASS"
-              :hasil="kalkulator.hasil.value"
-              :memuat="kalkulator.memuat.value"
-              :galat-umum="kalkulator.galatUmum.value"
-              :tampilkan-tgl-akhir="pakaiDurasi"
-            />
-            <p v-if="state('lama_cuti') === 'error'" role="alert" class="text-caption text-danger" :class="FORM_WIDE_CLASS" data-testid="cuti-lama-error">
-              {{ pesan('lama_cuti') }}
-            </p>
-
-            <UiTextField
-              v-model="isian.no_telp_saat_cuti"
-              label="No. Telepon Saat Cuti"
-              required
-              inputmode="tel"
-              :state="state('no_telp_saat_cuti')"
-              :help-text="pesan('no_telp_saat_cuti')"
-              data-testid="cuti-telp"
-            />
-            <UiTextField
-              v-model="isian.alamat_saat_cuti"
-              label="Alamat Saat Cuti"
-              required
-              :state="state('alamat_saat_cuti')"
-              :help-text="pesan('alamat_saat_cuti')"
-              data-testid="cuti-alamat"
-            />
-            <UiTextarea
-              v-model="isian.keterangan"
-              :class="FORM_WIDE_CLASS"
-              label="Keterangan"
-              required
-              :rows="3"
-              :error="errors.keterangan"
-              testid="cuti-keterangan"
-            />
-
-            <template v-if="tampilPejabat">
-              <div v-if="opsi.atasan_langsung" data-testid="cuti-atasan">
-                <span class="mb-1.5 block text-body2 font-medium text-slate-700">Atasan Langsung</span>
-                <p class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-body2 text-slate-800">
-                  {{ opsi.atasan_langsung.nama }}<span v-if="opsi.atasan_langsung.jabatan" class="block text-slate-500">{{ opsi.atasan_langsung.jabatan }}</span>
-                </p>
-                <span v-if="errors.nip_atasan_langsung" role="alert" class="mt-1 block text-caption text-danger">{{ errors.nip_atasan_langsung }}</span>
-              </div>
-              <UiSelect
-                v-if="tampilPyb"
-                v-model="isian.nip_yang_menyetujui"
-                label="Pejabat yang Menyetujui"
-                placeholder="Pilih pejabat..."
-                :options="pybOpsi"
-                required
-                :state="state('nip_yang_menyetujui')"
-                :help-text="pesan('nip_yang_menyetujui')"
-                data-testid="cuti-pyb"
-              />
-            </template>
-            <UiNotice v-else tone="info" :class="FORM_WIDE_CLASS" data-testid="cuti-eselon-i">
-              Pengajuan pejabat Eselon I diproses admin atas nama Menteri.
-            </UiNotice>
-
-            <fieldset :class="FORM_WIDE_CLASS" data-testid="cuti-ketua-tim">
-              <legend class="mb-1.5 text-body2 font-medium text-slate-700">Tembusan Ketua Tim (opsional)</legend>
-              <UiSearchInput v-model="cariKetua" label="Cari ketua tim" placeholder="Cari nama atau NIP" />
-              <ul class="scrollbar-slim mt-2 max-h-40 space-y-1 overflow-y-auto rounded-xl border border-slate-200 p-2">
-                <li v-for="k in ketuaTersaring" :key="k.nip">
-                  <UiCheckbox :model-value="ketuaTim.includes(k.nip)" :label="`${k.nama} (${k.nip})`" @update:model-value="(v) => pilihKetua(k.nip, v)" />
-                </li>
-                <li v-if="ketuaTersaring.length === 0" class="px-1 text-body2 text-slate-500">Tidak ada ketua tim yang cocok.</li>
-              </ul>
-              <p class="mt-1 text-caption text-slate-500" data-testid="cuti-ketua-jumlah">{{ ketuaTim.length }} dipilih</p>
-              <span v-if="errors.ketua_tim" role="alert" class="mt-1 block text-caption text-danger">{{ errors.ketua_tim }}</span>
-            </fieldset>
-
-            <div :class="FORM_WIDE_CLASS">
-              <UiFileField
-                :label="lampiranWajib && !edit ? 'Lampiran Bukti *' : 'Lampiran Bukti'"
-                :allowed="[...BERKAS_BUKTI.allowed]"
-                :max-mb="BERKAS_BUKTI.maxMb"
-                :hint="lampiranWajib && !edit ? 'Wajib untuk jenis cuti ini.' : 'Opsional.'"
-                @change="(f) => (berkas = f)"
-              />
-              <span v-if="errors.file_bukti" role="alert" class="mt-1 block text-caption text-danger" data-testid="cuti-file-error">{{ errors.file_bukti }}</span>
-            </div>
-          </template>
-
-          <div :class="FORM_ACTIONS_CLASS">
-            <UiButton type="button" appearance="soft" variant="secondary" :disabled="busy" @click="tutup">Batal</UiButton>
-            <UiButton type="submit" :loading="busy" :disabled="!bisaDiisi" data-testid="cuti-simpan">Simpan</UiButton>
+        <template v-if="tampilPejabat">
+          <div v-if="opsi.atasan_langsung" :class="FORM_WIDE_CLASS" data-field="nip_atasan_langsung" data-testid="cuti-atasan">
+            <UiTextField :model-value="atasanTeks" label="Atasan Langsung" appearance="v5" disabled readonly />
+            <span v-if="errors.nip_atasan_langsung" role="alert" class="mt-1 block text-caption text-danger">{{ errors.nip_atasan_langsung }}</span>
           </div>
-        </form>
-      </DialogContent>
-    </DialogPortal>
-  </DialogRoot>
+        </template>
+
+        <fieldset :class="FORM_WIDE_CLASS" data-field="ketua_tim" data-testid="cuti-ketua-tim">
+          <legend class="mb-1.5 text-body2 font-medium text-slate-700">Tembusan Ketua Tim (opsional)</legend>
+          <UiSearchInput v-model="cariKetua" label="Cari ketua tim" placeholder="Cari nama atau NIP" />
+          <ul class="scrollbar-slim mt-2 max-h-40 space-y-1 overflow-y-auto rounded-xl border border-slate-200 p-2">
+            <li v-for="k in ketuaTersaring" :key="k.nip">
+              <UiCheckbox :model-value="ketuaTim.includes(k.nip)" :label="`${k.nama} (${k.nip})`" @update:model-value="(v) => pilihKetua(k.nip, v)" />
+            </li>
+            <li v-if="ketuaTersaring.length === 0" class="px-1 text-body2 text-slate-500">Tidak ada ketua tim yang cocok.</li>
+          </ul>
+          <p class="mt-1 text-caption text-slate-500" data-testid="cuti-ketua-jumlah">{{ ketuaTim.length }} dipilih</p>
+          <span v-if="errors.ketua_tim" role="alert" class="mt-1 block text-caption text-danger">{{ errors.ketua_tim }}</span>
+        </fieldset>
+
+        <template v-if="tampilPejabat">
+          <UiSelect
+            v-if="tampilPyb"
+            v-model="isian.nip_yang_menyetujui"
+            :class="FORM_WIDE_CLASS"
+            label="Pejabat yang Menyetujui"
+            placeholder="Pilih pejabat..."
+            :options="pybOpsi"
+            required
+            :state="state('nip_yang_menyetujui')"
+            :help-text="pesan('nip_yang_menyetujui')"
+            data-field="nip_yang_menyetujui"
+            data-testid="cuti-pyb"
+          />
+          <UiNotice v-if="pejabatTanpaAkun" appearance="v5" tone="warning" title="Perhatian" :class="FORM_WIDE_CLASS" data-testid="cuti-pejabat-tanpa-akun">
+            Pejabat belum memiliki akun aktif; permohonan akan diteruskan ke admin
+          </UiNotice>
+        </template>
+        <UiNotice v-else appearance="v5" tone="info" :class="FORM_WIDE_CLASS" data-field="eselon_i" data-testid="cuti-eselon-i">
+          Pengajuan pejabat Eselon I diproses admin atas nama Menteri.
+        </UiNotice>
+      </template>
+    </form>
+
+    <template v-if="opsi && bisaDiisi && !memuatOpsi" #samping>
+      <KalkulatorCutiPanel
+        :hasil="kalkulator.hasil.value"
+        :memuat="kalkulator.memuat.value"
+        :galat-umum="kalkulator.galatUmum.value"
+        :tampilkan-tgl-akhir="pakaiDurasi"
+      />
+    </template>
+
+    <template #footer>
+      <UiButton type="button" appearance="soft" variant="secondary" :disabled="busy" @click="tutup">Batal</UiButton>
+      <UiButton type="submit" form="cuti-form" :loading="busy" :disabled="!bisaDiisi || memuatOpsi" data-testid="cuti-simpan">Simpan</UiButton>
+    </template>
+  </UiFormDialog>
 </template>

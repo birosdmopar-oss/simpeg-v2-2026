@@ -4,6 +4,11 @@
  * Monitoring (role 1/3). Tabel + ⋮ (`cuti-actions-<id>`), pencarian/status, paginasi. Hak aksi per baris dari `aksi {}`
  * server. Tombol "Ajukan Cuti" dan aksi Edit ditambahkan paket form (Paket 2), Terbitkan TTE paket e-sign (Paket 3).
  * Pengingat persetujuan setelah login dipasang di shell (`PengingatCutiShell`), bukan di halaman ini.
+ *
+ * CR-248 (V5 Fase 4, Figma B-01..B-05/B-17): satu `UiCard glass fill` berjudul "Daftar Cuti" dengan subjudul = label tab
+ * (D-4, tanpa teks baru), tab `underline-v5` (angka Perlu Persetujuan = `UiCountBadge`), `UiTableToolbar` (Ajukan Cuti
+ * kiri; Status + cari kanan), galat/offline `UiStateMessage` + Muat Ulang, notice V5. Dialog hapus = teks B-17 (D-6),
+ * tombol "Ya, hapus". Tab/aksi persetujuan dan Monitoring tidak diubah (CR-249).
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Plus } from 'lucide-vue-next'
@@ -13,7 +18,8 @@ import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiSelect, UiTabs } from '@/shared/ui'
+import { tipeStateGalat, UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiSelect, UiStateMessage, UiTableToolbar, UiTabs } from '@/shared/ui'
+import type { StateMessageType } from '@/shared/ui'
 
 import CutiFormDialog from '../components/CutiFormDialog.vue'
 import CutiProsesDialog from '../components/CutiProsesDialog.vue'
@@ -24,6 +30,7 @@ import { useFokusPemicu } from '../composables/useFokusPemicu'
 import { CUTI_ADMIN_ROLES, CUTI_SAYA_ROLES } from '../roles'
 import { LAYANAN_ROUTE } from '../routes.layanan'
 import { cutiService } from '../services/cuti.service'
+import { DESKRIPSI_HAPUS_CUTI, judulHapusCuti } from '../teksCuti'
 import type { CutiItem, CutiListResponse, ModeCuti } from '../types'
 
 const PER_PAGE = 20
@@ -58,6 +65,8 @@ const search = ref('')
 const status = ref('')
 const memuat = ref(false)
 const errorMuat = ref('')
+/** CR-248: tipe state galat muat daftar (`offline` = Coba Lagi, selain itu Muat Ulang). */
+const tipeGalat = ref<StateMessageType>('error')
 let token = 0
 let timer: ReturnType<typeof setTimeout> | undefined
 
@@ -73,6 +82,7 @@ async function muat(): Promise<void> {
   } catch (e) {
     if (saya !== token) return
     data.value = null
+    tipeGalat.value = tipeStateGalat(e)
     errorMuat.value = describeApiError(e).message
   } finally {
     if (saya === token) memuat.value = false
@@ -151,6 +161,9 @@ const STATUS_OPSI = [
   { value: '4', label: 'Ditangguhkan' },
 ]
 const tampilkanPegawai = computed(() => tab.value !== 'saya')
+/** D-4: subjudul kartu = label tab aktif. */
+const subjudul = computed(() => tabs.value.find((t) => t.value === tab.value)?.label ?? '')
+const adaFilter = computed(() => status.value !== '' || search.value.trim() !== '')
 const subjekProses = computed(() => (aksi.prosesRow.value ? `cuti ${aksi.prosesRow.value.nama} (${aksi.prosesRow.value.nama_jenis_cuti})` : ''))
 
 // CR-072 butir 8: fokus kembali ke ⋮ baris setelah dialog proses/hapus ditutup (Esc, Batal, atau selesai).
@@ -164,36 +177,48 @@ useFokusPemicu(aksi.hapusOpen, selectorMenuCuti)
 
 <template>
   <RedesignShell :breadcrumbs="crumbs">
-    <div class="page-fill flex flex-col gap-4" data-testid="cuti-page">
-    <div>
-      <h1 class="text-h2 font-semibold text-slate-900">Cuti</h1>
-      <p class="text-body2 text-v5-text-secondary">Pengajuan cuti, persetujuan, dan monitoring cuti pegawai.</p>
-    </div>
-    <UiCard title="Daftar Cuti" class="flex min-h-0 flex-1 flex-col" fill>
-      <template #actions>
-        <UiButton v-if="data?.can_create" data-testid="cuti-tambah" @click="ajukan"><Plus class="h-4 w-4" aria-hidden="true" /> Ajukan Cuti</UiButton>
-      </template>
-      <UiTabs v-model="tab" :items="tabs" aria-label="Daftar cuti" class="mb-4" />
+    <div class="page-fill flex flex-col" data-testid="cuti-page">
+      <UiCard glass title="Daftar Cuti" :subtitle="subjudul" flush fill class="flex min-h-0 flex-1 flex-col">
+        <div class="shrink-0 border-t border-white/60 px-5">
+          <UiTabs v-model="tab" :items="tabs" variant="underline-v5" aria-label="Daftar cuti" data-testid="cuti-tabs" />
+        </div>
 
-      <div class="mb-4 grid gap-3 md:grid-cols-3" data-testid="cuti-filter">
-        <UiSelect v-model="status" label="Status" placeholder="Semua Status" :options="STATUS_OPSI" clearable />
-        <UiSearchInput v-if="tampilkanPegawai" v-model="search" label="Cari pegawai" placeholder="Cari nama atau NIP" />
-      </div>
+        <UiTableToolbar class="shrink-0" data-testid="cuti-filter">
+          <template #left>
+            <UiButton v-if="data?.can_create" data-testid="cuti-tambah" @click="ajukan"><Plus class="h-4 w-4" aria-hidden="true" /> Ajukan Cuti</UiButton>
+          </template>
+          <template #right>
+            <UiSelect v-model="status" aria-label="Status" placeholder="Semua Status" :options="STATUS_OPSI" clearable class="w-full sm:w-[11rem]" data-testid="cuti-status" />
+            <UiSearchInput v-if="tampilkanPegawai" v-model="search" label="Cari pegawai" placeholder="Cari nama atau NIP" class="w-full sm:w-[17.5rem]" />
+          </template>
+        </UiTableToolbar>
 
-      <UiNotice v-if="aksi.notice.value" :tone="aksi.notice.value.tone" class="mb-4" data-testid="cuti-notice">{{ aksi.notice.value.text }}</UiNotice>
-      <UiNotice v-if="errorMuat" tone="danger" class="mb-4" data-testid="cuti-error">{{ errorMuat }}</UiNotice>
+        <div v-if="aksi.notice.value" class="shrink-0 px-5 pt-3">
+          <UiNotice appearance="v5" :tone="aksi.notice.value.tone" data-testid="cuti-notice">{{ aksi.notice.value.text }}</UiNotice>
+        </div>
 
-      <CutiTable
-        :items="data?.items ?? []"
-        :memuat="memuat"
-        :tampilkan-pegawai="tampilkanPegawai"
-        :busy-id="aksi.busyId.value"
-        :kosong="tab === 'persetujuan' ? 'Tidak ada pengajuan yang menunggu persetujuan Anda.' : 'Belum ada pengajuan cuti.'"
-        @action="onAction"
-      />
+        <div v-if="errorMuat" class="p-5" data-testid="cuti-error" :data-state="tipeGalat">
+          <UiStateMessage :type="tipeGalat" :title="errorMuat" compact>
+            <template #actions>
+              <UiButton variant="primary" data-testid="cuti-muat-ulang" @click="muat">{{ tipeGalat === 'offline' ? 'Coba Lagi' : 'Muat Ulang' }}</UiButton>
+            </template>
+          </UiStateMessage>
+        </div>
+        <CutiTable
+          v-else
+          :items="data?.items ?? []"
+          :memuat="memuat"
+          :tampilkan-pegawai="tampilkanPegawai"
+          :busy-id="aksi.busyId.value"
+          :ada-filter="adaFilter"
+          :kosong="tab === 'persetujuan' ? 'Tidak ada pengajuan yang menunggu persetujuan Anda.' : 'Belum ada pengajuan cuti.'"
+          @action="onAction"
+        />
 
-      <UiPagination v-if="data && data.total > PER_PAGE" v-model:page="page" class="mt-4" :per-page="PER_PAGE" :total="data.total" />
-    </UiCard>
+        <div v-if="data && data.total > PER_PAGE" class="shrink-0 border-t border-v5-border-subtle p-4">
+          <UiPagination v-model:page="page" :per-page="PER_PAGE" :total="data.total" />
+        </div>
+      </UiCard>
     </div>
 
     <CutiFormDialog v-model:open="formOpen" :row="formRow" @saved="onSaved" />
@@ -223,8 +248,8 @@ useFokusPemicu(aksi.hapusOpen, selectorMenuCuti)
 
     <ConfirmDialog
       :open="aksi.hapusOpen.value"
-      title="Hapus pengajuan cuti?"
-      :description="aksi.hapusRow.value ? `Pengajuan ${aksi.hapusRow.value.nama_jenis_cuti} ${aksi.hapusRow.value.nama} akan dihapus; saldo yang terpotong dikembalikan.` : ''"
+      :title="judulHapusCuti(aksi.hapusRow.value)"
+      :description="DESKRIPSI_HAPUS_CUTI"
       confirm-label="Ya, hapus"
       danger
       @update:open="(v) => (aksi.hapusOpen.value = v)"

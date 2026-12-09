@@ -3,8 +3,17 @@
  * Detail Cuti (PRD §6.11.1): data pengajuan, stepper tahap (dari `tahap[]` server), catatan approver, ketua tim,
  * lampiran bukti, dan surat. Aksi lewat satu menu ⋮ (`cuti-actions-<id>`) yang disaring `aksi {}` server. 404 → "Data
  * tidak ditemukan"; 403 → "Anda tidak berhak …" (describeApiError).
+ *
+ * CR-248 (V5 Fase 4, Figma B-12..B-15, E-04/E-05): satu `UiCard glass` "Detail Cuti" (label breadcrumb main) berisi kepala
+ * (jenis — nama, NIP, badge, ⋮) lalu sub-kartu:
+ * - Stepper `UiStepper variant="chip" size="besar"`, caption hanya dari `tahap[]` server (`nama_petugas`; waktu hanya
+ *   Diajukan = `created_at`, CR-253 K-4) — FE tidak menyimpulkan tahap/waktu;
+ * - data cuti grid 4 kolom, Tanggal = rentang ringkas "14–18 Desember 2026" (D-5);
+ * - Catatan Persetujuan SELALU tampil, tiga kolom, "-" bila kosong (D-14 b-8);
+ * - Berkas: lampiran + SATU baris surat = versi yang diunduh `GET cuti/{id}/surat` (TTE terakhir, kalau tidak belum TTE;
+ *   K-6), `UiBarisBerkas`; Unduh surat hanya bila `aksi.unduh_surat` (D-3). Keterangan "Surat cuti (sudah/belum TTE)" = main.
+ * Dialog hapus = teks B-17 (D-6), tombol "Ya, hapus". Dialog proses/TTE tidak diubah (CR-249/CR-250).
  */
-import { formatTanggalIndonesia as tgl } from '@/shared/utils/dateTime'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -13,7 +22,8 @@ import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiButton, UiCard, UiNotice, UiStepper, UiContentSkeleton } from '@/shared/ui'
+import { UiBarisBerkas, UiCard, UiContentSkeleton, UiNotice, UiStepper } from '@/shared/ui'
+import { rentangTanggalRingkas } from '@/shared/utils/rentangTanggal'
 
 import CutiFormDialog from '../components/CutiFormDialog.vue'
 import CutiProsesDialog from '../components/CutiProsesDialog.vue'
@@ -24,8 +34,9 @@ import { useFokusPemicu } from '../composables/useFokusPemicu'
 import { aksiBarisCuti, labelAksiCuti } from '../rowActionsCuti'
 import { LAYANAN_ROUTE } from '../routes.layanan'
 import { cutiService } from '../services/cuti.service'
-import { nadaStepper, tahapKeSteps } from '../tahapStepper'
-import type { CutiDetail } from '../types'
+import { tahapKeSteps } from '../tahapStepper'
+import { DESKRIPSI_HAPUS_CUTI, judulHapusCuti } from '../teksCuti'
+import type { CutiDetail, SuratCuti } from '../types'
 
 const route = useRoute()
 const router = useRouter()
@@ -68,18 +79,26 @@ useFokusPemicu(aksi.prosesOpen, () => (detail.value ? `[data-testid="cuti-action
 
 onMounted(() => void muat())
 
-const periode = computed(() => {
-  const d = detail.value
-  if (!d) return ''
-  return d.tgl_mulai === d.tgl_akhir ? tgl(d.tgl_mulai) : `${tgl(d.tgl_mulai)} s.d. ${tgl(d.tgl_akhir)}`
+const periode = computed(() => (detail.value ? rentangTanggalRingkas(detail.value.tgl_mulai, detail.value.tgl_akhir, 'panjang') : ''))
+const steps = computed(() => (detail.value ? tahapKeSteps(detail.value.tahap) : []))
+
+/** K-6: satu baris surat = versi yang diunduh endpoint (TTE terakhir bila ada, selain itu belum TTE terakhir). */
+const surat = computed<SuratCuti | null>(() => {
+  const s = detail.value?.surat ?? []
+  return [...s].reverse().find((x) => x.jenis === 'tte') ?? [...s].reverse().find((x) => x.jenis === 'belum_tte') ?? null
 })
 
-async function unduhLampiran(): Promise<void> {
-  if (!detail.value) return
+const mengunduh = ref<'lampiran' | 'surat' | null>(null)
+
+async function unduh(jenis: 'lampiran' | 'surat'): Promise<void> {
+  if (!detail.value || mengunduh.value) return
+  mengunduh.value = jenis
   try {
-    simpanBerkas(await cutiService.lampiran(detail.value.id))
+    simpanBerkas(await (jenis === 'lampiran' ? cutiService.lampiran(detail.value.id) : cutiService.surat(detail.value.id)))
   } catch (e) {
     aksi.notice.value = { tone: 'danger', text: describeApiError(e).message }
+  } finally {
+    mengunduh.value = null
   }
 }
 
@@ -97,26 +116,34 @@ function onSaved(): void {
 }
 
 const subjekProses = computed(() => (detail.value ? `cuti ${detail.value.nama} (${detail.value.nama_jenis_cuti})` : ''))
+/** D-14 b-8: tiga kolom catatan selalu tampil; kosong → "-". */
 const catatan = computed(() => {
   const r = detail.value?.riwayat_approval
-  if (!r) return []
   return [
-    { label: 'Catatan Petugas', teks: r.keterangan_petugas_approval },
-    { label: 'Alasan Atasan Langsung', teks: r.reason_note_al },
-    { label: 'Alasan Pejabat Berwenang', teks: r.reason_note_pyb },
-  ].filter((c) => c.teks)
+    { label: 'Catatan Petugas', teks: r?.keterangan_petugas_approval },
+    { label: 'Alasan Atasan Langsung', teks: r?.reason_note_al },
+    { label: 'Alasan Pejabat Berwenang', teks: r?.reason_note_pyb },
+  ].map((c) => ({ label: c.label, teks: c.teks && c.teks.trim() !== '' ? c.teks : '-' }))
 })
+
+const DT = 'text-[0.75rem] leading-4 text-v5-text-muted'
+const DD = 'mt-0.5 text-[0.875rem] font-medium leading-5 text-v5-text [overflow-wrap:anywhere]'
+const SUB = 'rounded-v5-lg border border-v5-border-subtle bg-white/70 p-5'
 </script>
 
 <template>
   <RedesignShell :breadcrumbs="crumbs">
-    <UiNotice v-if="galat" tone="danger" class="mb-4" data-testid="cuti-detail-error">{{ galat }}</UiNotice>
-    <UiNotice v-if="aksi.notice.value" :tone="aksi.notice.value.tone" class="mb-4" data-testid="cuti-detail-notice">{{ aksi.notice.value.text }}</UiNotice>
-    <UiContentSkeleton v-if="memuat && !detail" varian="detail" class="py-10" />
+    <div class="flex flex-col gap-4" data-testid="cuti-detail-page">
+      <UiNotice v-if="galat" appearance="v5" tone="danger" data-testid="cuti-detail-error">{{ galat }}</UiNotice>
+      <UiNotice v-if="aksi.notice.value" appearance="v5" :tone="aksi.notice.value.tone" data-testid="cuti-detail-notice">{{ aksi.notice.value.text }}</UiNotice>
+      <UiContentSkeleton v-if="memuat && !detail" varian="detail" class="py-10" />
 
-    <template v-if="detail">
-      <UiCard :title="`${detail.nama_jenis_cuti} — ${detail.nama}`" :subtitle="`NIP ${detail.nip}`">
-        <template #actions>
+      <UiCard v-if="detail" glass title="Detail Cuti">
+        <div class="flex flex-wrap items-start justify-between gap-3" data-testid="cuti-detail-kepala">
+          <div class="min-w-0">
+            <h2 class="text-[1.375rem] font-semibold leading-8 tracking-[-0.3px] text-v5-text">{{ detail.nama_jenis_cuti }} — {{ detail.nama }}</h2>
+            <p class="text-[0.8125rem] font-medium leading-5 text-v5-text-secondary">NIP {{ detail.nip }}</p>
+          </div>
           <div class="flex items-center gap-3">
             <StatusLayananBadge :label="detail.label_status" :nada="detail.nada_status" />
             <RowActionsMenu
@@ -126,46 +153,68 @@ const catatan = computed(() => {
               @select="onAction"
             />
           </div>
-        </template>
-
-        <div class="mb-6 overflow-x-auto" data-testid="cuti-stepper">
-          <UiStepper :steps="tahapKeSteps(detail.tahap)" :tone="nadaStepper(detail.nada_status)" />
         </div>
 
-        <dl class="grid gap-x-8 gap-y-3 text-body2 md:grid-cols-2" data-testid="cuti-detail-data">
-          <div><dt class="text-slate-500">Tanggal</dt><dd class="text-slate-900">{{ periode }}</dd></div>
-          <div><dt class="text-slate-500">Lama</dt><dd class="text-slate-900">{{ detail.lama_cuti }} hari</dd></div>
-          <div><dt class="text-slate-500">Atasan Langsung</dt><dd class="text-slate-900">{{ detail.nama_atasan_langsung ?? '—' }}</dd></div>
-          <div><dt class="text-slate-500">Pejabat Berwenang</dt><dd class="text-slate-900">{{ detail.nama_yang_menyetujui ?? '—' }}</dd></div>
-          <div><dt class="text-slate-500">No. Telepon Saat Cuti</dt><dd class="text-slate-900">{{ detail.no_telp_saat_cuti || '—' }}</dd></div>
-          <div><dt class="text-slate-500">Alamat Saat Cuti</dt><dd class="text-slate-900">{{ detail.alamat_saat_cuti || '—' }}</dd></div>
-          <div class="md:col-span-2"><dt class="text-slate-500">Keterangan</dt><dd class="whitespace-pre-line text-slate-900">{{ detail.keterangan || '—' }}</dd></div>
-          <div v-if="detail.ketua_tim_detail.length" class="md:col-span-2">
-            <dt class="text-slate-500">Tembusan Ketua Tim</dt>
-            <dd class="text-slate-900">{{ detail.ketua_tim_detail.map((k) => k.nama).join(', ') }}</dd>
+        <div class="mt-5 flex flex-col gap-4">
+          <div :class="[SUB, 'overflow-x-auto']" data-testid="cuti-stepper">
+            <UiStepper :steps="steps" variant="chip" size="besar" />
           </div>
-        </dl>
-      </UiCard>
 
-      <UiCard v-if="catatan.length" title="Catatan Persetujuan" class="mt-4">
-        <dl class="space-y-3 text-body2" data-testid="cuti-catatan">
-          <div v-for="c in catatan" :key="c.label"><dt class="text-slate-500">{{ c.label }}</dt><dd class="whitespace-pre-line text-slate-900">{{ c.teks }}</dd></div>
-        </dl>
-      </UiCard>
+          <dl :class="[SUB, 'grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4']" data-testid="cuti-detail-data">
+            <div><dt :class="DT">Tanggal</dt><dd :class="DD" data-testid="cuti-detail-periode">{{ periode }}</dd></div>
+            <div><dt :class="DT">Lama</dt><dd :class="DD">{{ detail.lama_cuti }} hari</dd></div>
+            <div><dt :class="DT">Atasan Langsung</dt><dd :class="DD">{{ detail.nama_atasan_langsung ?? '—' }}</dd></div>
+            <div><dt :class="DT">Pejabat Berwenang</dt><dd :class="DD">{{ detail.nama_yang_menyetujui ?? '—' }}</dd></div>
+            <div><dt :class="DT">No. Telepon Saat Cuti</dt><dd :class="DD">{{ detail.no_telp_saat_cuti || '—' }}</dd></div>
+            <div><dt :class="DT">Alamat Saat Cuti</dt><dd :class="DD">{{ detail.alamat_saat_cuti || '—' }}</dd></div>
+            <div><dt :class="DT">Keterangan</dt><dd :class="[DD, 'whitespace-pre-line']">{{ detail.keterangan || '—' }}</dd></div>
+            <div v-if="detail.ketua_tim_detail.length">
+              <dt :class="DT">Tembusan Ketua Tim</dt>
+              <dd :class="DD">{{ detail.ketua_tim_detail.map((k) => k.nama).join(', ') }}</dd>
+            </div>
+          </dl>
 
-      <UiCard title="Berkas" class="mt-4">
-        <ul class="space-y-2 text-body2" data-testid="cuti-berkas">
-          <li v-if="detail.lampiran.length" class="flex items-center justify-between gap-3">
-            <span class="text-slate-900">Lampiran bukti: {{ detail.lampiran[0]?.display_name ?? 'berkas' }}</span>
-            <UiButton size="sm" appearance="soft" variant="secondary" data-testid="cuti-unduh-lampiran" @click="unduhLampiran">Unduh</UiButton>
-          </li>
-          <li v-for="s in detail.surat" :key="s.id_attachment" class="text-slate-900">
-            Surat cuti {{ s.jenis === 'tte' ? '(sudah TTE)' : '(belum TTE)' }}
-          </li>
-          <li v-if="!detail.lampiran.length && !detail.surat.length" class="text-slate-500">Belum ada berkas.</li>
-        </ul>
+          <section :class="SUB" aria-labelledby="cuti-catatan-judul">
+            <h3 id="cuti-catatan-judul" class="mb-3 text-[0.875rem] font-semibold text-v5-text">Catatan Persetujuan</h3>
+            <dl class="grid gap-x-6 gap-y-4 md:grid-cols-3" data-testid="cuti-catatan">
+              <div v-for="c in catatan" :key="c.label">
+                <dt :class="DT">{{ c.label }}</dt>
+                <dd :class="[DD, 'whitespace-pre-line']">{{ c.teks }}</dd>
+              </div>
+            </dl>
+          </section>
+
+          <section :class="SUB" aria-labelledby="cuti-berkas-judul">
+            <h3 id="cuti-berkas-judul" class="mb-3 text-[0.875rem] font-semibold text-v5-text">Berkas</h3>
+            <ul class="flex flex-col gap-3" data-testid="cuti-berkas">
+              <li v-if="detail.lampiran.length">
+                <UiBarisBerkas
+                  :nama="detail.lampiran[0]?.display_name ?? 'berkas'"
+                  bisa-unduh
+                  :mengunduh="mengunduh === 'lampiran'"
+                  :disabled="mengunduh === 'surat'"
+                  testid="cuti-lampiran"
+                  @unduh="unduh('lampiran')"
+                />
+                <p class="mt-1 px-1 text-[0.75rem] text-v5-text-muted">Lampiran bukti</p>
+              </li>
+              <li v-if="surat" :data-jenis="surat.jenis">
+                <UiBarisBerkas
+                  :nama="surat.display_name ?? 'surat-cuti.pdf'"
+                  :bisa-unduh="detail.aksi.unduh_surat === true"
+                  :mengunduh="mengunduh === 'surat'"
+                  :disabled="mengunduh === 'lampiran'"
+                  testid="cuti-surat"
+                  @unduh="unduh('surat')"
+                />
+                <p class="mt-1 px-1 text-[0.75rem] text-v5-text-muted" data-testid="cuti-surat-jenis">Surat cuti {{ surat.jenis === 'tte' ? '(sudah TTE)' : '(belum TTE)' }}</p>
+              </li>
+              <li v-if="!detail.lampiran.length && !surat" class="text-[0.875rem] text-v5-text-muted">Belum ada berkas.</li>
+            </ul>
+          </section>
+        </div>
       </UiCard>
-    </template>
+    </div>
 
     <CutiFormDialog v-if="detail" v-model:open="formOpen" :row="detail" @saved="onSaved" />
 
@@ -194,8 +243,8 @@ const catatan = computed(() => {
 
     <ConfirmDialog
       :open="aksi.hapusOpen.value"
-      title="Hapus pengajuan cuti?"
-      description="Pengajuan akan dihapus; saldo yang terpotong dikembalikan."
+      :title="judulHapusCuti(detail)"
+      :description="DESKRIPSI_HAPUS_CUTI"
       confirm-label="Ya, hapus"
       danger
       @update:open="(v) => (aksi.hapusOpen.value = v)"
