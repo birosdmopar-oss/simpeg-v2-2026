@@ -1,0 +1,239 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Notifikasi;
+
+use App\Constants\Role;
+use App\Libraries\Auth\AuthContext;
+use App\Libraries\Notifikasi\Pengajuan\PengajuanSayaService;
+use CodeIgniter\Test\FeatureTestTrait;
+use Config\Services;
+use Tests\Support\AuthTestTrait;
+use Tests\Support\Database\Seeds\AuthSeeder;
+use Tests\Support\DatabaseTestCase;
+
+/**
+ * CR-242 History Pengajuan pegawai (putusan Horii 09-12-2026 K-1..K-13): pemilik vs bukan, definisi pengajuan (K-2),
+ * normalisasi status, filter jenis/status/q, paginasi + pemecah seri, detail (404 bukan milik), biodata, role 6 (K-6).
+ *
+ * @internal
+ */
+final class PengajuanSayaTest extends DatabaseTestCase
+{
+    use AuthTestTrait;
+    use FeatureTestTrait;
+
+    protected $seed = AuthSeeder::class;
+
+    private const BASE = 'api/v1/notifikasi/pengajuan';
+
+    private string $nip;
+    private string $nipLain;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->clearAuthState();
+        $this->nip     = AuthSeeder::nipForRole(Role::PEGAWAI);
+        $this->nipLain = AuthSeeder::nipForRole(Role::PPPK);
+        $this->daftarkanPegawai(...array_column(AuthSeeder::accounts(), 'nip'));
+    }
+
+    protected function tearDown(): void
+    {
+        $this->clearAuthState();
+        Services::reset(true);
+        parent::tearDown();
+    }
+
+    public function testRoleNonPegawaiDitolak(): void
+    {
+        foreach ([Role::SUPER_ADMIN, Role::ADMIN_SATKER, Role::PIMPINAN] as $role) {
+            $this->asRole($role)->get(self::BASE)->assertStatus(403);
+            $this->asRole($role)->get(self::BASE . '/alamat/1')->assertStatus(403);
+        }
+    }
+
+    public function testDefinisiPengajuanDanNormalisasiStatus(): void
+    {
+        $menunggu   = $this->alamat(['status' => 0, 'alamat' => 'Jalan Menunggu', 'updated_at' => '2026-11-05 08:00:00', 'created_at' => '2026-11-01 08:00:00']);
+        $disetujui  = $this->alamat(['status' => 1, 'alamat' => 'Jalan Setuju', 'approved_by' => 1, 'notif_date' => '2026-11-03 10:00:00', 'show_notif' => 3, 'created_at' => '2026-11-02 08:00:00']);
+        $lewatNotif = $this->alamat(['status' => 1, 'alamat' => 'Diubah role 3', 'notif_date' => '2026-11-04 10:00:00', 'show_notif' => 1, 'created_at' => '2026-11-02 07:00:00']);
+        $ditolak    = $this->alamat(['status' => 2, 'alamat' => 'Jalan Tolak', 'reason_note' => 'Berkas kurang', 'created_at' => '2026-10-30 08:00:00']);
+        $this->alamat(['status' => 1, 'alamat' => 'Input admin langsung', 'created_at' => '2026-11-06 08:00:00']);
+        $this->alamat(['status' => 10, 'alamat' => 'Ditarik', 'created_at' => '2026-11-06 09:00:00']);
+        $this->alamat(['status' => 0, 'alamat' => 'Milik orang lain'], $this->nipLain);
+        $diproses = $this->seminar(['status' => 3, 'nama_seminar' => 'Seminar Ditinjau', 'created_at' => '2026-10-01 08:00:00', 'updated_at' => '2026-10-02 08:00:00']);
+
+        $data = $this->daftar();
+        $ids  = array_column($data['items'], 'id');
+
+        $this->assertSame(["alamat:{$menunggu}", "alamat:{$disetujui}", "alamat:{$lewatNotif}", "alamat:{$ditolak}", "seminar:{$diproses}"], $ids, 'urut tanggal_pengajuan DESC; input admin langsung, status 10, NIP lain tidak tampil');
+        $this->assertSame(5, $data['total']);
+        $this->assertSame(['menunggu' => 2, 'disetujui' => 2, 'ditolak' => 1], $data['jumlah_per_status']);
+
+        $item = array_column($data['items'], null, 'id');
+        $this->assertSame([0, 'Menunggu', '2026-11-05T08:00:00Z', null, null], [$item["alamat:{$menunggu}"]['status'], $item["alamat:{$menunggu}"]['status_label'], $item["alamat:{$menunggu}"]['tanggal_pengajuan'], $item["alamat:{$menunggu}"]['tanggal_diproses'], $item["alamat:{$menunggu}"]['dibaca']]);
+        $this->assertSame([1, '2026-11-03T10:00:00Z', true], [$item["alamat:{$disetujui}"]['status'], $item["alamat:{$disetujui}"]['tanggal_diproses'], $item["alamat:{$disetujui}"]['dibaca']]);
+        $this->assertFalse($item["alamat:{$lewatNotif}"]['dibaca'], 'show_notif 1 = belum dibaca (K-10)');
+        $this->assertSame([2, 'Berkas kurang', 'Jalan Tolak'], [$item["alamat:{$ditolak}"]['status'], $item["alamat:{$ditolak}"]['reason_note'], $item["alamat:{$ditolak}"]['ringkasan']]);
+        $this->assertNotNull($item["alamat:{$ditolak}"]['tanggal_diproses'], 'fallback updated_at bila notif_date NULL');
+        $this->assertSame([0, 'Menunggu', '2026-10-02T08:00:00Z'], [$item["seminar:{$diproses}"]['status'], $item["seminar:{$diproses}"]['status_label'], $item["seminar:{$diproses}"]['tanggal_pengajuan']], 'status 3 saat flag Diproses nonaktif → Menunggu');
+        $this->assertSame(['riwayat', "/notifikasi/pengajuan/alamat/{$menunggu}"], [$item["alamat:{$menunggu}"]['kelompok'], $item["alamat:{$menunggu}"]['url_fe']]);
+    }
+
+    public function testFilterJenisStatusCariDanPaginasi(): void
+    {
+        foreach (range(1, 3) as $i) {
+            $this->alamat(['status' => 0, 'alamat' => "Jalan 50%_{$i}", 'updated_at' => '2026-11-01 08:00:00']);
+        }
+
+        $this->seminar(['status' => 2, 'nama_seminar' => 'Seminar Kebijakan', 'created_at' => '2026-11-01 08:00:00']);
+
+        $hal1 = $this->daftar('?per_page=2&page=1');
+        $hal2 = $this->daftar('?per_page=2&page=2');
+        $this->assertSame(4, $hal1['total']);
+        $this->assertCount(2, $hal1['items']);
+        $this->assertCount(2, $hal2['items']);
+        $this->assertSame([], array_intersect(array_column($hal1['items'], 'id'), array_column($hal2['items'], 'id')), 'pemecah seri jenis, id stabil');
+        $this->assertSame('alamat', $hal1['items'][0]['jenis'], 'seri waktu sama: jenis ASC');
+
+        $this->assertSame(1, $this->daftar('?jenis=seminar')['total']);
+        $this->assertSame(4, $this->daftar('?jenis=riwayat')['total']);
+        $this->assertSame(0, $this->daftar('?jenis=karpeg')['total']);
+        $this->assertSame(1, $this->daftar('?status=ditolak')['total']);
+        $this->assertSame(3, $this->daftar('?status=menunggu')['jumlah_per_status']['menunggu']);
+        $this->assertSame(3, $this->daftar('?status=menunggu')['total']);
+
+        $this->assertSame(1, $this->daftar('?q=' . rawurlencode('50%_2'))['total'], 'karakter LIKE di-escape');
+        $this->assertSame(0, $this->daftar('?q=' . rawurlencode('%x'))['total']);
+        $this->assertSame(1, $this->daftar('?q=kebijakan')['total']);
+        $this->assertSame(3, $this->daftar('?q=' . rawurlencode('Alamat'))['total'], 'label jenis ikut dicari');
+
+        foreach (['?jenis=jabatan', '?jenis=tidak-ada', '?status=diproses', '?q=' . str_repeat('a', 101)] as $salah) {
+            $this->asRole(Role::PEGAWAI)->get(self::BASE . $salah)->assertStatus(422);
+        }
+    }
+
+    public function testDetailRiwayatPemilikDanBukanPemilik(): void
+    {
+        $milik = $this->seminar(['status' => 1, 'nama_seminar' => 'Seminar Milik', 'approved_by' => $this->idPengguna(Role::SUPER_ADMIN), 'notif_date' => '2026-11-02 08:00:00']);
+        $lain  = $this->seminar(['status' => 0, 'nama_seminar' => 'Seminar Lain'], $this->nipLain);
+        $admin = $this->alamat(['status' => 1, 'alamat' => 'Input admin']);
+        $hapus = $this->alamat(['status' => 10, 'alamat' => 'Dihapus']);
+
+        $res = $this->asRole(Role::PEGAWAI)->get(self::BASE . "/seminar/{$milik}");
+        $res->assertStatus(200);
+        $d = $this->json($res)['data'];
+        $this->assertSame("seminar:{$milik}", $d['id']);
+        $this->assertNotNull($d['approver']);
+        $this->assertNull($d['perubahan']);
+        $this->assertContains('Seminar Milik', array_column($d['nilai_diajukan'], 'nilai'));
+        $this->assertSame([], $d['berkas']);
+        $this->assertStringContainsString('?tab=seminar', $d['url_kelola_data']);
+
+        foreach (["seminar/{$lain}", "alamat/{$admin}", "alamat/{$hapus}", 'seminar/999999', 'jabatan/1', 'tidak-ada/1'] as $path) {
+            $this->asRole(Role::PEGAWAI)->get(self::BASE . "/{$path}")->assertStatus(404);
+        }
+
+        $this->asRole(Role::PPPK)->get(self::BASE . "/seminar/{$lain}")->assertStatus(200);
+    }
+
+    public function testBiodataNormalisasiDanDetail(): void
+    {
+        $menunggu  = $this->hist(['flag_update' => 1, 'kolom_diajukan' => 'nama', 'nama' => 'Nama Baru', 'created_at' => '2026-11-03 08:00:00']);
+        $disetujui = $this->hist(['flag_update' => 3, 'kolom_diajukan' => null, 'notif_date' => '2026-11-02 09:00:00', 'show_notif' => 1, 'created_at' => '2026-11-01 08:00:00']);
+        $ditolak   = $this->hist(['flag_update' => 2, 'kolom_diajukan' => 'no_hp', 'no_hp' => '0800', 'reason_note' => 'Tidak valid', 'created_at' => '2026-10-31 08:00:00']);
+        $this->hist(['flag_update' => 0, 'created_at' => '2026-11-04 08:00:00']);
+        $this->hist(['flag_update' => 1, 'status' => 10, 'created_at' => '2026-11-04 08:00:00']);
+
+        $data = $this->daftar('?jenis=biodata');
+        $this->assertSame(["biodata:{$menunggu}", "biodata:{$disetujui}", "biodata:{$ditolak}"], array_column($data['items'], 'id'));
+        $this->assertSame([0, 1, 2], array_column($data['items'], 'status'), 'flag_update 1→0, 3→1, 2→2');
+        $this->assertSame('Nama', $data['items'][0]['ringkasan']);
+        $this->assertSame([false, null], [$data['items'][1]['dibaca'], $data['items'][0]['dibaca']]);
+
+        $d = $this->json($this->asRole(Role::PEGAWAI)->get(self::BASE . "/biodata/{$menunggu}"))['data'];
+        $this->assertSame([['field' => 'nama', 'label' => 'Nama', 'nilai' => 'Nama Baru']], $d['nilai_diajukan']);
+        $this->assertSame([['field' => 'nama', 'label' => 'Nama', 'lama' => 'Pegawai Uji ' . $this->nip, 'baru' => 'Nama Baru']], $d['perubahan'], '"Data saat ini" hanya untuk Menunggu');
+
+        $d = $this->json($this->asRole(Role::PEGAWAI)->get(self::BASE . "/biodata/{$ditolak}"))['data'];
+        $this->assertNull($d['perubahan'], 'sudah diputus → tanpa perbandingan (P-6)');
+        $this->assertSame([['field' => 'no_hp', 'label' => 'No. HP', 'nilai' => '0800']], $d['nilai_diajukan']);
+        $this->assertSame('Tidak valid', $d['reason_note']);
+
+        $d = $this->json($this->asRole(Role::PEGAWAI)->get(self::BASE . "/biodata/{$disetujui}"))['data'];
+        $this->assertGreaterThan(5, count($d['nilai_diajukan']), 'kolom_diajukan NULL = semua kelompok');
+
+        $this->asRole(Role::PPPK)->get(self::BASE . "/biodata/{$menunggu}")->assertStatus(404);
+    }
+
+    public function testPttHanyaJenisLegacyUl6(): void
+    {
+        $nipPtt = AuthSeeder::nipForRole(Role::PTT);
+        $this->alamat(['status' => 0, 'alamat' => 'Alamat PTT'], $nipPtt);
+        $seminar = $this->seminar(['status' => 0, 'nama_seminar' => 'Seminar PTT'], $nipPtt);
+
+        $data = $this->json($this->asRole(Role::PTT)->get(self::BASE))['data'];
+        $this->assertSame(['alamat'], array_column($data['items'], 'jenis'));
+        $this->asRole(Role::PTT)->get(self::BASE . '?jenis=seminar')->assertStatus(422);
+        $this->asRole(Role::PTT)->get(self::BASE . "/seminar/{$seminar}")->assertStatus(404);
+    }
+
+    public function testAkunTanpaNipDaftarKosong(): void
+    {
+        $auth = $this->createMock(AuthContext::class);
+        $auth->method('role')->willReturn(Role::PEGAWAI);
+        $auth->method('nip')->willReturn(null);
+
+        $hasil = (new PengajuanSayaService())->daftar($auth, []);
+        $this->assertSame([0, []], [$hasil['total'], $hasil['items']]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function daftar(string $query = ''): array
+    {
+        $res = $this->asRole(Role::PEGAWAI)->get(self::BASE . $query);
+        $res->assertStatus(200);
+
+        return $this->json($res)['data'];
+    }
+
+    /**
+     * @param array<string, mixed> $kolom
+     */
+    private function alamat(array $kolom, ?string $nip = null): int
+    {
+        $this->db->table('riwayat_alamat')->insert($kolom + ['nip' => $nip ?? $this->nip, 'jenis_alamat' => 1]);
+
+        return (int) $this->db->insertID();
+    }
+
+    /**
+     * @param array<string, mixed> $kolom
+     */
+    private function seminar(array $kolom, ?string $nip = null): int
+    {
+        $this->db->table('riwayat_seminar')->insert($kolom + ['nip' => $nip ?? $this->nip]);
+
+        return (int) $this->db->insertID();
+    }
+
+    /**
+     * @param array<string, mixed> $kolom
+     */
+    private function hist(array $kolom): int
+    {
+        $this->db->table('pegawai_hist')->insert($kolom + ['nip' => $this->nip, 'nama' => 'Pegawai Uji ' . $this->nip, 'tgl_lahir' => '1990-01-01', 'jenis_kelamin' => 1]);
+
+        return (int) $this->db->insertID();
+    }
+
+    private function idPengguna(int $role): int
+    {
+        return (int) $this->db->table('pengguna')->where('username', AuthSeeder::nipForRole($role))->get()->getRow('id_pengguna');
+    }
+}

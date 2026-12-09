@@ -24,4 +24,8 @@ $routes->group('api/v1', ['namespace' => 'App\Controllers\Api\Notifikasi', 'filt
     $routes->post('notifikasi/baca', 'NotifikasiController::baca', $daftar);
     $routes->get('notifikasi', 'NotifikasiController::index', $daftar);
     $routes->delete('notifikasi/(:segment)/(:segment)', 'NotifikasiController::hapus/$1/$2', $hapus);
+    // CR-242: History Pengajuan pegawai (role 2/6/7, K-1..K-13) — PengajuanSayaController.
+    $pengajuan = ['filter' => Role::filter(Role::PEGAWAI, Role::PTT, Role::PPPK)];
+    $routes->get('notifikasi/pengajuan', 'PengajuanSayaController::index', $pengajuan);
+    $routes->get('notifikasi/pengajuan/(:segment)/(:num)', 'PengajuanSayaController::show/$1/$2', $pengajuan);
 });

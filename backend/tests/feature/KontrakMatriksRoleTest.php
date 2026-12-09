@@ -120,6 +120,9 @@ final class KontrakMatriksRoleTest extends CIUnitTestCase
             'POST api/v1/notifikasi/baca'              => [2, 3, 6, 7],
             'GET api/v1/notifikasi'                    => [2, 3, 6, 7],
             'DELETE api/v1/notifikasi/([^/]+)/([^/]+)' => [1, 2, 6, 7],
+            // CR-242 History Pengajuan pegawai (UL_PEGAWAI).
+            'GET api/v1/notifikasi/pengajuan'                  => [2, 6, 7],
+            'GET api/v1/notifikasi/pengajuan/([^/]+)/([0-9]+)' => [2, 6, 7],
             // F-04 Popup / F-05 Banner (MAKE-079/080, PRD Fase 7 v2.0 §5.3/5.4, §6): kelola = role 1; aktif = role ber-NIP 2–8
             // (Q7-05); gambar = semua role login (penerima/role 1 dicek di service, selain itu 404).
             'GET api/v1/konten/opsi/unit-satker'         => [1, 3],
