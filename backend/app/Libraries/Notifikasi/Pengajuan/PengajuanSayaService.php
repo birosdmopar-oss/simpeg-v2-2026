@@ -206,7 +206,7 @@ final class PengajuanSayaService
     }
 
     /**
-     * Pencarian di SQL (escape LIKE bawaan CI4, karakter `!`) pada kolom ringkasan jenis + label jenis.
+     * Pencarian di SQL (literal LIKE lewat ListQuery::likeLiteral, satu kali escape SQL) pada kolom ringkasan jenis + label jenis.
      */
     private function cari(BaseBuilder $b, ?string $expr, string $label, string $cari): BaseBuilder
     {
@@ -214,7 +214,7 @@ final class PengajuanSayaService
             return $b;
         }
 
-        $pola = $this->db->escape('%' . $this->db->escapeLikeString($cari) . '%') . " ESCAPE '!'";
+        $pola = $this->db->escape('%' . ListQuery::likeLiteral($this->db, $cari) . '%') . " ESCAPE '{$this->db->likeEscapeChar}'";
         $atas = [$this->db->escape($label) . " LIKE {$pola}"];
 
         if ($expr !== null) {
@@ -326,7 +326,7 @@ final class PengajuanSayaService
 
         // `ada_foto` dari ApprovalBiodata::detail() = KelompokBiodata::fotoDiajukan() (foto yang benar-benar diajukan).
         $berkas = (bool) ($hist['ada_foto'] ?? false)
-            ? [['label' => $label['foto'], 'nama_berkas' => 'foto', 'url_unduh' => "/api/v1/biodata/pengajuan/{$id}/foto"]]
+            ? [['label' => $label['foto'], 'nama_berkas' => 'foto', 'url_unduh' => "/biodata/pengajuan/{$id}/foto"]]
             : [];
 
         return ['nilai_diajukan' => $nilai, 'perubahan' => $perubahan, 'berkas' => $berkas];
@@ -373,17 +373,20 @@ final class PengajuanSayaService
                 $berkas[] = [
                     'label'       => (string) ($r['nama_riwayat'] ?? ''),
                     'nama_berkas' => (string) ($r['display_name'] ?? $r['filename'] ?? ''),
-                    'url_unduh'   => '/api/v1/pegawai/' . rawurlencode($nip) . "/lampiran/{$r['id_attachment']}/unduh",
+                    'url_unduh'   => '/pegawai/' . rawurlencode($nip) . "/lampiran/{$r['id_attachment']}/unduh",
                 ];
             }
         }
 
+        // Label berkas kolom (usulan Karpeg/Karis-Karsu) dari konstanta Definisi `BERKAS`; cadangan nama kolom.
+        $labelBerkas = defined($d::class . '::BERKAS') ? (array) constant($d::class . '::BERKAS') : [];
+
         foreach (array_keys($d->kolomBerkas()) as $kolom) {
             if ((string) ($baris[$kolom] ?? '') !== '') {
                 $berkas[] = [
-                    'label'       => $kolom,
+                    'label'       => (string) ($labelBerkas[$kolom] ?? $kolom),
                     'nama_berkas' => basename((string) $baris[$kolom]),
-                    'url_unduh'   => '/api/v1/pegawai/' . rawurlencode($nip) . "/riwayat/{$jenis}/{$id}/berkas/{$kolom}",
+                    'url_unduh'   => '/pegawai/' . rawurlencode($nip) . "/riwayat/{$jenis}/{$id}/berkas/{$kolom}",
                 ];
             }
         }

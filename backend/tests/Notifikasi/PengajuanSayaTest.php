@@ -191,6 +191,114 @@ final class PengajuanSayaTest extends DatabaseTestCase
         $this->assertSame([0, []], [$hasil['total'], $hasil['items']]);
     }
 
+    public function testCariApostrofDanBackslash(): void
+    {
+        $this->alamat(['status' => 0, 'alamat' => "Jalan Ma'ruf"]);
+        $this->alamat(['status' => 0, 'alamat' => 'Gang C:\\Lama']);
+
+        $this->assertSame(1, $this->daftar('?q=' . rawurlencode("Ma'ruf"))['total'], 'apostrof tidak di-escape ganda');
+        $this->assertSame(1, $this->daftar('?q=' . rawurlencode('C:\\Lama'))['total'], 'backslash literal');
+    }
+
+    public function testUsulanKartuLabelJenisKelaminDanBerkas(): void
+    {
+        $berkas   = ['file_1' => 'arsip/sk-cpns.pdf', 'file_2' => 'arsip/sk-pns.pdf', 'file_3' => 'a.pdf', 'file_4' => 'b.pdf', 'file_5' => 'c.jpg'];
+        $menunggu = $this->kartu('riwayat_karpeg', ['status' => 0] + $berkas);
+        $setuju   = $this->kartu('riwayat_karpeg', ['status' => 1, 'notif_date' => '2026-11-02 08:00:00'] + $berkas);
+        $tolak    = $this->kartu('riwayat_karpeg', ['status' => 2, 'reason_note' => 'Foto buram'] + $berkas);
+        $karis    = $this->kartu('riwayat_kariskarsu', ['status' => 0] + $berkas);
+
+        $data = $this->daftar('?jenis=karpeg');
+        $this->assertEqualsCanonicalizing([$menunggu, $setuju, $tolak], array_map(static fn (string $id): int => (int) explode(':', $id)[1], array_column($data['items'], 'id')));
+        $this->assertSame(['menunggu' => 1, 'disetujui' => 1, 'ditolak' => 1], $data['jumlah_per_status']);
+        $this->assertSame(['karpeg'], array_values(array_unique(array_column($data['items'], 'kelompok'))));
+
+        $this->assertSame('Karis', $this->daftar('?jenis=kariskarsu')['items'][0]['label_jenis'], 'jenis kelamin 1 → Karis (K-7)');
+        $this->db->table('pegawai')->where('nip', $this->nip)->update(['jenis_kelamin' => 2]);
+        $this->assertSame('Karsu', $this->daftar('?jenis=kariskarsu')['items'][0]['label_jenis'], 'jenis kelamin 2 → Karsu (K-7)');
+
+        $d = $this->json($this->asRole(Role::PEGAWAI)->get(self::BASE . "/karpeg/{$menunggu}"))['data'];
+        $this->assertSame(
+            ['label' => 'SK CPNS', 'nama_berkas' => 'sk-cpns.pdf', 'url_unduh' => '/pegawai/' . rawurlencode($this->nip) . "/riwayat/karpeg/{$menunggu}/berkas/file_1"],
+            $d['berkas'][0],
+            'label dari Karpeg::BERKAS; url relatif baseURL api/v1',
+        );
+        $this->assertSame('/karpeg-karis?jenis=karpeg', $d['url_kelola_data']);
+        $this->asRole(Role::PEGAWAI)->get(self::BASE . "/kariskarsu/{$karis}")->assertStatus(200);
+    }
+
+    public function testStatusNullDikecualikan(): void
+    {
+        $this->db->table('riwayat_pendidikan')->insert(['nip' => $this->nip, 'tgl_lulus' => '2010-08-01', 'status' => null, 'institusi_pendidikan' => 'Impor Tanpa Status']);
+        $nullId = (int) $this->db->insertID();
+        $this->db->table('riwayat_pendidikan')->insert(['nip' => $this->nip, 'tgl_lulus' => '2012-08-01', 'status' => 0, 'institusi_pendidikan' => 'Kampus Uji']);
+
+        $data = $this->daftar('?jenis=pendidikan');
+        $this->assertSame(['Kampus Uji'], array_column($data['items'], 'ringkasan'));
+        $this->asRole(Role::PEGAWAI)->get(self::BASE . "/pendidikan/{$nullId}")->assertStatus(404);
+    }
+
+    public function testFlagDiprosesAktifStatusTigaTetapTiga(): void
+    {
+        $id   = $this->seminar(['status' => 3, 'nama_seminar' => 'Seminar Ditinjau', 'updated_at' => '2026-11-07 08:00:00']);
+        $auth = $this->createMock(AuthContext::class);
+        $auth->method('role')->willReturn(Role::PEGAWAI);
+        $auth->method('nip')->willReturn($this->nip);
+        $svc = new PengajuanSayaService(null, null, null, true);
+
+        $hasil = $svc->daftar($auth, ['status' => 'menunggu']);
+        $this->assertSame(1, $hasil['total']);
+        $this->assertSame(1, $hasil['jumlah_per_status']['menunggu']);
+        $this->assertSame([3, 'Diproses', '2026-11-07T08:00:00Z', "seminar:{$id}"], [$hasil['items'][0]['status'], $hasil['items'][0]['status_label'], $hasil['items'][0]['tanggal_pengajuan'], $hasil['items'][0]['id']]);
+    }
+
+    public function testPttMelihatBiodataSendiri(): void
+    {
+        $nipPtt = AuthSeeder::nipForRole(Role::PTT);
+        $this->db->table('pegawai_hist')->insert(['nip' => $nipPtt, 'nama' => 'Nama PTT', 'tgl_lahir' => '1990-01-01', 'jenis_kelamin' => 1, 'flag_update' => 1, 'kolom_diajukan' => 'nama']);
+        $id = (int) $this->db->insertID();
+
+        $data = $this->json($this->asRole(Role::PTT)->get(self::BASE . '?jenis=biodata'))['data'];
+        $this->assertSame(["biodata:{$id}"], array_column($data['items'], 'id'));
+        $this->asRole(Role::PTT)->get(self::BASE . "/biodata/{$id}")->assertStatus(200);
+    }
+
+    public function testPemecahSeriIdTurunDalamSatuJenis(): void
+    {
+        $a = $this->alamat(['status' => 0, 'alamat' => 'Seri A', 'updated_at' => '2026-11-01 08:00:00']);
+        $b = $this->alamat(['status' => 0, 'alamat' => 'Seri B', 'updated_at' => '2026-11-01 08:00:00']);
+
+        $this->assertSame(["alamat:{$b}", "alamat:{$a}"], array_column($this->daftar()['items'], 'id'));
+    }
+
+    public function testApproverNamaDanCadanganUsername(): void
+    {
+        $admin = $this->idPengguna(Role::SUPER_ADMIN);
+        $satu  = $this->alamat(['status' => 1, 'alamat' => 'A', 'approved_by' => $admin, 'notif_date' => '2026-11-02 08:00:00']);
+        $d     = $this->json($this->asRole(Role::PEGAWAI)->get(self::BASE . "/alamat/{$satu}"))['data'];
+        $this->assertSame(['nama' => 'Pegawai Uji ' . AuthSeeder::nipForRole(Role::SUPER_ADMIN)], $d['approver']);
+
+        $pimpinan = $this->idPengguna(Role::PIMPINAN);
+        $username = AuthSeeder::nipForRole(Role::PIMPINAN);
+        $this->db->table('pegawai')->where('nip', $username)->update(['nama' => '']);
+        $dua = $this->alamat(['status' => 2, 'alamat' => 'B', 'approved_by' => $pimpinan]);
+        $d   = $this->json($this->asRole(Role::PEGAWAI)->get(self::BASE . "/alamat/{$dua}"))['data'];
+        $this->assertSame(['nama' => $username], $d['approver'], 'nama pegawai kosong → username');
+
+        $tiga = $this->alamat(['status' => 2, 'alamat' => 'C', 'approved_by' => 999999]);
+        $this->assertNull($this->json($this->asRole(Role::PEGAWAI)->get(self::BASE . "/alamat/{$tiga}"))['data']['approver']);
+    }
+
+    /**
+     * @param array<string, mixed> $kolom
+     */
+    private function kartu(string $tabel, array $kolom): int
+    {
+        $this->db->table($tabel)->insert($kolom + ['nip' => $this->nip]);
+
+        return (int) $this->db->insertID();
+    }
+
     /**
      * @return array<string, mixed>
      */

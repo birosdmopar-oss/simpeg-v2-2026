@@ -76,8 +76,15 @@ daftar notifikasi `LN:3052-3300`). Kode: `PengajuanSayaController`, logika `Libr
   dengan id yang sama (`<jenis>:<id>`). Tidak disaring `show_notif`; tidak ada aksi hapus di History.
 - Detail biodata: `nilai_diajukan` per `kolom_diajukan` (NULL = semua kelompok); `perubahan` ("Data saat ini" vs diajukan)
   hanya untuk Menunggu, selain itu `null` (P-6 tanpa snapshot). Detail riwayat: `perubahan` `null` (K-8).
-- `berkas[].url_unduh` memakai endpoint yang ada: `pegawai/{nip}/lampiran/{id}/unduh`, `pegawai/{nip}/riwayat/{jenis}/{id}/berkas/{kolom}`,
-  `biodata/pengajuan/{id}/foto`.
+- `berkas[].url_unduh` = path endpoint yang sudah ada, RELATIF terhadap `api/v1` (baseURL axios FE; tanpa prefiks ganda):
+  `/pegawai/{nip}/lampiran/{id}/unduh`, `/pegawai/{nip}/riwayat/{jenis}/{id}/berkas/{kolom}`, `/biodata/pengajuan/{id}/foto`.
+  Label berkas usulan dari `Karpeg::BERKAS` / `Kariskarsu::BERKAS` (cadangan nama kolom).
+- Catatan:
+  - `tanggal_pengajuan` status 3 (flag Diproses aktif) = `updated_at`, sama seperti Menunggu.
+  - Kueri lampiran (`document_attachment` per NIP + kode + `id_entri`) ditulis ulang di service ini, sejajar dengan
+    `AttachmentService::daftar()`, supaya satu kueri per detail tanpa otorisasi lampiran ganda; ubah keduanya bersamaan.
+  - `updated_at` beberapa tabel riwayat ikut bergeser saat `POST notifikasi/baca` (ON UPDATE, perilaku lama F-08), sehingga
+    `tanggal_diproses` cadangan (`notif_date` NULL) dapat berubah setelah dibaca.
 - `approver.nama` [V2]: nama pegawai akun `approved_by` (cadangan username); `null` bila tidak ditemukan.
 - Lonceng (K-5 c): `notifikasi/ringkasan` TIDAK berubah; panel lonceng memanggil `GET notifikasi/pengajuan?per_page=5` saat dibuka.
 
