@@ -1,12 +1,12 @@
-# PRD Modul Disiplin v0.2 — Sistem Disiplin Terintegrasi (SIMPEG v2)
+# PRD Modul Disiplin v1.0 — Sistem Disiplin Terintegrasi (SIMPEG v2)
 
 | Butir | Isi |
 |---|---|
 | Dokumen | `docs/disiplin/PRD_Disiplin.md` — acuan utama coder/agen AI modul Disiplin Terintegrasi |
-| Versi | **v0.2 — draf, register diputuskan** (lihat Lampiran D) |
-| Status | **DRAF, belum berlaku.** Register keputusan §12 sudah dijawab (09-12-2026); menunggu review Sahisnu (pemilik produk, reviewer CR + DB Validator) untuk v1.0 |
+| Versi | **v1.0 — BERLAKU** (lihat Lampiran D) |
+| Status | **BERLAKU** sejak 09-12-2026: disetujui Sahisnu (pemilik produk, reviewer CR + DB Validator); register keputusan §12 dijawab Sahisnu 09-12-2026. Gerbang koding §0.1 butir PRD terpenuhi; berikutnya M0 lalu DBV-501 (§10) |
 | Prinsip | **"Lingkup SK dulu"**: yang diminta SK Sesmen No. SK/116/2026 dibangun; selebihnya backlog [R §2]. **"Pakai yang ada"**: master dan riwayat hukdis, hari libur, `audit_logs`, notifikasi Inbox v2 + FCM, penyimpanan berkas, PDF/Excel dipakai ulang; hal yang belum ada (penugasan petugas modul, parameter tenggat, matriks kewenangan, kode alasan) menjadi milik modul [R §6] |
-| Basis kode | Rujukan `path:baris` dicek pada `fitur/disiplin` = `main` **`17d6cb0`** + commit dokumen modul (tanpa perubahan kode). Rujukan dicek ulang di M0 |
+| Basis kode | Rujukan `path:baris` disusun pada `main` **`17d6cb0`**; dicek ulang di M0 pada `main` **`16c4d55`** (sudah di-merge ke `fitur/disiplin`); tiga rujukan frontend yang bergeser diperbarui (`docs/disiplin/M0_Laporan_Pemahaman.md` §2) |
 | Acuan | (1) `docs/disiplin/RINGKASAN_KEPUTUSAN.md` (09-12-2026) [R]; (2) prototipe `docs/disiplin/prototipe/prototipe-disiplin-v28.html` (versi data v28; acuan alur dan isi, bukan tampilan) [P]; (3) kode SIMPEG v2 [V2]; (4) SK Sesmen No. SK/116/2026 dan peraturan pendukung (§Cara pakai 5). **Tidak ada legacy**: SIMPEG lama hanya punya menu Hukdis (`hr/rwy/hukdis`, Super Admin) |
 | Scope | Modul **Sistem Disiplin Terintegrasi**: jalur Disiplin ASN 9 tahap, menu pegawai, petugas, dashboard, laporan semester, validasi promosi/mutasi, pengaturan, jejak audit. Jalur Kode Etik ditunda sampai arahan pimpinan (K-3 = B; §1) |
 | Pelaksana | Satu jalur (agen Claude Code, sesi cloud) di branch `fitur/disiplin`; **Sahisnu (Biro SDMO)** = pemilik produk, reviewer CR, DB Validator, dan penjawab register §12 |
@@ -54,7 +54,7 @@
 - **Per irisan [R §8]:** irisan 1 (registrasi–verifikasi) → irisan 2 (pemeriksaan–keputusan) → irisan 3 (penyampaian–penutupan)
   → irisan 4 (dashboard, laporan, pengaturan). Pengaturan dasar yang dibutuhkan irisan 1 (petugas, parameter, jenis hukuman,
   kode alasan) dikerjakan lebih dulu sebagai fondasi (MAKE-503); layar pengaturan lengkap tetap di irisan 4.
-- **Jalur Kode Etik** (alur Majelis sementara) **tidak dikerjakan** sebelum K-3 dijawab (§12).
+- **Jalur Kode Etik** (alur Majelis sementara) **tidak dikerjakan** sampai ada arahan pimpinan (K-3 = B, §12).
 - **Tanpa MySQL di sesi cloud [R §1]:** test DB berjalan di CI (`quality-gate.yml`, MySQL 8.0 + MariaDB 10.4). Gate lokal di sesi
   = PHPStan, CS-Fixer, frontend; PHPUnit dibaca dari hasil CI per SHA.
 
@@ -190,7 +190,7 @@ bawah dipakai sebagai batas.
 | Migration ALTER `inbox` (`chk_inbox_modul` + `'disiplin'`) | K-25 = A | DBV-501 |
 | `frontend/src/router/index.ts` | satu import `disiplinRoutes` | MAKE-505 |
 | `frontend/src/shared/layouts/nav.config.ts` | grup menu "Disiplin Terintegrasi" (§6.2) | MAKE-505 |
-| `frontend/src/shared/layouts/navBadge.ts` + `RedesignShell.vue` | saring menu petugas sesudah `buildNav` (pola `saringAksesApproval` `navBadge.ts:53-70`, `RedesignShell.vue:211-213`) | MAKE-505 |
+| `frontend/src/shared/layouts/navBadge.ts` + `RedesignShell.vue` | saring menu petugas sesudah `buildNav` (pola `saringAksesApproval` `navBadge.ts:58-71`, `RedesignShell.vue:220`) | MAKE-505 |
 | `frontend/src/features/auth/stores/auth.store.ts` `clearSession()` | satu panggilan reset store modul | MAKE-505 |
 | `backend/app/Libraries/Kepegawaian/Riwayat/Definisi/Hukdis.php` | K-26 = A: CR kecil, commit terpisah (`id_pangkat` opsional untuk PPPK; penulisan dengan konteks akun sistem) | MAKE-508 |
 
@@ -714,13 +714,13 @@ tidak dipakai prototipe v28 [I].
 |---|---|---|
 | PRD v1.0 (register §12 dijawab) | Semua koding | §0.1 |
 | Dokumen DBV-501 disetujui | Migration DBV-501 → MAKE-503 | Skema dulu |
-| K-25, K-28 | DBV-501 | Menentukan ALTER `inbox` dan seeder pelengkap jenis hukuman |
+| K-25 = A, K-28 = A | DBV-501 | ALTER `inbox` + seeder pelengkap jenis hukuman masuk DBV-501 |
 | MAKE-503 | MAKE-504 → MAKE-506 → MAKE-508 → MAKE-510 | BE per irisan berurutan |
 | Kontrak BE irisan n beku (README) | FE irisan n (MAKE-505/507/509/511) | FE boleh menyiapkan kerangka lebih dulu |
 | K-2 (PN-D2) | Data matriks go-live | Tidak menahan kode |
-| K-12, K-24, K-26 | MAKE-508 | Penulisan riwayat dan blokir |
-| K-13 (PN-D4) | Butir Pembelajaran Integritas di MAKE-510 | Butir lain tidak tertahan |
-| K-3 (PN-D3) | MAKE-512 | Jalur Kode Etik |
+| K-12 = A, K-24 = A, K-26 = A | MAKE-508 | Penulisan riwayat dan blokir (CR kecil Definisi `Hukdis`) |
+| K-13 = C (PN-D4) | Butir Pembelajaran Integritas di MAKE-510 | Tampil "Data belum tersedia", tidak memblokir |
+| K-3 = B (PN-D3) | MAKE-512 | Ditunda sampai arahan pimpinan |
 | Semua irisan + QA | MAKE-513 → PR ke `main` | §11 |
 
 ## 10. Urutan kerja
@@ -757,7 +757,7 @@ Setiap butir: pertanyaan, opsi, saran, dan keputusan. Kolom Keputusan diisi Sahi
 bergantung padanya (kolom "Menahan"). Butir K-1..K-6 berasal dari `RINGKASAN_KEPUTUSAN.md` §7; K-7 dst. ditemukan saat
 menyusun PRD dari prototipe dan kode v2.
 
-**Status 09-12-2026:** seluruh butir K-1..K-28 **diputuskan sesuai kolom Saran** (jawaban pemilik produk 09-12-2026). Opsi yang
+**Status 09-12-2026:** seluruh butir K-1..K-28 **diputuskan sesuai kolom Saran** (jawaban Sahisnu 09-12-2026). Opsi yang
 berlaku = opsi yang disebut di kolom Saran, termasuk tahapannya (K-12: A sekarang, B sebagai CR sesudah modul di `main`;
 K-13: C sekarang, A bila platform dapat mengekspor; K-27: A sekarang, B backlog). Tidak ada lagi butir register yang menahan task.
 
@@ -911,7 +911,7 @@ Dicek di `main` `17d6cb0` (riset 09-12-2026).
 | Audit | `BaseAuditableModel::writeAudit()`, `AuditLogModel::record()` | `backend/app/Models/BaseAuditableModel.php:189`; `backend/app/Models/AuditLogModel.php:33` |
 | Notifikasi | `NotifikasiLayananInterface::kirim()`, `enqueuePush()`; `AntrePushPesan::antreAkun()`; ringkasan `PusatNotifikasiService::ringkasan()` | `Libraries/Layanan/NotifikasiService.php`; `Libraries/Push/AntrePushPesan.php:54`; `Libraries/Notifikasi/Pusat/PusatNotifikasiService.php:102` |
 | Pola petugas | `HaloSimpeg\PetugasService` (`daftar`, `kandidat`, `saya`, `setStatus`), `AksesTiket`; `PetugasLayananService::adalahPic()` | `Libraries/HaloSimpeg/PetugasService.php:57-245`; `Libraries/HaloSimpeg/AksesTiket.php:60-183`; `Libraries/Layanan/PetugasLayananService.php:70` |
-| Menu per flag | `saringAksesApproval`, `wajibAksesApproval` | `frontend/src/shared/layouts/navBadge.ts:53-70`; `frontend/src/features/notifikasi/routes.notifikasi.ts:30-42` |
+| Menu per flag | `saringAksesApproval`, `wajibAksesApproval` | `frontend/src/shared/layouts/navBadge.ts:58-71`; `frontend/src/features/notifikasi/routes.notifikasi.ts:37-46` |
 | Menu & route | `NAV`, `buildNav()`; router guard | `frontend/src/shared/layouts/nav.config.ts:145,387-402`; `frontend/src/router/index.ts:172-205` |
 | Berkas | `service('storageAdapter')` (`LocalStorageAdapter`), `ValidasiBerkas::periksa()`, `PenjagaBerkas`; pola unduh | `Libraries/Kepegawaian/Lampiran/LocalStorageAdapter.php`; `Libraries/Kepegawaian/Lampiran/ValidasiBerkas.php`; `TbController::lampiran`, `TiketService::lampiran` |
 | PDF | `Pdf::renderer()`, `DokumenPdf`, `KopDokumen` | `backend/app/Libraries/Pdf/Pdf.php:28,64` |
@@ -929,3 +929,4 @@ Dicek di `main` `17d6cb0` (riset 09-12-2026).
 | v0.1 (kerangka) | 09-12-2026 | Kerangka bagian mengikuti `docs/fase8/PRD_Fase8_HaloSimpeg.md`; salinan prototipe v28 di `docs/disiplin/prototipe/`. Tanpa kode dan tanpa migration |
 | v0.1 (draf lengkap) | 09-12-2026 | Isi seluruh bagian dari `RINGKASAN_KEPUTUSAN.md`, prototipe v28, dan riset kode v2 (`main` `17d6cb0`): keputusan FD-01..FD-34, best practice BPD-1..16, endpoint §6.1, spesifikasi D-01..D-11 dengan AC, katalog notifikasi, register K-1..K-28, risiko RD-1..12, Lampiran A–C. Menunggu review Sahisnu |
 | v0.2 | 09-12-2026 | Register §12: K-1..K-28 diputuskan sesuai saran; status FD-01, FD-09, FD-34 dan ketergantungan task §3.1 diperbarui |
+| v1.0 | 09-12-2026 | Disetujui Sahisnu; status BERLAKU. Rujukan dicek ulang pada `main` `16c4d55` (M0): `navBadge.ts`, `RedesignShell.vue`, `routes.notifikasi.ts` diperbarui; §0.1 dan §9 mengikuti keputusan register |
