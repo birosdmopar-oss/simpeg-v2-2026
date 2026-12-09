@@ -13,6 +13,10 @@
  * Setujui, merah = Tolak), judul + deskripsi rata tengah, dua tombol pill, overlay blur. Alasan memakai `UiTextarea` V5
  * (galat merah berikon; batas 255 byte tetap divalidasi, tanpa teks bantu penghitung — putusan Horii 08-12). API prop/emit dan
  * semua testid tidak berubah.
+ *
+ * CR-245 (aditif): `reasonRequired` = alasan wajib untuk aksi apa pun (mis. proses atas nama, CR-246): label "Alasan"
+ * tanpa "(opsional)", `aria-required`, kosong → galat validasi. Pesan galat kosong = `reasonRequiredMessage` (pemanggil
+ * memberi pesan server, mis. "Alasan tindakan atas nama wajib diisi."); bawaan pesan Tolak yang sudah ada. Bawaan `false`.
  */
 import { CircleAlert, CircleHelp } from 'lucide-vue-next'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
@@ -36,8 +40,12 @@ const props = withDefaults(
     error?: string
     /** Konfirmasi dinonaktifkan (mis. `can_process` false). */
     disabled?: boolean
+    /** CR-245: alasan wajib untuk semua aksi (bawaan hanya Tolak). */
+    reasonRequired?: boolean
+    /** CR-245: pesan galat alasan kosong saat `reasonRequired` (bawaan = pesan Tolak). */
+    reasonRequiredMessage?: string
   }>(),
-  { subject: '', description: '', loading: false, error: '', disabled: false },
+  { subject: '', description: '', loading: false, error: '', disabled: false, reasonRequired: false, reasonRequiredMessage: '' },
 )
 
 const emit = defineEmits<{ 'update:open': [value: boolean]; confirm: [payload: ApprovalPayload] }>()
@@ -58,11 +66,13 @@ watch(
 
 const isTolak = computed(() => props.mode === 'tolak')
 const title = computed(() => (isTolak.value ? 'Tolak' : 'Setujui') + (props.subject ? ` ${props.subject}` : ''))
+const wajibAlasan = computed(() => isTolak.value || props.reasonRequired)
 const confirmLabel = computed(() => (isTolak.value ? 'Tolak' : 'Setujui'))
 
 const reasonError = computed(() => {
   const value = reason.value.trim()
   if (isTolak.value && value === '') return 'Alasan penolakan wajib diisi.'
+  if (props.reasonRequired && value === '') return props.reasonRequiredMessage || 'Alasan penolakan wajib diisi.'
   if (new TextEncoder().encode(value).length > REASON_MAX_BYTES) {
     return `Alasan terlalu panjang (maksimal ${REASON_MAX_BYTES} byte; huruf khusus dihitung lebih dari satu).`
   }
@@ -114,9 +124,9 @@ function submit(): void {
         <form novalidate class="mt-4 text-left" @submit.prevent="submit">
           <UiTextarea
             v-model="reason"
-            :label="isTolak ? 'Alasan' : 'Alasan (opsional)'"
-            :required="isTolak"
-            :aria-required="isTolak"
+            :label="wajibAlasan ? 'Alasan' : 'Alasan (opsional)'"
+            :required="wajibAlasan"
+            :aria-required="wajibAlasan"
             :error="shownError"
             :rows="3"
             testid="approval-reason"

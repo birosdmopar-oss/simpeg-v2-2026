@@ -252,3 +252,37 @@ describe('ApprovalDialog V5 (CR-232)', () => {
     expect(tombol.every((b) => b.className.includes('focus-visible:ring-2'))).toBe(true)
   })
 })
+
+/** CR-245: `reasonRequired` — alasan wajib untuk semua aksi (proses atas nama). */
+describe('ApprovalDialog reasonRequired (CR-245)', () => {
+  it('bawaan false: Setujui tetap "Alasan (opsional)", tanpa aria-required, kosong boleh', async () => {
+    const wrapper = await mountDialog({ mode: 'setujui' })
+    expect(document.body.textContent).toContain('Alasan (opsional)')
+    expect(q('approval-reason')!.getAttribute('aria-required')).not.toBe('true')
+    await clickConfirm()
+    expect(wrapper.emitted('confirm')).toEqual([[{ aksi: 'setujui', reason_note: '' }]])
+  })
+
+  it('true: label "Alasan" tanpa "(opsional)", aria-required="true"; kosong → galat role=alert, tanpa confirm', async () => {
+    const wrapper = await mountDialog({ mode: 'setujui', reasonRequired: true, reasonRequiredMessage: 'Alasan tindakan atas nama wajib diisi.' })
+    expect(document.body.textContent).not.toContain('(opsional)')
+    const ta = q('approval-reason')!
+    expect(ta.getAttribute('aria-required')).toBe('true')
+    expect(document.querySelector(`label[for="${ta.id}"]`)?.textContent).toContain('Alasan')
+    await typeReason('   ')
+    await clickConfirm()
+    expect(wrapper.emitted('confirm')).toBeUndefined()
+    const alert = document.body.querySelector('[role="alert"]')
+    expect(alert?.textContent).toContain('Alasan tindakan atas nama wajib diisi.')
+    expect(ta.getAttribute('aria-invalid')).toBe('true')
+    await typeReason('Atasan sedang cuti panjang')
+    await clickConfirm()
+    expect(wrapper.emitted('confirm')).toEqual([[{ aksi: 'setujui', reason_note: 'Atasan sedang cuti panjang' }]])
+  })
+
+  it('true tanpa pesan khusus: memakai pesan validasi yang sudah ada', async () => {
+    await mountDialog({ mode: 'setujui', reasonRequired: true })
+    await clickConfirm()
+    expect(document.body.querySelector('[role="alert"]')?.textContent).toContain('Alasan penolakan wajib diisi.')
+  })
+})

@@ -8,6 +8,10 @@
  * menutup (emit `update:open` false), dan fokus kembali ke pemicu saat ditutup. Isi form (field, validasi, submit)
  * tetap milik pemanggil; komponen ini hanya tampilan.
  * Tanpa `description`, `aria-describedby` tidak dipasang (CR-216 R1; radix kalau tidak akan menunjuk id yang tidak ada).
+ *
+ * CR-245 (V5 Fase 4, Ajukan/Ubah Cuti `2695:13992`): `size="xl"` = lebar 960 dan slot `samping` = panel kanan (mis.
+ * kalkulator cuti) di samping isi form pada layar ≥ 1024 px; di bawah itu panel turun ke bawah isi form. Panel ikut
+ * badan dialog (satu area gulir), dan fokus/Esc/trap fokus tetap milik radix seperti ukuran lain.
  */
 import { X } from 'lucide-vue-next'
 import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
@@ -17,17 +21,19 @@ withDefaults(
     open: boolean
     title: string
     description?: string
-    size?: 'sm' | 'md' | 'lg'
+    size?: 'sm' | 'md' | 'lg' | 'xl'
+    /** CR-245: label aksesibel panel samping (`<aside>`), mis. "Kalkulator Cuti". */
+    sampingLabel?: string
     /** Label aksesibel tombol × (bawaan "Tutup"). */
     closeLabel?: string
     testid?: string
   }>(),
-  { description: '', size: 'md', closeLabel: 'Tutup', testid: undefined },
+  { description: '', size: 'md', sampingLabel: '', closeLabel: 'Tutup', testid: undefined },
 )
 
 const emit = defineEmits<{ 'update:open': [value: boolean] }>()
 
-const LEBAR = { sm: 'max-w-[30rem]', md: 'max-w-[40rem]', lg: 'max-w-[50rem]' } as const
+const LEBAR = { sm: 'max-w-[30rem]', md: 'max-w-[40rem]', lg: 'max-w-[50rem]', xl: 'max-w-[60rem]' } as const
 </script>
 
 <template>
@@ -58,7 +64,17 @@ const LEBAR = { sm: 'max-w-[30rem]', md: 'max-w-[40rem]', lg: 'max-w-[50rem]' } 
         </header>
 
         <div class="min-h-0 flex-1 overflow-y-auto px-6 pb-6" data-ui="form-dialog-body">
-          <slot />
+          <div v-if="$slots.samping" class="flex flex-col gap-6 lg:flex-row lg:items-start" data-ui="form-dialog-split">
+            <div class="min-w-0 flex-1"><slot /></div>
+            <aside
+              class="w-full lg:sticky lg:top-0 lg:w-[20rem] lg:shrink-0"
+              :aria-label="sampingLabel || undefined"
+              data-ui="form-dialog-samping"
+            >
+              <slot name="samping" />
+            </aside>
+          </div>
+          <slot v-else />
         </div>
 
         <footer v-if="$slots.footer" class="flex justify-end gap-2 border-t border-v5-border-subtle px-6 py-4" data-ui="form-dialog-footer">

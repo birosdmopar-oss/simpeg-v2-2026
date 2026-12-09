@@ -25,13 +25,15 @@ const props = withDefaults(
     disabledReason?: string
     testid?: string
     size?: 'sm' | 'md'
+    /** CR-245 (aditif): teks tooltip bila beda dari `label` (mis. label "Unduh <nama berkas>", tooltip "Unduh"). */
+    tooltip?: string
   }>(),
-  { tone: 'default', disabled: false, disabledReason: '', testid: undefined, size: 'sm' },
+  { tone: 'default', disabled: false, disabledReason: '', testid: undefined, size: 'sm', tooltip: '' },
 )
 
 const emit = defineEmits<{ click: [event: MouseEvent] }>()
 
-const tooltip = computed(() => (props.disabled && props.disabledReason ? props.disabledReason : props.label))
+const tooltip = computed(() => (props.disabled && props.disabledReason ? props.disabledReason : props.tooltip || props.label))
 
 const kelas = computed(() => [
   'inline-grid shrink-0 place-items-center rounded-full transition',

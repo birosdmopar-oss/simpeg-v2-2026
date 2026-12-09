@@ -13,8 +13,14 @@
  *
  * CR-229 R1: `underline-v5` tanpa `-mb-px` — tablist ber-`overflow-x-auto` (overflow-y ikut auto) memotong garis aktif 2px
  * menjadi 1px; kini sama dengan varian `underline` lama (garis aktif 2px utuh di atas garis dasar).
+ *
+ * CR-245 (Figma Flow 17 "Tab Halaman" `2659:78128`): pada `underline-v5`, `badge` berupa angka dirender `UiCountBadge`
+ * (lingkaran merah); badge itu `aria-hidden`, jadi tab diberi `aria-label` "<label>, n perlu perhatian" (pola lonceng
+ * CR-212). Angka ≤ 0 tidak menampilkan badge. Varian lain dan badge teks tetap pil abu seperti sebelumnya.
  */
 import { computed, ref, watch } from 'vue'
+
+import UiCountBadge from './UiCountBadge.vue'
 
 export type TabItem = { value: string; label: string; badge?: string | number }
 
@@ -45,6 +51,12 @@ function pilih(index: number): void {
   tabRefs.value[index]?.focus()
 }
 
+/** CR-245: angka badge merah (`underline-v5` + badge angka > 0), selain itu null. */
+function angkaMerah(item: TabItem): number | null {
+  if (props.variant !== 'underline-v5' || typeof item.badge !== 'number' || !Number.isFinite(item.badge)) return null
+  return item.badge > 0 ? Math.floor(item.badge) : 0
+}
+
 function move(delta: number): void {
   pilih((activeIndex.value + delta + props.items.length) % props.items.length)
 }
@@ -69,6 +81,7 @@ function move(delta: number): void {
       role="tab"
       :aria-selected="item.value === modelValue"
       :tabindex="item.value === modelValue ? 0 : -1"
+      :aria-label="(angkaMerah(item) ?? 0) > 0 ? `${item.label}, ${angkaMerah(item)} perlu perhatian` : undefined"
       class="inline-flex shrink-0 items-center gap-2 whitespace-nowrap font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2"
       :class="[
         variant === 'underline-v5'
@@ -95,7 +108,8 @@ function move(delta: number): void {
       @click="emit('update:modelValue', item.value)"
     >
       {{ item.label }}
-      <span v-if="item.badge !== undefined" class="rounded-full bg-slate-100 px-1.5 text-caption text-v5-text-secondary">
+      <UiCountBadge v-if="angkaMerah(item) !== null" :count="angkaMerah(item)" :testid="`ui-tabs-badge-${item.value}`" />
+      <span v-else-if="item.badge !== undefined" class="rounded-full bg-slate-100 px-1.5 text-caption text-v5-text-secondary">
         {{ item.badge }}
       </span>
     </button>
