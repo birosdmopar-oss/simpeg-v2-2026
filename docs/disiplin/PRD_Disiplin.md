@@ -809,12 +809,118 @@ menyusun PRD dari prototipe dan kode v2.
 
 ## Lampiran A — Pemetaan prototipe → PRD
 
+### A.1 Petunjuk rujukan
+
+Prototipe = satu berkas HTML (`docs/disiplin/prototipe/prototipe-disiplin-v28.html`); logika di blok `<script>` (data contoh
+disimpan di `localStorage`, versi data `S.v = 18`, label versi data v28). Rujukan memakai nama fungsi/konstanta JS. Data
+pegawai di prototipe sintetis dan **tidak** disalin ke fixture.
+
+### A.2 Peta fungsi/konstanta
+
+| Prototipe | Isi | PRD |
+|---|---|---|
+| `PERS`, `MENU` | 4 peran uji (Terlapor, PIC Disiplin, Biro Keuangan, Super Admin) dan menunya | FD-03, FD-30..32, §6.2 |
+| `PTGDEF`, `vPengaturan` tab `pengguna` | penugasan petugas | FD-29, §7.2 |
+| `ST`, `steps()` | 9 tahap | §4, §7.3–7.7 |
+| `SRC` | 7 sumber SK C.1.a | FD-02, §7.3 |
+| `POLA`, `T1`, `ketSaran()`, `ketDiktum()`, `PERN` | Tabel 1 → saran pasal | §7.5 |
+| `KEW`, `bkHtml()` | kewenangan + benturan kepentingan | §7.3 |
+| `KODE`, `DOCT` | kode alasan dan jenis dokumen | §7.1, §7.2 |
+| `HUKDEF` | 24 jenis hukuman awal | §7.1, K-11, K-28 |
+| `PARDEF` | parameter P02–P09 (tanpa P06, P10 di v28 tersisa sebagai rujukan mati) | FD-18, K-1 |
+| `MKDEF`, `pemutus()` | matriks kewenangan | K-2, §7.7 |
+| `addWork()`, `work()`, `isLibur()` | hari kerja | BPD-5 |
+| `req()`, `needs()`, `missing()` | syarat tahap | BPD-3, §7.3–7.7 |
+| `approve()` | transisi tahap, buka kembali, koreksi | §7.3, §7.7 |
+| `efektif()`, `nEff()`, `periodeSeharusnya()` | tanggal efektif, blokir, periode Tukin | §7.7 |
+| `applyKoreksi()` | koreksi/pemulihan | FD-21, §7.7 |
+| `checkMasa()` | buka blokir saat masa berakhir | job `disiplin:harian` |
+| `deadline()`, `recordDur()` | tenggat dan durasi tahap | FD-19, `dis_tahap_log` |
+| `vKeputusan()`, `vKeberatan()`, `vKoreksiData()` | menu pegawai | §7.7, §7.8 |
+| `vTugas()`, `vKasus()`, `vRegistrasi()`, `vDetail()`, `stagePanel()`, `fieldsHtml()`, `docList()` | menu PIC | §7.3–7.8 |
+| `vValidasi()`, `piStatus()` | validasi promosi/mutasi | §7.9, K-13 |
+| `stats()`, `vDashboard()`, `mask()`, `vPublik()`, `vSemester()` | dashboard dan laporan | §7.9 |
+| `vAudit()` | jejak audit | FD-33 |
+| `notify()`, `vNotif()` | notifikasi | §7.12 |
+| `keFields()`, `HOWKE`, `STKE`, `majHtml()`, `autoMaj()`, `autoTim()` | jalur Kode Etik | §7.11 (ditunda, K-3) |
+
+### A.3 Dokumen kasus (`DOCT`)
+
+| Kode | Nama | Tahap | Wajib (jalur Disiplin ASN) |
+|---|---|---|---|
+| D1.2 | Dokumen sumber (laporan, nota, atau LHP) | 1 | Ya |
+| D1.3 | Bukti atau petunjuk awal | 1 | Ya |
+| D2.1 | Nota hasil verifikasi awal | 2 | Ya |
+| D2.2 | Surat tugas pemeriksaan (susunan tim) | 2 (ganti versi di 2–3, K04) | Bila lanjut |
+| D2.3 | Surat penghentian/pengalihan/penggabungan | 2 | Bila tidak lanjut |
+| D3.1 | Pemberitahuan dugaan pelanggaran | 3 | Ya |
+| D3.2 | Surat panggilan pemeriksaan | 3 | Ya |
+| D3.3 | Berita Acara Pemeriksaan | 3 | Ya, kecuali tanpa pemeriksaan |
+| D3.4 | Daftar bukti | 3 | Ya |
+| D3.5 | Laporan hasil pemeriksaan | 3 | Ya |
+| D4.1 | Hasil analisis kepegawaian dan hukum | 4 | Opsional |
+| D4.3 | Rekomendasi Majelis Kode Etik (Format D) | 4 (Kode Etik) | K-3 |
+| D5.1 | Keputusan pejabat yang berwenang | 5 | Ya |
+| D6.1 | Berita acara penyampaian | 6 | Ya |
+| D6.2 | Salinan surat keberatan/banding dan tanda terima | 6 | Bila ada upaya |
+| D6.3 | Putusan atas keberatan/banding | 6 | Bila ada upaya |
+| D6.4 | Surat permohonan maaf terlapor (Format H) | 6 (Kode Etik) | K-3 |
+| D7.1 | Bukti pemutakhiran data kepegawaian | 7 | Tidak (Disiplin ASN); Ya (Kode Etik) |
+| D8.1 | Nota penerusan ke Biro Keuangan | 8 | Ya |
+| D8.2 | Bukti realisasi Biro Keuangan | 8 | Ya |
+| D9.1 | Daftar periksa rekonsiliasi | 9 | Opsional [I] |
+| DK.1 | Keputusan pembatalan/koreksi | koreksi | Ya |
+| DK.2 | Bukti pemulihan | koreksi | Ya |
+
 ## Lampiran B — Selisih prototipe v28 terhadap keputusan & perlakuan v2
 
+| ID | Di prototipe v28 | Perlakuan v2 | Dasar |
+|---|---|---|---|
+| B-1 | Peran Verifikator: `vAntrean()`, status "Menunggu persetujuan"/"Dikembalikan", `deadline()` memakai `S.params.P06`, notifikasi N04/N13 ke `ver` | **Tidak dibawa**; PIC menyelesaikan langsung (FD-04) | [R §3] |
+| B-2 | Permintaan kelengkapan ke pelapor: `lengkapHtml()`, status "Menunggu kelengkapan pelapor", parameter P10 | **Tidak dibawa** (backlog K-6) | [R §5, §7.6] |
+| B-3 | `PARDEF` sudah tanpa P06/P10, tetapi kode masih merujuk `S.params.P06`/`P10` | Abaikan rujukan mati | [R §5] |
+| B-4 | Tahap 1 menampilkan "Periksa sebelum melanjutkan" bertanda centang otomatis | Ditampilkan sebagai informasi (terlapor terdaftar, peringatan kasus aktif lain), bukan konfirmasi | [R §4.1] |
+| B-5 | Tim pemeriksa otomatis (`autoTim()`) dan tabel tim (`timR`) masih ada di kode | **Tidak dibawa**; susunan tim di D2.2 | [R §4.2] |
+| B-6 | Hasil verifikasi "Digabung" (G01) | Dibawa bila K-22 = A | K-22 |
+| B-7 | Tombol "▶ Prototipe: …" (isi contoh, anggap masa berakhir, `offset` hari) | **Tidak dibawa** | Alat uji prototipe |
+| B-8 | Data disimpan di `localStorage`; tanggal "hari ini" bisa digeser | API + DB; tanggal server WIB | — |
+| B-9 | `<select>`, `<input type=date|month|file>` native, `title` sebagai tooltip | Komponen `shared/ui` | AGENTS.md §3 |
+| B-10 | Aksi baris "Buka"/"Nonaktifkan" berupa tautan teks | Tombol ikon (daftar kasus) / menu ⋮ (Pengaturan) | AGENTS.md §1 |
+| B-11 | Tab Hukuman: semua kolom berupa isian langsung di tabel | Dialog Edit lewat ⋮; kolom terkunci disabled + tooltip | AGENTS.md §1; FD-16 |
+| B-12 | Laporan Semester belum memisah periode ("angka dari seluruh data uji coba") | Dihitung per semester | §7.9 |
+| B-13 | `pemutus()` mengembalikan teks "[pejabat penetap belum ada di matriks kewenangan]" | Pejabat wajib dari matriks aktif (AC-D05.5) | K-2 |
+| B-14 | Jenis "ditunda" dapat dipilih dengan peringatan | Bergantung K-11 | K-11 |
+| B-15 | Unduhan keputusan/berita acara/format surat berupa tombol mati (`dlinert`) | Unduh berkas D5.1/D6.1 nyata; contoh format surat = backlog [I] | — |
+| B-16 | Tab Pihak menampilkan "[Nama saksi sesuai BAP]" | Saksi tidak dicatat terpisah (ada di BAP) [I] | — |
+| B-17 | Status kepegawaian CPNS terpisah (`STATUSKEP`) | CPNS diperlakukan PNS (daftar hukuman PNS, 15 HK) | [P `isPPPK()`] |
+
 ## Lampiran C — Komponen v2 yang dipakai ulang
+
+Dicek di `main` `17d6cb0` (riset 09-12-2026).
+
+| Kebutuhan | Komponen v2 | Rujukan |
+|---|---|---|
+| Master hukdis | `HukdisController` (entitas `tingkat-hukdis`, `jenis-hukdis`), `MasterService`, `Config/MasterData.php:673-712` | `backend/app/Controllers/Api/MasterData/HukdisController.php:17-20`; route `Routes.php:54-76` |
+| Riwayat hukdis | `RiwayatServiceInterface::tambah/ubah/hapus`, `RiwayatEngine`, Definisi `Hukdis`, kalkulator `HukumanDisiplin` | `backend/app/Interfaces/Kepegawaian/RiwayatServiceInterface.php:51`; `Libraries/Kepegawaian/Riwayat/Definisi/Hukdis.php`; `Libraries/Kepegawaian/Kalkulasi/HukumanDisiplin.php`; `Config/Services.php:372` |
+| Hari libur | `HariLiburService::tanggalLibur()` | `backend/app/Libraries/MasterData/HariLiburService.php:209` |
+| Pola hitung hari kerja | `HitungLamaCuti::hariKerja()`, `Presensi/Tukin/HariKerja::hariKerja()` | `Libraries/Layanan/Cuti/HitungLamaCuti.php:47`; `Libraries/Presensi/Tukin/HariKerja.php:35` |
+| Audit | `BaseAuditableModel::writeAudit()`, `AuditLogModel::record()` | `backend/app/Models/BaseAuditableModel.php:189`; `backend/app/Models/AuditLogModel.php:33` |
+| Notifikasi | `NotifikasiLayananInterface::kirim()`, `enqueuePush()`; `AntrePushPesan::antreAkun()`; ringkasan `PusatNotifikasiService::ringkasan()` | `Libraries/Layanan/NotifikasiService.php`; `Libraries/Push/AntrePushPesan.php:54`; `Libraries/Notifikasi/Pusat/PusatNotifikasiService.php:102` |
+| Pola petugas | `HaloSimpeg\PetugasService` (`daftar`, `kandidat`, `saya`, `setStatus`), `AksesTiket`; `PetugasLayananService::adalahPic()` | `Libraries/HaloSimpeg/PetugasService.php:57-245`; `Libraries/HaloSimpeg/AksesTiket.php:60-183`; `Libraries/Layanan/PetugasLayananService.php:70` |
+| Menu per flag | `saringAksesApproval`, `wajibAksesApproval` | `frontend/src/shared/layouts/navBadge.ts:53-70`; `frontend/src/features/notifikasi/routes.notifikasi.ts:30-42` |
+| Menu & route | `NAV`, `buildNav()`; router guard | `frontend/src/shared/layouts/nav.config.ts:145,387-402`; `frontend/src/router/index.ts:172-205` |
+| Berkas | `service('storageAdapter')` (`LocalStorageAdapter`), `ValidasiBerkas::periksa()`, `PenjagaBerkas`; pola unduh | `Libraries/Kepegawaian/Lampiran/LocalStorageAdapter.php`; `Libraries/Kepegawaian/Lampiran/ValidasiBerkas.php`; `TbController::lampiran`, `TiketService::lampiran` |
+| PDF | `Pdf::renderer()`, `DokumenPdf`, `KopDokumen` | `backend/app/Libraries/Pdf/Pdf.php:28,64` |
+| Excel | `EksporTabel::xlsx()`, PhpSpreadsheet + `PenataLembar` | `Libraries/Kepegawaian/Pegawai/EksporTabel.php:93`; `Libraries/Xlsx/PenataLembar.php:153` |
+| Job | pola command + crontab + `GET_LOCK` | `docs/adr/ADR-037-penjadwalan-job.md` |
+| Amplop/galat | `ApiController::respondSuccess/respondError`, `ApiException(message, status, errors, kode)` | `Controllers/Api/ApiController.php:118,128`; `Exceptions/ApiException.php:22` |
+| Role | `Role::SUPER_ADMIN` 1, `PEGAWAI` 2, `PPPK` 7, `UL_PEGAWAI` [2,6,7], `Role::filter()` | `backend/app/Constants/Role.php` |
+| Data pegawai | `pegawai.id_jenis_pegawai` (1 PNS, 6 PPPK), snapshot `pegawai_mutasi_jabatan`, `pegawai_kp` | `2026-09-30-120000_CreatePegawai.php`; `2026-09-30-120100_CreatePegawaiSnapshot.php` |
+| UI | `UiSelect`, `UiTextField` (date/month), `UiFileField`, `UiRadioGroup`, `UiCheckbox`, `UiTooltip`, `UiExportMenu`, `UiDrawer`, `UiChip`, `UiSortableTh`, `UiPagination`, `UiIconButton`, `RowActionsMenu`, `ConfirmDialog` | `frontend/src/shared/ui/`, `frontend/src/shared/components/` |
 
 ## Lampiran D — Riwayat versi
 
 | Versi | Tanggal | Perubahan |
 |---|---|---|
 | v0.1 (kerangka) | 09-12-2026 | Kerangka bagian mengikuti `docs/fase8/PRD_Fase8_HaloSimpeg.md`; salinan prototipe v28 di `docs/disiplin/prototipe/`. Tanpa kode dan tanpa migration |
+| v0.1 (draf lengkap) | 09-12-2026 | Isi seluruh bagian dari `RINGKASAN_KEPUTUSAN.md`, prototipe v28, dan riset kode v2 (`main` `17d6cb0`): keputusan FD-01..FD-34, best practice BPD-1..16, endpoint §6.1, spesifikasi D-01..D-11 dengan AC, katalog notifikasi, register K-1..K-28, risiko RD-1..12, Lampiran A–C. Menunggu review Sahisnu |
