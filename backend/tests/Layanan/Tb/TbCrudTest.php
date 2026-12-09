@@ -53,7 +53,7 @@ final class TbCrudTest extends DatabaseTestCase
 
         $this->assertSame([$nip, 0, 'Budi Uji, S.E.', 'S.1', '1.90'], [$tb['nip'], (int) $tb['status'], $tb['nama'], $tb['jenjang_pendidikan_singkat'], (string) $tb['lama_tahun']]);
         $this->assertSame(['file_1', 'file_2', 'file_3', 'file_sp'], $this->tagLampiran(BerkasStudi::KODE_TB, (int) $tb['id_riwayat_tb']));
-        $this->assertSame([null, null, null, null], [$tb['file_sp'], $tb['file_1'], $tb['file_2'], $tb['file_3']], 'kolom file_* tidak diisi v2 (DQ-20)');
+        $this->assertSame([false, false, false, false], [$tb['file_sp'], $tb['file_1'], $tb['file_2'], $tb['file_3']], 'kolom file_* tidak diisi v2 (DQ-20); ke klien = boolean (CR-254)');
         $this->assertSame(['Menunggu PIC', 'warning'], [$tb['label_status'], $tb['nada_status']]);
         $this->assertCount(4, $tb['lampiran']);
         $this->assertSame(0, $tb['status_penuh']);
@@ -179,7 +179,8 @@ final class TbCrudTest extends DatabaseTestCase
 
         $tb = (new TbService())->ubah($auth, $id, $this->isianStudi(), ['file_3' => $this->berkasPdf()]);
         $this->assertSame(['file_3'], $this->tagLampiran(BerkasStudi::KODE_TB, (int) $tb['id_riwayat_tb']));
-        $this->assertSame('arsip/sp.pdf', $tb['file_sp'], 'kolom impor dipertahankan');
+        $this->assertTrue($tb['file_sp'], 'CR-254: path impor tidak dikirim, hanya penanda ada');
+        $this->assertSame('arsip/sp.pdf', (string) $this->db->table('riwayat_tb')->where('id_riwayat_tb', $id)->get()->getRow()->file_sp, 'kolom impor dipertahankan');
     }
 
     public function testPemilikUbahHanyaSebelumTanggalMulai(): void
@@ -228,6 +229,35 @@ final class TbCrudTest extends DatabaseTestCase
 
         $this->expectException(NotFoundException::class);
         (new TbService())->detail($lain, $id);
+    }
+
+    /**
+     * CR-254: kolom path berkas TB (impor legacy) dan perpanjangan tidak pernah keluar ke klien — daftar, detail, dan
+     * `perpanjangan[]` mengirim boolean; respons JSON tidak memuat path sama sekali.
+     */
+    public function testPathBerkasTidakKeluarDiDaftarDetailDanPerpanjangan(): void
+    {
+        [$nip, $auth] = $this->aktorStudi(Role::PEGAWAI);
+        [, $su]       = $this->aktorStudi(Role::SUPER_ADMIN);
+        $id           = (int) (new TbService())->tambah($su, $this->isianStudi(['nip' => $nip]), [])['id_riwayat_tb'];
+        $this->db->table('riwayat_tb')->where('id_riwayat_tb', $id)->update([
+            'file_sp'         => 'arsip/rahasia/sp.pdf', 'file_1' => 'arsip/rahasia/1.pdf', 'file_2' => '', 'file_3' => null,
+            'sp_admin_deputi' => 'arsip/rahasia/deputi.pdf', 'file_surat_tb' => 'arsip/rahasia/sk.pdf',
+        ]);
+        $this->db->table('riwayat_tb_perpan')->insert(['id_riwayat_tb' => $id, 'tgl_mulai_perpan' => '2030-01-01', 'tgl_akhir_perpan' => '2030-12-31', 'file_sperpan' => 'arsip/rahasia/perpan.pdf']);
+
+        $detail = (new TbService())->detail($auth, $id);
+        $item   = (new TbService())->daftar($auth, [])['items'][0];
+
+        foreach ([$detail, $item] as $r) {
+            $this->assertSame(
+                [true, true, false, false, true, true],
+                [$r['file_sp'], $r['file_1'], $r['file_2'], $r['file_3'], $r['sp_admin_deputi'], $r['file_surat_tb']],
+            );
+        }
+
+        $this->assertTrue($detail['perpanjangan'][0]['file_sperpan']);
+        $this->assertStringNotContainsString('arsip/rahasia', (string) json_encode([$detail, $item]));
     }
 
     public function testModeDaftar(): void

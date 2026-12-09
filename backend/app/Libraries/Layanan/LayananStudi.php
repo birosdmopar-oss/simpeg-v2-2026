@@ -50,6 +50,9 @@ abstract class LayananStudi
     /** Kode `pegawai.id_jenis_pegawai` PNS [K]. */
     public const JENIS_PEGAWAI_PNS = 1;
 
+    /** CR-254: kolom path berkas TB/IB/perpanjangan yang dikirim ke klien hanya sebagai boolean. */
+    public const KOLOM_PATH_BERKAS = ['file_sp', 'file_1', 'file_2', 'file_3', 'sp_admin_deputi', 'file_surat_tb', 'file_surat_ib', 'file_sperpan'];
+
     /** @var list<int> id `inbox_msg` yang menunggu enqueue sesudah commit */
     private array $antreanPush = [];
 
@@ -249,6 +252,7 @@ abstract class LayananStudi
     {
         $status = (int) $row['status'];
         $pelaku = $this->pelakuTulis($auth, $row);
+        $row    = self::tanpaPathBerkas($row);
 
         return $row + [
             'label_status' => TampilanStudi::labelStatus($status),
@@ -330,6 +334,26 @@ abstract class LayananStudi
         $lama  = PencatatPerubahan::baca($this->koneksi(), 'pegawai', 'nip', $nip);
         $model->withActor($auth, static fn () => $model->update($nip, $param));
         PencatatPerubahan::sesudahUbah($this->koneksi(), 'pegawai', 'nip', $nip, $lama); // MAKE-060 A5b
+    }
+
+    /**
+     * CR-254: kolom path berkas [K] (`file_sp`, `file_1..3`, `sp_admin_deputi`, `file_surat_tb|ib`, `file_sperpan`) berisi path
+     * penyimpanan (nilai impor legacy / basename v2) — tidak pernah dikirim ke klien; diganti penanda ada/tidak seperti PMK
+     * (`DasarPmkService::tampil`). Berkas v2 tetap lewat `lampiran[]`/`surat[]` (`document_attachment`, tanpa `path`).
+     *
+     * @param array<string, mixed> $row
+     *
+     * @return array<string, mixed>
+     */
+    public static function tanpaPathBerkas(array $row): array
+    {
+        foreach (self::KOLOM_PATH_BERKAS as $kolom) {
+            if (array_key_exists($kolom, $row)) {
+                $row[$kolom] = is_string($row[$kolom]) && $row[$kolom] !== '';
+            }
+        }
+
+        return $row;
     }
 
     // ------------------------------------------------------------------------------------------------------------

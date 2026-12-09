@@ -103,7 +103,8 @@ class TbService extends StudiPengajuanService
 
         return [
             'status_penuh' => (new StatusTugasBelajar($this->koneksi()))->bebasPresensiPenuh($nip, $this->hariIni()) ? 1 : 0,
-            'perpanjangan' => array_map(fn (array $p): array => $p + [
+            // CR-254: `file_sperpan` = path → boolean.
+            'perpanjangan' => array_map(fn (array $p): array => self::tanpaPathBerkas($p) + [
                 'lampiran' => $this->lampiran()->daftar($nip, BerkasStudi::KODE_TB_PERPAN, (int) $p['id_riwayat_tb_perpan']),
             ], $perpan),
         ];
