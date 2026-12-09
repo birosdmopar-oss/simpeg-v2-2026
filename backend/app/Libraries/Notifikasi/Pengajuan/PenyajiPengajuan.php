@@ -11,7 +11,10 @@ use App\Libraries\Auth\AuthContext;
 use App\Libraries\Kepegawaian\Pegawai\ApprovalBiodata;
 use App\Libraries\Kepegawaian\Pegawai\KelompokBiodata;
 use App\Libraries\Kepegawaian\Riwayat\RiwayatDefinisi;
+use App\Libraries\Layanan\NamaPemroses;
 use App\Libraries\ListQuery;
+use App\Libraries\MasterData\MasterField;
+use Closure;
 use CodeIgniter\Database\BaseBuilder;
 use CodeIgniter\Database\BaseConnection;
 use RuntimeException;
@@ -180,12 +183,18 @@ final class PenyajiPengajuan
     }
 
     /**
+     * `$url` = pembentuk `url_unduh` per kunci berkas (`foto`); null = endpoint CR-242 (`/biodata/pengajuan/{id}/foto`).
+     * CR-241 (K-4): `nilai_tampil` / `lama_tampil` / `baru_tampil` aditif (teks siap tampil, `BiodataTampil`).
+     *
+     * @param (Closure(string): string)|null $url
+     *
      * @return array<string, mixed>
      */
-    public function detailBiodata(AuthContext $auth, int $id, int $status): array
+    public function detailBiodata(AuthContext $auth, int $id, int $status, ?Closure $url = null): array
     {
         $detail   = (new ApprovalBiodata($this->db, $this->scope))->detail($auth, $id);
         $hist     = (array) $detail['pengajuan'];
+        $aktif    = (array) $detail['pegawai'];
         $kelompok = $hist['kolom_diajukan'] ?? null;
         $kelompok = is_array($kelompok) ? $kelompok : array_keys(KelompokBiodata::KOLOM);
         $label    = KelompokBiodata::LABEL;
@@ -193,7 +202,12 @@ final class PenyajiPengajuan
 
         foreach ($kelompok as $k) {
             foreach ($k === 'email' ? ['email'] : KelompokBiodata::kolom([$k]) as $kolom) {
-                $nilai[] = ['field' => $kolom, 'label' => $label[$k] ?? $kolom, 'nilai' => $kolom === 'foto' ? (bool) ($hist['ada_foto'] ?? false) : ($hist[$kolom] ?? null)];
+                $nilai[] = [
+                    'field'        => $kolom,
+                    'label'        => $label[$k] ?? $kolom,
+                    'nilai'        => $kolom === 'foto' ? (bool) ($hist['ada_foto'] ?? false) : ($hist[$kolom] ?? null),
+                    'nilai_tampil' => self::biodataTampil($kolom, $hist),
+                ];
             }
         }
 
@@ -203,17 +217,27 @@ final class PenyajiPengajuan
         if ($status === 0) {
             $kolomKe   = $this->kolomKeKelompok();
             $perubahan = array_map(static fn (array $p): array => [
-                'field' => (string) $p['kolom'],
-                'label' => $label[$kolomKe[$p['kolom']] ?? ''] ?? (string) $p['kolom'],
-                'lama'  => $p['lama'],
-                'baru'  => $p['baru'],
+                'field'       => (string) $p['kolom'],
+                'label'       => $label[$kolomKe[$p['kolom']] ?? ''] ?? (string) $p['kolom'],
+                'lama'        => $p['lama'],
+                'baru'        => $p['baru'],
+                'lama_tampil' => self::biodataTampil((string) $p['kolom'], [(string) $p['kolom'] => $p['lama']] + $aktif),
+                'baru_tampil' => self::biodataTampil((string) $p['kolom'], [(string) $p['kolom'] => $p['baru']] + $hist),
             ], (array) $detail['perubahan']);
         }
 
         // `ada_foto` dari ApprovalBiodata::detail() = KelompokBiodata::fotoDiajukan() (foto yang benar-benar diajukan).
-        $berkas = (bool) ($hist['ada_foto'] ?? false)
-            ? [['label' => $label['foto'], 'nama_berkas' => 'foto', 'url_unduh' => "/biodata/pengajuan/{$id}/foto"]]
-            : [];
+        $berkas = [];
+
+        if ((bool) ($hist['ada_foto'] ?? false)) {
+            $foto     = $this->db->table('pegawai_hist')->select('foto')->where('id_pegawai_hist', $id)->get()->getRowArray();
+            $berkas[] = [
+                'label'       => $label['foto'],
+                'nama_berkas' => 'foto',
+                'format'      => self::format((string) ($foto['foto'] ?? '')),
+                'url_unduh'   => $url === null ? "/biodata/pengajuan/{$id}/foto" : $url('foto'),
+            ];
+        }
 
         return ['nilai_diajukan' => $nilai, 'perubahan' => $perubahan, 'berkas' => $berkas];
     }
@@ -235,31 +259,41 @@ final class PenyajiPengajuan
     }
 
     /**
+     * Pemanggil WAJIB sudah memastikan baris `$id` milik `$nip` dan berstatus bukan 10 (baris dibaca per PK).
+     * `$url` = pembentuk `url_unduh` per kunci (`lampiran-{id}`, `kolom-{nama}`); null = endpoint CR-242.
+     * CR-241: `nilai_tampil` (K-4), `format` berkas, `nama_berkas` kolom = label + ekstensi (bukan basename path penyimpanan).
+     *
+     * @param (Closure(string): string)|null $url
+     *
      * @return array<string, mixed>
      */
-    public function detailRiwayat(string $jenis, string $nip, int $id): array
+    public function detailRiwayat(string $jenis, string $nip, int $id, ?Closure $url = null): array
     {
-        $d     = $this->definisi($jenis);
-        $baris = (array) $this->db->table($d->tabel())->where($d->primaryKey(), $id)->get()->getRowArray();
-        $nilai = [];
+        $d      = $this->definisi($jenis);
+        $baris  = (array) $this->db->table($d->tabel())->where($d->primaryKey(), $id)->get()->getRowArray();
+        $nipUrl = rawurlencode($nip);
+        $nilai  = [];
 
         foreach ($d->fields() as $f) {
-            $nilai[] = ['field' => $f->name, 'label' => $f->label, 'nilai' => $baris[$f->name] ?? null];
+            $nilai[] = ['field' => $f->name, 'label' => $f->label, 'nilai' => $baris[$f->name] ?? null, 'nilai_tampil' => $this->nilaiTampil($f, $baris[$f->name] ?? null)];
         }
 
         $berkas = [];
         $kode   = array_map(static fn ($a): int => $a->idRiwayat, $d->lampiran());
 
         if ($kode !== []) {
-            $rows = $this->db->table('document_attachment')->select('id_attachment, nama_riwayat, display_name, filename')
+            $rows = $this->db->table('document_attachment')->select('id_attachment, nama_riwayat, display_name, filename, file_ext')
                 ->where('NIP', $nip)->whereIn('id_riwayat', $kode)->where('id_entri', (string) $id)
                 ->orderBy('id_attachment', 'ASC')->get()->getResultArray();
 
             foreach ($rows as $r) {
+                $nama     = (string) ($r['display_name'] ?? $r['filename'] ?? '');
+                $ext      = strtolower(trim((string) ($r['file_ext'] ?? '')));
                 $berkas[] = [
                     'label'       => (string) ($r['nama_riwayat'] ?? ''),
-                    'nama_berkas' => (string) ($r['display_name'] ?? $r['filename'] ?? ''),
-                    'url_unduh'   => '/pegawai/' . rawurlencode($nip) . "/lampiran/{$r['id_attachment']}/unduh",
+                    'nama_berkas' => $nama,
+                    'format'      => $ext !== '' ? ltrim($ext, '.') : self::format($nama),
+                    'url_unduh'   => $url === null ? "/pegawai/{$nipUrl}/lampiran/{$r['id_attachment']}/unduh" : $url('lampiran-' . (int) $r['id_attachment']),
                 ];
             }
         }
@@ -269,10 +303,14 @@ final class PenyajiPengajuan
 
         foreach (array_keys($d->kolomBerkas()) as $kolom) {
             if ((string) ($baris[$kolom] ?? '') !== '') {
-                $berkas[] = [
-                    'label'       => (string) ($labelBerkas[$kolom] ?? $kolom),
-                    'nama_berkas' => basename((string) $baris[$kolom]),
-                    'url_unduh'   => '/pegawai/' . rawurlencode($nip) . "/riwayat/{$jenis}/{$id}/berkas/{$kolom}",
+                $labelKolom = (string) ($labelBerkas[$kolom] ?? $kolom);
+                $format     = self::format((string) $baris[$kolom]);
+                $berkas[]   = [
+                    'label'       => $labelKolom,
+                    // Label + ekstensi (FE CR-242 memakainya sebagai nama unduhan), bukan basename path penyimpanan.
+                    'nama_berkas' => $format === null ? $labelKolom : "{$labelKolom}.{$format}",
+                    'format'      => $format,
+                    'url_unduh'   => $url === null ? "/pegawai/{$nipUrl}/riwayat/{$jenis}/{$id}/berkas/{$kolom}" : $url('kolom-' . $kolom),
                 ];
             }
         }
@@ -281,27 +319,102 @@ final class PenyajiPengajuan
     }
 
     /**
-     * Nama approver [V2]: `approved_by` = `pengguna.id_pengguna`; nama dari `pegawai` akun itu, cadangan username.
+     * Nama approver [V2]: `approved_by` = `pengguna.id_pengguna` → nama bergelar pegawai akun itu (`NamaPemroses`, CR-241
+     * K-5); akun tanpa pegawai → null (username tidak pernah dikirim).
      *
      * @return array{nama: string}|null
      */
     public function approver(mixed $idPengguna): ?array
     {
-        if ($idPengguna === null || (int) $idPengguna < 1) {
+        $nama = NamaPemroses::dari($this->db, $idPengguna);
+
+        return $nama === null ? null : ['nama' => $nama];
+    }
+
+    /**
+     * CR-241 K-4 — teks tampil satu field Definisi: REF → nama master (baris nonaktif ikut), SELECT → label `options`,
+     * BOOLEAN → "Ya"/"Tidak", lainnya (teks/angka/tanggal `Y-m-d`) apa adanya; kosong → null.
+     */
+    public function nilaiTampil(MasterField $f, mixed $nilai): ?string
+    {
+        if ($nilai === null || $nilai === '') {
             return null;
         }
 
-        $r = $this->db->table('pengguna p')->select('p.username, g.nama')
-            ->join('pegawai g', 'g.nip = p.nip', 'left')
-            ->where('p.id_pengguna', (int) $idPengguna)->get()->getRowArray();
-
-        if (! is_array($r)) {
-            return null;
+        if ($f->type === MasterField::TYPE_BOOLEAN) {
+            return in_array((string) $nilai, ['1', 'true'], true) ? 'Ya' : 'Tidak';
         }
 
-        $nama = trim((string) ($r['nama'] ?? '')) !== '' ? (string) $r['nama'] : (string) $r['username'];
+        if ($f->type === MasterField::TYPE_SELECT) {
+            return isset($f->options[(string) $nilai]) ? (string) $f->options[(string) $nilai] : (string) $nilai;
+        }
 
-        return ['nama' => $nama];
+        if ($f->type === MasterField::TYPE_REF && $f->entity !== null) {
+            return $this->namaMaster($f->entity, $nilai) ?? (string) $nilai;
+        }
+
+        return is_scalar($nilai) ? (string) $nilai : null;
+    }
+
+    /**
+     * CR-241 K-4 — teks tampil kolom biodata dari baris yang sama (kolom id → pasangan teksnya; legacy
+     * `views/hr/employee/form_process.php:78-98`, `:137-138`).
+     *
+     * @param array<string, mixed> $row
+     */
+    public static function biodataTampil(string $kolom, array $row): ?string
+    {
+        $teks = static fn (string $k): ?string => isset($row[$k]) && trim((string) $row[$k]) !== '' ? (string) $row[$k] : null;
+
+        return match ($kolom) {
+            'foto'                    => null,
+            'id_agama'                => $teks('agama'),
+            'id_jenis_pegawai'        => $teks('jenis_pegawai'),
+            'id_jenis_status'         => $teks('jenis_status'),
+            'id_provinsi_lahir'       => (string) ($row['id_provinsi_lahir'] ?? '') === '99' ? $teks('provinsi_lahir_lain') : $teks('provinsi_lahir'),
+            'id_kabupaten_kota_lahir' => (string) ($row['id_kabupaten_kota_lahir'] ?? '') === '9999' ? $teks('kabupaten_kota_lahir_lain') : $teks('kabupaten_kota_lahir'),
+            'jenis_kelamin'           => match ((string) ($row['jenis_kelamin'] ?? '')) {
+                '1'     => 'Laki-laki',
+                '2'     => 'Perempuan',
+                default => null,
+            },
+            default => $teks($kolom),
+        };
+    }
+
+    /**
+     * Format berkas = ekstensi huruf kecil dari nama/path; tanpa ekstensi → null.
+     */
+    public static function format(string $namaAtauPath): ?string
+    {
+        $ext = strtolower(pathinfo($namaAtauPath, PATHINFO_EXTENSION));
+
+        return $ext === '' ? null : $ext;
+    }
+
+    /**
+     * @var array<string, string|null>
+     */
+    private array $cacheMaster = [];
+
+    private function namaMaster(string $entitas, mixed $id): ?string
+    {
+        $kunci = $entitas . "\0" . (string) $id;
+
+        if (! array_key_exists($kunci, $this->cacheMaster)) {
+            $registry = service('masterRegistry');
+            $nama     = null;
+
+            if ($registry->has($entitas)) {
+                $def  = $registry->get($entitas);
+                $row  = $this->db->table($def->table)->select($def->nameField)->where($def->primaryKey, $id)->get()->getRowArray();
+                $nama = is_array($row) && trim((string) $row[$def->nameField]) !== '' ? (string) $row[$def->nameField] : null;
+            }
+
+            $this->cacheMaster[$kunci] = $nama;
+        }
+
+        return $this->cacheMaster[$kunci];
     }
 
     public function urlKelola(string $jenis, string $nip): string

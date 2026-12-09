@@ -31,6 +31,11 @@ final class NamaPemroses
             ->where('u.id_pengguna', (int) $approvedBy)
             ->get()->getRowArray();
 
-        return $p === null ? null : StrukturService::namaGelar($p['glr_awal'], (string) $p['nama'], $p['glr_akhir']);
+        // Nama pegawai kosong → null (CR-241: tanpa cadangan username).
+        if ($p === null || trim((string) $p['nama']) === '') {
+            return null;
+        }
+
+        return StrukturService::namaGelar($p['glr_awal'], (string) $p['nama'], $p['glr_akhir']);
     }
 }
