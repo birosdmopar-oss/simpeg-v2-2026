@@ -4,6 +4,12 @@
  * (role 2), Perlu Persetujuan (PIC; server → 403 bila bukan PIC aktif), Monitoring (role 1, 3). Pengajuan: tabel + ⋮
  * (`pmk-actions-<id>`) dengan hak dari `aksi {}`/`aksi_tersedia[]` server; "Ajukan PMK" hanya bila `can_create`.
  * Role 3 hanya melihat (server menolak tulis).
+ *
+ * CR-252 (V5 Fase 4, Figma H-01..H-04, H-10): satu `UiCard glass fill` "Daftar PMK" dengan subjudul = judul seksi per tab
+ * (teks disetujui D-6 / PMK B-10), tab `underline-v5`, `UiTableToolbar` (Ajukan PMK kiri; Status + cari kanan), galat
+ * `UiStateMessage` + Muat Ulang, notice V5. Tab Pengajuan Saya mendapat cari instansi (D-10; server sudah mencari
+ * nama/NIP/instansi); Riwayat tetap cari NIP untuk non-pegawai dan tanpa filter Status (D-10: cari NIP/No. SK tidak).
+ * Tab, kolom, hak, dan isi ⋮ tidak berubah.
  */
 import { Plus } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -15,7 +21,8 @@ import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiSelect, UiTabs } from '@/shared/ui'
+import { tipeStateGalat, UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiSelect, UiStateMessage, UiTableToolbar, UiTabs } from '@/shared/ui'
+import type { StateMessageType } from '@/shared/ui'
 
 import ArsipPmkDialog from '../components/ArsipPmkDialog.vue'
 import PmkFormDialog from '../components/PmkFormDialog.vue'
@@ -62,6 +69,8 @@ const search = ref('')
 const status = ref('')
 const memuat = ref(false)
 const errorMuat = ref('')
+/** Tipe state galat muat daftar (`offline` = Coba Lagi, selain itu Muat Ulang). */
+const tipeGalat = ref<StateMessageType>('error')
 let token = 0
 let timer: ReturnType<typeof setTimeout> | undefined
 
@@ -84,6 +93,7 @@ async function muat(): Promise<void> {
     dataPengajuan.value = null
     dataRiwayat.value = null
     const gagal = describeApiError(e)
+    tipeGalat.value = tipeStateGalat(e)
     errorMuat.value = tab.value === 'pic' && gagal.kind === 'forbidden' ? 'Anda bukan PIC peninjauan masa kerja yang aktif.' : gagal.message
   } finally {
     if (saya === token) memuat.value = false
@@ -198,7 +208,17 @@ const STATUS_OPSI = [
   { value: '1', label: 'Selesai' },
   { value: '2', label: 'Ditolak' },
 ]
-const adaCari = computed(() => tab.value === 'admin' || tab.value === 'pic' || (tab.value === 'riwayat' && role.value !== Role.PEGAWAI))
+/** D-10: tab Pengajuan Saya mendapat cari instansi; Riwayat hanya cari NIP untuk non-pegawai (seperti main). */
+const adaCari = computed(() => tab.value !== 'riwayat' || role.value !== Role.PEGAWAI)
+const cari = computed(() => {
+  if (tab.value === 'riwayat') return { label: 'Cari NIP', placeholder: 'NIP pegawai' }
+  if (tab.value === 'saya') return { label: 'Cari instansi', placeholder: 'Cari instansi' }
+  return { label: 'Cari pegawai', placeholder: 'Cari nama atau NIP' }
+})
+/** Judul seksi per tab (D-6 / PMK B-10), tampil sebagai subjudul kartu (D-4). */
+const JUDUL_SEKSI: Record<string, string> = { riwayat: 'Riwayat PMK', saya: 'Pengajuan PMK Saya', pic: 'Antrean Persetujuan PMK', admin: 'Monitoring PMK' }
+const subjudul = computed(() => JUDUL_SEKSI[tab.value] ?? '')
+const adaFilter = computed(() => status.value !== '' || search.value.trim() !== '')
 const subjekProses = computed(() => (aksi.prosesRow.value ? `PMK ${aksi.prosesRow.value.nama || aksi.prosesRow.value.nip}` : ''))
 
 // CR-072 butir 8: fokus kembali ke ⋮ baris setelah dialog proses/hapus ditutup (Esc, Batal, atau selesai).
@@ -213,47 +233,61 @@ const total = computed(() => (tab.value === 'riwayat' ? (dataRiwayat.value?.tota
 
 <template>
   <RedesignShell :breadcrumbs="crumbs">
-    <div class="page-fill flex flex-col gap-4" data-testid="pmk-page">
-    <div>
-      <h1 class="text-h2 font-semibold text-slate-900">Peninjauan Masa Kerja (PMK)</h1>
-      <p class="text-body2 text-v5-text-secondary">Riwayat PMK final, pengajuan, dan proses persetujuan PIC.</p>
-    </div>
-    <UiCard title="Daftar PMK" class="flex min-h-0 flex-1 flex-col" fill>
-      <template #actions>
-        <UiButton v-if="bisaMengajukan && tab !== 'riwayat'" data-testid="pmk-tambah" @click="ajukan"><Plus class="h-4 w-4" aria-hidden="true" /> Ajukan PMK</UiButton>
-      </template>
+    <div class="page-fill flex flex-col" data-testid="pmk-page">
+      <!-- Judul halaman (CR-072 butir 2) tetap h1 untuk struktur judul; tampilannya kini kepala kartu (D-4). -->
+      <h1 class="sr-only">Peninjauan Masa Kerja (PMK)</h1>
+      <UiCard glass title="Daftar PMK" :subtitle="subjudul" flush fill class="flex min-h-0 flex-1 flex-col">
+        <div class="shrink-0 border-t border-white/60 px-5">
+          <UiTabs v-model="tab" :items="tabs" variant="underline-v5" aria-label="Daftar PMK" data-testid="pmk-tabs" />
+        </div>
 
-      <UiTabs v-model="tab" :items="tabs" aria-label="Daftar PMK" class="mb-4" />
+        <UiTableToolbar class="shrink-0" data-testid="pmk-filter">
+          <template #left>
+            <UiButton v-if="bisaMengajukan && tab !== 'riwayat'" data-testid="pmk-tambah" @click="ajukan"><Plus class="h-4 w-4" aria-hidden="true" /> Ajukan PMK</UiButton>
+          </template>
+          <template #right>
+            <UiSelect v-if="tab !== 'riwayat'" v-model="status" aria-label="Status" placeholder="Semua Status" :options="STATUS_OPSI" clearable class="w-full sm:w-[11rem]" data-testid="pmk-status" />
+            <UiSearchInput v-if="adaCari" v-model="search" :label="cari.label" :placeholder="cari.placeholder" class="w-full sm:w-[17.5rem]" data-testid="pmk-cari" />
+          </template>
+        </UiTableToolbar>
 
-      <div class="mb-4 grid gap-3 md:grid-cols-3" data-testid="pmk-filter">
-        <UiSelect v-if="tab !== 'riwayat'" v-model="status" label="Status" placeholder="Semua Status" :options="STATUS_OPSI" clearable />
-        <UiSearchInput v-if="adaCari" v-model="search" :label="tab === 'riwayat' ? 'Cari NIP' : 'Cari pegawai'" :placeholder="tab === 'riwayat' ? 'NIP pegawai' : 'Cari nama atau NIP'" />
-      </div>
+        <div v-if="aksi.notice.value" class="shrink-0 px-5 pt-3">
+          <UiNotice appearance="v5" :tone="aksi.notice.value.tone" data-testid="pmk-notice">{{ aksi.notice.value.text }}</UiNotice>
+        </div>
 
-      <UiNotice v-if="aksi.notice.value" :tone="aksi.notice.value.tone" class="mb-4" data-testid="pmk-notice">{{ aksi.notice.value.text }}</UiNotice>
-      <UiNotice v-if="errorMuat" tone="danger" class="mb-4" data-testid="pmk-error">{{ errorMuat }}</UiNotice>
+        <div v-if="errorMuat" class="p-5" data-testid="pmk-error" :data-state="tipeGalat">
+          <UiStateMessage :type="tipeGalat" :title="errorMuat" compact>
+            <template #actions>
+              <UiButton variant="primary" data-testid="pmk-muat-ulang" @click="muat">{{ tipeGalat === 'offline' ? 'Coba Lagi' : 'Muat Ulang' }}</UiButton>
+            </template>
+          </UiStateMessage>
+        </div>
+        <RiwayatPmkTable
+          v-else-if="tab === 'riwayat'"
+          :items="dataRiwayat?.items ?? []"
+          :memuat="memuat"
+          :tampilkan-nip="role !== Role.PEGAWAI"
+          :bisa-ubah="dataRiwayat?.can_edit ?? false"
+          :ada-filter="adaFilter"
+          @action="onActionRiwayat"
+        />
+        <PmkTable
+          v-else
+          :items="dataPengajuan?.items ?? []"
+          :memuat="memuat"
+          :tampilkan-pegawai="tab !== 'saya'"
+          :busy-id="aksi.busyId.value"
+          :label-berkas="labelBerkas"
+          :ada-filter="adaFilter"
+          :kosong="tab === 'pic' ? 'Tidak ada pengajuan yang menunggu proses PIC.' : 'Belum ada pengajuan PMK.'"
+          :kosong-deskripsi="tab === 'saya' ? 'Pengajuan PMK yang Anda buat akan tampil di sini.' : ''"
+          @action="onAction"
+        />
 
-      <RiwayatPmkTable
-        v-if="tab === 'riwayat'"
-        :items="dataRiwayat?.items ?? []"
-        :memuat="memuat"
-        :tampilkan-nip="role !== Role.PEGAWAI"
-        :bisa-ubah="dataRiwayat?.can_edit ?? false"
-        @action="onActionRiwayat"
-      />
-      <PmkTable
-        v-else
-        :items="dataPengajuan?.items ?? []"
-        :memuat="memuat"
-        :tampilkan-pegawai="tab !== 'saya'"
-        :busy-id="aksi.busyId.value"
-        :label-berkas="labelBerkas"
-        :kosong="tab === 'pic' ? 'Tidak ada pengajuan yang menunggu proses PIC.' : 'Belum ada pengajuan PMK.'"
-        @action="onAction"
-      />
-
-      <UiPagination v-if="total > PER_PAGE" v-model:page="page" class="mt-4" :per-page="PER_PAGE" :total="total" />
-    </UiCard>
+        <div v-if="!errorMuat && total > PER_PAGE" class="shrink-0 border-t border-v5-border-subtle p-4">
+          <UiPagination v-model:page="page" :per-page="PER_PAGE" :total="total" />
+        </div>
+      </UiCard>
     </div>
 
     <PmkFormDialog v-model:open="formOpen" :row="formRow" @saved="onSaved" />

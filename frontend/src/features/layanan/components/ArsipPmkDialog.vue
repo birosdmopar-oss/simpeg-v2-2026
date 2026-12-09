@@ -3,14 +3,17 @@
  * Kelola arsip SK pada riwayat PMK final (role 1; `PUT pmk/{id}` tambah arsip, `DELETE pmk/{id}/arsip/{id}` hapus).
  * Batas 2 MB, jpg/jpeg/png/gif/pdf; minimal satu arsip harus tersisa (server menegakkan: 422 `errors.arsip`).
  * Tombol di dalam dialog (bukan baris tabel); hapus arsip memakai ConfirmDialog.
+ *
+ * CR-252 (V5 Fase 4, Figma H-09): kerangka `UiFormDialog`, daftar arsip sebagai `UiBarisBerkas` dengan Unduh per arsip
+ * (putusan D-3; `GET pmk/{id}/arsip/{id_attachment}`, format dari nama berkas, tanpa ukuran D-1) + tombol Hapus, unggahan
+ * `dropzone`. Teks, batas 2 MB, dan tombol "Unggah" (unggah langsung per berkas) tidak berubah.
  */
-import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
 import { ref, watch } from 'vue'
 
 import { describeApiError, splitValidationErrors } from '@/features/kepegawaian/services/apiErrors'
+import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
-import { UiButton, UiFileField } from '@/shared/ui'
+import { UiBarisBerkas, UiButton, UiFileField, UiFormDialog, UiNotice } from '@/shared/ui'
 
 import { pmkService } from '../services/pmk.service'
 import type { ArsipPmk, RiwayatPmkItem } from '../types'
@@ -27,6 +30,21 @@ const busy = ref(false)
 const galat = ref('')
 const hapusId = ref<number | null>(null)
 const hapusOpen = ref(false)
+/** Arsip yang sedang diunduh (satu unduhan sekaligus). */
+const mengunduh = ref<number | null>(null)
+
+async function unduh(idAttachment: number): Promise<void> {
+  if (!props.row || mengunduh.value !== null) return
+  mengunduh.value = idAttachment
+  galat.value = ''
+  try {
+    simpanBerkas(await pmkService.arsip(props.row.id, idAttachment))
+  } catch (e) {
+    galat.value = describeApiError(e).message
+  } finally {
+    mengunduh.value = null
+  }
+}
 
 watch(
   () => [props.open, props.row] as const,
@@ -83,41 +101,40 @@ async function hapus(): Promise<void> {
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="(v) => (!busy ? emit('update:open', v) : undefined)">
-    <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
-        class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
-        data-testid="arsip-pmk-dialog"
-      >
-        <div class="mb-4 flex items-start justify-between gap-3">
-          <div>
-            <DialogTitle class="text-h5 text-slate-900">Arsip SK PMK</DialogTitle>
-            <DialogDescription class="text-body2 text-slate-500">{{ row ? `SK ${row.no_sk}` : '' }} — maksimal 2 MB, minimal satu arsip tersisa.</DialogDescription>
-          </div>
-          <DialogClose :disabled="busy" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Tutup">
-            <X class="h-5 w-5" aria-hidden="true" />
-          </DialogClose>
-        </div>
+  <UiFormDialog
+    :open="open"
+    title="Arsip SK PMK"
+    :description="`${row ? `SK ${row.no_sk}` : ''} — maksimal 2 MB, minimal satu arsip tersisa.`"
+    size="md"
+    testid="arsip-pmk-dialog"
+    @update:open="(v) => (!busy ? emit('update:open', v) : undefined)"
+  >
+    <UiNotice v-if="galat" appearance="v5" tone="danger" class="mb-4" data-testid="arsip-pmk-error">{{ galat }}</UiNotice>
 
-        <p v-if="galat" role="alert" class="mb-3 rounded-lg bg-danger-soft px-3 py-2 text-body2 text-danger" data-testid="arsip-pmk-error">{{ galat }}</p>
+    <ul class="mb-5 flex flex-col gap-3" data-testid="arsip-pmk-list">
+      <li v-for="a in arsip" :key="a.id_attachment" class="flex items-center gap-2" :data-testid="`arsip-pmk-${a.id_attachment}`">
+        <!-- D-3: Unduh per arsip di dalam dialog (endpoint yang sama dengan item ⋮ baris). -->
+        <UiBarisBerkas
+          class="min-w-0 flex-1"
+          :nama="a.display_name ?? `Arsip ${a.id_attachment}`"
+          bisa-unduh
+          :mengunduh="mengunduh === a.id_attachment"
+          :disabled="busy || (mengunduh !== null && mengunduh !== a.id_attachment)"
+          :testid="`arsip-pmk-berkas-${a.id_attachment}`"
+          @unduh="unduh(a.id_attachment)"
+        />
+        <UiButton size="sm" appearance="soft" variant="error" :disabled="busy" :data-testid="`arsip-pmk-hapus-${a.id_attachment}`" @click="((hapusId = a.id_attachment), (hapusOpen = true))">Hapus</UiButton>
+      </li>
+      <li v-if="arsip.length === 0" class="text-[0.875rem] text-v5-text-muted">Belum ada arsip.</li>
+    </ul>
 
-        <ul class="mb-4 divide-y divide-slate-200 text-body2" data-testid="arsip-pmk-list">
-          <li v-for="a in arsip" :key="a.id_attachment" class="flex items-center justify-between gap-3 py-2" :data-testid="`arsip-pmk-${a.id_attachment}`">
-            <span class="min-w-0 truncate text-slate-900">{{ a.display_name ?? `Arsip ${a.id_attachment}` }}</span>
-            <UiButton size="sm" appearance="soft" variant="error" :disabled="busy" :data-testid="`arsip-pmk-hapus-${a.id_attachment}`" @click="((hapusId = a.id_attachment), (hapusOpen = true))">Hapus</UiButton>
-          </li>
-          <li v-if="arsip.length === 0" class="py-2 text-slate-500">Belum ada arsip.</li>
-        </ul>
+    <UiFileField :key="kunci" label="Tambah Arsip SK" :allowed="[...BERKAS.allowed]" :max-mb="BERKAS.maxMb" appearance="dropzone" @change="(f) => (berkas = f)" />
 
-        <UiFileField :key="kunci" label="Tambah Arsip SK" :allowed="[...BERKAS.allowed]" :max-mb="BERKAS.maxMb" @change="(f) => (berkas = f)" />
-        <div class="mt-4 flex justify-end gap-2">
-          <UiButton type="button" appearance="soft" variant="secondary" :disabled="busy" @click="emit('update:open', false)">Tutup</UiButton>
-          <UiButton type="button" :loading="busy" data-testid="arsip-pmk-unggah" @click="unggah">Unggah</UiButton>
-        </div>
-      </DialogContent>
-    </DialogPortal>
-  </DialogRoot>
+    <template #footer>
+      <UiButton type="button" appearance="soft" variant="secondary" :disabled="busy" @click="emit('update:open', false)">Tutup</UiButton>
+      <UiButton type="button" :loading="busy" data-testid="arsip-pmk-unggah" @click="unggah">Unggah</UiButton>
+    </template>
+  </UiFormDialog>
 
   <ConfirmDialog
     :open="hapusOpen"

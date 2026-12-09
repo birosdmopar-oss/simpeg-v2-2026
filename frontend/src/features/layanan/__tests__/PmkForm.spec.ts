@@ -277,3 +277,140 @@ describe('PmkDetailPage', () => {
     expect(q('[data-testid="pmk-detail-error"]')?.textContent).toContain('tidak berhak')
   })
 })
+
+describe('PmkFormDialog — V5 (CR-252)', () => {
+  it('kerangka dialog V5: role dialog berlabel judul, lebar lg, fokus di dalam; Simpan di footer mengirim form lewat atribut form', async () => {
+    await mountForm()
+    const dialog = q('[data-testid="pmk-form-dialog"]') as HTMLElement
+    expect(dialog.getAttribute('role')).toBe('dialog')
+    expect(document.getElementById(dialog.getAttribute('aria-labelledby') ?? '')?.textContent).toBe('Ajukan PMK')
+    expect(dialog.className).toContain('max-w-[50rem]')
+    expect(dialog.contains(document.activeElement)).toBe(true)
+    const form = q('[data-testid="pmk-form"]') as HTMLFormElement
+    const simpan = q<HTMLButtonElement>('[data-ui="form-dialog-footer"] [data-testid="pmk-simpan"]')!
+    expect(simpan.getAttribute('type')).toBe('submit')
+    expect(simpan.getAttribute('form')).toBe(form.id)
+    expect(form.id).not.toBe('')
+    // Label main dipertahankan ("Tanggal Awal", tombol "Simpan").
+    expect(form.textContent).toContain('Tanggal Awal')
+    expect(form.textContent).not.toContain('Tanggal Mulai')
+    expect(simpan.textContent?.trim()).toBe('Simpan')
+  })
+
+  it('unggahan memakai tampilan dropzone untuk keempat berkas', async () => {
+    await mountForm()
+    for (const kolom of ['file_kontrak', 'file_paklaring', 'file_surat_phk', 'file_slip_gaji']) {
+      expect(q(`[data-testid="pmk-berkas-${kolom}"] [data-testid="file-dropzone"]`)?.getAttribute('data-appearance')).toBe('dropzone')
+    }
+  })
+
+  it('D-7: periode tumpang tindih (422 tgl_awal) tetap inline di Tanggal Awal dengan pesan server, bukan banner atas', async () => {
+    const pesan = 'Tanggal pengajuan PMK sudah terdaftar didalam sistem, silahkan gunakan tanggal pengajuan yang berbeda.'
+    svc.create.mockRejectedValue(apiError(422, { tgl_awal: [pesan] }))
+    await mountForm()
+    await isiDasar()
+    q<HTMLFormElement>('[data-testid="pmk-form"]')!.dispatchEvent(new Event('submit', { cancelable: true }))
+    await flushPromises()
+    expect(q('[data-testid="pmk-tgl-awal"]')?.textContent).toContain(pesan)
+    expect(q('[data-testid="pmk-form-error"]')).toBeNull()
+  })
+
+  it('Esc menutup dialog (emit update:open false)', async () => {
+    const wrapper = await mountForm()
+    const dialog = q('[data-testid="pmk-form-dialog"]') as HTMLElement
+    ;(document.activeElement ?? dialog).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }))
+    await flushPromises()
+    expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false])
+  })
+})
+
+describe('PmkDetailPage — V5 (CR-252)', () => {
+  async function mountDetail() {
+    vi.useRealTimers()
+    loginAs(Role.PEGAWAI as never)
+    const router = createShellRouter()
+    router.addRoute({ path: '/layanan/pmk', name: 'layanan-pmk', component: { render: () => null } })
+    router.addRoute({ path: '/layanan/pmk/pengajuan/:id', name: 'layanan-pmk-detail', component: PmkDetailPage })
+    await router.push('/layanan/pmk/pengajuan/31')
+    await router.isReady()
+    const wrapper = mount(PmkDetailPage, { global: { plugins: [router] }, attachTo: document.body })
+    await flushPromises()
+    return wrapper
+  }
+  const item = (extra: Record<string, unknown> = {}) =>
+    ({
+      ...ITEM,
+      nama: 'Budi Santoso',
+      berkas: { file_kontrak: true, file_paklaring: false, file_surat_phk: false, file_slip_gaji: true },
+      format_berkas: { file_kontrak: 'pdf', file_paklaring: null, file_surat_phk: null, file_slip_gaji: 'png' },
+      ...extra,
+    }) as PmkItem
+
+  it('kartu "Detail PMK"; kepala "PMK <jenis> - <nama>" (D-6), NIP, badge; satu h2', async () => {
+    svc.detail.mockResolvedValue(item())
+    const wrapper = await mountDetail()
+    const halaman = wrapper.get('[data-testid="pmk-detail-page"]')
+    expect(halaman.findAll('h2').map((h) => h.text())).toEqual(['Detail PMK'])
+    expect(halaman.get('[data-testid="pmk-detail-kepala"] h3').text()).toBe('PMK Swasta - Budi Santoso')
+    expect(halaman.get('[data-testid="pmk-detail-kepala"]').text()).toContain('NIP 198001012005011001')
+    expect(halaman.get('[data-testid="status-layanan-badge"]').text()).toBe('Menunggu PIC')
+  })
+
+  it('nama kosong dari server → kepala memakai NIP', async () => {
+    svc.detail.mockResolvedValue(item({ nama: '' }))
+    const wrapper = await mountDetail()
+    expect(wrapper.get('[data-testid="pmk-detail-kepala"] h3').text()).toBe('PMK Swasta - 198001012005011001')
+  })
+
+  it('stepper chip besar: state dari server; caption nama PIC dan waktu hanya bila dikirim (D-2)', async () => {
+    svc.detail.mockResolvedValue(
+      item({
+        tahap: [
+          { kode: 'diajukan', label: 'Diajukan', state: 'done', nama_petugas: null, waktu: '2026-11-01 08:15:00' },
+          { kode: 'pic', label: 'Diproses PIC', state: 'current', nama_petugas: 'PIC Contoh', waktu: null },
+          { kode: 'selesai', label: 'Selesai', state: 'todo', nama_petugas: null, waktu: null },
+        ],
+      }),
+    )
+    const wrapper = await mountDetail()
+    const stepper = wrapper.get('[data-testid="pmk-stepper"] [data-ui="stepper-chip"]')
+    expect(stepper.attributes('data-size')).toBe('besar')
+    const langkah = stepper.findAll('[role="listitem"]')
+    expect(langkah.map((l) => l.attributes('data-state'))).toEqual(['done', 'current', 'todo'])
+    const caption = langkah.map((l) => l.find('[data-ui="stepper-caption"]'))
+    expect(caption[0].text()).toContain('2026')
+    expect(caption[1].text()).toBe('PIC Contoh')
+    expect(caption[2].exists()).toBe(false)
+  })
+
+  it('Berkas: baris berkas + Unduh per berkas yang ada (D-3), format dari format_berkas, tanpa ukuran; yang belum ada "Belum ada"', async () => {
+    svc.detail.mockResolvedValue(item())
+    svc.berkas.mockResolvedValue({ blob: new Blob(['x']), nama: 'kontrak.pdf' } as never)
+    Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => undefined })
+    const klik = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
+    const wrapper = await mountDetail()
+    expect(wrapper.get('[data-testid="pmk-berkas-file_kontrak-nama"]').text()).toBe('Surat kontrak kerja')
+    expect(wrapper.get('[data-testid="pmk-berkas-file_kontrak-meta"]').text()).toBe('PDF')
+    expect(wrapper.get('[data-testid="pmk-berkas-file_slip_gaji-meta"]').text()).toBe('PNG')
+    expect(wrapper.get('[data-testid="pmk-berkas-file_paklaring-kosong"]').text()).toContain('Belum ada')
+    expect(wrapper.find('[data-testid="pmk-berkas-file_paklaring-unduh"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="pmk-berkas"]').text()).not.toMatch(/\d\s?(KB|MB)/)
+
+    const tombol = wrapper.get('[data-testid="pmk-berkas-file_kontrak-unduh"]')
+    expect(tombol.attributes('aria-label')).toBe('Unduh Surat kontrak kerja')
+    await tombol.trigger('click')
+    await flushPromises()
+    expect(svc.berkas).toHaveBeenCalledTimes(1)
+    expect(svc.berkas).toHaveBeenCalledWith(31, 'file_kontrak')
+    // Item ⋮ "Unduh …" tetap ada (tidak dihapus).
+    expect((await rowMenuActions(wrapper, 'pmk-actions-31')).map((a) => a.key)).toEqual(['edit', 'berkas:file_kontrak', 'berkas:file_slip_gaji', 'hapus'])
+    klik.mockRestore()
+  })
+
+  it('data lama tanpa format_berkas tidak membuat halaman gagal (tanpa meta format)', async () => {
+    svc.detail.mockResolvedValue({ ...ITEM, berkas: { file_kontrak: true, file_paklaring: false, file_surat_phk: false, file_slip_gaji: false } } as PmkItem)
+    const wrapper = await mountDetail()
+    expect(wrapper.get('[data-testid="pmk-berkas-file_kontrak-nama"]').text()).toBe('Surat kontrak kerja')
+    expect(wrapper.find('[data-testid="pmk-berkas-file_kontrak-meta"]').exists()).toBe(false)
+  })
+})
