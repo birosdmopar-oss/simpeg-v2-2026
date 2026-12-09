@@ -16,6 +16,9 @@
  *
  * CR-240 (aditif): `modeBisaGanti` menampilkan pilihan "Setujui | Tolak" (emit `update:mode`) untuk antrean terpadu, yang
  * punya satu tombol ikon "Proses" per baris; tanpa prop ini tampilan tidak berubah.
+ * CR-245 (aditif): `reasonRequired` = alasan wajib untuk aksi apa pun (mis. proses atas nama, CR-246): label "Alasan"
+ * tanpa "(opsional)", `aria-required`, kosong → galat validasi. Pesan galat kosong = `reasonRequiredMessage` (pemanggil
+ * memberi pesan server, mis. "Alasan tindakan atas nama wajib diisi."); bawaan pesan Tolak yang sudah ada. Bawaan `false`.
  */
 import { CircleAlert, CircleHelp } from 'lucide-vue-next'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
@@ -41,8 +44,12 @@ const props = withDefaults(
     disabled?: boolean
     /** CR-240 (aditif): pilihan "Setujui | Tolak" di dalam dialog (antrean terpadu: satu tombol ikon "Proses" per baris). */
     modeBisaGanti?: boolean
+    /** CR-245: alasan wajib untuk semua aksi (bawaan hanya Tolak). */
+    reasonRequired?: boolean
+    /** CR-245: pesan galat alasan kosong saat `reasonRequired` (bawaan = pesan Tolak). */
+    reasonRequiredMessage?: string
   }>(),
-  { subject: '', description: '', loading: false, error: '', disabled: false, modeBisaGanti: false },
+  { subject: '', description: '', loading: false, error: '', disabled: false, modeBisaGanti: false, reasonRequired: false, reasonRequiredMessage: '' },
 )
 
 const emit = defineEmits<{ 'update:open': [value: boolean]; confirm: [payload: ApprovalPayload]; 'update:mode': [value: ApprovalAksi] }>()
@@ -76,10 +83,13 @@ watch(
 
 const isTolak = computed(() => props.mode === 'tolak')
 const title = computed(() => (isTolak.value ? 'Tolak' : 'Setujui') + (props.subject ? ` ${props.subject}` : ''))
+const wajibAlasan = computed(() => isTolak.value || props.reasonRequired)
 const confirmLabel = computed(() => (isTolak.value ? 'Tolak' : 'Setujui'))
 
 const reasonError = computed(() => {
   const value = reason.value.trim()
+  // CR-245 R1: saat `reasonRequired`, pesan pemanggil dipakai di semua mode (atas nama bisa Tolak juga).
+  if (props.reasonRequired && value === '') return props.reasonRequiredMessage || 'Alasan penolakan wajib diisi.'
   if (isTolak.value && value === '') return 'Alasan penolakan wajib diisi.'
   if (new TextEncoder().encode(value).length > REASON_MAX_BYTES) {
     return `Alasan terlalu panjang (maksimal ${REASON_MAX_BYTES} byte; huruf khusus dihitung lebih dari satu).`
@@ -144,9 +154,9 @@ function submit(): void {
           />
           <UiTextarea
             v-model="reason"
-            :label="isTolak ? 'Alasan' : 'Alasan (opsional)'"
-            :required="isTolak"
-            :aria-required="isTolak"
+            :label="wajibAlasan ? 'Alasan' : 'Alasan (opsional)'"
+            :required="wajibAlasan"
+            :aria-required="wajibAlasan"
             :error="shownError"
             :rows="3"
             testid="approval-reason"
