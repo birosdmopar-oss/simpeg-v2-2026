@@ -445,6 +445,25 @@ describe('RiwayatListSection — tambah/ubah/hapus', () => {
       expect(lampiranSvc.list).toHaveBeenCalledWith(NIP, { id_riwayat: kode, id_entri: '2' })
     }
   })
+
+  it('CR-244: dialog Lampiran V5 (UiFormDialog) — judul tetap "Lampiran …", data baris sebagai isian terkunci hanya-baca, kartu lampiran per kode', async () => {
+    const wrapper = await mountTab({}, pendidikan)
+    await selectRowAction(wrapper, 'riwayat-actions-2', 'lampiran')
+    await flushPromises()
+    const dialog = q('[data-testid="riwayat-lampiran-dialog"]')!
+    expect(dialog.getAttribute('role')).toBe('dialog')
+    expect(dialog.textContent).toContain('Lampiran S1')
+    expect(dialog.textContent).not.toContain('Ganti Dokumen')
+    const isian = [...dialog.querySelectorAll<HTMLInputElement>('[data-testid="riwayat-lampiran-ringkasan"] input')]
+    expect(isian.length).toBe(pendidikan.columns.length)
+    for (const el of isian) {
+      expect(el.disabled).toBe(true)
+      expect(el.readOnly).toBe(true)
+    }
+    expect(isian.map((i) => i.value)).toContain('30 Agustus 2012')
+    expect(dialog.textContent).toContain(pendidikan.columns[0]!.label)
+    for (const kode of [14, 39, 40]) expect(dialog.querySelector(`[data-testid="riwayat-lampiran-kartu-${kode}"] [data-testid="arsip-${kode}-2"]`)).not.toBeNull()
+  })
 })
 
 describe('RiwayatListSection — isian berjenjang, bersyarat, dan status', () => {

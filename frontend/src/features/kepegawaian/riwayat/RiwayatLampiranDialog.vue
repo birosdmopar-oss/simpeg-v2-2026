@@ -3,60 +3,76 @@
  * Dialog arsip lampiran satu baris riwayat: satu ArsipTable (B-18, WS-2) per kode `jenis_rwy` jenis itu (unggah, unduh,
  * hapus). Hak dari descriptor tab, pola ArsipTable: unggah = `can_create`/`can_edit`, hapus = `can_delete`/`can_edit`;
  * server tetap menegakkan izin Definisi, lingkup, kunci baris, dan lampiran wajib terakhir.
+ *
+ * CR-244 (P2-b, Figma Flow 03 frame 2495:65138 "Ganti Dokumen · Dialog"): TAMPILAN saja, alur ikut main (P-8). Kerangka
+ * `UiFormDialog` V5 (judul + ×, badan bergulir, latar blur), data baris tampil sebagai isian terkunci hanya-baca (label =
+ * kolom tabel jenis itu), lalu kartu lampiran per kode. Judul tetap "Lampiran …" (label aksi AGENTS §1; judul Figma
+ * "Ganti Dokumen" = usulan teks). Unggah/hapus tetap langsung lewat ArsipTable (P-18), termasuk mode baca CR-228.
  */
-import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
+import { UiFormDialog, UiTextField } from '@/shared/ui'
 
 import ArsipTable from '../components/ArsipTable.vue'
 import type { RiwayatTabDescriptor } from '../types'
 
 import type { RiwayatJenisConfig } from './riwayat.config'
 
-defineProps<{
-  /** CR-228: mode baca (admin pada baris yang sedang ditinjau) — hanya melihat/mengunduh, tanpa unggah/hapus. */
-  bacaSaja?: boolean
-  open: boolean
-  nip: string
-  config: RiwayatJenisConfig
-  descriptor: RiwayatTabDescriptor
-  /** PK baris riwayat (`id_entri` lampiran). */
-  idEntri: string
-  subject: string
-}>()
+withDefaults(
+  defineProps<{
+    /** CR-228: mode baca (admin pada baris yang sedang ditinjau) — hanya melihat/mengunduh, tanpa unggah/hapus. */
+    bacaSaja?: boolean
+    open: boolean
+    nip: string
+    config: RiwayatJenisConfig
+    descriptor: RiwayatTabDescriptor
+    /** PK baris riwayat (`id_entri` lampiran). */
+    idEntri: string
+    subject: string
+    /** CR-244: data baris (label kolom tabel → nilai tampil) sebagai isian terkunci hanya-baca. */
+    ringkasan?: Array<{ label: string; nilai: string }>
+  }>(),
+  { bacaSaja: false, ringkasan: () => [] },
+)
 const emit = defineEmits<{ 'update:open': [value: boolean] }>()
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="emit('update:open', $event)">
-    <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
-        class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
-        data-testid="riwayat-lampiran-dialog"
-      >
-        <div class="mb-5 flex items-start justify-between gap-3">
-          <div>
-            <DialogTitle class="text-h5 text-slate-900">Lampiran {{ subject }}</DialogTitle>
-            <DialogDescription class="text-body2 text-slate-500">{{ config.title }}</DialogDescription>
-          </div>
-          <DialogClose class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Tutup">
-            <X class="h-5 w-5" aria-hidden="true" />
-          </DialogClose>
-        </div>
+  <UiFormDialog
+    :open="open"
+    :title="`Lampiran ${subject}`"
+    :description="config.title"
+    size="lg"
+    testid="riwayat-lampiran-dialog"
+    @update:open="emit('update:open', $event)"
+  >
+    <div v-if="ringkasan.length" class="mb-6 grid gap-x-6 gap-y-4 md:grid-cols-2" data-testid="riwayat-lampiran-ringkasan">
+      <UiTextField
+        v-for="(r, i) in ringkasan"
+        :key="`${r.label}-${i}`"
+        :model-value="r.nilai || '—'"
+        :label="r.label"
+        readonly
+        disabled
+        appearance="v5"
+        :data-ringkasan="r.label"
+      />
+    </div>
 
-        <div class="space-y-6">
-          <ArsipTable
-            v-for="def in config.lampiran"
-            :key="def.id_riwayat"
-            :nip="nip"
-            :target="{ id_riwayat: def.id_riwayat, id_entri: idEntri }"
-            :aturan="def"
-            :title="def.label"
-            :can-upload="!bacaSaja && (descriptor.can_create || descriptor.can_edit)"
-            :can-delete="!bacaSaja && (descriptor.can_delete || descriptor.can_edit)"
-          />
-        </div>
-      </DialogContent>
-    </DialogPortal>
-  </DialogRoot>
+    <div class="space-y-4">
+      <section
+        v-for="def in config.lampiran"
+        :key="def.id_riwayat"
+        class="rounded-v5-lg border border-v5-border-subtle bg-white p-4"
+        :data-testid="`riwayat-lampiran-kartu-${def.id_riwayat}`"
+      >
+        <ArsipTable
+          :nip="nip"
+          :target="{ id_riwayat: def.id_riwayat, id_entri: idEntri }"
+          :aturan="def"
+          :title="def.label"
+          :can-upload="!bacaSaja && (descriptor.can_create || descriptor.can_edit)"
+          :can-delete="!bacaSaja && (descriptor.can_delete || descriptor.can_edit)"
+        />
+      </section>
+    </div>
+  </UiFormDialog>
 </template>

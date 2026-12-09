@@ -548,6 +548,7 @@ const TH = 'bg-slate-50 px-5 pb-3 pt-4 align-bottom text-[0.8125rem] font-semibo
       :id-entri="rowId(lampiranRow)"
       :subject="rowLabel(lampiranRow)"
       :baca-saja="bacaSaja(lampiranRow)"
+      :ringkasan="config.columns.map((c) => ({ label: c.label, nilai: cell(lampiranRow!, c) }))"
     />
 
     <KeluargaAnakDialog
