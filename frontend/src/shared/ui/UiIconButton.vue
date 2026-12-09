@@ -33,7 +33,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{ click: [event: MouseEvent] }>()
 
-const tooltip = computed(() => (props.disabled && props.disabledReason ? props.disabledReason : props.tooltip || props.label))
+const teksTooltip = computed(() => (props.disabled && props.disabledReason ? props.disabledReason : props.tooltip || props.label))
 
 const kelas = computed(() => [
   'inline-grid shrink-0 place-items-center rounded-full transition',
@@ -57,7 +57,7 @@ function onClick(event: MouseEvent): void {
 </script>
 
 <template>
-  <UiTooltip :content="tooltip">
+  <UiTooltip :content="teksTooltip">
     <button
       type="button"
       :class="kelas"

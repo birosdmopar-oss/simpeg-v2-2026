@@ -58,6 +58,16 @@ describe('UiStepper varian chip (CR-245)', () => {
     expect(cap[3].exists()).toBe(false)
   })
 
+  it('label panjang tidak pernah terpotong (badge wrap), juga Ringkas di sel sempit', () => {
+    for (const size of ['besar', 'ringkas'] as const) {
+      const w = mount(UiStepper, { props: { variant: 'chip', size, steps: [{ label: 'Ditolak oleh Atasan Langsung', state: 'rejected' }] } })
+      const badge = w.get('li span')
+      expect(badge.classes()).toContain('whitespace-normal')
+      expect(badge.find('.truncate').exists()).toBe(false)
+      expect(w.get('li').classes()).toContain('max-w-full')
+    }
+  })
+
   it('Ringkas (sel tabel): tanpa caption walau data ada', () => {
     const w = mount(UiStepper, { props: { steps: TAHAP, variant: 'chip', size: 'ringkas' } })
     expect(w.get('ol').attributes('data-size')).toBe('ringkas')
@@ -88,7 +98,7 @@ describe('UiBarisBerkas (CR-245)', () => {
     expect(w.find('button').exists()).toBe(false)
   })
 
-  it('tombol ikon Unduh berlabel "Unduh <nama>", tooltip "Unduh"; Enter/Spasi (klik tombol native) memancarkan unduh', async () => {
+  it('tombol ikon Unduh berlabel "Unduh <nama>", tooltip "Unduh"; Enter dan Spasi lewat keydown memancarkan unduh sekali', async () => {
     const w = mount(UiBarisBerkas, { props: { nama: 'a.pdf', bisaUnduh: true }, attachTo: document.body })
     const btn = w.get('button')
     expect(btn.attributes('aria-label')).toBe('Unduh a.pdf')
@@ -96,12 +106,25 @@ describe('UiBarisBerkas (CR-245)', () => {
     expect(btn.attributes('type')).toBe('button')
     ;(btn.element as HTMLButtonElement).focus()
     expect(document.activeElement).toBe(btn.element)
-    // Enter/Spasi pada <button> native = event click.
-    await btn.trigger('keydown', { key: 'Enter' })
-    await btn.trigger('click')
-    await btn.trigger('keyup', { key: ' ' })
-    await btn.trigger('click')
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+    btn.element.dispatchEvent(enter)
+    expect(enter.defaultPrevented).toBe(true)
+    expect(w.emitted('unduh')).toHaveLength(1)
+    const spasi = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true })
+    btn.element.dispatchEvent(spasi)
+    expect(spasi.defaultPrevented).toBe(true)
     expect(w.emitted('unduh')).toHaveLength(2)
+    await btn.trigger('click')
+    expect(w.emitted('unduh')).toHaveLength(3)
+  })
+
+  it('Enter/Spasi saat disabled atau mengunduh tidak memancarkan unduh', async () => {
+    for (const props of [{ disabled: true }, { mengunduh: true }]) {
+      const w = mount(UiBarisBerkas, { props: { nama: 'a.pdf', bisaUnduh: true, ...props } })
+      await w.get('button').trigger('keydown', { key: 'Enter' })
+      await w.get('button').trigger('keydown', { key: ' ' })
+      expect(w.emitted('unduh')).toBeUndefined()
+    }
   })
 
   it('disabled: tetap bisa difokus, aria-disabled, tooltip alasan, klik tidak memancarkan', async () => {
@@ -184,7 +207,7 @@ describe('UiFormDialog lebar + panel samping (CR-245)', () => {
       <UiFormDialog v-model:open="open" title="Ajukan Cuti" size="xl" samping-label="Kalkulator Cuti">
         <input data-testid="isian-1" aria-label="Isian 1" />
         <input data-testid="isian-2" aria-label="Isian 2" />
-        <template #samping><p data-testid="kalkulator">Kalkulator</p></template>
+        <template #samping><p data-testid="kalkulator">Kalkulator</p><button type="button" data-testid="tombol-samping">Hitung ulang</button></template>
         <template #footer><button type="button" data-testid="simpan">Simpan</button></template>
       </UiFormDialog>
     </div>`,
@@ -221,10 +244,13 @@ describe('UiFormDialog lebar + panel samping (CR-245)', () => {
     expect(document.querySelector('aside')).toBeNull()
   })
 
-  it('fokus masuk dialog; Tab di elemen terakhir kembali ke awal (trap); Shift+Tab di awal ke akhir', async () => {
+  it('fokus masuk dialog; elemen fokusable di panel samping ikut urutan Tab; Tab di akhir kembali ke awal (trap), Shift+Tab sebaliknya', async () => {
     const { dialog } = await buka()
     expect(dialog.contains(document.activeElement)).toBe(true)
     const fokusbel = Array.from(dialog.querySelectorAll<HTMLElement>('button, input'))
+    const id = (el: HTMLElement) => el.getAttribute('data-testid') ?? el.getAttribute('aria-label')
+    // urutan DOM: × (header) → isian form → panel samping → footer
+    expect(fokusbel.map(id)).toEqual(['Tutup', 'isian-1', 'isian-2', 'tombol-samping', 'simpan'])
     const pertama = fokusbel[0]
     const terakhir = fokusbel[fokusbel.length - 1]
     terakhir.focus()
@@ -234,6 +260,28 @@ describe('UiFormDialog lebar + panel samping (CR-245)', () => {
     pertama.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true }))
     await flushPromises()
     expect(document.activeElement).toBe(terakhir)
+    // panel samping bukan ujung urutan: tombolnya bisa difokus dan tetap di dalam dialog
+    const samping = dialog.querySelector<HTMLElement>('[data-testid="tombol-samping"]')!
+    samping.focus()
+    expect(document.activeElement).toBe(samping)
+    expect(dialog.querySelector('aside')!.contains(document.activeElement)).toBe(true)
+  })
+
+  it('dialog tanpa footer: tombol di panel samping = elemen terakhir; Tab di situ kembali ke awal', async () => {
+    mount(
+      defineComponent({
+        components: { UiFormDialog },
+        template: `<UiFormDialog :open="true" title="X" size="xl"><input aria-label="Isian" /><template #samping><button type="button" data-testid="akhir">Akhir</button></template></UiFormDialog>`,
+      }),
+      { attachTo: document.body },
+    )
+    await flushPromises()
+    const dialog = document.querySelector('[role="dialog"]') as HTMLElement
+    const akhir = dialog.querySelector<HTMLElement>('[data-testid="akhir"]')!
+    akhir.focus()
+    akhir.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))
+    await flushPromises()
+    expect(document.activeElement).toBe(dialog.querySelector('[aria-label="Tutup"]'))
   })
 
   it('Esc menutup dan fokus kembali ke pemicu', async () => {

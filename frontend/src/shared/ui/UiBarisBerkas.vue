@@ -7,6 +7,8 @@
  * `mengunduh` = sedang mengunduh (ikon berputar, `aria-busy`, klik diabaikan). Slot `aksi` untuk aksi lain milik pemanggil.
  *
  * Komponen hanya tampilan: unduhan dijalankan pemanggil lewat event `unduh`.
+ * CR-245 R1: Enter/Spasi ditangani eksplisit di `keydown` (default dicegah, jadi klik sintetis browser tidak ikut
+ * terpicu → tetap satu kali `unduh`).
  */
 import { Download, File, FileImage, FileSpreadsheet, FileText, LoaderCircle } from 'lucide-vue-next'
 import type { FunctionalComponent } from 'vue'
@@ -74,6 +76,9 @@ function onUnduh(): void {
         size="md"
         :testid="`${testid}-unduh`"
         @click="onUnduh"
+        @keydown.enter.prevent="onUnduh"
+        @keydown.space.prevent="onUnduh"
+        @keyup.space.prevent
       />
     </div>
   </div>

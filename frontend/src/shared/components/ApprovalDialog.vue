@@ -71,8 +71,9 @@ const confirmLabel = computed(() => (isTolak.value ? 'Tolak' : 'Setujui'))
 
 const reasonError = computed(() => {
   const value = reason.value.trim()
-  if (isTolak.value && value === '') return 'Alasan penolakan wajib diisi.'
+  // CR-245 R1: saat `reasonRequired`, pesan pemanggil dipakai di semua mode (atas nama bisa Tolak juga).
   if (props.reasonRequired && value === '') return props.reasonRequiredMessage || 'Alasan penolakan wajib diisi.'
+  if (isTolak.value && value === '') return 'Alasan penolakan wajib diisi.'
   if (new TextEncoder().encode(value).length > REASON_MAX_BYTES) {
     return `Alasan terlalu panjang (maksimal ${REASON_MAX_BYTES} byte; huruf khusus dihitung lebih dari satu).`
   }

@@ -73,13 +73,14 @@ const TONES = {
       v-for="(step, index) in steps"
       :key="`${index}-${step.label}`"
       role="listitem"
-      class="flex min-w-0 items-start"
+      class="flex min-w-0 max-w-full items-start"
       :class="size === 'besar' && index < steps.length - 1 ? 'w-[12.5rem]' : ''"
       :aria-current="step.state === 'current' ? 'step' : undefined"
       :data-state="step.state"
     >
       <div class="flex min-w-0 flex-col items-start gap-1">
-        <UiBadge :tone="CHIP[step.state]" dot size="sm" :wrap="size === 'besar'">
+        <!-- CR-245 R1: label selalu boleh membungkus (juga Ringkas di sel tabel sempit), tidak pernah terpotong. -->
+        <UiBadge :tone="CHIP[step.state]" dot size="sm" wrap>
           {{ step.label }}<span class="sr-only">, {{ STATUS_SR[step.state] }}</span>
         </UiBadge>
         <span

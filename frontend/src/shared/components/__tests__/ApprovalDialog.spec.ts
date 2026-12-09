@@ -286,3 +286,20 @@ describe('ApprovalDialog reasonRequired (CR-245)', () => {
     expect(document.body.querySelector('[role="alert"]')?.textContent).toContain('Alasan penolakan wajib diisi.')
   })
 })
+
+describe('ApprovalDialog reasonRequired + Tolak (CR-245 R1)', () => {
+  it('mode Tolak + reasonRequired memakai reasonRequiredMessage', async () => {
+    const wrapper = await mountDialog({ mode: 'tolak', reasonRequired: true, reasonRequiredMessage: 'Alasan tindakan atas nama wajib diisi.' })
+    expect(q('approval-reason')!.getAttribute('aria-required')).toBe('true')
+    await clickConfirm()
+    expect(wrapper.emitted('confirm')).toBeUndefined()
+    expect(document.body.querySelector('[role="alert"]')?.textContent).toContain('Alasan tindakan atas nama wajib diisi.')
+    expect(document.body.textContent).not.toContain('Alasan penolakan wajib diisi.')
+  })
+
+  it('mode Tolak tanpa reasonRequired tetap pesan lama', async () => {
+    await mountDialog({ mode: 'tolak', reasonRequiredMessage: 'Pesan lain.' })
+    await clickConfirm()
+    expect(document.body.querySelector('[role="alert"]')?.textContent).toContain('Alasan penolakan wajib diisi.')
+  })
+})
