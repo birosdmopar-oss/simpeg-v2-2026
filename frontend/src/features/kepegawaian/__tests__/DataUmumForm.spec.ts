@@ -49,6 +49,15 @@ async function submit(): Promise<void> {
   await flushPromises()
 }
 
+/** CR-239 (P-15): simpan langsung Super Admin dikonfirmasi dulu lewat dialog "Simpan perubahan data?" (teks usulan). */
+async function yaSimpan(): Promise<void> {
+  await vi.waitFor(() => expect(document.body.querySelector('[role="alertdialog"]')?.textContent ?? '').toContain('Simpan perubahan data?'))
+  const ya = [...document.body.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')].find((b) => b.textContent?.includes('Ya, simpan'))
+  if (!ya) throw new Error('tombol Ya, simpan tidak ada')
+  ya.click()
+  await flushPromises()
+}
+
 /** CR-230 (P-15): jalur pengajuan dikonfirmasi dulu lewat dialog "Ajukan perubahan data?". */
 async function yaAjukan(): Promise<void> {
   await vi.waitFor(() => expect(document.body.querySelector('[role="alertdialog"]')?.textContent ?? '').toContain('Ajukan perubahan data?'))
@@ -132,28 +141,29 @@ describe('DataUmumForm — kirim', () => {
     update.mockRejectedValue(apiError(422, { npwp: ['Wajib diisi (angka).'], foto: ['Foto pegawai wajib diunggah.'] }))
     const wrapper = await mountForm(Role.SUPER_ADMIN, lengkap())
     await submit()
+    await yaSimpan()
 
     await vi.waitFor(() => expect(q('[data-field="npwp"]')?.textContent ?? '').toContain('Wajib diisi (angka).'))
     expect(q('[data-testid="data-umum-berkas-error-0"]')?.textContent).toContain('Foto pegawai wajib diunggah.')
     expect(wrapper.emitted('saved')).toBeUndefined()
   })
 
-  it('CR-228: Super Admin melihat peringatan kunci dan menyimpan langsung tanpa dialog', async () => {
+  it('CR-228/CR-239: Super Admin melihat peringatan kunci + penanda "Sedang diajukan pegawai"; menyimpan langsung sesudah konfirmasi (bukan dialog tolak)', async () => {
     const menunggu = { id_pegawai_hist: 9, flag_update: 1, reason_note: null, created_at: null, updated_at: null, notif_date: null }
     await mountForm(Role.SUPER_ADMIN, lengkap({ pengajuan: menunggu, kolom_terkunci: ['npwp'] }))
     expect(q('[data-testid="data-umum-peringatan-pengajuan"]')?.textContent?.trim()).toBe('Pegawai ini punya pengajuan yang menunggu verifikasi. Isian yang sedang diajukan dikunci; isian lain tersimpan langsung.')
-    expect(q('[data-field="npwp"]')?.textContent).toContain('Sedang diajukan pegawai')
+    expect(q('[data-testid="data-umum-penanda-npwp"]')?.textContent?.trim()).toBe('Sedang diajukan pegawai')
 
     await submit()
-    await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(1))
-    expect(q('[role="alertdialog"]')).toBeNull()
     expect(document.body.textContent).not.toContain('Tolak pengajuan pegawai?')
+    await yaSimpan()
+    await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(1))
   })
 
   it('CR-228: pengaju dengan pengajuan menunggu → dialog konfirmasi TANPA peringatan "akan diganti" (aturan lama dihapus)', async () => {
     const menunggu = { id_pegawai_hist: 9, flag_update: 1, reason_note: null, created_at: null, updated_at: null, notif_date: null }
     await mountForm(Role.PEGAWAI, lengkap({ pengajuan: menunggu, kolom_terkunci: ['npwp'], aksi: { ubah_biodata: true, ubah_langsung: false, koreksi_nip: false, proses_biodata: false } }))
-    expect(q('[data-field="npwp"]')?.textContent).toContain('Sedang ditinjau admin')
+    expect(q('[data-testid="data-umum-penanda-npwp"]')?.textContent?.trim()).toBe('Sedang ditinjau admin')
     expect(q('[data-testid="data-umum-peringatan-pengajuan"]')).toBeNull()
 
     await submit()
@@ -176,11 +186,20 @@ describe('DataUmumForm — kirim', () => {
     expect(update).not.toHaveBeenCalled()
   })
 
-  it('CR-230: Super Admin (jalur langsung) tanpa pengajuan menunggu → langsung kirim tanpa dialog', async () => {
+  it('CR-239 (P-15): Super Admin (jalur langsung) selalu dikonfirmasi — Batal tidak menyimpan, "Ya, simpan" menyimpan', async () => {
     await mountForm(Role.SUPER_ADMIN, lengkap())
     await submit()
+    await vi.waitFor(() => expect(q('[role="alertdialog"]')?.textContent ?? '').toContain('Simpan perubahan data?'))
+    expect(q('[role="alertdialog"]')?.textContent).toContain('Perubahan langsung tersimpan ke data pegawai.')
+    ;[...document.body.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')].find((b) => b.textContent?.trim() === 'Batal')?.click()
+    await flushPromises()
+    await vi.waitFor(() => expect(q('[role="alertdialog"]')).toBeNull())
+    await new Promise((r) => setTimeout(r, 0))
+    expect(update).not.toHaveBeenCalled()
+
+    await submit()
+    await yaSimpan()
     await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(1))
-    expect(q('[role="alertdialog"]')).toBeNull()
   })
 
   it('CR-230: isian V5 — Jenis Kelamin & Status Pernikahan berupa radio (nilai tetap 1/2); foto = dropzone', async () => {
@@ -197,12 +216,14 @@ describe('DataUmumForm — kirim', () => {
     update.mockRejectedValueOnce(apiError(422, { npwp: ['Wajib diisi (angka).'], nik: ['Wajib diisi.'] }))
     await mountForm(Role.SUPER_ADMIN, lengkap())
     await submit()
+    await yaSimpan()
     await vi.waitFor(() => expect(q('[data-testid="data-umum-general-error"]')?.textContent ?? '').toContain('Periksa kembali isian Anda'))
     expect(q('[data-testid="data-umum-jumlah-galat"]')?.textContent).toContain('Ada 2 isian yang belum valid.')
     expect(q('[data-testid="data-umum-general-error"]')?.getAttribute('role')).toBe('alert')
 
     update.mockRejectedValueOnce(apiError(null))
     await submit()
+    await yaSimpan()
     await vi.waitFor(() => expect(q('[data-testid="data-umum-general-error"]')?.textContent ?? '').toContain('Tidak dapat terhubung ke server'))
     expect(q('[data-testid="data-umum-jumlah-galat"]')).toBeNull()
   })
@@ -225,6 +246,7 @@ describe('DataUmumForm — catatan review CR-230 (CR-231)', () => {
     lain.dispatchEvent(new Event('change'))
     await flushPromises()
     await submit()
+    await yaSimpan()
     await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(1))
     expect(update.mock.calls[0][1]).toMatchObject({ jenis_kelamin: lain.value })
   })

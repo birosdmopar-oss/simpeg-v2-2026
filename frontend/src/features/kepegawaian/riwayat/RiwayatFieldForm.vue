@@ -31,7 +31,7 @@ import { useForm } from 'vee-validate'
 import { computed, onMounted, reactive, ref, type Ref, watch } from 'vue'
 
 import FormField from '@/shared/components/FormField.vue'
-import { UiButton, UiCheckbox, UiFileField, UiNotice, UiRadioGroup, UiSelect, UiTextField, UiContentSkeleton } from '@/shared/ui'
+import { UiButton, UiCheckbox, UiContentSkeleton, UiFieldMarker, UiFileField, UiNotice, UiRadioGroup, UiSelect, UiTextField } from '@/shared/ui'
 
 import type { RiwayatValidationErrors } from '../services/apiErrors'
 
@@ -385,7 +385,8 @@ const fieldError = (name: string): string => galatJamak[name] || (errors.value[n
 const fileError = (id: number): string => berkasError[id] ?? (berkasServerDijawab[id] ? '' : (props.serverErrors?.berkas[id] ?? ''))
 const kolomError = (def: BerkasKolomDef): string =>
   berkasError[def.kolom] || (berkasServerDijawab[`berkas.${def.kolom}`] ? '' : (props.serverErrors?.fields[`berkas.${def.kolom}`] ?? ''))
-const helpText = (f: FieldDef): string => fieldError(f.name) || props.terkunci[f.name] || f.hint || ''
+// CR-239: keterangan kunci tidak lagi teks bantu polos — tampil sebagai UiFieldMarker di bawah isian.
+const helpText = (f: FieldDef): string => fieldError(f.name) || f.hint || ''
 
 const v5 = computed(() => props.appearance === 'v5')
 /** CR-230: jumlah isian yang ditolak server (422) — untuk banner galat V5. */
@@ -412,7 +413,7 @@ const judulBanner = computed(() => {
             :required="wajib(f)"
             :disabled="busy || terkunciIsian(f)"
             :error="fieldError(f.name)"
-            :hint="terkunci[f.name] || f.hint"
+            :hint="f.hint"
             :placeholder="f.placeholder"
             :max-chars="batasField(f)"
             :data-field="f.name"
@@ -504,6 +505,8 @@ const judulBanner = computed(() => {
             :appearance="v5 ? 'v5' : undefined"
             @update:model-value="onEdited(f.name)"
           />
+          <!-- CR-239 (P1-b): penanda isian yang sedang diajukan (CR-228 `kolom_terkunci`), hanya keadaan Pending (P-1). -->
+          <UiFieldMarker v-if="terkunci[f.name]" :teks="terkunci[f.name]!" :testid="`${testid}-penanda-${f.name}`" />
         </div>
       </template>
     </div>

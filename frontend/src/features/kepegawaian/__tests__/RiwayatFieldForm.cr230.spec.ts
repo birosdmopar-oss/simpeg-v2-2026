@@ -59,3 +59,21 @@ describe('RiwayatFieldForm appearance (CR-230)', () => {
     expect(banner.text()).not.toContain('Tidak dapat terhubung ke server')
   })
 })
+
+describe('RiwayatFieldForm — penanda isian terkunci (CR-239)', () => {
+  it('UiFieldMarker hanya di isian terkunci, berisi keterangan kunci; isian lain tanpa penanda; teks bantu tidak lagi memuat keterangan', async () => {
+    const w = pasang({ appearance: 'v5', terkunci: { npwp: 'Sedang ditinjau admin' } })
+    await flushPromises()
+    expect(w.get('[data-testid="uji-penanda-npwp"]').text()).toBe('Sedang ditinjau admin')
+    expect(w.get('[data-testid="uji-penanda-npwp"]').attributes('role')).toBe('note')
+    expect(w.find('[data-testid="uji-penanda-jenis_kelamin"]').exists()).toBe(false)
+    expect(w.get('[data-field="npwp"]').text()).not.toContain('Sedang ditinjau admin')
+    expect(w.get('[data-field="npwp"] input').attributes('disabled')).toBeDefined()
+  })
+
+  it('tanpa isian terkunci: tidak ada penanda sama sekali', async () => {
+    const w = pasang({ appearance: 'v5' })
+    await flushPromises()
+    expect(w.findAll('[data-ui="field-marker"]')).toHaveLength(0)
+  })
+})

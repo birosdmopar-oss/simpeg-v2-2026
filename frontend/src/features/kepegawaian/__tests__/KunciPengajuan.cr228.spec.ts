@@ -111,10 +111,20 @@ describe('DataUmumForm — isian terkunci (CR-228)', () => {
     await flushPromises()
     return wrapper
   }
+  /** Kirim form Super Admin: CR-239 (P-15) simpan langsung dikonfirmasi dulu → klik "Ya, simpan" bila dialog muncul. */
   async function submit(): Promise<void> {
     q('[data-testid="data-umum-form"] form')?.dispatchEvent(new Event('submit'))
     await flushPromises()
     await new Promise((r) => setTimeout(r, 0))
+    await flushPromises()
+    // Validasi VeeValidate asinkron: dialog muncul sesudahnya (atau tidak sama sekali bila validasi klien gagal).
+    const cariYa = () => [...document.body.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')].find((b) => b.textContent?.includes('Ya, simpan'))
+    try {
+      await vi.waitFor(() => expect(cariYa()).toBeDefined(), { timeout: 1500 })
+    } catch {
+      return
+    }
+    cariYa()?.click()
     await flushPromises()
   }
 
@@ -124,8 +134,9 @@ describe('DataUmumForm — isian terkunci (CR-228)', () => {
 
     const npwp = q<HTMLInputElement>('[data-field="npwp"] input, input[data-field="npwp"]')
     expect(npwp?.disabled).toBe(true)
-    expect(q('[data-field="npwp"]')?.textContent).toContain('Sedang diajukan pegawai')
-    expect(q('[data-field="id_provinsi_lahir"]')?.textContent).toContain('Sedang diajukan pegawai')
+    // CR-239: keterangan kunci = UiFieldMarker di bawah isian.
+    expect(q('[data-testid="data-umum-penanda-npwp"]')?.textContent?.trim()).toBe('Sedang diajukan pegawai')
+    expect(q('[data-testid="data-umum-penanda-id_provinsi_lahir"]')?.textContent?.trim()).toBe('Sedang diajukan pegawai')
     expect(q<HTMLInputElement>('[data-field="no_hp"] input, input[data-field="no_hp"]')?.disabled).toBe(false)
 
     const hp = q<HTMLInputElement>('[data-field="no_hp"] input, input[data-field="no_hp"]')
