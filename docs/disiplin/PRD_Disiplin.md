@@ -414,6 +414,279 @@ menggulir normal (AGENTS.md §3.4). Tombol prototipe berlabel "▶ Prototipe: �
 
 ## 7. Spesifikasi per task
 
+Nomor AC: **AC-D<task>.<n>** (mis. AC-D03.4 = D-03 butir 4). Setiap AC = minimal satu test (PHPUnit atau Vitest).
+
+### 7.1 D-01 — Skema (DBV-501)
+
+Rancangan awal berikut **[I]**; bentuk final diputus di dokumen `backend/docs/db-review/DBV-501-skema-disiplin.md`. Konvensi:
+`utf8mb4_unicode_ci`, InnoDB, status 1/2/10 (tabel master/penugasan), stempel UTC diisi aplikasi, FK RESTRICT, nama tabel
+berawalan `dis_`. Isian per tahap disimpan **berkolom** (bukan JSON) karena dibaca dashboard dan laporan semester.
+
+| Tabel | Isi utama | Catatan |
+|---|---|---|
+| `dis_petugas` | `id_petugas`, `id_pengguna` (FK `pengguna`), `peran` (`pic`/`keuangan`), `status`, stempel | UNIQUE (`id_pengguna`, `peran`); FD-29 |
+| `dis_parameter` | `kode` (PK, `P02`..`P09`), `nama`, `nilai`, `satuan` (`hari_kerja`/`tanggal`), `acuan`, `kebijakan_internal` (0/1) | seed 7 baris dari [P `PARDEF`]; nilai P05/P08 = K-1 |
+| `dis_jenis_hukuman` | `id`, `id_jenis_hukdis` (FK, NULL untuk sanksi moral Kode Etik), `untuk` (`PNS`/`PPPK`/`KE`), `tingkat` (Ringan/Sedang/Berat/Sanksi moral), `kelompok` (`berlaku`/`ditunda`/NULL), `nama`, `dasar`, `masa_bulan`, `persen_tunkin`, `upaya` (`keberatan`/`banding`/`tidak_ada`/`belum_ditetapkan`), `blokir_kgb_pangkat`, `blokir_promosi`, `dampak_keuangan`, `pemberhentian`, `order`, `status` | UNIQUE (`untuk`, `nama`); seed 24 baris dari [P `HUKDEF`] (PNS 12, PPPK 9, KE 2… sesuai PN-D6); pemetaan ke `jenis_hukdis` = K-28 |
+| `dis_matriks_kewenangan` | `id`, `penetap`, `level`, `pemutus`, `penetapan` (`contoh`/`ditetapkan`), `order`, `status` | seed baris PPK ("Sesuai PP 79/2021") + contoh [P `MKDEF`] (K-2) |
+| `dis_kode_alasan` | `kode` (PK), `alasan`, `kelompok` (`hentikan`/`alihkan`/`gabung`/`versi`), `status` | seed 10 baris [P `KODE`] |
+| `dis_jenis_dokumen` | `kode` (PK, mis. `D1.2`), `nama`, `tahap`, `jalur`, `status` | seed 24 baris [P `DOCT`] |
+| `dis_kasus` | `id_kasus`, `nomor` (UNIQUE), `tahun`, `urut`, `nip_terlapor` (FK `pegawai`), snapshot terlapor (`nama`, `jabatan`, `unit`, `satker`, `jenis_asn` PNS/PPPK, `penempatan`), `jalur`, `tahap`, `keadaan` (`berjalan`/`selesai`/`tidak_dilanjutkan`), `mode` (`normal`/`koreksi`), `tahap_mulai` (DATE), sumber (`sumber`, `nomor_sumber`, `tgl_diterima`, `asal_bukti`), pelapor (`pelapor_jenis` pegawai/manual/anonim, `nip_pelapor`, `pelapor_nama_kontak`), `uraian`, `id_kasus_induk`, `nomor_arsip` (UNIQUE NULL), `dibatalkan`, stempel + `created_by`/`updated_by` | UNIQUE (`tahun`, `urut`) untuk penomoran (K-9) |
+| `dis_verifikasi` | Tahap 2: `hasil` (`lanjut`/`hentikan`/`alihkan`/`gabung`), `kewenangan`, `pola_perkiraan`, `kode_alasan` (FK), `tujuan`, `benturan` (`tidak`/`ada`), `benturan_pihak`, `benturan_uraian`, `benturan_tindak` | 1:1 kasus |
+| `dis_pemeriksaan` | Tahap 3: `pelaksanaan` (`bap`/`tanpa`), `indikasi_pidana`, `pola_utama`, `pola_pendukung`, `keterkaitan`, `rekomendasi`, `dampak`, `hal_memberatkan`, `hal_meringankan`, `diktum_ketentuan` (teks rangkaian) | 1:1 kasus |
+| `dis_ketentuan` | `id_kasus`, `peraturan`, `pasal`, `ayat`, `huruf`, `urutan` | ketentuan terstruktur [P `ketItem()`] |
+| `dis_analisis` | Tahap 4: `usulan_tingkat`, `id_matriks` (pejabat penetap), `catatan_kepegawaian`, `catatan_hukum` | 1:1 |
+| `dis_keputusan` | Tahap 5: `nomor`, `tanggal`, `hasil` (`terbukti`/`tidak`), `id_jenis_hukuman`, **snapshot** atribut hukuman (FD-17), `pelanggaran` (teks diktum), `dampak_keuangan` | 1:1 |
+| `dis_penyampaian` | Tahap 6: `fase` (`ba`/`masa`/`selesai`), `tgl_penyampaian`, `hadir`, `tgl_diterima`, `batas_upaya`, `rencana_efektif`, `tgl_efektif`, `dilihat_at`, `masa_selesai_manual` | 1:1 |
+| `dis_upaya_administratif` | `id_kasus`, `jenis` (keberatan/banding), `tgl_pengajuan`, `alasan`, `dicatat_oleh` (`terlapor`/`pic`), `putusan` (7 nilai [P `PUT_K`]), `nomor_putusan`, `tgl_putusan`, `tgl_berlaku`, `id_jenis_hukuman_pengganti` | 1:1 per kasus [I] |
+| `dis_eksekusi` | Tahap 7–8: `id_riwayat_hukdis` (tautan baris yang ditulis), `periode_realisasi` (`YYYY-MM`), `nilai_potongan`, `alasan_terlambat`, `riwayat_manual` (Kode Etik) | 1:1 |
+| `dis_penutupan` | Tahap 9: `cek_riwayat`, `cek_keuangan`, `cek_dokumen`, `cek_blokir`, `cek_pemulihan_nama_baik`, `ditutup_at`, `ditutup_oleh` | 1:1 |
+| `dis_blokir` | `id_kasus`, `nip`, `jenis` (`kgb_pangkat`/`promosi`), `mulai`, `akhir`, `dibuka_at`, `alasan_buka` (`masa_berakhir`/`koreksi`/`dibatalkan`) | dibaca `StatusBlokirDisiplin`; indeks (`nip`, `jenis`, `akhir`) |
+| `dis_dokumen` | `id_dokumen`, `id_kasus`, `kode` (FK jenis dokumen), `versi`, `nomor`, `tanggal`, `penandatangan`, `kode_alasan_versi`, `path`, `nama_berkas`, `ukuran`, `mime`, `diunggah_oleh` (`pic`/`terlapor`), stempel | UNIQUE (`id_kasus`, `kode`, `versi`) |
+| `dis_tahap_log` | `id_kasus`, `tahap` (atau `buka`/`koreksi`), `mulai`, `selesai`, `hari_kerja`, `batas`, `oleh`, `catatan` | sumber ketepatan waktu dashboard [P `recordDur()`] |
+| `dis_koreksi` | `id_kasus`, `dasar`, `hasil` (`ubah`/`tanggal`/`batal`), `id_jenis_hukuman_pengganti`, `tgl_mulai_benar`, `cek_riwayat`, `cek_blokir`, `cek_keuangan`, `mulai_at`, `selesai_at` | riwayat koreksi (bisa > 1 per kasus) |
+| `dis_koreksi_data` | `id`, `nomor`, `nip_pemohon`, `id_kasus`, `data`, `tercatat`, `seharusnya`, `penjelasan`, `path_bukti`, `status`, `tanggapan`, `selesai_at`, `selesai_oleh` | permohonan pegawai |
+| `dis_validasi` | `id`, `nip`, `jenis_usulan`, `hasil`, `alasan`, `dicatat_oleh`, stempel | catatan validasi promosi/mutasi |
+| `dis_pembelajaran_integritas` | `nip`, `tgl_lulus`, `berlaku_sampai`, `sumber`, stempel | **hanya bila** K-13 = (a)/(b) |
+| ALTER `inbox` | `chk_inbox_modul` + `'disiplin'` | **hanya bila** K-25 = (a) |
+
+**AC-D01.1** migration naik/turun bersih (test `#[Group('db-isolasi-penuh')]`); **AC-D01.2** seeder master idempoten (dijalankan
+dua kali tanpa duplikat); **AC-D01.3** tidak ada tabel/kolom yang menyentuh `disiplin_ticket*`; **AC-D01.4** dokumen DBV-501
+disetujui sebelum migration di-commit.
+
+### 7.2 D-02 — Fondasi BE (MAKE-503)
+
+- **Petugas:** CRUD + kandidat + status (pola `HaloSimpeg\PetugasService` + `PetugasController`, `RoutesHaloSimpeg.php:16-44`);
+  pemeriksa `PetugasDisiplin::peranAktif(id_pengguna): list<string>` dipakai `AksesKasus` dan `GET saya`.
+- **`GET saya`**: `{peran: [...], menu_petugas, menu_pegawai, menu_pengaturan, jumlah_tugas}`.
+- **`HariKerjaDisiplin`** (BPD-5): `tambah(string $tgl, int $n, array $libur): string` (hari kerja ke-n **sesudah** tanggal,
+  tanggal awal tidak dihitung [P `addWork()`]); `selisih(string $a, string $b, array $libur): int` [P `work()`].
+- **Parameter**, **jenis hukuman** (kunci FD-16/K-5 bila dipakai `dis_keputusan` atau `dis_upaya_administratif`), **matriks**,
+  **kode alasan**, **jenis dokumen**, **referensi**.
+- **Penomoran** `DT-<tahun>-<urut 4 digit>` berurutan per tahun registrasi dengan kunci baris (tanpa celah ganda) (K-9).
+- **Dokumen bervers** (`DokumenKasus`): validasi `Config\Disiplin::$berkasMaksMb` (10) + ekstensi `pdf,jpg,jpeg,png` + isi
+  (`ValidasiBerkas`), alasan versi wajib bila versi > 1 (K02/K03/K04), simpan → `PenjagaBerkas`.
+- **`AksesKasus`** (BPD-1) + DTO per peran.
+
+**AC-D02.1** petugas nonaktif → 403 `bukan_petugas_aktif` pada semua endpoint P/K dan `GET saya` tidak memuat perannya;
+**AC-D02.2** akun role 2 tanpa penugasan → `menu_petugas=false` dan 403 pada endpoint P; **AC-D02.3** `HariKerjaDisiplin::tambah`
+melewati Sabtu, Minggu, dan hari libur berstatus 1 (libur berstatus 2/10 tidak dihitung libur); kasus: Jumat + 1 = Senin, rentang
+libur bersambung, akhir tahun; **AC-D02.4** P09 di luar 1–28 → 422; **AC-D02.5** ubah nama/masa/persen jenis yang sudah dipakai
+→ 422 `jenis_terkunci`; **AC-D02.6** dua registrasi bersamaan tidak menghasilkan nomor sama; **AC-D02.7** berkas 0 byte, >10 MB,
+ekstensi lain, atau isi tidak cocok → 422 dan tidak ada baris/berkas sisa; **AC-D02.8** versi kedua tanpa alasan → 422;
+**AC-D02.9** perubahan parameter/jenis/matriks/petugas tercatat di `audit_logs` (before/after); **AC-D02.10** baris
+`KontrakMatriksRoleTest` untuk semua endpoint MAKE-503.
+
+### 7.3 D-03 — Registrasi & Verifikasi BE (MAKE-504)
+
+**Tahap 1 Registrasi** [R §4.1; P `vRegistrasi()`, `fieldsHtml()` t=1; SK C.1]:
+- Isian: sumber (7, wajib), tanggal informasi diterima (wajib, ≤ hari ini), nomor dokumen sumber, asal-usul bukti (wajib bila
+  pelapor anonim [I]), pelapor (pegawai dari SIMPEG / bukan pegawai: nama dan kontak / anonim), terlapor (pegawai aktif berjenis
+  PNS atau PPPK, wajib), uraian (wajib, ≤ 2.000 karakter [I]). WBS hanya teks keterangan pada sumber pertama.
+- **Tidak ada** konfirmasi "data sudah sesuai" dan tidak ada isian kondisi berkas [R §4.1]. Pemeriksaan otomatis yang
+  ditampilkan: terlapor terdaftar sebagai pegawai (status kepegawaian dan penempatan) dan **peringatan** bila ada kasus aktif
+  lain atas terlapor yang sama (bukan penghalang) [P `autoChk`].
+- Dokumen wajib untuk menyelesaikan: **D1.2** Dokumen sumber, **D1.3** Bukti awal.
+- Selesaikan → Tahap 2 (tanpa persetujuan).
+
+**Tahap 2 Verifikasi** [R §4.2; P `fieldsHtml()` t=2, `needs()` t=2; SK C.3]:
+- Isian wajib: hasil (`lanjut`/`hentikan`/`alihkan`/`gabung`), jalur (Disiplin ASN; Kode Etik disabled sampai K-3),
+  kewenangan menangani (5 opsi [P `KEW`]), pernyataan benturan kepentingan (`tidak`/`ada`; bila ada: pihak, uraian, tindak lanjut).
+  Opsional: perkiraan pola perbuatan (Tabel 1).
+- Konsistensi: kewenangan "Dialihkan ke instansi lain" ⇔ hasil `alihkan`; `hentikan` → kode H01–H04; `alihkan` → kode A01–A02 +
+  unit/instansi tujuan; `gabung` → kasus induk (kasus aktif lain, bukan dirinya).
+- Kewenangan "Atasan langsung": nama atasan ditampilkan dari SIMPEG (`pegawai_mutasi_jabatan.id_atasan_es_*`) [I].
+- **Tidak ada tabel nama tim pemeriksa** [R §4.2]: susunan tim ada di **D2.2** Surat tugas pemeriksaan. Dokumen wajib: **D2.1**
+  Nota hasil verifikasi; **D2.2** bila `lanjut`; **D2.3** bila `hentikan`/`alihkan`/`gabung`.
+- Selesaikan: `lanjut` → Tahap 3; selain itu kasus **Tidak dilanjutkan** dengan nomor arsip. `gabung` menautkan kasus ke induk
+  (bukti dan pelapor terlihat dari kasus induk) [P].
+- **Buka kembali** (FD-20): hanya kasus Tidak dilanjutkan; alasan wajib; isian Tahap 2 dikosongkan (jalur dipertahankan), dokumen
+  D2.x lama tetap di riwayat versi, nomor arsip dilepas; tercatat di `dis_tahap_log`.
+
+**AC-D03.1** registrasi tanpa terlapor/sumber/uraian → 422 per kolom; **AC-D03.2** terlapor berjenis selain PNS/PPPK atau tidak
+aktif → 422; **AC-D03.3** nomor kasus terbentuk dan kasus di Tahap 1; **AC-D03.4** menyelesaikan Tahap 1 tanpa D1.2/D1.3 → 422
+`tahap_belum_lengkap` dengan daftar; **AC-D03.5** setiap kombinasi konsistensi Tahap 2 yang salah → 422; **AC-D03.6** `lanjut`
+tanpa D2.2 → 422; `hentikan` tanpa D2.3 → 422; **AC-D03.7** hasil selain `lanjut` → keadaan `tidak_dilanjutkan` + nomor arsip;
+**AC-D03.8** buka kembali kasus berjalan → 422; kasus tidak dilanjutkan → Tahap 2, isian kosong, versi dokumen lama utuh;
+**AC-D03.9** selesaikan dengan `tahap` yang sudah berubah → 409; **AC-D03.10** Biro Keuangan tidak melihat kasus Tahap 1–5 (404)
+dan respons detail K tidak memuat pelapor/uraian (test bentuk JSON); **AC-D03.11** pelapor bukan pegawai/anonim tersimpan tanpa
+NIP; identitas pelapor tidak pernah ada di respons `saya/*`.
+
+### 7.4 D-04 — Registrasi & Verifikasi FE (MAKE-505)
+
+Menu grup "Disiplin Terintegrasi" + penyaring flag (FD-30), Tugas Saya, Daftar Kasus, Registrasi Temuan, Detail Kasus (kartu
+ringkas, langkah 1–9, tab Dokumen/Riwayat/Pihak, panel tahap dengan kotak "Cara mengisi tahap ini" [P `HOW`], daftar
+dokumen + dialog unggah/ganti versi, "Lengkapi: …" dari respons `kurang`), panel Tahap 1–2, buka kembali. Reset store saat
+logout (`clearSession()`).
+
+**AC-D04.1** menu petugas tidak tampil untuk akun tanpa penugasan dan route petugas dialihkan; **AC-D04.2** tombol selesaikan
+disabled + daftar kekurangan saat `kurang` tidak kosong; saat lengkap membuka `ConfirmDialog`; **AC-D04.3** dialog unggah menolak
+berkas > 10 MB / ekstensi lain di sisi klien dan meminta alasan versi saat mengganti; **AC-D04.4** kolom Aksi daftar kasus =
+tombol ikon "Buka" (`aria-label` "Buka <nomor kasus>", testid `disiplin-buka-<id>`); **AC-D04.5** komponen hanya dari
+`shared/ui` (tanpa `<select>`/`<input type=date>` native terlihat); **AC-D04.6** 409 `tahap_berubah` memuat ulang kasus dengan
+pesan; **AC-D04.7** store modul kosong sesudah logout/ganti akun.
+
+### 7.5 D-05 — Pemeriksaan–Keputusan BE (MAKE-506)
+
+**Tahap 3 Pemeriksaan** [R §4.3; P t=3; SK C.3.g–h]:
+- Wajib: pelaksanaan (`bap` / `tanpa` = tidak hadir pada panggilan kedua), indikasi pidana (`tidak` / `ada`), pola utama,
+  kategori keterkaitan (Sangat kuat/Kuat/Pendukung), rekomendasi (Terbukti/Tidak terbukti), dampak (Unit kerja/Instansi/Negara);
+  ketentuan yang dilanggar (≥ 1) bila Terbukti. Opsional: pola pendukung, hal memberatkan, hal meringankan.
+- **Saran ketentuan**: dari pola utama ke daftar pasal SK Tabel 1 sesuai status terlapor (PP 94/2021 untuk PNS, Permenparekraf
+  10/2024 untuk PPPK) [P `T1`, `ketSaran()`]; PIC menambah/menghapus butir; teks diktum dirangkai otomatis [P `ketDiktum()`].
+  Pemetaan Tabel 1 → pasal disimpan sebagai konfigurasi kode `Config\Disiplin::$tabelSatu` [I] (bukan tabel), karena tetap
+  menurut SK.
+- Dokumen wajib D3.1, D3.2, D3.3 (tidak wajib bila `tanpa`), D3.4, D3.5. D2.2 boleh diganti versi baru alasan **K04** di Tahap 2
+  atau 3 [R §4.2].
+
+**Tahap 4 Analisis Kepegawaian dan Hukum** [R §4.4; P t=4; SK E.3]:
+- Ringkasan Tahap 3 (hanya baca). Wajib: usulan tingkat (Ringan/Sedang/Berat/Tidak terbukti), pejabat yang berwenang menetapkan
+  (dari matriks). **Hanya kolom catatan** telaah kepegawaian dan telaah hukum (opsional), tanpa pilihan sesuai/belum. **D4.1
+  opsional.**
+
+**Tahap 5 Keputusan** [R §4.5; P t=5; PP 94/2021 Ps 33]:
+- Wajib: nomor keputusan, tanggal ditetapkan, hasil; bila terbukti: jenis hukuman (dari `dis_jenis_hukuman` aktif sesuai
+  `untuk` = PNS/PPPK terlapor), pelanggaran yang dilakukan (terisi awal dari diktum Tahap 3, dapat disunting), dampak keuangan
+  (terisi dari jenis, dapat disesuaikan). Dokumen wajib **D5.1**.
+- Jenis berkelompok `ditunda` (tunkin 25% PNS) tampil dengan peringatan "Belum berlaku" dan padanannya [P]; dapat dipilih
+  hanya bila K-11 mengizinkan.
+- Info: tanggal berlaku dihitung di Tahap 6 (hari kerja ke-15/10). Saat selesai → **snapshot** atribut jenis (FD-17), Tahap 6
+  fase `ba`. Tenggat Tahap 5 memakai **P02**; tahap lain P08.
+
+**AC-D05.1** Terbukti tanpa ketentuan → 422; **AC-D05.2** saran ketentuan PNS vs PPPK berbeda untuk pola yang sama (fixture);
+**AC-D05.3** `tanpa` pemeriksaan tidak mewajibkan D3.3; **AC-D05.4** Tahap 4 dapat diselesaikan tanpa D4.1 dan tanpa catatan;
+**AC-D05.5** pejabat di luar matriks aktif → 422; **AC-D05.6** jenis hukuman PPPK untuk terlapor PNS → 422; **AC-D05.7**
+snapshot tidak berubah walau master jenis diubah sesudahnya; **AC-D05.8** tenggat Tahap 5 dihitung dari P02.
+
+### 7.6 D-06 — Pemeriksaan–Keputusan FE (MAKE-507)
+
+Panel Tahap 3 (termasuk editor ketentuan terstruktur: chip saran + tambah butir peraturan/pasal/ayat/huruf), Tahap 4, Tahap 5
+(pilih jenis hukuman dengan info otomatis dasar/masa/dampak/blokir/upaya, peringatan "Belum berlaku", info jalur berikutnya).
+**AC-D06.1** chip saran menambah butir dan teks diktum ikut berubah; **AC-D06.2** daftar jenis hukuman mengikuti status terlapor;
+**AC-D06.3** keyboard dan ARIA editor ketentuan (Tab, Enter, hapus chip dengan tombol berlabel).
+
+### 7.7 D-07 — Penyampaian–Penutupan BE (MAKE-508)
+
+**Tahap 6 Penyampaian** [R §4.6; P t=6, `approve()`, `efektif()`; PP 79/2021; PP 94/2021 Ps 38; PerBKN 6/2022 Ps 50;
+Permenparekraf 10/2024 Ps 26]:
+- Fase `ba`: tanggal penyampaian, hadir/tidak hadir, tanggal diterima (wajib bila tidak hadir); dokumen **D6.1**. Selesaikan →
+  fase `masa`: `tgl_diterima`, `batas_upaya` = diterima + P07 HK, `rencana_efektif` = diterima + 15 HK (PNS) / 10 HK (PPPK);
+  keputusan tampil di Keputusan Saya + **N06**.
+- Fase `masa`: (a) ada upaya administratif (dicatat terlapor **N08** ke PIC, atau dicatat PIC) → wajib putusan, nomor, tanggal,
+  hukuman pengganti bila Memperingan/Memperberat/Mengubah, tanggal berlaku bila bukan dibatalkan/tidak dapat diterima; dokumen
+  **D6.2** (oleh terlapor/PIC) + **D6.3**; (b) tanpa pengajuan → menunggu `batas_upaya` lewat; (c) jenis tanpa upaya → "Tandai tidak
+  ada upaya administratif". Pemutus: banding → BPASN; keberatan → pemutus pada matriks untuk pejabat penetap Tahap 4.
+- "Tetapkan tanggal efektif": efektif = tanggal berlaku putusan, atau `rencana_efektif` (termasuk putusan tidak dapat diterima);
+  putusan Mencabut/Membatalkan atau hasil Tidak terbukti → **Tahap 9** + N12 (pemulihan nama baik); selain itu pemblokiran
+  dibuat (FD-14) dan **Tahap 7** + **N10** ke terlapor (+ Biro Keuangan bila berdampak keuangan). **N09** bila ada putusan.
+
+**Tahap 7 Eksekusi SDM** [R §4.7]: tabel dampak (hanya kondisi setelah hukuman: riwayat disiplin, KGB, kenaikan pangkat,
+promosi/mutasi). Selesaikan → **riwayat hukdis ditulis otomatis** (FD-13; data: `id_tingkat_hukdis`/`id_jenis_hukdis` dari
+pemetaan K-28, `id_pangkat` dari `pegawai_kp` (PPPK: K-26), `tmtsk` = tanggal efektif, `no_sk`/`tgl_sk` = keputusan,
+`akhir_hukdis` = efektif + masa, `aturan_dilanggar` = diktum (dipotong ≤ 255 dengan nomor kasus di `keterangan` [I]),
+`alasan_hukuman` = ringkasan pelanggaran, berkas SK = D5.1) dalam transaksi yang sama; gagal tulis → tahap tidak berpindah, 422
+`riwayat_gagal` dengan pesan validasi riwayat. D7.1 tidak wajib. Lanjut ke Tahap 8 bila dampak keuangan, selain itu Tahap 9.
+
+**Tahap 8 Eksekusi Keuangan** [R §4.8; P t=8]: D8.1 nota penerusan + D8.2 bukti realisasi; periode realisasi pertama
+(`YYYY-MM`, tidak sebelum bulan efektif); **periode seharusnya** = bulan efektif bila tanggal efektif ≤ P09, selain itu bulan
+berikutnya [Permenpar 4/2026 Ps 30]; periode lebih lambat → alasan wajib; nilai potongan angka.
+
+**Tahap 9 Penutupan** [R §4.9; P t=9]: tabel pencocokan otomatis (jenis hukuman ↔ riwayat SIMPEG ↔ realisasi keuangan;
+pemblokiran; jumlah dokumen) + daftar periksa rekonsiliasi 4 butir (+ pemulihan nama baik bila tidak terbukti/dibatalkan) →
+keadaan `selesai`, nomor arsip `ARS-DIS-<tahun>-<urut>` (D9.1 opsional [I]). Tidak ada retensi/hapus.
+
+**Koreksi/pemulihan** (FD-21) [P `applyKoreksi()`]: hanya kasus berefektif dan tidak dibatalkan; dasar (4 opsi), hasil
+(`ubah`/`tanggal`/`batal`), DK.1 + DK.2, tenggat P04. Simpan → blokir dihitung ulang/dibuka, riwayat hukdis diperbarui
+(K-24), kasus kembali ke Tahap 7 (ubah/tanggal; centang Tahap 9 dikosongkan) atau ditutup "Selesai · dibatalkan"; N12 ke terlapor
+dan Biro Keuangan.
+
+**Job `disiplin:harian`** (ADR-037): buka blokir yang `akhir` ≤ hari ini (N11 ke terlapor dan PIC); idempoten; kode keluar
+bermakna; `GET_LOCK`.
+
+**Menu pegawai:** `saya/keputusan` (DTO: nomor kasus, judul hasil, jenis hukuman, nomor/tanggal keputusan, tanggal diterima,
+batas upaya + sisa HK, pemutus yang dituju, rencana/tanggal efektif, berakhir, dampak (blokir per layanan, dampak keuangan +
+periode), status upaya; **tanpa** pelapor, saksi, uraian internal, atau dokumen tahap 1–4); catat upaya administratif (dalam masa
+P07, sekali per kasus, berkas wajib); Koreksi Data (hanya untuk kasus berefektif miliknya; bukti wajib; N03 ke PIC; PIC
+menyelesaikan dalam P03 HK → N12).
+
+**AC-D07.1** tanggal efektif PNS = HK ke-15 dan PPPK = HK ke-10 sejak diterima, melewati hari libur (fixture kalender);
+**AC-D07.2** `batas_upaya` = HK ke-14; pengajuan sesudah batas → 422 `masa_upaya_berakhir`; **AC-D07.3** fase masa tanpa pengajuan
+tidak dapat ditetapkan sebelum batas lewat; **AC-D07.4** putusan Membatalkan → Tahap 9 tanpa blokir dan tanpa riwayat hukdis;
+**AC-D07.5** putusan Memperingan dengan pengganti → jenis + blokir + masa mengikuti pengganti; **AC-D07.6** menyelesaikan Tahap 7
+menulis tepat satu baris `riwayat_hukdis` status 1 bertaut di `dis_eksekusi`, snapshot `pegawai_hukdis` ikut, lampiran SK tersimpan;
+**AC-D07.7** kegagalan tulis riwayat membatalkan seluruh transisi (tahap tetap 7, tanpa baris/berkas sisa); **AC-D07.8** jenis
+tanpa dampak keuangan melewati Tahap 8; **AC-D07.9** periode seharusnya: efektif tanggal 20 → bulan sama, tanggal 21 → bulan
+berikutnya (P09 = 20); **AC-D07.10** job membuka blokir tepat pada `akhir` dan tidak mengirim N11 dua kali; **AC-D07.11** koreksi
+`batal` membuka semua blokir dan menandai kasus dibatalkan; **AC-D07.12** `saya/keputusan` akun lain → 404, dan DTO tidak memuat
+kunci pelapor/uraian (test bentuk JSON); **AC-D07.13** N06, N08, N09, N10, N11, N12 terkirim ke penerima yang benar sesudah commit
+dan payload tanpa isi kasus (BPD-8); **AC-D07.14** Biro Keuangan hanya mengunduh D5.1/D8.1/D8.2.
+
+### 7.8 D-08 — Penyampaian–Penutupan FE (MAKE-509)
+
+Panel Tahap 6 (dua fase), 7, 8, 9; koreksi/pemulihan; Keputusan Saya (bar 4 langkah, kartu hak upaya + sisa HK, dampak setelah
+efektif, unduh keputusan/berita acara); Catat Pengajuan; Koreksi Data; tampilan Biro Keuangan (kartu keputusan + dokumen keuangan +
+catatan "tidak tersedia untuk peran Anda") [P]. **AC-D08.1** kartu hak upaya tidak tampil setelah batas lewat; **AC-D08.2**
+form catat pengajuan mewajibkan dua berkas + pernyataan; **AC-D08.3** isian bulan memakai `UiMonthPicker` dan menolak periode
+sebelum bulan efektif; **AC-D08.4** tampilan Biro Keuangan tanpa tab Pihak/Riwayat.
+
+### 7.9 D-09 — Dashboard, laporan, validasi, notifikasi, audit BE (MAKE-510)
+
+- **Dashboard** [P `stats()`, `vDashboard()`; R §5]: KPI teregistrasi, berjalan, selesai, tidak dilanjutkan, lewat tenggat; kasus
+  berjalan per tahap; jenis keputusan (Ringan/Sedang/Berat/Tidak terbukti; Sanksi moral bila Kode Etik ada); ketepatan waktu (%
+  tahap selesai ≤ batas, median registrasi → keputusan dalam HK); kepatuhan eksekusi (eksekusi SDM selesai, pemblokiran aktif,
+  potongan tepat periode, koreksi/pemulihan). **Tanpa** kartu Keadilan dan Konsistensi sanksi dan tanpa unsur Pembelajaran
+  Integritas [R §5]. Untuk G, angka < 5 → `"<5"` (persen dan median tetap) [I]. Filter tahun registrasi.
+- **Laporan anonim** (SK F.6) [P `vPublik()`]: 6 indikator agregat, angka < 5 disamarkan, xlsx/pdf; unduhan diaudit.
+- **Laporan Semester** [P `vSemester()`; SK F.1, F.3, F.4]: jumlah dan jenis laporan per sumber, ketepatan waktu per tahap,
+  ketepatan pelaksanaan keputusan (SDM), kesesuaian tindak lanjut keuangan (tepat periode), jumlah koreksi data/pemulihan, kasus
+  teregistrasi/berjalan, kelengkapan rekonsiliasi, laporan beritikad buruk (bila K-14 = ya); baris "dari luar sistem"
+  (kepatuhan penugasan berisiko, kepatuhan unit kerja) ditampilkan sebagai catatan isian manual. **Tanpa** indikator kelulusan
+  Pembelajaran Integritas [R §5]. Dihitung **per periode semester** (prototipe belum memisah periode). PDF (TCPDF, kop) dan xlsx.
+- **Validasi Promosi/Mutasi** [R §5; SK E.2]: masukan NIP + jenis (Promosi/Mutasi/Penugasan berisiko); butir (1) status hukuman:
+  blokir `promosi` aktif → "Tidak dapat diproses"; (2) kelulusan Pembelajaran Integritas (K-13); (3) persyaratan integritas lain =
+  teks tetap. Hasil + pemberitahuan kepada pegawai (SK E.2.f); "Catat hasil validasi" → `dis_validasi` + audit.
+- **Notifikasi**: katalog §7.12.
+- **Jejak Audit** (FD-33): baca `audit_logs` entitas `dis_%`, filter, paginasi; isi before/after ditampilkan ringkas tanpa path
+  berkas; hanya A.
+
+**AC-D09.1** akun G menerima `"<5"` untuk angka 0–4 dan angka asli ≥ 5; P/K menerima angka asli; **AC-D09.2** dashboard tidak
+memuat kunci keadilan/konsistensi; **AC-D09.3** laporan semester memisah periode (kasus di luar semester tidak dihitung, aturan
+tanggal per indikator: kasus = tanggal registrasi, keputusan = tanggal penetapan, eksekusi = tanggal efektif [P catatan
+`vPublik`]); **AC-D09.4** xlsx tanpa injeksi formula (`EksporTabel::aman`); **AC-D09.5** validasi: pegawai dengan blokir promosi
+aktif → tidak dapat diproses; blokir berakhir kemarin → dapat diproses; **AC-D09.6** Jejak Audit menolak role selain 1 dan hanya
+menampilkan entitas `dis_%`; **AC-D09.7** unduhan laporan tercatat di audit.
+
+### 7.10 D-10 — Dashboard, laporan, pengaturan FE (MAKE-511)
+
+Dashboard (bar horizontal, KPI), Unduh laporan (pratinjau tabel + `UiExportMenu`), Laporan Semester (pilih semester/tahun +
+unduh), Validasi Promosi/Mutasi, Pengaturan 5 tab (tabel ⋮: Edit → Aktifkan/Nonaktifkan → Hapus; parameter berupa tabel dengan
+isian angka + simpan per baris dengan `ConfirmDialog`; jenis hukuman: kolom terkunci tampil disabled dengan tooltip "Sudah dipakai
+kasus"), Jejak Audit (filter `UiDrawer` + `UiChip`). **AC-D10.1** urutan ⋮ sesuai AGENTS.md §1; **AC-D10.2** label kebijakan
+internal pada P05/P08; **AC-D10.3** grafik/bar memakai teks angka yang sama dengan `"<5"`.
+
+### 7.11 D-11 — Jalur Kode Etik (MAKE-512, dicadangkan)
+
+Dikerjakan hanya bila K-3 memutus. Isi menurut prototipe [P `keFields()`, `HOWKE`, `STKE`, `majHtml()`]: Tahap 2 PyB + surat
+perintah PyB kepada Majelis + anggota Majelis; Tahap 3 Pemeriksaan Majelis; Tahap 4 Rekomendasi Majelis (D4.3, Format D; tautan
+kasus jalur Disiplin bila ada indikasi); Tahap 5 Keputusan PyB (sanksi moral; berlaku sejak ditetapkan); Tahap 6 Penyampaian
+Sanksi (D6.1, D6.4 surat permohonan maaf); Tahap 7 Pencatatan Riwayat (**centang manual + D7.1 tetap ada**, tanpa pemblokiran,
+tanpa I-DIS) [R §4]. Semua layar berlabel "Sementara · menunggu arahan pimpinan".
+
+### 7.12 Katalog notifikasi
+
+Kode mengikuti prototipe [P `notify()`]; N04 (pengajuan dikembalikan verifikator) gugur bersama FD-04; N01, N02, N05, N07, N14
+tidak dipakai prototipe v28 [I].
+
+| Kode | Pemicu | Penerima | Isi (tanpa isi kasus, BPD-8) |
+|---|---|---|---|
+| N03 | Pegawai mengajukan koreksi data | PIC aktif | "Permohonan koreksi data <nomor>" |
+| N06 | Tahap 6 fase `ba` selesai | Terlapor | "Keputusan disiplin tersedia di Keputusan Saya; batas mengajukan <upaya> <tanggal>" |
+| N08 | Terlapor mencatat upaya administratif | PIC aktif | "<Jenis> dicatat terlapor · <nomor kasus>" |
+| N09 | Putusan upaya administratif dicatat | Terlapor | "<Jenis> diputus: <putusan>" |
+| N10 | Tanggal efektif ditetapkan (terbukti) | Terlapor; Biro Keuangan bila berdampak keuangan | tanggal efektif, layanan yang diblokir, dasar (nomor keputusan), dibuka otomatis, mekanisme koreksi (SK E.2.f) |
+| N11 | Masa hukuman berakhir (job) | Terlapor, PIC aktif | "Masa hukuman berakhir; layanan tidak lagi diblokir" |
+| N12 | Tidak terbukti/dibatalkan; koreksi/pemulihan selesai; koreksi data selesai | Terlapor/pemohon; Biro Keuangan untuk koreksi keputusan | ringkas hasil |
+| N13 | Laporan ditandai beritikad buruk | PIC | hanya bila K-14 = ya |
+
 ---
 
 ## 8. Aturan lintas modul
