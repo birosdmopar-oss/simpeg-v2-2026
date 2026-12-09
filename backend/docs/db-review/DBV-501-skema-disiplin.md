@@ -548,7 +548,8 @@ Hasil (10-12-2026, branch `fitur/disiplin`, CI `quality-gate.yml` MySQL 8.0 + Ma
   (NULL: pelapor manual/anonim), `dis_blokir.nip`, `dis_koreksi_data.nip_pemohon`, `dis_validasi.nip` — didaftarkan di
   `TabelAnakNip` (`NonFkFkV2`, fase 8, pemilik D-01) dan `NipReferenceRegistryTest`; `NipCascadeService::FASE` = 8 sehingga
   koreksi NIP ikut mengarahkan ulang baris disiplin (diuji `NipCascadeTest`).
-- Status CI: lihat laporan ke DB Validator (diisi saat CI hijau).
+- Status CI: **hijau** di commit `013e3b8` (run 48328513179): PHPStan + PHP-CS-Fixer, frontend, dan PHPUnit 4 shard di
+  MySQL 8.0 dan MariaDB 10.4 — semua lolos.
 
 ## 8. Pertanyaan untuk DB Validator
 
