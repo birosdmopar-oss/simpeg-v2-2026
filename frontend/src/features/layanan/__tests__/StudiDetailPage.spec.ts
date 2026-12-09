@@ -34,6 +34,8 @@ it.each([
   await flushPromises()
 
   const baris = wrapper.get('[data-testid="tb-perpan-7"]')
-  expect(baris.text()).toContain('01/01/2029 – 30/06/2029')
+  // CR-251 R2 (wording legacy form_extend.php:280-282): periode dipisah ke kolom Tgl. Mulai dan Tgl. Akhir.
+  expect(baris.get('[data-kolom="tgl-mulai"]').text()).toBe('01/01/2029')
+  expect(baris.get('[data-kolom="tgl-akhir"]').text()).toBe('30/06/2029')
   expect(baris.find('[data-testid="tb-perpan-actions-7"]').exists()).toBe(menuTampil)
 })
