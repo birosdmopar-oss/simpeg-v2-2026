@@ -267,7 +267,7 @@ describe('CR-251 detail TB/IB V5', () => {
     await mountDetail(Role.PEGAWAI, detail())
 
     const stepper = q('[data-testid="tb-stepper"]')!
-    expect(stepper.querySelector('[role="list"]')?.getAttribute('aria-label')).toBe('Tahap Tugas Belajar')
+    expect(stepper.querySelector('[role="list"]')?.getAttribute('aria-label')).toBe('Tahap layanan')
     expect(stepper.textContent).toContain('Ditolak oleh PIC Uji')
     expect(stepper.textContent).toContain('PIC Uji')
     expect(stepper.textContent).toMatch(/05.*11.*2026|5 Nov/)

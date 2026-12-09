@@ -202,7 +202,7 @@ const kosongPesan = computed(() => (tab.value === 'pic' ? `Tidak ada ${cfg.judul
           <UiTabs v-model="tab" :items="tabItems" variant="underline-v5" :aria-label="cfg.judul" :data-testid="`${cfg.testid}-tabs`" />
         </div>
 
-        <UiTableToolbar :label="`Alat daftar ${cfg.judul}`" class="shrink-0">
+        <UiTableToolbar class="shrink-0">
           <template #left>
             <UiButton v-if="hasil?.can_create" :data-testid="`${cfg.testid}-ajukan`" @click="tambah">
               <Plus class="h-4 w-4" aria-hidden="true" /> Ajukan {{ cfg.singkatan }}

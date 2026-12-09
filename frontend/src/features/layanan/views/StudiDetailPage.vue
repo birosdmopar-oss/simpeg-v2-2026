@@ -210,7 +210,7 @@ const bolehPerpanjangan = computed(() => detail.value?.aksi.perpanjangan === tru
         </div>
 
         <div class="mt-5 overflow-x-auto" :data-testid="`${cfg.testid}-stepper`">
-          <UiStepper :steps="steps" variant="chip" size="besar" :aria-label="`Tahap ${cfg.judul}`" />
+          <UiStepper :steps="steps" variant="chip" size="besar" />
         </div>
 
         <section class="mt-6" aria-labelledby="studi-data-judul">
@@ -271,14 +271,16 @@ const bolehPerpanjangan = computed(() => detail.value?.aksi.perpanjangan === tru
             <table class="min-w-full text-left text-[0.875rem]">
               <thead>
                 <tr>
-                  <th scope="col" class="bg-slate-50 px-4 py-3 text-[0.75rem] font-normal text-v5-text-muted">Periode</th>
-                  <th scope="col" class="bg-slate-50 px-4 py-3 text-[0.75rem] font-normal text-v5-text-muted">Berkas</th>
+                  <th scope="col" class="bg-slate-50 px-4 py-3 text-[0.75rem] font-normal text-v5-text-muted">Tgl. Mulai</th>
+                  <th scope="col" class="bg-slate-50 px-4 py-3 text-[0.75rem] font-normal text-v5-text-muted">Tgl. Akhir</th>
+                  <th scope="col" class="bg-slate-50 px-4 py-3 text-[0.75rem] font-normal text-v5-text-muted">Surat Perpanjangan TB</th>
                   <th v-if="auth.role === Role.SUPER_ADMIN" scope="col" class="bg-slate-50 px-4 py-3 text-right text-[0.75rem] font-normal text-v5-text-muted">Aksi</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-v5-border-subtle">
                 <tr v-for="p in detail.perpanjangan" :key="p.id" :data-testid="`${cfg.testid}-perpan-${p.id}`">
-                  <td class="whitespace-nowrap px-4 py-3 text-v5-text">{{ tanggal(p.tgl_mulai_perpan) }} – {{ tanggal(p.tgl_akhir_perpan) }}</td>
+                  <td class="whitespace-nowrap px-4 py-3 text-v5-text" data-kolom="tgl-mulai">{{ tanggal(p.tgl_mulai_perpan) }}</td>
+                  <td class="whitespace-nowrap px-4 py-3 text-v5-text" data-kolom="tgl-akhir">{{ tanggal(p.tgl_akhir_perpan) }}</td>
                   <td class="px-4 py-3 text-v5-text-secondary">{{ p.lampiran.map((l) => l.display_name).filter(Boolean).join(', ') || '-' }}</td>
                   <td v-if="auth.role === Role.SUPER_ADMIN" class="px-4 py-3 text-right">
                     <RowActionsMenu :actions="aksiPerpan()" :label="`Aksi untuk perpanjangan ${tanggal(p.tgl_akhir_perpan)}`" :testid="`${cfg.testid}-perpan-actions-${p.id}`" @select="onPerpanAksi(p, $event)" />
