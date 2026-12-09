@@ -6,7 +6,7 @@
  * setelah request berhasil (pola ApprovalDialog/ConfirmDialog).
  */
 import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
+import { DialogClose, DialogContent, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
 import { computed, ref, useId, watch } from 'vue'
 
 import { UiButton } from '@/shared/ui'
@@ -67,17 +67,13 @@ function submit(): void {
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
       <DialogContent
+        :aria-describedby="undefined"
         class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
         data-mode="tangguhkan"
         data-testid="tangguhkan-dialog"
       >
         <div class="mb-4 flex items-start justify-between gap-3">
-          <div>
-            <DialogTitle class="text-h5 text-slate-900">Tangguhkan{{ subject ? ` ${subject}` : '' }}</DialogTitle>
-            <DialogDescription class="text-body2 text-slate-500">
-              Cuti ditangguhkan tanpa memotong saldo; pemohon dapat mengajukan ulang.
-            </DialogDescription>
-          </div>
+          <DialogTitle class="text-h5 text-slate-900">Tangguhkan{{ subject ? ` ${subject}` : '' }}</DialogTitle>
           <DialogClose class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Tutup">
             <X class="h-5 w-5" aria-hidden="true" />
           </DialogClose>
