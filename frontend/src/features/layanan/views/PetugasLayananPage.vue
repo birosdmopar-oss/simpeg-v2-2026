@@ -12,7 +12,7 @@ import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiSelect, UiTableSkeleton } from '@/shared/ui'
+import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiSelect, UiStateMessage, UiTableSkeleton, UiTableToolbar } from '@/shared/ui'
 import type { SelectOption } from '@/shared/ui'
 
 import PetugasLayananFormDialog from '../components/PetugasLayananFormDialog.vue'
@@ -140,44 +140,48 @@ onMounted(async () => {
 <template>
   <RedesignShell :breadcrumbs="crumbs">
     <div class="page-fill flex flex-col gap-4" data-testid="layanan-petugas-page">
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 class="text-h2 font-semibold text-slate-900">Petugas Layanan (PIC)</h1>
-          <p class="text-body2 text-v5-text-secondary">Pegawai yang memproses pengajuan Tugas Belajar, Izin Belajar, dan Peninjauan Masa Kerja.</p>
-        </div>
-        <UiButton v-if="hasil?.can_create" data-testid="layanan-petugas-tambah" @click="tambah"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah PIC</UiButton>
-      </div>
-
-      <UiNotice v-if="notice" tone="success" data-testid="layanan-petugas-notice">{{ notice }}</UiNotice>
-      <UiNotice v-if="failure" tone="danger" data-testid="layanan-petugas-failure">{{ failure }}</UiNotice>
-
-      <UiCard title="Daftar PIC" flush fill class="flex min-h-0 flex-1 flex-col">
-        <div class="flex flex-wrap items-end gap-3 border-b border-slate-100 p-4">
-          <UiSelect v-model="idJenis" :options="jenisOpsi" size="sm" aria-label="Filter jenis layanan" class="w-60" data-testid="layanan-petugas-filter-jenis" />
-          <UiSelect v-model="status" :options="statusOpsi" size="sm" aria-label="Filter status" class="w-44" data-testid="layanan-petugas-filter-status" />
-          <UiSearchInput v-model="search" placeholder="Cari NIP / nama" label="Cari NIP atau nama PIC" class="min-w-[12.5rem] flex-1" data-testid="layanan-petugas-search" />
-        </div>
+      <UiCard glass flush fill>
+        <template #header>
+          <h1 class="text-h5 font-semibold text-v5-text">Petugas Layanan (PIC)</h1>
+          <p class="text-body2 text-v5-text-muted">Pegawai yang memproses pengajuan Tugas Belajar, Izin Belajar, dan Peninjauan Masa Kerja.</p>
+        </template>
+        <template #actions>
+          <UiButton v-if="hasil?.can_create" data-testid="layanan-petugas-tambah" @click="tambah"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah PIC</UiButton>
+        </template>
+        <UiNotice v-if="notice" tone="success" data-testid="layanan-petugas-notice">{{ notice }}</UiNotice>
+        <UiTableToolbar>
+          <template #right>
+            <div class="flex flex-wrap items-end gap-2 sm:justify-end">
+              <UiSelect v-model="idJenis" :options="jenisOpsi" label="Filter jenis layanan" class="w-48" data-testid="layanan-petugas-filter-jenis" />
+              <UiSelect v-model="status" :options="statusOpsi" label="Filter status" class="w-40" data-testid="layanan-petugas-filter-status" />
+              <UiSearchInput v-model="search" placeholder="Cari NIP / nama" label="Cari NIP atau nama PIC" class="sm:w-64" data-testid="layanan-petugas-search" />
+            </div>
+          </template>
+        </UiTableToolbar>
 
         <div ref="tableScroller" class="table-fill scrollbar-slim overflow-x-auto" data-testid="layanan-petugas-table-scroll" @scroll.passive="updateActionsShadow">
-          <table class="min-w-full text-sm" data-testid="layanan-petugas-tabel">
-            <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
-              <tr>
-                <th class="whitespace-nowrap px-4 py-3">NIP</th>
-                <th class="min-w-[12rem] px-4 py-3">Nama</th>
-                <th class="min-w-[10rem] px-4 py-3">Jabatan</th>
-                <th class="min-w-[10rem] px-4 py-3">Satker</th>
-                <th class="min-w-[10rem] px-4 py-3">Unit</th>
-                <th class="min-w-[10rem] px-4 py-3">Jenis Layanan</th>
-                <th class="whitespace-nowrap px-4 py-3">Status</th>
-                <th class="sticky right-0 z-10 whitespace-nowrap bg-slate-50 px-4 py-3 text-right" :class="{ 'shadow-sticky-end': actionsShadow }">Aksi</th>
+          <table class="w-full border-collapse text-left text-body1" data-testid="layanan-petugas-tabel">
+            <thead>
+              <tr class="border-b border-v5-border-subtle text-body2 text-v5-text-muted [&>th]:bg-white">
+                <th scope="col" class="font-medium whitespace-nowrap px-4 py-3">NIP</th>
+                <th scope="col" class="font-medium min-w-[12rem] px-4 py-3">Nama</th>
+                <th scope="col" class="font-medium min-w-[10rem] px-4 py-3">Jabatan</th>
+                <th scope="col" class="font-medium min-w-[10rem] px-4 py-3">Satker</th>
+                <th scope="col" class="font-medium min-w-[10rem] px-4 py-3">Unit</th>
+                <th scope="col" class="font-medium min-w-[10rem] px-4 py-3">Jenis Layanan</th>
+                <th scope="col" class="font-medium whitespace-nowrap px-4 py-3">Status</th>
+                <th scope="col" class="font-medium sticky right-0 z-10 whitespace-nowrap bg-white px-4 py-3 text-right" :class="{ 'shadow-sticky-end': actionsShadow }">Aksi</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100">
+            <tbody class="divide-y divide-v5-border-subtle">
               <tr v-if="memuat">
                 <td colspan="8" class="p-0"><UiTableSkeleton :rows="6" :cols="8" /></td>
               </tr>
+              <tr v-else-if="failure">
+                <td colspan="8" class="p-0"><UiStateMessage type="error" :title="failure" data-testid="layanan-petugas-failure" /></td>
+              </tr>
               <tr v-else-if="!hasil || hasil.items.length === 0">
-                <td colspan="8" class="px-4 py-8 text-center text-slate-500" data-testid="layanan-petugas-kosong">Belum ada PIC.</td>
+                <td colspan="8" class="p-0"><UiStateMessage title="Belum ada PIC." data-testid="layanan-petugas-kosong" /></td>
               </tr>
               <tr v-for="row in hasil?.items ?? []" v-else :key="row.id" class="group hover:bg-slate-50" :data-testid="`layanan-petugas-baris-${row.id}`">
                 <td class="whitespace-nowrap px-4 py-3 tabular-nums text-slate-700">{{ row.nip }}</td>
@@ -187,7 +191,7 @@ onMounted(async () => {
                 <td class="px-4 py-3 text-slate-600">{{ row.unit ?? '-' }}</td>
                 <td class="px-4 py-3 text-slate-600">{{ row.jenis_layanan ?? '-' }}</td>
                 <td class="px-4 py-3" :data-testid="`layanan-petugas-status-${row.id}`">
-                  <UiBadge :tone="row.status === 1 ? 'success' : 'neutral'" size="sm" class="whitespace-nowrap">{{ row.label_status }}</UiBadge>
+                  <UiBadge dot :tone="row.status === 1 ? 'success' : 'neutral'" size="sm" class="whitespace-nowrap">{{ row.label_status }}</UiBadge>
                 </td>
                 <td class="sticky right-0 z-10 bg-white px-4 py-3 text-right group-hover:bg-slate-50" :class="{ 'shadow-sticky-end': actionsShadow }">
                   <RowActionsMenu

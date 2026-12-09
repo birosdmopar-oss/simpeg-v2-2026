@@ -9,7 +9,7 @@ import { formatTanggalIndonesia as tgl } from '@/shared/utils/dateTime'
 import { ref } from 'vue'
 
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
-import { UiAvatar, UiIconButton, UiStepper, UiTableSkeleton } from '@/shared/ui'
+import { UiAvatar, UiIconButton, UiStateMessage, UiStepper, UiTableSkeleton } from '@/shared/ui'
 
 import { nadaStepper, tahapKeSteps } from '../tahapStepper'
 import type { LayananStatusItem } from '../types'
@@ -33,20 +33,20 @@ const kunci = (row: LayananStatusItem): string => `${row.jenis}-${row.id}`
   <div ref="wadah" class="table-fill scrollbar-slim overflow-x-auto" @scroll.passive="updateActionsShadow">
     <table class="w-full min-w-[60rem] border-collapse text-left text-body1" data-testid="layanan-status-table">
       <thead>
-        <tr class="border-b border-slate-200 text-body2 font-semibold text-slate-900">
-          <th scope="col" class="px-4 py-3">Nama Pegawai</th>
-          <th scope="col" class="px-4 py-3">Jenis Layanan</th>
-          <th scope="col" class="px-4 py-3">Status Layanan</th>
-          <th scope="col" class="px-4 py-3">PIC / Petugas</th>
-          <th scope="col" class="sticky right-0 bg-white px-4 py-3 text-right" :class="{ 'shadow-sticky-end': actionsShadow }">Aksi</th>
+        <tr class="border-b border-v5-border-subtle text-body2 text-v5-text-muted [&>th]:bg-white">
+          <th scope="col" class="font-medium px-4 py-3">Nama Pegawai</th>
+          <th scope="col" class="font-medium px-4 py-3">Jenis Layanan</th>
+          <th scope="col" class="font-medium px-4 py-3">Status Layanan</th>
+          <th scope="col" class="font-medium px-4 py-3">PIC / Petugas</th>
+          <th scope="col" class="font-medium sticky right-0 bg-white px-4 py-3 text-right" :class="{ 'shadow-sticky-end': actionsShadow }">Aksi</th>
         </tr>
       </thead>
-      <tbody class="divide-y divide-slate-200">
+      <tbody class="divide-y divide-v5-border-subtle">
         <tr v-if="memuat && items.length === 0">
           <td colspan="5" class="p-0"><UiTableSkeleton :rows="6" :cols="5" /></td>
         </tr>
         <tr v-else-if="items.length === 0">
-          <td colspan="5" class="px-4 py-10 text-center text-body2 text-slate-500" data-testid="layanan-status-empty">{{ kosong }}</td>
+          <td colspan="5" class="p-0"><UiStateMessage :title="kosong" data-testid="layanan-status-empty" /></td>
         </tr>
         <tr v-for="row in items" v-else :key="kunci(row)" class="align-top" :data-testid="`layanan-row-${kunci(row)}`">
           <td class="px-4 py-3">
@@ -66,7 +66,7 @@ const kunci = (row: LayananStatusItem): string => `${row.jenis}-${row.id}`
           </td>
           <td class="min-w-[18rem] px-4 py-3">
             <StatusLayananBadge :label="row.label_status" :nada="row.nada_status" class="mb-2" />
-            <UiStepper :steps="tahapKeSteps(row.tahap)" :tone="nadaStepper(row.nada_status)" />
+            <UiStepper variant="chip" size="ringkas" :steps="tahapKeSteps(row.tahap)" :tone="nadaStepper(row.nada_status)" />
           </td>
           <td class="px-4 py-3 text-body2 text-slate-700" data-testid="layanan-petugas">
             <ul v-if="row.petugas.length" class="space-y-1">
@@ -74,7 +74,7 @@ const kunci = (row: LayananStatusItem): string => `${row.jenis}-${row.id}`
                 <span class="text-slate-500">{{ p.peran }}:</span> {{ p.nama }}
               </li>
             </ul>
-            <span v-else class="text-slate-500">{{ row.catatan ?? '—' }}</span>
+            <span v-else :class="row.catatan ? 'text-danger' : 'text-v5-text-muted'">{{ row.catatan ?? '—' }}</span>
           </td>
           <td class="sticky right-0 bg-white px-4 py-3 text-right" :class="{ 'shadow-sticky-end': actionsShadow }">
             <UiIconButton
