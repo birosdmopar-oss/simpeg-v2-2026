@@ -48,7 +48,8 @@ pemilik produk terbaru, arahan terbaru yang berlaku.
 | [README.md](README.md) | Berkas ini |
 | [RINGKASAN_KEPUTUSAN.md](RINGKASAN_KEPUTUSAN.md) | Ringkasan keputusan modul per 9 Desember 2026 |
 | [PRD_Disiplin.md](PRD_Disiplin.md) | PRD modul **v1.0 BERLAKU** (disetujui Sahisnu 09-12-2026) |
-| [M0_Laporan_Pemahaman.md](M0_Laporan_Pemahaman.md) | Laporan pemahaman M0: cek ulang rujukan, usulan butir [I], rencana berkas bersama (menunggu persetujuan) |
+| [M0_Laporan_Pemahaman.md](M0_Laporan_Pemahaman.md) | Laporan pemahaman M0 (disetujui Sahisnu 09-12-2026) |
+| [`backend/docs/db-review/DBV-501-skema-disiplin.md`](../../backend/docs/db-review/DBV-501-skema-disiplin.md) | Dokumen review skema DBV-501 (menunggu persetujuan DB Validator) |
 | [prototipe/prototipe-disiplin-v28.html](prototipe/prototipe-disiplin-v28.html) | Salinan prototipe versi data v28 (acuan alur dan isi; buka di peramban) |
 
 Dokumen berikutnya (rancangan database di `backend/docs/db-review/`, laporan per irisan) ditambahkan sesuai

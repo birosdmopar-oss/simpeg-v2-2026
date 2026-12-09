@@ -6,7 +6,7 @@
 | Acuan | PRD Modul Disiplin **v1.0** (`docs/disiplin/PRD_Disiplin.md`, BERLAKU 09-12-2026), `RINGKASAN_KEPUTUSAN.md`, prototipe v28 |
 | Basis kode | `main` **`16c4d55`**, sudah di-merge ke `fitur/disiplin`. PRD disusun di `17d6cb0` |
 | Disusun | 09-12-2026, pelaksana modul. Tanpa kode, tanpa migration |
-| Status | **⛔ Menunggu persetujuan Sahisnu**: §4 (usulan atas butir [I]) dan §5 (rencana berkas bersama). Sesudah disetujui → M1: dokumen DBV-501 |
+| Status | **✔ Disetujui Sahisnu 09-12-2026** (§4 usulan butir [I], §5 rencana berkas bersama). Lanjut M1: dokumen DBV-501 |
 
 Tanda: **✔** sesuai / tetap, **↻** bergeser dan sudah diperbarui di PRD, **◻** usulan yang menunggu persetujuan.
 
