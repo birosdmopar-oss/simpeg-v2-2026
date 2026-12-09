@@ -93,8 +93,10 @@ describe('DetailPegawaiPage — data', () => {
     if (jumlah > 1) expect(notice.text()).toContain('Ada 2 pengajuan perubahan data umum yang menunggu verifikasi.')
     expect(tautan.exists()).toBe(jumlah > 1 && proses)
     if (jumlah > 1 && proses) {
-      expect(tautan.text()).toBe('Proses di Pengajuan Data Umum')
-      expect(tautan.attributes('href')).toBe(router.resolve({ name: 'biodata-antrean' }).href)
+      // CR-240 (K-12): antrean biodata = Notifikasi → Butuh Approval, terfilter jenis biodata + NIP pegawai ini.
+      expect(tautan.text()).toBe('Proses di Butuh Approval')
+      expect(tautan.attributes('href')).toBe(router.resolve({ path: '/notifikasi/butuh-approval', query: { jenis: 'biodata', search: NIP } }).href)
+      expect(tautan.attributes('href')).toBe(`/notifikasi/butuh-approval?jenis=biodata&search=${NIP}`)
     }
     expect(wrapper.find('[data-testid="pengajuan-status"]').exists()).toBe(jumlah === 1)
     expect(wrapper.find('[data-testid="btn-setujui-pengajuan"]').exists()).toBe(jumlah === 1 && proses)

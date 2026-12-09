@@ -32,7 +32,7 @@ const post = vi.mocked(api.post)
 const del = vi.mocked(api.delete)
 const stub = { render: () => h('div') }
 
-const RINGKASAN = { notifikasi_belum_dibaca: 2, butuh_approval: 1, berita_belum_dibaca: null, tiket_belum_dibaca: null, diperbarui_at: '2026-11-10T08:00:00Z' }
+const RINGKASAN = { notifikasi_belum_dibaca: 2, butuh_approval: 1, akses_approval: true, berita_belum_dibaca: null, tiket_belum_dibaca: null, diperbarui_at: '2026-11-10T08:00:00Z' }
 
 const ITEM_RIWAYAT = {
   id: 'alamat:5', sumber: 'alamat', judul: 'Riwayat Alamat', keterangan: 'Riwayat Alamat disetujui.', status_label: 'Disetujui',
@@ -79,7 +79,25 @@ describe('notifikasi.service', () => {
     get.mockResolvedValueOnce({ data: { notifikasi_belum_dibaca: '3', butuh_approval: 0, berita_belum_dibaca: null, diperbarui_at: 'x' } } as never)
     const r = await notifikasiService.ringkasan()
     expect(get).toHaveBeenCalledWith('/notifikasi/ringkasan')
-    expect(r).toEqual({ notifikasi_belum_dibaca: 3, butuh_approval: 0, berita_belum_dibaca: null, tiket_belum_dibaca: null, diperbarui_at: 'x' })
+    // `akses_approval` (CR-240) bukan `true` → false (fail-closed).
+    expect(r).toEqual({ notifikasi_belum_dibaca: 3, butuh_approval: 0, akses_approval: false, berita_belum_dibaca: null, tiket_belum_dibaca: null, diperbarui_at: 'x' })
+    get.mockResolvedValueOnce({ data: { akses_approval: true } } as never)
+    expect((await notifikasiService.ringkasan()).akses_approval).toBe(true)
+  })
+
+  it('CR-240: antrean dinormalkan (angka string MySQLi → number, null aman) dan parameter kosong tidak dikirim', async () => {
+    get.mockResolvedValueOnce({
+      data: {
+        items: [{ ref: 'biodata:9', jenis: 'biodata', label_jenis: 'Data Umum', id: '9', nip: '1980', nama: 'Budi', satker: null, id_unit: '3', id_satker: null, keterangan: 'k', status: '0', status_label: 'Menunggu', waktu: null, versi: 'v', milik_sendiri: true, tautan: { fe: null, api_detail: 'a', api_proses: null } }],
+        total: '1', page: '1', per_page: '20', jumlah_per_jenis: { biodata: '1' },
+        opsi_jenis: [{ kode: 'biodata', label: 'Data Umum' }], opsi_lingkup: [{ tipe: 'unit', id: '3', label: 'Unit', satker: [{ id: '12', label: 'S' }] }],
+      },
+    } as never)
+    const r = await notifikasiService.antrean({ jenis: 'biodata', unit: 3, satker: 12, search: '', page: 2, per_page: 20 })
+    expect(get).toHaveBeenCalledWith('/notifikasi/butuh-approval/antrean', { params: { jenis: 'biodata', unit: 3, page: 2, per_page: 20 } })
+    expect(r.items[0]).toMatchObject({ id: 9, id_unit: 3, id_satker: null, status: 0, satker: null, milik_sendiri: true, tautan: { fe: null, api_detail: 'a', api_proses: null } })
+    expect(r).toMatchObject({ total: 1, page: 1, per_page: 20, jumlah_per_jenis: { biodata: 1 } })
+    expect(r.opsi_lingkup).toEqual([{ tipe: 'unit', id: 3, label: 'Unit', satker: [{ id: 12, label: 'S' }] }])
   })
 
   it('baca/hapus memakai id gabungan sumber:id', async () => {
@@ -194,21 +212,22 @@ describe('DaftarNotifikasiTab', () => {
   })
 })
 
-describe('NotifikasiPage — tab per role (Q7-29)', () => {
-  async function tabUntuk(role: RoleCode): Promise<string[]> {
+describe('NotifikasiPage — daftar saja (CR-240: tab Approval pindah ke submenu, Q7-29 per role di nav.config)', () => {
+  async function pasang(role: RoleCode) {
     loginAs(role)
     const router = routerUji()
     await router.push('/notifikasi')
     const wrapper = mount(NotifikasiPage, { global: { plugins: [router] }, attachTo: document.body })
     await flushPromises()
-    const tabs = wrapper.find('[data-testid="notifikasi-tabs"]')
-    return tabs.exists() ? tabs.findAll('[role="tab"]').map((t) => t.text().replace(/\d+$/, '').trim()) : []
+    return wrapper
   }
 
-  it('pegawai: tiga tab; PTT: hanya daftar (tanpa tab); SA: approval saja', async () => {
-    expect(await tabUntuk(Role.PEGAWAI)).toEqual(['Notifikasi', 'Butuh Approval', 'Histori Approval'])
-    expect(await tabUntuk(Role.PTT)).toEqual([])
-    expect(await tabUntuk(Role.SUPER_ADMIN)).toEqual(['Butuh Approval', 'Histori Approval'])
+  it.each([Role.PEGAWAI, Role.ADMIN_SATKER, Role.PTT, Role.PPPK])('role %i: daftar notifikasi tampil tanpa tab Approval', async (role) => {
+    const wrapper = await pasang(role)
+    expect(wrapper.find('[data-testid="notifikasi-tabs"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="notifikasi-butuh-approval"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="notifikasi-histori"]').exists()).toBe(false)
+    expect(get).toHaveBeenCalledWith('/notifikasi', expect.anything())
   })
 })
 
@@ -230,11 +249,12 @@ describe('NotifikasiPage — entri Tiket Halo Simpeg (H8-15 (b), MAKE-073)', () 
     expect(wrapper.find('[data-testid="notifikasi-entri-tiket"]').exists()).toBe(false)
   })
 
-  it('tampil di atas tab dengan angka; tanpa ringkasan sisi petugas → /halo-simpeg', async () => {
+  it('tampil di atas daftar dengan angka; tanpa ringkasan sisi petugas → /halo-simpeg', async () => {
     const { wrapper, router } = await pasang(Role.PEGAWAI, 3)
     const entri = wrapper.get('[data-testid="notifikasi-entri-tiket"]')
     expect(entri.text()).toBe('Tiket Halo Simpeg (3)')
-    expect(entri.element.compareDocumentPosition(wrapper.get('[data-testid="notifikasi-tabs"]').element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // Entri tiket di atas daftar notifikasi.
+    expect(entri.element.compareDocumentPosition(wrapper.get('[data-testid="notifikasi-daftar"]').element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     await entri.trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.fullPath).toBe('/halo-simpeg')

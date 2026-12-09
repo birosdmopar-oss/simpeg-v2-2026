@@ -29,7 +29,7 @@ import { UiBreadcrumb, type Crumb } from '@/shared/ui'
 import AppSidebar from './AppSidebar.vue'
 import AppTopbar from './AppTopbar.vue'
 import { ACTIVE_PHASE, buildNav, type NavGroup } from './nav.config'
-import { sisipBadgeMenu } from './navBadge'
+import { saringAksesApproval, sisipBadgeAnak, sisipBadgeMenu } from './navBadge'
 import { pindahPenuh } from './pindahPenuh'
 import { prefetchRute } from './prefetchRute'
 import { resetKeadaanSidebar } from './sidebarState'
@@ -208,7 +208,16 @@ const tampilan = computed(() => {
     // CR-212: angka hitung item Notifikasi = angka lonceng (total ringkasan F-08), tanpa API baru.
     groups: auth.mustChangePassword
       ? []
-      : sisipBadgeMenu(sisipBadgeHalo(buildNav(auth.role, undefined, auth.user?.nip ?? null), ringkasanHalo.badge.value), 'notifikasi', unread.value),
+      : sisipBadgeAnak(
+          sisipBadgeMenu(
+            saringAksesApproval(sisipBadgeHalo(buildNav(auth.role, undefined, auth.user?.nip ?? null), ringkasanHalo.badge.value), auth.role, lonceng?.ringkasan.value?.akses_approval),
+            'notifikasi',
+            unread.value,
+          ),
+          'notifikasi',
+          'notifikasi-butuh-approval',
+          lonceng?.ringkasan.value?.butuh_approval,
+        ),
     userName: auth.user?.name ?? auth.user?.username ?? 'Pengguna',
     userSubtitle: auth.user?.nip ?? (auth.role ? ROLE_LABELS[auth.role] : ''),
   }

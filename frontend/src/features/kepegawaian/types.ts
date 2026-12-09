@@ -183,23 +183,6 @@ export interface PengajuanBiodataDetail {
   can_process: boolean
 }
 
-/** Satu baris `GET biodata/pengajuan` (antrean B-04). */
-export interface PengajuanBiodataItem {
-  id_pegawai_hist: number
-  nip: string
-  nama: string
-  glr_awal: string | null
-  glr_akhir: string | null
-  unit: string | null
-  satker: string | null
-  jabatan: string | null
-  tgl_permohonan: string | null
-  /** CR-228: kelompok isian yang diajukan (null = pengajuan lama, semua), labelnya, dan versi untuk proses. */
-  kolom_diajukan?: string[] | null
-  label_kolom?: string[]
-  versi?: string | null
-}
-
 /** `POST pegawai` → `data` (B-05): akun A-09 dengan password awal yang dikembalikan SEKALI. */
 export interface TambahPegawaiResult {
   pegawai: Pegawai

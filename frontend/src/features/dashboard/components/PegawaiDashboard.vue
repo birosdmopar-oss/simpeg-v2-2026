@@ -12,8 +12,9 @@ import { computed } from 'vue'
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { BeritaTerbaruWidget } from '@/features/konten'
-import { BUTUH_APPROVAL_ROLES } from '@/features/notifikasi'
+import { BUTUH_APPROVAL_ROLES, FASE_LONCENG, useRingkasanNotifikasi } from '@/features/notifikasi'
 import { PRESENSI_PEGAWAI_ROLES } from '@/features/presensi/roles'
+import { ACTIVE_PHASE } from '@/shared/layouts/nav.config'
 
 import { KONTEN_BERANDA_AKTIF } from '../fase'
 import type { RingkasanPegawai } from '../types'
@@ -28,7 +29,16 @@ import UlangTahunCard from './UlangTahunCard.vue'
 const props = defineProps<{ ringkasan: RingkasanPegawai | null }>()
 
 const auth = useAuthStore()
-const punyaApproval = computed(() => auth.role !== null && BUTUH_APPROVAL_ROLES.includes(auth.role))
+/**
+ * CR-240 R1 (K-5): kartu Butuh Approval role 2 hanya bila `ringkasan.akses_approval` (atasan LKH / petugas layanan) — halaman
+ * tujuannya 403 untuk role 2 lain. Ringkasan belum termuat / gagal = belum tampil (sama dengan submenu di sidebar).
+ * Selama lonceng belum dibuka (`ACTIVE_PHASE < FASE_LONCENG`) tidak ada ringkasan: kartu tetap tampil "—" tanpa tautan.
+ */
+const ringkasanLonceng = ACTIVE_PHASE >= FASE_LONCENG ? useRingkasanNotifikasi() : null
+const punyaApproval = computed(() => {
+  if (auth.role === null || !BUTUH_APPROVAL_ROLES.includes(auth.role)) return false
+  return ringkasanLonceng === null ? true : ringkasanLonceng.ringkasan.value?.akses_approval === true
+})
 const prediksi = computed(() => props.ringkasan?.prediksi ?? [])
 const kelengkapan = computed(() => props.ringkasan?.kelengkapan ?? [])
 const punyaPresensi = computed(() => auth.role !== null && PRESENSI_PEGAWAI_ROLES.includes(auth.role))

@@ -241,7 +241,7 @@ const itemActive = 'bg-brand-secondary font-semibold text-brand-primary'
 const itemCiut = 'justify-center gap-0 px-0'
 
 /** CR-212: nama aksesibel item ber-badge menyertakan jumlah (angka asli, bukan "99+"); tanpa badge → label teks biasa. */
-function labelBadge(item: NavItem): string | undefined {
+function labelBadge(item: NavItem | NavChild): string | undefined {
   return item.badge && item.badge > 0 ? `${item.label}, ${item.badge} perlu perhatian` : undefined
 }
 const menuItemBase = 'flex w-full cursor-pointer items-center gap-3 rounded-v5-md px-3 py-2.5 text-[0.875rem] leading-5 outline-none'
@@ -377,13 +377,16 @@ const menuItemBase = 'flex w-full cursor-pointer items-center gap-3 rounded-v5-m
             <div v-if="item.children">
               <button
                 type="button"
-                :class="[itemBase, ciut ? itemCiut : '', hasActiveChild(item) ? 'font-semibold text-brand-primary' : itemIdle]"
+                :class="[itemBase, 'relative', ciut ? itemCiut : '', hasActiveChild(item) ? 'font-semibold text-brand-primary' : itemIdle]"
                 :aria-expanded="openKeys.has(item.key)"
+                :aria-label="labelBadge(item)"
                 :data-testid="`nav-${item.key}`"
                 @click="toggleParent(item)"
               >
                 <component :is="item.icon" class="h-5 w-5 shrink-0" aria-hidden="true" />
                 <span :class="ciut ? 'sr-only' : 'flex-1 truncate text-left'">{{ item.label }}</span>
+                <!-- CR-240: induk ber-submenu juga memuat angka hitung (Notifikasi = total lonceng, seperti sebelum submenu). -->
+                <UiCountBadge :count="item.badge" :overlay="ciut" :class="ciut ? 'left-1/2 top-1 ml-1' : ''" :testid="`nav-${item.key}-badge`" />
                 <ChevronDown
                   v-if="!ciut"
                   class="h-4 w-4 shrink-0 text-v5-text-muted transition-transform"
@@ -398,6 +401,7 @@ const menuItemBase = 'flex w-full cursor-pointer items-center gap-3 rounded-v5-m
                     :to="child.to"
                     :class="[itemBase, 'pl-4 text-body2', isChildActive(child) ? itemActive : itemIdle]"
                     :aria-current="isChildActive(child) ? 'page' : undefined"
+                    :aria-label="labelBadge(child)"
                     :data-testid="`nav-${child.key}`"
                     @click="klikMenu(child.to, $event)"
                     @mouseenter="muatAwal(child.to)"
@@ -408,7 +412,8 @@ const menuItemBase = 'flex w-full cursor-pointer items-center gap-3 rounded-v5-m
                       :class="isChildActive(child) ? 'border-brand-primary bg-brand-primary' : 'border-v5-border-strong'"
                       aria-hidden="true"
                     />
-                    {{ child.label }}
+                    <span class="flex-1 truncate">{{ child.label }}</span>
+                    <UiCountBadge :count="child.badge" :testid="`nav-${child.key}-badge`" />
                   </RouterLink>
                 </li>
               </ul>

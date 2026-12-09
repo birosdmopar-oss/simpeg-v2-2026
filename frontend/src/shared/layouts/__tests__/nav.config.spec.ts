@@ -17,7 +17,7 @@ const labels = (role: Parameters<typeof buildNav>[0], phase?: number): string[] 
 
 const rolesWith = (menu: string, phase?: number): RoleCode[] => Object.values(Role).filter((r) => labels(r, phase).includes(menu))
 
-const FASE3_MENUS = ['Daftar Pegawai', 'Pengajuan Data Umum', 'Struktur Organisasi', 'Plt/Plh', 'Usulan Konket', 'Usulan Karpeg/Karis', 'Verifikasi LKH']
+const FASE3_MENUS = ['Daftar Pegawai', 'Struktur Organisasi', 'Plt/Plh', 'Usulan Konket', 'Usulan Karpeg/Karis', 'Verifikasi LKH']
 
 describe('buildNav — fase aktif 8 (rilis menu Fase 8, CR-135)', () => {
   it('ACTIVE_PHASE = 8 sejak sign-off Fase 8 (Horii 18-11-2026, H8-11 (a))', () => {
@@ -35,7 +35,7 @@ describe('buildNav — fase aktif 8 (rilis menu Fase 8, CR-135)', () => {
     [Role.PEGAWAI, ['Beranda', 'Notifikasi', 'Arsip', 'Struktur Organisasi', 'Usulan Konket', 'Usulan Karpeg/Karis', 'Verifikasi LKH', 'Layanan', 'Presensi', ...BERITA, 'Halo Simpeg', 'FAQ']],
     [
       Role.ADMIN_SATKER,
-      ['Beranda', 'Notifikasi', 'Daftar Pegawai', 'Pengajuan Data Umum', 'Struktur Organisasi', 'Plt/Plh', 'Usulan Konket', 'Verifikasi LKH', 'Arsip', 'Layanan', 'Presensi', 'Laporan', 'Dokumen',
+      ['Beranda', 'Notifikasi', 'Daftar Pegawai', 'Struktur Organisasi', 'Plt/Plh', 'Usulan Konket', 'Verifikasi LKH', 'Arsip', 'Layanan', 'Presensi', 'Laporan', 'Dokumen',
         ...BERITA, 'Kelola Berita', 'Manajemen Akun', 'Halo Simpeg', 'FAQ'],
     ],
     [
@@ -93,8 +93,38 @@ describe('buildNav — fase aktif 8 (rilis menu Fase 8, CR-135)', () => {
     expect(labels(null)).toEqual(['Beranda', 'Struktur Organisasi', 'Portal Berita', 'Kamus Kepegawaian', 'FAQ'])
   })
 
-  it('Pengajuan Data Umum (antrean B-04) = role 1, 3', () => {
-    expect(rolesWith('Pengajuan Data Umum')).toEqual([1, 3])
+  it('Pengajuan Data Umum (antrean B-04) dihapus dari menu (CR-240): diproses di Notifikasi → Butuh Approval', () => {
+    expect(rolesWith('Pengajuan Data Umum', Number.MAX_SAFE_INTEGER)).toEqual([])
+  })
+
+  // CR-240 (K-5, legacy SM/*.php): Notifikasi = grup ber-submenu per role.
+  const anakNotifikasi = (role: RoleCode): string[] =>
+    buildNav(role)
+      .flatMap((g) => g.items)
+      .find((i) => i.key === 'notifikasi')
+      ?.children?.map((c) => c.label) ?? []
+
+  it.each([
+    [Role.SUPER_ADMIN, ['Butuh Approval', 'Histori Approval']],
+    [Role.PEGAWAI, ['Butuh Approval', 'Histori Approval', 'Notifikasi']],
+    [Role.ADMIN_SATKER, ['Butuh Approval', 'Histori Approval', 'Notifikasi']],
+    [Role.PTT, ['Notifikasi']],
+    [Role.PPPK, ['Notifikasi']],
+    [Role.ADMIN_VIEW_ESELON1, []],
+    [Role.MENTERI, []],
+    [Role.PIMPINAN, []],
+  ])('role %i: submenu Notifikasi = %j', (role, harapan) => {
+    expect(anakNotifikasi(role)).toEqual(harapan)
+  })
+
+  it('submenu Notifikasi menuju path baru; induk tanpa tujuan sendiri', () => {
+    const induk = buildNav(Role.ADMIN_SATKER).flatMap((g) => g.items).find((i) => i.key === 'notifikasi')
+    expect(induk?.to).toBeUndefined()
+    expect(induk?.children?.map((c) => [c.key, c.to])).toEqual([
+      ['notifikasi-butuh-approval', '/notifikasi/butuh-approval'],
+      ['notifikasi-histori-approval', '/notifikasi/histori-approval'],
+      ['notifikasi-daftar', '/notifikasi'],
+    ])
   })
 
   it('Plt/Plh = role 1, 3, 4, 5', () => {
@@ -132,7 +162,6 @@ describe('buildNav — fase aktif 8 (rilis menu Fase 8, CR-135)', () => {
     expect(Object.fromEntries(items.map((i) => [i.key, i.to]))).toEqual({
       home: { name: 'home' },
       pegawai: { name: 'pegawai-list' },
-      'biodata-antrean': { name: 'biodata-antrean' },
       struktur: { name: 'org-structure' },
       penugasan: { name: 'penugasan' },
       konket: { name: 'konket-usulan' },
@@ -144,7 +173,7 @@ describe('buildNav — fase aktif 8 (rilis menu Fase 8, CR-135)', () => {
       'hari-libur': { name: 'hari-libur' },
       users: { name: 'users' },
       integrasi: { name: 'integrasi-admin' },
-      notifikasi: '/notifikasi',
+      notifikasi: undefined,
       arsip: { name: 'arsip' },
       layanan: undefined,
       presensi: undefined,

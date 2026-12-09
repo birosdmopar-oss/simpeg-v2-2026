@@ -8,7 +8,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../services/pegawai.service', () => ({
-  pegawaiService: { updateBiodata: vi.fn(), antreanPengajuan: vi.fn(), pengajuan: vi.fn(), prosesPengajuan: vi.fn(), fotoPengajuan: vi.fn() },
+  pegawaiService: { updateBiodata: vi.fn(), pengajuan: vi.fn(), prosesPengajuan: vi.fn(), fotoPengajuan: vi.fn() },
 }))
 vi.mock('../riwayat/riwayat.service', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../riwayat/riwayat.service')>()
@@ -29,7 +29,7 @@ import { useToast } from '@/shared/ui'
 
 import DataUmumForm from '../components/DataUmumForm.vue'
 import PengajuanBiodataDialog from '../components/PengajuanBiodataDialog.vue'
-import { isianTerkunci, KETERANGAN_DIAJUKAN, pecahGalatKelompok, petaKunci, teksKolomDiajukan } from '../kunciPengajuan'
+import { isianTerkunci, KETERANGAN_DIAJUKAN, pecahGalatKelompok, petaKunci } from '../kunciPengajuan'
 import keluargaCfg from '../riwayat/jenis/keluarga'
 import pendidikan from '../riwayat/jenis/pendidikan'
 import { anakService } from '../riwayat/anak.service'
@@ -38,7 +38,6 @@ import { D, R, T, type RiwayatJenisConfig } from '../riwayat/riwayat.config'
 import { riwayatService } from '../riwayat/riwayat.service'
 import RiwayatTabHost from '../riwayat/RiwayatTabHost.vue'
 import { pegawaiService } from '../services/pegawai.service'
-import AntreanBiodataPage from '../views/AntreanBiodataPage.vue'
 
 import { apiError, descriptor, NIP, pegawaiDetail, pendidikanRow } from './fixtures'
 
@@ -70,14 +69,6 @@ describe('kunciPengajuan — pemetaan kelompok → isian', () => {
   it('petaKunci memberi keterangan sesuai hak ubah langsung', () => {
     expect(petaKunci(['agama'], ['id_agama', 'email'])).toEqual({ id_agama: 'Sedang ditinjau admin' })
     expect(petaKunci(['agama'], ['id_agama', 'email'], KETERANGAN_DIAJUKAN)).toEqual({ id_agama: 'Sedang diajukan pegawai' })
-  })
-
-  it('teksKolomDiajukan membedakan pengajuan lama dari daftar atau properti yang belum tersedia', () => {
-    const label = ['Agama', 'Email']
-    expect(teksKolomDiajukan(null, label)).toBe('Semua kolom (pengajuan lama)')
-    expect(teksKolomDiajukan(['agama', 'email'], label)).toBe('Agama, Email')
-    expect(teksKolomDiajukan(undefined, label)).toBe('Agama, Email')
-    expect(teksKolomDiajukan(undefined, undefined)).toBe('—')
   })
 
   it('kelompok berisi beberapa isian dan kelompok bernama sama dengan isian', () => {
@@ -232,6 +223,53 @@ describe('PengajuanBiodataDialog — versi, 409 & 404 (CR-228)', () => {
     expect(wrapper.emitted('processed')).toBeUndefined()
   })
 
+  it('CR-240 R1: tombol proses nonaktif selama detail dimuat — tidak pernah mengirim versi null', async () => {
+    let selesai!: (v: typeof detailPengajuan) => void
+    svc.pengajuan.mockReturnValue(new Promise((r) => (selesai = r)))
+    const wrapper = mount(PengajuanBiodataDialog, { props: { open: true, mode: 'setujui', idHist: 9, nama: 'Budi' }, attachTo: document.body })
+    await flushPromises()
+    expect(q<HTMLButtonElement>('[data-testid="approval-confirm"]')?.disabled).toBe(true)
+    await konfirmasi()
+    expect(svc.prosesPengajuan).not.toHaveBeenCalled()
+
+    selesai(detailPengajuan)
+    await flushPromises()
+    expect(q<HTMLButtonElement>('[data-testid="approval-confirm"]')?.disabled).toBe(false)
+    expect(wrapper.emitted('processed')).toBeUndefined()
+  })
+
+  it('CR-240 R1: detail dikosongkan saat idHist berganti — versi baris lain tidak terbawa selama detail baru dimuat', async () => {
+    svc.pengajuan.mockResolvedValueOnce(detailPengajuan)
+    const wrapper = mount(PengajuanBiodataDialog, { props: { open: true, mode: 'setujui', idHist: 9, nama: 'Budi' }, attachTo: document.body })
+    await flushPromises()
+    expect(q('[data-testid="perubahan-biodata"]')).not.toBeNull()
+
+    svc.pengajuan.mockReturnValue(new Promise(() => undefined))
+    await wrapper.setProps({ idHist: 10, nama: 'Sari' })
+    await flushPromises()
+    expect(q('[data-testid="perubahan-biodata"]')).toBeNull()
+    expect(q<HTMLButtonElement>('[data-testid="approval-confirm"]')?.disabled).toBe(true)
+    await konfirmasi()
+    expect(svc.prosesPengajuan).not.toHaveBeenCalled()
+  })
+
+  it('CR-240 R1: 404 saat membuka (pengajuan sudah ditarik) → toast + dialog ditutup + stale', async () => {
+    svc.pengajuan.mockRejectedValue({ ...apiError(404), message: 'Pengajuan tidak ditemukan.' })
+    const wrapper = mount(PengajuanBiodataDialog, { props: { open: true, mode: 'setujui', idHist: 9, nama: 'Budi' }, attachTo: document.body })
+    await vi.waitFor(() => expect(wrapper.emitted('stale')).toHaveLength(1))
+    expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false])
+    expect(useToast().items.value.map((t) => t.message)).toContain('Pengajuan tidak ditemukan.')
+    expect(q('[data-testid="approval-error"]')).toBeNull()
+  })
+
+  it('CR-240 R1: galat selain 404 saat membuka tetap tampil di dialog (tanpa stale)', async () => {
+    svc.pengajuan.mockRejectedValue(apiError(500))
+    const wrapper = mount(PengajuanBiodataDialog, { props: { open: true, mode: 'setujui', idHist: 9, nama: 'Budi' }, attachTo: document.body })
+    await flushPromises()
+    expect(wrapper.emitted('stale')).toBeUndefined()
+    expect(q('[data-testid="approval-error"]')).not.toBeNull()
+  })
+
   it('404 (pengajuan ditarik) → toast + stale', async () => {
     svc.prosesPengajuan.mockRejectedValue({ ...apiError(404), message: 'Pengajuan tidak ditemukan.' })
     const wrapper = await mountDialog()
@@ -241,43 +279,7 @@ describe('PengajuanBiodataDialog — versi, 409 & 404 (CR-228)', () => {
   })
 })
 
-describe('AntreanBiodataPage — beberapa pengajuan per pegawai (CR-228)', () => {
-  it('satu baris per pengajuan dengan kolom yang diajukan; 409 saat proses → toast + antrean dimuat ulang', async () => {
-    loginAs(Role.ADMIN_SATKER)
-    const dasar = { nip: NIP, nama: 'Budi', glr_awal: null, glr_akhir: null, unit: 'U', satker: 'S', jabatan: 'Analis', tgl_permohonan: '2026-12-07 09:00:00' }
-    svc.antreanPengajuan.mockResolvedValue({
-      items: [
-        { ...dasar, id_pegawai_hist: 9, label_kolom: ['No. HP', 'Email'], kolom_diajukan: ['no_hp', 'email'], versi: 'v9' },
-        { ...dasar, id_pegawai_hist: 10, label_kolom: ['Agama'], kolom_diajukan: ['agama'], versi: 'v10' },
-      ],
-      total: 2,
-      page: 1,
-      per_page: 20,
-    })
-    svc.pengajuan.mockResolvedValue({
-      pengajuan: { id_pegawai_hist: 9, flag_update: 1, reason_note: null, created_at: null, updated_at: null, notif_date: null, nip: NIP, nama: 'Budi', ada_foto: false, versi: 'v9' },
-      pegawai: { nip: NIP, nama: 'Budi', ada_foto: false, email: null },
-      perubahan: [],
-      can_process: true,
-    })
-    svc.prosesPengajuan.mockRejectedValue({ ...apiError(409), message: 'Pengajuan berubah sejak dibuka; muat ulang.' })
-    const router = createShellRouter()
-    await router.push('/biodata/pengajuan')
-    await router.isReady()
-    const wrapper = mount(AntreanBiodataPage, { global: { plugins: [router] }, attachTo: document.body })
-    await flushPromises()
-
-    expect(wrapper.get('[data-testid="antrean-biodata-kolom-9"]').text()).toBe('No. HP, Email')
-    expect(wrapper.get('[data-testid="antrean-biodata-kolom-10"]').text()).toBe('Agama')
-
-    await selectRowAction(wrapper, 'biodata-actions-9', 'setujui')
-    await flushPromises()
-    q<HTMLButtonElement>('[data-testid="approval-confirm"]')?.click()
-    await vi.waitFor(() => expect(svc.prosesPengajuan).toHaveBeenCalledWith(9, expect.objectContaining({ versi: 'v9' })))
-    await vi.waitFor(() => expect(svc.antreanPengajuan).toHaveBeenCalledTimes(2))
-    expect(useToast().items.value.map((t) => t.message)).toContain('Pengajuan berubah sejak dibuka; muat ulang.')
-  })
-})
+// CR-240: antrean biodata pindah ke Butuh Approval; ujinya ada di `notifikasi/__tests__/AntreanApprovalTabel.spec.ts`.
 
 describe('Riwayat — aksi baris Menunggu (CR-228 K4, S-2)', () => {
   const uji: RiwayatJenisConfig = {

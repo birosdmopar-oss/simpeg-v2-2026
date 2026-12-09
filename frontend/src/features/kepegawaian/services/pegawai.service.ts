@@ -27,7 +27,6 @@ import type {
   PegawaiListQuery,
   PegawaiListResponse,
   PengajuanBiodataDetail,
-  PengajuanBiodataItem,
   KatalogPencarian,
   KriteriaPencarian,
   TambahPegawaiResult,
@@ -124,13 +123,6 @@ export const pegawaiService = {
   async hapus(nip: string): Promise<{ deleted: boolean; soft_delete: boolean; item: Pegawai }> {
     const { data } = await api.delete<{ deleted: boolean; soft_delete: boolean; item: Pegawai }>(item(nip))
     return data
-  },
-
-  async antreanPengajuan(query: { page: number; per_page: number; search?: string }): Promise<{ items: PengajuanBiodataItem[]; total: number; page: number; per_page: number }> {
-    const { data } = await api.get<{ items: PengajuanBiodataItem[]; total: number; page: number; per_page: number }>('/biodata/pengajuan', {
-      params: { page: query.page, per_page: query.per_page, ...(query.search ? { search: query.search } : {}) },
-    })
-    return { ...data, items: data.items.map((i) => ({ ...i, id_pegawai_hist: angka(i.id_pegawai_hist) })) }
   },
 
   async pengajuan(id: number): Promise<PengajuanBiodataDetail> {

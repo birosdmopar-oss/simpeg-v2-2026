@@ -7,14 +7,17 @@ Kontrak API: `backend/app/Controllers/Api/Notifikasi/README.md`. PRD Fase 7 v2.0
 |---|---|
 | `services/notifikasi.service.ts` | Klien `notifikasi*`. `api` sudah membuka amplop, jadi dibaca `res.data` (CR-059); nilai dinormalkan |
 | `composables/useRingkasanNotifikasi.ts` | Ringkasan lonceng: SATU instance bersama, polling 60 detik saat tab terlihat, berhenti saat pemakai terakhir dilepas; galat mempertahankan nilai terakhir; `null` sumber ≠ 0 |
-| `views/NotifikasiPage.vue` | `/notifikasi?tab=notifikasi\|butuh-approval\|histori-approval`; tab per role (`roles.ts`, Q7-29); di atas tab entri "Tiket Halo Simpeg (n)" (H8-15 (b), MAKE-073): angka `tiket_belum_dibaca`, tujuan `tujuanEntriTiket` (`features/halo-simpeg/entriTiket.ts`: tab antrean bila sisi petugas `Ringkasan` helpdesk > 0, selain itu `/halo-simpeg`), hanya `NOTIFIKASI_ROLES` dan bila > 0 |
-| `components/*Tab.vue` | Daftar (tombol ikon Buka → Tandai dibaca → Hapus + ConfirmDialog), Butuh Approval (grup + riwayat, ikon Proses), Histori (bulan, ikon Buka) |
+| `views/NotifikasiPage.vue` | `/notifikasi` = daftar notifikasi (role 2, 3, 6, 7); di atasnya entri "Tiket Halo Simpeg (n)" (H8-15 (b), MAKE-073): angka `tiket_belum_dibaca`, tujuan `tujuanEntriTiket` (`features/halo-simpeg/entriTiket.ts`), hanya `NOTIFIKASI_ROLES` dan bila > 0 |
+| `views/ButuhApprovalPage.vue` | `/notifikasi/butuh-approval` (CR-240): kartu grup non-antrean (`grup`: Konket/Berita/LKH/cuti/TB/IB/PMK, menaut `url_fe`) + tabel terpadu untuk role 1/3; role 2 hanya kartu |
+| `views/HistoriApprovalPage.vue` | `/notifikasi/histori-approval`: isi `HistoriApprovalTab` (tidak berubah, P-23) |
+| `components/AntreanApprovalTabel.vue` | Tabel antrean terpadu `GET notifikasi/butuh-approval/antrean` (kolom legacy UPDATED AT/JENIS DATA/KETERANGAN/NIP/NAMA/SATUAN KERJA/Aksi), filter Unit/Satker + Jenis + cari disinkron ke URL, paginasi server, ekspor XLSX, state V5; aksi baris = tombol ikon "Proses" |
+| `components/DaftarNotifikasiTab.vue`, `HistoriApprovalTab.vue` | Daftar (tombol ikon Buka → Tandai dibaca → Hapus + ConfirmDialog); Histori (bulan, ikon Buka) |
 | `roles.ts` | Role ikut legacy, sama dengan filter route backend |
 | `index.ts` | Ekspor publik untuk modul lain |
 
 ## Ekspor publik (kontrak C → D)
 - `useRingkasanNotifikasi()` → `{ ringkasan, total, muatUlang }`.
-- `NOTIFIKASI_ROUTE` (`notifikasi`; tab lewat `query.tab`).
+- `NOTIFIKASI_ROUTE` (`notifikasi`), `BUTUH_APPROVAL_ROUTE` (`notifikasi-butuh-approval`), `HISTORI_APPROVAL_ROUTE` (`notifikasi-histori-approval`).
 - `BUTUH_APPROVAL_ROLES` [1, 2, 3], `NOTIFIKASI_DAFTAR_ROLES` [2, 3, 6, 7], `NOTIFIKASI_ROLES` [1, 2, 3, 6, 7].
 
 ## Titik sambung di berkas bersama
@@ -24,8 +27,15 @@ Kontrak API: `backend/app/Controllers/Api/Notifikasi/README.md`. PRD Fase 7 v2.0
   - Klik lonceng membuka `/notifikasi` untuk role yang punya halamannya.
   - Logout memanggil `resetRingkasanNotifikasi`.
 - `shared/layouts/AppTopbar.vue`: event `open-notifikasi`.
-- `shared/layouts/nav.config.ts`: item `notifikasi` `phase: FASE_LONCENG` (7); tampil sejak rilis menu Fase 8 (CR-135,
-  ACTIVE_PHASE 8).
+- `shared/layouts/nav.config.ts`: grup `notifikasi` `phase: FASE_LONCENG` (7); tampil sejak rilis menu Fase 8 (CR-135,
+  ACTIVE_PHASE 8). CR-240: grup ber-submenu per role — role 1 Butuh + Histori; role 2 Butuh + Histori hanya bila
+  `ringkasan.akses_approval` (`saringAksesApproval`, `shared/layouts/navBadge.ts`) lalu Notifikasi; role 3 ketiganya; role 6/7
+  Notifikasi saja. Badge submenu Butuh Approval = `ringkasan.butuh_approval` (`NavChild.badge`, `sisipBadgeAnak`); badge induk
+  tetap total lonceng (notifikasi + butuh approval + berita), sehingga angka Butuh Approval tampil di induk dan di submenu.
+- `routes.notifikasi.ts`: `?tab=butuh-approval|histori-approval` lama → path baru; role 1 yang membuka `/notifikasi` (lonceng)
+  → Butuh Approval; role 2 tanpa `akses_approval` → 403 (guard FE hanya UX; ringkasan gagal dimuat = fail-open, karena server menerima role 2 di
+  endpoint itu dan hanya mengembalikan data miliknya). `/biodata/pengajuan` (kepegawaian) →
+  `/notifikasi/butuh-approval?jenis=biodata`; menu "Pengajuan Data Umum" dihapus.
 - Lonceng (angka, polling, klik) bergerbang `ACTIVE_PHASE ≥ FASE_LONCENG` (keputusan reviewer 10-11-2026, pola F7-14), aktif
   sejak CR-135; sebelum gerbang tampil polos tanpa titik merah (diuji `loncengNonaktif.spec.ts`, ACTIVE_PHASE dimock 6).
 - `router/index.ts`: `notifikasiRoutes`.

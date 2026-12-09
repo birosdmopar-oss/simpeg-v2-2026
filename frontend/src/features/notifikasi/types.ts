@@ -6,6 +6,8 @@
 export interface RingkasanNotifikasi {
   notifikasi_belum_dibaca: number
   butuh_approval: number
+  /** CR-240 (K-5): menu Butuh/Histori Approval tampil. Role 1/3 true; role 2 hanya atasan LKH / petugas layanan. */
+  akses_approval: boolean
   berita_belum_dibaca: number | null
   tiket_belum_dibaca: number | null
   diperbarui_at: string
@@ -57,6 +59,60 @@ export interface ButuhApproval {
   total: number
   grup: GrupApproval[]
   riwayat: { items: ItemApproval[]; total: number; page: number; per_page: number } | null
+}
+
+/** CR-240: satu baris antrean terpadu `GET notifikasi/butuh-approval/antrean` (role 1/3). */
+export interface ItemAntrean {
+  /** `<jenis>:<id>`. */
+  ref: string
+  jenis: string
+  label_jenis: string
+  id: number
+  nip: string
+  nama: string
+  satker: string | null
+  id_unit: number | null
+  id_satker: number | null
+  keterangan: string
+  status: number
+  status_label: string
+  /** UTC ISO. */
+  waktu: string | null
+  /** `updated_at` mentah baris — dikirim sebagai `versi` saat proses (409 bila berubah). */
+  versi: string | null
+  milik_sendiri: boolean
+  tautan: { fe: string | null; api_detail: string | null; api_proses: string | null }
+}
+
+export interface OpsiJenisAntrean {
+  kode: string
+  label: string
+}
+
+export interface OpsiLingkupAntrean {
+  tipe: 'unit'
+  id: number
+  label: string
+  satker: { id: number; label: string }[]
+}
+
+export interface AntreanApproval {
+  items: ItemAntrean[]
+  total: number
+  page: number
+  per_page: number
+  jumlah_per_jenis: Record<string, number>
+  opsi_jenis: OpsiJenisAntrean[]
+  opsi_lingkup: OpsiLingkupAntrean[]
+}
+
+export interface QueryAntrean {
+  jenis?: string
+  unit?: number
+  satker?: number
+  search?: string
+  page?: number
+  per_page?: number
 }
 
 export interface HistoriApproval {
