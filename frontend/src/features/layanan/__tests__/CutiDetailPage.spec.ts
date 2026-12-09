@@ -186,8 +186,8 @@ describe('CutiDetailPage — V5 (CR-248)', () => {
 
   it('satu baris surat = versi yang diunduh (TTE terakhir bila ada); tombol Unduh surat hanya bila aksi.unduh_surat (D-3, K-6)', async () => {
     const surat = [
-      { id_attachment: 7, jenis: 'belum_tte' as const, display_name: 'surat-draf.pdf', created_at: null },
-      { id_attachment: 8, jenis: 'tte' as const, display_name: 'surat-tte.pdf', created_at: null },
+      { id_attachment: 7, jenis: 'belum_tte' as const, display_name: 'surat-draf.pdf', created_at: null, file_ext: 'pdf' },
+      { id_attachment: 8, jenis: 'tte' as const, display_name: 'surat-tte.pdf', created_at: null, file_ext: 'pdf' },
     ]
     svc.detail.mockResolvedValue(detail({ unduh_surat: false }, { surat }))
     const tanpa = await mountPage()
@@ -234,5 +234,95 @@ describe('CutiDetailPage — V5 (CR-248)', () => {
     )
     expect([...dialog.querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual(expect.arrayContaining(['Batal', 'Ya, hapus']))
     expect(dialog.contains(document.activeElement)).toBe(true)
+  })
+})
+
+describe('CutiDetailPage — R1 CR-248', () => {
+  const unduhan = () => {
+    Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => undefined })
+    return vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
+  }
+
+  it('surat tanpa display_name: nama cadangan "Surat cuti" (tanpa nama berkas karangan), format dari file_ext server', async () => {
+    svc.detail.mockResolvedValue(detail({ unduh_surat: true }, { surat: [{ id_attachment: 7, jenis: 'tte', display_name: null, created_at: null, file_ext: 'pdf' }] }))
+    const { wrapper } = await mountPage()
+    expect(wrapper.get('[data-testid="cuti-surat-nama"]').text()).toBe('Surat cuti')
+    expect(wrapper.get('[data-testid="cuti-surat-meta"]').text()).toBe('PDF')
+    expect(wrapper.get('[data-testid="cuti-surat-unduh"]').attributes('aria-label')).toBe('Unduh Surat cuti')
+    expect(wrapper.get('[data-testid="cuti-berkas"]').text()).not.toContain('surat-cuti.pdf')
+  })
+
+  it('surat tanpa display_name dan tanpa file_ext: tetap "Surat cuti", tanpa meta format', async () => {
+    svc.detail.mockResolvedValue(detail({}, { surat: [{ id_attachment: 7, jenis: 'belum_tte', display_name: '', created_at: null, file_ext: null }] }))
+    const { wrapper } = await mountPage()
+    expect(wrapper.get('[data-testid="cuti-surat-nama"]').text()).toBe('Surat cuti')
+    expect(wrapper.find('[data-testid="cuti-surat-meta"]').exists()).toBe(false)
+  })
+
+  it('surat ber-display_name: format mengikuti file_ext server walau nama tanpa ekstensi', async () => {
+    svc.detail.mockResolvedValue(detail({}, { surat: [{ id_attachment: 7, jenis: 'tte', display_name: 'Surat Cuti Tahunan', created_at: null, file_ext: 'pdf' }] }))
+    const { wrapper } = await mountPage()
+    expect(wrapper.get('[data-testid="cuti-surat-nama"]').text()).toBe('Surat Cuti Tahunan')
+    expect(wrapper.get('[data-testid="cuti-surat-meta"]').text()).toBe('PDF')
+  })
+
+  it('klik Unduh lampiran memanggil svc.lampiran; selama berjalan, klik kedua dan Unduh surat tidak memicu unduhan lain', async () => {
+    const klik = unduhan()
+    let selesai: (v: unknown) => void = () => undefined
+    svc.lampiran.mockReturnValue(new Promise((r) => (selesai = r)) as never)
+    svc.surat.mockResolvedValue({ blob: new Blob(['x']), nama: 'surat.pdf' } as never)
+    svc.detail.mockResolvedValue(detail({ unduh_surat: true }, { surat: [{ id_attachment: 7, jenis: 'tte', display_name: 'surat.pdf', created_at: null, file_ext: 'pdf' }] }))
+    const { wrapper } = await mountPage()
+
+    const tombol = wrapper.get('[data-testid="cuti-lampiran-unduh"]')
+    expect(tombol.attributes('aria-label')).toBe('Unduh bukti.pdf')
+    await tombol.trigger('click')
+    await tombol.trigger('click')
+    await wrapper.get('[data-testid="cuti-surat-unduh"]').trigger('click')
+    await flushPromises()
+    expect(svc.lampiran).toHaveBeenCalledTimes(1)
+    expect(svc.lampiran).toHaveBeenCalledWith(12)
+    expect(svc.surat).not.toHaveBeenCalled()
+    expect(klik).not.toHaveBeenCalled()
+
+    selesai({ blob: new Blob(['x']), nama: 'bukti.pdf' })
+    await flushPromises()
+    expect(klik).toHaveBeenCalledTimes(1)
+    // Sesudah selesai, unduhan berikutnya boleh lagi.
+    await wrapper.get('[data-testid="cuti-surat-unduh"]').trigger('click')
+    await flushPromises()
+    expect(svc.surat).toHaveBeenCalledTimes(1)
+    klik.mockRestore()
+  })
+
+  it('unduh lampiran gagal: pesan galat tampil dan tombol bisa dipakai lagi', async () => {
+    svc.lampiran.mockRejectedValueOnce(apiError(404))
+    svc.detail.mockResolvedValue(detail())
+    const { wrapper } = await mountPage()
+    await wrapper.get('[data-testid="cuti-lampiran-unduh"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="cuti-detail-notice"]').text()).toContain('tidak ditemukan')
+    svc.lampiran.mockResolvedValue({ blob: new Blob(['x']), nama: 'bukti.pdf' } as never)
+    const klik = unduhan()
+    await wrapper.get('[data-testid="cuti-lampiran-unduh"]').trigger('click')
+    await flushPromises()
+    expect(svc.lampiran).toHaveBeenCalledTimes(2)
+    klik.mockRestore()
+  })
+
+  it('lampiran yang ditampilkan = yang diunduh endpoint (lampiran terakhir)', async () => {
+    svc.detail.mockResolvedValue(detail({}, { lampiran: [{ id_attachment: 5, display_name: 'bukti-lama.pdf' }, { id_attachment: 9, display_name: 'bukti-baru.png' }] }))
+    const { wrapper } = await mountPage()
+    expect(wrapper.findAll('[data-testid="cuti-lampiran"]')).toHaveLength(1)
+    expect(wrapper.get('[data-testid="cuti-lampiran-nama"]').text()).toBe('bukti-baru.png')
+  })
+
+  it('struktur judul: satu h2 (judul kartu), kepala h3, seksi h4', async () => {
+    svc.detail.mockResolvedValue(detail())
+    const { wrapper } = await mountPage()
+    const kartu = wrapper.get('[data-testid="cuti-detail-page"]')
+    expect(kartu.findAll('h2').map((h) => h.text())).toEqual(['Detail Cuti'])
+    expect(kartu.get('[data-testid="cuti-detail-kepala"] h3').text()).toBe('Cuti Tahunan — Budi Santoso')
+    expect(kartu.findAll('h4').map((h) => h.text())).toEqual(['Catatan Persetujuan', 'Berkas'])
   })
 })

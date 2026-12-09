@@ -426,7 +426,9 @@ describe('CutiFormDialog — V5 (CR-248)', () => {
     const samping = dialog.querySelector('[data-ui="form-dialog-samping"]') as HTMLElement
     expect(samping.getAttribute('aria-label')).toBe('Kalkulator Cuti')
     expect(samping.querySelector('[data-testid="kalkulator-cuti"]')).not.toBeNull()
-    expect(samping.querySelector('[data-testid="kalkulator-judul"]')?.textContent).toBe('Kalkulator Cuti')
+    // Putusan Horii 10-12 (U-1): tanpa judul terlihat di panel; namanya hanya label aksesibel <aside>.
+    expect(samping.querySelector('[data-testid="kalkulator-judul"]')).toBeNull()
+    expect(samping.querySelector('[data-testid="kalkulator-cuti"]')?.textContent).not.toContain('Kalkulator Cuti')
     // Panel berada sesudah form dalam urutan DOM (turun ke bawah isi form saat bertumpuk).
     const form = dialog.querySelector('[data-testid="cuti-form"]') as HTMLElement
     expect(form.compareDocumentPosition(samping) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -498,6 +500,10 @@ describe('CutiFormDialog — V5 (CR-248)', () => {
     expect(alert.textContent).toContain('Saldo cuti tidak cukup')
     expect(alert.textContent).toContain('Sisa Cuti anda tidak mencukupi.')
     expect(q('[data-testid="kalkulator-sisa-setelah"]')?.className).toContain('text-v5-error-strong')
+    // Alert (role=alert) berada di luar wilayah aria-live hasil, supaya tidak diumumkan dua kali.
+    expect(alert.closest('[aria-live]')).toBeNull()
+    expect(q('[data-testid="kalkulator-hasil"]')?.getAttribute('aria-live')).toBe('polite')
+    expect(q('[data-testid="kalkulator-lama"]')?.closest('[aria-live="polite"]')).not.toBeNull()
   })
 
   it('kuota cukup: tanpa alert saldo; pesan server (bila ada) tampil sebagai teks biasa', async () => {

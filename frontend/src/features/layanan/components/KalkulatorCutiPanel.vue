@@ -4,9 +4,13 @@
  * kuota jenis Tahunan. SEMUA angka dari `POST cuti/hitung-lama`; komponen hanya menampilkan. Tidak mengunci tombol Simpan.
  *
  * CR-248 (V5 Fase 4, Figma Panel Kalkulator `2659:78180`/`78192`/`78228`, a17-4): kartu V5 (radius 18, padding 20, garis
- * halus) berjudul kecil "Kalkulator Cuti"; tiap angka satu baris label kiri – nilai kanan; pembatas antarbagian; "Sisa
- * Setelah Pengajuan" merah bila negatif. Kuota tidak cukup = `UiNotice` V5 nada danger berjudul "Saldo cuti tidak cukup"
- * (putusan D-6 b19-9); ISI pesan tetap dari server. Label, angka, dan `data-testid` tidak berubah.
+ * halus); tiap angka satu baris label kiri – nilai kanan; pembatas antarbagian; "Sisa Setelah Pengajuan" merah bila
+ * negatif. Tanpa judul terlihat (putusan Horii 10-12, U-1) — nama panel hanya lewat label aksesibel pemanggil
+ * (`UiFormDialog sampingLabel`). Kuota tidak cukup = `UiNotice` V5 nada danger berjudul "Saldo cuti tidak cukup" (putusan
+ * D-6 b19-9); ISI pesan tetap dari server. Label, angka, dan `data-testid` tidak berubah.
+ *
+ * Pengumuman pembaca layar: angka hasil berada di wilayah `aria-live="polite"`; alert saldo (`role="alert"`) sengaja di
+ * LUAR wilayah itu supaya tidak diumumkan dua kali.
  */
 import { formatTanggalIndonesia as tgl } from '@/shared/utils/dateTime'
 
@@ -22,13 +26,8 @@ const DD = 'text-right tabular-nums text-v5-text'
 </script>
 
 <template>
-  <div
-    class="space-y-4 rounded-v5-lg border border-v5-border-subtle bg-white p-5 text-[0.8125rem] leading-5"
-    data-testid="kalkulator-cuti"
-    aria-live="polite"
-  >
-    <p class="font-medium text-v5-text" data-testid="kalkulator-judul">Kalkulator Cuti</p>
-
+  <div class="space-y-4 rounded-v5-lg border border-v5-border-subtle bg-white p-5 text-[0.8125rem] leading-5" data-testid="kalkulator-cuti">
+    <div class="space-y-4" aria-live="polite" data-testid="kalkulator-hasil">
     <p v-if="memuat && !hasil" class="text-v5-text-muted" data-testid="kalkulator-memuat">Menghitung…</p>
     <p v-else-if="!hasil && !galatUmum" class="text-v5-text-muted" data-testid="kalkulator-kosong">
       Pilih jenis cuti dan tanggal untuk melihat lama cuti dan sisa kuota.
@@ -94,11 +93,13 @@ const DD = 'text-right tabular-nums text-v5-text'
           </dl>
         </div>
 
-        <UiNotice v-if="!hasil.kuota.cukup" appearance="v5" tone="danger" title="Saldo cuti tidak cukup" class="mt-4" data-testid="kalkulator-tidak-cukup">
-          {{ hasil.kuota.pesan || 'Kuota cuti tidak mencukupi.' }}
-        </UiNotice>
-        <p v-else-if="hasil.kuota.pesan" class="mt-3 text-v5-text-secondary" data-testid="kalkulator-pesan">{{ hasil.kuota.pesan }}</p>
+        <p v-if="hasil.kuota.cukup && hasil.kuota.pesan" class="mt-3 text-v5-text-secondary" data-testid="kalkulator-pesan">{{ hasil.kuota.pesan }}</p>
       </div>
     </template>
+    </div>
+
+    <UiNotice v-if="hasil?.kuota && !hasil.kuota.cukup" appearance="v5" tone="danger" title="Saldo cuti tidak cukup" data-testid="kalkulator-tidak-cukup">
+      {{ hasil.kuota.pesan || 'Kuota cuti tidak mencukupi.' }}
+    </UiNotice>
   </div>
 </template>

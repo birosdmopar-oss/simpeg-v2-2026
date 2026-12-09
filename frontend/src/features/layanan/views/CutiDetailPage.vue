@@ -88,6 +88,9 @@ const surat = computed<SuratCuti | null>(() => {
   return [...s].reverse().find((x) => x.jenis === 'tte') ?? [...s].reverse().find((x) => x.jenis === 'belum_tte') ?? null
 })
 
+/** Lampiran yang diunduh endpoint `GET cuti/{id}/lampiran` = lampiran terakhir (sama seperti server). */
+const lampiran = computed(() => detail.value?.lampiran.at(-1) ?? null)
+
 const mengunduh = ref<'lampiran' | 'surat' | null>(null)
 
 async function unduh(jenis: 'lampiran' | 'surat'): Promise<void> {
@@ -141,7 +144,8 @@ const SUB = 'rounded-v5-lg border border-v5-border-subtle bg-white/70 p-5'
       <UiCard v-if="detail" glass title="Detail Cuti">
         <div class="flex flex-wrap items-start justify-between gap-3" data-testid="cuti-detail-kepala">
           <div class="min-w-0">
-            <h2 class="text-[1.375rem] font-semibold leading-8 tracking-[-0.3px] text-v5-text">{{ detail.nama_jenis_cuti }} — {{ detail.nama }}</h2>
+            <!-- Judul kartu ("Detail Cuti") sudah h2; kepala ini h3 supaya tidak ada dua h2 berurutan. -->
+            <h3 class="text-[1.375rem] font-semibold leading-8 tracking-[-0.3px] text-v5-text">{{ detail.nama_jenis_cuti }} — {{ detail.nama }}</h3>
             <p class="text-[0.8125rem] font-medium leading-5 text-v5-text-secondary">NIP {{ detail.nip }}</p>
           </div>
           <div class="flex items-center gap-3">
@@ -175,7 +179,7 @@ const SUB = 'rounded-v5-lg border border-v5-border-subtle bg-white/70 p-5'
           </dl>
 
           <section :class="SUB" aria-labelledby="cuti-catatan-judul">
-            <h3 id="cuti-catatan-judul" class="mb-3 text-[0.875rem] font-semibold text-v5-text">Catatan Persetujuan</h3>
+            <h4 id="cuti-catatan-judul" class="mb-3 text-[0.875rem] font-semibold text-v5-text">Catatan Persetujuan</h4>
             <dl class="grid gap-x-6 gap-y-4 md:grid-cols-3" data-testid="cuti-catatan">
               <div v-for="c in catatan" :key="c.label">
                 <dt :class="DT">{{ c.label }}</dt>
@@ -185,11 +189,11 @@ const SUB = 'rounded-v5-lg border border-v5-border-subtle bg-white/70 p-5'
           </section>
 
           <section :class="SUB" aria-labelledby="cuti-berkas-judul">
-            <h3 id="cuti-berkas-judul" class="mb-3 text-[0.875rem] font-semibold text-v5-text">Berkas</h3>
+            <h4 id="cuti-berkas-judul" class="mb-3 text-[0.875rem] font-semibold text-v5-text">Berkas</h4>
             <ul class="flex flex-col gap-3" data-testid="cuti-berkas">
-              <li v-if="detail.lampiran.length">
+              <li v-if="lampiran">
                 <UiBarisBerkas
-                  :nama="detail.lampiran[0]?.display_name ?? 'berkas'"
+                  :nama="lampiran.display_name ?? 'berkas'"
                   bisa-unduh
                   :mengunduh="mengunduh === 'lampiran'"
                   :disabled="mengunduh === 'surat'"
@@ -200,7 +204,8 @@ const SUB = 'rounded-v5-lg border border-v5-border-subtle bg-white/70 p-5'
               </li>
               <li v-if="surat" :data-jenis="surat.jenis">
                 <UiBarisBerkas
-                  :nama="surat.display_name ?? 'surat-cuti.pdf'"
+                  :nama="surat.display_name || 'Surat cuti'"
+                  :ekstensi="surat.file_ext ?? ''"
                   :bisa-unduh="detail.aksi.unduh_surat === true"
                   :mengunduh="mengunduh === 'surat'"
                   :disabled="mengunduh === 'lampiran'"
@@ -209,7 +214,7 @@ const SUB = 'rounded-v5-lg border border-v5-border-subtle bg-white/70 p-5'
                 />
                 <p class="mt-1 px-1 text-[0.75rem] text-v5-text-muted" data-testid="cuti-surat-jenis">Surat cuti {{ surat.jenis === 'tte' ? '(sudah TTE)' : '(belum TTE)' }}</p>
               </li>
-              <li v-if="!detail.lampiran.length && !surat" class="text-[0.875rem] text-v5-text-muted">Belum ada berkas.</li>
+              <li v-if="!lampiran && !surat" class="text-[0.875rem] text-v5-text-muted">Belum ada berkas.</li>
             </ul>
           </section>
         </div>

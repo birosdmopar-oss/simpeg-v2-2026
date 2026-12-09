@@ -52,6 +52,8 @@ export interface SuratCuti {
   jenis: 'belum_tte' | 'tte'
   display_name: string | null
   created_at: string | null
+  /** CR-253 K-3 (a): ekstensi berkas surat dari `document_attachment` (mis. "pdf"); null bila tidak dikirim. */
+  file_ext: string | null
 }
 
 export interface KetuaTimCuti {
