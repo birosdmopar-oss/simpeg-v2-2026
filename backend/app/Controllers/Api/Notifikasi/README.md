@@ -63,7 +63,9 @@ Spesifikasi `0912_cr240_spesifikasi.md` R1. Legacy `need_approval` (`L_notificat
   `Config\Kepegawaian::$statusDiprosesAktif` = false hanya 0 (baris 3 tidak bisa diproses). Legacy SA `NOT IN (1,2,10)`
   (`LN:1709`) menampilkan 3. Biodata = `pegawai_hist.flag_update` 1.
 - **Lingkup:** jalur PROSES `PegawaiScope::terapkanKeQueryProses` per cabang. Scope tanpa `PegawaiScopeProsesInterface` →
-  tidak ada baris (fail-closed, bukan jalur DAFTAR).
+  tidak ada baris (fail-closed, bukan jalur DAFTAR). Catatan: grup Konket dan `riwayat` (usang) di `butuh-approval` masih
+  jatuh ke `terapkanKeQuery` bila scope tanpa interface proses; dibersihkan saat `riwayat` dibuang.
+- Jenis tanpa status menunggu yang berlaku → cabang kosong (`1 = 0`), bukan `IN ()`.
 - **Query:**
   - `jenis` = kode (boleh dipisah koma) dari `opsi_jenis`, selain itu 422;
   - `unit` **atau** `satker` = id dari `opsi_lingkup` (keduanya → 422, di luar → 403);
@@ -80,7 +82,8 @@ Spesifikasi `0912_cr240_spesifikasi.md` R1. Legacy `need_approval` (`L_notificat
       unit `LN:2407-2413`).
 - **Item:**
   `{ ref: "<jenis>:<id>", jenis, label_jenis, id, nip, nama, satker, id_unit, id_satker, keterangan, status, status_label, waktu, versi, milik_sendiri, tautan: { fe, api_detail, api_proses } }`.
-  - `waktu` = ISO UTC dari `COALESCE(updated_at, created_at)` (Data Umum `LN:1844`, AK `LN:1811`).
+  - `waktu` = ISO UTC dari `updated_at`; Data Umum dan AK `COALESCE(updated_at, created_at)` (`LN:1844`, `LN:1811`).
+    Ekspresi statis per jenis (tanpa SHOW COLUMNS per request).
   - `versi` = `updated_at` mentah — kirim ke `api_proses` (409 `pengajuan_berubah` / `pengajuan_sudah_diproses`, 404 ditarik).
   - `nama` bergelar (biodata dari `pegawai_hist` `LN:1855`).
   - `keterangan` ikut legacy per jenis (K-4, `LN:1738-1819`, `LN:1604, 1609`, Data Umum `LN:1860` + kelompok isian
@@ -100,8 +103,9 @@ Spesifikasi `0912_cr240_spesifikasi.md` R1. Legacy `need_approval` (`L_notificat
   - kolom ekspor legacy `UPDATED AT` (WIB "d M Y, H:i"), `JENIS DATA`, `KETERANGAN`, `NIP`, `NAMA`, `SATUAN KERJA`
     (`list_na.php:154-186`);
   - lebih dari 20.000 baris → 422;
-  - throttle 6/menit per akun (kunci sama dengan Dokumen F-09) → 429;
-  - audit `dokumen_unduhan` (`entity_id` `butuh-approval`, `parameter` = filter);
+  - urutan F-09: hitung → > 20.000 → 422 → throttle 6/menit per akun (kunci sama dengan Dokumen F-09) → 429 → baru ambil
+    data (permintaan 422 tidak memakan jatah);
+  - audit `dokumen_unduhan` (`entity_id` `butuh-approval`, `parameter` = filter dengan `search` mentah);
   - berkas `butuh_approval_{YmdHis}.xlsx`.
 - **Indeks:** DBV-038 `(status)` pada `riwayat_organisasi`, `riwayat_seminar`, `riwayat_kp`, `riwayat_mutasi_jabatan`,
   `riwayat_ak`, `riwayat_karpeg`, `riwayat_kariskarsu` (badge dihitung per poll lonceng).

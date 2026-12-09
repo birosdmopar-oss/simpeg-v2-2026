@@ -18,6 +18,7 @@ use App\Libraries\Kepegawaian\Riwayat\RiwayatDefinisi;
 use App\Libraries\Kepegawaian\Riwayat\StatusRiwayat;
 use App\Libraries\Kepegawaian\Scope\PegawaiScope;
 use App\Libraries\ListQuery;
+use Closure;
 use CodeIgniter\Database\BaseBuilder;
 use CodeIgniter\Database\BaseConnection;
 
@@ -43,6 +44,9 @@ final class AntreanApproval
 
     /** K-2: jenis alur Admin yang ikut antrean bila ada baris menunggu (legacy `LN:1636-1651`). */
     public const JENIS_ALUR_ADMIN = ['kp', 'jabatan', 'kgb', 'tanda-jasa', 'ak'];
+
+    /** Jenis yang waktunya fallback ke `created_at` (Data Umum `LN:1844`, AK `LN:1811`). */
+    private const WAKTU_FALLBACK_DIBUAT = [self::BIODATA, 'ak'];
 
     /** Jenis yang hanya berstatus 0 di antrean (legacy `rak.status='0'` `LN:1700`). */
     private const HANYA_MENUNGGU = ['ak'];
@@ -128,25 +132,33 @@ final class AntreanApproval
     }
 
     /**
-     * Semua baris sesuai filter (ekspor K-6), paling banyak $maks + 1 (pemanggil menolak bila lebih).
+     * Semua baris sesuai filter (ekspor K-6). Urutan murah lebih dulu (pola F-09 `DokumenService`): hitung → lebih dari
+     * $maks = baris kosong (pemanggil 422) → $sebelumAmbil (throttle pemanggil) → baru ambil + hidrasi.
      *
-     * @param array<string, mixed> $query
+     * @param array<string, mixed>     $query
+     * @param (Closure(): void)|null   $sebelumAmbil
      *
      * @return array{items: list<array<string, mixed>>, total: int, filter: array<string, mixed>}
      */
-    public function semua(AuthContext $auth, array $query, int $maks): array
+    public function semua(AuthContext $auth, array $query, int $maks, ?Closure $sebelumAmbil = null): array
     {
-        [$semua, $dipilih, $saring] = $this->siapkan($auth, $query);
-        $total                      = array_sum(array_intersect_key($this->hitungDengan($auth, $semua, $saring), $dipilih));
+        [$semua, $dipilih, $saring, $q] = $this->siapkan($auth, $query);
+        $total                          = array_sum(array_intersect_key($this->hitungDengan($auth, $semua, $saring), $dipilih));
+        // Audit menyimpan isian mentah, bukan pola LIKE yang sudah di-escape.
+        $filter = array_diff_key($saring, ['search' => true]) + ($q->filled('search') ? ['search' => $q->string('search')] : []) + ['jenis' => array_keys($dipilih)];
 
         if ($total > $maks) {
-            return ['items' => [], 'total' => $total, 'filter' => $saring + ['jenis' => array_keys($dipilih)]];
+            return ['items' => [], 'total' => $total, 'filter' => $filter];
+        }
+
+        if ($sebelumAmbil !== null) {
+            $sebelumAmbil();
         }
 
         return [
             'items'  => $this->hidrasi($auth, $this->halaman($auth, $dipilih, $saring, null, 0), $semua),
             'total'  => $total,
-            'filter' => $saring + ['jenis' => array_keys($dipilih)],
+            'filter' => $filter,
         ];
     }
 
@@ -278,12 +290,14 @@ final class AntreanApproval
         $nip   = 'r.' . ($d === null ? 'nip' : $d->kolomNip());
         $b     = $this->db->table($tabel . ' r');
 
-        $b->select("'{$kode}' AS jenis, r.{$pk} AS id, {$this->waktu($tabel)} AS waktu", false);
+        $b->select("'{$kode}' AS jenis, r.{$pk} AS id, " . self::waktu($kode) . ' AS waktu', false);
 
         if ($d === null) {
             $b->where('r.flag_update', 1);
         } else {
-            $b->whereIn('r.' . $d->kolomStatus(), $this->statusMenunggu($auth, $d));
+            $status = $this->statusMenunggu($auth, $d);
+            // Tanpa status menunggu yang berlaku → cabang kosong (hindari `IN ()`).
+            $status === [] ? $b->where('1 = 0', null, false) : $b->whereIn('r.' . $d->kolomStatus(), $status);
         }
 
         // Fail-closed (§3.4): hanya jalur PROSES; scope tanpa interface proses → tidak ada baris.
@@ -327,17 +341,13 @@ final class AntreanApproval
         ));
     }
 
-    private function waktu(string $tabel): string
+    /**
+     * Ekspresi waktu antrean, statis (tanpa SHOW COLUMNS per request). Legacy: `updated_at` baris; Data Umum dan AK
+     * memakai `created_at` bila `updated_at` kosong (`LN:1844`, `LN:1811`). Semua tabel antrean ber-`updated_at`.
+     */
+    private static function waktu(string $kode): string
     {
-        $kolom = $this->db->getFieldNames($tabel) ?: [];
-        $ada   = static fn (string $k): bool => in_array($k, $kolom, true);
-
-        return match (true) {
-            $ada('updated_at') && $ada('created_at') => 'COALESCE(r.updated_at, r.created_at)',
-            $ada('updated_at')                       => 'r.updated_at',
-            $ada('created_at')                       => 'r.created_at',
-            default                                  => 'NULL',
-        };
+        return in_array($kode, self::WAKTU_FALLBACK_DIBUAT, true) ? 'COALESCE(r.updated_at, r.created_at)' : 'r.updated_at';
     }
 
     /**
@@ -392,7 +402,7 @@ final class AntreanApproval
         $nip   = $d === null ? 'nip' : $d->kolomNip();
         $b     = $this->db->table($tabel . ' r')
             ->select('r.*')
-            ->select("r.{$pk} AS _id, r.{$nip} AS _nip, {$this->waktu($tabel)} AS _waktu", false)
+            ->select("r.{$pk} AS _id, r.{$nip} AS _nip, " . self::waktu($kode) . ' AS _waktu', false)
             ->select('pmj.satker AS _satker, pmj.id_unit AS _id_unit, pmj.id_satker AS _id_satker')
             ->join('pegawai_mutasi_jabatan pmj', "pmj.nip = r.{$nip}", 'left')
             ->whereIn("r.{$pk}", $ids);

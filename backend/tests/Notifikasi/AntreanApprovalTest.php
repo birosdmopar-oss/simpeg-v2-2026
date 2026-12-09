@@ -6,7 +6,11 @@ namespace Tests\Notifikasi;
 
 use App\Constants\Role;
 use App\Interfaces\Kepegawaian\PegawaiScopeInterface;
+use App\Interfaces\Kepegawaian\RiwayatRegistryInterface;
 use App\Libraries\Dashboard\Dokumen\DokumenService;
+use App\Libraries\Kepegawaian\Riwayat\AlurRiwayat;
+use App\Libraries\Kepegawaian\Riwayat\RiwayatDefinisi;
+use App\Libraries\Kepegawaian\Riwayat\StatusRiwayat;
 use App\Libraries\Kepegawaian\Scope\PegawaiScope;
 use App\Libraries\Notifikasi\Pusat\AntreanApproval;
 use App\Libraries\Notifikasi\Pusat\PusatNotifikasiService;
@@ -305,6 +309,91 @@ final class AntreanApprovalTest extends DatabaseTestCase
         }
 
         $this->asUser($sa)->get(self::BASE . '/butuh-approval/antrean/xlsx')->assertStatus(429);
+    }
+
+    public function testR1JenisTanpaStatusMenungguBerlakuTidakMenghasilkanInKosong(): void
+    {
+        $this->riwayat('riwayat_alamat', $this->nipA, ['status' => 0]);
+        $tanpaMenunggu = $this->createMock(RiwayatDefinisi::class);
+        $tanpaMenunggu->method('jenis')->willReturn('alamat');
+        $tanpaMenunggu->method('alur')->willReturn(AlurRiwayat::SelfService);
+        $tanpaMenunggu->method('izin')->willReturn(['lihat' => [Role::SUPER_ADMIN], 'tambah' => [], 'ubah' => [], 'hapus' => [], 'proses' => [Role::SUPER_ADMIN]]);
+        $tanpaMenunggu->method('tabel')->willReturn('riwayat_alamat');
+        $tanpaMenunggu->method('primaryKey')->willReturn('id_riwayat_alamat');
+        $tanpaMenunggu->method('kolomNip')->willReturn('nip');
+        $tanpaMenunggu->method('kolomStatus')->willReturn('status');
+        $tanpaMenunggu->method('pemetaanStatus')->willReturn([StatusRiwayat::Disetujui->value => StatusRiwayat::Disetujui]);
+        $registry = $this->createMock(RiwayatRegistryInterface::class);
+        $registry->method('semua')->willReturn([$tanpaMenunggu]);
+        $antrean = new AntreanApproval($this->db, $registry, service('pegawaiScope'));
+        $auth    = $this->authUntukAkun((int) $this->akun(Role::SUPER_ADMIN)['id_pengguna']);
+
+        $this->assertSame([], $antrean->hitung($auth), 'cabang alamat = 1 = 0, bukan galat SQL IN ()');
+        $this->assertSame([], $antrean->daftar($auth, ['jenis' => 'alamat'])['items']);
+    }
+
+    public function testR1AdminUnitMemfilterUnitLainDitolak(): void
+    {
+        $admin = $this->adminDestinasi();
+        $this->asUser($admin)->get(self::BASE . '/butuh-approval/antrean', ['unit' => (string) $this->unit1])->assertStatus(403);
+        $this->asUser($admin)->get(self::BASE . '/butuh-approval/antrean', ['unit' => (string) PegawaiScope::UNIT_DESTINASI])->assertStatus(200);
+    }
+
+    public function testR1CariPersenDanGarisBawahLiteral(): void
+    {
+        $persen = $this->buatPegawaiDiSatker($this->satker1, ['nama' => 'Eko 100% Uji']);
+        $garis  = $this->buatPegawaiDiSatker($this->satker1, ['nama' => 'Eko_Uji']);
+        $p      = $this->riwayat('riwayat_alamat', $persen, ['status' => 0]);
+        $g      = $this->riwayat('riwayat_alamat', $garis, ['status' => 0]);
+        $this->riwayat('riwayat_alamat', $this->nipA, ['status' => 0]);
+        $sa = $this->akun(Role::SUPER_ADMIN);
+
+        $this->assertSame(["alamat:{$p}"], array_column($this->antrean($sa, ['search' => '%'])['items'], 'ref'), '% literal, bukan wildcard');
+        $this->assertSame(["alamat:{$g}"], array_column($this->antrean($sa, ['search' => '_'])['items'], 'ref'), '_ literal, bukan wildcard');
+    }
+
+    public function testR1KeteranganJabatanKgbTandaJasaLewatHttp(): void
+    {
+        $this->riwayat('riwayat_mutasi_jabatan', $this->nipA, ['status' => 0, 'tmtsk' => '2026-01-01', 'jabatan' => 'Analis Uji', 'satker' => 'Satker Satu', 'updated_at' => '2026-12-03 01:00:00']);
+        $this->riwayat('riwayat_kgb', $this->nipA, ['status' => 0, 'tmtsk' => '2026-04-01', 'tgl_sk' => '2026-03-01', 'gaji_pokok' => 3456789, 'mker_gol_th' => 12, 'updated_at' => '2026-12-02 01:00:00']);
+        $this->riwayat('riwayat_tanda_jasa', $this->nipA, ['status' => 0, 'tgl_sertifikat' => '2015-08-17', 'tanda_jasa' => 'Satyalancana Uji', 'updated_at' => '2026-12-01 01:00:00']);
+
+        $data = $this->antrean($this->akun(Role::SUPER_ADMIN));
+        $this->assertSame(['Jabatan', 'KGB', 'Tanda Jasa'], array_column($data['items'], 'label_jenis'));
+        $this->assertSame(['Analis Uji - Satker Satu', '(Rp.3.456.789) 12 Tahun', '(17 Agustus 2015) Satyalancana Uji'], array_column($data['items'], 'keterangan'));
+    }
+
+    public function testR1EksporMelebihiBatas422LewatHttpSebelumThrottle(): void
+    {
+        $sa = $this->akun(Role::SUPER_ADMIN);
+        $this->riwayat('riwayat_alamat', $this->nipA, ['status' => 0]);
+
+        // Jatah unduhan habis: permintaan yang pasti 422 tetap 422 (hitung lebih dulu, throttle sesudahnya — pola F-09).
+        for ($i = 0; $i < DokumenService::UNDUH_PER_MENIT; $i++) {
+            $this->asUser($sa)->get(self::BASE . '/butuh-approval/antrean/xlsx')->assertStatus(200);
+        }
+
+        $this->db->query('SET SESSION cte_max_recursion_depth = 30000');
+        $this->db->query(
+            'INSERT INTO ' . $this->db->prefixTable('riwayat_alamat') . ' (`nip`, `status`) WITH RECURSIVE s (n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM s WHERE n < ?) SELECT ?, 0 FROM s',
+            [PusatNotifikasiService::MAKS_EKSPOR, $this->nipB],
+        );
+
+        $res = $this->asUser($sa)->get(self::BASE . '/butuh-approval/antrean/xlsx');
+        $res->assertStatus(422);
+        $this->assertStringContainsString('20.000', (string) $res->response()->getBody());
+
+        // Dalam batas tetapi jatah habis → 429.
+        $this->asUser($sa)->get(self::BASE . '/butuh-approval/antrean/xlsx', ['satker' => (string) $this->satker1])->assertStatus(429);
+    }
+
+    public function testR1AuditEksporMenyimpanCariMentah(): void
+    {
+        $this->riwayat('riwayat_alamat', $this->nipA, ['status' => 0]);
+        $this->asUser($this->akun(Role::SUPER_ADMIN))->get(self::BASE . '/butuh-approval/antrean/xlsx', ['search' => 'An_di%'])->assertStatus(200);
+
+        $audit = $this->db->table('audit_logs')->where('entity', DokumenService::ENTITY_AUDIT)->where('entity_id', 'butuh-approval')->get()->getRowArray();
+        $this->assertSame('An_di%', json_decode((string) $audit['after_json'], true)['parameter']['search']);
     }
 
     /**

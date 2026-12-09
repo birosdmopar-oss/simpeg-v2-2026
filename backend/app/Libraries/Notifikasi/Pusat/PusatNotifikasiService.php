@@ -289,14 +289,15 @@ final class PusatNotifikasiService
      */
     public function antreanXlsx(AuthContext $auth, array $query, ?ThrottlerInterface $throttler = null): array
     {
-        $hasil = $this->approval->antrean()->semua($auth, $query, self::MAKS_EKSPOR);
+        // Urutan F-09 (`DokumenService::unduh`): hitung → 422 bila melebihi batas → throttle → baru ambil + hidrasi.
+        $hasil = $this->approval->antrean()->semua($auth, $query, self::MAKS_EKSPOR, static function () use ($auth, $throttler): void {
+            if (! ($throttler ?? Services::throttler())->check('dok_unduh_' . ($auth->idPengguna() ?? 0), DokumenService::UNDUH_PER_MENIT, MINUTE, 1)) {
+                throw new TooManyRequestsException('Terlalu banyak unduhan dokumen. Coba lagi dalam satu menit.');
+            }
+        });
 
         if ($hasil['total'] > self::MAKS_EKSPOR) {
             throw ValidationException::forField('jenis', 'Hasil melebihi ' . number_format(self::MAKS_EKSPOR, 0, ',', '.') . ' baris. Persempit filter.');
-        }
-
-        if (! ($throttler ?? Services::throttler())->check('dok_unduh_' . ($auth->idPengguna() ?? 0), DokumenService::UNDUH_PER_MENIT, MINUTE, 1)) {
-            throw new TooManyRequestsException('Terlalu banyak unduhan dokumen. Coba lagi dalam satu menit.');
         }
 
         $baris = array_map(static fn (array $i): array => [
