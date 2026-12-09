@@ -30,7 +30,7 @@ final class TampilanPmk
     /**
      * CR-253 K-4: `$namaPetugas` = nama pelaku aksi PIC terakhir (`approved_by`, ditimpa tiap aksi seperti legacy
      * `L_pmk.php:1774-1792`), hanya diisi di detail. Label tolak seragam dengan TB/IB: "Ditolak oleh <nama>"
-     * (tanpa nama → "PIC").
+     * (tanpa nama → "PIC"). CR-255: tahap yang menolak diberi `state: 'rejected'`.
      *
      * @return list<array{kode: string, label: string, state: string, nama_petugas: ?string, waktu: ?string}>
      */
@@ -45,7 +45,7 @@ final class TampilanPmk
             [
                 'kode'         => 'pic',
                 'label'        => $tolak ? 'Ditolak oleh ' . ($namaPetugas ?? 'PIC') : 'Diproses PIC',
-                'state'        => $final ? 'done' : 'current',
+                'state'        => $tolak ? 'rejected' : ($final ? 'done' : 'current'),
                 'nama_petugas' => $mulai ? $namaPetugas : null,
                 'waktu'        => $mulai ? $diprosesPada : null,
             ],
