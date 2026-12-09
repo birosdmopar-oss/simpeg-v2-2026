@@ -70,7 +70,7 @@ describe('pegawaiService', () => {
     expect(get).toHaveBeenCalledWith(`/pegawai/${NIP}`)
   })
 
-  it('CR-049: angka dari MySQLi berupa string ("1") dinormalkan — status, flag_update, pengajuan, antrean', async () => {
+  it('CR-049: angka dari MySQLi berupa string ("1") dinormalkan — status, flag_update, pengajuan', async () => {
     const mentah = { ...pegawaiDetail([]), status: '1', flag_update: '1', pengajuan: { id_pegawai_hist: '9', flag_update: '2', reason_note: 'Lengkapi', created_at: null, updated_at: null, notif_date: null } }
     get.mockResolvedValueOnce({ data: mentah })
     const hasil = await pegawaiService.detail(NIP)
@@ -79,8 +79,7 @@ describe('pegawaiService', () => {
     get.mockResolvedValueOnce({ data: { ...mentah, pengajuan: null } })
     expect((await pegawaiService.detail(NIP)).pengajuan).toBeNull()
 
-    get.mockResolvedValueOnce({ data: { items: [{ id_pegawai_hist: '7', nip: NIP }], total: 1, page: 1, per_page: 20 } })
-    expect((await pegawaiService.antreanPengajuan({ page: 1, per_page: 20 })).items[0]?.id_pegawai_hist).toBe(7)
+    // CR-240: antrean biodata dinormalkan di `notifikasiService.antrean` (lihat notifikasi.spec.ts).
 
     const detailPengajuan = { pengajuan: { id_pegawai_hist: '7', flag_update: '3', nip: NIP, nama: 'Budi', ada_foto: false }, pegawai: {}, perubahan: [], can_process: false }
     get.mockResolvedValueOnce({ data: detailPengajuan })

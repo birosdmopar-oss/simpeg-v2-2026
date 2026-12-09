@@ -9,11 +9,6 @@ import { isApiError } from '@/lib/axios'
 export const KETERANGAN_DITINJAU = 'Sedang ditinjau admin'
 export const KETERANGAN_DIAJUKAN = 'Sedang diajukan pegawai'
 
-export function teksKolomDiajukan(kolomDiajukan?: readonly string[] | null, labelKolom?: readonly string[]): string {
-  if (kolomDiajukan === null) return 'Semua kolom (pengajuan lama)'
-  return labelKolom?.join(', ') || '—'
-}
-
 /** Kelompok backend → isian form (hanya yang namanya berbeda atau berisi lebih dari satu isian). */
 export const ISIAN_KELOMPOK: Record<string, readonly string[]> = {
   tempat_lahir: ['id_provinsi_lahir', 'provinsi_lahir_lain', 'id_kabupaten_kota_lahir', 'kabupaten_kota_lahir_lain'],

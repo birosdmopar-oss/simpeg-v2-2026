@@ -29,7 +29,8 @@ const alihkanNotifikasi: NavigationGuard = (to) => {
 
 /**
  * Role 2 hanya boleh membuka Butuh/Histori Approval bila `ringkasan.akses_approval` (atasan LKH / petugas layanan). Gagal
- * memuat ringkasan → izinkan (server tetap menolak 403, ADR-024).
+ * memuat ringkasan → izinkan (fail-open): `akses_approval` hanya mengatur menu; server menerima role 2 di endpoint
+ * `butuh-approval` / `histori-approval` dan hanya mengembalikan data miliknya (tidak ada kebocoran), ADR-024.
  */
 const wajibAksesApproval: NavigationGuard = async () => {
   const auth = useAuthStore()

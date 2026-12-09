@@ -94,7 +94,7 @@ describe('route Notifikasi (CR-240)', () => {
     expect(izin.currentRoute.value.path).toBe(path)
   })
 
-  it('role 2: ringkasan gagal dimuat → tidak diblokir di FE (server tetap menolak 403)', async () => {
+  it('role 2: ringkasan gagal dimuat → fail-open di guard FE (akses_approval hanya mengatur menu; server mengembalikan data milik sendiri)', async () => {
     masuk(Role.PEGAWAI)
     ringkasan.mockRejectedValue(new Error('jaringan'))
     const router = routerUji()

@@ -85,6 +85,21 @@ describe('notifikasi.service', () => {
     expect((await notifikasiService.ringkasan()).akses_approval).toBe(true)
   })
 
+  it('CR-240: antrean dinormalkan (angka string MySQLi → number, null aman) dan parameter kosong tidak dikirim', async () => {
+    get.mockResolvedValueOnce({
+      data: {
+        items: [{ ref: 'biodata:9', jenis: 'biodata', label_jenis: 'Data Umum', id: '9', nip: '1980', nama: 'Budi', satker: null, id_unit: '3', id_satker: null, keterangan: 'k', status: '0', status_label: 'Menunggu', waktu: null, versi: 'v', milik_sendiri: true, tautan: { fe: null, api_detail: 'a', api_proses: null } }],
+        total: '1', page: '1', per_page: '20', jumlah_per_jenis: { biodata: '1' },
+        opsi_jenis: [{ kode: 'biodata', label: 'Data Umum' }], opsi_lingkup: [{ tipe: 'unit', id: '3', label: 'Unit', satker: [{ id: '12', label: 'S' }] }],
+      },
+    } as never)
+    const r = await notifikasiService.antrean({ jenis: 'biodata', unit: 3, satker: 12, search: '', page: 2, per_page: 20 })
+    expect(get).toHaveBeenCalledWith('/notifikasi/butuh-approval/antrean', { params: { jenis: 'biodata', unit: 3, page: 2, per_page: 20 } })
+    expect(r.items[0]).toMatchObject({ id: 9, id_unit: 3, id_satker: null, status: 0, satker: null, milik_sendiri: true, tautan: { fe: null, api_detail: 'a', api_proses: null } })
+    expect(r).toMatchObject({ total: 1, page: 1, per_page: 20, jumlah_per_jenis: { biodata: 1 } })
+    expect(r.opsi_lingkup).toEqual([{ tipe: 'unit', id: 3, label: 'Unit', satker: [{ id: 12, label: 'S' }] }])
+  })
+
   it('baca/hapus memakai id gabungan sumber:id', async () => {
     await notifikasiService.baca({ ids: ['alamat:5'] })
     expect(post).toHaveBeenCalledWith('/notifikasi/baca', { ids: ['alamat:5'] })

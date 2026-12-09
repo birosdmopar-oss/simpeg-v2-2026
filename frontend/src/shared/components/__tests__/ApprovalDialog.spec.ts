@@ -251,4 +251,22 @@ describe('ApprovalDialog V5 (CR-232)', () => {
     expect(tombol).toHaveLength(2)
     expect(tombol.every((b) => b.className.includes('focus-visible:ring-2'))).toBe(true)
   })
+
+  it('CR-240 R1: modeBisaGanti — Setujui ↔ Tolak mempertahankan alasan yang sudah diketik; galat "wajib" tidak muncul dulu', async () => {
+    const wrapper = await mountDialog({ mode: 'setujui', modeBisaGanti: true })
+    expect(Array.from(document.body.querySelectorAll<HTMLInputElement>('[data-testid="approval-mode"] input')).map((i) => i.value)).toEqual(['setujui', 'tolak'])
+    await typeReason('Foto buram')
+    document.body.querySelector<HTMLInputElement>('[data-testid="approval-mode"] input[value="tolak"]')?.click()
+    await flushPromises()
+    expect(wrapper.emitted('update:mode')?.at(-1)).toEqual(['tolak'])
+    await wrapper.setProps({ mode: 'tolak' })
+    await flushPromises()
+    expect(q<HTMLTextAreaElement>('approval-reason')?.value).toBe('Foto buram')
+    expect(q('approval-reason-error')).toBeNull()
+  })
+
+  it('tanpa modeBisaGanti tidak ada pilihan mode', async () => {
+    await mountDialog({ mode: 'setujui' })
+    expect(q('approval-mode')).toBeNull()
+  })
 })

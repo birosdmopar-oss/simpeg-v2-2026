@@ -33,7 +33,8 @@ Kontrak API: `backend/app/Controllers/Api/Notifikasi/README.md`. PRD Fase 7 v2.0
   Notifikasi saja. Badge submenu Butuh Approval = `ringkasan.butuh_approval` (`NavChild.badge`, `sisipBadgeAnak`); badge induk
   tetap total lonceng (notifikasi + butuh approval + berita), sehingga angka Butuh Approval tampil di induk dan di submenu.
 - `routes.notifikasi.ts`: `?tab=butuh-approval|histori-approval` lama → path baru; role 1 yang membuka `/notifikasi` (lonceng)
-  → Butuh Approval; role 2 tanpa `akses_approval` → 403 (guard FE hanya UX). `/biodata/pengajuan` (kepegawaian) →
+  → Butuh Approval; role 2 tanpa `akses_approval` → 403 (guard FE hanya UX; ringkasan gagal dimuat = fail-open, karena server menerima role 2 di
+  endpoint itu dan hanya mengembalikan data miliknya). `/biodata/pengajuan` (kepegawaian) →
   `/notifikasi/butuh-approval?jenis=biodata`; menu "Pengajuan Data Umum" dihapus.
 - Lonceng (angka, polling, klik) bergerbang `ACTIVE_PHASE ≥ FASE_LONCENG` (keputusan reviewer 10-11-2026, pola F7-14), aktif
   sejak CR-135; sebelum gerbang tampil polos tanpa titik merah (diuji `loncengNonaktif.spec.ts`, ACTIVE_PHASE dimock 6).

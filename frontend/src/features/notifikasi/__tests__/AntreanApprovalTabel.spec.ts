@@ -153,6 +153,31 @@ describe('filter, cari, paginasi — disinkron ke URL', () => {
     await vi.waitFor(() => expect(router.currentRoute.value.query.search).toBeUndefined(), { timeout: 3000 })
   })
 
+  it('spasi di ujung yang sedang diketik tidak ditimpa nilai URL yang sudah di-trim', async () => {
+    const { wrapper, router } = await pasang()
+    const kotak = wrapper.get<HTMLInputElement>('[data-testid="antrean-cari"]')
+    await kotak.setValue('Budi ')
+    await vi.waitFor(() => expect(router.currentRoute.value.query.search).toBe('Budi'), { timeout: 3000 })
+    await flushPromises()
+    expect(kotak.element.value).toBe('Budi ')
+  })
+
+  it('halaman melewati yang terakhir (total turun / ?page= basi) → pindah ke halaman terakhir, bukan "kosong"', async () => {
+    antrean.mockImplementation(async (q) => (q?.page === 1 ? jawaban([baris()], { total: 20 }) : jawaban([], { total: 20, page: q?.page ?? 2 })))
+    const { wrapper, router } = await pasang(Role.SUPER_ADMIN, '/notifikasi/butuh-approval?page=99')
+    expect(router.currentRoute.value.query.page).toBeUndefined()
+    expect(terakhir()).toMatchObject({ page: 1 })
+    expect(wrapper.find('[data-testid="antrean-row-pendidikan-123"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="antrean-empty"]').exists()).toBe(false)
+  })
+
+  it('total 21 di halaman 2 yang kosong → ke halaman 2 yang terakhir bila masih ada (total 41 → halaman 3)', async () => {
+    antrean.mockImplementation(async (q) => (q?.page === 3 ? jawaban([baris()], { total: 41, page: 3 }) : jawaban([], { total: 41, page: q?.page ?? 9 })))
+    const { router } = await pasang(Role.SUPER_ADMIN, '/notifikasi/butuh-approval?page=9')
+    expect(router.currentRoute.value.query.page).toBe('3')
+    expect(terakhir()).toMatchObject({ page: 3 })
+  })
+
   it('paginasi server: total > 20 → UiPagination; halaman 2 → ?page=2 dan API page 2; halaman 1 menghapus parameter', async () => {
     antrean.mockResolvedValue(jawaban([baris()], { total: 45 }))
     const { wrapper, router } = await pasang()

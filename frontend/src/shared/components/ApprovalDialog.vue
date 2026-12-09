@@ -55,14 +55,22 @@ const OPSI_MODE = [
 const reason = ref('')
 const touched = ref(false)
 
-// Setiap kali dialog dibuka (atau mode berganti), mulai dari alasan kosong.
+// Setiap kali dialog dibuka, mulai dari alasan kosong. CR-240 R1: mengganti Setujui ↔ Tolak di dalam dialog
+// (`modeBisaGanti`) mempertahankan alasan yang sudah diketik; hanya status "disentuh" yang dikembalikan supaya galat
+// "wajib diisi" tidak muncul sebelum pengguna sempat mengetik.
 watch(
-  () => [props.open, props.mode] as const,
-  ([open]) => {
+  () => props.open,
+  (open) => {
     if (open) {
       reason.value = ''
       touched.value = false
     }
+  },
+)
+watch(
+  () => props.mode,
+  () => {
+    touched.value = false
   },
 )
 

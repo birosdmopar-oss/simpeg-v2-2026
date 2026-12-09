@@ -4,7 +4,7 @@
  * berisi perbandingan "Sekarang" ↔ "Diajukan" dari `GET biodata/pengajuan/{id}` → `perubahan`, plus foto pengajuan
  * (`GET …/foto` → object URL, dicabut saat dialog ditutup/dilepas). `can_process` false → pemberitahuan dan tombol
  * proses nonaktif. Kirim `POST biodata/pengajuan/{id}/process`. Galat 403/404/422 ditampilkan; sukses → `processed`.
- * Dibuka dari Detail Pegawai dan halaman antrean `AntreanBiodataPage` (MAKE-014); pemilik melihat perubahannya di Data
+ * Dibuka dari Detail Pegawai dan tabel antrean Notifikasi → Butuh Approval (CR-240; halaman `AntreanBiodataPage` MAKE-014 dihapus); pemilik melihat perubahannya di Data
  * Umum lewat `PerubahanBiodataTabel`.
  * CR-232: pemberitahuan "tidak dapat diproses" = `UiNotice appearance="v5"` berjudul (Figma `2446:38197`); teks isi tetap main.
  *
@@ -49,6 +49,8 @@ watch(
   async ([open]) => {
     const saya = ++token
     lepasFoto()
+    // CR-240 R1: detail pengajuan lain tidak boleh terbawa (versi/diff) saat dialog dipakai ulang antar-baris.
+    detail.value = null
     if (!open) return
     error.value = ''
     memuat.value = true
@@ -67,6 +69,14 @@ watch(
     } catch (e) {
       if (saya !== token) return
       detail.value = null
+      // 404 saat membuka = pengajuan sudah ditarik: toast + tutup + induk memuat ulang (sama dengan 404 saat proses).
+      const konflik = galatKonflikProses(e)
+      if (konflik?.jenis === 'hilang') {
+        toast.error(konflik.pesan)
+        emit('update:open', false)
+        emit('stale')
+        return
+      }
       error.value = describeApiError(e).message
     } finally {
       if (saya === token) memuat.value = false
@@ -115,7 +125,7 @@ async function onConfirm(payload: ApprovalPayload): Promise<void> {
     description="Periksa perubahan yang diajukan sebelum memproses."
     :loading="busy"
     :error="error"
-    :disabled="!memuat && !bolehProses"
+    :disabled="memuat || !bolehProses"
     :mode-bisa-ganti="modeBisaGanti"
     @update:open="(v) => emit('update:open', v)"
     @update:mode="(v) => emit('update:mode', v)"

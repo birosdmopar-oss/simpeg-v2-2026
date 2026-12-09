@@ -96,6 +96,11 @@ async function muat(): Promise<void> {
     const hasil = await notifikasiService.antrean(query.value)
     if (saya !== token) return
     data.value = hasil
+    // Total turun (mis. proses baris tunggal di halaman terakhir) atau `?page=` basi: pindah ke halaman terakhir yang ada.
+    if (hasil.items.length === 0 && hasil.total > 0 && page.value > 1) {
+      const terakhir = Math.max(1, Math.ceil(hasil.total / PER_PAGE))
+      setQuery({ page: terakhir > 1 ? String(terakhir) : undefined }, false)
+    }
   } catch (e) {
     if (saya !== token) return
     galat.value = { tipe: tipeStateGalat(e), pesan: isApiError(e) && e.message ? e.message : 'Antrean approval gagal dimuat.' }
@@ -111,7 +116,8 @@ watch(
 )
 // Query URL berubah dari luar (mis. tautan lain) → kotak cari ikut.
 watch(search, (v) => {
-  if (v !== cari.value) cari.value = v
+  // Nilai URL sudah di-trim: jangan menimpa ketikan yang hanya beda spasi di ujung ("Budi " → "Budi").
+  if (v !== cari.value.trim()) cari.value = v
 })
 watch(cari, (v) => {
   clearTimeout(timer)

@@ -80,6 +80,20 @@ describe('ButuhApprovalPage', () => {
     expect(wrapper.get('[data-testid="butuh-approval-page"]').classes()).toContain('page-fill')
   })
 
+  it('CR-240 R1: muat pertama = satu panggilan butuh-approval walau ringkasan baru termuat; angka ringkasan berubah → muat ulang', async () => {
+    grup = GRUP_ADMIN
+    await pasang(ButuhApprovalPage, Role.SUPER_ADMIN, '/notifikasi/butuh-approval')
+    const kartu = () => get.mock.calls.filter(([p]) => p === '/notifikasi/butuh-approval').length
+    expect(kartu()).toBe(1)
+
+    // Ringkasan berikutnya (polling / setelah Proses) dengan angka berbeda → kartu dimuat ulang sekali.
+    get.mockImplementation(async (path: string) => ({ data: path === '/notifikasi/ringkasan' ? { ...RING, butuh_approval: 4 } : jawab(path) }) as never)
+    const { muatUlang } = (await import('../composables/useRingkasanNotifikasi')).useRingkasanNotifikasi()
+    await muatUlang()
+    await flushPromises()
+    expect(kartu()).toBe(2)
+  })
+
   it('role 3: tabel terpadu juga tampil', async () => {
     grup = GRUP_ADMIN
     const { wrapper } = await pasang(ButuhApprovalPage, Role.ADMIN_SATKER, '/notifikasi/butuh-approval')

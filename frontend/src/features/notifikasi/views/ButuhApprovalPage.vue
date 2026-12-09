@@ -4,7 +4,8 @@
  * - Kartu grup non-antrean dari `GET notifikasi/butuh-approval` (`grup`): Konket/Berita (role 1/3), LKH/cuti/TB/IB/PMK
  *   (role 2), menaut `url_fe`. Grup `antrean` tidak dikartukan — isinya adalah tabel di bawahnya.
  * - Tabel terpadu `AntreanApprovalTabel` untuk role 1/3; role 2 hanya kartu grup (legacy `get_na_pns`).
- * - Muat ulang kartu saat angka ringkasan berubah (setelah Proses di tabel, badge turun).
+ * - Muat ulang kartu saat angka ringkasan berubah (setelah Proses di tabel, badge turun); ringkasan yang baru pertama kali
+ *   termuat (undefined → angka) tidak memicu muat kedua, dan respons lama tidak menimpa yang baru (token).
  */
 import { ArrowRight } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
@@ -32,19 +33,28 @@ const galat = ref('')
 
 const kartu = computed(() => grup.value.filter((g) => g.kode !== 'antrean' && g.url_fe))
 
+let token = 0
+
 async function muat(): Promise<void> {
+  const saya = ++token
   galat.value = ''
   try {
-    grup.value = (await notifikasiService.butuhApproval({ per_page: 1 })).grup
+    const hasil = await notifikasiService.butuhApproval({ per_page: 1 })
+    if (saya === token) grup.value = hasil.grup
   } catch (e) {
-    galat.value = isApiError(e) && e.message ? e.message : 'Antrean approval gagal dimuat.'
+    if (saya === token) galat.value = isApiError(e) && e.message ? e.message : 'Antrean approval gagal dimuat.'
   } finally {
-    memuat.value = false
+    if (saya === token) memuat.value = false
   }
 }
 
 onMounted(() => void muat())
-watch(() => ringkasan.value?.butuh_approval, () => void muat())
+watch(
+  () => ringkasan.value?.butuh_approval,
+  (_baru, lama) => {
+    if (lama !== undefined) void muat()
+  },
+)
 </script>
 
 <template>
