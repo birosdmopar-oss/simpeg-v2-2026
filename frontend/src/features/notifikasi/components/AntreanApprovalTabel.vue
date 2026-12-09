@@ -8,8 +8,9 @@
  *   paginasi server (`per_page` 20). Filter + halaman disinkron ke URL (`jenis`, `unit`|`satker`, `search`, `page`), sehingga
  *   `?jenis=biodata&search=<nip>` (tautan Detail Pegawai / redirect `/biodata/pengajuan`) langsung memfilter.
  * - Ekspor XLSX (`UiExportMenu`, filter sama); 422 "Persempit filter" dan 429 tampil sebagai toast berpesan server.
- * - Aksi baris = tombol ikon "Proses" (AGENTS §1, antrean persetujuan): biodata → `PengajuanBiodataDialog` (setujui/tolak;
- *   `versi` dikirim dialog); riwayat/usulan → `tautan.fe`. 409/404 → toast + muat ulang tabel dan ringkasan (badge).
+ * - Aksi baris = tombol ikon "Proses" (AGENTS §1, antrean persetujuan) → halaman Detail Review
+ *   `/notifikasi/butuh-approval/:jenis/:id` (CR-241: biodata, riwayat, usulan; query filter ikut supaya "Kembali" memulihkannya).
+ *   Setujui/Tolak, `versi`, 409/404 ditangani halaman itu; antrean dimuat ulang saat kembali.
  * - State V5: memuat `UiTableSkeleton`, kosong `UiStateMessage`, galat "Muat Ulang", jaringan terputus "Coba Lagi".
  * - `table-fill` di dalam `UiCard fill` halaman (header sticky, hanya badan tabel yang menggulir).
  */
@@ -17,10 +18,8 @@ import { ClipboardCheck } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import PengajuanBiodataDialog from '@/features/kepegawaian/components/PengajuanBiodataDialog.vue'
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 import { isApiError } from '@/lib/axios'
-import type { ApprovalAksi } from '@/shared/components/approvalActions'
 import {
   UiButton,
   UiExportMenu,
@@ -37,7 +36,7 @@ import {
 } from '@/shared/ui'
 import { formatApiDateTime } from '@/shared/utils/dateTime'
 
-import { useRingkasanNotifikasi } from '../composables/useRingkasanNotifikasi'
+import { DETAIL_REVIEW_ROUTE } from '../routes.notifikasi'
 import { notifikasiService } from '../services/notifikasi.service'
 import type { AntreanApproval, ItemAntrean, QueryAntrean } from '../types'
 
@@ -48,7 +47,6 @@ const TH = 'bg-slate-50 px-5 pb-3 pt-4 align-bottom text-[0.8125rem] font-semibo
 const route = useRoute()
 const router = useRouter()
 const toast = useToast()
-const { muatUlang: muatUlangRingkasan } = useRingkasanNotifikasi()
 
 const data = ref<AntreanApproval | null>(null)
 const memuat = ref(false)
@@ -157,27 +155,9 @@ function pilihLingkup(v: string | number | null | undefined): void {
 const adaFilter = computed(() => Boolean(jenis.value || lingkup.value || search.value))
 
 // ── Aksi Proses ──────────────────────────────────────────────────────────────────────────────────────────────────
-const prosesOpen = ref(false)
-const prosesMode = ref<ApprovalAksi>('setujui')
-const prosesBaris = ref<ItemAntrean | null>(null)
-
+/** CR-241: semua jenis di antrean membuka Detail Review (halaman penuh). `id` rute = id baris; query filter ikut. */
 function proses(row: ItemAntrean): void {
-  if (row.jenis === 'biodata') {
-    prosesBaris.value = row
-    prosesMode.value = 'setujui'
-    prosesOpen.value = true
-    return
-  }
-  if (row.tautan.fe) void router.push(row.tautan.fe)
-}
-
-async function segarkan(): Promise<void> {
-  await Promise.all([muat(), muatUlangRingkasan()])
-}
-
-function onProcessed(hasil: { pengajuan: { flag_update: number | string } }): void {
-  toast.success(Number(hasil.pengajuan.flag_update) === 3 ? 'Pengajuan perubahan data umum disetujui.' : 'Pengajuan perubahan data umum ditolak.')
-  void segarkan()
+  void router.push({ name: DETAIL_REVIEW_ROUTE, params: { jenis: row.jenis, id: String(row.id) }, query: route.query })
 }
 
 // ── Ekspor ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -316,16 +296,5 @@ async function ekspor(): Promise<void> {
         @update:page="(p) => setQuery({ page: p > 1 ? String(p) : undefined }, false)"
       />
     </template>
-
-    <PengajuanBiodataDialog
-      v-if="prosesBaris"
-      v-model:open="prosesOpen"
-      v-model:mode="prosesMode"
-      mode-bisa-ganti
-      :id-hist="prosesBaris.id"
-      :nama="prosesBaris.nama"
-      @processed="onProcessed"
-      @stale="segarkan"
-    />
   </div>
 </template>

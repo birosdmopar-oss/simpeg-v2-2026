@@ -37,7 +37,7 @@ describe('HistoriApprovalTab V5', () => {
 
     expect(wrapper.find('.table-fill [data-testid="histori-table"]').exists()).toBe(true)
     expect(wrapper.findAll('thead th')[0].classes()).toContain('bg-slate-50')
-    expect(wrapper.findAll('thead th').map((th) => th.text())).toEqual(['Waktu', 'Jenis', 'Pegawai', 'Status', 'Aksi'])
+    expect(wrapper.findAll('thead th').map((th) => th.text())).toEqual(['Waktu', 'Jenis', 'Pegawai', 'Status', 'Approver', 'Alasan', 'Aksi'])
     const badge = wrapper.get('[data-testid="histori-row-alamat:5"] td:nth-child(4) span')
     expect(badge.text()).toBe('Disetujui')
     expect(badge.find('span.rounded-full[aria-hidden="true"]').exists()).toBe(true)

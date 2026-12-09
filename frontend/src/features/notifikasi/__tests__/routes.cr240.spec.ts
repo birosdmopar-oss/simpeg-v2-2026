@@ -121,3 +121,19 @@ describe('redirect /biodata/pengajuan (CR-240)', () => {
     expect(router.currentRoute.value.fullPath).toBe('/notifikasi/butuh-approval?jenis=biodata')
   })
 })
+
+describe('route Detail Review / Detail History (CR-241)', () => {
+  it('path, nama, mode, dan role [1, 3] (bukan role 2)', () => {
+    const peta = Object.fromEntries(notifikasiRoutes.map((r) => [r.path, r]))
+    const review = peta['/notifikasi/butuh-approval/:jenis/:id']
+    const hist = peta['/notifikasi/histori-approval/:jenis/:id']
+    expect(review.name).toBe('notifikasi-detail-review')
+    expect(hist.name).toBe('notifikasi-detail-histori')
+    expect(review.meta?.mode).toBe('review')
+    expect(hist.meta?.mode).toBe('histori')
+    expect(review.meta?.roles).toEqual([Role.SUPER_ADMIN, Role.ADMIN_SATKER])
+    expect(hist.meta?.roles).toEqual([Role.SUPER_ADMIN, Role.ADMIN_SATKER])
+    expect(review.meta?.roles).not.toContain(Role.PEGAWAI)
+    expect(review.beforeEnter).toBeUndefined()
+  })
+})

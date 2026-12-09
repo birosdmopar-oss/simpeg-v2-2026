@@ -9,6 +9,7 @@ Kontrak API: `backend/app/Controllers/Api/Notifikasi/README.md`. PRD Fase 7 v2.0
 | `composables/useRingkasanNotifikasi.ts` | Ringkasan lonceng: SATU instance bersama, polling 60 detik saat tab terlihat, berhenti saat pemakai terakhir dilepas; galat mempertahankan nilai terakhir; `null` sumber ≠ 0 |
 | `views/NotifikasiPage.vue` | `/notifikasi` = daftar notifikasi (role 2, 3, 6, 7); di atasnya entri "Tiket Halo Simpeg (n)" (H8-15 (b), MAKE-073): angka `tiket_belum_dibaca`, tujuan `tujuanEntriTiket` (`features/halo-simpeg/entriTiket.ts`), hanya `NOTIFIKASI_ROLES` dan bila > 0 |
 | `views/ButuhApprovalPage.vue` | `/notifikasi/butuh-approval` (CR-240): kartu grup non-antrean (`grup`: Konket/Berita/LKH/cuti/TB/IB/PMK, menaut `url_fe`) + tabel terpadu untuk role 1/3; role 2 hanya kartu |
+| `views/DetailApprovalPage.vue` | CR-241: Detail Review `/notifikasi/butuh-approval/:jenis/:id` (`meta.mode` `review`) dan Detail History hanya-baca `/notifikasi/histori-approval/:jenis/:id` (`histori`); role 1/3 (`NOTIFIKASI_DETAIL_APPROVAL_ROLES`). `GET notifikasi/approval/{jenis}/{id}` (bentuk datar sejajar CR-242 + `aksi.proses`, `versi`, `tahap`, `tautan{api_proses, fe_sumber}`): Informasi Pengajuan (`UiDescriptionList`), penanda "Pengajuan Sendiri", stepper chip dari `tahap`, `PerubahanApprovalTabel` (biodata Menunggu: Sekarang ↔ Diajukan; selain itu Diajukan saja, tanpa snapshot), Dokumen Pendukung (`UiBarisBerkas`, unduh `url_unduh` berlingkup proses), alert hasil + alasan. Setujui/Tolak = `ApprovalDialog` → `POST tautan.api_proses {aksi, reason_note, versi}`; 409/404 → toast + muat ulang; sukses → toast + kembali ke antrean |
 | `views/HistoriApprovalPage.vue` | `/notifikasi/histori-approval`: isi `HistoriApprovalTab` (tidak berubah, P-23) |
 | `components/AntreanApprovalTabel.vue` | Tabel antrean terpadu `GET notifikasi/butuh-approval/antrean` (kolom legacy UPDATED AT/JENIS DATA/KETERANGAN/NIP/NAMA/SATUAN KERJA/Aksi), filter Unit/Satker + Jenis + cari disinkron ke URL, paginasi server, ekspor XLSX, state V5; aksi baris = tombol ikon "Proses" |
 | `components/DaftarNotifikasiTab.vue`, `HistoriApprovalTab.vue` | Daftar (tombol ikon Buka → Tandai dibaca → Hapus + ConfirmDialog); Histori (bulan, ikon Buka) |
@@ -43,7 +44,7 @@ Kontrak API: `backend/app/Controllers/Api/Notifikasi/README.md`. PRD Fase 7 v2.0
 ## Catatan
 - Tab Histori Approval mengikuti Figma Flow 14 (CR-232): tabel V5 (header abu sticky, badge ber-titik, `UiPagination`),
   `table-fill` di dalam `UiCard fill`, kosong/galat/jaringan = `UiStateMessage` (`no-data` / `error` + "Muat Ulang" /
-  `offline` + "Coba Lagi"). Filter jenis/status, kolom approver, dan detail hanya-baca (P-6) belum ada. Halaman lain
+  `offline` + "Coba Lagi"). CR-241: kolom Approver + Alasan dan satu ikon per baris ("Lihat detail" bila `url_detail_fe`, selain itu "Buka"). Filter jenis/status/satker/tanggal Figma belum ada (di luar P-6). Halaman lain
   (Notifikasi, Butuh Approval) tanpa frame Figma: mengikuti pola halaman daftar lain (AGENTS.md §3.6).
 - "Buka" menandai dibaca lalu membuka `url_fe` (Q7-31). Hapus hanya untuk notifikasi riwayat (`dapat_dihapus`, Q7-33).
 - **CR-242 History Pengajuan (P-7, role 2/6/7, Figma Flow 08)** — kontrak `GET notifikasi/pengajuan*` di

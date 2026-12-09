@@ -12,6 +12,9 @@ export const NOTIFIKASI_HAPUS_ROLES: readonly RoleCode[] = [Role.SUPER_ADMIN, Ro
 /** Butuh approval & histori approval (`NC:39,68`). */
 export const NOTIFIKASI_APPROVAL_ROLES: readonly RoleCode[] = [Role.SUPER_ADMIN, Role.PEGAWAI, Role.ADMIN_SATKER]
 
+/** CR-241: Detail Review / Detail History (`notifikasi/approval/*`) — role 1/3 saja; role 2 berhenti di router. */
+export const NOTIFIKASI_DETAIL_APPROVAL_ROLES: readonly RoleCode[] = [Role.SUPER_ADMIN, Role.ADMIN_SATKER]
+
 /**
  * CR-242 (P-7): tab History Pengajuan, Detail Pengajuan, dan panel lonceng — pegawai UL 2/6/7 (filter route backend
  * `notifikasi/pengajuan*`).
