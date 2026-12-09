@@ -77,7 +77,9 @@ final class PusatNotifikasiTest extends DatabaseTestCase
             $this->assertSame('private, no-store', $res->response()->getHeaderLine('Cache-Control'), 'CR-147: tepat satu nilai');
 
             $data = $this->json($res)['data'];
-            $this->assertSame(['notifikasi_belum_dibaca', 'butuh_approval', 'berita_belum_dibaca', 'tiket_belum_dibaca', 'diperbarui_at'], array_keys($data), "role {$role}");
+            $this->assertSame(['notifikasi_belum_dibaca', 'butuh_approval', 'akses_approval', 'berita_belum_dibaca', 'tiket_belum_dibaca', 'diperbarui_at'], array_keys($data), "role {$role}");
+            // CR-240 K-5: role 1/3 selalu; role 2 tanpa bawahan LKH / petugas layanan aktif = false; role lain false.
+            $this->assertSame(in_array($role, [Role::SUPER_ADMIN, Role::ADMIN_SATKER], true), $data['akses_approval'], "akses_approval role {$role}");
             $this->assertSame(0, $data['notifikasi_belum_dibaca']);
             $this->assertSame(0, $data['butuh_approval']);
             $this->assertSame(0, $data['berita_belum_dibaca'], 'sumber berita F-07 (SumberBerita): tanpa berita terbit = 0');
@@ -250,7 +252,9 @@ final class PusatNotifikasiTest extends DatabaseTestCase
         $data = $this->json($this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/butuh-approval'))['data'];
 
         $grup = array_column($data['grup'], 'jumlah', 'kode');
-        $this->assertSame(2, $grup['riwayat']);
+        // CR-240: riwayat/usulan/biodata = satu grup `antrean` (badge dari hitungan UNION).
+        $this->assertSame(2, $grup['antrean']);
+        $this->assertSame('/notifikasi/butuh-approval', array_column($data['grup'], 'url_fe', 'kode')['antrean']);
         $this->assertSame(1, $grup['konket']);
         $this->assertSame($data['total'], array_sum($grup));
         $this->assertSame(["alamat:{$kedua}", "alamat:{$menunggu}"], array_column($data['riwayat']['items'], 'id'));

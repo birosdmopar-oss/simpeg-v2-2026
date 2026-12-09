@@ -29,6 +29,8 @@ antarmuka `Interfaces/Notifikasi/`.
 | `POST notifikasi/baca` | 2, 3, 6, 7 | Body `{ ids: ["<sumber>:<id>", ...] }` (1–100) atau `{ semua: true }` → `{ diubah }` |
 | `DELETE notifikasi/{sumber}/{id}` | 1, 2, 6, 7 [K `NC:120`] | S2 → `show_notif` 2 [K] → `{ dihapus: true }`. S1 layanan / bukan milik / tidak ada → 404 (Q7-33) |
 | `GET notifikasi/butuh-approval?page=&per_page=` | 1, 2, 3 [K `NC:39`] | `{ total, grup, riwayat }`. Rincian di bawah tabel |
+| `GET notifikasi/butuh-approval/antrean?jenis=&unit=\|satker=&search=&page=&per_page=` | 1, 3 | **CR-240** antrean terpadu. Lihat bagian CR-240 |
+| `GET notifikasi/butuh-approval/antrean/xlsx?jenis=&unit=\|satker=&search=` | 1, 3 | **CR-240** XLSX antrean (K-6 [V2]) |
 | `GET notifikasi/histori-approval?bulan=YYYY-MM&page=&per_page=` | 1, 2, 3 [K `NC:68`] | `{ bulan, pilihan_bulan (12 bulan terakhir, bulan ini dulu), items, total, page, per_page }`. Bulan di luar daftar → 422 |
 
 Rincian `GET notifikasi`:
@@ -38,11 +40,88 @@ Rincian `GET notifikasi`:
 
 Rincian `GET notifikasi/butuh-approval`:
 - `grup`: daftar `{ kode, label, jumlah, url_fe }`. Grup bernilai 0 tidak dikirim.
+  - CR-240: role 1/3 = grup `antrean` ("Butuh Approval", `url_fe` `/notifikasi/butuh-approval`, jumlah = Σ hitungan antrean
+    terpadu) + `konket` + `berita` (role 1). Grup `riwayat`, `karpeg`/`kariskarsu`, dan `biodata` lama digabung ke `antrean`.
+  - Role 2: `lkh`, `cuti`, `tb`, `ib`, `pmk` (tetap).
 - `riwayat`: daftar item riwayat lintas pegawai yang menunggu proses (role 1/3; `null` untuk role 2). Bentuk item = item
-  daftar + `nip`, `nama`.
+  daftar + `nip`, `nama`. **Usang (CR-240)** — dipertahankan selama transisi sampai FE CR-240 di main, lalu dibuang.
+
+### CR-240 — antrean Butuh Approval terpadu (P-5, putusan Horii 09-12-2026 K-1..K-12)
+Spesifikasi `0912_cr240_spesifikasi.md` R1. Legacy `need_approval` (`L_notification.php:1634-2362`, `list_na.php`).
+
+**Jenis per role** (`opsi_jenis`, urut abjad label `LN:2387`; label legacy K-3):
+
+| Kode | Label | Role 1 | Role 3 |
+|---|---|---|---|
+| `biodata` | Data Umum | ✓ | ✓ |
+| `pendidikan`, `diklat`, `seminar`, `organisasi`, `keluarga`, `alamat`, `skp` | Pendidikan, Pelatihan, Kursus / Seminar, Organisasi, Keluarga, Alamat, Sasaran Kerja | ✓ | ✓ |
+| `kp`, `jabatan`, `kgb`, `tanda-jasa` (K-2, alur Admin yang masih menunggu) | Kenaikan Pangkat, Jabatan, KGB, Tanda Jasa | ✓ | ✓ |
+| `ak` (K-2, status 0 saja `LN:1700`) | Angka Kredit | ✓ | — |
+| `karpeg`, `kariskarsu` (K-1 [V2]; legacy: petugas layanan role 2) | KARPEG, KARISKARSU | ✓ | — |
+
+- **Status (K-11 [V2]):** `StatusRiwayat::berlaku()` ∩ {0, 3} ∩ pemetaan Definisi; role 3 dan AK hanya 0. Selama
+  `Config\Kepegawaian::$statusDiprosesAktif` = false hanya 0 (baris 3 tidak bisa diproses). Legacy SA `NOT IN (1,2,10)`
+  (`LN:1709`) menampilkan 3. Biodata = `pegawai_hist.flag_update` 1.
+- **Lingkup:** jalur PROSES `PegawaiScope::terapkanKeQueryProses` per cabang. Scope tanpa `PegawaiScopeProsesInterface` →
+  tidak ada baris (fail-closed, bukan jalur DAFTAR). Catatan: grup Konket dan `riwayat` (usang) di `butuh-approval` masih
+  jatuh ke `terapkanKeQuery` bila scope tanpa interface proses; dibersihkan saat `riwayat` dibuang.
+- Jenis tanpa status menunggu yang berlaku → cabang kosong (`1 = 0`), bukan `IN ()`.
+- **Query:**
+  - `jenis` = kode (boleh dipisah koma) dari `opsi_jenis`, selain itu 422;
+  - `unit` **atau** `satker` = id dari `opsi_lingkup` (keduanya → 422, di luar → 403);
+  - `search` = nama/NIP (biodata: `pegawai_hist.nama`);
+  - `per_page` 20, maks 50.
+- **Respons:**
+  - `{ items, total, page, per_page, jumlah_per_jenis, opsi_jenis, opsi_lingkup }`.
+  - `total` = setelah semua filter.
+  - `jumlah_per_jenis` = lingkup + unit/satker + search **tanpa** filter `jenis` (jenis tanpa baris tidak dikirim).
+  - `opsi_lingkup` = `[{ tipe: "unit", id, label, satker: [{ id, label }] }]`:
+    - role 1: semua unit + satker aktif;
+    - admin bersatker: `[]`;
+    - admin unit: unitnya + satkernya; Destinasi + satker BPO 37/38/41 ([V2]: legacy menambah unit 7 + BPO untuk semua admin
+      unit `LN:2407-2413`).
+- **Item:**
+  `{ ref: "<jenis>:<id>", jenis, label_jenis, id, nip, nama, satker, id_unit, id_satker, keterangan, status, status_label, waktu, versi, milik_sendiri, tautan: { fe, api_detail, api_proses } }`.
+  - `waktu` = ISO UTC dari `updated_at`; Data Umum dan AK `COALESCE(updated_at, created_at)` (`LN:1844`, `LN:1811`).
+    Ekspresi statis per jenis (tanpa SHOW COLUMNS per request).
+  - `versi` = `updated_at` mentah — kirim ke `api_proses` (409 `pengajuan_berubah` / `pengajuan_sudah_diproses`, 404 ditarik).
+  - `nama` bergelar (biodata dari `pegawai_hist` `LN:1855`).
+  - `keterangan` ikut legacy per jenis (K-4, `LN:1738-1819`, `LN:1604, 1609`, Data Umum `LN:1860` + kelompok isian
+    CR-228 [V2]); sumber satu kelas `Libraries/Notifikasi/Pusat/KeteranganAntrean`.
+  - `milik_sendiri` = NIP baris = NIP akun (P-13; proses tetap boleh, aktor tercatat di `audit_logs` lewat `withActor`).
+  - `tautan`:
+    - riwayat `fe` = `/pegawai/{nip}?tab={jenis}`;
+    - usulan `/karpeg-karis?jenis={jenis}`;
+    - biodata `fe` = `null` (FE membuka `PengajuanBiodataDialog`), `api_detail` = `biodata/pengajuan/{id}`;
+    - riwayat/usulan `api_detail` = `pegawai/{nip}/riwayat/{jenis}/{id}`, `api_proses` = `…/process`.
+- **Urutan:** `waktu` DESC, `jenis`, `id` DESC (legacy `krsort` `LN:1823-1828`). Paginasi + total di server, tanpa batas
+  500 (K-9).
+- **Badge (§3.3):** grup `antrean` di `butuh-approval` dan bagian antrean `ringkasan.butuh_approval` diturunkan dari hitungan
+  UNION yang sama (`AntreanApproval::hitung()` = Σ `jumlah_per_jenis` tanpa filter).
+- **XLSX (K-6 [V2], CSV tidak dibawa):**
+  - filter dan urutan sama, tanpa paginasi;
+  - kolom ekspor legacy `UPDATED AT` (WIB "d M Y, H:i"), `JENIS DATA`, `KETERANGAN`, `NIP`, `NAMA`, `SATUAN KERJA`
+    (`list_na.php:154-186`);
+  - lebih dari 20.000 baris → 422;
+  - urutan F-09: hitung → > 20.000 → 422 → throttle 6/menit per akun (kunci sama dengan Dokumen F-09) → 429 → baru ambil
+    data (permintaan 422 tidak memakan jatah);
+  - audit `dokumen_unduhan` (`entity_id` `butuh-approval`, `parameter` = filter dengan `search` mentah);
+  - berkas `butuh_approval_{YmdHis}.xlsx`.
+- **Indeks:** DBV-038 `(status)` pada `riwayat_organisasi`, `riwayat_seminar`, `riwayat_kp`, `riwayat_mutasi_jabatan`,
+  `riwayat_ak`, `riwayat_karpeg`, `riwayat_kariskarsu` (badge dihitung per poll lonceng).
 
 ### Kontrak lonceng (Jalur D dan FE)
-`{ notifikasi_belum_dibaca: int, butuh_approval: int, berita_belum_dibaca: int|null, tiket_belum_dibaca: int|null, diperbarui_at }`.
+`{ notifikasi_belum_dibaca: int, butuh_approval: int, akses_approval: bool, berita_belum_dibaca: int|null, tiket_belum_dibaca: int|null, diperbarui_at }`.
+- `akses_approval` (CR-240 K-5, aditif) = menu Butuh/Histori Approval tampil:
+  - role 1/3 `true`;
+  - role 2 `true` bila atasan LKH (ada `riwayat_lckh.nip_atasan` = NIP sendiri, status apa pun) **atau** petugas layanan aktif
+    (`petugas_layanan` status 1 dengan `jenis_layanan` status 1) [K `MY_Controller:46-62`]; cuti tidak ikut;
+  - role lain `false` (role 7 tidak: legacy hanya mengisi penanda untuk UserLevel 2).
+- **R2 (putusan Horii 09-12-2026):** role 2 dengan `akses_approval = false` (mis. atasan yang hanya menyetujui cuti) →
+  `butuh_approval = 0` dan `GET notifikasi/butuh-approval` = `{ total: 0, grup: [], riwayat: null }`, walau antrean
+  cuti/TB/IB/PMK-nya berisi. Badge selalu = isi halaman Butuh Approval yang tertutup baginya (legacy menghitung `tna` hanya
+  untuk petugas, [K `MY_Controller:127-165`]). Begitu penanda petugas ada, semua grup role 2 (LKH, cuti, TB, IB, PMK)
+  terhitung seperti sebelumnya.
 - `null` = sumber belum tersedia, bukan 0.
 - `tiket_belum_dibaca` (MAKE-071, PRD Fase 8 v1.3 §6.2, AC-E06.9) = `total` `GET halo-simpeg/tiket/ringkasan`: tiket milik sendiri
   `is_read = 2` + (bila petugas aktif) tiket kategori yang dipegang `is_read_off = 2` yang bukan milik sendiri. Role 1–7 berupa
@@ -95,8 +174,8 @@ daftar notifikasi `LN:3052-3300`). Kode: `PengajuanSayaController`, logika `Libr
   - Semua role di atas juga mendapat Konket, LKH, biodata, dan S1 (bila akun ber-NIP).
   - Role 3: berita (adapter) [K `LN:2886-3050`].
 - **Butuh approval:**
-  - Role 1: riwayat self-service status 0/3, usulan Karpeg/Karis, biodata, Konket `W` induk, berita.
-  - Role 3: riwayat status 0, biodata, Konket, dalam lingkup jalur proses PegawaiScope.
+  - Role 1: antrean terpadu CR-240 (biodata, riwayat self-service, Karpeg/Karis, alur Admin K-2), Konket `W` induk, berita.
+  - Role 3: antrean terpadu CR-240 (tanpa Karpeg/Karis dan AK), Konket, dalam lingkup jalur proses PegawaiScope.
   - Role 2: LKH atasan, cuti AL/PyB, TB/IB/PMK PIC, dihitung lewat service antrean modul masing-masing (kondisi tunggal
     dengan halaman modul).
 - **Histori approval:**

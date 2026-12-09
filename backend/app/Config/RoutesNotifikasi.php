@@ -19,6 +19,10 @@ $routes->group('api/v1', ['namespace' => 'App\Controllers\Api\Notifikasi', 'filt
     $approval = ['filter' => Role::filter(Role::SUPER_ADMIN, Role::PEGAWAI, Role::ADMIN_SATKER)];
 
     $routes->get('notifikasi/ringkasan', 'NotifikasiController::ringkasan');
+    // CR-240 (P-5): antrean terpadu role 1/3 (role 2 tetap kartu grup di `butuh-approval`); XLSX K-6 [V2].
+    $antrean = ['filter' => Role::filter(Role::SUPER_ADMIN, Role::ADMIN_SATKER)];
+    $routes->get('notifikasi/butuh-approval/antrean', 'NotifikasiController::antrean', $antrean);
+    $routes->get('notifikasi/butuh-approval/antrean/xlsx', 'NotifikasiController::antreanXlsx', $antrean);
     $routes->get('notifikasi/butuh-approval', 'NotifikasiController::butuhApproval', $approval);
     $routes->get('notifikasi/histori-approval', 'NotifikasiController::historiApproval', $approval);
     $routes->post('notifikasi/baca', 'NotifikasiController::baca', $daftar);

@@ -114,12 +114,15 @@ final class KontrakMatriksRoleTest extends CIUnitTestCase
             // F-08 Pusat Notifikasi (MAKE-085, PRD Fase 7 v2.0 §6, Q7-29 ikut legacy): daftar/baca `hr/notification/index`
             // = 2, 3, 6, 7 (`NC:12`); hapus = 1, 2, 6, 7 (`NC:120`); butuh approval & histori = 1, 2, 3 (`NC:39,68`);
             // ringkasan lonceng = semua role login (`MY_Controller:20-175`).
-            'GET api/v1/notifikasi/ringkasan'          => self::JWT,
-            'GET api/v1/notifikasi/butuh-approval'     => [1, 2, 3],
-            'GET api/v1/notifikasi/histori-approval'   => [1, 2, 3],
-            'POST api/v1/notifikasi/baca'              => [2, 3, 6, 7],
-            'GET api/v1/notifikasi'                    => [2, 3, 6, 7],
-            'DELETE api/v1/notifikasi/([^/]+)/([^/]+)' => [1, 2, 6, 7],
+            'GET api/v1/notifikasi/ringkasan'      => self::JWT,
+            'GET api/v1/notifikasi/butuh-approval' => [1, 2, 3],
+            // CR-240 (P-5): antrean terpadu + XLSX = 1, 3 (role 2 tetap kartu grup di `butuh-approval`).
+            'GET api/v1/notifikasi/butuh-approval/antrean'      => [1, 3],
+            'GET api/v1/notifikasi/butuh-approval/antrean/xlsx' => [1, 3],
+            'GET api/v1/notifikasi/histori-approval'            => [1, 2, 3],
+            'POST api/v1/notifikasi/baca'                       => [2, 3, 6, 7],
+            'GET api/v1/notifikasi'                             => [2, 3, 6, 7],
+            'DELETE api/v1/notifikasi/([^/]+)/([^/]+)'          => [1, 2, 6, 7],
             // CR-242 History Pengajuan pegawai (UL_PEGAWAI).
             'GET api/v1/notifikasi/pengajuan'                  => [2, 6, 7],
             'GET api/v1/notifikasi/pengajuan/([^/]+)/([0-9]+)' => [2, 6, 7],

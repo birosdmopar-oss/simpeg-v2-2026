@@ -7,16 +7,22 @@ namespace App\Libraries\Notifikasi\Pusat;
 use App\Constants\Role;
 use App\Exceptions\ForbiddenException;
 use App\Exceptions\NotFoundException;
+use App\Exceptions\TooManyRequestsException;
 use App\Exceptions\ValidationException;
 use App\Interfaces\Kepegawaian\PegawaiScopeInterface;
 use App\Interfaces\Kepegawaian\RiwayatRegistryInterface;
 use App\Interfaces\Notifikasi\RingkasanTiketInterface;
 use App\Interfaces\Notifikasi\SumberNotifikasiInterface;
 use App\Libraries\Auth\AuthContext;
+use App\Libraries\Dashboard\Dokumen\DokumenService;
+use App\Libraries\Kepegawaian\Pegawai\EksporTabel;
 use App\Libraries\ListQuery;
+use App\Models\AuditLogModel;
 use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\I18n\Time;
+use CodeIgniter\Throttle\ThrottlerInterface;
 use Config\Database;
+use Config\Services;
 
 /**
  * F-08 Pusat Notifikasi & Inbox (MAKE-085, PRD Fase 7 v2.0 §5.9) — agregator BACA-SAJA + penanda baca/hapus.
@@ -41,6 +47,12 @@ final class PusatNotifikasiService
     public const BATAS_GABUNGAN = 500;
 
     public const MAKS_ID_BACA = 100;
+
+    /** CR-240 K-6: batas baris ekspor antrean (pola `PegawaiService::MAKS_EKSPOR`). */
+    public const MAKS_EKSPOR = 20000;
+
+    /** Kolom ekspor legacy (kolom tampak tanpa tombol, `list_na.php:65-75, 154-186`). */
+    public const KOLOM_EKSPOR = ['UPDATED AT', 'JENIS DATA', 'KETERANGAN', 'NIP', 'NAMA', 'SATUAN KERJA'];
 
     private const POLA_ID = '/^([a-z][a-z0-9-]*):([1-9][0-9]{0,18})$/';
 
@@ -85,7 +97,7 @@ final class PusatNotifikasiService
     /**
      * Kontrak lonceng (PRD Fase 7 v2.0 §7 C → D).
      *
-     * @return array{notifikasi_belum_dibaca: int, butuh_approval: int, berita_belum_dibaca: int|null, tiket_belum_dibaca: int|null, diperbarui_at: string}
+     * @return array{notifikasi_belum_dibaca: int, butuh_approval: int, akses_approval: bool, berita_belum_dibaca: int|null, tiket_belum_dibaca: int|null, diperbarui_at: string}
      */
     public function ringkasan(AuthContext $auth): array
     {
@@ -103,9 +115,14 @@ final class PusatNotifikasiService
             }
         }
 
+        // CR-240 K-5: penanda menu Butuh/Histori Approval (legacy `MY_Controller:46-62`), aditif. R2: role 2 tanpa akses
+        // → butuh_approval 0 (badge = isi halaman); nilai akses dipakai ulang agar tidak dihitung dua kali.
+        $akses = $this->approval->aksesApproval($auth);
+
         return [
             'notifikasi_belum_dibaca' => $belum,
-            'butuh_approval'          => in_array($role, self::ROLE_APPROVAL, true) ? $this->approval->total($auth) : 0,
+            'butuh_approval'          => in_array($role, self::ROLE_APPROVAL, true) ? $this->approval->total($auth, $akses) : 0,
+            'akses_approval'          => $akses,
             'berita_belum_dibaca'     => $this->berita->tersedia() ? $this->berita->jumlahLonceng($auth) : null,
             'tiket_belum_dibaca'      => $this->tiket->jumlahBelumDibaca($auth),
             'diperbarui_at'           => (string) self::iso(Time::now('UTC')->toDateTimeString()),
@@ -248,6 +265,72 @@ final class PusatNotifikasiService
         }
 
         return ['total' => array_sum(array_column($grup, 'jumlah')), 'grup' => $grup, 'riwayat' => $riwayat];
+    }
+
+    /**
+     * CR-240: antrean Butuh Approval terpadu role 1/3 (`GET notifikasi/butuh-approval/antrean`).
+     *
+     * @param array<string, mixed> $query jenis, unit|satker, search, page, per_page
+     *
+     * @return array<string, mixed>
+     */
+    public function antrean(AuthContext $auth, array $query): array
+    {
+        $hasil          = $this->approval->antrean()->daftar($auth, $query);
+        $hasil['items'] = array_map(self::keluaran(...), $hasil['items']);
+
+        return $hasil;
+    }
+
+    /**
+     * CR-240 K-6 [V2]: XLSX antrean sesuai filter (kolom ekspor legacy `list_na.php:154-186`; CSV tidak dibawa). Batas
+     * {@see self::MAKS_EKSPOR} baris (lebih → 422), throttle unduhan 6/menit per akun, audit `dokumen_unduhan`.
+     *
+     * @param array<string, mixed> $query
+     *
+     * @return array{isi: string, nama: string, mime: string}
+     */
+    public function antreanXlsx(AuthContext $auth, array $query, ?ThrottlerInterface $throttler = null): array
+    {
+        // Urutan F-09 (`DokumenService::unduh`): hitung → 422 bila melebihi batas → throttle → baru ambil + hidrasi.
+        $hasil = $this->approval->antrean()->semua($auth, $query, self::MAKS_EKSPOR, static function () use ($auth, $throttler): void {
+            if (! ($throttler ?? Services::throttler())->check('dok_unduh_' . ($auth->idPengguna() ?? 0), DokumenService::UNDUH_PER_MENIT, MINUTE, 1)) {
+                throw new TooManyRequestsException('Terlalu banyak unduhan dokumen. Coba lagi dalam satu menit.');
+            }
+        });
+
+        if ($hasil['total'] > self::MAKS_EKSPOR) {
+            throw ValidationException::forField('jenis', 'Hasil melebihi ' . number_format(self::MAKS_EKSPOR, 0, ',', '.') . ' baris. Persempit filter.');
+        }
+
+        $baris = array_map(static fn (array $i): array => [
+            self::waktuPengguna((string) ($i['waktu'] ?? '')), (string) $i['label_jenis'], (string) $i['keterangan'], (string) $i['nip'], (string) $i['nama'], (string) ($i['satker'] ?? ''),
+        ], $hasil['items']);
+
+        (new AuditLogModel($this->db))->record(DokumenService::ENTITY_AUDIT, 'butuh-approval', 'create', null, [
+            'jenis'        => 'butuh-approval',
+            'format'       => 'xlsx',
+            'parameter'    => $hasil['filter'],
+            'jumlah_baris' => count($baris),
+        ], $auth->idPengguna(), $auth->nip());
+
+        return [
+            'isi'  => EksporTabel::xlsx(self::KOLOM_EKSPOR, $baris, 'Butuh Approval'),
+            'nama' => 'butuh_approval_' . Time::now('Asia/Jakarta')->format('YmdHis') . '.xlsx',
+            'mime' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ];
+    }
+
+    /**
+     * Waktu UTC (kolom audit) → "d M Y, H:i" WIB (legacy `dateTimeUser_format` `list_na.php:132`).
+     */
+    private static function waktuPengguna(string $utc): string
+    {
+        if (preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $utc) !== 1 || str_starts_with($utc, '0000')) {
+            return '';
+        }
+
+        return Time::parse($utc, 'UTC')->setTimezone('Asia/Jakarta')->format('d M Y, H:i');
     }
 
     /**

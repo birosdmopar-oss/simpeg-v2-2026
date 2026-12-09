@@ -31,6 +31,11 @@ use CodeIgniter\Database\BaseConnection;
  *   (satu sumber kondisi dengan halaman modul, B-F8-1); bukan petugas/atasan → 0.
  *
  * Grup tanpa halaman antrean di v2 (riwayat lintas pegawai) mengembalikan daftar item; grup lain hanya jumlah + tautan.
+ *
+ * CR-240 (P-5, putusan Horii 09-12-2026): role 1/3 — biodata, riwayat, usulan Karpeg/Karis, dan riwayat alur Admin K-2
+ * menjadi SATU grup `antrean` ("Butuh Approval") yang jumlahnya diturunkan dari hitungan UNION {@see AntreanApproval}
+ * (sumber yang sama dengan daftar terpadu dan `jumlah_per_jenis`); Konket dan Berita tetap kartu (b-N5).
+ * `aksesApproval()` = penanda menu Butuh/Histori Approval (K-5, legacy `MY_Controller:46-62`).
  */
 final class ButuhApproval
 {
@@ -41,6 +46,10 @@ final class ButuhApproval
      */
     public const BATAS_GABUNGAN = 500;
 
+    public const URL_ANTREAN = '/notifikasi/butuh-approval';
+
+    private readonly AntreanApproval $antrean;
+
     /**
      * @param array<string, Closure(AuthContext): int> $penghitungLayanan kode => penghitung (default service modul)
      */
@@ -50,7 +59,43 @@ final class ButuhApproval
         private readonly PegawaiScopeInterface $scope,
         private readonly SumberNotifikasiInterface $berita,
         private ?array $penghitungLayanan = null,
+        ?AntreanApproval $antrean = null,
     ) {
+        $this->antrean = $antrean ?? new AntreanApproval($db, $registry, $scope);
+    }
+
+    public function antrean(): AntreanApproval
+    {
+        return $this->antrean;
+    }
+
+    /**
+     * K-5 (legacy `MY_Controller:46-62`): menu Butuh/Histori Approval. Role 1/3 selalu; role 2 bila atasan LKH (ada
+     * `riwayat_lckh.nip_atasan` = NIP sendiri, status apa pun) ATAU petugas layanan aktif (`petugas_layanan` status 1
+     * dengan `jenis_layanan` status 1). Cuti tidak ikut. Role lain (termasuk 7, legacy tidak pernah menampilkan) tidak.
+     */
+    public function aksesApproval(AuthContext $auth): bool
+    {
+        $role = (int) $auth->role();
+
+        if (in_array($role, [Role::SUPER_ADMIN, Role::ADMIN_SATKER], true)) {
+            return true;
+        }
+
+        $nip = (string) ($auth->nip() ?? '');
+
+        if ($role !== Role::PEGAWAI || $nip === '') {
+            return false;
+        }
+
+        if ($this->db->table('riwayat_lckh')->select('1', false)->where('nip_atasan', $nip)->limit(1)->get()->getRowArray() !== null) {
+            return true;
+        }
+
+        return $this->db->table('petugas_layanan pl')->select('1', false)
+            ->join('jenis_layanan jl', 'jl.id_jenis_layanan = pl.id_jenis_layanan')
+            ->where('pl.nip', $nip)->where('pl.status', 1)->where('jl.status', 1)
+            ->limit(1)->get()->getRowArray() !== null;
     }
 
     /**
@@ -62,9 +107,14 @@ final class ButuhApproval
     }
 
     /**
+     * CR-240 R2 (putusan Horii 09-12-2026): role 2 tanpa `aksesApproval()` (mis. atasan yang hanya menyetujui cuti) tidak
+     * punya antrean sama sekali — grup kosong, total 0 — agar badge sama dengan halaman yang tertutup baginya (K-5).
+     * Legacy hanya menghitung `tna` untuk petugas (`MY_Controller:127-165`). `$akses` = hasil `aksesApproval()` yang
+     * sudah dihitung pemanggil (hemat query); null = hitung di sini.
+     *
      * @return list<array{kode: string, label: string, jumlah: int, url_fe: ?string}>
      */
-    private function susunGrup(AuthContext $auth, bool $denganUrl): array
+    private function susunGrup(AuthContext $auth, bool $denganUrl, ?bool $akses = null): array
     {
         $role = (int) $auth->role();
 
@@ -72,16 +122,15 @@ final class ButuhApproval
             return [];
         }
 
+        if ($role === Role::PEGAWAI && ! ($akses ?? $this->aksesApproval($auth))) {
+            return [];
+        }
+
         $grup = [];
 
         if (in_array($role, [Role::SUPER_ADMIN, Role::ADMIN_SATKER], true)) {
-            $grup[] = ['kode' => 'riwayat', 'label' => 'Riwayat Pegawai', 'jumlah' => $this->jumlahRiwayat($auth), 'url_fe' => '/notifikasi/butuh-approval?grup=riwayat'];
-
-            foreach ($this->definisiUsulan($role) as $d) {
-                $grup[] = ['kode' => $d->jenis(), 'label' => $d->label(), 'jumlah' => $this->builderRiwayat($auth, $d)->countAllResults(), 'url_fe' => "/karpeg-karis?jenis={$d->jenis()}"];
-            }
-
-            $grup[] = $this->grupLayanan($auth, 'biodata', 'Pengajuan Perubahan Biodata', '/biodata/pengajuan');
+            // CR-240 §3.3: satu hitungan UNION = badge = total daftar terpadu tanpa filter.
+            $grup[] = ['kode' => 'antrean', 'label' => 'Butuh Approval', 'jumlah' => array_sum($this->antrean->hitung($auth)), 'url_fe' => self::URL_ANTREAN];
             $grup[] = ['kode' => 'konket', 'label' => 'Usulan Konket', 'jumlah' => $this->builderKonket($auth)->countAllResults(), 'url_fe' => '/konket'];
 
             if ($role === Role::SUPER_ADMIN && $this->berita->tersedia()) {
@@ -101,13 +150,19 @@ final class ButuhApproval
         return array_values(array_filter($grup, static fn (array $g): bool => $g['jumlah'] > 0));
     }
 
-    public function total(AuthContext $auth): int
+    /**
+     * @param bool|null $akses hasil `aksesApproval()` bila pemanggil sudah menghitungnya
+     */
+    public function total(AuthContext $auth, ?bool $akses = null): int
     {
-        return array_sum(array_column($this->susunGrup($auth, false), 'jumlah'));
+        return array_sum(array_column($this->susunGrup($auth, false, $akses), 'jumlah'));
     }
 
     /**
      * Item riwayat menunggu proses (role 1/3), terbaru dulu.
+     *
+     * @deprecated CR-240: digantikan {@see AntreanApproval::daftar()} (`GET notifikasi/butuh-approval/antrean`); tetap ada
+     *             selama transisi sampai FE CR-240 di main, lalu dibuang.
      *
      * @return array{items: list<array<string, mixed>>, total: int, page: int, per_page: int}
      */
@@ -156,17 +211,6 @@ final class ButuhApproval
         ];
     }
 
-    private function jumlahRiwayat(AuthContext $auth): int
-    {
-        $total = 0;
-
-        foreach ($this->definisiRiwayat((int) $auth->role()) as $d) {
-            $total += $this->builderRiwayat($auth, $d)->countAllResults();
-        }
-
-        return $total;
-    }
-
     /**
      * Riwayat self-service yang boleh diproses role pemanggil.
      *
@@ -175,14 +219,6 @@ final class ButuhApproval
     private function definisiRiwayat(int $role): array
     {
         return array_values(array_filter($this->registry->semua(), static fn (RiwayatDefinisi $d): bool => $d->alur() === AlurRiwayat::SelfService && $d->boleh(AksiRiwayat::Proses, $role)));
-    }
-
-    /**
-     * @return list<RiwayatDefinisi>
-     */
-    private function definisiUsulan(int $role): array
-    {
-        return array_values(array_filter($this->registry->semua(), static fn (RiwayatDefinisi $d): bool => $d->alur() === AlurRiwayat::Usulan && $d->boleh(AksiRiwayat::Proses, $role)));
     }
 
     private function builderRiwayat(AuthContext $auth, RiwayatDefinisi $d): BaseBuilder
@@ -239,12 +275,11 @@ final class ButuhApproval
     private function penghitung(): array
     {
         return $this->penghitungLayanan ??= [
-            'biodata' => static fn (AuthContext $a): int => (int) (service('biodataService')->antreanPengajuan($a, ['per_page' => 1])['total']),
-            'lkh'     => static fn (AuthContext $a): int => (int) (service('lkhService')->verifikasi($a, ['status' => '0', 'per_page' => 1])['meta']['total'] ?? 0),
-            'cuti'    => static fn (AuthContext $a): int => (int) (service('cutiService')->daftar($a, ['mode' => 'persetujuan', 'per_page' => 1])['total'] ?? 0),
-            'tb'      => static fn (AuthContext $a): int => (int) ((new TbService())->daftar($a, ['mode' => 'pic', 'per_page' => 1])['total']),
-            'ib'      => static fn (AuthContext $a): int => (int) ((new IbService())->daftar($a, ['mode' => 'pic', 'per_page' => 1])['total']),
-            'pmk'     => static fn (AuthContext $a): int => (int) ((new PmkPengajuanService())->daftar($a, ['mode' => 'pic', 'per_page' => 1])['total']),
+            'lkh'  => static fn (AuthContext $a): int => (int) (service('lkhService')->verifikasi($a, ['status' => '0', 'per_page' => 1])['meta']['total'] ?? 0),
+            'cuti' => static fn (AuthContext $a): int => (int) (service('cutiService')->daftar($a, ['mode' => 'persetujuan', 'per_page' => 1])['total'] ?? 0),
+            'tb'   => static fn (AuthContext $a): int => (int) ((new TbService())->daftar($a, ['mode' => 'pic', 'per_page' => 1])['total']),
+            'ib'   => static fn (AuthContext $a): int => (int) ((new IbService())->daftar($a, ['mode' => 'pic', 'per_page' => 1])['total']),
+            'pmk'  => static fn (AuthContext $a): int => (int) ((new PmkPengajuanService())->daftar($a, ['mode' => 'pic', 'per_page' => 1])['total']),
         ];
     }
 }
