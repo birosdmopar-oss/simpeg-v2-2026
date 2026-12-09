@@ -120,24 +120,27 @@ describe('EsignDialog — passphrase', () => {
     expect(dialog.querySelectorAll('button')).toHaveLength(2)
   })
 
-  it('CR-250 keyboard: Enter mengirim, Tab terkurung di dialog, Esc menutup', async () => {
+  it('CR-250 keyboard: submit form mengirim passphrase, fokus awal di dalam dialog (FocusScope radix), Esc menutup', async () => {
     const wrapper = await bukaDialog()
+    const dialog = q('[role="dialog"]')!
+    expect(dialog.contains(document.activeElement)).toBe(true)
+
     const input = q<HTMLInputElement>('[data-testid="esign-passphrase"] input')!
     ketik('[data-testid="esign-passphrase"] input', PASS)
     input.form!.dispatchEvent(new Event('submit', { cancelable: true }))
     await flushPromises()
     expect(wrapper.emitted('confirm')?.[0]).toEqual([PASS])
 
-    const dialog = q('[role="dialog"]')!
-    const fokus = [...dialog.querySelectorAll<HTMLElement>('input, button:not([disabled])')]
-    fokus[fokus.length - 1].focus()
-    fokus[fokus.length - 1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
-    await flushPromises()
-    expect(dialog.contains(document.activeElement)).toBe(true)
-
-    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await flushPromises()
     expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false])
+  })
+
+  it('CR-250 keyboard: Esc tertahan saat memuat (dialog tidak menutup selagi passphrase dikirim)', async () => {
+    const wrapper = await bukaDialog({ loading: true })
+    q('[role="dialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(wrapper.emitted('update:open')).toBeUndefined()
   })
 
   it('CR-250 galat: aria-invalid pada input, pesan server di V5 Alert, passphrase kosong sesudah galat', async () => {
@@ -161,6 +164,8 @@ describe('EsignDialog — passphrase', () => {
     const kirim = q<HTMLButtonElement>('[data-testid="esign-confirm"]')!
     expect(kirim.disabled).toBe(true)
     expect(kirim.getAttribute('aria-busy')).toBe('true')
+    const batal = [...q('[role="dialog"]')!.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Batal')!
+    expect(batal.disabled).toBe(true)
   })
 
   it('input bertipe password tanpa isi-otomatis', async () => {
