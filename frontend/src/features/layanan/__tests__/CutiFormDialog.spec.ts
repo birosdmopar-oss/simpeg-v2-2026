@@ -16,6 +16,8 @@ import { pegawaiService } from '@/features/kepegawaian/services/pegawai.service'
 import type { ApiError } from '@/lib/axios'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
 
+import { UiTextarea } from '@/shared/ui'
+
 import CutiFormDialog from '../components/CutiFormDialog.vue'
 import { cutiService } from '../services/cuti.service'
 import type { CutiDetail, CutiItem, CutiOpsi, HitungLamaCuti } from '../types'
@@ -256,6 +258,9 @@ describe('CutiFormDialog — simpan', () => {
     await flushPromises()
 
     expect(q('[data-testid="cuti-tgl-mulai"]')?.textContent).toContain('tidak boleh sebelum hari ini')
+    const keterangan = wrapper.getComponent(UiTextarea)
+    expect(keterangan.get('textarea[data-testid="cuti-keterangan"]').attributes('aria-invalid')).toBe('true')
+    expect(keterangan.get('[role="alert"]').text()).toBe('Keterangan minimal 10 karakter.')
     expect(q('[data-testid="cuti-form"]')?.textContent).toContain('Keterangan minimal 10 karakter.')
     expect(q('[data-testid="cuti-lama-error"]')?.textContent).toContain('tidak mencukupi')
     expect(q('[data-testid="cuti-form-error"]')?.textContent).toContain('x')

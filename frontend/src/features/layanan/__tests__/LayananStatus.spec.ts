@@ -289,7 +289,11 @@ describe('LayananStatusPage', () => {
 
   it('Ekspor gagal (422 batas baris) → pesan galat, tidak menyimpan berkas', async () => {
     server.balasan['get /layanan/status'] = daftar([item()])
-    server.balasan['get /layanan/status/ekspor'] = { status: 422, body: { status: 'error', message: 'Validasi gagal.', errors: { format: ['Data terlalu banyak untuk diekspor (maksimal 20000 baris); persempit filter.'] } } }
+    const pesan = 'Data terlalu banyak untuk diekspor (maksimal 20000 baris); persempit filter.'
+    server.balasan['get /layanan/status/ekspor'] = {
+      status: 422,
+      body: new Blob([JSON.stringify({ errors: { format: pesan } })], { type: 'application/json' }),
+    }
     const simpan = vi.spyOn(berkas, 'simpanBerkas').mockImplementation(() => undefined)
     const { wrapper } = await mountPage()
 
@@ -298,7 +302,7 @@ describe('LayananStatusPage', () => {
     ;(document.body.querySelector('[data-format="xlsx"]') as HTMLElement).click()
     await flushPromises()
 
-    expect(q('[data-testid="layanan-status-ekspor-error"]')?.textContent).toContain('Gagal mengekspor')
+    expect(q('[data-testid="layanan-status-ekspor-error"]')?.textContent).toContain(`Gagal mengekspor: ${pesan}`)
     expect(simpan).not.toHaveBeenCalled()
     simpan.mockRestore()
   })

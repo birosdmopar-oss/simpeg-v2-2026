@@ -8,6 +8,8 @@ import { Plus } from 'lucide-vue-next'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import { useAuthStore } from '@/features/auth/stores/auth.store'
+import { Role } from '@/features/auth/types'
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
@@ -25,6 +27,7 @@ import { ibService, tbService, type PerpanjanganStudi, type StudiDetail, type St
 
 const props = defineProps<{ jenis: StudiJenis }>()
 
+const auth = useAuthStore()
 const cfg = STUDI_CONFIG[props.jenis]
 const service: StudiService = props.jenis === 'tb' ? tbService : ibService
 const route = useRoute()
@@ -210,7 +213,7 @@ const bolehPerpanjangan = computed(() => detail.value?.aksi.perpanjangan === tru
           <ul v-else class="divide-y divide-slate-100">
             <li v-for="p in detail.perpanjangan" :key="p.id" class="flex items-center justify-between gap-3 px-5 py-3 text-body2" :data-testid="`${cfg.testid}-perpan-${p.id}`">
               <span class="text-slate-700">{{ tanggal(p.tgl_mulai_perpan) }} – {{ tanggal(p.tgl_akhir_perpan) }}</span>
-              <RowActionsMenu :actions="aksiPerpan()" :label="`Aksi untuk perpanjangan ${tanggal(p.tgl_akhir_perpan)}`" :testid="`${cfg.testid}-perpan-actions-${p.id}`" @select="onPerpanAksi(p, $event)" />
+              <RowActionsMenu v-if="auth.role === Role.SUPER_ADMIN" :actions="aksiPerpan()" :label="`Aksi untuk perpanjangan ${tanggal(p.tgl_akhir_perpan)}`" :testid="`${cfg.testid}-perpan-actions-${p.id}`" @select="onPerpanAksi(p, $event)" />
             </li>
           </ul>
         </UiCard>
