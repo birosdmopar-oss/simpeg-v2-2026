@@ -8,7 +8,7 @@ import { formatTanggalIndonesia as tgl } from '@/shared/utils/dateTime'
 import { X } from 'lucide-vue-next'
 import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
 
-import { UiButton } from '@/shared/ui'
+import { UiButton, UiNotice } from '@/shared/ui'
 
 import type { CutiItem } from '../types'
 
@@ -24,38 +24,46 @@ const periode = (r: CutiItem): string => (r.tgl_mulai === r.tgl_akhir ? tgl(r.tg
 <template>
   <DialogRoot :open="open" @update:open="emit('update:open', $event)">
     <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
+      <DialogOverlay class="fixed inset-0 z-40 bg-white/20 backdrop-blur-sm" />
       <DialogContent
-        class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
+        class="fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[calc(100%-2rem)] max-w-[45rem] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-hidden rounded-v5-xl border border-white/75 bg-white/95 p-5 shadow-v5-glass-thick focus:outline-none sm:p-8"
         data-testid="pengingat-cuti-dialog"
       >
-        <div class="mb-4 flex items-start justify-between gap-3">
-          <div>
-            <DialogTitle class="text-h5 text-slate-900">Pengajuan Cuti Menunggu Persetujuan</DialogTitle>
-            <DialogDescription class="text-body2 text-slate-500">
-              Ada {{ items.length }} pengajuan cuti yang menunggu persetujuan Anda. Tunda untuk menyembunyikan pengingat sampai Anda login lagi.
-            </DialogDescription>
-          </div>
-          <DialogClose class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Tutup">
+        <header class="flex items-center justify-between gap-4">
+          <DialogTitle class="text-2xl font-semibold text-v5-text">Pengingat Persetujuan Cuti</DialogTitle>
+          <DialogClose
+            class="-mr-2 grid h-9 w-9 shrink-0 place-items-center rounded-full text-v5-text-muted hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-v5-blue"
+            aria-label="Tutup"
+          >
             <X class="h-5 w-5" aria-hidden="true" />
           </DialogClose>
-        </div>
+        </header>
 
-        <p v-if="error" role="alert" class="mb-3 rounded-lg bg-danger-soft px-3 py-2 text-body2 text-danger" data-testid="pengingat-error">{{ error }}</p>
+        <div class="min-h-0 space-y-4 overflow-y-auto">
+          <DialogDescription as-child>
+            <UiNotice appearance="v5" tone="info" :title="`Ada ${items.length} pengajuan cuti yang menunggu persetujuan Anda.`">
+              Tunda untuk menyembunyikan pengingat sampai Anda login lagi.
+            </UiNotice>
+          </DialogDescription>
 
-        <ul class="scrollbar-slim max-h-[50vh] divide-y divide-slate-200 overflow-y-auto" data-testid="pengingat-list">
-          <li v-for="row in items" :key="row.id" class="flex flex-wrap items-center justify-between gap-3 py-3" :data-testid="`pengingat-row-${row.id}`">
-            <div class="min-w-0">
-              <span class="block font-medium text-slate-900">{{ row.nama }}</span>
-              <span class="block text-body2 text-slate-600">{{ row.nama_jenis_cuti }} · {{ periode(row) }} · {{ row.lama_cuti }} hari</span>
-              <StatusLayananBadge class="mt-1" :label="row.label_status" :nada="row.nada_status" />
-            </div>
-            <div class="flex gap-2">
-              <UiButton size="sm" :data-testid="`pengingat-proses-${row.id}`" @click="emit('proses', row)">Proses</UiButton>
+          <UiNotice v-if="error" appearance="v5" tone="danger" data-testid="pengingat-error">{{ error }}</UiNotice>
+
+          <ul class="space-y-3" data-testid="pengingat-list">
+            <li
+              v-for="row in items"
+              :key="row.id"
+              class="flex flex-wrap items-center gap-3 rounded-xl border border-v5-border-subtle bg-white p-4"
+              :data-testid="`pengingat-row-${row.id}`"
+            >
+              <div class="min-w-0 basis-full break-words sm:flex-1">
+                <span class="block text-sm font-medium text-v5-text">{{ row.nama }}</span>
+                <span class="mt-1 block text-body2 text-v5-text-secondary">{{ row.nama_jenis_cuti }} · {{ periode(row) }} · {{ row.lama_cuti }} hari</span>
+              </div>
+              <StatusLayananBadge :label="row.label_status" :nada="row.nada_status" />
+              <UiButton appearance="v5" :data-testid="`pengingat-proses-${row.id}`" @click="emit('proses', row)">Proses</UiButton>
               <UiButton
                 v-if="row.aksi.tunda"
-                size="sm"
-                appearance="soft"
+                appearance="v5"
                 variant="secondary"
                 :loading="busyId === row.id"
                 :data-testid="`pengingat-tunda-${row.id}`"
@@ -63,9 +71,9 @@ const periode = (r: CutiItem): string => (r.tgl_mulai === r.tgl_akhir ? tgl(r.tg
               >
                 Tunda
               </UiButton>
-            </div>
-          </li>
-        </ul>
+            </li>
+          </ul>
+        </div>
       </DialogContent>
     </DialogPortal>
   </DialogRoot>

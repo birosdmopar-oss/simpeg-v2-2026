@@ -104,6 +104,29 @@ describe('PengingatCutiShell', () => {
     expect(q('[data-testid="pengingat-cuti-dialog"]')).toBeNull()
   })
 
+  it('menampilkan judul, ringkasan V5, dan lama cuti tanpa tombol Tunda bila aksi.tunda false', async () => {
+    svc.pengingat.mockResolvedValue({ items: [baris(5, false)], total: 1 })
+    await mountShell(Role.PEGAWAI)
+
+    const dialog = q('[data-testid="pengingat-cuti-dialog"]')!
+    expect(document.getElementById(dialog.getAttribute('aria-labelledby')!)?.textContent).toBe('Pengingat Persetujuan Cuti')
+    const ringkasan = dialog.querySelector('[role="status"][data-appearance="v5"]')
+    expect(ringkasan?.textContent).toContain('Ada 1 pengajuan cuti yang menunggu persetujuan Anda.')
+    expect(ringkasan?.textContent).toContain('Tunda untuk menyembunyikan pengingat sampai Anda login lagi.')
+    expect(q('[data-testid="pengingat-row-5"]')?.textContent).toContain('· 3 hari')
+    expect(q('[data-testid="pengingat-tunda-5"]')).toBeNull()
+  })
+
+  it('Esc menutup dialog pengingat', async () => {
+    svc.pengingat.mockResolvedValue({ items: [baris(5)], total: 1 })
+    await mountShell(Role.PEGAWAI)
+
+    const dialog = q('[data-testid="pengingat-cuti-dialog"]')!
+    dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await flushPromises()
+    expect(q('[data-testid="pengingat-cuti-dialog"]')).toBeNull()
+  })
+
   it('Proses membuka detail cuti dan menutup dialog', async () => {
     svc.pengingat.mockResolvedValue({ items: [baris(5)], total: 1 })
     const { router } = await mountShell(Role.ADMIN_SATKER)
