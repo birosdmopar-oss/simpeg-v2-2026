@@ -8,6 +8,7 @@ use App\Constants\Role;
 use App\Exceptions\ForbiddenException;
 use App\Exceptions\ValidationException;
 use App\Libraries\Auth\AuthContext;
+use App\Libraries\Kepegawaian\Struktur\StrukturService;
 use App\Libraries\Layanan\PetugasLayananService;
 use App\Libraries\Layanan\Studi\AturanStudi;
 use App\Libraries\Layanan\Studi\BerkasStudi;
@@ -127,6 +128,26 @@ final class TbApprovalTest extends DatabaseTestCase
         $keputusan = end($this->notif->kirim);
         $this->assertSame(['Tugas Belajar Ditolak', 'Berkas kurang'], [$keputusan['judul'], $keputusan['reason_note']]);
         $this->assertStringEndsWith('. Ket: Berkas kurang', $keputusan['isi']);
+    }
+
+    /**
+     * CR-253 K-4: detail TB memberi `nama_petugas` PIC dari `approved_by` saat final dan label "Ditolak oleh <nama>";
+     * daftar tetap null / "Ditolak oleh PIC" (tanpa N+1).
+     */
+    public function testDetailTolakMemberiNamaPicDaftarTanpaNama(): void
+    {
+        $id = $this->ajukan();
+        $this->assertNull((new TbService())->detail($this->pemohon, $id)['tahap'][1]['nama_petugas']);
+
+        (new TbApprovalService())->proses($this->pic, $id, ['aksi' => 'tolak', 'reason_note' => 'Berkas kurang']);
+
+        $p     = (array) $this->db->table('pegawai')->where('nip', $this->picNip)->get()->getRowArray();
+        $nama  = StrukturService::namaGelar($p['glr_awal'] ?? null, (string) $p['nama'], $p['glr_akhir'] ?? null);
+        $tahap = (new TbService())->detail($this->pemohon, $id)['tahap'][1];
+        $this->assertSame(['Ditolak oleh ' . $nama, $nama], [$tahap['label'], $tahap['nama_petugas']]);
+
+        $item = (new TbService())->daftar($this->pemohon, [])['items'][0];
+        $this->assertSame([null, 'Ditolak oleh PIC'], [$item['tahap'][1]['nama_petugas'], $item['tahap'][1]['label']]);
     }
 
     public function testStatusFinalTidakBisaDiprosesLagi(): void

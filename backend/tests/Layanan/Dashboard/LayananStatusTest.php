@@ -165,6 +165,22 @@ final class LayananStatusTest extends DatabaseTestCase
         $this->assertSame('Disetujui', $cuti['label_status']);
     }
 
+    /**
+     * CR-253 R1 (B-1): `CutiPenyaji::tahap` kini selalu membawa `waktu`; dasbor tetap mengisi Selesai = `updated_at` cuti
+     * final (bukan tertimpa null oleh union), Diajukan = `created_at`, tahap tengah null.
+     */
+    public function testCutiFinalWaktuSelesaiDariUpdatedAt(): void
+    {
+        $this->db->table('riwayat_cuti')->where('id_riwayat_cuti', $this->id['cuti'])
+            ->update(['status' => 1, 'status_al' => 1, 'status_pyb' => 1, 'updated_at' => '2026-10-26 02:00:00']);
+
+        $tahap = array_column($this->item($this->dasbor($this->pegawai), 'cuti')['tahap'], 'waktu', 'kode');
+
+        $this->assertSame('2026-10-26 02:00:00', $tahap['selesai']);
+        $this->assertSame('2026-10-20 01:00:00', $tahap['diajukan']);
+        $this->assertSame([null, null], [$tahap['atasan'], $tahap['pejabat']]);
+    }
+
     public function testFilterJenisStatusDanPencarian(): void
     {
         $this->assertSame(['tb'], array_column($this->dasbor($this->pegawai, ['jenis' => 'tb'])['items'], 'jenis'));

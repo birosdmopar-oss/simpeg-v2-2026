@@ -1254,6 +1254,27 @@ class CutiService
     }
 
     /**
+     * Baris `surat[]` detail. CR-253 K-3 (a): meta berkas dari `document_attachment` tanpa I/O storage — `file_ext`,
+     * `file_type`, dan `file_size` (null untuk baris impor yang tidak menyimpan ukuran, D-1).
+     *
+     * @param array<string, mixed> $s baris `document_attachment` (tanpa `path`)
+     *
+     * @return array{id_attachment: int, jenis: string, display_name: mixed, created_at: mixed, file_ext: mixed, file_type: mixed, file_size: int|null}
+     */
+    private static function barisSurat(array $s, string $jenis): array
+    {
+        return [
+            'id_attachment' => (int) $s['id_attachment'],
+            'jenis'         => $jenis,
+            'display_name'  => $s['display_name'] ?? null,
+            'created_at'    => $s['created_at'] ?? null,
+            'file_ext'      => $s['file_ext'] ?? null,
+            'file_type'     => $s['file_type'] ?? null,
+            'file_size'     => isset($s['file_size']) ? (int) $s['file_size'] : null,
+        ];
+    }
+
+    /**
      * @param array<string, mixed> $cuti
      *
      * @return array<string, mixed>
@@ -1275,8 +1296,8 @@ class CutiService
         );
 
         $surat = array_merge(
-            array_map(static fn (array $s): array => ['id_attachment' => (int) $s['id_attachment'], 'jenis' => 'belum_tte', 'display_name' => $s['display_name'] ?? null, 'created_at' => $s['created_at'] ?? null], $belum),
-            array_map(static fn (array $s): array => ['id_attachment' => (int) $s['id_attachment'], 'jenis' => 'tte', 'display_name' => $s['display_name'] ?? null, 'created_at' => $s['created_at'] ?? null], $tte),
+            array_map(static fn (array $s): array => self::barisSurat($s, 'belum_tte'), $belum),
+            array_map(static fn (array $s): array => self::barisSurat($s, 'tte'), $tte),
         );
 
         $aksi = $this->aksi($auth, $cuti, $tte !== [], $surat !== []);

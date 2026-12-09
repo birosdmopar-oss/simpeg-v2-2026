@@ -391,13 +391,15 @@ class LayananDashboardService
         $tunggal = TransisiCuti::langkahTunggal($nipAl, $nipPyb);
         $status  = (int) $row['status'];
         $label   = CutiPenyaji::label($status, $tunggal, (int) ($row['id_sub_group_jabatan'] ?? 0) === 1);
-        $tahap   = array_map(static fn (array $t): array => $t + [
+        // CR-253 R1 (B-1): `CutiPenyaji::tahap` kini selalu membawa `waktu` (null selain Diajukan) — timpa, bukan union `+`,
+        // supaya Selesai = `updated_at` cuti final tetap tampil di dasbor (README Api/Layanan "Status Layanan").
+        $tahap = array_map(static fn (array $t): array => array_merge($t, [
             'waktu' => match ($t['kode']) {
                 'diajukan' => $row['created_at'],
                 'selesai'  => StatusCuti::final($status) ? $row['updated_at'] : null,
                 default    => null,
             },
-        ], CutiPenyaji::tahap($row, $tunggal));
+        ]), CutiPenyaji::tahap($row, $tunggal));
 
         $petugas = [];
 

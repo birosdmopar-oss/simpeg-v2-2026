@@ -35,16 +35,18 @@ final class CutiPenyaji
 
     /**
      * Stepper: dua langkah = Diajukan → Atasan Langsung → Pejabat Berwenang → Selesai; langkah tunggal tanpa Atasan.
+     * CR-253 K-4: `waktu` per tahap (aditif) — Diajukan = `created_at`; tahap lain null (legacy tidak menyimpan waktu per
+     * tahap; waktu dari `audit_logs` ditunda, D-2).
      *
      * @param array<string, mixed> $cuti
      *
-     * @return list<array{kode: string, label: string, state: string, nama_petugas: string|null}>
+     * @return list<array{kode: string, label: string, state: string, nama_petugas: string|null, waktu: string|null}>
      */
     public static function tahap(array $cuti, bool $langkahTunggal): array
     {
         $status = (int) $cuti['status'];
         $final  = StatusCuti::final($status);
-        $tahap  = [['kode' => 'diajukan', 'label' => 'Diajukan', 'state' => 'done', 'nama_petugas' => $cuti['nama'] ?? null]];
+        $tahap  = [['kode' => 'diajukan', 'label' => 'Diajukan', 'state' => 'done', 'nama_petugas' => $cuti['nama'] ?? null, 'waktu' => isset($cuti['created_at']) ? (string) $cuti['created_at'] : null]];
 
         if (! $langkahTunggal) {
             $keputusanAl = (int) ($cuti['status_al'] ?? 0);
@@ -57,7 +59,7 @@ final class CutiPenyaji
                 $labelAl = 'Ditangguhkan oleh Atasan Langsung';
             }
 
-            $tahap[] = ['kode' => 'atasan', 'label' => $labelAl, 'state' => $stateAl, 'nama_petugas' => $cuti['nama_atasan_langsung'] ?? null];
+            $tahap[] = ['kode' => 'atasan', 'label' => $labelAl, 'state' => $stateAl, 'nama_petugas' => $cuti['nama_atasan_langsung'] ?? null, 'waktu' => null];
         }
 
         $sudahAl = ! $langkahTunggal && (int) ($cuti['status_al'] ?? 0) !== 0 && in_array($status, [StatusCuti::DITOLAK, StatusCuti::DITANGGUHKAN], true)
@@ -74,9 +76,9 @@ final class CutiPenyaji
             $labelPyb = 'Ditangguhkan oleh Pejabat Berwenang';
         }
 
-        $tahap[] = ['kode' => 'pejabat', 'label' => $labelPyb, 'state' => $statePyb, 'nama_petugas' => $cuti['nama_yang_menyetujui'] ?? null];
+        $tahap[] = ['kode' => 'pejabat', 'label' => $labelPyb, 'state' => $statePyb, 'nama_petugas' => $cuti['nama_yang_menyetujui'] ?? null, 'waktu' => null];
         // Label tetap "Selesai" seperti TB/IB/PMK (§6.11.4, CR-073); hasil terlihat dari badge & label tahap yang memutus.
-        $tahap[] = ['kode' => 'selesai', 'label' => 'Selesai', 'state' => $final ? 'done' : 'todo', 'nama_petugas' => null];
+        $tahap[] = ['kode' => 'selesai', 'label' => 'Selesai', 'state' => $final ? 'done' : 'todo', 'nama_petugas' => null, 'waktu' => null];
 
         return $tahap;
     }

@@ -28,9 +28,13 @@ final class TampilanPmk
     }
 
     /**
+     * CR-253 K-4: `$namaPetugas` = nama pelaku aksi PIC terakhir (`approved_by`, ditimpa tiap aksi seperti legacy
+     * `L_pmk.php:1774-1792`), hanya diisi di detail. Label tolak seragam dengan TB/IB: "Ditolak oleh <nama>"
+     * (tanpa nama → "PIC").
+     *
      * @return list<array{kode: string, label: string, state: string, nama_petugas: ?string, waktu: ?string}>
      */
-    public static function tahap(int $status, ?string $diajukanPada, ?string $diprosesPada): array
+    public static function tahap(int $status, ?string $diajukanPada, ?string $diprosesPada, ?string $namaPetugas = null): array
     {
         $final = StatusPmk::final($status);
         $tolak = $status === StatusPmk::DITOLAK;
@@ -40,9 +44,9 @@ final class TampilanPmk
             ['kode' => 'diajukan', 'label' => 'Diajukan', 'state' => 'done', 'nama_petugas' => null, 'waktu' => $diajukanPada],
             [
                 'kode'         => 'pic',
-                'label'        => $tolak ? 'Ditolak oleh PIC' : 'Diproses PIC',
+                'label'        => $tolak ? 'Ditolak oleh ' . ($namaPetugas ?? 'PIC') : 'Diproses PIC',
                 'state'        => $final ? 'done' : 'current',
-                'nama_petugas' => null,
+                'nama_petugas' => $mulai ? $namaPetugas : null,
                 'waktu'        => $mulai ? $diprosesPada : null,
             ],
             ['kode' => 'selesai', 'label' => 'Selesai', 'state' => $final ? 'done' : 'todo', 'nama_petugas' => null, 'waktu' => $final ? $diprosesPada : null],

@@ -57,22 +57,25 @@ class PetugasApprovalCutiService
             ->join('jabatan_koordinasi jk', 'jk.id_jabatan_koordinasi = pa.id_jabatan_koord', 'left')
             ->where('pa.status', 1);
 
-        $unit = $this->unitPemanggil($auth);
+        $unit   = $this->unitPemanggil($auth);
+        $search = $q->string('search');
+        // Filter yang sama untuk hitung dan daftar: lingkup role 3 + pencarian (CR-253 K-5), sehingga `total` ikut tersaring.
+        $saring = function (\CodeIgniter\Database\BaseBuilder $b) use ($auth, $unit, $search): \CodeIgniter\Database\BaseBuilder {
+            if ((int) $auth->role() === Role::ADMIN_SATKER) {
+                $unit === null ? $b->where('1 = 0', null, false) : $b->where('pa.id_unit_pemohon', $unit);
+            }
 
-        $hitung = $this->db->table('pa_layanan pa')->where('pa.status', 1);
+            if ($search !== '') {
+                $this->terapkanCari($b, $search);
+            }
 
-        if ((int) $auth->role() === Role::ADMIN_SATKER) {
-            $unit === null ? $hitung->where('1 = 0', null, false) : $hitung->where('pa.id_unit_pemohon', $unit);
-        }
+            return $b;
+        };
 
-        $total   = $hitung->countAllResults();
+        $total   = $saring($bangun())->countAllResults();
         $page    = $q->page();
         $perPage = $q->perPage(25, 100);
-        $b       = $bangun();
-
-        if ((int) $auth->role() === Role::ADMIN_SATKER) {
-            $unit === null ? $b->where('1 = 0', null, false) : $b->where('pa.id_unit_pemohon', $unit);
-        }
+        $b       = $saring($bangun());
 
         $baris = $b->orderBy('pa.id_pa_layanan', 'DESC')->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
 
@@ -328,6 +331,53 @@ class PetugasApprovalCutiService
     }
 
     /**
+     * CR-253 K-5 (D-10 b-13) — `search` = kolom tampil legacy (`views/hr/officer/approval/list.php:99-111`, kotak cari
+     * DataTables): Layanan, Jenis Pemohon, Unit/Group/Sub Group/Gol. Pemohon, Unit/Satker/Group/Sub Group Petugas,
+     * Jabatan Petugas, serta Nama/NIP Petugas. Teks literal (`likeLiteral` + ESCAPE, `%`/`_`/`!` bukan wildcard).
+     *
+     * Nama/NIP petugas memakai semantik yang SAMA dengan `petugas()`: `pa.nip` bila terisi → pemegang jabatan koordinasi →
+     * pemegang jabatan struktural; pemegang = mutasi jabatan terbaru (pegawai aktif, `tmtsk` DESC, `nip` ASC) dan PLT
+     * aktif hanya bila mutasi kosong (`pemegang()`). Mantan pemegang dan PLT di samping pemegang definitif tidak cocok.
+     */
+    private function terapkanCari(\CodeIgniter\Database\BaseBuilder $b, string $search): void
+    {
+        $s    = ListQuery::likeLiteral($this->db, $search);
+        $pola = $this->db->escape('%' . $s . '%') . " ESCAPE '" . $this->db->likeEscapeChar . "'";
+        $nip  = $this->ekspresiNipPetugas();
+        $pg   = $this->db->protectIdentifiers('pegawai', true);
+
+        $b->groupStart();
+
+        foreach (['jp.jenis_pa', 'jpg.jenis_pegawai', 'u.unit', 'gj.group_jabatan', 'sgj.sub_group_jabatan', 'pa.gol_ruang_pemohon',
+            'up.unit', 'sp.satker', 'gjp.group_jabatan', 'sgjp.sub_group_jabatan', 'jb.jabatan', 'jk.jabatan'] as $i => $kolom) {
+            $i === 0 ? $b->like($kolom, $s) : $b->orLike($kolom, $s);
+        }
+
+        $b->orWhere("({$nip}) LIKE {$pola}", null, false)
+            ->orWhere("EXISTS (SELECT 1 FROM {$pg} px WHERE px.nip = ({$nip}) AND (px.nama LIKE {$pola} OR px.glr_awal LIKE {$pola} OR px.glr_akhir LIKE {$pola}))", null, false)
+            ->groupEnd();
+    }
+
+    /**
+     * Ekspresi SQL NIP petugas per baris `pa` — padanan `petugas()` + `pemegang()`.
+     */
+    private function ekspresiNipPetugas(): string
+    {
+        $pmj = $this->db->protectIdentifiers('pegawai_mutasi_jabatan', true);
+        $pg  = $this->db->protectIdentifiers('pegawai', true);
+        $plt = $this->db->protectIdentifiers('pegawai_plt', true);
+
+        $pemegang = static fn (string $kolomPa, string $kolomPmj, string $kolomPlt): string => 'COALESCE('
+            . "(SELECT m.nip FROM {$pmj} m INNER JOIN {$pg} pm ON pm.nip = m.nip WHERE m.{$kolomPmj} = pa.{$kolomPa} AND pm.status = 1 ORDER BY m.tmtsk DESC, m.nip ASC LIMIT 1), "
+            . "(SELECT t.nip_plt FROM {$plt} t WHERE t.{$kolomPlt} = pa.{$kolomPa} AND t.status = 1 ORDER BY t.id_pegawai_plt ASC LIMIT 1))";
+
+        return "CASE WHEN pa.nip IS NOT NULL AND pa.nip <> '' THEN pa.nip"
+            . ' WHEN pa.id_jabatan_koord IS NOT NULL THEN ' . $pemegang('id_jabatan_koord', 'id_jabatan_koord', 'id_jabatan_koord')
+            . ' WHEN pa.id_jabatan IS NOT NULL THEN ' . $pemegang('id_jabatan', 'id_jabatan', 'id_jabatan')
+            . ' END';
+    }
+
+    /**
      * Pemegang jabatan saat ini (Plt bila kosong) atau pegawai tertaut (`L:4000-4053`).
      *
      * @param array<string, mixed> $r
@@ -363,8 +413,10 @@ class PetugasApprovalCutiService
 
     private function pemegang(string $kolomPmj, int $id, string $kolomPlt): ?string
     {
+        // Tie-break `pmj.nip` (PK) membuat hasil deterministik, sama dengan subquery pencarian (CR-253 K-5) dan dengan
+        // penentu PyB cuti `PejabatBerwenangCuti::aktifMenurut` (R1 B-3): nama yang tampil = pejabat yang dipilih sistem.
         $p = $this->db->table('pegawai_mutasi_jabatan pmj')->select('p.nip')->join('pegawai p', 'p.nip = pmj.nip', 'inner')
-            ->where($kolomPmj, $id)->where('p.status', 1)->orderBy('pmj.tmtsk', 'DESC')->limit(1)->get()->getRowArray();
+            ->where($kolomPmj, $id)->where('p.status', 1)->orderBy('pmj.tmtsk', 'DESC')->orderBy('pmj.nip', 'ASC')->limit(1)->get()->getRowArray();
 
         if ($p !== null) {
             return (string) $p['nip'];

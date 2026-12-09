@@ -133,4 +133,32 @@ final class SuratCutiTest extends DatabaseTestCase
         $surat->simpanTte($a['pemohon']['nip'], $id, $surat->render($this->baris($id)));
         $this->assertStringContainsString('surat_cuti_ttd_', $svc->unduh($pemohon, $id, 'surat')['nama']);
     }
+
+    /**
+     * CR-253 K-3 (a) + K-4: detail `surat[]` membawa meta berkas dari `document_attachment` (tanpa I/O storage, tanpa
+     * `path`) untuk versi belum TTE dan TTE; `tahap[0].waktu` = `created_at`, tahap lain null.
+     */
+    public function testDetailSuratMembawaMetaBerkasDanWaktuTahapDiajukan(): void
+    {
+        ['id' => $id, 'a' => $a] = $this->cutiFinal();
+        $svc                     = $this->cutiService();
+        $surat                   = new SuratCutiService($this->db, $this->lampiranUji);
+        $surat->terbitkanBelumTte($this->baris($id));
+        $surat->simpanTte($a['pemohon']['nip'], $id, $surat->render($this->baris($id)));
+
+        $detail = $svc->itemDetail($a['pemohon']['auth'], $this->baris($id));
+
+        $this->assertSame(['belum_tte', 'tte'], array_column($detail['surat'], 'jenis'));
+
+        foreach ($detail['surat'] as $s) {
+            $this->assertSame(['id_attachment', 'jenis', 'display_name', 'created_at', 'file_ext', 'file_type', 'file_size'], array_keys($s));
+            $this->assertSame('pdf', $s['file_ext']);
+            $this->assertIsInt($s['file_size']);
+            $this->assertGreaterThan(0, $s['file_size']);
+            $this->assertArrayNotHasKey('path', $s);
+        }
+
+        $this->assertSame($this->baris($id)['created_at'], $detail['tahap'][0]['waktu']);
+        $this->assertSame([null], array_values(array_unique(array_column(array_slice($detail['tahap'], 1), 'waktu'), SORT_REGULAR)));
+    }
 }

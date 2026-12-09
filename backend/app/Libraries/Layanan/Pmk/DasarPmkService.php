@@ -30,6 +30,17 @@ abstract class DasarPmkService extends LayananStudi
     /** PMK hanya PNS (P-17 [K]): pengajuan pegawai role 2. */
     public const ROLE_PENGAJU = [Role::PEGAWAI];
 
+    /**
+     * Kolom berkas pengajuan => label [K form legacy] (path di kolom, Q-21); ke klien hanya boolean + `format_berkas`.
+     * Satu sumber untuk pengajuan, unduh, dan tampilan (CR-253 R1 B-4; diakses juga sebagai `PmkPengajuanService::BERKAS`).
+     */
+    public const BERKAS = [
+        'file_kontrak'   => 'Surat kontrak kerja',
+        'file_paklaring' => 'Surat paklaring',
+        'file_surat_phk' => 'Surat PHK',
+        'file_slip_gaji' => 'Slip gaji',
+    ];
+
     protected function jenis(): string
     {
         return 'pmk';
@@ -94,7 +105,7 @@ abstract class DasarPmkService extends LayananStudi
         return TransisiPmk::aksiTersedia((int) $row['status']) !== [] && $this->adalahPic($auth);
     }
 
-    protected function tampil(AuthContext $auth, array $row): array
+    protected function tampil(AuthContext $auth, array $row, ?string $namaPetugas = null): array
     {
         $status = (int) $row['status'];
         $pelaku = $this->pelakuTulis($auth, $row);
@@ -104,18 +115,34 @@ abstract class DasarPmkService extends LayananStudi
             'proses' => $this->bolehProses($auth, $row),
         ];
 
-        foreach (['file_kontrak', 'file_paklaring', 'file_surat_phk', 'file_slip_gaji'] as $kolom) {
-            // Path penyimpanan internal tidak dikirim ke klien; cukup penanda ada/tidak.
-            $row[$kolom] = $row[$kolom] !== null && $row[$kolom] !== '';
+        $format = [];
+
+        foreach (array_keys(self::BERKAS) as $kolom) {
+            // Path penyimpanan internal tidak dikirim ke klien; cukup penanda ada/tidak (kunci kolom tetap boolean).
+            $path           = is_string($row[$kolom] ?? null) ? $row[$kolom] : '';
+            $row[$kolom]    = $path !== '';
+            $format[$kolom] = self::formatBerkas($path);
         }
 
         return $row + [
-            'label_status'  => StatusPmk::labelUi($status),
-            'nada_status'   => TampilanPmk::nadaStatus($status),
-            'tahap'         => TampilanPmk::tahap($status, $row['created_at'] ?? null, $row['approved_at'] ?? null),
+            'label_status' => StatusPmk::labelUi($status),
+            'nada_status'  => TampilanPmk::nadaStatus($status),
+            // CR-253 K-3 (a): format dari ekstensi path, tanpa I/O; ukuran ditunda (D-1).
+            'format_berkas' => $format,
+            'tahap'         => TampilanPmk::tahap($status, $row['created_at'] ?? null, $row['approved_at'] ?? null, $namaPetugas),
             'aksi'          => $aksi,
             'aksi_tersedia' => $aksi['proses'] ? TransisiPmk::aksiTersedia($status) : [],
         ];
+    }
+
+    /**
+     * CR-253 K-3 (a): format berkas = ekstensi path huruf kecil (mis. `pdf`); kosong/tanpa ekstensi → null. Tanpa I/O.
+     */
+    protected static function formatBerkas(string $path): ?string
+    {
+        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+
+        return $path === '' || $ext === '' ? null : $ext;
     }
 
     /**

@@ -8,6 +8,7 @@ use App\Constants\Role;
 use App\Exceptions\ForbiddenException;
 use App\Exceptions\ValidationException;
 use App\Libraries\Auth\AuthContext;
+use App\Libraries\Kepegawaian\Struktur\StrukturService;
 use App\Libraries\Layanan\PetugasLayananService;
 use App\Libraries\Layanan\Pmk\PmkApprovalService;
 use App\Libraries\Layanan\Pmk\PmkPengajuanService;
@@ -112,6 +113,39 @@ final class PmkApprovalTest extends DatabaseTestCase
         }
     }
 
+    /**
+     * CR-253 K-4 + K-3 (a): detail PMK memberi `nama_petugas` tahap PIC dari `approved_by` (pelaku aksi terakhir, seperti
+     * legacy) dan label tolak "Ditolak oleh <nama>"; daftar tetap null (tanpa N+1). `format_berkas` dari ekstensi, kunci
+     * kolom tetap boolean, path tidak keluar. `approved_by` tanpa pasangan pegawai → null, label "Ditolak oleh PIC".
+     */
+    public function testDetailMemberiNamaPicDanFormatBerkasDaftarTanpaNama(): void
+    {
+        $id   = $this->ajukan();
+        $nama = $this->namaPegawai((string) $this->pic->nip());
+
+        $awal = (new PmkPengajuanService())->detail($this->pemohon, $id);
+        $this->assertNull($awal['tahap'][1]['nama_petugas'], 'belum diproses');
+        $this->assertSame(array_fill_keys(array_keys(PmkPengajuanService::BERKAS), 'pdf'), $awal['format_berkas']);
+
+        foreach (array_keys(PmkPengajuanService::BERKAS) as $kolom) {
+            $this->assertTrue($awal[$kolom], "{$kolom} tetap boolean");
+        }
+
+        (new PmkApprovalService())->proses($this->pic, $id, ['aksi' => 'proses']);
+        $this->assertSame($nama, (new PmkPengajuanService())->detail($this->pemohon, $id)['tahap'][1]['nama_petugas']);
+
+        (new PmkApprovalService())->proses($this->pic, $id, ['aksi' => 'tolak', 'reason_note' => 'Kontrak tidak sah']);
+        $tahap = (new PmkPengajuanService())->detail($this->pemohon, $id)['tahap'][1];
+        $this->assertSame(['Ditolak oleh ' . $nama, $nama], [$tahap['label'], $tahap['nama_petugas']]);
+
+        $item = (new PmkPengajuanService())->daftar($this->pemohon, [])['items'][0];
+        $this->assertSame([null, 'Ditolak oleh PIC'], [$item['tahap'][1]['nama_petugas'], $item['tahap'][1]['label']], 'daftar tanpa lookup nama');
+
+        $this->db->table('riwayat_pmk_req')->where('id_riwayat_pmk_req', $id)->update(['approved_by' => 987654]);
+        $tahap = (new PmkPengajuanService())->detail($this->pemohon, $id)['tahap'][1];
+        $this->assertSame([null, 'Ditolak oleh PIC'], [$tahap['nama_petugas'], $tahap['label']]);
+    }
+
     public function testBukanPicDitolak(): void
     {
         $id     = $this->ajukan();
@@ -119,6 +153,13 @@ final class PmkApprovalTest extends DatabaseTestCase
 
         $this->expectException(ForbiddenException::class);
         (new PmkApprovalService())->proses($su, $id, ['aksi' => 'proses']);
+    }
+
+    private function namaPegawai(string $nip): string
+    {
+        $p = (array) $this->db->table('pegawai')->where('nip', $nip)->get()->getRowArray();
+
+        return StrukturService::namaGelar($p['glr_awal'] ?? null, (string) $p['nama'], $p['glr_akhir'] ?? null);
     }
 
     private function ajukan(): int
