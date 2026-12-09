@@ -119,7 +119,7 @@ final class SkemaDisiplinTest extends DatabaseTestCase
         $this->assertSame(1, (int) $this->db->table('dis_petugas')->where('id_pengguna', $akun)->get()->getRow('status'), 'DEFAULT 1');
         $this->sisip('dis_petugas', ['id_pengguna' => $akun, 'peran' => 'keuangan']);
         $this->assertDbError([1062], fn () => $this->sisip('dis_petugas', ['id_pengguna' => $akun, 'peran' => 'pic']));
-        $this->assertDbError(self::CHECK, fn () => $this->sisip('dis_petugas', ['id_pengguna' => $this->akun('dbv501.b'), 'peran' => 'verifikator']));
+        $this->assertDbError(self::CHECK, fn () => $this->sisip('dis_petugas', ['id_pengguna' => $this->akun('dbv501.b'), 'peran' => 'atasan']));
         $this->assertDbError(self::CHECK, fn () => $this->sisip('dis_petugas', ['id_pengguna' => $this->akun('dbv501.c'), 'peran' => 'pic', 'status' => 3]));
         $this->assertDbError([1452], fn () => $this->sisip('dis_petugas', ['id_pengguna' => 999999, 'peran' => 'pic']));
 

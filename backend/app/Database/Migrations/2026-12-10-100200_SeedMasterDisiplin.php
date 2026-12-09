@@ -124,7 +124,8 @@ class SeedMasterDisiplin extends Migration
 
         $now = gmdate('Y-m-d H:i:s');
 
-        $this->db->transBegin();
+        $db = $this->koneksi();
+        $db->transBegin();
 
         try {
             foreach (self::PARAMETER as $kode => [$nama, $nilai, $satuan, $internal, $acuan]) {
@@ -168,12 +169,12 @@ class SeedMasterDisiplin extends Migration
                 $this->sisip('dis_jenis_dokumen', ['kode' => $kode, 'nama' => $nama, 'tahap' => $tahap, 'jalur' => $jalur, 'order' => ++$i, 'created_at' => $now]);
             }
         } catch (Throwable $e) {
-            $this->db->transRollback();
+            $db->transRollback();
 
             throw $e;
         }
 
-        $this->db->transCommit();
+        $db->transCommit();
     }
 
     public function down(): void
@@ -213,13 +214,20 @@ class SeedMasterDisiplin extends Migration
         $this->exec("DELETE FROM {$this->t($tabel)} WHERE `{$kolom}` IN ({$tanda})", $nilai, "hapus seed {$tabel}");
     }
 
-    private function t(string $table): string
+    private function koneksi(): BaseConnection
     {
         if (! $this->db instanceof BaseConnection) {
-            throw new RuntimeException('DBV-501: koneksi database tidak mendukung prefix tabel.');
+            throw new RuntimeException('DBV-501: koneksi database tidak mendukung transaksi/prefix tabel.');
         }
 
-        return $this->db->escapeIdentifiers($this->db->prefixTable($table));
+        return $this->db;
+    }
+
+    private function t(string $table): string
+    {
+        $db = $this->koneksi();
+
+        return $db->escapeIdentifiers($db->prefixTable($table));
     }
 
     /**
