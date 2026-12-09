@@ -537,6 +537,19 @@ Rencana test `backend/tests/database/Disiplin/SkemaDisiplinTest.php` (`#[Group('
 - Seed: jumlah baris 7/23/1/10/23; status tunkin 25% PNS = 2; tidak ada tabel/kolom `disiplin_ticket*` yang tersentuh (AC-D01.3).
 - ALTER `inbox`: INSERT `modul = 'disiplin'` diterima; `down()` ditolak bila ada baris `'disiplin'`.
 
+Hasil (10-12-2026, branch `fitur/disiplin`, CI `quality-gate.yml` MySQL 8.0 + MariaDB 10.4):
+- Test yang ditulis: struktur/collation/tipe FK, 39 FK RESTRICT (rujukan luar hanya `jenis_hukdis`, `pegawai`, `pengguna`,
+  `riwayat_hukdis`), CHECK/UNIQUE/FK per tabel, penomoran urut per jenis & tahun, seed 7/23/1/10/23 + fail-closed bila
+  master sudah berisi, `inbox.modul = 'disiplin'`, `down()` lalu `up()` kembali, `up()` gagal hanya melepas tabel yang
+  dibuatnya.
+- **Belum ditulis:** uji penomoran dua transaksi bersamaan (koneksi kedua). Yang diuji baru urutan berurutan dalam satu
+  koneksi; uji bersamaan menyusul bersama service penomoran (MAKE-503).
+- **Registry koreksi NIP (B-06/B-21):** lima FK ke `pegawai(nip)` — `dis_kasus.nip_terlapor`, `dis_kasus.nip_pelapor`
+  (NULL: pelapor manual/anonim), `dis_blokir.nip`, `dis_koreksi_data.nip_pemohon`, `dis_validasi.nip` — didaftarkan di
+  `TabelAnakNip` (`NonFkFkV2`, fase 8, pemilik D-01) dan `NipReferenceRegistryTest`; `NipCascadeService::FASE` = 8 sehingga
+  koreksi NIP ikut mengarahkan ulang baris disiplin (diuji `NipCascadeTest`).
+- Status CI: lihat laporan ke DB Validator (diisi saat CI hijau).
+
 ## 8. Pertanyaan untuk DB Validator
 
 Semua butir **diputus 09-12-2026: setuju usul pelaksana**.
