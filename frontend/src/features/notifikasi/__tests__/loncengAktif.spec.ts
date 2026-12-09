@@ -48,8 +48,8 @@ describe('Lonceng topbar (RedesignShell) — ACTIVE_PHASE ≥ FASE_LONCENG', () 
     return { wrapper, router }
   }
 
-  it('angka hitung + label jumlah dari ringkasan; klik membuka Pusat Notifikasi', async () => {
-    const { wrapper, router } = await mountShell(Role.PEGAWAI)
+  it('angka hitung + label jumlah dari ringkasan; klik membuka Pusat Notifikasi (role 3, tanpa panel)', async () => {
+    const { wrapper, router } = await mountShell(Role.ADMIN_SATKER)
     const bell = wrapper.get('[data-testid="topbar-bell"]')
     expect(bell.attributes('aria-label')).toBe('Notifikasi, 3 perlu perhatian')
     expect(bell.get('[data-testid="topbar-bell-badge"]').text()).toBe('3')
@@ -57,6 +57,20 @@ describe('Lonceng topbar (RedesignShell) — ACTIVE_PHASE ≥ FASE_LONCENG', () 
     await bell.trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.path).toBe('/notifikasi')
+  })
+
+  it('CR-242: role 2 — klik lonceng membuka panel History Pengajuan (tetap di halaman), angka lonceng sama', async () => {
+    get.mockReset().mockImplementation(async (path: string) =>
+      ({ data: path === '/notifikasi/pengajuan' ? { items: [], total: 0, page: 1, per_page: 5, jumlah_per_status: {} } : RINGKASAN }) as never,
+    )
+    const { wrapper, router } = await mountShell(Role.PEGAWAI)
+    const bell = wrapper.get('[data-testid="topbar-bell"]')
+    expect(bell.attributes('aria-label')).toBe('Notifikasi, 3 perlu perhatian')
+    await bell.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/')
+    expect(document.querySelector('[data-testid="lonceng-panel"]')).not.toBeNull()
+    expect(get).toHaveBeenCalledWith('/notifikasi/pengajuan', { params: { per_page: 5 } })
   })
 
   it('CR-212: menu Notifikasi di sidebar memakai angka yang sama dengan lonceng (penuh & ciut), aria-label berjumlah', async () => {

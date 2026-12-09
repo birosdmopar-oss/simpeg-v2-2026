@@ -70,7 +70,8 @@ export interface StudiItem {
 export interface StudiDetail extends StudiItem {
   status_penuh: boolean | null
   lampiran: StudiLampiran[]
-  surat: { id_attachment: number; jenis: string }[]
+  /** CR-251 (aditif): `display_name` untuk baris berkas surat di detail (format dari ekstensi). */
+  surat: { id_attachment: number; jenis: string; display_name?: string | null }[]
   perpanjangan: PerpanjanganStudi[]
 }
 
@@ -167,7 +168,7 @@ function normalisasiDetail(raw: Record<string, unknown>, jenis: StudiJenis): Stu
     ...normalisasiStudi(raw, jenis),
     status_penuh: raw.status_penuh === undefined ? null : flag(raw.status_penuh),
     lampiran: normalisasiLampiran(raw.lampiran),
-    surat: daftarRecord(raw.surat).map((s) => ({ id_attachment: num(s.id_attachment), jenis: String(s.jenis ?? '') })),
+    surat: daftarRecord(raw.surat).map((s) => ({ id_attachment: num(s.id_attachment), jenis: String(s.jenis ?? ''), ...('display_name' in s ? { display_name: teksOrNull(s.display_name) } : {}) })),
     perpanjangan: daftarRecord(raw.perpanjangan).map((p) => ({
       id: num(p.id_riwayat_tb_perpan),
       tgl_mulai_perpan: String(p.tgl_mulai_perpan ?? ''),

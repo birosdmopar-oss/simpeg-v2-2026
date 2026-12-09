@@ -12,6 +12,12 @@ export const NOTIFIKASI_HAPUS_ROLES: readonly RoleCode[] = [Role.SUPER_ADMIN, Ro
 /** Butuh approval & histori approval (`NC:39,68`). */
 export const NOTIFIKASI_APPROVAL_ROLES: readonly RoleCode[] = [Role.SUPER_ADMIN, Role.PEGAWAI, Role.ADMIN_SATKER]
 
+/**
+ * CR-242 (P-7): tab History Pengajuan, Detail Pengajuan, dan panel lonceng — pegawai UL 2/6/7 (filter route backend
+ * `notifikasi/pengajuan*`).
+ */
+export const NOTIFIKASI_PENGAJUAN_ROLES: readonly RoleCode[] = [Role.PEGAWAI, Role.PTT, Role.PPPK]
+
 /** Role yang punya halaman Pusat Notifikasi (gabungan daftar + approval). */
 export const NOTIFIKASI_ROLES: readonly RoleCode[] = [Role.SUPER_ADMIN, Role.PEGAWAI, Role.ADMIN_SATKER, Role.PTT, Role.PPPK]
 

@@ -23,7 +23,14 @@ import { sisipBadgeHalo } from '@/features/halo-simpeg/navBadge'
 import NotifikasiPushShell from '@/features/integrasi/components/NotifikasiPushShell.vue'
 import PengingatCutiShell from '@/features/layanan/components/PengingatCutiShell.vue'
 import { resetPengingatCuti } from '@/features/layanan/composables/pengingatCuti'
-import { FASE_LONCENG, NOTIFIKASI_ROLES, resetRingkasanNotifikasi, useRingkasanNotifikasi } from '@/features/notifikasi'
+import {
+  FASE_LONCENG,
+  LoncengPengajuanPanel,
+  NOTIFIKASI_PENGAJUAN_ROLES,
+  NOTIFIKASI_ROLES,
+  resetRingkasanNotifikasi,
+  useRingkasanNotifikasi,
+} from '@/features/notifikasi'
 import { UiBreadcrumb, type Crumb } from '@/shared/ui'
 
 import AppSidebar from './AppSidebar.vue'
@@ -233,6 +240,15 @@ watch(
   },
 )
 
+/**
+ * CR-242 (K-5 c): role pegawai 2/6/7 mendapat panel lonceng (5 pengajuan terbaru, dimuat saat dibuka); role lain tetap
+ * berpindah ke Pusat Notifikasi. Fase/ganti kata sandi sama dengan `bukaNotifikasi`.
+ */
+const panelLonceng = ref(false)
+const punyaPanelLonceng = computed(
+  () => loncengAktif && !auth.mustChangePassword && auth.role !== null && NOTIFIKASI_PENGAJUAN_ROLES.includes(auth.role),
+)
+
 function bukaNotifikasi(): void {
   if (!loncengAktif || auth.mustChangePassword || auth.role === null || !NOTIFIKASI_ROLES.includes(auth.role)) return
   void router.push('/notifikasi')
@@ -303,7 +319,11 @@ async function logout(): Promise<void> {
             class="navbar-sela sticky top-0 z-20 -mx-4 -mt-4 px-4 pb-3 pt-4 lg:-mx-5 lg:-mt-5 lg:px-5 lg:pt-5"
             data-testid="app-topbar-sticky"
           >
-            <AppTopbar :unread="unread" @open-menu="mobileOpen = true" @open-notifikasi="bukaNotifikasi" />
+            <AppTopbar v-model:panel-open="panelLonceng" :unread="unread" @open-menu="mobileOpen = true" @open-notifikasi="bukaNotifikasi">
+              <template v-if="punyaPanelLonceng" #panel>
+                <LoncengPengajuanPanel v-if="panelLonceng" @tutup="panelLonceng = false" />
+              </template>
+            </AppTopbar>
           </div>
 
           <UiBreadcrumb v-if="jejak.length" :items="jejak" class="mt-4 block" data-testid="shell-breadcrumb" />

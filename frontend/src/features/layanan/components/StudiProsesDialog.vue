@@ -3,14 +3,15 @@
  * Proses PIC Tugas/Izin Belajar (`POST {jenis}/{id}/process`). Dialog sendiri, BUKAN `ApprovalDialog`, karena ada isian SK:
  * Setujui → isian SK (server menegakkan wajib dan efek final); Tolak → `reason_note` (server menegakkan wajib dan ≤ 255
  * byte). Hitung byte di FE hanya bantuan. Galat 422 per kolom ditampilkan di field masing-masing.
+ *
+ * CR-251 (V5 Fase 4, Figma F-08/F-09): kerangka `UiFormDialog`, alasan memakai `UiTextarea` (penghitung byte tetap),
+ * surat memakai `UiFileField appearance="dropzone"`. Isian, validasi, dan teks tetap main.
  */
-import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
 import { computed, reactive, ref, watch } from 'vue'
 
 import { describeApiError, splitValidationErrors } from '@/features/kepegawaian/services/apiErrors'
-import { FORM_ACTIONS_CLASS, FORM_ALERT_CLASS, FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
-import { UiButton, UiFileField, UiTextField } from '@/shared/ui'
+import { FORM_ALERT_CLASS, FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
+import { UiButton, UiFileField, UiFormDialog, UiTextarea, UiTextField } from '@/shared/ui'
 
 import type { StudiConfig } from '../studiConfig'
 import { kolomSkStudi, type BerkasForm, type StudiItem, type StudiService } from '../services/studi.service'
@@ -86,65 +87,54 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="(v) => (v ? emit('update:open', true) : tutup())">
-    <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
-        class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
-        :data-testid="`${cfg.testid}-proses-dialog`"
-      >
-        <div class="mb-5 flex items-start justify-between gap-3">
-          <div>
-            <DialogTitle class="text-h5 text-slate-900">{{ judulAksi }} {{ cfg.judul }}</DialogTitle>
-            <DialogDescription class="text-body2 text-slate-500">
-              {{ aksi === 'setujui' ? 'Isi data SK. Persetujuan bersifat final.' : 'Tulis alasan penolakan untuk pegawai.' }}
-            </DialogDescription>
-          </div>
-          <DialogClose :disabled="busy" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Tutup">
-            <X class="h-5 w-5" aria-hidden="true" />
-          </DialogClose>
-        </div>
+  <UiFormDialog
+    :open="open"
+    :title="`${judulAksi} ${cfg.judul}`"
+    :description="aksi === 'setujui' ? 'Isi data SK. Persetujuan bersifat final.' : 'Tulis alasan penolakan untuk pegawai.'"
+    size="lg"
+    :testid="`${cfg.testid}-proses-dialog`"
+    @update:open="(v) => (v ? emit('update:open', true) : tutup())"
+  >
+    <form :id="`${cfg.testid}-proses-form`" :class="FORM_GRID_CLASS" novalidate :data-testid="`${cfg.testid}-proses-form`" @submit.prevent="simpan">
+      <p v-if="umum" role="alert" :class="FORM_ALERT_CLASS" :data-testid="`${cfg.testid}-proses-error`">{{ umum }}</p>
 
-        <form :class="FORM_GRID_CLASS" novalidate :data-testid="`${cfg.testid}-proses-form`" @submit.prevent="simpan">
-          <p v-if="umum" role="alert" :class="FORM_ALERT_CLASS" :data-testid="`${cfg.testid}-proses-error`">{{ umum }}</p>
+      <template v-if="aksi === 'setujui'">
+        <UiTextField v-model="isian.no_sk" appearance="v5" label="No. SK" required :state="state(sk.no_sk)" :help-text="pesan(sk.no_sk)" />
+        <UiTextField v-model="isian.tgl_sk" appearance="v5" type="date" label="Tanggal SK" required :state="state(sk.tgl_sk)" :help-text="pesan(sk.tgl_sk)" />
+        <UiTextField v-model="isian.ds" appearance="v5" label="Dasar SK" required :state="state(sk.ds)" :help-text="pesan(sk.ds)" />
+        <UiTextField v-model="isian.no_ds" appearance="v5" label="No. Dasar" required :state="state(sk.no_ds)" :help-text="pesan(sk.no_ds)" />
+        <UiTextField v-model="isian.tgl_ds" appearance="v5" type="date" label="Tanggal Dasar" :state="state(sk.tgl_ds)" :help-text="pesan(sk.tgl_ds)" />
+        <UiTextField v-model="isian.perihal_ds" appearance="v5" label="Perihal Dasar" :state="state(sk.perihal_ds)" :help-text="pesan(sk.perihal_ds)" />
+      </template>
 
-          <template v-if="aksi === 'setujui'">
-            <UiTextField v-model="isian.no_sk" label="No. SK" required :state="state(sk.no_sk)" :help-text="pesan(sk.no_sk)" />
-            <UiTextField v-model="isian.tgl_sk" type="date" label="Tanggal SK" required :state="state(sk.tgl_sk)" :help-text="pesan(sk.tgl_sk)" />
-            <UiTextField v-model="isian.ds" label="Dasar SK" required :state="state(sk.ds)" :help-text="pesan(sk.ds)" />
-            <UiTextField v-model="isian.no_ds" label="No. Dasar" required :state="state(sk.no_ds)" :help-text="pesan(sk.no_ds)" />
-            <UiTextField v-model="isian.tgl_ds" type="date" label="Tanggal Dasar" :state="state(sk.tgl_ds)" :help-text="pesan(sk.tgl_ds)" />
-            <UiTextField v-model="isian.perihal_ds" label="Perihal Dasar" :state="state(sk.perihal_ds)" :help-text="pesan(sk.perihal_ds)" />
-          </template>
+      <div v-else :class="FORM_WIDE_CLASS">
+        <UiTextarea
+          v-model="isian.reason_note"
+          label="Alasan Penolakan"
+          required
+          :rows="4"
+          :error="pesan('reason_note')"
+          :hint="`${bytes}/${MAKS_ALASAN_BYTE} byte`"
+          :testid="`${cfg.testid}-alasan`"
+        />
+      </div>
 
-          <template v-else>
-            <UiTextField
-              v-model="isian.reason_note"
-              label="Alasan Penolakan"
-              required
-              :state="state('reason_note')"
-              :help-text="pesan('reason_note') ?? `${bytes}/${MAKS_ALASAN_BYTE} byte`"
-              :data-testid="`${cfg.testid}-alasan`"
-            />
-          </template>
+      <div v-if="cfg.berkasProses && aksi === 'setujui'" :class="FORM_WIDE_CLASS">
+        <UiFileField
+          :key="kunciBerkas"
+          appearance="dropzone"
+          label="Surat (opsional, PDF)"
+          :allowed="['pdf']"
+          :max-mb="5"
+          @change="(f: File | null) => (berkas[cfg.berkasProses as string] = f ?? undefined)"
+        />
+        <p v-if="pesan(cfg.berkasProses)" role="alert" class="mt-1 text-caption text-danger">{{ pesan(cfg.berkasProses) }}</p>
+      </div>
+    </form>
 
-          <div v-if="cfg.berkasProses && aksi === 'setujui'" :class="FORM_WIDE_CLASS">
-            <UiFileField
-              :key="kunciBerkas"
-              label="Surat (opsional, PDF)"
-              :allowed="['pdf']"
-              :max-mb="5"
-              @change="(f: File | null) => (berkas[cfg.berkasProses as string] = f ?? undefined)"
-            />
-            <p v-if="pesan(cfg.berkasProses)" role="alert" class="mt-1 text-caption text-danger">{{ pesan(cfg.berkasProses) }}</p>
-          </div>
-
-          <div :class="FORM_ACTIONS_CLASS">
-            <UiButton variant="secondary" appearance="outline" :disabled="busy" @click="tutup">Batal</UiButton>
-            <UiButton type="submit" :disabled="busy" :data-testid="`${cfg.testid}-proses-simpan`">{{ busy ? 'Memproses…' : judulAksi }}</UiButton>
-          </div>
-        </form>
-      </DialogContent>
-    </DialogPortal>
-  </DialogRoot>
+    <template #footer>
+      <UiButton variant="secondary" appearance="soft" :disabled="busy" @click="tutup">Batal</UiButton>
+      <UiButton type="submit" :form="`${cfg.testid}-proses-form`" :disabled="busy" :data-testid="`${cfg.testid}-proses-simpan`">{{ busy ? 'Memproses…' : judulAksi }}</UiButton>
+    </template>
+  </UiFormDialog>
 </template>

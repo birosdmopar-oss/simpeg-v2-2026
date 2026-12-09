@@ -3,6 +3,16 @@
  * ekspor di sini.
  */
 export { useRingkasanNotifikasi, totalRingkasan, resetRingkasanNotifikasi, INTERVAL_POLLING_MS } from './composables/useRingkasanNotifikasi'
-export { notifikasiRoutes, NOTIFIKASI_ROUTE, BUTUH_APPROVAL_ROUTE, HISTORI_APPROVAL_ROUTE } from './routes.notifikasi'
-export { BUTUH_APPROVAL_ROLES, FASE_LONCENG, NOTIFIKASI_APPROVAL_ROLES, NOTIFIKASI_DAFTAR_ROLES, NOTIFIKASI_HAPUS_ROLES, NOTIFIKASI_ROLES } from './roles'
+export { notifikasiRoutes, NOTIFIKASI_ROUTE, BUTUH_APPROVAL_ROUTE, HISTORI_APPROVAL_ROUTE, DETAIL_PENGAJUAN_ROUTE } from './routes.notifikasi'
+export {
+  BUTUH_APPROVAL_ROLES,
+  FASE_LONCENG,
+  NOTIFIKASI_APPROVAL_ROLES,
+  NOTIFIKASI_DAFTAR_ROLES,
+  NOTIFIKASI_HAPUS_ROLES,
+  NOTIFIKASI_PENGAJUAN_ROLES,
+  NOTIFIKASI_ROLES,
+} from './roles'
+/** CR-242: isi panel lonceng pegawai (dipasang RedesignShell). */
+export { default as LoncengPengajuanPanel } from './components/LoncengPengajuanPanel.vue'
 export type { RingkasanNotifikasi } from './types'
