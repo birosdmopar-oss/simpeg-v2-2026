@@ -14,7 +14,7 @@ import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { Role } from '@/features/auth/types'
 import { describeApiError, splitValidationErrors } from '@/features/kepegawaian/services/apiErrors'
 import { FORM_ACTIONS_CLASS, FORM_ALERT_CLASS, FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
-import { UiButton, UiCheckbox, UiFileField, UiNotice, UiRadioGroup, UiSearchInput, UiSelect, UiTextField, UiContentSkeleton } from '@/shared/ui'
+import { UiButton, UiCheckbox, UiFileField, UiNotice, UiRadioGroup, UiSearchInput, UiSelect, UiTextarea, UiTextField, UiContentSkeleton } from '@/shared/ui'
 
 import { BERKAS_BUKTI, DURASI_OPSI } from '../cutiJenis'
 import { useHitungLama } from '../composables/useHitungLama'
@@ -332,18 +332,15 @@ const pesan = (k: string): string | undefined => errors.value[k] || kalkulator.g
               :help-text="pesan('alamat_saat_cuti')"
               data-testid="cuti-alamat"
             />
-            <label :class="FORM_WIDE_CLASS">
-              <span class="mb-1.5 block text-body2 font-medium text-slate-700">Keterangan<span class="text-danger" aria-hidden="true"> *</span></span>
-              <textarea
-                v-model="isian.keterangan"
-                rows="3"
-                class="w-full rounded-xl border px-3 py-2 text-body2 text-slate-800 focus:outline-none focus:ring-2"
-                :class="errors.keterangan ? 'border-danger focus:ring-danger/30' : 'border-slate-300 focus:ring-brand-primary/30'"
-                :aria-invalid="errors.keterangan ? 'true' : undefined"
-                data-testid="cuti-keterangan"
-              />
-              <span v-if="errors.keterangan" role="alert" class="mt-1 block text-caption text-danger">{{ errors.keterangan }}</span>
-            </label>
+            <UiTextarea
+              v-model="isian.keterangan"
+              :class="FORM_WIDE_CLASS"
+              label="Keterangan"
+              required
+              :rows="3"
+              :error="errors.keterangan"
+              testid="cuti-keterangan"
+            />
 
             <template v-if="tampilPejabat">
               <div v-if="opsi.atasan_langsung" data-testid="cuti-atasan">

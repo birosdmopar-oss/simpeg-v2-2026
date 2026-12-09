@@ -9,6 +9,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
+import { pesanGalatUnduhan } from '@/features/dokumen/dokumen.service'
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 import { masterService } from '@/features/master-data/services/master.service'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
@@ -136,7 +137,7 @@ async function ekspor(format: 'pdf' | 'xlsx' | 'csv'): Promise<void> {
       }),
     )
   } catch (e) {
-    noticeEkspor.value = `Gagal mengekspor: ${describeApiError(e).message}`
+    noticeEkspor.value = `Gagal mengekspor: ${await pesanGalatUnduhan(e)}`
   } finally {
     mengekspor.value = false
   }
