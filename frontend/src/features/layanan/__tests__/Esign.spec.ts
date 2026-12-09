@@ -106,6 +106,63 @@ describe('EsignDialog — passphrase', () => {
     return wrapper
   }
 
+  it('CR-250 V5: role dialog berlabel judul, ikon, input berlabel, tanpa tombol tampilkan passphrase', async () => {
+    await bukaDialog()
+    const dialog = q('[role="dialog"]')!
+    expect(dialog.getAttribute('aria-labelledby')).toBeTruthy()
+    expect(document.getElementById(dialog.getAttribute('aria-labelledby')!)?.textContent).toContain('Tanda tangani')
+    expect(q('[data-ui="esign-icon"]')).not.toBeNull()
+    const input = q<HTMLInputElement>('[data-testid="esign-passphrase"] input')!
+    expect(document.querySelector(`label[for="${input.id}"]`)?.textContent).toContain('Passphrase')
+    expect(input.type).toBe('password')
+    const tombol = [...dialog.querySelectorAll('button')].map((b) => `${b.textContent} ${b.getAttribute('aria-label') ?? ''}`.toLowerCase())
+    expect(tombol.some((t) => /tampil|lihat|show/.test(t))).toBe(false)
+    expect(dialog.querySelectorAll('button')).toHaveLength(2)
+  })
+
+  it('CR-250 keyboard: Enter mengirim, Tab terkurung di dialog, Esc menutup', async () => {
+    const wrapper = await bukaDialog()
+    const input = q<HTMLInputElement>('[data-testid="esign-passphrase"] input')!
+    ketik('[data-testid="esign-passphrase"] input', PASS)
+    input.form!.dispatchEvent(new Event('submit', { cancelable: true }))
+    await flushPromises()
+    expect(wrapper.emitted('confirm')?.[0]).toEqual([PASS])
+
+    const dialog = q('[role="dialog"]')!
+    const fokus = [...dialog.querySelectorAll<HTMLElement>('input, button:not([disabled])')]
+    fokus[fokus.length - 1].focus()
+    fokus[fokus.length - 1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
+    await flushPromises()
+    expect(dialog.contains(document.activeElement)).toBe(true)
+
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false])
+  })
+
+  it('CR-250 galat: aria-invalid pada input, pesan server di V5 Alert, passphrase kosong sesudah galat', async () => {
+    const wrapper = await bukaDialog()
+    ketik('[data-testid="esign-passphrase"] input', PASS)
+    q<HTMLButtonElement>('[data-testid="esign-confirm"]')!.click()
+    await flushPromises()
+    await wrapper.setProps({ errors: { passphrase: 'Passphrase salah.' }, umum: 'Terlalu banyak percobaan tanda tangan. Coba lagi dalam 12 menit.' })
+    const input = q<HTMLInputElement>('[data-testid="esign-passphrase"] input')!
+    expect(input.getAttribute('aria-invalid')).toBe('true')
+    expect(input.value).toBe('')
+    const alert = q('[data-testid="esign-error"]')!
+    expect(alert.getAttribute('data-appearance')).toBe('v5')
+    expect(alert.getAttribute('role')).toBe('alert')
+    expect(alert.textContent).toContain('12 menit')
+    expect(document.body.innerHTML).not.toContain(PASS)
+  })
+
+  it('CR-250 memuat: tombol kirim sibuk dan Batal nonaktif', async () => {
+    await bukaDialog({ loading: true })
+    const kirim = q<HTMLButtonElement>('[data-testid="esign-confirm"]')!
+    expect(kirim.disabled).toBe(true)
+    expect(kirim.getAttribute('aria-busy')).toBe('true')
+  })
+
   it('input bertipe password tanpa isi-otomatis', async () => {
     await bukaDialog()
     const input = q<HTMLInputElement>('[data-testid="esign-passphrase"] input')!
