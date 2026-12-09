@@ -192,6 +192,45 @@ describe('CR-251 daftar TB/IB V5', () => {
     expect(q('[data-testid="tb-kosong"]')?.textContent).toContain('Belum ada Tugas Belajar.')
   })
 
+  it('R1 F-1: angka Perlu Persetujuan tidak ditimpa total hasil pencarian di tab pic', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      svc.opsi.mockResolvedValue(opsi(true))
+      svc.list.mockImplementation(async (query) => (query.search ? daftar([item(1)], 1) : daftar([item(1), item(2), item(3)], 3)))
+      const { wrapper } = await mountDaftar(Role.PEGAWAI)
+      const st = (wrapper.vm as unknown as { $: { setupState: { tab: string; search: string } } }).$.setupState
+      st.tab = 'pic'
+      await flushPromises()
+      const tabPic = () => [...document.body.querySelectorAll('[role="tab"]')].find((t) => t.textContent?.includes('Perlu Persetujuan'))
+      expect(tabPic()?.getAttribute('aria-label')).toContain('3')
+
+      st.search = 'budi'
+      await vi.advanceTimersByTimeAsync(350)
+      await flushPromises()
+      expect(svc.list).toHaveBeenLastCalledWith(expect.objectContaining({ mode: 'pic', search: 'budi' }))
+      expect(tabPic()?.getAttribute('aria-label')).toContain('3')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('R1 F-5/F-8: ganti tab dengan Status terisi mereset Status dan hanya mengirim satu request', async () => {
+    svc.opsi.mockResolvedValue(opsi(true))
+    svc.list.mockResolvedValue(daftar([item(1)]))
+    const { wrapper } = await mountDaftar(Role.SUPER_ADMIN)
+    const st = (wrapper.vm as unknown as { $: { setupState: { tab: string; status: string } } }).$.setupState
+    st.status = '1'
+    await flushPromises()
+    svc.list.mockClear()
+
+    st.tab = 'pic'
+    await flushPromises()
+    expect(st.status).toBe('')
+    expect(svc.list).toHaveBeenCalledTimes(1)
+    expect(svc.list.mock.calls[0][0]).toEqual(expect.objectContaining({ mode: 'pic', page: 1 }))
+    expect('status' in svc.list.mock.calls[0][0]).toBe(false)
+  })
+
   it('⋮ per role mengikuti aksi server: label "Edit" (bukan "Ubah"); Perpanjangan hanya bila aksi.perpanjangan', async () => {
     svc.opsi.mockResolvedValue(opsi(false))
     svc.list.mockResolvedValue(daftar([item(1, { ubah: true, perpanjangan: true, unduh_surat: true, hapus: true }), item(2, { ubah: false })]))
@@ -263,6 +302,22 @@ describe('CR-251 detail TB/IB V5', () => {
     expect(q('[data-testid="tb-surat-40"] button[aria-label^="Unduh"]')).toBeNull()
   })
 
+  it('R1 F-7/F-8: surat dengan unduh_surat → tombol Unduh mengunduh berkas baris itu (id_attachment) lewat endpoint lampiran', async () => {
+    svc.lampiran.mockResolvedValue({ blob: new Blob(['x']), filename: 'sk.pdf' } as never)
+    await mountDetail(Role.PEGAWAI, detail({ unduh_surat: true }, { surat: [{ id_attachment: 40, jenis: 'tb', display_name: 'sk-lama.pdf' }, { id_attachment: 41, jenis: 'tb', display_name: 'sk-baru.pdf' }] }))
+    q<HTMLButtonElement>('[data-testid="tb-surat-40"] button[aria-label^="Unduh"]')!.click()
+    await flushPromises()
+    expect(svc.lampiran).toHaveBeenCalledWith(1, 40, 'tb-surat')
+    expect(svc.surat).not.toHaveBeenCalled()
+  })
+
+  it('R1 teks: judul kartu = nama modul (D-4), kepala memakai pemisah "—"', async () => {
+    await mountDetail(Role.PEGAWAI, detail())
+    const kartu = q('[data-testid="tb-detail-page"]')!
+    expect(kartu.textContent).not.toContain('Detail Tugas Belajar')
+    expect(q('[data-testid="tb-detail-kepala"] h2')?.textContent).toBe('Tugas Belajar — Pegawai Uji')
+  })
+
   it('⋮ kepala detail per role: Super Admin (Edit/Perpanjangan/Unduh surat/Hapus), pegawai tanpa aksi selain yang diizinkan server', async () => {
     const sa = await mountDetail(Role.SUPER_ADMIN, detail({ ubah: true, perpanjangan: true, unduh_surat: true, hapus: true }))
     expect((await rowMenuActions(sa, 'tb-detail-actions')).map((a) => a.key)).toEqual(['edit', 'perpanjangan', 'surat', 'hapus'])
@@ -303,6 +358,26 @@ describe('CR-251 dialog V5 — keyboard & ARIA', () => {
     expect(dialog.textContent).toContain('11/255 byte')
 
     dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false])
+  })
+
+  it('R1 F-8: Esc saat menyimpan tidak menutup dialog (tutup tertahan selama busy)', async () => {
+    let selesai: () => void = () => {}
+    svc.proses.mockImplementation(() => new Promise<void>((r) => (selesai = r)) as never)
+    const wrapper = mount(StudiProsesDialog, {
+      props: { open: true, row: item(9), aksi: 'setujui', cfg: STUDI_CONFIG.tb, service: tbService },
+      attachTo: document.body,
+    })
+    await flushPromises()
+    q<HTMLFormElement>('#tb-proses-form')!.dispatchEvent(new Event('submit', { cancelable: true }))
+    await flushPromises()
+    expect(q<HTMLButtonElement>('[data-testid="tb-proses-simpan"]')!.disabled).toBe(true)
+
+    q('[role="dialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(wrapper.emitted('update:open')).toBeUndefined()
+    selesai()
     await flushPromises()
     expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false])
   })

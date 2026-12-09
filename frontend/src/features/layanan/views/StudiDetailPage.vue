@@ -4,7 +4,7 @@
  * Tombol halaman (Ubah, Setujui, Tolak, Perpanjangan, Hapus) mengikuti `aksi {}` server. Lampiran dan perpanjangan
  * memakai ⋮ per baris (AGENTS §1). Label slot berkas dari `GET {jenis}/opsi`, bukan dari konfigurasi FE.
  *
- * CR-251 (V5 Fase 4, Figma F-07/G-03): satu `UiCard glass` "Detail <judul>"; kepala = "<judul> - <nama>", NIP, badge,
+ * CR-251 (V5 Fase 4, Figma F-07/G-03): satu `UiCard glass` berjudul nama modul (D-4); kepala = "<judul> — <nama>", NIP, badge,
  * dan ⋮ (pola CutiDetailPage, a12; item = `aksiBarisStudi(..., { detail: false })`). Stepper `UiStepper variant="chip"
  * size="besar"` dengan caption nama/waktu hanya dari `tahap[]` server (label "Ditolak oleh <nama>" dari server). Data
  * Pengajuan menampilkan Keterangan (D-14 b3). Lampiran dan surat = `UiBarisBerkas` dengan Unduh (D-1/D-3; format dari
@@ -130,7 +130,10 @@ async function unduhLampiranBaris(idAttachment: number, tag: string | null): Pro
 async function unduhSuratBaris(idAttachment: number): Promise<void> {
   mengunduh.value = `s-${idAttachment}`
   try {
-    await unduhSurat()
+    // CR-251 R1 F-7: unduh berkas baris itu lewat endpoint lampiran ber-id (BE menerima kode surat), bukan selalu surat terbaru.
+    simpanBerkas(await service.lampiran(id.value, idAttachment, `${cfg.jenis}-surat`))
+  } catch (err) {
+    failure.value = describeApiError(err).message
   } finally {
     mengunduh.value = null
   }
@@ -194,10 +197,10 @@ const bolehPerpanjangan = computed(() => detail.value?.aksi.perpanjangan === tru
       <UiNotice v-if="failure" appearance="v5" tone="danger" :data-testid="`${cfg.testid}-detail-failure`">{{ failure }}</UiNotice>
       <UiContentSkeleton v-if="memuat && !detail" varian="detail" class="py-6" />
 
-      <UiCard v-if="detail" glass :title="`Detail ${cfg.judul}`">
+      <UiCard v-if="detail" glass :title="cfg.judul">
         <div class="flex flex-wrap items-start justify-between gap-3" :data-testid="`${cfg.testid}-detail-kepala`">
           <div class="min-w-0">
-            <h2 class="text-[1.125rem] font-semibold leading-7 text-v5-text">{{ cfg.judul }} - {{ detail.nama ?? detail.nip }}</h2>
+            <h2 class="text-[1.125rem] font-semibold leading-7 text-v5-text">{{ cfg.judul }} — {{ detail.nama ?? detail.nip }}</h2>
             <p class="text-[0.8125rem] leading-5 text-v5-text-muted">NIP {{ detail.nip }}</p>
           </div>
           <div class="flex items-center gap-3">

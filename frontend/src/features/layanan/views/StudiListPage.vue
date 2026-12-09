@@ -75,7 +75,8 @@ async function muat(): Promise<void> {
   galat.value = null
   try {
     hasil.value = await service.list({ mode: tab.value, search: search.value, page: page.value, per_page: PER_PAGE, ...(tab.value === 'admin' && status.value !== '' ? { status: status.value } : {}) })
-    if (tab.value === 'pic') jumlahPic.value = hasil.value.total
+    // CR-251 R1 F-1: angka tab hanya dari daftar tanpa pencarian (pola CutiPage).
+    if (tab.value === 'pic' && search.value.trim() === '') jumlahPic.value = hasil.value.total
   } catch (err) {
     hasil.value = null
     galat.value = { tipe: tipeStateGalat(err), pesan: describeApiError(err).message }
@@ -98,20 +99,28 @@ let timer: ReturnType<typeof setTimeout> | undefined
 watch(search, () => {
   clearTimeout(timer)
   timer = setTimeout(() => {
-    page.value = 1
-    void muat()
+    // CR-251 R1 F-5: bila halaman berubah, pemantau gabungan di bawah yang memuat (satu request).
+    if (page.value !== 1) page.value = 1
+    else void muat()
   }, 300)
 })
-watch(tab, () => {
-  page.value = 1
-  status.value = ''
-  void muat()
-})
-watch(status, () => {
-  page.value = 1
-  void muat()
-})
-watch(page, () => void muat())
+// CR-251 R1 F-5: reset dijalankan sinkron sebelum pemantau gabungan, jadi ganti tab/Status = satu request saja.
+watch(
+  tab,
+  () => {
+    page.value = 1
+    status.value = ''
+  },
+  { flush: 'sync' },
+)
+watch(
+  status,
+  () => {
+    page.value = 1
+  },
+  { flush: 'sync' },
+)
+watch([tab, status, page], () => void muat())
 
 // --- Dialog & aksi baris ----------------------------------------------------------------------------------------------
 const formOpen = ref(false)

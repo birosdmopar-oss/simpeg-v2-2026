@@ -205,8 +205,8 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
     <form v-else :id="`${cfg.testid}-form`" :class="FORM_GRID_CLASS" novalidate :data-testid="`${cfg.testid}-form`" @submit.prevent="simpan">
       <p v-if="umum" role="alert" :class="FORM_ALERT_CLASS" :data-testid="`${cfg.testid}-form-error`">{{ umum }}</p>
 
-      <PegawaiPicker v-if="admin && !edit" :class="tampilStatus ? '' : FORM_WIDE_CLASS" :nip="isian.nip" :error="errors.nip" @pilih="onPilihPegawai" />
-      <UiSelect v-if="tampilStatus" v-model="isian.status" label="Status Awal" :options="STATUS_OPSI" :state="state('status')" :help-text="pesan('status')" />
+      <PegawaiPicker v-if="admin && !edit" :class="tampilStatus && opsi && (opsi.can_create || edit) ? '' : FORM_WIDE_CLASS" :nip="isian.nip" :error="errors.nip" @pilih="onPilihPegawai" />
+      <UiSelect v-if="tampilStatus && opsi && (opsi.can_create || edit)" v-model="isian.status" label="Status Awal" :options="STATUS_OPSI" :state="state('status')" :help-text="pesan('status')" />
       <UiNotice v-if="opsi && !opsi.can_create && !edit" appearance="v5" tone="warning" :class="FORM_WIDE_CLASS">Pengajuan {{ cfg.judul }} tidak dapat dibuat untuk pegawai ini.</UiNotice>
 
       <template v-if="opsi && (opsi.can_create || edit)">
