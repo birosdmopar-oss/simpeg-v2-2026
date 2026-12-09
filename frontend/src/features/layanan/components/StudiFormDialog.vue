@@ -4,16 +4,18 @@
  * berkas wajib DARI SERVER (`opsi.slot_berkas`, `opsi.berkas_wajib`); jenjang dan up juga dari opsi. Role 2/6/7 untuk diri
  * sendiri; role 1/3 memilih pegawai (`PegawaiPicker`, lalu `opsi?nip=`). Kolom status dan SK hanya untuk role 1 (server
  * menegakkan aturan data SK saat status 1). Galat 422 per kolom ditampilkan di field masing-masing.
+ *
+ * CR-251 (V5 Fase 4, Figma F-05/F-06/G-02): kerangka `UiFormDialog` (xl), isian V5, berkas `UiFileField
+ * appearance="dropzone"` dalam grid 2 kolom; Pilih Pegawai dan Status Awal di baris pertama (a9). Isian, validasi, tanda
+ * wajib, dan teks tetap main.
  */
-import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
 import { computed, reactive, ref, watch } from 'vue'
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { Role } from '@/features/auth/types'
 import { describeApiError, splitValidationErrors } from '@/features/kepegawaian/services/apiErrors'
-import { FORM_ACTIONS_CLASS, FORM_ALERT_CLASS, FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
-import { UiButton, UiFileField, UiNotice, UiSelect, UiTextField, UiContentSkeleton } from '@/shared/ui'
+import { FORM_ALERT_CLASS, FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
+import { UiButton, UiFileField, UiFormDialog, UiNotice, UiSelect, UiTextField, UiContentSkeleton } from '@/shared/ui'
 import type { SelectOption } from '@/shared/ui'
 
 import PegawaiPicker from './PegawaiPicker.vue'
@@ -190,87 +192,76 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="(v) => (v ? emit('update:open', true) : tutup())">
-    <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
-        class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
-        :data-testid="`${cfg.testid}-form-dialog`"
-      >
-        <div class="mb-5 flex items-start justify-between gap-3">
-          <div>
-            <DialogTitle class="text-h5 text-slate-900">{{ edit ? 'Ubah' : 'Ajukan' }} {{ cfg.judul }}</DialogTitle>
-            <DialogDescription class="text-body2 text-slate-500">Batas dan kelengkapan berkas diperiksa server saat disimpan.</DialogDescription>
-          </div>
-          <DialogClose :disabled="busy" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Tutup">
-            <X class="h-5 w-5" aria-hidden="true" />
-          </DialogClose>
+  <UiFormDialog
+    :open="open"
+    :title="`${edit ? 'Ubah' : 'Ajukan'} ${cfg.judul}`"
+    description="Batas dan kelengkapan berkas diperiksa server saat disimpan."
+    size="xl"
+    :testid="`${cfg.testid}-form-dialog`"
+    @update:open="(v) => (v ? emit('update:open', true) : tutup())"
+  >
+    <UiContentSkeleton v-if="memuat" varian="form" class="py-6" :data-testid="`${cfg.testid}-form-memuat`" />
+
+    <form v-else :id="`${cfg.testid}-form`" :class="FORM_GRID_CLASS" novalidate :data-testid="`${cfg.testid}-form`" @submit.prevent="simpan">
+      <p v-if="umum" role="alert" :class="FORM_ALERT_CLASS" :data-testid="`${cfg.testid}-form-error`">{{ umum }}</p>
+
+      <PegawaiPicker v-if="admin && !edit" :class="tampilStatus ? '' : FORM_WIDE_CLASS" :nip="isian.nip" :error="errors.nip" @pilih="onPilihPegawai" />
+      <UiSelect v-if="tampilStatus" v-model="isian.status" label="Status Awal" :options="STATUS_OPSI" :state="state('status')" :help-text="pesan('status')" />
+      <UiNotice v-if="opsi && !opsi.can_create && !edit" appearance="v5" tone="warning" :class="FORM_WIDE_CLASS">Pengajuan {{ cfg.judul }} tidak dapat dibuat untuk pegawai ini.</UiNotice>
+
+      <template v-if="opsi && (opsi.can_create || edit)">
+        <UiSelect
+          v-model="isian.id_jenjang_pendidikan"
+          label="Jenjang Pendidikan"
+          :options="jenjangOpsi"
+          searchable
+          required
+          :state="state('id_jenjang_pendidikan')"
+          :help-text="pesan('id_jenjang_pendidikan')"
+          :data-testid="`${cfg.testid}-jenjang`"
+        />
+        <UiSelect v-model="isian.dalam_negeri" label="Lokasi Studi" :options="JENIS_OPSI" :state="state('dalam_negeri')" :help-text="pesan('dalam_negeri')" />
+        <UiTextField v-model="isian.institusi_pendidikan" appearance="v5" label="Institusi Pendidikan" required :state="state('institusi_pendidikan')" :help-text="pesan('institusi_pendidikan')" />
+        <UiTextField v-model="isian.jurusan_pendidikan" appearance="v5" label="Jurusan" required :state="state('jurusan_pendidikan')" :help-text="pesan('jurusan_pendidikan')" />
+        <UiTextField v-model="isian.lokasi_pendidikan" appearance="v5" label="Lokasi Pendidikan" required :state="state('lokasi_pendidikan')" :help-text="pesan('lokasi_pendidikan')" />
+        <UiTextField v-model="isian.lembaga_yang_mendanai" appearance="v5" label="Lembaga yang Mendanai" required :state="state('lembaga_yang_mendanai')" :help-text="pesan('lembaga_yang_mendanai')" />
+        <UiTextField v-model="isian.up" appearance="v5" label="Unit Pendidikan (UP)" required :state="state('up')" :help-text="pesan('up')" />
+        <UiTextField v-model="isian.tgl_mulai" appearance="v5" type="date" label="Tanggal Mulai" required :state="state('tgl_mulai')" :help-text="pesan('tgl_mulai')" />
+        <UiTextField v-model="isian.tgl_akhir" appearance="v5" type="date" label="Tanggal Akhir" required :state="state('tgl_akhir')" :help-text="pesan('tgl_akhir')" />
+        <UiTextField v-model="isian.tembusan" appearance="v5" label="Tembusan" :state="state('tembusan')" :help-text="pesan('tembusan')" />
+        <UiTextField v-model="isian.keterangan" appearance="v5" label="Keterangan" :state="state('keterangan')" :help-text="pesan('keterangan')" />
+
+        <template v-if="tampilSk">
+          <p :class="FORM_WIDE_CLASS" class="text-[0.875rem] font-semibold leading-[1.375rem] text-v5-text">Data SK</p>
+          <UiTextField v-model="isian.no_sk" appearance="v5" label="No. SK" :state="state(sk.no_sk)" :help-text="pesan(sk.no_sk)" />
+          <UiTextField v-model="isian.tgl_sk" appearance="v5" type="date" label="Tanggal SK" :state="state(sk.tgl_sk)" :help-text="pesan(sk.tgl_sk)" />
+          <UiTextField v-model="isian.ds" appearance="v5" label="Dasar SK" :state="state(sk.ds)" :help-text="pesan(sk.ds)" />
+          <UiTextField v-model="isian.no_ds" appearance="v5" label="No. Dasar" :state="state(sk.no_ds)" :help-text="pesan(sk.no_ds)" />
+          <UiTextField v-model="isian.tgl_ds" appearance="v5" type="date" label="Tanggal Dasar" :state="state(sk.tgl_ds)" :help-text="pesan(sk.tgl_ds)" />
+          <UiTextField v-model="isian.perihal_ds" appearance="v5" label="Perihal Dasar" :state="state(sk.perihal_ds)" :help-text="pesan(sk.perihal_ds)" />
+        </template>
+
+        <p :class="FORM_WIDE_CLASS" class="text-[0.875rem] font-semibold leading-[1.375rem] text-v5-text">Berkas</p>
+        <div v-for="slot in opsi.slot_berkas" :key="`${slot.tag}-${kunciBerkas}`">
+          <UiFileField
+            appearance="dropzone"
+            :label="opsi.berkas_wajib && !edit ? `${slot.label} *` : slot.label"
+            :allowed="[...BERKAS.allowed]"
+            :max-mb="BERKAS.maxMb"
+            :hint="opsi.berkas_wajib && !edit ? 'Wajib diunggah.' : ''"
+            :data-testid="`${cfg.testid}-berkas-${slot.tag}`"
+            @change="(f: File | null) => (berkas[slot.tag] = f ?? undefined)"
+          />
+          <p v-if="errors[slot.tag]" role="alert" class="mt-1 text-caption text-danger">{{ errors[slot.tag] }}</p>
         </div>
+      </template>
+    </form>
 
-        <UiContentSkeleton v-if="memuat" varian="form" class="py-6" :data-testid="`${cfg.testid}-form-memuat`" />
-
-        <form v-else :class="FORM_GRID_CLASS" novalidate :data-testid="`${cfg.testid}-form`" @submit.prevent="simpan">
-          <p v-if="umum" role="alert" :class="FORM_ALERT_CLASS" :data-testid="`${cfg.testid}-form-error`">{{ umum }}</p>
-
-          <PegawaiPicker v-if="admin && !edit" :class="FORM_WIDE_CLASS" :nip="isian.nip" :error="errors.nip" @pilih="onPilihPegawai" />
-          <UiNotice v-if="opsi && !opsi.can_create && !edit" tone="warning" :class="FORM_WIDE_CLASS">Pengajuan {{ cfg.judul }} tidak dapat dibuat untuk pegawai ini.</UiNotice>
-
-          <template v-if="opsi && (opsi.can_create || edit)">
-            <UiSelect
-              v-model="isian.id_jenjang_pendidikan"
-              label="Jenjang Pendidikan"
-              :options="jenjangOpsi"
-              searchable
-              required
-              :state="state('id_jenjang_pendidikan')"
-              :help-text="pesan('id_jenjang_pendidikan')"
-              :data-testid="`${cfg.testid}-jenjang`"
-            />
-            <UiSelect v-model="isian.dalam_negeri" label="Lokasi Studi" :options="JENIS_OPSI" :state="state('dalam_negeri')" :help-text="pesan('dalam_negeri')" />
-            <UiTextField v-model="isian.institusi_pendidikan" label="Institusi Pendidikan" required :state="state('institusi_pendidikan')" :help-text="pesan('institusi_pendidikan')" />
-            <UiTextField v-model="isian.jurusan_pendidikan" label="Jurusan" required :state="state('jurusan_pendidikan')" :help-text="pesan('jurusan_pendidikan')" />
-            <UiTextField v-model="isian.lokasi_pendidikan" label="Lokasi Pendidikan" required :state="state('lokasi_pendidikan')" :help-text="pesan('lokasi_pendidikan')" />
-            <UiTextField v-model="isian.lembaga_yang_mendanai" label="Lembaga yang Mendanai" required :state="state('lembaga_yang_mendanai')" :help-text="pesan('lembaga_yang_mendanai')" />
-            <UiTextField v-model="isian.up" label="Unit Pendidikan (UP)" required :state="state('up')" :help-text="pesan('up')" />
-            <UiTextField v-model="isian.tgl_mulai" type="date" label="Tanggal Mulai" required :state="state('tgl_mulai')" :help-text="pesan('tgl_mulai')" />
-            <UiTextField v-model="isian.tgl_akhir" type="date" label="Tanggal Akhir" required :state="state('tgl_akhir')" :help-text="pesan('tgl_akhir')" />
-            <UiTextField v-model="isian.tembusan" label="Tembusan" :state="state('tembusan')" :help-text="pesan('tembusan')" />
-            <UiTextField v-model="isian.keterangan" label="Keterangan" :state="state('keterangan')" :help-text="pesan('keterangan')" />
-
-            <UiSelect v-if="tampilStatus" v-model="isian.status" label="Status Awal" :options="STATUS_OPSI" :state="state('status')" :help-text="pesan('status')" />
-
-            <template v-if="tampilSk">
-              <p :class="FORM_WIDE_CLASS" class="text-caption font-semibold uppercase tracking-wide text-slate-500">Data SK</p>
-              <UiTextField v-model="isian.no_sk" label="No. SK" :state="state(sk.no_sk)" :help-text="pesan(sk.no_sk)" />
-              <UiTextField v-model="isian.tgl_sk" type="date" label="Tanggal SK" :state="state(sk.tgl_sk)" :help-text="pesan(sk.tgl_sk)" />
-              <UiTextField v-model="isian.ds" label="Dasar SK" :state="state(sk.ds)" :help-text="pesan(sk.ds)" />
-              <UiTextField v-model="isian.no_ds" label="No. Dasar" :state="state(sk.no_ds)" :help-text="pesan(sk.no_ds)" />
-              <UiTextField v-model="isian.tgl_ds" type="date" label="Tanggal Dasar" :state="state(sk.tgl_ds)" :help-text="pesan(sk.tgl_ds)" />
-              <UiTextField v-model="isian.perihal_ds" label="Perihal Dasar" :state="state(sk.perihal_ds)" :help-text="pesan(sk.perihal_ds)" />
-            </template>
-
-            <p :class="FORM_WIDE_CLASS" class="text-caption font-semibold uppercase tracking-wide text-slate-500">Berkas</p>
-            <div v-for="slot in opsi.slot_berkas" :key="`${slot.tag}-${kunciBerkas}`" :class="FORM_WIDE_CLASS">
-              <UiFileField
-                :label="opsi.berkas_wajib && !edit ? `${slot.label} *` : slot.label"
-                :allowed="[...BERKAS.allowed]"
-                :max-mb="BERKAS.maxMb"
-                :hint="opsi.berkas_wajib && !edit ? 'Wajib diunggah.' : ''"
-                :data-testid="`${cfg.testid}-berkas-${slot.tag}`"
-                @change="(f: File | null) => (berkas[slot.tag] = f ?? undefined)"
-              />
-              <p v-if="errors[slot.tag]" role="alert" class="mt-1 text-caption text-danger">{{ errors[slot.tag] }}</p>
-            </div>
-          </template>
-
-          <div :class="FORM_ACTIONS_CLASS">
-            <UiButton variant="secondary" appearance="outline" :disabled="busy" @click="tutup">Batal</UiButton>
-            <UiButton type="submit" :disabled="busy || memuat || (opsi !== null && !opsi.can_create && !edit)" :data-testid="`${cfg.testid}-simpan`">
-              {{ busy ? 'Menyimpan…' : 'Simpan' }}
-            </UiButton>
-          </div>
-        </form>
-      </DialogContent>
-    </DialogPortal>
-  </DialogRoot>
+    <template #footer>
+      <UiButton variant="secondary" appearance="soft" :disabled="busy" @click="tutup">Batal</UiButton>
+      <UiButton type="submit" :form="`${cfg.testid}-form`" :disabled="busy || memuat || (opsi !== null && !opsi.can_create && !edit)" :data-testid="`${cfg.testid}-simpan`">
+        {{ busy ? 'Menyimpan…' : 'Simpan' }}
+      </UiButton>
+    </template>
+  </UiFormDialog>
 </template>

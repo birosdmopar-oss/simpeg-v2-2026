@@ -4,6 +4,11 @@
  * Persetujuan (hanya bila server memberi `adalah_pic` = true), dan Monitoring (role 1/3). Tombol Ajukan hanya bila
  * `can_create` dari respons daftar. Item ⋮ dari `aksi {}` server; Hapus lewat ConfirmDialog. Halaman daftar ber-tabel
  * memakai pola gulir CR-069/CR-070.
+ *
+ * CR-251 (V5 Fase 4, Figma F-01..F-04/G-01): satu `UiCard glass fill` berjudul "Daftar <judul>", tab `underline-v5`
+ * (angka Perlu Persetujuan dari `total` mode pic, pola CutiPage), `UiTableToolbar`, keadaan galat/offline
+ * `UiStateMessage` dengan Muat Ulang. Filter Status hanya di tab Monitoring (D-10 b1; opsi = label status server). ⋮
+ * "Perpanjangan" langsung membuka dialog perpanjangan di atas daftar (D-14 b2; hak tetap `aksi.perpanjangan`).
  */
 import { Plus } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
@@ -15,10 +20,11 @@ import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiTabs } from '@/shared/ui'
-import type { TabItem } from '@/shared/ui'
+import { tipeStateGalat, UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiSelect, UiStateMessage, UiTableToolbar, UiTabs } from '@/shared/ui'
+import type { SelectOption, StateMessageType, TabItem } from '@/shared/ui'
 
 import StudiFormDialog from '../components/StudiFormDialog.vue'
+import StudiPerpanjanganDialog from '../components/StudiPerpanjanganDialog.vue'
 import StudiProsesDialog, { type AksiProsesStudi } from '../components/StudiProsesDialog.vue'
 import StudiTable from '../components/StudiTable.vue'
 import { STUDI_CONFIG } from '../studiConfig'
@@ -43,26 +49,48 @@ const page = ref(1)
 const hasil = ref<StudiListResponse | null>(null)
 const memuat = ref(false)
 const failure = ref<string | null>(null)
+/** Galat memuat daftar (state V5 di area tabel); `failure` untuk galat aksi baris. */
+const galat = ref<{ tipe: StateMessageType; pesan: string } | null>(null)
 const notice = ref('')
+const status = ref('')
+const jumlahPic = ref<number | null>(null)
+
+/** Opsi Status Monitoring = label status server (`TampilanStudi::LABEL`; kode 3 berlabel sama dengan 0). */
+const STATUS_OPSI: SelectOption[] = [
+  { value: '0', label: 'Menunggu PIC' },
+  { value: '1', label: 'Disetujui' },
+  { value: '2', label: 'Ditolak' },
+]
 
 const tabItems = computed<TabItem[]>(() => {
   const out: TabItem[] = []
   if (pegawai.value) out.push({ value: 'saya', label: 'Saya' })
-  if (opsi.value?.adalah_pic) out.push({ value: 'pic', label: 'Perlu Persetujuan' })
+  if (opsi.value?.adalah_pic) out.push({ value: 'pic', label: 'Perlu Persetujuan', badge: jumlahPic.value ?? undefined })
   if (admin.value) out.push({ value: 'admin', label: 'Monitoring' })
   return out
 })
 
 async function muat(): Promise<void> {
   memuat.value = true
-  failure.value = null
+  galat.value = null
   try {
-    hasil.value = await service.list({ mode: tab.value, search: search.value, page: page.value, per_page: PER_PAGE })
+    hasil.value = await service.list({ mode: tab.value, search: search.value, page: page.value, per_page: PER_PAGE, ...(tab.value === 'admin' && status.value !== '' ? { status: status.value } : {}) })
+    if (tab.value === 'pic') jumlahPic.value = hasil.value.total
   } catch (err) {
     hasil.value = null
-    failure.value = describeApiError(err).message
+    galat.value = { tipe: tipeStateGalat(err), pesan: describeApiError(err).message }
   } finally {
     memuat.value = false
+  }
+}
+
+/** Angka tab Perlu Persetujuan (pola CutiPage): total mode pic, hanya bila server menyatakan PIC aktif. */
+async function muatJumlahPic(): Promise<void> {
+  if (!opsi.value?.adalah_pic) return
+  try {
+    jumlahPic.value = (await service.list({ mode: 'pic', page: 1, per_page: 1 })).total
+  } catch {
+    jumlahPic.value = null
   }
 }
 
@@ -76,6 +104,11 @@ watch(search, () => {
 })
 watch(tab, () => {
   page.value = 1
+  status.value = ''
+  void muat()
+})
+watch(status, () => {
+  page.value = 1
   void muat()
 })
 watch(page, () => void muat())
@@ -85,6 +118,7 @@ const formOpen = ref(false)
 const formRow = ref<StudiItem | null>(null)
 const proses = ref<{ open: boolean; row: StudiItem | null; aksi: AksiProsesStudi }>({ open: false, row: null, aksi: 'setujui' })
 const hapus = ref<{ open: boolean; row: StudiItem | null; loading: boolean }>({ open: false, row: null, loading: false })
+const perpan = ref<{ open: boolean; row: StudiItem | null }>({ open: false, row: null })
 
 function tambah(): void {
   notice.value = ''
@@ -94,11 +128,14 @@ function tambah(): void {
 
 async function onAksi(row: StudiItem, key: string): Promise<void> {
   notice.value = ''
+  failure.value = null
   if (key === 'edit') {
     formRow.value = row
     formOpen.value = true
-  } else if (key === 'detail' || key === 'perpanjangan') {
+  } else if (key === 'detail') {
     await router.push({ name: cfg.routeDetail, params: { id: row.id } })
+  } else if (key === 'perpanjangan') {
+    perpan.value = { open: true, row }
   } else if (key === 'setujui' || key === 'tolak') {
     proses.value = { open: true, row, aksi: key === 'setujui' ? 'setujui' : 'tolak' }
   } else if (key === 'surat') {
@@ -115,6 +152,7 @@ async function onAksi(row: StudiItem, key: string): Promise<void> {
 function onSelesai(pesan: string): void {
   notice.value = pesan
   void muat()
+  if (tab.value !== 'pic') void muatJumlahPic()
 }
 
 async function konfirmasiHapus(): Promise<void> {
@@ -140,35 +178,56 @@ onMounted(async () => {
   }
   if (tabItems.value.length > 0 && !tabItems.value.some((t) => t.value === tab.value)) tab.value = tabItems.value[0].value as ModeStudi
   void muat()
+  if (tab.value !== 'pic') void muatJumlahPic()
 })
 
+const adaFilter = computed(() => search.value.trim() !== '' || status.value !== '')
 const kosongPesan = computed(() => (tab.value === 'pic' ? `Tidak ada ${cfg.judul} yang menunggu persetujuan Anda.` : `Belum ada ${cfg.judul}.`))
 </script>
 
 <template>
   <RedesignShell :breadcrumbs="crumbs">
-    <div class="page-fill flex flex-col gap-4" :data-testid="`${cfg.testid}-page`">
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 class="text-h2 font-semibold text-slate-900">{{ cfg.judul }}</h1>
-          <p class="text-body2 text-v5-text-secondary">Pengajuan, persetujuan, dan riwayat {{ cfg.judul }}.</p>
+    <div class="page-fill flex flex-col" :data-testid="`${cfg.testid}-page`">
+      <UiCard glass :title="`Daftar ${cfg.judul}`" flush fill class="flex min-h-0 flex-1 flex-col">
+        <div v-if="tabItems.length > 0" class="shrink-0 border-t border-white/60 px-5">
+          <UiTabs v-model="tab" :items="tabItems" variant="underline-v5" :aria-label="cfg.judul" :data-testid="`${cfg.testid}-tabs`" />
         </div>
-        <UiButton v-if="hasil?.can_create" :data-testid="`${cfg.testid}-ajukan`" @click="tambah">
-          <Plus class="h-4 w-4" aria-hidden="true" /> Ajukan {{ cfg.singkatan }}
-        </UiButton>
-      </div>
 
-      <UiNotice v-if="notice" tone="success" :data-testid="`${cfg.testid}-notice`">{{ notice }}</UiNotice>
-      <UiNotice v-if="failure" tone="danger" :data-testid="`${cfg.testid}-failure`">{{ failure }}</UiNotice>
+        <UiTableToolbar :label="`Alat daftar ${cfg.judul}`" class="shrink-0">
+          <template #left>
+            <UiButton v-if="hasil?.can_create" :data-testid="`${cfg.testid}-ajukan`" @click="tambah">
+              <Plus class="h-4 w-4" aria-hidden="true" /> Ajukan {{ cfg.singkatan }}
+            </UiButton>
+          </template>
+          <template #right>
+            <UiSelect
+              v-if="tab === 'admin'"
+              v-model="status"
+              aria-label="Status"
+              placeholder="Semua Status"
+              :options="STATUS_OPSI"
+              clearable
+              class="w-full sm:w-[11rem]"
+              :data-testid="`${cfg.testid}-status`"
+            />
+            <UiSearchInput v-model="search" placeholder="Cari NIP / nama" :label="`Cari ${cfg.judul}`" class="w-full sm:w-[17.5rem]" :data-testid="`${cfg.testid}-search`" />
+          </template>
+        </UiTableToolbar>
 
-      <UiTabs v-if="tabItems.length > 0" v-model="tab" :items="tabItems" :aria-label="cfg.judul" :data-testid="`${cfg.testid}-tabs`" />
-
-      <UiCard :title="`Daftar ${cfg.judul}`" flush fill class="flex min-h-0 flex-1 flex-col">
-        <div class="flex flex-wrap items-end gap-3 border-b border-slate-100 p-4">
-          <UiSearchInput v-model="search" placeholder="Cari NIP / nama" :label="`Cari ${cfg.judul}`" class="min-w-[12.5rem] flex-1" :data-testid="`${cfg.testid}-search`" />
+        <div v-if="notice || failure" class="shrink-0 space-y-2 px-5 pt-3">
+          <UiNotice v-if="notice" appearance="v5" tone="success" :data-testid="`${cfg.testid}-notice`">{{ notice }}</UiNotice>
+          <UiNotice v-if="failure" appearance="v5" tone="danger" :data-testid="`${cfg.testid}-failure`">{{ failure }}</UiNotice>
         </div>
-        <StudiTable :rows="hasil?.items ?? []" :cfg="cfg" :memuat="memuat" :kosong-pesan="kosongPesan" @aksi="onAksi" />
-        <div v-if="hasil && hasil.total > PER_PAGE" class="p-4">
+
+        <div v-if="galat" class="p-5" :data-testid="`${cfg.testid}-galat`" :data-state="galat.tipe">
+          <UiStateMessage :type="galat.tipe" :title="galat.pesan" compact>
+            <template #actions>
+              <UiButton variant="primary" :data-testid="`${cfg.testid}-muat-ulang`" @click="muat">{{ galat.tipe === 'offline' ? 'Coba Lagi' : 'Muat Ulang' }}</UiButton>
+            </template>
+          </UiStateMessage>
+        </div>
+        <StudiTable v-else :rows="hasil?.items ?? []" :cfg="cfg" :memuat="memuat" :kosong-pesan="kosongPesan" :ada-filter="adaFilter" @aksi="onAksi" />
+        <div v-if="hasil && hasil.total > PER_PAGE" class="shrink-0 border-t border-v5-border-subtle p-4">
           <UiPagination v-model:page="page" :per-page="PER_PAGE" :total="hasil.total" />
         </div>
       </UiCard>
@@ -182,6 +241,14 @@ const kosongPesan = computed(() => (tab.value === 'pic' ? `Tidak ada ${cfg.judul
         :cfg="cfg"
         :service="service"
         @saved="onSelesai(proses.aksi === 'setujui' ? 'Pengajuan disetujui.' : 'Pengajuan ditolak.')"
+      />
+      <StudiPerpanjanganDialog
+        v-if="perpan.row && cfg.perpanjanganDiizinkan"
+        v-model:open="perpan.open"
+        :induk="perpan.row"
+        :row="null"
+        :service="service"
+        @saved="onSelesai('Perpanjangan disimpan.')"
       />
       <ConfirmDialog
         :open="hapus.open"

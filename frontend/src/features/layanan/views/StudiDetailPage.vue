@@ -3,6 +3,12 @@
  * Detail Tugas Belajar / Izin Belajar (berparameter `jenis`). Stepper dari `tahap[]` server; data dari `GET {jenis}/{id}`.
  * Tombol halaman (Ubah, Setujui, Tolak, Perpanjangan, Hapus) mengikuti `aksi {}` server. Lampiran dan perpanjangan
  * memakai ⋮ per baris (AGENTS §1). Label slot berkas dari `GET {jenis}/opsi`, bukan dari konfigurasi FE.
+ *
+ * CR-251 (V5 Fase 4, Figma F-07/G-03): satu `UiCard glass` "Detail <judul>"; kepala = "<judul> - <nama>", NIP, badge,
+ * dan ⋮ (pola CutiDetailPage, a12; item = `aksiBarisStudi(..., { detail: false })`). Stepper `UiStepper variant="chip"
+ * size="besar"` dengan caption nama/waktu hanya dari `tahap[]` server (label "Ditolak oleh <nama>" dari server). Data
+ * Pengajuan menampilkan Keterangan (D-14 b3). Lampiran dan surat = `UiBarisBerkas` dengan Unduh (D-1/D-3; format dari
+ * ekstensi, tanpa ukuran). Periode tetap tanggal penuh (D-5). Path berkas mentah (`file_sp`, `file_1..3`) tidak dipakai.
  */
 import { Plus } from 'lucide-vue-next'
 import { computed, onMounted, ref } from 'vue'
@@ -16,14 +22,16 @@ import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiBadge, UiButton, UiCard, UiNotice, UiStepper, UiContentSkeleton } from '@/shared/ui'
+import { UiBarisBerkas, UiBadge, UiButton, UiCard, UiNotice, UiStepper, UiContentSkeleton } from '@/shared/ui'
+import type { Step } from '@/shared/ui'
+import { formatApiDateTime } from '@/shared/utils/dateTime'
 
 import StudiFormDialog from '../components/StudiFormDialog.vue'
 import StudiPerpanjanganDialog from '../components/StudiPerpanjanganDialog.vue'
 import StudiProsesDialog, { type AksiProsesStudi } from '../components/StudiProsesDialog.vue'
 import { STUDI_CONFIG } from '../studiConfig'
-import { tahapKeSteps, nadaStepper } from '../tahapStepper'
-import { ibService, tbService, type PerpanjanganStudi, type StudiDetail, type StudiJenis, type StudiOpsi, type StudiService } from '../services/studi.service'
+import { aksiBarisStudi, labelAksiStudi } from '../rowActionsStudi'
+import { ibService, tbService, type PerpanjanganStudi, type StudiItem, type StudiDetail, type StudiJenis, type StudiOpsi, type StudiService } from '../services/studi.service'
 
 const props = defineProps<{ jenis: StudiJenis }>()
 
@@ -100,7 +108,44 @@ async function unduhSurat(): Promise<void> {
   }
 }
 
-const AKSI_LAMPIRAN: RowAction[] = [{ key: 'unduh', label: 'Unduh' }]
+/** Tahap server → langkah Stepper chip; caption hanya dari data (`nama_petugas`, `waktu`), FE tidak menyimpulkan nama. */
+const steps = computed<Step[]>(() =>
+  (detail.value?.tahap ?? []).map((t) => ({ label: t.label, state: t.state, nama: t.nama_petugas, waktu: t.waktu ? (formatApiDateTime(t.waktu) ?? null) : null })),
+)
+
+const TONE: Record<string, 'success' | 'warning' | 'danger' | 'info' | 'neutral'> = { success: 'success', warning: 'warning', danger: 'danger', info: 'info', primary: 'info' }
+const nadaBadge = computed(() => TONE[detail.value?.nada_status ?? ''] ?? 'neutral')
+
+const mengunduh = ref<string | null>(null)
+
+async function unduhLampiranBaris(idAttachment: number, tag: string | null): Promise<void> {
+  mengunduh.value = `l-${idAttachment}`
+  try {
+    await unduhLampiran(idAttachment, tag)
+  } finally {
+    mengunduh.value = null
+  }
+}
+
+async function unduhSuratBaris(idAttachment: number): Promise<void> {
+  mengunduh.value = `s-${idAttachment}`
+  try {
+    await unduhSurat()
+  } finally {
+    mengunduh.value = null
+  }
+}
+
+/** ⋮ kepala detail (a12): aksi yang sama dengan baris daftar, tanpa "Lihat detail". */
+function onAksiKepala(key: string): void {
+  notice.value = ''
+  if (key === 'edit') formOpen.value = true
+  else if (key === 'setujui' || key === 'tolak') proses.value = { open: true, aksi: key }
+  else if (key === 'perpanjangan') perpan.value = { open: true, row: null }
+  else if (key === 'surat') void unduhSurat()
+  else if (key === 'hapus') hapusInduk.value = true
+}
+const aksiKepala = computed<RowAction[]>(() => (detail.value ? aksiBarisStudi(detail.value as StudiItem, cfg, { detail: false }) : []))
 
 function aksiPerpan(): RowAction[] {
   return [
@@ -144,80 +189,103 @@ const bolehPerpanjangan = computed(() => detail.value?.aksi.perpanjangan === tru
 
 <template>
   <RedesignShell :breadcrumbs="crumbs">
-    <div class="page-fill flex flex-col gap-4" :data-testid="`${cfg.testid}-detail-page`">
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 class="text-h2 font-semibold text-slate-900">{{ cfg.judul }}</h1>
-          <p class="text-body2 text-v5-text-secondary">{{ detail?.nama ?? detail?.nip ?? '' }}</p>
-        </div>
-        <div v-if="detail" class="flex flex-wrap gap-2">
-          <UiButton v-if="detail.aksi.ubah" variant="secondary" appearance="outline" :data-testid="`${cfg.testid}-ubah`" @click="formOpen = true">Ubah</UiButton>
-          <UiButton v-if="detail.aksi.proses" variant="secondary" appearance="outline" :data-testid="`${cfg.testid}-setujui`" @click="proses = { open: true, aksi: 'setujui' }">Setujui</UiButton>
-          <UiButton v-if="detail.aksi.proses" variant="secondary" appearance="outline" :data-testid="`${cfg.testid}-tolak`" @click="proses = { open: true, aksi: 'tolak' }">Tolak</UiButton>
-          <UiButton v-if="detail.aksi.unduh_surat" variant="secondary" appearance="outline" :data-testid="`${cfg.testid}-unduh-surat`" @click="unduhSurat">Unduh surat</UiButton>
-          <UiButton v-if="detail.aksi.hapus" variant="secondary" appearance="outline" :data-testid="`${cfg.testid}-hapus`" @click="hapusInduk = true">Hapus</UiButton>
-        </div>
-      </div>
+    <div class="flex flex-col gap-4" :data-testid="`${cfg.testid}-detail-page`">
+      <UiNotice v-if="notice" appearance="v5" tone="success" :data-testid="`${cfg.testid}-detail-notice`">{{ notice }}</UiNotice>
+      <UiNotice v-if="failure" appearance="v5" tone="danger" :data-testid="`${cfg.testid}-detail-failure`">{{ failure }}</UiNotice>
+      <UiContentSkeleton v-if="memuat && !detail" varian="detail" class="py-6" />
 
-      <UiNotice v-if="notice" tone="success" :data-testid="`${cfg.testid}-detail-notice`">{{ notice }}</UiNotice>
-      <UiNotice v-if="failure" tone="danger" :data-testid="`${cfg.testid}-detail-failure`">{{ failure }}</UiNotice>
-      <UiContentSkeleton v-if="memuat" varian="detail" class="py-6" />
-
-      <template v-if="detail">
-        <UiCard title="Status" class="shrink-0">
-          <div class="flex flex-wrap items-center gap-3">
-            <UiBadge :tone="nadaStepper(detail.nada_status) === 'warning' ? 'warning' : 'info'" size="sm">{{ detail.label_status }}</UiBadge>
+      <UiCard v-if="detail" glass :title="`Detail ${cfg.judul}`">
+        <div class="flex flex-wrap items-start justify-between gap-3" :data-testid="`${cfg.testid}-detail-kepala`">
+          <div class="min-w-0">
+            <h2 class="text-[1.125rem] font-semibold leading-7 text-v5-text">{{ cfg.judul }} - {{ detail.nama ?? detail.nip }}</h2>
+            <p class="text-[0.8125rem] leading-5 text-v5-text-muted">NIP {{ detail.nip }}</p>
           </div>
-          <div class="mt-4 overflow-x-auto">
-            <UiStepper :steps="tahapKeSteps(detail.tahap)" :tone="nadaStepper(detail.nada_status)" />
+          <div class="flex items-center gap-3">
+            <UiBadge :tone="nadaBadge" size="sm" class="whitespace-nowrap" :data-testid="`${cfg.testid}-detail-status`">{{ detail.label_status }}</UiBadge>
+            <RowActionsMenu :actions="aksiKepala" :label="labelAksiStudi(detail, cfg)" :testid="`${cfg.testid}-detail-actions`" @select="onAksiKepala" />
           </div>
-        </UiCard>
+        </div>
 
-        <UiCard title="Data Pengajuan" class="shrink-0">
-          <dl class="grid gap-x-8 gap-y-3 text-body2 md:grid-cols-2" :data-testid="`${cfg.testid}-data`">
-            <div><dt class="text-slate-500">NIP</dt><dd class="text-slate-800">{{ detail.nip }}</dd></div>
-            <div><dt class="text-slate-500">Nama</dt><dd class="text-slate-800">{{ detail.nama ?? '-' }}</dd></div>
-            <div><dt class="text-slate-500">Institusi</dt><dd class="text-slate-800">{{ detail.institusi_pendidikan }}</dd></div>
-            <div><dt class="text-slate-500">Jurusan</dt><dd class="text-slate-800">{{ detail.jurusan_pendidikan }}</dd></div>
-            <div><dt class="text-slate-500">Lokasi Pendidikan</dt><dd class="text-slate-800">{{ detail.lokasi_pendidikan }}</dd></div>
-            <div><dt class="text-slate-500">Lembaga Pendana</dt><dd class="text-slate-800">{{ detail.lembaga_yang_mendanai }}</dd></div>
-            <div><dt class="text-slate-500">Periode</dt><dd class="text-slate-800">{{ tanggal(detail.tgl_mulai) }} – {{ tanggal(detail.tgl_akhir) }}</dd></div>
-            <div><dt class="text-slate-500">Unit Pendidikan</dt><dd class="text-slate-800">{{ detail.up }}</dd></div>
-            <div v-if="detail.sk.no_sk"><dt class="text-slate-500">No. SK</dt><dd class="text-slate-800">{{ detail.sk.no_sk }} ({{ tanggal(detail.sk.tgl_sk ?? '') }})</dd></div>
-            <div v-if="detail.reason_note"><dt class="text-slate-500">Alasan</dt><dd class="text-slate-800">{{ detail.reason_note }}</dd></div>
+        <div class="mt-5 overflow-x-auto" :data-testid="`${cfg.testid}-stepper`">
+          <UiStepper :steps="steps" variant="chip" size="besar" :aria-label="`Tahap ${cfg.judul}`" />
+        </div>
+
+        <section class="mt-6" aria-labelledby="studi-data-judul">
+          <h3 id="studi-data-judul" class="mb-3 text-[0.9375rem] font-semibold text-v5-text">Data Pengajuan</h3>
+          <dl class="grid gap-x-6 gap-y-4 text-[0.875rem] sm:grid-cols-2 lg:grid-cols-4" :data-testid="`${cfg.testid}-data`">
+            <div><dt class="text-[0.75rem] text-v5-text-muted">NIP</dt><dd class="text-v5-text">{{ detail.nip }}</dd></div>
+            <div><dt class="text-[0.75rem] text-v5-text-muted">Nama</dt><dd class="text-v5-text">{{ detail.nama ?? '-' }}</dd></div>
+            <div><dt class="text-[0.75rem] text-v5-text-muted">Institusi</dt><dd class="text-v5-text">{{ detail.institusi_pendidikan }}</dd></div>
+            <div><dt class="text-[0.75rem] text-v5-text-muted">Jurusan</dt><dd class="text-v5-text">{{ detail.jurusan_pendidikan }}</dd></div>
+            <div><dt class="text-[0.75rem] text-v5-text-muted">Lokasi Pendidikan</dt><dd class="text-v5-text">{{ detail.lokasi_pendidikan }}</dd></div>
+            <div><dt class="text-[0.75rem] text-v5-text-muted">Lembaga Pendana</dt><dd class="text-v5-text">{{ detail.lembaga_yang_mendanai }}</dd></div>
+            <div><dt class="text-[0.75rem] text-v5-text-muted">Periode</dt><dd class="text-v5-text">{{ tanggal(detail.tgl_mulai) }} – {{ tanggal(detail.tgl_akhir) }}</dd></div>
+            <div><dt class="text-[0.75rem] text-v5-text-muted">Unit Pendidikan</dt><dd class="text-v5-text">{{ detail.up }}</dd></div>
+            <div v-if="detail.sk.no_sk"><dt class="text-[0.75rem] text-v5-text-muted">No. SK</dt><dd class="text-v5-text">{{ detail.sk.no_sk }} ({{ tanggal(detail.sk.tgl_sk ?? '') }})</dd></div>
+            <div class="sm:col-span-2" :data-testid="`${cfg.testid}-keterangan`">
+              <dt class="text-[0.75rem] text-v5-text-muted">Keterangan</dt><dd class="text-v5-text [overflow-wrap:anywhere]">{{ detail.keterangan || '-' }}</dd>
+            </div>
+            <div v-if="detail.reason_note" class="sm:col-span-2"><dt class="text-[0.75rem] text-v5-text-muted">Alasan</dt><dd class="text-v5-text">{{ detail.reason_note }}</dd></div>
           </dl>
-        </UiCard>
+        </section>
 
-        <UiCard title="Berkas Lampiran" flush class="shrink-0">
-          <div v-if="detail.lampiran.length === 0" class="p-5 text-body2 text-slate-500" :data-testid="`${cfg.testid}-lampiran-kosong`">Belum ada berkas.</div>
-          <ul v-else class="divide-y divide-slate-100">
-            <li v-for="l in detail.lampiran" :key="l.id_attachment" class="flex items-center justify-between gap-3 px-5 py-3 text-body2">
-              <span class="text-slate-700">{{ labelSlot(l.tag) }}<span class="text-slate-400"> · {{ l.display_name ?? '' }}</span></span>
-              <RowActionsMenu
-                :actions="AKSI_LAMPIRAN"
-                :label="`Aksi untuk berkas ${labelSlot(l.tag)}`"
-                :testid="`${cfg.testid}-lampiran-actions-${l.id_attachment}`"
-                @select="unduhLampiran(l.id_attachment, l.tag)"
+        <section class="mt-6" aria-labelledby="studi-berkas-judul">
+          <h3 id="studi-berkas-judul" class="mb-3 text-[0.9375rem] font-semibold text-v5-text">Berkas Lampiran</h3>
+          <p v-if="detail.lampiran.length === 0 && detail.surat.length === 0" class="text-[0.875rem] text-v5-text-muted" :data-testid="`${cfg.testid}-lampiran-kosong`">Belum ada berkas.</p>
+          <ul v-else class="grid gap-3 md:grid-cols-2">
+            <li v-for="l in detail.lampiran" :key="`l-${l.id_attachment}`">
+              <UiBarisBerkas
+                :nama="l.display_name ?? labelSlot(l.tag)"
+                bisa-unduh
+                :mengunduh="mengunduh === `l-${l.id_attachment}`"
+                :testid="`${cfg.testid}-lampiran-${l.id_attachment}`"
+                @unduh="unduhLampiranBaris(l.id_attachment, l.tag)"
               />
+              <p class="mt-1 px-1 text-[0.75rem] text-v5-text-muted">{{ labelSlot(l.tag) }}</p>
+            </li>
+            <li v-for="sr in detail.surat" :key="`s-${sr.id_attachment}`">
+              <UiBarisBerkas
+                :nama="sr.display_name ?? `Surat ${cfg.judul}`"
+                :bisa-unduh="detail.aksi.unduh_surat === true"
+                :mengunduh="mengunduh === `s-${sr.id_attachment}`"
+                :testid="`${cfg.testid}-surat-${sr.id_attachment}`"
+                @unduh="unduhSuratBaris(sr.id_attachment)"
+              />
+              <p class="mt-1 px-1 text-[0.75rem] text-v5-text-muted">Surat {{ cfg.judul }}</p>
             </li>
           </ul>
-        </UiCard>
+        </section>
 
-        <UiCard v-if="cfg.perpanjanganDiizinkan" title="Perpanjangan" flush class="shrink-0">
-          <template #actions>
+        <section v-if="cfg.perpanjanganDiizinkan" class="mt-6" aria-labelledby="studi-perpan-judul">
+          <div class="mb-3 flex items-center justify-between gap-3">
+            <h3 id="studi-perpan-judul" class="text-[0.9375rem] font-semibold text-v5-text">Perpanjangan</h3>
             <UiButton v-if="bolehPerpanjangan" variant="secondary" appearance="outline" :data-testid="`${cfg.testid}-perpanjangan-tambah`" @click="perpan = { open: true, row: null }">
               <Plus class="h-4 w-4" aria-hidden="true" /> Tambah
             </UiButton>
-          </template>
-          <div v-if="detail.perpanjangan.length === 0" class="p-5 text-body2 text-slate-500">Belum ada perpanjangan.</div>
-          <ul v-else class="divide-y divide-slate-100">
-            <li v-for="p in detail.perpanjangan" :key="p.id" class="flex items-center justify-between gap-3 px-5 py-3 text-body2" :data-testid="`${cfg.testid}-perpan-${p.id}`">
-              <span class="text-slate-700">{{ tanggal(p.tgl_mulai_perpan) }} – {{ tanggal(p.tgl_akhir_perpan) }}</span>
-              <RowActionsMenu v-if="auth.role === Role.SUPER_ADMIN" :actions="aksiPerpan()" :label="`Aksi untuk perpanjangan ${tanggal(p.tgl_akhir_perpan)}`" :testid="`${cfg.testid}-perpan-actions-${p.id}`" @select="onPerpanAksi(p, $event)" />
-            </li>
-          </ul>
-        </UiCard>
-      </template>
+          </div>
+          <p v-if="detail.perpanjangan.length === 0" class="text-[0.875rem] text-v5-text-muted">Belum ada perpanjangan.</p>
+          <div v-else class="scrollbar-slim overflow-x-auto rounded-v5-md border border-v5-border-subtle">
+            <table class="min-w-full text-left text-[0.875rem]">
+              <thead>
+                <tr>
+                  <th scope="col" class="bg-slate-50 px-4 py-3 text-[0.75rem] font-normal text-v5-text-muted">Periode</th>
+                  <th scope="col" class="bg-slate-50 px-4 py-3 text-[0.75rem] font-normal text-v5-text-muted">Berkas</th>
+                  <th v-if="auth.role === Role.SUPER_ADMIN" scope="col" class="bg-slate-50 px-4 py-3 text-right text-[0.75rem] font-normal text-v5-text-muted">Aksi</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-v5-border-subtle">
+                <tr v-for="p in detail.perpanjangan" :key="p.id" :data-testid="`${cfg.testid}-perpan-${p.id}`">
+                  <td class="whitespace-nowrap px-4 py-3 text-v5-text">{{ tanggal(p.tgl_mulai_perpan) }} – {{ tanggal(p.tgl_akhir_perpan) }}</td>
+                  <td class="px-4 py-3 text-v5-text-secondary">{{ p.lampiran.map((l) => l.display_name).filter(Boolean).join(', ') || '-' }}</td>
+                  <td v-if="auth.role === Role.SUPER_ADMIN" class="px-4 py-3 text-right">
+                    <RowActionsMenu :actions="aksiPerpan()" :label="`Aksi untuk perpanjangan ${tanggal(p.tgl_akhir_perpan)}`" :testid="`${cfg.testid}-perpan-actions-${p.id}`" @select="onPerpanAksi(p, $event)" />
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </UiCard>
 
       <StudiFormDialog v-if="detail" v-model:open="formOpen" :row="detail" :cfg="cfg" :service="service" @saved="onSelesai('Data diperbarui.')" />
       <StudiProsesDialog

@@ -3,14 +3,15 @@
  * Perpanjangan Tugas Belajar (role 1; `POST tb/{id}/perpanjangan`, `PUT|DELETE tb/perpanjangan/{id}`). Tanggal mulai
  * kosong saat tambah → server memberi bawaan (akhir efektif + 1 hari); FE tidak menghitungnya. Ubah hanya dua tanggal
  * (berkas tidak diubah di sini). Galat 422 per kolom ditampilkan di field masing-masing.
+ *
+ * CR-251 (V5 Fase 4, Figma F-10): kerangka `UiFormDialog`, surat perpanjangan memakai `UiFileField appearance="dropzone"`.
+ * Dialog yang sama dibuka dari ⋮ "Perpanjangan" di daftar (D-14 b2) dan dari kartu Perpanjangan di detail; isian tetap main.
  */
-import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
 import { computed, reactive, ref, watch } from 'vue'
 
 import { describeApiError, splitValidationErrors } from '@/features/kepegawaian/services/apiErrors'
-import { FORM_ACTIONS_CLASS, FORM_ALERT_CLASS, FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
-import { UiButton, UiFileField, UiNotice, UiTextField } from '@/shared/ui'
+import { FORM_ALERT_CLASS, FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
+import { UiButton, UiFileField, UiFormDialog, UiNotice, UiTextField } from '@/shared/ui'
 
 import type { PerpanjanganStudi, StudiItem, StudiService } from '../services/studi.service'
 
@@ -70,48 +71,37 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="(v) => (v ? emit('update:open', true) : tutup())">
-    <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
-        class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
-        data-testid="tb-perpanjangan-dialog"
-      >
-        <div class="mb-5 flex items-start justify-between gap-3">
-          <div>
-            <DialogTitle class="text-h5 text-slate-900">{{ edit ? 'Ubah' : 'Tambah' }} Perpanjangan</DialogTitle>
-            <DialogDescription class="text-body2 text-slate-500">Perpanjangan untuk Tugas Belajar {{ induk.nama ?? induk.nip }}.</DialogDescription>
-          </div>
-          <DialogClose :disabled="busy" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Tutup">
-            <X class="h-5 w-5" aria-hidden="true" />
-          </DialogClose>
-        </div>
+  <UiFormDialog
+    :open="open"
+    :title="`${edit ? 'Ubah' : 'Tambah'} Perpanjangan`"
+    :description="`Perpanjangan untuk Tugas Belajar ${induk.nama ?? induk.nip}.`"
+    testid="tb-perpanjangan-dialog"
+    @update:open="(v) => (v ? emit('update:open', true) : tutup())"
+  >
+    <form id="tb-perpanjangan-form" :class="FORM_GRID_CLASS" novalidate data-testid="tb-perpanjangan-form" @submit.prevent="simpan">
+      <p v-if="umum" role="alert" :class="FORM_ALERT_CLASS" data-testid="tb-perpanjangan-error">{{ umum }}</p>
+      <UiNotice v-if="!edit" appearance="v5" tone="info" :class="FORM_WIDE_CLASS">Tanggal mulai kosong akan diisi otomatis oleh sistem (akhir masa berlaku + 1 hari).</UiNotice>
 
-        <form :class="FORM_GRID_CLASS" novalidate data-testid="tb-perpanjangan-form" @submit.prevent="simpan">
-          <p v-if="umum" role="alert" :class="FORM_ALERT_CLASS" data-testid="tb-perpanjangan-error">{{ umum }}</p>
-          <UiNotice v-if="!edit" tone="info" :class="FORM_WIDE_CLASS">Tanggal mulai kosong akan diisi otomatis oleh sistem (akhir masa berlaku + 1 hari).</UiNotice>
+      <UiTextField v-model="isian.tgl_mulai_perpan" appearance="v5" type="date" label="Tanggal Mulai Perpanjangan" :state="state('tgl_mulai_perpan')" :help-text="pesan('tgl_mulai_perpan')" />
+      <UiTextField v-model="isian.tgl_akhir_perpan" appearance="v5" type="date" label="Tanggal Akhir Perpanjangan" required :state="state('tgl_akhir_perpan')" :help-text="pesan('tgl_akhir_perpan')" />
 
-          <UiTextField v-model="isian.tgl_mulai_perpan" type="date" label="Tanggal Mulai Perpanjangan" :state="state('tgl_mulai_perpan')" :help-text="pesan('tgl_mulai_perpan')" />
-          <UiTextField v-model="isian.tgl_akhir_perpan" type="date" label="Tanggal Akhir Perpanjangan" required :state="state('tgl_akhir_perpan')" :help-text="pesan('tgl_akhir_perpan')" />
+      <div v-if="!edit" :class="FORM_WIDE_CLASS">
+        <UiFileField
+          :key="kunciBerkas"
+          appearance="dropzone"
+          label="Surat Perpanjangan *"
+          :allowed="['jpg', 'jpeg', 'png', 'gif', 'pdf', 'doc', 'docx']"
+          :max-mb="5"
+          hint="Wajib diunggah."
+          @change="(f: File | null) => (berkas = f ?? undefined)"
+        />
+        <p v-if="pesan('file_sperpan')" role="alert" class="mt-1 text-caption text-danger">{{ pesan('file_sperpan') }}</p>
+      </div>
+    </form>
 
-          <div v-if="!edit" :class="FORM_WIDE_CLASS">
-            <UiFileField
-              :key="kunciBerkas"
-              label="Surat Perpanjangan *"
-              :allowed="['jpg', 'jpeg', 'png', 'gif', 'pdf', 'doc', 'docx']"
-              :max-mb="5"
-              hint="Wajib diunggah."
-              @change="(f: File | null) => (berkas = f ?? undefined)"
-            />
-            <p v-if="pesan('file_sperpan')" role="alert" class="mt-1 text-caption text-danger">{{ pesan('file_sperpan') }}</p>
-          </div>
-
-          <div :class="FORM_ACTIONS_CLASS">
-            <UiButton variant="secondary" appearance="outline" :disabled="busy" @click="tutup">Batal</UiButton>
-            <UiButton type="submit" :disabled="busy" data-testid="tb-perpanjangan-simpan">{{ busy ? 'Menyimpan…' : 'Simpan' }}</UiButton>
-          </div>
-        </form>
-      </DialogContent>
-    </DialogPortal>
-  </DialogRoot>
+    <template #footer>
+      <UiButton variant="secondary" appearance="soft" :disabled="busy" @click="tutup">Batal</UiButton>
+      <UiButton type="submit" form="tb-perpanjangan-form" :disabled="busy" data-testid="tb-perpanjangan-simpan">{{ busy ? 'Menyimpan…' : 'Simpan' }}</UiButton>
+    </template>
+  </UiFormDialog>
 </template>
