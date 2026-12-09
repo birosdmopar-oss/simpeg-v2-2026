@@ -72,7 +72,7 @@ const aksi = useCutiAksi(async (jenis) => {
     return
   }
   await muat()
-})
+}, muat)
 
 // CR-072 butir 8: fokus kembali ke ⋮ setelah dialog proses ditutup (Esc, Batal, atau selesai).
 useFokusPemicu(aksi.prosesOpen, () => (detail.value ? `[data-testid="cuti-actions-${detail.value.id}"]` : null))
@@ -118,7 +118,7 @@ function onSaved(): void {
   void muat()
 }
 
-const subjekProses = computed(() => (detail.value ? `cuti ${detail.value.nama} (${detail.value.nama_jenis_cuti})` : ''))
+const subjekProses = computed(() => (detail.value ? `${detail.value.nama_jenis_cuti} - ${detail.value.nama}` : ''))
 /** D-14 b-8: tiga kolom catatan selalu tampil; kosong → "-". */
 const catatan = computed(() => {
   const r = detail.value?.riwayat_approval
