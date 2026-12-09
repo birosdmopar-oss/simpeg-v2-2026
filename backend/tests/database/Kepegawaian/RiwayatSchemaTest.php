@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Tests\Database\Kepegawaian;
 
+use App\Database\Migrations\AlterRiwayatIndeksStatusAntrean;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\Support\DatabaseTestCase;
 use Tests\Support\Kepegawaian\SkemaD1;
 use Tests\Support\Kepegawaian\SkemaD1TestTrait;
 use Tests\Support\Layanan\SkemaLayanan;
 use Throwable;
+
+require_once APPPATH . 'Database/Migrations/2026-12-09-100000_AlterRiwayatIndeksStatusAntrean.php';
 
 /**
  * DBV-013 — skema B-02 hasil migration 2026-09-30-130000..130900 harus sama dengan DDL produksi D1 (dump struktur
@@ -107,7 +110,7 @@ final class RiwayatSchemaTest extends DatabaseTestCase
 
     /**
      * Ekspektasi D1 B-02 ditambah deviasi [V2] migration sesudahnya: UNIQUE `uq_rsp_pns_periode_skp` (id_pns, periode_id,
-     * skp_id) di `riwayat_skp_periodik` (DBV-027, Q6-10).
+     * skp_id) di `riwayat_skp_periodik` (DBV-027, Q6-10), dan indeks `(status)` DBV-038.
      *
      * @return array<string, array<string, mixed>>
      */
@@ -116,6 +119,13 @@ final class RiwayatSchemaTest extends DatabaseTestCase
         $spek                                                              = SkemaD1::B02;
         $spek['riwayat_skp_periodik']['indexes']['uq_rsp_pns_periode_skp'] = ['id_pns', 'periode_id', 'skp_id'];
         $spek['riwayat_skp_periodik']['uniques'][]                         = 'uq_rsp_pns_periode_skp';
+
+        // DBV-038 (CR-240): indeks aditif (status) untuk antrean Butuh Approval.
+        foreach (AlterRiwayatIndeksStatusAntrean::INDEKS as $nama => [$tabel, $kolom]) {
+            if (isset($spek[$tabel])) {
+                $spek[$tabel]['indexes'][$nama] = $kolom;
+            }
+        }
 
         return $spek;
     }
