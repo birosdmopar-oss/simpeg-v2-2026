@@ -240,12 +240,13 @@ abstract class LayananStudi
 
     /**
      * Item daftar/detail: kolom DDL + turunan server (§6.11.4) + hak per item (§7.10).
+     * CR-253 K-4: `$namaPetugas` = nama pemroses (`NamaPemroses`) — hanya diisi pemanggil detail; daftar null (tanpa N+1).
      *
      * @param array<string, mixed> $row
      *
      * @return array<string, mixed>
      */
-    protected function tampil(AuthContext $auth, array $row): array
+    protected function tampil(AuthContext $auth, array $row, ?string $namaPetugas = null): array
     {
         $status = (int) $row['status'];
         $pelaku = $this->pelakuTulis($auth, $row);
@@ -257,7 +258,7 @@ abstract class LayananStudi
                 $status,
                 $row['created_at'] ?? null,
                 StatusStudi::final($status) ? ($row['notif_date'] ?? $row['updated_at'] ?? null) : null,
-                null,
+                $namaPetugas,
             ),
             'aksi' => $this->aksi($auth, $row, $pelaku),
         ];

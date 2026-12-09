@@ -158,6 +158,80 @@ final class PetugasApprovalCutiTest extends DatabaseTestCase
         $this->service()->hapus($auth3, (int) $lain['id_pa_layanan']);
     }
 
+    /**
+     * CR-253 K-5: `search` = kolom tampil legacy + Nama/NIP petugas dengan semantik `petugas()`/`pemegang()` (review T-4):
+     * hanya pemegang terbaru yang aktif; PLT hanya bila jabatan tanpa pemegang definitif; `pa.nip` didahulukan. Teks
+     * literal, `total` ikut tersaring, role 3 tetap dibatasi unit sendiri.
+     */
+    public function testCariPetugasIkutSemantikPemegangDanKolomTampilK5(): void
+    {
+        $admin = $this->buatPemohon(1);
+        $j1    = $this->buatJabatan();
+        $j2    = $this->buatJabatan();
+        $unit  = $j1['id_unit'];
+
+        // Jabatan J1: pemegang lama (2015), pemegang baru (2020), pegawai nonaktif lebih baru (2024), PLT di samping.
+        $this->buatPegawai(['nama' => 'Lama Pemegang'], ['id_jabatan' => $j1['id_jabatan'], 'tmtsk' => '2015-01-01']);
+        $baru = $this->buatPegawai(['nama' => 'Baru Pemegang'], ['id_jabatan' => $j1['id_jabatan'], 'tmtsk' => '2020-01-01']);
+        $this->buatPegawai(['nama' => 'Nonaktif Pemegang', 'status' => 2], ['id_jabatan' => $j1['id_jabatan'], 'tmtsk' => '2024-01-01']);
+        $this->db->table('pegawai_plt')->insert(['nip_plt' => $this->buatPegawai(['nama' => 'Plt Samping']), 'id_jabatan' => $j1['id_jabatan'], 'status' => 1]);
+        // Jabatan J2 tanpa pemegang definitif: PLT aktif menjadi petugas.
+        $this->db->table('pegawai_mutasi_jabatan')->where('id_jabatan', $j2['id_jabatan'])->delete();
+        $this->db->table('pegawai_plt')->insert(['nip_plt' => $this->buatPegawai(['nama' => 'Plt Tunggal']), 'id_jabatan' => $j2['id_jabatan'], 'status' => 1]);
+        $eksplisit = $this->buatPegawai(['nama' => 'Nip Eksplisit']);
+
+        $baris = static fn (array $lebih): array => $lebih + ['id_jenis_pa' => 1, 'id_jenis_pegawai' => 1, 'id_unit_pemohon' => $unit, 'status' => 1];
+        $this->db->table('pa_layanan')->insert($baris(['id_jabatan' => $j1['id_jabatan']]));
+        $a = (int) $this->db->insertID();
+        $this->db->table('pa_layanan')->insert($baris(['id_jabatan' => $j2['id_jabatan']]));
+        $b = (int) $this->db->insertID();
+        // `pa.nip` terisi → petugas = pegawai itu walau id_jabatan menunjuk J1.
+        $this->db->table('pa_layanan')->insert($baris(['nip' => $eksplisit, 'id_jabatan' => $j1['id_jabatan']]));
+        $c = (int) $this->db->insertID();
+
+        $cari = function (string $teks) use ($admin): array {
+            $hasil = $this->service()->daftar($admin['auth'], ['search' => $teks]);
+            $ids   = array_map('intval', array_column($hasil['items'], 'id_pa_layanan'));
+            sort($ids);
+            $this->assertSame(count($ids), $hasil['total'], "total ikut tersaring: {$teks}");
+
+            return $ids;
+        };
+
+        $this->assertSame([$a], $cari('Baru Pemegang'));
+        $this->assertSame([$a], $cari($baru), 'NIP pemegang');
+        $this->assertSame([], $cari('Lama Pemegang'), 'mantan/pemegang lebih lama tidak cocok');
+        $this->assertSame([], $cari('Nonaktif Pemegang'), 'pegawai nonaktif bukan pemegang');
+        $this->assertSame([], $cari('Plt Samping'), 'PLT tidak cocok bila ada pemegang definitif');
+        $this->assertSame([$b], $cari('Plt Tunggal'), 'PLT = petugas bila mutasi kosong');
+        $this->assertSame([$c], $cari('Nip Eksplisit'));
+        $this->assertSame([], $cari('%'), 'wildcard literal');
+        $this->assertSame([], $cari('_'), 'wildcard literal');
+        $this->assertSame([$a, $b, $c], $cari('   '), 'spasi saja = tanpa filter');
+
+        // Nama yang dicari = nama yang ditampilkan (`petugas.nama`).
+        foreach (['Baru Pemegang' => $a, 'Plt Tunggal' => $b, 'Nip Eksplisit' => $c] as $nama => $id) {
+            $item = $this->service()->daftar($admin['auth'], ['search' => $nama])['items'][0];
+            $this->assertSame($id, (int) $item['id_pa_layanan']);
+            $this->assertStringContainsString($nama, (string) $item['petugas']['nama']);
+        }
+
+        // Kolom tampil: jabatan petugas dan unit pemohon.
+        $jabatanJ2 = (string) $this->db->table('jabatan')->where('id_jabatan', $j2['id_jabatan'])->get()->getRowArray()['jabatan'];
+        $this->assertSame([$b], $cari($jabatanJ2));
+        $namaUnit = (string) $this->db->table('unit')->where('id_unit', $unit)->get()->getRowArray()['unit'];
+        $this->assertSame([$a, $b, $c], $cari($namaUnit));
+
+        // Role 3 unit lain: pencarian tidak menembus lingkup.
+        $admin3 = $this->buatPejabat(3);
+        $unit3  = (string) $this->db->table('pegawai_mutasi_jabatan')->where('nip', $admin3['nip'])->get()->getRowArray()['id_unit'];
+        $this->assertNotSame((string) $unit, $unit3);
+        $this->db->table('pengguna')->where('id_pengguna', $admin3['id_pengguna'])->update(['id_unit' => $unit3]);
+        $hasil3 = $this->service()->daftar($this->authUntukAkun((int) $admin3['id_pengguna']), ['search' => 'Baru Pemegang']);
+        $this->assertSame([], $hasil3['items']);
+        $this->assertSame(0, $hasil3['total']);
+    }
+
     public function testOpsiMemuatJabatanKoordinasiJenisPegawaiDanUnitTerkunciRole3(): void
     {
         $idKoord = $this->buatJabatanKoordinasi();

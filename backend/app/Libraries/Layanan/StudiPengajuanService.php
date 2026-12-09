@@ -181,7 +181,8 @@ abstract class StudiPengajuanService extends LayananStudi
     {
         $row = $this->barisTerlihat($auth, $id);
 
-        return $this->tampil($auth, $row) + [
+        // CR-253 K-4: caption PIC dari `approved_by`, hanya di detail.
+        return $this->tampil($auth, $row, NamaPemroses::dari($this->koneksi(), $row['approved_by'] ?? null)) + [
             'lampiran' => array_values($this->lampiranSlot((string) $row['nip'], $id)),
             'surat'    => $this->lampiran()->daftar((string) $row['nip'], BerkasStudi::kodeSurat($this->jenis()), $id),
         ] + $this->ekstraDetail($auth, $row);

@@ -11,6 +11,7 @@ use App\Exceptions\ValidationException;
 use App\Libraries\Auth\AuthContext;
 use App\Libraries\Kepegawaian\Lampiran\ValidasiBerkas;
 use App\Libraries\Kepegawaian\Riwayat\AturanLampiran;
+use App\Libraries\Layanan\NamaPemroses;
 use App\Libraries\Layanan\Studi\RentangTanggal;
 use App\Libraries\ListQuery;
 use CodeIgniter\HTTP\Files\UploadedFile;
@@ -166,7 +167,8 @@ class PmkPengajuanService extends DasarPmkService
     {
         $row = $this->barisTerlihat($auth, $id);
 
-        return $this->tampil($auth, $row + ['nama' => $this->namaPemohon($row)]);
+        // CR-253 K-4: caption PIC dari `approved_by`, hanya di detail.
+        return $this->tampil($auth, $row + ['nama' => $this->namaPemohon($row)], NamaPemroses::dari($this->koneksi(), $row['approved_by'] ?? null));
     }
 
     /**
