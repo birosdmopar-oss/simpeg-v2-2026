@@ -224,7 +224,10 @@ describe('NotifikasiPage — daftar saja (CR-240: tab Approval pindah ke submenu
 
   it.each([Role.PEGAWAI, Role.ADMIN_SATKER, Role.PTT, Role.PPPK])('role %i: daftar notifikasi tampil tanpa tab Approval', async (role) => {
     const wrapper = await pasang(role)
-    expect(wrapper.find('[data-testid="notifikasi-tabs"]').exists()).toBe(false)
+    // CR-242 (P-7): role 2/6/7 punya tab Notifikasi | History Pengajuan; tidak ada tab Approval. Role 3 tanpa tab.
+    const tabs = wrapper.find('[data-testid="notifikasi-tabs"]')
+    if (role === Role.ADMIN_SATKER) expect(tabs.exists()).toBe(false)
+    else expect(tabs.findAll('[role="tab"]').map((t) => t.text())).toEqual(['Notifikasi', 'History Pengajuan'])
     expect(wrapper.find('[data-testid="notifikasi-butuh-approval"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="notifikasi-histori"]').exists()).toBe(false)
     expect(get).toHaveBeenCalledWith('/notifikasi', expect.anything())

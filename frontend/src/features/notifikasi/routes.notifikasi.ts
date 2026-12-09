@@ -3,18 +3,20 @@
  * `/notifikasi/butuh-approval` dan `/notifikasi/histori-approval` = halaman sendiri (role 1, 2, 3; role 2 hanya bila
  * `ringkasan.akses_approval`, K-5). `?tab=butuh-approval|histori-approval` lama dialihkan ke path baru; role 1 (tanpa daftar
  * notifikasi) yang membuka `/notifikasi` (mis. lonceng topbar) diarahkan ke Butuh Approval. Guard FE hanya UX (ADR-024).
+ * CR-242: `/notifikasi?tab=pengajuan` (History Pengajuan) dan `/notifikasi/pengajuan/:jenis/:id` (Detail) untuk role 2/6/7.
  */
 import type { NavigationGuard, RouteRecordRaw } from 'vue-router'
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { Role } from '@/features/auth/types'
 
-import { NOTIFIKASI_APPROVAL_ROLES, NOTIFIKASI_DAFTAR_ROLES, NOTIFIKASI_ROLES } from './roles'
+import { NOTIFIKASI_APPROVAL_ROLES, NOTIFIKASI_DAFTAR_ROLES, NOTIFIKASI_PENGAJUAN_ROLES, NOTIFIKASI_ROLES } from './roles'
 import { notifikasiService } from './services/notifikasi.service'
 
 export const NOTIFIKASI_ROUTE = 'notifikasi' as const
 export const BUTUH_APPROVAL_ROUTE = 'notifikasi-butuh-approval' as const
 export const HISTORI_APPROVAL_ROUTE = 'notifikasi-histori-approval' as const
+export const DETAIL_PENGAJUAN_ROUTE = 'notifikasi-detail-pengajuan' as const
 
 /** `/notifikasi`: alihkan `?tab=` lama; role tanpa daftar notifikasi (role 1) → Butuh Approval. */
 const alihkanNotifikasi: NavigationGuard = (to) => {
@@ -64,5 +66,12 @@ export const notifikasiRoutes: RouteRecordRaw[] = [
     component: () => import('./views/HistoriApprovalPage.vue'),
     beforeEnter: wajibAksesApproval,
     meta: { roles: NOTIFIKASI_APPROVAL_ROLES, title: 'Histori Approval' },
+  },
+  {
+    // CR-242: Detail Pengajuan pegawai (= `url_fe` server); daftarnya tab `?tab=pengajuan` di `/notifikasi`.
+    path: '/notifikasi/pengajuan/:jenis/:id',
+    name: DETAIL_PENGAJUAN_ROUTE,
+    component: () => import('./views/DetailPengajuanPage.vue'),
+    meta: { roles: NOTIFIKASI_PENGAJUAN_ROLES, title: 'Detail Pengajuan' },
   },
 ]
