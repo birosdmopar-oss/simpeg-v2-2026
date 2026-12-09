@@ -14,7 +14,7 @@ import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 import { masterService } from '@/features/master-data/services/master.service'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
-import { UiCard, UiExportMenu, UiNotice, UiPagination, UiSearchInput, UiSelect, type SelectOption } from '@/shared/ui'
+import { UiButton, UiCard, UiExportMenu, UiNotice, UiPagination, UiSearchInput, UiSelect, UiStateMessage, UiTableToolbar, type SelectOption } from '@/shared/ui'
 
 import LayananStatusTable from '../components/LayananStatusTable.vue'
 import { STATUS_LAYANAN_FILTER_UNIT_ROLES } from '../roles'
@@ -151,31 +151,37 @@ function onAction(key: string, row: LayananStatusItem): void {
 <template>
   <RedesignShell :breadcrumbs="crumbs">
     <div class="page-fill flex flex-col gap-4" data-testid="layanan-status-page">
-      <div>
-        <h1 class="text-h2 font-semibold text-slate-900">Status Layanan</h1>
-        <p class="text-body2 text-v5-text-secondary">Pantau tahap dan PIC seluruh pengajuan layanan.</p>
-      </div>
-      <UiCard title="Daftar Pengajuan" class="flex min-h-0 flex-1 flex-col" fill>
+      <UiCard glass flush fill>
+        <template #header>
+          <h1 class="text-h5 font-semibold text-v5-text">Status Layanan</h1>
+          <p class="text-body2 text-v5-text-muted">Pantau tahap dan PIC seluruh pengajuan layanan.</p>
+        </template>
         <template #actions>
           <UiExportMenu v-if="data?.can_export" :formats="FORMAT_EKSPOR" :loading="mengekspor" @select="ekspor" />
         </template>
-        <div class="mb-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4" data-testid="layanan-status-filter">
-          <UiSelect v-if="filterUnit" v-model="idUnit" label="Unit" placeholder="Semua Unit" :options="unitOpsi" clearable />
-          <UiSelect v-if="filterUnit" v-model="idSatker" label="Satker" :placeholder="idUnit ? 'Semua Satker' : 'Pilih Unit Dulu'" :options="satkerOpsi" :disabled="!idUnit" clearable />
-          <UiSelect v-model="jenis" label="Jenis Layanan" placeholder="Semua Jenis Layanan" :options="JENIS_OPSI" clearable />
-          <UiSelect v-model="status" label="Status" placeholder="Semua Status" :options="STATUS_OPSI" clearable />
-        </div>
-        <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
-          <div class="w-64 max-w-full"><UiSearchInput v-model="search" label="Cari pegawai" placeholder="Cari nama atau NIP" /></div>
-          <div class="w-24"><UiSelect v-model="perPage" :options="PER_PAGE_OPTIONS" placeholder="10" aria-label="Jumlah baris" /></div>
-        </div>
+        <UiTableToolbar class="sm:items-end [&>[data-slot=left]]:shrink-0">
+          <template #left>
+            <UiSelect v-model="perPage" class="w-20" :options="PER_PAGE_OPTIONS" placeholder="10" aria-label="Jumlah baris" />
+          </template>
+          <template #right>
+            <div class="flex flex-wrap items-end gap-2 sm:justify-end" data-testid="layanan-status-filter">
+              <UiSelect v-if="filterUnit" v-model="idUnit" class="w-36" label="Unit" placeholder="Semua Unit" :options="unitOpsi" clearable />
+              <UiSelect v-if="filterUnit" v-model="idSatker" class="w-36" label="Satker" :placeholder="idUnit ? 'Semua Satker' : 'Pilih Unit Dulu'" :options="satkerOpsi" :disabled="!idUnit" clearable />
+              <UiSelect v-model="jenis" class="w-44" label="Jenis Layanan" placeholder="Semua Jenis Layanan" :options="JENIS_OPSI" clearable />
+              <UiSelect v-model="status" class="w-40" label="Status" placeholder="Semua Status" :options="STATUS_OPSI" clearable />
+              <UiSearchInput v-model="search" class="sm:w-48" label="Cari pegawai" placeholder="Cari nama atau NIP" />
+            </div>
+          </template>
+        </UiTableToolbar>
 
-        <UiNotice v-if="errorMuat" tone="danger" class="mb-4" data-testid="layanan-status-error">{{ errorMuat }}</UiNotice>
         <UiNotice v-if="noticeEkspor" tone="danger" class="mb-4" data-testid="layanan-status-ekspor-error">{{ noticeEkspor }}</UiNotice>
 
-        <LayananStatusTable :items="data?.items ?? []" :memuat="memuat" @action="onAction" />
+        <UiStateMessage v-if="errorMuat" type="error" :title="errorMuat" data-testid="layanan-status-error">
+          <template #actions><UiButton @click="muat">Muat Ulang</UiButton></template>
+        </UiStateMessage>
+        <LayananStatusTable v-else :items="data?.items ?? []" :memuat="memuat" @action="onAction" />
 
-        <UiPagination v-if="data && data.total > Number(perPage)" v-model:page="page" class="mt-4" :per-page="Number(perPage)" :total="data.total" />
+        <UiPagination v-if="data && data.total > Number(perPage)" v-model:page="page" class="p-4" :per-page="Number(perPage)" :total="data.total" />
       </UiCard>
     </div>
   </RedesignShell>

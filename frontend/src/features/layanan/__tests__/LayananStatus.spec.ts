@@ -186,7 +186,7 @@ describe('LayananStatusPage', () => {
     expect(baris.text()).toContain('199001012015011001')
     expect(baris.get('[data-testid="layanan-jenis"]').text()).toBe('Tugas Belajar')
     expect(baris.text()).toContain('Tugas Belajar S.1 - Universitas Contoh')
-    expect(baris.text()).toContain('Verifikasi PIC')
+    expect(baris.get('td [data-ui="stepper-chip"][data-size="ringkas"]').text()).toContain('Verifikasi PIC')
     expect(baris.get('[data-testid="status-layanan-badge"]').text()).toBe('Menunggu PIC')
     expect(baris.get('[data-testid="layanan-petugas"]').text()).toContain('PIC: Contoh PIC')
   })
@@ -194,7 +194,7 @@ describe('LayananStatusPage', () => {
   it('tanpa PIC: catatan server tampil; tombol ikon Lihat detail (MAKE-099) membuka url_detail', async () => {
     server.balasan['get /layanan/status'] = daftar([item({ petugas: [], catatan: 'PIC belum ditunjuk' })])
     const { wrapper, router } = await mountPage()
-    expect(wrapper.get('[data-testid="layanan-petugas"]').text()).toContain('PIC belum ditunjuk')
+    expect(wrapper.get('[data-testid="layanan-petugas"] .text-danger').text()).toContain('PIC belum ditunjuk')
 
     expect(iconActions(wrapper, 'layanan-row-tb-12')).toEqual([
       { testid: 'layanan-detail-tb-12', label: 'Lihat detail Tugas Belajar Contoh Pegawai, S.E.', danger: false, disabled: false },
@@ -245,11 +245,12 @@ describe('LayananStatusPage', () => {
     server.balasan['get /layanan/status'] = galat(403)
     const { wrapper } = await mountPage()
     expect(q('[data-testid="layanan-status-error"]')?.textContent).toContain('tidak berhak')
-    wrapper.unmount()
-
+    const error = wrapper.get('[data-testid="layanan-status-error"][data-state="error"]')
+    expect(error.get('button').text()).toBe('Muat Ulang')
     server.balasan['get /layanan/status'] = daftar([])
-    await mountPage()
-    expect(q('[data-testid="layanan-status-empty"]')?.textContent).toContain('Tidak ada data pada lingkup ini')
+    await error.get('button').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="layanan-status-empty"][data-ui="state-message"]').text()).toBe('Tidak ada data pada lingkup ini.')
   })
 
   it('tombol Ekspor hanya bila server mengizinkan (can_export)', async () => {

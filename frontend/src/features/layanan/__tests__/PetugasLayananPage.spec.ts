@@ -60,6 +60,28 @@ beforeEach(() => {
 })
 
 describe('PetugasLayananPage', () => {
+  it('filter memiliki label tampak yang terhubung ke kontrol', async () => {
+    const { wrapper } = await mountHalaman([])
+    for (const [id, teks] of [['jenis', 'Filter jenis layanan'], ['status', 'Filter status']]) {
+      const filter = wrapper.get(`[data-testid="layanan-petugas-filter-${id}"]`)
+      const label = filter.get('label')
+      expect(label.text()).toBe(teks)
+      expect(filter.get('[data-testid="ui-select-trigger"]').attributes('aria-labelledby')?.split(' ')).toContain(label.attributes('id'))
+    }
+  })
+
+  it('Tambah PIC membuka UiFormDialog tanpa Status dan Esc menutupnya', async () => {
+    const { wrapper } = await mountHalaman([])
+    await wrapper.get('[data-testid="layanan-petugas-tambah"]').trigger('click')
+    await flushPromises()
+    const dialog = q('[role="dialog"][data-ui="form-dialog"][data-testid="layanan-petugas-form-dialog"]')
+    expect(dialog?.textContent).toContain('Tambah PIC Layanan')
+    expect(dialog?.querySelector('[data-testid="layanan-petugas-status"]')).toBeNull()
+    dialog!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(q('[role="dialog"]')).toBeNull()
+  })
+
   it('⋮ aktif: Edit, Nonaktifkan, Hapus (Aktifkan disembunyikan) — dari aksi server', async () => {
     const { wrapper } = await mountHalaman([pic(7, 1)])
     const menu = await rowMenuActions(wrapper, 'layanan-petugas-actions-7')
