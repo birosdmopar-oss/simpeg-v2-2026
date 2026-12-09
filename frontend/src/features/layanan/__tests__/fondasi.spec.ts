@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { Role, type RoleCode } from '@/features/auth/types'
 
+import CutiProsesDialog from '../components/CutiProsesDialog.vue'
 import StatusLayananBadge from '../components/StatusLayananBadge.vue'
 import TangguhkanDialog from '../components/TangguhkanDialog.vue'
 import { STATUS_CUTI, tampilanStatusCuti } from '../cutiStatus'
@@ -146,6 +147,15 @@ describe('TangguhkanDialog', () => {
   }
   const q = <T extends Element>(sel: string) => document.body.querySelector<T>(sel)
 
+  it('mempertahankan judul aksesibel dan menghapus keterangan saldo serta pengajuan ulang', async () => {
+    await buka()
+    const dialog = q('[role="dialog"]')!
+    expect(document.getElementById(dialog.getAttribute('aria-labelledby')!)?.textContent).toBe('Tangguhkan Cuti Tahunan')
+    expect(dialog.hasAttribute('aria-describedby')).toBe(false)
+    expect(dialog.textContent).not.toContain('tanpa memotong saldo')
+    expect(dialog.textContent).not.toContain('mengajukan ulang')
+  })
+
   it('alasan opsional: konfirmasi mengirim { aksi: tangguhkan, reason_note }', async () => {
     const wrapper = await buka()
     const ta = q<HTMLTextAreaElement>('[data-testid="tangguhkan-reason"]')!
@@ -173,5 +183,34 @@ describe('TangguhkanDialog', () => {
     await flushPromises()
     expect(wrapper.emitted('confirm')).toBeUndefined()
     expect(q('[data-testid="tangguhkan-reason-error"]')?.textContent).toContain('255')
+  })
+})
+
+describe('CutiProsesDialog', () => {
+  async function buka(aksi: 'setujui' | 'tolak', atasNama = false) {
+    const wrapper = mount(CutiProsesDialog, { props: { open: true, aksi, atasNama }, attachTo: document.body })
+    await flushPromises()
+    const dialog = document.querySelector('[data-testid="approval-dialog"]')!
+    const alasan = dialog.querySelector<HTMLTextAreaElement>('textarea')!
+    const tombol = dialog.querySelector<HTMLButtonElement>('[data-testid="approval-confirm"]')!
+    return { wrapper, dialog, alasan, tombol }
+  }
+
+  it.each(['setujui', 'tolak'] as const)('%s atas nama mewajibkan alasan dan menampilkan satu pesan saat kosong', async (aksi) => {
+    const { wrapper, dialog, alasan, tombol } = await buka(aksi, true)
+    expect(alasan.labels[0]?.textContent?.trim()).toMatch(/^Alasan(?:\s*\*)?$/)
+    expect(alasan.getAttribute('aria-required')).toBe('true')
+    tombol.click()
+    await flushPromises()
+    expect(Array.from(dialog.querySelectorAll('[role="alert"]'), (alert) => alert.textContent?.trim())).toEqual(['Alasan wajib diisi saat memproses atas nama.'])
+    expect(wrapper.emitted('confirm')).toBeUndefined()
+  })
+
+  it('setujui tanpa atas nama mengizinkan alasan kosong', async () => {
+    const { wrapper, alasan, tombol } = await buka('setujui')
+    expect(alasan.labels[0]?.textContent?.trim()).toBe('Alasan (opsional)')
+    tombol.click()
+    await flushPromises()
+    expect(wrapper.emitted('confirm')).toEqual([[{ aksi: 'setujui', reason_note: '' }]])
   })
 })

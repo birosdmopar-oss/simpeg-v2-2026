@@ -220,7 +220,7 @@ describe('CutiPage — proses', () => {
     q<HTMLButtonElement>('[data-testid="approval-confirm"]')!.click()
     await flushPromises()
     expect(svc.process).not.toHaveBeenCalled()
-    expect(q('[data-testid="approval-error"]')?.textContent).toContain('atas nama')
+    expect(q('[data-testid="approval-reason-error"]')?.textContent?.trim()).toBe('Alasan wajib diisi saat memproses atas nama.')
 
     isi('[data-testid="approval-reason"]', 'Atasan cuti panjang')
     q<HTMLButtonElement>('[data-testid="approval-confirm"]')!.click()

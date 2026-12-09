@@ -62,6 +62,8 @@ function onApproval(payload: ApprovalPayload): void {
     :mode="aksi"
     :subject="subject"
     :description="deskripsi"
+    :reason-required="atasNama"
+    reason-required-message="Alasan wajib diisi saat memproses atas nama."
     :loading="loading"
     :error="pesan"
     @update:open="emit('update:open', $event)"
