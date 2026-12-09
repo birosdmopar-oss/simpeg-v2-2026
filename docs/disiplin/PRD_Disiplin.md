@@ -319,9 +319,96 @@ review PRD; **⛔ K-n** = menunggu jawaban register §12.
 
 ### 6.1 Endpoint v2
 
+Prefix `api/v1/disiplin`, amplop v2 `{status, data, message}` + `code` snake_case pada galat, halaman `{items, total, page,
+per_page}` (per_page 1..100, bawaan 20), waktu ISO-8601 UTC `Z`, tanggal bisnis `YYYY-MM-DD`. Filter route: `jwt` +
+`Role::filter(...)` (gerbang kasar); peran petugas aktif diperiksa di service (BPD-1). Kolom akses: **P** = PIC Disiplin aktif,
+**K** = Petugas Biro Keuangan aktif, **G** = pegawai pemilik data (role 2/6/7 ber-NIP), **A** = Super Admin (role 1). Nama
+akhir dibekukan di README `Controllers/Api/Disiplin` pada task masing-masing [I].
+
+| Method | Path | Akses | Isi | Task |
+|---|---|---|---|---|
+| GET | `saya` | role 1–7 | peran petugas aktif akun (`pic`, `keuangan`), flag menu (`menu_petugas`, `menu_pegawai`, `menu_pengaturan`), jumlah tugas (badge) | MAKE-503 |
+| GET | `referensi` | P, K | opsi: sumber (7), pola Tabel 1 (14), kategori keterkaitan, kewenangan (5), kode alasan, jenis dokumen, jenis hukuman aktif per `untuk`, pejabat penetap dari matriks, parameter | MAKE-503 |
+| GET, POST | `pengaturan/petugas` | A | daftar (dengan `aksi`) / tambah `{id_pengguna, peran}` | MAKE-503 |
+| GET | `pengaturan/petugas/kandidat?q=` | A | akun aktif role 2 milik pegawai aktif, belum ditugaskan pada peran itu | MAKE-503 |
+| PATCH | `pengaturan/petugas/{id}/status` | A | aktifkan/nonaktifkan `{status: 1|2}` | MAKE-503 |
+| DELETE | `pengaturan/petugas/{id}` | A | hapus penugasan (status 10) bila tidak pernah menangani kasus; selain itu 422 `petugas_pernah_menangani` (cukup nonaktifkan) [I] | MAKE-503 |
+| GET, PUT | `pengaturan/parameter`, `pengaturan/parameter/{kode}` | A (GET juga P) | P02, P03, P04, P05, P07, P08, P09; nilai bulat ≥ 1 (P09: 1–28) | MAKE-503 |
+| GET, POST, PUT | `pengaturan/jenis-hukuman[/{id}]` | A (GET juga P) | atribut modul + tautan `jenis_hukdis`; kunci FD-16/K-5 → 422 `jenis_terkunci` per kolom | MAKE-503 |
+| PATCH | `pengaturan/jenis-hukuman/{id}/status` | A | aktif/nonaktif | MAKE-503 |
+| GET, POST, PUT, DELETE | `pengaturan/matriks[/{id}]` | A (GET juga P) | baris penetap ↔ pemutus + status penetapan ("Contoh" / "Ditetapkan Biro Hukum") | MAKE-503 |
+| GET | `pengaturan/kode-alasan`, `pengaturan/jenis-dokumen` | A, P | daftar tetap (hanya baca; perubahan lewat seeder/DBV) [P `vPengaturan` tab `kode`] | MAKE-503 |
+| GET | `tugas` | P | KPI (perlu ditindak, lewat tenggat, permohonan koreksi data) + halaman kasus aktif diurut tenggat | MAKE-504 |
+| GET | `kasus?q=&tahap=&saring=aktif\|lewat\|selesai\|tidak\|semua&page=` | P, K | daftar; K hanya kasus berdampak keuangan dan tahap ≥ 6 (FD-06) | MAKE-504 |
+| POST | `kasus` | P | registrasi (Tahap 1) → 201 detail; nomor kasus dibentuk otomatis | MAKE-504 |
+| GET | `kasus/{id}` | P, K | detail: data kasus, isian tahap, kelengkapan (`kurang: {isian[], dokumen[]}`), tenggat, dokumen aktif + versi, pihak; K = DTO terbatas | MAKE-504 |
+| PATCH | `kasus/{id}/isian` | P | simpan isian tahap aktif (sebagian boleh; validasi format saja) | MAKE-504 dst. |
+| POST | `kasus/{id}/selesaikan` | P | `{tahap: n}` (tahap yang diharapkan) → validasi kelengkapan penuh → transisi (§7); 422 `tahap_belum_lengkap`, 409 `tahap_berubah` | MAKE-504 dst. |
+| POST | `kasus/{id}/dokumen` | P | multipart `{kode, nomor, tanggal, penandatangan?, alasan_versi?, berkas}`; versi baru bila kode sudah ada | MAKE-504 |
+| GET | `kasus/{id}/dokumen/{idDokumen}/berkas` | P; K (D5.1, D8.1, D8.2); G (D5.1, D6.1 kasusnya sendiri, setelah Tahap 6 fase masa) | unduh berkas | MAKE-504 |
+| GET | `kasus/{id}/riwayat` | P | jejak kasus (tahap, pelaku, waktu, versi dokumen) dari `dis_tahap_log` + audit | MAKE-504 |
+| POST | `kasus/{id}/buka-kembali` | P | `{alasan}` untuk kasus "Tidak dilanjutkan" (FD-20) | MAKE-504 |
+| POST | `kasus/{id}/upaya-administratif` | P | catat pengajuan atas nama terlapor (berkas diserahkan langsung) [I, K-7] | MAKE-508 |
+| POST | `kasus/{id}/tanpa-upaya` | P | "Tandai tidak ada upaya administratif" untuk jenis tanpa upaya [P `needs()` t=6] | MAKE-508 |
+| POST | `kasus/{id}/koreksi` | P | mulai koreksi/pemulihan (FD-21); isian lewat `isian`, dokumen DK.1/DK.2, selesai lewat `selesaikan` | MAKE-508 |
+| GET | `koreksi-data?status=` | P | permohonan koreksi data pegawai | MAKE-508 |
+| POST | `koreksi-data/{id}/selesai` | P | `{tanggapan}` → N12 ke pemohon | MAKE-508 |
+| GET | `saya/keputusan` | G | keputusan kasus milik akun yang sudah disampaikan (Tahap 6 fase masa dan sesudahnya); DTO pegawai (§7.7) | MAKE-508 |
+| POST | `saya/keputusan/{id}/dilihat` | G | penanda pertama kali dilihat (BPD-10) | MAKE-508 |
+| POST | `saya/keputusan/{id}/upaya-administratif` | G | multipart `{tanggal, salinan_surat (PDF), tanda_terima (PDF/JPG/PNG), alasan?, pernyataan: true}` dalam masa P07 | MAKE-508 |
+| GET, POST | `saya/koreksi-data` | G | daftar / ajukan `{id_kasus, data, tercatat, seharusnya, penjelasan, bukti}` | MAKE-508 |
+| GET | `validasi?nip=&jenis=` | P | hasil validasi promosi/mutasi (hukuman berjalan + Pembelajaran Integritas) | MAKE-510 |
+| POST | `validasi` | P | catat hasil validasi (diaudit) | MAKE-510 |
+| GET | `dashboard?tahun=` | G, P, K | angka agregat; G menerima angka < 5 sebagai `"<5"` (FD-24) | MAKE-510 |
+| GET | `laporan-anonim?periode=&format=xlsx\|pdf` | P | statistik anonim SK F.6 (angka < 5 disamarkan); unduhan diaudit | MAKE-510 |
+| GET | `laporan-semester?semester=1\|2&tahun=` (+ `/xlsx`, `/pdf`) | P | indikator SK F.3/F.4 (§7.9) | MAKE-510 |
+| GET | `audit?dari=&sampai=&pengguna=&jenis=&kasus=&q=&page=` | A | Jejak Audit modul (FD-33) | MAKE-510 |
+
+Notifikasi modul tampil lewat endpoint notifikasi yang sudah ada (`GET notifikasi`, `GET notifikasi/ringkasan`) bila K-25 = (a).
+
 ### 6.2 Frontend (menu, halaman, akses)
 
+Grup menu baru **"Disiplin Terintegrasi"** di `nav.config.ts` (aditif). Isi grup per peran mengikuti [R §3] / [P `MENU`]; item
+petugas disaring dengan flag `GET disiplin/saya` (FD-30). Route di `frontend/src/features/disiplin/routes.disiplin.ts`. Semua
+layar **tanpa frame Figma** (PN-D7): ikuti pola halaman daftar/detail SIMPEG v2 (Halo Simpeg, Layanan) dan isi prototipe.
+
+| Menu | Path (usulan) | Peran | Isi | Prototipe |
+|---|---|---|---|---|
+| Keputusan Saya | `/disiplin/keputusan` | G | kartu keputusan + bar kemajuan (Disampaikan, Diterima, Masa keberatan, Efektif), hak upaya administratif, dampak setelah efektif, unduh keputusan/berita acara | `vKeputusan()` |
+| Catat Pengajuan (sub-halaman) | `/disiplin/keputusan/:id/upaya` | G | form catat keberatan/banding | `vKeberatan()` |
+| Koreksi Data | `/disiplin/koreksi-data` | G | form + permohonan sebelumnya | `vKoreksiData()` |
+| Tugas Saya | `/disiplin/tugas` | P | KPI + tabel kasus perlu ditindak + permohonan koreksi data | `vTugas()` |
+| Daftar Kasus | `/disiplin/kasus` | P, K | cari, saring tahap, saring cepat (pil), tabel; K = hanya baca | `vKasus()` |
+| Detail Kasus | `/disiplin/kasus/:id` | P, K | kartu ringkas, langkah 1–9, tab Dokumen / Riwayat / Pihak, panel tahap aktif; K = tampilan terbatas | `vDetail()`, `stagePanel()` |
+| Registrasi Temuan | `/disiplin/registrasi` | P | form registrasi | `vRegistrasi()` |
+| Validasi Promosi/Mutasi | `/disiplin/validasi` | P | cari pegawai + jenis usulan + hasil | `vValidasi()` |
+| Notifikasi | (halaman notifikasi yang ada) | G, P, K | katalog N-xx | `vNotif()` |
+| Dashboard Disiplin | `/disiplin/dashboard` | G, P, K | KPI, per tahap, jenis keputusan, ketepatan waktu, kepatuhan eksekusi; tombol "Unduh laporan" untuk P | `vDashboard()`, `vPublik()` |
+| Laporan Semester | `/disiplin/laporan-semester` | P | tabel indikator + unduh | `vSemester()` |
+| Pengaturan | `/disiplin/pengaturan/:tab` | A | tab Parameter tenggat, Petugas dan peran, Jenis hukuman, Matriks kewenangan, Kode alasan dan jenis dokumen | `vPengaturan()` |
+| Jejak Audit | `/disiplin/audit` | A | filter + tabel | `vAudit()` |
+
+Ketentuan UI: tabel daftar kasus kolom Nomor kasus, Terlapor, Unit kerja, Tahap, Status (badge), Tenggat, Aksi (tombol ikon
+"Buka", `testid` `disiplin-buka-<id>`); tabel Pengaturan memakai ⋮ (`disiplin-petugas-actions-<id>`, dst.); dialog unggah
+dokumen = `UiFileField` + `UiTextField` tanggal; isian tanggal/bulan = `UiTextField type="date|month"`; tombol simpan/lanjut →
+`ConfirmDialog` (FD-07). Halaman daftar memakai `page-fill`/`table-fill`; Detail Kasus, Dashboard, dan Laporan Semester
+menggulir normal (AGENTS.md §3.4). Tombol prototipe berlabel "▶ Prototipe: …" **tidak** dibawa.
+
 ### 6.3 Titik sambung ke modul lain
+
+| Titik | Kontrak yang dipakai | Arah | Catatan |
+|---|---|---|---|
+| Data pegawai terlapor/pelapor | `pegawai` (`nip`, `id_jenis_pegawai`, `status`), snapshot `pegawai_mutasi_jabatan` (jabatan, unit, satker, atasan), `pegawai_kp` (pangkat) | baca | Snapshot terlapor disalin ke kasus saat registrasi [I] |
+| Master hukdis | `jenis_hukdis`, `tingkat_hukdis` (`HukdisController`, `Config/MasterData.php:673-712`) | baca + seeder pelengkap | K-28 pemetaan |
+| Riwayat hukdis | `service('riwayatService')->tambah(AuthContext, nip, 'hukdis', data, berkas)` (`RiwayatServiceInterface.php:51`) | tulis (Tahap 7), ubah/hapus (koreksi, K-24) | Syarat yang ada: konteks role 1/3, `id_pangkat` wajib, `aturan_dilanggar`/`alasan_hukuman` ≤ 255, lampiran SK `berkas[7]` wajib (`Hukdis.php:70-139`) → K-26 |
+| Hari libur | `service('hariLiburService')->tanggalLibur(dari, sampai)` (`HariLiburService.php:209`) | baca | BPD-5 |
+| Audit | `BaseAuditableModel`, `AuditLogModel::record()` (`AuditLogModel.php:33`) | tulis + baca (Jejak Audit) | FD-33 |
+| Notifikasi | `NotifikasiLayananInterface::kirim()` + `enqueuePush()` (`Libraries/Layanan/NotifikasiService.php`) atau `AntrePushPesan::antreAkun()` | tulis | `inbox.modul` dibatasi CHECK `('cuti','tb','ib','pmk')` (`2026-10-26-100400_CreateInboxNotifikasiFase4.php:102`) → K-25 |
+| Berkas | `service('storageAdapter')`, `ValidasiBerkas::periksa()`, `PenjagaBerkas` | tulis/baca | BPD-6; batas 10 MB berbeda dari `AturanLampiran` (1/2/5 MB) → aturan batas modul sendiri di `Config\Disiplin` (K-17) |
+| PDF / Excel | `Pdf::renderer()` + `DokumenPdf` + `KopDokumen`; `EksporTabel::xlsx()` / PhpSpreadsheet + `PenataLembar` | tulis | Laporan Semester dan laporan anonim |
+| Job harian | command `php spark disiplin:harian` (ADR-037) | — | buka blokir berakhir, kirim N11; catatan crontab di `README-deploy.md` (MAKE-513) |
+| Pemblokiran KGB / kenaikan pangkat / promosi-mutasi | `StatusBlokirDisiplin::aktif(nip, jenis, tanggal)` (baru) | disediakan untuk dibaca modul lain | v2 **belum** punya modul usulan KGB, kenaikan pangkat, atau promosi/mutasi (hanya riwayat, kalkulasi, dan generator Daftar KGB/KP `DokumenLanjutan.php:368,434`) → K-12 |
+| Pembelajaran Integritas | sumber belum ada | baca | K-13 |
 
 ---
 
