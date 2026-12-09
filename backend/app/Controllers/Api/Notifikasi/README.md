@@ -52,6 +52,42 @@ Rincian `GET notifikasi/butuh-approval`:
   [K `MY_Controller:127-171`].
 - Field baru hanya aditif.
 
+## History Pengajuan pegawai (CR-242, putusan Horii 09-12-2026 K-1..K-13)
+
+Tab "History Pengajuan" di halaman Notifikasi untuk role 2/6/7 [V2] (legacy tidak punya halaman ini; padanan terdekat
+daftar notifikasi `LN:3052-3300`). Kode: `PengajuanSayaController`, logika `Libraries/Notifikasi/Pengajuan/`. Tanpa skema.
+
+| Method & path | Role | Isi |
+|---|---|---|
+| `GET notifikasi/pengajuan?jenis=&status=&q=&page=&per_page=` | 2, 6, 7 | `{ items, total, page, per_page, jumlah_per_status: { menunggu, disetujui, ditolak } }` |
+| `GET notifikasi/pengajuan/{jenis}/{id}` | 2, 6, 7 | item + `approver`, `nilai_diajukan`, `perubahan`, `berkas`, `url_kelola_data`. Bukan milik / bukan pengajuan / status 10 → 404 |
+
+- Jenis (K-1): `biodata` (`pegawai_hist`), riwayat self-service `alamat`, `diklat`, `keluarga`, `organisasi`, `pendidikan`,
+  `seminar`, `skp`, usulan `karpeg`, `kariskarsu` (label Karis/Karsu menurut jenis kelamin, K-7). Filter `jenis` juga
+  menerima `semua` dan `riwayat`. Role 6 hanya `biodata`, `pendidikan`, `alamat` (K-6). Jenis lain → 422.
+- Pengajuan riwayat/usulan (K-2): `status IN (0,2,3) OR approved_by IS NOT NULL OR notif_date IS NOT NULL`, status
+  NULL/10 tidak tampil. Biodata: `flag_update` 1/2/3, `status` baris ≠ 10; pengaju tidak dibedakan (K-11).
+- Status kontrak: 0 Menunggu, 1 Disetujui, 2 Ditolak, 3 Diproses (hanya bila flag Diproses aktif; bila tidak → 0). Biodata
+  `flag_update` 1→0, 3→1, 2→2. Satu baris = status terkini (K-13).
+- `tanggal_pengajuan`: biodata `created_at`; riwayat Menunggu `updated_at` (pengajuan ulang terakhir), selain itu `created_at`.
+  `tanggal_diproses`: `notif_date`, cadangan `updated_at`; `null` untuk Menunggu. Urut `tanggal_pengajuan DESC, jenis, id DESC`.
+- `q` (≤ 100 karakter, escape LIKE) dicari di ringkasan per jenis + label jenis. `per_page` 1–50 (default 10).
+- `dibaca` (K-10) = `show_notif != 1` untuk Disetujui/Ditolak, `null` untuk Menunggu; tandai lewat `POST notifikasi/baca`
+  dengan id yang sama (`<jenis>:<id>`). Tidak disaring `show_notif`; tidak ada aksi hapus di History.
+- Detail biodata: `nilai_diajukan` per `kolom_diajukan` (NULL = semua kelompok); `perubahan` ("Data saat ini" vs diajukan)
+  hanya untuk Menunggu, selain itu `null` (P-6 tanpa snapshot). Detail riwayat: `perubahan` `null` (K-8).
+- `berkas[].url_unduh` = path endpoint yang sudah ada, RELATIF terhadap `api/v1` (baseURL axios FE; tanpa prefiks ganda):
+  `/pegawai/{nip}/lampiran/{id}/unduh`, `/pegawai/{nip}/riwayat/{jenis}/{id}/berkas/{kolom}`, `/biodata/pengajuan/{id}/foto`.
+  Label berkas usulan dari `Karpeg::BERKAS` / `Kariskarsu::BERKAS` (cadangan nama kolom).
+- Catatan:
+  - `tanggal_pengajuan` status 3 (flag Diproses aktif) = `updated_at`, sama seperti Menunggu.
+  - Kueri lampiran (`document_attachment` per NIP + kode + `id_entri`) ditulis ulang di service ini, sejajar dengan
+    `AttachmentService::daftar()`, supaya satu kueri per detail tanpa otorisasi lampiran ganda; ubah keduanya bersamaan.
+  - `updated_at` beberapa tabel riwayat ikut bergeser saat `POST notifikasi/baca` (ON UPDATE, perilaku lama F-08), sehingga
+    `tanggal_diproses` cadangan (`notif_date` NULL) dapat berubah setelah dibaca.
+- `approver.nama` [V2]: nama pegawai akun `approved_by` (cadangan username); `null` bila tidak ditemukan.
+- Lonceng (K-5 c): `notifikasi/ringkasan` TIDAK berubah; panel lonceng memanggil `GET notifikasi/pengajuan?per_page=5` saat dibuka.
+
 ## Role & sumber per role
 - **Daftar notifikasi:**
   - UL 2/7: jenis riwayat daftar legacy (`LN:2464-2482`).
