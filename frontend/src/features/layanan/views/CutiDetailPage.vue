@@ -35,7 +35,7 @@ import { aksiBarisCuti, labelAksiCuti } from '../rowActionsCuti'
 import { LAYANAN_ROUTE } from '../routes.layanan'
 import { cutiService } from '../services/cuti.service'
 import { tahapKeSteps } from '../tahapStepper'
-import { DESKRIPSI_HAPUS_CUTI, judulHapusCuti } from '../teksCuti'
+import { DESKRIPSI_HAPUS_CUTI, judulHapusCuti, periodePenuhCuti } from '../teksCuti'
 import type { CutiDetail, SuratCuti } from '../types'
 
 const route = useRoute()
@@ -148,7 +148,7 @@ const SUB = 'rounded-v5-lg border border-v5-border-subtle bg-white/70 p-5'
             <StatusLayananBadge :label="detail.label_status" :nada="detail.nada_status" />
             <RowActionsMenu
               :actions="aksiBarisCuti(detail, { busy: aksi.busyId.value === detail.id, detail: false })"
-              :label="labelAksiCuti(detail, periode, true)"
+              :label="labelAksiCuti(detail, periodePenuhCuti(detail), true)"
               :testid="`cuti-actions-${detail.id}`"
               @select="onAction"
             />

@@ -345,3 +345,97 @@ describe('CutiPage — keadaan galat dan kosong', () => {
     expect(q('[data-testid="cuti-empty"]')?.textContent).toContain('Belum ada pengajuan cuti')
   })
 })
+
+describe('CutiPage — V5 (CR-248)', () => {
+  it('kartu "Daftar Cuti" dengan subjudul = label tab aktif (D-4); h1 modul tetap ada', async () => {
+    const { wrapper } = await mountPage(Role.PEGAWAI)
+    expect(q('h1')?.textContent?.trim()).toBe('Cuti')
+    const kartu = wrapper.get('[data-testid="cuti-page"]')
+    expect(kartu.get('h2').text()).toBe('Daftar Cuti')
+    expect(kartu.text()).toContain('Cuti Saya')
+    await wrapper.findAll('[role="tab"]').find((t) => t.text().includes('Perlu Persetujuan'))?.trigger('click')
+    await flushPromises()
+    expect(kartu.get('h2 + p').text()).toBe('Perlu Persetujuan')
+  })
+
+  it('tab V5: angka Perlu Persetujuan = lencana merah, tab berlabel aksesibel; tanpa angka bila 0; panah berpindah tab', async () => {
+    svc.list.mockImplementation(async (query) => daftar(query.mode, query.mode === 'persetujuan' ? [baris(1), baris(2)] : []))
+    const { wrapper } = await mountPage(Role.PEGAWAI)
+    const daftarTab = wrapper.get('[data-testid="cuti-tabs"]')
+    expect(daftarTab.attributes('role')).toBe('tablist')
+    const tab = wrapper.findAll('[role="tab"]')
+    expect(tab.map((t) => t.attributes('aria-selected'))).toEqual(['true', 'false'])
+    expect(wrapper.get('[data-testid="ui-tabs-badge-persetujuan"]').text()).toBe('2')
+    expect(tab[1].attributes('aria-label')).toBe('Perlu Persetujuan, 2 perlu perhatian')
+    await tab[0].trigger('keydown', { key: 'ArrowRight' })
+    await flushPromises()
+    expect(wrapper.findAll('[role="tab"]').map((t) => t.attributes('aria-selected'))).toEqual(['false', 'true'])
+    wrapper.unmount()
+    document.body.innerHTML = ''
+
+    svc.list.mockImplementation(async (query) => daftar(query.mode, []))
+    const kosong = await mountPage(Role.PEGAWAI)
+    expect(kosong.wrapper.find('[data-testid="ui-tabs-badge-persetujuan"]').exists()).toBe(false)
+  })
+
+  it('kolom Tanggal memakai rentang ringkas (D-5); label ⋮ tetap tanggal lengkap', async () => {
+    svc.list.mockImplementation(async (query) =>
+      daftar(query.mode, [
+        baris(1, {}, { tgl_mulai: '2026-12-14', tgl_akhir: '2026-12-18' }),
+        baris(2, {}, { tgl_mulai: '2026-11-28', tgl_akhir: '2026-12-02' }),
+        baris(3, {}, { tgl_mulai: '2026-12-30', tgl_akhir: '2027-01-02' }),
+        baris(4, {}, { tgl_mulai: '2026-12-14', tgl_akhir: '2026-12-14' }),
+      ]),
+    )
+    const { wrapper } = await mountPage(Role.PEGAWAI)
+    expect(wrapper.findAll('[data-testid="cuti-periode"]').map((p) => p.text())).toEqual(['14–18 Des 2026', '28 Nov – 2 Des 2026', '30 Des 2026 – 2 Jan 2027', '14 Des 2026'])
+    expect(q('[data-testid="cuti-actions-1"]')?.getAttribute('aria-label')).toContain('14 Desember 2026 s.d. 18 Desember 2026')
+    expect(q('[data-testid="cuti-actions-4"]')?.getAttribute('aria-label')).toContain('14 Desember 2026')
+  })
+
+  it('Atasan / Pejabat tetap dua baris; menu tetap ⋮', async () => {
+    svc.list.mockImplementation(async (query) => daftar(query.mode, [baris(1, {}, { nama_atasan_langsung: 'Atasan Uji', nama_yang_menyetujui: 'Pejabat Uji' })]))
+    const { wrapper } = await mountPage(Role.PEGAWAI)
+    const sel = wrapper.get('[data-testid="cuti-row-1"]').findAll('td').find((td) => td.text().includes('Atasan Uji'))
+    expect(sel?.findAll('span.block').map((s) => s.text())).toEqual(['Atasan Uji', 'Pejabat Uji'])
+    expect(q('[data-testid="cuti-actions-1"]')?.getAttribute('aria-haspopup')).toBe('menu')
+  })
+
+  it('kosong karena filter = state "no-result"; kosong tanpa filter = "no-data"; memuat = skeleton', async () => {
+    const { wrapper } = await mountPage(Role.PEGAWAI)
+    expect(wrapper.get('[data-testid="cuti-empty"] [data-ui="state-message"]').attributes('data-state')).toBe('no-data')
+    await wrapper.get('[data-testid="cuti-status"] select').setValue('1')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="cuti-empty"] [data-ui="state-message"]').attributes('data-state')).toBe('no-result')
+    wrapper.unmount()
+    document.body.innerHTML = ''
+
+    svc.list.mockReturnValue(new Promise(() => undefined))
+    const memuat = await mountPage(Role.PEGAWAI)
+    expect(memuat.wrapper.find('[data-testid="cuti-memuat"] [data-ui="table-skeleton"]').exists()).toBe(true)
+  })
+
+  it('galat muat: State Message + "Muat Ulang" memuat ulang daftar', async () => {
+    svc.list.mockRejectedValueOnce(apiError(500))
+    const { wrapper } = await mountPage(Role.ADMIN_SATKER)
+    expect(wrapper.get('[data-testid="cuti-error"] [data-ui="state-message"]').attributes('role')).toBe('alert')
+    const sebelum = svc.list.mock.calls.length
+    await wrapper.get('[data-testid="cuti-muat-ulang"]').trigger('click')
+    await flushPromises()
+    expect(svc.list.mock.calls.length).toBeGreaterThan(sebelum)
+    expect(wrapper.find('[data-testid="cuti-error"]').exists()).toBe(false)
+  })
+
+  it('Hapus dari daftar: judul "Hapus pengajuan <jenis> - <nama>?" + deskripsi baru (D-6), tombol "Ya, hapus"', async () => {
+    svc.list.mockImplementation(async (query) => daftar(query.mode, [baris(4, { hapus: true })]))
+    const { wrapper } = await mountPage(Role.PEGAWAI)
+    await selectRowAction(wrapper, 'cuti-actions-4', 'hapus')
+    await flushPromises()
+    const dialog = q('[role="alertdialog"]') as HTMLElement
+    expect(document.getElementById(dialog.getAttribute('aria-labelledby') ?? '')?.textContent?.trim()).toBe('Hapus pengajuan Cuti Tahunan - Budi Santoso?')
+    expect(document.getElementById(dialog.getAttribute('aria-describedby') ?? '')?.textContent?.trim()).toBe(
+      'Pengajuan dihapus permanen dan dicatat di log audit. Saldo dan status pegawai dikembalikan bila sudah terpotong.',
+    )
+    expect([...dialog.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Ya, hapus')).toBe(true)
+  })
+})

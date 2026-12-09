@@ -240,6 +240,7 @@ const pesan = (k: string): string | undefined => errors.value[k] || kalkulator.g
     :title="`${edit ? 'Ubah' : 'Ajukan'} Cuti`"
     description="Lama cuti dan sisa kuota dihitung oleh sistem; keputusan akhir tetap pada validasi server saat disimpan."
     size="xl"
+    samping-label="Kalkulator Cuti"
     testid="cuti-form-dialog"
     @update:open="(v) => (v ? emit('update:open', true) : tutup())"
   >

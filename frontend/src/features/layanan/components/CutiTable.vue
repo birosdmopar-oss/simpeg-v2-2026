@@ -16,6 +16,7 @@ import { UiStateMessage, UiTableSkeleton } from '@/shared/ui'
 import { rentangTanggalRingkas } from '@/shared/utils/rentangTanggal'
 
 import { aksiBarisCuti, labelAksiCuti } from '../rowActionsCuti'
+import { periodePenuhCuti } from '../teksCuti'
 import type { CutiItem } from '../types'
 
 import StatusLayananBadge from './StatusLayananBadge.vue'
@@ -77,7 +78,7 @@ const TD = 'px-4 py-4 text-[0.875rem] text-v5-text'
           <td class="sticky right-0 z-10 bg-white px-4 py-4 text-right group-hover:bg-slate-50" :class="{ 'shadow-sticky-end': actionsShadow }">
             <RowActionsMenu
               :actions="aksiBarisCuti(row, { busy: busyId === row.id })"
-              :label="labelAksiCuti(row, periode(row), tampilkanPegawai)"
+              :label="labelAksiCuti(row, periodePenuhCuti(row), tampilkanPegawai)"
               :testid="`cuti-actions-${row.id}`"
               @select="(key) => emit('action', key, row)"
             />

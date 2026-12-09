@@ -12,7 +12,14 @@ import type { NadaStatus, TahapLayanan } from './types'
  * Diajukan = `created_at`, CR-253 K-4); tahap tanpa data tanpa caption. Varian lingkaran mengabaikan kedua kolom ini.
  */
 export function tahapKeSteps(tahap: readonly TahapLayanan[]): Step[] {
-  return tahap.map((t) => ({ label: t.label, state: t.state, nama: t.nama_petugas, waktu: t.waktu ? (formatApiDateTime(t.waktu) ?? null) : null }))
+  return tahap.map((t) => {
+    const langkah: Step = { label: t.label, state: t.state }
+    // Kunci hanya dipasang bila datanya ada, supaya keluaran untuk tahap tanpa caption sama persis dengan sebelum CR-248.
+    if (t.nama_petugas) langkah.nama = t.nama_petugas
+    const waktu = t.waktu ? formatApiDateTime(t.waktu) : null
+    if (waktu) langkah.waktu = waktu
+    return langkah
+  })
 }
 
 export function nadaStepper(nada: NadaStatus): 'info' | 'primary' | 'warning' {
