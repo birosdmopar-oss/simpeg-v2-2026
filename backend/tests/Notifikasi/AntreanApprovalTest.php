@@ -373,10 +373,11 @@ final class AntreanApprovalTest extends DatabaseTestCase
             $this->asUser($sa)->get(self::BASE . '/butuh-approval/antrean/xlsx')->assertStatus(200);
         }
 
-        $this->db->query('SET SESSION cte_max_recursion_depth = 30000');
+        // Deret 0..99.999 dari perkalian digit (portabel MySQL 8 / MariaDB 10.4, tanpa CTE rekursif).
+        $digit = '(SELECT 0 d UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9)';
         $this->db->query(
-            'INSERT INTO ' . $this->db->prefixTable('riwayat_alamat') . ' (`nip`, `status`) WITH RECURSIVE s (n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM s WHERE n < ?) SELECT ?, 0 FROM s',
-            [PusatNotifikasiService::MAKS_EKSPOR, $this->nipB],
+            'INSERT INTO ' . $this->db->prefixTable('riwayat_alamat') . " (`nip`, `status`) SELECT ?, 0 FROM {$digit} a CROSS JOIN {$digit} b CROSS JOIN {$digit} c CROSS JOIN {$digit} e CROSS JOIN {$digit} f LIMIT " . PusatNotifikasiService::MAKS_EKSPOR,
+            [$this->nipB],
         );
 
         $res = $this->asUser($sa)->get(self::BASE . '/butuh-approval/antrean/xlsx');
