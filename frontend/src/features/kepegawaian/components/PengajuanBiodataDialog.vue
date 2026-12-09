@@ -27,9 +27,9 @@ import type { PengajuanBiodataDetail, PerubahanBiodata } from '../types'
 import PerubahanBiodataTabel from './PerubahanBiodataTabel.vue'
 
 /** `idHist` dinormalkan service; tetap diterima sebagai string/angka (MySQLi mengirim INT sebagai string, CR-049). */
-const props = defineProps<{ open: boolean; mode: ApprovalAksi; idHist: number | string; nama: string }>()
+const props = defineProps<{ open: boolean; mode: ApprovalAksi; idHist: number | string; nama: string; modeBisaGanti?: boolean }>()
 const idHist = computed(() => Number(props.idHist))
-const emit = defineEmits<{ 'update:open': [value: boolean]; processed: [detail: PengajuanBiodataDetail]; stale: [] }>()
+const emit = defineEmits<{ 'update:open': [value: boolean]; 'update:mode': [value: ApprovalAksi]; processed: [detail: PengajuanBiodataDetail]; stale: [] }>()
 const toast = useToast()
 
 const detail = ref<PengajuanBiodataDetail | null>(null)
@@ -116,7 +116,9 @@ async function onConfirm(payload: ApprovalPayload): Promise<void> {
     :loading="busy"
     :error="error"
     :disabled="!memuat && !bolehProses"
+    :mode-bisa-ganti="modeBisaGanti"
     @update:open="(v) => emit('update:open', v)"
+    @update:mode="(v) => emit('update:mode', v)"
     @confirm="onConfirm"
   >
     <template #diff>

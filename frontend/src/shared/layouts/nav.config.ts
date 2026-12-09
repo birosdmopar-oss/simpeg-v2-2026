@@ -38,7 +38,6 @@ import {
   Plug,
   Settings,
   TrendingUp,
-  UserCheck,
   UserCog,
   Users,
 } from 'lucide-vue-next'
@@ -52,7 +51,6 @@ import { HALO_ADMIN_ROLES, HALO_ROLES } from '@/features/halo-simpeg/constants'
 import { INTEGRASI_ADMIN_ROLES } from '@/features/integrasi/integrasi.types'
 import {
   AK_JF_ROLES,
-  BIODATA_PROSES_ROLES,
   DATA_SAYA_ROLES,
   KARPEG_KARIS_ROLES,
   KONKET_ROLES,
@@ -75,7 +73,7 @@ import { HARI_LIBUR_READ_ROLES } from '@/features/master-data/hariLibur.types'
 import { FORM_DIGITAL_KELOLA_ROLES } from '@/features/form-digital/roles'
 import { KONTEN_ADMIN_ROLES, KONTEN_BERITA_ROLES } from '@/features/konten/roles'
 import { SKL_REKAP_ROLES } from '@/features/survei-layanan/roles'
-import { FASE_LONCENG, NOTIFIKASI_ROLES } from '@/features/notifikasi/roles'
+import { FASE_LONCENG, NOTIFIKASI_APPROVAL_ROLES, NOTIFIKASI_DAFTAR_ROLES, NOTIFIKASI_ROLES } from '@/features/notifikasi/roles'
 import {
   PENYESUAIAN_TUKIN_ROLES,
   PRESENSI_ADMIN_ROLES,
@@ -112,6 +110,8 @@ export interface NavChild {
    * semua fase.
    */
   roles?: readonly RoleCode[]
+  /** CR-240: angka hitung kecil di kanan label submenu (`UiCountBadge`), mis. jumlah Butuh Approval. */
+  badge?: number
 }
 
 export interface NavItem {
@@ -148,8 +148,21 @@ const NAV: NavGroup[] = [
     items: [
       { key: 'home', label: 'Beranda', icon: House, to: { name: 'home' }, phase: 0 },
       // Fase 7 F-08 MAKE-085: Pusat Notifikasi (legacy menu Notifikasi / Butuh Approval / Histori Approval, Q7-29). Tetap
-      // `phase: 7` (tampil sejak CR-135, ACTIVE_PHASE 8); lonceng topbar membuka halaman yang sama.
-      { key: 'notifikasi', label: 'Notifikasi', icon: Bell, to: '/notifikasi', roles: NOTIFIKASI_ROLES, phase: FASE_LONCENG },
+      // `phase: 7` (tampil sejak CR-135, ACTIVE_PHASE 8). CR-240 (K-5, legacy `SM/*.php`): grup ber-submenu per role —
+      // role 1 Butuh + Histori; role 2 Butuh + Histori hanya bila `ringkasan.akses_approval` (disaring `saringAksesApproval`
+      // di shell) lalu Notifikasi; role 3 ketiganya; role 6/7 Notifikasi saja. Lonceng topbar tetap ke `/notifikasi`.
+      {
+        key: 'notifikasi',
+        label: 'Notifikasi',
+        icon: Bell,
+        roles: NOTIFIKASI_ROLES,
+        phase: FASE_LONCENG,
+        children: [
+          { key: 'notifikasi-butuh-approval', label: 'Butuh Approval', to: '/notifikasi/butuh-approval', roles: NOTIFIKASI_APPROVAL_ROLES },
+          { key: 'notifikasi-histori-approval', label: 'Histori Approval', to: '/notifikasi/histori-approval', roles: NOTIFIKASI_APPROVAL_ROLES },
+          { key: 'notifikasi-daftar', label: 'Notifikasi', to: '/notifikasi', roles: NOTIFIKASI_DAFTAR_ROLES },
+        ],
+      },
     ],
   },
   {
@@ -161,8 +174,7 @@ const NAV: NavGroup[] = [
       // CR-234 (putusan Horii P5, legacy sidebar pegawai/ptt/pppk): role 2/6/7 melihat Arsip tepat setelah Kelola Data.
       { key: 'arsip', label: 'Arsip', icon: Folder, to: { name: 'arsip' }, roles: ARSIP_PEGAWAI_ROLES, phase: 7 },
       { key: 'pegawai', label: 'Daftar Pegawai', icon: Users, to: { name: 'pegawai-list' }, roles: PEGAWAI_LIST_ROLES, phase: 3 },
-      // B-04 antrean pengajuan perubahan Data Umum (MAKE-014).
-      { key: 'biodata-antrean', label: 'Pengajuan Data Umum', icon: UserCheck, to: { name: 'biodata-antrean' }, roles: BIODATA_PROSES_ROLES, phase: 3 },
+      // CR-240: item "Pengajuan Data Umum" (B-04) dihapus; pengajuan biodata diproses di Notifikasi → Butuh Approval.
       { key: 'struktur', label: 'Struktur Organisasi', icon: Network, to: { name: 'org-structure' }, phase: 3 },
       // B-07 penugasan Plt/Plh (legacy hr/rwy/jabatan/list_off_plt|plh; MAKE-012).
       { key: 'penugasan', label: 'Plt/Plh', icon: UserCog, to: { name: 'penugasan' }, roles: PENUGASAN_ROLES, phase: 3 },

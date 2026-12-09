@@ -38,7 +38,6 @@ import { D, R, T, type RiwayatJenisConfig } from '../riwayat/riwayat.config'
 import { riwayatService } from '../riwayat/riwayat.service'
 import RiwayatTabHost from '../riwayat/RiwayatTabHost.vue'
 import { pegawaiService } from '../services/pegawai.service'
-import AntreanBiodataPage from '../views/AntreanBiodataPage.vue'
 
 import { apiError, descriptor, NIP, pegawaiDetail, pendidikanRow } from './fixtures'
 
@@ -230,43 +229,7 @@ describe('PengajuanBiodataDialog — versi, 409 & 404 (CR-228)', () => {
   })
 })
 
-describe('AntreanBiodataPage — beberapa pengajuan per pegawai (CR-228)', () => {
-  it('satu baris per pengajuan dengan kolom yang diajukan; 409 saat proses → toast + antrean dimuat ulang', async () => {
-    loginAs(Role.ADMIN_SATKER)
-    const dasar = { nip: NIP, nama: 'Budi', glr_awal: null, glr_akhir: null, unit: 'U', satker: 'S', jabatan: 'Analis', tgl_permohonan: '2026-12-07 09:00:00' }
-    svc.antreanPengajuan.mockResolvedValue({
-      items: [
-        { ...dasar, id_pegawai_hist: 9, label_kolom: ['No. HP', 'Email'], kolom_diajukan: ['no_hp', 'email'], versi: 'v9' },
-        { ...dasar, id_pegawai_hist: 10, label_kolom: ['Agama'], kolom_diajukan: ['agama'], versi: 'v10' },
-      ],
-      total: 2,
-      page: 1,
-      per_page: 20,
-    })
-    svc.pengajuan.mockResolvedValue({
-      pengajuan: { id_pegawai_hist: 9, flag_update: 1, reason_note: null, created_at: null, updated_at: null, notif_date: null, nip: NIP, nama: 'Budi', ada_foto: false, versi: 'v9' },
-      pegawai: { nip: NIP, nama: 'Budi', ada_foto: false, email: null },
-      perubahan: [],
-      can_process: true,
-    })
-    svc.prosesPengajuan.mockRejectedValue({ ...apiError(409), message: 'Pengajuan berubah sejak dibuka; muat ulang.' })
-    const router = createShellRouter()
-    await router.push('/biodata/pengajuan')
-    await router.isReady()
-    const wrapper = mount(AntreanBiodataPage, { global: { plugins: [router] }, attachTo: document.body })
-    await flushPromises()
-
-    expect(wrapper.get('[data-testid="antrean-biodata-kolom-9"]').text()).toBe('No. HP, Email')
-    expect(wrapper.get('[data-testid="antrean-biodata-kolom-10"]').text()).toBe('Agama')
-
-    await selectRowAction(wrapper, 'biodata-actions-9', 'setujui')
-    await flushPromises()
-    q<HTMLButtonElement>('[data-testid="approval-confirm"]')?.click()
-    await vi.waitFor(() => expect(svc.prosesPengajuan).toHaveBeenCalledWith(9, expect.objectContaining({ versi: 'v9' })))
-    await vi.waitFor(() => expect(svc.antreanPengajuan).toHaveBeenCalledTimes(2))
-    expect(useToast().items.value.map((t) => t.message)).toContain('Pengajuan berubah sejak dibuka; muat ulang.')
-  })
-})
+// CR-240: antrean biodata pindah ke Butuh Approval; ujinya ada di `notifikasi/__tests__/AntreanApprovalTabel.spec.ts`.
 
 describe('Riwayat — aksi baris Menunggu (CR-228 K4, S-2)', () => {
   const uji: RiwayatJenisConfig = {

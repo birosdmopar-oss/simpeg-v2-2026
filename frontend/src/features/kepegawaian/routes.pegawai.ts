@@ -4,7 +4,7 @@
  */
 import type { RouteRecordRaw } from 'vue-router'
 
-import { BIODATA_PROSES_ROLES, KONKET_ROLES, LKH_ROLES, PEGAWAI_LIST_ROLES, PENUGASAN_ROLES } from './roles'
+import { KONKET_ROLES, LKH_ROLES, PEGAWAI_LIST_ROLES, PENUGASAN_ROLES } from './roles'
 
 export const pegawaiRoutes: RouteRecordRaw[] = [
   {
@@ -22,11 +22,9 @@ export const pegawaiRoutes: RouteRecordRaw[] = [
     meta: { title: 'Data Pegawai' },
   },
   {
-    // B-04 antrean pengajuan perubahan Data Umum (role 1, 3; MAKE-014).
+    // B-04 antrean pengajuan Data Umum pindah ke Notifikasi → Butuh Approval (CR-240); tautan/markah lama dialihkan.
     path: '/biodata/pengajuan',
-    name: 'biodata-antrean',
-    component: () => import('./views/AntreanBiodataPage.vue'),
-    meta: { roles: BIODATA_PROSES_ROLES, title: 'Pengajuan Data Umum' },
+    redirect: () => ({ path: '/notifikasi/butuh-approval', query: { jenis: 'biodata' } }),
   },
   {
     // B-19 struktur organisasi (hr/so/full = semua role login).

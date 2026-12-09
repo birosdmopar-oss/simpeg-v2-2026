@@ -13,12 +13,15 @@
  * Setujui, merah = Tolak), judul + deskripsi rata tengah, dua tombol pill, overlay blur. Alasan memakai `UiTextarea` V5
  * (galat merah berikon; batas 255 byte tetap divalidasi, tanpa teks bantu penghitung — putusan Horii 08-12). API prop/emit dan
  * semua testid tidak berubah.
+ *
+ * CR-240 (aditif): `modeBisaGanti` menampilkan pilihan "Setujui | Tolak" (emit `update:mode`) untuk antrean terpadu, yang
+ * punya satu tombol ikon "Proses" per baris; tanpa prop ini tampilan tidak berubah.
  */
 import { CircleAlert, CircleHelp } from 'lucide-vue-next'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
 import { computed, ref, watch } from 'vue'
 
-import { UiSpinner, UiTextarea } from '@/shared/ui'
+import { UiRadioGroup, UiSpinner, UiTextarea } from '@/shared/ui'
 
 import type { ApprovalAksi, ApprovalPayload } from './approvalActions'
 
@@ -36,11 +39,18 @@ const props = withDefaults(
     error?: string
     /** Konfirmasi dinonaktifkan (mis. `can_process` false). */
     disabled?: boolean
+    /** CR-240 (aditif): pilihan "Setujui | Tolak" di dalam dialog (antrean terpadu: satu tombol ikon "Proses" per baris). */
+    modeBisaGanti?: boolean
   }>(),
-  { subject: '', description: '', loading: false, error: '', disabled: false },
+  { subject: '', description: '', loading: false, error: '', disabled: false, modeBisaGanti: false },
 )
 
-const emit = defineEmits<{ 'update:open': [value: boolean]; confirm: [payload: ApprovalPayload] }>()
+const emit = defineEmits<{ 'update:open': [value: boolean]; confirm: [payload: ApprovalPayload]; 'update:mode': [value: ApprovalAksi] }>()
+
+const OPSI_MODE = [
+  { value: 'setujui', label: 'Setujui' },
+  { value: 'tolak', label: 'Tolak' },
+]
 
 const reason = ref('')
 const touched = ref(false)
@@ -112,6 +122,18 @@ function submit(): void {
         </div>
 
         <form novalidate class="mt-4 text-left" @submit.prevent="submit">
+          <UiRadioGroup
+            v-if="modeBisaGanti"
+            :model-value="mode"
+            label="Aksi"
+            label-hidden
+            appearance="pill"
+            :options="OPSI_MODE"
+            :disabled="loading"
+            class="mb-4"
+            data-testid="approval-mode"
+            @update:model-value="(v) => emit('update:mode', v as ApprovalAksi)"
+          />
           <UiTextarea
             v-model="reason"
             :label="isTolak ? 'Alasan' : 'Alasan (opsional)'"

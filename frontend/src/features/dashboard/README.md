@@ -21,7 +21,7 @@ Komponen yang dipakai modul kedua dipindah ke `src/shared/`.
   `Config\Dashboard::$tampilanKomposisi` di backend.
 - M2a: `PengingatCards` (4 kartu bertaut, Q7-37 + CR-227 K-8: Pensiun → `/dokumen/pensiun`, KP → `/dokumen/kp`,
   TJ → `/dokumen/tanda-jasa`, KGB → `/dokumen/kgb`), `ButuhApprovalCard` (role 1/3 di
-  keluarga admin; angka dari `useRingkasanNotifikasi()` `@/features/notifikasi`, tautan ke `notifikasi?tab=butuh-approval`;
+  keluarga admin; angka dari `useRingkasanNotifikasi()` `@/features/notifikasi`, tautan ke `/notifikasi/butuh-approval`;
   ikut aturan lonceng Jalur C: "—" tanpa tautan/polling selama `ACTIVE_PHASE < FASE_LONCENG`), `DirekturCard` (role 1/4, `GET /dashboard/direktur`).
 - M2b: `PegawaiDashboard` → `PrediksiCards` (teks view legacy: "-" bila kosong, "Sudah di Pangkat Puncak", JF "AK / target"
   + "Kurang N AK") dan `ButuhApprovalCard` untuk role 2; `BawahanCards` (presensi & AK bawahan) bila akun atasan.

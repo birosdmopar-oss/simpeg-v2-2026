@@ -1,6 +1,6 @@
 /**
  * MAKE-087 — kartu Butuh Approval beranda saat lonceng Jalur C dibuka (ACTIVE_PHASE ≥ FASE_LONCENG; ACTIVE_PHASE dimock 7):
- * angka `butuh_approval` dari `useRingkasanNotifikasi()` (format id-ID), tautan ke Pusat Notifikasi tab Butuh Approval;
+ * angka `butuh_approval` dari `useRingkasanNotifikasi()` (format id-ID), tautan ke Notifikasi → Butuh Approval;
  * "—" bila ringkasan gagal dimuat (null). Fase < 7 diuji di HomeView.spec.
  */
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
@@ -29,6 +29,7 @@ async function pasang() {
     routes: [
       { path: '/', name: 'home', component: stub },
       { path: '/notifikasi', name: 'notifikasi', component: stub },
+      { path: '/notifikasi/butuh-approval', name: 'notifikasi-butuh-approval', component: stub },
     ],
   })
   await router.push('/')
@@ -46,13 +47,13 @@ afterEach(() => resetRingkasanNotifikasi())
 enableAutoUnmount(afterEach)
 
 describe('ButuhApprovalCard — ACTIVE_PHASE ≥ FASE_LONCENG', () => {
-  it('angka dari ringkasan Jalur C + tautan ke tab Butuh Approval', async () => {
+  it('angka dari ringkasan Jalur C + tautan ke halaman Butuh Approval', async () => {
     get.mockResolvedValue({ data: RINGKASAN } as never)
     const wrapper = await pasang()
 
     expect(get).toHaveBeenCalledWith('/notifikasi/ringkasan')
     const tautan = wrapper.get('[data-testid="beranda-butuh-approval"] a')
-    expect(tautan.attributes('href')).toBe('/notifikasi?tab=butuh-approval')
+    expect(tautan.attributes('href')).toBe('/notifikasi/butuh-approval')
     expect(tautan.attributes('aria-label')).toBe('Butuh Approval: 1.234 — buka daftar')
     expect(tautan.text()).toContain('1.234')
   })
@@ -63,6 +64,6 @@ describe('ButuhApprovalCard — ACTIVE_PHASE ≥ FASE_LONCENG', () => {
 
     const tautan = wrapper.get('[data-testid="beranda-butuh-approval"] a')
     expect(tautan.text()).toContain('—')
-    expect(tautan.attributes('href')).toBe('/notifikasi?tab=butuh-approval')
+    expect(tautan.attributes('href')).toBe('/notifikasi/butuh-approval')
   })
 })

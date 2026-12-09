@@ -285,10 +285,10 @@ const crumbs = computed(() => [
                   Ada {{ jumlahPengajuanAktif }} pengajuan perubahan data umum yang menunggu verifikasi.
                   <RouterLink
                     v-if="detail.aksi?.proses_biodata"
-                    :to="{ name: 'biodata-antrean' }"
+                    :to="{ path: '/notifikasi/butuh-approval', query: { jenis: 'biodata', search: nip } }"
                     class="text-body2 font-medium text-brand-link hover:underline"
                     data-testid="link-antrean-biodata"
-                  >Proses di Pengajuan Data Umum</RouterLink>
+                  >Proses di Butuh Approval</RouterLink>
                 </UiNotice>
                 <UiNotice v-else-if="pengajuan?.flag_update === 1" tone="info" class="mx-5 mt-4" data-testid="pengajuan-status">
                   Pengajuan perubahan data umum sedang menunggu verifikasi admin.

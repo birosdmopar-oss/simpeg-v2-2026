@@ -1,18 +1,67 @@
 /**
- * Route F-08 Pusat Notifikasi (MAKE-085). Satu halaman bertab (`?tab=notifikasi|butuh-approval|histori-approval`);
- * tab yang tampil mengikuti role (roles.ts). Guard FE hanya UX (ADR-024).
+ * Route F-08 Pusat Notifikasi (MAKE-085; CR-240 P5-b submenu): `/notifikasi` = daftar notifikasi (role 2, 3, 6, 7),
+ * `/notifikasi/butuh-approval` dan `/notifikasi/histori-approval` = halaman sendiri (role 1, 2, 3; role 2 hanya bila
+ * `ringkasan.akses_approval`, K-5). `?tab=butuh-approval|histori-approval` lama dialihkan ke path baru; role 1 (tanpa daftar
+ * notifikasi) yang membuka `/notifikasi` (mis. lonceng topbar) diarahkan ke Butuh Approval. Guard FE hanya UX (ADR-024).
  */
-import type { RouteRecordRaw } from 'vue-router'
+import type { NavigationGuard, RouteRecordRaw } from 'vue-router'
 
-import { NOTIFIKASI_ROLES } from './roles'
+import { useAuthStore } from '@/features/auth/stores/auth.store'
+import { Role } from '@/features/auth/types'
+
+import { NOTIFIKASI_APPROVAL_ROLES, NOTIFIKASI_DAFTAR_ROLES, NOTIFIKASI_ROLES } from './roles'
+import { notifikasiService } from './services/notifikasi.service'
 
 export const NOTIFIKASI_ROUTE = 'notifikasi' as const
+export const BUTUH_APPROVAL_ROUTE = 'notifikasi-butuh-approval' as const
+export const HISTORI_APPROVAL_ROUTE = 'notifikasi-histori-approval' as const
+
+/** `/notifikasi`: alihkan `?tab=` lama; role tanpa daftar notifikasi (role 1) → Butuh Approval. */
+const alihkanNotifikasi: NavigationGuard = (to) => {
+  const { tab, ...sisa } = to.query
+  const t = Array.isArray(tab) ? tab[0] : tab
+  if (t === 'butuh-approval') return { name: BUTUH_APPROVAL_ROUTE, query: sisa, replace: true }
+  if (t === 'histori-approval') return { name: HISTORI_APPROVAL_ROUTE, query: sisa, replace: true }
+  const auth = useAuthStore()
+  if (auth.role !== null && !NOTIFIKASI_DAFTAR_ROLES.includes(auth.role)) return { name: BUTUH_APPROVAL_ROUTE, replace: true }
+  return true
+}
+
+/**
+ * Role 2 hanya boleh membuka Butuh/Histori Approval bila `ringkasan.akses_approval` (atasan LKH / petugas layanan). Gagal
+ * memuat ringkasan → izinkan (server tetap menolak 403, ADR-024).
+ */
+const wajibAksesApproval: NavigationGuard = async () => {
+  const auth = useAuthStore()
+  if (auth.role !== Role.PEGAWAI) return true
+  try {
+    const ringkasan = await notifikasiService.ringkasan()
+    return ringkasan.akses_approval ? true : { name: 'forbidden' }
+  } catch {
+    return true
+  }
+}
 
 export const notifikasiRoutes: RouteRecordRaw[] = [
   {
     path: '/notifikasi',
     name: NOTIFIKASI_ROUTE,
     component: () => import('./views/NotifikasiPage.vue'),
+    beforeEnter: alihkanNotifikasi,
     meta: { roles: NOTIFIKASI_ROLES, title: 'Notifikasi' },
+  },
+  {
+    path: '/notifikasi/butuh-approval',
+    name: BUTUH_APPROVAL_ROUTE,
+    component: () => import('./views/ButuhApprovalPage.vue'),
+    beforeEnter: wajibAksesApproval,
+    meta: { roles: NOTIFIKASI_APPROVAL_ROLES, title: 'Butuh Approval' },
+  },
+  {
+    path: '/notifikasi/histori-approval',
+    name: HISTORI_APPROVAL_ROUTE,
+    component: () => import('./views/HistoriApprovalPage.vue'),
+    beforeEnter: wajibAksesApproval,
+    meta: { roles: NOTIFIKASI_APPROVAL_ROLES, title: 'Histori Approval' },
   },
 ]
