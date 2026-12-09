@@ -94,6 +94,28 @@ final class IbCrudTest extends DatabaseTestCase
         $this->assertSame('Universitas Uji', (new IbService())->ubah($auth, $id, $this->isianStudi(), [])['institusi_pendidikan']);
     }
 
+    /**
+     * CR-254: kolom path berkas IB (impor legacy) dikirim sebagai boolean di daftar, detail, dan respons ubah.
+     */
+    public function testPathBerkasIbTidakKeluar(): void
+    {
+        [, $auth] = $this->aktorStudi(Role::PEGAWAI);
+        $id       = (int) (new IbService())->tambah($auth, $this->isianStudi(), $this->berkasSemuaSlot(self::IB))['id_riwayat_ib'];
+        $this->db->table('riwayat_ib')->where('id_riwayat_ib', $id)->update([
+            'file_sp' => 'arsip/rahasia/sp.pdf', 'file_1' => null, 'sp_admin_deputi' => 'arsip/rahasia/deputi.pdf', 'file_surat_ib' => 'arsip/rahasia/surat.pdf',
+        ]);
+
+        $detail = (new IbService())->detail($auth, $id);
+        $item   = (new IbService())->daftar($auth, [])['items'][0];
+        $ubah   = (new IbService())->ubah($auth, $id, $this->isianStudi(), []);
+
+        foreach ([$detail, $item, $ubah] as $r) {
+            $this->assertSame([true, false, true, true], [$r['file_sp'], $r['file_1'], $r['sp_admin_deputi'], $r['file_surat_ib']]);
+        }
+
+        $this->assertStringNotContainsString('arsip/rahasia', (string) json_encode([$detail, $item, $ubah]));
+    }
+
     public function testHapusMenghapusBerkas(): void
     {
         [, $auth] = $this->aktorStudi(Role::PPPK, ['id_jenis_pegawai' => 6]);
