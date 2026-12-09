@@ -1,9 +1,9 @@
-# PRD Modul Disiplin v1.0 — Sistem Disiplin Terintegrasi (SIMPEG v2)
+# PRD Modul Disiplin v1.1 — Sistem Disiplin Terintegrasi (SIMPEG v2)
 
 | Butir | Isi |
 |---|---|
 | Dokumen | `docs/disiplin/PRD_Disiplin.md` — acuan utama coder/agen AI modul Disiplin Terintegrasi |
-| Versi | **v1.0 — BERLAKU** (lihat Lampiran D) |
+| Versi | **v1.1 — BERLAKU** (lihat Lampiran D) |
 | Status | **BERLAKU** sejak 09-12-2026: disetujui Sahisnu (pemilik produk, reviewer CR + DB Validator); register keputusan §12 dijawab Sahisnu 09-12-2026. Gerbang koding §0.1 butir PRD terpenuhi; berikutnya M0 lalu DBV-501 (§10) |
 | Prinsip | **"Lingkup SK dulu"**: yang diminta SK Sesmen No. SK/116/2026 dibangun; selebihnya backlog [R §2]. **"Pakai yang ada"**: master dan riwayat hukdis, hari libur, `audit_logs`, notifikasi Inbox v2 + FCM, penyimpanan berkas, PDF/Excel dipakai ulang; hal yang belum ada (penugasan petugas modul, parameter tenggat, matriks kewenangan, kode alasan) menjadi milik modul [R §6] |
 | Basis kode | Rujukan `path:baris` disusun pada `main` **`17d6cb0`**; dicek ulang di M0 pada `main` **`16c4d55`** (sudah di-merge ke `fitur/disiplin`); tiga rujukan frontend yang bergeser diperbarui (`docs/disiplin/M0_Laporan_Pemahaman.md` §2) |
@@ -417,7 +417,10 @@ Nomor AC: **AC-D<task>.<n>** (mis. AC-D03.4 = D-03 butir 4). Setiap AC = minimal
 
 ### 7.1 D-01 — Skema (DBV-501)
 
-Rancangan awal berikut **[I]**; bentuk final diputus di dokumen `backend/docs/db-review/DBV-501-skema-disiplin.md`. Konvensi:
+**Bentuk final = dokumen `backend/docs/db-review/DBV-501-skema-disiplin.md` (DBV SETUJU 09-12-2026)**; tabel di bawah ringkasan.
+Selisih terhadap rancangan v1.0: + `dis_penomoran` (penghitung nomor per jenis × tahun), seed jenis hukuman dan jenis dokumen
+masing-masing **23**, `dis_dokumen` + `sha256`, snapshot terlapor + pangkat/golongan, nama atasan, `id_unit`, `id_satker`;
+pemetaan `jenis_hukdis` lewat command `disiplin:petakan-hukdis` (bukan migration). Konvensi:
 `utf8mb4_unicode_ci`, InnoDB, status 1/2/10 (tabel master/penugasan), stempel UTC diisi aplikasi, FK RESTRICT, nama tabel
 berawalan `dis_`. Isian per tahap disimpan **berkolom** (bukan JSON) karena dibaca dashboard dan laporan semester.
 
@@ -425,11 +428,11 @@ berawalan `dis_`. Isian per tahap disimpan **berkolom** (bukan JSON) karena diba
 |---|---|---|
 | `dis_petugas` | `id_petugas`, `id_pengguna` (FK `pengguna`), `peran` (`pic`/`keuangan`), `status`, stempel | UNIQUE (`id_pengguna`, `peran`); FD-29 |
 | `dis_parameter` | `kode` (PK, `P02`..`P09`), `nama`, `nilai`, `satuan` (`hari_kerja`/`tanggal`), `acuan`, `kebijakan_internal` (0/1) | seed 7 baris dari [P `PARDEF`]; nilai P05/P08 = K-1 |
-| `dis_jenis_hukuman` | `id`, `id_jenis_hukdis` (FK, NULL untuk sanksi moral Kode Etik), `untuk` (`PNS`/`PPPK`/`KE`), `tingkat` (Ringan/Sedang/Berat/Sanksi moral), `kelompok` (`berlaku`/`ditunda`/NULL), `nama`, `dasar`, `masa_bulan`, `persen_tunkin`, `upaya` (`keberatan`/`banding`/`tidak_ada`/`belum_ditetapkan`), `blokir_kgb_pangkat`, `blokir_promosi`, `dampak_keuangan`, `pemberhentian`, `order`, `status` | UNIQUE (`untuk`, `nama`); seed 24 baris dari [P `HUKDEF`] (PNS 12, PPPK 9, KE 2… sesuai PN-D6); pemetaan ke `jenis_hukdis` = K-28 |
+| `dis_jenis_hukuman` | `id`, `id_jenis_hukdis` (FK, NULL untuk sanksi moral Kode Etik), `untuk` (`PNS`/`PPPK`/`KE`), `tingkat` (Ringan/Sedang/Berat/Sanksi moral), `kelompok` (`berlaku`/`ditunda`/NULL), `nama`, `dasar`, `masa_bulan`, `persen_tunkin`, `upaya` (`keberatan`/`banding`/`tidak_ada`/`belum_ditetapkan`), `blokir_kgb_pangkat`, `blokir_promosi`, `dampak_keuangan`, `pemberhentian`, `order`, `status` | UNIQUE (`untuk`, `nama`); seed 23 baris dari [P `HUKDEF`] (PNS 12, PPPK 9, KE 2; PN-D6 dikonfirmasi); pemetaan ke `jenis_hukdis` = K-28 lewat command |
 | `dis_matriks_kewenangan` | `id`, `penetap`, `level`, `pemutus`, `penetapan` (`contoh`/`ditetapkan`), `order`, `status` | seed baris PPK ("Sesuai PP 79/2021") + contoh [P `MKDEF`] (K-2) |
 | `dis_kode_alasan` | `kode` (PK), `alasan`, `kelompok` (`hentikan`/`alihkan`/`gabung`/`versi`), `status` | seed 10 baris [P `KODE`] |
-| `dis_jenis_dokumen` | `kode` (PK, mis. `D1.2`), `nama`, `tahap`, `jalur`, `status` | seed 24 baris [P `DOCT`] |
-| `dis_kasus` | `id_kasus`, `nomor` (UNIQUE), `tahun`, `urut`, `nip_terlapor` (FK `pegawai`), snapshot terlapor (`nama`, `jabatan`, `unit`, `satker`, `jenis_asn` PNS/PPPK, `penempatan`), `jalur`, `tahap`, `keadaan` (`berjalan`/`selesai`/`tidak_dilanjutkan`), `mode` (`normal`/`koreksi`), `tahap_mulai` (DATE), sumber (`sumber`, `nomor_sumber`, `tgl_diterima`, `asal_bukti`), pelapor (`pelapor_jenis` pegawai/manual/anonim, `nip_pelapor`, `pelapor_nama_kontak`), `uraian`, `id_kasus_induk`, `nomor_arsip` (UNIQUE NULL), `dibatalkan`, stempel + `created_by`/`updated_by` | UNIQUE (`tahun`, `urut`) untuk penomoran (K-9) |
+| `dis_jenis_dokumen` | `kode` (PK, mis. `D1.2`), `nama`, `tahap`, `jalur`, `status` | seed 23 baris [P `DOCT`] |
+| `dis_kasus` | `id_kasus`, `nomor` (UNIQUE), `tahun`, `urut`, `nip_terlapor` (FK `pegawai`), snapshot terlapor (`nama`, `jabatan`, `unit`, `satker`, `jenis_asn` PNS/PPPK, `penempatan`), `jalur`, `tahap`, `keadaan` (`berjalan`/`selesai`/`tidak_dilanjutkan`), `mode` (`normal`/`koreksi`), `tahap_mulai` (DATE), sumber (`sumber`, `nomor_sumber`, `tgl_diterima`, `asal_bukti`), pelapor (`pelapor_jenis` pegawai/manual/anonim, `nip_pelapor`, `pelapor_nama_kontak`), `uraian`, `id_kasus_induk`, `nomor_arsip` (UNIQUE NULL), `dibatalkan`, stempel + `created_by`/`updated_by` | UNIQUE (`tahun`, `urut`); nomor dari `dis_penomoran` (K-9) |
 | `dis_verifikasi` | Tahap 2: `hasil` (`lanjut`/`hentikan`/`alihkan`/`gabung`), `kewenangan`, `pola_perkiraan`, `kode_alasan` (FK), `tujuan`, `benturan` (`tidak`/`ada`), `benturan_pihak`, `benturan_uraian`, `benturan_tindak` | 1:1 kasus |
 | `dis_pemeriksaan` | Tahap 3: `pelaksanaan` (`bap`/`tanpa`), `indikasi_pidana`, `pola_utama`, `pola_pendukung`, `keterkaitan`, `rekomendasi`, `dampak`, `hal_memberatkan`, `hal_meringankan`, `diktum_ketentuan` (teks rangkaian) | 1:1 kasus |
 | `dis_ketentuan` | `id_kasus`, `peraturan`, `pasal`, `ayat`, `huruf`, `urutan` | ketentuan terstruktur [P `ketItem()`] |
@@ -930,3 +933,4 @@ Dicek di `main` `17d6cb0` (riset 09-12-2026).
 | v0.1 (draf lengkap) | 09-12-2026 | Isi seluruh bagian dari `RINGKASAN_KEPUTUSAN.md`, prototipe v28, dan riset kode v2 (`main` `17d6cb0`): keputusan FD-01..FD-34, best practice BPD-1..16, endpoint §6.1, spesifikasi D-01..D-11 dengan AC, katalog notifikasi, register K-1..K-28, risiko RD-1..12, Lampiran A–C. Menunggu review Sahisnu |
 | v0.2 | 09-12-2026 | Register §12: K-1..K-28 diputuskan sesuai saran; status FD-01, FD-09, FD-34 dan ketergantungan task §3.1 diperbarui |
 | v1.0 | 09-12-2026 | Disetujui Sahisnu; status BERLAKU. Rujukan dicek ulang pada `main` `16c4d55` (M0): `navBadge.ts`, `RedesignShell.vue`, `routes.notifikasi.ts` diperbarui; §0.1 dan §9 mengikuti keputusan register |
+| v1.1 | 09-12-2026 | §7.1 mengikuti DBV-501 yang disetujui: + `dis_penomoran`, seed 23 jenis hukuman / 23 jenis dokumen, `sha256` dokumen, snapshot terlapor tambahan, pemetaan `jenis_hukdis` lewat command; daftar satker penempatan (DBV-501 §8.1) |

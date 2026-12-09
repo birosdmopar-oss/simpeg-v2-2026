@@ -9,7 +9,8 @@
 2. Migration + seeder ditulis sesuai keputusan Bagian 8, diuji di CI (MySQL 8.0 + MariaDB 10.4).
 3. Hasil verifikasi diisi di Bagian 7. Penggabungan ke `main` bersama seluruh modul (M8).
 
-**Status:** ⛔ **Menunggu review DB Validator.** Belum ada migration.
+**Status:** ✔ **DBV SETUJU 09-12-2026** (Sahisnu): Q1–Q12 sesuai usul pelaksana; Q8 daftar satker diberikan (Bagian 8.1); PN-D6
+daftar 23 jenis hukuman dikonfirmasi untuk saat ini. Migration ditulis sesuai dokumen ini (Bagian 7 diisi sesudah CI).
 
 **Penulis:** pelaksana modul Disiplin, 09-12-2026.
 
@@ -538,6 +539,8 @@ Rencana test `backend/tests/database/Disiplin/SkemaDisiplinTest.php` (`#[Group('
 
 ## 8. Pertanyaan untuk DB Validator
 
+Semua butir **diputus 09-12-2026: setuju usul pelaksana**.
+
 | Q | Pertanyaan | Usul pelaksana |
 |---|---|---|
 | Q1 | Kode domain sebagai VARCHAR + CHECK, bukan TINYINT berkode | VARCHAR + CHECK (terbaca di laporan; ukuran tabel kecil) |
@@ -553,18 +556,30 @@ Rencana test `backend/tests/database/Disiplin/SkemaDisiplinTest.php` (`#[Group('
 | Q11 | Seed jenis hukuman KE aktif atau nonaktif selama K-3 = B | Aktif (tidak dapat dipilih karena jalur KE disabled); siap saat jalur dibuka |
 | Q12 | Kode alasan H04 selama K-6 backlog | Aktif |
 
+### 8.1 Q8 — daftar satker penempatan (data dari DB Validator, 09-12-2026)
+
+| Penempatan | Satker |
+|---|---|
+| `politeknik` | Politeknik Pariwisata NHI Bandung; Politeknik Pariwisata Bali; Politeknik Pariwisata Medan; Politeknik Pariwisata Lombok; Politeknik Pariwisata Palembang; Politeknik Pariwisata Makassar |
+| `bpop` | Badan Pelaksana Otorita Borobudur; Badan Pelaksana Otorita Danau Toba; Badan Pelaksana Otorita Labuan Bajo Flores |
+| `pusat` | satker lain |
+
+Daftar ini **bukan skema**: disimpan di `Config\Disiplin` (MAKE-503) sebagai nama satker dan dicocokkan dengan nama satker terlapor
+saat registrasi (tanpa beda huruf besar/kecil dan spasi). Id satker tidak ditulis di repo karena berasal dari impor produksi.
+Hasil penentuan dapat dikoreksi PIC di Tahap 1.
+
 ## 9. Syarat sebelum migration (⛔)
 
-1. DB Validator menyetujui dokumen ini (Bagian 8 dijawab; PN-D6 daftar jenis hukuman dikonfirmasi).
-2. PRD §7.1 dikoreksi mengikuti selisih Bagian 0 (dokumen, commit terpisah).
+1. ✔ DB Validator menyetujui dokumen ini (09-12-2026; Bagian 8 dijawab; PN-D6 dikonfirmasi).
+2. ✔ PRD §7.1 dikoreksi mengikuti selisih Bagian 0 (PRD v1.1, commit terpisah).
 3. Migration ditulis persis sesuai dokumen yang disetujui; perubahan sesudahnya = revisi dokumen ini lebih dulu.
 
 ## 10. Checklist DB Validator
 
-- [ ] Konvensi (Bagian 1): collation, status 1/2/10, waktu UTC, FK RESTRICT, nama konstrain
-- [ ] Tabel master (Bagian 2) dan isi seed (Bagian 5), termasuk PN-D6
-- [ ] Tabel kasus (Bagian 3): kolom, CHECK, indeks, snapshot, data sensitif
-- [ ] ALTER `inbox` (Bagian 4) dan `down()`-nya
-- [ ] Pemetaan `jenis_hukdis` lewat command (Bagian 5.6)
-- [ ] Pra-cek (Bagian 6) dan rencana test (Bagian 7)
-- [ ] Q1–Q12 (Bagian 8)
+- [x] Konvensi (Bagian 1): collation, status 1/2/10, waktu UTC, FK RESTRICT, nama konstrain
+- [x] Tabel master (Bagian 2) dan isi seed (Bagian 5), termasuk PN-D6
+- [x] Tabel kasus (Bagian 3): kolom, CHECK, indeks, snapshot, data sensitif
+- [x] ALTER `inbox` (Bagian 4) dan `down()`-nya
+- [x] Pemetaan `jenis_hukdis` lewat command (Bagian 5.6)
+- [x] Pra-cek (Bagian 6) dan rencana test (Bagian 7)
+- [x] Q1–Q12 (Bagian 8)
