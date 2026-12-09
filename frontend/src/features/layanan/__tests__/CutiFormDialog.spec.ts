@@ -219,7 +219,11 @@ describe('CutiFormDialog — simpan', () => {
   it('pegawai: kirim isian (AL readonly dari opsi, PyB tunggal terpilih otomatis, ketua tim) tanpa lama_cuti', async () => {
     svc.create.mockResolvedValue({ id: 9 } as CutiItem)
     const wrapper = await mountDialog()
-    expect(q('[data-testid="cuti-atasan"]')?.textContent).toContain('Dra. Siti Aminah')
+    // CR-248: Atasan Langsung kini isian V5 terkunci — namanya ada di nilai isian (dulu teks biasa).
+    const atasan = q<HTMLInputElement>('[data-testid="cuti-atasan"] input')
+    expect(atasan?.value).toContain('Dra. Siti Aminah')
+    expect(atasan?.disabled).toBe(true)
+    expect(q('[data-testid="cuti-atasan"]')?.textContent).toContain('Atasan Langsung')
     await isiSemua()
     const cb = [...document.body.querySelectorAll<HTMLInputElement>('[data-testid="cuti-ketua-tim"] input[type="checkbox"]')]
     cb[1]!.click()
@@ -401,5 +405,124 @@ describe('CutiFormDialog — role 1 dan ubah', () => {
     svc.opsi.mockRejectedValue(apiError(403))
     await mountDialog()
     expect(q('[data-testid="cuti-form-error"]')?.textContent).toContain('tidak berhak')
+  })
+})
+
+describe('CutiFormDialog — V5 (CR-248)', () => {
+  const urutanField = (): string[] =>
+    [...document.body.querySelectorAll<HTMLElement>('[data-testid="cuti-form"] [data-field]')].map((e) => e.getAttribute('data-field') ?? '')
+
+  it('dialog lebar (xl) berlabel judul; kalkulator di panel samping berlabel "Kalkulator Cuti" yang turun ke bawah di < 1024 px', async () => {
+    await mountDialog()
+    const dialog = q('[data-testid="cuti-form-dialog"]') as HTMLElement
+    expect(dialog.getAttribute('role')).toBe('dialog')
+    expect(document.getElementById(dialog.getAttribute('aria-labelledby') ?? '')?.textContent).toBe('Ajukan Cuti')
+    expect(dialog.className).toContain('max-w-[60rem]')
+    expect(dialog.contains(document.activeElement)).toBe(true)
+    const belah = dialog.querySelector('[data-ui="form-dialog-split"]') as HTMLElement
+    // Kolom di layar sempit (panel di bawah form), baris mulai lg.
+    expect(belah.className).toContain('flex-col')
+    expect(belah.className).toContain('lg:flex-row')
+    const samping = dialog.querySelector('[data-ui="form-dialog-samping"]') as HTMLElement
+    expect(samping.getAttribute('aria-label')).toBe('Kalkulator Cuti')
+    expect(samping.querySelector('[data-testid="kalkulator-cuti"]')).not.toBeNull()
+    // Putusan Horii 10-12 (U-1): tanpa judul terlihat di panel; namanya hanya label aksesibel <aside>.
+    expect(samping.querySelector('[data-testid="kalkulator-judul"]')).toBeNull()
+    expect(samping.querySelector('[data-testid="kalkulator-cuti"]')?.textContent).not.toContain('Kalkulator Cuti')
+    // Panel berada sesudah form dalam urutan DOM (turun ke bawah isi form saat bertumpuk).
+    const form = dialog.querySelector('[data-testid="cuti-form"]') as HTMLElement
+    expect(form.compareDocumentPosition(samping) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(dialog.querySelector('[data-testid="cuti-form"] [data-testid="kalkulator-cuti"]')).toBeNull()
+  })
+
+  it('urutan isian ikut legacy (K-2), pegawai: Jenis → Lampiran → Tgl Mulai → Tgl Akhir → Telp → Alamat → Keterangan → Atasan → Ketua Tim → PyB', async () => {
+    await mountDialog()
+    expect(urutanField()).toEqual([
+      'id_jenis_cuti', 'file_bukti', 'tgl_mulai', 'tgl_akhir', 'no_telp_saat_cuti', 'alamat_saat_cuti', 'keterangan', 'nip_atasan_langsung', 'ketua_tim', 'nip_yang_menyetujui',
+    ])
+  })
+
+  it('urutan isian admin: Pegawai paling atas, Status sesudah Lampiran; jenis berdurasi memakai Durasi di tempat Tgl Akhir', async () => {
+    vi.useFakeTimers()
+    pegawaiList.mockResolvedValue({
+      items: [{ nip: '198001012005011001', nama: 'Budi Santoso', glr_awal: 'Drs.', glr_akhir: 'M.Si.' }],
+      total: 1,
+      page: 1,
+      per_page: 10,
+    } as never)
+    await mountDialog(Role.SUPER_ADMIN)
+    // Admin: isian lain muncul setelah pegawai dipilih dari saran (opsi dimuat per NIP).
+    isi('[data-testid="pegawai-picker"] input', 'budi')
+    await lewatJeda()
+    isi('[data-testid="pegawai-picker"] input', '198001012005011001 — Drs. Budi Santoso, M.Si.')
+    await flushPromises()
+    expect(urutanField().slice(0, 5)).toEqual(['nip', 'id_jenis_cuti', 'file_bukti', 'status', 'tgl_mulai'])
+    isi('[data-testid="cuti-jenis"] select', '2')
+    await flushPromises()
+    const u = urutanField()
+    expect(u.indexOf('durasi')).toBe(u.indexOf('tgl_mulai') + 1)
+    expect(u).not.toContain('tgl_akhir')
+  })
+
+  it('peringatan "Pejabat belum memiliki akun aktif …" hanya bila bisa_memproses = false (D-12)', async () => {
+    const aman = await mountDialog()
+    expect(q('[data-testid="cuti-pejabat-tanpa-akun"]')).toBeNull()
+    aman.unmount()
+    document.body.innerHTML = ''
+
+    svc.opsi.mockResolvedValue({ ...OPSI, pyb: [{ ...OPSI.pyb[0], bisa_memproses: false }] })
+    await mountDialog()
+    const peringatan = q('[data-testid="cuti-pejabat-tanpa-akun"]') as HTMLElement
+    expect(peringatan.getAttribute('role')).toBe('alert')
+    expect(peringatan.textContent).toContain('Perhatian')
+    expect(peringatan.textContent).toContain('Pejabat belum memiliki akun aktif; permohonan akan diteruskan ke admin')
+    // Tidak mengunci Simpan.
+    expect(q<HTMLButtonElement>('[data-testid="cuti-simpan"]')?.disabled).toBe(false)
+  })
+
+  it('peringatan pejabat juga tampil bila Atasan Langsung tidak bisa memproses', async () => {
+    svc.opsi.mockResolvedValue({ ...OPSI, atasan_langsung: { ...OPSI.atasan_langsung!, bisa_memproses: false } })
+    await mountDialog()
+    expect(q('[data-testid="cuti-pejabat-tanpa-akun"]')).not.toBeNull()
+  })
+
+  it('saldo tidak cukup: alert V5 nada danger berjudul "Saldo cuti tidak cukup", isi pesan dari server (D-6)', async () => {
+    vi.useFakeTimers()
+    svc.hitungLama.mockResolvedValue({ ...HITUNG, kuota: { ...HITUNG.kuota!, cukup: false, sisa_setelah_tahun_ini: -2, pesan: 'Sisa Cuti anda tidak mencukupi.' } })
+    await mountDialog()
+    await isiDasar()
+    isi('[data-testid="cuti-tgl-akhir"] input', '2026-11-06')
+    await lewatJeda()
+    const alert = q('[data-testid="kalkulator-tidak-cukup"]') as HTMLElement
+    expect(alert.getAttribute('role')).toBe('alert')
+    expect(alert.getAttribute('data-appearance')).toBe('v5')
+    expect(alert.className).toContain('bg-v5-error-subtle')
+    expect(alert.textContent).toContain('Saldo cuti tidak cukup')
+    expect(alert.textContent).toContain('Sisa Cuti anda tidak mencukupi.')
+    expect(q('[data-testid="kalkulator-sisa-setelah"]')?.className).toContain('text-v5-error-strong')
+    // Alert (role=alert) berada di luar wilayah aria-live hasil, supaya tidak diumumkan dua kali.
+    expect(alert.closest('[aria-live]')).toBeNull()
+    expect(q('[data-testid="kalkulator-hasil"]')?.getAttribute('aria-live')).toBe('polite')
+    expect(q('[data-testid="kalkulator-lama"]')?.closest('[aria-live="polite"]')).not.toBeNull()
+  })
+
+  it('kuota cukup: tanpa alert saldo; pesan server (bila ada) tampil sebagai teks biasa', async () => {
+    vi.useFakeTimers()
+    svc.hitungLama.mockResolvedValue({ ...HITUNG, kuota: { ...HITUNG.kuota!, pesan: 'Sisa cuti mencukupi.' } })
+    await mountDialog()
+    await isiDasar()
+    isi('[data-testid="cuti-tgl-akhir"] input', '2026-11-06')
+    await lewatJeda()
+    expect(q('[data-testid="kalkulator-tidak-cukup"]')).toBeNull()
+    expect(q('[data-testid="kalkulator-pesan"]')?.textContent).toBe('Sisa cuti mencukupi.')
+    expect(q('[data-testid="kalkulator-sisa-setelah"]')?.className).not.toContain('text-v5-error-strong')
+  })
+
+  it('Esc menutup dialog (emit update:open false)', async () => {
+    const wrapper = await mountDialog()
+    const dialog = q('[data-testid="cuti-form-dialog"]') as HTMLElement
+    ;(document.activeElement ?? dialog).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }))
+    await flushPromises()
+    expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false])
   })
 })

@@ -214,3 +214,22 @@ describe('CutiProsesDialog', () => {
     expect(wrapper.emitted('confirm')).toEqual([[{ aksi: 'setujui', reason_note: '' }]])
   })
 })
+
+describe('tahapKeSteps — caption hanya dari data server (CR-248)', () => {
+  it('tanpa nama_petugas/waktu: keluaran sama persis dengan sebelum CR-248 (tanpa kunci tambahan)', async () => {
+    const { tahapKeSteps } = await import('../tahapStepper')
+    expect(tahapKeSteps([{ kode: 'a', label: 'Diajukan', state: 'done', nama_petugas: null }])).toEqual([{ label: 'Diajukan', state: 'done' }])
+    expect(tahapKeSteps([{ kode: 'a', label: 'Diajukan', state: 'done', nama_petugas: null, waktu: null }])).toEqual([{ label: 'Diajukan', state: 'done' }])
+    expect(tahapKeSteps([{ kode: 'a', label: 'Diajukan', state: 'done', nama_petugas: '', waktu: '' }])).toEqual([{ label: 'Diajukan', state: 'done' }])
+  })
+
+  it('dengan nama_petugas dan waktu: diteruskan; waktu tak terbaca tidak dipasang', async () => {
+    const { tahapKeSteps } = await import('../tahapStepper')
+    const [satu] = tahapKeSteps([{ kode: 'a', label: 'Diajukan', state: 'done', nama_petugas: 'Pegawai Contoh', waktu: '2026-11-01 08:15:00' }])
+    expect(satu.nama).toBe('Pegawai Contoh')
+    expect(typeof satu.waktu).toBe('string')
+    expect(satu.waktu).toContain('2026')
+    const [dua] = tahapKeSteps([{ kode: 'b', label: 'Atasan', state: 'current', nama_petugas: 'Atasan Contoh', waktu: 'bukan-tanggal' }])
+    expect(dua).toEqual({ label: 'Atasan', state: 'current', nama: 'Atasan Contoh' })
+  })
+})
