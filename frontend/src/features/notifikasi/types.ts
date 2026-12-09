@@ -125,3 +125,71 @@ export interface HistoriApproval {
 }
 
 export type StatusDaftar = 'semua' | 'belum'
+
+/**
+ * CR-242 History Pengajuan pegawai (role 2/6/7, `GET notifikasi/pengajuan*`). Status kontrak sudah dinormalkan server:
+ * 0 Menunggu, 1 Disetujui, 2 Ditolak, 3 Diproses (flag Diproses). `dibaca` null untuk Menunggu.
+ */
+export type StatusPengajuan = 0 | 1 | 2 | 3
+export type FilterStatusPengajuan = '' | 'menunggu' | 'disetujui' | 'ditolak'
+
+export interface ItemPengajuan {
+  /** `<jenis>:<id>` — juga id untuk `POST notifikasi/baca`. */
+  id: string
+  jenis: string
+  kelompok: string
+  label_jenis: string
+  ringkasan: string | null
+  status: StatusPengajuan
+  status_label: string
+  tanggal_pengajuan: string | null
+  tanggal_diproses: string | null
+  reason_note: string | null
+  dibaca: boolean | null
+  url_fe: string
+}
+
+export interface DaftarPengajuan {
+  items: ItemPengajuan[]
+  total: number
+  page: number
+  per_page: number
+  jumlah_per_status: { menunggu: number; disetujui: number; ditolak: number }
+}
+
+export interface QueryPengajuan {
+  jenis?: string
+  status?: FilterStatusPengajuan
+  q?: string
+  page?: number
+  per_page?: number
+}
+
+export interface NilaiPengajuan {
+  field: string
+  label: string
+  nilai: unknown
+}
+
+export interface PerubahanPengajuan {
+  field: string
+  label: string
+  lama: unknown
+  baru: unknown
+}
+
+export interface BerkasPengajuan {
+  label: string
+  nama_berkas: string
+  /** Path relatif `api/v1` (baseURL axios). */
+  url_unduh: string
+}
+
+export interface DetailPengajuan extends ItemPengajuan {
+  approver: { nama: string } | null
+  nilai_diajukan: NilaiPengajuan[]
+  /** Hanya biodata Menunggu; selain itu null. */
+  perubahan: PerubahanPengajuan[] | null
+  berkas: BerkasPengajuan[]
+  url_kelola_data: string
+}

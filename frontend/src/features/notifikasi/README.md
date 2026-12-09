@@ -46,6 +46,18 @@ Kontrak API: `backend/app/Controllers/Api/Notifikasi/README.md`. PRD Fase 7 v2.0
   `offline` + "Coba Lagi"). Filter jenis/status, kolom approver, dan detail hanya-baca (P-6) belum ada. Halaman lain
   (Notifikasi, Butuh Approval) tanpa frame Figma: mengikuti pola halaman daftar lain (AGENTS.md §3.6).
 - "Buka" menandai dibaca lalu membuka `url_fe` (Q7-31). Hapus hanya untuk notifikasi riwayat (`dapat_dihapus`, Q7-33).
+- **CR-242 History Pengajuan (P-7, role 2/6/7, Figma Flow 08)** — kontrak `GET notifikasi/pengajuan*` di
+  `backend/app/Controllers/Api/Notifikasi/README.md`:
+  - Tab `?tab=pengajuan` di `/notifikasi` (Notifikasi | History Pengajuan, `HistoryPengajuanTab.vue`); submenu CR-240 tidak
+    berubah, role 3 tanpa tab. Jenis Semua · Biodata · Riwayat · Kartu Pegawai · Karis/Karsu (role 6 tanpa kartu, K-6),
+    filter Status + cari + halaman di URL, 10 per halaman, aksi tombol ikon "Lihat detail" (MAKE-098), tanpa Hapus.
+  - Detail `/notifikasi/pengajuan/:jenis/:id` (`DetailPengajuanPage.vue`, = `url_fe`): badge + alasan tolak, Informasi
+    Pengajuan (jenis, tanggal, approver), perubahan biodata Menunggu (`PerubahanBiodataTabel`) atau nilai yang diajukan,
+    Dokumen Pendukung (`UiBarisBerkas`, unduh lewat `url_unduh`). Membuka item belum dibaca → `POST notifikasi/baca`.
+    Tanpa Nomor `#PGJ`, Pengaju, alur/Riwayat Status, "Sudah Dilihat Admin", "Digantikan", "Lihat di Arsip" (data tidak ada).
+  - Panel lonceng (`LoncengPengajuanPanel.vue` di slot `panel` `AppTopbar`, dipasang RedesignShell hanya role 2/6/7):
+    `GET notifikasi/pengajuan?per_page=5` saat dibuka (K-5 c, badge tidak berubah), "Tandai semua dibaca" = `baca {ids}` hanya item panel belum dibaca (R1 F-1, putusan Horii),
+    klik item → Detail, "Lihat semua · History Pengajuan" → tab. Role lain: klik lonceng tetap ke `/notifikasi`.
 
 Catatan: `berita_belum_dibaca` kini angka (sumber berita F-07 aktif). `tiket_belum_dibaca` diisi BE sejak MAKE-071 (binding
 `RingkasanTiketInterface`) = `Ringkasan.total` helpdesk (`belum_dibaca_saya + belum_dibaca_petugas`, AC-E06.9; role 8 = 0);

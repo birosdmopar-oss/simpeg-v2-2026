@@ -5,20 +5,23 @@
  * (`/notifikasi/butuh-approval`, `/notifikasi/histori-approval`); `?tab=` lama dialihkan oleh route.
  * Tanpa frame Figma: mengikuti pola halaman daftar lain (AGENTS.md §3.6, dicatat di README fitur).
  * Di atas daftar: entri "Tiket Halo Simpeg (n)" menuju helpdesk (H8-15 (b), MAKE-073).
+ * CR-242 (P-7): role 2/6/7 mendapat tab Notifikasi | History Pengajuan (`?tab=pengajuan`); submenu tidak berubah. Role 3
+ * tetap satu daftar tanpa tab. Ganti tab membuang filter tab lain dari URL.
  */
 import { MessageCircle } from 'lucide-vue-next'
 import { computed } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { tujuanEntriTiket } from '@/features/halo-simpeg/entriTiket'
 import { haloState } from '@/features/halo-simpeg/stores/haloSimpeg'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiCard } from '@/shared/ui'
+import { UiCard, UiTabs } from '@/shared/ui'
 
 import DaftarNotifikasiTab from '../components/DaftarNotifikasiTab.vue'
+import HistoryPengajuanTab from '../components/HistoryPengajuanTab.vue'
 import { useRingkasanNotifikasi } from '../composables/useRingkasanNotifikasi'
-import { NOTIFIKASI_HAPUS_ROLES, NOTIFIKASI_ROLES } from '../roles'
+import { NOTIFIKASI_HAPUS_ROLES, NOTIFIKASI_PENGAJUAN_ROLES, NOTIFIKASI_ROLES } from '../roles'
 
 const auth = useAuthStore()
 const { ringkasan } = useRingkasanNotifikasi()
@@ -29,6 +32,19 @@ const role = computed(() => auth.role)
 const punya = (daftar: readonly number[]) => role.value !== null && daftar.includes(role.value)
 
 const bolehHapus = computed(() => punya(NOTIFIKASI_HAPUS_ROLES))
+
+const route = useRoute()
+const router = useRouter()
+/** CR-242: tab History Pengajuan hanya untuk role pegawai 2/6/7. */
+const punyaPengajuan = computed(() => punya(NOTIFIKASI_PENGAJUAN_ROLES))
+const TAB_ITEMS = [
+  { value: 'notifikasi', label: 'Notifikasi' },
+  { value: 'pengajuan', label: 'History Pengajuan' },
+]
+const tab = computed(() => (punyaPengajuan.value && route.query.tab === 'pengajuan' ? 'pengajuan' : 'notifikasi'))
+function gantiTab(v: string): void {
+  void router.replace({ query: v === 'pengajuan' ? { tab: 'pengajuan' } : {} })
+}
 
 /**
  * Entri "Tiket Halo Simpeg (n)" (✔ H8-15 (b), MAKE-073): angka = `tiket_belum_dibaca` ringkasan lonceng; tampil hanya bila
@@ -50,7 +66,18 @@ const tujuanTiket = computed(() => tujuanEntriTiket(haloState.ringkasan))
         <MessageCircle class="h-5 w-5 shrink-0 text-brand-primary" aria-hidden="true" />
         <span class="flex-1">Tiket Halo Simpeg ({{ jumlahTiket }})</span>
       </RouterLink>
-      <DaftarNotifikasiTab :boleh-hapus="bolehHapus" />
+      <UiTabs
+        v-if="punyaPengajuan"
+        :model-value="tab"
+        :items="TAB_ITEMS"
+        variant="underline-v5"
+        aria-label="Notifikasi"
+        class="mb-4"
+        data-testid="notifikasi-tabs"
+        @update:model-value="gantiTab"
+      />
+      <HistoryPengajuanTab v-if="tab === 'pengajuan'" />
+      <DaftarNotifikasiTab v-else :boleh-hapus="bolehHapus" />
     </UiCard>
   </RedesignShell>
 </template>

@@ -9,21 +9,30 @@
  *   GET    notifikasi/butuh-approval/antrean?jenis=&unit=|satker=&search=&page=&per_page=  antrean terpadu (CR-240, role 1/3)
  *   GET    notifikasi/butuh-approval/antrean/xlsx?…    ekspor XLSX antrean (CR-240)
  *   GET    notifikasi/histori-approval?bulan=&page=     histori per bulan
+ *   GET    notifikasi/pengajuan?jenis=&status=&q=&page=&per_page=   History Pengajuan pegawai (CR-242, role 2/6/7)
+ *   GET    notifikasi/pengajuan/{jenis}/{id}            Detail Pengajuan (CR-242)
  */
 import { api } from '@/lib/axios'
 import { ambilBerkas, type BerkasUnduhan } from '@/features/kepegawaian/services/berkasUnduhan'
 
+import { pathAman } from '../pengajuan'
+
 import type {
   AntreanApproval,
+  BerkasPengajuan,
   ButuhApproval,
   DaftarNotifikasi,
+  DaftarPengajuan,
+  DetailPengajuan,
   GrupApproval,
   HistoriApproval,
   ItemAntrean,
   ItemApproval,
   ItemNotifikasi,
+  ItemPengajuan,
   OpsiLingkupAntrean,
   QueryAntrean,
+  QueryPengajuan,
   RingkasanNotifikasi,
   StatusDaftar,
 } from '../types'
@@ -111,6 +120,37 @@ function normalisasiLingkup(raw: Raw): OpsiLingkupAntrean {
   }
 }
 
+export function normalisasiPengajuan(raw: Raw): ItemPengajuan {
+  const st = angka(raw.status)
+  return {
+    id: teks(raw.id),
+    jenis: teks(raw.jenis),
+    kelompok: teks(raw.kelompok),
+    label_jenis: teks(raw.label_jenis),
+    ringkasan: teksAtauNull(raw.ringkasan),
+    status: (st === 1 || st === 2 || st === 3 ? st : 0) as ItemPengajuan['status'],
+    status_label: teks(raw.status_label),
+    tanggal_pengajuan: teksAtauNull(raw.tanggal_pengajuan),
+    tanggal_diproses: teksAtauNull(raw.tanggal_diproses),
+    reason_note: teksAtauNull(raw.reason_note),
+    dibaca: raw.dibaca === true ? true : raw.dibaca === false ? false : null,
+    url_fe: teks(raw.url_fe),
+  }
+}
+
+function normalisasiDetailPengajuan(raw: Raw): DetailPengajuan {
+  const ap = raw.approver as Raw | null | undefined
+  const perubahan = Array.isArray(raw.perubahan) ? (raw.perubahan as Raw[]) : null
+  return {
+    ...normalisasiPengajuan(raw),
+    approver: ap && teks(ap.nama) !== '' ? { nama: teks(ap.nama) } : null,
+    nilai_diajukan: daftar(raw.nilai_diajukan).map((n) => ({ field: teks(n.field), label: teks(n.label), nilai: n.nilai ?? null })),
+    perubahan: perubahan === null ? null : perubahan.map((p) => ({ field: teks(p.field), label: teks(p.label), lama: p.lama ?? null, baru: p.baru ?? null })),
+    berkas: daftar(raw.berkas).map((b): BerkasPengajuan => ({ label: teks(b.label), nama_berkas: teks(b.nama_berkas), url_unduh: teks(b.url_unduh) })),
+    url_kelola_data: teks(raw.url_kelola_data),
+  }
+}
+
 /** Buang parameter kosong supaya query bersih (`search=` kosong tidak dikirim). */
 function paramAntrean(query: QueryAntrean): Record<string, string | number> {
   const p: Record<string, string | number> = {}
@@ -184,6 +224,40 @@ export const notifikasiService = {
   async unduhAntrean(query: QueryAntrean = {}): Promise<BerkasUnduhan> {
     // Tanpa paginasi: `page`/`per_page` tidak ikut dikirim.
     return ambilBerkas('/notifikasi/butuh-approval/antrean/xlsx', 'butuh_approval', paramAntrean({ ...query, page: undefined, per_page: undefined }))
+  },
+
+  /** CR-242: daftar History Pengajuan milik pegawai; parameter kosong tidak dikirim. */
+  async pengajuan(query: QueryPengajuan = {}): Promise<DaftarPengajuan> {
+    const params: Record<string, string | number> = {}
+    if (query.jenis && query.jenis !== 'semua') params.jenis = query.jenis
+    if (query.status) params.status = query.status
+    if (query.q && query.q.trim() !== '') params.q = query.q.trim()
+    if (query.page) params.page = query.page
+    if (query.per_page) params.per_page = query.per_page
+    const res = await api.get<Raw>('/notifikasi/pengajuan', { params })
+    const d = res.data ?? {}
+    const j = (d.jumlah_per_status ?? {}) as Raw
+    return {
+      items: daftar(d.items).map(normalisasiPengajuan),
+      total: angka(d.total),
+      page: angka(d.page) || 1,
+      per_page: angka(d.per_page) || 10,
+      jumlah_per_status: { menunggu: angka(j.menunggu), disetujui: angka(j.disetujui), ditolak: angka(j.ditolak) },
+    }
+  },
+
+  /** CR-242: Detail Pengajuan (404 bila bukan milik / bukan pengajuan). Tidak menandai dibaca. */
+  async detailPengajuan(jenis: string, id: string | number): Promise<DetailPengajuan> {
+    const res = await api.get<Raw>(`/notifikasi/pengajuan/${encodeURIComponent(jenis)}/${encodeURIComponent(String(id))}`)
+    return normalisasiDetailPengajuan(res.data ?? {})
+  },
+
+  /** CR-242: unduh berkas pengajuan lewat endpoint yang sudah ada (`url_unduh` relatif baseURL api/v1). */
+  async unduhBerkasPengajuan(berkas: BerkasPengajuan): Promise<BerkasUnduhan> {
+    // CR-242 R1 (F-4): hanya path relatif aman — URL absolut/`//host` ditolak supaya request tidak keluar dari baseURL api/v1.
+    const url = pathAman(berkas.url_unduh)
+    if (url === null) throw new Error('Alamat berkas tidak valid.')
+    return ambilBerkas(url, berkas.nama_berkas || 'berkas')
   },
 
   async historiApproval(query: { bulan?: string; page?: number; per_page?: number } = {}): Promise<HistoriApproval> {
