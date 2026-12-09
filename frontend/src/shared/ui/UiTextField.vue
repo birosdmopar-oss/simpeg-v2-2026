@@ -44,6 +44,8 @@ const props = withDefaults(
     layout?: 'stacked' | 'inline'
     state?: 'default' | 'error' | 'success'
     helpText?: string
+    /** CR-239 (aditif): id elemen lain yang ikut menjelaskan isian (mis. UiFieldMarker), digabung dengan teks bantu di aria-describedby. */
+    describedby?: string
     required?: boolean
     disabled?: boolean
     readonly?: boolean
@@ -220,7 +222,7 @@ const helpClass = computed(() =>
         :required="required"
         v-bind="pickerProps"
         :control-class="controlClass"
-        :describedby="help ? `${id}-help` : undefined"
+        :describedby="[help ? `${id}-help` : '', describedby ?? ''].filter(Boolean).join(' ') || undefined"
         @update:model-value="emit('update:modelValue', $event)"
         @pilih="emit('pilih', $event)"
         @invalid="pickerMessage = $event"
@@ -242,7 +244,7 @@ const helpClass = computed(() =>
         :aria-required="required || undefined"
         :class="controlClass"
         :aria-invalid="state === 'error' || undefined"
-        :aria-describedby="helpText ? `${id}-help` : undefined"
+        :aria-describedby="[helpText ? `${id}-help` : '', describedby ?? ''].filter(Boolean).join(' ') || undefined"
         v-batas-karakter="maxChars"
         @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)"
         @blur="emit('blur')"

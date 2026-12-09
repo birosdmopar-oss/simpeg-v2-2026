@@ -24,6 +24,8 @@ withDefaults(
     disabled?: boolean
     state?: 'default' | 'error'
     helpText?: string
+    /** CR-239 (aditif): id elemen lain yang ikut menjelaskan isian (mis. UiFieldMarker), digabung dengan teks bantu di aria-describedby. */
+    describedby?: string
     /** `column` = satu opsi per baris (daftar alasan panjang); default `row` membungkus ke samping. */
     direction?: 'row' | 'column'
     /** `pill` = pil bersegmen dalam satu kapsul (CR-215); default `radio` = bulatan + label. */
@@ -57,7 +59,7 @@ const id = useId()
     :aria-required="required || undefined"
     :aria-invalid="state === 'error' || undefined"
     :aria-labelledby="label ? `${id}-legend` : undefined"
-    :aria-describedby="helpText ? `${id}-help` : undefined"
+    :aria-describedby="[helpText ? `${id}-help` : '', describedby ?? ''].filter(Boolean).join(' ') || undefined"
   >
     <!-- CR-231 (catatan review CR-230): role radiogroup + aria-required/aria-invalid agar "wajib" & galat terbaca pembaca
          layar (tanda * hanya visual); tanpa atribut `required` asli supaya tidak memicu validasi bawaan browser. -->

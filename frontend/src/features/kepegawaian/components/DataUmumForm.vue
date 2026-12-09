@@ -18,13 +18,18 @@
  * CR-230 (P1-a Kelola Data V5, Figma 2431:25546 / 2508:222045 / 2435:26705): isian V5 (`RiwayatFieldForm appearance="v5"`,
  * Jenis Kelamin & Status Pernikahan sebagai radio, foto = dropzone), banner galat berjudul. Jalur pengajuan (P-15) kini
  * dikonfirmasi dulu ("Ajukan perubahan data?"). Jalur langsung Super Admin langsung mengirim.
+ *
+ * CR-239 (P1-b, P-15; Figma 2435:26069): isian terkunci memakai `UiFieldMarker` (pil "Sedang ditinjau admin" /
+ * "Sedang diajukan pegawai") menggantikan keterangan polos; foto terkunci = label foto + penanda. P-15: simpan langsung
+ * Super Admin juga dikonfirmasi dulu (teks dialog = usulan CR-239, menunggu izin Horii). P-2: Ajukan Ulang tetap dari
+ * data aktif (`dataUmumInitial`), tidak berubah.
  */
 import { computed, ref } from 'vue'
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { isApiError } from '@/lib/axios'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
-import { UiNotice, UiTextField } from '@/shared/ui'
+import { UiFieldMarker, UiNotice, UiTextField } from '@/shared/ui'
 
 import { dataUmumFields, dataUmumInitial, FOTO_SLOT, fotoLampiran } from '../dataUmum.config'
 import RiwayatFieldForm from '../riwayat/RiwayatFieldForm.vue'
@@ -54,6 +59,7 @@ const terkunci = computed(() =>
 const fotoTerkunci = computed(() => (props.detail.kolom_terkunci ?? []).includes('foto'))
 const lampiran = computed(() => (fotoTerkunci.value ? [] : [fotoLampiran()]))
 const tersimpan = computed(() => ({ [FOTO_SLOT]: props.detail.ada_foto ? 1 : 0 }))
+const labelFoto = fotoLampiran().label
 
 const menunggu = computed(() => props.detail.pengajuan?.flag_update === 1)
 
@@ -73,21 +79,32 @@ const busy = ref(false)
 const serverErrors = ref<RiwayatValidationErrors | null>(null)
 /** CR-230 (P-15): konfirmasi sebelum mengajukan (jalur pengajuan). */
 const ajukanOpen = ref(false)
+/** CR-239 (P-15): konfirmasi sebelum menyimpan langsung (Super Admin). */
+const simpanOpen = ref(false)
 let tertunda: { values: Record<string, string>; berkas: BerkasMap } | null = null
 
 function onSubmit(values: Record<string, string>, berkas: BerkasMap): void {
-  if (!langsung.value) {
-    tertunda = { values, berkas }
-    ajukanOpen.value = true
-    return
-  }
-  void kirim(values, berkas)
+  tertunda = { values, berkas }
+  if (langsung.value) simpanOpen.value = true
+  else ajukanOpen.value = true
 }
 
 function onConfirm(): void {
   ajukanOpen.value = false
-  if (tertunda) void kirim(tertunda.values, tertunda.berkas)
+  simpanOpen.value = false
+  const kirimIni = tertunda
   tertunda = null
+  if (kirimIni) void kirim(kirimIni.values, kirimIni.berkas)
+}
+
+/** Batal/Esc: isian tertunda dibuang. Ditunda ke akhir event karena radix menutup dialog sebelum `confirm` (CR-231). */
+function tutupKonfirmasi(dialog: 'ajukan' | 'simpan', v: boolean): void {
+  if (dialog === 'ajukan') ajukanOpen.value = v
+  else simpanOpen.value = v
+  if (!v)
+    setTimeout(() => {
+      if (!ajukanOpen.value && !simpanOpen.value) tertunda = null
+    }, 0)
 }
 
 async function kirim(values: Record<string, string>, berkas: BerkasMap): Promise<void> {
@@ -143,9 +160,10 @@ async function kirim(values: Record<string, string>, berkas: BerkasMap): Promise
       />
     </div>
 
-    <UiNotice v-if="fotoTerkunci" tone="info" class="mb-4" data-testid="data-umum-foto-terkunci">
-      Foto: {{ keteranganKunci }}.
-    </UiNotice>
+    <div v-if="fotoTerkunci" class="mb-5" data-testid="data-umum-foto-terkunci">
+      <p class="mb-1 text-[0.8125rem] leading-5 text-v5-text">{{ labelFoto }}</p>
+      <UiFieldMarker :teks="keteranganKunci" testid="data-umum-penanda-foto" />
+    </div>
 
     <RiwayatFieldForm
       :fields="fields"
@@ -170,7 +188,19 @@ async function kirim(values: Record<string, string>, berkas: BerkasMap): Promise
       description="Perubahan diajukan dan berlaku setelah disetujui admin."
       confirm-label="Ya, ajukan"
       tone="confirmation"
-      @update:open="(v) => (ajukanOpen = v)"
+      @update:open="(v) => tutupKonfirmasi('ajukan', v)"
+      @confirm="onConfirm"
+    />
+
+    <!-- CR-239 (P-15): simpan langsung Super Admin dikonfirmasi. Judul & tombol = USULAN teks (belum disetujui Horii);
+         deskripsi = teks yang sudah ada di form ini. -->
+    <ConfirmDialog
+      :open="simpanOpen"
+      title="Simpan perubahan data?"
+      description="Perubahan langsung tersimpan ke data pegawai."
+      confirm-label="Ya, simpan"
+      tone="confirmation"
+      @update:open="(v) => tutupKonfirmasi('simpan', v)"
       @confirm="onConfirm"
     />
   </div>
