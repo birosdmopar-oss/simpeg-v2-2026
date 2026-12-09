@@ -5,13 +5,13 @@
 | Dokumen | `docs/disiplin/PRD_Disiplin.md` — acuan utama coder/agen AI modul Disiplin Terintegrasi |
 | Versi | **v0.1 — draf** (disusun bertahap; lihat Lampiran D) |
 | Status | **DRAF, belum berlaku.** Menunggu review Sahisnu (pemilik produk, reviewer CR + DB Validator) dan jawaban register keputusan §12 |
-| Prinsip | _(diisi di bagian berikutnya)_ |
-| Basis kode | _(diisi di bagian berikutnya)_ |
-| Acuan | _(diisi di bagian berikutnya)_ |
-| Scope | _(diisi di bagian berikutnya)_ |
-| Pelaksana | _(diisi di bagian berikutnya)_ |
-| Key | _(diisi di bagian berikutnya)_ |
-| Sumber | _(diisi di bagian berikutnya)_ |
+| Prinsip | **"Lingkup SK dulu"**: yang diminta SK Sesmen No. SK/116/2026 dibangun; selebihnya backlog [R §2]. **"Pakai yang ada"**: master dan riwayat hukdis, hari libur, `audit_logs`, notifikasi Inbox v2 + FCM, penyimpanan berkas, PDF/Excel dipakai ulang; hal yang belum ada (penugasan petugas modul, parameter tenggat, matriks kewenangan, kode alasan) menjadi milik modul [R §6] |
+| Basis kode | Rujukan `path:baris` dicek pada `fitur/disiplin` = `main` **`17d6cb0`** + commit dokumen modul (tanpa perubahan kode). Rujukan dicek ulang di M0 |
+| Acuan | (1) `docs/disiplin/RINGKASAN_KEPUTUSAN.md` (09-12-2026) [R]; (2) prototipe `docs/disiplin/prototipe/prototipe-disiplin-v28.html` (versi data v28; acuan alur dan isi, bukan tampilan) [P]; (3) kode SIMPEG v2 [V2]; (4) SK Sesmen No. SK/116/2026 dan peraturan pendukung (§Cara pakai 5). **Tidak ada legacy**: SIMPEG lama hanya punya menu Hukdis (`hr/rwy/hukdis`, Super Admin) |
+| Scope | Modul **Sistem Disiplin Terintegrasi**: jalur Disiplin ASN 9 tahap, menu pegawai, petugas, dashboard, laporan semester, validasi promosi/mutasi, pengaturan, jejak audit. Jalur Kode Etik = sementara, menunggu K-3 (§1) |
+| Pelaksana | Satu jalur (agen Claude Code, sesi cloud) di branch `fitur/disiplin`; **Sahisnu (Biro SDMO)** = pemilik produk, reviewer CR, DB Validator, dan penjawab register §12 |
+| Key | Dokumen: **MAKE-501** (folder), **MAKE-502** (PRD). Skema: **DBV-501** (DBV-502..549 cadangan). Task: **MAKE-503..MAKE-513** (§1.1, §3.1); MAKE-514..599 cadangan. Perbaikan review: `CR-###` nomor tim berikutnya |
+| Sumber | `RINGKASAN_KEPUTUSAN.md` §1–§8; prototipe v28 (fungsi `needs()`, `req()`, `approve()`, `efektif()`, `applyKoreksi()`, konstanta `HUKDEF`, `PARDEF`, `KODE`, `DOCT`, `SRC`, `POLA`, `T1`, `MKDEF`, `MENU`); riset kode v2 09-12-2026 (Lampiran C); format `docs/fase8/PRD_Fase8_HaloSimpeg.md` |
 
 ## Cara pakai (WAJIB dibaca)
 
@@ -127,13 +127,96 @@ review DBV-501 memecah skema, atau CR modul). Nomor perbaikan hasil review mengi
 
 ### 2.1 Commit, key, branch, gate
 
+- **Branch:** semua commit modul di `fitur/disiplin` [R §1]. Tidak membuat branch per task kecuali Sahisnu meminta; bila dibuat,
+  namanya `fitur/disiplin-<key>-<ringkas>` dari `fitur/disiplin` dan digabung kembali ke `fitur/disiplin`.
+- **Pesan commit** Bahasa Indonesia `feat(disiplin): MAKE-5xx …`, `fix(disiplin): CR-### …`, `docs(disiplin): …`, skema
+  `feat(db): DBV-501 …`. **Tanpa** penyebutan AI/tool dan **tanpa** trailer `Co-Authored-By` (AGENTS.md §2).
+- **Key:** task baru = MAKE-503..MAKE-599 (blok modul); skema = DBV-501..DBV-549; perbaikan hasil review/QA = `CR-###` nomor
+  tim berikutnya (bukan blok modul) sesuai AGENTS.md §2.
+- **Skema:** migration baru saja (berkas `backend/app/Database/Migrations/…_*Disiplin*.php`); migration yang sudah ada di `main`
+  tidak diedit; perubahan tabel bersama (mis. `inbox`, K-25) = migration ALTER tersendiri dalam DBV-501. Dokumen
+  `backend/docs/db-review/DBV-501-skema-disiplin.md` mengikuti format DBV-028.
+- **Gate:** gate cepat lokal per commit kode (PHPStan level 5 + CS-Fixer, `npm run check` bila FE berubah); PHPUnit dan gate
+  penuh dari CI `quality-gate.yml` per SHA push (MySQL tidak ada di sesi cloud). Commit yang hanya dokumen tidak memicu CI.
+- **Penggabungan ke `main`** mengikuti alur tim [R §1]: karena modul memuat DBV, PR `[CR][DBV]` dari `fitur/disiplin`, DB
+  Validator (Sahisnu) review, reviewer CR (Sahisnu) merge; SHA yang di-merge = SHA yang hijau di CI. Tidak menambah proteksi
+  branch.
+- Lapor setiap push (SHA + run CI) kepada Sahisnu.
+
 ### 2.2 Best practice modul Disiplin
+
+| No | Aturan | Alasan |
+|---|---|---|
+| BPD-1 | **Akses di service, bukan controller/UI** (FD-26): satu kelas `AksesKasus` memutuskan apakah akun boleh melihat/mengubah kasus dan field mana yang dikirim; kasus yang tidak boleh dilihat → 404; petugas nonaktif → 403 `bukan_petugas_aktif` | Data disiplin = data pribadi sensitif; pola `AksesTiket` Halo Simpeg (`backend/app/Libraries/HaloSimpeg/AksesTiket.php:60-183`) |
+| BPD-2 | **Respons per peran berbeda bentuk.** Biro Keuangan dan Pegawai menerima DTO terbatas (FD-06, §6.1); identitas pelapor/saksi tidak pernah dikirim kepada terlapor maupun Biro Keuangan | SK C (kerahasiaan pelapor); [P `vDetail()`] |
+| BPD-3 | **Kelengkapan tahap di satu tempat**: kelas `SyaratTahap` mengembalikan daftar isian dan dokumen yang kurang; dipakai endpoint kasus (untuk ditampilkan) dan endpoint selesaikan tahap (untuk menolak) | Satu sumber kebenaran; [P `needs()`, `req()`] |
+| BPD-4 | **Transisi tahap dalam satu transaksi** dengan kunci baris kasus (`SELECT … FOR UPDATE`) dan pemeriksaan `tahap` yang diharapkan (409 `tahap_berubah` bila sudah dilanjutkan pihak lain) | Dua PIC dapat membuka kasus yang sama |
+| BPD-5 | **Hari kerja dari satu helper** `HariKerjaDisiplin` (murni, menerima daftar libur dari `service('hariLiburService')->tanggalLibur()`): `tambah(tanggal, n)`, `selisih(a, b)`; tidak membuat daftar libur sendiri | FD-10; v2 belum punya helper "tambah N hari kerja" (yang ada: `HitungLamaCuti::hariKerja()` `backend/app/Libraries/Layanan/Cuti/HitungLamaCuti.php:47`, `Presensi/Tukin/HariKerja.php:35`) |
+| BPD-6 | **Dokumen privat, diunduh lewat endpoint ber-otorisasi** (BPD-1), `Content-Disposition: attachment`, `nosniff`, `Cache-Control: private, no-store`; berkas lewat `service('storageAdapter')` + `ValidasiBerkas` (isi dicek, bukan hanya ekstensi); path tidak pernah dikirim ke klien; berkas yang tersimpan sebelum transaksi gagal dibereskan `PenjagaBerkas` | ADR-038 (unggahan v2 privat); pola `TbController::lampiran` dan `TiketService::lampiran` |
+| BPD-7 | **Audit lengkap:** semua tulis lewat model turunan `BaseAuditableModel` (→ `audit_logs`); tindakan non-CRUD (selesaikan tahap, unduh dokumen, unduh laporan, lihat identitas pelapor) dicatat lewat `writeAudit()` / `AuditLogModel::record()` dengan entitas `dis_*` | ADR-011/012; Jejak Audit modul (§7) membaca entitas berawalan `dis_` |
+| BPD-8 | **Tidak ada isi kasus di log/antrean/push.** Payload push dan judul notifikasi hanya nomor kasus + kalimat umum ("Keputusan disiplin tersedia di Keputusan Saya"); uraian, nama pelapor, dan pasal tidak masuk payload | Privasi; pola BP8-6/BP8-15 Fase 8 |
+| BPD-9 | **Notifikasi sesudah commit** (antre push lewat queue `push`), kegagalan antre tidak menggagalkan transaksi bisnis | ADR-013; pola `NotifikasiService::enqueuePush()` |
+| BPD-10 | **GET tidak mengubah data** (mis. penanda "keputusan dilihat" lewat `POST`) | Pola BP8-7 Fase 8 |
+| BPD-11 | **Waktu:** stempel UTC diisi aplikasi; tanggal bisnis (tanggal dokumen, efektif, batas) bertipe `DATE` tanpa zona; perhitungan tanggal FE memakai komponen kalender lokal (tanpa `toISOString()`) | CR-086; AGENTS.md §3.1 |
+| BPD-12 | **Query builder/binding saja**, teks polos ter-escape (tanpa HTML) | Keamanan dasar |
+| BPD-13 | **Tabel daftar:** paginasi server (`{items, total, page, per_page}`), kolom Aksi sesuai AGENTS.md §1 (daftar kasus = satu aksi "Buka" → tombol ikon; tabel kelola Pengaturan → menu ⋮) | AGENTS.md §1 |
+| BPD-14 | **UI** hanya komponen `frontend/src/shared/ui` (`UiSelect`, `UiTextField` date/month, `UiFileField`, `UiRadioGroup`, `UiCheckbox`, `UiTooltip`, `UiExportMenu`, `UiDrawer`, `UiChip`, `UiSortableTh`, `RowActionsMenu`, `ConfirmDialog`); halaman daftar memakai `page-fill` + `table-fill` | AGENTS.md §3 |
+| BPD-15 | **Riwayat hukdis hanya lewat kontrak riwayat yang ada** (`RiwayatServiceInterface`), bukan insert langsung ke `riwayat_hukdis`, agar snapshot `pegawai_hukdis`, pemicu SIMAPI, dan audit tetap berjalan | `backend/app/Interfaces/Kepegawaian/RiwayatServiceInterface.php:51`; `Libraries/Kepegawaian/Riwayat/Definisi/Hukdis.php:121-130` |
+| BPD-16 | **Kualitas:** PHPStan level 5, PHP-CS-Fixer, ESLint/vue-tsc, satu test per AC; README kontrak per folder (`Controllers/Api/Disiplin`, `Libraries/Disiplin`, `Models/Disiplin`, `features/disiplin`) | AGENTS.md §2 |
 
 ---
 
 ## 3. Pembagian kerja & anti-tabrakan
 
+Pelaksana: **satu jalur** (agen Claude Code di sesi cloud, branch `fitur/disiplin`) dengan Sahisnu sebagai reviewer CR + DB
+Validator [R §1]. Urutan per irisan BE → FE (§10); FE suatu irisan mulai setelah kontrak API irisan itu dibekukan di README
+`backend/app/Controllers/Api/Disiplin/README.md`. Bila Sahisnu menambah pelaksana kedua (BE/FE paralel), pembagian berkas di
+bawah dipakai sebagai batas.
+
+| Bagian | Berkas milik modul (baru) |
+|---|---|
+| **Skema** | `backend/app/Database/Migrations/*Disiplin*.php`, seeder master awal `backend/app/Database/Seeds/Disiplin*Seeder.php`, `backend/docs/db-review/DBV-501-skema-disiplin.md` |
+| **BE** | `backend/app/Config/RoutesDisiplin.php`, `backend/app/Config/Disiplin.php` (batas berkas, throttle, ambang samaran), `backend/app/Controllers/Api/Disiplin/*`, `backend/app/Libraries/Disiplin/*`, `backend/app/Models/Disiplin/*`, `backend/app/Commands/Disiplin/*` (job harian), `backend/app/Views/pdf/disiplin/*`, test `backend/tests/Disiplin/*`, `backend/tests/database/Disiplin/*`, fixture `backend/tests/_support/Disiplin/*` |
+| **FE** | `frontend/src/features/disiplin/*` (routes, roles, types, schemas, services, views, components, composables, stores, `__tests__`, README) |
+| **Dokumen** | `docs/disiplin/*`, progres `backend/docs/progress/09-Disiplin.md` (baru) |
+
+**Berkas BERSAMA — hanya ADITIF, commit TERPISAH, disebut di laporan:**
+
+| Berkas | Perubahan | Task |
+|---|---|---|
+| `backend/app/Config/Routing.php` (`$routeFiles`) | satu baris `RoutesDisiplin` | MAKE-503 |
+| `backend/app/Config/Services.php` | binding service modul (mis. `aksesKasusDisiplin`, `statusBlokirDisiplin`) | MAKE-503 |
+| `backend/tests/feature/KontrakMatriksRoleTest.php` | baris endpoint `disiplin/*` + prefiks cakupan | MAKE-503 dst. |
+| Migration ALTER `inbox` (`chk_inbox_modul` + `'disiplin'`) | bila K-25 = (a) | DBV-501 |
+| `frontend/src/router/index.ts` | satu import `disiplinRoutes` | MAKE-505 |
+| `frontend/src/shared/layouts/nav.config.ts` | grup menu "Disiplin Terintegrasi" (§6.2) | MAKE-505 |
+| `frontend/src/shared/layouts/navBadge.ts` + `RedesignShell.vue` | saring menu petugas sesudah `buildNav` (pola `saringAksesApproval` `navBadge.ts:53-70`, `RedesignShell.vue:211-213`) | MAKE-505 |
+| `frontend/src/features/auth/stores/auth.store.ts` `clearSession()` | satu panggilan reset store modul | MAKE-505 |
+| `backend/app/Libraries/Kepegawaian/Riwayat/Definisi/Hukdis.php` | hanya bila K-26 = (b) (pangkat opsional untuk PPPK / penulis sistem) | MAKE-508 |
+| `backend/app/Libraries/Notifikasi/Pusat/*` | hanya bila K-25 = (b) (sumber notifikasi modul) | MAKE-510 |
+
+**DILARANG disentuh:** migration yang sudah di `main`; `App\Constants\Role`; tabel/kode Halo Simpeg (`disiplin_ticket*`,
+`Libraries/HaloSimpeg/*`); layar dan aturan menu Hukuman Disiplin (Definisi `Hukdis` di luar baris K-26); `HariLiburService`
+dan master hari libur (dipakai, tidak diubah); `Libraries/Presensi/Tukin/*` dan `penyesuaian_tukin` (K-27).
+
 ### 3.1 Paket × key × irisan
+
+| Urut | Paket | Key | Isi | Menunggu | Status |
+|---|---|---|---|---|---|
+| 0a | Folder dokumen | MAKE-501 | `docs/disiplin/README.md`, `RINGKASAN_KEPUTUSAN.md` | — | ✔ `fitur/disiplin` `da0925f` |
+| 0b | PRD | MAKE-502 | dokumen ini + salinan prototipe | — | ▶ draf |
+| 1 | Skema | DBV-501 | dokumen DBV + migration + seeder master awal (§7.1) | PRD v1.0; ⛔ persetujuan dokumen DBV | belum |
+| 2 | Fondasi BE | MAKE-503 | §7.2 | DBV-501 di `fitur/disiplin` | belum |
+| 3 | Irisan 1 BE | MAKE-504 | §7.3 | MAKE-503 | belum |
+| 4 | Irisan 1 FE | MAKE-505 | §7.4 | kontrak MAKE-504 beku | belum |
+| 5 | Irisan 2 BE | MAKE-506 | §7.5 | MAKE-504; K-2 untuk data matriks (tidak menahan kode) | belum |
+| 6 | Irisan 2 FE | MAKE-507 | §7.6 | kontrak MAKE-506 beku | belum |
+| 7 | Irisan 3 BE | MAKE-508 | §7.7 | MAKE-506; ⛔ K-12, K-24, K-25, K-26 | belum |
+| 8 | Irisan 3 FE | MAKE-509 | §7.8 | kontrak MAKE-508 beku | belum |
+| 9 | Irisan 4 BE | MAKE-510 | §7.9 | MAKE-508; ⛔ K-13 untuk butir Pembelajaran Integritas | belum |
+| 10 | Irisan 4 FE | MAKE-511 | §7.10 | kontrak MAKE-510 beku | belum |
+| 11 | Jalur Kode Etik | MAKE-512 | §7.11 | ⛔ K-3 | dicadangkan |
+| 12 | Penutup | MAKE-513 | QA Lapis 1, README, laporan akhir, catatan deploy, PR ke `main` | 1–10 | belum |
 
 ---
 
@@ -175,7 +258,60 @@ review DBV-501 memecah skema, atau CR modul). Nomor perbaikan hasil review mengi
 
 ### 5.1 Keputusan yang SUDAH berlaku (diwarisi, tidak dibuka ulang)
 
+| ID | Isi | Sumber |
+|---|---|---|
+| G-06 / DBV-005 | Master `tingkat_hukdis` dan `jenis_hukdis` (kolom `masa_sanksi_bulan`, status 1/2/10, hapus lunak), dikelola Super Admin lewat Master Data generik; tanpa baris seed di migration | `backend/docs/db-review/G-06-diklat-hukdis-konket-tanda-jasa-schema.md`; migration `2026-09-25-120000_CreateDiklatHukdisKonketTandaJasa.php:106-133` |
+| B-14 / DBV-013 | Riwayat `riwayat_hukdis` (30 kolom [K]) + snapshot `pegawai_hukdis`; ditulis lewat mesin riwayat generik (`RiwayatEngine`, definisi `Hukdis`); akses lihat/tambah/ubah role 1 dan 3, hapus role 1; **pegawai tidak melihat riwayat hukdisnya sendiri**; lampiran SK wajib (`jenis_rwy` 7, maks 5 MB) | `backend/app/Libraries/Kepegawaian/Riwayat/Definisi/Hukdis.php:70-139`; `docs/fase3/MATRIKS_ROLE_MODUL_B.md:58` |
+| DBV-022 | `disiplin_ticket(_msg)` = tiket Halo Simpeg (rename `inbox` legacy); **bukan** kasus disiplin | `2026-10-26-100500_CreateDisiplinTicketFase4.php:17-18` |
+| ADR-011/012 | Semua tulis lewat `BaseAuditableModel` → `audit_logs` | `backend/app/Models/BaseAuditableModel.php` |
+| ADR-037 | Job berkala = command `php spark <nama>` + crontab sistem (`flock`) + `GET_LOCK`, kode keluar bermakna | `docs/adr/ADR-037-penjadwalan-job.md` |
+| ADR-032/033 | Excel = PhpSpreadsheet; PDF = TCPDF lewat `PdfRendererInterface` | `docs/adr/ADR-032-*`, `ADR-033-*` |
+| CR-086 | Sesi DB UTC; stempel diisi aplikasi; tampilan WIB | `App\Database\MySQLi\Connection` |
+| AGENTS.md §1, §3, §4 | Aksi baris ⋮ / tombol ikon; komponen custom `shared/ui`; test DB `DatabaseTestCase` | `AGENTS.md` |
+| Status 1/2/10 | Konvensi status tabel v2 (1 Aktif, 2 Tidak Aktif, 10 Dihapus), collation `utf8mb4_unicode_ci` | `AGENTS.md` §2 |
+| [R] seluruhnya | Keputusan `RINGKASAN_KEPUTUSAN.md` per 09-12-2026 (§2–§6) | `docs/disiplin/RINGKASAN_KEPUTUSAN.md` |
+
 ### 5.2 Keputusan modul Disiplin
+
+Kolom Status: **✔ [R]** = sudah diputus di `RINGKASAN_KEPUTUSAN.md`; **◻** = usulan penyusun, berlaku bila tidak ditolak saat
+review PRD; **⛔ K-n** = menunggu jawaban register §12.
+
+| ID | Keputusan | Label | Status |
+|---|---|---|---|
+| FD-01 | **Dua jalur penanganan**: Disiplin ASN (9 tahap) dan Kode Etik dan Kode Perilaku (alur Majelis sementara). Jalur dipilih di Tahap 2. Irisan 1–4 hanya membangun jalur Disiplin ASN; pilihan "Kode Etik" di Tahap 2 tampil **disabled** dengan tooltip "Menunggu arahan pimpinan" sampai MAKE-512 | [R §2]+[I] | ⛔ K-3 |
+| FD-02 | **Tidak ada pengaduan oleh pegawai di modul.** Semua laporan/temuan diregistrasi PIC di Registrasi Temuan; sumber = 7 jenis SK C.1.a (WBS hanya keterangan pada sumber pertama) | [R §2, §4]; [SK C.1.a] | ✔ [R] |
+| FD-03 | **Peran = penugasan data, bukan role.** PIC Disiplin dan Petugas Biro Keuangan adalah akun pegawai (UserLevel 2) yang ditugaskan Super Admin di tabel modul `dis_petugas` (pola Petugas Layanan / Halo Simpeg); `Role.php` tidak diubah; petugas nonaktif kehilangan akses menu petugas seketika (diperiksa di setiap request) | [R §3]; [V2 pola petugas] | ✔ [R] |
+| FD-04 | **Tanpa Verifikator dan tanpa persetujuan berjenjang.** Setiap tahap diselesaikan PIC sendiri; tidak ada status Diajukan/Dikembalikan; tidak ada P06 | [R §3, §5] | ✔ [R] |
+| FD-05 | **Semua PIC aktif melihat dan mengerjakan semua kasus** (tidak ada penugasan kasus per PIC). "Tugas Saya" = semua kasus aktif yang perlu ditindak, diurut tenggat; pelaksana setiap penyelesaian tahap dicatat | [P `vTugas()`]+[I] | ◻ |
+| FD-06 | **Biro Keuangan hanya baca** dan hanya kasus yang berdampak keuangan sejak Tahap 6, dengan data minimum: terlapor, jenis hukuman, tanggal efektif, nomor keputusan, dokumen D5.1/D8.1/D8.2. Identitas pelapor/saksi dan dokumen tahap 1–4 **tidak** dikirim API (bukan sekadar disembunyikan di UI) | [P `readable()`, `vDetail()`] | ◻ |
+| FD-07 | **Setiap tombol simpan/lanjut memakai `ConfirmDialog`**, kecuali bila isian belum lengkap (tombol disabled + daftar kekurangan "Lengkapi: …") | [R §4] | ✔ [R] |
+| FD-08 | **Kelengkapan tahap diperiksa di backend** (daftar isian wajib + dokumen wajib per tahap, §7); FE hanya menampilkan. Menyelesaikan tahap yang belum lengkap → 422 `tahap_belum_lengkap` + daftar butir | [P `needs()`, `req()`]+[I] | ◻ |
+| FD-09 | **Dokumen bervers.** Unggah ulang kode dokumen yang sama = versi baru (versi lama tidak dihapus); wajib kode alasan K02/K03/K04 bila sudah ada versi; berkas PDF/JPG/PNG maks **10 MB**, isi dicek (tanda tangan berkas), metadata nomor, tanggal, penandatangan | [P modal `upload`, `checkFile()`] | ⛔ K-17 (ukuran/format) |
+| FD-10 | **Hari kerja** dihitung dari Senin–Jumat dikurangi Master Data › Hari Libur SIMPEG; tidak ada daftar libur modul | [R §5] | ✔ [R] |
+| FD-11 | **Tanggal efektif** = hari kerja ke-15 (PNS/CPNS) atau ke-10 (PPPK) sejak keputusan **diterima** terlapor (tanggal penyampaian bila hadir, tanggal tanda terima bila dikirim); bila ada upaya administratif, efektif mengikuti tanggal berlaku putusan; putusan "tidak dapat diterima" → kembali ke rencana semula | [R §4]; [PP PerBKN 6/2022 Ps 50, Permenparekraf 10/2024 Ps 26, PP 94/2021 Ps 38] | ✔ [R] |
+| FD-12 | **Masa keberatan 14 HK (P07)** sejak diterima; tahap 6 tidak dapat ditetapkan efektif sebelum masa berakhir kecuali ada pengajuan yang sudah diputus atau jenis hukuman tanpa upaya administratif | [PP 79/2021]; [P `needs()` t=6] | ✔ [R] |
+| FD-13 | **Riwayat hukdis ditulis otomatis** saat Tahap 7 diselesaikan, dari data keputusan (jenis → `id_jenis_hukdis`, nomor/tanggal SK, TMT = tanggal efektif, masa, aturan dilanggar, alasan, lampiran D5.1), lewat `RiwayatServiceInterface::tambah()` yang sudah ada dengan konteks sistem; tanpa centang manual; D7.1 tidak wajib (jalur Disiplin ASN) | [R §4 tahap 7]; [V2 `RiwayatServiceInterface.php:51`] | ✔ [R] (cara teknis §7, K-24) |
+| FD-14 | **Pemblokiran otomatis saat efektif**: KGB + kenaikan pangkat bila jenis bertanda `blokir_kgb_pangkat`; promosi/mutasi bila bertanda `blokir_promosi`; sampai tanggal efektif + masa bulan; dibuka otomatis oleh job harian | [R §4 tahap 7]; [SK C.5, E.2] | ✔ [R] (titik sambung K-12) |
+| FD-15 | **Tabel dampak Tahap 7 hanya kondisi setelah dijatuhi hukuman** (tanpa kolom "sebelum") | [R §4] | ✔ [R] |
+| FD-16 | **Jenis hukuman dikelola Super Admin** (tambah, ubah, nonaktifkan); jenis yang sudah dipakai kasus terkunci untuk nama/masa/persen; atribut modul disimpan di tabel pelengkap yang menunjuk `jenis_hukdis` | [R §5, §6] | ✔ [R] (perluasan kunci K-5) |
+| FD-17 | **Snapshot atribut hukuman ke kasus** saat Tahap 5 diselesaikan (nama, tingkat, masa, persen, upaya, tanda blokir, dampak keuangan), sehingga perubahan master sesudahnya tidak mengubah kasus yang sudah diputus | [I] | ◻ (terkait K-5) |
+| FD-18 | **Parameter tenggat tersisa** P02, P03, P04, P05, P07, P08, P09; dikelola Super Admin; perubahan diaudit; P05 dan P08 bertanda "kebijakan internal" | [R §5] | ✔ [R] (nilai K-1) |
+| FD-19 | **Tenggat bersifat tanda, bukan penghalang**: lewat tenggat menandai kasus "Lewat n HK" di Tugas Saya/Daftar Kasus/dashboard, tidak memblokir penyelesaian tahap | [P `deadline()`] | ◻ |
+| FD-20 | **Buka kembali** kasus "Tidak dilanjutkan" oleh PIC langsung (alasan wajib), kembali ke Tahap 2 dengan isian verifikasi dikosongkan; dokumen lama tetap di riwayat | [R §4]; [P `approve()` `buka`] | ✔ [R] |
+| FD-21 | **Koreksi/pemulihan** oleh PIC langsung atas kasus yang sudah efektif: dasar koreksi, hasil (ubah jenis / koreksi tanggal mulai / batalkan), DK.1 + DK.2; blokir dihitung ulang/dibuka; notifikasi terlapor dan Biro Keuangan | [R §4]; [P `applyKoreksi()`] | ✔ [R] (riwayat hukdis K-24) |
+| FD-22 | **Penutupan dengan nomor arsip** `ARS-DIS-<tahun>-<urut>`; tidak ada retensi/penghapusan di aplikasi | [R §4 tahap 9] | ✔ [R] |
+| FD-23 | **Validasi Promosi/Mutasi** memblokir bila (a) ada hukuman berjalan dengan blokir promosi, atau (b) belum memenuhi kelulusan Pembelajaran Integritas | [R §5]; [SK E.2.a] | ✔ [R] (sumber data K-13) |
+| FD-24 | **Dashboard** tanpa kartu Keadilan dan Konsistensi sanksi dan tanpa unsur Pembelajaran Integritas; angka < 5 disamarkan untuk peran Pegawai; PIC dapat mengunduh laporan statistik anonim | [R §5]; [SK F.6] | ✔ [R] |
+| FD-25 | **Laporan Semester** dipegang PIC; tanpa indikator kelulusan Pembelajaran Integritas; PDF dan Excel | [R §5]; [SK F.1, F.3, F.4] | ✔ [R] |
+| FD-26 | **Data sensitif di service, bukan UI** (pola BP8-2 Fase 8): akses kasus diperiksa per request oleh satu kelas pemeriksa akses; kasus yang tidak boleh dilihat → 404 | [V2 pola `AksesTiket`] | ◻ |
+| FD-27 | **Tabel modul berawalan `dis_`**; tidak memakai/mengubah `disiplin_ticket*` | [R §6] | ✔ [R] |
+| FD-28 | **Notifikasi** lewat Inbox v2 + push FCM yang sudah ada; katalog kode N-xx (§7) | [R §6] | ✔ [R] (kanal email K-8; cara simpan K-25) |
+| FD-29 | **Kunci petugas = akun** (`dis_petugas.id_pengguna` → `pengguna.id_pengguna`, pola DBV-028 `support_officer.id_user`), peran `pic` / `keuangan`, status 1/2; satu akun satu baris per peran. Kandidat = akun **aktif** role 2 (Pegawai) milik pegawai aktif [R §3]; akun role 1 tidak perlu ditugaskan (Super Admin hanya Pengaturan dan Jejak Audit) | [V2 `CreateHaloSimpegFase8.php:99-112`]+[I] | ◻ |
+| FD-30 | **Menu petugas tanpa role baru:** BE menyediakan `GET disiplin/saya` (peran petugas aktif akun + flag menu); FE menyaring grup menu modul sesudah `buildNav` (pola `saringAksesApproval`) dan route petugas dijaga `beforeEnter` yang membaca flag yang sama; BE tetap menegakkan (ADR-024) | [V2 `navBadge.ts:53-70`, `routes.notifikasi.ts:30-42`] | ◻ |
+| FD-31 | **Menu pegawai** (Keputusan Saya, Koreksi Data, Notifikasi, Dashboard) untuk akun ber-NIP role `UL_PEGAWAI` (2, 6, 7); terlapor yang dapat memiliki kasus = pegawai berjenis PNS (termasuk CPNS) atau PPPK (`pegawai.id_jenis_pegawai` 1 atau 6); PNS vs PPPK menentukan daftar jenis hukuman dan hari kerja efektif (15/10) | [R §3]; [V2 `Role::UL_PEGAWAI`]+[I] | ◻ |
+| FD-32 | **Super Admin** (role 1) mendapat Pengaturan dan Jejak Audit modul; tidak melihat isi kasus dari menu modul | [R §3]; [P `MENU.pengelola`] | ✔ [R] |
+| FD-33 | **Jejak Audit modul** = halaman baca baru atas `audit_logs` dengan filter entitas berawalan `dis_`, rentang waktu, pengguna, jenis aktivitas, nomor kasus (v2 belum punya penampil `audit_logs`) | [R §6]; [I] | ◻ |
+| FD-34 | **Tidak menyentuh Tukin.** Eksekusi Keuangan mencatat periode realisasi pertama, nilai, dan D8.2 dari Biro Keuangan; modul tidak menulis `penyesuaian_tukin` dan tidak memotong rekap Tukin | [R §4 tahap 8]; [V2 `penyesuaian_tukin`] | ⛔ K-27 |
 
 ---
 
