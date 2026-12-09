@@ -6,7 +6,8 @@
 /** Nada badge dari server (`nada_status`) — sama dengan `UiBadge`. */
 export type NadaStatus = 'neutral' | 'primary' | 'success' | 'warning' | 'danger' | 'info' | 'secondary'
 
-export type StateTahap = 'done' | 'current' | 'todo'
+/** `rejected` (CR-255) = tahap yang menolak pengajuan; dikirim server, ditampilkan merah oleh Stepper chip. */
+export type StateTahap = 'done' | 'current' | 'todo' | 'rejected'
 
 /** Satu langkah stepper dari `tahap[]`. */
 export interface TahapLayanan {

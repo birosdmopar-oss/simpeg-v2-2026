@@ -103,6 +103,20 @@ describe('normalisasi — payload string MySQLi', () => {
     expect(normalisasiTahap(undefined)).toEqual([])
   })
 
+  it('CR-255: state rejected dari server dipertahankan (tidak jatuh ke todo) dan diteruskan ke Stepper', () => {
+    const tahap = normalisasiTahap([
+      { kode: 'diajukan', label: 'Diajukan', state: 'done', nama_petugas: null },
+      { kode: 'pic', label: 'Ditolak oleh Contoh PIC', state: 'rejected', nama_petugas: 'Contoh PIC' },
+      { kode: 'selesai', label: 'Selesai', state: 'done', nama_petugas: null },
+    ])
+    expect(tahap.map((t) => t.state)).toEqual(['done', 'rejected', 'done'])
+    expect(tahapKeSteps(tahap)).toEqual([
+      { label: 'Diajukan', state: 'done' },
+      { label: 'Ditolak oleh Contoh PIC', state: 'rejected', nama: 'Contoh PIC' },
+      { label: 'Selesai', state: 'done' },
+    ])
+  })
+
   it('normalisasiTampilan menggabungkan label, nada, tahap, aksi', () => {
     const t = normalisasiTampilan({
       label_status: 'Menunggu Atasan',
