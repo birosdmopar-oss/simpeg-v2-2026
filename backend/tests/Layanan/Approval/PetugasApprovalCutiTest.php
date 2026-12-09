@@ -232,6 +232,53 @@ final class PetugasApprovalCutiTest extends DatabaseTestCase
         $this->assertSame(0, $hasil3['total']);
     }
 
+    /**
+     * CR-253 R1 (B-2): cabang pemegang jabatan koordinasi (`pa.id_jabatan_koord`, didahulukan dari `id_jabatan`), `!`
+     * literal (karakter ESCAPE), NIP `pa.nip`, dan kolom petugas (unit/satker/group petugas).
+     */
+    public function testCariCabangKoordinasiEscapeNipDanKolomPetugasK5(): void
+    {
+        $admin = $this->buatPemohon(1);
+        $j     = $this->buatJabatan();
+        $k     = $this->buatJabatanKoordinasi();
+
+        // Pemegang koordinasi: lama vs terbaru; pemegang struktural J pada baris yang sama tidak dipakai (koord didahulukan).
+        $this->buatPegawai(['nama' => 'Koord Lama'], ['id_jabatan_koord' => $k, 'tmtsk' => '2015-01-01']);
+        $this->buatPegawai(['nama' => 'Koord!Baru'], ['id_jabatan_koord' => $k, 'tmtsk' => '2021-01-01']);
+        $this->buatPegawai(['nama' => 'Struktural Abaikan'], ['id_jabatan' => $j['id_jabatan'], 'tmtsk' => '2022-01-01']);
+        $eksplisit = $this->buatPegawai(['nama' => 'Pemilik Nip']);
+
+        $petugas = $this->buatJabatan();
+        $this->db->table('unit')->where('id_unit', $petugas['id_unit'])->update(['unit' => 'Unit Petugas Unik R1']);
+        $this->db->table('satker')->where('id_satker', $petugas['id_satker'])->update(['satker' => 'Satker Petugas Unik R1']);
+        $this->db->table('group_jabatan')->where('id_group_jabatan', $petugas['id_group_jabatan'])->update(['group_jabatan' => 'Group Petugas Unik R1']);
+
+        $baris = static fn (array $lebih): array => $lebih + ['id_jenis_pa' => 1, 'id_jenis_pegawai' => 1, 'id_unit_pemohon' => $j['id_unit'], 'status' => 1];
+        $this->db->table('pa_layanan')->insert($baris(['id_jabatan_koord' => $k, 'id_jabatan' => $j['id_jabatan']]));
+        $koord = (int) $this->db->insertID();
+        $this->db->table('pa_layanan')->insert($baris(['nip' => $eksplisit, 'id_unit_petugas' => $petugas['id_unit'], 'id_satker_petugas' => $petugas['id_satker'], 'id_group_jabatan_petugas' => $petugas['id_group_jabatan']]));
+        $nip = (int) $this->db->insertID();
+
+        $cari = function (string $teks) use ($admin): array {
+            $hasil = $this->service()->daftar($admin['auth'], ['search' => $teks]);
+            $ids   = array_map('intval', array_column($hasil['items'], 'id_pa_layanan'));
+            sort($ids);
+            $this->assertSame(count($ids), $hasil['total'], "total ikut tersaring: {$teks}");
+
+            return $ids;
+        };
+
+        $this->assertSame([$koord], $cari('Koord!Baru'), 'pemegang koordinasi terbaru; `!` literal');
+        $this->assertSame([$koord], $cari('!'), '`!` bukan karakter escape yang bocor');
+        $this->assertSame([], $cari('Koord Lama'));
+        $this->assertSame([], $cari('Struktural Abaikan'), 'id_jabatan_koord didahulukan dari id_jabatan');
+        $this->assertSame('Koord!Baru', $this->service()->daftar($admin['auth'], ['search' => 'Koord!Baru'])['items'][0]['petugas']['nama']);
+        $this->assertSame([$nip], $cari($eksplisit), 'NIP pa.nip');
+        $this->assertSame([$nip], $cari('Unit Petugas Unik R1'));
+        $this->assertSame([$nip], $cari('Satker Petugas Unik R1'));
+        $this->assertSame([$nip], $cari('Group Petugas Unik R1'));
+    }
+
     public function testOpsiMemuatJabatanKoordinasiJenisPegawaiDanUnitTerkunciRole3(): void
     {
         $idKoord = $this->buatJabatanKoordinasi();

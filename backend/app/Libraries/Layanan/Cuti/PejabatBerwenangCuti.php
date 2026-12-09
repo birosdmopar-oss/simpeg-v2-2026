@@ -166,7 +166,9 @@ class PejabatBerwenangCuti
             ->select('p.nip, p.glr_awal, p.nama, p.glr_akhir, pmj.jabatan')
             ->join('pegawai p', 'p.nip = pmj.nip', 'inner')
             ->where($kolom, $id)->where('p.status', 1)
-            ->orderBy('pmj.tmtsk', 'DESC')->limit(1)->get()->getRowArray();
+            // CR-253 R1 (B-3): tie-break `nip` ASC saat `tmtsk` sama — sama dengan daftar petugas approval
+            // (`PetugasApprovalCutiService::pemegang`) dan penanda tangan rekap (`PejabatPenandaTangan`).
+            ->orderBy('pmj.tmtsk', 'DESC')->orderBy('pmj.nip', 'ASC')->limit(1)->get()->getRowArray();
     }
 
     /**

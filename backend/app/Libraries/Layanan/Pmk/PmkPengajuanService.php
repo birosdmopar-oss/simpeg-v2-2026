@@ -31,14 +31,6 @@ class PmkPengajuanService extends DasarPmkService
 
     public const PER_PAGE_MAX = 100;
 
-    /** Kolom berkas => label [K form legacy]. */
-    public const BERKAS = [
-        'file_kontrak'   => 'Surat kontrak kerja',
-        'file_paklaring' => 'Surat paklaring',
-        'file_surat_phk' => 'Surat PHK',
-        'file_slip_gaji' => 'Slip gaji',
-    ];
-
     public const BATAS_MB = 2;
 
     public const EKSTENSI = ['jpg', 'jpeg', 'png', 'gif', 'pdf'];

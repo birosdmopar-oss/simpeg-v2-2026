@@ -413,7 +413,8 @@ class PetugasApprovalCutiService
 
     private function pemegang(string $kolomPmj, int $id, string $kolomPlt): ?string
     {
-        // Tie-break `pmj.nip` (PK) membuat hasil deterministik dan sama dengan subquery pencarian (CR-253 K-5).
+        // Tie-break `pmj.nip` (PK) membuat hasil deterministik, sama dengan subquery pencarian (CR-253 K-5) dan dengan
+        // penentu PyB cuti `PejabatBerwenangCuti::aktifMenurut` (R1 B-3): nama yang tampil = pejabat yang dipilih sistem.
         $p = $this->db->table('pegawai_mutasi_jabatan pmj')->select('p.nip')->join('pegawai p', 'p.nip = pmj.nip', 'inner')
             ->where($kolomPmj, $id)->where('p.status', 1)->orderBy('pmj.tmtsk', 'DESC')->orderBy('pmj.nip', 'ASC')->limit(1)->get()->getRowArray();
 

@@ -30,8 +30,16 @@ abstract class DasarPmkService extends LayananStudi
     /** PMK hanya PNS (P-17 [K]): pengajuan pegawai role 2. */
     public const ROLE_PENGAJU = [Role::PEGAWAI];
 
-    /** Kolom berkas pengajuan [K] (path di kolom, Q-21); ke klien hanya boolean + `format_berkas`. */
-    protected const KOLOM_BERKAS = ['file_kontrak', 'file_paklaring', 'file_surat_phk', 'file_slip_gaji'];
+    /**
+     * Kolom berkas pengajuan => label [K form legacy] (path di kolom, Q-21); ke klien hanya boolean + `format_berkas`.
+     * Satu sumber untuk pengajuan, unduh, dan tampilan (CR-253 R1 B-4; diakses juga sebagai `PmkPengajuanService::BERKAS`).
+     */
+    public const BERKAS = [
+        'file_kontrak'   => 'Surat kontrak kerja',
+        'file_paklaring' => 'Surat paklaring',
+        'file_surat_phk' => 'Surat PHK',
+        'file_slip_gaji' => 'Slip gaji',
+    ];
 
     protected function jenis(): string
     {
@@ -109,7 +117,7 @@ abstract class DasarPmkService extends LayananStudi
 
         $format = [];
 
-        foreach (self::KOLOM_BERKAS as $kolom) {
+        foreach (array_keys(self::BERKAS) as $kolom) {
             // Path penyimpanan internal tidak dikirim ke klien; cukup penanda ada/tidak (kunci kolom tetap boolean).
             $path           = is_string($row[$kolom] ?? null) ? $row[$kolom] : '';
             $row[$kolom]    = $path !== '';
