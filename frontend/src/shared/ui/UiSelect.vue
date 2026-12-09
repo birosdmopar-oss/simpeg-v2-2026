@@ -36,6 +36,8 @@ const props = withDefaults(
     options?: SelectOption[]
     state?: 'default' | 'error' | 'success'
     helpText?: string
+    /** CR-239 (aditif): id elemen lain yang ikut menjelaskan isian (mis. UiFieldMarker), digabung dengan teks bantu di aria-describedby. */
+    describedby?: string
     required?: boolean
     disabled?: boolean
     name?: string
@@ -327,7 +329,7 @@ const displayText = computed(() => (selected.value ? selected.value.label : ''))
             :aria-label="label ? undefined : ariaLabel"
             :aria-required="required || undefined"
             :aria-invalid="state === 'error' || undefined"
-            :aria-describedby="helpText ? `${id}-help` : undefined"
+            :aria-describedby="[helpText ? `${id}-help` : '', describedby ?? ''].filter(Boolean).join(' ') || undefined"
             data-testid="ui-select-trigger"
             @click="openList"
             @input="onInput"
@@ -350,7 +352,7 @@ const displayText = computed(() => (selected.value ? selected.value.label : ''))
             :aria-label="label ? undefined : ariaLabel"
             :aria-required="required || undefined"
             :aria-invalid="state === 'error' || undefined"
-            :aria-describedby="helpText ? `${id}-help` : undefined"
+            :aria-describedby="[helpText ? `${id}-help` : '', describedby ?? ''].filter(Boolean).join(' ') || undefined"
             data-testid="ui-select-trigger"
             @click="onTriggerClick"
             @keydown="onKeydown"

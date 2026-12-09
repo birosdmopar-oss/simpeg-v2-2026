@@ -77,3 +77,21 @@ describe('RiwayatFieldForm — penanda isian terkunci (CR-239)', () => {
     expect(w.findAll('[data-ui="field-marker"]')).toHaveLength(0)
   })
 })
+
+describe('RiwayatFieldForm — penanda dirujuk aria-describedby (CR-239 R1)', () => {
+  it('isian terkunci (teks, radio) merujuk id penanda di aria-describedby; isian lain tidak', async () => {
+    const w = pasang({ appearance: 'v5', terkunci: { npwp: 'Sedang ditinjau admin', jenis_kelamin: 'Sedang ditinjau admin' } })
+    await flushPromises()
+    const idNpwp = w.get('[data-testid="uji-penanda-npwp"]').attributes('id')!
+    expect(idNpwp).toBeTruthy()
+    expect(w.get('[data-field="npwp"] input').attributes('aria-describedby')?.split(' ')).toContain(idNpwp)
+    const idJk = w.get('[data-testid="uji-penanda-jenis_kelamin"]').attributes('id')!
+    expect(w.get('fieldset[role="radiogroup"]').attributes('aria-describedby')?.split(' ')).toContain(idJk)
+  })
+
+  it('isian tidak terkunci: aria-describedby tanpa id penanda', async () => {
+    const w = pasang({ appearance: 'v5' })
+    await flushPromises()
+    expect(w.get('[data-field="npwp"] input').attributes('aria-describedby') ?? '').not.toContain('penanda')
+  })
+})

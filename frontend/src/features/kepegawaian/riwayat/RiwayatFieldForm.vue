@@ -387,6 +387,8 @@ const kolomError = (def: BerkasKolomDef): string =>
   berkasError[def.kolom] || (berkasServerDijawab[`berkas.${def.kolom}`] ? '' : (props.serverErrors?.fields[`berkas.${def.kolom}`] ?? ''))
 // CR-239: keterangan kunci tidak lagi teks bantu polos — tampil sebagai UiFieldMarker di bawah isian.
 const helpText = (f: FieldDef): string => fieldError(f.name) || f.hint || ''
+/** CR-239 R1: id UiFieldMarker isian terkunci, dirujuk aria-describedby isiannya (keterangan tetap terbaca saat fokus). */
+const penandaId = (f: FieldDef): string | undefined => (props.terkunci[f.name] ? `${props.testid}-${f.name}-penanda` : undefined)
 
 const v5 = computed(() => props.appearance === 'v5')
 /** CR-230: jumlah isian yang ditolak server (422) — untuk banner galat V5. */
@@ -429,6 +431,7 @@ const judulBanner = computed(() => {
             :clearable="!wajib(f)"
             :state="fieldError(f.name) ? 'error' : 'default'"
             :help-text="helpText(f)"
+            :describedby="penandaId(f)"
             :data-field="f.name"
             @update:model-value="(v) => onRefChange(f, v)"
           />
@@ -470,6 +473,7 @@ const judulBanner = computed(() => {
             :options="f.options ?? []"
             :state="fieldError(f.name) ? 'error' : 'default'"
             :help-text="helpText(f)"
+            :describedby="penandaId(f)"
             :data-field="f.name"
             @update:model-value="onEdited(f.name)"
           />
@@ -484,6 +488,7 @@ const judulBanner = computed(() => {
             :clearable="!wajib(f)"
             :state="fieldError(f.name) ? 'error' : 'default'"
             :help-text="helpText(f)"
+            :describedby="penandaId(f)"
             :data-field="f.name"
             @update:model-value="onEdited(f.name)"
           />
@@ -501,12 +506,13 @@ const judulBanner = computed(() => {
             :max-chars="batasField(f)"
             :state="fieldError(f.name) ? 'error' : 'default'"
             :help-text="helpText(f)"
+            :describedby="penandaId(f)"
             :data-field="f.name"
             :appearance="v5 ? 'v5' : undefined"
             @update:model-value="onEdited(f.name)"
           />
           <!-- CR-239 (P1-b): penanda isian yang sedang diajukan (CR-228 `kolom_terkunci`), hanya keadaan Pending (P-1). -->
-          <UiFieldMarker v-if="terkunci[f.name]" :teks="terkunci[f.name]!" :testid="`${testid}-penanda-${f.name}`" />
+          <UiFieldMarker v-if="terkunci[f.name]" :id="penandaId(f)" :teks="terkunci[f.name]!" :testid="`${testid}-penanda-${f.name}`" />
         </div>
       </template>
     </div>

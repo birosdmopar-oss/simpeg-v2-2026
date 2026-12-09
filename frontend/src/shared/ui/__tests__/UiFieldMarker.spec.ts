@@ -45,3 +45,20 @@ describe('UiFieldMarker', () => {
     expect(w.attributes('data-testid')).toBe('uji-penanda')
   })
 })
+
+describe('prop describedby (CR-239 R1) di isian', () => {
+  it('UiTextField, UiSelect, UiRadioGroup menggabungkan describedby dengan teks bantu', async () => {
+    const { UiRadioGroup, UiSelect, UiTextField } = await import('@/shared/ui')
+    const tf = mount(UiTextField, { props: { label: 'A', modelValue: '', helpText: 'bantu', describedby: 'penanda-a' } })
+    expect(tf.get('input').attributes('aria-describedby')?.split(' ')).toEqual(expect.arrayContaining(['penanda-a']))
+    expect(tf.get('input').attributes('aria-describedby')?.split(' ')).toHaveLength(2)
+    const tf2 = mount(UiTextField, { props: { label: 'A', modelValue: '', describedby: 'penanda-a' } })
+    expect(tf2.get('input').attributes('aria-describedby')).toBe('penanda-a')
+    const sel = mount(UiSelect, { props: { label: 'B', modelValue: '', options: [{ value: '1', label: 'Satu' }], describedby: 'penanda-b' } })
+    expect(sel.get('[role="combobox"]').attributes('aria-describedby')).toBe('penanda-b')
+    const rg = mount(UiRadioGroup, { props: { label: 'C', modelValue: '', options: [{ value: '1', label: 'Satu' }], describedby: 'penanda-c' } })
+    expect(rg.get('fieldset').attributes('aria-describedby')).toBe('penanda-c')
+    const tanpa = mount(UiTextField, { props: { label: 'A', modelValue: '' } })
+    expect(tanpa.get('input').attributes('aria-describedby')).toBeUndefined()
+  })
+})
