@@ -117,6 +117,11 @@ Spesifikasi `0912_cr240_spesifikasi.md` R1. Legacy `need_approval` (`L_notificat
   - role 2 `true` bila atasan LKH (ada `riwayat_lckh.nip_atasan` = NIP sendiri, status apa pun) **atau** petugas layanan aktif
     (`petugas_layanan` status 1 dengan `jenis_layanan` status 1) [K `MY_Controller:46-62`]; cuti tidak ikut;
   - role lain `false` (role 7 tidak: legacy hanya mengisi penanda untuk UserLevel 2).
+- **R2 (putusan Horii 09-12-2026):** role 2 dengan `akses_approval = false` (mis. atasan yang hanya menyetujui cuti) →
+  `butuh_approval = 0` dan `GET notifikasi/butuh-approval` = `{ total: 0, grup: [], riwayat: null }`, walau antrean
+  cuti/TB/IB/PMK-nya berisi. Badge selalu = isi halaman Butuh Approval yang tertutup baginya (legacy menghitung `tna` hanya
+  untuk petugas, [K `MY_Controller:127-165`]). Begitu penanda petugas ada, semua grup role 2 (LKH, cuti, TB, IB, PMK)
+  terhitung seperti sebelumnya.
 - `null` = sumber belum tersedia, bukan 0.
 - `tiket_belum_dibaca` (MAKE-071, PRD Fase 8 v1.3 §6.2, AC-E06.9) = `total` `GET halo-simpeg/tiket/ringkasan`: tiket milik sendiri
   `is_read = 2` + (bila petugas aktif) tiket kategori yang dipegang `is_read_off = 2` yang bukan milik sendiri. Role 1–7 berupa

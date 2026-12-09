@@ -107,13 +107,22 @@ final class ButuhApproval
     }
 
     /**
+     * CR-240 R2 (putusan Horii 09-12-2026): role 2 tanpa `aksesApproval()` (mis. atasan yang hanya menyetujui cuti) tidak
+     * punya antrean sama sekali — grup kosong, total 0 — agar badge sama dengan halaman yang tertutup baginya (K-5).
+     * Legacy hanya menghitung `tna` untuk petugas (`MY_Controller:127-165`). `$akses` = hasil `aksesApproval()` yang
+     * sudah dihitung pemanggil (hemat query); null = hitung di sini.
+     *
      * @return list<array{kode: string, label: string, jumlah: int, url_fe: ?string}>
      */
-    private function susunGrup(AuthContext $auth, bool $denganUrl): array
+    private function susunGrup(AuthContext $auth, bool $denganUrl, ?bool $akses = null): array
     {
         $role = (int) $auth->role();
 
         if (! in_array($role, self::ROLE, true)) {
+            return [];
+        }
+
+        if ($role === Role::PEGAWAI && ! ($akses ?? $this->aksesApproval($auth))) {
             return [];
         }
 
@@ -141,9 +150,12 @@ final class ButuhApproval
         return array_values(array_filter($grup, static fn (array $g): bool => $g['jumlah'] > 0));
     }
 
-    public function total(AuthContext $auth): int
+    /**
+     * @param bool|null $akses hasil `aksesApproval()` bila pemanggil sudah menghitungnya
+     */
+    public function total(AuthContext $auth, ?bool $akses = null): int
     {
-        return array_sum(array_column($this->susunGrup($auth, false), 'jumlah'));
+        return array_sum(array_column($this->susunGrup($auth, false, $akses), 'jumlah'));
     }
 
     /**

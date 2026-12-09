@@ -115,14 +115,17 @@ final class PusatNotifikasiService
             }
         }
 
+        // CR-240 K-5: penanda menu Butuh/Histori Approval (legacy `MY_Controller:46-62`), aditif. R2: role 2 tanpa akses
+        // → butuh_approval 0 (badge = isi halaman); nilai akses dipakai ulang agar tidak dihitung dua kali.
+        $akses = $this->approval->aksesApproval($auth);
+
         return [
             'notifikasi_belum_dibaca' => $belum,
-            'butuh_approval'          => in_array($role, self::ROLE_APPROVAL, true) ? $this->approval->total($auth) : 0,
-            // CR-240 K-5: penanda menu Butuh/Histori Approval (legacy `MY_Controller:46-62`), aditif.
-            'akses_approval'      => $this->approval->aksesApproval($auth),
-            'berita_belum_dibaca' => $this->berita->tersedia() ? $this->berita->jumlahLonceng($auth) : null,
-            'tiket_belum_dibaca'  => $this->tiket->jumlahBelumDibaca($auth),
-            'diperbarui_at'       => (string) self::iso(Time::now('UTC')->toDateTimeString()),
+            'butuh_approval'          => in_array($role, self::ROLE_APPROVAL, true) ? $this->approval->total($auth, $akses) : 0,
+            'akses_approval'          => $akses,
+            'berita_belum_dibaca'     => $this->berita->tersedia() ? $this->berita->jumlahLonceng($auth) : null,
+            'tiket_belum_dibaca'      => $this->tiket->jumlahBelumDibaca($auth),
+            'diperbarui_at'           => (string) self::iso(Time::now('UTC')->toDateTimeString()),
         ];
     }
 

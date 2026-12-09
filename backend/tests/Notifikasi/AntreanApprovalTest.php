@@ -276,6 +276,45 @@ final class AntreanApprovalTest extends DatabaseTestCase
         $this->assertFalse($this->ringkasan(array_merge($atasan, ['user_level' => Role::PPPK]))['akses_approval']);
     }
 
+    /**
+     * CR-240 R2 (putusan Horii 09-12-2026): role 2 tanpa `akses_approval` (hanya approver cuti) → `butuh_approval` 0 dan
+     * `butuh-approval` kosong; begitu punya penanda petugas (atasan LKH / petugas layanan aktif) antrean cutinya
+     * terhitung. Badge ringkasan selalu = total halaman Butuh Approval.
+     */
+    public function testRole2TanpaAksesApprovalTidakPunyaBadgeR2(): void
+    {
+        // Atasan langsung cuti langkah tunggal (PyB kosong) → antrean persetujuan cuti nipA berisi 1.
+        $this->cutiMenunggu($this->nipBpo, $this->nipA);
+        $this->cutiMenunggu($this->nipBpo, $this->nipB);
+        $atasan  = $this->akunPegawai($this->nipA, Role::PEGAWAI);
+        $petugas = $this->akunPegawai($this->nipB, Role::PEGAWAI);
+
+        foreach ([$atasan, $petugas] as $akun) {
+            $r = $this->ringkasan($akun);
+            $this->assertFalse($r['akses_approval']);
+            $this->assertSame(0, $r['butuh_approval'], 'approver cuti tanpa penanda petugas tidak punya badge');
+            $this->assertSame(['total' => 0, 'grup' => [], 'riwayat' => null], $this->butuhApproval($akun));
+        }
+
+        // Atasan LKH (LKH sudah diverifikasi, jadi grup LKH 0) → akses; antrean cuti ikut terhitung.
+        $this->db->table('riwayat_lckh')->insert(['nip' => $this->nipBpo, 'tgl_laporan' => '2026-11-03', 'nama' => 'Bawahan', 'nip_atasan' => $this->nipA, 'nama_atasan' => 'Atasan', 'kegiatan' => 'Uji', 'output' => 'Uji', 'status' => 1]);
+        $r    = $this->ringkasan($atasan);
+        $data = $this->butuhApproval($atasan);
+        $this->assertTrue($r['akses_approval']);
+        $this->assertSame(['cuti' => 1], array_column($data['grup'], 'jumlah', 'kode'));
+        $this->assertSame($data['total'], $r['butuh_approval']);
+        $this->assertSame(1, $r['butuh_approval']);
+
+        // Petugas layanan aktif (jenis layanan aktif) → akses; antrean cuti terhitung, konsisten dengan halaman.
+        $this->db->table('jenis_layanan')->insert(['jenis_layanan' => 'Uji R2', 'table' => 'riwayat_tb', 'module_name' => 'tb', 'url_process' => '-', 'status' => 1]);
+        $this->db->table('petugas_layanan')->insert(['id_jenis_layanan' => (int) $this->db->insertID(), 'nip' => $this->nipB, 'status' => 1]);
+        $r    = $this->ringkasan($petugas);
+        $data = $this->butuhApproval($petugas);
+        $this->assertTrue($r['akses_approval']);
+        $this->assertSame(1, array_column($data['grup'], 'jumlah', 'kode')['cuti'] ?? null);
+        $this->assertSame($data['total'], $r['butuh_approval']);
+    }
+
     public function testEksporXlsxIkutFilterKolomLegacyAuditDanBatas(): void
     {
         $sa = $this->akun(Role::SUPER_ADMIN);
@@ -482,6 +521,31 @@ final class AntreanApprovalTest extends DatabaseTestCase
     private function ringkasan(array $akun): array
     {
         return $this->json($this->asUser($akun)->get(self::BASE . '/ringkasan'))['data'];
+    }
+
+    /**
+     * Cuti menunggu langkah tunggal oleh atasan langsung `$nipAl` (PyB kosong, status 0).
+     */
+    private function cutiMenunggu(string $nip, string $nipAl): void
+    {
+        $this->db->table('riwayat_cuti')->insert([
+            'nip'                 => $nip, 'status' => 0, 'id_jenis_cuti' => 1, 'nama_jenis_cuti' => 'Cuti Tahunan',
+            'tgl_mulai'           => '2026-12-21', 'tgl_akhir' => '2026-12-21', 'lama_cuti' => 1,
+            'nip_atasan_langsung' => $nipAl, 'nama_atasan_langsung' => 'Atasan Uji', 'nip_yang_menyetujui' => '',
+        ]);
+    }
+
+    /**
+     * @param array<string, mixed> $akun
+     *
+     * @return array<string, mixed>
+     */
+    private function butuhApproval(array $akun): array
+    {
+        $res = $this->asUser($akun)->get(self::BASE . '/butuh-approval');
+        $res->assertStatus(200);
+
+        return $this->json($res)['data'];
     }
 
     /**
