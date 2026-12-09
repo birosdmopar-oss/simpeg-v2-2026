@@ -284,8 +284,10 @@ describe('Panel lonceng pegawai (CR-242)', () => {
     await flushPromises()
     ;(document.querySelector('[data-testid="lonceng-baca-semua"]') as HTMLButtonElement).click()
     await flushPromises()
-    expect(post).toHaveBeenCalledWith('/notifikasi/baca', { semua: true })
-    expect(document.querySelector('[data-testid="lonceng-item-seminar-12"]')?.getAttribute('data-dibaca')).toBe('true')
+    // R1 F-1: hanya item panel yang belum dibaca (bukan `semua`)
+    expect(post).toHaveBeenCalledWith('/notifikasi/baca', { ids: ['seminar:12'] })
+    expect(post).not.toHaveBeenCalledWith('/notifikasi/baca', { semua: true })
+    expect(panggilanPengajuan().length).toBeGreaterThanOrEqual(2) // panel dimuat ulang
     ;(document.querySelector('[data-testid="lonceng-item-seminar-12"]') as HTMLButtonElement).click()
     await flushPromises()
     expect(router.currentRoute.value.fullPath).toBe('/notifikasi/pengajuan/seminar/12')
@@ -318,5 +320,133 @@ describe('Panel lonceng pegawai (CR-242)', () => {
     await w.get('[data-testid="topbar-bell"]').trigger('click')
     expect(w.emitted('open-notifikasi')).toHaveLength(1)
     expect(w.get('[data-testid="topbar-bell"]').attributes('aria-haspopup')).toBeUndefined()
+  })
+})
+
+describe('CR-242 R1 perbaikan review', () => {
+  it('F-2: kotak cari dibatasi 100 karakter (batas q server)', async () => {
+    const { wrapper } = await pasang(NotifikasiPage, Role.PEGAWAI, '/notifikasi?tab=pengajuan')
+    const input = wrapper.get('input[data-testid="pengajuan-cari"]').element as HTMLInputElement
+    input.value = 'x'.repeat(150)
+    input.dispatchEvent(new Event('input'))
+    await flushPromises()
+    expect(input.value).toHaveLength(100)
+  })
+
+  it.each([
+    ['2.5', 2],
+    ['abc', 1],
+    ['-3', 1],
+    ['0', 1],
+    ['3', 3],
+  ])('F-3: ?page=%s → page %i ke API', async (nilai, hasil) => {
+    daftarJawab = { ...DAFTAR(), total: 100 }
+    await pasang(NotifikasiPage, Role.PEGAWAI, `/notifikasi?tab=pengajuan&page=${nilai}`)
+    expect(panggilanPengajuan().at(-1)).toEqual(['/notifikasi/pengajuan', { params: { page: hasil, per_page: 10 } }])
+  })
+
+  it('F-4: url_fe tidak aman → tombol Lihat detail tidak tampil (daftar) dan item panel nonaktif', async () => {
+    daftarJawab = DAFTAR([
+      ITEM({ id: 'seminar:1', url_fe: 'https://contoh.invalid/x' }),
+      ITEM({ id: 'seminar:2', url_fe: '//contoh.invalid/x' }),
+      ITEM({ id: 'seminar:3', url_fe: 'javascript:alert(1)' }),
+      ITEM({ id: 'seminar:4', url_fe: '/notifikasi/pengajuan/seminar/4' }),
+    ])
+    const { wrapper } = await pasang(NotifikasiPage, Role.PEGAWAI, '/notifikasi?tab=pengajuan')
+    for (const n of [1, 2, 3]) expect(wrapper.find(`[data-testid="pengajuan-detail-seminar-${n}"]`).exists()).toBe(false)
+    expect(wrapper.find('[data-testid="pengajuan-detail-seminar-4"]').exists()).toBe(true)
+
+    const panel = await pasang(LoncengPengajuanPanel, Role.PEGAWAI, '/')
+    expect(panel.wrapper.get('[data-testid="lonceng-item-seminar-1"]').attributes('disabled')).toBeDefined()
+    await panel.wrapper.get('[data-testid="lonceng-item-seminar-1"]').trigger('click')
+    expect(panel.wrapper.emitted('tutup')).toBeUndefined()
+    expect(panel.wrapper.get('[data-testid="lonceng-item-seminar-4"]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('F-4: Detail — berkas dan Kelola Data dengan URL tidak aman diabaikan; unduh URL absolut ditolak service', async () => {
+    detailJawab = {
+      ...ITEM(),
+      approver: null,
+      nilai_diajukan: [],
+      perubahan: null,
+      berkas: [
+        { label: 'A', nama_berkas: 'luar.pdf', url_unduh: 'https://contoh.invalid/a.pdf' },
+        { label: 'B', nama_berkas: 'dalam.pdf', url_unduh: '/pegawai/1/lampiran/2/unduh' },
+      ],
+      url_kelola_data: '//contoh.invalid/kelola',
+    }
+    const { wrapper } = await pasang(DetailPengajuanPage, Role.PEGAWAI, '/notifikasi/pengajuan/seminar/12')
+    const nama = wrapper.findAll('[data-testid$="-nama"]').map((n) => n.text())
+    expect(nama).toEqual(['dalam.pdf'])
+    expect(wrapper.find('[data-testid="detail-pengajuan-kelola"]').exists()).toBe(false)
+    await expect(notifikasiService.unduhBerkasPengajuan({ label: 'A', nama_berkas: 'a.pdf', url_unduh: 'https://contoh.invalid/a.pdf' })).rejects.toThrow()
+    expect(get).not.toHaveBeenCalledWith('https://contoh.invalid/a.pdf', expect.anything())
+  })
+
+  it('F-6: Detail dibaca=true tidak memanggil POST baca', async () => {
+    detailJawab = { ...ITEM({ status: 1, status_label: 'Disetujui', reason_note: null, dibaca: true }), approver: { nama: 'Admin Contoh' }, nilai_diajukan: [], perubahan: null, berkas: [], url_kelola_data: '/pegawai/1' }
+    await pasang(DetailPengajuanPage, Role.PEGAWAI, '/notifikasi/pengajuan/seminar/12')
+    expect(post).not.toHaveBeenCalled()
+  })
+
+  it('F-7: perubahan bernilai angka/boolean dikonversi ke teks (tanpa cast)', async () => {
+    detailJawab = {
+      ...ITEM({ id: 'biodata:5', jenis: 'biodata', status: 0, status_label: 'Menunggu', dibaca: null, reason_note: null }),
+      approver: null,
+      nilai_diajukan: [],
+      perubahan: [
+        { field: 'no_hp', label: 'No. HP', lama: 812, baru: 813 },
+        { field: 'email', label: 'Email', lama: null, baru: '' },
+      ],
+      berkas: [],
+      url_kelola_data: '/pegawai/1',
+    }
+    const { wrapper } = await pasang(DetailPengajuanPage, Role.PEGAWAI, '/notifikasi/pengajuan/biodata/5')
+    const hp = wrapper.get('[data-kolom="no_hp"]').findAll('td').map((t) => t.text())
+    expect(hp.slice(1)).toEqual(['812', '813'])
+    const email = wrapper.get('[data-kolom="email"]').findAll('td').map((t) => t.text())
+    expect(email.slice(1)).toEqual(['—', '—'])
+  })
+})
+
+describe('pathAman / teksNilai (CR-242 R1)', () => {
+  it('hanya path relatif diawali satu "/"', async () => {
+    const { pathAman, teksNilai } = await import('../pengajuan')
+    expect(pathAman('/notifikasi/pengajuan/seminar/1')).toBe('/notifikasi/pengajuan/seminar/1')
+    expect(pathAman('/pegawai/1?tab=seminar')).toBe('/pegawai/1?tab=seminar')
+    for (const buruk of ['https://x.invalid/a', 'http://x', '//x.invalid', '/\\x.invalid', 'javascript:alert(1)', 'relatif/tanpa-garis', '', null, undefined]) {
+      expect(pathAman(buruk as string | null | undefined)).toBeNull()
+    }
+    expect(teksNilai(0)).toBe('0')
+    expect(teksNilai(false)).toBe('false')
+    expect(teksNilai('')).toBeNull()
+    expect(teksNilai(null)).toBeNull()
+  })
+})
+
+describe('Panel lonceng R1 F-1 (putusan Horii: hanya pengajuan di panel)', () => {
+  it('ids = hanya item panel belum dibaca; Menunggu (dibaca null) dan yang sudah dibaca tidak ikut', async () => {
+    daftarJawab = DAFTAR([
+      ITEM({ id: 'seminar:1', dibaca: false }),
+      ITEM({ id: 'pendidikan:2', jenis: 'pendidikan', status: 1, status_label: 'Disetujui', reason_note: null, dibaca: false }),
+      ITEM({ id: 'seminar:3', dibaca: true }),
+      ITEM({ id: 'alamat:4', status: 0, status_label: 'Menunggu', dibaca: null }),
+    ])
+    const { wrapper } = await pasang(LoncengPengajuanPanel, Role.PEGAWAI, '/')
+    const tombol = wrapper.get('[data-testid="lonceng-baca-semua"]')
+    expect(tombol.attributes('disabled')).toBeUndefined()
+    await tombol.trigger('click')
+    await flushPromises()
+    expect(post).toHaveBeenCalledTimes(1)
+    expect(post).toHaveBeenCalledWith('/notifikasi/baca', { ids: ['seminar:1', 'pendidikan:2'] })
+  })
+
+  it('tombol nonaktif bila semua item panel sudah dibaca (atau Menunggu), walau ada notifikasi lain belum dibaca', async () => {
+    daftarJawab = DAFTAR([ITEM({ id: 'seminar:3', dibaca: true }), ITEM({ id: 'alamat:4', status: 0, status_label: 'Menunggu', dibaca: null })])
+    const { wrapper } = await pasang(LoncengPengajuanPanel, Role.PEGAWAI, '/')
+    const tombol = wrapper.get('[data-testid="lonceng-baca-semua"]')
+    expect(tombol.attributes('disabled')).toBeDefined()
+    await tombol.trigger('click')
+    expect(post).not.toHaveBeenCalled()
   })
 })

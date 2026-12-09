@@ -15,6 +15,8 @@
 import { api } from '@/lib/axios'
 import { ambilBerkas, type BerkasUnduhan } from '@/features/kepegawaian/services/berkasUnduhan'
 
+import { pathAman } from '../pengajuan'
+
 import type {
   AntreanApproval,
   BerkasPengajuan,
@@ -252,7 +254,10 @@ export const notifikasiService = {
 
   /** CR-242: unduh berkas pengajuan lewat endpoint yang sudah ada (`url_unduh` relatif baseURL api/v1). */
   async unduhBerkasPengajuan(berkas: BerkasPengajuan): Promise<BerkasUnduhan> {
-    return ambilBerkas(berkas.url_unduh, berkas.nama_berkas || 'berkas')
+    // CR-242 R1 (F-4): hanya path relatif aman — URL absolut/`//host` ditolak supaya request tidak keluar dari baseURL api/v1.
+    const url = pathAman(berkas.url_unduh)
+    if (url === null) throw new Error('Alamat berkas tidak valid.')
+    return ambilBerkas(url, berkas.nama_berkas || 'berkas')
   },
 
   async historiApproval(query: { bulan?: string; page?: number; per_page?: number } = {}): Promise<HistoriApproval> {

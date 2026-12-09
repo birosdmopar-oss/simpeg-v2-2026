@@ -56,7 +56,7 @@ Kontrak API: `backend/app/Controllers/Api/Notifikasi/README.md`. PRD Fase 7 v2.0
     Dokumen Pendukung (`UiBarisBerkas`, unduh lewat `url_unduh`). Membuka item belum dibaca → `POST notifikasi/baca`.
     Tanpa Nomor `#PGJ`, Pengaju, alur/Riwayat Status, "Sudah Dilihat Admin", "Digantikan", "Lihat di Arsip" (data tidak ada).
   - Panel lonceng (`LoncengPengajuanPanel.vue` di slot `panel` `AppTopbar`, dipasang RedesignShell hanya role 2/6/7):
-    `GET notifikasi/pengajuan?per_page=5` saat dibuka (K-5 c, badge tidak berubah), "Tandai semua dibaca" = `baca {semua}`,
+    `GET notifikasi/pengajuan?per_page=5` saat dibuka (K-5 c, badge tidak berubah), "Tandai semua dibaca" = `baca {ids}` hanya item panel belum dibaca (R1 F-1, putusan Horii),
     klik item → Detail, "Lihat semua · History Pengajuan" → tab. Role lain: klik lonceng tetap ke `/notifikasi`.
 
 Catatan: `berita_belum_dibaca` kini angka (sumber berita F-07 aktif). `tiket_belum_dibaca` diisi BE sejak MAKE-071 (binding

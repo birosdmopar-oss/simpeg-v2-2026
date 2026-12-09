@@ -23,3 +23,21 @@ export function formatTanggalPengajuan(iso: string | null): string {
 export function formatWaktuPengajuan(iso: string | null): string {
   return formatApiDateTime(iso, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) ?? '—'
 }
+
+/**
+ * CR-242 R1 (F-4): URL dari server (`url_fe`, `url_kelola_data`, `url_unduh`) hanya dipakai bila path relatif aman —
+ * diawali satu "/" (bukan "//"), tanpa skema (`http:`, `javascript:` dst.) dan tanpa backslash. Selain itu `null` (aksi
+ * disembunyikan / diabaikan), supaya unduhan tidak pernah dikirim ke host lain lewat axios.
+ */
+export function pathAman(url: string | null | undefined): string | null {
+  if (typeof url !== 'string') return null
+  const u = url.trim()
+  if (!u.startsWith('/') || u.startsWith('//') || u.includes('\\') || /^[a-z][a-z0-9+.-]*:/i.test(u)) return null
+  return u
+}
+
+/** CR-242 R1 (F-7): nilai perubahan apa pun → teks tampilan (`null`/'' tetap null; boolean/angka → String). */
+export function teksNilai(v: unknown): string | null {
+  if (v === null || v === undefined || v === '') return null
+  return typeof v === 'string' ? v : String(v)
+}

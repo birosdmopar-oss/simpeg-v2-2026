@@ -4,7 +4,8 @@
  * `GET notifikasi/pengajuan?per_page=5`, dimuat saat panel dibuka (komponen dipasang hanya selama panel terbuka; tanpa
  * polling, badge lonceng tidak berubah). Titik biru = hasil proses yang belum dibaca (`dibaca === false`).
  *
- * - "Tandai semua dibaca" = `POST notifikasi/baca {semua: true}` yang sudah ada, lalu ringkasan lonceng dimuat ulang.
+ * - "Tandai semua dibaca" = `POST notifikasi/baca {ids}` untuk item panel yang belum dibaca saja (R1 F-1), lalu panel +
+ *   ringkasan lonceng dimuat ulang.
  * - Klik item → Detail Pengajuan (`url_fe`; halaman detail menandai dibaca). "Lihat semua · History Pengajuan" → tab
  *   History Pengajuan. Keduanya memancarkan `tutup`.
  * - Kalimat item = ringkasan data yang diajukan (server); Ditolak menampilkan "Alasan: …". Kalimat status Figma
@@ -17,7 +18,7 @@ import { isApiError } from '@/lib/axios'
 import { UiBadge, UiButton, UiSkeleton, UiStateMessage, tipeStateGalat, useToast, type StateMessageType } from '@/shared/ui'
 
 import { useRingkasanNotifikasi } from '../composables/useRingkasanNotifikasi'
-import { formatWaktuPengajuan, NADA_STATUS_PENGAJUAN } from '../pengajuan'
+import { formatWaktuPengajuan, NADA_STATUS_PENGAJUAN, pathAman } from '../pengajuan'
 import { notifikasiService } from '../services/notifikasi.service'
 import type { ItemPengajuan } from '../types'
 
@@ -43,13 +44,19 @@ onMounted(() => void muat())
 
 const adaBelum = computed(() => (items.value ?? []).some((i) => i.dibaca === false))
 
+/**
+ * CR-242 R1 F-1 (putusan Horii 09-12 "hanya pengajuan di panel"): hanya item panel yang belum dibaca yang ditandai
+ * (`baca {ids}`), bukan `semua` — notifikasi lain (Konket/LKH, Butuh Approval, berita, tiket) tidak tersentuh. Sesudahnya
+ * panel dan ringkasan lonceng dimuat ulang.
+ */
 async function tandaiSemua(): Promise<void> {
-  if (menandai.value) return
+  const ids = (items.value ?? []).filter((i) => i.dibaca === false).map((i) => i.id)
+  if (menandai.value || ids.length === 0) return
   menandai.value = true
   try {
-    await notifikasiService.baca({ semua: true })
-    items.value = (items.value ?? []).map((i) => (i.dibaca === false ? { ...i, dibaca: true } : i))
+    await notifikasiService.baca({ ids })
     void muatUlangRingkasan()
+    await muat()
   } catch (e) {
     toast.error(isApiError(e) && e.message ? e.message : 'Notifikasi gagal ditandai dibaca.')
   } finally {
@@ -58,8 +65,10 @@ async function tandaiSemua(): Promise<void> {
 }
 
 function buka(item: ItemPengajuan): void {
+  const tujuan = pathAman(item.url_fe)
+  if (!tujuan) return
   emit('tutup')
-  if (item.url_fe) void router.push(item.url_fe)
+  void router.push(tujuan)
 }
 
 function lihatSemua(): void {
@@ -103,6 +112,7 @@ function lihatSemua(): void {
           class="flex w-full flex-col gap-1 rounded-v5-md px-1 py-3 text-left transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
           :data-testid="`lonceng-item-${item.id.replace(':', '-')}`"
           :data-dibaca="item.dibaca === null ? undefined : String(item.dibaca)"
+          :disabled="!pathAman(item.url_fe)"
           @click="buka(item)"
         >
           <span class="flex items-center gap-2">

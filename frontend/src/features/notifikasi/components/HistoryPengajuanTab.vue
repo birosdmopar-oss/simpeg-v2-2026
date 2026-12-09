@@ -37,11 +37,13 @@ import {
   type TabItem,
 } from '@/shared/ui'
 
-import { formatTanggalPengajuan, NADA_STATUS_PENGAJUAN } from '../pengajuan'
+import { formatTanggalPengajuan, NADA_STATUS_PENGAJUAN, pathAman } from '../pengajuan'
 import { notifikasiService } from '../services/notifikasi.service'
 import type { DaftarPengajuan, FilterStatusPengajuan, ItemPengajuan } from '../types'
 
 const PER_PAGE = 10
+/** CR-242 R1 (F-2): batas `q` server (≤ 100 karakter; lebih → 422). */
+const MAKS_Q = 100
 const KOLOM = 6
 const TH = 'bg-slate-50 px-5 pb-3 pt-4 align-bottom text-[0.8125rem] font-semibold text-v5-text shadow-[inset_0_-1px_0_rgb(226_232_240)]'
 const STATUS: readonly FilterStatusPengajuan[] = ['menunggu', 'disetujui', 'ditolak']
@@ -66,7 +68,8 @@ const dariQuery = (kunci: string): string => {
 const jenis = computed(() => (jenisTabs.value.some((t) => t.value === dariQuery('jenis')) ? dariQuery('jenis') : 'semua'))
 const status = computed<FilterStatusPengajuan>(() => (STATUS.includes(dariQuery('status') as FilterStatusPengajuan) ? (dariQuery('status') as FilterStatusPengajuan) : ''))
 const q = computed(() => dariQuery('q'))
-const page = computed(() => Math.max(1, Number(dariQuery('page')) || 1))
+// CR-242 R1 (F-3): `?page=` dinormalkan ke bilangan bulat ≥ 1 (mis. "2.5"/"abc"/"-1" → 2/1/1).
+const page = computed(() => Math.max(1, Number.parseInt(dariQuery('page'), 10) || 1))
 const cari = ref(q.value)
 
 const data = ref<DaftarPengajuan | null>(null)
@@ -134,7 +137,8 @@ const opsiStatus = computed<SelectOption[]>(() =>
 const adaFilter = computed(() => Boolean(status.value || q.value || jenis.value !== 'semua'))
 
 function lihat(row: ItemPengajuan): void {
-  if (row.url_fe) void router.push(row.url_fe)
+  const tujuan = pathAman(row.url_fe)
+  if (tujuan) void router.push(tujuan)
 }
 </script>
 
@@ -162,7 +166,7 @@ function lihat(row: ItemPengajuan): void {
         />
       </div>
       <div class="w-full sm:ml-auto sm:w-72">
-        <UiSearchInput v-model="cari" placeholder="Cari jenis atau data pengajuan" label="Cari pengajuan" data-testid="pengajuan-cari" />
+        <UiSearchInput v-model="cari" placeholder="Cari jenis atau data pengajuan" label="Cari pengajuan" :max-chars="MAKS_Q" data-testid="pengajuan-cari" />
       </div>
     </div>
 
@@ -220,6 +224,7 @@ function lihat(row: ItemPengajuan): void {
               <td class="whitespace-nowrap px-5 py-4 text-[0.875rem] text-v5-text">{{ formatTanggalPengajuan(row.tanggal_diproses) }}</td>
               <td class="sticky right-0 bg-white px-5 py-4 text-right">
                 <UiIconButton
+                  v-if="pathAman(row.url_fe)"
                   :icon="Eye"
                   :label="`Lihat detail ${row.label_jenis}`"
                   :testid="`pengajuan-detail-${row.id.replace(':', '-')}`"

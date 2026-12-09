@@ -37,7 +37,7 @@ import {
 import { formatTanggalIndonesia } from '@/shared/utils/dateTime'
 
 import { useRingkasanNotifikasi } from '../composables/useRingkasanNotifikasi'
-import { formatWaktuPengajuan, NADA_STATUS_PENGAJUAN } from '../pengajuan'
+import { formatWaktuPengajuan, NADA_STATUS_PENGAJUAN, pathAman, teksNilai } from '../pengajuan'
 import { notifikasiService } from '../services/notifikasi.service'
 import type { BerkasPengajuan, DetailPengajuan } from '../types'
 
@@ -90,8 +90,12 @@ async function tandaiDibaca(idNotif: string): Promise<void> {
 
 watch([jenis, id], () => void muat(), { immediate: true })
 
+/** CR-242 R1 (F-4): tautan Kelola Data dan berkas hanya bila path relatif aman. */
+const urlKelola = computed(() => pathAman(detail.value?.url_kelola_data))
+const berkasAman = computed(() => (detail.value?.berkas ?? []).filter((b) => pathAman(b.url_unduh) !== null))
+
 const perubahan = computed(() =>
-  detail.value?.perubahan ? detail.value.perubahan.map((p) => ({ kolom: p.field, lama: p.lama as string | null, baru: p.baru as string | null })) : null,
+  detail.value?.perubahan ? detail.value.perubahan.map((p) => ({ kolom: p.field, lama: teksNilai(p.lama), baru: teksNilai(p.baru) })) : null,
 )
 
 /** Nilai yang diajukan: kosong → "—"; tanggal `YYYY-MM-DD` → "3 Maret 2021"; boolean → Ya/Tidak. */
@@ -193,11 +197,11 @@ function kembali(): void {
           </div>
         </section>
 
-        <section v-if="detail.berkas.length" aria-labelledby="detail-pengajuan-berkas" data-testid="detail-pengajuan-berkas">
+        <section v-if="berkasAman.length" aria-labelledby="detail-pengajuan-berkas" data-testid="detail-pengajuan-berkas">
           <h3 id="detail-pengajuan-berkas" class="mb-3 text-[0.9375rem] font-semibold text-v5-text">Dokumen Pendukung</h3>
           <div class="flex flex-col gap-2">
             <UiBarisBerkas
-              v-for="(b, i) in detail.berkas"
+              v-for="(b, i) in berkasAman"
               :key="b.url_unduh"
               :nama="b.nama_berkas || b.label"
               bisa-unduh
@@ -211,7 +215,7 @@ function kembali(): void {
 
         <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <UiButton variant="secondary" data-testid="detail-pengajuan-kembali" @click="kembali">Kembali ke History</UiButton>
-          <UiButton v-if="detail.url_kelola_data" variant="primary" data-testid="detail-pengajuan-kelola" @click="router.push(detail.url_kelola_data)">
+          <UiButton v-if="urlKelola" variant="primary" data-testid="detail-pengajuan-kelola" @click="router.push(urlKelola)">
             Lihat di Kelola Data
           </UiButton>
         </div>
