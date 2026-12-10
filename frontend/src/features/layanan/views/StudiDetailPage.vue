@@ -11,7 +11,7 @@
  * ekstensi, tanpa ukuran). Periode tetap tanggal penuh (D-5). Path berkas mentah (`file_sp`, `file_1..3`) tidak dipakai.
  */
 import { Plus } from 'lucide-vue-next'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
@@ -40,13 +40,17 @@ const cfg = STUDI_CONFIG[props.jenis]
 const service: StudiService = props.jenis === 'tb' ? tbService : ibService
 const route = useRoute()
 const router = useRouter()
-const id = computed(() => Number(route.params.id))
+/** CR-258: id rute; `null` bila param kosong/tidak valid (mis. rute sudah berpindah) → tidak memuat. */
+const id = computed<number | null>(() => {
+  const n = Number(route.params.id)
+  return Number.isInteger(n) && n > 0 ? n : null
+})
 
 const crumbs = computed(() => [
   { label: 'Home', to: { name: 'home' } },
   { label: 'Layanan' },
   { label: cfg.judul, to: { name: cfg.routeList } },
-  { label: detail.value?.nama ?? `#${id.value}` },
+  { label: detail.value?.nama ?? `#${id.value ?? ''}` },
 ])
 
 const detail = ref<StudiDetail | null>(null)
@@ -55,26 +59,35 @@ const memuat = ref(false)
 const failure = ref<string | null>(null)
 const notice = ref('')
 
+/** CR-258: token urutan — respons detail lama yang datang terlambat (id sudah berganti) diabaikan. */
+let token = 0
+
 async function muat(): Promise<void> {
+  const sasaran = id.value
+  if (sasaran === null) return
+  const saya = ++token
   memuat.value = true
   failure.value = null
   try {
-    detail.value = await service.detail(id.value)
+    const hasil = await service.detail(sasaran)
+    if (saya !== token) return
+    detail.value = hasil
   } catch (err) {
+    if (saya !== token) return
     detail.value = null
     failure.value = describeApiError(err).message
   } finally {
-    memuat.value = false
+    if (saya === token) memuat.value = false
   }
 }
 
+// CR-258: detail dimuat oleh watcher id (di akhir script); opsi (label slot berkas) cukup sekali.
 onMounted(async () => {
   try {
     opsi.value = await service.opsi()
   } catch {
     opsi.value = null
   }
-  void muat()
 })
 
 const labelSlot = (tag: string | null): string => opsi.value?.slot_berkas.find((s) => s.tag === tag)?.label ?? tag ?? 'Berkas'
@@ -94,6 +107,7 @@ function onSelesai(pesan: string): void {
 
 async function unduhLampiran(idAttachment: number, tag: string | null): Promise<void> {
   try {
+    if (id.value === null) return
     simpanBerkas(await service.lampiran(id.value, idAttachment, `${cfg.jenis}-${labelSlot(tag)}`))
   } catch (err) {
     failure.value = describeApiError(err).message
@@ -102,6 +116,7 @@ async function unduhLampiran(idAttachment: number, tag: string | null): Promise<
 
 async function unduhSurat(): Promise<void> {
   try {
+    if (id.value === null) return
     simpanBerkas(await service.surat(id.value, `${cfg.jenis}-surat`))
   } catch (err) {
     failure.value = describeApiError(err).message
@@ -131,6 +146,7 @@ async function unduhSuratBaris(idAttachment: number): Promise<void> {
   mengunduh.value = `s-${idAttachment}`
   try {
     // CR-251 R1 F-7: unduh berkas baris itu lewat endpoint lampiran ber-id (BE menerima kode surat), bukan selalu surat terbaru.
+    if (id.value === null) return
     simpanBerkas(await service.lampiran(id.value, idAttachment, `${cfg.jenis}-surat`))
   } catch (err) {
     failure.value = describeApiError(err).message
@@ -179,6 +195,7 @@ async function konfirmasiHapus(): Promise<void> {
 
 async function hapusPengajuan(): Promise<void> {
   try {
+    if (id.value === null) return
     await service.hapus(id.value)
     await router.push({ name: cfg.routeList })
   } catch (err) {
@@ -188,6 +205,34 @@ async function hapusPengajuan(): Promise<void> {
 }
 
 const bolehPerpanjangan = computed(() => detail.value?.aksi.perpanjangan === true && cfg.perpanjanganDiizinkan)
+
+/**
+ * CR-258: Vue Router memakai ulang halaman ini saat berpindah detail → detail (lonceng, back/forward, tautan). Saat id
+ * berubah, keadaan detail lama dibersihkan (data, galat, notice, unduhan, dialog) lalu detail baru dimuat; param kosong
+ * (meninggalkan halaman) tidak memicu GET.
+ */
+function bersihkan(): void {
+  token++
+  detail.value = null
+  failure.value = null
+  notice.value = ''
+  mengunduh.value = null
+  formOpen.value = false
+  proses.value = { open: false, aksi: 'setujui' }
+  perpan.value = { open: false, row: null }
+  hapus.value = { open: false, loading: false, perpanjangan: null }
+  hapusInduk.value = false
+}
+
+watch(
+  id,
+  (baru, lama) => {
+    if (baru === null) return
+    if (lama !== undefined && lama !== baru) bersihkan()
+    void muat()
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
