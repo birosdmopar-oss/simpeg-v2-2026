@@ -8,7 +8,9 @@
  * CR-248 (V5 Fase 4, Figma B-01..B-05/B-17): satu `UiCard glass fill` berjudul "Daftar Cuti" dengan subjudul = label tab
  * (D-4, tanpa teks baru), tab `underline-v5` (angka Perlu Persetujuan = `UiCountBadge`), `UiTableToolbar` (Ajukan Cuti
  * kiri; Status + cari kanan), galat/offline `UiStateMessage` + Muat Ulang, notice V5. Dialog hapus = teks B-17 (D-6),
- * tombol "Ya, hapus". Tab/aksi persetujuan dan Monitoring tidak diubah (CR-249).
+ * tombol "Ya, hapus".
+ * CR-249 (Flow 20/21): subjek dialog proses "<Jenis> - <Nama>" (D-6); galat aksi baris → toast + muat ulang (D-7,
+ * lihat `useCutiAksi`). Tab, kolom, isi menu ⋮, dan hak aksi tidak berubah.
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Plus } from 'lucide-vue-next'
@@ -98,10 +100,11 @@ async function muatJumlahPersetujuan(): Promise<void> {
   }
 }
 
-const aksi = useCutiAksi(async () => {
+async function muatUlang(): Promise<void> {
   await muat()
   void muatJumlahPersetujuan()
-})
+}
+const aksi = useCutiAksi(muatUlang, muatUlang)
 
 function lihatDetail(row: CutiItem): void {
   void router.push({ name: LAYANAN_ROUTE.CUTI_DETAIL, params: { id: row.id } })
@@ -164,7 +167,7 @@ const tampilkanPegawai = computed(() => tab.value !== 'saya')
 /** D-4: subjudul kartu = label tab aktif. */
 const subjudul = computed(() => tabs.value.find((t) => t.value === tab.value)?.label ?? '')
 const adaFilter = computed(() => status.value !== '' || search.value.trim() !== '')
-const subjekProses = computed(() => (aksi.prosesRow.value ? `cuti ${aksi.prosesRow.value.nama} (${aksi.prosesRow.value.nama_jenis_cuti})` : ''))
+const subjekProses = computed(() => (aksi.prosesRow.value ? `${aksi.prosesRow.value.nama_jenis_cuti} - ${aksi.prosesRow.value.nama}` : ''))
 
 // CR-072 butir 8: fokus kembali ke ⋮ baris setelah dialog proses/hapus ditutup (Esc, Batal, atau selesai).
 function selectorMenuCuti(): string | null {

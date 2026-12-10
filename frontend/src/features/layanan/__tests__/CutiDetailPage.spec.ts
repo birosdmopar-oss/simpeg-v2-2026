@@ -13,6 +13,7 @@ import { Role } from '@/features/auth/types'
 import type { ApiError } from '@/lib/axios'
 import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/rowActionsMenu.helpers'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
+import { useToast } from '@/shared/ui'
 
 import { cutiService } from '../services/cuti.service'
 import type { CutiDetail } from '../types'
@@ -324,7 +325,10 @@ describe('CutiDetailPage — R1 CR-248', () => {
     const { wrapper } = await mountPage()
     await wrapper.get('[data-testid="cuti-lampiran-unduh"]').trigger('click')
     await flushPromises()
-    expect(wrapper.get('[data-testid="cuti-detail-notice"]').text()).toContain('tidak ditemukan')
+    // CR-249 R1 F-2: galat unduh di halaman detail = toast (sama dengan jalur ⋮), bukan notice; tanpa muat ulang.
+    expect(useToast().items.value.map((t) => [t.type, t.message])).toEqual([['error', expect.stringContaining('tidak ditemukan')]])
+    expect(wrapper.find('[data-testid="cuti-detail-notice"]').exists()).toBe(false)
+    expect(svc.detail).toHaveBeenCalledTimes(1)
     svc.lampiran.mockResolvedValue({ blob: new Blob(['x']), nama: 'bukti.pdf' } as never)
     const klik = unduhan()
     await wrapper.get('[data-testid="cuti-lampiran-unduh"]').trigger('click')
