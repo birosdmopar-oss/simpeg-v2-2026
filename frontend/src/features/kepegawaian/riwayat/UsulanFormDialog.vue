@@ -18,6 +18,7 @@ import type { RiwayatRow } from '../types'
 
 import { fieldVisible, fieldWajib } from './riwayat.config'
 import type { BerkasMap } from './riwayat.service'
+import { adaBerkas } from './penandaBerkas'
 import type { BerkasKolomDef, UsulanConfig } from './usulan.config'
 
 const props = withDefaults(
@@ -64,7 +65,7 @@ const visibleBerkas = computed(() => props.config.berkas)
 function wajib(def: BerkasKolomDef): boolean {
   if (!def.wajib) return false
   if (def.wajibBila && !fieldVisible({ name: '', label: '', type: 'text', showWhen: def.wajibBila }, values)) return false
-  return props.row === null || String(props.row[def.kolom] ?? '').trim() === ''
+  return props.row === null || !adaBerkas(props.row[def.kolom])
 }
 
 function onFile(def: BerkasKolomDef, file: File | null): void {
@@ -138,7 +139,7 @@ const error = (key: string): string => errors.value[key] ?? (serverDijawab[key] 
             appearance="dropzone"
             @change="(file) => onFile(def, file)"
           />
-          <p v-if="row && row[def.kolom]" class="mt-1 text-caption text-v5-text-muted">Sudah ada; pilih berkas untuk mengganti.</p>
+          <p v-if="row && adaBerkas(row[def.kolom])" class="mt-1 text-caption text-v5-text-muted">Sudah ada; pilih berkas untuk mengganti.</p>
           <p v-if="error(`berkas.${def.kolom}`)" role="alert" class="mt-1 text-caption text-danger" :data-testid="`usulan-berkas-error-${def.kolom}`">
             {{ error(`berkas.${def.kolom}`) }}
           </p>

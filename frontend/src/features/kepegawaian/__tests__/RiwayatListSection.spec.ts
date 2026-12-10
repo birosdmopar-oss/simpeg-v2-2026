@@ -750,8 +750,8 @@ describe('RiwayatListSection — SKP periodik, AK, AK SIASN (MAKE-008)', () => {
 
   it('SKP periodik: tanpa Tambah; Edit = unggah arsip saja (wajib bila kosong) → update(…, [], {}, { f_arsip_1 }); ⋮ Berkas mengunduh', async () => {
     svc.list.mockResolvedValue([
-      { id_riwayat_skp_periodik: 9, nip: NIP, tahun_skp: 2024, status: 1, f_arsip_1: null },
-      { id_riwayat_skp_periodik: 10, nip: NIP, tahun_skp: 2023, status: 1, f_arsip_1: 'arsip/x/skp.pdf' },
+      { id_riwayat_skp_periodik: 9, nip: NIP, tahun_skp: 2024, status: 1, f_arsip_1: { ada: false, format: null } },
+      { id_riwayat_skp_periodik: 10, nip: NIP, tahun_skp: 2023, status: 1, f_arsip_1: { ada: true, format: 'pdf' } },
     ] as never)
     svc.update.mockResolvedValue({})
     svc.unduhKolomBerkas.mockResolvedValue(new Blob(['%PDF']))
@@ -846,8 +846,8 @@ describe('RiwayatListSection — aturan form legacy SKP & AK Current (perbaikan 
 
   it('AK edit Current AK (jenis_ak 1): jumlah AK menampilkan nilai tersimpan dan tidak dihitung ulang', async () => {
     svc.list.mockResolvedValue([
-      { id_riwayat_ak: 3, nip: NIP, jenis_ak: 1, no_hpak: 'PAK-1', tgl_pak: '2020-01-01', ak_terakhir: 25, pengajuan_ak: 12.5, nilai_ak: 123.5, file_pak: 'x.pdf', status: 1 },
-      { id_riwayat_ak: 4, nip: NIP, jenis_ak: 2, no_hpak: 'PAK-2', tgl_pak: '2021-01-01', ak_terakhir: 25, pengajuan_ak: 12.5, nilai_ak: 37.5, file_pak: 'x.pdf', status: 1 },
+      { id_riwayat_ak: 3, nip: NIP, jenis_ak: 1, no_hpak: 'PAK-1', tgl_pak: '2020-01-01', ak_terakhir: 25, pengajuan_ak: 12.5, nilai_ak: 123.5, file_pak: { ada: true, format: 'pdf' }, status: 1 },
+      { id_riwayat_ak: 4, nip: NIP, jenis_ak: 2, no_hpak: 'PAK-2', tgl_pak: '2021-01-01', ak_terakhir: 25, pengajuan_ak: 12.5, nilai_ak: 37.5, file_pak: { ada: true, format: 'pdf' }, status: 1 },
     ] as never)
     const wrapper = await mountTab({}, ak)
     await selectRowAction(wrapper, 'riwayat-actions-3', 'edit')
@@ -900,7 +900,7 @@ describe('RiwayatListSection — pratinjau isian turunan AK (MAKE-017)', () => {
   })
 
   it('galat pratinjau tampil sebagai pesan; form tetap bisa diisi. Edit tidak memuat pratinjau', async () => {
-    svc.list.mockResolvedValue([{ id_riwayat_ak: 4, nip: NIP, jenis_ak: 2, no_hpak: 'PAK-2', tgl_pak: '2021-01-01', ak_terakhir: 25, pengajuan_ak: 12.5, nilai_ak: 37.5, file_pak: 'x.pdf', status: 1 }] as never)
+    svc.list.mockResolvedValue([{ id_riwayat_ak: 4, nip: NIP, jenis_ak: 2, no_hpak: 'PAK-2', tgl_pak: '2021-01-01', ak_terakhir: 25, pengajuan_ak: 12.5, nilai_ak: 37.5, file_pak: { ada: true, format: 'pdf' }, status: 1 }] as never)
     svc.pratinjau.mockRejectedValue(apiError(403))
     const wrapper = await mountTab({}, ak)
     await openCreate(wrapper)
