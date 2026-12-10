@@ -30,6 +30,7 @@ import { Role } from '@/features/auth/types'
 import type { ApiError } from '@/lib/axios'
 import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/rowActionsMenu.helpers'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
+import { useToast } from '@/shared/ui'
 
 import EsignDialog from '../components/EsignDialog.vue'
 import { cutiService } from '../services/cuti.service'
@@ -89,6 +90,7 @@ afterEach(() => {
   document.body.innerHTML = ''
   window.sessionStorage.clear()
   window.localStorage.clear()
+  useToast().clear()
 })
 enableAutoUnmount(afterEach)
 
@@ -360,7 +362,11 @@ describe('CutiPage — cek sertifikat sebelum passphrase', () => {
 
     expect(svc.esignStatus).toHaveBeenCalledWith(7, false)
     expect(q('[data-testid="esign-dialog"]')).toBeNull()
-    expect(q('[data-testid="cuti-notice"]')?.textContent).toContain('tidak aktif')
+    // CR-249 (D-7): galat aksi baris tampil sebagai toast, bukan notice di atas tabel.
+    expect(useToast().items.value.map((t) => [t.type, t.message])).toEqual([['error', expect.stringContaining('tidak aktif')]])
+    expect(q('[data-testid="cuti-notice"]')).toBeNull()
+    // CR-249 R1 F-4: cek sertifikat yang gagal tidak memuat ulang daftar (data tidak berubah).
+    expect(svc.list.mock.calls.filter((c) => c[0].per_page !== 1)).toHaveLength(1)
   })
 
   it('layanan tidak terhubung: pesan galat, coba lagi berhasil membuka dialog', async () => {
@@ -371,7 +377,7 @@ describe('CutiPage — cek sertifikat sebelum passphrase', () => {
     await selectRowAction(wrapper, 'cuti-actions-7', 'esign')
     await flushPromises()
     expect(q('[data-testid="esign-dialog"]')).toBeNull()
-    expect(q('[data-testid="cuti-notice"]')?.textContent).toContain('tidak dapat dihubungi')
+    expect(useToast().items.value.map((t) => [t.type, t.message])).toEqual([['error', expect.stringContaining('tidak dapat dihubungi')]])
 
     await selectRowAction(wrapper, 'cuti-actions-7', 'esign')
     await flushPromises()

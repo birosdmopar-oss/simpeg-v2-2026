@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use Closure;
 use CodeIgniter\Model;
 use Throwable;
 
@@ -26,11 +27,24 @@ abstract class BaseAuditableModel extends Model
     protected bool $auditEnabled = true;
 
     /**
+     * CR-243: kunci non-kolom di `after_json` berisi NAMA kolom termasker yang berubah pada update itu (tanpa nilai).
+     */
+    public const KUNCI_DIMASKER_BERUBAH = '_dimasker_berubah';
+
+    /**
      * Kolom sensitif yang nilainya dimasking di before/after JSON (mis. hash password).
      *
      * @var list<string>
      */
     protected array $auditMaskedFields = [];
+
+    /**
+     * CR-243: kunci non-kolom yang dipasang pemanggil untuk penulisan audit berikutnya (mis. `id_pegawai_hist` saat
+     * approval menyalin biodata), lihat {@see self::denganCatatanAudit()}. Hanya menempel di `after_json`.
+     *
+     * @var array<string, bool|float|int|string>
+     */
+    private array $auditCatatan = [];
 
     /**
      * Snapshot row sebelum update/delete, di-key oleh primary key.
@@ -189,14 +203,25 @@ abstract class BaseAuditableModel extends Model
     public function writeAudit(string $event, string|int $entityId, ?array $before, ?array $after, ?string $entity = null): void
     {
         try {
-            $actor = $this->currentActor();
+            $actor   = $this->currentActor();
+            $berubah = $this->kolomTermaskerBerubah($before, $after);
+            $before  = $this->maskSensitive($before);
+            $after   = $this->maskSensitive($after);
+
+            if ($after !== null) {
+                if ($berubah !== []) {
+                    $after[self::KUNCI_DIMASKER_BERUBAH] = $berubah;
+                }
+
+                $after += $this->auditCatatan;
+            }
 
             $this->auditLogModel()->record(
                 $entity ?? $this->table,
                 $entityId,
                 $event,
-                $this->maskSensitive($before),
-                $this->maskSensitive($after),
+                $before,
+                $after,
                 $actor['id'],
                 $actor['nip'],
             );
@@ -209,6 +234,56 @@ abstract class BaseAuditableModel extends Model
                 'msg'    => $e->getMessage(),
             ]);
         }
+    }
+
+    /**
+     * CR-243: jalankan `$work` dengan kunci non-kolom tambahan di `after_json` setiap audit yang ditulis model ini selama
+     * `$work` berjalan. Kunci yang bentrok dengan nama kolom diabaikan (kolom menang).
+     *
+     * @template T
+     *
+     * @param array<string, bool|float|int|string> $catatan
+     * @param Closure(): T                         $work
+     *
+     * @return T
+     */
+    public function denganCatatanAudit(array $catatan, Closure $work): mixed
+    {
+        $sebelum            = $this->auditCatatan;
+        $this->auditCatatan = $catatan;
+
+        try {
+            return $work();
+        } finally {
+            $this->auditCatatan = $sebelum;
+        }
+    }
+
+    /**
+     * CR-243: nama kolom termasker yang nilainya berubah (dihitung SEBELUM masker; hanya nama, tanpa nilai). Kosong bila
+     * model tidak punya kolom termasker, salah satu sisi tidak ada (create/delete), atau tidak ada yang berubah — sehingga
+     * audit model lain tidak bergeser.
+     *
+     * @param array<string, mixed>|null $before
+     * @param array<string, mixed>|null $after
+     *
+     * @return list<string>
+     */
+    private function kolomTermaskerBerubah(?array $before, ?array $after): array
+    {
+        if ($before === null || $after === null || $this->auditMaskedFields === []) {
+            return [];
+        }
+
+        $berubah = [];
+
+        foreach ($this->auditMaskedFields as $field) {
+            if (array_key_exists($field, $before) && array_key_exists($field, $after) && (string) ($before[$field] ?? '') !== (string) ($after[$field] ?? '')) {
+                $berubah[] = $field;
+            }
+        }
+
+        return $berubah;
     }
 
     /**

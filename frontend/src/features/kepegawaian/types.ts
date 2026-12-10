@@ -10,6 +10,8 @@
 import type { ApprovalPayload } from '@/shared/components/approvalActions'
 import type { StatusRiwayat } from '@/shared/components/statusRiwayat'
 
+import type { PenandaBerkas } from './riwayat/penandaBerkas'
+
 export { PEGAWAI_LIST_ROLES } from './roles'
 export { STATUS_RIWAYAT, STATUS_RIWAYAT_LABELS, type StatusRiwayat } from '@/shared/components/statusRiwayat'
 
@@ -166,6 +168,35 @@ export interface AksiPegawai {
   koreksi_nip: boolean
   /** B-04 (MAKE-011): ada pengajuan menunggu yang boleh diproses pemanggil (role 1/3 + lingkup proses). */
   proses_biodata: boolean
+  /** CR-243: tab "Riwayat Perubahan" (role 1/3 dalam lingkup); FE hanya membaca penanda ini. */
+  lihat_riwayat_perubahan?: boolean
+}
+
+/** Satu kolom berubah pada Riwayat Perubahan (CR-243); kolom disamarkan bisa `lama`/`baru` = null (hanya "diubah"). */
+export interface PerubahanKolom {
+  kolom: string
+  label: string
+  lama: string | null
+  baru: string | null
+  disamarkan: boolean
+}
+
+/** Satu entri `GET pegawai/{nip}/riwayat-perubahan` (CR-243; `waktu` UTC). */
+export interface RiwayatPerubahanItem {
+  id: number
+  waktu: string
+  sumber: 'langsung' | 'approval' | 'lain' | 'koreksi_nip'
+  id_pengajuan: number | null
+  pelaku: { nama: string; peran: string | null }
+  perubahan: PerubahanKolom[]
+}
+
+export interface RiwayatPerubahanResponse {
+  items: RiwayatPerubahanItem[]
+  total: number
+  page: number
+  per_page: number
+  terpotong: boolean
 }
 
 /** Satu kolom yang berubah pada pengajuan biodata (`foto`: lama/baru = ada foto atau tidak). */
@@ -240,7 +271,12 @@ export interface PegawaiListItem
   tmt_jabatan: string | null
   gol_ruang: string | null
   pangkat: string | null
+  /** CR-243 (K-1 B): ada pengajuan biodata yang menunggu verifikasi (penanda "Ada perubahan diproses"). */
+  ada_pengajuan_biodata?: boolean
 }
+
+/** Kunci item ⋮ baris Daftar Pegawai (CR-243 menambah "Edit Biodata"). */
+export type AksiPegawaiBaris = 'detail' | 'edit-biodata' | 'hapus'
 
 /** Kriteria pencarian lanjutan (B-20 penutup, MAKE-014; legacy advsearch). */
 export interface KriteriaPencarian {
@@ -423,9 +459,10 @@ export interface RiwayatMutasiJabatan extends RiwayatBase {
   kredit_jft: number | null
   no_induk_jft: string | null
   status_jft: number | null
-  ser_dosen: string | null
-  f_spmt: string | null
-  f_bapel: string | null
+  /** CR-256: kolom berkas = penanda `{ada, format}` (bukan path). */
+  ser_dosen: PenandaBerkas
+  f_spmt: PenandaBerkas
+  f_bapel: PenandaBerkas
   keterangan: string | null
 }
 
@@ -580,8 +617,8 @@ export interface RiwayatSkpPeriodik extends Omit<RiwayatBase, 'reason_note'> {
   waktu_dinilai: string | null
   pegawai_penilai_id: string | null
   golru: string | null
-  f_arsip_1: string | null
-  f_arsip_2: string | null
+  f_arsip_1: PenandaBerkas
+  f_arsip_2: PenandaBerkas
 }
 
 /** `riwayat_hukdis` (slug `hukdis`). */
@@ -639,7 +676,7 @@ export interface RiwayatAk extends RiwayatBase {
   mker_th_pang: number | null
   mker_bl_pang: number | null
   keterangan: string | null
-  file_pak: string | null
+  file_pak: PenandaBerkas
 }
 
 /** `riwayat_ak_siasn` (slug `ak-siasn`; tanpa `reason_note` di DDL). */
@@ -662,8 +699,9 @@ export interface RiwayatAkSiasn extends Omit<RiwayatBase, 'reason_note'> {
   is_angka_kredit_pertama: string | null
   is_integrasi: string | null
   is_konversi: string | null
-  f_pak_siasn: string | null
-  f_pak: string | null
+  /** CR-256: kolom berkas = penanda `{ada, format}` (bukan path). */
+  f_pak_siasn: PenandaBerkas
+  f_pak: PenandaBerkas
   sumber: string | null
   is_pemenuhan_kp: string | null
   keterangan: string | null

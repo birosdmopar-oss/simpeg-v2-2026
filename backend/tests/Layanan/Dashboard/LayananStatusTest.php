@@ -124,6 +124,21 @@ final class LayananStatusTest extends DatabaseTestCase
         $this->assertSame('Swasta - PT Uji, 01-01-2010 s/d 31-12-2012', $pmk['ringkasan']);
     }
 
+    /**
+     * CR-255: di dasbor, tahap yang menolak ber-state 'rejected' (PMK ditolak PIC; cuti ditolak atasan → pejabat tetap 'todo').
+     */
+    public function testTahapYangMenolakBerStateRejected(): void
+    {
+        $this->db->table('riwayat_pmk_req')->where('id_riwayat_pmk_req', $this->id['pmk'])->update(['status' => 2]);
+        $this->db->table('riwayat_cuti')->where('id_riwayat_cuti', $this->id['cuti'])->update(['status' => 2, 'status_al' => 2]);
+
+        $hasil = $this->dasbor($this->pegawai);
+
+        $this->assertSame(['done', 'rejected', 'done'], array_column($this->item($hasil, 'pmk')['tahap'], 'state'));
+        $this->assertSame(['done', 'rejected', 'todo', 'done'], array_column($this->item($hasil, 'cuti')['tahap'], 'state'));
+        $this->assertNotContains('rejected', array_column($this->item($hasil, 'tb')['tahap'], 'state'));
+    }
+
     public function testPetugasCutiAlPybDanPicAktifSaja(): void
     {
         [$picTb]  = $this->aktorStudi(Role::PEGAWAI);

@@ -81,6 +81,7 @@ function normalisasiDetail(raw: Record<string, unknown>): CutiDetail {
         jenis: s.jenis === 'tte' ? 'tte' : 'belum_tte',
         display_name: teksOrNull(s.display_name),
         created_at: teksOrNull(s.created_at),
+        file_ext: teksOrNull(s.file_ext),
       }),
     ),
     riwayat_approval: {

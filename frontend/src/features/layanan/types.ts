@@ -6,7 +6,8 @@
 /** Nada badge dari server (`nada_status`) — sama dengan `UiBadge`. */
 export type NadaStatus = 'neutral' | 'primary' | 'success' | 'warning' | 'danger' | 'info' | 'secondary'
 
-export type StateTahap = 'done' | 'current' | 'todo'
+/** `rejected` (CR-255) = tahap yang menolak pengajuan; dikirim server, ditampilkan merah oleh Stepper chip. */
+export type StateTahap = 'done' | 'current' | 'todo' | 'rejected'
 
 /** Satu langkah stepper dari `tahap[]`. */
 export interface TahapLayanan {
@@ -52,6 +53,8 @@ export interface SuratCuti {
   jenis: 'belum_tte' | 'tte'
   display_name: string | null
   created_at: string | null
+  /** CR-253 K-3 (a): ekstensi berkas surat dari `document_attachment` (mis. "pdf"); null bila tidak dikirim. */
+  file_ext: string | null
 }
 
 export interface KetuaTimCuti {
@@ -240,6 +243,8 @@ export interface PmkItem extends TampilanStatus {
   status: number
   reason_note: string | null
   berkas: Record<KolomBerkasPmk, boolean>
+  /** CR-253 K-3 (a): ekstensi berkas per kolom (mis. "pdf") dari server; null bila berkas tidak ada / tanpa ekstensi. */
+  format_berkas: Record<KolomBerkasPmk, string | null>
   /** Server: aksi proses yang boleh pada status sekarang (kosong bila bukan PIC atau status final). */
   aksi_tersedia: AksiProsesPmk[]
   created_at: string | null

@@ -270,7 +270,11 @@ final class BiodataService implements BiodataServiceInterface
             $param['updated_at']  = $sekarang;
             $param['updated_by']  = $auth->idPengguna();
             $lamaSimapi           = PencatatPerubahan::baca($db, 'pegawai', 'nip', $nip);
-            $pegawaiModel->withActor($auth, static fn () => $pegawaiModel->update($nip, $param));
+            // CR-243 (K-12): penanda jalur di audit supaya Riwayat Perubahan bisa menulis "diubah langsung".
+            $pegawaiModel->denganCatatanAudit(
+                [RiwayatPerubahanBiodata::KUNCI_JALUR => 'langsung'],
+                static fn () => $pegawaiModel->withActor($auth, static fn () => $pegawaiModel->update($nip, $param)),
+            );
             PencatatPerubahan::sesudahUbah($db, 'pegawai', 'nip', $nip, $lamaSimapi); // MAKE-060 A5b
 
             // B-05 [K] trigger pegawai_afUpd (D1:7975): status 1 → 2 menonaktifkan akun UserLevel 2 (PNS) + sesi dicabut.

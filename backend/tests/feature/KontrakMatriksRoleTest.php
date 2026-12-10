@@ -439,6 +439,7 @@ final class KontrakMatriksRoleTest extends CIUnitTestCase
             'POST api/v1/pegawai'                            => [1],             // add
             'DELETE api/v1/pegawai/([^/]+)'                  => [1],             // delete
             'POST api/v1/pegawai/([^/]+)/koreksi-nip'        => [1],             // edit_nip
+            'GET api/v1/pegawai/([^/]+)/riwayat-perubahan'   => [1, 3],          // CR-243 Riwayat Perubahan (lingkup di service)
             'GET api/v1/biodata/pengajuan'                   => [1, 3],          // process (antrean)
             'POST api/v1/biodata/pengajuan/([0-9]+)/process' => [1, 3],       // process
             // detail (UL_ALL) / edit (1,2,3,6,7) / print_drh: lingkup & role dicek PegawaiService.

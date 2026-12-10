@@ -57,6 +57,7 @@ import BerkasKolomDialog from './BerkasKolomDialog.vue'
 import KeluargaAnakDialog from './KeluargaAnakDialog.vue'
 import RiwayatLampiranDialog from './RiwayatLampiranDialog.vue'
 import { A, S, type ColumnDef, type FieldDef, type RiwayatJenisConfig } from './riwayat.config'
+import { adaBerkas } from './penandaBerkas'
 import { riwayatService, type BerkasMap, type RiwayatValues } from './riwayat.service'
 
 const props = defineProps<{ nip: string; config: RiwayatJenisConfig; descriptor: RiwayatTabDescriptor }>()
@@ -106,7 +107,7 @@ const berkasOpen = ref(false)
 
 /** Kolom berkas yang sudah terisi pada baris yang diedit (tidak diwajibkan lagi). */
 const kolomTerisi = computed<Record<string, boolean>>(() =>
-  Object.fromEntries(berkasKolom.value.map((b) => [b.kolom, String(editing.value?.[b.kolom] ?? '').trim() !== ''])),
+  Object.fromEntries(berkasKolom.value.map((b) => [b.kolom, adaBerkas(editing.value?.[b.kolom])])),
 )
 
 const deleting = ref<RiwayatRow | null>(null)

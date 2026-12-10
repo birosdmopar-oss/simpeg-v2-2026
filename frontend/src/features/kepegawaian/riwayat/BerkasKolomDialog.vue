@@ -3,6 +3,7 @@
  * Dialog berkas kolom satu baris riwayat (hook `kolomBerkas()`, MAKE-007/008): daftar kolom berkas Definisi dengan
  * tombol Unduh (`GET pegawai/{nip}/riwayat/{jenis}/{id}/berkas/{kolom}`) untuk kolom yang terisi. Dipakai usulan
  * Karpeg/Karis dan tab riwayat ber-`berkasKolom` (SKP periodik, AK).
+ * CR-256: nilai kolom = penanda `{ada, format}` dari server (bukan path); nama unduhan memakai `format`.
  */
 import { X } from 'lucide-vue-next'
 import { DialogClose, DialogContent, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
@@ -13,6 +14,7 @@ import { UiButton, UiNotice } from '@/shared/ui'
 import { describeApiError } from '../services/apiErrors'
 import type { JenisEngine, RiwayatRow } from '../types'
 
+import { adaBerkas, penandaBerkas } from './penandaBerkas'
 import { riwayatService } from './riwayat.service'
 import type { BerkasKolomDef } from './usulan.config'
 
@@ -30,6 +32,18 @@ const emit = defineEmits<{ 'update:open': [value: boolean] }>()
 
 const galat = ref('')
 
+/** CR-256 R1 (F-5): cadangan ekstensi dari tipe blob bila penanda tidak membawa `format`. */
+const EKSTENSI_MIME: Record<string, string> = {
+  'application/pdf': 'pdf',
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/gif': 'gif',
+  'application/msword': 'doc',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+  'application/vnd.ms-excel': 'xls',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
+}
+
 async function unduh(kolom: string, label: string): Promise<void> {
   galat.value = ''
   try {
@@ -37,7 +51,7 @@ async function unduh(kolom: string, label: string): Promise<void> {
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `${label}.${String(props.row[kolom] ?? '').split('.').pop() ?? 'bin'}`
+    link.download = `${label}.${penandaBerkas(props.row[kolom]).format ?? EKSTENSI_MIME[blob.type] ?? 'bin'}`
     document.body.appendChild(link)
     link.click()
     link.remove()
@@ -68,7 +82,7 @@ async function unduh(kolom: string, label: string): Promise<void> {
         <ul class="divide-y divide-slate-200 rounded-lg border border-slate-200">
           <li v-for="b in berkas" :key="b.kolom" class="flex items-center justify-between gap-3 px-4 py-2.5 text-body2">
             <span class="text-slate-800">{{ b.label }}</span>
-            <UiButton v-if="row[b.kolom]" variant="secondary" appearance="soft" :data-testid="`berkas-unduh-${b.kolom}`" @click="unduh(b.kolom, b.label)">
+            <UiButton v-if="adaBerkas(row[b.kolom])" variant="secondary" appearance="soft" :data-testid="`berkas-unduh-${b.kolom}`" @click="unduh(b.kolom, b.label)">
               Unduh
             </UiButton>
             <span v-else class="text-slate-400">—</span>

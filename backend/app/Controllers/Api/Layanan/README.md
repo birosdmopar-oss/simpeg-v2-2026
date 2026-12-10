@@ -163,6 +163,10 @@ Item `GET layanan/status`:
 
 - Waktu: `tanggal_pengajuan` ISO-8601 dengan offset WIB `+07:00` (potongan 10 karakter = tanggal bisnis WIB; instan sama dengan
   `created_at` UTC); `tahap[].waktu` tetap stempel UTC `Y-m-d H:i:s` tanpa zona (klien mem-parse sebagai UTC). CR-086.
+- `tahap[].state` (semua modul: cuti, TB, IB, PMK, dan `layanan/status`) = `done` | `current` | `todo` | `rejected`. `rejected`
+  (CR-255) = tahap yang MENOLAK pengajuan (label "Ditolak oleh …"); klien menampilkannya merah. Penangguhan cuti tetap
+  `done`; tahap "Selesai" pada pengajuan yang ditolak tetap `done`. Klien lama yang tidak mengenal `rejected`
+  memperlakukannya sebagai `todo`.
 - `tahap`, `label_status`, `nada_status` dari penyaji modul yang sama dengan halaman modul (`CutiPenyaji`, `TampilanStudi`,
   `TampilanPmk`); tahap cuti diberi `waktu` (Diajukan = `created_at`, Selesai = `updated_at` bila final).
 - `petugas`: cuti = Atasan Langsung & Pejabat Berwenang dari snapshot (`nama_atasan_langsung`, `nama_yang_menyetujui`;

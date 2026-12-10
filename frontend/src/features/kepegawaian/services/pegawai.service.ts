@@ -8,6 +8,7 @@
  *   PUT  pegawai/{nip}/biodata       ubah biodata dua jalur (JSON; dengan foto: POST multipart + `_method=PUT`)
  *   GET  pegawai/{nip}/foto          foto profil terkini (blob)
  *   POST pegawai/{nip}/koreksi-nip   koreksi NIP (role 1)
+ *   GET  pegawai/{nip}/riwayat-perubahan   Riwayat Perubahan biodata dari audit (role 1, 3 dalam lingkup; CR-243)
  *   POST pegawai / DELETE pegawai/{nip}   tambah (multipart + foto) / hapus permanen ikut legacy (role 1, B-05 MAKE-011)
  *   GET  biodata/pengajuan[/{id}[/foto]], POST biodata/pengajuan/{id}/process   approval biodata (B-04 MAKE-011)
  * Tidak ada data contoh di runtime — fixture hanya di `__tests__/`.
@@ -27,6 +28,7 @@ import type {
   PegawaiListQuery,
   PegawaiListResponse,
   PengajuanBiodataDetail,
+  RiwayatPerubahanResponse,
   KatalogPencarian,
   KriteriaPencarian,
   TambahPegawaiResult,
@@ -90,6 +92,12 @@ export const pegawaiService = {
       flag_update: angka(data.flag_update),
       pengajuan: data.pengajuan ? normalPengajuan(data.pengajuan) : null,
     }
+  },
+
+  /** CR-243: Riwayat Perubahan biodata (selisih dari audit; nilai pribadi sudah disamarkan server). */
+  async riwayatPerubahan(nip: string, page: number, perPage: number): Promise<RiwayatPerubahanResponse> {
+    const { data } = await api.get<RiwayatPerubahanResponse>(`${item(nip)}/riwayat-perubahan`, { params: { page, per_page: perPage } })
+    return data
   },
 
   /** Ubah biodata; dengan `foto` dikirim multipart (`POST` + `_method=PUT`, PHP tidak mem-parse multipart pada PUT). */
