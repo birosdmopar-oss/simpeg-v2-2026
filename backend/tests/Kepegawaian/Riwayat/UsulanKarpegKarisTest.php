@@ -225,6 +225,54 @@ final class UsulanKarpegKarisTest extends DatabaseTestCase
         $this->asUser($akunLain)->get("api/v1/pegawai/{$this->nip}/riwayat/karpeg/{$id}/berkas/file_1")->assertStatus(403);
     }
 
+    /**
+     * CR-256: respons API riwayat/usulan tidak memuat path berkas — kolom berkas = `{ada, format}`; unduh tetap lewat
+     * endpoint ber-hak. Nilai di DB (dan keluaran engine) tetap path.
+     */
+    public function testCr256KolomBerkasTanpaPathDiSemuaRespons(): void
+    {
+        $row = $this->ajukan(['file_1' => $this->office('sk.docx', 'word')]);
+        $id  = (int) $row['id_riwayat_karpeg'];
+        $this->db->table('riwayat_karpeg')->where('id_riwayat_karpeg', $id)->update(['file_5' => '', 'file_tanda_terima' => '/arsip/contoh/karpeg/tanda-terima-lama.pdf']);
+        $pathDb = (string) $this->db->table('riwayat_karpeg')->where('id_riwayat_karpeg', $id)->get()->getRow()->file_2;
+        $this->assertNotSame('', $pathDb);
+
+        $dasar = "api/v1/pegawai/{$this->nip}/riwayat/karpeg";
+        // Tiap permintaan dijalankan dan diperiksa satu per satu (objek respons uji dipakai bersama).
+        $respon = [
+            'daftar'  => fn () => $this->asUser($this->akunAdmin)->get($dasar),
+            'detail'  => fn () => $this->asUser($this->akunAdmin)->get("{$dasar}/{$id}"),
+            'saya'    => fn () => $this->asUser($this->akunPegawai)->get('api/v1/usulan/karpeg/saya'),
+            'antrean' => fn () => $this->asUser($this->akunAdmin)->get('api/v1/usulan/karpeg'),
+            'proses'  => fn () => $this->asUser($this->akunAdmin)->withBodyFormat('json')->post("{$dasar}/{$id}/process", ['aksi' => 'tolak', 'reason_note' => 'Foto buram']),
+        ];
+
+        foreach ($respon as $nama => $minta) {
+            $r = $minta();
+            $r->assertStatus(200);
+            $isi   = (string) $r->response()->getBody();
+            $data  = $this->json($r)['data'];
+            $baris = match ($nama) {
+                'daftar'          => $data[0],
+                'saya', 'antrean' => $data['items'][0],
+                default           => $data,
+            };
+
+            $this->assertSame(['ada' => true, 'format' => 'docx'], $baris['file_1'], $nama);
+            $this->assertSame(['ada' => true, 'format' => 'pdf'], $baris['file_2'], $nama);
+            $this->assertSame(['ada' => false, 'format' => null], $baris['file_5'], $nama);
+            // Kolom path legacy di luar kolomBerkas() (tanpa endpoint unduh) juga tidak keluar sebagai path.
+            $this->assertSame(['ada' => true, 'format' => 'pdf'], $baris['file_tanda_terima'], $nama);
+            $this->assertStringNotContainsString('tanda-terima-lama', $isi, $nama);
+            $this->assertStringNotContainsString($pathDb, $isi, $nama);
+            $this->assertStringNotContainsString(str_replace('/', '\\/', $pathDb), $isi, $nama . ' (garis miring ter-escape)');
+            $this->assertStringNotContainsString(basename($pathDb), $isi, $nama);
+        }
+
+        // Unduh tetap berjalan lewat endpoint ber-hak.
+        $this->asUser($this->akunAdmin)->get("{$dasar}/{$id}/berkas/file_2")->assertStatus(200);
+    }
+
     public function testKariskarsuMensyaratkanKeluargaDanBerkasOpsional(): void
     {
         $saya = $this->json($this->asUser($this->akunPegawai)->get('api/v1/usulan/kariskarsu/saya'))['data'];
