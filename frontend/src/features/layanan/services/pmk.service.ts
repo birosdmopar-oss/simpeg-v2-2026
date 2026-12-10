@@ -56,6 +56,9 @@ export function normalisasiPmk(raw: Record<string, unknown>): PmkItem {
     status: num(raw.status),
     reason_note: teksOrNull(raw.reason_note),
     berkas: Object.fromEntries(KOLOM_BERKAS_PMK.map((k) => [k, flag(raw[k])])) as Record<KolomBerkasPmk, boolean>,
+    format_berkas: Object.fromEntries(
+      KOLOM_BERKAS_PMK.map((k) => [k, teksOrNull(((raw.format_berkas ?? {}) as Record<string, unknown>)[k])]),
+    ) as Record<KolomBerkasPmk, string | null>,
     aksi_tersedia: (Array.isArray(raw.aksi_tersedia) ? raw.aksi_tersedia : []).filter((a): a is AksiProsesPmk => AKSI.includes(a as AksiProsesPmk)),
     created_at: teksOrNull(raw.created_at),
     approved_at: teksOrNull(raw.approved_at),
