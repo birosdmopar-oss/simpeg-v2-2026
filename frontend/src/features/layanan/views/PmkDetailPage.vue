@@ -10,7 +10,7 @@
  * per berkas (D-3; endpoint yang sama dengan item ⋮, format dari `format_berkas`, tanpa ukuran D-1). Item ⋮ tidak berubah.
  */
 import { formatApiDateTime, formatTanggalIndonesia as tgl } from '@/shared/utils/dateTime'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
@@ -32,7 +32,11 @@ import type { KolomBerkasPmk, PmkItem } from '../types'
 
 const route = useRoute()
 const router = useRouter()
-const id = computed(() => Number(route.params.id))
+/** CR-258: id rute; `null` bila param kosong/tidak valid (mis. rute sudah berpindah) → tidak memuat. */
+const id = computed<number | null>(() => {
+  const n = Number(route.params.id)
+  return Number.isInteger(n) && n > 0 ? n : null
+})
 
 const detail = ref<PmkItem | null>(null)
 const labelBerkas = ref<Record<string, string>>({})
@@ -47,16 +51,25 @@ const crumbs = computed(() => [
   { label: 'Detail PMK' },
 ])
 
+/** CR-258: token urutan — respons detail lama yang datang terlambat (id sudah berganti) diabaikan. */
+let token = 0
+
 async function muat(): Promise<void> {
+  const sasaran = id.value
+  if (sasaran === null) return
+  const saya = ++token
   memuat.value = true
   galat.value = ''
   try {
-    detail.value = await pmkService.detail(id.value)
+    const hasil = await pmkService.detail(sasaran)
+    if (saya !== token) return
+    detail.value = hasil
   } catch (e) {
+    if (saya !== token) return
     detail.value = null
     galat.value = describeApiError(e).message
   } finally {
-    memuat.value = false
+    if (saya === token) memuat.value = false
   }
 }
 
@@ -68,8 +81,8 @@ const aksi = usePmkAksi(async (jenis) => {
   await muat()
 })
 
+// CR-258: detail dimuat oleh watcher id (di akhir script); label berkas cukup sekali.
 onMounted(async () => {
-  void muat()
   try {
     labelBerkas.value = (await pmkService.opsi()).berkas
   } catch {
@@ -113,6 +126,32 @@ async function unduh(kolom: KolomBerkasPmk): Promise<void> {
 const DT = 'text-[0.75rem] leading-4 text-v5-text-muted'
 const DD = 'mt-0.5 text-[0.875rem] font-medium leading-5 text-v5-text [overflow-wrap:anywhere]'
 const SUB = 'rounded-v5-lg border border-v5-border-subtle bg-white/70 p-5'
+
+/**
+ * CR-258: Vue Router memakai ulang halaman ini saat berpindah detail → detail (lonceng, back/forward, tautan). Saat id
+ * berubah, keadaan detail lama dibersihkan (data, galat, notice, unduhan, dialog) lalu detail baru dimuat; param kosong
+ * (meninggalkan halaman) tidak memicu GET.
+ */
+function bersihkan(): void {
+  token++
+  detail.value = null
+  galat.value = ''
+  mengunduh.value = null
+  formOpen.value = false
+  aksi.notice.value = null
+  aksi.prosesOpen.value = false
+  aksi.hapusOpen.value = false
+}
+
+watch(
+  id,
+  (baru, lama) => {
+    if (baru === null) return
+    if (lama !== undefined && lama !== baru) bersihkan()
+    void muat()
+  },
+  { immediate: true },
+)
 </script>
 
 <template>

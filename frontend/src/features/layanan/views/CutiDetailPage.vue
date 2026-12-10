@@ -14,7 +14,7 @@
  *   K-6), `UiBarisBerkas`; Unduh surat hanya bila `aksi.unduh_surat` (D-3). Keterangan "Surat cuti (sudah/belum TTE)" = main.
  * Dialog hapus = teks B-17 (D-6), tombol "Ya, hapus". Dialog proses/TTE tidak diubah (CR-249/CR-250).
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
@@ -40,7 +40,11 @@ import type { CutiDetail, SuratCuti } from '../types'
 
 const route = useRoute()
 const router = useRouter()
-const id = computed(() => Number(route.params.id))
+/** CR-258: id rute; `null` bila param kosong/tidak valid (mis. rute sudah berpindah) → tidak memuat. */
+const id = computed<number | null>(() => {
+  const n = Number(route.params.id)
+  return Number.isInteger(n) && n > 0 ? n : null
+})
 
 const detail = ref<CutiDetail | null>(null)
 const memuat = ref(true)
@@ -53,16 +57,25 @@ const crumbs = computed(() => [
   { label: 'Detail Cuti' },
 ])
 
+/** CR-258: token urutan — respons detail lama yang datang terlambat (id sudah berganti) diabaikan. */
+let token = 0
+
 async function muat(): Promise<void> {
+  const sasaran = id.value
+  if (sasaran === null) return
+  const saya = ++token
   memuat.value = true
   galat.value = ''
   try {
-    detail.value = await cutiService.detail(id.value)
+    const hasil = await cutiService.detail(sasaran)
+    if (saya !== token) return
+    detail.value = hasil
   } catch (e) {
+    if (saya !== token) return
     detail.value = null
     galat.value = describeApiError(e).message
   } finally {
-    memuat.value = false
+    if (saya === token) memuat.value = false
   }
 }
 
@@ -77,7 +90,6 @@ const aksi = useCutiAksi(async (jenis) => {
 // CR-072 butir 8: fokus kembali ke ⋮ setelah dialog proses ditutup (Esc, Batal, atau selesai).
 useFokusPemicu(aksi.prosesOpen, () => (detail.value ? `[data-testid="cuti-actions-${detail.value.id}"]` : null))
 
-onMounted(() => void muat())
 
 const periode = computed(() => (detail.value ? rentangTanggalRingkas(detail.value.tgl_mulai, detail.value.tgl_akhir, 'panjang') : ''))
 const steps = computed(() => (detail.value ? tahapKeSteps(detail.value.tahap) : []))
@@ -135,6 +147,33 @@ const catatan = computed(() => {
 const DT = 'text-[0.75rem] leading-4 text-v5-text-muted'
 const DD = 'mt-0.5 text-[0.875rem] font-medium leading-5 text-v5-text [overflow-wrap:anywhere]'
 const SUB = 'rounded-v5-lg border border-v5-border-subtle bg-white/70 p-5'
+
+/**
+ * CR-258: Vue Router memakai ulang halaman ini saat berpindah detail → detail (lonceng, back/forward, tautan). Saat id
+ * berubah, keadaan detail lama dibersihkan (data, galat, notice, unduhan, dialog) lalu detail baru dimuat; param kosong
+ * (meninggalkan halaman) tidak memicu GET.
+ */
+function bersihkan(): void {
+  token++
+  detail.value = null
+  galat.value = ''
+  mengunduh.value = null
+  formOpen.value = false
+  aksi.notice.value = null
+  aksi.prosesOpen.value = false
+  aksi.esignOpen.value = false
+  aksi.hapusOpen.value = false
+}
+
+watch(
+  id,
+  (baru, lama) => {
+    if (baru === null) return
+    if (lama !== undefined && lama !== baru) bersihkan()
+    void muat()
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
