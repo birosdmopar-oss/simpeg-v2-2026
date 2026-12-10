@@ -6,15 +6,21 @@
  * CR-232 (V5 Fase 3, Figma Flow 14 `2452:39576`/`2452:41138`/`2486:58298`/`2486:58679`): tabel pola V5 (header abu sticky,
  * `UiBadge` ber-titik, `UiPagination`), area gulir tabel mandiri (`table-fill` di dalam `UiCard fill` halaman),
  * kosong = `UiStateMessage no-data`, galat = `UiStateMessage error` + "Muat Ulang", jaringan terputus = `offline` +
- * "Coba Lagi". Teks dan label status tetap main; filter/kolom approver/detail hanya-baca (P-6) bukan scope.
+ * "Coba Lagi". Teks dan label status tetap main.
+ *
+ * CR-241 (P-6): kolom Approver (nama bergelar) dan Alasan; satu tombol ikon per baris — "Lihat detail" → Detail History
+ * hanya-baca bila server mengirim `url_detail_fe` (jenis yang boleh dibuka role itu), selain itu "Buka" → halaman sumber
+ * (konket/berita/lkh/cuti tidak punya detail). Filter jenis/status/satker/tanggal Figma bukan scope (B-7).
  */
-import { ExternalLink } from 'lucide-vue-next'
+import { ExternalLink, Eye } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { isApiError } from '@/lib/axios'
 import { UiBadge, UiButton, UiIconButton, UiPagination, UiSelect, UiStateMessage, UiTableSkeleton, tipeStateGalat, type SelectOption, type StateMessageType } from '@/shared/ui'
 import { formatApiDateTime } from '@/shared/utils/dateTime'
+
+import { pathAman } from '../pengajuan'
 
 import { notifikasiService } from '../services/notifikasi.service'
 import type { HistoriApproval, ItemApproval } from '../types'
@@ -62,8 +68,17 @@ watch(bulan, (_baru, lama) => {
 watch(page, () => void muat())
 onMounted(() => void muat())
 
-function onAction(key: string, row: ItemApproval): void {
-  if (key === 'buka' && row.url_fe) void router.push(row.url_fe)
+/** Satu aksi per baris: Detail History bila ada (`url_detail_fe`, path aman), selain itu halaman sumber. */
+function tujuan(row: ItemApproval): { path: string; detail: boolean } | null {
+  const detail = pathAman(row.url_detail_fe)
+  if (detail) return { path: detail, detail: true }
+  const sumber = pathAman(row.url_fe)
+  return sumber ? { path: sumber, detail: false } : null
+}
+
+function onAction(row: ItemApproval): void {
+  const t = tujuan(row)
+  if (t) void router.push(t.path)
 }
 
 function toneStatus(label: string | null): 'success' | 'danger' | 'warning' | 'neutral' {
@@ -90,22 +105,24 @@ function toneStatus(label: string | null): 'success' | 'danger' | 'warning' | 'n
 
     <template v-else>
       <div class="table-fill scrollbar-slim overflow-x-auto">
-        <table class="w-full min-w-[44rem] border-collapse text-left text-body1" data-testid="histori-table">
+        <table class="w-full min-w-[60rem] border-collapse text-left text-body1" data-testid="histori-table">
           <thead>
             <tr>
               <th scope="col" :class="TH">Waktu</th>
               <th scope="col" :class="TH">Jenis</th>
               <th scope="col" :class="TH">Pegawai</th>
               <th scope="col" :class="TH">Status</th>
+              <th scope="col" :class="TH">Approver</th>
+              <th scope="col" :class="TH">Alasan</th>
               <th scope="col" :class="[TH, 'sticky right-0 text-right']">Aksi</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-200">
             <tr v-if="memuat && !data">
-              <td colspan="5" class="p-0"><UiTableSkeleton :rows="6" :cols="5" /></td>
+              <td colspan="7" class="p-0"><UiTableSkeleton :rows="6" :cols="7" /></td>
             </tr>
             <tr v-else-if="!data || data.items.length === 0">
-              <td colspan="5" class="p-0" data-testid="histori-empty">
+              <td colspan="7" class="p-0" data-testid="histori-empty">
                 <UiStateMessage type="no-data" title="Belum ada data yang Anda proses pada bulan ini." compact />
               </td>
             </tr>
@@ -126,12 +143,23 @@ function toneStatus(label: string | null): 'success' | 'danger' | 'warning' | 'n
                 <UiBadge v-if="row.status_label" :tone="toneStatus(row.status_label)" size="sm" dot>{{ row.status_label }}</UiBadge>
                 <span v-else class="text-v5-text-muted">—</span>
               </td>
+              <td class="px-5 py-4 text-[0.875rem] text-v5-text" :data-testid="`histori-approver-${row.id.replace(':', '-')}`">{{ row.approver?.nama ?? '—' }}</td>
+              <td class="max-w-[16rem] break-words px-5 py-4 text-[0.875rem] text-v5-text" :data-testid="`histori-alasan-${row.id.replace(':', '-')}`">{{ row.reason_note ?? '—' }}</td>
               <td class="sticky right-0 bg-white px-5 py-4 text-right">
                 <UiIconButton
+                  v-if="tujuan(row)?.detail"
+                  :icon="Eye"
+                  :label="`Lihat detail ${row.judul} ${row.nama ?? row.nip ?? ''}`.trim()"
+                  tooltip="Lihat detail"
+                  :testid="`histori-detail-${row.id.replace(':', '-')}`"
+                  @click="onAction(row)"
+                />
+                <UiIconButton
+                  v-else
                   :icon="ExternalLink"
                   :label="`Buka ${row.judul} ${row.nama ?? row.nip ?? ''}`.trim()"
                   :testid="`histori-buka-${row.id.replace(':', '-')}`"
-                  @click="onAction('buka', row)"
+                  @click="onAction(row)"
                 />
               </td>
             </tr>

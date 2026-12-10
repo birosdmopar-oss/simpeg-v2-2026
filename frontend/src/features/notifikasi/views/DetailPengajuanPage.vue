@@ -34,9 +34,9 @@ import {
   useToast,
   type StateMessageType,
 } from '@/shared/ui'
-import { formatTanggalIndonesia } from '@/shared/utils/dateTime'
 
 import { useRingkasanNotifikasi } from '../composables/useRingkasanNotifikasi'
+import { teksTampilApproval } from '../detailApproval'
 import { formatWaktuPengajuan, NADA_STATUS_PENGAJUAN, pathAman, teksNilai } from '../pengajuan'
 import { notifikasiService } from '../services/notifikasi.service'
 import type { BerkasPengajuan, DetailPengajuan } from '../types'
@@ -95,16 +95,10 @@ const urlKelola = computed(() => pathAman(detail.value?.url_kelola_data))
 const berkasAman = computed(() => (detail.value?.berkas ?? []).filter((b) => pathAman(b.url_unduh) !== null))
 
 const perubahan = computed(() =>
-  detail.value?.perubahan ? detail.value.perubahan.map((p) => ({ kolom: p.field, lama: teksNilai(p.lama), baru: teksNilai(p.baru) })) : null,
+  detail.value?.perubahan
+    ? detail.value.perubahan.map((p) => ({ kolom: p.field, lama: p.lama_tampil ?? teksNilai(p.lama), baru: p.baru_tampil ?? teksNilai(p.baru) }))
+    : null,
 )
-
-/** Nilai yang diajukan: kosong → "—"; tanggal `YYYY-MM-DD` → "3 Maret 2021"; boolean → Ya/Tidak. */
-function tampilNilai(nilai: unknown): string {
-  if (nilai === null || nilai === undefined || nilai === '') return '—'
-  if (typeof nilai === 'boolean') return nilai ? 'Ya' : 'Tidak'
-  const teks = String(nilai)
-  return /^\d{4}-\d{2}-\d{2}$/.test(teks) ? formatTanggalIndonesia(teks) : teks
-}
 
 async function unduh(b: BerkasPengajuan): Promise<void> {
   if (mengunduh.value) return
@@ -190,7 +184,7 @@ function kembali(): void {
               <tbody class="divide-y divide-slate-100">
                 <tr v-for="n in detail.nilai_diajukan" :key="n.field" :data-kolom="n.field">
                   <td class="px-3 py-2.5 text-v5-text-muted [overflow-wrap:anywhere]">{{ n.label }}</td>
-                  <td class="px-3 py-2.5 font-medium text-v5-text [overflow-wrap:anywhere]">{{ tampilNilai(n.nilai) }}</td>
+                  <td class="px-3 py-2.5 font-medium text-v5-text [overflow-wrap:anywhere]">{{ teksTampilApproval(n.nilai_tampil ?? null, n.nilai) }}</td>
                 </tr>
               </tbody>
             </table>
@@ -204,6 +198,7 @@ function kembali(): void {
               v-for="(b, i) in berkasAman"
               :key="b.url_unduh"
               :nama="b.nama_berkas || b.label"
+              :ekstensi="b.format ?? ''"
               bisa-unduh
               :mengunduh="mengunduh === b.url_unduh"
               :disabled="mengunduh !== null && mengunduh !== b.url_unduh"

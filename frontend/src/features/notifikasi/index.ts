@@ -3,7 +3,7 @@
  * ekspor di sini.
  */
 export { useRingkasanNotifikasi, totalRingkasan, resetRingkasanNotifikasi, INTERVAL_POLLING_MS } from './composables/useRingkasanNotifikasi'
-export { notifikasiRoutes, NOTIFIKASI_ROUTE, BUTUH_APPROVAL_ROUTE, HISTORI_APPROVAL_ROUTE, DETAIL_PENGAJUAN_ROUTE } from './routes.notifikasi'
+export { notifikasiRoutes, NOTIFIKASI_ROUTE, BUTUH_APPROVAL_ROUTE, HISTORI_APPROVAL_ROUTE, DETAIL_PENGAJUAN_ROUTE, DETAIL_REVIEW_ROUTE, DETAIL_HISTORI_ROUTE } from './routes.notifikasi'
 export {
   BUTUH_APPROVAL_ROLES,
   FASE_LONCENG,

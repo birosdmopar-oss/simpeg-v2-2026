@@ -46,6 +46,12 @@ export interface ItemApproval {
   nama: string | null
   url_fe: string
   waktu: string | null
+  /** CR-241 (aditif): jenis/id baris, approver, alasan, dan tautan Detail History (null = hanya "Buka" halaman sumber). */
+  jenis: string | null
+  id_baris: number | null
+  approver: { nama: string } | null
+  reason_note: string | null
+  url_detail_fe: string | null
 }
 
 export interface GrupApproval {
@@ -169,6 +175,8 @@ export interface NilaiPengajuan {
   field: string
   label: string
   nilai: unknown
+  /** CR-241 (aditif): teks siap tampil dari server (REF → nama master, SELECT → label, dst.); null = pakai `nilai`. */
+  nilai_tampil?: string | null
 }
 
 export interface PerubahanPengajuan {
@@ -176,11 +184,16 @@ export interface PerubahanPengajuan {
   label: string
   lama: unknown
   baru: unknown
+  /** CR-241 (aditif): teks siap tampil; null = pakai `lama`/`baru`. */
+  lama_tampil?: string | null
+  baru_tampil?: string | null
 }
 
 export interface BerkasPengajuan {
   label: string
   nama_berkas: string
+  /** CR-241 (aditif): ekstensi huruf kecil. */
+  format?: string | null
   /** Path relatif `api/v1` (baseURL axios). */
   url_unduh: string
 }
@@ -192,4 +205,72 @@ export interface DetailPengajuan extends ItemPengajuan {
   perubahan: PerubahanPengajuan[] | null
   berkas: BerkasPengajuan[]
   url_kelola_data: string
+}
+
+/**
+ * CR-241 Detail Review / Detail History (role 1/3, `GET notifikasi/approval/{jenis}/{id}`). Bentuk datar sejajar CR-242
+ * (`DetailPengajuan`) + kunci tambahan; `*_tampil` = teks siap tampil dari server (nilai mentah tetap dikirim).
+ */
+export interface NilaiApproval {
+  field: string
+  label: string
+  nilai: unknown
+  nilai_tampil: string | null
+}
+
+export interface PerubahanApproval {
+  field: string
+  label: string
+  lama: unknown
+  baru: unknown
+  lama_tampil: string | null
+  baru_tampil: string | null
+}
+
+export interface BerkasApproval {
+  label: string
+  nama_berkas: string
+  /** Ekstensi huruf kecil; tanpa path/nama penyimpanan. */
+  format: string | null
+  /** Path relatif `api/v1` dengan `/` di depan → `GET notifikasi/approval/{jenis}/{id}/berkas/{kunci}`. */
+  url_unduh: string
+}
+
+export type StateTahapApproval = 'done' | 'current' | 'todo' | 'rejected'
+
+export interface TahapApproval {
+  kode: string
+  label: string
+  state: StateTahapApproval
+  nama_petugas: string | null
+  waktu: string | null
+}
+
+export interface DetailApproval {
+  /** `<jenis>:<id>`. */
+  id: string
+  id_baris: number
+  jenis: string
+  kelompok: string
+  label_jenis: string
+  ringkasan: string | null
+  status: StatusPengajuan
+  status_label: string
+  tanggal_pengajuan: string | null
+  tanggal_diproses: string | null
+  reason_note: string | null
+  approver: { nama: string } | null
+  nip: string
+  nama: string
+  satker: string | null
+  milik_sendiri: boolean
+  /** `updated_at` mentah baris — dikirim sebagai `versi` saat proses (409 bila berubah). */
+  versi: string | null
+  nilai_diajukan: NilaiApproval[]
+  /** Hanya biodata Menunggu; selain itu null. */
+  perubahan: PerubahanApproval[] | null
+  berkas: BerkasApproval[]
+  tahap: TahapApproval[]
+  aksi: { proses: boolean }
+  tautan: { api_proses: string | null; fe_sumber: string | null }
 }
