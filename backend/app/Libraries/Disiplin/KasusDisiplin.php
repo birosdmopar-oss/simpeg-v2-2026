@@ -67,7 +67,7 @@ final class KasusDisiplin extends LayananDisiplin
             ->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
 
         return [
-            'kpi'      => [
+            'kpi' => [
                 'perlu_ditindak' => $total,
                 'lewat_tenggat'  => $berjalan()->where('batas_tahap <', $hariIni)->countAllResults(),
                 'koreksi_data'   => $this->db->table('dis_koreksi_data')->where('status', 'diajukan')->countAllResults(),
@@ -258,7 +258,7 @@ final class KasusDisiplin extends LayananDisiplin
         $dokumen = new DokumenKasus($this->db, $this->config, $this->storage());
 
         return [
-            'tahap'   => array_map(static fn (array $r): array => [
+            'tahap' => array_map(static fn (array $r): array => [
                 'id'          => (int) $r['id_tahap_log'],
                 'jenis'       => (string) $r['jenis'],
                 'tahap'       => $r['tahap'] === null ? null : (int) $r['tahap'],
