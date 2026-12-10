@@ -153,7 +153,7 @@ describe('RiwayatPerubahanTab', () => {
   })
 
   it('galat → pesan + Muat Ulang memanggil ulang', async () => {
-    riwayat.mockRejectedValueOnce(apiError(500, 'Server sedang bermasalah.'))
+    riwayat.mockRejectedValueOnce(apiError(500))
     const w = await mountTab()
     expect(w.get('[data-testid="riwayat-perubahan-galat"]').text()).toContain('Muat Ulang')
     expect(w.find('[data-testid="riwayat-perubahan-table"]').exists()).toBe(false)
