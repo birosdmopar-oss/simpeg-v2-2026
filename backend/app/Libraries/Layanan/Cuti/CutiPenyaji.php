@@ -37,6 +37,7 @@ final class CutiPenyaji
      * Stepper: dua langkah = Diajukan → Atasan Langsung → Pejabat Berwenang → Selesai; langkah tunggal tanpa Atasan.
      * CR-253 K-4: `waktu` per tahap (aditif) — Diajukan = `created_at`; tahap lain null (legacy tidak menyimpan waktu per
      * tahap; waktu dari `audit_logs` ditunda, D-2).
+     * CR-255: tahap yang menolak (label "Ditolak oleh …") diberi `state: 'rejected'`; penangguhan tetap `done`.
      *
      * @param array<string, mixed> $cuti
      *
@@ -55,6 +56,7 @@ final class CutiPenyaji
 
             if ($keputusanAl === StatusCuti::DITOLAK) {
                 $labelAl = 'Ditolak oleh Atasan Langsung';
+                $stateAl = 'rejected';
             } elseif ($keputusanAl === StatusCuti::DITANGGUHKAN) {
                 $labelAl = 'Ditangguhkan oleh Atasan Langsung';
             }
@@ -72,6 +74,7 @@ final class CutiPenyaji
             $statePyb = 'todo';
         } elseif ((int) ($cuti['status_pyb'] ?? 0) === StatusCuti::DITOLAK) {
             $labelPyb = 'Ditolak oleh Pejabat Berwenang';
+            $statePyb = 'rejected';
         } elseif ((int) ($cuti['status_pyb'] ?? 0) === StatusCuti::DITANGGUHKAN) {
             $labelPyb = 'Ditangguhkan oleh Pejabat Berwenang';
         }

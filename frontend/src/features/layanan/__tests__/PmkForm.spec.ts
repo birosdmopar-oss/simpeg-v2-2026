@@ -480,6 +480,27 @@ describe('PmkDetailPage — V5 (CR-252)', () => {
     expect(wrapper.find('[data-testid="pmk-detail-berkas-file_kontrak"]').exists()).toBe(true)
   })
 
+  it('CR-255: tahap PIC ber-state rejected → chip ditolak dan caption merah di detail PMK', async () => {
+    svc.detail.mockResolvedValue(
+      item({
+        status: 2,
+        label_status: 'Ditolak',
+        nada_status: 'danger',
+        tahap: [
+          { kode: 'diajukan', label: 'Diajukan', state: 'done', nama_petugas: null, waktu: '2026-12-01 08:15:00' },
+          { kode: 'pic', label: 'Ditolak oleh PIC Contoh', state: 'rejected', nama_petugas: 'PIC Contoh', waktu: '2026-12-03 02:00:00' },
+          { kode: 'selesai', label: 'Selesai', state: 'done', nama_petugas: null, waktu: '2026-12-03 02:00:00' },
+        ],
+      }),
+    )
+    const wrapper = await mountDetail()
+    const langkah = wrapper.get('[data-testid="pmk-stepper"] [data-ui="stepper-chip"]').findAll('[role="listitem"]')
+    expect(langkah.map((l) => l.attributes('data-state'))).toEqual(['done', 'rejected', 'done'])
+    expect(langkah[1].text()).toContain('Ditolak oleh PIC Contoh, ditolak')
+    expect(langkah[1].get('[data-ui="stepper-caption"]').classes()).toContain('text-danger-strong')
+    expect(langkah[0].get('[data-ui="stepper-caption"]').classes()).not.toContain('text-danger-strong')
+  })
+
   it('data lama tanpa format_berkas tidak membuat halaman gagal (tanpa meta format)', async () => {
     svc.detail.mockResolvedValue({ ...ITEM, berkas: { file_kontrak: true, file_paklaring: false, file_surat_phk: false, file_slip_gaji: false } } as PmkItem)
     const wrapper = await mountDetail()
