@@ -32,6 +32,18 @@ const emit = defineEmits<{ 'update:open': [value: boolean] }>()
 
 const galat = ref('')
 
+/** CR-256 R1 (F-5): cadangan ekstensi dari tipe blob bila penanda tidak membawa `format`. */
+const EKSTENSI_MIME: Record<string, string> = {
+  'application/pdf': 'pdf',
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/gif': 'gif',
+  'application/msword': 'doc',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+  'application/vnd.ms-excel': 'xls',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
+}
+
 async function unduh(kolom: string, label: string): Promise<void> {
   galat.value = ''
   try {
@@ -39,7 +51,7 @@ async function unduh(kolom: string, label: string): Promise<void> {
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `${label}.${penandaBerkas(props.row[kolom]).format ?? 'bin'}`
+    link.download = `${label}.${penandaBerkas(props.row[kolom]).format ?? EKSTENSI_MIME[blob.type] ?? 'bin'}`
     document.body.appendChild(link)
     link.click()
     link.remove()

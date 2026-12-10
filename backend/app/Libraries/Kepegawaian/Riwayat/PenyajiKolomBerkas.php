@@ -13,7 +13,10 @@ use App\Libraries\Lampiran\ManifestLampiran;
  * Unduh tetap lewat endpoint ber-hak `GET pegawai/{nip}/riwayat/{jenis}/{id}/berkas/{kolom}`.
  *
  * Selain `kolomBerkas()`, kolom path legacy tabel yang sama menurut `ManifestLampiran::KOLOM` (mis. `file_tanda_terima`,
- * `file_alasan` — tidak diisi v2 tetapi bisa berisi path hasil impor) ikut diganti; kolom itu tidak punya endpoint unduh.
+ * `f_arsip_2`, `f_pak_siasn` — tidak diisi lewat `kolomBerkas()` tetapi bisa berisi path hasil impor) ikut diganti; kolom
+ * itu tidak punya endpoint unduh.
+ *
+ * `ada` = kolom terisi (teks non-spasi), sama dengan aturan wajib engine — bukan jaminan berkasnya tersedia di storage.
  *
  * Engine dan layanan internal tetap bekerja dengan path mentah; penyaji ini hanya dipakai controller.
  */

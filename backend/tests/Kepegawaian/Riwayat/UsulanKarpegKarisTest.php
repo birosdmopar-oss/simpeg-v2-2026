@@ -7,6 +7,7 @@ namespace Tests\Kepegawaian\Riwayat;
 use App\Constants\Role;
 use App\Exceptions\ApiException;
 use App\Exceptions\ValidationException;
+use App\Interfaces\Kepegawaian\RiwayatServiceInterface;
 use App\Libraries\Auth\AuthContext;
 use App\Libraries\Kepegawaian\Lampiran\LocalStorageAdapter;
 use App\Libraries\Kepegawaian\Riwayat\AksiRiwayat;
@@ -271,6 +272,54 @@ final class UsulanKarpegKarisTest extends DatabaseTestCase
 
         // Unduh tetap berjalan lewat endpoint ber-hak.
         $this->asUser($this->akunAdmin)->get("{$dasar}/{$id}/berkas/file_2")->assertStatus(200);
+    }
+
+    /**
+     * CR-256 R1 (F-1): `POST` (tambah, 201) dan `PUT` / `POST _method=PUT` (ubah) lewat HTTP juga tanpa path. Unggahan valid
+     * tidak bisa dibuat lewat HTTP di PHPUnit (`is_uploaded_file`), jadi service riwayat diganti tiruan yang mengembalikan
+     * baris BERPATH dari DB — yang diuji adalah pembungkus keluaran controller `create`/`update`.
+     */
+    public function testCr256TambahDanUbahLewatHttpTanpaPath(): void
+    {
+        $row = $this->ajukan(['file_1' => $this->office('sk.docx', 'word')]);
+        $id  = (int) $row['id_riwayat_karpeg'];
+        $this->db->table('riwayat_karpeg')->where('id_riwayat_karpeg', $id)->update(['file_5' => '', 'file_tanda_terima' => '/arsip/contoh/karpeg/tanda-terima-lama.pdf']);
+        $mentah = $this->db->table('riwayat_karpeg')->where('id_riwayat_karpeg', $id)->get()->getRowArray();
+        $pathDb = (string) $mentah['file_2'];
+        $this->assertNotSame('', $pathDb);
+
+        $tiruan = $this->createMock(RiwayatServiceInterface::class);
+        $tiruan->method('tambah')->willReturn($mentah);
+        $tiruan->method('ubah')->willReturn($mentah);
+        Services::injectMock('riwayatService', $tiruan);
+
+        $dasar = "api/v1/pegawai/{$this->nip}/riwayat/karpeg";
+        // Satu permintaan per closure (objek respons uji dipakai bersama); router di-reset karena verb spoofing.
+        $respon = [
+            'tambah' => [201, fn () => $this->asUser($this->akunPegawai)->post($dasar, ['jenis_permohonan' => Karpeg::PERTAMA])],
+            'ubah'   => [200, fn () => $this->asUser($this->akunPegawai)->post("{$dasar}/{$id}", ['_method' => 'PUT', 'jenis_permohonan' => Karpeg::PERTAMA])],
+        ];
+
+        try {
+            foreach ($respon as $nama => [$kode, $minta]) {
+                Services::resetSingle('router');
+                $r = $minta();
+                $r->assertStatus($kode);
+                $isi   = (string) $r->response()->getBody();
+                $baris = $this->json($r)['data'];
+
+                $this->assertSame(['ada' => true, 'format' => 'docx'], $baris['file_1'], $nama);
+                $this->assertSame(['ada' => true, 'format' => 'pdf'], $baris['file_2'], $nama);
+                $this->assertSame(['ada' => false, 'format' => null], $baris['file_5'], $nama);
+                $this->assertSame(['ada' => true, 'format' => 'pdf'], $baris['file_tanda_terima'], $nama);
+                $this->assertStringNotContainsString('tanda-terima-lama', $isi, $nama);
+                $this->assertStringNotContainsString($pathDb, $isi, $nama);
+                $this->assertStringNotContainsString(str_replace('/', '\\/', $pathDb), $isi, $nama . ' (garis miring ter-escape)');
+                $this->assertStringNotContainsString(basename($pathDb), $isi, $nama);
+            }
+        } finally {
+            Services::resetSingle('riwayatService');
+        }
     }
 
     public function testKariskarsuMensyaratkanKeluargaDanBerkasOpsional(): void

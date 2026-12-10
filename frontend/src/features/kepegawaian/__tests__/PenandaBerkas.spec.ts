@@ -67,6 +67,12 @@ describe('BerkasKolomDialog — penanda {ada, format}', () => {
 
     expect(riwayatService.unduhKolomBerkas).toHaveBeenNthCalledWith(1, '1', 'karpeg', '7', 'file_1')
     expect(nama).toEqual(['SK CPNS.docx', 'SPMT.bin'])
+
+    // CR-256 R1 (F-5): tanpa `format`, ekstensi diambil dari tipe blob server sebelum cadangan "bin".
+    vi.mocked(riwayatService.unduhKolomBerkas).mockResolvedValueOnce(new Blob(['x'], { type: 'application/pdf' }))
+    q<HTMLButtonElement>('[data-testid="berkas-unduh-file_3"]')!.click()
+    await flushPromises()
+    expect(nama).toEqual(['SK CPNS.docx', 'SPMT.bin', 'SPMT.pdf'])
   })
 })
 
@@ -103,6 +109,6 @@ describe('UsulanFormDialog — penanda {ada, format}', () => {
     await flushPromises()
     expect(q('[data-testid="usulan-berkas-error-file_1"]')).toBeNull()
     expect(q('[data-testid="usulan-berkas-error-file_2"]')?.textContent).toContain('wajib diunggah')
-    expect(wrapper.emitted('submit') ?? wrapper.emitted('save') ?? []).toHaveLength(0)
+    expect(wrapper.emitted('submit')).toBeUndefined()
   })
 })

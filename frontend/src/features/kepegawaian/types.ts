@@ -665,8 +665,9 @@ export interface RiwayatAkSiasn extends Omit<RiwayatBase, 'reason_note'> {
   is_angka_kredit_pertama: string | null
   is_integrasi: string | null
   is_konversi: string | null
-  f_pak_siasn: string | null
-  f_pak: string | null
+  /** CR-256: kolom berkas = penanda `{ada, format}` (bukan path). */
+  f_pak_siasn: PenandaBerkas
+  f_pak: PenandaBerkas
   sumber: string | null
   is_pemenuhan_kp: string | null
   keterangan: string | null
