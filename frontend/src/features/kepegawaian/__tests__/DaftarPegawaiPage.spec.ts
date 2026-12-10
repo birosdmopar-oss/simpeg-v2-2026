@@ -623,11 +623,33 @@ describe('DaftarPegawaiPage — popup Filter Kolom', () => {
 describe('DaftarPegawaiPage — aksi & role', () => {
   const first = ITEMS[0]
 
-  it('Super Admin: ⋮ "Lihat detail" lalu "Hapus" (merah, paling bawah)', async () => {
+  it('Super Admin: ⋮ "Lihat detail" → "Edit Biodata" (CR-243 K-2) → "Hapus" (merah, paling bawah)', async () => {
     const { wrapper } = await mountList()
     const items = await rowMenuActions(wrapper, `pegawai-actions-${first.nip}`)
-    expect(items.map((i) => i.label)).toEqual(['Lihat detail', 'Hapus'])
-    expect(items[1].danger).toBe(true)
+    expect(items.map((i) => i.label)).toEqual(['Lihat detail', 'Edit Biodata', 'Hapus'])
+    expect(items.map((i) => i.danger)).toEqual([false, false, true])
+    expect(items[1].disabled).toBe(false)
+  })
+
+  it('CR-243: "Edit Biodata" membuka Detail Pegawai dengan ?edit=data-umum; nonaktif untuk pegawai berstatus 10', async () => {
+    list.mockResolvedValue({ items: [ITEMS[0], { ...ITEMS[1], status: 10 }], total: 2, page: 1, per_page: 20 } as never)
+    const { wrapper, router } = await mountList()
+    const hapusBaris = await rowMenuActions(wrapper, `pegawai-actions-${ITEMS[1].nip}`)
+    expect(hapusBaris.find((i) => i.key === 'edit-biodata')?.disabled).toBe(true)
+
+    await selectRowAction(wrapper, `pegawai-actions-${first.nip}`, 'edit-biodata')
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('pegawai-detail')
+    expect(router.currentRoute.value.params.nip).toBe(first.nip)
+    expect(router.currentRoute.value.query).toEqual({ edit: 'data-umum' })
+  })
+
+  it('CR-243 (K-1 B): penanda "Ada perubahan diproses" hanya pada baris ber-ada_pengajuan_biodata', async () => {
+    list.mockResolvedValue({ items: [{ ...ITEMS[0], ada_pengajuan_biodata: true }, { ...ITEMS[1], ada_pengajuan_biodata: false }, ITEMS[2]], total: 3, page: 1, per_page: 20 } as never)
+    const { wrapper } = await mountList(Role.ADMIN_SATKER)
+    expect(wrapper.get(`[data-testid="penanda-pengajuan-${ITEMS[0].nip}"]`).text()).toBe('Ada perubahan diproses')
+    expect(wrapper.find(`[data-testid="penanda-pengajuan-${ITEMS[1].nip}"]`).exists()).toBe(false)
+    expect(wrapper.find(`[data-testid="penanda-pengajuan-${ITEMS[2].nip}"]`).exists()).toBe(false)
   })
 
   it('Admin Satker tanpa "Hapus"; label aksesibel memuat nama pegawai', async () => {

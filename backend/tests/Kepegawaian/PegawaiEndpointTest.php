@@ -148,7 +148,7 @@ final class PegawaiEndpointTest extends DatabaseTestCase
         $this->assertSame('pegawai@contoh.test', $data['email']);
         $this->assertTrue($data['ada_foto']);
         $this->assertArrayNotHasKey('foto', $data);
-        $this->assertSame(['ubah_biodata' => true, 'ubah_langsung' => true, 'koreksi_nip' => true, 'proses_biodata' => false], $data['aksi']);
+        $this->assertSame(['ubah_biodata' => true, 'ubah_langsung' => true, 'koreksi_nip' => true, 'lihat_riwayat_perubahan' => true, 'proses_biodata' => false], $data['aksi']);
         $this->assertNotNull($data['jabatan_aktif']);
         $this->assertNull($data['pengajuan']);
     }
@@ -162,7 +162,7 @@ final class PegawaiEndpointTest extends DatabaseTestCase
 
         $milik = $this->json($this->asUser($pegawai)->get("api/v1/pegawai/{$diri}"))['data'];
         $this->assertContains('lkh', array_column($milik['tabs'], 'jenis'), 'pemilik melihat tab LKH miliknya');
-        $this->assertSame(['ubah_biodata' => true, 'ubah_langsung' => false, 'koreksi_nip' => false, 'proses_biodata' => false], $milik['aksi']);
+        $this->assertSame(['ubah_biodata' => true, 'ubah_langsung' => false, 'koreksi_nip' => false, 'lihat_riwayat_perubahan' => false, 'proses_biodata' => false], $milik['aksi']);
 
         $this->asUser($pegawai)->get("api/v1/pegawai/{$lain}")->assertStatus(403);
         $this->asUser($pegawai)->get('api/v1/pegawai/' . self::NIP_TIDAK_ADA)->assertStatus(403);

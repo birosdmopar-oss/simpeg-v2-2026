@@ -18,6 +18,14 @@ class PegawaiModel extends BaseAuditableModel
 {
     use PelakuAuditTrait;
 
+    /**
+     * CR-243 (putusan Horii 10-12): identitas pribadi tidak disimpan mentah di `audit_logs` untuk penulisan baru. Baris
+     * audit lama tidak diubah (K-10). Nama kolom yang berubah tercatat di `_dimasker_berubah`.
+     *
+     * @var list<string>
+     */
+    protected array $auditMaskedFields = ['nik', 'npwp', 'bpjs_kes', 'bpjs_ket', 'no_taspen'];
+
     protected $table            = 'pegawai';
     protected $primaryKey       = 'nip';
     protected $useAutoIncrement = false;

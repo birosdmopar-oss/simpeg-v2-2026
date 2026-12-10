@@ -13,6 +13,7 @@ use App\Libraries\Kepegawaian\Lampiran\KolomBerkas;
 use App\Libraries\Kepegawaian\Lampiran\LocalStorageAdapter;
 use App\Libraries\Kepegawaian\Pegawai\BiodataService;
 use App\Libraries\Kepegawaian\Pegawai\KelompokBiodata;
+use App\Libraries\Kepegawaian\Pegawai\RiwayatPerubahanBiodata;
 use App\Libraries\Kepegawaian\Scope\PegawaiScope;
 use App\Models\Kepegawaian\PegawaiHistModel;
 use CodeIgniter\Database\Exceptions\DatabaseException;
@@ -81,6 +82,33 @@ final class BiodataTest extends DatabaseTestCase
         $this->assertSame('baru@contoh.test', $this->db->table('pengguna')->where('id_pengguna', $akun)->get()->getRow()->email);
         $this->assertSame(0, $this->db->table('pegawai_hist')->where('nip', $nip)->countAllResults());
         $this->assertNotSame([], $this->db->table('audit_logs')->where('entity', 'pegawai')->where('entity_id', $nip)->get()->getResultArray());
+    }
+
+    /**
+     * CR-243 R1 (F-3): jalur langsung Super Admin lewat `BiodataService::ubah` yang sebenarnya — audit `pegawai` membawa
+     * penanda `langsung`, NIK dimasker saat tulis (`_dimasker_berubah`), dan Riwayat Perubahan menampilkan `sumber = langsung`
+     * dengan NIK hanya tanda.
+     */
+    public function testCr243JalurLangsungMenandaiAuditDanMemaskerNik(): void
+    {
+        $nip   = $this->pegawaiLengkap([], ['nik' => '3171010101900001']);
+        $super = $this->auth(Role::SUPER_ADMIN);
+
+        $this->service()->ubah($super, $nip, $this->isian(['nama' => 'Nama Langsung', 'nik' => '3171010101900099']));
+
+        $audit = $this->db->table('audit_logs')->where('entity', 'pegawai')->where('entity_id', $nip)->orderBy('id_log', 'DESC')->get()->getRowArray();
+        $json  = (string) $audit['before_json'] . (string) $audit['after_json'];
+        $this->assertStringNotContainsString('3171010101900001', $json);
+        $this->assertStringNotContainsString('3171010101900099', $json);
+        $after = json_decode((string) $audit['after_json'], true);
+        $this->assertSame('langsung', $after[RiwayatPerubahanBiodata::KUNCI_JALUR]);
+        $this->assertContains('nik', $after['_dimasker_berubah']);
+
+        $hasil = (new RiwayatPerubahanBiodata($this->db))->daftar($super, $nip, []);
+        $this->assertSame('langsung', $hasil['items'][0]['sumber']);
+        $nik = array_values(array_filter($hasil['items'][0]['perubahan'], static fn (array $p): bool => $p['kolom'] === 'nik'));
+        $this->assertSame([['kolom' => 'nik', 'label' => $nik[0]['label'], 'lama' => null, 'baru' => null, 'disamarkan' => true]], $nik);
+        $this->assertContains('nama', array_column($hasil['items'][0]['perubahan'], 'kolom'));
     }
 
     public function testRole2PengajuanTidakMengubahPegawaiDanSatuHistPerNip(): void
