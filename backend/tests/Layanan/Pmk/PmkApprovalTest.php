@@ -145,6 +145,12 @@ final class PmkApprovalTest extends DatabaseTestCase
         $this->db->table('riwayat_pmk_req')->where('id_riwayat_pmk_req', $id)->update(['approved_by' => 987654]);
         $tahap = (new PmkPengajuanService())->detail($this->pemohon, $id)['tahap'][1];
         $this->assertSame([null, 'Ditolak oleh PIC'], [$tahap['nama_petugas'], $tahap['label']]);
+
+        // CR-241 K-5: NamaPemroses → null bila nama pegawai pemroses kosong (tanpa gelar saja / string kosong).
+        $this->db->table('riwayat_pmk_req')->where('id_riwayat_pmk_req', $id)->update(['approved_by' => $this->pic->idPengguna()]);
+        $this->db->table('pegawai')->where('nip', (string) $this->pic->nip())->update(['nama' => '', 'glr_awal' => 'Dr.']);
+        $tahap = (new PmkPengajuanService())->detail($this->pemohon, $id)['tahap'][1];
+        $this->assertSame([null, 'Ditolak oleh PIC'], [$tahap['nama_petugas'], $tahap['label']]);
     }
 
     public function testBukanPicDitolak(): void
