@@ -41,15 +41,13 @@ final class KasusDisiplinTest extends DatabaseTestCase
 
     private string $pic;
 
-    private int $akunPic;
-
     protected function setUp(): void
     {
         parent::setUp();
         $this->clearAuthState();
         $this->storage = new FakeStorageAdapter();
         Services::injectMock('storageAdapter', $this->storage);
-        [$this->pic, $this->akunPic] = $this->petugas('pic');
+        [$this->pic] = $this->petugas('pic');
     }
 
     protected function tearDown(): void
