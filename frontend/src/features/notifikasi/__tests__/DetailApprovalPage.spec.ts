@@ -385,6 +385,12 @@ describe('Detail — galat dan berkas', () => {
     unduh.mockRestore()
   })
 
+  it('berkas berlabel tanpa ekstensi → meta format dari server', async () => {
+    detailJawab = BIODATA({ berkas: [{ label: 'Ijazah', nama_berkas: 'Ijazah', format: 'pdf', url_unduh: '/notifikasi/approval/biodata/9/berkas/lampiran-1' }] })
+    const { wrapper } = await pasang(REVIEW)
+    expect(wrapper.get('[data-testid="detail-approval-berkas-0-meta"]').text()).toBe('PDF')
+  })
+
   it('berkas dengan url_unduh tidak aman tidak ditampilkan', async () => {
     detailJawab = BIODATA({ berkas: [{ label: 'X', nama_berkas: 'x.pdf', format: 'pdf', url_unduh: '//jahat.example/x' }] })
     const { wrapper } = await pasang(REVIEW)

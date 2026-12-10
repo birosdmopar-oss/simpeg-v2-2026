@@ -253,6 +253,7 @@ async function onConfirm(payload: ApprovalPayload): Promise<void> {
               v-for="(b, i) in berkasAman"
               :key="b.url_unduh"
               :nama="b.nama_berkas || b.label"
+              :ekstensi="b.format ?? ''"
               bisa-unduh
               :mengunduh="mengunduh === b.url_unduh"
               :disabled="mengunduh !== null && mengunduh !== b.url_unduh"
