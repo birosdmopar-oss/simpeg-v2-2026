@@ -14,6 +14,11 @@
  * pemicu popper lain: `<DropdownMenuTrigger as-child><UiTooltip …><button/></UiTooltip></DropdownMenuTrigger>`. JANGAN
  * membungkus pemicu Dropdown/Popover/Select/Combobox dengan UiTooltip: radix-vue memakai satu konteks Popper (inject
  * terdekat), sehingga anchor popper itu terdaftar ke tooltip dan kontennya tertahan di luar layar.
+ *
+ * CR-257 (aditif): `tembus` = konten tooltip tembus klik (`pointer-events: none`) dan tidak bisa di-hover (radix
+ * `disableHoverableContent`: tooltip menutup saat pointer meninggalkan pemicu). Untuk tooltip yang isinya sama dengan
+ * `aria-label` pemicu (mis. ⋮ "Aksi untuk …") supaya tooltip yang muncul karena fokus dikembalikan program setelah dialog
+ * ditutup tidak menghalangi klik ke elemen di bawahnya. Bawaan `false` (perilaku lama, konten bisa di-hover).
  */
 import { TooltipContent, TooltipPortal, TooltipProvider, TooltipRoot, TooltipTrigger } from 'radix-vue'
 
@@ -31,14 +36,16 @@ withDefaults(
      * perangkat sentuh. Tanpa prop ini perilaku tetap tak terkendali seperti semula.
      */
     open?: boolean
+    /** CR-257: konten tembus klik dan tidak bisa di-hover (lihat docblock). */
+    tembus?: boolean
   }>(),
-  { side: 'top', delay: 300, disabled: false, open: undefined },
+  { side: 'top', delay: 300, disabled: false, open: undefined, tembus: false },
 )
 const emit = defineEmits<{ 'update:open': [value: boolean] }>()
 </script>
 
 <template>
-  <TooltipProvider :delay-duration="delay" :skip-delay-duration="150">
+  <TooltipProvider :delay-duration="delay" :skip-delay-duration="150" :disable-hoverable-content="tembus">
     <TooltipRoot :disabled="disabled || content === ''" :open="open" @update:open="emit('update:open', $event)">
       <TooltipTrigger as-child v-bind="$attrs" :data-tooltip="content || undefined">
         <slot />
@@ -48,6 +55,8 @@ const emit = defineEmits<{ 'update:open': [value: boolean] }>()
           :side="side"
           :side-offset="6"
           class="z-[70] max-w-xs break-words rounded-lg bg-slate-900 px-2.5 py-1.5 text-caption text-white shadow-panel"
+          :class="tembus ? 'pointer-events-none' : ''"
+          :data-tembus="tembus || undefined"
           data-testid="ui-tooltip"
         >
           {{ content }}
