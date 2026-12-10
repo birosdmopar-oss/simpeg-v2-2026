@@ -145,6 +145,7 @@ final class TbApprovalTest extends DatabaseTestCase
         $nama  = StrukturService::namaGelar($p['glr_awal'] ?? null, (string) $p['nama'], $p['glr_akhir'] ?? null);
         $tahap = (new TbService())->detail($this->pemohon, $id)['tahap'][1];
         $this->assertSame(['Ditolak oleh ' . $nama, $nama], [$tahap['label'], $tahap['nama_petugas']]);
+        $this->assertSame('rejected', $tahap['state'], 'CR-255: tahap PIC yang menolak');
 
         $item = (new TbService())->daftar($this->pemohon, [])['items'][0];
         $this->assertSame([null, 'Ditolak oleh PIC'], [$item['tahap'][1]['nama_petugas'], $item['tahap'][1]['label']]);

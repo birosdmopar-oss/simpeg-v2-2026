@@ -137,6 +137,7 @@ final class PmkApprovalTest extends DatabaseTestCase
         (new PmkApprovalService())->proses($this->pic, $id, ['aksi' => 'tolak', 'reason_note' => 'Kontrak tidak sah']);
         $tahap = (new PmkPengajuanService())->detail($this->pemohon, $id)['tahap'][1];
         $this->assertSame(['Ditolak oleh ' . $nama, $nama], [$tahap['label'], $tahap['nama_petugas']]);
+        $this->assertSame('rejected', $tahap['state'], 'CR-255: tahap PIC yang menolak');
 
         $item = (new PmkPengajuanService())->daftar($this->pemohon, [])['items'][0];
         $this->assertSame([null, 'Ditolak oleh PIC'], [$item['tahap'][1]['nama_petugas'], $item['tahap'][1]['label']], 'daftar tanpa lookup nama');
