@@ -55,11 +55,12 @@ function teksPerubahan(p: PerubahanKolom): string {
   return `${p.label}: ${p.lama ?? '—'} → ${p.baru ?? '—'}`
 }
 
-const pelaku = (r: RiwayatPerubahanItem): string => (r.pelaku.peran ? `${r.pelaku.nama} (${r.pelaku.peran})` : r.pelaku.nama)
+/** Putusan Horii (CR-243 R1): kolom Oleh ikut Figma — PERAN saja; tanpa aktor = "Sistem" (nama dari server). */
+const peran = (r: RiwayatPerubahanItem): string => r.pelaku.peran ?? r.pelaku.nama
 
 function teksOleh(r: RiwayatPerubahanItem): string {
-  if (r.sumber === 'approval') return `${pelaku(r)} · via pengajuan${r.id_pengajuan !== null ? ` #${r.id_pengajuan}` : ''}`
-  return pelaku(r)
+  if (r.sumber === 'approval') return `${peran(r)} · via pengajuan${r.id_pengajuan !== null ? ` #${r.id_pengajuan}` : ''}`
+  return peran(r)
 }
 
 const TH = 'bg-slate-50 px-4 py-3 text-[0.75rem] font-semibold leading-4 text-v5-text-muted'
@@ -101,7 +102,7 @@ const TH = 'bg-slate-50 px-4 py-3 text-[0.75rem] font-semibold leading-4 text-v5
               </ul>
             </td>
             <td class="px-4 py-3 text-slate-700" data-kolom="oleh">
-              <UiBadge v-if="r.sumber === 'langsung'" tone="info" dot wrap>Diubah langsung oleh {{ r.pelaku.peran ?? r.pelaku.nama }}</UiBadge>
+              <UiBadge v-if="r.sumber === 'langsung'" tone="info" dot wrap>Diubah langsung oleh {{ peran(r) }}</UiBadge>
               <span v-else>{{ teksOleh(r) }}</span>
             </td>
           </tr>

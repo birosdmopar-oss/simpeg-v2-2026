@@ -26,6 +26,8 @@ const props = defineProps<{
   columnKeys: string[]
   loading: boolean
   canDelete: boolean
+  /** CR-243 R1 (F-9): item ⋮ "Edit Biodata" (Super Admin), terpisah dari hak Hapus. */
+  canEditBiodata?: boolean
   /** NIP yang sedang dihapus: item "Hapus" baris itu nonaktif (AGENTS.md §1.4). */
   busyNip?: string | null
   /** Kunci dan arah urut yang sedang berlaku (untuk `aria-sort` dan ikon judul kolom). */
@@ -44,7 +46,7 @@ function actionsFor(row: PegawaiListItem): RowAction[] {
   return [
     { key: 'detail', label: 'Lihat detail' },
     // CR-243 (K-2/K-3, F-9): hanya Super Admin (sama dengan hak Hapus); pegawai berstatus 10 tidak bisa diubah.
-    { key: 'edit-biodata', label: 'Edit Biodata', hidden: !props.canDelete, disabled: Number(row.status) === 10 },
+    { key: 'edit-biodata', label: 'Edit Biodata', hidden: !props.canEditBiodata, disabled: Number(row.status) === 10 },
     { key: 'hapus', label: 'Hapus', danger: true, hidden: !props.canDelete, disabled: props.busyNip === row.nip },
   ]
 }

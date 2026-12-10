@@ -15,6 +15,7 @@ use App\Libraries\Kepegawaian\Pegawai\PegawaiService;
 use App\Libraries\Kepegawaian\Pegawai\RiwayatPerubahanBiodata;
 use App\Libraries\Kepegawaian\Scope\PegawaiScope;
 use App\Models\AuditLogModel;
+use App\Models\Auth\PenggunaModel;
 use App\Models\BaseAuditableModel;
 use App\Models\Kepegawaian\PegawaiHistModel;
 use App\Models\Kepegawaian\PegawaiModel;
@@ -195,6 +196,82 @@ final class RiwayatPerubahanBiodataTest extends DatabaseTestCase
 
         // Riwayat NIP lama ikut tampil (rantai koreksi).
         $this->assertSame(['nama'], array_column($nama['perubahan'], 'kolom'));
+    }
+
+    /**
+     * CR-243 R1 (F-1): NIP lama dari rantai koreksi hanya dibaca SEBELUM baris koreksi. Bila NIP lama dipakai ulang pegawai
+     * lain sesudahnya, riwayat pegawai lain itu tidak ikut tampil.
+     */
+    public function testNipLamaDipakaiUlangTidakMembocorkanRiwayatPegawaiLain(): void
+    {
+        $lama  = $this->buatPegawai();
+        $baru  = $this->buatPegawai();
+        $audit = new AuditLogModel($this->db);
+
+        $audit->record('pegawai', $lama, AuditLogModel::EVENT_UPDATE, ['nama' => 'Milik A'], ['nama' => 'Milik A Baru'], null, null);
+        $audit->record('pegawai', $baru, AuditLogModel::EVENT_UPDATE, ['nip' => $lama], ['nip' => $baru, 'koreksi_nip' => ['tabel' => ['pegawai' => 1], 'dilewati' => [], 'sesi_dicabut' => 0]], null, null);
+        // Sesudah koreksi, NIP lama dipakai pegawai lain dan biodatanya berubah.
+        $audit->record('pegawai', $lama, AuditLogModel::EVENT_UPDATE, ['nama' => 'Orang Lain'], ['nama' => 'Orang Lain Baru'], null, null);
+
+        $hasil = $this->riwayat($this->auth(Role::SUPER_ADMIN), $baru);
+        $teks  = (string) json_encode($hasil);
+
+        $this->assertSame(2, $hasil['total']);
+        $this->assertStringContainsString('Milik A Baru', $teks);
+        $this->assertStringNotContainsString('Orang Lain', $teks);
+    }
+
+    /**
+     * CR-243 R1 (F-6): paling banyak {@see RiwayatPerubahanBiodata::BATAS_BARIS} baris audit dibaca; lebihnya → `terpotong`.
+     */
+    public function testBatasBarisAuditMenandaiTerpotong(): void
+    {
+        $nip   = $this->buatPegawai();
+        $audit = new AuditLogModel($this->db);
+
+        for ($i = 0; $i <= RiwayatPerubahanBiodata::BATAS_BARIS; $i++) {
+            $audit->record('pegawai', $nip, AuditLogModel::EVENT_UPDATE, ['nama' => "N{$i}"], ['nama' => 'N' . ($i + 1)], null, null);
+        }
+
+        $hasil = $this->riwayat($this->auth(Role::SUPER_ADMIN), $nip, ['per_page' => '1']);
+
+        $this->assertTrue($hasil['terpotong']);
+        $this->assertSame(RiwayatPerubahanBiodata::BATAS_BARIS, $hasil['total']);
+        // Yang dipertahankan adalah yang terbaru.
+        $this->assertSame('N' . (RiwayatPerubahanBiodata::BATAS_BARIS + 1), $hasil['items'][0]['perubahan'][0]['baru']);
+    }
+
+    /**
+     * CR-243 R1 (F-5): `_dimasker_berubah` juga ditulis model lain yang punya `auditMaskedFields` (putusan Horii), hanya
+     * nama kolom tanpa nilai; update tanpa kolom termasker yang berubah tidak menulis kunci itu.
+     */
+    public function testKunciDimaskerBerubahDiPenggunaModel(): void
+    {
+        $id    = $this->buatAkunUntuk($this->buatPegawai(), Role::PEGAWAI);
+        $model = new PenggunaModel($this->db);
+
+        $model->update($id, ['password' => password_hash('rahasia-baru-uji', PASSWORD_BCRYPT)]);
+        $after = json_decode((string) $this->auditTerakhir('pengguna', (string) $id)['after_json'], true);
+        $this->assertSame(['password'], $after[BaseAuditableModel::KUNCI_DIMASKER_BERUBAH]);
+        $this->assertStringNotContainsString('$2y$', (string) json_encode($after));
+
+        $model->update($id, ['name' => 'Nama Akun Baru']);
+        $after = json_decode((string) $this->auditTerakhir('pengguna', (string) $id)['after_json'], true);
+        $this->assertArrayNotHasKey(BaseAuditableModel::KUNCI_DIMASKER_BERUBAH, $after);
+    }
+
+    /**
+     * CR-243 R1 (F-7): tanggal lahir dan TMT status tampil berformat Indonesia.
+     */
+    public function testTanggalTampilFormatIndonesia(): void
+    {
+        $nip = $this->buatPegawai();
+        (new AuditLogModel($this->db))->record('pegawai', $nip, AuditLogModel::EVENT_UPDATE, ['tgl_lahir' => '1990-01-01', 'status' => 1, 'jenis_status' => 'CPNS', 'tmt_status' => '2020-03-01'], ['tgl_lahir' => '1990-02-15', 'status' => 1, 'jenis_status' => 'PNS', 'tmt_status' => '2021-04-01'], null, null);
+
+        $perubahan = array_column($this->riwayat($this->auth(Role::SUPER_ADMIN), $nip)['items'][0]['perubahan'], null, 'kolom');
+
+        $this->assertSame(['1 Januari 1990', '15 Februari 1990'], [$perubahan['tgl_lahir']['lama'], $perubahan['tgl_lahir']['baru']]);
+        $this->assertSame('Aktif · PNS · TMT 1 April 2021', $perubahan['status_pegawai']['baru']);
     }
 
     public function testApprovalMenandaiSumberDanNomorPengajuan(): void

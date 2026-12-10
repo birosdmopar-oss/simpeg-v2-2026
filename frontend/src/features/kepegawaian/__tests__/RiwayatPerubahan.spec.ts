@@ -139,7 +139,11 @@ describe('RiwayatPerubahanTab', () => {
     expect(baris(5).get('[data-kolom="oleh"]').text()).toBe('Diubah langsung oleh Super Admin')
 
     expect(baris(4).findAll('li').map((l) => l.text())).toEqual(['NIK diubah', 'No. HP: 0812****00 → 0813****11', 'Gelar Belakang: — → S.Kom.'])
-    expect(baris(4).get('[data-kolom="oleh"]').text()).toBe('Admin Satker Contoh (Admin Satker) · via pengajuan #356')
+    // Putusan Horii R1: kolom Oleh = peran saja (nama pelaku tidak tampil).
+    expect(baris(4).get('[data-kolom="oleh"]').text()).toBe('Admin Satker · via pengajuan #356')
+    expect(w.text()).not.toContain('Admin Satker Contoh')
+    expect(w.text()).not.toContain('Admin Contoh')
+    expect(baris(3).get('[data-kolom="oleh"]').text()).toBe('Super Admin')
 
     expect(baris(3).get('li').text()).toBe('NIP dikoreksi')
     expect(baris(2).get('[data-kolom="oleh"]').text()).toBe('Sistem')

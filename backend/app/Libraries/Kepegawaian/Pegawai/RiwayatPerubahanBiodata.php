@@ -10,6 +10,7 @@ use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Interfaces\Kepegawaian\PegawaiScopeInterface;
 use App\Libraries\Auth\AuthContext;
+use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use App\Models\AuditLogModel;
 use App\Models\BaseAuditableModel;
 use CodeIgniter\Database\BaseConnection;
@@ -215,19 +216,24 @@ final class RiwayatPerubahanBiodata
     {
         $db     = $this->koneksi();
         $rantai = [$nip];
-        $antre  = [$nip];
-        $semua  = [];
+        // [NIP, batas id_log]: NIP lama hanya dibaca SEBELUM baris koreksi yang menautkannya — NIP lama bisa dipakai
+        // ulang pegawai lain sesudah koreksi, dan riwayat pegawai lain itu tidak boleh ikut tampil (CR-243 R1 F-1).
+        $antre = [[$nip, null]];
+        $semua = [];
 
         while ($antre !== [] && count($rantai) <= 10) {
-            $kini = array_shift($antre);
-            $rows = $db->table('audit_logs')
+            [$kini, $batas] = array_shift($antre);
+            $builder        = $db->table('audit_logs')
                 ->select('id_log, id_pengguna_actor, before_json, after_json, created_at')
                 ->where('entity', 'pegawai')
                 ->where('entity_id', (string) $kini)
-                ->where('event', AuditLogModel::EVENT_UPDATE)
-                ->orderBy('id_log', 'DESC')
-                ->limit(self::BATAS_BARIS + 1)
-                ->get()->getResultArray();
+                ->where('event', AuditLogModel::EVENT_UPDATE);
+
+            if ($batas !== null) {
+                $builder->where('id_log <', $batas);
+            }
+
+            $rows = $builder->orderBy('id_log', 'DESC')->limit(self::BATAS_BARIS + 1)->get()->getResultArray();
 
             foreach ($rows as $r) {
                 $semua[(int) $r['id_log']] = $r;
@@ -236,7 +242,7 @@ final class RiwayatPerubahanBiodata
 
                 if ($after !== null && isset($after['koreksi_nip']) && is_string($lama) && $lama !== '' && ! in_array($lama, $rantai, true)) {
                     $rantai[] = $lama;
-                    $antre[]  = $lama;
+                    $antre[]  = [$lama, (int) $r['id_log']];
                 }
             }
         }
@@ -341,12 +347,23 @@ final class RiwayatPerubahanBiodata
             'status_pegawai' => implode(' · ', array_filter([
                 array_key_exists('status', $s) ? (self::STATUS_PEGAWAI[(int) $s['status']] ?? '') : '',
                 $isi('jenis_status') !== '' ? $isi('jenis_status') : $this->namaJenisStatus($s['id_jenis_status'] ?? null),
-                $isi('tmt_status') !== '' ? 'TMT ' . $isi('tmt_status') : '',
+                $isi('tmt_status') !== '' ? 'TMT ' . self::tanggal($isi('tmt_status')) : '',
             ], static fn (string $v): bool => $v !== '')),
-            default => $isi(KelompokBiodata::KOLOM[$kelompok][0] ?? $kelompok),
+            'tgl_lahir' => self::tanggal($isi('tgl_lahir')),
+            default     => $isi(KelompokBiodata::KOLOM[$kelompok][0] ?? $kelompok),
         };
 
         return $teks === '' ? null : $teks;
+    }
+
+    /**
+     * CR-243 R1 (F-7): tanggal tampil "1 April 2027" (format pesan pengguna yang sudah ada); nilai tak wajar apa adanya.
+     */
+    private static function tanggal(string $nilai): string
+    {
+        $tgl = substr($nilai, 0, 10);
+
+        return $tgl !== '' && TanggalBisnis::valid($tgl) ? TanggalBisnis::formatIndonesia($tgl) : $nilai;
     }
 
     /**

@@ -546,6 +546,7 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
           :column-keys="columnKeys"
           :loading="loading"
           :can-delete="isSuperAdmin"
+          :can-edit-biodata="isSuperAdmin"
           :busy-nip="busyNip"
           :sort="filter.sort"
           :order="filter.order"
