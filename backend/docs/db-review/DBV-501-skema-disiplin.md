@@ -9,7 +9,10 @@
 2. Migration + seeder ditulis sesuai keputusan Bagian 8, diuji di CI (MySQL 8.0 + MariaDB 10.4).
 3. Hasil verifikasi diisi di Bagian 7. Penggabungan ke `main` bersama seluruh modul (M8).
 
-**Status:** ✔ **DBV SETUJU 09-12-2026** (Sahisnu): Q1–Q12 sesuai usul pelaksana; Q8 daftar satker diberikan (Bagian 8.1); PN-D6
+**Status:** ✅ APPROVE WS-2 (DB Validator) @`a332033`, 10-12-2026 (review PR #49). PR #49 menjadi PR akhir modul
+"[CR][DBV] Modul Disiplin Terintegrasi" (draft); digabung ke `main` bersama seluruh irisan (M8), bukan sekarang.
+
+**Status sebelumnya:** ✔ **DBV SETUJU 09-12-2026** (Sahisnu): Q1–Q12 sesuai usul pelaksana; Q8 daftar satker diberikan (Bagian 8.1); PN-D6
 daftar 23 jenis hukuman dikonfirmasi untuk saat ini. Migration ditulis sesuai dokumen ini (Bagian 7 diisi sesudah CI).
 
 **Penulis:** pelaksana modul Disiplin, 09-12-2026.
