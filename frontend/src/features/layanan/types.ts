@@ -242,6 +242,8 @@ export interface PmkItem extends TampilanStatus {
   status: number
   reason_note: string | null
   berkas: Record<KolomBerkasPmk, boolean>
+  /** CR-253 K-3 (a): ekstensi berkas per kolom (mis. "pdf") dari server; null bila berkas tidak ada / tanpa ekstensi. */
+  format_berkas: Record<KolomBerkasPmk, string | null>
   /** Server: aksi proses yang boleh pada status sekarang (kosong bila bukan PIC atau status final). */
   aksi_tersedia: AksiProsesPmk[]
   created_at: string | null
