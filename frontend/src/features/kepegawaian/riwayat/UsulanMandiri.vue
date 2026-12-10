@@ -51,6 +51,7 @@ import BerkasKolomDialog from './BerkasKolomDialog.vue'
 import { riwayatService, type BerkasMap } from './riwayat.service'
 import { USULAN_PENGUSUL_ROLES, type UsulanConfig } from './usulan.config'
 import UsulanFormDialog from './UsulanFormDialog.vue'
+import { adaBerkas } from './penandaBerkas'
 import { usulanService, type UsulanAntrean, type UsulanSaya } from './usulan.service'
 import { galatKonflikProses } from '../kunciPengajuan'
 import { simpanBerkas } from '../services/berkasUnduhan'
@@ -306,7 +307,7 @@ const colspan = computed(() => (modeSaya.value ? 4 : 7) + (props.config.fields.l
 const TH = 'bg-slate-50 px-5 pb-3 pt-4 align-bottom text-[0.8125rem] font-semibold text-v5-text shadow-[inset_0_-1px_0_rgb(226_232_240)]'
 const TD = 'px-5 py-4 text-[0.875rem] text-v5-text'
 
-const jumlahBerkas = (row: RiwayatRow): number => props.config.berkas.filter((b) => String(row[b.kolom] ?? '') !== '').length
+const jumlahBerkas = (row: RiwayatRow): number => props.config.berkas.filter((b) => adaBerkas(row[b.kolom])).length
 </script>
 
 <template>

@@ -277,7 +277,10 @@ final class ApprovalBiodata
 
         $pegawaiModel = new PegawaiModel($this->db);
         $lamaSimapi   = PencatatPerubahan::baca($this->db, 'pegawai', 'nip', $nip);
-        $pegawaiModel->withActor($auth, static fn () => $pegawaiModel->update($nip, $ubahPegawai));
+        // CR-243 (K-12): baris audit `pegawai` hasil approval membawa `id_pegawai_hist` supaya Riwayat Perubahan bisa menulis
+        // "via pengajuan #…" tanpa menebak dari urutan log. Penolakan tidak menyalin biodata, jadi tanpa penanda.
+        $catatan = $flag === PegawaiHistModel::FLAG_DISETUJUI ? [RiwayatPerubahanBiodata::KUNCI_JALUR => 'approval', RiwayatPerubahanBiodata::KUNCI_PENGAJUAN => $id] : [];
+        $pegawaiModel->denganCatatanAudit($catatan, static fn () => $pegawaiModel->withActor($auth, static fn () => $pegawaiModel->update($nip, $ubahPegawai)));
         PencatatPerubahan::sesudahUbah($this->db, 'pegawai', 'nip', $nip, $lamaSimapi); // MAKE-060 A5b
 
         if ($flag !== PegawaiHistModel::FLAG_DISETUJUI) {

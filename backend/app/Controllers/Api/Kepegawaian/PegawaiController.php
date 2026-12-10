@@ -9,6 +9,7 @@ use App\Interfaces\Kepegawaian\BiodataServiceInterface;
 use App\Interfaces\Kepegawaian\NipCascadeInterface;
 use App\Interfaces\Kepegawaian\PegawaiServiceInterface;
 use App\Libraries\Kepegawaian\Pegawai\DrhPegawai;
+use App\Libraries\Kepegawaian\Pegawai\RiwayatPerubahanBiodata;
 use App\Libraries\Pdf\Pdf;
 use CodeIgniter\HTTP\Files\UploadedFile;
 use CodeIgniter\HTTP\ResponseInterface;
@@ -88,6 +89,16 @@ class PegawaiController extends ApiController
     public function show(string $nip): ResponseInterface
     {
         return $this->respondSuccess($this->pegawai()->detail(service('authContext'), $nip));
+    }
+
+    /**
+     * `GET pegawai/{nip}/riwayat-perubahan` — CR-243: selisih biodata dari audit (role 1, 3 dalam lingkup).
+     */
+    public function riwayatPerubahan(string $nip): ResponseInterface
+    {
+        $query = $this->request->getGet();
+
+        return $this->respondSuccess((new RiwayatPerubahanBiodata())->daftar(service('authContext'), $nip, is_array($query) ? $query : []));
     }
 
     public function create(): ResponseInterface

@@ -191,6 +191,27 @@ describe('LayananStatusPage', () => {
     expect(baris.get('[data-testid="layanan-petugas"]').text()).toContain('PIC: Contoh PIC')
   })
 
+  it('CR-255: tahap ber-state rejected tampil sebagai chip merah di stepper ringkas (teks pembaca layar "ditolak")', async () => {
+    server.balasan['get /layanan/status'] = daftar([
+      item({
+        status: '2',
+        label_status: 'Ditolak',
+        nada_status: 'danger',
+        tahap: [
+          { kode: 'diajukan', label: 'Diajukan', state: 'done', nama_petugas: null, waktu: '2026-10-21 01:00:00' },
+          { kode: 'pic', label: 'Ditolak oleh Contoh PIC', state: 'rejected', nama_petugas: 'Contoh PIC', waktu: '2026-10-22 01:00:00' },
+          { kode: 'selesai', label: 'Selesai', state: 'done', nama_petugas: null, waktu: '2026-10-22 01:00:00' },
+        ],
+      }),
+    ])
+    const { wrapper } = await mountPage()
+
+    const langkah = wrapper.get('[data-testid="layanan-row-tb-12"]').findAll('[data-ui="stepper-chip"] li')
+    expect(langkah.map((l) => l.attributes('data-state'))).toEqual(['done', 'rejected', 'done'])
+    expect(langkah[1]!.text()).toContain('Ditolak oleh Contoh PIC, ditolak')
+    expect(langkah[1]!.attributes('aria-current')).toBeUndefined()
+  })
+
   it('tanpa PIC: catatan server tampil; tombol ikon Lihat detail (MAKE-099) membuka url_detail', async () => {
     server.balasan['get /layanan/status'] = daftar([item({ petugas: [], catatan: 'PIC belum ditunjuk' })])
     const { wrapper, router } = await mountPage()

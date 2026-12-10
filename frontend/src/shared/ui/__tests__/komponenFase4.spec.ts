@@ -293,3 +293,27 @@ describe('UiFormDialog lebar + panel samping (CR-245)', () => {
     expect(document.activeElement).toBe(pemicu)
   })
 })
+
+describe('UiBarisBerkas — ekstensi dari server (CR-248 R1)', () => {
+  it('`ekstensi` mengisi meta dan ikon walau nama bukan nama berkas; tanpa `ekstensi` tetap dari nama', () => {
+    const label = mount(UiBarisBerkas, { props: { nama: 'Surat cuti', ekstensi: 'pdf', testid: 'b' } })
+    expect(label.get('[data-testid="b-nama"]').text()).toBe('Surat cuti')
+    expect(label.get('[data-testid="b-meta"]').text()).toBe('PDF')
+
+    const titik = mount(UiBarisBerkas, { props: { nama: 'Surat cuti', ekstensi: '.PDF', testid: 'b' } })
+    expect(titik.get('[data-testid="b-meta"]').text()).toBe('PDF')
+
+    const menang = mount(UiBarisBerkas, { props: { nama: 'dokumen.docx', ekstensi: 'pdf', testid: 'b' } })
+    expect(menang.get('[data-testid="b-meta"]').text()).toBe('PDF')
+
+    const lama = mount(UiBarisBerkas, { props: { nama: 'bukti.png', testid: 'b' } })
+    expect(lama.get('[data-testid="b-meta"]').text()).toBe('PNG')
+
+    const kosong = mount(UiBarisBerkas, { props: { nama: 'Surat cuti', testid: 'b' } })
+    expect(kosong.find('[data-testid="b-meta"]').exists()).toBe(false)
+
+    // Nilai tak wajar dari server diabaikan (jatuh ke nama).
+    const aneh = mount(UiBarisBerkas, { props: { nama: 'bukti.png', ekstensi: 'bukan ekstensi!', testid: 'b' } })
+    expect(aneh.get('[data-testid="b-meta"]').text()).toBe('PNG')
+  })
+})

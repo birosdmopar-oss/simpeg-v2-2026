@@ -66,7 +66,7 @@ import { describeApiError, type ApiFailure } from '../services/apiErrors'
 import { simpanBerkas } from '../services/berkasUnduhan'
 import { pegawaiService } from '../services/pegawai.service'
 import { teksKonfirmasiHapusPegawai } from '../teksHapusPegawai'
-import type { KriteriaPencarian, PegawaiListItem } from '../types'
+import type { AksiPegawaiBaris, KriteriaPencarian, PegawaiListItem } from '../types'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -386,8 +386,10 @@ async function ekspor(format: 'pdf' | 'xlsx' | 'csv'): Promise<void> {
   }
 }
 
-function onAction(key: 'detail' | 'hapus', row: PegawaiListItem): void {
+function onAction(key: AksiPegawaiBaris, row: PegawaiListItem): void {
   if (key === 'detail') void router.push({ name: 'pegawai-detail', params: { nip: row.nip } })
+  // CR-243 (K-3): buka Detail Pegawai dengan form Data Umum (hak tetap dari server).
+  else if (key === 'edit-biodata') void router.push({ name: 'pegawai-detail', params: { nip: row.nip }, query: { edit: 'data-umum' } })
   else {
     deleting.value = row
     deleteOpen.value = true
@@ -544,6 +546,7 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
           :column-keys="columnKeys"
           :loading="loading"
           :can-delete="isSuperAdmin"
+          :can-edit-biodata="isSuperAdmin"
           :busy-nip="busyNip"
           :sort="filter.sort"
           :order="filter.order"

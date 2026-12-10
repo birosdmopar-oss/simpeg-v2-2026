@@ -97,8 +97,9 @@ const detail = (aksi: Record<string, boolean> = {}, ubah: Partial<StudiDetail> =
   keterangan: 'Beasiswa penuh',
   tahap: [
     { kode: 'diajukan', label: 'Diajukan', state: 'done', nama_petugas: null, waktu: '2026-11-02 08:15:00' },
-    { kode: 'pic', label: 'Ditolak oleh PIC Uji', state: 'done', nama_petugas: 'PIC Uji', waktu: '2026-11-05 10:00:00' },
-    { kode: 'selesai', label: 'Selesai', state: 'todo', nama_petugas: null, waktu: null },
+    // CR-255 R1: fixture mengikuti kontrak server — tahap yang menolak 'rejected', Selesai 'done'.
+    { kode: 'pic', label: 'Ditolak oleh PIC Uji', state: 'rejected', nama_petugas: 'PIC Uji', waktu: '2026-11-05 10:00:00' },
+    { kode: 'selesai', label: 'Selesai', state: 'done', nama_petugas: null, waktu: '2026-11-05 10:00:00' },
   ],
   status_penuh: null,
   lampiran: [{ id_attachment: 31, tag: 'file_1', display_name: 'keterangan-kampus.pdf' }],
@@ -274,6 +275,22 @@ describe('CR-251 detail TB/IB V5', () => {
     // tahap Diajukan tanpa nama_petugas: FE tidak menyimpulkan nama pemohon.
     const items = [...stepper.querySelectorAll('[role="listitem"]')]
     expect(items[0].textContent).not.toContain('Pegawai Uji')
+  })
+
+  it('CR-255: tahap ber-state rejected dari server → chip ditolak dan caption merah; tahap lain tidak berubah', async () => {
+    const ditolak = detail({}, {
+      tahap: [
+        { kode: 'diajukan', label: 'Diajukan', state: 'done', nama_petugas: null, waktu: '2026-11-02 08:15:00' },
+        { kode: 'pic', label: 'Ditolak oleh PIC Uji', state: 'rejected', nama_petugas: 'PIC Uji', waktu: '2026-11-05 10:00:00' },
+        { kode: 'selesai', label: 'Selesai', state: 'done', nama_petugas: null, waktu: '2026-11-05 10:00:00' },
+      ],
+    })
+    await mountDetail(Role.PEGAWAI, ditolak)
+    const items = [...q('[data-testid="tb-stepper"]')!.querySelectorAll('[role="listitem"]')]
+    expect(items.map((i) => i.getAttribute('data-state'))).toEqual(['done', 'rejected', 'done'])
+    expect(items[1]!.textContent).toContain('Ditolak oleh PIC Uji, ditolak')
+    expect(items[1]!.querySelector('[data-ui="stepper-caption"]')?.className).toContain('text-danger-strong')
+    expect(items[0]!.querySelector('[data-ui="stepper-caption"]')?.className).not.toContain('text-danger-strong')
   })
 
   it('Data Pengajuan menampilkan Keterangan; Periode tetap tanggal penuh', async () => {

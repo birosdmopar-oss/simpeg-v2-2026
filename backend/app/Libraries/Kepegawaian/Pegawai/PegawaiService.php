@@ -207,7 +207,8 @@ final class PegawaiService implements PegawaiServiceInterface
 
         return [
             'items' => array_map(static function (array $row): array {
-                $row['ada_foto'] = (bool) (int) $row['ada_foto'];
+                $row['ada_foto']              = (bool) (int) $row['ada_foto'];
+                $row['ada_pengajuan_biodata'] = (bool) (int) $row['ada_pengajuan_biodata']; // CR-243 (K-1 B)
 
                 return $row;
             }, $rows),
@@ -227,12 +228,17 @@ final class PegawaiService implements PegawaiServiceInterface
      */
     private function builderDaftar(AuthContext $auth, ListQuery $query, ?array $kriteria): array
     {
-        $db   = $this->koneksi();
-        $foto = $db->escapeIdentifiers($db->prefixTable('pegawai')) . '.' . $db->escapeIdentifiers('foto');
+        $db         = $this->koneksi();
+        $foto       = $db->escapeIdentifiers($db->prefixTable('pegawai')) . '.' . $db->escapeIdentifiers('foto');
+        $hist       = $db->escapeIdentifiers($db->prefixTable('pegawai_hist'));
+        $nipPegawai = $db->escapeIdentifiers($db->prefixTable('pegawai')) . '.' . $db->escapeIdentifiers('nip');
 
         $builder = $db->table('pegawai')
             ->select('pegawai.nip, pegawai.nip_lama, pegawai.nama, pegawai.glr_awal, pegawai.glr_akhir, pegawai.jenis_kelamin, pegawai.tgl_lahir, pegawai.agama, pegawai.id_jenis_pegawai, pegawai.jenis_pegawai, pegawai.jenis_status, pegawai.tmt_status, pegawai.status, pegawai.flag_update')
             ->select("({$foto} IS NOT NULL AND {$foto} <> '') AS ada_foto", false)
+            // CR-243 (K-1 B): penanda "Ada perubahan diproses" dari pengajuan biodata yang benar-benar menunggu (bukan dari
+            // kolom `flag_update`, yang bisa tidak selaras pada data impor). `pegawai_hist.nip` berindeks.
+            ->select("EXISTS (SELECT 1 FROM {$hist} ph WHERE ph.nip = {$nipPegawai} AND ph.flag_update = " . PegawaiHistModel::FLAG_DIAJUKAN . ') AS ada_pengajuan_biodata', false)
             ->select('pegawai_mutasi_jabatan.id_unit, pegawai_mutasi_jabatan.unit, pegawai_mutasi_jabatan.id_satker, pegawai_mutasi_jabatan.satker, pegawai_mutasi_jabatan.id_jabatan, pegawai_mutasi_jabatan.jabatan, pegawai_mutasi_jabatan.tmtsk AS tmt_jabatan')
             ->select('pegawai_kp.gol_ruang, pegawai_kp.pangkat')
             ->join('pegawai_mutasi_jabatan', 'pegawai_mutasi_jabatan.nip = pegawai.nip', 'left')
@@ -347,6 +353,8 @@ final class PegawaiService implements PegawaiServiceInterface
             'ubah_biodata'  => $bolehUbah,
             'ubah_langsung' => $bolehUbah && $auth->role() === Role::SUPER_ADMIN,
             'koreksi_nip'   => $auth->role() === Role::SUPER_ADMIN,
+            // CR-243: tab Riwayat Perubahan (role 1/3 dalam lingkup); FE hanya membaca penanda ini.
+            'lihat_riwayat_perubahan' => RiwayatPerubahanBiodata::boleh($auth, $nip, $scope),
             // B-04 (MAKE-011): pengajuan menunggu bisa diproses pemanggil (role 1/3 + jalur proses).
             'proses_biodata' => (int) ($hasil['pengajuan']['flag_update'] ?? 0) === PegawaiHistModel::FLAG_DIAJUKAN
                 && in_array($auth->role(), [Role::SUPER_ADMIN, Role::ADMIN_SATKER], true)

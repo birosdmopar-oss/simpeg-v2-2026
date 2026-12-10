@@ -15,7 +15,8 @@ export interface OpsiAksiPmk {
   labelBerkas?: Record<string, string>
 }
 
-const LABEL_BAWAAN: Record<string, string> = {
+/** Nama berkas cadangan bila `pmk/opsi` gagal dimuat (dipakai menu ⋮ dan kartu Berkas di detail). */
+export const LABEL_BAWAAN: Record<string, string> = {
   file_kontrak: 'Surat Kontrak Kerja',
   file_paklaring: 'Surat Paklaring',
   file_surat_phk: 'Surat PHK',

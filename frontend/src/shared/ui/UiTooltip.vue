@@ -14,8 +14,20 @@
  * pemicu popper lain: `<DropdownMenuTrigger as-child><UiTooltip …><button/></UiTooltip></DropdownMenuTrigger>`. JANGAN
  * membungkus pemicu Dropdown/Popover/Select/Combobox dengan UiTooltip: radix-vue memakai satu konteks Popper (inject
  * terdekat), sehingga anchor popper itu terdaftar ke tooltip dan kontennya tertahan di luar layar.
+ *
+ * CR-257 (aditif): `tembus` = tooltip TEMBUS KLIK PENUH dan tidak bisa di-hover. Untuk tooltip yang isinya sama dengan
+ * `aria-label` pemicu (mis. ⋮ "Aksi untuk …"), supaya tooltip yang muncul karena fokus dikembalikan program setelah dialog
+ * ditutup tidak menghalangi klik ke elemen di bawahnya:
+ * - `pointer-events: none` dipasang di pembungkus popper radix (`[data-radix-popper-content-wrapper]`, `position: fixed`,
+ *   akar DismissableLayer tooltip) lewat direktif `vTembus` setiap kali konten dirender (R1 F-1), dan di konten dengan
+ *   `!important` sehingga gaya inline `pointer-events: auto` dari DismissableLayer saat layer modal lain terbuka tidak
+ *   menimpanya (R1 F-2);
+ * - radix `disableHoverableContent`: tooltip menutup saat pointer meninggalkan pemicu.
+ * Penyimpangan WCAG 1.4.13 (Hoverable) diterima (putusan Horii 10-12): isi tooltip = nama aksesibel pemicu, tanpa
+ * informasi tambahan; Esc tetap menutup dan tooltip tetap tampil selama hover/fokus. Bawaan `false` (perilaku lama).
  */
 import { TooltipContent, TooltipPortal, TooltipProvider, TooltipRoot, TooltipTrigger } from 'radix-vue'
+import type { Directive } from 'vue'
 
 defineOptions({ inheritAttrs: false })
 
@@ -31,14 +43,27 @@ withDefaults(
      * perangkat sentuh. Tanpa prop ini perilaku tetap tak terkendali seperti semula.
      */
     open?: boolean
+    /** CR-257: konten tembus klik dan tidak bisa di-hover (lihat docblock). */
+    tembus?: boolean
   }>(),
-  { side: 'top', delay: 300, disabled: false, open: undefined },
+  { side: 'top', delay: 300, disabled: false, open: undefined, tembus: false },
 )
 const emit = defineEmits<{ 'update:open': [value: boolean] }>()
+
+/** CR-257 R1 F-1: pembungkus popper radix ikut `pointer-events: none` (dipanggil saat isi tooltip dirender). */
+const vTembus: Directive<HTMLElement, boolean> = {
+  mounted(el, { value }) {
+    const pembungkus = el.closest<HTMLElement>('[data-radix-popper-content-wrapper]')
+    if (value && pembungkus) {
+      pembungkus.style.pointerEvents = 'none'
+      pembungkus.setAttribute('data-tembus', 'true')
+    }
+  },
+}
 </script>
 
 <template>
-  <TooltipProvider :delay-duration="delay" :skip-delay-duration="150">
+  <TooltipProvider :delay-duration="delay" :skip-delay-duration="150" :disable-hoverable-content="tembus">
     <TooltipRoot :disabled="disabled || content === ''" :open="open" @update:open="emit('update:open', $event)">
       <TooltipTrigger as-child v-bind="$attrs" :data-tooltip="content || undefined">
         <slot />
@@ -48,9 +73,11 @@ const emit = defineEmits<{ 'update:open': [value: boolean] }>()
           :side="side"
           :side-offset="6"
           class="z-[70] max-w-xs break-words rounded-lg bg-slate-900 px-2.5 py-1.5 text-caption text-white shadow-panel"
+          :class="tembus ? '!pointer-events-none' : ''"
+          :data-tembus="tembus || undefined"
           data-testid="ui-tooltip"
         >
-          {{ content }}
+          <span v-tembus="tembus">{{ content }}</span>
         </TooltipContent>
       </TooltipPortal>
     </TooltipRoot>
