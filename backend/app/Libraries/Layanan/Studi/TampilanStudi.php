@@ -45,6 +45,8 @@ final class TampilanStudi
      * @param string|null $diputusPada  waktu keputusan (`notif_date`/`updated_at` saat final)
      * @param string|null $namaPetugas  nama PIC yang memutus (bila diketahui)
      *
+     * CR-255: tahap yang menolak diberi `state: 'rejected'` (klien menampilkannya merah); tahap lain tidak berubah.
+     *
      * @return list<array{kode: string, label: string, state: string, nama_petugas: ?string, waktu: ?string}>
      */
     public static function tahap(int $status, ?string $diajukanPada, ?string $diputusPada, ?string $namaPetugas): array
@@ -57,7 +59,7 @@ final class TampilanStudi
             [
                 'kode'         => 'pic',
                 'label'        => $tolak ? 'Ditolak oleh ' . ($namaPetugas ?? 'PIC') : 'Verifikasi PIC',
-                'state'        => $final ? 'done' : 'current',
+                'state'        => $tolak ? 'rejected' : ($final ? 'done' : 'current'),
                 'nama_petugas' => $final ? $namaPetugas : null,
                 'waktu'        => $final ? $diputusPada : null,
             ],
