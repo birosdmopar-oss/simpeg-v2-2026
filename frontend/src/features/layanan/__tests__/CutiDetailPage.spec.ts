@@ -151,6 +151,29 @@ describe('CutiDetailPage', () => {
 })
 
 describe('CutiDetailPage — V5 (CR-248)', () => {
+  it('CR-255: tahap atasan ber-state rejected → chip ditolak dan caption merah; tahap lain tidak berubah', async () => {
+    svc.detail.mockResolvedValue(
+      detail({}, {
+        status: 2,
+        label_status: 'Ditolak',
+        nada_status: 'danger',
+        tahap: [
+          { kode: 'diajukan', label: 'Diajukan', state: 'done', nama_petugas: 'Budi Santoso', waktu: '2026-11-01 08:15:00' },
+          { kode: 'atasan', label: 'Ditolak oleh Atasan Langsung', state: 'rejected', nama_petugas: 'Atasan Uji', waktu: null },
+          { kode: 'pejabat', label: 'Pejabat Berwenang', state: 'todo', nama_petugas: null, waktu: null },
+          { kode: 'selesai', label: 'Selesai', state: 'done', nama_petugas: null, waktu: null },
+        ],
+      }),
+    )
+    const { wrapper } = await mountPage()
+    const langkah = wrapper.get('[data-testid="cuti-stepper"] [data-ui="stepper-chip"]').findAll('[role="listitem"]')
+    expect(langkah.map((l) => l.attributes('data-state'))).toEqual(['done', 'rejected', 'todo', 'done'])
+    expect(langkah[1].text()).toContain('Ditolak oleh Atasan Langsung, ditolak')
+    expect(langkah[1].attributes('aria-current')).toBeUndefined()
+    expect(langkah[1].get('[data-ui="stepper-caption"]').classes()).toContain('text-danger-strong')
+    expect(langkah[0].get('[data-ui="stepper-caption"]').classes()).not.toContain('text-danger-strong')
+  })
+
   it('stepper chip besar: label + state dari server, caption nama petugas; waktu hanya bila dikirim (Diajukan)', async () => {
     svc.detail.mockResolvedValue(
       detail({}, {

@@ -97,8 +97,9 @@ const detail = (aksi: Record<string, boolean> = {}, ubah: Partial<StudiDetail> =
   keterangan: 'Beasiswa penuh',
   tahap: [
     { kode: 'diajukan', label: 'Diajukan', state: 'done', nama_petugas: null, waktu: '2026-11-02 08:15:00' },
-    { kode: 'pic', label: 'Ditolak oleh PIC Uji', state: 'done', nama_petugas: 'PIC Uji', waktu: '2026-11-05 10:00:00' },
-    { kode: 'selesai', label: 'Selesai', state: 'todo', nama_petugas: null, waktu: null },
+    // CR-255 R1: fixture mengikuti kontrak server — tahap yang menolak 'rejected', Selesai 'done'.
+    { kode: 'pic', label: 'Ditolak oleh PIC Uji', state: 'rejected', nama_petugas: 'PIC Uji', waktu: '2026-11-05 10:00:00' },
+    { kode: 'selesai', label: 'Selesai', state: 'done', nama_petugas: null, waktu: '2026-11-05 10:00:00' },
   ],
   status_penuh: null,
   lampiran: [{ id_attachment: 31, tag: 'file_1', display_name: 'keterangan-kampus.pdf' }],
