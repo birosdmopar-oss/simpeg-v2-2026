@@ -50,6 +50,7 @@ function onApproval(payload: ApprovalPayload): void {
     v-if="aksi === 'tangguhkan'"
     :open="open"
     :subject="subject"
+    :description="deskripsi"
     :alasan-wajib="atasNama"
     :loading="loading"
     :error="pesan"

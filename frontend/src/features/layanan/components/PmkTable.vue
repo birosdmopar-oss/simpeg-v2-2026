@@ -2,13 +2,17 @@
 /**
  * Tabel pengajuan PMK (tab Pengajuan Saya / Perlu Persetujuan / Monitoring). Aksi baris lewat ⋮ (AGENTS.md §1,
  * `pmk-actions-<id>`), kolom Aksi sticky kanan dengan bayangan saat tergulir. Status = `StatusLayananBadge` dari server.
+ *
+ * CR-252 (V5 Fase 4, Figma H-02..H-04, H-10): header V5 (abu, 12 px muted, sticky lewat `table-fill`), baris hover V5,
+ * kosong = `UiStateMessage` (judul = teks main; baris kedua opsional dari pemanggil; `no-result` bila ada filter). Kolom,
+ * periode tanggal penuh (D-5: PMK tetap tanggal penuh), baris "Ditolak: <alasan>", dan isi ⋮ tidak berubah.
  */
 import { formatTanggalIndonesia as tgl } from '@/shared/utils/dateTime'
 import { computed, ref } from 'vue'
 
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
-import { UiTableSkeleton } from '@/shared/ui'
+import { UiStateMessage, UiTableSkeleton } from '@/shared/ui'
 
 import { aksiBarisPmk, labelAksiPmk } from '../rowActionsPmk'
 import type { PmkItem } from '../types'
@@ -16,8 +20,18 @@ import type { PmkItem } from '../types'
 import StatusLayananBadge from './StatusLayananBadge.vue'
 
 const props = withDefaults(
-  defineProps<{ items: PmkItem[]; memuat?: boolean; tampilkanPegawai?: boolean; busyId?: number | null; kosong?: string; labelBerkas?: Record<string, string> }>(),
-  { memuat: false, tampilkanPegawai: false, busyId: null, kosong: 'Belum ada pengajuan PMK.', labelBerkas: () => ({}) },
+  defineProps<{
+    items: PmkItem[]
+    memuat?: boolean
+    tampilkanPegawai?: boolean
+    busyId?: number | null
+    kosong?: string
+    /** Baris kedua keadaan kosong (opsional). */
+    kosongDeskripsi?: string
+    adaFilter?: boolean
+    labelBerkas?: Record<string, string>
+  }>(),
+  { memuat: false, tampilkanPegawai: false, busyId: null, kosong: 'Belum ada pengajuan PMK.', kosongDeskripsi: '', adaFilter: false, labelBerkas: () => ({}) },
 )
 
 const emit = defineEmits<{ action: [key: string, row: PmkItem] }>()
@@ -27,40 +41,45 @@ const { actionsShadow, updateActionsShadow } = useStickyActionsShadow(wadah, [()
 const kolom = computed(() => (props.tampilkanPegawai ? 7 : 6))
 
 const periode = (r: PmkItem): string => `${tgl(r.tgl_awal)} s.d. ${tgl(r.tgl_akhir)}`
+
+const TH = 'bg-slate-50 px-4 py-3 text-[0.75rem] font-normal leading-4 text-v5-text-muted'
+const TD = 'px-4 py-4 text-[0.875rem] text-v5-text'
 </script>
 
 <template>
-  <div ref="wadah" class="table-fill scrollbar-slim overflow-x-auto" @scroll.passive="updateActionsShadow">
-    <table class="w-full min-w-[52rem] border-collapse text-left text-body1" data-testid="pmk-table">
+  <div ref="wadah" class="table-fill scrollbar-slim overflow-x-auto" data-testid="pmk-table-scroll" @scroll.passive="updateActionsShadow">
+    <table class="w-full min-w-[52rem] border-collapse text-left" data-testid="pmk-table">
       <thead>
-        <tr class="border-b border-slate-200 text-body2 font-semibold text-slate-900">
-          <th v-if="tampilkanPegawai" scope="col" class="px-4 py-3">NIP</th>
-          <th scope="col" class="px-4 py-3">Jenis</th>
-          <th scope="col" class="px-4 py-3">Instansi</th>
-          <th scope="col" class="px-4 py-3">Periode</th>
-          <th scope="col" class="px-4 py-3">Masa Kerja</th>
-          <th scope="col" class="px-4 py-3">Status</th>
-          <th scope="col" class="sticky right-0 bg-white px-4 py-3 text-right" :class="{ 'shadow-sticky-end': actionsShadow }">Aksi</th>
+        <tr>
+          <th v-if="tampilkanPegawai" scope="col" :class="TH">NIP</th>
+          <th scope="col" :class="TH">Jenis</th>
+          <th scope="col" :class="TH">Instansi</th>
+          <th scope="col" :class="TH">Periode</th>
+          <th scope="col" :class="[TH, 'whitespace-nowrap']">Masa Kerja</th>
+          <th scope="col" :class="TH">Status</th>
+          <th scope="col" :class="[TH, 'sticky right-0 z-10 text-right', { 'shadow-sticky-end': actionsShadow }]">Aksi</th>
         </tr>
       </thead>
-      <tbody class="divide-y divide-slate-200">
+      <tbody class="divide-y divide-v5-border-subtle">
         <tr v-if="memuat && items.length === 0">
-          <td :colspan="kolom" class="p-0"><UiTableSkeleton :rows="6" :cols="kolom" /></td>
+          <td :colspan="kolom" class="p-0" data-testid="pmk-memuat"><UiTableSkeleton :rows="6" :cols="kolom" /></td>
         </tr>
         <tr v-else-if="items.length === 0">
-          <td :colspan="kolom" class="px-4 py-10 text-center text-body2 text-slate-500" data-testid="pmk-empty">{{ kosong }}</td>
-        </tr>
-        <tr v-for="row in items" v-else :key="row.id" :data-testid="`pmk-row-${row.id}`">
-          <td v-if="tampilkanPegawai" class="px-4 py-3 text-slate-700">{{ row.nip }}</td>
-          <td class="px-4 py-3 text-slate-700">{{ row.jenis_pmk }}</td>
-          <td class="px-4 py-3 text-slate-700">{{ row.instansi }}</td>
-          <td class="px-4 py-3 text-slate-700">{{ periode(row) }}</td>
-          <td class="px-4 py-3 text-slate-700">{{ row.mker_th }} th {{ row.mker_bl }} bln</td>
-          <td class="px-4 py-3">
-            <StatusLayananBadge :label="row.label_status" :nada="row.nada_status" />
-            <span v-if="row.status === 2 && row.reason_note" class="mt-1 block text-caption text-danger">Ditolak: {{ row.reason_note }}</span>
+          <td :colspan="kolom" class="p-0" data-testid="pmk-empty">
+            <UiStateMessage :type="adaFilter ? 'no-result' : 'no-data'" :title="kosong" :description="adaFilter ? '' : kosongDeskripsi" compact />
           </td>
-          <td class="sticky right-0 bg-white px-4 py-3 text-right" :class="{ 'shadow-sticky-end': actionsShadow }">
+        </tr>
+        <tr v-for="row in items" v-else :key="row.id" class="group transition-colors hover:bg-slate-50/70" :data-testid="`pmk-row-${row.id}`">
+          <td v-if="tampilkanPegawai" :class="[TD, 'tabular-nums']">{{ row.nip }}</td>
+          <td :class="TD">{{ row.jenis_pmk }}</td>
+          <td :class="TD">{{ row.instansi }}</td>
+          <td :class="TD">{{ periode(row) }}</td>
+          <td :class="[TD, 'whitespace-nowrap']">{{ row.mker_th }} th {{ row.mker_bl }} bln</td>
+          <td class="px-4 py-4">
+            <StatusLayananBadge :label="row.label_status" :nada="row.nada_status" />
+            <span v-if="row.status === 2 && row.reason_note" class="mt-1 block text-[0.75rem] leading-4 text-v5-error-strong">Ditolak: {{ row.reason_note }}</span>
+          </td>
+          <td class="sticky right-0 z-10 bg-white px-4 py-4 text-right group-hover:bg-slate-50" :class="{ 'shadow-sticky-end': actionsShadow }">
             <RowActionsMenu
               :actions="aksiBarisPmk(row, { busy: busyId === row.id, labelBerkas })"
               :label="labelAksiPmk(row, periode(row))"
