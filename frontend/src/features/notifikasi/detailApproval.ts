@@ -23,6 +23,6 @@ export function teksTampilApproval(tampil: string | null, mentah: unknown): stri
 export function teksHasilProses(d: DetailApproval, aksi: 'setujui' | 'tolak'): string {
   const hasil = aksi === 'setujui' ? 'disetujui' : 'ditolak'
   if (d.jenis === 'biodata') return `Pengajuan perubahan data umum ${hasil}.`
-  if (d.kelompok === 'usulan' || d.jenis === 'karpeg' || d.jenis === 'kariskarsu') return `Usulan ${hasil}.`
+  if (d.jenis === 'karpeg' || d.jenis === 'kariskarsu') return `Usulan ${hasil}.`
   return `Data ${d.label_jenis} ${hasil}.`
 }

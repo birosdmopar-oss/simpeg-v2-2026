@@ -12,7 +12,7 @@
  *   main, ringkasan dimuat ulang, kembali ke antrean (filter/halaman terpulihkan).
  * - Mode histori: tanpa tombol aksi.
  */
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
@@ -93,7 +93,22 @@ async function muat(): Promise<void> {
   }
 }
 
-watch([jenis, id], () => void muat(), { immediate: true })
+// F-5: params kosong (rute sudah berpindah, mis. setelah Setujui/Kembali) → tidak memuat.
+watch(
+  [jenis, id],
+  () => {
+    if (jenis.value && id.value) void muat()
+  },
+  { immediate: true },
+)
+
+// F-2: setelah muat ulang (mis. 409 → pengajuan final, tombol pemicu dialog hilang) fokus dikembalikan ke judul/galat.
+const judulRef = ref<HTMLElement | null>(null)
+const galatRef = ref<HTMLElement | null>(null)
+async function fokusHasil(): Promise<void> {
+  await nextTick()
+  ;(judulRef.value ?? galatRef.value)?.focus()
+}
 
 // ── Ringkasan ────────────────────────────────────────────────────────────────────────────────────────────────────
 const info = computed<DescriptionItem[]>(() => {
@@ -115,7 +130,8 @@ const tahap = computed<Step[]>(() =>
 )
 
 /** Biodata Menunggu = Sekarang ↔ Diajukan; selain itu Diajukan saja (P-6, tanpa snapshot historis). */
-const adaSekarang = computed(() => !histori.value && detail.value?.perubahan != null)
+// F-4: `perubahan: []` (sama dengan data aktif) → jatuh ke `nilai_diajukan`.
+const adaSekarang = computed(() => !histori.value && (detail.value?.perubahan?.length ?? 0) > 0)
 const baris = computed<BarisApproval[]>(() => {
   const d = detail.value
   if (!d) return []
@@ -134,7 +150,8 @@ const bisaProses = computed(() => !histori.value && detail.value?.aksi.proses ==
 /** Kembali ke antrean/histori; dari antrean membawa balik filter & halaman (riwayat peramban atau query rute). */
 function kembali(): void {
   const sebelum = (router.options.history.state as { back?: string | null }).back
-  if (typeof sebelum === 'string' && sebelum.startsWith(histori.value ? '/notifikasi/histori-approval' : '/notifikasi/butuh-approval') && !sebelum.includes(`/${jenis.value}/`)) {
+  // F-3: hanya bila entri sebelumnya persis halaman antrean/histori (bukan Detail Review jenis lain).
+  if (typeof sebelum === 'string' && sebelum.split('?')[0] === router.resolve({ name: ruteInduk.value }).path) {
     router.back()
     return
   }
@@ -186,6 +203,7 @@ async function onConfirm(payload: ApprovalPayload): Promise<void> {
       dialogOpen.value = false
       void muatUlangRingkasan()
       await muat()
+      await fokusHasil()
       return
     }
     galatProses.value = (isApiError(e) ? Object.values(e.errors ?? {})[0]?.[0] : undefined) ?? describeApiError(e).message
@@ -200,7 +218,7 @@ async function onConfirm(payload: ApprovalPayload): Promise<void> {
     <UiCard glass :title="judulHalaman" data-testid="detail-approval-page" :data-mode="histori ? 'histori' : 'review'">
       <UiContentSkeleton v-if="memuat && !detail" varian="detail" label="Memuat detail pengajuan" data-testid="detail-approval-loading" />
 
-      <div v-else-if="galat" data-testid="detail-approval-galat" :data-state="galat.tidakAda ? 'tidak-ada' : galat.tipe">
+      <div v-else-if="galat" ref="galatRef" tabindex="-1" class="outline-none" data-testid="detail-approval-galat" :data-state="galat.tidakAda ? 'tidak-ada' : galat.tipe">
         <UiStateMessage :type="galat.tidakAda ? 'no-data' : galat.tipe" :title="galat.pesan" compact>
           <template #actions>
             <UiButton v-if="!galat.tidakAda" variant="primary" data-testid="detail-approval-muat-ulang" @click="muat">
@@ -214,7 +232,7 @@ async function onConfirm(payload: ApprovalPayload): Promise<void> {
       <div v-else-if="detail" class="flex flex-col gap-6">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div class="flex flex-wrap items-center gap-2">
-            <h2 class="text-[1.0625rem] font-semibold leading-6 text-v5-text" data-testid="detail-approval-judul">{{ detail.label_jenis }}</h2>
+            <h2 ref="judulRef" tabindex="-1" class="text-[1.0625rem] font-semibold leading-6 text-v5-text outline-none" data-testid="detail-approval-judul">{{ detail.label_jenis }}</h2>
             <UiBadge v-if="detail.milik_sendiri" tone="info" size="md" dot data-testid="detail-approval-sendiri">Pengajuan Sendiri</UiBadge>
           </div>
           <UiBadge :tone="NADA_STATUS_PENGAJUAN[detail.status]" dot size="md" :data-status="detail.status" data-testid="detail-approval-status">
@@ -236,7 +254,7 @@ async function onConfirm(payload: ApprovalPayload): Promise<void> {
 
         <section v-if="tahap.length" aria-labelledby="detail-approval-tahap" data-testid="detail-approval-tahap">
           <h3 id="detail-approval-tahap" class="mb-3 text-[0.9375rem] font-semibold text-v5-text">Status Pengajuan</h3>
-          <div class="overflow-x-auto">
+          <div class="overflow-x-auto" tabindex="0" role="region" aria-label="Daftar tahap pengajuan">
             <UiStepper :steps="tahap" variant="chip" size="besar" aria-label="Tahap pengajuan" />
           </div>
         </section>
@@ -279,7 +297,7 @@ async function onConfirm(payload: ApprovalPayload): Promise<void> {
         v-if="detail && bisaProses"
         v-model:open="dialogOpen"
         :mode="dialogMode"
-        :subject="`${detail.label_jenis} — ${detail.nama}`"
+        :subject="[detail.label_jenis, detail.nama].filter(Boolean).join(' — ')"
         description="Periksa perubahan yang diajukan sebelum memproses."
         :loading="sibuk"
         :error="galatProses"

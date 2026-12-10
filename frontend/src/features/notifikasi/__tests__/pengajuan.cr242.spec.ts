@@ -243,6 +243,21 @@ describe('Detail Pengajuan (CR-242)', () => {
     expect(router.currentRoute.value.fullPath).toBe('/notifikasi?tab=pengajuan')
   })
 
+  it('F-1: nilai_tampil tanggal Y-m-d dari BE tetap diformat; teks tampil lain dipakai apa adanya', async () => {
+    detailJawab = {
+      ...DETAIL_RIWAYAT,
+      nilai_diajukan: [
+        { field: 'tgl_lahir', label: 'Tanggal Lahir', nilai: '2001-06-30', nilai_tampil: '2001-06-30' },
+        { field: 'id_agama', label: 'Agama', nilai: 2, nilai_tampil: 'Kristen' },
+      ],
+    }
+    const { wrapper } = await pasang(DetailPengajuanPage, Role.PEGAWAI, '/notifikasi/pengajuan/seminar/12')
+    const nilai = wrapper.get('[data-testid="detail-pengajuan-nilai"]')
+    expect(nilai.get('[data-kolom="tgl_lahir"]').text()).toContain('30 Juni 2001')
+    expect(nilai.get('[data-kolom="tgl_lahir"]').text()).not.toContain('2001-06-30')
+    expect(nilai.get('[data-kolom="id_agama"]').text()).toContain('Kristen')
+  })
+
   it('Unduh berkas memakai url_unduh relatif api/v1', async () => {
     detailJawab = DETAIL_RIWAYAT
     const unduh = vi.spyOn(notifikasiService, 'unduhBerkasPengajuan').mockResolvedValue({ blob: new Blob(['x']), nama: 'sertifikat.pdf' })
@@ -251,7 +266,8 @@ describe('Detail Pengajuan (CR-242)', () => {
     const { wrapper } = await pasang(DetailPengajuanPage, Role.PEGAWAI, '/notifikasi/pengajuan/seminar/12')
     await wrapper.get('[data-testid="detail-pengajuan-berkas-0-unduh"]').trigger('keydown', { key: 'Enter' })
     await flushPromises()
-    expect(unduh).toHaveBeenCalledWith(expect.objectContaining({ label: DETAIL_RIWAYAT.berkas[0].label, nama_berkas: DETAIL_RIWAYAT.berkas[0].nama_berkas, url_unduh: DETAIL_RIWAYAT.berkas[0].url_unduh }))
+    // Normalisasi menambah `format` (aditif CR-241); selebihnya tepat sama (F-11).
+    expect(unduh).toHaveBeenCalledWith({ ...DETAIL_RIWAYAT.berkas[0], format: null })
     unduh.mockRestore()
   })
 })

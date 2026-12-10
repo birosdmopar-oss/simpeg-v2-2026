@@ -36,7 +36,7 @@ const BIODATA = (o: Record<string, unknown> = {}) => ({
   id_baris: 9,
   jenis: 'biodata',
   kelompok: 'biodata',
-  label_jenis: 'Data Umum',
+  label_jenis: 'Perubahan Biodata',
   ringkasan: 'No. HP',
   status: 0,
   status_label: 'Menunggu',
@@ -54,10 +54,10 @@ const BIODATA = (o: Record<string, unknown> = {}) => ({
     { field: 'no_hp', label: 'No. HP', lama: '0811', baru: '0822', lama_tampil: '0811', baru_tampil: '0822' },
     { field: 'id_agama', label: 'Agama', lama: 1, baru: 2, lama_tampil: 'Islam', baru_tampil: 'Kristen' },
   ],
-  berkas: [{ label: 'Foto', nama_berkas: 'foto.jpg', format: 'jpg', url_unduh: '/notifikasi/approval/biodata/9/berkas/foto' }],
+  berkas: [{ label: 'Foto', nama_berkas: 'Foto.jpg', format: 'jpg', url_unduh: '/notifikasi/approval/biodata/9/berkas/foto' }],
   tahap: [
     { kode: 'diajukan', label: 'Diajukan', state: 'done', nama_petugas: 'Budi', waktu: '2026-12-08T03:00:00Z' },
-    { kode: 'keputusan', label: 'Menunggu Persetujuan', state: 'current', nama_petugas: null, waktu: null },
+    { kode: 'keputusan', label: 'Menunggu Keputusan', state: 'current', nama_petugas: null, waktu: null },
   ],
   aksi: { proses: true },
   tautan: { api_proses: '/biodata/pengajuan/9/process', fe_sumber: '/pegawai/198001012005011001' },
@@ -140,7 +140,7 @@ describe('Detail Review — isi', () => {
     const { wrapper } = await pasang(REVIEW)
     expect(get).toHaveBeenCalledWith('/notifikasi/approval/biodata/9')
     expect(wrapper.get('[data-testid="detail-approval-page"]').attributes('data-mode')).toBe('review')
-    expect(wrapper.get('[data-testid="detail-approval-judul"]').text()).toBe('Data Umum')
+    expect(wrapper.get('[data-testid="detail-approval-judul"]').text()).toBe('Perubahan Biodata')
     expect(wrapper.get('[data-testid="detail-approval-sendiri"]').text()).toBe('Pengajuan Sendiri')
     expect(wrapper.get('[data-testid="detail-approval-status"]').text()).toBe('Menunggu')
 
@@ -154,13 +154,13 @@ describe('Detail Review — isi', () => {
     const stepper = wrapper.get('[data-testid="detail-approval-tahap"] [role="list"]')
     expect(stepper.attributes('aria-label')).toBe('Tahap pengajuan')
     expect(stepper.findAll('[role="listitem"]')).toHaveLength(2)
-    expect(stepper.find('[aria-current="step"]').text()).toContain('Menunggu Persetujuan')
+    expect(stepper.find('[aria-current="step"]').text()).toContain('Menunggu Keputusan')
 
     const tabel = wrapper.get('[data-testid="perubahan-approval"]')
     expect(tabel.findAll('thead th').map((t) => t.text())).toEqual(['Kolom', 'Sekarang', 'Diajukan'])
     expect(tabel.get('[data-kolom="id_agama"]').text()).toContain('Islam')
     expect(tabel.get('[data-kolom="id_agama"]').text()).toContain('Kristen')
-    expect(wrapper.get('[data-testid="detail-approval-berkas-0-nama"]').text()).toBe('foto.jpg')
+    expect(wrapper.get('[data-testid="detail-approval-berkas-0-nama"]').text()).toBe('Foto.jpg')
     expect(wrapper.find('[data-testid="detail-approval-hasil"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="detail-approval-tolak"]').text()).toBe('Tolak')
     expect(wrapper.get('[data-testid="detail-approval-setujui"]').text()).toBe('Setujui')
@@ -255,7 +255,7 @@ describe('Detail Review — Setujui / Tolak', () => {
   })
 
   it('usulan (Karpeg) memakai teks "Usulan disetujui."', async () => {
-    detailJawab = BIODATA({ id: 'karpeg:4', jenis: 'karpeg', kelompok: 'usulan', label_jenis: 'KARPEG', perubahan: null })
+    detailJawab = BIODATA({ id: 'karpeg:4', jenis: 'karpeg', kelompok: 'karpeg', label_jenis: 'KARPEG', perubahan: null })
     const { wrapper } = await pasang('/notifikasi/butuh-approval/karpeg/4')
     await wrapper.get('[data-testid="detail-approval-setujui"]').trigger('click')
     await flushPromises()
@@ -276,6 +276,8 @@ describe('Detail Review — Setujui / Tolak', () => {
     await vi.waitFor(() => expect(wrapper.find('[data-testid="detail-approval-hasil"]').exists()).toBe(true))
     expect(q('[data-testid="approval-dialog"]')).toBeNull()
     expect(router.currentRoute.value.path).toBe(REVIEW)
+    // F-2: tombol pemicu dialog sudah hilang → fokus dipindah ke judul (bukan body).
+    await vi.waitFor(() => expect(document.activeElement).toBe(wrapper.get('[data-testid="detail-approval-judul"]').element))
   })
 
   it('404 saat proses (ditarik) → toast + muat ulang → state "tidak ditemukan"', async () => {
@@ -301,6 +303,25 @@ describe('Detail Review — Setujui / Tolak', () => {
     q<HTMLButtonElement>('[data-testid="approval-confirm"]')?.click()
     await vi.waitFor(() => expect(q('[data-testid="approval-error"]')?.textContent).toContain('Alasan terlalu panjang.'))
     expect(q('[data-testid="approval-dialog"]')).not.toBeNull()
+  })
+})
+
+describe('Detail Review — Kembali (F-3)', () => {
+  it('entri sebelumnya Detail Review jenis lain → ke antrean (bukan router.back ke detail lain)', async () => {
+    const { wrapper, router } = await pasang('/notifikasi/butuh-approval/alamat/5')
+    await router.push('/notifikasi/butuh-approval/biodata/9')
+    await flushPromises()
+    await wrapper.get('[data-testid="detail-approval-kembali"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('notifikasi-butuh-approval')
+  })
+
+  it('entri sebelumnya antrean (dengan filter) → kembali ke antrean yang sama', async () => {
+    const { wrapper, router } = await pasang('/notifikasi/butuh-approval?jenis=biodata&page=2')
+    await router.push('/notifikasi/butuh-approval/biodata/9?jenis=biodata&page=2')
+    await flushPromises()
+    await wrapper.get('[data-testid="detail-approval-kembali"]').trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/notifikasi/butuh-approval?jenis=biodata&page=2'))
   })
 })
 
@@ -383,6 +404,24 @@ describe('Detail — galat dan berkas', () => {
     expect(unduh).toHaveBeenCalledWith(expect.objectContaining({ url_unduh: '/notifikasi/approval/biodata/9/berkas/foto', format: 'jpg' }))
     expect(pesanToast()).toContain('Berkas tidak dapat diunduh dari lingkup Anda.')
     unduh.mockRestore()
+  })
+
+  it('F-4: biodata Menunggu dengan perubahan [] → jatuh ke nilai_diajukan (Kolom · Diajukan)', async () => {
+    detailJawab = BIODATA({ perubahan: [] })
+    const { wrapper } = await pasang(REVIEW)
+    const tabel = wrapper.get('[data-testid="perubahan-approval"]')
+    expect(tabel.findAll('thead th').map((t) => t.text())).toEqual(['Kolom', 'Diajukan'])
+    expect(tabel.get('[data-kolom="no_hp"]').text()).toContain('0822')
+  })
+
+  it('F-9: nama null → subjek dialog tanpa ekor " — "', async () => {
+    detailJawab = BIODATA({ nama: null })
+    const { wrapper } = await pasang(REVIEW)
+    await wrapper.get('[data-testid="detail-approval-setujui"]').trigger('click')
+    await flushPromises()
+    const dialog = q('[data-testid="approval-dialog"]')!
+    expect(dialog.textContent).toContain('Perubahan Biodata')
+    expect(dialog.textContent).not.toMatch(/Perubahan Biodata\s*—/)
   })
 
   it('berkas berlabel tanpa ekstensi → meta format dari server', async () => {
