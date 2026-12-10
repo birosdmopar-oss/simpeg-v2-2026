@@ -10,6 +10,8 @@
 import type { ApprovalPayload } from '@/shared/components/approvalActions'
 import type { StatusRiwayat } from '@/shared/components/statusRiwayat'
 
+import type { PenandaBerkas } from './riwayat/penandaBerkas'
+
 export { PEGAWAI_LIST_ROLES } from './roles'
 export { STATUS_RIWAYAT, STATUS_RIWAYAT_LABELS, type StatusRiwayat } from '@/shared/components/statusRiwayat'
 
@@ -423,9 +425,10 @@ export interface RiwayatMutasiJabatan extends RiwayatBase {
   kredit_jft: number | null
   no_induk_jft: string | null
   status_jft: number | null
-  ser_dosen: string | null
-  f_spmt: string | null
-  f_bapel: string | null
+  /** CR-256: kolom berkas = penanda `{ada, format}` (bukan path). */
+  ser_dosen: PenandaBerkas
+  f_spmt: PenandaBerkas
+  f_bapel: PenandaBerkas
   keterangan: string | null
 }
 
@@ -580,8 +583,8 @@ export interface RiwayatSkpPeriodik extends Omit<RiwayatBase, 'reason_note'> {
   waktu_dinilai: string | null
   pegawai_penilai_id: string | null
   golru: string | null
-  f_arsip_1: string | null
-  f_arsip_2: string | null
+  f_arsip_1: PenandaBerkas
+  f_arsip_2: PenandaBerkas
 }
 
 /** `riwayat_hukdis` (slug `hukdis`). */
@@ -639,7 +642,7 @@ export interface RiwayatAk extends RiwayatBase {
   mker_th_pang: number | null
   mker_bl_pang: number | null
   keterangan: string | null
-  file_pak: string | null
+  file_pak: PenandaBerkas
 }
 
 /** `riwayat_ak_siasn` (slug `ak-siasn`; tanpa `reason_note` di DDL). */
