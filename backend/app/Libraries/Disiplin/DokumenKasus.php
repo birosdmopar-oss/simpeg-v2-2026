@@ -13,7 +13,6 @@ use App\Models\Disiplin\DisDokumenModel;
 use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\HTTP\Files\UploadedFile;
 use Config\Disiplin;
-use DateTimeImmutable;
 
 /**
  * Dokumen kasus bervers (FD-09, K-17, BPD-6, MAKE-503; dipakai endpoint `kasus/{id}/dokumen` MAKE-504).
@@ -206,12 +205,5 @@ final class DokumenKasus extends LayananDisiplin
 
             return null;
         }
-    }
-
-    private static function tanggalValid(string $tgl): bool
-    {
-        $d = DateTimeImmutable::createFromFormat('!Y-m-d', $tgl);
-
-        return $d !== false && $d->format('Y-m-d') === $tgl;
     }
 }

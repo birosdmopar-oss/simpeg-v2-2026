@@ -6,7 +6,7 @@ use App\Constants\Role;
 use CodeIgniter\Router\RouteCollection;
 
 /**
- * Route modul Disiplin Terintegrasi (MAKE-503 fondasi; PRD Disiplin v1.1 §6.1). Dimuat lewat Config\Routing::$routeFiles. Filter
+ * Route modul Disiplin Terintegrasi (MAKE-503 fondasi, MAKE-504 kasus Tahap 1–2; PRD Disiplin v1.1 §6.1). Dimuat lewat Config\Routing::$routeFiles. Filter
  * `jwt` di level grup; `role:*` per route = gerbang kasar: `saya` role 1–7; endpoint petugas (P/K) role 2 (K-19 = A, peran aktif
  * dicek di service, BPD-1); Pengaturan "A (GET juga P)" role 1 dan 2; tulis Pengaturan role 1. Route literal didaftarkan sebelum
  * `(:num)`. Kontrak: Controllers/Api/Disiplin/README.md.
@@ -21,6 +21,19 @@ $routes->group('api/v1/disiplin', ['namespace' => 'App\Controllers\Api\Disiplin'
 
     $routes->get('saya', 'SayaController::index', $semua);
     $routes->get('referensi', 'ReferensiController::index', $petugas);
+
+    // Kasus (MAKE-504): tugas, registrasi, detail, isian, penyelesaian tahap, dokumen, riwayat, buka kembali, identitas pelapor.
+    $routes->get('tugas', 'KasusController::tugas', $petugas);
+    $routes->get('kasus', 'KasusController::index', $petugas);
+    $routes->post('kasus', 'KasusController::create', $petugas);
+    $routes->get('kasus/(:num)', 'KasusController::show/$1', $petugas);
+    $routes->patch('kasus/(:num)/isian', 'KasusController::isian/$1', $petugas);
+    $routes->post('kasus/(:num)/selesaikan', 'KasusController::selesaikan/$1', $petugas);
+    $routes->post('kasus/(:num)/dokumen', 'KasusController::dokumen/$1', $petugas);
+    $routes->get('kasus/(:num)/dokumen/(:num)/berkas', 'KasusController::berkas/$1/$2', $petugas);
+    $routes->get('kasus/(:num)/riwayat', 'KasusController::riwayat/$1', $petugas);
+    $routes->get('kasus/(:num)/pelapor', 'KasusController::pelapor/$1', $petugas);
+    $routes->post('kasus/(:num)/buka-kembali', 'KasusController::bukaKembali/$1', $petugas);
 
     // Pengaturan (MAKE-503): petugas dan peran.
     $routes->get('pengaturan/petugas/kandidat', 'PetugasController::kandidat', $admin);

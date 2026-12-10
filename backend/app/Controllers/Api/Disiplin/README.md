@@ -1,7 +1,7 @@
 # Kontrak API modul Disiplin Terintegrasi (`api/v1/disiplin`)
 
 Acuan: `docs/disiplin/PRD_Disiplin.md` v1.1 (§6.1, §7.2), skema `backend/docs/db-review/DBV-501-skema-disiplin.md`. Kontrak di sini
-dibekukan per task; bagian MAKE-503 (fondasi) di bawah. Endpoint kasus (`tugas`, `kasus*`) menyusul MAKE-504 dst.
+dibekukan per task: MAKE-503 (fondasi), MAKE-504 (kasus Tahap 1–2). Tahap 3 dst. menyusul MAKE-506 dst.
 
 ## Umum
 
@@ -28,8 +28,8 @@ Selalu 200.
 
 - `peran`: peran petugas **aktif** (`keuangan`, `pic`; urut abjad). Petugas nonaktif tidak dimuat (AC-D02.1).
 - `menu_petugas` = `peran` tidak kosong; `menu_pegawai` = role 2/6/7 ber-NIP; `menu_pengaturan` = role 1.
-- `jumlah_tugas` (badge) = untuk PIC: kasus `keadaan = berjalan` + permohonan koreksi data `diajukan`; selain PIC 0 [I, disempurnakan
-  MAKE-504/MAKE-508].
+- `jumlah_tugas` (badge) = untuk PIC: kasus `keadaan = berjalan` + permohonan koreksi data `diajukan` (= `tugas.kpi.perlu_ditindak`
+  + `tugas.kpi.koreksi_data`, MAKE-504); selain PIC 0. Identitas pelapor tidak pernah ada di `saya*` (AC-D03.11).
 
 ### `GET referensi` (P, K)
 
@@ -119,3 +119,129 @@ blokir_promosi, berdampak_keuangan, keterangan_keuangan, pemberhentian, order, s
 - `DokumenKasus::simpan`: berkas ≤ 10 MB, `pdf/jpg/jpeg/png`, isi dicek; versi > 1 wajib `alasan_versi` (K02/K03/K04) → 422
   `errors.alasan_versi` atau `alasan_versi_wajib` (AC-D02.7, AC-D02.8). Path tidak pernah dikirim.
 - `AksesKasus`: PIC melihat semua kasus; Biro Keuangan hanya kasus tahap ≥ 6 berdampak keuangan dengan DTO terbatas (FD-06, BPD-2).
+
+## MAKE-504 — kasus Tahap 1 Registrasi dan Tahap 2 Verifikasi
+
+Semua endpoint di bawah: filter route role 2; peran dicek service. Kasus di luar cakupan peran → 404 `Kasus tidak ditemukan.`
+Tanggal "hari ini" = WIB. Tenggat tahap (`batas_tahap`) = mulai tahap + **P08** hari kerja (kalender hari libur SIMPEG); lewat
+tenggat hanya penanda (`lewat_hari` = hari kerja sesudah batas, FD-19), tidak menghalangi.
+
+### `GET tugas` (P)
+
+`{kpi: {perlu_ditindak, lewat_tenggat, koreksi_data}, items, total, page, per_page}`. `items` = kasus `berjalan` diurut
+`batas_tahap` menaik (tanpa batas di akhir), bentuk item = item daftar PIC.
+
+### `GET kasus?q=&tahap=&saring=&page=&per_page=` (P, K)
+
+- `q` = nomor / nama terlapor / NIP terlapor; `tahap` 1..9; `saring` `aktif` (berjalan) | `lewat` (berjalan, batas < hari ini) |
+  `selesai` | `tidak` (tidak dilanjutkan) | `semua` (bawaan [I]). Nilai lain → 422. Urut terbaru dulu.
+- Item PIC: `{id, nomor, jalur, tahap, keadaan, mode, terlapor{…}, sumber, tgl_diterima, tahap_mulai, batas_tahap, lewat_hari,
+  nomor_arsip, dibuat_pada}`. Item K (hanya kasus tahap ≥ 6 berdampak keuangan, FD-06): `{id, nomor, tahap, keadaan, mode,
+  terlapor{…}, nomor_arsip, dibatalkan}`. Uraian dan identitas pelapor tidak pernah ada di daftar.
+- `terlapor` = snapshot saat registrasi `{nip, nama, jabatan, unit, satker, pangkat_gol, nama_atasan, jenis_asn, penempatan}`.
+
+### `POST kasus` (P) — registrasi Tahap 1 → 201 detail
+
+Body: `{sumber (1..7), nomor_sumber?, tgl_diterima (YYYY-MM-DD, ≤ hari ini), pelapor_jenis (pegawai|manual|anonim), nip_pelapor
+(pegawai), pelapor_nama (manual, ≤ 150), pelapor_kontak? (manual, ≤ 150), asal_bukti (wajib bila anonim, ≤ 2.000 [I]), nip_terlapor,
+uraian (≤ 2.000)}`.
+
+- 422 per kolom (AC-D03.1). Terlapor harus pegawai aktif PNS (`id_jenis_pegawai` 1, CPNS termasuk) atau PPPK (6) → selain itu
+  `errors.nip_terlapor` "Terlapor harus pegawai aktif berjenis PNS atau PPPK." (AC-D03.2). Pelapor pegawai tidak boleh sama dengan
+  terlapor [I].
+- Kolom pelapor yang tidak sesuai jenisnya dikosongkan (manual/anonim tanpa NIP, AC-D03.11).
+- Nomor `DT-YYYY-NNNN` (tahun WIB), Tahap 1, `berjalan`, jalur `disiplin` (AC-D03.3). Snapshot terlapor: nama bergelar, jabatan,
+  unit, satker, pangkat (PNS: `pegawai_kp` "pangkat (gol)"; PPPK: `gol_pppk`), `penempatan` dari nama satker (Q8), nama atasan =
+  pemegang jabatan `id_atasan_es_4 → 3 → 2 → 1` yang terisi pertama; bila jabatan itu tidak dipegang pegawai aktif, nama jabatannya [I].
+- Kasus aktif lain atas terlapor yang sama = peringatan (`pemeriksaan_otomatis.kasus_aktif_lain`), bukan penghalang.
+
+### `GET kasus/{id}` (P, K)
+
+PIC:
+
+```json
+{
+  "kasus": {"id": 1, "nomor": "DT-2026-0001", "tahun": 2026, "jalur": "disiplin", "tahap": 2, "keadaan": "berjalan", "mode": "normal",
+            "tahap_mulai": "…", "batas_tahap": "…", "lewat_hari": 0, "terlapor": {…}, "sumber": 3, "nomor_sumber": "…",
+            "tgl_diterima": "…", "asal_bukti": "…", "pelapor_jenis": "anonim", "uraian": "…", "kasus_induk": null,
+            "kasus_tergabung": [{"id": 2, "nomor": "…"}], "itikad_buruk": false, "itikad_buruk_catatan": null,
+            "nomor_arsip": null, "dibatalkan": false, "dibuat_pada": "…Z", "diubah_pada": "…Z"},
+  "isian": {"verifikasi": {"hasil": null, "kewenangan": null, "pola_perkiraan": null, "kode_alasan": null,
+                           "tujuan_pengalihan": null, "benturan": "tidak", "benturan_pihak": null, "benturan_uraian": null,
+                           "benturan_tindak": null, "diubah_pada": "…Z"}},
+  "kelengkapan": {"kurang": {"isian": ["hasil", "kewenangan"], "dokumen": ["D2.1"]}, "galat": {}},
+  "dokumen": [{"kode": "D1.2", "nama": "…", "aktif": {…versi terakhir…}, "versi": [{…}, …]}],
+  "pemeriksaan_otomatis": {"terlapor_terdaftar": true, "jenis_asn": "PNS", "penempatan": "pusat",
+                           "kasus_aktif_lain": [{"id": 3, "nomor": "…", "tahap": 1}]}
+}
+```
+
+- `isian.verifikasi` null sebelum Tahap 2. `kelengkapan` null bila kasus tidak berjalan; untuk tahap ≥ 3 daftar kosong sampai
+  MAKE-506. Dokumen = `{id, id_kasus, kode, versi, nomor, tanggal, penandatangan, kode_alasan, nama_berkas, ukuran, mime,
+  diunggah_peran, dibuat_pada}` (tanpa path).
+- **Identitas pelapor** (NIP, nama, kontak) tidak ada di detail (K-10 = A): lihat `GET kasus/{id}/pelapor`.
+- K (BPD-2, AC-D03.10): `{kasus: {id, nomor, tahap, keadaan, mode, terlapor, nomor_arsip, dibatalkan}, dokumen: [hanya D5.1, D8.1,
+  D8.2]}`; kasus tahap 1–5 = 404.
+
+### `GET kasus/{id}/pelapor` (P)
+
+`{jenis, nip, nama, kontak}` (pegawai: nama bergelar dari `pegawai`). Setiap pembukaan dicatat `audit_logs` entitas
+`dis_kasus_pelapor` (K-10 = A). Nama/kontak pelapor manual disamarkan (`***`) di audit tulis `dis_kasus`.
+
+### `PATCH kasus/{id}/isian` (P) → 200 detail
+
+Body: kolom isian tahap berjalan + `tahap?` (bila dikirim dan berbeda → 409 `tahap_berubah`). Kasus tidak berjalan → 409.
+
+- **Tahap 1**: kolom registrasi; seluruh isian diperiksa ulang (aturan `POST kasus`); terlapor baru → snapshot ulang.
+- **Tahap 2** (sebagian boleh; kunci yang dikirim saja; `null`/`""` mengosongkan; validasi format): `hasil`
+  (`lanjut|hentikan|alihkan|gabung`), `jalur` (`disiplin`; `kode_etik` → 422 "Jalur Kode Etik belum tersedia (menunggu arahan
+  pimpinan).", K-3), `kewenangan` (5 opsi referensi), `pola_perkiraan` (0..13), `kode_alasan` (kelompok hentikan/alihkan/gabung,
+  aktif), `tujuan_pengalihan` (≤ 255), `id_kasus_induk` (kasus lain yang ada), `benturan` (`tidak|ada`), `benturan_pihak`
+  (`pic|calon_pemeriksa|pejabat|lainnya`), `benturan_uraian` (≤ 500), `benturan_tindak` (`diganti|mundur|dicatat`), `itikad_buruk`
+  (0/1, K-14) + `itikad_buruk_catatan` (≤ 500).
+- Tahap ≥ 3 → 422 `tahap_belum_tersedia` (MAKE-506 dst.).
+
+### `POST kasus/{id}/selesaikan` `{tahap}` (P) → 200 detail
+
+Baris kasus dikunci (`FOR UPDATE`); `tahap` wajib (1..9, selain itu 422 `errors.tahap`); berbeda dengan tahap tersimpan, atau kasus
+tidak berjalan → **409 `tahap_berubah`** (AC-D03.9). Urutan pemeriksaan:
+
+1. Isian tidak konsisten → **422 `isian_tidak_konsisten`**, `errors.<kolom>` (AC-D03.5): kewenangan `instansi` ⇔ hasil `alihkan`;
+   kode alasan harus kelompok yang sama dengan hasil (H01–H04 hentikan, A01–A02 alihkan, G01 gabung [I]); kasus induk harus kasus
+   lain yang berjalan; penanda itikad buruk hanya untuk hasil `hentikan` dengan pelapor teridentifikasi [I].
+2. Isian/dokumen wajib kurang → **422 `tahap_belum_lengkap`**, `errors.kurang = {isian: [...], dokumen: [...]}` (AC-D03.4, AC-D03.6).
+   - Tahap 1: dokumen **D1.2**, **D1.3**.
+   - Tahap 2: isian `hasil`, `kewenangan`; `kode_alasan` bila hasil ≠ lanjut; `tujuan_pengalihan` bila alihkan; `id_kasus_induk` bila
+     gabung; `benturan_pihak/uraian/tindak` bila benturan ada. Dokumen **D2.1**; **D2.2** bila lanjut; **D2.3** bila
+     hentikan/alihkan/gabung. Pernyataan benturan bawaan = `tidak` [I: kolom `benturan` NOT NULL DEFAULT 0, jadi "belum dijawab" tidak
+     dibedakan dari "tidak"].
+
+Transisi: baris `dis_tahap_log` tahap lama ditutup (`selesai`, `hari_kerja`, `lewat`), tahap baru dibuka (`batas_hari` = P08).
+
+- Tahap 1 → Tahap 2 (baris `dis_verifikasi` dibuat).
+- Tahap 2 `lanjut` → Tahap 3 (baris `dis_pemeriksaan` dibuat; kode alasan/tujuan/induk dikosongkan).
+- Tahap 2 lainnya → `keadaan = tidak_dilanjutkan`, `nomor_arsip = ARS-DIS-YYYY-NNNN` (tahun/urut kasus), `batas_tahap = null`, log
+  `tidak_lanjut` (catatan `hasil: kode`); `gabung` menautkan `id_kasus_induk` (detail induk memuat `kasus_tergabung`) (AC-D03.7).
+
+### `POST kasus/{id}/buka-kembali` `{alasan}` (P) → 200 detail (FD-20, AC-D03.8)
+
+Hanya kasus `tidak_dilanjutkan` (lainnya → 422 `bukan_tidak_dilanjutkan`); `alasan` wajib ≤ 500. Kasus → Tahap 2 `berjalan`,
+isian Tahap 2 dikosongkan (jalur tetap), `nomor_arsip`, tautan induk, dan penanda itikad buruk dilepas; dokumen lama tetap (versi
+berikutnya wajib alasan versi). Log `buka_kembali` (catatan = alasan) + Tahap 2 baru.
+
+### `POST kasus/{id}/dokumen` (P, multipart) → 201 dokumen
+
+`{kode, nomor?, tanggal?, penandatangan?, alasan_versi?, berkas}` — aturan `DokumenKasus` (MAKE-503: ≤ 10 MB, pdf/jpg/jpeg/png,
+versi > 1 wajib alasan K02–K04). Tambahan [I]: kasus harus berjalan (lainnya 422 `kasus_tidak_berjalan`), jenis dokumen
+bertahap ≤ tahap kasus dan jalurnya `semua`/jalur kasus (lainnya 422 `errors.kode`); DK.* lewat koreksi (MAKE-508).
+
+### `GET kasus/{id}/dokumen/{idDokumen}/berkas` (P; K hanya D5.1/D8.1/D8.2)
+
+Isi berkas, `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store` (BPD-6).
+Dokumen bukan milik kasus / di luar cakupan → 404. Setiap unduhan dicatat `audit_logs` entitas `dis_dokumen_unduh`. Akses pegawai
+(G, D5.1/D6.1 kasus sendiri) menyusul MAKE-508.
+
+### `GET kasus/{id}/riwayat` (P)
+
+`{tahap: [{id, jenis (tahap|buka_kembali|tidak_lanjut|koreksi), tahap, mulai, selesai, hari_kerja, batas_hari, lewat, oleh,
+catatan, dibuat_pada}], dokumen: [semua versi + oleh]}` urut waktu. Penggabungan dengan `audit_logs` (Jejak Audit) di MAKE-510 [I].

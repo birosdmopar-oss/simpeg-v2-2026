@@ -12,6 +12,8 @@ use App\Libraries\ListQuery;
 use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\Database\Exceptions\DatabaseException;
 use Config\Disiplin;
+use DateTimeImmutable;
+use DateTimeZone;
 use Throwable;
 
 /**
@@ -225,6 +227,20 @@ abstract class LayananDisiplin
     protected static function sekarang(): string
     {
         return gmdate('Y-m-d H:i:s');
+    }
+
+    /** Tanggal hari ini menurut WIB (Asia/Jakarta): acuan tanggal tahap, tenggat, dan "tidak melewati hari ini". */
+    protected static function hariIni(): string
+    {
+        return (new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta')))->format('Y-m-d');
+    }
+
+    /** Tanggal `YYYY-MM-DD` yang benar-benar ada di kalender. */
+    protected static function tanggalValid(string $tgl): bool
+    {
+        $d = DateTimeImmutable::createFromFormat('!Y-m-d', $tgl);
+
+        return $d !== false && $d->format('Y-m-d') === $tgl;
     }
 
     /** DATETIME (UTC) → ISO-8601 `Z`; kosong/nol → null. */
