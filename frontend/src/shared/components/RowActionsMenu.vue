@@ -16,10 +16,11 @@
  * CR-195 (V5): panel kaca (glass-regular), item 36 px, sorotan keyboard/hover bercincin biru #4560E6, Hapus merah dengan
  * pemisah. API `RowAction`, urutan item, dan label AGENTS §1 tidak berubah; pemicu tetap di luar UiTooltip (CR-068).
  *
- * CR-257: tooltip ⋮ di SAMPING KIRI (`side="left"`) dan `tembus` (pointer-events none, tidak bisa di-hover). Setelah
- * dialog dari ⋮ ditutup, fokus kembali ke ⋮ (CR-072/078) dan tooltip muncul karena fokus; dulu `side="top"` dua baris
- * menutupi ⋮ baris di atasnya dan menghalangi klik. Kini tooltip tidak lagi di atas kolom Aksi baris lain, dan kalau pun
- * bertumpuk, klik tembus. Tooltip tetap muncul untuk Tab keyboard dan hover; Esc menutup; nama aksesibel = `aria-label`.
+ * CR-257: tooltip ⋮ di SAMPING KIRI (`side="left"`) dan `tembus` (klik tembus penuh, tidak bisa di-hover; penyimpangan
+ * WCAG 1.4.13 diterima Horii karena isi tooltip = aria-label). Setelah dialog dari ⋮ ditutup, fokus kembali ke ⋮
+ * (CR-072/078) dan tooltip muncul karena fokus; dulu `side="top"` dua baris menutupi ⋮ baris di atasnya dan menghalangi
+ * klik. Posisi kiri = keputusan CR-257 (bukan dari Figma); di dekat tepi kiri viewport radix membaliknya ke kanan. Tooltip
+ * tetap muncul untuk Tab keyboard dan hover; Esc menutup; nama aksesibel = `aria-label`.
  */
 import { computed, onBeforeUnmount, ref, useId } from 'vue'
 import { MoreVertical } from 'lucide-vue-next'

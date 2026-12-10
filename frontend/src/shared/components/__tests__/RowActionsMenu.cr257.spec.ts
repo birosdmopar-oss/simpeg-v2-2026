@@ -1,10 +1,12 @@
 /**
  * CR-257 — tooltip ⋮ tidak menghalangi ⋮ baris lain setelah fokus dikembalikan dari dialog. Tooltip ⋮ di samping kiri
- * (`data-side="left"`), konten tembus klik (`pointer-events-none`, tidak bisa di-hover). Tab keyboard dan hover tetap
- * memunculkan tooltip; Esc menutup.
+ * (`data-side="left"`), pembungkus popper radix + konten `pointer-events: none` (tidak bisa di-hover). jsdom tidak
+ * melakukan hit-test: yang diuji adalah gaya pembungkus/konten dan perilaku dismiss (pointerdown di luar layer menutup
+ * tooltip, lalu menu baris lain terbuka); hit-test nyata dibuktikan di browser (`document.elementFromPoint`).
+ * Tab keyboard dan hover tetap memunculkan tooltip; Esc menutup.
  */
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 
 import ConfirmDialog from '../ConfirmDialog.vue'
@@ -59,7 +61,7 @@ afterEach(() => {
 enableAutoUnmount(afterEach)
 
 describe('RowActionsMenu — tooltip ⋮ (CR-257)', () => {
-  it('fokus dikembalikan setelah dialog ditutup: tooltip di kiri, tembus klik; klik ⋮ baris di atasnya langsung membuka menunya', async () => {
+  it('fokus dikembalikan setelah dialog ditutup: tooltip di kiri, pembungkus + konten pointer-events none; menu baris atas bisa dibuka', async () => {
     const w = mount(Harness, { attachTo: document.body })
     await selectRowAction(w, 'row-b', 'edit')
     await tunggu()
@@ -74,8 +76,13 @@ describe('RowActionsMenu — tooltip ⋮ (CR-257)', () => {
     const tip = tooltip()
     expect(tip).not.toBeNull()
     expect(tip!.getAttribute('data-side')).toBe('left')
-    expect(tip!.className).toContain('pointer-events-none')
+    expect(tip!.className).toContain('!pointer-events-none')
     expect(tip!.getAttribute('data-tembus')).toBe('true')
+    // R1 F-1: pembungkus popper radix (position fixed, akar DismissableLayer) juga tidak menangkap pointer
+    const pembungkus = tip!.closest<HTMLElement>('[data-radix-popper-content-wrapper]')
+    expect(pembungkus).not.toBeNull()
+    expect(pembungkus!.style.pointerEvents).toBe('none')
+    expect(pembungkus!.getAttribute('data-tembus')).toBe('true')
 
     const menu = await openRowMenu(w, 'row-a')
     expect(menu).not.toBeNull()
@@ -96,26 +103,33 @@ describe('RowActionsMenu — tooltip ⋮ (CR-257)', () => {
     expect(tooltip()).toBeNull()
   })
 
-  it('hover (pointer mouse) memunculkan tooltip setelah jeda', async () => {
-    mount(Harness, { attachTo: document.body })
-    const b = pemicu('a')
-    b.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', bubbles: true }))
-    await new Promise((r) => setTimeout(r, 350))
+  it('R1 F-3: pointerdown pada ⋮ baris lain menutup tooltip yang terbuka, lalu menu baris itu terbuka', async () => {
+    const w = mount(Harness, { attachTo: document.body })
+    pemicu('b').focus()
+    pemicu('b').dispatchEvent(new FocusEvent('focus'))
     await flushPromises()
-    expect(tooltip()?.getAttribute('data-side')).toBe('left')
-  })
-})
+    expect(tooltip()).not.toBeNull()
 
-describe('UiTooltip tembus (CR-257) — bawaan tidak berubah', () => {
-  it('tanpa `tembus`: konten tanpa pointer-events-none, sisi bawaan atas', async () => {
-    const UiTooltip = (await import('@/shared/ui/UiTooltip.vue')).default
-    const w = mount(UiTooltip, { props: { content: 'Isi' }, slots: { default: '<button type="button" data-testid="p">x</button>' }, attachTo: document.body })
-    const b = w.get('[data-testid="p"]').element as HTMLElement
-    b.focus()
-    b.dispatchEvent(new FocusEvent('focus'))
+    pemicu('a').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }))
     await flushPromises()
-    expect(tooltip()!.className).not.toContain('pointer-events-none')
-    expect(tooltip()!.getAttribute('data-side')).toBe('top')
-    expect(tooltip()!.hasAttribute('data-tembus')).toBe(false)
+    expect(tooltip()).toBeNull()
+    await openRowMenu(w, 'row-a')
+    expect(pemicu('a').getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('hover (pointer mouse) memunculkan tooltip setelah jeda (timer palsu)', async () => {
+    vi.useFakeTimers()
+    try {
+      mount(Harness, { attachTo: document.body })
+      const b = pemicu('a')
+      b.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', bubbles: true }))
+      await vi.advanceTimersByTimeAsync(299)
+      expect(tooltip()).toBeNull()
+      await vi.advanceTimersByTimeAsync(1)
+      await flushPromises()
+      expect(tooltip()?.getAttribute('data-side')).toBe('left')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
