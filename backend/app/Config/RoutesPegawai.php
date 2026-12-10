@@ -48,6 +48,8 @@ $routes->group('api/v1', ['namespace' => 'App\Controllers\Api\Kepegawaian', 'fil
     $routes->delete('pegawai/(:segment)', 'PegawaiController::delete/$1', ['filter' => Role::filter(Role::SUPER_ADMIN)]);
     $routes->put('pegawai/(:segment)/biodata', 'PegawaiController::updateBiodata/$1');
     $routes->get('pegawai/(:segment)/foto', 'PegawaiController::foto/$1');
+    // CR-243: Riwayat Perubahan biodata dari audit — role 1, 3 saja (role lain 403 walau bisa melihat detail); lingkup di service.
+    $routes->get('pegawai/(:segment)/riwayat-perubahan', 'PegawaiController::riwayatPerubahan/$1', ['filter' => Role::filter(Role::SUPER_ADMIN, Role::ADMIN_SATKER)]);
     // B-20 penutup (MAKE-014): Cetak DRH PDF — hak di DrhPegawai (UL_ALL; 2/6/7 sendiri).
     $routes->get('pegawai/(:segment)/drh', 'PegawaiController::drh/$1');
     $routes->post('pegawai/(:segment)/koreksi-nip', 'PegawaiController::koreksiNip/$1', ['filter' => Role::filter(Role::SUPER_ADMIN)]);
