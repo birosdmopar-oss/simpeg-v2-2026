@@ -365,6 +365,8 @@ describe('CutiPage — cek sertifikat sebelum passphrase', () => {
     // CR-249 (D-7): galat aksi baris tampil sebagai toast, bukan notice di atas tabel.
     expect(useToast().items.value.map((t) => [t.type, t.message])).toEqual([['error', expect.stringContaining('tidak aktif')]])
     expect(q('[data-testid="cuti-notice"]')).toBeNull()
+    // CR-249 R1 F-4: cek sertifikat yang gagal tidak memuat ulang daftar (data tidak berubah).
+    expect(svc.list.mock.calls.filter((c) => c[0].per_page !== 1)).toHaveLength(1)
   })
 
   it('layanan tidak terhubung: pesan galat, coba lagi berhasil membuka dialog', async () => {

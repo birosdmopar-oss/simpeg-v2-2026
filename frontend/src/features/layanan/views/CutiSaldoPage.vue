@@ -135,13 +135,16 @@ async function konfirmasiHapus(): Promise<void> {
 onMounted(() => void muat())
 const tanpaData = computed(() => daftar.value !== null && daftar.value.items.length === 0)
 const adaCari = computed(() => search.value.trim() !== '')
-/** D-14: isi tetap (populasi, dibuat, dilewati); hanya tampilannya bergaya stat. */
+/**
+ * D-14: isi tetap (populasi, dibuat, dilewati); hanya tampilannya bergaya stat. Putusan Horii (R1): teks memakai kalimat
+ * main "Populasi N pegawai · dibuat N · dilewati N" — label "Populasi"/"dibuat"/"dilewati", satuan "pegawai" di populasi.
+ */
 const statHasil = computed(() =>
   hasilTambah.value
     ? [
-        { kunci: 'populasi', angka: hasilTambah.value.ringkasan.jumlah_populasi, label: 'Populasi pegawai' },
-        { kunci: 'dibuat', angka: hasilTambah.value.ringkasan.jumlah_dibuat, label: 'Dibuat' },
-        { kunci: 'dilewati', angka: hasilTambah.value.ringkasan.jumlah_dilewati, label: 'Dilewati' },
+        { kunci: 'populasi', angka: hasilTambah.value.ringkasan.jumlah_populasi, label: 'Populasi', satuan: 'pegawai' },
+        { kunci: 'dibuat', angka: hasilTambah.value.ringkasan.jumlah_dibuat, label: 'dibuat', satuan: '' },
+        { kunci: 'dilewati', angka: hasilTambah.value.ringkasan.jumlah_dilewati, label: 'dilewati', satuan: '' },
       ]
     : [],
 )
@@ -156,9 +159,18 @@ const statHasil = computed(() =>
 
       <UiCard v-if="hasilTambah" glass title="Hasil Tambah Saldo" class="shrink-0" data-testid="saldo-hasil">
         <dl class="grid gap-3 sm:grid-cols-3" data-testid="saldo-hasil-ringkasan">
-          <div v-for="s in statHasil" :key="s.kunci" class="rounded-v5-lg border border-v5-border-subtle bg-white/70 px-4 py-3" :data-testid="`saldo-stat-${s.kunci}`">
-            <dd class="text-[1.75rem] font-semibold leading-9 tabular-nums text-v5-text">{{ s.angka }}</dd>
+          <!-- R1 F-5: dt (label) sebelum dd (angka) di DOM; angka tetap tampil di atas lewat flex-col-reverse. -->
+          <div
+            v-for="s in statHasil"
+            :key="s.kunci"
+            class="flex flex-col-reverse rounded-v5-lg border border-v5-border-subtle bg-white/70 px-4 py-3"
+            :data-testid="`saldo-stat-${s.kunci}`"
+          >
             <dt class="text-[0.8125rem] leading-5 text-v5-text-muted">{{ s.label }}</dt>
+            <dd class="leading-9 text-v5-text">
+              <span class="text-[1.75rem] font-semibold tabular-nums" data-ui="stat-angka">{{ s.angka }}</span>
+              <span v-if="s.satuan" class="whitespace-pre text-[0.875rem] text-v5-text-secondary">{{ ` ${s.satuan}` }}</span>
+            </dd>
           </div>
         </dl>
         <div v-if="hasilTambah.dilewati.length" class="mt-4">

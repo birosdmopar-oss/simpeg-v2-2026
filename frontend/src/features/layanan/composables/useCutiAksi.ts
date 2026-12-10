@@ -3,7 +3,8 @@
  * Hapus, dan Unduh surat. Memegang keadaan dialog/busy/notice; `onSelesai` dipanggil setelah aksi sukses (muat ulang).
  * Hak aksi TIDAK diputuskan di sini — pemanggil hanya meneruskan kunci menu yang sudah disaring `aksi {}` server.
  *
- * CR-249 (putusan D-7): galat aksi baris (tunda, hapus, unduh surat, cek sertifikat) → toast + `onGalat` (muat ulang);
+ * CR-249 (putusan D-7): galat aksi baris → toast; tunda/hapus diikuti `onGalat` (muat ulang), cek sertifikat dan unduh
+ * surat tidak (data tidak berubah). Memilih aksi baris mengosongkan notice lama;
  * proses yang ditolak server karena keadaan pengajuan (422 `errors.status`, mis. sudah diproses orang lain) menutup
  * dialog, menampilkan toast berisi pesan server, lalu memuat ulang. Galat validasi lain (mis. alasan) tetap di dialog.
  * Notice sukses tidak berubah.
@@ -46,9 +47,12 @@ export function useCutiAksi(
   const toast = useToast()
 
   /** D-7: galat aksi baris → toast, lalu data dimuat ulang (keadaan di server bisa sudah berubah). */
-  async function galatBaris(pesan: string): Promise<void> {
+  // R1 F-1: notice sukses lama dikosongkan supaya tidak tampil berdampingan dengan toast galat.
+  // R1 F-4: `muatUlang: false` untuk galat yang tidak mengubah data (cek sertifikat, unduh surat).
+  async function galatBaris(pesan: string, muatUlang = true): Promise<void> {
+    notice.value = null
     toast.error(pesan)
-    await onGalat?.()
+    if (muatUlang) await onGalat?.()
   }
 
   const notice = ref<NoticeCuti | null>(null)
@@ -74,6 +78,7 @@ export function useCutiAksi(
 
   /** Kunci menu → dialog/aksi. `detail` ditangani pemanggil (navigasi). */
   function pilih(key: string, row: CutiItem): void {
+    notice.value = null
     if (key === 'setujui' || key === 'tolak' || key === 'tangguhkan') {
       bukaProses(row, key, false)
     } else if (key === 'setujui-atas-nama' || key === 'tolak-atas-nama' || key === 'tangguhkan-atas-nama') {
@@ -97,7 +102,7 @@ export function useCutiAksi(
     try {
       const cek = await cutiService.esignStatus(row.id, atasNama)
       if (cek.status !== 'aktif') {
-        await galatBaris(cek.pesan || 'Sertifikat elektronik tidak dapat diperiksa.')
+        await galatBaris(cek.pesan || 'Sertifikat elektronik tidak dapat diperiksa.', false)
         return
       }
       esignRow.value = row
@@ -106,7 +111,7 @@ export function useCutiAksi(
       esignUmum.value = ''
       esignOpen.value = true
     } catch (e) {
-      await galatBaris(describeApiError(e).message)
+      await galatBaris(describeApiError(e).message, false)
     } finally {
       busyId.value = null
     }
@@ -210,7 +215,7 @@ export function useCutiAksi(
     try {
       simpanBerkas(await cutiService.surat(row.id))
     } catch (e) {
-      await galatBaris(describeApiError(e).message)
+      await galatBaris(describeApiError(e).message, false)
     } finally {
       busyId.value = null
     }

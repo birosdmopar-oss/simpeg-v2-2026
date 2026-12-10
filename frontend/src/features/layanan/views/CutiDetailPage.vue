@@ -22,7 +22,7 @@ import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiBarisBerkas, UiCard, UiContentSkeleton, UiNotice, UiStepper } from '@/shared/ui'
+import { UiBarisBerkas, UiCard, UiContentSkeleton, UiNotice, UiStepper, useToast } from '@/shared/ui'
 import { rentangTanggalRingkas } from '@/shared/utils/rentangTanggal'
 
 import CutiFormDialog from '../components/CutiFormDialog.vue'
@@ -91,6 +91,7 @@ const surat = computed<SuratCuti | null>(() => {
 /** Lampiran yang diunduh endpoint `GET cuti/{id}/lampiran` = lampiran terakhir (sama seperti server). */
 const lampiran = computed(() => detail.value?.lampiran.at(-1) ?? null)
 
+const toast = useToast()
 const mengunduh = ref<'lampiran' | 'surat' | null>(null)
 
 async function unduh(jenis: 'lampiran' | 'surat'): Promise<void> {
@@ -99,7 +100,9 @@ async function unduh(jenis: 'lampiran' | 'surat'): Promise<void> {
   try {
     simpanBerkas(await (jenis === 'lampiran' ? cutiService.lampiran(detail.value.id) : cutiService.surat(detail.value.id)))
   } catch (e) {
-    aksi.notice.value = { tone: 'danger', text: describeApiError(e).message }
+    // CR-249 R1 F-2: satu wadah galat unduh di halaman ini (toast), sama dengan jalur ⋮ "Unduh surat".
+    aksi.notice.value = null
+    toast.error(describeApiError(e).message)
   } finally {
     mengunduh.value = null
   }

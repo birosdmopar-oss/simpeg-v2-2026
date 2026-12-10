@@ -16,7 +16,7 @@ vi.mock('../services/cutiPetugasApproval.service', () => ({
 import { Role } from '@/features/auth/types'
 import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/rowActionsMenu.helpers'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
-import { useToast } from '@/shared/ui'
+import { UiPagination, useToast } from '@/shared/ui'
 
 import SaldoCutiFormDialog from '../components/SaldoCutiFormDialog.vue'
 
@@ -181,10 +181,15 @@ describe('CutiSaldoPage — V5 (CR-249)', () => {
     await flushPromises()
 
     expect(wrapper.get('[data-testid="saldo-notice"]').text()).toBe('Saldo cuti ditambahkan.')
-    expect(wrapper.get('[data-testid="saldo-stat-populasi"]').text()).toBe('14Populasi pegawai')
-    expect(wrapper.get('[data-testid="saldo-stat-dibuat"]').text()).toBe('11Dibuat')
+    // Putusan Horii (R1): teks dari kalimat main "Populasi N pegawai · dibuat N · dilewati N".
+    const stat = (k: string) => wrapper.get(`[data-testid="saldo-stat-${k}"]`)
+    expect([stat('populasi').get('dt').text(), stat('populasi').get('dd').text()]).toEqual(['Populasi', '14 pegawai'])
+    expect([stat('dibuat').get('dt').text(), stat('dibuat').get('dd').text()]).toEqual(['dibuat', '11'])
+    expect([stat('dilewati').get('dt').text(), stat('dilewati').get('dd').text()]).toEqual(['dilewati', '3'])
+    // R1 F-5: dt mendahului dd di DOM.
+    expect([...stat('populasi').element.children].map((e) => e.tagName)).toEqual(['DT', 'DD'])
     expect(wrapper.get('[data-testid="saldo-hasil-dilewati"]').text()).toContain('Budi Santoso (198001012005011001): Saldo tahun ini sudah ada.')
-    expect(wrapper.get('[data-testid="saldo-hasil-ringkasan"]').findAll('dd').map((d) => d.text())).toEqual(['14', '11', '3'])
+    expect(wrapper.get('[data-testid="saldo-hasil-ringkasan"]').findAll('[data-ui="stat-angka"]').map((d) => d.text())).toEqual(['14', '11', '3'])
   })
 
   it('kosong memakai teks main; galat muat menampilkan pesan + Muat Ulang yang memuat lagi', async () => {
@@ -204,7 +209,7 @@ describe('CutiSaldoPage — V5 (CR-249)', () => {
     expect(w2.find('[data-testid="saldo-baris-12"]').exists()).toBe(true)
   })
 
-  it('D-7: hapus gagal → toast pesan server dan daftar dimuat ulang (pesan tidak hilang oleh muat ulang)', async () => {
+  it('D-7: hapus gagal → toast pesan galat dan daftar dimuat ulang (pesan tidak hilang oleh muat ulang)', async () => {
     vi.mocked(cutiSaldoService.list).mockResolvedValue({ items: [saldo(12)], total: 1, page: 1, per_page: 20, tahun: 2026 })
     vi.mocked(cutiSaldoService.hapus).mockRejectedValue(galatApi(404, 'Saldo cuti tidak ditemukan.'))
     const { wrapper } = await mountHalaman(CutiSaldoPage, Role.SUPER_ADMIN, '/layanan/cuti/saldo')
@@ -267,7 +272,7 @@ describe('PetugasApprovalCutiPage — V5 (CR-249)', () => {
     expect(cutiPetugasApprovalService.list).toHaveBeenLastCalledWith({ page: 1, per_page: 20 })
   })
 
-  it('kosong memakai teks main; D-7: hapus gagal → toast pesan server dan daftar dimuat ulang', async () => {
+  it('kosong memakai teks main; D-7: hapus gagal → toast pesan galat dan daftar dimuat ulang', async () => {
     vi.mocked(cutiPetugasApprovalService.list).mockResolvedValueOnce({ items: [], total: 0, page: 1, per_page: 20 })
     const { wrapper } = await mountHalaman(PetugasApprovalCutiPage, Role.SUPER_ADMIN, '/layanan/cuti/petugas-approval')
     expect(wrapper.get('[data-testid="pa-kosong"]').text()).toBe('Belum ada petugas approval cuti.')
@@ -286,5 +291,21 @@ describe('PetugasApprovalCutiPage — V5 (CR-249)', () => {
     expect(useToast().items.value.map((t) => [t.type, t.message])).toEqual([['error', 'Anda tidak berhak mengakses data ini.']])
     expect(w2.find('[data-testid="pa-notice"]').exists()).toBe(false)
     expect(vi.mocked(cutiPetugasApprovalService.list).mock.calls.length).toBe(sebelum + 1)
+  })
+
+  it('R1 F-10: cari dari halaman 2 kembali ke halaman 1 dengan SATU request', async () => {
+    vi.useFakeTimers()
+    vi.mocked(cutiPetugasApprovalService.list).mockResolvedValue({ items: [petugas(7)], total: 45, page: 1, per_page: 20 })
+    const { wrapper } = await mountHalaman(PetugasApprovalCutiPage, Role.SUPER_ADMIN, '/layanan/cuti/petugas-approval')
+    wrapper.findComponent(UiPagination).vm.$emit('update:page', 2)
+    await flushPromises()
+    expect(cutiPetugasApprovalService.list).toHaveBeenLastCalledWith({ page: 2, per_page: 20 })
+    const sebelum = vi.mocked(cutiPetugasApprovalService.list).mock.calls.length
+
+    await wrapper.get('[data-testid="pa-filter"] input').setValue('biro')
+    await vi.advanceTimersByTimeAsync(300)
+    await flushPromises()
+    expect(vi.mocked(cutiPetugasApprovalService.list).mock.calls.length).toBe(sebelum + 1)
+    expect(cutiPetugasApprovalService.list).toHaveBeenLastCalledWith({ page: 1, per_page: 20, search: 'biro' })
   })
 })

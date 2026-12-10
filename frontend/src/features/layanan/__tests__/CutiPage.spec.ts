@@ -381,6 +381,34 @@ describe('CutiPage — tunda dan hapus', () => {
     expect(svc.list.mock.calls.length).toBeGreaterThan(sebelum)
   })
 
+  it('CR-249 R1 F-1: sukses lalu aksi lain gagal → notice sukses lama hilang, hanya toast galat', async () => {
+    svc.list.mockImplementation(async (query) => daftar(query.mode, [baris(3, { proses: true, tunda: true })]))
+    svc.tunda.mockResolvedValueOnce(baris(3))
+    const { wrapper } = await mountPage(Role.PEGAWAI, '?tab=persetujuan')
+    await selectRowAction(wrapper, 'cuti-actions-3', 'tunda')
+    await flushPromises()
+    expect(q('[data-testid="cuti-notice"]')?.textContent).toContain('ditunda')
+
+    svc.tunda.mockRejectedValueOnce(apiError(422, { status: ['Pengingat tidak dapat ditunda.'] }))
+    await selectRowAction(wrapper, 'cuti-actions-3', 'tunda')
+    await flushPromises()
+    expect(q('[data-testid="cuti-notice"]')).toBeNull()
+    expect(toastTampil()).toHaveLength(1)
+    expect(toastTampil()[0][0]).toBe('error')
+  })
+
+  it('CR-249 R1 F-1: memilih aksi baris mengosongkan notice lama (dialog proses dibuka tanpa banner basi)', async () => {
+    svc.list.mockImplementation(async (query) => daftar(query.mode, [baris(3, { proses: true, tunda: true })]))
+    svc.tunda.mockResolvedValueOnce(baris(3))
+    const { wrapper } = await mountPage(Role.PEGAWAI, '?tab=persetujuan')
+    await selectRowAction(wrapper, 'cuti-actions-3', 'tunda')
+    await flushPromises()
+    expect(q('[data-testid="cuti-notice"]')).not.toBeNull()
+    await selectRowAction(wrapper, 'cuti-actions-3', 'setujui')
+    await flushPromises()
+    expect(q('[data-testid="cuti-notice"]')).toBeNull()
+  })
+
   it('Hapus meminta konfirmasi lalu memanggil remove', async () => {
     svc.list.mockImplementation(async (query) => daftar(query.mode, [baris(4, { hapus: true })]))
     svc.remove.mockResolvedValue()
