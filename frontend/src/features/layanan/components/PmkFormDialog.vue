@@ -174,11 +174,11 @@ const pesan = (k: string): string | undefined => errors.value[k] || kalkulator.g
           data-testid="pmk-jenis"
         />
         <UiTextField v-model="isian.instansi" label="Instansi" appearance="v5" required :state="state('instansi')" :help-text="pesan('instansi')" data-testid="pmk-instansi" />
-        <!-- D-7: galat periode tumpang tindih tetap inline di Tanggal Awal dengan pesan server/legacy. -->
+        <!-- D-7: galat periode tumpang tindih tetap inline di Tanggal Mulai (`tgl_awal`) dengan pesan server/legacy. -->
         <UiTextField
           v-model="isian.tgl_awal"
           type="date"
-          label="Tanggal Awal"
+          label="Tanggal Mulai"
           appearance="v5"
           required
           :max="opsi.tgl_awal_maks ?? undefined"
@@ -211,6 +211,7 @@ const pesan = (k: string): string | undefined => errors.value[k] || kalkulator.g
           <span v-if="errors.mker_th || errors.mker_bl" role="alert" class="mt-1 block text-caption text-danger">{{ errors.mker_th || errors.mker_bl }}</span>
         </div>
 
+        <h3 :class="FORM_WIDE_CLASS" class="text-[0.875rem] font-semibold leading-5 text-v5-text" data-testid="pmk-berkas-judul-grup">Berkas Wajib (maks. 2 MB)</h3>
         <!-- D-7: berkas > 2 MB ditolak inline di kolomnya (pesan UiFileField / server), bukan banner. -->
         <div v-for="kolom in KOLOM_BERKAS_PMK" :key="`${kolom}-${kunciBerkas}`" :data-testid="`pmk-berkas-${kolom}`">
           <UiFileField

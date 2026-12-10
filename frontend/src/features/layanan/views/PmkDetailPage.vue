@@ -9,7 +9,7 @@
  * waktu, D-2), data pengajuan grid 4 kolom (isian tetap seperti main), dan Berkas sebagai `UiBarisBerkas` dengan Unduh
  * per berkas (D-3; endpoint yang sama dengan item ⋮, format dari `format_berkas`, tanpa ukuran D-1). Item ⋮ tidak berubah.
  */
-import { formatTanggalIndonesia as tgl } from '@/shared/utils/dateTime'
+import { formatApiDateTime, formatTanggalIndonesia as tgl } from '@/shared/utils/dateTime'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -24,7 +24,7 @@ import PmkProsesDialog from '../components/PmkProsesDialog.vue'
 import StatusLayananBadge from '../components/StatusLayananBadge.vue'
 import { useFokusPemicu } from '../composables/useFokusPemicu'
 import { usePmkAksi } from '../composables/usePmkAksi'
-import { aksiBarisPmk, labelAksiPmk } from '../rowActionsPmk'
+import { aksiBarisPmk, LABEL_BAWAAN, labelAksiPmk } from '../rowActionsPmk'
 import { LAYANAN_ROUTE } from '../routes.layanan'
 import { KOLOM_BERKAS_PMK, pmkService } from '../services/pmk.service'
 import { tahapKeSteps } from '../tahapStepper'
@@ -88,16 +88,20 @@ function onSaved(): void {
   void muat()
 }
 
+/** Putusan Horii U-2: waktu pengajuan dari `created_at` yang sudah dikirim server. */
+const diajukan = computed(() => (detail.value?.created_at ? (formatApiDateTime(detail.value.created_at) ?? '-') : '-'))
 const periode = computed(() => (detail.value ? `${tgl(detail.value.tgl_awal)} s.d. ${tgl(detail.value.tgl_akhir)}` : ''))
 const subjekProses = computed(() => (detail.value ? `PMK ${detail.value.nama || detail.value.nip}` : ''))
 // CR-072 butir 8: fokus kembali ke ⋮ setelah dialog proses ditutup (Esc, Batal, atau selesai).
 useFokusPemicu(aksi.prosesOpen, () => (detail.value ? `[data-testid="pmk-actions-${detail.value.id}"]` : null))
-const labelKolom = (kolom: string): string => labelBerkas.value[kolom] ?? kolom
+// R1 F-2: cadangan = label bawaan yang sama dengan menu ⋮ (bukan kunci kolom mentah).
+const labelKolom = (kolom: string): string => labelBerkas.value[kolom] ?? LABEL_BAWAAN[kolom] ?? kolom
 
 /** Satu unduhan berkas sekaligus dari kartu Berkas (endpoint yang sama dengan item ⋮ "Unduh …"). */
 const mengunduh = ref<KolomBerkasPmk | null>(null)
 async function unduh(kolom: KolomBerkasPmk): Promise<void> {
-  if (!detail.value || mengunduh.value) return
+  // R1 F-3: unduhan yang berjalan dari menu ⋮ (`busyId`) juga menahan unduhan dari kartu.
+  if (!detail.value || mengunduh.value || aksi.busyId.value === detail.value.id) return
   mengunduh.value = kolom
   try {
     await aksi.unduh(detail.value, kolom)
@@ -142,10 +146,12 @@ const SUB = 'rounded-v5-lg border border-v5-border-subtle bg-white/70 p-5'
           </div>
 
           <dl :class="[SUB, 'grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4']" data-testid="pmk-detail-data">
+            <div><dt :class="DT">Nama</dt><dd :class="DD" data-testid="pmk-detail-nama">{{ detail.nama || '-' }}</dd></div>
             <div><dt :class="DT">Jenis PMK</dt><dd :class="DD">{{ detail.jenis_pmk }}</dd></div>
             <div><dt :class="DT">Instansi</dt><dd :class="DD">{{ detail.instansi }}</dd></div>
             <div><dt :class="DT">Periode</dt><dd :class="DD">{{ periode }}</dd></div>
             <div><dt :class="DT">Masa Kerja</dt><dd :class="DD">{{ detail.mker_th }} tahun {{ detail.mker_bl }} bulan</dd></div>
+            <div><dt :class="DT">Diajukan</dt><dd :class="DD" data-testid="pmk-detail-diajukan">{{ diajukan }}</dd></div>
             <div v-if="detail.status === 2 && detail.reason_note" class="sm:col-span-2 lg:col-span-4">
               <dt :class="DT">Alasan Penolakan</dt>
               <dd class="mt-0.5 whitespace-pre-line text-[0.875rem] font-medium leading-5 text-v5-error-strong [overflow-wrap:anywhere]" data-testid="pmk-alasan">{{ detail.reason_note }}</dd>
@@ -163,11 +169,11 @@ const SUB = 'rounded-v5-lg border border-v5-border-subtle bg-white/70 p-5'
                   :ekstensi="detail.format_berkas?.[kolom] ?? ''"
                   bisa-unduh
                   :mengunduh="mengunduh === kolom"
-                  :disabled="mengunduh !== null && mengunduh !== kolom"
-                  :testid="`pmk-berkas-${kolom}`"
+                  :disabled="(mengunduh !== null && mengunduh !== kolom) || (mengunduh === null && aksi.busyId.value === detail.id)"
+                  :testid="`pmk-detail-berkas-${kolom}`"
                   @unduh="unduh(kolom)"
                 />
-                <p v-else class="flex items-center justify-between gap-3 rounded-v5-md border border-dashed border-v5-border-subtle px-4 py-3 text-[0.875rem]" :data-testid="`pmk-berkas-${kolom}-kosong`">
+                <p v-else class="flex items-center justify-between gap-3 rounded-v5-md border border-dashed border-v5-border-subtle px-4 py-3 text-[0.875rem]" :data-testid="`pmk-detail-berkas-${kolom}-kosong`">
                   <span class="text-v5-text">{{ labelKolom(kolom) }}</span>
                   <span class="text-v5-text-muted">Belum ada</span>
                 </p>

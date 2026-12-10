@@ -123,7 +123,7 @@ async function hapus(): Promise<void> {
           :testid="`arsip-pmk-berkas-${a.id_attachment}`"
           @unduh="unduh(a.id_attachment)"
         />
-        <UiButton size="sm" appearance="soft" variant="error" :disabled="busy" :data-testid="`arsip-pmk-hapus-${a.id_attachment}`" @click="((hapusId = a.id_attachment), (hapusOpen = true))">Hapus</UiButton>
+        <UiButton size="sm" appearance="soft" variant="error" :disabled="busy || mengunduh !== null" :data-testid="`arsip-pmk-hapus-${a.id_attachment}`" @click="((hapusId = a.id_attachment), (hapusOpen = true))">Hapus</UiButton>
       </li>
       <li v-if="arsip.length === 0" class="text-[0.875rem] text-v5-text-muted">Belum ada arsip.</li>
     </ul>

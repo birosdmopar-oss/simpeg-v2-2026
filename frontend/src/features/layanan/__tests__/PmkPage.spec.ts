@@ -518,8 +518,12 @@ describe('PmkPage — V5 (CR-252)', () => {
     await flushPromises()
     expect(svc.arsip).toHaveBeenCalledTimes(1)
     expect(svc.arsip).toHaveBeenCalledWith(5, 9)
+    // R1 F-4: selama satu arsip diunduh, tombol Hapus nonaktif.
+    expect(q<HTMLButtonElement>('[data-testid="arsip-pmk-hapus-9"]')?.disabled).toBe(true)
+    expect(q<HTMLButtonElement>('[data-testid="arsip-pmk-hapus-10"]')?.disabled).toBe(true)
     selesai({ blob: new Blob(['x']), nama: 'sk.pdf' })
     await flushPromises()
+    expect(q<HTMLButtonElement>('[data-testid="arsip-pmk-hapus-9"]')?.disabled).toBe(false)
     expect(vi.mocked(simpanBerkas)).toHaveBeenCalledTimes(1)
 
     svc.arsip.mockRejectedValueOnce(apiError(404))
