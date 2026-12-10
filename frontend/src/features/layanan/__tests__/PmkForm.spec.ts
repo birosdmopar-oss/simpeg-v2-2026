@@ -226,6 +226,8 @@ describe('PmkFormDialog — simpan', () => {
 
     expect(q<HTMLInputElement>('[data-testid="pmk-instansi"] input')?.value).toBe('PT Contoh')
     expect(q('[data-testid="pmk-berkas-file_kontrak"]')?.textContent).toContain('Sudah ada')
+    // R2: judul grup "Berkas Wajib (maks. 2 MB)" tidak tampil di mode Ubah.
+    expect(q('[data-testid="pmk-berkas-judul-grup"]')).toBeNull()
     expect(q('[data-testid="pmk-berkas-file_paklaring"]')?.textContent).toContain('Wajib')
 
     q('[data-testid="pmk-form"]')?.dispatchEvent(new Event('submit'))

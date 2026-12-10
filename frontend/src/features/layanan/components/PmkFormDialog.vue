@@ -211,7 +211,8 @@ const pesan = (k: string): string | undefined => errors.value[k] || kalkulator.g
           <span v-if="errors.mker_th || errors.mker_bl" role="alert" class="mt-1 block text-caption text-danger">{{ errors.mker_th || errors.mker_bl }}</span>
         </div>
 
-        <h3 :class="FORM_WIDE_CLASS" class="text-[0.875rem] font-semibold leading-5 text-v5-text" data-testid="pmk-berkas-judul-grup">Berkas Wajib (maks. 2 MB)</h3>
+        <!-- R2: judul grup hanya di mode Ajukan; di mode Ubah berkas yang sudah ada tidak wajib. -->
+        <h3 v-if="!edit" :class="FORM_WIDE_CLASS" class="text-[0.875rem] font-semibold leading-5 text-v5-text" data-testid="pmk-berkas-judul-grup">Berkas Wajib (maks. 2 MB)</h3>
         <!-- D-7: berkas > 2 MB ditolak inline di kolomnya (pesan UiFileField / server), bukan banner. -->
         <div v-for="kolom in KOLOM_BERKAS_PMK" :key="`${kolom}-${kunciBerkas}`" :data-testid="`pmk-berkas-${kolom}`">
           <UiFileField
