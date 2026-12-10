@@ -196,11 +196,20 @@ Detail Review halaman penuh dan detail History Approval hanya-baca. Kode: `Detai
   - `aksi.proses` = baris ada di antrean pemanggil (`AntreanApproval::dalamAntrean`);
   - `tautan.api_proses` (`/biodata/pengajuan/{id}/process` atau `/pegawai/{nip}/riwayat/{jenis}/{id}/process`) dan
     `tautan.fe_sumber` (halaman data pegawai; `null` bila pemanggil tidak boleh MELIHAT pegawai itu).
+- **Data pribadi (R1 F-12):** detail biodata mengirim nilai diajukan (dan nilai aktif selama Menunggu) **utuh** ke pemroses —
+  NIK, NPWP, BPJS, no HP, dll. — tanpa masking, setara legacy `views/hr/employee/form_process.php` dan `GET
+  biodata/pengajuan/{id}` main. Masking audit CR-243 tidak berlaku di sini.
 - **Path** CR-241 relatif `api/v1` dengan `/` di depan (berbeda dari `tautan.api_*` CR-240 yang tanpa `/`).
 - **Berkas (K-10)**: `berkas[].url_unduh` = `/notifikasi/approval/{jenis}/{id}/berkas/{kunci}`, kunci `lampiran-{id_attachment}`
   (lampiran Definisi milik NIP & baris itu), `kolom-{nama}` (`kolomBerkas()` terisi), `foto` (biodata; isi gambar sungguhan).
-  Otorisasi sama persis dengan detail — termasuk role 3 unit 21 atas pegawai BPO unit ≠ 7 yang endpoint unduh lama (lingkup
-  lihat) menolaknya. Kunci lain / tidak cocok → 404. Header `attachment`, `nosniff`, `no-store`.
+  Otorisasi = gerbang yang SAMA dengan detail (R1 F-1: baris yang detailnya 404 juga 404 di unduh) — termasuk role 3 unit 21
+  atas pegawai BPO unit ≠ 7 yang endpoint unduh lama (lingkup lihat) menolaknya. `foto` hanya bila foto memang diajukan
+  (`KelompokBiodata::fotoDiajukan`, CR-228 R-4). Path legacy tak sah → 404. Kunci lain / tidak cocok → 404. Header
+  `attachment; filename="<ASCII>"; filename*=UTF-8''<nama>` (pola LampiranController), `nosniff`, `no-store`; nama unduhan =
+  `nama_berkas` di respons ("Label.ext"; lampiran = `display_name`).
+- **`format`** = ekstensi huruf kecil yang cocok `^[a-z0-9]{1,8}$` (sama dengan penanda CR-256), selain itu null — potongan
+  nama berkas penyimpanan tidak pernah keluar lewat `format`/`nama_berkas`/nama unduhan. `nama_berkas` foto biodata =
+  "Foto.<ext>" (juga di CR-242).
 - **History Approval (K-6/K-7)** item aditif: `jenis`, `id_baris`, `approver{nama}` (satu kueri batch), `reason_note`,
   `url_detail_fe` (`/notifikasi/histori-approval/{jenis}/{id}` hanya bila jenis ∈ jenis detail pemanggil, selain itu null —
   mis. Karpeg di History role 3). Role 1/3 juga memuat alur Admin yang boleh diproses (ikut legacy `LN:3351-3364`,

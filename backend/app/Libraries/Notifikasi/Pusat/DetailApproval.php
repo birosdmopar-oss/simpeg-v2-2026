@@ -13,10 +13,13 @@ use App\Interfaces\Kepegawaian\PegawaiScopeProsesInterface;
 use App\Libraries\Auth\AuthContext;
 use App\Libraries\Kepegawaian\Lampiran\KolomBerkas;
 use App\Libraries\Kepegawaian\Pegawai\ApprovalBiodata;
+use App\Libraries\Kepegawaian\Pegawai\KelompokBiodata;
 use App\Libraries\Kepegawaian\Riwayat\RiwayatDefinisi;
 use App\Libraries\Kepegawaian\Struktur\StrukturService;
 use App\Libraries\Notifikasi\Pengajuan\PenyajiPengajuan;
 use CodeIgniter\Database\BaseConnection;
+use InvalidArgumentException;
+use RuntimeException;
 
 /**
  * CR-241 (P-6, putusan Horii 09-12-2026 K-1..K-10) — detail pengajuan seragam untuk Detail Review halaman penuh dan detail
@@ -54,16 +57,10 @@ final class DetailApproval
      */
     public function detail(AuthContext $auth, string $jenis, int $id): array
     {
-        [$d, $nip, $baris] = $this->muat($auth, $jenis, $id);
+        [$d, $nip, $baris, $cabang] = $this->muat($auth, $jenis, $id);
 
-        $pk   = $d === null ? 'id_pegawai_hist' : $d->primaryKey();
-        $rows = $this->penyaji->kueri($this->penyaji->cabang($jenis, $nip, '')->where($pk, $id)->getCompiledSelect());
-
-        if ($rows === []) {
-            throw new NotFoundException('Pengajuan tidak ditemukan.');
-        }
-
-        $item   = $this->penyaji->item($rows[0], $nip);
+        $rows   = [$cabang];
+        $item   = $this->penyaji->item($cabang, $nip);
         $status = (int) $item['status'];
         $url    = fn (string $kunci): string => '/notifikasi/approval/' . rawurlencode($jenis) . "/{$id}/berkas/" . rawurlencode($kunci);
         $isi    = $d === null
@@ -105,7 +102,8 @@ final class DetailApproval
         [$d, $nip, $baris] = $this->muat($auth, $jenis, $id);
 
         if ($d === null) {
-            if ($kunci !== 'foto') {
+            // F-2 (CR-228 R-4): hanya foto yang memang DIAJUKAN; salinan foto profil di baris pengajuan lain → 404.
+            if ($kunci !== 'foto' || ! KelompokBiodata::fotoDiajukan($baris)) {
                 throw new NotFoundException('Berkas tidak ditemukan.');
             }
 
@@ -118,7 +116,7 @@ final class DetailApproval
                 throw new NotFoundException('Berkas tidak ditemukan.');
             }
 
-            return ['isi' => $isi, 'nama' => "foto_pengajuan_{$id}." . strtolower(pathinfo($path, PATHINFO_EXTENSION)), 'mime' => $mime];
+            return ['isi' => $isi, 'nama' => PenyajiPengajuan::namaBerkas(KelompokBiodata::LABEL['foto'], PenyajiPengajuan::format($path)), 'mime' => $mime];
         }
 
         if (preg_match('/^lampiran-([1-9]\d{0,9})$/', $kunci, $m) === 1) {
@@ -142,10 +140,20 @@ final class DetailApproval
         }
 
         if (preg_match('/^kolom-([a-z0-9_]{1,64})$/', $kunci, $m) === 1 && isset($d->kolomBerkas()[$m[1]])) {
-            $path = trim((string) ($baris[$m[1]] ?? ''));
+            $path   = trim((string) ($baris[$m[1]] ?? ''));
+            $helper = $this->kolom();
 
-            if ($path !== '' && ($helper = $this->kolom())->ada($path)) {
-                return ['isi' => $helper->baca($path), 'nama' => $m[1] . '.' . strtolower(pathinfo($path, PATHINFO_EXTENSION)), 'mime' => self::mimeDari($path)];
+            try {
+                $isi = $path !== '' && $helper->ada($path) ? $helper->baca($path) : null;
+            } catch (InvalidArgumentException|RuntimeException) {
+                // F-3: path legacy tak sah / hilang di tengah jalan → 404, seperti RiwayatEngine::unduhKolomBerkas.
+                $isi = null;
+            }
+
+            if ($isi !== null) {
+                $label = defined($d::class . '::BERKAS') ? (string) (((array) constant($d::class . '::BERKAS'))[$m[1]] ?? $m[1]) : $m[1];
+
+                return ['isi' => $isi, 'nama' => PenyajiPengajuan::namaBerkas($label, PenyajiPengajuan::format($path)), 'mime' => self::mimeDari($path)];
             }
         }
 
@@ -153,9 +161,11 @@ final class DetailApproval
     }
 
     /**
-     * Otorisasi bersama detail & unduh: role 1/3, jenis ∈ jenis(auth), baris ada (status bukan 10/NULL), lingkup proses.
+     * SATU gerbang detail & unduh (R1 F-1): role 1/3, jenis ∈ jenis(auth), baris ada (status bukan 10/NULL), lingkup proses,
+     * DAN baris lolos cabang penyaji (pengajuan: biodata `flag_update` 1/2/3; riwayat status 0..3 yang pernah diajukan/
+     * diproses). Baris yang detailnya 404 juga 404 di unduh.
      *
-     * @return array{0: RiwayatDefinisi|null, 1: string, 2: array<string, mixed>}
+     * @return array{0: RiwayatDefinisi|null, 1: string, 2: array<string, mixed>, 3: array<string, mixed>}
      */
     private function muat(AuthContext $auth, string $jenis, int $id): array
     {
@@ -187,7 +197,13 @@ final class DetailApproval
             throw new NotFoundException('Pengajuan tidak ditemukan.');
         }
 
-        return [$d, $nip, $baris];
+        $rows = $this->penyaji->kueri($this->penyaji->cabang($jenis, $nip, '')->where($pk, $id)->getCompiledSelect());
+
+        if ($rows === []) {
+            throw new NotFoundException('Pengajuan tidak ditemukan.');
+        }
+
+        return [$d, $nip, $baris, $rows[0]];
     }
 
     /**

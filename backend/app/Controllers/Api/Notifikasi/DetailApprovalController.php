@@ -28,12 +28,14 @@ final class DetailApprovalController extends ApiController
     public function berkas(string $jenis, int|string $id, string $kunci): ResponseInterface
     {
         $hasil = $this->service()->berkas(service('authContext'), $jenis, (int) $id, $kunci);
-        $nama  = str_replace(['"', '\\', "\r", "\n"], '', $hasil['nama']);
+        // R1 F-5: pola LampiranController — `filename` ASCII-aman + `filename*` UTF-8.
+        $nama  = $hasil['nama'] !== '' ? $hasil['nama'] : 'berkas';
+        $ascii = (string) preg_replace('/[^A-Za-z0-9._-]+/', '_', $nama);
 
         return $this->response
             ->setStatusCode(200)
             ->setContentType($hasil['mime'])
-            ->setHeader('Content-Disposition', 'attachment; filename="' . $nama . '"')
+            ->setHeader('Content-Disposition', 'attachment; filename="' . $ascii . '"; filename*=UTF-8\'\'' . rawurlencode($nama))
             ->setHeader('X-Content-Type-Options', 'nosniff')
             ->removeHeader('Cache-Control')
             ->setHeader('Cache-Control', 'private, no-store')

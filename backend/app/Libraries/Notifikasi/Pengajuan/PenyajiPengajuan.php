@@ -234,10 +234,11 @@ final class PenyajiPengajuan
 
         if ((bool) ($hist['ada_foto'] ?? false)) {
             $foto     = $this->db->table('pegawai_hist')->select('foto')->where('id_pegawai_hist', $id)->get()->getRowArray();
+            $format   = self::format((string) ($foto['foto'] ?? ''));
             $berkas[] = [
                 'label'       => $label['foto'],
-                'nama_berkas' => 'foto',
-                'format'      => self::format((string) ($foto['foto'] ?? '')),
+                'nama_berkas' => self::namaBerkas($label['foto'], $format),
+                'format'      => $format,
                 'url_unduh'   => $url === null ? "/biodata/pengajuan/{$id}/foto" : $url('foto'),
             ];
         }
@@ -300,11 +301,11 @@ final class PenyajiPengajuan
 
             foreach ($rows as $r) {
                 $nama     = (string) ($r['display_name'] ?? $r['filename'] ?? '');
-                $ext      = strtolower(trim((string) ($r['file_ext'] ?? '')));
+                $ext      = ltrim(strtolower(trim((string) ($r['file_ext'] ?? ''))), '.');
                 $berkas[] = [
                     'label'       => (string) ($r['nama_riwayat'] ?? ''),
                     'nama_berkas' => $nama,
-                    'format'      => $ext !== '' ? ltrim($ext, '.') : self::format($nama),
+                    'format'      => preg_match('/^[a-z0-9]{1,8}$/', $ext) === 1 ? $ext : self::format($nama),
                     'url_unduh'   => $url === null ? "/pegawai/{$nipUrl}/lampiran/{$r['id_attachment']}/unduh" : $url('lampiran-' . (int) $r['id_attachment']),
                 ];
             }
@@ -320,7 +321,7 @@ final class PenyajiPengajuan
                 $berkas[]   = [
                     'label' => $labelKolom,
                     // Label + ekstensi (FE CR-242 memakainya sebagai nama unduhan), bukan basename path penyimpanan.
-                    'nama_berkas' => $format === null ? $labelKolom : "{$labelKolom}.{$format}",
+                    'nama_berkas' => self::namaBerkas($labelKolom, $format),
                     'format'      => $format,
                     'url_unduh'   => $url === null ? "/pegawai/{$nipUrl}/riwayat/{$jenis}/{$id}/berkas/{$kolom}" : $url('kolom-' . $kolom),
                 ];
@@ -401,7 +402,17 @@ final class PenyajiPengajuan
     {
         $ext = strtolower(pathinfo($namaAtauPath, PATHINFO_EXTENSION));
 
-        return $ext === '' ? null : $ext;
+        // CR-241 R1 (F-4): saringan sama dengan penanda CR-256 (`PenyajiKolomBerkas::penanda`) — potongan nama berkas
+        // penyimpanan (mis. "…/scan.KTP Budi") tidak pernah ikut keluar lewat `format`/`nama_berkas`/nama unduhan.
+        return preg_match('/^[a-z0-9]{1,8}$/', $ext) === 1 ? $ext : null;
+    }
+
+    /**
+     * CR-241 R1 (F-11): nama berkas tampil = nama unduhan = "Label.ext" (tanpa ekstensi sah → label saja).
+     */
+    public static function namaBerkas(string $label, ?string $format): string
+    {
+        return $format === null ? $label : "{$label}.{$format}";
     }
 
     /**

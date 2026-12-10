@@ -65,6 +65,10 @@ final class DetailApprovalTest extends DatabaseTestCase
 
     protected function tearDown(): void
     {
+        if ($this->pendengar !== null) {
+            \CodeIgniter\Events\Events::removeListener('DBQuery', $this->pendengar);
+        }
+
         $this->clearAuthState();
         Services::reset(true);
         parent::tearDown();
@@ -139,7 +143,7 @@ final class DetailApprovalTest extends DatabaseTestCase
         $this->assertSame(["biodata:{$hist}", 'biodata', $hist, 0], [$d['id'], $d['jenis'], $d['id_baris'], $d['status']]);
         $this->assertSame('Andi Uji, S.E.', $d['nama']);
         $this->assertContains(['field' => 'id_agama', 'label' => 'Agama', 'lama' => '1', 'baru' => '2', 'lama_tampil' => 'Islam', 'baru_tampil' => 'Kristen'], $d['perubahan']);
-        $this->assertSame([['label' => 'Foto', 'nama_berkas' => 'foto', 'format' => 'png', 'url_unduh' => "/notifikasi/approval/biodata/{$hist}/berkas/foto"]], $d['berkas']);
+        $this->assertSame([['label' => 'Foto', 'nama_berkas' => 'Foto.png', 'format' => 'png', 'url_unduh' => "/notifikasi/approval/biodata/{$hist}/berkas/foto"]], $d['berkas']);
         $this->assertSame("/biodata/pengajuan/{$hist}/process", $d['tautan']['api_proses']);
         $this->assertTrue($d['aksi']['proses']);
         $this->assertNull($d['approver']);
@@ -329,11 +333,126 @@ final class DetailApprovalTest extends DatabaseTestCase
         $satu = $hitung();
         $this->assertGreaterThan(0, $satu, 'penghitung kueri aktif');
 
-        for ($i = 0; $i < 5; $i++) {
-            $this->riwayat('riwayat_alamat', $this->nipA, ['status' => 1, 'jenis_alamat' => 1, 'alamat' => "B{$i}"] + $ua);
+        foreach ([$this->nipA, $this->nipBpo, $this->buatPegawaiDiSatker($this->satker1, ['nama' => 'Eko Uji'])] as $i => $nipApprover) {
+            // Approver berbeda-beda per baris: tetap satu kueri batch.
+            $lain = $this->buatAkunUntuk($nipApprover, Role::SUPER_ADMIN);
+            $this->riwayat('riwayat_alamat', $this->nipA, ['status' => 1, 'jenis_alamat' => 1, 'alamat' => "B{$i}", 'approved_by' => $lain] + $ua);
         }
 
         $this->assertSame($satu, $hitung(), 'jumlah kueri tidak bertambah per item');
+    }
+
+
+    // R1 (review 10-12) ----------------------------------------------------------------------------------------------
+
+    public function testR1GerbangUnduhSamaDenganDetailF1(): void
+    {
+        // Riwayat status 1 entri langsung (tanpa approved_by/notif_date) dan biodata flag_update 0: detail 404 → unduh 404.
+        $this->storage->simpan('arsip/k.pdf', '%PDF');
+        $karpeg = $this->riwayat('riwayat_karpeg', $this->nipA, ['status' => 1, 'jenis_permohonan' => 'Permohonan Pertama', 'file_1' => 'arsip/k.pdf']);
+        $png    = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', true);
+        $this->storage->simpan('foto/nol.png', (string) $png);
+        $hist = $this->biodata($this->nipA, ['flag_update' => 0, 'foto' => 'foto/nol.png']);
+        $su   = $this->akun(Role::SUPER_ADMIN);
+
+        $this->asUser($su)->get(self::BASE . "/approval/karpeg/{$karpeg}")->assertStatus(404);
+        $this->asUser($su)->get(self::BASE . "/approval/karpeg/{$karpeg}/berkas/kolom-file_1")->assertStatus(404);
+        $this->asUser($su)->get(self::BASE . "/approval/biodata/{$hist}")->assertStatus(404);
+        $this->asUser($su)->get(self::BASE . "/approval/biodata/{$hist}/berkas/foto")->assertStatus(404);
+    }
+
+    public function testR1FotoTidakDiajukanDitolakF2(): void
+    {
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', true);
+        $this->storage->simpan('foto/salinan.png', (string) $png);
+        // Pengajuan kelompok no_hp saja; kolom foto berisi salinan foto profil (CR-228 R-4).
+        $hist = $this->biodata($this->nipA, ['no_hp' => '0811', 'kolom_diajukan' => 'no_hp', 'foto' => 'foto/salinan.png']);
+        $su   = $this->akun(Role::SUPER_ADMIN);
+
+        $this->assertSame([], $this->detail($su, 'biodata', $hist)['berkas']);
+        $this->asUser($su)->get(self::BASE . "/approval/biodata/{$hist}/berkas/foto")->assertStatus(404);
+    }
+
+    public function testR1PathLegacyTakSahDan404F3(): void
+    {
+        Services::injectMock('storageAdapter', new class () implements \App\Interfaces\Kepegawaian\StorageAdapterInterface {
+            public function simpan(string $path, string $isi): void
+            {
+            }
+
+            public function hapus(string $path): void
+            {
+            }
+
+            public function ada(string $path): bool
+            {
+                throw new \InvalidArgumentException('Path tidak sah.');
+            }
+
+            public function baca(string $path): string
+            {
+                throw new \InvalidArgumentException('Path tidak sah.');
+            }
+        });
+        $karpeg = $this->riwayat('riwayat_karpeg', $this->nipA, ['status' => 0, 'jenis_permohonan' => 'Permohonan Pertama', 'file_1' => '/remote/arsip lama/sk.pdf']);
+
+        $this->asUser($this->akun(Role::SUPER_ADMIN))->get(self::BASE . "/approval/karpeg/{$karpeg}/berkas/kolom-file_1")->assertStatus(404);
+    }
+
+    public function testR1FormatDisaringNamaUnduhanSamaDenganNamaBerkasF4F5(): void
+    {
+        $this->storage->simpan('arsip/scan.KTP Budi Santoso', 'ISI1');
+        $this->storage->simpan('arsip/sk-pns.pdf', '%PDF');
+        $karpeg = $this->riwayat('riwayat_karpeg', $this->nipA, ['status' => 0, 'jenis_permohonan' => 'Permohonan Pertama', 'file_1' => 'arsip/scan.KTP Budi Santoso', 'file_2' => 'arsip/sk-pns.pdf', 'file_3' => '']);
+        $su     = $this->akun(Role::SUPER_ADMIN);
+        $d      = $this->detail($su, 'karpeg', $karpeg);
+        $berkas = array_column($d['berkas'], null, 'label');
+
+        $this->assertSame(['SK CPNS', null], [$berkas['SK CPNS']['nama_berkas'], $berkas['SK CPNS']['format']], 'ekstensi tak sah → tanpa format');
+        $this->assertArrayNotHasKey('SPMT', $berkas, 'kolom kosong tidak dicantumkan');
+        $this->assertStringNotContainsString('Budi', (string) json_encode($d));
+
+        $res = $this->asUser($su)->get(self::BASE . "/approval/karpeg/{$karpeg}/berkas/kolom-file_2");
+        $res->assertStatus(200);
+        $this->assertSame('attachment; filename="SK_PNS.pdf"; filename*=UTF-8\'\'SK%20PNS.pdf', $res->response()->getHeaderLine('Content-Disposition'));
+        $this->assertSame('SK PNS.pdf', $berkas['SK PNS']['nama_berkas'], 'nama unduhan = nama_berkas');
+
+        $res = $this->asUser($su)->get(self::BASE . "/approval/karpeg/{$karpeg}/berkas/kolom-file_1");
+        $res->assertStatus(200);
+        $this->assertStringNotContainsString('Budi', $res->response()->getHeaderLine('Content-Disposition'));
+        $this->asUser($su)->get(self::BASE . "/approval/karpeg/{$karpeg}/berkas/kolom-file_3")->assertStatus(404);
+    }
+
+    public function testR1LampiranEntriLainSelectDanAlurAdminLain(): void
+    {
+        $pend = $this->riwayat('riwayat_pendidikan', $this->nipA, ['status' => 0, 'tgl_lulus' => '2010-08-30', 'institusi_pendidikan' => 'Univ', 'no_ijazah' => 'IJ-9']);
+        $lain = $this->riwayat('riwayat_pendidikan', $this->nipA, ['status' => 0, 'tgl_lulus' => '2011-08-30', 'institusi_pendidikan' => 'Univ 2', 'no_ijazah' => 'IJ-10']);
+        $this->db->table('document_attachment')->insert(['NIP' => $this->nipA, 'id_riwayat' => Pendidikan::LAMPIRAN_IJAZAH, 'id_entri' => (string) $lain, 'nama_riwayat' => 'Ijazah', 'display_name' => 'lain.pdf', 'path' => 'arsip/lain.pdf']);
+        $idLain = (int) $this->db->insertID();
+        $su     = $this->akun(Role::SUPER_ADMIN);
+
+        // NIP sama, id_entri lain → 404.
+        $this->asUser($su)->get(self::BASE . "/approval/pendidikan/{$pend}/berkas/lampiran-{$idLain}")->assertStatus(404);
+
+        // SELECT Karpeg.
+        $karpeg = $this->riwayat('riwayat_karpeg', $this->nipA, ['status' => 0, 'jenis_permohonan' => 'Permohonan Pertama']);
+        $this->assertContains(['field' => 'jenis_permohonan', 'label' => 'Jenis Permohonan', 'nilai' => 'Permohonan Pertama', 'nilai_tampil' => 'Permohonan Pertama'], $this->detail($su, 'karpeg', $karpeg)['nilai_diajukan']);
+
+        // AK: aksi.proses hanya status 0.
+        $ak0 = $this->riwayat('riwayat_ak', $this->nipA, ['status' => 0, 'nilai_ak' => 1, 'updated_at' => '2026-12-01 01:00:00']);
+        $ak3 = $this->riwayat('riwayat_ak', $this->nipA, ['status' => 2, 'nilai_ak' => 2, 'updated_at' => '2026-12-01 01:00:00']);
+        $this->assertTrue($this->detail($su, 'ak', $ak0)['aksi']['proses']);
+        $this->assertFalse($this->detail($su, 'ak', $ak3)['aksi']['proses']);
+
+        // Detail per tabel alur Admin lain (cabang SQL teruji di semua tabel) untuk role 3.
+        $satker = $this->adminSatker();
+        $jab    = $this->riwayat('riwayat_mutasi_jabatan', $this->nipA, ['status' => 0, 'tmtsk' => '2026-01-01', 'jenis_jabatan' => 1]);
+        $kgb    = $this->riwayat('riwayat_kgb', $this->nipA, ['status' => 0, 'tmtsk' => '2026-01-01', 'tgl_sk' => '2025-12-01']);
+        $tj     = $this->riwayat('riwayat_tanda_jasa', $this->nipA, ['status' => 0, 'tgl_sertifikat' => '2025-08-17']);
+
+        foreach (['jabatan' => $jab, 'kgb' => $kgb, 'tanda-jasa' => $tj] as $jenis => $id) {
+            $this->assertSame("{$jenis}:{$id}", $this->detail($satker, $jenis, $id)['id']);
+        }
     }
 
     // Helper ----------------------------------------------------------------------------------------------------------
@@ -367,15 +486,16 @@ final class DetailApprovalTest extends DatabaseTestCase
 
     private int $kueri = 0;
 
-    private bool $pendengar = false;
+    /** @var \Closure(): void|null */
+    private ?\Closure $pendengar = null;
 
     private function jumlahKueri(): int
     {
-        if (! $this->pendengar) {
-            \CodeIgniter\Events\Events::on('DBQuery', function (): void {
+        if ($this->pendengar === null) {
+            $this->pendengar = function (): void {
                 $this->kueri++;
-            });
-            $this->pendengar = true;
+            };
+            \CodeIgniter\Events\Events::on('DBQuery', $this->pendengar);
         }
 
         return $this->kueri;
