@@ -38,4 +38,33 @@ final class NamaPemroses
 
         return StrukturService::namaGelar($p['glr_awal'], (string) $p['nama'], $p['glr_akhir']);
     }
+
+    /**
+     * Versi batch (CR-241 History Approval, tanpa N+1): satu query untuk semua id pengguna; id tanpa pegawai/nama → tidak
+     * ada di hasil.
+     *
+     * @param list<mixed> $approvedBy
+     *
+     * @return array<int, string> id_pengguna => nama bergelar
+     */
+    public static function banyak(BaseConnection $db, array $approvedBy): array
+    {
+        $ids = array_values(array_unique(array_map('intval', array_filter($approvedBy, static fn (mixed $v): bool => is_numeric($v) && (int) $v > 0))));
+
+        if ($ids === []) {
+            return [];
+        }
+
+        $hasil = [];
+        $rows  = $db->table('pengguna u')->select('u.id_pengguna, p.glr_awal, p.nama, p.glr_akhir')
+            ->join('pegawai p', 'p.nip = u.nip', 'inner')->whereIn('u.id_pengguna', $ids)->get()->getResultArray();
+
+        foreach ($rows as $r) {
+            if (trim((string) $r['nama']) !== '') {
+                $hasil[(int) $r['id_pengguna']] = StrukturService::namaGelar($r['glr_awal'], (string) $r['nama'], $r['glr_akhir']);
+            }
+        }
+
+        return $hasil;
+    }
 }

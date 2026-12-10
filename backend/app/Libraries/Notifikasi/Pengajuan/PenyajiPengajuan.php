@@ -10,6 +10,7 @@ use App\Interfaces\Kepegawaian\RiwayatRegistryInterface;
 use App\Libraries\Auth\AuthContext;
 use App\Libraries\Kepegawaian\Pegawai\ApprovalBiodata;
 use App\Libraries\Kepegawaian\Pegawai\KelompokBiodata;
+use App\Libraries\Kepegawaian\Riwayat\PenyajiKolomBerkas;
 use App\Libraries\Kepegawaian\Riwayat\RiwayatDefinisi;
 use App\Libraries\Layanan\NamaPemroses;
 use App\Libraries\ListQuery;
@@ -77,17 +78,19 @@ final class PenyajiPengajuan
         $d    = $this->definisi($jenis);
         $s    = $d->kolomStatus();
         $tiga = $this->diprosesAktif ? 3 : 0;
-        $expr = self::RINGKASAN[$jenis];
+        // CR-241: tabel alur Admin `riwayat_ak` tidak punya `approved_by` (DDL legacy) → NULL.
+        $oleh = $this->punyaKolom($d->tabel(), 'approved_by') ? 'approved_by' : 'NULL';
+        $expr = self::RINGKASAN[$jenis] ?? null; // alur Admin (CR-241) tanpa kolom ringkasan
         $b    = $this->db->table($d->tabel())
             ->select("{$lit} AS jenis, {$d->primaryKey()} AS id, CASE WHEN {$s} = 3 THEN {$tiga} ELSE {$s} END AS status_n, "
                 . "CASE WHEN {$s} IN (0, 3) THEN COALESCE(updated_at, created_at) ELSE created_at END AS tgl_pengajuan, "
                 . "CASE WHEN {$s} IN (1, 2) THEN COALESCE(notif_date, updated_at) END AS tgl_diproses, "
-                . self::teks('reason_note') . ' AS reason_note, show_notif, approved_by, ' . ($expr === null ? 'NULL' : self::teks($expr)) . ' AS ringkasan', false)
+                . self::teks('reason_note') . " AS reason_note, show_notif, {$oleh} AS approved_by, " . ($expr === null ? 'NULL' : self::teks($expr)) . ' AS ringkasan', false)
             ->where($d->kolomNip(), $nip)
             ->whereIn($s, [0, 1, 2, 3])
             ->groupStart()
                 ->whereIn($s, [0, 2, 3])
-                ->orWhere('approved_by IS NOT NULL', null, false)
+                ->orWhere("{$oleh} IS NOT NULL", null, false)
                 ->orWhere('notif_date IS NOT NULL', null, false)
             ->groupEnd();
 
@@ -274,7 +277,16 @@ final class PenyajiPengajuan
         $nipUrl = rawurlencode($nip);
         $nilai  = [];
 
+        // CR-256(b): kolom path berkas (kolomBerkas + manifest legacy) tidak pernah keluar mentah walau terdaftar di fields().
+        $kolomPath = PenyajiKolomBerkas::kolom($d);
+
         foreach ($d->fields() as $f) {
+            if (in_array($f->name, $kolomPath, true)) {
+                $nilai[] = ['field' => $f->name, 'label' => $f->label, 'nilai' => PenyajiKolomBerkas::penanda($baris[$f->name] ?? null), 'nilai_tampil' => null];
+
+                continue;
+            }
+
             $nilai[] = ['field' => $f->name, 'label' => $f->label, 'nilai' => $baris[$f->name] ?? null, 'nilai_tampil' => $this->nilaiTampil($f, $baris[$f->name] ?? null)];
         }
 
@@ -306,7 +318,7 @@ final class PenyajiPengajuan
                 $labelKolom = (string) ($labelBerkas[$kolom] ?? $kolom);
                 $format     = self::format((string) $baris[$kolom]);
                 $berkas[]   = [
-                    'label'       => $labelKolom,
+                    'label' => $labelKolom,
                     // Label + ekstensi (FE CR-242 memakainya sebagai nama unduhan), bukan basename path penyimpanan.
                     'nama_berkas' => $format === null ? $labelKolom : "{$labelKolom}.{$format}",
                     'format'      => $format,
@@ -396,6 +408,18 @@ final class PenyajiPengajuan
      * @var array<string, string|null>
      */
     private array $cacheMaster = [];
+
+    /**
+     * @var array<string, list<string>>
+     */
+    private array $kolomTabel = [];
+
+    private function punyaKolom(string $tabel, string $kolom): bool
+    {
+        $this->kolomTabel[$tabel] ??= $this->db->getFieldNames($tabel);
+
+        return in_array($kolom, $this->kolomTabel[$tabel], true);
+    }
 
     private function namaMaster(string $entitas, mixed $id): ?string
     {

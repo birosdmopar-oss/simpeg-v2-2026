@@ -12,6 +12,7 @@ use App\Interfaces\Notifikasi\SumberNotifikasiInterface;
 use App\Libraries\Auth\AuthContext;
 use App\Libraries\Kepegawaian\Riwayat\AlurRiwayat;
 use App\Libraries\Kepegawaian\Riwayat\RiwayatDefinisi;
+use App\Libraries\Layanan\NamaPemroses;
 use CodeIgniter\Database\BaseBuilder;
 use CodeIgniter\Database\BaseConnection;
 
@@ -25,15 +26,28 @@ use CodeIgniter\Database\BaseConnection;
  *   diputus sebagai AL (`status_al != 0`) atau PyB (`status_pyb != 0`) — OR legacy tanpa kurung (`LN:4002`) diperbaiki.
  *   Cuti memakai bulan `updated_at` karena alur cuti v2 tidak mengisi `notif_date` [V2]. TB/IB/PMK PIC belum: alur v2
  *   tidak mengisi `show_pl` / penanda pemroses (dicatat, tindak lanjut adapter).
+ * - CR-241 (K-6/K-7, putusan Horii 09-12-2026): item aditif `jenis`, `id_baris`, `approver{nama}` (batch `NamaPemroses`, tanpa
+ *   N+1), `reason_note`, `url_detail_fe` (= `/notifikasi/histori-approval/{jenis}/{id}` hanya bila jenis ∈
+ *   `AntreanApproval::jenis(auth)`, selain itu null — FE tetap memakai `url_fe`). Role 1/3 juga memuat alur Admin yang
+ *   boleh diproses (kp/jabatan/kgb/tanda-jasa; role 1 + ak), ikut legacy `LN:3351-3364`, `LN:3554-3572`, `LN:3770-3788`.
  */
 final class HistoriApproval
 {
+    /**
+     * Kunci CR-241 untuk sumber tanpa Detail Approval (LKH, cuti, berita).
+     */
+    private const TANPA_DETAIL = ['reason_note' => null, 'url_detail_fe' => null, '_approved_by' => null];
+
+    private readonly AntreanApproval $antrean;
+
     public function __construct(
         private readonly BaseConnection $db,
         private readonly RiwayatRegistryInterface $registry,
         private readonly PegawaiScopeInterface $scope,
         private readonly SumberNotifikasiInterface $berita,
+        ?AntreanApproval $antrean = null,
     ) {
+        $this->antrean = $antrean ?? new AntreanApproval($db, $registry, $scope);
     }
 
     /**
@@ -44,18 +58,22 @@ final class HistoriApproval
         [$tahun, $bln] = array_map('intval', explode('-', $bulan));
         $role          = (int) $auth->role();
         $sumber        = [];
+        // CR-241: jenis yang boleh dibuka Detail Approval (= antrean) — penentu `url_detail_fe` dan alur Admin (K-7).
+        $detail = $this->antrean->jenis($auth);
 
         if (in_array($role, [Role::SUPER_ADMIN, Role::ADMIN_SATKER], true)) {
             $kolomUa = $role === Role::SUPER_ADMIN ? 'show_ua_biro' : (((string) ($auth->idSatker() ?? '')) !== '' ? 'show_ua_upt' : 'show_ua_deputi');
 
             foreach ($this->registry->semua() as $d) {
-                if (in_array($d->alur(), [AlurRiwayat::SelfService, AlurRiwayat::Usulan], true)) {
-                    $sumber[] = $this->sumberRiwayat($auth, $d, $kolomUa, $tahun, $bln);
+                $admin = $d->alur() === AlurRiwayat::Admin && array_key_exists($d->jenis(), $detail);
+
+                if ($admin || in_array($d->alur(), [AlurRiwayat::SelfService, AlurRiwayat::Usulan], true)) {
+                    $sumber[] = $this->sumberRiwayat($auth, $d, $kolomUa, $tahun, $bln, $detail);
                 }
             }
 
-            $sumber[] = $this->sumberTabel($auth, 'konket', 'Usulan Konket', 'absen_ijin', 'id', 'status', $kolomUa, $tahun, $bln, '/konket', ['V' => 'Disetujui', 'X' => 'Ditolak']);
-            $sumber[] = $this->sumberTabel($auth, 'biodata', 'Pengajuan Perubahan Biodata', 'pegawai_hist', 'id_pegawai_hist', 'flag_update', $kolomUa, $tahun, $bln, '/pegawai/{nip}', ['3' => 'Disetujui', '2' => 'Ditolak']);
+            $sumber[] = $this->sumberTabel($auth, 'konket', 'Usulan Konket', 'absen_ijin', 'id', 'status', $kolomUa, $tahun, $bln, '/konket', ['V' => 'Disetujui', 'X' => 'Ditolak'], $detail);
+            $sumber[] = $this->sumberTabel($auth, 'biodata', 'Pengajuan Perubahan Biodata', 'pegawai_hist', 'id_pegawai_hist', 'flag_update', $kolomUa, $tahun, $bln, '/pegawai/{nip}', ['3' => 'Disetujui', '2' => 'Ditolak'], $detail);
         } elseif ($role === Role::PEGAWAI && ($nip = (string) ($auth->nip() ?? '')) !== '') {
             $sumber[] = $this->sumberLkh($nip, $tahun, $bln);
             $sumber[] = $this->sumberCuti($nip, $tahun, $bln);
@@ -74,9 +92,20 @@ final class HistoriApproval
             $total += $b['total'];
 
             foreach ($b['items'] as $i) {
-                $items[] = ['id' => $this->berita->kode() . ':' . (int) $i['id'], 'sumber' => $this->berita->kode()] + $i;
+                $items[] = ['id' => $this->berita->kode() . ':' . (int) $i['id'], 'sumber' => $this->berita->kode(), 'jenis' => $this->berita->kode(), 'id_baris' => (int) $i['id']] + $i + self::TANPA_DETAIL;
             }
         }
+
+        // CR-241 K-6: nama approver satu query untuk semua item (tanpa N+1).
+        $nama = NamaPemroses::banyak($this->db, array_column($items, '_approved_by'));
+
+        foreach ($items as &$item) {
+            $id               = $item['_approved_by'] ?? null;
+            $item['approver'] = is_numeric($id) && isset($nama[(int) $id]) ? ['nama' => $nama[(int) $id]] : null;
+            unset($item['_approved_by']);
+        }
+
+        unset($item);
 
         usort($items, static fn (array $a, array $b): int => [$b['waktu'], $b['id']] <=> [$a['waktu'], $a['id']]);
 
@@ -86,19 +115,23 @@ final class HistoriApproval
     /**
      * @return array{0: callable(): BaseBuilder, 1: callable(int): list<array<string, mixed>>}|null
      */
-    private function sumberRiwayat(AuthContext $auth, RiwayatDefinisi $d, string $kolomUa, int $tahun, int $bln): ?array
+    /**
+     * @param array<string, RiwayatDefinisi|null> $detail
+     */
+    private function sumberRiwayat(AuthContext $auth, RiwayatDefinisi $d, string $kolomUa, int $tahun, int $bln, array $detail): ?array
     {
         $url = $d->alur() === AlurRiwayat::Usulan ? "/karpeg-karis?jenis={$d->jenis()}" : '/pegawai/{nip}?tab=' . $d->jenis();
 
-        return $this->sumberTabel($auth, $d->jenis(), $d->label(), $d->tabel(), $d->primaryKey(), $d->kolomStatus(), $kolomUa, $tahun, $bln, $url, ['1' => 'Disetujui', '2' => 'Ditolak']);
+        return $this->sumberTabel($auth, $d->jenis(), $d->label(), $d->tabel(), $d->primaryKey(), $d->kolomStatus(), $kolomUa, $tahun, $bln, $url, ['1' => 'Disetujui', '2' => 'Ditolak'], $detail);
     }
 
     /**
-     * @param array<int|string, string> $label
+     * @param array<int|string, string>           $label
+     * @param array<string, RiwayatDefinisi|null> $detail jenis yang boleh dibuka Detail Approval (CR-241)
      *
      * @return array{0: callable(): BaseBuilder, 1: callable(int): list<array<string, mixed>>}|null
      */
-    private function sumberTabel(AuthContext $auth, string $kunci, string $judul, string $tabel, string $pk, string $kolomStatus, string $kolomUa, int $tahun, int $bln, string $url, array $label): ?array
+    private function sumberTabel(AuthContext $auth, string $kunci, string $judul, string $tabel, string $pk, string $kolomStatus, string $kolomUa, int $tahun, int $bln, string $url, array $label, array $detail): ?array
     {
         if (! $this->db->tableExists($this->db->prefixTable($tabel), false)) {
             return null;
@@ -124,8 +157,11 @@ final class HistoriApproval
             return $b;
         };
 
-        $ambil = static function (int $batas) use ($bangun, $kunci, $judul, $pk, $kolomStatus, $url, $label): array {
-            $rows = $bangun()->select("t.{$pk} AS id, t.nip, t.{$kolomStatus} AS status_baris, t.notif_date AS waktu, p.nama")
+        $ekstra    = (in_array('approved_by', $kolom, true) ? ', t.approved_by AS _approved_by' : '') . (in_array('reason_note', $kolom, true) ? ', t.reason_note AS _alasan' : '');
+        $bolehBuka = array_key_exists($kunci, $detail);
+
+        $ambil = static function (int $batas) use ($bangun, $kunci, $judul, $pk, $kolomStatus, $url, $label, $ekstra, $bolehBuka): array {
+            $rows = $bangun()->select("t.{$pk} AS id, t.nip, t.{$kolomStatus} AS status_baris, t.notif_date AS waktu, p.nama{$ekstra}")
                 ->join('pegawai p', 'p.nip = t.nip', 'left')
                 ->orderBy('t.notif_date', 'DESC')->orderBy("t.{$pk}", 'DESC')->limit($batas)->get()->getResultArray();
 
@@ -139,6 +175,12 @@ final class HistoriApproval
                 'nama'         => $r['nama'] === null ? null : (string) $r['nama'],
                 'url_fe'       => str_replace('{nip}', rawurlencode((string) $r['nip']), $url),
                 'waktu'        => (string) ($r['waktu'] ?? ''),
+                // CR-241 K-6 (aditif).
+                'jenis'         => $kunci,
+                'id_baris'      => (int) $r['id'],
+                'reason_note'   => trim((string) ($r['_alasan'] ?? '')) === '' ? null : trim((string) $r['_alasan']),
+                'url_detail_fe' => $bolehBuka ? "/notifikasi/histori-approval/{$kunci}/" . (int) $r['id'] : null,
+                '_approved_by'  => $r['_approved_by'] ?? null,
             ], $rows);
         };
 
@@ -164,7 +206,9 @@ final class HistoriApproval
             'nama'         => $r['nama'] === null ? null : (string) $r['nama'],
             'url_fe'       => '/lkh/verifikasi?tab=verifikasi',
             'waktu'        => (string) ($r['updated_at'] ?? ''),
-        ], $bangun()->select('t.id_riwayat_lckh, t.nip, t.nama, t.status, t.updated_at')->orderBy('t.updated_at', 'DESC')->limit($batas)->get()->getResultArray());
+            'jenis'        => 'lkh',
+            'id_baris'     => (int) $r['id_riwayat_lckh'],
+        ] + self::TANPA_DETAIL, $bangun()->select('t.id_riwayat_lckh, t.nip, t.nama, t.status, t.updated_at')->orderBy('t.updated_at', 'DESC')->limit($batas)->get()->getResultArray());
 
         return [$bangun, $ambil];
     }
@@ -191,7 +235,9 @@ final class HistoriApproval
             'nama'         => $r['nama'] === null ? null : (string) $r['nama'],
             'url_fe'       => '/layanan/cuti/' . (int) $r['id_riwayat_cuti'],
             'waktu'        => (string) ($r['updated_at'] ?? ''),
-        ], $bangun()->select('t.id_riwayat_cuti, t.nip, t.nama, t.updated_at')->orderBy('t.updated_at', 'DESC')->limit($batas)->get()->getResultArray());
+            'jenis'        => 'cuti',
+            'id_baris'     => (int) $r['id_riwayat_cuti'],
+        ] + self::TANPA_DETAIL, $bangun()->select('t.id_riwayat_cuti, t.nip, t.nama, t.updated_at')->orderBy('t.updated_at', 'DESC')->limit($batas)->get()->getResultArray());
 
         return [$bangun, $ambil];
     }

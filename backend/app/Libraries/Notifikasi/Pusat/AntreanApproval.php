@@ -95,6 +95,24 @@ final class AntreanApproval
     }
 
     /**
+     * CR-241 — baris `$id` jenis `$kode` ada di antrean pemanggil (cabang yang sama dengan daftar/badge: status menunggu yang
+     * berlaku + lingkup PROSES, fail-closed). Dipakai `aksi.proses` Detail Approval agar tombol = keanggotaan antrean.
+     */
+    public function dalamAntrean(AuthContext $auth, string $kode, int $id): bool
+    {
+        $jenis = $this->jenis($auth);
+
+        if (! array_key_exists($kode, $jenis)) {
+            return false;
+        }
+
+        $d  = $jenis[$kode];
+        $pk = $d === null ? 'id_pegawai_hist' : $d->primaryKey();
+
+        return $this->cabang($auth, $kode, $d, [])->where("r.{$pk}", $id)->countAllResults() > 0;
+    }
+
+    /**
      * Hitungan per jenis (tanpa filter) = sumber badge. Jenis tanpa baris tidak muncul.
      *
      * @return array<string, int>

@@ -31,7 +31,9 @@ antarmuka `Interfaces/Notifikasi/`.
 | `GET notifikasi/butuh-approval?page=&per_page=` | 1, 2, 3 [K `NC:39`] | `{ total, grup, riwayat }`. Rincian di bawah tabel |
 | `GET notifikasi/butuh-approval/antrean?jenis=&unit=\|satker=&search=&page=&per_page=` | 1, 3 | **CR-240** antrean terpadu. Lihat bagian CR-240 |
 | `GET notifikasi/butuh-approval/antrean/xlsx?jenis=&unit=\|satker=&search=` | 1, 3 | **CR-240** XLSX antrean (K-6 [V2]) |
-| `GET notifikasi/histori-approval?bulan=YYYY-MM&page=&per_page=` | 1, 2, 3 [K `NC:68`] | `{ bulan, pilihan_bulan (12 bulan terakhir, bulan ini dulu), items, total, page, per_page }`. Bulan di luar daftar → 422 |
+| `GET notifikasi/histori-approval?bulan=YYYY-MM&page=&per_page=` | 1, 2, 3 [K `NC:68`] | `{ bulan, pilihan_bulan (12 bulan terakhir, bulan ini dulu), items, total, page, per_page }`. Bulan di luar daftar → 422. **CR-241** item aditif: lihat bagian CR-241 |
+| `GET notifikasi/approval/{jenis}/{id}` | 1, 3 | **CR-241** Detail Review / detail History hanya-baca. Lihat bagian CR-241 |
+| `GET notifikasi/approval/{jenis}/{id}/berkas/{kunci}` | 1, 3 | **CR-241 K-10** unduh berkas pengajuan berlingkup proses |
 
 Rincian `GET notifikasi`:
 - Bentuk item: `{ id: "<sumber>:<id>", sumber, judul, keterangan, status_label, reason_note, url_fe, dibaca, waktu, dapat_dihapus }`.
@@ -164,8 +166,45 @@ daftar notifikasi `LN:3052-3300`). Kode: `PengajuanSayaController`, logika `Libr
     `AttachmentService::daftar()`, supaya satu kueri per detail tanpa otorisasi lampiran ganda; ubah keduanya bersamaan.
   - `updated_at` beberapa tabel riwayat ikut bergeser saat `POST notifikasi/baca` (ON UPDATE, perilaku lama F-08), sehingga
     `tanggal_diproses` cadangan (`notif_date` NULL) dapat berubah setelah dibaca.
-- `approver.nama` [V2]: nama pegawai akun `approved_by` (cadangan username); `null` bila tidak ditemukan.
+- `approver.nama` [V2]: nama bergelar pegawai akun `approved_by` (`Layanan\NamaPemroses`); `null` bila akun tidak ada, tanpa
+  pegawai, atau nama kosong. **CR-241 K-5 (putusan Horii 09-12-2026):** cadangan username dihapus.
+- **CR-241 (aditif / perubahan):** `nilai_diajukan[].nilai_tampil`, `perubahan[].lama_tampil`/`baru_tampil` (teks siap tampil:
+  REF → nama master, SELECT → label opsi, BOOLEAN → Ya/Tidak, biodata kolom id → pasangan teks, `jenis_kelamin` → Laki-laki/
+  Perempuan, `foto` → null); `berkas[].format` (ekstensi); `nama_berkas` kolom berkas = label + ekstensi (mis. `SK CPNS.pdf`),
+  bukan basename path penyimpanan; nilai field yang merupakan kolom path berkas → penanda `{ada, format}` (CR-256(b)). Body
+  tidak pernah memuat path/basename berkas.
 - Lonceng (K-5 c): `notifikasi/ringkasan` TIDAK berubah; panel lonceng memanggil `GET notifikasi/pengajuan?per_page=5` saat dibuka.
+
+## Detail Approval role 1/3 (CR-241, P-6, putusan Horii 09-12-2026 K-1..K-10)
+
+Detail Review halaman penuh dan detail History Approval hanya-baca. Kode: `DetailApprovalController`,
+`Libraries/Notifikasi/Pusat/DetailApproval` (memakai `Pengajuan/PenyajiPengajuan` bersama CR-242). Tanpa skema.
+
+- **Jenis** = `AntreanApproval::jenis(auth)`: `biodata`, riwayat SelfService, usulan `karpeg`/`kariskarsu` (proses role 1), alur
+  Admin `kp`/`jabatan`/`kgb`/`tanda-jasa` (role 1/3) dan `ak` (role 1). Jenis lain (cuti/pmk/tb/ib/konket/…) → 404.
+- **Hak** = lingkup PROSES (`bolehProses`, sama dengan antrean CR-240). Role 3 di luar lingkup, baris tidak ada / status 10 /
+  NULL, atau scope tanpa jalur proses → **404** (K-2, seragam detail CR-242, fail-closed). Detail final role 3 juga lingkup
+  proses [V2] (legacy detail memakai jalur detail `validateAccess_AP`; konsisten dengan daftar History).
+- **Bentuk** = datar, sejajar detail CR-242 (`id` `"jenis:id"`, `jenis`, `kelompok`, `label_jenis`, `ringkasan`, `status`,
+  `status_label`, `tanggal_pengajuan`, `tanggal_diproses`, `reason_note`, `approver`, `nilai_diajukan`, `perubahan`
+  (biodata Menunggu saja, K-3), `berkas`) **tanpa** `dibaca`/`url_fe`/`url_kelola_data`, ditambah:
+  - `id_baris`, `nip`, `nama` (bergelar), `satker`, `unit`, `id_satker`, `id_unit`;
+  - `milik_sendiri` (P-13), `versi` (= `updated_at` mentah, dikirim balik saat proses — CR-228);
+  - `tahap[{kode, label, state, nama_petugas, waktu}]` (K-8): `diajukan` done → (`diproses` current bila status 3) →
+    `keputusan`: Menunggu `current` (label "Menunggu Keputusan"), Disetujui `done`, Ditolak **`rejected`** ("Ditolak oleh
+    <nama>", tanpa nama "Ditolak");
+  - `aksi.proses` = baris ada di antrean pemanggil (`AntreanApproval::dalamAntrean`);
+  - `tautan.api_proses` (`/biodata/pengajuan/{id}/process` atau `/pegawai/{nip}/riwayat/{jenis}/{id}/process`) dan
+    `tautan.fe_sumber` (halaman data pegawai; `null` bila pemanggil tidak boleh MELIHAT pegawai itu).
+- **Path** CR-241 relatif `api/v1` dengan `/` di depan (berbeda dari `tautan.api_*` CR-240 yang tanpa `/`).
+- **Berkas (K-10)**: `berkas[].url_unduh` = `/notifikasi/approval/{jenis}/{id}/berkas/{kunci}`, kunci `lampiran-{id_attachment}`
+  (lampiran Definisi milik NIP & baris itu), `kolom-{nama}` (`kolomBerkas()` terisi), `foto` (biodata; isi gambar sungguhan).
+  Otorisasi sama persis dengan detail — termasuk role 3 unit 21 atas pegawai BPO unit ≠ 7 yang endpoint unduh lama (lingkup
+  lihat) menolaknya. Kunci lain / tidak cocok → 404. Header `attachment`, `nosniff`, `no-store`.
+- **History Approval (K-6/K-7)** item aditif: `jenis`, `id_baris`, `approver{nama}` (satu kueri batch), `reason_note`,
+  `url_detail_fe` (`/notifikasi/histori-approval/{jenis}/{id}` hanya bila jenis ∈ jenis detail pemanggil, selain itu null —
+  mis. Karpeg di History role 3). Role 1/3 juga memuat alur Admin yang boleh diproses (ikut legacy `LN:3351-3364`,
+  `LN:3554-3572`, `LN:3770-3788`).
 
 ## Role & sumber per role
 - **Daftar notifikasi:**
