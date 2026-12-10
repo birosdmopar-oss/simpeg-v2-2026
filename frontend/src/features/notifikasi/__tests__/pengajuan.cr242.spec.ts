@@ -251,7 +251,7 @@ describe('Detail Pengajuan (CR-242)', () => {
     const { wrapper } = await pasang(DetailPengajuanPage, Role.PEGAWAI, '/notifikasi/pengajuan/seminar/12')
     await wrapper.get('[data-testid="detail-pengajuan-berkas-0-unduh"]').trigger('keydown', { key: 'Enter' })
     await flushPromises()
-    expect(unduh).toHaveBeenCalledWith(DETAIL_RIWAYAT.berkas[0])
+    expect(unduh).toHaveBeenCalledWith(expect.objectContaining({ label: DETAIL_RIWAYAT.berkas[0].label, nama_berkas: DETAIL_RIWAYAT.berkas[0].nama_berkas, url_unduh: DETAIL_RIWAYAT.berkas[0].url_unduh }))
     unduh.mockRestore()
   })
 })

@@ -4,6 +4,7 @@
  */
 import { formatTanggalIndonesia } from '@/shared/utils/dateTime'
 
+import { teksPenandaBerkas } from './pengajuan'
 import type { DetailApproval } from './types'
 
 /** `tampil` (server) bila ada, selain itu nilai mentah; kosong → "—"; boolean → Ya/Tidak; tanggal → "3 Maret 2021". */
@@ -11,6 +12,9 @@ export function teksTampilApproval(tampil: string | null, mentah: unknown): stri
   let nilai: unknown = tampil !== null && tampil !== '' ? tampil : mentah
   if (nilai === null || nilai === undefined || nilai === '') return '—'
   if (typeof nilai === 'boolean') return nilai ? 'Ya' : 'Tidak'
+  const penanda = teksPenandaBerkas(nilai)
+  if (penanda !== null) return penanda
+  if (typeof nilai === 'object') return '—'
   nilai = String(nilai)
   return /^\d{4}-\d{2}-\d{2}$/.test(nilai as string) ? formatTanggalIndonesia(nilai as string) : (nilai as string)
 }

@@ -175,6 +175,8 @@ export interface NilaiPengajuan {
   field: string
   label: string
   nilai: unknown
+  /** CR-241 (aditif): teks siap tampil dari server (REF → nama master, SELECT → label, dst.); null = pakai `nilai`. */
+  nilai_tampil?: string | null
 }
 
 export interface PerubahanPengajuan {
@@ -182,11 +184,16 @@ export interface PerubahanPengajuan {
   label: string
   lama: unknown
   baru: unknown
+  /** CR-241 (aditif): teks siap tampil; null = pakai `lama`/`baru`. */
+  lama_tampil?: string | null
+  baru_tampil?: string | null
 }
 
 export interface BerkasPengajuan {
   label: string
   nama_berkas: string
+  /** CR-241 (aditif): ekstensi huruf kecil. */
+  format?: string | null
   /** Path relatif `api/v1` (baseURL axios). */
   url_unduh: string
 }

@@ -36,8 +36,22 @@ export function pathAman(url: string | null | undefined): string | null {
   return u
 }
 
+/**
+ * CR-241 (CR-256 b): kolom berkas dikirim sebagai penanda `{ada, format}` (tanpa path). Selain bentuk itu → null.
+ * Teks: "Ada berkas (PDF)" / "Ada berkas" / "Tidak ada berkas" (usulan teks baru).
+ */
+export function teksPenandaBerkas(v: unknown): string | null {
+  if (typeof v !== 'object' || v === null || Array.isArray(v) || !('ada' in v)) return null
+  const { ada, format } = v as { ada?: unknown; format?: unknown }
+  if (ada !== true) return 'Tidak ada berkas'
+  return typeof format === 'string' && format !== '' ? `Ada berkas (${format.toUpperCase()})` : 'Ada berkas'
+}
+
 /** CR-242 R1 (F-7): nilai perubahan apa pun → teks tampilan (`null`/'' tetap null; boolean/angka → String). */
 export function teksNilai(v: unknown): string | null {
   if (v === null || v === undefined || v === '') return null
+  const penanda = teksPenandaBerkas(v)
+  if (penanda !== null) return penanda
+  if (typeof v === 'object') return null
   return typeof v === 'string' ? v : String(v)
 }

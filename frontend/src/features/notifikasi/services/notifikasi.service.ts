@@ -158,9 +158,9 @@ function normalisasiDetailPengajuan(raw: Raw): DetailPengajuan {
   return {
     ...normalisasiPengajuan(raw),
     approver: ap && teks(ap.nama) !== '' ? { nama: teks(ap.nama) } : null,
-    nilai_diajukan: daftar(raw.nilai_diajukan).map((n) => ({ field: teks(n.field), label: teks(n.label), nilai: n.nilai ?? null })),
-    perubahan: perubahan === null ? null : perubahan.map((p) => ({ field: teks(p.field), label: teks(p.label), lama: p.lama ?? null, baru: p.baru ?? null })),
-    berkas: daftar(raw.berkas).map((b): BerkasPengajuan => ({ label: teks(b.label), nama_berkas: teks(b.nama_berkas), url_unduh: teks(b.url_unduh) })),
+    nilai_diajukan: daftar(raw.nilai_diajukan).map((n) => ({ field: teks(n.field), label: teks(n.label), nilai: n.nilai ?? null, nilai_tampil: teksAtauNull(n.nilai_tampil) })),
+    perubahan: perubahan === null ? null : perubahan.map((p) => ({ field: teks(p.field), label: teks(p.label), lama: p.lama ?? null, baru: p.baru ?? null, lama_tampil: teksAtauNull(p.lama_tampil), baru_tampil: teksAtauNull(p.baru_tampil) })),
+    berkas: daftar(raw.berkas).map((b): BerkasPengajuan => ({ label: teks(b.label), nama_berkas: teks(b.nama_berkas), format: teksAtauNull(b.format), url_unduh: teks(b.url_unduh) })),
     url_kelola_data: teks(raw.url_kelola_data),
   }
 }

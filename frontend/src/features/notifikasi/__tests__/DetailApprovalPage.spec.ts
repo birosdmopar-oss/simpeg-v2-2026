@@ -391,6 +391,26 @@ describe('Detail — galat dan berkas', () => {
     expect(wrapper.get('[data-testid="detail-approval-berkas-0-meta"]').text()).toBe('PDF')
   })
 
+  it('BE nyata: nilai kolom berkas = penanda {ada, format}; approver {nama: null}; nama null → tanpa "[object Object]"', async () => {
+    detailJawab = RIWAYAT_FINAL({
+      nama: null,
+      approver: { nama: null },
+      nilai_diajukan: [
+        { field: 'file_1', label: 'Berkas 1', nilai: { ada: true, format: 'pdf' }, nilai_tampil: null },
+        { field: 'file_2', label: 'Berkas 2', nilai: { ada: false, format: null }, nilai_tampil: null },
+        { field: 'file_3', label: 'Berkas 3', nilai: { ada: true, format: null }, nilai_tampil: null },
+      ],
+    })
+    const { wrapper } = await pasang('/notifikasi/histori-approval/pendidikan/123')
+    const tabel = wrapper.get('[data-testid="perubahan-approval"]')
+    expect(tabel.get('[data-kolom="file_1"]').text()).toContain('Ada berkas (PDF)')
+    expect(tabel.get('[data-kolom="file_2"]').text()).toContain('Tidak ada berkas')
+    expect(tabel.get('[data-kolom="file_3"]').text()).toContain('Ada berkas')
+    expect(tabel.text()).not.toContain('[object Object]')
+    expect(wrapper.get('[data-testid="detail-approval-info-list-approver"] dd').text()).toBe('—')
+    expect(wrapper.get('[data-testid="detail-approval-info-list-pengaju"] dd').text()).toBe('—')
+  })
+
   it('berkas dengan url_unduh tidak aman tidak ditampilkan', async () => {
     detailJawab = BIODATA({ berkas: [{ label: 'X', nama_berkas: 'x.pdf', format: 'pdf', url_unduh: '//jahat.example/x' }] })
     const { wrapper } = await pasang(REVIEW)
