@@ -68,6 +68,10 @@ final class RiwayatPerubahanBiodataTest extends DatabaseTestCase
         }
 
         $this->assertSame([RiwayatPerubahanBiodata::SAMAR, RiwayatPerubahanBiodata::SAMAR], [RiwayatPerubahanBiodata::KELAS['no_hp'], RiwayatPerubahanBiodata::KELAS['no_telp_kerabat']]);
+
+        // Fail-closed: kelompok tiruan yang tidak terdaftar hanya mendapat tanda "diubah".
+        $this->assertSame(RiwayatPerubahanBiodata::HANYA_TANDA, RiwayatPerubahanBiodata::kelas('kelompok_tiruan'));
+        $this->assertSame(RiwayatPerubahanBiodata::TAMPIL, RiwayatPerubahanBiodata::kelas('nama'));
     }
 
     public function testAuditBaruMemaskerIdentitasDanMencatatNamaKolomYangBerubah(): void
@@ -292,7 +296,7 @@ final class RiwayatPerubahanBiodataTest extends DatabaseTestCase
         $daftar = (new PegawaiService())->daftar($this->auth(Role::SUPER_ADMIN), ['per_page' => '100', 'sort' => 'nip']);
         $peta   = array_column($daftar['items'], 'ada_pengajuan_biodata', 'nip');
 
-        $this->assertSame([true, false, false], [(bool) (int) $peta[$menunggu], (bool) (int) $peta[$palsu], (bool) (int) $peta[$selesai]]);
+        $this->assertSame([true, false, false], [$peta[$menunggu], $peta[$palsu], $peta[$selesai]]);
     }
 
     // ---------------------------------------------------------------------------------------------------------------

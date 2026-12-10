@@ -98,6 +98,22 @@ final class RiwayatPerubahanBiodata
     }
 
     /**
+     * Kelas tampil satu kelompok; kelompok yang tidak terdaftar di {@see self::KELAS} = `hanya_tanda` (fail-closed).
+     */
+    public static function kelas(string $kelompok): string
+    {
+        return array_key_exists($kelompok, self::KELAS) ? self::KELAS[$kelompok] : self::HANYA_TANDA;
+    }
+
+    /**
+     * Label kelompok biodata; kelompok tanpa label memakai nama kelompoknya.
+     */
+    private static function label(string $kelompok): string
+    {
+        return array_key_exists($kelompok, KelompokBiodata::LABEL) ? KelompokBiodata::LABEL[$kelompok] : $kelompok;
+    }
+
+    /**
      * @param array<string, mixed> $query `page`, `per_page`
      *
      * @return array{items: list<array<string, mixed>>, total: int, page: int, per_page: int, terpotong: bool}
@@ -272,10 +288,10 @@ final class RiwayatPerubahanBiodata
                 continue;
             }
 
-            $kelas   = self::KELAS[$kelompok] ?? self::HANYA_TANDA;
+            $kelas   = self::kelas($kelompok);
             $hasil[] = [
                 'kolom'      => $kelompok,
-                'label'      => KelompokBiodata::LABEL[$kelompok] ?? $kelompok,
+                'label'      => self::label($kelompok),
                 'lama'       => $this->nilai($kelas, $kelompok, $before),
                 'baru'       => $this->nilai($kelas, $kelompok, $after),
                 'disamarkan' => $kelas !== self::TAMPIL,

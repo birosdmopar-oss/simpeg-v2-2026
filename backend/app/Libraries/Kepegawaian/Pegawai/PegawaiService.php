@@ -207,7 +207,8 @@ final class PegawaiService implements PegawaiServiceInterface
 
         return [
             'items' => array_map(static function (array $row): array {
-                $row['ada_foto'] = (bool) (int) $row['ada_foto'];
+                $row['ada_foto']              = (bool) (int) $row['ada_foto'];
+                $row['ada_pengajuan_biodata'] = (bool) (int) $row['ada_pengajuan_biodata']; // CR-243 (K-1 B)
 
                 return $row;
             }, $rows),

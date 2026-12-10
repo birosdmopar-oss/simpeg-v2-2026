@@ -19,7 +19,7 @@ import type { RowAction } from '@/shared/components/rowActions'
 import { UiAvatar, UiBadge, UiSortableTh, UiStateMessage, UiTableSkeleton, UiTooltip } from '@/shared/ui'
 
 import { COLUMN_BY_KEY, fullName, nadaJenisPegawai, type KunciUrut } from '../columns'
-import type { PegawaiListItem } from '../types'
+import type { AksiPegawaiBaris, PegawaiListItem } from '../types'
 
 const props = defineProps<{
   rows: PegawaiListItem[]
@@ -34,7 +34,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  action: [key: 'detail' | 'hapus', row: PegawaiListItem]
+  action: [key: AksiPegawaiBaris, row: PegawaiListItem]
   sort: [key: KunciUrut]
 }>()
 
@@ -43,6 +43,8 @@ const columns = computed(() => props.columnKeys.map((k) => COLUMN_BY_KEY[k]).fil
 function actionsFor(row: PegawaiListItem): RowAction[] {
   return [
     { key: 'detail', label: 'Lihat detail' },
+    // CR-243 (K-2/K-3, F-9): hanya Super Admin (sama dengan hak Hapus); pegawai berstatus 10 tidak bisa diubah.
+    { key: 'edit-biodata', label: 'Edit Biodata', hidden: !props.canDelete, disabled: Number(row.status) === 10 },
     { key: 'hapus', label: 'Hapus', danger: true, hidden: !props.canDelete, disabled: props.busyNip === row.nip },
   ]
 }
@@ -102,6 +104,10 @@ const TH = 'bg-slate-50 px-4 pb-3 pt-4 align-bottom shadow-[inset_0_-1px_0_rgb(2
                   {{ fullName(row) }}
                 </RouterLink>
                 <span class="block text-body2 text-slate-500">{{ row.nip }}</span>
+                <!-- CR-243 (K-1 B): pengajuan biodata menunggu verifikasi. -->
+                <UiBadge v-if="row.ada_pengajuan_biodata" tone="warning" dot class="mt-1" :data-testid="`penanda-pengajuan-${row.nip}`">
+                  Ada perubahan diproses
+                </UiBadge>
               </div>
             </div>
             <UiTooltip v-else-if="column.key === 'jenis_pegawai' && row.jenis_pegawai" :content="row.jenis_pegawai">
@@ -117,7 +123,7 @@ const TH = 'bg-slate-50 px-4 pb-3 pt-4 align-bottom shadow-[inset_0_-1px_0_rgb(2
               :actions="actionsFor(row)"
               :label="`Aksi untuk ${row.nama}`"
               :testid="`pegawai-actions-${row.nip}`"
-              @select="(key) => emit('action', key as 'detail' | 'hapus', row)"
+              @select="(key) => emit('action', key as AksiPegawaiBaris, row)"
             />
           </td>
         </tr>

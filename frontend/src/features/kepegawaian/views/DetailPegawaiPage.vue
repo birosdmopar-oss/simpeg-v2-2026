@@ -15,6 +15,10 @@
  * membungkus kartu identitas + tab (garis bawah, P-25) + kartu isi; memuat = `UiContentSkeleton varian="detail"`; galat =
  * `UiStateMessage` (tombol "Coba lagi" + "Kembali ke Daftar Pegawai" tetap main, tautan "Hubungi Halo Simpeg" hanya bagi
  * role Halo, P-24); hasil simpan/ajukan/proses/hapus/koreksi = toast (teks tetap main; judul "Pengajuan terkirim", P-26).
+ *
+ * CR-243: tab terakhir "Riwayat Perubahan" hanya bila server mengirim `aksi.lihat_riwayat_perubahan` (role 1/3 dalam
+ * lingkup, K-8/F-11). Query `?edit=data-umum` (⋮ "Edit Biodata" Daftar Pegawai, K-3) membuka form Data Umum hanya bila
+ * `aksi.ubah_biodata`; query selalu dibuang sesudah dibaca — hak tetap dari server.
  */
 import { LifeBuoy } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
@@ -36,6 +40,7 @@ import PengajuanBiodataDialog from '../components/PengajuanBiodataDialog.vue'
 import PerubahanBiodataTabel from '../components/PerubahanBiodataTabel.vue'
 import PegawaiHeaderCard from '../components/PegawaiHeaderCard.vue'
 import RiwayatMenuTabs from '../components/RiwayatMenuTabs.vue'
+import RiwayatPerubahanTab from '../components/RiwayatPerubahanTab.vue'
 import RiwayatTabHost from '../riwayat/RiwayatTabHost.vue'
 import { tabsFromDescriptors } from '../riwayat/registry'
 import { ARSIP_ROLES, PEGAWAI_LIST_ROLES } from '../roles'
@@ -48,6 +53,7 @@ import type { ApprovalAksi } from '@/shared/components/approvalActions'
 import type { BiodataResult, KoreksiNipResult, PegawaiDetail, PengajuanBiodataDetail, PerubahanBiodata, RiwayatMenu } from '../types'
 
 const DATA_UMUM = 'data-umum'
+const RIWAYAT_PERUBAHAN = 'riwayat-perubahan'
 
 const route = useRoute()
 const router = useRouter()
@@ -96,6 +102,7 @@ const riwayatTabs = computed(() => tabsFromDescriptors(detail.value?.tabs ?? [])
 const menus = computed<RiwayatMenu[]>(() => [
   { key: DATA_UMUM, label: 'Data Umum' },
   ...riwayatTabs.value.map((t) => ({ key: t.descriptor.jenis, label: t.descriptor.label })),
+  ...(detail.value?.aksi?.lihat_riwayat_perubahan ? [{ key: RIWAYAT_PERUBAHAN, label: 'Riwayat Perubahan' }] : []),
 ])
 
 const tab = computed<string>({
@@ -116,6 +123,7 @@ async function load(): Promise<void> {
     const result = await pegawaiService.detail(nip.value)
     if (current !== requestId) return
     detail.value = result
+    bukaEditDariQuery(result)
   } catch (error) {
     if (current !== requestId) return
     detail.value = null
@@ -124,6 +132,16 @@ async function load(): Promise<void> {
     if (current === requestId) loading.value = false
   }
 }
+/** CR-243 (K-3): `?edit=data-umum` → buka form Data Umum bila server mengizinkan; query selalu dibuang. */
+function bukaEditDariQuery(d: PegawaiDetail): void {
+  if (route.query.edit === undefined) return
+  const buka = route.query.edit === DATA_UMUM && d.aksi?.ubah_biodata === true
+  const sisa = { ...route.query }
+  delete sisa.edit
+  if (buka) editing.value = true
+  void router.replace({ query: buka ? { ...sisa, tab: DATA_UMUM } : sisa })
+}
+
 watch(nip, () => {
   editing.value = false
   void load()
@@ -311,6 +329,8 @@ const crumbs = computed(() => [
                 <DataUmumView v-else :pegawai="detail" />
               </div>
             </UiCard>
+
+            <RiwayatPerubahanTab v-else-if="tab === RIWAYAT_PERUBAHAN" :key="`${detail.nip}-${RIWAYAT_PERUBAHAN}`" :nip="detail.nip" />
 
             <RiwayatTabHost
               v-else-if="activeTab"
