@@ -43,7 +43,7 @@ const barisDokumen = computed<BarisDokumen[]>(() => {
       j.status === 1 &&
       (j.jalur === 'semua' || j.jalur === jalur) &&
       // CR-262: dokumen Tahap 2 mengikuti hasil; dokumen yang sudah diunggah tetap tampil.
-      (dokumenSesuaiHasil(j.tahap, j.kode, verifikasi.value?.hasil) || props.detail.dokumen.some((d) => d.kode === j.kode)),
+      (dokumenSesuaiHasil(j.tahap, j.kode, verifikasi.value?.hasil) || props.detail.dokumen.some((d) => d.kode === j.kode && d.aktif !== null)),
   )
   const kode = new Set(jenis.map((j) => j.kode))
   const tambahan = kurang.value.dokumen.filter((k) => !kode.has(k)).map((k) => ({ kode: k, nama: k }))

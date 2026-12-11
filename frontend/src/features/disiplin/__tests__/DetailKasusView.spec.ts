@@ -198,7 +198,10 @@ describe('Isian verifikasi (keputusan K-29 / K-31 / K-32, Kode Etik)', () => {
     let w = await pasang(detailKasus())
     expect(kode()).toEqual(['D2.1'])
     w.unmount()
-    w = await pasang(detailKasus({ verifikasi: verifikasiKosong({ hasil: 'lanjut' }) }))
+    // Baris D2.3 belum diunggah (aktif null) tetap disembunyikan untuk hasil lanjut.
+    const lanjut = detailKasus({ verifikasi: verifikasiKosong({ hasil: 'lanjut' }) })
+    lanjut.dokumen = [{ kode: 'D2.3', nama: 'Surat penghentian/pengalihan/penggabungan', aktif: null, versi: [] }]
+    w = await pasang(lanjut)
     expect(kode()).toEqual(['D2.1', 'D2.2'])
     w.unmount()
     await pasang(detailKasus({ verifikasi: verifikasiKosong({ hasil: 'hentikan' }) }))
