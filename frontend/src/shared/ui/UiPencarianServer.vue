@@ -48,6 +48,8 @@ const props = withDefaults(
     teksKosong?: string
     teksGalat?: string
     testid?: string
+    /** CR-261: hasil selalu membuka ke bawah kotak (UiCombobox `tetapDiBawah`); bawaan false. */
+    tetapDiBawah?: boolean
   }>(),
   {
     labelTerlihat: false,
@@ -63,6 +65,7 @@ const props = withDefaults(
     teksKosong: 'Tidak ada hasil yang cocok.',
     teksGalat: 'Pencarian gagal. Coba lagi.',
     testid: 'ui-pencarian-server',
+    tetapDiBawah: false,
   },
 )
 
@@ -184,6 +187,7 @@ const kelasKontrol = computed(() => [
         :suggestions="saran.map((s) => s.label)"
         :keterangan="saran.map((s) => s.keterangan)"
         :saring-lokal="false"
+        :tetap-di-bawah="tetapDiBawah"
         :placeholder="placeholder"
         :disabled="disabled"
         :invalid="invalid"

@@ -42,6 +42,11 @@ const props = withDefaults(
     saringLokal?: boolean
     /** CR-212 R2: batas keras jumlah karakter (code point). */
     maxChars?: number
+    /**
+     * CR-261: daftar saran selalu membuka ke bawah (tidak membalik ke atas menutupi label). Tinggi daftar mengikuti ruang di
+     * bawah kotak (min. 10rem, maks. 16rem) dan menggulir sendiri. Bawaan false (perilaku lama: membalik bila sempit).
+     */
+    tetapDiBawah?: boolean
   }>(),
   {
     modelValue: '',
@@ -60,12 +65,16 @@ const props = withDefaults(
     autocomplete: 'off',
     ariaLabel: undefined,
     saringLokal: true,
+    tetapDiBawah: false,
   },
 )
 
 const emit = defineEmits<{ 'update:modelValue': [value: string]; blur: []; focus: []; pilih: [indeks: number] }>()
 
 const MAX_SHOWN = 50
+
+/** CR-261: tinggi daftar mengikuti ruang di bawah kotak (variabel radix popper), 10rem–16rem. */
+const GAYA_TETAP_DI_BAWAH = { maxHeight: 'clamp(10rem, calc(var(--radix-popper-available-height, 16rem) - 0.5rem), 16rem)' }
 
 const input = ref<HTMLInputElement | null>(null)
 const open = ref(false)
@@ -178,6 +187,7 @@ function onPointerDownOutside(e: CustomEvent<{ originalEvent: PointerEvent }>): 
         side="bottom"
         align="start"
         :side-offset="4"
+        :avoid-collisions="!tetapDiBawah"
         class="z-[60] w-[var(--radix-popper-anchor-width)] min-w-40 rounded-v5-lg border border-v5-border bg-white p-1 text-body1 shadow-v5-glass-regular focus:outline-none"
         data-testid="ui-combobox-panel"
         @open-auto-focus.prevent
@@ -186,7 +196,7 @@ function onPointerDownOutside(e: CustomEvent<{ originalEvent: PointerEvent }>): 
         @focus-outside.prevent
         @escape-key-down="hide"
       >
-        <ul :id="listId" role="listbox" class="max-h-64 overflow-y-auto">
+        <ul :id="listId" role="listbox" class="max-h-64 overflow-y-auto" :style="tetapDiBawah ? GAYA_TETAP_DI_BAWAH : undefined">
           <li
             v-for="(s, i) in daftar"
             :id="optionId(i)"
