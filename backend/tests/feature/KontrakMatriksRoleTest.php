@@ -246,6 +246,7 @@ final class KontrakMatriksRoleTest extends CIUnitTestCase
             'GET api/v1/disiplin/saya'                                       => [1, 2, 3, 4, 5, 6, 7],
             'GET api/v1/disiplin/referensi'                                  => [2],
             'GET api/v1/disiplin/pegawai'                                    => [2],
+            'GET api/v1/disiplin/pegawai/([^/]+)'                            => [2],
             'GET api/v1/disiplin/pengaturan/petugas/kandidat'                => [1],
             'GET api/v1/disiplin/pengaturan/petugas'                         => [1],
             'POST api/v1/disiplin/pengaturan/petugas'                        => [1],
