@@ -195,7 +195,7 @@ final class AlurKasus extends LayananDisiplin
             'pola_perkiraan'    => $v['pola_perkiraan'] === null ? null : (int) $v['pola_perkiraan'],
             'kode_alasan'       => $v['kode_alasan'],
             'tujuan_pengalihan' => $v['tujuan_pengalihan'],
-            'benturan'          => (int) $v['benturan'] === 1 ? 'ada' : 'tidak',
+            'benturan'          => $v['benturan'] === null ? null : ((int) $v['benturan'] === 1 ? 'ada' : 'tidak'),
             'benturan_pihak'    => $v['benturan_pihak'],
             'benturan_uraian'   => $v['benturan_uraian'],
             'benturan_tindak'   => $v['benturan_tindak'],
@@ -293,7 +293,10 @@ final class AlurKasus extends LayananDisiplin
             }
         }
 
-        if ((int) ($v['benturan'] ?? 0) === 1) {
+        // K-29: pernyataan benturan kepentingan wajib dijawab eksplisit (NULL = belum dijawab, DBV-502).
+        if (($v['benturan'] ?? null) === null) {
+            $isian[] = 'benturan';
+        } elseif ((int) $v['benturan'] === 1) {
             foreach (['benturan_pihak', 'benturan_uraian', 'benturan_tindak'] as $kolom) {
                 if (trim((string) ($v[$kolom] ?? '')) === '') {
                     $isian[] = $kolom;
@@ -401,7 +404,9 @@ final class AlurKasus extends LayananDisiplin
         if (array_key_exists('benturan', $in)) {
             $b = $in['benturan'];
 
-            if (in_array($b, ['ada', true, 1, '1'], true)) {
+            if ($b === null || $b === '') {
+                $v['benturan'] = null;
+            } elseif (in_array($b, ['ada', true, 1, '1'], true)) {
                 $v['benturan'] = 1;
             } elseif (in_array($b, ['tidak', false, 0, '0'], true)) {
                 $v['benturan'] = 0;
@@ -559,7 +564,7 @@ final class AlurKasus extends LayananDisiplin
             'pola_perkiraan'    => null,
             'kode_alasan'       => null,
             'tujuan_pengalihan' => null,
-            'benturan'          => 0,
+            'benturan'          => null,
             'benturan_pihak'    => null,
             'benturan_uraian'   => null,
             'benturan_tindak'   => null,

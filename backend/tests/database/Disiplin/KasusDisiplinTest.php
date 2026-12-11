@@ -197,8 +197,8 @@ final class KasusDisiplinTest extends DatabaseTestCase
         $this->unggah($id, 'D1.3');
         $kasus = $this->data($this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 1]));
         $this->assertSame(2, $kasus['kasus']['tahap']);
-        $this->assertSame('tidak', $kasus['isian']['verifikasi']['benturan']);
-        $this->assertSame(['isian' => ['hasil', 'kewenangan'], 'dokumen' => ['D2.1']], $kasus['kelengkapan']['kurang']);
+        $this->assertNull($kasus['isian']['verifikasi']['benturan'], 'K-29: benturan belum dijawab, tanpa nilai bawaan');
+        $this->assertSame(['isian' => ['hasil', 'kewenangan', 'benturan'], 'dokumen' => ['D2.1']], $kasus['kelengkapan']['kurang']);
 
         $log = $this->db->table('dis_tahap_log')->where('id_kasus', $id)->orderBy('id_tahap_log')->get()->getResultArray();
         $this->assertSame([[1, $this->hariIni(), 0], [2, null, null]], array_map(static fn (array $r): array => [(int) $r['tahap'], $r['selesai'], $r['hari_kerja'] === null ? null : (int) $r['hari_kerja']], $log));
@@ -233,6 +233,7 @@ final class KasusDisiplinTest extends DatabaseTestCase
             'kode_alasan'       => ['hasil' => 'hentikan', 'kewenangan' => 'tim'],
             'id_kasus_induk'    => ['hasil' => 'gabung', 'kewenangan' => 'tim', 'kode_alasan' => 'G01'],
             'benturan_pihak'    => ['hasil' => 'hentikan', 'kewenangan' => 'tim', 'kode_alasan' => 'H01', 'benturan' => 'ada'],
+            'benturan'          => ['hasil' => 'hentikan', 'kewenangan' => 'tim', 'kode_alasan' => 'H01', 'benturan' => null],
         ];
 
         foreach ($kurang as $field => $isian) {
@@ -266,7 +267,7 @@ final class KasusDisiplinTest extends DatabaseTestCase
         $id = $this->keTahap2();
         $this->unggah($id, 'D2.1');
 
-        $this->data($this->kirim('patch', "kasus/{$id}/isian", ['hasil' => 'lanjut', 'kewenangan' => 'tim', 'pola_perkiraan' => 2]));
+        $this->data($this->kirim('patch', "kasus/{$id}/isian", ['hasil' => 'lanjut', 'kewenangan' => 'tim', 'pola_perkiraan' => 2, 'benturan' => 'tidak']));
         $res = $this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 2]);
         $this->harapGalat($res, 422, 'tahap_belum_lengkap');
         $this->assertSame(['isian' => [], 'dokumen' => ['D2.2']], $this->json($res)['errors']['kurang']);
@@ -323,7 +324,7 @@ final class KasusDisiplinTest extends DatabaseTestCase
         $id    = $this->keTahap2();
         $this->unggah($id, 'D2.1');
         $this->unggah($id, 'D2.3');
-        $this->data($this->kirim('patch', "kasus/{$id}/isian", ['hasil' => 'gabung', 'kewenangan' => 'tim', 'kode_alasan' => 'G01', 'id_kasus_induk' => $induk]));
+        $this->data($this->kirim('patch', "kasus/{$id}/isian", ['hasil' => 'gabung', 'kewenangan' => 'tim', 'kode_alasan' => 'G01', 'id_kasus_induk' => $induk, 'benturan' => 'tidak']));
 
         $data  = $this->data($this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 2]));
         $kasus = $data['kasus'];
@@ -345,7 +346,7 @@ final class KasusDisiplinTest extends DatabaseTestCase
 
         $this->unggah($id, 'D2.1');
         $this->unggah($id, 'D2.3');
-        $this->data($this->kirim('patch', "kasus/{$id}/isian", ['hasil' => 'hentikan', 'kewenangan' => 'tim', 'kode_alasan' => 'H01']));
+        $this->data($this->kirim('patch', "kasus/{$id}/isian", ['hasil' => 'hentikan', 'kewenangan' => 'tim', 'kode_alasan' => 'H01', 'benturan' => 'tidak']));
         $this->data($this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 2]));
         $dokumenSebelum = $this->db->table('dis_dokumen')->where('id_kasus', $id)->countAllResults();
 
@@ -357,7 +358,8 @@ final class KasusDisiplinTest extends DatabaseTestCase
         $this->assertSame([null, null, null], [$data['isian']['verifikasi']['hasil'], $data['isian']['verifikasi']['kewenangan'], $data['isian']['verifikasi']['kode_alasan']]);
         $this->assertSame($dokumenSebelum, $this->db->table('dis_dokumen')->where('id_kasus', $id)->countAllResults(), 'versi dokumen lama utuh');
         $this->assertSame(['D1.2', 'D1.3', 'D2.1', 'D2.3'], array_column($data['dokumen'], 'kode'));
-        $this->assertSame(['isian' => ['hasil', 'kewenangan'], 'dokumen' => []], $data['kelengkapan']['kurang'], 'D2.1 lama tetap terhitung');
+        $this->assertNull($data['isian']['verifikasi']['benturan'], 'K-29: pernyataan benturan ikut dikosongkan');
+        $this->assertSame(['isian' => ['hasil', 'kewenangan', 'benturan'], 'dokumen' => []], $data['kelengkapan']['kurang'], 'D2.1 lama tetap terhitung');
         $this->assertSame(1, $this->db->table('dis_tahap_log')->where('id_kasus', $id)->where('jenis', 'buka_kembali')->where('catatan', 'Bukti baru diterima (uji)')->countAllResults());
     }
 

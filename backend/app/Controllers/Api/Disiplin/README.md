@@ -169,7 +169,7 @@ PIC:
             "kasus_tergabung": [{"id": 2, "nomor": "…"}], "itikad_buruk": false, "itikad_buruk_catatan": null,
             "nomor_arsip": null, "dibatalkan": false, "dibuat_pada": "…Z", "diubah_pada": "…Z"},
   "isian": {"verifikasi": {"hasil": null, "kewenangan": null, "pola_perkiraan": null, "kode_alasan": null,
-                           "tujuan_pengalihan": null, "benturan": "tidak", "benturan_pihak": null, "benturan_uraian": null,
+                           "tujuan_pengalihan": null, "benturan": null, "benturan_pihak": null, "benturan_uraian": null,
                            "benturan_tindak": null, "diubah_pada": "…Z"}},
   "kelengkapan": {"kurang": {"isian": ["hasil", "kewenangan"], "dokumen": ["D2.1"]}, "galat": {}},
   "dokumen": [{"kode": "D1.2", "nama": "…", "aktif": {…versi terakhir…}, "versi": [{…}, …]}],
@@ -198,7 +198,7 @@ Body: kolom isian tahap berjalan + `tahap?` (bila dikirim dan berbeda → 409 `t
 - **Tahap 2** (sebagian boleh; kunci yang dikirim saja; `null`/`""` mengosongkan; validasi format): `hasil`
   (`lanjut|hentikan|alihkan|gabung`), `jalur` (`disiplin`; `kode_etik` → 422 "Jalur Kode Etik belum tersedia (menunggu arahan
   pimpinan).", K-3), `kewenangan` (5 opsi referensi), `pola_perkiraan` (0..13), `kode_alasan` (kelompok hentikan/alihkan/gabung,
-  aktif), `tujuan_pengalihan` (≤ 255), `id_kasus_induk` (kasus lain yang ada), `benturan` (`tidak|ada`), `benturan_pihak`
+  aktif), `tujuan_pengalihan` (≤ 255), `id_kasus_induk` (kasus lain yang ada), `benturan` (`tidak|ada`; `null` = belum dijawab), `benturan_pihak`
   (`pic|calon_pemeriksa|pejabat|lainnya`), `benturan_uraian` (≤ 500), `benturan_tindak` (`diganti|mundur|dicatat`), `itikad_buruk`
   (0/1, K-14) + `itikad_buruk_catatan` (≤ 500).
 - Tahap ≥ 3 → 422 `tahap_belum_tersedia` (MAKE-506 dst.).
@@ -216,8 +216,8 @@ tidak berjalan → **409 `tahap_berubah`** (AC-D03.9). Urutan pemeriksaan:
    - Tahap 1: dokumen **D1.2**, **D1.3**.
    - Tahap 2: isian `hasil`, `kewenangan`; `kode_alasan` bila hasil ≠ lanjut; `tujuan_pengalihan` bila alihkan; `id_kasus_induk` bila
      gabung; `benturan_pihak/uraian/tindak` bila benturan ada. Dokumen **D2.1**; **D2.2** bila lanjut; **D2.3** bila
-     hentikan/alihkan/gabung. Pernyataan benturan bawaan = `tidak` [I: kolom `benturan` NOT NULL DEFAULT 0, jadi "belum dijawab" tidak
-     dibedakan dari "tidak"].
+     hentikan/alihkan/gabung. Pernyataan benturan wajib dijawab eksplisit (K-29, DBV-502): tanpa nilai
+     bawaan, `benturan` = `null` sampai dijawab dan masuk `kurang.isian` sebagai `benturan`; buka kembali mengosongkannya lagi.
 
 Transisi: baris `dis_tahap_log` tahap lama ditutup (`selesai`, `hari_kerja`, `lewat`), tahap baru dibuka (`batas_hari` = P08).
 
