@@ -54,7 +54,8 @@ beforeEach(() => {
   resetHaloSimpeg()
 })
 afterEach(() => {
-  expect(jaringan.panggilan.filter((p) => p !== 'get /halo-simpeg/tiket/ringkasan')).toEqual([])
+  // MAKE-505: shell role petugas (2) juga memuat `disiplin/saya` (menu Disiplin Terintegrasi).
+  expect(jaringan.panggilan.filter((p) => p !== 'get /halo-simpeg/tiket/ringkasan' && p !== 'get /disiplin/saya')).toEqual([])
   document.body.innerHTML = ''
 })
 enableAutoUnmount(afterEach)

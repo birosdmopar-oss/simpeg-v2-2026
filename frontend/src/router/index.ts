@@ -10,6 +10,7 @@ import { createRouter, createWebHistory, type NavigationGuard, type RouteRecordR
 import { passwordResetEnabled } from '@/features/auth/config'
 import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { USER_MANAGEMENT_ROLES } from '@/features/auth/types'
+import { disiplinRoutes } from '@/features/disiplin/routes.disiplin'
 import { dokumenRoutes } from '@/features/dokumen/routes.dokumen'
 import { integrasiRoutes } from '@/features/integrasi/routes.integrasi'
 import { arsipRoutes } from '@/features/kepegawaian/routes.arsip'
@@ -148,6 +149,8 @@ const routes: RouteRecordRaw[] = [
   ...chatbotRoutes,
   // Modul E — Fase 8 helpdesk Halo Simpeg (MAKE-073): role 1–7, admin master role 1.
   ...haloRoutes,
+  // MAKE-505: modul Disiplin Terintegrasi irisan 1 (Tugas Saya, Daftar Kasus, Detail Kasus, Registrasi Temuan).
+  ...disiplinRoutes,
   // Modul D — Fase 5A Presensi & Slip Gaji (MAKE-034), termasuk rute publik `/verify/slip/:token`.
   ...presensiRoutes,
   // Modul C — Fase 4 Layanan & Approval (MAKE-026): route ditambah per paket di routes.layanan.ts.
