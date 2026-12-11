@@ -121,6 +121,56 @@ final class KasusDisiplinTest extends DatabaseTestCase
         $this->assertSame((int) substr($kasus['nomor'], -4) + 1, (int) substr($kedua['kasus']['nomor'], -4));
     }
 
+    /** K-30: atasan langsung tidak jatuh ke terlapor yang memegang jabatan eselon itu sendiri (mis. Kasubbag). */
+    public function testAtasanLangsungMelewatiJabatanTerlaporSendiri(): void
+    {
+        $kasubbag = $this->buatJabatan()['id_jabatan'];
+        $kabag    = $this->buatJabatan()['id_jabatan'];
+        $this->buatPegawai(['nama' => 'Kabag Uji', 'id_jenis_pegawai' => 1], ['id_jabatan' => $kabag]);
+        $nip = $this->buatPegawai(['nama' => 'Kasubbag Uji', 'id_jenis_pegawai' => 1], [
+            'id_jabatan'     => $kasubbag,
+            'id_atasan_es_1' => null,
+            'id_atasan_es_2' => null,
+            'id_atasan_es_3' => $kabag,
+            'id_atasan_es_4' => $kasubbag,
+            'atasan_es_3'    => 'Kepala Bagian Uji',
+            'atasan_es_4'    => 'Kepala Subbagian Uji',
+        ]);
+
+        $kasus = $this->data($this->kirim('post', 'kasus', $this->isianRegistrasi($nip)))['kasus'];
+        $this->assertSame('Kabag Uji', $kasus['terlapor']['nama_atasan']);
+
+        // Jabatan eselon di atasnya kosong (tidak dipegang pegawai aktif) → nama jabatannya, tetap bukan jabatan terlapor.
+        $this->db->table('pegawai_mutasi_jabatan')->where('id_jabatan', $kabag)->where('nip !=', $nip)->update(['id_jabatan' => $this->buatJabatan()['id_jabatan']]);
+        $kasus = $this->data($this->kirim('post', 'kasus', $this->isianRegistrasi($nip)))['kasus'];
+        $this->assertSame('Kepala Bagian Uji', $kasus['terlapor']['nama_atasan']);
+    }
+
+    /** K-34 (CR-228): pangkat terlapor dari riwayat KP Disetujui terakhir, bukan pengajuan berstatus Menunggu. */
+    public function testPangkatTerlaporDariRiwayatDisetujuiBukanPengajuanMenunggu(): void
+    {
+        $nip = $this->terlapor(1);
+        $this->db->table('riwayat_kp')->insert(['nip' => $nip, 'tmtsk' => '2018-04-01', 'id_jenis_kp' => 3, 'id_pangkat' => 13, 'status' => 1]);
+        $this->db->table('pegawai_kp')->insert([
+            'nip'           => $nip,
+            'id_riwayat_kp' => (int) $this->db->insertID(),
+            'tmtsk'         => '2018-04-01',
+            'tgl_sk'        => '2018-04-01',
+            'jenis_kp'      => 'Reguler',
+            'id_jenis_kp'   => 3,
+            'id_pangkat'    => 13,
+            'gol'           => 'III',
+            'ruang'         => 'a',
+            'gol_ruang'     => 'III/a',
+            'pangkat'       => 'Penata Muda',
+        ]);
+        // Pengajuan KP yang masih Menunggu (status 0) tidak boleh dipakai.
+        $this->db->table('riwayat_kp')->insert(['nip' => $nip, 'tmtsk' => '2022-04-01', 'id_jenis_kp' => 3, 'id_pangkat' => 14, 'status' => 0]);
+
+        $kasus = $this->data($this->kirim('post', 'kasus', $this->isianRegistrasi($nip)))['kasus'];
+        $this->assertSame('Penata Muda (III/a)', $kasus['terlapor']['pangkat_gol']);
+    }
+
     public function testIsianTahap1DapatDiubahDanTerlaporBaruDisnapshot(): void
     {
         $id   = $this->registrasi();
@@ -224,6 +274,33 @@ final class KasusDisiplinTest extends DatabaseTestCase
         $this->data($this->kirim('patch', "kasus/{$id}/isian", ['hasil' => 'hentikan', 'kode_alasan' => 'H01']));
         $res = $this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 2]);
         $this->assertSame(['isian' => [], 'dokumen' => ['D2.3']], $this->json($res)['errors']['kurang']);
+    }
+
+    /** K-31: penanda itikad buruk di Tahap 2 hanya untuk hasil hentikan; pelapor manual bernama boleh, anonim tidak. */
+    public function testItikadBurukHentikanUntukPelaporManualBukanAnonim(): void
+    {
+        $isian = ['hasil' => 'hentikan', 'kewenangan' => 'tim', 'kode_alasan' => 'H01', 'benturan' => 'tidak', 'itikad_buruk' => 1];
+
+        $anonim = $this->keTahap2();
+        $this->unggah($anonim, 'D2.1');
+        $this->unggah($anonim, 'D2.3');
+        $this->data($this->kirim('patch', "kasus/{$anonim}/isian", $isian));
+        $res = $this->kirim('post', "kasus/{$anonim}/selesaikan", ['tahap' => 2]);
+        $this->harapGalat($res, 422, 'isian_tidak_konsisten');
+        $this->assertArrayHasKey('itikad_buruk', $this->json($res)['errors']);
+
+        $manual = $this->keTahap2(array_merge($this->isianRegistrasi($this->terlapor()), [
+            'pelapor_jenis'  => 'manual',
+            'pelapor_nama'   => 'Pelapor Uji',
+            'pelapor_kontak' => 'kontak-uji',
+            'asal_bukti'     => null,
+        ]));
+        $this->unggah($manual, 'D2.1');
+        $this->unggah($manual, 'D2.3');
+        $this->data($this->kirim('patch', "kasus/{$manual}/isian", $isian + ['itikad_buruk_catatan' => 'Laporan berulang tanpa dasar (uji).']));
+        $kasus = $this->data($this->kirim('post', "kasus/{$manual}/selesaikan", ['tahap' => 2]))['kasus'];
+        $this->assertSame('tidak_dilanjutkan', $kasus['keadaan']);
+        $this->assertSame('1', (string) $this->db->table('dis_kasus')->select('itikad_buruk')->where('id_kasus', $manual)->get()->getRow()->itikad_buruk);
     }
 
     public function testLanjutMembawaKasusKeTahap3(): void
@@ -512,9 +589,12 @@ final class KasusDisiplinTest extends DatabaseTestCase
         return $this->data($this->kirim('post', 'kasus', $this->isianRegistrasi($this->terlapor())))['kasus']['id'];
     }
 
-    private function keTahap2(): int
+    /**
+     * @param array<string, mixed>|null $isianRegistrasi
+     */
+    private function keTahap2(?array $isianRegistrasi = null): int
     {
-        $id = $this->registrasi();
+        $id = $isianRegistrasi === null ? $this->registrasi() : $this->data($this->kirim('post', 'kasus', $isianRegistrasi))['kasus']['id'];
         $this->unggah($id, 'D1.2');
         $this->unggah($id, 'D1.3');
         $this->data($this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 1]));

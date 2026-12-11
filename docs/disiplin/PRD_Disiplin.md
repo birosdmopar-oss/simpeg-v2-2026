@@ -1,9 +1,9 @@
-# PRD Modul Disiplin v1.1 — Sistem Disiplin Terintegrasi (SIMPEG v2)
+# PRD Modul Disiplin v1.2 — Sistem Disiplin Terintegrasi (SIMPEG v2)
 
 | Butir | Isi |
 |---|---|
 | Dokumen | `docs/disiplin/PRD_Disiplin.md` — acuan utama coder/agen AI modul Disiplin Terintegrasi |
-| Versi | **v1.1 — BERLAKU** (lihat Lampiran D) |
+| Versi | **v1.2 — BERLAKU** (lihat Lampiran D) |
 | Status | **BERLAKU** sejak 09-12-2026: disetujui Sahisnu (pemilik produk, reviewer CR + DB Validator); register keputusan §12 dijawab Sahisnu 09-12-2026. Gerbang koding §0.1 butir PRD terpenuhi; berikutnya M0 lalu DBV-501 (§10) |
 | Prinsip | **"Lingkup SK dulu"**: yang diminta SK Sesmen No. SK/116/2026 dibangun; selebihnya backlog [R §2]. **"Pakai yang ada"**: master dan riwayat hukdis, hari libur, `audit_logs`, notifikasi Inbox v2 + FCM, penyimpanan berkas, PDF/Excel dipakai ulang; hal yang belum ada (penugasan petugas modul, parameter tenggat, matriks kewenangan, kode alasan) menjadi milik modul [R §6] |
 | Basis kode | Rujukan `path:baris` disusun pada `main` **`17d6cb0`**; dicek ulang di M0 pada `main` **`16c4d55`** (sudah di-merge ke `fitur/disiplin`); tiga rujukan frontend yang bergeser diperbarui (`docs/disiplin/M0_Laporan_Pemahaman.md` §2) |
@@ -557,7 +557,9 @@ pesan; **AC-D04.7** store modul kosong sesudah logout/ganti akun.
 **AC-D05.1** Terbukti tanpa ketentuan → 422; **AC-D05.2** saran ketentuan PNS vs PPPK berbeda untuk pola yang sama (fixture);
 **AC-D05.3** `tanpa` pemeriksaan tidak mewajibkan D3.3; **AC-D05.4** Tahap 4 dapat diselesaikan tanpa D4.1 dan tanpa catatan;
 **AC-D05.5** pejabat di luar matriks aktif → 422; **AC-D05.6** jenis hukuman PPPK untuk terlapor PNS → 422; **AC-D05.7**
-snapshot tidak berubah walau master jenis diubah sesudahnya; **AC-D05.8** tenggat Tahap 5 dihitung dari P02.
+snapshot tidak berubah walau master jenis diubah sesudahnya; **AC-D05.8** tenggat Tahap 5 dihitung dari P02.; **AC-D05.9** (K-31) penanda
+itikad buruk dapat dipasang saat Tahap 5 ditutup dengan hasil `tidak_terbukti` untuk pelapor pegawai/manual bernama, ditolak 422
+untuk pelapor anonim atau hasil `terbukti`.
 
 ### 7.6 D-06 — Pemeriksaan–Keputusan FE (MAKE-507)
 
@@ -764,6 +766,9 @@ menyusun PRD dari prototipe dan kode v2.
 berlaku = opsi yang disebut di kolom Saran, termasuk tahapannya (K-12: A sekarang, B sebagai CR sesudah modul di `main`;
 K-13: C sekarang, A bila platform dapat mengekspor; K-27: A sekarang, B backlog). Tidak ada lagi butir register yang menahan task.
 
+**Status 11-12-2026:** K-29..K-34 ditambahkan dari asumsi [I] MAKE-504 dan diputuskan Sahisnu. K-29 menahan penyelesaian
+MAKE-504 bagian benturan kepentingan dan MAKE-505 sampai DBV-502 disetujui DB Validator.
+
 | ID | Pertanyaan | Opsi | Saran | Menahan | Keputusan |
 |---|---|---|---|---|---|
 | K-1 | **Nilai P05** (unggah dokumen sejak tanggal dokumen) dan **P08** (lama setiap tahap) — kebijakan internal, bukan SK | **A** pakai nilai prototipe (P05 = 3 HK, P08 = 10 HK) sebagai nilai awal berlabel "kebijakan internal", dapat diubah Super Admin. **B** nilai lain dari Biro SDMO sebelum seeder | **A**; Biro SDMO menetapkan sebelum go-live lewat menu Pengaturan (tanpa perubahan kode) | Seeder DBV-501 (tidak menahan bila A) | ✔ Saran disetujui (09-12-2026) |
@@ -794,6 +799,12 @@ K-13: C sekarang, A bila platform dapat mengekspor; K-27: A sekarang, B backlog)
 | K-26 | **Syarat tulis riwayat hukdis** yang ada: konteks role 1/3, `id_pangkat` wajib (PPPK tidak berpangkat), lampiran SK wajib | **A** modul memakai konteks akun sistem (role 1, tanpa sesi) + CR kecil di Definisi `Hukdis`: `id_pangkat` opsional untuk pegawai PPPK; lampiran = berkas D5.1. **B** PPPK tidak ditulis ke riwayat hukdis (dicatat di modul saja) | **A** (riwayat lengkap untuk semua ASN) | MAKE-508 | ✔ Saran disetujui (09-12-2026) |
 | K-27 | **Penyesuaian Tukin**: v2 punya `penyesuaian_tukin` (persen potongan per NIP × bulan, hanya keterangan di laporan) | **A** modul tidak menulisnya; Biro Keuangan tetap memproses (FD-34). **B** modul membuat baris penyesuaian otomatis saat efektif | **A** sekarang; B backlog setelah Biro Keuangan menyetujui | — | ✔ Saran disetujui (09-12-2026) |
 | K-28 | **Pemetaan jenis hukuman modul ↔ master `jenis_hukdis`** (master tanpa seed; isi produksi dari impor legacy) | **A** seeder pelengkap mencocokkan (tingkat, nama) tanpa beda huruf; yang belum ada dibuat di `jenis_hukdis` dengan `masa_sanksi_bulan`; laporan pemetaan ditinjau Sahisnu sebelum go-live; PNS dan PPPK boleh menunjuk baris master yang sama. **B** Super Admin memetakan manual di Pengaturan | **A** + dapat disunting di Pengaturan | DBV-501 | ✔ Saran disetujui (09-12-2026) |
+| K-29 | **Pernyataan benturan kepentingan Tahap 2**: kolom `dis_verifikasi.benturan` NOT NULL DEFAULT 0 sehingga "belum dijawab" sama dengan "tidak" | **A** wajib dipilih eksplisit seperti prototipe (tanpa nilai bawaan; Tahap 2 tidak bisa diselesaikan sebelum dijawab) — kolom menjadi NULL lewat DBV-502. **B** bawaan "tidak" | **A** | DBV-502, MAKE-505 | ✔ Diputuskan Sahisnu (11-12-2026); DBV-502 menunggu review DB Validator |
+| K-30 | **Atasan langsung terlapor** (snapshot registrasi) | Pemegang jabatan `id_atasan_es_4 → 3 → 2 → 1` yang terisi pertama (pegawai aktif); bila jabatan itu tidak dipegang pegawai aktif, nama jabatannya. Eselon yang jabatannya dipegang terlapor sendiri (mis. terlapor Kasubbag) dilewati, lanjut ke eselon di atasnya | Sesuai opsi | MAKE-504 | ✔ Diputuskan Sahisnu (11-12-2026) |
+| K-31 | **Penanda itikad buruk pelapor** (K-14) | Dapat dipasang pada kasus yang dihentikan di Tahap 2 (`hentikan`) **dan** kasus yang ditutup karena tidak terbukti di Tahap 5 (prototipe `itikadHtml`; bagian MAKE-506). Pelapor pegawai atau pelapor manual bernama boleh ditandai; pelapor anonim tidak. Penanda dilepas saat kasus dibuka kembali | Sesuai opsi | MAKE-504, MAKE-506 | ✔ Diputuskan Sahisnu (11-12-2026) |
+| K-32 | **Kode alasan hasil `gabung`** | Wajib kode kelompok gabung seperti `hentikan`/`alihkan`; karena kelompok gabung hanya G01, FE mengisinya otomatis tanpa pilihan | Sesuai opsi | MAKE-504, MAKE-505 | ✔ Diputuskan Sahisnu (11-12-2026) |
+| K-33 | **Pelapor pegawai = terlapor** | Ditolak (422): pelapor pegawai tidak boleh orang yang sama dengan terlapor | Sesuai opsi | MAKE-504 | ✔ Diputuskan Sahisnu (11-12-2026) |
+| K-34 | **Pangkat terlapor** (snapshot registrasi) | PNS: riwayat KP terakhir yang **Disetujui** (snapshot `pegawai_kp`, bukan pengajuan berstatus Menunggu, CR-228); PPPK: `gol_pppk` jabatan | Sesuai opsi | MAKE-504 | ✔ Diputuskan Sahisnu (11-12-2026) |
 
 ## 13. Risiko
 
@@ -934,3 +945,4 @@ Dicek di `main` `17d6cb0` (riset 09-12-2026).
 | v0.2 | 09-12-2026 | Register §12: K-1..K-28 diputuskan sesuai saran; status FD-01, FD-09, FD-34 dan ketergantungan task §3.1 diperbarui |
 | v1.0 | 09-12-2026 | Disetujui Sahisnu; status BERLAKU. Rujukan dicek ulang pada `main` `16c4d55` (M0): `navBadge.ts`, `RedesignShell.vue`, `routes.notifikasi.ts` diperbarui; §0.1 dan §9 mengikuti keputusan register |
 | v1.1 | 09-12-2026 | §7.1 mengikuti DBV-501 yang disetujui: + `dis_penomoran`, seed 23 jenis hukuman / 23 jenis dokumen, `sha256` dokumen, snapshot terlapor tambahan, pemetaan `jenis_hukdis` lewat command; daftar satker penempatan (DBV-501 §8.1) |
+| v1.2 | 11-12-2026 | Register §12: + K-29..K-34 (keputusan Sahisnu atas asumsi [I] MAKE-504); §7.5 + AC-D05.9 penanda itikad buruk Tahap 5 (K-31) |

@@ -148,11 +148,13 @@ uraian (≤ 2.000)}`.
 
 - 422 per kolom (AC-D03.1). Terlapor harus pegawai aktif PNS (`id_jenis_pegawai` 1, CPNS termasuk) atau PPPK (6) → selain itu
   `errors.nip_terlapor` "Terlapor harus pegawai aktif berjenis PNS atau PPPK." (AC-D03.2). Pelapor pegawai tidak boleh sama dengan
-  terlapor [I].
+  terlapor (K-33).
 - Kolom pelapor yang tidak sesuai jenisnya dikosongkan (manual/anonim tanpa NIP, AC-D03.11).
 - Nomor `DT-YYYY-NNNN` (tahun WIB), Tahap 1, `berjalan`, jalur `disiplin` (AC-D03.3). Snapshot terlapor: nama bergelar, jabatan,
-  unit, satker, pangkat (PNS: `pegawai_kp` "pangkat (gol)"; PPPK: `gol_pppk`), `penempatan` dari nama satker (Q8), nama atasan =
-  pemegang jabatan `id_atasan_es_4 → 3 → 2 → 1` yang terisi pertama; bila jabatan itu tidak dipegang pegawai aktif, nama jabatannya [I].
+  unit, satker, pangkat (PNS: `pegawai_kp` "pangkat (gol)" = riwayat KP Disetujui terakhir, bukan pengajuan Menunggu (K-34, CR-228);
+  PPPK: `gol_pppk`), `penempatan` dari nama satker (Q8), nama atasan = pemegang jabatan `id_atasan_es_4 → 3 → 2 → 1` yang terisi
+  pertama; bila jabatan itu tidak dipegang pegawai aktif, nama jabatannya. Eselon yang jabatannya dipegang terlapor sendiri (mis.
+  terlapor Kasubbag) dilewati, sehingga atasan tidak jatuh ke terlapor (K-30).
 - Kasus aktif lain atas terlapor yang sama = peringatan (`pemeriksaan_otomatis.kasus_aktif_lain`), bukan penghalang.
 
 ### `GET kasus/{id}` (P, K)
@@ -207,8 +209,9 @@ Baris kasus dikunci (`FOR UPDATE`); `tahap` wajib (1..9, selain itu 422 `errors.
 tidak berjalan → **409 `tahap_berubah`** (AC-D03.9). Urutan pemeriksaan:
 
 1. Isian tidak konsisten → **422 `isian_tidak_konsisten`**, `errors.<kolom>` (AC-D03.5): kewenangan `instansi` ⇔ hasil `alihkan`;
-   kode alasan harus kelompok yang sama dengan hasil (H01–H04 hentikan, A01–A02 alihkan, G01 gabung [I]); kasus induk harus kasus
-   lain yang berjalan; penanda itikad buruk hanya untuk hasil `hentikan` dengan pelapor teridentifikasi [I].
+   kode alasan harus kelompok yang sama dengan hasil (H01–H04 hentikan, A01–A02 alihkan, G01 gabung (K-32; FE mengisi
+   G01 otomatis)); kasus induk harus kasus lain yang berjalan; penanda itikad buruk Tahap 2 hanya untuk hasil `hentikan` dengan
+   pelapor pegawai atau manual bernama, bukan anonim (K-31; penanda Tahap 5 `tidak_terbukti` di MAKE-506).
 2. Isian/dokumen wajib kurang → **422 `tahap_belum_lengkap`**, `errors.kurang = {isian: [...], dokumen: [...]}` (AC-D03.4, AC-D03.6).
    - Tahap 1: dokumen **D1.2**, **D1.3**.
    - Tahap 2: isian `hasil`, `kewenangan`; `kode_alasan` bila hasil ≠ lanjut; `tujuan_pengalihan` bila alihkan; `id_kasus_induk` bila

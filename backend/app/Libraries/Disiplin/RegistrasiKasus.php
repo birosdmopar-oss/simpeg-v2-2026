@@ -158,9 +158,10 @@ final class RegistrasiKasus extends LayananDisiplin
     {
         $p = $this->db->table('pegawai p')
             ->select('p.nip, p.glr_awal, p.nama, p.glr_akhir, p.status, p.id_jenis_pegawai, pmj.jabatan, pmj.unit, pmj.satker, pmj.id_unit, '
-                . 'pmj.id_satker, pmj.gol_pppk, pmj.id_atasan_es_1, pmj.id_atasan_es_2, pmj.id_atasan_es_3, pmj.id_atasan_es_4, '
+                . 'pmj.id_satker, pmj.id_jabatan, pmj.gol_pppk, pmj.id_atasan_es_1, pmj.id_atasan_es_2, pmj.id_atasan_es_3, pmj.id_atasan_es_4, '
                 . 'pmj.atasan_es_1, pmj.atasan_es_2, pmj.atasan_es_3, pmj.atasan_es_4, kp.pangkat, kp.gol_ruang')
             ->join('pegawai_mutasi_jabatan pmj', 'pmj.nip = p.nip', 'left')
+            // `pegawai_kp` = snapshot riwayat KP Disetujui terakhir (SnapshotSync), bukan pengajuan Menunggu (K-34, CR-228).
             ->join('pegawai_kp kp', 'kp.nip = p.nip', 'left')
             ->where('p.nip', $nip)->get()->getRowArray();
 
@@ -210,17 +211,20 @@ final class RegistrasiKasus extends LayananDisiplin
     }
 
     /**
-     * Nama atasan langsung terdekat [I]: pemegang jabatan `id_atasan_es_4` → `_3` → `_2` → `_1` (pegawai aktif); bila jabatan itu
-     * kosong/tidak terisi pegawai, nama jabatan atasannya.
+     * Nama atasan langsung terdekat (K-30): pemegang jabatan `id_atasan_es_4` → `_3` → `_2` → `_1` (pegawai aktif); bila jabatan itu
+     * kosong/tidak terisi pegawai, nama jabatan atasannya. Eselon yang jabatannya dipegang terlapor sendiri (mis. terlapor
+     * Kasubbag dengan `id_atasan_es_4` = jabatannya) dilewati, sehingga atasan tidak pernah jatuh ke terlapor.
      *
      * @param array<string, mixed> $p
      */
     private function namaAtasan(array $p): ?string
     {
+        $jabatanSendiri = $p['id_jabatan'] === null ? null : (int) $p['id_jabatan'];
+
         foreach ([4, 3, 2, 1] as $es) {
             $id = $p["id_atasan_es_{$es}"] ?? null;
 
-            if ($id === null) {
+            if ($id === null || (int) $id === $jabatanSendiri) {
                 continue;
             }
 
