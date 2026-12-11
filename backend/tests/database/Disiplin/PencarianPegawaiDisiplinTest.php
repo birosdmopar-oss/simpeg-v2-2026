@@ -89,7 +89,7 @@ final class PencarianPegawaiDisiplinTest extends DatabaseTestCase
     public function testCariNipDanUntukTerlapor(): void
     {
         $pns     = $this->buatPegawai(['nama' => 'Cariuji Pns', 'id_jenis_pegawai' => 1]);
-        $honorer = $this->buatPegawai(['nama' => 'Cariuji Honorer', 'id_jenis_pegawai' => 3]);
+        $honorer = $this->buatPegawai(['nama' => 'Cariuji Honorer', 'id_jenis_pegawai' => 2]);
 
         $this->assertSame([$pns], array_column($this->items($this->asNip($this->pic)->get(self::URL . '?q=' . $pns)), 'nip'));
 
