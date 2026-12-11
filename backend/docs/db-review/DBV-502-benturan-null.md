@@ -6,7 +6,7 @@
 **Alur:** PR akhir modul `[CR][DBV] Modul Disiplin Terintegrasi` (PR #49, draft). DB Validator me-review dokumen dan migration
 di branch ini; sesudah approve, branch digabung ke `fitur/disiplin` dan status di bawah diperbarui.
 
-**Status:** menunggu review DB Validator.
+**Status:** menunggu review DB Validator; CI hijau @`72f5024`.
 
 **Penulis:** pelaksana modul Disiplin, 11-12-2026.
 
@@ -81,11 +81,11 @@ SELECT benturan, COUNT(*) FROM dis_verifikasi GROUP BY benturan;   -- informasi 
 
 | Cek | Hasil |
 |---|---|
-| `SkemaBenturanDisiplinTest::testBenturanNullTanpaNilaiBawaanDanCheckTetap` (IS_NULLABLE YES, bawaan NULL, CHECK tetap) | ⏳ CI |
-| `SkemaBenturanDisiplinTest::testDownLaluUpKembali` (`db-isolasi-penuh`) | ⏳ CI |
-| `SkemaDisiplinTest` (siklus down/up DBV-501 ikut melepas dan memasang ulang DBV-502) | ⏳ CI |
-| `KasusDisiplinTest` (K-29: Tahap 2 dimulai dengan `benturan` null; selesaikan tanpa jawaban → `kurang.isian` `benturan`; buka kembali mengosongkan) | ⏳ CI |
-| MySQL 8.0 dan MariaDB 10.4 (workflow quality gate) | ⏳ CI |
+| `SkemaBenturanDisiplinTest::testBenturanNullTanpaNilaiBawaanDanCheckTetap` (IS_NULLABLE YES, bawaan NULL, CHECK tetap) | ✅ lolos (run 48709555445 @`72f5024`) |
+| `SkemaBenturanDisiplinTest::testDownLaluUpKembali` (`db-isolasi-penuh`) | ✅ lolos (run 48709555445 @`72f5024`) |
+| `SkemaDisiplinTest` (siklus down/up DBV-501 ikut melepas dan memasang ulang DBV-502) | ✅ lolos (run 48709555445 @`72f5024`) |
+| `KasusDisiplinTest` (K-29: Tahap 2 dimulai dengan `benturan` null; selesaikan tanpa jawaban → `kurang.isian` `benturan`; buka kembali mengosongkan) | ✅ lolos (run 48709555445 @`72f5024`) |
+| MySQL 8.0 dan MariaDB 10.4 (workflow quality gate) | ✅ lolos (run 48709555445 @`72f5024`) |
 
 ## 7. Checklist DB Validator
 
@@ -94,4 +94,4 @@ SELECT benturan, COUNT(*) FROM dis_verifikasi GROUP BY benturan;   -- informasi 
 - [ ] Tanpa migrasi data; arti 0/1 lama tidak berubah.
 - [ ] `down()` fail-closed bila ada NULL.
 - [ ] Migration DBV-501 tidak diedit; urutan versi benar.
-- [ ] CI hijau di MySQL 8.0 dan MariaDB 10.4.
+- [x] CI hijau di MySQL 8.0 dan MariaDB 10.4 (run 48709555445).
