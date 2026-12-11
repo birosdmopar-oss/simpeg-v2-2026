@@ -44,7 +44,8 @@ const props = withDefaults(
     maxChars?: number
     /**
      * CR-261: daftar saran selalu membuka ke bawah (tidak membalik ke atas menutupi label). Tinggi daftar mengikuti ruang di
-     * bawah kotak (min. 10rem, maks. 16rem) dan menggulir sendiri. Bawaan false (perilaku lama: membalik bila sempit).
+     * bawah kotak (min. 10rem, maks. 21rem ≈ 6 saran dua baris, CR-262) dan menggulir sendiri. Bawaan false (perilaku
+     * lama: membalik bila sempit).
      */
     tetapDiBawah?: boolean
   }>(),
@@ -73,8 +74,8 @@ const emit = defineEmits<{ 'update:modelValue': [value: string]; blur: []; focus
 
 const MAX_SHOWN = 50
 
-/** CR-261: tinggi daftar mengikuti ruang di bawah kotak (variabel radix popper), 10rem–16rem. */
-const GAYA_TETAP_DI_BAWAH = { maxHeight: 'clamp(10rem, calc(var(--radix-popper-available-height, 16rem) - 0.5rem), 16rem)' }
+/** CR-261/CR-262: tinggi daftar mengikuti ruang di bawah kotak (variabel radix popper), 10rem–21rem (≈ 6 saran dua baris). */
+const GAYA_TETAP_DI_BAWAH = { maxHeight: 'clamp(10rem, calc(var(--radix-popper-available-height, 21rem) - 0.5rem), 21rem)' }
 
 const input = ref<HTMLInputElement | null>(null)
 const open = ref(false)

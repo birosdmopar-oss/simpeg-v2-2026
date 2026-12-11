@@ -13,13 +13,16 @@
  *   UiCombobox memancarkan `pilih(indeks)` pada giliran yang sama, sehingga indeks yang menang (label kembar, R1 C1).
  * - `kosongkan()` (defineExpose) mengosongkan kotak dari luar tanpa memasang ulang komponen (fokus tetap, R1 P1).
  * - CR-260: `keterangan` opsional per saran tampil sebagai baris kedua (mis. jabatan · unit), lewat UiCombobox `keterangan`.
+ * - CR-262: dengan `tetapDiBawah`, saat daftar hasil terbuka halaman (wadah gulir terdekat) digulir secukupnya agar hingga
+ *   `GULIR_HASIL` hasil pertama terlihat di bawah kotak, tanpa menggulir kotak cari keluar layar. Gulir halus, kecuali
+ *   pengguna memilih `prefers-reduced-motion: reduce` (langsung).
  *
  * `cari(kata)` dipanggil setelah `minHuruf` huruf dan jeda `jeda` ms; jawaban usang (ketikan sudah berubah) diabaikan.
  * Memilih saran memancarkan `pilih(value, label)`; `kosongkanSetelahPilih` mengosongkan kotak (mode tambah-banyak).
  * Mengetik ulang setelah memilih memancarkan `ubah` agar pemanggil dapat melepas pilihan lama.
  */
 import { Search } from 'lucide-vue-next'
-import { computed, onBeforeUnmount, ref, useId } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 
 import UiCombobox from './UiCombobox.vue'
 
@@ -72,6 +75,7 @@ const props = withDefaults(
 const emit = defineEmits<{ pilih: [value: string, label: string]; ubah: [] }>()
 
 const id = useId()
+const akar = ref<HTMLElement | null>(null)
 const teks = ref('')
 const saran = ref<SaranServer[]>([])
 const keadaan = ref<'diam' | 'petunjuk' | 'memuat' | 'kosong' | 'ada' | 'galat'>('diam')
@@ -163,6 +167,52 @@ function kosongkan(): void {
 }
 defineExpose({ kosongkan })
 
+/** CR-262: jumlah hasil yang diusahakan terlihat saat daftar terbuka. */
+const GULIR_HASIL = 6
+/** Jarak aman (px) antara tepi wadah gulir dan kotak/daftar. */
+const JARAK_TEPI = 8
+
+function wadahGulir(el: HTMLElement): HTMLElement {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const oy = getComputedStyle(p).overflowY
+    if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight) return p
+  }
+  return (document.scrollingElement as HTMLElement | null) ?? document.documentElement
+}
+
+/** Gulir wadah agar kotak + hingga `GULIR_HASIL` hasil pertama terlihat (CR-262). */
+function gulirAgarHasilTerlihat(): void {
+  const el = akar.value
+  const kotak = el?.querySelector('input')
+  const daftar = document.getElementById(`${id}-list`)
+  if (!el || !kotak || !daftar) return
+  const opsi = Array.from(daftar.querySelectorAll<HTMLElement>('[role="option"]')).slice(0, GULIR_HASIL)
+  if (!opsi.length) return
+  const tinggiOpsi = opsi.reduce((n, o) => n + o.getBoundingClientRect().height, 0)
+  const panel = daftar.parentElement
+  const bingkai = panel ? panel.getBoundingClientRect().height - daftar.getBoundingClientRect().height : 0
+  const rKotak = kotak.getBoundingClientRect()
+  const wadah = wadahGulir(el)
+  const halaman = wadah === document.scrollingElement || wadah === document.documentElement
+  const atas = halaman ? 0 : wadah.getBoundingClientRect().top
+  const bawah = halaman ? window.innerHeight : wadah.getBoundingClientRect().bottom
+  const perluBawah = rKotak.bottom + 4 + Math.max(bingkai, 0) + tinggiOpsi
+  const kurang = perluBawah - (bawah - JARAK_TEPI)
+  // Kotak cari tetap terlihat: gulir paling banyak sampai kotak di tepi atas wadah.
+  const geser = Math.min(kurang, rKotak.top - atas - JARAK_TEPI)
+  if (geser <= 0) return
+  const kurangiGerak = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+  wadah.scrollBy({ top: geser, behavior: kurangiGerak ? 'auto' : 'smooth' })
+}
+
+watch(
+  () => keadaan.value === 'ada' && saran.value.length,
+  (terbuka) => {
+    if (!terbuka || !props.tetapDiBawah) return
+    void nextTick(() => requestAnimationFrame(gulirAgarHasilTerlihat))
+  },
+)
+
 const kelasKontrol = computed(() => [
   'block h-[2.375rem] w-full rounded-v5-md border pl-10 pr-3 text-[0.875rem] leading-[1.375rem] text-v5-text outline-none transition placeholder:text-v5-text-muted',
   props.invalid ? 'border-v5-error' : 'border-v5-border hover:border-v5-border-hover',
@@ -175,7 +225,7 @@ const kelasKontrol = computed(() => [
 </script>
 
 <template>
-  <div class="w-full" :data-testid="testid" :data-keadaan="keadaan">
+  <div ref="akar" class="w-full" :data-testid="testid" :data-keadaan="keadaan">
     <label :for="id" :class="labelTerlihat ? 'mb-1 block text-[0.8125rem] leading-5 text-v5-text' : 'sr-only'">
       {{ label }}<span v-if="required" class="text-v5-error-strong" aria-hidden="true"> *</span>
     </label>
