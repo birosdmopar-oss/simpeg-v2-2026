@@ -140,16 +140,22 @@ tenggat hanya penanda (`lewat_hari` = hari kerja sesudah batas, FD-19), tidak me
   terlapor{…}, nomor_arsip, dibatalkan}`. Uraian dan identitas pelapor tidak pernah ada di daftar.
 - `terlapor` = snapshot saat registrasi `{nip, nama, jabatan, unit, satker, pangkat_gol, nama_atasan, jenis_asn, penempatan}`.
 
-### `GET pegawai?q=&untuk=` (PIC) — pencarian terlapor/pelapor pegawai (K-35, CR-260)
+### `GET pegawai?q=&untuk=` (PIC) — pencarian terlapor/pelapor pegawai (K-35, CR-260, CR-261)
 
 - Hanya **PIC aktif** [I: Biro Keuangan tidak meregistrasi]; selain itu 403 `bukan_petugas_aktif`. `q` (nama atau NIP, tanpa beda
-  huruf besar/kecil) di-trim, **3–50 karakter** → selain itu 422 `errors.q`. `untuk` = `terlapor` (hanya PNS/PPPK [I]) | `pelapor`
-  | kosong; nilai lain 422 `errors.untuk`.
+  huruf besar/kecil) di-trim, **3–50 karakter** → selain itu 422 `errors.q`. `untuk` = `terlapor` (hanya PNS termasuk CPNS
+  — `id_jenis_pegawai` 1 — dan PPPK 6) | kosong (pelapor: semua pegawai aktif, tidak disaring); nilai lain (termasuk `pelapor`)
+  422 `errors.untuk` (CR-261).
 - `{items: [{nip, nama, jabatan, unit}]}` — maksimal **6**, pegawai aktif (`pegawai.status` 1), urut nama lalu NIP. Hanya empat kolom
   itu (tanpa data pribadi lain). Validasi registrasi tetap berlaku (AC-D03.2, K-33).
 - FE (prototipe `ac()`): pencarian mulai 3 huruf, debounce, hasil menampilkan jabatan dan unit, lalu kartu pegawai terpilih.
+  Daftar hasil selalu membuka ke bawah kotak (`UiPencarianServer tetap-di-bawah`, CR-261). Pencarian pelapor tanpa `untuk`.
+- Irisan 4 (K-40): Super Admin memakai pola pencarian yang sama di Pengaturan › Tambah petugas; akses role 1 disediakan MAKE-510.
 
 ### `POST kasus` (P) — registrasi Tahap 1 → 201 detail
+
+FE: tombol "Registrasi" membuka `ConfirmDialog` "Registrasi temuan?" · "Temuan akan diregistrasi dan nomor kasus dibentuk
+otomatis." sebelum request (K-39, prototipe `CONF_ACT.registrasi`).
 
 Body: `{sumber (1..7), nomor_sumber?, tgl_diterima (YYYY-MM-DD, ≤ hari ini), pelapor_jenis (pegawai|manual|anonim), nip_pelapor
 (pegawai), pelapor_nama (manual, ≤ 150), pelapor_kontak? (manual, ≤ 150), asal_bukti (wajib bila anonim, ≤ 2.000 [I]), nip_terlapor,

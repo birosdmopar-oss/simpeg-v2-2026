@@ -101,6 +101,43 @@ final class PencarianPegawaiDisiplinTest extends DatabaseTestCase
 
         $this->assertSame([$pns], array_column($this->items($this->asNip($this->pic)->get(self::URL . '?q=Cariuji&untuk=terlapor')), 'nip'));
         $this->asNip($this->pic)->get(self::URL . '?q=Cariuji&untuk=lain')->assertStatus(422);
+        // CR-261: pelapor tidak disaring dan dicari tanpa `untuk`; nilai `pelapor` tidak lagi diterima.
+        $this->asNip($this->pic)->get(self::URL . '?q=Cariuji&untuk=pelapor')->assertStatus(422);
+    }
+
+    /** CR-261: CPNS (`id_jenis_pegawai` 1, pangkat CPNS) ikut saringan terlapor dan dapat diregistrasi sebagai terlapor (jenis PNS). */
+    public function testCpnsTermasukTerlaporDanDapatDiregistrasi(): void
+    {
+        $cpns = $this->buatPegawai(['nama' => 'Cpnsuji Contoh', 'id_jenis_pegawai' => 1]);
+        $this->db->table('riwayat_kp')->insert(['nip' => $cpns, 'tmtsk' => '2025-01-01', 'id_jenis_kp' => 1, 'id_pangkat' => 7, 'status' => 1]);
+        $idRiwayat = (int) $this->db->insertID();
+        $snapshot  = [
+            'nip'           => $cpns,
+            'id_riwayat_kp' => $idRiwayat,
+            'tmtsk'         => '2025-01-01',
+            'tgl_sk'        => '2025-01-01',
+            'jenis_kp'      => 'Pengangkatan CPNS',
+            'gol'           => 'III',
+            'ruang'         => 'a',
+            'gol_ruang'     => 'CPNS III/a',
+            'pangkat'       => 'Penata Muda',
+        ];
+        $this->db->table('pegawai_cpns')->insert($snapshot);
+        $this->db->table('pegawai_kp')->insert($snapshot + ['id_jenis_kp' => 1, 'id_pangkat' => 7]);
+
+        $this->assertSame([$cpns], array_column($this->items($this->asNip($this->pic)->get(self::URL . '?q=Cpnsuji&untuk=terlapor')), 'nip'));
+
+        $res = $this->asNip($this->pic)->withBodyFormat('json')->post('api/v1/disiplin/kasus', [
+            'sumber'        => 3,
+            'tgl_diterima'  => '2026-01-05',
+            'pelapor_jenis' => 'anonim',
+            'asal_bukti'    => 'Surat tanpa nama (uji)',
+            'nip_terlapor'  => $cpns,
+            'uraian'        => 'Uraian dugaan pelanggaran (uji).',
+        ]);
+        $res->assertStatus(201);
+        $terlapor = $this->json($res)['data']['kasus']['terlapor'];
+        $this->assertSame(['PNS', 'Penata Muda (CPNS III/a)'], [$terlapor['jenis_asn'], $terlapor['pangkat_gol']]);
     }
 
     private function petugas(string $peran): string

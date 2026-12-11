@@ -91,6 +91,7 @@ async function ganti(): Promise<void> {
         teks-kosong="Tidak ada pegawai yang cocok."
         teks-galat="Pencarian pegawai gagal. Coba lagi."
         :testid="`${testid}-cari`"
+        tetap-di-bawah
         @pilih="pilih"
       />
       <span v-if="error" role="alert" class="block text-caption text-danger" :data-testid="`${testid}-galat`">{{ error }}</span>

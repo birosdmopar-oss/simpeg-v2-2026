@@ -10,6 +10,8 @@ vi.mock('../services/disiplin.service', async (asli) => {
   return { ...mod, disiplinService: { saya: vi.fn(), referensi: vi.fn(), registrasi: vi.fn(), cariPegawai: vi.fn() } }
 })
 
+import { UiCombobox } from '@/shared/ui'
+
 import { disiplinService } from '../services/disiplin.service'
 import { resetDisiplin } from '../stores/disiplin'
 import RegistrasiView from '../views/RegistrasiView.vue'
@@ -41,6 +43,14 @@ const BUDI = { nip: '199001012020121001', nama: 'Budi Contoh', jabatan: 'Analis 
 const SITI = { nip: '198502022010122002', nama: 'Siti Contoh', jabatan: 'Pengolah Data', unit: 'Bagian Uji' }
 
 const tunggu = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+/** Klik "Ya, registrasi" pada ConfirmDialog (CR-261). */
+async function konfirmasi(): Promise<void> {
+  const ya = [...document.body.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')].find((b) => b.textContent?.trim() === 'Ya, registrasi')
+  expect(ya, 'tombol Ya, registrasi').toBeDefined()
+  ya!.click()
+  await flushPromises()
+}
 
 /** Ketik kata di kotak cari pegawai `testid`, tunggu debounce, lalu klik saran yang memuat NIP. */
 async function pilihPegawai(testid: string, kata: string, nip: string): Promise<void> {
@@ -113,14 +123,23 @@ describe('Registrasi Temuan', () => {
     svc.registrasi.mockRejectedValueOnce(galatApi(422, { message: 'Isian tidak valid.', errors: { nip_terlapor: ['Terlapor harus pegawai aktif berjenis PNS atau PPPK.'] } }))
     q<HTMLButtonElement>('[data-testid="disiplin-reg-simpan"]')!.click()
     await flushPromises()
+    // CR-261: Registrasi dikonfirmasi dulu (prototipe CONF_ACT.registrasi); belum ada request sebelum "Ya, registrasi".
+    const dialog = q('[role="alertdialog"]')!
+    expect(dialog.textContent).toContain('Registrasi temuan?')
+    expect(dialog.textContent).toContain('Temuan akan diregistrasi dan nomor kasus dibentuk otomatis.')
+    expect(svc.registrasi).not.toHaveBeenCalled()
+    await konfirmasi()
     expect(svc.registrasi).toHaveBeenCalledWith(
       expect.objectContaining({ sumber: 1, tgl_diterima: '2026-12-01', pelapor_jenis: 'pegawai', nip_pelapor: SITI.nip, nip_terlapor: BUDI.nip }),
     )
     expect(q('[data-testid="disiplin-registrasi"]')!.textContent).toContain('Terlapor harus pegawai aktif berjenis PNS atau PPPK.')
 
+    expect(q('[role="alertdialog"]'), 'dialog tertutup sesudah galat').toBeNull()
+
     svc.registrasi.mockResolvedValueOnce(detailKasus({ kasus: { id: 9, tahap: 1 } }))
     q<HTMLButtonElement>('[data-testid="disiplin-reg-simpan"]')!.click()
     await flushPromises()
+    await konfirmasi()
     expect(router.currentRoute.value.fullPath).toBe('/disiplin/kasus/9')
   })
 
@@ -151,5 +170,17 @@ describe('Registrasi Temuan', () => {
     await flushPromises()
     expect(q('[data-testid="disiplin-reg-terlapor-kartu"]')).toBeNull()
     expect(document.activeElement).toBe(q('[data-testid="disiplin-reg-terlapor-cari"] input'))
+  })
+
+  it('CR-261: hasil pencarian pegawai selalu membuka ke bawah; pelapor dicari tanpa saringan terlapor', async () => {
+    const { w } = await pasang()
+    const kotak = w.findAllComponents(UiCombobox)
+    expect(kotak.length).toBeGreaterThanOrEqual(2)
+    expect(kotak.every((k) => k.props('tetapDiBawah') === true)).toBe(true)
+
+    await ketik('[data-testid="disiplin-reg-pelapor-cari"] input', 'siti')
+    await tunggu(350)
+    await flushPromises()
+    expect(svc.cariPegawai).toHaveBeenCalledWith('siti', 'pelapor')
   })
 })

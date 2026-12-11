@@ -2,11 +2,13 @@
 /**
  * Registrasi Temuan — Tahap 1 (PRD §7.3–7.4, prototipe v28 `vRegistrasi`; tanpa frame Figma, PN-D7). `POST disiplin/kasus`
  * → 201 detail, lalu pindah ke Detail Kasus untuk mengunggah D1.2/D1.3. Terlapor & pelapor pegawai dipilih lewat pencarian
- * nama/NIP (K-35); isian dipakai bersama ubah Tahap 1 (`FormRegistrasi`, K-36).
+ * nama/NIP (K-35); isian dipakai bersama ubah Tahap 1 (`FormRegistrasi`, K-36). CR-261: tombol Registrasi membuka
+ * `ConfirmDialog` dulu (prototipe `CONF_ACT.registrasi`, FD-07); request dikirim sesudah dikonfirmasi.
  */
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
+import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import { UiButton, UiNotice, useToast } from '@/shared/ui'
 
 import FormRegistrasi from '../components/FormRegistrasi.vue'
@@ -21,6 +23,7 @@ const toast = useToast()
 const referensi = ref<ReferensiDisiplin | null>(null)
 const galatReferensi = ref('')
 const menyimpan = ref(false)
+const konfirmasi = ref(false)
 const galat = ref<Record<string, string>>({})
 const galatUmum = ref('')
 const terlapor = ref<PegawaiRingkas | null>(null)
@@ -54,10 +57,15 @@ function pilihPelapor(p: PegawaiRingkas | null): void {
   ubah('nip_pelapor', p?.nip ?? '')
 }
 
-async function registrasi(): Promise<void> {
+/** Periksa isian di klien; bila lolos, minta konfirmasi (CR-261). */
+function mintaRegistrasi(): void {
   galatUmum.value = ''
   galat.value = periksaRegistrasi(isian, hariIniLokal())
   if (Object.keys(galat.value).length > 0) return
+  konfirmasi.value = true
+}
+
+async function registrasi(): Promise<void> {
   menyimpan.value = true
   try {
     const detail = await disiplinService.registrasi(isian)
@@ -69,6 +77,7 @@ async function registrasi(): Promise<void> {
     galatUmum.value = pesanGalat(err, 'Registrasi gagal disimpan.')
   } finally {
     menyimpan.value = false
+    konfirmasi.value = false
   }
 }
 
@@ -89,7 +98,7 @@ onMounted(async () => {
     <UiNotice v-if="galatUmum" tone="danger" data-testid="disiplin-registrasi-galat">{{ galatUmum }}</UiNotice>
 
     <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
-      <form class="flex flex-col gap-4" novalidate @submit.prevent="registrasi">
+      <form class="flex flex-col gap-4" novalidate @submit.prevent="mintaRegistrasi">
         <FormRegistrasi
           :isian="isian"
           :referensi="referensi"
@@ -116,5 +125,15 @@ onMounted(async () => {
         </ol>
       </aside>
     </div>
+
+    <ConfirmDialog
+      v-model:open="konfirmasi"
+      title="Registrasi temuan?"
+      description="Temuan akan diregistrasi dan nomor kasus dibentuk otomatis."
+      confirm-label="Ya, registrasi"
+      :loading="menyimpan"
+      keep-open
+      @confirm="registrasi"
+    />
   </section>
 </template>

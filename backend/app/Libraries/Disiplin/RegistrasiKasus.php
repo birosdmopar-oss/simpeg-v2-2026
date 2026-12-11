@@ -31,6 +31,7 @@ final class RegistrasiKasus extends LayananDisiplin
     public const PESAN_TERLAPOR = 'Terlapor harus pegawai aktif berjenis PNS atau PPPK.';
 
     /** `id_jenis_pegawai` → `dis_kasus.jenis_asn` (CPNS tercatat sebagai PNS). */
+    /** `id_jenis_pegawai` 1 = PNS termasuk CPNS (CPNS = PNS, DBV-501 §3.2), 6 = PPPK. */
     private const JENIS_ASN = [1 => 'PNS', 6 => 'PPPK'];
 
     /** Kolom isian Tahap 1 yang dapat dikirim klien. */

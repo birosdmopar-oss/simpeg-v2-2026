@@ -11,11 +11,12 @@ use App\Libraries\ListQuery;
 /**
  * `GET disiplin/pegawai?q=&untuk=` (K-35, CR-260): pencarian pegawai aktif untuk isian terlapor dan pelapor pegawai di Tahap 1
  * (prototipe `ac()`). Hanya PIC aktif [I]; kata kunci 3–50 karakter (nama atau NIP); maksimal 6 hasil; kolom hanya NIP, nama
- * bergelar, jabatan, unit (tanpa data pribadi lain). `untuk=terlapor` membatasi ke PNS/PPPK [I] (validasi registrasi tetap berlaku).
+ * bergelar, jabatan, unit (tanpa data pribadi lain). `untuk=terlapor` membatasi ke PNS (termasuk CPNS)/PPPK (CR-261); tanpa `untuk` (pelapor) tidak disaring.
  */
 final class PencarianPegawaiDisiplin extends LayananDisiplin
 {
     /** `id_jenis_pegawai` yang boleh menjadi terlapor (PNS termasuk CPNS, PPPK), sama dengan `RegistrasiKasus`. */
+    /** `id_jenis_pegawai` 1 = PNS termasuk CPNS (CPNS tidak punya jenis sendiri; dibedakan lewat pangkat), 6 = PPPK. */
     private const JENIS_TERLAPOR = [1, 6];
 
     /**
@@ -39,7 +40,8 @@ final class PencarianPegawaiDisiplin extends LayananDisiplin
             throw ValidationException::forField('q', "Kata kunci maksimal {$this->config->pegawaiCariMaks} karakter.");
         }
 
-        if (! in_array($untuk, ['', 'terlapor', 'pelapor'], true)) {
+        // CR-261: hanya terlapor yang disaring; pencarian pelapor pegawai dikirim tanpa `untuk`.
+        if (! in_array($untuk, ['', 'terlapor'], true)) {
             throw ValidationException::forField('untuk', 'Nilai untuk tidak valid.');
         }
 

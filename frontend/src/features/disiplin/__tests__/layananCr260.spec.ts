@@ -32,6 +32,12 @@ describe('CR-260 klien API', () => {
     expect(hasil).toHaveLength(1)
   })
 
+  it('CR-261: pencarian pelapor tanpa `untuk` (pelapor tidak disaring)', async () => {
+    get.mockResolvedValueOnce({ data: { items: [] } } as never)
+    await disiplinService.cariPegawai('siti', 'pelapor')
+    expect(get).toHaveBeenCalledWith('/disiplin/pegawai', { params: { q: 'siti' } })
+  })
+
   it('K-38: unduh berkas lewat endpoint Disiplin (blob), bukan URL/izin kepegawaian', async () => {
     const blob = new Blob(['%PDF'], { type: 'application/pdf' })
     get.mockResolvedValueOnce({ data: blob, headers: { 'content-disposition': 'attachment; filename="D1.2.pdf"' } } as never)

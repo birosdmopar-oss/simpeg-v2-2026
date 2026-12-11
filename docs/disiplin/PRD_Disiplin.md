@@ -1,9 +1,9 @@
-# PRD Modul Disiplin v1.3 — Sistem Disiplin Terintegrasi (SIMPEG v2)
+# PRD Modul Disiplin v1.4 — Sistem Disiplin Terintegrasi (SIMPEG v2)
 
 | Butir | Isi |
 |---|---|
 | Dokumen | `docs/disiplin/PRD_Disiplin.md` — acuan utama coder/agen AI modul Disiplin Terintegrasi |
-| Versi | **v1.3 — BERLAKU** (lihat Lampiran D) |
+| Versi | **v1.4 — BERLAKU** (lihat Lampiran D) |
 | Status | **BERLAKU** sejak 09-12-2026: disetujui Sahisnu (pemilik produk, reviewer CR + DB Validator); register keputusan §12 dijawab Sahisnu 09-12-2026. Gerbang koding §0.1 butir PRD terpenuhi; berikutnya M0 lalu DBV-501 (§10) |
 | Prinsip | **"Lingkup SK dulu"**: yang diminta SK Sesmen No. SK/116/2026 dibangun; selebihnya backlog [R §2]. **"Pakai yang ada"**: master dan riwayat hukdis, hari libur, `audit_logs`, notifikasi Inbox v2 + FCM, penyimpanan berkas, PDF/Excel dipakai ulang; hal yang belum ada (penugasan petugas modul, parameter tenggat, matriks kewenangan, kode alasan) menjadi milik modul [R §6] |
 | Basis kode | Rujukan `path:baris` disusun pada `main` **`17d6cb0`**; dicek ulang di M0 pada `main` **`16c4d55`** (sudah di-merge ke `fitur/disiplin`); tiga rujukan frontend yang bergeser diperbarui (`docs/disiplin/M0_Laporan_Pemahaman.md` §2) |
@@ -328,7 +328,7 @@ akhir dibekukan di README `Controllers/Api/Disiplin` pada task masing-masing [I]
 |---|---|---|---|---|
 | GET | `saya` | role 1–7 | peran petugas aktif akun (`pic`, `keuangan`), flag menu (`menu_petugas`, `menu_pegawai`, `menu_pengaturan`), jumlah tugas (badge) | MAKE-503 |
 | GET | `referensi` | P, K | opsi: sumber (7), pola Tabel 1 (14), kategori keterkaitan, kewenangan (5), kode alasan, jenis dokumen, jenis hukuman aktif per `untuk`, pejabat penetap dari matriks, parameter | MAKE-503 |
-| GET | `pegawai?q=&untuk=` | P (PIC) | pencarian terlapor/pelapor pegawai: `q` 3–50 karakter (422 bila kurang), maks 6 pegawai aktif, kolom `nip`, `nama`, `jabatan`, `unit`; `untuk=terlapor` hanya PNS/PPPK (K-35) | CR-260 |
+| GET | `pegawai?q=&untuk=` | P (PIC) | pencarian terlapor/pelapor pegawai: `q` 3–50 karakter (422 bila kurang), maks 6 pegawai aktif, kolom `nip`, `nama`, `jabatan`, `unit`; `untuk=terlapor` hanya PNS (termasuk CPNS) / PPPK; tanpa `untuk` (pelapor) semua pegawai aktif; nilai `untuk` lain → 422 (K-35, CR-261) | CR-260, CR-261 |
 | GET, POST | `pengaturan/petugas` | A | daftar (dengan `aksi`) / tambah `{id_pengguna, peran}` | MAKE-503 |
 | GET | `pengaturan/petugas/kandidat?q=` | A | akun aktif role 2 milik pegawai aktif, belum ditugaskan pada peran itu | MAKE-503 |
 | PATCH | `pengaturan/petugas/{id}/status` | A | aktifkan/nonaktifkan `{status: 1|2}` | MAKE-503 |
@@ -666,7 +666,10 @@ Dashboard (bar horizontal, KPI), Unduh laporan (pratinjau tabel + `UiExportMenu`
 unduh), Validasi Promosi/Mutasi, Pengaturan 5 tab (tabel ⋮: Edit → Aktifkan/Nonaktifkan → Hapus; parameter berupa tabel dengan
 isian angka + simpan per baris dengan `ConfirmDialog`; jenis hukuman: kolom terkunci tampil disabled dengan tooltip "Sudah dipakai
 kasus"), Jejak Audit (filter `UiDrawer` + `UiChip`). **AC-D10.1** urutan ⋮ sesuai AGENTS.md §1; **AC-D10.2** label kebijakan
-internal pada P05/P08; **AC-D10.3** grafik/bar memakai teks angka yang sama dengan `"<5"`.
+internal pada P05/P08; **AC-D10.3** grafik/bar memakai teks angka yang sama dengan `"<5"`. **Tambah petugas** (K-40): pegawai
+dipilih lewat pencarian nama/NIP dengan pola Registrasi (min. 3 huruf, maks 6 hasil, jabatan · unit, kartu pegawai + "Ganti",
+daftar hasil ke bawah); akses pencarian untuk Super Admin (role 1) disediakan di MAKE-510 (endpoint kandidat atau
+`disiplin/pegawai` diperluas). **AC-D10.4** Tambah petugas tidak memakai input NIP polos.
 
 ### 7.11 D-11 — Jalur Kode Etik (MAKE-512, dicadangkan)
 
@@ -774,6 +777,9 @@ K-13: C sekarang, A bila platform dapat mengekspor; K-27: A sekarang, B backlog)
 nama/NIP untuk terlapor dan pelapor, ubah isian Tahap 1, urutan pilihan kasus induk, dan otorisasi unduhan lewat modul Disiplin.
 Pencarian kasus induk di server masuk backlog. Tidak ada butir register yang menahan task.
 
+**Status 11-12-2026 (CR-261):** hasil cek visual MAKE-505: K-35 direvisi (saringan hanya terlapor, CPNS ikut, daftar hasil ke
+bawah), + K-39 (konfirmasi Registrasi) dan K-40 (pencarian pegawai di Tambah petugas, irisan 4). Tidak ada butir yang menahan task.
+
 | ID | Pertanyaan | Opsi | Saran | Menahan | Keputusan |
 |---|---|---|---|---|---|
 | K-1 | **Nilai P05** (unggah dokumen sejak tanggal dokumen) dan **P08** (lama setiap tahap) — kebijakan internal, bukan SK | **A** pakai nilai prototipe (P05 = 3 HK, P08 = 10 HK) sebagai nilai awal berlabel "kebijakan internal", dapat diubah Super Admin. **B** nilai lain dari Biro SDMO sebelum seeder | **A**; Biro SDMO menetapkan sebelum go-live lewat menu Pengaturan (tanpa perubahan kode) | Seeder DBV-501 (tidak menahan bila A) | ✔ Saran disetujui (09-12-2026) |
@@ -810,10 +816,12 @@ Pencarian kasus induk di server masuk backlog. Tidak ada butir register yang men
 | K-32 | **Kode alasan hasil `gabung`** | Wajib kode kelompok gabung seperti `hentikan`/`alihkan`; karena kelompok gabung hanya G01, FE mengisinya otomatis tanpa pilihan | Sesuai opsi | MAKE-504, MAKE-505 | ✔ Diputuskan Sahisnu (11-12-2026) |
 | K-33 | **Pelapor pegawai = terlapor** | Ditolak (422): pelapor pegawai tidak boleh orang yang sama dengan terlapor | Sesuai opsi | MAKE-504 | ✔ Diputuskan Sahisnu (11-12-2026) |
 | K-34 | **Pangkat terlapor** (snapshot registrasi) | PNS: riwayat KP terakhir yang **Disetujui** (snapshot `pegawai_kp`, bukan pengajuan berstatus Menunggu, CR-228); PPPK: `gol_pppk` jabatan | Sesuai opsi | MAKE-504 | ✔ Diputuskan Sahisnu (11-12-2026) |
-| K-35 | **Memilih terlapor & pelapor pegawai** di Registrasi: ketik NIP atau cari nama? | A: input NIP saja; B: pencarian nama/NIP seperti prototipe `ac()` | B — endpoint `GET disiplin/pegawai?q=&untuk=`: hanya PIC aktif, `q` ≥ 3 karakter (422 bila kurang), maks 6 pegawai aktif, kolom hanya NIP, nama, jabatan, unit; `untuk=terlapor` hanya PNS/PPPK. Setelah dipilih tampil kartu pegawai dengan tombol "Ganti" | MAKE-505 | ✔ Diputuskan Sahisnu (11-12-2026): B, berlaku untuk terlapor dan pelapor pegawai (CR-260) |
+| K-35 | **Memilih terlapor & pelapor pegawai** di Registrasi: ketik NIP atau cari nama? | A: input NIP saja; B: pencarian nama/NIP seperti prototipe `ac()` | B — endpoint `GET disiplin/pegawai?q=&untuk=`: hanya PIC aktif, `q` ≥ 3 karakter (422 bila kurang), maks 6 pegawai aktif, kolom hanya NIP, nama, jabatan, unit; `untuk=terlapor` hanya PNS/PPPK. Setelah dipilih tampil kartu pegawai dengan tombol "Ganti" | MAKE-505 | ✔ Diputuskan Sahisnu (11-12-2026): B, berlaku untuk terlapor dan pelapor pegawai (CR-260). Revisi 11-12-2026 (CR-261): saringan PNS/PPPK **hanya untuk terlapor** dan CPNS ikut (CPNS = `id_jenis_pegawai` 1); pelapor pegawai dicari tanpa saringan; daftar hasil selalu membuka ke bawah kotak, tidak menutupi label |
 | K-36 | **Ubah isian registrasi** setelah kasus dibuat? | A: tidak bisa; B: bisa selama Tahap 1 berjalan | B — form yang sama dengan Registrasi di panel Tahap 1, simpan lewat ConfirmDialog (FD-07), hanya kolom yang berubah dikirim (`PATCH kasus/{id}/isian`); terkunci (baca saja) setelah Tahap 1 diselesaikan | MAKE-505 | ✔ Diputuskan Sahisnu (11-12-2026): B (CR-260) |
 | K-37 | **Pilihan kasus induk** (hasil Tahap 2 "gabung") | A: 100 kasus aktif terbaru; B: pencarian server | A — kasus dengan terlapor yang sama di atas, label "nomor · nama terlapor"; kasus itu sendiri tidak ditawarkan | MAKE-505 | ✔ Diputuskan Sahisnu (11-12-2026): A; B masuk backlog (CR-260) |
 | K-38 | **Unduh berkas dokumen kasus** memakai helper unduhan bersama (`berkasUnduhan` kepegawaian)? | A: helper bersama; B: helper khusus Disiplin | A — helper hanya mengambil blob dan menyimpan; URL-nya endpoint Disiplin `kasus/{id}/dokumen/{idDokumen}/berkas` sehingga akses dicek `AksesKasus` (petugas/pihak kasus), bukan izin kepegawaian | MAKE-505 | ✔ Diputuskan Sahisnu (11-12-2026): A, akses tetap lewat modul Disiplin (diverifikasi CR-260) |
+| K-39 | **Konfirmasi tombol Registrasi** (Simpan Registrasi Temuan) | A: langsung simpan; B: `ConfirmDialog` seperti prototipe `CONF_ACT.registrasi` | B — "Registrasi temuan?" · "Temuan akan diregistrasi dan nomor kasus dibentuk otomatis."; request dikirim sesudah dikonfirmasi. Semua tombol submit/lanjut yang ada di `CONF_ACT` prototipe wajib dikonfirmasi (FD-07) | MAKE-505 | ✔ Diputuskan Sahisnu (11-12-2026): B (CR-261) |
+| K-40 | **Tambah petugas** (Pengaturan, Super Admin) memilih pegawai | A: kandidat `pengaturan/petugas/kandidat?q=` apa adanya; B: pola pencarian nama/NIP yang sama dengan Registrasi (min. 3 huruf, maks 6, jabatan · unit, kartu pegawai) | B — dikerjakan di irisan 4 (MAKE-510 akses endpoint untuk role 1, MAKE-511 layar Pengaturan › Petugas dan peran) | MAKE-510, MAKE-511 | ✔ Diputuskan Sahisnu (11-12-2026): B |
 
 ## 13. Risiko
 
@@ -956,3 +964,4 @@ Dicek di `main` `17d6cb0` (riset 09-12-2026).
 | v1.1 | 09-12-2026 | §7.1 mengikuti DBV-501 yang disetujui: + `dis_penomoran`, seed 23 jenis hukuman / 23 jenis dokumen, `sha256` dokumen, snapshot terlapor tambahan, pemetaan `jenis_hukdis` lewat command; daftar satker penempatan (DBV-501 §8.1) |
 | v1.2 | 11-12-2026 | Register §12: + K-29..K-34 (keputusan Sahisnu atas asumsi [I] MAKE-504); §7.5 + AC-D05.9 penanda itikad buruk Tahap 5 (K-31) |
 | v1.3 | 11-12-2026 | Register §12: + K-35..K-38 (keputusan Sahisnu atas asumsi [I] MAKE-505, CR-260); §6.1 + `GET pegawai?q=&untuk=`; pencarian kasus induk di server masuk backlog |
+| v1.4 | 11-12-2026 | Hasil cek visual MAKE-505 (CR-261): K-35 direvisi (saringan PNS/PPPK termasuk CPNS hanya untuk terlapor; daftar hasil ke bawah), + K-39 konfirmasi Registrasi, + K-40 pencarian pegawai di Tambah petugas (§7.10, AC-D10.4); §6.1 `pegawai?q=&untuk=` diperbarui |

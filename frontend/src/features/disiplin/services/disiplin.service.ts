@@ -84,9 +84,13 @@ export const disiplinService = {
     return data
   },
 
-  /** K-35: pencarian pegawai aktif (PIC; min. 3 huruf, maks 6); `untuk=terlapor` hanya PNS/PPPK. */
+  /**
+   * K-35: pencarian pegawai aktif (PIC; min. 3 huruf, maks 6). CR-261: hanya terlapor yang disaring (`untuk=terlapor`, PNS
+   * termasuk CPNS / PPPK); pelapor dicari tanpa `untuk` (semua pegawai aktif).
+   */
   async cariPegawai(q: string, untuk: 'terlapor' | 'pelapor'): Promise<PegawaiRingkas[]> {
-    const { data } = await api.get<{ items: PegawaiRingkas[] }>(`${BASIS_DISIPLIN}/pegawai`, { params: { q: q.trim(), untuk } })
+    const params = untuk === 'terlapor' ? { q: q.trim(), untuk } : { q: q.trim() }
+    const { data } = await api.get<{ items: PegawaiRingkas[] }>(`${BASIS_DISIPLIN}/pegawai`, { params })
     return data.items
   },
 
