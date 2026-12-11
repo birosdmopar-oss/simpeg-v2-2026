@@ -6,7 +6,8 @@
 **Alur:** PR akhir modul `[CR][DBV] Modul Disiplin Terintegrasi` (PR #49, draft). DB Validator me-review dokumen dan migration
 di branch ini; sesudah approve, branch digabung ke `fitur/disiplin` dan status di bawah diperbarui.
 
-**Status:** menunggu review DB Validator; CI hijau @`72f5024`.
+**Status:** ✅ APPROVE WS-2 (DB Validator) @`ffebabf`, 11-12-2026. CI hijau @`72f5024` (kode sama; `ffebabf` hanya dokumen).
+Digabung ke `fitur/disiplin`; ke `main` bersama seluruh modul (M8, PR #49).
 
 **Penulis:** pelaksana modul Disiplin, 11-12-2026.
 
@@ -89,9 +90,9 @@ SELECT benturan, COUNT(*) FROM dis_verifikasi GROUP BY benturan;   -- informasi 
 
 ## 7. Checklist DB Validator
 
-- [ ] Kolom NULL tanpa bawaan sesuai K-29; COMMENT menjelaskan domain.
-- [ ] CHECK `IN (0, 1)` dipertahankan.
-- [ ] Tanpa migrasi data; arti 0/1 lama tidak berubah.
-- [ ] `down()` fail-closed bila ada NULL.
-- [ ] Migration DBV-501 tidak diedit; urutan versi benar.
+- [x] Kolom NULL tanpa bawaan sesuai K-29; COMMENT menjelaskan domain.
+- [x] CHECK `IN (0, 1)` dipertahankan.
+- [x] Tanpa migrasi data; arti 0/1 lama tidak berubah.
+- [x] `down()` fail-closed bila ada NULL.
+- [x] Migration DBV-501 tidak diedit; urutan versi benar.
 - [x] CI hijau di MySQL 8.0 dan MariaDB 10.4 (run 48709555445).
