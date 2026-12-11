@@ -9,7 +9,7 @@ import { computed } from 'vue'
 import { UiButton, UiNotice } from '@/shared/ui'
 
 import { CARA_MENGISI, NAMA_TAHAP } from '../constants'
-import { butirLengkapi, kurangKosong, teksTenggat } from '../kasus'
+import { butirLengkapi, dokumenSesuaiHasil, kurangKosong, teksTenggat } from '../kasus'
 import type { BarisDokumen, DetailKasus, KasusItem, ReferensiDisiplin } from '../types'
 
 import DaftarDokumenTahap from './DaftarDokumenTahap.vue'
@@ -38,7 +38,12 @@ const verifikasi = computed(() => props.detail.isian?.verifikasi ?? null)
 const barisDokumen = computed<BarisDokumen[]>(() => {
   const jalur = kasus.value.jalur ?? 'disiplin'
   const jenis = (props.referensi?.jenis_dokumen ?? []).filter(
-    (j) => j.tahap === kasus.value.tahap && j.status === 1 && (j.jalur === 'semua' || j.jalur === jalur),
+    (j) =>
+      j.tahap === kasus.value.tahap &&
+      j.status === 1 &&
+      (j.jalur === 'semua' || j.jalur === jalur) &&
+      // CR-262: dokumen Tahap 2 mengikuti hasil; dokumen yang sudah diunggah tetap tampil.
+      (dokumenSesuaiHasil(j.tahap, j.kode, verifikasi.value?.hasil) || props.detail.dokumen.some((d) => d.kode === j.kode)),
   )
   const kode = new Set(jenis.map((j) => j.kode))
   const tambahan = kurang.value.dokumen.filter((k) => !kode.has(k)).map((k) => ({ kode: k, nama: k }))
@@ -62,7 +67,7 @@ const tahapTersedia = computed(() => kasus.value.tahap <= 2)
     <div class="flex flex-wrap items-baseline justify-between gap-2">
       <h2 id="disiplin-panel-judul" class="text-base font-semibold text-slate-900">Tahap {{ kasus.tahap }} · {{ NAMA_TAHAP[kasus.tahap] }}</h2>
       <p class="text-sm" :class="kasus.lewat_hari && kasus.lewat_hari > 0 ? 'font-medium text-red-700' : 'text-slate-500'">
-        Tenggat: {{ teksTenggat(kasus.batas_tahap, kasus.lewat_hari) }}
+        Tenggat: {{ teksTenggat(kasus.batas_tahap, kasus.lewat_hari, kasus.sisa_hari_kerja) }}
       </p>
     </div>
 

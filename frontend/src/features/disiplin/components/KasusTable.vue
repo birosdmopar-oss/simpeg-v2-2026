@@ -70,7 +70,7 @@ const TH = 'px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide te
               <UiBadge :tone="TONE_KEADAAN[row.keadaan]" size="sm">{{ LABEL_KEADAAN[row.keadaan] }}</UiBadge>
             </td>
             <td class="whitespace-nowrap px-4 py-3" :class="row.lewat_hari && row.lewat_hari > 0 ? 'font-medium text-red-700' : 'text-slate-600'">
-              {{ row.keadaan === 'berjalan' ? teksTenggat(row.batas_tahap, row.lewat_hari) : '—' }}
+              {{ row.keadaan === 'berjalan' ? teksTenggat(row.batas_tahap, row.lewat_hari, row.sisa_hari_kerja) : '—' }}
             </td>
             <td class="sticky right-0 z-10 bg-white px-4 py-3 text-right group-hover:bg-slate-50" :class="{ 'shadow-sticky-end': actionsShadow }">
               <UiIconButton :icon="FolderOpen" :label="`Buka ${row.nomor}`" :testid="`disiplin-buka-${row.id}`" @click="emit('buka', row)" />

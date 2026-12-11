@@ -33,7 +33,7 @@ async function pasang(komponen: typeof DaftarKasusView | typeof TugasSayaView, p
 beforeEach(() => {
   resetDisiplin()
   vi.clearAllMocks()
-  svc.daftar.mockResolvedValue({ items: [itemKasus(5, { lewat_hari: 3 })], total: 1, page: 1, per_page: 20 })
+  svc.daftar.mockResolvedValue({ items: [itemKasus(5, { lewat_hari: 3, sisa_hari_kerja: null })], total: 1, page: 1, per_page: 20 })
   svc.tugas.mockResolvedValue({ kpi: { perlu_ditindak: 4, lewat_tenggat: 1, koreksi_data: 2 }, items: [itemKasus(5)], total: 1, page: 1, per_page: 20 })
 })
 afterEach(() => {
@@ -49,7 +49,7 @@ describe('AC-D04.4 kolom Aksi daftar kasus', () => {
     expect(btn.getAttribute('aria-label')).toBe('Buka DT-2026-0005')
     expect(btn.getAttribute('data-ui')).toBe('icon-button')
     expect(btn.getAttribute('data-tooltip')).toBe('Buka DT-2026-0005')
-    expect(q('[data-testid="disiplin-baris-5"]')!.textContent).toContain('Lewat 3 HK')
+    expect(q('[data-testid="disiplin-baris-5"]')!.textContent).toContain('20 Des 2026 · Lewat 3 HK')
     btn.click()
     await flushPromises()
     expect(router.currentRoute.value.fullPath).toBe('/disiplin/kasus/5')
@@ -63,13 +63,16 @@ describe('AC-D04.4 kolom Aksi daftar kasus', () => {
     expect(kpi).toContain('4')
     expect(kpi).toContain('Permohonan koreksi data')
     expect(q('[data-testid="disiplin-buka-5"]')!.getAttribute('aria-label')).toBe('Buka DT-2026-0005')
+    // CR-262: tenggat = tanggal + sisa hari kerja.
+    expect(q('[data-testid="disiplin-baris-5"]')!.textContent).toContain('20 Des 2026 · sisa 5 HK')
   })
 })
 
 describe('Daftar Kasus — saringan', () => {
-  it('saringan cepat & tahap dikirim ke API dari halaman 1', async () => {
+  it('saringan cepat & tahap dikirim ke API dari halaman 1 (CR-262: bawaan "Kasus aktif")', async () => {
     await pasang(DaftarKasusView)
-    expect(svc.daftar).toHaveBeenLastCalledWith({ q: '', tahap: null, saring: 'semua', page: 1, per_page: 20 })
+    expect(svc.daftar).toHaveBeenLastCalledWith({ q: '', tahap: null, saring: 'aktif', page: 1, per_page: 20 })
+    expect(document.body.querySelector<HTMLInputElement>('input[type="radio"][value="aktif"]')!.checked).toBe(true)
     const lewat = document.body.querySelector<HTMLInputElement>('input[type="radio"][value="lewat"]')!
     lewat.checked = true
     lewat.dispatchEvent(new Event('change'))

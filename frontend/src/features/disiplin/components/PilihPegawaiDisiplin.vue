@@ -2,15 +2,17 @@
 /**
  * Pemilih pegawai terlapor/pelapor (K-35, CR-260; prototipe v28 `ac()` + `empCard()`): kotak cari server `GET disiplin/pegawai`
  * (min. 3 huruf, maks 6 hasil, debounce `UiPencarianServer`) yang menampilkan jabatan · unit di baris kedua; sesudah memilih,
- * kotak diganti kartu pegawai (nama, NIP, jabatan, unit) dengan tombol "Ganti". Data lengkap (pangkat, atasan, dst.) disalin
- * backend saat registrasi [I: endpoint hanya mengembalikan empat kolom].
+ * kotak diganti kartu pegawai (nama, NIP, jabatan, unit) dengan tombol "Ganti".
+ * CR-262 (K-41): untuk terlapor, kartu juga memuat status kepegawaian, pangkat/golongan, dan atasan langsung dari
+ * `GET disiplin/pegawai/{nip}` (snapshot yang sama dengan registrasi). Pencarian tetap empat kolom (K-35).
  */
-import { nextTick, ref } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 
 import { UiButton, UiPencarianServer, type SaranServer } from '@/shared/ui'
 
 import { disiplinService } from '../services/disiplin.service'
-import type { PegawaiRingkas } from '../types'
+import { statusKepegawaian } from '../kasus'
+import type { PegawaiRingkas, Terlapor } from '../types'
 
 const props = withDefaults(
   defineProps<{
@@ -29,6 +31,33 @@ const emit = defineEmits<{ 'update:pegawai': [pegawai: PegawaiRingkas | null] }>
 /** Hasil pencarian terakhir, untuk memetakan NIP pilihan ke data ringkasnya. */
 let hasil: PegawaiRingkas[] = []
 const akar = ref<HTMLElement | null>(null)
+
+/** CR-262: rincian kartu terlapor; `null` = belum/gagal dimuat (baris tampil "—"). */
+const rinci = ref<Terlapor | null>(null)
+const memuatRinci = ref(false)
+let tokenRinci = 0
+
+watch(
+  () => (props.untuk === 'terlapor' ? (props.pegawai?.nip ?? null) : null),
+  async (nip) => {
+    const saya = ++tokenRinci
+    rinci.value = null
+    memuatRinci.value = false
+    if (!nip) return
+    memuatRinci.value = true
+    try {
+      const r = await disiplinService.kartuTerlapor(nip)
+      if (saya === tokenRinci) rinci.value = r
+    } catch {
+      // Kartu tetap tampil dengan "—"; snapshot lengkap tetap disalin backend saat registrasi.
+    } finally {
+      if (saya === tokenRinci) memuatRinci.value = false
+    }
+  },
+  { immediate: true },
+)
+
+const nilaiRinci = (v: string | null | undefined): string => (memuatRinci.value ? 'Memuat...' : v || '—')
 
 const keterangan = (p: PegawaiRingkas): string => [p.jabatan, p.unit].filter(Boolean).join(' · ')
 
@@ -69,11 +98,19 @@ async function ganti(): Promise<void> {
           Ganti
         </UiButton>
       </div>
-      <dl class="mt-2 grid gap-1 sm:grid-cols-[7rem_1fr]">
+      <dl class="mt-2 grid gap-1 sm:grid-cols-[9.5rem_1fr]">
         <dt class="text-slate-500">Jabatan</dt>
         <dd class="text-slate-900">{{ pegawai.jabatan || '—' }}</dd>
         <dt class="text-slate-500">Unit kerja</dt>
         <dd class="text-slate-900">{{ pegawai.unit || '—' }}</dd>
+        <template v-if="untuk === 'terlapor'">
+          <dt class="text-slate-500">Status kepegawaian</dt>
+          <dd class="text-slate-900" :data-testid="`${testid}-status`">{{ nilaiRinci(rinci ? statusKepegawaian(rinci) : null) }}</dd>
+          <dt class="text-slate-500">Pangkat/golongan</dt>
+          <dd class="text-slate-900" :data-testid="`${testid}-pangkat`">{{ nilaiRinci(rinci?.pangkat_gol) }}</dd>
+          <dt class="text-slate-500">Atasan langsung</dt>
+          <dd class="text-slate-900" :data-testid="`${testid}-atasan`">{{ nilaiRinci(rinci?.nama_atasan) }}</dd>
+        </template>
       </dl>
       <p class="mt-2 text-xs text-slate-500">Diambil otomatis dari SIMPEG; tidak dapat diubah di sini.</p>
       <p v-if="error" role="alert" class="mt-1 text-caption text-danger" :data-testid="`${testid}-galat`">{{ error }}</p>

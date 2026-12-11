@@ -13,6 +13,10 @@ import { computed, ref, watch } from 'vue'
 import { UiCheckbox, UiRadioGroup, UiSelect, UiTextarea, UiTextField } from '@/shared/ui'
 
 import {
+  CATATAN_GABUNG,
+  DASAR_BENTURAN,
+  DASAR_JALUR,
+  DASAR_KEWENANGAN,
   KODE_GABUNG,
   OPSI_BENTURAN,
   OPSI_BENTURAN_PIHAK,
@@ -126,7 +130,7 @@ const keadaan = (kolom: string) => (props.galat[kolom] ? 'error' : 'default')
       :options="OPSI_JALUR"
       label="Jalur penanganan"
       :state="keadaan('jalur')"
-      :help-text="galat.jalur"
+      :help-text="galat.jalur ?? DASAR_JALUR"
       data-testid="disiplin-v-jalur"
       @update:model-value="pilih('jalur', $event)"
     />
@@ -140,7 +144,7 @@ const keadaan = (kolom: string) => (props.galat[kolom] ? 'error' : 'default')
         required
         :disabled="hasil === 'alihkan'"
         :state="keadaan('kewenangan')"
-        :help-text="galat.kewenangan ?? (hasil === 'alihkan' ? 'Mengikuti hasil Dialihkan.' : undefined)"
+        :help-text="galat.kewenangan ?? (hasil === 'alihkan' ? 'Mengikuti hasil Dialihkan.' : DASAR_KEWENANGAN)"
         data-testid="disiplin-v-kewenangan"
         @update:model-value="pilih('kewenangan', $event)"
       />
@@ -197,7 +201,7 @@ const keadaan = (kolom: string) => (props.galat[kolom] ? 'error' : 'default')
         searchable
         required
         :state="keadaan('id_kasus_induk')"
-        :help-text="galat.id_kasus_induk"
+        :help-text="galat.id_kasus_induk ?? CATATAN_GABUNG"
         data-testid="disiplin-v-induk"
         @update:model-value="emit('simpan', { id_kasus_induk: $event === '' ? null : Number($event) })"
       />
@@ -232,6 +236,7 @@ const keadaan = (kolom: string) => (props.galat[kolom] ? 'error' : 'default')
         :help-text="galat.benturan ?? (v?.benturan ? undefined : 'Wajib dijawab; tidak ada pilihan bawaan.')"
         @update:model-value="pilihBenturan"
       />
+      <p class="text-xs text-slate-500" data-testid="disiplin-v-benturan-acuan">{{ DASAR_BENTURAN }}</p>
       <template v-if="v?.benturan === 'ada'">
         <div class="grid gap-4 sm:grid-cols-2">
           <UiSelect

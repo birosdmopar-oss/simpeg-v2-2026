@@ -124,7 +124,9 @@ blokir_promosi, berdampak_keuangan, keterangan_keuangan, pemberhentian, order, s
 
 Semua endpoint di bawah: filter route role 2; peran dicek service. Kasus di luar cakupan peran → 404 `Kasus tidak ditemukan.`
 Tanggal "hari ini" = WIB. Tenggat tahap (`batas_tahap`) = mulai tahap + **P08** hari kerja (kalender hari libur SIMPEG); lewat
-tenggat hanya penanda (`lewat_hari` = hari kerja sesudah batas, FD-19), tidak menghalangi.
+tenggat hanya penanda (`lewat_hari` = hari kerja sesudah batas, FD-19), tidak menghalangi. `sisa_hari_kerja` (CR-262) = hari kerja
+sesudah hari ini sampai batas (0 bila batas = hari ini; `null` bila sudah lewat, kasus tidak berjalan, atau tanpa batas); FE
+menampilkan "18 Des 2026 · sisa 5 HK" atau "18 Des 2026 · Lewat 3 HK".
 
 ### `GET tugas` (P)
 
@@ -134,9 +136,10 @@ tenggat hanya penanda (`lewat_hari` = hari kerja sesudah batas, FD-19), tidak me
 ### `GET kasus?q=&tahap=&saring=&page=&per_page=` (P, K)
 
 - `q` = nomor / nama terlapor / NIP terlapor; `tahap` 1..9; `saring` `aktif` (berjalan) | `lewat` (berjalan, batas < hari ini) |
-  `selesai` | `tidak` (tidak dilanjutkan) | `semua` (bawaan [I]). Nilai lain → 422. Urut terbaru dulu.
+  `selesai` | `tidak` (tidak dilanjutkan) | `semua` (bawaan API [I]). Nilai lain → 422. Urut terbaru dulu. Layar Daftar Kasus
+  membuka dengan saringan `aktif` (CR-262; bawaan API tetap `semua`).
 - Item PIC: `{id, nomor, jalur, tahap, keadaan, mode, terlapor{…}, sumber, tgl_diterima, tahap_mulai, batas_tahap, lewat_hari,
-  nomor_arsip, dibuat_pada}`. Item K (hanya kasus tahap ≥ 6 berdampak keuangan, FD-06): `{id, nomor, tahap, keadaan, mode,
+  sisa_hari_kerja, nomor_arsip, dibuat_pada}`. Item K (hanya kasus tahap ≥ 6 berdampak keuangan, FD-06): `{id, nomor, tahap, keadaan, mode,
   terlapor{…}, nomor_arsip, dibatalkan}`. Uraian dan identitas pelapor tidak pernah ada di daftar.
 - `terlapor` = snapshot saat registrasi `{nip, nama, jabatan, unit, satker, pangkat_gol, nama_atasan, jenis_asn, penempatan}`.
 
@@ -151,6 +154,15 @@ tenggat hanya penanda (`lewat_hari` = hari kerja sesudah batas, FD-19), tidak me
 - FE (prototipe `ac()`): pencarian mulai 3 huruf, debounce, hasil menampilkan jabatan dan unit, lalu kartu pegawai terpilih.
   Daftar hasil selalu membuka ke bawah kotak (`UiPencarianServer tetap-di-bawah`, CR-261). Pencarian pelapor tanpa `untuk`.
 - Irisan 4 (K-40): Super Admin memakai pola pencarian yang sama di Pengaturan › Tambah petugas; akses role 1 disediakan MAKE-510.
+- FE menggulir halaman saat daftar hasil terbuka agar hingga 6 hasil terlihat (CR-262).
+
+### `GET pegawai/{nip}` (PIC) — kartu terlapor sebelum registrasi (K-41, CR-262)
+
+- Hanya **PIC aktif** (403 `bukan_petugas_aktif`). Pegawai aktif PNS (termasuk CPNS)/PPPK → 200 `{nip, nama, jabatan, unit, satker,
+  pangkat_gol, nama_atasan, jenis_asn, penempatan}` = snapshot yang akan disalin saat registrasi (bentuk sama dengan
+  `kasus.terlapor`; atasan langsung K-30, pangkat K-34). Selain itu (tidak ada, tidak aktif, bukan PNS/PPPK, NIP tidak valid) → 404.
+- Daftar pencarian tetap empat kolom (K-35); kartu ini hanya dimuat setelah PIC memilih terlapor [I]. FE menampilkan status
+  kepegawaian (PNS, **CPNS** bila pangkat bertanda CPNS [I], PPPK), pangkat/golongan, dan atasan langsung seperti prototipe.
 
 ### `POST kasus` (P) — registrasi Tahap 1 → 201 detail
 
@@ -179,7 +191,7 @@ PIC:
 ```json
 {
   "kasus": {"id": 1, "nomor": "DT-2026-0001", "tahun": 2026, "jalur": "disiplin", "tahap": 2, "keadaan": "berjalan", "mode": "normal",
-            "tahap_mulai": "…", "batas_tahap": "…", "lewat_hari": 0, "terlapor": {…}, "sumber": 3, "nomor_sumber": "…",
+            "tahap_mulai": "…", "batas_tahap": "…", "lewat_hari": 0, "sisa_hari_kerja": 5, "terlapor": {…}, "sumber": 3, "nomor_sumber": "…",
             "tgl_diterima": "…", "asal_bukti": "…", "pelapor_jenis": "anonim", "uraian": "…", "kasus_induk": null,
             "kasus_tergabung": [{"id": 2, "nomor": "…"}], "itikad_buruk": false, "itikad_buruk_catatan": null,
             "nomor_arsip": null, "dibatalkan": false, "dibuat_pada": "…Z", "diubah_pada": "…Z"},

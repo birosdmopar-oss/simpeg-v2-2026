@@ -182,6 +182,36 @@ describe('Isian verifikasi (keputusan K-29 / K-31 / K-32, Kode Etik)', () => {
     expect(q('[data-testid="disiplin-v-jalur"] [data-ui="radio-alasan"]')!.getAttribute('data-tooltip')).toBe('Menunggu arahan pimpinan')
   })
 
+  it('CR-262: catatan dasar hukum Jalur, Kewenangan, Benturan; catatan Gabung pada Kasus induk', async () => {
+    await pasang(detailKasus({ verifikasi: verifikasiKosong({ hasil: 'gabung', kode_alasan: 'G01' }) }))
+    const isi = q('[data-testid="disiplin-isian-verifikasi"]')!.textContent!
+    expect(isi).toContain('SK Sesmen 116/2026 Lampiran huruf C angka 3 huruf c')
+    expect(isi).toContain('PNS: PP 94/2021 Ps 27–29 · PPPK: Permenparekraf 10/2024 Ps 24 (tata cara mengikuti ketentuan PNS)')
+    expect(q('[data-testid="disiplin-v-benturan-acuan"]')!.textContent).toBe(
+      'Acuan: SK Sesmen 116/2026 Lampiran huruf C angka 3 huruf b dan e, serta huruf A angka 2 huruf c.',
+    )
+    expect(isi).toContain('Bukti dan pelapor akan ditautkan ke kasus induk.')
+  })
+
+  it('CR-262: dokumen Tahap 2 mengikuti hasil (belum: D2.1; lanjut: D2.1, D2.2; selain lanjut: D2.1, D2.3)', async () => {
+    const kode = () => qs('[data-testid="disiplin-dok-tahap"] > li').map((e) => e.dataset.testid?.replace('disiplin-dok-', ''))
+    let w = await pasang(detailKasus())
+    expect(kode()).toEqual(['D2.1'])
+    w.unmount()
+    w = await pasang(detailKasus({ verifikasi: verifikasiKosong({ hasil: 'lanjut' }) }))
+    expect(kode()).toEqual(['D2.1', 'D2.2'])
+    w.unmount()
+    await pasang(detailKasus({ verifikasi: verifikasiKosong({ hasil: 'hentikan' }) }))
+    expect(kode()).toEqual(['D2.1', 'D2.3'])
+  })
+
+  it('CR-262: kartu ringkas memuat status kepegawaian, pangkat/golongan, atasan langsung, dan tenggat + sisa HK', async () => {
+    await pasang(detailKasus())
+    const kartu = q('[data-testid="disiplin-kartu"]')!.textContent!
+    for (const t of ['Status kepegawaian', 'Pangkat/golongan', 'Atasan langsung', '20 Des 2026 · sisa 5 HK']) expect(kartu).toContain(t)
+    expect(q('[data-testid="disiplin-panel-tahap"]')!.textContent).toContain('Tenggat: 20 Des 2026 · sisa 5 HK')
+  })
+
   it('hasil alihkan mengisi kewenangan "instansi" sekaligus', async () => {
     await pasang(detailKasus())
     svc.isian.mockResolvedValue(detailKasus())

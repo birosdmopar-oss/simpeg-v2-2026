@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Libraries\Disiplin;
 
+use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Libraries\Kepegawaian\Struktur\StrukturService;
 use App\Libraries\ListQuery;
@@ -12,11 +13,14 @@ use App\Libraries\ListQuery;
  * `GET disiplin/pegawai?q=&untuk=` (K-35, CR-260): pencarian pegawai aktif untuk isian terlapor dan pelapor pegawai di Tahap 1
  * (prototipe `ac()`). Hanya PIC aktif [I]; kata kunci 3–50 karakter (nama atau NIP); maksimal 6 hasil; kolom hanya NIP, nama
  * bergelar, jabatan, unit (tanpa data pribadi lain). `untuk=terlapor` membatasi ke PNS (termasuk CPNS)/PPPK (CR-261); tanpa `untuk` (pelapor) tidak disaring.
+ *
+ * `GET disiplin/pegawai/{nip}` (K-41, CR-262): kartu terlapor sebelum kasus dibuat = snapshot registrasi yang akan disalin
+ * (`RegistrasiKasus::snapshot()`): nama, jabatan, unit, satker, pangkat/golongan, atasan langsung, jenis ASN, penempatan. Hanya
+ * pegawai aktif PNS (termasuk CPNS)/PPPK; selain itu 404. Daftar pencarian tetap 4 kolom (K-35).
  */
 final class PencarianPegawaiDisiplin extends LayananDisiplin
 {
-    /** `id_jenis_pegawai` yang boleh menjadi terlapor (PNS termasuk CPNS, PPPK), sama dengan `RegistrasiKasus`. */
-    /** `id_jenis_pegawai` 1 = PNS termasuk CPNS (CPNS tidak punya jenis sendiri; dibedakan lewat pangkat), 6 = PPPK. */
+    /** `id_jenis_pegawai` yang boleh menjadi terlapor, sama dengan `RegistrasiKasus`: 1 = PNS termasuk CPNS (CPNS tidak punya jenis sendiri; dibedakan lewat pangkat), 6 = PPPK. */
     private const JENIS_TERLAPOR = [1, 6];
 
     /**
@@ -64,6 +68,34 @@ final class PencarianPegawaiDisiplin extends LayananDisiplin
             'jabatan' => self::kosongNull($r['jabatan']),
             'unit'    => self::kosongNull($r['unit']),
         ], $rows)];
+    }
+
+    /**
+     * Kartu terlapor (K-41): bentuk sama dengan `kasus.terlapor` pada detail kasus.
+     *
+     * @return array{nip: string, nama: mixed, jabatan: mixed, unit: mixed, satker: mixed, pangkat_gol: mixed, nama_atasan: mixed, jenis_asn: mixed, penempatan: mixed}
+     */
+    public function kartu(AksesKasus $akses, string $nip): array
+    {
+        $akses->wajibPetugas('pic');
+
+        $snapshot = preg_match('/^\d{9,30}\z/', $nip) === 1 ? (new RegistrasiKasus($this->db, $this->config))->snapshot($nip) : null;
+
+        if ($snapshot === null) {
+            throw new NotFoundException('Pegawai aktif PNS/PPPK tidak ditemukan.');
+        }
+
+        return [
+            'nip'         => $nip,
+            'nama'        => $snapshot['terlapor_nama'],
+            'jabatan'     => $snapshot['terlapor_jabatan'],
+            'unit'        => $snapshot['terlapor_unit'],
+            'satker'      => $snapshot['terlapor_satker'],
+            'pangkat_gol' => $snapshot['terlapor_pangkat_gol'],
+            'nama_atasan' => $snapshot['terlapor_nama_atasan'],
+            'jenis_asn'   => $snapshot['jenis_asn'],
+            'penempatan'  => $snapshot['penempatan'],
+        ];
     }
 
     private static function kosongNull(mixed $v): ?string

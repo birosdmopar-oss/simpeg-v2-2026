@@ -41,6 +41,7 @@ export const itemKasus = (id: number, ubah: Partial<KasusItem> = {}): KasusItem 
   terlapor,
   batas_tahap: '2026-12-20',
   lewat_hari: 0,
+  sisa_hari_kerja: 5,
   nomor_arsip: null,
   ...ubah,
 })
@@ -71,6 +72,7 @@ export function detailKasus(
     mode: 'normal',
     batas_tahap: '2026-12-20',
     lewat_hari: 0,
+    sisa_hari_kerja: 5,
     terlapor,
     sumber: 1,
     tgl_diterima: '2026-12-01',
@@ -107,5 +109,7 @@ export const referensi: ReferensiDisiplin = {
   jenis_dokumen: [
     { kode: 'D1.2', nama: 'Dokumen sumber', tahap: 1, jalur: 'semua', status: 1 },
     { kode: 'D2.1', nama: 'Berita acara verifikasi', tahap: 2, jalur: 'semua', status: 1 },
+    { kode: 'D2.2', nama: 'Surat tugas pemeriksaan', tahap: 2, jalur: 'semua', status: 1 },
+    { kode: 'D2.3', nama: 'Surat penghentian/pengalihan/penggabungan', tahap: 2, jalur: 'semua', status: 1 },
   ],
 }

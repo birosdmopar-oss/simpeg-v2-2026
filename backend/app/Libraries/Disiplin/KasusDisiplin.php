@@ -26,7 +26,8 @@ use RuntimeException;
  * - Akses lewat `AksesKasus` (BPD-1): P = PIC aktif, K = Biro Keuangan aktif (hanya kasus tahap ≥ 6 berdampak keuangan, DTO
  *   terbatas BPD-2/FD-06). Kasus di luar cakupan = 404.
  * - Identitas pelapor (NIP/nama/kontak) tidak pernah ada di daftar/detail; dibuka lewat `pelapor()` yang dicatat di audit (K-10 = A).
- * - Tenggat = tanda, bukan penghalang (FD-19): `batas_tahap` = mulai tahap + P08 hari kerja; `lewat_hari` = hari kerja sesudah batas.
+ * - Tenggat = tanda, bukan penghalang (FD-19): `batas_tahap` = mulai tahap + P08 hari kerja; `lewat_hari` = hari kerja sesudah batas;
+ *   `sisa_hari_kerja` = hari kerja sampai batas (null bila lewat/tidak berjalan, CR-262).
  */
 final class KasusDisiplin extends LayananDisiplin
 {
@@ -362,24 +363,29 @@ final class KasusDisiplin extends LayananDisiplin
             return array_map(static fn (array $r): array => self::kasusKeuangan($akses->dtoKasus($r)), $rows);
         }
 
-        $lewat = $this->penghitungLewat($rows);
+        $tenggat = $this->penghitungTenggat($rows);
 
-        return array_map(static fn (array $r): array => [
-            'id'           => (int) $r['id_kasus'],
-            'nomor'        => (string) $r['nomor'],
-            'jalur'        => (string) $r['jalur'],
-            'tahap'        => (int) $r['tahap'],
-            'keadaan'      => (string) $r['keadaan'],
-            'mode'         => (string) $r['mode'],
-            'terlapor'     => self::terlapor($r),
-            'sumber'       => (int) $r['sumber'],
-            'tgl_diterima' => $r['tgl_diterima'],
-            'tahap_mulai'  => $r['tahap_mulai'],
-            'batas_tahap'  => $r['batas_tahap'],
-            'lewat_hari'   => $lewat($r),
-            'nomor_arsip'  => $r['nomor_arsip'],
-            'dibuat_pada'  => self::iso($r['created_at']),
-        ], $rows);
+        return array_map(static function (array $r) use ($tenggat): array {
+            $t = $tenggat($r);
+
+            return [
+                'id'              => (int) $r['id_kasus'],
+                'nomor'           => (string) $r['nomor'],
+                'jalur'           => (string) $r['jalur'],
+                'tahap'           => (int) $r['tahap'],
+                'keadaan'         => (string) $r['keadaan'],
+                'mode'            => (string) $r['mode'],
+                'terlapor'        => self::terlapor($r),
+                'sumber'          => (int) $r['sumber'],
+                'tgl_diterima'    => $r['tgl_diterima'],
+                'tahap_mulai'     => $r['tahap_mulai'],
+                'batas_tahap'     => $r['batas_tahap'],
+                'lewat_hari'      => $t['lewat'],
+                'sisa_hari_kerja' => $t['sisa'],
+                'nomor_arsip'     => $r['nomor_arsip'],
+                'dibuat_pada'     => self::iso($r['created_at']),
+            ];
+        }, $rows);
     }
 
     /**
@@ -389,6 +395,8 @@ final class KasusDisiplin extends LayananDisiplin
      */
     private function kasusPic(array $k): array
     {
+        $tenggat = $this->penghitungTenggat([$k])($k);
+
         $induk = $k['id_kasus_induk'] === null ? null
             : $this->db->table('dis_kasus')->select('id_kasus, nomor')->where('id_kasus', (int) $k['id_kasus_induk'])->get()->getRowArray();
         $anak = $this->db->table('dis_kasus')->select('id_kasus, nomor')->where('id_kasus_induk', (int) $k['id_kasus'])
@@ -404,7 +412,8 @@ final class KasusDisiplin extends LayananDisiplin
             'mode'                 => (string) $k['mode'],
             'tahap_mulai'          => $k['tahap_mulai'],
             'batas_tahap'          => $k['batas_tahap'],
-            'lewat_hari'           => $this->penghitungLewat([$k])($k),
+            'lewat_hari'           => $tenggat['lewat'],
+            'sisa_hari_kerja'      => $tenggat['sisa'],
             'terlapor'             => self::terlapor($k),
             'sumber'               => (int) $k['sumber'],
             'nomor_sumber'         => $k['nomor_sumber'],
@@ -515,31 +524,37 @@ final class KasusDisiplin extends LayananDisiplin
     }
 
     /**
-     * Penghitung "Lewat n HK" untuk baris kasus (libur dimuat sekali untuk rentang terlama).
+     * Penghitung tenggat per baris kasus (FD-19, CR-262): `lewat` = hari kerja sesudah `batas_tahap` sampai hari ini (WIB);
+     * `sisa` = hari kerja sesudah hari ini sampai `batas_tahap` (0 bila batas = hari ini; null bila lewat/tidak berjalan/tanpa
+     * batas). Hari libur SIMPEG dimuat sekali untuk rentang semua baris.
      *
      * @param list<array<string, mixed>> $rows
      *
-     * @return callable(array<string, mixed>): int
+     * @return callable(array<string, mixed>): array{lewat: int, sisa: int|null}
      */
-    private function penghitungLewat(array $rows): callable
+    private function penghitungTenggat(array $rows): callable
     {
         $hariIni = self::hariIni();
         $batas   = [];
 
         foreach ($rows as $r) {
-            if ($r['keadaan'] === 'berjalan' && is_string($r['batas_tahap']) && $r['batas_tahap'] < $hariIni) {
+            if ($r['keadaan'] === 'berjalan' && is_string($r['batas_tahap'])) {
                 $batas[] = $r['batas_tahap'];
             }
         }
 
-        $libur = $batas === [] ? [] : service('hariLiburService')->tanggalLibur(min($batas), $hariIni);
+        $libur = $batas === [] ? [] : service('hariLiburService')->tanggalLibur(min([...$batas, $hariIni]), max([...$batas, $hariIni]));
 
-        return static function (array $r) use ($hariIni, $libur): int {
-            if ($r['keadaan'] !== 'berjalan' || ! is_string($r['batas_tahap']) || $r['batas_tahap'] >= $hariIni) {
-                return 0;
+        return static function (array $r) use ($hariIni, $libur): array {
+            if ($r['keadaan'] !== 'berjalan' || ! is_string($r['batas_tahap'])) {
+                return ['lewat' => 0, 'sisa' => null];
             }
 
-            return HariKerjaDisiplin::selisih($r['batas_tahap'], $hariIni, $libur);
+            if ($r['batas_tahap'] < $hariIni) {
+                return ['lewat' => HariKerjaDisiplin::selisih($r['batas_tahap'], $hariIni, $libur), 'sisa' => null];
+            }
+
+            return ['lewat' => 0, 'sisa' => HariKerjaDisiplin::selisih($hariIni, $r['batas_tahap'], $libur)];
         };
     }
 

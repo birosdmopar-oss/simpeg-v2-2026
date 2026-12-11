@@ -5,27 +5,30 @@ import { computed } from 'vue'
 import { UiBadge, UiCard } from '@/shared/ui'
 
 import { LABEL_KEADAAN, LABEL_PELAPOR, NAMA_TAHAP } from '../constants'
-import { formatTanggal, teksTenggat } from '../kasus'
+import { formatTanggal, statusKepegawaian, teksTenggat } from '../kasus'
 import type { Kasus, ReferensiDisiplin } from '../types'
 
 const props = defineProps<{ kasus: Kasus; referensi: ReferensiDisiplin | null }>()
 
 const sumber = computed(() => props.referensi?.sumber.find((s) => s.kode === props.kasus.sumber)?.label ?? null)
-const tenggat = computed(() => (props.kasus.keadaan === 'berjalan' ? teksTenggat(props.kasus.batas_tahap, props.kasus.lewat_hari) : '—'))
+const tenggat = computed(() => (props.kasus.keadaan === 'berjalan' ? teksTenggat(props.kasus.batas_tahap, props.kasus.lewat_hari, props.kasus.sisa_hari_kerja) : '—'))
 
 const baris = computed(() =>
   [
     ['Terlapor', `${props.kasus.terlapor.nama} · ${props.kasus.terlapor.nip}`],
     ['Jabatan', props.kasus.terlapor.jabatan],
     ['Unit kerja', [props.kasus.terlapor.unit, props.kasus.terlapor.satker].filter(Boolean).join(' · ') || null],
-    ['Pangkat/golongan', props.kasus.terlapor.pangkat_gol ? `${props.kasus.terlapor.pangkat_gol} (${props.kasus.terlapor.jenis_asn})` : props.kasus.terlapor.jenis_asn],
+    // CR-262: status kepegawaian, pangkat/golongan, dan atasan langsung dari snapshot terlapor (prototipe `empCard`).
+    ['Status kepegawaian', statusKepegawaian(props.kasus.terlapor)],
+    ['Pangkat/golongan', props.kasus.terlapor.pangkat_gol],
+    ['Atasan langsung', props.kasus.terlapor.nama_atasan],
     ['Tahap', `${props.kasus.tahap} · ${NAMA_TAHAP[props.kasus.tahap] ?? ''}`],
     ['Tenggat tahap', tenggat.value],
     ['Sumber', sumber.value],
     ['Informasi diterima', props.kasus.tgl_diterima ? formatTanggal(props.kasus.tgl_diterima) : null],
     ['Pelapor', props.kasus.pelapor_jenis ? LABEL_PELAPOR[props.kasus.pelapor_jenis] : null],
     ['Nomor arsip', props.kasus.nomor_arsip],
-  ].filter(([, nilai], i) => i < 6 || nilai !== null && nilai !== undefined) as [string, string | null][],
+  ].filter(([, nilai], i) => i < 8 || nilai !== null && nilai !== undefined) as [string, string | null][],
 )
 </script>
 

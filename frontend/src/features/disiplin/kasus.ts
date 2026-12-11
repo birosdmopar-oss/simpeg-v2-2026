@@ -2,7 +2,7 @@
 import type { Step } from '@/shared/ui'
 
 import { BERKAS_EKSTENSI, BERKAS_MAKS_MB, LABEL_ISIAN, NAMA_TAHAP } from './constants'
-import type { IsianRegistrasi, Kasus, Keadaan, Kurang, KasusItem } from './types'
+import type { IsianRegistrasi, Kasus, Keadaan, Kurang, KasusItem, Terlapor } from './types'
 
 export const kurangKosong = (k: Kurang | null | undefined): boolean => !k || (k.isian.length === 0 && k.dokumen.length === 0)
 
@@ -41,11 +41,30 @@ export function langkahKasus(tahap: number, keadaan: Keadaan): Step[] {
   })
 }
 
-/** Teks tenggat: "Lewat n HK" (tanda, bukan penghalang — FD-19) atau tanggal batas. */
-export function teksTenggat(batas: string | null | undefined, lewatHari: number | null | undefined): string {
+/**
+ * Teks tenggat (CR-262): tanggal batas + sisa hari kerja, mis. "18 Des 2026 · sisa 5 HK"; bila lewat
+ * "18 Des 2026 · Lewat 3 HK" (tanda, bukan penghalang — FD-19). Tanpa angka dari server, hanya tanggal.
+ */
+export function teksTenggat(
+  batas: string | null | undefined,
+  lewatHari: number | null | undefined,
+  sisaHariKerja?: number | null,
+): string {
   if (!batas) return '—'
-  if (lewatHari && lewatHari > 0) return `Lewat ${lewatHari} HK`
-  return formatTanggal(batas)
+  const tanggal = formatTanggal(batas)
+  if (lewatHari && lewatHari > 0) return `${tanggal} · Lewat ${lewatHari} HK`
+  if (sisaHariKerja !== null && sisaHariKerja !== undefined) return `${tanggal} · sisa ${sisaHariKerja} HK`
+  return tanggal
+}
+
+/**
+ * Dokumen Tahap 2 sesuai hasil verifikasi (CR-262, sama dengan `AlurKasus` dan prototipe `req()`): selalu D2.1;
+ * lanjut + D2.2; hentikan/alihkan/gabung + D2.3. Tahap lain tidak disaring.
+ */
+export function dokumenSesuaiHasil(tahap: number, kode: string, hasil: string | null | undefined): boolean {
+  if (tahap !== 2 || !/^D2\.[23]$/.test(kode)) return true
+  if (kode === 'D2.2') return hasil === 'lanjut'
+  return !!hasil && hasil !== 'lanjut'
 }
 
 const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
@@ -136,4 +155,13 @@ export function opsiKasusInduk(kandidat: KasusItem[], kasus: Pick<Kasus, 'id' | 
   const sama = lain.filter((k) => k.terlapor.nip === kasus.terlapor.nip)
   const beda = lain.filter((k) => k.terlapor.nip !== kasus.terlapor.nip)
   return [...sama, ...beda].map((k) => ({ value: String(k.id), label: `${k.nomor} · ${k.terlapor.nama}` }))
+}
+
+/**
+ * Status kepegawaian terlapor untuk kartu (CR-262, K-41): PNS/PPPK dari snapshot; CPNS dikenali dari pangkat/golongan
+ * yang memuat "CPNS" (mis. "Penata Muda (CPNS III/a)") [I].
+ */
+export function statusKepegawaian(t: Pick<Terlapor, 'jenis_asn' | 'pangkat_gol'>): string {
+  if (t.jenis_asn === 'PNS' && /\bCPNS\b/.test(t.pangkat_gol ?? '')) return 'CPNS'
+  return t.jenis_asn
 }

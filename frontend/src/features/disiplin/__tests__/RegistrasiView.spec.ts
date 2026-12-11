@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../services/disiplin.service', async (asli) => {
   const mod = await asli<typeof import('../services/disiplin.service')>()
-  return { ...mod, disiplinService: { saya: vi.fn(), referensi: vi.fn(), registrasi: vi.fn(), cariPegawai: vi.fn() } }
+  return { ...mod, disiplinService: { saya: vi.fn(), referensi: vi.fn(), registrasi: vi.fn(), cariPegawai: vi.fn(), kartuTerlapor: vi.fn() } }
 })
 
 import { UiCombobox } from '@/shared/ui'
@@ -67,6 +67,14 @@ beforeEach(() => {
   resetDisiplin()
   vi.clearAllMocks()
   svc.cariPegawai.mockImplementation(async (q: string) => [BUDI, SITI].filter((p) => p.nama.toLowerCase().includes(q.toLowerCase()) || p.nip.includes(q)))
+  svc.kartuTerlapor.mockResolvedValue({
+    ...BUDI,
+    satker: null,
+    pangkat_gol: 'Penata Muda (CPNS III/a)',
+    nama_atasan: 'Kabag Contoh',
+    jenis_asn: 'PNS',
+    penempatan: 'pusat',
+  })
 })
 afterEach(() => {
   document.body.innerHTML = ''
@@ -165,6 +173,11 @@ describe('Registrasi Temuan', () => {
     expect(kartu.textContent).toContain(BUDI.nip)
     expect(kartu.textContent).toContain('Bagian Contoh')
     expect(q('[data-testid="disiplin-reg-terlapor-cari"]')).toBeNull()
+    // CR-262 (K-41): kartu terlapor memuat status kepegawaian, pangkat/golongan, atasan langsung.
+    expect(svc.kartuTerlapor).toHaveBeenCalledWith(BUDI.nip)
+    expect(q('[data-testid="disiplin-reg-terlapor-status"]')!.textContent).toBe('CPNS')
+    expect(q('[data-testid="disiplin-reg-terlapor-pangkat"]')!.textContent).toBe('Penata Muda (CPNS III/a)')
+    expect(q('[data-testid="disiplin-reg-terlapor-atasan"]')!.textContent).toBe('Kabag Contoh')
 
     q<HTMLButtonElement>('[data-testid="disiplin-reg-terlapor-ganti"]')!.click()
     await flushPromises()
@@ -182,5 +195,17 @@ describe('Registrasi Temuan', () => {
     await tunggu(350)
     await flushPromises()
     expect(svc.cariPegawai).toHaveBeenCalledWith('siti', 'pelapor')
+  })
+
+  it('CR-262: kartu terlapor gagal dimuat tetap tampil dengan "—"; kartu pelapor tanpa baris tambahan', async () => {
+    svc.kartuTerlapor.mockRejectedValue(new Error('x'))
+    await pasang()
+    await ketik('[data-testid="disiplin-reg-terlapor-cari"] input', 'budi')
+    await tunggu(350)
+    await flushPromises()
+    document.body.querySelector<HTMLElement>('[role="listbox"] [role="option"]')!.click()
+    await flushPromises()
+    expect(q('[data-testid="disiplin-reg-terlapor-pangkat"]')!.textContent).toBe('—')
+    expect(q('[data-testid="disiplin-reg-terlapor-status"]')!.textContent).toBe('—')
   })
 })

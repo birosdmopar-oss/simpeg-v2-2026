@@ -19,6 +19,7 @@ import type {
   RiwayatKasus,
   Saring,
   SayaDisiplin,
+  Terlapor,
   Tugas,
   UnggahDokumen,
 } from '../types'
@@ -92,6 +93,12 @@ export const disiplinService = {
     const params = untuk === 'terlapor' ? { q: q.trim(), untuk } : { q: q.trim() }
     const { data } = await api.get<{ items: PegawaiRingkas[] }>(`${BASIS_DISIPLIN}/pegawai`, { params })
     return data.items
+  },
+
+  /** CR-262 (K-41): kartu terlapor dari snapshot registrasi (status kepegawaian, pangkat/golongan, atasan langsung). */
+  async kartuTerlapor(nip: string): Promise<Terlapor> {
+    const { data } = await api.get<Terlapor>(`${BASIS_DISIPLIN}/pegawai/${encodeURIComponent(nip)}`)
+    return data
   },
 
   async registrasi(isian: IsianRegistrasi): Promise<DetailKasus> {

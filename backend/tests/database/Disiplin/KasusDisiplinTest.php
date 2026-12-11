@@ -467,7 +467,10 @@ final class KasusDisiplinTest extends DatabaseTestCase
         $this->assertSame(['perlu_ditindak' => 2, 'lewat_tenggat' => 1, 'koreksi_data' => 0], $tugas['kpi']);
         $this->assertSame([$a, $b], array_column($tugas['items'], 'id'), 'urut tenggat');
         $this->assertGreaterThan(0, $tugas['items'][0]['lewat_hari']);
+        $this->assertNull($tugas['items'][0]['sisa_hari_kerja'], 'lewat tenggat: tanpa sisa');
         $this->assertSame(0, $tugas['items'][1]['lewat_hari']);
+        $this->assertSame(10, $tugas['items'][1]['sisa_hari_kerja'], 'CR-262: sisa = P08 hari kerja sejak hari ini');
+        $this->assertSame(10, $this->data($this->kirim('get', "kasus/{$b}"))['kasus']['sisa_hari_kerja']);
         $this->assertSame(2, $this->data($this->kirim('get', 'saya'))['jumlah_tugas'], 'badge = KPI');
 
         $this->assertSame([$a], array_column($this->data($this->kirim('get', 'kasus?saring=lewat'))['items'], 'id'));

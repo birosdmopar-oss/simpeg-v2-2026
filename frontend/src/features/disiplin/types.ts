@@ -72,6 +72,8 @@ export interface KasusItem {
   tahap_mulai?: string
   batas_tahap?: string | null
   lewat_hari?: number
+  /** CR-262: sisa hari kerja sampai batas (null bila lewat/tidak berjalan). */
+  sisa_hari_kerja?: number | null
   nomor_arsip: string | null
   dibuat_pada?: string
   dibatalkan?: boolean
@@ -140,6 +142,8 @@ export interface Kasus {
   tahap_mulai?: string
   batas_tahap?: string | null
   lewat_hari?: number
+  /** CR-262: sisa hari kerja sampai batas (null bila lewat/tidak berjalan). */
+  sisa_hari_kerja?: number | null
   terlapor: Terlapor
   sumber?: number
   nomor_sumber?: string | null

@@ -140,6 +140,31 @@ final class PencarianPegawaiDisiplinTest extends DatabaseTestCase
         $this->assertSame(['PNS', 'Penata Muda (CPNS III/a)'], [$terlapor['jenis_asn'], $terlapor['pangkat_gol']]);
     }
 
+    /** K-41 (CR-262): kartu terlapor = snapshot registrasi (pangkat, atasan, jenis ASN); hanya PIC; selain PNS/PPPK aktif → 404. */
+    public function testKartuTerlaporSnapshotRegistrasi(): void
+    {
+        $kabag = $this->buatJabatan()['id_jabatan'];
+        $this->buatPegawai(['nama' => 'Kabag Kartuuji', 'id_jenis_pegawai' => 1], ['id_jabatan' => $kabag]);
+        $nip = $this->buatPegawai(['nama' => 'Terlapor Kartuuji', 'id_jenis_pegawai' => 6], [
+            'id_atasan_es_1' => null,
+            'id_atasan_es_2' => null,
+            'id_atasan_es_3' => null,
+            'id_atasan_es_4' => $kabag,
+            'gol_pppk'       => 'IX',
+        ]);
+
+        $res = $this->asNip($this->pic)->get(self::URL . '/' . $nip);
+        $res->assertStatus(200);
+        $kartu = $this->json($res)['data'];
+        $this->assertSame(['nip', 'nama', 'jabatan', 'unit', 'satker', 'pangkat_gol', 'nama_atasan', 'jenis_asn', 'penempatan'], array_keys($kartu));
+        $this->assertSame([$nip, 'Terlapor Kartuuji', 'IX', 'Kabag Kartuuji', 'PPPK'], [$kartu['nip'], $kartu['nama'], $kartu['pangkat_gol'], $kartu['nama_atasan'], $kartu['jenis_asn']]);
+
+        $ptt = $this->buatPegawai(['id_jenis_pegawai' => 2]);
+        $this->asNip($this->pic)->get(self::URL . '/' . $ptt)->assertStatus(404);
+        $this->asNip($this->pic)->get(self::URL . '/bukan-nip')->assertStatus(404);
+        $this->harapGalat($this->asNip($this->petugas('keuangan'))->get(self::URL . '/' . $nip), 403, 'bukan_petugas_aktif');
+    }
+
     private function petugas(string $peran): string
     {
         $nip  = $this->buatPegawai(['id_jenis_pegawai' => 1]);

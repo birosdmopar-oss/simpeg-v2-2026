@@ -20,7 +20,8 @@ const OPSI_TAHAP = Object.entries(NAMA_TAHAP).map(([n, nama]) => ({ value: n, la
 const router = useRouter()
 const cari = ref('')
 const tahap = ref('')
-const saring = ref<string>('semua')
+// CR-262: bawaan layar "Kasus aktif"; bawaan API tetap `semua`.
+const saring = ref<string>('aktif')
 const halaman = ref(1)
 const data = ref<Halaman<KasusItem> | null>(null)
 const memuat = ref(true)

@@ -14,7 +14,16 @@ import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { Role } from '@/features/auth/types'
 import { buildNav, type NavGroup } from '@/shared/layouts/nav.config'
 
-import { butirLengkapi, galatBerkas, hariIniLokal, kurangKosong, langkahKasus, teksTenggat } from '../kasus'
+import {
+  butirLengkapi,
+  dokumenSesuaiHasil,
+  galatBerkas,
+  hariIniLokal,
+  kurangKosong,
+  langkahKasus,
+  statusKepegawaian,
+  teksTenggat,
+} from '../kasus'
 import { KUNCI_GRUP_DISIPLIN, saringMenuDisiplin } from '../navBadge'
 import { wajibPeran } from '../routes.disiplin'
 import { bodyRegistrasi, disiplinService, kodeGalat, kurangDariGalat } from '../services/disiplin.service'
@@ -158,9 +167,27 @@ describe('fungsi bantu kasus', () => {
 
   it('teksTenggat & hariIniLokal', () => {
     expect(teksTenggat('2026-03-05', 0)).toBe('5 Mar 2026')
-    expect(teksTenggat('2026-03-05', 2)).toBe('Lewat 2 HK')
+    expect(teksTenggat('2026-03-05', 2)).toBe('5 Mar 2026 · Lewat 2 HK')
     expect(teksTenggat(null, 0)).toBe('—')
+    // CR-262: tanggal + sisa hari kerja.
+    expect(teksTenggat('2026-12-18', 0, 5)).toBe('18 Des 2026 · sisa 5 HK')
+    expect(teksTenggat('2026-12-18', 0, 0)).toBe('18 Des 2026 · sisa 0 HK')
+    expect(teksTenggat('2026-12-18', 3, null)).toBe('18 Des 2026 · Lewat 3 HK')
     expect(hariIniLokal(new Date(2026, 0, 7))).toBe('2026-01-07')
+  })
+
+  it('CR-262: dokumen Tahap 2 mengikuti hasil verifikasi', () => {
+    const tampil = (hasil: string | null) => ['D2.1', 'D2.2', 'D2.3'].filter((k) => dokumenSesuaiHasil(2, k, hasil))
+    expect(tampil(null)).toEqual(['D2.1'])
+    expect(tampil('lanjut')).toEqual(['D2.1', 'D2.2'])
+    for (const h of ['hentikan', 'alihkan', 'gabung']) expect(tampil(h)).toEqual(['D2.1', 'D2.3'])
+    expect(dokumenSesuaiHasil(1, 'D1.1', null)).toBe(true)
+  })
+
+  it('CR-262: status kepegawaian PNS/CPNS/PPPK', () => {
+    expect(statusKepegawaian({ jenis_asn: 'PNS', pangkat_gol: 'Penata (III/c)' })).toBe('PNS')
+    expect(statusKepegawaian({ jenis_asn: 'PNS', pangkat_gol: 'Penata Muda (CPNS III/a)' })).toBe('CPNS')
+    expect(statusKepegawaian({ jenis_asn: 'PPPK', pangkat_gol: 'IX' })).toBe('PPPK')
   })
 
   it('bodyRegistrasi mengirim kolom pelapor sesuai jenis saja', () => {

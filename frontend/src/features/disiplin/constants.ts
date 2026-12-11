@@ -85,6 +85,14 @@ export const OPSI_BENTURAN_TINDAK = [
 
 /** K-32: kelompok gabung hanya G01, diisi otomatis tanpa pilihan. */
 export const KODE_GABUNG = 'G01'
+export const CATATAN_GABUNG = 'Bukti dan pelapor akan ditautkan ke kasus induk.'
+
+/** Catatan dasar hukum Tahap 2 (CR-262; teks sama dengan prototipe v28). */
+export const DASAR_JALUR = 'SK Sesmen 116/2026 Lampiran huruf C angka 3 huruf c'
+export const DASAR_KEWENANGAN =
+  'PNS: PP 94/2021 Ps 27–29 · PPPK: Permenparekraf 10/2024 Ps 24 (tata cara mengikuti ketentuan PNS)'
+export const DASAR_BENTURAN =
+  'Acuan: SK Sesmen 116/2026 Lampiran huruf C angka 3 huruf b dan e, serta huruf A angka 2 huruf c.'
 
 /** Nama isian untuk daftar "Lengkapi: …" (`kurang.isian`). */
 export const LABEL_ISIAN: Record<string, string> = {
