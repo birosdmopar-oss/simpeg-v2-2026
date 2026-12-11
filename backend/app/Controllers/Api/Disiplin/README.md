@@ -1,0 +1,268 @@
+# Kontrak API modul Disiplin Terintegrasi (`api/v1/disiplin`)
+
+Acuan: `docs/disiplin/PRD_Disiplin.md` v1.1 (§6.1, §7.2), skema `backend/docs/db-review/DBV-501-skema-disiplin.md`. Kontrak di sini
+dibekukan per task: MAKE-503 (fondasi), MAKE-504 (kasus Tahap 1–2). Tahap 3 dst. menyusul MAKE-506 dst.
+
+## Umum
+
+- Amplop v2 `{status, data, message}`; galat menambah `code` snake_case dan `errors.<field>` bila terkait kolom.
+- Daftar ber-halaman `{items, total, page, per_page}` (`per_page` 1..100, bawaan 20); parameter query berbentuk array → 422.
+- Waktu ISO-8601 UTC berakhiran `Z`; tanggal bisnis `YYYY-MM-DD`.
+- Filter route = gerbang kasar (`jwt` + `role:*`, lihat `Config/RoutesDisiplin.php` dan `KontrakMatriksRoleTest`). Peran petugas
+  diperiksa di service (`App\Libraries\Disiplin\AksesKasus`, BPD-1).
+- Akses: **P** = PIC Disiplin aktif, **K** = Petugas Biro Keuangan aktif, **A** = Super Admin (role 1), **G** = pegawai pemilik data.
+  Petugas aktif = penugasan `dis_petugas` status 1 + akun aktif role 2 (K-19 = A) + pegawai aktif. Akun role 2 yang bukan petugas
+  aktif pada endpoint P/K → **403 `bukan_petugas_aktif`**.
+- Status master/penugasan: 1 Aktif, 2 Tidak Aktif (10 = dihapus, tidak pernah dikirim).
+- Perubahan parameter, jenis hukuman, matriks, dan petugas tercatat di `audit_logs` (before/after) lewat model beraudit.
+
+## MAKE-503 — fondasi
+
+### `GET saya` (role 1–7)
+
+Selalu 200.
+
+```json
+{ "peran": ["pic"], "menu_petugas": true, "menu_pegawai": true, "menu_pengaturan": false, "jumlah_tugas": 3 }
+```
+
+- `peran`: peran petugas **aktif** (`keuangan`, `pic`; urut abjad). Petugas nonaktif tidak dimuat (AC-D02.1).
+- `menu_petugas` = `peran` tidak kosong; `menu_pegawai` = role 2/6/7 ber-NIP; `menu_pengaturan` = role 1.
+- `jumlah_tugas` (badge) = untuk PIC: kasus `keadaan = berjalan` + permohonan koreksi data `diajukan` (= `tugas.kpi.perlu_ditindak`
+  + `tugas.kpi.koreksi_data`, MAKE-504); selain PIC 0. Identitas pelapor tidak pernah ada di `saya*` (AC-D03.11).
+
+### `GET referensi` (P, K)
+
+```json
+{
+  "sumber": [{"kode": 1, "label": "…"}],          // 7, SK C.1.a
+  "pola": [{"kode": 1, "label": "…"}, {"kode": 0, "label": "Tidak terkait Tabel 1 …"}], // 14
+  "keterkaitan": [{"kode": "sangat_kuat", "label": "Sangat kuat"}],
+  "kewenangan": [{"kode": "atasan", "label": "…"}], // 5
+  "kode_alasan": [KodeAlasan],                    // aktif
+  "jenis_dokumen": [JenisDokumen],                // aktif
+  "jenis_hukuman": {"PNS": [JenisHukuman], "PPPK": [], "KE": []}, // aktif
+  "penetap": [{"id": 1, "penetap": "…", "level": "ppk", "pemutus": "…"}], // matriks aktif & ditetapkan
+  "parameter": [{"kode": "P02", "nilai": 3, "satuan": "hari_kerja"}]
+}
+```
+
+### Pengaturan — petugas (A)
+
+| Method | Path | Isi |
+|---|---|---|
+| GET | `pengaturan/petugas?status=&peran=&q=&page=&per_page=` | halaman `Petugas` (tanpa status 10) |
+| GET | `pengaturan/petugas/kandidat?q=&peran=` | `{items: [{id_pengguna, label}]}`; `q` 2–50 karakter, maks 20 hasil |
+| POST | `pengaturan/petugas` `{id_pengguna, peran}` | 201 `Petugas` |
+| PATCH | `pengaturan/petugas/{id}/status` `{status: 1\|2}` | 200 `Petugas` |
+| DELETE | `pengaturan/petugas/{id}` | 200 `{id}` (status 10) |
+
+`Petugas` = `{id, id_pengguna, label, nip, peran, status, akun_memenuhi_syarat, bisa_hapus, alasan_tidak_bisa_hapus, dibuat_pada,
+diubah_pada}`; `label` = "NIP - nama bergelar - jabatan".
+
+- Kandidat = akun aktif role 2 milik pegawai aktif yang belum ditugaskan (status 1/2) pada `peran` itu.
+- POST: `peran` ∉ {`pic`,`keuangan`} → 422 `errors.peran`; akun bukan kandidat → 422 `errors.id_pengguna`; sudah ditugaskan →
+  422 `petugas_duplikat`. Penugasan berstatus 10 pada pasangan yang sama diaktifkan kembali.
+- DELETE: akun sudah pernah menangani kasus (pelaku di tabel kasus/dokumen/riwayat tahap/dll.) → 422 `petugas_pernah_menangani`
+  (cukup nonaktifkan).
+- PATCH status sama → tanpa tulis/audit.
+
+### Pengaturan — parameter (GET: A, P; PUT: A)
+
+- `GET pengaturan/parameter` → `[{kode, nama, nilai, satuan, acuan, kebijakan_internal, diubah_pada}]` urut kode (P02, P03, P04, P05,
+  P07, P08, P09).
+- `PUT pengaturan/parameter/{kode}` `{nilai}` → `Parameter`. Bilangan bulat ≥ 1; satuan `tanggal` (P09) 1–28 → selain itu 422
+  `errors.nilai` (AC-D02.4). Kode tidak dikenal → 404.
+
+### Pengaturan — jenis hukuman (GET: A, P; tulis: A)
+
+| Method | Path | Isi |
+|---|---|---|
+| GET | `pengaturan/jenis-hukuman?untuk=&status=&q=&page=&per_page=` | halaman `JenisHukuman` urut `untuk` (PNS, PPPK, KE) lalu `order` |
+| POST | `pengaturan/jenis-hukuman` | 201 `JenisHukuman` |
+| PUT | `pengaturan/jenis-hukuman/{id}` | 200 `JenisHukuman` (isi lengkap) |
+| PATCH | `pengaturan/jenis-hukuman/{id}/status` `{status: 1\|2}` | 200 `JenisHukuman` |
+
+`JenisHukuman` = `{id, id_jenis_hukdis, untuk, tingkat, kelompok, nama, dasar, masa_bulan, persen_tunkin, upaya, blokir_kgb_pangkat,
+blokir_promosi, berdampak_keuangan, keterangan_keuangan, pemberhentian, order, status, terkunci, kolom_terkunci}` (tanda = boolean).
+
+- Masukan: `untuk` PNS/PPPK/KE; `tingkat` ringan/sedang/berat/sanksi_moral; `kelompok` kosong/berlaku/ditunda; `nama`, `dasar` wajib
+  ≤ 255; `masa_bulan` 0–255; `persen_tunkin` kosong atau 1–100; `upaya` keberatan/banding/tidak_ada/belum_ditetapkan; tanda 0/1;
+  `order` 1–32767; `status` 1/2; `id_jenis_hukdis` kosong atau id master `jenis_hukdis`.
+- Unik (`untuk`, `nama`) → 422 `jenis_duplikat`.
+- **Terkunci** (dipakai keputusan, upaya administratif, atau koreksi kasus; K-5 = A): mengubah `untuk`, `tingkat`, `kelompok`, `nama`,
+  `masa_bulan`, `persen_tunkin`, `upaya`, tanda blokir, `berdampak_keuangan`, atau `pemberhentian` → 422 `jenis_terkunci` dengan
+  `errors.<kolom>` per kolom yang diubah (AC-D02.5). Kolom lain dan status tetap boleh.
+
+### Pengaturan — matriks kewenangan (GET: A, P; tulis: A)
+
+| Method | Path | Isi |
+|---|---|---|
+| GET | `pengaturan/matriks` | `{items: [Matriks]}` urut `order` |
+| POST | `pengaturan/matriks` `{penetap, level, pemutus, penetapan, order?, status?}` | 201 `Matriks` |
+| PUT | `pengaturan/matriks/{id}` | 200 `Matriks` |
+| DELETE | `pengaturan/matriks/{id}` | 200 `{id}` |
+
+`Matriks` = `{id, penetap, level, level_label, pemutus, penetapan, penetapan_label, order, status, bisa_hapus, alasan_tidak_bisa_hapus}`;
+`level` ppk/jptm/jptp/adm/pgw/dir; `penetapan` `contoh` ("Contoh") / `ditetapkan` ("Ditetapkan Biro Hukum"). Penetap unik → 422
+`matriks_duplikat`; baris yang dipakai analisis kasus → DELETE 422 `matriks_dipakai`.
+
+### Pengaturan — kode alasan, jenis dokumen (A, P; hanya baca)
+
+- `GET pengaturan/kode-alasan` → `[{kode, alasan, kelompok, status}]`.
+- `GET pengaturan/jenis-dokumen` → `[{kode, nama, tahap, jalur, status}]` (`tahap` null = dokumen koreksi DK.*).
+
+### Fondasi tanpa endpoint (dipakai MAKE-504 dst.)
+
+- `HariKerjaDisiplin::tambah/selisih` (BPD-5): hari kerja = Senin–Jumat di luar hari libur berstatus 1.
+- `PenomoranDisiplin`: `DT-YYYY-NNNN`, `KD-YYYY-NNNN`, `ARS-DIS-YYYY-NNNN`; urut per jenis × tahun WIB, aman bersamaan (AC-D02.6).
+- `DokumenKasus::simpan`: berkas ≤ 10 MB, `pdf/jpg/jpeg/png`, isi dicek; versi > 1 wajib `alasan_versi` (K02/K03/K04) → 422
+  `errors.alasan_versi` atau `alasan_versi_wajib` (AC-D02.7, AC-D02.8). Path tidak pernah dikirim.
+- `AksesKasus`: PIC melihat semua kasus; Biro Keuangan hanya kasus tahap ≥ 6 berdampak keuangan dengan DTO terbatas (FD-06, BPD-2).
+
+## MAKE-504 — kasus Tahap 1 Registrasi dan Tahap 2 Verifikasi
+
+Semua endpoint di bawah: filter route role 2; peran dicek service. Kasus di luar cakupan peran → 404 `Kasus tidak ditemukan.`
+Tanggal "hari ini" = WIB. Tenggat tahap (`batas_tahap`) = mulai tahap + **P08** hari kerja (kalender hari libur SIMPEG); lewat
+tenggat hanya penanda (`lewat_hari` = hari kerja sesudah batas, FD-19), tidak menghalangi.
+
+### `GET tugas` (P)
+
+`{kpi: {perlu_ditindak, lewat_tenggat, koreksi_data}, items, total, page, per_page}`. `items` = kasus `berjalan` diurut
+`batas_tahap` menaik (tanpa batas di akhir), bentuk item = item daftar PIC.
+
+### `GET kasus?q=&tahap=&saring=&page=&per_page=` (P, K)
+
+- `q` = nomor / nama terlapor / NIP terlapor; `tahap` 1..9; `saring` `aktif` (berjalan) | `lewat` (berjalan, batas < hari ini) |
+  `selesai` | `tidak` (tidak dilanjutkan) | `semua` (bawaan [I]). Nilai lain → 422. Urut terbaru dulu.
+- Item PIC: `{id, nomor, jalur, tahap, keadaan, mode, terlapor{…}, sumber, tgl_diterima, tahap_mulai, batas_tahap, lewat_hari,
+  nomor_arsip, dibuat_pada}`. Item K (hanya kasus tahap ≥ 6 berdampak keuangan, FD-06): `{id, nomor, tahap, keadaan, mode,
+  terlapor{…}, nomor_arsip, dibatalkan}`. Uraian dan identitas pelapor tidak pernah ada di daftar.
+- `terlapor` = snapshot saat registrasi `{nip, nama, jabatan, unit, satker, pangkat_gol, nama_atasan, jenis_asn, penempatan}`.
+
+### `GET pegawai?q=&untuk=` (PIC) — pencarian terlapor/pelapor pegawai (K-35, CR-260, CR-261)
+
+- Hanya **PIC aktif** [I: Biro Keuangan tidak meregistrasi]; selain itu 403 `bukan_petugas_aktif`. `q` (nama atau NIP, tanpa beda
+  huruf besar/kecil) di-trim, **3–50 karakter** → selain itu 422 `errors.q`. `untuk` = `terlapor` (hanya PNS termasuk CPNS
+  — `id_jenis_pegawai` 1 — dan PPPK 6) | kosong (pelapor: semua pegawai aktif, tidak disaring); nilai lain (termasuk `pelapor`)
+  422 `errors.untuk` (CR-261).
+- `{items: [{nip, nama, jabatan, unit}]}` — maksimal **6**, pegawai aktif (`pegawai.status` 1), urut nama lalu NIP. Hanya empat kolom
+  itu (tanpa data pribadi lain). Validasi registrasi tetap berlaku (AC-D03.2, K-33).
+- FE (prototipe `ac()`): pencarian mulai 3 huruf, debounce, hasil menampilkan jabatan dan unit, lalu kartu pegawai terpilih.
+  Daftar hasil selalu membuka ke bawah kotak (`UiPencarianServer tetap-di-bawah`, CR-261). Pencarian pelapor tanpa `untuk`.
+- Irisan 4 (K-40): Super Admin memakai pola pencarian yang sama di Pengaturan › Tambah petugas; akses role 1 disediakan MAKE-510.
+
+### `POST kasus` (P) — registrasi Tahap 1 → 201 detail
+
+FE: tombol "Registrasi" membuka `ConfirmDialog` "Registrasi temuan?" · "Temuan akan diregistrasi dan nomor kasus dibentuk
+otomatis." sebelum request (K-39, prototipe `CONF_ACT.registrasi`).
+
+Body: `{sumber (1..7), nomor_sumber?, tgl_diterima (YYYY-MM-DD, ≤ hari ini), pelapor_jenis (pegawai|manual|anonim), nip_pelapor
+(pegawai), pelapor_nama (manual, ≤ 150), pelapor_kontak? (manual, ≤ 150), asal_bukti (wajib bila anonim, ≤ 2.000 [I]), nip_terlapor,
+uraian (≤ 2.000)}`.
+
+- 422 per kolom (AC-D03.1). Terlapor harus pegawai aktif PNS (`id_jenis_pegawai` 1, CPNS termasuk) atau PPPK (6) → selain itu
+  `errors.nip_terlapor` "Terlapor harus pegawai aktif berjenis PNS atau PPPK." (AC-D03.2). Pelapor pegawai tidak boleh sama dengan
+  terlapor (K-33).
+- Kolom pelapor yang tidak sesuai jenisnya dikosongkan (manual/anonim tanpa NIP, AC-D03.11).
+- Nomor `DT-YYYY-NNNN` (tahun WIB), Tahap 1, `berjalan`, jalur `disiplin` (AC-D03.3). Snapshot terlapor: nama bergelar, jabatan,
+  unit, satker, pangkat (PNS: `pegawai_kp` "pangkat (gol)" = riwayat KP Disetujui terakhir, bukan pengajuan Menunggu (K-34, CR-228);
+  PPPK: `gol_pppk`), `penempatan` dari nama satker (Q8), nama atasan = pemegang jabatan `id_atasan_es_4 → 3 → 2 → 1` yang terisi
+  pertama; bila jabatan itu tidak dipegang pegawai aktif, nama jabatannya. Eselon yang jabatannya dipegang terlapor sendiri (mis.
+  terlapor Kasubbag) dilewati, sehingga atasan tidak jatuh ke terlapor (K-30).
+- Kasus aktif lain atas terlapor yang sama = peringatan (`pemeriksaan_otomatis.kasus_aktif_lain`), bukan penghalang.
+
+### `GET kasus/{id}` (P, K)
+
+PIC:
+
+```json
+{
+  "kasus": {"id": 1, "nomor": "DT-2026-0001", "tahun": 2026, "jalur": "disiplin", "tahap": 2, "keadaan": "berjalan", "mode": "normal",
+            "tahap_mulai": "…", "batas_tahap": "…", "lewat_hari": 0, "terlapor": {…}, "sumber": 3, "nomor_sumber": "…",
+            "tgl_diterima": "…", "asal_bukti": "…", "pelapor_jenis": "anonim", "uraian": "…", "kasus_induk": null,
+            "kasus_tergabung": [{"id": 2, "nomor": "…"}], "itikad_buruk": false, "itikad_buruk_catatan": null,
+            "nomor_arsip": null, "dibatalkan": false, "dibuat_pada": "…Z", "diubah_pada": "…Z"},
+  "isian": {"verifikasi": {"hasil": null, "kewenangan": null, "pola_perkiraan": null, "kode_alasan": null,
+                           "tujuan_pengalihan": null, "benturan": null, "benturan_pihak": null, "benturan_uraian": null,
+                           "benturan_tindak": null, "diubah_pada": "…Z"}},
+  "kelengkapan": {"kurang": {"isian": ["hasil", "kewenangan"], "dokumen": ["D2.1"]}, "galat": {}},
+  "dokumen": [{"kode": "D1.2", "nama": "…", "aktif": {…versi terakhir…}, "versi": [{…}, …]}],
+  "pemeriksaan_otomatis": {"terlapor_terdaftar": true, "jenis_asn": "PNS", "penempatan": "pusat",
+                           "kasus_aktif_lain": [{"id": 3, "nomor": "…", "tahap": 1}]}
+}
+```
+
+- `isian.verifikasi` null sebelum Tahap 2. `kelengkapan` null bila kasus tidak berjalan; untuk tahap ≥ 3 daftar kosong sampai
+  MAKE-506. Dokumen = `{id, id_kasus, kode, versi, nomor, tanggal, penandatangan, kode_alasan, nama_berkas, ukuran, mime,
+  diunggah_peran, dibuat_pada}` (tanpa path).
+- **Identitas pelapor** (NIP, nama, kontak) tidak ada di detail (K-10 = A): lihat `GET kasus/{id}/pelapor`.
+- K (BPD-2, AC-D03.10): `{kasus: {id, nomor, tahap, keadaan, mode, terlapor, nomor_arsip, dibatalkan}, dokumen: [hanya D5.1, D8.1,
+  D8.2]}`; kasus tahap 1–5 = 404.
+
+### `GET kasus/{id}/pelapor` (P)
+
+`{jenis, nip, nama, kontak}` (pegawai: nama bergelar dari `pegawai`). Setiap pembukaan dicatat `audit_logs` entitas
+`dis_kasus_pelapor` (K-10 = A). Nama/kontak pelapor manual disamarkan (`***`) di audit tulis `dis_kasus`.
+
+### `PATCH kasus/{id}/isian` (P) → 200 detail
+
+Tahap 1 (K-36, CR-260): isian registrasi dapat diubah selama kasus di Tahap 1 dan berjalan; sesudah Tahap 1 diselesaikan
+isian Tahap 1 terkunci (FE hanya baca; BE hanya menerima kolom tahap aktif).
+
+Body: kolom isian tahap berjalan + `tahap?` (bila dikirim dan berbeda → 409 `tahap_berubah`). Kasus tidak berjalan → 409.
+
+- **Tahap 1**: kolom registrasi; seluruh isian diperiksa ulang (aturan `POST kasus`); terlapor baru → snapshot ulang.
+- **Tahap 2** (sebagian boleh; kunci yang dikirim saja; `null`/`""` mengosongkan; validasi format): `hasil`
+  (`lanjut|hentikan|alihkan|gabung`), `jalur` (`disiplin`; `kode_etik` → 422 "Jalur Kode Etik belum tersedia (menunggu arahan
+  pimpinan).", K-3), `kewenangan` (5 opsi referensi), `pola_perkiraan` (0..13), `kode_alasan` (kelompok hentikan/alihkan/gabung,
+  aktif), `tujuan_pengalihan` (≤ 255), `id_kasus_induk` (kasus lain yang ada), `benturan` (`tidak|ada`; `null` = belum dijawab), `benturan_pihak`
+  (`pic|calon_pemeriksa|pejabat|lainnya`), `benturan_uraian` (≤ 500), `benturan_tindak` (`diganti|mundur|dicatat`), `itikad_buruk`
+  (0/1, K-14) + `itikad_buruk_catatan` (≤ 500).
+- Tahap ≥ 3 → 422 `tahap_belum_tersedia` (MAKE-506 dst.).
+
+### `POST kasus/{id}/selesaikan` `{tahap}` (P) → 200 detail
+
+Baris kasus dikunci (`FOR UPDATE`); `tahap` wajib (1..9, selain itu 422 `errors.tahap`); berbeda dengan tahap tersimpan, atau kasus
+tidak berjalan → **409 `tahap_berubah`** (AC-D03.9). Urutan pemeriksaan:
+
+1. Isian tidak konsisten → **422 `isian_tidak_konsisten`**, `errors.<kolom>` (AC-D03.5): kewenangan `instansi` ⇔ hasil `alihkan`;
+   kode alasan harus kelompok yang sama dengan hasil (H01–H04 hentikan, A01–A02 alihkan, G01 gabung (K-32; FE mengisi
+   G01 otomatis)); kasus induk harus kasus lain yang berjalan; penanda itikad buruk Tahap 2 hanya untuk hasil `hentikan` dengan
+   pelapor pegawai atau manual bernama, bukan anonim (K-31; penanda Tahap 5 `tidak_terbukti` di MAKE-506).
+2. Isian/dokumen wajib kurang → **422 `tahap_belum_lengkap`**, `errors.kurang = {isian: [...], dokumen: [...]}` (AC-D03.4, AC-D03.6).
+   - Tahap 1: dokumen **D1.2**, **D1.3**.
+   - Tahap 2: isian `hasil`, `kewenangan`; `kode_alasan` bila hasil ≠ lanjut; `tujuan_pengalihan` bila alihkan; `id_kasus_induk` bila
+     gabung; `benturan_pihak/uraian/tindak` bila benturan ada. Dokumen **D2.1**; **D2.2** bila lanjut; **D2.3** bila
+     hentikan/alihkan/gabung. Pernyataan benturan wajib dijawab eksplisit (K-29, DBV-502): tanpa nilai
+     bawaan, `benturan` = `null` sampai dijawab dan masuk `kurang.isian` sebagai `benturan`; buka kembali mengosongkannya lagi.
+
+Transisi: baris `dis_tahap_log` tahap lama ditutup (`selesai`, `hari_kerja`, `lewat`), tahap baru dibuka (`batas_hari` = P08).
+
+- Tahap 1 → Tahap 2 (baris `dis_verifikasi` dibuat).
+- Tahap 2 `lanjut` → Tahap 3 (baris `dis_pemeriksaan` dibuat; kode alasan/tujuan/induk dikosongkan).
+- Tahap 2 lainnya → `keadaan = tidak_dilanjutkan`, `nomor_arsip = ARS-DIS-YYYY-NNNN` (tahun/urut kasus), `batas_tahap = null`, log
+  `tidak_lanjut` (catatan `hasil: kode`); `gabung` menautkan `id_kasus_induk` (detail induk memuat `kasus_tergabung`) (AC-D03.7).
+
+### `POST kasus/{id}/buka-kembali` `{alasan}` (P) → 200 detail (FD-20, AC-D03.8)
+
+Hanya kasus `tidak_dilanjutkan` (lainnya → 422 `bukan_tidak_dilanjutkan`); `alasan` wajib ≤ 500. Kasus → Tahap 2 `berjalan`,
+isian Tahap 2 dikosongkan (jalur tetap), `nomor_arsip`, tautan induk, dan penanda itikad buruk dilepas; dokumen lama tetap (versi
+berikutnya wajib alasan versi). Log `buka_kembali` (catatan = alasan) + Tahap 2 baru.
+
+### `POST kasus/{id}/dokumen` (P, multipart) → 201 dokumen
+
+`{kode, nomor?, tanggal?, penandatangan?, alasan_versi?, berkas}` — aturan `DokumenKasus` (MAKE-503: ≤ 10 MB, pdf/jpg/jpeg/png,
+versi > 1 wajib alasan K02–K04). Tambahan [I]: kasus harus berjalan (lainnya 422 `kasus_tidak_berjalan`), jenis dokumen
+bertahap ≤ tahap kasus dan jalurnya `semua`/jalur kasus (lainnya 422 `errors.kode`); DK.* lewat koreksi (MAKE-508).
+
+### `GET kasus/{id}/dokumen/{idDokumen}/berkas` (P; K hanya D5.1/D8.1/D8.2)
+
+Isi berkas, `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store` (BPD-6).
+Dokumen bukan milik kasus / di luar cakupan → 404. Setiap unduhan dicatat `audit_logs` entitas `dis_dokumen_unduh`. Akses pegawai
+(G, D5.1/D6.1 kasus sendiri) menyusul MAKE-508.
+
+### `GET kasus/{id}/riwayat` (P)
+
+`{tahap: [{id, jenis (tahap|buka_kembali|tidak_lanjut|koreksi), tahap, mulai, selesai, hari_kerja, batas_hari, lewat, oleh,
+catatan, dibuat_pada}], dokumen: [semua versi + oleh]}` urut waktu. Penggabungan dengan `audit_logs` (Jejak Audit) di MAKE-510 [I].

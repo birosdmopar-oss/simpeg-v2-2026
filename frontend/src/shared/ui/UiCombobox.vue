@@ -11,6 +11,9 @@
  * Aditif (MAKE-073 review B3 R8): `saringLokal = false` menampilkan saran apa adanya (mis. hasil pencarian server yang cocok
  * lewat kolom lain); event `pilih` memancarkan indeks saran di `suggestions` yang dipilih, agar pemanggil dapat memetakan
  * pilihan ke id walau labelnya kembar.
+ *
+ * Aditif (CR-260): `keterangan` (sejajar `suggestions`) menampilkan baris kedua berwarna redup di bawah saran (mis. jabatan ·
+ * unit pegawai); ikut terbaca sebagai bagian nama aksesibel option. Nilai yang dipilih tetap teks saran.
  */
 import { PopoverAnchor, PopoverContent, PopoverPortal, PopoverRoot } from 'radix-vue'
 import { computed, nextTick, ref } from 'vue'
@@ -21,6 +24,8 @@ const props = withDefaults(
   defineProps<{
     modelValue?: string | null
     suggestions?: string[]
+    /** CR-260: baris kedua per saran (indeks sama dengan `suggestions`); kosong = satu baris (perilaku lama). */
+    keterangan?: (string | null | undefined)[]
     id?: string
     name?: string
     placeholder?: string
@@ -37,10 +42,16 @@ const props = withDefaults(
     saringLokal?: boolean
     /** CR-212 R2: batas keras jumlah karakter (code point). */
     maxChars?: number
+    /**
+     * CR-261: daftar saran selalu membuka ke bawah (tidak membalik ke atas menutupi label). Tinggi daftar mengikuti ruang di
+     * bawah kotak (min. 10rem, maks. 16rem) dan menggulir sendiri. Bawaan false (perilaku lama: membalik bila sempit).
+     */
+    tetapDiBawah?: boolean
   }>(),
   {
     modelValue: '',
     suggestions: () => [],
+    keterangan: () => [],
     id: undefined,
     name: undefined,
     placeholder: '',
@@ -54,12 +65,16 @@ const props = withDefaults(
     autocomplete: 'off',
     ariaLabel: undefined,
     saringLokal: true,
+    tetapDiBawah: false,
   },
 )
 
 const emit = defineEmits<{ 'update:modelValue': [value: string]; blur: []; focus: []; pilih: [indeks: number] }>()
 
 const MAX_SHOWN = 50
+
+/** CR-261: tinggi daftar mengikuti ruang di bawah kotak (variabel radix popper), 10rem–16rem. */
+const GAYA_TETAP_DI_BAWAH = { maxHeight: 'clamp(10rem, calc(var(--radix-popper-available-height, 16rem) - 0.5rem), 16rem)' }
 
 const input = ref<HTMLInputElement | null>(null)
 const open = ref(false)
@@ -70,7 +85,7 @@ const text = computed(() => String(props.modelValue ?? ''))
 /** Saran yang tampil beserta indeks asalnya di `suggestions`. */
 const daftar = computed(() => {
   const q = text.value.trim().toLowerCase()
-  const semua = props.suggestions.map((teks, asal) => ({ teks, asal }))
+  const semua = props.suggestions.map((teks, asal) => ({ teks, asal, ket: props.keterangan[asal] ?? '' }))
   const list = q === '' || !props.saringLokal ? semua : semua.filter((s) => s.teks.toLowerCase().includes(q) && s.teks.toLowerCase() !== q)
   return list.slice(0, MAX_SHOWN)
 })
@@ -172,6 +187,7 @@ function onPointerDownOutside(e: CustomEvent<{ originalEvent: PointerEvent }>): 
         side="bottom"
         align="start"
         :side-offset="4"
+        :avoid-collisions="!tetapDiBawah"
         class="z-[60] w-[var(--radix-popper-anchor-width)] min-w-40 rounded-v5-lg border border-v5-border bg-white p-1 text-body1 shadow-v5-glass-regular focus:outline-none"
         data-testid="ui-combobox-panel"
         @open-auto-focus.prevent
@@ -180,7 +196,7 @@ function onPointerDownOutside(e: CustomEvent<{ originalEvent: PointerEvent }>): 
         @focus-outside.prevent
         @escape-key-down="hide"
       >
-        <ul :id="listId" role="listbox" class="max-h-64 overflow-y-auto">
+        <ul :id="listId" role="listbox" class="max-h-64 overflow-y-auto" :style="tetapDiBawah ? GAYA_TETAP_DI_BAWAH : undefined">
           <li
             v-for="(s, i) in daftar"
             :id="optionId(i)"
@@ -194,7 +210,11 @@ function onPointerDownOutside(e: CustomEvent<{ originalEvent: PointerEvent }>): 
             @mousemove="active = i"
             @click="choose(s.teks, s.asal)"
           >
-            {{ s.teks }}
+            <template v-if="s.ket">
+              <span class="block truncate">{{ s.teks }}</span>
+              <span class="block truncate text-caption text-v5-text-muted" data-testid="ui-combobox-keterangan">{{ s.ket }}</span>
+            </template>
+            <template v-else>{{ s.teks }}</template>
           </li>
         </ul>
       </PopoverContent>

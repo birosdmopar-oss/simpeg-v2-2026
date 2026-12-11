@@ -57,7 +57,7 @@ final class KontrakMatriksRoleTest extends CIUnitTestCase
     /**
      * Prefiks modul yang sudah ada di main (Fase 0–3). Route di luar prefiks ini tidak diperiksa.
      */
-    private const PREFIKS_CAKUPAN = '#^api/v1/(health|auth|master|hari-libur|web-config|faq|_rbac|pegawai|biodata|struktur-organisasi|penugasan|konket|lkh|usulan|ak-jf|statistik|dokumen|dashboard|form-digital|survei-layanan|cuti|tb|ib|pmk|layanan|slip-gaji|publik|presensi|integrasi|notifikasi|konten|halo-simpeg)(/|$)#';
+    private const PREFIKS_CAKUPAN = '#^api/v1/(health|auth|master|hari-libur|web-config|faq|_rbac|pegawai|biodata|struktur-organisasi|penugasan|konket|lkh|usulan|ak-jf|statistik|dokumen|dashboard|form-digital|survei-layanan|cuti|tb|ib|pmk|layanan|slip-gaji|publik|presensi|integrasi|notifikasi|konten|halo-simpeg|disiplin)(/|$)#';
 
     /**
      * Master yang dropdown `{key}/options`-nya hanya role 1 (publicOptions false, CR-003): konten FAQ.
@@ -244,6 +244,39 @@ final class KontrakMatriksRoleTest extends CIUnitTestCase
             'POST api/v1/halo-simpeg/tiket/([0-9]+)/tutup'                  => [1, 2, 3, 4, 5, 6, 7],
             'GET api/v1/halo-simpeg/tiket/([0-9]+)'                         => [1, 2, 3, 4, 5, 6, 7],
             'DELETE api/v1/halo-simpeg/tiket/([0-9]+)'                      => [1, 2, 3, 4, 5, 6, 7],
+            // Modul Disiplin Terintegrasi (MAKE-503, PRD Disiplin v1.1 §6.1): `saya` role 1–7; petugas P/K = role 2 (K-19 = A),
+            // peran aktif dicek AksesKasus (403 `bukan_petugas_aktif`, BPD-1); Pengaturan A (GET juga P) = role 1, 2; tulis = role 1.
+            'GET api/v1/disiplin/saya'                                       => [1, 2, 3, 4, 5, 6, 7],
+            'GET api/v1/disiplin/referensi'                                  => [2],
+            'GET api/v1/disiplin/pegawai'                                    => [2],
+            'GET api/v1/disiplin/pengaturan/petugas/kandidat'                => [1],
+            'GET api/v1/disiplin/pengaturan/petugas'                         => [1],
+            'POST api/v1/disiplin/pengaturan/petugas'                        => [1],
+            'PATCH api/v1/disiplin/pengaturan/petugas/([0-9]+)/status'       => [1],
+            'DELETE api/v1/disiplin/pengaturan/petugas/([0-9]+)'             => [1],
+            'GET api/v1/disiplin/pengaturan/parameter'                       => [1, 2],
+            'PUT api/v1/disiplin/pengaturan/parameter/([^/]+)'               => [1],
+            'GET api/v1/disiplin/pengaturan/jenis-hukuman'                   => [1, 2],
+            'POST api/v1/disiplin/pengaturan/jenis-hukuman'                  => [1],
+            'PUT api/v1/disiplin/pengaturan/jenis-hukuman/([0-9]+)'          => [1],
+            'PATCH api/v1/disiplin/pengaturan/jenis-hukuman/([0-9]+)/status' => [1],
+            'GET api/v1/disiplin/pengaturan/matriks'                         => [1, 2],
+            'POST api/v1/disiplin/pengaturan/matriks'                        => [1],
+            'PUT api/v1/disiplin/pengaturan/matriks/([0-9]+)'                => [1],
+            'DELETE api/v1/disiplin/pengaturan/matriks/([0-9]+)'             => [1],
+            'GET api/v1/disiplin/pengaturan/kode-alasan'                     => [1, 2],
+            'GET api/v1/disiplin/pengaturan/jenis-dokumen'                   => [1, 2],
+            'GET api/v1/disiplin/tugas'                                      => [2],
+            'GET api/v1/disiplin/kasus'                                      => [2],
+            'POST api/v1/disiplin/kasus'                                     => [2],
+            'GET api/v1/disiplin/kasus/([0-9]+)'                             => [2],
+            'PATCH api/v1/disiplin/kasus/([0-9]+)/isian'                     => [2],
+            'POST api/v1/disiplin/kasus/([0-9]+)/selesaikan'                 => [2],
+            'POST api/v1/disiplin/kasus/([0-9]+)/dokumen'                    => [2],
+            'GET api/v1/disiplin/kasus/([0-9]+)/dokumen/([0-9]+)/berkas'     => [2],
+            'GET api/v1/disiplin/kasus/([0-9]+)/riwayat'                     => [2],
+            'GET api/v1/disiplin/kasus/([0-9]+)/pelapor'                     => [2],
+            'POST api/v1/disiplin/kasus/([0-9]+)/buka-kembali'               => [2],
             // Modul C — Fase 4 C-07 Tugas Belajar (MAKE-024 M5): PRD §5.2, Matriks `hr/rwy/tb/*` = 1, 2, 3, 6 (role 7 → 403,
             // DoD 070-4); aturan pemilik/PIC/lingkup/role 1 di service (TbService::ROLE_ROUTE).
             'GET api/v1/tb'                            => [1, 2, 3, 6],

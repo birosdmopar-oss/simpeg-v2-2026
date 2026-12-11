@@ -43,7 +43,7 @@ async function mountShell(role: RoleCode, path = '/', extra: Parameters<typeof l
 
 afterEach(() => {
   // Hanya ringkasan host shell yang boleh diminta (dan semuanya ditolak adapter tiruan).
-  expect(requestShell.filter((r) => !/^get \/(notifikasi|halo-simpeg\/tiket)\/ringkasan$/.test(r))).toEqual([])
+  expect(requestShell.filter((r) => !/^get \/((notifikasi|halo-simpeg\/tiket)\/ringkasan|disiplin\/saya)$/.test(r))).toEqual([])
   resetShellGlobal()
   document.body.innerHTML = ''
 })

@@ -473,12 +473,36 @@ final class NipCascadeTest extends DatabaseTestCase
         $this->sisip('detail_anak', ['id_riwayat_keluarga' => $idKel]);
         $this->sisip('riwayat_kp', ['nip' => $nip]);
 
+        // Fase 8 (DBV-501): tabel modul Disiplin ber-CHECK domain dan FK wajib (kasus, akun pencatat) disiapkan di sini.
+        $kasus = $this->sisip('dis_kasus', [
+            'nomor'         => 'DT-2026-0001',
+            'tahun'         => 2026,
+            'urut'          => 1,
+            'tahap_mulai'   => '2026-01-01',
+            'nip_terlapor'  => $nip,
+            'jenis_asn'     => 'PNS',
+            'sumber'        => 1,
+            'tgl_diterima'  => '2026-01-01',
+            'pelapor_jenis' => 'pegawai',
+            'nip_pelapor'   => $nip,
+            'uraian'        => 'Uji koreksi NIP',
+            'dibuat_oleh'   => $akun,
+        ]);
+        $this->sisip('dis_blokir', ['id_kasus' => $kasus, 'nip' => $nip, 'jenis' => 'promosi', 'mulai' => '2026-01-01', 'akhir' => '2027-01-01']);
+        $this->sisip('dis_koreksi_data', ['nomor' => 'KD-2026-0001', 'nip_pemohon' => $nip, 'diajukan_at' => '2026-01-01 00:00:00']);
+        $this->sisip('dis_validasi', ['nip' => $nip, 'jenis_usulan' => 'promosi', 'hasil' => 'memenuhi', 'dicatat_oleh' => $akun, 'created_at' => '2026-01-01 00:00:00']);
+
         $khusus = [
-            'riwayat_kp.nip'             => 2,
-            'riwayat_alamat.nip'         => 1,
-            'riwayat_keluarga.nip'       => 1,
-            'pengguna.nip'               => 1,
-            'pegawai_mutasi_jabatan.nip' => 1, // dibuat fixture buatPegawai
+            'riwayat_kp.nip'               => 2,
+            'riwayat_alamat.nip'           => 1,
+            'riwayat_keluarga.nip'         => 1,
+            'pengguna.nip'                 => 1,
+            'pegawai_mutasi_jabatan.nip'   => 1, // dibuat fixture buatPegawai
+            'dis_kasus.nip_terlapor'       => 1,
+            'dis_kasus.nip_pelapor'        => 1,
+            'dis_blokir.nip'               => 1,
+            'dis_koreksi_data.nip_pemohon' => 1,
+            'dis_validasi.nip'             => 1,
         ];
         $harapan = array_merge($harapan, $khusus);
 

@@ -144,6 +144,14 @@ final class NipReferenceRegistryTest extends DatabaseTestCase
             'fk_nip_user_fd_to_pegawai'   => ['user_form_digital', 'nip'],
             'fk_nip_userpopup_to_pegawai' => ['user_popup', 'nip'],
         ],
+        // DBV-501 (modul Disiplin D-01): FK NIP RESTRICT di CREATE.
+        '2026-12-10-100000' => [
+            'fk_nip_dbl_to_pegawai'          => ['dis_blokir', 'nip'],
+            'fk_nip_dvl_to_pegawai'          => ['dis_validasi', 'nip'],
+            'fk_nip_pelapor_dks_to_pegawai'  => ['dis_kasus', 'nip_pelapor'],
+            'fk_nip_pemohon_dkd_to_pegawai'  => ['dis_koreksi_data', 'nip_pemohon'],
+            'fk_nip_terlapor_dks_to_pegawai' => ['dis_kasus', 'nip_terlapor'],
+        ],
     ];
 
     /**
@@ -154,6 +162,7 @@ final class NipReferenceRegistryTest extends DatabaseTestCase
         'riwayat_lckh.nip_atasan' => '[K] D1 riwayat_lckh.nip_atasan DEFAULT NULL',
         'esign_hist.nip'          => '[K] D1 esign_hist.nip DEFAULT NULL (DBV-022 Bagian 2.19)',
         'firebase_token.nip'      => 'DBV-027 T2 opsi (a): token web (platform 1) ber-nip NULL, pemilik = id_pengguna',
+        'dis_kasus.nip_pelapor'   => 'DBV-501: pelapor manual/anonim tanpa NIP',
     ];
 
     /**

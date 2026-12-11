@@ -8,11 +8,18 @@
  * radio asli tetap pembawa nilai (tersembunyi), pil terpilih navy, fokus bercincin. `labelHidden` menyembunyikan legend
  * secara visual (tetap dibaca pembaca layar).
  *
+ * MAKE-505 (aditif): `disabledReason` pada opsi nonaktif (tampilan `radio`) = alasan opsi belum bisa dipilih, mis. jalur
+ * "Kode Etik" → "Menunggu arahan pimpinan". Tampil sebagai UiTooltip pada ikon info yang bisa difokus keyboard, dan
+ * dirujuk `aria-describedby` radio itu (teks sr-only) supaya terbaca pembaca layar. Tanpa prop ini tampilan tidak berubah.
+ *
  * Reusable.
  */
+import { Info } from 'lucide-vue-next'
 import { useId } from 'vue'
 
-export type RadioOption = { value: string; label: string; disabled?: boolean; testid?: string }
+import UiTooltip from './UiTooltip.vue'
+
+export type RadioOption = { value: string; label: string; disabled?: boolean; testid?: string; disabledReason?: string }
 
 withDefaults(
   defineProps<{
@@ -50,6 +57,9 @@ withDefaults(
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 
 const id = useId()
+
+/** Opsi nonaktif yang punya alasan (tampilan radio). */
+const alasanNonaktif = (opt: RadioOption): boolean => opt.disabled === true && !!opt.disabledReason
 </script>
 
 <template>
@@ -108,7 +118,7 @@ const id = useId()
 
     <div v-else :class="direction === 'column' ? 'flex flex-col gap-y-2' : 'flex flex-wrap items-center gap-x-6 gap-y-2'">
       <label
-        v-for="opt in options"
+        v-for="(opt, i) in options"
         :key="opt.value"
         class="group inline-flex items-center gap-2 text-[0.875rem]"
         :class="disabled || opt.disabled ? 'cursor-not-allowed text-v5-text-disabled' : 'cursor-pointer text-v5-text'"
@@ -122,6 +132,7 @@ const id = useId()
             :checked="modelValue === opt.value"
             :disabled="disabled || opt.disabled"
             :data-testid="opt.testid"
+            :aria-describedby="alasanNonaktif(opt) ? `${id}-alasan-${i}` : undefined"
             @change="emit('update:modelValue', opt.value)"
           />
           <span
@@ -140,6 +151,20 @@ const id = useId()
           </span>
         </span>
         {{ opt.label }}
+        <template v-if="alasanNonaktif(opt)">
+          <span :id="`${id}-alasan-${i}`" class="sr-only">{{ opt.disabledReason }}</span>
+          <UiTooltip :content="opt.disabledReason ?? ''">
+            <span
+              tabindex="0"
+              class="inline-flex rounded-full text-v5-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
+              data-ui="radio-alasan"
+              role="img"
+              :aria-label="opt.disabledReason"
+            >
+              <Info class="h-4 w-4" aria-hidden="true" />
+            </span>
+          </UiTooltip>
+        </template>
       </label>
     </div>
 

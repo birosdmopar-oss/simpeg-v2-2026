@@ -187,6 +187,25 @@ describe('UiPencarianServer — R1 (CR-234)', () => {
     expect(opsi()).toHaveLength(0)
   })
 
+  it('CR-260: keterangan tampil sebagai baris kedua option (ikut nama aksesibel) dan ↓/Enter tetap memilih value', async () => {
+    const cari = vi.fn(async (): Promise<SaranServer[]> => [
+      { value: '1', label: 'Budi Contoh', keterangan: 'Analis SDM · Biro Contoh' },
+      { value: '2', label: 'Sinta Contoh' },
+    ])
+    const { w, input } = pasang({}, cari)
+    await ketik(input, 'contoh')
+    const [pertama, kedua] = opsi()
+    expect(pertama!.textContent).toContain('Budi Contoh')
+    expect(pertama!.querySelector('[data-testid="ui-combobox-keterangan"]')?.textContent).toBe('Analis SDM · Biro Contoh')
+    expect(kedua!.querySelector('[data-testid="ui-combobox-keterangan"]')).toBeNull()
+    expect(kedua!.textContent?.trim()).toBe('Sinta Contoh')
+    await input.trigger('keydown', { key: 'ArrowDown' })
+    expect(input.attributes('aria-activedescendant')).toBe(pertama!.id)
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(w.emitted('pilih')?.[0]).toEqual(['1', 'Budi Contoh'])
+    expect((input.element as HTMLInputElement).value).toBe('Budi Contoh')
+  })
+
   it('C9: nonaktif → status dikosongkan', async () => {
     const { w, input, status } = pasang()
     await input.setValue('bu')
