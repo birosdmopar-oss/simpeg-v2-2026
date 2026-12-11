@@ -15,7 +15,8 @@
  * - CR-260: `keterangan` opsional per saran tampil sebagai baris kedua (mis. jabatan · unit), lewat UiCombobox `keterangan`.
  * - CR-262: dengan `tetapDiBawah`, saat daftar hasil terbuka halaman (wadah gulir terdekat) digulir secukupnya agar hingga
  *   `GULIR_HASIL` hasil pertama terlihat di bawah kotak, tanpa menggulir kotak cari keluar layar. Gulir halus, kecuali
- *   pengguna memilih `prefers-reduced-motion: reduce` (langsung).
+ *   pengguna memilih `prefers-reduced-motion: reduce` (langsung). Bila kotak ada di dekat akhir halaman sehingga ruang gulir
+ *   kurang, ruang kosong sementara ditambahkan di bawah konten (padding-bottom wadah) dan dilepas saat daftar tertutup.
  *
  * `cari(kata)` dipanggil setelah `minHuruf` huruf dan jeda `jeda` ms; jawaban usang (ketikan sudah berubah) diabaikan.
  * Memilih saran memancarkan `pilih(value, label)`; `kosongkanSetelahPilih` mengosongkan kotak (mode tambah-banyak).
@@ -84,7 +85,10 @@ let token = 0
 /** Indeks saran dari teks label-persis yang menunggu microtask; -1 = tidak ada (R1 C1). */
 let tundaPersis = -1
 
-onBeforeUnmount(() => clearTimeout(timer))
+onBeforeUnmount(() => {
+  clearTimeout(timer)
+  lepasRuang()
+})
 
 const petunjuk = computed(() => props.teksPetunjuk || `Ketik minimal ${props.minHuruf} huruf.`)
 const pesan = computed(() => {
@@ -180,6 +184,22 @@ function wadahGulir(el: HTMLElement): HTMLElement {
   return (document.scrollingElement as HTMLElement | null) ?? document.documentElement
 }
 
+/** Ruang gulir sementara (CR-262): elemen yang diberi padding-bottom dan nilai inline aslinya. */
+let ruang: { el: HTMLElement; asli: string } | null = null
+
+function tambahRuang(el: HTMLElement, px: number): void {
+  lepasRuang()
+  const kini = parseFloat(getComputedStyle(el).paddingBottom) || 0
+  ruang = { el, asli: el.style.paddingBottom }
+  el.style.paddingBottom = `${kini + Math.ceil(px)}px`
+}
+
+function lepasRuang(): void {
+  if (!ruang) return
+  ruang.el.style.paddingBottom = ruang.asli
+  ruang = null
+}
+
 /** Gulir wadah agar kotak + hingga `GULIR_HASIL` hasil pertama terlihat (CR-262). */
 function gulirAgarHasilTerlihat(): void {
   const el = akar.value
@@ -201,6 +221,8 @@ function gulirAgarHasilTerlihat(): void {
   // Kotak cari tetap terlihat: gulir paling banyak sampai kotak di tepi atas wadah.
   const geser = Math.min(kurang, rKotak.top - atas - JARAK_TEPI)
   if (geser <= 0) return
+  const sisaGulir = wadah.scrollHeight - wadah.clientHeight - wadah.scrollTop
+  if (geser > sisaGulir) tambahRuang(halaman ? document.body : wadah, geser - sisaGulir)
   const kurangiGerak = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
   wadah.scrollBy({ top: geser, behavior: kurangiGerak ? 'auto' : 'smooth' })
 }
@@ -208,6 +230,7 @@ function gulirAgarHasilTerlihat(): void {
 watch(
   () => keadaan.value === 'ada' && saran.value.length,
   (terbuka) => {
+    if (!terbuka) lepasRuang()
     if (!terbuka || !props.tetapDiBawah) return
     void nextTick(() => requestAnimationFrame(gulirAgarHasilTerlihat))
   },

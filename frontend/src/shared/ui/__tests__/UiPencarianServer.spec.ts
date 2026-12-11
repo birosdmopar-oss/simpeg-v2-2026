@@ -230,10 +230,10 @@ describe('UiPencarianServer — R1 (CR-234)', () => {
     const DELAPAN: SaranServer[] = Array.from({ length: 8 }, (_, i) => ({ value: String(i), label: `000${i} — Contoh ${i}`, keterangan: 'Analis · Biro' }))
 
     /** Wadah gulir 0–600 px; kotak di 400–438; tiap opsi 50 px; panel = daftar + 10 px. */
-    function pasangDiWadah(props: Record<string, unknown>, reduce = false) {
+    function pasangDiWadah(props: Record<string, unknown>, reduce = false, tinggiKonten = 2000) {
       const wadah = document.createElement('div')
       wadah.style.overflowY = 'auto'
-      Object.defineProperty(wadah, 'scrollHeight', { value: 2000 })
+      Object.defineProperty(wadah, 'scrollHeight', { value: tinggiKonten })
       Object.defineProperty(wadah, 'clientHeight', { value: 600 })
       const scrollBy = vi.fn()
       wadah.scrollBy = scrollBy as unknown as typeof wadah.scrollBy
@@ -250,7 +250,7 @@ describe('UiPencarianServer — R1 (CR-234)', () => {
       vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: reduce })))
       const cari = vi.fn(async (): Promise<SaranServer[]> => DELAPAN)
       const w = mount(UiPencarianServer, { props: { cari, label: 'Pegawai', ...props }, attachTo: wadah })
-      return { w, scrollBy, input: w.get('input[role="combobox"]') }
+      return { w, wadah, scrollBy, input: w.get('input[role="combobox"]') }
     }
 
     afterEach(() => {
@@ -273,6 +273,20 @@ describe('UiPencarianServer — R1 (CR-234)', () => {
       await ketik(input, 'contoh')
       await vi.advanceTimersByTimeAsync(20)
       expect(scrollBy).toHaveBeenCalledWith({ top: 160, behavior: 'auto' })
+    })
+
+    it('ruang gulir kurang (kotak dekat akhir halaman) → padding-bottom sementara, dilepas saat daftar tertutup', async () => {
+      const { scrollBy, wadah, input } = pasangDiWadah({ tetapDiBawah: true }, false, 700)
+      wadah.style.paddingBottom = '4px'
+      await ketik(input, 'contoh')
+      await vi.advanceTimersByTimeAsync(20)
+      // sisa gulir = 700 − 600 − 0 = 100 → tambah 60 px di atas padding 4 px.
+      expect(wadah.style.paddingBottom).toBe('64px')
+      expect(scrollBy).toHaveBeenCalledWith({ top: 160, behavior: 'smooth' })
+      await input.trigger('keydown', { key: 'ArrowDown' })
+      await input.trigger('keydown', { key: 'Enter' })
+      await flushPromises()
+      expect(wadah.style.paddingBottom).toBe('4px')
     })
 
     it('tanpa tetapDiBawah tidak menggulir (perilaku lama)', async () => {
