@@ -34,6 +34,13 @@ class Disiplin extends BaseConfig
 
     public int $kandidatMaks = 20;
 
+    /** Pencarian pegawai terlapor/pelapor (`GET pegawai?q=`, K-35): kata kunci minimal 3 dan maksimal 50 karakter, maks 6 hasil. */
+    public int $pegawaiCariMin = 3;
+
+    public int $pegawaiCariMaks = 50;
+
+    public int $pegawaiMaks = 6;
+
     /** Dokumen kasus (K-17): ukuran maksimum (MB) dan ekstensi yang diterima; isi dicek `ValidasiBerkas`. */
     public int $berkasMaksMb = 10;
 

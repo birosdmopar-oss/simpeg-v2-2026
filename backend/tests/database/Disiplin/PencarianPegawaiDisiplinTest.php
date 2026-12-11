@@ -1,0 +1,143 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Database\Disiplin;
+
+use App\Constants\Role;
+use CodeIgniter\Test\FeatureTestTrait;
+use CodeIgniter\Test\TestResponse;
+use Tests\Support\AuthTestTrait;
+use Tests\Support\Database\Seeds\MasterDataSeeder;
+use Tests\Support\DatabaseTestCase;
+use Tests\Support\Kepegawaian\PegawaiFixtureTrait;
+
+/**
+ * CR-260 (K-35) — `GET disiplin/pegawai?q=&untuk=`: hanya PIC aktif, kata kunci ≥ 3 karakter, maks 6 hasil, kolom terbatas
+ * (NIP, nama, jabatan, unit), pegawai tidak aktif tidak tampil, `untuk=terlapor` hanya PNS/PPPK. Data uji sintetis.
+ *
+ * @internal
+ */
+final class PencarianPegawaiDisiplinTest extends DatabaseTestCase
+{
+    use AuthTestTrait;
+    use FeatureTestTrait;
+    use PegawaiFixtureTrait;
+
+    private const URL = 'api/v1/disiplin/pegawai';
+
+    protected $seed = MasterDataSeeder::class;
+
+    private string $pic;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->clearAuthState();
+        $this->pic = $this->petugas('pic');
+    }
+
+    protected function tearDown(): void
+    {
+        $this->clearAuthState();
+        parent::tearDown();
+    }
+
+    public function testHanyaPicAktif(): void
+    {
+        $this->buatPegawai(['nama' => 'Zulkarnain Cariuji']);
+
+        $bukanPetugas = $this->buatPegawai(['id_jenis_pegawai' => 1]);
+        $this->buatAkunUntuk($bukanPetugas, Role::PEGAWAI);
+        $this->harapGalat($this->asNip($bukanPetugas)->get(self::URL . '?q=Cariuji'), 403, 'bukan_petugas_aktif');
+        $this->harapGalat($this->asNip($this->petugas('keuangan'))->get(self::URL . '?q=Cariuji'), 403, 'bukan_petugas_aktif');
+
+        $this->asNip($this->pic)->get(self::URL . '?q=Cariuji')->assertStatus(200);
+    }
+
+    public function testKataKunciMinimal3Karakter(): void
+    {
+        foreach (['', 'ab', '  ab  '] as $q) {
+            $res = $this->asNip($this->pic)->get(self::URL . '?q=' . rawurlencode($q));
+            $res->assertStatus(422);
+            $this->assertSame(['Kata kunci minimal 3 karakter.'], $this->json($res)['errors']['q'] ?? null, $q);
+        }
+
+        $res = $this->asNip($this->pic)->get(self::URL . '?q=' . str_repeat('a', 51));
+        $this->assertSame(['Kata kunci maksimal 50 karakter.'], $this->json($res)['errors']['q'] ?? null);
+    }
+
+    public function testMaksimal6HasilKolomTerbatasDanTanpaPegawaiTidakAktif(): void
+    {
+        for ($i = 1; $i <= 7; $i++) {
+            $this->buatPegawai(['nama' => "Cariuji Pegawai {$i}"]);
+        }
+
+        $tidakAktif = $this->buatPegawai(['nama' => 'Aaa Cariuji Pensiun', 'status' => 2]);
+
+        $items = $this->items($this->asNip($this->pic)->get(self::URL . '?q=cariuji'));
+        $this->assertCount(6, $items);
+        $this->assertNotContains($tidakAktif, array_column($items, 'nip'));
+        $this->assertSame('Cariuji Pegawai 1', $items[0]['nama'], 'urut nama, tanpa beda huruf besar/kecil');
+
+        foreach ($items as $item) {
+            $this->assertSame(['jabatan', 'nama', 'nip', 'unit'], $this->kunci($item));
+            $this->assertNotNull($item['jabatan']);
+        }
+    }
+
+    public function testCariNipDanUntukTerlapor(): void
+    {
+        $pns     = $this->buatPegawai(['nama' => 'Cariuji Pns', 'id_jenis_pegawai' => 1]);
+        $honorer = $this->buatPegawai(['nama' => 'Cariuji Honorer', 'id_jenis_pegawai' => 3]);
+
+        $this->assertSame([$pns], array_column($this->items($this->asNip($this->pic)->get(self::URL . '?q=' . $pns)), 'nip'));
+
+        $semua = array_column($this->items($this->asNip($this->pic)->get(self::URL . '?q=Cariuji')), 'nip');
+        sort($semua);
+        $harap = [$pns, $honorer];
+        sort($harap);
+        $this->assertSame($harap, $semua, 'pelapor: semua pegawai aktif');
+
+        $this->assertSame([$pns], array_column($this->items($this->asNip($this->pic)->get(self::URL . '?q=Cariuji&untuk=terlapor')), 'nip'));
+        $this->asNip($this->pic)->get(self::URL . '?q=Cariuji&untuk=lain')->assertStatus(422);
+    }
+
+    private function petugas(string $peran): string
+    {
+        $nip  = $this->buatPegawai(['id_jenis_pegawai' => 1]);
+        $akun = $this->buatAkunUntuk($nip, Role::PEGAWAI);
+        $this->db->table('dis_petugas')->insert(['id_pengguna' => $akun, 'peran' => $peran, 'status' => 1]);
+
+        return $nip;
+    }
+
+    private function harapGalat(TestResponse $res, int $status, string $kode): void
+    {
+        $res->assertStatus($status);
+        $this->assertSame($kode, $this->json($res)['code'] ?? null, (string) $res->getJSON());
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function items(TestResponse $res): array
+    {
+        $res->assertStatus(200);
+
+        return $this->json($res)['data']['items'];
+    }
+
+    /**
+     * @param array<string, mixed> $a
+     *
+     * @return list<string>
+     */
+    private function kunci(array $a): array
+    {
+        $k = array_keys($a);
+        sort($k);
+
+        return $k;
+    }
+}

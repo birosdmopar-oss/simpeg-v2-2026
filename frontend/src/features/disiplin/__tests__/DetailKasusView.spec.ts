@@ -1,6 +1,7 @@
 /**
  * MAKE-505 — Detail Kasus: selesaikan + "Lengkapi" + ConfirmDialog (AC-D04.2), 409 `tahap_berubah` memuat ulang dengan pesan
  * (AC-D04.6), tanpa select/date native (AC-D04.5), keputusan K-29 / K-31 / K-32 / K-10, jalur Kode Etik nonaktif, buka kembali.
+ * CR-260: ubah isian Tahap 1 lewat ConfirmDialog, terkunci sesudah Tahap 1 (K-36); urutan kasus induk (K-37).
  */
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -21,6 +22,7 @@ vi.mock('../services/disiplin.service', async (asli) => {
       daftar: vi.fn(),
       unggahDokumen: vi.fn(),
       unduhBerkas: vi.fn(),
+      cariPegawai: vi.fn(),
     },
   }
 })
@@ -250,3 +252,76 @@ describe('Biro Keuangan', () => {
     expect(q('[data-testid="disiplin-kartu"]')).not.toBeNull()
   })
 })
+
+describe('CR-260', () => {
+  const tahap1 = () => detailKasus({ kasus: { tahap: 1, sumber: 1, nomor_sumber: 'ND-1', asal_bukti: null }, verifikasi: null, kurang: { isian: [], dokumen: ['D1.2'] } })
+
+  it('K-36: isian Tahap 1 dapat diubah; simpan lewat ConfirmDialog mengirim kolom yang berubah saja', async () => {
+    await pasang(tahap1())
+    expect(q('[data-testid="disiplin-t1-ringkasan"]')!.textContent).toContain('Uraian contoh')
+    q<HTMLButtonElement>('[data-testid="disiplin-t1-ubah"]')!.click()
+    await flushPromises()
+    expect(q('[data-testid="disiplin-reg-terlapor-kartu"]')!.textContent).toContain('Pegawai Contoh')
+    expect(q('[data-testid="disiplin-reg-pelapor-tersimpan"]')!.textContent).toContain('dirahasiakan')
+    expect(q<HTMLButtonElement>('[data-testid="disiplin-t1-simpan"]')!.disabled).toBe(true)
+
+    const uraian = q<HTMLTextAreaElement>('[data-testid="disiplin-reg-uraian"]')!
+    uraian.value = 'Uraian diperbaiki'
+    uraian.dispatchEvent(new Event('input'))
+    await flushPromises()
+    q<HTMLButtonElement>('[data-testid="disiplin-t1-simpan"]')!.click()
+    await flushPromises()
+    expect(svc.isian).not.toHaveBeenCalled()
+    expect(q('[role="alertdialog"], [role="dialog"]')!.textContent).toContain('Simpan perubahan isian registrasi?')
+
+    svc.isian.mockResolvedValueOnce(detailKasus({ kasus: { tahap: 1, uraian: 'Uraian diperbaiki' }, verifikasi: null }))
+    tombol('Ya, simpan')!.click()
+    await flushPromises()
+    expect(svc.isian).toHaveBeenCalledWith(7, 1, { uraian: 'Uraian diperbaiki' })
+    expect(q('[data-testid="disiplin-t1-form"]')).toBeNull()
+    expect(q('[data-testid="disiplin-t1-ringkasan"]')!.textContent).toContain('Uraian diperbaiki')
+  })
+
+  it('K-36: 422 per kolom tetap di form; ganti pelapor mengirim kolom pelapor', async () => {
+    await pasang(tahap1())
+    q<HTMLButtonElement>('[data-testid="disiplin-t1-ubah"]')!.click()
+    await flushPromises()
+    q<HTMLButtonElement>('[data-testid="disiplin-reg-ganti-pelapor"]')!.click()
+    await flushPromises()
+    await pilihRadio('disiplin-form-registrasi', 'manual')
+    const nama = q<HTMLInputElement>('[data-testid="disiplin-reg-nama-pelapor"] input, input[data-testid="disiplin-reg-nama-pelapor"]')!
+    nama.value = 'Pelapor Contoh'
+    nama.dispatchEvent(new Event('input'))
+    await flushPromises()
+
+    svc.isian.mockRejectedValueOnce(galatApi(422, { message: 'Isian tidak valid.', errors: { pelapor_nama: ['Nama pelapor maksimal 150 karakter.'] } }))
+    q<HTMLButtonElement>('[data-testid="disiplin-t1-simpan"]')!.click()
+    await flushPromises()
+    tombol('Ya, simpan')!.click()
+    await flushPromises()
+    expect(svc.isian).toHaveBeenCalledWith(7, 1, { pelapor_jenis: 'manual', nip_pelapor: null, pelapor_nama: 'Pelapor Contoh', pelapor_kontak: '' })
+    expect(q('[data-testid="disiplin-t1-form"]')!.textContent).toContain('Nama pelapor maksimal 150 karakter.')
+  })
+
+  it('K-36: sesudah Tahap 1 selesai isian registrasi terkunci (tanpa aksi ubah)', async () => {
+    await pasang(detailKasus())
+    expect(q('[data-testid="disiplin-isian-tahap1"]')).toBeNull()
+    expect(q('[data-testid="disiplin-t1-ubah"]')).toBeNull()
+  })
+
+  it('K-37: kasus induk — terlapor sama di atas, format "nomor · nama terlapor", tanpa kasus ini', async () => {
+    const lain = { ...itemKasus(3).terlapor, nip: '198001012005011001', nama: 'Orang Lain' }
+    svc.daftar.mockResolvedValue({
+      items: [itemKasus(3, { terlapor: lain }), itemKasus(4), itemKasus(7), itemKasus(5, { terlapor: lain })],
+      total: 4,
+      page: 1,
+      per_page: 100,
+    })
+    await pasang(detailKasus({ verifikasi: verifikasiKosong({ hasil: 'gabung', kode_alasan: 'G01' }) }))
+    const label = qs('[data-testid="disiplin-v-induk"] option, select[aria-label="Kasus induk"] option')
+      .map((o) => o.textContent?.trim())
+      .filter((t) => t && t.startsWith('DT-'))
+    expect(label).toEqual(['DT-2026-0004 · Pegawai Contoh, S.T.', 'DT-2026-0003 · Orang Lain', 'DT-2026-0005 · Orang Lain'])
+  })
+})
+

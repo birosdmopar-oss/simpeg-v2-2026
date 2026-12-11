@@ -197,6 +197,14 @@ export interface RiwayatKasus {
   dokumen: (Dokumen & { oleh?: string | null })[]
 }
 
+/** `GET pegawai?q=` (K-35): hasil pencarian terlapor/pelapor pegawai — hanya empat kolom. */
+export interface PegawaiRingkas {
+  nip: string
+  nama: string
+  jabatan: string | null
+  unit: string | null
+}
+
 /** Body `POST kasus` (registrasi Tahap 1). */
 export interface IsianRegistrasi {
   sumber: number | null

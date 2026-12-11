@@ -1,10 +1,13 @@
-/** MAKE-505 — Registrasi Temuan: wajib isi di klien, kolom pelapor sesuai jenis, galat 422 per kolom, AC-D04.5. */
+/**
+ * MAKE-505 — Registrasi Temuan: wajib isi di klien, kolom pelapor sesuai jenis, galat 422 per kolom, AC-D04.5.
+ * CR-260 (K-35): terlapor & pelapor pegawai dipilih lewat pencarian nama/NIP (min. 3 huruf, jabatan · unit, kartu + Ganti).
+ */
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../services/disiplin.service', async (asli) => {
   const mod = await asli<typeof import('../services/disiplin.service')>()
-  return { ...mod, disiplinService: { saya: vi.fn(), referensi: vi.fn(), registrasi: vi.fn() } }
+  return { ...mod, disiplinService: { saya: vi.fn(), referensi: vi.fn(), registrasi: vi.fn(), cariPegawai: vi.fn() } }
 })
 
 import { disiplinService } from '../services/disiplin.service'
@@ -34,9 +37,26 @@ async function ketik(sel: string, nilai: string): Promise<void> {
   await flushPromises()
 }
 
+const BUDI = { nip: '199001012020121001', nama: 'Budi Contoh', jabatan: 'Analis SDM', unit: 'Bagian Contoh' }
+const SITI = { nip: '198502022010122002', nama: 'Siti Contoh', jabatan: 'Pengolah Data', unit: 'Bagian Uji' }
+
+const tunggu = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+/** Ketik kata di kotak cari pegawai `testid`, tunggu debounce, lalu klik saran yang memuat NIP. */
+async function pilihPegawai(testid: string, kata: string, nip: string): Promise<void> {
+  await ketik(`[data-testid="${testid}-cari"] input`, kata)
+  await tunggu(350)
+  await flushPromises()
+  const opsi = [...document.body.querySelectorAll<HTMLElement>('[role="listbox"] [role="option"]')].find((o) => o.textContent?.includes(nip))
+  expect(opsi, `saran ${nip}`).toBeDefined()
+  opsi!.click()
+  await flushPromises()
+}
+
 beforeEach(() => {
   resetDisiplin()
   vi.clearAllMocks()
+  svc.cariPegawai.mockImplementation(async (q: string) => [BUDI, SITI].filter((p) => p.nama.toLowerCase().includes(q.toLowerCase()) || p.nip.includes(q)))
 })
 afterEach(() => {
   document.body.innerHTML = ''
@@ -52,17 +72,18 @@ describe('Registrasi Temuan', () => {
     expect(svc.registrasi).not.toHaveBeenCalled()
     const teks = q('[data-testid="disiplin-registrasi"]')!.textContent!
     expect(teks).toContain('Jenis sumber wajib dipilih.')
-    expect(teks).toContain('NIP terlapor harus 18 digit.')
+    expect(teks).toContain('Terlapor wajib dipilih dari pencarian pegawai.')
+    expect(teks).toContain('Pelapor wajib dipilih dari pencarian pegawai.')
   })
 
   it('kolom pelapor mengikuti jenis: anonim tanpa NIP/nama, asal-usul bukti wajib', async () => {
     await pasang()
-    expect(q('[data-testid="disiplin-reg-nip-pelapor"]')).not.toBeNull()
+    expect(q('[data-testid="disiplin-reg-pelapor"]')).not.toBeNull()
     const anonim = q<HTMLInputElement>('input[type="radio"][value="anonim"]')!
     anonim.checked = true
     anonim.dispatchEvent(new Event('change'))
     await flushPromises()
-    expect(q('[data-testid="disiplin-reg-nip-pelapor"]')).toBeNull()
+    expect(q('[data-testid="disiplin-reg-pelapor"]')).toBeNull()
     expect(q('[data-testid="disiplin-reg-nama-pelapor"]')).toBeNull()
     q<HTMLButtonElement>('[data-testid="disiplin-reg-simpan"]')!.click()
     await flushPromises()
@@ -85,19 +106,50 @@ describe('Registrasi Temuan', () => {
     const tgl = q<HTMLInputElement>('[data-testid="disiplin-reg-tgl"] input')!
     tgl.dispatchEvent(new Event('blur'))
     await flushPromises()
-    await ketik('[data-testid="disiplin-reg-nip-pelapor"] input, input[data-testid="disiplin-reg-nip-pelapor"]', '198001012010011001')
-    await ketik('[data-testid="disiplin-reg-nip-terlapor"] input, input[data-testid="disiplin-reg-nip-terlapor"]', '199001012020011001')
+    await pilihPegawai('disiplin-reg-pelapor', 'siti', SITI.nip)
+    await pilihPegawai('disiplin-reg-terlapor', 'budi', BUDI.nip)
     await ketik('[data-testid="disiplin-reg-uraian"]', 'Tidak masuk kerja')
 
     svc.registrasi.mockRejectedValueOnce(galatApi(422, { message: 'Isian tidak valid.', errors: { nip_terlapor: ['Terlapor harus pegawai aktif berjenis PNS atau PPPK.'] } }))
     q<HTMLButtonElement>('[data-testid="disiplin-reg-simpan"]')!.click()
     await flushPromises()
-    expect(svc.registrasi).toHaveBeenCalledWith(expect.objectContaining({ sumber: 1, tgl_diterima: '2026-12-01', pelapor_jenis: 'pegawai' }))
+    expect(svc.registrasi).toHaveBeenCalledWith(
+      expect.objectContaining({ sumber: 1, tgl_diterima: '2026-12-01', pelapor_jenis: 'pegawai', nip_pelapor: SITI.nip, nip_terlapor: BUDI.nip }),
+    )
     expect(q('[data-testid="disiplin-registrasi"]')!.textContent).toContain('Terlapor harus pegawai aktif berjenis PNS atau PPPK.')
 
     svc.registrasi.mockResolvedValueOnce(detailKasus({ kasus: { id: 9, tahap: 1 } }))
     q<HTMLButtonElement>('[data-testid="disiplin-reg-simpan"]')!.click()
     await flushPromises()
     expect(router.currentRoute.value.fullPath).toBe('/disiplin/kasus/9')
+  })
+
+  it('K-35: cari pegawai mulai 3 huruf, saran menampilkan jabatan · unit, lalu kartu pegawai dengan tombol Ganti', async () => {
+    await pasang()
+    await ketik('[data-testid="disiplin-reg-terlapor-cari"] input', 'bu')
+    await tunggu(350)
+    expect(svc.cariPegawai).not.toHaveBeenCalled()
+    expect(q('[data-testid="disiplin-reg-terlapor-cari-status"]')!.textContent).toContain('minimal 3 huruf')
+
+    await ketik('[data-testid="disiplin-reg-terlapor-cari"] input', 'budi')
+    await tunggu(350)
+    await flushPromises()
+    expect(svc.cariPegawai).toHaveBeenCalledWith('budi', 'terlapor')
+    const opsi = document.body.querySelector<HTMLElement>('[role="listbox"] [role="option"]')!
+    expect(opsi.textContent).toContain('Budi Contoh')
+    expect(opsi.querySelector('[data-testid="ui-combobox-keterangan"]')!.textContent).toBe('Analis SDM · Bagian Contoh')
+    opsi.click()
+    await flushPromises()
+
+    const kartu = q('[data-testid="disiplin-reg-terlapor-kartu"]')!
+    expect(kartu.textContent).toContain('Budi Contoh')
+    expect(kartu.textContent).toContain(BUDI.nip)
+    expect(kartu.textContent).toContain('Bagian Contoh')
+    expect(q('[data-testid="disiplin-reg-terlapor-cari"]')).toBeNull()
+
+    q<HTMLButtonElement>('[data-testid="disiplin-reg-terlapor-ganti"]')!.click()
+    await flushPromises()
+    expect(q('[data-testid="disiplin-reg-terlapor-kartu"]')).toBeNull()
+    expect(document.activeElement).toBe(q('[data-testid="disiplin-reg-terlapor-cari"] input'))
   })
 })

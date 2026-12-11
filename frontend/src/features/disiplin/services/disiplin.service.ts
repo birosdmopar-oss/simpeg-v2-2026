@@ -13,6 +13,7 @@ import type {
   IsianRegistrasi,
   KasusItem,
   Kurang,
+  PegawaiRingkas,
   Pelapor,
   ReferensiDisiplin,
   RiwayatKasus,
@@ -81,6 +82,12 @@ export const disiplinService = {
   async daftar(filter: FilterKasus): Promise<Halaman<KasusItem>> {
     const { data } = await api.get<Halaman<KasusItem>>(`${BASIS_DISIPLIN}/kasus`, { params: params(filter) })
     return data
+  },
+
+  /** K-35: pencarian pegawai aktif (PIC; min. 3 huruf, maks 6); `untuk=terlapor` hanya PNS/PPPK. */
+  async cariPegawai(q: string, untuk: 'terlapor' | 'pelapor'): Promise<PegawaiRingkas[]> {
+    const { data } = await api.get<{ items: PegawaiRingkas[] }>(`${BASIS_DISIPLIN}/pegawai`, { params: { q: q.trim(), untuk } })
+    return data.items
   },
 
   async registrasi(isian: IsianRegistrasi): Promise<DetailKasus> {

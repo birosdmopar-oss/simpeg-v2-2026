@@ -140,6 +140,15 @@ tenggat hanya penanda (`lewat_hari` = hari kerja sesudah batas, FD-19), tidak me
   terlapor{…}, nomor_arsip, dibatalkan}`. Uraian dan identitas pelapor tidak pernah ada di daftar.
 - `terlapor` = snapshot saat registrasi `{nip, nama, jabatan, unit, satker, pangkat_gol, nama_atasan, jenis_asn, penempatan}`.
 
+### `GET pegawai?q=&untuk=` (PIC) — pencarian terlapor/pelapor pegawai (K-35, CR-260)
+
+- Hanya **PIC aktif** [I: Biro Keuangan tidak meregistrasi]; selain itu 403 `bukan_petugas_aktif`. `q` (nama atau NIP, tanpa beda
+  huruf besar/kecil) di-trim, **3–50 karakter** → selain itu 422 `errors.q`. `untuk` = `terlapor` (hanya PNS/PPPK [I]) | `pelapor`
+  | kosong; nilai lain 422 `errors.untuk`.
+- `{items: [{nip, nama, jabatan, unit}]}` — maksimal **6**, pegawai aktif (`pegawai.status` 1), urut nama lalu NIP. Hanya empat kolom
+  itu (tanpa data pribadi lain). Validasi registrasi tetap berlaku (AC-D03.2, K-33).
+- FE (prototipe `ac()`): pencarian mulai 3 huruf, debounce, hasil menampilkan jabatan dan unit, lalu kartu pegawai terpilih.
+
 ### `POST kasus` (P) — registrasi Tahap 1 → 201 detail
 
 Body: `{sumber (1..7), nomor_sumber?, tgl_diterima (YYYY-MM-DD, ≤ hari ini), pelapor_jenis (pegawai|manual|anonim), nip_pelapor
@@ -191,6 +200,9 @@ PIC:
 `dis_kasus_pelapor` (K-10 = A). Nama/kontak pelapor manual disamarkan (`***`) di audit tulis `dis_kasus`.
 
 ### `PATCH kasus/{id}/isian` (P) → 200 detail
+
+Tahap 1 (K-36, CR-260): isian registrasi dapat diubah selama kasus di Tahap 1 dan berjalan; sesudah Tahap 1 diselesaikan
+isian Tahap 1 terkunci (FE hanya baca; BE hanya menerima kolom tahap aktif).
 
 Body: kolom isian tahap berjalan + `tahap?` (bila dikirim dan berbeda → 409 `tahap_berubah`). Kasus tidak berjalan → 409.
 

@@ -20,6 +20,7 @@ import {
   OPSI_HASIL,
   OPSI_JALUR,
 } from '../constants'
+import { opsiKasusInduk } from '../kasus'
 import type { HasilVerifikasi, Kasus, KasusItem, ReferensiDisiplin, Verifikasi } from '../types'
 
 const KEWENANGAN_ALIHKAN = 'instansi'
@@ -52,9 +53,8 @@ const opsiKodeAlasan = computed(() =>
     .map((k) => ({ value: k.kode, label: `${k.kode} — ${k.alasan}` })),
 )
 const alasanGabung = computed(() => props.referensi?.kode_alasan.find((k) => k.kode === KODE_GABUNG)?.alasan ?? '')
-const opsiInduk = computed(() =>
-  props.kandidatInduk.filter((k) => k.id !== props.kasus.id).map((k) => ({ value: String(k.id), label: `${k.nomor} · ${k.terlapor.nama}` })),
-)
+/** K-37: 100 kasus aktif, terlapor yang sama di atas, label "nomor · nama terlapor" (pencarian server = backlog). */
+const opsiInduk = computed(() => opsiKasusInduk(props.kandidatInduk, props.kasus))
 const tampilItikad = computed(() => hasil.value === 'hentikan' && props.kasus.pelapor_jenis !== 'anonim')
 
 /** Pilih hasil: kolom turunan ikut diselaraskan dalam satu PATCH. */

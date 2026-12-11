@@ -21,6 +21,7 @@ $routes->group('api/v1/disiplin', ['namespace' => 'App\Controllers\Api\Disiplin'
 
     $routes->get('saya', 'SayaController::index', $semua);
     $routes->get('referensi', 'ReferensiController::index', $petugas);
+    $routes->get('pegawai', 'PegawaiController::index', $petugas);
 
     // Kasus (MAKE-504): tugas, registrasi, detail, isian, penyelesaian tahap, dokumen, riwayat, buka kembali, identitas pelapor.
     $routes->get('tugas', 'KasusController::tugas', $petugas);

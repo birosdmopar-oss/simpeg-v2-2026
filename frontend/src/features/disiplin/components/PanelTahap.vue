@@ -13,6 +13,7 @@ import { butirLengkapi, kurangKosong, teksTenggat } from '../kasus'
 import type { BarisDokumen, DetailKasus, KasusItem, ReferensiDisiplin } from '../types'
 
 import DaftarDokumenTahap from './DaftarDokumenTahap.vue'
+import IsianRegistrasiTahap1 from './IsianRegistrasiTahap1.vue'
 import IsianVerifikasi from './IsianVerifikasi.vue'
 
 const props = defineProps<{
@@ -21,6 +22,8 @@ const props = defineProps<{
   galat: Record<string, string>
   kandidatInduk: KasusItem[]
   menyimpan: boolean
+  /** PATCH isian Tahap 1 dengan hasil (K-36): true bila tersimpan. */
+  simpanTahap1: (patch: Record<string, unknown>) => Promise<boolean>
 }>()
 
 const emit = defineEmits<{ simpan: [patch: Record<string, unknown>]; selesaikan: []; unggah: [baris: BarisDokumen] }>()
@@ -68,8 +71,16 @@ const tahapTersedia = computed(() => kasus.value.tahap <= 2)
         {{ CARA_MENGISI[kasus.tahap] }}
       </UiNotice>
 
+      <IsianRegistrasiTahap1
+        v-if="kasus.tahap === 1"
+        :kasus="kasus"
+        :referensi="referensi"
+        :galat="galat"
+        :menyimpan="menyimpan"
+        :simpan="simpanTahap1"
+      />
       <IsianVerifikasi
-        v-if="kasus.tahap === 2"
+        v-else-if="kasus.tahap === 2"
         :kasus="kasus"
         :verifikasi="verifikasi"
         :referensi="referensi"

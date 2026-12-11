@@ -103,8 +103,9 @@ async function tanganiGalat(err: unknown, cadangan: string): Promise<void> {
 
 let antrean: Promise<void> = Promise.resolve()
 
-/** PATCH sebagian isian tahap berjalan (berurutan). */
-function simpanIsian(patch: Record<string, unknown>): Promise<void> {
+/** PATCH sebagian isian tahap berjalan (berurutan); true bila tersimpan. */
+function simpanIsian(patch: Record<string, unknown>): Promise<boolean> {
+  let berhasil = false
   antrean = antrean.then(async () => {
     const k = kasus.value
     if (!k || k.keadaan !== 'berjalan') return
@@ -112,13 +113,23 @@ function simpanIsian(patch: Record<string, unknown>): Promise<void> {
     try {
       detail.value = await disiplinService.isian(k.id, k.tahap, patch)
       for (const kolom of Object.keys(patch)) delete galatIsian.value[kolom]
+      berhasil = true
     } catch (err) {
       await tanganiGalat(err, 'Isian gagal disimpan.')
     } finally {
       menyimpan.value = false
     }
   })
-  return antrean
+  return antrean.then(() => berhasil)
+}
+
+/** Ubah isian Tahap 1 (K-36): galat kolom lama dibersihkan dulu agar 422 baru tampil utuh. */
+function simpanTahap1(patch: Record<string, unknown>): Promise<boolean> {
+  galatIsian.value = {}
+  return simpanIsian(patch).then((ok) => {
+    if (ok) toast.success('Isian registrasi diperbarui.')
+    return ok
+  })
 }
 
 // Selesaikan tahap
@@ -279,6 +290,7 @@ onMounted(async () => {
           :galat="galatGabungan"
           :kandidat-induk="kandidatInduk"
           :menyimpan="menyimpan || memproses"
+          :simpan-tahap1="simpanTahap1"
           @simpan="simpanIsian"
           @selesaikan="konfirmasiSelesai = true"
           @unggah="bukaUnggah"
