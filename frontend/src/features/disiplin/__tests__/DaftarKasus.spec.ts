@@ -1,0 +1,94 @@
+/**
+ * MAKE-505 — Tugas Saya & Daftar Kasus: kolom Aksi = tombol ikon "Buka" (AC-D04.4), filter & saringan cepat dikirim ke API,
+ * tanpa select native terlihat (AC-D04.5), Registrasi Temuan hanya untuk PIC.
+ */
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('../services/disiplin.service', async (asli) => {
+  const mod = await asli<typeof import('../services/disiplin.service')>()
+  return { ...mod, disiplinService: { saya: vi.fn(), tugas: vi.fn(), daftar: vi.fn() } }
+})
+
+import { disiplinService } from '../services/disiplin.service'
+import { muatSaya, resetDisiplin } from '../stores/disiplin'
+import DaftarKasusView from '../views/DaftarKasusView.vue'
+import TugasSayaView from '../views/TugasSayaView.vue'
+
+import { itemKasus, routerUji } from './fixture'
+
+const svc = vi.mocked(disiplinService)
+const q = <T extends Element = HTMLElement>(sel: string) => document.body.querySelector<T>(sel)
+
+async function pasang(komponen: typeof DaftarKasusView | typeof TugasSayaView, peran: ('pic' | 'keuangan')[] = ['pic']) {
+  svc.saya.mockResolvedValue({ peran, menu_petugas: true, menu_pegawai: true, menu_pengaturan: false, jumlah_tugas: 0 })
+  await muatSaya()
+  const router = routerUji()
+  await router.push('/disiplin/kasus')
+  const w = mount(komponen, { global: { plugins: [router] }, attachTo: document.body })
+  await flushPromises()
+  return { w, router }
+}
+
+beforeEach(() => {
+  resetDisiplin()
+  vi.clearAllMocks()
+  svc.daftar.mockResolvedValue({ items: [itemKasus(5, { lewat_hari: 3 })], total: 1, page: 1, per_page: 20 })
+  svc.tugas.mockResolvedValue({ kpi: { perlu_ditindak: 4, lewat_tenggat: 1, koreksi_data: 2 }, items: [itemKasus(5)], total: 1, page: 1, per_page: 20 })
+})
+afterEach(() => {
+  document.body.innerHTML = ''
+  resetDisiplin()
+})
+enableAutoUnmount(afterEach)
+
+describe('AC-D04.4 kolom Aksi daftar kasus', () => {
+  it('tombol ikon "Buka" ber-aria-label "Buka <nomor>" dan testid disiplin-buka-<id>; klik membuka detail', async () => {
+    const { router } = await pasang(DaftarKasusView)
+    const btn = q<HTMLButtonElement>('[data-testid="disiplin-buka-5"]')!
+    expect(btn.getAttribute('aria-label')).toBe('Buka DT-2026-0005')
+    expect(btn.getAttribute('data-ui')).toBe('icon-button')
+    expect(btn.getAttribute('data-tooltip')).toBe('Buka DT-2026-0005')
+    expect(q('[data-testid="disiplin-baris-5"]')!.textContent).toContain('Lewat 3 HK')
+    btn.click()
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/disiplin/kasus/5')
+  })
+
+  it('Tugas Saya: KPI + tombol Buka yang sama', async () => {
+    await pasang(TugasSayaView)
+    expect(svc.tugas).toHaveBeenCalledWith(1, 20)
+    const kpi = q('[data-testid="disiplin-kpi"]')!.textContent!
+    expect(kpi).toContain('Perlu dilengkapi')
+    expect(kpi).toContain('4')
+    expect(kpi).toContain('Permohonan koreksi data')
+    expect(q('[data-testid="disiplin-buka-5"]')!.getAttribute('aria-label')).toBe('Buka DT-2026-0005')
+  })
+})
+
+describe('Daftar Kasus — saringan', () => {
+  it('saringan cepat & tahap dikirim ke API dari halaman 1', async () => {
+    await pasang(DaftarKasusView)
+    expect(svc.daftar).toHaveBeenLastCalledWith({ q: '', tahap: null, saring: 'semua', page: 1, per_page: 20 })
+    const lewat = document.body.querySelector<HTMLInputElement>('input[type="radio"][value="lewat"]')!
+    lewat.checked = true
+    lewat.dispatchEvent(new Event('change'))
+    await flushPromises()
+    expect(svc.daftar).toHaveBeenLastCalledWith(expect.objectContaining({ saring: 'lewat', page: 1 }))
+  })
+
+  it('AC-D04.5: tanpa select native terlihat', async () => {
+    await pasang(DaftarKasusView)
+    const select = [...document.body.querySelectorAll('select')]
+    expect(select.every((e) => e.classList.contains('sr-only'))).toBe(true)
+  })
+
+  it('Registrasi Temuan hanya untuk PIC', async () => {
+    const { w } = await pasang(DaftarKasusView)
+    expect(q('[data-testid="disiplin-kasus-registrasi"]')).not.toBeNull()
+    w.unmount()
+    resetDisiplin()
+    await pasang(DaftarKasusView, ['keuangan'])
+    expect(q('[data-testid="disiplin-kasus-registrasi"]')).toBeNull()
+  })
+})
