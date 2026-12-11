@@ -1,7 +1,7 @@
 /**
  * CR-260 — klien API & fungsi murni: pencarian pegawai (K-35) memanggil endpoint Disiplin; unduhan berkas memakai helper
  * bersama tetapi URL-nya endpoint Disiplin `kasus/{id}/dokumen/{idDokumen}/berkas` (akses dicek AksesKasus, bukan izin
- * kepegawaian, K-38); `patchRegistrasi` (K-36) dan `periksaRegistrasi`.
+ * kepegawaian, K-38); `patchRegistrasi` (K-36) dan `periksaRegistrasi`; semua layar Disiplin di dalam RedesignShell.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -12,7 +12,10 @@ vi.mock('@/lib/axios', async (asli) => {
 
 import { api } from '@/lib/axios'
 
+import { createMemoryHistory, createRouter } from 'vue-router'
+
 import { isianDariKasus, patchRegistrasi, periksaRegistrasi } from '../kasus'
+import { disiplinRoutes } from '../routes.disiplin'
 import { disiplinService } from '../services/disiplin.service'
 
 import { detailKasus } from './fixture'
@@ -58,5 +61,30 @@ describe('CR-260 isian Tahap 1', () => {
     expect(periksaRegistrasi(awal, '2026-12-31', true)).toEqual({})
     expect(periksaRegistrasi({ ...awal, nip_terlapor: '' }, '2026-12-31', true)).toEqual({ nip_terlapor: 'Terlapor wajib dipilih dari pencarian pegawai.' })
     expect(periksaRegistrasi({ ...awal, nip_pelapor: '' }, '2026-12-31', false).nip_pelapor).toBe('Pelapor wajib dipilih dari pencarian pegawai.')
+  })
+})
+
+describe('CR-260 route Disiplin di dalam RedesignShell', () => {
+  const router = createRouter({ history: createMemoryHistory(), routes: [...disiplinRoutes, { path: '/403', name: 'forbidden', component: { template: '<div />' } }] })
+
+  it('setiap layar Disiplin bersarang di DisiplinLayout; meta & nama route tetap', () => {
+    for (const [path, nama] of [
+      ['/disiplin/tugas', 'disiplin-tugas'],
+      ['/disiplin/kasus', 'disiplin-kasus'],
+      ['/disiplin/kasus/7', 'disiplin-kasus-detail'],
+      ['/disiplin/registrasi', 'disiplin-registrasi'],
+    ] as const) {
+      const r = router.resolve(path)
+      expect(r.name).toBe(nama)
+      expect(r.matched).toHaveLength(2)
+      expect(r.matched[0]!.path).toBe('/disiplin')
+      expect(r.meta.roles).toBeDefined()
+    }
+    expect(router.resolve('/disiplin/kasus/abc').matched).toHaveLength(0)
+  })
+
+  it('/disiplin dialihkan ke Daftar Kasus', () => {
+    const anak = disiplinRoutes[0]!.children!.find((c) => c.path === '')
+    expect(anak?.redirect).toEqual({ name: 'disiplin-kasus' })
   })
 })

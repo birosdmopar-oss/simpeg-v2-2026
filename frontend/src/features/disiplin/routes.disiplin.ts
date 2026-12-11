@@ -28,32 +28,40 @@ export function idKasusDariParam(param: unknown): number | null {
 
 export const disiplinRoutes: RouteRecordRaw[] = [
   {
-    path: '/disiplin/tugas',
-    name: 'disiplin-tugas',
-    component: () => import('./views/TugasSayaView.vue'),
-    beforeEnter: wajibPeran('pic'),
-    meta: { roles: DISIPLIN_PETUGAS_ROLES, title: 'Tugas Saya · Disiplin' },
-  },
-  {
-    path: '/disiplin/kasus',
-    name: 'disiplin-kasus',
-    component: () => import('./views/DaftarKasusView.vue'),
-    beforeEnter: wajibPeran('pic', 'keuangan'),
-    meta: { roles: DISIPLIN_PETUGAS_ROLES, title: 'Daftar Kasus · Disiplin' },
-  },
-  {
-    path: '/disiplin/kasus/:id(\\d+)',
-    name: 'disiplin-kasus-detail',
-    component: () => import('./views/DetailKasusView.vue'),
-    props: (route) => ({ idKasus: idKasusDariParam(route.params.id) }),
-    beforeEnter: wajibPeran('pic', 'keuangan'),
-    meta: { roles: DISIPLIN_PETUGAS_ROLES, title: 'Detail Kasus · Disiplin' },
-  },
-  {
-    path: '/disiplin/registrasi',
-    name: 'disiplin-registrasi',
-    component: () => import('./views/RegistrasiView.vue'),
-    beforeEnter: wajibPeran('pic'),
-    meta: { roles: DISIPLIN_PETUGAS_ROLES, title: 'Registrasi Temuan · Disiplin' },
+    // CR-260: satu induk tanpa nama = RedesignShell untuk semua layar Disiplin; /disiplin → Daftar Kasus (PIC & keuangan).
+    path: '/disiplin',
+    component: () => import('./views/DisiplinLayout.vue'),
+    children: [
+      { path: '', redirect: { name: 'disiplin-kasus' } },
+      {
+        path: 'tugas',
+        name: 'disiplin-tugas',
+        component: () => import('./views/TugasSayaView.vue'),
+        beforeEnter: wajibPeran('pic'),
+        meta: { roles: DISIPLIN_PETUGAS_ROLES, title: 'Tugas Saya · Disiplin' },
+      },
+      {
+        path: 'kasus',
+        name: 'disiplin-kasus',
+        component: () => import('./views/DaftarKasusView.vue'),
+        beforeEnter: wajibPeran('pic', 'keuangan'),
+        meta: { roles: DISIPLIN_PETUGAS_ROLES, title: 'Daftar Kasus · Disiplin' },
+      },
+      {
+        path: 'kasus/:id(\\d+)',
+        name: 'disiplin-kasus-detail',
+        component: () => import('./views/DetailKasusView.vue'),
+        props: (route) => ({ idKasus: idKasusDariParam(route.params.id) }),
+        beforeEnter: wajibPeran('pic', 'keuangan'),
+        meta: { roles: DISIPLIN_PETUGAS_ROLES, title: 'Detail Kasus · Disiplin' },
+      },
+      {
+        path: 'registrasi',
+        name: 'disiplin-registrasi',
+        component: () => import('./views/RegistrasiView.vue'),
+        beforeEnter: wajibPeran('pic'),
+        meta: { roles: DISIPLIN_PETUGAS_ROLES, title: 'Registrasi Temuan · Disiplin' },
+      },
+    ],
   },
 ]
