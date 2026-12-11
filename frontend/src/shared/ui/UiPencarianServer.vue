@@ -12,6 +12,7 @@
  *   tetap dianggap memilih saran itu, sekali saja. Pemilihan label-persis ditunda ke microtask dan dibatalkan bila
  *   UiCombobox memancarkan `pilih(indeks)` pada giliran yang sama, sehingga indeks yang menang (label kembar, R1 C1).
  * - `kosongkan()` (defineExpose) mengosongkan kotak dari luar tanpa memasang ulang komponen (fokus tetap, R1 P1).
+ * - CR-260: `keterangan` opsional per saran tampil sebagai baris kedua (mis. jabatan · unit), lewat UiCombobox `keterangan`.
  *
  * `cari(kata)` dipanggil setelah `minHuruf` huruf dan jeda `jeda` ms; jawaban usang (ketikan sudah berubah) diabaikan.
  * Memilih saran memancarkan `pilih(value, label)`; `kosongkanSetelahPilih` mengosongkan kotak (mode tambah-banyak).
@@ -25,6 +26,8 @@ import UiCombobox from './UiCombobox.vue'
 export interface SaranServer {
   value: string
   label: string
+  /** CR-260: baris kedua saran (opsional). */
+  keterangan?: string
 }
 
 const props = withDefaults(
@@ -179,6 +182,7 @@ const kelasKontrol = computed(() => [
         :id="id"
         :model-value="teks"
         :suggestions="saran.map((s) => s.label)"
+        :keterangan="saran.map((s) => s.keterangan)"
         :saring-lokal="false"
         :placeholder="placeholder"
         :disabled="disabled"

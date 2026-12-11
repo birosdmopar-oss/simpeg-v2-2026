@@ -11,6 +11,9 @@
  * Aditif (MAKE-073 review B3 R8): `saringLokal = false` menampilkan saran apa adanya (mis. hasil pencarian server yang cocok
  * lewat kolom lain); event `pilih` memancarkan indeks saran di `suggestions` yang dipilih, agar pemanggil dapat memetakan
  * pilihan ke id walau labelnya kembar.
+ *
+ * Aditif (CR-260): `keterangan` (sejajar `suggestions`) menampilkan baris kedua berwarna redup di bawah saran (mis. jabatan ·
+ * unit pegawai); ikut terbaca sebagai bagian nama aksesibel option. Nilai yang dipilih tetap teks saran.
  */
 import { PopoverAnchor, PopoverContent, PopoverPortal, PopoverRoot } from 'radix-vue'
 import { computed, nextTick, ref } from 'vue'
@@ -21,6 +24,8 @@ const props = withDefaults(
   defineProps<{
     modelValue?: string | null
     suggestions?: string[]
+    /** CR-260: baris kedua per saran (indeks sama dengan `suggestions`); kosong = satu baris (perilaku lama). */
+    keterangan?: (string | null | undefined)[]
     id?: string
     name?: string
     placeholder?: string
@@ -41,6 +46,7 @@ const props = withDefaults(
   {
     modelValue: '',
     suggestions: () => [],
+    keterangan: () => [],
     id: undefined,
     name: undefined,
     placeholder: '',
@@ -70,7 +76,7 @@ const text = computed(() => String(props.modelValue ?? ''))
 /** Saran yang tampil beserta indeks asalnya di `suggestions`. */
 const daftar = computed(() => {
   const q = text.value.trim().toLowerCase()
-  const semua = props.suggestions.map((teks, asal) => ({ teks, asal }))
+  const semua = props.suggestions.map((teks, asal) => ({ teks, asal, ket: props.keterangan[asal] ?? '' }))
   const list = q === '' || !props.saringLokal ? semua : semua.filter((s) => s.teks.toLowerCase().includes(q) && s.teks.toLowerCase() !== q)
   return list.slice(0, MAX_SHOWN)
 })
@@ -194,7 +200,11 @@ function onPointerDownOutside(e: CustomEvent<{ originalEvent: PointerEvent }>): 
             @mousemove="active = i"
             @click="choose(s.teks, s.asal)"
           >
-            {{ s.teks }}
+            <template v-if="s.ket">
+              <span class="block truncate">{{ s.teks }}</span>
+              <span class="block truncate text-caption text-v5-text-muted" data-testid="ui-combobox-keterangan">{{ s.ket }}</span>
+            </template>
+            <template v-else>{{ s.teks }}</template>
           </li>
         </ul>
       </PopoverContent>
