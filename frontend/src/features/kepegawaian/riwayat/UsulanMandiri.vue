@@ -314,6 +314,11 @@ const jumlahBerkas = (row: RiwayatRow): number => props.config.berkas.filter((b)
   <div :class="isiPenuh ? 'flex min-h-0 flex-1 flex-col' : 'space-y-4'" :data-testid="`usulan-${config.jenis}`">
     <UiCard :fill="isiPenuh" :title="modeSaya ? `Usulan ${judul}` : `Antrean Usulan ${config.title}`" :subtitle="modeSaya ? 'Daftar usulan Anda.' : 'Usulan seluruh pegawai.'" flush>
       <template #actions>
+        <!-- CR-268 (perintah Horii 14-12): filter status antrean sejajar judul kartu (slot actions), bukan baris sendiri;
+             di layar sempit header membungkus sehingga filter turun di bawah judul. -->
+        <div v-if="!modeSaya && !failure" class="w-full sm:w-56" data-testid="usulan-filter">
+          <UiSelect v-model="statusFilter" :options="STATUS_OPTIONS" placeholder="Semua status" clearable aria-label="Saring status" data-field="status" />
+        </div>
         <UiButton v-if="modeSaya && saya?.can_create" :disabled="!saya.syarat_terpenuhi" data-testid="usulan-add" @click="openCreate">
           <template #icon-left><Plus class="h-4 w-4" aria-hidden="true" /></template>
           Ajukan
@@ -339,11 +344,7 @@ const jumlahBerkas = (row: RiwayatRow): number => props.config.berkas.filter((b)
       <template v-else>
         <!-- Jumlah hasil diumumkan pembaca layar (pola CR-231 R1); di luar wadah filter agar ada di kedua mode. -->
         <p class="sr-only" aria-live="polite" data-testid="usulan-jumlah">{{ rows.length }} data</p>
-        <div v-if="!modeSaya" class="mt-3 flex flex-wrap items-center gap-3 border-t border-slate-200 px-5 py-4">
-          <div class="w-56"><UiSelect v-model="statusFilter" :options="STATUS_OPTIONS" placeholder="Semua status" clearable aria-label="Saring status" data-field="status" /></div>
-        </div>
-
-        <div class="scrollbar-slim overflow-x-auto" :class="modeSaya ? 'mt-3 border-t border-slate-200' : 'table-fill bg-white'" data-testid="usulan-gulir">
+        <div class="scrollbar-slim overflow-x-auto" :class="modeSaya ? 'mt-3 border-t border-slate-200' : 'table-fill border-t border-slate-200 bg-white'" data-testid="usulan-gulir">
           <table class="w-full min-w-[44rem] border-collapse text-left text-body1" data-testid="usulan-table">
             <thead>
               <tr>
