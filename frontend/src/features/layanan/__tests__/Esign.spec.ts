@@ -245,7 +245,8 @@ describe('CutiPage — Tanda tangani', () => {
 
     expect(svc.esign).toHaveBeenCalledWith(7, PASS, false)
     expect(q('[data-testid="esign-dialog"]')).toBeNull()
-    expect(q('[data-testid="cuti-notice"]')?.textContent).toContain('ditandatangani secara elektronik')
+    expect(useToast().items.value.map((t) => [t.type, t.message])).toEqual([['success', 'Surat cuti ditandatangani secara elektronik.']])
+    expect(q('[data-testid="cuti-notice"]')).toBeNull()
     expect(svc.list.mock.calls.length).toBeGreaterThan(panggilanAwal)
     expect(document.body.innerHTML).not.toContain(PASS)
     expect(JSON.stringify({ ...window.sessionStorage, ...window.localStorage })).not.toContain(PASS)
@@ -298,7 +299,8 @@ describe('CutiPage — dua langkah PyB (F6-18 K1/K3a)', () => {
 
     expect(svc.process).toHaveBeenCalledWith(7, { aksi: 'setujui', reason_note: '' })
     expect(q('[data-testid="esign-dialog"]')).not.toBeNull()
-    expect(q('[data-testid="cuti-notice"]')?.textContent).toContain('Lanjutkan tanda tangan elektronik')
+    expect(useToast().items.value.map((t) => [t.type, t.message])).toEqual([['success', 'Pengajuan cuti disetujui. Lanjutkan tanda tangan elektronik.']])
+    expect(q('[data-testid="cuti-notice"]')).toBeNull()
 
     ketik('[data-testid="esign-passphrase"] input', PASS)
     q<HTMLButtonElement>('[data-testid="esign-confirm"]')!.click()

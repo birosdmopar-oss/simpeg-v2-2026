@@ -14,7 +14,7 @@ import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
-import { UiBadge, UiNotice, UiPagination, UiSearchInput, UiSelect, UiStatTile, UiTableSkeleton } from '@/shared/ui'
+import { UiBadge, UiNotice, UiPagination, UiSearchInput, UiSelect, UiStatTile, UiTableSkeleton, useToast } from '@/shared/ui'
 import type { SelectOption } from '@/shared/ui'
 
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
@@ -43,7 +43,7 @@ const perPage = 20
 const hasil = ref<DaftarMonitoring | null>(null)
 const memuat = ref(false)
 const failure = ref<string | null>(null)
-const notice = ref('')
+const toast = useToast()
 const opsiSatker = ref<OpsiSatker[]>([])
 let pertama = props.awal === undefined
 
@@ -141,25 +141,23 @@ async function ambilDetail(row: SlipMonitoring): Promise<SlipAdmin | null> {
 
 async function cetak(id: number, nip: string, kunci: string): Promise<void> {
   mencetak.value = true
-  failure.value = null
   try {
     simpanBerkas(await slipGajiAdminService.pdf(id, nip, kunci))
   } catch (err) {
-    failure.value = describeApiError(err).message
+    toast.error(describeApiError(err).message)
   } finally {
     mencetak.value = false
   }
 }
 
 async function onAksi(row: SlipMonitoring, key: string): Promise<void> {
-  notice.value = ''
   if (key === 'lihat') {
     detailOpen.value = true
     await ambilDetail(row)
   } else if (key === 'edit') {
     const d = await ambilDetail(row)
     if (d) koreksiOpen.value = true
-    else failure.value = galatDetail.value
+    else toast.error(galatDetail.value)
   } else if (key === 'cetak') {
     await cetak(row.id, row.nip, row.periode)
   } else if (key === 'buka-ulang') {
@@ -168,7 +166,7 @@ async function onAksi(row: SlipMonitoring, key: string): Promise<void> {
 }
 
 function onKoreksiTersimpan(baru: SlipAdmin): void {
-  notice.value = `Data slip gaji ${baru.pegawai.nama ?? baru.nip} periode ${baru.label} diperbarui.`
+  toast.success(`Data slip gaji ${baru.pegawai.nama ?? baru.nip} periode ${baru.label} diperbarui.`)
   void muat()
 }
 
@@ -178,9 +176,9 @@ async function bukaUlang(): Promise<void> {
   konfirmasi.value.loading = true
   try {
     await slipGajiAdminService.bukaUlang(row.id)
-    notice.value = `Akses slip gaji ${row.nama ?? row.nip} dibuka kembali. Pegawai dapat membuka slipnya 1x lagi.`
+    toast.success(`Akses slip gaji ${row.nama ?? row.nip} dibuka kembali. Pegawai dapat membuka slipnya 1x lagi.`)
   } catch (err) {
-    failure.value = isApiError(err) && err.status === 422 && err.message ? err.message : describeApiError(err).message
+    toast.error(isApiError(err) && err.status === 422 && err.message ? err.message : describeApiError(err).message)
   } finally {
     konfirmasi.value = { open: false, row: null, loading: false }
     void muat()
@@ -203,7 +201,6 @@ defineExpose({ muat, periode })
 
 <template>
   <div class="flex min-h-0 flex-1 flex-col gap-4">
-    <UiNotice v-if="notice" tone="success" data-testid="slipgaji-notice">{{ notice }}</UiNotice>
     <UiNotice v-if="failure" tone="danger" data-testid="slipgaji-failure">{{ failure }}</UiNotice>
 
     <div class="grid gap-3 sm:grid-cols-3" data-testid="slipgaji-ringkasan">

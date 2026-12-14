@@ -18,7 +18,7 @@ import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { tipeStateGalat, UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiStateMessage, UiTableSkeleton, UiTableToolbar, UiTextField, useToast } from '@/shared/ui'
+import { tipeStateGalat, UiButton, UiCard, UiPagination, UiSearchInput, UiStateMessage, UiTableSkeleton, UiTableToolbar, UiTextField, useToast } from '@/shared/ui'
 import type { StateMessageType } from '@/shared/ui'
 
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
@@ -40,7 +40,6 @@ const daftar = ref<{ items: SaldoCuti[]; total: number } | null>(null)
 const memuat = ref(false)
 const failure = ref<string | null>(null)
 const tipeGalat = ref<StateMessageType>('error')
-const notice = ref('')
 const hasilTambah = ref<HasilTambahSaldo | null>(null)
 
 const tableScroller = ref<HTMLElement | null>(null)
@@ -89,7 +88,6 @@ function aksiBaris(): RowAction[] {
 }
 
 function onAksi(row: SaldoCuti, key: string): void {
-  notice.value = ''
   hasilTambah.value = null
   if (key === 'edit') {
     formRow.value = row
@@ -100,7 +98,6 @@ function onAksi(row: SaldoCuti, key: string): void {
 }
 
 function tambah(): void {
-  notice.value = ''
   hasilTambah.value = null
   formRow.value = null
   formOpen.value = true
@@ -109,9 +106,9 @@ function tambah(): void {
 function onTersimpan(hasil: HasilTambahSaldo | null): void {
   if (hasil) {
     hasilTambah.value = hasil
-    notice.value = hasil.message
+    if (hasil.message) toast.success(hasil.message)
   } else {
-    notice.value = 'Saldo cuti diperbarui.'
+    toast.success('Saldo cuti diperbarui.')
   }
   void muat()
 }
@@ -122,7 +119,7 @@ async function konfirmasiHapus(): Promise<void> {
   hapus.value.loading = true
   try {
     await cutiSaldoService.hapus(row.id)
-    notice.value = `Saldo cuti ${row.nama} tahun ${row.tahun} dihapus.`
+    toast.success(`Saldo cuti ${row.nama} tahun ${row.tahun} dihapus.`)
   } catch (err) {
     // D-7: galat aksi baris → toast, lalu daftar dimuat ulang (baris bisa sudah berubah di server).
     toast.error(describeApiError(err).message)
@@ -154,8 +151,6 @@ const statHasil = computed(() =>
   <RedesignShell :breadcrumbs="crumbs">
     <div class="page-fill flex flex-col gap-4" data-testid="saldo-page">
       <h1 class="sr-only">Saldo Cuti</h1>
-
-      <UiNotice v-if="notice" appearance="v5" tone="success" data-testid="saldo-notice">{{ notice }}</UiNotice>
 
       <UiCard v-if="hasilTambah" glass title="Hasil Tambah Saldo" class="shrink-0" data-testid="saldo-hasil">
         <dl class="grid gap-3 sm:grid-cols-3" data-testid="saldo-hasil-ringkasan">

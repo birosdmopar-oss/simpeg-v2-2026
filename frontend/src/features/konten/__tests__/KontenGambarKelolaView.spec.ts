@@ -5,6 +5,8 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { useToast } from '@/shared/ui'
+
 import type { KontenGambarRow } from '../types'
 
 const svc = vi.hoisted(() => ({
@@ -53,6 +55,8 @@ async function bukaMenu(w: ReturnType<typeof pasang>, jenis: string, id: string)
 
 describe('KontenGambarKelolaView', () => {
   beforeEach(() => {
+    useToast().clear()
+    document.body.innerHTML = ''
     vi.clearAllMocks()
     svc.opsiUnitSatker.mockResolvedValue([])
     svc.list.mockResolvedValue({ items: [baris({ id: '1' }), baris({ id: '2', status: '2', keterangan: 'Cuti' })], total: 2 })
@@ -85,6 +89,31 @@ describe('KontenGambarKelolaView', () => {
     ;(document.body.querySelector('[data-action="delete"]') as HTMLElement).click()
     await flushPromises()
     expect(svc.remove).not.toHaveBeenCalled()
+    w.unmount()
+  })
+
+  it('urutan sukses → toast.success persis, tanpa notice lama', async () => {
+    svc.geser.mockResolvedValue(undefined)
+    const w = pasang()
+    await flushPromises()
+    await bukaMenu(w, 'popup', '1')
+    ;(document.body.querySelector('[data-action="down"]') as HTMLElement).click()
+    await flushPromises()
+    expect(useToast().items.value.map((t) => ({ type: t.type, message: t.message }))).toEqual([{ type: 'success', message: 'Urutan diturunkan.' }])
+    expect(document.body.querySelector('[role="status"]')).toBeNull()
+    w.unmount()
+  })
+
+  it('urutan gagal → toast.error, tanpa galat-muat, daftar tetap tampil', async () => {
+    svc.geser.mockRejectedValue(new Error('x'))
+    const w = pasang()
+    await flushPromises()
+    await bukaMenu(w, 'popup', '1')
+    ;(document.body.querySelector('[data-action="down"]') as HTMLElement).click()
+    await flushPromises()
+    expect(useToast().items.value.map((t) => ({ type: t.type, message: t.message }))).toEqual([{ type: 'error', message: 'Gagal mengubah urutan.' }])
+    expect(document.body.querySelector('[role="alert"]')).toBeNull()
+    expect(w.text()).toContain('Libur Lebaran')
     w.unmount()
   })
 
@@ -186,6 +215,17 @@ describe('KontenGambarKelolaView — kolom File & periode (CR-264)', () => {
     await tombol.trigger('click')
     await flushPromises()
     expect(document.body.querySelector('[data-testid="konten-banner-pratinjau"]')).not.toBeNull()
+    w.unmount()
+  })
+
+  it('kolom Tautan: UiTooltip (data-tooltip = URL), tanpa atribut title bawaan browser', async () => {
+    svc.list.mockResolvedValue({ items: [baris({ id: '1', url: 'https://contoh.go.id/pengumuman' })], total: 1 })
+    const w = pasangFile('popup')
+    await flushPromises()
+    const tautan = w.get('[data-testid="konten-popup-tautan-1"] a')
+    expect(tautan.attributes('data-tooltip')).toBe('https://contoh.go.id/pengumuman')
+    expect(tautan.attributes('title')).toBeUndefined()
+    expect(tautan.attributes('href')).toBe('https://contoh.go.id/pengumuman')
     w.unmount()
   })
 

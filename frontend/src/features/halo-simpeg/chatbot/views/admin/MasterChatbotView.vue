@@ -13,7 +13,7 @@ import { isApiError } from '@/lib/axios'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
-import { UiButton, UiCard, UiExportMenu, UiNotice, UiPagination, UiSearchInput, UiSelect, type SelectOption, UiTableSkeleton } from '@/shared/ui'
+import { UiButton, UiCard, UiExportMenu, UiNotice, UiPagination, UiSearchInput, UiSelect, type SelectOption, UiTableSkeleton, useToast } from '@/shared/ui'
 
 import MasterChatbotFormDialog, { type JenisMasterChatbot } from '../../components/admin/MasterChatbotFormDialog.vue'
 import StatusChatbotBadge from '../../components/admin/StatusChatbotBadge.vue'
@@ -43,7 +43,7 @@ const q = ref('')
 const memuat = ref(false)
 const busy = ref(false)
 const mengekspor = ref(false)
-const notice = ref('')
+const toast = useToast()
 const failure = ref('')
 const formOpen = ref(false)
 const editing = ref<Row | null>(null)
@@ -96,8 +96,9 @@ function tambah(): void {
 }
 
 function onSaved(): void {
-  notice.value =
-    editing.value === null ? (props.jenis === 'kategori' ? 'Kategori baru berhasil ditambahkan.' : 'Tag baru berhasil ditambahkan.') : `${JUDUL[props.jenis]} berhasil diperbarui.`
+  toast.success(
+    editing.value === null ? (props.jenis === 'kategori' ? 'Kategori baru berhasil ditambahkan.' : 'Tag baru berhasil ditambahkan.') : `${JUDUL[props.jenis]} berhasil diperbarui.`,
+  )
   void muat()
 }
 
@@ -106,10 +107,10 @@ async function ubahStatus(row: Row, status: StatusUbah): Promise<void> {
   failure.value = ''
   try {
     await svc.value.setStatus(row.id, status)
-    notice.value = `${JUDUL[props.jenis]} ${status === 1 ? 'diaktifkan' : 'dinonaktifkan'}.`
+    toast.success(`${JUDUL[props.jenis]} ${status === 1 ? 'diaktifkan' : 'dinonaktifkan'}.`)
     await muat()
   } catch (e) {
-    failure.value = pesan(e, 'Gagal mengubah status.')
+    toast.error(pesan(e, 'Gagal mengubah status.'))
   } finally {
     busy.value = false
   }
@@ -140,11 +141,11 @@ async function konfirmasiHapus(): Promise<void> {
   failure.value = ''
   try {
     await svc.value.hapus(row.id)
-    notice.value = `${JUDUL[props.jenis]} berhasil dihapus.`
+    toast.success(`${JUDUL[props.jenis]} berhasil dihapus.`)
     hapus.value.open = false
     await muat()
   } catch (e) {
-    failure.value = pesan(e, 'Gagal menghapus.')
+    toast.error(pesan(e, 'Gagal menghapus.'))
     hapus.value.open = false
   } finally {
     hapus.value.loading = false
@@ -182,7 +183,6 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <UiNotice v-if="notice" tone="success">{{ notice }}</UiNotice>
     <UiNotice v-if="failure" tone="danger">
       <span role="alert">{{ failure }}</span>
     </UiNotice>

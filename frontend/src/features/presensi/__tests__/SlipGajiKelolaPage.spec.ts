@@ -17,6 +17,7 @@ import { Role, type RoleCode } from '@/features/auth/types'
 import { ambilBerkas, simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 import { api } from '@/lib/axios'
 import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/rowActionsMenu.helpers'
+import { useToast } from '@/shared/ui'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
 
 import SlipGajiKelolaPage from '../views/SlipGajiKelolaPage.vue'
@@ -83,6 +84,7 @@ const testid = (id: string) => document.body.querySelector<HTMLElement>(`[data-t
 const tombol = (teks: string) => Array.from(document.body.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === teks)
 
 beforeEach(() => {
+  useToast().clear()
   get.mockReset()
   post.mockReset()
   put.mockReset()
@@ -156,7 +158,8 @@ describe('SlipGajiKelolaPage — Monitoring', () => {
     tombol('Ya, Buka Akses')?.click()
     await flushPromises()
     expect(post).toHaveBeenCalledWith('/slip-gaji/12/buka-ulang')
-    expect(testid('slipgaji-notice')?.textContent).toContain('dibuka kembali')
+    expect(useToast().items.value.map((t) => t.message).join(' ')).toContain('dibuka kembali')
+    expect(testid('slipgaji-notice')).toBeNull()
     expect(periodeDiminta.length).toBe(sebelum + 1)
   })
 
@@ -206,6 +209,45 @@ describe('SlipGajiKelolaPage — Monitoring', () => {
     get.mockImplementation(() => gagal(403) as never)
     await mountPage(Role.ADMIN_SATKER)
     expect(testid('slipgaji-failure')?.textContent).toContain('Anda tidak berhak')
+  })
+
+  it('CR-266: galat cetak (403/404) → toast error; galat-muat tidak muncul, tabel tetap', async () => {
+    server()
+    vi.mocked(ambilBerkas).mockRejectedValue({ status: 403, message: 'Tidak berhak mencetak.', errors: null, isNetworkError: false, original: {} })
+    const wrapper = await mountPage()
+    await selectRowAction(wrapper, 'slipgaji-actions-11', 'cetak')
+    await flushPromises()
+    const toasts = useToast().items.value
+    expect(toasts.some((t) => t.type === 'error' && t.message.length > 0)).toBe(true)
+    expect(testid('slipgaji-failure')).toBeNull()
+    expect(testid('slipgaji-row-11')).not.toBeNull()
+  })
+
+  it('CR-266: Buka ulang gagal 422 → toast error berpesan server; galat-muat tidak muncul, tabel tetap', async () => {
+    server()
+    post.mockImplementation(() => gagal(422, 'Slip belum pernah dibuka pegawai.') as never)
+    const wrapper = await mountPage()
+    await selectRowAction(wrapper, 'slipgaji-actions-12', 'buka-ulang')
+    tombol('Ya, Buka Akses')?.click()
+    await flushPromises()
+    expect(useToast().items.value.some((t) => t.type === 'error' && t.message === 'Slip belum pernah dibuka pegawai.')).toBe(true)
+    expect(useToast().items.value.some((t) => t.type === 'success')).toBe(false)
+    expect(testid('slipgaji-failure')).toBeNull()
+    expect(testid('slipgaji-row-12')).not.toBeNull()
+  })
+
+  it('CR-266: koreksi sukses → toast success teks persis; tanpa notice lama', async () => {
+    server()
+    put.mockImplementation(() => ok(DETAIL) as never)
+    const wrapper = await mountPage()
+    await selectRowAction(wrapper, 'slipgaji-actions-11', 'edit')
+    await flushPromises()
+    testid('slip-koreksi-simpan')?.click()
+    await flushPromises()
+    const sukses = useToast().items.value.filter((t) => t.type === 'success')
+    expect(sukses.map((t) => t.message)).toEqual(['Data slip gaji Budi Santoso, S.E. periode September 2026 diperbarui.'])
+    expect(testid('slipgaji-notice')).toBeNull()
+    expect(testid('slipgaji-failure')).toBeNull()
   })
 
   it('periode tanpa data → ajakan impor', async () => {

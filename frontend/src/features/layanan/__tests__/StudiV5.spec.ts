@@ -37,6 +37,7 @@ import { Role } from '@/features/auth/types'
 import type { ApiError } from '@/lib/axios'
 import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/rowActionsMenu.helpers'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
+import { useToast } from '@/shared/ui'
 
 import StudiProsesDialog from '../components/StudiProsesDialog.vue'
 import { tbService, type StudiDetail, type StudiItem, type StudiOpsi } from '../services/studi.service'
@@ -129,6 +130,7 @@ enableAutoUnmount(afterEach)
 
 beforeEach(() => {
   for (const fn of Object.values(svc)) if (typeof fn === 'function' && 'mockReset' in fn) (fn as ReturnType<typeof vi.fn>).mockReset()
+  useToast().clear()
 })
 
 describe('CR-251 daftar TB/IB V5', () => {
@@ -259,7 +261,8 @@ describe('CR-251 daftar TB/IB V5', () => {
     q<HTMLFormElement>('[data-testid="tb-perpanjangan-form"]')!.dispatchEvent(new Event('submit', { cancelable: true }))
     await flushPromises()
     expect(svc.tambahPerpanjangan).toHaveBeenCalledWith(5, expect.any(Object), expect.any(Object))
-    expect(q('[data-testid="tb-notice"]')?.textContent).toContain('Perpanjangan disimpan.')
+    expect(useToast().items.value.map((t) => t.message)).toContain('Perpanjangan disimpan.')
+    expect(q('[data-testid="tb-notice"]')).toBeNull()
   })
 })
 
@@ -352,6 +355,97 @@ describe('CR-251 detail TB/IB V5', () => {
     await mountDetail(Role.SUPER_ADMIN, detail({ ubah: true, proses: true, unduh_surat: true, hapus: true }))
     for (const id of ['tb-ubah', 'tb-setujui', 'tb-tolak', 'tb-unduh-surat', 'tb-hapus']) expect(q(`[data-testid="${id}"]`)).toBeNull()
     expect(q('[data-testid="tb-detail-actions"]')?.getAttribute('aria-label')).toBe('Aksi untuk Tugas Belajar Pegawai Uji')
+  })
+})
+
+describe('CR-266 toast aksi Studi (daftar & detail)', () => {
+  const klikYa = async () => {
+    ;[...document.body.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Ya, hapus'))?.click()
+    await flushPromises()
+  }
+  const galatToast = () => useToast().items.value.filter((t) => t.type === 'error')
+
+  it('daftar: hapus sukses → toast success persis; tanpa notice, tanpa galat-muat', async () => {
+    svc.opsi.mockResolvedValue(opsi(false))
+    svc.list.mockResolvedValue(daftar([item(3, { hapus: true })]))
+    svc.hapus.mockResolvedValue(undefined as never)
+    const { wrapper } = await mountDaftar(Role.SUPER_ADMIN)
+    await selectRowAction(wrapper, 'tb-actions-3', 'hapus')
+    await flushPromises()
+    await klikYa()
+    expect(svc.hapus).toHaveBeenCalledWith(3)
+    expect(useToast().items.value.map((t) => [t.type, t.message])).toEqual([['success', 'Tugas Belajar Pegawai Uji dihapus.']])
+    expect(q('[data-testid="tb-notice"]')).toBeNull()
+    expect(q('[data-testid="tb-galat"]')).toBeNull()
+  })
+
+  it('daftar: hapus gagal → toast error; galat-muat tidak muncul, tabel tetap', async () => {
+    svc.opsi.mockResolvedValue(opsi(false))
+    svc.list.mockResolvedValue(daftar([item(3, { hapus: true })]))
+    svc.hapus.mockRejectedValue(apiError(500))
+    const { wrapper } = await mountDaftar(Role.SUPER_ADMIN)
+    await selectRowAction(wrapper, 'tb-actions-3', 'hapus')
+    await flushPromises()
+    await klikYa()
+    expect(galatToast().length).toBe(1)
+    expect(galatToast()[0]?.message.length).toBeGreaterThan(0)
+    expect(useToast().items.value.some((t) => t.type === 'success')).toBe(false)
+    expect(q('[data-testid="tb-galat"]')).toBeNull()
+    expect(q('[data-testid="tb-baris-3"]')).not.toBeNull()
+  })
+
+  it('daftar: unduh surat gagal → toast error; galat-muat tidak muncul, tabel tetap', async () => {
+    svc.opsi.mockResolvedValue(opsi(false))
+    svc.list.mockResolvedValue(daftar([item(3, { unduh_surat: true })]))
+    svc.surat.mockRejectedValue(apiError(404))
+    const { wrapper } = await mountDaftar(Role.SUPER_ADMIN)
+    await selectRowAction(wrapper, 'tb-actions-3', 'surat')
+    await flushPromises()
+    expect(galatToast().length).toBe(1)
+    expect(q('[data-testid="tb-galat"]')).toBeNull()
+    expect(q('[data-testid="tb-baris-3"]')).not.toBeNull()
+  })
+
+  it('detail: unduh lampiran gagal → toast error; galat-muat detail tidak muncul, isi halaman tetap', async () => {
+    svc.lampiran.mockRejectedValue(apiError(500))
+    await mountDetail(Role.PEGAWAI, detail())
+    q<HTMLButtonElement>('[data-testid="tb-lampiran-31"] button[aria-label^="Unduh"]')!.click()
+    await flushPromises()
+    expect(galatToast().length).toBe(1)
+    expect(q('[data-testid="tb-detail-failure"]')).toBeNull()
+    expect(q('[data-testid="tb-data"]')).not.toBeNull()
+  })
+
+  it('detail: hapus pengajuan gagal → toast error; galat-muat tidak muncul, isi halaman tetap', async () => {
+    svc.hapus.mockRejectedValue(apiError(500))
+    const wrapper = await mountDetail(Role.SUPER_ADMIN, detail({ hapus: true }))
+    await selectRowAction(wrapper, 'tb-detail-actions', 'hapus')
+    await flushPromises()
+    await klikYa()
+    expect(galatToast().length).toBe(1)
+    expect(q('[data-testid="tb-detail-failure"]')).toBeNull()
+    expect(q('[data-testid="tb-data"]')).not.toBeNull()
+  })
+
+  it('detail: hapus perpanjangan sukses → toast success persis; gagal → toast error, isi tetap', async () => {
+    const perpan = [{ id: 7, tgl_mulai_perpan: '2029-01-01', tgl_akhir_perpan: '2029-06-30', lampiran: [] }]
+    svc.hapusPerpanjangan.mockResolvedValueOnce(undefined as never)
+    const wrapper = await mountDetail(Role.SUPER_ADMIN, detail({ perpanjangan: true }, { perpanjangan: perpan }))
+    await selectRowAction(wrapper, 'tb-perpan-actions-7', 'hapus')
+    await flushPromises()
+    await klikYa()
+    expect(useToast().items.value.map((t) => [t.type, t.message])).toEqual([['success', 'Perpanjangan dihapus.']])
+    expect(q('[data-testid="tb-detail-failure"]')).toBeNull()
+
+    useToast().clear()
+    svc.hapusPerpanjangan.mockRejectedValueOnce(apiError(500))
+    await selectRowAction(wrapper, 'tb-perpan-actions-7', 'hapus')
+    await flushPromises()
+    await klikYa()
+    expect(galatToast().length).toBe(1)
+    expect(useToast().items.value.some((t) => t.type === 'success')).toBe(false)
+    expect(q('[data-testid="tb-detail-failure"]')).toBeNull()
+    expect(q('[data-testid="tb-data"]')).not.toBeNull()
   })
 })
 

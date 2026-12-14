@@ -23,6 +23,7 @@ import { simpanBerkas } from '../services/berkasUnduhan'
 import ArsipFolderPage from '../views/ArsipFolderPage.vue'
 
 import { NIP } from './fixtures'
+import { useToast } from '@/shared/ui'
 
 const folderApi = vi.mocked(arsipService.folder)
 const berkasApi = vi.mocked(arsipService.berkas)
@@ -107,6 +108,7 @@ afterEach(() => {
 enableAutoUnmount(afterEach)
 
 beforeEach(() => {
+  useToast().clear()
   kosongkanFolderArsip()
   for (const fn of [folderApi, berkasApi, hapusApi, ubahNamaApi, hubungkanApi, eksporApi, simpan]) fn.mockReset()
   folderApi.mockResolvedValue(ringkas())
@@ -219,7 +221,8 @@ describe('ekspor', () => {
     eksporApi.mockRejectedValue(galat(403, 'Ekspor ditolak server.'))
     const wrapper = await pasang(`/arsip/${NIP}/semua`)
     await ekspor('xlsx')
-    expect(wrapper.get('[data-testid="arsip-pesan"]').text()).toContain('Ekspor ditolak server.')
+    expect(useToast().items.value.map((t) => t.message).join(' | ')).toContain('Ekspor ditolak server.')
+    expect(wrapper.find('[data-testid="arsip-pesan"]').exists()).toBe(false)
     expect(simpan).not.toHaveBeenCalled()
   })
 })
@@ -252,7 +255,8 @@ describe('aksi baris', () => {
     expect(berkasApi).toHaveBeenCalledTimes(1)
     expect(folderApi).toHaveBeenCalledTimes(2)
     expect(ambilFolderArsip(NIP)).toEqual(dataBaru) // diisi ulang dari API terbaru, bukan sisa cache lama
-    expect(wrapper.get('[data-testid="arsip-pesan"]').text()).toContain('Arsip dihapus.')
+    expect(useToast().items.value.map((t) => t.message).join(' | ')).toContain('Arsip dihapus.')
+    expect(wrapper.find('[data-testid="arsip-pesan"]').exists()).toBe(false)
   })
 
   it('Hapus ditolak 422 (bukan kode 0) → pesan legacy apa adanya; daftar dimuat ulang karena baris sudah berubah', async () => {
@@ -263,7 +267,8 @@ describe('aksi baris', () => {
     berkasApi.mockClear()
     ;[...document.body.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Ya, hapus')?.click()
     await flushPromises()
-    expect(wrapper.get('[data-testid="arsip-pesan"]').text()).toContain(pesan)
+    expect(useToast().items.value.map((t) => t.message).join(' | ')).toContain(pesan)
+    expect(wrapper.find('[data-testid="arsip-pesan"]').exists()).toBe(false)
     expect(berkasApi).toHaveBeenCalledTimes(1)
   })
 
@@ -301,7 +306,8 @@ describe('aksi baris', () => {
     await flushPromises()
     expect(ubahNamaApi).toHaveBeenCalledWith(NIP, 2, 'Nama Baru')
     expect(berkasApi).toHaveBeenCalledTimes(1)
-    expect(wrapper.get('[data-testid="arsip-pesan"]').text()).toContain('Nama arsip diubah.')
+    expect(useToast().items.value.map((t) => t.message).join(' | ')).toContain('Nama arsip diubah.')
+    expect(wrapper.find('[data-testid="arsip-pesan"]').exists()).toBe(false)
   })
 
   it('Hubungkan: dialog menawarkan aksi.jenis_hubungkan (role 2/6/7: hanya kode 38) → POST → muat ulang daftar dan folder', async () => {
@@ -323,7 +329,8 @@ describe('aksi baris', () => {
     expect(hubungkanApi).toHaveBeenCalledWith(NIP, 1, { id_riwayat: 38 })
     expect(berkasApi).toHaveBeenCalledTimes(1)
     expect(folderApi).toHaveBeenCalledTimes(1)
-    expect(wrapper.get('[data-testid="arsip-pesan"]').text()).toContain('Arsip dihubungkan.')
+    expect(useToast().items.value.map((t) => t.message).join(' | ')).toContain('Arsip dihubungkan.')
+    expect(wrapper.find('[data-testid="arsip-pesan"]').exists()).toBe(false)
   })
 
   it('baris dengan aksi.hubungkan = false (sudah terhubung) → item Hubungkan hidden', async () => {

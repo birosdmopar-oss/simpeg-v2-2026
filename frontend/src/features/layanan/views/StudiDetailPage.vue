@@ -22,7 +22,7 @@ import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiBarisBerkas, UiBadge, UiButton, UiCard, UiNotice, UiStepper, UiContentSkeleton } from '@/shared/ui'
+import { UiBarisBerkas, UiBadge, UiButton, UiCard, UiNotice, UiStepper, UiContentSkeleton, useToast } from '@/shared/ui'
 import type { Step } from '@/shared/ui'
 import { formatApiDateTime } from '@/shared/utils/dateTime'
 
@@ -32,6 +32,8 @@ import StudiProsesDialog, { type AksiProsesStudi } from '../components/StudiPros
 import { STUDI_CONFIG } from '../studiConfig'
 import { aksiBarisStudi, labelAksiStudi } from '../rowActionsStudi'
 import { ibService, tbService, type PerpanjanganStudi, type StudiItem, type StudiDetail, type StudiJenis, type StudiOpsi, type StudiService } from '../services/studi.service'
+
+const toast = useToast()
 
 const props = defineProps<{ jenis: StudiJenis }>()
 
@@ -57,7 +59,6 @@ const detail = ref<StudiDetail | null>(null)
 const opsi = ref<StudiOpsi | null>(null)
 const memuat = ref(false)
 const failure = ref<string | null>(null)
-const notice = ref('')
 
 /** CR-258: token urutan — respons detail lama yang datang terlambat (id sudah berganti) diabaikan. */
 let token = 0
@@ -101,7 +102,7 @@ const hapus = ref<{ open: boolean; loading: boolean; perpanjangan: PerpanjanganS
 const hapusInduk = ref(false)
 
 function onSelesai(pesan: string): void {
-  notice.value = pesan
+  toast.success(pesan)
   void muat()
 }
 
@@ -110,7 +111,7 @@ async function unduhLampiran(idAttachment: number, tag: string | null): Promise<
     if (id.value === null) return
     simpanBerkas(await service.lampiran(id.value, idAttachment, `${cfg.jenis}-${labelSlot(tag)}`))
   } catch (err) {
-    failure.value = describeApiError(err).message
+    toast.error(describeApiError(err).message)
   }
 }
 
@@ -119,7 +120,7 @@ async function unduhSurat(): Promise<void> {
     if (id.value === null) return
     simpanBerkas(await service.surat(id.value, `${cfg.jenis}-surat`))
   } catch (err) {
-    failure.value = describeApiError(err).message
+    toast.error(describeApiError(err).message)
   }
 }
 
@@ -149,7 +150,7 @@ async function unduhSuratBaris(idAttachment: number): Promise<void> {
     if (id.value === null) return
     simpanBerkas(await service.lampiran(id.value, idAttachment, `${cfg.jenis}-surat`))
   } catch (err) {
-    failure.value = describeApiError(err).message
+    toast.error(describeApiError(err).message)
   } finally {
     mengunduh.value = null
   }
@@ -157,7 +158,6 @@ async function unduhSuratBaris(idAttachment: number): Promise<void> {
 
 /** ⋮ kepala detail (a12): aksi yang sama dengan baris daftar, tanpa "Lihat detail". */
 function onAksiKepala(key: string): void {
-  notice.value = ''
   if (key === 'edit') formOpen.value = true
   else if (key === 'setujui' || key === 'tolak') proses.value = { open: true, aksi: key }
   else if (key === 'perpanjangan') perpan.value = { open: true, row: null }
@@ -183,10 +183,10 @@ async function konfirmasiHapus(): Promise<void> {
   try {
     if (hapus.value.perpanjangan) {
       await service.hapusPerpanjangan(hapus.value.perpanjangan.id)
-      notice.value = 'Perpanjangan dihapus.'
+      toast.success('Perpanjangan dihapus.')
     }
   } catch (err) {
-    failure.value = describeApiError(err).message
+    toast.error(describeApiError(err).message)
   } finally {
     hapus.value = { open: false, loading: false, perpanjangan: null }
     void muat()
@@ -199,7 +199,7 @@ async function hapusPengajuan(): Promise<void> {
     await service.hapus(id.value)
     await router.push({ name: cfg.routeList })
   } catch (err) {
-    failure.value = describeApiError(err).message
+    toast.error(describeApiError(err).message)
     hapusInduk.value = false
   }
 }
@@ -215,7 +215,6 @@ function bersihkan(): void {
   token++
   detail.value = null
   failure.value = null
-  notice.value = ''
   mengunduh.value = null
   formOpen.value = false
   proses.value = { open: false, aksi: 'setujui' }
@@ -238,7 +237,6 @@ watch(
 <template>
   <RedesignShell :breadcrumbs="crumbs">
     <div class="flex flex-col gap-4" :data-testid="`${cfg.testid}-detail-page`">
-      <UiNotice v-if="notice" appearance="v5" tone="success" :data-testid="`${cfg.testid}-detail-notice`">{{ notice }}</UiNotice>
       <UiNotice v-if="failure" appearance="v5" tone="danger" :data-testid="`${cfg.testid}-detail-failure`">{{ failure }}</UiNotice>
       <UiContentSkeleton v-if="memuat && !detail" varian="detail" class="py-6" />
 

@@ -17,6 +17,7 @@ import { api } from '@/lib/axios'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
 
 import PresensiPage from '../views/PresensiPage.vue'
+import { useToast } from '@/shared/ui'
 
 const get = vi.mocked(api.get)
 const post = vi.mocked(api.post)
@@ -73,6 +74,7 @@ const tombol = (id: string) => testid(id) as HTMLButtonElement
 const cekDipanggil = () => post.mock.calls.filter(([url]) => url === '/presensi/cek-lokasi').length
 
 beforeEach(() => {
+  useToast().clear()
   vi.useFakeTimers({ shouldAdvanceTime: true })
   get.mockReset()
   post.mockReset()
@@ -160,7 +162,8 @@ describe('PresensiPage — rekam & riwayat', () => {
     await flushPromises()
 
     expect(post).toHaveBeenCalledWith('/presensi/masuk', { latitude: -6.2001, longitude: 106.8001, akurasi: 15.7 })
-    expect(testid('presensi-notice')?.textContent).toContain('terekam pukul 07:15')
+    expect(useToast().items.value.map((t) => t.message).join(' | ')).toContain('terekam pukul 07:15')
+    expect(testid('presensi-notice')).toBeNull()
     expect(testid('presensi-status-hari-ini')?.textContent).toContain('07:15')
     expect(tombol('presensi-masuk').disabled).toBe(true)
     expect(testid('presensi-alasan-masuk')?.textContent).toContain('sudah terekam pukul 07:15')
@@ -176,7 +179,8 @@ describe('PresensiPage — rekam & riwayat', () => {
 
     tombol('presensi-masuk').click()
     await flushPromises()
-    expect(testid('presensi-galat-rekam')?.textContent).toContain('jarak ±80 m, radius 56 m')
+    expect(useToast().items.value.map((t) => t.message).join(' | ')).toContain('jarak ±80 m, radius 56 m')
+    expect(testid('presensi-galat-rekam')).toBeNull()
   })
 
   it('riwayat: hari, tanggal, jam, badge sumber', async () => {

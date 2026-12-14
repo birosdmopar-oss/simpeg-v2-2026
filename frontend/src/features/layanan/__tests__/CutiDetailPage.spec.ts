@@ -82,6 +82,7 @@ enableAutoUnmount(afterEach)
 
 beforeEach(() => {
   for (const fn of Object.values(svc)) fn.mockReset()
+  useToast().clear()
 })
 
 describe('CutiDetailPage', () => {
@@ -122,7 +123,8 @@ describe('CutiDetailPage', () => {
 
     expect(svc.process).toHaveBeenCalledWith(12, { aksi: 'setujui', reason_note: '' })
     expect(svc.detail).toHaveBeenCalledTimes(2)
-    expect(q('[data-testid="cuti-detail-notice"]')?.textContent).toContain('disetujui')
+    expect(useToast().items.value.map((t) => [t.type, t.message])).toEqual([['success', 'Pengajuan cuti disetujui.']])
+    expect(q('[data-testid="cuti-detail-notice"]')).toBeNull()
   })
 
   it('Hapus (konfirmasi) kembali ke daftar cuti', async () => {

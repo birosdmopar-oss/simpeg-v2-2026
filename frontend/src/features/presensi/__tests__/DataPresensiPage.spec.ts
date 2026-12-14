@@ -17,6 +17,7 @@ import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/r
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
 
 import DataPresensiPage from '../views/DataPresensiPage.vue'
+import { useToast } from '@/shared/ui'
 
 const get = vi.mocked(api.get)
 const del = vi.mocked(api.delete)
@@ -67,6 +68,7 @@ const testid = (id: string) => document.body.querySelector<HTMLElement>(`[data-t
 const tombol = (teks: string) => Array.from(document.body.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === teks)
 
 beforeEach(() => {
+  useToast().clear()
   get.mockReset()
   del.mockReset()
   detailParams = []
@@ -124,7 +126,8 @@ describe('DataPresensiPage', () => {
     tombol('Ya, hapus')?.click()
     await flushPromises()
     expect(del).toHaveBeenCalledWith('/presensi/manual/199001012020011001/2026-10-27')
-    expect(testid('data-presensi-notice')?.textContent).toContain('dihapus')
+    expect(useToast().items.value.map((t) => t.message).join(' | ')).toContain('dihapus')
+    expect(testid('data-presensi-notice')).toBeNull()
     expect(detailParams.length).toBe(sebelum + 1)
   })
 

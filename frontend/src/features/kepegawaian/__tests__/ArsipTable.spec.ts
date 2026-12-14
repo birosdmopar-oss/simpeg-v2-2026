@@ -13,6 +13,8 @@ vi.mock('../services/lampiran.service', () => ({
 
 import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/rowActionsMenu.helpers'
 
+import { useToast } from '@/shared/ui'
+
 import ArsipTable from '../components/ArsipTable.vue'
 import { lampiranService } from '../services/lampiran.service'
 import type { AturanLampiran, DocumentAttachment } from '../types'
@@ -50,7 +52,10 @@ afterEach(() => {
 })
 enableAutoUnmount(afterEach)
 
+const pesanToast = (): string => useToast().items.value.map((t) => t.message).join(' | ')
+
 beforeEach(() => {
+  useToast().clear()
   for (const fn of Object.values(svc)) fn.mockReset()
   svc.list.mockResolvedValue([lampiran(1), lampiran(2, { file_size: 3 * 1024 * 1024 })])
 })
@@ -161,7 +166,8 @@ describe('ArsipTable — menu ⋮', () => {
     ;[...document.body.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Ya, hapus')?.click()
     await flushPromises()
     expect(svc.remove).toHaveBeenCalledWith(NIP, 1)
-    expect(wrapper.get('[data-testid="arsip-notice"]').text()).toContain('Ijazah 1.pdf dihapus.')
+    expect(pesanToast()).toContain('Ijazah 1.pdf dihapus.')
+    expect(wrapper.find('[data-testid="arsip-notice"]').exists()).toBe(false)
     expect(wrapper.emitted('changed')?.[0]?.[0]).toHaveLength(1)
   })
 
@@ -188,7 +194,8 @@ describe('ArsipTable — menu ⋮', () => {
     await selectRowAction(wrapper, 'lampiran-actions-1', 'hapus')
     ;[...document.body.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Ya, hapus')?.click()
     await flushPromises()
-    expect(wrapper.get('[data-testid="arsip-notice"]').text()).toContain('Lampiran wajib tidak boleh dihapus semua.')
+    expect(pesanToast()).toContain('Lampiran wajib tidak boleh dihapus semua.')
+    expect(wrapper.find('[data-testid="arsip-notice"]').exists()).toBe(false)
   })
 })
 
@@ -200,7 +207,8 @@ describe('ArsipTable — unggah', () => {
     await pilihBerkas(wrapper, file)
     expect(svc.upload).toHaveBeenCalledWith(NIP, TARGET, file, {})
     expect(svc.list).toHaveBeenCalledTimes(2)
-    expect(wrapper.get('[data-testid="arsip-notice"]').text()).toContain('ijazah.pdf diunggah.')
+    expect(pesanToast()).toContain('ijazah.pdf diunggah.')
+    expect(wrapper.find('[data-testid="arsip-notice"]').exists()).toBe(false)
   })
 
   it('CR-049 D-F6: seret-lepas berkas ke area unggah → diunggah, pratinjau tampil selama unggah', async () => {
@@ -218,19 +226,23 @@ describe('ArsipTable — unggah', () => {
 
     // Berkas di luar aturan lewat seret ditolak dengan pesan yang sama.
     await wrapper.get('[data-testid="arsip-dropzone"]').trigger('drop', { dataTransfer: { files: [new File(['x'], 'foto.png')] } })
-    expect(wrapper.get('[data-testid="arsip-notice"]').text()).toContain('Jenis berkas .png tidak diperbolehkan.')
+    expect(pesanToast()).toContain('Jenis berkas .png tidak diperbolehkan.')
+    expect(wrapper.find('[data-testid="arsip-notice"]').exists()).toBe(false)
     expect(svc.upload).toHaveBeenCalledTimes(1)
   })
 
   it('jenis atau ukuran di luar aturan ditolak sebelum dikirim', async () => {
     const wrapper = await mountTable()
     await pilihBerkas(wrapper, new File(['x'], 'foto.png', { type: 'image/png' }))
-    expect(wrapper.get('[data-testid="arsip-notice"]').text()).toContain('Jenis berkas .png tidak diperbolehkan.')
+    expect(pesanToast()).toContain('Jenis berkas .png tidak diperbolehkan.')
+    expect(wrapper.find('[data-testid="arsip-notice"]').exists()).toBe(false)
     await pilihBerkas(wrapper, new File([new Uint8Array(1024 * 1024 + 1)], 'besar.pdf', { type: 'application/pdf' }))
-    expect(wrapper.get('[data-testid="arsip-notice"]').text()).toContain('Ukuran berkas melebihi 1 MB.')
+    expect(pesanToast()).toContain('Ukuran berkas melebihi 1 MB.')
+    expect(wrapper.find('[data-testid="arsip-notice"]').exists()).toBe(false)
     // CR-055 Q4R2-I2: nama tanpa ekstensi → pesan jelas.
     await pilihBerkas(wrapper, new File(['%PDF'], 'sk', { type: 'application/pdf' }))
-    expect(wrapper.get('[data-testid="arsip-notice"]').text()).toContain('Nama berkas tidak memiliki ekstensi.')
+    expect(pesanToast()).toContain('Nama berkas tidak memiliki ekstensi.')
+    expect(wrapper.find('[data-testid="arsip-notice"]').exists()).toBe(false)
     expect(svc.upload).not.toHaveBeenCalled()
   })
 
@@ -238,7 +250,8 @@ describe('ArsipTable — unggah', () => {
     svc.upload.mockRejectedValue(apiError(422, { berkas: ['Jenis berkas tidak diizinkan (hanya pdf).'] }))
     const wrapper = await mountTable()
     await pilihBerkas(wrapper, new File(['x'], 'palsu.pdf', { type: 'application/pdf' }))
-    expect(wrapper.get('[data-testid="arsip-notice"]').text()).toContain('Jenis berkas tidak diizinkan (hanya pdf).')
+    expect(pesanToast()).toContain('Jenis berkas tidak diizinkan (hanya pdf).')
+    expect(wrapper.find('[data-testid="arsip-notice"]').exists()).toBe(false)
   })
 
   it('CR-054 (QA R2-I4): isi tidak sesuai ekstensi → pesan server tampil di tempat galat jenis/ukuran, baris tidak bertambah', async () => {
@@ -246,8 +259,7 @@ describe('ArsipTable — unggah', () => {
     const wrapper = await mountTable({ aturan: { ...ATURAN, ekstensi: ['pdf', 'xlsx'] } })
     await pilihBerkas(wrapper, new File(['%PDF-1.4'], 'rekap.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))
     expect(svc.upload).toHaveBeenCalledTimes(1)
-    const notice = wrapper.get('[data-testid="arsip-notice"]')
-    expect(notice.text()).toContain('Jenis isi berkas tidak sesuai dengan ekstensinya.')
+    expect(pesanToast()).toContain('Jenis isi berkas tidak sesuai dengan ekstensinya.')
     expect(svc.list).toHaveBeenCalledTimes(1)
   })
 })

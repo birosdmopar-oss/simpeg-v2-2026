@@ -12,7 +12,7 @@ import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiSelect, UiStateMessage, UiTableSkeleton, UiTableToolbar } from '@/shared/ui'
+import { UiBadge, UiButton, UiCard, UiPagination, UiSearchInput, UiSelect, UiStateMessage, UiTableSkeleton, UiTableToolbar, useToast } from '@/shared/ui'
 import type { SelectOption } from '@/shared/ui'
 
 import PetugasLayananFormDialog from '../components/PetugasLayananFormDialog.vue'
@@ -24,6 +24,7 @@ import {
   type PetugasListResponse,
 } from '../services/petugasLayanan.service'
 
+const toast = useToast()
 const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Layanan' }, { label: 'Petugas Layanan (PIC)' }]
 const PER_PAGE = 20
 
@@ -35,7 +36,6 @@ const page = ref(1)
 const hasil = ref<PetugasListResponse | null>(null)
 const memuat = ref(false)
 const failure = ref<string | null>(null)
-const notice = ref('')
 
 const jenisOpsi = computed<SelectOption[]>(() => [{ value: '', label: 'Semua Jenis Layanan' }, ...jenis.value.map((j) => ({ value: String(j.id_jenis_layanan), label: j.jenis_layanan }))])
 const statusOpsi: SelectOption[] = [
@@ -81,13 +81,11 @@ const hapus = ref<{ open: boolean; row: PetugasLayanan | null; loading: boolean 
 const sibuk = ref<number | null>(null)
 
 function tambah(): void {
-  notice.value = ''
   formRow.value = null
   formOpen.value = true
 }
 
 async function onAksi(row: PetugasLayanan, key: string): Promise<void> {
-  notice.value = ''
   if (key === 'edit') {
     formRow.value = row
     formOpen.value = true
@@ -95,9 +93,9 @@ async function onAksi(row: PetugasLayanan, key: string): Promise<void> {
     sibuk.value = row.id
     try {
       await petugasLayananService.ubah(row.id, { status: key === 'aktifkan' ? 1 : 0 })
-      notice.value = `PIC ${row.nama ?? row.nip} ${key === 'aktifkan' ? 'diaktifkan' : 'dinonaktifkan'}.`
+      toast.success(`PIC ${row.nama ?? row.nip} ${key === 'aktifkan' ? 'diaktifkan' : 'dinonaktifkan'}.`)
     } catch (err) {
-      failure.value = describeApiError(err).message
+      toast.error(describeApiError(err).message)
     } finally {
       sibuk.value = null
       void muat()
@@ -108,7 +106,7 @@ async function onAksi(row: PetugasLayanan, key: string): Promise<void> {
 }
 
 function onSelesai(pesan: string): void {
-  notice.value = pesan
+  toast.success(pesan)
   void muat()
 }
 
@@ -118,9 +116,9 @@ async function konfirmasiHapus(): Promise<void> {
   hapus.value.loading = true
   try {
     await petugasLayananService.hapus(row.id)
-    notice.value = `PIC ${row.nama ?? row.nip} dihapus.`
+    toast.success(`PIC ${row.nama ?? row.nip} dihapus.`)
   } catch (err) {
-    failure.value = describeApiError(err).message
+    toast.error(describeApiError(err).message)
   } finally {
     hapus.value = { open: false, row: null, loading: false }
     void muat()
@@ -148,7 +146,6 @@ onMounted(async () => {
         <template #actions>
           <UiButton v-if="hasil?.can_create" data-testid="layanan-petugas-tambah" @click="tambah"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah PIC</UiButton>
         </template>
-        <UiNotice v-if="notice" tone="success" data-testid="layanan-petugas-notice">{{ notice }}</UiNotice>
         <UiTableToolbar>
           <template #right>
             <div class="flex flex-wrap items-end gap-2 sm:justify-end">

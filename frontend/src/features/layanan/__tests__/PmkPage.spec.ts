@@ -32,6 +32,7 @@ import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 import type { ApiError } from '@/lib/axios'
 import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/rowActionsMenu.helpers'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
+import { useToast } from '@/shared/ui'
 
 import { pmkService } from '../services/pmk.service'
 import type { AksiProsesPmk, PmkItem, PmkListResponse, PmkOpsi, RiwayatPmkResponse } from '../types'
@@ -120,6 +121,7 @@ enableAutoUnmount(afterEach)
 
 beforeEach(() => {
   for (const fn of Object.values(svc)) fn.mockReset()
+  useToast().clear()
   vi.mocked(simpanBerkas).mockReset()
   svc.opsi.mockResolvedValue(OPSI)
   svc.riwayat.mockResolvedValue({ ...RIWAYAT, items: [], total: 0, can_edit: false })
@@ -229,7 +231,8 @@ describe('PmkPage — proses PIC', () => {
     await flushPromises()
 
     expect(svc.process).toHaveBeenCalledWith(40, 'proses', undefined)
-    expect(q('[data-testid="pmk-notice"]')?.textContent).toContain('diproses')
+    expect(useToast().items.value.map((t) => [t.type, t.message])).toEqual([['success', 'Pengajuan PMK diproses.']])
+    expect(q('[data-testid="pmk-notice"]')).toBeNull()
     expect(svc.list.mock.calls.length).toBeGreaterThan(1)
   })
 
@@ -292,7 +295,8 @@ describe('PmkPage — unduh berkas dan hapus', () => {
     await selectRowAction(wrapper, 'pmk-actions-42', 'berkas:file_kontrak')
     await flushPromises()
 
-    expect(q('[data-testid="pmk-notice"]')?.textContent).toContain('tidak ditemukan')
+    expect(useToast().items.value.map((t) => [t.type, t.message])).toEqual([['error', expect.stringContaining('tidak ditemukan')]])
+    expect(q('[data-testid="pmk-notice"]')).toBeNull()
   })
 
   it('Hapus meminta konfirmasi lalu memanggil remove', async () => {
@@ -337,7 +341,8 @@ describe('PmkPage — riwayat PMK final', () => {
     svc.arsip.mockRejectedValueOnce(apiError(404))
     await selectRowAction(wrapper, 'riwayat-pmk-actions-5', 'unduh:9')
     await flushPromises()
-    expect(q('[data-testid="pmk-notice"]')?.textContent).toContain('tidak ditemukan')
+    expect(useToast().items.value.map((t) => [t.type, t.message])).toEqual([['error', expect.stringContaining('tidak ditemukan')]])
+    expect(q('[data-testid="pmk-notice"]')).toBeNull()
   })
 
   it('Kelola arsip: tambah arsip memanggil service; galat minimal-satu-arsip tampil per kolom', async () => {

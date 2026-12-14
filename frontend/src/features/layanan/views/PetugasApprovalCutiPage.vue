@@ -17,7 +17,7 @@ import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { tipeStateGalat, UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiStateMessage, UiTableSkeleton, UiTableToolbar, useToast } from '@/shared/ui'
+import { tipeStateGalat, UiButton, UiCard, UiPagination, UiSearchInput, UiStateMessage, UiTableSkeleton, UiTableToolbar, useToast } from '@/shared/ui'
 import type { StateMessageType } from '@/shared/ui'
 
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
@@ -42,7 +42,6 @@ const daftar = ref<{ items: PetugasApprovalCuti[]; total: number } | null>(null)
 const memuat = ref(false)
 const failure = ref<string | null>(null)
 const tipeGalat = ref<StateMessageType>('error')
-const notice = ref('')
 let token = 0
 
 const tableScroller = ref<HTMLElement | null>(null)
@@ -91,7 +90,6 @@ function aksiBaris(): RowAction[] {
 }
 
 function onAksi(row: PetugasApprovalCuti, key: string): void {
-  notice.value = ''
   if (key === 'edit') {
     formRow.value = row
     formOpen.value = true
@@ -101,13 +99,12 @@ function onAksi(row: PetugasApprovalCuti, key: string): void {
 }
 
 function tambah(): void {
-  notice.value = ''
   formRow.value = null
   formOpen.value = true
 }
 
 function onTersimpan(): void {
-  notice.value = formRow.value ? 'Petugas approval cuti diperbarui.' : 'Petugas approval cuti ditambahkan.'
+  toast.success(formRow.value ? 'Petugas approval cuti diperbarui.' : 'Petugas approval cuti ditambahkan.')
   void muat()
 }
 
@@ -117,7 +114,7 @@ async function konfirmasiHapus(): Promise<void> {
   hapus.value.loading = true
   try {
     await cutiPetugasApprovalService.hapus(row.id)
-    notice.value = 'Petugas approval cuti dihapus.'
+    toast.success('Petugas approval cuti dihapus.')
   } catch (err) {
     // D-7: galat aksi baris → toast, lalu daftar dimuat ulang.
     toast.error(describeApiError(err).message)
@@ -147,8 +144,6 @@ const adaCari = computed(() => search.value.trim() !== '')
   <RedesignShell :breadcrumbs="crumbs">
     <div class="page-fill flex flex-col gap-4" data-testid="pa-page">
       <h1 class="sr-only">Petugas Approval Cuti</h1>
-
-      <UiNotice v-if="notice" appearance="v5" tone="success" data-testid="pa-notice">{{ notice }}</UiNotice>
 
       <UiCard glass title="Daftar Petugas" subtitle="Petugas yang memproses cuti per unit dan golongan pemohon." flush fill class="flex min-h-0 flex-1 flex-col">
         <UiTableToolbar class="shrink-0 border-t border-white/60" data-testid="pa-filter">
