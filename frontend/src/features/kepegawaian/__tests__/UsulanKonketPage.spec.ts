@@ -229,3 +229,42 @@ describe('UsulanKonketPage', () => {
     expect(svc.remove).toHaveBeenCalledWith(1)
   })
 })
+
+describe('UsulanKonketPage — kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  type ListRes = Awaited<ReturnType<typeof konketService.list>>
+  const kosong = (): ListRes => ({ mode: 'pegawai', items: [], meta: { page: 1, per_page: 20, total: 0 }, can_create: true, rentang: null }) as ListRes
+
+  async function mountTanpaTunggu() {
+    loginAs(Role.PEGAWAI)
+    const router = createShellRouter()
+    router.addRoute({ path: '/konket', name: 'konket-usulan', component: UsulanKonketPage })
+    await router.push('/konket')
+    await router.isReady()
+    return mount(UsulanKonketPage, { global: { plugins: [router] }, attachTo: document.body })
+  }
+
+  it('render pertama dan selama opsi/daftar tertunda: skeleton, bukan teks kosong; daftar tidak menunggu opsi', async () => {
+    let selesai!: (v: ListRes) => void
+    svc.opsi.mockReturnValue(new Promise(() => {}))
+    svc.list.mockReturnValue(new Promise((r) => (selesai = r)))
+    const w = await mountTanpaTunggu()
+
+    expect(w.find('[data-testid="konket-empty"]').exists()).toBe(false)
+    await flushPromises()
+    expect(svc.list).toHaveBeenCalled()
+    expect(w.find('[data-testid="konket-empty"]').exists()).toBe(false)
+    expect(w.find('[data-testid="konket-loading"]').exists()).toBe(true)
+
+    selesai(kosong())
+    await flushPromises()
+    expect(w.find('[data-testid="konket-empty"]').exists()).toBe(true)
+  })
+
+  it('galat muat: hanya pesan galat, tanpa teks kosong', async () => {
+    svc.opsi.mockResolvedValue(OPSI('pegawai'))
+    svc.list.mockRejectedValue(apiError(500))
+    const w = await mountTanpaTunggu()
+    await flushPromises()
+    expect(w.find('[data-testid="konket-empty"]').exists()).toBe(false)
+  })
+})

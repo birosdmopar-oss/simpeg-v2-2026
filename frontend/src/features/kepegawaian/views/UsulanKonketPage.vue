@@ -37,7 +37,8 @@ const search = ref('')
 const status = ref('')
 const ds = ref('')
 const de = ref('')
-const memuat = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const memuat = ref(true)
 const notice = ref<{ tone: 'danger' | 'success'; text: string } | null>(null)
 const formOpen = ref(false)
 const editing = ref<KonketItem | null>(null)
@@ -78,12 +79,14 @@ async function muat(): Promise<void> {
 }
 
 onMounted(async () => {
+  // CR-267 (4A): daftar dimuat paralel dengan opsi, tidak menunggu opsi selesai.
+  const daftar = muat()
   try {
     opsi.value = await konketService.opsi()
   } catch (e) {
     notice.value = { tone: 'danger', text: describeApiError(e).message }
   }
-  await muat()
+  await daftar
 })
 
 watch(page, () => void muat())
@@ -230,10 +233,11 @@ const STATUS_OPSI = [
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-200">
-            <tr v-if="memuat && !data">
+            <tr v-if="memuat && !data" data-testid="konket-loading">
               <td :colspan="admin ? 7 : 5" class="p-0"><UiTableSkeleton :rows="6" :cols="admin ? 7 : 5" /></td>
             </tr>
-            <tr v-else-if="!data || data.items.length === 0">
+            <!-- CR-267: kosong hanya sesudah respons berhasil (bukan sebelum muat, bukan sesudah galat). -->
+            <tr v-else-if="data && data.items.length === 0">
               <td :colspan="admin ? 7 : 5" class="px-4 py-10 text-center text-body2 text-slate-500" data-testid="konket-empty">
                 Belum ada konfirmasi ketidakhadiran.
               </td>

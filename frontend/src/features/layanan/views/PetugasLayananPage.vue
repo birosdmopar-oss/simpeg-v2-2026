@@ -33,7 +33,8 @@ const status = ref('')
 const search = ref('')
 const page = ref(1)
 const hasil = ref<PetugasListResponse | null>(null)
-const memuat = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const memuat = ref(true)
 const failure = ref<string | null>(null)
 const notice = ref('')
 
@@ -128,12 +129,13 @@ async function konfirmasiHapus(): Promise<void> {
 }
 
 onMounted(async () => {
+  // CR-267 (4A): daftar tidak menunggu opsi jenis layanan (filter awal kosong).
+  void muat()
   try {
     jenis.value = await petugasLayananService.jenis()
   } catch {
     jenis.value = []
   }
-  void muat()
 })
 </script>
 
@@ -180,7 +182,7 @@ onMounted(async () => {
               <tr v-else-if="failure">
                 <td colspan="8" class="p-0"><UiStateMessage type="error" :title="failure" data-testid="layanan-petugas-failure" /></td>
               </tr>
-              <tr v-else-if="!hasil || hasil.items.length === 0">
+              <tr v-else-if="hasil && hasil.items.length === 0">
                 <td colspan="8" class="p-0"><UiStateMessage title="Belum ada PIC." data-testid="layanan-petugas-kosong" /></td>
               </tr>
               <tr v-for="row in hasil?.items ?? []" v-else :key="row.id" class="group hover:bg-slate-50" :data-testid="`layanan-petugas-baris-${row.id}`">

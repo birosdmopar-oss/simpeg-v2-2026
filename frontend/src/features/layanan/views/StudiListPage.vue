@@ -47,7 +47,8 @@ const tab = ref<ModeStudi>(admin.value ? 'admin' : 'saya')
 const search = ref('')
 const page = ref(1)
 const hasil = ref<StudiListResponse | null>(null)
-const memuat = ref(false)
+/** CR-267 (4A): awal = memuat — tab bergantung opsi, jadi skeleton tampil selama opsi lalu daftar dimuat (bukan teks kosong). */
+const memuat = ref(true)
 const failure = ref<string | null>(null)
 /** Galat memuat daftar (state V5 di area tabel); `failure` untuk galat aksi baris. */
 const galat = ref<{ tipe: StateMessageType; pesan: string } | null>(null)
