@@ -90,18 +90,31 @@ describe('UiFileField appearance="tombol" (CR-281, Figma Fase 5 C-02)', () => {
     expect(input.classes()).toEqual(expect.arrayContaining(['absolute', 'inset-0', 'opacity-0']))
     expect(input.attributes('tabindex')).toBeUndefined()
     expect(input.attributes('accept')).toBe('.xlsx,.xls')
-    const petunjuk = input.attributes('aria-describedby') ?? ''
-    expect(w.find(`[id="${petunjuk.trim()}"]`).text()).toContain('Jenis berkas yang diperbolehkan')
+    // R1: teks nama berkas ("Belum ada file dipilih") dibacakan lebih dulu, lalu petunjuk jenis/ukuran.
+    const idDijelaskan = (input.attributes('aria-describedby') ?? '').split(' ')
+    expect(idDijelaskan).toHaveLength(2)
+    expect(w.get(`[id="${idDijelaskan[0]}"]`).text()).toBe('Belum ada file dipilih')
+    expect(w.get(`[id="${idDijelaskan[1]}"]`).text()).toContain('Jenis berkas yang diperbolehkan')
+    // Mode bawaan tidak berubah: hanya petunjuk.
+    const bawaan = pasang()
+    const idBawaan = (bawaan.get('input[type="file"]').attributes('aria-describedby') ?? '').split(' ')
+    expect(idBawaan).toHaveLength(1)
+    expect(bawaan.get(`[id="${idBawaan[0]}"]`).text()).toContain('Jenis berkas yang diperbolehkan')
     ;(input.element as HTMLInputElement).focus()
     expect(document.activeElement).toBe(input.element)
   })
 
-  it('berkas lolos (seret-lepas) → nama tampil di kotak, pratinjau dan emit sama seperti bawaan', async () => {
+  it('berkas lolos (seret-lepas) → nama tampil sekali di kotak, tanpa kartu pratinjau (Figma 2823:133963); emit sama seperti bawaan', async () => {
     const w = pasangTombol()
     const file = new File(['x'], 'gaji-desember.xlsx')
     await lepas(w, file)
     expect(w.get('[data-ui="file-nama"]').text()).toBe('gaji-desember.xlsx')
-    expect(w.find('[data-testid="file-preview"]').exists()).toBe(true)
+    expect(w.find('[data-testid="file-preview"]').exists()).toBe(false)
+    expect(w.text().split('gaji-desember.xlsx')).toHaveLength(2)
+    // Mode bawaan tetap menampilkan kartu pratinjau.
+    const bawaan = pasang()
+    await lepas(bawaan, new File(['x'], 'sk.pdf'))
+    expect(bawaan.find('[data-testid="file-preview"]').exists()).toBe(true)
     expect(w.emitted('change')?.at(-1)).toEqual([file])
   })
 
