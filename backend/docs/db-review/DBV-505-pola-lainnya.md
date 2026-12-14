@@ -4,7 +4,7 @@
 **Branch:** `fitur/disiplin-dbv-505` (bercabang dari `fitur/disiplin` @`0f6a814c`). Isi: migration, test skema, dan dokumen ini.
 Kode aplikasi BE/FE untuk pola lainnya **ditahan** sampai DBV-505 disetujui DB Validator.
 
-**Status:** ⏳ Menunggu review WS-2 (DB Validator).
+**Status:** ⏳ Menunggu review WS-2 (DB Validator). CI hijau run 49274809047 @`aded14ea`.
 
 **Migration:** `backend/app/Database/Migrations/2026-12-14-120000_AlterDisPolaLainnyaDbv505.php`
 (`AlterDisPolaLainnyaDbv505`). **Test:** `backend/tests/database/Disiplin/SkemaPolaLainnyaTest.php`.
@@ -124,9 +124,9 @@ diterima CHECK. Penyesuaian berikut dikerjakan sesudah DBV-505 disetujui (satu C
 
 | Cek | Hasil |
 |---|---|
-| `SkemaPolaLainnyaTest` (struktur + urutan kolom `AFTER`, NULL tanpa bawaan, uraian 200 karakter multibyte, CHECK menolak uraian dengan pola 1..13 dan pola NULL, keterkaitan `tidak_terkait` diterima dan `lemah` ditolak, `down()` fail-closed untuk ketiga nilai, siklus `down()`/`up()`) | ⏳ CI |
-| `SkemaDisiplinTest`, `SkemaBenturanDisiplinTest`, `SkemaPemeriksaanAnalisisTest`, `SkemaKetentuanKeputusanTest` (siklus DBV-501..504 ikut melepas dan memasang ulang DBV-505) | ⏳ CI |
-| MySQL 8.0 dan MariaDB 10.4 (workflow quality gate) | ⏳ CI |
+| `SkemaPolaLainnyaTest` (struktur + urutan kolom `AFTER`, NULL tanpa bawaan, uraian 200 karakter multibyte, CHECK menolak uraian dengan pola 1..13 dan pola NULL, keterkaitan `tidak_terkait` diterima dan `lemah` ditolak, `down()` fail-closed untuk ketiga nilai, siklus `down()`/`up()`) | ✅ lolos (run 49274809047 @`aded14ea`, tree sama dengan @`e7d3fe7d`) |
+| `SkemaDisiplinTest`, `SkemaBenturanDisiplinTest`, `SkemaPemeriksaanAnalisisTest`, `SkemaKetentuanKeputusanTest` (siklus DBV-501..504 ikut melepas dan memasang ulang DBV-505) | ✅ lolos (run 49274809047 @`aded14ea`, tree sama dengan @`e7d3fe7d`) |
+| MySQL 8.0 dan MariaDB 10.4 (workflow quality gate) | ✅ lolos (run 49274809047 @`aded14ea`, tree sama dengan @`e7d3fe7d`) |
 
 ## 7. Checklist DB Validator
 
@@ -136,4 +136,4 @@ diterima CHECK. Penyesuaian berikut dikerjakan sesudah DBV-505 disetujui (satu C
 - [ ] Kewajiban uraian dan pasangan pola 0 ⇔ `tidak_terkait` ditegakkan aplikasi (opsi A), bukan CHECK.
 - [ ] Tanpa migrasi data; `down()` fail-closed; `up()` gagal tidak meninggalkan skema setengah jadi.
 - [ ] Migration DBV-501..504 tidak diedit; urutan versi benar.
-- [ ] CI hijau di MySQL 8.0 dan MariaDB 10.4.
+- [ ] CI hijau di MySQL 8.0 dan MariaDB 10.4 (developer: run 49274809047 ✅).
