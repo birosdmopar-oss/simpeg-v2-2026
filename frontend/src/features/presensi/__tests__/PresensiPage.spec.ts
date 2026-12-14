@@ -219,6 +219,23 @@ describe('PresensiPage — rekam & riwayat', () => {
     expect(bungkusTabel?.className).toContain('md:block')
   })
 
+  it('CR-272 R1: Rekam Masuk navy V5; Rekam Pulang merah saat boleh ditekan dan abu V5 saat tidak boleh (Figma A-01)', async () => {
+    server()
+    await mountPage()
+    expect(tombol('presensi-masuk').className).toContain('bg-v5-primary')
+    expect(tombol('presensi-pulang').disabled).toBe(true)
+    expect(tombol('presensi-pulang').className).toContain('bg-v5-disabled')
+  })
+
+  it('CR-272 R1: sudah presensi masuk dan jendela pulang terbuka → Rekam Masuk abu, Rekam Pulang merah berbentuk pil', async () => {
+    server(HARI_INI({ boleh_masuk: '0', boleh_pulang: '1', presensi: { jam_masuk: '07:42:00', jam_pulang: null } }))
+    await mountPage()
+    expect(tombol('presensi-masuk').className).toContain('bg-v5-disabled')
+    expect(tombol('presensi-pulang').disabled).toBe(false)
+    expect(tombol('presensi-pulang').className).toContain('bg-danger')
+    expect(tombol('presensi-pulang').className).toContain('rounded-full')
+  })
+
   it('CR-272: riwayat gagal dimuat → pesan galat di kartu Riwayat, tanpa tabel dan tanpa "Belum ada data"', async () => {
     pasangGeolokasi()
     get.mockImplementation(((url: string) => (url === '/presensi/saya/hari-ini' ? ok(HARI_INI({ wajib_geofence: '0' })) : gagal(500))) as never)

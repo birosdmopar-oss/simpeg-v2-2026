@@ -242,8 +242,10 @@ const toneSumber = (sumber: number | null) => (sumber === 2 ? ('warning' as cons
                 Rekam Masuk
               </UiButton>
               <p v-if="alasanMasuk" id="alasan-masuk" class="text-center text-[0.75rem] leading-4 text-v5-text-secondary" data-testid="presensi-alasan-masuk">{{ alasanMasuk }}</p>
+              <!-- CR-272 R1: Rekam Pulang yang bisa ditekan = merah (Figma A-01 "Siap rekam pulang"); saat tidak boleh = abu V5. -->
               <UiButton
-                appearance="v5"
+                variant="error"
+                :appearance="alasanPulang !== null ? 'v5' : 'solid'"
                 class="w-full justify-center"
                 :disabled="alasanPulang !== null || merekam !== null"
                 :loading="merekam === 'pulang'"
