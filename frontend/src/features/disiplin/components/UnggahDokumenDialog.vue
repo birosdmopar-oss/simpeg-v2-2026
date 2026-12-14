@@ -20,6 +20,8 @@ const props = defineProps<{
   /** Versi aktif saat ini; ada = mengganti versi. */
   aktif: Dokumen | null
   kodeAlasan: KodeAlasan[]
+  /** Kode alasan versi yang diizinkan (mis. D2.2 di Tahap 3 hanya K04, AC-D05.10); kosong = semua kelompok versi. */
+  alasanDiizinkan?: string[]
 }>()
 
 const emit = defineEmits<{ 'update:open': [value: boolean]; terunggah: [dokumen: Dokumen]; galat: [err: unknown] }>()
@@ -27,7 +29,9 @@ const emit = defineEmits<{ 'update:open': [value: boolean]; terunggah: [dokumen:
 const toast = useToast()
 const mengganti = computed(() => props.aktif !== null)
 const opsiAlasan = computed(() =>
-  props.kodeAlasan.filter((k) => k.kelompok === KELOMPOK_VERSI && k.status === 1).map((k) => ({ value: k.kode, label: `${k.kode} — ${k.alasan}` })),
+  props.kodeAlasan
+    .filter((k) => k.kelompok === KELOMPOK_VERSI && k.status === 1 && (!props.alasanDiizinkan?.length || props.alasanDiizinkan.includes(k.kode)))
+    .map((k) => ({ value: k.kode, label: `${k.kode} — ${k.alasan}` })),
 )
 
 const isian = reactive({ nomor: '', tanggal: '', penandatangan: '', alasan_versi: '' })

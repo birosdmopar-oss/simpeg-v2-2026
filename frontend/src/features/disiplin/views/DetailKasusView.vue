@@ -22,7 +22,7 @@ import PihakKasus from '../components/PihakKasus.vue'
 import RiwayatKasus from '../components/RiwayatKasus.vue'
 import UnggahDokumenDialog from '../components/UnggahDokumenDialog.vue'
 import { NAMA_TAHAP } from '../constants'
-import { langkahKasus } from '../kasus'
+import { jalurBerikutnya, langkahKasus } from '../kasus'
 import { disiplinService, galatKolom, kodeGalat, kurangDariGalat, pesanGalat } from '../services/disiplin.service'
 import { muatReferensi, muatSaya, petugasPic } from '../stores/disiplin'
 import type { BarisDokumen, DetailKasus, KasusItem, ReferensiDisiplin } from '../types'
@@ -167,7 +167,20 @@ const deskripsiSelesai = computed(() => {
   if (k.tahap === 2 && detail.value?.isian?.verifikasi?.hasil && detail.value.isian.verifikasi.hasil !== 'lanjut') {
     return 'Hasil verifikasi menghentikan penanganan: kasus menjadi "Tidak dilanjutkan" dan diberi nomor arsip. Kasus dapat dibuka kembali bila ada bukti baru.'
   }
-  return `Tahap ${k.tahap} · ${NAMA_TAHAP[k.tahap]} ditutup dan kasus berlanjut ke tahap berikutnya. Isian tahap ini tidak dapat diubah lagi.`
+  const tutup = `Tahap ${k.tahap} · ${NAMA_TAHAP[k.tahap]} ditutup dan kasus berlanjut ke tahap berikutnya. Isian tahap ini tidak dapat diubah lagi.`
+  if (k.tahap === 4) {
+    const pejabat = detail.value?.isian?.analisis?.pejabat
+    return `${tutup} Pejabat penetap${pejabat ? ` (${pejabat.penetap})` : ''} dan pemutus keberatan disalin ke keputusan Tahap 5; tenggat Tahap 5 mengikuti P02.`
+  }
+  if (k.tahap === 5) {
+    const kp = detail.value?.isian?.keputusan
+    if (kp?.hasil === 'tidak_terbukti') {
+      return `Keputusan ${kp.nomor ?? ''} ditetapkan dengan hasil Tidak terbukti: isian hukuman dikosongkan${k.itikad_buruk ? ' dan laporan ditandai beritikad buruk' : ''}. Jalur berikutnya: ${jalurBerikutnya('tidak_terbukti', false)}. Isian tahap ini tidak dapat diubah lagi.`
+    }
+    const jenis = (referensi.value?.jenis_hukuman?.[k.terlapor.jenis_asn] ?? []).find((j) => j.id === kp?.id_jenis_hukuman)
+    return `Keputusan ${kp?.nomor ?? ''} ditetapkan: ${jenis?.nama ?? 'jenis hukuman terpilih'}. Atribut jenis hukuman disalin sebagai snapshot dan isian tahap ini tidak dapat diubah lagi. Jalur berikutnya: ${jalurBerikutnya('terbukti', jenis?.berdampak_keuangan ?? false)}.`
+  }
+  return tutup
 })
 
 // Buka kembali
@@ -324,6 +337,7 @@ onMounted(async () => {
         :nama="barisUnggah.nama"
         :aktif="barisUnggah.aktif"
         :kode-alasan="referensi?.kode_alasan ?? []"
+        :alasan-diizinkan="barisUnggah.alasanVersi"
         @terunggah="muat"
         @galat="galatUnggah"
       />

@@ -8,11 +8,14 @@ import { computed } from 'vue'
 
 import { UiButton, UiNotice } from '@/shared/ui'
 
-import { CARA_MENGISI, NAMA_TAHAP } from '../constants'
+import { ALASAN_SURAT_TUGAS, CARA_MENGISI, CATATAN_SURAT_TUGAS, KODE_SURAT_TUGAS, NAMA_TAHAP } from '../constants'
 import { butirLengkapi, dokumenSesuaiHasil, kurangKosong, teksTenggat } from '../kasus'
 import type { BarisDokumen, DetailKasus, KasusItem, ReferensiDisiplin } from '../types'
 
 import DaftarDokumenTahap from './DaftarDokumenTahap.vue'
+import IsianAnalisis from './IsianAnalisis.vue'
+import IsianKeputusan from './IsianKeputusan.vue'
+import IsianPemeriksaan from './IsianPemeriksaan.vue'
 import IsianRegistrasiTahap1 from './IsianRegistrasiTahap1.vue'
 import IsianVerifikasi from './IsianVerifikasi.vue'
 
@@ -30,7 +33,7 @@ const emit = defineEmits<{ simpan: [patch: Record<string, unknown>]; selesaikan:
 
 const kasus = computed(() => props.detail.kasus)
 const kurang = computed(() => props.detail.kelengkapan?.kurang ?? { isian: [], dokumen: [] })
-const lengkapi = computed(() => butirLengkapi(kurang.value))
+const lengkapi = computed(() => butirLengkapi(kurang.value, kasus.value.tahap))
 const lengkap = computed(() => kurangKosong(kurang.value))
 const verifikasi = computed(() => props.detail.isian?.verifikasi ?? null)
 
@@ -47,10 +50,16 @@ const barisDokumen = computed<BarisDokumen[]>(() => {
   )
   const kode = new Set(jenis.map((j) => j.kode))
   const tambahan = kurang.value.dokumen.filter((k) => !kode.has(k)).map((k) => ({ kode: k, nama: k }))
-  return [...jenis, ...tambahan].map((j) => {
+  const baris: BarisDokumen[] = [...jenis, ...tambahan].map((j) => {
     const ada = props.detail.dokumen.find((d) => d.kode === j.kode)
     return { kode: j.kode, nama: ada?.nama ?? j.nama, aktif: ada?.aktif ?? null }
   })
+  // AC-D05.10 (K-43 6b): selama Tahap 3, D2.2 surat tugas dapat diganti versi baru dengan alasan K04 saja.
+  const suratTugas = props.detail.dokumen.find((d) => d.kode === KODE_SURAT_TUGAS && d.aktif !== null)
+  if (kasus.value.tahap === 3 && suratTugas) {
+    baris.unshift({ kode: suratTugas.kode, nama: suratTugas.nama, aktif: suratTugas.aktif, alasanVersi: [ALASAN_SURAT_TUGAS], catatan: CATATAN_SURAT_TUGAS })
+  }
+  return baris
 })
 
 const labelSelesai = computed(() => {
@@ -59,7 +68,8 @@ const labelSelesai = computed(() => {
   return 'Selesai, lanjut ke tahap berikutnya'
 })
 
-const tahapTersedia = computed(() => kasus.value.tahap <= 2)
+/** Isian tersedia sampai Tahap 5 (MAKE-507); Tahap 6–9 menyusul (MAKE-508). */
+const tahapTersedia = computed(() => kasus.value.tahap <= 5)
 </script>
 
 <template>
@@ -94,9 +104,38 @@ const tahapTersedia = computed(() => kasus.value.tahap <= 2)
         :menyimpan="menyimpan"
         @simpan="emit('simpan', $event)"
       />
+      <IsianPemeriksaan
+        v-else-if="kasus.tahap === 3"
+        :kasus="kasus"
+        :pemeriksaan="detail.isian?.pemeriksaan ?? null"
+        :referensi="referensi"
+        :galat="galat"
+        :menyimpan="menyimpan"
+        @simpan="emit('simpan', $event)"
+      />
+      <IsianAnalisis
+        v-else-if="kasus.tahap === 4"
+        :kasus="kasus"
+        :analisis="detail.isian?.analisis ?? null"
+        :pemeriksaan="detail.isian?.pemeriksaan ?? null"
+        :referensi="referensi"
+        :galat="galat"
+        :menyimpan="menyimpan"
+        @simpan="emit('simpan', $event)"
+      />
+      <IsianKeputusan
+        v-else-if="kasus.tahap === 5"
+        :kasus="kasus"
+        :keputusan="detail.isian?.keputusan ?? null"
+        :referensi="referensi"
+        :galat="galat"
+        :menyimpan="menyimpan"
+        @simpan="emit('simpan', $event)"
+      />
 
       <div>
         <h3 class="mb-2 text-sm font-semibold text-slate-900">Dokumen tahap ini</h3>
+        <p v-if="kasus.tahap === 4" class="mb-2 text-xs text-slate-500">Dokumen hasil analisis (D4.1) dapat diunggah bila ada; tidak wajib.</p>
         <DaftarDokumenTahap :id-kasus="kasus.id" :baris="barisDokumen" :kurang="kurang.dokumen" boleh-unggah @unggah="emit('unggah', $event)" />
       </div>
 
