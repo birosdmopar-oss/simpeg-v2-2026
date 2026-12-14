@@ -149,3 +149,36 @@ describe('ekspor', () => {
     expect(simpanBerkas).toHaveBeenCalledWith(berkas)
   })
 })
+
+describe('kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  type DaftarRes = Awaited<ReturnType<typeof rekapKehadiranService.daftar>>
+  const kosong = () => ({ items: [], total: 0, page: 1, per_page: 25, bulan: '2026-10', lingkup: {} }) as unknown as DaftarRes
+
+  async function mountTanpaTunggu() {
+    loginAs(Role.SUPER_ADMIN as never)
+    const router = createShellRouter()
+    router.addRoute({ path: '/presensi/rekap-kehadiran', name: 'presensi-rekap-kehadiran', component: RekapKehadiranPage })
+    await router.push('/presensi/rekap-kehadiran')
+    await router.isReady()
+    return mount(RekapKehadiranPage, { global: { plugins: [router] }, attachTo: document.body })
+  }
+
+  it('render pertama dan selama daftar tertunda: bukan teks kosong; sesudah respons kosong: teks kosong', async () => {
+    let selesai!: (v: DaftarRes) => void
+    svc.daftar.mockReturnValue(new Promise((r) => (selesai = r)))
+    const w = await mountTanpaTunggu()
+    expect(w.find('[data-testid="rekap-kehadiran-kosong"]').exists()).toBe(false)
+    await flushPromises()
+    expect(w.find('[data-testid="rekap-kehadiran-kosong"]').exists()).toBe(false)
+    selesai(kosong())
+    await flushPromises()
+    expect(w.find('[data-testid="rekap-kehadiran-kosong"]').exists()).toBe(true)
+  })
+
+  it('galat muat: tanpa teks kosong', async () => {
+    svc.daftar.mockRejectedValue(new Error('x'))
+    const w = await mountTanpaTunggu()
+    await flushPromises()
+    expect(w.find('[data-testid="rekap-kehadiran-kosong"]').exists()).toBe(false)
+  })
+})

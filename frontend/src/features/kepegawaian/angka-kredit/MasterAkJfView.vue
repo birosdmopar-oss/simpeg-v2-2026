@@ -18,7 +18,10 @@ import AkJfFormDialog from './AkJfFormDialog.vue'
 import { akJfService, type AkJfRow } from './akJf.service'
 
 const items = ref<AkJfRow[]>([])
-const loading = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const loading = ref(true)
+/** CR-267: true hanya sesudah respons daftar berhasil; teks kosong tidak tampil sebelum muat/sesudah galat. */
+const dimuat = ref(false)
 const error = ref('')
 const notice = ref('')
 const search = ref('')
@@ -46,7 +49,9 @@ async function load(): Promise<void> {
   error.value = ''
   try {
     items.value = await akJfService.list()
+    dimuat.value = true
   } catch (err) {
+    dimuat.value = false
     error.value = isApiError(err) ? err.message : 'Gagal memuat data.'
   } finally {
     loading.value = false
@@ -134,7 +139,8 @@ onMounted(() => void load())
           <tr v-if="loading">
             <td colspan="7" class="p-0"><UiTableSkeleton :rows="6" :cols="7" /></td>
           </tr>
-          <tr v-else-if="filtered.length === 0">
+          <!-- CR-267: kosong hanya sesudah respons berhasil. -->
+          <tr v-else-if="dimuat && filtered.length === 0">
             <td colspan="7" class="px-4 py-8 text-center text-slate-500" data-testid="ak-jf-kosong">Belum ada angka kredit JF yang cocok.</td>
           </tr>
           <tr v-for="row in filtered" v-else :key="idOf(row)" class="group hover:bg-slate-50" :data-testid="`ak-jf-row-${idOf(row)}`">

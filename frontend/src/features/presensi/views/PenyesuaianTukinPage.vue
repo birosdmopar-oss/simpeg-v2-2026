@@ -36,7 +36,8 @@ const bulan = ref('')
 const status = ref('')
 const page = ref(1)
 const daftar = ref<DaftarPenyesuaian | null>(null)
-const memuat = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const memuat = ref(true)
 const failure = ref<string | null>(null)
 const notice = ref('')
 
@@ -209,7 +210,7 @@ onMounted(() => void muat())
             <tr v-if="memuat && (!daftar || daftar.items.length === 0)">
               <td colspan="7" class="p-0"><UiTableSkeleton :rows="6" :cols="7" /></td>
             </tr>
-            <tr v-else-if="!daftar || daftar.items.length === 0">
+            <tr v-else-if="daftar && daftar.items.length === 0">
               <td colspan="7" class="px-4 py-8 text-center text-slate-500" data-testid="penyesuaian-tukin-kosong">Tidak ada penyesuaian untuk filter ini.</td>
             </tr>
             <tr v-for="b in daftar?.items ?? []" v-else :key="b.id" class="group hover:bg-slate-50" :data-testid="`penyesuaian-tukin-baris-${b.id}`">

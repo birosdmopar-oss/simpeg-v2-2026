@@ -198,3 +198,23 @@ describe('MasterAkJfView', () => {
     expect(svc.opsi).not.toHaveBeenCalled()
   })
 })
+
+describe('MasterAkJfView — kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  it('render pertama & selama daftar tertunda tanpa teks kosong; sesudah respons kosong tampil (CR-267)', async () => {
+    let selesai!: (v: AkJfRow[]) => void
+    svc.list.mockReturnValue(new Promise((r) => (selesai = r)))
+    mount(MasterAkJfView, { attachTo: document.body })
+    expect(q('[data-testid="ak-jf-kosong"]')).toBeNull()
+    await flushPromises()
+    expect(q('[data-testid="ak-jf-kosong"]')).toBeNull()
+    selesai([])
+    await flushPromises()
+    expect(q('[data-testid="ak-jf-kosong"]')).not.toBeNull()
+  })
+
+  it('galat muat tanpa teks kosong (CR-267)', async () => {
+    svc.list.mockRejectedValue(new Error('x'))
+    await mountView()
+    expect(q('[data-testid="ak-jf-kosong"]')).toBeNull()
+  })
+})

@@ -32,6 +32,7 @@ import { Role, type RoleCode } from '@/features/auth/types'
 import * as berkas from '@/features/kepegawaian/services/berkasUnduhan'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
 
+import { rekapTukinService } from '../services/rekapTukin.service'
 import RekapTukinPage from '../views/RekapTukinPage.vue'
 
 enableAutoUnmount(afterEach)
@@ -219,5 +220,43 @@ describe('RekapTukinPage', () => {
 
     server.balasan['get /presensi/tukin/rekap'] = galat(403)
     expect((await mountRekap()).wrapper.get('[data-testid="rekap-tukin-galat"]').text()).toContain('tidak berhak')
+  })
+})
+
+describe('RekapTukinPage — kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  type DaftarRes = Awaited<ReturnType<typeof rekapTukinService.daftar>>
+
+  async function mountTanpaTunggu() {
+    loginAs(Role.SUPER_ADMIN)
+    const router = createShellRouter()
+    router.addRoute({ path: '/presensi/tukin/rekap', name: 'presensi-rekap-tukin', component: { render: () => null } })
+    await router.push('/presensi/tukin/rekap')
+    return mount(RekapTukinPage, { props: { il: false }, global: { plugins: [router] }, attachTo: document.body })
+  }
+
+  it('render pertama dan selama daftar tertunda: bukan teks kosong; sesudah respons kosong: teks kosong', async () => {
+    let selesai!: (v: DaftarRes) => void
+    const spy = vi.spyOn(rekapTukinService, 'daftar').mockReturnValue(new Promise((r) => (selesai = r)))
+    try {
+      const w = await mountTanpaTunggu()
+      expect(w.find('[data-testid="rekap-tukin-kosong"]').exists()).toBe(false)
+      await flushPromises()
+      expect(spy).toHaveBeenCalled()
+      expect(w.find('[data-testid="rekap-tukin-kosong"]').exists()).toBe(false)
+      selesai({ ...rekap([]), total: 0, page: 1, per_page: 25, jumlah_galat: 0 } as unknown as DaftarRes)
+      await flushPromises()
+      expect(w.find('[data-testid="rekap-tukin-kosong"]').exists()).toBe(true)
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('galat muat: hanya pesan galat, tanpa teks kosong', async () => {
+    server.balasan['get /presensi/tukin/rekap'] = galat(500)
+    const w = await mountTanpaTunggu()
+    await flushPromises()
+    await flushPromises()
+    expect(w.find('[data-testid="rekap-tukin-galat"]').exists()).toBe(true)
+    expect(w.find('[data-testid="rekap-tukin-kosong"]').exists()).toBe(false)
   })
 })

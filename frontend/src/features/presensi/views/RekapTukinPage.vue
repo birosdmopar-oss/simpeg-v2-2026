@@ -40,7 +40,8 @@ const FORMAT_EKSPOR = computed(() => [
 ])
 
 const data = ref<RekapTukin | null>(null)
-const memuat = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const memuat = ref(true)
 const galat = ref('')
 const noticeEkspor = ref('')
 const mengekspor = ref(false)
@@ -132,7 +133,7 @@ const mulaiNomor = computed(() => (filter.page - 1) * filter.perPage + 1)
           {{ data.jumlah_galat }} pegawai pada halaman ini tidak dapat dihitung; barisnya ditandai Galat.
         </UiNotice>
 
-        <TabelRekapTukin :items="data?.items ?? []" :memuat="memuat" :mulai-nomor="mulaiNomor" />
+        <TabelRekapTukin :items="data?.items ?? []" :memuat="memuat" :ada-hasil="data !== null" :mulai-nomor="mulaiNomor" />
 
         <dl class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-caption text-slate-500" data-testid="rekap-legenda">
           <div><dt class="inline font-semibold text-slate-700">TL</dt> <dd class="inline">Datang terlambat</dd></div>

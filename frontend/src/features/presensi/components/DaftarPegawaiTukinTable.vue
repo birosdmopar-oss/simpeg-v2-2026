@@ -13,7 +13,11 @@ import { UiAvatar, UiIconButton, UiTableSkeleton } from '@/shared/ui'
 
 import type { PegawaiTukin } from '../types.laporan.tukin'
 
-const props = withDefaults(defineProps<{ items: PegawaiTukin[]; memuat?: boolean; mengunduh?: string | null }>(), { memuat: false, mengunduh: null })
+/** CR-267: `adaHasil` false (belum ada respons / galat) → teks kosong tidak tampil. */
+const props = withDefaults(
+  defineProps<{ items: PegawaiTukin[]; memuat?: boolean; mengunduh?: string | null; adaHasil?: boolean }>(),
+  { memuat: false, mengunduh: null, adaHasil: true },
+)
 
 const emit = defineEmits<{ action: [key: 'lihat' | 'pdf', row: PegawaiTukin] }>()
 
@@ -42,7 +46,7 @@ const pendidikan = (p: PegawaiTukin['pendidikan']): string => [p.strata, p.jurus
         <tr v-if="memuat && items.length === 0">
           <td colspan="8" class="p-0"><UiTableSkeleton :rows="6" :cols="8" /></td>
         </tr>
-        <tr v-else-if="items.length === 0">
+        <tr v-else-if="adaHasil && items.length === 0">
           <td colspan="8" class="px-4 py-10 text-center text-slate-500" data-testid="tukin-pegawai-kosong">Tidak ada pegawai untuk filter ini.</td>
         </tr>
         <tr v-for="row in items" v-else :key="row.nip" class="align-top" :data-testid="`tukin-row-${row.nip}`">

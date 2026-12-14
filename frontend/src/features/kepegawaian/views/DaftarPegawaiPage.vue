@@ -128,7 +128,8 @@ const page = ref(1)
 
 const rows = ref<PegawaiListItem[]>([])
 const total = ref(0)
-const loading = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const loading = ref(true)
 const failure = ref<ApiFailure | null>(null)
 
 const notice = ref<string | null>(null)

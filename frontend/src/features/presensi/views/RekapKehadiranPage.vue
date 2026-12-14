@@ -30,7 +30,8 @@ const bisaPilihUnit = auth.role !== null && REKAP_KEHADIRAN_PILIH_UNIT_ROLES.inc
 const { filter, param, unitOpsi, satkerOpsi, jenisPegawaiOpsi, muatOpsi } = useFilterLaporan({ bisaPilihUnit })
 
 const daftar = ref<DaftarRekap<BarisRekapKehadiran> | null>(null)
-const memuat = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const memuat = ref(true)
 const failure = ref<string | null>(null)
 const notice = ref('')
 const sedangUnduh = ref<'' | 'ringkas' | 'harian'>('')
@@ -161,7 +162,7 @@ onMounted(() => {
                 <tr v-if="memuat">
                   <td colspan="14" class="p-0"><UiTableSkeleton :rows="6" :cols="14" /></td>
                 </tr>
-                <tr v-else-if="!daftar || daftar.items.length === 0">
+                <tr v-else-if="daftar && daftar.items.length === 0">
                   <td colspan="14" class="px-4 py-8 text-center text-slate-500" data-testid="rekap-kehadiran-kosong">Tidak ada data untuk filter ini.</td>
                 </tr>
                 <tr v-for="b in daftar?.items ?? []" v-else :key="b.nip" class="group hover:bg-slate-50" :data-testid="`rekap-kehadiran-baris-${b.nip}`">

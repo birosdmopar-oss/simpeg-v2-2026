@@ -32,7 +32,8 @@ const perPageOpsi = PER_PAGE_LAPORAN.map((n) => ({ value: String(n), label: Stri
 const perPage = computed({ get: () => String(filter.perPage), set: (v: string) => (filter.perPage = Number(v)) })
 
 const data = ref<DaftarPegawaiTukin | null>(null)
-const memuat = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const memuat = ref(true)
 const galat = ref('')
 const noticeUnduh = ref('')
 const mengunduh = ref<string | null>(null)
@@ -124,7 +125,7 @@ async function onAction(key: 'lihat' | 'pdf', row: PegawaiTukin): Promise<void> 
         <UiNotice v-if="galat" tone="danger" class="mb-4" data-testid="tukin-daftar-galat">{{ galat }}</UiNotice>
         <UiNotice v-if="noticeUnduh" tone="danger" class="mb-4" data-testid="tukin-unduh-galat">{{ noticeUnduh }}</UiNotice>
 
-        <DaftarPegawaiTukinTable :items="data?.items ?? []" :memuat="memuat" :mengunduh="mengunduh" @action="onAction" />
+        <DaftarPegawaiTukinTable :items="data?.items ?? []" :memuat="memuat" :ada-hasil="data !== null" :mengunduh="mengunduh" @action="onAction" />
 
         <UiPagination v-if="data && data.total > filter.perPage" v-model:page="filter.page" class="mt-4" :per-page="filter.perPage" :total="data.total" />
       </UiCard>

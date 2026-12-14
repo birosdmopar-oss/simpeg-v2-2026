@@ -24,7 +24,8 @@ const STATUS: Record<StatusLkh, { label: string; tone: 'warning' | 'success' | '
 const bulan = ref('')
 const rekap = ref<LkhRekap | null>(null)
 const detail = ref<LkhRekapBawahan | null>(null)
-const memuat = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const memuat = ref(true)
 const galat = ref('')
 let token = 0
 
@@ -88,7 +89,7 @@ async function lihat(row: LkhRekapItem): Promise<void> {
           <tr v-if="memuat && !rekap">
             <td colspan="7" class="p-0"><UiTableSkeleton :rows="6" :cols="7" /></td>
           </tr>
-          <tr v-else-if="!rekap || rekap.items.length === 0">
+          <tr v-else-if="rekap && rekap.items.length === 0">
             <td colspan="7" class="px-4 py-10 text-center text-body2 text-slate-500" data-testid="lkh-rekap-empty">Tidak ada bawahan langsung.</td>
           </tr>
           <tr v-for="row in rekap?.items ?? []" v-else :key="row.nip" :data-testid="`lkh-rekap-row-${row.nip}`">

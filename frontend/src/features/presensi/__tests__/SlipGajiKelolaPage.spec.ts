@@ -237,3 +237,30 @@ describe('CR-082 T5A-04: fokus setelah Buka ulang memuat ulang daftar', () => {
     expect(document.activeElement).toBe(testid('slipgaji-actions-12'))
   })
 })
+
+describe('SlipGajiMonitoring — kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  it('render pertama dan selama daftar tertunda: bukan teks kosong; sesudah respons kosong: teks kosong', async () => {
+    let selesai!: (v: unknown) => void
+    const tertunda = new Promise((r) => (selesai = r))
+    get.mockImplementation(((url: string) => (url === '/slip-gaji' ? tertunda : ok([]))) as never)
+    loginAs(Role.SUPER_ADMIN)
+    const router = createShellRouter()
+    router.addRoute({ path: '/presensi/slip-gaji/kelola', name: 'presensi-slip-gaji-kelola', component: { render: () => null } })
+    await router.push('/presensi/slip-gaji/kelola')
+    await router.isReady()
+    mount(SlipGajiKelolaPage, { global: { plugins: [router] }, attachTo: document.body })
+
+    expect(testid('slipgaji-kosong')).toBeNull()
+    await flushPromises()
+    expect(testid('slipgaji-kosong')).toBeNull()
+    selesai({ data: DAFTAR([], []), headers: {} })
+    await flushPromises()
+    expect(testid('slipgaji-kosong')).not.toBeNull()
+  })
+
+  it('galat muat: tanpa teks kosong', async () => {
+    get.mockImplementation(((url: string) => (url === '/slip-gaji' ? gagal(500) : ok([]))) as never)
+    await mountPage()
+    expect(testid('slipgaji-kosong')).toBeNull()
+  })
+})

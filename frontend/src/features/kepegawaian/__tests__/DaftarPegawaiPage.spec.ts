@@ -1328,3 +1328,39 @@ describe('DaftarPegawaiPage — R1 CR-218', () => {
     expect(sebab()).toBe('cari')
   })
 })
+
+describe('DaftarPegawaiPage — kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  type ListRes = Awaited<ReturnType<typeof pegawaiService.list>>
+
+  async function mountTanpaTunggu() {
+    loginAs(Role.SUPER_ADMIN)
+    const router = createShellRouter()
+    await router.push('/pegawai')
+    await router.isReady()
+    return mount(DaftarPegawaiPage, { global: { plugins: [router] }, attachTo: document.body })
+  }
+
+  it('render pertama dan selama daftar tertunda: bukan teks kosong; sesudah respons kosong: teks kosong', async () => {
+    let selesai!: (v: ListRes) => void
+    list.mockReturnValue(new Promise((r) => (selesai = r)))
+    const w = await mountTanpaTunggu()
+
+    expect(w.find('[data-testid="pegawai-empty"]').exists()).toBe(false)
+    await flushPromises()
+    expect(list).toHaveBeenCalled()
+    expect(w.find('[data-testid="pegawai-empty"]').exists()).toBe(false)
+    expect(w.find('[data-testid="pegawai-loading"]').exists()).toBe(true)
+
+    selesai({ items: [], total: 0, page: 1, per_page: 10 } as ListRes)
+    await flushPromises()
+    expect(w.find('[data-testid="pegawai-empty"]').exists()).toBe(true)
+  })
+
+  it('galat muat: hanya pesan galat, tanpa teks kosong', async () => {
+    list.mockRejectedValue(apiError(500))
+    const w = await mountTanpaTunggu()
+    await flushPromises()
+    expect(w.find('[data-testid="pegawai-failure"]').exists()).toBe(true)
+    expect(w.find('[data-testid="pegawai-empty"]').exists()).toBe(false)
+  })
+})

@@ -121,3 +121,28 @@ describe('LkhTab', () => {
     expect(tanpa.find('[data-testid="lkh-tab-tambah"]').exists()).toBe(false)
   })
 })
+
+describe('LkhTab — kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  type ListRes = Awaited<ReturnType<typeof lkhService.list>>
+
+  it('render pertama dan selama daftar tertunda: bukan teks kosong; sesudah respons kosong: teks kosong', async () => {
+    let selesai!: (v: ListRes) => void
+    svc.list.mockReturnValue(new Promise((r) => (selesai = r)))
+    loginAs(Role.SUPER_ADMIN)
+    const w = mount(LkhTab, { props: { nip: NIP, descriptor: descriptor() }, attachTo: document.body })
+
+    expect(w.find('[data-testid="lkh-tab-empty"]').exists()).toBe(false)
+    await flushPromises()
+    expect(w.find('[data-testid="lkh-tab-empty"]').exists()).toBe(false)
+
+    selesai({ items: [], meta: { page: 1, per_page: 20, total: 0 } } as unknown as ListRes)
+    await flushPromises()
+    expect(w.find('[data-testid="lkh-tab-empty"]').exists()).toBe(true)
+  })
+
+  it('galat muat: tanpa teks kosong', async () => {
+    svc.list.mockRejectedValue(apiError(500))
+    const w = await mountTab()
+    expect(w.find('[data-testid="lkh-tab-empty"]').exists()).toBe(false)
+  })
+})

@@ -11,7 +11,8 @@ import { UiBadge, UiTableSkeleton } from '@/shared/ui'
 import { angkaId } from '../format'
 import type { BarisRekapTukin, PenguranganRekap } from '../types.laporan.rekap'
 
-withDefaults(defineProps<{ items: BarisRekapTukin[]; memuat?: boolean; mulaiNomor?: number }>(), { memuat: false, mulaiNomor: 1 })
+/** CR-267: `adaHasil` false (belum ada respons / galat) → teks kosong tidak tampil. */
+withDefaults(defineProps<{ items: BarisRekapTukin[]; memuat?: boolean; mulaiNomor?: number; adaHasil?: boolean }>(), { memuat: false, mulaiNomor: 1, adaHasil: true })
 
 const KOLOM: (keyof PenguranganRekap)[] = ['TL', 'PSW', 'TK', 'TA', 'CUTI', 'TB']
 // Offset kiri kolom sticky = jumlah lebar kolom sebelumnya (No 3rem, Nama 14rem).
@@ -43,7 +44,7 @@ const OFFSET_NIP = { '--sticky-kiri': '17rem' }
         <tr v-if="memuat && items.length === 0">
           <td colspan="16" class="p-0"><UiTableSkeleton :rows="6" :cols="16" /></td>
         </tr>
-        <tr v-else-if="items.length === 0">
+        <tr v-else-if="adaHasil && items.length === 0">
           <td colspan="16" class="px-3 py-10 text-center text-slate-500" data-testid="rekap-tukin-kosong">Tidak ada data untuk filter ini.</td>
         </tr>
         <tr v-for="(row, i) in items" v-else :key="row.nip" class="align-top" :data-testid="`rekap-row-${row.nip}`" :data-galat="row.galat ? row.galat.code : undefined">
