@@ -687,7 +687,7 @@ final class PenyampaianPenutupan extends LayananDisiplin
             $errors = [];
 
             foreach ($e->getErrors() ?? [] as $field => $pesan) {
-                $errors[is_string($field) ? $field : 'riwayat'] = self::pesanPertama($pesan);
+                $errors[$field] = self::pesanPertama($pesan);
             }
 
             throw self::galatKode('riwayat_gagal', 'Riwayat hukuman disiplin gagal ditulis: ' . ($errors === [] ? $e->getMessage() : (string) reset($errors)), null, $errors === [] ? null : $errors);
