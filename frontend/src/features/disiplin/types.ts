@@ -56,6 +56,8 @@ export interface Terlapor {
   nama_atasan: string | null
   jenis_asn: 'PNS' | 'PPPK'
   penempatan: string
+  /** Hanya dari `GET disiplin/pegawai/{nip}` (CR-263): CPNS dari master `pangkat.cpns`; snapshot kasus tidak memuatnya. */
+  status_kepegawaian?: 'PNS' | 'CPNS' | 'PPPK'
 }
 
 /** Item daftar kasus (PIC); item Biro Keuangan memuat sebagian kolom saja. */

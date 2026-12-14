@@ -70,10 +70,11 @@ beforeEach(() => {
   svc.kartuTerlapor.mockResolvedValue({
     ...BUDI,
     satker: null,
-    pangkat_gol: 'Penata Muda (CPNS III/a)',
+    pangkat_gol: 'Penata Muda (III/a)',
     nama_atasan: 'Kabag Contoh',
     jenis_asn: 'PNS',
     penempatan: 'pusat',
+    status_kepegawaian: 'CPNS',
   })
 })
 afterEach(() => {
@@ -176,7 +177,7 @@ describe('Registrasi Temuan', () => {
     // CR-262 (K-41): kartu terlapor memuat status kepegawaian, pangkat/golongan, atasan langsung.
     expect(svc.kartuTerlapor).toHaveBeenCalledWith(BUDI.nip)
     expect(q('[data-testid="disiplin-reg-terlapor-status"]')!.textContent).toBe('CPNS')
-    expect(q('[data-testid="disiplin-reg-terlapor-pangkat"]')!.textContent).toBe('Penata Muda (CPNS III/a)')
+    expect(q('[data-testid="disiplin-reg-terlapor-pangkat"]')!.textContent).toBe('Penata Muda (III/a)')
     expect(q('[data-testid="disiplin-reg-terlapor-atasan"]')!.textContent).toBe('Kabag Contoh')
 
     q<HTMLButtonElement>('[data-testid="disiplin-reg-terlapor-ganti"]')!.click()

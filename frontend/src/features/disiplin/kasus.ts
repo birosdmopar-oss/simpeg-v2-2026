@@ -158,10 +158,12 @@ export function opsiKasusInduk(kandidat: KasusItem[], kasus: Pick<Kasus, 'id' | 
 }
 
 /**
- * Status kepegawaian terlapor untuk kartu (CR-262, K-41): PNS/PPPK dari snapshot; CPNS dikenali dari pangkat/golongan
- * yang memuat "CPNS" (mis. "Penata Muda (CPNS III/a)") [I].
+ * Status kepegawaian terlapor untuk kartu (K-41). Kartu Registrasi memakai `status_kepegawaian` dari server (CR-263: CPNS dari
+ * master `pangkat.cpns`). Kartu Detail Kasus membaca snapshot kasus yang tidak menyimpan status: CPNS dikenali dari teks
+ * pangkat/golongan snapshot yang memuat "CPNS" (golongan pangkat CPNS di master yang sama, mis. "Penata Muda (CPNS III/a)").
  */
-export function statusKepegawaian(t: Pick<Terlapor, 'jenis_asn' | 'pangkat_gol'>): string {
+export function statusKepegawaian(t: Pick<Terlapor, 'jenis_asn' | 'pangkat_gol' | 'status_kepegawaian'>): string {
+  if (t.status_kepegawaian) return t.status_kepegawaian
   if (t.jenis_asn === 'PNS' && /\bCPNS\b/.test(t.pangkat_gol ?? '')) return 'CPNS'
   return t.jenis_asn
 }

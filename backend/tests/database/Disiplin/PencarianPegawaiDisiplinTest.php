@@ -156,13 +156,48 @@ final class PencarianPegawaiDisiplinTest extends DatabaseTestCase
         $res = $this->asNip($this->pic)->get(self::URL . '/' . $nip);
         $res->assertStatus(200);
         $kartu = $this->json($res)['data'];
-        $this->assertSame(['nip', 'nama', 'jabatan', 'unit', 'satker', 'pangkat_gol', 'nama_atasan', 'jenis_asn', 'penempatan'], array_keys($kartu));
-        $this->assertSame([$nip, 'Terlapor Kartuuji', 'IX', 'Kabag Kartuuji', 'PPPK'], [$kartu['nip'], $kartu['nama'], $kartu['pangkat_gol'], $kartu['nama_atasan'], $kartu['jenis_asn']]);
+        $this->assertSame(['nip', 'nama', 'jabatan', 'unit', 'satker', 'pangkat_gol', 'nama_atasan', 'jenis_asn', 'penempatan', 'status_kepegawaian'], array_keys($kartu));
+        $this->assertSame([$nip, 'Terlapor Kartuuji', 'IX', 'Kabag Kartuuji', 'PPPK', 'PPPK'], [$kartu['nip'], $kartu['nama'], $kartu['pangkat_gol'], $kartu['nama_atasan'], $kartu['jenis_asn'], $kartu['status_kepegawaian']]);
 
         $ptt = $this->buatPegawai(['id_jenis_pegawai' => 2]);
         $this->asNip($this->pic)->get(self::URL . '/' . $ptt)->assertStatus(404);
         $this->asNip($this->pic)->get(self::URL . '/bukan-nip')->assertStatus(404);
         $this->harapGalat($this->asNip($this->petugas('keuangan'))->get(self::URL . '/' . $nip), 403, 'bukan_petugas_aktif');
+    }
+
+    /** CR-263: status CPNS dari master `pangkat.cpns` = 1 lewat `pegawai_kp.id_pangkat`, bukan dari teks pangkat. */
+    public function testKartuStatusCpnsDariKolomPangkatCpns(): void
+    {
+        // Teks pangkat sengaja tanpa "CPNS": status tetap dari kolom pangkat.cpns (id 7 = CPNS III/a, id 13 = III/a).
+        $cpns    = $this->pegawaiBerpangkat('Cpnskolom Uji', 7);
+        $pns     = $this->pegawaiBerpangkat('Pnskolom Uji', 13);
+        $tanpaKp = $this->buatPegawai(['nama' => 'Tanpakp Uji', 'id_jenis_pegawai' => 1]);
+
+        $status = fn (string $nip): string => $this->json($this->asNip($this->pic)->get(self::URL . '/' . $nip))['data']['status_kepegawaian'];
+
+        $this->assertSame(['CPNS', 'PNS', 'PNS'], [$status($cpns), $status($pns), $status($tanpaKp)]);
+        $this->assertSame('Penata Muda (III/a)', $this->json($this->asNip($this->pic)->get(self::URL . '/' . $cpns))['data']['pangkat_gol']);
+    }
+
+    private function pegawaiBerpangkat(string $nama, int $idPangkat): string
+    {
+        $nip = $this->buatPegawai(['nama' => $nama, 'id_jenis_pegawai' => 1]);
+        $this->db->table('riwayat_kp')->insert(['nip' => $nip, 'tmtsk' => '2025-01-01', 'id_jenis_kp' => 3, 'id_pangkat' => $idPangkat, 'status' => 1]);
+        $this->db->table('pegawai_kp')->insert([
+            'nip'           => $nip,
+            'id_riwayat_kp' => (int) $this->db->insertID(),
+            'tmtsk'         => '2025-01-01',
+            'tgl_sk'        => '2025-01-01',
+            'jenis_kp'      => 'Reguler',
+            'id_jenis_kp'   => 3,
+            'id_pangkat'    => $idPangkat,
+            'gol'           => 'III',
+            'ruang'         => 'a',
+            'gol_ruang'     => 'III/a',
+            'pangkat'       => 'Penata Muda',
+        ]);
+
+        return $nip;
     }
 
     private function petugas(string $peran): string

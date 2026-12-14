@@ -159,10 +159,14 @@ menampilkan "18 Des 2026 · sisa 5 HK" atau "18 Des 2026 · Lewat 3 HK".
 ### `GET pegawai/{nip}` (PIC) — kartu terlapor sebelum registrasi (K-41, CR-262)
 
 - Hanya **PIC aktif** (403 `bukan_petugas_aktif`). Pegawai aktif PNS (termasuk CPNS)/PPPK → 200 `{nip, nama, jabatan, unit, satker,
-  pangkat_gol, nama_atasan, jenis_asn, penempatan}` = snapshot yang akan disalin saat registrasi (bentuk sama dengan
-  `kasus.terlapor`; atasan langsung K-30, pangkat K-34). Selain itu (tidak ada, tidak aktif, bukan PNS/PPPK, NIP tidak valid) → 404.
+  pangkat_gol, nama_atasan, jenis_asn, penempatan, status_kepegawaian}` = snapshot yang akan disalin saat registrasi (bentuk sama
+  dengan `kasus.terlapor`; atasan langsung K-30, pangkat K-34) + `status_kepegawaian` `PNS|CPNS|PPPK` (CR-263: **CPNS** bila PNS
+  dan pangkat KP Disetujui terakhir `pegawai_kp.id_pangkat` ber-`pangkat.cpns` = 1). Selain itu (tidak ada, tidak aktif, bukan
+  PNS/PPPK, NIP tidak valid) → 404.
 - Daftar pencarian tetap empat kolom (K-35); kartu ini hanya dimuat setelah PIC memilih terlapor [I]. FE menampilkan status
-  kepegawaian (PNS, **CPNS** bila pangkat bertanda CPNS [I], PPPK), pangkat/golongan, dan atasan langsung seperti prototipe.
+  kepegawaian, pangkat/golongan, dan atasan langsung seperti prototipe. Kartu Detail Kasus membaca snapshot `kasus.terlapor`
+  (tanpa kolom status; skema tidak diubah): CPNS dikenali dari teks pangkat/golongan snapshot yang memuat "CPNS" (golongan
+  pangkat CPNS di master `pangkat` yang sama, mis. "CPNS III/a").
 
 ### `POST kasus` (P) — registrasi Tahap 1 → 201 detail
 

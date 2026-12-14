@@ -71,9 +71,11 @@ final class PencarianPegawaiDisiplin extends LayananDisiplin
     }
 
     /**
-     * Kartu terlapor (K-41): bentuk sama dengan `kasus.terlapor` pada detail kasus.
+     * Kartu terlapor (K-41): bentuk sama dengan `kasus.terlapor` pada detail kasus, ditambah `status_kepegawaian` (CR-263):
+     * `CPNS` bila PNS dan pangkat KP Disetujui terakhir (`pegawai_kp.id_pangkat`) ber-`pangkat.cpns` = 1, `PNS` untuk PNS lain,
+     * `PPPK` untuk PPPK.
      *
-     * @return array{nip: string, nama: mixed, jabatan: mixed, unit: mixed, satker: mixed, pangkat_gol: mixed, nama_atasan: mixed, jenis_asn: mixed, penempatan: mixed}
+     * @return array{nip: string, nama: mixed, jabatan: mixed, unit: mixed, satker: mixed, pangkat_gol: mixed, nama_atasan: mixed, jenis_asn: mixed, penempatan: mixed, status_kepegawaian: string}
      */
     public function kartu(AksesKasus $akses, string $nip): array
     {
@@ -86,16 +88,31 @@ final class PencarianPegawaiDisiplin extends LayananDisiplin
         }
 
         return [
-            'nip'         => $nip,
-            'nama'        => $snapshot['terlapor_nama'],
-            'jabatan'     => $snapshot['terlapor_jabatan'],
-            'unit'        => $snapshot['terlapor_unit'],
-            'satker'      => $snapshot['terlapor_satker'],
-            'pangkat_gol' => $snapshot['terlapor_pangkat_gol'],
-            'nama_atasan' => $snapshot['terlapor_nama_atasan'],
-            'jenis_asn'   => $snapshot['jenis_asn'],
-            'penempatan'  => $snapshot['penempatan'],
+            'nip'                => $nip,
+            'nama'               => $snapshot['terlapor_nama'],
+            'jabatan'            => $snapshot['terlapor_jabatan'],
+            'unit'               => $snapshot['terlapor_unit'],
+            'satker'             => $snapshot['terlapor_satker'],
+            'pangkat_gol'        => $snapshot['terlapor_pangkat_gol'],
+            'nama_atasan'        => $snapshot['terlapor_nama_atasan'],
+            'jenis_asn'          => $snapshot['jenis_asn'],
+            'penempatan'         => $snapshot['penempatan'],
+            'status_kepegawaian' => $this->statusKepegawaian($nip, (string) $snapshot['jenis_asn']),
         ];
+    }
+
+    /** CR-263: CPNS dikenali dari master `pangkat.cpns` = 1 (bukan dari teks pangkat). */
+    private function statusKepegawaian(string $nip, string $jenisAsn): string
+    {
+        if ($jenisAsn !== 'PNS') {
+            return $jenisAsn;
+        }
+
+        $cpns = $this->db->table('pegawai_kp kp')->select('pg.cpns')
+            ->join('pangkat pg', 'pg.id_pangkat = kp.id_pangkat', 'inner')
+            ->where('kp.nip', $nip)->get()->getRowArray();
+
+        return is_array($cpns) && (int) $cpns['cpns'] === 1 ? 'CPNS' : 'PNS';
     }
 
     private static function kosongNull(mixed $v): ?string

@@ -184,6 +184,11 @@ describe('fungsi bantu kasus', () => {
     expect(dokumenSesuaiHasil(1, 'D1.1', null)).toBe(true)
   })
 
+  it('CR-263: status kepegawaian dari server diutamakan (CPNS dari pangkat.cpns walau teks tanpa "CPNS")', () => {
+    expect(statusKepegawaian({ jenis_asn: 'PNS', pangkat_gol: 'Penata Muda (III/a)', status_kepegawaian: 'CPNS' })).toBe('CPNS')
+    expect(statusKepegawaian({ jenis_asn: 'PNS', pangkat_gol: 'Penata Muda (CPNS III/a)', status_kepegawaian: 'PNS' })).toBe('PNS')
+  })
+
   it('CR-262: status kepegawaian PNS/CPNS/PPPK', () => {
     expect(statusKepegawaian({ jenis_asn: 'PNS', pangkat_gol: 'Penata (III/c)' })).toBe('PNS')
     expect(statusKepegawaian({ jenis_asn: 'PNS', pangkat_gol: 'Penata Muda (CPNS III/a)' })).toBe('CPNS')
