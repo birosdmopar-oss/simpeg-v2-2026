@@ -4,7 +4,7 @@
  * Hak aksi TIDAK diputuskan di sini — pemanggil hanya meneruskan kunci menu yang sudah disaring `aksi {}` server.
  *
  * CR-249 (putusan D-7): galat aksi baris → toast; tunda/hapus diikuti `onGalat` (muat ulang), cek sertifikat dan unduh
- * surat tidak (data tidak berubah).;
+ * surat tidak (data tidak berubah);
  * proses yang ditolak server karena keadaan pengajuan (422 `errors.status`, mis. sudah diproses orang lain) menutup
  * dialog, menampilkan toast berisi pesan server, lalu memuat ulang. Galat validasi lain (mis. alasan) tetap di dialog.
  * CR-266: pesan sukses aksi → toast.success (teks tidak berubah).

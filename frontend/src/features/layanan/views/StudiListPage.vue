@@ -50,7 +50,7 @@ const search = ref('')
 const page = ref(1)
 const hasil = ref<StudiListResponse | null>(null)
 const memuat = ref(false)
-/** Galat memuat daftar (state V5 di area tabel); `failure` untuk galat aksi baris. */
+/** Galat memuat daftar (state V5 di area tabel). Galat aksi baris (hapus/unduh surat) tampil sebagai toast, bukan state ini. */
 const galat = ref<{ tipe: StateMessageType; pesan: string } | null>(null)
 const status = ref('')
 const jumlahPic = ref<number | null>(null)

@@ -217,6 +217,7 @@ async function hapus(): Promise<void> {
       confirm-label="Ya, hapus"
       danger
       :loading="hapusBusy"
+      keep-open
       @update:open="(v) => (hapusRow = v ? hapusRow : null)"
       @confirm="hapus"
     />

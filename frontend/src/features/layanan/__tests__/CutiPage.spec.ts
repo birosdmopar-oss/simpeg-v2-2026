@@ -411,6 +411,8 @@ describe('CutiPage — tunda dan hapus', () => {
     await selectRowAction(wrapper, 'cuti-actions-3', 'setujui')
     await flushPromises()
     expect(q('[data-testid="cuti-notice"]')).toBeNull()
+    // CR-266: memilih aksi lain tidak mengosongkan toast sukses sebelumnya.
+    expect(toastTampil()).toEqual([['success', 'Pengingat ditunda.']])
   })
 
   it('Hapus meminta konfirmasi lalu memanggil remove', async () => {

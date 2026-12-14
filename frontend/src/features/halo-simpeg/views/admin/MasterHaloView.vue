@@ -180,7 +180,7 @@ async function konfirmasiHapus(): Promise<void> {
     segarkanPetugasSaya()
     await muat()
   } catch (e) {
-    // Daftar dimuat ulang (flag bisa_hapus terbaru) lalu pesan BE dipasang — muat() mengosongkan galat sebelumnya.
+    // Daftar dimuat ulang dulu agar flag bisa_hapus terbaru tampil; pesan BE ditampilkan sebagai toast.
     const galat = pesan(e, 'Gagal menghapus.')
     await muat()
     toast.error(galat)

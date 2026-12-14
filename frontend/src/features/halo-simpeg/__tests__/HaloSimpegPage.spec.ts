@@ -176,6 +176,49 @@ describe('daftar Tiket saya', () => {
     expect(useToast().items.value.map((t) => t.message)).toContain('Percakapan berhasil ditutup.')
   })
 
+  const toastsTiket = () => useToast().items.value.map((t) => ({ type: t.type, message: t.message }))
+  const klikKonfirmasi = (label: string) =>
+    ([...document.querySelectorAll('[role="alertdialog"] button')].find((b) => b.textContent?.trim() === label) as HTMLButtonElement).click()
+
+  it('CR-266: Tutup sukses → toast.success persis; tanpa role=status lama, tanpa galat daftar', async () => {
+    const t = baris({ id: 5, status: 'open', bisa_tutup: true })
+    svc.tiket.list.mockResolvedValueOnce({ ...DAFTAR, items: [t] })
+    svc.tiket.tutup.mockResolvedValueOnce({ ...t, status: 'closed', bisa_tutup: false })
+    const { w } = await pasang()
+    await selectRowAction(w, 'halo-tiket-actions-5', 'tutup')
+    klikKonfirmasi('Tutup')
+    await flushPromises()
+    expect(toastsTiket()).toEqual([{ type: 'success', message: 'Percakapan berhasil ditutup.' }])
+    expect(document.body.querySelector('[role="status"]')).toBeNull()
+  })
+
+  it('CR-266: Hapus sukses → toast.success persis', async () => {
+    const t = baris({ id: 6, status: 'open', bisa_hapus: true })
+    svc.tiket.list.mockResolvedValueOnce({ ...DAFTAR, items: [t] })
+    svc.tiket.hapus.mockResolvedValueOnce(undefined)
+    const { w } = await pasang()
+    await selectRowAction(w, 'halo-tiket-actions-6', 'hapus')
+    klikKonfirmasi('Hapus')
+    await flushPromises()
+    expect(svc.tiket.hapus).toHaveBeenCalledWith(6)
+    expect(toastsTiket()).toEqual([{ type: 'success', message: 'Percakapan berhasil dihapus.' }])
+    expect(document.body.querySelector('[role="status"]')).toBeNull()
+  })
+
+  it('CR-266: galat aksi (500) → toast.error berisi pesan; galat daftar tidak muncul; isi daftar tetap tampil', async () => {
+    const t = baris({ id: 5, status: 'open', bisa_tutup: true })
+    svc.tiket.list.mockResolvedValue({ ...DAFTAR, items: [t] })
+    svc.tiket.tutup.mockRejectedValueOnce(apiError(500, { message: 'Terjadi kesalahan server.' }))
+    const { w } = await pasang()
+    await selectRowAction(w, 'halo-tiket-actions-5', 'tutup')
+    klikKonfirmasi('Tutup')
+    await flushPromises()
+    expect(toastsTiket()).toEqual([{ type: 'error', message: 'Terjadi kesalahan server.' }])
+    expect(w.find('[data-testid="halo-daftar-galat-unduh"]').exists()).toBe(false)
+    expect(document.body.querySelector('p.text-danger[role="alert"]')).toBeNull()
+    expect(w.find('[data-testid="halo-tiket-row-5"]').exists() || w.find('[data-testid="halo-tiket-actions-5"]').exists()).toBe(true)
+  })
+
   it.each([Role.PEGAWAI, Role.PTT, Role.PPPK])('role %i: tombol Tambah Pertanyaan ada', async (role) => {
     const { w } = await pasang({ role })
     expect(w.find('[data-testid="halo-tiket-baru"]').exists()).toBe(true)

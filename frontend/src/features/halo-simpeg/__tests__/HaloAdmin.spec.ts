@@ -97,6 +97,17 @@ describe('admin Kategori', () => {
     expect(useToast().items.value.map((t) => t.message)).toContain('Kategori dinonaktifkan.')
   })
 
+  it('Nonaktifkan sukses → toast.success persis; UiNotice/role=status lama tidak ada', async () => {
+    const aktif = kategoriDaftar.data.items.find((k) => k.status === 1)!
+    svc.kategori.setStatus.mockResolvedValueOnce({ ...aktif, status: 0, peringatan: null })
+    const w = await pasang('kategori')
+    await selectRowAction(w, `halo-kategori-actions-${aktif.id}`, 'deactivate')
+    await flushPromises()
+    expect(useToast().items.value.map((t) => ({ type: t.type, message: t.message }))).toEqual([{ type: 'success', message: 'Kategori dinonaktifkan.' }])
+    expect(document.body.querySelector('[role="status"]')).toBeNull()
+    expect(w.find('[data-testid="halo-kategori-galat"]').exists()).toBe(false)
+  })
+
   it('form tambah: nama wajib (klien); 422 kategori_duplikat tampil di kolom Nama', async () => {
     const w = await pasang('kategori')
     await w.get('[data-testid="halo-kategori-tambah"]').trigger('click')

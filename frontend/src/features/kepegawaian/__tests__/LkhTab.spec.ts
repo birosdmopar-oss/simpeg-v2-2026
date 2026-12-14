@@ -91,7 +91,7 @@ describe('LkhTab', () => {
     ;[...document.body.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Ya, hapus')?.click()
     await flushPromises()
     expect(svc.remove).toHaveBeenCalledWith(1)
-    expect(useToast().items.value.some((t) => t.type === 'error' && t.message !== '')).toBe(true)
+    expect(useToast().items.value.map((t) => [t.type, t.message])).toEqual([['error', 'Anda tidak berhak mengakses data ini.']])
     expect(w.find('[data-testid="lkh-tab-notice"]').exists()).toBe(false)
 
     await selectRowAction(w, 'lkh-actions-1', 'hapus')

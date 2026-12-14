@@ -211,6 +211,45 @@ describe('SlipGajiKelolaPage — Monitoring', () => {
     expect(testid('slipgaji-failure')?.textContent).toContain('Anda tidak berhak')
   })
 
+  it('CR-266: galat cetak (403/404) → toast error; galat-muat tidak muncul, tabel tetap', async () => {
+    server()
+    vi.mocked(ambilBerkas).mockRejectedValue({ status: 403, message: 'Tidak berhak mencetak.', errors: null, isNetworkError: false, original: {} })
+    const wrapper = await mountPage()
+    await selectRowAction(wrapper, 'slipgaji-actions-11', 'cetak')
+    await flushPromises()
+    const toasts = useToast().items.value
+    expect(toasts.some((t) => t.type === 'error' && t.message.length > 0)).toBe(true)
+    expect(testid('slipgaji-failure')).toBeNull()
+    expect(testid('slipgaji-row-11')).not.toBeNull()
+  })
+
+  it('CR-266: Buka ulang gagal 422 → toast error berpesan server; galat-muat tidak muncul, tabel tetap', async () => {
+    server()
+    post.mockImplementation(() => gagal(422, 'Slip belum pernah dibuka pegawai.') as never)
+    const wrapper = await mountPage()
+    await selectRowAction(wrapper, 'slipgaji-actions-12', 'buka-ulang')
+    tombol('Ya, Buka Akses')?.click()
+    await flushPromises()
+    expect(useToast().items.value.some((t) => t.type === 'error' && t.message === 'Slip belum pernah dibuka pegawai.')).toBe(true)
+    expect(useToast().items.value.some((t) => t.type === 'success')).toBe(false)
+    expect(testid('slipgaji-failure')).toBeNull()
+    expect(testid('slipgaji-row-12')).not.toBeNull()
+  })
+
+  it('CR-266: koreksi sukses → toast success teks persis; tanpa notice lama', async () => {
+    server()
+    put.mockImplementation(() => ok(DETAIL) as never)
+    const wrapper = await mountPage()
+    await selectRowAction(wrapper, 'slipgaji-actions-11', 'edit')
+    await flushPromises()
+    testid('slip-koreksi-simpan')?.click()
+    await flushPromises()
+    const sukses = useToast().items.value.filter((t) => t.type === 'success')
+    expect(sukses.map((t) => t.message)).toEqual(['Data slip gaji Budi Santoso, S.E. periode September 2026 diperbarui.'])
+    expect(testid('slipgaji-notice')).toBeNull()
+    expect(testid('slipgaji-failure')).toBeNull()
+  })
+
   it('periode tanpa data → ajakan impor', async () => {
     server(DAFTAR([], ['2026-09']))
     await mountPage()

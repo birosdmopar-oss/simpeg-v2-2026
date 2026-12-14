@@ -282,7 +282,6 @@ const colspan = computed(() => (props.tampilTag ? 5 : 4))
       </p>
     </div>
 
-
     <UiNotice v-if="failure" :tone="failure.kind === 'unavailable' ? 'info' : 'danger'" data-testid="arsip-failure">{{ failure.message }}</UiNotice>
 
     <div v-else class="scrollbar-slim overflow-x-auto rounded-lg border border-slate-200">
