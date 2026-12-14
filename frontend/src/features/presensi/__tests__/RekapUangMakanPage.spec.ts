@@ -189,6 +189,39 @@ describe('tabel uang makan', () => {
   })
 })
 
+describe('kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  type DaftarRes = Awaited<ReturnType<typeof rekapUangMakanService.daftar>>
+  const kosong = () => ({ items: [], total: 0, page: 1, per_page: 25, bulan: '2026-10', lingkup: {} }) as unknown as DaftarRes
+
+  async function mountTanpaTunggu() {
+    loginAs(Role.SUPER_ADMIN as never)
+    const router = createShellRouter()
+    router.addRoute({ path: '/presensi/uang-makan', name: 'presensi-uang-makan', component: RekapUangMakanPage })
+    await router.push('/presensi/uang-makan')
+    await router.isReady()
+    return mount(defineComponent({ render: () => h(RouterView) }), { global: { plugins: [router] }, attachTo: document.body })
+  }
+
+  it('render pertama dan selama daftar tertunda: bukan teks kosong; sesudah respons kosong: teks kosong', async () => {
+    let selesai!: (v: DaftarRes) => void
+    svc.daftar.mockReturnValue(new Promise((r) => (selesai = r)))
+    const w = await mountTanpaTunggu()
+    expect(w.find('[data-testid="rekap-uang-makan-kosong"]').exists()).toBe(false)
+    await flushPromises()
+    expect(w.find('[data-testid="rekap-uang-makan-kosong"]').exists()).toBe(false)
+    selesai(kosong())
+    await flushPromises()
+    expect(w.find('[data-testid="rekap-uang-makan-kosong"]').exists()).toBe(true)
+  })
+
+  it('galat muat: tanpa teks kosong', async () => {
+    svc.daftar.mockRejectedValue(new Error('x'))
+    const w = await mountTanpaTunggu()
+    await flushPromises()
+    expect(w.find('[data-testid="rekap-uang-makan-kosong"]').exists()).toBe(false)
+  })
+})
+
 describe('CR-266 unduh uang makan → toast', () => {
   it('sukses → toast success "Berkas … diunduh." persis; tanpa notice lama', async () => {
     svc.unduh.mockResolvedValue({ blob: new Blob(['x']), nama: 'uang_makan_2026-10.xlsx' })

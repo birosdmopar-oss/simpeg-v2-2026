@@ -67,7 +67,8 @@ const adalahPic = ref<boolean | null>(null)
 const page = ref(1)
 const search = ref('')
 const status = ref('')
-const memuat = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const memuat = ref(true)
 const errorMuat = ref('')
 /** Tipe state galat muat daftar (`offline` = Coba Lagi, selain itu Muat Ulang). */
 const tipeGalat = ref<StateMessageType>('error')
@@ -262,7 +263,7 @@ const total = computed(() => (tab.value === 'riwayat' ? (dataRiwayat.value?.tota
         <RiwayatPmkTable
           v-else-if="tab === 'riwayat'"
           :items="dataRiwayat?.items ?? []"
-          :memuat="memuat"
+          :memuat="memuat || dataRiwayat === null"
           :tampilkan-nip="role !== Role.PEGAWAI"
           :bisa-ubah="dataRiwayat?.can_edit ?? false"
           :ada-filter="adaFilter"
@@ -271,7 +272,7 @@ const total = computed(() => (tab.value === 'riwayat' ? (dataRiwayat.value?.tota
         <PmkTable
           v-else
           :items="dataPengajuan?.items ?? []"
-          :memuat="memuat"
+          :memuat="memuat || dataPengajuan === null"
           :tampilkan-pegawai="tab !== 'saya'"
           :busy-id="aksi.busyId.value"
           :label-berkas="labelBerkas"

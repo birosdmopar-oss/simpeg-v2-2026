@@ -23,7 +23,10 @@ const page = ref(1)
 const q = ref('')
 const kategori = ref('')
 const opsiKategori = ref<SelectOption[]>([])
-const loading = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const loading = ref(true)
+/** CR-267: true hanya sesudah respons daftar berhasil; teks kosong tidak tampil sebelum muat/sesudah galat. */
+const dimuat = ref(false)
 const error = ref('')
 
 const tanggal = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' })
@@ -39,7 +42,9 @@ async function load(): Promise<void> {
     const r = await beritaPortalService.list({ page: page.value, per_page: perPage, q: q.value.trim() || undefined, kategori: kategori.value || undefined })
     items.value = r.items
     total.value = r.total
+    dimuat.value = true
   } catch (e) {
+    dimuat.value = false
     error.value = isApiError(e) ? e.message : 'Gagal memuat berita.'
   } finally {
     loading.value = false
@@ -95,7 +100,7 @@ onMounted(async () => {
 
     <p v-if="error" class="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ error }}</p>
     <UiContentSkeleton v-else-if="loading" varian="daftar" />
-    <p v-else-if="items.length === 0" class="rounded-lg border border-slate-200 bg-white p-6 text-center text-sm text-slate-500" data-testid="berita-kosong">
+    <p v-else-if="dimuat && items.length === 0" class="rounded-lg border border-slate-200 bg-white p-6 text-center text-sm text-slate-500" data-testid="berita-kosong">
       Belum ada berita yang cocok.
     </p>
 

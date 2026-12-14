@@ -336,3 +336,38 @@ describe('LayananStatusPage', () => {
     expect(wrapper.find('nav[aria-label], [role="navigation"]').exists()).toBe(true)
   })
 })
+
+describe('LayananStatusPage — kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  async function mountTanpaTunggu() {
+    loginAs(Role.PEGAWAI as never)
+    const router = createShellRouter()
+    router.addRoute({ path: '/layanan/status', name: 'layanan-status', component: LayananStatusPage })
+    await router.push('/layanan/status')
+    await router.isReady()
+    return mount(LayananStatusPage, { global: { plugins: [router] }, attachTo: document.body })
+  }
+
+  afterEach(() => vi.restoreAllMocks())
+
+  it('daftar tertunda: bukan teks kosong; sesudah respons kosong: teks kosong tampil', async () => {
+    type Res = Awaited<ReturnType<typeof layananStatusService.list>>
+    let selesai!: (v: Res) => void
+    vi.spyOn(layananStatusService, 'list').mockReturnValue(new Promise((r) => (selesai = r)))
+    const w = await mountTanpaTunggu()
+    expect(w.find('[data-testid="layanan-status-empty"]').exists()).toBe(false)
+    await flushPromises()
+    expect(w.find('[data-testid="layanan-status-empty"]').exists()).toBe(false)
+
+    selesai({ items: [], total: 0, page: 1, per_page: 10, jenis: [], can_export: false } as unknown as Res)
+    await flushPromises()
+    expect(w.find('[data-testid="layanan-status-empty"]').exists()).toBe(true)
+  })
+
+  it('galat muat: hanya galat, tanpa teks kosong', async () => {
+    vi.spyOn(layananStatusService, 'list').mockRejectedValue(new Error('x'))
+    const w = await mountTanpaTunggu()
+    await flushPromises()
+    expect(w.find('[data-testid="layanan-status-error"]').exists()).toBe(true)
+    expect(w.find('[data-testid="layanan-status-empty"]').exists()).toBe(false)
+  })
+})

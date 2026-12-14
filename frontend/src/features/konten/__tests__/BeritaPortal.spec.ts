@@ -111,3 +111,30 @@ describe('BeritaDetailView', () => {
     w.unmount()
   })
 })
+
+describe('BeritaPortalView — kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  it('selama daftar tertunda tidak ada teks kosong; sesudah respons kosong ada (CR-267)', async () => {
+    let selesai!: (v: unknown) => void
+    svc.list.mockReturnValue(new Promise((r) => (selesai = r)))
+    const router = buatRouter()
+    await router.push('/berita')
+    const w = mount(BeritaPortalView, { global: { plugins: [router] } })
+    expect(w.find('[data-testid="berita-kosong"]').exists()).toBe(false)
+    await flushPromises()
+    expect(w.find('[data-testid="berita-kosong"]').exists()).toBe(false)
+    selesai({ items: [], total: 0 })
+    await flushPromises()
+    expect(w.find('[data-testid="berita-kosong"]').exists()).toBe(true)
+    w.unmount()
+  })
+
+  it('galat muat tidak menampilkan teks kosong (CR-267)', async () => {
+    svc.list.mockRejectedValue(new Error('x'))
+    const router = buatRouter()
+    await router.push('/berita')
+    const w = mount(BeritaPortalView, { global: { plugins: [router] } })
+    await flushPromises()
+    expect(w.find('[data-testid="berita-kosong"]').exists()).toBe(false)
+    w.unmount()
+  })
+})

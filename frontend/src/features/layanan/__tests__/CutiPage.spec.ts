@@ -537,3 +537,35 @@ describe('CutiPage — V5 (CR-248)', () => {
     expect([...dialog.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Ya, hapus')).toBe(true)
   })
 })
+
+describe('CutiPage — kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  async function mountTanpaTunggu() {
+    loginAs(Role.PEGAWAI as never)
+    const router = createShellRouter()
+    router.addRoute({ path: '/layanan/cuti', name: 'layanan-cuti', component: CutiPage })
+    await router.push('/layanan/cuti')
+    await router.isReady()
+    return mount(CutiPage, { global: { plugins: [router] }, attachTo: document.body })
+  }
+
+  it('daftar tertunda: bukan teks kosong; sesudah respons kosong: teks kosong tampil', async () => {
+    let selesai!: (v: CutiListResponse) => void
+    svc.list.mockReturnValue(new Promise((r) => (selesai = r)))
+    const w = await mountTanpaTunggu()
+    expect(w.find('[data-testid="cuti-empty"]').exists()).toBe(false)
+    await flushPromises()
+    expect(w.find('[data-testid="cuti-empty"]').exists()).toBe(false)
+
+    selesai(daftar('saya', []))
+    await flushPromises()
+    expect(w.find('[data-testid="cuti-empty"]').exists()).toBe(true)
+  })
+
+  it('galat muat: hanya galat, tanpa teks kosong', async () => {
+    svc.list.mockRejectedValue(apiError(500))
+    const w = await mountTanpaTunggu()
+    await flushPromises()
+    expect(w.find('[data-testid="cuti-error"]').exists()).toBe(true)
+    expect(w.find('[data-testid="cuti-empty"]').exists()).toBe(false)
+  })
+})

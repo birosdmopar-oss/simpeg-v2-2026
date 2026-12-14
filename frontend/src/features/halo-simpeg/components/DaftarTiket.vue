@@ -237,7 +237,7 @@ const teksKosong = computed(() =>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
-          <tr v-if="st.statusDaftar === 'memuat' && items.length === 0">
+          <tr v-if="(st.statusDaftar === 'awal' || st.statusDaftar === 'memuat') && items.length === 0">
             <td :colspan="antrean ? 7 : 6" class="p-0"><UiTableSkeleton :rows="6" :cols="antrean ? 7 : 6" /></td>
           </tr>
           <tr v-else-if="st.statusDaftar === 'galat'">

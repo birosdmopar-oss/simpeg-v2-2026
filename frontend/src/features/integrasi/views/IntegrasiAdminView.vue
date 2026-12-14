@@ -36,7 +36,10 @@ const layanan = ref('')
 const status = ref<'' | '1' | '2'>('')
 const tanggalMulai = ref('')
 const tanggalSelesai = ref('')
-const loading = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const loading = ref(true)
+/** CR-267: true hanya sesudah respons daftar berhasil; teks kosong tidak tampil sebelum muat/sesudah galat. */
+const dimuat = ref(false)
 const error = ref('')
 const fieldErrors = ref<Record<string, string>>({})
 const toast = useToast()
@@ -66,7 +69,9 @@ async function load(): Promise<void> {
     items.value = hasil.items
     total.value = hasil.total
     layananTersedia.value = hasil.layanan_tersedia
+    dimuat.value = true
   } catch (err) {
+    dimuat.value = false
     items.value = []
     total.value = 0
     if (isApiError(err) && err.status === 422 && err.errors) {
@@ -217,7 +222,8 @@ onMounted(() => {
           <tr v-if="loading">
             <td colspan="8" class="p-0"><UiTableSkeleton :rows="6" :cols="8" /></td>
           </tr>
-          <tr v-else-if="items.length === 0">
+          <!-- CR-267: kosong hanya sesudah respons berhasil. -->
+          <tr v-else-if="dimuat && items.length === 0">
             <td colspan="8" class="px-4 py-8 text-center text-slate-500">Belum ada log integrasi yang cocok.</td>
           </tr>
           <tr

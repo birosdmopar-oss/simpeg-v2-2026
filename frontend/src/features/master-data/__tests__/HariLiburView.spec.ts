@@ -268,3 +268,32 @@ describe('HariLiburView', () => {
     expect(HARI_LIBUR_READ_ROLES).toEqual([Role.SUPER_ADMIN, Role.ADMIN_VIEW_ESELON1, Role.MENTERI, Role.PIMPINAN])
   })
 })
+
+describe('HariLiburView — kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  function mountTanpaTunggu() {
+    setActivePinia(createPinia())
+    useAuthStore().user = { username: 'uji', user_level: HARI_LIBUR_READ_ROLES[0] } as User
+    return mount(HariLiburView, { attachTo: document.body })
+  }
+
+  it('selama daftar tertunda tidak ada teks kosong; sesudah respons kosong ada (CR-267)', async () => {
+    let selesai!: (v: Awaited<ReturnType<typeof hariLiburService.list>>) => void
+    vi.mocked(hariLiburService.list).mockReset().mockReturnValue(new Promise((r) => (selesai = r)))
+    const w = mountTanpaTunggu()
+    expect(w.find('[data-testid="hari-libur-empty"]').exists()).toBe(false)
+    await flushPromises()
+    expect(w.find('[data-testid="hari-libur-empty"]').exists()).toBe(false)
+    selesai({ items: [], total: 0 } as unknown as Awaited<ReturnType<typeof hariLiburService.list>>)
+    await flushPromises()
+    expect(w.find('[data-testid="hari-libur-empty"]').exists()).toBe(true)
+    w.unmount()
+  })
+
+  it('galat muat tidak menampilkan teks kosong (CR-267)', async () => {
+    vi.mocked(hariLiburService.list).mockReset().mockRejectedValue(busy)
+    const w = mountTanpaTunggu()
+    await flushPromises()
+    expect(w.find('[data-testid="hari-libur-empty"]').exists()).toBe(false)
+    w.unmount()
+  })
+})

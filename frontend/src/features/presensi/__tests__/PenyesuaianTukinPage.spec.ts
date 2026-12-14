@@ -209,3 +209,35 @@ describe('CR-082 T5A-04: fokus setelah Nonaktifkan memuat ulang daftar', () => {
     expect(document.activeElement).toBe(q('[data-testid="penyesuaian-actions-4"]'))
   })
 })
+
+describe('kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  type DaftarRes = Awaited<ReturnType<typeof penyesuaianTukinService.daftar>>
+
+  async function mountTanpaTunggu() {
+    loginAs(Role.SUPER_ADMIN as never)
+    const router = createShellRouter()
+    router.addRoute({ path: '/presensi/tukin/penyesuaian', name: 'presensi-penyesuaian-tukin', component: PenyesuaianTukinPage })
+    await router.push('/presensi/tukin/penyesuaian')
+    await router.isReady()
+    return mount(PenyesuaianTukinPage, { global: { plugins: [router] }, attachTo: document.body })
+  }
+
+  it('render pertama dan selama daftar tertunda: bukan teks kosong; sesudah respons kosong: teks kosong', async () => {
+    let selesai!: (v: DaftarRes) => void
+    svc.daftar.mockReturnValue(new Promise((r) => (selesai = r)))
+    const w = await mountTanpaTunggu()
+    expect(w.find('[data-testid="penyesuaian-tukin-kosong"]').exists()).toBe(false)
+    await flushPromises()
+    expect(w.find('[data-testid="penyesuaian-tukin-kosong"]').exists()).toBe(false)
+    selesai({ items: [], total: 0, page: 1, per_page: 25 } as unknown as DaftarRes)
+    await flushPromises()
+    expect(w.find('[data-testid="penyesuaian-tukin-kosong"]').exists()).toBe(true)
+  })
+
+  it('galat muat: tanpa teks kosong', async () => {
+    svc.daftar.mockRejectedValue(new Error('x'))
+    const w = await mountTanpaTunggu()
+    await flushPromises()
+    expect(w.find('[data-testid="penyesuaian-tukin-kosong"]').exists()).toBe(false)
+  })
+})

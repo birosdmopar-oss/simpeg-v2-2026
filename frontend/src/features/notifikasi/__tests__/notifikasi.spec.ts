@@ -305,3 +305,57 @@ describe('NotifikasiPage — entri Tiket Halo Simpeg (H8-15 (b), MAKE-073)', () 
 })
 
 // CR-135: test "ACTIVE_PHASE < FASE_LONCENG" dipindah ke loncengNonaktif.spec.ts (ACTIVE_PHASE asli kini 8, di sana dimock 6).
+
+describe('DaftarNotifikasiTab — kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  async function mountTanpaTunggu() {
+    loginAs(Role.PEGAWAI)
+    const router = routerUji()
+    await router.push('/notifikasi')
+    return mount(DaftarNotifikasiTab, { props: { bolehHapus: true }, global: { plugins: [router] }, attachTo: document.body })
+  }
+
+  it('daftar tertunda: bukan teks kosong; sesudah respons kosong: teks kosong tampil', async () => {
+    let selesai!: (v: unknown) => void
+    get.mockImplementation(((path: string) =>
+      path === '/notifikasi' ? new Promise((r) => (selesai = r)) : Promise.resolve({ data: jawab(path) })) as never)
+    const w = await mountTanpaTunggu()
+    expect(w.find('[data-testid="notifikasi-empty"]').exists()).toBe(false)
+    await flushPromises()
+    expect(w.find('[data-testid="notifikasi-empty"]').exists()).toBe(false)
+
+    selesai({ data: { items: [], total: 0, belum_dibaca: 0, page: 1, per_page: 20 } })
+    await flushPromises()
+    expect(w.find('[data-testid="notifikasi-empty"]').exists()).toBe(true)
+  })
+
+  it('galat muat: tanpa teks kosong', async () => {
+    get.mockImplementation((async (path: string) => {
+      if (path === '/notifikasi') throw new Error('x')
+      return { data: jawab(path) }
+    }) as never)
+    const w = await mountTanpaTunggu()
+    await flushPromises()
+    expect(w.find('[data-testid="notifikasi-notice"]').exists()).toBe(true)
+    expect(w.find('[data-testid="notifikasi-empty"]').exists()).toBe(false)
+  })
+
+  it('R1 F-2: muat ULANG gagal sesudah daftar kosong tampil → kosong lama tidak ikut tampil', async () => {
+    let gagal = false
+    get.mockImplementation((async (path: string) => {
+      if (path === '/notifikasi') {
+        if (gagal) throw new Error('x')
+        return { data: { items: [], total: 0, belum_dibaca: 0, page: 1, per_page: 20 } }
+      }
+      return { data: jawab(path) }
+    }) as never)
+    const w = await mountTanpaTunggu()
+    await flushPromises()
+    expect(w.find('[data-testid="notifikasi-empty"]').exists()).toBe(true)
+
+    gagal = true
+    w.findComponent({ name: 'UiSelect' }).vm.$emit('update:modelValue', 'belum')
+    await flushPromises()
+    expect(w.find('[data-testid="notifikasi-notice"]').exists()).toBe(true)
+    expect(w.find('[data-testid="notifikasi-empty"]').exists()).toBe(false)
+  })
+})

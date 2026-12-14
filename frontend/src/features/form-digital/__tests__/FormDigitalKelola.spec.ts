@@ -28,6 +28,7 @@ vi.mock('@/features/kepegawaian/services/pegawai.service', () => ({ pegawaiServi
 import { useToast } from '@/shared/ui'
 
 import FormDigitalEditorDialog from '../components/FormDigitalEditorDialog.vue'
+import FormDigitalTargetDialog from '../components/FormDigitalTargetDialog.vue'
 import { formDigitalRoutes } from '../routes'
 import type { FormDetail, FormRingkas } from '../types'
 import FormDigitalKelolaView from '../views/FormDigitalKelolaView.vue'
@@ -198,5 +199,71 @@ describe('FormDigitalResponsView', () => {
     expect(q('[data-testid="form-digital-respons-9"] img')).toBeNull()
     expect(q('[data-testid="form-digital-respons-9"]')!.textContent).toContain('<img src=x>')
     expect(q('[data-testid="form-digital-berkas-9-bukti"]')).not.toBeNull()
+  })
+})
+
+describe('Form digital — kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  const stubs = { FormDigitalEditorDialog: true, FormDigitalTargetDialog: true }
+  const kosong = { items: [], total: 0, page: 1, per_page: 20 }
+
+  it('Kelola: render pertama & selama daftar tertunda tanpa teks kosong; sesudah respons kosong tampil (CR-267)', async () => {
+    let selesai!: (v: unknown) => void
+    s.svc.daftar.mockReturnValue(new Promise((r) => (selesai = r)))
+    const w = mount(FormDigitalKelolaView, { global: { plugins: [router()], stubs }, attachTo: document.body })
+    expect(w.text()).not.toContain('Belum ada form digital yang cocok.')
+    await flushPromises()
+    expect(w.text()).not.toContain('Belum ada form digital yang cocok.')
+    selesai(kosong)
+    await flushPromises()
+    expect(w.text()).toContain('Belum ada form digital yang cocok.')
+  })
+
+  it('Kelola: galat muat tanpa teks kosong (CR-267)', async () => {
+    s.svc.daftar.mockRejectedValue(new Error('x'))
+    const w = mount(FormDigitalKelolaView, { global: { plugins: [router()], stubs }, attachTo: document.body })
+    await flushPromises()
+    expect(w.text()).not.toContain('Belum ada form digital yang cocok.')
+  })
+
+  it('Respons: render pertama & selama daftar tertunda tanpa teks kosong; sesudah respons kosong tampil (CR-267)', async () => {
+    let selesai!: (v: unknown) => void
+    s.svc.respons.mockReturnValue(new Promise((r) => (selesai = r)))
+    const w = mount(FormDigitalResponsView, { props: { idForm: 7 }, global: { plugins: [router()] }, attachTo: document.body })
+    expect(w.text()).not.toContain('Belum ada jawaban.')
+    await flushPromises()
+    expect(w.text()).not.toContain('Belum ada jawaban.')
+    selesai({ ...kosong, kolom: [] })
+    await flushPromises()
+    expect(w.text()).toContain('Belum ada jawaban.')
+  })
+
+  it('Respons: galat muat tanpa teks kosong (CR-267)', async () => {
+    s.svc.respons.mockRejectedValue(new Error('x'))
+    const w = mount(FormDigitalResponsView, { props: { idForm: 7 }, global: { plugins: [router()] }, attachTo: document.body })
+    await flushPromises()
+    expect(w.text()).not.toContain('Belum ada jawaban.')
+  })
+
+  it('Target: dialog dibuka & daftar tertunda tanpa teks kosong; sesudah respons kosong tampil (CR-267)', async () => {
+    let selesai!: (v: unknown) => void
+    s.svc.target.mockReturnValue(new Promise((r) => (selesai = r)))
+    const w = mount(FormDigitalTargetDialog, { props: { row: null }, attachTo: document.body })
+    await w.setProps({ row: baris(5) })
+    expect(document.body.textContent).not.toContain('Tidak ada penerima.')
+    await flushPromises()
+    expect(document.body.textContent).not.toContain('Tidak ada penerima.')
+    selesai(kosong)
+    await flushPromises()
+    expect(document.body.textContent).toContain('Tidak ada penerima.')
+    w.unmount()
+  })
+
+  it('Target: galat muat tanpa teks kosong (CR-267)', async () => {
+    s.svc.target.mockRejectedValue(new Error('x'))
+    const w = mount(FormDigitalTargetDialog, { props: { row: null }, attachTo: document.body })
+    await w.setProps({ row: baris(5) })
+    await flushPromises()
+    expect(document.body.textContent).not.toContain('Tidak ada penerima.')
+    w.unmount()
   })
 })

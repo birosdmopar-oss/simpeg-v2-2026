@@ -142,7 +142,8 @@ describe('DataPresensiPage', () => {
       url === '/presensi/pegawai/199001012020011001' ? gagal(403, 'Pegawai di luar lingkup Anda.') : ok([])) as never)
     await mountPage('/presensi/data?nip=199001012020011001', Role.ADMIN_SATKER)
     expect(testid('data-presensi-galat-detail')?.textContent).toContain('Pegawai di luar lingkup Anda.')
-    expect(testid('data-presensi-detail-kosong')).not.toBeNull()
+    // CR-267: sesudah galat teks kosong tidak ikut tampil (sebelumnya diasersikan tampil).
+    expect(testid('data-presensi-detail-kosong')).toBeNull()
   })
 })
 
@@ -190,5 +191,66 @@ describe('CR-082 T5A-04: fokus setelah Hapus memuat ulang detail', () => {
 
     expect(testid('data-presensi-baris-2026-10-27')).toBeNull()
     expect(document.activeElement).toBe(testid('presensi-actions-199001012020011001-2026-10-26'))
+  })
+})
+
+describe('kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  function tunda(): (v: unknown) => void {
+    let selesai!: (v: unknown) => void
+    const tertunda = new Promise((r) => (selesai = r))
+    get.mockImplementation(((url: string) => {
+      if (url === '/presensi/pegawai' || url === '/presensi/pegawai/199001012020011001') return tertunda
+      return ok([])
+    }) as never)
+    return selesai
+  }
+
+  async function mountTanpaTunggu(path: string) {
+    loginAs(Role.SUPER_ADMIN)
+    const router = createShellRouter()
+    router.addRoute({ path: '/presensi/data', name: 'presensi-data', component: { render: () => null } })
+    await router.push(path)
+    await router.isReady()
+    return mount(DataPresensiPage, { global: { plugins: [router] }, attachTo: document.body })
+  }
+
+  it('daftar pegawai: selama tertunda bukan teks kosong; sesudah respons kosong: teks kosong', async () => {
+    const selesai = tunda()
+    await mountTanpaTunggu('/presensi/data')
+    expect(testid('data-presensi-kosong')).toBeNull()
+    // R1 F-4: frame pertama (sebelum flush) sudah skeleton.
+    expect(document.body.querySelector('[data-ui="table-skeleton"]')).not.toBeNull()
+    await flushPromises()
+    expect(testid('data-presensi-kosong')).toBeNull()
+    selesai({ data: { items: [], total: '0', page: '1', per_page: '20', can_kelola_manual: '0' }, headers: {} })
+    await flushPromises()
+    expect(testid('data-presensi-kosong')).not.toBeNull()
+  })
+
+  it('daftar pegawai galat: tanpa teks kosong', async () => {
+    get.mockImplementation(((url: string) => (url === '/presensi/pegawai' ? gagal(500) : ok([]))) as never)
+    await mountTanpaTunggu('/presensi/data')
+    await flushPromises()
+    expect(testid('data-presensi-kosong')).toBeNull()
+  })
+
+  it('detail: selama tertunda bukan teks kosong; sesudah respons kosong: teks kosong', async () => {
+    const selesai = tunda()
+    await mountTanpaTunggu('/presensi/data?nip=199001012020011001')
+    expect(testid('data-presensi-detail-kosong')).toBeNull()
+    // R1 F-4: frame pertama (sebelum flush) sudah skeleton.
+    expect(document.body.querySelector('[data-ui="table-skeleton"]')).not.toBeNull()
+    await flushPromises()
+    expect(testid('data-presensi-detail-kosong')).toBeNull()
+    selesai({ data: { ...DETAIL(false), items: [], total: '0' }, headers: {} })
+    await flushPromises()
+    expect(testid('data-presensi-detail-kosong')).not.toBeNull()
+  })
+
+  it('detail galat: tanpa teks kosong', async () => {
+    get.mockImplementation(((url: string) => (url === '/presensi/pegawai/199001012020011001' ? gagal(500) : ok([]))) as never)
+    await mountTanpaTunggu('/presensi/data?nip=199001012020011001')
+    await flushPromises()
+    expect(testid('data-presensi-detail-kosong')).toBeNull()
   })
 })

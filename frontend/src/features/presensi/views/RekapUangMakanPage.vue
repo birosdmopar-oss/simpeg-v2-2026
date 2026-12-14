@@ -36,7 +36,8 @@ const il = computed(() => tab.value === 'il' && bisaIl.value)
 watch(tab, () => (filter.page = 1), { flush: 'sync' })
 
 const daftar = ref<DaftarRekap<BarisUangMakan> | null>(null)
-const memuat = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const memuat = ref(true)
 const failure = ref<string | null>(null)
 const toast = useToast()
 const sedangUnduh = ref(false)
@@ -141,7 +142,7 @@ onMounted(() => {
                 <tr v-if="memuat">
                   <td colspan="2" class="p-0"><UiTableSkeleton :rows="6" :cols="2" /></td>
                 </tr>
-                <tr v-else-if="!daftar || daftar.items.length === 0">
+                <tr v-else-if="daftar && daftar.items.length === 0">
                   <td colspan="2" class="px-4 py-8 text-center text-slate-500" data-testid="rekap-uang-makan-kosong">Tidak ada data untuk filter ini.</td>
                 </tr>
                 <tr v-for="(b, i) in daftar?.items ?? []" v-else :key="`${b.nip}-${b.tgl_absen}-${i}`" class="group hover:bg-slate-50" :data-testid="`rekap-uang-makan-baris-${b.nip}`">

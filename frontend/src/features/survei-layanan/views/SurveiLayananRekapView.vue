@@ -33,7 +33,10 @@ const rating = ref('')
 const dari = ref('')
 const sampai = ref('')
 const cari = ref('')
-const loading = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const loading = ref(true)
+/** CR-267: true hanya sesudah respons daftar berhasil; teks kosong tidak tampil sebelum muat/sesudah galat. */
+const dimuat = ref(false)
 const mengunduh = ref(false)
 const error = ref('')
 
@@ -57,7 +60,9 @@ async function load(): Promise<void> {
     const r = await surveiLayananService.rekap({ ...query(), page: page.value, per_page: perPage })
     items.value = r.items
     total.value = r.total
+    dimuat.value = true
   } catch (e) {
+    dimuat.value = false
     error.value = pesan(e, 'Gagal memuat rekap survei.')
   } finally {
     loading.value = false
@@ -166,7 +171,8 @@ onMounted(() => {
           <tr v-if="loading">
             <td colspan="8" class="p-0"><UiTableSkeleton :rows="6" :cols="8" /></td>
           </tr>
-          <tr v-else-if="items.length === 0">
+          <!-- CR-267: kosong hanya sesudah respons berhasil. -->
+          <tr v-else-if="dimuat && items.length === 0">
             <td colspan="8" class="px-4 py-8 text-center text-slate-500">Belum ada penilaian yang cocok.</td>
           </tr>
           <tr v-for="row in items" v-else :key="row.id" :data-testid="`skl-row-${row.id}`">

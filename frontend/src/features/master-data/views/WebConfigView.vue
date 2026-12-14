@@ -29,7 +29,8 @@ import { WEB_CONFIG_TYPE_LABELS, type WebConfigItem } from '../webConfig.types'
 const toast = useToast()
 const items = ref<WebConfigItem[]>([])
 const search = ref('')
-const loading = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const loading = ref(true)
 const error = ref('')
 const offline = ref(false)
 

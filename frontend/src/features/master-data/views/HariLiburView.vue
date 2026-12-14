@@ -64,7 +64,8 @@ const perPage = 20
 const tahun = ref(String(currentYear))
 const search = ref('')
 const statusFilter = ref<MasterStatus | ''>('')
-const loading = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const loading = ref(true)
 /** Muat pertama belum selesai (skeleton 8 baris; muat ulang 6 baris, paginasi tetap — U7). */
 const firstLoad = ref(true)
 const error = ref('')

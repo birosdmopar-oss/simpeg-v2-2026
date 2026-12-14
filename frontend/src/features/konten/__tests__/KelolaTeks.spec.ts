@@ -230,3 +230,40 @@ describe('MasterKontenView', () => {
     w.unmount()
   })
 })
+
+describe('Kelola teks — kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  const kasus = [
+    { nama: 'BeritaKelolaView', komponen: BeritaKelolaView, props: {}, list: () => s.berita.list, kosong: { items: [], total: 0 }, teks: 'Belum ada berita yang cocok.' },
+    { nama: 'DiboKelolaView', komponen: DiboKelolaView, props: {}, list: () => s.dibo.list, kosong: { items: [], total: 0 }, teks: 'Belum ada kamus kepegawaian yang cocok.' },
+    { nama: 'MasterKontenView', komponen: MasterKontenView, props: { jenis: 'dibo-jenis' }, list: () => s.master.list, kosong: [], teks: 'Belum ada data.' },
+  ]
+
+  function pasangTanpaTunggu(komponen: object, props: Record<string, unknown>) {
+    setActivePinia(createPinia())
+    useAuthStore().user = { username: 'uji', user_level: 1 } as User
+    return mount(komponen, { props, global: { stubs: { BeritaFormDialog: true, DiboFormDialog: true } }, attachTo: document.body })
+  }
+
+  for (const k of kasus) {
+    it(`${k.nama}: selama daftar tertunda tidak ada teks kosong; sesudah respons kosong ada (CR-267)`, async () => {
+      let selesai!: (v: unknown) => void
+      k.list().mockReturnValue(new Promise((r) => (selesai = r)))
+      const w = pasangTanpaTunggu(k.komponen, k.props)
+      expect(w.text()).not.toContain(k.teks)
+      await flushPromises()
+      expect(w.text()).not.toContain(k.teks)
+      selesai(k.kosong)
+      await flushPromises()
+      expect(w.text()).toContain(k.teks)
+      w.unmount()
+    })
+
+    it(`${k.nama}: galat muat tidak menampilkan teks kosong (CR-267)`, async () => {
+      k.list().mockRejectedValue(new Error('x'))
+      const w = pasangTanpaTunggu(k.komponen, k.props)
+      await flushPromises()
+      expect(w.text()).not.toContain(k.teks)
+      w.unmount()
+    })
+  }
+})

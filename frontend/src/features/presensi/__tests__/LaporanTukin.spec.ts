@@ -35,6 +35,7 @@ import { bulanPeriodeTukinWib } from '../composables/useFilterLaporan'
 import { defineComponent, h } from 'vue'
 import { RouterView } from 'vue-router'
 
+import { laporanTukinService } from '../services/laporanTukin.service'
 import LaporanTukinDaftarPage from '../views/LaporanTukinDaftarPage.vue'
 import LaporanTukinPegawaiPage from '../views/LaporanTukinPegawaiPage.vue'
 
@@ -353,5 +354,44 @@ describe('LaporanTukinPegawaiPage — CR-078', () => {
 
     expect(wrapper.get('[data-testid="tukin-identitas"]').text()).toContain('Predikat SKP')
     expect(wrapper.get('[data-testid="tukin-predikat-skp"]').text()).toBe('-')
+  })
+})
+
+describe('LaporanTukinDaftarPage — kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  type DaftarRes = Awaited<ReturnType<typeof laporanTukinService.daftar>>
+
+  async function mountTanpaTunggu() {
+    loginAs(Role.SUPER_ADMIN)
+    const router = createShellRouter()
+    router.addRoute({ path: '/presensi/tukin', name: 'presensi-tukin', component: { render: () => null } })
+    router.addRoute({ path: '/presensi/tukin/:nip', name: 'presensi-tukin-pegawai', component: { render: () => null } })
+    await router.push('/presensi/tukin')
+    return mount(LaporanTukinDaftarPage, { props: { il: false }, global: { plugins: [router] }, attachTo: document.body })
+  }
+
+  it('render pertama dan selama daftar tertunda: bukan teks kosong; sesudah respons kosong: teks kosong', async () => {
+    let selesai!: (v: DaftarRes) => void
+    const spy = vi.spyOn(laporanTukinService, 'daftar').mockReturnValue(new Promise((r) => (selesai = r)))
+    try {
+      const w = await mountTanpaTunggu()
+      expect(w.find('[data-testid="tukin-pegawai-kosong"]').exists()).toBe(false)
+      await flushPromises()
+      expect(spy).toHaveBeenCalled()
+      expect(w.find('[data-testid="tukin-pegawai-kosong"]').exists()).toBe(false)
+      selesai({ ...daftar([]), total: 0, page: 1, per_page: 25 } as unknown as DaftarRes)
+      await flushPromises()
+      expect(w.find('[data-testid="tukin-pegawai-kosong"]').exists()).toBe(true)
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('galat muat: hanya pesan galat, tanpa teks kosong', async () => {
+    server.balasan['get /presensi/tukin/pegawai'] = galat(500)
+    const w = await mountTanpaTunggu()
+    await flushPromises()
+    await flushPromises()
+    expect(w.find('[data-testid="tukin-daftar-galat"]').exists()).toBe(true)
+    expect(w.find('[data-testid="tukin-pegawai-kosong"]').exists()).toBe(false)
   })
 })

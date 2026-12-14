@@ -41,7 +41,8 @@ const page = ref(1)
 const perPage = 20
 
 const hasil = ref<DaftarMonitoring | null>(null)
-const memuat = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const memuat = ref(true)
 const failure = ref<string | null>(null)
 const toast = useToast()
 const opsiSatker = ref<OpsiSatker[]>([])
@@ -252,7 +253,7 @@ defineExpose({ muat, periode })
           <tr v-if="memuat && (!hasil || hasil.items.length === 0)">
             <td colspan="8" class="p-0"><UiTableSkeleton :rows="6" :cols="8" /></td>
           </tr>
-          <tr v-else-if="!hasil || hasil.items.length === 0">
+          <tr v-else-if="hasil && hasil.items.length === 0">
             <td colspan="8" class="px-3 py-8 text-center text-slate-500" data-testid="slipgaji-kosong">
               <template v-if="hasil && hasil.ringkasan.jumlah === 0 && !search && status === 'semua'">
                 Data slip gaji periode {{ labelPeriode(periode) }} belum tersedia. Impor data dari Biro Perencanaan Keuangan lewat tab Impor, atau pilih periode lain.

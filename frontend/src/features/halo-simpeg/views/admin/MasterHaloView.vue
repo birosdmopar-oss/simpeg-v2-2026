@@ -47,7 +47,10 @@ const page = ref(1)
 const statusFilter = ref('')
 const search = ref('')
 const q = ref('')
-const memuat = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const memuat = ref(true)
+/** CR-267: true hanya sesudah respons daftar berhasil; teks kosong tidak tampil sebelum muat/sesudah galat. */
+const dimuat = ref(false)
 const busy = ref(false)
 const toast = useToast()
 const peringatan = ref('')
@@ -77,8 +80,10 @@ async function muat(): Promise<void> {
     }
     items.value = r.items
     total.value = r.total
+    dimuat.value = true
   } catch (e) {
     if (n !== urutanMuat) return
+    dimuat.value = false
     items.value = []
     total.value = 0
     failure.value = pesan(e, `Gagal memuat ${JUDUL[props.bagian].toLowerCase()}.`)
@@ -246,7 +251,8 @@ const kolom = computed(() => (props.bagian === 'kategori' ? 5 : props.bagian ===
             <tr v-if="memuat && items.length === 0">
               <td :colspan="kolom" class="p-0"><UiTableSkeleton :rows="6" :cols="kolom" /></td>
             </tr>
-            <tr v-else-if="items.length === 0">
+            <!-- CR-267: kosong hanya sesudah respons berhasil. -->
+            <tr v-else-if="dimuat && items.length === 0">
               <td :colspan="kolom" class="px-4 py-8 text-center text-slate-500" :data-testid="`halo-${bagian}-kosong`">
                 Belum ada {{ JUDUL[bagian].toLowerCase() }} yang cocok.
               </td>

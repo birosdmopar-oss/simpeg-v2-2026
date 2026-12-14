@@ -195,7 +195,8 @@ const aktif = (row: PenugasanItem): boolean => String(row.status) === '1'
               <tr v-if="memuat && !data">
                 <td colspan="6" class="p-0"><UiTableSkeleton :rows="6" :cols="6" /></td>
               </tr>
-              <tr v-else-if="!data || data.items.length === 0">
+              <!-- CR-267 (4D): kosong hanya sesudah respons berhasil, tidak bersama galat. -->
+              <tr v-else-if="data && data.items.length === 0">
                 <td colspan="6" class="px-4 py-10 text-center text-body2 text-slate-500" data-testid="penugasan-empty">
                   Belum ada penugasan {{ label }}.
                 </td>

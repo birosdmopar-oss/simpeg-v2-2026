@@ -35,7 +35,8 @@ const STATUS: Record<StatusLkh, { label: string; tone: 'warning' | 'success' | '
 const data = ref<LkhListResponse | null>(null)
 const opsi = ref<LkhOpsi | null>(null)
 const page = ref(1)
-const memuat = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const memuat = ref(true)
 const toast = useToast()
 const notice = ref<{ tone: 'danger'; text: string } | null>(null)
 const formOpen = ref(false)
@@ -165,7 +166,7 @@ function tambah(): void {
           <tr v-if="memuat && !data">
             <td colspan="5" class="p-0"><UiTableSkeleton :rows="6" :cols="5" /></td>
           </tr>
-          <tr v-else-if="!data || data.items.length === 0">
+          <tr v-else-if="data && data.items.length === 0">
             <td colspan="5" class="px-4 py-10 text-center text-body2 text-slate-500" data-testid="lkh-tab-empty">Belum ada laporan kerja harian.</td>
           </tr>
           <tr v-for="row in data?.items ?? []" v-else :key="row.id" :data-testid="`lkh-tab-row-${row.id}`">

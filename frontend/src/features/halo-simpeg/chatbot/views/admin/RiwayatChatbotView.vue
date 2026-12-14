@@ -35,7 +35,10 @@ const dari = ref('')
 const sampai = ref('')
 const cocok = ref('')
 const feedback = ref('')
-const memuat = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const memuat = ref(true)
+/** CR-267: true hanya sesudah respons daftar berhasil; teks kosong tidak tampil sebelum muat/sesudah galat. */
+const dimuat = ref(false)
 const failure = ref('')
 const fieldErrors = ref<Record<string, string>>({})
 
@@ -67,8 +70,10 @@ async function muat(): Promise<void> {
     if (n !== urutanMuat) return
     items.value = r.items
     total.value = r.total
+    dimuat.value = true
   } catch (e) {
     if (n !== urutanMuat) return
+    dimuat.value = false
     items.value = []
     total.value = 0
     if (isApiError(e) && e.status === 422) fieldErrors.value = galatPerKolom(e)
@@ -155,7 +160,8 @@ onMounted(() => void muat())
             <tr v-if="memuat">
               <td colspan="7" class="p-0"><UiTableSkeleton :rows="6" :cols="7" /></td>
             </tr>
-            <tr v-else-if="items.length === 0">
+            <!-- CR-267: kosong hanya sesudah respons berhasil. -->
+            <tr v-else-if="dimuat && items.length === 0">
               <td colspan="7" class="px-4 py-8 text-center text-slate-500">Belum ada riwayat yang cocok.</td>
             </tr>
             <tr v-for="(row, i) in items" v-else :key="row.id_log" class="align-top hover:bg-slate-50" :data-testid="`chatbot-riwayat-row-${row.id_log}`">

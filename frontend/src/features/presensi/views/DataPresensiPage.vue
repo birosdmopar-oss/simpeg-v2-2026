@@ -45,7 +45,8 @@ const satker = ref('')
 const page = ref(1)
 const perPage = 20
 const daftar = ref<DaftarPegawaiPresensi | null>(null)
-const memuatDaftar = ref(false)
+/** CR-267 R1 (F-4): frame pertama sudah skeleton untuk mode yang akan dimuat saat mount (daftar, atau detail bila ?nip). */
+const memuatDaftar = ref(nipDipilih.value === null)
 const opsiUnit = ref<OpsiMaster[]>([])
 const opsiSatker = ref<OpsiMaster[]>([])
 
@@ -102,7 +103,7 @@ const tglMulai = ref('')
 const tglAkhir = ref('')
 const pageDetail = ref(1)
 const detail = ref<DetailPresensiPegawai | null>(null)
-const memuatDetail = ref(false)
+const memuatDetail = ref(nipDipilih.value !== null)
 const galatDetail = ref<string | null>(null)
 
 async function muatDetail(): Promise<void> {
@@ -253,7 +254,7 @@ onMounted(async () => {
               <tr v-if="memuatDaftar && (!daftar || daftar.items.length === 0)">
                 <td colspan="5" class="p-0"><UiTableSkeleton :rows="6" :cols="5" /></td>
               </tr>
-              <tr v-else-if="!daftar || daftar.items.length === 0">
+              <tr v-else-if="daftar && daftar.items.length === 0">
                 <td colspan="5" class="px-4 py-8 text-center text-slate-500" data-testid="data-presensi-kosong">Tidak ada pegawai yang cocok.</td>
               </tr>
               <tr v-for="p in daftar?.items ?? []" v-else :key="p.nip" class="group hover:bg-slate-50" :data-testid="`data-presensi-pegawai-${p.nip}`">
@@ -297,7 +298,7 @@ onMounted(async () => {
               <tr v-if="memuatDetail && (!detail || detail.items.length === 0)">
                 <td :colspan="adaAksiBaris ? 8 : 7" class="p-0"><UiTableSkeleton :rows="6" :cols="adaAksiBaris ? 8 : 7" /></td>
               </tr>
-              <tr v-else-if="!detail || detail.items.length === 0">
+              <tr v-else-if="detail && detail.items.length === 0">
                 <td :colspan="adaAksiBaris ? 8 : 7" class="px-4 py-8 text-center text-slate-500" data-testid="data-presensi-detail-kosong">Belum ada data presensi.</td>
               </tr>
               <tr v-for="b in detail?.items ?? []" v-else :key="b.tgl" class="group hover:bg-slate-50" :data-testid="`data-presensi-baris-${b.tgl}`">

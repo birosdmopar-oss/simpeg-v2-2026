@@ -55,7 +55,10 @@ const total = ref(0)
 const page = ref(1)
 const perPage = 20
 const statusFilter = ref('')
-const loading = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const loading = ref(true)
+/** CR-267: true hanya sesudah respons daftar berhasil; teks kosong tidak tampil sebelum muat/sesudah galat. */
+const dimuat = ref(false)
 const error = ref('')
 const toast = useToast()
 const busy = ref(false)
@@ -85,7 +88,9 @@ async function load(): Promise<void> {
     const r = await svc.value.list({ page: page.value, per_page: perPage, status: statusFilter.value || undefined })
     items.value = r.items
     total.value = r.total
+    dimuat.value = true
   } catch (e) {
+    dimuat.value = false
     error.value = pesan(e, `Gagal memuat ${nama.value.toLowerCase()}.`)
   } finally {
     loading.value = false
@@ -235,7 +240,7 @@ onMounted(() => {
           <tr v-if="loading">
             <td :colspan="ADA_STATUS ? 8 : 7" class="p-0"><UiTableSkeleton :rows="6" :cols="ADA_STATUS ? 8 : 7" /></td>
           </tr>
-          <tr v-else-if="items.length === 0">
+          <tr v-else-if="dimuat && items.length === 0">
             <td :colspan="ADA_STATUS ? 8 : 7" class="px-4 py-8 text-center text-slate-500">Belum ada {{ nama.toLowerCase() }} yang cocok.</td>
           </tr>
           <tr v-for="(row, i) in items" v-else :key="row.id" class="hover:bg-slate-50" :data-testid="tid(`row-${row.id}`)">

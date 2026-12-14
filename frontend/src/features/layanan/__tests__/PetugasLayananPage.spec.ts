@@ -175,3 +175,41 @@ describe('route PIC Layanan', () => {
     expect(r?.meta?.roles).toEqual([Role.SUPER_ADMIN])
   })
 })
+
+describe('PetugasLayananPage — kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  type ListRes = Awaited<ReturnType<typeof petugasLayananService.list>>
+
+  async function mountTanpaTunggu() {
+    loginAs(Role.SUPER_ADMIN as never)
+    const router = createShellRouter()
+    router.addRoute({ path: '/layanan/petugas', name: 'layanan-petugas', component: PetugasLayananPage })
+    await router.push('/layanan/petugas')
+    await router.isReady()
+    return mount(PetugasLayananPage, { global: { plugins: [router] }, attachTo: document.body })
+  }
+
+  it('render pertama dan selama jenis/daftar tertunda: bukan teks kosong; daftar tidak menunggu jenis', async () => {
+    let selesai!: (v: ListRes) => void
+    svc.jenis.mockReturnValue(new Promise(() => {}))
+    svc.list.mockReturnValue(new Promise((r) => (selesai = r)))
+    const w = await mountTanpaTunggu()
+
+    expect(w.find('[data-testid="layanan-petugas-kosong"]').exists()).toBe(false)
+    await flushPromises()
+    expect(svc.list).toHaveBeenCalled()
+    expect(w.find('[data-testid="layanan-petugas-kosong"]').exists()).toBe(false)
+
+    selesai({ items: [], total: 0, page: 1, per_page: 20, can_create: true } as ListRes)
+    await flushPromises()
+    expect(w.find('[data-testid="layanan-petugas-kosong"]').exists()).toBe(true)
+  })
+
+  it('galat muat: hanya pesan galat, tanpa teks kosong', async () => {
+    svc.jenis.mockResolvedValue([])
+    svc.list.mockRejectedValue(new Error('x'))
+    const w = await mountTanpaTunggu()
+    await flushPromises()
+    expect(w.find('[data-testid="layanan-petugas-failure"]').exists()).toBe(true)
+    expect(w.find('[data-testid="layanan-petugas-kosong"]').exists()).toBe(false)
+  })
+})

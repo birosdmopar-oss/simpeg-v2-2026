@@ -27,7 +27,10 @@ const total = ref(0)
 const page = ref(1)
 const perPage = 20
 const isi = ref('')
-const loading = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const loading = ref(true)
+/** CR-267: true hanya sesudah respons daftar berhasil; teks kosong tidak tampil sebelum muat/sesudah galat. */
+const dimuat = ref(false)
 const error = ref('')
 
 const open = computed({
@@ -46,7 +49,9 @@ async function load(): Promise<void> {
     const r = await formDigitalService.target(props.row.id, { page: page.value, per_page: perPage, isi: (isi.value || undefined) as 'sudah' | 'belum' | undefined })
     items.value = r.items
     total.value = r.total
+    dimuat.value = true
   } catch (e) {
+    dimuat.value = false
     error.value = isApiError(e) ? e.message : 'Gagal memuat target.'
   } finally {
     loading.value = false
@@ -59,6 +64,7 @@ watch(
     if (id === undefined) return
     page.value = 1
     isi.value = ''
+    dimuat.value = false
     void load()
   },
 )
@@ -106,7 +112,8 @@ function goTo(n: number): void {
             <tr v-if="loading">
               <td colspan="3" class="p-0"><UiTableSkeleton :rows="6" :cols="3" /></td>
             </tr>
-            <tr v-else-if="items.length === 0">
+            <!-- CR-267: kosong hanya sesudah respons berhasil. -->
+            <tr v-else-if="dimuat && items.length === 0">
               <td colspan="3" class="px-3 py-6 text-center text-slate-500">Tidak ada penerima.</td>
             </tr>
             <tr v-for="t in items" v-else :key="t.nip" :data-testid="`form-digital-target-${t.nip}`">

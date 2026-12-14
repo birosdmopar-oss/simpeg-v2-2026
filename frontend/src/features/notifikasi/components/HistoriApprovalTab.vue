@@ -34,7 +34,8 @@ const router = useRouter()
 const data = ref<HistoriApproval | null>(null)
 const bulan = ref('')
 const page = ref(1)
-const memuat = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const memuat = ref(true)
 const galat = ref('')
 const tipeGalat = ref<StateMessageType>('error')
 
@@ -121,7 +122,7 @@ function toneStatus(label: string | null): 'success' | 'danger' | 'warning' | 'n
             <tr v-if="memuat && !data">
               <td colspan="7" class="p-0"><UiTableSkeleton :rows="6" :cols="7" /></td>
             </tr>
-            <tr v-else-if="!data || data.items.length === 0">
+            <tr v-else-if="data && data.items.length === 0">
               <td colspan="7" class="p-0" data-testid="histori-empty">
                 <UiStateMessage type="no-data" title="Belum ada data yang Anda proses pada bulan ini." compact />
               </td>
