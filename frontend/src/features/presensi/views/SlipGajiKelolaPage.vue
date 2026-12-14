@@ -11,7 +11,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { Role } from '@/features/auth/types'
 import { useAuthStore } from '@/features/auth/stores/auth.store'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiTabs } from '@/shared/ui'
+import { UiCard, UiTabs } from '@/shared/ui'
 import type { TabItem } from '@/shared/ui'
 
 import SlipGajiImpor from '../components/SlipGajiImpor.vue'
@@ -46,19 +46,21 @@ function onImporSelesai(periode: string | null): void {
 
 <template>
   <RedesignShell :breadcrumbs="crumbs">
-    <!-- Hanya tab Monitoring (tabel) yang mengisi tinggi; tab Impor (formulir) tetap menggulir normal (CR-069). -->
-    <div :class="tab === 'monitoring' ? 'page-fill flex flex-col gap-5' : 'space-y-5'" data-testid="slip-gaji-kelola-page">
-      <div>
-        <h1 class="text-h2 font-semibold text-slate-900">Kelola Slip Gaji</h1>
-        <p class="text-body2 text-v5-text-secondary">
-          {{ auth.role === Role.ADMIN_SATKER ? 'Monitor dan kelola slip gaji pegawai di satker Anda.' : 'Monitor dan kelola slip gaji seluruh pegawai.' }}
-        </p>
-      </div>
+    <!-- CR-275: tampilan V5 (Figma Fase 5 C-01/C-02) — satu kartu kaca "Kelola Slip Gaji" berisi keterangan, tab, lalu isi tab.
+         Hanya tab Monitoring (tabel) yang mengisi tinggi; tab Impor (formulir) tetap menggulir normal (CR-069). -->
+    <div :class="tab === 'monitoring' ? 'page-fill flex flex-col' : ''" data-testid="slip-gaji-kelola-page">
+      <h1 class="sr-only">Kelola Slip Gaji</h1>
+      <UiCard glass title="Kelola Slip Gaji" flush :fill="tab === 'monitoring'" :class="tab === 'monitoring' ? 'flex min-h-0 flex-1 flex-col' : ''" data-testid="slip-kelola-panel">
+        <div class="shrink-0 space-y-3 border-t border-white/60 px-5 pt-4">
+          <p class="text-[0.875rem] leading-5 text-v5-text-secondary" data-testid="slip-kelola-keterangan">
+            {{ auth.role === Role.ADMIN_SATKER ? 'Monitor dan kelola slip gaji pegawai di satker Anda.' : 'Monitor dan kelola slip gaji seluruh pegawai.' }}
+          </p>
+          <UiTabs v-model="tab" :items="tabs" aria-label="Kelola Slip Gaji" data-testid="slip-kelola-tabs" />
+        </div>
 
-      <UiTabs v-model="tab" :items="tabs" aria-label="Kelola Slip Gaji" data-testid="slip-kelola-tabs" />
-
-      <SlipGajiMonitoring v-if="tab === 'monitoring'" :key="kunciMonitoring" :boleh-filter-satker="bolehFilterSatker" :awal="periodeImpor" />
-      <SlipGajiImpor v-else @selesai="onImporSelesai" />
+        <SlipGajiMonitoring v-if="tab === 'monitoring'" :key="kunciMonitoring" :boleh-filter-satker="bolehFilterSatker" :awal="periodeImpor" />
+        <div v-else class="p-5"><SlipGajiImpor @selesai="onImporSelesai" /></div>
+      </UiCard>
     </div>
   </RedesignShell>
 </template>

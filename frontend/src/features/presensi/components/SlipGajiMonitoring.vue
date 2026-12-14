@@ -6,7 +6,7 @@
  * · Status · Waktu dibuka · IP · Aksi ⋮ (AGENTS §1: Edit → Lihat detail → Cetak PDF → Buka ulang). Aksi yang tampil
  * mengikuti `aksi {}` dari server; "Buka ulang" lewat `ConfirmDialog`.
  */
-import { Eye, Pencil, Printer, RotateCcw } from 'lucide-vue-next'
+import { CircleCheck, Eye, FileText, Pencil, Printer, RotateCcw, TriangleAlert } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
@@ -14,7 +14,7 @@ import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
-import { UiBadge, UiNotice, UiPagination, UiSearchInput, UiSelect, UiStatTile, UiTableSkeleton, useToast } from '@/shared/ui'
+import { UiBadge, UiNotice, UiPagination, UiSearchInput, UiSelect, UiStateMessage, UiStatTile, UiTableSkeleton, useToast } from '@/shared/ui'
 import type { SelectOption } from '@/shared/ui'
 
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
@@ -198,86 +198,93 @@ onMounted(async () => {
 })
 
 defineExpose({ muat, periode })
+
+// CR-275: sel tabel V5; padding datar 12 px (CR-205) dipertahankan agar delapan kolom muat tanpa gulir di 1440.
+const TH = 'whitespace-nowrap border-y border-v5-border-subtle bg-slate-50 px-3 py-3 text-[0.75rem] font-normal leading-4 text-v5-text-muted first:pl-5 last:pr-5'
+const TD = 'border-b border-v5-border-subtle px-3 py-4 text-[0.875rem] leading-5 text-v5-text first:pl-5 last:pr-5'
 </script>
 
 <template>
-  <div class="flex min-h-0 flex-1 flex-col gap-4">
-    <UiNotice v-if="failure" tone="danger" data-testid="slipgaji-failure">{{ failure }}</UiNotice>
+  <!-- CR-275: isi tab Monitoring di dalam kartu kaca halaman — stat tile berikon, filter berlabel, tabel V5 selebar kartu. -->
+  <div class="flex min-h-0 flex-1 flex-col">
+    <div v-if="failure" class="shrink-0 px-5 pt-4"><UiNotice appearance="v5" tone="danger" data-testid="slipgaji-failure">{{ failure }}</UiNotice></div>
 
-    <div class="grid gap-3 sm:grid-cols-3" data-testid="slipgaji-ringkasan">
-      <UiStatTile label="Total Data" :value="hasil?.ringkasan.jumlah ?? 0" />
-      <UiStatTile label="Sudah Dibuka" :value="hasil?.ringkasan.dibuka ?? 0" />
-      <UiStatTile label="Belum Dibuka" :value="hasil?.ringkasan.belum_dibuka ?? 0" />
+    <div class="grid shrink-0 gap-3 px-5 pt-4 sm:grid-cols-3" data-testid="slipgaji-ringkasan">
+      <UiStatTile label="Total Data" :value="hasil?.ringkasan.jumlah ?? 0" :icon="FileText" tone="primary" layout="split" />
+      <UiStatTile label="Sudah Dibuka" :value="hasil?.ringkasan.dibuka ?? 0" :icon="CircleCheck" tone="success" layout="split" />
+      <UiStatTile label="Belum Dibuka" :value="hasil?.ringkasan.belum_dibuka ?? 0" :icon="TriangleAlert" tone="warning" layout="split" />
     </div>
 
-    <div class="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-3">
-      <UiSelect v-model="periode" :options="opsiPeriode" size="sm" aria-label="Periode slip gaji" class="w-48" data-testid="slipgaji-periode" />
+    <div class="flex shrink-0 flex-wrap items-end gap-3 px-5 py-4">
+      <UiSelect v-model="periode" :options="opsiPeriode" label="Periode" class="w-full sm:w-48" data-testid="slipgaji-periode" />
       <UiSelect
         v-if="bolehFilterSatker"
         v-model="satker"
         :options="opsiSatker"
         clearable
         searchable
-        size="sm"
+        label="Unit / Satker"
         placeholder="Semua Unit / Satker"
-        aria-label="Filter satker"
-        class="w-64"
+        class="w-full sm:w-64"
         data-testid="slipgaji-satker"
       />
-      <UiSelect v-model="status" :options="opsiStatus" size="sm" aria-label="Status pembukaan" class="w-44" data-testid="slipgaji-status" />
+      <UiSelect v-model="status" :options="opsiStatus" label="Status" class="w-full sm:w-44" data-testid="slipgaji-status" />
       <UiSearchInput v-model="search" placeholder="Cari NIP / nama" label="Cari NIP atau nama pegawai" class="min-w-[12.5rem] flex-1" data-testid="slipgaji-search" />
     </div>
 
+    <!-- CR-082 (T5A-04): baris lama tetap terpasang selama muat ulang, supaya ⋮ yang memegang fokus tidak ikut lepas. -->
+    <div v-if="memuat && (!hasil || hasil.items.length === 0)" class="table-fill border-t border-v5-border-subtle" data-testid="slipgaji-memuat">
+      <UiTableSkeleton :rows="6" :cols="8" />
+    </div>
+    <div v-else-if="hasil && hasil.items.length === 0" class="border-t border-v5-border-subtle p-5" data-testid="slipgaji-kosong">
+      <UiStateMessage
+        v-if="hasil.ringkasan.jumlah === 0 && !search && status === 'semua'"
+        type="no-data"
+        :title="`Data slip gaji periode ${labelPeriode(periode)} belum tersedia.`"
+        description="Impor data dari Biro Perencanaan Keuangan lewat tab Impor, atau pilih periode lain."
+        compact
+      />
+      <UiStateMessage v-else type="no-result" title="Tidak ada data slip gaji yang cocok." compact />
+    </div>
     <div
+      v-else
       ref="tableScroller"
-      class="table-fill scrollbar-slim overflow-x-auto rounded-2xl border border-slate-200 bg-white"
+      class="table-fill scrollbar-slim overflow-x-auto"
       data-testid="slipgaji-table-scroll"
       @scroll.passive="updateActionsShadow"
     >
-      <table class="min-w-full text-sm">
+      <table class="w-full min-w-[60rem] border-collapse text-left">
         <!-- CR-205: padding sel 12 px (bukan 16) agar delapan kolom muat tanpa gulir di 1440. -->
-        <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+        <thead>
           <tr>
-            <th class="whitespace-nowrap px-3 py-3">NIP</th>
-            <th class="min-w-[9rem] px-3 py-3">Nama Pegawai</th>
-            <th class="min-w-[12rem] px-3 py-3">Unit / Satker</th>
-            <th class="whitespace-nowrap px-3 py-3">Periode</th>
-            <th class="whitespace-nowrap px-3 py-3">Status</th>
-            <th class="whitespace-nowrap px-3 py-3">Waktu Dibuka</th>
-            <th class="whitespace-nowrap px-3 py-3">IP Address</th>
-            <th class="sticky right-0 z-10 whitespace-nowrap bg-slate-50 px-3 py-3 text-right" :class="{ 'shadow-sticky-end': actionsShadow }">Aksi</th>
+            <th scope="col" :class="TH">NIP</th>
+            <th scope="col" :class="[TH, 'min-w-[9rem]']">Nama Pegawai</th>
+            <th scope="col" :class="[TH, 'min-w-[12rem]']">Unit / Satker</th>
+            <th scope="col" :class="TH">Periode</th>
+            <th scope="col" :class="TH">Status</th>
+            <th scope="col" :class="TH">Waktu Dibuka</th>
+            <th scope="col" :class="TH">IP Address</th>
+            <th scope="col" :class="[TH, 'sticky right-0 z-10 text-right', { 'shadow-sticky-end': actionsShadow }]">Aksi</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-slate-100">
-          <!-- CR-082 (T5A-04): baris lama tetap terpasang selama muat ulang, supaya ⋮ yang memegang fokus tidak ikut lepas. -->
-          <tr v-if="memuat && (!hasil || hasil.items.length === 0)">
-            <td colspan="8" class="p-0"><UiTableSkeleton :rows="6" :cols="8" /></td>
-          </tr>
-          <tr v-else-if="hasil && hasil.items.length === 0">
-            <td colspan="8" class="px-3 py-8 text-center text-slate-500" data-testid="slipgaji-kosong">
-              <template v-if="hasil && hasil.ringkasan.jumlah === 0 && !search && status === 'semua'">
-                Data slip gaji periode {{ labelPeriode(periode) }} belum tersedia. Impor data dari Biro Perencanaan Keuangan lewat tab Impor, atau pilih periode lain.
-              </template>
-              <template v-else>Tidak ada data slip gaji yang cocok.</template>
-            </td>
-          </tr>
-          <tr v-for="row in hasil?.items ?? []" v-else :key="row.id" class="group hover:bg-slate-50" :data-testid="`slipgaji-row-${row.id}`">
-            <td class="whitespace-nowrap px-3 py-3 tabular-nums text-slate-700">{{ row.nip }}</td>
-            <td class="px-3 py-3 font-medium text-slate-800">{{ row.nama ?? '-' }}</td>
-            <td class="px-3 py-3 text-slate-600">{{ row.unit_satker || '-' }}</td>
-            <td class="whitespace-nowrap px-3 py-3 text-slate-600">{{ labelPeriode(row.periode) }}</td>
-            <td class="px-3 py-3" :data-testid="`slipgaji-status-${row.id}`">
-              <UiBadge :tone="row.dibuka ? 'success' : 'warning'" size="sm" class="whitespace-nowrap">{{ row.dibuka ? 'Sudah Dibuka' : 'Belum Dibuka' }}</UiBadge>
+        <tbody>
+          <tr v-for="row in hasil?.items ?? []" :key="row.id" class="group hover:bg-slate-50/70" :data-testid="`slipgaji-row-${row.id}`">
+            <td :class="[TD, 'whitespace-nowrap tabular-nums text-v5-text-secondary']">{{ row.nip }}</td>
+            <td :class="[TD, 'font-medium']">{{ row.nama ?? '-' }}</td>
+            <td :class="[TD, 'text-v5-text-secondary']">{{ row.unit_satker || '-' }}</td>
+            <td :class="[TD, 'whitespace-nowrap text-v5-text-secondary']">{{ labelPeriode(row.periode) }}</td>
+            <td :class="TD" :data-testid="`slipgaji-status-${row.id}`">
+              <UiBadge :tone="row.dibuka ? 'success' : 'warning'" size="sm" dot class="whitespace-nowrap">{{ row.dibuka ? 'Sudah Dibuka' : 'Belum Dibuka' }}</UiBadge>
             </td>
             <!-- CR-205: tanggal dan jam boleh turun baris (tiap bagian utuh) agar kolom ini tidak terdorong ke bawah kolom Aksi. -->
-            <td class="px-3 py-3 text-slate-600" :data-testid="`slipgaji-waktu-${row.id}`">
+            <td :class="[TD, 'text-v5-text-secondary']" :data-testid="`slipgaji-waktu-${row.id}`">
               <template v-if="row.viewed_at_wib">
                 <template v-for="(bagian, i) in pecahWaktu(row.viewed_at_wib)" :key="i">{{ i > 0 ? ' ' : '' }}<span class="whitespace-nowrap">{{ bagian }}</span></template>
               </template>
               <template v-else>-</template>
             </td>
-            <td class="whitespace-nowrap px-3 py-3 tabular-nums text-slate-600">{{ row.viewed_ip ?? '-' }}</td>
-            <td class="sticky right-0 z-10 bg-white px-3 py-3 text-right group-hover:bg-slate-50" :class="{ 'shadow-sticky-end': actionsShadow }">
+            <td :class="[TD, 'whitespace-nowrap tabular-nums text-v5-text-secondary']">{{ row.viewed_ip ?? '-' }}</td>
+            <td :class="[TD, 'sticky right-0 z-10 bg-white text-right group-hover:bg-slate-50', { 'shadow-sticky-end': actionsShadow }]">
               <RowActionsMenu
                 :actions="aksiBaris(row)"
                 :label="`Aksi untuk ${row.nama ?? row.nip}`"
@@ -290,7 +297,9 @@ defineExpose({ muat, periode })
       </table>
     </div>
 
-    <UiPagination v-if="hasil && hasil.total > perPage" v-model:page="page" :per-page="perPage" :total="hasil.total" />
+    <div v-if="hasil && hasil.total > perPage" class="shrink-0 border-t border-v5-border-subtle p-4">
+      <UiPagination v-model:page="page" :per-page="perPage" :total="hasil.total" />
+    </div>
 
     <SlipGajiDetailDialog
       v-model:open="detailOpen"
