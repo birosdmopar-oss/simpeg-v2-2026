@@ -307,7 +307,7 @@ final class KasusDisiplin extends LayananDisiplin
             throw ValidationException::forField('kode', 'Dokumen ini tidak dapat diunggah pada tahap kasus saat ini.');
         }
 
-        // Surat tugas pemeriksaan boleh diganti di Tahap 3 hanya karena perubahan susunan tim (K04, PRD §7.5) [I].
+        // Surat tugas pemeriksaan boleh diganti di Tahap 3 hanya karena perubahan susunan tim (K04, PRD §7.5; K-43).
         if ($kode === self::DOKUMEN_SURAT_TUGAS && (int) $kasus['tahap'] === 3
             && (is_string($in['alasan_versi'] ?? null) ? trim($in['alasan_versi']) : '') !== self::ALASAN_SURAT_TUGAS) {
             throw ValidationException::forField('alasan_versi', 'Surat tugas pemeriksaan di Tahap 3 hanya dapat diganti dengan alasan K04.');

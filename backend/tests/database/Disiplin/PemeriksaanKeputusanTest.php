@@ -157,10 +157,15 @@ final class PemeriksaanKeputusanTest extends DatabaseTestCase
         $this->assertSame(4, $this->data($this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 3]))['kasus']['tahap']);
     }
 
+    /** K-43 (6b): D2.2 tetap dapat diganti selama Tahap 3 hanya dengan alasan K04; tanpa alasan/kode lain ditolak; sesudah Tahap 3 terkunci. */
     public function testSuratTugasDiTahap3HanyaDiGantiDenganAlasanK04(): void
     {
         $id = $this->keTahap3();
-        $this->harapGalat($this->unggah($id, 'D2.2', ['alasan_versi' => 'K02']), 422, null);
+        $this->harapGalat($this->unggah($id, 'D2.2'), 422, null);
+        $this->assertArrayHasKey('alasan_versi', $this->json($this->unggah($id, 'D2.2'))['errors']);
+        $res = $this->unggah($id, 'D2.2', ['alasan_versi' => 'K02']);
+        $this->harapGalat($res, 422, null);
+        $this->assertSame(['Surat tugas pemeriksaan di Tahap 3 hanya dapat diganti dengan alasan K04.'], $this->json($res)['errors']['alasan_versi'] ?? null);
         $this->unggah($id, 'D2.2', ['alasan_versi' => 'K04'])->assertStatus(201);
         $this->assertSame(2, $this->db->table('dis_dokumen')->where('id_kasus', $id)->where('kode', 'D2.2')->countAllResults());
 

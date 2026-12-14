@@ -323,8 +323,14 @@ final class AlurKasus extends LayananDisiplin
             }
         }
 
-        if ((int) $k['itikad_buruk'] === 1 && ($hasil !== 'hentikan' || $k['pelapor_jenis'] === 'anonim')) {
-            $galat['itikad_buruk'] = 'Penanda itikad buruk hanya untuk kasus yang dihentikan dengan pelapor teridentifikasi.';
+        // K-31 + K-43: penanda itikad buruk Tahap 2 hanya untuk hasil hentikan dengan pelapor teridentifikasi; "Bukti dan dasar
+        // penilaian" wajib, sama dengan Tahap 5 (PemeriksaanKeputusan).
+        if ((int) $k['itikad_buruk'] === 1) {
+            if ($hasil !== 'hentikan' || $k['pelapor_jenis'] === 'anonim') {
+                $galat['itikad_buruk'] = 'Penanda itikad buruk hanya untuk kasus yang dihentikan dengan pelapor teridentifikasi.';
+            } elseif (trim((string) ($k['itikad_buruk_catatan'] ?? '')) === '') {
+                $isian[] = 'itikad_buruk_catatan';
+            }
         }
 
         $wajib = ['D2.1'];

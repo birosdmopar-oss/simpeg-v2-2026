@@ -250,7 +250,8 @@ tidak berjalan → **409 `tahap_berubah`** (AC-D03.9). Urutan pemeriksaan:
 2. Isian/dokumen wajib kurang → **422 `tahap_belum_lengkap`**, `errors.kurang = {isian: [...], dokumen: [...]}` (AC-D03.4, AC-D03.6).
    - Tahap 1: dokumen **D1.2**, **D1.3**.
    - Tahap 2: isian `hasil`, `kewenangan`; `kode_alasan` bila hasil ≠ lanjut; `tujuan_pengalihan` bila alihkan; `id_kasus_induk` bila
-     gabung; `benturan_pihak/uraian/tindak` bila benturan ada. Dokumen **D2.1**; **D2.2** bila lanjut; **D2.3** bila
+     gabung; `benturan_pihak/uraian/tindak` bila benturan ada; `itikad_buruk_catatan` ("Bukti dan dasar penilaian") bila penanda
+     itikad buruk dipasang (K-43, sama dengan Tahap 5). Dokumen **D2.1**; **D2.2** bila lanjut; **D2.3** bila
      hentikan/alihkan/gabung. Pernyataan benturan wajib dijawab eksplisit (K-29, DBV-502): tanpa nilai
      bawaan, `benturan` = `null` sampai dijawab dan masuk `kurang.isian` sebagai `benturan`; buka kembali mengosongkannya lagi.
 
@@ -273,8 +274,8 @@ berikutnya wajib alasan versi). Log `buka_kembali` (catatan = alasan) + Tahap 2 
 `{kode, nomor?, tanggal?, penandatangan?, alasan_versi?, berkas}` — aturan `DokumenKasus` (MAKE-503: ≤ 10 MB, pdf/jpg/jpeg/png,
 versi > 1 wajib alasan K02–K04). Tambahan [I]: kasus harus berjalan (lainnya 422 `kasus_tidak_berjalan`), jenis dokumen
 bertahap ≤ tahap kasus dan jalurnya `semua`/jalur kasus (lainnya 422 `errors.kode`); DK.* lewat koreksi (MAKE-508). D2.2 (surat
-tugas) di Tahap 3 hanya versi baru beralasan **K04** (lainnya 422 `errors.alasan_versi`); sesudah Tahap 3 → 422 `errors.kode`
-(PRD §7.5, MAKE-506 [I]).
+tugas) di Tahap 3 hanya versi baru beralasan **K04** (tanpa alasan atau kode lain → 422 `errors.alasan_versi`); sesudah Tahap 3 →
+422 `errors.kode` (PRD §7.5, K-43).
 
 ### `GET kasus/{id}/dokumen/{idDokumen}/berkas` (P; K hanya D5.1/D8.1/D8.2)
 
@@ -342,16 +343,18 @@ pelapor pegawai/manual bernama (lainnya `isian_tidak_konsisten` `errors.itikad_b
 penilaian). Dokumen **D5.1**. Saat selesai: `terbukti` → atribut jenis disalin ke kolom `hk_*` + `diputus_at` (snapshot, tidak
 berubah walau master diubah, AC-D05.7); `tidak_terbukti` → `id_jenis_hukuman`, `pelanggaran`, `dampak_keuangan`, `hk_*`
 dikosongkan. → Tahap 6, baris `dis_penyampaian` fase `ba` (batas P08); isian Tahap 6 → 422 `tahap_belum_tersedia` (MAKE-508).
+Hasil `tidak_terbukti` tetap melalui Tahap 6 (penyampaian, pemulihan nama baik), lalu **melewati Tahap 7 dan 8** dan langsung ke
+**Tahap 9 Penutupan** (K-43, AC-D07.15). Aturan perpindahan sesudah Tahap 6 dikerjakan MAKE-508: penyelesaian umum saat ini masih
+`tahap + 1` (`AlurKasus::selesaikan`) dan dibatasi `TAHAP_TERAKHIR = 5`, sehingga MAKE-508 wajib memasang aturan ini.
 
-### Asumsi [I] MAKE-506 (menunggu konfirmasi)
+### Keputusan asumsi MAKE-506 (K-43, Sahisnu 14-12-2026)
 
-1. `dis_pemeriksaan.rekomendasi` dan `dampak` (TEXT) menyimpan kode (`terbukti|tidak_terbukti`, `unit|instansi|negara`), divalidasi
-   aplikasi.
-2. Tabel 1 di `Config\Disiplin::$tabelSatu` (bukan tabel); peraturan ketentuan dibatasi PP 94/2021 dan Permenparekraf 10/2024 (tanpa
-   "angka" karena `dis_ketentuan` tidak punya kolomnya; Kepmen SK/44/2022 menunggu jalur Kode Etik).
-3. Batas panjang teks bebas: uraian Tahap 3–4 ≤ 2000, pelanggaran ≤ 5000, ketentuan ≤ 20 butir.
-4. Snapshot pejabat penetap/pemutus diambil saat Tahap 4 selesai (Tahap 5 dimulai).
-5. Hasil `tidak_terbukti` tetap berlanjut ke Tahap 6 (penyampaian, pemulihan nama baik [P]); isian hukuman dikosongkan.
-6. Penanda itikad buruk Tahap 5 wajib disertai catatan dasar penilaian [P "Bukti dan dasar penilaian"].
-7. Tanggal keputusan tidak boleh melewati hari ini; tidak ada pemeriksaan kesesuaian usulan Tahap 4 dengan hasil Tahap 5.
-8. D2.2 versi baru di Tahap 3 hanya alasan K04; sesudah Tahap 3 tidak dapat diunggah.
+Asumsi [I] MAKE-506 nomor 1, 3, 4, dan 7 disetujui apa adanya. Perubahan dan penegasan:
+
+1. Tabel 1 tetap di `Config\Disiplin::$tabelSatu` (bukan tabel). Ketentuan mendapat kolom `angka` lewat **DBV-504** (menunggu
+   review DB Validator); bab/butir Kode Etik ditunda sampai K-3.
+2. Hasil `tidak_terbukti` lanjut ke Tahap 6, lalu melewati Tahap 7 dan 8 ke Penutupan (AC-D07.15, MAKE-508).
+3. "Bukti dan dasar penilaian" itikad buruk wajib di Tahap 2 **dan** Tahap 5 (CR-264).
+4. Usulan Tahap 4 tidak mengikat hasil Tahap 5.
+5. Tahap 5 mendapat isian penandatangan sebenarnya (Plt/Plh) bila berbeda dari pejabat penetap hasil snapshot: lewat **DBV-504**.
+6. D2.2 tetap dapat diganti selama Tahap 3 dengan alasan K04 (CR-264 menambah test tanpa alasan dan dengan kode lain).

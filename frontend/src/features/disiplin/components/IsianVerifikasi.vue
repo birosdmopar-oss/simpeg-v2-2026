@@ -4,7 +4,8 @@
  * sebagian lewat `simpan` (pilihan: segera; teks: saat blur bila berubah); induk memegang request dan penanganan 409.
  * - K-29: pernyataan benturan tanpa nilai bawaan (null sampai dijawab).
  * - K-32: hasil "gabung" mengisi kode alasan G01 otomatis, tanpa pilihan.
- * - K-31: penanda itikad buruk hanya untuk hasil "hentikan" dengan pelapor teridentifikasi (bukan anonim).
+ * - K-31: penanda itikad buruk hanya untuk hasil "hentikan" dengan pelapor teridentifikasi (bukan anonim); K-43: "Bukti dan dasar
+ *   penilaian" wajib (sama dengan Tahap 5).
  * - Jalur Kode Etik tampil nonaktif ("Menunggu arahan pimpinan", K-3).
  * - Kewenangan "Dialihkan ke instansi lain" ⇔ hasil "alihkan" (AC-D03.5): diisi/dikosongkan otomatis mengikuti hasil.
  */
@@ -218,7 +219,9 @@ const keadaan = (kolom: string) => (props.galat[kolom] ? 'error' : 'default')
       <UiTextarea
         v-if="kasus.itikad_buruk"
         v-model="catatanItikad"
-        label="Catatan itikad buruk"
+        label="Bukti dan dasar penilaian"
+        required
+        hint="Tandai hanya bila ada bukti laporan sengaja memuat keterangan palsu atau direkayasa (SK Sesmen 116/2026 Lampiran huruf C angka 4 huruf d dan f)."
         :max-chars="500"
         :rows="2"
         :error="galat.itikad_buruk_catatan"

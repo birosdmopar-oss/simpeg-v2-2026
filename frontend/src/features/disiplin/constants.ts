@@ -105,6 +105,7 @@ export const LABEL_ISIAN: Record<string, string> = {
   benturan_pihak: 'pihak yang terkena benturan',
   benturan_uraian: 'uraian benturan',
   benturan_tindak: 'tindak lanjut benturan',
+  itikad_buruk_catatan: 'bukti dan dasar penilaian itikad buruk',
 }
 
 /** Unggahan dokumen kasus (BE `DokumenKasus`, AC-D04.3). */

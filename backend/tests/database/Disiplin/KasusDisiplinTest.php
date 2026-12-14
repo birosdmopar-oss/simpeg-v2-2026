@@ -277,7 +277,10 @@ final class KasusDisiplinTest extends DatabaseTestCase
         $this->assertSame(['isian' => [], 'dokumen' => ['D2.3']], $this->json($res)['errors']['kurang']);
     }
 
-    /** K-31: penanda itikad buruk di Tahap 2 hanya untuk hasil hentikan; pelapor manual bernama boleh, anonim tidak. */
+    /**
+     * K-31: penanda itikad buruk di Tahap 2 hanya untuk hasil hentikan; pelapor manual bernama boleh, anonim tidak. K-43: "Bukti
+     * dan dasar penilaian" wajib, sama dengan Tahap 5.
+     */
     public function testItikadBurukHentikanUntukPelaporManualBukanAnonim(): void
     {
         $isian = ['hasil' => 'hentikan', 'kewenangan' => 'tim', 'kode_alasan' => 'H01', 'benturan' => 'tidak', 'itikad_buruk' => 1];
@@ -298,7 +301,12 @@ final class KasusDisiplinTest extends DatabaseTestCase
         ]));
         $this->unggah($manual, 'D2.1');
         $this->unggah($manual, 'D2.3');
-        $this->data($this->kirim('patch', "kasus/{$manual}/isian", $isian + ['itikad_buruk_catatan' => 'Laporan berulang tanpa dasar (uji).']));
+        $this->data($this->kirim('patch', "kasus/{$manual}/isian", $isian));
+        $res = $this->kirim('post', "kasus/{$manual}/selesaikan", ['tahap' => 2]);
+        $this->harapGalat($res, 422, 'tahap_belum_lengkap');
+        $this->assertSame(['isian' => ['itikad_buruk_catatan'], 'dokumen' => []], $this->json($res)['errors']['kurang'], 'K-43: dasar penilaian wajib');
+
+        $this->data($this->kirim('patch', "kasus/{$manual}/isian", ['itikad_buruk_catatan' => 'Laporan berulang tanpa dasar (uji).']));
         $kasus = $this->data($this->kirim('post', "kasus/{$manual}/selesaikan", ['tahap' => 2]))['kasus'];
         $this->assertSame('tidak_dilanjutkan', $kasus['keadaan']);
         $this->assertSame('1', (string) $this->db->table('dis_kasus')->select('itikad_buruk')->where('id_kasus', $manual)->get()->getRow()->itikad_buruk);

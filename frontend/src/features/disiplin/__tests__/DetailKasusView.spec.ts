@@ -174,6 +174,25 @@ describe('Isian verifikasi (keputusan K-29 / K-31 / K-32, Kode Etik)', () => {
     expect(q('[data-testid="disiplin-v-itikad"]')).toBeNull()
   })
 
+  it('K-43: "Bukti dan dasar penilaian" itikad buruk wajib di Tahap 2; galat 422 tampil di kolomnya', async () => {
+    await pasang(detailKasus({ kasus: { itikad_buruk: true }, verifikasi: verifikasiKosong({ hasil: 'hentikan' }) }))
+    const panel = q('[data-testid="disiplin-v-itikad"]')!
+    expect(panel.textContent).toContain('Bukti dan dasar penilaian')
+    const catatan = panel.querySelector<HTMLTextAreaElement>('textarea')!
+    expect(catatan.getAttribute('aria-required')).toBe('true')
+    expect(panel.textContent).toContain('SK Sesmen 116/2026 Lampiran huruf C angka 4 huruf d dan f')
+
+    svc.isian.mockRejectedValueOnce(
+      galatApi(422, { message: 'Isian tidak valid.', errors: { itikad_buruk_catatan: ['Catatan itikad buruk maksimal 500 karakter.'] } }),
+    )
+    catatan.value = 'Bukti laporan direkayasa (uji).'
+    catatan.dispatchEvent(new Event('input'))
+    catatan.dispatchEvent(new Event('blur'))
+    await flushPromises()
+    expect(svc.isian).toHaveBeenCalledWith(7, 2, { itikad_buruk_catatan: 'Bukti laporan direkayasa (uji).' })
+    expect(q('[data-testid="disiplin-v-itikad"]')!.textContent).toContain('Catatan itikad buruk maksimal 500 karakter.')
+  })
+
   it('jalur Kode Etik tampil nonaktif dengan alasan "Menunggu arahan pimpinan"', async () => {
     await pasang(detailKasus())
     const ke = q<HTMLInputElement>('[data-testid="disiplin-v-jalur"] input[value="kode_etik"]')!
