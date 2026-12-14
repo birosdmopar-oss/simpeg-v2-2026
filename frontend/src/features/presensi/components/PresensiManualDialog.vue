@@ -144,7 +144,7 @@ async function simpan(event: Event): Promise<void> {
       <p class="text-[0.75rem] leading-4 text-v5-text-muted">Isi minimal salah satu jam. Kosongkan untuk menghapus jam tersebut.</p>
     </form>
     <template #footer>
-      <UiButton type="button" variant="secondary" appearance="soft" :disabled="menyimpan" @click="emit('update:open', false)">Batal</UiButton>
+      <UiButton type="button" variant="secondary" appearance="v5" :disabled="menyimpan" @click="emit('update:open', false)">Batal</UiButton>
       <UiButton type="submit" form="presensi-manual-form" :loading="menyimpan" data-testid="presensi-manual-simpan">Simpan</UiButton>
     </template>
   </UiFormDialog>
