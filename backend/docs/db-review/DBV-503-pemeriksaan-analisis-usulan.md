@@ -4,7 +4,7 @@
 **Branch:** `fitur/disiplin-make-506` (dari `fitur/disiplin` @`56bea86`). Migration + test skema sudah ada; kode bisnis MAKE-506
 (BE Tahap 3–5) **ditahan** sampai DBV-503 disetujui DB Validator.
 
-**Status:** menunggu review DB Validator. Keputusan K-42 = **A** untuk keduanya (Sahisnu, 14-12-2026).
+**Status:** menunggu review DB Validator; CI hijau @`cfbabf7`. Keputusan K-42 = **A** untuk keduanya (Sahisnu, 14-12-2026).
 
 **Migration:** `backend/app/Database/Migrations/2026-12-14-100000_AlterDisPemeriksaanAnalisisDbv503.php`
 (`AlterDisPemeriksaanAnalisisDbv503`). **Test:** `backend/tests/database/Disiplin/SkemaPemeriksaanAnalisisTest.php`.
@@ -80,9 +80,9 @@ Bila kedua jawaban **B**, MAKE-506 dapat dikerjakan tanpa DBV-503.
 
 | Cek | Hasil |
 |---|---|
-| `SkemaPemeriksaanAnalisisTest` (struktur, domain CHECK, `down()` fail-closed, siklus `down()`/`up()`) | ⏳ CI |
-| `SkemaDisiplinTest` dan `SkemaBenturanDisiplinTest` (siklus DBV-501/502 ikut melepas dan memasang ulang DBV-503) | ⏳ CI |
-| MySQL 8.0 dan MariaDB 10.4 (workflow quality gate) | ⏳ CI |
+| `SkemaPemeriksaanAnalisisTest` (struktur, domain CHECK, `down()` fail-closed, siklus `down()`/`up()`) | ✅ lolos (run 49199891684 @`cfbabf7`) |
+| `SkemaDisiplinTest` dan `SkemaBenturanDisiplinTest` (siklus DBV-501/502 ikut melepas dan memasang ulang DBV-503) | ✅ lolos (run 49199891684 @`cfbabf7`) |
+| MySQL 8.0 dan MariaDB 10.4 (workflow quality gate) | ✅ lolos (run 49199891684 @`cfbabf7`) |
 
 ## 6. Checklist DB Validator
 
@@ -90,4 +90,4 @@ Bila kedua jawaban **B**, MAKE-506 dapat dikerjakan tanpa DBV-503.
 - [ ] `usulan_tingkat` VARCHAR(14) + CHECK `chk_dis_analisis_usulan_tingkat` (nama sama) dengan `tidak_terbukti`.
 - [ ] Tanpa migrasi data; `down()` fail-closed.
 - [ ] Migration DBV-501/502 tidak diedit; urutan versi benar.
-- [ ] CI hijau di MySQL 8.0 dan MariaDB 10.4.
+- [x] CI hijau di MySQL 8.0 dan MariaDB 10.4 (run 49199891684).
