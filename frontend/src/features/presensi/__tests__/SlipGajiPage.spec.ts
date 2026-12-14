@@ -18,6 +18,8 @@ import { ambilBerkas, simpanBerkas } from '@/features/kepegawaian/services/berka
 import { api } from '@/lib/axios'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
 
+import { useToast } from '@/shared/ui'
+
 import SlipGajiPage from '../views/SlipGajiPage.vue'
 
 const get = vi.mocked(api.get)
@@ -55,6 +57,7 @@ const BUKA = {
   pegawai: { nip: '199001012020011001', nama: 'Dr. Budi Santoso, M.Si.', pangkat: 'Penata / III/c', jabatan: 'Analis Uji', unit: 'Biro Uji', satker: 'Satker Uji' },
 }
 
+const toastTeks = () => useToast().items.value.map((t) => `${t.type}|${t.message}`)
 const ok = <T>(data: T) => Promise.resolve({ data, headers: {} })
 const gagal = (status: number, message = 'x') => Promise.reject({ status, message, errors: null, isNetworkError: false, original: {} })
 
@@ -77,6 +80,7 @@ const $ = (sel: string) => document.body.querySelector(sel)
 const testid = (id: string) => $(`[data-testid="${id}"]`)
 
 beforeEach(() => {
+  useToast().clear()
   get.mockReset()
   post.mockReset()
 })
@@ -159,6 +163,20 @@ describe('SlipGajiPage — buka sekali & cetak', () => {
     await flushPromises()
     expect(ambilBerkas).toHaveBeenCalledWith('/slip-gaji/saya/2026-09/pdf', 'slip_gaji_2026-09')
     expect(simpanBerkas).toHaveBeenCalledWith({ blob: expect.any(Blob), nama: 'slip.pdf' })
+    // CR-285: hasil cetak lewat toast (pola CR-266 / CR-283).
+    expect(toastTeks()).toEqual(['success|Berkas slip.pdf diunduh.'])
+
+    // Cetak gagal → toast error berpesan server; tanpa notice lama; slip tetap tampil dan galat-muat tidak muncul.
+    useToast().clear()
+    vi.mocked(simpanBerkas).mockClear()
+    vi.mocked(ambilBerkas).mockRejectedValue({ status: 422, message: 'Slip gaji periode September 2026 belum tersedia.', errors: null, isNetworkError: false, original: {} })
+    ;(testid('slip-cetak-pdf') as HTMLButtonElement).click()
+    await flushPromises()
+    expect(toastTeks()).toEqual(['error|Slip gaji periode September 2026 belum tersedia.'])
+    expect(simpanBerkas).not.toHaveBeenCalled()
+    expect(testid('slip-cetak-error')).toBeNull()
+    expect(testid('slip-failure')).toBeNull()
+    expect(testid('slip-kartu')).not.toBeNull()
   })
 
   it('nominal tidak disimpan di storage browser', async () => {
@@ -196,7 +214,9 @@ describe('SlipGajiPage — buka sekali & cetak', () => {
     await flushPromises()
 
     expect(testid('buka-slip-dialog')).toBeNull()
-    expect(testid('slip-failure')?.textContent).toContain('sudah dibuka')
+    // CR-285: modal sudah ditutup → pesan lewat toast; `failure` (galat muat) tidak dipakai, keadaan halaman dari server.
+    expect(toastTeks()).toEqual(['error|Slip gaji periode September 2026 sudah dibuka.'])
+    expect(testid('slip-failure')).toBeNull()
     expect(testid('slip-sudah-dibuka')?.textContent).toContain('27 Oktober 2026, 08:00 WIB')
   })
 
@@ -211,6 +231,9 @@ describe('SlipGajiPage — buka sekali & cetak', () => {
     ;(testid('buka-slip-lanjutkan') as HTMLButtonElement).click()
     await flushPromises()
     expect(testid('buka-slip-error')?.textContent).toContain('Tidak dapat terhubung ke server')
+    // CR-285: galat di dalam dialog yang masih terbuka tetap inline, tidak dobel sebagai toast.
+    expect(toastTeks()).toEqual([])
+    expect(testid('buka-slip-dialog')).not.toBeNull()
     expect(testid('slip-kartu')).toBeNull()
   })
 
