@@ -378,7 +378,7 @@ describe('DokumenPage — CR-227 R1', () => {
   it('5 jenis XLSX-saja: tooltip ".xlsx" tanpa "Kolom lengkap", subtitle filter disembunyikan', async () => {
     pasangApi()
     const wrapper = await mountPage('kp')
-    expect(wrapper.get('[data-testid="dokumen-ekspor"]').attributes('data-tooltip')).toBe('.xlsx')
+    expect(wrapper.get('[data-testid="dokumen-ekspor"]').attributes('data-tooltip')).toBe('Excel (.xlsx)')
     expect(wrapper.text()).not.toContain('Kolom lengkap')
   })
 

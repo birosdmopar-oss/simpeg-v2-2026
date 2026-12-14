@@ -59,7 +59,9 @@ watch(
 
 <template>
   <RedesignShell :breadcrumbs="crumbs">
-    <UiCard title="Butuh Approval" :class="punyaTabel ? 'page-fill' : ''" :fill="punyaTabel" data-testid="butuh-approval-page">
+    <!-- CR-265: `page-fill` di pembungkus (bukan di UiCard), hanya bila ada tabel. -->
+    <div :class="punyaTabel ? 'page-fill flex flex-col' : ''">
+    <UiCard title="Butuh Approval" :fill="punyaTabel" data-testid="butuh-approval-page">
       <UiNotice v-if="galat" tone="danger" class="mb-4">{{ galat }}</UiNotice>
 
       <UiContentSkeleton v-if="memuat" varian="daftar" class="py-4" />
@@ -84,5 +86,6 @@ watch(
 
       <AntreanApprovalTabel v-if="punyaTabel" />
     </UiCard>
+    </div>
   </RedesignShell>
 </template>
