@@ -9,11 +9,11 @@
  */
 // CR-280: ikon keadaan mengikuti Figma B-01 — kaca pembesar (belum tersedia), pindai (sudah dibuka), dokumen (tersedia).
 import { FileText, Printer, ScanFace, Search } from 'lucide-vue-next'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiButton, UiCard, UiContentSkeleton, UiNotice, UiSelect, UiStateMessage } from '@/shared/ui'
+import { UiButton, UiCard, UiContentSkeleton, UiNotice, UiSelect, UiStateMessage, useToast } from '@/shared/ui'
 import type { SelectOption } from '@/shared/ui'
 
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
@@ -35,7 +35,8 @@ const dialog = ref(false)
 const membuka = ref(false)
 const galatBuka = ref('')
 const mencetak = ref(false)
-const galatCetak = ref<string | null>(null)
+// CR-285 (keputusan Horii 14-12): hasil aksi (Cetak PDF, 422 saat Buka slip) lewat toast; `failure` hanya untuk galat muat.
+const toast = useToast()
 
 const options = computed<SelectOption[]>(() => items.value.map((p) => ({ value: p.periode, label: p.label })))
 const periode = computed(() => items.value.find((p) => p.periode === dipilih.value) ?? null)
@@ -85,9 +86,10 @@ async function buka(): Promise<void> {
   } catch (error) {
     if (isApiError(error) && error.status === 422) {
       // Mis. sudah dibuka di tab/perangkat lain atau periode belum dirilis: tutup modal, segarkan status dari server.
+      // CR-285: modal sudah ditutup, jadi pesannya lewat toast (bukan `failure`, supaya keadaan halaman tidak diganti).
       dialog.value = false
       await muat(dipilih.value)
-      failure.value = pesanGalat(error)
+      toast.error(pesanGalat(error))
     } else {
       galatBuka.value = pesanGalat(error)
     }
@@ -99,19 +101,16 @@ async function buka(): Promise<void> {
 async function cetak(): Promise<void> {
   if (!slip.value) return
   mencetak.value = true
-  galatCetak.value = null
   try {
-    simpanBerkas(await slipGajiService.pdf(slip.value.periode))
+    const berkas = await slipGajiService.pdf(slip.value.periode)
+    simpanBerkas(berkas)
+    toast.success(`Berkas ${berkas.nama} diunduh.`)
   } catch (error) {
-    galatCetak.value = pesanGalat(error)
+    toast.error(pesanGalat(error))
   } finally {
     mencetak.value = false
   }
 }
-
-watch(dipilih, () => {
-  galatCetak.value = null
-})
 
 onMounted(() => muat())
 
@@ -143,7 +142,6 @@ const TEKS = 'mt-2 text-[0.875rem] leading-[1.375rem] text-v5-text-secondary'
           </UiNotice>
           <UiNotice appearance="v5" tone="warning" title="Perhatian.">Slip gaji hanya bisa diakses 1x per bulan dan dapat diunduh dalam format PDF.</UiNotice>
           <UiNotice v-if="failure" appearance="v5" tone="danger" data-testid="slip-failure">{{ failure }}</UiNotice>
-          <UiNotice v-if="galatCetak" appearance="v5" tone="danger" data-testid="slip-cetak-error">{{ galatCetak }}</UiNotice>
 
           <div v-if="options.length" class="w-full sm:max-w-xs" data-testid="slip-periode">
             <UiSelect v-model="dipilih" label="Bulan" :options="options" :disabled="membuka" />
