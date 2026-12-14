@@ -4,7 +4,7 @@
 **Branch:** `fitur/disiplin-dbv-504` (ditumpuk di `fitur/disiplin-cr-264` @`fe91d11a`, yang bercabang dari `fitur/disiplin`
 @`370328ac`). Migration, test skema, dan kode BE sudah ada. FE (MAKE-507) **ditahan** sampai DBV-504 disetujui DB Validator.
 
-**Status:** ⏳ menunggu review DB Validator. CI hijau run 49208167212 @`5b76db77` (kode sama dengan @`6373bb05`).
+**Status:** ✅ APPROVE WS-2 (DB Validator) @`d65cb0a7`, 14-12-2026. Digabung ke `fitur/disiplin`; ke `main` bersama seluruh modul (M8, PR #49). CI hijau run 49208167212 @`5b76db77` (kode sama dengan @`6373bb05`).
 
 **Migration:** `backend/app/Database/Migrations/2026-12-14-110000_AlterDisKetentuanKeputusanDbv504.php`
 (`AlterDisKetentuanKeputusanDbv504`). **Test:** `backend/tests/database/Disiplin/SkemaKetentuanKeputusanTest.php`.
@@ -112,9 +112,9 @@ yang membatasi jenis hukuman menurut status penandatangan.
 
 ## 7. Checklist DB Validator
 
-- [ ] `dis_ketentuan.angka` VARCHAR(10) NULL sesudah `huruf`, tanpa CHECK (sama dengan `ayat`/`huruf`).
-- [ ] `dis_keputusan.penandatangan` VARCHAR(150) NULL + `penandatangan_sebagai` VARCHAR(3) NULL dengan CHECK `IN ('plt', 'plh')`.
-- [ ] Pasangan penandatangan diperiksa aplikasi (bukan CHECK), dengan alasan isian per kolom.
-- [ ] Tanpa migrasi data; `down()` fail-closed; `up()` gagal tidak meninggalkan skema setengah jadi.
-- [ ] Migration DBV-501/502/503 tidak diedit; urutan versi benar.
-- [ ] CI hijau di MySQL 8.0 dan MariaDB 10.4 (developer: run 49208167212 ✅).
+- [x] `dis_ketentuan.angka` VARCHAR(10) NULL sesudah `huruf`, tanpa CHECK (sama dengan `ayat`/`huruf`).
+- [x] `dis_keputusan.penandatangan` VARCHAR(150) NULL + `penandatangan_sebagai` VARCHAR(3) NULL dengan CHECK `IN ('plt', 'plh')`.
+- [x] Pasangan penandatangan diperiksa aplikasi (bukan CHECK), dengan alasan isian per kolom.
+- [x] Tanpa migrasi data; `down()` fail-closed; `up()` gagal tidak meninggalkan skema setengah jadi.
+- [x] Migration DBV-501/502/503 tidak diedit; urutan versi benar.
+- [x] CI hijau di MySQL 8.0 dan MariaDB 10.4 (developer: run 49208167212 ✅).
