@@ -3,7 +3,8 @@
  * Dialog tambah/ubah Penyesuaian Tukin per NIP (5B MAKE-045, PRD 5B §7.3.10; PRD 5C §7.4; role 1). Pola dialog 5A
  * (`PresensiManualDialog`). Validasi yang mengikat (NIP ada, bulan ≥ 2024-04, rentang, persen, alasan, tumpang tindih)
  * di server; galat 422 ditampilkan per field, 409 `konflik_data` sebagai pesan umum. NIP hanya terkunci saat ubah.
- * Status tidak ada di form (AGENTS §1: diubah lewat ⋮). Figma & layar legacy untuk fitur ini tidak ada (data hard-code).
+ * Status tidak ada di form (AGENTS §1: diubah lewat ⋮). CR-278: tampilan mengikuti Figma Fase 5 F-02 (kerangka dialog V5);
+ * layar legacy untuk fitur ini tidak ada (data hard-code).
  */
 import { computed, ref, watch } from 'vue'
 

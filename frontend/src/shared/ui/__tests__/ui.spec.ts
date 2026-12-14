@@ -386,6 +386,21 @@ describe('UiStepper, UiStatTile, UiBadge, UiCard, UiNotice, UiSearchInput', () =
     expect(w.emitted('dismiss')).toHaveLength(1)
   })
 
+  it('UiSearchInput CR-278: bawaan label hanya untuk pembaca layar; labelVisible menampilkannya dan tetap terhubung ke input lewat for/id', () => {
+    const bawaan = mount(UiSearchInput, { props: { label: 'Cari NIP', modelValue: '' } })
+    expect(bawaan.get('label').classes()).toContain('sr-only')
+
+    const w = mount(UiSearchInput, { props: { label: 'Cari NIP', labelVisible: true, modelValue: '' }, attachTo: document.body })
+    const label = w.get('label')
+    expect(label.classes()).not.toContain('sr-only')
+    expect(label.text()).toBe('Cari NIP')
+    expect(label.attributes('for')).toBe(w.get('input').attributes('id'))
+    expect(w.findAll('label')).toHaveLength(1)
+    // Klik label = aktivasi kontrol yang ditunjuk `for` (perilaku bawaan label); elemen yang ditunjuk memang input ini.
+    expect((label.element as HTMLLabelElement).control).toBe(w.get('input').element)
+    w.unmount()
+  })
+
   it('search input: label sr-only, emit nilai, Enter memicu submit', async () => {
     const w = mount(UiSearchInput, { props: { label: 'Cari berita', modelValue: '' } })
     expect(w.get('label').classes()).toContain('sr-only')

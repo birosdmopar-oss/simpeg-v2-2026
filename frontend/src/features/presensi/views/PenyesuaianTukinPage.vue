@@ -3,7 +3,7 @@
  * Penyesuaian Tukin per NIP (5B MAKE-045, PRD 5B §7.3.10; PRD 5C §7.4; role 1 saja). Daftar paginasi server dengan
  * filter NIP, Bulan, dan Status; tambah lewat tombol halaman, ubah & hapus lewat ⋮ (Edit → Hapus `danger` + ConfirmDialog,
  * AGENTS §1). Aktifkan/Nonaktifkan lewat ⋮ tanpa konfirmasi (pola Master Data: tidak destruktif). Kolom Status hanya
- * badge. Tanpa frame Figma → pola halaman 5A (AGENTS §3.6).
+ * badge. CR-278: tampilan V5 mengikuti Figma Fase 5 F-01 (kartu kaca, filter berlabel, tabel V5).
  */
 import { Pencil, Plus, Power, PowerOff, Trash2 } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
@@ -181,10 +181,7 @@ const adaSaring = computed(() => nip.value.trim() !== '' || bulan.value !== '' |
           <p class="text-[0.875rem] leading-5 text-v5-text-secondary">Penyesuaian persen Tukin per NIP dan rentang bulan. Hanya Super Admin.</p>
           <UiNotice v-if="failure" appearance="v5" tone="danger" data-testid="penyesuaian-tukin-failure">{{ failure }}</UiNotice>
           <div class="flex flex-wrap items-end gap-3">
-            <div class="min-w-[12.5rem] flex-1">
-              <p class="mb-1.5 text-[0.875rem] font-medium leading-5 text-v5-text" aria-hidden="true">Cari NIP</p>
-              <UiSearchInput v-model="nip" placeholder="Cari NIP" label="Cari NIP" data-testid="penyesuaian-tukin-cari" />
-            </div>
+            <UiSearchInput v-model="nip" placeholder="Cari NIP" label="Cari NIP" label-visible class="min-w-[12.5rem] flex-1" data-testid="penyesuaian-tukin-cari" />
             <UiTextField v-model="bulan" type="month" label="Bulan berlaku" class="w-full sm:w-52" data-testid="penyesuaian-tukin-bulan" />
             <UiSelect
               v-model="status"
