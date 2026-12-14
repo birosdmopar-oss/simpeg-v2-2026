@@ -18,8 +18,11 @@ withDefaults(
     fill?: boolean
     /** CR-195: kartu kaca V5 (glass-regular, radius 24) untuk halaman V5; tetap cocok dengan `fill`/`page-fill`/`table-fill`. */
     glass?: boolean
+    /** CR-269: wadah aksi selebar kartu di bawah `sm`, sehingga isian (mis. kotak cari) turun di bawah judul dengan lebar
+     *  penuh; dari `sm` ke atas tetap di kanan judul. */
+    actionsFull?: boolean
   }>(),
-  { title: '', subtitle: '', flush: false, accent: 'none', fill: false, glass: false },
+  { title: '', subtitle: '', flush: false, accent: 'none', fill: false, glass: false, actionsFull: false },
 )
 
 const ACCENTS = {
@@ -51,7 +54,7 @@ const ACCENTS = {
           <p v-if="subtitle" class="mt-0.5 text-body2" :class="glass ? 'text-v5-text-muted' : 'text-slate-500'">{{ subtitle }}</p>
         </slot>
       </div>
-      <div v-if="$slots.actions" class="flex flex-wrap items-center gap-2">
+      <div v-if="$slots.actions" class="flex flex-wrap items-center gap-2" :class="actionsFull ? 'max-sm:w-full' : ''">
         <slot name="actions" />
       </div>
     </header>

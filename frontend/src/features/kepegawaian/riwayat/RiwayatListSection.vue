@@ -437,8 +437,13 @@ const TH = 'bg-slate-50 px-5 pb-3 pt-4 align-bottom text-[0.8125rem] font-semibo
 
 <template>
   <div class="space-y-4" :data-testid="`riwayat-section-${config.jenis}`">
-    <UiCard :title="config.title" :subtitle="config.subtitle" flush>
+    <UiCard :title="config.title" :subtitle="config.subtitle" flush actions-full>
       <template #actions>
+        <!-- CR-269 (perintah Horii 14-12): kotak cari sejajar judul kartu (slot actions), bukan baris sendiri; di layar
+             sempit turun di bawah judul dengan lebar penuh. Disembunyikan saat gagal memuat (pola CR-268). -->
+        <div v-if="!failure" class="w-full sm:w-64" data-testid="riwayat-cari">
+          <UiSearchInput v-model="search" :placeholder="`Cari ${config.title.toLowerCase()}...`" :label="`Cari ${config.title.toLowerCase()}`" />
+        </div>
         <UiBadge v-if="hanyaLihat" tone="neutral" data-testid="riwayat-hanya-lihat">Hanya lihat</UiBadge>
         <UiButton v-if="canCreate" data-testid="riwayat-add" @click="openCreate">
           <template #icon-left><Plus class="h-4 w-4" aria-hidden="true" /></template>
@@ -459,13 +464,10 @@ const TH = 'bg-slate-50 px-5 pb-3 pt-4 align-bottom text-[0.8125rem] font-semibo
       </div>
 
       <template v-else>
-        <div class="mt-3 flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 px-5 py-4">
-          <!-- CR-231 R1: jumlah hasil diumumkan pembaca layar (pengganti penghitung "N data" yang terlihat). -->
-          <p class="sr-only" aria-live="polite" data-testid="riwayat-jumlah">{{ filtered.length }} data</p>
-          <div class="w-64 max-w-full"><UiSearchInput v-model="search" :placeholder="`Cari ${config.title.toLowerCase()}...`" :label="`Cari ${config.title.toLowerCase()}`" /></div>
-        </div>
+        <!-- CR-231 R1: jumlah hasil diumumkan pembaca layar (pengganti penghitung "N data" yang terlihat). -->
+        <p class="sr-only" aria-live="polite" data-testid="riwayat-jumlah">{{ filtered.length }} data</p>
 
-        <div class="scrollbar-slim overflow-x-auto">
+        <div class="scrollbar-slim mt-3 overflow-x-auto border-t border-slate-200">
           <table class="w-full min-w-[40rem] border-collapse text-left text-body1" data-testid="riwayat-table">
             <thead>
               <tr>
