@@ -101,7 +101,7 @@ const TH = 'border-b border-v5-border-subtle !bg-slate-50 text-[0.75rem] font-no
     <div class="page-fill flex flex-col gap-5" data-testid="rekap-kehadiran-page">
       <h1 class="sr-only">Rekap Kehadiran</h1>
 
-      <!-- CR-279: tampilan V5 (Figma Fase 5 G-01) — satu kartu kaca berisi keterangan, filter, tabel lebar V5, catatan, dan paginasi;
+      <!-- CR-279: tampilan V5 (Figma Fase 5 G-01) — satu kartu kaca berisi keterangan, filter, tabel lebar V5, catatan, paginasi, dan legenda Kode;
            Ekspor di header kartu. Perhitungan, ekspor, dan API tidak berubah. -->
       <UiCard glass title="Rekap Kehadiran" flush fill class="flex min-h-0 flex-1 flex-col" data-testid="rekap-kehadiran-panel">
         <template #actions>
@@ -198,10 +198,11 @@ const TH = 'border-b border-v5-border-subtle !bg-slate-50 text-[0.75rem] font-no
         <div v-if="daftar && daftar.total > filter.perPage" class="shrink-0 border-t border-v5-border-subtle p-4">
           <UiPagination v-model:page="filter.page" :per-page="filter.perPage" :total="daftar.total" />
         </div>
-      </UiCard>
 
-      <UiCard glass class="shrink-0">
-        <LegendaStatusPresensi ringkas />
+        <!-- CR-284 (keputusan Horii 14-12): legenda Kode di dalam kartu utama, di kaki kartu sesudah paginasi (Figma G-01). -->
+        <div class="shrink-0 border-t border-v5-border-subtle px-5 py-4" data-testid="rekap-kehadiran-legenda">
+          <LegendaStatusPresensi ringkas />
+        </div>
       </UiCard>
     </div>
   </RedesignShell>

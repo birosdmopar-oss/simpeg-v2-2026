@@ -209,7 +209,7 @@ describe('kosong tidak tampil sebelum data dimuat (CR-267)', () => {
 })
 
 describe('CR-279: tampilan V5 (Figma Fase 5 G-01)', () => {
-  it('satu kartu kaca "Rekap Kehadiran": Ekspor di header, keterangan dan filter di badan, tabel berkepala V5, legenda di kartu kaca kedua', async () => {
+  it('satu kartu kaca "Rekap Kehadiran": Ekspor di header, keterangan dan filter di badan, tabel berkepala V5, legenda Kode di kaki kartu yang sama (CR-284)', async () => {
     const { wrapper } = await mountPage(Role.SUPER_ADMIN)
     const panel = wrapper.get('[data-testid="rekap-kehadiran-panel"]')
     expect(panel.attributes('data-glass')).toBe('true')
@@ -221,8 +221,15 @@ describe('CR-279: tampilan V5 (Figma Fase 5 G-01)', () => {
     const th = panel.get('[data-testid="rekap-kehadiran-tabel"] th')
     expect(th.classes()).toEqual(expect.arrayContaining(['col-sticky-kiri', '!bg-slate-50']))
     expect(panel.find('[data-testid="rekap-kehadiran-catatan-tb"]').exists()).toBe(true)
+    // CR-284: legenda Kode di dalam kartu utama, di kaki kartu sesudah bingkai tabel; tidak ada kartu kaca kedua.
     const legenda = wrapper.get('[data-testid="legenda-status-presensi"]')
-    expect(panel.element.contains(legenda.element)).toBe(false)
-    expect(legenda.element.closest('section[data-glass="true"]')).not.toBeNull()
+    expect(panel.element.contains(legenda.element)).toBe(true)
+    const kaki = panel.get('[data-testid="rekap-kehadiran-legenda"]')
+    expect(kaki.element.contains(legenda.element)).toBe(true)
+    expect(kaki.classes()).toContain('shrink-0')
+    const bingkai = panel.get('[data-testid="rekap-kehadiran-bingkai"]').element
+    expect(bingkai.contains(kaki.element)).toBe(false)
+    expect(bingkai.compareDocumentPosition(kaki.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(wrapper.findAll('[data-testid="rekap-kehadiran-page"] section[data-glass="true"]')).toHaveLength(1)
   })
 })
