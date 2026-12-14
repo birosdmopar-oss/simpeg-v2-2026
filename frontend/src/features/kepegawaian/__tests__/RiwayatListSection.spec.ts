@@ -166,6 +166,43 @@ describe('RiwayatListSection — data & tampilan', () => {
     expect(cari.attributes('placeholder')).not.toBe('Search')
   })
 
+  it('CR-269: kotak cari di header kartu (sejajar judul, bersama tombol Tambah), tanpa baris cari terpisah; tetap menyaring', async () => {
+    const wrapper = await mountTab()
+    const header = wrapper.get('[data-testid="riwayat-section-pendidikan"] header')
+    expect(header.text()).toContain(uji.title)
+    const cari = header.get('[data-testid="riwayat-cari"]')
+    expect(cari.classes()).toEqual(expect.arrayContaining(['w-full', 'sm:w-64']))
+    expect(cari.get('label').text()).toBe(`Cari ${uji.title.toLowerCase()}`)
+    expect(cari.get('label').attributes('for')).toBe(cari.get('input[type="search"]').attributes('id'))
+    // Urutan di wadah aksi: cari, lalu tombol Tambah; wadah melebar penuh di bawah sm.
+    const aksi = cari.element.parentElement as HTMLElement
+    expect(aksi.classList.contains('max-sm:w-full')).toBe(true)
+    expect(Array.from(aksi.children).map((el) => el.getAttribute('data-testid'))).toEqual(['riwayat-cari', 'riwayat-add'])
+    // Hanya satu kotak cari, dan bukan di badan kartu; pemisah border-t tepat sebelum tabel.
+    expect(wrapper.findAll('input[type="search"]')).toHaveLength(1)
+    const gulir = wrapper.get('[data-testid="riwayat-table"]').element.parentElement as HTMLElement
+    expect(gulir.classList.contains('border-t')).toBe(true)
+    expect(gulir.previousElementSibling?.getAttribute('data-testid')).toBe('riwayat-jumlah')
+    // Jumlah hasil (sr-only, aria-live) tetap ada dan ikut hasil cari.
+    const jumlah = wrapper.get('[data-testid="riwayat-jumlah"]')
+    expect(jumlah.classes()).toContain('sr-only')
+    expect(jumlah.attributes('aria-live')).toBe('polite')
+    expect(jumlah.text()).toBe('3 data')
+    await cari.get('input[type="search"]').setValue('tidak-ada-yang-cocok')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="riwayat-jumlah"]').text()).toBe('0 data')
+    expect(wrapper.get('[data-testid="riwayat-empty"]').text()).toContain('Tidak ada data yang cocok')
+  })
+
+  it('CR-269: gagal memuat → tanpa kotak cari dan tanpa jumlah hasil', async () => {
+    svc.list.mockRejectedValue(apiError(403))
+    const wrapper = await mountTab()
+    expect(wrapper.find('[data-testid="riwayat-failure"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="riwayat-cari"]').exists()).toBe(false)
+    expect(wrapper.find('input[type="search"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="riwayat-jumlah"]').exists()).toBe(false)
+  })
+
   it('CR-049 D-F7: klik header mengurutkan (aria-sort naik → turun); tanggal dari nilai mentah', async () => {
     svc.list.mockResolvedValue([
       pendidikanRow(1, { tgl_lulus: '2012-08-30', institusi_pendidikan: 'Beta' }),
