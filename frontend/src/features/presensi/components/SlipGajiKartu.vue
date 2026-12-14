@@ -41,7 +41,7 @@ const catatanUangMakan = computed(() => {
 </script>
 
 <template>
-  <div class="rounded-2xl border border-slate-200 bg-white" data-testid="slip-kartu">
+  <div class="rounded-v5-lg border border-v5-border-subtle bg-white" data-testid="slip-kartu">
     <div class="grid gap-x-10 gap-y-1 p-5 text-body2 md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] sm:p-6">
       <dl class="grid grid-cols-[8.5rem_0.75rem_minmax(0,1fr)] gap-y-1.5" data-testid="slip-identitas">
         <template v-for="[label, isi] in identitas" :key="label">
