@@ -4,6 +4,11 @@
  * `hr/rwy/jabatan/so` = UL_ALL). Ikut templat legacy so_012025 (keputusan user 13-10-2026): pemilih Kementerian / unit /
  * satker (`?id_unit_satker=`, opsi dari backend, unit 6 tidak bisa dipilih), judul "Struktur Organisasi <unit/satker>",
  * bagan per format (soTemplat.ts). Pemilih bulan sejak Jan 2022 (`?bulan=`, MAKE-013) dan Unduh PDF (TCPDF).
+ *
+ * CR-270: setiap memuat (termasuk mengganti Unit/Satuan Kerja atau Bulan saat bagan lama sudah ada) isi kartu diganti
+ * skeleton "pohon" yang sama dengan muat pertama — judul, keterangan kondisi/periode, dan pohon lama tidak tampil seolah
+ * hasil baru — dan Unduh PDF nonaktif. Data lama tetap disimpan agar opsi Unit/Bulan tetap bisa dipilih; respons lama
+ * diabaikan lewat token.
  */
 import { formatTanggalIndonesia as tgl } from '@/shared/utils/dateTime'
 import { computed, ref, watch } from 'vue'
@@ -87,7 +92,7 @@ const indent = (level: number): string => (level > 1 ? '─── ' : '─ ')
   <RedesignShell :breadcrumbs="crumbs">
     <UiCard title="Struktur Organisasi">
       <template #actions>
-        <UiButton appearance="soft" :loading="mengunduh" :disabled="!data" data-testid="struktur-unduh" @click="unduh">Unduh PDF</UiButton>
+        <UiButton appearance="soft" :loading="mengunduh" :disabled="!data || memuat" data-testid="struktur-unduh" @click="unduh">Unduh PDF</UiButton>
       </template>
       <div class="mb-4 grid max-w-3xl gap-3 md:grid-cols-[2fr_1fr]">
         <!-- CR-049 D-F14: UiSelect (komponen redesign), bukan <select> native. -->
@@ -97,7 +102,7 @@ const indent = (level: number): string => (level > 1 ? '─── ' : '─ ')
 
       <UiNotice v-if="errorUnduh" tone="danger" class="mb-3" data-testid="struktur-error-unduh">{{ errorUnduh }}</UiNotice>
       <UiNotice v-if="error" tone="danger" data-testid="struktur-error">{{ error }}</UiNotice>
-      <UiContentSkeleton v-else-if="memuat && !data" varian="pohon" label="Memuat struktur organisasi" />
+      <UiContentSkeleton v-else-if="memuat" varian="pohon" label="Memuat struktur organisasi" data-testid="struktur-memuat" />
       <template v-else-if="data">
         <h2 class="mb-1 text-center text-h5 text-slate-900" data-testid="struktur-judul">
           Struktur Organisasi<br />{{ data.judul }}
@@ -111,7 +116,7 @@ const indent = (level: number): string => (level > 1 ? '─── ' : '─ ')
         <p v-else-if="bagan.length === 0" class="text-body2 text-slate-500" data-testid="struktur-kosong">
           Tidak ada jabatan struktural pada pilihan ini.
         </p>
-        <div v-else class="overflow-x-auto pb-4" :aria-busy="memuat">
+        <div v-else class="overflow-x-auto pb-4">
           <ul
             class="org-tree flex min-w-max justify-center gap-6"
             :data-format="data.format"
