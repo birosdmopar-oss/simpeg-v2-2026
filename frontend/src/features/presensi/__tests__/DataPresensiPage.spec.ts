@@ -254,3 +254,89 @@ describe('kosong tidak tampil sebelum data dimuat (CR-267)', () => {
     expect(testid('data-presensi-detail-kosong')).toBeNull()
   })
 })
+
+describe('CR-273: tampilan V5 (Figma Fase 5 A-02)', () => {
+  it('satu kartu kaca "Data Presensi"; tombol aksi di header kartu; filter berlabel Unit/Satker; keterangan di badan kartu', async () => {
+    server(true)
+    await mountPage('/presensi/data?nip=199001012020011001')
+    const kartu = document.body.querySelector<HTMLElement>('[data-testid="data-presensi-page"] section[data-glass="true"]')
+    expect(kartu?.querySelector('header h2')?.textContent).toBe('Data Presensi')
+    expect(kartu?.querySelector('header [data-testid="data-presensi-kembali"]')?.textContent?.trim()).toBe('Daftar Pegawai')
+    expect(kartu?.querySelector('header [data-testid="data-presensi-tambah"]')).not.toBeNull()
+    expect(testid('data-presensi-keterangan')?.textContent).toContain('Presensi Budi Santoso (NIP 199001012020011001)')
+    expect(document.body.querySelector('[data-testid="data-presensi-page"] h1')?.className).toContain('sr-only')
+  })
+
+  it('daftar: label Unit dan Satker terlihat; kosong karena saringan → UiStateMessage "no-result"', async () => {
+    get.mockImplementation(((url: string) =>
+      url === '/presensi/pegawai' ? ok({ items: [], total: '0', page: '1', per_page: '20', can_kelola_manual: '0' }) : url === '/master/unit/options' ? ok([{ id: 1, nama: 'Biro Uji', parent: null }]) : gagal(404)) as never)
+    await mountPage('/presensi/data')
+    const label = Array.from(document.body.querySelectorAll('[data-testid="data-presensi-page"] label')).map((l) => l.textContent?.trim())
+    expect(label).toEqual(expect.arrayContaining(['Unit', 'Satker']))
+    const kosong = testid('data-presensi-kosong')
+    expect(kosong?.textContent).toContain('Tidak ada pegawai yang cocok.')
+    expect(kosong?.querySelector('[data-ui="state-message"]')).not.toBeNull()
+    expect(testid('data-presensi-pegawai')).toBeNull()
+  })
+
+  it('daftar gagal dimuat → keadaan galat di dalam kartu dengan "Muat Ulang" yang memanggil ulang API', async () => {
+    let n = 0
+    get.mockImplementation(((url: string) => {
+      if (url === '/presensi/pegawai') return n++ === 0 ? gagal(500) : ok(DAFTAR(false))
+      if (url === '/master/unit/options') return ok([])
+      return gagal(404)
+    }) as never)
+    await mountPage('/presensi/data')
+    expect(testid('data-presensi-failure')?.querySelector('[data-ui="state-message"]')).not.toBeNull()
+    expect(testid('data-presensi-kosong')).toBeNull()
+    testid('data-presensi-muat-ulang')?.click()
+    await flushPromises()
+    expect(testid('data-presensi-failure')).toBeNull()
+    expect(testid('data-presensi-pegawai-199001012020011001')).not.toBeNull()
+  })
+
+  it('dialog Tambah Presensi memakai kerangka dialog V5 dengan isian label-kiri dan tombol di footer', async () => {
+    server(true)
+    await mountPage('/presensi/data?nip=199001012020011001')
+    testid('data-presensi-tambah')?.click()
+    await flushPromises()
+    const dialog = testid('presensi-manual-dialog')
+    expect(dialog?.getAttribute('data-ui')).toBe('form-dialog')
+    expect(dialog?.textContent).toContain('Tambah Presensi')
+    expect(dialog?.textContent).toContain('Pegawai: Budi Santoso')
+    expect(dialog?.querySelectorAll('[data-layout="inline"]').length).toBe(4)
+    const simpan = testid('presensi-manual-simpan') as HTMLButtonElement
+    expect(simpan.getAttribute('form')).toBe('presensi-manual-form')
+    expect(simpan.closest('form')).toBeNull()
+  })
+
+  it('CR-273 R1: detail gagal karena galat server → "Muat Ulang" memanggil ulang API dan menampilkan data', async () => {
+    let n = 0
+    get.mockImplementation(((url: string) => {
+      if (url === '/presensi/pegawai/199001012020011001') return n++ === 0 ? gagal(500) : ok(DETAIL(false))
+      return gagal(404)
+    }) as never)
+    await mountPage('/presensi/data?nip=199001012020011001')
+    expect(testid('data-presensi-galat-detail')).not.toBeNull()
+    testid('data-presensi-detail-muat-ulang')?.click()
+    await flushPromises()
+    expect(n).toBe(2)
+    expect(testid('data-presensi-galat-detail')).toBeNull()
+    expect(testid('data-presensi-baris-2026-10-28')).not.toBeNull()
+  })
+
+  it('CR-273 R1: 403/404 → tanpa tombol muat ulang (detail maupun daftar)', async () => {
+    get.mockImplementation(((url: string) => (url === '/presensi/pegawai/199001012020011001' ? gagal(403, 'Pegawai di luar lingkup Anda.') : gagal(404))) as never)
+    await mountPage('/presensi/data?nip=199001012020011001', Role.ADMIN_SATKER)
+    expect(testid('data-presensi-galat-detail')?.textContent).toContain('Pegawai di luar lingkup Anda.')
+    expect(testid('data-presensi-galat-detail')?.getAttribute('data-state')).toBe('no-permission')
+    expect(testid('data-presensi-detail-muat-ulang')).toBeNull()
+  })
+
+  it('CR-273 R1: daftar 403 → tanpa tombol muat ulang', async () => {
+    get.mockImplementation(((url: string) => (url === '/presensi/pegawai' ? gagal(403) : ok([]))) as never)
+    await mountPage('/presensi/data')
+    expect(testid('data-presensi-failure')).not.toBeNull()
+    expect(testid('data-presensi-muat-ulang')).toBeNull()
+  })
+})

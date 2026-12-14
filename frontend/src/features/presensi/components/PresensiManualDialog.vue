@@ -5,12 +5,10 @@
  * urutan jam, tanggal ≤ hari ini, duplikat) di server; galat 422 ditampilkan per kolom. Jendela waktu & geofence tidak
  * berlaku untuk manual [K].
  */
-import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
 import { computed, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
-import { UiButton, UiNotice, UiTextField } from '@/shared/ui'
+import { UiButton, UiFormDialog, UiNotice, UiTextField } from '@/shared/ui'
 
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 
@@ -85,80 +83,69 @@ async function simpan(event: Event): Promise<void> {
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="(v) => !menyimpan && emit('update:open', v)">
-    <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
-        class="scrollbar-slim fixed left-1/2 top-1/2 z-50 max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
-        data-testid="presensi-manual-dialog"
-      >
-        <div class="mb-4 flex items-start justify-between gap-3">
-          <div>
-            <DialogTitle class="text-h5 text-slate-900">{{ isEdit ? 'Edit Presensi' : 'Tambah Presensi' }}</DialogTitle>
-            <DialogDescription class="text-body2 text-slate-500">
-              {{ isEdit ? 'NIP dan tanggal tidak dapat diubah.' : 'Presensi manual tidak dibatasi jendela waktu maupun lokasi.' }}
-            </DialogDescription>
-          </div>
-          <DialogClose :disabled="menyimpan" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50" aria-label="Tutup">
-            <X class="h-5 w-5" aria-hidden="true" />
-          </DialogClose>
-        </div>
-
-        <form class="space-y-3" novalidate data-testid="presensi-manual-form" @submit="simpan">
-          <UiNotice v-if="formError" tone="danger" data-testid="presensi-manual-error">{{ formError }}</UiNotice>
-          <p v-if="namaPegawai" class="text-body2 text-slate-700">Pegawai: <strong>{{ namaPegawai }}</strong></p>
-          <UiTextField
-            v-model="nip"
-            name="nip"
-            label="NIP"
-            inputmode="numeric"
-            required
-            :disabled="isEdit || menyimpan"
-            :state="errors.nip ? 'error' : 'default'"
-            :help-text="errors.nip ?? ''"
-            data-testid="presensi-manual-nip"
-          />
-          <UiTextField
-            v-model="tgl"
-            name="tgl"
-            type="date"
-            label="Tanggal"
-            required
-            :disabled="isEdit || menyimpan"
-            :state="errors.tgl ? 'error' : 'default'"
-            :help-text="errors.tgl ?? ''"
-            data-testid="presensi-manual-tgl"
-          />
-          <div class="grid grid-cols-2 gap-3">
-            <UiTextField
-              v-model="jamMasuk"
-              name="jam_masuk"
-              type="time"
-              label="Jam Masuk"
-              :disabled="menyimpan"
-              :state="errors.jam_masuk ? 'error' : 'default'"
-              :help-text="errors.jam_masuk ?? ''"
-              data-testid="presensi-manual-jam-masuk"
-            />
-            <UiTextField
-              v-model="jamPulang"
-              name="jam_pulang"
-              type="time"
-              label="Jam Pulang"
-              :disabled="menyimpan"
-              :state="errors.jam_pulang ? 'error' : 'default'"
-              :help-text="errors.jam_pulang ?? ''"
-              data-testid="presensi-manual-jam-pulang"
-            />
-          </div>
-          <p class="text-caption text-slate-500">Isi minimal salah satu jam. Kosongkan untuk menghapus jam tersebut.</p>
-
-          <div class="flex flex-wrap justify-end gap-2 pt-2">
-            <UiButton variant="secondary" appearance="outline" :disabled="menyimpan" @click="emit('update:open', false)">Batal</UiButton>
-            <UiButton type="submit" :loading="menyimpan" data-testid="presensi-manual-simpan">Simpan</UiButton>
-          </div>
-        </form>
-      </DialogContent>
-    </DialogPortal>
-  </DialogRoot>
+  <!-- CR-273: kerangka dialog V5 (Figma Fase 5 A-02 "Dialog Tambah/Edit Presensi"): isian label-kiri, Batal abu + Simpan navy. -->
+  <UiFormDialog
+    :open="open"
+    :title="isEdit ? 'Edit Presensi' : 'Tambah Presensi'"
+    :description="isEdit ? 'NIP dan tanggal tidak dapat diubah.' : 'Presensi manual tidak dibatasi jendela waktu maupun lokasi.'"
+    size="sm"
+    testid="presensi-manual-dialog"
+    @update:open="(v) => !menyimpan && emit('update:open', v)"
+  >
+    <form id="presensi-manual-form" class="space-y-3" novalidate data-testid="presensi-manual-form" @submit="simpan">
+      <UiNotice v-if="formError" tone="danger" data-testid="presensi-manual-error">{{ formError }}</UiNotice>
+      <p v-if="namaPegawai" class="text-[0.875rem] leading-5 text-v5-text">Pegawai: <strong class="font-medium">{{ namaPegawai }}</strong></p>
+      <UiTextField
+        v-model="nip"
+        name="nip"
+        label="NIP"
+        layout="inline"
+        inputmode="numeric"
+        required
+        :disabled="isEdit || menyimpan"
+        :state="errors.nip ? 'error' : 'default'"
+        :help-text="errors.nip ?? ''"
+        data-testid="presensi-manual-nip"
+      />
+      <UiTextField
+        v-model="tgl"
+        name="tgl"
+        type="date"
+        label="Tanggal"
+        layout="inline"
+        required
+        :disabled="isEdit || menyimpan"
+        :state="errors.tgl ? 'error' : 'default'"
+        :help-text="errors.tgl ?? ''"
+        data-testid="presensi-manual-tgl"
+      />
+      <UiTextField
+        v-model="jamMasuk"
+        name="jam_masuk"
+        type="time"
+        label="Jam Masuk"
+        layout="inline"
+        :disabled="menyimpan"
+        :state="errors.jam_masuk ? 'error' : 'default'"
+        :help-text="errors.jam_masuk ?? ''"
+        data-testid="presensi-manual-jam-masuk"
+      />
+      <UiTextField
+        v-model="jamPulang"
+        name="jam_pulang"
+        type="time"
+        label="Jam Pulang"
+        layout="inline"
+        :disabled="menyimpan"
+        :state="errors.jam_pulang ? 'error' : 'default'"
+        :help-text="errors.jam_pulang ?? ''"
+        data-testid="presensi-manual-jam-pulang"
+      />
+      <p class="text-[0.75rem] leading-4 text-v5-text-muted">Isi minimal salah satu jam. Kosongkan untuk menghapus jam tersebut.</p>
+    </form>
+    <template #footer>
+      <UiButton type="button" variant="secondary" appearance="v5" :disabled="menyimpan" @click="emit('update:open', false)">Batal</UiButton>
+      <UiButton type="submit" form="presensi-manual-form" :loading="menyimpan" data-testid="presensi-manual-simpan">Simpan</UiButton>
+    </template>
+  </UiFormDialog>
 </template>
