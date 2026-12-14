@@ -2,14 +2,17 @@
 /**
  * Tabel daftar pegawai Laporan Tukin (PRD 5C §7.3; API `GET presensi/tukin/pegawai[-il]`). Kolom mengikuti respons API
  * (Nama + NIP, Gol/Ruang, Jabatan, Eselon, Unit/Satker, Pendidikan, Jenis Pegawai), bukan semua kolom legacy `list_lt.php`.
- * Aksi tombol ikon langsung (AGENTS.md §1, MAKE-099): "Lihat laporan" lalu "Unduh PDF"; testid `tukin-lihat-<nip>` dan
- * `tukin-pdf-<nip>`. Unduh PDF nonaktif (dengan alasan di tooltip) selama satu unduhan berjalan.
+ * CR-282 (keputusan Horii 14-12, Figma Fase 5 D-01 "Menu aksi"): aksi baris lewat menu ⋮ `RowActionsMenu` (AGENTS.md §1) —
+ * "Lihat laporan" lalu "Unduh PDF"; label tombol "Aksi untuk <nama>", testid `tukin-actions-<nip>`. Unduh PDF `disabled`
+ * dengan keterangan alasannya selama satu unduhan berjalan. Ini pengecualian dari keputusan 30-11 (tombol ikon, MAKE-099).
  */
 import { Download, Eye } from 'lucide-vue-next'
 import { ref } from 'vue'
 
+import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
+import type { RowAction } from '@/shared/components/rowActions'
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
-import { UiAvatar, UiIconButton, UiStateMessage, UiTableSkeleton } from '@/shared/ui'
+import { UiAvatar, UiStateMessage, UiTableSkeleton } from '@/shared/ui'
 
 import type { PegawaiTukin } from '../types.laporan.tukin'
 
@@ -24,6 +27,15 @@ const emit = defineEmits<{ action: [key: 'lihat' | 'pdf', row: PegawaiTukin] }>(
 const wadah = ref<HTMLElement | null>(null)
 const { actionsShadow, updateActionsShadow } = useStickyActionsShadow(wadah, [() => props.items, () => props.memuat])
 
+/** Unduh PDF tidak boleh dipilih selama satu unduhan berjalan (alasan tampil sebagai keterangan item). */
+function aksiBaris(): RowAction[] {
+  const sibuk = props.mengunduh !== null
+  return [
+    { key: 'lihat', label: 'Lihat laporan', icon: Eye },
+    { key: 'pdf', label: 'Unduh PDF', icon: Download, disabled: sibuk, keterangan: sibuk ? 'Tunggu unduhan PDF yang sedang berjalan selesai.' : undefined },
+  ]
+}
+
 const pendidikan = (p: PegawaiTukin['pendidikan']): string => [p.strata, p.jurusan].filter((s) => s !== '').join(' - ')
 
 // CR-276: sel tabel V5.
@@ -32,7 +44,7 @@ const TD = 'border-b border-v5-border-subtle px-4 py-3 text-[0.875rem] leading-5
 </script>
 
 <template>
-  <!-- CR-276: tabel V5 selebar kartu; skeleton dan keadaan kosong di luar tabel (UiStateMessage). Aksi baris tetap tombol ikon. -->
+  <!-- CR-276: tabel V5 selebar kartu; skeleton dan keadaan kosong di luar tabel (UiStateMessage). Aksi baris lewat ⋮ (CR-282). -->
   <div v-if="memuat && items.length === 0" class="table-fill border-t border-v5-border-subtle [--table-fill-min:20rem]" data-testid="tukin-pegawai-memuat">
     <UiTableSkeleton :rows="6" :cols="8" />
   </div>
@@ -74,17 +86,7 @@ const TD = 'border-b border-v5-border-subtle px-4 py-3 text-[0.875rem] leading-5
           <td :class="[TD, 'min-w-[18rem]']">{{ pendidikan(row.pendidikan) || '-' }}</td>
           <td :class="[TD, 'min-w-[10rem]']">{{ row.jenis_pegawai || '-' }}</td>
           <td :class="[TD, 'sticky right-0 whitespace-nowrap bg-white text-right', { 'shadow-sticky-end': actionsShadow }]">
-            <div class="inline-flex items-center gap-1">
-              <UiIconButton :icon="Eye" :label="`Lihat laporan ${row.nama}`" :testid="`tukin-lihat-${row.nip}`" @click="emit('action', 'lihat', row)" />
-              <UiIconButton
-                :icon="Download"
-                :label="`Unduh PDF ${row.nama}`"
-                :disabled="mengunduh !== null"
-                disabled-reason="Tunggu unduhan PDF yang sedang berjalan selesai."
-                :testid="`tukin-pdf-${row.nip}`"
-                @click="emit('action', 'pdf', row)"
-              />
-            </div>
+            <RowActionsMenu :actions="aksiBaris()" :label="`Aksi untuk ${row.nama}`" :testid="`tukin-actions-${row.nip}`" @select="emit('action', $event as 'lihat' | 'pdf', row)" />
           </td>
         </tr>
       </tbody>
