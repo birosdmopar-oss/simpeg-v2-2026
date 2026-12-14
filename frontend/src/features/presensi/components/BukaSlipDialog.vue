@@ -44,24 +44,24 @@ watch(
         </div>
 
         <div class="px-6 pb-5">
-        <p class="text-[0.875rem] leading-[1.375rem] text-v5-text">
-          Setelah Anda memilih <strong>Lanjutkan</strong>, sistem mencatat bahwa slip ini telah diakses dan tidak dapat dibuka
-          kembali tanpa bantuan Admin SIMPEG.
-        </p>
-        <ul class="mt-3 list-disc space-y-1 pl-5 text-[0.875rem] leading-[1.375rem] text-v5-text">
-          <li>Segera unduh slip dengan tombol <strong>Cetak PDF</strong> setelah slip ditampilkan.</li>
-          <li>Jangan menutup atau memuat ulang halaman sebelum slip selesai diunduh.</li>
-        </ul>
+          <p class="text-[0.875rem] leading-[1.375rem] text-v5-text">
+            Setelah Anda memilih <strong>Lanjutkan</strong>, sistem mencatat bahwa slip ini telah diakses dan tidak dapat dibuka
+            kembali tanpa bantuan Admin SIMPEG.
+          </p>
+          <ul class="mt-3 list-disc space-y-1 pl-5 text-[0.875rem] leading-[1.375rem] text-v5-text">
+            <li>Segera unduh slip dengan tombol <strong>Cetak PDF</strong> setelah slip ditampilkan.</li>
+            <li>Jangan menutup atau memuat ulang halaman sebelum slip selesai diunduh.</li>
+          </ul>
 
-        <UiNotice v-if="error" tone="danger" class="mt-4" data-testid="buka-slip-error">{{ error }}</UiNotice>
+          <UiNotice v-if="error" tone="danger" class="mt-4" data-testid="buka-slip-error">{{ error }}</UiNotice>
 
-        <div class="mt-4" data-testid="buka-slip-setuju">
-          <UiCheckbox v-model="setuju" label="Saya telah membaca dan memahami ketentuan di atas." :disabled="busy" />
-        </div>
+          <div class="mt-4" data-testid="buka-slip-setuju">
+            <UiCheckbox v-model="setuju" label="Saya telah membaca dan memahami ketentuan di atas." :disabled="busy" />
+          </div>
         </div>
 
         <div class="flex flex-wrap justify-end gap-2 border-t border-v5-border-subtle px-6 py-4">
-          <UiButton variant="secondary" appearance="soft" :disabled="busy" @click="emit('update:open', false)">Batal</UiButton>
+          <UiButton variant="secondary" appearance="v5" :disabled="busy" @click="emit('update:open', false)">Batal</UiButton>
           <UiButton appearance="v5" :disabled="!setuju" :loading="busy" data-testid="buka-slip-lanjutkan" @click="emit('confirm')">Lanjutkan</UiButton>
         </div>
       </DialogContent>
