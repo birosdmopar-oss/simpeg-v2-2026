@@ -4,7 +4,8 @@
 **Branch:** `fitur/disiplin-make-506` (dari `fitur/disiplin` @`56bea86`). Migration + test skema sudah ada; kode bisnis MAKE-506
 (BE Tahap 3–5) **ditahan** sampai DBV-503 disetujui DB Validator.
 
-**Status:** menunggu review DB Validator; CI hijau @`cfbabf7`. Keputusan K-42 = **A** untuk keduanya (Sahisnu, 14-12-2026).
+**Status:** ✅ APPROVE WS-2 (DB Validator) @`c568bb9`, 14-12-2026. CI hijau @`cfbabf7` (kode sama). Digabung ke `fitur/disiplin`
+(merge commit); ke `main` bersama seluruh modul (M8, PR #49). Keputusan K-42 = **A** untuk keduanya (Sahisnu, 14-12-2026).
 
 **Migration:** `backend/app/Database/Migrations/2026-12-14-100000_AlterDisPemeriksaanAnalisisDbv503.php`
 (`AlterDisPemeriksaanAnalisisDbv503`). **Test:** `backend/tests/database/Disiplin/SkemaPemeriksaanAnalisisTest.php`.
@@ -86,8 +87,8 @@ Bila kedua jawaban **B**, MAKE-506 dapat dikerjakan tanpa DBV-503.
 
 ## 6. Checklist DB Validator
 
-- [ ] `indikasi_pidana` NULL tanpa bawaan; CHECK `IN (0, 1)` dipertahankan.
-- [ ] `usulan_tingkat` VARCHAR(14) + CHECK `chk_dis_analisis_usulan_tingkat` (nama sama) dengan `tidak_terbukti`.
-- [ ] Tanpa migrasi data; `down()` fail-closed.
-- [ ] Migration DBV-501/502 tidak diedit; urutan versi benar.
+- [x] `indikasi_pidana` NULL tanpa bawaan; CHECK `IN (0, 1)` dipertahankan.
+- [x] `usulan_tingkat` VARCHAR(14) + CHECK `chk_dis_analisis_usulan_tingkat` (nama sama) dengan `tidak_terbukti`.
+- [x] Tanpa migrasi data; `down()` fail-closed.
+- [x] Migration DBV-501/502 tidak diedit; urutan versi benar.
 - [x] CI hijau di MySQL 8.0 dan MariaDB 10.4 (run 49199891684).
