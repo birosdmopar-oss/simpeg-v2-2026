@@ -188,3 +188,66 @@ describe('StrukturOrganisasiPage', () => {
     expect(w2.find('[data-testid="struktur-pohon"]').exists()).toBe(false)
   })
 })
+
+describe('StrukturOrganisasiPage — keadaan memuat saat ganti Unit/Bulan (CR-270)', () => {
+  function tunda<T>(): { promise: Promise<T>; resolve: (v: T) => void } {
+    let resolve!: (v: T) => void
+    const promise = new Promise<T>((r) => (resolve = r))
+    return { promise, resolve }
+  }
+
+  const SATKER = dasar({ judul: 'Balai Uji', format: 'upt', id_unit_satker: 'sat_9', data: {} })
+
+  it.each([
+    ['unit', { id_unit_satker: 'sat_9' }],
+    ['bulan', { bulan: '2026-09' }],
+  ] as const)('ganti %s: skeleton tampil & pohon/keterangan lama tidak; Unduh PDF nonaktif; selesai → hasil baru', async (_n, query) => {
+    bagan.mockReset()
+    bagan.mockResolvedValueOnce(KEMENTERIAN)
+    const { wrapper, router } = await mountPage()
+    expect(wrapper.find('[data-testid="struktur-pohon"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="struktur-unduh"]').attributes('disabled')).toBeUndefined()
+
+    const t = tunda<StrukturOrganisasi>()
+    bagan.mockReturnValueOnce(t.promise)
+    await router.replace({ query })
+    await flushPromises()
+
+    const skel = wrapper.find('[data-testid="struktur-memuat"]')
+    expect(skel.exists()).toBe(true)
+    expect(skel.attributes('aria-label')).toBe('Memuat struktur organisasi')
+    expect(wrapper.find('[data-testid="struktur-pohon"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="struktur-judul"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="struktur-periode"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="struktur-unduh"]').attributes('disabled')).toBeDefined()
+    // pilihan Unit dan Bulan tetap ada & bisa dipakai (opsi dari data lama)
+    expect(wrapper.find('[data-testid="struktur-pilihan"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="struktur-bulan"]').exists()).toBe(true)
+
+    t.resolve(SATKER)
+    await flushPromises()
+    expect(wrapper.find('[data-testid="struktur-memuat"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="struktur-judul"]').text()).toContain('Balai Uji')
+    expect(wrapper.get('[data-testid="struktur-unduh"]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('respons lama yang terlambat diabaikan; skeleton bertahan sampai respons terakhir', async () => {
+    bagan.mockReset()
+    bagan.mockResolvedValueOnce(KEMENTERIAN)
+    const { wrapper, router } = await mountPage()
+    const a = tunda<StrukturOrganisasi>()
+    const b = tunda<StrukturOrganisasi>()
+    bagan.mockReturnValueOnce(a.promise).mockReturnValueOnce(b.promise)
+    await router.replace({ query: { id_unit_satker: '5' } })
+    await flushPromises()
+    await router.replace({ query: { id_unit_satker: 'sat_9' } })
+    await flushPromises()
+    a.resolve(dasar({ judul: 'Deputi Uji', format: 'deputi', data: {} }))
+    await flushPromises()
+    expect(wrapper.find('[data-testid="struktur-memuat"]').exists()).toBe(true)
+    b.resolve(SATKER)
+    await flushPromises()
+    expect(wrapper.get('[data-testid="struktur-judul"]').text()).toContain('Balai Uji')
+    expect(wrapper.text()).not.toContain('Deputi Uji\n')
+  })
+})
