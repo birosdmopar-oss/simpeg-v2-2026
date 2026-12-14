@@ -1,7 +1,7 @@
 # Kontrak API modul Disiplin Terintegrasi (`api/v1/disiplin`)
 
 Acuan: `docs/disiplin/PRD_Disiplin.md` v1.1 (§6.1, §7.2), skema `backend/docs/db-review/DBV-501-skema-disiplin.md`. Kontrak di sini
-dibekukan per task: MAKE-503 (fondasi), MAKE-504 (kasus Tahap 1–2). Tahap 3 dst. menyusul MAKE-506 dst.
+dibekukan per task: MAKE-503 (fondasi), MAKE-504 (kasus Tahap 1–2), MAKE-506 (Tahap 3–5, §7.5). Tahap 6 dst. menyusul MAKE-508.
 
 ## Umum
 
@@ -209,8 +209,9 @@ PIC:
 }
 ```
 
-- `isian.verifikasi` null sebelum Tahap 2. `kelengkapan` null bila kasus tidak berjalan; untuk tahap ≥ 3 daftar kosong sampai
-  MAKE-506. Dokumen = `{id, id_kasus, kode, versi, nomor, tanggal, penandatangan, kode_alasan, nama_berkas, ukuran, mime,
+- `isian.verifikasi` null sebelum Tahap 2; `isian.pemeriksaan`, `isian.analisis`, `isian.keputusan` (MAKE-506) null sebelum
+  barisnya dibuat (Tahap 3, 4, 5) dan tetap dikirim sesudahnya (ringkasan hanya baca di tahap berikut). `kelengkapan` null bila
+  kasus tidak berjalan; untuk tahap ≥ 6 daftar kosong sampai MAKE-508. Dokumen = `{id, id_kasus, kode, versi, nomor, tanggal, penandatangan, kode_alasan, nama_berkas, ukuran, mime,
   diunggah_peran, dibuat_pada}` (tanpa path).
 - **Identitas pelapor** (NIP, nama, kontak) tidak ada di detail (K-10 = A): lihat `GET kasus/{id}/pelapor`.
 - K (BPD-2, AC-D03.10): `{kasus: {id, nomor, tahap, keadaan, mode, terlapor, nomor_arsip, dibatalkan}, dokumen: [hanya D5.1, D8.1,
@@ -235,7 +236,7 @@ Body: kolom isian tahap berjalan + `tahap?` (bila dikirim dan berbeda → 409 `t
   aktif), `tujuan_pengalihan` (≤ 255), `id_kasus_induk` (kasus lain yang ada), `benturan` (`tidak|ada`; `null` = belum dijawab), `benturan_pihak`
   (`pic|calon_pemeriksa|pejabat|lainnya`), `benturan_uraian` (≤ 500), `benturan_tindak` (`diganti|mundur|dicatat`), `itikad_buruk`
   (0/1, K-14) + `itikad_buruk_catatan` (≤ 500).
-- Tahap ≥ 3 → 422 `tahap_belum_tersedia` (MAKE-506 dst.).
+- **Tahap 3–5**: lihat bagian MAKE-506 di bawah. Tahap ≥ 6 → 422 `tahap_belum_tersedia` (MAKE-508).
 
 ### `POST kasus/{id}/selesaikan` `{tahap}` (P) → 200 detail
 
@@ -245,7 +246,7 @@ tidak berjalan → **409 `tahap_berubah`** (AC-D03.9). Urutan pemeriksaan:
 1. Isian tidak konsisten → **422 `isian_tidak_konsisten`**, `errors.<kolom>` (AC-D03.5): kewenangan `instansi` ⇔ hasil `alihkan`;
    kode alasan harus kelompok yang sama dengan hasil (H01–H04 hentikan, A01–A02 alihkan, G01 gabung (K-32; FE mengisi
    G01 otomatis)); kasus induk harus kasus lain yang berjalan; penanda itikad buruk Tahap 2 hanya untuk hasil `hentikan` dengan
-   pelapor pegawai atau manual bernama, bukan anonim (K-31; penanda Tahap 5 `tidak_terbukti` di MAKE-506).
+   pelapor pegawai atau manual bernama, bukan anonim (K-31; penanda Tahap 5 `tidak_terbukti`: bagian MAKE-506).
 2. Isian/dokumen wajib kurang → **422 `tahap_belum_lengkap`**, `errors.kurang = {isian: [...], dokumen: [...]}` (AC-D03.4, AC-D03.6).
    - Tahap 1: dokumen **D1.2**, **D1.3**.
    - Tahap 2: isian `hasil`, `kewenangan`; `kode_alasan` bila hasil ≠ lanjut; `tujuan_pengalihan` bila alihkan; `id_kasus_induk` bila
@@ -253,7 +254,8 @@ tidak berjalan → **409 `tahap_berubah`** (AC-D03.9). Urutan pemeriksaan:
      hentikan/alihkan/gabung. Pernyataan benturan wajib dijawab eksplisit (K-29, DBV-502): tanpa nilai
      bawaan, `benturan` = `null` sampai dijawab dan masuk `kurang.isian` sebagai `benturan`; buka kembali mengosongkannya lagi.
 
-Transisi: baris `dis_tahap_log` tahap lama ditutup (`selesai`, `hari_kerja`, `lewat`), tahap baru dibuka (`batas_hari` = P08).
+Transisi: baris `dis_tahap_log` tahap lama ditutup (`selesai`, `hari_kerja`, `lewat`), tahap baru dibuka (`batas_hari` = P08;
+Tahap 5 = P02, AC-D05.8). Tahap 3–5: bagian MAKE-506.
 
 - Tahap 1 → Tahap 2 (baris `dis_verifikasi` dibuat).
 - Tahap 2 `lanjut` → Tahap 3 (baris `dis_pemeriksaan` dibuat; kode alasan/tujuan/induk dikosongkan).
@@ -270,7 +272,9 @@ berikutnya wajib alasan versi). Log `buka_kembali` (catatan = alasan) + Tahap 2 
 
 `{kode, nomor?, tanggal?, penandatangan?, alasan_versi?, berkas}` — aturan `DokumenKasus` (MAKE-503: ≤ 10 MB, pdf/jpg/jpeg/png,
 versi > 1 wajib alasan K02–K04). Tambahan [I]: kasus harus berjalan (lainnya 422 `kasus_tidak_berjalan`), jenis dokumen
-bertahap ≤ tahap kasus dan jalurnya `semua`/jalur kasus (lainnya 422 `errors.kode`); DK.* lewat koreksi (MAKE-508).
+bertahap ≤ tahap kasus dan jalurnya `semua`/jalur kasus (lainnya 422 `errors.kode`); DK.* lewat koreksi (MAKE-508). D2.2 (surat
+tugas) di Tahap 3 hanya versi baru beralasan **K04** (lainnya 422 `errors.alasan_versi`); sesudah Tahap 3 → 422 `errors.kode`
+(PRD §7.5, MAKE-506 [I]).
 
 ### `GET kasus/{id}/dokumen/{idDokumen}/berkas` (P; K hanya D5.1/D8.1/D8.2)
 
@@ -282,3 +286,72 @@ Dokumen bukan milik kasus / di luar cakupan → 404. Setiap unduhan dicatat `aud
 
 `{tahap: [{id, jenis (tahap|buka_kembali|tidak_lanjut|koreksi), tahap, mulai, selesai, hari_kerja, batas_hari, lewat, oleh,
 catatan, dibuat_pada}], dokumen: [semua versi + oleh]}` urut waktu. Penggabungan dengan `audit_logs` (Jejak Audit) di MAKE-510 [I].
+
+## MAKE-506 — Tahap 3 Pemeriksaan, Tahap 4 Analisis, Tahap 5 Keputusan (PRD §7.5)
+
+Tanpa endpoint baru: isian lewat `PATCH kasus/{id}/isian`, penyelesaian lewat `POST kasus/{id}/selesaikan`, detail lewat
+`GET kasus/{id}` (`isian.pemeriksaan|analisis|keputusan`). Aturan umum sama dengan Tahap 2: kunci yang dikirim saja,
+`null`/`""` mengosongkan, validasi format saat simpan (422 `errors.<kolom>`), konsistensi saat selesaikan (422
+`isian_tidak_konsisten`), kekurangan → 422 `tahap_belum_lengkap` + `errors.kurang{isian[], dokumen[]}`, 409 `tahap_berubah`.
+Pilihan jenis hukuman: `GET pengaturan/jenis-hukuman?untuk=<PNS|PPPK>&status=1`; pilihan pejabat: `GET pengaturan/matriks`
+(baris aktif yang `ditetapkan`).
+
+### Tahap 3 — isian
+
+`pelaksanaan` (`bap|tanpa`), `indikasi_pidana` (`ada|tidak`, juga boolean/0/1; `null` = belum dijawab, K-42), `pola_utama`
+(0..13; 0 = tidak terkait Tabel 1), `pola_pendukung` (daftar 1..13, unik dan diurutkan, disimpan dipisah koma), `keterkaitan`
+(`sangat_kuat|kuat|pendukung`), `rekomendasi` (`terbukti|tidak_terbukti`), `dampak` (`unit|instansi|negara`), `hal_memberatkan`,
+`hal_meringankan` (≤ 2000), `ketentuan` (daftar ≤ 20 `{peraturan, pasal, ayat?, huruf?}`; diganti utuh; `peraturan` =
+`PP 94/2021` | `Permenparekraf 10/2024`; pasal/ayat/huruf huruf-angka ≤ 10; butir ganda (tanpa beda huruf besar) → 422
+`errors.ketentuan`). `diktum_ketentuan` dirangkai server dari `ketentuan` (per peraturan: "Pasal 5 huruf a, Pasal 11 ayat (2) huruf e
+dan Pasal 14 huruf a Peraturan Pemerintah Nomor 94 Tahun 2021"; kelompok dipisah "; ") [P `ketDiktum()`].
+
+`isian.pemeriksaan`: kolom di atas + `ketentuan[]` (+ `label`), `diktum_ketentuan`, `saran_ketentuan[]` (`{peraturan, pasal, ayat,
+huruf, label, dipilih}`) dan `catatan_tabel` dari `Config\Disiplin::$tabelSatu` (Tabel 1 SK Sesmen 116/2026): PNS → semua butir
+PP 94/2021 pola utama; PPPK → hanya butir Pasal 5 dipetakan ke Permenparekraf 10/2024 Pasal 4 huruf sama (AC-D05.2).
+
+Selesaikan: wajib keenam kolom pilihan + `ketentuan` (≥ 1) bila rekomendasi `terbukti` (AC-D05.1); pola pendukung sama dengan
+pola utama → `isian_tidak_konsisten` `errors.pola_pendukung`. Dokumen **D3.1, D3.2, D3.3, D3.4, D3.5**; D3.3 tidak wajib bila
+`tanpa` (AC-D05.3). → Tahap 4 (baris `dis_analisis` dibuat, batas P08).
+
+### Tahap 4 — isian
+
+`usulan_tingkat` (`ringan|sedang|berat|tidak_terbukti`, DBV-503), `id_matriks` (baris matriks **aktif** dan `ditetapkan`; lainnya
+422 `errors.id_matriks`, AC-D05.5), `catatan_kepegawaian`, `catatan_hukum` (≤ 2000, opsional). `isian.analisis` = `{usulan_tingkat,
+pejabat: {id, penetap, pemutus, sah} | null, catatan_kepegawaian, catatan_hukum, diubah_pada}`.
+
+Selesaikan: wajib `usulan_tingkat`, `id_matriks`; matriks dinonaktifkan sesudah dipilih → `isian_tidak_konsisten`
+`errors.id_matriks`. Tanpa dokumen wajib (D4.1 opsional, AC-D05.4). → Tahap 5: baris `dis_keputusan` dibuat dengan snapshot
+`pejabat_penetap`/`pemutus_keberatan` dari matriks dan `pelanggaran` = diktum Tahap 3; batas tahap = **P02** (AC-D05.8).
+
+### Tahap 5 — isian
+
+`nomor` (≤ 100), `tanggal` (YYYY-MM-DD, tidak melewati hari ini WIB), `hasil` (`terbukti|tidak_terbukti`), `id_jenis_hukuman`
+(jenis **aktif** dengan `untuk` = `jenis_asn` terlapor; lainnya 422 `errors.id_jenis_hukuman`, AC-D05.6; kelompok `ditunda`
+di-seed nonaktif, K-11), `pelanggaran` (≤ 5000), `dampak_keuangan` (≤ 500; bila `id_jenis_hukuman` dikirim tanpa
+`dampak_keuangan`, terisi dari jenis [P `dkText()`]: persen tunkin → "Pemotongan tunjangan kinerja P% selama M bulan" (PPPK BPOP:
+selisih honorarium), selain itu keterangan keuangan jenis atau "Tidak ada"), `itikad_buruk` (0/1) + `itikad_buruk_catatan` (≤ 500).
+
+`isian.keputusan` = `{nomor, tanggal, hasil, pejabat_penetap, pemutus_keberatan, id_jenis_hukuman, pelanggaran, dampak_keuangan,
+hukuman: snapshot | null, diputus_pada, diubah_pada}`; `hukuman` = `{nama, dasar, untuk, tingkat, upaya, masa_bulan, persen_tunkin,
+blokir_kgb_pangkat, blokir_promosi, berdampak_keuangan, pemberhentian}` sesudah Tahap 5 selesai (FD-17).
+
+Selesaikan: wajib `nomor`, `tanggal`, `hasil`; bila `terbukti` juga `id_jenis_hukuman`, `pelanggaran`, `dampak_keuangan` (jenis
+nonaktif/tidak sesuai → `isian_tidak_konsisten`). Penanda itikad buruk (K-31, AC-D05.9) hanya bila hasil `tidak_terbukti` dan
+pelapor pegawai/manual bernama (lainnya `isian_tidak_konsisten` `errors.itikad_buruk`), wajib `itikad_buruk_catatan` (dasar
+penilaian). Dokumen **D5.1**. Saat selesai: `terbukti` → atribut jenis disalin ke kolom `hk_*` + `diputus_at` (snapshot, tidak
+berubah walau master diubah, AC-D05.7); `tidak_terbukti` → `id_jenis_hukuman`, `pelanggaran`, `dampak_keuangan`, `hk_*`
+dikosongkan. → Tahap 6, baris `dis_penyampaian` fase `ba` (batas P08); isian Tahap 6 → 422 `tahap_belum_tersedia` (MAKE-508).
+
+### Asumsi [I] MAKE-506 (menunggu konfirmasi)
+
+1. `dis_pemeriksaan.rekomendasi` dan `dampak` (TEXT) menyimpan kode (`terbukti|tidak_terbukti`, `unit|instansi|negara`), divalidasi
+   aplikasi.
+2. Tabel 1 di `Config\Disiplin::$tabelSatu` (bukan tabel); peraturan ketentuan dibatasi PP 94/2021 dan Permenparekraf 10/2024 (tanpa
+   "angka" karena `dis_ketentuan` tidak punya kolomnya; Kepmen SK/44/2022 menunggu jalur Kode Etik).
+3. Batas panjang teks bebas: uraian Tahap 3–4 ≤ 2000, pelanggaran ≤ 5000, ketentuan ≤ 20 butir.
+4. Snapshot pejabat penetap/pemutus diambil saat Tahap 4 selesai (Tahap 5 dimulai).
+5. Hasil `tidak_terbukti` tetap berlanjut ke Tahap 6 (penyampaian, pemulihan nama baik [P]); isian hukuman dikosongkan.
+6. Penanda itikad buruk Tahap 5 wajib disertai catatan dasar penilaian [P "Bukti dan dasar penilaian"].
+7. Tanggal keputusan tidak boleh melewati hari ini; tidak ada pemeriksaan kesesuaian usulan Tahap 4 dengan hasil Tahap 5.
+8. D2.2 versi baru di Tahap 3 hanya alasan K04; sesudah Tahap 3 tidak dapat diunggah.

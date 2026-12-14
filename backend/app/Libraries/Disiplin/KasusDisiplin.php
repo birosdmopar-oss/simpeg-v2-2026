@@ -26,7 +26,8 @@ use RuntimeException;
  * - Akses lewat `AksesKasus` (BPD-1): P = PIC aktif, K = Biro Keuangan aktif (hanya kasus tahap ≥ 6 berdampak keuangan, DTO
  *   terbatas BPD-2/FD-06). Kasus di luar cakupan = 404.
  * - Identitas pelapor (NIP/nama/kontak) tidak pernah ada di daftar/detail; dibuka lewat `pelapor()` yang dicatat di audit (K-10 = A).
- * - Tenggat = tanda, bukan penghalang (FD-19): `batas_tahap` = mulai tahap + P08 hari kerja; `lewat_hari` = hari kerja sesudah batas;
+ * - Tenggat = tanda, bukan penghalang (FD-19): `batas_tahap` = mulai tahap + P08 hari kerja (Tahap 5: P02, MAKE-506);
+ *   `lewat_hari` = hari kerja sesudah batas;
  *   `sisa_hari_kerja` = hari kerja sampai batas (null bila lewat/tidak berjalan, CR-262).
  */
 final class KasusDisiplin extends LayananDisiplin
@@ -38,6 +39,11 @@ final class KasusDisiplin extends LayananDisiplin
     public const ENTITAS_UNDUH = 'dis_dokumen_unduh';
 
     private const PESAN_TIDAK_BERJALAN = 'Kasus ini tidak sedang berjalan.';
+
+    /** D2.2 surat tugas pemeriksaan: versi baru di Tahap 3 hanya dengan alasan K04; sesudah Tahap 3 terkunci. */
+    private const DOKUMEN_SURAT_TUGAS = 'D2.2';
+
+    private const ALASAN_SURAT_TUGAS = 'K04';
 
     private readonly ?StorageAdapterInterface $storage;
 
@@ -206,7 +212,7 @@ final class KasusDisiplin extends LayananDisiplin
 
         return [
             'kasus'                => $this->kasusPic($kasus),
-            'isian'                => ['verifikasi' => $alur->isianVerifikasi($id)],
+            'isian'                => ['verifikasi' => $alur->isianVerifikasi($id)] + (new PemeriksaanKeputusan($this->db, $this->config))->isian($kasus),
             'kelengkapan'          => (string) $kasus['keadaan'] === 'berjalan' ? $alur->kelengkapan($kasus) : null,
             'dokumen'              => $this->dokumen($akses, $id),
             'pemeriksaan_otomatis' => $this->pemeriksaanOtomatis($kasus),
@@ -296,8 +302,15 @@ final class KasusDisiplin extends LayananDisiplin
         $kode  = is_string($in['kode'] ?? null) ? trim($in['kode']) : '';
         $jenis = $this->db->table('dis_jenis_dokumen')->where('kode', $kode)->where('status', self::STATUS_AKTIF)->get()->getRowArray();
 
-        if (is_array($jenis) && ($jenis['tahap'] === null || (int) $jenis['tahap'] > (int) $kasus['tahap'] || ! in_array($jenis['jalur'], ['semua', $kasus['jalur']], true))) {
+        if (is_array($jenis) && ($jenis['tahap'] === null || (int) $jenis['tahap'] > (int) $kasus['tahap'] || ! in_array($jenis['jalur'], ['semua', $kasus['jalur']], true)
+            || ($kode === self::DOKUMEN_SURAT_TUGAS && (int) $kasus['tahap'] > 3))) {
             throw ValidationException::forField('kode', 'Dokumen ini tidak dapat diunggah pada tahap kasus saat ini.');
+        }
+
+        // Surat tugas pemeriksaan boleh diganti di Tahap 3 hanya karena perubahan susunan tim (K04, PRD §7.5) [I].
+        if ($kode === self::DOKUMEN_SURAT_TUGAS && (int) $kasus['tahap'] === 3
+            && (is_string($in['alasan_versi'] ?? null) ? trim($in['alasan_versi']) : '') !== self::ALASAN_SURAT_TUGAS) {
+            throw ValidationException::forField('alasan_versi', 'Surat tugas pemeriksaan di Tahap 3 hanya dapat diganti dengan alasan K04.');
         }
 
         return (new DokumenKasus($this->db, $this->config, $this->storage()))->simpan($id, $in, $berkas, (int) $akses->idPengguna);
@@ -329,10 +342,10 @@ final class KasusDisiplin extends LayananDisiplin
         return ['isi' => $isi, 'nama' => (string) $d['nama_berkas'], 'mime' => (string) $d['mime']];
     }
 
-    /** Nilai P08 (lama setiap tahap, hari kerja) saat tahap dimulai. */
-    public function batasHari(): int
+    /** Nilai parameter tenggat tahap (hari kerja) saat tahap dimulai: P08 lama setiap tahap; P02 untuk Tahap 5 (AC-D05.8). */
+    public function batasHari(string $kode = 'P08'): int
     {
-        return (new ParameterDisiplin($this->db, $this->config))->nilai('P08');
+        return (new ParameterDisiplin($this->db, $this->config))->nilai($kode);
     }
 
     /** Baris `dis_tahap_log` tahap baru terbuka. */

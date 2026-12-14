@@ -86,6 +86,48 @@ class Disiplin extends BaseConfig
         'Badan Pelaksana Otorita Labuan Bajo Flores',
     ];
 
+    /** Panjang isian uraian Tahap 3–5 (kolom TEXT; batas aplikasi [I] MAKE-506) dan jumlah ketentuan maksimum per kasus. */
+    public int $maksUraianTahap = 2000;
+
+    public int $maksPelanggaran = 5000;
+
+    public int $maksKetentuan = 20;
+
+    /**
+     * Peraturan yang dapat dipilih untuk ketentuan yang dilanggar (Tahap 3, jalur Disiplin) => nama lengkap untuk diktum
+     * [P `PERN`]. Kode = nilai `dis_ketentuan.peraturan`.
+     *
+     * @var array<string, string>
+     */
+    public array $peraturan = [
+        'PP 94/2021'             => 'Peraturan Pemerintah Nomor 94 Tahun 2021',
+        'Permenparekraf 10/2024' => 'Peraturan Menteri Pariwisata dan Ekonomi Kreatif/Kepala Badan Pariwisata dan Ekonomi Kreatif Nomor 10 Tahun 2024',
+    ];
+
+    /**
+     * Tabel 1 SK Sesmen 116/2026: pola perbuatan utama (1..13, `dis_pemeriksaan.pola_utama`) => ketentuan PP 94/2021 yang
+     * disarankan (`pasal|huruf` atau `pasal|ayat|huruf`) dan catatan [P `T1`]. Konfigurasi kode, bukan tabel [I] (PRD §7.5),
+     * karena tetap menurut SK. Pola 0 = tidak terkait Tabel 1 (tanpa saran). Untuk PPPK hanya butir Pasal 5 yang dipetakan ke
+     * Permenparekraf 10/2024 Pasal 4 dengan huruf sama [P `ketSaran()`].
+     *
+     * @var array<int, array{pp: list<string>, catatan?: string}>
+     */
+    public array $tabelSatu = [
+        1  => ['pp' => ['5|b', '14|b']],
+        2  => ['pp' => ['5|a', '14|a'], 'catatan' => 'Pasal 36 PP 94/2021 berlaku bila terdapat kerugian keuangan negara (koordinasi APIP).'],
+        3  => ['pp' => ['4|i', '5|k', '11|2|e', '14|g']],
+        4  => ['pp' => ['5|l', '14|h']],
+        5  => ['pp' => ['5|a', '5|b', '3|d', '3|e', '3|f', '4|c']],
+        6  => ['pp' => ['5|a', '5|b', '5|j', '3|e', '3|f']],
+        7  => ['pp' => ['4|c', '5|b', '3|e', '3|f']],
+        8  => ['pp' => ['3|e', '3|f', '4|c', '5|m']],
+        9  => ['pp' => ['5|g', '13|b', '14|f'], 'catatan' => 'Pasal 13 huruf b atau Pasal 14 huruf f dipilih sesuai dampak.'],
+        10 => ['pp' => ['5|h'], 'catatan' => 'Tingkat hukuman mengikuti dampak sesuai PP 94/2021.'],
+        11 => ['pp' => ['5|j', '12|d', '13|f'], 'catatan' => 'Pasal 12 huruf d atau Pasal 13 huruf f dipilih sesuai dampak.'],
+        12 => ['pp' => ['4|d', '10|2|d', '11|2|b'], 'catatan' => 'Kategori pendukung: tidak digunakan sebagai dasar tunggal.'],
+        13 => ['pp' => ['3|d', '3|e', '3|f', '5|a', '5|b']],
+    ];
+
     /**
      * Penempatan kasus (`dis_kasus.penempatan`) dari nama satker: `politeknik` / `bpop` bila nama (tanpa beda huruf besar dan
      * spasi ganda) ada di daftar di atas, selain itu `pusat`.

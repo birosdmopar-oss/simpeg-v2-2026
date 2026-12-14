@@ -315,7 +315,7 @@ final class KasusDisiplinTest extends DatabaseTestCase
         $this->assertSame([3, 'berjalan', null], [$data['kasus']['tahap'], $data['kasus']['keadaan'], $data['kasus']['nomor_arsip']]);
         $this->assertNull($data['isian']['verifikasi']['kode_alasan'], 'kode alasan tidak berlaku untuk lanjut');
         $this->assertSame(1, $this->db->table('dis_pemeriksaan')->where('id_kasus', $id)->countAllResults());
-        $this->harapGalat($this->kirim('patch', "kasus/{$id}/isian", ['tahap' => 3]), 422, 'tahap_belum_tersedia');
+        $this->assertNotNull($data['isian']['pemeriksaan'], 'isian Tahap 3 tersedia (MAKE-506)');
     }
 
     public function testAcD037HasilSelainLanjutMenjadiTidakDilanjutkanDenganNomorArsip(): void

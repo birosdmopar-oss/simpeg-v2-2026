@@ -15,13 +15,16 @@ use App\Models\Disiplin\DisVerifikasiModel;
  * Isian tahap, penyelesaian tahap, dan buka kembali (D-03, MAKE-504; PRD Disiplin v1.1 §7.3, BPD-4, FD-19, FD-20).
  *
  * - `isian()`: simpan isian tahap berjalan sebagian (validasi format saja); Tahap 1 = data registrasi (`RegistrasiKasus`),
- *   Tahap 2 = `dis_verifikasi` + jalur + penanda itikad buruk (K-14). Tahap ≥ 3 milik MAKE-506 dst. → 422 `tahap_belum_tersedia`.
+ *   Tahap 2 = `dis_verifikasi` + jalur + penanda itikad buruk (K-14); Tahap 3–5 = `PemeriksaanKeputusan` (MAKE-506). Tahap ≥ 6
+ *   milik MAKE-508 → 422 `tahap_belum_tersedia`.
  * - `selesaikan()`: kunci baris kasus (FOR UPDATE), bandingkan `tahap` klien → 409 `tahap_berubah`; isian tidak konsisten → 422
  *   `isian_tidak_konsisten` per kolom; isian/dokumen wajib kurang → 422 `tahap_belum_lengkap` + `errors.kurang{isian[], dokumen[]}`.
- *   Tahap 1 → 2; Tahap 2 `lanjut` → 3, selain itu kasus Tidak dilanjutkan + nomor arsip (`gabung` menautkan kasus induk).
+ *   Tahap 1 → 2; Tahap 2 `lanjut` → 3, selain itu kasus Tidak dilanjutkan + nomor arsip (`gabung` menautkan kasus induk);
+ *   Tahap 3 → 4 → 5 → 6 (Tahap 5: snapshot jenis hukuman FD-17, Tahap 6 fase `ba`).
  * - `bukaKembali()`: hanya kasus Tidak dilanjutkan → Tahap 2, isian Tahap 2 dikosongkan (jalur tetap), nomor arsip dan tautan induk
  *   dilepas, dokumen lama tetap sebagai riwayat versi (FD-20).
- * - Setiap perpindahan menutup baris `dis_tahap_log` tahap lama (hari kerja, lewat) dan membuka yang baru (batas = P08).
+ * - Setiap perpindahan menutup baris `dis_tahap_log` tahap lama (hari kerja, lewat) dan membuka yang baru (batas = P02 untuk
+ *   Tahap 5, P08 untuk tahap lain; AC-D05.8).
  */
 final class AlurKasus extends LayananDisiplin
 {
@@ -36,6 +39,9 @@ final class AlurKasus extends LayananDisiplin
     private const MAKS_TEKS = 500;
 
     private const MAKS_TUJUAN = 255;
+
+    /** Tahap terakhir yang isian dan penyelesaiannya tersedia (MAKE-506); Tahap 6 dst. milik MAKE-508. */
+    private const TAHAP_TERAKHIR = 5;
 
     /** Dokumen wajib per tahap / hasil verifikasi. */
     private const DOKUMEN_TAHAP_1 = ['D1.2', 'D1.3'];
@@ -60,6 +66,8 @@ final class AlurKasus extends LayananDisiplin
                 $this->simpanTahap1($k, $in);
             } elseif ((int) $k['tahap'] === 2) {
                 $this->simpanTahap2($k, $in);
+            } elseif ((int) $k['tahap'] <= self::TAHAP_TERAKHIR) {
+                (new PemeriksaanKeputusan($this->db, $this->config))->simpan($k, $in);
             } else {
                 throw self::galatTahapBelumTersedia();
             }
@@ -86,7 +94,7 @@ final class AlurKasus extends LayananDisiplin
             $k     = $this->kunciKasus($id, $tahapKlien);
             $tahap = (int) $k['tahap'];
 
-            if ($tahap > 2) {
+            if ($tahap > self::TAHAP_TERAKHIR) {
                 throw self::galatTahapBelumTersedia();
             }
 
@@ -110,7 +118,16 @@ final class AlurKasus extends LayananDisiplin
                 return;
             }
 
-            $this->selesaikanVerifikasi($k, $hariIni, $oleh);
+            if ($tahap === 2) {
+                $this->selesaikanVerifikasi($k, $hariIni, $oleh);
+
+                return;
+            }
+
+            $lanjutan = new PemeriksaanKeputusan($this->db, $this->config);
+            $lanjutan->akhiri($k);
+            $this->mulaiTahap($k, $tahap + 1, $hariIni, $oleh);
+            $lanjutan->awali($id, $tahap + 1);
         });
 
         return (new KasusDisiplin($this->db, $this->config))->detail($akses, $id);
@@ -230,6 +247,8 @@ final class AlurKasus extends LayananDisiplin
             $wajib = self::DOKUMEN_TAHAP_1;
         } elseif ((int) $k['tahap'] === 2) {
             [$isian, $galat, $wajib] = $this->kelengkapanVerifikasi($k);
+        } elseif ((int) $k['tahap'] <= self::TAHAP_TERAKHIR) {
+            [$isian, $galat, $wajib] = (new PemeriksaanKeputusan($this->db, $this->config))->kelengkapan($k);
         }
 
         $ada = $wajib === [] ? [] : array_column($this->db->table('dis_dokumen')->distinct()->select('kode')->where('id_kasus', (int) $k['id_kasus'])
@@ -419,19 +438,7 @@ final class AlurKasus extends LayananDisiplin
             $kasus['id_kasus_induk'] = $this->indukDari($in['id_kasus_induk'], $id, $errors);
         }
 
-        if (array_key_exists('itikad_buruk', $in)) {
-            $kasus['itikad_buruk'] = self::tandaDari($in, 'itikad_buruk', 0, $errors);
-        }
-
-        if (array_key_exists('itikad_buruk_catatan', $in)) {
-            $catatan = self::teksDari($in, 'itikad_buruk_catatan', $errors);
-
-            if (! isset($errors['itikad_buruk_catatan']) && mb_strlen($catatan) > self::MAKS_TEKS) {
-                $errors['itikad_buruk_catatan'] = 'Catatan maksimal 500 karakter.';
-            }
-
-            $kasus['itikad_buruk_catatan'] = $catatan === '' ? null : $catatan;
-        }
+        $kasus += PemeriksaanKeputusan::itikadDari($in, $errors);
 
         self::lemparBilaGalat($errors);
         $now = self::sekarang();
@@ -524,7 +531,7 @@ final class AlurKasus extends LayananDisiplin
     private function mulaiTahap(array $k, int $tahap, string $hariIni, int $oleh): void
     {
         $kasus = new KasusDisiplin($this->db, $this->config);
-        $batas = $kasus->batasHari();
+        $batas = $kasus->batasHari($tahap === 5 ? 'P02' : 'P08');
 
         (new DisKasusModel($this->db))->update((int) $k['id_kasus'], [
             'tahap'       => $tahap,
