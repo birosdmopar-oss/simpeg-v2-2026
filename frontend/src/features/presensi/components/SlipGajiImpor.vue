@@ -164,18 +164,23 @@ function ulang(): void {
   galatField.value = {}
   kunciUnggah.value += 1
 }
+
+// CR-275: sel tabel pratinjau V5.
+const TH = 'whitespace-nowrap border-b border-v5-border-subtle bg-slate-50 px-4 py-3 text-[0.75rem] font-normal leading-4 text-v5-text-muted'
+const TD = 'border-b border-v5-border-subtle px-4 py-3 text-[0.875rem] leading-5 text-v5-text'
 </script>
 
 <template>
   <div class="space-y-4">
-    <UiNotice v-if="failure" tone="danger" data-testid="impor-failure">
+    <!-- CR-275: tampilan V5 (Figma Fase 5 C-02) — panel putih ber-radius V5 di dalam kartu kaca halaman, tabel pratinjau V5. -->
+    <UiNotice v-if="failure" appearance="v5" tone="danger" data-testid="impor-failure">
       {{ failure }}
       <template v-if="konflik"> Silakan unggah ulang berkas untuk membuat pratinjau baru.</template>
     </UiNotice>
 
     <!-- Langkah 1 -->
-    <section v-if="!pratinjau && !hasil" class="space-y-4 rounded-2xl border border-slate-200 bg-white p-5" aria-labelledby="impor-langkah-1">
-      <h2 id="impor-langkah-1" class="text-h5 text-slate-900">Langkah 1: Unggah Berkas</h2>
+    <section v-if="!pratinjau && !hasil" class="space-y-4 rounded-v5-lg border border-v5-border-subtle bg-white p-5" aria-labelledby="impor-langkah-1">
+      <h2 id="impor-langkah-1" class="text-[1rem] font-semibold leading-6 text-v5-text">Langkah 1: Unggah Berkas</h2>
       <UiFileField
         :key="kunciUnggah"
         label="Berkas data gaji (.xlsx / .xls)"
@@ -186,7 +191,7 @@ function ulang(): void {
         data-testid="impor-berkas"
         @change="pilihBerkas"
       />
-      <p v-if="galatField.berkas" class="text-body2 text-red-700" data-testid="impor-galat-berkas">{{ galatField.berkas }}</p>
+      <p v-if="galatField.berkas" class="text-[0.8125rem] leading-5 text-danger-strong" data-testid="impor-galat-berkas">{{ galatField.berkas }}</p>
       <div class="max-w-xs">
         <UiMonthPicker
           v-model="filter"
@@ -195,7 +200,7 @@ function ulang(): void {
           :invalid="Boolean(galatField.filter_bulan)"
           data-testid="impor-filter"
         />
-        <p class="mt-1 text-caption text-slate-500">
+        <p class="mt-1 text-[0.75rem] leading-4 text-v5-text-muted">
           Filter periode (opsional): bila berkas berisi banyak periode, hanya baris periode ini yang divalidasi dan disimpan.
         </p>
       </div>
@@ -207,10 +212,10 @@ function ulang(): void {
     <!-- Langkah 2 -->
     <section v-if="pratinjau" class="space-y-4" aria-labelledby="impor-langkah-2" data-testid="impor-pratinjau">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="impor-langkah-2" class="text-h5 text-slate-900">
+        <h2 id="impor-langkah-2" class="text-[1rem] font-semibold leading-6 text-v5-text">
           Langkah 2: Pratinjau &amp; Validasi<template v-if="pratinjau.filter"> · {{ labelPeriode(pratinjau.filter) }}</template>
         </h2>
-        <UiButton ref="batalEl" variant="secondary" appearance="outline" size="sm" :disabled="memproses" data-testid="impor-batal" @click="ulang">Batal</UiButton>
+        <UiButton ref="batalEl" variant="secondary" appearance="v5" :disabled="memproses" data-testid="impor-batal" @click="ulang">Batal</UiButton>
       </div>
       <div class="grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="impor-ringkasan">
         <UiStatTile label="Total Baris" :value="pratinjau.baris.length" />
@@ -218,26 +223,26 @@ function ulang(): void {
         <UiStatTile label="Duplikat" :value="pratinjau.ringkasan.duplikat" />
         <UiStatTile label="Galat" :value="pratinjau.ringkasan.galat" />
       </div>
-      <UiNotice v-if="pratinjau.ringkasan.galat > 0" tone="warning">
+      <UiNotice v-if="pratinjau.ringkasan.galat > 0" appearance="v5" tone="warning">
         Ditemukan {{ pratinjau.ringkasan.galat }} baris bermasalah. Baris bermasalah dilewati saat penyimpanan; perbaiki berkas lalu unggah ulang bila perlu.
       </UiNotice>
 
-      <div class="scrollbar-slim max-h-[60vh] overflow-auto rounded-2xl border border-slate-200 bg-white" data-testid="impor-tabel">
-        <table class="min-w-full text-sm">
-          <thead class="sticky top-0 z-10 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+      <div class="scrollbar-slim max-h-[60vh] overflow-auto rounded-v5-lg border border-v5-border-subtle bg-white" data-testid="impor-tabel">
+        <table class="w-full min-w-[44rem] border-collapse text-left">
+          <thead class="sticky top-0 z-10">
             <tr>
-              <th class="px-3 py-2">Sheet</th>
-              <th class="px-3 py-2">Baris</th>
-              <th class="px-3 py-2">NIP</th>
-              <th class="px-3 py-2">Nama Pegawai</th>
-              <th class="px-3 py-2">Periode</th>
-              <th class="px-3 py-2">Status</th>
-              <th class="px-3 py-2">Keterangan</th>
+              <th scope="col" :class="TH">Sheet</th>
+              <th scope="col" :class="TH">Baris</th>
+              <th scope="col" :class="TH">NIP</th>
+              <th scope="col" :class="TH">Nama Pegawai</th>
+              <th scope="col" :class="TH">Periode</th>
+              <th scope="col" :class="TH">Status</th>
+              <th scope="col" :class="TH">Keterangan</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
+          <tbody>
             <tr v-if="pratinjau.baris.length === 0">
-              <td colspan="7" class="px-3 py-6 text-center text-slate-500">Berkas tidak berisi baris data.</td>
+              <td colspan="7" class="px-4 py-6 text-center text-[0.875rem] text-v5-text-secondary">Berkas tidak berisi baris data.</td>
             </tr>
             <tr
               v-for="b in pratinjau.baris"
@@ -246,33 +251,33 @@ function ulang(): void {
               :data-status="b.status"
               :data-testid="`impor-baris-${b.sheet}-${b.nomor}`"
             >
-              <td class="whitespace-nowrap px-3 py-2 text-slate-600">{{ b.sheet }}</td>
-              <td class="px-3 py-2 tabular-nums text-slate-600">{{ b.nomor }}</td>
-              <td class="whitespace-nowrap px-3 py-2 tabular-nums text-slate-800">{{ b.nip ?? '-' }}</td>
-              <td class="px-3 py-2 text-slate-800">{{ b.nama ?? '-' }}</td>
-              <td class="whitespace-nowrap px-3 py-2 text-slate-600">{{ labelPeriode(b.periode) }}</td>
-              <td class="px-3 py-2">
-                <UiBadge :tone="STATUS[b.status]?.tone ?? 'neutral'" size="sm">{{ STATUS[b.status]?.label ?? b.status }}</UiBadge>
+              <td :class="[TD, 'whitespace-nowrap text-v5-text-secondary']">{{ b.sheet }}</td>
+              <td :class="[TD, 'tabular-nums text-v5-text-secondary']">{{ b.nomor }}</td>
+              <td :class="[TD, 'whitespace-nowrap tabular-nums']">{{ b.nip ?? '-' }}</td>
+              <td :class="TD">{{ b.nama ?? '-' }}</td>
+              <td :class="[TD, 'whitespace-nowrap text-v5-text-secondary']">{{ labelPeriode(b.periode) }}</td>
+              <td :class="TD">
+                <UiBadge :tone="STATUS[b.status]?.tone ?? 'neutral'" size="sm" dot>{{ STATUS[b.status]?.label ?? b.status }}</UiBadge>
               </td>
-              <td class="px-3 py-2">
-                <ul v-if="b.galat.length > 0" class="list-disc space-y-0.5 pl-4 text-red-700">
+              <td :class="TD">
+                <ul v-if="b.galat.length > 0" class="list-disc space-y-0.5 pl-4 text-danger-strong">
                   <li v-for="(g, i) in b.galat" :key="i">{{ g.pesan }}</li>
                 </ul>
-                <span v-else class="text-slate-500">{{ keterangan(b) }}</span>
+                <span v-else class="text-v5-text-secondary">{{ keterangan(b) }}</span>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      <div class="space-y-1 rounded-2xl border border-slate-200 bg-white p-4" data-testid="impor-timpa">
+      <div class="space-y-1 rounded-v5-lg border border-v5-border-subtle bg-white p-4" data-testid="impor-timpa">
         <UiCheckbox v-model="timpa" label="Timpa data yang sudah ada" :disabled="memproses" />
-        <p class="pl-7 text-caption text-slate-500">
+        <p class="pl-7 text-[0.75rem] leading-4 text-v5-text-muted">
           Bila dicentang, data pegawai pada periode yang sama diperbarui dengan data dari berkas; bila tidak, baris duplikat dilewati.
         </p>
       </div>
 
-      <p v-if="tokenHabis" class="text-right text-body2 text-slate-600" data-testid="impor-token-habis">
+      <p v-if="tokenHabis" class="text-right text-[0.875rem] leading-5 text-v5-text-secondary" data-testid="impor-token-habis">
         Pratinjau ini tidak berlaku lagi. Gunakan Batal untuk mengunggah ulang berkas.
       </p>
       <div v-else class="flex justify-end">
@@ -281,8 +286,8 @@ function ulang(): void {
     </section>
 
     <!-- Hasil -->
-    <section v-if="hasil" class="space-y-4 rounded-2xl border border-slate-200 bg-white p-5" aria-labelledby="impor-hasil" data-testid="impor-hasil">
-      <h2 id="impor-hasil" class="text-h5 text-slate-900">Proses Impor Selesai</h2>
+    <section v-if="hasil" class="space-y-4 rounded-v5-lg border border-v5-border-subtle bg-white p-5" aria-labelledby="impor-hasil" data-testid="impor-hasil">
+      <h2 id="impor-hasil" class="text-[1rem] font-semibold leading-6 text-v5-text">Proses Impor Selesai</h2>
       <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <UiStatTile label="Baris Baru" :value="hasil.disisip" />
         <UiStatTile label="Diperbarui" :value="hasil.diperbarui" />
@@ -290,14 +295,14 @@ function ulang(): void {
         <UiStatTile label="Gagal" :value="hasil.gagal" />
       </div>
       <div v-if="hasil.baris.some((b) => b.galat.length > 0)">
-        <h3 class="mb-1 text-body2 font-semibold text-red-700">Rincian baris yang gagal</h3>
-        <ul class="list-disc space-y-0.5 pl-5 text-body2 text-red-700" data-testid="impor-hasil-galat">
+        <h3 class="mb-1 text-[0.875rem] font-semibold leading-5 text-danger-strong">Rincian baris yang gagal</h3>
+        <ul class="list-disc space-y-0.5 pl-5 text-[0.875rem] leading-5 text-danger-strong" data-testid="impor-hasil-galat">
           <template v-for="b in hasil.baris" :key="`${b.nip}-${b.periode}`">
             <li v-for="(g, i) in b.galat" :key="i">{{ labelGalat(g) }}</li>
           </template>
         </ul>
       </div>
-      <UiButton variant="secondary" appearance="outline" data-testid="impor-ulang" @click="ulang">Impor Berkas Lain</UiButton>
+      <UiButton variant="secondary" appearance="v5" data-testid="impor-ulang" @click="ulang">Impor Berkas Lain</UiButton>
     </section>
 
     <ConfirmDialog

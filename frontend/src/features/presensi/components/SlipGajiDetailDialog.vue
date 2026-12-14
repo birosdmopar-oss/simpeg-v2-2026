@@ -21,29 +21,30 @@ const emit = defineEmits<{ 'update:open': [value: boolean]; cetak: [] }>()
 <template>
   <DialogRoot :open="open" @update:open="emit('update:open', $event)">
     <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
+      <!-- CR-275: kulit modal V5 (backdrop terang ber-blur, radius dan bayangan V5); struktur dan isi tidak berubah. -->
+      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/20 backdrop-blur-[6px]" />
       <DialogContent
-        class="scrollbar-slim fixed left-1/2 top-1/2 z-50 max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
+        class="scrollbar-slim fixed left-1/2 top-1/2 z-50 max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-v5-xl border border-white/75 bg-white p-6 shadow-v5-glass-thick focus:outline-none"
         data-testid="slip-detail-dialog"
       >
         <div class="mb-4 flex items-start justify-between gap-3">
           <div>
-            <DialogTitle class="text-h5 text-slate-900">Rincian Komponen Slip Gaji</DialogTitle>
-            <DialogDescription class="text-body2 text-slate-500">Melihat rincian tidak mengubah status slip.</DialogDescription>
+            <DialogTitle class="text-[1.375rem] font-semibold leading-[1.875rem] tracking-[-0.3px] text-v5-text">Rincian Komponen Slip Gaji</DialogTitle>
+            <DialogDescription class="mt-1 text-[0.8125rem] leading-5 text-v5-text-muted">Melihat rincian tidak mengubah status slip.</DialogDescription>
           </div>
-          <DialogClose class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Tutup">
+          <DialogClose class="-mr-1 grid h-9 w-9 shrink-0 place-items-center rounded-full text-v5-text-muted transition hover:bg-slate-100 hover:text-v5-text" aria-label="Tutup">
             <X class="h-5 w-5" aria-hidden="true" />
           </DialogClose>
         </div>
 
         <UiContentSkeleton v-if="memuat" varian="detail" label="Memuat rincian" class="py-8" />
-        <UiNotice v-else-if="error" tone="danger" data-testid="slip-detail-error">{{ error }}</UiNotice>
+        <UiNotice v-else-if="error" appearance="v5" tone="danger" data-testid="slip-detail-error">{{ error }}</UiNotice>
 
         <template v-else-if="slip">
           <!-- CR-204 (permintaan Horii 02-12): lajur grid minmax(0,1fr) + baris/dd min-w-0 sehingga isi panjang (badge status,
                Satker/Unit, Jabatan) membungkus di dalam kotak, tidak menimpa lajur sebelah. Di < sm label di atas nilai
                sehingga nilai (mis. NIP 18 digit) mendapat lebar penuh kotak dan tidak terpotong di tengah angka. -->
-          <dl class="grid gap-x-6 gap-y-2 rounded-xl bg-slate-50 p-4 text-body2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:gap-y-1" data-testid="slip-detail-identitas">
+          <dl class="grid gap-x-6 gap-y-2 rounded-v5-lg border border-v5-border-subtle bg-white p-4 text-body2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:gap-y-1" data-testid="slip-detail-identitas">
             <div class="flex min-w-0 flex-col sm:flex-row sm:gap-2"><dt class="shrink-0 text-slate-500 sm:w-28">Nama</dt><dd class="min-w-0 break-words font-semibold text-slate-900">{{ slip.pegawai.nama ?? '-' }}</dd></div>
             <div class="flex min-w-0 flex-col sm:flex-row sm:gap-2"><dt class="shrink-0 text-slate-500 sm:w-28">Periode</dt><dd class="min-w-0 break-words font-semibold text-slate-900">{{ slip.label || labelPeriode(slip.periode) }}</dd></div>
             <div class="flex min-w-0 flex-col sm:flex-row sm:gap-2"><dt class="shrink-0 text-slate-500 sm:w-28">NIP</dt><dd class="min-w-0 font-semibold tabular-nums text-slate-900">{{ slip.nip }}</dd></div>
@@ -94,7 +95,7 @@ const emit = defineEmits<{ 'update:open': [value: boolean]; cetak: [] }>()
         </template>
 
         <div class="mt-6 flex flex-wrap justify-end gap-2">
-          <UiButton variant="secondary" appearance="outline" @click="emit('update:open', false)">Tutup</UiButton>
+          <UiButton variant="secondary" appearance="v5" @click="emit('update:open', false)">Tutup</UiButton>
           <UiButton v-if="slip?.aksi.cetak" :loading="mencetak" data-testid="slip-detail-cetak" @click="emit('cetak')">
             <Printer class="h-4 w-4" aria-hidden="true" /> Cetak PDF
           </UiButton>

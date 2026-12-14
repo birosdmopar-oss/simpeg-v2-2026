@@ -63,25 +63,26 @@ async function simpan(event: Event): Promise<void> {
 <template>
   <DialogRoot :open="open" @update:open="(v) => !menyimpan && emit('update:open', v)">
     <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
+      <!-- CR-275: kulit modal V5 (backdrop terang ber-blur, radius dan bayangan V5); struktur dan isi tidak berubah. -->
+      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/20 backdrop-blur-[6px]" />
       <DialogContent
-        class="scrollbar-slim fixed left-1/2 top-1/2 z-50 max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
+        class="scrollbar-slim fixed left-1/2 top-1/2 z-50 max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-v5-xl border border-white/75 bg-white p-6 shadow-v5-glass-thick focus:outline-none"
         data-testid="slip-koreksi-dialog"
       >
         <div class="mb-4 flex items-start justify-between gap-3">
           <div>
-            <DialogTitle class="text-h5 text-slate-900">Koreksi Data Komponen Gaji</DialogTitle>
-            <DialogDescription class="text-body2 text-slate-500">
+            <DialogTitle class="text-[1.375rem] font-semibold leading-[1.875rem] tracking-[-0.3px] text-v5-text">Koreksi Data Komponen Gaji</DialogTitle>
+            <DialogDescription class="mt-1 text-[0.8125rem] leading-5 text-v5-text-muted">
               {{ slip?.pegawai.nama ?? '-' }} · NIP {{ slip?.nip }} · {{ slip ? slip.label || labelPeriode(slip.periode) : '' }}
             </DialogDescription>
           </div>
-          <DialogClose :disabled="menyimpan" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50" aria-label="Tutup">
+          <DialogClose :disabled="menyimpan" class="-mr-1 grid h-9 w-9 shrink-0 place-items-center rounded-full text-v5-text-muted transition hover:bg-slate-100 hover:text-v5-text disabled:opacity-50" aria-label="Tutup">
             <X class="h-5 w-5" aria-hidden="true" />
           </DialogClose>
         </div>
 
         <form novalidate data-testid="slip-koreksi-form" @submit="simpan">
-          <UiNotice v-if="formError" tone="danger" class="mb-4" data-testid="slip-koreksi-error">{{ formError }}</UiNotice>
+          <UiNotice v-if="formError" appearance="v5" tone="danger" class="mb-4" data-testid="slip-koreksi-error">{{ formError }}</UiNotice>
 
           <div class="grid gap-6 min-[601px]:grid-cols-2">
             <fieldset>
@@ -119,7 +120,7 @@ async function simpan(event: Event): Promise<void> {
                   :data-testid="`slip-koreksi-${k}`"
                 />
               </div>
-              <UiNotice tone="info" class="mt-4">
+              <UiNotice appearance="v5" tone="info" class="mt-4">
                 Uang makan dihitung otomatis dari presensi SIMPEG (bulan sebelumnya) saat slip dibuka dan tidak dapat dikoreksi di sini.
                 Format nilai: angka dengan titik desimal, mis. 4500000.00.
               </UiNotice>
@@ -127,7 +128,7 @@ async function simpan(event: Event): Promise<void> {
           </div>
 
           <div class="mt-6 flex flex-wrap justify-end gap-2">
-            <UiButton variant="secondary" appearance="outline" :disabled="menyimpan" @click="emit('update:open', false)">Batal</UiButton>
+            <UiButton variant="secondary" appearance="v5" :disabled="menyimpan" @click="emit('update:open', false)">Batal</UiButton>
             <UiButton type="submit" :loading="menyimpan" data-testid="slip-koreksi-simpan">Simpan Perubahan</UiButton>
           </div>
         </form>

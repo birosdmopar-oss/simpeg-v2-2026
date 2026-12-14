@@ -103,7 +103,8 @@ describe('SlipGajiKelolaPage — Monitoring', () => {
     await mountPage()
     expect(periodeDiminta.length).toBe(2)
     expect(periodeDiminta[1]).toBe('2020-01')
-    expect(testid('slipgaji-ringkasan')?.textContent).toMatch(/2\s*Total Data/)
+    // CR-275: stat tile berikon (label di atas angka, Figma C-01).
+    expect(testid('slipgaji-ringkasan')?.textContent).toMatch(/Total Data\s*2/)
     expect(testid('slipgaji-status-11')?.textContent).toContain('Belum Dibuka')
     expect(testid('slipgaji-status-12')?.textContent).toContain('Sudah Dibuka')
     expect(testid('slipgaji-row-12')?.textContent).toContain('4 Oktober 2026, 10:00 WIB')
@@ -304,5 +305,49 @@ describe('SlipGajiMonitoring — kosong tidak tampil sebelum data dimuat (CR-267
     get.mockImplementation(((url: string) => (url === '/slip-gaji' ? gagal(500) : ok([]))) as never)
     await mountPage()
     expect(testid('slipgaji-kosong')).toBeNull()
+  })
+})
+
+describe('CR-275: tampilan V5 (Figma Fase 5 C-01/C-02)', () => {
+  it('satu kartu kaca "Kelola Slip Gaji" berisi keterangan, tab, stat tile berikon, filter berlabel, dan tabel V5', async () => {
+    server()
+    await mountPage()
+    const panel = testid('slip-kelola-panel')
+    expect(panel?.getAttribute('data-glass')).toBe('true')
+    expect(panel?.querySelector('header h2')?.textContent).toBe('Kelola Slip Gaji')
+    expect(document.body.querySelector('[data-testid="slip-gaji-kelola-page"] h1')?.className).toContain('sr-only')
+    expect(testid('slip-kelola-keterangan')?.textContent).toContain('Monitor dan kelola slip gaji seluruh pegawai.')
+    expect(panel?.querySelector('[data-testid="slip-kelola-tabs"]')).not.toBeNull()
+    expect(panel?.querySelectorAll('[data-testid="slipgaji-ringkasan"] svg').length).toBe(3)
+    const label = Array.from(panel?.querySelectorAll('label') ?? []).map((l) => l.textContent?.trim())
+    expect(label).toEqual(expect.arrayContaining(['Periode', 'Unit / Satker', 'Status']))
+    expect(panel?.querySelector('[data-testid="slipgaji-table-scroll"]')).not.toBeNull()
+  })
+
+  it('tidak ada data yang cocok → UiStateMessage di dalam kartu, tabel tidak dirender', async () => {
+    server({ ...DAFTAR([]), ringkasan: { jumlah: '5', dibuka: '1', belum_dibuka: '4' } })
+    await mountPage()
+    expect(testid('slipgaji-kosong')?.querySelector('[data-ui="state-message"]')?.textContent).toContain('Tidak ada data slip gaji yang cocok.')
+    expect(testid('slipgaji-table-scroll')).toBeNull()
+  })
+
+  it('tab Impor: panel Langkah 1 di dalam kartu kaca yang sama', async () => {
+    server()
+    await mountPage()
+    tombol('Impor')?.click()
+    await flushPromises()
+    const panel = testid('slip-kelola-panel')
+    expect(panel?.textContent).toContain('Langkah 1: Unggah Berkas')
+    expect(panel?.querySelector('[data-testid="impor-validasi"]')).not.toBeNull()
+    expect(testid('slipgaji-ringkasan')).toBeNull()
+  })
+
+  it('dialog Rincian memakai kulit modal V5 dengan tombol Tutup Secondary V5', async () => {
+    server()
+    const wrapper = await mountPage()
+    await selectRowAction(wrapper, 'slipgaji-actions-11', 'lihat')
+    await flushPromises()
+    expect(testid('slip-detail-dialog')?.className).toContain('rounded-v5-xl')
+    expect(tombol('Tutup')?.className).toContain('bg-v5-disabled')
   })
 })
