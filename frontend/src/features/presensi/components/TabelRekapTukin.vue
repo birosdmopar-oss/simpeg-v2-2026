@@ -41,9 +41,9 @@ const TH = 'border-b border-v5-border-subtle !bg-slate-50 text-[0.75rem] font-no
           <th scope="col" rowspan="2" :class="TH" class="min-w-[16rem] px-3 py-2.5">Unit Es. I</th>
           <th scope="col" rowspan="2" :class="TH" class="min-w-[16rem] px-3 py-2.5">Unit Es. II</th>
           <th scope="colgroup" colspan="6" :class="TH" class="h-10 px-3 py-2 text-center">Jumlah Pengurangan (%)</th>
-          <th scope="col" rowspan="2" :class="TH" class="px-3 py-3.5 text-right">Total Pengurangan Presensi (%)</th>
-          <th scope="col" rowspan="2" :class="TH" class="px-3 py-3.5 text-right">Total Pengurangan SKP (%)</th>
-          <th scope="col" rowspan="2" :class="TH" class="px-3 py-3.5 text-right">Total Potongan (%)</th>
+          <th scope="col" rowspan="2" :class="TH" class="px-3 py-2.5 text-right">Total Pengurangan Presensi (%)</th>
+          <th scope="col" rowspan="2" :class="TH" class="px-3 py-2.5 text-right">Total Pengurangan SKP (%)</th>
+          <th scope="col" rowspan="2" :class="TH" class="px-3 py-2.5 text-right">Total Potongan (%)</th>
           <th scope="col" rowspan="2" :class="TH" class="min-w-[16rem] px-3 py-2.5">Keterangan</th>
         </tr>
         <tr>
