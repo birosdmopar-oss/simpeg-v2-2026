@@ -2,7 +2,8 @@
 /**
  * Laporan Tukin — daftar pegawai (PRD 5C §7.3; role 1, 3; varian Instansi Lain role 1). `GET presensi/tukin/pegawai[-il]`:
  * filter Unit/Satker (role 1), Jenis Pegawai, Cari; Bulan dipakai saat membuka/mengunduh laporan per pegawai (daftar
- * sendiri tidak bergantung bulan). Aksi ⋮: Lihat laporan, Unduh PDF. Tanpa frame Figma (QAUI-005) → pola Status Layanan.
+ * sendiri tidak bergantung bulan). Aksi baris: dua tombol ikon (Lihat laporan, Unduh PDF). CR-276: tampilan V5 mengikuti
+ * Figma Fase 5 D-01 (kartu kaca; aksi baris tetap tombol ikon, bukan ⋮).
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'

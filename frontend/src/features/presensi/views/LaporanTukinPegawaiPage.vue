@@ -126,71 +126,71 @@ async function unduhPdf(): Promise<void> {
           <UiButton v-if="!saya" variant="secondary" appearance="v5" data-testid="tukin-kembali" @click="router.back()">
             <ChevronLeft class="h-4 w-4" aria-hidden="true" /> Kembali
           </UiButton>
-          <UiButton :disabled="mengunduh || data === null" data-testid="tukin-unduh-pdf" @click="unduhPdf">
+          <UiButton appearance="v5" :disabled="mengunduh || data === null" data-testid="tukin-unduh-pdf" @click="unduhPdf">
             <Download class="h-4 w-4" aria-hidden="true" /> Unduh PDF
           </UiButton>
         </template>
 
-      <div class="flex flex-col gap-4">
-      <p class="text-[0.875rem] leading-5 text-v5-text-secondary">Rincian kehadiran dan potongan tunjangan kinerja per bulan.</p>
-      <div class="w-full sm:max-w-xs"><UiTextField v-model="bulan" type="month" label="Bulan" placeholder="bb/tttt" required /></div>
+        <div class="flex flex-col gap-4">
+          <p class="text-[0.875rem] leading-5 text-v5-text-secondary">Rincian kehadiran dan potongan tunjangan kinerja per bulan.</p>
+          <div class="w-full sm:max-w-xs"><UiTextField v-model="bulan" type="month" label="Bulan" placeholder="bb/tttt" required /></div>
 
-      <div v-if="galat" data-testid="tukin-laporan-galat"><UiStateMessage type="error" :title="galat" compact /></div>
-      <UiNotice v-if="noticeUnduh" appearance="v5" tone="danger" data-testid="tukin-unduh-galat">{{ noticeUnduh }}</UiNotice>
-      <UiContentSkeleton v-if="memuat && data === null" varian="detail" data-testid="tukin-memuat" />
+          <div v-if="galat" data-testid="tukin-laporan-galat"><UiStateMessage type="error" :title="galat" compact /></div>
+          <UiNotice v-if="noticeUnduh" appearance="v5" tone="danger" data-testid="tukin-unduh-galat">{{ noticeUnduh }}</UiNotice>
+          <UiContentSkeleton v-if="memuat && data === null" varian="detail" data-testid="tukin-memuat" />
 
-      <template v-if="data">
-        <section class="rounded-v5-lg border border-v5-border-subtle bg-white p-5" aria-labelledby="tukin-judul-identitas">
-          <h2 id="tukin-judul-identitas" class="mb-3 text-[1rem] font-semibold leading-6 text-v5-text">Identitas</h2>
-          <dl class="grid gap-x-8 gap-y-2 text-body2 sm:grid-cols-2 xl:grid-cols-3" data-testid="tukin-identitas">
-            <div><dt class="text-v5-text-secondary">Nama</dt><dd class="font-medium text-v5-text">{{ data.identitas.nama }}</dd></div>
-            <div><dt class="text-v5-text-secondary">NIP</dt><dd class="font-medium text-v5-text">{{ data.identitas.nip }}</dd></div>
-            <div v-if="data.identitas.gol_ruang"><dt class="text-v5-text-secondary">Gol/Ruang</dt><dd class="font-medium text-v5-text">{{ data.identitas.gol_ruang }}</dd></div>
-            <div><dt class="text-v5-text-secondary">Jabatan</dt><dd class="font-medium text-v5-text">{{ data.identitas.jabatan || '-' }}</dd></div>
-            <div><dt class="text-v5-text-secondary">Satker</dt><dd class="font-medium text-v5-text">{{ data.identitas.satker || '-' }}</dd></div>
-            <div v-if="data.identitas.kelas_jabatan !== null"><dt class="text-v5-text-secondary">Kelas Jabatan</dt><dd class="font-medium text-v5-text">{{ data.identitas.kelas_jabatan }}</dd></div>
-            <div><dt class="text-v5-text-secondary">Predikat SKP</dt><dd class="font-medium text-v5-text" data-testid="tukin-predikat-skp">{{ data.identitas.predikat_skp || '-' }}</dd></div>
-            <div>
-              <dt class="text-v5-text-secondary">Periode</dt>
-              <dd class="font-medium text-v5-text" data-testid="tukin-periode">
-                {{ tgl(data.periode.awal) }} s.d. {{ tgl(data.periode.akhir) }}
-                <span class="font-normal text-v5-text-secondary">({{ data.periode.sumber === 'bkn' ? 'ketetapan BKN' : 'periode bawaan' }})</span>
-              </dd>
-            </div>
-          </dl>
-          <p v-if="berjalan" class="mt-3 text-body2 text-v5-text-secondary" data-testid="tukin-berjalan">Periode berjalan: dihitung sampai {{ tgl(data.periode.dihitung_sampai) }}.</p>
-        </section>
+          <template v-if="data">
+            <section class="rounded-v5-lg border border-v5-border-subtle bg-white p-5" aria-labelledby="tukin-judul-identitas">
+              <h2 id="tukin-judul-identitas" class="mb-3 text-[1rem] font-semibold leading-6 text-v5-text">Identitas</h2>
+              <dl class="grid gap-x-8 gap-y-2 text-body2 sm:grid-cols-2 xl:grid-cols-3" data-testid="tukin-identitas">
+                <div><dt class="text-v5-text-secondary">Nama</dt><dd class="font-medium text-v5-text">{{ data.identitas.nama }}</dd></div>
+                <div><dt class="text-v5-text-secondary">NIP</dt><dd class="font-medium text-v5-text">{{ data.identitas.nip }}</dd></div>
+                <div v-if="data.identitas.gol_ruang"><dt class="text-v5-text-secondary">Gol/Ruang</dt><dd class="font-medium text-v5-text">{{ data.identitas.gol_ruang }}</dd></div>
+                <div><dt class="text-v5-text-secondary">Jabatan</dt><dd class="font-medium text-v5-text">{{ data.identitas.jabatan || '-' }}</dd></div>
+                <div><dt class="text-v5-text-secondary">Satker</dt><dd class="font-medium text-v5-text">{{ data.identitas.satker || '-' }}</dd></div>
+                <div v-if="data.identitas.kelas_jabatan !== null"><dt class="text-v5-text-secondary">Kelas Jabatan</dt><dd class="font-medium text-v5-text">{{ data.identitas.kelas_jabatan }}</dd></div>
+                <div><dt class="text-v5-text-secondary">Predikat SKP</dt><dd class="font-medium text-v5-text" data-testid="tukin-predikat-skp">{{ data.identitas.predikat_skp || '-' }}</dd></div>
+                <div>
+                  <dt class="text-v5-text-secondary">Periode</dt>
+                  <dd class="font-medium text-v5-text" data-testid="tukin-periode">
+                    {{ tgl(data.periode.awal) }} s.d. {{ tgl(data.periode.akhir) }}
+                    <span class="font-normal text-v5-text-secondary">({{ data.periode.sumber === 'bkn' ? 'ketetapan BKN' : 'periode bawaan' }})</span>
+                  </dd>
+                </div>
+              </dl>
+              <p v-if="berjalan" class="mt-3 text-body2 text-v5-text-secondary" data-testid="tukin-berjalan">Periode berjalan: dihitung sampai {{ tgl(data.periode.dihitung_sampai) }}.</p>
+            </section>
 
-        <section class="rounded-v5-lg border border-v5-border-subtle bg-white p-5" aria-labelledby="tukin-judul-harian">
-          <h2 id="tukin-judul-harian" class="text-[1rem] font-semibold leading-6 text-v5-text">Rekap Harian</h2>
-          <p class="mb-3 mt-0.5 text-[0.8125rem] leading-5 text-v5-text-muted">Warna baris mengikuti jenis hari; kode kejadian ada di kolom Status.</p>
-          <TabelHarianTukin :harian="data.harian" />
-          <div class="mt-4"><LegendaStatusPresensi /></div>
-        </section>
+            <section class="rounded-v5-lg border border-v5-border-subtle bg-white p-5" aria-labelledby="tukin-judul-harian">
+              <h2 id="tukin-judul-harian" class="text-[1rem] font-semibold leading-6 text-v5-text">Rekap Harian</h2>
+              <p class="mb-3 mt-0.5 text-[0.8125rem] leading-5 text-v5-text-muted">Warna baris mengikuti jenis hari; kode kejadian ada di kolom Status.</p>
+              <TabelHarianTukin :harian="data.harian" />
+              <div class="mt-4"><LegendaStatusPresensi /></div>
+            </section>
 
-        <section class="rounded-v5-lg border border-v5-border-subtle bg-white p-5" aria-labelledby="tukin-judul-ringkasan">
-          <h2 id="tukin-judul-ringkasan" class="mb-3 text-[1rem] font-semibold leading-6 text-v5-text">Ringkasan</h2>
-          <ul class="mb-4 flex flex-wrap gap-2" data-testid="tukin-jumlah">
-            <li v-for="k in KODE_JUMLAH" :key="k" class="rounded-v5-md border border-v5-border-subtle px-3 py-1.5 text-[0.875rem] leading-5" :data-kode="k">
-              <span class="font-semibold text-v5-text">{{ k }}</span> <span class="text-v5-text-secondary">{{ data.jumlah[k] ?? 0 }}</span>
-            </li>
-          </ul>
-          <dl class="grid gap-x-8 gap-y-2 text-body2 sm:grid-cols-2 xl:grid-cols-3" data-testid="tukin-rincian">
-            <div v-for="[kunci, label] in KOLOM_RINCIAN" :key="kunci">
-              <dt class="text-v5-text-secondary">Potongan {{ label }}</dt>
-              <dd class="font-medium text-v5-text" :data-kolom="kunci">{{ persenId(data.rincian[kunci] ?? '0') }}</dd>
-            </div>
-            <div><dt class="text-v5-text-secondary">Total presensi</dt><dd class="font-medium text-v5-text" data-testid="tukin-total-presensi">{{ persenId(data.total_presensi) }}</dd></div>
-            <div><dt class="text-v5-text-secondary">Total SKP</dt><dd class="font-medium text-v5-text" data-testid="tukin-total-skp">{{ persenId(data.total_skp) }}</dd></div>
-            <div><dt class="text-v5-text-secondary">Total potongan</dt><dd class="text-h6 font-semibold text-v5-text" data-testid="tukin-total-potongan">{{ persenId(data.total_potongan) }}</dd></div>
-          </dl>
-          <UiNotice v-if="data.penyesuaian" appearance="v5" tone="info" class="mt-4" data-testid="tukin-penyesuaian">
-            Penyesuaian Tukin {{ persenId(data.penyesuaian.persen) }}: {{ data.penyesuaian.alasan }}
-          </UiNotice>
-          <p v-if="data.keterangan" class="mt-4 whitespace-pre-line text-[0.875rem] leading-5 text-v5-text-secondary" data-testid="tukin-keterangan">{{ data.keterangan }}</p>
-        </section>
-      </template>
-      </div>
+            <section class="rounded-v5-lg border border-v5-border-subtle bg-white p-5" aria-labelledby="tukin-judul-ringkasan">
+              <h2 id="tukin-judul-ringkasan" class="mb-3 text-[1rem] font-semibold leading-6 text-v5-text">Ringkasan</h2>
+              <ul class="mb-4 flex flex-wrap gap-2" data-testid="tukin-jumlah">
+                <li v-for="k in KODE_JUMLAH" :key="k" class="rounded-v5-md border border-v5-border-subtle px-3 py-1.5 text-[0.875rem] leading-5" :data-kode="k">
+                  <span class="font-semibold text-v5-text">{{ k }}</span> <span class="text-v5-text-secondary">{{ data.jumlah[k] ?? 0 }}</span>
+                </li>
+              </ul>
+              <dl class="grid gap-x-8 gap-y-2 text-body2 sm:grid-cols-2 xl:grid-cols-3" data-testid="tukin-rincian">
+                <div v-for="[kunci, label] in KOLOM_RINCIAN" :key="kunci">
+                  <dt class="text-v5-text-secondary">Potongan {{ label }}</dt>
+                  <dd class="font-medium text-v5-text" :data-kolom="kunci">{{ persenId(data.rincian[kunci] ?? '0') }}</dd>
+                </div>
+                <div><dt class="text-v5-text-secondary">Total presensi</dt><dd class="font-medium text-v5-text" data-testid="tukin-total-presensi">{{ persenId(data.total_presensi) }}</dd></div>
+                <div><dt class="text-v5-text-secondary">Total SKP</dt><dd class="font-medium text-v5-text" data-testid="tukin-total-skp">{{ persenId(data.total_skp) }}</dd></div>
+                <div><dt class="text-v5-text-secondary">Total potongan</dt><dd class="text-h6 font-semibold text-v5-text" data-testid="tukin-total-potongan">{{ persenId(data.total_potongan) }}</dd></div>
+              </dl>
+              <UiNotice v-if="data.penyesuaian" appearance="v5" tone="info" class="mt-4" data-testid="tukin-penyesuaian">
+                Penyesuaian Tukin {{ persenId(data.penyesuaian.persen) }}: {{ data.penyesuaian.alasan }}
+              </UiNotice>
+              <p v-if="data.keterangan" class="mt-4 whitespace-pre-line text-[0.875rem] leading-5 text-v5-text-secondary" data-testid="tukin-keterangan">{{ data.keterangan }}</p>
+            </section>
+          </template>
+        </div>
       </UiCard>
     </div>
   </RedesignShell>
