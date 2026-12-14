@@ -378,9 +378,9 @@ final class PemeriksaanKeputusanTest extends DatabaseTestCase
             $res = $this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 5]);
             $this->harapGalat($res, 422, 'isian_tidak_konsisten');
             $this->assertSame(
-                ['penandatangan_sebagai' => PemeriksaanKeputusan::PESAN_PLT],
+                ['penandatangan_sebagai' => [PemeriksaanKeputusan::PESAN_PLT]],
                 $this->json($res)['errors'],
-                $kasusUji
+                $kasusUji,
             );
             $this->assertSame(5, $this->data($this->kirim('get', "kasus/{$id}"))['kasus']['tahap'], "{$kasusUji}: tetap di Tahap 5");
         }
