@@ -4,7 +4,7 @@
 **Branch:** `fitur/disiplin-dbv-504` (ditumpuk di `fitur/disiplin-cr-264` @`fe91d11a`, yang bercabang dari `fitur/disiplin`
 @`370328ac`). Migration, test skema, dan kode BE sudah ada. FE (MAKE-507) **ditahan** sampai DBV-504 disetujui DB Validator.
 
-**Status:** ⏳ menunggu review DB Validator.
+**Status:** ⏳ menunggu review DB Validator. CI hijau run 49208167212 @`5b76db77` (kode sama dengan @`6373bb05`).
 
 **Migration:** `backend/app/Database/Migrations/2026-12-14-110000_AlterDisKetentuanKeputusanDbv504.php`
 (`AlterDisKetentuanKeputusanDbv504`). **Test:** `backend/tests/database/Disiplin/SkemaKetentuanKeputusanTest.php`.
@@ -105,10 +105,10 @@ yang membatasi jenis hukuman menurut status penandatangan.
 
 | Cek | Hasil |
 |---|---|
-| `SkemaKetentuanKeputusanTest` (struktur + urutan kolom `AFTER`, NULL tanpa bawaan, domain CHECK `plt`/`plh` diterima dan `pj` ditolak, `down()` fail-closed, siklus `down()`/`up()`) | ⏳ menunggu CI |
-| `SkemaDisiplinTest`, `SkemaBenturanDisiplinTest`, `SkemaPemeriksaanAnalisisTest` (siklus DBV-501/502/503 ikut melepas dan memasang ulang DBV-504) | ⏳ menunggu CI |
-| `PemeriksaanKeputusanTest::testKetentuanDenganAngkaDbv504`, `testPenandatanganSebenarnyaTahap5Dbv504` | ⏳ menunggu CI |
-| MySQL 8.0 dan MariaDB 10.4 (workflow quality gate) | ⏳ menunggu CI |
+| `SkemaKetentuanKeputusanTest` (struktur + urutan kolom `AFTER`, NULL tanpa bawaan, domain CHECK `plt`/`plh` diterima dan `pj` ditolak, `down()` fail-closed, siklus `down()`/`up()`) | ✅ lolos (run 49208167212 @`5b76db77`) |
+| `SkemaDisiplinTest`, `SkemaBenturanDisiplinTest`, `SkemaPemeriksaanAnalisisTest` (siklus DBV-501/502/503 ikut melepas dan memasang ulang DBV-504) | ✅ lolos (run 49208167212 @`5b76db77`) |
+| `PemeriksaanKeputusanTest::testKetentuanDenganAngkaDbv504`, `testPenandatanganSebenarnyaTahap5Dbv504` | ✅ lolos (run 49208167212 @`5b76db77`) |
+| MySQL 8.0 dan MariaDB 10.4 (workflow quality gate) | ✅ lolos (run 49208167212 @`5b76db77`) |
 
 ## 7. Checklist DB Validator
 
@@ -117,4 +117,4 @@ yang membatasi jenis hukuman menurut status penandatangan.
 - [ ] Pasangan penandatangan diperiksa aplikasi (bukan CHECK), dengan alasan isian per kolom.
 - [ ] Tanpa migrasi data; `down()` fail-closed; `up()` gagal tidak meninggalkan skema setengah jadi.
 - [ ] Migration DBV-501/502/503 tidak diedit; urutan versi benar.
-- [ ] CI hijau di MySQL 8.0 dan MariaDB 10.4.
+- [ ] CI hijau di MySQL 8.0 dan MariaDB 10.4 (developer: run 49208167212 ✅).
