@@ -150,7 +150,7 @@ final class PemeriksaanKeputusan extends LayananDisiplin
         if ($tahap === 4 && ! $this->ada('dis_analisis', $id)) {
             (new DisAnalisisModel($this->db))->insert(['id_kasus' => $id, 'updated_at' => $now]);
         } elseif ($tahap === 5 && ! $this->ada('dis_keputusan', $id)) {
-            $m      = $this->db->table('dis_analisis a')->select('m.penetap, m.pemutus')
+            $m = $this->db->table('dis_analisis a')->select('m.penetap, m.pemutus')
                 ->join('dis_matriks_kewenangan m', 'm.id_matriks = a.id_matriks')->where('a.id_kasus', $id)->get()->getRowArray();
             $diktum = $this->db->table('dis_pemeriksaan')->select('diktum_ketentuan')->where('id_kasus', $id)->get()->getRow('diktum_ketentuan');
 
@@ -570,8 +570,8 @@ final class PemeriksaanKeputusan extends LayananDisiplin
         }
 
         return [
-            'usulan_tingkat'      => $a['usulan_tingkat'],
-            'pejabat'             => $a['id_matriks'] === null ? null : [
+            'usulan_tingkat' => $a['usulan_tingkat'],
+            'pejabat'        => $a['id_matriks'] === null ? null : [
                 'id'      => (int) $a['id_matriks'],
                 'penetap' => (string) $a['penetap'],
                 'pemutus' => (string) $a['pemutus'],
