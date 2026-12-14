@@ -2,6 +2,8 @@
 /**
  * Modal konfirmasi buka slip [K `list.php:270-290`]: slip hanya dapat dibuka satu kali; tombol "Lanjutkan" aktif setelah
  * centang persetujuan. Dialog tidak bisa ditutup selama proses buka berjalan.
+ * CR-274: tampilan modal V5 (Figma Fase 5 B-01 "Dialog Buka Slip") — backdrop terang ber-blur, radius V5, footer bergaris
+ * dengan Batal abu + Lanjutkan navy; isi dan aturan tidak berubah.
  */
 import { X } from 'lucide-vue-next'
 import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
@@ -25,40 +27,42 @@ watch(
 <template>
   <DialogRoot :open="open" @update:open="(v) => !busy && emit('update:open', v)">
     <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
+      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/20 backdrop-blur-[6px]" />
       <DialogContent
-        class="scrollbar-slim fixed left-1/2 top-1/2 z-50 max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
+        class="scrollbar-slim fixed left-1/2 top-1/2 z-50 max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-[40rem] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-v5-xl border border-white/75 bg-white shadow-v5-glass-thick focus:outline-none"
         data-testid="buka-slip-dialog"
       >
-        <div class="mb-4 flex items-start justify-between gap-3">
+        <div class="flex items-start justify-between gap-4 px-6 pb-4 pt-6">
           <div>
-            <p class="text-caption font-semibold uppercase tracking-wide text-amber-800">Perhatian Penting</p>
-            <DialogTitle class="text-h5 text-slate-900">Slip gaji hanya dapat dibuka satu kali</DialogTitle>
-            <DialogDescription class="text-body2 text-slate-500">Periode {{ label }}</DialogDescription>
+            <p class="text-[0.6875rem] font-semibold uppercase leading-4 tracking-wide text-warning-strong">Perhatian Penting</p>
+            <DialogTitle class="text-[1.375rem] font-semibold leading-[1.875rem] tracking-[-0.3px] text-v5-text">Slip gaji hanya dapat dibuka satu kali</DialogTitle>
+            <DialogDescription class="mt-1 text-[0.8125rem] leading-5 text-v5-text-muted">Periode {{ label }}</DialogDescription>
           </div>
-          <DialogClose :disabled="busy" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50" aria-label="Tutup">
+          <DialogClose :disabled="busy" class="-mr-1 grid h-9 w-9 shrink-0 place-items-center rounded-full text-v5-text-muted transition hover:bg-slate-100 hover:text-v5-text disabled:opacity-50" aria-label="Tutup">
             <X class="h-5 w-5" aria-hidden="true" />
           </DialogClose>
         </div>
 
-        <p class="text-body1 text-slate-700">
-          Setelah Anda memilih <strong>Lanjutkan</strong>, sistem mencatat bahwa slip ini telah diakses dan tidak dapat dibuka
-          kembali tanpa bantuan Admin SIMPEG.
-        </p>
-        <ul class="mt-3 list-disc space-y-1 pl-5 text-body2 text-slate-700">
-          <li>Segera unduh slip dengan tombol <strong>Cetak PDF</strong> setelah slip ditampilkan.</li>
-          <li>Jangan menutup atau memuat ulang halaman sebelum slip selesai diunduh.</li>
-        </ul>
+        <div class="px-6 pb-5">
+          <p class="text-[0.875rem] leading-[1.375rem] text-v5-text">
+            Setelah Anda memilih <strong>Lanjutkan</strong>, sistem mencatat bahwa slip ini telah diakses dan tidak dapat dibuka
+            kembali tanpa bantuan Admin SIMPEG.
+          </p>
+          <ul class="mt-3 list-disc space-y-1 pl-5 text-[0.875rem] leading-[1.375rem] text-v5-text">
+            <li>Segera unduh slip dengan tombol <strong>Cetak PDF</strong> setelah slip ditampilkan.</li>
+            <li>Jangan menutup atau memuat ulang halaman sebelum slip selesai diunduh.</li>
+          </ul>
 
-        <UiNotice v-if="error" tone="danger" class="mt-4" data-testid="buka-slip-error">{{ error }}</UiNotice>
+          <UiNotice v-if="error" tone="danger" class="mt-4" data-testid="buka-slip-error">{{ error }}</UiNotice>
 
-        <div class="mt-4" data-testid="buka-slip-setuju">
-          <UiCheckbox v-model="setuju" label="Saya telah membaca dan memahami ketentuan di atas." :disabled="busy" />
+          <div class="mt-4" data-testid="buka-slip-setuju">
+            <UiCheckbox v-model="setuju" label="Saya telah membaca dan memahami ketentuan di atas." :disabled="busy" />
+          </div>
         </div>
 
-        <div class="mt-6 flex flex-wrap justify-end gap-2">
-          <UiButton variant="secondary" appearance="outline" :disabled="busy" @click="emit('update:open', false)">Batal</UiButton>
-          <UiButton :disabled="!setuju" :loading="busy" data-testid="buka-slip-lanjutkan" @click="emit('confirm')">Lanjutkan</UiButton>
+        <div class="flex flex-wrap justify-end gap-2 border-t border-v5-border-subtle px-6 py-4">
+          <UiButton variant="secondary" appearance="v5" :disabled="busy" @click="emit('update:open', false)">Batal</UiButton>
+          <UiButton appearance="v5" :disabled="!setuju" :loading="busy" data-testid="buka-slip-lanjutkan" @click="emit('confirm')">Lanjutkan</UiButton>
         </div>
       </DialogContent>
     </DialogPortal>

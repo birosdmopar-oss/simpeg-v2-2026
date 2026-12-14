@@ -7,12 +7,12 @@
  * di storage browser. Gerbang rilis periode, status dibuka, dan isi slip seluruhnya dari server. Tata letak acuan PNG
  * Figma "UI Slip Gaji".
  */
-import { CalendarX2, FileSearch, FileText, Lock, Printer } from 'lucide-vue-next'
+import { FileSearch, FileText, Lock, Printer } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiButton, UiNotice, UiSelect, UiContentSkeleton } from '@/shared/ui'
+import { UiButton, UiCard, UiContentSkeleton, UiNotice, UiSelect, UiStateMessage } from '@/shared/ui'
 import type { SelectOption } from '@/shared/ui'
 
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
@@ -113,82 +113,82 @@ watch(dipilih, () => {
 })
 
 onMounted(() => muat())
+
+// CR-274: gaya keadaan di tengah kartu (ikon bulat 56, judul, teks) mengikuti Figma B-01.
+const TENGAH = 'flex flex-col items-center py-10 text-center'
+const IKON = 'flex h-14 w-14 items-center justify-center rounded-full'
+const JUDUL = 'mt-4 text-[1rem] font-semibold leading-6 text-v5-text'
+const TEKS = 'mt-2 text-[0.875rem] leading-[1.375rem] text-v5-text-secondary'
 </script>
 
 <template>
   <RedesignShell :breadcrumbs="crumbs">
-    <div class="space-y-5" data-testid="slip-gaji-page" :aria-busy="memuat || membuka">
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 class="text-h2 font-semibold text-slate-900">Slip Gaji</h1>
-          <p class="text-body2 text-v5-text-secondary">Lihat rincian penghasilan bersih Anda.</p>
+    <!-- CR-274: tampilan V5 (Figma Fase 5 B-01) — satu kartu kaca "Slip Gaji" (Cetak PDF di header saat slip terbuka),
+         notice V5, pemilih Bulan, lalu keadaan di tengah. Gerbang buka, isi slip, dan API tidak berubah. -->
+    <div data-testid="slip-gaji-page" :aria-busy="memuat || membuka">
+      <h1 class="sr-only">Slip Gaji</h1>
+      <UiCard glass title="Slip Gaji" data-testid="slip-panel">
+        <template #actions>
+          <UiButton v-if="keadaan === 'terbuka'" variant="secondary" appearance="v5" :loading="mencetak" data-testid="slip-cetak-pdf" @click="cetak">
+            <Printer class="h-4 w-4" aria-hidden="true" /> Cetak PDF
+          </UiButton>
+        </template>
+
+        <div class="space-y-4">
+          <p class="text-[0.875rem] leading-5 text-v5-text-secondary">Lihat rincian penghasilan bersih Anda.</p>
+
+          <UiNotice appearance="v5" tone="info" title="Informasi Slip Gaji.">
+            Data pada slip gaji berasal dari Biro Perencanaan Keuangan. Jika terdapat ketidaksesuaian data gaji, silahkan hubungi Biro Perencanaan Keuangan.
+          </UiNotice>
+          <UiNotice appearance="v5" tone="warning" title="Perhatian.">Slip gaji hanya bisa diakses 1x per bulan dan dapat diunduh dalam format PDF.</UiNotice>
+          <UiNotice v-if="failure" appearance="v5" tone="danger" data-testid="slip-failure">{{ failure }}</UiNotice>
+          <UiNotice v-if="galatCetak" appearance="v5" tone="danger" data-testid="slip-cetak-error">{{ galatCetak }}</UiNotice>
+
+          <div v-if="options.length" class="w-full sm:max-w-xs" data-testid="slip-periode">
+            <UiSelect v-model="dipilih" label="Bulan" :options="options" :disabled="membuka" />
+          </div>
+
+          <UiContentSkeleton v-if="keadaan === 'memuat'" varian="detail" class="py-10" />
+
+          <div v-else-if="keadaan === 'kosong' && !failure" class="py-6" data-testid="slip-kosong">
+            <UiStateMessage type="no-data" title="Tidak ada periode slip gaji yang tersedia saat ini." compact />
+          </div>
+
+          <div v-else-if="keadaan === 'belum-tersedia'" :class="TENGAH" data-testid="slip-belum-tersedia">
+            <span :class="[IKON, 'bg-warning-soft text-warning-strong']"><FileSearch class="h-6 w-6" aria-hidden="true" /></span>
+            <h2 :class="JUDUL">Data Belum Tersedia</h2>
+            <p :class="[TEKS, 'max-w-sm']">
+              Data slip gaji untuk periode <strong class="font-semibold text-v5-text">{{ periode?.label }}</strong> belum tersedia. Silahkan pilih periode lain atau
+              hubungi <strong class="font-semibold text-v5-text">Admin SIMPEG</strong>.
+            </p>
+          </div>
+
+          <div v-else-if="keadaan === 'sudah-dibuka'" :class="TENGAH" data-testid="slip-sudah-dibuka">
+            <span :class="[IKON, 'bg-warning-soft text-warning-strong']"><Lock class="h-6 w-6" aria-hidden="true" /></span>
+            <h2 :class="JUDUL">Slip Gaji Sudah Dibuka</h2>
+            <p :class="TEKS">Slip gaji periode <strong class="font-semibold text-v5-text">{{ periode?.label }}</strong> sudah pernah diakses pada</p>
+            <p class="mt-3 rounded-full bg-v5-disabled px-4 py-1.5 text-[0.875rem] font-medium leading-5 text-v5-text" data-testid="slip-waktu-dibuka">
+              {{ periode?.viewed_at_wib }}
+            </p>
+            <p :class="[TEKS, 'mt-3 max-w-sm']">
+              Slip gaji hanya bisa dibuka 1 (satu) kali. Untuk membuka kembali, silahkan hubungi <strong class="font-semibold text-v5-text">Admin SIMPEG</strong>.
+            </p>
+          </div>
+
+          <div v-else-if="keadaan === 'tersedia'" :class="TENGAH" data-testid="slip-tersedia">
+            <span :class="[IKON, 'bg-success-soft text-success-strong']"><FileText class="h-6 w-6" aria-hidden="true" /></span>
+            <h2 :class="JUDUL">Data Slip Gaji Tersedia</h2>
+            <p :class="TEKS">Slip gaji periode <strong class="font-semibold text-v5-text">{{ periode?.label }}</strong> siap untuk diakses.</p>
+            <p class="mt-2 text-[0.875rem] font-medium leading-5 text-warning-strong">Perhatian: Slip hanya dapat dibuka 1 kali.</p>
+            <UiButton class="mt-5" data-testid="slip-lihat" @click="dialog = true">Lihat Slip Gaji</UiButton>
+          </div>
+
+          <template v-else-if="keadaan === 'terbuka' && slip">
+            <SlipGajiKartu :slip="slip" />
+            <UiNotice appearance="v5" tone="info">Slip gaji ini bersifat otomatis dan dihasilkan oleh sistem.</UiNotice>
+          </template>
         </div>
-        <UiButton
-          v-if="keadaan === 'terbuka'"
-          variant="secondary"
-          appearance="outline"
-          :loading="mencetak"
-          data-testid="slip-cetak-pdf"
-          @click="cetak"
-        >
-          <Printer class="h-4 w-4" aria-hidden="true" /> Cetak PDF
-        </UiButton>
-      </div>
-
-      <UiNotice tone="info">
-        <strong>Informasi Slip Gaji.</strong> Data pada slip gaji berasal dari Biro Perencanaan Keuangan. Jika terdapat
-        ketidaksesuaian data gaji, silahkan hubungi Biro Perencanaan Keuangan.
-      </UiNotice>
-      <UiNotice tone="warning">
-        <strong>Perhatian.</strong> Slip gaji hanya bisa diakses 1x per bulan dan dapat diunduh dalam format PDF.
-      </UiNotice>
-      <UiNotice v-if="failure" tone="danger" data-testid="slip-failure">{{ failure }}</UiNotice>
-      <UiNotice v-if="galatCetak" tone="danger" data-testid="slip-cetak-error">{{ galatCetak }}</UiNotice>
-
-      <div v-if="options.length" class="max-w-xs" data-testid="slip-periode">
-        <UiSelect v-model="dipilih" label="Bulan" :options="options" :disabled="membuka" />
-      </div>
-
-      <UiContentSkeleton v-if="keadaan === 'memuat'" varian="detail" class="py-10" />
-
-      <div v-else-if="keadaan === 'kosong' && !failure" class="flex flex-col items-center py-12 text-center" data-testid="slip-kosong">
-        <CalendarX2 class="h-12 w-12 text-slate-300" aria-hidden="true" />
-        <p class="mt-3 text-v5-text-secondary">Tidak ada periode slip gaji yang tersedia saat ini.</p>
-      </div>
-
-      <div v-else-if="keadaan === 'belum-tersedia'" class="flex flex-col items-center py-12 text-center" data-testid="slip-belum-tersedia">
-        <span class="flex h-16 w-16 items-center justify-center rounded-full bg-warning-soft text-amber-700"><FileSearch class="h-8 w-8" aria-hidden="true" /></span>
-        <h2 class="mt-4 text-h4 font-semibold text-slate-900">Data Belum Tersedia</h2>
-        <p class="mt-2 max-w-sm text-body1 text-v5-text-secondary">
-          Data slip gaji untuk periode <strong>{{ periode?.label }}</strong> belum tersedia. Silahkan pilih periode lain atau
-          hubungi <strong>Admin SIMPEG</strong>.
-        </p>
-      </div>
-
-      <div v-else-if="keadaan === 'sudah-dibuka'" class="flex flex-col items-center py-12 text-center" data-testid="slip-sudah-dibuka">
-        <span class="flex h-16 w-16 items-center justify-center rounded-full bg-warning-soft text-amber-700"><Lock class="h-8 w-8" aria-hidden="true" /></span>
-        <h2 class="mt-4 text-h4 font-semibold text-slate-900">Slip Gaji Sudah Dibuka</h2>
-        <p class="mt-2 text-body1 text-v5-text-secondary">Slip gaji periode <strong>{{ periode?.label }}</strong> sudah pernah diakses pada</p>
-        <p class="mt-3 rounded-full bg-slate-100 px-4 py-1.5 text-body1 font-semibold text-slate-800" data-testid="slip-waktu-dibuka">
-          {{ periode?.viewed_at_wib }}
-        </p>
-        <p class="mt-3 max-w-sm text-body1 text-v5-text-secondary">
-          Slip gaji hanya bisa dibuka 1 (satu) kali. Untuk membuka kembali, silahkan hubungi <strong>Admin SIMPEG</strong>.
-        </p>
-      </div>
-
-      <div v-else-if="keadaan === 'tersedia'" class="flex flex-col items-center py-12 text-center" data-testid="slip-tersedia">
-        <span class="flex h-16 w-16 items-center justify-center rounded-full bg-success-soft text-green-700"><FileText class="h-8 w-8" aria-hidden="true" /></span>
-        <h2 class="mt-4 text-h4 font-semibold text-slate-900">Data Slip Gaji Tersedia</h2>
-        <p class="mt-2 text-body1 text-v5-text-secondary">Slip gaji periode <strong>{{ periode?.label }}</strong> siap untuk diakses.</p>
-        <p class="mt-2 font-semibold text-amber-800">Perhatian: Slip hanya dapat dibuka 1 kali.</p>
-        <UiButton class="mt-5" data-testid="slip-lihat" @click="dialog = true">Lihat Slip Gaji</UiButton>
-      </div>
-
-      <template v-else-if="keadaan === 'terbuka' && slip">
-        <SlipGajiKartu :slip="slip" />
-        <UiNotice tone="info">Slip gaji ini bersifat otomatis dan dihasilkan oleh sistem.</UiNotice>
-      </template>
+      </UiCard>
     </div>
 
     <BukaSlipDialog v-model:open="dialog" :label="periode?.label ?? ''" :busy="membuka" :error="galatBuka" @confirm="buka" />

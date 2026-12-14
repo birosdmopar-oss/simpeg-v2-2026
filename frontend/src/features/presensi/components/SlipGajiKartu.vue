@@ -41,7 +41,7 @@ const catatanUangMakan = computed(() => {
 </script>
 
 <template>
-  <div class="rounded-2xl border border-slate-200 bg-white" data-testid="slip-kartu">
+  <div class="rounded-v5-lg border border-v5-border-subtle bg-white" data-testid="slip-kartu">
     <div class="grid gap-x-10 gap-y-1 p-5 text-body2 md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] sm:p-6">
       <dl class="grid grid-cols-[8.5rem_0.75rem_minmax(0,1fr)] gap-y-1.5" data-testid="slip-identitas">
         <template v-for="[label, isi] in identitas" :key="label">
@@ -60,7 +60,7 @@ const catatanUangMakan = computed(() => {
       </dl>
     </div>
 
-    <div class="grid border-t border-slate-200 lg:grid-cols-3 lg:divide-x lg:divide-slate-200">
+    <div class="grid border-t border-slate-200 xl:grid-cols-3 xl:divide-x xl:divide-slate-200">
       <!-- A. GPP — Penghasilan -->
       <section class="flex flex-col p-5 sm:p-6" aria-labelledby="slip-penghasilan">
         <h3 id="slip-penghasilan" class="mb-1 font-semibold text-brand-primary">Penghasilan</h3>
@@ -79,7 +79,7 @@ const catatanUangMakan = computed(() => {
       </section>
 
       <!-- A. GPP — Potongan -->
-      <section class="flex flex-col border-t border-slate-200 p-5 sm:p-6 lg:border-t-0" aria-labelledby="slip-potongan">
+      <section class="flex flex-col border-t border-slate-200 p-5 sm:p-6 xl:border-t-0" aria-labelledby="slip-potongan">
         <h3 id="slip-potongan" class="mb-1 font-semibold text-red-700">Potongan</h3>
         <p class="mb-3 text-caption font-semibold uppercase tracking-wide text-slate-500">A. Gaji Pokok &amp; Pendapatan (GPP)</p>
         <div v-for="k in KELOMPOK_GPP.potongan" :key="k.judul" class="mb-2">
@@ -100,7 +100,7 @@ const catatanUangMakan = computed(() => {
       </section>
 
       <!-- B. TK, C. Uang Makan, ringkasan -->
-      <section class="flex flex-col border-t border-slate-200 p-5 sm:p-6 lg:border-t-0" aria-labelledby="slip-tk">
+      <section class="flex flex-col border-t border-slate-200 p-5 sm:p-6 xl:border-t-0" aria-labelledby="slip-tk">
         <h3 id="slip-tk" class="mb-3 text-caption font-semibold uppercase tracking-wide text-slate-500">B. Tunjangan Kinerja (TK)</h3>
         <!-- TK tanpa baris Pajak / Tunjangan Pajak [K _slip_content.php @0cf7e67 :43-46] (CR-067). -->
         <div v-for="kolom in ['kotor', 'potongan', 'bersih_tk']" :key="kolom" class="flex justify-between gap-3 py-0.5 text-body2" :data-testid="`slip-${kolom}`">
