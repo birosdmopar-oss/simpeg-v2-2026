@@ -305,8 +305,10 @@ final class PemeriksaanKeputusanTest extends DatabaseTestCase
             $hukuman['upaya'],
         ]);
 
-        $this->harapGalat($this->kirim('patch', "kasus/{$id}/isian", ['tahap' => 6]), 422, 'tahap_belum_tersedia');
-        $this->harapGalat($this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 6]), 422, 'tahap_belum_tersedia');
+        // MAKE-508: Tahap 6 tersedia; fase `ba` tanpa isian → belum lengkap.
+        $res = $this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 6]);
+        $this->harapGalat($res, 422, 'tahap_belum_lengkap');
+        $this->assertSame(['isian' => ['tgl_penyampaian', 'hadir'], 'dokumen' => ['D6.1']], $this->json($res)['errors']['kurang']);
     }
 
     public function testAcD058TenggatTahap5DihitungDariP02(): void

@@ -129,25 +129,37 @@ final class PemeriksaanKeputusan extends LayananDisiplin
         $hk  = array_fill_keys(self::KOLOM_SNAPSHOT, null);
 
         if ($kp['hasil'] === 'terbukti') {
-            $j  = (array) $this->db->table('dis_jenis_hukuman')->where('id_jenis_hukuman', (int) $kp['id_jenis_hukuman'])->get()->getRowArray();
-            $hk = [
-                'hk_nama'               => $j['nama'],
-                'hk_dasar'              => $j['dasar'],
-                'hk_untuk'              => $j['untuk'],
-                'hk_tingkat'            => $j['tingkat'],
-                'hk_upaya'              => $j['upaya'],
-                'hk_masa_bulan'         => (int) $j['masa_bulan'],
-                'hk_persen_tunkin'      => $j['persen_tunkin'] === null ? null : (int) $j['persen_tunkin'],
-                'hk_blokir_kgb_pangkat' => (int) $j['blokir_kgb_pangkat'],
-                'hk_blokir_promosi'     => (int) $j['blokir_promosi'],
-                'hk_berdampak_keuangan' => (int) $j['berdampak_keuangan'],
-                'hk_pemberhentian'      => (int) $j['pemberhentian'],
-            ];
+            $hk = self::snapshotJenis((array) $this->jenisHukuman((int) $kp['id_jenis_hukuman']));
         } else {
             $hk += ['id_jenis_hukuman' => null, 'pelanggaran' => null, 'dampak_keuangan' => null];
         }
 
         (new DisKeputusanModel($this->db))->update($id, $hk + ['diputus_at' => $now, 'updated_at' => $now]);
+    }
+
+    /**
+     * Kolom snapshot FD-17 `dis_keputusan.hk_*` dari baris `dis_jenis_hukuman` (dipakai juga untuk hukuman pengganti putusan upaya
+     * administratif, MAKE-508).
+     *
+     * @param array<string, mixed> $j
+     *
+     * @return array<string, mixed>
+     */
+    public static function snapshotJenis(array $j): array
+    {
+        return [
+            'hk_nama'               => $j['nama'],
+            'hk_dasar'              => $j['dasar'],
+            'hk_untuk'              => $j['untuk'],
+            'hk_tingkat'            => $j['tingkat'],
+            'hk_upaya'              => $j['upaya'],
+            'hk_masa_bulan'         => (int) $j['masa_bulan'],
+            'hk_persen_tunkin'      => $j['persen_tunkin'] === null ? null : (int) $j['persen_tunkin'],
+            'hk_blokir_kgb_pangkat' => (int) $j['blokir_kgb_pangkat'],
+            'hk_blokir_promosi'     => (int) $j['blokir_promosi'],
+            'hk_berdampak_keuangan' => (int) $j['berdampak_keuangan'],
+            'hk_pemberhentian'      => (int) $j['pemberhentian'],
+        ];
     }
 
     /**
@@ -782,7 +794,7 @@ final class PemeriksaanKeputusan extends LayananDisiplin
     /**
      * @return array<string, mixed>|null
      */
-    private function jenisHukuman(int $id): ?array
+    public function jenisHukuman(int $id): ?array
     {
         return $this->db->table('dis_jenis_hukuman')->where('id_jenis_hukuman', $id)->get()->getRowArray();
     }
@@ -792,7 +804,7 @@ final class PemeriksaanKeputusan extends LayananDisiplin
      *
      * @param array<string, mixed>|null $jenis
      */
-    private static function galatJenis(?array $jenis, string $jenisAsn): ?string
+    public static function galatJenis(?array $jenis, string $jenisAsn): ?string
     {
         if ($jenis === null || (int) $jenis['status'] !== self::STATUS_AKTIF) {
             return 'Jenis hukuman tidak tersedia.';
@@ -811,7 +823,7 @@ final class PemeriksaanKeputusan extends LayananDisiplin
      *
      * @param array<string, mixed> $j
      */
-    private static function dampakBawaan(array $j, string $penempatan): string
+    public static function dampakBawaan(array $j, string $penempatan): string
     {
         if ($j['persen_tunkin'] !== null) {
             $awal = $j['untuk'] === 'PPPK' && $penempatan === 'bpop'
