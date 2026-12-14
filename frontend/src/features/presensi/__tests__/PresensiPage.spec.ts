@@ -193,6 +193,58 @@ describe('PresensiPage — rekam & riwayat', () => {
     expect(baris?.textContent).toContain('Manual')
     expect(get).toHaveBeenCalledWith('/presensi/saya', { params: { page: 1, per_page: 20 } })
   })
+
+  it('CR-272: tiga kartu kaca V5; pemilih bulan di header kartu Riwayat; riwayat = daftar di bawah md dan tabel dari md', async () => {
+    server()
+    await mountPage()
+    for (const id of ['presensi-panel-rekam', 'presensi-panel-lokasi', 'presensi-panel-riwayat']) {
+      expect(testid(id)?.getAttribute('data-glass')).toBe('true')
+    }
+    expect(testid('presensi-panel-rekam')?.querySelector('h2')?.textContent).toBe('Presensi Saya')
+    expect(testid('presensi-panel-lokasi')?.querySelector('h2')?.textContent).toBe('Status Lokasi')
+    const riwayat = testid('presensi-panel-riwayat')
+    expect(riwayat?.querySelector('header h2')?.textContent).toBe('Riwayat Presensi')
+    expect(riwayat?.querySelector('header [data-testid="presensi-bulan-wadah"]')).not.toBeNull()
+    // Judul halaman tetap ada untuk pembaca layar (tanpa judul besar ganda di atas kartu).
+    expect(document.body.querySelector('[data-testid="presensi-page"] h1')?.className).toContain('sr-only')
+
+    const daftar = testid('presensi-riwayat-daftar')
+    expect(daftar?.className).toContain('md:hidden')
+    const item = testid('presensi-riwayat-item-2026-10-27')
+    expect(item?.textContent).toContain('Selasa, 27 Oktober 2026')
+    expect(item?.textContent).toContain('Jam Pulang 16:05')
+    expect(item?.textContent).toContain('Manual')
+    const bungkusTabel = testid('presensi-riwayat-tabel')?.parentElement
+    expect(bungkusTabel?.className).toContain('hidden')
+    expect(bungkusTabel?.className).toContain('md:block')
+  })
+
+  it('CR-272 R1: Rekam Masuk navy V5; Rekam Pulang merah saat boleh ditekan dan abu V5 saat tidak boleh (Figma A-01)', async () => {
+    server()
+    await mountPage()
+    expect(tombol('presensi-masuk').className).toContain('bg-v5-primary')
+    expect(tombol('presensi-pulang').disabled).toBe(true)
+    expect(tombol('presensi-pulang').className).toContain('bg-v5-disabled')
+  })
+
+  it('CR-272 R1: sudah presensi masuk dan jendela pulang terbuka → Rekam Masuk abu, Rekam Pulang merah berbentuk pil', async () => {
+    server(HARI_INI({ boleh_masuk: '0', boleh_pulang: '1', presensi: { jam_masuk: '07:42:00', jam_pulang: null } }))
+    await mountPage()
+    expect(tombol('presensi-masuk').className).toContain('bg-v5-disabled')
+    expect(tombol('presensi-pulang').disabled).toBe(false)
+    expect(tombol('presensi-pulang').className).toContain('bg-danger')
+    expect(tombol('presensi-pulang').className).toContain('rounded-full')
+  })
+
+  it('CR-272: riwayat gagal dimuat → pesan galat di kartu Riwayat, tanpa tabel dan tanpa "Belum ada data"', async () => {
+    pasangGeolokasi()
+    get.mockImplementation(((url: string) => (url === '/presensi/saya/hari-ini' ? ok(HARI_INI({ wajib_geofence: '0' })) : gagal(500))) as never)
+    post.mockImplementation((() => ok({ wajib_geofence: false, dalam_radius: true, lokasi_terdekat: null })) as never)
+    await mountPage()
+    expect(testid('presensi-riwayat-galat')).not.toBeNull()
+    expect(testid('presensi-riwayat-tabel')).toBeNull()
+    expect(testid('presensi-riwayat-kosong')).toBeNull()
+  })
 })
 
 describe('PresensiPage — memuat tanpa no-data dini (CR-200 R2)', () => {
@@ -211,17 +263,17 @@ describe('PresensiPage — memuat tanpa no-data dini (CR-200 R2)', () => {
 
     expect(testid('presensi-riwayat-kosong')).toBeNull()
     expect(document.body.querySelector('[data-ui="content-skeleton"][data-varian="kartu-aksi"]')).not.toBeNull()
-    expect(document.body.querySelector('[data-testid="presensi-riwayat-tabel"] [data-ui="table-skeleton"]')).not.toBeNull()
+    expect(document.body.querySelector('[data-testid="presensi-panel-riwayat"] [data-ui="table-skeleton"]')).not.toBeNull()
 
     hariIniSelesai({ data: HARI_INI({ wajib_geofence: '0' }) })
     await flushPromises()
     // Status hari ini sudah ada, riwayat masih ditahan → tetap skeleton tabel, bukan "Belum ada data".
     expect(testid('presensi-riwayat-kosong')).toBeNull()
-    expect(document.body.querySelector('[data-testid="presensi-riwayat-tabel"] [data-ui="table-skeleton"]')).not.toBeNull()
+    expect(document.body.querySelector('[data-testid="presensi-panel-riwayat"] [data-ui="table-skeleton"]')).not.toBeNull()
 
     riwayatSelesai({ data: { bulan: '2026-10', total: '0', page: '1', per_page: '20', items: [] } })
     await flushPromises()
     expect(testid('presensi-riwayat-kosong')).not.toBeNull()
-    expect(document.body.querySelector('[data-testid="presensi-riwayat-tabel"] [data-ui="table-skeleton"]')).toBeNull()
+    expect(document.body.querySelector('[data-testid="presensi-panel-riwayat"] [data-ui="table-skeleton"]')).toBeNull()
   })
 })
