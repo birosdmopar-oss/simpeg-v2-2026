@@ -132,6 +132,11 @@ describe('UsulanKonketPage', () => {
     // Rentang bawaan dari respons pertama tidak memicu muat kedua (review FE-3 MAKE-013).
     expect(svc.list).toHaveBeenCalledTimes(1)
     expect(w.find('[data-testid="konket-filter"]').exists()).toBe(true)
+    // CR-271: baris filter rata bawah sehingga kotak cari (label sr-only) sejajar kotak isian berlabel; urutan isian tetap.
+    const filter = w.get('[data-testid="konket-filter"]')
+    expect(filter.classes()).toEqual(expect.arrayContaining(['grid', 'items-end', 'md:grid-cols-4']))
+    expect(filter.find('input[type="search"], [role="searchbox"], input[placeholder="Cari nama atau NIP"]').exists()).toBe(true)
+    expect(filter.find('label.sr-only').text()).toBe('Cari pegawai')
     expect(w.get('[data-testid="konket-row-1"]').text()).toContain('198001012005011001')
     expect((await rowMenuActions(w, 'konket-actions-1')).map((a) => a.key)).toEqual(['edit', 'setujui', 'tolak', 'berkas', 'hapus'])
     expect((await rowMenuActions(w, 'konket-actions-2')).map((a) => a.key)).toEqual(['edit', 'hapus'])
