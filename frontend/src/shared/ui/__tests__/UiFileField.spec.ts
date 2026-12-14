@@ -59,3 +59,66 @@ describe('UiFileField', () => {
     expect(w.emitted('change')?.at(-1)).toEqual([null])
   })
 })
+
+describe('UiFileField appearance="tombol" (CR-281, Figma Fase 5 C-02)', () => {
+  const pasangTombol = (props: Record<string, unknown> = {}) =>
+    mount(UiFileField, { props: { label: 'Berkas data gaji', allowed: ['xlsx', 'xls'], maxMb: 5, appearance: 'tombol', ...props }, attachTo: document.body })
+
+  it('segmen "Pilih File" di kiri dan teks "Belum ada file dipilih" di kanan; tampilan bawaan tidak ikut dirender', () => {
+    const w = pasangTombol()
+    const kotak = w.get('[data-ui="file-tombol"]')
+    const anak = Array.from(kotak.element.children).map((el) => el.getAttribute('data-ui'))
+    expect(anak).toEqual(['file-pilih', 'file-nama'])
+    expect(kotak.get('[data-ui="file-pilih"]').text()).toBe('Pilih File')
+    expect(kotak.get('[data-ui="file-pilih"]').attributes('aria-hidden')).toBe('true')
+    expect(kotak.get('[data-ui="file-nama"]').text()).toBe('Belum ada file dipilih')
+    expect(w.get('[data-testid="file-dropzone"]').attributes('data-appearance')).toBe('tombol')
+    expect(w.text()).not.toContain('Unggah berkas atau seret berkas ke sini')
+  })
+
+  it('tanpa prop: tampilan bawaan tetap (teks lama, tanpa segmen Pilih File)', () => {
+    const w = pasang()
+    expect(w.find('[data-ui="file-tombol"]').exists()).toBe(false)
+    expect(w.text()).toContain('Unggah berkas atau seret berkas ke sini')
+  })
+
+  it('aksesibilitas: input file asli berlabel lewat for/id, menutupi kotak (bisa difokus dan dibuka dengan keyboard), aria-describedby ke petunjuk', () => {
+    const w = pasangTombol()
+    const input = w.get('input[type="file"]')
+    expect(w.get('label').attributes('for')).toBe(input.attributes('id'))
+    expect(w.get('label').text()).toBe('Berkas data gaji')
+    expect(input.classes()).toEqual(expect.arrayContaining(['absolute', 'inset-0', 'opacity-0']))
+    expect(input.attributes('tabindex')).toBeUndefined()
+    expect(input.attributes('accept')).toBe('.xlsx,.xls')
+    const petunjuk = input.attributes('aria-describedby') ?? ''
+    expect(w.find(`[id="${petunjuk.trim()}"]`).text()).toContain('Jenis berkas yang diperbolehkan')
+    ;(input.element as HTMLInputElement).focus()
+    expect(document.activeElement).toBe(input.element)
+  })
+
+  it('berkas lolos (seret-lepas) → nama tampil di kotak, pratinjau dan emit sama seperti bawaan', async () => {
+    const w = pasangTombol()
+    const file = new File(['x'], 'gaji-desember.xlsx')
+    await lepas(w, file)
+    expect(w.get('[data-ui="file-nama"]').text()).toBe('gaji-desember.xlsx')
+    expect(w.find('[data-testid="file-preview"]').exists()).toBe(true)
+    expect(w.emitted('change')?.at(-1)).toEqual([file])
+  })
+
+  it('jenis berkas ditolak → garis merah, pesan role="alert" tertaut ke input, emit null', async () => {
+    const w = pasangTombol()
+    await lepas(w, new File(['x'], 'gaji.pdf'))
+    const input = w.get('input[type="file"]')
+    expect(w.get('[data-ui="file-tombol"]').classes()).toContain('border-danger')
+    expect(input.attributes('aria-invalid')).toBe('true')
+    const galat = w.get('[role="alert"]')
+    expect(input.attributes('aria-describedby')).toContain(galat.attributes('id'))
+    expect(w.get('[data-ui="file-nama"]').text()).toBe('Belum ada file dipilih')
+    expect(w.emitted('change')?.at(-1)).toEqual([null])
+  })
+
+  it('disabled → input nonaktif', () => {
+    const w = pasangTombol({ disabled: true })
+    expect(w.get('input[type="file"]').attributes('disabled')).toBeDefined()
+  })
+})

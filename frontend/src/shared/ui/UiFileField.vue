@@ -13,10 +13,13 @@
  * ditautkan ke input lewat `aria-describedby`. Tanpa prop ini tampilan lama tidak berubah.
  * CR-229 R1: kartu berkas terpilih juga memberi umpan balik saat berkas baru diseret (garis putus-putus + "Lepaskan berkas
  * di sini" menggantikan ukuran), karena melepas berkas di situ mengganti pilihan.
+ * CR-281 (aditif; Figma Fase 5 C-02 "Unggah Berkas"): `appearance="tombol"` = kotak setinggi isian V5 dengan segmen
+ * "Pilih File" berikon klip di kiri dan nama berkas (atau "Belum ada file dipilih") di kanan. Input file asli tetap
+ * menutupi kotak, jadi klik / Enter / Spasi, seret-lepas, validasi, pratinjau, dan `aria-describedby` sama dengan bawaan.
  *
  * Reusable.
  */
-import { CircleAlert, File as FileIcon, FileText, Upload } from 'lucide-vue-next'
+import { CircleAlert, File as FileIcon, FileText, Paperclip, Upload } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, ref, useId } from 'vue'
 
 import { fileExtension, fileExtensionError } from '@/shared/utils/fileExtension'
@@ -31,7 +34,7 @@ const props = withDefaults(
     hint?: string
     disabled?: boolean
     /** CR-229: `dropzone` = tampilan Uploader V5 (Figma `2437:34817`). */
-    appearance?: 'default' | 'dropzone'
+    appearance?: 'default' | 'dropzone' | 'tombol'
   }>(),
   { hint: '', disabled: false, appearance: 'default' },
 )
@@ -49,6 +52,7 @@ const pdf = ref(false)
 
 const accept = computed(() => props.allowed.map((ext) => `.${ext}`).join(','))
 const dropzone = computed(() => props.appearance === 'dropzone')
+const tombol = computed(() => props.appearance === 'tombol')
 
 function lepasPratinjau(): void {
   if (pratinjau.value) URL.revokeObjectURL(pratinjau.value)
@@ -141,9 +145,25 @@ function hapus(): void {
         @change="onPick"
       />
 
+      <!-- CR-281 tombol "Pilih File" di kiri (Figma C-02). -->
+      <div
+        v-if="tombol"
+        class="flex h-[2.375rem] items-stretch overflow-hidden rounded-v5-md border bg-white text-[0.875rem] leading-5 transition peer-focus-visible:ring-2 peer-focus-visible:ring-brand-tertiary peer-focus-visible:ring-offset-2"
+        :class="[error ? 'border-danger' : seret ? 'border-dashed border-brand-tertiary bg-brand-tertiary/5' : 'border-v5-border', disabled ? 'opacity-60' : '']"
+        data-ui="file-tombol"
+      >
+        <span class="inline-flex shrink-0 items-center gap-1.5 bg-v5-disabled px-3.5 font-medium text-v5-text" aria-hidden="true" data-ui="file-pilih">
+          <Paperclip class="h-4 w-4" />
+          Pilih File
+        </span>
+        <span class="flex min-w-0 flex-1 items-center px-3" data-ui="file-nama">
+          <span class="truncate" :class="fileName && !seret ? 'text-v5-text' : 'text-v5-text-muted'">{{ seret ? 'Lepaskan berkas di sini' : fileName || 'Belum ada file dipilih' }}</span>
+        </span>
+      </div>
+
       <!-- Tampilan lama (bawaan). -->
       <div
-        v-if="!dropzone"
+        v-else-if="!dropzone"
         class="flex h-11 items-center gap-2 rounded-lg border bg-white px-3 text-body1 transition peer-focus-visible:ring-2 peer-focus-visible:ring-brand-tertiary/40"
         :class="[
           error ? 'border-danger' : seret ? 'border-dashed border-brand-tertiary bg-brand-tertiary/5' : 'border-slate-300',
