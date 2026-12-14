@@ -7,7 +7,9 @@
  * terlalu banyak permintaan (429). Satu-satunya tautan ke halaman berlogin = tombol "Masuk".
  * CR-200 (A): tampilan memakai pola halaman auth V5 (AuthCardLayout, CR-190); judul halaman = h2 di bawah brand h1.
  */
-import { BadgeCheck, CircleX, Clock, LoaderCircle, ShieldCheck } from 'lucide-vue-next'
+// CR-280: ikon mengikuti Figma H-01 — dokumen (kepala), centang lingkaran (asli), putar (memuat), seru lingkaran (tidak
+// ditemukan), segitiga peringatan (429 dan galat).
+import { CircleAlert, CircleCheck, FileText, RefreshCw, TriangleAlert } from 'lucide-vue-next'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { onBeforeRouteUpdate, useRoute } from 'vue-router'
 
@@ -78,7 +80,7 @@ onBeforeUnmount(() => {
     <div class="flex flex-col gap-5">
       <div class="flex items-start gap-3">
         <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-v5-md bg-v5-primary/10 text-v5-primary">
-          <ShieldCheck class="h-5 w-5" aria-hidden="true" />
+          <FileText class="h-5 w-5" aria-hidden="true" />
         </span>
         <div class="min-w-0">
           <h2 class="text-[1.0625rem] font-semibold leading-[1.625rem] tracking-[-0.25px] text-v5-text">Verifikasi Slip Gaji</h2>
@@ -88,13 +90,13 @@ onBeforeUnmount(() => {
 
       <section aria-live="polite" data-testid="verifikasi-slip" :aria-busy="keadaan === 'memuat'">
         <p v-if="keadaan === 'memuat'" class="flex items-center justify-center gap-2 py-6 text-[0.875rem] leading-5 text-v5-text-muted">
-          <LoaderCircle class="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
+          <RefreshCw class="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
           Memeriksa dokumen…
         </p>
 
         <div v-else-if="keadaan === 'asli' && hasil" class="flex flex-col gap-4" data-testid="verifikasi-asli">
           <div class="flex items-center gap-3 rounded-v5-lg border border-v5-success/25 bg-v5-success-subtle px-4 py-3">
-            <BadgeCheck class="h-7 w-7 shrink-0 text-v5-success-strong" aria-hidden="true" />
+            <CircleCheck class="h-7 w-7 shrink-0 text-v5-success-strong" aria-hidden="true" />
             <div class="min-w-0">
               <h3 class="text-[0.9375rem] font-semibold leading-[1.375rem] text-v5-success-strong">Dokumen Asli</h3>
               <p class="text-[0.8125rem] leading-5 text-v5-text-secondary">Slip gaji ini diterbitkan oleh SIMPEG.</p>
@@ -117,7 +119,7 @@ onBeforeUnmount(() => {
           class="flex items-center gap-3 rounded-v5-lg border border-v5-error/20 bg-v5-error-subtle px-4 py-3"
           data-testid="verifikasi-tidak-ditemukan"
         >
-          <CircleX class="h-7 w-7 shrink-0 text-v5-error-strong" aria-hidden="true" />
+          <CircleAlert class="h-7 w-7 shrink-0 text-v5-error-strong" aria-hidden="true" />
           <p class="text-[0.875rem] font-semibold leading-5 text-v5-error-strong">{{ TIDAK_DITEMUKAN }}</p>
         </div>
 
@@ -126,8 +128,8 @@ onBeforeUnmount(() => {
           class="flex items-center gap-3 rounded-v5-lg border border-v5-warning/25 bg-v5-warning-subtle px-4 py-3"
           :data-testid="keadaan === 'terlalu-banyak' ? 'verifikasi-429' : 'verifikasi-galat'"
         >
-          <Clock class="h-7 w-7 shrink-0 text-v5-warning-strong" aria-hidden="true" />
-          <p class="text-[0.875rem] leading-5 text-v5-text">{{ pesan }}</p>
+          <TriangleAlert class="h-7 w-7 shrink-0 text-v5-warning-strong" aria-hidden="true" />
+          <p class="text-[0.875rem] font-semibold leading-5 text-v5-text">{{ pesan }}</p>
         </div>
       </section>
 

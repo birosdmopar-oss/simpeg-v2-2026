@@ -279,4 +279,20 @@ describe('SlipGajiPage — buka sekali & cetak', () => {
     await mountPage()
     expect(testid('slip-kosong')?.querySelector('[data-ui="state-message"]')?.textContent).toContain('Tidak ada periode slip gaji yang tersedia saat ini.')
   })
+
+  it('CR-280: ikon keadaan mengikuti Figma B-01 — dokumen (tersedia), kaca pembesar (belum tersedia), pindai (sudah dibuka)', async () => {
+    daftar([ITEM()])
+    const w1 = await mountPage()
+    expect(testid('slip-tersedia')?.querySelector('svg.lucide-file-text')).not.toBeNull()
+    w1.unmount()
+
+    daftar([ITEM({ ada_data: false })])
+    const w2 = await mountPage()
+    expect(testid('slip-belum-tersedia')?.querySelector('svg.lucide-search')).not.toBeNull()
+    w2.unmount()
+
+    daftar([ITEM({ dibuka: true, viewed_at: '2026-10-04T03:00:00Z', viewed_at_wib: '4 Oktober 2026, 10:00 WIB' })])
+    await mountPage()
+    expect(testid('slip-sudah-dibuka')?.querySelector('svg.lucide-scan-face')).not.toBeNull()
+  })
 })

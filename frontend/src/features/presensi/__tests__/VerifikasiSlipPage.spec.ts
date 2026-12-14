@@ -84,6 +84,23 @@ describe('VerifikasiSlipPage', () => {
     expect(wrapper.find('[data-testid="verifikasi-galat"]').text()).toContain('Tidak dapat terhubung')
   })
 
+  it('CR-280: ikon mengikuti Figma H-01 — dokumen di kepala; seru lingkaran (404); segitiga peringatan (429 dan galat)', async () => {
+    get.mockImplementation(() => gagal(404, 'Dokumen tidak ditemukan atau tidak valid.') as never)
+    const w404 = await mountPage()
+    expect(w404.find('h2').element.closest('div.flex')?.parentElement?.querySelector('svg.lucide-file-text')).not.toBeNull()
+    expect(w404.get('[data-testid="verifikasi-tidak-ditemukan"]').find('svg.lucide-circle-alert').exists()).toBe(true)
+    w404.unmount()
+
+    get.mockImplementation(() => gagal(429, 'Terlalu banyak permintaan. Coba lagi nanti.') as never)
+    const w429 = await mountPage()
+    expect(w429.get('[data-testid="verifikasi-429"]').find('svg.lucide-triangle-alert').exists()).toBe(true)
+    w429.unmount()
+
+    get.mockImplementation(() => gagal(500) as never)
+    const w500 = await mountPage()
+    expect(w500.get('[data-testid="verifikasi-galat"]').find('svg.lucide-triangle-alert').exists()).toBe(true)
+  })
+
   it('meta robots noindex terpasang selama halaman aktif lalu dilepas', async () => {
     get.mockImplementation(() => gagal(404) as never)
     const wrapper = await mountPage()
