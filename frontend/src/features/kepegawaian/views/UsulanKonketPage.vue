@@ -210,7 +210,8 @@ const STATUS_OPSI = [
         </UiButton>
       </template>
 
-      <div v-if="admin" class="mb-4 grid gap-3 md:grid-cols-4" data-testid="konket-filter">
+      <!-- CR-271: items-end — kotak cari (label sr-only) sejajar dasar kotak isian berlabel terlihat. -->
+      <div v-if="admin" class="mb-4 grid items-end gap-3 md:grid-cols-4" data-testid="konket-filter">
         <UiTextField v-model="ds" type="date" label="Dari tanggal" />
         <UiTextField v-model="de" type="date" label="Sampai tanggal" />
         <UiSelect v-model="status" label="Status" placeholder="Semua status" :options="STATUS_OPSI" clearable />

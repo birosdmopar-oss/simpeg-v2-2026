@@ -322,7 +322,8 @@ async function onAksi(key: string, row: DokumenItem): Promise<void> {
       </div>
 
       <UiCard title="Filter" :subtitle="isBaperjakat ? 'Daftar pegawai aktif; centang pegawai yang dimasukkan ke dokumen' : hanyaXlsx ? '' : 'Kolom lengkap tersedia di XLSX'">
-        <div class="grid gap-4 md:grid-cols-3">
+        <!-- CR-271: items-end — kotak cari (label sr-only) sejajar dasar kotak isian berlabel terlihat. -->
+        <div class="grid items-end gap-4 md:grid-cols-3" data-testid="dokumen-filter">
           <div v-if="lingkupOptions.length" data-testid="dokumen-lingkup">
             <UiSelect v-model="pilihan" label="Lingkup" :options="lingkupOptions" placeholder="Lingkup bawaan akun" clearable />
           </div>

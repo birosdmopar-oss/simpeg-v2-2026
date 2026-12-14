@@ -462,3 +462,14 @@ describe('DokumenPage — CR-227 R1', () => {
     expect(p.params.bulan).toBe(String(new Date().getMonth() + 1))
   })
 })
+
+describe('DokumenPage — baris filter sejajar (CR-271)', () => {
+  it('grid filter rata bawah: kotak cari (label sr-only) sejajar isian berlabel', async () => {
+    pasangApi()
+    const wrapper = await mountPage('duk')
+    const filter = wrapper.get('[data-testid="dokumen-filter"]')
+    expect(filter.classes()).toEqual(expect.arrayContaining(['grid', 'items-end', 'md:grid-cols-3']))
+    expect(filter.find('[data-testid="dokumen-lingkup"]').exists()).toBe(true)
+    expect(filter.find('label.sr-only').text()).toBe('Cari pegawai')
+  })
+})
