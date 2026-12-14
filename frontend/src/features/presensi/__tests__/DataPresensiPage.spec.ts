@@ -309,4 +309,34 @@ describe('CR-273: tampilan V5 (Figma Fase 5 A-02)', () => {
     expect(simpan.getAttribute('form')).toBe('presensi-manual-form')
     expect(simpan.closest('form')).toBeNull()
   })
+
+  it('CR-273 R1: detail gagal karena galat server → "Muat Ulang" memanggil ulang API dan menampilkan data', async () => {
+    let n = 0
+    get.mockImplementation(((url: string) => {
+      if (url === '/presensi/pegawai/199001012020011001') return n++ === 0 ? gagal(500) : ok(DETAIL(false))
+      return gagal(404)
+    }) as never)
+    await mountPage('/presensi/data?nip=199001012020011001')
+    expect(testid('data-presensi-galat-detail')).not.toBeNull()
+    testid('data-presensi-detail-muat-ulang')?.click()
+    await flushPromises()
+    expect(n).toBe(2)
+    expect(testid('data-presensi-galat-detail')).toBeNull()
+    expect(testid('data-presensi-baris-2026-10-28')).not.toBeNull()
+  })
+
+  it('CR-273 R1: 403/404 → tanpa tombol muat ulang (detail maupun daftar)', async () => {
+    get.mockImplementation(((url: string) => (url === '/presensi/pegawai/199001012020011001' ? gagal(403, 'Pegawai di luar lingkup Anda.') : gagal(404))) as never)
+    await mountPage('/presensi/data?nip=199001012020011001', Role.ADMIN_SATKER)
+    expect(testid('data-presensi-galat-detail')?.textContent).toContain('Pegawai di luar lingkup Anda.')
+    expect(testid('data-presensi-galat-detail')?.getAttribute('data-state')).toBe('no-permission')
+    expect(testid('data-presensi-detail-muat-ulang')).toBeNull()
+  })
+
+  it('CR-273 R1: daftar 403 → tanpa tombol muat ulang', async () => {
+    get.mockImplementation(((url: string) => (url === '/presensi/pegawai' ? gagal(403) : ok([]))) as never)
+    await mountPage('/presensi/data')
+    expect(testid('data-presensi-failure')).not.toBeNull()
+    expect(testid('data-presensi-muat-ulang')).toBeNull()
+  })
 })

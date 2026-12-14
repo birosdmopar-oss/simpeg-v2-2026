@@ -40,6 +40,11 @@ const failure = ref<string | null>(null)
 // CR-273: jenis keadaan galat (offline/tanpa hak/galat) untuk UiStateMessage; pesannya tetap dari API.
 const tipeFailure = ref<ReturnType<typeof tipeStateKegagalan>>('error')
 const tipeGalatDetail = ref<ReturnType<typeof tipeStateKegagalan>>('error')
+/** CR-273 R1: tombol muat ulang hanya untuk galat jaringan/server; 403/404 (di luar lingkup, tidak ditemukan) pasti gagal lagi. */
+const ulangDaftar = ref(false)
+const ulangDetail = ref(false)
+const bisaUlang = (kind: string) => kind === 'network' || kind === 'other'
+const tipeDari = (kind: string) => (kind === 'forbidden' ? ('no-permission' as const) : kind === 'not-found' ? ('no-result' as const) : tipeStateKegagalan(kind))
 
 // --- Daftar pegawai -----------------------------------------------------------------------------------------------
 const search = ref('')
@@ -62,7 +67,8 @@ async function muatDaftar(): Promise<void> {
     daftar.value = null
     const gagal = describeApiError(err)
     failure.value = gagal.message
-    tipeFailure.value = tipeStateKegagalan(gagal.kind)
+    tipeFailure.value = tipeDari(gagal.kind)
+    ulangDaftar.value = bisaUlang(gagal.kind)
   } finally {
     memuatDaftar.value = false
   }
@@ -120,7 +126,9 @@ async function muatDetail(): Promise<void> {
     detail.value = await presensiService.detailPegawai(nip, { tgl_mulai: tglMulai.value, tgl_akhir: tglAkhir.value, page: pageDetail.value })
   } catch (err) {
     detail.value = null
-    tipeGalatDetail.value = tipeStateKegagalan(describeApiError(err).kind)
+    const jenis = describeApiError(err).kind
+    tipeGalatDetail.value = tipeDari(jenis)
+    ulangDetail.value = bisaUlang(jenis)
     galatDetail.value = isApiError(err) && (err.status === 403 || err.status === 404 || err.status === 422) && err.message ? err.message : describeApiError(err).message
   } finally {
     memuatDetail.value = false
@@ -238,7 +246,7 @@ const adaSaring = computed(() => search.value.trim() !== '' || unit.value !== ''
 
           <div v-if="failure" class="border-t border-v5-border-subtle p-5" data-testid="data-presensi-failure" :data-state="tipeFailure">
             <UiStateMessage :type="tipeFailure" :title="failure" compact>
-              <template #actions>
+              <template v-if="ulangDaftar" #actions>
                 <UiButton variant="primary" data-testid="data-presensi-muat-ulang" @click="muatDaftar">{{ tipeFailure === 'offline' ? 'Coba Lagi' : 'Muat Ulang' }}</UiButton>
               </template>
             </UiStateMessage>
@@ -289,7 +297,7 @@ const adaSaring = computed(() => search.value.trim() !== '' || unit.value !== ''
 
           <div v-if="galatDetail" class="border-t border-v5-border-subtle p-5" data-testid="data-presensi-galat-detail" :data-state="tipeGalatDetail">
             <UiStateMessage :type="tipeGalatDetail" :title="galatDetail" compact>
-              <template #actions>
+              <template v-if="ulangDetail" #actions>
                 <UiButton variant="primary" data-testid="data-presensi-detail-muat-ulang" @click="muatDetail">{{ tipeGalatDetail === 'offline' ? 'Coba Lagi' : 'Muat Ulang' }}</UiButton>
               </template>
             </UiStateMessage>
