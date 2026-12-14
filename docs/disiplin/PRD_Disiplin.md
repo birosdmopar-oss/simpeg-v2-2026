@@ -1,9 +1,9 @@
-# PRD Modul Disiplin v1.7 — Sistem Disiplin Terintegrasi (SIMPEG v2)
+# PRD Modul Disiplin v1.8 — Sistem Disiplin Terintegrasi (SIMPEG v2)
 
 | Butir | Isi |
 |---|---|
 | Dokumen | `docs/disiplin/PRD_Disiplin.md` — acuan utama coder/agen AI modul Disiplin Terintegrasi |
-| Versi | **v1.7 — BERLAKU** (lihat Lampiran D) |
+| Versi | **v1.8 — BERLAKU** (lihat Lampiran D) |
 | Status | **BERLAKU** sejak 09-12-2026: disetujui Sahisnu (pemilik produk, reviewer CR + DB Validator); register keputusan §12 dijawab Sahisnu 09-12-2026. Gerbang koding §0.1 butir PRD terpenuhi; berikutnya M0 lalu DBV-501 (§10) |
 | Prinsip | **"Lingkup SK dulu"**: yang diminta SK Sesmen No. SK/116/2026 dibangun; selebihnya backlog [R §2]. **"Pakai yang ada"**: master dan riwayat hukdis, hari libur, `audit_logs`, notifikasi Inbox v2 + FCM, penyimpanan berkas, PDF/Excel dipakai ulang; hal yang belum ada (penugasan petugas modul, parameter tenggat, matriks kewenangan, kode alasan) menjadi milik modul [R §6] |
 | Basis kode | Rujukan `path:baris` disusun pada `main` **`17d6cb0`**; dicek ulang di M0 pada `main` **`16c4d55`** (sudah di-merge ke `fitur/disiplin`); tiga rujukan frontend yang bergeser diperbarui (`docs/disiplin/M0_Laporan_Pemahaman.md` §2) |
@@ -566,7 +566,10 @@ snapshot tidak berubah walau master jenis diubah sesudahnya; **AC-D05.8** tengga
 itikad buruk dapat dipasang saat Tahap 5 ditutup dengan hasil `tidak_terbukti` untuk pelapor pegawai/manual bernama, ditolak 422
 untuk pelapor anonim atau hasil `terbukti`; "Bukti dan dasar penilaian" wajib (K-43, sama dengan Tahap 2); **AC-D05.10** (K-43)
 D2.2 dapat diganti versi baru selama Tahap 3 dengan alasan K04; tanpa alasan atau kode lain → 422 `errors.alasan_versi`; sesudah
-Tahap 3 → 422.
+Tahap 3 → 422. **AC-D05.11** (K-44, CR-265) selesaikan Tahap 5 dengan `penandatangan_sebagai` `plt`/`plh`, hasil
+`terbukti`, dan jenis hukuman tingkat `sedang`/`berat` → 422 `isian_tidak_konsisten` `errors.penandatangan_sebagai` yang menyebut
+SE Kepala BKN Nomor 1/SE/I/2021 butir 3.b.5.f; Plt + terbukti + ringan, Plt + tidak terbukti, dan tingkat berat tanpa
+penandatangan sebenarnya tetap dapat diselesaikan.
 
 ### 7.6 D-06 — Pemeriksaan–Keputusan FE (MAKE-507)
 
@@ -845,6 +848,7 @@ DBV-504 disetujui.
 | K-41 | **Perbaikan hasil perbandingan visual MAKE-505** (tujuh butir) | — | (1) Tahap 2: catatan dasar hukum seperti prototipe di bawah Jalur (SK Sesmen 116/2026 Lamp. C angka 3 huruf c), Kewenangan (PP 94/2021 Ps 27–29; PPPK Permenparekraf 10/2024 Ps 24), dan Benturan kepentingan (SK 116 Lamp. C angka 3 huruf b dan e, serta huruf A angka 2 huruf c). (2) Dokumen Tahap 2 mengikuti hasil: belum ada hasil = D2.1; lanjut = D2.1, D2.2; hentikan/alihkan/gabung = D2.1, D2.3 (dokumen yang sudah diunggah tetap tampil). (3) Gabung: catatan "Bukti dan pelapor akan ditautkan ke kasus induk." (4) Tenggat di Tugas Saya, Daftar Kasus, dan panel tahap = tanggal + sisa hari kerja ("18 Des 2026 · sisa 5 HK"; lewat: "… · Lewat n HK"); API + `sisa_hari_kerja`. (5) Daftar Kasus: saringan bawaan layar "Kasus aktif" (bawaan API tetap `semua`). (6) Layar Registrasi: saat daftar hasil pencarian pegawai terbuka, halaman digulir agar hingga 6 hasil terlihat (tanpa animasi bila `prefers-reduced-motion`). (7) Kartu terlapor: + status kepegawaian, pangkat/golongan, atasan langsung (Registrasi lewat `GET disiplin/pegawai/{nip}`, Detail dari snapshot); CPNS: kartu Registrasi dari kolom master `pangkat.cpns` = 1 (CR-263, keputusan Sahisnu 14-12-2026: pakai kolom status CPNS bila ada); kartu Detail dari teks pangkat/golongan snapshot bertanda "CPNS" (snapshot kasus tanpa kolom status) | MAKE-505 | ✔ Diputuskan Sahisnu (11-12-2026): ketujuh butir (CR-262) |
 | K-42 | **Skema Tahap 3–4 (DBV-503)**: (1) `dis_pemeriksaan.indikasi_pidana` NOT NULL DEFAULT 0 sehingga "belum dijawab" sama dengan "tidak ada"; (2) CHECK `dis_analisis.usulan_tingkat` tidak menerima "Tidak terbukti" (prototipe Tahap 4) | (1) **A** wajib dijawab eksplisit: kolom NULL tanpa bawaan, Tahap 3 tidak dapat diselesaikan sebelum dijawab · **B** bawaan "Tidak ada". (2) **A** tambah nilai `tidak_terbukti` (kolom VARCHAR(14)) · **B** usulan tingkat NULL bila rekomendasi "Tidak terbukti" | **A** untuk keduanya | DBV-503, MAKE-506 | ✔ Diputuskan Sahisnu (14-12-2026): **A** untuk keduanya; DBV-503 APPROVE WS-2 @`c568bb9` (14-12-2026) |
 | K-43 | **Asumsi [I] MAKE-506** (README kontrak API Disiplin, bagian MAKE-506) | — | (1) Ketentuan yang dilanggar mendapat kolom `dis_ketentuan.angka` VARCHAR(10) NULL lewat DBV-504, sesuai prototipe (isian Angka di "Tambah ketentuan lain", diktum "… huruf … angka …"); bab/butir Kode Etik ditunda sampai K-3. (2) Tabel 1 SK Sesmen 116/2026 tetap di `Config\Disiplin::$tabelSatu`. (3) Hasil "Tidak terbukti" lanjut ke Tahap 6, lalu melewati Tahap 7 dan 8 langsung ke Penutupan (AC-D07.15). (4) "Bukti dan dasar penilaian" itikad buruk wajib di Tahap 2 dan Tahap 5 (prototipe `itikadHtml`). (5) Usulan Tahap 4 tidak mengikat hasil Tahap 5. (6) Asumsi kecil lain disetujui, dengan (a) Tahap 5 menyediakan isian penandatangan sebenarnya (Plt/Plh) bila berbeda dari pejabat penetap hasil snapshot — kolom baru lewat DBV-504; (b) D2.2 tetap dapat diganti selama Tahap 3 dengan alasan K04 (AC-D05.10) | Sesuai opsi | DBV-504 (butir 1 dan 6a), MAKE-507 | ✔ Diputuskan Sahisnu (14-12-2026); butir 2–5 dan 6b CR-264; DBV-504 APPROVE WS-2 @`d65cb0a7` (14-12-2026) |
+| K-44 | **Plt/Plh hanya hukuman tingkat ringan** (SE Kepala BKN Nomor 1/SE/I/2021 butir 3.b.5.f) | — | Selesaikan Tahap 5 ditolak 422 bila `penandatangan_sebagai` = Plt/Plh, hasil terbukti, dan tingkat jenis hukuman sedang atau berat; pesan galat menyebut SE tersebut (aturan aplikasi, tanpa skema). Hasil tidak terbukti dengan Plt/Plh tetap boleh — **butir yang perlu dikonfirmasi ke Biro Hukum** (apakah Plt/Plh berwenang menandatangani keputusan tidak terbukti) | Sesuai keputusan | CR-265 (AC-D05.11), MAKE-507 (petunjuk FE) | ✔ Diputuskan Sahisnu (14-12-2026); konfirmasi Biro Hukum untuk hasil tidak terbukti ⏳ |
 
 ## 13. Risiko
 
@@ -991,3 +995,4 @@ Dicek di `main` `17d6cb0` (riset 09-12-2026).
 | v1.5 | 11-12-2026 | Perbandingan visual MAKE-505 (CR-262): + K-41 (catatan dasar hukum Tahap 2, dokumen Tahap 2 per hasil, catatan gabung, tenggat + sisa HK, bawaan "Kasus aktif", gulir hasil pencarian, kartu terlapor lengkap); §6.1 + `GET pegawai/{nip}` |
 | v1.6 | 14-12-2026 | Register §12: + K-42 (DBV-503: `indikasi_pidana` NULL wajib dijawab, `usulan_tingkat` + `tidak_terbukti`; keputusan A untuk keduanya); MAKE-506 menunggu DBV-503 |
 | v1.7 | 14-12-2026 | Register §12: + K-43 (keputusan Sahisnu atas asumsi [I] MAKE-506); §7.5 + AC-D05.10 (D2.2 alasan K04 di Tahap 3), catatan itikad buruk wajib di Tahap 2 dan 5; §7.7 + AC-D07.15 (tidak terbukti: Tahap 6 → 9); DBV-504 (`dis_ketentuan.angka`, penandatangan Tahap 5) diajukan: §7.1 tabel skema dan §7.5 Tahap 3 dan 5 diberi catatan |
+| v1.8 | 14-12-2026 | Register §12: + K-44 (Plt/Plh hanya hukuman tingkat ringan, SE Kepala BKN Nomor 1/SE/I/2021 butir 3.b.5.f; tidak terbukti perlu konfirmasi Biro Hukum); §7.5 + AC-D05.11 (CR-265); DBV-504 APPROVE WS-2 @`d65cb0a7` |

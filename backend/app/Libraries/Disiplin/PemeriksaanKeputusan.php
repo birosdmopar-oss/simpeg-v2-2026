@@ -47,6 +47,12 @@ final class PemeriksaanKeputusan extends LayananDisiplin
 
     public const PESAN_ITIKAD = 'Penanda itikad buruk Tahap 5 hanya untuk hasil Tidak terbukti dengan pelapor teridentifikasi.';
 
+    /** K-44 (CR-265): SE Kepala BKN Nomor 1/SE/I/2021 butir 3.b.5.f. */
+    public const PESAN_PLT = 'Plt/Plh hanya dapat menjatuhkan hukuman disiplin tingkat ringan (SE Kepala BKN Nomor 1/SE/I/2021 butir 3.b.5.f).';
+
+    /** Tingkat hukuman yang tidak boleh dijatuhkan Plt/Plh (K-44). */
+    private const TINGKAT_BUKAN_PLT = ['sedang', 'berat'];
+
     private const DOKUMEN_TAHAP_3 = ['D3.1', 'D3.2', 'D3.3', 'D3.4', 'D3.5'];
 
     private const DOKUMEN_TAHAP_5 = ['D5.1'];
@@ -707,6 +713,16 @@ final class PemeriksaanKeputusan extends LayananDisiplin
             $isian[] = 'penandatangan_sebagai';
         } elseif ($nama === '' && $sebagai !== null) {
             $isian[] = 'penandatangan';
+        }
+
+        // K-44 (CR-265, AC-D05.11): SE Kepala BKN Nomor 1/SE/I/2021 butir 3.b.5.f — Plt/Plh hanya menjatuhkan hukuman
+        // disiplin tingkat ringan. Hasil tidak terbukti tetap boleh (butir konfirmasi Biro Hukum).
+        if ($hasil === 'terbukti' && in_array($sebagai, self::SEBAGAI, true) && ($kp['id_jenis_hukuman'] ?? null) !== null) {
+            $jenis = $this->jenisHukuman((int) $kp['id_jenis_hukuman']);
+
+            if ($jenis !== null && in_array($jenis['tingkat'], self::TINGKAT_BUKAN_PLT, true)) {
+                $galat['penandatangan_sebagai'] = self::PESAN_PLT;
+            }
         }
 
         // K-31 (AC-D05.9): penanda itikad buruk hanya bila tidak terbukti dan pelapor teridentifikasi; wajib dengan dasar penilaian [I].

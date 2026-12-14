@@ -6,6 +6,7 @@ namespace Tests\Database\Disiplin;
 
 use App\Constants\Role;
 use App\Libraries\Disiplin\HariKerjaDisiplin;
+use App\Libraries\Disiplin\PemeriksaanKeputusan;
 use CodeIgniter\Test\FeatureTestTrait;
 use CodeIgniter\Test\TestResponse;
 use Config\Services;
@@ -347,6 +348,48 @@ final class PemeriksaanKeputusanTest extends DatabaseTestCase
 
         $this->assertSame(6, $this->data($this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 5]))['kasus']['tahap']);
         $this->assertSame(['Pejabat Pelaksana Tugas Uji', 'plt'], array_values($this->db->table('dis_keputusan')->select('penandatangan, penandatangan_sebagai')->where('id_kasus', $id)->get()->getRowArray()));
+    }
+
+    /**
+     * CR-265 (K-44, SE Kepala BKN Nomor 1/SE/I/2021 butir 3.b.5.f): Plt/Plh hanya menjatuhkan hukuman tingkat ringan;
+     * tidak terbukti dengan Plt/Plh tetap boleh; tanpa penandatangan sebenarnya tingkat berat boleh.
+     */
+    public function testAcD0511PltPlhHanyaHukumanTingkatRingan(): void
+    {
+        $plt = ['penandatangan' => 'Pejabat Pelaksana Tugas Uji', 'penandatangan_sebagai' => 'plt'];
+        $plh = ['penandatangan' => 'Pejabat Pelaksana Harian Uji', 'penandatangan_sebagai' => 'plh'];
+
+        $kasus = function (array $isian): int {
+            $id = $this->keTahap5();
+            $this->unggah($id, 'D5.1');
+            $this->data($this->kirim('patch', "kasus/{$id}/isian", $isian));
+
+            return $id;
+        };
+
+        $ringan = $kasus($this->isianTahap5() + $plt + ['id_jenis_hukuman' => $this->jenis('PNS', 'Teguran lisan')]);
+        $this->assertSame(6, $this->data($this->kirim('post', "kasus/{$ringan}/selesaikan", ['tahap' => 5]))['kasus']['tahap'], 'plt + terbukti + ringan');
+
+        foreach ([
+            'plh + terbukti + sedang' => $plh + ['id_jenis_hukuman' => $this->jenis('PNS', 'Penundaan kenaikan gaji berkala selama 1 tahun')],
+            'plt + terbukti + berat'  => $plt + ['id_jenis_hukuman' => $this->jenis('PNS', 'Penurunan jabatan setingkat lebih rendah selama 12 bulan')],
+        ] as $kasusUji => $isian) {
+            $id  = $kasus($this->isianTahap5() + $isian);
+            $res = $this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 5]);
+            $this->harapGalat($res, 422, 'isian_tidak_konsisten');
+            $this->assertSame(
+                ['penandatangan_sebagai' => PemeriksaanKeputusan::PESAN_PLT],
+                $this->json($res)['errors'],
+                $kasusUji
+            );
+            $this->assertSame(5, $this->data($this->kirim('get', "kasus/{$id}"))['kasus']['tahap'], "{$kasusUji}: tetap di Tahap 5");
+        }
+
+        $tidak = $kasus(['nomor' => 'KEP-UJI/02', 'tanggal' => $this->hariIni(), 'hasil' => 'tidak_terbukti'] + $plt);
+        $this->assertSame(6, $this->data($this->kirim('post', "kasus/{$tidak}/selesaikan", ['tahap' => 5]))['kasus']['tahap'], 'plt + tidak terbukti');
+
+        $tanpa = $kasus($this->isianTahap5() + ['id_jenis_hukuman' => $this->jenis('PNS', 'Penurunan jabatan setingkat lebih rendah selama 12 bulan')]);
+        $this->assertSame(6, $this->data($this->kirim('post', "kasus/{$tanpa}/selesaikan", ['tahap' => 5]))['kasus']['tahap'], 'tanpa penandatangan + berat');
     }
 
     public function testAcD059ItikadBurukTahap5HanyaTidakTerbuktiDenganPelaporTeridentifikasi(): void

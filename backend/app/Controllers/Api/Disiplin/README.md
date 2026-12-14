@@ -342,7 +342,11 @@ blokir_kgb_pangkat, blokir_promosi, berdampak_keuangan, pemberhentian}` sesudah 
 
 Selesaikan: wajib `nomor`, `tanggal`, `hasil`; bila `terbukti` juga `id_jenis_hukuman`, `pelanggaran`, `dampak_keuangan` (jenis
 nonaktif/tidak sesuai → `isian_tidak_konsisten`); bila salah satu dari `penandatangan`/`penandatangan_sebagai` diisi, pasangannya
-masuk `kurang.isian`. Penanda itikad buruk (K-31, AC-D05.9) hanya bila hasil `tidak_terbukti` dan
+masuk `kurang.isian`. **Plt/Plh (K-44, CR-265, AC-D05.11):** bila `hasil` `terbukti`, `penandatangan_sebagai` `plt|plh`, dan
+tingkat jenis hukuman `sedang|berat` → 422 `isian_tidak_konsisten` `errors.penandatangan_sebagai` = "Plt/Plh hanya dapat
+menjatuhkan hukuman disiplin tingkat ringan (SE Kepala BKN Nomor 1/SE/I/2021 butir 3.b.5.f)." (diperiksa saat selesaikan, bukan
+saat `PATCH isian`; FE menampilkan petunjuk sisi klien). Hasil `tidak_terbukti` dengan Plt/Plh tetap boleh (butir konfirmasi Biro
+Hukum, K-44). Penanda itikad buruk (K-31, AC-D05.9) hanya bila hasil `tidak_terbukti` dan
 pelapor pegawai/manual bernama (lainnya `isian_tidak_konsisten` `errors.itikad_buruk`), wajib `itikad_buruk_catatan` (dasar
 penilaian). Dokumen **D5.1**. Saat selesai: `terbukti` → atribut jenis disalin ke kolom `hk_*` + `diputus_at` (snapshot, tidak
 berubah walau master diubah, AC-D05.7); `tidak_terbukti` → `id_jenis_hukuman`, `pelanggaran`, `dampak_keuangan`, `hk_*`
@@ -363,3 +367,11 @@ Asumsi [I] MAKE-506 nomor 1, 3, 4, dan 7 disetujui apa adanya. Perubahan dan pen
 5. Tahap 5 mendapat isian penandatangan sebenarnya (Plt/Plh) bila berbeda dari pejabat penetap hasil snapshot: lewat **DBV-504**
    (`penandatangan`, `penandatangan_sebagai`; snapshot `pejabat_penetap` tidak berubah).
 6. D2.2 tetap dapat diganti selama Tahap 3 dengan alasan K04 (CR-264 menambah test tanpa alasan dan dengan kode lain).
+
+### Aturan Plt/Plh Tahap 5 (K-44, Sahisnu 14-12-2026, CR-265)
+
+SE Kepala BKN Nomor 1/SE/I/2021 butir 3.b.5.f: Plt/Plh hanya dapat menjatuhkan hukuman disiplin tingkat **ringan**. Selesaikan
+Tahap 5 ditolak 422 `isian_tidak_konsisten` `errors.penandatangan_sebagai` bila hasil `terbukti`, `penandatangan_sebagai`
+`plt|plh`, dan tingkat jenis hukuman terpilih `sedang` atau `berat`. Tanpa penandatangan sebenarnya, aturan tidak berlaku.
+Hasil `tidak_terbukti` dengan Plt/Plh tetap boleh — **perlu dikonfirmasi ke Biro Hukum** (K-44). `PATCH isian` tidak menolak
+(pola modul: konsistensi diperiksa saat selesaikan).
