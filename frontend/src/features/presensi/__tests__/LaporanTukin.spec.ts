@@ -27,7 +27,7 @@ vi.mock('@/lib/axios', async (importOriginal) => {
 })
 vi.mock('@/features/master-data/services/master.service', () => ({ masterService: { options: vi.fn(async () => []) } }))
 
-import { clickIconAction, iconActions } from '@/shared/components/__tests__/iconActions.helpers'
+import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/rowActionsMenu.helpers'
 import { Role, type RoleCode } from '@/features/auth/types'
 import * as berkas from '@/features/kepegawaian/services/berkasUnduhan'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
@@ -36,6 +36,7 @@ import { defineComponent, h } from 'vue'
 import { RouterView } from 'vue-router'
 
 import { laporanTukinService } from '../services/laporanTukin.service'
+import DaftarPegawaiTukinTable from '../components/DaftarPegawaiTukinTable.vue'
 import LaporanTukinDaftarPage from '../views/LaporanTukinDaftarPage.vue'
 import LaporanTukinPegawaiPage from '../views/LaporanTukinPegawaiPage.vue'
 
@@ -109,10 +110,14 @@ describe('LaporanTukinDaftarPage', () => {
     expect(wrapper.get('[data-testid="filter-laporan"]').text()).toMatch(/Unit/)
     expect(minta('/presensi/tukin/pegawai')[0]!.params).toEqual({ page: 1, per_page: 25, unit_satker: '0' })
     expect(wrapper.get(`[data-testid="tukin-row-${NIP}"]`).text()).toContain('Budi Santoso')
-    expect(iconActions(wrapper, `tukin-row-${NIP}`).map((a) => [a.testid, a.label.split(' ').slice(0, 2).join(' ')])).toEqual([
-      [`tukin-lihat-${NIP}`, 'Lihat laporan'],
-      [`tukin-pdf-${NIP}`, 'Unduh PDF'],
+    // CR-282: aksi baris lewat menu ⋮ (label tombol "Aksi untuk <nama>"), item Lihat laporan → Unduh PDF.
+    expect(wrapper.get(`[data-testid="tukin-actions-${NIP}"]`).attributes('aria-label')).toBe('Aksi untuk Budi Santoso')
+    expect((await rowMenuActions(wrapper, `tukin-actions-${NIP}`)).map((a) => [a.key, a.label])).toEqual([
+      ['lihat', 'Lihat laporan'],
+      ['pdf', 'Unduh PDF'],
     ])
+    expect(wrapper.find(`[data-testid="tukin-lihat-${NIP}"]`).exists()).toBe(false)
+    expect(wrapper.find(`[data-testid="tukin-pdf-${NIP}"]`).exists()).toBe(false)
   })
 
   it('CR-079: kolom panjang punya lebar minimum (sel ≤ ±2–3 baris teks, tabel menggulir horizontal) dan tinggi minimum wadah 20rem', async () => {
@@ -138,7 +143,7 @@ describe('LaporanTukinDaftarPage', () => {
   it('Lihat laporan membawa bulan filter ke halaman laporan', async () => {
     server.balasan['get /presensi/tukin/pegawai'] = sukses(daftar())
     const { wrapper, router } = await mountDaftar()
-    await clickIconAction(wrapper, `tukin-lihat-${NIP}`)
+    await selectRowAction(wrapper, `tukin-actions-${NIP}`, 'lihat')
     await flushPromises()
     expect(router.currentRoute.value.name).toBe('presensi-tukin-pegawai')
     expect(router.currentRoute.value.params.nip).toBe(NIP)
@@ -152,13 +157,13 @@ describe('LaporanTukinDaftarPage', () => {
     }
     const simpan = vi.spyOn(berkas, 'simpanBerkas').mockImplementation(() => undefined)
     const { wrapper } = await mountDaftar()
-    await clickIconAction(wrapper, `tukin-pdf-${NIP}`)
+    await selectRowAction(wrapper, `tukin-actions-${NIP}`, 'pdf')
     await flushPromises()
     expect(simpan).toHaveBeenCalledWith({ blob: expect.any(Blob), nama: `tukin_${NIP}_2026-10.pdf` })
 
     simpan.mockClear()
     server.balasan[`get /presensi/tukin/laporan/${NIP}/pdf`] = galat(422, 'data_tukin_belum_tersedia')
-    await clickIconAction(wrapper, `tukin-pdf-${NIP}`)
+    await selectRowAction(wrapper, `tukin-actions-${NIP}`, 'pdf')
     await flushPromises()
     expect(q('[data-testid="tukin-unduh-galat"]')?.textContent).toContain('belum tersedia')
     expect(simpan).not.toHaveBeenCalled()
@@ -445,5 +450,31 @@ describe('CR-276: tampilan V5 (Figma Fase 5 D-01/D-02)', () => {
     const panel = w.get('[data-testid="tukin-laporan-panel"]')
     expect(panel.get('header h2').text()).toBe('Laporan Tukin Saya')
     expect(panel.find('[data-testid="tukin-kembali"]').exists()).toBe(false)
+  })
+})
+
+describe('CR-282: aksi baris Laporan Tukin lewat menu ⋮', () => {
+  it('selama satu unduhan berjalan, item Unduh PDF disabled dengan keterangan alasannya; Lihat laporan tetap bisa dipilih', async () => {
+    const baris = pegawai() as never
+    const w = mount(DaftarPegawaiTukinTable, { props: { items: [baris], mengunduh: NIP }, attachTo: document.body })
+    const item = await rowMenuActions(w, `tukin-actions-${NIP}`)
+    expect(item.map((a) => [a.key, a.disabled])).toEqual([
+      ['lihat', false],
+      ['pdf', true],
+    ])
+    expect(item[1]?.keterangan).toBe('Tunggu unduhan PDF yang sedang berjalan selesai.')
+  })
+
+  it('memilih item memancarkan action(key, baris)', async () => {
+    const baris = pegawai() as never
+    const w = mount(DaftarPegawaiTukinTable, { props: { items: [baris] }, attachTo: document.body })
+    await selectRowAction(w, `tukin-actions-${NIP}`, 'pdf')
+    expect(w.emitted('action')?.[0]).toEqual(['pdf', baris])
+  })
+
+  it('varian Instansi Lain memakai menu ⋮ yang sama', async () => {
+    server.balasan['get /presensi/tukin/pegawai-il'] = sukses(daftar())
+    const { wrapper } = await mountDaftar(Role.SUPER_ADMIN, true)
+    expect((await rowMenuActions(wrapper, `tukin-actions-${NIP}`)).map((a) => a.label)).toEqual(['Lihat laporan', 'Unduh PDF'])
   })
 })
