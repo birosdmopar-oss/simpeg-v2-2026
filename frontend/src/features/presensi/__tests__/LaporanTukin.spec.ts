@@ -395,3 +395,55 @@ describe('LaporanTukinDaftarPage — kosong tidak tampil sebelum data dimuat (CR
     expect(w.find('[data-testid="tukin-pegawai-kosong"]').exists()).toBe(false)
   })
 })
+
+describe('CR-276: tampilan V5 (Figma Fase 5 D-01/D-02)', () => {
+  it('daftar: kartu kaca berjudul halaman, pemilih Pegawai / Instansi Lain di header (aktif = navy), subjudul Daftar Pegawai, tabel V5', async () => {
+    server.balasan['get /presensi/tukin/pegawai'] = sukses(daftar())
+    const { wrapper: w } = await mountDaftar()
+    const panel = w.get('[data-testid="tukin-daftar-panel"]')
+    expect(panel.attributes('data-glass')).toBe('true')
+    expect(panel.get('header h2').text()).toBe('Laporan Tukin')
+    expect(w.get('[data-testid="tukin-daftar-page"] h1').classes()).toContain('sr-only')
+    const pegawaiTab = panel.get('header [data-testid="tukin-tab-pegawai"]')
+    const ilTab = panel.get('header [data-testid="tukin-tab-il"]')
+    expect(pegawaiTab.attributes('aria-pressed')).toBe('true')
+    expect(pegawaiTab.classes()).toContain('bg-v5-primary')
+    expect(ilTab.attributes('aria-pressed')).toBe('false')
+    expect(ilTab.classes()).toContain('bg-v5-disabled')
+    expect(panel.text()).toContain('Daftar Pegawai')
+    expect(w.get('[data-testid="tukin-pegawai-table"] th').classes()).toContain('bg-slate-50')
+  })
+
+  it('daftar kosong → UiStateMessage; galat muat → UiStateMessage tanpa tabel', async () => {
+    server.balasan['get /presensi/tukin/pegawai'] = sukses(daftar([]))
+    const { wrapper: w } = await mountDaftar()
+    expect(w.get('[data-testid="tukin-pegawai-kosong"] [data-ui="state-message"]').text()).toContain('Tidak ada pegawai untuk filter ini.')
+    expect(w.find('[data-testid="tukin-pegawai-table"]').exists()).toBe(false)
+    w.unmount()
+
+    server.balasan['get /presensi/tukin/pegawai'] = galat(500)
+    const { wrapper: w2 } = await mountDaftar()
+    expect(w2.find('[data-testid="tukin-daftar-galat"] [data-ui="state-message"]').exists()).toBe(true)
+    expect(w2.find('[data-testid="tukin-pegawai-table"]').exists()).toBe(false)
+  })
+
+  it('laporan pegawai: kartu kaca dengan Kembali + Unduh PDF di header; Identitas, Rekap Harian, Ringkasan sebagai panel di dalamnya', async () => {
+    server.balasan[`get /presensi/tukin/laporan/${NIP}`] = sukses(laporan())
+    const { wrapper: w } = await mountLaporan()
+    const panel = w.get('[data-testid="tukin-laporan-panel"]')
+    expect(panel.attributes('data-glass')).toBe('true')
+    expect(panel.get('header h2').text()).toBe('Laporan Tukin')
+    expect(panel.find('header [data-testid="tukin-kembali"]').exists()).toBe(true)
+    expect(panel.find('header [data-testid="tukin-unduh-pdf"]').exists()).toBe(true)
+    // Kartu kaca sendiri adalah <section>; judulnya ikut terhitung di depan tiga panel isi.
+    expect(panel.findAll('h2').map((j) => j.text())).toEqual(['Laporan Tukin', 'Identitas', 'Rekap Harian', 'Ringkasan'])
+  })
+
+  it('laporan saya: judul "Laporan Tukin Saya" dan tanpa tombol Kembali', async () => {
+    server.balasan[`get /presensi/tukin/laporan/${NIP}`] = sukses(laporan())
+    const { wrapper: w } = await mountLaporan({ role: Role.PEGAWAI, saya: true })
+    const panel = w.get('[data-testid="tukin-laporan-panel"]')
+    expect(panel.get('header h2').text()).toBe('Laporan Tukin Saya')
+    expect(panel.find('[data-testid="tukin-kembali"]').exists()).toBe(false)
+  })
+})
