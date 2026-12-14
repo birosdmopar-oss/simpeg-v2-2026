@@ -17,6 +17,7 @@ import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTest
 import { lkhService } from '../services/lkh.service'
 import type { LkhItem } from '../types'
 import VerifikasiLkhPage from '../views/VerifikasiLkhPage.vue'
+import { useToast } from '@/shared/ui'
 
 const svc = vi.mocked(lkhService)
 const q = <T extends Element = HTMLElement>(sel: string) => document.body.querySelector<T>(sel)
@@ -60,6 +61,7 @@ afterEach(() => {
 enableAutoUnmount(afterEach)
 
 beforeEach(() => {
+  useToast().clear()
   for (const fn of Object.values(svc)) fn.mockReset()
   svc.opsi.mockResolvedValue({ nip: '198001012005011001', tanggal_minimal: '2026-10-08', tanggal_maksimal: '2026-10-13', atasan: { nip: '1970', nama: 'Atasan' }, punya_jabatan: true })
   svc.list.mockResolvedValue({ items: [baris(1), baris(2, { status: 1, aksi: { ubah: false, hapus: false, proses: false } })], meta: { page: 1, per_page: 20, total: 2 } })
@@ -90,7 +92,8 @@ describe('VerifikasiLkhPage', () => {
       nip: '198001012005011001',
       kegiatan: [{ kegiatan: 'Menyusun laporan', output: 'Draf', jumlah_diselesaikan: '1', jam_mulai: '08:00', jam_selesai: '09:00' }],
     })
-    expect(w.get('[data-testid="lkh-notice"]').text()).toContain('disimpan')
+    expect(useToast().items.value.map((t) => t.message).join(' | ')).toContain('disimpan')
+    expect(w.find('[data-testid="lkh-notice"]').exists()).toBe(false)
     expect(q('[data-testid="lkh-nip-atasan"]')).toBeNull()
   })
 

@@ -18,7 +18,7 @@ import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { Role, type User } from '@/features/auth/types'
 import router from '@/router'
 import { buildNav } from '@/shared/layouts/nav.config'
-import { UiTextField } from '@/shared/ui'
+import { UiTextField, useToast } from '@/shared/ui'
 
 import TarikEkinerjaDialog from '../components/TarikEkinerjaDialog.vue'
 import { formatWaktuWib, type DaftarLogIntegrasi, type LogIntegrasiRow } from '../integrasi.types'
@@ -94,6 +94,7 @@ function lastQuery(): unknown {
 }
 
 beforeEach(() => {
+  useToast().clear()
   document.body.innerHTML = ''
   vi.mocked(logIntegrasiService.list).mockReset().mockResolvedValue(daftar())
   vi.mocked(logIntegrasiService.tarikEkinerja).mockReset().mockResolvedValue({ jenis: 'skp_periodik', tahun: 2026, bulan: 10, antre: true })
@@ -229,7 +230,8 @@ describe('IntegrasiAdminView — tarik ulang e-Kinerja', () => {
     await kirim()
 
     expect(logIntegrasiService.tarikEkinerja).toHaveBeenCalledWith({ jenis: 'skp_periodik', tahun: 2026, bulan: 10 })
-    expect(wrapper.get('[role="status"]').text()).toContain('SKP periodik 10/2026 masuk antrean')
+    expect(useToast().items.value.map((t) => t.message).join(' ')).toContain('SKP periodik 10/2026 masuk antrean')
+    expect(wrapper.find('[role="status"]').exists()).toBe(false)
   })
 
   it('SKP periodik tanpa bulan → hanya {jenis} (periode terpilih otomatis)', async () => {
@@ -239,7 +241,8 @@ describe('IntegrasiAdminView — tarik ulang e-Kinerja', () => {
     await kirim()
 
     expect(logIntegrasiService.tarikEkinerja).toHaveBeenCalledWith({ jenis: 'skp_periodik' })
-    expect(wrapper.get('[role="status"]').text()).toContain('periode terpilih otomatis')
+    expect(useToast().items.value.map((t) => t.message).join(' ')).toContain('periode terpilih otomatis')
+    expect(wrapper.find('[role="status"]').exists()).toBe(false)
   })
 
   it('jenis periode → hanya {jenis: periode}, tanpa isian bulan', async () => {
@@ -253,7 +256,8 @@ describe('IntegrasiAdminView — tarik ulang e-Kinerja', () => {
     await kirim()
 
     expect(logIntegrasiService.tarikEkinerja).toHaveBeenCalledWith({ jenis: 'periode' })
-    expect(wrapper.get('[role="status"]').text()).toContain('daftar periode masuk antrean')
+    expect(useToast().items.value.map((t) => t.message).join(' ')).toContain('daftar periode masuk antrean')
+    expect(wrapper.find('[role="status"]').exists()).toBe(false)
   })
 
   it('422 tahun/bulan tampil di isian bulan; dialog tetap terbuka', async () => {
@@ -268,6 +272,7 @@ describe('IntegrasiAdminView — tarik ulang e-Kinerja', () => {
 
     expect(document.body.querySelector('[data-testid="integrasi-tarik-dialog"]')!.textContent).toContain('Bulan wajib 1-12 bila tahun diisi.')
     expect(wrapper.find('[role="status"]').exists()).toBe(false)
+    expect(useToast().items.value).toHaveLength(0)
   })
 })
 

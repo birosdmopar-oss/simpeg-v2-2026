@@ -20,7 +20,7 @@ import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { tipeStateGalat, UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiSelect, UiStateMessage, UiTableToolbar, UiTabs } from '@/shared/ui'
+import { tipeStateGalat, UiButton, UiCard, UiPagination, UiSearchInput, UiSelect, UiStateMessage, UiTableToolbar, UiTabs, useToast } from '@/shared/ui'
 import type { StateMessageType } from '@/shared/ui'
 
 import CutiFormDialog from '../components/CutiFormDialog.vue'
@@ -105,6 +105,7 @@ async function muatUlang(): Promise<void> {
   await muat()
   void muatJumlahPersetujuan()
 }
+const toast = useToast()
 const aksi = useCutiAksi(muatUlang, muatUlang)
 
 function lihatDetail(row: CutiItem): void {
@@ -128,7 +129,7 @@ function onAction(key: string, row: CutiItem): void {
 }
 
 function onSaved(): void {
-  aksi.notice.value = { tone: 'success', text: 'Pengajuan cuti disimpan.' }
+  toast.success('Pengajuan cuti disimpan.')
   void muat()
   void muatJumlahPersetujuan()
 }
@@ -198,10 +199,6 @@ useFokusPemicu(aksi.hapusOpen, selectorMenuCuti)
             <UiSearchInput v-if="tampilkanPegawai" v-model="search" label="Cari pegawai" placeholder="Cari nama atau NIP" class="w-full sm:w-[17.5rem]" />
           </template>
         </UiTableToolbar>
-
-        <div v-if="aksi.notice.value" class="shrink-0 px-5 pt-3">
-          <UiNotice appearance="v5" :tone="aksi.notice.value.tone" data-testid="cuti-notice">{{ aksi.notice.value.text }}</UiNotice>
-        </div>
 
         <div v-if="errorMuat" class="p-5" data-testid="cuti-error" :data-state="tipeGalat">
           <UiStateMessage :type="tipeGalat" :title="errorMuat" compact>

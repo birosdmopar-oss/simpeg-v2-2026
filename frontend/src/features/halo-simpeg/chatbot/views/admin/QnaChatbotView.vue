@@ -13,7 +13,7 @@ import { isApiError } from '@/lib/axios'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
-import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiSelect, type SelectOption, UiTableSkeleton } from '@/shared/ui'
+import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiSelect, type SelectOption, UiTableSkeleton, useToast } from '@/shared/ui'
 
 import ImporQnaDialog from '../../components/admin/ImporQnaDialog.vue'
 import QnaFormDialog from '../../components/admin/QnaFormDialog.vue'
@@ -42,7 +42,7 @@ const memuat = ref(true)
 const dimuat = ref(false)
 const busy = ref(false)
 const mengunduh = ref(false)
-const notice = ref('')
+const toast = useToast()
 const failure = ref('')
 const formOpen = ref(false)
 const imporOpen = ref(false)
@@ -131,12 +131,12 @@ function tambah(): void {
 }
 
 function onSaved(): void {
-  notice.value = editing.value === null ? 'QnA baru berhasil ditambahkan.' : 'QnA berhasil diperbarui.'
+  toast.success(editing.value === null ? 'QnA baru berhasil ditambahkan.' : 'QnA berhasil diperbarui.')
   void muat()
 }
 
 function onImported(): void {
-  notice.value = 'Data QnA beserta Kategori dan Tag berhasil diimpor!'
+  toast.success('Data QnA beserta Kategori dan Tag berhasil diimpor!')
   void muat()
   void muatOpsi()
 }
@@ -146,10 +146,10 @@ async function ubahStatus(row: QnaRow, status: StatusUbah): Promise<void> {
   failure.value = ''
   try {
     await qnaChatbotService.setStatus(row.id, status)
-    notice.value = `QnA ${status === 1 ? 'diaktifkan' : 'dinonaktifkan'}.`
+    toast.success(`QnA ${status === 1 ? 'diaktifkan' : 'dinonaktifkan'}.`)
     await muat()
   } catch (e) {
-    failure.value = pesan(e, 'Gagal mengubah status.')
+    toast.error(pesan(e, 'Gagal mengubah status.'))
   } finally {
     busy.value = false
   }
@@ -180,11 +180,11 @@ async function konfirmasiHapus(): Promise<void> {
   failure.value = ''
   try {
     await qnaChatbotService.hapus(row.id)
-    notice.value = 'QnA berhasil dihapus.'
+    toast.success('QnA berhasil dihapus.')
     hapus.value.open = false
     await muat()
   } catch (e) {
-    failure.value = pesan(e, 'Gagal menghapus.')
+    toast.error(pesan(e, 'Gagal menghapus.'))
     hapus.value.open = false
   } finally {
     hapus.value.loading = false
@@ -230,7 +230,6 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <UiNotice v-if="notice" tone="success">{{ notice }}</UiNotice>
     <UiNotice v-if="failure" tone="danger">
       <span role="alert">{{ failure }}</span>
     </UiNotice>

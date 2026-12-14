@@ -12,7 +12,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiBadge, UiButton, UiMonthPicker, UiNotice, UiPagination, UiTableSkeleton, UiContentSkeleton } from '@/shared/ui'
+import { UiBadge, UiButton, UiMonthPicker, UiNotice, UiPagination, UiTableSkeleton, UiContentSkeleton, useToast } from '@/shared/ui'
 
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 
@@ -26,8 +26,7 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Presensi' }, 
 const hariIni = ref<PresensiHariIni | null>(null)
 const memuat = ref(true)
 const failure = ref<string | null>(null)
-const notice = ref('')
-const galatRekam = ref('')
+const toast = useToast()
 const merekam = ref<'masuk' | 'pulang' | null>(null)
 
 // --- Jam tampilan (dari jam server + waktu berjalan; tidak dipakai menentukan apa pun) -----------------------------
@@ -112,16 +111,14 @@ async function muatHariIni(): Promise<void> {
 async function rekam(jenis: 'masuk' | 'pulang'): Promise<void> {
   if (merekam.value) return
   merekam.value = jenis
-  galatRekam.value = ''
-  notice.value = ''
   const p = geo.posisi.value
   try {
     const hasil = await presensiService.rekam(jenis, p ? { latitude: p.latitude, longitude: p.longitude, akurasi: p.akurasi } : null)
     const jam = jenis === 'masuk' ? hasil.jam_masuk : hasil.jam_pulang
-    notice.value = `Presensi ${jenis} tanggal ${formatTanggal(hasil.tgl).tanggal} terekam pukul ${formatJam(jam)}.`
+    toast.success(`Presensi ${jenis} tanggal ${formatTanggal(hasil.tgl).tanggal} terekam pukul ${formatJam(jam)}.`)
     await Promise.all([muatHariIni(), muatRiwayat()])
   } catch (err) {
-    galatRekam.value = isApiError(err) && err.status === 422 && err.message ? err.message : describeApiError(err).message
+    toast.error(isApiError(err) && err.status === 422 && err.message ? err.message : describeApiError(err).message)
     await muatHariIni()
     void cekLokasi(true)
   } finally {
@@ -205,8 +202,6 @@ const statusIzin = computed(() => {
       </div>
 
       <UiNotice v-if="failure" tone="danger" data-testid="presensi-failure">{{ failure }}</UiNotice>
-      <UiNotice v-if="notice" tone="success" data-testid="presensi-notice">{{ notice }}</UiNotice>
-      <UiNotice v-if="galatRekam" tone="danger" data-testid="presensi-galat-rekam">{{ galatRekam }}</UiNotice>
 
       <div v-if="hariIni" class="grid gap-4 lg:grid-cols-2">
         <!-- Rekam -->

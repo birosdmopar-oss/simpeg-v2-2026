@@ -1,19 +1,15 @@
 /**
  * Aksi baris pengajuan PMK untuk halaman daftar dan detail: proses PIC (Proses / Setujui / Tolak), unduh berkas, dan
- * hapus. Memegang keadaan dialog/busy/notice; `onSelesai` dipanggil setelah aksi sukses (muat ulang). Hak aksi TIDAK
+ * hapus. Memegang keadaan dialog/busy; pesan sukses/galat aksi → toast; `onSelesai` dipanggil setelah aksi sukses (muat ulang). Hak aksi TIDAK
  * diputuskan di sini — pemanggil hanya meneruskan kunci menu yang sudah disaring `aksi {}`/`aksi_tersedia[]` server.
  */
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
+import { useToast } from '@/shared/ui'
 import { ref } from 'vue'
 
 import { pmkService } from '../services/pmk.service'
 import type { AksiProsesPmk, KolomBerkasPmk, PmkItem } from '../types'
-
-export interface NoticePmk {
-  tone: 'danger' | 'success'
-  text: string
-}
 
 const PESAN_PROSES: Record<AksiProsesPmk, string> = {
   proses: 'Pengajuan PMK diproses.',
@@ -22,7 +18,7 @@ const PESAN_PROSES: Record<AksiProsesPmk, string> = {
 }
 
 export function usePmkAksi(onSelesai: (aksi: 'proses' | 'hapus', id: number) => void | Promise<void>) {
-  const notice = ref<NoticePmk | null>(null)
+  const toast = useToast()
   const busyId = ref<number | null>(null)
 
   const prosesOpen = ref(false)
@@ -57,7 +53,7 @@ export function usePmkAksi(onSelesai: (aksi: 'proses' | 'hapus', id: number) => 
     try {
       await pmkService.process(row.id, prosesAksi.value, payload.reason_note)
       prosesOpen.value = false
-      notice.value = { tone: 'success', text: PESAN_PROSES[prosesAksi.value] }
+      toast.success(PESAN_PROSES[prosesAksi.value])
       await onSelesai('proses', row.id)
     } catch (e) {
       prosesError.value = describeApiError(e).message
@@ -73,10 +69,10 @@ export function usePmkAksi(onSelesai: (aksi: 'proses' | 'hapus', id: number) => 
     busyId.value = row.id
     try {
       await pmkService.remove(row.id)
-      notice.value = { tone: 'success', text: 'Pengajuan PMK dihapus.' }
+      toast.success('Pengajuan PMK dihapus.')
       await onSelesai('hapus', row.id)
     } catch (e) {
-      notice.value = { tone: 'danger', text: describeApiError(e).message }
+      toast.error(describeApiError(e).message)
     } finally {
       busyId.value = null
       hapusRow.value = null
@@ -88,11 +84,11 @@ export function usePmkAksi(onSelesai: (aksi: 'proses' | 'hapus', id: number) => 
     try {
       simpanBerkas(await pmkService.berkas(row.id, kolom))
     } catch (e) {
-      notice.value = { tone: 'danger', text: describeApiError(e).message }
+      toast.error(describeApiError(e).message)
     } finally {
       busyId.value = null
     }
   }
 
-  return { notice, busyId, prosesOpen, prosesAksi, prosesRow, prosesBusy, prosesError, hapusOpen, hapusRow, pilih, proses, hapus, unduh }
+  return { busyId, prosesOpen, prosesAksi, prosesRow, prosesBusy, prosesError, hapusOpen, hapusRow, pilih, proses, hapus, unduh }
 }

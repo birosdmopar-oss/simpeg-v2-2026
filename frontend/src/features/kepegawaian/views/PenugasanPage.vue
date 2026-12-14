@@ -15,7 +15,7 @@ import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiTabs, UiTableSkeleton } from '@/shared/ui'
+import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiTabs, UiTableSkeleton, useToast } from '@/shared/ui'
 
 import PenugasanFormDialog from '../components/PenugasanFormDialog.vue'
 import { LABEL_PENUGASAN } from '../penugasan.config'
@@ -43,7 +43,8 @@ const page = ref(1)
 const search = ref('')
 const data = ref<PenugasanListResponse | null>(null)
 const memuat = ref(false)
-const notice = ref<{ tone: 'danger' | 'success'; text: string } | null>(null)
+const toast = useToast()
+const notice = ref<{ tone: 'danger'; text: string } | null>(null)
 const dialogOpen = ref(false)
 const editing = ref<PenugasanItem | null>(null)
 const deleting = ref<PenugasanItem | null>(null)
@@ -127,7 +128,7 @@ async function unduh(row: PenugasanItem): Promise<void> {
     link.remove()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   } catch (e) {
-    notice.value = { tone: 'danger', text: describeApiError(e).message }
+    toast.error(describeApiError(e).message)
   } finally {
     busyId.value = null
   }
@@ -140,10 +141,10 @@ async function confirmDelete(): Promise<void> {
   busyId.value = row.id
   try {
     await penugasanService.remove(jenis.value, row.id)
-    notice.value = { tone: 'success', text: `Penugasan ${label.value} ${row.nama_lengkap ?? row.nip} dihapus.` }
+    toast.success(`Penugasan ${label.value} ${row.nama_lengkap ?? row.nip} dihapus.`)
     await muat()
   } catch (e) {
-    notice.value = { tone: 'danger', text: describeApiError(e).message }
+    toast.error(describeApiError(e).message)
   } finally {
     busyId.value = null
     deleting.value = null
@@ -151,7 +152,7 @@ async function confirmDelete(): Promise<void> {
 }
 
 function onSaved(): void {
-  notice.value = { tone: 'success', text: `Penugasan ${label.value} disimpan.` }
+  toast.success(`Penugasan ${label.value} disimpan.`)
   void muat()
 }
 

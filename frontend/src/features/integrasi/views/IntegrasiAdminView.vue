@@ -14,7 +14,7 @@ import { Eye, RefreshCw } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
-import { UiBadge, UiButton, UiIconButton, UiPagination, UiSelect, UiTextField, UiTableSkeleton } from '@/shared/ui'
+import { UiBadge, UiButton, UiIconButton, UiPagination, UiSelect, UiTextField, UiTableSkeleton, useToast } from '@/shared/ui'
 
 import LogIntegrasiDetailDialog from '../components/LogIntegrasiDetailDialog.vue'
 import TarikEkinerjaDialog from '../components/TarikEkinerjaDialog.vue'
@@ -42,7 +42,7 @@ const loading = ref(true)
 const dimuat = ref(false)
 const error = ref('')
 const fieldErrors = ref<Record<string, string>>({})
-const notice = ref('')
+const toast = useToast()
 
 const detail = ref<{ open: boolean; row: LogIntegrasiRow | null }>({ open: false, row: null })
 const tarikOpen = ref(false)
@@ -128,7 +128,7 @@ function onQueued(hasil: TarikEkinerjaHasil): void {
       : hasil.tahun !== null && hasil.bulan !== null
         ? `SKP periodik ${String(hasil.bulan).padStart(2, '0')}/${hasil.tahun}`
         : 'SKP periodik (periode terpilih otomatis)'
-  notice.value = `Tarik ulang e-Kinerja ${sasaran} masuk antrean. Hasilnya akan tampil di log setelah diproses.`
+  toast.success(`Tarik ulang e-Kinerja ${sasaran} masuk antrean. Hasilnya akan tampil di log setelah diproses.`)
 }
 
 onMounted(() => {
@@ -148,7 +148,6 @@ onMounted(() => {
       </UiButton>
     </div>
 
-    <p v-if="notice" class="rounded-md border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-800" role="status">{{ notice }}</p>
     <p v-if="error" class="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ error }}</p>
 
     <div class="flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-white p-3">

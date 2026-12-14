@@ -23,6 +23,7 @@ import SaldoCutiFormDialog from '../components/SaldoCutiFormDialog.vue'
 import { cutiPetugasApprovalService, type PetugasApprovalCuti } from '../services/cutiPetugasApproval.service'
 import { cutiSaldoService, type SaldoCuti } from '../services/cutiSaldo.service'
 import CutiSaldoPage from '../views/CutiSaldoPage.vue'
+import PetugasApprovalFormDialog from '../components/PetugasApprovalFormDialog.vue'
 import PetugasApprovalCutiPage from '../views/PetugasApprovalCutiPage.vue'
 
 const saldo = (id: number, extra: Partial<SaldoCuti> = {}): SaldoCuti => ({
@@ -180,7 +181,8 @@ describe('CutiSaldoPage — V5 (CR-249)', () => {
     })
     await flushPromises()
 
-    expect(wrapper.get('[data-testid="saldo-notice"]').text()).toBe('Saldo cuti ditambahkan.')
+    expect(useToast().items.value.map((t) => [t.type, t.message])).toEqual([['success', 'Saldo cuti ditambahkan.']])
+    expect(wrapper.find('[data-testid="saldo-notice"]').exists()).toBe(false)
     // Putusan Horii (R1): teks dari kalimat main "Populasi N pegawai · dibuat N · dilewati N".
     const stat = (k: string) => wrapper.get(`[data-testid="saldo-stat-${k}"]`)
     expect([stat('populasi').get('dt').text(), stat('populasi').get('dd').text()]).toEqual(['Populasi', '14 pegawai'])
@@ -291,6 +293,39 @@ describe('PetugasApprovalCutiPage — V5 (CR-249)', () => {
     expect(useToast().items.value.map((t) => [t.type, t.message])).toEqual([['error', 'Anda tidak berhak mengakses data ini.']])
     expect(w2.find('[data-testid="pa-notice"]').exists()).toBe(false)
     expect(vi.mocked(cutiPetugasApprovalService.list).mock.calls.length).toBe(sebelum + 1)
+  })
+
+  it('CR-266: hapus sukses → toast success persis; tanpa notice/galat-muat, tabel tetap', async () => {
+    vi.mocked(cutiPetugasApprovalService.list).mockResolvedValue({ items: [petugas(7)], total: 1, page: 1, per_page: 20 })
+    vi.mocked(cutiPetugasApprovalService.hapus).mockResolvedValue(undefined)
+    const { wrapper } = await mountHalaman(PetugasApprovalCutiPage, Role.SUPER_ADMIN, '/layanan/cuti/petugas-approval')
+    await selectRowAction(wrapper, 'pa-actions-7', 'hapus')
+    await flushPromises()
+    klikYaHapus()
+    await flushPromises()
+    expect(useToast().items.value.map((t) => [t.type, t.message])).toEqual([['success', 'Petugas approval cuti dihapus.']])
+    expect(wrapper.find('[data-testid="pa-notice"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="pa-failure"]').exists()).toBe(false)
+  })
+
+  it('CR-266: tersimpan dari dialog → toast ditambahkan (Tambah) / diperbarui (Edit); tanpa notice lama', async () => {
+    vi.mocked(cutiPetugasApprovalService.list).mockResolvedValue({ items: [petugas(7)], total: 1, page: 1, per_page: 20 })
+    vi.mocked(cutiPetugasApprovalService.opsi).mockRejectedValue(galatApi(500, 'x'))
+    const { wrapper } = await mountHalaman(PetugasApprovalCutiPage, Role.SUPER_ADMIN, '/layanan/cuti/petugas-approval')
+    await wrapper.get('[data-testid="pa-tambah"]').trigger('click')
+    await flushPromises()
+    wrapper.findComponent(PetugasApprovalFormDialog).vm.$emit('saved')
+    await flushPromises()
+    expect(useToast().items.value.map((t) => [t.type, t.message])).toEqual([['success', 'Petugas approval cuti ditambahkan.']])
+
+    useToast().clear()
+    await selectRowAction(wrapper, 'pa-actions-7', 'edit')
+    await flushPromises()
+    wrapper.findComponent(PetugasApprovalFormDialog).vm.$emit('saved')
+    await flushPromises()
+    expect(useToast().items.value.map((t) => [t.type, t.message])).toEqual([['success', 'Petugas approval cuti diperbarui.']])
+    expect(wrapper.find('[data-testid="pa-notice"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="pa-failure"]').exists()).toBe(false)
   })
 
   it('R1 F-10: cari dari halaman 2 kembali ke halaman 1 dengan SATU request', async () => {

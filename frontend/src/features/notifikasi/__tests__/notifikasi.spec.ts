@@ -20,6 +20,7 @@ import { Role, type RoleCode } from '@/features/auth/types'
 import { resetHaloSimpeg, setRingkasanHalo } from '@/features/halo-simpeg/stores/haloSimpeg'
 import { api } from '@/lib/axios'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
+import { useToast } from '@/shared/ui'
 
 import DaftarNotifikasiTab from '../components/DaftarNotifikasiTab.vue'
 import { INTERVAL_POLLING_MS, resetRingkasanNotifikasi, totalRingkasan, useRingkasanNotifikasi } from '../composables/useRingkasanNotifikasi'
@@ -209,6 +210,37 @@ describe('DaftarNotifikasiTab', () => {
     const dialog = document.body.querySelector('[role="alertdialog"], [role="dialog"]')
     expect(dialog?.textContent).toContain('Hapus notifikasi?')
     expect(del).not.toHaveBeenCalled()
+  })
+
+  const konfirmasiHapus = async (wrapper: Awaited<ReturnType<typeof mountTab>>['wrapper']) => {
+    await clickIconAction(wrapper, 'notifikasi-hapus-alamat-5')
+    await flushPromises()
+    const ya = [...document.body.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button, [role="dialog"] button')].find((b) => b.textContent?.includes('Ya, hapus'))
+    ya?.click()
+    await flushPromises()
+  }
+
+  it('CR-266: konfirmasi "Ya, hapus" memanggil API (bug: dialog mengosongkan baris sebelum confirm) → toast sukses, dialog tertutup', async () => {
+    useToast().clear()
+    const { wrapper } = await mountTab()
+    await konfirmasiHapus(wrapper)
+    expect(del).toHaveBeenCalledTimes(1)
+    expect(del.mock.calls[0][0]).toContain('alamat')
+    expect(useToast().items.value.map((t) => t.message)).toContain('Notifikasi dihapus.')
+    expect(document.body.querySelector('[role="alertdialog"]')).toBeNull()
+    expect(wrapper.find('[data-testid="notifikasi-notice"]').exists()).toBe(false)
+  })
+
+  it('CR-266: hapus gagal → toast error, dialog tertutup, daftar tetap tampil', async () => {
+    useToast().clear()
+    del.mockRejectedValue({ status: 500, message: 'Server sibuk.', errors: null, isNetworkError: false, original: new Error('x') })
+    const { wrapper } = await mountTab()
+    await konfirmasiHapus(wrapper)
+    expect(del).toHaveBeenCalledTimes(1)
+    const t = useToast().items.value
+    expect(t.some((x) => x.type === 'error' && x.message.includes('Server sibuk.'))).toBe(true)
+    expect(document.body.querySelector('[role="alertdialog"]')).toBeNull()
+    expect(wrapper.find('[data-testid="notifikasi-row-alamat:5"]').exists()).toBe(true)
   })
 })
 

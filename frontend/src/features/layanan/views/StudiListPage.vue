@@ -20,7 +20,7 @@ import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { tipeStateGalat, UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiSelect, UiStateMessage, UiTableToolbar, UiTabs } from '@/shared/ui'
+import { tipeStateGalat, UiButton, UiCard, UiPagination, UiSearchInput, UiSelect, UiStateMessage, UiTableToolbar, UiTabs, useToast } from '@/shared/ui'
 import type { SelectOption, StateMessageType, TabItem } from '@/shared/ui'
 
 import StudiFormDialog from '../components/StudiFormDialog.vue'
@@ -29,6 +29,8 @@ import StudiProsesDialog, { type AksiProsesStudi } from '../components/StudiPros
 import StudiTable from '../components/StudiTable.vue'
 import { STUDI_CONFIG } from '../studiConfig'
 import { ibService, tbService, type ModeStudi, type StudiItem, type StudiJenis, type StudiListResponse, type StudiOpsi, type StudiService } from '../services/studi.service'
+
+const toast = useToast()
 
 const props = defineProps<{ jenis: StudiJenis }>()
 
@@ -49,10 +51,8 @@ const page = ref(1)
 const hasil = ref<StudiListResponse | null>(null)
 /** CR-267 (4A): awal = memuat — tab bergantung opsi, jadi skeleton tampil selama opsi lalu daftar dimuat (bukan teks kosong). */
 const memuat = ref(true)
-const failure = ref<string | null>(null)
-/** Galat memuat daftar (state V5 di area tabel); `failure` untuk galat aksi baris. */
+/** Galat memuat daftar (state V5 di area tabel). Galat aksi baris (hapus/unduh surat) tampil sebagai toast, bukan state ini. */
 const galat = ref<{ tipe: StateMessageType; pesan: string } | null>(null)
-const notice = ref('')
 const status = ref('')
 const jumlahPic = ref<number | null>(null)
 
@@ -131,14 +131,11 @@ const hapus = ref<{ open: boolean; row: StudiItem | null; loading: boolean }>({ 
 const perpan = ref<{ open: boolean; row: StudiItem | null }>({ open: false, row: null })
 
 function tambah(): void {
-  notice.value = ''
   formRow.value = null
   formOpen.value = true
 }
 
 async function onAksi(row: StudiItem, key: string): Promise<void> {
-  notice.value = ''
-  failure.value = null
   if (key === 'edit') {
     formRow.value = row
     formOpen.value = true
@@ -152,7 +149,7 @@ async function onAksi(row: StudiItem, key: string): Promise<void> {
     try {
       simpanBerkas(await service.surat(row.id, `${cfg.jenis}-surat-${row.nip}`))
     } catch (err) {
-      failure.value = describeApiError(err).message
+      toast.error(describeApiError(err).message)
     }
   } else if (key === 'hapus') {
     hapus.value = { open: true, row, loading: false }
@@ -160,7 +157,7 @@ async function onAksi(row: StudiItem, key: string): Promise<void> {
 }
 
 function onSelesai(pesan: string): void {
-  notice.value = pesan
+  toast.success(pesan)
   void muat()
   if (tab.value !== 'pic') void muatJumlahPic()
 }
@@ -171,9 +168,9 @@ async function konfirmasiHapus(): Promise<void> {
   hapus.value.loading = true
   try {
     await service.hapus(row.id)
-    notice.value = `${cfg.judul} ${row.nama ?? row.nip} dihapus.`
+    toast.success(`${cfg.judul} ${row.nama ?? row.nip} dihapus.`)
   } catch (err) {
-    failure.value = describeApiError(err).message
+    toast.error(describeApiError(err).message)
   } finally {
     hapus.value = { open: false, row: null, loading: false }
     void muat()
@@ -223,11 +220,6 @@ const kosongPesan = computed(() => (tab.value === 'pic' ? `Tidak ada ${cfg.judul
             <UiSearchInput v-model="search" placeholder="Cari NIP / nama" :label="`Cari ${cfg.judul}`" class="w-full sm:w-[17.5rem]" :data-testid="`${cfg.testid}-search`" />
           </template>
         </UiTableToolbar>
-
-        <div v-if="notice || failure" class="shrink-0 space-y-2 px-5 pt-3">
-          <UiNotice v-if="notice" appearance="v5" tone="success" :data-testid="`${cfg.testid}-notice`">{{ notice }}</UiNotice>
-          <UiNotice v-if="failure" appearance="v5" tone="danger" :data-testid="`${cfg.testid}-failure`">{{ failure }}</UiNotice>
-        </div>
 
         <div v-if="galat" class="p-5" :data-testid="`${cfg.testid}-galat`" :data-state="galat.tipe">
           <UiStateMessage :type="galat.tipe" :title="galat.pesan" compact>

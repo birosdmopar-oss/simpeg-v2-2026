@@ -14,7 +14,7 @@ import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiBadge, UiButton, UiNotice, UiPagination, UiSearchInput, UiSelect, UiTextField, UiTableSkeleton } from '@/shared/ui'
+import { UiBadge, UiButton, UiNotice, UiPagination, UiSearchInput, UiSelect, UiTextField, UiTableSkeleton, useToast } from '@/shared/ui'
 
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 
@@ -39,7 +39,7 @@ const daftar = ref<DaftarPenyesuaian | null>(null)
 /** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
 const memuat = ref(true)
 const failure = ref<string | null>(null)
-const notice = ref('')
+const toast = useToast()
 
 const statusFilter = computed<StatusPenyesuaian | undefined>(() => (status.value === '1' ? 1 : status.value === '2' ? 2 : undefined))
 const OPSI_STATUS_FILTER = [
@@ -100,14 +100,13 @@ function aksiBaris(b: PenyesuaianTukin): RowAction[] {
 const busyId = ref<number | null>(null)
 
 async function ubahStatus(b: PenyesuaianTukin, status: 1 | 2): Promise<void> {
-  notice.value = ''
   busyId.value = b.id
   try {
     await penyesuaianTukinService.ubahStatus(b, status)
-    notice.value = `Penyesuaian Tukin ${b.nama || b.nip} (${periode(b)}) ${status === 1 ? 'diaktifkan' : 'dinonaktifkan'}.`
+    toast.success(`Penyesuaian Tukin ${b.nama || b.nip} (${periode(b)}) ${status === 1 ? 'diaktifkan' : 'dinonaktifkan'}.`)
     await muat()
   } catch (err) {
-    failure.value = isApiError(err) && err.message && err.status !== null && err.status < 500 ? err.message : describeApiError(err).message
+    toast.error(isApiError(err) && err.message && err.status !== null && err.status < 500 ? err.message : describeApiError(err).message)
   } finally {
     busyId.value = null
   }
@@ -119,13 +118,11 @@ const barisEdit = ref<PenyesuaianTukin | null>(null)
 const konfirmasi = ref<{ open: boolean; baris: PenyesuaianTukin | null; loading: boolean }>({ open: false, baris: null, loading: false })
 
 function tambah(): void {
-  notice.value = ''
   barisEdit.value = null
   dialogOpen.value = true
 }
 
 function onAksi(b: PenyesuaianTukin, key: string): void {
-  notice.value = ''
   if (key === 'edit') {
     barisEdit.value = b
     dialogOpen.value = true
@@ -139,7 +136,7 @@ function onAksi(b: PenyesuaianTukin, key: string): void {
 }
 
 function onTersimpan(pesan: string): void {
-  notice.value = pesan
+  toast.success(pesan)
   void muat()
 }
 
@@ -149,9 +146,9 @@ async function hapus(): Promise<void> {
   konfirmasi.value.loading = true
   try {
     await penyesuaianTukinService.hapus(b.id)
-    notice.value = `Penyesuaian Tukin ${b.nama || b.nip} (${periode(b)}) dihapus.`
+    toast.success(`Penyesuaian Tukin ${b.nama || b.nip} (${periode(b)}) dihapus.`)
   } catch (err) {
-    failure.value = isApiError(err) && err.message && err.status !== null && err.status < 500 ? err.message : describeApiError(err).message
+    toast.error(isApiError(err) && err.message && err.status !== null && err.status < 500 ? err.message : describeApiError(err).message)
   } finally {
     konfirmasi.value = { open: false, baris: null, loading: false }
     void muat()
@@ -174,7 +171,6 @@ onMounted(() => void muat())
         </UiButton>
       </div>
 
-      <UiNotice v-if="notice" tone="success" data-testid="penyesuaian-tukin-notice">{{ notice }}</UiNotice>
       <UiNotice v-if="failure" tone="danger" data-testid="penyesuaian-tukin-failure">{{ failure }}</UiNotice>
 
       <div class="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-3">

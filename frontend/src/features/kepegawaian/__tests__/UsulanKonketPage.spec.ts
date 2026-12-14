@@ -18,6 +18,7 @@ import type { KonketItem, KonketOpsi } from '../types'
 import UsulanKonketPage from '../views/UsulanKonketPage.vue'
 
 import { apiError } from './fixtures'
+import { useToast } from '@/shared/ui'
 
 const svc = vi.mocked(konketService)
 const q = <T extends Element = HTMLElement>(sel: string) => document.body.querySelector<T>(sel)
@@ -79,6 +80,7 @@ afterEach(() => {
 enableAutoUnmount(afterEach)
 
 beforeEach(() => {
+  useToast().clear()
   for (const fn of Object.values(svc)) fn.mockReset()
 })
 
@@ -111,7 +113,8 @@ describe('UsulanKonketPage', () => {
     q('[data-testid="konket-form"]')?.dispatchEvent(new Event('submit'))
     await flushPromises()
     expect(svc.create).toHaveBeenCalledTimes(2)
-    expect(w.get('[data-testid="konket-notice"]').text()).toContain('disimpan')
+    expect(useToast().items.value.map((t) => t.message).join(' | ')).toContain('disimpan')
+    expect(w.find('[data-testid="konket-notice"]').exists()).toBe(false)
   })
 
   it('admin: filter rentang, kolom pegawai & tukin; ⋮ Edit → Setujui/Tolak → Unduh bukti → Hapus; proses tolak', async () => {

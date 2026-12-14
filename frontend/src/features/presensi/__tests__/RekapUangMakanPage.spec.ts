@@ -13,7 +13,14 @@ vi.mock('../services/rekapKehadiran.service', async (importOriginal) => {
   return { ...actual, rekapUangMakanService: { daftar: vi.fn(), unduh: vi.fn() } }
 })
 
+vi.mock('@/features/kepegawaian/services/berkasUnduhan', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/features/kepegawaian/services/berkasUnduhan')>()
+  return { ...actual, simpanBerkas: vi.fn() }
+})
+
 import { Role } from '@/features/auth/types'
+import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
+import { useToast } from '@/shared/ui'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
 
 import { REKAP_UANG_MAKAN_ROLES } from '../roles'
@@ -51,6 +58,8 @@ afterEach(() => {
 enableAutoUnmount(afterEach)
 
 beforeEach(() => {
+  useToast().clear()
+  vi.mocked(simpanBerkas).mockReset()
   svc.daftar.mockReset()
   svc.unduh.mockReset()
 })
@@ -210,5 +219,28 @@ describe('kosong tidak tampil sebelum data dimuat (CR-267)', () => {
     const w = await mountTanpaTunggu()
     await flushPromises()
     expect(w.find('[data-testid="rekap-uang-makan-kosong"]').exists()).toBe(false)
+  })
+})
+
+describe('CR-266 unduh uang makan → toast', () => {
+  it('sukses → toast success "Berkas … diunduh." persis; tanpa notice lama', async () => {
+    svc.unduh.mockResolvedValue({ blob: new Blob(['x']), nama: 'uang_makan_2026-10.xlsx' })
+    const { wrapper } = await mountPage(Role.SUPER_ADMIN)
+    wrapper.findComponent({ name: 'UiExportMenu' }).vm.$emit('select', 'xlsx')
+    await flushPromises()
+    expect(useToast().items.value.map((t) => [t.type, t.message])).toEqual([['success', 'Berkas uang_makan_2026-10.xlsx diunduh.']])
+    expect(wrapper.find('[data-testid="rekap-uang-makan-notice"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="rekap-uang-makan-failure"]').exists()).toBe(false)
+  })
+
+  it('gagal → toast error (pesan server 4xx); galat-muat tidak muncul, tabel tetap', async () => {
+    svc.unduh.mockRejectedValue({ status: 422, message: 'Bulan belum tersedia.', errors: null, isNetworkError: false, original: {} })
+    const { wrapper } = await mountPage(Role.SUPER_ADMIN)
+    wrapper.findComponent({ name: 'UiExportMenu' }).vm.$emit('select', 'xlsx')
+    await flushPromises()
+    expect(useToast().items.value.map((t) => [t.type, t.message])).toEqual([['error', 'Bulan belum tersedia.']])
+    expect(simpanBerkas).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="rekap-uang-makan-failure"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="rekap-uang-makan-tabel"]').exists()).toBe(true)
   })
 })

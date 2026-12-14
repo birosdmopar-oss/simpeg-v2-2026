@@ -21,7 +21,7 @@ import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { tipeStateGalat, UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiSelect, UiStateMessage, UiTableToolbar, UiTabs } from '@/shared/ui'
+import { tipeStateGalat, UiButton, UiCard, UiPagination, UiSearchInput, UiSelect, UiStateMessage, UiTableToolbar, UiTabs, useToast } from '@/shared/ui'
 import type { StateMessageType } from '@/shared/ui'
 
 import ArsipPmkDialog from '../components/ArsipPmkDialog.vue'
@@ -112,6 +112,7 @@ async function muatOpsi(): Promise<void> {
   }
 }
 
+const toast = useToast()
 const aksi = usePmkAksi(async () => {
   await muat()
 })
@@ -140,7 +141,7 @@ async function unduhArsip(row: RiwayatPmkItem, idAttachment: number): Promise<vo
   try {
     simpanBerkas(await pmkService.arsip(row.id, idAttachment))
   } catch (e) {
-    aksi.notice.value = { tone: 'danger', text: describeApiError(e).message }
+    toast.error(describeApiError(e).message)
   }
 }
 
@@ -162,10 +163,10 @@ async function hapusRiwayat(): Promise<void> {
   if (!row) return
   try {
     await pmkService.hapusRiwayat(row.id)
-    aksi.notice.value = { tone: 'success', text: 'Riwayat PMK dihapus.' }
+    toast.success('Riwayat PMK dihapus.')
     await muat()
   } catch (e) {
-    aksi.notice.value = { tone: 'danger', text: describeApiError(e).message }
+    toast.error(describeApiError(e).message)
   }
 }
 
@@ -175,7 +176,7 @@ function onArsipBerubah(id: number, arsip: { id_attachment: number; display_name
 }
 
 function onSaved(): void {
-  aksi.notice.value = { tone: 'success', text: 'Pengajuan PMK disimpan.' }
+  toast.success('Pengajuan PMK disimpan.')
   void muat()
 }
 
@@ -251,10 +252,6 @@ const total = computed(() => (tab.value === 'riwayat' ? (dataRiwayat.value?.tota
             <UiSearchInput v-if="adaCari" v-model="search" :label="cari.label" :placeholder="cari.placeholder" class="w-full sm:w-[17.5rem]" data-testid="pmk-cari" />
           </template>
         </UiTableToolbar>
-
-        <div v-if="aksi.notice.value" class="shrink-0 px-5 pt-3">
-          <UiNotice appearance="v5" :tone="aksi.notice.value.tone" data-testid="pmk-notice">{{ aksi.notice.value.text }}</UiNotice>
-        </div>
 
         <div v-if="errorMuat" class="p-5" data-testid="pmk-error" :data-state="tipeGalat">
           <UiStateMessage :type="tipeGalat" :title="errorMuat" compact>

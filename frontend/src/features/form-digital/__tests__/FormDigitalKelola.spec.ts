@@ -25,6 +25,8 @@ const s = vi.hoisted(() => ({
 vi.mock('../services/formDigital.service', () => ({ formDigitalService: s.svc }))
 vi.mock('@/features/kepegawaian/services/pegawai.service', () => ({ pegawaiService: { list: vi.fn().mockResolvedValue({ items: [] }) } }))
 
+import { useToast } from '@/shared/ui'
+
 import FormDigitalEditorDialog from '../components/FormDigitalEditorDialog.vue'
 import FormDigitalTargetDialog from '../components/FormDigitalTargetDialog.vue'
 import { formDigitalRoutes } from '../routes'
@@ -63,6 +65,7 @@ async function aksi(testid: string): Promise<string[]> {
 }
 
 beforeEach(() => {
+  useToast().clear()
   document.body.innerHTML = ''
   setActivePinia(createPinia())
   for (const fn of Object.values(s.svc)) fn.mockClear()
@@ -82,6 +85,33 @@ describe('FormDigitalKelolaView', () => {
     q<HTMLElement>('[data-action="deactivate"]')!.click()
     await flushPromises()
     expect(s.svc.setStatus).toHaveBeenCalledWith(5, 2)
+  })
+
+  const toasts = () => useToast().items.value.map((t) => ({ type: t.type, message: t.message }))
+  const pasangKelola = async () => {
+    const w = mount(FormDigitalKelolaView, { global: { plugins: [router()], stubs: { FormDigitalEditorDialog: true, FormDigitalTargetDialog: true } }, attachTo: document.body })
+    await flushPromises()
+    return w
+  }
+
+  it('ubah status sukses → toast.success persis, tanpa notice lama', async () => {
+    await pasangKelola()
+    await aksi('form-digital-actions-5')
+    q<HTMLElement>('[data-action="deactivate"]')!.click()
+    await flushPromises()
+    expect(toasts()).toEqual([{ type: 'success', message: 'Form dinonaktifkan.' }])
+    expect(q('[role="status"]')).toBeNull()
+  })
+
+  it('ubah status gagal → toast.error, tanpa galat-muat, daftar tetap tampil', async () => {
+    s.svc.setStatus.mockRejectedValue(new Error('x'))
+    const w = await pasangKelola()
+    await aksi('form-digital-actions-5')
+    q<HTMLElement>('[data-action="deactivate"]')!.click()
+    await flushPromises()
+    expect(toasts()).toEqual([{ type: 'error', message: 'Gagal mengubah status.' }])
+    expect(q('p.text-red-700[role="alert"]')).toBeNull()
+    expect(w.text()).toContain('Form 5')
   })
 
   it('Hapus lewat ConfirmDialog', async () => {

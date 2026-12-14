@@ -16,7 +16,7 @@ import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiBadge, UiButton, UiNotice, UiPagination, UiSearchInput, UiSelect, UiTextField, UiTableSkeleton } from '@/shared/ui'
+import { UiBadge, UiButton, UiNotice, UiPagination, UiSearchInput, UiSelect, UiTextField, UiTableSkeleton, useToast } from '@/shared/ui'
 
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 
@@ -35,7 +35,7 @@ const crumbs = computed(() => [
   ...(nipDipilih.value ? [{ label: detail.value?.pegawai.nama || nipDipilih.value }] : []),
 ])
 
-const notice = ref('')
+const toast = useToast()
 const failure = ref<string | null>(null)
 
 // --- Daftar pegawai -----------------------------------------------------------------------------------------------
@@ -123,7 +123,6 @@ async function muatDetail(): Promise<void> {
 
 // CR-212 R3: kotak tanggal ber-:key nip → dipasang ulang saat pegawai berganti (teks/galat tanggal lama tidak tertinggal).
 watch(nipDipilih, (nip) => {
-  notice.value = ''
   tglMulai.value = ''
   tglAkhir.value = ''
   pageDetail.value = 1
@@ -155,7 +154,6 @@ function aksiBaris(b: BarisPresensiAdmin): RowAction[] {
 }
 
 function onAksi(b: BarisPresensiAdmin, key: string): void {
-  notice.value = ''
   if (key === 'edit') {
     barisEdit.value = b
     dialogOpen.value = true
@@ -165,13 +163,12 @@ function onAksi(b: BarisPresensiAdmin, key: string): void {
 }
 
 function tambah(): void {
-  notice.value = ''
   barisEdit.value = null
   dialogOpen.value = true
 }
 
 function onTersimpan(pesan: string): void {
-  notice.value = pesan
+  toast.success(pesan)
   if (nipDipilih.value) void muatDetail()
 }
 
@@ -181,9 +178,9 @@ async function hapus(): Promise<void> {
   konfirmasi.value.loading = true
   try {
     await presensiService.hapusManual(b.nip, b.tgl)
-    notice.value = `Presensi NIP ${b.nip} tanggal ${formatTanggal(b.tgl).tanggal} dihapus.`
+    toast.success(`Presensi NIP ${b.nip} tanggal ${formatTanggal(b.tgl).tanggal} dihapus.`)
   } catch (err) {
-    galatDetail.value = isApiError(err) && err.message && err.status !== null && err.status < 500 ? err.message : describeApiError(err).message
+    toast.error(isApiError(err) && err.message && err.status !== null && err.status < 500 ? err.message : describeApiError(err).message)
   } finally {
     konfirmasi.value = { open: false, baris: null, loading: false }
     void muatDetail()
@@ -221,7 +218,6 @@ onMounted(async () => {
         </div>
       </div>
 
-      <UiNotice v-if="notice" tone="success" data-testid="data-presensi-notice">{{ notice }}</UiNotice>
       <UiNotice v-if="failure" tone="danger" data-testid="data-presensi-failure">{{ failure }}</UiNotice>
 
       <!-- Daftar pegawai -->

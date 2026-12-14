@@ -20,7 +20,7 @@ import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
 import { formatApiDateTime } from '@/shared/utils/dateTime'
-import { UiBadge, UiButton, UiNotice, UiPagination, UiSearchInput, UiSelect, type SelectOption, UiTableSkeleton } from '@/shared/ui'
+import { UiBadge, UiButton, UiPagination, UiSearchInput, UiSelect, type SelectOption, UiTableSkeleton, useToast } from '@/shared/ui'
 
 import { KODE_GALAT_TIKET, PER_PAGE_MASTER, TAB_ANTREAN, TEKS_GALAT_TIKET } from '../constants'
 import { kategoriHaloService, kodeGalat } from '../services/master.service'
@@ -125,8 +125,7 @@ function aksiBaris(t: TiketBaris): RowAction[] {
   ]
 }
 
-const notice = ref('')
-const galatAksi = ref('')
+const toast = useToast()
 /** Target konfirmasi dipisah dari status buka dialog: event tutup dialog tidak mengosongkan target sebelum `confirm`. */
 const konfirmasi = ref<{ jenis: 'tutup' | 'hapus'; tiket: TiketBaris } | null>(null)
 const dialogTerbuka = ref(false)
@@ -134,8 +133,6 @@ const memproses = ref(false)
 
 function onAksi(t: TiketBaris, key: string): void {
   emit('aksi')
-  notice.value = ''
-  galatAksi.value = ''
   if (key === 'detail') void router.push({ name: 'halo-tiket', params: { id: t.id }, query: queryTab.value })
   else if (key === 'unduh') void unduhTerakhir(t)
   else if (key === 'tutup' || key === 'hapus') {
@@ -151,14 +148,14 @@ async function jalankan(): Promise<void> {
   try {
     if (k.jenis === 'tutup') {
       await tutupTiket(k.tiket.id)
-      notice.value = 'Percakapan berhasil ditutup.'
+      toast.success('Percakapan berhasil ditutup.')
     } else {
       await hapusTiket(k.tiket.id)
-      notice.value = 'Percakapan berhasil dihapus.'
+      toast.success('Percakapan berhasil dihapus.')
       if (props.idAktif === k.tiket.id) void router.push({ name: 'halo-simpeg', query: queryTab.value })
     }
   } catch (e) {
-    galatAksi.value = isApiError(e) ? e.message : 'Tindakan gagal. Silakan coba lagi.'
+    toast.error(isApiError(e) ? e.message : 'Tindakan gagal. Silakan coba lagi.')
     // P1 (d): tiket sudah berubah di server (sudah ditutup / tidak ada) → daftar (dan panel bila terbuka) dimuat ulang.
     if (kodeGalat(e) === KODE_GALAT_TIKET.tiketSudahDitutup || (isApiError(e) && e.status === 404)) {
       void props.daftar.muat()
@@ -219,8 +216,6 @@ const teksKosong = computed(() =>
       </UiButton>
     </div>
 
-    <UiNotice v-if="notice" tone="success">{{ notice }}</UiNotice>
-    <UiNotice v-if="galatAksi" tone="danger"><span role="alert">{{ galatAksi }}</span></UiNotice>
     <p v-if="galatUnduh" class="text-sm text-danger" role="alert" data-testid="halo-daftar-galat-unduh">{{ galatUnduh }}</p>
 
     <div

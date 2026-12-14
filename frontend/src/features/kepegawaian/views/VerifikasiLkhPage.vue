@@ -17,7 +17,7 @@ import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiSelect, UiTabs, UiTableSkeleton } from '@/shared/ui'
+import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiSelect, UiTabs, UiTableSkeleton, useToast } from '@/shared/ui'
 
 import LkhFormDialog from '../components/LkhFormDialog.vue'
 import LkhProsesDialog from '../components/LkhProsesDialog.vue'
@@ -54,7 +54,8 @@ const data = ref<LkhListResponse | null>(null)
 const page = ref(1)
 const statusVerif = ref('0')
 const memuat = ref(false)
-const notice = ref<{ tone: 'danger' | 'success'; text: string } | null>(null)
+const toast = useToast()
+const notice = ref<{ tone: 'danger'; text: string } | null>(null)
 const formOpen = ref(false)
 const editing = ref<LkhItem | null>(null)
 const prosesOpen = ref(false)
@@ -135,7 +136,7 @@ async function unduh(row: LkhItem): Promise<void> {
     const berkas = await lkhService.pdf(row.id)
     simpanBerkas(berkas)
   } catch (e) {
-    notice.value = { tone: 'danger', text: describeApiError(e).message }
+    toast.error(describeApiError(e).message)
   } finally {
     busyId.value = null
   }
@@ -148,10 +149,10 @@ async function hapus(): Promise<void> {
   busyId.value = row.id
   try {
     await lkhService.remove(row.id)
-    notice.value = { tone: 'success', text: 'Laporan kerja harian dihapus.' }
+    toast.success('Laporan kerja harian dihapus.')
     await muat()
   } catch (e) {
-    notice.value = { tone: 'danger', text: describeApiError(e).message }
+    toast.error(describeApiError(e).message)
   } finally {
     busyId.value = null
     hapusRow.value = null
@@ -159,7 +160,7 @@ async function hapus(): Promise<void> {
 }
 
 function selesai(teks: string): void {
-  notice.value = { tone: 'success', text: teks }
+  toast.success(teks)
   void muat()
 }
 

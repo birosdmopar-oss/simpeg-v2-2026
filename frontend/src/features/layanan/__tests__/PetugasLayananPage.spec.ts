@@ -12,6 +12,7 @@ vi.mock('../services/petugasLayanan.service', () => ({
 
 import { Role } from '@/features/auth/types'
 import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/rowActionsMenu.helpers'
+import { useToast } from '@/shared/ui'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
 
 import { LAYANAN_ROUTE, layananRoutes } from '../routes.layanan'
@@ -19,6 +20,7 @@ import { petugasLayananService, type PetugasLayanan } from '../services/petugasL
 import PetugasLayananPage from '../views/PetugasLayananPage.vue'
 
 const svc = vi.mocked(petugasLayananService)
+const GALAT_API = (status: number) => ({ status, message: 'x', errors: null, isNetworkError: false, original: {} })
 const q = <T extends Element = HTMLElement>(sel: string) => document.body.querySelector<T>(sel)
 
 const pic = (id: number, status: number, aksi: Partial<PetugasLayanan['aksi']> = {}): PetugasLayanan => ({
@@ -56,6 +58,7 @@ afterEach(() => {
 enableAutoUnmount(afterEach)
 
 beforeEach(() => {
+  useToast().clear()
   for (const fn of Object.values(svc)) (fn as ReturnType<typeof vi.fn>).mockReset()
 })
 
@@ -113,6 +116,50 @@ describe('PetugasLayananPage', () => {
     ya?.click()
     await flushPromises()
     expect(svc.hapus).toHaveBeenCalledWith(7)
+  })
+
+  it('CR-266: Nonaktifkan sukses → toast success persis; tanpa galat-muat', async () => {
+    const { wrapper } = await mountHalaman([pic(7, 1)])
+    svc.ubah.mockResolvedValue(undefined)
+    await selectRowAction(wrapper, 'layanan-petugas-actions-7', 'nonaktifkan')
+    await flushPromises()
+    expect(useToast().items.value.filter((t) => t.type === 'success').map((t) => t.message)).toEqual(['PIC Budi Santoso dinonaktifkan.'])
+    expect(q('[data-testid="layanan-petugas-failure"]')).toBeNull()
+  })
+
+  it('CR-266: ubah status gagal → toast error; tabel tetap tampil, bukan state galat', async () => {
+    const { wrapper } = await mountHalaman([pic(7, 1)])
+    svc.ubah.mockRejectedValue(GALAT_API(500))
+    await selectRowAction(wrapper, 'layanan-petugas-actions-7', 'nonaktifkan')
+    await flushPromises()
+    const toasts = useToast().items.value
+    expect(toasts.some((t) => t.type === 'error' && t.message.length > 0)).toBe(true)
+    expect(toasts.some((t) => t.type === 'success')).toBe(false)
+    expect(q('[data-testid="layanan-petugas-failure"]')).toBeNull()
+    expect(q('[data-testid="layanan-petugas-baris-7"]')).not.toBeNull()
+  })
+
+  it('CR-266: Hapus sukses → toast success; Hapus gagal → toast error, tabel tetap', async () => {
+    const klikYa = async () => {
+      const ya = [...document.body.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Ya, hapus'))
+      ya?.click()
+      await flushPromises()
+    }
+    const { wrapper } = await mountHalaman([pic(7, 1)])
+    svc.hapus.mockResolvedValueOnce(undefined)
+    await selectRowAction(wrapper, 'layanan-petugas-actions-7', 'hapus')
+    await flushPromises()
+    await klikYa()
+    expect(useToast().items.value.filter((t) => t.type === 'success').map((t) => t.message)).toEqual(['PIC Budi Santoso dihapus.'])
+
+    useToast().clear()
+    svc.hapus.mockRejectedValueOnce(GALAT_API(403))
+    await selectRowAction(wrapper, 'layanan-petugas-actions-7', 'hapus')
+    await flushPromises()
+    await klikYa()
+    expect(useToast().items.value.some((t) => t.type === 'error' && t.message.length > 0)).toBe(true)
+    expect(q('[data-testid="layanan-petugas-failure"]')).toBeNull()
+    expect(q('[data-testid="layanan-petugas-baris-7"]')).not.toBeNull()
   })
 
   it('tombol Tambah PIC hanya bila can_create', async () => {

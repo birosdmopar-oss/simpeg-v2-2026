@@ -11,6 +11,7 @@ vi.mock('../angka-kredit/akJf.service', () => ({
 }))
 
 import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/rowActionsMenu.helpers'
+import { useToast } from '@/shared/ui'
 
 import MasterAkJfView from '../angka-kredit/MasterAkJfView.vue'
 import { akJfService, type AkJfRow } from '../angka-kredit/akJf.service'
@@ -33,6 +34,7 @@ afterEach(() => {
 enableAutoUnmount(afterEach)
 
 beforeEach(() => {
+  useToast().clear()
   for (const fn of Object.values(svc)) fn.mockReset()
   svc.list.mockResolvedValue([baris(), baris({ id_jabatan: 12, jabatan: 'Pranata Komputer Ahli Pertama', ak: 50 })])
   svc.opsi.mockResolvedValue({
@@ -155,7 +157,7 @@ describe('MasterAkJfView', () => {
     await kirim()
     await flushPromises()
     expect(svc.list).toHaveBeenCalledTimes(2)
-    expect(document.body.textContent).toContain('tersimpan')
+    expect(useToast().items.value.map((t) => t.message).join(' ')).toContain('tersimpan')
   })
 
   it('tambah: kombinasi tanpa jabatan menampilkan keterangan (CR-052 Q4P-I2)', async () => {

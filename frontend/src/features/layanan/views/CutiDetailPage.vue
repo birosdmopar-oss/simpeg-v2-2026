@@ -113,7 +113,6 @@ async function unduh(jenis: 'lampiran' | 'surat'): Promise<void> {
     simpanBerkas(await (jenis === 'lampiran' ? cutiService.lampiran(detail.value.id) : cutiService.surat(detail.value.id)))
   } catch (e) {
     // CR-249 R1 F-2: satu wadah galat unduh di halaman ini (toast), sama dengan jalur ⋮ "Unduh surat".
-    aksi.notice.value = null
     toast.error(describeApiError(e).message)
   } finally {
     mengunduh.value = null
@@ -129,7 +128,7 @@ function onAction(key: string): void {
 }
 
 function onSaved(): void {
-  aksi.notice.value = { tone: 'success', text: 'Pengajuan cuti disimpan.' }
+  toast.success('Pengajuan cuti disimpan.')
   void muat()
 }
 
@@ -159,7 +158,6 @@ function bersihkan(): void {
   galat.value = ''
   mengunduh.value = null
   formOpen.value = false
-  aksi.notice.value = null
   aksi.prosesOpen.value = false
   aksi.esignOpen.value = false
   aksi.hapusOpen.value = false
@@ -180,7 +178,6 @@ watch(
   <RedesignShell :breadcrumbs="crumbs">
     <div class="flex flex-col gap-4" data-testid="cuti-detail-page">
       <UiNotice v-if="galat" appearance="v5" tone="danger" data-testid="cuti-detail-error">{{ galat }}</UiNotice>
-      <UiNotice v-if="aksi.notice.value" appearance="v5" :tone="aksi.notice.value.tone" data-testid="cuti-detail-notice">{{ aksi.notice.value.text }}</UiNotice>
       <UiContentSkeleton v-if="memuat && !detail" varian="detail" class="py-10" />
 
       <UiCard v-if="detail" glass title="Detail Cuti">

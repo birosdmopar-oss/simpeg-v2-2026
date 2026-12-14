@@ -30,6 +30,7 @@ import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 import router from '@/router'
 import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/rowActionsMenu.helpers'
 import { buildNav } from '@/shared/layouts/nav.config'
+import { useToast } from '@/shared/ui'
 
 import MasterChatbotView from '../views/admin/MasterChatbotView.vue'
 import QnaChatbotView from '../views/admin/QnaChatbotView.vue'
@@ -77,6 +78,7 @@ async function pasang<C>(komponen: C, props: Record<string, unknown> = {}): Prom
 }
 
 beforeEach(() => {
+  useToast().clear()
   setActivePinia(createPinia())
   useAuthStore().user = { username: 'admin.uji', user_level: Role.SUPER_ADMIN } as User
   document.body.innerHTML = ''
@@ -126,7 +128,7 @@ describe('Chatbot Manager — Kategori', () => {
     konfirmasi.click()
     await flushPromises()
     expect(svc.kategori.hapus).toHaveBeenCalledWith(4)
-    expect(w.text()).toContain('Kategori berhasil dihapus.')
+    expect(useToast().items.value.map((t) => t.message)).toContain('Kategori berhasil dihapus.')
   })
 
   it('form: judul wajib; galat 422 per kolom dari server ditampilkan', async () => {
@@ -200,7 +202,7 @@ describe('Chatbot Manager — QnA', () => {
       pertanyaan: 'Berapa jatah cuti tahunan?',
       jawaban: '<p>Dua belas hari</p>',
     })
-    expect(w.text()).toContain('QnA berhasil diperbarui.')
+    expect(useToast().items.value.map((t) => t.message)).toContain('QnA berhasil diperbarui.')
   })
 
   it('form ubah QnA berkategori Dihapus: penanda + galat 422 BE ditampilkan', async () => {
@@ -262,7 +264,7 @@ describe('Chatbot Manager — QnA', () => {
     await flushPromises()
     expect(document.querySelector('[data-testid="impor-ditambah"]')?.textContent).toBe('5')
     expect(document.querySelector('[data-testid="impor-daftar-dilewati"]')?.textContent).toContain('Baris 7')
-    expect(w.text()).toContain('Data QnA beserta Kategori dan Tag berhasil diimpor!')
+    expect(useToast().items.value.map((t) => t.message)).toContain('Data QnA beserta Kategori dan Tag berhasil diimpor!')
   })
 
   it('CR-134 T-03: galat dan ringkasan unggahan lama hilang saat berkas berganti atau ditolak sisi klien', async () => {

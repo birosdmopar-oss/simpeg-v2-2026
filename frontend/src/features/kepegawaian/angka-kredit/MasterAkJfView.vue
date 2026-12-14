@@ -12,7 +12,7 @@ import { isApiError } from '@/lib/axios'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
-import { UiTableSkeleton } from '@/shared/ui'
+import { UiTableSkeleton, useToast } from '@/shared/ui'
 
 import AkJfFormDialog from './AkJfFormDialog.vue'
 import { akJfService, type AkJfRow } from './akJf.service'
@@ -23,7 +23,7 @@ const loading = ref(true)
 /** CR-267: true hanya sesudah respons daftar berhasil; teks kosong tidak tampil sebelum muat/sesudah galat. */
 const dimuat = ref(false)
 const error = ref('')
-const notice = ref('')
+const toast = useToast()
 const search = ref('')
 const formOpen = ref(false)
 const editing = ref<AkJfRow | null>(null)
@@ -75,7 +75,7 @@ function onRowAction(row: AkJfRow, key: string): void {
 }
 
 async function onSaved(row: AkJfRow): Promise<void> {
-  notice.value = `Angka kredit JF ${row.jabatan} gol. ${row.gol_ruang} tersimpan.`
+  toast.success(`Angka kredit JF ${row.jabatan} gol. ${row.gol_ruang} tersimpan.`)
   await load()
 }
 
@@ -99,7 +99,6 @@ onMounted(() => void load())
       </button>
     </div>
 
-    <p v-if="notice" class="rounded-md border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-800" role="status">{{ notice }}</p>
     <p v-if="error" class="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ error }}</p>
 
     <div class="flex flex-wrap gap-3 rounded-lg border border-slate-200 bg-white p-3">

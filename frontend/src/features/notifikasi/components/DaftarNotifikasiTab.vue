@@ -10,7 +10,7 @@ import { useRouter } from 'vue-router'
 
 import { isApiError } from '@/lib/axios'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
-import { UiBadge, UiButton, UiIconButton, UiNotice, UiPagination, UiSelect, type SelectOption, UiTableSkeleton } from '@/shared/ui'
+import { UiBadge, UiButton, UiIconButton, UiNotice, UiPagination, UiSelect, type SelectOption, UiTableSkeleton, useToast } from '@/shared/ui'
 import { formatApiDateTime } from '@/shared/utils/dateTime'
 
 import { useRingkasanNotifikasi } from '../composables/useRingkasanNotifikasi'
@@ -33,7 +33,8 @@ const status = ref<StatusDaftar>('semua')
 const page = ref(1)
 /** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
 const memuat = ref(true)
-const notice = ref<{ tone: 'danger' | 'success'; text: string } | null>(null)
+const toast = useToast()
+const notice = ref<{ tone: 'danger'; text: string } | null>(null)
 const hapusRow = ref<ItemNotifikasi | null>(null)
 const hapusBusy = ref(false)
 
@@ -92,7 +93,7 @@ async function tandai(ids: string[] | 'semua'): Promise<void> {
     await notifikasiService.baca(ids === 'semua' ? { semua: true } : { ids })
     await Promise.all([muat(), muatUlang()])
   } catch (e) {
-    notice.value = { tone: 'danger', text: pesan(e, 'Notifikasi gagal ditandai dibaca.') }
+    toast.error(pesan(e, 'Notifikasi gagal ditandai dibaca.'))
   }
 }
 
@@ -120,11 +121,11 @@ async function hapus(): Promise<void> {
   hapusBusy.value = true
   try {
     await notifikasiService.hapus(row.id)
-    notice.value = { tone: 'success', text: 'Notifikasi dihapus.' }
+    toast.success('Notifikasi dihapus.')
     hapusRow.value = null
     await Promise.all([muat(), muatUlang()])
   } catch (e) {
-    notice.value = { tone: 'danger', text: pesan(e, 'Notifikasi gagal dihapus.') }
+    toast.error(pesan(e, 'Notifikasi gagal dihapus.'))
     hapusRow.value = null
   } finally {
     hapusBusy.value = false
@@ -218,6 +219,7 @@ async function hapus(): Promise<void> {
       confirm-label="Ya, hapus"
       danger
       :loading="hapusBusy"
+      keep-open
       @update:open="(v) => (hapusRow = v ? hapusRow : null)"
       @confirm="hapus"
     />

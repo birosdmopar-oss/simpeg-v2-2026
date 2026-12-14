@@ -477,3 +477,40 @@ describe('Usulan Karpeg/Karis — pola gulir page-fill (CR-235)', () => {
     expect(q('[data-testid="usulan-gulir"]')?.classList.contains('table-fill')).toBe(false)
   })
 })
+
+describe('Usulan Karpeg/Karis — filter status sejajar judul kartu (CR-268)', () => {
+  it.each([
+    ['', 'karpeg'],
+    ['?jenis=kariskarsu', 'kariskarsu'],
+  ])('antrean %s: filter di area actions kepala kartu, sejajar judul; tanpa baris filter terpisah; saring tetap', async (query, jenis) => {
+    await mountPage(Role.SUPER_ADMIN, query)
+    const filter = q('[data-testid="usulan-filter"]')!
+    expect(filter).not.toBeNull()
+    const kepala = filter.closest('header')!
+    expect(kepala).not.toBeNull()
+    expect(kepala.querySelector('h2')?.textContent).toContain('Antrean Usulan')
+    expect(kepala.textContent).toContain('Usulan seluruh pegawai.')
+    // satu-satunya isian status ada di kepala kartu (tidak ada baris filter di badan kartu)
+    expect(document.body.querySelectorAll('[data-field="status"]')).toHaveLength(1)
+    expect(q(`[data-testid="usulan-${jenis}"] header [data-field="status"]`)).not.toBeNull()
+    // tabel langsung di bawah kepala kartu dengan garis pemisah, pola table-fill (CR-235) tetap
+    const gulir = q('[data-testid="usulan-gulir"]')!
+    expect(gulir.className).toContain('table-fill')
+    expect(gulir.className).toContain('border-t')
+    // aria-label tetap
+    expect(filter.querySelector('[aria-label="Saring status"]')).not.toBeNull()
+
+    const sel = q<HTMLSelectElement>('[data-field="status"] select')!
+    sel.value = '2'
+    sel.dispatchEvent(new Event('change'))
+    await flushPromises()
+    expect(usulan.antrean).toHaveBeenLastCalledWith(jenis, '2')
+  })
+
+  it('mode Saya (pegawai): tanpa filter status; tombol Ajukan tetap di actions', async () => {
+    await mountPage(Role.PEGAWAI)
+    expect(q('[data-testid="usulan-filter"]')).toBeNull()
+    expect(q('[data-field="status"]')).toBeNull()
+    expect(q('[data-testid="usulan-add"]')?.closest('header')).not.toBeNull()
+  })
+})

@@ -12,7 +12,7 @@ import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiCard, UiExportMenu, UiNotice, UiPagination, UiSelect, UiTableSkeleton } from '@/shared/ui'
+import { UiCard, UiExportMenu, UiNotice, UiPagination, UiSelect, UiTableSkeleton, useToast } from '@/shared/ui'
 
 import FilterLaporanBar from '../components/FilterLaporanBar.vue'
 import LegendaStatusPresensi from '../components/LegendaStatusPresensi.vue'
@@ -33,7 +33,7 @@ const daftar = ref<DaftarRekap<BarisRekapKehadiran> | null>(null)
 /** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
 const memuat = ref(true)
 const failure = ref<string | null>(null)
-const notice = ref('')
+const toast = useToast()
 const sedangUnduh = ref<'' | 'ringkas' | 'harian'>('')
 
 const perPageOpsi = PER_PAGE_LAPORAN.map((n) => ({ value: String(n), label: String(n) }))
@@ -67,8 +67,6 @@ watch(
 async function unduh(bentuk: 'ringkas' | 'harian'): Promise<void> {
   if (sedangUnduh.value) return
   sedangUnduh.value = bentuk
-  notice.value = ''
-  failure.value = null
   try {
     const berkas = await rekapKehadiranService.unduh(bentuk === 'ringkas' ? 'xlsx' : 'xlsx-harian', {
       bulan: param.value.bulan,
@@ -76,9 +74,9 @@ async function unduh(bentuk: 'ringkas' | 'harian'): Promise<void> {
       jenis_pegawai: param.value.jenis_pegawai,
     })
     simpanBerkas(berkas)
-    notice.value = `Berkas ${berkas.nama} diunduh.`
+    toast.success(`Berkas ${berkas.nama} diunduh.`)
   } catch (err) {
-    failure.value = isApiError(err) && err.message && err.status !== null && err.status < 500 ? err.message : describeApiError(err).message
+    toast.error(isApiError(err) && err.message && err.status !== null && err.status < 500 ? err.message : describeApiError(err).message)
   } finally {
     sedangUnduh.value = ''
   }
@@ -117,7 +115,6 @@ onMounted(() => {
         </div>
       </div>
 
-      <UiNotice v-if="notice" tone="success" data-testid="rekap-kehadiran-notice">{{ notice }}</UiNotice>
       <UiNotice v-if="failure" tone="danger" data-testid="rekap-kehadiran-failure">{{ failure }}</UiNotice>
 
       <UiCard>

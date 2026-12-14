@@ -19,6 +19,7 @@ vi.mock('@/features/kepegawaian/services/berkasUnduhan', async (importOriginal) 
 })
 
 import { Role } from '@/features/auth/types'
+import { useToast } from '@/shared/ui'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 
@@ -66,6 +67,7 @@ afterEach(() => {
 enableAutoUnmount(afterEach)
 
 beforeEach(() => {
+  useToast().clear()
   svc.daftar.mockReset()
   svc.unduh.mockReset()
   vi.mocked(simpanBerkas).mockReset()
@@ -147,6 +149,27 @@ describe('ekspor', () => {
     expect(svc.unduh).toHaveBeenCalledWith('xlsx-harian', expect.objectContaining({ bulan: expect.any(String) }))
     expect(svc.unduh.mock.calls.at(-1)?.[1]).not.toHaveProperty('page')
     expect(simpanBerkas).toHaveBeenCalledWith(berkas)
+  })
+
+  it('CR-266: unduh sukses → toast success "Berkas … diunduh." persis; tanpa notice lama', async () => {
+    svc.unduh.mockResolvedValue({ blob: new Blob(['x']), nama: 'rekap_kehadiran_2026-10.xlsx' })
+    const { wrapper } = await mountPage(Role.SUPER_ADMIN)
+    wrapper.findComponent({ name: 'UiExportMenu' }).vm.$emit('select', 'xlsx', 'ringkas')
+    await flushPromises()
+    expect(useToast().items.value.map((t) => [t.type, t.message])).toEqual([['success', 'Berkas rekap_kehadiran_2026-10.xlsx diunduh.']])
+    expect(wrapper.find('[data-testid="rekap-kehadiran-notice"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="rekap-kehadiran-failure"]').exists()).toBe(false)
+  })
+
+  it('CR-266: unduh gagal → toast error (pesan server 4xx); galat-muat tidak muncul, tabel tetap', async () => {
+    svc.unduh.mockRejectedValue({ status: 422, message: 'Bulan belum tersedia.', errors: null, isNetworkError: false, original: {} })
+    const { wrapper } = await mountPage(Role.SUPER_ADMIN)
+    wrapper.findComponent({ name: 'UiExportMenu' }).vm.$emit('select', 'xlsx', 'harian')
+    await flushPromises()
+    expect(useToast().items.value.map((t) => [t.type, t.message])).toEqual([['error', 'Bulan belum tersedia.']])
+    expect(simpanBerkas).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="rekap-kehadiran-failure"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Budi Santoso')
   })
 })
 
