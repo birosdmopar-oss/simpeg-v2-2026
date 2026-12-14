@@ -195,7 +195,8 @@ describe('IntegrasiAdminView — log integrasi', () => {
     const wrapper = await mountView()
 
     expect(wrapper.get('[role="alert"]').text()).toBe('Akses ditolak.')
-    expect(wrapper.text()).toContain('Belum ada log integrasi yang cocok.')
+    // CR-267: sesudah galat muat, teks kosong tidak lagi ditampilkan (dulu dikunci tampil).
+    expect(wrapper.text()).not.toContain('Belum ada log integrasi yang cocok.')
   })
 
   it('422 filter ditandai per field', async () => {
@@ -285,5 +286,31 @@ describe('route & menu Integrasi', () => {
     for (const role of [Role.PEGAWAI, Role.ADMIN_SATKER, Role.ADMIN_VIEW_ESELON1, Role.MENTERI, Role.PTT, Role.PPPK, Role.PIMPINAN]) {
       expect(punya(role)).toBe(false)
     }
+  })
+})
+
+describe('IntegrasiAdminView — kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  const TEKS = 'Belum ada log integrasi yang cocok.'
+
+  it('render pertama & selama daftar tertunda tanpa teks kosong; sesudah respons kosong tampil (CR-267)', async () => {
+    let selesai!: (v: DaftarLogIntegrasi) => void
+    vi.mocked(logIntegrasiService.list).mockReturnValue(new Promise((r) => (selesai = r)))
+    setActivePinia(createPinia())
+    useAuthStore().user = { username: 'admin.uji', user_level: Role.SUPER_ADMIN } as User
+    const w = mount(IntegrasiAdminView, { attachTo: document.body })
+    expect(w.text()).not.toContain(TEKS)
+    await flushPromises()
+    expect(w.text()).not.toContain(TEKS)
+    selesai({ items: [], total: 0, page: 1, per_page: 20, layanan_tersedia: [] } as unknown as DaftarLogIntegrasi)
+    await flushPromises()
+    expect(w.text()).toContain(TEKS)
+    w.unmount()
+  })
+
+  it('galat muat tanpa teks kosong (CR-267)', async () => {
+    vi.mocked(logIntegrasiService.list).mockRejectedValue(apiError(500, 'Server galat.'))
+    const w = await mountView()
+    expect(w.text()).not.toContain(TEKS)
+    w.unmount()
   })
 })

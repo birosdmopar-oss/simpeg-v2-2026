@@ -36,7 +36,10 @@ const tagFilter = ref('')
 const search = ref('')
 const q = ref('')
 const opsi = ref<OpsiQna>({ kategori: [], tag: [] })
-const memuat = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const memuat = ref(true)
+/** CR-267: true hanya sesudah respons daftar berhasil; teks kosong tidak tampil sebelum muat/sesudah galat. */
+const dimuat = ref(false)
 const busy = ref(false)
 const mengunduh = ref(false)
 const notice = ref('')
@@ -72,8 +75,10 @@ async function muat(): Promise<void> {
     if (n !== urutanMuat) return
     items.value = r.items
     total.value = r.total
+    dimuat.value = true
   } catch (e) {
     if (n !== urutanMuat) return
+    dimuat.value = false
     items.value = []
     total.value = 0
     failure.value = pesan(e, 'Gagal memuat QnA.')
@@ -254,7 +259,8 @@ onBeforeUnmount(() => {
             <tr v-if="memuat">
               <td colspan="7" class="p-0"><UiTableSkeleton :rows="6" :cols="7" /></td>
             </tr>
-            <tr v-else-if="items.length === 0">
+            <!-- CR-267: kosong hanya sesudah respons berhasil. -->
+            <tr v-else-if="dimuat && items.length === 0">
               <td colspan="7" class="px-4 py-8 text-center text-slate-500">Belum ada QnA yang cocok.</td>
             </tr>
             <tr v-for="(row, i) in items" v-else :key="row.id" class="align-top hover:bg-slate-50" :data-testid="`chatbot-qna-row-${row.id}`">

@@ -587,3 +587,34 @@ describe('Chatbot Manager — route & menu', () => {
     expect(item?.children?.map((c) => c.label)).toEqual(['Kategori', 'Tag', 'QnA', 'Statistik', 'Riwayat'])
   })
 })
+
+describe('Chatbot Manager — kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  const kasus = [
+    { nama: 'Kategori', komponen: MasterChatbotView, props: { jenis: 'kategori' }, list: () => svc.kategori.list, teks: 'Belum ada kategori yang cocok.' },
+    { nama: 'Tag', komponen: MasterChatbotView, props: { jenis: 'tag' }, list: () => svc.tag.list, teks: 'Belum ada tag yang cocok.' },
+    { nama: 'QnA', komponen: QnaChatbotView, props: {}, list: () => svc.qna.list, teks: 'Belum ada QnA yang cocok.' },
+    { nama: 'Riwayat', komponen: RiwayatChatbotView, props: {}, list: () => svc.stat.riwayat, teks: 'Belum ada riwayat yang cocok.' },
+  ] as const
+
+  for (const k of kasus) {
+    it(`${k.nama}: render pertama & selama daftar tertunda tanpa teks kosong; sesudah respons kosong tampil (CR-267)`, async () => {
+      let selesai!: (v: unknown) => void
+      k.list().mockReturnValue(new Promise((r) => (selesai = r)))
+      wrapper = mount(k.komponen as never, { props: k.props, attachTo: document.body } as never)
+      expect(wrapper.text()).not.toContain(k.teks)
+      await flushPromises()
+      expect(k.list()).toHaveBeenCalled()
+      expect(wrapper.text()).not.toContain(k.teks)
+
+      selesai(daftar([]))
+      await flushPromises()
+      expect(wrapper.text()).toContain(k.teks)
+    })
+
+    it(`${k.nama}: galat muat tanpa teks kosong (CR-267)`, async () => {
+      k.list().mockRejectedValue(apiError(500, 'Server galat.'))
+      const w = await pasang(k.komponen, k.props)
+      expect(w.text()).not.toContain(k.teks)
+    })
+  }
+})

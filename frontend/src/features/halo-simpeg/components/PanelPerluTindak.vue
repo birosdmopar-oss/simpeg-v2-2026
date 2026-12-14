@@ -44,7 +44,7 @@ watch(
         Lihat semua
       </UiButton>
     </div>
-    <UiContentSkeleton v-if="st.statusDaftar === 'memuat' && items.length === 0" varian="daftar" class="mt-2" />
+    <UiContentSkeleton v-if="(st.statusDaftar === 'awal' || st.statusDaftar === 'memuat') && items.length === 0" varian="daftar" class="mt-2" />
     <p v-else-if="st.statusDaftar === 'galat'" class="mt-2 text-sm text-danger" role="alert">{{ st.galatDaftar?.pesan }}</p>
     <p v-else-if="items.length === 0" class="mt-2 text-sm text-slate-500" data-testid="halo-perlu-tindak-kosong">Tidak ada tiket yang perlu ditindak.</p>
     <ul v-else class="mt-2 space-y-1">

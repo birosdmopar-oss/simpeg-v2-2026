@@ -36,7 +36,10 @@ const page = ref(1)
 const perPage = 20
 const cari = ref('')
 const statusFilter = ref('')
-const loading = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const loading = ref(true)
+/** CR-267: true hanya sesudah respons daftar berhasil; teks kosong tidak tampil sebelum muat/sesudah galat. */
+const dimuat = ref(false)
 const error = ref('')
 const notice = ref('')
 const busy = ref(false)
@@ -61,7 +64,9 @@ async function load(): Promise<void> {
     })
     items.value = r.items
     total.value = r.total
+    dimuat.value = true
   } catch (e) {
+    dimuat.value = false
     error.value = pesan(e, 'Gagal memuat form digital.')
   } finally {
     loading.value = false
@@ -184,7 +189,8 @@ onMounted(() => void load())
           <tr v-if="loading">
             <td colspan="8" class="p-0"><UiTableSkeleton :rows="6" :cols="8" /></td>
           </tr>
-          <tr v-else-if="items.length === 0">
+          <!-- CR-267: kosong hanya sesudah respons berhasil. -->
+          <tr v-else-if="dimuat && items.length === 0">
             <td colspan="8" class="px-4 py-8 text-center text-slate-500">Belum ada form digital yang cocok.</td>
           </tr>
           <tr v-for="row in items" v-else :key="row.id" class="hover:bg-slate-50" :data-testid="`form-digital-row-${row.id}`">

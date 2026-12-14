@@ -425,3 +425,27 @@ describe('R10: test admin yang mengikat perilaku', () => {
     expect(document.querySelector('[data-testid="halo-petugas-form-galat"]')).toBeNull()
   })
 })
+
+describe('Admin master Halo — kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  const ada = () => document.querySelector('[data-testid="halo-kategori-kosong"]') !== null
+
+  it('render pertama & selama daftar tertunda tanpa teks kosong; sesudah respons kosong tampil (CR-267)', async () => {
+    let selesai!: (v: unknown) => void
+    svc.kategori.list.mockReturnValue(new Promise((r) => (selesai = r)))
+    mount(HaloSimpegAdminPage, { props: { bagian: 'kategori' }, attachTo: document.body })
+    expect(ada()).toBe(false)
+    await flushPromises()
+    expect(svc.kategori.list).toHaveBeenCalled()
+    expect(ada()).toBe(false)
+
+    selesai({ ...kategoriDaftar.data, items: [], total: 0 })
+    await flushPromises()
+    expect(ada()).toBe(true)
+  })
+
+  it('galat muat tanpa teks kosong (CR-267)', async () => {
+    svc.kategori.list.mockRejectedValue(apiError(500, { message: 'Server galat.' }))
+    await pasang('kategori')
+    expect(ada()).toBe(false)
+  })
+})

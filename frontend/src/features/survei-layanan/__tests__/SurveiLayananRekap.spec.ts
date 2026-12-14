@@ -43,3 +43,28 @@ describe('SurveiLayananRekapView', () => {
     expect(q('[data-testid="skl-row-1"]')!.textContent).toContain('5 — Sangat Memuaskan')
   })
 })
+
+describe('SurveiLayananRekapView — kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  const TEKS = 'Belum ada penilaian yang cocok.'
+
+  it('render pertama & selama daftar tertunda tanpa teks kosong; sesudah respons kosong tampil (CR-267)', async () => {
+    let selesai!: (v: unknown) => void
+    s.rekap.mockReturnValue(new Promise((r) => (selesai = r)))
+    const w = mount(SurveiLayananRekapView, { attachTo: document.body })
+    expect(w.text()).not.toContain(TEKS)
+    await flushPromises()
+    expect(w.text()).not.toContain(TEKS)
+    selesai({ items: [], total: 0, page: 1, per_page: 20 })
+    await flushPromises()
+    expect(w.text()).toContain(TEKS)
+    w.unmount()
+  })
+
+  it('galat muat tanpa teks kosong (CR-267)', async () => {
+    s.rekap.mockRejectedValue(new Error('x'))
+    const w = mount(SurveiLayananRekapView, { attachTo: document.body })
+    await flushPromises()
+    expect(w.text()).not.toContain(TEKS)
+    w.unmount()
+  })
+})
