@@ -7,6 +7,9 @@
  * `class`/`style` pemanggil tetap di wadah (lebar), atribut lain — termasuk `data-testid` dan `aria-label` —
  * diteruskan ke `<input>` supaya test dan pembaca layar menyasar kotak ketiknya.
  *
+ * CR-278 R1: `labelVisible` (aditif, bawaan false) = `label` tampil sebagai `<label for>` di atas kotak (Body Medium 14, gaya
+ * label isian V5), untuk baris filter yang isian lainnya berlabel. Tanpa prop ini label tetap `sr-only` seperti semula.
+ *
  * CR-212 R2: `maxChars` = batas keras code point (direktif `vBatasKarakter`), pengganti `maxlength` native UTF-16.
  *
  * Reusable.
@@ -25,8 +28,10 @@ withDefaults(
     label?: string
     size?: 'md' | 'lg'
     maxChars?: number
+    /** CR-278 R1: tampilkan `label` di atas kotak (bawaan: hanya untuk pembaca layar). */
+    labelVisible?: boolean
   }>(),
-  { modelValue: '', placeholder: 'Cari...', label: 'Cari', size: 'md', maxChars: undefined },
+  { modelValue: '', placeholder: 'Cari...', label: 'Cari', size: 'md', maxChars: undefined, labelVisible: false },
 )
 
 const emit = defineEmits<{ 'update:modelValue': [value: string]; submit: [] }>()
@@ -41,7 +46,7 @@ const keInput = computed(() => Object.fromEntries(Object.entries(attrs).filter((
 
 <template>
   <div class="w-full" v-bind="wadah">
-    <label :for="id" class="sr-only">{{ label }}</label>
+    <label :for="id" :class="labelVisible ? 'mb-1.5 block text-[0.875rem] font-medium leading-5 text-v5-text' : 'sr-only'">{{ label }}</label>
     <div class="relative">
       <Search class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-v5-text-muted" aria-hidden="true" />
       <input

@@ -241,3 +241,42 @@ describe('kosong tidak tampil sebelum data dimuat (CR-267)', () => {
     expect(w.find('[data-testid="penyesuaian-tukin-kosong"]').exists()).toBe(false)
   })
 })
+
+describe('CR-278: tampilan V5 (Figma Fase 5 F-01/F-02)', () => {
+  it('satu kartu kaca "Penyesuaian Tukin" dengan Tambah Penyesuaian di header, keterangan, filter, dan tabel V5', async () => {
+    await mountPage()
+    const panel = q('[data-testid="penyesuaian-tukin-panel"]')
+    expect(panel?.getAttribute('data-glass')).toBe('true')
+    expect(panel?.querySelector('header h2')?.textContent).toBe('Penyesuaian Tukin')
+    expect(q('[data-testid="penyesuaian-tukin-page"] h1')?.className).toContain('sr-only')
+    expect(panel?.querySelector('header [data-testid="penyesuaian-tukin-tambah"]')?.className).toContain('bg-v5-primary')
+    expect(panel?.textContent).toContain('Penyesuaian persen Tukin per NIP dan rentang bulan. Hanya Super Admin.')
+    expect(panel?.querySelector('[data-testid="penyesuaian-tukin-tabel"] th')?.className).toContain('bg-slate-50')
+    // Hover: baris dan sel Aksi sticky bernada sama, sel sticky tetap opak.
+    const barisPertama = panel?.querySelector('tbody tr')
+    expect(barisPertama?.className).toContain('hover:bg-slate-50')
+    expect(barisPertama?.querySelector('td:last-child')?.className).toContain('bg-white')
+    expect(barisPertama?.querySelector('td:last-child')?.className).toContain('group-hover:bg-slate-50')
+  })
+
+  it('tanpa data → UiStateMessage di dalam kartu, tabel tidak dirender', async () => {
+    await mountPage(Role.SUPER_ADMIN, [])
+    expect(q('[data-testid="penyesuaian-tukin-kosong"] [data-ui="state-message"]')?.textContent).toContain('Tidak ada penyesuaian untuk filter ini.')
+    expect(q('[data-testid="penyesuaian-tukin-tabel"]')).toBeNull()
+  })
+
+  it('dialog Tambah memakai kerangka dialog V5: lima isian label-kiri, Batal Secondary V5 dan Simpan di footer', async () => {
+    await mountPage()
+    q('[data-testid="penyesuaian-tukin-tambah"]')?.click()
+    await flushPromises()
+    const dialog = q('[data-testid="penyesuaian-tukin-dialog"]')
+    expect(dialog?.getAttribute('data-ui')).toBe('form-dialog')
+    expect(dialog?.textContent).toContain('Tambah Penyesuaian Tukin')
+    expect(dialog?.querySelectorAll('[data-layout="inline"]').length).toBe(5)
+    const simpan = q<HTMLButtonElement>('[data-testid="penyesuaian-tukin-simpan"]')
+    expect(simpan?.getAttribute('form')).toBe('penyesuaian-tukin-form')
+    expect(simpan?.closest('form')).toBeNull()
+    const batal = Array.from(dialog?.querySelectorAll('button') ?? []).find((b) => b.textContent?.trim() === 'Batal')
+    expect(batal?.className).toContain('bg-v5-disabled')
+  })
+})
