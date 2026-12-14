@@ -196,6 +196,8 @@ describe('kosong tidak tampil sebelum data dimuat (CR-267)', () => {
     selesai(kosong())
     await flushPromises()
     expect(w.find('[data-testid="rekap-kehadiran-kosong"]').exists()).toBe(true)
+    // CR-279: keadaan kosong lewat UiStateMessage, teks sama.
+    expect(w.get('[data-testid="rekap-kehadiran-kosong"] [data-ui="state-message"]').text()).toContain('Tidak ada data untuk filter ini.')
   })
 
   it('galat muat: tanpa teks kosong', async () => {
@@ -203,5 +205,24 @@ describe('kosong tidak tampil sebelum data dimuat (CR-267)', () => {
     const w = await mountTanpaTunggu()
     await flushPromises()
     expect(w.find('[data-testid="rekap-kehadiran-kosong"]').exists()).toBe(false)
+  })
+})
+
+describe('CR-279: tampilan V5 (Figma Fase 5 G-01)', () => {
+  it('satu kartu kaca "Rekap Kehadiran": Ekspor di header, keterangan dan filter di badan, tabel berkepala V5, legenda di kartu kaca kedua', async () => {
+    const { wrapper } = await mountPage(Role.SUPER_ADMIN)
+    const panel = wrapper.get('[data-testid="rekap-kehadiran-panel"]')
+    expect(panel.attributes('data-glass')).toBe('true')
+    expect(panel.get('header h2').text()).toBe('Rekap Kehadiran')
+    expect(wrapper.get('[data-testid="rekap-kehadiran-page"] h1').classes()).toContain('sr-only')
+    expect(panel.find('header [data-testid="rekap-kehadiran-ekspor"]').exists()).toBe(true)
+    expect(panel.find('[data-testid="filter-laporan"]').exists()).toBe(true)
+    expect(panel.text()).toContain('Rekap kehadiran per pegawai untuk')
+    const th = panel.get('[data-testid="rekap-kehadiran-tabel"] th')
+    expect(th.classes()).toEqual(expect.arrayContaining(['col-sticky-kiri', '!bg-slate-50']))
+    expect(panel.find('[data-testid="rekap-kehadiran-catatan-tb"]').exists()).toBe(true)
+    const legenda = wrapper.get('[data-testid="legenda-status-presensi"]')
+    expect(panel.element.contains(legenda.element)).toBe(false)
+    expect(legenda.element.closest('section[data-glass="true"]')).not.toBeNull()
   })
 })

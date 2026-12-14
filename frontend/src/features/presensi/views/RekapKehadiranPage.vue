@@ -12,7 +12,7 @@ import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiCard, UiExportMenu, UiNotice, UiPagination, UiSelect, UiTableSkeleton, useToast } from '@/shared/ui'
+import { UiCard, UiExportMenu, UiNotice, UiPagination, UiSelect, UiStateMessage, UiTableSkeleton, useToast } from '@/shared/ui'
 
 import FilterLaporanBar from '../components/FilterLaporanBar.vue'
 import LegendaStatusPresensi from '../components/LegendaStatusPresensi.vue'
@@ -91,17 +91,20 @@ onMounted(() => {
   void muatOpsi()
   void muat()
 })
+
+// CR-279: kepala tabel V5 (abu, 12 px, tidak tebal); `!bg` supaya sel kepala kolom sticky kiri ikut abu.
+const TH = 'border-b border-v5-border-subtle !bg-slate-50 text-[0.75rem] font-normal leading-4 text-v5-text-muted'
 </script>
 
 <template>
   <RedesignShell :breadcrumbs="crumbs">
     <div class="page-fill flex flex-col gap-5" data-testid="rekap-kehadiran-page">
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 class="text-h2 font-semibold text-slate-900">Rekap Kehadiran</h1>
-          <p class="text-body2 text-v5-text-secondary">Rekap kehadiran per pegawai untuk {{ judulBulan }}. Angka dihitung sampai hari ini untuk bulan berjalan.</p>
-        </div>
-        <div class="flex flex-wrap gap-2">
+      <h1 class="sr-only">Rekap Kehadiran</h1>
+
+      <!-- CR-279: tampilan V5 (Figma Fase 5 G-01) — satu kartu kaca berisi keterangan, filter, tabel lebar V5, catatan, dan paginasi;
+           Ekspor di header kartu. Perhitungan, ekspor, dan API tidak berubah. -->
+      <UiCard glass title="Rekap Kehadiran" flush fill class="flex min-h-0 flex-1 flex-col" data-testid="rekap-kehadiran-panel">
+        <template #actions>
           <!-- CR-212: dua varian berformat sama → satu tombol "Ekspor" ber-menu; teks varian lama dipertahankan isinya. -->
           <UiExportMenu
             :formats="[
@@ -112,92 +115,92 @@ onMounted(() => {
             testid="rekap-kehadiran-ekspor"
             @select="(_f, id) => unduh(id === 'harian' ? 'harian' : 'ringkas')"
           />
+        </template>
+
+        <div class="shrink-0 space-y-4 border-t border-white/60 px-5 pb-4 pt-4">
+          <p class="text-[0.875rem] leading-5 text-v5-text-secondary">Rekap kehadiran per pegawai untuk {{ judulBulan }}. Angka dihitung sampai hari ini untuk bulan berjalan.</p>
+          <UiNotice v-if="failure" appearance="v5" tone="danger" data-testid="rekap-kehadiran-failure">{{ failure }}</UiNotice>
+          <FilterLaporanBar
+            v-model:bulan="filter.bulan"
+            v-model:id-unit="filter.idUnit"
+            v-model:id-satker="filter.idSatker"
+            v-model:jenis-pegawai="filter.jenisPegawai"
+            :bisa-pilih-unit="bisaPilihUnit"
+            :unit-opsi="unitOpsi"
+            :satker-opsi="satkerOpsi"
+            :jenis-pegawai-opsi="jenisPegawaiOpsi"
+            :tampil-cari="false"
+          />
         </div>
-      </div>
 
-      <UiNotice v-if="failure" tone="danger" data-testid="rekap-kehadiran-failure">{{ failure }}</UiNotice>
-
-      <UiCard>
-        <FilterLaporanBar
-          v-model:bulan="filter.bulan"
-          v-model:id-unit="filter.idUnit"
-          v-model:id-satker="filter.idSatker"
-          v-model:jenis-pegawai="filter.jenisPegawai"
-          :bisa-pilih-unit="bisaPilihUnit"
-          :unit-opsi="unitOpsi"
-          :satker-opsi="satkerOpsi"
-          :jenis-pegawai-opsi="jenisPegawaiOpsi"
-          :tampil-cari="false"
-        />
-      </UiCard>
-
-      <UiCard fill>
         <!-- Pembungkus = containing block tabel (CR-079): di bawah lg `.table-fill` sticky tidak bergeser ke catatan/paginasi di
              bawahnya (tanpa celah di atas tabel, tanpa tumpang tindih); di lg ikut mengisi sisa tinggi kartu. -->
         <div class="flex min-h-0 flex-1 flex-col" data-testid="rekap-kehadiran-bingkai">
-          <div class="table-fill scrollbar-slim overflow-auto rounded-xl border border-slate-200" data-testid="rekap-kehadiran-wadah">
-            <table class="min-w-max text-sm" data-testid="rekap-kehadiran-tabel">
-              <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+          <div class="table-fill scrollbar-slim overflow-auto border-t border-v5-border-subtle" data-testid="rekap-kehadiran-wadah">
+            <table class="w-full min-w-max border-collapse text-left text-[0.875rem] leading-5" data-testid="rekap-kehadiran-tabel">
+              <thead>
                 <tr>
-                  <th class="col-sticky-kiri w-56 min-w-[14rem] px-3 py-3">Nama</th>
-                  <th class="col-sticky-kiri whitespace-nowrap px-3 py-3" style="--sticky-kiri: 14rem">NIP</th>
-                  <th class="min-w-[12rem] px-3 py-3">Jabatan</th>
-                  <th class="whitespace-nowrap px-3 py-3 text-right">Hari Kerja</th>
-                  <th class="whitespace-nowrap px-3 py-3 text-right">Hadir</th>
-                  <th class="whitespace-nowrap px-3 py-3 text-right">TL</th>
-                  <th class="whitespace-nowrap px-3 py-3 text-right">PSW</th>
-                  <th class="whitespace-nowrap px-3 py-3 text-right">TK</th>
-                  <th class="whitespace-nowrap px-3 py-3 text-right">Sakit</th>
-                  <th class="whitespace-nowrap px-3 py-3 text-right">Dinas Luar</th>
-                  <th class="whitespace-nowrap px-3 py-3 text-right">Lain-lain</th>
-                  <th class="whitespace-nowrap px-3 py-3 text-right">Cuti</th>
-                  <th class="whitespace-nowrap px-3 py-3 text-right">Tidak Hadir</th>
-                  <th class="whitespace-nowrap px-3 py-3 text-right" data-testid="rekap-kehadiran-kolom-tb">TB</th>
+                  <th scope="col" :class="TH" class="col-sticky-kiri w-56 min-w-[14rem] px-3 py-3">Nama</th>
+                  <th scope="col" :class="TH" class="col-sticky-kiri whitespace-nowrap px-3 py-3" style="--sticky-kiri: 14rem">NIP</th>
+                  <th scope="col" :class="TH" class="min-w-[12rem] px-3 py-3">Jabatan</th>
+                  <th scope="col" :class="TH" class="whitespace-nowrap px-3 py-3 text-right">Hari Kerja</th>
+                  <th scope="col" :class="TH" class="whitespace-nowrap px-3 py-3 text-right">Hadir</th>
+                  <th scope="col" :class="TH" class="whitespace-nowrap px-3 py-3 text-right">TL</th>
+                  <th scope="col" :class="TH" class="whitespace-nowrap px-3 py-3 text-right">PSW</th>
+                  <th scope="col" :class="TH" class="whitespace-nowrap px-3 py-3 text-right">TK</th>
+                  <th scope="col" :class="TH" class="whitespace-nowrap px-3 py-3 text-right">Sakit</th>
+                  <th scope="col" :class="TH" class="whitespace-nowrap px-3 py-3 text-right">Dinas Luar</th>
+                  <th scope="col" :class="TH" class="whitespace-nowrap px-3 py-3 text-right">Lain-lain</th>
+                  <th scope="col" :class="TH" class="whitespace-nowrap px-3 py-3 text-right">Cuti</th>
+                  <th scope="col" :class="TH" class="whitespace-nowrap px-3 py-3 text-right">Tidak Hadir</th>
+                  <th scope="col" :class="TH" class="whitespace-nowrap px-3 py-3 text-right" data-testid="rekap-kehadiran-kolom-tb">TB</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-100">
+              <tbody class="divide-y divide-v5-border-subtle">
                 <tr v-if="memuat">
                   <td colspan="14" class="p-0"><UiTableSkeleton :rows="6" :cols="14" /></td>
                 </tr>
                 <tr v-else-if="daftar && daftar.items.length === 0">
-                  <td colspan="14" class="px-4 py-8 text-center text-slate-500" data-testid="rekap-kehadiran-kosong">Tidak ada data untuk filter ini.</td>
+                  <td colspan="14" class="p-5" data-testid="rekap-kehadiran-kosong"><UiStateMessage type="no-result" title="Tidak ada data untuk filter ini." compact /></td>
                 </tr>
                 <tr v-for="b in daftar?.items ?? []" v-else :key="b.nip" class="group hover:bg-slate-50" :data-testid="`rekap-kehadiran-baris-${b.nip}`">
-                  <td class="col-sticky-kiri w-56 min-w-[14rem] px-3 py-2.5 font-medium text-slate-800">{{ b.nama }}</td>
-                  <td class="col-sticky-kiri whitespace-nowrap px-3 py-2.5 tabular-nums text-slate-700" style="--sticky-kiri: 14rem">{{ b.nip }}</td>
-                  <td class="px-3 py-2.5 text-slate-600">{{ b.jabatan ?? '-' }}</td>
-                  <td class="px-3 py-2.5 text-right tabular-nums">{{ b.hari_kerja }}</td>
-                  <td class="px-3 py-2.5 text-right tabular-nums">{{ b.hadir }}</td>
-                  <td class="px-3 py-2.5 text-right tabular-nums">{{ b.tl }}</td>
-                  <td class="px-3 py-2.5 text-right tabular-nums">{{ b.psw }}</td>
-                  <td class="px-3 py-2.5 text-right tabular-nums">{{ b.tk }}</td>
-                  <td class="px-3 py-2.5 text-right tabular-nums">{{ b.sakit }}</td>
-                  <td class="px-3 py-2.5 text-right tabular-nums">{{ b.dinas_luar }}</td>
-                  <td class="px-3 py-2.5 text-right tabular-nums">{{ b.lain_lain }}</td>
-                  <td class="px-3 py-2.5 text-right tabular-nums">{{ b.cuti }}</td>
-                  <td class="px-3 py-2.5 text-right tabular-nums">{{ b.tidak_hadir }}</td>
-                  <td class="px-3 py-2.5 text-right tabular-nums">{{ b.tb }}</td>
+                  <td class="col-sticky-kiri w-56 min-w-[14rem] px-3 py-3 font-medium text-v5-text">{{ b.nama }}</td>
+                  <td class="col-sticky-kiri whitespace-nowrap px-3 py-3 tabular-nums text-v5-text-secondary" style="--sticky-kiri: 14rem">{{ b.nip }}</td>
+                  <td class="px-3 py-3 text-v5-text-secondary">{{ b.jabatan ?? '-' }}</td>
+                  <td class="px-3 py-3 text-right tabular-nums text-v5-text">{{ b.hari_kerja }}</td>
+                  <td class="px-3 py-3 text-right tabular-nums text-v5-text">{{ b.hadir }}</td>
+                  <td class="px-3 py-3 text-right tabular-nums text-v5-text">{{ b.tl }}</td>
+                  <td class="px-3 py-3 text-right tabular-nums text-v5-text">{{ b.psw }}</td>
+                  <td class="px-3 py-3 text-right tabular-nums text-v5-text">{{ b.tk }}</td>
+                  <td class="px-3 py-3 text-right tabular-nums text-v5-text">{{ b.sakit }}</td>
+                  <td class="px-3 py-3 text-right tabular-nums text-v5-text">{{ b.dinas_luar }}</td>
+                  <td class="px-3 py-3 text-right tabular-nums text-v5-text">{{ b.lain_lain }}</td>
+                  <td class="px-3 py-3 text-right tabular-nums text-v5-text">{{ b.cuti }}</td>
+                  <td class="px-3 py-3 text-right tabular-nums text-v5-text">{{ b.tidak_hadir }}</td>
+                  <td class="px-3 py-3 text-right tabular-nums text-v5-text">{{ b.tb }}</td>
                 </tr>
               </tbody>
             </table>
           </div>
         </div>
 
-        <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
-          <p class="text-caption text-slate-500" data-testid="rekap-kehadiran-catatan-tb">
+        <div class="flex shrink-0 flex-wrap items-center justify-between gap-3 px-5 py-3">
+          <p class="text-[0.75rem] leading-4 text-v5-text-muted" data-testid="rekap-kehadiran-catatan-tb">
             Kolom TB adalah tambahan v2: jumlah hari tugas belajar, informasi saja, dan tidak mengurangi kolom lain.
           </p>
           <div class="flex items-center gap-2">
-            <span class="text-caption text-slate-500">Baris per halaman</span>
+            <span class="text-[0.75rem] leading-4 text-v5-text-muted">Baris per halaman</span>
             <div class="w-24">
-              <UiSelect :model-value="String(filter.perPage)" :options="perPageOpsi" size="sm" aria-label="Jumlah baris" data-testid="rekap-kehadiran-per-page" @update:model-value="ubahPerPage" />
+              <UiSelect :model-value="String(filter.perPage)" :options="perPageOpsi" aria-label="Jumlah baris" data-testid="rekap-kehadiran-per-page" @update:model-value="ubahPerPage" />
             </div>
           </div>
         </div>
-        <UiPagination v-if="daftar && daftar.total > filter.perPage" v-model:page="filter.page" :per-page="filter.perPage" :total="daftar.total" />
+        <div v-if="daftar && daftar.total > filter.perPage" class="shrink-0 border-t border-v5-border-subtle p-4">
+          <UiPagination v-model:page="filter.page" :per-page="filter.perPage" :total="daftar.total" />
+        </div>
       </UiCard>
 
-      <UiCard>
+      <UiCard glass class="shrink-0">
         <LegendaStatusPresensi ringkas />
       </UiCard>
     </div>

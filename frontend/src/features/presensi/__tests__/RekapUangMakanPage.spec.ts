@@ -212,6 +212,8 @@ describe('kosong tidak tampil sebelum data dimuat (CR-267)', () => {
     selesai(kosong())
     await flushPromises()
     expect(w.find('[data-testid="rekap-uang-makan-kosong"]').exists()).toBe(true)
+    // CR-279: keadaan kosong lewat UiStateMessage, teks sama.
+    expect(w.get('[data-testid="rekap-uang-makan-kosong"] [data-ui="state-message"]').text()).toContain('Tidak ada data untuk filter ini.')
   })
 
   it('galat muat: tanpa teks kosong', async () => {
@@ -242,5 +244,20 @@ describe('CR-266 unduh uang makan → toast', () => {
     expect(simpanBerkas).not.toHaveBeenCalled()
     expect(wrapper.find('[data-testid="rekap-uang-makan-failure"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="rekap-uang-makan-tabel"]').exists()).toBe(true)
+  })
+})
+
+describe('CR-279: tampilan V5 (Figma Fase 5 G-02)', () => {
+  it('satu kartu kaca "Rekap Uang Makan": Ekspor di header; tab, filter, tabel berkepala V5, dan catatan di dalam kartu', async () => {
+    const { wrapper } = await mountPage(Role.SUPER_ADMIN)
+    const panel = wrapper.get('[data-testid="rekap-uang-makan-panel"]')
+    expect(panel.attributes('data-glass')).toBe('true')
+    expect(panel.get('header h2').text()).toBe('Rekap Uang Makan')
+    expect(wrapper.get('[data-testid="rekap-uang-makan-page"] h1').classes()).toContain('sr-only')
+    expect(panel.find('header [data-testid="rekap-uang-makan-ekspor"]').exists()).toBe(true)
+    expect(panel.find('[data-testid="rekap-uang-makan-tab"]').exists()).toBe(true)
+    expect(panel.find('[data-testid="filter-laporan"]').exists()).toBe(true)
+    expect(panel.get('[data-testid="rekap-uang-makan-tabel"] th').classes()).toEqual(expect.arrayContaining(['col-sticky-kiri', '!bg-slate-50']))
+    expect(panel.text()).toContain('Pegawai yang dibuat setelah awal bulan')
   })
 })
