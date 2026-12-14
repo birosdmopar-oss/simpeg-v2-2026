@@ -7,7 +7,7 @@ namespace App\Models\Disiplin;
 use App\Models\BaseAuditableModel;
 
 /**
- * Ketentuan yang dilanggar, terstruktur (DBV-501 `dis_ketentuan`; Tahap 3, MAKE-506). Diganti utuh per kasus; tulis lewat model →
+ * Ketentuan yang dilanggar, terstruktur (DBV-501 `dis_ketentuan`, `angka` DBV-504; Tahap 3, MAKE-506). Diganti utuh per kasus; tulis lewat model →
  * `audit_logs`.
  */
 final class DisKetentuanModel extends BaseAuditableModel
@@ -17,5 +17,5 @@ final class DisKetentuanModel extends BaseAuditableModel
     protected $returnType       = 'array';
     protected $useTimestamps    = false;
     protected $useAutoIncrement = true;
-    protected $allowedFields    = ['id_kasus', 'peraturan', 'pasal', 'ayat', 'huruf', 'urutan'];
+    protected $allowedFields    = ['id_kasus', 'peraturan', 'pasal', 'ayat', 'huruf', 'angka', 'urutan'];
 }

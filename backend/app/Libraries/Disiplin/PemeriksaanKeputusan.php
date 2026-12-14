@@ -36,6 +36,9 @@ final class PemeriksaanKeputusan extends LayananDisiplin
 
     public const HASIL = ['terbukti', 'tidak_terbukti'];
 
+    /** `dis_keputusan.penandatangan_sebagai` (DBV-504, K-43 butir 6a). */
+    public const SEBAGAI = ['plt', 'plh'];
+
     public const PERATURAN_PNS = 'PP 94/2021';
 
     public const PERATURAN_PPPK = 'Permenparekraf 10/2024';
@@ -48,8 +51,10 @@ final class PemeriksaanKeputusan extends LayananDisiplin
 
     private const DOKUMEN_TAHAP_5 = ['D5.1'];
 
-    /** `dis_keputusan.nomor` VARCHAR(100), `dampak_keuangan` VARCHAR(500); catatan itikad buruk ≤ 500 (Tahap 2). */
+    /** `dis_keputusan.nomor` VARCHAR(100), `penandatangan` VARCHAR(150), `dampak_keuangan` VARCHAR(500); catatan itikad buruk ≤ 500. */
     private const MAKS_NOMOR = 100;
+
+    private const MAKS_PENANDATANGAN = 150;
 
     private const MAKS_DAMPAK_KEUANGAN = 500;
 
@@ -61,7 +66,7 @@ final class PemeriksaanKeputusan extends LayananDisiplin
         'hk_blokir_promosi', 'hk_berdampak_keuangan', 'hk_pemberhentian',
     ];
 
-    /** Pasal/ayat/huruf ketentuan: huruf/angka, ≤ 10 (kolom VARCHAR(10)). */
+    /** Pasal/ayat/huruf/angka ketentuan: huruf/angka, ≤ 10 (kolom VARCHAR(10); `angka` DBV-504). */
     private const POLA_BUTIR = '/^[0-9A-Za-z]{1,10}\z/';
 
     /**
@@ -188,7 +193,7 @@ final class PemeriksaanKeputusan extends LayananDisiplin
      * Saran ketentuan Tabel 1 untuk pola utama dan status terlapor [P `ketSaran()`]: PNS → semua butir PP 94/2021; PPPK → hanya
      * butir Pasal 5 PP 94/2021 yang dipetakan ke Permenparekraf 10/2024 Pasal 4 huruf sama. Pola 0/null → kosong.
      *
-     * @return list<array{peraturan: string, pasal: string, ayat: string|null, huruf: string|null}>
+     * @return list<array{peraturan: string, pasal: string, ayat: string|null, huruf: string|null, angka: string|null}>
      */
     public function saran(?int $pola, string $jenisAsn): array
     {
@@ -208,13 +213,13 @@ final class PemeriksaanKeputusan extends LayananDisiplin
 
             if ($jenisAsn === 'PPPK') {
                 if ($pasal === '5' && $ayat === null) {
-                    $hasil[] = ['peraturan' => self::PERATURAN_PPPK, 'pasal' => '4', 'ayat' => null, 'huruf' => $huruf];
+                    $hasil[] = ['peraturan' => self::PERATURAN_PPPK, 'pasal' => '4', 'ayat' => null, 'huruf' => $huruf, 'angka' => null];
                 }
 
                 continue;
             }
 
-            $hasil[] = ['peraturan' => self::PERATURAN_PNS, 'pasal' => $pasal, 'ayat' => $ayat, 'huruf' => $huruf];
+            $hasil[] = ['peraturan' => self::PERATURAN_PNS, 'pasal' => $pasal, 'ayat' => $ayat, 'huruf' => $huruf, 'angka' => null];
         }
 
         return $hasil;
@@ -224,7 +229,7 @@ final class PemeriksaanKeputusan extends LayananDisiplin
      * Teks diktum dari ketentuan, dikelompokkan per peraturan sesuai urutan pertama muncul [P `ketDiktum()`], mis.
      * "Pasal 5 huruf a dan Pasal 14 huruf a Peraturan Pemerintah Nomor 94 Tahun 2021".
      *
-     * @param list<array{peraturan: string, pasal: string, ayat: string|null, huruf: string|null}> $ketentuan
+     * @param list<array{peraturan: string, pasal: string, ayat: string|null, huruf: string|null, angka: string|null}> $ketentuan
      */
     public function diktum(array $ketentuan): string
     {
@@ -399,11 +404,11 @@ final class PemeriksaanKeputusan extends LayananDisiplin
     }
 
     /**
-     * Daftar ketentuan dari masukan (`[{peraturan, pasal, ayat?, huruf?}]`; null/[] = kosong). Galat ditulis di `errors.ketentuan`.
+     * Daftar ketentuan dari masukan (`[{peraturan, pasal, ayat?, huruf?, angka?}]`; null/[] = kosong). Galat ditulis di `errors.ketentuan`.
      *
      * @param array<string, string> $errors
      *
-     * @return list<array{peraturan: string, pasal: string, ayat: string|null, huruf: string|null}>
+     * @return list<array{peraturan: string, pasal: string, ayat: string|null, huruf: string|null, angka: string|null}>
      */
     private function ketentuanDari(mixed $nilai, array &$errors): array
     {
@@ -440,6 +445,7 @@ final class PemeriksaanKeputusan extends LayananDisiplin
             $pasal     = self::teksDari($butir, 'pasal', $salah);
             $ayat      = self::teksDari($butir, 'ayat', $salah);
             $huruf     = self::teksDari($butir, 'huruf', $salah);
+            $angka     = self::teksDari($butir, 'angka', $salah);
 
             if ($salah !== [] || ! array_key_exists($peraturan, $this->config->peraturan)) {
                 $errors['ketentuan'] = "Ketentuan ke-{$ke}: peraturan tidak tersedia.";
@@ -448,13 +454,19 @@ final class PemeriksaanKeputusan extends LayananDisiplin
             }
 
             if (preg_match(self::POLA_BUTIR, $pasal) !== 1 || ($ayat !== '' && preg_match(self::POLA_BUTIR, $ayat) !== 1)
-                || ($huruf !== '' && preg_match(self::POLA_BUTIR, $huruf) !== 1)) {
-                $errors['ketentuan'] = "Ketentuan ke-{$ke}: pasal, ayat, atau huruf tidak valid.";
+                || ($huruf !== '' && preg_match(self::POLA_BUTIR, $huruf) !== 1) || ($angka !== '' && preg_match(self::POLA_BUTIR, $angka) !== 1)) {
+                $errors['ketentuan'] = "Ketentuan ke-{$ke}: pasal, ayat, huruf, atau angka tidak valid.";
 
                 return [];
             }
 
-            $kt = ['peraturan' => $peraturan, 'pasal' => $pasal, 'ayat' => $ayat === '' ? null : $ayat, 'huruf' => $huruf === '' ? null : $huruf];
+            $kt = [
+                'peraturan' => $peraturan,
+                'pasal'     => $pasal,
+                'ayat'      => $ayat === '' ? null : $ayat,
+                'huruf'     => $huruf === '' ? null : $huruf,
+                'angka'     => $angka === '' ? null : $angka,
+            ];
 
             if (in_array(self::kunciKetentuan($kt), $kunci, true)) {
                 $errors['ketentuan'] = "Ketentuan ke-{$ke} sudah ada di daftar.";
@@ -470,7 +482,7 @@ final class PemeriksaanKeputusan extends LayananDisiplin
     }
 
     /**
-     * @param list<array{peraturan: string, pasal: string, ayat: string|null, huruf: string|null}> $ketentuan
+     * @param list<array{peraturan: string, pasal: string, ayat: string|null, huruf: string|null, angka: string|null}> $ketentuan
      */
     private function gantiKetentuan(int $id, array $ketentuan): void
     {
@@ -487,11 +499,11 @@ final class PemeriksaanKeputusan extends LayananDisiplin
     }
 
     /**
-     * @return list<array{peraturan: string, pasal: string, ayat: string|null, huruf: string|null}>
+     * @return list<array{peraturan: string, pasal: string, ayat: string|null, huruf: string|null, angka: string|null}>
      */
     private function ketentuan(int $id): array
     {
-        $rows = $this->db->table('dis_ketentuan')->select('peraturan, pasal, ayat, huruf')->where('id_kasus', $id)
+        $rows = $this->db->table('dis_ketentuan')->select('peraturan, pasal, ayat, huruf, angka')->where('id_kasus', $id)
             ->orderBy('urutan', 'ASC')->get()->getResultArray();
 
         return array_map(static fn (array $r): array => [
@@ -499,6 +511,7 @@ final class PemeriksaanKeputusan extends LayananDisiplin
             'pasal'     => (string) $r['pasal'],
             'ayat'      => $r['ayat'],
             'huruf'     => $r['huruf'],
+            'angka'     => $r['angka'],
         ], $rows);
     }
 
@@ -602,9 +615,13 @@ final class PemeriksaanKeputusan extends LayananDisiplin
         $errors = [];
         $kp     = [];
 
-        self::pilihan($in, ['hasil' => [self::HASIL, 'Hasil keputusan tidak valid.']], $kp, $errors);
+        self::pilihan($in, [
+            'hasil'                 => [self::HASIL, 'Hasil keputusan tidak valid.'],
+            'penandatangan_sebagai' => [self::SEBAGAI, 'Penandatangan sebagai harus Plt atau Plh.'],
+        ], $kp, $errors);
         self::teks($in, [
             'nomor'           => self::MAKS_NOMOR,
+            'penandatangan'   => self::MAKS_PENANDATANGAN,
             'pelanggaran'     => $this->config->maksPelanggaran,
             'dampak_keuangan' => self::MAKS_DAMPAK_KEUANGAN,
         ], $kp, $errors);
@@ -682,6 +699,16 @@ final class PemeriksaanKeputusan extends LayananDisiplin
             }
         }
 
+        // K-43 (6a, DBV-504): penandatangan sebenarnya (Plt/Plh) opsional; bila salah satu diisi, pasangannya wajib.
+        $nama    = trim((string) ($kp['penandatangan'] ?? ''));
+        $sebagai = $kp['penandatangan_sebagai'] ?? null;
+
+        if ($nama !== '' && $sebagai === null) {
+            $isian[] = 'penandatangan_sebagai';
+        } elseif ($nama === '' && $sebagai !== null) {
+            $isian[] = 'penandatangan';
+        }
+
         // K-31 (AC-D05.9): penanda itikad buruk hanya bila tidak terbukti dan pelapor teridentifikasi; wajib dengan dasar penilaian [I].
         if ((int) $k['itikad_buruk'] === 1) {
             if ($hasil !== 'tidak_terbukti' || $k['pelapor_jenis'] === 'anonim') {
@@ -720,17 +747,19 @@ final class PemeriksaanKeputusan extends LayananDisiplin
         ];
 
         return [
-            'nomor'             => $kp['nomor'],
-            'tanggal'           => $kp['tanggal'],
-            'hasil'             => $kp['hasil'],
-            'pejabat_penetap'   => $kp['pejabat_penetap'],
-            'pemutus_keberatan' => $kp['pemutus_keberatan'],
-            'id_jenis_hukuman'  => $kp['id_jenis_hukuman'] === null ? null : (int) $kp['id_jenis_hukuman'],
-            'pelanggaran'       => $kp['pelanggaran'],
-            'dampak_keuangan'   => $kp['dampak_keuangan'],
-            'hukuman'           => $snapshot,
-            'diputus_pada'      => self::iso($kp['diputus_at']),
-            'diubah_pada'       => self::iso($kp['updated_at']),
+            'nomor'                 => $kp['nomor'],
+            'tanggal'               => $kp['tanggal'],
+            'hasil'                 => $kp['hasil'],
+            'pejabat_penetap'       => $kp['pejabat_penetap'],
+            'pemutus_keberatan'     => $kp['pemutus_keberatan'],
+            'penandatangan'         => $kp['penandatangan'],
+            'penandatangan_sebagai' => $kp['penandatangan_sebagai'],
+            'id_jenis_hukuman'      => $kp['id_jenis_hukuman'] === null ? null : (int) $kp['id_jenis_hukuman'],
+            'pelanggaran'           => $kp['pelanggaran'],
+            'dampak_keuangan'       => $kp['dampak_keuangan'],
+            'hukuman'               => $snapshot,
+            'diputus_pada'          => self::iso($kp['diputus_at']),
+            'diubah_pada'           => self::iso($kp['updated_at']),
         ];
     }
 
@@ -932,20 +961,21 @@ final class PemeriksaanKeputusan extends LayananDisiplin
     }
 
     /**
-     * Label ketentuan [P `ketLbl()`]: "Pasal X ayat (Y) huruf Z".
+     * Label ketentuan [P `ketLbl()`]: "Pasal X ayat (Y) huruf Z angka N".
      *
-     * @param array{peraturan: string, pasal: string, ayat: string|null, huruf: string|null} $kt
+     * @param array{peraturan: string, pasal: string, ayat: string|null, huruf: string|null, angka: string|null} $kt
      */
     private static function label(array $kt): string
     {
-        return 'Pasal ' . $kt['pasal'] . ($kt['ayat'] !== null ? ' ayat (' . $kt['ayat'] . ')' : '') . ($kt['huruf'] !== null ? ' huruf ' . $kt['huruf'] : '');
+        return 'Pasal ' . $kt['pasal'] . ($kt['ayat'] !== null ? ' ayat (' . $kt['ayat'] . ')' : '') . ($kt['huruf'] !== null ? ' huruf ' . $kt['huruf'] : '')
+            . ($kt['angka'] !== null ? ' angka ' . $kt['angka'] : '');
     }
 
     /**
-     * @param array{peraturan: string, pasal: string, ayat: string|null, huruf: string|null} $kt
+     * @param array{peraturan: string, pasal: string, ayat: string|null, huruf: string|null, angka: string|null} $kt
      */
     private static function kunciKetentuan(array $kt): string
     {
-        return mb_strtolower($kt['peraturan'] . '|' . $kt['pasal'] . '|' . ($kt['ayat'] ?? '') . '|' . ($kt['huruf'] ?? ''));
+        return mb_strtolower($kt['peraturan'] . '|' . $kt['pasal'] . '|' . ($kt['ayat'] ?? '') . '|' . ($kt['huruf'] ?? '') . '|' . ($kt['angka'] ?? ''));
     }
 }

@@ -18,7 +18,7 @@ use Tests\Support\Kepegawaian\FakeStorageAdapter;
 use Tests\Support\Kepegawaian\PegawaiFixtureTrait;
 
 /**
- * MAKE-506 — Pemeriksaan–Keputusan BE (PRD Disiplin v1.1 §7.5): AC-D05.1..AC-D05.9 lewat endpoint `kasus/{id}/isian`,
+ * MAKE-506 — Pemeriksaan–Keputusan BE (PRD Disiplin v1.1 §7.5): AC-D05.1..AC-D05.10 dan DBV-504 lewat endpoint `kasus/{id}/isian`,
  * `kasus/{id}/selesaikan`, `kasus/{id}/dokumen`. Data uji sintetis (NIP fixture, nama "Uji"); tidak ada data kasus nyata.
  *
  * @internal
@@ -103,6 +103,33 @@ final class PemeriksaanKeputusanTest extends DatabaseTestCase
         $this->assertSame(4, $kasus['tahap']);
         $this->assertSame(3, $this->db->table('dis_ketentuan')->where('id_kasus', $id)->countAllResults());
         $this->assertSame(1, $this->db->table('dis_analisis')->where('id_kasus', $id)->countAllResults());
+    }
+
+    /** DBV-504 (K-43 butir 1): ketentuan dengan `angka` → label/diktum "… huruf … angka …"; angka ikut kunci butir ganda. */
+    public function testKetentuanDenganAngkaDbv504(): void
+    {
+        $id = $this->keTahap3();
+
+        $this->harapGalat($this->kirim('patch', "kasus/{$id}/isian", ['ketentuan' => [['peraturan' => self::PP, 'pasal' => '4', 'huruf' => 'f', 'angka' => '2.1']]]), 422, null);
+        $this->harapGalat($this->kirim('patch', "kasus/{$id}/isian", ['ketentuan' => [
+            ['peraturan' => self::PP, 'pasal' => '4', 'huruf' => 'f', 'angka' => '2'],
+            ['peraturan' => self::PP, 'pasal' => '4', 'huruf' => 'F', 'angka' => '2'],
+        ]]), 422, null);
+
+        $data = $this->data($this->kirim('patch', "kasus/{$id}/isian", $this->isianTahap3('terbukti') + ['ketentuan' => [
+            ['peraturan' => self::PP, 'pasal' => '4', 'huruf' => 'f', 'angka' => '1'],
+            ['peraturan' => self::PP, 'pasal' => '4', 'huruf' => 'f', 'angka' => '2'],
+            ['peraturan' => self::PP, 'pasal' => '5', 'huruf' => 'a', 'angka' => ''],
+        ]]))['isian']['pemeriksaan'];
+
+        $this->assertSame(['Pasal 4 huruf f angka 1', 'Pasal 4 huruf f angka 2', 'Pasal 5 huruf a'], array_column($data['ketentuan'], 'label'));
+        $this->assertSame(['1', '2', null], array_column($data['ketentuan'], 'angka'), 'angka kosong disimpan NULL');
+        $this->assertSame(
+            'Pasal 4 huruf f angka 1, Pasal 4 huruf f angka 2 dan Pasal 5 huruf a Peraturan Pemerintah Nomor 94 Tahun 2021',
+            $data['diktum_ketentuan'],
+        );
+        $this->assertSame([null], array_unique(array_column($data['saran_ketentuan'], 'angka')), 'saran Tabel 1 tanpa angka');
+        $this->assertSame(['1', '2', null], array_column($this->db->table('dis_ketentuan')->select('angka')->where('id_kasus', $id)->orderBy('urutan', 'ASC')->get()->getResultArray(), 'angka'));
     }
 
     public function testPolaPendukungSamaDenganPolaUtamaTidakKonsistenDanTidakTerbuktiTanpaKetentuan(): void
@@ -294,6 +321,32 @@ final class PemeriksaanKeputusanTest extends DatabaseTestCase
         $this->assertSame(['10', '10', '7'], array_map(static fn (array $r): string => (string) $r['batas_hari'], array_slice($log, 2)), 'Tahap 3, 4 = P08; Tahap 5 = P02');
         $this->assertNotNull($log[3]['selesai'], 'Tahap 4 ditutup');
         $this->assertNull($log[4]['selesai'], 'Tahap 5 terbuka');
+    }
+
+    /**
+     * DBV-504 (K-43 butir 6a): penandatangan sebenarnya Tahap 5 (Plt/Plh) opsional; bila salah satu diisi pasangannya wajib;
+     * snapshot pejabat penetap tetap.
+     */
+    public function testPenandatanganSebenarnyaTahap5Dbv504(): void
+    {
+        $id      = $this->keTahap5();
+        $penetap = $this->data($this->kirim('get', "kasus/{$id}"))['isian']['keputusan']['pejabat_penetap'];
+
+        $res = $this->kirim('patch', "kasus/{$id}/isian", ['penandatangan_sebagai' => 'pj', 'penandatangan' => str_repeat('a', 151)]);
+        $this->harapGalat($res, 422, null);
+        $this->assertEqualsCanonicalizing(['penandatangan', 'penandatangan_sebagai'], array_keys($this->json($res)['errors']));
+
+        $this->data($this->kirim('patch', "kasus/{$id}/isian", $this->isianTahap5() + ['id_jenis_hukuman' => $this->jenis('PNS', 'Teguran lisan'), 'penandatangan_sebagai' => 'plt']));
+        $this->unggah($id, 'D5.1');
+        $res = $this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 5]);
+        $this->harapGalat($res, 422, 'tahap_belum_lengkap');
+        $this->assertSame(['isian' => ['penandatangan'], 'dokumen' => []], $this->json($res)['errors']['kurang']);
+
+        $keputusan = $this->data($this->kirim('patch', "kasus/{$id}/isian", ['penandatangan' => 'Pejabat Pelaksana Tugas Uji']))['isian']['keputusan'];
+        $this->assertSame(['Pejabat Pelaksana Tugas Uji', 'plt', $penetap], [$keputusan['penandatangan'], $keputusan['penandatangan_sebagai'], $keputusan['pejabat_penetap']]);
+
+        $this->assertSame(6, $this->data($this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 5]))['kasus']['tahap']);
+        $this->assertSame(['Pejabat Pelaksana Tugas Uji', 'plt'], array_values($this->db->table('dis_keputusan')->select('penandatangan, penandatangan_sebagai')->where('id_kasus', $id)->get()->getRowArray()));
     }
 
     public function testAcD059ItikadBurukTahap5HanyaTidakTerbuktiDenganPelaporTeridentifikasi(): void

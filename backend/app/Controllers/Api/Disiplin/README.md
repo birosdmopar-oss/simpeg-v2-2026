@@ -302,13 +302,14 @@ Pilihan jenis hukuman: `GET pengaturan/jenis-hukuman?untuk=<PNS|PPPK>&status=1`;
 `pelaksanaan` (`bap|tanpa`), `indikasi_pidana` (`ada|tidak`, juga boolean/0/1; `null` = belum dijawab, K-42), `pola_utama`
 (0..13; 0 = tidak terkait Tabel 1), `pola_pendukung` (daftar 1..13, unik dan diurutkan, disimpan dipisah koma), `keterkaitan`
 (`sangat_kuat|kuat|pendukung`), `rekomendasi` (`terbukti|tidak_terbukti`), `dampak` (`unit|instansi|negara`), `hal_memberatkan`,
-`hal_meringankan` (≤ 2000), `ketentuan` (daftar ≤ 20 `{peraturan, pasal, ayat?, huruf?}`; diganti utuh; `peraturan` =
-`PP 94/2021` | `Permenparekraf 10/2024`; pasal/ayat/huruf huruf-angka ≤ 10; butir ganda (tanpa beda huruf besar) → 422
-`errors.ketentuan`). `diktum_ketentuan` dirangkai server dari `ketentuan` (per peraturan: "Pasal 5 huruf a, Pasal 11 ayat (2) huruf e
-dan Pasal 14 huruf a Peraturan Pemerintah Nomor 94 Tahun 2021"; kelompok dipisah "; ") [P `ketDiktum()`].
+`hal_meringankan` (≤ 2000), `ketentuan` (daftar ≤ 20 `{peraturan, pasal, ayat?, huruf?, angka?}`; diganti utuh; `peraturan` =
+`PP 94/2021` | `Permenparekraf 10/2024`; pasal/ayat/huruf/angka huruf-angka ≤ 10 (`angka` DBV-504, K-43); butir ganda (tanpa beda
+huruf besar, angka ikut dibandingkan) → 422 `errors.ketentuan`). `diktum_ketentuan` dirangkai server dari `ketentuan` (per
+peraturan: "Pasal 4 huruf f angka 2, Pasal 11 ayat (2) huruf e dan Pasal 14 huruf a Peraturan Pemerintah Nomor 94 Tahun 2021";
+kelompok dipisah "; ") [P `ketDiktum()`, `ketLbl()`].
 
 `isian.pemeriksaan`: kolom di atas + `ketentuan[]` (+ `label`), `diktum_ketentuan`, `saran_ketentuan[]` (`{peraturan, pasal, ayat,
-huruf, label, dipilih}`) dan `catatan_tabel` dari `Config\Disiplin::$tabelSatu` (Tabel 1 SK Sesmen 116/2026): PNS → semua butir
+huruf, angka: null, label, dipilih}`) dan `catatan_tabel` dari `Config\Disiplin::$tabelSatu` (Tabel 1 SK Sesmen 116/2026): PNS → semua butir
 PP 94/2021 pola utama; PPPK → hanya butir Pasal 5 dipetakan ke Permenparekraf 10/2024 Pasal 4 huruf sama (AC-D05.2).
 
 Selesaikan: wajib keenam kolom pilihan + `ketentuan` (≥ 1) bila rekomendasi `terbukti` (AC-D05.1); pola pendukung sama dengan
@@ -331,14 +332,17 @@ Selesaikan: wajib `usulan_tingkat`, `id_matriks`; matriks dinonaktifkan sesudah 
 (jenis **aktif** dengan `untuk` = `jenis_asn` terlapor; lainnya 422 `errors.id_jenis_hukuman`, AC-D05.6; kelompok `ditunda`
 di-seed nonaktif, K-11), `pelanggaran` (≤ 5000), `dampak_keuangan` (≤ 500; bila `id_jenis_hukuman` dikirim tanpa
 `dampak_keuangan`, terisi dari jenis [P `dkText()`]: persen tunkin → "Pemotongan tunjangan kinerja P% selama M bulan" (PPPK BPOP:
-selisih honorarium), selain itu keterangan keuangan jenis atau "Tidak ada"), `itikad_buruk` (0/1) + `itikad_buruk_catatan` (≤ 500).
+selisih honorarium), selain itu keterangan keuangan jenis atau "Tidak ada"), `itikad_buruk` (0/1) + `itikad_buruk_catatan` (≤ 500),
+`penandatangan` (≤ 150) + `penandatangan_sebagai` (`plt|plh`): penandatangan sebenarnya bila berbeda dari pejabat penetap hasil
+snapshot (DBV-504, K-43 butir 6a); keduanya kosong = ditandatangani pejabat penetap.
 
-`isian.keputusan` = `{nomor, tanggal, hasil, pejabat_penetap, pemutus_keberatan, id_jenis_hukuman, pelanggaran, dampak_keuangan,
+`isian.keputusan` = `{nomor, tanggal, hasil, pejabat_penetap, pemutus_keberatan, penandatangan, penandatangan_sebagai, id_jenis_hukuman, pelanggaran, dampak_keuangan,
 hukuman: snapshot | null, diputus_pada, diubah_pada}`; `hukuman` = `{nama, dasar, untuk, tingkat, upaya, masa_bulan, persen_tunkin,
 blokir_kgb_pangkat, blokir_promosi, berdampak_keuangan, pemberhentian}` sesudah Tahap 5 selesai (FD-17).
 
 Selesaikan: wajib `nomor`, `tanggal`, `hasil`; bila `terbukti` juga `id_jenis_hukuman`, `pelanggaran`, `dampak_keuangan` (jenis
-nonaktif/tidak sesuai → `isian_tidak_konsisten`). Penanda itikad buruk (K-31, AC-D05.9) hanya bila hasil `tidak_terbukti` dan
+nonaktif/tidak sesuai → `isian_tidak_konsisten`); bila salah satu dari `penandatangan`/`penandatangan_sebagai` diisi, pasangannya
+masuk `kurang.isian`. Penanda itikad buruk (K-31, AC-D05.9) hanya bila hasil `tidak_terbukti` dan
 pelapor pegawai/manual bernama (lainnya `isian_tidak_konsisten` `errors.itikad_buruk`), wajib `itikad_buruk_catatan` (dasar
 penilaian). Dokumen **D5.1**. Saat selesai: `terbukti` → atribut jenis disalin ke kolom `hk_*` + `diputus_at` (snapshot, tidak
 berubah walau master diubah, AC-D05.7); `tidak_terbukti` → `id_jenis_hukuman`, `pelanggaran`, `dampak_keuangan`, `hk_*`
@@ -352,9 +356,10 @@ Hasil `tidak_terbukti` tetap melalui Tahap 6 (penyampaian, pemulihan nama baik),
 Asumsi [I] MAKE-506 nomor 1, 3, 4, dan 7 disetujui apa adanya. Perubahan dan penegasan:
 
 1. Tabel 1 tetap di `Config\Disiplin::$tabelSatu` (bukan tabel). Ketentuan mendapat kolom `angka` lewat **DBV-504** (menunggu
-   review DB Validator); bab/butir Kode Etik ditunda sampai K-3.
+   review DB Validator; isian `ketentuan[].angka`); bab/butir Kode Etik ditunda sampai K-3.
 2. Hasil `tidak_terbukti` lanjut ke Tahap 6, lalu melewati Tahap 7 dan 8 ke Penutupan (AC-D07.15, MAKE-508).
 3. "Bukti dan dasar penilaian" itikad buruk wajib di Tahap 2 **dan** Tahap 5 (CR-264).
 4. Usulan Tahap 4 tidak mengikat hasil Tahap 5.
-5. Tahap 5 mendapat isian penandatangan sebenarnya (Plt/Plh) bila berbeda dari pejabat penetap hasil snapshot: lewat **DBV-504**.
+5. Tahap 5 mendapat isian penandatangan sebenarnya (Plt/Plh) bila berbeda dari pejabat penetap hasil snapshot: lewat **DBV-504**
+   (`penandatangan`, `penandatangan_sebagai`; snapshot `pejabat_penetap` tidak berubah).
 6. D2.2 tetap dapat diganti selama Tahap 3 dengan alasan K04 (CR-264 menambah test tanpa alasan dan dengan kode lain).
