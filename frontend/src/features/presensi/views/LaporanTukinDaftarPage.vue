@@ -11,7 +11,7 @@ import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { Role } from '@/features/auth/types'
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiButton, UiCard, UiNotice, UiPagination, UiSelect } from '@/shared/ui'
+import { UiButton, UiCard, UiNotice, UiPagination, UiSelect, UiStateMessage } from '@/shared/ui'
 
 import DaftarPegawaiTukinTable from '../components/DaftarPegawaiTukinTable.vue'
 import FilterLaporanBar from '../components/FilterLaporanBar.vue'
@@ -93,41 +93,45 @@ async function onAction(key: 'lihat' | 'pdf', row: PegawaiTukin): Promise<void> 
 
 <template>
   <RedesignShell :breadcrumbs="crumbs">
+    <!-- CR-276: tampilan V5 (Figma Fase 5 D-01/D-01b) — satu kartu kaca berjudul halaman; pemilih Pegawai / Instansi Lain di
+         header kartu; keterangan, subjudul "Daftar Pegawai", filter, lalu tabel V5 selebar kartu. Alur dan API tidak berubah. -->
     <div class="page-fill flex flex-col gap-4" data-testid="tukin-daftar-page">
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 class="text-h2 font-semibold text-slate-900">{{ il ? 'Laporan Tukin Instansi Lain' : 'Laporan Tukin' }}</h1>
-          <p class="text-body2 text-v5-text-secondary">Pilih bulan, lalu buka laporan tunjangan kinerja per pegawai atau unduh PDF-nya.</p>
+      <h1 class="sr-only">{{ il ? 'Laporan Tukin Instansi Lain' : 'Laporan Tukin' }}</h1>
+
+      <UiCard glass :title="il ? 'Laporan Tukin Instansi Lain' : 'Laporan Tukin'" flush fill class="flex min-h-0 flex-1 flex-col" data-testid="tukin-daftar-panel">
+        <template v-if="auth.role === Role.SUPER_ADMIN" #actions>
+          <UiButton :variant="il ? 'secondary' : 'primary'" appearance="v5" :aria-pressed="!il" data-testid="tukin-tab-pegawai" @click="router.push({ name: 'presensi-tukin' })">Pegawai</UiButton>
+          <UiButton :variant="il ? 'primary' : 'secondary'" appearance="v5" :aria-pressed="il" data-testid="tukin-tab-il" @click="router.push({ name: 'presensi-tukin-il' })">Instansi Lain</UiButton>
+        </template>
+
+        <div class="shrink-0 space-y-4 border-t border-white/60 px-5 pb-4 pt-4">
+          <p class="text-[0.875rem] leading-5 text-v5-text-secondary">Pilih bulan, lalu buka laporan tunjangan kinerja per pegawai atau unduh PDF-nya.</p>
+          <h2 class="text-[1rem] font-semibold leading-6 text-v5-text">Daftar Pegawai</h2>
+          <FilterLaporanBar
+            v-model:bulan="filter.bulan"
+            v-model:id-unit="filter.idUnit"
+            v-model:id-satker="filter.idSatker"
+            v-model:jenis-pegawai="filter.jenisPegawai"
+            v-model:search="filter.search"
+            :bisa-pilih-unit="bisaPilihUnit"
+            :unit-opsi="unitOpsi"
+            :satker-opsi="satkerOpsi"
+            :jenis-pegawai-opsi="il ? [] : jenisPegawaiOpsi"
+          />
+          <div class="flex justify-end">
+            <div class="w-24"><UiSelect v-model="perPage" :options="perPageOpsi" aria-label="Jumlah baris" /></div>
+          </div>
+          <UiNotice v-if="noticeUnduh" appearance="v5" tone="danger" data-testid="tukin-unduh-galat">{{ noticeUnduh }}</UiNotice>
         </div>
-        <div v-if="auth.role === Role.SUPER_ADMIN" class="flex gap-2">
-          <UiButton :appearance="il ? 'outline' : 'solid'" data-testid="tukin-tab-pegawai" @click="router.push({ name: 'presensi-tukin' })">Pegawai</UiButton>
-          <UiButton :appearance="il ? 'solid' : 'outline'" data-testid="tukin-tab-il" @click="router.push({ name: 'presensi-tukin-il' })">Instansi Lain</UiButton>
+
+        <div v-if="galat" class="border-t border-v5-border-subtle p-5" data-testid="tukin-daftar-galat">
+          <UiStateMessage type="error" :title="galat" compact />
         </div>
-      </div>
+        <DaftarPegawaiTukinTable v-else :items="data?.items ?? []" :memuat="memuat" :ada-hasil="data !== null" :mengunduh="mengunduh" @action="onAction" />
 
-      <UiCard title="Daftar Pegawai" class="flex min-h-0 flex-1 flex-col" fill>
-        <FilterLaporanBar
-          v-model:bulan="filter.bulan"
-          v-model:id-unit="filter.idUnit"
-          v-model:id-satker="filter.idSatker"
-          v-model:jenis-pegawai="filter.jenisPegawai"
-          v-model:search="filter.search"
-          class="mb-4"
-          :bisa-pilih-unit="bisaPilihUnit"
-          :unit-opsi="unitOpsi"
-          :satker-opsi="satkerOpsi"
-          :jenis-pegawai-opsi="il ? [] : jenisPegawaiOpsi"
-        />
-        <div class="mb-3 flex justify-end">
-          <div class="w-24"><UiSelect v-model="perPage" :options="perPageOpsi" aria-label="Jumlah baris" /></div>
+        <div v-if="data && data.total > filter.perPage" class="shrink-0 border-t border-v5-border-subtle p-4">
+          <UiPagination v-model:page="filter.page" :per-page="filter.perPage" :total="data.total" />
         </div>
-
-        <UiNotice v-if="galat" tone="danger" class="mb-4" data-testid="tukin-daftar-galat">{{ galat }}</UiNotice>
-        <UiNotice v-if="noticeUnduh" tone="danger" class="mb-4" data-testid="tukin-unduh-galat">{{ noticeUnduh }}</UiNotice>
-
-        <DaftarPegawaiTukinTable :items="data?.items ?? []" :memuat="memuat" :ada-hasil="data !== null" :mengunduh="mengunduh" @action="onAction" />
-
-        <UiPagination v-if="data && data.total > filter.perPage" v-model:page="filter.page" class="mt-4" :per-page="filter.perPage" :total="data.total" />
       </UiCard>
     </div>
   </RedesignShell>

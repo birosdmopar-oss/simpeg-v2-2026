@@ -26,29 +26,30 @@ function kelasBaris(h: HarianLaporan): string {
 </script>
 
 <template>
-  <div class="scrollbar-slim isolate max-h-[36rem] overflow-auto" data-testid="tabel-harian-tukin">
-    <table class="w-full min-w-[44rem] border-collapse text-left text-body2">
+  <!-- CR-276: kepala dan sel bergaya V5 dalam bingkai ber-radius; warna baris per jenis hari tidak berubah. -->
+  <div class="scrollbar-slim isolate max-h-[36rem] overflow-auto rounded-v5-md border border-v5-border-subtle" data-testid="tabel-harian-tukin">
+    <table class="w-full min-w-[44rem] border-collapse text-left text-[0.875rem] leading-5">
       <thead>
-        <tr class="font-semibold text-slate-900">
-          <th scope="col" class="sticky top-0 col-sticky-kiri border-b border-slate-200 px-3 py-2.5">Tanggal</th>
-          <th scope="col" class="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 px-3 py-2.5">Status</th>
-          <th scope="col" class="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 px-3 py-2.5 text-center">Jam Masuk</th>
-          <th scope="col" class="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 px-3 py-2.5 text-center">Jam Pulang</th>
-          <th scope="col" class="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 px-3 py-2.5">Keterangan</th>
-          <th scope="col" class="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 px-3 py-2.5 text-right">Potongan</th>
+        <tr>
+          <th scope="col" class="sticky top-0 col-sticky-kiri border-b border-v5-border-subtle !bg-slate-50 px-3 py-2.5 text-[0.75rem] font-normal leading-4 text-v5-text-muted">Tanggal</th>
+          <th scope="col" class="sticky top-0 z-10 border-b border-v5-border-subtle bg-slate-50 px-3 py-2.5 text-[0.75rem] font-normal leading-4 text-v5-text-muted">Status</th>
+          <th scope="col" class="sticky top-0 z-10 border-b border-v5-border-subtle bg-slate-50 px-3 py-2.5 text-[0.75rem] font-normal leading-4 text-v5-text-muted text-center">Jam Masuk</th>
+          <th scope="col" class="sticky top-0 z-10 border-b border-v5-border-subtle bg-slate-50 px-3 py-2.5 text-[0.75rem] font-normal leading-4 text-v5-text-muted text-center">Jam Pulang</th>
+          <th scope="col" class="sticky top-0 z-10 border-b border-v5-border-subtle bg-slate-50 px-3 py-2.5 text-[0.75rem] font-normal leading-4 text-v5-text-muted">Keterangan</th>
+          <th scope="col" class="sticky top-0 z-10 border-b border-v5-border-subtle bg-slate-50 px-3 py-2.5 text-[0.75rem] font-normal leading-4 text-v5-text-muted text-right">Potongan</th>
         </tr>
       </thead>
-      <tbody class="divide-y divide-slate-200">
+      <tbody class="divide-y divide-v5-border-subtle">
         <tr v-if="harian.length === 0">
-          <td colspan="6" class="px-3 py-8 text-center text-slate-500" data-testid="tabel-harian-kosong">Tidak ada data harian pada periode ini.</td>
+          <td colspan="6" class="px-3 py-8 text-center text-v5-text-secondary" data-testid="tabel-harian-kosong">Tidak ada data harian pada periode ini.</td>
         </tr>
         <tr v-for="h in harian" v-else :key="h.tanggal" :class="kelasBaris(h)" :data-testid="`harian-${h.tanggal}`" :data-status="h.status">
-          <td class="col-sticky-kiri whitespace-nowrap px-3 py-2 font-medium text-slate-900">{{ formatTanggalIndonesia(h.tanggal) }}</td>
+          <td class="col-sticky-kiri whitespace-nowrap px-3 py-2 font-medium text-v5-text">{{ formatTanggalIndonesia(h.tanggal) }}</td>
           <td class="px-3 py-2"><StatusPresensiChip :status="h.status" :kode="h.kode" /></td>
-          <td class="px-3 py-2 text-center tabular-nums text-slate-700">{{ formatJam(h.jam_masuk) }}</td>
-          <td class="px-3 py-2 text-center tabular-nums text-slate-700">{{ formatJam(h.jam_pulang) }}</td>
-          <td class="px-3 py-2 text-slate-700">{{ h.keterangan || '-' }}</td>
-          <td class="px-3 py-2 text-right tabular-nums text-slate-700">{{ persenId(h.potongan) }}</td>
+          <td class="px-3 py-2 text-center tabular-nums text-v5-text-secondary">{{ formatJam(h.jam_masuk) }}</td>
+          <td class="px-3 py-2 text-center tabular-nums text-v5-text-secondary">{{ formatJam(h.jam_pulang) }}</td>
+          <td class="px-3 py-2 text-v5-text-secondary">{{ h.keterangan || '-' }}</td>
+          <td class="px-3 py-2 text-right tabular-nums text-v5-text-secondary">{{ persenId(h.potongan) }}</td>
         </tr>
       </tbody>
     </table>
