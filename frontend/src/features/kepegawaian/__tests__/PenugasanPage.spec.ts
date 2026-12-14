@@ -18,6 +18,7 @@ import { pegawaiRoutes } from '../routes.pegawai'
 import { penugasanService } from '../services/penugasan.service'
 import type { PenugasanItem, PenugasanListResponse } from '../types'
 import PenugasanPage from '../views/PenugasanPage.vue'
+import { useToast } from '@/shared/ui'
 
 const svc = vi.mocked(penugasanService)
 
@@ -66,6 +67,7 @@ afterEach(() => {
 enableAutoUnmount(afterEach)
 
 beforeEach(() => {
+  useToast().clear()
   for (const fn of Object.values(svc)) fn.mockReset()
   svc.list.mockResolvedValue(respons(true))
 })
@@ -116,7 +118,8 @@ describe('PenugasanPage', () => {
 
     expect(svc.remove).toHaveBeenCalledWith('plt', 2)
     expect(svc.list).toHaveBeenCalledTimes(2)
-    expect(wrapper.get('[data-testid="penugasan-notice"]').text()).toContain('dihapus')
+    expect(useToast().items.value.map((t) => t.message).join(' | ')).toContain('dihapus')
+    expect(wrapper.find('[data-testid="penugasan-notice"]').exists()).toBe(false)
   })
 
   it('Unduh lampiran → berkas diunduh dengan nama dari server', async () => {

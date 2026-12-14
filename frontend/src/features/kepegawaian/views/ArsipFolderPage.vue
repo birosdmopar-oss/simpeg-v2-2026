@@ -18,7 +18,7 @@ import { Role } from '@/features/auth/types'
 import { isApiError } from '@/lib/axios'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiButton, UiCard, UiCheckbox, UiExportMenu, UiNotice, UiPagination, UiSearchInput, UiSelect } from '@/shared/ui'
+import { UiButton, UiCard, UiCheckbox, UiExportMenu, UiNotice, UiPagination, UiSearchInput, UiSelect, useToast } from '@/shared/ui'
 import type { Crumb, ExportFormat, SelectOption } from '@/shared/ui'
 
 import { ambilFolderArsip, kosongkanFolderArsip, simpanFolderArsip } from '../arsip.cache'
@@ -80,7 +80,8 @@ const kataCari = ref('')
 const page = ref(1)
 const jenisDipilih = ref('')
 const belumTerhubung = ref(false)
-const pesan = ref<{ tone: 'success' | 'danger'; text: string } | null>(null)
+const toast = useToast()
+const pesan = ref<{ tone: 'danger'; text: string } | null>(null)
 /** Galat memuat folder (identitas / `aksi.jenis_hubungkan`); tampil dengan "Coba lagi". */
 const galatRingkas = ref<string | null>(null)
 const memuatRingkas = ref(false)
@@ -258,7 +259,7 @@ function bukaHapus(item: ArsipBerkas): void {
 
 /** Sesudah mutasi: daftar dimuat ulang, cache folder dikosongkan dan folder dimuat ulang (jumlah per folder, AC2-12). */
 async function sesudahMutasi(teks: string): Promise<void> {
-  pesan.value = { tone: 'success', text: teks }
+  toast.success(teks)
   kosongkanFolderArsip()
   await Promise.all([muatRingkas(true), muatBerkas()])
 }
@@ -280,7 +281,7 @@ async function konfirmasiHapus(): Promise<void> {
     await sesudahMutasi('Arsip dihapus.')
   } catch (error) {
     const galat = urainGalatAksi(error, ['id_attachment'])
-    pesan.value = { tone: 'danger', text: galat.kolom.id_attachment ?? galat.umum }
+    toast.error(galat.kolom.id_attachment ?? galat.umum)
     if (galat.basi) await muatUlangBasi()
   } finally {
     menghapus.value = false
@@ -295,7 +296,7 @@ async function ekspor(format: ExportFormat['key']): Promise<void> {
   try {
     simpanBerkas(await arsipService.ekspor(nip.value, format as FormatEksporArsip, kueri))
   } catch (error) {
-    pesan.value = { tone: 'danger', text: urainGalatAksi(error).umum }
+    toast.error(urainGalatAksi(error).umum)
   } finally {
     mengekspor.value = false
   }

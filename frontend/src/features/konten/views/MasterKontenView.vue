@@ -14,7 +14,7 @@ import FormField from '@/shared/components/FormField.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import { FORM_ACTIONS_CLASS, FORM_ALERT_CLASS } from '@/shared/components/formLayout'
-import { UiTableSkeleton } from '@/shared/ui'
+import { UiTableSkeleton, useToast } from '@/shared/ui'
 import UiButton from '@/shared/ui/UiButton.vue'
 
 import { masterKontenService } from '../services/kelolaTeks.service'
@@ -30,7 +30,7 @@ const KELAS = { '1': 'bg-green-100 text-green-800', '2': 'bg-slate-200 text-slat
 const items = ref<MasterKontenRow[]>([])
 const loading = ref(false)
 const error = ref('')
-const notice = ref('')
+const toast = useToast()
 const busy = ref(false)
 
 const formOpen = ref(false)
@@ -73,7 +73,7 @@ async function onSubmit(): Promise<void> {
   formError.value = ''
   try {
     await svc.value.simpan(editing.value?.id ?? null, nama.value.trim(), allowAp.value)
-    notice.value = editing.value ? `${judul.value} diperbarui.` : `${judul.value} ditambahkan.`
+    toast.success(editing.value ? `${judul.value} diperbarui.` : `${judul.value} ditambahkan.`)
     formOpen.value = false
     await load()
   } catch (e) {
@@ -88,10 +88,10 @@ async function jalankan(aksi: () => Promise<void>, sukses: string, gagal: string
   error.value = ''
   try {
     await aksi()
-    notice.value = sukses
+    toast.success(sukses)
     await load()
   } catch (e) {
-    error.value = pesan(e, gagal)
+    toast.error(pesan(e, gagal))
   } finally {
     busy.value = false
   }
@@ -127,11 +127,11 @@ async function onConfirmDelete(): Promise<void> {
   confirm.value.loading = true
   try {
     await svc.value.remove(row.id)
-    notice.value = `${judul.value} dihapus; bisa dipulihkan.`
+    toast.success(`${judul.value} dihapus; bisa dipulihkan.`)
     confirm.value.open = false
     await load()
   } catch (e) {
-    error.value = pesan(e, 'Gagal menghapus.')
+    toast.error(pesan(e, 'Gagal menghapus.'))
     confirm.value.open = false
   } finally {
     confirm.value.loading = false
@@ -155,7 +155,6 @@ onMounted(() => void load())
       </button>
     </div>
 
-    <p v-if="notice" class="rounded-md border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-800" role="status">{{ notice }}</p>
     <p v-if="error" class="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ error }}</p>
 
     <div class="table-fill overflow-x-auto rounded-lg border border-slate-200 bg-white">

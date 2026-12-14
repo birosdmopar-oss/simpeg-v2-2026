@@ -189,6 +189,17 @@ describe('KontenGambarKelolaView — kolom File & periode (CR-264)', () => {
     w.unmount()
   })
 
+  it('kolom Tautan: UiTooltip (data-tooltip = URL), tanpa atribut title bawaan browser', async () => {
+    svc.list.mockResolvedValue({ items: [baris({ id: '1', url: 'https://contoh.go.id/pengumuman' })], total: 1 })
+    const w = pasangFile('popup')
+    await flushPromises()
+    const tautan = w.get('[data-testid="konten-popup-tautan-1"] a')
+    expect(tautan.attributes('data-tooltip')).toBe('https://contoh.go.id/pengumuman')
+    expect(tautan.attributes('title')).toBeUndefined()
+    expect(tautan.attributes('href')).toBe('https://contoh.go.id/pengumuman')
+    w.unmount()
+  })
+
   it('periode memakai "s.d.": popup dengan jam, banner tanpa jam', async () => {
     const p = pasangFile('popup')
     await flushPromises()

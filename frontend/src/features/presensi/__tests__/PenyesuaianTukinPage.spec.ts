@@ -21,6 +21,7 @@ import { penyesuaianTukinService, type PenyesuaianTukin } from '../services/peny
 import PenyesuaianTukinPage from '../views/PenyesuaianTukinPage.vue'
 import { PENYESUAIAN_TUKIN_ROLES } from '../roles'
 import { presensiRoutes } from '../routes.presensi'
+import { useToast } from '@/shared/ui'
 
 const svc = vi.mocked(penyesuaianTukinService)
 const q = <T extends Element = HTMLElement>(sel: string) => document.body.querySelector<T>(sel)
@@ -66,6 +67,7 @@ afterEach(() => {
 enableAutoUnmount(afterEach)
 
 beforeEach(() => {
+  useToast().clear()
   svc.daftar.mockReset()
   svc.tambah.mockReset()
   svc.ubah.mockReset()
@@ -120,7 +122,8 @@ describe('daftar penyesuaian', () => {
     expect(svc.ubahStatus).toHaveBeenCalledWith(expect.objectContaining({ id: 4, status: 1 }), 2)
     expect(document.body.textContent).not.toContain('Ya, hapus')
     expect(svc.daftar).toHaveBeenCalledTimes(2)
-    expect(wrapper.find('[data-testid="penyesuaian-tukin-notice"]').text()).toContain('dinonaktifkan')
+    expect(useToast().items.value.map((t) => t.message).join(' | ')).toContain('dinonaktifkan')
+    expect(wrapper.find('[data-testid="penyesuaian-tukin-notice"]').exists()).toBe(false)
   })
 
   it('Aktifkan memanggil ubahStatus dengan status 1', async () => {

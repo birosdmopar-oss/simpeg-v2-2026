@@ -19,7 +19,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
-import { UiButton, UiNotice, UiTooltip } from '@/shared/ui'
+import { UiButton, UiNotice, UiTooltip, useToast } from '@/shared/ui'
 import { formatApiDateTime } from '@/shared/utils/dateTime'
 import { fileExtensionError } from '@/shared/utils/fileExtension'
 
@@ -52,7 +52,7 @@ const emit = defineEmits<{ changed: [rows: DocumentAttachment[]] }>()
 const rows = ref<DocumentAttachment[]>([])
 const loading = ref(true)
 const failure = ref<ApiFailure | null>(null)
-const notice = ref<{ tone: 'success' | 'danger'; text: string } | null>(null)
+const toast = useToast()
 const uploading = ref(false)
 const busyId = ref<number | null>(null)
 
@@ -88,7 +88,6 @@ onMounted(load)
 watch(
   () => [props.nip, props.target.id_riwayat, props.target.id_entri],
   () => {
-    notice.value = null
     void load()
   },
 )
@@ -159,28 +158,27 @@ async function unggah(file: File): Promise<void> {
   if (aturan) {
     const salahJenis = fileExtensionError(file.name, aturan.ekstensi)
     if (salahJenis !== null) {
-      notice.value = { tone: 'danger', text: salahJenis }
+      toast.error(salahJenis)
       return
     }
     if (file.size > aturan.batas_mb * 1024 * 1024) {
-      notice.value = { tone: 'danger', text: `Ukuran berkas melebihi ${aturan.batas_mb} MB.` }
+      toast.error(`Ukuran berkas melebihi ${aturan.batas_mb} MB.`)
       return
     }
   }
 
   uploading.value = true
-  notice.value = null
   const gambar = /\.(jpe?g|png|gif|webp)$/i.test(file.name) && typeof URL.createObjectURL === 'function'
   sedangDiunggah.value = { nama: file.name, ukuran: file.size, url: gambar ? URL.createObjectURL(file) : null }
   try {
     await lampiranService.upload(props.nip, props.target, file, props.isianUnggah)
-    notice.value = { tone: 'success', text: `${file.name} diunggah.` }
+    toast.success(`${file.name} diunggah.`)
     await load()
     emit('changed', rows.value)
   } catch (error) {
     const failed = describeApiError(error)
     const split = splitValidationErrors(error)
-    notice.value = { tone: 'danger', text: failed.kind === 'validation' ? (split.general[0] ?? Object.values(split.fields)[0] ?? failed.message) : failed.message }
+    toast.error(failed.kind === 'validation' ? (split.general[0] ?? Object.values(split.fields)[0] ?? failed.message) : failed.message)
   } finally {
     uploading.value = false
     lepasPratinjau()
@@ -201,7 +199,7 @@ async function download(row: DocumentAttachment): Promise<void> {
     // Dicabut tertunda: sebagian browser baru membaca blob setelah click() kembali.
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   } catch (error) {
-    notice.value = { tone: 'danger', text: describeApiError(error).message }
+    toast.error(describeApiError(error).message)
   } finally {
     busyId.value = null
   }
@@ -214,13 +212,13 @@ async function confirmDelete(): Promise<void> {
   busyId.value = row.id_attachment
   try {
     await lampiranService.remove(props.nip, row.id_attachment)
-    notice.value = { tone: 'success', text: `${nama(row)} dihapus.` }
+    toast.success(`${nama(row)} dihapus.`)
     await load()
     emit('changed', rows.value)
   } catch (error) {
     const failed = describeApiError(error)
     const split = splitValidationErrors(error)
-    notice.value = { tone: 'danger', text: failed.kind === 'validation' ? (split.general[0] ?? Object.values(split.fields)[0] ?? failed.message) : failed.message }
+    toast.error(failed.kind === 'validation' ? (split.general[0] ?? Object.values(split.fields)[0] ?? failed.message) : failed.message)
   } finally {
     busyId.value = null
   }
@@ -284,7 +282,6 @@ const colspan = computed(() => (props.tampilTag ? 5 : 4))
       </p>
     </div>
 
-    <UiNotice v-if="notice" :tone="notice.tone" dismissible data-testid="arsip-notice" @dismiss="notice = null">{{ notice.text }}</UiNotice>
 
     <UiNotice v-if="failure" :tone="failure.kind === 'unavailable' ? 'info' : 'danger'" data-testid="arsip-failure">{{ failure.message }}</UiNotice>
 

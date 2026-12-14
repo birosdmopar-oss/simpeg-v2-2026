@@ -180,7 +180,8 @@ describe('CutiSaldoPage — V5 (CR-249)', () => {
     })
     await flushPromises()
 
-    expect(wrapper.get('[data-testid="saldo-notice"]').text()).toBe('Saldo cuti ditambahkan.')
+    expect(useToast().items.value.map((t) => [t.type, t.message])).toEqual([['success', 'Saldo cuti ditambahkan.']])
+    expect(wrapper.find('[data-testid="saldo-notice"]').exists()).toBe(false)
     // Putusan Horii (R1): teks dari kalimat main "Populasi N pegawai · dibuat N · dilewati N".
     const stat = (k: string) => wrapper.get(`[data-testid="saldo-stat-${k}"]`)
     expect([stat('populasi').get('dt').text(), stat('populasi').get('dd').text()]).toEqual(['Populasi', '14 pegawai'])

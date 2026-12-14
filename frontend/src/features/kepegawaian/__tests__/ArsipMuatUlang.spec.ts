@@ -22,6 +22,7 @@ import { arsipService } from '../services/arsip.service'
 import ArsipFolderPage from '../views/ArsipFolderPage.vue'
 
 import { NIP } from './fixtures'
+import { useToast } from '@/shared/ui'
 
 const folderApi = vi.mocked(arsipService.folder)
 const berkasApi = vi.mocked(arsipService.berkas)
@@ -99,6 +100,7 @@ afterEach(() => {
 enableAutoUnmount(afterEach)
 
 beforeEach(() => {
+  useToast().clear()
   kosongkanFolderArsip()
   for (const fn of [folderApi, berkasApi, hapusApi, ubahNamaApi]) fn.mockReset()
   folderApi.mockResolvedValue(ringkas())
@@ -139,7 +141,8 @@ describe('muat ulang sesudah mutasi', () => {
     await hapusBaris(wrapper, 1)
     expect(berkasApi).toHaveBeenCalledTimes(1)
     expect(folderApi).toHaveBeenCalledTimes(1)
-    const teks = wrapper.get('[data-testid="arsip-pesan"]').text()
+    const teks = useToast().items.value.map((t) => t.message).join(' | ')
+    expect(wrapper.find('[data-testid="arsip-pesan"]').exists()).toBe(false)
     expect(teks).toContain('Arsip sudah tidak ada.')
     expect(teks).not.toContain('Arsip dihapus.')
   })

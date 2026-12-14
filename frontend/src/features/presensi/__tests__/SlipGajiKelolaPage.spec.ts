@@ -17,6 +17,7 @@ import { Role, type RoleCode } from '@/features/auth/types'
 import { ambilBerkas, simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 import { api } from '@/lib/axios'
 import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/rowActionsMenu.helpers'
+import { useToast } from '@/shared/ui'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
 
 import SlipGajiKelolaPage from '../views/SlipGajiKelolaPage.vue'
@@ -83,6 +84,7 @@ const testid = (id: string) => document.body.querySelector<HTMLElement>(`[data-t
 const tombol = (teks: string) => Array.from(document.body.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === teks)
 
 beforeEach(() => {
+  useToast().clear()
   get.mockReset()
   post.mockReset()
   put.mockReset()
@@ -156,7 +158,8 @@ describe('SlipGajiKelolaPage — Monitoring', () => {
     tombol('Ya, Buka Akses')?.click()
     await flushPromises()
     expect(post).toHaveBeenCalledWith('/slip-gaji/12/buka-ulang')
-    expect(testid('slipgaji-notice')?.textContent).toContain('dibuka kembali')
+    expect(useToast().items.value.map((t) => t.message).join(' ')).toContain('dibuka kembali')
+    expect(testid('slipgaji-notice')).toBeNull()
     expect(periodeDiminta.length).toBe(sebelum + 1)
   })
 

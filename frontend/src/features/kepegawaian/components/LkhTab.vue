@@ -13,7 +13,7 @@ import { onMounted, ref, watch } from 'vue'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
-import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiTableSkeleton } from '@/shared/ui'
+import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiTableSkeleton, useToast } from '@/shared/ui'
 
 import { describeApiError } from '../services/apiErrors'
 import { simpanBerkas } from '../services/berkasUnduhan'
@@ -36,7 +36,8 @@ const data = ref<LkhListResponse | null>(null)
 const opsi = ref<LkhOpsi | null>(null)
 const page = ref(1)
 const memuat = ref(false)
-const notice = ref<{ tone: 'danger' | 'success'; text: string } | null>(null)
+const toast = useToast()
+const notice = ref<{ tone: 'danger'; text: string } | null>(null)
 const formOpen = ref(false)
 const editing = ref<LkhItem | null>(null)
 const hapusOpen = ref(false)
@@ -51,7 +52,7 @@ async function muat(): Promise<void> {
     const hasil = await lkhService.list({ page: page.value, per_page: PER_PAGE, nip: props.nip })
     if (saya !== token) return
     data.value = hasil
-    if (notice.value?.tone === 'danger') notice.value = null
+    if (notice.value) notice.value = null
   } catch (e) {
     if (saya !== token) return
     data.value = null
@@ -105,7 +106,7 @@ async function unduh(row: LkhItem): Promise<void> {
   try {
     simpanBerkas(await lkhService.pdf(row.id))
   } catch (e) {
-    notice.value = { tone: 'danger', text: describeApiError(e).message }
+    toast.error(describeApiError(e).message)
   } finally {
     busyId.value = null
   }
@@ -118,10 +119,10 @@ async function hapus(): Promise<void> {
   busyId.value = row.id
   try {
     await lkhService.remove(row.id)
-    notice.value = { tone: 'success', text: 'Laporan kerja harian dihapus.' }
+    toast.success('Laporan kerja harian dihapus.')
     await muat()
   } catch (e) {
-    notice.value = { tone: 'danger', text: describeApiError(e).message }
+    toast.error(describeApiError(e).message)
   } finally {
     busyId.value = null
     hapusRow.value = null
@@ -129,7 +130,7 @@ async function hapus(): Promise<void> {
 }
 
 function tersimpan(): void {
-  notice.value = { tone: 'success', text: 'Laporan kerja harian disimpan.' }
+  toast.success('Laporan kerja harian disimpan.')
   void muat()
 }
 

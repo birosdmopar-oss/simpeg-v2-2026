@@ -15,7 +15,7 @@ import { isApiError } from '@/lib/axios'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
-import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiSelect, type SelectOption, UiTableSkeleton } from '@/shared/ui'
+import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiSelect, type SelectOption, UiTableSkeleton, useToast } from '@/shared/ui'
 
 import MasterHaloFormDialog from '../../components/admin/MasterHaloFormDialog.vue'
 import PetugasFormDialog from '../../components/admin/PetugasFormDialog.vue'
@@ -49,7 +49,7 @@ const search = ref('')
 const q = ref('')
 const memuat = ref(false)
 const busy = ref(false)
-const notice = ref('')
+const toast = useToast()
 const peringatan = ref('')
 const failure = ref('')
 const formOpen = ref(false)
@@ -102,7 +102,6 @@ watch(search, (v) => {
 watch(page, () => void muat())
 
 function bersihkanNotice(): void {
-  notice.value = ''
   peringatan.value = ''
   failure.value = ''
 }
@@ -120,7 +119,7 @@ function segarkanPetugasSaya(): void {
 
 function onSaved(hasilPeringatan: string | null = null): void {
   segarkanPetugasSaya()
-  notice.value = editing.value === null ? `${JUDUL[props.bagian]} berhasil ditambahkan.` : `${JUDUL[props.bagian]} berhasil diperbarui.`
+  toast.success(editing.value === null ? `${JUDUL[props.bagian]} berhasil ditambahkan.` : `${JUDUL[props.bagian]} berhasil diperbarui.`)
   peringatan.value = hasilPeringatan ?? ''
   void muat()
 }
@@ -130,12 +129,12 @@ async function ubahStatus(row: Row, status: StatusMaster): Promise<void> {
   busy.value = true
   try {
     const hasil = await svc.value.setStatus(row.id, status)
-    notice.value = `${JUDUL[props.bagian]} ${status === 1 ? 'diaktifkan' : 'dinonaktifkan'}.`
+    toast.success(`${JUDUL[props.bagian]} ${status === 1 ? 'diaktifkan' : 'dinonaktifkan'}.`)
     peringatan.value = hasil.peringatan ?? ''
     segarkanPetugasSaya()
     await muat()
   } catch (e) {
-    failure.value = pesan(e, 'Gagal mengubah status.')
+    toast.error(pesan(e, 'Gagal mengubah status.'))
   } finally {
     busy.value = false
   }
@@ -177,14 +176,14 @@ async function konfirmasiHapus(): Promise<void> {
   hapus.value.loading = true
   try {
     await svc.value.hapus(row.id)
-    notice.value = `${JUDUL[props.bagian]} berhasil dihapus.`
+    toast.success(`${JUDUL[props.bagian]} berhasil dihapus.`)
     segarkanPetugasSaya()
     await muat()
   } catch (e) {
     // Daftar dimuat ulang (flag bisa_hapus terbaru) lalu pesan BE dipasang — muat() mengosongkan galat sebelumnya.
     const galat = pesan(e, 'Gagal menghapus.')
     await muat()
-    failure.value = galat
+    toast.error(galat)
   } finally {
     hapus.value.loading = false
     hapus.value.open = false
@@ -209,7 +208,6 @@ const kolom = computed(() => (props.bagian === 'kategori' ? 5 : props.bagian ===
       <UiButton :data-testid="`halo-${bagian}-tambah`" @click="tambah"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah {{ JUDUL[bagian] }}</UiButton>
     </div>
 
-    <UiNotice v-if="notice" tone="success">{{ notice }}</UiNotice>
     <UiNotice v-if="peringatan" tone="warning" :data-testid="`halo-${bagian}-peringatan`">{{ peringatan }}</UiNotice>
     <UiNotice v-if="failure" tone="danger">
       <span role="alert" :data-testid="`halo-${bagian}-galat`">{{ failure }}</span>

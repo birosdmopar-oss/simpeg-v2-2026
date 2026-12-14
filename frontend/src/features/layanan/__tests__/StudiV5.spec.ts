@@ -37,6 +37,7 @@ import { Role } from '@/features/auth/types'
 import type { ApiError } from '@/lib/axios'
 import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/rowActionsMenu.helpers'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
+import { useToast } from '@/shared/ui'
 
 import StudiProsesDialog from '../components/StudiProsesDialog.vue'
 import { tbService, type StudiDetail, type StudiItem, type StudiOpsi } from '../services/studi.service'
@@ -129,6 +130,7 @@ enableAutoUnmount(afterEach)
 
 beforeEach(() => {
   for (const fn of Object.values(svc)) if (typeof fn === 'function' && 'mockReset' in fn) (fn as ReturnType<typeof vi.fn>).mockReset()
+  useToast().clear()
 })
 
 describe('CR-251 daftar TB/IB V5', () => {
@@ -259,7 +261,8 @@ describe('CR-251 daftar TB/IB V5', () => {
     q<HTMLFormElement>('[data-testid="tb-perpanjangan-form"]')!.dispatchEvent(new Event('submit', { cancelable: true }))
     await flushPromises()
     expect(svc.tambahPerpanjangan).toHaveBeenCalledWith(5, expect.any(Object), expect.any(Object))
-    expect(q('[data-testid="tb-notice"]')?.textContent).toContain('Perpanjangan disimpan.')
+    expect(useToast().items.value.map((t) => t.message)).toContain('Perpanjangan disimpan.')
+    expect(q('[data-testid="tb-notice"]')).toBeNull()
   })
 })
 

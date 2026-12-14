@@ -16,7 +16,7 @@ import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import type { SelectOption } from '@/shared/ui'
-import { UiFormDialog, UiSelect, UiTableSkeleton, UiTooltip } from '@/shared/ui'
+import { UiFormDialog, UiSelect, UiTableSkeleton, UiTooltip, useToast } from '@/shared/ui'
 
 import GambarKonten from '../components/GambarKonten.vue'
 import KontenGambarFormDialog from '../components/KontenGambarFormDialog.vue'
@@ -57,7 +57,7 @@ const perPage = 20
 const statusFilter = ref('')
 const loading = ref(false)
 const error = ref('')
-const notice = ref('')
+const toast = useToast()
 const busy = ref(false)
 
 const opsiUnitSatker = ref<SelectOption[]>([])
@@ -116,7 +116,7 @@ function openCreate(): void {
 }
 
 function onSaved(): void {
-  notice.value = editing.value ? `${nama.value} diperbarui.` : `${nama.value} ditambahkan.`
+  toast.success(editing.value ? `${nama.value} diperbarui.` : `${nama.value} ditambahkan.`)
   void load()
 }
 
@@ -125,10 +125,10 @@ async function jalankan(aksi: () => Promise<void>, sukses: string, gagal: string
   error.value = ''
   try {
     await aksi()
-    notice.value = sukses
+    toast.success(sukses)
     await load()
   } catch (e) {
-    error.value = pesan(e, gagal)
+    toast.error(pesan(e, gagal))
   } finally {
     busy.value = false
   }
@@ -166,11 +166,11 @@ async function onConfirmDelete(): Promise<void> {
   confirm.value.loading = true
   try {
     await svc.value.remove(row.id)
-    notice.value = `${nama.value} dihapus.`
+    toast.success(`${nama.value} dihapus.`)
     confirm.value.open = false
     await load()
   } catch (e) {
-    error.value = pesan(e, 'Gagal menghapus.')
+    toast.error(pesan(e, 'Gagal menghapus.'))
     confirm.value.open = false
   } finally {
     confirm.value.loading = false
@@ -202,7 +202,6 @@ onMounted(() => {
       </button>
     </div>
 
-    <p v-if="notice" class="rounded-md border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-800" role="status">{{ notice }}</p>
     <p v-if="error" class="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ error }}</p>
 
     <div v-if="ADA_STATUS" class="flex flex-wrap gap-3 rounded-lg border border-slate-200 bg-white p-3">
@@ -257,14 +256,14 @@ onMounted(() => {
             <td class="px-4 py-3 text-slate-800">{{ row.keterangan || '—' }}</td>
             <td class="whitespace-nowrap px-4 py-3 text-slate-700" :data-testid="tid(`periode-${row.id}`)">{{ fmt(row.tgl_mulai) }}{{ jenis === 'popup' && row.jam_mulai ? ` ${row.jam_mulai}` : '' }} s.d. {{ fmt(row.tgl_akhir) }}{{ jenis === 'popup' && row.jam_akhir ? ` ${row.jam_akhir}` : '' }}</td>
             <td class="max-w-[14rem] px-4 py-3" :data-testid="tid(`tautan-${row.id}`)">
-              <a
-                v-if="row.url"
-                :href="row.url"
-                :title="row.url"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="block truncate text-blue-700 hover:underline"
-              >{{ row.url }}</a>
+              <UiTooltip v-if="row.url" :content="row.url">
+                <a
+                  :href="row.url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="block truncate text-blue-700 hover:underline"
+                >{{ row.url }}</a>
+              </UiTooltip>
               <span v-else class="text-slate-400">—</span>
             </td>
             <td class="px-4 py-3 text-slate-600">{{ row.urutan }}</td>

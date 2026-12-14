@@ -16,7 +16,7 @@ import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import StatusBadge from '@/shared/components/StatusBadge.vue'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiSelect, UiTextField, UiTableSkeleton } from '@/shared/ui'
+import { UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiSelect, UiTextField, UiTableSkeleton, useToast } from '@/shared/ui'
 
 import KonketFormDialog from '../components/KonketFormDialog.vue'
 import { describeApiError } from '../services/apiErrors'
@@ -38,7 +38,8 @@ const status = ref('')
 const ds = ref('')
 const de = ref('')
 const memuat = ref(false)
-const notice = ref<{ tone: 'danger' | 'success'; text: string } | null>(null)
+const toast = useToast()
+const notice = ref<{ tone: 'danger'; text: string } | null>(null)
 const formOpen = ref(false)
 const editing = ref<KonketItem | null>(null)
 const prosesOpen = ref(false)
@@ -142,7 +143,7 @@ async function unduh(row: KonketItem): Promise<void> {
     const berkas = await konketService.berkas(row.id)
     simpanBerkas(berkas)
   } catch (e) {
-    notice.value = { tone: 'danger', text: describeApiError(e).message }
+    toast.error(describeApiError(e).message)
   } finally {
     busyId.value = null
   }
@@ -156,7 +157,7 @@ async function proses(payload: ApprovalPayload): Promise<void> {
   try {
     await konketService.process(row.id, payload)
     prosesOpen.value = false
-    notice.value = { tone: 'success', text: `Konfirmasi ketidakhadiran ${payload.aksi === 'setujui' ? 'disetujui' : 'ditolak'}.` }
+    toast.success(`Konfirmasi ketidakhadiran ${payload.aksi === 'setujui' ? 'disetujui' : 'ditolak'}.`)
     await muat()
   } catch (e) {
     prosesError.value = describeApiError(e).message
@@ -172,10 +173,10 @@ async function hapus(): Promise<void> {
   busyId.value = row.id
   try {
     await konketService.remove(row.id)
-    notice.value = { tone: 'success', text: 'Konfirmasi ketidakhadiran dihapus.' }
+    toast.success('Konfirmasi ketidakhadiran dihapus.')
     await muat()
   } catch (e) {
-    notice.value = { tone: 'danger', text: describeApiError(e).message }
+    toast.error(describeApiError(e).message)
   } finally {
     busyId.value = null
     hapusRow.value = null
@@ -183,7 +184,7 @@ async function hapus(): Promise<void> {
 }
 
 function onSaved(): void {
-  notice.value = { tone: 'success', text: 'Konfirmasi ketidakhadiran disimpan.' }
+  toast.success('Konfirmasi ketidakhadiran disimpan.')
   void muat()
 }
 

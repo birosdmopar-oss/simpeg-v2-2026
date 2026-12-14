@@ -25,6 +25,7 @@ vi.mock('../services/master.service', async (asli) => ({
 }))
 
 import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/rowActionsMenu.helpers'
+import { useToast } from '@/shared/ui'
 
 import type { BagianAdminHalo } from '../routes.halo'
 import HaloSimpegAdminPage from '../views/HaloSimpegAdminPage.vue'
@@ -53,6 +54,7 @@ const konfirmasi = (label: string) =>
   ([...document.querySelectorAll('[role="alertdialog"] button')].find((b) => b.textContent?.trim() === label) as HTMLButtonElement).click()
 
 beforeEach(() => {
+  useToast().clear()
   setActivePinia(createPinia())
   for (const g of Object.values(svc)) for (const f of Object.values(g)) f.mockReset()
   svc.kategori.list.mockResolvedValue(kategoriDaftar.data)
@@ -92,7 +94,7 @@ describe('admin Kategori', () => {
     await flushPromises()
     expect(svc.kategori.setStatus).toHaveBeenCalledWith(aktif.id, 0)
     expect(svc.kategori.list).toHaveBeenCalledTimes(2)
-    expect(w.text()).toContain('Kategori dinonaktifkan.')
+    expect(useToast().items.value.map((t) => t.message)).toContain('Kategori dinonaktifkan.')
   })
 
   it('form tambah: nama wajib (klien); 422 kategori_duplikat tampil di kolom Nama', async () => {
@@ -150,7 +152,8 @@ describe('admin Petugas (AC-E08.16)', () => {
     konfirmasi('Hapus')
     await flushPromises()
     expect(svc.petugas.hapus).toHaveBeenCalledWith(bebas.id)
-    expect(w.get('[data-testid="halo-petugas-galat"]').text()).toBe(galat422Terakhir.message)
+    expect(useToast().items.value.map((t) => t.message)).toContain(galat422Terakhir.message)
+    expect(w.find('[data-testid="halo-petugas-galat"]').exists()).toBe(false)
   })
 
   it('form: kandidat ber-jeda hanya 2..50 karakter + peringatan satker; pilih kandidat + kategori → tambah dengan id_user', async () => {
@@ -405,7 +408,8 @@ describe('R10: test admin yang mengikat perilaku', () => {
     await selectRowAction(w, `halo-kategori-actions-${k.id}`, 'delete')
     konfirmasi('Hapus')
     await flushPromises()
-    expect(w.get('[data-testid="halo-kategori-galat"]').text()).toBe('Kategori masih dipakai tiket atau petugas. Nonaktifkan kategori ini.')
+    expect(useToast().items.value.map((t) => t.message)).toContain('Kategori masih dipakai tiket atau petugas. Nonaktifkan kategori ini.')
+    expect(w.find('[data-testid="halo-kategori-galat"]').exists()).toBe(false)
     expect(svc.kategori.list.mock.calls.length).toBe(muat0 + 1)
   })
 

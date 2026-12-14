@@ -18,6 +18,7 @@ import { lkhService } from '../services/lkh.service'
 import type { LkhItem, RiwayatTabDescriptor } from '../types'
 
 import { apiError } from './fixtures'
+import { useToast } from '@/shared/ui'
 
 const svc = vi.mocked(lkhService)
 const NIP = '198001012005011001'
@@ -63,6 +64,7 @@ afterEach(() => {
 enableAutoUnmount(afterEach)
 
 beforeEach(() => {
+  useToast().clear()
   for (const fn of Object.values(svc)) fn.mockReset()
   svc.list.mockResolvedValue({
     items: [baris(1), baris(2, { status: 1, aksi: { ubah: false, hapus: false, proses: false } })],
@@ -89,14 +91,16 @@ describe('LkhTab', () => {
     ;[...document.body.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Ya, hapus')?.click()
     await flushPromises()
     expect(svc.remove).toHaveBeenCalledWith(1)
-    expect(w.get('[data-testid="lkh-tab-notice"]').text()).not.toBe('')
+    expect(useToast().items.value.some((t) => t.type === 'error' && t.message !== '')).toBe(true)
+    expect(w.find('[data-testid="lkh-tab-notice"]').exists()).toBe(false)
 
     await selectRowAction(w, 'lkh-actions-1', 'hapus')
     await flushPromises()
     ;[...document.body.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Ya, hapus')?.click()
     await flushPromises()
     expect(svc.list).toHaveBeenCalledTimes(2)
-    expect(w.get('[data-testid="lkh-tab-notice"]').text()).toContain('dihapus')
+    expect(useToast().items.value.map((t) => t.message).join(' | ')).toContain('dihapus')
+    expect(w.find('[data-testid="lkh-tab-notice"]').exists()).toBe(false)
   })
 
   it('Tambah mengirim NIP pegawai tab; tanpa can_create tombol tidak ada', async () => {

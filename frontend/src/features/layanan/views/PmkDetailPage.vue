@@ -17,7 +17,7 @@ import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiBarisBerkas, UiCard, UiContentSkeleton, UiNotice, UiStepper } from '@/shared/ui'
+import { UiBarisBerkas, UiCard, UiContentSkeleton, UiNotice, UiStepper, useToast } from '@/shared/ui'
 
 import PmkFormDialog from '../components/PmkFormDialog.vue'
 import PmkProsesDialog from '../components/PmkProsesDialog.vue'
@@ -73,6 +73,7 @@ async function muat(): Promise<void> {
   }
 }
 
+const toast = useToast()
 const aksi = usePmkAksi(async (jenis) => {
   if (jenis === 'hapus') {
     await router.replace({ name: LAYANAN_ROUTE.PMK })
@@ -97,7 +98,7 @@ function onAction(key: string): void {
 }
 
 function onSaved(): void {
-  aksi.notice.value = { tone: 'success', text: 'Pengajuan PMK disimpan.' }
+  toast.success('Pengajuan PMK disimpan.')
   void muat()
 }
 
@@ -138,7 +139,6 @@ function bersihkan(): void {
   galat.value = ''
   mengunduh.value = null
   formOpen.value = false
-  aksi.notice.value = null
   aksi.prosesOpen.value = false
   aksi.hapusOpen.value = false
 }
@@ -158,7 +158,6 @@ watch(
   <RedesignShell :breadcrumbs="crumbs">
     <div class="flex flex-col gap-4" data-testid="pmk-detail-page">
       <UiNotice v-if="galat" appearance="v5" tone="danger" data-testid="pmk-detail-error">{{ galat }}</UiNotice>
-      <UiNotice v-if="aksi.notice.value" appearance="v5" :tone="aksi.notice.value.tone" data-testid="pmk-detail-notice">{{ aksi.notice.value.text }}</UiNotice>
       <UiContentSkeleton v-if="memuat && !detail" varian="detail" class="py-10" />
 
       <UiCard v-if="detail" glass title="Detail PMK">

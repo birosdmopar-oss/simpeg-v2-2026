@@ -12,7 +12,7 @@ import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiCard, UiExportMenu, UiNotice, UiPagination, UiSelect, UiTabs, UiTableSkeleton } from '@/shared/ui'
+import { UiCard, UiExportMenu, UiNotice, UiPagination, UiSelect, UiTabs, UiTableSkeleton, useToast } from '@/shared/ui'
 
 import FilterLaporanBar from '../components/FilterLaporanBar.vue'
 import { useFilterLaporan } from '../composables/useFilterLaporan'
@@ -38,7 +38,7 @@ watch(tab, () => (filter.page = 1), { flush: 'sync' })
 const daftar = ref<DaftarRekap<BarisUangMakan> | null>(null)
 const memuat = ref(false)
 const failure = ref<string | null>(null)
-const notice = ref('')
+const toast = useToast()
 const sedangUnduh = ref(false)
 
 const perPageOpsi = PER_PAGE_LAPORAN.map((n) => ({ value: String(n), label: String(n) }))
@@ -72,14 +72,12 @@ watch(() => [param.value, filter.page, il.value], () => void muat(), { deep: tru
 async function unduh(): Promise<void> {
   if (sedangUnduh.value) return
   sedangUnduh.value = true
-  notice.value = ''
-  failure.value = null
   try {
     const berkas = await rekapUangMakanService.unduh({ bulan: param.value.bulan, unit_satker: param.value.unit_satker, jenis_pegawai: param.value.jenis_pegawai }, il.value)
     simpanBerkas(berkas)
-    notice.value = `Berkas ${berkas.nama} diunduh.`
+    toast.success(`Berkas ${berkas.nama} diunduh.`)
   } catch (err) {
-    failure.value = isApiError(err) && err.message && err.status !== null && err.status < 500 ? err.message : describeApiError(err).message
+    toast.error(isApiError(err) && err.message && err.status !== null && err.status < 500 ? err.message : describeApiError(err).message)
   } finally {
     sedangUnduh.value = false
   }
@@ -108,7 +106,6 @@ onMounted(() => {
         <UiExportMenu :formats="[{ key: 'xlsx', isi: 'NIP | Tanggal Absen' }]" :loading="sedangUnduh" testid="rekap-uang-makan-ekspor" @select="unduh" />
       </div>
 
-      <UiNotice v-if="notice" tone="success" data-testid="rekap-uang-makan-notice">{{ notice }}</UiNotice>
       <UiNotice v-if="failure" tone="danger" data-testid="rekap-uang-makan-failure">{{ failure }}</UiNotice>
 
       <UiTabs v-if="bisaIl" v-model="tab" :items="tabItems" aria-label="Jenis rekap uang makan" data-testid="rekap-uang-makan-tab" />

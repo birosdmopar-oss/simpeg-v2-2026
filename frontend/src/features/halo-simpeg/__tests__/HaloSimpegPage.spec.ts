@@ -41,6 +41,7 @@ vi.mock('@/features/kepegawaian/services/berkasUnduhan', async (asli) => ({
 import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { Role, type RoleCode, type User } from '@/features/auth/types'
 import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/rowActionsMenu.helpers'
+import { useToast } from '@/shared/ui'
 
 import { RUANG_LAUNCHER_CLASS, TEKS_GALAT_TIKET } from '../constants'
 import { muatRingkasan, resetHaloSimpeg, setRingkasanHalo } from '../stores/haloSimpeg'
@@ -94,6 +95,7 @@ async function pasang(opsi: { role?: RoleCode; idTiket?: number | null; idTidakS
 }
 
 beforeEach(() => {
+  useToast().clear()
   setActivePinia(createPinia())
   resetHaloSimpeg()
   desktop.nilai = true
@@ -171,7 +173,7 @@ describe('daftar Tiket saya', () => {
     ya.click()
     await flushPromises()
     expect(svc.tiket.tutup).toHaveBeenCalledWith(5)
-    expect(w.text()).toContain('Percakapan berhasil ditutup.')
+    expect(useToast().items.value.map((t) => t.message)).toContain('Percakapan berhasil ditutup.')
   })
 
   it.each([Role.PEGAWAI, Role.PTT, Role.PPPK])('role %i: tombol Tambah Pertanyaan ada', async (role) => {

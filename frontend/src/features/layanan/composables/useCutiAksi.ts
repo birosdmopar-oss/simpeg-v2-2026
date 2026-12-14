@@ -1,13 +1,13 @@
 /**
  * Aksi baris cuti yang dipakai halaman daftar dan detail: proses (Setujui/Tolak/Tangguhkan, termasuk atas nama), Tunda,
- * Hapus, dan Unduh surat. Memegang keadaan dialog/busy/notice; `onSelesai` dipanggil setelah aksi sukses (muat ulang).
+ * Hapus, dan Unduh surat. Memegang keadaan dialog/busy; pesan sukses → toast; `onSelesai` dipanggil setelah aksi sukses (muat ulang).
  * Hak aksi TIDAK diputuskan di sini — pemanggil hanya meneruskan kunci menu yang sudah disaring `aksi {}` server.
  *
  * CR-249 (putusan D-7): galat aksi baris → toast; tunda/hapus diikuti `onGalat` (muat ulang), cek sertifikat dan unduh
- * surat tidak (data tidak berubah). Memilih aksi baris mengosongkan notice lama;
+ * surat tidak (data tidak berubah).;
  * proses yang ditolak server karena keadaan pengajuan (422 `errors.status`, mis. sudah diproses orang lain) menutup
  * dialog, menampilkan toast berisi pesan server, lalu memuat ulang. Galat validasi lain (mis. alasan) tetap di dialog.
- * Notice sukses tidak berubah.
+ * CR-266: pesan sukses aksi → toast.success (teks tidak berubah).
  */
 import { describeApiError, splitValidationErrors } from '@/features/kepegawaian/services/apiErrors'
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
@@ -17,11 +17,6 @@ import { ref } from 'vue'
 
 import { cutiService } from '../services/cuti.service'
 import type { AksiProsesCuti, CutiItem } from '../types'
-
-export interface NoticeCuti {
-  tone: 'danger' | 'success'
-  text: string
-}
 
 /**
  * F6-18 K1 (keputusan Horii 03-11-2026): dua langkah di halaman tugas yang sama — sesudah Setujui/Tangguhkan tersimpan,
@@ -47,15 +42,12 @@ export function useCutiAksi(
   const toast = useToast()
 
   /** D-7: galat aksi baris → toast, lalu data dimuat ulang (keadaan di server bisa sudah berubah). */
-  // R1 F-1: notice sukses lama dikosongkan supaya tidak tampil berdampingan dengan toast galat.
   // R1 F-4: `muatUlang: false` untuk galat yang tidak mengubah data (cek sertifikat, unduh surat).
   async function galatBaris(pesan: string, muatUlang = true): Promise<void> {
-    notice.value = null
     toast.error(pesan)
     if (muatUlang) await onGalat?.()
   }
 
-  const notice = ref<NoticeCuti | null>(null)
   const busyId = ref<number | null>(null)
 
   const prosesOpen = ref(false)
@@ -78,7 +70,6 @@ export function useCutiAksi(
 
   /** Kunci menu → dialog/aksi. `detail` ditangani pemanggil (navigasi). */
   function pilih(key: string, row: CutiItem): void {
-    notice.value = null
     if (key === 'setujui' || key === 'tolak' || key === 'tangguhkan') {
       bukaProses(row, key, false)
     } else if (key === 'setujui-atas-nama' || key === 'tolak-atas-nama' || key === 'tangguhkan-atas-nama') {
@@ -135,7 +126,7 @@ export function useCutiAksi(
       prosesOpen.value = false
       const atasNama = payload.atas_nama === true && hasil.aksi?.esign_atas_nama === true
       const lanjutTtd = payload.aksi !== 'tolak' && (hasil.aksi?.esign === true || atasNama)
-      notice.value = { tone: 'success', text: lanjutTtd ? `${PESAN_PROSES[payload.aksi]} Lanjutkan tanda tangan elektronik.` : PESAN_PROSES[payload.aksi] }
+      toast.success(lanjutTtd ? `${PESAN_PROSES[payload.aksi]} Lanjutkan tanda tangan elektronik.` : PESAN_PROSES[payload.aksi])
       await onSelesai('proses', row.id)
       if (lanjutTtd) await bukaEsign(hasil, atasNama && hasil.aksi?.esign !== true)
     } catch (e) {
@@ -161,7 +152,7 @@ export function useCutiAksi(
     try {
       await cutiService.esign(row.id, passphrase, esignAtasNama.value)
       esignOpen.value = false
-      notice.value = { tone: 'success', text: 'Surat cuti ditandatangani secara elektronik.' }
+      toast.success('Surat cuti ditandatangani secara elektronik.')
       await onSelesai('esign', row.id)
     } catch (e) {
       const v = splitValidationErrors(e, ['passphrase', 'nip', 'status'])
@@ -184,7 +175,7 @@ export function useCutiAksi(
     busyId.value = row.id
     try {
       await cutiService.tunda(row.id)
-      notice.value = { tone: 'success', text: 'Pengingat ditunda.' }
+      toast.success('Pengingat ditunda.')
       await onSelesai('tunda', row.id)
     } catch (e) {
       await galatBaris(describeApiError(e).message)
@@ -200,7 +191,7 @@ export function useCutiAksi(
     busyId.value = row.id
     try {
       await cutiService.remove(row.id)
-      notice.value = { tone: 'success', text: 'Pengajuan cuti dihapus.' }
+      toast.success('Pengajuan cuti dihapus.')
       await onSelesai('hapus', row.id)
     } catch (e) {
       await galatBaris(describeApiError(e).message)
@@ -222,7 +213,6 @@ export function useCutiAksi(
   }
 
   return {
-    notice,
     busyId,
     prosesOpen,
     prosesAksi,
