@@ -41,7 +41,7 @@ function ubahJenis(id: string, aktif: boolean): void {
     </div>
     <div v-if="jenisPegawaiOpsi.length > 0 || tampilCari" class="flex flex-wrap items-end justify-between gap-3">
       <fieldset v-if="jenisPegawaiOpsi.length > 0" class="min-w-0" data-testid="filter-jenis-pegawai">
-        <legend class="mb-1.5 text-body2 font-medium text-slate-700">Jenis Pegawai</legend>
+        <legend class="mb-1.5 text-[0.875rem] font-medium leading-5 text-v5-text">Jenis Pegawai</legend>
         <div class="flex flex-wrap gap-x-5 gap-y-2">
           <UiCheckbox
             v-for="o in jenisPegawaiOpsi"

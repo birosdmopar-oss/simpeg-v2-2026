@@ -260,3 +260,41 @@ describe('RekapTukinPage — kosong tidak tampil sebelum data dimuat (CR-267)', 
     expect(w.find('[data-testid="rekap-tukin-kosong"]').exists()).toBe(false)
   })
 })
+
+describe('CR-277: tampilan V5 (Figma Fase 5 E-01/E-01b)', () => {
+  it('kartu kaca berjudul halaman; pemilih Pegawai / Instansi Lain di header; subjudul sejajar Ekspor; kepala tabel V5', async () => {
+    server.balasan['get /presensi/tukin/rekap'] = sukses(rekap(ITEMS))
+    const { wrapper: w } = await mountRekap()
+    const panel = w.get('[data-testid="rekap-tukin-panel"]')
+    expect(panel.attributes('data-glass')).toBe('true')
+    expect(panel.get('header h2').text()).toBe('Rekap Tukin')
+    expect(w.get('[data-testid="rekap-tukin-page"] h1').classes()).toContain('sr-only')
+    expect(panel.get('header [data-testid="rekap-tab-pegawai"]').attributes('aria-pressed')).toBe('true')
+    expect(panel.get('header [data-testid="rekap-tab-pegawai"]').classes()).toContain('bg-v5-primary')
+    expect(panel.get('header [data-testid="rekap-tab-il"]').classes()).toContain('bg-v5-disabled')
+    expect(panel.findAll('h2').map((j) => j.text())).toEqual(['Rekap Tukin', 'Rekap Potongan Tukin'])
+    expect(w.get('[data-testid="tabel-rekap-tukin"] th').classes()).toEqual(expect.arrayContaining(['col-sticky-kiri', '!bg-slate-50']))
+    expect(w.find('[data-testid="rekap-legenda"]').exists()).toBe(true)
+  })
+
+  it('varian Instansi Lain: judul kartu dan tombol aktif berpindah', async () => {
+    server.balasan['get /presensi/tukin/rekap-il'] = sukses(rekap(ITEMS, { lingkup: null }))
+    const { wrapper: w } = await mountRekap(Role.SUPER_ADMIN, true)
+    const panel = w.get('[data-testid="rekap-tukin-panel"]')
+    expect(panel.get('header h2').text()).toBe('Rekap Tukin Instansi Lain')
+    expect(panel.get('header [data-testid="rekap-tab-il"]').attributes('aria-pressed')).toBe('true')
+  })
+
+  it('kosong → UiStateMessage tanpa tabel; galat muat → UiStateMessage tanpa tabel', async () => {
+    server.balasan['get /presensi/tukin/rekap'] = sukses(rekap([]))
+    const { wrapper: w } = await mountRekap()
+    expect(w.get('[data-testid="rekap-tukin-kosong"] [data-ui="state-message"]').text()).toContain('Tidak ada data untuk filter ini.')
+    expect(w.find('[data-testid="tabel-rekap-tukin"]').exists()).toBe(false)
+    w.unmount()
+
+    server.balasan['get /presensi/tukin/rekap'] = galat(500)
+    const { wrapper: w2 } = await mountRekap()
+    expect(w2.find('[data-testid="rekap-tukin-galat"] [data-ui="state-message"]').exists()).toBe(true)
+    expect(w2.find('[data-testid="tabel-rekap-tukin"]').exists()).toBe(false)
+  })
+})
