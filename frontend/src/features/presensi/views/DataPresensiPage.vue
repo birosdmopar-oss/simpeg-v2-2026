@@ -45,7 +45,8 @@ const satker = ref('')
 const page = ref(1)
 const perPage = 20
 const daftar = ref<DaftarPegawaiPresensi | null>(null)
-const memuatDaftar = ref(false)
+/** CR-267 R1 (F-4): frame pertama sudah skeleton untuk mode yang akan dimuat saat mount (daftar, atau detail bila ?nip). */
+const memuatDaftar = ref(nipDipilih.value === null)
 const opsiUnit = ref<OpsiMaster[]>([])
 const opsiSatker = ref<OpsiMaster[]>([])
 
@@ -102,7 +103,7 @@ const tglMulai = ref('')
 const tglAkhir = ref('')
 const pageDetail = ref(1)
 const detail = ref<DetailPresensiPegawai | null>(null)
-const memuatDetail = ref(false)
+const memuatDetail = ref(nipDipilih.value !== null)
 const galatDetail = ref<string | null>(null)
 
 async function muatDetail(): Promise<void> {

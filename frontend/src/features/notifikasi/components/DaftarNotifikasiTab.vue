@@ -48,6 +48,7 @@ async function muat(): Promise<void> {
   try {
     data.value = await notifikasiService.daftar({ status: status.value, page: page.value, per_page: PER_PAGE })
   } catch (e) {
+    data.value = null // CR-267 R1 (F-2): muat ulang gagal tidak meninggalkan daftar/kosong lama.
     notice.value = { tone: 'danger', text: pesan(e, 'Notifikasi gagal dimuat.') }
   } finally {
     memuat.value = false

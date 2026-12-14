@@ -142,3 +142,12 @@ describe('PenugasanPage', () => {
     expect(penugasanFields('plt').map((f) => f.name)).toContain('id_satker_plt')
   })
 })
+
+describe('PenugasanPage — galat muat (CR-267 4D)', () => {
+  it('galat muat: hanya pesan galat, tanpa teks kosong', async () => {
+    svc.list.mockRejectedValue(new Error('x'))
+    const { wrapper } = await mountPage()
+    expect(wrapper.find('[data-testid="penugasan-notice"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="penugasan-empty"]').exists()).toBe(false)
+  })
+})

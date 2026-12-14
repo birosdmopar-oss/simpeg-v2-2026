@@ -211,7 +211,8 @@ const STATUS_VERIF = [
               <tr v-if="memuat && !data">
                 <td colspan="5" class="p-0"><UiTableSkeleton :rows="6" :cols="5" /></td>
               </tr>
-              <tr v-else-if="!data || data.items.length === 0">
+              <!-- CR-267 (4D): kosong hanya sesudah respons berhasil, tidak bersama galat. -->
+              <tr v-else-if="data && data.items.length === 0">
                 <td colspan="5" class="px-4 py-10 text-center text-body2 text-slate-500" data-testid="lkh-empty">Belum ada laporan kerja harian.</td>
               </tr>
               <tr v-for="row in data?.items ?? []" v-else :key="row.id" :data-testid="`lkh-row-${row.id}`">

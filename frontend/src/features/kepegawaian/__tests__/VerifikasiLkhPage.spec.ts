@@ -185,3 +185,14 @@ describe('VerifikasiLkhPage', () => {
     expect(svc.rekap).toHaveBeenLastCalledWith('2026-09')
   })
 })
+
+describe('VerifikasiLkhPage — galat muat (CR-267 4D)', () => {
+  it('galat muat: hanya pesan galat, tanpa teks kosong', async () => {
+    svc.opsi.mockResolvedValue(null as never)
+    svc.list.mockRejectedValue(new Error('x'))
+    svc.verifikasi.mockRejectedValue(new Error('x'))
+    const wrapper = await mountPage()
+    expect(wrapper.find('[data-testid="lkh-notice"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="lkh-empty"]').exists()).toBe(false)
+  })
+})

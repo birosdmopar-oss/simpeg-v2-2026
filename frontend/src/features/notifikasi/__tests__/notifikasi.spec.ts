@@ -306,4 +306,24 @@ describe('DaftarNotifikasiTab — kosong tidak tampil sebelum data dimuat (CR-26
     expect(w.find('[data-testid="notifikasi-notice"]').exists()).toBe(true)
     expect(w.find('[data-testid="notifikasi-empty"]').exists()).toBe(false)
   })
+
+  it('R1 F-2: muat ULANG gagal sesudah daftar kosong tampil → kosong lama tidak ikut tampil', async () => {
+    let gagal = false
+    get.mockImplementation((async (path: string) => {
+      if (path === '/notifikasi') {
+        if (gagal) throw new Error('x')
+        return { data: { items: [], total: 0, belum_dibaca: 0, page: 1, per_page: 20 } }
+      }
+      return { data: jawab(path) }
+    }) as never)
+    const w = await mountTanpaTunggu()
+    await flushPromises()
+    expect(w.find('[data-testid="notifikasi-empty"]').exists()).toBe(true)
+
+    gagal = true
+    w.findComponent({ name: 'UiSelect' }).vm.$emit('update:modelValue', 'belum')
+    await flushPromises()
+    expect(w.find('[data-testid="notifikasi-notice"]').exists()).toBe(true)
+    expect(w.find('[data-testid="notifikasi-empty"]').exists()).toBe(false)
+  })
 })

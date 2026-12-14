@@ -215,6 +215,8 @@ describe('kosong tidak tampil sebelum data dimuat (CR-267)', () => {
     const selesai = tunda()
     await mountTanpaTunggu('/presensi/data')
     expect(testid('data-presensi-kosong')).toBeNull()
+    // R1 F-4: frame pertama (sebelum flush) sudah skeleton.
+    expect(document.body.querySelector('[data-ui="table-skeleton"]')).not.toBeNull()
     await flushPromises()
     expect(testid('data-presensi-kosong')).toBeNull()
     selesai({ data: { items: [], total: '0', page: '1', per_page: '20', can_kelola_manual: '0' }, headers: {} })
@@ -233,6 +235,8 @@ describe('kosong tidak tampil sebelum data dimuat (CR-267)', () => {
     const selesai = tunda()
     await mountTanpaTunggu('/presensi/data?nip=199001012020011001')
     expect(testid('data-presensi-detail-kosong')).toBeNull()
+    // R1 F-4: frame pertama (sebelum flush) sudah skeleton.
+    expect(document.body.querySelector('[data-ui="table-skeleton"]')).not.toBeNull()
     await flushPromises()
     expect(testid('data-presensi-detail-kosong')).toBeNull()
     selesai({ data: { ...DETAIL(false), items: [], total: '0' }, headers: {} })
