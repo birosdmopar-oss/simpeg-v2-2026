@@ -501,6 +501,7 @@ describe('Tahap 5 · K-44 (CR-265) Plt/Plh hanya hukuman tingkat ringan', () => 
     await flushPromises()
     expect(svc.selesaikan).toHaveBeenCalledWith(7, 5)
     expect(q('[data-testid="disiplin-k-ttd-sebagai"]')!.textContent).toContain(PESAN_PLT)
+    expect(q('[data-testid="disiplin-periksa-galat"]')!.textContent).toContain('isian bertanda merah')
   })
 
   it('isi penandatangan sebagai → PATCH; "Lengkapi" memakai label Tahap 5', async () => {

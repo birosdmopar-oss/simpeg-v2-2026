@@ -35,6 +35,8 @@ const kasus = computed(() => props.detail.kasus)
 const kurang = computed(() => props.detail.kelengkapan?.kurang ?? { isian: [], dokumen: [] })
 const lengkapi = computed(() => butirLengkapi(kurang.value, kasus.value.tahap))
 const lengkap = computed(() => kurangKosong(kurang.value))
+/** Galat konsistensi (`kelengkapan.galat` / 422) masih ada: selesaikan akan ditolak server. */
+const adaGalat = computed(() => Object.keys(props.galat).length > 0)
 const verifikasi = computed(() => props.detail.isian?.verifikasi ?? null)
 
 /** Jenis dokumen tahap ini (aktif, jalur semua/jalur kasus) + dokumen wajib yang belum ada di katalog. */
@@ -141,6 +143,9 @@ const tahapTersedia = computed(() => kasus.value.tahap <= 5)
 
       <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
         <p v-if="!lengkap" class="text-sm text-amber-800" role="status" data-testid="disiplin-lengkapi">Lengkapi: {{ lengkapi.join(', ') }}</p>
+        <p v-else-if="adaGalat" class="text-sm text-red-700" role="status" data-testid="disiplin-periksa-galat">
+          Isian dan dokumen wajib lengkap, tetapi ada isian bertanda merah yang perlu diperbaiki.
+        </p>
         <p v-else class="text-sm text-emerald-700" role="status" data-testid="disiplin-lengkap">Semua isian dan dokumen wajib sudah lengkap.</p>
         <UiButton :disabled="!lengkap || menyimpan" data-testid="disiplin-selesaikan" @click="emit('selesaikan')">{{ labelSelesai }}</UiButton>
       </div>
