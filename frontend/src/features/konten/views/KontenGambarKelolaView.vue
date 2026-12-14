@@ -3,6 +3,10 @@
  * Halaman kelola popup / banner (role 1; PRD Fase 7 v2.0 §5.3-5.4). Satu komponen untuk dua jenis (`jenis`), karena bentuk
  * data dan penargetannya sama. Aksi baris lewat menu ⋮ (AGENTS.md bagian 1): Edit → Aktifkan/Nonaktifkan →
  * Naikkan/Turunkan urutan → Pulihkan → Hapus (ConfirmDialog). Kolom Status hanya badge. Endpoint masih draf.
+ *
+ * CR-264 (putusan Horii 14-12, ikut legacy `announcement/popup|banner/list.php`): kolom "File" = thumbnail di dalam tombol
+ * bertooltip "File Pop Up" / "File Banner" (aria-label sama); klik/Enter/Spasi membuka pratinjau gambar besar di
+ * `UiFormDialog` (Esc menutup, fokus kembali ke tombol), bukan tab baru. Baris tanpa gambar "—". Periode memakai "s.d.".
  */
 import { ArrowDown, ArrowUp, Pencil, Plus, Power, PowerOff, RotateCcw, Trash2 } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
@@ -12,7 +16,7 @@ import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import type { SelectOption } from '@/shared/ui'
-import { UiSelect, UiTableSkeleton } from '@/shared/ui'
+import { UiFormDialog, UiSelect, UiTableSkeleton, UiTooltip } from '@/shared/ui'
 
 import GambarKonten from '../components/GambarKonten.vue'
 import KontenGambarFormDialog from '../components/KontenGambarFormDialog.vue'
@@ -25,6 +29,16 @@ const props = defineProps<{ jenis: JenisKontenGambar }>()
 const ADA_STATUS = false
 
 const nama = computed(() => (props.jenis === 'popup' ? 'Popup' : 'Banner'))
+/** CR-264: teks legacy kolom File (tooltip, aria-label, judul pratinjau). */
+const labelFile = computed(() => (props.jenis === 'popup' ? 'File Pop Up' : 'File Banner'))
+
+/** CR-264: pratinjau gambar baris (dialog custom). */
+const pratinjau = ref<KontenGambarRow | null>(null)
+const pratinjauOpen = ref(false)
+function bukaPratinjau(row: KontenGambarRow): void {
+  pratinjau.value = row
+  pratinjauOpen.value = true
+}
 const svc = computed(() => kelolaService(props.jenis))
 const tid = (s: string) => `konten-${props.jenis}-${s}`
 
@@ -208,7 +222,7 @@ onMounted(() => {
       <table class="min-w-full text-sm">
         <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
           <tr>
-            <th class="px-4 py-3">Gambar</th>
+            <th class="px-4 py-3">File</th>
             <th class="px-4 py-3">Keterangan</th>
             <th class="px-4 py-3">Periode</th>
             <th class="px-4 py-3">Tautan</th>
@@ -227,11 +241,21 @@ onMounted(() => {
           </tr>
           <tr v-for="(row, i) in items" v-else :key="row.id" class="hover:bg-slate-50" :data-testid="tid(`row-${row.id}`)">
             <td class="px-4 py-3">
-              <GambarKonten v-if="row.gambar_url" :path="row.gambar_url" :alt="row.keterangan || nama" class="h-12 w-24 rounded object-cover" />
-              <span v-else class="text-slate-400">—</span>
+              <UiTooltip v-if="row.gambar_url" :content="labelFile">
+                <button
+                  type="button"
+                  :aria-label="labelFile"
+                  class="block rounded transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2"
+                  :data-testid="tid(`file-${row.id}`)"
+                  @click="bukaPratinjau(row)"
+                >
+                  <GambarKonten :path="row.gambar_url" :alt="row.keterangan || nama" class="h-12 w-24 rounded object-cover" />
+                </button>
+              </UiTooltip>
+              <span v-else class="text-slate-400" :data-testid="tid(`file-kosong-${row.id}`)">—</span>
             </td>
             <td class="px-4 py-3 text-slate-800">{{ row.keterangan || '—' }}</td>
-            <td class="whitespace-nowrap px-4 py-3 text-slate-700">{{ fmt(row.tgl_mulai) }}{{ jenis === 'popup' && row.jam_mulai ? ` ${row.jam_mulai}` : '' }} – {{ fmt(row.tgl_akhir) }}{{ jenis === 'popup' && row.jam_akhir ? ` ${row.jam_akhir}` : '' }}</td>
+            <td class="whitespace-nowrap px-4 py-3 text-slate-700" :data-testid="tid(`periode-${row.id}`)">{{ fmt(row.tgl_mulai) }}{{ jenis === 'popup' && row.jam_mulai ? ` ${row.jam_mulai}` : '' }} s.d. {{ fmt(row.tgl_akhir) }}{{ jenis === 'popup' && row.jam_akhir ? ` ${row.jam_akhir}` : '' }}</td>
             <td class="max-w-[14rem] px-4 py-3" :data-testid="tid(`tautan-${row.id}`)">
               <a
                 v-if="row.url"
@@ -282,6 +306,15 @@ onMounted(() => {
       :opsi-unit-satker="opsiUnitSatker"
       @saved="onSaved"
     />
+
+    <UiFormDialog v-model:open="pratinjauOpen" :title="labelFile" :description="pratinjau?.keterangan || ''" size="lg" :testid="tid('pratinjau')">
+      <GambarKonten
+        v-if="pratinjau?.gambar_url"
+        :path="pratinjau.gambar_url"
+        :alt="pratinjau.keterangan || nama"
+        class="mx-auto max-h-[70vh] w-full rounded-v5-md object-contain"
+      />
+    </UiFormDialog>
 
     <ConfirmDialog
       v-model:open="confirm.open"

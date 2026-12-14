@@ -106,3 +106,99 @@ describe('mapRow (DBV-032 §3.1/3.3)', () => {
     expect([banner.tgl_mulai, banner.jam_mulai]).toEqual(['2026-03-01', ''])
   })
 })
+
+describe('KontenGambarKelolaView — kolom File & periode (CR-264)', () => {
+  const GambarStub = { props: ['path', 'alt'], template: '<img data-gambar :data-path="path" :alt="alt" />' }
+
+  function pasangFile(jenis: 'popup' | 'banner') {
+    return mount(KontenGambarKelolaView, {
+      props: { jenis },
+      global: { stubs: { KontenGambarFormDialog: true, GambarKonten: GambarStub } },
+      attachTo: document.body,
+    })
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    document.body.innerHTML = ''
+    svc.opsiUnitSatker.mockResolvedValue([])
+    svc.list.mockResolvedValue({
+      items: [
+        baris({ id: '1', gambar_url: 'konten/popup/1/gambar', tgl_mulai: '2026-11-10', tgl_akhir: '2026-12-11', jam_mulai: '08:00', jam_akhir: '17:00' }),
+        baris({ id: '2', gambar_url: null, keterangan: 'Tanpa gambar', tgl_mulai: '2026-11-10', tgl_akhir: '2026-12-11' }),
+      ],
+      total: 2,
+    })
+  })
+
+  it.each([
+    ['popup', 'File Pop Up'],
+    ['banner', 'File Banner'],
+  ] as const)('%s: judul kolom "File"; thumbnail di tombol bertooltip & aria-label "%s"; tanpa gambar "—"', async (jenis, teks) => {
+    const w = pasangFile(jenis)
+    await flushPromises()
+    const th = w.findAll('thead th').map((t) => t.text())
+    expect(th[0]).toBe('File')
+    expect(th).not.toContain('Gambar')
+    const tombol = w.get(`[data-testid="konten-${jenis}-file-1"]`)
+    expect(tombol.element.tagName).toBe('BUTTON')
+    expect(tombol.attributes('aria-label')).toBe(teks)
+    expect(tombol.attributes('data-tooltip')).toBe(teks)
+    expect(tombol.attributes('title')).toBeUndefined()
+    expect(tombol.find('img[data-gambar]').attributes('data-path')).toBe('konten/popup/1/gambar')
+    // tooltip muncul saat fokus keyboard
+    ;(tombol.element as HTMLElement).focus()
+    tombol.element.dispatchEvent(new FocusEvent('focus'))
+    await flushPromises()
+    expect(document.body.querySelector('[data-testid="ui-tooltip"]')?.textContent).toContain(teks)
+    // baris tanpa gambar: "—" tanpa tombol
+    expect(w.find(`[data-testid="konten-${jenis}-file-2"]`).exists()).toBe(false)
+    expect(w.get(`[data-testid="konten-${jenis}-file-kosong-2"]`).text()).toBe('—')
+    w.unmount()
+  })
+
+  it('klik membuka pratinjau gambar besar di dialog berjudul teks legacy; Esc menutup dan fokus kembali ke tombol', async () => {
+    const w = pasangFile('popup')
+    await flushPromises()
+    const tombol = w.get('[data-testid="konten-popup-file-1"]').element as HTMLButtonElement
+    tombol.focus()
+    tombol.click()
+    await flushPromises()
+    const dlg = document.body.querySelector<HTMLElement>('[data-testid="konten-popup-pratinjau"]')!
+    expect(dlg.getAttribute('role')).toBe('dialog')
+    expect(document.getElementById(dlg.getAttribute('aria-labelledby')!)?.textContent).toBe('File Pop Up')
+    expect(dlg.querySelector('img[data-gambar]')?.getAttribute('data-path')).toBe('konten/popup/1/gambar')
+    ;(document.activeElement ?? dlg).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await flushPromises()
+    await new Promise((r) => setTimeout(r, 0))
+    expect(document.body.querySelector('[data-testid="konten-popup-pratinjau"]')).toBeNull()
+    expect(document.activeElement).toBe(tombol)
+    w.unmount()
+  })
+
+  it.each(['Enter', ' '])('tombol File native: %j (keydown → klik native) membuka pratinjau', async (key) => {
+    const w = pasangFile('banner')
+    await flushPromises()
+    const tombol = w.get('[data-testid="konten-banner-file-1"]')
+    expect(tombol.attributes('type')).toBe('button')
+    await tombol.trigger('keydown', { key })
+    // <button> native mengubah Enter/Spasi menjadi click di peramban; jsdom tidak, jadi klik disimulasikan.
+    await tombol.trigger('click')
+    await flushPromises()
+    expect(document.body.querySelector('[data-testid="konten-banner-pratinjau"]')).not.toBeNull()
+    w.unmount()
+  })
+
+  it('periode memakai "s.d.": popup dengan jam, banner tanpa jam', async () => {
+    const p = pasangFile('popup')
+    await flushPromises()
+    expect(p.get('[data-testid="konten-popup-periode-1"]').text()).toBe('10 Nov 2026 08:00 s.d. 11 Des 2026 17:00')
+    expect(p.get('[data-testid="konten-popup-periode-2"]').text()).toBe('10 Nov 2026 s.d. 11 Des 2026')
+    p.unmount()
+    const b = pasangFile('banner')
+    await flushPromises()
+    expect(b.get('[data-testid="konten-banner-periode-1"]').text()).toBe('10 Nov 2026 s.d. 11 Des 2026')
+    expect(b.text()).not.toContain(' – ')
+    b.unmount()
+  })
+})
