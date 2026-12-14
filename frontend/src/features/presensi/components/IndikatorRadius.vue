@@ -57,19 +57,20 @@ const warna = computed(() => (props.dalamRadius === null ? '#64748b' : props.dal
   <figure class="flex flex-col items-center gap-2" data-testid="indikator-radius">
     <svg
       :viewBox="`0 0 ${UKURAN} ${UKURAN}`"
-      class="h-44 w-44"
+      class="h-40 w-40"
       role="img"
       :aria-label="`Diagram radius ${lokasi.nama} ${lokasi.radius} meter${posisi ? '' : ', posisi perangkat belum terbaca'}`"
     >
-      <rect :width="UKURAN" :height="UKURAN" rx="16" fill="#f8fafc" />
-      <circle :cx="PUSAT" :cy="PUSAT" :r="rPx" :fill="`${warna}1f`" :stroke="warna" stroke-width="2" stroke-dasharray="6 4" />
+      <rect :width="UKURAN" :height="UKURAN" rx="16" fill="#eef1f8" />
+      <!-- CR-272: lingkaran radius berisi penuh sesudah dinilai (Figma A-01); sebelum dinilai tetap garis putus abu. -->
+      <circle :cx="PUSAT" :cy="PUSAT" :r="rPx" :fill="dalamRadius === null ? `${warna}1f` : warna" :stroke="warna" stroke-width="2" :stroke-dasharray="dalamRadius === null ? '6 4' : undefined" />
       <circle :cx="PUSAT" :cy="PUSAT" r="4" fill="#2D3F9A" /><!-- CR-195: brand.primary V5 (dulu #1e3a5f) -->
       <template v-if="titik">
         <line :x1="PUSAT" :y1="PUSAT" :x2="titik.x" :y2="titik.y" :stroke="warna" stroke-width="1.5" :stroke-dasharray="titik.dijepit ? '3 3' : undefined" />
         <circle :cx="titik.x" :cy="titik.y" r="7" :fill="warna" stroke="#fff" stroke-width="2" data-testid="indikator-perangkat" />
       </template>
     </svg>
-    <figcaption class="flex flex-wrap justify-center gap-x-3 text-caption text-slate-500">
+    <figcaption class="flex flex-wrap justify-center gap-x-3 text-[0.75rem] leading-4 text-v5-text-muted">
       <span class="inline-flex items-center gap-1"><span class="inline-block h-2 w-2 rounded-full bg-brand-primary" aria-hidden="true" />{{ lokasi.nama }}</span>
       <span class="inline-flex items-center gap-1"><span class="inline-block h-2 w-2 rounded-full" :style="{ background: warna }" aria-hidden="true" />Posisi Anda</span>
       <span v-if="titik?.dijepit">(di luar skala)</span>
