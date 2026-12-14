@@ -41,7 +41,8 @@ const JENIS_OPSI: SelectOption[] = [
 const filterUnit = computed(() => auth.role !== null && STATUS_LAYANAN_FILTER_UNIT_ROLES.includes(auth.role))
 
 const data = ref<LayananStatusResponse | null>(null)
-const memuat = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const memuat = ref(true)
 const errorMuat = ref('')
 const page = ref(1)
 const perPage = ref('10')
@@ -179,7 +180,7 @@ function onAction(key: string, row: LayananStatusItem): void {
         <UiStateMessage v-if="errorMuat" type="error" :title="errorMuat" data-testid="layanan-status-error">
           <template #actions><UiButton @click="muat">Muat Ulang</UiButton></template>
         </UiStateMessage>
-        <LayananStatusTable v-else :items="data?.items ?? []" :memuat="memuat" @action="onAction" />
+        <LayananStatusTable v-else :items="data?.items ?? []" :memuat="memuat || data === null" @action="onAction" />
 
         <UiPagination v-if="data && data.total > Number(perPage)" v-model:page="page" class="p-4" :per-page="Number(perPage)" :total="data.total" />
       </UiCard>

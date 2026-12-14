@@ -533,3 +533,35 @@ describe('PmkPage — V5 (CR-252)', () => {
     expect(q('[data-testid="arsip-pmk-error"]')?.textContent).toContain('tidak ditemukan')
   })
 })
+
+describe('PmkPage — kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  async function mountTanpaTunggu() {
+    loginAs(Role.PEGAWAI as never)
+    const router = createShellRouter()
+    router.addRoute({ path: '/layanan/pmk', name: 'layanan-pmk', component: PmkPage })
+    await router.push('/layanan/pmk?tab=saya')
+    await router.isReady()
+    return mount(PmkPage, { global: { plugins: [router] }, attachTo: document.body })
+  }
+
+  it('daftar tertunda: bukan teks kosong; sesudah respons kosong: teks kosong tampil', async () => {
+    let selesai!: (v: PmkListResponse) => void
+    svc.list.mockReturnValue(new Promise((r) => (selesai = r)))
+    const w = await mountTanpaTunggu()
+    expect(w.find('[data-testid="pmk-empty"]').exists()).toBe(false)
+    await flushPromises()
+    expect(w.find('[data-testid="pmk-empty"]').exists()).toBe(false)
+
+    selesai({ items: [], total: 0, page: 1, per_page: 20, mode: 'saya', can_create: true, can_process: false } as PmkListResponse)
+    await flushPromises()
+    expect(w.find('[data-testid="pmk-empty"]').exists()).toBe(true)
+  })
+
+  it('galat muat: hanya galat, tanpa teks kosong', async () => {
+    svc.list.mockRejectedValue(apiError(500))
+    const w = await mountTanpaTunggu()
+    await flushPromises()
+    expect(w.find('[data-testid="pmk-error"]').exists()).toBe(true)
+    expect(w.find('[data-testid="pmk-empty"]').exists()).toBe(false)
+  })
+})

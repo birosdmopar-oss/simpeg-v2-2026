@@ -66,3 +66,32 @@ describe('HistoriApprovalTab CR-241', () => {
     expect(wrapper.find('[data-testid="histori-buka-pendidikan-5"]').exists()).toBe(true)
   })
 })
+
+describe('HistoriApprovalTab — kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  async function mountTanpaTunggu() {
+    const router = createShellRouter()
+    await router.push('/')
+    return mount(HistoriApprovalTab, { global: { plugins: [router] }, attachTo: document.body })
+  }
+
+  it('daftar tertunda: bukan teks kosong; sesudah respons kosong: teks kosong tampil', async () => {
+    let selesai!: (v: Awaited<ReturnType<typeof histori>>) => void
+    histori.mockReturnValue(new Promise((r) => (selesai = r)))
+    const w = await mountTanpaTunggu()
+    expect(w.find('[data-testid="histori-empty"]').exists()).toBe(false)
+    await flushPromises()
+    expect(w.find('[data-testid="histori-empty"]').exists()).toBe(false)
+
+    selesai({ ...dasar, items: [], total: 0 })
+    await flushPromises()
+    expect(w.find('[data-testid="histori-empty"]').exists()).toBe(true)
+  })
+
+  it('galat muat: hanya galat, tanpa teks kosong', async () => {
+    histori.mockResolvedValue({ ...dasar, items: [], total: 0 }).mockRejectedValueOnce({ status: 500, message: 'Server sibuk.', errors: null, isNetworkError: false, original: new Error('Server sibuk.') })
+    const w = await mountTanpaTunggu()
+    await flushPromises()
+    expect(w.find('[data-testid="histori-galat"]').exists()).toBe(true)
+    expect(w.find('[data-testid="histori-empty"]').exists()).toBe(false)
+  })
+})

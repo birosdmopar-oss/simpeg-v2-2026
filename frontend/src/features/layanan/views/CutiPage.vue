@@ -65,7 +65,8 @@ const data = ref<CutiListResponse | null>(null)
 const page = ref(1)
 const search = ref('')
 const status = ref('')
-const memuat = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const memuat = ref(true)
 const errorMuat = ref('')
 /** CR-248: tipe state galat muat daftar (`offline` = Coba Lagi, selain itu Muat Ulang). */
 const tipeGalat = ref<StateMessageType>('error')
@@ -212,7 +213,7 @@ useFokusPemicu(aksi.hapusOpen, selectorMenuCuti)
         <CutiTable
           v-else
           :items="data?.items ?? []"
-          :memuat="memuat"
+          :memuat="memuat || data === null"
           :tampilkan-pegawai="tampilkanPegawai"
           :busy-id="aksi.busyId.value"
           :ada-filter="adaFilter"
