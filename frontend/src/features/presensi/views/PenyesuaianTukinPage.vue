@@ -14,7 +14,7 @@ import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiBadge, UiButton, UiNotice, UiPagination, UiSearchInput, UiSelect, UiTextField, UiTableSkeleton, useToast } from '@/shared/ui'
+import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiSelect, UiStateMessage, UiTableSkeleton, UiTextField, useToast } from '@/shared/ui'
 
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 
@@ -156,78 +156,92 @@ async function hapus(): Promise<void> {
 }
 
 onMounted(() => void muat())
+
+// CR-278: sel tabel V5.
+const TH = 'whitespace-nowrap border-y border-v5-border-subtle bg-slate-50 px-4 py-3 text-[0.75rem] font-normal leading-4 text-v5-text-muted first:pl-5 last:pr-5'
+const TD = 'border-b border-v5-border-subtle px-4 py-4 text-[0.875rem] leading-5 text-v5-text first:pl-5 last:pr-5'
+const adaSaring = computed(() => nip.value.trim() !== '' || bulan.value !== '' || status.value !== '')
 </script>
 
 <template>
   <RedesignShell :breadcrumbs="crumbs">
-    <div class="page-fill flex flex-col gap-5" data-testid="penyesuaian-tukin-page">
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 class="text-h2 font-semibold text-slate-900">Penyesuaian Tukin</h1>
-          <p class="text-body2 text-v5-text-secondary">Penyesuaian persen Tukin per NIP dan rentang bulan. Hanya Super Admin.</p>
+    <!-- CR-278: tampilan V5 (Figma Fase 5 F-01) — satu kartu kaca "Penyesuaian Tukin" dengan Tambah Penyesuaian di header,
+         filter berlabel, tabel V5 selebar kartu, kosong lewat UiStateMessage. Alur, aksi ⋮, dan API tidak berubah. -->
+    <div class="page-fill flex flex-col gap-4" data-testid="penyesuaian-tukin-page">
+      <h1 class="sr-only">Penyesuaian Tukin</h1>
+
+      <UiCard glass title="Penyesuaian Tukin" flush fill class="flex min-h-0 flex-1 flex-col" data-testid="penyesuaian-tukin-panel">
+        <template #actions>
+          <UiButton appearance="v5" data-testid="penyesuaian-tukin-tambah" @click="tambah">
+            <Plus class="h-4 w-4" aria-hidden="true" /> Tambah Penyesuaian
+          </UiButton>
+        </template>
+
+        <div class="shrink-0 space-y-4 border-t border-white/60 px-5 pb-4 pt-4">
+          <p class="text-[0.875rem] leading-5 text-v5-text-secondary">Penyesuaian persen Tukin per NIP dan rentang bulan. Hanya Super Admin.</p>
+          <UiNotice v-if="failure" appearance="v5" tone="danger" data-testid="penyesuaian-tukin-failure">{{ failure }}</UiNotice>
+          <div class="flex flex-wrap items-end gap-3">
+            <div class="min-w-[12.5rem] flex-1">
+              <p class="mb-1.5 text-[0.875rem] font-medium leading-5 text-v5-text" aria-hidden="true">Cari NIP</p>
+              <UiSearchInput v-model="nip" placeholder="Cari NIP" label="Cari NIP" data-testid="penyesuaian-tukin-cari" />
+            </div>
+            <UiTextField v-model="bulan" type="month" label="Bulan berlaku" class="w-full sm:w-52" data-testid="penyesuaian-tukin-bulan" />
+            <UiSelect
+              v-model="status"
+              :options="OPSI_STATUS_FILTER"
+              clearable
+              placeholder="Semua Status"
+              aria-label="Filter status"
+              class="w-full sm:w-44"
+              data-testid="penyesuaian-tukin-status-filter"
+            />
+          </div>
         </div>
-        <UiButton data-testid="penyesuaian-tukin-tambah" @click="tambah">
-          <Plus class="h-4 w-4" aria-hidden="true" /> Tambah Penyesuaian
-        </UiButton>
-      </div>
 
-      <UiNotice v-if="failure" tone="danger" data-testid="penyesuaian-tukin-failure">{{ failure }}</UiNotice>
-
-      <div class="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-3">
-        <UiSearchInput v-model="nip" placeholder="Cari NIP" label="Cari NIP" class="min-w-[12.5rem] flex-1" data-testid="penyesuaian-tukin-cari" />
-        <UiTextField v-model="bulan" type="month" label="Bulan berlaku" class="w-52" data-testid="penyesuaian-tukin-bulan" />
-        <UiSelect
-          v-model="status"
-          :options="OPSI_STATUS_FILTER"
-          clearable
-          size="sm"
-          placeholder="Semua Status"
-          aria-label="Filter status"
-          class="w-44"
-          data-testid="penyesuaian-tukin-status-filter"
-        />
-      </div>
-
-      <div ref="tableScroller" class="table-fill scrollbar-slim overflow-x-auto rounded-2xl border border-slate-200 bg-white" @scroll.passive="updateActionsShadow">
-        <table class="min-w-full text-sm" data-testid="penyesuaian-tukin-tabel">
-          <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
-            <tr>
-              <th class="whitespace-nowrap px-4 py-3">NIP</th>
-              <th class="min-w-[12rem] px-4 py-3">Nama Pegawai</th>
-              <th class="min-w-[14rem] px-4 py-3">Periode</th>
-              <th class="whitespace-nowrap px-4 py-3 text-right">Persen</th>
-              <th class="min-w-[14rem] px-4 py-3">Alasan</th>
-              <th class="whitespace-nowrap px-4 py-3">Status</th>
-              <th class="sticky right-0 z-10 whitespace-nowrap bg-slate-50 px-4 py-3 text-right" :class="{ 'shadow-sticky-end': actionsShadow }">Aksi</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            <!-- CR-082 (T5A-04): baris lama tetap terpasang selama muat ulang (Aktifkan/Nonaktifkan memuat ulang daftar). -->
-            <tr v-if="memuat && (!daftar || daftar.items.length === 0)">
-              <td colspan="7" class="p-0"><UiTableSkeleton :rows="6" :cols="7" /></td>
-            </tr>
-            <tr v-else-if="daftar && daftar.items.length === 0">
-              <td colspan="7" class="px-4 py-8 text-center text-slate-500" data-testid="penyesuaian-tukin-kosong">Tidak ada penyesuaian untuk filter ini.</td>
-            </tr>
-            <tr v-for="b in daftar?.items ?? []" v-else :key="b.id" class="group hover:bg-slate-50" :data-testid="`penyesuaian-tukin-baris-${b.id}`">
-              <td class="whitespace-nowrap px-4 py-3 tabular-nums text-slate-700">{{ b.nip }}</td>
-              <td class="px-4 py-3 font-medium text-slate-800">{{ b.nama || '-' }}</td>
-              <td class="px-4 py-3 text-slate-700">{{ periode(b) }}</td>
-              <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-slate-800">{{ formatPersen(b.persen) }}</td>
-              <td class="px-4 py-3 text-slate-600">{{ b.alasan }}</td>
-              <td class="px-4 py-3">
-                <UiBadge :tone="b.status === 1 ? 'success' : 'neutral'" size="sm" :data-testid="`penyesuaian-tukin-status-${b.id}`">
-                  {{ b.status === 1 ? 'Aktif' : 'Nonaktif' }}
-                </UiBadge>
-              </td>
-              <td class="sticky right-0 z-10 bg-white px-4 py-3 text-right group-hover:bg-slate-50" :class="{ 'shadow-sticky-end': actionsShadow }">
-                <RowActionsMenu :actions="aksiBaris(b)" :label="labelAksi(b)" :testid="`penyesuaian-actions-${b.id}`" @select="onAksi(b, $event)" />
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <UiPagination v-if="daftar && daftar.total > PER_PAGE" v-model:page="page" :per-page="PER_PAGE" :total="daftar.total" />
+        <!-- CR-082 (T5A-04): baris lama tetap terpasang selama muat ulang (Aktifkan/Nonaktifkan memuat ulang daftar). -->
+        <div v-if="memuat && (!daftar || daftar.items.length === 0)" class="table-fill border-t border-v5-border-subtle" data-testid="penyesuaian-tukin-memuat">
+          <UiTableSkeleton :rows="6" :cols="7" />
+        </div>
+        <div v-else-if="daftar && daftar.items.length === 0" class="border-t border-v5-border-subtle p-5" data-testid="penyesuaian-tukin-kosong">
+          <UiStateMessage :type="adaSaring ? 'no-result' : 'no-data'" title="Tidak ada penyesuaian untuk filter ini." compact />
+        </div>
+        <div v-else ref="tableScroller" class="table-fill scrollbar-slim overflow-x-auto" @scroll.passive="updateActionsShadow">
+          <table class="w-full min-w-[56rem] border-collapse text-left" data-testid="penyesuaian-tukin-tabel">
+            <thead>
+              <tr>
+                <th scope="col" :class="TH">NIP</th>
+                <th scope="col" :class="[TH, 'min-w-[12rem]']">Nama Pegawai</th>
+                <th scope="col" :class="[TH, 'min-w-[14rem]']">Periode</th>
+                <th scope="col" :class="[TH, 'text-right']">Persen</th>
+                <th scope="col" :class="[TH, 'min-w-[14rem]']">Alasan</th>
+                <th scope="col" :class="TH">Status</th>
+                <th scope="col" :class="[TH, 'sticky right-0 z-10 text-right', { 'shadow-sticky-end': actionsShadow }]">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              <!-- Hover: baris dan sel Aksi sticky memakai nada yang sama (slate-50); sel sticky tetap opak. -->
+              <tr v-for="b in daftar?.items ?? []" :key="b.id" class="group hover:bg-slate-50" :data-testid="`penyesuaian-tukin-baris-${b.id}`">
+                <td :class="[TD, 'whitespace-nowrap tabular-nums text-v5-text-secondary']">{{ b.nip }}</td>
+                <td :class="[TD, 'font-medium']">{{ b.nama || '-' }}</td>
+                <td :class="[TD, 'text-v5-text-secondary']">{{ periode(b) }}</td>
+                <td :class="[TD, 'whitespace-nowrap text-right tabular-nums']">{{ formatPersen(b.persen) }}</td>
+                <td :class="[TD, 'text-v5-text-secondary']">{{ b.alasan }}</td>
+                <td :class="TD">
+                  <UiBadge :tone="b.status === 1 ? 'success' : 'neutral'" size="sm" dot :data-testid="`penyesuaian-tukin-status-${b.id}`">
+                    {{ b.status === 1 ? 'Aktif' : 'Nonaktif' }}
+                  </UiBadge>
+                </td>
+                <td :class="[TD, 'sticky right-0 z-10 bg-white text-right group-hover:bg-slate-50', { 'shadow-sticky-end': actionsShadow }]">
+                  <RowActionsMenu :actions="aksiBaris(b)" :label="labelAksi(b)" :testid="`penyesuaian-actions-${b.id}`" @select="onAksi(b, $event)" />
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div v-if="daftar && daftar.total > PER_PAGE" class="shrink-0 border-t border-v5-border-subtle p-4">
+          <UiPagination v-model:page="page" :per-page="PER_PAGE" :total="daftar.total" />
+        </div>
+      </UiCard>
 
       <PenyesuaianTukinFormDialog v-model:open="dialogOpen" :baris="barisEdit" @saved="onTersimpan" />
       <ConfirmDialog
