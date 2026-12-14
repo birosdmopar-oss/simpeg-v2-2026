@@ -37,13 +37,45 @@ export interface JenisDokumen {
   status: number
 }
 
-/** `GET referensi` (P, K) — hanya bagian yang dipakai irisan 1. */
+export type TingkatHukuman = 'ringan' | 'sedang' | 'berat' | 'sanksi_moral'
+
+/** Jenis hukuman aktif (`GET referensi` → `jenis_hukuman[untuk]`, DTO `JenisHukuman`). */
+export interface JenisHukuman {
+  id: number
+  untuk: 'PNS' | 'PPPK' | 'KE'
+  tingkat: TingkatHukuman
+  kelompok: '' | 'berlaku' | 'ditunda' | null
+  nama: string
+  dasar: string
+  masa_bulan: number
+  persen_tunkin: number | null
+  upaya: 'keberatan' | 'banding' | 'tidak_ada' | 'belum_ditetapkan'
+  blokir_kgb_pangkat: boolean
+  blokir_promosi: boolean
+  berdampak_keuangan: boolean
+  keterangan_keuangan: string | null
+  pemberhentian: boolean
+  status: number
+}
+
+/** Pejabat penetap pilihan Tahap 4: baris matriks aktif yang `ditetapkan` (AC-D05.5). */
+export interface PenetapMatriks {
+  id: number
+  penetap: string
+  level: string
+  pemutus: string
+}
+
+/** `GET referensi` (P, K) — bagian yang dipakai Tahap 1–5. */
 export interface ReferensiDisiplin {
   sumber: OpsiKode<number>[]
   pola: OpsiKode<number>[]
+  keterkaitan?: OpsiKode<string>[]
   kewenangan: OpsiKode<string>[]
   kode_alasan: KodeAlasan[]
   jenis_dokumen: JenisDokumen[]
+  jenis_hukuman?: Partial<Record<'PNS' | 'PPPK' | 'KE', JenisHukuman[]>>
+  penetap?: PenetapMatriks[]
 }
 
 export interface Terlapor {
@@ -128,6 +160,84 @@ export interface Verifikasi {
   diubah_pada: string | null
 }
 
+export type Peraturan = 'PP 94/2021' | 'Permenparekraf 10/2024'
+
+/** Butir ketentuan yang dilanggar (Tahap 3; `angka` DBV-504). */
+export interface Ketentuan {
+  peraturan: Peraturan
+  pasal: string
+  ayat: string | null
+  huruf: string | null
+  angka: string | null
+  label?: string
+}
+
+export interface SaranKetentuan extends Ketentuan {
+  label: string
+  dipilih: boolean
+}
+
+/** `isian.pemeriksaan` (Tahap 3, MAKE-506). */
+export interface Pemeriksaan {
+  pelaksanaan: 'bap' | 'tanpa' | null
+  indikasi_pidana: 'ada' | 'tidak' | null
+  pola_utama: number | null
+  pola_pendukung: number[]
+  keterkaitan: string | null
+  rekomendasi: 'terbukti' | 'tidak_terbukti' | null
+  dampak: 'unit' | 'instansi' | 'negara' | null
+  hal_memberatkan: string | null
+  hal_meringankan: string | null
+  ketentuan: Ketentuan[]
+  diktum_ketentuan: string | null
+  saran_ketentuan: SaranKetentuan[]
+  catatan_tabel: string | null
+  diubah_pada: string | null
+}
+
+export type UsulanTingkat = 'ringan' | 'sedang' | 'berat' | 'tidak_terbukti'
+
+/** `isian.analisis` (Tahap 4). */
+export interface Analisis {
+  usulan_tingkat: UsulanTingkat | null
+  pejabat: { id: number; penetap: string; pemutus: string; sah: boolean } | null
+  catatan_kepegawaian: string | null
+  catatan_hukum: string | null
+  diubah_pada: string | null
+}
+
+/** Snapshot jenis hukuman sesudah Tahap 5 selesai (FD-17). */
+export interface SnapshotHukuman {
+  nama: string
+  dasar: string
+  untuk: string
+  tingkat: string
+  upaya: string
+  masa_bulan: number
+  persen_tunkin: number | null
+  blokir_kgb_pangkat: boolean
+  blokir_promosi: boolean
+  berdampak_keuangan: boolean
+  pemberhentian: boolean
+}
+
+/** `isian.keputusan` (Tahap 5; penandatangan sebenarnya DBV-504, K-43 6a; aturan Plt/Plh K-44). */
+export interface Keputusan {
+  nomor: string | null
+  tanggal: string | null
+  hasil: 'terbukti' | 'tidak_terbukti' | null
+  pejabat_penetap: string | null
+  pemutus_keberatan: string | null
+  penandatangan: string | null
+  penandatangan_sebagai: 'plt' | 'plh' | null
+  id_jenis_hukuman: number | null
+  pelanggaran: string | null
+  dampak_keuangan: string | null
+  hukuman: SnapshotHukuman | null
+  diputus_pada: string | null
+  diubah_pada: string | null
+}
+
 export interface Kurang {
   isian: string[]
   dokumen: string[]
@@ -166,7 +276,12 @@ export interface Kasus {
 /** `GET kasus/{id}` — PIC lengkap; Biro Keuangan hanya `kasus` (DTO terbatas) + `dokumen`. */
 export interface DetailKasus {
   kasus: Kasus
-  isian?: { verifikasi: Verifikasi | null }
+  isian?: {
+    verifikasi: Verifikasi | null
+    pemeriksaan?: Pemeriksaan | null
+    analisis?: Analisis | null
+    keputusan?: Keputusan | null
+  }
   kelengkapan?: { kurang: Kurang; galat: Record<string, string> } | null
   dokumen: DokumenKasus[]
   pemeriksaan_otomatis?: {
@@ -239,4 +354,8 @@ export interface BarisDokumen {
   kode: string
   nama: string
   aktif: Dokumen | null
+  /** Kode alasan versi yang diizinkan (mis. D2.2 di Tahap 3 hanya K04, AC-D05.10); kosong = semua kelompok versi. */
+  alasanVersi?: string[]
+  /** Catatan singkat di bawah nama (mis. "Ganti dengan surat tugas perubahan"). */
+  catatan?: string
 }

@@ -1,17 +1,26 @@
 /** Fungsi murni modul Disiplin: teks kelengkapan, validasi berkas klien, langkah 1–9, tenggat. */
 import type { Step } from '@/shared/ui'
 
-import { BERKAS_EKSTENSI, BERKAS_MAKS_MB, LABEL_ISIAN, NAMA_TAHAP } from './constants'
-import type { IsianRegistrasi, Kasus, Keadaan, Kurang, KasusItem, Terlapor } from './types'
+import {
+  BERKAS_EKSTENSI,
+  BERKAS_MAKS_MB,
+  LABEL_ISIAN,
+  LABEL_ISIAN_TAHAP,
+  NAMA_PERATURAN,
+  NAMA_TAHAP,
+  TINGKAT_BUKAN_PLT,
+} from './constants'
+import type { IsianRegistrasi, JenisHukuman, Kasus, Keadaan, Ketentuan, Kurang, KasusItem, Terlapor } from './types'
 
 export const kurangKosong = (k: Kurang | null | undefined): boolean => !k || (k.isian.length === 0 && k.dokumen.length === 0)
 
 /** Butir "Lengkapi: …" (prototipe `stagePanel`): dokumen lebih dulu, lalu isian berlabel. */
-export function butirLengkapi(k: Kurang | null | undefined): string[] {
+export function butirLengkapi(k: Kurang | null | undefined, tahap?: number): string[] {
   if (!k) return []
   const butir: string[] = []
+  const khusus = tahap === undefined ? {} : (LABEL_ISIAN_TAHAP[tahap] ?? {})
   if (k.dokumen.length > 0) butir.push(`dokumen ${k.dokumen.join(', ')}`)
-  for (const isian of k.isian) butir.push(LABEL_ISIAN[isian] ?? isian)
+  for (const isian of k.isian) butir.push(khusus[isian] ?? LABEL_ISIAN[isian] ?? isian)
   return butir
 }
 
@@ -166,4 +175,52 @@ export function statusKepegawaian(t: Pick<Terlapor, 'jenis_asn' | 'pangkat_gol' 
   if (t.status_kepegawaian) return t.status_kepegawaian
   if (t.jenis_asn === 'PNS' && /\bCPNS\b/.test(t.pangkat_gol ?? '')) return 'CPNS'
   return t.jenis_asn
+}
+
+// ------------------------------------------------------------------ Tahap 3–5 (MAKE-507)
+
+/** Label butir ketentuan "Pasal 4 ayat (2) huruf f angka 2" (prototipe `ketLbl()`, BE `label()`). */
+export function labelKetentuan(k: Pick<Ketentuan, 'pasal' | 'ayat' | 'huruf' | 'angka'>): string {
+  return `Pasal ${k.pasal}${k.ayat ? ` ayat (${k.ayat})` : ''}${k.huruf ? ` huruf ${k.huruf}` : ''}${k.angka ? ` angka ${k.angka}` : ''}`
+}
+
+/** Kunci pembanding butir ketentuan (tanpa beda huruf besar; angka ikut dibandingkan, sama dengan BE). */
+export function kunciKetentuan(k: Ketentuan): string {
+  return [k.peraturan, k.pasal, k.ayat ?? '', k.huruf ?? '', k.angka ?? ''].join('|').toLowerCase()
+}
+
+/**
+ * Rumusan diktum dari daftar ketentuan (prototipe `ketDiktum()`): per peraturan "A, B dan C <nama peraturan>", kelompok dipisah
+ * "; ". Pratinjau klien; teks resmi dirangkai server (`diktum_ketentuan`).
+ */
+export function diktumKetentuan(daftar: Ketentuan[]): string {
+  const kelompok = new Map<string, string[]>()
+  for (const k of daftar) kelompok.set(k.peraturan, [...(kelompok.get(k.peraturan) ?? []), labelKetentuan(k)])
+  return [...kelompok.entries()]
+    .map(([per, a]) => `${a.length > 1 ? `${a.slice(0, -1).join(', ')} dan ${a[a.length - 1]}` : a[0]} ${NAMA_PERATURAN[per as keyof typeof NAMA_PERATURAN] ?? per}`)
+    .join('; ')
+}
+
+/** Body ketentuan untuk PATCH (tanpa `label`; kosong → null). */
+export function bodyKetentuan(daftar: Ketentuan[]): Ketentuan[] {
+  return daftar.map((k) => ({ peraturan: k.peraturan, pasal: k.pasal, ayat: k.ayat || null, huruf: k.huruf || null, angka: k.angka || null }))
+}
+
+/**
+ * K-44 (CR-265): petunjuk klien aturan Plt/Plh — true bila penandatangan Plt/Plh menjatuhkan hukuman tingkat sedang/berat.
+ * Aturan mengikat tetap di server (422 `errors.penandatangan_sebagai` saat selesaikan).
+ */
+export function melanggarPlt(sebagai: string | null | undefined, hasil: string | null | undefined, jenis: Pick<JenisHukuman, 'tingkat'> | null | undefined): boolean {
+  return (sebagai === 'plt' || sebagai === 'plh') && hasil === 'terbukti' && !!jenis && TINGKAT_BUKAN_PLT.includes(jenis.tingkat)
+}
+
+/** Jalur sesudah Tahap 5 (prototipe): tidak terbukti → 6 → 9 (K-43, AC-D07.15); terbukti → 6 → 7 (→ 8 bila berdampak keuangan) → 9. */
+export function jalurBerikutnya(hasil: string | null | undefined, berdampakKeuangan: boolean): string {
+  if (hasil === 'tidak_terbukti') return '6 Penyampaian → 9 Penutupan'
+  return `6 Penyampaian → 7 Eksekusi SDM${berdampakKeuangan ? ' → 8 Eksekusi Keuangan' : ''} → 9 Penutupan`
+}
+
+/** Hari kerja berlakunya keputusan sejak diterima: PNS 15 (PerBKN 6/2022 Ps 50), PPPK 10 (Permenparekraf 10/2024 Ps 26). */
+export function hariBerlaku(jenisAsn: string): { hari: number; dasar: string } {
+  return jenisAsn === 'PPPK' ? { hari: 10, dasar: 'Permenparekraf 10/2024 Ps 26' } : { hari: 15, dasar: 'PerBKN 6/2022 Ps 50' }
 }
