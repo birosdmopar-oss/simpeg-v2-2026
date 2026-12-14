@@ -56,7 +56,9 @@ const tujuanTiket = computed(() => tujuanEntriTiket(haloState.ringkasan))
 
 <template>
   <RedesignShell :breadcrumbs="crumbs">
-    <UiCard title="Notifikasi" class="page-fill" fill data-testid="notifikasi-page">
+    <!-- CR-265: `page-fill` di pembungkus (bukan di UiCard: `overflow-hidden` UiCard mengalahkan gulir cadangan `.page-fill`). -->
+    <div class="page-fill flex flex-col">
+    <UiCard title="Notifikasi" fill data-testid="notifikasi-page">
       <RouterLink
         v-if="jumlahTiket > 0"
         :to="tujuanTiket"
@@ -79,5 +81,6 @@ const tujuanTiket = computed(() => tujuanEntriTiket(haloState.ringkasan))
       <HistoryPengajuanTab v-if="tab === 'pengajuan'" />
       <DaftarNotifikasiTab v-else :boleh-hapus="bolehHapus" />
     </UiCard>
+    </div>
   </RedesignShell>
 </template>

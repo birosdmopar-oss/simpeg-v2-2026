@@ -132,8 +132,8 @@ async function hapus(): Promise<void> {
 </script>
 
 <template>
-  <div data-testid="notifikasi-daftar">
-    <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+  <div class="flex min-h-0 flex-1 flex-col" data-testid="notifikasi-daftar">
+    <div class="mb-4 flex shrink-0 flex-wrap items-end justify-between gap-3">
       <div class="w-full max-w-xs">
         <UiSelect v-model="status" label="Tampilkan" :options="STATUS_OPSI" data-testid="notifikasi-filter-status" />
       </div>
@@ -144,7 +144,7 @@ async function hapus(): Promise<void> {
 
     <UiNotice v-if="notice" :tone="notice.tone" class="mb-4" data-testid="notifikasi-notice">{{ notice.text }}</UiNotice>
 
-    <div class="scrollbar-slim overflow-x-auto">
+    <div class="table-fill scrollbar-slim overflow-x-auto">
       <table class="w-full min-w-[44rem] border-collapse text-left text-body1" data-testid="notifikasi-table">
         <thead>
           <tr class="border-b border-slate-200 text-body2 font-semibold text-slate-900">

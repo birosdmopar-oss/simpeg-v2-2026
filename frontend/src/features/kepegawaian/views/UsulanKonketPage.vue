@@ -200,7 +200,9 @@ const STATUS_OPSI = [
 
 <template>
   <RedesignShell :breadcrumbs="crumbs">
-    <UiCard title="Konfirmasi Ketidakhadiran" class="page-fill" fill>
+    <!-- CR-265: `page-fill` di pembungkus (bukan di UiCard). -->
+    <div class="page-fill flex flex-col">
+    <UiCard title="Konfirmasi Ketidakhadiran" fill>
       <template #actions>
         <UiButton v-if="opsi && data?.can_create" data-testid="konket-tambah" @click="tambah">
           <Plus class="h-4 w-4" aria-hidden="true" /> {{ admin ? 'Tambah' : 'Ajukan' }}
@@ -273,6 +275,7 @@ const STATUS_OPSI = [
 
       <UiPagination v-if="data && data.meta.total > PER_PAGE" v-model:page="page" class="mt-4" :per-page="PER_PAGE" :total="data.meta.total" />
     </UiCard>
+    </div>
 
     <KonketFormDialog v-if="opsi" v-model:open="formOpen" :opsi="opsi" :row="editing" @saved="onSaved" />
 

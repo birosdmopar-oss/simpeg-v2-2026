@@ -82,10 +82,10 @@ const galatKriteria = ref<Record<string, string>>({})
 /** Galat non-422 (500/jaringan) saat "Cari" pencarian lanjutan; tampil di dalam panel. */
 const galatCari = ref('')
 const mengekspor = ref(false)
-// CR-212: pola label ekspor seragam "<Format> (.<ekst>) — <isi>" (UiExportMenu).
+// CR-212 + CR-265: item ekspor dua baris "<Format> (.<ekst>)" + keterangan kecil (UiExportMenu).
 const EXPORT_FORMATS = [
-  { key: 'xlsx' as const, isi: 'Kolom tampil sesuai filter' },
-  { key: 'csv' as const, isi: 'Kolom tampil sesuai filter' },
+  { key: 'xlsx' as const, isi: 'Sesuai filter dan kolom yang tampil' },
+  { key: 'csv' as const, isi: 'Sesuai filter dan kolom yang tampil' },
 ]
 /** Status bawaan Aktif (legacy list.php initComplete; keputusan user 13-10-2026 Q-M6-3). */
 const BAWAAN: PegawaiFilter = { status: '1', id_unit: '', id_satker: '', id_jenis_pegawai: '', sort: 'nama', order: 'asc' }

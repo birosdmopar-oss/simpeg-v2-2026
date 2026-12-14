@@ -5,10 +5,11 @@
  * yang benar-benar tersedia; komponen ini hanya memilih, eksekusi ekspor tetap di halaman lewat event `select`.
  *
  * Pola (usulan reviewer CR-212, diputus Horii saat review):
- * - **Satu pilihan** → tombol langsung "Ekspor Excel" / "Ekspor PDF" / "Ekspor CSV" berikon unduh, tooltip berekstensi
- *   + isi (".xlsx — Daftar tag", terhubung `aria-describedby`).
- * - **Lebih dari satu** (format atau varian) → tombol "Ekspor" ber-chevron membuka menu; item berpola
- *   "<Format> (.<ekst>) — <isi/varian>", mis. "Excel (.xlsx) — Harian, seluruh lingkup".
+ * - **Satu pilihan** → tombol langsung "Ekspor Excel" / "Ekspor PDF" / "Ekspor CSV" berikon unduh, tooltip format + isi
+ *   ("Excel (.xlsx): Daftar tag", terhubung `aria-describedby`).
+ * - **Lebih dari satu** (format atau varian) → tombol "Ekspor" ber-chevron membuka menu; tiap item dua baris (CR-265, putusan
+ *   Horii 14-12): baris utama "<Format> (.<ekst>)" (mis. "Excel (.xlsx)") dan di bawahnya keterangan kecil abu (huruf awal
+ *   kapital), tanpa tanda "—". Nama aksesibel item = format + keterangan.
  * - Item boleh `disabled` (mis. PDF terkunci karena terlalu banyak baris; alasannya ditulis halaman di dekat tombol).
  * - `select` memancarkan `(key, id)`; `id` membedakan varian berformat sama (bawaan = `key`).
  * - `label` per format hanya untuk kasus khusus; bawaannya disusun dari `key` + `isi` supaya polanya sama di semua tabel.
@@ -46,13 +47,25 @@ const emit = defineEmits<{ select: [format: ExportFormat['key'], id: string] }>(
 
 const NAMA_FORMAT: Record<ExportFormat['key'], string> = { pdf: 'PDF', xlsx: 'Excel', csv: 'CSV' }
 
-/** "Excel (.xlsx) — Harian, seluruh lingkup" (atau tanpa "— isi" bila isi kosong). */
-function labelItem(f: ExportFormat): string {
-  return f.label ?? `${NAMA_FORMAT[f.key]} (.${f.key})${f.isi ? ` — ${f.isi}` : ''}`
+const kapital = (t: string): string => (t === '' ? t : t.charAt(0).toUpperCase() + t.slice(1))
+
+/** Baris utama item: "Excel (.xlsx)" (atau `label` kasus khusus yang dipakai apa adanya). */
+function utamaItem(f: ExportFormat): string {
+  return f.label ?? `${NAMA_FORMAT[f.key]} (.${f.key})`
+}
+
+/** Keterangan kecil di bawahnya (huruf awal kapital); kosong bila `label` khusus dipakai atau isi kosong. */
+function keteranganItem(f: ExportFormat): string {
+  return f.label ? '' : kapital(f.isi ?? '')
 }
 
 const tunggal = computed(() => (props.formats.length === 1 ? props.formats[0] : null))
-const tooltipTunggal = computed(() => (tunggal.value ? `.${tunggal.value.key}${tunggal.value.isi ? ` — ${tunggal.value.isi}` : ''}` : ''))
+const tooltipTunggal = computed(() => {
+  const f = tunggal.value
+  if (!f) return ''
+  const utama = `${NAMA_FORMAT[f.key]} (.${f.key})`
+  return f.isi ? `${utama}: ${kapital(f.isi)}` : utama
+})
 
 function pilih(f: ExportFormat): void {
   if (props.disabled || props.loading || f.disabled) return
@@ -113,7 +126,10 @@ function pilih(f: ExportFormat): void {
         >
           <FileText v-if="format.key === 'pdf'" class="h-4 w-4 shrink-0 text-danger" aria-hidden="true" />
           <FileSpreadsheet v-else class="h-4 w-4 shrink-0 text-success-strong" aria-hidden="true" />
-          {{ labelItem(format) }}
+          <span class="min-w-0">
+            <span class="block text-body2 text-slate-700" data-ui="ekspor-utama">{{ utamaItem(format) }}</span>
+            <template v-if="keteranganItem(format)">{{ ' ' }}<span class="block text-[0.75rem] leading-4 text-slate-500" data-ui="ekspor-keterangan">{{ keteranganItem(format) }}</span></template>
+          </span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenuPortal>

@@ -13,8 +13,11 @@ const crumbs = [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Notifikasi
 
 <template>
   <RedesignShell :breadcrumbs="crumbs">
-    <UiCard title="Histori Approval" class="page-fill" fill data-testid="histori-approval-page">
-      <HistoriApprovalTab />
-    </UiCard>
+    <!-- CR-265: `page-fill` di pembungkus (bukan di UiCard). -->
+    <div class="page-fill flex flex-col">
+      <UiCard title="Histori Approval" fill data-testid="histori-approval-page">
+        <HistoriApprovalTab />
+      </UiCard>
+    </div>
   </RedesignShell>
 </template>
