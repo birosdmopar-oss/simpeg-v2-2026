@@ -166,12 +166,12 @@ describe('LaporanPage', () => {
     expect(wrapper.text()).toContain('Komposisi per Unit Kerja Eselon I')
   })
 
-  it('CR-064 T4 + CR-212: satu format (Usia, tanpa PDF K-1) → tombol langsung "Ekspor Excel" berbahasa Indonesia, tooltip ".xlsx — isi"', async () => {
+  it('CR-064 T4 + CR-212: satu format (Usia, tanpa PDF K-1) → tombol langsung "Ekspor Excel" berbahasa Indonesia, tooltip "Excel (.xlsx): Isi"', async () => {
     const { wrapper } = await mountPage('usia')
     const tombol = wrapper.get('[data-testid="export-trigger"]')
     expect(tombol.text()).toBe('Ekspor Excel')
     expect(tombol.attributes('data-format')).toBe('xlsx')
-    expect(tombol.attributes('data-tooltip')).toBe('.xlsx — Jumlah pegawai sesuai lingkup')
+    expect(tombol.attributes('data-tooltip')).toBe('Excel (.xlsx): Jumlah pegawai sesuai lingkup')
     expect(wrapper.text()).not.toContain('Export')
     expect(document.body.textContent).not.toContain('Export')
   })
@@ -322,7 +322,7 @@ describe('LaporanPage — CR-225 (11 laporan, PDF/Cetak/Unduh semua)', () => {
     await tombol.trigger('click')
     await flushPromises()
     const item = [...document.body.querySelectorAll('[data-testid="export-menu"] [role="menuitem"]')].map((e) => e.textContent?.trim())
-    expect(item).toEqual(['Excel (.xlsx) — Jumlah pegawai sesuai lingkup', 'PDF (.pdf) — Jumlah pegawai sesuai lingkup'])
+    expect(item).toEqual(['Excel (.xlsx) Jumlah pegawai sesuai lingkup', 'PDF (.pdf) Jumlah pegawai sesuai lingkup'])
   })
 
   it('PDF mengunduh statistik/{jenis}/pdf dengan lingkup aktif', async () => {
