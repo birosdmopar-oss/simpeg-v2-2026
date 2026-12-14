@@ -70,3 +70,26 @@ describe('DiboBacaView', () => {
     w.unmount()
   })
 })
+
+describe('DiboBacaView — kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  it('selama daftar tertunda tidak ada teks kosong; sesudah respons kosong ada (CR-267)', async () => {
+    let selesai!: (v: unknown) => void
+    svc.list.mockReturnValue(new Promise((r) => (selesai = r)))
+    const w = mount(DiboBacaView)
+    expect(w.find('[data-testid="dibo-kosong"]').exists()).toBe(false)
+    await flushPromises()
+    expect(w.find('[data-testid="dibo-kosong"]').exists()).toBe(false)
+    selesai({ items: [], total: 0 })
+    await flushPromises()
+    expect(w.find('[data-testid="dibo-kosong"]').exists()).toBe(true)
+    w.unmount()
+  })
+
+  it('galat muat tidak menampilkan teks kosong (CR-267)', async () => {
+    svc.list.mockRejectedValue(new AxiosError('x'))
+    const w = mount(DiboBacaView)
+    await flushPromises()
+    expect(w.find('[data-testid="dibo-kosong"]').exists()).toBe(false)
+    w.unmount()
+  })
+})

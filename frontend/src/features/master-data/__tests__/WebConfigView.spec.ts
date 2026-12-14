@@ -269,3 +269,28 @@ describe('WebConfigView — kolom Aksi sticky di layar sempit (ISSUE-029 / CR-05
     wrapper.unmount()
   })
 })
+
+describe('WebConfigView — kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  it('selama daftar tertunda tidak ada teks kosong; sesudah respons kosong ada (CR-267)', async () => {
+    let selesai!: (v: WebConfigItem[]) => void
+    vi.mocked(webConfigService.list).mockReset().mockReturnValue(new Promise((r) => (selesai = r)))
+    setActivePinia(createPinia())
+    const w = mount(WebConfigView, { attachTo: document.body })
+    expect(w.find('[data-testid="web-config-empty"]').exists()).toBe(false)
+    await flushPromises()
+    expect(w.find('[data-testid="web-config-empty"]').exists()).toBe(false)
+    selesai([])
+    await flushPromises()
+    expect(w.find('[data-testid="web-config-empty"]').exists()).toBe(true)
+    w.unmount()
+  })
+
+  it('galat muat tidak menampilkan teks kosong (CR-267)', async () => {
+    vi.mocked(webConfigService.list).mockReset().mockRejectedValue(new Error('x'))
+    setActivePinia(createPinia())
+    const w = mount(WebConfigView, { attachTo: document.body })
+    await flushPromises()
+    expect(w.find('[data-testid="web-config-empty"]').exists()).toBe(false)
+    w.unmount()
+  })
+})

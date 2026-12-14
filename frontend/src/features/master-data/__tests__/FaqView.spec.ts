@@ -297,3 +297,33 @@ describe('FaqView — U10 fokus (CR-199 R1)', () => {
     wrapper.unmount()
   })
 })
+
+describe('FaqView — kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  async function mountTanpaTunggu() {
+    const r = createRouter({ history: createMemoryHistory(), routes: [{ path: '/faq/:id?', name: 'faq', component: FaqView }] })
+    await r.push('/faq')
+    await r.isReady()
+    return mount(FaqView, { global: { plugins: [r] } })
+  }
+
+  it('selama pohon tertunda tidak ada teks kosong; sesudah respons kosong ada (CR-267)', async () => {
+    let selesai!: (v: FaqTopic[]) => void
+    vi.mocked(faqService.tree).mockReset().mockReturnValue(new Promise((r) => (selesai = r)))
+    const w = await mountTanpaTunggu()
+    expect(w.text()).not.toContain('Belum ada FAQ.')
+    await flushPromises()
+    expect(w.text()).not.toContain('Belum ada FAQ.')
+    selesai([])
+    await flushPromises()
+    expect(w.text()).toContain('Belum ada FAQ.')
+    w.unmount()
+  })
+
+  it('galat muat tidak menampilkan teks kosong (CR-267)', async () => {
+    vi.mocked(faqService.tree).mockReset().mockRejectedValue(new Error('x'))
+    const w = await mountTanpaTunggu()
+    await flushPromises()
+    expect(w.text()).not.toContain('Belum ada FAQ.')
+    w.unmount()
+  })
+})

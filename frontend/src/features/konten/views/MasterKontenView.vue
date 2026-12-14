@@ -28,7 +28,10 @@ const LABEL = { '1': 'Aktif', '2': 'Tidak Aktif', '10': 'Dihapus' } as const
 const KELAS = { '1': 'bg-green-100 text-green-800', '2': 'bg-slate-200 text-slate-600', '10': 'bg-red-100 text-red-700' } as const
 
 const items = ref<MasterKontenRow[]>([])
-const loading = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const loading = ref(true)
+/** CR-267: true hanya sesudah respons daftar berhasil; teks kosong tidak tampil sebelum muat/sesudah galat. */
+const dimuat = ref(false)
 const error = ref('')
 const notice = ref('')
 const busy = ref(false)
@@ -50,7 +53,9 @@ async function load(): Promise<void> {
   error.value = ''
   try {
     items.value = await svc.value.list()
+    dimuat.value = true
   } catch (e) {
+    dimuat.value = false
     error.value = pesan(e, `Gagal memuat ${judul.value.toLowerCase()}.`)
   } finally {
     loading.value = false
@@ -172,7 +177,7 @@ onMounted(() => void load())
           <tr v-if="loading">
             <td colspan="4" class="p-0"><UiTableSkeleton :rows="6" :cols="4" /></td>
           </tr>
-          <tr v-else-if="items.length === 0">
+          <tr v-else-if="dimuat && items.length === 0">
             <td colspan="4" class="px-4 py-8 text-center text-slate-500">Belum ada data.</td>
           </tr>
           <tr v-for="(row, i) in items" v-else :key="row.id" class="hover:bg-slate-50" :data-testid="`konten-${jenis}-row-${row.id}`">

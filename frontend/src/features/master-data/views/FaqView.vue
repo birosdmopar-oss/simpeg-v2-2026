@@ -31,7 +31,8 @@ const router = useRouter()
 const auth = useAuthStore()
 
 const topics = ref<FaqTopic[]>([])
-const treeLoading = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const treeLoading = ref(true)
 const treeError = ref('')
 /** CR-229: tipe State Message galat pohon (jaringan = offline). */
 const treeErrorType = ref<'offline' | 'error'>('error')

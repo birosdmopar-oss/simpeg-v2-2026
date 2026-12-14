@@ -106,3 +106,32 @@ describe('mapRow (DBV-032 §3.1/3.3)', () => {
     expect([banner.tgl_mulai, banner.jam_mulai]).toEqual(['2026-03-01', ''])
   })
 })
+
+describe('KontenGambarKelolaView — kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  const TEKS = 'yang cocok.'
+  beforeEach(() => {
+    vi.clearAllMocks()
+    svc.opsiUnitSatker.mockResolvedValue([])
+  })
+
+  it('selama daftar tertunda tidak ada teks kosong; sesudah respons kosong ada (CR-267)', async () => {
+    let selesai!: (v: unknown) => void
+    svc.list.mockReturnValue(new Promise((r) => (selesai = r)))
+    const w = pasang()
+    expect(w.text()).not.toContain(TEKS)
+    await flushPromises()
+    expect(w.text()).not.toContain(TEKS)
+    selesai({ items: [], total: 0 })
+    await flushPromises()
+    expect(w.text()).toContain(TEKS)
+    w.unmount()
+  })
+
+  it('galat muat tidak menampilkan teks kosong (CR-267)', async () => {
+    svc.list.mockRejectedValue(new Error('x'))
+    const w = pasang()
+    await flushPromises()
+    expect(w.text()).not.toContain(TEKS)
+    w.unmount()
+  })
+})

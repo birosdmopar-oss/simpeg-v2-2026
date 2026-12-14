@@ -22,7 +22,10 @@ const q = ref('')
 const jenis = ref('')
 const tahun = ref('')
 const opsiJenis = ref<SelectOption[]>([])
-const loading = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const loading = ref(true)
+/** CR-267: true hanya sesudah respons daftar berhasil; teks kosong tidak tampil sebelum muat/sesudah galat. */
+const dimuat = ref(false)
 const error = ref('')
 const mengunduh = ref('')
 
@@ -42,7 +45,9 @@ async function load(): Promise<void> {
     })
     items.value = r.items
     total.value = r.total
+    dimuat.value = true
   } catch (e) {
+    dimuat.value = false
     error.value = isApiError(e) ? e.message : 'Gagal memuat kamus kepegawaian.'
   } finally {
     loading.value = false
@@ -124,7 +129,7 @@ onMounted(async () => {
           <tr v-if="loading">
             <td colspan="5" class="p-0"><UiTableSkeleton :rows="6" :cols="5" /></td>
           </tr>
-          <tr v-else-if="items.length === 0">
+          <tr v-else-if="dimuat && items.length === 0">
             <td colspan="5" class="px-4 py-8 text-center text-slate-500" data-testid="dibo-kosong">Belum ada kamus kepegawaian yang cocok.</td>
           </tr>
           <tr v-for="row in items" v-else :key="row.id" class="hover:bg-slate-50" :data-testid="`dibo-row-${row.id}`">
