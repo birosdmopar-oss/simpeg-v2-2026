@@ -7,7 +7,8 @@
  * di storage browser. Gerbang rilis periode, status dibuka, dan isi slip seluruhnya dari server. Tata letak acuan PNG
  * Figma "UI Slip Gaji".
  */
-import { FileSearch, FileText, Lock, Printer } from 'lucide-vue-next'
+// CR-280: ikon keadaan mengikuti Figma B-01 — kaca pembesar (belum tersedia), pindai (sudah dibuka), dokumen (tersedia).
+import { FileText, Printer, ScanFace, Search } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
@@ -155,7 +156,7 @@ const TEKS = 'mt-2 text-[0.875rem] leading-[1.375rem] text-v5-text-secondary'
           </div>
 
           <div v-else-if="keadaan === 'belum-tersedia'" :class="TENGAH" data-testid="slip-belum-tersedia">
-            <span :class="[IKON, 'bg-warning-soft text-warning-strong']"><FileSearch class="h-6 w-6" aria-hidden="true" /></span>
+            <span :class="[IKON, 'bg-warning-soft text-warning-strong']"><Search class="h-6 w-6" aria-hidden="true" /></span>
             <h2 :class="JUDUL">Data Belum Tersedia</h2>
             <p :class="[TEKS, 'max-w-sm']">
               Data slip gaji untuk periode <strong class="font-semibold text-v5-text">{{ periode?.label }}</strong> belum tersedia. Silahkan pilih periode lain atau
@@ -164,7 +165,7 @@ const TEKS = 'mt-2 text-[0.875rem] leading-[1.375rem] text-v5-text-secondary'
           </div>
 
           <div v-else-if="keadaan === 'sudah-dibuka'" :class="TENGAH" data-testid="slip-sudah-dibuka">
-            <span :class="[IKON, 'bg-warning-soft text-warning-strong']"><Lock class="h-6 w-6" aria-hidden="true" /></span>
+            <span :class="[IKON, 'bg-warning-soft text-warning-strong']"><ScanFace class="h-6 w-6" aria-hidden="true" /></span>
             <h2 :class="JUDUL">Slip Gaji Sudah Dibuka</h2>
             <p :class="TEKS">Slip gaji periode <strong class="font-semibold text-v5-text">{{ periode?.label }}</strong> sudah pernah diakses pada</p>
             <p class="mt-3 rounded-full bg-v5-disabled px-4 py-1.5 text-[0.875rem] font-medium leading-5 text-v5-text" data-testid="slip-waktu-dibuka">
