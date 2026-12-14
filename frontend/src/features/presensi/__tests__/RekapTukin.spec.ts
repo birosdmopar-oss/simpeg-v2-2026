@@ -39,6 +39,8 @@ enableAutoUnmount(afterEach)
 
 const sukses = (data: unknown) => ({ status: 200, body: { status: 'success', data } })
 const galat = (status: number, errors?: Record<string, string[]>) => ({ status, body: { status: 'error', message: 'x', ...(errors ? { errors } : {}) } })
+import { useToast } from '@/shared/ui'
+const toastTeks = () => useToast().items.value.map((t) => `${t.type}|${t.message}`)
 const minta = (url: string) => server.permintaan.filter((p) => p.url === url)
 
 const baris = (nip: string, nama: string, ekstra: Record<string, unknown> = {}) => ({
@@ -76,6 +78,7 @@ const pilihFormat = async (f: string) => {
 }
 
 beforeEach(() => {
+  useToast().clear()
   server.balasan = {}
   server.permintaan = []
 })
@@ -168,6 +171,8 @@ describe('RekapTukinPage', () => {
     expect(minta('/presensi/tukin/rekap/xlsx')[0]!.params).toMatchObject({ unit_satker: '0' })
     expect(minta('/presensi/tukin/rekap/xlsx')[0]!.params).not.toHaveProperty('page')
     expect(simpan).toHaveBeenCalledWith({ blob: expect.any(Blob), nama: 'laporan_tukin_0_2026-10.xlsx' })
+    // CR-283: hasil ekspor lewat toast (pola CR-266).
+    expect(toastTeks()).toEqual(['success|Berkas laporan_tukin_0_2026-10.xlsx diunduh.'])
     simpan.mockRestore()
   })
 
@@ -179,7 +184,11 @@ describe('RekapTukinPage', () => {
     await bukaEkspor(wrapper)
     await pilihFormat('pdf')
 
-    expect(wrapper.get('[data-testid="rekap-ekspor-galat"]').text()).toContain('Persempit lingkup atau unduh XLSX.')
+    // CR-283: galat ekspor = toast error; notice lama tidak ada, galat-muat tidak muncul, tabel tetap.
+    expect(toastTeks()).toEqual(['error|Gagal mengekspor: Persempit lingkup atau unduh XLSX.'])
+    expect(wrapper.find('[data-testid="rekap-ekspor-galat"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="rekap-tukin-galat"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="tabel-rekap-tukin"]').exists()).toBe(true)
     expect(simpan).not.toHaveBeenCalled()
     simpan.mockRestore()
   })

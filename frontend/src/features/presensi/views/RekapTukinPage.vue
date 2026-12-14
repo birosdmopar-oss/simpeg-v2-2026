@@ -13,7 +13,7 @@ import { Role } from '@/features/auth/types'
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
 import { formatTanggalIndonesia as tgl } from '@/shared/utils/dateTime'
-import { UiButton, UiCard, UiExportMenu, UiNotice, UiPagination, UiSelect, UiStateMessage } from '@/shared/ui'
+import { UiButton, UiCard, UiExportMenu, UiNotice, UiPagination, UiSelect, UiStateMessage, useToast } from '@/shared/ui'
 
 import FilterLaporanBar from '../components/FilterLaporanBar.vue'
 import TabelRekapTukin from '../components/TabelRekapTukin.vue'
@@ -43,7 +43,8 @@ const data = ref<RekapTukin | null>(null)
 /** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
 const memuat = ref(true)
 const galat = ref('')
-const noticeEkspor = ref('')
+// CR-283 (keputusan Horii 14-12): hasil aksi unduh/ekspor lewat toast (pola CR-266); galat muat tetap di dalam halaman.
+const toast = useToast()
 const mengekspor = ref(false)
 let token = 0
 
@@ -73,11 +74,12 @@ watch(() => [filter.bulan, filter.idUnit, filter.idSatker, filter.jenisPegawai.j
 async function ekspor(format: string): Promise<void> {
   if (format !== 'xlsx' && format !== 'pdf') return
   mengekspor.value = true
-  noticeEkspor.value = ''
   try {
-    simpanBerkas(await rekapTukinService.ekspor(format as FormatEksporRekap, param.value, props.il))
+    const berkas = await rekapTukinService.ekspor(format as FormatEksporRekap, param.value, props.il)
+    simpanBerkas(berkas)
+    toast.success(`Berkas ${berkas.nama} diunduh.`)
   } catch (e) {
-    noticeEkspor.value = `Gagal mengekspor: ${pesanGalatRekap(e)}`
+    toast.error(`Gagal mengekspor: ${pesanGalatRekap(e)}`)
   } finally {
     mengekspor.value = false
   }
@@ -127,7 +129,6 @@ const mulaiNomor = computed(() => (filter.page - 1) * filter.perPage + 1)
             <div class="w-24"><UiSelect v-model="perPage" :options="perPageOpsi" aria-label="Jumlah baris" /></div>
           </div>
 
-          <UiNotice v-if="noticeEkspor" appearance="v5" tone="danger" data-testid="rekap-ekspor-galat">{{ noticeEkspor }}</UiNotice>
           <UiNotice v-if="data && data.jumlah_galat > 0" appearance="v5" tone="warning" data-testid="rekap-jumlah-galat">
             {{ data.jumlah_galat }} pegawai pada halaman ini tidak dapat dihitung; barisnya ditandai Galat.
           </UiNotice>

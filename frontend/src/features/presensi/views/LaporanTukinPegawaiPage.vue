@@ -13,7 +13,7 @@ import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
 import { formatTanggalIndonesia as tgl } from '@/shared/utils/dateTime'
-import { UiButton, UiCard, UiContentSkeleton, UiNotice, UiStateMessage, UiTextField } from '@/shared/ui'
+import { UiButton, UiCard, UiContentSkeleton, UiNotice, UiStateMessage, UiTextField, useToast } from '@/shared/ui'
 
 import LegendaStatusPresensi from '../components/LegendaStatusPresensi.vue'
 import TabelHarianTukin from '../components/TabelHarianTukin.vue'
@@ -45,7 +45,8 @@ const crumbs = computed(() => [{ label: 'Home', to: { name: 'home' } }, { label:
 const data = ref<LaporanTukinPegawai | null>(null)
 const memuat = ref(false)
 const galat = ref('')
-const noticeUnduh = ref('')
+// CR-283 (keputusan Horii 14-12): hasil aksi unduh/ekspor lewat toast (pola CR-266); galat muat tetap di dalam halaman.
+const toast = useToast()
 const mengunduh = ref(false)
 let token = 0
 
@@ -104,11 +105,12 @@ onBeforeRouteUpdate((tujuan) => {
 
 async function unduhPdf(): Promise<void> {
   mengunduh.value = true
-  noticeUnduh.value = ''
   try {
-    simpanBerkas(await laporanTukinService.pdf(nip.value, bulan.value))
+    const berkas = await laporanTukinService.pdf(nip.value, bulan.value)
+    simpanBerkas(berkas)
+    toast.success(`Berkas ${berkas.nama} diunduh.`)
   } catch (e) {
-    noticeUnduh.value = `Gagal mengunduh PDF: ${pesanGalatLaporan(e)}`
+    toast.error(`Gagal mengunduh PDF: ${pesanGalatLaporan(e)}`)
   } finally {
     mengunduh.value = false
   }
@@ -136,7 +138,6 @@ async function unduhPdf(): Promise<void> {
           <div class="w-full sm:max-w-xs"><UiTextField v-model="bulan" type="month" label="Bulan" placeholder="bb/tttt" required /></div>
 
           <div v-if="galat" data-testid="tukin-laporan-galat"><UiStateMessage type="error" :title="galat" compact /></div>
-          <UiNotice v-if="noticeUnduh" appearance="v5" tone="danger" data-testid="tukin-unduh-galat">{{ noticeUnduh }}</UiNotice>
           <UiContentSkeleton v-if="memuat && data === null" varian="detail" data-testid="tukin-memuat" />
 
           <template v-if="data">

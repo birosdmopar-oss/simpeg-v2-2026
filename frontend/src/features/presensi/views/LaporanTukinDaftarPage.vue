@@ -12,7 +12,7 @@ import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { Role } from '@/features/auth/types'
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiButton, UiCard, UiNotice, UiPagination, UiSelect, UiStateMessage } from '@/shared/ui'
+import { UiButton, UiCard, UiPagination, UiSelect, UiStateMessage, useToast } from '@/shared/ui'
 
 import DaftarPegawaiTukinTable from '../components/DaftarPegawaiTukinTable.vue'
 import FilterLaporanBar from '../components/FilterLaporanBar.vue'
@@ -36,7 +36,8 @@ const data = ref<DaftarPegawaiTukin | null>(null)
 /** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
 const memuat = ref(true)
 const galat = ref('')
-const noticeUnduh = ref('')
+// CR-283 (keputusan Horii 14-12): hasil aksi unduh/ekspor lewat toast (pola CR-266); galat muat tetap di dalam halaman.
+const toast = useToast()
 const mengunduh = ref<string | null>(null)
 let token = 0
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -81,11 +82,12 @@ async function onAction(key: 'lihat' | 'pdf', row: PegawaiTukin): Promise<void> 
     return
   }
   mengunduh.value = row.nip
-  noticeUnduh.value = ''
   try {
-    simpanBerkas(await laporanTukinService.pdf(row.nip, filter.bulan))
+    const berkas = await laporanTukinService.pdf(row.nip, filter.bulan)
+    simpanBerkas(berkas)
+    toast.success(`Berkas ${berkas.nama} diunduh.`)
   } catch (e) {
-    noticeUnduh.value = `Gagal mengunduh PDF: ${pesanGalatLaporan(e)}`
+    toast.error(`Gagal mengunduh PDF: ${pesanGalatLaporan(e)}`)
   } finally {
     mengunduh.value = null
   }
@@ -122,7 +124,6 @@ async function onAction(key: 'lihat' | 'pdf', row: PegawaiTukin): Promise<void> 
           <div class="flex justify-end">
             <div class="w-24"><UiSelect v-model="perPage" :options="perPageOpsi" aria-label="Jumlah baris" /></div>
           </div>
-          <UiNotice v-if="noticeUnduh" appearance="v5" tone="danger" data-testid="tukin-unduh-galat">{{ noticeUnduh }}</UiNotice>
         </div>
 
         <div v-if="galat" class="border-t border-v5-border-subtle p-5" data-testid="tukin-daftar-galat">

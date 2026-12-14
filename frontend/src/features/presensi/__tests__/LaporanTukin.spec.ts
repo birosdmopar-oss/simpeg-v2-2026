@@ -35,6 +35,8 @@ import { bulanPeriodeTukinWib } from '../composables/useFilterLaporan'
 import { defineComponent, h } from 'vue'
 import { RouterView } from 'vue-router'
 
+import { useToast } from '@/shared/ui'
+
 import { laporanTukinService } from '../services/laporanTukin.service'
 import DaftarPegawaiTukinTable from '../components/DaftarPegawaiTukinTable.vue'
 import LaporanTukinDaftarPage from '../views/LaporanTukinDaftarPage.vue'
@@ -83,10 +85,12 @@ const laporan = (ekstra: Record<string, unknown> = {}) => ({
 const minta = (url: string) => server.permintaan.filter((p) => p.url === url)
 
 beforeEach(() => {
+  useToast().clear()
   server.balasan = {}
   server.permintaan = []
 })
 
+const toastTeks = () => useToast().items.value.map((t) => `${t.type}|${t.message}`)
 const q = (s: string): HTMLElement | null => document.body.querySelector<HTMLElement>(s)
 
 async function mountDaftar(role: RoleCode = Role.SUPER_ADMIN, il = false) {
@@ -160,12 +164,20 @@ describe('LaporanTukinDaftarPage', () => {
     await selectRowAction(wrapper, `tukin-actions-${NIP}`, 'pdf')
     await flushPromises()
     expect(simpan).toHaveBeenCalledWith({ blob: expect.any(Blob), nama: `tukin_${NIP}_2026-10.pdf` })
+    // CR-283: hasil unduh lewat toast (pola CR-266).
+    expect(toastTeks()).toEqual([`success|Berkas tukin_${NIP}_2026-10.pdf diunduh.`])
 
     simpan.mockClear()
+    useToast().clear()
     server.balasan[`get /presensi/tukin/laporan/${NIP}/pdf`] = galat(422, 'data_tukin_belum_tersedia')
     await selectRowAction(wrapper, `tukin-actions-${NIP}`, 'pdf')
     await flushPromises()
-    expect(q('[data-testid="tukin-unduh-galat"]')?.textContent).toContain('belum tersedia')
+    expect(toastTeks()).toHaveLength(1)
+    expect(toastTeks()[0]).toMatch(/^error\|Gagal mengunduh PDF: .*belum tersedia/)
+    // Notice lama tidak ada lagi; galat-muat tidak muncul dan tabel tetap.
+    expect(q('[data-testid="tukin-unduh-galat"]')).toBeNull()
+    expect(q('[data-testid="tukin-daftar-galat"]')).toBeNull()
+    expect(q(`[data-testid="tukin-row-${NIP}"]`)).not.toBeNull()
     expect(simpan).not.toHaveBeenCalled()
     simpan.mockRestore()
   })
@@ -299,6 +311,23 @@ describe('LaporanTukinPegawaiPage', () => {
     await flushPromises()
     expect(server.permintaan.at(-1)).toMatchObject({ url: `/presensi/tukin/laporan/${NIP}/pdf`, params: { bulan: '2026-10' } })
     expect(simpan).toHaveBeenCalled()
+    expect(toastTeks()).toEqual([`success|Berkas tukin_${NIP}_2026-10.pdf diunduh.`])
+    simpan.mockRestore()
+  })
+
+  it('CR-283: Unduh PDF gagal → toast error; laporan tetap tampil, tanpa notice dan tanpa galat-muat', async () => {
+    server.balasan[`get /presensi/tukin/laporan/${NIP}`] = sukses(laporan())
+    server.balasan[`get /presensi/tukin/laporan/${NIP}/pdf`] = galat(422, 'data_tukin_belum_tersedia')
+    const simpan = vi.spyOn(berkas, 'simpanBerkas').mockImplementation(() => undefined)
+    const { wrapper } = await mountLaporan()
+    await wrapper.get('[data-testid="tukin-unduh-pdf"]').trigger('click')
+    await flushPromises()
+    expect(toastTeks()).toHaveLength(1)
+    expect(toastTeks()[0]).toMatch(/^error\|Gagal mengunduh PDF: .*belum tersedia/)
+    expect(simpan).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="tukin-unduh-galat"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="tukin-laporan-galat"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="tukin-identitas"]').exists()).toBe(true)
     simpan.mockRestore()
   })
 })
