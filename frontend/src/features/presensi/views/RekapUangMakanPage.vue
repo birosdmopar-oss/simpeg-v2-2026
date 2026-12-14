@@ -12,7 +12,7 @@ import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiCard, UiExportMenu, UiNotice, UiPagination, UiSelect, UiTabs, UiTableSkeleton, useToast } from '@/shared/ui'
+import { UiCard, UiExportMenu, UiNotice, UiPagination, UiSelect, UiStateMessage, UiTableSkeleton, UiTabs, useToast } from '@/shared/ui'
 
 import FilterLaporanBar from '../components/FilterLaporanBar.vue'
 import { useFilterLaporan } from '../composables/useFilterLaporan'
@@ -93,79 +93,83 @@ onMounted(() => {
   void muatOpsi()
   void muat()
 })
+
+// CR-279: kepala tabel V5 (abu, 12 px, tidak tebal); `!bg` supaya sel kepala kolom sticky kiri ikut abu.
+const TH = 'border-b border-v5-border-subtle !bg-slate-50 text-[0.75rem] font-normal leading-4 text-v5-text-muted'
 </script>
 
 <template>
   <RedesignShell :breadcrumbs="crumbs">
     <div class="page-fill flex flex-col gap-5" data-testid="rekap-uang-makan-page">
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 class="text-h2 font-semibold text-slate-900">Rekap Uang Makan</h1>
-          <p class="text-body2 text-v5-text-secondary">Hari yang dibayar uang makan untuk {{ judulBulan }}, satu baris per pegawai dan hari.</p>
+      <h1 class="sr-only">Rekap Uang Makan</h1>
+
+      <!-- CR-279: tampilan V5 (Figma Fase 5 G-02) — satu kartu kaca berisi keterangan, tab Pegawai / Instansi Lain, filter, tabel
+           V5, catatan, dan paginasi; Ekspor di header kartu. Perhitungan, ekspor, dan API tidak berubah. -->
+      <UiCard glass title="Rekap Uang Makan" flush fill class="flex min-h-0 flex-1 flex-col" data-testid="rekap-uang-makan-panel">
+        <template #actions>
+          <!-- CR-212: satu format → tombol langsung "Ekspor Excel" + tooltip ".xlsx — NIP | Tanggal Absen". -->
+          <UiExportMenu :formats="[{ key: 'xlsx', isi: 'NIP | Tanggal Absen' }]" :loading="sedangUnduh" testid="rekap-uang-makan-ekspor" @select="unduh" />
+        </template>
+
+        <div class="shrink-0 space-y-4 border-t border-white/60 px-5 pb-4 pt-4">
+          <p class="text-[0.875rem] leading-5 text-v5-text-secondary">Hari yang dibayar uang makan untuk {{ judulBulan }}, satu baris per pegawai dan hari.</p>
+          <UiNotice v-if="failure" appearance="v5" tone="danger" data-testid="rekap-uang-makan-failure">{{ failure }}</UiNotice>
+          <UiTabs v-if="bisaIl" v-model="tab" :items="tabItems" aria-label="Jenis rekap uang makan" data-testid="rekap-uang-makan-tab" />
+          <FilterLaporanBar
+            v-model:bulan="filter.bulan"
+            v-model:id-unit="filter.idUnit"
+            v-model:id-satker="filter.idSatker"
+            v-model:jenis-pegawai="filter.jenisPegawai"
+            :bisa-pilih-unit="!il && bisaIl"
+            :unit-opsi="unitOpsi"
+            :satker-opsi="satkerOpsi"
+            :jenis-pegawai-opsi="il ? [] : jenisPegawaiOpsi"
+            :tampil-cari="false"
+          />
+          <p v-if="il" class="text-[0.75rem] leading-4 text-v5-text-muted" data-testid="rekap-uang-makan-il-catatan">Instansi Lain: lingkup seluruh instansi, tanpa filter unit dan jenis pegawai.</p>
         </div>
-        <!-- CR-212: satu format → tombol langsung "Ekspor Excel" + tooltip ".xlsx — NIP | Tanggal Absen". -->
-        <UiExportMenu :formats="[{ key: 'xlsx', isi: 'NIP | Tanggal Absen' }]" :loading="sedangUnduh" testid="rekap-uang-makan-ekspor" @select="unduh" />
-      </div>
 
-      <UiNotice v-if="failure" tone="danger" data-testid="rekap-uang-makan-failure">{{ failure }}</UiNotice>
-
-      <UiTabs v-if="bisaIl" v-model="tab" :items="tabItems" aria-label="Jenis rekap uang makan" data-testid="rekap-uang-makan-tab" />
-
-      <UiCard>
-        <FilterLaporanBar
-          v-model:bulan="filter.bulan"
-          v-model:id-unit="filter.idUnit"
-          v-model:id-satker="filter.idSatker"
-          v-model:jenis-pegawai="filter.jenisPegawai"
-          :bisa-pilih-unit="!il && bisaIl"
-          :unit-opsi="unitOpsi"
-          :satker-opsi="satkerOpsi"
-          :jenis-pegawai-opsi="il ? [] : jenisPegawaiOpsi"
-          :tampil-cari="false"
-        />
-        <p v-if="il" class="mt-2 text-caption text-slate-500" data-testid="rekap-uang-makan-il-catatan">Instansi Lain: lingkup seluruh instansi, tanpa filter unit dan jenis pegawai.</p>
-      </UiCard>
-
-      <UiCard fill>
         <!-- Pembungkus = containing block tabel (CR-079): di bawah lg `.table-fill` sticky tidak bergeser ke catatan/paginasi di
              bawahnya (tanpa celah di atas tabel, tanpa tumpang tindih); di lg ikut mengisi sisa tinggi kartu. -->
         <div class="flex min-h-0 flex-1 flex-col" data-testid="rekap-uang-makan-bingkai">
-          <div class="table-fill scrollbar-slim overflow-auto rounded-xl border border-slate-200" data-testid="rekap-uang-makan-wadah">
-            <table class="min-w-max text-sm" data-testid="rekap-uang-makan-tabel">
-              <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+          <div class="table-fill scrollbar-slim overflow-auto border-t border-v5-border-subtle" data-testid="rekap-uang-makan-wadah">
+            <table class="w-full min-w-max border-collapse text-left text-[0.875rem] leading-5" data-testid="rekap-uang-makan-tabel">
+              <thead>
                 <tr>
-                  <th class="col-sticky-kiri whitespace-nowrap px-4 py-3">NIP</th>
-                  <th class="whitespace-nowrap px-4 py-3">Tanggal Absen</th>
+                  <th scope="col" :class="TH" class="col-sticky-kiri w-56 whitespace-nowrap py-3 pl-5 pr-4">NIP</th>
+                  <th scope="col" :class="TH" class="whitespace-nowrap px-4 py-3">Tanggal Absen</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-100">
+              <tbody class="divide-y divide-v5-border-subtle">
                 <tr v-if="memuat">
                   <td colspan="2" class="p-0"><UiTableSkeleton :rows="6" :cols="2" /></td>
                 </tr>
                 <tr v-else-if="daftar && daftar.items.length === 0">
-                  <td colspan="2" class="px-4 py-8 text-center text-slate-500" data-testid="rekap-uang-makan-kosong">Tidak ada data untuk filter ini.</td>
+                  <td colspan="2" class="p-5" data-testid="rekap-uang-makan-kosong"><UiStateMessage type="no-result" title="Tidak ada data untuk filter ini." compact /></td>
                 </tr>
                 <tr v-for="(b, i) in daftar?.items ?? []" v-else :key="`${b.nip}-${b.tgl_absen}-${i}`" class="group hover:bg-slate-50" :data-testid="`rekap-uang-makan-baris-${b.nip}`">
-                  <td class="col-sticky-kiri whitespace-nowrap px-4 py-2.5 tabular-nums text-slate-700">{{ b.nip }}</td>
-                  <td class="whitespace-nowrap px-4 py-2.5 text-slate-800">{{ formatTanggal(b.tgl_absen).hari }}, {{ formatTanggal(b.tgl_absen).tanggal }}</td>
+                  <td class="col-sticky-kiri whitespace-nowrap py-3 pl-5 pr-4 tabular-nums text-v5-text-secondary">{{ b.nip }}</td>
+                  <td class="whitespace-nowrap px-4 py-3 text-v5-text">{{ formatTanggal(b.tgl_absen).hari }}, {{ formatTanggal(b.tgl_absen).tanggal }}</td>
                 </tr>
               </tbody>
             </table>
           </div>
         </div>
 
-        <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
-          <p class="text-caption text-slate-500">
+        <div class="flex shrink-0 flex-wrap items-center justify-between gap-3 px-5 py-3">
+          <p class="text-[0.75rem] leading-4 text-v5-text-muted">
             Pegawai yang dibuat setelah awal bulan dihitung dari hari presensinya (aturan slip). Rekap kehadiran mengikuti aturan lama, sehingga angka keduanya dapat berbeda.
           </p>
           <div class="flex items-center gap-2">
-            <span class="text-caption text-slate-500">Baris per halaman</span>
+            <span class="text-[0.75rem] leading-4 text-v5-text-muted">Baris per halaman</span>
             <div class="w-24">
-              <UiSelect :model-value="String(filter.perPage)" :options="perPageOpsi" size="sm" aria-label="Jumlah baris" data-testid="rekap-uang-makan-per-page" @update:model-value="ubahPerPage" />
+              <UiSelect :model-value="String(filter.perPage)" :options="perPageOpsi" aria-label="Jumlah baris" data-testid="rekap-uang-makan-per-page" @update:model-value="ubahPerPage" />
             </div>
           </div>
         </div>
-        <UiPagination v-if="daftar && daftar.total > filter.perPage" v-model:page="filter.page" :per-page="filter.perPage" :total="daftar.total" />
+        <div v-if="daftar && daftar.total > filter.perPage" class="shrink-0 border-t border-v5-border-subtle p-4">
+          <UiPagination v-model:page="filter.page" :per-page="filter.perPage" :total="daftar.total" />
+        </div>
       </UiCard>
     </div>
   </RedesignShell>
