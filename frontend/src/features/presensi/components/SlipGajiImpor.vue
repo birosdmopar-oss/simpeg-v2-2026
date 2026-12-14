@@ -188,6 +188,7 @@ const TD = 'border-b border-v5-border-subtle px-4 py-3 text-[0.875rem] leading-5
         :max-mb="5"
         hint="Sheet GPP dan TK sesuai templat data gaji dari Biro Perencanaan Keuangan."
         :disabled="memproses"
+        appearance="tombol"
         data-testid="impor-berkas"
         @change="pilihBerkas"
       />
@@ -218,10 +219,10 @@ const TD = 'border-b border-v5-border-subtle px-4 py-3 text-[0.875rem] leading-5
         <UiButton ref="batalEl" variant="secondary" appearance="v5" :disabled="memproses" data-testid="impor-batal" @click="ulang">Batal</UiButton>
       </div>
       <div class="grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="impor-ringkasan">
-        <UiStatTile label="Total Baris" :value="pratinjau.baris.length" />
-        <UiStatTile label="Valid" :value="pratinjau.ringkasan.valid" />
-        <UiStatTile label="Duplikat" :value="pratinjau.ringkasan.duplikat" />
-        <UiStatTile label="Galat" :value="pratinjau.ringkasan.galat" />
+        <UiStatTile label="Total Baris" :value="pratinjau.baris.length" tone="neutral" appearance="v5" />
+        <UiStatTile label="Valid" :value="pratinjau.ringkasan.valid" tone="neutral" appearance="v5" />
+        <UiStatTile label="Duplikat" :value="pratinjau.ringkasan.duplikat" tone="neutral" appearance="v5" />
+        <UiStatTile label="Galat" :value="pratinjau.ringkasan.galat" tone="neutral" appearance="v5" />
       </div>
       <UiNotice v-if="pratinjau.ringkasan.galat > 0" appearance="v5" tone="warning">
         Ditemukan {{ pratinjau.ringkasan.galat }} baris bermasalah. Baris bermasalah dilewati saat penyimpanan; perbaiki berkas lalu unggah ulang bila perlu.
@@ -289,10 +290,10 @@ const TD = 'border-b border-v5-border-subtle px-4 py-3 text-[0.875rem] leading-5
     <section v-if="hasil" class="space-y-4 rounded-v5-lg border border-v5-border-subtle bg-white p-5" aria-labelledby="impor-hasil" data-testid="impor-hasil">
       <h2 id="impor-hasil" class="text-[1rem] font-semibold leading-6 text-v5-text">Proses Impor Selesai</h2>
       <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <UiStatTile label="Baris Baru" :value="hasil.disisip" />
-        <UiStatTile label="Diperbarui" :value="hasil.diperbarui" />
-        <UiStatTile label="Dilewati" :value="hasil.dilewati" />
-        <UiStatTile label="Gagal" :value="hasil.gagal" />
+        <UiStatTile label="Baris Baru" :value="hasil.disisip" tone="neutral" appearance="v5" />
+        <UiStatTile label="Diperbarui" :value="hasil.diperbarui" tone="neutral" appearance="v5" />
+        <UiStatTile label="Dilewati" :value="hasil.dilewati" tone="neutral" appearance="v5" />
+        <UiStatTile label="Gagal" :value="hasil.gagal" tone="neutral" appearance="v5" />
       </div>
       <div v-if="hasil.baris.some((b) => b.galat.length > 0)">
         <h3 class="mb-1 text-[0.875rem] font-semibold leading-5 text-danger-strong">Rincian baris yang gagal</h3>

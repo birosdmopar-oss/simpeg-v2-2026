@@ -2,6 +2,7 @@
  * Komponen design system redesign (Laporan Redesign bab 3 + pola bab 4): perilaku, state, dan aksesibilitasnya.
  * Tampilan piksel dicek di browser terhadap mockup; test ini mengunci kontrak (props, event, atribut ARIA, state).
  */
+import { h } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -343,6 +344,31 @@ describe('UiStepper, UiStatTile, UiBadge, UiCard, UiNotice, UiSearchInput', () =
     const split = mount(UiStatTile, { props: { label: 'Naik Pangkat', value: '0/100', layout: 'split', outlined: true, tone: 'danger' } })
     expect(split.classes()).toContain('border-danger/35')
     expect(split.text()).toContain('0/100')
+  })
+
+  it('stat tile CR-281: appearance v5 = label kapital kecil, angka berwarna untuk tone status, ikon bulat di kanan; bawaan tidak berubah', () => {
+    const Ikon = { render: () => h('svg', { 'data-ikon': '' }) }
+    const sukses = mount(UiStatTile, { props: { label: 'Sudah Dibuka', value: 84, tone: 'success', appearance: 'v5', icon: Ikon } })
+    expect(sukses.attributes('data-appearance')).toBe('v5')
+    expect(sukses.get('p').classes()).toEqual(expect.arrayContaining(['uppercase', 'font-semibold']))
+    expect(sukses.get('p').text()).toBe('Sudah Dibuka')
+    expect(sukses.get('[data-ui="stat-angka"]').classes()).toContain('text-success-strong')
+    expect(sukses.get('[data-ui="stat-angka"]').text()).toBe('84')
+    const lingkar = sukses.get('span[aria-hidden="true"]')
+    expect(lingkar.classes()).toEqual(expect.arrayContaining(['rounded-full', 'bg-success-soft']))
+    expect(sukses.element.lastElementChild).toBe(lingkar.element)
+
+    expect(mount(UiStatTile, { props: { label: 'Belum Dibuka', value: 42, tone: 'warning', appearance: 'v5' } }).get('[data-ui="stat-angka"]').classes()).toContain('text-warning-strong')
+    expect(mount(UiStatTile, { props: { label: 'Galat', value: 1, tone: 'danger', appearance: 'v5' } }).get('[data-ui="stat-angka"]').classes()).toContain('text-danger-strong')
+    const netral = mount(UiStatTile, { props: { label: 'Total Data', value: 126, tone: 'neutral', appearance: 'v5' } })
+    expect(netral.get('[data-ui="stat-angka"]').classes()).toContain('text-v5-text')
+    expect(netral.find('span[aria-hidden="true"]').exists()).toBe(false)
+
+    const bawaan = mount(UiStatTile, { props: { label: 'Pensiun', value: 15, tone: 'success' } })
+    expect(bawaan.attributes('data-appearance')).toBeUndefined()
+    expect(bawaan.classes()).toEqual(expect.arrayContaining(['rounded-card', 'shadow-card']))
+    expect(bawaan.find('[data-ui="stat-angka"]').exists()).toBe(false)
+    expect(bawaan.html()).not.toContain('uppercase')
   })
 
   it('badge: nada dan titik', () => {

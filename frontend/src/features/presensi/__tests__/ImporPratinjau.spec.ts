@@ -78,7 +78,8 @@ describe('Impor Slip Gaji — pratinjau & commit', () => {
     await pratinjau()
 
     expect(post).toHaveBeenCalledWith('/slip-gaji/impor/pratinjau', expect.any(FormData))
-    expect(testid('impor-ringkasan')?.textContent).toMatch(/3\s*Total Baris/)
+    // CR-281: ubin V5 (label kapital kecil di atas angka, Figma C-02).
+    expect(testid('impor-ringkasan')?.textContent).toMatch(/Total Baris\s*3/)
     const galat = testid('impor-baris-TK-4')
     expect(galat?.dataset.status).toBe('galat')
     expect(galat?.className).toContain('bg-danger-soft')

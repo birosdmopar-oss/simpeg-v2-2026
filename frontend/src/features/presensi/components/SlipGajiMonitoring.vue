@@ -210,9 +210,9 @@ const TD = 'border-b border-v5-border-subtle px-3 py-4 text-[0.875rem] leading-5
     <div v-if="failure" class="shrink-0 px-5 pt-4"><UiNotice appearance="v5" tone="danger" data-testid="slipgaji-failure">{{ failure }}</UiNotice></div>
 
     <div class="grid shrink-0 gap-3 px-5 pt-4 sm:grid-cols-3" data-testid="slipgaji-ringkasan">
-      <UiStatTile label="Total Data" :value="hasil?.ringkasan.jumlah ?? 0" :icon="FileText" tone="primary" layout="split" />
-      <UiStatTile label="Sudah Dibuka" :value="hasil?.ringkasan.dibuka ?? 0" :icon="CircleCheck" tone="success" layout="split" />
-      <UiStatTile label="Belum Dibuka" :value="hasil?.ringkasan.belum_dibuka ?? 0" :icon="TriangleAlert" tone="warning" layout="split" />
+      <UiStatTile label="Total Data" :value="hasil?.ringkasan.jumlah ?? 0" :icon="FileText" tone="neutral" appearance="v5" />
+      <UiStatTile label="Sudah Dibuka" :value="hasil?.ringkasan.dibuka ?? 0" :icon="CircleCheck" tone="success" appearance="v5" />
+      <UiStatTile label="Belum Dibuka" :value="hasil?.ringkasan.belum_dibuka ?? 0" :icon="TriangleAlert" tone="warning" appearance="v5" />
     </div>
 
     <div class="flex shrink-0 flex-wrap items-end gap-3 px-5 py-4">
