@@ -437,9 +437,9 @@ berawalan `dis_`. Isian per tahap disimpan **berkolom** (bukan JSON) karena diba
 | `dis_kasus` | `id_kasus`, `nomor` (UNIQUE), `tahun`, `urut`, `nip_terlapor` (FK `pegawai`), snapshot terlapor (`nama`, `jabatan`, `unit`, `satker`, `jenis_asn` PNS/PPPK, `penempatan`), `jalur`, `tahap`, `keadaan` (`berjalan`/`selesai`/`tidak_dilanjutkan`), `mode` (`normal`/`koreksi`), `tahap_mulai` (DATE), sumber (`sumber`, `nomor_sumber`, `tgl_diterima`, `asal_bukti`), pelapor (`pelapor_jenis` pegawai/manual/anonim, `nip_pelapor`, `pelapor_nama_kontak`), `uraian`, `id_kasus_induk`, `nomor_arsip` (UNIQUE NULL), `dibatalkan`, stempel + `created_by`/`updated_by` | UNIQUE (`tahun`, `urut`); nomor dari `dis_penomoran` (K-9) |
 | `dis_verifikasi` | Tahap 2: `hasil` (`lanjut`/`hentikan`/`alihkan`/`gabung`), `kewenangan`, `pola_perkiraan`, `kode_alasan` (FK), `tujuan`, `benturan` (`tidak`/`ada`), `benturan_pihak`, `benturan_uraian`, `benturan_tindak` | 1:1 kasus |
 | `dis_pemeriksaan` | Tahap 3: `pelaksanaan` (`bap`/`tanpa`), `indikasi_pidana`, `pola_utama`, `pola_pendukung`, `keterkaitan`, `rekomendasi`, `dampak`, `hal_memberatkan`, `hal_meringankan`, `diktum_ketentuan` (teks rangkaian) | 1:1 kasus |
-| `dis_ketentuan` | `id_kasus`, `peraturan`, `pasal`, `ayat`, `huruf`, `urutan` | ketentuan terstruktur [P `ketItem()`] |
+| `dis_ketentuan` | `id_kasus`, `peraturan`, `pasal`, `ayat`, `huruf`, `angka` (DBV-504, K-43), `urutan` | ketentuan terstruktur [P `ketItem()`, `ketLbl()`] |
 | `dis_analisis` | Tahap 4: `usulan_tingkat`, `id_matriks` (pejabat penetap), `catatan_kepegawaian`, `catatan_hukum` | 1:1 |
-| `dis_keputusan` | Tahap 5: `nomor`, `tanggal`, `hasil` (`terbukti`/`tidak`), `id_jenis_hukuman`, **snapshot** atribut hukuman (FD-17), `pelanggaran` (teks diktum), `dampak_keuangan` | 1:1 |
+| `dis_keputusan` | Tahap 5: `nomor`, `tanggal`, `hasil` (`terbukti`/`tidak`), `id_jenis_hukuman`, **snapshot** atribut hukuman (FD-17), `pelanggaran` (teks diktum), `dampak_keuangan`; `penandatangan` + `penandatangan_sebagai` (`plt`/`plh`) bila berbeda dari `pejabat_penetap` (DBV-504, K-43) | 1:1 |
 | `dis_penyampaian` | Tahap 6: `fase` (`ba`/`masa`/`selesai`), `tgl_penyampaian`, `hadir`, `tgl_diterima`, `batas_upaya`, `rencana_efektif`, `tgl_efektif`, `dilihat_at`, `masa_selesai_manual` | 1:1 |
 | `dis_upaya_administratif` | `id_kasus`, `jenis` (keberatan/banding), `tgl_pengajuan`, `alasan`, `dicatat_oleh` (`terlapor`/`pic`), `putusan` (7 nilai [P `PUT_K`]), `nomor_putusan`, `tgl_putusan`, `tgl_berlaku`, `id_jenis_hukuman_pengganti` | 1:1 per kasus [I] |
 | `dis_eksekusi` | Tahap 7–8: `id_riwayat_hukdis` (tautan baris yang ditulis), `periode_realisasi` (`YYYY-MM`), `nilai_potongan`, `alasan_terlambat`, `riwayat_manual` (Kode Etik) | 1:1 |
@@ -538,7 +538,8 @@ pesan; **AC-D04.7** store modul kosong sesudah logout/ganti akun.
 - **Saran ketentuan**: dari pola utama ke daftar pasal SK Tabel 1 sesuai status terlapor (PP 94/2021 untuk PNS, Permenparekraf
   10/2024 untuk PPPK) [P `T1`, `ketSaran()`]; PIC menambah/menghapus butir; teks diktum dirangkai otomatis [P `ketDiktum()`].
   Pemetaan Tabel 1 → pasal disimpan sebagai konfigurasi kode `Config\Disiplin::$tabelSatu` [I] (bukan tabel), karena tetap
-  menurut SK.
+  menurut SK. Butir ketentuan: pasal, ayat, huruf, **angka** (DBV-504, K-43 butir 1) → label "Pasal … ayat (…) huruf … angka …";
+  bab/butir Kepmen SK/44/2022 menunggu K-3.
 - Dokumen wajib D3.1, D3.2, D3.3 (tidak wajib bila `tanpa`), D3.4, D3.5. D2.2 boleh diganti versi baru alasan **K04** di Tahap 2
   atau 3 [R §4.2].
 
@@ -551,6 +552,8 @@ pesan; **AC-D04.7** store modul kosong sesudah logout/ganti akun.
 - Wajib: nomor keputusan, tanggal ditetapkan, hasil; bila terbukti: jenis hukuman (dari `dis_jenis_hukuman` aktif sesuai
   `untuk` = PNS/PPPK terlapor), pelanggaran yang dilakukan (terisi awal dari diktum Tahap 3, dapat disunting), dampak keuangan
   (terisi dari jenis, dapat disesuaikan). Dokumen wajib **D5.1**.
+- Opsional: **penandatangan sebenarnya** (nama/jabatan + Plt/Plh) bila keputusan tidak ditandatangani pejabat penetap hasil
+  snapshot; bila salah satu diisi, pasangannya wajib (DBV-504, K-43 butir 6a). Snapshot `pejabat_penetap` tidak berubah.
 - Jenis berkelompok `ditunda` (tunkin 25% PNS) di-seed **nonaktif** (K-11 = A), sehingga tidak muncul di pilihan Tahap 5 sampai
   Super Admin mengaktifkannya saat PP Gaji dan Tunjangan terbit; padanannya [P] tetap tersedia.
 - Info: tanggal berlaku dihitung di Tahap 6 (hari kerja ke-15/10). Saat selesai → **snapshot** atribut jenis (FD-17), Tahap 6
@@ -987,4 +990,4 @@ Dicek di `main` `17d6cb0` (riset 09-12-2026).
 | v1.4 | 11-12-2026 | Hasil cek visual MAKE-505 (CR-261): K-35 direvisi (saringan PNS/PPPK termasuk CPNS hanya untuk terlapor; daftar hasil ke bawah), + K-39 konfirmasi Registrasi, + K-40 pencarian pegawai di Tambah petugas (§7.10, AC-D10.4); §6.1 `pegawai?q=&untuk=` diperbarui |
 | v1.5 | 11-12-2026 | Perbandingan visual MAKE-505 (CR-262): + K-41 (catatan dasar hukum Tahap 2, dokumen Tahap 2 per hasil, catatan gabung, tenggat + sisa HK, bawaan "Kasus aktif", gulir hasil pencarian, kartu terlapor lengkap); §6.1 + `GET pegawai/{nip}` |
 | v1.6 | 14-12-2026 | Register §12: + K-42 (DBV-503: `indikasi_pidana` NULL wajib dijawab, `usulan_tingkat` + `tidak_terbukti`; keputusan A untuk keduanya); MAKE-506 menunggu DBV-503 |
-| v1.7 | 14-12-2026 | Register §12: + K-43 (keputusan Sahisnu atas asumsi [I] MAKE-506); §7.5 + AC-D05.10 (D2.2 alasan K04 di Tahap 3), catatan itikad buruk wajib di Tahap 2 dan 5; §7.7 + AC-D07.15 (tidak terbukti: Tahap 6 → 9); DBV-504 (`dis_ketentuan.angka`, penandatangan Tahap 5) diajukan |
+| v1.7 | 14-12-2026 | Register §12: + K-43 (keputusan Sahisnu atas asumsi [I] MAKE-506); §7.5 + AC-D05.10 (D2.2 alasan K04 di Tahap 3), catatan itikad buruk wajib di Tahap 2 dan 5; §7.7 + AC-D07.15 (tidak terbukti: Tahap 6 → 9); DBV-504 (`dis_ketentuan.angka`, penandatangan Tahap 5) diajukan: §7.1 tabel skema dan §7.5 Tahap 3 dan 5 diberi catatan |
