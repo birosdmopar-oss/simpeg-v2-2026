@@ -1,10 +1,13 @@
-# DB Validator Review: DBV-503 (USULAN), `indikasi_pidana` NULL dan usulan tingkat "Tidak terbukti"
+# DB Validator Review: DBV-503, `indikasi_pidana` NULL dan usulan tingkat "Tidak terbukti"
 
 **Key review:** `DBV-503` (modul Disiplin Terintegrasi; kode `MAKE-506`, PRD §7.5).
-**Branch:** `fitur/disiplin-make-506` (dari `fitur/disiplin-cr-262`). Dokumen ini **usulan**: belum ada migration, belum ada
-perubahan kode. MAKE-506 (BE Tahap 3–5) **ditahan** sampai usulan ini diputuskan Sahisnu dan disetujui DB Validator.
+**Branch:** `fitur/disiplin-make-506` (dari `fitur/disiplin` @`56bea86`). Migration + test skema sudah ada; kode bisnis MAKE-506
+(BE Tahap 3–5) **ditahan** sampai DBV-503 disetujui DB Validator.
 
-**Status:** ⏳ USULAN, menunggu keputusan Sahisnu (opsi di §3) lalu review DB Validator.
+**Status:** menunggu review DB Validator. Keputusan K-42 = **A** untuk keduanya (Sahisnu, 14-12-2026).
+
+**Migration:** `backend/app/Database/Migrations/2026-12-14-100000_AlterDisPemeriksaanAnalisisDbv503.php`
+(`AlterDisPemeriksaanAnalisisDbv503`). **Test:** `backend/tests/database/Disiplin/SkemaPemeriksaanAnalisisTest.php`.
 
 **Penulis:** pelaksana modul Disiplin, 11-12-2026.
 
@@ -49,14 +52,14 @@ ALTER TABLE `dis_analisis` ADD CONSTRAINT `chk_dis_analisis_usulan_tingkat`
 
 | Pokok | Usulan |
 |---|---|
-| Migration | satu berkas baru `2026-12-1x-100000_AlterDisPemeriksaanAnalisisDbv503.php`; migration DBV-501/502 tidak diedit |
+| Migration | satu berkas baru `2026-12-14-100000_AlterDisPemeriksaanAnalisisDbv503.php`; migration DBV-501/502 tidak diedit. Bila langkah sesudah DROP CHECK gagal, kolom VARCHAR(8) + CHECK lama dipasang kembali; bila langkah 2 gagal, langkah 1 dikembalikan |
 | CHECK `indikasi_pidana` | tetap `IN (0, 1)`; `NULL` lolos CHECK di MySQL 8.0 dan MariaDB 10.4 (sama dengan DBV-502) |
 | Nama CHECK usulan | dipertahankan `chk_dis_analisis_usulan_tingkat` (drop lalu add ulang, nama sama) |
 | `down()` | ditolak bila ada `indikasi_pidana IS NULL` atau `usulan_tingkat = 'tidak_terbukti'` (pola DBV-502 §3) |
 | Data | tidak ada migrasi data; modul belum di `main`, belum ada baris nyata |
-| Test | `tests/database/Disiplin/SkemaPemeriksaanAnalisisTest.php` (`#[Group('db-isolasi-penuh')]`): NULL diterima, nilai di luar domain ditolak CHECK, `down()` menolak data yang tidak bisa dikembalikan, `up()` ulang idempoten |
+| Test | `tests/database/Disiplin/SkemaPemeriksaanAnalisisTest.php` (`#[Group('db-isolasi-penuh')]`): struktur sesudah `up()`, NULL tanpa bawaan dan domain CHECK ditegakkan (`indikasi_pidana` 2 dan `usulan_tingkat` 'bebas' ditolak, keempat tingkat diterima), `down()` menolak NULL / `tidak_terbukti`, siklus `down()`/`up()` |
 
-## 3. Keputusan yang diminta (register PRD §12, usulan K-42)
+## 3. Keputusan (register PRD §12, K-42): **A** untuk keduanya (Sahisnu, 14-12-2026)
 
 | No | Pertanyaan | Opsi | Saran |
 |---|---|---|---|
@@ -72,3 +75,19 @@ Bila kedua jawaban **B**, MAKE-506 dapat dikerjakan tanpa DBV-503.
 - Tahap 4: `usulan_tingkat` ∈ `ringan|sedang|berat|tidak_terbukti`, wajib; Tahap 5 `hasil` tidak dibatasi oleh usulan (keputusan
   pejabat dapat berbeda dari usulan) [I].
 - Buka kembali tidak berlaku untuk Tahap 3–5 (FD-20 hanya untuk kasus Tidak dilanjutkan).
+
+## 5. Verifikasi developer
+
+| Cek | Hasil |
+|---|---|
+| `SkemaPemeriksaanAnalisisTest` (struktur, domain CHECK, `down()` fail-closed, siklus `down()`/`up()`) | ⏳ CI |
+| `SkemaDisiplinTest` dan `SkemaBenturanDisiplinTest` (siklus DBV-501/502 ikut melepas dan memasang ulang DBV-503) | ⏳ CI |
+| MySQL 8.0 dan MariaDB 10.4 (workflow quality gate) | ⏳ CI |
+
+## 6. Checklist DB Validator
+
+- [ ] `indikasi_pidana` NULL tanpa bawaan; CHECK `IN (0, 1)` dipertahankan.
+- [ ] `usulan_tingkat` VARCHAR(14) + CHECK `chk_dis_analisis_usulan_tingkat` (nama sama) dengan `tidak_terbukti`.
+- [ ] Tanpa migrasi data; `down()` fail-closed.
+- [ ] Migration DBV-501/502 tidak diedit; urutan versi benar.
+- [ ] CI hijau di MySQL 8.0 dan MariaDB 10.4.
