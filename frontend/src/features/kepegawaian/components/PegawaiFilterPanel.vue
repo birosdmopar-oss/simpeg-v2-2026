@@ -12,10 +12,12 @@
  * supaya ikut terkirim, tetapi tidak diubah di panel ini).
  * CR-298: Unit Kerja dan Satuan Kerja bisa dicari (`searchable`). Satuan Kerja selalu aktif — tanpa Unit Kerja daftarnya
  * semua satker berlabel "Unit — Satker"; memilih satker mengisi unit induknya, dan mengganti unit ke unit lain mengosongkan
- * satker yang bukan miliknya. Tambahan filter berjenjang Group Jabatan → Sub Group Jabatan (master `group-jabatan`,
- * `sub-group-jabatan`). Semua tetap draf sampai "Terapkan".
+ * satker yang bukan miliknya. Tambahan filter Group Jabatan dan Sub Group Jabatan (master `group-jabatan`,
+ * `sub-group-jabatan`) dengan pola yang sama (putusan Horii 15-12, "lebih dinamis"): Sub Group tidak terkunci — tanpa Group
+ * daftarnya semua sub group berlabel "Group — Sub Group", memilih sub group mengisi group induknya, dan mengganti group ke
+ * group lain mengosongkan sub group yang bukan miliknya. Semua tetap draf sampai "Terapkan".
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 import { masterService } from '@/features/master-data/services/master.service'
 import { UiRadioGroup, UiSelect, type RadioOption, type SelectOption } from '@/shared/ui'
@@ -42,7 +44,8 @@ const unit = ref<SelectOption[]>([])
 /** Semua satker (dengan unit induknya) — sumber daftar Satuan Kerja; disaring per unit bila Unit Kerja dipilih. */
 const semuaSatker = ref<Opsi[]>([])
 const group = ref<SelectOption[]>([])
-const subGroup = ref<SelectOption[]>([])
+/** Semua sub group (dengan group induknya) — sumber daftar Sub Group Jabatan; disaring per group bila Group dipilih. */
+const semuaSubGroup = ref<Opsi[]>([])
 const jenis = ref<SelectOption[]>([])
 
 const keOpsi = (list: Opsi[]): SelectOption[] => list.map((o) => ({ value: o.id, label: o.nama }))
@@ -69,28 +72,27 @@ const satker = computed<SelectOption[]>(() => {
   return semuaSatker.value.map((o) => ({ value: o.id, label: namaUnit(o.parent) ? `${namaUnit(o.parent)} — ${o.nama}` : o.nama }))
 })
 
+const namaGroup = (id: string | null | undefined): string => group.value.find((o) => String(o.value) === String(id ?? ''))?.label ?? ''
+const indukSubGroup = (idSub: string): string => {
+  const induk = semuaSubGroup.value.find((o) => String(o.id) === idSub)?.parent
+  return induk === null || induk === undefined ? '' : String(induk)
+}
+
+/** CR-298 lanjutan: dengan Group Jabatan → sub group group itu saja; tanpa Group → semua sub group berlabel "Group — Sub Group". */
+const subGroup = computed<SelectOption[]>(() => {
+  const idGroup = model.value.id_group_jabatan
+  if (idGroup) return semuaSubGroup.value.filter((o) => String(o.parent ?? '') === idGroup).map((o) => ({ value: o.id, label: o.nama }))
+  return semuaSubGroup.value.map((o) => ({ value: o.id, label: namaGroup(o.parent) ? `${namaGroup(o.parent)} — ${o.nama}` : o.nama }))
+})
+
 onMounted(async () => {
-  const [u, s, g, j] = await Promise.all([muat('unit'), muat('satker'), muat('group-jabatan'), muat('jenis-pegawai')])
+  const [u, s, g, sg, j] = await Promise.all([muat('unit'), muat('satker'), muat('group-jabatan'), muat('sub-group-jabatan'), muat('jenis-pegawai')])
   unit.value = keOpsi(u)
   semuaSatker.value = s
   group.value = keOpsi(g)
+  semuaSubGroup.value = sg
   jenis.value = keOpsi(j)
-  if (model.value.id_group_jabatan) subGroup.value = keOpsi(await muat('sub-group-jabatan', model.value.id_group_jabatan))
 })
-
-let urutSub = 0
-watch(
-  () => model.value.id_group_jabatan,
-  async (idGroup, lama) => {
-    if (idGroup === lama) return
-    // Opsi lama dibuang dulu supaya sub group milik group sebelumnya tidak bisa dipilih selagi opsi baru dimuat.
-    const ini = ++urutSub
-    subGroup.value = []
-    const hasil = idGroup ? keOpsi(await muat('sub-group-jabatan', idGroup)) : []
-    // Penjaga urutan (A → B → A): respons yang datang terlambat untuk group lama tidak menimpa opsi group terakhir.
-    if (ini === urutSub) subGroup.value = hasil
-  },
-)
 
 function set<K extends keyof PegawaiFilter>(key: K, value: PegawaiFilter[K]): void {
   const lanjut: Partial<PegawaiFilter> = {}
@@ -104,8 +106,15 @@ function set<K extends keyof PegawaiFilter>(key: K, value: PegawaiFilter[K]): vo
     const induk = indukSatker(String(value))
     if (induk && induk !== model.value.id_unit) lanjut.id_unit = induk
   }
-  // Ganti Group Jabatan mengosongkan Sub Group Jabatan (berjenjang).
-  if (key === 'id_group_jabatan' && value !== model.value.id_group_jabatan) lanjut.id_sub_group_jabatan = ''
+  if (key === 'id_group_jabatan' && value !== model.value.id_group_jabatan) {
+    // Ganti Group Jabatan mengosongkan Sub Group yang bukan milik group baru (sinkron, sama seperti Unit → Satker).
+    if (model.value.id_sub_group_jabatan && indukSubGroup(model.value.id_sub_group_jabatan) !== value) lanjut.id_sub_group_jabatan = ''
+  }
+  if (key === 'id_sub_group_jabatan' && value) {
+    // Memilih Sub Group Jabatan mengisi Group Jabatan induknya.
+    const induk = indukSubGroup(String(value))
+    if (induk && induk !== model.value.id_group_jabatan) lanjut.id_group_jabatan = induk
+  }
   model.value = { ...model.value, [key]: value, ...lanjut }
 }
 
@@ -117,7 +126,7 @@ function labels(): LabelFilter {
     unit: namaOpsi(unit.value, model.value.id_unit),
     satker: semuaSatker.value.find((o) => String(o.id) === model.value.id_satker)?.nama ?? '',
     group: namaOpsi(group.value, model.value.id_group_jabatan),
-    subGroup: namaOpsi(subGroup.value, model.value.id_sub_group_jabatan),
+    subGroup: semuaSubGroup.value.find((o) => String(o.id) === model.value.id_sub_group_jabatan)?.nama ?? '',
     jenis: namaOpsi(jenis.value, model.value.id_jenis_pegawai),
   }
 }
@@ -167,10 +176,9 @@ defineExpose({ labels })
     <UiSelect
       :model-value="model.id_sub_group_jabatan"
       label="Sub Group Jabatan"
-      :placeholder="model.id_group_jabatan ? 'Semua' : 'Pilih group jabatan dulu'"
+      placeholder="Semua"
       clearable
       searchable
-      :disabled="!model.id_group_jabatan"
       :options="subGroup"
       data-testid="pegawai-filter-sub-group"
       @update:model-value="(v) => set('id_sub_group_jabatan', v)"
