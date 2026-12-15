@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Libraries\Presensi\Laporan;
 
+use App\Exceptions\ValidationException;
 use App\Libraries\Auth\AuthContext;
 use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use App\Libraries\Kepegawaian\Pegawai\EksporTabel;
+use App\Libraries\ListQuery;
 use App\Libraries\MasterData\HariLiburService;
 use App\Libraries\MasterData\WebConfigService;
 use App\Libraries\Presensi\Slip\UangMakanSlipPresensi;
@@ -29,6 +31,11 @@ use DateTimeZone;
  *
  * Populasi DH {@see PopulasiRekap::dh()} dalam lingkup {@see CakupanLaporan} (role 1, 3); varian IL
  * {@see PopulasiRekap::il()} hanya role 1 (F5B-6), tanpa lingkup & jenis pegawai [K].
+ *
+ * CR-307 (Catatan Evaluasi Horii 15-12, aditif): `search` (nama/NIP, ≤ 100 karakter) menyaring populasi SEBELUM hari dihitung;
+ * `tampilan` = `harian` (bawaan, bentuk legacy + `nama`) atau `pegawai` (satu baris per pegawai ber-hari dibayar ≥ 1:
+ * `{nip, nama, satker, jumlah_hari}`, urut nama lalu NIP, paging di tingkat pegawai). Perhitungan hari dibayar tidak berubah.
+ * XLSX `harian` tetap dua kolom legacy; XLSX `pegawai` = `NIP | NAMA | SATUAN KERJA | JUMLAH HARI`.
  */
 final class RekapUangMakanService
 {
@@ -59,7 +66,22 @@ final class RekapUangMakanService
      */
     public function daftar(AuthContext $auth, array $query, bool $il = false): array
     {
-        [$p, $lingkup, $nip, $hari] = $this->hariDibayar($auth, $query, $il);
+        $tampilan                          = self::tampilan($query);
+        [$p, $lingkup, $nip, $hari, $nama] = $this->hariDibayar($auth, $query, $il);
+
+        if ($tampilan === 'pegawai') {
+            $baris = $this->perPegawai($nip, $hari, $nama);
+
+            return [
+                'items'    => array_slice($baris, ($p->page - 1) * $p->perPage, $p->perPage),
+                'total'    => count($baris),
+                'page'     => $p->page,
+                'per_page' => $p->perPage,
+                'bulan'    => $p->kunci(),
+                'lingkup'  => $lingkup->toArray(),
+                'tampilan' => $tampilan,
+            ];
+        }
 
         // Total dari jumlah hari per pegawai; baris `{nip, tgl_absen}` hanya dibentuk untuk halaman yang diminta (CR-165;
         // dulu semua baris dibentuk lalu dipotong). Urutan tetap: populasi, lalu tanggal.
@@ -84,7 +106,7 @@ final class RekapUangMakanService
             }
 
             foreach (array_slice($tanggal, $lewati, $sisa) as $t) {
-                $items[] = ['nip' => $n, 'tgl_absen' => $t];
+                $items[] = ['nip' => $n, 'nama' => $nama[$n]['nama'] ?? '', 'tgl_absen' => $t];
             }
 
             $lewati = 0;
@@ -97,6 +119,7 @@ final class RekapUangMakanService
             'per_page' => $p->perPage,
             'bulan'    => $p->kunci(),
             'lingkup'  => $lingkup->toArray(),
+            'tampilan' => $tampilan,
         ];
     }
 
@@ -115,8 +138,21 @@ final class RekapUangMakanService
      */
     public function xlsx(AuthContext $auth, array $query, bool $il = false): array
     {
-        [$p, $lingkup, $nip, $hari] = $this->hariDibayar($auth, $query, $il);
-        $baris                      = [];
+        $tampilan                          = self::tampilan($query);
+        [$p, $lingkup, $nip, $hari, $nama] = $this->hariDibayar($auth, $query, $il);
+        $baris                             = [];
+
+        if ($tampilan === 'pegawai') {
+            foreach ($this->perPegawai($nip, $hari, $nama) as $r) {
+                $baris[] = [$r['nip'], $r['nama'], $r['satker'], (string) $r['jumlah_hari']];
+            }
+
+            return [
+                'isi'  => EksporTabel::xlsx(['NIP', 'NAMA', 'SATUAN KERJA', 'JUMLAH HARI'], $baris, 'Rekap Uang Makan'),
+                'nama' => sprintf('rekap_uang_makan_per_pegawai_%s_%s.xlsx', $il ? 'il' : $lingkup->kode(), $p->kunci()),
+                'mime' => EksporRekapXlsx::MIME,
+            ];
+        }
 
         foreach ($nip as $n) {
             foreach ($hari[$n] ?? [] as $t) {
@@ -138,10 +174,12 @@ final class RekapUangMakanService
      *
      * @param array<string, mixed> $query
      *
-     * @return array{0: ParameterRekap, 1: LingkupLaporan, 2: list<string>, 3: array<array-key, list<string>>}
+     * @return array{0: ParameterRekap, 1: LingkupLaporan, 2: list<string>, 3: array<array-key, list<string>>, 4: array<string, array{nama: string, satker: string}>}
      */
     private function hariDibayar(AuthContext $auth, array $query, bool $il): array
     {
+        $cari = self::cari($query);
+
         $p = ParameterRekap::dari($query, TanggalBisnis::hariIni(($this->jam)()), $this->db, ! $il);
 
         if ($il) {
@@ -152,9 +190,89 @@ final class RekapUangMakanService
             $populasi = (new PopulasiRekap($this->db))->dh($p->awal, $p->akhir, $lingkup, $p->jenisPegawai);
         }
 
-        $nip  = array_map(static fn (array $peg): string => (string) $peg['nip'], $populasi);
-        $hari = (new UangMakanSlipPresensi($this->db, null, $this->hariLibur, $this->jam))->hariDibayarBanyak($nip, $p->tahun, $p->bulan);
+        if ($cari !== '') {
+            // CR-307: saring populasi sebelum menghitung hari (nama bergelar atau NIP, tanpa beda huruf besar/kecil).
+            $populasi = array_values(array_filter(
+                $populasi,
+                static fn (array $peg): bool => str_contains(mb_strtolower((string) $peg['nama']), $cari) || str_contains((string) $peg['nip'], $cari),
+            ));
+        }
 
-        return [$p, $lingkup, $nip, $hari];
+        $nip  = array_map(static fn (array $peg): string => (string) $peg['nip'], $populasi);
+        $nama = [];
+
+        foreach ($populasi as $peg) {
+            $nama[(string) $peg['nip']] = ['nama' => (string) $peg['nama'], 'satker' => (string) $peg['satker']];
+        }
+
+        $hari = $nip === [] ? [] : (new UangMakanSlipPresensi($this->db, null, $this->hariLibur, $this->jam))->hariDibayarBanyak($nip, $p->tahun, $p->bulan);
+
+        return [$p, $lingkup, $nip, $hari, $nama];
+    }
+
+    /**
+     * CR-307: satu baris per pegawai ber-hari dibayar ≥ 1, urut nama lalu NIP.
+     *
+     * @param list<string>                                     $nip
+     * @param array<array-key, list<string>>                   $hari
+     * @param array<string, array{nama: string, satker: string}> $nama
+     *
+     * @return list<array{nip: string, nama: string, satker: string, jumlah_hari: int}>
+     */
+    private function perPegawai(array $nip, array $hari, array $nama): array
+    {
+        $baris = [];
+
+        foreach (array_unique($nip) as $n) {
+            $jumlah = count($hari[$n] ?? []);
+
+            if ($jumlah > 0) {
+                $baris[] = ['nip' => $n, 'nama' => $nama[$n]['nama'] ?? '', 'satker' => $nama[$n]['satker'] ?? '', 'jumlah_hari' => $jumlah];
+            }
+        }
+
+        usort($baris, static fn (array $a, array $b): int => [mb_strtolower($a['nama']), $a['nip']] <=> [mb_strtolower($b['nama']), $b['nip']]);
+
+        return $baris;
+    }
+
+    /**
+     * @param array<string, mixed> $query
+     */
+    private static function tampilan(array $query): string
+    {
+        $v = ListQuery::from($query, ['tampilan']);
+
+        if (! $v->filled('tampilan')) {
+            return 'harian';
+        }
+
+        $t = $v->string('tampilan');
+
+        if (! in_array($t, ['harian', 'pegawai'], true)) {
+            throw ValidationException::forField('tampilan', 'Tampilan harus harian atau pegawai.');
+        }
+
+        return $t;
+    }
+
+    /**
+     * @param array<string, mixed> $query
+     */
+    private static function cari(array $query): string
+    {
+        $v = ListQuery::from($query, ['search']);
+
+        if (! $v->filled('search')) {
+            return '';
+        }
+
+        $cari = $v->string('search');
+
+        if (mb_strlen($cari) > 100) {
+            throw ValidationException::forField('search', 'Kata kunci paling banyak 100 karakter.');
+        }
+
+        return mb_strtolower($cari);
     }
 }
