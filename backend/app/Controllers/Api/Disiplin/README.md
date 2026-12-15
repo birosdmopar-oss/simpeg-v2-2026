@@ -513,7 +513,7 @@ kasus memuat status Dicabut/Dibatalkan dari putusan upaya (tampil di Tahap 9 dan
   di atas; selama menunggu putusan, Tahap 6 tidak dapat ditutup (putusan wajib), jadi masa menunggu tidak dihitung terlambat.
   Dashboard MAKE-51x wajib memakai `sqlMenungguPutusan` untuk KPI "Lewat tenggat" kasus berjalan.
 
-### b. Snapshot lengkap hukuman semula (asumsi 7, DBV-506 — **menunggu persetujuan DB Validator**)
+### b. Snapshot lengkap hukuman semula (asumsi 7, DBV-506 — APPROVE WS-2 @`37edf6db`, 15-12-2026)
 
 - Pengganti pertama kali dipasang: `dis_keputusan.id_jenis_hukuman`, `hk_nama`, semua `hk_*`, dan `dampak_keuangan` disalin ke
   `dis_upaya_administratif.id_jenis_hukuman_semula`, `hk_semula_nama`, `hk_semula_*`, `dampak_keuangan_semula`. Pengganti diganti
@@ -534,3 +534,4 @@ kasus memuat status Dicabut/Dibatalkan dari putusan upaya (tampil di Tahap 9 dan
   bukan tidak terbukti) dan galat server di baris itu.
 - `riwayat_gagal` Tahap 7 tetap sebagai pengaman terakhir.
 
+Status review Sahisnu (15-12-2026): asumsi [I] CR-266 **disetujui** (tenggat = yang lebih akhir dari rencana efektif dan hari ini + P08 saat putusan dicatat; pemeriksaan D5.1 dilewati untuk tidak terbukti; baris upaya pra-DBV-506 dipulihkan dari master; DTO `hukuman_semula` + tingkat dan dampak keuangan). DBV-506 APPROVE WS-2 @`37edf6db`.

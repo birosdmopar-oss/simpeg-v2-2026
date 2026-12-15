@@ -3,7 +3,7 @@
 **Key review:** `DBV-506` (modul Disiplin Terintegrasi; `CR-266` butir b, review Sahisnu atas asumsi 7 MAKE-508, 15-12-2026;
 PRD §7.6 Tahap 6 fase masa upaya administratif, AC-D07.4–AC-D07.5).
 **Branch:** `fitur/disiplin-cr-266` (dari merge MAKE-508 @`3a7648ad`). Commit pertama branch berisi migration, test skema, dan
-dokumen ini. Kode bisnis butir b (memakai kolom ini) ada di commit sesudahnya dan **menunggu persetujuan DBV-506**.
+dokumen ini. Kode bisnis butir b (memakai kolom ini) ada di commit sesudahnya dan berlaku sesudah persetujuan DBV-506 (APPROVE WS-2 @`37edf6db`, 15-12-2026).
 
 **Status:** ✅ APPROVE WS-2 (DB Validator) @`37edf6db`, 15-12-2026. Digabung ke `fitur/disiplin` bersama CR-266; ke `main` bersama seluruh modul (M8, PR #49). CI hijau run 49430022096 @`24299415`.
 
