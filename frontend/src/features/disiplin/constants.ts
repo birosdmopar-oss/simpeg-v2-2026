@@ -131,6 +131,10 @@ export const CATATAN_SURAT_TUGAS = 'Ganti dengan surat tugas perubahan bila susu
 export const KODE_SURAT_TUGAS = 'D2.2'
 export const ALASAN_SURAT_TUGAS = 'K04'
 
+/** CR-266: D5.1 (keputusan) disalin ke lampiran riwayat hukdis di Tahap 7; batas = aturan lampiran `Hukdis` (BE satu sumber). */
+export const KODE_SK = 'D5.1'
+export const CATATAN_SK_RIWAYAT = 'Maks. 5 MB (jpg, jpeg, png, gif, pdf): berkas ini dilampirkan ke riwayat hukuman disiplin pegawai.'
+
 export const PERATURAN: Peraturan[] = ['PP 94/2021', 'Permenparekraf 10/2024']
 /** Nama lengkap peraturan untuk diktum (prototipe `PERN`, BE `ketDiktum()`). */
 export const NAMA_PERATURAN: Record<Peraturan, string> = {

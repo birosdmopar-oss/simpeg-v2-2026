@@ -9,6 +9,7 @@ use App\Exceptions\ValidationException;
 use App\Interfaces\Kepegawaian\StorageAdapterInterface;
 use App\Libraries\Kepegawaian\Lampiran\PenjagaBerkas;
 use App\Libraries\Kepegawaian\Lampiran\ValidasiBerkas;
+use App\Libraries\Kepegawaian\Riwayat\Definisi\Hukdis;
 use App\Models\Disiplin\DisDokumenModel;
 use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\HTTP\Files\UploadedFile;
@@ -27,6 +28,9 @@ use Config\Disiplin;
 final class DokumenKasus extends LayananDisiplin
 {
     public const PESAN_ALASAN_VERSI = 'Alasan versi baru wajib dipilih.';
+
+    /** Kode dokumen keputusan Tahap 5 yang disalin sebagai lampiran SK riwayat hukdis di Tahap 7 (CR-266). */
+    public const KODE_SK = 'D5.1';
 
     private const MIME = ['pdf' => 'application/pdf', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png'];
 
@@ -80,6 +84,17 @@ final class DokumenKasus extends LayananDisiplin
         }
 
         $hasil = $this->periksaBerkas($berkas, $errors);
+
+        // CR-266 (asumsi 11 MAKE-508): D5.1 disalin ke lampiran riwayat hukdis di Tahap 7, jadi harus memenuhi batas lampiran
+        // riwayat sejak diunggah. Dilewati bila hasil keputusan sudah "tidak terbukti" (tanpa riwayat hukdis) [I].
+        if ($hasil !== null && $kode === self::KODE_SK && $this->hasilKeputusan($idKasus) !== 'tidak_terbukti') {
+            $salah = self::galatLampiranRiwayat($hasil['ekstensi'], $hasil['ukuran']);
+
+            if ($salah !== null) {
+                $errors['berkas'] = $salah;
+            }
+        }
+
         self::lemparBilaGalat($errors);
 
         if ($hasil === null) {
@@ -128,6 +143,43 @@ final class DokumenKasus extends LayananDisiplin
     }
 
     /**
+     * Aturan lampiran SK riwayat hukdis (satu sumber: `Hukdis::lampiran()`, kode `LAMPIRAN_SK_HUKDIS`): batas MB dan ekstensi.
+     *
+     * @return array{batas_mb: int, ekstensi: list<string>}
+     */
+    public static function aturanLampiranRiwayat(): array
+    {
+        foreach ((new Hukdis())->lampiran() as $aturan) {
+            if ($aturan->idRiwayat === Hukdis::LAMPIRAN_SK_HUKDIS) {
+                return ['batas_mb' => $aturan->batasMb, 'ekstensi' => $aturan->ekstensi];
+            }
+        }
+
+        return ['batas_mb' => 5, 'ekstensi' => Hukdis::EKSTENSI];
+    }
+
+    /** Ekstensi dari MIME berkas tersimpan (`dis_dokumen.mime`); '' bila tidak dikenal. */
+    public static function ekstensiMime(string $mime): string
+    {
+        return ['application/pdf' => 'pdf', 'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif'][strtolower($mime)] ?? '';
+    }
+
+    /**
+     * Pesan galat bila berkas D5.1 (ekstensi, ukuran byte) tidak memenuhi batas lampiran riwayat hukdis; null bila memenuhi (CR-266).
+     */
+    public static function galatLampiranRiwayat(string $ekstensi, int $ukuran): ?string
+    {
+        $aturan = self::aturanLampiranRiwayat();
+
+        if (in_array(strtolower($ekstensi), $aturan['ekstensi'], true) && $ukuran <= $aturan['batas_mb'] * 1024 * 1024) {
+            return null;
+        }
+
+        return 'Keputusan (D5.1) akan dilampirkan ke riwayat hukuman disiplin pegawai, jadi berkasnya maksimal ' . $aturan['batas_mb']
+            . ' MB dengan jenis ' . implode(', ', $aturan['ekstensi']) . '. Unggah ulang berkas yang memenuhi batas itu.';
+    }
+
+    /**
      * Dokumen tanpa path (BPD-6).
      *
      * @return array<string, mixed>
@@ -155,6 +207,13 @@ final class DokumenKasus extends LayananDisiplin
             'diunggah_peran' => (string) $r['diunggah_peran'],
             'dibuat_pada'    => self::iso($r['created_at']),
         ];
+    }
+
+    private function hasilKeputusan(int $idKasus): ?string
+    {
+        $r = $this->db->table('dis_keputusan')->select('hasil')->where('id_kasus', $idKasus)->get()->getRowArray();
+
+        return is_array($r) && is_string($r['hasil']) ? $r['hasil'] : null;
     }
 
     private function versiTerakhir(int $idKasus, string $kode): int

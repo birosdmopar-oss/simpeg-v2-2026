@@ -68,7 +68,7 @@ final class KasusDisiplin extends LayananDisiplin
         $perPage = $this->perHalaman($p);
         $hariIni = self::hariIni();
 
-        $berjalan = fn (): BaseBuilder => $this->db->table('dis_kasus')->where('keadaan', 'berjalan');
+        $berjalan = fn (): BaseBuilder => $this->db->table('dis_kasus k')->where('k.keadaan', 'berjalan');
         $total    = $berjalan()->countAllResults();
         $rows     = $berjalan()->orderBy('batas_tahap IS NULL', '', false)->orderBy('batas_tahap', 'ASC')->orderBy('id_kasus', 'ASC')
             ->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
@@ -76,7 +76,7 @@ final class KasusDisiplin extends LayananDisiplin
         return [
             'kpi' => [
                 'perlu_ditindak' => $total,
-                'lewat_tenggat'  => $berjalan()->where('batas_tahap <', $hariIni)->countAllResults(),
+                'lewat_tenggat'  => $berjalan()->where('k.batas_tahap <', $hariIni)->where('NOT ' . $this->sqlMenungguPutusan('k'), null, false)->countAllResults(),
                 'koreksi_data'   => $this->db->table('dis_koreksi_data')->where('status', 'diajukan')->countAllResults(),
             ],
             'items'    => $this->ringkas($akses, $rows),
@@ -139,7 +139,8 @@ final class KasusDisiplin extends LayananDisiplin
             }
 
             if ($saring === 'lewat') {
-                $b->where('k.batas_tahap <', $hariIni);
+                // CR-266: kasus yang menunggu putusan upaya administratif tidak dihitung lewat tenggat.
+                $b->where('k.batas_tahap <', $hariIni)->where('NOT ' . $this->sqlMenungguPutusan('k'), null, false);
             }
 
             return $b;
@@ -395,9 +396,10 @@ final class KasusDisiplin extends LayananDisiplin
                 'tgl_diterima'    => $r['tgl_diterima'],
                 'tahap_mulai'     => $r['tahap_mulai'],
                 'batas_tahap'     => $r['batas_tahap'],
-                'lewat_hari'      => $t['lewat'],
-                'sisa_hari_kerja' => $t['sisa'],
-                'nomor_arsip'     => $r['nomor_arsip'],
+                'lewat_hari'       => $t['lewat'],
+                'sisa_hari_kerja'  => $t['sisa'],
+                'menunggu_putusan' => $t['menunggu_putusan'],
+                'nomor_arsip'      => $r['nomor_arsip'],
                 'dibuat_pada'     => self::iso($r['created_at']),
             ];
         }, $rows);
@@ -429,6 +431,7 @@ final class KasusDisiplin extends LayananDisiplin
             'batas_tahap'          => $k['batas_tahap'],
             'lewat_hari'           => $tenggat['lewat'],
             'sisa_hari_kerja'      => $tenggat['sisa'],
+            'menunggu_putusan'     => $tenggat['menunggu_putusan'],
             'terlapor'             => self::terlapor($k),
             'sumber'               => (int) $k['sumber'],
             'nomor_sumber'         => $k['nomor_sumber'],
@@ -539,37 +542,62 @@ final class KasusDisiplin extends LayananDisiplin
     }
 
     /**
+     * CR-266 (asumsi 6 MAKE-508): kasus Tahap 6 yang upaya administratifnya sudah diajukan (baris `dis_upaya_administratif` ada,
+     * `tgl_pengajuan` NOT NULL) dan putusannya belum dicatat. Kasus ini tidak dihitung lewat tenggat (KPI, saringan, ketepatan
+     * waktu SK F.3); tenggat tampil "Menunggu putusan".
+     */
+    public function sqlMenungguPutusan(string $alias): string
+    {
+        return "({$alias}.tahap = 6 AND EXISTS (SELECT 1 FROM " . $this->db->prefixTable('dis_upaya_administratif')
+            . " dua WHERE dua.id_kasus = {$alias}.id_kasus AND dua.putusan IS NULL))";
+    }
+
+    /**
      * Penghitung tenggat per baris kasus (FD-19, CR-262): `lewat` = hari kerja sesudah `batas_tahap` sampai hari ini (WIB);
      * `sisa` = hari kerja sesudah hari ini sampai `batas_tahap` (0 bila batas = hari ini; null bila lewat/tidak berjalan/tanpa
-     * batas). Hari libur SIMPEG dimuat sekali untuk rentang semua baris.
+     * batas). Hari libur SIMPEG dimuat sekali untuk rentang semua baris. CR-266: kasus yang menunggu putusan upaya
+     * administratif → `menunggu_putusan` true, `lewat` 0, `sisa` null.
      *
      * @param list<array<string, mixed>> $rows
      *
-     * @return callable(array<string, mixed>): array{lewat: int, sisa: int|null}
+     * @return callable(array<string, mixed>): array{lewat: int, sisa: int|null, menunggu_putusan: bool}
      */
     private function penghitungTenggat(array $rows): callable
     {
         $hariIni = self::hariIni();
         $batas   = [];
+        $tahap6  = [];
 
         foreach ($rows as $r) {
             if ($r['keadaan'] === 'berjalan' && is_string($r['batas_tahap'])) {
                 $batas[] = $r['batas_tahap'];
             }
+
+            if ($r['keadaan'] === 'berjalan' && (int) $r['tahap'] === 6) {
+                $tahap6[] = (int) $r['id_kasus'];
+            }
         }
 
+        $menunggu = $tahap6 === [] ? [] : array_fill_keys(array_map('intval', array_column(
+            $this->db->table('dis_upaya_administratif')->select('id_kasus')->whereIn('id_kasus', $tahap6)->where('putusan', null)->get()->getResultArray(),
+            'id_kasus',
+        )), true);
         $libur = $batas === [] ? [] : service('hariLiburService')->tanggalLibur(min([...$batas, $hariIni]), max([...$batas, $hariIni]));
 
-        return static function (array $r) use ($hariIni, $libur): array {
+        return static function (array $r) use ($hariIni, $libur, $menunggu): array {
+            if ($r['keadaan'] === 'berjalan' && (int) $r['tahap'] === 6 && isset($menunggu[(int) $r['id_kasus']])) {
+                return ['lewat' => 0, 'sisa' => null, 'menunggu_putusan' => true];
+            }
+
             if ($r['keadaan'] !== 'berjalan' || ! is_string($r['batas_tahap'])) {
-                return ['lewat' => 0, 'sisa' => null];
+                return ['lewat' => 0, 'sisa' => null, 'menunggu_putusan' => false];
             }
 
             if ($r['batas_tahap'] < $hariIni) {
-                return ['lewat' => HariKerjaDisiplin::selisih($r['batas_tahap'], $hariIni, $libur), 'sisa' => null];
+                return ['lewat' => HariKerjaDisiplin::selisih($r['batas_tahap'], $hariIni, $libur), 'sisa' => null, 'menunggu_putusan' => false];
             }
 
-            return ['lewat' => 0, 'sisa' => HariKerjaDisiplin::selisih($hariIni, $r['batas_tahap'], $libur)];
+            return ['lewat' => 0, 'sisa' => HariKerjaDisiplin::selisih($hariIni, $r['batas_tahap'], $libur), 'menunggu_putusan' => false];
         };
     }
 

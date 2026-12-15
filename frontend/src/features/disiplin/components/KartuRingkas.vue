@@ -11,7 +11,7 @@ import type { Kasus, ReferensiDisiplin } from '../types'
 const props = defineProps<{ kasus: Kasus; referensi: ReferensiDisiplin | null }>()
 
 const sumber = computed(() => props.referensi?.sumber.find((s) => s.kode === props.kasus.sumber)?.label ?? null)
-const tenggat = computed(() => (props.kasus.keadaan === 'berjalan' ? teksTenggat(props.kasus.batas_tahap, props.kasus.lewat_hari, props.kasus.sisa_hari_kerja) : '—'))
+const tenggat = computed(() => (props.kasus.keadaan === 'berjalan' ? teksTenggat(props.kasus.batas_tahap, props.kasus.lewat_hari, props.kasus.sisa_hari_kerja, props.kasus.menunggu_putusan) : '—'))
 
 const baris = computed(() =>
   [

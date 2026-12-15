@@ -28,7 +28,7 @@ vi.mock('../services/disiplin.service', async (asli) => {
   }
 })
 
-import { PESAN_PLT } from '../constants'
+import { CATATAN_SK_RIWAYAT, PESAN_PLT } from '../constants'
 import { diktumKetentuan, labelKetentuan, melanggarPlt } from '../kasus'
 import { disiplinService } from '../services/disiplin.service'
 import { muatSaya, resetDisiplin } from '../stores/disiplin'
@@ -511,6 +511,25 @@ describe('Tahap 5 · K-44 (CR-265) Plt/Plh hanya hukuman tingkat ringan', () => 
     svc.isian.mockResolvedValue(d)
     await pilihSelect('disiplin-k-ttd-sebagai', 'Plh (Pelaksana Harian)')
     expect(svc.isian).toHaveBeenCalledWith(7, 5, { penandatangan_sebagai: 'plh' })
+  })
+})
+
+describe('CR-266 · D5.1 memenuhi batas lampiran riwayat hukdis', () => {
+  const GALAT_D51 = 'Keputusan (D5.1) akan dilampirkan ke riwayat hukuman disiplin pegawai, jadi berkasnya maksimal 5 MB.'
+
+  it('terbukti: baris D5.1 menampilkan petunjuk batas dan galat server (role=alert)', async () => {
+    await pasang(detail(5, {}, { galat: { 'D5.1': GALAT_D51 } }))
+    const baris = q('[data-testid="disiplin-dok-D5.1"]')!
+    expect(baris.textContent).toContain(CATATAN_SK_RIWAYAT)
+    const galat = q('[data-testid="disiplin-dok-galat-D5.1"]')!
+    expect(galat.textContent).toBe(GALAT_D51)
+    expect(galat.getAttribute('role')).toBe('alert')
+  })
+
+  it('tidak terbukti: tanpa petunjuk batas riwayat', async () => {
+    await pasang(detail(5, { keputusan: keputusan({ hasil: 'tidak_terbukti', id_jenis_hukuman: null }) }))
+    expect(q('[data-testid="disiplin-dok-D5.1"]')!.textContent).not.toContain(CATATAN_SK_RIWAYAT)
+    expect(q('[data-testid="disiplin-dok-galat-D5.1"]')).toBeNull()
   })
 })
 

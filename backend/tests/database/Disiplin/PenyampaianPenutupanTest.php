@@ -274,6 +274,70 @@ final class PenyampaianPenutupanTest extends DatabaseTestCase
         $this->assertSame(['cek_riwayat', 'cek_keuangan', 'cek_dokumen', 'cek_blokir'], $data['isian']['penutupan']['cek_wajib']);
     }
 
+    // -------------------------------------------------------------------- CR-266
+
+    /**
+     * CR-266 butir a (asumsi 6 MAKE-508): upaya sudah diajukan dan putusan belum dicatat → tidak lewat tenggat (KPI Tugas Saya,
+     * saringan "lewat", DTO `menunggu_putusan`); putusan dicatat → batas = maks(rencana efektif, hari ini + P08).
+     */
+    public function testCr266aMenungguPutusanTidakDihitungLewatTenggat(): void
+    {
+        [$id]    = $this->keMasa();
+        $hariIni = $this->hariIni();
+        $kemarin = (new DateTimeImmutable($hariIni))->modify('-1 day')->format('Y-m-d');
+        $this->db->table('dis_kasus')->where('id_kasus', $id)->update(['batas_tahap' => $kemarin]);
+
+        $this->assertSame(1, $this->data($this->kirim('get', 'tugas'))['kpi']['lewat_tenggat'], 'tanpa upaya: lewat tenggat');
+        $this->assertSame([$id], array_column($this->data($this->kirim('get', 'kasus?saring=lewat'))['items'], 'id'));
+
+        $this->data($this->kirim('patch', "kasus/{$id}/isian", ['upaya_tgl_pengajuan' => $hariIni]));
+        $kasus = $this->data($this->kirim('get', "kasus/{$id}"))['kasus'];
+        $this->assertSame([true, 0, null], [$kasus['menunggu_putusan'], $kasus['lewat_hari'], $kasus['sisa_hari_kerja']]);
+        $this->assertSame(0, $this->data($this->kirim('get', 'tugas'))['kpi']['lewat_tenggat'], 'menunggu putusan: tidak lewat tenggat');
+        $this->assertSame([], $this->data($this->kirim('get', 'kasus?saring=lewat'))['items']);
+        $ringkas = $this->data($this->kirim('get', 'kasus?saring=aktif'))['items'];
+        $this->assertSame([true, 0], [$ringkas[0]['menunggu_putusan'], $ringkas[0]['lewat_hari']]);
+
+        $this->data($this->kirim('patch', "kasus/{$id}/isian", ['putusan' => 'memperkuat', 'nomor_putusan' => 'PUT-UJI/04', 'tgl_putusan' => $hariIni]));
+        $kasus   = $this->data($this->kirim('get', "kasus/{$id}"))['kasus'];
+        $rencana = (string) $this->db->table('dis_penyampaian')->where('id_kasus', $id)->get()->getRow('rencana_efektif');
+        $lanjut  = HariKerjaDisiplin::kalenderTambah($hariIni, (int) $this->db->table('dis_parameter')->where('kode', 'P08')->get()->getRow('nilai'));
+        $this->assertSame([false, max($rencana, $lanjut)], [$kasus['menunggu_putusan'], $kasus['batas_tahap']], 'putusan dicatat: tenggat berlanjut');
+        $this->assertSame(0, $this->data($this->kirim('get', 'tugas'))['kpi']['lewat_tenggat']);
+
+        $this->data($this->kirim('patch', "kasus/{$id}/isian", ['putusan' => null]));
+        $kasus = $this->data($this->kirim('get', "kasus/{$id}"))['kasus'];
+        $this->assertSame([true, $rencana], [$kasus['menunggu_putusan'], $kasus['batas_tahap']], 'putusan dikosongkan: kembali menunggu');
+    }
+
+    /**
+     * CR-266 butir c (asumsi 11 MAKE-508): D5.1 harus memenuhi batas lampiran riwayat hukdis (5 MB; jpg/jpeg/png/gif/pdf) saat
+     * diunggah dan saat Tahap 5 diselesaikan; hasil tidak terbukti (tanpa riwayat hukdis) tidak dibatasi.
+     */
+    public function testCr266cD51WajibMemenuhiBatasLampiranRiwayat(): void
+    {
+        $id = $this->keTahap5($this->terlapor());
+        $this->data($this->kirim('patch', "kasus/{$id}/isian", ['nomor' => 'KEP-UJI/01', 'tanggal' => $this->hariIni(), 'hasil' => 'terbukti', 'id_jenis_hukuman' => $this->jenis('PNS', self::PENURUNAN)]));
+
+        $res = $this->unggahBesar($id, 'D5.1');
+        $this->harapGalat($res, 422, null);
+        $pesan = (string) ($this->json($res)['errors']['berkas'][0] ?? '');
+        $this->assertStringContainsString('maksimal 5 MB', $pesan);
+        $this->assertStringContainsString('jpg, jpeg, png, gif, pdf', $pesan);
+
+        $this->unggah($id, 'D5.1')->assertStatus(201);
+        $this->db->table('dis_dokumen')->where('id_kasus', $id)->where('kode', 'D5.1')->update(['ukuran' => 6 * 1024 * 1024]);
+        $res = $this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 5]);
+        $this->harapGalat($res, 422, 'isian_tidak_konsisten');
+        $this->assertArrayHasKey('D5.1', $this->json($res)['errors']);
+        $this->assertSame(5, $this->data($this->kirim('get', "kasus/{$id}"))['kasus']['tahap']);
+
+        $tidak = $this->keTahap5($this->terlapor());
+        $this->data($this->kirim('patch', "kasus/{$tidak}/isian", ['nomor' => 'KEP-UJI/02', 'tanggal' => $this->hariIni(), 'hasil' => 'tidak_terbukti']));
+        $this->unggahBesar($tidak, 'D5.1')->assertStatus(201);
+        $this->assertSame(6, $this->data($this->kirim('post', "kasus/{$tidak}/selesaikan", ['tahap' => 5]))['kasus']['tahap'], 'tidak terbukti: tanpa batas riwayat');
+    }
+
     // -------------------------------------------------------------------- Tahap 7 → 8 → 9
 
     public function testAcD076Dan077RiwayatHukdisAtomikLaluTahap8Dan9(): void
@@ -542,6 +606,22 @@ final class PenyampaianPenutupanTest extends DatabaseTestCase
         $path = (string) tempnam(sys_get_temp_dir(), 'dis');
         file_put_contents($path, self::PDF);
         service('superglobals')->setFilesArray(['berkas' => ['name' => 'dokumen.pdf', 'type' => 'application/pdf', 'tmp_name' => $path, 'error' => UPLOAD_ERR_OK, 'size' => strlen(self::PDF)]]);
+
+        try {
+            return $this->asNip($this->pic)->post(self::URL . "kasus/{$id}/dokumen", ['kode' => $kode, 'nomor' => 'ND-UJI']);
+        } finally {
+            service('superglobals')->setFilesArray([]);
+            @unlink($path);
+        }
+    }
+
+    /** Unggah PDF sah berukuran 5 MB + 1 KB (di bawah batas modul Disiplin 10 MB, di atas batas lampiran riwayat 5 MB). */
+    private function unggahBesar(int $id, string $kode): TestResponse
+    {
+        $isi  = "%PDF-1.4\n" . str_repeat("% isi pengisi uji\n", (int) ceil((5 * 1024 * 1024 + 1024) / 18)) . "1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n";
+        $path = (string) tempnam(sys_get_temp_dir(), 'dis');
+        file_put_contents($path, $isi);
+        service('superglobals')->setFilesArray(['berkas' => ['name' => 'keputusan.pdf', 'type' => 'application/pdf', 'tmp_name' => $path, 'error' => UPLOAD_ERR_OK, 'size' => strlen($isi)]]);
 
         try {
             return $this->asNip($this->pic)->post(self::URL . "kasus/{$id}/dokumen", ['kode' => $kode, 'nomor' => 'ND-UJI']);

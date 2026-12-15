@@ -108,6 +108,8 @@ export interface KasusItem {
   lewat_hari?: number
   /** CR-262: sisa hari kerja sampai batas (null bila lewat/tidak berjalan). */
   sisa_hari_kerja?: number | null
+  /** CR-266: upaya administratif diajukan dan putusan belum dicatat; tenggat tampil "Menunggu putusan", tidak lewat tenggat. */
+  menunggu_putusan?: boolean
   nomor_arsip: string | null
   dibuat_pada?: string
   dibatalkan?: boolean
@@ -256,6 +258,8 @@ export interface Kasus {
   lewat_hari?: number
   /** CR-262: sisa hari kerja sampai batas (null bila lewat/tidak berjalan). */
   sisa_hari_kerja?: number | null
+  /** CR-266: upaya administratif diajukan dan putusan belum dicatat; tenggat tampil "Menunggu putusan", tidak lewat tenggat. */
+  menunggu_putusan?: boolean
   terlapor: Terlapor
   sumber?: number
   nomor_sumber?: string | null
@@ -358,4 +362,6 @@ export interface BarisDokumen {
   alasanVersi?: string[]
   /** Catatan singkat di bawah nama (mis. "Ganti dengan surat tugas perubahan"). */
   catatan?: string
+  /** Galat konsistensi dokumen dari server (mis. D5.1 di luar batas lampiran riwayat, CR-266). */
+  galat?: string
 }

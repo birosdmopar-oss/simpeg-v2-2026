@@ -278,12 +278,13 @@ final class PenyampaianPenutupan extends LayananDisiplin
      */
     private function simpanMasa(array $k, array $py, array $in, int $oleh, array $errors): void
     {
-        $id    = (int) $k['id_kasus'];
-        $kp    = $this->keputusan($id);
-        $upaya = $this->upaya($id);
-        $now   = self::sekarang();
-        $u     = [];
-        $py2   = [];
+        $id          = (int) $k['id_kasus'];
+        $kp          = $this->keputusan($id);
+        $upaya       = $this->upaya($id);
+        $putusanLama = $upaya === null || $upaya['putusan'] === null ? null : (string) $upaya['putusan'];
+        $now         = self::sekarang();
+        $u           = [];
+        $py2         = [];
 
         if (array_key_exists('tanpa_upaya', $in)) {
             $tanpa = self::tandaDari($in, 'tanpa_upaya', 0, $errors);
@@ -405,6 +406,37 @@ final class PenyampaianPenutupan extends LayananDisiplin
         if ($pengganti && $upaya !== null) {
             $this->gantiHukuman($k, $kp, $upaya, $jenis);
         }
+
+        if (array_key_exists('putusan', $u)) {
+            $this->tenggatPutusan($k, $py, $putusanLama, $u['putusan']);
+        }
+    }
+
+    /**
+     * CR-266 (asumsi 6 MAKE-508): selama putusan upaya administratif belum dicatat, kasus tidak dihitung lewat tenggat
+     * (`KasusDisiplin::sqlMenungguPutusan`). Saat putusan dicatat, tenggat Tahap 6 berlanjut: batas = yang lebih akhir dari rencana
+     * tanggal efektif dan hari ini + P08 hari kerja, agar masa menunggu putusan tidak membuat tahap langsung lewat tenggat [I].
+     * Putusan dikosongkan kembali → batas kembali ke rencana tanggal efektif (kasus kembali menunggu putusan).
+     *
+     * @param array<string, mixed> $k
+     * @param array<string, mixed> $py
+     */
+    private function tenggatPutusan(array $k, array $py, ?string $lama, ?string $baru): void
+    {
+        if (($lama === null) === ($baru === null)) {
+            return;
+        }
+
+        $rencana = (string) $py['rencana_efektif'];
+        $batas   = $rencana;
+
+        if ($baru !== null) {
+            $kasus  = new KasusDisiplin($this->db, $this->config);
+            $lanjut = HariKerjaDisiplin::kalenderTambah(self::hariIni(), $kasus->batasHari('P08'));
+            $batas  = max($rencana, $lanjut);
+        }
+
+        (new DisKasusModel($this->db))->update((int) $k['id_kasus'], ['batas_tahap' => $batas, 'updated_at' => self::sekarang()]);
     }
 
     /**

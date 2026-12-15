@@ -8,7 +8,7 @@ import { computed } from 'vue'
 
 import { UiButton, UiNotice } from '@/shared/ui'
 
-import { ALASAN_SURAT_TUGAS, CARA_MENGISI, CATATAN_SURAT_TUGAS, KODE_SURAT_TUGAS, NAMA_TAHAP } from '../constants'
+import { ALASAN_SURAT_TUGAS, CARA_MENGISI, CATATAN_SK_RIWAYAT, CATATAN_SURAT_TUGAS, KODE_SK, KODE_SURAT_TUGAS, NAMA_TAHAP } from '../constants'
 import { butirLengkapi, dokumenSesuaiHasil, kurangKosong, teksTenggat } from '../kasus'
 import type { BarisDokumen, DetailKasus, KasusItem, ReferensiDisiplin } from '../types'
 
@@ -52,9 +52,13 @@ const barisDokumen = computed<BarisDokumen[]>(() => {
   )
   const kode = new Set(jenis.map((j) => j.kode))
   const tambahan = kurang.value.dokumen.filter((k) => !kode.has(k)).map((k) => ({ kode: k, nama: k }))
+  // CR-266: D5.1 disalin ke lampiran riwayat hukdis (Tahap 7) → petunjuk batas + galat server bila di luar batas.
+  const skRiwayat = kasus.value.tahap === 5 && props.detail.isian?.keputusan?.hasil !== 'tidak_terbukti'
   const baris: BarisDokumen[] = [...jenis, ...tambahan].map((j) => {
     const ada = props.detail.dokumen.find((d) => d.kode === j.kode)
-    return { kode: j.kode, nama: ada?.nama ?? j.nama, aktif: ada?.aktif ?? null }
+    const b: BarisDokumen = { kode: j.kode, nama: ada?.nama ?? j.nama, aktif: ada?.aktif ?? null }
+    if (skRiwayat && j.kode === KODE_SK) Object.assign(b, { catatan: CATATAN_SK_RIWAYAT, galat: props.galat[KODE_SK] })
+    return b
   })
   // AC-D05.10 (K-43 6b): selama Tahap 3, D2.2 surat tugas dapat diganti versi baru dengan alasan K04 saja.
   const suratTugas = props.detail.dokumen.find((d) => d.kode === KODE_SURAT_TUGAS && d.aktif !== null)
@@ -79,7 +83,7 @@ const tahapTersedia = computed(() => kasus.value.tahap <= 5)
     <div class="flex flex-wrap items-baseline justify-between gap-2">
       <h2 id="disiplin-panel-judul" class="text-base font-semibold text-slate-900">Tahap {{ kasus.tahap }} · {{ NAMA_TAHAP[kasus.tahap] }}</h2>
       <p class="text-sm" :class="kasus.lewat_hari && kasus.lewat_hari > 0 ? 'font-medium text-red-700' : 'text-slate-500'">
-        Tenggat: {{ teksTenggat(kasus.batas_tahap, kasus.lewat_hari, kasus.sisa_hari_kerja) }}
+        Tenggat: {{ teksTenggat(kasus.batas_tahap, kasus.lewat_hari, kasus.sisa_hari_kerja, kasus.menunggu_putusan) }}
       </p>
     </div>
 

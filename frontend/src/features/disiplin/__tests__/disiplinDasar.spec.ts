@@ -173,6 +173,9 @@ describe('fungsi bantu kasus', () => {
     expect(teksTenggat('2026-12-18', 0, 5)).toBe('18 Des 2026 · sisa 5 HK')
     expect(teksTenggat('2026-12-18', 0, 0)).toBe('18 Des 2026 · sisa 0 HK')
     expect(teksTenggat('2026-12-18', 3, null)).toBe('18 Des 2026 · Lewat 3 HK')
+    // CR-266: menunggu putusan upaya administratif → tanpa tanggal/sisa/lewat.
+    expect(teksTenggat('2026-12-18', 0, null, true)).toBe('Menunggu putusan')
+    expect(teksTenggat('2026-12-18', 0, 5, false)).toBe('18 Des 2026 · sisa 5 HK')
     expect(hariIniLokal(new Date(2026, 0, 7))).toBe('2026-01-07')
   })
 

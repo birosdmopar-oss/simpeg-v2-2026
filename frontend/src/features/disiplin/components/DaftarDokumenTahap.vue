@@ -34,6 +34,7 @@ const { mengunduh, unduh } = useUnduhDokumen(() => props.idKasus)
           <UiBadge v-if="kurang.includes(b.kode)" tone="warning" size="sm" class="ml-1">Wajib</UiBadge>
         </p>
         <p v-if="b.catatan" class="text-xs text-slate-500">{{ b.catatan }}</p>
+        <p v-if="b.galat" class="text-xs font-medium text-red-700" role="alert" :data-testid="`disiplin-dok-galat-${b.kode}`">{{ b.galat }}</p>
         <p v-if="b.aktif" class="text-xs text-slate-500">
           v{{ b.aktif.versi }} · {{ b.aktif.nama_berkas }} · {{ formatUkuran(b.aktif.ukuran) }} · {{ formatWaktu(b.aktif.dibuat_pada) }}
         </p>

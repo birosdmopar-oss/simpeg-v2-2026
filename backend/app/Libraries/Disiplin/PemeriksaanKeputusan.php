@@ -737,6 +737,20 @@ final class PemeriksaanKeputusan extends LayananDisiplin
             }
         }
 
+        // CR-266 (asumsi 11 MAKE-508): D5.1 terakhir harus memenuhi batas lampiran riwayat hukdis (disalin di Tahap 7).
+        if ($hasil === 'terbukti') {
+            $d51 = $this->db->table('dis_dokumen')->select('mime, ukuran')->where('id_kasus', (int) $k['id_kasus'])
+                ->where('kode', DokumenKasus::KODE_SK)->orderBy('versi', 'DESC')->limit(1)->get()->getRowArray();
+
+            if (is_array($d51)) {
+                $salah = DokumenKasus::galatLampiranRiwayat(DokumenKasus::ekstensiMime((string) $d51['mime']), (int) $d51['ukuran']);
+
+                if ($salah !== null) {
+                    $galat[DokumenKasus::KODE_SK] = $salah;
+                }
+            }
+        }
+
         // K-31 (AC-D05.9): penanda itikad buruk hanya bila tidak terbukti dan pelapor teridentifikasi; wajib dengan dasar penilaian [I].
         if ((int) $k['itikad_buruk'] === 1) {
             if ($hasil !== 'tidak_terbukti' || $k['pelapor_jenis'] === 'anonim') {

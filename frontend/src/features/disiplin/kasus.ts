@@ -58,7 +58,10 @@ export function teksTenggat(
   batas: string | null | undefined,
   lewatHari: number | null | undefined,
   sisaHariKerja?: number | null,
+  menungguPutusan?: boolean,
 ): string {
+  // CR-266: upaya administratif diajukan, putusan belum dicatat → tidak dihitung lewat tenggat.
+  if (menungguPutusan) return 'Menunggu putusan'
   if (!batas) return '—'
   const tanggal = formatTanggal(batas)
   if (lewatHari && lewatHari > 0) return `${tanggal} · Lewat ${lewatHari} HK`
