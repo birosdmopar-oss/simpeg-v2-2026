@@ -23,6 +23,7 @@ use CodeIgniter\I18n\Time;
 use CodeIgniter\Throttle\ThrottlerInterface;
 use Config\Database;
 use Config\Services;
+use DateTimeImmutable;
 
 /**
  * F-08 Pusat Notifikasi & Inbox (MAKE-085, PRD Fase 7 v2.0 §5.9) — agregator BACA-SAJA + penanda baca/hapus.
@@ -71,6 +72,11 @@ final class PusatNotifikasiService
 
     private readonly HistoriApproval $histori;
 
+    /**
+     * CR-296: opsi & validasi lingkup unit/satker histori (sama dengan antrean).
+     */
+    private readonly AntreanApproval $antrean;
+
     public function __construct(
         ?BaseConnection $db = null,
         ?RiwayatRegistryInterface $registry = null,
@@ -91,7 +97,8 @@ final class PusatNotifikasiService
             new AdapterSumberEksternal($this->berita),
         ];
         $this->approval = $approval ?? new ButuhApproval($this->db, $registry, $scope, $this->berita);
-        $this->histori  = new HistoriApproval($this->db, $registry, $scope, $this->berita);
+        $this->antrean  = new AntreanApproval($this->db, $registry, $scope);
+        $this->histori  = new HistoriApproval($this->db, $registry, $scope, $this->berita, $this->antrean);
     }
 
     /**
@@ -334,15 +341,17 @@ final class PusatNotifikasiService
     }
 
     /**
-     * @param array<string, mixed> $query bulan=YYYY-MM (12 bulan terakhir [K], bawaan bulan ini), page, per_page
+     * @param array<string, mixed> $query bulan=YYYY-MM (12 bulan terakhir [K], bawaan bulan ini), page, per_page; CR-296:
+     *                                    jenis, status (Disetujui|Ditolak|Revisi), unit|satker (role 1/3, lingkup proses),
+     *                                    tgl_mulai + tgl_akhir (YYYY-MM-DD, ≤ 366 hari; menggantikan bulan bila diisi)
      *
-     * @return array{bulan: string, pilihan_bulan: list<string>, items: list<array<string, mixed>>, total: int, page: int, per_page: int}
+     * @return array{bulan: string, pilihan_bulan: list<string>, items: list<array<string, mixed>>, total: int, page: int, per_page: int, jumlah_per_jenis: array<string, int>, opsi_jenis: list<array{kode: string, label: string}>, opsi_lingkup: list<array<string, mixed>>}
      */
     public function historiApproval(AuthContext $auth, array $query): array
     {
         $this->wajibRole($auth, self::ROLE_APPROVAL);
 
-        $q       = ListQuery::from($query, ['bulan', 'page', 'per_page']);
+        $q       = ListQuery::from($query, ['bulan', 'jenis', 'status', 'unit', 'satker', 'tgl_mulai', 'tgl_akhir', 'page', 'per_page']);
         $pilihan = self::duaBelasBulan();
         $bulan   = $q->filled('bulan') ? $q->string('bulan') : $pilihan[0];
 
@@ -350,18 +359,101 @@ final class PusatNotifikasiService
             throw ValidationException::forField('bulan', 'Bulan harus salah satu dari 12 bulan terakhir (YYYY-MM).');
         }
 
+        $saring  = $this->saringHistori($auth, $q);
         $page    = $q->page();
         $perPage = $q->perPage(20, 50);
-        $hasil   = $this->histori->daftar($auth, $bulan, min(self::BATAS_GABUNGAN, $page * $perPage));
+        $hasil   = $this->histori->daftar($auth, $bulan, min(self::BATAS_GABUNGAN, $page * $perPage), $saring);
+        $lingkup = in_array((int) $auth->role(), [Role::SUPER_ADMIN, Role::ADMIN_SATKER], true) ? $this->antrean->opsiLingkup($auth) : [];
 
         return [
-            'bulan'         => $bulan,
-            'pilihan_bulan' => $pilihan,
-            'items'         => array_map(self::keluaran(...), array_slice($hasil['items'], ($page - 1) * $perPage, $perPage)),
-            'total'         => $hasil['total'],
-            'page'          => $page,
-            'per_page'      => $perPage,
+            'bulan'            => $bulan,
+            'pilihan_bulan'    => $pilihan,
+            'items'            => array_map(self::keluaran(...), array_slice($hasil['items'], ($page - 1) * $perPage, $perPage)),
+            'total'            => $hasil['total'],
+            'page'             => $page,
+            'per_page'         => $perPage,
+            'jumlah_per_jenis' => $hasil['jumlah_per_jenis'],
+            'opsi_jenis'       => $hasil['opsi_jenis'],
+            'opsi_lingkup'     => $lingkup,
         ];
+    }
+
+    /**
+     * CR-296: validasi saringan histori.
+     *
+     * @return array{jenis?: string, status?: string, unit?: int, satker?: int, mulai?: string, akhir?: string}
+     */
+    private function saringHistori(AuthContext $auth, ListQuery $q): array
+    {
+        $saring = [];
+
+        if ($q->filled('jenis')) {
+            $jenis = $q->string('jenis');
+
+            if (! in_array($jenis, $this->histori->kodeJenis($auth), true)) {
+                throw ValidationException::forField('jenis', 'Jenis histori tidak dikenal.');
+            }
+
+            $saring['jenis'] = $jenis;
+        }
+
+        if ($q->filled('status')) {
+            $status = $q->string('status');
+
+            if (! in_array($status, HistoriApproval::STATUS, true)) {
+                throw ValidationException::forField('status', 'Status harus Disetujui, Ditolak, atau Revisi.');
+            }
+
+            $saring['status'] = $status;
+        }
+
+        if ($q->filled('unit') && $q->filled('satker')) {
+            throw ValidationException::forField('unit', 'Pilih unit atau satker, tidak keduanya.');
+        }
+
+        foreach (['unit', 'satker'] as $k) {
+            if (! $q->filled($k)) {
+                continue;
+            }
+
+            $v = $q->string($k);
+
+            if (preg_match('/^[1-9]\d{0,9}$/', $v) !== 1 || ! in_array((int) $auth->role(), [Role::SUPER_ADMIN, Role::ADMIN_SATKER], true)) {
+                throw ValidationException::forField($k, ucfirst($k) . ' tidak valid.');
+            }
+
+            if (! in_array((int) $v, $this->antrean->idLingkup($auth, $k), true)) {
+                throw new ForbiddenException('Unit/satker di luar lingkup proses Anda.');
+            }
+
+            $saring[$k] = (int) $v;
+        }
+
+        if ($q->filled('tgl_mulai') || $q->filled('tgl_akhir')) {
+            $mulai = $q->filled('tgl_mulai') ? $q->string('tgl_mulai') : '';
+            $akhir = $q->filled('tgl_akhir') ? $q->string('tgl_akhir') : '';
+
+            foreach (['tgl_mulai' => $mulai, 'tgl_akhir' => $akhir] as $k => $v) {
+                $t = DateTimeImmutable::createFromFormat('!Y-m-d', $v);
+
+                if ($t === false || $t->format('Y-m-d') !== $v) {
+                    throw ValidationException::forField($k, 'Tanggal harus berformat YYYY-MM-DD.');
+                }
+            }
+
+            if ($mulai > $akhir) {
+                throw ValidationException::forField('tgl_akhir', 'Tanggal akhir tidak boleh sebelum tanggal mulai.');
+            }
+
+            if ((new DateTimeImmutable($mulai))->diff(new DateTimeImmutable($akhir))->days > 366) {
+                throw ValidationException::forField('tgl_akhir', 'Rentang tanggal paling lama satu tahun.');
+            }
+
+            $saring['mulai'] = $mulai;
+            $saring['akhir'] = $akhir;
+        }
+
+        return $saring;
     }
 
     /**

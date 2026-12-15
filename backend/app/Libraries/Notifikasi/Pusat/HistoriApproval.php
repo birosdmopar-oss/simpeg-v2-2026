@@ -30,6 +30,10 @@ use CodeIgniter\Database\BaseConnection;
  *   N+1), `reason_note`, `url_detail_fe` (= `/notifikasi/histori-approval/{jenis}/{id}` hanya bila jenis ∈
  *   `AntreanApproval::jenis(auth)`, selain itu null — FE tetap memakai `url_fe`). Role 1/3 juga memuat alur Admin yang
  *   boleh diproses (kp/jabatan/kgb/tanda-jasa; role 1 + ak), ikut legacy `LN:3351-3364`, `LN:3554-3572`, `LN:3770-3788`.
+ * - CR-296: saringan `jenis` (kategori), `status` (label Disetujui/Ditolak/Revisi → kode status per sumber), `unit|satker`
+ *   (snapshot `pegawai_mutasi_jabatan`, pola antrean) dan rentang tanggal `mulai..akhir` (menggantikan bulan bila diisi).
+ *   Hitungan per jenis (`jumlah_per_jenis`) memakai saringan yang sama kecuali `jenis`. Sumber tanpa label status (cuti)
+ *   dan berita tidak ikut bila saringan status/unit/satker/rentang dipakai (tidak bisa dicocokkan).
  */
 final class HistoriApproval
 {
@@ -38,7 +42,21 @@ final class HistoriApproval
      */
     private const TANPA_DETAIL = ['reason_note' => null, 'url_detail_fe' => null, '_approved_by' => null];
 
+    /**
+     * Label status saringan CR-296 (nilai `status` yang diterima endpoint).
+     */
+    public const STATUS = ['Disetujui', 'Ditolak', 'Revisi'];
+
+    private const LABEL_LKH = ['1' => 'Disetujui', '2' => 'Ditolak', '3' => 'Revisi'];
+
     private readonly AntreanApproval $antrean;
+
+    /**
+     * Saringan CR-296 untuk pemanggilan `daftar()` yang sedang berjalan.
+     *
+     * @var array{jenis?: string, status?: string, unit?: int, satker?: int, mulai?: string, akhir?: string}
+     */
+    private array $saring = [];
 
     public function __construct(
         private readonly BaseConnection $db,
@@ -51,10 +69,13 @@ final class HistoriApproval
     }
 
     /**
-     * @return array{items: list<array<string, mixed>>, total: int}
+     * @param array{jenis?: string, status?: string, unit?: int, satker?: int, mulai?: string, akhir?: string} $saring
+     *
+     * @return array{items: list<array<string, mixed>>, total: int, jumlah_per_jenis: array<string, int>, opsi_jenis: list<array{kode: string, label: string}>}
      */
-    public function daftar(AuthContext $auth, string $bulan, int $batas): array
+    public function daftar(AuthContext $auth, string $bulan, int $batas, array $saring = []): array
     {
+        $this->saring  = $saring;
         [$tahun, $bln] = array_map('intval', explode('-', $bulan));
         $role          = (int) $auth->role();
         $sumber        = [];
@@ -79,20 +100,45 @@ final class HistoriApproval
             $sumber[] = $this->sumberCuti($nip, $tahun, $bln);
         }
 
-        $items = [];
-        $total = 0;
+        $items  = [];
+        $total  = 0;
+        $jumlah = [];
+        $opsi   = [];
+        $pilih  = $saring['jenis'] ?? null;
 
-        foreach (array_filter($sumber) as [$hitung, $ambil]) {
-            $total += $hitung()->countAllResults();
-            array_push($items, ...$ambil($batas));
+        foreach (array_filter($sumber) as [$hitung, $ambil, $kunci, $judul]) {
+            $n              = $hitung()->countAllResults();
+            $jumlah[$kunci] = ($jumlah[$kunci] ?? 0) + $n;
+            $opsi[$kunci]   = $judul;
+
+            if ($pilih !== null && $pilih !== $kunci) {
+                continue;
+            }
+
+            $total += $n;
+
+            if ($n > 0) {
+                array_push($items, ...$ambil($batas));
+            }
         }
 
-        if ($role === Role::SUPER_ADMIN && $this->berita->tersedia()) {
-            $b = $this->berita->histori($auth, $bulan, 1, $batas);
-            $total += $b['total'];
+        // Berita hanya bersaring bulan (sumber eksternal): ikut bila tidak ada saringan status/unit/satker/rentang.
+        $beritaBoleh = array_intersect_key($saring, array_flip(['status', 'unit', 'satker', 'mulai', 'akhir'])) === [];
 
-            foreach ($b['items'] as $i) {
-                $items[] = ['id' => $this->berita->kode() . ':' . (int) $i['id'], 'sumber' => $this->berita->kode(), 'jenis' => $this->berita->kode(), 'id_baris' => (int) $i['id']] + $i + self::TANPA_DETAIL;
+        if ($role === Role::SUPER_ADMIN && $this->berita->tersedia() && $beritaBoleh) {
+            $kode        = $this->berita->kode();
+            $opsi[$kode] = 'Berita';
+
+            if ($pilih === null || $pilih === $kode) {
+                $b             = $this->berita->histori($auth, $bulan, 1, $batas);
+                $jumlah[$kode] = $b['total'];
+                $total += $b['total'];
+
+                foreach ($b['items'] as $i) {
+                    $items[] = ['id' => $kode . ':' . (int) $i['id'], 'sumber' => $kode, 'jenis' => $kode, 'id_baris' => (int) $i['id']] + $i + self::TANPA_DETAIL;
+                }
+            } else {
+                $jumlah[$kode] = $this->berita->histori($auth, $bulan, 1, 1)['total'];
             }
         }
 
@@ -109,11 +155,86 @@ final class HistoriApproval
 
         usort($items, static fn (array $a, array $b): int => [$b['waktu'], $b['id']] <=> [$a['waktu'], $a['id']]);
 
-        return ['items' => $items, 'total' => $total];
+        $opsiJenis = [];
+
+        foreach ($opsi as $kode => $label) {
+            $opsiJenis[] = ['kode' => (string) $kode, 'label' => $label];
+        }
+
+        usort($opsiJenis, static fn (array $a, array $b): int => strcmp($a['label'], $b['label']));
+        $this->saring = [];
+
+        return ['items' => $items, 'total' => $total, 'jumlah_per_jenis' => $jumlah, 'opsi_jenis' => $opsiJenis];
     }
 
     /**
-     * @return array{0: callable(): BaseBuilder, 1: callable(int): list<array<string, mixed>>}|null
+     * Jenis yang mungkin muncul di histori pemanggil (untuk validasi `jenis`).
+     *
+     * @return list<string>
+     */
+    public function kodeJenis(AuthContext $auth): array
+    {
+        $role = (int) $auth->role();
+
+        if ($role === Role::PEGAWAI) {
+            return ['lkh', 'cuti'];
+        }
+
+        if (! in_array($role, [Role::SUPER_ADMIN, Role::ADMIN_SATKER], true)) {
+            return [];
+        }
+
+        $detail = $this->antrean->jenis($auth);
+        $kode   = ['konket', 'biodata'];
+
+        foreach ($this->registry->semua() as $d) {
+            if (($d->alur() === AlurRiwayat::Admin && array_key_exists($d->jenis(), $detail)) || in_array($d->alur(), [AlurRiwayat::SelfService, AlurRiwayat::Usulan], true)) {
+                $kode[] = $d->jenis();
+            }
+        }
+
+        if ($role === Role::SUPER_ADMIN && $this->berita->tersedia()) {
+            $kode[] = $this->berita->kode();
+        }
+
+        return $kode;
+    }
+
+    /**
+     * CR-296: periode (bulan, atau rentang `mulai..akhir` bila diisi) pada kolom tanggal.
+     */
+    private function periode(BaseBuilder $b, string $kolom, int $tahun, int $bln): void
+    {
+        if (isset($this->saring['mulai'], $this->saring['akhir'])) {
+            $b->where("DATE({$kolom}) >=", $this->saring['mulai'])->where("DATE({$kolom}) <=", $this->saring['akhir']);
+
+            return;
+        }
+
+        $b->where("YEAR({$kolom})", $tahun, false)->where("MONTH({$kolom})", $bln, false);
+    }
+
+    /**
+     * CR-296: saringan status (kode status sumber yang berlabel sama) + unit/satker (snapshot pmj).
+     *
+     * @param array<int|string, string>|null $label null = sumber tanpa label status
+     */
+    private function saringBaris(BaseBuilder $b, string $kolomStatus, ?array $label, string $kolomNip = 't.nip'): void
+    {
+        if (isset($this->saring['status'])) {
+            $kode = $label === null ? [] : array_map('strval', array_keys(array_filter($label, fn (string $l): bool => $l === $this->saring['status'])));
+            $kode === [] ? $b->where('1 = 0', null, false) : $b->whereIn($kolomStatus, $kode);
+        }
+
+        if (isset($this->saring['unit']) || isset($this->saring['satker'])) {
+            $kolom = isset($this->saring['unit']) ? 'id_unit' : 'id_satker';
+            $nilai = $this->saring['unit'] ?? $this->saring['satker'];
+            $b->whereIn($kolomNip, static fn (BaseBuilder $s): BaseBuilder => $s->select('nip')->from('pegawai_mutasi_jabatan')->where($kolom, $nilai));
+        }
+    }
+
+    /**
+     * @return array{0: callable(): BaseBuilder, 1: callable(int): list<array<string, mixed>>, 2: string, 3: string}|null
      */
     /**
      * @param array<string, RiwayatDefinisi|null> $detail
@@ -129,7 +250,7 @@ final class HistoriApproval
      * @param array<int|string, string>           $label
      * @param array<string, RiwayatDefinisi|null> $detail jenis yang boleh dibuka Detail Approval (CR-241)
      *
-     * @return array{0: callable(): BaseBuilder, 1: callable(int): list<array<string, mixed>>}|null
+     * @return array{0: callable(): BaseBuilder, 1: callable(int): list<array<string, mixed>>, 2: string, 3: string}|null
      */
     private function sumberTabel(AuthContext $auth, string $kunci, string $judul, string $tabel, string $pk, string $kolomStatus, string $kolomUa, int $tahun, int $bln, string $url, array $label, array $detail): ?array
     {
@@ -143,9 +264,10 @@ final class HistoriApproval
             return null;
         }
 
-        $bangun = function () use ($auth, $tabel, $kolomUa, $tahun, $bln, $kolom): BaseBuilder {
-            $b = $this->db->table("{$tabel} t")->where("t.{$kolomUa}", 1)
-                ->where('YEAR(t.notif_date)', $tahun, false)->where('MONTH(t.notif_date)', $bln, false);
+        $bangun = function () use ($auth, $tabel, $kolomUa, $tahun, $bln, $kolom, $kolomStatus, $label): BaseBuilder {
+            $b = $this->db->table("{$tabel} t")->where("t.{$kolomUa}", 1);
+            $this->periode($b, 't.notif_date', $tahun, $bln);
+            $this->saringBaris($b, "t.{$kolomStatus}", $label);
             in_array('status', $kolom, true) && $b->where('t.status !=', '10');
 
             if ((int) $auth->role() !== Role::SUPER_ADMIN) {
@@ -184,24 +306,29 @@ final class HistoriApproval
             ], $rows);
         };
 
-        return [$bangun, $ambil];
+        return [$bangun, $ambil, $kunci, $judul];
     }
 
     /**
-     * @return array{0: callable(): BaseBuilder, 1: callable(int): list<array<string, mixed>>}
+     * @return array{0: callable(): BaseBuilder, 1: callable(int): list<array<string, mixed>>, 2: string, 3: string}
      */
     private function sumberLkh(string $nip, int $tahun, int $bln): array
     {
-        $bangun = fn (): BaseBuilder => $this->db->table('riwayat_lckh t')->where('t.nip_atasan', $nip)
-            ->where('t.status !=', 0)->where('t.status !=', 10)->where('t.show_history_atasan', 1)
-            ->where('YEAR(t.updated_at)', $tahun, false)->where('MONTH(t.updated_at)', $bln, false);
+        $bangun = function () use ($nip, $tahun, $bln): BaseBuilder {
+            $b = $this->db->table('riwayat_lckh t')->where('t.nip_atasan', $nip)
+                ->where('t.status !=', 0)->where('t.status !=', 10)->where('t.show_history_atasan', 1);
+            $this->periode($b, 't.updated_at', $tahun, $bln);
+            $this->saringBaris($b, 't.status', self::LABEL_LKH);
+
+            return $b;
+        };
 
         $ambil = static fn (int $batas): array => array_map(static fn (array $r): array => [
             'id'           => 'lkh:' . (int) $r['id_riwayat_lckh'],
             'sumber'       => 'lkh',
             'judul'        => 'Laporan Kinerja Harian',
             'keterangan'   => 'Verifikasi LKH',
-            'status_label' => ['1' => 'Disetujui', '2' => 'Ditolak', '3' => 'Revisi'][(string) $r['status']] ?? null,
+            'status_label' => self::LABEL_LKH[(string) $r['status']] ?? null,
             'nip'          => (string) $r['nip'],
             'nama'         => $r['nama'] === null ? null : (string) $r['nama'],
             'url_fe'       => '/lkh/verifikasi?tab=verifikasi',
@@ -210,20 +337,25 @@ final class HistoriApproval
             'id_baris'     => (int) $r['id_riwayat_lckh'],
         ] + self::TANPA_DETAIL, $bangun()->select('t.id_riwayat_lckh, t.nip, t.nama, t.status, t.updated_at')->orderBy('t.updated_at', 'DESC')->limit($batas)->get()->getResultArray());
 
-        return [$bangun, $ambil];
+        return [$bangun, $ambil, 'lkh', 'Laporan Kinerja Harian'];
     }
 
     /**
-     * @return array{0: callable(): BaseBuilder, 1: callable(int): list<array<string, mixed>>}
+     * @return array{0: callable(): BaseBuilder, 1: callable(int): list<array<string, mixed>>, 2: string, 3: string}
      */
     private function sumberCuti(string $nip, int $tahun, int $bln): array
     {
-        $bangun = fn (): BaseBuilder => $this->db->table('riwayat_cuti t')
-            ->groupStart()
-            ->groupStart()->where('t.nip_atasan_langsung', $nip)->where('t.status_al !=', 0)->groupEnd()
-            ->orGroupStart()->where('t.nip_yang_menyetujui', $nip)->where('t.status_pyb !=', 0)->groupEnd()
-            ->groupEnd()
-            ->where('YEAR(t.updated_at)', $tahun, false)->where('MONTH(t.updated_at)', $bln, false);
+        $bangun = function () use ($nip, $tahun, $bln): BaseBuilder {
+            $b = $this->db->table('riwayat_cuti t')
+                ->groupStart()
+                ->groupStart()->where('t.nip_atasan_langsung', $nip)->where('t.status_al !=', 0)->groupEnd()
+                ->orGroupStart()->where('t.nip_yang_menyetujui', $nip)->where('t.status_pyb !=', 0)->groupEnd()
+                ->groupEnd();
+            $this->periode($b, 't.updated_at', $tahun, $bln);
+            $this->saringBaris($b, 't.status', null); // cuti tanpa label status di histori: saringan status → kosong
+
+            return $b;
+        };
 
         $ambil = static fn (int $batas): array => array_map(static fn (array $r): array => [
             'id'           => 'cuti:' . (int) $r['id_riwayat_cuti'],
@@ -239,6 +371,6 @@ final class HistoriApproval
             'id_baris'     => (int) $r['id_riwayat_cuti'],
         ] + self::TANPA_DETAIL, $bangun()->select('t.id_riwayat_cuti, t.nip, t.nama, t.updated_at')->orderBy('t.updated_at', 'DESC')->limit($batas)->get()->getResultArray());
 
-        return [$bangun, $ambil];
+        return [$bangun, $ambil, 'cuti', 'Cuti'];
     }
 }

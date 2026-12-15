@@ -30,6 +30,7 @@ import type {
   DetailPengajuan,
   GrupApproval,
   HistoriApproval,
+  QueryHistori,
   ItemAntrean,
   ItemApproval,
   ItemNotifikasi,
@@ -347,7 +348,7 @@ export const notifikasiService = {
     return ambilBerkas(url, berkas.nama_berkas || berkas.label || 'berkas')
   },
 
-  async historiApproval(query: { bulan?: string; page?: number; per_page?: number } = {}): Promise<HistoriApproval> {
+  async historiApproval(query: QueryHistori = {}): Promise<HistoriApproval> {
     const res = await api.get<Raw>('/notifikasi/histori-approval', { params: query })
     const d = res.data ?? {}
     return {
@@ -357,6 +358,9 @@ export const notifikasiService = {
       total: angka(d.total),
       page: angka(d.page) || 1,
       per_page: angka(d.per_page) || 20,
+      jumlah_per_jenis: Object.fromEntries(Object.entries((d.jumlah_per_jenis ?? {}) as Raw).map(([k, v]) => [k, angka(v)])),
+      opsi_jenis: daftar(d.opsi_jenis).map((o) => ({ kode: teks(o.kode), label: teks(o.label) })),
+      opsi_lingkup: daftar(d.opsi_lingkup).map(normalisasiLingkup),
     }
   },
 }
