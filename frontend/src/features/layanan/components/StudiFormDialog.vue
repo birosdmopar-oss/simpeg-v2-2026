@@ -193,6 +193,7 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
 
 <template>
   <UiFormDialog
+    :tahan="busy"
     :open="open"
     :title="`${edit ? 'Ubah' : 'Ajukan'} ${cfg.judul}`"
     description="Batas dan kelengkapan berkas diperiksa server saat disimpan."

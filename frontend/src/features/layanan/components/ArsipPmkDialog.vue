@@ -102,6 +102,7 @@ async function hapus(): Promise<void> {
 
 <template>
   <UiFormDialog
+    :tahan="busy"
     :open="open"
     title="Arsip SK PMK"
     :description="`${row ? `SK ${row.no_sk}` : ''} — maksimal 2 MB, minimal satu arsip tersisa.`"

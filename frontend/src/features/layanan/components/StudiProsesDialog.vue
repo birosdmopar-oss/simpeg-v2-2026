@@ -88,6 +88,7 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
 
 <template>
   <UiFormDialog
+    :tahan="busy"
     :open="open"
     :title="`${judulAksi} ${cfg.judul}`"
     :description="aksi === 'setujui' ? 'Isi data SK. Persetujuan bersifat final.' : 'Tulis alasan penolakan untuk pegawai.'"

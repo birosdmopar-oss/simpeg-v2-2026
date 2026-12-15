@@ -236,6 +236,7 @@ const pesan = (k: string): string | undefined => errors.value[k] || kalkulator.g
 
 <template>
   <UiFormDialog
+    :tahan="busy"
     :open="open"
     :title="`${edit ? 'Ubah' : 'Ajukan'} Cuti`"
     description="Lama cuti dan sisa kuota dihitung oleh sistem; keputusan akhir tetap pada validasi server saat disimpan."

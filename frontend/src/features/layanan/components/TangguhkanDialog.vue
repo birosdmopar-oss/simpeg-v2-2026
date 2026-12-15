@@ -72,7 +72,7 @@ function submit(): void {
 </script>
 
 <template>
-  <UiDialogRoot v-slot="{ tutup: mintaTutup }" :open="open" @update:open="emit('update:open', $event)">
+  <UiDialogRoot v-slot="{ tutup: mintaTutup }" :tahan="loading" :open="open" @update:open="emit('update:open', $event)">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/20 backdrop-blur-[6px]" />
       <UiDialogContent

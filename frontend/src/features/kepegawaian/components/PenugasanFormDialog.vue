@@ -67,7 +67,7 @@ function tutup(): void {
 </script>
 
 <template>
-  <UiDialogRoot v-slot="{ tutup: mintaTutup }" :open="open" @update:open="(v) => (v ? emit('update:open', true) : tutup())">
+  <UiDialogRoot v-slot="{ tutup: mintaTutup }" :tahan="busy" :open="open" @update:open="(v) => (v ? emit('update:open', true) : tutup())">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
       <UiDialogContent

@@ -144,6 +144,7 @@ const pesan = (k: string): string | undefined => errors.value[k] || kalkulator.g
 
 <template>
   <UiFormDialog
+    :tahan="busy"
     :open="open"
     :title="`${edit ? 'Ubah' : 'Ajukan'} PMK`"
     description="Masa kerja dihitung oleh sistem dari tanggal awal dan akhir; validasi akhir tetap pada server saat disimpan."

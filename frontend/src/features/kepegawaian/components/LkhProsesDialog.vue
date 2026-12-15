@@ -62,7 +62,7 @@ async function kirim(): Promise<void> {
 </script>
 
 <template>
-  <UiDialogRoot v-slot="{ tutup: mintaTutup }" :open="open" @update:open="(v) => !busy && emit('update:open', v)">
+  <UiDialogRoot v-slot="{ tutup: mintaTutup }" :tahan="busy" :open="open" @update:open="(v) => !busy && emit('update:open', v)">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
       <UiDialogContent

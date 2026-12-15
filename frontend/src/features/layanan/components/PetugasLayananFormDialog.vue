@@ -117,6 +117,7 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
 
 <template>
   <UiFormDialog
+    :tahan="busy"
     :open="open"
     :title="edit ? 'Ubah PIC Layanan' : 'Tambah PIC Layanan'"
     description="Pilih pegawai dari kandidat satker kepegawaian dan jenis layanannya."

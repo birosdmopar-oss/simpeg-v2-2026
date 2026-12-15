@@ -240,6 +240,7 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
 
 <template>
   <UiFormDialog
+    :tahan="busy"
     :open="open"
     :title="`${edit ? 'Ubah' : 'Tambah'} Petugas Approval Cuti`"
     description="Pemohon dan petugas yang memproses cuti pada layanan cuti."

@@ -63,7 +63,7 @@ async function simpan(event: Event): Promise<void> {
 </script>
 
 <template>
-  <UiDialogRoot v-slot="{ tutup: mintaTutup }" :open="open" @update:open="(v) => !menyimpan && emit('update:open', v)">
+  <UiDialogRoot v-slot="{ tutup: mintaTutup }" :tahan="menyimpan" :open="open" @update:open="(v) => !menyimpan && emit('update:open', v)">
     <DialogPortal>
       <!-- CR-275: kulit modal V5 (backdrop terang ber-blur, radius dan bayangan V5); struktur dan isi tidak berubah. -->
       <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/20 backdrop-blur-[6px]" />

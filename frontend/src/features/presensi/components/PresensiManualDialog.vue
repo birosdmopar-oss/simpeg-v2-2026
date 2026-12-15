@@ -85,6 +85,7 @@ async function simpan(event: Event): Promise<void> {
 <template>
   <!-- CR-273: kerangka dialog V5 (Figma Fase 5 A-02 "Dialog Tambah/Edit Presensi"): isian label-kiri, Batal abu + Simpan navy. -->
   <UiFormDialog
+    :tahan="menyimpan"
     :open="open"
     :title="isEdit ? 'Edit Presensi' : 'Tambah Presensi'"
     :description="isEdit ? 'NIP dan tanggal tidak dapat diubah.' : 'Presensi manual tidak dibatasi jendela waktu maupun lokasi.'"

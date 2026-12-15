@@ -82,7 +82,7 @@ async function unggah(): Promise<void> {
 </script>
 
 <template>
-  <UiDialogRoot :open="open" @update:open="emit('update:open', $event)">
+  <UiDialogRoot :open="open" :dirty="berkas !== null" :tahan="mengunggah" @update:open="emit('update:open', $event)">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
       <UiDialogContent

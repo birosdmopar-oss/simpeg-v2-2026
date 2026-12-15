@@ -107,6 +107,7 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
 
 <template>
   <UiFormDialog
+    :tahan="busy"
     :open="open"
     :title="`${edit ? 'Ubah' : 'Tambah'} Saldo Cuti`"
     description="Batas tiap kolom dicek oleh sistem saat disimpan. Target semua pegawai melewati pegawai yang sudah punya saldo tahun itu."

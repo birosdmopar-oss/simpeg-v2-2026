@@ -72,6 +72,7 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
 
 <template>
   <UiFormDialog
+    :tahan="busy"
     :open="open"
     :title="`${edit ? 'Ubah' : 'Tambah'} Perpanjangan`"
     :description="`Perpanjangan untuk Tugas Belajar ${induk.nama ?? induk.nip}.`"

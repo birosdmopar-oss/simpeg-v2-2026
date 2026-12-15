@@ -94,6 +94,7 @@ const ALASAN_PENYESUAIAN_MAKS = 255
 <template>
   <!-- CR-278: kerangka dialog V5 (Figma Fase 5 F-02): isian label-kiri satu per baris, Batal Secondary V5 + Simpan navy. -->
   <UiFormDialog
+    :tahan="menyimpan"
     :open="open"
     :title="isEdit ? 'Edit Penyesuaian Tukin' : 'Tambah Penyesuaian Tukin'"
     description="Persen negatif = pengurangan (mis. -20). Rentang bulan dibatasi mulai 2024-04. Tidak boleh tumpang tindih dengan penyesuaian aktif NIP yang sama. Status diubah lewat menu ⋮."

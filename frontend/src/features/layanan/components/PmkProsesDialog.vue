@@ -28,6 +28,7 @@ function onApproval(payload: ApprovalPayload): void {
 
 <template>
   <UiFormDialog
+    :tahan="loading"
     v-if="aksi === 'proses'"
     :open="open"
     :title="`Proses${subject ? ` ${subject}` : ''}`"

@@ -29,6 +29,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{ 'update:open': [value: boolean]; confirm: [passphrase: string] }>()
 
+const akar = ref<InstanceType<typeof UiDialogRoot> | null>(null)
 const passphrase = ref('')
 const kosongError = ref('')
 /** Naik setiap pembersihan: input dipasang ulang sehingga nilai asli di elemen DOM ikut hilang, bukan hanya state. */
@@ -38,6 +39,8 @@ function bersihkan(): void {
   passphrase.value = ''
   kosongError.value = ''
   kunciInput.value++
+  // CR-295: passphrase sudah dikosongkan → tidak ada isian yang bisa hilang; penanda "terisi" dimulai lagi.
+  akar.value?.bersihkan()
 }
 
 watch(
@@ -66,7 +69,7 @@ function tutup(): void {
 </script>
 
 <template>
-  <UiDialogRoot v-slot="{ tutup: mintaTutup }" :open="open" @update:open="(v) => (v ? emit('update:open', true) : tutup())">
+  <UiDialogRoot ref="akar" v-slot="{ tutup: mintaTutup }" :tahan="loading" :open="open" @update:open="(v) => (v ? emit('update:open', true) : tutup())">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/20 backdrop-blur-[6px]" />
       <UiDialogContent

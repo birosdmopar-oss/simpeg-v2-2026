@@ -11,10 +11,12 @@ import { defineComponent, h, ref } from 'vue'
 import ApprovalDialog from '@/shared/components/ApprovalDialog.vue'
 
 import { useTandaiIsian } from '../dialogTutup'
+import UiDatePicker from '../UiDatePicker.vue'
 import UiDialogContent from '../UiDialogContent.vue'
 import UiDialogRoot from '../UiDialogRoot.vue'
 import UiDrawer from '../UiDrawer.vue'
 import UiFormDialog from '../UiFormDialog.vue'
+import UiSelect from '../UiSelect.vue'
 
 import { konfirmasiTutup, lanjutMengisi, setujuTutupFormulir } from './dialogTutup.helpers'
 
@@ -369,5 +371,119 @@ describe('kontrol isian tanpa peristiwa asli (useTandaiIsian)', () => {
   it('di luar modal: tidak berbuat apa-apa dan tidak melempar galat', () => {
     const wrapper = mount(KontrolKlik, { attachTo: document.body })
     expect(() => (wrapper.get('[data-testid="uji-pilih"]').element as HTMLButtonElement).click()).not.toThrow()
+  })
+})
+
+describe('kontrol asli di dalam modal: UiSelect dan UiDatePicker (R1)', () => {
+  /** Halaman dengan tombol pemicu + UiFormDialog berisi UiSelect dan UiDatePicker asli. */
+  function pasangAsli() {
+    const open = ref(false)
+    const jenis = ref('')
+    const tgl = ref('')
+    mount(
+      defineComponent({
+        setup: () => () =>
+          h('div', [
+            h('button', { type: 'button', 'data-testid': 'uji-pemicu', onClick: () => (open.value = true) }, 'Buka'),
+            h(UiFormDialog, { open: open.value, title: 'Uji', testid: 'uji-dialog', 'onUpdate:open': (v: boolean) => (open.value = v) }, {
+              default: () => [
+                h(UiSelect, { label: 'Jenis', options: [{ value: 'a', label: 'Jenis A' }, { value: 'b', label: 'Jenis B' }], modelValue: jenis.value, 'onUpdate:modelValue': (v: string) => (jenis.value = v) }),
+                h(UiDatePicker, { label: 'Tanggal', name: 'uji-tgl', modelValue: tgl.value, 'onUpdate:modelValue': (v: string) => (tgl.value = v) }),
+              ],
+            }),
+          ]),
+      }),
+      { attachTo: document.body },
+    )
+    return { open, jenis, tgl }
+  }
+  const pemicuSelect = () => q('[data-testid="uji-dialog"] [role="combobox"]')!
+  const tekan = async (el: Element, key: string) => {
+    el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+    await flushPromises()
+  }
+  async function buka(): Promise<void> {
+    const pemicu = q<HTMLButtonElement>('[data-testid="uji-pemicu"]')!
+    pemicu.focus()
+    pemicu.click()
+    await flushPromises()
+  }
+
+  it('Esc saat daftar UiSelect terbuka hanya menutup daftar: modal tetap, tanpa konfirmasi', async () => {
+    const { open } = pasangAsli()
+    await buka()
+    pemicuSelect().click()
+    await flushPromises()
+    expect(q('[role="listbox"]')).not.toBeNull()
+
+    await tekan(pemicuSelect(), 'Escape')
+    expect(q('[role="listbox"]')).toBeNull()
+    expect(open.value).toBe(true)
+    expect(konfirmasiTutup()).toBeNull()
+
+    // Belum ada yang dipilih → Esc berikutnya langsung menutup modal.
+    await esc('[data-testid="uji-dialog"]')
+    expect(open.value).toBe(false)
+  })
+
+  it('memilih opsi di daftar ter-portal tidak menutup modal dan dihitung terisi', async () => {
+    const { open, jenis } = pasangAsli()
+    await buka()
+    pemicuSelect().click()
+    await flushPromises()
+    const opsi = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent?.trim() === 'Jenis B')!
+    // Daftar dirender di luar isi modal (portal).
+    expect(q('[data-testid="uji-dialog"]')!.contains(opsi)).toBe(false)
+    opsi.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }))
+    opsi.click()
+    await flushPromises()
+    expect(jenis.value).toBe('b')
+    expect(open.value).toBe(true)
+
+    await esc('[data-testid="uji-dialog"]')
+    expect(open.value).toBe(true)
+    expect(konfirmasiTutup()).not.toBeNull()
+  })
+
+  it('Esc saat kalender UiDatePicker terbuka hanya menutup kalender; memilih tanggal dihitung terisi', async () => {
+    const { open, tgl } = pasangAsli()
+    await buka()
+    q<HTMLButtonElement>('[data-testid="uji-dialog"] [data-testid="ui-date-toggle"]')!.click()
+    await flushPromises()
+    expect(q('[data-testid="ui-date-panel"]')).not.toBeNull()
+    await tekan(document.activeElement as Element, 'Escape')
+    expect(q('[data-testid="ui-date-panel"]')).toBeNull()
+    expect(open.value).toBe(true)
+    expect(konfirmasiTutup()).toBeNull()
+
+    q<HTMLButtonElement>('[data-testid="uji-dialog"] [data-testid="ui-date-toggle"]')!.click()
+    await flushPromises()
+    q<HTMLElement>('[data-testid="ui-date-panel"] [data-iso]')!.click()
+    await flushPromises()
+    expect(tgl.value).not.toBe('')
+    expect(open.value).toBe(true)
+    await esc('[data-testid="uji-dialog"]')
+    expect(konfirmasiTutup()).not.toBeNull()
+  })
+
+  it('fokus kembali ke tombol pemicu setelah modal ditutup (langsung maupun lewat konfirmasi)', async () => {
+    const { open } = pasangAsli()
+    await buka()
+    expect(q('[data-testid="uji-dialog"]')!.contains(document.activeElement)).toBe(true)
+    await esc('[data-testid="uji-dialog"]')
+    await jeda()
+    expect(open.value).toBe(false)
+    expect(document.activeElement).toBe(q('[data-testid="uji-pemicu"]'))
+
+    await buka()
+    pemicuSelect().click()
+    await flushPromises()
+    ;[...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent?.trim() === 'Jenis A')!.click()
+    await flushPromises()
+    await esc('[data-testid="uji-dialog"]')
+    await setujuTutupFormulir()
+    await jeda()
+    expect(open.value).toBe(false)
+    expect(document.activeElement).toBe(q('[data-testid="uji-pemicu"]'))
   })
 })
