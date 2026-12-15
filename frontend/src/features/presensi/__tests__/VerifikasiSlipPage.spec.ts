@@ -109,11 +109,24 @@ describe('VerifikasiSlipPage', () => {
     expect(robots()).toBeNull()
   })
 
-  it('tombol "Masuk" satu-satunya tautan ke halaman berlogin', async () => {
-    get.mockImplementation(() => gagal(404) as never)
-    const wrapper = await mountPage()
-    const tautan = wrapper.findAll('a')
-    expect(tautan.map((a) => [a.text(), a.attributes('href')])).toEqual([['Masuk', '/login']])
+  it('CR-290: tidak ada tombol/tautan "Masuk" di semua keadaan (asli, 404, 429, galat, memuat)', async () => {
+    const asli = { status_keaslian: 'asli', periode: '2026-09', label_periode: 'September 2026', satker_penerbit: 'Sekretariat Uji', waktu_terbit: '27 Oktober 2026, 09:00 WIB', nama: 'B*** S***' }
+    const keadaan: Array<[string, () => unknown]> = [
+      ['verifikasi-asli', () => Promise.resolve({ data: asli, headers: {} })],
+      ['verifikasi-tidak-ditemukan', () => gagal(404)],
+      ['verifikasi-429', () => gagal(429)],
+      ['verifikasi-galat', () => gagal(null)],
+      ['', () => new Promise(() => {})],
+    ]
+    for (const [testid, balasan] of keadaan) {
+      get.mockImplementation(balasan as never)
+      const wrapper = await mountPage()
+      if (testid !== '') expect(wrapper.find(`[data-testid="${testid}"]`).exists()).toBe(true)
+      else expect(wrapper.get('[data-testid="verifikasi-slip"]').attributes('aria-busy')).toBe('true')
+      expect(wrapper.findAll('a, button')).toHaveLength(0)
+      expect(wrapper.text()).not.toContain('Masuk')
+      wrapper.unmount()
+    }
   })
 })
 
