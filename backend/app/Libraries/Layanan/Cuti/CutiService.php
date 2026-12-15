@@ -726,6 +726,13 @@ class CutiService
         $tunda    = $proses && $flag !== null && (int) ($cuti[$flag] ?? 0) === 0 && PengingatCuti::bolehTunda($this->sekarang(), (string) $cuti['tgl_mulai'], $this->aturan);
         $atasNama = $role === Role::SUPER_ADMIN && $tunggu && $this->tahapTakTerjangkau($cuti, $pra) !== null;
 
+        // CR-297: penanda tangan efektif — keputusan final atas nama Super Admin → Atasan Langsung. Audit hanya dibaca
+        // bila hasilnya bisa mengubah aksi (Super Admin, atau akun ini AL/PyB baris itu) pada cuti final tanpa TTE.
+        $finalTanpaTte = in_array($status, StatusCuti::EFEK_FINAL, true) && ! $adaSuratTte;
+        $perluCek      = $finalTanpaTte && ($role === Role::SUPER_ADMIN || ($nip !== null && ($nip === $nipAl || $nip === $nipPyb)));
+        $finalAtasNama = $perluCek && ($pra['atas_nama'][(int) $cuti['id_riwayat_cuti']] ?? TteAtasNama::finalAtasNama($this->db, $cuti));
+        $penanda       = EsignCutiService::penandaTangan($cuti, $finalAtasNama);
+
         return [
             'ubah'       => $ubah,
             'hapus'      => $hapus,
@@ -733,13 +740,11 @@ class CutiService
             'tangguhkan' => $proses && (int) $cuti['id_jenis_cuti'] === AturanCuti::JENIS_TAHUNAN,
             'tunda'      => $tunda,
             // F6-18 K1 (keputusan Horii 03-11-2026): hanya penanda tangan pemilik tugas, sesudah final, belum ber-TTE.
-            'esign'            => $nip !== null && $nip === EsignCutiService::penandaTangan($cuti) && in_array($status, StatusCuti::EFEK_FINAL, true) && ! $adaSuratTte,
+            'esign'            => $nip !== null && $nip === $penanda && $finalTanpaTte,
             'unduh_surat'      => in_array($status, StatusCuti::EFEK_FINAL, true) && $adaSurat,
             'proses_atas_nama' => $atasNama,
             // Q6-40 (MAKE-075): Super Admin, keputusan final diproses atas nama, belum ber-TTE, bukan penanda tangan sendiri.
-            'esign_atas_nama' => $role === Role::SUPER_ADMIN && in_array($status, StatusCuti::EFEK_FINAL, true) && ! $adaSuratTte
-                && $nip !== EsignCutiService::penandaTangan($cuti)
-                && ($pra['atas_nama'][(int) $cuti['id_riwayat_cuti']] ?? TteAtasNama::finalAtasNama($this->db, $cuti)),
+            'esign_atas_nama'      => $role === Role::SUPER_ADMIN && $finalTanpaTte && $nip !== $penanda && $finalAtasNama,
             'tangguhkan_atas_nama' => $atasNama && (int) $cuti['id_jenis_cuti'] === AturanCuti::JENIS_TAHUNAN,
         ];
     }
@@ -795,8 +800,11 @@ class CutiService
                 $pelaku[] = TransisiCuti::nipPelaku($status, $this->tekstuPlain($r['nip_atasan_langsung'] ?? null), $this->tekstuPlain($r['nip_yang_menyetujui'] ?? null));
             }
 
-            if ($superAdmin && in_array($status, StatusCuti::EFEK_FINAL, true) && ! ($adaFile[(int) $r['id_riwayat_cuti']]['tte'] ?? false)
-                && ! SuratCutiService::tteLegacy($r) && $auth->nip() !== EsignCutiService::penandaTangan($r)) {
+            // CR-297: juga untuk baris yang AL/PyB-nya akun ini (penanda tangan efektif bisa bergeser ke AL).
+            $pejabat = $auth->nip() !== null && in_array($auth->nip(), [(string) ($r['nip_atasan_langsung'] ?? ''), (string) ($r['nip_yang_menyetujui'] ?? '')], true);
+
+            if (($superAdmin || $pejabat) && in_array($status, StatusCuti::EFEK_FINAL, true) && ! ($adaFile[(int) $r['id_riwayat_cuti']]['tte'] ?? false)
+                && ! SuratCutiService::tteLegacy($r)) {
                 $final[] = $r;
             }
         }

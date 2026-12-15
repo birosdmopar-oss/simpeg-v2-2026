@@ -29,7 +29,7 @@ import CutiFormDialog from '../components/CutiFormDialog.vue'
 import CutiProsesDialog from '../components/CutiProsesDialog.vue'
 import EsignDialog from '../components/EsignDialog.vue'
 import StatusLayananBadge from '../components/StatusLayananBadge.vue'
-import { useCutiAksi } from '../composables/useCutiAksi'
+import { namaPenandaAtasNama, useCutiAksi } from '../composables/useCutiAksi'
 import { useFokusPemicu } from '../composables/useFokusPemicu'
 import { aksiBarisCuti, labelAksiCuti } from '../rowActionsCuti'
 import { LAYANAN_ROUTE } from '../routes.layanan'
@@ -280,7 +280,7 @@ watch(
       :loading="aksi.esignBusy.value"
       :errors="aksi.esignErrors.value"
       :umum="aksi.esignUmum.value"
-      :atas-nama="aksi.esignAtasNama.value ? (aksi.esignRow.value?.nama_yang_menyetujui ?? aksi.esignRow.value?.nama_atasan_langsung ?? 'pejabat penanda tangan') : ''"
+      :atas-nama="aksi.esignAtasNama.value ? namaPenandaAtasNama(aksi.esignRow.value) : ''"
       @update:open="(v) => (aksi.esignOpen.value = v)"
       @confirm="aksi.esign"
     />

@@ -227,6 +227,15 @@ describe('CutiProsesDialog', () => {
     await flushPromises()
     expect(wrapper.emitted('confirm')).toEqual([[{ aksi: 'setujui', reason_note: '' }]])
   })
+
+  it('CR-297: atas nama menjelaskan keputusan langsung final; tanpa atas nama tidak', async () => {
+    const teks = 'Keputusan ini langsung final tanpa persetujuan lanjutan'
+    const { dialog, wrapper } = await buka('setujui', true)
+    expect(dialog.textContent).toContain(teks)
+    wrapper.unmount()
+    const biasa = await buka('setujui')
+    expect(biasa.dialog.textContent).not.toContain(teks)
+  })
 })
 
 describe('tahapKeSteps — caption hanya dari data server (CR-248)', () => {

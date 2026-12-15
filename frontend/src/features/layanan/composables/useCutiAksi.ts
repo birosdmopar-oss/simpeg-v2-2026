@@ -35,6 +35,14 @@ const PESAN_PROSES: Record<AksiProsesCuti, string> = {
   tangguhkan: 'Pengajuan cuti ditangguhkan.',
 }
 
+/**
+ * CR-297 (keputusan Horii K-3): TTE atas nama hanya untuk cuti yang keputusan finalnya diproses Super Admin, dan surat
+ * itu ditandatangani Atasan Langsung (AL kosong → PyB) — sama dengan `EsignCutiService::penandaTangan()` di server.
+ */
+export function namaPenandaAtasNama(row: Pick<CutiItem, 'nama_atasan_langsung' | 'nama_yang_menyetujui'> | null | undefined): string {
+  return row?.nama_atasan_langsung ?? row?.nama_yang_menyetujui ?? 'pejabat penanda tangan'
+}
+
 export function useCutiAksi(
   onSelesai: (aksi: 'proses' | 'tunda' | 'hapus' | 'esign', id: number) => void | Promise<void>,
   onGalat?: () => void | Promise<void>,

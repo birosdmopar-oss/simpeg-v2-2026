@@ -8,10 +8,12 @@ use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
  * Formulir permintaan dan pemberian cuti (PRD Fase 4 §6.5.2) — port templat legacy
  * `views/hr/employee/rwy/cuti/pdf/surat_cuti.php` [K]; semua nilai di-escape. Kop dari `KopDokumen` (pemanggil).
  * Penanda `##` pada sel penanda tangan PyB adalah tag koordinat tanda tangan (opsi `tag_koordinat` gateway e-sign).
+ * CR-297: `$ttdAl` = penanda tangan Atasan Langsung (keputusan final atas nama Super Admin) → tag pindah ke sel AL.
  *
  * @var array<string, mixed> $dataset  baris `riwayat_cuti`
  * @var string               $tglSurat tanggal pengajuan (WIB, Y-m-d)
  * @var string               $qr       tag <img> QR dari Pdf::qrImg()
+ * @var bool|null            $ttdAl    CR-297: tag koordinat TTE di sel Atasan Langsung (bagian VII)
  * @var bool|null            $cetak    CR-210: PDF cetak langsung (padanan legacy `rwy/L_cuti.php` `detail()` format pdf) —
  *                                     tanpa kalimat "sah setelah ditandatangani secara elektronik" dan QR (blok itu tambahan
  *                                     v2 untuk berkas resmi, Q6-23; view legacy tidak memilikinya)
@@ -23,6 +25,8 @@ $jenis = (int) $dataset['id_jenis_cuti'];
 $tahun = substr((string) $dataset['tgl_mulai'], 0, 4);
 $tanda = static fn (int $j) => $jenis === $j ? $tahun : '&nbsp;&nbsp;';
 $kosong = '&nbsp;&nbsp;';
+$tagTtd = '<div style="font-size: 2px; line-height: 30;"><span>TTD</span>##</div><div style="font-size: 8px; line-height: .2;">&nbsp;</div>';
+$ttdAl  = (bool) ($ttdAl ?? false);
 ?>
 <style>
 .big-title { width: 100%; font-size: 14px; text-align: center; font-weight: bold; }
@@ -145,7 +149,7 @@ table td.td-title { font-weight: bold; }
     </tr>
     <tr>
         <td colspan="3" width="55%" style="line-height: 1;"><?= trim((string) ($dataset['reason_note_al'] ?? '')) !== '' ? $nl($dataset['reason_note_al']) : $kosong ?></td>
-        <td width="45%" style="text-align: center; line-height: 1;"><?= $e($dataset['nama_atasan_langsung']) ?><br/>NIP. <?= $e($dataset['nip_atasan_langsung']) ?></td>
+        <td width="45%" style="text-align: center; line-height: 1;"><?= $ttdAl ? $tagTtd : '' ?><?= $e($dataset['nama_atasan_langsung']) ?><br/>NIP. <?= $e($dataset['nip_atasan_langsung']) ?></td>
     </tr>
 </table>
 <div style="font-size: 5pt; line-height: .8;">&nbsp;</div>
@@ -165,7 +169,7 @@ table td.td-title { font-weight: bold; }
     </tr>
     <tr>
         <td colspan="3" width="55%" style="line-height: 1;"><?= trim((string) ($dataset['reason_note_pyb'] ?? '')) !== '' ? $nl($dataset['reason_note_pyb']) : $kosong ?></td>
-        <td width="45%" style="text-align: center; line-height: 1;"><div style="font-size: 2px; line-height: 30;"><span>TTD</span>##</div><div style="font-size: 8px; line-height: .2;">&nbsp;</div><?= $e($dataset['nama_yang_menyetujui']) ?><br/>NIP. <?= $e($dataset['nip_yang_menyetujui']) ?></td>
+        <td width="45%" style="text-align: center; line-height: 1;"><?= $ttdAl ? '' : $tagTtd ?><?= $e($dataset['nama_yang_menyetujui']) ?><br/>NIP. <?= $e($dataset['nip_yang_menyetujui']) ?></td>
     </tr>
 </table>
 <?php if (! ($cetak ?? false)): ?>

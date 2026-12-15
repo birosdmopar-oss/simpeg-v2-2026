@@ -69,14 +69,16 @@ final class CutiAtasNamaTest extends DatabaseTestCase
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('approverTakTerjangkau')]
-    public function testAdminMemprosesTahapAlAtasNamaLaluTahapPyb(?int $roleAl, string $alasan): void
+    public function testAdminSetujuiTahapAlAtasNamaLangsungFinal(?int $roleAl, string $alasan): void
     {
         ['id' => $id, 'a' => $a] = $this->ajukan($roleAl, $roleAl);
         $admin                   = $this->buatPemohon(1);
         $svc                     = $this->approvalService();
 
+        // CR-297: setujui Super Admin di tahap AL langsung final (dulu → 3 lalu tahap PyB).
         $t4 = $svc->process($admin['auth'], $id, ['aksi' => 'setujui', 'atas_nama' => true, 'reason_note' => 'Pejabat belum punya akun']);
-        $this->assertSame(3, (int) $t4['status']);
+        $this->assertSame(1, (int) $t4['status']);
+        $this->seeInDatabase('riwayat_cuti', ['id_riwayat_cuti' => $id, 'status' => 1, 'status_al' => 1, 'status_pyb' => 0]);
         $this->assertStringContainsString('atas nama', (string) $t4['keterangan_petugas_approval']);
         $this->assertStringContainsString('oleh admin (', (string) $t4['keterangan_petugas_approval']);
 
@@ -84,10 +86,17 @@ final class CutiAtasNamaTest extends DatabaseTestCase
         $this->assertSame($alasan, $audit['alasan_tak_terjangkau']);
         $this->assertSame($a['al']['nip'], $audit['nip_approver']);
         $this->assertSame('Pejabat belum punya akun', $audit['reason_note']);
-
-        $t8 = $svc->process($admin['auth'], $id, ['aksi' => 'setujui', 'atas_nama' => true, 'reason_note' => 'Tahap PyB juga tak terjangkau']);
-        $this->assertSame(1, (int) $t8['status']);
+        $this->assertSame(1, $audit['status']);
+        $this->assertTrue($audit['langsung_final']);
         $this->seeInDatabase('pegawai_sisa_cuti', ['nip' => $a['pemohon']['nip'], 'sisa_cuti_n2' => 3]);
+
+        // Tanpa approval lanjutan: tahap PyB tidak ada lagi.
+        try {
+            $svc->process($admin['auth'], $id, ['aksi' => 'setujui', 'atas_nama' => true, 'reason_note' => 'Tahap PyB']);
+            $this->fail('Cuti final tidak boleh diproses lagi');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('status', $e->getErrors());
+        }
     }
 
     public function testAlasanWajibUntukSemuaAksiTermasukSetujui(): void
