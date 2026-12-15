@@ -32,8 +32,9 @@ use CodeIgniter\Database\BaseConnection;
  *   boleh diproses (kp/jabatan/kgb/tanda-jasa; role 1 + ak), ikut legacy `LN:3351-3364`, `LN:3554-3572`, `LN:3770-3788`.
  * - CR-296: saringan `jenis` (kategori), `status` (label Disetujui/Ditolak/Revisi → kode status per sumber), `unit|satker`
  *   (snapshot `pegawai_mutasi_jabatan`, pola antrean) dan rentang tanggal `mulai..akhir` (menggantikan bulan bila diisi).
- *   Hitungan per jenis (`jumlah_per_jenis`) memakai saringan yang sama kecuali `jenis`. Sumber tanpa label status (cuti)
- *   dan berita tidak ikut bila saringan status/unit/satker/rentang dipakai (tidak bisa dicocokkan).
+ *   Hitungan per jenis (`jumlah_per_jenis`) memakai saringan yang sama kecuali `jenis`. Berita (sumber eksternal)
+ *   tidak ikut bila saringan status/unit/satker/rentang dipakai (tidak bisa dicocokkan). Lanjutan (putusan Horii b):
+ *   cuti kini berlabel keputusan pemanggil (AL `status_al` / PyB `status_pyb`) dan ikut saringan Status.
  */
 final class HistoriApproval
 {
@@ -48,6 +49,13 @@ final class HistoriApproval
     public const STATUS = ['Disetujui', 'Ditolak', 'Revisi'];
 
     private const LABEL_LKH = ['1' => 'Disetujui', '2' => 'Ditolak', '3' => 'Revisi'];
+
+    /**
+     * CR-296 lanjutan (putusan Horii b): label keputusan pemanggil atas cuti — `status_al` bila ia atasan langsung,
+     * `status_pyb` bila ia PyB (PyB yang sudah memutus didahulukan). Kode 4 "Ditangguhkan" di luar tiga label saringan
+     * (teks label = Usulan); tidak cocok dengan saringan Status mana pun.
+     */
+    private const LABEL_CUTI = ['1' => 'Disetujui', '2' => 'Ditolak', '4' => 'Ditangguhkan'];
 
     private readonly AntreanApproval $antrean;
 
@@ -215,13 +223,51 @@ final class HistoriApproval
     }
 
     /**
+     * CR-296 lanjutan: saringan Status pada cuti memakai keputusan pemanggil — PyB yang sudah memutus (`status_pyb`),
+     * selain itu keputusan AL (`status_al`). Sama persis dengan {@see self::labelCuti()}.
+     */
+    private function saringStatusCuti(BaseBuilder $b, string $nip): void
+    {
+        if (! isset($this->saring['status'])) {
+            return;
+        }
+
+        $kode = array_map('intval', array_keys(array_filter(self::LABEL_CUTI, fn (string $l): bool => $l === $this->saring['status'])));
+
+        if ($kode === []) {
+            $b->where('1 = 0', null, false);
+
+            return;
+        }
+
+        $b->groupStart()
+            ->groupStart()->where('t.nip_yang_menyetujui', $nip)->where('t.status_pyb !=', 0)->whereIn('t.status_pyb', $kode)->groupEnd()
+            ->orGroupStart()
+            ->where('t.nip_atasan_langsung', $nip)->where('t.status_al !=', 0)->whereIn('t.status_al', $kode)
+            ->groupStart()->where('t.nip_yang_menyetujui !=', $nip)->orWhere('t.status_pyb', 0)->orWhere('t.status_pyb IS NULL', null, false)->groupEnd()
+            ->groupEnd()
+            ->groupEnd();
+    }
+
+    /**
+     * @param array<string, mixed> $r
+     */
+    private static function labelCuti(array $r, string $nip): ?string
+    {
+        $pyb  = (string) ($r['nip_yang_menyetujui'] ?? '') === $nip && (int) ($r['status_pyb'] ?? 0) !== 0;
+        $kode = $pyb ? (int) $r['status_pyb'] : ((string) ($r['nip_atasan_langsung'] ?? '') === $nip ? (int) ($r['status_al'] ?? 0) : 0);
+
+        return self::LABEL_CUTI[(string) $kode] ?? null;
+    }
+
+    /**
      * CR-296: saringan status (kode status sumber yang berlabel sama) + unit/satker (snapshot pmj).
      *
      * @param array<int|string, string>|null $label null = sumber tanpa label status
      */
-    private function saringBaris(BaseBuilder $b, string $kolomStatus, ?array $label, string $kolomNip = 't.nip'): void
+    private function saringBaris(BaseBuilder $b, string $kolomStatus, ?array $label, string $kolomNip = 't.nip', bool $denganStatus = true): void
     {
-        if (isset($this->saring['status'])) {
+        if ($denganStatus && isset($this->saring['status'])) {
             $kode = $label === null ? [] : array_map('strval', array_keys(array_filter($label, fn (string $l): bool => $l === $this->saring['status'])));
             $kode === [] ? $b->where('1 = 0', null, false) : $b->whereIn($kolomStatus, $kode);
         }
@@ -352,7 +398,8 @@ final class HistoriApproval
                 ->orGroupStart()->where('t.nip_yang_menyetujui', $nip)->where('t.status_pyb !=', 0)->groupEnd()
                 ->groupEnd();
             $this->periode($b, 't.updated_at', $tahun, $bln);
-            $this->saringBaris($b, 't.status', null); // cuti tanpa label status di histori: saringan status → kosong
+            $this->saringStatusCuti($b, $nip);
+            $this->saringBaris($b, 't.status', self::LABEL_CUTI, 't.nip', false);
 
             return $b;
         };
@@ -362,14 +409,14 @@ final class HistoriApproval
             'sumber'       => 'cuti',
             'judul'        => 'Cuti',
             'keterangan'   => 'Persetujuan cuti',
-            'status_label' => null,
+            'status_label' => self::labelCuti($r, $nip),
             'nip'          => (string) $r['nip'],
             'nama'         => $r['nama'] === null ? null : (string) $r['nama'],
             'url_fe'       => '/layanan/cuti/' . (int) $r['id_riwayat_cuti'],
             'waktu'        => (string) ($r['updated_at'] ?? ''),
             'jenis'        => 'cuti',
             'id_baris'     => (int) $r['id_riwayat_cuti'],
-        ] + self::TANPA_DETAIL, $bangun()->select('t.id_riwayat_cuti, t.nip, t.nama, t.updated_at')->orderBy('t.updated_at', 'DESC')->limit($batas)->get()->getResultArray());
+        ] + self::TANPA_DETAIL, $bangun()->select('t.id_riwayat_cuti, t.nip, t.nama, t.updated_at, t.nip_atasan_langsung, t.nip_yang_menyetujui, t.status_al, t.status_pyb')->orderBy('t.updated_at', 'DESC')->limit($batas)->get()->getResultArray());
 
         return [$bangun, $ambil, 'cuti', 'Cuti'];
     }
