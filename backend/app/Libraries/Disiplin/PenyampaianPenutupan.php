@@ -70,7 +70,7 @@ final class PenyampaianPenutupan extends LayananDisiplin
     ];
 
     /** Url tujuan notifikasi [I]: terlapor ke menu Keputusan Saya, petugas ke detail kasus. */
-    public const URL_TERLAPOR = '/disiplin/keputusan-saya';
+    public const URL_TERLAPOR = '/disiplin/keputusan';
 
     public const KETERANGAN_RIWAYAT = 'Ditulis otomatis modul Disiplin · ';
 

@@ -466,7 +466,7 @@ null, log Tahap 9 ditutup.
 
 `inbox`/`inbox_msg` modul `disiplin`, `id_rwy` = id kasus, `status_sumber` = tahap saat aksi; ditulis di dalam transaksi, push
 di-enqueue sesudah commit (AC-D07.13). Isi tanpa uraian/pelapor (BPD-8). N06/N09/N10/N12 tipe 2 ke terlapor (url
-`/disiplin/keputusan-saya` [I]); N10 tembusan tipe 4 ke petugas Biro Keuangan aktif (url `/disiplin/kasus/{id}`). Pelaku aksi
+`/disiplin/keputusan`, PRD §6.2 Keputusan Saya); N10 tembusan tipe 4 ke petugas Biro Keuangan aktif (url `/disiplin/kasus/{id}`). Pelaku aksi
 tidak menerima notifikasi atas aksinya sendiri.
 
 ### Belum dikerjakan (lanjutan MAKE-508)
@@ -487,7 +487,12 @@ pencatatan upaya oleh terlapor + N08 (AC-D07.12), Koreksi Data + N03, `StatusBlo
 7. Hukuman pengganti mengganti jenis yang berlaku di `dis_keputusan` (snapshot ikut); pengganti dikosongkan → jenis semula
    dengan snapshot dari master saat itu.
 8. Daftar periksa Tahap 9 wajib per jalur (4 butir berhukuman, termasuk `cek_keuangan` walau tanpa dampak keuangan; 2 butir pemulihan).
-9. URL notifikasi terlapor `/disiplin/keputusan-saya` (halaman MAKE-509); petugas Biro Keuangan `/disiplin/kasus/{id}`.
+9. URL notifikasi terlapor `/disiplin/keputusan` (PRD §6.2, route Keputusan Saya; review Sahisnu 15-12-2026); petugas Biro Keuangan `/disiplin/kasus/{id}`.
 10. `upaya_tgl_pengajuan` tidak dapat dihapus sesudah dicatat; pemutus banding = "Badan Pertimbangan Aparatur Sipil Negara (BPASN)".
 11. Lampiran SK riwayat = D5.1 versi terakhir; batas riwayat 5 MB / jpg-png-gif-pdf lebih ketat dari dokumen Disiplin, sehingga
     D5.1 di luar batas itu menghasilkan `riwayat_gagal`.
+
+Status review Sahisnu (15-12-2026): butir 2, 3, 4, 5, 8, 10 **disetujui**; butir 9 diubah ke `/disiplin/keputusan`; butir 1 →
+CR-267 (form riwayat hukdis FE Kepegawaian); butir 6, 7, 11 → CR-266 (dikerjakan sebelum MAKE-509). Catatan untuk MAKE-509: DTO
+kasus memuat status Dicabut/Dibatalkan dari putusan upaya (tampil di Tahap 9 dan Keputusan Saya); label butir keuangan Tahap 9
+"Realisasi keuangan sesuai keputusan (atau tidak ada dampak)".
