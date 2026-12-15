@@ -36,8 +36,8 @@ Selalu 200.
 ```json
 {
   "sumber": [{"kode": 1, "label": "…"}],          // 7, SK C.1.a
-  "pola": [{"kode": 1, "label": "…"}, {"kode": 0, "label": "Tidak terkait Tabel 1 …"}], // 14
-  "keterkaitan": [{"kode": "sangat_kuat", "label": "Sangat kuat"}],
+  "pola": [{"kode": 1, "label": "…"}, {"kode": 0, "label": "Di luar Tabel 1 (lainnya)"}], // 14, K-46
+  "keterkaitan": [{"kode": "sangat_kuat", "label": "Sangat kuat"}], // + tidak_terkait "Tidak terkait Tabel 1" (K-46)
   "kewenangan": [{"kode": "atasan", "label": "…"}], // 5
   "kode_alasan": [KodeAlasan],                    // aktif
   "jenis_dokumen": [JenisDokumen],                // aktif
@@ -199,7 +199,7 @@ PIC:
             "tgl_diterima": "…", "asal_bukti": "…", "pelapor_jenis": "anonim", "uraian": "…", "kasus_induk": null,
             "kasus_tergabung": [{"id": 2, "nomor": "…"}], "itikad_buruk": false, "itikad_buruk_catatan": null,
             "nomor_arsip": null, "dibatalkan": false, "dibuat_pada": "…Z", "diubah_pada": "…Z"},
-  "isian": {"verifikasi": {"hasil": null, "kewenangan": null, "pola_perkiraan": null, "kode_alasan": null,
+  "isian": {"verifikasi": {"hasil": null, "kewenangan": null, "pola_perkiraan": null, "pola_lainnya_uraian": null, "kode_alasan": null,
                            "tujuan_pengalihan": null, "benturan": null, "benturan_pihak": null, "benturan_uraian": null,
                            "benturan_tindak": null, "diubah_pada": "…Z"}},
   "kelengkapan": {"kurang": {"isian": ["hasil", "kewenangan"], "dokumen": ["D2.1"]}, "galat": {}},
@@ -300,8 +300,8 @@ Pilihan jenis hukuman: `GET pengaturan/jenis-hukuman?untuk=<PNS|PPPK>&status=1`;
 ### Tahap 3 — isian
 
 `pelaksanaan` (`bap|tanpa`), `indikasi_pidana` (`ada|tidak`, juga boolean/0/1; `null` = belum dijawab, K-42), `pola_utama`
-(0..13; 0 = tidak terkait Tabel 1), `pola_pendukung` (daftar 1..13, unik dan diurutkan, disimpan dipisah koma), `keterkaitan`
-(`sangat_kuat|kuat|pendukung`), `rekomendasi` (`terbukti|tidak_terbukti`), `dampak` (`unit|instansi|negara`), `hal_memberatkan`,
+(0..13; 0 = di luar Tabel 1, lihat MAKE-514), `pola_lainnya_uraian` (MAKE-514), `pola_pendukung` (daftar 1..13, unik dan diurutkan, disimpan dipisah koma), `keterkaitan`
+(`sangat_kuat|kuat|pendukung|tidak_terkait`), `rekomendasi` (`terbukti|tidak_terbukti`), `dampak` (`unit|instansi|negara`), `hal_memberatkan`,
 `hal_meringankan` (≤ 2000), `ketentuan` (daftar ≤ 20 `{peraturan, pasal, ayat?, huruf?, angka?}`; diganti utuh; `peraturan` =
 `PP 94/2021` | `Permenparekraf 10/2024`; pasal/ayat/huruf/angka huruf-angka ≤ 10 (`angka` DBV-504, K-43); butir ganda (tanpa beda
 huruf besar, angka ikut dibandingkan) → 422 `errors.ketentuan`). `diktum_ketentuan` dirangkai server dari `ketentuan` (per
@@ -375,3 +375,32 @@ Tahap 5 ditolak 422 `isian_tidak_konsisten` `errors.penandatangan_sebagai` bila 
 `plt|plh`, dan tingkat jenis hukuman terpilih `sedang` atau `berat`. Tanpa penandatangan sebenarnya, aturan tidak berlaku.
 Hasil `tidak_terbukti` dengan Plt/Plh tetap boleh — **perlu dikonfirmasi ke Biro Hukum** (K-44). `PATCH isian` tidak menolak
 (pola modul: konsistensi diperiksa saat selesaikan).
+
+## MAKE-514 — pola "Di luar Tabel 1 (lainnya)" (K-46, DBV-505)
+
+Dasar: SK Sesmen 116/2026 Lampiran huruf B dan huruf C angka 2 huruf a–b (Tabel 1 hanya alat bantu identifikasi awal); modul
+menangani semua pelanggaran disiplin. Kode pola tetap 0..13; label kode 0 = "Di luar Tabel 1 (lainnya)".
+
+- **Isian** `pola_lainnya_uraian` di Tahap 2 (`dis_verifikasi`, terhadap `pola_perkiraan`) dan Tahap 3 (`dis_pemeriksaan`, terhadap
+  `pola_utama`): teks ≤ 200 karakter, dirapikan, `''`/`null` mengosongkan. Diisi saat pola akhir (kiriman atau tersimpan) ≠ 0 →
+  422 `errors.pola_lainnya_uraian` "Uraian perbuatan hanya diisi untuk pola "Di luar Tabel 1 (lainnya)"."; > 200 → 422
+  "Uraian perbuatan maksimal 200 karakter.". Pola diganti dari 0 ke 1..13/`null` → uraian dikosongkan dalam UPDATE yang sama
+  (CHECK DBV-505). Hasil Tahap 2 dikosongkan (`kosongkanVerifikasi`) → uraian ikut kosong.
+- **Wajib** saat selesaikan: pola 0 tanpa uraian → 422 `tahap_belum_lengkap` `kurang.isian` `pola_lainnya_uraian` (Tahap 2 apa pun
+  hasilnya, Tahap 3).
+- **Keterkaitan** (Tahap 3): pola utama 0 → `keterkaitan` diisi server `tidak_terkait` ("Tidak terkait Tabel 1"); mengirim nilai
+  lain saat pola 0 → 422 `errors.keterkaitan`; `tidak_terkait` untuk pola 1..13 → 422; pindah dari pola 0 ke 1..13 mengosongkan
+  `tidak_terkait`. Selesaikan memeriksa pasangan yang sama (`isian_tidak_konsisten` `keterkaitan`) untuk data lama.
+- **Saran Tabel 1**: pola 0 → `saran_ketentuan` `[]`, `catatan_tabel` `null`; ketentuan diisi manual ("Tambah ketentuan lain").
+- **DTO**: `isian.verifikasi.pola_lainnya_uraian`, `isian.pemeriksaan.pola_lainnya_uraian`.
+- **FE**: Tahap 2/3 menampilkan kotak "Uraian perbuatan (di luar Tabel 1)" (wajib, penghitung n/200) bila pola 0; Tahap 3 mengunci
+  keterkaitan "Tidak terkait Tabel 1" dan mengganti saran Tabel 1 dengan catatan "Ketentuan diisi manual (SK 116 …)";
+  "Tidak terkait Tabel 1" tidak ditawarkan untuk pola 1..13; ringkasan Tahap 4 "Di luar Tabel 1 (lainnya): <uraian>".
+- **Belum**: laporan/dashboard kelompok "Di luar Tabel 1" beserta daftar uraian (MAKE-51x).
+
+Asumsi [I] MAKE-514:
+
+1. Uraian wajib di Tahap 2 setiap kali perkiraan pola = 0, apa pun hasil verifikasinya (perkiraan pola tetap opsional).
+2. Tahap 3 tidak mengambil isian awal dari Tahap 2 (pola utama dipilih ulang, kode yang sudah ada sebelum MAKE-514), sehingga
+   uraian Tahap 2 tidak disalin ke Tahap 3.
+3. Pola pendukung tetap hanya 1..13 (kode 0 bukan pola pendukung).
