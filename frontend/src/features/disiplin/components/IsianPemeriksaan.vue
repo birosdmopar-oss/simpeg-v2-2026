@@ -5,6 +5,9 @@
  * - K-42: indikasi pidana wajib dijawab, tanpa pilihan bawaan.
  * - `tanpa` pemeriksaan → catatan; D3.3 tidak diwajibkan (AC-D05.3, dari `kurang.dokumen`).
  * - Ketentuan yang dilanggar lewat `EditorKetentuan` (saran Tabel 1 sesuai status terlapor, AC-D05.2; `angka` DBV-504).
+ * - K-46: pola utama "Di luar Tabel 1 (lainnya)" (kode 0) wajib uraian perbuatan ≤ 200 karakter; keterkaitan terkunci
+ *   "Tidak terkait Tabel 1" (diisi server); tanpa saran Tabel 1, ketentuan diisi manual. "Tidak terkait Tabel 1" tidak
+ *   ditawarkan untuk pola 1..13.
  */
 import { computed, ref, watch } from 'vue'
 
@@ -14,11 +17,14 @@ import {
   CATATAN_TANPA_PERIKSA,
   DASAR_INDIKASI,
   DASAR_PELAKSANAAN,
+  KETERKAITAN_TIDAK_TERKAIT,
+  MAKS_URAIAN_POLA,
   OPSI_DAMPAK,
   OPSI_INDIKASI_PIDANA,
   OPSI_KETERKAITAN,
   OPSI_PELAKSANAAN,
   OPSI_REKOMENDASI,
+  POLA_LAINNYA,
 } from '../constants'
 import { bodyKetentuan } from '../kasus'
 import type { Kasus, Ketentuan, Pemeriksaan, ReferensiDisiplin } from '../types'
@@ -40,9 +46,12 @@ const opsiPola = computed(() => (props.referensi?.pola ?? []).map((x) => ({ valu
 const opsiPendukung = computed(() =>
   (props.referensi?.pola ?? []).filter((x) => x.kode !== 0 && x.kode !== p.value?.pola_utama).map((x) => ({ id: x.kode, label: `${x.kode} · ${x.label}` })),
 )
-const opsiKeterkaitan = computed(() =>
-  props.referensi?.keterkaitan?.length ? props.referensi.keterkaitan.map((k) => ({ value: k.kode, label: k.label })) : OPSI_KETERKAITAN,
-)
+const polaLainnya = computed(() => p.value?.pola_utama === POLA_LAINNYA)
+const opsiKeterkaitan = computed(() => {
+  const semua = props.referensi?.keterkaitan?.length ? props.referensi.keterkaitan.map((k) => ({ value: k.kode, label: k.label })) : OPSI_KETERKAITAN
+  // K-46: "Tidak terkait Tabel 1" hanya untuk pola lainnya (dan menjadi satu-satunya nilai di sana).
+  return polaLainnya.value ? semua.filter((o) => o.value === KETERKAITAN_TIDAK_TERKAIT) : semua.filter((o) => o.value !== KETERKAITAN_TIDAK_TERKAIT)
+})
 
 function pilih(kolom: string, nilai: string): void {
   emit('simpan', { [kolom]: nilai === '' ? null : nilai })
@@ -58,9 +67,11 @@ function pilihPolaUtama(nilai: string): void {
 
 const memberatkan = ref('')
 const meringankan = ref('')
+const uraianPola = ref('')
 watch(
-  () => [p.value?.hal_memberatkan, p.value?.hal_meringankan],
+  () => [p.value?.hal_memberatkan, p.value?.hal_meringankan, p.value?.pola_lainnya_uraian],
   () => {
+    uraianPola.value = p.value?.pola_lainnya_uraian ?? ''
     memberatkan.value = p.value?.hal_memberatkan ?? ''
     meringankan.value = p.value?.hal_meringankan ?? ''
   },
@@ -129,10 +140,23 @@ const keadaan = (kolom: string) => (props.galat[kolom] ? 'error' : 'default')
         label="Kategori keterkaitan"
         placeholder="Pilih kategori"
         required
+        :disabled="polaLainnya"
         :state="keadaan('keterkaitan')"
-        :help-text="galat.keterkaitan"
+        :help-text="galat.keterkaitan ?? (polaLainnya ? 'Mengikuti pola di luar Tabel 1.' : undefined)"
         data-testid="disiplin-p-keterkaitan"
         @update:model-value="pilih('keterkaitan', $event)"
+      />
+      <UiTextarea
+        v-if="polaLainnya"
+        v-model="uraianPola"
+        class="sm:col-span-2"
+        label="Uraian perbuatan (di luar Tabel 1)"
+        :max-chars="MAKS_URAIAN_POLA"
+        :rows="2"
+        required
+        :error="galat.pola_lainnya_uraian"
+        testid="disiplin-p-pola-uraian"
+        @blur="simpanTeks('pola_lainnya_uraian', uraianPola, p?.pola_lainnya_uraian)"
       />
       <UiRadioGroup
         :model-value="p?.rekomendasi ?? ''"

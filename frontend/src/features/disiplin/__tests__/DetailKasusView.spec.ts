@@ -174,6 +174,32 @@ describe('Isian verifikasi (keputusan K-29 / K-31 / K-32, Kode Etik)', () => {
     expect(q('[data-testid="disiplin-v-itikad"]')).toBeNull()
   })
 
+  it('K-46: opsi "Di luar Tabel 1 (lainnya)" tanpa nomor; uraian tidak tampil untuk pola 1..13', async () => {
+    await pasang(detailKasus({ verifikasi: verifikasiKosong({ hasil: 'lanjut', pola_perkiraan: 1 }) }))
+    expect(q('[data-testid="disiplin-v-pola-uraian"]')).toBeNull()
+    expect([...document.querySelectorAll('[data-testid="disiplin-v-pola"] select option')].map((o) => o.textContent?.trim())).toContain(
+      'Di luar Tabel 1 (lainnya)',
+    )
+  })
+
+  it('K-46: uraian pola lainnya wajib dengan penghitung; galat 422 tampil di kolomnya', async () => {
+    await pasang(detailKasus({ verifikasi: verifikasiKosong({ hasil: 'lanjut', pola_perkiraan: 0 }) }))
+    const uraian = q<HTMLTextAreaElement>('[data-testid="disiplin-v-pola-uraian"]')!
+    expect(uraian.getAttribute('aria-required')).toBe('true')
+    expect(document.body.textContent).toContain('0/200')
+    expect(document.body.textContent).toContain('Tabel 1 hanya alat bantu identifikasi awal')
+
+    svc.isian.mockRejectedValueOnce(
+      galatApi(422, { message: 'Isian tidak valid.', errors: { pola_lainnya_uraian: ['Uraian perbuatan maksimal 200 karakter.'] } }),
+    )
+    uraian.value = 'Memakai kendaraan dinas untuk keperluan pribadi (uji).'
+    uraian.dispatchEvent(new Event('input'))
+    uraian.dispatchEvent(new Event('blur'))
+    await flushPromises()
+    expect(svc.isian).toHaveBeenCalledWith(7, 2, { pola_lainnya_uraian: 'Memakai kendaraan dinas untuk keperluan pribadi (uji).' })
+    expect(q('[data-testid="disiplin-v-pola-uraian-error"]')!.textContent).toContain('Uraian perbuatan maksimal 200 karakter.')
+  })
+
   it('K-43: "Bukti dan dasar penilaian" itikad buruk wajib di Tahap 2; galat 422 tampil di kolomnya', async () => {
     await pasang(detailKasus({ kasus: { itikad_buruk: true }, verifikasi: verifikasiKosong({ hasil: 'hentikan' }) }))
     const panel = q('[data-testid="disiplin-v-itikad"]')!
