@@ -19,7 +19,7 @@ const item = (o: Partial<ItemApproval>): ItemApproval => ({
   url_fe: '/pegawai/198001012005011001?tab=pendidikan', waktu: '2026-11-02T09:00:00Z', jenis: 'pendidikan', id_baris: 5, approver: { nama: 'Dra. Admin' },
   reason_note: 'Ijazah buram', url_detail_fe: '/notifikasi/histori-approval/pendidikan/5', ...o,
 })
-const dasar = { bulan: '2026-11', pilihan_bulan: ['2026-11'], page: 1, per_page: 20 }
+const dasar = { bulan: '2026-11', pilihan_bulan: ['2026-11'], page: 1, per_page: 20, jumlah_per_jenis: {}, opsi_jenis: [], opsi_lingkup: [] }
 
 enableAutoUnmount(afterEach)
 beforeEach(() => histori.mockReset())

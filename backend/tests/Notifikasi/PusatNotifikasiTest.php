@@ -302,6 +302,47 @@ final class PusatNotifikasiTest extends DatabaseTestCase
         $this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/histori-approval', ['bulan' => '2020-01'])->assertStatus(422);
     }
 
+    /**
+     * CR-296: saringan histori — kategori jenis (+ jumlah & opsi), status, rentang tanggal (menggantikan bulan), validasi.
+     */
+    public function testHistoriApprovalSaringanCr296(): void
+    {
+        $bulan  = Time::now('Asia/Jakarta')->format('Y-m');
+        $waktu  = $bulan . '-01 03:00:00';
+        $setuju = $this->riwayatAlamat($this->nipPegawai, ['status' => 1, 'show_ua_biro' => 1, 'notif_date' => $waktu]);
+        $tolak  = $this->riwayatAlamat($this->nipPegawai, ['status' => 2, 'show_ua_biro' => 1, 'notif_date' => $waktu]);
+        $lampau = $this->riwayatAlamat($this->nipPegawai, ['status' => 1, 'show_ua_biro' => 1, 'notif_date' => '2020-01-15 03:00:00']);
+        $url    = self::BASE . '/histori-approval';
+
+        $semua = $this->json($this->asRole(Role::SUPER_ADMIN)->get($url))['data'];
+        $this->assertSame(2, $semua['jumlah_per_jenis']['alamat']);
+        $this->assertContains('alamat', array_column($semua['opsi_jenis'], 'kode'));
+        $this->assertIsArray($semua['opsi_lingkup']);
+
+        $ditolak = $this->json($this->asRole(Role::SUPER_ADMIN)->get($url, ['status' => 'Ditolak']))['data'];
+        $this->assertSame(["alamat:{$tolak}"], array_column($ditolak['items'], 'id'));
+        $this->assertSame(1, $ditolak['jumlah_per_jenis']['alamat']);
+
+        $perJenis = $this->json($this->asRole(Role::SUPER_ADMIN)->get($url, ['jenis' => 'alamat']))['data'];
+        $this->assertSame(2, $perJenis['total']);
+        $this->assertSame(['alamat'], array_values(array_unique(array_column($perJenis['items'], 'jenis'))));
+
+        // Rentang tanggal menggantikan bulan.
+        $rentang = $this->json($this->asRole(Role::SUPER_ADMIN)->get($url, ['tgl_mulai' => '2020-01-01', 'tgl_akhir' => '2020-01-31']))['data'];
+        $this->assertSame(["alamat:{$lampau}"], array_column($rentang['items'], 'id'));
+        $this->assertNotContains("alamat:{$setuju}", array_column($rentang['items'], 'id'));
+
+        $this->asRole(Role::SUPER_ADMIN)->get($url, ['jenis' => 'tidak-ada'])->assertStatus(422);
+        $this->asRole(Role::SUPER_ADMIN)->get($url, ['status' => 'Menunggu'])->assertStatus(422);
+        $this->asRole(Role::SUPER_ADMIN)->get($url, ['tgl_mulai' => '2020-02-01', 'tgl_akhir' => '2020-01-01'])->assertStatus(422);
+        $this->asRole(Role::SUPER_ADMIN)->get($url, ['tgl_mulai' => '2020-01-01', 'tgl_akhir' => '2021-06-01'])->assertStatus(422);
+        $this->asRole(Role::SUPER_ADMIN)->get($url, ['tgl_mulai' => '2020-13-01', 'tgl_akhir' => '2020-12-31'])->assertStatus(422);
+        $this->asRole(Role::SUPER_ADMIN)->get($url, ['unit' => '1', 'satker' => '1'])->assertStatus(422);
+        $this->asRole(Role::SUPER_ADMIN)->get($url, ['satker' => '999999'])->assertStatus(403);
+        // Role 2 tidak punya saringan unit/satker.
+        $this->asRole(Role::PEGAWAI)->get($url, ['satker' => '1'])->assertStatus(422);
+    }
+
     public function testAlurPusatNotifikasiTidakMenyentuhTicketing(): void
     {
         $idAlamat = $this->riwayatAlamat($this->nipPegawai, ['status' => 1, 'show_notif' => 1, 'notif_date' => '2026-11-02 09:00:00']);

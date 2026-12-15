@@ -128,6 +128,23 @@ export interface HistoriApproval {
   total: number
   page: number
   per_page: number
+  /** CR-296: kategori jenis (dengan saringan lain kecuali jenis) + opsi Unit/Satker (role 1/3; kosong = terkunci/tidak ada). */
+  jumlah_per_jenis: Record<string, number>
+  opsi_jenis: OpsiJenisAntrean[]
+  opsi_lingkup: OpsiLingkupAntrean[]
+}
+
+/** CR-296: saringan Histori Approval (`GET notifikasi/histori-approval`). */
+export interface QueryHistori {
+  bulan?: string
+  jenis?: string
+  status?: string
+  unit?: number
+  satker?: number
+  tgl_mulai?: string
+  tgl_akhir?: string
+  page?: number
+  per_page?: number
 }
 
 export type StatusDaftar = 'semua' | 'belum'

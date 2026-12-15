@@ -535,9 +535,11 @@ final class AntreanApproval
     }
 
     /**
+     * ID unit/satker dalam lingkup proses pemanggil (dipakai juga saringan Histori, CR-296).
+     *
      * @return list<int>
      */
-    private function idLingkup(AuthContext $auth, string $tipe): array
+    public function idLingkup(AuthContext $auth, string $tipe): array
     {
         $opsi = $this->opsiLingkup($auth);
 
