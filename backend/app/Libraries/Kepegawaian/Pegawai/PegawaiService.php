@@ -286,39 +286,49 @@ final class PegawaiService implements PegawaiServiceInterface
     }
 
     /**
-     * CR-308 (K-5, ikut legacy `L_employee.php:4653-4692`): periode `bkn_periode_ekinper` bulan itu (`jenis_periode` NULL);
-     * satu baris `riwayat_skp_periodik` per NIP untuk `periode_id` tersebut (legacy: baris pertama, tanpa saringan status —
-     * v2 hanya membuang status 10 Dihapus). Periode tak ada → kolom kosong. Subkueri terindeks per NIP, sekali per halaman.
+     * CR-308 (K-5) R1 (putusan Horii 16-12): `periode_skp` = id `bkn_periode_ekinper` dari daftar {@see self::periodeSkp()}
+     * (semua jenis periode, seperti dropdown legacy `list.php:63-81`); id tak dikenal → 422. Satu baris
+     * `riwayat_skp_periodik` per NIP untuk periode itu, hanya status 1 (final; v2 `SkpPeriodik` + legacy `L_skp.php:779`,
+     * `L_presensi.php:5462`). Subkueri sekali per halaman, LEFT JOIN (tanpa penggandaan baris).
      */
     private function kolomSkpPeriodik(BaseBuilder $builder, string $periode, BaseConnection $db): void
     {
-        if (preg_match('/^(\d{4})-(0[1-9]|1[0-2])$/', $periode, $m) !== 1) {
-            throw ValidationException::forField('periode_skp', 'Periode SKP harus berformat YYYY-MM.');
+        $per = $db->table('bkn_periode_ekinper')->select('id, tahun, periode_awal, periode_akhir')
+            ->where('id', $periode)->where('status', 1)->get()->getRowArray();
+
+        if ($per === null) {
+            throw ValidationException::forField('periode_skp', 'Periode SKP Periodik tidak dikenal.');
         }
 
-        $per = $db->table('bkn_periode_ekinper')->select('id, tahun, periode_awal, periode_akhir')
-            ->where('tahun', $m[1])->where('bulan', $m[2])->where('jenis_periode', null)
-            ->orderBy('id', 'ASC')->limit(1)->get()->getRowArray();
-
-        $awal  = $per === null || ($per['periode_awal'] ?? '') === '' ? null : $per['tahun'] . '-' . $per['periode_awal'];
-        $akhir = $per === null || ($per['periode_akhir'] ?? '') === '' ? null : $per['tahun'] . '-' . $per['periode_akhir'];
+        $awal  = ($per['periode_awal'] ?? '') === '' ? null : $per['tahun'] . '-' . $per['periode_awal'];
+        $akhir = ($per['periode_akhir'] ?? '') === '' ? null : $per['tahun'] . '-' . $per['periode_akhir'];
         $builder->select(($awal === null ? 'NULL' : $db->escape($awal)) . ' AS skp_periode_awal', false)
             ->select(($akhir === null ? 'NULL' : $db->escape($akhir)) . ' AS skp_periode_akhir', false);
 
-        if ($per === null) {
-            $builder->select('NULL AS skp_hasil_kerja, NULL AS skp_perilaku_kerja, NULL AS skp_hasil_akhir', false);
-
-            return;
-        }
-
         $sub = $db->table('riwayat_skp_periodik')->select('nip, MIN(id_riwayat_skp_periodik) AS id', false)
-            ->where('periode_id', (string) $per['id'])->where('status !=', 10)->groupBy('nip')->getCompiledSelect();
+            ->where('periode_id', (string) $per['id'])->where('status', 1)->groupBy('nip')->getCompiledSelect();
 
         // Tanpa escape (subkueri): nama tabel induk ditulis ber-prefix sendiri (DBPrefix).
         $nipPegawai = $db->escapeIdentifiers($db->prefixTable('pegawai')) . '.' . $db->escapeIdentifiers('nip');
         $builder->join("({$sub}) skpp_pilih", "skpp_pilih.nip = {$nipPegawai}", 'left', false)
             ->join('riwayat_skp_periodik skpp', 'skpp.id_riwayat_skp_periodik = skpp_pilih.id', 'left')
             ->select('skpp.hasil_kerja AS skp_hasil_kerja, skpp.perilaku_kerja AS skp_perilaku_kerja, skpp.hasil_akhir AS skp_hasil_akhir', false);
+    }
+
+    /**
+     * CR-308 R1: pilihan Periode SKP Periodik seperti dropdown legacy (`L_employee.php:6299`: `status` 1, `tahun` ≥ 2024,
+     * urut tahun, bulan, jenis periode). Peran sama dengan daftar (filter rute).
+     *
+     * @return list<array{id: string, label: string}>
+     */
+    public function periodeSkp(): array
+    {
+        $rows = $this->koneksi()->table('bkn_periode_ekinper')->select('id, nama')
+            ->where('status', 1)->where('tahun >=', 2024)
+            ->orderBy('tahun', 'ASC')->orderBy('bulan', 'ASC')->orderBy('jenis_periode', 'ASC')
+            ->get()->getResultArray();
+
+        return array_map(static fn (array $r): array => ['id' => (string) $r['id'], 'label' => stripslashes((string) $r['nama'])], $rows);
     }
 
     /**

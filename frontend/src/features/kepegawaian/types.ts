@@ -319,7 +319,7 @@ export interface PegawaiListQuery {
   id_group_jabatan?: string
   id_sub_group_jabatan?: string
   id_jenis_pegawai?: string
-  /** CR-308 (K-5): periode SKP Periodik `YYYY-MM`; bila diisi, baris membawa kolom `skp_*` periode itu. */
+  /** CR-308 (K-5) R1: id periode SKP Periodik (`GET pegawai/periode-skp`); bila diisi, baris membawa kolom `skp_*`. */
   periode_skp?: string
   sort?: 'nama' | 'nip' | 'jabatan' | 'unit' | 'satker' | 'gol_ruang'
   order?: 'asc' | 'desc'

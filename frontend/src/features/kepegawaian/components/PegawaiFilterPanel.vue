@@ -20,7 +20,9 @@
 import { computed, onMounted, ref } from 'vue'
 
 import { masterService } from '@/features/master-data/services/master.service'
-import { UiRadioGroup, UiSelect, UiTextField, type RadioOption, type SelectOption } from '@/shared/ui'
+import { UiRadioGroup, UiSelect, type RadioOption, type SelectOption } from '@/shared/ui'
+
+import { pegawaiService } from '../services/pegawai.service'
 
 import type { PegawaiListQuery } from '../types'
 
@@ -28,7 +30,7 @@ export type PegawaiFilter = Required<Pick<PegawaiListQuery, 'status' | 'id_unit'
   sort: NonNullable<PegawaiListQuery['sort']>
   order: NonNullable<PegawaiListQuery['order']>
 }
-export type LabelFilter = { unit: string; satker: string; group: string; subGroup: string; jenis: string }
+export type LabelFilter = { unit: string; satker: string; group: string; subGroup: string; jenis: string; periode: string }
 
 const model = defineModel<PegawaiFilter>({ required: true })
 
@@ -47,6 +49,8 @@ const group = ref<SelectOption[]>([])
 /** Semua sub group (dengan group induknya) — sumber daftar Sub Group Jabatan; disaring per group bila Group dipilih. */
 const semuaSubGroup = ref<Opsi[]>([])
 const jenis = ref<SelectOption[]>([])
+/** CR-308 R1: pilihan Periode SKP Periodik dari server (daftar `bkn_periode_ekinper`, seperti dropdown legacy). */
+const periodeSkp = ref<SelectOption[]>([])
 
 const keOpsi = (list: Opsi[]): SelectOption[] => list.map((o) => ({ value: o.id, label: o.nama }))
 
@@ -92,6 +96,11 @@ onMounted(async () => {
   group.value = keOpsi(g)
   semuaSubGroup.value = sg
   jenis.value = keOpsi(j)
+  try {
+    periodeSkp.value = (await pegawaiService.periodeSkp()).map((o) => ({ value: o.id, label: o.label }))
+  } catch {
+    periodeSkp.value = []
+  }
 })
 
 function set<K extends keyof PegawaiFilter>(key: K, value: PegawaiFilter[K]): void {
@@ -128,6 +137,7 @@ function labels(): LabelFilter {
     group: namaOpsi(group.value, model.value.id_group_jabatan),
     subGroup: semuaSubGroup.value.find((o) => String(o.id) === model.value.id_sub_group_jabatan)?.nama ?? '',
     jenis: namaOpsi(jenis.value, model.value.id_jenis_pegawai),
+    periode: namaOpsi(periodeSkp.value, model.value.periode_skp),
   }
 }
 
@@ -192,13 +202,17 @@ defineExpose({ labels })
       data-testid="pegawai-filter-jenis"
       @update:model-value="(v) => set('id_jenis_pegawai', v)"
     />
-    <!-- CR-308 (K-5, legacy list.php:63-81 "SKP Periodik"): bulan-tahun; diisi = kolom SKP Periodik periode itu tampil. -->
-    <UiTextField
+    <!-- CR-308 (K-5, legacy list.php:63-81 "SKP Periodik") R1: daftar periode dari server (semua jenis periode);
+         diisi = kolom SKP Periodik periode itu tampil. -->
+    <UiSelect
       :model-value="model.periode_skp"
-      type="month"
       label="SKP Periodik"
+      placeholder="Pilih periode"
+      clearable
+      searchable
+      :options="periodeSkp"
       data-testid="pegawai-filter-periode-skp"
-      @update:model-value="(v: string | number) => set('periode_skp', String(v ?? ''))"
+      @update:model-value="(v) => set('periode_skp', String(v ?? ''))"
     />
   </div>
 </template>

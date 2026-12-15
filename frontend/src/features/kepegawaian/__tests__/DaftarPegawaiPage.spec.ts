@@ -10,7 +10,7 @@ import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../services/pegawai.service', () => ({
-  pegawaiService: { list: vi.fn(), detail: vi.fn(), hapus: vi.fn(), tambah: vi.fn(), ekspor: vi.fn(), eksporPencarian: vi.fn(), pencarian: vi.fn(), katalogPencarian: vi.fn() },
+  pegawaiService: { list: vi.fn(), detail: vi.fn(), hapus: vi.fn(), tambah: vi.fn(), ekspor: vi.fn(), eksporPencarian: vi.fn(), pencarian: vi.fn(), katalogPencarian: vi.fn(), periodeSkp: vi.fn().mockResolvedValue([{ id: 'p-2026-11', label: 'November 2026' }, { id: 'p-2026-tw4', label: 'Triwulan IV 2026' }]) },
 }))
 vi.mock('@/features/master-data/services/master.service', () => ({ masterService: { options: vi.fn().mockResolvedValue([]) } }))
 
@@ -1528,30 +1528,31 @@ describe('DaftarPegawaiPage — filter & tampilan (CR-298)', () => {
   })
 })
 
-describe('DaftarPegawaiPage — Periode SKP Periodik (CR-308, K-5)', () => {
-  it('pemilih "SKP Periodik" di panel berlaku lewat Terapkan; chip; kolom SKP tampil + ikut ekspor; × chip menghapus', async () => {
+describe('DaftarPegawaiPage — Periode SKP Periodik (CR-308, K-5; R1 daftar periode dari server)', () => {
+  it('pilihan "SKP Periodik" (daftar periode server) berlaku lewat Terapkan; chip berlabel periode; kolom SKP tampil + ikut ekspor; × chip menghapus', async () => {
     const klik = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
     vi.mocked(pegawaiService.ekspor).mockResolvedValue({ blob: new Blob(['x']), nama: 'daftar_pegawai_1.xlsx' })
-    list.mockResolvedValue({ items: [{ ...ITEMS[0], skp_periode_awal: '2026-11-01', skp_hasil_akhir: 'Baik' }], total: 1, page: 1, per_page: 10 } as never)
+    list.mockResolvedValue({ items: [{ ...ITEMS[0], skp_periode_awal: '2026-10-01', skp_hasil_akhir: 'Baik' }], total: 1, page: 1, per_page: 10 } as never)
     const { wrapper } = await mountList()
     expect(headers(wrapper)).not.toContain('Nilai Akhir SKP Periodik')
 
     await bukaFilter(wrapper)
-    const picker = wrapper.findAllComponents({ name: 'UiTextField' }).find((c) => c.props('label') === 'SKP Periodik')
-    expect(picker).toBeDefined()
-    picker!.vm.$emit('update:modelValue', '2026-11')
+    const pilihan = wrapper.findAllComponents({ name: 'UiSelect' }).find((c) => c.props('label') === 'SKP Periodik')
+    expect(pilihan).toBeDefined()
+    expect((pilihan!.props('options') as { label: string }[]).map((o) => o.label)).toEqual(['November 2026', 'Triwulan IV 2026'])
+    pilihan!.vm.$emit('update:modelValue', 'p-2026-tw4')
     await flushPromises()
-    expect(list.mock.lastCall?.[0]).not.toMatchObject({ periode_skp: '2026-11' }) // masih draf
+    expect(list.mock.lastCall?.[0]).not.toMatchObject({ periode_skp: 'p-2026-tw4' }) // masih draf
     await klikPanel('filter-terapkan')
 
-    expect(list.mock.lastCall?.[0]).toMatchObject({ page: 1, periode_skp: '2026-11' })
-    expect(wrapper.get('[data-testid="chip-periode_skp"]').text()).toBe('SKP Periodik: November 2026')
+    expect(list.mock.lastCall?.[0]).toMatchObject({ page: 1, periode_skp: 'p-2026-tw4' })
+    expect(wrapper.get('[data-testid="chip-periode_skp"]').text()).toBe('SKP Periodik: Triwulan IV 2026')
     expect(headers(wrapper)).toEqual(expect.arrayContaining(['Periode Awal SKP Periodik', 'Periode Akhir SKP Periodik', 'Nilai Sasaran Kerja Periodik', 'Nilai Perilaku Kerja Periodik', 'Nilai Akhir SKP Periodik']))
     expect(wrapper.get(`[data-testid="pegawai-row-${ITEMS[0].nip}"]`).text()).toContain('Baik')
 
     await pilihFormat('xlsx')
     expect(vi.mocked(pegawaiService.ekspor).mock.lastCall?.[1]).toEqual(expect.arrayContaining(['skp_periode_awal', 'skp_hasil_akhir']))
-    expect(vi.mocked(pegawaiService.ekspor).mock.lastCall?.[2]).toMatchObject({ periode_skp: '2026-11' })
+    expect(vi.mocked(pegawaiService.ekspor).mock.lastCall?.[2]).toMatchObject({ periode_skp: 'p-2026-tw4' })
 
     await wrapper.get('[data-testid="chip-periode_skp"] button').trigger('click')
     await flushPromises()

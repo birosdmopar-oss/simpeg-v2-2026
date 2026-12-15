@@ -69,6 +69,12 @@ export const pegawaiService = {
     return ambilBerkas('/pegawai/export', 'daftar_pegawai', { format, kolom: kolom.join(','), ...filterParams(query) })
   },
 
+  /** CR-308 R1: pilihan Periode SKP Periodik `[{id, label}]` (`GET pegawai/periode-skp`). */
+  async periodeSkp(): Promise<{ id: string; label: string }[]> {
+    const { data } = await api.get<{ id: string; label: string }[]>('/pegawai/periode-skp')
+    return (Array.isArray(data) ? data : []).map((o) => ({ id: String(o.id), label: String(o.label) }))
+  },
+
   async katalogPencarian(): Promise<KatalogPencarian> {
     const { data } = await api.get<KatalogPencarian>('/pegawai/pencarian/katalog')
     return data

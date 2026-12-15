@@ -89,7 +89,7 @@ const EXPORT_FORMATS = [
 ]
 /** Status bawaan Aktif (legacy list.php initComplete; keputusan user 13-10-2026 Q-M6-3). */
 const BAWAAN: PegawaiFilter = { status: '1', id_unit: '', id_satker: '', id_group_jabatan: '', id_sub_group_jabatan: '', id_jenis_pegawai: '', periode_skp: '', sort: 'nama', order: 'asc' }
-const LABEL_KOSONG: LabelFilter = { unit: '', satker: '', group: '', subGroup: '', jenis: '' }
+const LABEL_KOSONG: LabelFilter = { unit: '', satker: '', group: '', subGroup: '', jenis: '', periode: '' }
 /** Filter yang BERLAKU (dikirim ke server). */
 const filter = ref<PegawaiFilter>({ ...BAWAAN })
 /** Draf di panel samping; disalin dari `filter` tiap panel dibuka, berlaku saat "Terapkan". */
@@ -126,11 +126,7 @@ const search = ref('')
 const columnKeys = ref<string[]>([...DEFAULT_COLUMN_KEYS])
 /** CR-308: kolom SKP Periodik ikut tampil (dan ikut ekspor, seperti legacy) bila filter Periode SKP Periodik berlaku. */
 const kolomTampil = computed(() => (filter.value.periode_skp && !kriteria.value ? [...columnKeys.value, ...SKP_COLUMN_KEYS] : columnKeys.value))
-const NAMA_BULAN_SKP = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
-const labelPeriode = (p: string): string => {
-  const [t, m] = p.split('-')
-  return `${NAMA_BULAN_SKP[Number(m) - 1] ?? m} ${t}`
-}
+
 const perPage = ref('10')
 const page = ref(1)
 
@@ -340,7 +336,7 @@ const chips = computed<{ kunci: KunciChip; teks: string }[]>(() => {
   if (f.id_group_jabatan) daftar.push({ kunci: 'id_group_jabatan', teks: `Group Jabatan: ${labelFilter.value.group || f.id_group_jabatan}` })
   if (f.id_sub_group_jabatan) daftar.push({ kunci: 'id_sub_group_jabatan', teks: `Sub Group Jabatan: ${labelFilter.value.subGroup || f.id_sub_group_jabatan}` })
   if (f.id_jenis_pegawai) daftar.push({ kunci: 'id_jenis_pegawai', teks: `Jenis Pegawai: ${labelFilter.value.jenis || f.id_jenis_pegawai}` })
-  if (f.periode_skp) daftar.push({ kunci: 'periode_skp', teks: `SKP Periodik: ${labelPeriode(f.periode_skp)}` })
+  if (f.periode_skp) daftar.push({ kunci: 'periode_skp', teks: `SKP Periodik: ${labelFilter.value.periode || f.periode_skp}` })
   return daftar
 })
 const filterBawaan = computed(() => {

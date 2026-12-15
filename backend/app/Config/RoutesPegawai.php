@@ -40,6 +40,8 @@ $routes->group('api/v1', ['namespace' => 'App\Controllers\Api\Kepegawaian', 'fil
     $pencarian = ['filter' => Role::filter(Role::SUPER_ADMIN, Role::ADMIN_SATKER, Role::ADMIN_VIEW_ESELON1, Role::MENTERI)];
     $routes->get('pegawai/export', 'PegawaiController::ekspor', $daftar);
     $routes->get('pegawai/pencarian/katalog', 'PegawaiController::katalogPencarian', $pencarian);
+    // CR-308 R1: pilihan Periode SKP Periodik (daftar bkn_periode_ekinper seperti dropdown legacy); peran = daftar.
+    $routes->get('pegawai/periode-skp', 'PegawaiController::periodeSkp', $daftar);
     $routes->post('pegawai/pencarian', 'PegawaiController::pencarian', $pencarian);
     $routes->post('pegawai/pencarian/export', 'PegawaiController::eksporPencarian', $pencarian);
     $routes->get('pegawai/(:segment)', 'PegawaiController::show/$1');

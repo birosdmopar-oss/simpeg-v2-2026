@@ -437,6 +437,7 @@ final class KontrakMatriksRoleTest extends CIUnitTestCase
             'GET api/v1/pegawai'                             => [1, 3, 4, 5, 8], // index
             'GET api/v1/pegawai/export'                      => [1, 3, 4, 5, 8], // index (ekspor daftar)
             'GET api/v1/pegawai/pencarian/katalog'           => [1, 3, 4, 5],    // advsearch
+            'GET api/v1/pegawai/periode-skp'                 => [1, 3, 4, 5, 8], // CR-308 R1 pilihan Periode SKP Periodik
             'POST api/v1/pegawai/pencarian'                  => [1, 3, 4, 5],
             'POST api/v1/pegawai/pencarian/export'           => [1, 3, 4, 5],
             'POST api/v1/pegawai'                            => [1],             // add
