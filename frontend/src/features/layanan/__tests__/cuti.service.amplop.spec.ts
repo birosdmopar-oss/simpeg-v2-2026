@@ -145,6 +145,7 @@ describe('cutiService — amplop backend nyata lewat klien asli', () => {
       tgl_akhir_maks: '2027-12-31',
       ketua_tim: [{ nip: '111', nama: 'Ketua' }],
       can_create: '1',
+      pegawai: { nip: '198001012005011001', nama: 'Budi', jabatan: 'Analis', pangkat: null, golongan: 'III/c', satker: '', masa_kerja: { tahun: '12', bulan: '3' } },
     })
 
     const o = await cutiService.opsi('198001012005011001')
@@ -159,6 +160,13 @@ describe('cutiService — amplop backend nyata lewat klien asli', () => {
     expect(o.saldo).toMatchObject({ tahun: 2026, sisa_cuti_n2: 4, saldo_tahun_ini: 22 })
     expect(o.can_create).toBe(true)
     expect(o.eselon_i).toBe(false)
+    // CR-304: kartu pegawai.
+    expect(o.pegawai).toEqual({ nip: '198001012005011001', nama: 'Budi', jabatan: 'Analis', pangkat: null, golongan: 'III/c', satker: null, masa_kerja: { tahun: 12, bulan: 3 } })
+  })
+
+  it('opsi() tanpa pegawai (role tanpa hak ajukan) → pegawai null', async () => {
+    server.balasan['get /cuti/opsi'] = sukses({ jenis_cuti: [], atasan_langsung: null, pyb: [], saldo: null, ketua_tim: [], can_create: false, pegawai: null })
+    expect((await cutiService.opsi()).pegawai).toBeNull()
   })
 
   it('hitungLama() membuka amplop dan menormalkan kuota, hari libur, dan tgl_akhir', async () => {

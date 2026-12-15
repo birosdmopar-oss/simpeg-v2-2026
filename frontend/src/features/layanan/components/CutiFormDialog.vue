@@ -12,8 +12,11 @@
  * Atasan Langsung → Ketua Tim → PyB / info Eselon I. Atasan Langsung = isian V5 terkunci. Peringatan "Pejabat belum
  * memiliki akun aktif …" (D-12 b19-2, teks Figma B-11) bila `bisa_memproses` atasan langsung / PyB terpilih = false.
  * Selain itu ikut main: Tanggal Akhir Cuti Besar tidak dikunci, Ketua Tim tetap daftar centang, galat inline pesan server.
+ * CR-304 (K-12): kartu data pegawai (`KartuPegawaiCuti`, dari `opsi.pegawai`) di atas form — role 2/7 kartu dirinya, form Ubah
+ * kartu pemilik cuti. Super Admin: setelah pegawai dipilih kotak cari hilang, diganti kartu + "Ganti pegawai" (mengosongkan
+ * isian yang bergantung pegawai, kotak cari kembali dan menerima fokus).
  */
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, useTemplateRef, watch, type ComponentPublicInstance } from 'vue'
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { Role } from '@/features/auth/types'
@@ -27,6 +30,7 @@ import { cutiService } from '../services/cuti.service'
 import type { CutiIsian, CutiItem, CutiOpsi } from '../types'
 
 import KalkulatorCutiPanel from './KalkulatorCutiPanel.vue'
+import KartuPegawaiCuti from './KartuPegawaiCuti.vue'
 import PegawaiPicker from './PegawaiPicker.vue'
 
 const props = defineProps<{ open: boolean; row: CutiItem | null }>()
@@ -91,6 +95,10 @@ const ketuaTersaring = computed(() => {
   const semua = opsi.value?.ketua_tim ?? []
   return kata === '' ? semua : semua.filter((k) => k.nama.toLowerCase().includes(kata) || k.nip.includes(kata))
 })
+/** CR-304: kartu tampil bila opsi memuat pegawai; Super Admin (tambah) hanya setelah memilih pegawai. */
+const kartuPegawai = computed(() => (opsi.value?.pegawai && (!admin.value || edit.value || isian.nip !== '') ? opsi.value.pegawai : null))
+const tampilPicker = computed(() => admin.value && !edit.value && kartuPegawai.value === null)
+const picker = useTemplateRef<ComponentPublicInstance>('picker')
 const bisaDiisi = computed(() => opsi.value !== null && opsi.value.can_create)
 /** D-12 b19-2: atasan langsung atau PyB terpilih belum punya akun aktif (`bisa_memproses` dari server). */
 const pejabatTanpaAkun = computed(() => {
@@ -178,6 +186,14 @@ function onPilihPegawai(nip: string): void {
   if (nip !== '') void muatOpsi(nip)
 }
 
+/** CR-304 K-12: pilih ulang pegawai — kosongkan semua isian yang bergantung pegawai, kotak cari kembali + fokus. */
+async function gantiPegawai(): Promise<void> {
+  reset()
+  await nextTick()
+  const el = picker.value?.$el as HTMLElement | undefined
+  el?.querySelector<HTMLInputElement>('input')?.focus()
+}
+
 function pilihKetua(nip: string, dipilih: boolean): void {
   ketuaTim.value = dipilih ? [...new Set([...ketuaTim.value, nip])] : ketuaTim.value.filter((n) => n !== nip)
 }
@@ -249,7 +265,13 @@ const pesan = (k: string): string | undefined => errors.value[k] || kalkulator.g
     <form v-else id="cuti-form" :class="FORM_GRID_CLASS" novalidate data-testid="cuti-form" @submit.prevent="simpan">
       <UiNotice v-if="umum" appearance="v5" tone="danger" :class="FORM_WIDE_CLASS" role="alert" data-testid="cuti-form-error">{{ umum }}</UiNotice>
 
-      <PegawaiPicker v-if="admin && !edit" :class="FORM_WIDE_CLASS" :nip="isian.nip" :error="errors.nip" data-field="nip" @pilih="onPilihPegawai" />
+      <PegawaiPicker v-if="tampilPicker" ref="picker" :class="FORM_WIDE_CLASS" :nip="isian.nip" :error="errors.nip" data-field="nip" @pilih="onPilihPegawai" />
+      <KartuPegawaiCuti v-else-if="kartuPegawai" :class="FORM_WIDE_CLASS" :pegawai="kartuPegawai" :saldo="opsi?.saldo ?? null" :data-field="admin && !edit ? 'nip' : undefined">
+        <template v-if="admin && !edit" #aksi>
+          <UiButton appearance="ghost" size="sm" variant="secondary" :disabled="busy" data-testid="cuti-ganti-pegawai" @click="gantiPegawai">Ganti pegawai</UiButton>
+        </template>
+      </KartuPegawaiCuti>
+      <span v-if="!tampilPicker && errors.nip" role="alert" :class="[FORM_WIDE_CLASS, 'text-caption text-danger']" data-testid="cuti-nip-error">{{ errors.nip }}</span>
 
       <UiNotice v-if="opsi && !bisaDiisi" appearance="v5" tone="warning" :class="FORM_WIDE_CLASS" data-testid="cuti-tidak-bisa">
         Tidak ada jenis cuti yang dapat diajukan untuk pegawai ini.

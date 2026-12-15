@@ -150,6 +150,17 @@ export interface SaldoCutiOpsi {
   saldo_tahun_depan: number
 }
 
+/** CR-304 — kartu data pegawai di form cuti (`GET cuti/opsi`); masa kerja = nilai aturan cuti (CR-303). */
+export interface PegawaiCutiOpsi {
+  nip: string
+  nama: string
+  jabatan: string | null
+  pangkat: string | null
+  golongan: string | null
+  satker: string | null
+  masa_kerja: { tahun: number; bulan: number }
+}
+
 export interface CutiOpsi {
   jenis_cuti: JenisCutiOpsi[]
   atasan_langsung: PejabatCuti | null
@@ -160,6 +171,8 @@ export interface CutiOpsi {
   tgl_akhir_maks: string | null
   ketua_tim: KetuaTimCuti[]
   can_create: boolean
+  /** CR-304: null untuk role yang tidak dapat mengajukan. */
+  pegawai: PegawaiCutiOpsi | null
 }
 
 /** Panel kuota `POST cuti/hitung-lama` (hanya jenis 1) — semua angka dari server, FE tidak menghitung. */

@@ -6,12 +6,13 @@
  * Pengingat persetujuan setelah login dipasang di shell (`PengingatCutiShell`), bukan di halaman ini.
  *
  * CR-248 (V5 Fase 4, Figma B-01..B-05/B-17): satu `UiCard glass fill` berjudul "Daftar Cuti" dengan subjudul = label tab
- * (D-4, tanpa teks baru), tab `underline-v5` (angka Perlu Persetujuan = `UiCountBadge`), `UiTableToolbar` (Ajukan Cuti
- * kiri; Status + cari kanan), galat/offline `UiStateMessage` + Muat Ulang, notice V5. Dialog hapus = teks B-17 (D-6),
+ * (D-4, tanpa teks baru), tab `underline-v5` (angka Perlu Persetujuan = `UiCountBadge`), `UiTableToolbar` (sejak CR-304:
+ * Status + cari kiri, Ajukan Cuti kanan), galat/offline `UiStateMessage` + Muat Ulang, notice V5. Dialog hapus = teks B-17 (D-6),
  * tombol "Ya, hapus".
  * CR-249 (Flow 20/21): subjek dialog proses "<Jenis> - <Nama>" (D-6); galat aksi baris → toast + muat ulang (D-7,
  * lihat `useCutiAksi`). Tab, kolom, isi menu ⋮, dan hak aksi tidak berubah.
  * CR-289: ganti tab mengosongkan data (kerangka memuat), jadi baris tab sebelumnya tidak tampil sesaat di tab baru.
+ * CR-304: toolbar ditukar — Status + cari di kiri, "Ajukan Cuti" di kanan; urutan daftar terbaru dulu dari server.
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Plus } from 'lucide-vue-next'
@@ -199,11 +200,11 @@ useFokusPemicu(aksi.hapusOpen, selectorMenuCuti)
 
         <UiTableToolbar class="shrink-0" data-testid="cuti-filter">
           <template #left>
-            <UiButton v-if="bolehAjukan" data-testid="cuti-tambah" @click="ajukan"><Plus class="h-4 w-4" aria-hidden="true" /> Ajukan Cuti</UiButton>
-          </template>
-          <template #right>
             <UiSelect v-model="status" aria-label="Status" placeholder="Semua Status" :options="STATUS_OPSI" clearable class="w-full sm:w-[11rem]" data-testid="cuti-status" />
             <UiSearchInput v-if="tampilkanPegawai" v-model="search" label="Cari pegawai" placeholder="Cari nama atau NIP" class="w-full sm:w-[17.5rem]" />
+          </template>
+          <template #right>
+            <UiButton v-if="bolehAjukan" data-testid="cuti-tambah" @click="ajukan"><Plus class="h-4 w-4" aria-hidden="true" /> Ajukan Cuti</UiButton>
           </template>
         </UiTableToolbar>
 
