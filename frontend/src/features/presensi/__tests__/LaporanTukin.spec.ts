@@ -444,7 +444,12 @@ describe('CR-276: tampilan V5 (Figma Fase 5 D-01/D-02)', () => {
     expect(pegawaiTab.classes()).toContain('bg-v5-primary')
     expect(ilTab.attributes('aria-pressed')).toBe('false')
     expect(ilTab.classes()).toContain('bg-v5-disabled')
-    expect(panel.text()).toContain('Daftar Pegawai')
+    // CR-286: satu tingkat judul + subjudul (tanpa judul seksi ganda "Daftar Pegawai"); Cari dan per halaman satu toolbar.
+    expect(panel.findAll('h2').map((j) => j.text())).toEqual(['Laporan Tukin'])
+    expect(panel.get('header').text()).toContain('Pilih bulan, lalu buka laporan tunjangan kinerja per pegawai atau unduh PDF-nya.')
+    const toolbar = panel.get('[data-testid="filter-toolbar"]')
+    expect(toolbar.find('input[type="search"], input[placeholder="Cari nama atau NIP"]').exists()).toBe(true)
+    expect(toolbar.get('[data-testid="filter-toolbar-kanan"]').find('[aria-label="Jumlah baris"]').exists()).toBe(true)
     expect(w.get('[data-testid="tukin-pegawai-table"] th').classes()).toContain('bg-slate-50')
   })
 

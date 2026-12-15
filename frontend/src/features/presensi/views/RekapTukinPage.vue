@@ -95,19 +95,17 @@ const mulaiNomor = computed(() => (filter.page - 1) * filter.perPage + 1)
     <div class="page-fill flex flex-col gap-4" data-testid="rekap-tukin-page">
       <h1 class="sr-only">{{ il ? 'Rekap Tukin Instansi Lain' : 'Rekap Tukin' }}</h1>
 
-      <UiCard glass :title="il ? 'Rekap Tukin Instansi Lain' : 'Rekap Tukin'" flush fill class="flex min-h-0 flex-1 flex-col" data-testid="rekap-tukin-panel">
-        <template v-if="auth.role === Role.SUPER_ADMIN" #actions>
-          <UiButton :variant="il ? 'secondary' : 'primary'" appearance="v5" :aria-pressed="!il" data-testid="rekap-tab-pegawai" @click="router.push({ name: 'presensi-rekap-tukin' })">Pegawai</UiButton>
-          <UiButton :variant="il ? 'primary' : 'secondary'" appearance="v5" :aria-pressed="il" data-testid="rekap-tab-il" @click="router.push({ name: 'presensi-rekap-tukin-il' })">Instansi Lain</UiButton>
+      <UiCard glass :title="il ? 'Rekap Tukin Instansi Lain' : 'Rekap Tukin'" subtitle="Rekap potongan tunjangan kinerja seluruh pegawai pada lingkup dan bulan yang dipilih." flush fill class="flex min-h-0 flex-1 flex-col" data-testid="rekap-tukin-panel">
+        <!-- CR-286: judul seksi ganda "Rekap Potongan Tukin" dihapus; Ekspor pindah ke header kartu (sejajar pemilih Pegawai / Instansi Lain). -->
+        <template #actions>
+          <UiExportMenu :formats="FORMAT_EKSPOR" :disabled="data === null" :loading="mengekspor" @select="ekspor" />
+          <template v-if="auth.role === Role.SUPER_ADMIN">
+            <UiButton :variant="il ? 'secondary' : 'primary'" appearance="v5" :aria-pressed="!il" data-testid="rekap-tab-pegawai" @click="router.push({ name: 'presensi-rekap-tukin' })">Pegawai</UiButton>
+            <UiButton :variant="il ? 'primary' : 'secondary'" appearance="v5" :aria-pressed="il" data-testid="rekap-tab-il" @click="router.push({ name: 'presensi-rekap-tukin-il' })">Instansi Lain</UiButton>
+          </template>
         </template>
 
-        <div class="shrink-0 space-y-4 border-t border-white/60 px-5 pb-4 pt-4">
-          <p class="text-[0.875rem] leading-5 text-v5-text-secondary">Rekap potongan tunjangan kinerja seluruh pegawai pada lingkup dan bulan yang dipilih.</p>
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <h2 class="text-[1rem] font-semibold leading-6 text-v5-text">Rekap Potongan Tukin</h2>
-            <UiExportMenu :formats="FORMAT_EKSPOR" :disabled="data === null" :loading="mengekspor" @select="ekspor" />
-          </div>
-
+        <div class="shrink-0 space-y-3 border-t border-white/60 px-5 pb-3 pt-3">
           <FilterLaporanBar
             v-model:bulan="filter.bulan"
             v-model:id-unit="filter.idUnit"
@@ -118,16 +116,15 @@ const mulaiNomor = computed(() => (filter.page - 1) * filter.perPage + 1)
             :satker-opsi="satkerOpsi"
             :jenis-pegawai-opsi="il ? [] : jenisPegawaiOpsi"
             :tampil-cari="false"
-          />
-
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <p v-if="data" class="text-[0.875rem] leading-5 text-v5-text-secondary" data-testid="rekap-ringkas">
-              <span v-if="data.lingkup">Lingkup: <strong class="font-semibold text-v5-text">{{ data.lingkup.nama }}</strong> · </span>
-              Periode {{ tgl(data.periode.awal) }} s.d. {{ tgl(data.periode.akhir) }} · {{ data.total }} pegawai
-            </p>
-            <span v-else />
-            <div class="w-24"><UiSelect v-model="perPage" :options="perPageOpsi" aria-label="Jumlah baris" /></div>
-          </div>
+          >
+            <template #toolbar>
+              <p v-if="data" class="text-[0.875rem] leading-5 text-v5-text-secondary" data-testid="rekap-ringkas">
+                <span v-if="data.lingkup">Lingkup: <strong class="font-semibold text-v5-text">{{ data.lingkup.nama }}</strong> · </span>
+                Periode {{ tgl(data.periode.awal) }} s.d. {{ tgl(data.periode.akhir) }} · {{ data.total }} pegawai
+              </p>
+              <div class="w-24"><UiSelect v-model="perPage" :options="perPageOpsi" aria-label="Jumlah baris" /></div>
+            </template>
+          </FilterLaporanBar>
 
           <UiNotice v-if="data && data.jumlah_galat > 0" appearance="v5" tone="warning" data-testid="rekap-jumlah-galat">
             {{ data.jumlah_galat }} pegawai pada halaman ini tidak dapat dihitung; barisnya ditandai Galat.

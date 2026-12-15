@@ -101,15 +101,13 @@ async function onAction(key: 'lihat' | 'pdf', row: PegawaiTukin): Promise<void> 
     <div class="page-fill flex flex-col gap-4" data-testid="tukin-daftar-page">
       <h1 class="sr-only">{{ il ? 'Laporan Tukin Instansi Lain' : 'Laporan Tukin' }}</h1>
 
-      <UiCard glass :title="il ? 'Laporan Tukin Instansi Lain' : 'Laporan Tukin'" flush fill class="flex min-h-0 flex-1 flex-col" data-testid="tukin-daftar-panel">
+      <UiCard glass :title="il ? 'Laporan Tukin Instansi Lain' : 'Laporan Tukin'" subtitle="Pilih bulan, lalu buka laporan tunjangan kinerja per pegawai atau unduh PDF-nya." flush fill class="flex min-h-0 flex-1 flex-col" data-testid="tukin-daftar-panel">
         <template v-if="auth.role === Role.SUPER_ADMIN" #actions>
           <UiButton :variant="il ? 'secondary' : 'primary'" appearance="v5" :aria-pressed="!il" data-testid="tukin-tab-pegawai" @click="router.push({ name: 'presensi-tukin' })">Pegawai</UiButton>
           <UiButton :variant="il ? 'primary' : 'secondary'" appearance="v5" :aria-pressed="il" data-testid="tukin-tab-il" @click="router.push({ name: 'presensi-tukin-il' })">Instansi Lain</UiButton>
         </template>
 
-        <div class="shrink-0 space-y-4 border-t border-white/60 px-5 pb-4 pt-4">
-          <p class="text-[0.875rem] leading-5 text-v5-text-secondary">Pilih bulan, lalu buka laporan tunjangan kinerja per pegawai atau unduh PDF-nya.</p>
-          <h2 class="text-[1rem] font-semibold leading-6 text-v5-text">Daftar Pegawai</h2>
+        <div class="shrink-0 border-t border-white/60 px-5 pb-3 pt-3">
           <FilterLaporanBar
             v-model:bulan="filter.bulan"
             v-model:id-unit="filter.idUnit"
@@ -120,10 +118,11 @@ async function onAction(key: 'lihat' | 'pdf', row: PegawaiTukin): Promise<void> 
             :unit-opsi="unitOpsi"
             :satker-opsi="satkerOpsi"
             :jenis-pegawai-opsi="il ? [] : jenisPegawaiOpsi"
-          />
-          <div class="flex justify-end">
-            <div class="w-24"><UiSelect v-model="perPage" :options="perPageOpsi" aria-label="Jumlah baris" /></div>
-          </div>
+          >
+            <template #toolbar>
+              <div class="w-24"><UiSelect v-model="perPage" :options="perPageOpsi" aria-label="Jumlah baris" /></div>
+            </template>
+          </FilterLaporanBar>
         </div>
 
         <div v-if="galat" class="border-t border-v5-border-subtle p-5" data-testid="tukin-daftar-galat">
