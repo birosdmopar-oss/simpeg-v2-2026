@@ -235,3 +235,9 @@ export const BERKAS_MAKS_MB = 10
 
 /** Kelompok kode alasan untuk mengganti versi dokumen (K02–K04). */
 export const KELOMPOK_VERSI = 'versi'
+
+/**
+ * CR-268 (K-48): KPI Tugas Saya "Mendekati tenggat" = sisa 0..n hari kerja. Salinan `KasusDisiplin::BATAS_MENDEKATI_TENGGAT_HK`
+ * (konstanta kode, bukan parameter); hitungannya dari server (`kpi.mendekati_tenggat`), di sini hanya untuk label.
+ */
+export const BATAS_MENDEKATI_TENGGAT_HK = 2

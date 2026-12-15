@@ -504,6 +504,46 @@ final class KasusDisiplinTest extends DatabaseTestCase
         $this->harapGalat($this->kirim('get', "kasus/{$lain}/dokumen/{$dok['id']}/berkas"), 404, null);
     }
 
+    /**
+     * CR-268 (K-48, AC-D03.12): KPI "Mendekati tenggat" = kasus berjalan dengan sisa 0..2 hari kerja; lewat, sisa 3 HK, dan kasus
+     * tidak berjalan tidak dihitung. Tanggal tak berhari kerja sesudah hari kerja ke-2 tetap bersisa 2 HK.
+     */
+    public function testCr268KpiMendekatiTenggat(): void
+    {
+        $hariIni    = $this->hariIni();
+        $hk2        = HariKerjaDisiplin::kalenderTambah($hariIni, 2);
+        $hk3        = HariKerjaDisiplin::kalenderTambah($hariIni, 3);
+        $kemarin    = (new DateTimeImmutable($hariIni))->modify('-1 day')->format('Y-m-d');
+        $sebelumHk3 = (new DateTimeImmutable($hk3))->modify('-1 day')->format('Y-m-d');
+        $batas      = [
+            'hari_ini' => $hariIni,
+            'hk2'      => $hk2,
+            'hk3'      => $hk3,
+            'lewat'    => $kemarin,
+            'selesai'  => $hariIni,
+        ];
+        $id = [];
+
+        foreach ($batas as $kunci => $tgl) {
+            $id[$kunci] = $this->registrasi();
+            $this->db->table('dis_kasus')->where('id_kasus', $id[$kunci])->update(['batas_tahap' => $tgl]);
+        }
+
+        $this->db->table('dis_kasus')->where('id_kasus', $id['selesai'])->update(['keadaan' => 'selesai']);
+
+        $tugas = $this->data($this->kirim('get', 'tugas'));
+        $this->assertSame(2, $tugas['kpi']['mendekati_tenggat'], 'sisa 0 dan 2 HK dihitung; 3 HK, lewat, selesai tidak');
+        $this->assertSame(1, $tugas['kpi']['lewat_tenggat']);
+        $sisa = array_column($tugas['items'], 'sisa_hari_kerja', 'id');
+        $this->assertSame([0, 2, 3], [$sisa[$id['hari_ini']], $sisa[$id['hk2']], $sisa[$id['hk3']]], 'sama dengan sisa_hari_kerja');
+
+        if ($sebelumHk3 > $hk2) {
+            // Libur/akhir pekan sesudah hari kerja ke-2: masih bersisa 2 HK.
+            $this->db->table('dis_kasus')->where('id_kasus', $id['hk3'])->update(['batas_tahap' => $sebelumHk3]);
+            $this->assertSame(3, $this->data($this->kirim('get', 'tugas'))['kpi']['mendekati_tenggat']);
+        }
+    }
+
     public function testDaftarTugasDanRiwayat(): void
     {
         $a = $this->registrasi();
@@ -511,7 +551,7 @@ final class KasusDisiplinTest extends DatabaseTestCase
         $this->db->table('dis_kasus')->where('id_kasus', $a)->update(['batas_tahap' => '2026-01-05']);
 
         $tugas = $this->data($this->kirim('get', 'tugas'));
-        $this->assertSame(['perlu_ditindak' => 2, 'lewat_tenggat' => 1, 'koreksi_data' => 0], $tugas['kpi']);
+        $this->assertSame(['perlu_ditindak' => 2, 'lewat_tenggat' => 1, 'mendekati_tenggat' => 0, 'koreksi_data' => 0], $tugas['kpi']);
         $this->assertSame([$a, $b], array_column($tugas['items'], 'id'), 'urut tenggat');
         $this->assertGreaterThan(0, $tugas['items'][0]['lewat_hari']);
         $this->assertNull($tugas['items'][0]['sisa_hari_kerja'], 'lewat tenggat: tanpa sisa');

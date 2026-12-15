@@ -123,7 +123,8 @@ export interface Halaman<T> {
 }
 
 export interface Tugas extends Halaman<KasusItem> {
-  kpi: { perlu_ditindak: number; lewat_tenggat: number; koreksi_data: number }
+  /** `mendekati_tenggat`: CR-268, sisa 0..2 HK (tanpa kasus menunggu putusan). */
+  kpi: { perlu_ditindak: number; lewat_tenggat: number; mendekati_tenggat: number; koreksi_data: number }
 }
 
 export interface Dokumen {

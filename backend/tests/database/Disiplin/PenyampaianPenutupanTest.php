@@ -277,6 +277,22 @@ final class PenyampaianPenutupanTest extends DatabaseTestCase
     // -------------------------------------------------------------------- CR-266
 
     /**
+     * CR-268 (K-48, K-54 butir 2): fase masa tanpa upaya dihitung "Mendekati tenggat" terhadap rencana tanggal efektif
+     * (`batas_tahap`); upaya diajukan dan belum diputus (CR-266) tidak dihitung.
+     */
+    public function testCr268MendekatiTenggatFaseMasa(): void
+    {
+        [$id] = $this->keMasa();
+        $this->db->table('dis_kasus')->where('id_kasus', $id)->update(['batas_tahap' => $this->hariIni()]);
+
+        $this->assertSame(1, $this->data($this->kirim('get', 'tugas'))['kpi']['mendekati_tenggat'], 'tanpa upaya: rencana efektif');
+
+        $this->data($this->kirim('patch', "kasus/{$id}/isian", ['upaya_tgl_pengajuan' => $this->hariIni()]));
+        $kpi = $this->data($this->kirim('get', 'tugas'))['kpi'];
+        $this->assertSame([0, 0], [$kpi['mendekati_tenggat'], $kpi['lewat_tenggat']], 'menunggu putusan: tidak dihitung');
+    }
+
+    /**
      * CR-266 butir a (asumsi 6 MAKE-508): upaya sudah diajukan dan putusan belum dicatat → tidak lewat tenggat (KPI Tugas Saya,
      * saringan "lewat", DTO `menunggu_putusan`); putusan dicatat → batas = maks(rencana efektif, hari ini + P08).
      */

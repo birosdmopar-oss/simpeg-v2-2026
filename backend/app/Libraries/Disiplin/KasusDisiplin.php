@@ -40,6 +40,12 @@ final class KasusDisiplin extends LayananDisiplin
 
     private const PESAN_TIDAK_BERJALAN = 'Kasus ini tidak sedang berjalan.';
 
+    /**
+     * CR-268 (K-48): KPI Tugas Saya "Mendekati tenggat" = kasus berjalan dengan sisa 0..n hari kerja sampai `batas_tahap`.
+     * Konstanta kode [I], bukan parameter Disiplin.
+     */
+    public const BATAS_MENDEKATI_TENGGAT_HK = 2;
+
     /** D2.2 surat tugas pemeriksaan: versi baru di Tahap 3 hanya dengan alasan K04; sesudah Tahap 3 terkunci. */
     private const DOKUMEN_SURAT_TUGAS = 'D2.2';
 
@@ -54,7 +60,7 @@ final class KasusDisiplin extends LayananDisiplin
     }
 
     /**
-     * `GET tugas` (P): KPI + kasus berjalan diurut tenggat (FD-05, FD-19). `perlu_ditindak` + `koreksi_data` = badge `saya.jumlah_tugas`.
+     * `GET tugas` (P): KPI + kasus berjalan diurut tenggat (FD-05, FD-19; `mendekati_tenggat` CR-268). `perlu_ditindak` + `koreksi_data` = badge `saya.jumlah_tugas`.
      *
      * @param array<string, mixed> $query `page`, `per_page`
      *
@@ -68,16 +74,23 @@ final class KasusDisiplin extends LayananDisiplin
         $perPage = $this->perHalaman($p);
         $hariIni = self::hariIni();
 
-        $berjalan = fn (): BaseBuilder => $this->db->table('dis_kasus k')->where('k.keadaan', 'berjalan');
-        $total    = $berjalan()->countAllResults();
-        $rows     = $berjalan()->orderBy('batas_tahap IS NULL', '', false)->orderBy('batas_tahap', 'ASC')->orderBy('id_kasus', 'ASC')
+        // CR-268: sisa 0..2 HK = hari ini ≤ batas < hari kerja ke-3 sesudah hari ini (akhir pekan/libur sesudah hari kerja ke-2 tetap
+        // bersisa 2 HK, sama dengan `sisa_hari_kerja`). Kasus menunggu putusan upaya administratif (CR-266) tidak dihitung.
+        $batasMendekati = HariKerjaDisiplin::kalenderTambah($hariIni, self::BATAS_MENDEKATI_TENGGAT_HK + 1);
+
+        $berjalan  = fn (): BaseBuilder => $this->db->table('dis_kasus k')->where('k.keadaan', 'berjalan');
+        $total     = $berjalan()->countAllResults();
+        $mendekati = $berjalan()->where('k.batas_tahap >=', $hariIni)->where('k.batas_tahap <', $batasMendekati)
+            ->where('NOT ' . $this->sqlMenungguPutusan('k'), null, false)->countAllResults();
+        $rows      = $berjalan()->orderBy('batas_tahap IS NULL', '', false)->orderBy('batas_tahap', 'ASC')->orderBy('id_kasus', 'ASC')
             ->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
 
         return [
             'kpi' => [
-                'perlu_ditindak' => $total,
-                'lewat_tenggat'  => $berjalan()->where('k.batas_tahap <', $hariIni)->where('NOT ' . $this->sqlMenungguPutusan('k'), null, false)->countAllResults(),
-                'koreksi_data'   => $this->db->table('dis_koreksi_data')->where('status', 'diajukan')->countAllResults(),
+                'perlu_ditindak'    => $total,
+                'lewat_tenggat'     => $berjalan()->where('k.batas_tahap <', $hariIni)->where('NOT ' . $this->sqlMenungguPutusan('k'), null, false)->countAllResults(),
+                'mendekati_tenggat' => $mendekati,
+                'koreksi_data'      => $this->db->table('dis_koreksi_data')->where('status', 'diajukan')->countAllResults(),
             ],
             'items'    => $this->ringkas($akses, $rows),
             'total'    => $total,

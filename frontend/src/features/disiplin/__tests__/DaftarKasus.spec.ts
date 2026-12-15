@@ -34,7 +34,7 @@ beforeEach(() => {
   resetDisiplin()
   vi.clearAllMocks()
   svc.daftar.mockResolvedValue({ items: [itemKasus(5, { lewat_hari: 3, sisa_hari_kerja: null })], total: 1, page: 1, per_page: 20 })
-  svc.tugas.mockResolvedValue({ kpi: { perlu_ditindak: 4, lewat_tenggat: 1, koreksi_data: 2 }, items: [itemKasus(5)], total: 1, page: 1, per_page: 20 })
+  svc.tugas.mockResolvedValue({ kpi: { perlu_ditindak: 4, lewat_tenggat: 1, mendekati_tenggat: 3, koreksi_data: 2 }, items: [itemKasus(5)], total: 1, page: 1, per_page: 20 })
 })
 afterEach(() => {
   document.body.innerHTML = ''
@@ -62,6 +62,13 @@ describe('AC-D04.4 kolom Aksi daftar kasus', () => {
     expect(kpi).toContain('Perlu dilengkapi')
     expect(kpi).toContain('4')
     expect(kpi).toContain('Permohonan koreksi data')
+    // CR-268 (AC-D04.8): kartu "Mendekati tenggat (≤ 2 HK)" di antara "Perlu dilengkapi" dan "Lewat tenggat" (urutan v31).
+    const kartu = [...document.body.querySelectorAll('[data-testid^="disiplin-kpi-"]')].map((el) => el.getAttribute('data-testid'))
+    expect(kartu).toEqual(['disiplin-kpi-perlu', 'disiplin-kpi-mendekati', 'disiplin-kpi-lewat', 'disiplin-kpi-koreksi'])
+    const mendekati = q('[data-testid="disiplin-kpi-mendekati"]')!.textContent!
+    expect(mendekati).toContain('Mendekati tenggat (≤ 2 HK)')
+    expect(mendekati).toContain('3')
+    expect(q('[data-testid="disiplin-kpi-lewat"]')!.textContent).toContain('1')
     expect(q('[data-testid="disiplin-buka-5"]')!.getAttribute('aria-label')).toBe('Buka DT-2026-0005')
     // CR-262: tenggat = tanggal + sisa hari kerja.
     expect(q('[data-testid="disiplin-baris-5"]')!.textContent).toContain('20 Des 2026 · sisa 5 HK')

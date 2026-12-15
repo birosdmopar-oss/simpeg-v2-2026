@@ -9,10 +9,12 @@ import { useRouter } from 'vue-router'
 import { UiButton, UiCard, UiNotice, UiPagination, UiStatTile } from '@/shared/ui'
 
 import KasusTable from '../components/KasusTable.vue'
+import { BATAS_MENDEKATI_TENGGAT_HK } from '../constants'
 import { disiplinService, pesanGalat } from '../services/disiplin.service'
 import type { KasusItem, Tugas } from '../types'
 
 const PER_HALAMAN = 20
+const LABEL_MENDEKATI = `Mendekati tenggat (≤ ${BATAS_MENDEKATI_TENGGAT_HK} HK)`
 
 const router = useRouter()
 const data = ref<Tugas | null>(null)
@@ -57,10 +59,12 @@ onMounted(muat)
       <UiButton :to="{ name: 'disiplin-registrasi' }" data-testid="disiplin-tugas-registrasi">+ Registrasi Temuan</UiButton>
     </div>
 
-    <div class="grid gap-3 sm:grid-cols-3" data-testid="disiplin-kpi">
-      <UiStatTile label="Perlu dilengkapi" :value="data?.kpi.perlu_ditindak ?? '—'" tone="info" outlined />
-      <UiStatTile label="Lewat tenggat" :value="data?.kpi.lewat_tenggat ?? '—'" tone="danger" outlined />
-      <UiStatTile label="Permohonan koreksi data" :value="data?.kpi.koreksi_data ?? '—'" tone="warning" outlined />
+    <!-- CR-268: urutan kartu mengikuti [P vTugas()] v31; kasus "Menunggu putusan" tidak dihitung mendekati/lewat tenggat (server). -->
+    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="disiplin-kpi">
+      <UiStatTile label="Perlu dilengkapi" :value="data?.kpi.perlu_ditindak ?? '—'" tone="info" outlined data-testid="disiplin-kpi-perlu" />
+      <UiStatTile :label="LABEL_MENDEKATI" :value="data?.kpi.mendekati_tenggat ?? '—'" tone="warning" outlined data-testid="disiplin-kpi-mendekati" />
+      <UiStatTile label="Lewat tenggat" :value="data?.kpi.lewat_tenggat ?? '—'" tone="danger" outlined data-testid="disiplin-kpi-lewat" />
+      <UiStatTile label="Permohonan koreksi data" :value="data?.kpi.koreksi_data ?? '—'" tone="primary" outlined data-testid="disiplin-kpi-koreksi" />
     </div>
 
     <UiNotice v-if="galat" tone="danger" data-testid="disiplin-tugas-galat">{{ galat }}</UiNotice>
