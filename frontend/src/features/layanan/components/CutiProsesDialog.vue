@@ -2,7 +2,8 @@
 /**
  * Dialog proses cuti (PRD §6.11.1): membungkus `ApprovalDialog` untuk Setujui/Tolak dan `TangguhkanDialog` untuk
  * Tangguhkan, tanpa mengubah keduanya. `atasNama` (Super Admin memproses atas nama approver yang tak terjangkau):
- * server mewajibkan `reason_note` untuk SEMUA aksi, jadi alasan kosong ditolak di sini sebelum dikirim.
+ * server mewajibkan `reason_note` untuk SEMUA aksi, jadi alasan kosong ditolak di sini sebelum dikirim. CR-297: keputusan
+ * atas nama langsung final (tanpa approval lanjutan), dijelaskan di deskripsi dialog.
  * Emit `confirm` = body `POST cuti/{id}/process`. Pemanggil menutup dialog setelah request berhasil.
  */
 import { computed, ref, watch } from 'vue'
@@ -28,7 +29,10 @@ watch(
 )
 
 const pesan = computed(() => lokalError.value || props.error)
-const deskripsi = computed(() => (props.atasNama ? 'Anda memproses atas nama approver; alasan wajib diisi dan dicatat.' : ''))
+/** CR-297: keputusan Super Admin atas nama langsung final (tanpa approval lanjutan); teks Usulan Handling Case. */
+const DESKRIPSI_ATAS_NAMA =
+  'Anda memproses atas nama approver. Keputusan ini langsung final tanpa persetujuan lanjutan; alasan wajib diisi dan dicatat.'
+const deskripsi = computed(() => (props.atasNama ? DESKRIPSI_ATAS_NAMA : ''))
 
 function kirim(aksi: AksiProsesCuti, reason: string): void {
   const reason_note = reason.trim()
