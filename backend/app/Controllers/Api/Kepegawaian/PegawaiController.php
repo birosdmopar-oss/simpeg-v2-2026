@@ -58,6 +58,14 @@ class PegawaiController extends ApiController
         return $this->kirimEkspor($this->pegawai()->ekspor(service('authContext'), is_array($query) ? $query : []));
     }
 
+    /**
+     * `GET pegawai/periode-skp` — CR-308 R1: pilihan Periode SKP Periodik `[{id, label}]`.
+     */
+    public function periodeSkp(): ResponseInterface
+    {
+        return $this->respondSuccess($this->pegawai()->periodeSkp());
+    }
+
     public function katalogPencarian(): ResponseInterface
     {
         return $this->respondSuccess($this->pegawai()->katalogPencarian(service('authContext')));

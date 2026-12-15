@@ -61,7 +61,7 @@ import PegawaiFilterPanel, { type LabelFilter, type PegawaiFilter } from '../com
 import PencarianLanjutanPanel from '../components/PencarianLanjutanPanel.vue'
 import PegawaiTable from '../components/PegawaiTable.vue'
 import TambahPegawaiDialog from '../components/TambahPegawaiDialog.vue'
-import { DEFAULT_COLUMN_KEYS, fullName, type KunciUrut } from '../columns'
+import { DEFAULT_COLUMN_KEYS, fullName, SKP_COLUMN_KEYS, type KunciUrut } from '../columns'
 import { describeApiError, type ApiFailure } from '../services/apiErrors'
 import { simpanBerkas } from '../services/berkasUnduhan'
 import { pegawaiService } from '../services/pegawai.service'
@@ -88,8 +88,8 @@ const EXPORT_FORMATS = [
   { key: 'csv' as const, isi: 'Sesuai filter dan kolom yang tampil' },
 ]
 /** Status bawaan Aktif (legacy list.php initComplete; keputusan user 13-10-2026 Q-M6-3). */
-const BAWAAN: PegawaiFilter = { status: '1', id_unit: '', id_satker: '', id_group_jabatan: '', id_sub_group_jabatan: '', id_jenis_pegawai: '', sort: 'nama', order: 'asc' }
-const LABEL_KOSONG: LabelFilter = { unit: '', satker: '', group: '', subGroup: '', jenis: '' }
+const BAWAAN: PegawaiFilter = { status: '1', id_unit: '', id_satker: '', id_group_jabatan: '', id_sub_group_jabatan: '', id_jenis_pegawai: '', periode_skp: '', sort: 'nama', order: 'asc' }
+const LABEL_KOSONG: LabelFilter = { unit: '', satker: '', group: '', subGroup: '', jenis: '', periode: '' }
 /** Filter yang BERLAKU (dikirim ke server). */
 const filter = ref<PegawaiFilter>({ ...BAWAAN })
 /** Draf di panel samping; disalin dari `filter` tiap panel dibuka, berlaku saat "Terapkan". */
@@ -124,6 +124,9 @@ const idCariNonaktif = useId()
 
 const search = ref('')
 const columnKeys = ref<string[]>([...DEFAULT_COLUMN_KEYS])
+/** CR-308: kolom SKP Periodik ikut tampil (dan ikut ekspor, seperti legacy) bila filter Periode SKP Periodik berlaku. */
+const kolomTampil = computed(() => (filter.value.periode_skp && !kriteria.value ? [...columnKeys.value, ...SKP_COLUMN_KEYS] : columnKeys.value))
+
 const perPage = ref('10')
 const page = ref(1)
 
@@ -322,7 +325,7 @@ function hapusPencarian(): void {
 }
 
 // ── Chip filter aktif ───────────────────────────────────────────────────────────────────────────────────────────
-type KunciChip = 'status' | 'id_unit' | 'id_satker' | 'id_group_jabatan' | 'id_sub_group_jabatan' | 'id_jenis_pegawai'
+type KunciChip = 'status' | 'id_unit' | 'id_satker' | 'id_group_jabatan' | 'id_sub_group_jabatan' | 'id_jenis_pegawai' | 'periode_skp'
 const chips = computed<{ kunci: KunciChip; teks: string }[]>(() => {
   const f = filter.value
   const daftar: { kunci: KunciChip; teks: string }[] = []
@@ -333,11 +336,12 @@ const chips = computed<{ kunci: KunciChip; teks: string }[]>(() => {
   if (f.id_group_jabatan) daftar.push({ kunci: 'id_group_jabatan', teks: `Group Jabatan: ${labelFilter.value.group || f.id_group_jabatan}` })
   if (f.id_sub_group_jabatan) daftar.push({ kunci: 'id_sub_group_jabatan', teks: `Sub Group Jabatan: ${labelFilter.value.subGroup || f.id_sub_group_jabatan}` })
   if (f.id_jenis_pegawai) daftar.push({ kunci: 'id_jenis_pegawai', teks: `Jenis Pegawai: ${labelFilter.value.jenis || f.id_jenis_pegawai}` })
+  if (f.periode_skp) daftar.push({ kunci: 'periode_skp', teks: `SKP Periodik: ${labelFilter.value.periode || f.periode_skp}` })
   return daftar
 })
 const filterBawaan = computed(() => {
   const f = filter.value
-  return f.status === BAWAAN.status && !f.id_unit && !f.id_satker && !f.id_group_jabatan && !f.id_sub_group_jabatan && !f.id_jenis_pegawai
+  return f.status === BAWAAN.status && !f.id_unit && !f.id_satker && !f.id_group_jabatan && !f.id_sub_group_jabatan && !f.id_jenis_pegawai && !f.periode_skp
 })
 /** Angka pada tombol Filter: jumlah chip filter, atau jumlah kriteria saat pencarian lanjutan aktif. */
 const jumlahAktif = computed(() => (kriteria.value ? kriteria.value.length : chips.value.length))
@@ -383,7 +387,7 @@ async function ekspor(format: 'pdf' | 'xlsx' | 'csv'): Promise<void> {
   if (format === 'pdf') return
   mengekspor.value = true
   // Kolom tampil tanpa Nama/NIP (server selalu menyertakannya paling kiri).
-  const kolom = columnKeys.value.filter((k) => k !== 'nama_nip')
+  const kolom = kolomTampil.value.filter((k) => k !== 'nama_nip')
   try {
     // Selalu memakai sumber yang BERLAKU (kriteria atau filter), bukan draf di panel.
     const berkas = kriteria.value
@@ -554,7 +558,7 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
         <PegawaiTable
           v-if="!failure"
           :rows="rows"
-          :column-keys="columnKeys"
+          :column-keys="kolomTampil"
           :loading="loading"
           :can-delete="isSuperAdmin"
           :can-edit-biodata="isSuperAdmin"

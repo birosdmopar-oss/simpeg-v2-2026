@@ -120,6 +120,63 @@ final class PegawaiEndpointTest extends DatabaseTestCase
         $this->assertSame([], $nip('Cr298 %'), 'wildcard tetap teks biasa');
     }
 
+    /**
+     * CR-308 (K-5) R1 (putusan Horii 16-12): `periode_skp` = id periode dari `GET pegawai/periode-skp` (semua jenis periode,
+     * seperti dropdown legacy); hanya SKP final (status 1); id tak dikenal → 422; tanpa periode tidak ada kunci SKP;
+     * nilai `ucwords`; ekspor ikut kolom SKP.
+     */
+    public function testCr308PeriodeSkpPeriodik(): void
+    {
+        [, , $super] = $this->aktor(Role::SUPER_ADMIN);
+        $final       = $this->buatPegawai(['nama' => 'Skp Periodik Final']);
+        $tanpa       = $this->buatPegawai(['nama' => 'Skp Periodik Tanpa']);
+        $menunggu    = $this->buatPegawai(['nama' => 'Skp Periodik Menunggu']);
+        $this->db->table('bkn_periode_ekinper')->insertBatch([
+            ['id' => 'uji-cr308-2026-11', 'nama' => 'November 2026', 'tahun' => 2026, 'bulan' => '11', 'periode_awal' => '11-01', 'periode_akhir' => '11-30', 'jenis_periode' => null, 'status' => 1],
+            ['id' => 'uji-cr308-2026-tw4', 'nama' => 'Triwulan IV 2026', 'tahun' => 2026, 'bulan' => '12', 'periode_awal' => '10-01', 'periode_akhir' => '12-31', 'jenis_periode' => 'triwulan', 'status' => 1],
+            ['id' => 'uji-cr308-nonaktif', 'nama' => 'Nonaktif', 'tahun' => 2026, 'bulan' => '10', 'periode_awal' => '10-01', 'periode_akhir' => '10-31', 'jenis_periode' => null, 'status' => 0],
+            ['id' => 'uji-cr308-2023', 'nama' => 'Lama 2023', 'tahun' => 2023, 'bulan' => '01', 'periode_awal' => '01-01', 'periode_akhir' => '01-31', 'jenis_periode' => null, 'status' => 1],
+        ]);
+        $baris = static fn (string $nip, string $per, string $hasil, int $status = 1): array => ['id_pns' => 'pns-' . $nip . $per, 'nip' => $nip, 'nama' => 'x', 'periode_id' => $per, 'hasil_kerja' => $hasil, 'perilaku_kerja' => 'sesuai ekspektasi', 'hasil_akhir' => 'baik', 'status' => $status];
+        $this->db->table('riwayat_skp_periodik')->insertBatch([
+            $baris($final, 'uji-cr308-2026-11', 'di atas ekspektasi'),
+            $baris($final, 'uji-cr308-2026-tw4', 'triwulan'),
+            $baris($menunggu, 'uji-cr308-2026-11', 'belum final', 0),
+        ]);
+
+        // Daftar pilihan: status 1, tahun ≥ 2024, semua jenis periode (termasuk triwulan).
+        $opsi = $this->json($this->asUser($super)->get('api/v1/pegawai/periode-skp'))['data'];
+        $id   = array_column($opsi, 'label', 'id');
+        $this->assertSame('November 2026', $id['uji-cr308-2026-11']);
+        $this->assertSame('Triwulan IV 2026', $id['uji-cr308-2026-tw4']);
+        $this->assertArrayNotHasKey('uji-cr308-nonaktif', $id);
+        $this->assertArrayNotHasKey('uji-cr308-2023', $id);
+
+        $daftar = fn (string $q): array => array_column($this->json($this->asUser($super)->get('api/v1/pegawai?per_page=100&search=Skp+Periodik' . $q))['data']['items'], null, 'nip');
+
+        $this->assertArrayNotHasKey('skp_hasil_akhir', $daftar('')[$final]);
+
+        $dgn = $daftar('&periode_skp=uji-cr308-2026-11');
+        $this->assertSame(['2026-11-01', '2026-11-30', 'Di Atas Ekspektasi', 'Sesuai Ekspektasi', 'Baik'], [
+            $dgn[$final]['skp_periode_awal'], $dgn[$final]['skp_periode_akhir'], $dgn[$final]['skp_hasil_kerja'], $dgn[$final]['skp_perilaku_kerja'], $dgn[$final]['skp_hasil_akhir'],
+        ]);
+        $this->assertNull($dgn[$tanpa]['skp_hasil_akhir']);
+        $this->assertNull($dgn[$menunggu]['skp_hasil_akhir'], 'hanya SKP final (status 1)');
+        $this->assertCount(3, $dgn, 'join tidak menggandakan baris');
+
+        $tw = $daftar('&periode_skp=uji-cr308-2026-tw4');
+        $this->assertSame(['2026-10-01', 'Triwulan'], [$tw[$final]['skp_periode_awal'], $tw[$final]['skp_hasil_kerja']]);
+
+        $this->asUser($super)->get('api/v1/pegawai?periode_skp=tidak-ada')->assertStatus(422);
+        $this->asUser($super)->get('api/v1/pegawai?periode_skp=uji-cr308-nonaktif')->assertStatus(422);
+
+        $berkas = $this->asUser($super)->get('api/v1/pegawai/export?format=csv&kolom=skp_hasil_akhir&search=Skp+Periodik+Final&periode_skp=uji-cr308-2026-11');
+        $berkas->assertStatus(200);
+        $isi = (string) $berkas->response()->getBody();
+        $this->assertStringContainsString('Nilai Akhir SKP Periodik', $isi);
+        $this->assertStringContainsString('Baik', $isi);
+    }
+
     public function testCr298PerPageSemuaMengembalikanSeluruhHasilDalamSatuHalaman(): void
     {
         [, , $super] = $this->aktor(Role::SUPER_ADMIN);

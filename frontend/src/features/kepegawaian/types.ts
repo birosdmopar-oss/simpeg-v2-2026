@@ -273,6 +273,12 @@ export interface PegawaiListItem
   pangkat: string | null
   /** CR-243 (K-1 B): ada pengajuan biodata yang menunggu verifikasi (penanda "Ada perubahan diproses"). */
   ada_pengajuan_biodata?: boolean
+  /** CR-308: kolom SKP Periodik (hanya bila `periode_skp` diisi; null = tidak ada data). */
+  skp_periode_awal?: string | null
+  skp_periode_akhir?: string | null
+  skp_hasil_kerja?: string | null
+  skp_perilaku_kerja?: string | null
+  skp_hasil_akhir?: string | null
 }
 
 /** Kunci item ⋮ baris Daftar Pegawai (CR-243 menambah "Edit Biodata"). */
@@ -313,6 +319,8 @@ export interface PegawaiListQuery {
   id_group_jabatan?: string
   id_sub_group_jabatan?: string
   id_jenis_pegawai?: string
+  /** CR-308 (K-5) R1: id periode SKP Periodik (`GET pegawai/periode-skp`); bila diisi, baris membawa kolom `skp_*`. */
+  periode_skp?: string
   sort?: 'nama' | 'nip' | 'jabatan' | 'unit' | 'satker' | 'gol_ruang'
   order?: 'asc' | 'desc'
 }

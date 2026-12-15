@@ -22,13 +22,15 @@ import { computed, onMounted, ref } from 'vue'
 import { masterService } from '@/features/master-data/services/master.service'
 import { UiRadioGroup, UiSelect, type RadioOption, type SelectOption } from '@/shared/ui'
 
+import { pegawaiService } from '../services/pegawai.service'
+
 import type { PegawaiListQuery } from '../types'
 
-export type PegawaiFilter = Required<Pick<PegawaiListQuery, 'status' | 'id_unit' | 'id_satker' | 'id_group_jabatan' | 'id_sub_group_jabatan' | 'id_jenis_pegawai'>> & {
+export type PegawaiFilter = Required<Pick<PegawaiListQuery, 'status' | 'id_unit' | 'id_satker' | 'id_group_jabatan' | 'id_sub_group_jabatan' | 'id_jenis_pegawai' | 'periode_skp'>> & {
   sort: NonNullable<PegawaiListQuery['sort']>
   order: NonNullable<PegawaiListQuery['order']>
 }
-export type LabelFilter = { unit: string; satker: string; group: string; subGroup: string; jenis: string }
+export type LabelFilter = { unit: string; satker: string; group: string; subGroup: string; jenis: string; periode: string }
 
 const model = defineModel<PegawaiFilter>({ required: true })
 
@@ -47,6 +49,8 @@ const group = ref<SelectOption[]>([])
 /** Semua sub group (dengan group induknya) — sumber daftar Sub Group Jabatan; disaring per group bila Group dipilih. */
 const semuaSubGroup = ref<Opsi[]>([])
 const jenis = ref<SelectOption[]>([])
+/** CR-308 R1: pilihan Periode SKP Periodik dari server (daftar `bkn_periode_ekinper`, seperti dropdown legacy). */
+const periodeSkp = ref<SelectOption[]>([])
 
 const keOpsi = (list: Opsi[]): SelectOption[] => list.map((o) => ({ value: o.id, label: o.nama }))
 
@@ -85,7 +89,17 @@ const subGroup = computed<SelectOption[]>(() => {
   return semuaSubGroup.value.map((o) => ({ value: o.id, label: namaGroup(o.parent) ? `${namaGroup(o.parent)} — ${o.nama}` : o.nama }))
 })
 
+/** CR-308 R1: daftar periode dimuat terpisah — gagal/lambatnya opsi master tidak menahan pilihan periode. */
+async function muatPeriodeSkp(): Promise<void> {
+  try {
+    periodeSkp.value = (await pegawaiService.periodeSkp()).map((o) => ({ value: o.id, label: o.label }))
+  } catch {
+    periodeSkp.value = []
+  }
+}
+
 onMounted(async () => {
+  void muatPeriodeSkp()
   const [u, s, g, sg, j] = await Promise.all([muat('unit'), muat('satker'), muat('group-jabatan'), muat('sub-group-jabatan'), muat('jenis-pegawai')])
   unit.value = keOpsi(u)
   semuaSatker.value = s
@@ -128,6 +142,7 @@ function labels(): LabelFilter {
     group: namaOpsi(group.value, model.value.id_group_jabatan),
     subGroup: semuaSubGroup.value.find((o) => String(o.id) === model.value.id_sub_group_jabatan)?.nama ?? '',
     jenis: namaOpsi(jenis.value, model.value.id_jenis_pegawai),
+    periode: namaOpsi(periodeSkp.value, model.value.periode_skp),
   }
 }
 
@@ -191,6 +206,18 @@ defineExpose({ labels })
       :options="jenis"
       data-testid="pegawai-filter-jenis"
       @update:model-value="(v) => set('id_jenis_pegawai', v)"
+    />
+    <!-- CR-308 (K-5, legacy list.php:63-81 "SKP Periodik") R1: daftar periode dari server (semua jenis periode);
+         diisi = kolom SKP Periodik periode itu tampil. -->
+    <UiSelect
+      :model-value="model.periode_skp"
+      label="SKP Periodik"
+      placeholder="Pilih periode"
+      clearable
+      searchable
+      :options="periodeSkp"
+      data-testid="pegawai-filter-periode-skp"
+      @update:model-value="(v) => set('periode_skp', String(v ?? ''))"
     />
   </div>
 </template>

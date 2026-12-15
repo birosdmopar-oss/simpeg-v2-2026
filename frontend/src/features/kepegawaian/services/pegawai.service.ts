@@ -47,7 +47,7 @@ function normalDetailPengajuan(d: PengajuanBiodataDetail): PengajuanBiodataDetai
   return { ...d, pengajuan: normalPengajuan(d.pengajuan) }
 }
 
-const FILTER_KEYS = ['search', 'status', 'id_unit', 'id_satker', 'id_group_jabatan', 'id_sub_group_jabatan', 'id_jenis_pegawai', 'sort', 'order'] as const
+const FILTER_KEYS = ['search', 'status', 'id_unit', 'id_satker', 'id_group_jabatan', 'id_sub_group_jabatan', 'id_jenis_pegawai', 'periode_skp', 'sort', 'order'] as const
 
 function filterParams(query: Omit<PegawaiListQuery, 'page' | 'per_page'>): Record<string, string> {
   const params: Record<string, string> = {}
@@ -67,6 +67,12 @@ export const pegawaiService = {
   /** Ekspor daftar terfilter; `kolom` = kunci kolom tampil (Nama/NIP selalu ikut). */
   ekspor(format: 'csv' | 'xlsx', kolom: string[], query: Omit<PegawaiListQuery, 'page' | 'per_page'>): Promise<BerkasUnduhan> {
     return ambilBerkas('/pegawai/export', 'daftar_pegawai', { format, kolom: kolom.join(','), ...filterParams(query) })
+  },
+
+  /** CR-308 R1: pilihan Periode SKP Periodik `[{id, label}]` (`GET pegawai/periode-skp`). */
+  async periodeSkp(): Promise<{ id: string; label: string }[]> {
+    const { data } = await api.get<{ id: string; label: string }[]>('/pegawai/periode-skp')
+    return (Array.isArray(data) ? data : []).map((o) => ({ id: String(o.id), label: String(o.label) }))
   },
 
   async katalogPencarian(): Promise<KatalogPencarian> {

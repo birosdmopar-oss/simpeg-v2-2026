@@ -78,7 +78,21 @@ final class PegawaiService implements PegawaiServiceInterface
      *
      * @var list<string>
      */
-    private const FILTER_DAFTAR = ['search', 'status', 'id_unit', 'id_satker', 'id_group_jabatan', 'id_sub_group_jabatan', 'id_jenis_pegawai'];
+    private const FILTER_DAFTAR = ['search', 'status', 'id_unit', 'id_satker', 'id_group_jabatan', 'id_sub_group_jabatan', 'id_jenis_pegawai', 'periode_skp'];
+
+    /**
+     * CR-308 (K-5, legacy `L_employee.php:4653-4692`, label `:6251`): kolom SKP Periodik periode terpilih. Kunci = kolom
+     * daftar/ekspor, nilai = label (judul legacy, huruf awal kapital).
+     *
+     * @var array<string, string>
+     */
+    public const KOLOM_SKP_PERIODIK = [
+        'skp_periode_awal'   => 'Periode Awal SKP Periodik',
+        'skp_periode_akhir'  => 'Periode Akhir SKP Periodik',
+        'skp_hasil_kerja'    => 'Nilai Sasaran Kerja Periodik',
+        'skp_perilaku_kerja' => 'Nilai Perilaku Kerja Periodik',
+        'skp_hasil_akhir'    => 'Nilai Akhir SKP Periodik',
+    ];
 
     /** Batas baris satu ekspor (persempit filter bila lebih). */
     public const MAKS_EKSPOR = 20000;
@@ -101,6 +115,8 @@ final class PegawaiService implements PegawaiServiceInterface
         'tmt_status'    => 'TMT Status',
         'jenis_kelamin' => 'Jenis Kelamin',
         'agama'         => 'Agama',
+        // CR-308: kolom SKP Periodik (berisi hanya bila `periode_skp` diisi).
+        ...self::KOLOM_SKP_PERIODIK,
     ];
 
     /**
@@ -225,7 +241,7 @@ final class PegawaiService implements PegawaiServiceInterface
                 $row['ada_foto']              = (bool) (int) $row['ada_foto'];
                 $row['ada_pengajuan_biodata'] = (bool) (int) $row['ada_pengajuan_biodata']; // CR-243 (K-1 B)
 
-                return $row;
+                return self::rapikanSkp($row);
             }, $rows),
             'total'    => $total,
             'page'     => $page,
@@ -262,7 +278,75 @@ final class PegawaiService implements PegawaiServiceInterface
         $this->scope()->terapkanKeQuery($builder, $auth, 'pegawai.nip');
         $kriteria === null ? $this->terapkanFilter($builder, $query, $db) : PencarianLanjutan::terapkan($builder, $kriteria, $db);
 
+        if ($query->filled('periode_skp')) {
+            $this->kolomSkpPeriodik($builder, $query->string('periode_skp'), $db);
+        }
+
         return [$builder];
+    }
+
+    /**
+     * CR-308 (K-5) R1 (putusan Horii 16-12): `periode_skp` = id `bkn_periode_ekinper` dari daftar {@see self::periodeSkp()}
+     * (semua jenis periode, seperti dropdown legacy `list.php:63-81`); id tak dikenal → 422. Satu baris
+     * `riwayat_skp_periodik` per NIP untuk periode itu, hanya status 1 (final; v2 `SkpPeriodik` + legacy `L_skp.php:779`,
+     * `L_presensi.php:5462`). Subkueri sekali per halaman, LEFT JOIN (tanpa penggandaan baris).
+     */
+    private function kolomSkpPeriodik(BaseBuilder $builder, string $periode, BaseConnection $db): void
+    {
+        $per = $db->table('bkn_periode_ekinper')->select('id, tahun, periode_awal, periode_akhir')
+            ->where('id', $periode)->where('status', 1)->get()->getRowArray();
+
+        if ($per === null) {
+            throw ValidationException::forField('periode_skp', 'Periode SKP Periodik tidak dikenal.');
+        }
+
+        $awal  = ($per['periode_awal'] ?? '') === '' ? null : $per['tahun'] . '-' . $per['periode_awal'];
+        $akhir = ($per['periode_akhir'] ?? '') === '' ? null : $per['tahun'] . '-' . $per['periode_akhir'];
+        $builder->select(($awal === null ? 'NULL' : $db->escape($awal)) . ' AS skp_periode_awal', false)
+            ->select(($akhir === null ? 'NULL' : $db->escape($akhir)) . ' AS skp_periode_akhir', false);
+
+        $sub = $db->table('riwayat_skp_periodik')->select('nip, MIN(id_riwayat_skp_periodik) AS id', false)
+            ->where('periode_id', (string) $per['id'])->where('status', 1)->groupBy('nip')->getCompiledSelect();
+
+        // Tanpa escape (subkueri): nama tabel induk ditulis ber-prefix sendiri (DBPrefix).
+        $nipPegawai = $db->escapeIdentifiers($db->prefixTable('pegawai')) . '.' . $db->escapeIdentifiers('nip');
+        $builder->join("({$sub}) skpp_pilih", "skpp_pilih.nip = {$nipPegawai}", 'left', false)
+            ->join('riwayat_skp_periodik skpp', 'skpp.id_riwayat_skp_periodik = skpp_pilih.id', 'left')
+            ->select('skpp.hasil_kerja AS skp_hasil_kerja, skpp.perilaku_kerja AS skp_perilaku_kerja, skpp.hasil_akhir AS skp_hasil_akhir', false);
+    }
+
+    /**
+     * CR-308 R1: pilihan Periode SKP Periodik seperti dropdown legacy (`L_employee.php:6299`: `status` 1, `tahun` ≥ 2024,
+     * urut tahun, bulan, jenis periode). Peran sama dengan daftar (filter rute).
+     *
+     * @return list<array{id: string, label: string}>
+     */
+    public function periodeSkp(): array
+    {
+        $rows = $this->koneksi()->table('bkn_periode_ekinper')->select('id, nama')
+            ->where('status', 1)->where('tahun >=', 2024)
+            ->orderBy('tahun', 'ASC')->orderBy('bulan', 'ASC')->orderBy('jenis_periode', 'ASC')
+            ->get()->getResultArray();
+
+        return array_map(static fn (array $r): array => ['id' => (string) $r['id'], 'label' => stripslashes((string) $r['nama'])], $rows);
+    }
+
+    /**
+     * CR-308: nilai SKP Periodik ditampilkan seperti legacy (`ucwords`); kunci hanya ada bila periode dipilih.
+     *
+     * @param array<string, mixed> $row
+     *
+     * @return array<string, mixed>
+     */
+    private static function rapikanSkp(array $row): array
+    {
+        foreach (['skp_hasil_kerja', 'skp_perilaku_kerja', 'skp_hasil_akhir'] as $k) {
+            if (array_key_exists($k, $row)) {
+                $row[$k] = $row[$k] === null || trim((string) $row[$k]) === '' ? null : ucwords((string) $row[$k]);
+            }
+        }
+
+        return $row;
     }
 
     private function urutkan(BaseBuilder $builder, ListQuery $query): BaseBuilder
@@ -323,7 +407,7 @@ final class PegawaiService implements PegawaiServiceInterface
 
             $nilai[] = match ($k) {
                 'jenis_kelamin' => [1 => 'Laki-laki', 2 => 'Perempuan'][(int) ($r['jenis_kelamin'] ?? 0)] ?? '',
-                default         => (string) ($r[$k] ?? ''),
+                default         => (string) (self::rapikanSkp($r)[$k] ?? ''),
             };
         }
 
