@@ -590,4 +590,29 @@ final class JabatanUnitSatkerTest extends DatabaseTestCase
         $adminId = (int) $this->db->table('pengguna')->select('id_pengguna')->where('nip', self::ADMIN_NIP)->get()->getRowArray()['id_pengguna'];
         $this->seeInDatabase('kelas_jabatan', ['kelas_jabatan' => 17, 'status' => 10, 'updated_by' => $adminId]);
     }
+
+    /**
+     * CR-300: dropdown jabatan (form riwayat jabatan) mengikuti legacy — urutan id (getList tanpa ORDER BY), bukan abjad.
+     * Daftar admin tetap boleh diurut abjad lewat `?sort`/bawaan; di sini yang dikunci hanya options.
+     */
+    public function testJabatanOptionsFollowLegacyIdOrderNotAlphabet(): void
+    {
+        $base = ['id_group_jabatan' => '1', 'id_sub_group_jabatan' => '1', 'id_satker' => '1', 'kelas_jabatan' => '13'];
+        $ids  = [];
+
+        foreach (['Zeta Uji Urutan', 'Alfa Uji Urutan', 'Metro Uji Urutan'] as $nama) {
+            $result = $this->sendJson('POST', 'api/v1/master/jabatan', ['jabatan' => $nama] + $base);
+            $result->assertStatus(201);
+            $ids[] = (string) $this->json($result)['data']['id_jabatan'];
+        }
+
+        $opsi = $this->json($this->get('api/v1/master/jabatan/options'))['data'];
+        $urut = array_values(array_filter(array_column($opsi, 'id'), static fn (string $id): bool => in_array($id, $ids, true)));
+        $this->assertSame($ids, $urut, 'urutan options = urutan id, bukan abjad');
+
+        // Cache options diisi ulang setelah tulis berikutnya: entri baru muncul paling akhir.
+        $baru = $this->json($this->sendJson('POST', 'api/v1/master/jabatan', ['jabatan' => 'Beta Uji Urutan'] + $base))['data']['id_jabatan'];
+        $opsi = array_column($this->json($this->get('api/v1/master/jabatan/options'))['data'], 'id');
+        $this->assertSame((string) $baru, (string) end($opsi));
+    }
 }

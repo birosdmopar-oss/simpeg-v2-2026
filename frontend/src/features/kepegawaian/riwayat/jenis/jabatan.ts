@@ -68,6 +68,8 @@ export default defineRiwayatJenis({
     // server yang menegakkan (422). Syarat jamak showWhen (jenis 1/3 DAN satker ≠ 39) = usulan hook MAKE-018.
     R('id_jabatan', 'Jabatan', 'jabatan', {
       wide: true,
+      searchable: true,
+      tambahJabatan: true,
       hint: 'Wajib, kecuali satuan kerja "dipekerjakan keluar instansi" (isi Nama Jabatan).',
       showWhen: NOMENKLATUR_PLT,
       // MAKE-018: saring sub group, dan satker bila sub group need_satker = '1' (legacy list_all_atasan, Local.php:779).
