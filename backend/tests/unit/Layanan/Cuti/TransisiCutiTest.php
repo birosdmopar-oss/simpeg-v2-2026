@@ -34,6 +34,21 @@ final class TransisiCutiTest extends CIUnitTestCase
         $this->assertSame('show_atasan', $hasil->detail['flag_tampil']);
     }
 
+    public function testCr297SuperAdminLangsungFinalDiTahapAlDanPyb(): void
+    {
+        // Tahap AL (status 0): setujui → 1 (bukan 3), status_pyb tidak ditulis; efek final berjalan.
+        $al = TransisiCuti::proses(0, false, 'al', 'setujui', 1, 'alasan', true);
+        $this->assertSame([1, 1, null, true, true], self::ringkas($al->detail));
+        $this->assertSame('show_atasan', $al->detail['flag_tampil']);
+
+        // Tahap PyB (status 3) dan tolak memang sudah final — hasil sama dengan tanpa langsungFinal.
+        $this->assertSame(self::ringkas(TransisiCuti::proses(3, false, 'pyb', 'setujui', 1)->detail), self::ringkas(TransisiCuti::proses(3, false, 'pyb', 'setujui', 1, 'alasan', true)->detail));
+        $this->assertSame([2, 2, null, true, false], self::ringkas(TransisiCuti::proses(0, false, 'al', 'tolak', 1, 'alasan', true)->detail));
+
+        // Status final tetap tidak bisa diproses.
+        $this->assertFalse(TransisiCuti::proses(1, false, 'pyb', 'setujui', 1, 'alasan', true)->valid);
+    }
+
     public function testT5T6AlTolakDanTangguhkanLangsungFinal(): void
     {
         $tolak = TransisiCuti::proses(0, false, 'al', 'tolak', 1, 'Beban kerja');

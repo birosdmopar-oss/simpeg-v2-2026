@@ -128,7 +128,7 @@ class EsignCutiService
     public function statusSertifikat(AuthContext $auth, int $id, bool $atasNama = false): array
     {
         $cuti   = $this->cutiPenanda($auth, $id, $atasNama);
-        $nipTtd = (string) self::penandaTangan($cuti);
+        $nipTtd = (string) self::penandaTanganCuti($this->db, $cuti);
 
         $this->periksaBisaDiterbitkan($cuti, (string) $cuti['nip'], $id);
 
@@ -191,7 +191,7 @@ class EsignCutiService
             return $cuti;
         }
 
-        $nipTtd = self::penandaTangan($cuti);
+        $nipTtd = self::penandaTanganCuti($this->db, $cuti);
 
         if ($nipTtd === null || $auth->nip() === null || $auth->nip() !== $nipTtd) {
             throw new ForbiddenException(self::PESAN_BUKAN_PENANDA);
@@ -203,11 +203,16 @@ class EsignCutiService
     /**
      * Penanda tangan = NIP PyB; langkah tunggal tanpa PyB → NIP AL; keduanya kosong (eselon I) → null.
      *
+     * CR-297 (keputusan Horii K-3): cuti yang keputusan finalnya diproses Super Admin atas nama (`$finalAtasNama`,
+     * {@see TteAtasNama::finalAtasNama()}) ditandatangani Atasan Langsung; AL kosong → PyB.
+     *
      * @param array<string, mixed> $cuti
      */
-    public static function penandaTangan(array $cuti): ?string
+    public static function penandaTangan(array $cuti, bool $finalAtasNama = false): ?string
     {
-        foreach (['nip_yang_menyetujui', 'nip_atasan_langsung'] as $kolom) {
+        $urutan = $finalAtasNama ? ['nip_atasan_langsung', 'nip_yang_menyetujui'] : ['nip_yang_menyetujui', 'nip_atasan_langsung'];
+
+        foreach ($urutan as $kolom) {
             $nip = trim((string) ($cuti[$kolom] ?? ''));
 
             if ($nip !== '') {
@@ -219,6 +224,30 @@ class EsignCutiService
     }
 
     /**
+     * Penanda tangan efektif sebuah baris (CR-297): membaca audit atas nama lewat koneksi `$db` pemanggil.
+     *
+     * @param array<string, mixed> $cuti
+     */
+    public static function penandaTanganCuti(BaseConnection $db, array $cuti): ?string
+    {
+        return self::penandaTangan($cuti, TteAtasNama::finalAtasNama($db, $cuti));
+    }
+
+    /**
+     * Tag koordinat TTE (`##`) di kotak Atasan Langsung (bagian VII surat) alih-alih kotak PyB (bagian VIII): hanya bila
+     * penanda tangan efektif AL pada cuti dua langkah (CR-297). Langkah tunggal tetap di kotak PyB.
+     *
+     * @param array<string, mixed> $cuti
+     */
+    public static function ttdDiKotakAl(bool $finalAtasNama, array $cuti): bool
+    {
+        $al  = trim((string) ($cuti['nip_atasan_langsung'] ?? ''));
+        $pyb = trim((string) ($cuti['nip_yang_menyetujui'] ?? ''));
+
+        return $finalAtasNama && $al !== '' && ! TransisiCuti::langkahTunggal($al, $pyb);
+    }
+
+    /**
      * @param array<string, mixed> $in `{passphrase, atas_nama?}` (body JSON)
      *
      * @return array<string, mixed> item cuti terbaru
@@ -227,7 +256,7 @@ class EsignCutiService
     {
         $atasNama = ($in['atas_nama'] ?? false) === true || in_array($in['atas_nama'] ?? null, ['true', '1', 1], true);
         $cuti     = $this->cutiPenanda($auth, $id, $atasNama);
-        $nipTtd   = (string) self::penandaTangan($cuti);
+        $nipTtd   = (string) self::penandaTanganCuti($this->db, $cuti);
 
         // P1 review B4a: satu percobaan per cuti pada satu waktu — pembatas dihitung SEBELUM gateway dan baris gagal ditulis
         // SESUDAHNYA, sehingga tanpa kunci permintaan serentak sama-sama lolos pembatas.

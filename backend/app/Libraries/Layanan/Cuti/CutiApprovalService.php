@@ -19,7 +19,7 @@ use CodeIgniter\Database\BaseConnection;
  * Urutan pemeriksaan `process` (§6.4.3): route role (filter) → baris ada dan terlihat (404) → pemanggil terkait approver
  * baris itu, atau role 1 dengan `atas_nama` (403) → validasi body (422) → transaksi: kunci `pegawai` pemohon `FOR UPDATE`,
  * baca ulang baris terkunci → cek tahap (422) → kuota diulang (422) → tulis → efek final → commit. Keputusan tahap
- * memakai {@see TransisiCuti::proses()} (satu sumber state machine). Efek final hanya ke status 1/4
+ * memakai {@see TransisiCuti::proses()} (satu sumber state machine). CR-297: keputusan atas nama Super Admin langsung final. Efek final hanya ke status 1/4
  * ({@see EfekFinalCutiService}). Notifikasi (§6.6.2) lewat {@see CutiNotifikasiService} bila terpasang (M4, MAKE-023).
  */
 class CutiApprovalService
@@ -109,7 +109,8 @@ class CutiApprovalService
                     : ($nip === $nipPyb ? TransisiCuti::TAHAP_PYB : TransisiCuti::TAHAP_AL);
             }
 
-            $hasil = TransisiCuti::proses($status, $tunggal, $tahapPemanggil, $aksi, (int) $cuti['id_jenis_cuti'], $reason);
+            // CR-297: keputusan Super Admin atas nama langsung final (tanpa approval lanjutan).
+            $hasil = TransisiCuti::proses($status, $tunggal, $tahapPemanggil, $aksi, (int) $cuti['id_jenis_cuti'], $reason, $atasNama);
 
             if (! $hasil->valid) {
                 throw ValidationException::forField((string) $hasil->kode, (string) $hasil->pesan);
@@ -131,15 +132,8 @@ class CutiApprovalService
                 throw new \RuntimeException('Persetujuan cuti gagal disimpan.');
             }
 
-            if ($d['efek_final']) {
-                $baru = $this->cuti->ambil($id, true) ?? throw new NotFoundException();
-                $efek = $this->efek->terapkan($baru, $d['status'], $this->cuti->hariIni());
-
-                if (! $efek->valid) {
-                    throw new ValidationException('Validasi gagal.', ['lama_cuti' => [(string) $efek->pesan]]);
-                }
-            }
-
+            // CR-297: audit atas nama ditulis SEBELUM efek final — surat belum TTE yang dibuat efek final membaca entri ini
+            // untuk menentukan penanda tangan (Atasan Langsung, {@see EsignCutiService::penandaTangan()}).
             if ($atasNama) {
                 (new AuditLogModel())->record('riwayat_cuti', (string) $id, AuditLogModel::EVENT_UPDATE, $sebelum, [
                     'jenis_audit'           => self::JENIS_AUDIT_ATAS_NAMA,
@@ -150,7 +144,17 @@ class CutiApprovalService
                     'nama_approver'         => $d['tahap'] === TransisiCuti::TAHAP_AL ? ($cuti['nama_atasan_langsung'] ?? null) : ($cuti['nama_yang_menyetujui'] ?? null),
                     'alasan_tak_terjangkau' => $alasanTak,
                     'reason_note'           => $reason,
+                    'langsung_final'        => $d['final'],
                 ], $auth->idPengguna(), $auth->nip());
+            }
+
+            if ($d['efek_final']) {
+                $baru = $this->cuti->ambil($id, true) ?? throw new NotFoundException();
+                $efek = $this->efek->terapkan($baru, $d['status'], $this->cuti->hariIni());
+
+                if (! $efek->valid) {
+                    throw new ValidationException('Validasi gagal.', ['lama_cuti' => [(string) $efek->pesan]]);
+                }
             }
 
             // Notifikasi (§6.6.2) di transaksi yang sama; push diantrekan sesudah commit.

@@ -19,6 +19,9 @@ use App\Libraries\Kepegawaian\Kalkulasi\HasilKalkulasi;
  * - Tangguhkan hanya jenis 1; tolak wajib `reason_note` (≤ 255 byte). Setiap transisi lain → `errors.status`.
  * - `keterangan_petugas_approval`: baris AL ditulis ulang, baris PyB ditambahkan dengan pemisah `"\n"`
  *   (jalur `process()` `L:2672-2686`; keputusan #7).
+ * - CR-297 (diminta Horii, menyimpang dari legacy): keputusan Super Admin "atas nama" (`$langsungFinal`) langsung final —
+ *   setujui di tahap AL dari status 0 → 1 (bukan 3), `status_al = 1`, `status_pyb` tidak ditulis. Tolak/tangguhkan dan
+ *   tahap PyB memang sudah final; alur pejabat sendiri tidak berubah.
  */
 final class TransisiCuti
 {
@@ -113,6 +116,7 @@ final class TransisiCuti
         string $aksi,
         int $jenis,
         ?string $reasonNote = null,
+        bool $langsungFinal = false,
     ): HasilKalkulasi {
         if (! in_array($aksi, self::AKSI, true)) {
             return HasilKalkulasi::gagal('aksi', self::PESAN_AKSI);
@@ -141,8 +145,9 @@ final class TransisiCuti
         $keputusan = self::KEPUTUSAN[$aksi];
 
         if ($tahap === self::TAHAP_AL) {
-            // Dua langkah dari 0: setujui → 3 (status_pyb tidak ditulis); tolak/tangguhkan → final.
-            $statusBaru = $aksi === self::AKSI_SETUJUI ? StatusCuti::DISETUJUI_AL : $keputusan;
+            // Dua langkah dari 0: setujui → 3 (status_pyb tidak ditulis); tolak/tangguhkan → final. CR-297: Super Admin
+            // atas nama → setujui juga langsung final (tanpa tahap PyB).
+            $statusBaru = $aksi === self::AKSI_SETUJUI && ! $langsungFinal ? StatusCuti::DISETUJUI_AL : $keputusan;
             $statusAl   = $keputusan;
             $statusPyb  = null;
         } elseif ($status === StatusCuti::PENGAJUAN) {

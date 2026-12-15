@@ -123,25 +123,37 @@ describe('filter, cari, paginasi — disinkron ke URL', () => {
     expect(wrapper.get<HTMLInputElement>('[data-testid="antrean-cari"]').element.value).toBe(NIP)
   })
 
-  it('opsi Jenis memuat jumlah per jenis; memilih jenis → URL + API, halaman kembali ke 1', async () => {
+  it('CR-296: kategori horizontal "Semua · <jenis>" memuat jumlah per jenis; memilih jenis → URL + API, halaman kembali ke 1', async () => {
     const { wrapper, router } = await pasang(Role.SUPER_ADMIN, '/notifikasi/butuh-approval?page=3')
-    await wrapper.get('[data-testid="antrean-filter-jenis"] [role="combobox"]').trigger('click')
-    await flushPromises()
-    expect([...document.body.querySelectorAll('[role="option"]')].map((o) => o.textContent?.trim())).toEqual(expect.arrayContaining(['Data Umum (1)', 'Pendidikan (2)']))
-    ;[...document.body.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent?.trim() === 'Pendidikan (2)')?.click()
+    expect(wrapper.find('[data-testid="antrean-filter-jenis"]').exists()).toBe(false) // dropdown Jenis Data diganti kategori
+    const tab = wrapper.findAll('[data-testid="antrean-kategori"] [role="tab"]')
+    expect(tab.map((t) => t.text().replace(/\s+/g, ' '))).toEqual(expect.arrayContaining(['Semua 3', 'Data Umum 1', 'Pendidikan 2']))
+    await tab.find((t) => t.text().startsWith('Pendidikan'))!.trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.query).toEqual({ jenis: 'pendidikan' })
     expect(terakhir()).toMatchObject({ jenis: 'pendidikan', page: 1 })
+    await wrapper.findAll('[data-testid="antrean-kategori"] [role="tab"]')[0]!.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({})
   })
 
-  it('Unit/Satker: memilih satker → ?satker=ID (tanpa unit); memilih unit → ?unit=ID', async () => {
+  it('CR-296: Unit/Satker draf — baru berlaku setelah Terapkan (satker → ?satker=ID, unit → ?unit=ID); chip; Reset', async () => {
     const { wrapper, router } = await pasang()
     await pilih(wrapper, 'antrean-filter-lingkup', '— Pusdatin')
+    expect(router.currentRoute.value.query).toEqual({}) // belum berlaku
+    await wrapper.get('[data-testid="antrean-terapkan"]').trigger('click')
+    await flushPromises()
     expect(router.currentRoute.value.query).toEqual({ satker: '12' })
     expect(terakhir()).toMatchObject({ satker: 12, unit: undefined })
+    expect(wrapper.get('[data-testid="antrean-chips"]').text()).toContain('Unit / Satker: Pusdatin')
     await pilih(wrapper, 'antrean-filter-lingkup', 'Unit Teknologi')
+    await wrapper.get('[data-testid="antrean-terapkan"]').trigger('click')
+    await flushPromises()
     expect(router.currentRoute.value.query).toEqual({ unit: '3' })
     expect(terakhir()).toMatchObject({ unit: 3, satker: undefined })
+    await wrapper.get('[data-testid="antrean-reset"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({})
   })
 
   it('cari: di-debounce lalu masuk URL dan API; mengosongkan menghapus parameter', async () => {
@@ -286,12 +298,12 @@ describe('state V5', () => {
   })
 })
 
-describe('tombol ikon "Proses" (AGENTS §1 antrean persetujuan)', () => {
-  it('satu tombol ikon per baris berlabel "Proses <nama>"; tanpa menu ⋮', async () => {
+describe('tombol ikon "Lihat Detail" (AGENTS §1 antrean persetujuan; CR-296)', () => {
+  it('satu tombol ikon per baris berlabel "Lihat Detail <nama>"; tanpa menu ⋮', async () => {
     const { wrapper } = await pasang()
     const tombol = wrapper.get('[data-testid="butuh-approval-proses-pendidikan-123"]')
-    expect(tombol.attributes('aria-label')).toBe('Proses Dr. Budi, S.E.')
-    expect(wrapper.get('[data-testid="butuh-approval-proses-biodata-9"]').attributes('aria-label')).toBe('Proses Budi')
+    expect(tombol.attributes('aria-label')).toBe('Lihat Detail Dr. Budi, S.E.')
+    expect(wrapper.get('[data-testid="butuh-approval-proses-biodata-9"]').attributes('aria-label')).toBe('Lihat Detail Budi')
     expect(wrapper.find('[data-testid^="riwayat-actions-"], [data-testid^="biodata-actions-"]').exists()).toBe(false)
   })
 
