@@ -17,7 +17,7 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiCard, UiCheckbox, UiExportMenu, UiIconButton, UiNotice, UiPagination, UiSearchInput, UiSelect, UiTextField, UiTableSkeleton } from '@/shared/ui'
+import { UiCard, UiCheckbox, UiExportMenu, UiIconButton, UiNotice, UiPagination, UiSearchInput, UiSelect, UiTextarea, UiTextField, UiTableSkeleton } from '@/shared/ui'
 import type { ExportFormat, SelectOption } from '@/shared/ui'
 
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
@@ -27,7 +27,7 @@ import { laporanService } from '@/features/laporan/laporan.service'
 import type { LingkupPilihan, LingkupTersedia } from '@/features/laporan/types'
 
 import { dokumenService, isDokumenJenis, pesanGalatUnduhan } from '../dokumen.service'
-import { panjangKarakter, vBatasKarakter } from '@/shared/ui/batasKarakter'
+import { panjangKarakter } from '@/shared/ui/batasKarakter'
 import {
   BAPERJAKAT_JUDUL_MAKS,
   BAPERJAKAT_NIP_MAKS,
@@ -49,6 +49,8 @@ import {
 
 const PER_PAGE = 20
 const nf = new Intl.NumberFormat('id-ID')
+/** CR-288: kelas <th> header tabel — garis atas/bawah = bayangan inset (border collapse <tr> tidak ikut sticky). */
+const TH_GARIS = 'px-5 py-3 shadow-[inset_0_1px_0_rgb(226_232_240),inset_0_-1px_0_rgb(226_232_240)]'
 
 const route = useRoute()
 const data = ref<DokumenData | null>(null)
@@ -334,10 +336,15 @@ async function onAksi(key: string, row: DokumenItem): Promise<void> {
             :help-text="bapErrors.judul ?? `Maks. ${BAPERJAKAT_JUDUL_MAKS} karakter`"
           />
           <UiTextField v-model="bap.subjudul" label="Subjudul" name="subjudul" :max-chars="BAPERJAKAT_JUDUL_MAKS" :help-text="`Opsional, maks. ${BAPERJAKAT_JUDUL_MAKS} karakter`" />
-          <label class="md:col-span-2">
-            <span class="mb-1 block text-body2 font-medium text-slate-700">Teks</span>
-            <textarea v-model="bap.teks" v-batas-karakter="BAPERJAKAT_TEKS_MAKS" rows="2" class="w-full resize-none rounded-lg border border-slate-300 px-3 py-2 text-body1" data-testid="dokumen-bap-teks" />
-          </label>
+          <UiTextarea
+            v-model="bap.teks"
+            class="md:col-span-2"
+            label="Teks"
+            name="teks"
+            :rows="2"
+            :max-chars="BAPERJAKAT_TEKS_MAKS"
+            testid="dokumen-bap-teks"
+          />
         </div>
         <p v-if="bapErrors.nip" role="alert" class="mt-2 text-caption text-danger" data-testid="dokumen-bap-nip-galat">{{ bapErrors.nip }}</p>
       </UiCard>
@@ -346,43 +353,43 @@ async function onAksi(key: string, row: DokumenItem): Promise<void> {
         <div class="flex min-h-0 flex-1 flex-col gap-4 pb-5">
           <!-- CR-288: filter jadi toolbar tabel (kartu "Filter" terpisah dihapus; hemat tinggi, hierarki satu kartu). -->
           <div class="shrink-0 px-5">
-        <!-- CR-271: items-end — kotak cari (label sr-only) sejajar dasar kotak isian berlabel terlihat. -->
-        <div class="grid items-end gap-4 md:grid-cols-3" data-testid="dokumen-filter">
-          <div v-if="lingkupOptions.length" data-testid="dokumen-lingkup">
-            <UiSelect v-model="pilihan" label="Lingkup" :options="lingkupOptions" placeholder="Lingkup bawaan akun" clearable />
-          </div>
-          <UiSearchInput v-model="search" placeholder="Cari nama atau NIP" label="Cari pegawai" />
-          <p v-if="isBaperjakat" class="pb-2.5 text-body2 text-v5-text-secondary" aria-live="polite" data-testid="dokumen-terpilih">{{ nf.format(terpilih.size) }} pegawai dipilih</p>
-          <!-- CR-227: filter per jenis, label & opsi ikut legacy views/hr/document/*.php. -->
-          <div v-if="jenis === 'kp'" data-testid="dokumen-filter-periode-kp">
-            <UiSelect v-model="periodeKp" label="Periode" :options="[...OPSI_PERIODE_KP]" placeholder="Semua" clearable data-field="periode_kp" />
-          </div>
-          <div v-if="jenis === 'kgb'" data-testid="dokumen-filter-jenis-pegawai">
-            <UiSelect v-model="jenisPegawai" label="Jenis Pegawai" :options="[...OPSI_JENIS_PEGAWAI_KGB]" placeholder="Semua" clearable data-field="jenis_pegawai" />
-          </div>
-          <div v-if="jenis === 'alamat-struktural'" data-testid="dokumen-filter-eselon">
-            <UiSelect v-model="eselon" label="Eselon" :options="[...OPSI_ESELON_ALAMAT]" placeholder="Semua" clearable data-field="eselon" />
-          </div>
-          <div v-if="jenis === 'ulang-tahun'" data-testid="dokumen-filter-bulan">
-            <UiSelect v-model="bulan" label="Bulan" :options="[...OPSI_BULAN]" data-field="bulan" />
-          </div>
-          <div v-if="isPensiun" class="grid grid-cols-2 gap-3" data-testid="dokumen-rentang">
-            <UiTextField v-model="tahun" label="Tahun" placeholder="Tahun berjalan" name="tahun" />
-            <UiTextField v-model="sampai" label="Sampai" placeholder="Opsional" name="sampai" help-text="Maks. 4 tahun sesudah Tahun" />
-          </div>
-        </div>
+            <!-- CR-271: items-end — kotak cari (label sr-only) sejajar dasar kotak isian berlabel terlihat. -->
+            <div class="grid items-end gap-4 md:grid-cols-3" data-testid="dokumen-filter">
+              <div v-if="lingkupOptions.length" data-testid="dokumen-lingkup">
+                <UiSelect v-model="pilihan" label="Lingkup" :options="lingkupOptions" placeholder="Lingkup bawaan akun" clearable />
+              </div>
+              <UiSearchInput v-model="search" placeholder="Cari nama atau NIP" label="Cari pegawai" />
+              <p v-if="isBaperjakat" class="pb-2.5 text-body2 text-v5-text-secondary" aria-live="polite" aria-atomic="true" data-testid="dokumen-terpilih">{{ nf.format(terpilih.size) }} pegawai dipilih</p>
+              <!-- CR-227: filter per jenis, label & opsi ikut legacy views/hr/document/*.php. -->
+              <div v-if="jenis === 'kp'" data-testid="dokumen-filter-periode-kp">
+                <UiSelect v-model="periodeKp" label="Periode" :options="[...OPSI_PERIODE_KP]" placeholder="Semua" clearable data-field="periode_kp" />
+              </div>
+              <div v-if="jenis === 'kgb'" data-testid="dokumen-filter-jenis-pegawai">
+                <UiSelect v-model="jenisPegawai" label="Jenis Pegawai" :options="[...OPSI_JENIS_PEGAWAI_KGB]" placeholder="Semua" clearable data-field="jenis_pegawai" />
+              </div>
+              <div v-if="jenis === 'alamat-struktural'" data-testid="dokumen-filter-eselon">
+                <UiSelect v-model="eselon" label="Eselon" :options="[...OPSI_ESELON_ALAMAT]" placeholder="Semua" clearable data-field="eselon" />
+              </div>
+              <div v-if="jenis === 'ulang-tahun'" data-testid="dokumen-filter-bulan">
+                <UiSelect v-model="bulan" label="Bulan" :options="[...OPSI_BULAN]" data-field="bulan" />
+              </div>
+              <div v-if="isPensiun" class="grid grid-cols-2 gap-3" data-testid="dokumen-rentang">
+                <UiTextField v-model="tahun" label="Tahun" placeholder="Tahun berjalan" name="tahun" />
+                <UiTextField v-model="sampai" label="Sampai" placeholder="Opsional" name="sampai" help-text="Maks. 4 tahun sesudah Tahun" />
+              </div>
+            </div>
           </div>
           <div class="table-fill scrollbar-slim overflow-x-auto">
             <!-- CR-288 (A): garis header = bayangan inset pada <th> (bukan border <tr> collapse yang tidak ikut sticky → teks baris tampak di atas header). -->
             <table class="w-full min-w-[48rem] border-collapse text-left text-body1" data-testid="dokumen-table">
               <thead>
                 <tr class="text-body2 font-semibold text-slate-900">
-                  <th v-if="isBaperjakat" scope="col" class="w-10 px-5 py-3 shadow-[inset_0_1px_0_rgb(226_232_240),inset_0_-1px_0_rgb(226_232_240)]">
+                  <th v-if="isBaperjakat" scope="col" :class="TH_GARIS" class="w-10">
                     <UiCheckbox :model-value="semuaHalamanTerpilih" label="Pilih semua di halaman ini" label-sr-only data-testid="dokumen-pilih-halaman" @update:model-value="pilihHalaman" />
                   </th>
-                  <th scope="col" class="px-5 py-3 shadow-[inset_0_1px_0_rgb(226_232_240),inset_0_-1px_0_rgb(226_232_240)]">No</th>
-                  <th v-for="k in kolom" :key="k.key" scope="col" class="whitespace-nowrap px-5 py-3 shadow-[inset_0_1px_0_rgb(226_232_240),inset_0_-1px_0_rgb(226_232_240)]">{{ k.label }}</th>
-                  <th scope="col" class="px-5 py-3 text-right shadow-[inset_0_1px_0_rgb(226_232_240),inset_0_-1px_0_rgb(226_232_240)]">Aksi</th>
+                  <th scope="col" :class="TH_GARIS">No</th>
+                  <th v-for="k in kolom" :key="k.key" scope="col" class="whitespace-nowrap" :class="TH_GARIS">{{ k.label }}</th>
+                  <th scope="col" class="text-right" :class="TH_GARIS">Aksi</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-200">
