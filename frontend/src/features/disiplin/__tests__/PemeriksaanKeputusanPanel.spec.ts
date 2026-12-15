@@ -550,9 +550,12 @@ describe('Tahap 5 · tidak terbukti dan itikad buruk (K-31, K-43)', () => {
     expect(q('[data-testid="disiplin-k-itikad-catatan"]')!.getAttribute('aria-required')).toBe('true')
   })
 
-  it('pelapor anonim: tanpa penanda itikad buruk', async () => {
+  it('pelapor anonim: tanpa penanda itikad buruk, diganti catatan v31 (CR-269)', async () => {
     await pasang(detail(5, { keputusan: keputusan({ hasil: 'tidak_terbukti', id_jenis_hukuman: null }) }, { kasus: { pelapor_jenis: 'anonim' } }))
     expect(q('[data-testid="disiplin-k-itikad"]')).toBeNull()
+    const catatan = q('[data-testid="disiplin-k-itikad-anonim"]')!
+    expect(catatan.textContent?.trim()).toBe('Pelapor anonim: penilaian itikad buruk tidak dapat dicatat.')
+    expect(catatan.getAttribute('role')).toBe('status')
   })
 
   it('ubah hasil ke terbukti saat itikad buruk tercentang → penanda dilepas dalam PATCH yang sama', async () => {
@@ -648,6 +651,23 @@ describe('K-46 pola "Di luar Tabel 1 (lainnya)" di Tahap 3 dan ringkasan Tahap 4
     await flushPromises()
     expect(svc.isian).toHaveBeenCalledWith(7, 3, { pola_lainnya_uraian: 'Memakai kendaraan dinas untuk keperluan pribadi (uji).' })
     expect(document.body.textContent).toContain('Uraian perbuatan maksimal 200 karakter.')
+  })
+
+  it('CR-269: pola pendukung tersembunyi saat pola utama 0 atau kosong, tampil untuk pola 1..13', async () => {
+    let w = await pasang(detail(3, { pemeriksaan: lainnya() }))
+    expect(q('[data-testid="disiplin-p-pendukung"]')).toBeNull()
+    w.unmount()
+    w = await pasang(detail(3, { pemeriksaan: pemeriksaan({ pola_utama: null }) }))
+    expect(q('[data-testid="disiplin-p-pendukung"]')).toBeNull()
+    w.unmount()
+    await pasang(detail(3))
+    expect(q('[data-testid="disiplin-p-pendukung"]')).not.toBeNull()
+  })
+
+  it('CR-269: memilih pola 0 ikut mengosongkan pola pendukung dalam satu PATCH', async () => {
+    await pasang(detail(3, { pemeriksaan: pemeriksaan({ pola_utama: 5, pola_pendukung: [2, 3] }) }))
+    await pilihSelect('disiplin-p-pola', 'Di luar Tabel 1 (lainnya)')
+    expect(svc.isian).toHaveBeenCalledWith(7, 3, { pola_utama: 0, pola_pendukung: [] })
   })
 
   it('Tahap 4: ringkasan menampilkan "Di luar Tabel 1 (lainnya): <uraian>" dan keterkaitan "Tidak terkait Tabel 1"', async () => {

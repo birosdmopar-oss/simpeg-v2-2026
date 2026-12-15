@@ -90,6 +90,9 @@ export const OPSI_BENTURAN_TINDAK = [
 export const KODE_GABUNG = 'G01'
 export const CATATAN_GABUNG = 'Bukti dan pelapor akan ditautkan ke kasus induk.'
 
+/** CR-269 (K-53 butir 2, prototipe v31 `itkFields`): pengganti isian itikad buruk bila pelapor anonim (Tahap 2 dan 5). */
+export const CATATAN_PELAPOR_ANONIM = 'Pelapor anonim: penilaian itikad buruk tidak dapat dicatat.'
+
 /** Catatan dasar hukum Tahap 2 (CR-262; teks sama dengan prototipe v28). */
 export const DASAR_JALUR = 'SK Sesmen 116/2026 Lampiran huruf C angka 3 huruf c'
 export const DASAR_KEWENANGAN =

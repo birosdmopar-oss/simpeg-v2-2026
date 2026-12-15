@@ -379,10 +379,11 @@ final class PemeriksaanKeputusan extends LayananDisiplin
             $p['pola_pendukung'] = self::polaPendukungDari($in['pola_pendukung'], $errors);
         }
 
-        $tersimpan = $this->db->table('dis_pemeriksaan')->select('pola_utama, keterkaitan, pola_lainnya_uraian')->where('id_kasus', $id)->get()->getRowArray();
+        $tersimpan = $this->db->table('dis_pemeriksaan')->select('pola_utama, pola_pendukung, keterkaitan, pola_lainnya_uraian')->where('id_kasus', $id)->get()->getRowArray();
         $tersimpan = is_array($tersimpan) ? $tersimpan : [];
         $p += self::uraianPolaDari($in, 'pola_utama', $p, $tersimpan, $errors);
         self::keterkaitanPola($in, $p, $tersimpan, $errors);
+        self::pendukungPolaLainnya($p, $tersimpan, $errors);
 
         self::teks($in, ['hal_memberatkan' => $this->config->maksUraianTahap, 'hal_meringankan' => $this->config->maksUraianTahap], $p, $errors);
         $ketentuan = array_key_exists('ketentuan', $in) ? $this->ketentuanDari($in['ketentuan'], $errors) : null;
@@ -397,6 +398,40 @@ final class PemeriksaanKeputusan extends LayananDisiplin
 
         if ($p !== []) {
             (new DisPemeriksaanModel($this->db))->update($id, $p + ['updated_at' => self::sekarang()]);
+        }
+    }
+
+    /**
+     * CR-269 (K-53 butir 1, prototipe v31 `polaPendHtml` hanya untuk pola 1..13): pola utama "Di luar Tabel 1 (lainnya)" tanpa pola
+     * pendukung. Memilih pola 0 mengosongkan `pola_pendukung` dalam UPDATE yang sama; mengirim pola pendukung tak kosong saat pola
+     * akhir = 0 → 422 `errors.pola_pendukung`.
+     *
+     * @param array<string, mixed>  $p
+     * @param array<string, mixed>  $tersimpan
+     * @param array<string, string> $errors
+     */
+    private static function pendukungPolaLainnya(array &$p, array $tersimpan, array &$errors): void
+    {
+        if (isset($errors['pola_utama']) || isset($errors['pola_pendukung'])) {
+            return;
+        }
+
+        $pola = array_key_exists('pola_utama', $p) ? $p['pola_utama'] : ($tersimpan['pola_utama'] ?? null);
+
+        if ($pola === null || (int) $pola !== ReferensiDisiplin::POLA_LAINNYA) {
+            return;
+        }
+
+        if (array_key_exists('pola_pendukung', $p)) {
+            if ($p['pola_pendukung'] !== null) {
+                $errors['pola_pendukung'] = 'Pola pendukung tidak berlaku untuk pola "Di luar Tabel 1 (lainnya)".';
+            }
+
+            return;
+        }
+
+        if (($tersimpan['pola_pendukung'] ?? null) !== null) {
+            $p['pola_pendukung'] = null;
         }
     }
 
@@ -476,6 +511,11 @@ final class PemeriksaanKeputusan extends LayananDisiplin
 
         if (($p['pola_utama'] ?? null) !== null && in_array((string) $p['pola_utama'], self::daftarPola($p['pola_pendukung'] ?? null), true)) {
             $galat['pola_pendukung'] = 'Pola pendukung tidak boleh sama dengan pola utama.';
+        }
+
+        // CR-269: baris lama dengan pola 0 dan pola pendukung (sebelum CR-269) harus dikosongkan dulu.
+        if ($lainnya && self::daftarPola($p['pola_pendukung'] ?? null) !== []) {
+            $galat['pola_pendukung'] = 'Pola pendukung tidak berlaku untuk pola "Di luar Tabel 1 (lainnya)".';
         }
 
         $wajib = ($p['pelaksanaan'] ?? null) === 'tanpa' ? array_values(array_diff(self::DOKUMEN_TAHAP_3, ['D3.3'])) : self::DOKUMEN_TAHAP_3;

@@ -14,6 +14,7 @@ import { UiCheckbox, UiNotice, UiRadioGroup, UiSelect, UiTextarea, UiTextField }
 import {
   CATATAN_DITUNDA,
   CATATAN_ITIKAD,
+  CATATAN_PELAPOR_ANONIM,
   CATATAN_PENANDATANGAN,
   CATATAN_TIDAK_TERBUKTI,
   LABEL_TINGKAT,
@@ -69,6 +70,8 @@ const pltDilarang = computed(() => melanggarPlt(kp.value?.penandatangan_sebagai,
 const galatSebagai = computed(() => props.galat.penandatangan_sebagai ?? (pltDilarang.value ? PESAN_PLT : undefined))
 
 const tampilItikad = computed(() => hasil.value === 'tidak_terbukti' && props.kasus.pelapor_jenis !== 'anonim')
+/** CR-269 (v31 `itkFields`): pelapor anonim → catatan pengganti isian itikad buruk. */
+const catatanAnonim = computed(() => hasil.value === 'tidak_terbukti' && props.kasus.pelapor_jenis === 'anonim')
 
 function pilihHasil(nilai: string): void {
   const patch: Record<string, unknown> = { hasil: nilai }
@@ -206,6 +209,7 @@ const keadaan = (kolom: string) => (props.galat[kolom] ? 'error' : 'default')
     </template>
     <template v-else-if="hasil === 'tidak_terbukti'">
       <UiNotice tone="info" data-testid="disiplin-k-tidak-terbukti">{{ CATATAN_TIDAK_TERBUKTI }}</UiNotice>
+      <UiNotice v-if="catatanAnonim" tone="info" data-testid="disiplin-k-itikad-anonim">{{ CATATAN_PELAPOR_ANONIM }}</UiNotice>
       <div v-if="tampilItikad" class="flex flex-col gap-3 rounded-lg border border-slate-200 p-4" data-testid="disiplin-k-itikad">
         <UiCheckbox
           :model-value="kasus.itikad_buruk === true"
