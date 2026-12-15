@@ -5,7 +5,7 @@ PRD §7.6 Tahap 6 fase masa upaya administratif, AC-D07.4–AC-D07.5).
 **Branch:** `fitur/disiplin-cr-266` (dari merge MAKE-508 @`3a7648ad`). Commit pertama branch berisi migration, test skema, dan
 dokumen ini. Kode bisnis butir b (memakai kolom ini) ada di commit sesudahnya dan **menunggu persetujuan DBV-506**.
 
-**Status:** ⏳ Menunggu review WS-2 (DB Validator).
+**Status:** ✅ APPROVE WS-2 (DB Validator) @`37edf6db`, 15-12-2026. Digabung ke `fitur/disiplin` bersama CR-266; ke `main` bersama seluruh modul (M8, PR #49). CI hijau run 49430022096 @`24299415`.
 
 **Migration:** `backend/app/Database/Migrations/2026-12-15-100000_AlterDisUpayaSemulaDbv506.php`
 (`AlterDisUpayaSemulaDbv506`). **Test:** `backend/tests/database/Disiplin/SkemaUpayaSemulaTest.php`.
@@ -96,15 +96,15 @@ ALTER TABLE `dis_upaya_administratif`
 
 | Cek | Hasil |
 |---|---|
-| `SkemaUpayaSemulaTest` (struktur + urutan kolom `AFTER`, tipe sama dengan `dis_keputusan`, NULL tanpa bawaan, nilai tersimpan termasuk 500 karakter multibyte, `down()` fail-closed, siklus `down()`/`up()`) | ⏳ CI |
-| `SkemaDisiplinTest`, `SkemaBenturanDisiplinTest`, `SkemaPemeriksaanAnalisisTest`, `SkemaKetentuanKeputusanTest`, `SkemaPolaLainnyaTest` (siklus DBV-501..505 ikut melepas dan memasang ulang DBV-506) | ⏳ CI |
-| MySQL 8.0 dan MariaDB 10.4 (workflow quality gate) | ⏳ CI |
+| `SkemaUpayaSemulaTest` (struktur + urutan kolom `AFTER`, tipe sama dengan `dis_keputusan`, NULL tanpa bawaan, nilai tersimpan termasuk 500 karakter multibyte, `down()` fail-closed, siklus `down()`/`up()`) | ✅ lolos (run 49430022096 @`24299415`) |
+| `SkemaDisiplinTest`, `SkemaBenturanDisiplinTest`, `SkemaPemeriksaanAnalisisTest`, `SkemaKetentuanKeputusanTest`, `SkemaPolaLainnyaTest` (siklus DBV-501..505 ikut melepas dan memasang ulang DBV-506) | ✅ lolos (run 49430022096 @`24299415`) |
+| MySQL 8.0 dan MariaDB 10.4 (workflow quality gate) | ✅ lolos (run 49430022096 @`24299415`) |
 
 ## 7. Checklist DB Validator
 
-- [ ] Sebelas kolom NULL sesudah `hk_semula_nama`, tipe sama dengan `dis_keputusan.hk_*` / `dampak_keuangan`.
-- [ ] Tanpa CHECK (opsi A); kelengkapan snapshot semula ditegakkan aplikasi.
-- [ ] Pemulihan pengganti dari simpanan, bukan master; cadangan master hanya untuk baris tanpa simpanan.
-- [ ] Tanpa migrasi data; `down()` fail-closed.
-- [ ] Migration DBV-501..505 tidak diedit; urutan versi benar.
-- [ ] CI hijau di MySQL 8.0 dan MariaDB 10.4.
+- [x] Sebelas kolom NULL sesudah `hk_semula_nama`, tipe sama dengan `dis_keputusan.hk_*` / `dampak_keuangan`.
+- [x] Tanpa CHECK (opsi A); kelengkapan snapshot semula ditegakkan aplikasi.
+- [x] Pemulihan pengganti dari simpanan, bukan master; cadangan master hanya untuk baris tanpa simpanan.
+- [x] Tanpa migrasi data; `down()` fail-closed.
+- [x] Migration DBV-501..505 tidak diedit; urutan versi benar.
+- [x] CI hijau di MySQL 8.0 dan MariaDB 10.4.
