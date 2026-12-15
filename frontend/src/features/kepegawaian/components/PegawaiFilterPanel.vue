@@ -89,18 +89,23 @@ const subGroup = computed<SelectOption[]>(() => {
   return semuaSubGroup.value.map((o) => ({ value: o.id, label: namaGroup(o.parent) ? `${namaGroup(o.parent)} — ${o.nama}` : o.nama }))
 })
 
+/** CR-308 R1: daftar periode dimuat terpisah — gagal/lambatnya opsi master tidak menahan pilihan periode. */
+async function muatPeriodeSkp(): Promise<void> {
+  try {
+    periodeSkp.value = (await pegawaiService.periodeSkp()).map((o) => ({ value: o.id, label: o.label }))
+  } catch {
+    periodeSkp.value = []
+  }
+}
+
 onMounted(async () => {
+  void muatPeriodeSkp()
   const [u, s, g, sg, j] = await Promise.all([muat('unit'), muat('satker'), muat('group-jabatan'), muat('sub-group-jabatan'), muat('jenis-pegawai')])
   unit.value = keOpsi(u)
   semuaSatker.value = s
   group.value = keOpsi(g)
   semuaSubGroup.value = sg
   jenis.value = keOpsi(j)
-  try {
-    periodeSkp.value = (await pegawaiService.periodeSkp()).map((o) => ({ value: o.id, label: o.label }))
-  } catch {
-    periodeSkp.value = []
-  }
 })
 
 function set<K extends keyof PegawaiFilter>(key: K, value: PegawaiFilter[K]): void {
