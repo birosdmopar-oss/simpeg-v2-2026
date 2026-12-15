@@ -61,6 +61,8 @@ class Routing extends BaseRouting
         APPPATH . 'Config/RoutesChatbot.php',
         // Modul E — helpdesk Halo Simpeg (Fase 8 E-02/E-07 master MAKE-070; tiket MAKE-071): `api/v1/halo-simpeg/*` di luar chatbot.
         APPPATH . 'Config/RoutesHaloSimpeg.php',
+        // Modul Disiplin Terintegrasi (MAKE-503 dst.; PRD Disiplin v1.1 §6.1): `api/v1/disiplin/*`.
+        APPPATH . 'Config/RoutesDisiplin.php',
     ];
 
     /**

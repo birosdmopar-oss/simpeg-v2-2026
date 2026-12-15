@@ -70,7 +70,7 @@ async function mountShellDenganStore() {
 }
 
 afterEach(() => {
-  expect(requestShell.filter((r) => !/^get \/(notifikasi|halo-simpeg\/tiket)\/ringkasan$/.test(r))).toEqual([])
+  expect(requestShell.filter((r) => !/^get \/((notifikasi|halo-simpeg\/tiket)\/ringkasan|disiplin\/saya)$/.test(r))).toEqual([])
   resetShellGlobal()
   resetAntreanDialog()
   document.body.innerHTML = ''

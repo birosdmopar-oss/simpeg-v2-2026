@@ -13,16 +13,18 @@ use InvalidArgumentException;
  * transaksi: salin baris pegawai ke NIP baru → arahkan ulang setiap kolom di registry ini → hapus baris lama. Legacy
  * cukup `UPDATE pegawai SET nip` karena FK-nya `ON UPDATE CASCADE` (`libraries/hr/L_employee.php:586-587`).
  *
- * Isi (92 entri):
+ * Isi (103 entri):
  * - {@see JenisRujukanNip::FkLegacy} (75): semua `REFERENCES pegawai (nip)` di dump struktur produksi 01-10-2026 (D1,
  *   285 tabel), 70 tabel. Semuanya `ON UPDATE CASCADE`; nama FK legacy dicatat.
  * - {@see JenisRujukanNip::NonFkUbahNipLegacy} (1): `pengguna.username`, diganti kode Ubah NIP legacy.
  * - {@see JenisRujukanNip::NonFkSlipGaji} (1): `gaji_pegawai.nip`.
- * - {@see JenisRujukanNip::NonFkFkV2} (11): tanpa FK di legacy tetapi ber-FK di v2 — `riwayat_cuti.nip_atasan_langsung`/
+ * - {@see JenisRujukanNip::NonFkFkV2} (16): tanpa FK di legacy tetapi ber-FK di v2 — `riwayat_cuti.nip_atasan_langsung`/
  *   `nip_yang_menyetujui`, `petugas_layanan.nip`, `pa_layanan.nip`, `disiplin_ticket.nip` (FK ditahan
  *   `AddFkNipLayananFase4`), `inbox.nip_penerima`, `firebase_token.nip` (FK di CREATE) — DBV-022;
  *   `penyesuaian_tukin.nip` (tabel [V2] pengganti hard-code legacy, FK di CREATE) — DBV-024;
- *   `siasn_status_pegawai.nip`, `siasn_upload_arsip.nip`, `double_riwayat_kp.nip` (tabel kerja SIASN, FK di CREATE) — DBV-027.
+ *   `siasn_status_pegawai.nip`, `siasn_upload_arsip.nip`, `double_riwayat_kp.nip` (tabel kerja SIASN, FK di CREATE) — DBV-027;
+ *   `dis_kasus.nip_terlapor`/`nip_pelapor`, `dis_blokir.nip`, `dis_koreksi_data.nip_pemohon`, `dis_validasi.nip`
+ *   (modul Disiplin Terintegrasi, FK di CREATE) — DBV-501.
  * - {@see JenisRujukanNip::NonFkKeputusanV2} (1): `jabatan_koordinasi.nip`, tanpa FK dan tidak diganti legacy, ikut
  *   dikoreksi atas keputusan #10 WS2.md (MAKE-010).
  * - {@see JenisRujukanNip::JsonArrayNip} (8): `dm_user_lokasi_presensi.target_peg`/`excl_peg` (JSON array NIP, pasangan
@@ -202,6 +204,36 @@ final class TabelAnakNip
             '[K] simpeg01.double_riwayat_kp.nip; [V2] DBV-027 Bagian 3.4',
             false, KeberadaanV2::Ada, 6, 'H-03',
             'NIP dengan golongan ganda di SIASN (fk_nip_drkp_to_pegawai RESTRICT di CREATE); ikut koreksi NIP B-06',
+        ],
+        [
+            'dis_kasus', 'nip_terlapor', JenisRujukanNip::NonFkFkV2,
+            '[K] tidak ada padanan (SIMPEG lama hanya riwayat_hukdis); [V2] tabel baru DBV-501',
+            false, KeberadaanV2::Ada, 8, 'D-01',
+            'Terlapor kasus disiplin (fk_nip_terlapor_dks_to_pegawai RESTRICT di CREATE); ikut koreksi NIP B-06',
+        ],
+        [
+            'dis_kasus', 'nip_pelapor', JenisRujukanNip::NonFkFkV2,
+            '[K] tidak ada padanan (SIMPEG lama hanya riwayat_hukdis); [V2] tabel baru DBV-501',
+            true, KeberadaanV2::Ada, 8, 'D-01',
+            'Pelapor pegawai (NULL bila pelapor manual/anonim; fk_nip_pelapor_dks_to_pegawai RESTRICT di CREATE); ikut koreksi NIP B-06',
+        ],
+        [
+            'dis_blokir', 'nip', JenisRujukanNip::NonFkFkV2,
+            '[K] tidak ada padanan (SIMPEG lama hanya riwayat_hukdis); [V2] tabel baru DBV-501',
+            false, KeberadaanV2::Ada, 8, 'D-01',
+            'Blokir layanan selama masa hukuman (fk_nip_dbl_to_pegawai RESTRICT di CREATE); ikut koreksi NIP B-06',
+        ],
+        [
+            'dis_koreksi_data', 'nip_pemohon', JenisRujukanNip::NonFkFkV2,
+            '[K] tidak ada padanan (SIMPEG lama hanya riwayat_hukdis); [V2] tabel baru DBV-501',
+            false, KeberadaanV2::Ada, 8, 'D-01',
+            'Pemohon koreksi data disiplin (fk_nip_pemohon_dkd_to_pegawai RESTRICT di CREATE); ikut koreksi NIP B-06',
+        ],
+        [
+            'dis_validasi', 'nip', JenisRujukanNip::NonFkFkV2,
+            '[K] tidak ada padanan (SIMPEG lama hanya riwayat_hukdis); [V2] tabel baru DBV-501',
+            false, KeberadaanV2::Ada, 8, 'D-01',
+            'Catatan validasi promosi/mutasi (fk_nip_dvl_to_pegawai RESTRICT di CREATE); ikut koreksi NIP B-06',
         ],
         [
             'riwayat_cuti', 'ketua_tim', JenisRujukanNip::DaftarNipBerpemisah,

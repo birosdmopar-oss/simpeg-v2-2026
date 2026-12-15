@@ -108,3 +108,35 @@ describe('UiRadioGroup — ARIA wajib & galat (CR-231)', () => {
     expect(w.attributes('aria-invalid')).toBeUndefined()
   })
 })
+
+describe('UiRadioGroup — alasan opsi nonaktif (MAKE-505)', () => {
+  const JALUR = [
+    { value: 'disiplin', label: 'Disiplin ASN' },
+    { value: 'kode_etik', label: 'Kode Etik', disabled: true, disabledReason: 'Menunggu arahan pimpinan' },
+  ]
+
+  it('radio nonaktif merujuk alasan lewat aria-describedby (sr-only); ikon info bisa difokus keyboard dengan tooltip', async () => {
+    const w = mount(UiRadioGroup, { props: { modelValue: 'disiplin', options: JALUR, label: 'Jalur' }, attachTo: document.body })
+    const [aktif, nonaktif] = w.findAll('input[type="radio"]')
+    expect(nonaktif.attributes('disabled')).toBeDefined()
+    const idAlasan = nonaktif.attributes('aria-describedby')
+    expect(idAlasan).toBeTruthy()
+    expect(w.get(`[id="${idAlasan}"]`).text()).toBe('Menunggu arahan pimpinan')
+    expect(w.get(`[id="${idAlasan}"]`).classes()).toContain('sr-only')
+    expect(aktif.attributes('aria-describedby')).toBeUndefined()
+
+    const ikon = w.get('[data-ui="radio-alasan"]')
+    expect(ikon.attributes('tabindex')).toBe('0')
+    expect(ikon.attributes('aria-label')).toBe('Menunggu arahan pimpinan')
+    expect(ikon.attributes('data-tooltip')).toBe('Menunggu arahan pimpinan')
+    ;(ikon.element as HTMLElement).focus()
+    expect(document.activeElement).toBe(ikon.element)
+    w.unmount()
+  })
+
+  it('tanpa disabledReason tidak ada ikon alasan', () => {
+    const w = mount(UiRadioGroup, { props: { modelValue: 'AND', options: [{ value: 'AND', label: 'DAN', disabled: true }], label: 'X' } })
+    expect(w.find('[data-ui="radio-alasan"]').exists()).toBe(false)
+    expect(w.get('input').attributes('aria-describedby')).toBeUndefined()
+  })
+})

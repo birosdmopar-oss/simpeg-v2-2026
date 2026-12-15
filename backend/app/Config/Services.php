@@ -805,4 +805,19 @@ class Services extends BaseService
 
         return new \App\Libraries\HaloSimpeg\RingkasanTiket(db_connect());
     }
+
+    // Modul Disiplin Terintegrasi (MAKE-503; PRD Disiplin v1.1 BPD-1).
+
+    /**
+     * Kewenangan modul Disiplin untuk akun yang sedang login (peran petugas aktif, cakupan kasus, DTO per peran). Tidak dibagi
+     * antarpermintaan secara bawaan karena bergantung pada `authContext`.
+     */
+    public static function aksesKasusDisiplin(bool $getShared = false): \App\Libraries\Disiplin\AksesKasus
+    {
+        if ($getShared) {
+            return static::getSharedInstance('aksesKasusDisiplin');
+        }
+
+        return \App\Libraries\Disiplin\AksesKasus::dariKonteks();
+    }
 }

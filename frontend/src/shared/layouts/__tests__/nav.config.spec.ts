@@ -32,7 +32,12 @@ describe('buildNav — fase aktif 8 (rilis menu Fase 8, CR-135)', () => {
       ['Beranda', 'Notifikasi', ...FASE3_MENUS, 'Arsip', 'Layanan', 'Presensi', 'Laporan', 'Dokumen', ...BERITA, 'Kelola Berita', 'Kelola Konten', 'Form Digital', 'Survei Layanan',
         'Master Data', 'Angka Kredit JF', 'Web Config', 'Hari Libur', 'Manajemen Akun', 'Integrasi', 'Chatbot Manager', 'Halo Simpeg', 'Halo Simpeg', 'FAQ'],
     ],
-    [Role.PEGAWAI, ['Beranda', 'Notifikasi', 'Arsip', 'Struktur Organisasi', 'Usulan Konket', 'Usulan Karpeg/Karis', 'Verifikasi LKH', 'Layanan', 'Presensi', ...BERITA, 'Halo Simpeg', 'FAQ']],
+    // MAKE-505: grup Disiplin Terintegrasi ada di buildNav role 2; shell menyaringnya per peran petugas (`saringMenuDisiplin`).
+    [
+      Role.PEGAWAI,
+      ['Beranda', 'Notifikasi', 'Arsip', 'Struktur Organisasi', 'Usulan Konket', 'Usulan Karpeg/Karis', 'Verifikasi LKH', 'Layanan', 'Presensi',
+        'Tugas Saya', 'Daftar Kasus', 'Registrasi Temuan', ...BERITA, 'Halo Simpeg', 'FAQ'],
+    ],
     [
       Role.ADMIN_SATKER,
       ['Beranda', 'Notifikasi', 'Daftar Pegawai', 'Struktur Organisasi', 'Plt/Plh', 'Usulan Konket', 'Verifikasi LKH', 'Arsip', 'Layanan', 'Presensi', 'Laporan', 'Dokumen',
@@ -154,7 +159,7 @@ describe('buildNav — fase aktif 8 (rilis menu Fase 8, CR-135)', () => {
   })
 
   it('grup tanpa item dibuang (Pegawai tidak punya grup Pengaturan; Karier kosong karena itemnya tanpa tujuan)', () => {
-    expect(buildNav(Role.PEGAWAI).map((g) => g.key)).toEqual(['main', 'kepegawaian', 'berita', 'bantuan'])
+    expect(buildNav(Role.PEGAWAI).map((g) => g.key)).toEqual(['main', 'kepegawaian', 'disiplin', 'berita', 'bantuan'])
   })
 
   it('tujuan menu memakai nama route yang sama dengan router', () => {

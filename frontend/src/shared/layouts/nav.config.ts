@@ -45,6 +45,7 @@ import type { Component } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 
 import { UL_PEGAWAI, USER_MANAGEMENT_ROLES, type RoleCode } from '@/features/auth/types'
+import { DISIPLIN_PETUGAS_ROLES } from '@/features/disiplin/constants'
 import { DOKUMEN_ROLES, DOKUMEN_ROLES_JENIS } from '@/features/dokumen/types'
 import { CHATBOT_ADMIN_ROLES } from '@/features/halo-simpeg/chatbot/constants'
 import { HALO_ADMIN_ROLES, HALO_ROLES } from '@/features/halo-simpeg/constants'
@@ -274,6 +275,17 @@ const NAV: NavGroup[] = [
           { key: 'dokumen-baperjakat', label: 'Baperjakat', to: '/dokumen/baperjakat', roles: DOKUMEN_ROLES_JENIS.baperjakat },
         ],
       },
+    ],
+  },
+  {
+    // MAKE-505 (PRD Disiplin v1.2 §6.2, FD-30): grup modul Disiplin Terintegrasi, akun role 2 (K-19 = A). Item disaring per peran
+    // petugas aktif dari `GET disiplin/saya` sesudah `buildNav` (`saringMenuDisiplin`, RedesignShell); tanpa peran = tidak tampil.
+    key: 'disiplin',
+    title: 'Disiplin Terintegrasi',
+    items: [
+      { key: 'disiplin-tugas', label: 'Tugas Saya', icon: ClipboardCheck, to: { name: 'disiplin-tugas' }, roles: DISIPLIN_PETUGAS_ROLES, phase: 8 },
+      { key: 'disiplin-kasus', label: 'Daftar Kasus', icon: Folder, to: { name: 'disiplin-kasus' }, roles: DISIPLIN_PETUGAS_ROLES, phase: 8 },
+      { key: 'disiplin-registrasi', label: 'Registrasi Temuan', icon: ClipboardPen, to: { name: 'disiplin-registrasi' }, roles: DISIPLIN_PETUGAS_ROLES, phase: 8 },
     ],
   },
   {

@@ -187,6 +187,25 @@ describe('UiPencarianServer — R1 (CR-234)', () => {
     expect(opsi()).toHaveLength(0)
   })
 
+  it('CR-260: keterangan tampil sebagai baris kedua option (ikut nama aksesibel) dan ↓/Enter tetap memilih value', async () => {
+    const cari = vi.fn(async (): Promise<SaranServer[]> => [
+      { value: '1', label: 'Budi Contoh', keterangan: 'Analis SDM · Biro Contoh' },
+      { value: '2', label: 'Sinta Contoh' },
+    ])
+    const { w, input } = pasang({}, cari)
+    await ketik(input, 'contoh')
+    const [pertama, kedua] = opsi()
+    expect(pertama!.textContent).toContain('Budi Contoh')
+    expect(pertama!.querySelector('[data-testid="ui-combobox-keterangan"]')?.textContent).toBe('Analis SDM · Biro Contoh')
+    expect(kedua!.querySelector('[data-testid="ui-combobox-keterangan"]')).toBeNull()
+    expect(kedua!.textContent?.trim()).toBe('Sinta Contoh')
+    await input.trigger('keydown', { key: 'ArrowDown' })
+    expect(input.attributes('aria-activedescendant')).toBe(pertama!.id)
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(w.emitted('pilih')?.[0]).toEqual(['1', 'Budi Contoh'])
+    expect((input.element as HTMLInputElement).value).toBe('Budi Contoh')
+  })
+
   it('C9: nonaktif → status dikosongkan', async () => {
     const { w, input, status } = pasang()
     await input.setValue('bu')
@@ -205,5 +224,77 @@ describe('UiPencarianServer — R1 (CR-234)', () => {
     expect((el as HTMLInputElement).value).toBe('')
     expect(status().text()).toBe('')
     expect(opsi()).toHaveLength(0)
+  })
+
+  describe('CR-262: tetapDiBawah menggulir wadah agar hingga 6 hasil terlihat', () => {
+    const DELAPAN: SaranServer[] = Array.from({ length: 8 }, (_, i) => ({ value: String(i), label: `000${i} — Contoh ${i}`, keterangan: 'Analis · Biro' }))
+
+    /** Wadah gulir 0–600 px; kotak di 400–438; tiap opsi 50 px; panel = daftar + 10 px. */
+    function pasangDiWadah(props: Record<string, unknown>, reduce = false, tinggiKonten = 2000) {
+      const wadah = document.createElement('div')
+      wadah.style.overflowY = 'auto'
+      Object.defineProperty(wadah, 'scrollHeight', { value: tinggiKonten })
+      Object.defineProperty(wadah, 'clientHeight', { value: 600 })
+      const scrollBy = vi.fn()
+      wadah.scrollBy = scrollBy as unknown as typeof wadah.scrollBy
+      document.body.appendChild(wadah)
+      const rect = (top: number, height: number) => ({ top, bottom: top + height, height, left: 0, right: 300, width: 300, x: 0, y: top, toJSON: () => ({}) }) as DOMRect
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+        if (this === wadah) return rect(0, 600)
+        if (this.tagName === 'INPUT') return rect(400, 38)
+        if (this.getAttribute('role') === 'option') return rect(0, 50)
+        if (this.getAttribute('role') === 'listbox') return rect(0, 160)
+        if (this.dataset.testid === 'ui-combobox-panel') return rect(0, 170)
+        return rect(0, 0)
+      })
+      vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: reduce })))
+      const cari = vi.fn(async (): Promise<SaranServer[]> => DELAPAN)
+      const w = mount(UiPencarianServer, { props: { cari, label: 'Pegawai', ...props }, attachTo: wadah })
+      return { w, wadah, scrollBy, input: w.get('input[role="combobox"]') }
+    }
+
+    afterEach(() => {
+      vi.restoreAllMocks()
+      vi.unstubAllGlobals()
+    })
+
+    it('menggulir halus sebanyak kekurangan ruang untuk 6 hasil (bukan 8)', async () => {
+      const { scrollBy, input } = pasangDiWadah({ tetapDiBawah: true })
+      await ketik(input, 'contoh')
+      await vi.advanceTimersByTimeAsync(20)
+      expect(opsi()).toHaveLength(8)
+      // perlu = 438 + 4 + 10 + 6×50 = 752; batas = 600 − 8 → geser 160 (≤ 400 − 8 agar kotak tetap terlihat).
+      expect(scrollBy).toHaveBeenCalledTimes(1)
+      expect(scrollBy).toHaveBeenCalledWith({ top: 160, behavior: 'smooth' })
+    })
+
+    it('prefers-reduced-motion → gulir langsung (auto)', async () => {
+      const { scrollBy, input } = pasangDiWadah({ tetapDiBawah: true }, true)
+      await ketik(input, 'contoh')
+      await vi.advanceTimersByTimeAsync(20)
+      expect(scrollBy).toHaveBeenCalledWith({ top: 160, behavior: 'auto' })
+    })
+
+    it('ruang gulir kurang (kotak dekat akhir halaman) → padding-bottom sementara, dilepas saat daftar tertutup', async () => {
+      const { scrollBy, wadah, input } = pasangDiWadah({ tetapDiBawah: true }, false, 700)
+      wadah.style.paddingBottom = '4px'
+      await ketik(input, 'contoh')
+      await vi.advanceTimersByTimeAsync(20)
+      // sisa gulir = 700 − 600 − 0 = 100 → tambah 60 px di atas padding 4 px.
+      expect(wadah.style.paddingBottom).toBe('64px')
+      expect(scrollBy).toHaveBeenCalledWith({ top: 160, behavior: 'smooth' })
+      await input.trigger('keydown', { key: 'ArrowDown' })
+      await input.trigger('keydown', { key: 'Enter' })
+      await flushPromises()
+      expect(wadah.style.paddingBottom).toBe('4px')
+    })
+
+    it('tanpa tetapDiBawah tidak menggulir (perilaku lama)', async () => {
+      const { scrollBy, input } = pasangDiWadah({})
+      await ketik(input, 'contoh')
+      await vi.advanceTimersByTimeAsync(20)
+      expect(opsi()).toHaveLength(8)
+      expect(scrollBy).not.toHaveBeenCalled()
+    })
   })
 })

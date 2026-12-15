@@ -64,14 +64,15 @@ use Throwable;
  *    `dh_online.nip` ber-FK RESTRICT ikut diarahkan ulang; `gaji_pegawai.nip` = `NonFkSlipGaji` [K] TIDAK diarahkan —
  *    slip lama tetap ber-NIP lama, PRD 5A §3.4 — lewat self::TIDAK_DIARAHKAN); `FASE` = 6 sejak DBV-027 (Fase 6:
  *    `siasn_status_pegawai`, `siasn_upload_arsip`, `double_riwayat_kp` ber-FK RESTRICT; `firebase_token.nip` kini NULL-able,
- *    baris token web ber-`nip` NULL tidak tersentuh).
+ *    baris token web ber-`nip` NULL tidak tersentuh); `FASE` = 7 sejak DBV-032; `FASE` = 8 sejak DBV-501 (modul Disiplin:
+ *    `dis_kasus`, `dis_blokir`, `dis_koreksi_data`, `dis_validasi` ber-FK RESTRICT).
  */
 final class NipCascadeService implements NipCascadeInterface
 {
     /**
-     * Cakupan registry pada fase berjalan (Fase 7, DBV-032: tabel konten & interaksi).
+     * Cakupan registry pada fase berjalan (Fase 8, DBV-501: tabel modul Disiplin Terintegrasi; sebelumnya Fase 7 DBV-032).
      */
-    public const FASE = 7;
+    public const FASE = 8;
 
     /**
      * Kolom registry yang tidak diarahkan ulang dengan UPDATE (tabel.kolom huruf kecil => alasan).

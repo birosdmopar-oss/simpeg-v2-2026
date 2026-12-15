@@ -271,7 +271,7 @@ describe('alur inti — kasus negatif role Pegawai (MAKE-038)', () => {
     expect(wrapper.text()).toContain('Akses ditolak')
     // CR-196 (K9): 403 kini di dalam RedesignShell, jadi permintaan milik shell (lonceng, pengingat cuti, ringkasan helpdesk)
     // ikut berjalan; yang dijaga tetap: tidak ada endpoint HALAMAN yang dipanggil sebelum guard menolak.
-    const SHELL = new Set(['GET /notifikasi/ringkasan', 'GET /cuti/pengingat', 'GET /halo-simpeg/tiket/ringkasan'])
+    const SHELL = new Set(['GET /notifikasi/ringkasan', 'GET /cuti/pengingat', 'GET /halo-simpeg/tiket/ringkasan', 'GET /disiplin/saya'])
     expect(requests.filter((r) => !SHELL.has(r))).toEqual(['GET /auth/me'])
     expect(requests.some((r) => r.includes('/pegawai') || r.includes('/master'))).toBe(false)
   })
