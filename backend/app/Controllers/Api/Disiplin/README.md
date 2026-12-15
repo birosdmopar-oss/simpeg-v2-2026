@@ -483,16 +483,54 @@ pencatatan upaya oleh terlapor + N08 (AC-D07.12), Koreksi Data + N03, `StatusBlo
 3. `aturan_dilanggar` = diktum Tahap 3 dan `alasan_hukuman` = teks pelanggaran keputusan, dipotong 255 byte dengan akhiran "...".
 4. Hasil tidak terbukti: tidak ada masa upaya/tanggal efektif; langsung Tahap 9 sesudah fase `ba`.
 5. Putusan Membatalkan tidak menandai `dis_kasus.dibatalkan` (penanda itu milik koreksi FD-21).
-6. Fase `masa`: `batas_tahap` kasus = `rencana_efektif`.
+6. Fase `masa`: `batas_tahap` kasus = `rencana_efektif`. → **Diubah CR-266 butir a** (lihat bagian CR-266).
 7. Hukuman pengganti mengganti jenis yang berlaku di `dis_keputusan` (snapshot ikut); pengganti dikosongkan → jenis semula
-   dengan snapshot dari master saat itu.
+   dengan snapshot dari master saat itu. → **Diubah CR-266 butir b** (DBV-506: pulih dari simpanan semula, bukan master).
 8. Daftar periksa Tahap 9 wajib per jalur (4 butir berhukuman, termasuk `cek_keuangan` walau tanpa dampak keuangan; 2 butir pemulihan).
 9. URL notifikasi terlapor `/disiplin/keputusan` (PRD §6.2, route Keputusan Saya; review Sahisnu 15-12-2026); petugas Biro Keuangan `/disiplin/kasus/{id}`.
 10. `upaya_tgl_pengajuan` tidak dapat dihapus sesudah dicatat; pemutus banding = "Badan Pertimbangan Aparatur Sipil Negara (BPASN)".
 11. Lampiran SK riwayat = D5.1 versi terakhir; batas riwayat 5 MB / jpg-png-gif-pdf lebih ketat dari dokumen Disiplin, sehingga
-    D5.1 di luar batas itu menghasilkan `riwayat_gagal`.
+    D5.1 di luar batas itu menghasilkan `riwayat_gagal`. → **Ditambah CR-266 butir c** (dicek saat unggah dan saat Tahap 5 selesai).
 
 Status review Sahisnu (15-12-2026): butir 2, 3, 4, 5, 8, 10 **disetujui**; butir 9 diubah ke `/disiplin/keputusan`; butir 1 →
 CR-267 (form riwayat hukdis FE Kepegawaian); butir 6, 7, 11 → CR-266 (dikerjakan sebelum MAKE-509). Catatan untuk MAKE-509: DTO
 kasus memuat status Dicabut/Dibatalkan dari putusan upaya (tampil di Tahap 9 dan Keputusan Saya); label butir keuangan Tahap 9
 "Realisasi keuangan sesuai keputusan (atau tidak ada dampak)".
+
+## CR-266 — tenggat menunggu putusan, snapshot hukuman semula, batas D5.1 (review Sahisnu atas MAKE-508, 15-12-2026)
+
+### a. Menunggu putusan upaya administratif (asumsi 6)
+
+- Kasus **menunggu putusan** = berjalan, Tahap 6, punya baris `dis_upaya_administratif` (pengajuan sudah dicatat) dengan
+  `putusan` NULL (`KasusDisiplin::sqlMenungguPutusan`).
+- Kasus itu **tidak dihitung lewat tenggat**: tidak masuk KPI `tugas.kpi.lewat_tenggat` dan saringan `kasus?saring=lewat`; DTO
+  daftar/detail `menunggu_putusan: true`, `lewat_hari: 0`, `sisa_hari_kerja: null`. FE menampilkan tenggat "Menunggu putusan".
+- Tanpa upaya: tenggat tetap `rencana_efektif` (MAKE-508).
+- Putusan dicatat (NULL → nilai): `batas_tahap` = yang lebih akhir dari `rencana_efektif` dan hari ini + P08 [I], sehingga masa
+  menunggu putusan tidak membuat Tahap 6 langsung lewat tenggat. Putusan dikosongkan kembali → `batas_tahap` = `rencana_efektif`
+  (kasus kembali menunggu).
+- Ketepatan waktu SK F.3 (dashboard, MAKE-51x) dihitung dari `dis_tahap_log.lewat` saat tahap ditutup terhadap `batas_tahap`
+  di atas; selama menunggu putusan, Tahap 6 tidak dapat ditutup (putusan wajib), jadi masa menunggu tidak dihitung terlambat.
+  Dashboard MAKE-51x wajib memakai `sqlMenungguPutusan` untuk KPI "Lewat tenggat" kasus berjalan.
+
+### b. Snapshot lengkap hukuman semula (asumsi 7, DBV-506 — **menunggu persetujuan DB Validator**)
+
+- Pengganti pertama kali dipasang: `dis_keputusan.id_jenis_hukuman`, `hk_nama`, semua `hk_*`, dan `dampak_keuangan` disalin ke
+  `dis_upaya_administratif.id_jenis_hukuman_semula`, `hk_semula_nama`, `hk_semula_*`, `dampak_keuangan_semula`. Pengganti diganti
+  lagi → simpanan tetap (hukuman Tahap 5).
+- Pengganti dikosongkan → `dis_keputusan` dipulihkan **persis** dari simpanan (termasuk dampak keuangan suntingan PIC), lalu
+  simpanan dikosongkan. Baris tanpa simpanan (sebelum DBV-506) dipulihkan dari master sebagai cadangan.
+- DTO `isian.upaya.hukuman_semula` = `{id, nama, tingkat, dampak_keuangan}`.
+
+### c. D5.1 memenuhi batas lampiran riwayat hukdis (asumsi 11)
+
+- Batas satu sumber: `Hukdis::lampiran()` kode `LAMPIRAN_SK_HUKDIS` (5 MB; jpg, jpeg, png, gif, pdf) lewat
+  `DokumenKasus::aturanLampiranRiwayat()`.
+- `POST kasus/{id}/dokumen` kode `D5.1` di luar batas → 422 `errors.berkas`: "Keputusan (D5.1) akan dilampirkan ke riwayat
+  hukuman disiplin pegawai, jadi berkasnya maksimal 5 MB dengan jenis jpg, jpeg, png, gif, pdf. Unggah ulang berkas yang memenuhi
+  batas itu." Dilewati bila hasil keputusan sudah `tidak_terbukti` (tanpa riwayat hukdis) [I].
+- `POST kasus/{id}/selesaikan` Tahap 5 hasil `terbukti` dengan D5.1 terakhir di luar batas → 422 `isian_tidak_konsisten`
+  `errors["D5.1"]` (pesan sama); juga tampil di `kelengkapan.galat["D5.1"]`. FE: petunjuk batas di baris D5.1 Tahap 5 (hasil
+  bukan tidak terbukti) dan galat server di baris itu.
+- `riwayat_gagal` Tahap 7 tetap sebagai pengaman terakhir.
+
