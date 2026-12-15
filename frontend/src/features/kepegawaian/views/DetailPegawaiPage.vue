@@ -9,7 +9,7 @@
  * Koreksi NIP (B-06, `aksi.koreksi_nip`) lewat menu ⋯ kartu identitas; sukses → pindah ke URL NIP baru.
  *
  * Galat: 403 (izin/lingkup — termasuk NIP yang tidak ada bagi role ber-lingkup), 404, 501 (stub) ditampilkan sebagai
- * keadaan halaman, tidak pernah sebagai data contoh. Cetak DRH, Arsip Data Umum (MAKE-014) dan hapus pegawai (B-05) tersambung; Cetak Data Umum belum.
+ * keadaan halaman, tidak pernah sebagai data contoh. Cetak DRH, Arsip Data Umum (MAKE-014), hapus pegawai (B-05), dan Cetak Data Umum (CR-299) tersambung.
  *
  * CR-230 (P1-a Kelola Data V5, Figma 2431:23505 / 2431:24295 / 2431:24977 / 2508:222718): kartu kaca berjudul "Kelola Data"
  * membungkus kartu identitas + tab (garis bawah, P-25) + kartu isi; memuat = `UiContentSkeleton varian="detail"`; galat =
@@ -85,13 +85,14 @@ const canPrint = computed(() => {
 })
 const mencetak = ref(false)
 
-async function cetakDrh(): Promise<void> {
+/** CR-299: Cetak Data Umum (legacy print_du) dan Cetak DRH — hak yang sama (`canPrint`), satu pintu supaya tidak dobel klik. */
+async function cetak(jenis: 'data-umum' | 'drh'): Promise<void> {
   if (!detail.value || mencetak.value) return
   mencetak.value = true
   try {
-    simpanBerkas(await pegawaiService.drh(detail.value.nip))
+    simpanBerkas(jenis === 'drh' ? await pegawaiService.drh(detail.value.nip) : await pegawaiService.dataUmum(detail.value.nip))
   } catch (error) {
-    toast.error(`Gagal mencetak DRH: ${describeApiError(error).message}`)
+    toast.error(`Gagal mencetak ${jenis === 'drh' ? 'DRH' : 'Data Umum'}: ${describeApiError(error).message}`)
   } finally {
     mencetak.value = false
   }
@@ -280,8 +281,8 @@ const crumbs = computed(() => [
             dalam-bingkai
             @koreksi-nip="koreksiOpen = true"
             @arsip="arsipOpen = true"
-            :print-kinds="['drh']"
-            @print="(kind) => kind === 'drh' && cetakDrh()"
+            :print-kinds="['data-umum', 'drh']"
+            @print="cetak"
             @delete="confirmDelete = true"
           />
 

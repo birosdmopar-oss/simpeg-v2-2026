@@ -450,6 +450,7 @@ final class KontrakMatriksRoleTest extends CIUnitTestCase
             'PUT api/v1/pegawai/([^/]+)/biodata'         => self::JWT,
             'GET api/v1/pegawai/([^/]+)/foto'            => self::JWT,
             'GET api/v1/pegawai/([^/]+)/drh'             => self::JWT,
+            'GET api/v1/pegawai/([^/]+)/data-umum'       => self::JWT,       // CR-299 Cetak Data Umum (hak di DataUmumPegawai)
             'GET api/v1/biodata/pengajuan/([0-9]+)'      => self::JWT,
             'GET api/v1/biodata/pengajuan/([0-9]+)/foto' => self::JWT,
             // Lampiran pegawai: lingkup pegawai di service.

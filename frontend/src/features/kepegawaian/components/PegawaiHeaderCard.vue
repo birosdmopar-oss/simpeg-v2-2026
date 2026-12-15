@@ -37,7 +37,7 @@ const props = withDefaults(
     /** Tombol "Arsip" ke halaman Arsip F-10 (role 1–7; role 8 tidak, PRD AC1-04). */
     canBukaArsip?: boolean
     deleting?: boolean
-    /** Jenis cetak yang tersedia (aditif MAKE-014: DRH tersambung; Cetak Data Umum belum). */
+    /** Jenis cetak yang tersedia (MAKE-014 DRH; CR-299 Data Umum — keduanya tersambung). */
     printKinds?: Array<'data-umum' | 'drh'>
     /** CR-230: ditampilkan di dalam bingkai "Kelola Data" (tanpa pita & kartu sendiri). */
     dalamBingkai?: boolean

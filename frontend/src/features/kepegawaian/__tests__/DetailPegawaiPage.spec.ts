@@ -7,7 +7,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../services/pegawai.service', () => ({
-  pegawaiService: { detail: vi.fn(), list: vi.fn(), updateBiodata: vi.fn(), koreksiNip: vi.fn(), foto: vi.fn(), pengajuan: vi.fn(), prosesPengajuan: vi.fn(), hapus: vi.fn(), fotoPengajuan: vi.fn(), drh: vi.fn() },
+  pegawaiService: { detail: vi.fn(), list: vi.fn(), updateBiodata: vi.fn(), koreksiNip: vi.fn(), foto: vi.fn(), pengajuan: vi.fn(), prosesPengajuan: vi.fn(), hapus: vi.fn(), fotoPengajuan: vi.fn(), drh: vi.fn(), dataUmum: vi.fn() },
 }))
 vi.mock('@/features/master-data/services/master.service', () => ({ masterService: { options: vi.fn().mockResolvedValue([]) } }))
 vi.mock('../services/lampiran.service', () => ({ lampiranService: { list: vi.fn().mockResolvedValue([]), upload: vi.fn(), download: vi.fn(), remove: vi.fn() } }))
@@ -286,18 +286,56 @@ describe('DetailPegawaiPage — aksi kartu', () => {
     expect(milik.wrapper.get('nav[aria-label="Jejak halaman"]').text()).not.toContain('Daftar Pegawai')
   })
 
-  it('Cetak → DRH: unduh PDF dari server (nama berkas dari Content-Disposition); Cetak Data Umum tidak ditawarkan', async () => {
+  it('CR-299 Cetak: menu berisi dua item (Cetak Data Umum, Cetak DRH); DRH mengunduh PDF dari server', async () => {
     Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:drh'), revokeObjectURL: vi.fn() })
     const klik = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
     vi.mocked(pegawaiService.drh).mockResolvedValue({ blob: new Blob(['%PDF']), nama: `drh_${NIP}_20261013.pdf` })
     const { wrapper } = await mountDetail()
     await wrapper.get('[data-testid="btn-cetak"]').trigger('click')
     await flushPromises()
-    expect(document.body.querySelector('[data-action="cetak-data-umum"]')).toBeNull()
+    expect([...document.body.querySelectorAll<HTMLElement>('[data-action^="cetak-"]')].map((e) => [e.dataset.action, e.textContent?.trim()])).toEqual([
+      ['cetak-data-umum', 'Cetak Data Umum'],
+      ['cetak-drh', 'Cetak DRH'],
+    ])
     document.body.querySelector<HTMLElement>('[data-action="cetak-drh"]')?.click()
     await flushPromises()
     expect(pegawaiService.drh).toHaveBeenCalledWith(NIP)
+    expect(pegawaiService.dataUmum).not.toHaveBeenCalled()
     expect(klik).toHaveBeenCalled()
+    klik.mockRestore()
+  })
+
+  it('CR-299 Cetak → Data Umum: unduh PDF dari server memakai nama berkas server; DRH tidak ikut dipanggil', async () => {
+    const buat = vi.fn(() => 'blob:du')
+    Object.assign(URL, { createObjectURL: buat, revokeObjectURL: vi.fn() })
+    let namaUnduhan = ''
+    const klik = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      namaUnduhan = this.download
+    })
+    vi.mocked(pegawaiService.drh).mockClear()
+    vi.mocked(pegawaiService.dataUmum).mockResolvedValue({ blob: new Blob(['%PDF']), nama: `du_${NIP}_20261215.pdf` })
+    const { wrapper } = await mountDetail()
+    await wrapper.get('[data-testid="btn-cetak"]').trigger('click')
+    await flushPromises()
+    document.body.querySelector<HTMLElement>('[data-action="cetak-data-umum"]')?.click()
+    await flushPromises()
+    expect(pegawaiService.dataUmum).toHaveBeenCalledWith(NIP)
+    expect(pegawaiService.drh).not.toHaveBeenCalled()
+    expect(klik).toHaveBeenCalledTimes(1)
+    expect(namaUnduhan).toBe(`du_${NIP}_20261215.pdf`)
+    klik.mockRestore()
+  })
+
+  it('CR-299 Cetak Data Umum gagal: toast galat dengan pesan server, tanpa unduhan', async () => {
+    const klik = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
+    vi.mocked(pegawaiService.dataUmum).mockRejectedValue(apiError(403))
+    const { wrapper } = await mountDetail()
+    await wrapper.get('[data-testid="btn-cetak"]').trigger('click')
+    await flushPromises()
+    document.body.querySelector<HTMLElement>('[data-action="cetak-data-umum"]')?.click()
+    await flushPromises()
+    expect(useToast().items.value.map((t) => t.message).join(' ')).toContain('Gagal mencetak Data Umum')
+    expect(klik).not.toHaveBeenCalled()
     klik.mockRestore()
   })
 

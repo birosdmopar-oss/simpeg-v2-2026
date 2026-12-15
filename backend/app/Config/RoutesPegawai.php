@@ -52,6 +52,8 @@ $routes->group('api/v1', ['namespace' => 'App\Controllers\Api\Kepegawaian', 'fil
     $routes->get('pegawai/(:segment)/riwayat-perubahan', 'PegawaiController::riwayatPerubahan/$1', ['filter' => Role::filter(Role::SUPER_ADMIN, Role::ADMIN_SATKER)]);
     // B-20 penutup (MAKE-014): Cetak DRH PDF — hak di DrhPegawai (UL_ALL; 2/6/7 sendiri).
     $routes->get('pegawai/(:segment)/drh', 'PegawaiController::drh/$1');
+    // CR-299: Cetak Data Umum (legacy print_du), hak sama dengan DRH.
+    $routes->get('pegawai/(:segment)/data-umum', 'PegawaiController::dataUmum/$1');
     $routes->post('pegawai/(:segment)/koreksi-nip', 'PegawaiController::koreksiNip/$1', ['filter' => Role::filter(Role::SUPER_ADMIN)]);
 
     // B-04 approval pengajuan biodata (MAKE-011). Detail/foto: pemroses atau pemilik (service); antrean/proses role 1, 3.
