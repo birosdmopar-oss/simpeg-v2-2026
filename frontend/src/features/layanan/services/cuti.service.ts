@@ -22,6 +22,7 @@ import type {
   HitungLamaCuti,
   HitungLamaPayload,
   KuotaHitung,
+  PegawaiCutiOpsi,
   PejabatCuti,
   CutiItem,
   CutiListQuery,
@@ -98,6 +99,22 @@ function normalisasiPejabat(raw: unknown): PejabatCuti | null {
   return { nip: String(r.nip ?? ''), nama: String(r.nama ?? ''), jabatan: teksOrNull(r.jabatan), bisa_memproses: flag(r.bisa_memproses) }
 }
 
+/** CR-304: kartu pegawai `opsi.pegawai` (null untuk role yang tidak dapat mengajukan). */
+function normalisasiPegawaiOpsi(raw: unknown): PegawaiCutiOpsi | null {
+  if (typeof raw !== 'object' || raw === null) return null
+  const r = raw as Record<string, unknown>
+  const mk = (typeof r.masa_kerja === 'object' && r.masa_kerja !== null ? r.masa_kerja : {}) as Record<string, unknown>
+  return {
+    nip: String(r.nip ?? ''),
+    nama: String(r.nama ?? ''),
+    jabatan: teksOrNull(r.jabatan),
+    pangkat: teksOrNull(r.pangkat),
+    golongan: teksOrNull(r.golongan),
+    satker: teksOrNull(r.satker),
+    masa_kerja: { tahun: num(mk.tahun), bulan: num(mk.bulan) },
+  }
+}
+
 function normalisasiKuota(raw: unknown): KuotaHitung | null {
   if (typeof raw !== 'object' || raw === null) return null
   const r = raw as Record<string, unknown>
@@ -159,6 +176,7 @@ export const cutiService = {
       tgl_akhir_maks: teksOrNull(data.tgl_akhir_maks),
       ketua_tim: daftarRecord(data.ketua_tim).map((k) => ({ nip: String(k.nip ?? ''), nama: String(k.nama ?? '') })),
       can_create: flag(data.can_create),
+      pegawai: normalisasiPegawaiOpsi(data.pegawai),
     }
   },
 

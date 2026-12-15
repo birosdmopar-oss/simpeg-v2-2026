@@ -288,6 +288,7 @@ describe('CutiPage — form pengajuan', () => {
       tgl_akhir_maks: null,
       ketua_tim: [],
       can_create: true,
+      pegawai: null,
     })
     svc.list.mockImplementation(async (query) => daftar(query.mode, [], true))
     const { wrapper } = await mountPage(Role.PEGAWAI)
@@ -476,7 +477,23 @@ describe('CutiPage — V5 (CR-248)', () => {
     expect(kosong.wrapper.find('[data-testid="ui-tabs-badge-persetujuan"]').exists()).toBe(false)
   })
 
-  it('kolom Tanggal memakai rentang ringkas (D-5); label ⋮ tetap tanggal lengkap', async () => {
+  it('CR-304: toolbar — Status + cari di kiri, "Ajukan Cuti" di kanan (Status mendahului tombol di DOM)', async () => {
+    svc.list.mockImplementation(async (query) => daftar(query.mode, [], true))
+    const { wrapper } = await mountPage(Role.SUPER_ADMIN)
+    const bar = wrapper.get('[data-testid="cuti-filter"]')
+    const kiri = bar.get('[data-slot="left"]')
+    const kanan = bar.get('[data-slot="right"]')
+    expect(kiri.find('[data-testid="cuti-status"]').exists()).toBe(true)
+    expect(kiri.find('input').exists()).toBe(true)
+    expect(kiri.find('[data-testid="cuti-tambah"]').exists()).toBe(false)
+    expect(kanan.find('[data-testid="cuti-tambah"]').exists()).toBe(true)
+    expect(kanan.find('[data-testid="cuti-status"]').exists()).toBe(false)
+    const status = bar.get('[data-testid="cuti-status"]').element
+    const tombol = bar.get('[data-testid="cuti-tambah"]').element
+    expect(status.compareDocumentPosition(tombol) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('CR-304: kolom Tanggal Mulai dan Tanggal Selesai terpisah; label ⋮ tetap tanggal lengkap', async () => {
     svc.list.mockImplementation(async (query) =>
       daftar(query.mode, [
         baris(1, {}, { tgl_mulai: '2026-12-14', tgl_akhir: '2026-12-18' }),
@@ -486,7 +503,12 @@ describe('CutiPage — V5 (CR-248)', () => {
       ]),
     )
     const { wrapper } = await mountPage(Role.PEGAWAI)
-    expect(wrapper.findAll('[data-testid="cuti-periode"]').map((p) => p.text())).toEqual(['14–18 Des 2026', '28 Nov – 2 Des 2026', '30 Des 2026 – 2 Jan 2027', '14 Des 2026'])
+    const kepala = wrapper.findAll('[data-testid="cuti-table"] thead th').map((t) => t.text())
+    expect(kepala.slice(0, 3)).toEqual(['Jenis Cuti', 'Tanggal Mulai', 'Tanggal Selesai'])
+    expect(kepala).not.toContain('Tanggal')
+    expect(wrapper.find('[data-testid="cuti-periode"]').exists()).toBe(false)
+    expect(wrapper.findAll('[data-testid="cuti-tgl-mulai"]').map((p) => p.text())).toEqual(['14 Des 2026', '28 Nov 2026', '30 Des 2026', '14 Des 2026'])
+    expect(wrapper.findAll('[data-testid="cuti-tgl-selesai"]').map((p) => p.text())).toEqual(['18 Des 2026', '2 Des 2026', '2 Jan 2027', '14 Des 2026'])
     expect(q('[data-testid="cuti-actions-1"]')?.getAttribute('aria-label')).toContain('14 Desember 2026 s.d. 18 Desember 2026')
     expect(q('[data-testid="cuti-actions-4"]')?.getAttribute('aria-label')).toContain('14 Desember 2026')
   })
