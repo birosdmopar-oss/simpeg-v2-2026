@@ -50,6 +50,7 @@ export const verifikasiKosong = (ubah: Partial<Verifikasi> = {}): Verifikasi => 
   hasil: null,
   kewenangan: null,
   pola_perkiraan: null,
+  pola_lainnya_uraian: null,
   kode_alasan: null,
   tujuan_pengalihan: null,
   benturan: null,
@@ -96,7 +97,10 @@ export function detailKasus(
 
 export const referensi: ReferensiDisiplin = {
   sumber: [{ kode: 1, label: 'Laporan atasan' }],
-  pola: [{ kode: 1, label: 'Pola satu' }],
+  pola: [
+    { kode: 1, label: 'Pola satu' },
+    { kode: 0, label: 'Di luar Tabel 1 (lainnya)' },
+  ],
   kewenangan: [
     { kode: 'atasan', label: 'Atasan langsung terlapor' },
     { kode: 'instansi', label: 'Dialihkan ke instansi lain' },

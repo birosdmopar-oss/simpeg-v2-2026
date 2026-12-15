@@ -297,6 +297,52 @@ final class PemeriksaanKeputusan extends LayananDisiplin
         return $kasus;
     }
 
+    /**
+     * Uraian perbuatan pola "Di luar Tabel 1 (lainnya)" (K-46, DBV-505) untuk `dis_verifikasi` (Tahap 2) dan `dis_pemeriksaan`
+     * (Tahap 3): ≤ 200 karakter, dirapikan, kosong → NULL; hanya boleh diisi bila pola akhir = 0 (422 `errors.pola_lainnya_uraian`).
+     * Pola akhir yang bukan 0 mengosongkan uraian tersimpan dalam UPDATE yang sama (CHECK DBV-505 menolak uraian tanpa pola 0).
+     *
+     * @param array<string, mixed>  $in        masukan PATCH
+     * @param array<string, mixed>  $v         kolom yang akan disimpan (sudah memuat `$kolomPola` bila dikirim)
+     * @param array<string, mixed>  $tersimpan baris tersimpan (`$kolomPola`, `pola_lainnya_uraian`)
+     * @param array<string, string> $errors
+     *
+     * @return array<string, mixed> tambahan kolom `pola_lainnya_uraian` (kosong bila tidak berubah)
+     */
+    public static function uraianPolaDari(array $in, string $kolomPola, array $v, array $tersimpan, array &$errors): array
+    {
+        if (isset($errors[$kolomPola])) {
+            return [];
+        }
+
+        $polaAkhir = array_key_exists($kolomPola, $v) ? $v[$kolomPola] : ($tersimpan[$kolomPola] ?? null);
+        $lainnya   = $polaAkhir !== null && (int) $polaAkhir === ReferensiDisiplin::POLA_LAINNYA;
+
+        if (array_key_exists('pola_lainnya_uraian', $in)) {
+            $uraian = self::teksDari($in, 'pola_lainnya_uraian', $errors);
+
+            if (isset($errors['pola_lainnya_uraian'])) {
+                return [];
+            }
+
+            if (mb_strlen($uraian) > ReferensiDisiplin::MAKS_URAIAN_POLA) {
+                $errors['pola_lainnya_uraian'] = 'Uraian perbuatan maksimal ' . ReferensiDisiplin::MAKS_URAIAN_POLA . ' karakter.';
+
+                return [];
+            }
+
+            if ($uraian !== '' && ! $lainnya) {
+                $errors['pola_lainnya_uraian'] = 'Uraian perbuatan hanya diisi untuk pola "Di luar Tabel 1 (lainnya)".';
+
+                return [];
+            }
+
+            return ['pola_lainnya_uraian' => $uraian === '' ? null : $uraian];
+        }
+
+        return ! $lainnya && ($tersimpan['pola_lainnya_uraian'] ?? null) !== null ? ['pola_lainnya_uraian' => null] : [];
+    }
+
     // ------------------------------------------------------------------ Tahap 3 Pemeriksaan
 
     /**
@@ -333,6 +379,11 @@ final class PemeriksaanKeputusan extends LayananDisiplin
             $p['pola_pendukung'] = self::polaPendukungDari($in['pola_pendukung'], $errors);
         }
 
+        $tersimpan = $this->db->table('dis_pemeriksaan')->select('pola_utama, keterkaitan, pola_lainnya_uraian')->where('id_kasus', $id)->get()->getRowArray();
+        $tersimpan = is_array($tersimpan) ? $tersimpan : [];
+        $p += self::uraianPolaDari($in, 'pola_utama', $p, $tersimpan, $errors);
+        self::keterkaitanPola($in, $p, $tersimpan, $errors);
+
         self::teks($in, ['hal_memberatkan' => $this->config->maksUraianTahap, 'hal_meringankan' => $this->config->maksUraianTahap], $p, $errors);
         $ketentuan = array_key_exists('ketentuan', $in) ? $this->ketentuanDari($in['ketentuan'], $errors) : null;
 
@@ -346,6 +397,44 @@ final class PemeriksaanKeputusan extends LayananDisiplin
 
         if ($p !== []) {
             (new DisPemeriksaanModel($this->db))->update($id, $p + ['updated_at' => self::sekarang()]);
+        }
+    }
+
+    /**
+     * K-46: pola utama "Di luar Tabel 1 (lainnya)" selalu berketerkaitan `tidak_terkait` (diisi otomatis); `tidak_terkait` hanya
+     * untuk pola itu. Pindah dari pola 0 ke pola lain (atau kosong) mengosongkan keterkaitan `tidak_terkait`.
+     *
+     * @param array<string, mixed>  $in
+     * @param array<string, mixed>  $p
+     * @param array<string, mixed>  $tersimpan
+     * @param array<string, string> $errors
+     */
+    private static function keterkaitanPola(array $in, array &$p, array $tersimpan, array &$errors): void
+    {
+        if (isset($errors['pola_utama']) || isset($errors['keterkaitan'])) {
+            return;
+        }
+
+        $pola     = array_key_exists('pola_utama', $p) ? $p['pola_utama'] : ($tersimpan['pola_utama'] ?? null);
+        $lainnya  = $pola !== null && (int) $pola === ReferensiDisiplin::POLA_LAINNYA;
+        $dikirim  = array_key_exists('keterkaitan', $in) ? ($p['keterkaitan'] ?? null) : null;
+        $sekarang = array_key_exists('keterkaitan', $p) ? $p['keterkaitan'] : ($tersimpan['keterkaitan'] ?? null);
+        $tidakTkt = ReferensiDisiplin::TIDAK_TERKAIT;
+
+        if ($lainnya) {
+            if ($dikirim !== null && $dikirim !== $tidakTkt) {
+                $errors['keterkaitan'] = 'Pola "Di luar Tabel 1 (lainnya)" selalu berkategori "Tidak terkait Tabel 1".';
+            } elseif ($sekarang !== $tidakTkt) {
+                $p['keterkaitan'] = $tidakTkt;
+            }
+
+            return;
+        }
+
+        if ($dikirim === $tidakTkt) {
+            $errors['keterkaitan'] = 'Kategori "Tidak terkait Tabel 1" hanya untuk pola "Di luar Tabel 1 (lainnya)".';
+        } elseif ($sekarang === $tidakTkt) {
+            $p['keterkaitan'] = null;
         }
     }
 
@@ -370,6 +459,19 @@ final class PemeriksaanKeputusan extends LayananDisiplin
 
         if (($p['rekomendasi'] ?? null) === 'terbukti' && $this->db->table('dis_ketentuan')->where('id_kasus', $id)->countAllResults() === 0) {
             $isian[] = 'ketentuan';
+        }
+
+        // K-46: pola utama "Di luar Tabel 1 (lainnya)" wajib disertai uraian perbuatan dan keterkaitan `tidak_terkait` (DBV-505).
+        $lainnya = ($p['pola_utama'] ?? null) !== null && (int) $p['pola_utama'] === ReferensiDisiplin::POLA_LAINNYA;
+
+        if ($lainnya && trim((string) ($p['pola_lainnya_uraian'] ?? '')) === '') {
+            $isian[] = 'pola_lainnya_uraian';
+        }
+
+        if (($p['keterkaitan'] ?? null) !== null && $lainnya !== ($p['keterkaitan'] === ReferensiDisiplin::TIDAK_TERKAIT)) {
+            $galat['keterkaitan'] = $lainnya
+                ? 'Pola "Di luar Tabel 1 (lainnya)" selalu berkategori "Tidak terkait Tabel 1".'
+                : 'Kategori "Tidak terkait Tabel 1" hanya untuk pola "Di luar Tabel 1 (lainnya)".';
         }
 
         if (($p['pola_utama'] ?? null) !== null && in_array((string) $p['pola_utama'], self::daftarPola($p['pola_pendukung'] ?? null), true)) {
@@ -404,20 +506,21 @@ final class PemeriksaanKeputusan extends LayananDisiplin
         );
 
         return [
-            'pelaksanaan'      => $p['pelaksanaan'],
-            'indikasi_pidana'  => $p['indikasi_pidana'] === null ? null : ((int) $p['indikasi_pidana'] === 1 ? 'ada' : 'tidak'),
-            'pola_utama'       => $pola,
-            'pola_pendukung'   => array_map('intval', self::daftarPola($p['pola_pendukung'])),
-            'keterkaitan'      => $p['keterkaitan'],
-            'rekomendasi'      => $p['rekomendasi'],
-            'dampak'           => $p['dampak'],
-            'hal_memberatkan'  => $p['hal_memberatkan'],
-            'hal_meringankan'  => $p['hal_meringankan'],
-            'ketentuan'        => array_map(static fn (array $kt): array => $kt + ['label' => self::label($kt)], $ketentuan),
-            'diktum_ketentuan' => $p['diktum_ketentuan'],
-            'saran_ketentuan'  => $saran,
-            'catatan_tabel'    => $pola === null ? null : ($this->config->tabelSatu[$pola]['catatan'] ?? null),
-            'diubah_pada'      => self::iso($p['updated_at']),
+            'pelaksanaan'         => $p['pelaksanaan'],
+            'indikasi_pidana'     => $p['indikasi_pidana'] === null ? null : ((int) $p['indikasi_pidana'] === 1 ? 'ada' : 'tidak'),
+            'pola_utama'          => $pola,
+            'pola_lainnya_uraian' => $p['pola_lainnya_uraian'],
+            'pola_pendukung'      => array_map('intval', self::daftarPola($p['pola_pendukung'])),
+            'keterkaitan'         => $p['keterkaitan'],
+            'rekomendasi'         => $p['rekomendasi'],
+            'dampak'              => $p['dampak'],
+            'hal_memberatkan'     => $p['hal_memberatkan'],
+            'hal_meringankan'     => $p['hal_meringankan'],
+            'ketentuan'           => array_map(static fn (array $kt): array => $kt + ['label' => self::label($kt)], $ketentuan),
+            'diktum_ketentuan'    => $p['diktum_ketentuan'],
+            'saran_ketentuan'     => $saran,
+            'catatan_tabel'       => $pola === null ? null : ($this->config->tabelSatu[$pola]['catatan'] ?? null),
+            'diubah_pada'         => self::iso($p['updated_at']),
         ];
     }
 

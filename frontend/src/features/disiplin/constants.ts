@@ -122,7 +122,16 @@ export const OPSI_KETERKAITAN = [
   { value: 'sangat_kuat', label: 'Sangat kuat' },
   { value: 'kuat', label: 'Kuat' },
   { value: 'pendukung', label: 'Pendukung' },
+  { value: 'tidak_terkait', label: 'Tidak terkait Tabel 1' },
 ]
+/** K-46 (DBV-505): kode pola "Di luar Tabel 1 (lainnya)", keterkaitannya, dan batas uraian perbuatan. */
+export const POLA_LAINNYA = 0
+export const KETERKAITAN_TIDAK_TERKAIT = 'tidak_terkait'
+export const MAKS_URAIAN_POLA = 200
+export const LABEL_POLA_LAINNYA = 'Di luar Tabel 1 (lainnya)'
+export const DASAR_POLA_LAINNYA = 'Tabel 1 hanya alat bantu identifikasi awal (SK 116 Lamp. huruf B dan C angka 2 huruf a–b).'
+export const CATATAN_POLA_LAINNYA =
+  'Ketentuan diisi manual (SK 116 Lamp. huruf B dan C angka 2 huruf a–b: Tabel 1 hanya alat bantu identifikasi awal).'
 export const DASAR_PELAKSANAAN = 'SK Sesmen 116/2026 Lampiran huruf C angka 3 huruf g'
 export const DASAR_INDIKASI = 'Arah tindak lanjut Tabel 1 SK Sesmen 116/2026'
 export const CATATAN_TANPA_PERIKSA =
@@ -199,6 +208,7 @@ export const LABEL_ISIAN: Record<string, string> = {
   pelaksanaan: 'pelaksanaan pemeriksaan',
   indikasi_pidana: 'indikasi pidana',
   pola_utama: 'pola perbuatan utama',
+  pola_lainnya_uraian: 'uraian perbuatan (di luar Tabel 1)',
   keterkaitan: 'kategori keterkaitan',
   rekomendasi: 'rekomendasi',
   dampak: 'dampak',

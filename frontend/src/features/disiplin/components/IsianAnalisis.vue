@@ -8,7 +8,7 @@ import { computed, ref, watch } from 'vue'
 
 import { UiRadioGroup, UiSelect, UiTextarea } from '@/shared/ui'
 
-import { DASAR_PEJABAT, OPSI_DAMPAK, OPSI_KETERKAITAN, OPSI_REKOMENDASI, OPSI_USULAN } from '../constants'
+import { DASAR_PEJABAT, OPSI_DAMPAK, OPSI_KETERKAITAN, OPSI_REKOMENDASI, OPSI_USULAN, POLA_LAINNYA } from '../constants'
 import { statusKepegawaian } from '../kasus'
 import type { Analisis, Kasus, Pemeriksaan, ReferensiDisiplin } from '../types'
 
@@ -44,7 +44,7 @@ const label = (opsi: { value: string; label: string }[], v: string | null | unde
 const ringkasan = computed(() => {
   const pola = props.referensi?.pola.find((x) => x.kode === p.value?.pola_utama)
   return [
-    ['Pola utama', pola ? (pola.kode === 0 ? pola.label : `${pola.kode} · ${pola.label}`) : '—'],
+    ['Pola utama', pola ? (pola.kode === POLA_LAINNYA ? `${pola.label}: ${p.value?.pola_lainnya_uraian ?? '—'}` : `${pola.kode} · ${pola.label}`) : '—'],
     ['Keterkaitan', label(props.referensi?.keterkaitan?.map((k) => ({ value: k.kode, label: k.label })) ?? OPSI_KETERKAITAN, p.value?.keterkaitan)],
     ['Rekomendasi', label(OPSI_REKOMENDASI, p.value?.rekomendasi)],
     ['Dampak', label(OPSI_DAMPAK, p.value?.dampak)],

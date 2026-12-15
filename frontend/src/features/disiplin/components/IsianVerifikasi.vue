@@ -8,6 +8,8 @@
  *   penilaian" wajib (sama dengan Tahap 5).
  * - Jalur Kode Etik tampil nonaktif ("Menunggu arahan pimpinan", K-3).
  * - Kewenangan "Dialihkan ke instansi lain" ⇔ hasil "alihkan" (AC-D03.5): diisi/dikosongkan otomatis mengikuti hasil.
+ * - K-46: perkiraan pola "Di luar Tabel 1 (lainnya)" (kode 0) wajib uraian perbuatan ≤ 200 karakter; ganti pola mengosongkan
+ *   uraian (server).
  */
 import { computed, ref, watch } from 'vue'
 
@@ -18,12 +20,15 @@ import {
   DASAR_BENTURAN,
   DASAR_JALUR,
   DASAR_KEWENANGAN,
+  DASAR_POLA_LAINNYA,
   KODE_GABUNG,
+  MAKS_URAIAN_POLA,
   OPSI_BENTURAN,
   OPSI_BENTURAN_PIHAK,
   OPSI_BENTURAN_TINDAK,
   OPSI_HASIL,
   OPSI_JALUR,
+  POLA_LAINNYA,
 } from '../constants'
 import { opsiKasusInduk } from '../kasus'
 import type { HasilVerifikasi, Kasus, KasusItem, ReferensiDisiplin, Verifikasi } from '../types'
@@ -51,7 +56,10 @@ const opsiKewenangan = computed(() =>
     .filter((k) => (hasil.value === 'alihkan' ? k.kode === KEWENANGAN_ALIHKAN : k.kode !== KEWENANGAN_ALIHKAN))
     .map((k) => ({ value: k.kode, label: k.label })),
 )
-const opsiPola = computed(() => (props.referensi?.pola ?? []).map((p) => ({ value: String(p.kode), label: `${p.kode} · ${p.label}` })))
+const opsiPola = computed(() =>
+  (props.referensi?.pola ?? []).map((p) => ({ value: String(p.kode), label: p.kode === POLA_LAINNYA ? p.label : `${p.kode} · ${p.label}` })),
+)
+const polaLainnya = computed(() => v.value?.pola_perkiraan === POLA_LAINNYA)
 const opsiKodeAlasan = computed(() =>
   (props.referensi?.kode_alasan ?? [])
     .filter((k) => k.kelompok === hasil.value && k.status === 1)
@@ -86,12 +94,14 @@ function pilihBenturan(nilai: string): void {
 
 // Teks: draf lokal, disimpan saat blur bila berubah.
 const tujuan = ref('')
+const uraianPola = ref('')
 const uraianBenturan = ref('')
 const catatanItikad = ref('')
 watch(
-  () => [v.value?.tujuan_pengalihan, v.value?.benturan_uraian, props.kasus.itikad_buruk_catatan],
+  () => [v.value?.tujuan_pengalihan, v.value?.pola_lainnya_uraian, v.value?.benturan_uraian, props.kasus.itikad_buruk_catatan],
   () => {
     tujuan.value = v.value?.tujuan_pengalihan ?? ''
+    uraianPola.value = v.value?.pola_lainnya_uraian ?? ''
     uraianBenturan.value = v.value?.benturan_uraian ?? ''
     catatanItikad.value = props.kasus.itikad_buruk_catatan ?? ''
   },
@@ -158,9 +168,22 @@ const keadaan = (kolom: string) => (props.galat[kolom] ? 'error' : 'default')
         searchable
         :state="keadaan('pola_perkiraan')"
         :help-text="galat.pola_perkiraan"
+        data-testid="disiplin-v-pola"
         @update:model-value="emit('simpan', { pola_perkiraan: $event === '' ? null : Number($event) })"
       />
     </div>
+    <UiTextarea
+      v-if="polaLainnya"
+      v-model="uraianPola"
+      label="Uraian perbuatan (di luar Tabel 1)"
+      :max-chars="MAKS_URAIAN_POLA"
+      :rows="2"
+      required
+      :error="galat.pola_lainnya_uraian"
+      :hint="DASAR_POLA_LAINNYA"
+      testid="disiplin-v-pola-uraian"
+      @blur="simpanTeks('pola_lainnya_uraian', uraianPola, v?.pola_lainnya_uraian)"
+    />
 
     <template v-if="hasil && hasil !== 'lanjut'">
       <div v-if="hasil === 'gabung'" class="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm" data-testid="disiplin-v-kode-gabung">

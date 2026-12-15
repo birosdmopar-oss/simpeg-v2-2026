@@ -18,7 +18,7 @@ final class DisPemeriksaanModel extends BaseAuditableModel
     protected $useTimestamps    = false;
     protected $useAutoIncrement = false;
     protected $allowedFields    = [
-        'id_kasus', 'pelaksanaan', 'indikasi_pidana', 'pola_utama', 'pola_pendukung', 'keterkaitan', 'rekomendasi', 'dampak',
+        'id_kasus', 'pelaksanaan', 'indikasi_pidana', 'pola_utama', 'pola_lainnya_uraian', 'pola_pendukung', 'keterkaitan', 'rekomendasi', 'dampak',
         'hal_memberatkan', 'hal_meringankan', 'diktum_ketentuan', 'updated_at',
     ];
 }

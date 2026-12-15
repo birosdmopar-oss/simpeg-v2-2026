@@ -14,10 +14,12 @@ import { UiButton, UiChip, UiNotice, UiSelect, UiTextField } from '@/shared/ui'
 
 import {
   CATATAN_BEBERAPA_KETENTUAN,
+  CATATAN_POLA_LAINNYA,
   CATATAN_SARAN_PNS,
   CATATAN_SARAN_PPPK,
   MAKS_KETENTUAN,
   PERATURAN,
+  POLA_LAINNYA,
 } from '../constants'
 import { diktumKetentuan, kunciKetentuan, labelKetentuan } from '../kasus'
 import type { Ketentuan, Peraturan, SaranKetentuan } from '../types'
@@ -141,7 +143,8 @@ function tambahManual(): void {
     </div>
     <UiNotice v-if="daftar.length > 1" tone="info" data-testid="disiplin-ket-beberapa">{{ CATATAN_BEBERAPA_KETENTUAN }}</UiNotice>
 
-    <div v-if="polaUtama !== null && polaUtama !== 0" class="flex flex-col gap-2" data-testid="disiplin-ket-saran">
+    <UiNotice v-if="polaUtama === POLA_LAINNYA" tone="info" data-testid="disiplin-ket-pola-lainnya">{{ CATATAN_POLA_LAINNYA }}</UiNotice>
+    <div v-else-if="polaUtama !== null" class="flex flex-col gap-2" data-testid="disiplin-ket-saran">
       <p id="disiplin-ket-saran-judul" class="text-sm font-medium text-slate-700">
         Saran dari Tabel 1 SK Sesmen 116/2026 untuk pola {{ polaUtama }}
       </p>

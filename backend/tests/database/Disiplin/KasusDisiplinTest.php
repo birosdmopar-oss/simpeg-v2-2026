@@ -312,6 +312,45 @@ final class KasusDisiplinTest extends DatabaseTestCase
         $this->assertSame('1', (string) $this->db->table('dis_kasus')->select('itikad_buruk')->where('id_kasus', $manual)->get()->getRow()->itikad_buruk);
     }
 
+    /**
+     * K-46 (DBV-505): perkiraan pola "Di luar Tabel 1 (lainnya)" wajib uraian perbuatan ≤ 200 karakter; uraian hanya untuk pola 0;
+     * ganti pola mengosongkan uraian.
+     */
+    public function testPolaLainnyaTahap2WajibUraian(): void
+    {
+        $id = $this->keTahap2();
+        $this->unggah($id, 'D2.1');
+        $this->unggah($id, 'D2.2');
+
+        $ref = $this->data($this->kirim('get', 'referensi'));
+        $this->assertSame('Di luar Tabel 1 (lainnya)', array_column($ref['pola'], 'label', 'kode')[0]);
+
+        $this->data($this->kirim('patch', "kasus/{$id}/isian", ['hasil' => 'lanjut', 'kewenangan' => 'tim', 'pola_perkiraan' => 0, 'benturan' => 'tidak']));
+        $res = $this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 2]);
+        $this->harapGalat($res, 422, 'tahap_belum_lengkap');
+        $this->assertSame(['isian' => ['pola_lainnya_uraian'], 'dokumen' => []], $this->json($res)['errors']['kurang']);
+
+        $res = $this->kirim('patch', "kasus/{$id}/isian", ['pola_lainnya_uraian' => str_repeat('a', 201)]);
+        $res->assertStatus(422);
+        $this->assertSame(['Uraian perbuatan maksimal 200 karakter.'], $this->json($res)['errors']['pola_lainnya_uraian'] ?? null);
+
+        $res = $this->kirim('patch', "kasus/{$id}/isian", ['pola_perkiraan' => 3, 'pola_lainnya_uraian' => 'Uraian uji']);
+        $res->assertStatus(422);
+        $this->assertSame(['Uraian perbuatan hanya diisi untuk pola "Di luar Tabel 1 (lainnya)".'], $this->json($res)['errors']['pola_lainnya_uraian'] ?? null);
+
+        $uraian = '  Memakai kendaraan dinas untuk keperluan pribadi (uji).  ';
+        $v      = $this->data($this->kirim('patch', "kasus/{$id}/isian", ['pola_lainnya_uraian' => $uraian]))['isian']['verifikasi'];
+        $this->assertSame([0, trim($uraian)], [$v['pola_perkiraan'], $v['pola_lainnya_uraian']], 'dirapikan');
+
+        $v = $this->data($this->kirim('patch', "kasus/{$id}/isian", ['pola_perkiraan' => 4]))['isian']['verifikasi'];
+        $this->assertSame([4, null], [$v['pola_perkiraan'], $v['pola_lainnya_uraian']], 'ganti pola mengosongkan uraian');
+
+        $this->data($this->kirim('patch', "kasus/{$id}/isian", ['pola_perkiraan' => 0, 'pola_lainnya_uraian' => str_repeat('é', 200)]));
+        $data = $this->data($this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 2]));
+        $this->assertSame(3, $data['kasus']['tahap']);
+        $this->assertSame(str_repeat('é', 200), $data['isian']['verifikasi']['pola_lainnya_uraian'], '200 karakter multibyte');
+    }
+
     public function testLanjutMembawaKasusKeTahap3(): void
     {
         $id = $this->keTahap2();

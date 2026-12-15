@@ -153,6 +153,8 @@ export interface Verifikasi {
   hasil: HasilVerifikasi | null
   kewenangan: string | null
   pola_perkiraan: number | null
+  /** Uraian perbuatan bila pola = 0 "Di luar Tabel 1 (lainnya)" (K-46, DBV-505). */
+  pola_lainnya_uraian: string | null
   kode_alasan: string | null
   tujuan_pengalihan: string | null
   benturan: 'tidak' | 'ada' | null
@@ -184,6 +186,8 @@ export interface Pemeriksaan {
   pelaksanaan: 'bap' | 'tanpa' | null
   indikasi_pidana: 'ada' | 'tidak' | null
   pola_utama: number | null
+  /** Uraian perbuatan bila pola utama = 0 "Di luar Tabel 1 (lainnya)" (K-46, DBV-505). */
+  pola_lainnya_uraian: string | null
   pola_pendukung: number[]
   keterkaitan: string | null
   rekomendasi: 'terbukti' | 'tidak_terbukti' | null

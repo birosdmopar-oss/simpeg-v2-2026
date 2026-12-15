@@ -66,12 +66,13 @@ const referensi: ReferensiDisiplin = {
   pola: [
     { kode: 5, label: 'Mengintervensi promosi, mutasi, seleksi' },
     { kode: 6, label: 'Menggunakan rantai komando' },
-    { kode: 0, label: 'Tidak terkait Tabel 1 (pelanggaran disiplin lain)' },
+    { kode: 0, label: 'Di luar Tabel 1 (lainnya)' },
   ],
   keterkaitan: [
     { kode: 'sangat_kuat', label: 'Sangat kuat' },
     { kode: 'kuat', label: 'Kuat' },
     { kode: 'pendukung', label: 'Pendukung' },
+    { kode: 'tidak_terkait', label: 'Tidak terkait Tabel 1' },
   ],
   kode_alasan: [
     ...referensiDasar.kode_alasan,
@@ -103,6 +104,7 @@ const pemeriksaan = (ubah: Partial<Pemeriksaan> = {}): Pemeriksaan => ({
   pelaksanaan: null,
   indikasi_pidana: null,
   pola_utama: 5,
+  pola_lainnya_uraian: null,
   pola_pendukung: [],
   keterkaitan: null,
   rekomendasi: null,
@@ -603,5 +605,55 @@ describe('Biro Keuangan: tampilan baca saja tidak berubah', () => {
     await pasang(d, ['keuangan'])
     expect(q('[data-testid="disiplin-panel-tahap"]')).toBeNull()
     expect(q('[data-testid="disiplin-isian-keputusan"]')).toBeNull()
+  })
+})
+
+describe('K-46 pola "Di luar Tabel 1 (lainnya)" di Tahap 3 dan ringkasan Tahap 4', () => {
+  const lainnya = (ubah: Partial<Pemeriksaan> = {}) =>
+    pemeriksaan({ pola_utama: 0, keterkaitan: 'tidak_terkait', saran_ketentuan: [], pelaksanaan: 'bap', indikasi_pidana: 'tidak', ...ubah })
+
+  it('pola 0: uraian wajib dengan penghitung, keterkaitan terkunci "Tidak terkait Tabel 1", saran Tabel 1 diganti catatan', async () => {
+    await pasang(detail(3, { pemeriksaan: lainnya() }))
+    const uraian = q<HTMLTextAreaElement>('[data-testid="disiplin-p-pola-uraian"]')!
+    expect(uraian.getAttribute('aria-required')).toBe('true')
+    expect(document.querySelector(`label[for="${uraian.id}"]`)!.textContent).toContain('Uraian perbuatan (di luar Tabel 1)')
+    expect(document.body.textContent).toContain('0/200')
+
+    const ket = q('[data-testid="disiplin-p-keterkaitan"]')!
+    expect(ket.querySelector('[role="combobox"]')!.textContent?.trim()).toBe('Tidak terkait Tabel 1')
+    expect(ket.querySelector('[role="combobox"]')!.hasAttribute('disabled'), 'keterkaitan terkunci').toBe(true)
+    expect(ket.textContent).toContain('Mengikuti pola di luar Tabel 1.')
+
+    expect(q('[data-testid="disiplin-ket-saran"]')).toBeNull()
+    expect(q('[data-testid="disiplin-ket-pola-lainnya"]')!.textContent).toContain('Ketentuan diisi manual')
+    expect(q('[data-testid="disiplin-ket-pasal"]'), 'tambah ketentuan manual tetap ada').not.toBeNull()
+  })
+
+  it('pola 1..13: "Tidak terkait Tabel 1" tidak ditawarkan, uraian tidak tampil', async () => {
+    await pasang(detail(3))
+    expect(opsiSelect('disiplin-p-keterkaitan')).toEqual(['Sangat kuat', 'Kuat', 'Pendukung'])
+    expect(q('[data-testid="disiplin-p-pola-uraian"]')).toBeNull()
+  })
+
+  it('uraian disimpan saat blur (dirapikan); galat 422 tampil di kolomnya', async () => {
+    const d = detail(3, { pemeriksaan: lainnya() })
+    await pasang(d)
+    svc.isian.mockRejectedValueOnce(
+      galatApi(422, { message: 'Isian tidak valid.', errors: { pola_lainnya_uraian: ['Uraian perbuatan maksimal 200 karakter.'] } }),
+    )
+    const uraian = q<HTMLTextAreaElement>('[data-testid="disiplin-p-pola-uraian"]')!
+    uraian.value = '  Memakai kendaraan dinas untuk keperluan pribadi (uji).  '
+    uraian.dispatchEvent(new Event('input'))
+    uraian.dispatchEvent(new Event('blur'))
+    await flushPromises()
+    expect(svc.isian).toHaveBeenCalledWith(7, 3, { pola_lainnya_uraian: 'Memakai kendaraan dinas untuk keperluan pribadi (uji).' })
+    expect(document.body.textContent).toContain('Uraian perbuatan maksimal 200 karakter.')
+  })
+
+  it('Tahap 4: ringkasan menampilkan "Di luar Tabel 1 (lainnya): <uraian>" dan keterkaitan "Tidak terkait Tabel 1"', async () => {
+    await pasang(detail(4, { pemeriksaan: lainnya({ pola_lainnya_uraian: 'Memakai kendaraan dinas (uji)', rekomendasi: 'terbukti', dampak: 'unit' }) }))
+    const teks = document.body.textContent!
+    expect(teks).toContain('Di luar Tabel 1 (lainnya): Memakai kendaraan dinas (uji)')
+    expect(teks).toContain('Tidak terkait Tabel 1')
   })
 })
