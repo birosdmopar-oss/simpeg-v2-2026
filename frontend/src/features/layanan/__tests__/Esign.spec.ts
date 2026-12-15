@@ -34,6 +34,7 @@ import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/r
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
 import { useToast } from '@/shared/ui'
 
+import { namaPenandaAtasNama } from '../composables/useCutiAksi'
 import EsignDialog from '../components/EsignDialog.vue'
 import { cutiService } from '../services/cuti.service'
 import type { CutiItem, CutiListResponse } from '../types'
@@ -101,6 +102,14 @@ beforeEach(() => {
   svc.pengingat.mockResolvedValue({ items: [], total: 0 })
   svc.list.mockImplementation(async () => daftar([]))
   svc.esignStatus.mockResolvedValue({ status: 'aktif', pesan: 'Sertifikat elektronik aktif.' })
+})
+
+describe('namaPenandaAtasNama (CR-297)', () => {
+  it('AL lebih dulu; AL kosong → PyB; keduanya kosong → teks umum', () => {
+    expect(namaPenandaAtasNama({ nama_atasan_langsung: 'Atasan Uji', nama_yang_menyetujui: 'Pejabat Uji' })).toBe('Atasan Uji')
+    expect(namaPenandaAtasNama({ nama_atasan_langsung: null, nama_yang_menyetujui: 'Pejabat Uji' })).toBe('Pejabat Uji')
+    expect(namaPenandaAtasNama({ nama_atasan_langsung: null, nama_yang_menyetujui: null })).toBe('pejabat penanda tangan')
+  })
 })
 
 describe('EsignDialog — passphrase', () => {
@@ -443,7 +452,8 @@ describe('CutiPage — TTE atas nama (Q6-40, MAKE-075)', () => {
 
   it('Setujui atas nama final lalu dialog atas nama terbuka; passphrase dikirim dengan atas_nama dan tidak tertinggal', async () => {
     svc.list.mockImplementation(async () => daftar([baris(7, { proses_atas_nama: true })]))
-    svc.process.mockResolvedValue({ ...baris(7, { esign_atas_nama: true }), nama_yang_menyetujui: 'Pejabat Uji' } as CutiItem)
+    // CR-297: surat yang difinalkan Super Admin ditandatangani Atasan Langsung.
+    svc.process.mockResolvedValue({ ...baris(7, { esign_atas_nama: true }), nama_atasan_langsung: 'Atasan Uji', nama_yang_menyetujui: 'Pejabat Uji' } as CutiItem)
     svc.esign.mockResolvedValue(baris(7))
     const wrapper = await mountPage(Role.SUPER_ADMIN)
 
@@ -456,7 +466,8 @@ describe('CutiPage — TTE atas nama (Q6-40, MAKE-075)', () => {
     expect(svc.process).toHaveBeenCalledWith(7, expect.objectContaining({ aksi: 'setujui', atas_nama: true }))
     expect(svc.esignStatus).toHaveBeenCalledWith(7, true)
     expect(q('[data-testid="esign-dialog"]')).not.toBeNull()
-    expect(q('[data-testid="esign-atas-nama"]')?.textContent).toContain('Pejabat Uji')
+    expect(q('[data-testid="esign-atas-nama"]')?.textContent).toContain('Atasan Uji')
+    expect(q('[data-testid="esign-atas-nama"]')?.textContent).not.toContain('Pejabat Uji')
 
     ketik('[data-testid="esign-passphrase"] input', PASS)
     q<HTMLButtonElement>('[data-testid="esign-confirm"]')!.click()
