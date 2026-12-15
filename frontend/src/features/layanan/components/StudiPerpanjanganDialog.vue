@@ -72,6 +72,7 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
 
 <template>
   <UiFormDialog
+    :tahan="busy"
     :open="open"
     :title="`${edit ? 'Ubah' : 'Tambah'} Perpanjangan`"
     :description="`Perpanjangan untuk Tugas Belajar ${induk.nama ?? induk.nip}.`"
@@ -99,8 +100,8 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
       </div>
     </form>
 
-    <template #footer>
-      <UiButton variant="secondary" appearance="soft" :disabled="busy" @click="tutup">Batal</UiButton>
+    <template #footer="{ tutup: mintaTutup }">
+      <UiButton variant="secondary" appearance="soft" :disabled="busy" @click="mintaTutup">Batal</UiButton>
       <UiButton type="submit" form="tb-perpanjangan-form" :disabled="busy" data-testid="tb-perpanjangan-simpan">{{ busy ? 'Menyimpan…' : 'Simpan' }}</UiButton>
     </template>
   </UiFormDialog>

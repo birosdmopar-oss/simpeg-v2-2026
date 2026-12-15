@@ -24,6 +24,7 @@ import { CircleAlert, File as FileIcon, FileText, Paperclip, Upload } from 'luci
 import { computed, onBeforeUnmount, ref, useId } from 'vue'
 
 import { fileExtension, fileExtensionError } from '@/shared/utils/fileExtension'
+import { useTandaiIsian } from './dialogTutup'
 
 const props = withDefaults(
   defineProps<{
@@ -41,6 +42,8 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{ change: [file: File | null] }>()
+// CR-295: perubahan oleh pengguna menandai formulir modal "terisi/diubah" (tanpa peristiwa asli yang bisa ditangkap).
+const tandaiIsian = useTandaiIsian()
 
 const id = useId()
 const input = ref<HTMLInputElement | null>(null)
@@ -104,6 +107,7 @@ function proses(file: File | null): void {
   if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext) && typeof URL.createObjectURL === 'function') {
     pratinjau.value = URL.createObjectURL(file)
   }
+  tandaiIsian()
   emit('change', file)
 }
 

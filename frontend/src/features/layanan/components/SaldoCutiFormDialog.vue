@@ -107,6 +107,7 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
 
 <template>
   <UiFormDialog
+    :tahan="busy"
     :open="open"
     :title="`${edit ? 'Ubah' : 'Tambah'} Saldo Cuti`"
     description="Batas tiap kolom dicek oleh sistem saat disimpan. Target semua pegawai melewati pegawai yang sudah punya saldo tahun itu."
@@ -150,8 +151,8 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
         Untuk target semua pegawai, baris yang sudah ada untuk tahun ini dilewati dan ditampilkan setelah simpan.
       </UiNotice>
     </form>
-    <template #footer>
-      <UiButton type="button" variant="secondary" appearance="soft" :disabled="busy" @click="tutup">Batal</UiButton>
+    <template #footer="{ tutup: mintaTutup }">
+      <UiButton type="button" variant="secondary" appearance="soft" :disabled="busy" @click="mintaTutup">Batal</UiButton>
       <UiButton type="submit" form="saldo-form" :loading="busy" data-testid="saldo-simpan">Simpan</UiButton>
     </template>
   </UiFormDialog>

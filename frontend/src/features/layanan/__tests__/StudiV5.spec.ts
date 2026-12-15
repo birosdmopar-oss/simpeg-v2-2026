@@ -9,6 +9,8 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { konfirmasiTutup, setujuTutupFormulir } from '@/shared/ui/__tests__/dialogTutup.helpers'
+
 vi.mock('../services/studi.service', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../services/studi.service')>()
   const layanan = {
@@ -468,8 +470,12 @@ describe('CR-251 dialog V5 — keyboard & ARIA', () => {
     await flushPromises()
     expect(dialog.textContent).toContain('11/255 byte')
 
+    // CR-295: alasan sudah diisi → Esc meminta konfirmasi dulu; "Tutup" baru menutup.
     dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await flushPromises()
+    expect(wrapper.emitted('update:open')).toBeUndefined()
+    expect(konfirmasiTutup()).not.toBeNull()
+    await setujuTutupFormulir()
     expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false])
   })
 

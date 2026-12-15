@@ -7,7 +7,7 @@
  */
 import { formatTanggalIndonesia as tgl } from '@/shared/utils/dateTime'
 import { Plus, Trash2, X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
+import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
 import { computed, reactive, ref, watch } from 'vue'
 
 import { Role } from '@/features/auth/types'
@@ -18,6 +18,8 @@ import { UiButton, UiNotice, UiTextField } from '@/shared/ui'
 import { describeApiError } from '../services/apiErrors'
 import { lkhService } from '../services/lkh.service'
 import type { LkhItem, LkhKegiatan, LkhOpsi } from '../types'
+import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
+import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 const props = defineProps<{ open: boolean; opsi: LkhOpsi | null; row: LkhItem | null }>()
 const emit = defineEmits<{ 'update:open': [value: boolean]; saved: [row: LkhItem] }>()
@@ -107,10 +109,10 @@ const KOLOM: { key: keyof LkhKegiatan; label: string; type?: string }[] = [
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="(v) => (v ? emit('update:open', true) : tutup())">
+  <UiDialogRoot v-slot="{ tutup: mintaTutup }" :tahan="busy" :open="open" @update:open="(v) => (v ? emit('update:open', true) : tutup())">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
+      <UiDialogContent
         class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-4xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
         data-testid="lkh-dialog"
       >
@@ -191,11 +193,11 @@ const KOLOM: { key: keyof LkhKegiatan; label: string; type?: string }[] = [
           <UiNotice v-if="umum" tone="danger" data-testid="lkh-error">{{ umum }}</UiNotice>
 
           <div class="flex justify-end gap-2">
-            <UiButton type="button" variant="secondary" appearance="soft" :disabled="busy" @click="tutup">Batal</UiButton>
+            <UiButton type="button" variant="secondary" appearance="soft" :disabled="busy" @click="mintaTutup">Batal</UiButton>
             <UiButton type="submit" :loading="busy" data-testid="lkh-simpan">Simpan</UiButton>
           </div>
         </form>
-      </DialogContent>
+      </UiDialogContent>
     </DialogPortal>
-  </DialogRoot>
+  </UiDialogRoot>
 </template>

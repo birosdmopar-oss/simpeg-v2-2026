@@ -12,7 +12,7 @@
  *   → pesan BE + `petugas/saya` disegarkan; 422 per kolom → galat kolom; 422 `ekspor_terlalu_besar` → pesan BE.
  */
 import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
+import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
 import { computed, reactive, ref, watch } from 'vue'
 
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
@@ -25,6 +25,8 @@ import { hariIniWib, TEKS_EKSPOR } from '../constants'
 import { kodeGalat } from '../services/master.service'
 import { tiketHaloService } from '../services/tiket.service'
 import { muatPetugasSaya } from '../stores/haloSimpeg'
+import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
+import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ 'update:open': [value: boolean]; berhasil: [nama: string] }>()
@@ -108,10 +110,10 @@ async function onSubmit(): Promise<void> {
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="emit('update:open', $event)">
+  <UiDialogRoot :open="open" @update:open="emit('update:open', $event)">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
+      <UiDialogContent
         class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
         data-testid="halo-ekspor-dialog"
       >
@@ -159,7 +161,7 @@ async function onSubmit(): Promise<void> {
             <UiButton type="submit" :disabled="mengunduh" data-testid="halo-ekspor-kirim">{{ mengunduh ? 'Mengekspor...' : 'Ekspor Excel' }}</UiButton>
           </div>
         </form>
-      </DialogContent>
+      </UiDialogContent>
     </DialogPortal>
-  </DialogRoot>
+  </UiDialogRoot>
 </template>

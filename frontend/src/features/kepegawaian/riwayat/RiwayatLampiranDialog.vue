@@ -42,6 +42,7 @@ const emit = defineEmits<{ 'update:open': [value: boolean] }>()
     :description="config.title"
     size="lg"
     testid="riwayat-lampiran-dialog"
+    :dirty="false"
     @update:open="emit('update:open', $event)"
   >
     <div v-if="ringkasan.length" class="mb-6 grid gap-x-6 gap-y-4 md:grid-cols-2" data-testid="riwayat-lampiran-ringkasan">

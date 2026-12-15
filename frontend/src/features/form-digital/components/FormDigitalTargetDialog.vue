@@ -4,7 +4,7 @@
  * Baca-saja; berhalaman; filter sudah/belum.
  */
 import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
+import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
 import { computed, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
@@ -13,6 +13,8 @@ import { UiSelect, UiTableSkeleton } from '@/shared/ui'
 
 import { formDigitalService } from '../services/formDigital.service'
 import type { BarisTarget, FormRingkas } from '../types'
+import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
+import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 const props = defineProps<{ row: FormRingkas | null }>()
 const emit = defineEmits<{ close: [] }>()
@@ -80,10 +82,10 @@ function goTo(n: number): void {
 </script>
 
 <template>
-  <DialogRoot v-model:open="open">
+  <UiDialogRoot v-model:open="open" :dirty="false">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
+      <UiDialogContent
         class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
         data-testid="form-digital-target"
       >
@@ -134,7 +136,7 @@ function goTo(n: number): void {
             <button type="button" class="rounded-md border border-slate-300 px-3 py-1.5 disabled:opacity-40" :disabled="page >= totalPages" @click="goTo(page + 1)">Berikutnya</button>
           </div>
         </div>
-      </DialogContent>
+      </UiDialogContent>
     </DialogPortal>
-  </DialogRoot>
+  </UiDialogRoot>
 </template>

@@ -16,6 +16,7 @@ import { computed, ref, useId } from 'vue'
 import UiBadge from './UiBadge.vue'
 import UiCheckbox from './UiCheckbox.vue'
 import UiSearchInput from './UiSearchInput.vue'
+import { useTandaiIsian } from './dialogTutup'
 
 export interface OpsiPilihBanyak {
   id: number
@@ -44,6 +45,8 @@ const props = withDefaults(
   { placeholderCari: undefined, petunjuk: undefined, cari: true, required: false, disabled: false, error: undefined, testid: undefined },
 )
 const emit = defineEmits<{ 'update:modelValue': [value: number[]] }>()
+// CR-295: perubahan oleh pengguna menandai formulir modal "terisi/diubah" (tanpa peristiwa asli yang bisa ditangkap).
+const tandaiIsian = useTandaiIsian()
 
 const uid = useId()
 const idPetunjuk = `${uid}-petunjuk`
@@ -64,6 +67,7 @@ function ubah(id: number, centang: boolean): void {
   // Urutan opsi, lalu id terpilih yang tidak ada di opsi tetap dipertahankan.
   const dariOpsi = props.opsi.map((o) => o.id).filter((x) => set.has(x))
   const lain = props.modelValue.filter((x) => set.has(x) && !dariOpsi.includes(x))
+  tandaiIsian()
   emit('update:modelValue', [...dariOpsi, ...lain])
 }
 </script>

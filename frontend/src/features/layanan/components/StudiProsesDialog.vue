@@ -88,6 +88,7 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
 
 <template>
   <UiFormDialog
+    :tahan="busy"
     :open="open"
     :title="`${judulAksi} ${cfg.judul}`"
     :description="aksi === 'setujui' ? 'Isi data SK. Persetujuan bersifat final.' : 'Tulis alasan penolakan untuk pegawai.'"
@@ -132,8 +133,8 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
       </div>
     </form>
 
-    <template #footer>
-      <UiButton variant="secondary" appearance="soft" :disabled="busy" @click="tutup">Batal</UiButton>
+    <template #footer="{ tutup: mintaTutup }">
+      <UiButton variant="secondary" appearance="soft" :disabled="busy" @click="mintaTutup">Batal</UiButton>
       <UiButton type="submit" :form="`${cfg.testid}-proses-form`" :disabled="busy" :data-testid="`${cfg.testid}-proses-simpan`">{{ busy ? 'Memproses…' : judulAksi }}</UiButton>
     </template>
   </UiFormDialog>

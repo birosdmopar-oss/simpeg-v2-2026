@@ -4,12 +4,14 @@
  * isi hanya kolom `integrasi_log` dari backend (`pesan` sudah teredaksi saat ditulis, BP-5).
  */
 import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
+import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
 import { computed } from 'vue'
 
 import { UiBadge } from '@/shared/ui'
 
 import { formatWaktuWib, LABEL_ARAH, LABEL_STATUS, labelLayanan, type LogIntegrasiRow } from '../integrasi.types'
+import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
+import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 const props = defineProps<{ open: boolean; row: LogIntegrasiRow | null }>()
 const emit = defineEmits<{ 'update:open': [open: boolean] }>()
@@ -35,10 +37,10 @@ const rincian = computed<{ label: string; nilai: string }[]>(() => {
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="emit('update:open', $event)">
+  <UiDialogRoot :open="open" @update:open="emit('update:open', $event)">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
+      <UiDialogContent
         class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
         data-testid="integrasi-log-detail"
       >
@@ -69,7 +71,7 @@ const rincian = computed<{ label: string; nilai: string }[]>(() => {
             </p>
           </div>
         </template>
-      </DialogContent>
+      </UiDialogContent>
     </DialogPortal>
-  </DialogRoot>
+  </UiDialogRoot>
 </template>

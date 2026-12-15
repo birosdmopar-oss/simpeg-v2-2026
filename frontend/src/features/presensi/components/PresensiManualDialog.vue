@@ -85,6 +85,7 @@ async function simpan(event: Event): Promise<void> {
 <template>
   <!-- CR-273: kerangka dialog V5 (Figma Fase 5 A-02 "Dialog Tambah/Edit Presensi"): isian label-kiri, Batal abu + Simpan navy. -->
   <UiFormDialog
+    :tahan="menyimpan"
     :open="open"
     :title="isEdit ? 'Edit Presensi' : 'Tambah Presensi'"
     :description="isEdit ? 'NIP dan tanggal tidak dapat diubah.' : 'Presensi manual tidak dibatasi jendela waktu maupun lokasi.'"
@@ -143,8 +144,8 @@ async function simpan(event: Event): Promise<void> {
       />
       <p class="text-[0.75rem] leading-4 text-v5-text-muted">Isi minimal salah satu jam. Kosongkan untuk menghapus jam tersebut.</p>
     </form>
-    <template #footer>
-      <UiButton type="button" variant="secondary" appearance="v5" :disabled="menyimpan" @click="emit('update:open', false)">Batal</UiButton>
+    <template #footer="{ tutup: mintaTutup }">
+      <UiButton type="button" variant="secondary" appearance="v5" :disabled="menyimpan" @click="mintaTutup">Batal</UiButton>
       <UiButton type="submit" form="presensi-manual-form" :loading="menyimpan" data-testid="presensi-manual-simpan">Simpan</UiButton>
     </template>
   </UiFormDialog>

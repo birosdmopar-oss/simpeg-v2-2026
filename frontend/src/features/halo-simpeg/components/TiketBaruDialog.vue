@@ -6,7 +6,7 @@
  * Pesan galat yang sudah tampil di kolom tidak diulang di notice atas form (pola CR-134 T-02).
  */
 import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
+import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
 import { computed, reactive, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
@@ -21,6 +21,8 @@ import { kategoriHaloService } from '../services/master.service'
 import { buatTiket } from '../stores/tiket'
 import type { KategoriOpsi, TiketDetail } from '../types'
 import { TEKS_SUKSES_TIKET_BARU } from '../constants'
+import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
+import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ 'update:open': [value: boolean]; dibuat: [tiket: TiketDetail, pesan: string] }>()
@@ -129,10 +131,10 @@ async function onSubmit(): Promise<void> {
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="emit('update:open', $event)">
+  <UiDialogRoot :open="open" @update:open="emit('update:open', $event)">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
+      <UiDialogContent
         class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
         data-testid="halo-tiket-baru-dialog"
         @close-auto-focus="(e: Event) => berhasil && e.preventDefault()"
@@ -191,7 +193,7 @@ async function onSubmit(): Promise<void> {
             <UiButton type="submit" :disabled="submitting" data-testid="halo-tiket-baru-kirim">{{ submitting ? 'Mengirim...' : 'Kirim' }}</UiButton>
           </div>
         </form>
-      </DialogContent>
+      </UiDialogContent>
     </DialogPortal>
-  </DialogRoot>
+  </UiDialogRoot>
 </template>

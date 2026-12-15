@@ -7,6 +7,8 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { konfirmasiTutup, setujuTutupFormulir } from '@/shared/ui/__tests__/dialogTutup.helpers'
+
 vi.mock('../services/cuti.service', () => ({
   cutiService: {
     list: vi.fn(),
@@ -133,8 +135,29 @@ describe('EsignDialog — passphrase', () => {
     await flushPromises()
     expect(wrapper.emitted('confirm')?.[0]).toEqual([PASS])
 
+    // CR-295 R1: sesudah kirim passphrase dikosongkan → Esc langsung menutup, tanpa konfirmasi.
     dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await flushPromises()
+    expect(konfirmasiTutup()).toBeNull()
+    expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false])
+  })
+
+  it('CR-295: passphrase sudah diketik tetapi belum dikirim → Esc meminta konfirmasi dulu; "Tutup" baru menutup', async () => {
+    const wrapper = await bukaDialog()
+    ketik('[data-testid="esign-passphrase"] input', PASS)
+    q('[role="dialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(wrapper.emitted('update:open')).toBeUndefined()
+    expect(konfirmasiTutup()).not.toBeNull()
+    await setujuTutupFormulir()
+    expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false])
+  })
+
+  it('CR-295: Esc pada dialog tanpa isian langsung menutup', async () => {
+    const wrapper = await bukaDialog()
+    q('[role="dialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(konfirmasiTutup()).toBeNull()
     expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false])
   })
 
@@ -143,6 +166,28 @@ describe('EsignDialog — passphrase', () => {
     q('[role="dialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await flushPromises()
     expect(wrapper.emitted('update:open')).toBeUndefined()
+  })
+
+  it('CR-295 R1: selama memuat, Esc pada dialog yang sudah diisi diabaikan seluruhnya (tanpa konfirmasi, tanpa update:open)', async () => {
+    const wrapper = await bukaDialog()
+    ketik('[data-testid="esign-passphrase"] input', PASS)
+    await wrapper.setProps({ loading: true })
+    q('[role="dialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(konfirmasiTutup()).toBeNull()
+    expect(wrapper.emitted('update:open')).toBeUndefined()
+  })
+
+  it('CR-295 R1: sesudah kirim (passphrase dikosongkan), Batal/Esc tidak lagi meminta konfirmasi', async () => {
+    const wrapper = await bukaDialog()
+    ketik('[data-testid="esign-passphrase"] input', PASS)
+    q<HTMLButtonElement>('[data-testid="esign-confirm"]')!.click()
+    await flushPromises()
+    await wrapper.setProps({ errors: { passphrase: 'Passphrase salah.' } })
+    q('[role="dialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(konfirmasiTutup()).toBeNull()
+    expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false])
   })
 
   it('CR-250 galat: aria-invalid pada input, pesan server di V5 Alert, passphrase kosong sesudah galat', async () => {

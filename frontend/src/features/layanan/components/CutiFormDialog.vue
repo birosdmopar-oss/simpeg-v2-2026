@@ -252,6 +252,7 @@ const pesan = (k: string): string | undefined => errors.value[k] || kalkulator.g
 
 <template>
   <UiFormDialog
+    :tahan="busy"
     :open="open"
     :title="`${edit ? 'Ubah' : 'Ajukan'} Cuti`"
     description="Lama cuti dan sisa kuota dihitung oleh sistem; keputusan akhir tetap pada validasi server saat disimpan."
@@ -441,8 +442,8 @@ const pesan = (k: string): string | undefined => errors.value[k] || kalkulator.g
       />
     </template>
 
-    <template #footer>
-      <UiButton type="button" appearance="soft" variant="secondary" :disabled="busy" @click="tutup">Batal</UiButton>
+    <template #footer="{ tutup: mintaTutup }">
+      <UiButton type="button" appearance="soft" variant="secondary" :disabled="busy" @click="mintaTutup">Batal</UiButton>
       <UiButton type="submit" form="cuti-form" :loading="busy" :disabled="!bisaDiisi || memuatOpsi" data-testid="cuti-simpan">Simpan</UiButton>
     </template>
   </UiFormDialog>

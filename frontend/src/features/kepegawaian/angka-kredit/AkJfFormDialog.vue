@@ -5,7 +5,7 @@
  * ruang terkunci (tampil saja), hanya Angka Kredit (legacy :128-144). Galat 422 server dipetakan ke isian.
  */
 import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
+import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
 import { computed, reactive, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
@@ -14,6 +14,8 @@ import { FORM_ACTIONS_CLASS, FORM_ALERT_CLASS, FORM_GRID_CLASS, FORM_WIDE_CLASS 
 import UiButton from '@/shared/ui/UiButton.vue'
 
 import { akJfService, type AkJfJabatan, type AkJfOpsi, type AkJfRow } from './akJf.service'
+import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
+import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 const props = defineProps<{ open: boolean; row: AkJfRow | null }>()
 const emit = defineEmits<{ 'update:open': [value: boolean]; saved: [row: AkJfRow] }>()
@@ -122,10 +124,10 @@ async function onSubmit(event: Event): Promise<void> {
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="emit('update:open', $event)">
+  <UiDialogRoot :open="open" @update:open="emit('update:open', $event)">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
+      <UiDialogContent
         class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
         data-testid="ak-jf-dialog"
       >
@@ -227,7 +229,7 @@ async function onSubmit(event: Event): Promise<void> {
             <UiButton type="submit" :disabled="submitting" data-testid="ak-jf-save">{{ submitting ? 'Menyimpan...' : 'Simpan' }}</UiButton>
           </div>
         </form>
-      </DialogContent>
+      </UiDialogContent>
     </DialogPortal>
-  </DialogRoot>
+  </UiDialogRoot>
 </template>

@@ -23,6 +23,7 @@ import { PopoverAnchor, PopoverContent, PopoverPortal, PopoverRoot } from 'radix
 import { computed, nextTick, onBeforeUnmount, ref, useAttrs, useId, watch } from 'vue'
 
 import { hasWidthClass } from './widthClass'
+import { useTandaiIsian } from './dialogTutup'
 
 export type SelectOption = { value: string | number; label: string; disabled?: boolean }
 
@@ -71,6 +72,8 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{ 'update:modelValue': [value: string]; blur: [] }>()
+// CR-295: perubahan oleh pengguna menandai formulir modal "terisi/diubah" (tanpa peristiwa asli yang bisa ditangkap).
+const tandaiIsian = useTandaiIsian()
 
 /** `w-full` hanya bila pemanggil tidak memberi kelas lebar (mis. `w-52` di baris filter), CR-060. */
 const attrs = useAttrs()
@@ -159,7 +162,10 @@ function closeList(refocus = false): void {
 
 function choose(item: Item | undefined): void {
   if (!item || item.disabled) return
-  if (item.value !== current.value) emit('update:modelValue', item.value)
+  if (item.value !== current.value) {
+    tandaiIsian()
+    emit('update:modelValue', item.value)
+  }
   closeList(true)
 }
 

@@ -11,7 +11,7 @@
  *   `peringatan` (S8) diteruskan ke pemanggil (`saved`).
  */
 import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
+import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
@@ -24,6 +24,8 @@ import { cariKandidatSchema, petugasFormSchema } from '../../schemas'
 import { kategoriHaloService, petugasHaloService } from '../../services/master.service'
 import type { KategoriOpsi, Petugas, PetugasKandidat, StatusMaster } from '../../types'
 import { BATAS_MASTER } from '../../constants'
+import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
+import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 const props = defineProps<{ open: boolean; row: Petugas | null }>()
 const emit = defineEmits<{ 'update:open': [value: boolean]; saved: [peringatan: string | null] }>()
@@ -179,10 +181,10 @@ async function onSubmit(): Promise<void> {
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="emit('update:open', $event)">
+  <UiDialogRoot :open="open" @update:open="emit('update:open', $event)">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
+      <UiDialogContent
         class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
         data-testid="halo-petugas-dialog"
       >
@@ -241,7 +243,7 @@ async function onSubmit(): Promise<void> {
             <UiButton type="submit" :disabled="submitting" data-testid="halo-petugas-simpan">{{ submitting ? 'Menyimpan...' : 'Simpan' }}</UiButton>
           </div>
         </form>
-      </DialogContent>
+      </UiDialogContent>
     </DialogPortal>
-  </DialogRoot>
+  </UiDialogRoot>
 </template>

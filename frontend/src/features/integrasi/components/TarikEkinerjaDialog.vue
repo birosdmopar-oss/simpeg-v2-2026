@@ -8,7 +8,7 @@
  * - `skp_periodik`: tarik SKP periodik satu bulan; bulan kosong = periode terpilih otomatis (sama dengan cron).
  */
 import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
+import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
 import { computed, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
@@ -16,6 +16,8 @@ import { UiButton, UiRadioGroup, UiTextField } from '@/shared/ui'
 
 import type { JenisTarikEkinerja, TarikEkinerjaHasil, TarikEkinerjaPayload } from '../integrasi.types'
 import { logIntegrasiService } from '../services/logIntegrasi.service'
+import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
+import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ 'update:open': [open: boolean]; queued: [hasil: TarikEkinerjaHasil] }>()
@@ -81,10 +83,10 @@ async function kirim(): Promise<void> {
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="emit('update:open', $event)">
+  <UiDialogRoot :open="open" @update:open="emit('update:open', $event)">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
+      <UiDialogContent
         class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
         data-testid="integrasi-tarik-dialog"
       >
@@ -131,7 +133,7 @@ async function kirim(): Promise<void> {
             <UiButton type="submit" :loading="loading" data-testid="integrasi-tarik-kirim">Antrekan</UiButton>
           </div>
         </form>
-      </DialogContent>
+      </UiDialogContent>
     </DialogPortal>
-  </DialogRoot>
+  </UiDialogRoot>
 </template>

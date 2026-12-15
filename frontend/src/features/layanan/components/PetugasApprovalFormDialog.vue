@@ -240,6 +240,7 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
 
 <template>
   <UiFormDialog
+    :tahan="busy"
     :open="open"
     :title="`${edit ? 'Ubah' : 'Tambah'} Petugas Approval Cuti`"
     description="Pemohon dan petugas yang memproses cuti pada layanan cuti."
@@ -351,8 +352,8 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
       />
       <PegawaiPicker v-else :nip="isian.nip" label="Pegawai Petugas" :error="errors.petugas" @pilih="(nip) => (isian.nip = nip)" />
     </form>
-    <template #footer>
-      <UiButton type="button" variant="secondary" appearance="soft" :disabled="busy" @click="tutup">Batal</UiButton>
+    <template #footer="{ tutup: mintaTutup }">
+      <UiButton type="button" variant="secondary" appearance="soft" :disabled="busy" @click="mintaTutup">Batal</UiButton>
       <UiButton type="submit" form="pa-form" :loading="busy" :disabled="memuat" data-testid="pa-simpan">Simpan</UiButton>
     </template>
   </UiFormDialog>

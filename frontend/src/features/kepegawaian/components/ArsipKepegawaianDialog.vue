@@ -8,7 +8,7 @@
  * Lihat & unduh: siapa pun yang boleh melihat pegawai. Server tetap menegakkan hak & lingkup.
  */
 import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
+import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
 import { computed, ref } from 'vue'
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
@@ -18,6 +18,8 @@ import { UiSelect, UiTextField } from '@/shared/ui'
 import type { AturanLampiran } from '../types'
 
 import ArsipTable from './ArsipTable.vue'
+import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
+import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 const props = defineProps<{ open: boolean; nip: string; nama: string }>()
 const emit = defineEmits<{ 'update:open': [value: boolean] }>()
@@ -73,10 +75,10 @@ const isianStatus = computed<Record<string, string>>(() => {
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="emit('update:open', $event)">
+  <UiDialogRoot :open="open" :dirty="false" @update:open="emit('update:open', $event)">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
+      <UiDialogContent
         class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-4xl -translate-x-1/2 -translate-y-1/2 space-y-6 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
         data-testid="arsip-kepegawaian"
       >
@@ -123,7 +125,7 @@ const isianStatus = computed<Record<string, string>>(() => {
             title="Arsip Status"
           />
         </div>
-      </DialogContent>
+      </UiDialogContent>
     </DialogPortal>
-  </DialogRoot>
+  </UiDialogRoot>
 </template>

@@ -6,12 +6,17 @@
  * (mis. Reset abu + Terapkan navy). Backdrop sama dengan modal V5 (terang, blur 6).
  *
  * Dibangun di atas radix-vue Dialog seperti `UiFormDialog`: `role="dialog"` berlabel judul, fokus terkunci di dalam
- * panel, Esc / klik backdrop / tombol × menutup (emit `update:open` false), dan fokus kembali ke pemicu saat ditutup.
+ * panel, Esc / tombol × menutup (emit `update:open` false), dan fokus kembali ke pemicu saat ditutup.
+ * CR-295: klik backdrop tidak menutup; aturan tutup + konfirmasi "Tutup formulir?" ada di `UiDialogRoot` (prop `dirty`,
+ * `tahan`; slot `footer` menerima `tutup`).
  * Isi (field, tombol, logika terapkan) milik pemanggil; komponen ini hanya kerangka.
  * Tanpa `description`, `aria-describedby` tidak dipasang (radix kalau tidak akan menunjuk id yang tidak ada).
  */
 import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
+import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
+
+import UiDialogContent from './UiDialogContent.vue'
+import UiDialogRoot from './UiDialogRoot.vue'
 
 withDefaults(
   defineProps<{
@@ -22,8 +27,12 @@ withDefaults(
     /** Label aksesibel tombol × (bawaan "Tutup"). */
     closeLabel?: string
     testid?: string
+    /** CR-295: menimpa deteksi otomatis "formulir terisi/diubah" (lihat `UiDialogRoot`). */
+    dirty?: boolean
+    /** CR-295: abaikan permintaan tutup dari pengguna (mis. selama menyimpan). */
+    tahan?: boolean
   }>(),
-  { description: '', size: 'md', closeLabel: 'Tutup', testid: undefined },
+  { description: '', size: 'md', closeLabel: 'Tutup', testid: undefined, dirty: undefined, tahan: false },
 )
 
 const emit = defineEmits<{ 'update:open': [value: boolean] }>()
@@ -32,10 +41,10 @@ const LEBAR = { sm: 'sm:max-w-[30rem]', md: 'sm:max-w-[40rem]' } as const
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="emit('update:open', $event)">
+  <UiDialogRoot v-slot="{ tutup }" :open="open" :dirty="dirty" :tahan="tahan" @update:open="emit('update:open', $event)">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/20 backdrop-blur-[6px]" data-ui="drawer-overlay" />
-      <DialogContent
+      <UiDialogContent
         class="fixed inset-y-0 right-0 z-50 flex w-full flex-col overflow-hidden border-white/75 bg-white shadow-v5-glass-thick focus:outline-none sm:inset-y-3 sm:right-3 sm:w-[calc(100%-1.5rem)] sm:rounded-v5-xl sm:border"
         :class="LEBAR[size]"
         :data-testid="testid"
@@ -63,13 +72,13 @@ const LEBAR = { sm: 'sm:max-w-[30rem]', md: 'sm:max-w-[40rem]' } as const
         </div>
 
         <div class="scrollbar-slim min-h-0 flex-1 overflow-y-auto px-6 py-5" data-ui="drawer-body">
-          <slot />
+          <slot :tutup="tutup" />
         </div>
 
         <footer v-if="$slots.footer" class="flex shrink-0 flex-wrap justify-end gap-2 border-t border-v5-border-subtle px-6 py-4" data-ui="drawer-footer">
-          <slot name="footer" />
+          <slot name="footer" :tutup="tutup" />
         </footer>
-      </DialogContent>
+      </UiDialogContent>
     </DialogPortal>
-  </DialogRoot>
+  </UiDialogRoot>
 </template>

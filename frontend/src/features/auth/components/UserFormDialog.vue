@@ -293,8 +293,8 @@ const onSubmit = handleSubmit(async (values) => {
       />
     </form>
 
-    <template #footer>
-      <UiButton variant="secondary" data-testid="user-form-cancel" @click="emit('update:open', false)">Batal</UiButton>
+    <template #footer="{ tutup: mintaTutup }">
+      <UiButton variant="secondary" data-testid="user-form-cancel" @click="mintaTutup">Batal</UiButton>
       <UiButton type="submit" :form="formId" :loading="submitting" :disabled="submitting" data-testid="user-form-submit">
         {{ submitting ? 'Menyimpan...' : 'Simpan' }}
       </UiButton>

@@ -10,7 +10,7 @@
  * tampil nonaktif. Server tetap menegakkan izin, lingkup, dan kunci baris (galatnya ditampilkan).
  */
 import { FileSearch, Plus, X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
+import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
 import { computed, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
@@ -28,6 +28,8 @@ import { anakService, LAMPIRAN_AKTE_ANAK } from './anak.service'
 import RiwayatFieldForm from './RiwayatFieldForm.vue'
 import { A, D, N, T, type LampiranDef } from './riwayat.config'
 import type { BerkasMap } from './riwayat.service'
+import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
+import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 const props = defineProps<{
   open: boolean
@@ -60,6 +62,9 @@ const loading = ref(false)
 const failure = ref('')
 const notice = ref<{ tone: 'success' | 'danger'; text: string } | null>(null)
 const mode = ref<Mode>('daftar')
+// CR-295: isian form anak yang sudah disimpan/dibatalkan (kembali ke daftar) tidak lagi dihitung "belum disimpan".
+const akar = ref<InstanceType<typeof UiDialogRoot> | null>(null)
+watch(mode, () => akar.value?.bersihkan())
 const editing = ref<RiwayatRow | null>(null)
 const saving = ref(false)
 const formErrors = ref<RiwayatValidationErrors | null>(null)
@@ -180,10 +185,10 @@ function tanggal(value: unknown): string {
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="emit('update:open', $event)">
+  <UiDialogRoot ref="akar" :open="open" @update:open="emit('update:open', $event)">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
+      <UiDialogContent
         class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
         data-testid="keluarga-anak-dialog"
       >
@@ -270,9 +275,9 @@ function tanggal(value: unknown): string {
           />
           <div class="flex justify-end"><UiButton variant="secondary" appearance="soft" data-testid="anak-kembali" @click="mode = 'daftar'">Kembali</UiButton></div>
         </div>
-      </DialogContent>
+      </UiDialogContent>
     </DialogPortal>
-  </DialogRoot>
+  </UiDialogRoot>
 
   <ConfirmDialog
     :open="deleteOpen"

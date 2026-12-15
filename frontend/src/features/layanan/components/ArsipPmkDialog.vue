@@ -102,11 +102,13 @@ async function hapus(): Promise<void> {
 
 <template>
   <UiFormDialog
+    :tahan="busy"
     :open="open"
     title="Arsip SK PMK"
     :description="`${row ? `SK ${row.no_sk}` : ''} — maksimal 2 MB, minimal satu arsip tersisa.`"
     size="md"
     testid="arsip-pmk-dialog"
+    :dirty="berkas !== null"
     @update:open="(v) => (!busy ? emit('update:open', v) : undefined)"
   >
     <UiNotice v-if="galat" appearance="v5" tone="danger" class="mb-4" data-testid="arsip-pmk-error">{{ galat }}</UiNotice>
@@ -130,8 +132,8 @@ async function hapus(): Promise<void> {
 
     <UiFileField :key="kunci" label="Tambah Arsip SK" :allowed="[...BERKAS.allowed]" :max-mb="BERKAS.maxMb" appearance="dropzone" @change="(f) => (berkas = f)" />
 
-    <template #footer>
-      <UiButton type="button" appearance="soft" variant="secondary" :disabled="busy" @click="emit('update:open', false)">Tutup</UiButton>
+    <template #footer="{ tutup: mintaTutup }">
+      <UiButton type="button" appearance="soft" variant="secondary" :disabled="busy" @click="mintaTutup">Tutup</UiButton>
       <UiButton type="button" :loading="busy" data-testid="arsip-pmk-unggah" @click="unggah">Unggah</UiButton>
     </template>
   </UiFormDialog>

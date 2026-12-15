@@ -6,7 +6,7 @@
  * CR-256: nilai kolom = penanda `{ada, format}` dari server (bukan path); nama unduhan memakai `format`.
  */
 import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
+import { DialogClose, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
 import { ref } from 'vue'
 
 import { UiButton, UiNotice } from '@/shared/ui'
@@ -17,6 +17,8 @@ import type { JenisEngine, RiwayatRow } from '../types'
 import { adaBerkas, penandaBerkas } from './penandaBerkas'
 import { riwayatService } from './riwayat.service'
 import type { BerkasKolomDef } from './usulan.config'
+import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
+import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 const props = defineProps<{
   open: boolean
@@ -64,10 +66,10 @@ async function unduh(kolom: string, label: string): Promise<void> {
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="emit('update:open', $event)">
+  <UiDialogRoot :open="open" @update:open="emit('update:open', $event)">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
+      <UiDialogContent
         class="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
         data-testid="berkas-kolom-dialog"
         :aria-describedby="undefined"
@@ -88,7 +90,7 @@ async function unduh(kolom: string, label: string): Promise<void> {
             <span v-else class="text-slate-400">—</span>
           </li>
         </ul>
-      </DialogContent>
+      </UiDialogContent>
     </DialogPortal>
-  </DialogRoot>
+  </UiDialogRoot>
 </template>

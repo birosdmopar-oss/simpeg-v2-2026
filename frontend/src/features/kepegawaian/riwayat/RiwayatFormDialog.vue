@@ -40,6 +40,7 @@ const KOSONG: Record<string, string> = {}
 
 <template>
   <UiFormDialog
+    v-slot="{ tutup: mintaTutup }"
     :open="open"
     :title="`${initial ? 'Edit' : 'Tambah'} ${config.singular}`"
     description="Kolom bertanda (*) wajib diisi."
@@ -64,7 +65,7 @@ const KOSONG: Record<string, string> = {}
       testid="riwayat"
       appearance="v5"
       @submit="(values, berkas, jamak) => emit('submit', values, berkas, jamak)"
-      @cancel="emit('update:open', false)"
+      @cancel="mintaTutup"
     />
   </UiFormDialog>
 </template>
