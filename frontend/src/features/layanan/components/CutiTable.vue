@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Tabel daftar cuti (tab Cuti Saya / Perlu Persetujuan / Monitoring dan pengingat). Aksi baris lewat ⋮ (AGENTS.md §1,
+ * Tabel daftar cuti (tab Cuti Saya / Monitoring dan pengingat). Aksi baris lewat ⋮ (AGENTS.md §1,
  * `cuti-actions-<id>`), kolom Aksi sticky kanan dengan bayangan saat tergulir (`useStickyActionsShadow`). Status =
  * `StatusLayananBadge` dari data server; stepper tidak ditampilkan di tabel (ada di detail).
  *

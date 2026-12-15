@@ -2,7 +2,7 @@
  * Klien Modul C — Cuti (PRD Fase 4 §6.2–§6.4, README controller Layanan). `api` sudah membuka amplop `{status, data}`
  * (interceptor), jadi service membaca `res.data` langsung — BUKAN `res.data.data` (CR-059). Semua kode/angka dinormalkan
  * di sini (CR-049); halaman menerima nilai bertipe.
- *   GET    cuti?mode=&status=&search=&page=&per_page=   daftar (`items`, `total`, `can_create`)
+ *   GET    cuti?mode=&tindakan=&status=&search=&page=&per_page=   daftar (`items`, `total`, `can_create`)
  *   GET    cuti/{id}                                    detail (+ lampiran, surat, riwayat approval)
  *   POST   cuti/{id}/process                            `{aksi, reason_note?, atas_nama?}`
  *   POST   cuti/{id}/tunda                              tunda pengingat
@@ -36,7 +36,7 @@ import type {
 
 import { flag, normalisasiTampilan, num, teksOrNull } from './normalisasi'
 
-const MODE: readonly ModeCuti[] = ['saya', 'persetujuan', 'admin']
+const MODE: readonly ModeCuti[] = ['saya', 'persetujuan', 'admin', 'monitoring']
 
 export function normalisasiCuti(raw: Record<string, unknown>): CutiItem {
   return {
@@ -205,6 +205,7 @@ export const cutiService = {
     const params: Record<string, string | number> = { mode: query.mode, page: query.page, per_page: query.per_page }
     if (query.status) params.status = query.status
     if (query.search) params.search = query.search
+    if (query.tindakan) params.tindakan = 1
     const { data } = await api.get<Record<string, unknown>>('/cuti', { params })
     return {
       items: daftarRecord(data.items).map(normalisasiCuti),

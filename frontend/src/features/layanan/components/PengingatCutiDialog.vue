@@ -3,6 +3,7 @@
  * Pengingat cuti (PRD §6.4.7): daftar pengajuan yang menunggu persetujuan pemanggil dan belum ditunda
  * (`GET cuti/pengingat`). Tiap baris: "Proses" (buka detail) dan "Tunda" (hanya bila `aksi.tunda` dari server).
  * Tombol di dalam dialog (bukan baris tabel), jadi bukan menu ⋮. Pemanggil menutup/menyaring daftar setelah Tunda.
+ * CR-305: tombol "Lihat di Monitoring" (`monitoring`) membuka tab Monitoring halaman Cuti dengan filter "Perlu tindakan saya".
  */
 import { formatTanggalIndonesia as tgl } from '@/shared/utils/dateTime'
 import { X } from 'lucide-vue-next'
@@ -18,7 +19,7 @@ import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 withDefaults(defineProps<{ open: boolean; items: CutiItem[]; busyId?: number | null; error?: string }>(), { busyId: null, error: '' })
 
-const emit = defineEmits<{ 'update:open': [value: boolean]; proses: [row: CutiItem]; tunda: [row: CutiItem] }>()
+const emit = defineEmits<{ 'update:open': [value: boolean]; proses: [row: CutiItem]; tunda: [row: CutiItem]; monitoring: [] }>()
 
 const periode = (r: CutiItem): string => (r.tgl_mulai === r.tgl_akhir ? tgl(r.tgl_mulai) : `${tgl(r.tgl_mulai)} s.d. ${tgl(r.tgl_akhir)}`)
 </script>
@@ -76,6 +77,10 @@ const periode = (r: CutiItem): string => (r.tgl_mulai === r.tgl_akhir ? tgl(r.tg
             </li>
           </ul>
         </div>
+
+        <footer class="flex justify-end">
+          <UiButton appearance="v5" variant="secondary" data-testid="pengingat-monitoring" @click="emit('monitoring')">Lihat di Monitoring</UiButton>
+        </footer>
       </UiDialogContent>
     </DialogPortal>
   </UiDialogRoot>

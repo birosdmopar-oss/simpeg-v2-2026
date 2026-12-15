@@ -3,7 +3,7 @@
  * Pengingat persetujuan cuti setelah login (PRD §6.4.7, keputusan Horii 28-10): dipasang sekali di shell, jadi tampil di
  * halaman mana pun yang pertama dibuka setelah login — bukan hanya halaman Cuti. Sekali per sesi tab (sessionStorage;
  * dikosongkan saat Keluar), hanya role Cuti dan bukan sesi wajib ganti password. Daftar dari `GET cuti/pengingat`;
- * gagal dimuat → diam (antrean tetap ada di tab Perlu Persetujuan).
+ * gagal dimuat → diam (antrean tetap ada di tab Monitoring, filter "Perlu tindakan saya" — CR-305).
  * Fase 7 (MAKE-083, keputusan Horii 10-11): tampil lewat antrean dialog (`minta('pengingat-cuti')`), sesudah form digital
  * dan sebelum popup konten.
  */
@@ -61,6 +61,12 @@ function proses(row: CutiItem): void {
   void router.push({ name: LAYANAN_ROUTE.CUTI_DETAIL, params: { id: row.id } })
 }
 
+/** CR-305: buka Monitoring dengan filter "Perlu tindakan saya" aktif. */
+function keMonitoring(): void {
+  open.value = false
+  void router.push({ name: LAYANAN_ROUTE.CUTI, query: { tab: 'monitoring', tindakan: '1' } })
+}
+
 async function tunda(row: CutiItem): Promise<void> {
   busyId.value = row.id
   error.value = ''
@@ -79,5 +85,5 @@ onMounted(() => void muat())
 </script>
 
 <template>
-  <PengingatCutiDialog v-model:open="open" :items="items" :busy-id="busyId" :error="error" @proses="proses" @tunda="tunda" />
+  <PengingatCutiDialog v-model:open="open" :items="items" :busy-id="busyId" :error="error" @proses="proses" @tunda="tunda" @monitoring="keMonitoring" />
 </template>

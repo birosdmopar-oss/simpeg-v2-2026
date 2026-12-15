@@ -1,5 +1,5 @@
 /**
- * Paket 1 M7 (MAKE-026) — CutiPage: tab per role (Cuti Saya 2/6/7, Perlu Persetujuan semua, Monitoring 1/3), ⋮ dari
+ * Paket 1 M7 (MAKE-026) — CutiPage: tab per role (CR-305: Cuti Saya 2/6/7, Monitoring semua + filter "Perlu tindakan saya"), ⋮ dari
  * `aksi {}` server dipilih lewat `data-action` (AGENTS §1), proses Setujui/Tolak/Tangguhkan, proses atas nama (alasan
  * wajib), Tunda, dan Hapus (pengingat setelah login: PengingatCutiShell.spec). Service di-mock; bentuk amplop diuji di cuti.service.amplop.spec.
  */
@@ -69,8 +69,9 @@ const baris = (id: number, aksi: Partial<typeof AKSI_KOSONG> = {}, extra: Partia
 
 const daftar = (mode: ModeCuti, items: CutiItem[], can_create = false): CutiListResponse => ({ items, total: items.length, page: 1, per_page: 20, mode, can_create })
 
-async function mountPage(role: number, query = '') {
-  loginAs(role as never)
+/** CR-305: akun uji ber-NIP (antrean persetujuan hanya untuk akun ber-NIP); `nip: null` = akun non-pegawai. */
+async function mountPage(role: number, query = '', nip: string | null = '197001012000011001') {
+  loginAs(role as never, { nip })
   const router = createShellRouter()
   router.addRoute({ path: '/layanan/cuti', name: 'layanan-cuti', component: CutiPage })
   router.addRoute({ path: '/layanan/cuti/:id', name: 'layanan-cuti-detail', component: { render: () => null } })
@@ -102,29 +103,90 @@ beforeEach(() => {
   svc.list.mockImplementation(async (query) => daftar(query.mode, []))
 })
 
-describe('CutiPage — tab per role', () => {
-  it('pegawai (2): Cuti Saya + Perlu Persetujuan, tanpa Monitoring', async () => {
-    const { wrapper } = await mountPage(Role.PEGAWAI)
-    const tabs = wrapper.findAll('[role="tab"]').map((t) => t.text())
-    expect(tabs[0]).toContain('Cuti Saya')
-    expect(tabs.some((t) => t.includes('Perlu Persetujuan'))).toBe(true)
-    expect(tabs.some((t) => t.includes('Monitoring'))).toBe(false)
-    expect(svc.list).toHaveBeenCalledWith(expect.objectContaining({ mode: 'saya' }))
+const labelTab = (wrapper: { findAll: (s: string) => { text: () => string }[] }) => wrapper.findAll('[role="tab"]').map((t) => t.text().replace(/\d+$/, '').trim())
+const panggilDaftar = () => svc.list.mock.calls.map(([q]) => q).filter((q) => q.per_page === 20)
+
+describe('CutiPage — tab per role (CR-305: Cuti Saya · Monitoring)', () => {
+  it.each([
+    ['pegawai (2)', Role.PEGAWAI],
+    ['PTT (6)', Role.PTT],
+    ['PPPK (7)', Role.PPPK],
+  ])('%s: Cuti Saya + Monitoring, tanpa Perlu Persetujuan; bawaan Cuti Saya', async (_n, role) => {
+    const { wrapper } = await mountPage(role)
+    expect(labelTab(wrapper)).toEqual(['Cuti Saya', 'Monitoring'])
+    expect(panggilDaftar()).toEqual([expect.objectContaining({ mode: 'saya', tindakan: false })])
   })
 
-  it('admin satker (3): Perlu Persetujuan + Monitoring, tanpa Cuti Saya; bawaan tab pertama', async () => {
-    const { wrapper } = await mountPage(Role.ADMIN_SATKER)
-    const tabs = wrapper.findAll('[role="tab"]').map((t) => t.text())
-    expect(tabs.some((t) => t.includes('Cuti Saya'))).toBe(false)
-    expect(tabs.some((t) => t.includes('Monitoring'))).toBe(true)
-    expect(svc.list).toHaveBeenCalledWith(expect.objectContaining({ mode: 'persetujuan' }))
+  it.each([
+    ['Super Admin (1)', Role.SUPER_ADMIN],
+    ['admin satker (3)', Role.ADMIN_SATKER],
+  ])('%s: hanya Monitoring (mode monitoring), tanpa Cuti Saya', async (_n, role) => {
+    const { wrapper } = await mountPage(role)
+    expect(labelTab(wrapper)).toEqual(['Monitoring'])
+    expect(panggilDaftar()).toEqual([expect.objectContaining({ mode: 'monitoring', tindakan: false })])
   })
 
-  it('badge jumlah pada Perlu Persetujuan dari total server', async () => {
+  it('badge jumlah antrean (mode persetujuan) pada tab Monitoring dan angka filter "Perlu tindakan saya"', async () => {
     svc.list.mockImplementation(async (query) => daftar(query.mode, query.mode === 'persetujuan' ? [baris(1), baris(2)] : []))
     const { wrapper } = await mountPage(Role.PEGAWAI)
-    const tab = wrapper.findAll('[role="tab"]').find((t) => t.text().includes('Perlu Persetujuan'))
-    expect(tab?.text()).toContain('2')
+    expect(svc.list).toHaveBeenCalledWith({ mode: 'persetujuan', page: 1, per_page: 1 })
+    expect(wrapper.findAll('[role="tab"]').find((t) => t.text().includes('Monitoring'))?.text()).toContain('2')
+    expect(wrapper.find('[data-testid="cuti-filter-tindakan"]').exists()).toBe(false)
+
+    await wrapper.findAll('[role="tab"]').find((t) => t.text().includes('Monitoring'))!.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="cuti-filter-tindakan"]').text()).toBe('Perlu tindakan saya (2)')
+  })
+})
+
+describe('CutiPage — filter "Perlu tindakan saya" (CR-305)', () => {
+  it('tombol toggle (aria-pressed) memuat hanya antrean, tercatat di URL, dan bisa dimatikan', async () => {
+    svc.list.mockImplementation(async (query) => daftar(query.mode, query.tindakan ? [] : [baris(5)]))
+    const { wrapper, router } = await mountPage(Role.ADMIN_SATKER)
+    const tombol = () => wrapper.get('[data-testid="cuti-filter-tindakan"]')
+    expect(tombol().attributes('aria-pressed')).toBe('false')
+    expect(wrapper.get('[data-testid="cuti-filter"] [data-slot="left"]').find('[data-testid="cuti-filter-tindakan"]').exists()).toBe(true)
+
+    await tombol().trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toMatchObject({ tab: 'monitoring', tindakan: '1' })
+    expect(tombol().attributes('aria-pressed')).toBe('true')
+    expect(panggilDaftar().at(-1)).toMatchObject({ mode: 'monitoring', tindakan: true, page: 1 })
+    expect(q('[data-testid="cuti-empty"]')?.textContent).toContain('Tidak ada pengajuan yang menunggu persetujuan Anda.')
+    expect(tombol().text()).toBe('Perlu tindakan saya (0)')
+
+    await tombol().trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.tindakan).toBeUndefined()
+    expect(panggilDaftar().at(-1)).toMatchObject({ mode: 'monitoring', tindakan: false })
+    expect(wrapper.findAll('[data-testid^="cuti-row-"]')).toHaveLength(1)
+  })
+
+  it('akun tanpa NIP (Super Admin non-pegawai): tanpa filter dan tanpa hitung antrean', async () => {
+    await mountPage(Role.SUPER_ADMIN, '', null)
+    expect(q('[data-testid="cuti-filter-tindakan"]')).toBeNull()
+    expect(svc.list.mock.calls.some(([q]) => q.mode === 'persetujuan')).toBe(false)
+  })
+
+  it('tautan lama ?tab=persetujuan → Monitoring + filter aktif (satu muat, URL dirapikan)', async () => {
+    const { wrapper, router } = await mountPage(Role.PEGAWAI, '?tab=persetujuan')
+    expect(router.currentRoute.value.query).toMatchObject({ tab: 'monitoring', tindakan: '1' })
+    expect(wrapper.get('[role="tab"][aria-selected="true"]').text()).toContain('Monitoring')
+    expect(wrapper.get('[data-testid="cuti-filter-tindakan"]').attributes('aria-pressed')).toBe('true')
+    expect(panggilDaftar()).toEqual([expect.objectContaining({ mode: 'monitoring', tindakan: true })])
+  })
+
+  it('tautan lama ?tab=admin → Monitoring tanpa filter; tautan Butuh Approval (?tab=monitoring&tindakan=1) langsung aktif', async () => {
+    const lama = await mountPage(Role.ADMIN_SATKER, '?tab=admin')
+    expect(lama.router.currentRoute.value.query).toMatchObject({ tab: 'monitoring' })
+    expect(lama.router.currentRoute.value.query.tindakan).toBeUndefined()
+    expect(panggilDaftar()).toEqual([expect.objectContaining({ mode: 'monitoring', tindakan: false })])
+    lama.wrapper.unmount()
+    document.body.innerHTML = ''
+    svc.list.mockClear()
+
+    await mountPage(Role.PEGAWAI, '?tab=monitoring&tindakan=1')
+    expect(panggilDaftar()).toEqual([expect.objectContaining({ mode: 'monitoring', tindakan: true })])
   })
 })
 
@@ -452,20 +514,20 @@ describe('CutiPage — V5 (CR-248)', () => {
     const kartu = wrapper.get('[data-testid="cuti-page"]')
     expect(kartu.get('h2').text()).toBe('Daftar Cuti')
     expect(kartu.text()).toContain('Cuti Saya')
-    await wrapper.findAll('[role="tab"]').find((t) => t.text().includes('Perlu Persetujuan'))?.trigger('click')
+    await wrapper.findAll('[role="tab"]').find((t) => t.text().includes('Monitoring'))?.trigger('click')
     await flushPromises()
-    expect(kartu.get('h2 + p').text()).toBe('Perlu Persetujuan')
+    expect(kartu.get('h2 + p').text()).toBe('Monitoring')
   })
 
-  it('tab V5: angka Perlu Persetujuan = lencana merah, tab berlabel aksesibel; tanpa angka bila 0; panah berpindah tab', async () => {
+  it('tab V5: angka antrean di tab Monitoring = lencana merah, tab berlabel aksesibel; tanpa angka bila 0; panah berpindah tab', async () => {
     svc.list.mockImplementation(async (query) => daftar(query.mode, query.mode === 'persetujuan' ? [baris(1), baris(2)] : []))
     const { wrapper } = await mountPage(Role.PEGAWAI)
     const daftarTab = wrapper.get('[data-testid="cuti-tabs"]')
     expect(daftarTab.attributes('role')).toBe('tablist')
     const tab = wrapper.findAll('[role="tab"]')
     expect(tab.map((t) => t.attributes('aria-selected'))).toEqual(['true', 'false'])
-    expect(wrapper.get('[data-testid="ui-tabs-badge-persetujuan"]').text()).toBe('2')
-    expect(tab[1].attributes('aria-label')).toBe('Perlu Persetujuan, 2 perlu perhatian')
+    expect(wrapper.get('[data-testid="ui-tabs-badge-monitoring"]').text()).toBe('2')
+    expect(tab[1].attributes('aria-label')).toBe('Monitoring, 2 perlu perhatian')
     await tab[0].trigger('keydown', { key: 'ArrowRight' })
     await flushPromises()
     expect(wrapper.findAll('[role="tab"]').map((t) => t.attributes('aria-selected'))).toEqual(['false', 'true'])
@@ -474,7 +536,7 @@ describe('CutiPage — V5 (CR-248)', () => {
 
     svc.list.mockImplementation(async (query) => daftar(query.mode, []))
     const kosong = await mountPage(Role.PEGAWAI)
-    expect(kosong.wrapper.find('[data-testid="ui-tabs-badge-persetujuan"]').exists()).toBe(false)
+    expect(kosong.wrapper.find('[data-testid="ui-tabs-badge-monitoring"]').exists()).toBe(false)
   })
 
   it('CR-304: toolbar — Status + cari di kiri, "Ajukan Cuti" di kanan (Status mendahului tombol di DOM)', async () => {
@@ -593,11 +655,11 @@ describe('CutiPage — kosong tidak tampil sebelum data dimuat (CR-267)', () => 
 })
 
 describe('CutiPage — ganti tab tidak menampilkan baris tab sebelumnya (CR-289)', () => {
-  it('pegawai: cuti milik sendiri tidak tampil di Perlu Persetujuan selama memuat; lalu kosong bila antrean kosong', async () => {
-    // Urutan temuan Horii 15-12: tab Cuti Saya berisi cuti sendiri, antrean persetujuan kosong, respons persetujuan lambat.
+  it('pegawai: cuti milik sendiri tidak tampil di Monitoring selama memuat; lalu kosong bila Monitoring kosong', async () => {
+    // Urutan temuan Horii 15-12: tab Cuti Saya berisi cuti sendiri, Monitoring kosong, respons Monitoring lambat.
     let selesaiPersetujuan!: (v: CutiListResponse) => void
     svc.list.mockImplementation((query) =>
-      query.mode === 'persetujuan' && query.per_page === 20
+      query.mode === 'monitoring' && query.per_page === 20
         ? new Promise((r) => (selesaiPersetujuan = r))
         : Promise.resolve(daftar(query.mode, query.mode === 'saya' ? [baris(11), baris(12)] : [], true)),
     )
@@ -605,26 +667,26 @@ describe('CutiPage — ganti tab tidak menampilkan baris tab sebelumnya (CR-289)
     expect(wrapper.findAll('[data-testid^="cuti-row-"]')).toHaveLength(2)
     expect(wrapper.find('[data-testid="cuti-tambah"]').exists()).toBe(true)
 
-    await wrapper.findAll('[role="tab"]').find((t) => t.text().includes('Perlu Persetujuan'))!.trigger('click')
+    await wrapper.findAll('[role="tab"]').find((t) => t.text().includes('Monitoring'))!.trigger('click')
     await flushPromises()
 
-    // Sebelum perbaikan: 2 baris Cuti Saya tetap tampil di tab Perlu Persetujuan sampai respons tiba.
+    // Sebelum perbaikan: 2 baris Cuti Saya tetap tampil di tab baru sampai respons tiba.
     expect(wrapper.findAll('[data-testid^="cuti-row-"]')).toHaveLength(0)
     expect(wrapper.find('[data-testid="cuti-memuat"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="cuti-empty"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="cuti-tambah"]').exists()).toBe(true)
 
-    selesaiPersetujuan(daftar('persetujuan', [], true))
+    selesaiPersetujuan(daftar('monitoring', [], true))
     await flushPromises()
-    expect(wrapper.find('[data-testid="cuti-empty"]').text()).toContain('Tidak ada pengajuan yang menunggu persetujuan Anda.')
+    expect(wrapper.find('[data-testid="cuti-empty"]').text()).toContain('Belum ada pengajuan cuti.')
     expect(wrapper.findAll('[data-testid^="cuti-row-"]')).toHaveLength(0)
   })
 
-  it('antrean berisi: data persetujuan tampil stabil (satu muat, tanpa berganti kosong)', async () => {
-    svc.list.mockImplementation(async (query) => daftar(query.mode, query.mode === 'persetujuan' ? [baris(21), baris(22)] : [baris(11)], true))
+  it('antrean berisi: data Monitoring tampil stabil (satu muat, tanpa berganti kosong)', async () => {
+    svc.list.mockImplementation(async (query) => daftar(query.mode, query.mode === 'monitoring' ? [baris(21), baris(22)] : [baris(11)], true))
     const { wrapper } = await mountPage(Role.PEGAWAI, '?tab=persetujuan')
     expect(wrapper.findAll('[data-testid^="cuti-row-"]').map((r) => r.attributes('data-testid'))).toEqual(['cuti-row-21', 'cuti-row-22'])
-    expect(svc.list.mock.calls.filter(([q]) => q.mode === 'persetujuan' && q.per_page === 20)).toHaveLength(1)
+    expect(svc.list.mock.calls.filter(([q]) => q.mode === 'monitoring' && q.per_page === 20)).toHaveLength(1)
     await flushPromises()
     expect(wrapper.findAll('[data-testid^="cuti-row-"]')).toHaveLength(2)
   })

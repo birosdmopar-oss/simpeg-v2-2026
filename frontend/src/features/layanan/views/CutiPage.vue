@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * Cuti Online (Modul C, PRD §6.11.1): tab Cuti Saya (role 2/6/7), Perlu Persetujuan (semua role route, badge jumlah),
- * Monitoring (role 1/3). Tabel + ⋮ (`cuti-actions-<id>`), pencarian/status, paginasi. Hak aksi per baris dari `aksi {}`
+ * Cuti Online (Modul C, PRD §6.11.1): tab Cuti Saya (role 2/6/7) dan Monitoring (semua role route, sejak CR-305; dulu
+ * Perlu Persetujuan + Monitoring 1/3). Tabel + ⋮ (`cuti-actions-<id>`), pencarian/status, paginasi. Hak aksi per baris dari `aksi {}`
  * server. Tombol "Ajukan Cuti" dan aksi Edit ditambahkan paket form (Paket 2), Terbitkan TTE paket e-sign (Paket 3).
  * Pengingat persetujuan setelah login dipasang di shell (`PengingatCutiShell`), bukan di halaman ini.
  *
@@ -13,6 +13,11 @@
  * lihat `useCutiAksi`). Tab, kolom, isi menu ⋮, dan hak aksi tidak berubah.
  * CR-289: ganti tab mengosongkan data (kerangka memuat), jadi baris tab sebelumnya tidak tampil sesaat di tab baru.
  * CR-304: toolbar ditukar — Status + cari di kiri, "Ajukan Cuti" di kanan; urutan daftar terbaru dulu dari server.
+ * CR-305 (diminta Horii): tab "Perlu Persetujuan" dan "Monitoring" digabung menjadi **Cuti Saya · Monitoring**. Monitoring
+ * (semua role route, `mode=monitoring`): role 1/3 lingkup admin + antrean sendiri, role 2/6/7 antrean + cuti yang pernah
+ * diproses. Tombol filter "Perlu tindakan saya (N)" (`?tindakan=1`, teks Usulan) menggantikan tab Persetujuan; angka
+ * antrean (N, `mode=persetujuan`) jadi badge tab Monitoring. Tautan lama `?tab=persetujuan` → Monitoring + filter aktif,
+ * `?tab=admin` → Monitoring (URL dirapikan dengan `replace`).
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Plus } from 'lucide-vue-next'
@@ -31,11 +36,11 @@ import EsignDialog from '../components/EsignDialog.vue'
 import CutiTable from '../components/CutiTable.vue'
 import { useCutiAksi } from '../composables/useCutiAksi'
 import { useFokusPemicu } from '../composables/useFokusPemicu'
-import { CUTI_ADMIN_ROLES, CUTI_SAYA_ROLES } from '../roles'
+import { CUTI_SAYA_ROLES } from '../roles'
 import { LAYANAN_ROUTE } from '../routes.layanan'
 import { cutiService } from '../services/cuti.service'
 import { DESKRIPSI_HAPUS_CUTI, judulHapusCuti } from '../teksCuti'
-import type { CutiItem, CutiListResponse, ModeCuti } from '../types'
+import type { CutiItem, CutiListResponse } from '../types'
 
 const PER_PAGE = 20
 
@@ -44,24 +49,47 @@ const router = useRouter()
 const auth = useAuthStore()
 const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Layanan' }, { label: 'Cuti' }]
 
-const adaSaya = computed(() => auth.role !== null && CUTI_SAYA_ROLES.includes(auth.role))
-const adaMonitoring = computed(() => auth.role !== null && CUTI_ADMIN_ROLES.includes(auth.role))
+type TabCuti = 'saya' | 'monitoring'
 
-const jumlahPersetujuan = ref<number | null>(null)
+const adaSaya = computed(() => auth.role !== null && CUTI_SAYA_ROLES.includes(auth.role))
+/** Antrean persetujuan hanya ada untuk akun ber-NIP; tanpa NIP filter "Perlu tindakan saya" tidak ditampilkan. */
+const punyaNip = computed(() => (auth.user?.nip ?? '') !== '')
+
+/** CR-305: jumlah antrean persetujuan pemanggil (badge tab Monitoring + angka filter). */
+const jumlahTindakan = ref<number | null>(null)
 const tabs = computed(() => [
   ...(adaSaya.value ? [{ value: 'saya', label: 'Cuti Saya' }] : []),
-  { value: 'persetujuan', label: 'Perlu Persetujuan', badge: jumlahPersetujuan.value ?? undefined },
-  ...(adaMonitoring.value ? [{ value: 'admin', label: 'Monitoring' }] : []),
+  { value: 'monitoring', label: 'Monitoring', badge: jumlahTindakan.value ?? undefined },
 ])
 
-const tab = computed<ModeCuti>({
+/** Tautan lama (sebelum CR-305): `persetujuan` → Monitoring + filter tindakan, `admin` → Monitoring. */
+const TAB_LAMA: Record<string, boolean> = { persetujuan: true, admin: false }
+
+const tab = computed<TabCuti>({
   get: () => {
     const q = String(route.query.tab ?? '')
-    const ada = tabs.value.some((t) => t.value === q)
-    return (ada ? q : (tabs.value[0]?.value ?? 'persetujuan')) as ModeCuti
+    if (q === 'saya' && adaSaya.value) return 'saya'
+    if (q === 'monitoring' || q in TAB_LAMA) return 'monitoring'
+    return (tabs.value[0]?.value ?? 'monitoring') as TabCuti
   },
-  set: (v) => void router.replace({ query: { ...route.query, tab: v } }),
+  set: (v) => void router.replace({ query: { ...route.query, tab: v, tindakan: undefined } }),
 })
+
+/** Filter "Perlu tindakan saya" (hanya di Monitoring), disimpan di URL agar bisa ditautkan (pengingat, Butuh Approval). */
+const tindakan = computed<boolean>({
+  get: () => tab.value === 'monitoring' && (route.query.tindakan === '1' || route.query.tab === 'persetujuan'),
+  set: (v) => void router.replace({ query: { ...route.query, tab: 'monitoring', tindakan: v ? '1' : undefined } }),
+})
+
+// Rapikan URL tautan lama tanpa memuat ulang (nilai `tab`/`tindakan` di atas sudah sama sebelum dan sesudahnya).
+watch(
+  () => route.query.tab,
+  (q) => {
+    const lama = String(q ?? '')
+    if (lama in TAB_LAMA) void router.replace({ query: { ...route.query, tab: 'monitoring', tindakan: TAB_LAMA[lama] ? '1' : route.query.tindakan } })
+  },
+  { immediate: true },
+)
 
 const data = ref<CutiListResponse | null>(null)
 /** CR-289: hak "Ajukan Cuti" dari respons terakhir, disimpan terpisah agar tombol tidak berkedip saat data dikosongkan. */
@@ -82,11 +110,19 @@ async function muat(): Promise<void> {
   memuat.value = true
   errorMuat.value = ''
   try {
-    const hasil = await cutiService.list({ mode: tab.value, page: page.value, per_page: PER_PAGE, status: status.value, search: search.value.trim() })
+    const filterTindakan = tindakan.value
+    const hasil = await cutiService.list({
+      mode: tab.value,
+      tindakan: filterTindakan,
+      page: page.value,
+      per_page: PER_PAGE,
+      status: status.value,
+      search: search.value.trim(),
+    })
     if (saya !== token) return
     data.value = hasil
     bolehAjukan.value = hasil.can_create
-    if (hasil.mode === 'persetujuan' && status.value === '' && search.value.trim() === '') jumlahPersetujuan.value = hasil.total
+    if (filterTindakan && status.value === '' && search.value.trim() === '') jumlahTindakan.value = hasil.total
   } catch (e) {
     if (saya !== token) return
     data.value = null
@@ -97,18 +133,22 @@ async function muat(): Promise<void> {
   }
 }
 
-async function muatJumlahPersetujuan(): Promise<void> {
-  if (tab.value === 'persetujuan') return
+async function muatJumlahTindakan(): Promise<void> {
+  if (!punyaNip.value) {
+    jumlahTindakan.value = null
+    return
+  }
+  if (tindakan.value) return
   try {
-    jumlahPersetujuan.value = (await cutiService.list({ mode: 'persetujuan', page: 1, per_page: 1 })).total
+    jumlahTindakan.value = (await cutiService.list({ mode: 'persetujuan', page: 1, per_page: 1 })).total
   } catch {
-    jumlahPersetujuan.value = null
+    jumlahTindakan.value = null
   }
 }
 
 async function muatUlang(): Promise<void> {
   await muat()
-  void muatJumlahPersetujuan()
+  void muatJumlahTindakan()
 }
 const toast = useToast()
 const aksi = useCutiAksi(muatUlang, muatUlang)
@@ -136,20 +176,23 @@ function onAction(key: string, row: CutiItem): void {
 function onSaved(): void {
   toast.success('Pengajuan cuti disimpan.')
   void muat()
-  void muatJumlahPersetujuan()
+  void muatJumlahTindakan()
 }
 
 onMounted(() => {
   void muat()
-  void muatJumlahPersetujuan()
+  void muatJumlahTindakan()
 })
-watch(tab, () => {
+watch([tab, tindakan], ([baru], [lama]) => {
   // CR-289: baris tab sebelumnya tidak boleh tampil di tab baru selama memuat (mis. cuti milik sendiri muncul di
-  // "Perlu Persetujuan" lalu berganti kosong) — kosongkan data supaya tabel menampilkan kerangka memuat.
+  // Monitoring lalu berganti kosong) — kosongkan data supaya tabel menampilkan kerangka memuat. CR-305: filter
+  // "Perlu tindakan saya" juga mengganti isi tabel; status/cari hanya dikosongkan saat tab berganti.
   data.value = null
   page.value = 1
-  status.value = ''
-  search.value = ''
+  if (baru !== lama) {
+    status.value = ''
+    search.value = ''
+  }
   void muat()
 })
 watch(page, () => void muat())
@@ -202,9 +245,20 @@ useFokusPemicu(aksi.hapusOpen, selectorMenuCuti)
           <template #left>
             <UiSelect v-model="status" aria-label="Status" placeholder="Semua Status" :options="STATUS_OPSI" clearable class="w-full sm:w-[11rem]" data-testid="cuti-status" />
             <UiSearchInput v-if="tampilkanPegawai" v-model="search" label="Cari pegawai" placeholder="Cari nama atau NIP" class="w-full sm:w-[17.5rem]" />
+            <UiButton
+              v-if="tab === 'monitoring' && punyaNip"
+              appearance="v5"
+              :variant="tindakan ? 'primary' : 'secondary'"
+              :aria-pressed="tindakan"
+              class="whitespace-nowrap"
+              data-testid="cuti-filter-tindakan"
+              @click="tindakan = !tindakan"
+            >
+              Perlu tindakan saya ({{ jumlahTindakan ?? 0 }})
+            </UiButton>
           </template>
           <template #right>
-            <UiButton v-if="bolehAjukan" data-testid="cuti-tambah" @click="ajukan"><Plus class="h-4 w-4" aria-hidden="true" /> Ajukan Cuti</UiButton>
+            <UiButton v-if="bolehAjukan" class="whitespace-nowrap" data-testid="cuti-tambah" @click="ajukan"><Plus class="h-4 w-4" aria-hidden="true" /> Ajukan Cuti</UiButton>
           </template>
         </UiTableToolbar>
 
@@ -222,7 +276,7 @@ useFokusPemicu(aksi.hapusOpen, selectorMenuCuti)
           :tampilkan-pegawai="tampilkanPegawai"
           :busy-id="aksi.busyId.value"
           :ada-filter="adaFilter"
-          :kosong="tab === 'persetujuan' ? 'Tidak ada pengajuan yang menunggu persetujuan Anda.' : 'Belum ada pengajuan cuti.'"
+          :kosong="tindakan ? 'Tidak ada pengajuan yang menunggu persetujuan Anda.' : 'Belum ada pengajuan cuti.'"
           @action="onAction"
         />
 

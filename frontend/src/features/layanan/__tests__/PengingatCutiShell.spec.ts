@@ -137,6 +137,17 @@ describe('PengingatCutiShell', () => {
     expect(q('[data-testid="pengingat-cuti-dialog"]')).toBeNull()
   })
 
+  it('CR-305: "Lihat di Monitoring" membuka tab Monitoring dengan filter Perlu tindakan saya dan menutup dialog', async () => {
+    svc.pengingat.mockResolvedValue({ items: [baris(5)], total: 1 })
+    const { router } = await mountShell(Role.PEGAWAI)
+    router.addRoute({ path: '/layanan/cuti', name: 'layanan-cuti', component: { render: () => null } })
+
+    q<HTMLButtonElement>('[data-testid="pengingat-monitoring"]')!.click()
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/layanan/cuti?tab=monitoring&tindakan=1')
+    expect(q('[data-testid="pengingat-cuti-dialog"]')).toBeNull()
+  })
+
   it('tunda gagal → pesan galat tampil dan baris tetap', async () => {
     svc.pengingat.mockResolvedValue({ items: [baris(5)], total: 1 })
     svc.tunda.mockRejectedValue({ status: 422, message: 'x', errors: { status: ['Sudah lewat batas waktu tunda.'] }, isNetworkError: false, original: new Error('x') })
