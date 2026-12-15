@@ -43,6 +43,12 @@ class CutiService
 
     public const MODE_ADMIN = 'admin';
 
+    /**
+     * CR-305: tab Monitoring gabungan (semua role route). Role 1/3 = lingkup mode admin + antrean persetujuan sendiri;
+     * role 2/6/7 = antrean persetujuan + cuti yang pernah diproses sebagai AL/PyB. `tindakan=1` = hanya antrean.
+     */
+    public const MODE_MONITORING = 'monitoring';
+
     /** Kode `jenis_rwy` lampiran pengajuan cuti (§6.1.1 #21). */
     public const ID_LAMPIRAN = 43;
 
@@ -248,11 +254,11 @@ class CutiService
     {
         $this->wajibRoleRoute($auth);
 
-        $q    = ListQuery::from($query, ['mode', 'status', 'id_jenis_cuti', 'tahun', 'search', 'id_unit', 'id_satker', 'page', 'per_page']);
+        $q    = ListQuery::from($query, ['mode', 'tindakan', 'status', 'id_jenis_cuti', 'tahun', 'search', 'id_unit', 'id_satker', 'page', 'per_page']);
         $role = (int) $auth->role();
         $mode = $q->filled('mode') ? $q->string('mode') : (in_array($role, [Role::SUPER_ADMIN, Role::ADMIN_SATKER], true) ? self::MODE_ADMIN : self::MODE_SAYA);
 
-        if (! in_array($mode, [self::MODE_SAYA, self::MODE_PERSETUJUAN, self::MODE_ADMIN], true)) {
+        if (! in_array($mode, [self::MODE_SAYA, self::MODE_PERSETUJUAN, self::MODE_ADMIN, self::MODE_MONITORING], true)) {
             throw ValidationException::forField('mode', 'Mode tidak dikenal.');
         }
 
@@ -260,19 +266,35 @@ class CutiService
             throw new ForbiddenException('Anda tidak berhak melihat daftar admin cuti.');
         }
 
-        $nip = $auth->nip();
+        $nip      = $auth->nip();
+        $roleAdm  = in_array($role, [Role::SUPER_ADMIN, Role::ADMIN_SATKER], true);
+        $lingkup  = $mode === self::MODE_ADMIN || ($mode === self::MODE_MONITORING && $roleAdm);
+        $tindakan = $mode === self::MODE_MONITORING && $q->filled('tindakan') && $q->string('tindakan') === '1';
+        $tahunAw  = ($q->filled('tahun') && ctype_digit($q->string('tahun')) ? (int) $q->string('tahun') : (int) substr($this->hariIni(), 0, 4)) - 2;
 
-        $bangun = function () use ($q, $mode, $nip, $auth): BaseBuilder {
+        $bangun = function () use ($q, $mode, $nip, $auth, $roleAdm, $lingkup, $tindakan, $tahunAw): BaseBuilder {
             $b = $this->db->table('riwayat_cuti rc');
 
             if ($mode === self::MODE_SAYA) {
                 $nip === null ? $b->where('1 = 0', null, false) : $b->where('rc.nip', $nip);
-            } elseif ($mode === self::MODE_PERSETUJUAN) {
+            } elseif ($mode === self::MODE_PERSETUJUAN || $tindakan) {
                 $this->terapkanPersetujuan($b, $nip, false);
-            } else {
-                $tahun = $q->filled('tahun') ? (int) $q->string('tahun') : (int) substr($this->hariIni(), 0, 4);
-                $b->where('YEAR(rc.tgl_mulai) >=', $tahun - 2, false);
+            } elseif ($mode === self::MODE_ADMIN) {
+                $b->where('YEAR(rc.tgl_mulai) >=', $tahunAw, false);
                 $this->scope->terapkanKeQuery($b, $auth, 'rc.nip');
+            } else {
+                // CR-305 Monitoring: antrean (tanpa batas tahun) ATAU data ≥ tahun−2 (lingkup admin / pernah diproses).
+                $b->groupStart();
+                $this->terapkanPersetujuan($b, $nip, false);
+                $b->orGroupStart()->where('YEAR(rc.tgl_mulai) >=', $tahunAw, false);
+
+                if ($roleAdm) {
+                    $this->scope->terapkanKeQuery($b, $auth, 'rc.nip');
+                } else {
+                    $this->terapkanPernahDiproses($b, $nip);
+                }
+
+                $b->groupEnd()->groupEnd();
             }
 
             // CR-304: semua tab terbaru dulu; pemecah seri id agar paging stabil.
@@ -286,7 +308,7 @@ class CutiService
                 $b->where('rc.id_jenis_cuti', (int) $q->string('id_jenis_cuti'));
             }
 
-            if ($mode !== self::MODE_ADMIN && $q->filled('tahun') && ctype_digit($q->string('tahun'))) {
+            if (! $lingkup && $mode !== self::MODE_MONITORING && $q->filled('tahun') && ctype_digit($q->string('tahun'))) {
                 $b->where('YEAR(rc.tgl_mulai)', (int) $q->string('tahun'), false);
             }
 
@@ -295,7 +317,7 @@ class CutiService
                 $b->groupStart()->like('rc.nama', $like, 'both', null, true)->orLike('rc.nip', $like, 'both', null, true)->groupEnd();
             }
 
-            if ($mode === self::MODE_ADMIN && ($q->filled('id_unit') || $q->filled('id_satker'))) {
+            if ($lingkup && ($q->filled('id_unit') || $q->filled('id_satker'))) {
                 $b->join('pegawai_mutasi_jabatan pmj', 'pmj.nip = rc.nip', 'left');
 
                 if ($q->filled('id_unit') && ctype_digit($q->string('id_unit'))) {
@@ -316,9 +338,9 @@ class CutiService
         $baris   = $bangun()->select('rc.*')->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
         $adaFile = $this->adaBerkas(array_map(static fn (array $r): int => (int) $r['id_riwayat_cuti'], $baris));
 
-        $pra = $this->praHalaman($auth, $baris, $adaFile, $mode === self::MODE_ADMIN);
+        $pra = $this->praHalaman($auth, $baris, $adaFile, $lingkup);
 
-        $items = array_map(fn (array $r): array => $this->item($auth, $r, $adaFile[(int) $r['id_riwayat_cuti']] ?? ['lampiran' => false, 'surat' => false], $mode === self::MODE_ADMIN, $pra), $baris);
+        $items = array_map(fn (array $r): array => $this->item($auth, $r, $adaFile[(int) $r['id_riwayat_cuti']] ?? ['lampiran' => false, 'surat' => false], $lingkup, $pra), $baris);
 
         return [
             'items'      => $items,
@@ -367,6 +389,24 @@ class CutiService
         $b->groupEnd();
 
         $b->groupEnd();
+    }
+
+    /**
+     * CR-305: cuti yang pernah diproses NIP sebagai AL (`status_al` ≠ 0) atau PyB (`status_pyb` ≠ 0), termasuk keputusan
+     * yang dibuat Super Admin atas namanya.
+     */
+    private function terapkanPernahDiproses(BaseBuilder $b, ?string $nip): void
+    {
+        if ($nip === null) {
+            $b->where('1 = 0', null, false);
+
+            return;
+        }
+
+        $b->groupStart()
+            ->groupStart()->where('rc.nip_atasan_langsung', $nip)->where('COALESCE(rc.status_al, 0) !=', 0, false)->groupEnd()
+            ->orGroupStart()->where('rc.nip_yang_menyetujui', $nip)->where('COALESCE(rc.status_pyb, 0) !=', 0, false)->groupEnd()
+            ->groupEnd();
     }
 
     /**

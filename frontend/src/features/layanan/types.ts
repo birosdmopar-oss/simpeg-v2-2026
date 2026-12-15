@@ -34,7 +34,8 @@ export interface TampilanStatus {
 export type AksiProsesCuti = 'setujui' | 'tolak' | 'tangguhkan'
 
 /** Mode daftar cuti (`GET cuti?mode=`). */
-export type ModeCuti = 'saya' | 'persetujuan' | 'admin'
+/** CR-305: `monitoring` = tab Monitoring gabungan; `persetujuan`/`admin` tetap ada di API (hitungan antrean, kompatibilitas). */
+export type ModeCuti = 'saya' | 'persetujuan' | 'admin' | 'monitoring'
 
 /** Satu langkah keputusan approver pada detail (`riwayat_approval`). */
 export interface RiwayatApprovalCuti {
@@ -114,6 +115,8 @@ export interface CutiListQuery {
   per_page: number
   status?: string
   search?: string
+  /** CR-305: `true` = hanya antrean persetujuan pemanggil (chip "Perlu tindakan saya", mode `monitoring`). */
+  tindakan?: boolean
 }
 
 /** Body `POST cuti/{id}/process`. */

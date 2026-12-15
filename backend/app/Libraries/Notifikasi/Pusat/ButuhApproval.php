@@ -141,7 +141,7 @@ final class ButuhApproval
             }
         } else {
             $grup[] = $this->grupLayanan($auth, 'lkh', 'Verifikasi LKH', '/lkh/verifikasi?tab=verifikasi');
-            $grup[] = $this->grupLayanan($auth, 'cuti', 'Persetujuan Cuti', '/layanan/cuti?tab=persetujuan');
+            $grup[] = $this->grupLayanan($auth, 'cuti', 'Persetujuan Cuti', '/layanan/cuti?tab=monitoring&tindakan=1');
             $grup[] = $this->grupLayanan($auth, 'tb', 'Tugas Belajar', '/layanan/tb');
             $grup[] = $this->grupLayanan($auth, 'ib', 'Izin Belajar', '/layanan/ib');
             $grup[] = $this->grupLayanan($auth, 'pmk', 'PMK', '/layanan/pmk?tab=pic');
