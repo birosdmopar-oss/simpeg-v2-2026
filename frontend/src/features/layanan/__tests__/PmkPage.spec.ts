@@ -39,6 +39,9 @@ import type { AksiProsesPmk, PmkItem, PmkListResponse, PmkOpsi, RiwayatPmkRespon
 import PmkPage from '../views/PmkPage.vue'
 
 const svc = vi.mocked(pmkService)
+/** Label tab utama (tanpa pemilih tampilan pill CR-306). */
+const labelTab = (w: { findAll: (s: string) => { map: <T>(f: (t: { text: () => string }) => T) => T[] } }) =>
+  w.findAll('[data-testid="pmk-tabs"] [role="tab"]').map((t) => t.text())
 const q = <T extends Element = HTMLElement>(sel: string) => document.body.querySelector<T>(sel)
 
 const apiError = (status: number, errors: Record<string, string[]> | null = null): ApiError =>
@@ -129,17 +132,17 @@ beforeEach(() => {
 })
 
 describe('PmkPage — tab per role', () => {
-  it('pegawai (2): Riwayat PMK, Pengajuan Saya, Perlu Persetujuan; tanpa Monitoring', async () => {
+  it('pegawai (2) — CR-306: Pengajuan Saya, Perlu Persetujuan; tanpa tab Riwayat PMK & Monitoring', async () => {
     const { wrapper } = await mountPage(Role.PEGAWAI)
-    const tabs = wrapper.findAll('[role="tab"]').map((t) => t.text())
-    expect(tabs).toEqual(['Riwayat PMK', 'Pengajuan Saya', 'Perlu Persetujuan'])
-    expect(svc.riwayat).toHaveBeenCalled()
+    expect(labelTab(wrapper)).toEqual(['Pengajuan Saya', 'Perlu Persetujuan'])
+    expect(svc.list.mock.lastCall?.[0]).toMatchObject({ mode: 'saya' })
+    expect(svc.riwayat).not.toHaveBeenCalled()
   })
 
-  it('super admin (1) dan admin satker (3): Riwayat, Perlu Persetujuan, Monitoring; tanpa Pengajuan Saya', async () => {
+  it('super admin (1) dan admin satker (3) — CR-306: Perlu Persetujuan, Monitoring; tanpa Riwayat PMK & Pengajuan Saya', async () => {
     for (const role of [Role.SUPER_ADMIN, Role.ADMIN_SATKER]) {
       const { wrapper } = await mountPage(role)
-      expect(wrapper.findAll('[role="tab"]').map((t) => t.text())).toEqual(['Riwayat PMK', 'Perlu Persetujuan', 'Monitoring'])
+      expect(labelTab(wrapper)).toEqual(['Perlu Persetujuan', 'Monitoring'])
       wrapper.unmount()
     }
   })
@@ -147,19 +150,19 @@ describe('PmkPage — tab per role', () => {
   it('adalah_pic=false dari server menyembunyikan tab Perlu Persetujuan; true/unknown menampilkannya', async () => {
     svc.opsi.mockResolvedValue({ ...OPSI, adalah_pic: false })
     const { wrapper } = await mountPage(Role.PEGAWAI)
-    expect(wrapper.findAll('[role="tab"]').map((t) => t.text())).toEqual(['Riwayat PMK', 'Pengajuan Saya'])
+    expect(labelTab(wrapper)).toEqual(['Pengajuan Saya'])
     wrapper.unmount()
 
     svc.opsi.mockResolvedValue({ ...OPSI, adalah_pic: true })
     const { wrapper: w2 } = await mountPage(Role.PEGAWAI)
-    expect(w2.findAll('[role="tab"]').map((t) => t.text())).toContain('Perlu Persetujuan')
+    expect(labelTab(w2)).toContain('Perlu Persetujuan')
   })
 
-  it('tombol Ajukan PMK hanya pada tab pengajuan dan bila can_create dari server', async () => {
-    const { wrapper } = await mountPage(Role.PEGAWAI)
+  it('tombol Ajukan PMK hanya pada tampilan pengajuan dan bila can_create dari server', async () => {
+    const { wrapper } = await mountPage(Role.PEGAWAI, '?tab=saya&tampil=riwayat')
     expect(wrapper.find('[data-testid="pmk-tambah"]').exists()).toBe(false)
 
-    await wrapper.findAll('[role="tab"]')[1]!.trigger('click')
+    await wrapper.get('[data-testid="pmk-tampil"]').findAll('[role="tab"]')[0]!.trigger('click')
     await flushPromises()
     expect(wrapper.find('[data-testid="pmk-tambah"]').exists()).toBe(true)
 
@@ -317,12 +320,12 @@ describe('PmkPage — unduh berkas dan hapus', () => {
 describe('PmkPage — riwayat PMK final', () => {
   it('menu ⋮: Unduh arsip untuk semua yang melihat; Kelola arsip → Hapus hanya bila can_edit server', async () => {
     svc.riwayat.mockResolvedValue(RIWAYAT)
-    const { wrapper } = await mountPage(Role.SUPER_ADMIN)
+    const { wrapper } = await mountPage(Role.SUPER_ADMIN, '?tab=admin&tampil=riwayat')
 
     expect((await rowMenuActions(wrapper, 'riwayat-pmk-actions-5')).map((a) => a.key)).toEqual(['unduh:9', 'arsip', 'hapus'])
 
     svc.riwayat.mockResolvedValue({ ...RIWAYAT, can_edit: false })
-    const { wrapper: w2 } = await mountPage(Role.PEGAWAI)
+    const { wrapper: w2 } = await mountPage(Role.PEGAWAI, '?tab=saya&tampil=riwayat')
     expect((await rowMenuActions(w2, 'riwayat-pmk-actions-5')).map((a) => a.key)).toEqual(['unduh:9'])
     expect(w2.find('[data-testid="riwayat-pmk-row-5"]').text()).toContain('SK-PMK-1')
   })
@@ -331,7 +334,7 @@ describe('PmkPage — riwayat PMK final', () => {
     const berkas = { blob: new Blob(['x']), nama: 'sk.pdf' }
     svc.riwayat.mockResolvedValue({ ...RIWAYAT, can_edit: false })
     svc.arsip.mockResolvedValueOnce(berkas)
-    const { wrapper } = await mountPage(Role.PEGAWAI)
+    const { wrapper } = await mountPage(Role.PEGAWAI, '?tab=saya&tampil=riwayat')
 
     await selectRowAction(wrapper, 'riwayat-pmk-actions-5', 'unduh:9')
     await flushPromises()
@@ -348,7 +351,7 @@ describe('PmkPage — riwayat PMK final', () => {
   it('Kelola arsip: tambah arsip memanggil service; galat minimal-satu-arsip tampil per kolom', async () => {
     svc.riwayat.mockResolvedValue(RIWAYAT)
     svc.hapusArsip.mockRejectedValueOnce(apiError(422, { arsip: ['Minimal satu arsip SK harus tersisa.'] }))
-    const { wrapper } = await mountPage(Role.SUPER_ADMIN)
+    const { wrapper } = await mountPage(Role.SUPER_ADMIN, '?tab=admin&tampil=riwayat')
 
     await selectRowAction(wrapper, 'riwayat-pmk-actions-5', 'arsip')
     await flushPromises()
@@ -366,7 +369,7 @@ describe('PmkPage — riwayat PMK final', () => {
   it('Hapus riwayat meminta konfirmasi lalu memanggil hapusRiwayat', async () => {
     svc.riwayat.mockResolvedValue(RIWAYAT)
     svc.hapusRiwayat.mockResolvedValue()
-    const { wrapper } = await mountPage(Role.SUPER_ADMIN)
+    const { wrapper } = await mountPage(Role.SUPER_ADMIN, '?tab=admin&tampil=riwayat')
 
     await selectRowAction(wrapper, 'riwayat-pmk-actions-5', 'hapus')
     await flushPromises()
@@ -377,7 +380,7 @@ describe('PmkPage — riwayat PMK final', () => {
   })
 
   it('keadaan kosong berbahasa Indonesia', async () => {
-    const { wrapper } = await mountPage(Role.PEGAWAI)
+    const { wrapper } = await mountPage(Role.PEGAWAI, '?tab=saya&tampil=riwayat')
     expect(wrapper.find('[data-testid="riwayat-pmk-empty"]').text()).toContain('Belum ada riwayat PMK')
   })
 })
@@ -385,17 +388,17 @@ describe('PmkPage — riwayat PMK final', () => {
 describe('PmkPage — V5 (CR-252)', () => {
   const subjudul = () => q('[data-testid="pmk-page"] h2 + p')?.textContent?.trim()
   const klikTab = async (wrapper: Awaited<ReturnType<typeof mountPage>>['wrapper'], label: string) => {
-    await wrapper.findAll('[role="tab"]').find((t) => t.text().includes(label))?.trigger('click')
+    await wrapper.findAll('[role="tab"]').find((t) => t.text() === label)?.trigger('click')
     await flushPromises()
   }
 
   it('kartu "Daftar PMK" dengan subjudul = judul seksi per tab (D-6 / B-10); h1 modul tetap ada', async () => {
-    const { wrapper } = await mountPage(Role.PEGAWAI)
+    const { wrapper } = await mountPage(Role.PEGAWAI, '?tab=saya&tampil=riwayat')
     expect(q('h1')?.textContent?.trim()).toBe('Peninjauan Masa Kerja (PMK)')
     expect(q('[data-testid="pmk-page"] h2')?.textContent).toBe('Daftar PMK')
     expect(wrapper.get('[data-testid="pmk-tabs"]').attributes('role')).toBe('tablist')
     expect(subjudul()).toBe('Riwayat PMK')
-    await klikTab(wrapper, 'Pengajuan Saya')
+    await klikTab(wrapper, 'Pengajuan')
     expect(subjudul()).toBe('Pengajuan PMK Saya')
     await klikTab(wrapper, 'Perlu Persetujuan')
     expect(subjudul()).toBe('Antrean Persetujuan PMK')
@@ -406,23 +409,25 @@ describe('PmkPage — V5 (CR-252)', () => {
     admin.wrapper.unmount()
   })
 
-  it('toolbar: Ajukan PMK di kiri toolbar; Status hanya di tab pengajuan; label tab tidak berubah', async () => {
+  it('toolbar — CR-306: Status + cari di kiri, Ajukan PMK di kanan; Status hanya pada tampilan pengajuan', async () => {
     svc.list.mockImplementation(async (query) => daftar(query.mode, [], true))
-    const { wrapper } = await mountPage(Role.PEGAWAI)
-    expect(wrapper.findAll('[role="tab"]').map((t) => t.text())).toEqual(['Riwayat PMK', 'Pengajuan Saya', 'Perlu Persetujuan'])
+    const { wrapper } = await mountPage(Role.PEGAWAI, '?tab=saya&tampil=riwayat')
+    expect(labelTab(wrapper)).toEqual(['Pengajuan Saya', 'Perlu Persetujuan'])
     const toolbar = wrapper.get('[data-testid="pmk-filter"]')
     expect(toolbar.find('[data-testid="pmk-status"]').exists()).toBe(false)
     expect(toolbar.find('[data-testid="pmk-tambah"]').exists()).toBe(false)
-    await klikTab(wrapper, 'Pengajuan Saya')
-    expect(toolbar.find('[data-testid="pmk-tambah"]').exists()).toBe(true)
-    expect(toolbar.find('[data-testid="pmk-status"]').exists()).toBe(true)
+    await klikTab(wrapper, 'Pengajuan')
+    expect(toolbar.find('[data-slot="right"] [data-testid="pmk-tambah"]').exists()).toBe(true)
+    expect(toolbar.find('[data-slot="left"] [data-testid="pmk-status"]').exists()).toBe(true)
+    expect(toolbar.find('[data-slot="left"] [data-testid="pmk-cari"]').exists()).toBe(true)
+    expect(toolbar.find('[data-slot="left"] [data-testid="pmk-tambah"]').exists()).toBe(false)
   })
 
   it('D-10: tab Pengajuan Saya punya cari instansi (dikirim sebagai search); Riwayat pegawai tanpa cari, admin cari NIP', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-    const { wrapper } = await mountPage(Role.PEGAWAI)
+    const { wrapper } = await mountPage(Role.PEGAWAI, '?tab=saya&tampil=riwayat')
     expect(wrapper.find('[data-testid="pmk-cari"]').exists()).toBe(false)
-    await klikTab(wrapper, 'Pengajuan Saya')
+    await klikTab(wrapper, 'Pengajuan')
     const cari = wrapper.get('[data-testid="pmk-cari"]')
     expect(cari.attributes('placeholder')).toBe('Cari instansi')
     await cari.setValue('PT Contoh')
@@ -433,7 +438,7 @@ describe('PmkPage — V5 (CR-252)', () => {
     wrapper.unmount()
     document.body.innerHTML = ''
 
-    const admin = await mountPage(Role.SUPER_ADMIN)
+    const admin = await mountPage(Role.SUPER_ADMIN, '?tab=admin&tampil=riwayat')
     expect(admin.wrapper.get('[data-testid="pmk-cari"]').attributes('placeholder')).toBe('NIP pegawai')
     expect(admin.wrapper.find('[data-testid="pmk-status"]').exists()).toBe(false)
   })
@@ -451,7 +456,8 @@ describe('PmkPage — V5 (CR-252)', () => {
     await klikTab(wrapper, 'Perlu Persetujuan')
     expect(kosong().text()).toContain('Tidak ada pengajuan yang menunggu proses PIC.')
     expect(kosong().text()).not.toContain('akan tampil di sini')
-    await klikTab(wrapper, 'Riwayat PMK')
+    await klikTab(wrapper, 'Pengajuan Saya')
+    await klikTab(wrapper, 'Riwayat SK')
     expect(wrapper.get('[data-testid="riwayat-pmk-empty"] [data-ui="state-message"]').text()).toContain('Belum ada riwayat PMK.')
   })
 
@@ -503,7 +509,7 @@ describe('PmkPage — V5 (CR-252)', () => {
     svc.riwayat.mockResolvedValue({ ...RIWAYAT, items: [{ ...RIWAYAT.items[0], arsip: [{ id_attachment: 9, display_name: 'sk.pdf' }, { id_attachment: 10, display_name: 'sk-lampiran.png' }] }] })
     let selesai: (v: unknown) => void = () => undefined
     svc.arsip.mockReturnValueOnce(new Promise((r) => (selesai = r)) as never)
-    const { wrapper } = await mountPage(Role.SUPER_ADMIN)
+    const { wrapper } = await mountPage(Role.SUPER_ADMIN, '?tab=admin&tampil=riwayat')
     await selectRowAction(wrapper, 'riwayat-pmk-actions-5', 'arsip')
     await flushPromises()
 
@@ -568,5 +574,77 @@ describe('PmkPage — kosong tidak tampil sebelum data dimuat (CR-267)', () => {
     await flushPromises()
     expect(w.find('[data-testid="pmk-error"]').exists()).toBe(true)
     expect(w.find('[data-testid="pmk-empty"]').exists()).toBe(false)
+  })
+})
+
+describe('PmkPage — CR-306 gabung Riwayat PMK ke Monitoring + pemilih tampilan', () => {
+  const pilihTampil = async (wrapper: Awaited<ReturnType<typeof mountPage>>['wrapper'], label: 'Pengajuan' | 'Riwayat SK') => {
+    await wrapper.get('[data-testid="pmk-tampil"]').findAll('[role="tab"]').find((t) => t.text() === label)!.trigger('click')
+    await flushPromises()
+  }
+
+  it.each([Role.SUPER_ADMIN, Role.ADMIN_SATKER])('role %i: Monitoring punya pemilih Pengajuan | Riwayat SK; Riwayat SK memuat GET pmk & tersimpan di URL', async (role) => {
+    svc.riwayat.mockResolvedValue(RIWAYAT)
+    const { wrapper, router } = await mountPage(role, '?tab=admin')
+    const pemilih = wrapper.get('[data-testid="pmk-tampil"]')
+    expect(pemilih.findAll('[role="tab"]').map((t) => t.text())).toEqual(['Pengajuan', 'Riwayat SK'])
+    expect(pemilih.find('[aria-selected="true"]').text()).toBe('Pengajuan')
+    expect(svc.list.mock.lastCall?.[0]).toMatchObject({ mode: 'admin' })
+    expect(svc.riwayat).not.toHaveBeenCalled()
+
+    await pilihTampil(wrapper, 'Riwayat SK')
+    expect(router.currentRoute.value.query).toMatchObject({ tab: 'admin', tampil: 'riwayat' })
+    expect(svc.riwayat).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('[data-testid="riwayat-pmk-row-5"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="pmk-status"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="pmk-cari"]').attributes('placeholder')).toBe('NIP pegawai')
+
+    await pilihTampil(wrapper, 'Pengajuan')
+    expect(router.currentRoute.value.query.tampil).toBeUndefined()
+    expect(wrapper.find('[data-testid="pmk-status"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('role 2: Pengajuan Saya punya pemilih yang sama; Riwayat SK miliknya tanpa cari (seperti main)', async () => {
+    svc.riwayat.mockResolvedValue({ ...RIWAYAT, can_edit: false })
+    const { wrapper } = await mountPage(Role.PEGAWAI)
+    await pilihTampil(wrapper, 'Riwayat SK')
+    expect(svc.riwayat).toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="riwayat-pmk-row-5"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="pmk-cari"]').exists()).toBe(false)
+    expect((await rowMenuActions(wrapper, 'riwayat-pmk-actions-5')).map((a) => a.key)).toEqual(['unduh:9'])
+  })
+
+  it('tab Perlu Persetujuan tanpa pemilih tampilan (tetap)', async () => {
+    const { wrapper } = await mountPage(Role.PEGAWAI, '?tab=pic')
+    expect(wrapper.find('[data-testid="pmk-tampil"]').exists()).toBe(false)
+    expect(svc.list.mock.lastCall?.[0]).toMatchObject({ mode: 'pic' })
+  })
+
+  it.each([
+    [Role.PEGAWAI, 'saya'],
+    [Role.SUPER_ADMIN, 'admin'],
+    [Role.ADMIN_SATKER, 'admin'],
+  ])('tautan lama ?tab=riwayat (role %i) → tab %s + tampil=riwayat, tanpa 404', async (role, tabSetara) => {
+    svc.riwayat.mockResolvedValue(RIWAYAT)
+    const { wrapper, router } = await mountPage(role, '?tab=riwayat')
+    expect(router.currentRoute.value.query).toMatchObject({ tab: tabSetara, tampil: 'riwayat' })
+    expect(wrapper.find('[data-testid="riwayat-pmk-row-5"]').exists()).toBe(true)
+    expect(svc.list).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('ganti tampilan mengosongkan data lama: selama Riwayat SK memuat tabel pengajuan lama tidak tampil (CR-289)', async () => {
+    svc.list.mockImplementation(async (query) => daftar(query.mode, [baris(50)]))
+    let lepas!: (v: RiwayatPmkResponse) => void
+    svc.riwayat.mockReturnValue(new Promise((r) => (lepas = r)))
+    const { wrapper } = await mountPage(Role.SUPER_ADMIN, '?tab=admin')
+    expect(wrapper.find('[data-testid="pmk-row-50"]').exists() || wrapper.text().includes('PT Contoh')).toBe(true)
+    await pilihTampil(wrapper, 'Riwayat SK')
+    expect(wrapper.text()).not.toContain('PT Contoh')
+    expect(wrapper.find('[data-testid="riwayat-pmk-empty"]').exists()).toBe(false)
+    lepas(RIWAYAT)
+    await flushPromises()
+    expect(wrapper.find('[data-testid="riwayat-pmk-row-5"]').exists()).toBe(true)
   })
 })

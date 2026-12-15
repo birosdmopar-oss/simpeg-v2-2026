@@ -10,6 +10,14 @@
  * `UiStateMessage` + Muat Ulang, notice V5. Tab Pengajuan Saya mendapat cari instansi (D-10; server sudah mencari
  * nama/NIP/instansi); Riwayat tetap cari NIP untuk non-pegawai dan tanpa filter Status (D-10: cari NIP/No. SK tidak).
  * Tab, kolom, hak, dan isi ⋮ tidak berubah.
+ *
+ * CR-306 (Catatan Evaluasi Horii 15-12, menyimpang dari struktur legacy atas permintaan Horii):
+ * - Toolbar: Status + cari di kiri, "Ajukan PMK" di kanan (seperti CR-304 Cuti).
+ * - Tab "Riwayat PMK" digabung ke "Monitoring" (role 1/3): Monitoring punya pemilih tampilan Pengajuan | Riwayat SK
+ *   (`?tampil=riwayat`). Role 2 mendapat pemilih yang sama di "Pengajuan Saya" (riwayat SK miliknya tidak hilang).
+ *   Status hanya untuk tampilan Pengajuan; Riwayat SK tetap cari NIP (non-pegawai) dan aksi arsip/hapus role 1.
+ * - Tautan lama `?tab=riwayat` dialihkan ke tampilan setara (role 2 → Pengajuan Saya, role 1/3 → Monitoring, tampil=riwayat).
+ * - Ganti tab/tampilan mengosongkan data lama sehingga tabel kembali ke keadaan memuat (CR-267/CR-289).
  */
 import { Plus } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -44,19 +52,45 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Layanan' }, {
 
 const role = computed(() => auth.role)
 const tabs = computed(() => [
-  { value: 'riwayat', label: 'Riwayat PMK' },
   ...(role.value === Role.PEGAWAI ? [{ value: 'saya', label: 'Pengajuan Saya' }] : []),
   ...(adalahPic.value === false ? [] : [{ value: 'pic', label: 'Perlu Persetujuan' }]),
   ...(role.value === Role.SUPER_ADMIN || role.value === Role.ADMIN_SATKER ? [{ value: 'admin', label: 'Monitoring' }] : []),
 ])
 
+/** CR-306: tab yang punya pemilih tampilan Pengajuan | Riwayat SK. */
+const TAB_BERTAMPILAN = ['saya', 'admin']
+/** Tab setara untuk tautan lama `?tab=riwayat`. */
+const tabRiwayatSetara = computed(() => (role.value === Role.PEGAWAI ? 'saya' : 'admin'))
+
 const tab = computed<string>({
   get: () => {
     const q = String(route.query.tab ?? '')
-    return tabs.value.some((t) => t.value === q) ? q : (tabs.value[0]?.value ?? 'riwayat')
+    const t = q === 'riwayat' ? tabRiwayatSetara.value : q
+    return tabs.value.some((x) => x.value === t) ? t : (tabs.value[0]?.value ?? 'saya')
   },
-  set: (v) => void router.replace({ query: { ...route.query, tab: v } }),
+  set: (v) => void router.replace({ query: { ...route.query, tab: v, tampil: undefined } }),
 })
+
+const TAMPILAN = [
+  { value: 'pengajuan', label: 'Pengajuan' },
+  { value: 'riwayat', label: 'Riwayat SK' },
+]
+const adaTampilan = computed(() => TAB_BERTAMPILAN.includes(tab.value))
+const tampil = computed<string>({
+  get: () => (adaTampilan.value && (route.query.tampil === 'riwayat' || route.query.tab === 'riwayat') ? 'riwayat' : 'pengajuan'),
+  set: (v) => void router.replace({ query: { ...route.query, tab: tab.value, tampil: v === 'riwayat' ? 'riwayat' : undefined } }),
+})
+/** Tampilan Riwayat SK aktif (sumber `GET pmk`, tabel SK final). */
+const riwayatAktif = computed(() => tampil.value === 'riwayat')
+
+// CR-306: tautan lama `?tab=riwayat` → tab setara + `tampil=riwayat` (URL dinormalkan, tanpa 404).
+watch(
+  () => route.query.tab,
+  (q) => {
+    if (q === 'riwayat') void router.replace({ query: { ...route.query, tab: tabRiwayatSetara.value, tampil: 'riwayat' } })
+  },
+  { immediate: true },
+)
 
 const dataPengajuan = ref<PmkListResponse | null>(null)
 const dataRiwayat = ref<RiwayatPmkResponse | null>(null)
@@ -80,7 +114,7 @@ async function muat(): Promise<void> {
   memuat.value = true
   errorMuat.value = ''
   try {
-    if (tab.value === 'riwayat') {
+    if (riwayatAktif.value) {
       const hasil = await pmkService.riwayat({ page: page.value, per_page: PER_PAGE, nip: search.value.trim() })
       if (saya !== token) return
       dataRiwayat.value = hasil
@@ -184,10 +218,13 @@ onMounted(() => {
   void muat()
   void muatOpsi()
 })
-watch(tab, () => {
+// CR-306: ganti tab atau tampilan → filter dikosongkan, data lama dibuang (tabel kembali memuat), lalu muat ulang.
+watch([tab, riwayatAktif], () => {
   page.value = 1
   status.value = ''
   search.value = ''
+  dataPengajuan.value = null
+  dataRiwayat.value = null
   void muat()
 })
 watch(page, () => void muat())
@@ -211,15 +248,15 @@ const STATUS_OPSI = [
   { value: '2', label: 'Ditolak' },
 ]
 /** D-10: tab Pengajuan Saya mendapat cari instansi; Riwayat hanya cari NIP untuk non-pegawai (seperti main). */
-const adaCari = computed(() => tab.value !== 'riwayat' || role.value !== Role.PEGAWAI)
+const adaCari = computed(() => !riwayatAktif.value || role.value !== Role.PEGAWAI)
 const cari = computed(() => {
-  if (tab.value === 'riwayat') return { label: 'Cari NIP', placeholder: 'NIP pegawai' }
+  if (riwayatAktif.value) return { label: 'Cari NIP', placeholder: 'NIP pegawai' }
   if (tab.value === 'saya') return { label: 'Cari instansi', placeholder: 'Cari instansi' }
   return { label: 'Cari pegawai', placeholder: 'Cari nama atau NIP' }
 })
 /** Judul seksi per tab (D-6 / PMK B-10), tampil sebagai subjudul kartu (D-4). */
 const JUDUL_SEKSI: Record<string, string> = { riwayat: 'Riwayat PMK', saya: 'Pengajuan PMK Saya', pic: 'Antrean Persetujuan PMK', admin: 'Monitoring PMK' }
-const subjudul = computed(() => JUDUL_SEKSI[tab.value] ?? '')
+const subjudul = computed(() => (riwayatAktif.value ? JUDUL_SEKSI.riwayat : (JUDUL_SEKSI[tab.value] ?? '')))
 const adaFilter = computed(() => status.value !== '' || search.value.trim() !== '')
 const subjekProses = computed(() => (aksi.prosesRow.value ? `PMK ${aksi.prosesRow.value.nama || aksi.prosesRow.value.nip}` : ''))
 
@@ -230,7 +267,7 @@ function selectorMenuPmk(): string | null {
 }
 useFokusPemicu(aksi.prosesOpen, selectorMenuPmk)
 useFokusPemicu(aksi.hapusOpen, selectorMenuPmk)
-const total = computed(() => (tab.value === 'riwayat' ? (dataRiwayat.value?.total ?? 0) : (dataPengajuan.value?.total ?? 0)))
+const total = computed(() => (riwayatAktif.value ? (dataRiwayat.value?.total ?? 0) : (dataPengajuan.value?.total ?? 0)))
 </script>
 
 <template>
@@ -245,11 +282,12 @@ const total = computed(() => (tab.value === 'riwayat' ? (dataRiwayat.value?.tota
 
         <UiTableToolbar class="shrink-0" data-testid="pmk-filter">
           <template #left>
-            <UiButton v-if="bisaMengajukan && tab !== 'riwayat'" data-testid="pmk-tambah" @click="ajukan"><Plus class="h-4 w-4" aria-hidden="true" /> Ajukan PMK</UiButton>
+            <UiTabs v-if="adaTampilan" v-model="tampil" :items="TAMPILAN" variant="pill" aria-label="Tampilan" data-testid="pmk-tampil" />
+            <UiSelect v-if="!riwayatAktif" v-model="status" aria-label="Status" placeholder="Semua Status" :options="STATUS_OPSI" clearable class="w-full sm:w-[11rem]" data-testid="pmk-status" />
+            <UiSearchInput v-if="adaCari" v-model="search" :label="cari.label" :placeholder="cari.placeholder" class="w-full sm:w-[17.5rem]" data-testid="pmk-cari" />
           </template>
           <template #right>
-            <UiSelect v-if="tab !== 'riwayat'" v-model="status" aria-label="Status" placeholder="Semua Status" :options="STATUS_OPSI" clearable class="w-full sm:w-[11rem]" data-testid="pmk-status" />
-            <UiSearchInput v-if="adaCari" v-model="search" :label="cari.label" :placeholder="cari.placeholder" class="w-full sm:w-[17.5rem]" data-testid="pmk-cari" />
+            <UiButton v-if="bisaMengajukan && !riwayatAktif" class="whitespace-nowrap" data-testid="pmk-tambah" @click="ajukan"><Plus class="h-4 w-4" aria-hidden="true" /> Ajukan PMK</UiButton>
           </template>
         </UiTableToolbar>
 
@@ -261,7 +299,7 @@ const total = computed(() => (tab.value === 'riwayat' ? (dataRiwayat.value?.tota
           </UiStateMessage>
         </div>
         <RiwayatPmkTable
-          v-else-if="tab === 'riwayat'"
+          v-else-if="riwayatAktif"
           :items="dataRiwayat?.items ?? []"
           :memuat="memuat || dataRiwayat === null"
           :tampilkan-nip="role !== Role.PEGAWAI"
