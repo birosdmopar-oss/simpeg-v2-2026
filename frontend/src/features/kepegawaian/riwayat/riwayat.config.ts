@@ -129,6 +129,14 @@ export interface FieldDef {
   loadFrom?: LoadFromDef
   /** `ref`: filter master tetap (`?<kolom>=<nilai>`), mis. jabatan JF tertentu `{ id_group_jabatan: '2' }` (AK SIASN). */
   optionsQuery?: Readonly<Record<string, string>>
+  /** `ref`: dropdown dengan kotak cari (UiSelect `searchable`), mis. jabatan yang daftarnya panjang (CR-300). */
+  searchable?: boolean
+  /**
+   * `ref` jabatan (CR-300): tombol "Tambah Jabatan" di samping dropdown bila Group Jabatan = Lain-lain (id 5) dan
+   * pengguna Super Admin; dialog menyimpan lewat master `jabatan`, opsi dimuat ulang, jabatan baru langsung terpilih.
+   * Isian group/sub group/satker dibaca dari form (nama field tetap `id_group_jabatan`, `id_sub_group_jabatan`, `id_satker`).
+   */
+  tambahJabatan?: boolean
   /** `ref`: opsi tambahan di akhir daftar master, mis. baris sistem LAIN-LAIN wilayah yang tidak ikut `options`. */
   extraOptions?: readonly FieldOption[]
   /** `text`: saran nilai dari nama master (`<datalist>`); nilai bebas tetap boleh (mis. bidang/instansi kursus). */

@@ -56,6 +56,7 @@ use CodeIgniter\Config\BaseConfig;
  *     'systemIds'     => kode baris sistem (CR-010, mis. sentinel LAIN-LAIN wilayah): tidak tampil di options/daftar
  *                        admin, tidak ikut urutan, tidak bisa diubah/dihapus/menjadi induk; hanya bisa dirujuk field
  *                        ref ber-allowSystem,
+ *     'optionsOrder'  => kolom urutan khusus dropdown `options` (CR-300; bawaan: lingkup urutan, order, nama),
  *     'hasOrder'      => false bila tabel tanpa kolom `order` (bawaan true; mis. jabatan & kelas jabatan, DBV-008),
  *     'codeAsName'    => kode (PK) sekaligus nama tampilan: nameField = primaryKey, tidak bisa diubah (CR-026, mis.
  *                        kelas_jabatan — PK alami tanpa kolom nama),
@@ -179,7 +180,9 @@ class MasterData extends BaseConfig
      *     hasOrder?: bool,
      *     hasStatus?: bool,
      *     codeAsName?: bool,
-     *     idRange?: array{0: int, 1: int}
+     *     idRange?: array{0: int, 1: int},
+     *     optionsExtra?: list<string>,
+     *     optionsOrder?: list<string>
      * }>
      */
     public array $entities = [
@@ -924,8 +927,11 @@ class MasterData extends BaseConfig
                     'hint'  => 'Opsional, 50 sampai 80. Kosongkan bila mengikuti batas usia pensiun umum.',
                 ],
             ],
-            'uniqueScope'   => ['id_sub_group_jabatan', 'id_satker'],
-            'filters'       => ['id_group_jabatan', 'id_sub_group_jabatan', 'id_satker', 'kelas_jabatan'],
+            'uniqueScope' => ['id_sub_group_jabatan', 'id_satker'],
+            'filters'     => ['id_group_jabatan', 'id_sub_group_jabatan', 'id_satker', 'kelas_jabatan'],
+            // CR-300: dropdown jabatan di form riwayat mengikuti legacy (Local.php list_all_atasan/list_atasan_jabatan,
+            // getList tanpa ORDER BY → urutan id); bukan abjad. Daftar admin tidak terpengaruh.
+            'optionsOrder'  => ['id_jabatan'],
             'hiddenColumns' => ['id_jenjang_jf'],
             'auditColumns'  => self::AUDIT,
         ],

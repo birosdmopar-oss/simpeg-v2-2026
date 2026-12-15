@@ -202,5 +202,11 @@ export function useRiwayatRefOptions(fields: readonly FieldDef[]) {
 
   const saran = (name: string): string[] => saranTeks[name] ?? []
 
-  return { options, init, select, pemicu, saran }
+  /** Muat ulang opsi isian mandiri $name dari nilai form saat ini (mis. sesudah jabatan baru ditambahkan, CR-300). */
+  async function muatUlang(name: string, values: Record<string, string>): Promise<void> {
+    const f = sendiri.find((x) => x.name === name)
+    if (f) await muatSendiri(f, values)
+  }
+
+  return { options, init, select, pemicu, saran, muatUlang }
 }

@@ -257,16 +257,27 @@ class MasterService
                 $builder->where($column, $value);
             }
 
-            foreach ($def->orderScope as $column) {
-                $builder->orderBy($column, 'ASC');
-            }
+            if ($def->optionsOrder !== []) {
+                // Urutan khusus dropdown (CR-300): mengikuti legacy, mis. jabatan urut id; PK jadi penentu akhir.
+                foreach ($def->optionsOrder as $column) {
+                    $builder->orderBy($column, 'ASC');
+                }
 
-            if ($def->hasOrder) {
-                $builder->orderBy(MasterDefinition::ORDER_FIELD, 'ASC');
+                $builder->orderBy($def->primaryKey, 'ASC');
+            } else {
+                foreach ($def->orderScope as $column) {
+                    $builder->orderBy($column, 'ASC');
+                }
+
+                if ($def->hasOrder) {
+                    $builder->orderBy(MasterDefinition::ORDER_FIELD, 'ASC');
+                }
+
+                $builder->orderBy($def->nameField, 'ASC');
             }
 
             /** @var list<array<string, mixed>> $rows */
-            $rows = $builder->orderBy($def->nameField, 'ASC')->get()->getResultArray();
+            $rows = $builder->get()->getResultArray();
 
             return array_map(static function (array $row) use ($def): array {
                 $opsi = [
@@ -1517,6 +1528,8 @@ class MasterService
 
         // Definisi ber-optionsExtra memakai kunci sendiri agar cache lama (tanpa `extra`) tidak terbaca (MAKE-018).
         $versi = $def->optionsExtra !== [] ? 'x1_' : '';
+        // Urutan khusus (CR-300) memakai kunci sendiri agar cache urutan abjad lama tidak terbaca setelah deploy.
+        $versi .= $def->optionsOrder !== [] ? 'o1_' : '';
 
         return "master_opt_{$def->key}_{$versi}{$suffix}";
     }

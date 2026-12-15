@@ -30,6 +30,8 @@ import { toTypedSchema } from '@vee-validate/zod'
 import { useForm } from 'vee-validate'
 import { computed, onMounted, reactive, ref, type Ref, watch } from 'vue'
 
+import { useAuthStore } from '@/features/auth/stores/auth.store'
+import { Role } from '@/features/auth/types'
 import FormField from '@/shared/components/FormField.vue'
 import { UiButton, UiCheckbox, UiContentSkeleton, UiFieldMarker, UiFileField, UiNotice, UiRadioGroup, UiSelect, UiTextField } from '@/shared/ui'
 
@@ -38,6 +40,7 @@ import type { RiwayatValidationErrors } from '../services/apiErrors'
 import { fieldVisible, fieldWajib, type BerkasKolomDef, type FieldDef, type LampiranDef, type PratinjauDef } from './riwayat.config'
 import { buildRiwayatSchema } from './riwayat.schema'
 import type { BerkasMap } from './riwayat.service'
+import TambahJabatanDialog from './TambahJabatanDialog.vue'
 import { useRiwayatRefOptions } from './riwayatCascade'
 import { batasField } from './riwayat.schema'
 
@@ -386,6 +389,29 @@ const fileError = (id: number): string => berkasError[id] ?? (berkasServerDijawa
 const kolomError = (def: BerkasKolomDef): string =>
   berkasError[def.kolom] || (berkasServerDijawab[`berkas.${def.kolom}`] ? '' : (props.serverErrors?.fields[`berkas.${def.kolom}`] ?? ''))
 // CR-239: keterangan kunci tidak lagi teks bantu polos — tampil sebagai UiFieldMarker di bawah isian.
+// CR-300: "Tambah Jabatan" hanya untuk Super Admin dan hanya bila Group Jabatan = Lain-lain (id 5, legacy Local.php).
+// Store hanya dibaca bila ada isian ber-tambahJabatan (form lain tidak butuh Pinia).
+const auth = props.fields.some((f) => f.tambahJabatan) ? useAuthStore() : null
+const GROUP_LAIN_LAIN = '5'
+const tampilTambahJabatan = (f: FieldDef): boolean =>
+  f.tambahJabatan === true && auth?.role === Role.SUPER_ADMIN && String(values.id_group_jabatan ?? '') === GROUP_LAIN_LAIN && String(values.id_sub_group_jabatan ?? '') !== ''
+const bukaTambah = ref(false)
+const bukaTambahJabatan = (): void => {
+  bukaTambah.value = true
+}
+const labelOpsi = (name: string): string => refs.options(name).find((o) => o.value === String(values[name] ?? ''))?.label ?? ''
+/** Satker hanya ikut dibuat bila sub group `need_satker` = 1 (sama dengan filter dropdown jabatan, Local.php:779). */
+const satkerTambah = computed(() => {
+  const sub = refs.options('id_sub_group_jabatan').find((o) => o.value === String(values.id_sub_group_jabatan ?? ''))
+  return String(sub?.extra?.need_satker ?? '') === '1' ? String(values.id_satker ?? '') : ''
+})
+async function jabatanBaru(id: string): Promise<void> {
+  await refs.muatUlang('id_jabatan', values as Record<string, string>)
+  setFieldValue('id_jabatan', id, false)
+  setFieldError('id_jabatan', undefined)
+  onEdited('id_jabatan')
+}
+
 const helpText = (f: FieldDef): string => fieldError(f.name) || f.hint || ''
 /** CR-239 R1: id UiFieldMarker isian terkunci, dirujuk aria-describedby isiannya (keterangan tetap terbaca saat fokus). */
 const penandaId = (f: FieldDef): string | undefined => (props.terkunci[f.name] ? `${props.testid}-${f.name}-penanda` : undefined)
@@ -420,21 +446,35 @@ const judulBanner = computed(() => {
             :max-chars="batasField(f)"
             :data-field="f.name"
           />
-          <UiSelect
-            v-else-if="f.type === 'ref'"
-            :model-value="models[f.name].value"
-            :label="f.label"
-            :required="wajib(f)"
-            :disabled="busy || terkunciIsian(f)"
-            :options="refs.options(f.name)"
-            :placeholder="`Pilih ${f.label.toLowerCase()}...`"
-            :clearable="!wajib(f)"
-            :state="fieldError(f.name) ? 'error' : 'default'"
-            :help-text="helpText(f)"
-            :describedby="penandaId(f)"
-            :data-field="f.name"
-            @update:model-value="(v) => onRefChange(f, v)"
-          />
+          <div v-else-if="f.type === 'ref'" class="flex items-start gap-2">
+            <div class="min-w-0 flex-1">
+              <UiSelect
+                :model-value="models[f.name].value"
+                :label="f.label"
+                :required="wajib(f)"
+                :disabled="busy || terkunciIsian(f)"
+                :options="refs.options(f.name)"
+                :placeholder="`Pilih ${f.label.toLowerCase()}...`"
+                :clearable="!wajib(f)"
+                :searchable="f.searchable === true"
+                :state="fieldError(f.name) ? 'error' : 'default'"
+                :help-text="helpText(f)"
+                :describedby="penandaId(f)"
+                :data-field="f.name"
+                @update:model-value="(v) => onRefChange(f, v)"
+              />
+            </div>
+            <UiButton
+              v-if="tampilTambahJabatan(f)"
+              variant="secondary"
+              class="mt-[1.625rem] shrink-0"
+              :disabled="busy || terkunciIsian(f)"
+              :data-testid="`${testid}-tambah-jabatan`"
+              @click="bukaTambahJabatan"
+            >
+              Tambah Jabatan
+            </UiButton>
+          </div>
           <fieldset v-else-if="f.type === 'multiselect'" :data-field="f.name" :aria-describedby="keteranganJamak(f) || undefined">
             <legend class="mb-2 text-body2 font-medium text-slate-700">
               {{ f.label }}<span v-if="wajib(f)" class="text-danger" aria-hidden="true"> *</span>
@@ -590,5 +630,17 @@ const judulBanner = computed(() => {
       <UiButton v-if="cancelLabel" variant="secondary" appearance="soft" :disabled="busy" :data-testid="`${testid}-cancel`" @click="cancel">{{ cancelLabel }}</UiButton>
       <UiButton type="submit" :loading="busy" :data-testid="`${testid}-save`">{{ submitLabel }}</UiButton>
     </div>
+
+    <TambahJabatanDialog
+      v-if="fields.some((f) => f.tambahJabatan)"
+      v-model:open="bukaTambah"
+      :id-group="String(values.id_group_jabatan ?? '')"
+      :id-sub-group="String(values.id_sub_group_jabatan ?? '')"
+      :id-satker="satkerTambah"
+      :label-group="labelOpsi('id_group_jabatan')"
+      :label-sub-group="labelOpsi('id_sub_group_jabatan')"
+      :label-satker="labelOpsi('id_satker')"
+      @created="jabatanBaru"
+    />
   </form>
 </template>
