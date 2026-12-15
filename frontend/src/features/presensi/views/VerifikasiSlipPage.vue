@@ -4,7 +4,8 @@
  * memanggil hanya `GET publik/verifikasi-slip/{token}` (tanpa jwt). Selama aktif memasang
  * `<meta name="robots" content="noindex, nofollow">`. Keadaan: memuat / "Dokumen Asli" (snapshot saat terbit: periode,
  * nama tersamar, satker penerbit, waktu terbit — tanpa nominal/NIP) / tidak ditemukan (semua alasan, pesan seragam) /
- * terlalu banyak permintaan (429). Satu-satunya tautan ke halaman berlogin = tombol "Masuk".
+ * terlalu banyak permintaan (429).
+ * CR-290: tombol "Masuk" dihapus — halaman ini tidak memuat tautan ke halaman berlogin.
  * CR-200 (A): tampilan memakai pola halaman auth V5 (AuthCardLayout, CR-190); judul halaman = h2 di bawah brand h1.
  */
 // CR-280: ikon mengikuti Figma H-01 — dokumen (kepala), centang lingkaran (asli), putar (memuat), seru lingkaran (tidak
@@ -15,7 +16,6 @@ import { onBeforeRouteUpdate, useRoute } from 'vue-router'
 
 import { isApiError } from '@/lib/axios'
 import AuthCardLayout from '@/features/auth/components/AuthCardLayout.vue'
-import { UiButton } from '@/shared/ui'
 
 import { slipGajiService } from '../services/slipGaji.service'
 import type { VerifikasiSlip } from '../types'
@@ -132,10 +132,6 @@ onBeforeUnmount(() => {
           <p class="text-[0.875rem] font-semibold leading-5 text-v5-text">{{ pesan }}</p>
         </div>
       </section>
-
-      <div class="border-t border-v5-border-subtle pt-4">
-        <UiButton appearance="v5" variant="secondary" block :to="{ name: 'login' }">Masuk</UiButton>
-      </div>
     </div>
   </AuthCardLayout>
 </template>

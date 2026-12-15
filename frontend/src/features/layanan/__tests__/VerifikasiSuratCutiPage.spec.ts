@@ -106,7 +106,26 @@ describe('VerifikasiSuratCutiPage — pola auth V5 (CR-200 A)', () => {
     const badge = wrapper.get('[data-testid="verifikasi-status-tte"] span')
     expect(badge.text()).toBe('Ditandatangani elektronik')
     expect(badge.classes()).toEqual(expect.arrayContaining(['rounded-full', 'bg-v5-success-subtle']))
-    expect(wrapper.get('a[href="/login"]').text()).toBe('Masuk')
+  })
+
+  it('CR-290: tidak ada tombol/tautan "Masuk" di semua keadaan (asli, 404, 429, galat, memuat)', async () => {
+    const asli = { status_keaslian: 'asli', jenis_surat: 'Surat Cuti', jenis_cuti: null, penanda_tangan: 'Pejabat Uji', tanggal_tanda_tangan: '2026-11-03', status_tte: 'ditandatangani' }
+    const keadaan: Array<[string, () => unknown]> = [
+      ['verifikasi-asli', () => Promise.resolve({ data: asli })],
+      ['verifikasi-tidak-ditemukan', () => gagal(404)],
+      ['verifikasi-429', () => gagal(429)],
+      ['verifikasi-galat', () => gagal(null)],
+      ['', () => new Promise(() => {})],
+    ]
+    for (const [testid, balasan] of keadaan) {
+      get.mockImplementation(balasan as never)
+      const wrapper = await mountPage()
+      if (testid !== '') expect(wrapper.find(`[data-testid="${testid}"]`).exists()).toBe(true)
+      else expect(wrapper.get('[data-testid="verifikasi-surat-cuti"]').attributes('aria-busy')).toBe('true')
+      expect(wrapper.findAll('a, button')).toHaveLength(0)
+      expect(wrapper.text()).not.toContain('Masuk')
+      wrapper.unmount()
+    }
   })
 
   it('memuat: teks "Memeriksa dokumen…" tetap, region aria-busy', async () => {
