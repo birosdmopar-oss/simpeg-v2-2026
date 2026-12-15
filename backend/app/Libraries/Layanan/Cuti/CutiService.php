@@ -11,6 +11,7 @@ use App\Exceptions\ValidationException;
 use App\Interfaces\Kepegawaian\AttachmentServiceInterface;
 use App\Interfaces\Kepegawaian\PegawaiScopeInterface;
 use App\Libraries\Auth\AuthContext;
+use App\Libraries\Kepegawaian\Kalkulasi\MasaKerja;
 use App\Libraries\Kepegawaian\Lampiran\ValidasiBerkas;
 use App\Libraries\Kepegawaian\Riwayat\AturanLampiran;
 use App\Libraries\Kepegawaian\Struktur\StrukturService;
@@ -1154,21 +1155,49 @@ class CutiService
     }
 
     /**
-     * Profil pemohon: data pegawai aktif + pangkat/masa kerja terakhir + jabatan. Null = tidak ada/tidak aktif.
+     * Profil pemohon: data pegawai aktif + pangkat terakhir + jabatan. Null = tidak ada/tidak aktif.
+     * CR-303: `mker_th`/`mker_bl` = masa kerja sejak TMT CPNS ({@see tmtMasaKerja()}), bukan `pegawai_kp.mker_*`.
      *
      * @return array<string, mixed>|null
      */
     private function profil(string $nip): ?array
     {
         $r = $this->db->table('pegawai p')
-            ->select('p.nip, p.nama, p.glr_awal, p.glr_akhir, p.jenis_kelamin, p.id_jenis_pegawai, kp.pangkat, kp.gol, kp.ruang, kp.gol_ruang, kp.mker_th, kp.mker_bl, kp.id_jenis_kp, '
-                . 'pmj.jabatan, pmj.satker, pmj.id_group_jabatan, pmj.id_sub_group_jabatan, pmj.id_unit, pmj.id_satker, pmj.gol_pppk')
+            ->select('p.nip, p.nama, p.glr_awal, p.glr_akhir, p.jenis_kelamin, p.id_jenis_pegawai, kp.pangkat, kp.gol, kp.ruang, kp.gol_ruang, kp.id_jenis_kp, '
+                . 'pmj.jabatan, pmj.satker, pmj.id_group_jabatan, pmj.id_sub_group_jabatan, pmj.id_unit, pmj.id_satker, pmj.gol_pppk, pmj.mhpk_mulai')
             ->join('pegawai_kp kp', 'kp.nip = p.nip', 'left')
             ->join('pegawai_mutasi_jabatan pmj', 'pmj.nip = p.nip', 'left')
             ->where('p.nip', $nip)->where('p.status', 1)
             ->get()->getRowArray();
 
-        return $r;
+        if ($r === null) {
+            return null;
+        }
+
+        $tmt = $this->tmtMasaKerja($nip, (int) $r['id_jenis_pegawai'], $r['mhpk_mulai'] === null ? null : (string) $r['mhpk_mulai']);
+        unset($r['mhpk_mulai']);
+
+        return [...$r, ...AturanJenisCuti::masaKerja($tmt, $this->hariIni())];
+    }
+
+    /**
+     * CR-303 — awal masa kerja seperti legacy `getMker`: PPPK = tanggal mulai masa hubungan perjanjian kerja
+     * (`pegawai_mutasi_jabatan.mhpk_mulai`); lainnya = TMT SK CPNS (`pegawai_cpns.tmtsk`), dan hanya bila baris CPNS tidak
+     * ada dipakai perkiraan dari digit 9–14 NIP.
+     */
+    private function tmtMasaKerja(string $nip, int $idJenisPegawai, ?string $mhpkMulai): ?string
+    {
+        if ($idJenisPegawai === AturanJenisCuti::ID_PPPK) {
+            return $mhpkMulai;
+        }
+
+        $cpns = $this->db->table('pegawai_cpns')->select('tmtsk')->where('nip', $nip)->get()->getRowArray();
+
+        if ($cpns !== null) {
+            return $cpns['tmtsk'] === null ? null : (string) $cpns['tmtsk'];
+        }
+
+        return MasaKerja::tmtCpnsDariNip($nip);
     }
 
     /**

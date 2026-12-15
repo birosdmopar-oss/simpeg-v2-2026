@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Libraries\Layanan\Cuti;
 
+use App\Libraries\Kepegawaian\Kalkulasi\MasaKerja;
+use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
+
 /**
  * MAKE-022 M3 — siapa boleh memilih jenis cuti apa (PRD Fase 4 §6.2.2, port `setJenisCuti` `L_cuti.php:281-391` dan
  * validasi server `L:1551-1576`). Murni: fakta pegawai dan pengajuan diterima sebagai parameter.
@@ -18,6 +21,8 @@ final class AturanJenisCuti
     public const JENIS_KP_CPNS = 1;
 
     public const MKER_BESAR_MINIMAL = 5;
+
+    public const JK_PEREMPUAN = 2;
 
     public const PESAN_MKER_BESAR = 'Cuti Besar dan CTLN dapat diambil bila masa kerja pegawai sudah minimal 5 tahun.';
 
@@ -36,7 +41,8 @@ final class AturanJenisCuti
      * @param int|null    $tahunMutasiPertama selisih tahun penuh sejak TMT mutasi jabatan pertama (PPPK); null = belum ada
      * @param bool        $adaCutiBesarTahunIni Cuti Besar disetujui yang `tgl_mulai`-nya di tahun berjalan
      * @param int|null    $idJenisKp          jenis kenaikan pangkat terakhir (null/0 = kosong)
-     * @param int|null    $jenisKelamin       1 laki-laki, 2 perempuan
+     * @param int         $mkerTh             masa kerja tahun penuh sejak TMT CPNS ({@see masaKerja()}, legacy `getMker`; CR-303)
+     * @param int|null    $jenisKelamin       1 laki-laki, 2 perempuan; kosong/lain = Cuti Melahirkan tidak tersedia (CR-303)
      * @param bool        $inputAdmin         role 1 (CLTN hanya lewat input admin)
      *
      * @return list<int>
@@ -76,8 +82,9 @@ final class AturanJenisCuti
             unset($boleh[AturanCuti::JENIS_CLTN]);
         }
 
-        // 4 Melahirkan: perempuan saja
-        if ($jenisKelamin === 1) {
+        // 4 Melahirkan: perempuan saja. CR-303: jenis kelamin kosong/tidak dikenal juga tidak mendapat pilihan ini
+        // (legacy `L:358` hanya membuang laki-laki).
+        if ($jenisKelamin !== self::JK_PEREMPUAN) {
             unset($boleh[AturanCuti::JENIS_MELAHIRKAN]);
         }
 
@@ -90,6 +97,26 @@ final class AturanJenisCuti
         sort($ids);
 
         return $ids;
+    }
+
+    /**
+     * CR-303 — masa kerja untuk aturan cuti = tahun + bulan penuh sejak TMT CPNS sampai hari ini (port `getMker`
+     * `helpers/function_helper.php:2002-2045`), bukan masa kerja golongan SK KP terakhir. `$tmt` kosong, tidak valid, atau
+     * setelah hari ini → 0 tahun 0 bulan.
+     *
+     * @return array{mker_th: int, mker_bl: int}
+     */
+    public static function masaKerja(?string $tmt, string $hariIni): array
+    {
+        $tmt = $tmt === null ? '' : substr(trim($tmt), 0, 10);
+
+        if ($tmt === '' || ! TanggalBisnis::valid($tmt) || $tmt > $hariIni) {
+            return ['mker_th' => 0, 'mker_bl' => 0];
+        }
+
+        $masa = MasaKerja::selisih($tmt, $hariIni);
+
+        return ['mker_th' => $masa['tahun'], 'mker_bl' => $masa['bulan']];
     }
 
     /**

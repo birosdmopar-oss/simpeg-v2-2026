@@ -37,7 +37,7 @@ final class CutiCrudTest extends DatabaseTestCase
         $this->assertSame(3, (int) $hasil['lama_cuti'], 'lama_cuti dari server, bukan klien');
         $this->assertNotSame('Palsu', $hasil['nama']);
         $this->assertSame('III/a', $hasil['gol_ruang']);
-        $this->assertSame(10, (int) $hasil['mker_th']);
+        $this->assertSame(11, (int) $hasil['mker_th'], 'CR-303: dari TMT CPNS (tanpa baris CPNS → digit 9–14 NIP fixture = 2015-01), bukan pegawai_kp.mker_th 10');
         $this->assertSame(12, (int) $hasil['sisa_cuti']);
         $this->assertSame('Menunggu Atasan', $hasil['label_status']);
         $this->assertArrayNotHasKey('file_bukti', $hasil);
