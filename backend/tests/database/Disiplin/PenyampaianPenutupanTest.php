@@ -245,7 +245,7 @@ final class PenyampaianPenutupanTest extends DatabaseTestCase
 
         $this->harapGalat($this->kirim('patch', "kasus/{$id}/isian", ['id_jenis_hukuman_pengganti' => $this->jenis('PPPK', 'Teguran lisan')]), 422, null);
         $data = $this->data($this->kirim('patch', "kasus/{$id}/isian", ['id_jenis_hukuman_pengganti' => $pengganti, 'tgl_berlaku' => $hariIni]));
-        $this->assertSame(['id' => $semula, 'nama' => self::PENURUNAN], $data['isian']['upaya']['hukuman_semula']);
+        $this->assertSame(['id' => $semula, 'nama' => self::PENURUNAN, 'tingkat' => 'sedang', 'dampak_keuangan' => 'Gaji pokok mengikuti pangkat setingkat lebih rendah selama 12 bulan'], $data['isian']['upaya']['hukuman_semula']);
         $this->assertSame([$pengganti, self::PENUNDAAN_PANGKAT, false], [
             $data['isian']['keputusan']['id_jenis_hukuman'],
             $data['isian']['keputusan']['hukuman']['nama'],
@@ -308,6 +308,51 @@ final class PenyampaianPenutupanTest extends DatabaseTestCase
         $this->data($this->kirim('patch', "kasus/{$id}/isian", ['putusan' => null]));
         $kasus = $this->data($this->kirim('get', "kasus/{$id}"))['kasus'];
         $this->assertSame([true, $rencana], [$kasus['menunggu_putusan'], $kasus['batas_tahap']], 'putusan dikosongkan: kembali menunggu');
+    }
+
+    /**
+     * CR-266 butir b (asumsi 7 MAKE-508, DBV-506): pengganti dikosongkan → keputusan dipulihkan persis dari simpanan semula
+     * (termasuk dampak keuangan suntingan PIC), bukan dari master yang sudah berubah.
+     */
+    public function testCr266bPenggantiDikosongkanDipulihkanDariSimpanan(): void
+    {
+        [$id]      = $this->keMasa();
+        $hariIni   = $this->hariIni();
+        $semula    = $this->jenis('PNS', self::PENURUNAN);
+        $pengganti = $this->jenis('PNS', self::PENUNDAAN_PANGKAT);
+        $this->db->table('dis_keputusan')->where('id_kasus', $id)->update(['dampak_keuangan' => 'Dampak suntingan PIC (uji)']);
+        $sebelum = $this->db->table('dis_keputusan')->where('id_kasus', $id)->get()->getRowArray();
+
+        $this->data($this->kirim('patch', "kasus/{$id}/isian", [
+            'upaya_tgl_pengajuan'        => $hariIni,
+            'putusan'                    => 'memperingan',
+            'nomor_putusan'              => 'PUT-UJI/05',
+            'tgl_putusan'                => $hariIni,
+            'id_jenis_hukuman_pengganti' => $pengganti,
+        ]));
+        $upaya = $this->db->table('dis_upaya_administratif')->where('id_kasus', $id)->get()->getRowArray();
+        $this->assertSame(['Dampak suntingan PIC (uji)', '12', 'sedang'], [$upaya['dampak_keuangan_semula'], (string) $upaya['hk_semula_masa_bulan'], $upaya['hk_semula_tingkat']]);
+
+        // Pengganti diganti lagi: simpanan semula tetap = hukuman Tahap 5.
+        $this->data($this->kirim('patch', "kasus/{$id}/isian", ['id_jenis_hukuman_pengganti' => $this->jenis('PNS', 'Teguran tertulis')]));
+        $this->assertSame($semula, (int) $this->db->table('dis_upaya_administratif')->where('id_kasus', $id)->get()->getRow('id_jenis_hukuman_semula'));
+
+        // Master jenis semula berubah sesudah keputusan; pemulihan tidak boleh mengikutinya.
+        $this->db->table('dis_jenis_hukuman')->where('id_jenis_hukuman', $semula)->update(['masa_bulan' => 6, 'dasar' => 'Dasar baru (uji)', 'keterangan_keuangan' => 'Keterangan baru (uji)']);
+
+        $data = $this->data($this->kirim('patch', "kasus/{$id}/isian", ['id_jenis_hukuman_pengganti' => null]));
+        $this->assertNull($data['isian']['upaya']['hukuman_semula']);
+        $sesudah = $this->db->table('dis_keputusan')->where('id_kasus', $id)->get()->getRowArray();
+
+        foreach (['id_jenis_hukuman', 'dampak_keuangan', ...array_values(PenyampaianPenutupan::SEMULA), 'hk_nama'] as $kolom) {
+            $this->assertSame($sebelum[$kolom], $sesudah[$kolom], "{$kolom} dipulihkan persis");
+        }
+
+        $upaya = $this->db->table('dis_upaya_administratif')->where('id_kasus', $id)->get()->getRowArray();
+
+        foreach (['id_jenis_hukuman_semula', 'hk_semula_nama', ...array_keys(PenyampaianPenutupan::SEMULA)] as $kolom) {
+            $this->assertNull($upaya[$kolom], "{$kolom} dikosongkan");
+        }
     }
 
     /**

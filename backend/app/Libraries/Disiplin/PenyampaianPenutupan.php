@@ -69,6 +69,24 @@ final class PenyampaianPenutupan extends LayananDisiplin
         'tidak_diterima' => 'Tidak dapat diterima',
     ];
 
+    /**
+     * CR-266 (DBV-506): kolom snapshot hukuman semula di `dis_upaya_administratif` => kolom sumbernya di `dis_keputusan`
+     * (selain `hk_semula_nama` ⇄ `hk_nama` dan `id_jenis_hukuman_semula` ⇄ `id_jenis_hukuman`).
+     */
+    public const SEMULA = [
+        'hk_semula_dasar'              => 'hk_dasar',
+        'hk_semula_untuk'              => 'hk_untuk',
+        'hk_semula_tingkat'            => 'hk_tingkat',
+        'hk_semula_upaya'              => 'hk_upaya',
+        'hk_semula_masa_bulan'         => 'hk_masa_bulan',
+        'hk_semula_persen_tunkin'      => 'hk_persen_tunkin',
+        'hk_semula_blokir_kgb_pangkat' => 'hk_blokir_kgb_pangkat',
+        'hk_semula_blokir_promosi'     => 'hk_blokir_promosi',
+        'hk_semula_berdampak_keuangan' => 'hk_berdampak_keuangan',
+        'hk_semula_pemberhentian'      => 'hk_pemberhentian',
+        'dampak_keuangan_semula'       => 'dampak_keuangan',
+    ];
+
     /** Url tujuan notifikasi [I]: terlapor ke menu Keputusan Saya, petugas ke detail kasus. */
     public const URL_TERLAPOR = '/disiplin/keputusan';
 
@@ -440,8 +458,10 @@ final class PenyampaianPenutupan extends LayananDisiplin
     }
 
     /**
-     * Hukuman pengganti putusan (Q9): `dis_keputusan.id_jenis_hukuman` + snapshot FD-17 + dampak keuangan mengikuti pengganti; jenis
-     * semula disimpan di baris upaya. Pengganti dikosongkan → jenis semula dipulihkan (snapshot diambil ulang dari master) [I].
+     * Hukuman pengganti putusan (Q9): `dis_keputusan.id_jenis_hukuman` + snapshot FD-17 + dampak keuangan mengikuti pengganti.
+     * CR-266 (asumsi 7 MAKE-508, DBV-506): saat pengganti pertama kali dipasang, snapshot LENGKAP hukuman semula (`hk_*` +
+     * `dampak_keuangan`) disalin ke baris upaya; pengganti dikosongkan → `dis_keputusan` dipulihkan persis dari simpanan itu, bukan
+     * dari master. Baris tanpa simpanan (sebelum DBV-506) dipulihkan dari master sebagai cadangan.
      *
      * @param array<string, mixed>      $k
      * @param array<string, mixed>      $kp
@@ -453,20 +473,42 @@ final class PenyampaianPenutupan extends LayananDisiplin
         $id     = (int) $k['id_kasus'];
         $now    = self::sekarang();
         $semula = $upaya['id_jenis_hukuman_semula'] === null ? null : (int) $upaya['id_jenis_hukuman_semula'];
+        $upayaM = new DisUpayaAdministratifModel($this->db);
+        $kosong = array_fill_keys(['id_jenis_hukuman_semula', 'hk_semula_nama', ...array_keys(self::SEMULA)], null);
 
         if ($jenis === null) {
             if ($semula === null) {
                 return;
             }
 
-            $jenis = (array) (new PemeriksaanKeputusan($this->db, $this->config))->jenisHukuman($semula);
-            (new DisUpayaAdministratifModel($this->db))->update($id, ['id_jenis_hukuman_semula' => null, 'hk_semula_nama' => null, 'updated_at' => $now]);
-        } elseif ($semula === null) {
-            (new DisUpayaAdministratifModel($this->db))->update($id, [
-                'id_jenis_hukuman_semula' => (int) $kp['id_jenis_hukuman'],
-                'hk_semula_nama'          => $kp['hk_nama'],
-                'updated_at'              => $now,
-            ]);
+            if ($upaya['hk_semula_untuk'] !== null) {
+                $pulih = ['id_jenis_hukuman' => $semula, 'hk_nama' => $upaya['hk_semula_nama']];
+
+                foreach (self::SEMULA as $kolomUpaya => $kolomKeputusan) {
+                    $pulih[$kolomKeputusan] = $upaya[$kolomUpaya];
+                }
+            } else {
+                $master = (array) (new PemeriksaanKeputusan($this->db, $this->config))->jenisHukuman($semula);
+                $pulih  = PemeriksaanKeputusan::snapshotJenis($master) + [
+                    'id_jenis_hukuman' => $semula,
+                    'dampak_keuangan'  => PemeriksaanKeputusan::dampakBawaan($master, (string) $k['penempatan']),
+                ];
+            }
+
+            $upayaM->update($id, $kosong + ['updated_at' => $now]);
+            (new DisKeputusanModel($this->db))->update($id, $pulih + ['updated_at' => $now]);
+
+            return;
+        }
+
+        if ($semula === null) {
+            $simpan = ['id_jenis_hukuman_semula' => (int) $kp['id_jenis_hukuman'], 'hk_semula_nama' => $kp['hk_nama']];
+
+            foreach (self::SEMULA as $kolomUpaya => $kolomKeputusan) {
+                $simpan[$kolomUpaya] = $kp[$kolomKeputusan];
+            }
+
+            $upayaM->update($id, $simpan + ['updated_at' => $now]);
         }
 
         (new DisKeputusanModel($this->db))->update($id, PemeriksaanKeputusan::snapshotJenis($jenis) + [
@@ -991,7 +1033,12 @@ final class PenyampaianPenutupan extends LayananDisiplin
             'nomor_putusan'  => $u['nomor_putusan'],
             'tgl_putusan'    => $u['tgl_putusan'],
             'tgl_berlaku'    => $u['tgl_berlaku'],
-            'hukuman_semula' => $u['id_jenis_hukuman_semula'] === null ? null : ['id' => (int) $u['id_jenis_hukuman_semula'], 'nama' => $u['hk_semula_nama']],
+            'hukuman_semula' => $u['id_jenis_hukuman_semula'] === null ? null : [
+                'id'              => (int) $u['id_jenis_hukuman_semula'],
+                'nama'            => $u['hk_semula_nama'],
+                'tingkat'         => $u['hk_semula_tingkat'],
+                'dampak_keuangan' => $u['dampak_keuangan_semula'],
+            ],
             'diubah_pada'    => self::iso($u['updated_at']),
         ];
     }
