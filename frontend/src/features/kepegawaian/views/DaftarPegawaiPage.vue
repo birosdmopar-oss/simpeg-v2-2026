@@ -88,13 +88,14 @@ const EXPORT_FORMATS = [
   { key: 'csv' as const, isi: 'Sesuai filter dan kolom yang tampil' },
 ]
 /** Status bawaan Aktif (legacy list.php initComplete; keputusan user 13-10-2026 Q-M6-3). */
-const BAWAAN: PegawaiFilter = { status: '1', id_unit: '', id_satker: '', id_jenis_pegawai: '', sort: 'nama', order: 'asc' }
+const BAWAAN: PegawaiFilter = { status: '1', id_unit: '', id_satker: '', id_group_jabatan: '', id_sub_group_jabatan: '', id_jenis_pegawai: '', sort: 'nama', order: 'asc' }
+const LABEL_KOSONG: LabelFilter = { unit: '', satker: '', group: '', subGroup: '', jenis: '' }
 /** Filter yang BERLAKU (dikirim ke server). */
 const filter = ref<PegawaiFilter>({ ...BAWAAN })
 /** Draf di panel samping; disalin dari `filter` tiap panel dibuka, berlaku saat "Terapkan". */
 const draf = ref<PegawaiFilter>({ ...BAWAAN })
 /** Nama opsi filter yang berlaku, untuk teks chip. */
-const labelFilter = ref<LabelFilter>({ unit: '', satker: '', jenis: '' })
+const labelFilter = ref<LabelFilter>({ ...LABEL_KOSONG })
 
 type TabPanel = 'cepat' | 'lanjutan'
 const panelOpen = ref(false)
@@ -139,7 +140,13 @@ const deleteOpen = ref(false)
 const tambahOpen = ref(false)
 const busyNip = ref<string | null>(null)
 
-const PER_PAGE_OPTIONS = ['10', '25', '50'].map((v) => ({ value: v, label: v }))
+// CR-298: + 100 dan "Semua" (`per_page=semua`; server membatasi BATAS_SEMUA baris per halaman).
+const SEMUA = 'semua'
+const BATAS_SEMUA = 20000
+const PER_PAGE_OPTIONS = [...['10', '25', '50', '100'].map((v) => ({ value: v, label: v })), { value: SEMUA, label: 'Semua' }]
+/** Jumlah baris per halaman yang berlaku untuk hitungan paginasi. */
+const barisPerHalaman = computed(() => (perPage.value === SEMUA ? BATAS_SEMUA : Number(perPage.value)))
+const perPageKirim = (): number | 'semua' => (perPage.value === SEMUA ? SEMUA : Number(perPage.value))
 
 let requestId = 0
 let timer: ReturnType<typeof setTimeout> | null = null
@@ -161,10 +168,10 @@ async function load(opsi: { pertahankanGalat?: boolean } = {}): Promise<HasilMua
   const kataKunci = search.value
   try {
     const result = kriteria.value
-      ? await pegawaiService.pencarian(kriteria.value, { page: page.value, per_page: Number(perPage.value), ...urutBerlaku() })
+      ? await pegawaiService.pencarian(kriteria.value, { page: page.value, per_page: perPageKirim(), ...urutBerlaku() })
       : await pegawaiService.list({
           page: page.value,
-          per_page: Number(perPage.value),
+          per_page: perPageKirim(),
           search: kataKunci || undefined,
           ...paramFilter(),
         })
@@ -172,7 +179,7 @@ async function load(opsi: { pertahankanGalat?: boolean } = {}): Promise<HasilMua
     if (current !== requestId) return 'basi'
     cariBerlaku.value = kriteria.value ? '' : kataKunci
     // Halaman lewat batas (mis. baris terakhir di halaman terakhir dihapus): mundur ke halaman terakhir, satu muat ulang.
-    const terakhir = Math.max(1, Math.ceil(result.total / Number(perPage.value)))
+    const terakhir = Math.max(1, Math.ceil(result.total / barisPerHalaman.value))
     if (result.items.length === 0 && result.total > 0 && page.value > terakhir) {
       halamanDilewati = terakhir
       page.value = terakhir
@@ -282,7 +289,7 @@ async function cariLanjutan(isi: KriteriaPencarian[]): Promise<void> {
   if (hasil !== 'ok') return
   // Berhasil: Filter Cepat dilepas (kembali ke bawaan) supaya keduanya tidak aktif bersamaan.
   filter.value = { ...BAWAAN, sort: filter.value.sort, order: filter.value.order }
-  labelFilter.value = { unit: '', satker: '', jenis: '' }
+  labelFilter.value = { ...LABEL_KOSONG }
   panelOpen.value = false
 }
 
@@ -315,7 +322,7 @@ function hapusPencarian(): void {
 }
 
 // ── Chip filter aktif ───────────────────────────────────────────────────────────────────────────────────────────
-type KunciChip = 'status' | 'id_unit' | 'id_satker' | 'id_jenis_pegawai'
+type KunciChip = 'status' | 'id_unit' | 'id_satker' | 'id_group_jabatan' | 'id_sub_group_jabatan' | 'id_jenis_pegawai'
 const chips = computed<{ kunci: KunciChip; teks: string }[]>(() => {
   const f = filter.value
   const daftar: { kunci: KunciChip; teks: string }[] = []
@@ -323,12 +330,14 @@ const chips = computed<{ kunci: KunciChip; teks: string }[]>(() => {
   daftar.push({ kunci: 'status', teks: `Status: ${f.status === '1' ? 'Aktif' : f.status === '2' ? 'Tidak Aktif' : 'Semua'}` })
   if (f.id_unit) daftar.push({ kunci: 'id_unit', teks: `Unit Kerja: ${labelFilter.value.unit || f.id_unit}` })
   if (f.id_satker) daftar.push({ kunci: 'id_satker', teks: `Satuan Kerja: ${labelFilter.value.satker || f.id_satker}` })
+  if (f.id_group_jabatan) daftar.push({ kunci: 'id_group_jabatan', teks: `Group Jabatan: ${labelFilter.value.group || f.id_group_jabatan}` })
+  if (f.id_sub_group_jabatan) daftar.push({ kunci: 'id_sub_group_jabatan', teks: `Sub Group Jabatan: ${labelFilter.value.subGroup || f.id_sub_group_jabatan}` })
   if (f.id_jenis_pegawai) daftar.push({ kunci: 'id_jenis_pegawai', teks: `Jenis Pegawai: ${labelFilter.value.jenis || f.id_jenis_pegawai}` })
   return daftar
 })
 const filterBawaan = computed(() => {
   const f = filter.value
-  return f.status === BAWAAN.status && !f.id_unit && !f.id_satker && !f.id_jenis_pegawai
+  return f.status === BAWAAN.status && !f.id_unit && !f.id_satker && !f.id_group_jabatan && !f.id_sub_group_jabatan && !f.id_jenis_pegawai
 })
 /** Angka pada tombol Filter: jumlah chip filter, atau jumlah kriteria saat pencarian lanjutan aktif. */
 const jumlahAktif = computed(() => (kriteria.value ? kriteria.value.length : chips.value.length))
@@ -356,15 +365,16 @@ function hapusChip(kunci: KunciChip): void {
   const indeks = chips.value.findIndex((c) => c.kunci === kunci)
   // × pada chip Status: Aktif / Tidak Aktif → "Semua"; × pada "Status: Semua" → kembali ke bawaan (Aktif).
   const nilai = kunci === 'status' && filter.value.status === '' ? BAWAAN.status : ''
-  // Melepas Unit Kerja ikut melepas Satuan Kerja di bawahnya (berjenjang).
-  filter.value = { ...filter.value, [kunci]: nilai, ...(kunci === 'id_unit' ? { id_satker: '' } : {}) }
+  // Melepas Unit Kerja ikut melepas Satuan Kerja di bawahnya; melepas Group Jabatan ikut melepas Sub Group (berjenjang).
+  const ikut = kunci === 'id_unit' ? { id_satker: '' } : kunci === 'id_group_jabatan' ? { id_sub_group_jabatan: '' } : {}
+  filter.value = { ...filter.value, [kunci]: nilai, ...ikut }
   fokusSetelahChip(indeks)
   void muatSegera()
 }
 
 function resetFilter(): void {
   filter.value = { ...BAWAAN, sort: filter.value.sort, order: filter.value.order }
-  labelFilter.value = { unit: '', satker: '', jenis: '' }
+  labelFilter.value = { ...LABEL_KOSONG }
   fokusSetelahChip(0)
   void muatSegera()
 }
@@ -606,7 +616,7 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
             <span class="text-[0.8125rem] leading-5 text-v5-text-secondary lg:hidden xl:inline" aria-hidden="true" data-testid="label-per-halaman">Baris per halaman</span>
             <div class="w-24 lg:w-20 xl:w-24"><UiSelect v-model="perPage" :options="PER_PAGE_OPTIONS" placeholder="10" aria-label="Baris per halaman" data-testid="pegawai-per-halaman" /></div>
           </div>
-          <div class="min-w-0 flex-1"><UiPagination v-model:page="page" :per-page="Number(perPage)" :total="total" /></div>
+          <div class="min-w-0 flex-1"><UiPagination v-model:page="page" :per-page="barisPerHalaman" :total="total" /></div>
         </div>
       </div>
     </UiCard>

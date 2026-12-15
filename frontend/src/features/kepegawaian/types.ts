@@ -301,13 +301,17 @@ export interface KatalogPencarian {
 
 export interface PegawaiListQuery {
   page: number
-  per_page: number
-  /** Nama, NIP, atau NIP lama. */
+  /** CR-298: 'semua' = seluruh hasil dalam satu halaman (server membatasi 20.000 baris per halaman). */
+  per_page: number | 'semua'
+  /** Nama, NIP, NIP lama, atau nama unit/satker (CR-298). */
   search?: string
   /** '1' Aktif / '2' Tidak Aktif; kosong = keduanya (legacy). */
   status?: string
   id_unit?: string
   id_satker?: string
+  /** CR-298: group / sub group jabatan (snapshot jabatan pegawai). */
+  id_group_jabatan?: string
+  id_sub_group_jabatan?: string
   id_jenis_pegawai?: string
   sort?: 'nama' | 'nip' | 'jabatan' | 'unit' | 'satker' | 'gol_ruang'
   order?: 'asc' | 'desc'

@@ -164,6 +164,7 @@ const galatUmum = computed(() => props.errors?.kriteria ?? '')
             :model-value="b.jenis_rwy"
             label="Jenis Riwayat"
             placeholder="Pilih"
+            searchable
             :options="opsiJenis"
             data-field="jenis_rwy"
             :state="galat(i, 'jenis_rwy') ? 'error' : 'default'"
@@ -173,6 +174,7 @@ const galatUmum = computed(() => props.errors?.kriteria ?? '')
           <UiSelect
             :model-value="b.jenis_data"
             label="Jenis Data"
+            searchable
             :options="opsiData(b)"
             :disabled="!b.jenis_rwy"
             data-field="jenis_data"
@@ -186,6 +188,7 @@ const galatUmum = computed(() => props.errors?.kriteria ?? '')
             :model-value="b.atribut"
             label="Atribut"
             placeholder="Pilih"
+            searchable
             :options="opsiAtribut(b)"
             :disabled="!b.jenis_rwy"
             data-field="atribut"

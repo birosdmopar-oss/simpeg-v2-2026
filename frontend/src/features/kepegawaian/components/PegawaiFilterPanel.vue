@@ -10,19 +10,23 @@
  * yang sedang dipilih untuk teks chip filter aktif.
  * CR-218 (H4): dropdown Urutkan/Arah dihapus; urut lewat judul kolom tabel (nilai `sort`/`order` tetap bagian dari model
  * supaya ikut terkirim, tetapi tidak diubah di panel ini).
+ * CR-298: Unit Kerja dan Satuan Kerja bisa dicari (`searchable`). Satuan Kerja selalu aktif — tanpa Unit Kerja daftarnya
+ * semua satker berlabel "Unit — Satker"; memilih satker mengisi unit induknya, dan mengganti unit ke unit lain mengosongkan
+ * satker yang bukan miliknya. Tambahan filter berjenjang Group Jabatan → Sub Group Jabatan (master `group-jabatan`,
+ * `sub-group-jabatan`). Semua tetap draf sampai "Terapkan".
  */
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 
 import { masterService } from '@/features/master-data/services/master.service'
 import { UiRadioGroup, UiSelect, type RadioOption, type SelectOption } from '@/shared/ui'
 
 import type { PegawaiListQuery } from '../types'
 
-export type PegawaiFilter = Required<Pick<PegawaiListQuery, 'status' | 'id_unit' | 'id_satker' | 'id_jenis_pegawai'>> & {
+export type PegawaiFilter = Required<Pick<PegawaiListQuery, 'status' | 'id_unit' | 'id_satker' | 'id_group_jabatan' | 'id_sub_group_jabatan' | 'id_jenis_pegawai'>> & {
   sort: NonNullable<PegawaiListQuery['sort']>
   order: NonNullable<PegawaiListQuery['order']>
 }
-export type LabelFilter = { unit: string; satker: string; jenis: string }
+export type LabelFilter = { unit: string; satker: string; group: string; subGroup: string; jenis: string }
 
 const model = defineModel<PegawaiFilter>({ required: true })
 
@@ -32,45 +36,77 @@ const STATUS: RadioOption[] = [
   { value: '', label: 'Semua' },
 ]
 
+type Opsi = { id: string; nama: string; parent?: string | null }
+
 const unit = ref<SelectOption[]>([])
-const satker = ref<SelectOption[]>([])
+/** Semua satker (dengan unit induknya) — sumber daftar Satuan Kerja; disaring per unit bila Unit Kerja dipilih. */
+const semuaSatker = ref<Opsi[]>([])
+const group = ref<SelectOption[]>([])
+const subGroup = ref<SelectOption[]>([])
 const jenis = ref<SelectOption[]>([])
 
-const keOpsi = (list: { id: string; nama: string }[]): SelectOption[] => list.map((o) => ({ value: o.id, label: o.nama }))
+const keOpsi = (list: Opsi[]): SelectOption[] => list.map((o) => ({ value: o.id, label: o.nama }))
 
-async function muat(entity: string, parent?: string): Promise<SelectOption[]> {
+async function muat(entity: string, parent?: string): Promise<Opsi[]> {
   try {
-    return keOpsi(await masterService.options(entity, parent))
+    return await masterService.options(entity, parent)
   } catch {
     // Opsi gagal dimuat: filter itu kosong; daftar tetap bisa dipakai.
     return []
   }
 }
 
-onMounted(async () => {
-  ;[unit.value, jenis.value] = await Promise.all([muat('unit'), muat('jenis-pegawai')])
-  if (model.value.id_unit) satker.value = await muat('satker', model.value.id_unit)
+const namaUnit = (id: string | null | undefined): string => unit.value.find((o) => String(o.value) === String(id ?? ''))?.label ?? ''
+const indukSatker = (idSatker: string): string => {
+  const induk = semuaSatker.value.find((o) => String(o.id) === idSatker)?.parent
+  return induk === null || induk === undefined ? '' : String(induk)
+}
+
+/** Dengan Unit Kerja: satker unit itu saja; tanpa Unit Kerja: semua satker berlabel "Unit — Satker". */
+const satker = computed<SelectOption[]>(() => {
+  const idUnit = model.value.id_unit
+  if (idUnit) return semuaSatker.value.filter((o) => String(o.parent ?? '') === idUnit).map((o) => ({ value: o.id, label: o.nama }))
+  return semuaSatker.value.map((o) => ({ value: o.id, label: namaUnit(o.parent) ? `${namaUnit(o.parent)} — ${o.nama}` : o.nama }))
 })
 
-let urutSatker = 0
+onMounted(async () => {
+  const [u, s, g, j] = await Promise.all([muat('unit'), muat('satker'), muat('group-jabatan'), muat('jenis-pegawai')])
+  unit.value = keOpsi(u)
+  semuaSatker.value = s
+  group.value = keOpsi(g)
+  jenis.value = keOpsi(j)
+  if (model.value.id_group_jabatan) subGroup.value = keOpsi(await muat('sub-group-jabatan', model.value.id_group_jabatan))
+})
+
+let urutSub = 0
 watch(
-  () => model.value.id_unit,
-  async (idUnit, lama) => {
-    if (idUnit === lama) return
-    // Opsi lama dibuang dulu supaya satker unit sebelumnya tidak bisa dipilih selagi opsi baru dimuat.
-    const ini = ++urutSatker
-    satker.value = []
-    const hasil = idUnit ? await muat('satker', idUnit) : []
-    // Penjaga urutan (A → B → A): respons yang datang terlambat untuk unit lama tidak menimpa opsi unit terakhir.
-    if (ini === urutSatker) satker.value = hasil
+  () => model.value.id_group_jabatan,
+  async (idGroup, lama) => {
+    if (idGroup === lama) return
+    // Opsi lama dibuang dulu supaya sub group milik group sebelumnya tidak bisa dipilih selagi opsi baru dimuat.
+    const ini = ++urutSub
+    subGroup.value = []
+    const hasil = idGroup ? keOpsi(await muat('sub-group-jabatan', idGroup)) : []
+    // Penjaga urutan (A → B → A): respons yang datang terlambat untuk group lama tidak menimpa opsi group terakhir.
+    if (ini === urutSub) subGroup.value = hasil
   },
 )
 
 function set<K extends keyof PegawaiFilter>(key: K, value: PegawaiFilter[K]): void {
-  // R1 (S3): ganti Unit Kerja langsung (sinkron) mengosongkan Satuan Kerja di draf — tidak menunggu opsi satker termuat,
-  // supaya "Terapkan" yang ditekan cepat tidak mengirim satker milik unit sebelumnya.
-  const kosongkanSatker = key === 'id_unit' && value !== model.value.id_unit
-  model.value = { ...model.value, [key]: value, ...(kosongkanSatker ? { id_satker: '' } : {}) }
+  const lanjut: Partial<PegawaiFilter> = {}
+  if (key === 'id_unit' && value !== model.value.id_unit) {
+    // Ganti Unit Kerja langsung (sinkron, R1 S3) mengosongkan Satuan Kerja yang bukan milik unit baru — supaya "Terapkan"
+    // yang ditekan cepat tidak mengirim satker milik unit sebelumnya. Satker milik unit baru dipertahankan.
+    if (model.value.id_satker && indukSatker(model.value.id_satker) !== value) lanjut.id_satker = ''
+  }
+  if (key === 'id_satker' && value) {
+    // Memilih Satuan Kerja mengisi Unit Kerja induknya.
+    const induk = indukSatker(String(value))
+    if (induk && induk !== model.value.id_unit) lanjut.id_unit = induk
+  }
+  // Ganti Group Jabatan mengosongkan Sub Group Jabatan (berjenjang).
+  if (key === 'id_group_jabatan' && value !== model.value.id_group_jabatan) lanjut.id_sub_group_jabatan = ''
+  model.value = { ...model.value, [key]: value, ...lanjut }
 }
 
 const namaOpsi = (opsi: SelectOption[], nilai: string): string => opsi.find((o) => String(o.value) === nilai)?.label ?? ''
@@ -79,7 +115,9 @@ const namaOpsi = (opsi: SelectOption[], nilai: string): string => opsi.find((o) 
 function labels(): LabelFilter {
   return {
     unit: namaOpsi(unit.value, model.value.id_unit),
-    satker: namaOpsi(satker.value, model.value.id_satker),
+    satker: semuaSatker.value.find((o) => String(o.id) === model.value.id_satker)?.nama ?? '',
+    group: namaOpsi(group.value, model.value.id_group_jabatan),
+    subGroup: namaOpsi(subGroup.value, model.value.id_sub_group_jabatan),
     jenis: namaOpsi(jenis.value, model.value.id_jenis_pegawai),
   }
 }
@@ -101,6 +139,7 @@ defineExpose({ labels })
       label="Unit Kerja"
       placeholder="Semua unit"
       clearable
+      searchable
       :options="unit"
       data-testid="pegawai-filter-unit"
       @update:model-value="(v) => set('id_unit', v)"
@@ -108,12 +147,33 @@ defineExpose({ labels })
     <UiSelect
       :model-value="model.id_satker"
       label="Satuan Kerja"
-      :placeholder="model.id_unit ? 'Semua satker' : 'Pilih unit dulu'"
+      placeholder="Semua satker"
       clearable
-      :disabled="!model.id_unit"
+      searchable
       :options="satker"
       data-testid="pegawai-filter-satker"
       @update:model-value="(v) => set('id_satker', v)"
+    />
+    <UiSelect
+      :model-value="model.id_group_jabatan"
+      label="Group Jabatan"
+      placeholder="Semua"
+      clearable
+      searchable
+      :options="group"
+      data-testid="pegawai-filter-group"
+      @update:model-value="(v) => set('id_group_jabatan', v)"
+    />
+    <UiSelect
+      :model-value="model.id_sub_group_jabatan"
+      label="Sub Group Jabatan"
+      :placeholder="model.id_group_jabatan ? 'Semua' : 'Pilih group jabatan dulu'"
+      clearable
+      searchable
+      :disabled="!model.id_group_jabatan"
+      :options="subGroup"
+      data-testid="pegawai-filter-sub-group"
+      @update:model-value="(v) => set('id_sub_group_jabatan', v)"
     />
     <UiSelect
       :model-value="model.id_jenis_pegawai"

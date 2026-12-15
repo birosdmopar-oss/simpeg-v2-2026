@@ -67,6 +67,19 @@ final class PegawaiService implements PegawaiServiceInterface
     public const PER_PAGE_DEFAULT = 10;
     public const PER_PAGE_MAX     = 100;
 
+    /** CR-298: nilai khusus `per_page` untuk opsi "Semua" di Daftar Pegawai. */
+    public const PER_PAGE_SEMUA = 'semua';
+
+    /** CR-298: batas aman baris per halaman untuk `per_page=semua` (= batas ekspor); hasil lebih banyak tetap berhalaman. */
+    public const PER_PAGE_SEMUA_MAKS = self::MAKS_EKSPOR;
+
+    /**
+     * Kunci filter daftar/ekspor (CR-298: + `id_group_jabatan`, `id_sub_group_jabatan`).
+     *
+     * @var list<string>
+     */
+    private const FILTER_DAFTAR = ['search', 'status', 'id_unit', 'id_satker', 'id_group_jabatan', 'id_sub_group_jabatan', 'id_jenis_pegawai'];
+
     /** Batas baris satu ekspor (persempit filter bila lebih). */
     public const MAKS_EKSPOR = 20000;
 
@@ -161,7 +174,7 @@ final class PegawaiService implements PegawaiServiceInterface
         }
 
         $kolom     = $this->kolomEkspor($filter['kolom'] ?? null);
-        $query     = ListQuery::from($filter, ['search', 'status', 'id_unit', 'id_satker', 'id_jenis_pegawai', 'sort', 'order']);
+        $query     = ListQuery::from($filter, [...self::FILTER_DAFTAR, 'sort', 'order']);
         [$builder] = $this->builderDaftar($auth, $query, $kriteria);
 
         if ((clone $builder)->countAllResults() > self::MAKS_EKSPOR) {
@@ -197,9 +210,11 @@ final class PegawaiService implements PegawaiServiceInterface
      */
     private function halaman(AuthContext $auth, array $filter, ?array $kriteria): array
     {
-        $query     = ListQuery::from($filter, ['search', 'status', 'id_unit', 'id_satker', 'id_jenis_pegawai', 'sort', 'order', 'page', 'per_page']);
-        $page      = $query->page();
-        $perPage   = $query->perPage(self::PER_PAGE_DEFAULT, self::PER_PAGE_MAX);
+        $query = ListQuery::from($filter, [...self::FILTER_DAFTAR, 'sort', 'order', 'page', 'per_page']);
+        $page  = $query->page();
+        // CR-298: `per_page=semua` = seluruh hasil dalam satu halaman, dibatasi PER_PAGE_SEMUA_MAKS baris per halaman.
+        $semua     = strtolower($query->string('per_page')) === self::PER_PAGE_SEMUA;
+        $perPage   = $semua ? self::PER_PAGE_SEMUA_MAKS : $query->perPage(self::PER_PAGE_DEFAULT, self::PER_PAGE_MAX);
         [$builder] = $this->builderDaftar($auth, $query, $kriteria);
 
         $total = (clone $builder)->countAllResults();
@@ -404,10 +419,22 @@ final class PegawaiService implements PegawaiServiceInterface
 
         if ($query->filled('search')) {
             $s = ListQuery::likeLiteral($db, $query->string('search'));
-            $builder->groupStart()->like('pegawai.nama', $s)->orLike('pegawai.nip', $s)->orLike('pegawai.nip_lama', $s)->groupEnd();
+            // CR-298 (K-4, pencarian biasa): kata kunci juga dicocokkan dengan nama unit/satker snapshot jabatan.
+            $builder->groupStart()
+                ->like('pegawai.nama', $s)->orLike('pegawai.nip', $s)->orLike('pegawai.nip_lama', $s)
+                ->orLike('pegawai_mutasi_jabatan.unit', $s)->orLike('pegawai_mutasi_jabatan.satker', $s)
+                ->groupEnd();
         }
 
-        foreach (['id_unit' => 'pegawai_mutasi_jabatan.id_unit', 'id_satker' => 'pegawai_mutasi_jabatan.id_satker', 'id_jenis_pegawai' => 'pegawai.id_jenis_pegawai'] as $kunci => $kolom) {
+        $kolomFilter = [
+            'id_unit'              => 'pegawai_mutasi_jabatan.id_unit',
+            'id_satker'            => 'pegawai_mutasi_jabatan.id_satker',
+            'id_group_jabatan'     => 'pegawai_mutasi_jabatan.id_group_jabatan',
+            'id_sub_group_jabatan' => 'pegawai_mutasi_jabatan.id_sub_group_jabatan',
+            'id_jenis_pegawai'     => 'pegawai.id_jenis_pegawai',
+        ];
+
+        foreach ($kolomFilter as $kunci => $kolom) {
             if (! $query->filled($kunci)) {
                 continue;
             }

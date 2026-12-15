@@ -106,10 +106,8 @@ const TH = 'bg-slate-50 px-4 pb-3 pt-4 align-bottom shadow-[inset_0_-1px_0_rgb(2
                   {{ fullName(row) }}
                 </RouterLink>
                 <span class="block text-body2 text-slate-500">{{ row.nip }}</span>
-                <!-- CR-243 (K-1 B): pengajuan biodata menunggu verifikasi. -->
-                <UiBadge v-if="row.ada_pengajuan_biodata" tone="warning" dot class="mt-1" :data-testid="`penanda-pengajuan-${row.nip}`">
-                  Ada perubahan diproses
-                </UiBadge>
+                <!-- CR-298: penanda "Ada perubahan diproses" (CR-243 K-1 B) tidak lagi ditampilkan di daftar; kolom
+                     `ada_pengajuan_biodata` tetap dikirim server. -->
               </div>
             </div>
             <UiTooltip v-else-if="column.key === 'jenis_pegawai' && row.jenis_pegawai" :content="row.jenis_pegawai">

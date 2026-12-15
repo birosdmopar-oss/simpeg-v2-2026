@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Kepegawaian;
 
 use App\Constants\Role;
+use App\Libraries\Kepegawaian\Pegawai\PegawaiService;
 use App\Libraries\Kepegawaian\Riwayat\Definisi\Hukdis;
 use App\Libraries\Kepegawaian\Riwayat\Definisi\Kp;
 use App\Libraries\Kepegawaian\Riwayat\Definisi\Pendidikan;
@@ -84,6 +85,62 @@ final class PegawaiEndpointTest extends DatabaseTestCase
         $this->assertSame([1, 2, 2], [count($halaman['items']), $halaman['page'], $halaman['total']]);
 
         $this->asUser($super)->get('api/v1/pegawai?page=abc')->assertStatus(422);
+    }
+
+    public function testCr298FilterGroupDanSubGroupJabatan(): void
+    {
+        [, , $super] = $this->aktor(Role::SUPER_ADMIN);
+        $jabA        = $this->buatJabatan();
+        $jabB        = $this->buatJabatan();
+        $a           = $this->buatPegawai(['nama' => 'Filter Group Alfa'], ['id_jabatan' => $jabA['id_jabatan']]);
+        $b           = $this->buatPegawai(['nama' => 'Filter Group Beta'], ['id_jabatan' => $jabB['id_jabatan']]);
+        $nip         = fn (string $q): array => array_column($this->json($this->asUser($super)->get('api/v1/pegawai?search=Filter+Group&' . $q))['data']['items'], 'nip');
+
+        $this->assertSame([$a], $nip('id_group_jabatan=' . $jabA['id_group_jabatan']));
+        $this->assertSame([$b], $nip('id_sub_group_jabatan=' . $jabB['id_sub_group_jabatan']));
+        $this->assertSame([$a], $nip('id_group_jabatan=' . $jabA['id_group_jabatan'] . '&id_sub_group_jabatan=' . $jabA['id_sub_group_jabatan']));
+        $this->assertSame([], $nip('id_group_jabatan=' . $jabA['id_group_jabatan'] . '&id_sub_group_jabatan=' . $jabB['id_sub_group_jabatan']), 'group dan sub group berbeda rantai');
+        $this->assertSame([], $nip('id_group_jabatan=abc'), 'nilai bukan angka tidak cocok dengan apa pun');
+        $this->assertSame([$a, $b], $nip('id_group_jabatan='), 'kosong = tanpa filter');
+    }
+
+    public function testCr298PencarianMencocokkanNamaUnitDanSatker(): void
+    {
+        [, , $super] = $this->aktor(Role::SUPER_ADMIN);
+        $idUnit      = $this->buatUnit(['unit' => 'Deputi Uji Cr298 Zeta']);
+        $idSatker    = $this->buatSatker($idUnit, ['satker' => 'Biro Uji Cr298 Kappa']);
+        $dalam       = $this->buatPegawaiDiSatker($idSatker, ['nama' => 'Orang Pertama']);
+        $luar        = $this->buatPegawai(['nama' => 'Orang Kedua']);
+        $nip         = fn (string $cari): array => array_column($this->json($this->asUser($super)->get('api/v1/pegawai?per_page=100&search=' . rawurlencode($cari)))['data']['items'], 'nip');
+
+        $this->assertSame([$dalam], $nip('Cr298 Zeta'), 'nama unit');
+        $this->assertSame([$dalam], $nip('cr298 kappa'), 'nama satker, tanpa peka huruf besar');
+        $this->assertSame([$luar], $nip('Orang Kedua'), 'nama pegawai tetap dicari');
+        $this->assertSame([$dalam], $nip($dalam), 'NIP tetap dicari');
+        $this->assertSame([], $nip('Cr298 %'), 'wildcard tetap teks biasa');
+    }
+
+    public function testCr298PerPageSemuaMengembalikanSeluruhHasilDalamSatuHalaman(): void
+    {
+        [, , $super] = $this->aktor(Role::SUPER_ADMIN);
+
+        for ($i = 1; $i <= 12; $i++) {
+            $this->buatPegawai(['nama' => sprintf('Semua Baris %02d', $i)]);
+        }
+
+        $bawaan = $this->json($this->asUser($super)->get('api/v1/pegawai?search=Semua+Baris'))['data'];
+        $this->assertSame([10, 12, 10], [count($bawaan['items']), $bawaan['total'], $bawaan['per_page']]);
+
+        foreach (['semua', 'SEMUA'] as $nilai) {
+            $semua = $this->json($this->asUser($super)->get('api/v1/pegawai?search=Semua+Baris&per_page=' . $nilai))['data'];
+            $this->assertSame([12, 12, 1, PegawaiService::PER_PAGE_SEMUA_MAKS], [count($semua['items']), $semua['total'], $semua['page'], $semua['per_page']]);
+        }
+
+        $seratus = $this->json($this->asUser($super)->get('api/v1/pegawai?search=Semua+Baris&per_page=100'))['data'];
+        $this->assertSame([12, 100], [count($seratus['items']), $seratus['per_page']]);
+        $dijepit = $this->json($this->asUser($super)->get('api/v1/pegawai?search=Semua+Baris&per_page=5000'))['data'];
+        $this->assertSame(PegawaiService::PER_PAGE_MAX, $dijepit['per_page'], 'angka di atas 100 tetap dijepit; hanya "semua" yang melewati');
+        $this->assertSame(20000, PegawaiService::PER_PAGE_SEMUA_MAKS);
     }
 
     public function testDaftarRole4Dan5TanpaBatasLingkup(): void

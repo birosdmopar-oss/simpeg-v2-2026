@@ -104,7 +104,7 @@ describe('DaftarPegawaiPage — ekspor & pencarian lanjutan (MAKE-014)', () => {
 
     await pilihFormat('xlsx')
     expect(pegawaiService.ekspor).toHaveBeenCalledWith('xlsx', ['jabatan', 'satker', 'gol_ruang', 'jenis_pegawai'], {
-      search: undefined, status: '1', id_unit: '', id_satker: '', id_jenis_pegawai: '', sort: 'nama', order: 'asc',
+      search: undefined, status: '1', id_unit: '', id_satker: '', id_group_jabatan: '', id_sub_group_jabatan: '', id_jenis_pegawai: '', sort: 'nama', order: 'asc',
     })
     await pilihFormat('csv')
     expect(vi.mocked(pegawaiService.ekspor).mock.lastCall?.[0]).toBe('csv')
@@ -201,7 +201,7 @@ describe('DaftarPegawaiPage — ekspor & pencarian lanjutan (MAKE-014)', () => {
     expect(wrapper.get('[data-testid="chip-status"]').text()).toBe('Status: Aktif')
     expect(wrapper.get('[data-testid="pegawai-toolbar"] input[type="search"]').attributes('disabled')).toBeUndefined()
     expect(list).toHaveBeenCalledTimes(1)
-    expect(list).toHaveBeenLastCalledWith({ page: 1, per_page: 10, search: undefined, status: '1', id_unit: '', id_satker: '', id_jenis_pegawai: '', sort: 'nama', order: 'asc' })
+    expect(list).toHaveBeenLastCalledWith({ page: 1, per_page: 10, search: undefined, status: '1', id_unit: '', id_satker: '', id_group_jabatan: '', id_sub_group_jabatan: '', id_jenis_pegawai: '', sort: 'nama', order: 'asc' })
     klik.mockRestore()
   })
 
@@ -215,7 +215,7 @@ describe('DaftarPegawaiPage — ekspor & pencarian lanjutan (MAKE-014)', () => {
 describe('DaftarPegawaiPage — data', () => {
   it('GET pegawai halaman 1 / 10 baris; header kolom bawaan + Aksi paling kanan', async () => {
     const { wrapper } = await mountList()
-    expect(list).toHaveBeenCalledWith({ page: 1, per_page: 10, search: undefined, status: '1', id_unit: '', id_satker: '', id_jenis_pegawai: '', sort: 'nama', order: 'asc' })
+    expect(list).toHaveBeenCalledWith({ page: 1, per_page: 10, search: undefined, status: '1', id_unit: '', id_satker: '', id_group_jabatan: '', id_sub_group_jabatan: '', id_jenis_pegawai: '', sort: 'nama', order: 'asc' })
     expect(rows(wrapper)).toHaveLength(10)
     expect(headers(wrapper)).toEqual(['Nama/NIP', 'Jabatan', 'Satuan Kerja', 'KP (Gol)', 'Jenis Pegawai', 'Aksi'])
   })
@@ -253,14 +253,16 @@ describe('DaftarPegawaiPage — data', () => {
     const { wrapper } = await mountList()
     await wrapper.get('input[type="search"]').setValue('budi')
     await settle()
-    expect(list).toHaveBeenLastCalledWith({ page: 1, per_page: 10, search: 'budi', status: '1', id_unit: '', id_satker: '', id_jenis_pegawai: '', sort: 'nama', order: 'asc' })
+    expect(list).toHaveBeenLastCalledWith({ page: 1, per_page: 10, search: 'budi', status: '1', id_unit: '', id_satker: '', id_group_jabatan: '', id_sub_group_jabatan: '', id_jenis_pegawai: '', sort: 'nama', order: 'asc' })
   })
 
   it('Filter Cepat (MAKE-014, CR-217): draf di panel samping baru dikirim setelah Terapkan; unit → satker bertingkat; chip + angka; halaman kembali 1', async () => {
     const options = vi.mocked(masterService.options)
     options.mockImplementation(async (entity: string, parent?: string | null) => {
       if (entity === 'unit') return [{ id: '5', nama: 'Unit A', parent: null }]
-      if (entity === 'satker') return parent === '5' ? [{ id: '50', nama: 'Satker A1', parent: '5' }] : []
+      // CR-298: satker dimuat sekali tanpa induk (semua satker + unit induknya), disaring per unit di panel.
+      if (entity === 'satker') return parent ? [] : [{ id: '50', nama: 'Satker A1', parent: '5' }]
+      if (entity === 'group-jabatan' || entity === 'sub-group-jabatan') return []
       return [{ id: '1', nama: 'PNS', parent: null }]
     })
     const { wrapper } = await mountList()
@@ -280,12 +282,14 @@ describe('DaftarPegawaiPage — data', () => {
     expect(panel().findAll('[role="tab"]').map((t) => t.text())).toEqual(['Filter Cepat', 'Pencarian Lanjutan'])
     // H3: Status tetap punya "Semua".
     expect(panel().findAll('[data-testid="pegawai-filter-status"] input[type="radio"]').map((r) => r.attributes('value'))).toEqual(['1', '2', ''])
-    expect(panel().get('[data-testid="pegawai-filter-satker"] select').attributes('disabled')).toBeDefined()
+    // CR-298: Satuan Kerja aktif walau Unit Kerja belum dipilih ("Semua unit").
+    expect(panel().get('[data-testid="pegawai-filter-satker"] select').attributes('disabled')).toBeUndefined()
 
     list.mockClear()
     await panel().get('[data-testid="pegawai-filter-status"] input[value="2"]').setValue(true)
     await pilih('pegawai-filter-unit', '5')
-    expect(options).toHaveBeenCalledWith('satker', '5')
+    expect(options).toHaveBeenCalledWith('satker', undefined)
+    expect(options).not.toHaveBeenCalledWith('satker', '5')
     await pilih('pegawai-filter-satker', '50')
     await pilih('pegawai-filter-jenis', '1')
     // CR-218 (H4): Urutkan/Arah tidak lagi ada di panel (urut lewat judul kolom).
@@ -299,7 +303,7 @@ describe('DaftarPegawaiPage — data', () => {
     await klikPanel('filter-terapkan')
     expect(panel().exists()).toBe(false)
     expect(list).toHaveBeenCalledTimes(1)
-    expect(list).toHaveBeenLastCalledWith({ page: 1, per_page: 10, search: undefined, status: '2', id_unit: '5', id_satker: '50', id_jenis_pegawai: '1', sort: 'nama', order: 'asc' })
+    expect(list).toHaveBeenLastCalledWith({ page: 1, per_page: 10, search: undefined, status: '2', id_unit: '5', id_satker: '50', id_group_jabatan: '', id_sub_group_jabatan: '', id_jenis_pegawai: '1', sort: 'nama', order: 'asc' })
     expect(wrapper.findAll('[data-testid="filter-chips"] [data-ui="chip"]').map((c) => c.text())).toEqual([
       'Status: Tidak Aktif', 'Unit Kerja: Unit A', 'Satuan Kerja: Satker A1', 'Jenis Pegawai: PNS',
     ])
@@ -322,7 +326,7 @@ describe('DaftarPegawaiPage — data', () => {
     await flushPromises()
     await wrapper.get('[data-testid="filter-reset"]').trigger('click')
     await flushPromises()
-    expect(list).toHaveBeenLastCalledWith({ page: 1, per_page: 10, search: undefined, status: '1', id_unit: '', id_satker: '', id_jenis_pegawai: '', sort: 'gol_ruang', order: 'desc' })
+    expect(list).toHaveBeenLastCalledWith({ page: 1, per_page: 10, search: undefined, status: '1', id_unit: '', id_satker: '', id_group_jabatan: '', id_sub_group_jabatan: '', id_jenis_pegawai: '', sort: 'gol_ruang', order: 'desc' })
     expect(wrapper.findAll('[data-testid="filter-chips"] [data-ui="chip"]').map((c) => c.text())).toEqual(['Status: Aktif'])
     expect(wrapper.find('[data-testid="filter-reset"]').exists()).toBe(false)
     options.mockReset()
@@ -644,12 +648,11 @@ describe('DaftarPegawaiPage — aksi & role', () => {
     expect(router.currentRoute.value.query).toEqual({ edit: 'data-umum' })
   })
 
-  it('CR-243 (K-1 B): penanda "Ada perubahan diproses" hanya pada baris ber-ada_pengajuan_biodata', async () => {
-    list.mockResolvedValue({ items: [{ ...ITEMS[0], ada_pengajuan_biodata: true }, { ...ITEMS[1], ada_pengajuan_biodata: false }, ITEMS[2]], total: 3, page: 1, per_page: 20 } as never)
-    const { wrapper } = await mountList(Role.ADMIN_SATKER)
-    expect(wrapper.get(`[data-testid="penanda-pengajuan-${ITEMS[0].nip}"]`).text()).toBe('Ada perubahan diproses')
-    expect(wrapper.find(`[data-testid="penanda-pengajuan-${ITEMS[1].nip}"]`).exists()).toBe(false)
-    expect(wrapper.find(`[data-testid="penanda-pengajuan-${ITEMS[2].nip}"]`).exists()).toBe(false)
+  it('CR-298: penanda "Ada perubahan diproses" tidak lagi tampil di daftar, walau server mengirim ada_pengajuan_biodata', async () => {
+    list.mockResolvedValue({ items: [{ ...ITEMS[0], ada_pengajuan_biodata: true }, { ...ITEMS[1], ada_pengajuan_biodata: false }, ITEMS[2]], total: 3, page: 1, per_page: 10 })
+    const { wrapper } = await mountList()
+    expect(wrapper.findAll('[data-testid^="penanda-pengajuan-"]')).toHaveLength(0)
+    expect(wrapper.text()).not.toContain('Ada perubahan diproses')
   })
 
   it('Admin Satker tanpa "Hapus"; label aksesibel memuat nama pegawai', async () => {
@@ -929,11 +932,11 @@ describe('DaftarPegawaiPage — R1 CR-217: satu permintaan per aksi dan 422 lamb
     options.mockResolvedValue([])
   })
 
-  it('S3: ganti Unit Kerja lalu Terapkan sebelum opsi satker termuat → Satuan Kerja unit lama tidak ikut terkirim', async () => {
+  it('S3: ganti Unit Kerja ke unit lain lalu langsung Terapkan → Satuan Kerja unit lama tidak ikut terkirim', async () => {
     const options = vi.mocked(masterService.options)
-    options.mockImplementation((entity: string, parent?: string | null) => {
+    options.mockImplementation((entity: string) => {
       if (entity === 'unit') return Promise.resolve([{ id: '5', nama: 'Unit A', parent: null }, { id: '6', nama: 'Unit B', parent: null }])
-      if (entity === 'satker') return parent === '5' ? Promise.resolve([{ id: '50', nama: 'Satker A1', parent: '5' }]) : new Promise(() => undefined)
+      if (entity === 'satker') return Promise.resolve([{ id: '50', nama: 'Satker A1', parent: '5' }, { id: '60', nama: 'Satker B1', parent: '6' }])
       return Promise.resolve([])
     })
     const { wrapper } = await mountList()
@@ -942,7 +945,7 @@ describe('DaftarPegawaiPage — R1 CR-217: satu permintaan per aksi dan 422 lamb
     await flushPromises()
     await panel().get('[data-testid="pegawai-filter-satker"] select').setValue('50')
     await flushPromises()
-    // Unit diganti; opsi satker unit baru tidak pernah selesai dimuat. Terapkan langsung ditekan.
+    // Unit diganti ke unit lain: satker milik unit lama dikosongkan seketika (sinkron). Terapkan langsung ditekan.
     await panel().get('[data-testid="pegawai-filter-unit"] select').setValue('6')
     list.mockClear()
     await klikPanel('filter-terapkan')
@@ -1188,35 +1191,35 @@ describe('DaftarPegawaiPage — catatan review CR-217 R1 (dikerjakan di CR-218)'
     expect(list.mock.lastCall?.[0]).toMatchObject({ page: 2 })
   })
 
-  it('opsi satker: respons terlambat untuk unit lama (A → B → A) tidak menimpa opsi unit terakhir', async () => {
+  it('CR-298 opsi sub group: respons terlambat untuk group lama (A → B → A) tidak menimpa opsi group terakhir', async () => {
     const options = vi.mocked(masterService.options)
     const tunda: Record<string, (v: { id: string; nama: string; parent: string | null }[]) => void> = {}
     let panggilanA = 0
     options.mockImplementation((entity: string, parent?: string | null) => {
-      if (entity === 'unit') return Promise.resolve([{ id: 'A', nama: 'Unit A', parent: null }, { id: 'B', nama: 'Unit B', parent: null }])
-      if (entity === 'satker' && parent === 'B') return new Promise((selesai) => (tunda.B = selesai))
-      if (entity === 'satker' && parent === 'A') {
+      if (entity === 'group-jabatan') return Promise.resolve([{ id: 'A', nama: 'Group A', parent: null }, { id: 'B', nama: 'Group B', parent: null }])
+      if (entity === 'sub-group-jabatan' && parent === 'B') return new Promise((selesai) => (tunda.B = selesai))
+      if (entity === 'sub-group-jabatan' && parent === 'A') {
         panggilanA++
-        return Promise.resolve([{ id: 'A1', nama: 'Satker A1', parent: 'A' }])
+        return Promise.resolve([{ id: 'A1', nama: 'Sub A1', parent: 'A' }])
       }
       return Promise.resolve([])
     })
     const { wrapper } = await mountList()
     await bukaFilter(wrapper)
-    const unit = () => panel().get('[data-testid="pegawai-filter-unit"] select')
-    await unit().setValue('A')
+    const group = () => panel().get('[data-testid="pegawai-filter-group"] select')
+    await group().setValue('A')
     await flushPromises()
-    await unit().setValue('B')
+    await group().setValue('B')
     await flushPromises()
-    await unit().setValue('A')
+    await group().setValue('A')
     await flushPromises()
     expect(panggilanA).toBe(2)
-    // Respons unit B baru datang sekarang: harus diabaikan.
-    tunda.B([{ id: 'B1', nama: 'Satker B1', parent: 'B' }])
+    // Respons group B baru datang sekarang: harus diabaikan.
+    tunda.B!([{ id: 'B1', nama: 'Sub B1', parent: 'B' }])
     await flushPromises()
-    const opsi = panel().findAll('[data-testid="pegawai-filter-satker"] option').map((o) => o.text())
-    expect(opsi).toContain('Satker A1')
-    expect(opsi).not.toContain('Satker B1')
+    const opsi = panel().findAll('[data-testid="pegawai-filter-sub-group"] option').map((o) => o.text())
+    expect(opsi).toContain('Sub A1')
+    expect(opsi).not.toContain('Sub B1')
     options.mockReset()
     options.mockResolvedValue([])
   })
@@ -1362,5 +1365,154 @@ describe('DaftarPegawaiPage — kosong tidak tampil sebelum data dimuat (CR-267)
     await flushPromises()
     expect(w.find('[data-testid="pegawai-failure"]').exists()).toBe(true)
     expect(w.find('[data-testid="pegawai-empty"]').exists()).toBe(false)
+  })
+})
+
+describe('DaftarPegawaiPage — filter & tampilan (CR-298)', () => {
+  const options = vi.mocked(masterService.options)
+  const MASTER: Record<string, { id: string; nama: string; parent: string | null }[]> = {
+    unit: [{ id: '5', nama: 'Unit A', parent: null }, { id: '6', nama: 'Unit B', parent: null }],
+    satker: [{ id: '50', nama: 'Satker A1', parent: '5' }, { id: '51', nama: 'Satker A2', parent: '5' }, { id: '60', nama: 'Satker B1', parent: '6' }],
+    'group-jabatan': [{ id: '1', nama: 'Struktural', parent: null }, { id: '2', nama: 'Fungsional', parent: null }],
+    'jenis-pegawai': [{ id: '1', nama: 'PNS', parent: null }],
+  }
+  const SUB: Record<string, { id: string; nama: string; parent: string | null }[]> = {
+    '1': [{ id: '11', nama: 'Eselon III', parent: '1' }],
+    '2': [{ id: '21', nama: 'Pranata Komputer', parent: '2' }],
+  }
+
+  beforeEach(() => {
+    options.mockReset()
+    options.mockImplementation(async (entity: string, parent?: string | null) => (entity === 'sub-group-jabatan' ? (SUB[parent ?? ''] ?? []) : (MASTER[entity] ?? [])))
+  })
+  afterEach(() => {
+    options.mockReset()
+    options.mockResolvedValue([])
+  })
+
+  const pilih = async (testid: string, nilai: string) => {
+    await panel().get(`[data-testid="${testid}"] select`).setValue(nilai)
+    await flushPromises()
+  }
+  const nilai = (testid: string) => (panel().get(`[data-testid="${testid}"] select`).element as HTMLSelectElement).value
+  const opsi = (testid: string) => panel().findAll(`[data-testid="${testid}"] option`).map((o) => o.text()).filter((t) => t !== '')
+  const chip = (w: ReturnType<typeof mount>) => w.findAll('[data-testid="filter-chips"] [data-ui="chip"]').map((c) => c.text())
+
+  it('Satuan Kerja aktif tanpa Unit Kerja: semua satker berlabel "Unit — Satker"; memilih satker mengisi unit induknya', async () => {
+    const { wrapper } = await mountList()
+    await bukaFilter(wrapper)
+    expect(panel().get('[data-testid="pegawai-filter-satker"] select').attributes('disabled')).toBeUndefined()
+    expect(opsi('pegawai-filter-satker')).toEqual(expect.arrayContaining(['Unit A — Satker A1', 'Unit A — Satker A2', 'Unit B — Satker B1']))
+
+    await pilih('pegawai-filter-satker', '60')
+    expect(nilai('pegawai-filter-unit')).toBe('6')
+    expect(nilai('pegawai-filter-satker')).toBe('60')
+    // Unit terpilih: daftar satker menyempit ke unit itu, tanpa awalan nama unit.
+    expect(opsi('pegawai-filter-satker')).toEqual(expect.arrayContaining(['Satker B1']))
+    expect(opsi('pegawai-filter-satker')).not.toEqual(expect.arrayContaining(['Unit A — Satker A1']))
+
+    list.mockClear()
+    await klikPanel('filter-terapkan')
+    expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ id_unit: '6', id_satker: '60' }))
+    expect(chip(wrapper)).toEqual(['Status: Aktif', 'Unit Kerja: Unit B', 'Satuan Kerja: Satker B1'])
+  })
+
+  it('mengganti Unit ke unit lain mengosongkan Satker yang tidak cocok; kembali ke "Semua unit" mempertahankan Satker', async () => {
+    const { wrapper } = await mountList()
+    await bukaFilter(wrapper)
+    await pilih('pegawai-filter-unit', '5')
+    await pilih('pegawai-filter-satker', '51')
+    await pilih('pegawai-filter-unit', '6')
+    expect(nilai('pegawai-filter-satker')).toBe('')
+
+    await pilih('pegawai-filter-satker', '60')
+    await pilih('pegawai-filter-unit', '')
+    expect(nilai('pegawai-filter-satker')).toBe('')
+  })
+
+  it('Unit Kerja, Satuan Kerja, Group Jabatan, dan Sub Group Jabatan bisa dicari (kolom ketik role combobox)', async () => {
+    const { wrapper } = await mountList()
+    await bukaFilter(wrapper)
+    for (const id of ['pegawai-filter-unit', 'pegawai-filter-satker', 'pegawai-filter-group', 'pegawai-filter-sub-group']) {
+      expect(panel().find(`[data-testid="${id}"] input[role="combobox"]`).exists(), id).toBe(true)
+    }
+    expect(panel().find('[data-testid="pegawai-filter-jenis"] input[role="combobox"]').exists()).toBe(false)
+  })
+
+  it('Group Jabatan → Sub Group Jabatan berjenjang; tetap draf sampai Terapkan; chip ikut; × group melepas sub group', async () => {
+    const { wrapper } = await mountList()
+    await bukaFilter(wrapper)
+    expect(panel().get('[data-testid="pegawai-filter-sub-group"] select').attributes('disabled')).toBeDefined()
+
+    list.mockClear()
+    await pilih('pegawai-filter-group', '2')
+    expect(options).toHaveBeenCalledWith('sub-group-jabatan', '2')
+    expect(panel().get('[data-testid="pegawai-filter-sub-group"] select').attributes('disabled')).toBeUndefined()
+    expect(opsi('pegawai-filter-sub-group')).toEqual(expect.arrayContaining(['Pranata Komputer']))
+    await pilih('pegawai-filter-sub-group', '21')
+    // Ganti group mengosongkan sub group milik group lama.
+    await pilih('pegawai-filter-group', '1')
+    expect(nilai('pegawai-filter-sub-group')).toBe('')
+    await pilih('pegawai-filter-sub-group', '11')
+    await settle()
+    expect(list).not.toHaveBeenCalled()
+    expect(chip(wrapper)).toEqual(['Status: Aktif'])
+
+    await klikPanel('filter-terapkan')
+    expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, id_group_jabatan: '1', id_sub_group_jabatan: '11' }))
+    expect(chip(wrapper)).toEqual(['Status: Aktif', 'Group Jabatan: Struktural', 'Sub Group Jabatan: Eselon III'])
+    expect(wrapper.get('[data-testid="filter-jumlah"]').text()).toBe('3')
+
+    list.mockClear()
+    await wrapper.get('[data-testid="chip-id_group_jabatan"] [data-ui="chip-remove"]').trigger('click')
+    await flushPromises()
+    expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ id_group_jabatan: '', id_sub_group_jabatan: '' }))
+    expect(chip(wrapper)).toEqual(['Status: Aktif'])
+  })
+
+  it('Reset draf mengosongkan group dan sub group; ekspor memakai filter group yang berlaku', async () => {
+    vi.mocked(pegawaiService.ekspor).mockResolvedValue({ blob: new Blob(['x']), filename: 'daftar.xlsx' } as never)
+    const { wrapper } = await mountList()
+    await bukaFilter(wrapper)
+    await pilih('pegawai-filter-group', '2')
+    await pilih('pegawai-filter-sub-group', '21')
+    await klikPanel('filter-terapkan')
+    await pilihFormat('xlsx')
+    expect(vi.mocked(pegawaiService.ekspor).mock.lastCall?.[2]).toMatchObject({ id_group_jabatan: '2', id_sub_group_jabatan: '21' })
+
+    await bukaFilter(wrapper)
+    await klikPanel('filter-reset-draf')
+    expect(nilai('pegawai-filter-group')).toBe('')
+    expect(nilai('pegawai-filter-sub-group')).toBe('')
+  })
+
+  it('Baris per halaman: 10 / 25 / 50 / 100 / Semua; "Semua" mengirim per_page=semua dan kembali ke halaman 1', async () => {
+    list.mockResolvedValue({ items: ITEMS, total: 57, page: 1, per_page: 10 })
+    const { wrapper } = await mountList()
+    const pemilih = wrapper.get('[data-testid="pegawai-per-halaman"]')
+    expect(pemilih.findAll('option').filter((o) => o.attributes('value') !== '').map((o) => [o.attributes('value'), o.text()])).toEqual([['10', '10'], ['25', '25'], ['50', '50'], ['100', '100'], ['semua', 'Semua']])
+
+    list.mockClear()
+    await pemilih.get('select').setValue('100')
+    await settle()
+    expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, per_page: 100 }))
+
+    list.mockResolvedValue({ items: ITEMS, total: 57, page: 1, per_page: 20000 })
+    await pemilih.get('select').setValue('semua')
+    await settle()
+    expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, per_page: 'semua' }))
+    // Satu halaman: tombol halaman berikutnya nonaktif, teks rentang sampai total.
+    expect(wrapper.get('[aria-label="Halaman berikutnya"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-testid="pegawai-kaki"]').text()).toContain('57')
+  })
+
+  it('Pencarian Lanjutan: dropdown Jenis Riwayat, Jenis Data, dan Atribut bisa dicari', async () => {
+    vi.mocked(pegawaiService.katalogPencarian).mockResolvedValue(KATALOG as never)
+    const { wrapper } = await mountList()
+    await bukaFilter(wrapper, 'lanjutan')
+    for (const field of ['jenis_rwy', 'jenis_data', 'atribut']) {
+      expect(panel().find(`[data-field="${field}"] input[role="combobox"]`).exists(), field).toBe(true)
+    }
+    expect(panel().find('[data-field="operator"] input[role="combobox"]').exists()).toBe(false)
   })
 })
