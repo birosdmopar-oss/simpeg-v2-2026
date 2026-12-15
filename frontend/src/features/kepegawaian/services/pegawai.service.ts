@@ -47,7 +47,7 @@ function normalDetailPengajuan(d: PengajuanBiodataDetail): PengajuanBiodataDetai
   return { ...d, pengajuan: normalPengajuan(d.pengajuan) }
 }
 
-const FILTER_KEYS = ['search', 'status', 'id_unit', 'id_satker', 'id_group_jabatan', 'id_sub_group_jabatan', 'id_jenis_pegawai', 'sort', 'order'] as const
+const FILTER_KEYS = ['search', 'status', 'id_unit', 'id_satker', 'id_group_jabatan', 'id_sub_group_jabatan', 'id_jenis_pegawai', 'periode_skp', 'sort', 'order'] as const
 
 function filterParams(query: Omit<PegawaiListQuery, 'page' | 'per_page'>): Record<string, string> {
   const params: Record<string, string> = {}

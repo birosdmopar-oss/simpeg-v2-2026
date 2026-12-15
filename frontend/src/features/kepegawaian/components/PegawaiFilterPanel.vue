@@ -20,11 +20,11 @@
 import { computed, onMounted, ref } from 'vue'
 
 import { masterService } from '@/features/master-data/services/master.service'
-import { UiRadioGroup, UiSelect, type RadioOption, type SelectOption } from '@/shared/ui'
+import { UiRadioGroup, UiSelect, UiTextField, type RadioOption, type SelectOption } from '@/shared/ui'
 
 import type { PegawaiListQuery } from '../types'
 
-export type PegawaiFilter = Required<Pick<PegawaiListQuery, 'status' | 'id_unit' | 'id_satker' | 'id_group_jabatan' | 'id_sub_group_jabatan' | 'id_jenis_pegawai'>> & {
+export type PegawaiFilter = Required<Pick<PegawaiListQuery, 'status' | 'id_unit' | 'id_satker' | 'id_group_jabatan' | 'id_sub_group_jabatan' | 'id_jenis_pegawai' | 'periode_skp'>> & {
   sort: NonNullable<PegawaiListQuery['sort']>
   order: NonNullable<PegawaiListQuery['order']>
 }
@@ -191,6 +191,14 @@ defineExpose({ labels })
       :options="jenis"
       data-testid="pegawai-filter-jenis"
       @update:model-value="(v) => set('id_jenis_pegawai', v)"
+    />
+    <!-- CR-308 (K-5, legacy list.php:63-81 "SKP Periodik"): bulan-tahun; diisi = kolom SKP Periodik periode itu tampil. -->
+    <UiTextField
+      :model-value="model.periode_skp"
+      type="month"
+      label="SKP Periodik"
+      data-testid="pegawai-filter-periode-skp"
+      @update:model-value="(v: string | number) => set('periode_skp', String(v ?? ''))"
     />
   </div>
 </template>

@@ -120,6 +120,51 @@ final class PegawaiEndpointTest extends DatabaseTestCase
         $this->assertSame([], $nip('Cr298 %'), 'wildcard tetap teks biasa');
     }
 
+    /**
+     * CR-308 (K-5): Periode SKP Periodik seperti legacy — periode `bkn_periode_ekinper` bulan itu (`jenis_periode` NULL),
+     * satu baris per NIP (status 10 dibuang), nilai `ucwords`; tanpa periode tidak ada kunci SKP; periode tanpa data → null;
+     * format salah → 422; ekspor ikut kolom SKP.
+     */
+    public function testCr308PeriodeSkpPeriodik(): void
+    {
+        [, , $super] = $this->aktor(Role::SUPER_ADMIN);
+        $ada         = $this->buatPegawai(['nama' => 'Skp Periodik Ada']);
+        $tanpa       = $this->buatPegawai(['nama' => 'Skp Periodik Tanpa']);
+        $hapus       = $this->buatPegawai(['nama' => 'Skp Periodik Dihapus']);
+        $this->db->table('bkn_periode_ekinper')->insert(['id' => 'uji-cr308-2026-11', 'nama' => 'November 2026', 'tahun' => 2026, 'bulan' => '11', 'periode_awal' => '11-01', 'periode_akhir' => '11-30', 'jenis_periode' => null]);
+        $this->db->table('bkn_periode_ekinper')->insert(['id' => 'uji-cr308-2026-11-tw', 'nama' => 'Triwulan', 'tahun' => 2026, 'bulan' => '11', 'periode_awal' => '10-01', 'periode_akhir' => '12-31', 'jenis_periode' => 'triwulan']);
+        $baris = static fn (string $nip, string $per, string $hasil, int $status = 1): array => ['id_pns' => 'pns-' . $nip, 'nip' => $nip, 'nama' => 'x', 'periode_id' => $per, 'hasil_kerja' => $hasil, 'perilaku_kerja' => 'sesuai ekspektasi', 'hasil_akhir' => 'baik', 'status' => $status];
+        $this->db->table('riwayat_skp_periodik')->insertBatch([
+            $baris($ada, 'uji-cr308-2026-11', 'di atas ekspektasi'),
+            $baris($ada, 'uji-cr308-2026-11-tw', 'triwulan tidak dipakai'),
+            $baris($hapus, 'uji-cr308-2026-11', 'dihapus', 10),
+        ]);
+        $daftar = fn (string $q): array => array_column($this->json($this->asUser($super)->get('api/v1/pegawai?per_page=100&search=Skp+Periodik' . $q))['data']['items'], null, 'nip');
+
+        $tanpaPeriode = $daftar('');
+        $this->assertArrayNotHasKey('skp_hasil_akhir', $tanpaPeriode[$ada]);
+
+        $dgn = $daftar('&periode_skp=2026-11');
+        $this->assertSame(['2026-11-01', '2026-11-30', 'Di Atas Ekspektasi', 'Sesuai Ekspektasi', 'Baik'], [
+            $dgn[$ada]['skp_periode_awal'], $dgn[$ada]['skp_periode_akhir'], $dgn[$ada]['skp_hasil_kerja'], $dgn[$ada]['skp_perilaku_kerja'], $dgn[$ada]['skp_hasil_akhir'],
+        ]);
+        $this->assertNull($dgn[$tanpa]['skp_hasil_akhir']);
+        $this->assertNull($dgn[$hapus]['skp_hasil_akhir'], 'status 10 dibuang');
+        $this->assertCount(3, $dgn, 'join tidak menggandakan baris');
+
+        $kosong = $daftar('&periode_skp=2025-01');
+        $this->assertNull($kosong[$ada]['skp_periode_awal']);
+        $this->assertNull($kosong[$ada]['skp_hasil_akhir']);
+
+        $this->asUser($super)->get('api/v1/pegawai?periode_skp=2026-13')->assertStatus(422);
+
+        $berkas = $this->asUser($super)->get('api/v1/pegawai/export?format=csv&kolom=skp_hasil_akhir&search=Skp+Periodik+Ada&periode_skp=2026-11');
+        $berkas->assertStatus(200);
+        $isi = (string) $berkas->response()->getBody();
+        $this->assertStringContainsString('Nilai Akhir SKP Periodik', $isi);
+        $this->assertStringContainsString('Baik', $isi);
+    }
+
     public function testCr298PerPageSemuaMengembalikanSeluruhHasilDalamSatuHalaman(): void
     {
         [, , $super] = $this->aktor(Role::SUPER_ADMIN);
