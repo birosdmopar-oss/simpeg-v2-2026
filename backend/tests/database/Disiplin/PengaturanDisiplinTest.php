@@ -257,7 +257,7 @@ final class PengaturanDisiplinTest extends DatabaseTestCase
         $this->assertCount(7, $ref['sumber']);
         $this->assertCount(14, $ref['pola']);
         $this->assertSame(['atasan', 'tim', 'timapip', 'aph', 'instansi'], array_column($ref['kewenangan'], 'kode'));
-        $this->assertSame(['sangat_kuat', 'kuat', 'pendukung'], array_column($ref['keterkaitan'], 'kode'));
+        $this->assertSame(['sangat_kuat', 'kuat', 'pendukung', 'tidak_terkait'], array_column($ref['keterkaitan'], 'kode'));
         $this->assertSame(['PNS', 'PPPK', 'KE'], array_keys($ref['jenis_hukuman']));
         $this->assertNotContains(2, array_column($ref['jenis_hukuman']['PNS'], 'status'), 'hanya jenis aktif');
         $this->assertSame(['ppk'], array_column($ref['penetap'], 'level'), 'hanya matriks ditetapkan');

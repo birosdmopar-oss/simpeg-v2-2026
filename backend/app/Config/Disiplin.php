@@ -107,8 +107,8 @@ class Disiplin extends BaseConfig
     /**
      * Tabel 1 SK Sesmen 116/2026: pola perbuatan utama (1..13, `dis_pemeriksaan.pola_utama`) => ketentuan PP 94/2021 yang
      * disarankan (`pasal|huruf` atau `pasal|ayat|huruf`) dan catatan [P `T1`]. Konfigurasi kode, bukan tabel [I] (PRD §7.5),
-     * karena tetap menurut SK. Pola 0 = tidak terkait Tabel 1 (tanpa saran). Untuk PPPK hanya butir Pasal 5 yang dipetakan ke
-     * Permenparekraf 10/2024 Pasal 4 dengan huruf sama [P `ketSaran()`].
+     * karena tetap menurut SK. Pola 0 = di luar Tabel 1 (lainnya, K-46): tanpa saran, ketentuan diisi manual. Untuk PPPK hanya
+     * butir Pasal 5 yang dipetakan ke Permenparekraf 10/2024 Pasal 4 dengan huruf sama [P `ketSaran()`].
      *
      * @var array<int, array{pp: list<string>, catatan?: string}>
      */

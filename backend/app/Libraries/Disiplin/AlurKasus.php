@@ -207,16 +207,17 @@ final class AlurKasus extends LayananDisiplin
         }
 
         return [
-            'hasil'             => $v['hasil'],
-            'kewenangan'        => $v['kewenangan'],
-            'pola_perkiraan'    => $v['pola_perkiraan'] === null ? null : (int) $v['pola_perkiraan'],
-            'kode_alasan'       => $v['kode_alasan'],
-            'tujuan_pengalihan' => $v['tujuan_pengalihan'],
-            'benturan'          => $v['benturan'] === null ? null : ((int) $v['benturan'] === 1 ? 'ada' : 'tidak'),
-            'benturan_pihak'    => $v['benturan_pihak'],
-            'benturan_uraian'   => $v['benturan_uraian'],
-            'benturan_tindak'   => $v['benturan_tindak'],
-            'diubah_pada'       => self::iso($v['updated_at']),
+            'hasil'               => $v['hasil'],
+            'kewenangan'          => $v['kewenangan'],
+            'pola_perkiraan'      => $v['pola_perkiraan'] === null ? null : (int) $v['pola_perkiraan'],
+            'pola_lainnya_uraian' => $v['pola_lainnya_uraian'],
+            'kode_alasan'         => $v['kode_alasan'],
+            'tujuan_pengalihan'   => $v['tujuan_pengalihan'],
+            'benturan'            => $v['benturan'] === null ? null : ((int) $v['benturan'] === 1 ? 'ada' : 'tidak'),
+            'benturan_pihak'      => $v['benturan_pihak'],
+            'benturan_uraian'     => $v['benturan_uraian'],
+            'benturan_tindak'     => $v['benturan_tindak'],
+            'diubah_pada'         => self::iso($v['updated_at']),
         ];
     }
 
@@ -312,6 +313,12 @@ final class AlurKasus extends LayananDisiplin
             }
         }
 
+        // K-46: perkiraan pola "Di luar Tabel 1 (lainnya)" wajib disertai uraian perbuatan (DBV-505).
+        if (($v['pola_perkiraan'] ?? null) !== null && (int) $v['pola_perkiraan'] === ReferensiDisiplin::POLA_LAINNYA
+            && trim((string) ($v['pola_lainnya_uraian'] ?? '')) === '') {
+            $isian[] = 'pola_lainnya_uraian';
+        }
+
         // K-29: pernyataan benturan kepentingan wajib dijawab eksplisit (NULL = belum dijawab, DBV-502).
         if (($v['benturan'] ?? null) === null) {
             $isian[] = 'benturan';
@@ -402,6 +409,9 @@ final class AlurKasus extends LayananDisiplin
                 $errors['pola_perkiraan'] = 'Pola perbuatan tidak valid.';
             }
         }
+
+        $tersimpan = $this->db->table('dis_verifikasi')->select('pola_perkiraan, pola_lainnya_uraian')->where('id_kasus', $id)->get()->getRowArray();
+        $v += PemeriksaanKeputusan::uraianPolaDari($in, 'pola_perkiraan', $v, is_array($tersimpan) ? $tersimpan : [], $errors);
 
         if (array_key_exists('kode_alasan', $in)) {
             $kode = self::teksDari($in, 'kode_alasan', $errors);
@@ -572,16 +582,17 @@ final class AlurKasus extends LayananDisiplin
     private function kosongkanVerifikasi(int $id): void
     {
         $kosong = [
-            'hasil'             => null,
-            'kewenangan'        => null,
-            'pola_perkiraan'    => null,
-            'kode_alasan'       => null,
-            'tujuan_pengalihan' => null,
-            'benturan'          => null,
-            'benturan_pihak'    => null,
-            'benturan_uraian'   => null,
-            'benturan_tindak'   => null,
-            'updated_at'        => self::sekarang(),
+            'hasil'               => null,
+            'kewenangan'          => null,
+            'pola_perkiraan'      => null,
+            'pola_lainnya_uraian' => null,
+            'kode_alasan'         => null,
+            'tujuan_pengalihan'   => null,
+            'benturan'            => null,
+            'benturan_pihak'      => null,
+            'benturan_uraian'     => null,
+            'benturan_tindak'     => null,
+            'updated_at'          => self::sekarang(),
         ];
         $model = new DisVerifikasiModel($this->db);
 

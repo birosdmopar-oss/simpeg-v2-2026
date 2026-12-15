@@ -17,7 +17,7 @@ final class DisVerifikasiModel extends BaseAuditableModel
     protected $useTimestamps    = false;
     protected $useAutoIncrement = false;
     protected $allowedFields    = [
-        'id_kasus', 'hasil', 'kewenangan', 'pola_perkiraan', 'kode_alasan', 'tujuan_pengalihan', 'benturan', 'benturan_pihak',
+        'id_kasus', 'hasil', 'kewenangan', 'pola_perkiraan', 'pola_lainnya_uraian', 'kode_alasan', 'tujuan_pengalihan', 'benturan', 'benturan_pihak',
         'benturan_uraian', 'benturan_tindak', 'updated_at',
     ];
 }

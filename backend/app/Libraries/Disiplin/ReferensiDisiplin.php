@@ -23,7 +23,10 @@ final class ReferensiDisiplin extends LayananDisiplin
         7 => 'Hasil pemantauan sistem',
     ];
 
-    /** Pola perbuatan SK Tabel 1 (1..13) + 0 = tidak terkait Tabel 1 (`dis_verifikasi.pola_perkiraan`, `dis_pemeriksaan.pola_utama`). */
+    /**
+     * Pola perbuatan SK Tabel 1 (1..13) + 0 = di luar Tabel 1 (`dis_verifikasi.pola_perkiraan`, `dis_pemeriksaan.pola_utama`).
+     * Pola 0 wajib disertai uraian perbuatan `pola_lainnya_uraian` (K-46, DBV-505).
+     */
     public const POLA = [
         1  => 'Menjadi perantara untuk memperoleh keuntungan dengan kewenangan orang lain',
         2  => 'Menyalahgunakan wewenang untuk menguntungkan diri sendiri atau pihak lain',
@@ -38,14 +41,24 @@ final class ReferensiDisiplin extends LayananDisiplin
         11 => 'Menghambat proses resmi untuk memaksa hasil atau menguntungkan pihak tertentu',
         12 => 'Tidak melaporkan praktik pengaruh yang berpotensi merugikan keuangan negara',
         13 => 'Mengabaikan SOP atau memanipulasi informasi untuk memuluskan pengaruh',
-        0  => 'Tidak terkait Tabel 1 (pelanggaran disiplin lain)',
+        0  => 'Di luar Tabel 1 (lainnya)',
     ];
+
+    /** Kode pola "Di luar Tabel 1 (lainnya)" (K-46). */
+    public const POLA_LAINNYA = 0;
+
+    /** Keterkaitan khusus pola lainnya; diisi otomatis saat pola utama = 0 (K-46, DBV-505). */
+    public const TIDAK_TERKAIT = 'tidak_terkait';
+
+    /** Panjang maksimum uraian perbuatan pola lainnya (karakter, DBV-505). */
+    public const MAKS_URAIAN_POLA = 200;
 
     /** `dis_pemeriksaan.keterkaitan`. */
     public const KETERKAITAN = [
-        'sangat_kuat' => 'Sangat kuat',
-        'kuat'        => 'Kuat',
-        'pendukung'   => 'Pendukung',
+        'sangat_kuat'   => 'Sangat kuat',
+        'kuat'          => 'Kuat',
+        'pendukung'     => 'Pendukung',
+        'tidak_terkait' => 'Tidak terkait Tabel 1',
     ];
 
     /** `dis_verifikasi.kewenangan` (5 opsi). */

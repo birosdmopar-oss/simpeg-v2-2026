@@ -174,6 +174,44 @@ final class PemeriksaanKeputusanTest extends DatabaseTestCase
         $this->assertSame([], $this->data($this->kirim('get', "kasus/{$pns}"))['isian']['pemeriksaan']['saran_ketentuan'], 'pola 0 = tanpa saran');
     }
 
+    /**
+     * K-46 (DBV-505): pola utama "Di luar Tabel 1 (lainnya)" wajib uraian, keterkaitan otomatis `tidak_terkait` (pilihan lain
+     * ditolak), tanpa saran Tabel 1; `tidak_terkait` hanya untuk pola 0; pindah pola mengosongkan uraian dan keterkaitan itu.
+     */
+    public function testPolaLainnyaTahap3(): void
+    {
+        $id = $this->keTahap3();
+        $this->unggahSemua($id, self::DOKUMEN_TAHAP_3);
+        $this->data($this->kirim('patch', "kasus/{$id}/isian", ['ketentuan' => [['peraturan' => self::PP, 'pasal' => '3', 'huruf' => 'f']]] + $this->isianTahap3('terbukti')));
+
+        $res = $this->kirim('patch', "kasus/{$id}/isian", ['keterkaitan' => 'tidak_terkait']);
+        $res->assertStatus(422);
+        $this->assertSame(['Kategori "Tidak terkait Tabel 1" hanya untuk pola "Di luar Tabel 1 (lainnya)".'], $this->json($res)['errors']['keterkaitan'] ?? null);
+
+        $p = $this->data($this->kirim('patch', "kasus/{$id}/isian", ['pola_utama' => 0]))['isian']['pemeriksaan'];
+        $this->assertSame([0, 'tidak_terkait', null, []], [$p['pola_utama'], $p['keterkaitan'], $p['pola_lainnya_uraian'], $p['saran_ketentuan']]);
+        $this->assertCount(1, $p['ketentuan'], 'ketentuan manual tetap');
+
+        $res = $this->kirim('patch', "kasus/{$id}/isian", ['keterkaitan' => 'kuat']);
+        $res->assertStatus(422);
+        $this->assertSame(['Pola "Di luar Tabel 1 (lainnya)" selalu berkategori "Tidak terkait Tabel 1".'], $this->json($res)['errors']['keterkaitan'] ?? null);
+
+        $res = $this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 3]);
+        $this->harapGalat($res, 422, 'tahap_belum_lengkap');
+        $this->assertSame(['pola_lainnya_uraian'], $this->json($res)['errors']['kurang']['isian']);
+
+        $p = $this->data($this->kirim('patch', "kasus/{$id}/isian", ['pola_lainnya_uraian' => 'Uraian perbuatan uji']))['isian']['pemeriksaan'];
+        $this->assertSame('Uraian perbuatan uji', $p['pola_lainnya_uraian']);
+
+        $p = $this->data($this->kirim('patch', "kasus/{$id}/isian", ['pola_utama' => 2]))['isian']['pemeriksaan'];
+        $this->assertSame([2, null, null], [$p['pola_utama'], $p['keterkaitan'], $p['pola_lainnya_uraian']], 'pindah pola mengosongkan');
+
+        $this->data($this->kirim('patch', "kasus/{$id}/isian", ['pola_utama' => 0, 'keterkaitan' => null, 'pola_lainnya_uraian' => 'Uraian perbuatan uji']));
+        $data = $this->data($this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 3]));
+        $this->assertSame(4, $data['kasus']['tahap']);
+        $this->assertSame(['tidak_terkait', 'Uraian perbuatan uji'], [$data['isian']['pemeriksaan']['keterkaitan'], $data['isian']['pemeriksaan']['pola_lainnya_uraian']]);
+    }
+
     public function testAcD053TanpaPemeriksaanTidakMewajibkanD33(): void
     {
         $id = $this->keTahap3();
