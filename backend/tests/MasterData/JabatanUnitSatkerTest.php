@@ -492,7 +492,7 @@ final class JabatanUnitSatkerTest extends DatabaseTestCase
     {
         $this->assertSame(['1'], $this->optionIds('jabatan', null, ['id_sub_group_jabatan' => '1', 'id_satker' => '1']));
         $this->assertSame(['3'], $this->optionIds('jabatan', null, ['id_sub_group_jabatan' => '3']));
-        $this->assertSame(['2', '1'], $this->optionIds('jabatan', null, ['id_group_jabatan' => '1']), 'tanpa order: urut nama');
+        $this->assertSame(['1', '2'], $this->optionIds('jabatan', null, ['id_group_jabatan' => '1']), 'tanpa order: urut id_jabatan (legacy, CR-300)');
         $this->assertSame(['4'], $this->optionIds('jabatan', null, ['kelas_jabatan' => '7']));
         $this->get('api/v1/master/jabatan/options', ['id_satker' => 'x y'])->assertStatus(422);
         $this->get('api/v1/master/jabatan/options', ['id_satker' => ['1']])->assertStatus(422);
