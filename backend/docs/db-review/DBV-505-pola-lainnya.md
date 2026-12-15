@@ -2,9 +2,9 @@
 
 **Key review:** `DBV-505` (modul Disiplin Terintegrasi; PRD §7.3 Tahap 2 dan §7.4 Tahap 3; keputusan K-46, masukan PIC SDMO).
 **Branch:** `fitur/disiplin-dbv-505` (bercabang dari `fitur/disiplin` @`0f6a814c`). Isi: migration, test skema, dan dokumen ini.
-Kode aplikasi BE/FE untuk pola lainnya **ditahan** sampai DBV-505 disetujui DB Validator.
+Kode aplikasi BE/FE untuk pola lainnya dikerjakan di MAKE-514 sesudah persetujuan ini.
 
-**Status:** ⏳ Menunggu review WS-2 (DB Validator). CI hijau run 49274809047 @`aded14ea`.
+**Status:** ✅ APPROVE WS-2 (DB Validator) @`85571c47`, 15-12-2026. Digabung ke `fitur/disiplin`; ke `main` bersama seluruh modul (M8, PR #49). CI hijau run 49274809047 @`aded14ea`.
 
 **Migration:** `backend/app/Database/Migrations/2026-12-14-120000_AlterDisPolaLainnyaDbv505.php`
 (`AlterDisPolaLainnyaDbv505`). **Test:** `backend/tests/database/Disiplin/SkemaPolaLainnyaTest.php`.
@@ -130,10 +130,10 @@ diterima CHECK. Penyesuaian berikut dikerjakan sesudah DBV-505 disetujui (satu C
 
 ## 7. Checklist DB Validator
 
-- [ ] `dis_verifikasi.pola_lainnya_uraian` dan `dis_pemeriksaan.pola_lainnya_uraian` VARCHAR(200) NULL sesudah kolom pola masing-masing.
-- [ ] CHECK "uraian hanya bila pola = 0" dengan `IS NOT NULL` eksplisit.
-- [ ] `dis_pemeriksaan.keterkaitan` VARCHAR(13) dengan domain + `tidak_terkait`, nama CHECK tetap.
-- [ ] Kewajiban uraian dan pasangan pola 0 ⇔ `tidak_terkait` ditegakkan aplikasi (opsi A), bukan CHECK.
-- [ ] Tanpa migrasi data; `down()` fail-closed; `up()` gagal tidak meninggalkan skema setengah jadi.
-- [ ] Migration DBV-501..504 tidak diedit; urutan versi benar.
-- [ ] CI hijau di MySQL 8.0 dan MariaDB 10.4 (developer: run 49274809047 ✅).
+- [x] `dis_verifikasi.pola_lainnya_uraian` dan `dis_pemeriksaan.pola_lainnya_uraian` VARCHAR(200) NULL sesudah kolom pola masing-masing.
+- [x] CHECK "uraian hanya bila pola = 0" dengan `IS NOT NULL` eksplisit.
+- [x] `dis_pemeriksaan.keterkaitan` VARCHAR(13) dengan domain + `tidak_terkait`, nama CHECK tetap.
+- [x] Kewajiban uraian dan pasangan pola 0 ⇔ `tidak_terkait` ditegakkan aplikasi (opsi A), bukan CHECK.
+- [x] Tanpa migrasi data; `down()` fail-closed; `up()` gagal tidak meninggalkan skema setengah jadi.
+- [x] Migration DBV-501..504 tidak diedit; urutan versi benar.
+- [x] CI hijau di MySQL 8.0 dan MariaDB 10.4 (developer: run 49274809047 ✅).
