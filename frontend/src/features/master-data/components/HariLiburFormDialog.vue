@@ -227,8 +227,8 @@ const onSubmit = handleSubmit(async (form) => {
 
         </form>
 
-    <template #footer>
-      <UiButton variant="secondary" data-testid="hari-libur-form-cancel" @click="emit('update:open', false)">Batal</UiButton>
+    <template #footer="{ tutup: mintaTutup }">
+      <UiButton variant="secondary" data-testid="hari-libur-form-cancel" @click="mintaTutup">Batal</UiButton>
       <UiButton type="submit" :form="formId" :loading="submitting" :disabled="isSubmitting" data-testid="hari-libur-form-submit">
         {{ submitting ? 'Menyimpan...' : 'Simpan' }}
       </UiButton>

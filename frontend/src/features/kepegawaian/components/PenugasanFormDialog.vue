@@ -4,7 +4,7 @@
  * lampiran opsional di kolom `lampiran` (multipart). Galat 422 per kolom diteruskan ke form (`lampiran` → berkas kolom).
  */
 import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
+import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
 import { computed, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
@@ -15,6 +15,8 @@ import type { BerkasMap } from '../riwayat/riwayat.service'
 import { describeApiError, splitValidationErrors, type RiwayatValidationErrors } from '../services/apiErrors'
 import { penugasanService } from '../services/penugasan.service'
 import type { JenisPenugasan, PenugasanItem } from '../types'
+import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
+import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 const props = defineProps<{ open: boolean; jenis: JenisPenugasan; row: PenugasanItem | null }>()
 const emit = defineEmits<{ 'update:open': [value: boolean]; saved: [row: PenugasanItem] }>()
@@ -65,10 +67,10 @@ function tutup(): void {
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="(v) => (v ? emit('update:open', true) : tutup())">
+  <UiDialogRoot v-slot="{ tutup: mintaTutup }" :open="open" @update:open="(v) => (v ? emit('update:open', true) : tutup())">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
+      <UiDialogContent
         class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
         data-testid="penugasan-dialog"
       >
@@ -97,9 +99,9 @@ function tutup(): void {
           cancel-label="Batal"
           testid="penugasan"
           @submit="(values, berkas) => void kirim(values, berkas)"
-          @cancel="tutup"
+          @cancel="mintaTutup"
         />
-      </DialogContent>
+      </UiDialogContent>
     </DialogPortal>
-  </DialogRoot>
+  </UiDialogRoot>
 </template>

@@ -8,7 +8,7 @@
  */
 import { formatTanggalIndonesia as tgl } from '@/shared/utils/dateTime'
 import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
+import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
 import { computed, reactive, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
@@ -17,6 +17,8 @@ import { UiButton, UiFileField, UiNotice, UiRadioGroup, UiSelect, UiTextField } 
 import { describeApiError } from '../services/apiErrors'
 import { konketService, type KonketIsian } from '../services/konket.service'
 import type { KonketItem, KonketOpsi } from '../types'
+import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
+import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 const props = defineProps<{ open: boolean; opsi: KonketOpsi; row: KonketItem | null }>()
 const emit = defineEmits<{ 'update:open': [value: boolean]; saved: [row: KonketItem] }>()
@@ -113,10 +115,10 @@ const status = (k: string): 'default' | 'error' => (errors.value[k] ? 'error' : 
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="(v) => (v ? emit('update:open', true) : tutup())">
+  <UiDialogRoot v-slot="{ tutup: mintaTutup }" :open="open" @update:open="(v) => (v ? emit('update:open', true) : tutup())">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
+      <UiDialogContent
         class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
         data-testid="konket-dialog"
       >
@@ -217,11 +219,11 @@ const status = (k: string): 'default' | 'error' => (errors.value[k] ? 'error' : 
           <UiNotice v-if="umum" tone="danger" class="md:col-span-2" data-testid="konket-error">{{ umum }}</UiNotice>
 
           <div class="flex justify-end gap-2 md:col-span-2">
-            <UiButton type="button" variant="secondary" appearance="soft" :disabled="busy" @click="tutup">Batal</UiButton>
+            <UiButton type="button" variant="secondary" appearance="soft" :disabled="busy" @click="mintaTutup">Batal</UiButton>
             <UiButton type="submit" :loading="busy" data-testid="konket-simpan">Simpan</UiButton>
           </div>
         </form>
-      </DialogContent>
+      </UiDialogContent>
     </DialogPortal>
-  </DialogRoot>
+  </UiDialogRoot>
 </template>

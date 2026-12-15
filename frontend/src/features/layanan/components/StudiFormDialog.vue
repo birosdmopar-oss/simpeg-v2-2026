@@ -257,8 +257,8 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
       </template>
     </form>
 
-    <template #footer>
-      <UiButton variant="secondary" appearance="soft" :disabled="busy" @click="tutup">Batal</UiButton>
+    <template #footer="{ tutup: mintaTutup }">
+      <UiButton variant="secondary" appearance="soft" :disabled="busy" @click="mintaTutup">Batal</UiButton>
       <UiButton type="submit" :form="`${cfg.testid}-form`" :disabled="busy || memuat || (opsi !== null && !opsi.can_create && !edit)" :data-testid="`${cfg.testid}-simpan`">
         {{ busy ? 'Menyimpan…' : 'Simpan' }}
       </UiButton>

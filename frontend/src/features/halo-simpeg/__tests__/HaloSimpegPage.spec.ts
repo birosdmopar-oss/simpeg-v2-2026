@@ -8,6 +8,8 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { AxiosError, AxiosHeaders } from 'axios'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { setujuTutupFormulir } from '@/shared/ui/__tests__/dialogTutup.helpers'
 import { defineComponent, h, ref } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 
@@ -1252,6 +1254,8 @@ describe('B4 T1: pesan 403 bukan_petugas tetap terbaca walau bisa_ekspor jadi fa
     expect(document.querySelector('[data-testid="halo-ekspor-galat"]')?.textContent?.trim()).toBe('Fitur ini hanya untuk petugas Halo Simpeg yang aktif.')
     ;(document.querySelector('[data-testid="halo-ekspor-dialog"] button[aria-label="Tutup"]') as HTMLButtonElement).click()
     await flushPromises()
+    // CR-295: rentang tanggal sudah diisi → × meminta konfirmasi dulu.
+    await setujuTutupFormulir()
     expect(document.querySelector('[data-testid="halo-ekspor-dialog"]')).toBeNull()
     expect(w.find('[data-testid="halo-ekspor-buka"]').exists()).toBe(false)
   })

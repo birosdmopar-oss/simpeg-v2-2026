@@ -228,8 +228,8 @@ const pesan = (k: string): string | undefined => errors.value[k] || kalkulator.g
       </template>
     </form>
 
-    <template #footer>
-      <UiButton type="button" appearance="soft" variant="secondary" :disabled="busy" @click="tutup">Batal</UiButton>
+    <template #footer="{ tutup: mintaTutup }">
+      <UiButton type="button" appearance="soft" variant="secondary" :disabled="busy" @click="mintaTutup">Batal</UiButton>
       <UiButton type="submit" form="pmk-form" :loading="busy" :disabled="!bisaDiisi || memuatOpsi" data-testid="pmk-simpan">Simpan</UiButton>
     </template>
   </UiFormDialog>

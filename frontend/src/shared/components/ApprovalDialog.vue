@@ -21,12 +21,14 @@
  * memberi pesan server, mis. "Alasan tindakan atas nama wajib diisi."); bawaan pesan Tolak yang sudah ada. Bawaan `false`.
  */
 import { CircleAlert, CircleHelp } from 'lucide-vue-next'
-import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
+import { DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
 import { computed, ref, watch } from 'vue'
 
 import { UiRadioGroup, UiSpinner, UiTextarea } from '@/shared/ui'
 
 import type { ApprovalAksi, ApprovalPayload } from './approvalActions'
+import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
+import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 const REASON_MAX_BYTES = 255
 
@@ -110,10 +112,10 @@ function submit(): void {
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="emit('update:open', $event)">
+  <UiDialogRoot v-slot="{ tutup: mintaTutup }" :open="open" @update:open="emit('update:open', $event)">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/20 backdrop-blur-[6px]" />
-      <DialogContent
+      <UiDialogContent
         class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-v5-xl border border-white/75 bg-white p-6 shadow-v5-glass-thick focus:outline-none"
         :class="$slots.diff ? 'max-w-[36rem]' : 'max-w-[27.5rem]'"
         :data-mode="mode"
@@ -167,7 +169,7 @@ function submit(): void {
           </p>
 
           <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row">
-            <button type="button" :class="[TOMBOL, 'bg-v5-disabled text-v5-text hover:bg-v5-secondary-hover']" :disabled="loading" @click="emit('update:open', false)">
+            <button type="button" :class="[TOMBOL, 'bg-v5-disabled text-v5-text hover:bg-v5-secondary-hover']" :disabled="loading" @click="mintaTutup">
               Batal
             </button>
             <button
@@ -187,7 +189,7 @@ function submit(): void {
             </button>
           </div>
         </form>
-      </DialogContent>
+      </UiDialogContent>
     </DialogPortal>
-  </DialogRoot>
+  </UiDialogRoot>
 </template>

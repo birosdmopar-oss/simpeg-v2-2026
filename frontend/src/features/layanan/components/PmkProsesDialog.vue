@@ -37,8 +37,8 @@ function onApproval(payload: ApprovalPayload): void {
     @update:open="(v) => (loading && !v ? undefined : emit('update:open', v))"
   >
     <UiNotice v-if="error" appearance="v5" tone="danger" data-testid="pmk-proses-error">{{ error }}</UiNotice>
-    <template #footer>
-      <UiButton type="button" appearance="soft" variant="secondary" :disabled="loading" @click="emit('update:open', false)">Batal</UiButton>
+    <template #footer="{ tutup: mintaTutup }">
+      <UiButton type="button" appearance="soft" variant="secondary" :disabled="loading" @click="mintaTutup">Batal</UiButton>
       <UiButton type="button" :loading="loading" data-testid="pmk-proses-confirm" @click="emit('confirm', {})">Proses</UiButton>
     </template>
   </UiFormDialog>

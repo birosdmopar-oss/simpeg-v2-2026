@@ -165,8 +165,8 @@ const ALASAN_PENYESUAIAN_MAKS = 255
         data-testid="penyesuaian-tukin-alasan"
       />
     </form>
-    <template #footer>
-      <UiButton type="button" variant="secondary" appearance="v5" :disabled="menyimpan" @click="emit('update:open', false)">Batal</UiButton>
+    <template #footer="{ tutup: mintaTutup }">
+      <UiButton type="button" variant="secondary" appearance="v5" :disabled="menyimpan" @click="mintaTutup">Batal</UiButton>
       <UiButton type="submit" form="penyesuaian-tukin-form" appearance="v5" :loading="menyimpan" data-testid="penyesuaian-tukin-simpan">Simpan</UiButton>
     </template>
   </UiFormDialog>

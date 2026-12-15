@@ -6,10 +6,12 @@
  * dengan Batal abu + Lanjutkan navy; isi dan aturan tidak berubah.
  */
 import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
+import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
 import { ref, watch } from 'vue'
 
 import { UiButton, UiCheckbox, UiNotice } from '@/shared/ui'
+import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
+import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 const props = defineProps<{ open: boolean; label: string; busy?: boolean; error?: string }>()
 const emit = defineEmits<{ 'update:open': [value: boolean]; confirm: [] }>()
@@ -25,10 +27,10 @@ watch(
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="(v) => !busy && emit('update:open', v)">
+  <UiDialogRoot v-slot="{ tutup: mintaTutup }" :open="open" @update:open="(v) => !busy && emit('update:open', v)">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/20 backdrop-blur-[6px]" />
-      <DialogContent
+      <UiDialogContent
         class="scrollbar-slim fixed left-1/2 top-1/2 z-50 max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-[40rem] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-v5-xl border border-white/75 bg-white shadow-v5-glass-thick focus:outline-none"
         data-testid="buka-slip-dialog"
       >
@@ -61,10 +63,10 @@ watch(
         </div>
 
         <div class="flex flex-wrap justify-end gap-2 border-t border-v5-border-subtle px-6 py-4">
-          <UiButton variant="secondary" appearance="v5" :disabled="busy" @click="emit('update:open', false)">Batal</UiButton>
+          <UiButton variant="secondary" appearance="v5" :disabled="busy" @click="mintaTutup">Batal</UiButton>
           <UiButton appearance="v5" :disabled="!setuju" :loading="busy" data-testid="buka-slip-lanjutkan" @click="emit('confirm')">Lanjutkan</UiButton>
         </div>
-      </DialogContent>
+      </UiDialogContent>
     </DialogPortal>
-  </DialogRoot>
+  </UiDialogRoot>
 </template>

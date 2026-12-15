@@ -4,7 +4,7 @@
  * (status 3 — kembali ke pegawai). Catatan wajib saat Tolak/Revisi (server menegakkan, 422 `catatan`).
  */
 import { formatTanggalIndonesia as tgl } from '@/shared/utils/dateTime'
-import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
+import { DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
 import { ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
@@ -13,6 +13,8 @@ import { UiButton, UiNotice, UiRadioGroup } from '@/shared/ui'
 import { describeApiError } from '../services/apiErrors'
 import { lkhService, type AksiLkh } from '../services/lkh.service'
 import type { LkhItem } from '../types'
+import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
+import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 const props = defineProps<{ open: boolean; row: LkhItem | null; aksiAwal: AksiLkh }>()
 const emit = defineEmits<{ 'update:open': [value: boolean]; processed: [row: LkhItem] }>()
@@ -60,10 +62,10 @@ async function kirim(): Promise<void> {
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="(v) => !busy && emit('update:open', v)">
+  <UiDialogRoot v-slot="{ tutup: mintaTutup }" :open="open" @update:open="(v) => !busy && emit('update:open', v)">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
+      <UiDialogContent
         class="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
         data-testid="lkh-proses-dialog"
       >
@@ -99,11 +101,11 @@ async function kirim(): Promise<void> {
           </label>
           <UiNotice v-if="error" tone="danger" data-testid="lkh-proses-galat-umum">{{ error }}</UiNotice>
           <div class="flex justify-end gap-2">
-            <UiButton type="button" variant="secondary" appearance="soft" :disabled="busy" @click="emit('update:open', false)">Batal</UiButton>
+            <UiButton type="button" variant="secondary" appearance="soft" :disabled="busy" @click="mintaTutup">Batal</UiButton>
             <UiButton type="submit" :loading="busy" :variant="aksi === 'tolak' ? 'error' : 'primary'" data-testid="lkh-proses-kirim">Proses</UiButton>
           </div>
         </form>
-      </DialogContent>
+      </UiDialogContent>
     </DialogPortal>
-  </DialogRoot>
+  </UiDialogRoot>
 </template>

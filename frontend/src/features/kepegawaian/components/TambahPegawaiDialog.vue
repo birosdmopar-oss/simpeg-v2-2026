@@ -6,7 +6,7 @@
  * bila email tidak disimpan di akun karena sudah dipakai akun lain. Galat 422 per kolom diteruskan ke form (`nip`, `foto`, …).
  */
 import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
+import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
@@ -18,6 +18,8 @@ import type { BerkasMap } from '../riwayat/riwayat.service'
 import { describeApiError, splitValidationErrors, type RiwayatValidationErrors } from '../services/apiErrors'
 import { pegawaiService } from '../services/pegawai.service'
 import type { TambahPegawaiResult } from '../types'
+import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
+import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ 'update:open': [value: boolean]; created: [result: TambahPegawaiResult] }>()
@@ -78,10 +80,10 @@ function tutup(): void {
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="(v) => (v ? emit('update:open', true) : tutup())">
+  <UiDialogRoot v-slot="{ tutup: mintaTutup }" :open="open" @update:open="(v) => (v ? emit('update:open', true) : tutup())">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
+      <UiDialogContent
         class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
         data-testid="tambah-pegawai-dialog"
       >
@@ -133,9 +135,9 @@ function tutup(): void {
           cancel-label="Batal"
           testid="tambah-pegawai"
           @submit="submit"
-          @cancel="tutup"
+          @cancel="mintaTutup"
         />
-      </DialogContent>
+      </UiDialogContent>
     </DialogPortal>
-  </DialogRoot>
+  </UiDialogRoot>
 </template>

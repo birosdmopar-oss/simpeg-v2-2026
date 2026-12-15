@@ -5,7 +5,7 @@
  * Hapus (ConfirmDialog). Kolom Status hanya badge. Endpoint masih draf.
  */
 import { Check, Paperclip, Pencil, Plus, Trash2, X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
+import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
 import { computed, onMounted, ref, watch } from 'vue'
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
@@ -22,6 +22,8 @@ import { kelolaService } from '../services/kelola.service'
 import { beritaKelolaService, masterKontenService } from '../services/kelolaTeks.service'
 import type { BeritaKelolaRow, StatusBerita } from '../types'
 import { vBatasKarakter } from '@/shared/ui/batasKarakter'
+import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
+import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 const auth = useAuthStore()
 const adalahAdmin = computed(() => auth.role === 1)
@@ -279,10 +281,10 @@ const ALASAN_TOLAK_MAKS = 1000
       @saved="onSaved"
     />
 
-    <DialogRoot v-model:open="tolak.open">
+    <UiDialogRoot v-model:open="tolak.open">
       <DialogPortal>
         <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-        <DialogContent
+        <UiDialogContent
           class="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
         >
           <DialogTitle class="text-h5 font-semibold text-slate-900">Tolak berita</DialogTitle>
@@ -310,9 +312,9 @@ const ALASAN_TOLAK_MAKS = 1000
               <UiButton type="submit" :disabled="tolak.kirim">{{ tolak.kirim ? 'Mengirim...' : 'Tolak' }}</UiButton>
             </div>
           </form>
-        </DialogContent>
+        </UiDialogContent>
       </DialogPortal>
-    </DialogRoot>
+    </UiDialogRoot>
 
     <ConfirmDialog
       v-model:open="confirm.open"

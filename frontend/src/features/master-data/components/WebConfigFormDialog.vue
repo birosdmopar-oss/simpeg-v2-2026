@@ -125,8 +125,8 @@ async function onSubmit(event: Event): Promise<void> {
 
         </form>
 
-    <template #footer>
-      <UiButton variant="secondary" data-testid="web-config-form-cancel" @click="emit('update:open', false)">Batal</UiButton>
+    <template #footer="{ tutup: mintaTutup }">
+      <UiButton variant="secondary" data-testid="web-config-form-cancel" @click="mintaTutup">Batal</UiButton>
       <UiButton type="submit" :form="formId" :loading="submitting" :disabled="submitting" data-testid="web-config-form-submit">
         {{ submitting ? 'Menyimpan...' : 'Simpan' }}
       </UiButton>

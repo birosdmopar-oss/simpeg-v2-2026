@@ -6,7 +6,7 @@
  * Label/opsi teks polos; validasi mengikat di server (422 per field ditampilkan).
  */
 import { ArrowDown, ArrowUp, Plus, Trash2, X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
+import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
 import { computed, reactive, ref, watch } from 'vue'
 
 import { pegawaiService } from '@/features/kepegawaian/services/pegawai.service'
@@ -23,6 +23,8 @@ import UiTextField from '@/shared/ui/UiTextField.vue'
 
 import { formDigitalService } from '../services/formDigital.service'
 import { TIPE_BERKAS, TIPE_PERTANYAAN, type FormInput, type Pertanyaan, type TargetForm, type TipePertanyaan } from '../types'
+import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
+import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 const open = defineModel<boolean>('open', { required: true })
 const props = defineProps<{ idForm: number | null }>()
@@ -184,10 +186,10 @@ async function simpan(): Promise<void> {
 </script>
 
 <template>
-  <DialogRoot v-model:open="open">
+  <UiDialogRoot v-slot="{ tutup: mintaTutup }" v-model:open="open">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
+      <UiDialogContent
         class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
         data-testid="form-digital-editor"
       >
@@ -309,11 +311,11 @@ async function simpan(): Promise<void> {
           </section>
 
           <div class="flex justify-end gap-2 border-t border-slate-200 pt-4">
-            <UiButton appearance="outline" variant="secondary" @click="open = false">Batal</UiButton>
+            <UiButton appearance="outline" variant="secondary" @click="mintaTutup">Batal</UiButton>
             <UiButton type="submit" :loading="menyimpan" data-testid="form-digital-simpan">Simpan</UiButton>
           </div>
         </form>
-      </DialogContent>
+      </UiDialogContent>
     </DialogPortal>
-  </DialogRoot>
+  </UiDialogRoot>
 </template>

@@ -657,8 +657,8 @@ const { levels } = cascade
 
         </form>
 
-    <template #footer>
-      <UiButton variant="secondary" data-testid="master-form-cancel" @click="emit('update:open', false)">Batal</UiButton>
+    <template #footer="{ tutup: mintaTutup }">
+      <UiButton variant="secondary" data-testid="master-form-cancel" @click="mintaTutup">Batal</UiButton>
       <UiButton
         type="submit"
         :form="formId"

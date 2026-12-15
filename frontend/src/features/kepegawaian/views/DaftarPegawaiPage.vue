@@ -612,7 +612,7 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
     </UiCard>
     </div>
 
-    <UiDrawer v-if="bolehFilter" v-model:open="panelOpen" title="Filter" testid="filter-panel">
+    <UiDrawer v-if="bolehFilter" v-model:open="panelOpen" title="Filter" testid="filter-panel" :dirty="false">
       <template v-if="bolehLanjutan" #tabs>
         <UiTabs v-model="tab" :items="TAB" aria-label="Jenis filter" />
       </template>

@@ -154,8 +154,8 @@ const error = (key: string): string => errors.value[key] ?? (serverDijawab[key] 
       </UiNotice>
     </form>
 
-    <template #footer>
-      <UiButton variant="secondary" appearance="soft" :disabled="busy" @click="emit('update:open', false)">Batal</UiButton>
+    <template #footer="{ tutup: mintaTutup }">
+      <UiButton variant="secondary" appearance="soft" :disabled="busy" @click="mintaTutup">Batal</UiButton>
       <UiButton type="submit" form="usulan-form" :loading="busy" data-testid="usulan-save">{{ row ? 'Simpan Perubahan' : 'Ajukan' }}</UiButton>
     </template>
   </UiFormDialog>

@@ -6,7 +6,7 @@
  * duplikat (`kategori_duplikat`, `kontak_duplikat`) tampil di kolom, tanpa notice ganda (pola CR-134 T-02).
  */
 import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
+import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
 import { computed, reactive, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
@@ -19,6 +19,8 @@ import { kategoriFormSchema, kontakFormSchema } from '../../schemas'
 import { kategoriHaloService, kontakHaloService } from '../../services/master.service'
 import type { Kategori, Kontak, StatusMaster } from '../../types'
 import { BATAS_MASTER } from '../../constants'
+import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
+import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 export type JenisMasterHalo = 'kategori' | 'kontak'
 
@@ -100,10 +102,10 @@ async function onSubmit(): Promise<void> {
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="emit('update:open', $event)">
+  <UiDialogRoot :open="open" @update:open="emit('update:open', $event)">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
+      <UiDialogContent
         class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
         :data-testid="`halo-${jenis}-dialog`"
       >
@@ -142,7 +144,7 @@ async function onSubmit(): Promise<void> {
             <UiButton type="submit" :disabled="submitting" :data-testid="`halo-${jenis}-simpan`">{{ submitting ? 'Menyimpan...' : 'Simpan' }}</UiButton>
           </div>
         </form>
-      </DialogContent>
+      </UiDialogContent>
     </DialogPortal>
-  </DialogRoot>
+  </UiDialogRoot>
 </template>

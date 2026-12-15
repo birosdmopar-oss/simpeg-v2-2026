@@ -7,6 +7,8 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { konfirmasiTutup, setujuTutupFormulir } from '@/shared/ui/__tests__/dialogTutup.helpers'
+
 vi.mock('../services/cuti.service', () => ({
   cutiService: {
     list: vi.fn(),
@@ -133,8 +135,20 @@ describe('EsignDialog — passphrase', () => {
     await flushPromises()
     expect(wrapper.emitted('confirm')?.[0]).toEqual([PASS])
 
+    // CR-295: passphrase sudah diketik → Esc meminta konfirmasi dulu; "Tutup" baru menutup.
     dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await flushPromises()
+    expect(wrapper.emitted('update:open')).toBeUndefined()
+    expect(konfirmasiTutup()).not.toBeNull()
+    await setujuTutupFormulir()
+    expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false])
+  })
+
+  it('CR-295: Esc pada dialog tanpa isian langsung menutup', async () => {
+    const wrapper = await bukaDialog()
+    q('[role="dialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(konfirmasiTutup()).toBeNull()
     expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false])
   })
 

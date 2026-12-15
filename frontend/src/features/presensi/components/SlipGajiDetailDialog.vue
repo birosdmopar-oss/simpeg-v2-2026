@@ -6,24 +6,26 @@
  * (server). "Cetak PDF" memakai PDF admin (tanpa gerbang, tanpa ubah status).
  */
 import { Printer, X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
+import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
 
 import { UiBadge, UiButton, UiNotice, UiContentSkeleton } from '@/shared/ui'
 
 import { formatRupiah } from '../services/slipGaji.service'
 import { labelPeriode } from '../services/slipGajiAdmin.service'
 import { KOLOM_GPP, KOLOM_TK, LABEL_KOLOM, type SlipAdmin } from '../types'
+import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
+import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 defineProps<{ open: boolean; slip: SlipAdmin | null; memuat?: boolean; error?: string; mencetak?: boolean }>()
 const emit = defineEmits<{ 'update:open': [value: boolean]; cetak: [] }>()
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="emit('update:open', $event)">
+  <UiDialogRoot v-slot="{ tutup: mintaTutup }" :open="open" @update:open="emit('update:open', $event)">
     <DialogPortal>
       <!-- CR-275: kulit modal V5 (backdrop terang ber-blur, radius dan bayangan V5); struktur dan isi tidak berubah. -->
       <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/20 backdrop-blur-[6px]" />
-      <DialogContent
+      <UiDialogContent
         class="scrollbar-slim fixed left-1/2 top-1/2 z-50 max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-v5-xl border border-white/75 bg-white p-6 shadow-v5-glass-thick focus:outline-none"
         data-testid="slip-detail-dialog"
       >
@@ -95,12 +97,12 @@ const emit = defineEmits<{ 'update:open': [value: boolean]; cetak: [] }>()
         </template>
 
         <div class="mt-6 flex flex-wrap justify-end gap-2">
-          <UiButton variant="secondary" appearance="v5" @click="emit('update:open', false)">Tutup</UiButton>
+          <UiButton variant="secondary" appearance="v5" @click="mintaTutup">Tutup</UiButton>
           <UiButton v-if="slip?.aksi.cetak" :loading="mencetak" data-testid="slip-detail-cetak" @click="emit('cetak')">
             <Printer class="h-4 w-4" aria-hidden="true" /> Cetak PDF
           </UiButton>
         </div>
-      </DialogContent>
+      </UiDialogContent>
     </DialogPortal>
-  </DialogRoot>
+  </UiDialogRoot>
 </template>

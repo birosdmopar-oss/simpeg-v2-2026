@@ -16,6 +16,7 @@ import { PopoverAnchor, PopoverContent, PopoverPortal, PopoverRoot } from 'radix
 import { computed, nextTick, ref } from 'vue'
 
 import { vBatasKarakter } from './batasKarakter'
+import { useTandaiIsian } from './dialogTutup'
 
 const props = withDefaults(
   defineProps<{
@@ -58,6 +59,8 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{ 'update:modelValue': [value: string]; blur: []; focus: []; pilih: [indeks: number] }>()
+// CR-295: perubahan oleh pengguna menandai formulir modal "terisi/diubah" (tanpa peristiwa asli yang bisa ditangkap).
+const tandaiIsian = useTandaiIsian()
 
 const MAX_SHOWN = 50
 
@@ -98,6 +101,7 @@ function onInput(e: Event): void {
 }
 
 function choose(value: string, asal?: number): void {
+  tandaiIsian()
   emit('update:modelValue', value)
   if (asal !== undefined) emit('pilih', asal)
   hide()

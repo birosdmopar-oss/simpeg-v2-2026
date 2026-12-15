@@ -6,7 +6,7 @@
  * tidak bisa ditutup selama proses.
  */
 import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
+import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
 import { ref, watch } from 'vue'
 
 import { UiButton, UiNotice, UiTextField } from '@/shared/ui'
@@ -14,6 +14,8 @@ import { UiButton, UiNotice, UiTextField } from '@/shared/ui'
 import { urainGalatAksi } from '../../arsip.galat'
 import type { ArsipBerkas } from '../../arsip.types'
 import { arsipService } from '../../services/arsip.service'
+import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
+import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 const NAMA_ARSIP_MAKS = 255
 
@@ -67,10 +69,10 @@ async function simpan(): Promise<void> {
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="(v) => !busy && emit('update:open', v)">
+  <UiDialogRoot v-slot="{ tutup: mintaTutup }" :open="open" @update:open="(v) => !busy && emit('update:open', v)">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
+      <UiDialogContent
         class="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
         data-testid="arsip-edit-dialog"
       >
@@ -98,11 +100,11 @@ async function simpan(): Promise<void> {
           />
           <UiNotice v-if="galatUmum" tone="danger" class="mt-3" data-testid="arsip-edit-galat">{{ galatUmum }}</UiNotice>
           <div class="mt-6 flex justify-end gap-3">
-            <UiButton variant="secondary" appearance="soft" :disabled="busy" @click="emit('update:open', false)">Batal</UiButton>
+            <UiButton variant="secondary" appearance="soft" :disabled="busy" @click="mintaTutup">Batal</UiButton>
             <UiButton type="submit" :loading="busy" data-testid="arsip-edit-simpan">Simpan</UiButton>
           </div>
         </form>
-      </DialogContent>
+      </UiDialogContent>
     </DialogPortal>
-  </DialogRoot>
+  </UiDialogRoot>
 </template>

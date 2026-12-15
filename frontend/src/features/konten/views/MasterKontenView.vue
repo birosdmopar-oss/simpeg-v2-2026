@@ -5,7 +5,7 @@
  * Hapus (ConfirmDialog). Kolom Status hanya badge. Endpoint masih draf.
  */
 import { ArrowDown, ArrowUp, Pencil, Plus, Power, PowerOff, RotateCcw, Trash2, X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
+import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
 import { computed, onMounted, ref } from 'vue'
 
 import { isApiError } from '@/lib/axios'
@@ -19,6 +19,8 @@ import UiButton from '@/shared/ui/UiButton.vue'
 
 import { masterKontenService } from '../services/kelolaTeks.service'
 import type { JenisMasterKonten, MasterKontenRow } from '../types'
+import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
+import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 const props = defineProps<{ jenis: JenisMasterKonten }>()
 
@@ -200,10 +202,10 @@ onMounted(() => void load())
       </table>
     </div>
 
-    <DialogRoot v-model:open="formOpen">
+    <UiDialogRoot v-model:open="formOpen">
       <DialogPortal>
         <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-        <DialogContent
+        <UiDialogContent
           class="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
         >
           <div class="mb-4 flex items-start justify-between">
@@ -233,9 +235,9 @@ onMounted(() => void load())
               <UiButton type="submit" :disabled="submitting">{{ submitting ? 'Menyimpan...' : 'Simpan' }}</UiButton>
             </div>
           </form>
-        </DialogContent>
+        </UiDialogContent>
       </DialogPortal>
-    </DialogRoot>
+    </UiDialogRoot>
 
     <ConfirmDialog
       v-model:open="confirm.open"

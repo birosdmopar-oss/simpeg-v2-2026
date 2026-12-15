@@ -165,8 +165,8 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
         :class="FORM_WIDE_CLASS"
       />
     </form>
-    <template #footer>
-      <UiButton variant="secondary" :disabled="busy" @click="tutup">Batal</UiButton>
+    <template #footer="{ tutup: mintaTutup }">
+      <UiButton variant="secondary" :disabled="busy" @click="mintaTutup">Batal</UiButton>
       <UiButton type="submit" form="layanan-petugas-form" :disabled="busy || !isian.nip || !isian.id_jenis_layanan" data-testid="layanan-petugas-simpan">
         {{ busy ? 'Menyimpan…' : 'Simpan' }}
       </UiButton>

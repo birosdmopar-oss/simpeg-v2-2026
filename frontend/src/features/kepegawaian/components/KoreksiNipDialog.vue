@@ -7,7 +7,7 @@
  * isi NIP baru → tinjau ringkasan → Ya, koreksi. Galat 422 `errors.nip_baru` ditampilkan di isian.
  */
 import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
+import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
 import { computed, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
@@ -16,6 +16,8 @@ import { UiButton, UiNotice, UiTextField } from '@/shared/ui'
 import { describeApiError } from '../services/apiErrors'
 import { pegawaiService } from '../services/pegawai.service'
 import type { KoreksiNipResult } from '../types'
+import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
+import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 const props = defineProps<{ open: boolean; nip: string; nama: string }>()
 const emit = defineEmits<{ 'update:open': [value: boolean]; done: [result: KoreksiNipResult] }>()
@@ -65,10 +67,10 @@ async function koreksi(): Promise<void> {
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="(v) => !busy && emit('update:open', v)">
+  <UiDialogRoot v-slot="{ tutup: mintaTutup }" :open="open" @update:open="(v) => !busy && emit('update:open', v)">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
+      <UiDialogContent
         class="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
         data-testid="koreksi-nip-dialog"
       >
@@ -94,7 +96,7 @@ async function koreksi(): Promise<void> {
             data-testid="koreksi-nip-input"
           />
           <div class="mt-6 flex justify-end gap-3">
-            <UiButton variant="secondary" appearance="soft" @click="emit('update:open', false)">Batal</UiButton>
+            <UiButton variant="secondary" appearance="soft" @click="mintaTutup">Batal</UiButton>
             <UiButton type="submit" data-testid="koreksi-nip-lanjut">Lanjut</UiButton>
           </div>
         </form>
@@ -111,7 +113,7 @@ async function koreksi(): Promise<void> {
             <UiButton variant="error" :loading="busy" data-testid="koreksi-nip-konfirmasi" @click="koreksi">Ya, koreksi NIP</UiButton>
           </div>
         </div>
-      </DialogContent>
+      </UiDialogContent>
     </DialogPortal>
-  </DialogRoot>
+  </UiDialogRoot>
 </template>

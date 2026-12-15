@@ -6,7 +6,7 @@
  * uang makan tidak bisa dikoreksi [K `Lsl_gaji.php:810`].
  */
 import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
+import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
 import { ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
@@ -16,6 +16,8 @@ import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 
 import { labelPeriode, slipGajiAdminService } from '../services/slipGajiAdmin.service'
 import { KOLOM_GPP, KOLOM_TK, LABEL_KOLOM, type SlipAdmin } from '../types'
+import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
+import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 const props = defineProps<{ open: boolean; slip: SlipAdmin | null }>()
 const emit = defineEmits<{ 'update:open': [value: boolean]; saved: [slip: SlipAdmin] }>()
@@ -61,11 +63,11 @@ async function simpan(event: Event): Promise<void> {
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="(v) => !menyimpan && emit('update:open', v)">
+  <UiDialogRoot v-slot="{ tutup: mintaTutup }" :open="open" @update:open="(v) => !menyimpan && emit('update:open', v)">
     <DialogPortal>
       <!-- CR-275: kulit modal V5 (backdrop terang ber-blur, radius dan bayangan V5); struktur dan isi tidak berubah. -->
       <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/20 backdrop-blur-[6px]" />
-      <DialogContent
+      <UiDialogContent
         class="scrollbar-slim fixed left-1/2 top-1/2 z-50 max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-v5-xl border border-white/75 bg-white p-6 shadow-v5-glass-thick focus:outline-none"
         data-testid="slip-koreksi-dialog"
       >
@@ -128,11 +130,11 @@ async function simpan(event: Event): Promise<void> {
           </div>
 
           <div class="mt-6 flex flex-wrap justify-end gap-2">
-            <UiButton variant="secondary" appearance="v5" :disabled="menyimpan" @click="emit('update:open', false)">Batal</UiButton>
+            <UiButton variant="secondary" appearance="v5" :disabled="menyimpan" @click="mintaTutup">Batal</UiButton>
             <UiButton type="submit" :loading="menyimpan" data-testid="slip-koreksi-simpan">Simpan Perubahan</UiButton>
           </div>
         </form>
-      </DialogContent>
+      </UiDialogContent>
     </DialogPortal>
-  </DialogRoot>
+  </UiDialogRoot>
 </template>

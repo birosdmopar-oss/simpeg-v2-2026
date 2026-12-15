@@ -5,7 +5,7 @@
  * tersimpan (semua-atau-tidak); ringkasan galat datang sebagai data hasil atau sebagai 422 dengan `errors`.
  */
 import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
+import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
 import { computed, nextTick, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
@@ -15,6 +15,8 @@ import { galatPerKolom } from '@/shared/utils/galatKolom'
 
 import { qnaChatbotService } from '../../services/chatbot.service'
 import type { HasilImpor } from '../../types'
+import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
+import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ 'update:open': [value: boolean]; imported: [] }>()
@@ -80,10 +82,10 @@ async function unggah(): Promise<void> {
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="emit('update:open', $event)">
+  <UiDialogRoot :open="open" @update:open="emit('update:open', $event)">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
+      <UiDialogContent
         class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
         data-testid="chatbot-impor-dialog"
       >
@@ -134,7 +136,7 @@ async function unggah(): Promise<void> {
             <UiButton v-if="!berhasil" :disabled="!berkas || mengunggah" data-testid="chatbot-impor-kirim" @click="unggah">{{ mengunggah ? 'Mengimpor...' : 'Impor' }}</UiButton>
           </div>
         </div>
-      </DialogContent>
+      </UiDialogContent>
     </DialogPortal>
-  </DialogRoot>
+  </UiDialogRoot>
 </template>

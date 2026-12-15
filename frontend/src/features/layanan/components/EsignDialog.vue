@@ -15,10 +15,12 @@
  * (termasuk 429 percobaan habis dari server) memakai `UiNotice appearance="v5"`. API prop/emit dan testid tidak berubah.
  */
 import { FileSignature } from 'lucide-vue-next'
-import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
+import { DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
 import { onBeforeUnmount, ref, watch } from 'vue'
 
 import { UiNotice, UiSpinner, UiTextField } from '@/shared/ui'
+import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
+import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 const props = withDefaults(
   defineProps<{ open: boolean; subject?: string; loading?: boolean; errors?: Record<string, string>; umum?: string; atasNama?: string }>(),
@@ -64,10 +66,10 @@ function tutup(): void {
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="(v) => (v ? emit('update:open', true) : tutup())">
+  <UiDialogRoot v-slot="{ tutup: mintaTutup }" :open="open" @update:open="(v) => (v ? emit('update:open', true) : tutup())">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/20 backdrop-blur-[6px]" />
-      <DialogContent
+      <UiDialogContent
         class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-[27.5rem] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-v5-xl border border-white/75 bg-white p-6 shadow-v5-glass-thick focus:outline-none"
         data-testid="esign-dialog"
       >
@@ -104,7 +106,7 @@ function tutup(): void {
           </div>
 
           <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row">
-            <button type="button" :class="[TOMBOL, 'bg-v5-disabled text-v5-text hover:bg-v5-secondary-hover']" :disabled="loading" @click="tutup">Batal</button>
+            <button type="button" :class="[TOMBOL, 'bg-v5-disabled text-v5-text hover:bg-v5-secondary-hover']" :disabled="loading" @click="mintaTutup">Batal</button>
             <button
               type="submit"
               :class="[TOMBOL, 'bg-brand-primary text-white shadow-v5-button hover:bg-brand-primary-hover active:bg-brand-primary-pressed']"
@@ -117,7 +119,7 @@ function tutup(): void {
             </button>
           </div>
         </form>
-      </DialogContent>
+      </UiDialogContent>
     </DialogPortal>
-  </DialogRoot>
+  </UiDialogRoot>
 </template>
