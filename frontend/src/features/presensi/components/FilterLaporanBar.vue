@@ -55,7 +55,8 @@ function ubahJenis(id: string, aktif: boolean): void {
           @update:model-value="ubahJenis(String(o.value), $event)"
         />
       </fieldset>
-      <div class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-4 gap-y-2" data-testid="filter-toolbar-kanan">
+      <!-- CR-286 R1 (P-1): wadah kanan hanya dirender bila ada isinya (Cari atau slot), supaya tidak ada celah kosong. -->
+      <div v-if="tampilCari || $slots.toolbar" class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-4 gap-y-2" data-testid="filter-toolbar-kanan">
         <div v-if="tampilCari" class="w-64 max-w-full">
           <UiSearchInput v-model="search" label="Cari pegawai" :placeholder="placeholderCari" />
         </div>

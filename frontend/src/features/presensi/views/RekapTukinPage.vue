@@ -98,11 +98,12 @@ const mulaiNomor = computed(() => (filter.page - 1) * filter.perPage + 1)
       <UiCard glass :title="il ? 'Rekap Tukin Instansi Lain' : 'Rekap Tukin'" subtitle="Rekap potongan tunjangan kinerja seluruh pegawai pada lingkup dan bulan yang dipilih." flush fill class="flex min-h-0 flex-1 flex-col" data-testid="rekap-tukin-panel">
         <!-- CR-286: judul seksi ganda "Rekap Potongan Tukin" dihapus; Ekspor pindah ke header kartu (sejajar pemilih Pegawai / Instansi Lain). -->
         <template #actions>
-          <UiExportMenu :formats="FORMAT_EKSPOR" :disabled="data === null" :loading="mengekspor" @select="ekspor" />
+          <!-- R1 (N-2): urutan DOM/fokus = pemilih Pegawai / Instansi Lain dulu, lalu Ekspor (aksi halaman di ujung). -->
           <template v-if="auth.role === Role.SUPER_ADMIN">
             <UiButton :variant="il ? 'secondary' : 'primary'" appearance="v5" :aria-pressed="!il" data-testid="rekap-tab-pegawai" @click="router.push({ name: 'presensi-rekap-tukin' })">Pegawai</UiButton>
             <UiButton :variant="il ? 'primary' : 'secondary'" appearance="v5" :aria-pressed="il" data-testid="rekap-tab-il" @click="router.push({ name: 'presensi-rekap-tukin-il' })">Instansi Lain</UiButton>
           </template>
+          <UiExportMenu :formats="FORMAT_EKSPOR" :disabled="data === null" :loading="mengekspor" @select="ekspor" />
         </template>
 
         <div class="shrink-0 space-y-3 border-t border-white/60 px-5 pb-3 pt-3">
