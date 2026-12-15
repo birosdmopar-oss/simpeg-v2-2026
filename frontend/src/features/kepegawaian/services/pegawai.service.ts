@@ -148,6 +148,11 @@ export const pegawaiService = {
     return normalDetailPengajuan(data)
   },
 
+  /** Cetak Data Umum PDF (CR-299, legacy print_du; nama berkas dari server). */
+  dataUmum(nip: string): Promise<BerkasUnduhan> {
+    return ambilBerkas(`${item(nip)}/data-umum`, `du_${nip}`)
+  },
+
   /** Cetak DRH PDF (MAKE-014; nama berkas dari server). */
   drh(nip: string): Promise<BerkasUnduhan> {
     return ambilBerkas(`${item(nip)}/drh`, `drh_${nip}`)
