@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Presensi\Rekap;
 
 use App\Constants\Role;
+use App\Exceptions\ValidationException;
 use App\Libraries\Presensi\Slip\TarifUangMakan;
 use App\Libraries\Presensi\Slip\UangMakanSlipPresensi;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -104,7 +105,7 @@ final class RekapUangMakanTest extends DatabaseTestCase
         $this->cutiRekap($n, '2026-09-08', '2026-09-08');
 
         $data = $this->serviceUangMakan()->daftar($this->adminRekap(), ['bulan' => '2026-09']);
-        $this->assertSame([['nip' => $n, 'tgl_absen' => '2026-09-01'], ['nip' => $n, 'tgl_absen' => '2026-09-02'], ['nip' => $n, 'tgl_absen' => '2026-09-03'], ['nip' => $n, 'tgl_absen' => '2026-09-09']], $data['items']);
+        $this->assertSame([['nip' => $n, 'tgl_absen' => '2026-09-01'], ['nip' => $n, 'tgl_absen' => '2026-09-02'], ['nip' => $n, 'tgl_absen' => '2026-09-03'], ['nip' => $n, 'tgl_absen' => '2026-09-09']], $this->tanpaNama($data['items']));
 
         $id     = $this->slip($n, 2026, 10);
         $sumber = new UangMakanSlipPresensi($this->db, new TarifUangMakan($this->db, service('webConfigService')), null, self::jamWib('2026-10-27 09:00:00'));
@@ -127,7 +128,7 @@ final class RekapUangMakanTest extends DatabaseTestCase
         $this->assertSame(3, $this->serviceUangMakan()->daftar($this->adminRekap(), ['bulan' => '2026-09'])['total']);
 
         $hal = $this->serviceUangMakan()->daftar($this->adminRekap(), ['bulan' => '2026-09', 'unit_satker' => 'sat_' . $lain, 'per_page' => '1', 'page' => '2']);
-        $this->assertSame([2, [['nip' => $b, 'tgl_absen' => '2026-09-02']]], [$hal['total'], $hal['items']]);
+        $this->assertSame([2, [['nip' => $b, 'tgl_absen' => '2026-09-02']]], [$hal['total'], $this->tanpaNama($hal['items'])]);
     }
 
     public function testVarianIlDanXlsx(): void
@@ -139,13 +140,78 @@ final class RekapUangMakanTest extends DatabaseTestCase
         $this->hadir($il, '2026-09-02');
 
         $ilData = $this->serviceUangMakan()->daftar($this->adminRekap(), ['bulan' => '2026-09', 'jenis_pegawai' => ['99']], true);
-        $this->assertSame([['nip' => $il, 'tgl_absen' => '2026-09-02']], $ilData['items'], 'IL: tanpa filter jenis & lingkup');
+        $this->assertSame([['nip' => $il, 'tgl_absen' => '2026-09-02']], $this->tanpaNama($ilData['items']), 'IL: tanpa filter jenis & lingkup');
 
         $berkas = $this->serviceUangMakan()->xlsx($this->adminRekap(), ['bulan' => '2026-09']);
         $this->assertSame('rekap_uang_makan_0_2026-09.xlsx', $berkas['nama']);
         $this->assertSame([['NIP', 'TGL_ABSEN'], ['199001012020121002', '2026-09-01']], $this->baca($berkas['isi']), 'dua kolom, tanpa nominal');
 
         $this->assertSame('rekap_uang_makan_il_2026-09.xlsx', $this->serviceUangMakan()->xlsx($this->adminRekap(), ['bulan' => '2026-09'], true)['nama']);
+    }
+
+    /**
+     * CR-307: cari nama/NIP menyaring populasi; tampilan per pegawai (jumlah hari, urut nama, paging pegawai) + XLSX; IL ikut.
+     */
+    public function testCr307CariDanTampilanPerPegawai(): void
+    {
+        $a = $this->pegawaiRekap($this->satker, ['nama' => 'Zaki Uji']);
+        $b = $this->pegawaiRekap($this->satker, ['nama' => 'Ani Uji']);
+        $c = $this->pegawaiRekap($this->satker, ['nama' => 'Budi Tanpa Hadir']);
+        $this->hadir($a, '2026-09-01');
+        $this->hadir($b, '2026-09-01');
+        $this->hadir($b, '2026-09-02');
+
+        $svc   = $this->serviceUangMakan();
+        $admin = $this->adminRekap();
+        $dasar = ['bulan' => '2026-09', 'unit_satker' => 'sat_' . $this->satker];
+
+        // Rincian harian (bawaan) kini membawa nama.
+        $harian = $svc->daftar($admin, $dasar + ['search' => 'zaki']);
+        $this->assertSame([['nip' => $a, 'nama' => 'Zaki Uji', 'tgl_absen' => '2026-09-01']], $harian['items']);
+        $this->assertSame('harian', $harian['tampilan']);
+        $this->assertSame(2, $svc->daftar($admin, $dasar + ['search' => $b])['total'], 'cari NIP');
+
+        // Per pegawai: hanya yang ber-hari dibayar, urut nama, jumlah hari tidak berubah.
+        $per = $svc->daftar($admin, $dasar + ['tampilan' => 'pegawai']);
+        $this->assertSame(2, $per['total']);
+        $this->assertSame([[$b, 'Ani Uji', 2], [$a, 'Zaki Uji', 1]], array_map(static fn (array $r): array => [$r['nip'], $r['nama'], $r['jumlah_hari']], $per['items']));
+        $this->assertNotContains($c, array_column($per['items'], 'nip'));
+        $hal2 = $svc->daftar($admin, $dasar + ['tampilan' => 'pegawai', 'per_page' => '1', 'page' => '2']);
+        $this->assertSame([2, [$a]], [$hal2['total'], array_column($hal2['items'], 'nip')]);
+
+        $berkas = $svc->xlsx($admin, $dasar + ['tampilan' => 'pegawai']);
+        $isi    = $this->baca($berkas['isi']);
+        $this->assertSame(['NIP', 'NAMA', 'SATUAN KERJA', 'JUMLAH HARI'], $isi[0]);
+        $this->assertSame([$b, 'Ani Uji', '2'], [$isi[1][0], $isi[1][1], (string) $isi[1][3]]);
+        // XLSX harian tetap dua kolom legacy.
+        $this->assertSame(['NIP', 'TGL_ABSEN'], $this->baca($svc->xlsx($admin, $dasar)['isi'])[0]);
+
+        foreach ([['tampilan' => 'bulanan'], ['search' => str_repeat('x', 101)]] as $salah) {
+            try {
+                $svc->daftar($admin, $dasar + $salah);
+                $this->fail('harus 422: ' . json_encode($salah));
+            } catch (ValidationException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+
+    /**
+     * CR-307: baris harian kini membawa `nama` (selalu teks tak kosong); asersi bentuk lama dibandingkan tanpa kunci itu.
+     *
+     * @param list<array<string, mixed>> $items
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function tanpaNama(array $items): array
+    {
+        return array_map(function (array $r): array {
+            $this->assertIsString($r['nama'] ?? null);
+            $this->assertNotSame('', $r['nama']);
+            unset($r['nama']);
+
+            return $r;
+        }, $items);
     }
 
     /**

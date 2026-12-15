@@ -343,6 +343,41 @@ final class PusatNotifikasiTest extends DatabaseTestCase
         $this->asRole(Role::PEGAWAI)->get($url, ['satker' => '1'])->assertStatus(422);
     }
 
+    /**
+     * CR-296 lanjutan (putusan Horii b): histori cuti role 2 berlabel keputusan pemanggil — AL `status_al`, PyB
+     * `status_pyb` (didahulukan bila sudah memutus); 4 = "Ditangguhkan" (Usulan) — dan ikut saringan Status.
+     */
+    public function testHistoriCutiBerlabelKeputusanPemanggilDanIkutSaringanStatus(): void
+    {
+        $pemohon = AuthSeeder::nipForRole(Role::ADMIN_SATKER);
+        $waktu   = Time::now('UTC')->format('Y-m-d H:i:s');
+        $cuti    = function (array $lebih) use ($pemohon, $waktu): int {
+            $this->db->table('riwayat_cuti')->insert($lebih + [
+                'nip'        => $pemohon, 'status' => 1, 'id_jenis_cuti' => 1, 'nama_jenis_cuti' => 'Cuti Tahunan',
+                'tgl_mulai'  => '2026-12-21', 'tgl_akhir' => '2026-12-21', 'lama_cuti' => 1, 'nama_atasan_langsung' => 'Atasan Uji',
+                'updated_at' => $waktu,
+            ]);
+
+            return (int) $this->db->insertID();
+        };
+        $al   = $cuti(['nip_atasan_langsung' => $this->nipPegawai, 'status_al' => 1, 'nip_yang_menyetujui' => $pemohon, 'status_pyb' => 2]);
+        $pyb  = $cuti(['nip_atasan_langsung' => $pemohon, 'status_al' => 1, 'nip_yang_menyetujui' => $this->nipPegawai, 'status_pyb' => 2]);
+        $tund = $cuti(['nip_atasan_langsung' => $this->nipPegawai, 'status_al' => 4, 'nip_yang_menyetujui' => '', 'status_pyb' => 0]);
+        $url  = self::BASE . '/histori-approval';
+
+        $semua = array_column($this->json($this->asRole(Role::PEGAWAI)->get($url, ['jenis' => 'cuti']))['data']['items'], 'status_label', 'id');
+        $this->assertSame(['Disetujui', 'Ditolak', 'Ditangguhkan'], [$semua["cuti:{$al}"], $semua["cuti:{$pyb}"], $semua["cuti:{$tund}"]]);
+
+        $setuju = $this->json($this->asRole(Role::PEGAWAI)->get($url, ['status' => 'Disetujui']))['data'];
+        $this->assertSame(["cuti:{$al}"], array_column(array_filter($setuju['items'], static fn (array $i): bool => $i['jenis'] === 'cuti'), 'id'));
+        $this->assertSame(1, $setuju['jumlah_per_jenis']['cuti']);
+
+        $tolak = $this->json($this->asRole(Role::PEGAWAI)->get($url, ['status' => 'Ditolak', 'jenis' => 'cuti']))['data'];
+        $this->assertSame(["cuti:{$pyb}"], array_column($tolak['items'], 'id'), 'PyB: status_pyb, bukan status_al');
+
+        $this->assertSame(0, $this->json($this->asRole(Role::PEGAWAI)->get($url, ['status' => 'Revisi', 'jenis' => 'cuti']))['data']['total']);
+    }
+
     public function testAlurPusatNotifikasiTidakMenyentuhTicketing(): void
     {
         $idAlamat = $this->riwayatAlamat($this->nipPegawai, ['status' => 1, 'show_notif' => 1, 'notif_date' => '2026-11-02 09:00:00']);
