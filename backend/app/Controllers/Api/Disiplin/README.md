@@ -130,7 +130,7 @@ menampilkan "18 Des 2026 · sisa 5 HK" atau "18 Des 2026 · Lewat 3 HK".
 
 ### `GET tugas` (P)
 
-`{kpi: {perlu_ditindak, lewat_tenggat, koreksi_data}, items, total, page, per_page}`. `items` = kasus `berjalan` diurut
+`{kpi: {perlu_ditindak, lewat_tenggat, mendekati_tenggat, koreksi_data}, items, total, page, per_page}` (`mendekati_tenggat`: CR-268). `items` = kasus `berjalan` diurut
 `batas_tahap` menaik (tanpa batas di akhir), bentuk item = item daftar PIC.
 
 ### `GET kasus?q=&tahap=&saring=&page=&per_page=` (P, K)
@@ -567,3 +567,20 @@ Asumsi [I] MAKE-514:
 
 Status review Sahisnu (15-12-2026): asumsi 1–3 **disetujui**; tangkapan layar sesuai dan sudah dicocokkan Sahisnu dengan
 prototipe v31 (yang sudah memuat fitur ini).
+
+## CR-268 — KPI "Mendekati tenggat (≤ 2 HK)" di Tugas Saya (PRD v1.10 K-48, AC-D03.12, AC-D04.8)
+
+- `GET tugas` → `kpi.mendekati_tenggat` (int): kasus `berjalan` dengan sisa 0..2 hari kerja sampai `batas_tahap`
+  (hari ini ≤ `batas_tahap` < hari kerja ke-3 sesudah hari ini, libur SIMPEG ikut), jadi sama dengan `sisa_hari_kerja` 0..2 pada
+  item. Kasus lewat tenggat, kasus tidak berjalan, dan kasus **menunggu putusan** upaya administratif (CR-266) tidak dihitung.
+- Tahap 6 fase masa tanpa upaya dihitung terhadap rencana tanggal efektif (`batas_tahap` = `rencana_efektif`; K-54 butir 2).
+- Batas 2 HK = konstanta `KasusDisiplin::BATAS_MENDEKATI_TENGGAT_HK` (FE: `BATAS_MENDEKATI_TENGGAT_HK` di `constants.ts`, hanya
+  untuk label), bukan parameter Disiplin [I].
+- FE Tugas Saya: empat kartu KPI urutan [P `vTugas()`] v31 — Perlu dilengkapi, Mendekati tenggat (≤ 2 HK), Lewat tenggat,
+  Permohonan koreksi data; kartu tidak dapat diklik (v31 juga tidak).
+
+Asumsi [I] CR-268:
+
+1. Tanggal tak berhari kerja (akhir pekan/libur) sesudah hari kerja ke-2 tetap bersisa 2 HK, sehingga ikut dihitung.
+2. Kartu "Permohonan koreksi data" berwarna netral (`primary`, seperti v31) agar tidak sama dengan kartu "Mendekati tenggat"
+   (`warning`, emas di v31).
