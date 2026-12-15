@@ -155,6 +155,8 @@ describe('RekapTukinPage', () => {
     expect(minta('/presensi/tukin/rekap')[0]!.params).not.toHaveProperty('unit_satker')
     expect(wrapper.get('[data-testid="filter-laporan"]').text()).not.toMatch(/Unit|Satker/)
     expect(wrapper.find('[data-testid="rekap-tab-il"]').exists()).toBe(false)
+    // CR-286 R1 (N-6): Ekspor tetap di header kartu untuk role 3 (tanpa tab); grup Jenis Pegawai bernama.
+    expect(wrapper.find('header [data-testid="export-trigger"]').exists()).toBe(true)
   })
 
   it('ekspor Excel memakai filter aktif dan menyimpan berkas dari server', async () => {
@@ -281,7 +283,17 @@ describe('CR-277: tampilan V5 (Figma Fase 5 E-01/E-01b)', () => {
     expect(panel.get('header [data-testid="rekap-tab-pegawai"]').attributes('aria-pressed')).toBe('true')
     expect(panel.get('header [data-testid="rekap-tab-pegawai"]').classes()).toContain('bg-v5-primary')
     expect(panel.get('header [data-testid="rekap-tab-il"]').classes()).toContain('bg-v5-disabled')
-    expect(panel.findAll('h2').map((j) => j.text())).toEqual(['Rekap Tukin', 'Rekap Potongan Tukin'])
+    // CR-286: judul seksi ganda dihapus; Ekspor di header kartu; ringkasan + per halaman satu toolbar dengan Jenis Pegawai.
+    expect(panel.findAll('h2').map((j) => j.text())).toEqual(['Rekap Tukin'])
+    expect(panel.get('header').text()).toContain('Rekap potongan tunjangan kinerja seluruh pegawai pada lingkup dan bulan yang dipilih.')
+    expect(panel.find('header [data-testid="export-trigger"]').exists()).toBe(true)
+    // R1 (N-2): urutan DOM/fokus — pemilih Pegawai / Instansi Lain sebelum Ekspor.
+    const tab = panel.get('header [data-testid="rekap-tab-il"]').element
+    const eks = panel.get('header [data-testid="export-trigger"]').element
+    expect(tab.compareDocumentPosition(eks) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const toolbar = panel.get('[data-testid="filter-toolbar"]')
+    expect(toolbar.find('[data-testid="rekap-ringkas"]').exists()).toBe(true)
+    expect(toolbar.find('[aria-label="Jumlah baris"]').exists()).toBe(true)
     expect(w.get('[data-testid="tabel-rekap-tukin"] th').classes()).toEqual(expect.arrayContaining(['col-sticky-kiri', '!bg-slate-50']))
     expect(w.find('[data-testid="rekap-legenda"]').exists()).toBe(true)
   })

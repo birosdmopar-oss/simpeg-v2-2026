@@ -230,6 +230,19 @@ describe('FilterLaporanBar', () => {
     expect(mount(FilterLaporanBar, { props: { bulan: '2026-10', tampilCari: false } }).find('[data-testid="filter-jenis-pegawai"]').exists()).toBe(false)
   })
 
+  it('CR-286 R1: wadah kanan toolbar (Cari + slot) hanya ada bila berisi; grup Jenis Pegawai bernama (legend)', () => {
+    const kosong = mount(FilterLaporanBar, { props: { bulan: '2026-10', tampilCari: false, jenisPegawaiOpsi: jenis } })
+    expect(kosong.find('[data-testid="filter-toolbar-kanan"]').exists()).toBe(false)
+    expect(kosong.get('[data-testid="filter-jenis-pegawai"] legend').text()).toBe('Jenis Pegawai')
+    expect(kosong.get('[data-testid="filter-jenis-pegawai"]').element.tagName).toBe('FIELDSET')
+
+    expect(mount(FilterLaporanBar, { props: { bulan: '2026-10', jenisPegawaiOpsi: jenis } }).find('[data-testid="filter-toolbar-kanan"]').exists()).toBe(true)
+    const slot = mount(FilterLaporanBar, { props: { bulan: '2026-10', tampilCari: false }, slots: { toolbar: '<b data-testid="isi-slot">x</b>' } })
+    expect(slot.find('[data-testid="filter-toolbar-kanan"] [data-testid="isi-slot"]').exists()).toBe(true)
+    // Tanpa Cari, tanpa slot, tanpa jenis → tidak ada toolbar sama sekali.
+    expect(mount(FilterLaporanBar, { props: { bulan: '2026-10', tampilCari: false } }).find('[data-testid="filter-toolbar"]').exists()).toBe(false)
+  })
+
   it('kotak cari memancarkan update:search', async () => {
     const w = mount(FilterLaporanBar, { props: { bulan: '2026-10' } })
     await w.get('input[type="search"], input[type="text"]:not([placeholder="bb/tttt"])').setValue('ani')
