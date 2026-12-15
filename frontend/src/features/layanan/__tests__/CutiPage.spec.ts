@@ -569,3 +569,41 @@ describe('CutiPage — kosong tidak tampil sebelum data dimuat (CR-267)', () => 
     expect(w.find('[data-testid="cuti-empty"]').exists()).toBe(false)
   })
 })
+
+describe('CutiPage — ganti tab tidak menampilkan baris tab sebelumnya (CR-289)', () => {
+  it('pegawai: cuti milik sendiri tidak tampil di Perlu Persetujuan selama memuat; lalu kosong bila antrean kosong', async () => {
+    // Urutan temuan Horii 15-12: tab Cuti Saya berisi cuti sendiri, antrean persetujuan kosong, respons persetujuan lambat.
+    let selesaiPersetujuan!: (v: CutiListResponse) => void
+    svc.list.mockImplementation((query) =>
+      query.mode === 'persetujuan' && query.per_page === 20
+        ? new Promise((r) => (selesaiPersetujuan = r))
+        : Promise.resolve(daftar(query.mode, query.mode === 'saya' ? [baris(11), baris(12)] : [], true)),
+    )
+    const { wrapper } = await mountPage(Role.PEGAWAI)
+    expect(wrapper.findAll('[data-testid^="cuti-row-"]')).toHaveLength(2)
+    expect(wrapper.find('[data-testid="cuti-tambah"]').exists()).toBe(true)
+
+    await wrapper.findAll('[role="tab"]').find((t) => t.text().includes('Perlu Persetujuan'))!.trigger('click')
+    await flushPromises()
+
+    // Sebelum perbaikan: 2 baris Cuti Saya tetap tampil di tab Perlu Persetujuan sampai respons tiba.
+    expect(wrapper.findAll('[data-testid^="cuti-row-"]')).toHaveLength(0)
+    expect(wrapper.find('[data-testid="cuti-memuat"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="cuti-empty"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="cuti-tambah"]').exists()).toBe(true)
+
+    selesaiPersetujuan(daftar('persetujuan', [], true))
+    await flushPromises()
+    expect(wrapper.find('[data-testid="cuti-empty"]').text()).toContain('Tidak ada pengajuan yang menunggu persetujuan Anda.')
+    expect(wrapper.findAll('[data-testid^="cuti-row-"]')).toHaveLength(0)
+  })
+
+  it('antrean berisi: data persetujuan tampil stabil (satu muat, tanpa berganti kosong)', async () => {
+    svc.list.mockImplementation(async (query) => daftar(query.mode, query.mode === 'persetujuan' ? [baris(21), baris(22)] : [baris(11)], true))
+    const { wrapper } = await mountPage(Role.PEGAWAI, '?tab=persetujuan')
+    expect(wrapper.findAll('[data-testid^="cuti-row-"]').map((r) => r.attributes('data-testid'))).toEqual(['cuti-row-21', 'cuti-row-22'])
+    expect(svc.list.mock.calls.filter(([q]) => q.mode === 'persetujuan' && q.per_page === 20)).toHaveLength(1)
+    await flushPromises()
+    expect(wrapper.findAll('[data-testid^="cuti-row-"]')).toHaveLength(2)
+  })
+})

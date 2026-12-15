@@ -11,6 +11,7 @@
  * tombol "Ya, hapus".
  * CR-249 (Flow 20/21): subjek dialog proses "<Jenis> - <Nama>" (D-6); galat aksi baris → toast + muat ulang (D-7,
  * lihat `useCutiAksi`). Tab, kolom, isi menu ⋮, dan hak aksi tidak berubah.
+ * CR-289: ganti tab mengosongkan data (kerangka memuat), jadi baris tab sebelumnya tidak tampil sesaat di tab baru.
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Plus } from 'lucide-vue-next'
@@ -62,6 +63,8 @@ const tab = computed<ModeCuti>({
 })
 
 const data = ref<CutiListResponse | null>(null)
+/** CR-289: hak "Ajukan Cuti" dari respons terakhir, disimpan terpisah agar tombol tidak berkedip saat data dikosongkan. */
+const bolehAjukan = ref(false)
 const page = ref(1)
 const search = ref('')
 const status = ref('')
@@ -81,6 +84,7 @@ async function muat(): Promise<void> {
     const hasil = await cutiService.list({ mode: tab.value, page: page.value, per_page: PER_PAGE, status: status.value, search: search.value.trim() })
     if (saya !== token) return
     data.value = hasil
+    bolehAjukan.value = hasil.can_create
     if (hasil.mode === 'persetujuan' && status.value === '' && search.value.trim() === '') jumlahPersetujuan.value = hasil.total
   } catch (e) {
     if (saya !== token) return
@@ -139,6 +143,9 @@ onMounted(() => {
   void muatJumlahPersetujuan()
 })
 watch(tab, () => {
+  // CR-289: baris tab sebelumnya tidak boleh tampil di tab baru selama memuat (mis. cuti milik sendiri muncul di
+  // "Perlu Persetujuan" lalu berganti kosong) — kosongkan data supaya tabel menampilkan kerangka memuat.
+  data.value = null
   page.value = 1
   status.value = ''
   search.value = ''
@@ -192,7 +199,7 @@ useFokusPemicu(aksi.hapusOpen, selectorMenuCuti)
 
         <UiTableToolbar class="shrink-0" data-testid="cuti-filter">
           <template #left>
-            <UiButton v-if="data?.can_create" data-testid="cuti-tambah" @click="ajukan"><Plus class="h-4 w-4" aria-hidden="true" /> Ajukan Cuti</UiButton>
+            <UiButton v-if="bolehAjukan" data-testid="cuti-tambah" @click="ajukan"><Plus class="h-4 w-4" aria-hidden="true" /> Ajukan Cuti</UiButton>
           </template>
           <template #right>
             <UiSelect v-model="status" aria-label="Status" placeholder="Semua Status" :options="STATUS_OPSI" clearable class="w-full sm:w-[11rem]" data-testid="cuti-status" />
