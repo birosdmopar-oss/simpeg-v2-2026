@@ -13,7 +13,7 @@ export default defineRiwayatJenis({
   singular: 'kenaikan pangkat',
   primaryKey: 'id_riwayat_kp',
   columns: [
-    { key: 'gol_ruang', label: 'Gol/Ruang' },
+    { key: 'gol_ruang', label: 'Gol/Ruang', sort: 'golongan' },
     { key: 'pangkat', label: 'Pangkat' },
     { key: 'jenis_kp', label: 'Jenis KP' },
     { key: 'no_sk', label: 'No. SK' },

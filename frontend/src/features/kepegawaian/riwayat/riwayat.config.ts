@@ -11,6 +11,8 @@ import type { RoleCode } from '@/features/auth/types'
 
 import type { AturanLampiran, JenisTab } from '../types'
 
+import type { JenisUrut } from './riwayatUrut'
+
 export type FieldType = 'text' | 'date' | 'number' | 'select' | 'textarea' | 'ref' | 'multiselect'
 
 export interface FieldOption {
@@ -151,6 +153,8 @@ export interface ColumnDef {
   format?: 'date'
   /** Kolom berkode (mis. `jenis_alamat`): tampilkan label opsi, bukan kodenya. */
   options?: FieldOption[]
+  /** CR-309: jenis nilai untuk urut kolom (`riwayatUrut.ts`); bawaan `date` bila `format: 'date'`, selain itu `text`. */
+  sort?: JenisUrut
 }
 
 /** Berkas yang disimpan di kolom tabel riwayat (`berkas[<kolom>]`, `RiwayatDefinisi::kolomBerkas()`, MAKE-007). */
