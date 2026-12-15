@@ -250,6 +250,7 @@ useFokusPemicu(aksi.hapusOpen, selectorMenuCuti)
               appearance="v5"
               :variant="tindakan ? 'primary' : 'secondary'"
               :aria-pressed="tindakan"
+              class="whitespace-nowrap"
               data-testid="cuti-filter-tindakan"
               @click="tindakan = !tindakan"
             >
@@ -257,7 +258,7 @@ useFokusPemicu(aksi.hapusOpen, selectorMenuCuti)
             </UiButton>
           </template>
           <template #right>
-            <UiButton v-if="bolehAjukan" data-testid="cuti-tambah" @click="ajukan"><Plus class="h-4 w-4" aria-hidden="true" /> Ajukan Cuti</UiButton>
+            <UiButton v-if="bolehAjukan" class="whitespace-nowrap" data-testid="cuti-tambah" @click="ajukan"><Plus class="h-4 w-4" aria-hidden="true" /> Ajukan Cuti</UiButton>
           </template>
         </UiTableToolbar>
 
