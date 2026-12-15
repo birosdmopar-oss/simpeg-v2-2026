@@ -65,6 +65,18 @@ describe('registry riwayat', () => {
     }
   })
 
+  it('CR-267 (K-26): golongan riwayat hukdis tidak wajib di form (PPPK), wajib PNS/CPNS ditegakkan backend lewat petunjuk', () => {
+    const golongan = configFor('hukdis')?.fields.find((f) => f.name === 'id_pangkat')
+    expect(golongan?.required).toBeFalsy()
+    expect(golongan?.requiredWhen).toBeUndefined()
+    expect(golongan?.hint).toBe('Wajib untuk PNS/CPNS; tidak wajib untuk PPPK.')
+    const skema = buildRiwayatSchema(configFor('hukdis')?.fields ?? [])
+    const isian = { id_tingkat_hukdis: '1', id_jenis_hukdis: '2', id_pangkat: '', tmtsk: '2026-01-01', no_sk: 'SK-1', tgl_sk: '2026-01-01', aturan_dilanggar: 'P', alasan_hukuman: 'A' }
+    const hasil = skema.safeParse(isian)
+    const galat = hasil.success ? [] : hasil.error.issues.map((i) => String(i.path[0]))
+    expect(galat).not.toContain('id_pangkat')
+  })
+
   it('aturan lampiran = salinan Definisi backend (kode jenis_rwy, wajib, batas MB, jpg|jpeg|png|gif|pdf); jenis lain kosong', () => {
     const ext = ['jpg', 'jpeg', 'png', 'gif', 'pdf']
     const ringkas = (jenis: string) => configFor(jenis)?.lampiran.map((l) => [l.id_riwayat, l.wajib, l.batas_mb, l.ekstensi])
