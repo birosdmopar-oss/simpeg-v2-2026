@@ -59,11 +59,11 @@ export default defineRiwayatJenis({
   singular: 'SKP',
   primaryKey: 'id_riwayat_skp',
   columns: [
-    { key: 'tahun', label: 'Tahun' },
+    { key: 'tahun', label: 'Tahun', sort: 'number' },
     { key: 'tgl_mulai', label: 'Mulai', format: 'date' },
     { key: 'tgl_akhir', label: 'Akhir', format: 'date' },
     { key: 'nama_penilai', label: 'Pejabat Penilai' },
-    { key: 'nilai_prestasi_kerja', label: 'Nilai' },
+    { key: 'nilai_prestasi_kerja', label: 'Nilai', sort: 'number' },
     { key: 'kategori_nilai_prestasi', label: 'Kategori/Predikat' },
   ],
   fields: [

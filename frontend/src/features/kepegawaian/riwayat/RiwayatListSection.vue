@@ -59,6 +59,7 @@ import RiwayatLampiranDialog from './RiwayatLampiranDialog.vue'
 import { A, S, type ColumnDef, type FieldDef, type RiwayatJenisConfig } from './riwayat.config'
 import { adaBerkas } from './penandaBerkas'
 import { riwayatService, type BerkasMap, type RiwayatValues } from './riwayat.service'
+import { arahBerikut, urutkanBaris, type ArahUrut } from './riwayatUrut'
 
 const props = defineProps<{ nip: string; config: RiwayatJenisConfig; descriptor: RiwayatTabDescriptor }>()
 
@@ -170,30 +171,37 @@ const filtered = computed(() => {
   if (!needle) return rows.value
   return rows.value.filter((r) => props.config.columns.some((c) => cell(r, c).toLowerCase().includes(needle)))
 })
-/** Urutan klik header (CR-049 D-F7): null = urutan server; klik kolom sama membalik arah. */
-const urut = ref<{ key: string; arah: 'ascending' | 'descending' } | null>(null)
+/**
+ * Urutan klik header (CR-049 D-F7; CR-309): null = urutan bawaan server. Siklus klik kolom yang sama: naik → turun →
+ * kembali ke urutan server; kolom lain mulai dari naik. Keadaan ini milik satu bagian (satu instans komponen), jadi urutan
+ * bagian lain tidak terpengaruh.
+ */
+const urut = ref<{ key: string; arah: ArahUrut } | null>(null)
+/** Kolom Status (badge) ikut bisa diurutkan menurut labelnya. */
+const KOLOM_STATUS = '__status'
 
-const urutAktif = (col: ColumnDef): boolean => urut.value?.key === col.key
+const urutAktif = (key: string): boolean => urut.value?.key === key
 const urutArah = (): 'asc' | 'desc' => (urut.value?.arah === 'descending' ? 'desc' : 'asc')
 
-function urutkan(col: ColumnDef): void {
-  urut.value = urut.value?.key === col.key && urut.value.arah === 'ascending' ? { key: col.key, arah: 'descending' } : { key: col.key, arah: 'ascending' }
+function urutkan(key: string): void {
+  const arah = arahBerikut(urut.value?.key === key ? urut.value.arah : null)
+  urut.value = arah === null ? null : { key, arah }
   page.value = 1
 }
 
 const sorted = computed(() => {
   const u = urut.value
-  const col = u ? props.config.columns.find((c) => c.key === u.key) : undefined
-  if (!u || !col) return filtered.value
-  // Tanggal dibandingkan dari nilai mentah (ISO); selain itu teks tampilan (angka dibandingkan sebagai angka). Kosong di akhir.
-  const kunci = (r: RiwayatRow): string => (col.format === 'date' ? String(r[col.key] ?? '') : cell(r, col) === '—' ? '' : cell(r, col))
-  const arah = u.arah === 'ascending' ? 1 : -1
-  return [...filtered.value].sort((a, b) => {
-    const ka = kunci(a)
-    const kb = kunci(b)
-    if (ka === '' || kb === '') return ka === kb ? 0 : ka === '' ? 1 : -1
-    return ka.localeCompare(kb, 'id', { numeric: true, sensitivity: 'base' }) * arah
-  })
+  if (!u) return filtered.value
+  if (u.key === KOLOM_STATUS) {
+    const label = (r: RiwayatRow): string => STATUS_RIWAYAT_LABELS[rowStatus(r) as keyof typeof STATUS_RIWAYAT_LABELS] ?? String(rowStatus(r))
+    return urutkanBaris(filtered.value, { jenis: 'text', mentah: label, tampil: label }, u.arah)
+  }
+  const col = props.config.columns.find((c) => c.key === u.key)
+  if (!col) return filtered.value
+  // Jenis nilai per kolom (`ColumnDef.sort`): tanggal dari nilai mentah ISO, angka, golongan, atau teks tampilan. Kolom
+  // berkode (`options`) diurutkan menurut labelnya. Kosong selalu di akhir.
+  const jenisUrut = col.options ? 'text' : (col.sort ?? (col.format === 'date' ? 'date' : 'text'))
+  return urutkanBaris(filtered.value, { jenis: jenisUrut, mentah: (r) => r[col.key], tampil: (r) => cell(r, col) }, u.arah)
 })
 const paged = computed(() => sorted.value.slice((page.value - 1) * PER_PAGE, page.value * PER_PAGE))
 
@@ -476,12 +484,19 @@ const TH = 'bg-slate-50 px-5 pb-3 pt-4 align-bottom text-[0.8125rem] font-semibo
                   :key="col.key"
                   :class="TH"
                   :label="col.label"
-                  :active="urutAktif(col)"
+                  :active="urutAktif(col.key)"
                   :order="urutArah()"
                   :testid="`riwayat-sort-${col.key}`"
-                  @sort="urutkan(col)"
+                  @sort="urutkan(col.key)"
                 />
-                <th scope="col" :class="TH">Status</th>
+                <UiSortableTh
+                  :class="TH"
+                  label="Status"
+                  :active="urutAktif(KOLOM_STATUS)"
+                  :order="urutArah()"
+                  testid="riwayat-sort-status"
+                  @sort="urutkan(KOLOM_STATUS)"
+                />
                 <th v-if="hasActions" scope="col" :class="[TH, 'sticky right-0 text-right']">Aksi</th>
               </tr>
             </thead>

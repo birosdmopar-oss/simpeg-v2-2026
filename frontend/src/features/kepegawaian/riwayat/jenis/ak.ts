@@ -30,8 +30,8 @@ export default defineRiwayatJenis({
     { key: 'periode_awal', label: 'Periode Awal', format: 'date' },
     { key: 'periode_akhir', label: 'Periode Akhir', format: 'date' },
     { key: 'jabatan', label: 'Jabatan' },
-    { key: 'gol_ruang', label: 'Gol. Ruang' },
-    { key: 'nilai_ak', label: 'Jumlah AK' },
+    { key: 'gol_ruang', label: 'Gol. Ruang', sort: 'golongan' },
+    { key: 'nilai_ak', label: 'Jumlah AK', sort: 'number' },
   ],
   fields: [
     T('no_hpak', 'No. PAK', { required: true, max: 50 }),

@@ -12,7 +12,7 @@ export default defineRiwayatJenis({
   singular: 'SKP periodik',
   primaryKey: 'id_riwayat_skp_periodik',
   columns: [
-    { key: 'tahun_skp', label: 'Tahun' },
+    { key: 'tahun_skp', label: 'Tahun', sort: 'number' },
     { key: 'periode_awal_skp', label: 'Periode Awal', format: 'date' },
     { key: 'periode_akhir_skp', label: 'Periode Akhir', format: 'date' },
     { key: 'hasil_kerja', label: 'Hasil Kerja' },

@@ -16,11 +16,11 @@ export default defineRiwayatJenis({
   // CR-049 D-F12: label baris ⋮ / judul dialog.
   labelKolom: ['nama_pasangan'],
   columns: [
-    { key: 'urutan_perkawinan', label: 'Perkawinan ke-' },
+    { key: 'urutan_perkawinan', label: 'Perkawinan ke-', sort: 'number' },
     { key: 'nama_pasangan', label: 'Nama Pasangan' },
     { key: 'tgl_perkawinan', label: 'Tanggal Perkawinan', format: 'date' },
     { key: 'kota_perkawinan', label: 'Kota' },
-    { key: 'jumlah_anak', label: 'Jumlah Anak' },
+    { key: 'jumlah_anak', label: 'Jumlah Anak', sort: 'number' },
   ],
   fields: [
     T('nama_pasangan', 'Nama Pasangan', { required: true }),
