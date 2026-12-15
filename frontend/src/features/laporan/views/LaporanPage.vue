@@ -102,7 +102,17 @@ async function load(): Promise<void> {
 }
 
 void muatLingkup()
-watch(tipe, () => { search.value = ''; void load() }, { immediate: true })
+// CR-287: berganti sub menu (tipe) → data tipe lama dikosongkan supaya skeleton tampil sampai respons tipe baru tiba (tanpa isi
+// laporan sebelumnya). Muat ulang tipe yang SAMA (lingkup/cari) tetap mempertahankan baris lama (CR-082, `watch(pilihan)`).
+watch(
+  tipe,
+  (_baru, lama) => {
+    search.value = ''
+    if (lama !== undefined) mentah.value = null
+    void load()
+  },
+  { immediate: true },
+)
 watch(pilihan, () => void load())
 
 const filtered = computed(() => {
