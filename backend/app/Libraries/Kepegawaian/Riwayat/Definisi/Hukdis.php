@@ -30,6 +30,9 @@ use App\Libraries\MasterData\MasterField;
  *   sanksi jenis (`jenis_hukdis.masa_sanksi_bulan`, `HukumanDisiplin::hitungTanggalBerakhir`), dan `masa_hukuman` yang
  *   dikosongkan diisi teks masanya (`HukumanDisiplin::masaTeks`). Jenis tanpa masa → keduanya wajib diisi manual
  *   (setara legacy yang mewajibkan keduanya, `validate_param()` :400-407). Akhir yang diisi manual harus setelah TMT.
+ * - K-26 (modul Disiplin, MAKE-508): `id_pangkat` wajib kecuali pegawai PPPK (`id_jenis_pegawai` = 6, tidak berpangkat);
+ *   penulisan oleh modul Disiplin (konteks sistem ber-claim `sumber` = `disiplin`, {@see self::SUMBER_DISIPLIN}) boleh tanpa
+ *   tanggal berakhir untuk jenis tanpa masa (mis. teguran, pemberhentian): keputusannya tidak menyebut tanggal berakhir.
  */
 final class Hukdis extends RiwayatDefinisi
 {
@@ -42,6 +45,12 @@ final class Hukdis extends RiwayatDefinisi
      * @var list<string>
      */
     public const EKSTENSI = ['jpg', 'jpeg', 'png', 'gif', 'pdf'];
+
+    /** Claim `sumber` AuthContext penulisan otomatis modul Disiplin (K-26, MAKE-508). */
+    public const SUMBER_DISIPLIN = 'disiplin';
+
+    /** `jenis_pegawai` PPPK (seed master): tidak berpangkat, `id_pangkat` boleh kosong (K-26). */
+    private const JENIS_PEGAWAI_PPPK = 6;
 
     public function jenis(): string
     {
@@ -72,7 +81,8 @@ final class Hukdis extends RiwayatDefinisi
         return [
             new MasterField('id_tingkat_hukdis', 'Tingkat Hukuman Disiplin', MasterField::TYPE_REF, required: true, entity: 'tingkat-hukdis'),
             new MasterField('id_jenis_hukdis', 'Jenis Hukuman Disiplin', MasterField::TYPE_REF, required: true, entity: 'jenis-hukdis', dependsOn: 'id_tingkat_hukdis'),
-            new MasterField('id_pangkat', 'Golongan', MasterField::TYPE_REF, required: true, entity: 'pangkat'),
+            // K-26: wajib kecuali pegawai PPPK, diperiksa di validate().
+            new MasterField('id_pangkat', 'Golongan', MasterField::TYPE_REF, entity: 'pangkat'),
             new MasterField('tmtsk', 'TMT SK', MasterField::TYPE_DATE, required: true),
             new MasterField('no_sk', 'Nomor SK', required: true, maxBytes: 100),
             new MasterField('tgl_sk', 'Tanggal SK', MasterField::TYPE_DATE, required: true),
@@ -170,6 +180,10 @@ final class Hukdis extends RiwayatDefinisi
             }
         }
 
+        if ($this->kosong($nilai['id_pangkat'] ?? null) && ! $this->pppk($nip)) {
+            $errors['id_pangkat'] = ['Golongan wajib diisi.'];
+        }
+
         $tmt   = (string) $nilai['tmtsk'];
         $akhir = $this->kosong($nilai['akhir_hukdis'] ?? null) ? null : (string) $nilai['akhir_hukdis'];
         $masa  = $this->masaSanksi($nilai['id_jenis_hukdis'] ?? null);
@@ -180,7 +194,7 @@ final class Hukdis extends RiwayatDefinisi
             if (! $hasil->valid) {
                 $errors['akhir_hukdis'] = [(string) $hasil->pesan];
             }
-        } elseif ($masa === null) {
+        } elseif ($masa === null && ! self::dariModulDisiplin($auth)) {
             $errors['akhir_hukdis'] = ['Tanggal berakhir wajib diisi: jenis hukuman disiplin ini tidak memiliki masa sanksi.'];
         }
 
@@ -242,6 +256,19 @@ final class Hukdis extends RiwayatDefinisi
         $masa = db_connect()->table('jenis_hukdis')->select('masa_sanksi_bulan')->where('id_jenis_hukdis', $idJenis)->get()->getRow()->masa_sanksi_bulan ?? null;
 
         return $masa === null ? null : (int) $masa;
+    }
+
+    /** K-26: penulisan otomatis modul Disiplin (claim `sumber`). */
+    public static function dariModulDisiplin(AuthContext $auth): bool
+    {
+        return ($auth->claims()['sumber'] ?? null) === self::SUMBER_DISIPLIN;
+    }
+
+    private function pppk(string $nip): bool
+    {
+        $jenis = db_connect()->table('pegawai')->select('id_jenis_pegawai')->where('nip', $nip)->get()->getRow()->id_jenis_pegawai ?? null;
+
+        return $jenis !== null && (int) $jenis === self::JENIS_PEGAWAI_PPPK;
     }
 
     private function kosong(mixed $nilai): bool

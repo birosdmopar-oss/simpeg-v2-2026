@@ -208,11 +208,13 @@ final class KasusDisiplin extends LayananDisiplin
             return ['kasus' => self::kasusKeuangan($akses->dtoKasus($kasus)), 'dokumen' => $this->dokumen($akses, $id)];
         }
 
-        $alur = new AlurKasus($this->db, $this->config);
+        $alur  = new AlurKasus($this->db, $this->config);
+        $isian = ['verifikasi' => $alur->isianVerifikasi($id)] + (new PemeriksaanKeputusan($this->db, $this->config))->isian($kasus)
+            + (new PenyampaianPenutupan($this->db, $this->config))->isian($kasus);
 
         return [
             'kasus'                => $this->kasusPic($kasus),
-            'isian'                => ['verifikasi' => $alur->isianVerifikasi($id)] + (new PemeriksaanKeputusan($this->db, $this->config))->isian($kasus),
+            'isian'                => $isian,
             'kelengkapan'          => (string) $kasus['keadaan'] === 'berjalan' ? $alur->kelengkapan($kasus) : null,
             'dokumen'              => $this->dokumen($akses, $id),
             'pemeriksaan_otomatis' => $this->pemeriksaanOtomatis($kasus),

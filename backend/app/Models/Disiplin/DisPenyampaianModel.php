@@ -7,8 +7,8 @@ namespace App\Models\Disiplin;
 use App\Models\BaseAuditableModel;
 
 /**
- * Isian Tahap 6 Penyampaian (DBV-501 `dis_penyampaian`, PK `id_kasus`). Baris dibuat (fase `ba`) saat Tahap 5 selesai (MAKE-506);
- * isian dan fase `masa`/`selesai` MAKE-508.
+ * Isian Tahap 6 Penyampaian (DBV-501 `dis_penyampaian`, PK `id_kasus`). MAKE-506 membuat barisnya (fase `ba`) saat Tahap 5
+ * selesai; isian dan fase `masa`/`selesai` diisi MAKE-508.
  */
 final class DisPenyampaianModel extends BaseAuditableModel
 {
@@ -18,7 +18,7 @@ final class DisPenyampaianModel extends BaseAuditableModel
     protected $useTimestamps    = false;
     protected $useAutoIncrement = false;
     protected $allowedFields    = [
-        'id_kasus', 'fase', 'tgl_penyampaian', 'hadir', 'tgl_diterima', 'batas_upaya', 'tanpa_upaya', 'tanpa_upaya_at', 'rencana_efektif',
-        'tgl_efektif', 'tgl_akhir', 'dilihat_at', 'updated_at',
+        'id_kasus', 'fase', 'tgl_penyampaian', 'hadir', 'tgl_diterima', 'batas_upaya', 'tanpa_upaya', 'tanpa_upaya_at',
+        'rencana_efektif', 'tgl_efektif', 'tgl_akhir', 'dilihat_at', 'updated_at',
     ];
 }

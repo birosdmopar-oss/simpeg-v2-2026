@@ -82,6 +82,29 @@ final class PetugasDisiplin extends LayananDisiplin
     }
 
     /**
+     * NIP petugas aktif ber-`$peran` (penerima notifikasi N08/N10/N11, MAKE-508): syarat sama dengan `peranAktifDi()`.
+     *
+     * @param list<int> $rolePetugas
+     *
+     * @return list<string>
+     */
+    public static function nipAktif(BaseConnection $db, array $rolePetugas, string $peran): array
+    {
+        if ($rolePetugas === []) {
+            return [];
+        }
+
+        $rows = $db->table('dis_petugas dp')->select('u.nip')
+            ->join('pengguna u', 'u.id_pengguna = dp.id_pengguna', 'inner')
+            ->join('pegawai p', 'p.nip = u.nip', 'inner')
+            ->where('dp.peran', $peran)->where('dp.status', self::STATUS_AKTIF)
+            ->where('u.status', '1')->where('u.deleted_at', null)->whereIn('u.user_level', $rolePetugas)->where('p.status', 1)
+            ->orderBy('u.nip', 'ASC')->get()->getResultArray();
+
+        return array_values(array_unique(array_map(static fn (array $r): string => (string) $r['nip'], $rows)));
+    }
+
+    /**
      * `GET saya` (role 1–7): selalu 200. `menu_petugas` = punya peran aktif; `menu_pegawai` = role 2/6/7 ber-NIP;
      * `menu_pengaturan` = role 1; `jumlah_tugas` = badge PIC (kasus berjalan + permohonan koreksi data diajukan) [I, disempurnakan
      * MAKE-504/MAKE-508]; petugas Biro Keuangan dan bukan petugas = 0.
