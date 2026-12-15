@@ -82,7 +82,7 @@ final class KasusDisiplin extends LayananDisiplin
         $total     = $berjalan()->countAllResults();
         $mendekati = $berjalan()->where('k.batas_tahap >=', $hariIni)->where('k.batas_tahap <', $batasMendekati)
             ->where('NOT ' . $this->sqlMenungguPutusan('k'), null, false)->countAllResults();
-        $rows      = $berjalan()->orderBy('batas_tahap IS NULL', '', false)->orderBy('batas_tahap', 'ASC')->orderBy('id_kasus', 'ASC')
+        $rows = $berjalan()->orderBy('batas_tahap IS NULL', '', false)->orderBy('batas_tahap', 'ASC')->orderBy('id_kasus', 'ASC')
             ->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
 
         return [
