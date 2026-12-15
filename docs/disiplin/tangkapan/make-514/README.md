@@ -20,3 +20,6 @@ ini belum ada; acuan visual adalah prototipe `docs/disiplin/prototipe/prototipe-
 Perbedaan dengan prototipe: prototipe belum punya isian uraian perbuatan, kategori keterkaitan tetap dapat dipilih bebas (mis.
 "Kuat") untuk pola tidak terkait, dan label kode 0 masih "— · Tidak terkait Tabel 1 (pelanggaran disiplin lain)". Aplikasi mengikuti
 K-46. Widget asisten virtual milik seluruh SIMPEG dan tidak diubah.
+
+Review Sahisnu (15-12-2026): tangkapan sesuai; juga sudah dicocokkan dengan prototipe v31, yang memuat fitur ini (berkas `p…` di
+atas berasal dari v28, yang belum memuatnya).

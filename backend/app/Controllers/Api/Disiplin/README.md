@@ -404,3 +404,6 @@ Asumsi [I] MAKE-514:
 2. Tahap 3 tidak mengambil isian awal dari Tahap 2 (pola utama dipilih ulang, kode yang sudah ada sebelum MAKE-514), sehingga
    uraian Tahap 2 tidak disalin ke Tahap 3.
 3. Pola pendukung tetap hanya 1..13 (kode 0 bukan pola pendukung).
+
+Status review Sahisnu (15-12-2026): asumsi 1–3 **disetujui**; tangkapan layar sesuai dan sudah dicocokkan Sahisnu dengan
+prototipe v31 (yang sudah memuat fitur ini).
