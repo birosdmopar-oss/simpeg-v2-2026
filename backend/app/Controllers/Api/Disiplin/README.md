@@ -567,3 +567,21 @@ Asumsi [I] MAKE-514:
 
 Status review Sahisnu (15-12-2026): asumsi 1–3 **disetujui**; tangkapan layar sesuai dan sudah dicocokkan Sahisnu dengan
 prototipe v31 (yang sudah memuat fitur ini).
+
+## CR-269 — pola pendukung untuk pola di luar Tabel 1 dan catatan pelapor anonim (K-53 butir 1 dan 2, prototipe v31)
+
+- `PATCH kasus/{id}/isian` Tahap 3: pola utama akhir = 0 ("Di luar Tabel 1 (lainnya)") tidak berpola pendukung [P v31 `polaPendHtml`
+  hanya untuk pola 1..13]. Memilih `pola_utama: 0` mengosongkan `pola_pendukung` (NULL) dalam UPDATE yang sama; mengirim
+  `pola_pendukung` tak kosong saat pola akhir = 0 → 422 `errors.pola_pendukung` "Pola pendukung tidak berlaku untuk pola "Di luar
+  Tabel 1 (lainnya)"."; `pola_pendukung: []` tetap diterima.
+- `selesaikan` Tahap 3: baris lama (sebelum CR-269) dengan pola utama 0 dan pola pendukung terisi → 422 `isian_tidak_konsisten`
+  `errors.pola_pendukung` (pesan sama); memilih ulang pola 0 mengosongkannya.
+- FE Tahap 3: isian pola pendukung hanya tampil bila pola utama terisi dan bukan 0 (v31: `f.pola && f.pola !== POLAL`); memilih pola 0
+  mengirim `{ pola_utama: 0, pola_pendukung: [] }` bila sebelumnya ada pola pendukung.
+- FE Tahap 2 (hasil `hentikan`) dan Tahap 5 (hasil `tidak_terbukti`): pelapor anonim → catatan "Pelapor anonim: penilaian itikad buruk
+  tidak dapat dicatat." [P v31 `itkFields`] di tempat isian itikad buruk (`UiNotice` nada `info`; v31 bernada abu-abu [I]).
+
+Asumsi [I] CR-269:
+
+1. Pola pendukung juga disembunyikan selama pola utama belum dipilih (perilaku v31), bukan hanya saat pola 0.
+2. Catatan pelapor anonim memakai `UiNotice` nada `info`: komponen bersama belum punya nada abu-abu seperti `note(…, "gray")` v31.
