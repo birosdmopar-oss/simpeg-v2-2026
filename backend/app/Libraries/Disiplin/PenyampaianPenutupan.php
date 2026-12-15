@@ -1039,7 +1039,7 @@ final class PenyampaianPenutupan extends LayananDisiplin
                 'tingkat'         => $u['hk_semula_tingkat'],
                 'dampak_keuangan' => $u['dampak_keuangan_semula'],
             ],
-            'diubah_pada'    => self::iso($u['updated_at']),
+            'diubah_pada' => self::iso($u['updated_at']),
         ];
     }
 

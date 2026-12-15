@@ -385,22 +385,22 @@ final class KasusDisiplin extends LayananDisiplin
             $t = $tenggat($r);
 
             return [
-                'id'              => (int) $r['id_kasus'],
-                'nomor'           => (string) $r['nomor'],
-                'jalur'           => (string) $r['jalur'],
-                'tahap'           => (int) $r['tahap'],
-                'keadaan'         => (string) $r['keadaan'],
-                'mode'            => (string) $r['mode'],
-                'terlapor'        => self::terlapor($r),
-                'sumber'          => (int) $r['sumber'],
-                'tgl_diterima'    => $r['tgl_diterima'],
-                'tahap_mulai'     => $r['tahap_mulai'],
-                'batas_tahap'     => $r['batas_tahap'],
+                'id'               => (int) $r['id_kasus'],
+                'nomor'            => (string) $r['nomor'],
+                'jalur'            => (string) $r['jalur'],
+                'tahap'            => (int) $r['tahap'],
+                'keadaan'          => (string) $r['keadaan'],
+                'mode'             => (string) $r['mode'],
+                'terlapor'         => self::terlapor($r),
+                'sumber'           => (int) $r['sumber'],
+                'tgl_diterima'     => $r['tgl_diterima'],
+                'tahap_mulai'      => $r['tahap_mulai'],
+                'batas_tahap'      => $r['batas_tahap'],
                 'lewat_hari'       => $t['lewat'],
                 'sisa_hari_kerja'  => $t['sisa'],
                 'menunggu_putusan' => $t['menunggu_putusan'],
                 'nomor_arsip'      => $r['nomor_arsip'],
-                'dibuat_pada'     => self::iso($r['created_at']),
+                'dibuat_pada'      => self::iso($r['created_at']),
             ];
         }, $rows);
     }
