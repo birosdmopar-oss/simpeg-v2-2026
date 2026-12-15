@@ -38,6 +38,7 @@ import {
   Plug,
   Settings,
   TrendingUp,
+  UserCheck,
   UserCog,
   Users,
 } from 'lucide-vue-next'
@@ -133,6 +134,11 @@ export interface NavItem {
   rilis?: true
   /** Tujuan = Detail Pegawai NIP akun; item disembunyikan bila akun tanpa NIP (CR-049). */
   nipAkun?: true
+  /**
+   * CR-302: item tetap terdaftar (role, fase, tujuan) tetapi tidak dirender di sidebar maupun cari menu — halamannya tetap
+   * bisa dibuka lewat tautan lain. `buildNav` membuangnya kecuali dipanggil dengan `termasukTersembunyi`.
+   */
+  hidden?: true
 }
 
 export interface NavGroup {
@@ -176,8 +182,7 @@ const NAV: NavGroup[] = [
       { key: 'pegawai', label: 'Daftar Pegawai', icon: Users, to: { name: 'pegawai-list' }, roles: PEGAWAI_LIST_ROLES, phase: 3 },
       // CR-240: item "Pengajuan Data Umum" (B-04) dihapus; pengajuan biodata diproses di Notifikasi → Butuh Approval.
       { key: 'struktur', label: 'Struktur Organisasi', icon: Network, to: { name: 'org-structure' }, phase: 3 },
-      // B-07 penugasan Plt/Plh (legacy hr/rwy/jabatan/list_off_plt|plh; MAKE-012).
-      { key: 'penugasan', label: 'Plt/Plh', icon: UserCog, to: { name: 'penugasan' }, roles: PENUGASAN_ROLES, phase: 3 },
+      // CR-302: Plt/Plh (B-07) pindah ke Pengaturan → Petugas.
       // Konket & Karpeg/Karis = halaman usulan mandiri (bukan tab Detail Pegawai); LKH diverifikasi atasan langsung.
       { key: 'konket', label: 'Usulan Konket', icon: Briefcase, to: { name: 'konket-usulan' }, roles: KONKET_ROLES, phase: 3 },
       {
@@ -188,7 +193,9 @@ const NAV: NavGroup[] = [
         roles: KARPEG_KARIS_ROLES,
         phase: 3,
       },
-      { key: 'lkh-verifikasi', label: 'Verifikasi LKH', icon: ClipboardCheck, to: { name: 'lkh-verifikasi' }, roles: LKH_ROLES, phase: 3 },
+      // CR-302: disembunyikan dari sidebar (bukan dihapus); halaman `/lkh/verifikasi` tetap dituju dari Butuh Approval,
+      // Histori Approval, dan notifikasi.
+      { key: 'lkh-verifikasi', label: 'Verifikasi LKH', icon: ClipboardCheck, to: { name: 'lkh-verifikasi' }, roles: LKH_ROLES, phase: 3, hidden: true },
       // Fase 7 (F-10 Arsip Digital).
       { key: 'arsip', label: 'Arsip', icon: Folder, to: { name: 'arsip' }, roles: ARSIP_ADMIN_ROLES, phase: 7 },
       // Fase 4 (Layanan & Approval): submenu per role PRD Fase 4 §6.11.2; grup tampil bila minimal satu anak tampil.
@@ -200,12 +207,11 @@ const NAV: NavGroup[] = [
         children: [
           { key: 'layanan-cuti', label: 'Cuti', to: '/layanan/cuti', roles: CUTI_ROLES },
           { key: 'layanan-cuti-saldo', label: 'Saldo Cuti', to: '/layanan/cuti/saldo', roles: CUTI_ADMIN_ROLES },
-          { key: 'layanan-cuti-petugas-approval', label: 'Petugas Approval Cuti', to: '/layanan/cuti/petugas-approval', roles: CUTI_ADMIN_ROLES },
           { key: 'layanan-tb', label: 'Tugas Belajar', to: '/layanan/tb', roles: TB_ROLES },
           { key: 'layanan-ib', label: 'Izin Belajar', to: '/layanan/ib', roles: IB_ROLES },
           { key: 'layanan-pmk', label: 'PMK', to: '/layanan/pmk', roles: PMK_ROLES },
           { key: 'layanan-status', label: 'Status Layanan', to: '/layanan/status', roles: STATUS_LAYANAN_ROLES },
-          { key: 'layanan-petugas', label: 'Petugas Layanan', to: '/layanan/petugas', roles: PETUGAS_LAYANAN_ROLES },
+          // CR-302: Petugas Approval Cuti dan Petugas Layanan pindah ke Pengaturan → Petugas.
         ],
       },
       // Fase 5 (Presensi & Remunerasi). Paket 5A sempat dirilis lebih awal (`rilis`, F5-18); dihapus oleh penutup 5C
@@ -324,6 +330,20 @@ const NAV: NavGroup[] = [
       { key: 'web-config', label: 'Web Config', icon: Settings, to: { name: 'web-config' }, roles: WEB_CONFIG_ROLES, phase: 2 },
       { key: 'hari-libur', label: 'Hari Libur', icon: CalendarDays, to: { name: 'hari-libur' }, roles: HARI_LIBUR_READ_ROLES, phase: 2 },
       { key: 'users', label: 'Manajemen Akun', icon: UserCog, to: { name: 'users' }, roles: USER_MANAGEMENT_ROLES, phase: 1 },
+      // CR-302 (K-11): induk "Petugas" = Plt/Plh (B-07, legacy hr/rwy/jabatan/list_off_plt|plh; MAKE-012), Petugas Layanan,
+      // Petugas Approval Cuti. Alamat halaman dan role tiap item tetap; induk tanpa `roles` — tampil bila minimal satu anak
+      // lolos (role 4/5 melihat Plt/Plh saja).
+      {
+        key: 'petugas',
+        label: 'Petugas',
+        icon: UserCheck,
+        phase: 3,
+        children: [
+          { key: 'penugasan', label: 'Plt/Plh', to: { name: 'penugasan' }, roles: PENUGASAN_ROLES },
+          { key: 'layanan-petugas', label: 'Petugas Layanan', to: '/layanan/petugas', roles: PETUGAS_LAYANAN_ROLES },
+          { key: 'layanan-cuti-petugas-approval', label: 'Petugas Approval Cuti', to: '/layanan/cuti/petugas-approval', roles: CUTI_ADMIN_ROLES },
+        ],
+      },
       // MAKE-078 (ISSUE-058, PRD Fase 6 §6.2): Admin → Integrasi, role 1. Sempat dirilis lebih awal (`rilis`, ACTIVE_PHASE 5);
       // `rilis` dihapus di CR-135 (ACTIVE_PHASE 8).
       { key: 'integrasi', label: 'Integrasi', icon: Plug, to: { name: 'integrasi-admin' }, roles: INTEGRASI_ADMIN_ROLES, phase: 6 },
@@ -387,12 +407,19 @@ function saringAnak(item: NavItem, role: RoleCode | null): NavItem | null {
 /**
  * Menu yang boleh tampil untuk `role` pada fase aktif (atau ber-`rilis`); submenu disaring per `NavChild.roles`; item &
  * grup kosong dibuang. `nip` = NIP akun (item `nipAkun` menuju Detail Pegawai NIP itu; tanpa NIP item itu tidak tampil).
+ * Item `hidden` (CR-302) dibuang kecuali `termasukTersembunyi` (dipakai test untuk memeriksa role/tujuan item itu).
  */
-export function buildNav(role: RoleCode | null, activePhase: number = ACTIVE_PHASE, nip: string | null = null): NavGroup[] {
+export function buildNav(
+  role: RoleCode | null,
+  activePhase: number = ACTIVE_PHASE,
+  nip: string | null = null,
+  termasukTersembunyi = false,
+): NavGroup[] {
   return NAV.map((group) => ({
     ...group,
     items: group.items
       .filter((item) => (item.phase <= activePhase || item.rilis === true) && bolehRole(item.roles, role))
+      .filter((item) => termasukTersembunyi || item.hidden !== true)
       .filter((item) => !item.nipAkun || Boolean(nip))
       // `nipAkun` diberi tujuan sebelum `saringAnak`, karena item tanpa `to` dan tanpa anak dibuang di sana.
       .map((item) => (item.nipAkun && nip ? { ...item, to: { name: 'pegawai-detail', params: { nip } } } : item))
