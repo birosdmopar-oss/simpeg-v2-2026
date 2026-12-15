@@ -18,8 +18,10 @@ withDefaults(
     name?: string
     invalid?: boolean
     describedBy?: string
+    /** CR-288 (aditif): label hanya untuk pembaca layar (`sr-only`) — kotak centang di sel tabel tanpa teks terlihat. */
+    labelSrOnly?: boolean
   }>(),
-  { modelValue: false, label: '', disabled: false, name: undefined, invalid: false, describedBy: undefined },
+  { modelValue: false, label: '', disabled: false, name: undefined, invalid: false, describedBy: undefined, labelSrOnly: false },
 )
 
 const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>()
@@ -63,7 +65,7 @@ const id = useId()
         <Check v-if="modelValue" class="h-3.5 w-3.5 text-white" stroke-width="3" aria-hidden="true" />
       </span>
     </span>
-    <span v-if="label" class="text-[0.875rem]" :class="disabled ? 'text-v5-text-disabled' : 'text-v5-text'">{{ label }}</span>
+    <span v-if="label" class="text-[0.875rem]" :class="[labelSrOnly ? 'sr-only' : '', disabled ? 'text-v5-text-disabled' : 'text-v5-text']">{{ label }}</span>
     <slot />
   </label>
 </template>

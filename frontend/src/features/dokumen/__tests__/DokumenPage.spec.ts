@@ -235,7 +235,7 @@ describe('DokumenPage — Baperjakat (MAKE-037)', () => {
     await wrapper.get('[data-testid="dokumen-pilih-196805152000032001"] input').setValue(false)
     await wrapper.get('[data-testid="dokumen-baperjakat"] input[name="judul"]').setValue('  Rapat Baperjakat  ')
     await wrapper.get('[data-testid="dokumen-bap-teks"]').setValue('Catatan')
-    expect(wrapper.get('[data-testid="dokumen-baperjakat"]').text()).toContain('1 pegawai dipilih')
+    expect(wrapper.get('[data-testid="dokumen-terpilih"]').text()).toBe('1 pegawai dipilih')
 
     await pilihEkspor('xlsx')
     await flushPromises()
@@ -253,7 +253,7 @@ describe('DokumenPage — Baperjakat (MAKE-037)', () => {
     await wrapper.findAll('button').find((b) => b.text() === '2')?.trigger('click')
     await flushPromises()
     expect(panggilDaftar('baperjakat').at(-1)?.[1]).toEqual({ params: { page: '2', per_page: '20' } })
-    expect(wrapper.get('[data-testid="dokumen-baperjakat"]').text()).toContain('1 pegawai dipilih')
+    expect(wrapper.get('[data-testid="dokumen-terpilih"]').text()).toBe('1 pegawai dipilih')
 
     vi.mocked(kirimBerkas).mockRejectedValueOnce(galatBlob(422, { status: 'error', message: 'Validasi gagal.', errors: { nip: ['NIP tidak ditemukan, nonaktif, atau di luar lingkup Anda: 198501012010011002.'] } }))
     await pilihEkspor('pdf')
@@ -471,5 +471,73 @@ describe('DokumenPage — baris filter sejajar (CR-271)', () => {
     expect(filter.classes()).toEqual(expect.arrayContaining(['grid', 'items-end', 'md:grid-cols-3']))
     expect(filter.find('[data-testid="dokumen-lingkup"]').exists()).toBe(true)
     expect(filter.find('label.sr-only').text()).toBe('Cari pegawai')
+  })
+})
+
+describe('DokumenPage — celah header tabel dan tata letak Baperjakat (CR-288)', () => {
+  const SEMUA: DokumenJenis[] = ['duk', 'nominatif', 'kp', 'pensiun', 'kgb', 'tanda-jasa', 'alamat-struktural', 'ulang-tahun', 'baperjakat']
+
+  it.each(SEMUA)('%s: baris header tanpa border <tr> (collapse tidak ikut sticky); garis = bayangan inset pada tiap <th>', async (jenis) => {
+    pasangApi()
+    const wrapper = await mountPage(jenis)
+    const tr = wrapper.get('[data-testid="dokumen-table"] thead tr')
+    expect(tr.classes().some((c) => c.startsWith('border'))).toBe(false)
+    const th = wrapper.findAll('[data-testid="dokumen-table"] thead th')
+    expect(th.length).toBeGreaterThan(2)
+    for (const h of th) expect(h.classes().join(' ')).toContain('inset_0_-1px_0_rgb(226_232_240)')
+    expect(wrapper.get('.table-fill').find('thead').exists()).toBe(true)
+  })
+
+  it('kartu "Filter" terpisah dihapus: filter jadi toolbar di dalam kartu tabel (semua jenis)', async () => {
+    pasangApi()
+    for (const jenis of SEMUA) {
+      const wrapper = await mountPage(jenis)
+      expect(wrapper.findAll('h2').map((h) => h.text())).not.toContain('Filter')
+      const kartuTabel = wrapper.get('[data-testid="dokumen-table"]').element.closest('section')!
+      expect(kartuTabel.querySelector('[data-testid="dokumen-filter"]')).not.toBeNull()
+      wrapper.unmount()
+    }
+  })
+
+  it('Baperjakat: isian (Judul, Subjudul, Teks) satu kartu ringkas; "N pegawai dipilih" di toolbar tabel; teks 2 baris tanpa resize bawaan', async () => {
+    pasangApi()
+    const wrapper = await mountPage('baperjakat')
+    const kartu = wrapper.get('[data-testid="dokumen-baperjakat"]')
+    expect(kartu.text()).not.toContain('pegawai dipilih')
+    expect(kartu.find('input[name="judul"]').exists()).toBe(true)
+    expect(kartu.find('input[name="subjudul"]').exists()).toBe(true)
+    // P-1: Teks memakai shared/ui UiTextarea (label terhubung, penghitung karakter dari maxChars, 2 baris).
+    const teks = kartu.get('[data-testid="dokumen-bap-teks"]')
+    expect(teks.element.tagName).toBe('TEXTAREA')
+    expect(teks.attributes('rows')).toBe('2')
+    expect(kartu.find('[data-ui="textarea"]').exists()).toBe(true)
+    const label = kartu.get('[data-ui="textarea"] label')
+    expect(label.text()).toBe('Teks')
+    expect(label.attributes('for')).toBe(teks.attributes('id'))
+    expect(kartu.get('[data-ui="textarea"]').text()).toMatch(/0\s*\/\s*\d+/)
+    const terpilih = wrapper.get('[data-testid="dokumen-terpilih"]')
+    expect(terpilih.element.closest('[data-testid="dokumen-filter"]')).not.toBeNull()
+    expect(terpilih.text()).toBe('0 pegawai dipilih')
+    expect(terpilih.attributes('aria-live')).toBe('polite')
+    expect(terpilih.attributes('aria-atomic')).toBe('true')
+    // Urutan DOM: kartu isian → kartu tabel (toolbar + tabel).
+    const posisi = kartu.element.compareDocumentPosition(wrapper.get('[data-testid="dokumen-table"]').element)
+    expect(posisi & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('Baperjakat: label kotak centang (pilih semua / pilih pegawai) hanya untuk pembaca layar, tidak memperlebar kolom', async () => {
+    pasangApi()
+    const wrapper = await mountPage('baperjakat')
+    const semua = wrapper.get('[data-testid="dokumen-pilih-halaman"]')
+    expect(semua.find('span.sr-only').text()).toBe('Pilih semua di halaman ini')
+    const baris = wrapper.get('[data-testid^="dokumen-pilih-1"]')
+    expect(baris.find('span.sr-only').exists()).toBe(true)
+    expect(baris.find('input').exists()).toBe(true)
+  })
+
+  it('jenis non-Baperjakat tidak punya "N pegawai dipilih"', async () => {
+    pasangApi()
+    const wrapper = await mountPage('duk')
+    expect(wrapper.find('[data-testid="dokumen-terpilih"]').exists()).toBe(false)
   })
 })
