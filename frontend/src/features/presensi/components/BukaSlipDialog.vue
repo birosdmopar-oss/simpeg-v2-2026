@@ -27,7 +27,8 @@ watch(
 </script>
 
 <template>
-  <UiDialogRoot v-slot="{ tutup: mintaTutup }" :tahan="busy" :open="open" @update:open="(v) => !busy && emit('update:open', v)">
+  <!-- CR-295 lanjutan (putusan Horii 15-12): centang persetujuan bukan isian formulir → tutup tanpa konfirmasi. -->
+  <UiDialogRoot v-slot="{ tutup: mintaTutup }" :tahan="busy" :dirty="false" :open="open" @update:open="(v) => !busy && emit('update:open', v)">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/20 backdrop-blur-[6px]" />
       <UiDialogContent

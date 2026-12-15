@@ -125,6 +125,22 @@ describe('SlipGajiPage — keadaan legacy', () => {
 })
 
 describe('SlipGajiPage — buka sekali & cetak', () => {
+  it.each(['batal', 'esc'] as const)('CR-295 lanjutan: sesudah mencentang persetujuan, %s langsung menutup tanpa konfirmasi "Tutup formulir?"', async (tutup) => {
+    daftar([ITEM()])
+    await mountPage()
+    ;(testid('slip-lihat') as HTMLButtonElement).click()
+    await flushPromises()
+    ;($('[data-testid="buka-slip-setuju"] input[type="checkbox"]') as HTMLInputElement).click()
+    await flushPromises()
+    const dialog = testid('buka-slip-dialog') as HTMLElement
+    if (tutup === 'batal') [...dialog.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Batal')!.click()
+    else dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull()
+    expect(testid('buka-slip-dialog')).toBeNull()
+    expect(post).not.toHaveBeenCalled()
+  })
+
   it('Lihat Slip Gaji → modal; Lanjutkan nonaktif sampai centang; buka → kartu + total + Cetak PDF', async () => {
     daftar([ITEM()])
     post.mockImplementation(() => ok(BUKA) as never)
