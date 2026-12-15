@@ -7,7 +7,7 @@
  * membawa id jabatan baru supaya form induk memuat ulang opsi dan langsung memilihnya. Duplikat (nama sudah ada di
  * sub group + satker yang sama, 422) → galat di isian Nama.
  */
-import { ref, watch } from 'vue'
+import { ref, useId, watch } from 'vue'
 
 import { masterService } from '@/features/master-data/services/master.service'
 import { UiButton, UiFormDialog, UiTextField } from '@/shared/ui'
@@ -30,6 +30,8 @@ const nama = ref('')
 const galatNama = ref('')
 const galatUmum = ref('')
 const sibuk = ref(false)
+/** Tombol Simpan di footer UiFormDialog (di luar <form>) mengirim lewat atribut `form`. */
+const formId = `tambah-jabatan-form-${useId()}`
 
 watch(
   () => props.open,
@@ -74,9 +76,10 @@ async function simpan(): Promise<void> {
     description="Jabatan baru untuk Group Lain-lain; Group, Sub Group, dan Satuan Kerja mengikuti isian form."
     size="sm"
     testid="tambah-jabatan-dialog"
+    :tahan="sibuk"
     @update:open="emit('update:open', $event)"
   >
-    <form novalidate class="space-y-4" data-testid="tambah-jabatan-form" @submit.prevent="simpan">
+    <form :id="formId" novalidate class="space-y-4" data-testid="tambah-jabatan-form" @submit.prevent="simpan">
       <UiTextField
         v-model="nama"
         label="Nama Jabatan"
@@ -92,10 +95,11 @@ async function simpan(): Promise<void> {
       <UiTextField :model-value="labelSubGroup" label="Sub Group Jabatan" readonly data-testid="tambah-jabatan-subgroup" />
       <UiTextField v-if="idSatker !== ''" :model-value="labelSatker" label="Satuan Kerja" readonly data-testid="tambah-jabatan-satker" />
       <p v-if="galatUmum" role="alert" class="text-body2 text-danger" data-testid="tambah-jabatan-galat">{{ galatUmum }}</p>
-      <div class="flex justify-end gap-2 pt-2">
-        <UiButton variant="secondary" :disabled="sibuk" data-testid="tambah-jabatan-batal" @click="emit('update:open', false)">Batal</UiButton>
-        <UiButton type="submit" :loading="sibuk" data-testid="tambah-jabatan-simpan">Simpan</UiButton>
-      </div>
     </form>
+
+    <template #footer="{ tutup }">
+      <UiButton variant="secondary" data-testid="tambah-jabatan-batal" @click="tutup">Batal</UiButton>
+      <UiButton type="submit" :form="formId" :loading="sibuk" data-testid="tambah-jabatan-simpan">Simpan</UiButton>
+    </template>
   </UiFormDialog>
 </template>

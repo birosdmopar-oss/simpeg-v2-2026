@@ -18,6 +18,7 @@ import type { MasterOption } from '@/features/master-data/types'
 
 import JABATAN from '../riwayat/jenis/jabatan'
 import RiwayatFieldForm from '../riwayat/RiwayatFieldForm.vue'
+import { konfirmasiTutup, lanjutMengisi, setujuTutupFormulir } from '@/shared/ui/__tests__/dialogTutup.helpers'
 
 const options = vi.mocked(masterService.options)
 const create = vi.mocked(masterService.create)
@@ -178,5 +179,69 @@ describe('CR-300 dropdown Jabatan', () => {
     await flushPromises()
     expect(q('[data-testid="tambah-jabatan-dialog"]')?.textContent).toContain('Jabatan sudah ada dengan kode 900.')
     expect(select('id_jabatan')?.value ?? '').toBe('')
+  })
+})
+
+describe('CR-300 dialog Tambah Jabatan mengikuti aturan modal CR-295', () => {
+  async function bukaDialog() {
+    await mountForm(Role.SUPER_ADMIN)
+    await isiSampaiJabatan('5', '11')
+    tombol()?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await flushPromises()
+  }
+  async function ketikNama(teks: string): Promise<void> {
+    const nama = kolom('nama')!
+    nama.value = teks
+    nama.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+  }
+  const batal = () => q<HTMLButtonElement>('[data-testid="tambah-jabatan-batal"]')
+
+  it('Batal saat nama terisi → konfirmasi "Tutup formulir?"; Lanjut mengisi menjaga isian, Tutup menutup dialog', async () => {
+    await bukaDialog()
+    await ketikNama('Jabatan Setengah Jadi')
+    batal()?.click()
+    await flushPromises()
+    expect(konfirmasiTutup()).not.toBeNull()
+    expect(q('[data-testid="tambah-jabatan-dialog"]')).not.toBeNull()
+
+    await lanjutMengisi()
+    expect(konfirmasiTutup()).toBeNull()
+    expect(kolom('nama')?.value).toBe('Jabatan Setengah Jadi')
+
+    batal()?.click()
+    await flushPromises()
+    await setujuTutupFormulir()
+    expect(q('[data-testid="tambah-jabatan-dialog"]')).toBeNull()
+    expect(create).not.toHaveBeenCalled()
+  })
+
+  it('Batal saat belum diisi menutup tanpa konfirmasi', async () => {
+    await bukaDialog()
+    batal()?.click()
+    await flushPromises()
+    expect(konfirmasiTutup()).toBeNull()
+    expect(q('[data-testid="tambah-jabatan-dialog"]')).toBeNull()
+  })
+
+  it('saat menyimpan (sibuk) Batal diabaikan; simpan berhasil menutup tanpa konfirmasi', async () => {
+    await bukaDialog()
+    let selesai: (v: unknown) => void = () => undefined
+    create.mockImplementation(() => new Promise((r) => (selesai = r)) as never)
+    await ketikNama('Jabatan Baru')
+    q('[data-testid="tambah-jabatan-form"]')?.dispatchEvent(new Event('submit', { cancelable: true }))
+    await flushPromises()
+    expect(create).toHaveBeenCalledTimes(1)
+
+    batal()?.click()
+    await flushPromises()
+    expect(konfirmasiTutup()).toBeNull()
+    expect(q('[data-testid="tambah-jabatan-dialog"]')).not.toBeNull()
+
+    selesai({ id_jabatan: 903 })
+    await flushPromises()
+    await flushPromises()
+    expect(konfirmasiTutup()).toBeNull()
+    expect(q('[data-testid="tambah-jabatan-dialog"]')).toBeNull()
   })
 })
