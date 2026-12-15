@@ -46,6 +46,15 @@ const OPSI: CutiOpsi = {
     { nip: '222', nama: 'Ketua Dua' },
   ],
   can_create: true,
+  pegawai: {
+    nip: '198001012005011001',
+    nama: 'Drs. Budi Santoso, M.Si.',
+    jabatan: 'Analis Kepegawaian',
+    pangkat: 'Penata',
+    golongan: 'III/c',
+    satker: 'Biro SDM',
+    masa_kerja: { tahun: 12, bulan: 3 },
+  },
 }
 
 const HITUNG: HitungLamaCuti = {
@@ -349,7 +358,9 @@ describe('CutiFormDialog — role 1 dan ubah', () => {
     isi('[data-testid="pegawai-picker"] input', '198001012005011001 — Drs. Budi Santoso, M.Si.')
     await flushPromises()
     expect(svc.opsi).toHaveBeenCalledWith('198001012005011001')
-    expect(q('[data-testid="pegawai-picker-terpilih"]')?.textContent).toContain('198001012005011001')
+    // CR-304 K-12: kotak cari hilang, diganti kartu pegawai terpilih.
+    expect(q('[data-testid="pegawai-picker"]')).toBeNull()
+    expect(q('[data-testid="cuti-kartu-nip"]')?.textContent).toBe('198001012005011001')
 
     await isiDasar()
     isi('[data-testid="cuti-tgl-akhir"] input', '2026-11-06')
@@ -524,5 +535,92 @@ describe('CutiFormDialog — V5 (CR-248)', () => {
     ;(document.activeElement ?? dialog).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }))
     await flushPromises()
     expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false])
+  })
+})
+
+describe('CutiFormDialog — kartu data pegawai (CR-304)', () => {
+  const BUDI = { items: [{ nip: '198001012005011001', nama: 'Budi Santoso', glr_awal: 'Drs.', glr_akhir: 'M.Si.' }], total: 1, page: 1, per_page: 10 }
+
+  async function pilihBudi(): Promise<void> {
+    isi('[data-testid="pegawai-picker"] input', 'budi')
+    await lewatJeda()
+    isi('[data-testid="pegawai-picker"] input', '198001012005011001 — Drs. Budi Santoso, M.Si.')
+    await flushPromises()
+  }
+
+  it('role 2: kartu dirinya di atas form (Nama, NIP, Jabatan, Pangkat/Gol, Satker, Masa Kerja, sisa saldo) tanpa "Ganti pegawai"', async () => {
+    svc.opsi.mockResolvedValue({ ...OPSI, saldo: { tahun: 2026, sisa_cuti: 12, sisa_cuti_n1: 6, sisa_cuti_n2: 1, saldo_tahun_ini: 19, saldo_tahun_depan: 12 } })
+    await mountDialog(Role.PEGAWAI)
+    const kartu = q('[data-testid="cuti-kartu-pegawai"]') as HTMLElement
+    expect(kartu).not.toBeNull()
+    expect(document.getElementById(kartu.getAttribute('aria-labelledby') ?? '')?.textContent).toBe('Data Pegawai')
+    expect([...kartu.querySelectorAll('dt')].map((d) => d.textContent)).toEqual(['Nama', 'NIP', 'Jabatan', 'Pangkat/Gol', 'Satker', 'Masa Kerja', 'Sisa Saldo Cuti Tahunan'])
+    expect(q('[data-testid="cuti-kartu-nama"]')?.textContent).toBe('Drs. Budi Santoso, M.Si.')
+    expect(q('[data-testid="cuti-kartu-pangkat"]')?.textContent).toBe('Penata (III/c)')
+    expect(q('[data-testid="cuti-kartu-masa-kerja"]')?.textContent).toBe('12 tahun 3 bulan')
+    expect(q('[data-testid="cuti-kartu-saldo"]')?.textContent).toBe('19 hari (2026)')
+    expect(q('[data-testid="cuti-ganti-pegawai"]')).toBeNull()
+    expect(q('[data-testid="pegawai-picker"]')).toBeNull()
+    // Kartu di atas isian form.
+    const jenis = q('[data-testid="cuti-jenis"]') as HTMLElement
+    expect(kartu.compareDocumentPosition(jenis) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('kartu: saldo kosong dan isian kosong tampil "—"; hanya golongan (PPPK) tanpa kurung', async () => {
+    svc.opsi.mockResolvedValue({ ...OPSI, pegawai: { ...OPSI.pegawai!, jabatan: null, satker: null, pangkat: null, golongan: 'IX' } })
+    await mountDialog(Role.PPPK)
+    expect(q('[data-testid="cuti-kartu-saldo"]')?.textContent).toBe('—')
+    expect(q('[data-testid="cuti-kartu-pangkat"]')?.textContent).toBe('IX')
+    expect(q('[data-testid="cuti-kartu-pegawai"]')?.textContent).toContain('—')
+  })
+
+  it('Super Admin: sebelum memilih hanya kotak cari; setelah memilih kotak cari hilang → kartu + "Ganti pegawai"', async () => {
+    vi.useFakeTimers()
+    pegawaiList.mockResolvedValue(BUDI as never)
+    await mountDialog(Role.SUPER_ADMIN)
+    expect(q('[data-testid="pegawai-picker"]')).not.toBeNull()
+    expect(q('[data-testid="cuti-kartu-pegawai"]')).toBeNull()
+
+    await pilihBudi()
+    expect(q('[data-testid="pegawai-picker"]')).toBeNull()
+    expect(q('[data-testid="cuti-kartu-nip"]')?.textContent).toBe('198001012005011001')
+    expect(q('[data-testid="cuti-ganti-pegawai"]')?.textContent?.trim()).toBe('Ganti pegawai')
+  })
+
+  it('"Ganti pegawai" mengosongkan isian yang bergantung pegawai, kotak cari kembali dan menerima fokus; pilih ulang memuat opsi lagi', async () => {
+    vi.useFakeTimers()
+    pegawaiList.mockResolvedValue(BUDI as never)
+    await mountDialog(Role.SUPER_ADMIN)
+    await pilihBudi()
+    await isiDasar()
+    expect(q<HTMLSelectElement>('[data-testid="cuti-jenis"] select')?.value).toBe('1')
+
+    q<HTMLButtonElement>('[data-testid="cuti-ganti-pegawai"]')?.click()
+    await flushPromises()
+
+    expect(q('[data-testid="cuti-kartu-pegawai"]')).toBeNull()
+    expect(q('[data-testid="cuti-jenis"]')).toBeNull()
+    const input = q<HTMLInputElement>('[data-testid="pegawai-picker"] input')
+    expect(input).not.toBeNull()
+    expect(input?.value).toBe('')
+    expect(document.activeElement).toBe(input)
+
+    svc.opsi.mockClear()
+    await pilihBudi()
+    expect(svc.opsi).toHaveBeenCalledWith('198001012005011001')
+    expect(q<HTMLSelectElement>('[data-testid="cuti-jenis"] select')?.value).toBe('')
+    expect(q<HTMLInputElement>('[data-testid="cuti-tgl-mulai"] input')?.value).toBe('')
+  })
+
+  it('ubah (Super Admin): kartu pemilik cuti read-only tanpa kotak cari dan tanpa "Ganti pegawai"', async () => {
+    svc.detail.mockResolvedValue({
+      id: 5, nip: '198001012005011001', id_jenis_cuti: 1, tgl_mulai: '2026-11-04', tgl_akhir: '2026-11-06', no_telp_saat_cuti: '0811',
+      alamat_saat_cuti: 'Jl. Lama', keterangan: 'Keperluan lama sekali', nip_yang_menyetujui: null, ketua_tim_detail: [],
+    } as unknown as CutiDetail)
+    await mountDialog(Role.SUPER_ADMIN, { row: { id: 5, nip: '198001012005011001' } as CutiItem })
+    expect(svc.opsi).toHaveBeenCalledWith('198001012005011001')
+    expect(q('[data-testid="cuti-kartu-nip"]')?.textContent).toBe('198001012005011001')
+    expect(q('[data-testid="pegawai-picker"]')).toBeNull()
+    expect(q('[data-testid="cuti-ganti-pegawai"]')).toBeNull()
   })
 })

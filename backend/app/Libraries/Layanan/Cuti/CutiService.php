@@ -99,7 +99,7 @@ class CutiService
         $this->wajibRoleRoute($auth);
 
         if (! in_array((int) $auth->role(), self::ROLE_AJUKAN, true)) {
-            return ['jenis_cuti' => [], 'atasan_langsung' => null, 'pyb' => [], 'langkah_tunggal' => false, 'eselon_i' => false, 'saldo' => null, 'tgl_akhir_maks' => null, 'ketua_tim' => [], 'can_create' => false];
+            return ['jenis_cuti' => [], 'atasan_langsung' => null, 'pyb' => [], 'langkah_tunggal' => false, 'eselon_i' => false, 'saldo' => null, 'tgl_akhir_maks' => null, 'ketua_tim' => [], 'can_create' => false, 'pegawai' => null];
         }
 
         $nip    = $this->nipPemohon($auth, $nipQuery, 'nip');
@@ -130,6 +130,30 @@ class CutiService
             'tgl_akhir_maks'  => sprintf('%04d-12-31', $tahun + 1),
             'ketua_tim'       => $this->daftarKetuaTim(),
             'can_create'      => $jenis !== [],
+            'pegawai'         => $this->kartuPegawai($profil),
+        ];
+    }
+
+    /**
+     * CR-304 — kartu detail pegawai di form Ajukan/Ubah Cuti (read-only). Semua nilai dari `profil()`; masa kerja = nilai
+     * yang sama dengan aturan jenis cuti (CR-303, sejak TMT CPNS / awal MHPK PPPK), tidak dihitung ulang di sini.
+     *
+     * @param array<string, mixed> $profil
+     *
+     * @return array{nip: string, nama: string, jabatan: string|null, pangkat: string|null, golongan: string|null, satker: string|null, masa_kerja: array{tahun: int, bulan: int}}
+     */
+    private function kartuPegawai(array $profil): array
+    {
+        $teks = static fn (mixed $v): ?string => $v === null || trim((string) $v) === '' ? null : trim((string) $v);
+
+        return [
+            'nip'        => (string) $profil['nip'],
+            'nama'       => StrukturService::namaGelar($profil['glr_awal'], (string) $profil['nama'], $profil['glr_akhir']),
+            'jabatan'    => $teks($profil['jabatan'] ?? null),
+            'pangkat'    => $teks($profil['pangkat'] ?? null),
+            'golongan'   => $teks($profil['gol_ruang'] ?? null) ?? $teks($profil['gol_pppk'] ?? null),
+            'satker'     => $teks($profil['satker'] ?? null),
+            'masa_kerja' => ['tahun' => (int) ($profil['mker_th'] ?? 0), 'bulan' => (int) ($profil['mker_bl'] ?? 0)],
         ];
     }
 
@@ -243,17 +267,16 @@ class CutiService
 
             if ($mode === self::MODE_SAYA) {
                 $nip === null ? $b->where('1 = 0', null, false) : $b->where('rc.nip', $nip);
-                $b->orderBy('rc.tgl_mulai', 'DESC');
             } elseif ($mode === self::MODE_PERSETUJUAN) {
                 $this->terapkanPersetujuan($b, $nip, false);
-
-                $b->orderBy('rc.tgl_mulai', 'ASC');
             } else {
                 $tahun = $q->filled('tahun') ? (int) $q->string('tahun') : (int) substr($this->hariIni(), 0, 4);
                 $b->where('YEAR(rc.tgl_mulai) >=', $tahun - 2, false);
                 $this->scope->terapkanKeQuery($b, $auth, 'rc.nip');
-                $b->orderBy('rc.tgl_mulai', 'DESC');
             }
+
+            // CR-304: semua tab terbaru dulu; pemecah seri id agar paging stabil.
+            $b->orderBy('rc.tgl_mulai', 'DESC')->orderBy('rc.id_riwayat_cuti', 'DESC');
 
             if ($q->filled('status') && ctype_digit($q->string('status'))) {
                 $b->where('rc.status', (int) $q->string('status'));

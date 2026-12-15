@@ -7,6 +7,8 @@
  * CR-248 (V5 Fase 4, Figma B-01..B-05): header V5 (abu, 12 px muted, sticky lewat `table-fill`), baris hover V5, kosong =
  * `UiStateMessage` (teks main; `no-result` bila ada filter), Tanggal = rentang ringkas "14–18 Des 2026" (D-5). Atasan /
  * Pejabat tetap dua baris; isi ⋮ tetap dari `aksi {}` server.
+ * CR-304: kolom Tanggal dipisah menjadi Tanggal Mulai dan Tanggal Selesai (format "14 Des 2026"); tidak sortable (tabel
+ * Cuti tidak punya kolom sortable).
  */
 import { computed, ref } from 'vue'
 
@@ -31,9 +33,10 @@ const emit = defineEmits<{ action: [key: string, row: CutiItem] }>()
 const wadah = ref<HTMLElement | null>(null)
 const { actionsShadow, updateActionsShadow } = useStickyActionsShadow(wadah, [() => props.items, () => props.memuat])
 
-const kolom = computed(() => (props.tampilkanPegawai ? 7 : 6))
+const kolom = computed(() => (props.tampilkanPegawai ? 8 : 7))
 
-const periode = (r: CutiItem): string => rentangTanggalRingkas(r.tgl_mulai, r.tgl_akhir)
+/** Satu tanggal "14 Des 2026" (rentang dengan dirinya sendiri = tanggal tunggal). */
+const tanggal = (v: string): string => rentangTanggalRingkas(v, v)
 
 const TH = 'bg-slate-50 px-4 py-3 text-[0.75rem] font-normal leading-4 text-v5-text-muted'
 const TD = 'px-4 py-4 text-[0.875rem] text-v5-text'
@@ -41,12 +44,13 @@ const TD = 'px-4 py-4 text-[0.875rem] text-v5-text'
 
 <template>
   <div ref="wadah" class="table-fill scrollbar-slim overflow-x-auto" data-testid="cuti-table-scroll" @scroll.passive="updateActionsShadow">
-    <table class="w-full min-w-[52rem] border-collapse text-left" data-testid="cuti-table">
+    <table class="w-full min-w-[58rem] border-collapse text-left" data-testid="cuti-table">
       <thead>
         <tr>
           <th v-if="tampilkanPegawai" scope="col" :class="TH">Pegawai</th>
           <th scope="col" :class="TH">Jenis Cuti</th>
-          <th scope="col" :class="[TH, 'whitespace-nowrap']">Tanggal</th>
+          <th scope="col" :class="[TH, 'whitespace-nowrap']">Tanggal Mulai</th>
+          <th scope="col" :class="[TH, 'whitespace-nowrap']">Tanggal Selesai</th>
           <th scope="col" :class="[TH, 'whitespace-nowrap']">Lama</th>
           <th scope="col" :class="TH">Atasan / Pejabat</th>
           <th scope="col" :class="[TH, 'whitespace-nowrap']">Status</th>
@@ -68,7 +72,8 @@ const TD = 'px-4 py-4 text-[0.875rem] text-v5-text'
             <span class="block text-[0.8125rem] tabular-nums text-v5-text-muted">{{ row.nip }}</span>
           </td>
           <td :class="TD">{{ row.nama_jenis_cuti }}</td>
-          <td :class="[TD, 'whitespace-nowrap']" data-testid="cuti-periode">{{ periode(row) }}</td>
+          <td :class="[TD, 'whitespace-nowrap']" data-testid="cuti-tgl-mulai">{{ tanggal(row.tgl_mulai) }}</td>
+          <td :class="[TD, 'whitespace-nowrap']" data-testid="cuti-tgl-selesai">{{ tanggal(row.tgl_akhir) }}</td>
           <td :class="[TD, 'whitespace-nowrap']">{{ row.lama_cuti }} hari</td>
           <td :class="TD">
             <span class="block">{{ row.nama_atasan_langsung ?? '—' }}</span>
