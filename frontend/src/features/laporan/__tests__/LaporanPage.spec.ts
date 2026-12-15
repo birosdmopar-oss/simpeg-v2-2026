@@ -446,3 +446,97 @@ describe('LaporanPage — CR-225 R1 (lingkup terpilih, race)', () => {
     expect(wrapper.find('[data-testid="laporan-pohon"]').exists()).toBe(true)
   })
 })
+
+describe('LaporanPage — loading state saat berganti sub menu (CR-287)', () => {
+  /** Respons yang bisa diselesaikan manual per tipe (promise tertunda). */
+  function tunda(tipeTunda: string) {
+    let selesai!: (v: unknown) => void
+    const janji = new Promise((r) => { selesai = r })
+    get.mockImplementation((url: string) => {
+      if (url === '/statistik/lingkup') return envelope(LINGKUP) as never
+      const jenis = url.replace('/statistik/', '')
+      if (jenis === tipeTunda) return janji.then((v) => ({ data: v, headers: {} })) as never
+      return envelope(statistik(jenis as StatistikData['jenis'])) as never
+    })
+    return (jenis: string) => selesai(statistik(jenis as StatistikData['jenis']))
+  }
+
+  it('ganti tipe: isi tipe lama hilang, skeleton tampil, teks kosong tidak tampil; setelah resolve → data tipe baru', async () => {
+    const { wrapper, router } = await mountPage('unit-kerja')
+    expect(wrapper.find('[data-testid="laporan-row-3"]').exists() || wrapper.findAll('[data-testid^="laporan-row-"]').length > 0).toBe(true)
+    expect(wrapper.text()).toContain('Formasi unit-kerja')
+
+    const selesai = tunda('golongan')
+    await router.push('/laporan/golongan')
+    await flushPromises()
+
+    expect(wrapper.findAll('[data-testid^="laporan-row-"]')).toHaveLength(0)
+    expect(wrapper.text()).not.toContain('Formasi unit-kerja')
+    expect(wrapper.find('[data-ui="content-skeleton"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="laporan-kosong"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="laporan-empty"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="laporan-page"]').attributes('aria-busy')).toBe('true')
+
+    selesai('golongan')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Formasi golongan')
+    expect(wrapper.find('[data-ui="content-skeleton"]').exists()).toBe(false)
+    expect(wrapper.findAll('[data-testid^="laporan-row-"]').length).toBeGreaterThan(0)
+  })
+
+  it('respons usang (tipe lama datang belakangan) dibuang', async () => {
+    let selesaiLama!: (v: unknown) => void
+    get.mockImplementation((url: string) => {
+      if (url === '/statistik/lingkup') return envelope(LINGKUP) as never
+      if (url === '/statistik/jabatan') return new Promise((r) => { selesaiLama = (v) => r({ data: v, headers: {} }) }) as never
+      return envelope(statistik(url.replace('/statistik/', '') as StatistikData['jenis'])) as never
+    })
+    const { wrapper, router } = await mountPage('jabatan')
+    await router.push('/laporan/golongan')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Formasi golongan')
+    selesaiLama(statistik('jabatan'))
+    await flushPromises()
+    expect(wrapper.text()).toContain('Formasi golongan')
+    expect(wrapper.text()).not.toContain('Formasi jabatan')
+  })
+
+  it('muat ulang tipe yang SAMA (ganti lingkup) mempertahankan baris lama sampai data baru tiba (CR-082)', async () => {
+    const { wrapper } = await mountPage('unit-kerja')
+    const awal = wrapper.findAll('[data-testid^="laporan-row-"]').length
+    expect(awal).toBeGreaterThan(0)
+
+    let selesai!: (v: unknown) => void
+    get.mockImplementation((url: string) => {
+      if (url === '/statistik/lingkup') return envelope(LINGKUP) as never
+      return new Promise((r) => { selesai = (v) => r({ data: v, headers: {} }) }) as never
+    })
+    const combo = wrapper.get('[data-testid="laporan-page"] [role="combobox"]')
+    await combo.trigger('click')
+    await flushPromises()
+    ;[...document.body.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.dataset.value === 'satker:31')?.click()
+    await flushPromises()
+
+    expect(wrapper.findAll('[data-testid^="laporan-row-"]')).toHaveLength(awal)
+    expect(wrapper.find('[data-ui="content-skeleton"]').exists()).toBe(false)
+    selesai(statistik('unit-kerja', { tipe: 'satker', id: 31, nama: 'Satker 31' }))
+    await flushPromises()
+    expect(wrapper.findAll('[data-testid^="laporan-row-"]').length).toBeGreaterThan(0)
+  })
+
+  it('galat tipe baru: hanya pesan galat (tanpa isi tipe lama maupun teks kosong)', async () => {
+    const { wrapper, router } = await mountPage('unit-kerja')
+    get.mockImplementation((url: string) => {
+      if (url === '/statistik/lingkup') return envelope(LINGKUP) as never
+      return Promise.reject({ status: 500, message: 'Gagal memuat.', errors: null, isNetworkError: false, original: {} }) as never
+    })
+    await router.push('/laporan/golongan')
+    await flushPromises()
+    expect(wrapper.findAll('[data-testid^="laporan-row-"]')).toHaveLength(0)
+    expect(wrapper.find('[data-testid="laporan-failure"]').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('Formasi unit-kerja')
+    expect(wrapper.find('[data-ui="content-skeleton"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="laporan-kosong"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="laporan-empty"]').exists()).toBe(false)
+  })
+})
