@@ -1191,38 +1191,6 @@ describe('DaftarPegawaiPage — catatan review CR-217 R1 (dikerjakan di CR-218)'
     expect(list.mock.lastCall?.[0]).toMatchObject({ page: 2 })
   })
 
-  it('CR-298 opsi sub group: respons terlambat untuk group lama (A → B → A) tidak menimpa opsi group terakhir', async () => {
-    const options = vi.mocked(masterService.options)
-    const tunda: Record<string, (v: { id: string; nama: string; parent: string | null }[]) => void> = {}
-    let panggilanA = 0
-    options.mockImplementation((entity: string, parent?: string | null) => {
-      if (entity === 'group-jabatan') return Promise.resolve([{ id: 'A', nama: 'Group A', parent: null }, { id: 'B', nama: 'Group B', parent: null }])
-      if (entity === 'sub-group-jabatan' && parent === 'B') return new Promise((selesai) => (tunda.B = selesai))
-      if (entity === 'sub-group-jabatan' && parent === 'A') {
-        panggilanA++
-        return Promise.resolve([{ id: 'A1', nama: 'Sub A1', parent: 'A' }])
-      }
-      return Promise.resolve([])
-    })
-    const { wrapper } = await mountList()
-    await bukaFilter(wrapper)
-    const group = () => panel().get('[data-testid="pegawai-filter-group"] select')
-    await group().setValue('A')
-    await flushPromises()
-    await group().setValue('B')
-    await flushPromises()
-    await group().setValue('A')
-    await flushPromises()
-    expect(panggilanA).toBe(2)
-    // Respons group B baru datang sekarang: harus diabaikan.
-    tunda.B!([{ id: 'B1', nama: 'Sub B1', parent: 'B' }])
-    await flushPromises()
-    const opsi = panel().findAll('[data-testid="pegawai-filter-sub-group"] option').map((o) => o.text())
-    expect(opsi).toContain('Sub A1')
-    expect(opsi).not.toContain('Sub B1')
-    options.mockReset()
-    options.mockResolvedValue([])
-  })
 })
 
 describe('DaftarPegawaiPage — R1 CR-218', () => {
@@ -1374,16 +1342,14 @@ describe('DaftarPegawaiPage — filter & tampilan (CR-298)', () => {
     unit: [{ id: '5', nama: 'Unit A', parent: null }, { id: '6', nama: 'Unit B', parent: null }],
     satker: [{ id: '50', nama: 'Satker A1', parent: '5' }, { id: '51', nama: 'Satker A2', parent: '5' }, { id: '60', nama: 'Satker B1', parent: '6' }],
     'group-jabatan': [{ id: '1', nama: 'Struktural', parent: null }, { id: '2', nama: 'Fungsional', parent: null }],
+    // CR-298 lanjutan: sub group dimuat sekali tanpa induk (semua sub group + group induknya).
+    'sub-group-jabatan': [{ id: '11', nama: 'Eselon III', parent: '1' }, { id: '12', nama: 'Eselon IV', parent: '1' }, { id: '21', nama: 'Pranata Komputer', parent: '2' }],
     'jenis-pegawai': [{ id: '1', nama: 'PNS', parent: null }],
-  }
-  const SUB: Record<string, { id: string; nama: string; parent: string | null }[]> = {
-    '1': [{ id: '11', nama: 'Eselon III', parent: '1' }],
-    '2': [{ id: '21', nama: 'Pranata Komputer', parent: '2' }],
   }
 
   beforeEach(() => {
     options.mockReset()
-    options.mockImplementation(async (entity: string, parent?: string | null) => (entity === 'sub-group-jabatan' ? (SUB[parent ?? ''] ?? []) : (MASTER[entity] ?? [])))
+    options.mockImplementation(async (entity: string) => MASTER[entity] ?? [])
   })
   afterEach(() => {
     options.mockReset()
@@ -1439,15 +1405,51 @@ describe('DaftarPegawaiPage — filter & tampilan (CR-298)', () => {
     expect(panel().find('[data-testid="pegawai-filter-jenis"] input[role="combobox"]').exists()).toBe(false)
   })
 
-  it('Group Jabatan → Sub Group Jabatan berjenjang; tetap draf sampai Terapkan; chip ikut; × group melepas sub group', async () => {
+  it('Sub Group Jabatan tidak terkunci: tanpa Group semua sub group berlabel "Group — Sub Group"; memilih sub group mengisi group induknya', async () => {
     const { wrapper } = await mountList()
     await bukaFilter(wrapper)
-    expect(panel().get('[data-testid="pegawai-filter-sub-group"] select').attributes('disabled')).toBeDefined()
+    const sub = panel().get('[data-testid="pegawai-filter-sub-group"]')
+    expect(sub.get('select').attributes('disabled')).toBeUndefined()
+    expect(sub.get('input[role="combobox"]').attributes('placeholder')).toBe('Semua')
+    expect(panel().text()).not.toContain('Pilih group jabatan dulu')
+    expect(opsi('pegawai-filter-sub-group')).toEqual(expect.arrayContaining(['Struktural — Eselon III', 'Struktural — Eselon IV', 'Fungsional — Pranata Komputer']))
+    // Dimuat sekali tanpa induk; tidak ada muat per group.
+    expect(options).toHaveBeenCalledWith('sub-group-jabatan', undefined)
+
+    await pilih('pegawai-filter-sub-group', '21')
+    expect(nilai('pegawai-filter-group')).toBe('2')
+    expect(nilai('pegawai-filter-sub-group')).toBe('21')
+    // Group terpilih: daftar menyempit ke group itu, tanpa awalan nama group.
+    expect(opsi('pegawai-filter-sub-group')).toEqual(expect.arrayContaining(['Pranata Komputer']))
+    expect(opsi('pegawai-filter-sub-group')).not.toEqual(expect.arrayContaining(['Struktural — Eselon III']))
+    expect(options).not.toHaveBeenCalledWith('sub-group-jabatan', '2')
+
+    list.mockClear()
+    await klikPanel('filter-terapkan')
+    expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ id_group_jabatan: '2', id_sub_group_jabatan: '21' }))
+    expect(chip(wrapper)).toEqual(['Status: Aktif', 'Group Jabatan: Fungsional', 'Sub Group Jabatan: Pranata Komputer'])
+  })
+
+  it('mengganti Group ke group lain mengosongkan Sub Group yang bukan miliknya; sub group milik group yang sama dipertahankan', async () => {
+    const { wrapper } = await mountList()
+    await bukaFilter(wrapper)
+    await pilih('pegawai-filter-group', '1')
+    await pilih('pegawai-filter-sub-group', '12')
+    expect(nilai('pegawai-filter-group')).toBe('1')
+    await pilih('pegawai-filter-group', '2')
+    expect(nilai('pegawai-filter-sub-group')).toBe('')
+
+    await pilih('pegawai-filter-sub-group', '21')
+    await pilih('pegawai-filter-group', '')
+    expect(nilai('pegawai-filter-sub-group')).toBe('')
+  })
+
+  it('Group dan Sub Group tetap draf sampai Terapkan; chip ikut; × group melepas sub group', async () => {
+    const { wrapper } = await mountList()
+    await bukaFilter(wrapper)
 
     list.mockClear()
     await pilih('pegawai-filter-group', '2')
-    expect(options).toHaveBeenCalledWith('sub-group-jabatan', '2')
-    expect(panel().get('[data-testid="pegawai-filter-sub-group"] select').attributes('disabled')).toBeUndefined()
     expect(opsi('pegawai-filter-sub-group')).toEqual(expect.arrayContaining(['Pranata Komputer']))
     await pilih('pegawai-filter-sub-group', '21')
     // Ganti group mengosongkan sub group milik group lama.
@@ -1463,6 +1465,15 @@ describe('DaftarPegawaiPage — filter & tampilan (CR-298)', () => {
     expect(chip(wrapper)).toEqual(['Status: Aktif', 'Group Jabatan: Struktural', 'Sub Group Jabatan: Eselon III'])
     expect(wrapper.get('[data-testid="filter-jumlah"]').text()).toBe('3')
 
+    list.mockClear()
+    await wrapper.get('[data-testid="chip-id_sub_group_jabatan"] [data-ui="chip-remove"]').trigger('click')
+    await flushPromises()
+    expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ id_group_jabatan: '1', id_sub_group_jabatan: '' }))
+    expect(chip(wrapper)).toEqual(['Status: Aktif', 'Group Jabatan: Struktural'])
+
+    await bukaFilter(wrapper)
+    await pilih('pegawai-filter-sub-group', '12')
+    await klikPanel('filter-terapkan')
     list.mockClear()
     await wrapper.get('[data-testid="chip-id_group_jabatan"] [data-ui="chip-remove"]').trigger('click')
     await flushPromises()
