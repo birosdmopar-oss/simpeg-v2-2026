@@ -92,7 +92,6 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
           appearance="dropzone"
           label="Surat Perpanjangan *"
           :allowed="['jpg', 'jpeg', 'png', 'gif', 'pdf', 'doc', 'docx']"
-          :max-mb="5"
           hint="Wajib diunggah."
           @change="(f: File | null) => (berkas = f ?? undefined)"
         />

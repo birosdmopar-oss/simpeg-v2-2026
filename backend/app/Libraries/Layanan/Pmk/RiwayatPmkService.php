@@ -173,7 +173,7 @@ class RiwayatPmkService extends DasarPmkService
 
     private function aturanArsip(): AturanLampiran
     {
-        return new AturanLampiran(self::KODE_ARSIP, true, PmkPengajuanService::BATAS_MB, PmkPengajuanService::EKSTENSI);
+        return AturanLampiran::global(self::KODE_ARSIP, true, PmkPengajuanService::EKSTENSI);
     }
 
     private function hanyaRole1(AuthContext $auth): void

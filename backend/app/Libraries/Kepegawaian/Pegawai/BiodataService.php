@@ -58,7 +58,7 @@ final class BiodataService implements BiodataServiceInterface
      */
     public static function aturanFoto(): AturanLampiran
     {
-        return new AturanLampiran(0, false, 5, ['jpg', 'jpeg', 'png']);
+        return AturanLampiran::global(0, false, ['jpg', 'jpeg', 'png']);
     }
 
     public function __construct(

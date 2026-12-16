@@ -62,7 +62,7 @@ final class RiwayatPmkTest extends DatabaseTestCase
         $svc    = new RiwayatPmkService();
 
         $this->assertSame(['arsip'], array_keys($this->galat(fn () => $svc->tambahArsip($su, $id, null))));
-        $this->assertSame(['arsip'], array_keys($this->galat(fn () => $svc->tambahArsip($su, $id, $this->berkasPdf('besar.pdf', 3 * 1024 * 1024)))), 'batas 2 MB (P-7)');
+        $this->assertSame(['arsip'], array_keys($this->galat(fn () => $svc->tambahArsip($su, $id, $this->berkasPdf('besar.pdf', 6 * 1024 * 1024)))), 'batas 2 MB (P-7)');
 
         $arsip = $svc->tambahArsip($su, $id, $this->berkasPdf('sk1.pdf'));
         $arsip = $svc->tambahArsip($su, $id, $this->berkasPdf('sk2.pdf'));

@@ -26,7 +26,7 @@ export default defineRiwayatJenis({
     A('keterangan', 'Keterangan'),
   ],
   // Organisasi::lampiran(): sertifikat kode 13 wajib, 5 MB.
-  lampiran: [{ id_riwayat: 13, label: 'Sertifikat', wajib: true, batas_mb: 5, ekstensi: ['jpg', 'jpeg', 'png', 'gif', 'pdf'] }],
+  lampiran: [{ id_riwayat: 13, label: 'Sertifikat', wajib: true, ekstensi: ['jpg', 'jpeg', 'png', 'gif', 'pdf'] }],
   pilihStatusSaatUbah: [Role.SUPER_ADMIN],
   kunciHapusDisetujuiRole: [Role.ADMIN_SATKER, ...UL_PEGAWAI],
   kunciUbahDisetujuiRole: UL_PEGAWAI,

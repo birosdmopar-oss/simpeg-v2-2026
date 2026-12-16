@@ -8,6 +8,7 @@
  * CR-233 (P3-a Kartu V5): kerangka `UiFormDialog` (40rem), berkas = dropzone, ringkasan galat berjudul ("Periksa kembali
  * isian Anda" + jumlah isian / "Tidak dapat terhubung ke server", teks CR-230). Isian & berkas tetap main (P-9).
  */
+import { batasUnggahMb } from '@/shared/batasUnggah'
 import { computed, reactive, ref, watch } from 'vue'
 
 import { UiButton, UiFileField, UiFormDialog, UiNotice, UiSelect } from '@/shared/ui'
@@ -108,7 +109,7 @@ const error = (key: string): string => errors.value[key] ?? (serverDijawab[key] 
   <UiFormDialog
     :open="open"
     :title="`${row ? 'Ubah' : 'Ajukan'} ${config.singular}`"
-    :description="`Berkas ${config.ekstensi.map((e) => e.toUpperCase()).join(', ')}, maksimal ${config.batas_mb} MB. Kolom bertanda (*) wajib.`"
+    :description="`Berkas ${config.ekstensi.map((e) => e.toUpperCase()).join(', ')}, maksimal ${batasUnggahMb} MB. Kolom bertanda (*) wajib.`"
     testid="usulan-dialog"
     @update:open="emit('update:open', $event)"
   >
@@ -134,7 +135,6 @@ const error = (key: string): string => errors.value[key] ?? (serverDijawab[key] 
           <UiFileField
             :label="wajib(def) ? `${def.label} *` : def.label"
             :allowed="config.ekstensi"
-            :max-mb="config.batas_mb"
             :disabled="busy"
             appearance="dropzone"
             @change="(file) => onFile(def, file)"

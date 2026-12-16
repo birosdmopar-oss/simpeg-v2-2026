@@ -872,7 +872,7 @@ export interface AturanLampiran {
   id_riwayat: number
   wajib: boolean
   /** 1, 2, atau 5 (ikut legacy). */
-  batas_mb: 1 | 2 | 5
+  batas_mb: number
   /** Ekstensi tanpa titik, huruf kecil. */
   ekstensi: string[]
 }

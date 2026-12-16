@@ -87,7 +87,6 @@ describe('UsulanFormDialog — penanda {ada, format}', () => {
       { kolom: 'file_1', label: 'SK CPNS', wajib: true },
       { kolom: 'file_2', label: 'SK PNS', wajib: true },
     ],
-    batas_mb: 5,
     ekstensi: ['pdf'],
   }
 

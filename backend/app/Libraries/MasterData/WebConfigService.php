@@ -158,6 +158,11 @@ class WebConfigService
         return is_scalar($satker) && ctype_digit((string) $satker) ? (int) $satker : null;
     }
 
+    public function batasUnggahMb(): int
+    {
+        return (int) $this->value('batas_unggah_mb');
+    }
+
     // ------------------------------------------------------------------
     // Admin (role 1)
     // ------------------------------------------------------------------

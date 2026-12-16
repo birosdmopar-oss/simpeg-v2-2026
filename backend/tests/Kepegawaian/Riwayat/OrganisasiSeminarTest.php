@@ -80,14 +80,14 @@ final class OrganisasiSeminarTest extends DatabaseTestCase
         $this->assertSame('0', (string) $row['status']);
     }
 
-    public function testSeminarDuplikatDanLampiranSatuMb(): void
+    public function testSeminarDuplikatDanBatasLampiranWebConfig(): void
     {
         $this->seminar($this->dataSeminar());
         $this->assertErrors(['nama_seminar'], fn () => $this->seminar($this->dataSeminar(['nama_seminar' => '  Seminar Pariwisata  '])));
 
-        // Legacy L_seminar: lampiran maksimal 1 MB.
-        $this->assertSame(1, (new Seminar())->lampiran()[0]->batasMb);
-        $this->assertErrors(['berkas.22'], fn () => $this->seminar($this->dataSeminar(['tgl_sertifikat' => '2024-02-02']), $this->berkasUji('besar.pdf', true, 1024 * 1024 + 1)));
+        service('webConfigService')->set('batas_unggah_mb', ['config_value' => '3']);
+        $this->assertSame(3, (new Seminar())->lampiran()[0]->batasMb);
+        $this->assertErrors(['berkas.22'], fn () => $this->seminar($this->dataSeminar(['tgl_sertifikat' => '2024-02-02']), $this->berkasUji('besar.pdf', true, 3 * 1024 * 1024 + 1)));
     }
 
     public function testSeminarBidangDanInstansiTeksBebas(): void

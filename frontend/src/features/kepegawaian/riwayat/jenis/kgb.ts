@@ -29,7 +29,7 @@ export default defineRiwayatJenis({
     A('keterangan', 'Keterangan', { max: 255 }),
   ],
   // Kgb::lampiran(): SK wajib (saat tambah, dan saat ubah bila belum ada); 5 MB.
-  lampiran: [{ id_riwayat: 10, label: 'SK KGB', wajib: true, batas_mb: 5, ekstensi: ['jpg', 'jpeg', 'png', 'gif', 'pdf'] }],
+  lampiran: [{ id_riwayat: 10, label: 'SK KGB', wajib: true, ekstensi: ['jpg', 'jpeg', 'png', 'gif', 'pdf'] }],
   // Kgb::rolePilihStatusSaatUbah() — legacy kgb/form.php:59-74.
   pilihStatusSaatUbah: [Role.SUPER_ADMIN],
   // RiwayatDefinisi::roleKunciHapusDisetujui() bawaan [3] (legacy Kp.php/Kgb.php delete): Hapus baris Disetujui nonaktif.

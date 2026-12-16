@@ -102,7 +102,7 @@ final class Organisasi extends RiwayatDefinisi
      */
     public function lampiran(): array
     {
-        return [new AturanLampiran(self::LAMPIRAN_ORGANISASI, true, 5, self::EKSTENSI)];
+        return [AturanLampiran::global(self::LAMPIRAN_ORGANISASI, true, self::EKSTENSI)];
     }
 
     public function urutanTab(): int

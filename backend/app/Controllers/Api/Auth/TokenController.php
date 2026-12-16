@@ -76,8 +76,9 @@ class TokenController extends ApiController
         }
 
         return $this->respondSuccess([
-            'user'   => PenggunaModel::toPublic($user),
-            'claims' => [
+            'batas_unggah_mb' => service('webConfigService')->batasUnggahMb(),
+            'user'            => PenggunaModel::toPublic($user),
+            'claims'          => [
                 'role'      => $auth->role(),
                 'id_unit'   => $auth->idUnit(),
                 'id_satker' => $auth->idSatker(),

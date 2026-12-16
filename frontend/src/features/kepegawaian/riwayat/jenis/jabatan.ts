@@ -108,15 +108,15 @@ export default defineRiwayatJenis({
   ],
   // Jabatan::lampiran(): SK wajib; SK pembebasan sementara JFT wajib bila group JFT + status 2; perjanjian kerja opsional.
   lampiran: [
-    { id_riwayat: 9, label: 'SK Jabatan', wajib: true, batas_mb: 5, ekstensi: EKSTENSI },
-    { id_riwayat: 36, label: 'SK Pembebasan Sementara JFT', wajib: true, wajibBila: { field: 'status_jft', in: ['2'] }, batas_mb: 5, ekstensi: EKSTENSI },
-    { id_riwayat: 41, label: 'Perjanjian Kerja (PPPK)', wajib: false, batas_mb: 5, ekstensi: EKSTENSI },
+    { id_riwayat: 9, label: 'SK Jabatan', wajib: true, ekstensi: EKSTENSI },
+    { id_riwayat: 36, label: 'SK Pembebasan Sementara JFT', wajib: true, wajibBila: { field: 'status_jft', in: ['2'] }, ekstensi: EKSTENSI },
+    { id_riwayat: 41, label: 'Perjanjian Kerja (PPPK)', wajib: false, ekstensi: EKSTENSI },
   ],
   // Jabatan::kolomBerkas(): opsional, 5 MB.
   berkasKolom: [
-    { kolom: 'ser_dosen', label: 'Sertifikat Dosen', wajib: false, batas_mb: 5, ekstensi: EKSTENSI },
-    { kolom: 'f_spmt', label: 'SPMT', wajib: false, batas_mb: 5, ekstensi: EKSTENSI },
-    { kolom: 'f_bapel', label: 'BA Pelantikan', wajib: false, batas_mb: 5, ekstensi: EKSTENSI },
+    { kolom: 'ser_dosen', label: 'Sertifikat Dosen', wajib: false, ekstensi: EKSTENSI },
+    { kolom: 'f_spmt', label: 'SPMT', wajib: false, ekstensi: EKSTENSI },
+    { kolom: 'f_bapel', label: 'BA Pelantikan', wajib: false, ekstensi: EKSTENSI },
   ],
   // Jabatan::rolePilihStatusSaatUbah() — legacy jabatan/form.php:59-74.
   pilihStatusSaatUbah: [Role.SUPER_ADMIN],

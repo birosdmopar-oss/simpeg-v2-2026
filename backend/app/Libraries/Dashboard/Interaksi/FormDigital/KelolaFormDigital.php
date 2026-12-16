@@ -152,8 +152,8 @@ final class KelolaFormDigital
             throw new ApiException('Form yang sudah dihapus tidak dapat diubah.', 409);
         }
 
-        [$nilai, $target, $nip] = $this->validasi($input, false);
         $jawaban                = $this->nipSudahMengisi($id);
+        [$nilai, $target, $nip] = $this->validasi($input, false, $jawaban !== []);
 
         if ($jawaban !== [] && ! SkemaForm::sama(SkemaForm::dariJson((string) $lama['form_digital']), SkemaForm::dariJson((string) $nilai['form_digital']))) {
             throw new ApiException('Pertanyaan form yang sudah memiliki jawaban tidak dapat diubah.', 409, ['form' => ['Form terkunci karena sudah dijawab.']], self::KODE_TERKUNCI);
@@ -271,7 +271,7 @@ final class KelolaFormDigital
      *
      * @return array{0: array<string, mixed>, 1: SpesifikasiTarget, 2: list<string>}
      */
-    private function validasi(array $input, bool $baru): array
+    private function validasi(array $input, bool $baru, bool $terkunci = false): array
     {
         $galat = [];
         $judul = is_string($input['judul_form'] ?? null) ? trim($input['judul_form']) : '';
@@ -310,7 +310,9 @@ final class KelolaFormDigital
         }
 
         try {
-            $skema = SkemaForm::normalisasi($input['form'] ?? null);
+            // Skema terkunci dibandingkan dengan skema tersimpan sebelum tulis; pengaturan baru tetap membatasi unggahannya.
+            $batas = $terkunci ? null : service('webConfigService')->batasUnggahMb();
+            $skema = SkemaForm::normalisasi($input['form'] ?? null, $batas);
         } catch (ValidationException $e) {
             $galat += (array) $e->getErrors();
             $skema = null;

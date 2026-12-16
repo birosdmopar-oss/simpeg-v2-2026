@@ -112,7 +112,7 @@ final class IsianFormDigital
                     continue;
                 }
 
-                $aturan = new AturanLampiran(0, false, (int) $p['berkas']['maks_mb'], self::ekstensi($p['berkas']['tipe']));
+                $aturan = new AturanLampiran(0, false, min((int) $p['berkas']['maks_mb'], service('webConfigService')->batasUnggahMb()), self::ekstensi($p['berkas']['tipe']));
                 $hasil  = ValidasiBerkas::periksa($berkas[$id], $aturan, 'berkas_' . $id);
                 $kunci  = 'form-digital/' . $idForm . '/' . bin2hex(random_bytes(16)) . '.' . $hasil['ekstensi'];
                 $this->storage->simpan($kunci, $hasil['isi']);

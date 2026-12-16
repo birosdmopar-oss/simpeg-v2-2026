@@ -78,6 +78,7 @@ export interface LoginPayload {
 }
 
 export interface LoginResponse {
+  batas_unggah_mb?: number
   user: User
   access_token: string
   access_expires_at: number
@@ -85,6 +86,7 @@ export interface LoginResponse {
 }
 
 export interface MeResponse {
+  batas_unggah_mb?: number
   user: User
   claims: SessionClaims
 }

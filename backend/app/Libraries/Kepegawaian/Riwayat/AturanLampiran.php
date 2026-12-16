@@ -10,15 +10,10 @@ use InvalidArgumentException;
  * Aturan lampiran untuk SATU kode `jenis_rwy` (value object, kontrak beku S0-A MAKE-002; pemilik berkas WS-1, dipakai
  * WS-2 lewat AttachmentServiceInterface::simpan()). Satu Definisi riwayat memuat daftar aturan ini, satu per kode.
  *
- * Batas ukuran per kode ikut legacy: 1, 2, atau 5 MB (keputusan #6 Sprint 0).
+ * Batas ukuran mengikuti Web Config: 1 sampai 10 MB.
  */
 final class AturanLampiran
 {
-    /**
-     * @var list<int>
-     */
-    public const BATAS_MB = [1, 2, 5];
-
     /**
      * @var list<string>
      */
@@ -28,7 +23,7 @@ final class AturanLampiran
      * @param int          $idRiwayat kode `jenis_rwy.id_jenis_rwy` (kolom `document_attachment.id_riwayat`)
      * @param bool         $wajib     lampiran wajib: ditegakkan RiwayatService::tambah()/ubah() (baris wajib punya
      *                                lampiran kode ini setelah request) dalam transaksi engine yang sama
-     * @param int          $batasMb   1, 2, atau 5
+     * @param int          $batasMb   1 sampai 10
      * @param list<string> $ekstensi  ekstensi tanpa titik, mis. ['pdf']; dinormalkan huruf kecil
      */
     public function __construct(
@@ -41,8 +36,8 @@ final class AturanLampiran
             throw new InvalidArgumentException('Kode jenis_rwy lampiran tidak valid.');
         }
 
-        if (! in_array($batasMb, self::BATAS_MB, true)) {
-            throw new InvalidArgumentException("Batas lampiran {$batasMb} MB tidak dikenal (1, 2, atau 5 MB).");
+        if ($batasMb < 1 || $batasMb > 10) {
+            throw new InvalidArgumentException("Batas lampiran {$batasMb} MB tidak dikenal (1 sampai 10 MB).");
         }
 
         $normal = [];
@@ -62,6 +57,12 @@ final class AturanLampiran
         }
 
         $this->ekstensi = array_keys($normal);
+    }
+
+    /** @param list<string> $ekstensi */
+    public static function global(int $idRiwayat, bool $wajib, array $ekstensi): self
+    {
+        return new self($idRiwayat, $wajib, service('webConfigService')->batasUnggahMb(), $ekstensi);
     }
 
     public function batasByte(): int

@@ -30,7 +30,7 @@ export default defineRiwayatJenis({
     A('keterangan', 'Keterangan', { max: 255 }),
   ],
   // Keluarga::lampiran(): buku nikah kode 20 wajib, 5 MB (akte anak kode 3 per baris anak, bukan di sini).
-  lampiran: [{ id_riwayat: 20, label: 'Buku Nikah', wajib: true, batas_mb: 5, ekstensi: ['jpg', 'jpeg', 'png', 'gif', 'pdf'] }],
+  lampiran: [{ id_riwayat: 20, label: 'Buku Nikah', wajib: true, ekstensi: ['jpg', 'jpeg', 'png', 'gif', 'pdf'] }],
   pilihStatusSaatUbah: [Role.SUPER_ADMIN],
   kunciHapusDisetujuiRole: [Role.ADMIN_SATKER, ...UL_PEGAWAI],
   kunciUbahDisetujuiRole: UL_PEGAWAI,

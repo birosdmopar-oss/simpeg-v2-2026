@@ -8,6 +8,7 @@
  * (putusan D-3; `GET pmk/{id}/arsip/{id_attachment}`, format dari nama berkas, tanpa ukuran D-1) + tombol Hapus, unggahan
  * `dropzone`. Teks, batas 2 MB, dan tombol "Unggah" (unggah langsung per berkas) tidak berubah.
  */
+import { batasUnggahMb } from '@/shared/batasUnggah'
 import { ref, watch } from 'vue'
 
 import { describeApiError, splitValidationErrors } from '@/features/kepegawaian/services/apiErrors'
@@ -21,7 +22,7 @@ import type { ArsipPmk, RiwayatPmkItem } from '../types'
 const props = defineProps<{ open: boolean; row: RiwayatPmkItem | null }>()
 const emit = defineEmits<{ 'update:open': [value: boolean]; berubah: [id: number, arsip: ArsipPmk[]] }>()
 
-const BERKAS = { allowed: ['jpg', 'jpeg', 'png', 'gif', 'pdf'], maxMb: 2 } as const
+const BERKAS = { allowed: ['jpg', 'jpeg', 'png', 'gif', 'pdf'] } as const
 
 const arsip = ref<ArsipPmk[]>([])
 const berkas = ref<File | null>(null)
@@ -105,7 +106,7 @@ async function hapus(): Promise<void> {
     :tahan="busy"
     :open="open"
     title="Arsip SK PMK"
-    :description="`${row ? `SK ${row.no_sk}` : ''} — maksimal 2 MB, minimal satu arsip tersisa.`"
+    :description="`${row ? `SK ${row.no_sk}` : ''} — maksimal ${batasUnggahMb} MB, minimal satu arsip tersisa.`"
     size="md"
     testid="arsip-pmk-dialog"
     :dirty="berkas !== null"
@@ -130,7 +131,7 @@ async function hapus(): Promise<void> {
       <li v-if="arsip.length === 0" class="text-[0.875rem] text-v5-text-muted">Belum ada arsip.</li>
     </ul>
 
-    <UiFileField :key="kunci" label="Tambah Arsip SK" :allowed="[...BERKAS.allowed]" :max-mb="BERKAS.maxMb" appearance="dropzone" @change="(f) => (berkas = f)" />
+    <UiFileField :key="kunci" label="Tambah Arsip SK" :allowed="[...BERKAS.allowed]" appearance="dropzone" @change="(f) => (berkas = f)" />
 
     <template #footer="{ tutup: mintaTutup }">
       <UiButton type="button" appearance="soft" variant="secondary" :disabled="busy" @click="mintaTutup">Tutup</UiButton>

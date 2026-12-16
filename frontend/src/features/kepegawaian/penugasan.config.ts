@@ -60,7 +60,6 @@ export const LAMPIRAN_PENUGASAN: BerkasKolomDef = {
   kolom: 'lampiran',
   label: 'Lampiran (SK/Nota Dinas)',
   wajib: false,
-  batas_mb: 5,
   ekstensi: ['jpg', 'jpeg', 'png', 'gif', 'pdf', 'xls', 'xlsx', 'doc', 'docx'],
 }
 

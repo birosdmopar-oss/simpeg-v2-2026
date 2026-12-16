@@ -53,7 +53,7 @@ const FIELDS = [
   D('tgl_lahir', 'Tanggal Lahir', { required: true }),
   A('keterangan', 'Keterangan', { max: 255 }),
 ]
-const AKTE: LampiranDef = { id_riwayat: LAMPIRAN_AKTE_ANAK, label: 'Akte Lahir', wajib: true, batas_mb: 5, ekstensi: ['jpg', 'jpeg', 'png', 'gif', 'pdf'] }
+const AKTE: LampiranDef = { id_riwayat: LAMPIRAN_AKTE_ANAK, label: 'Akte Lahir', wajib: true, ekstensi: ['jpg', 'jpeg', 'png', 'gif', 'pdf'] }
 
 type Mode = 'daftar' | 'form' | 'akte'
 

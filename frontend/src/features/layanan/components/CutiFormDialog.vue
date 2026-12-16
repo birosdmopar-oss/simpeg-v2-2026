@@ -296,7 +296,6 @@ const pesan = (k: string): string | undefined => errors.value[k] || kalkulator.g
           <UiFileField
             :label="lampiranWajib && !edit ? 'Lampiran Bukti *' : 'Lampiran Bukti'"
             :allowed="[...BERKAS_BUKTI.allowed]"
-            :max-mb="BERKAS_BUKTI.maxMb"
             :hint="lampiranWajib && !edit ? 'Wajib untuk jenis cuti ini.' : 'Opsional.'"
             appearance="dropzone"
             @change="(f) => (berkas = f)"

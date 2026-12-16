@@ -15,7 +15,6 @@ import type {
 } from '../types'
 
 export const GAMBAR_EKSTENSI = ['jpg', 'jpeg', 'png', 'gif']
-export const GAMBAR_MAKS_MB = 5
 
 export function mapRow(r: KontenGambarRowApi): KontenGambarRow {
   const status = String(r.status ?? '1')

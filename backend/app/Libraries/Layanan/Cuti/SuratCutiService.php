@@ -25,10 +25,11 @@ use RuntimeException;
  */
 class SuratCutiService implements PenerbitSuratCutiInterface
 {
-    public const BATAS_MB = 5;
-
     /** Kaki PDF cetak langsung (CR-211, keputusan Horii 02-12-2026 K-2; legacy "SIMPEG Kemenpar" `rwy/L_cuti.php:856`). */
     public const KAKI_CETAK = 'SIMPEG v2 Kemenpar';
+
+    /** PDF buatan server memakai batas tetap, terlepas dari Web Config batas_unggah_mb (CR-301 R1). */
+    private const BATAS_MB = 5;
 
     public function __construct(
         private readonly ?BaseConnection $db = null,

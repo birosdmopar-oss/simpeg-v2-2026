@@ -10,6 +10,7 @@
  * unggahan `UiFileField appearance="dropzone"`, kartu masa kerja V5. Isian, label, urutan, dan pesan tetap seperti main;
  * galat periode tumpang tindih dan berkas > 2 MB tetap INLINE di kolomnya (putusan D-7), bukan banner.
  */
+import { batasUnggahMb } from '@/shared/batasUnggah'
 import { computed, reactive, ref, watch } from 'vue'
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
@@ -28,7 +29,7 @@ const props = defineProps<{ open: boolean; row: PmkItem | null }>()
 const emit = defineEmits<{ 'update:open': [value: boolean]; saved: [row: PmkItem] }>()
 
 const KOLOM = ['nip', 'jenis_pmk', 'instansi', 'tgl_awal', 'tgl_akhir', 'mker_th', 'mker_bl', ...KOLOM_BERKAS_PMK]
-const BERKAS = { allowed: ['jpg', 'jpeg', 'png', 'gif', 'pdf'], maxMb: 2 } as const
+const BERKAS = { allowed: ['jpg', 'jpeg', 'png', 'gif', 'pdf'] } as const
 const LABEL_BAWAAN: Record<string, string> = {
   file_kontrak: 'Surat Kontrak Kerja',
   file_paklaring: 'Surat Paklaring',
@@ -213,13 +214,12 @@ const pesan = (k: string): string | undefined => errors.value[k] || kalkulator.g
         </div>
 
         <!-- R2: judul grup hanya di mode Ajukan; di mode Ubah berkas yang sudah ada tidak wajib. -->
-        <h3 v-if="!edit" :class="FORM_WIDE_CLASS" class="text-[0.875rem] font-semibold leading-5 text-v5-text" data-testid="pmk-berkas-judul-grup">Berkas Wajib (maks. 2 MB)</h3>
+        <h3 v-if="!edit" :class="FORM_WIDE_CLASS" class="text-[0.875rem] font-semibold leading-5 text-v5-text" data-testid="pmk-berkas-judul-grup">Berkas Wajib (maks. {{ batasUnggahMb }} MB)</h3>
         <!-- D-7: berkas > 2 MB ditolak inline di kolomnya (pesan UiFileField / server), bukan banner. -->
         <div v-for="kolom in KOLOM_BERKAS_PMK" :key="`${kolom}-${kunciBerkas}`" :data-testid="`pmk-berkas-${kolom}`">
           <UiFileField
             :label="sudahAda(kolom) ? labelBerkas(kolom) : `${labelBerkas(kolom)} *`"
             :allowed="[...BERKAS.allowed]"
-            :max-mb="BERKAS.maxMb"
             :hint="sudahAda(kolom) ? 'Sudah ada; unggah untuk mengganti.' : 'Wajib.'"
             appearance="dropzone"
             @change="(f) => pilihBerkas(kolom, f)"

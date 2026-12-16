@@ -362,7 +362,7 @@ abstract class LayananStudi
 
     protected function aturanBerkas(int $kode, array $ekstensi = BerkasStudi::EKSTENSI): AturanLampiran
     {
-        return new AturanLampiran($kode, true, BerkasStudi::BATAS_MB, $ekstensi);
+        return AturanLampiran::global($kode, true, $ekstensi);
     }
 
     /**

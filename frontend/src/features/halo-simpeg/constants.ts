@@ -89,8 +89,6 @@ export const TAB_ANTREAN = 'antrean'
 export const BATAS_TIKET = {
   subjek: 250,
   pesan: 5000,
-  /** Lampiran `arsip`: ≤ 5 MB, 9 ekstensi (`ValidasiBerkas`). */
-  lampiranMb: 5,
 } as const
 
 export const EKSTENSI_LAMPIRAN = ['jpg', 'jpeg', 'png', 'gif', 'pdf', 'doc', 'docx', 'xls', 'xlsx'] as const

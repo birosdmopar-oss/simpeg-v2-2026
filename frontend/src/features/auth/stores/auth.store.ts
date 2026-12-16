@@ -4,6 +4,7 @@
  * fetchCurrentUser() saat pertama kali diperlukan (ADR-024). Role di FE hanya untuk UX; otorisasi
  * sesungguhnya di RoleFilter backend.
  */
+import { terapkanBatasUnggah } from '@/shared/batasUnggah'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
@@ -59,6 +60,7 @@ export const useAuthStore = defineStore('auth', () => {
     cabutObjectUrlArsip()
     resetChatbot()
     resetHaloSimpeg()
+    terapkanBatasUnggah()
     user.value = null
     claims.value = null
     status.value = 'guest'
@@ -74,6 +76,7 @@ export const useAuthStore = defineStore('auth', () => {
     status.value = 'loading'
     try {
       const me = await authService.me()
+      terapkanBatasUnggah(me.batas_unggah_mb)
       setSession(me.user, me.claims)
       return true
     } catch (err) {
@@ -85,6 +88,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function login(payload: LoginPayload): Promise<User> {
     const result = await authService.login(payload)
+    terapkanBatasUnggah(result.batas_unggah_mb)
     setSession(result.user, {
       role: result.user.user_level,
       id_unit: result.user.id_unit,

@@ -173,7 +173,6 @@ export interface BerkasKolomDef {
   /** Wajib hanya bila syarat ini terpenuhi (salinan `kolomBerkasWajib()`). */
   wajibBila?: FieldCondition
   /** Batas & ekstensi (salinan AturanLampiran kolom itu); kosong = ikut pemanggil. */
-  batas_mb?: number
   ekstensi?: string[]
 }
 
@@ -191,7 +190,7 @@ export interface PratinjauDef {
 }
 
 /** Aturan lampiran + label isian berkas. Kunci form/422 = `berkas.<id_riwayat>`. */
-export interface LampiranDef extends AturanLampiran {
+export interface LampiranDef extends Omit<AturanLampiran, 'batas_mb'> {
   label: string
   /** `wajib` hanya bila syarat ini terpenuhi (salinan `RiwayatDefinisi::lampiranWajib()`, mis. KTP bukan untuk kantor). */
   wajibBila?: FieldCondition

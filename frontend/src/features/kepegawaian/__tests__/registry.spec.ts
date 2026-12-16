@@ -67,23 +67,23 @@ describe('registry riwayat', () => {
 
   it('aturan lampiran = salinan Definisi backend (kode jenis_rwy, wajib, batas MB, jpg|jpeg|png|gif|pdf); jenis lain kosong', () => {
     const ext = ['jpg', 'jpeg', 'png', 'gif', 'pdf']
-    const ringkas = (jenis: string) => configFor(jenis)?.lampiran.map((l) => [l.id_riwayat, l.wajib, l.batas_mb, l.ekstensi])
+    const ringkas = (jenis: string) => configFor(jenis)?.lampiran.map((l) => [l.id_riwayat, l.wajib, l.ekstensi])
     // Pendidikan.php, Kp.php (MAKE-005), Kgb.php, Hukdis.php (MAKE-006).
-    expect(ringkas('pendidikan')).toEqual([[14, true, 5, ext], [39, false, 5, ext], [40, false, 5, ext]])
-    expect(ringkas('kp')).toEqual([[11, true, 5, ext]])
-    expect(ringkas('kgb')).toEqual([[10, true, 5, ext]])
-    expect(ringkas('hukdis')).toEqual([[7, true, 5, ext]])
-    // MAKE-007: Keluarga (akte kode 3 per anak, bukan di sini), Alamat (KTP wajib kecuali kantor), Diklat/Seminar 1 MB.
-    expect(ringkas('keluarga')).toEqual([[20, true, 5, ext]])
-    expect(ringkas('alamat')).toEqual([[1, true, 5, ext]])
+    expect(ringkas('pendidikan')).toEqual([[14, true, ext], [39, false, ext], [40, false, ext]])
+    expect(ringkas('kp')).toEqual([[11, true, ext]])
+    expect(ringkas('kgb')).toEqual([[10, true, ext]])
+    expect(ringkas('hukdis')).toEqual([[7, true, ext]])
+    // MAKE-007: Keluarga (akte kode 3 per anak, bukan di sini), Alamat (KTP wajib kecuali kantor), Diklat/Seminar mengikuti Web Config.
+    expect(ringkas('keluarga')).toEqual([[20, true, ext]])
+    expect(ringkas('alamat')).toEqual([[1, true, ext]])
     expect(configFor('alamat')?.lampiran[0]?.wajibBila).toEqual({ field: 'jenis_alamat', notIn: ['3'] })
-    expect(ringkas('diklat')).toEqual([[5, true, 1, ext]])
-    expect(ringkas('seminar')).toEqual([[22, true, 1, ext]])
-    expect(ringkas('tanda-jasa')).toEqual([[23, true, 5, ext]])
-    expect(ringkas('organisasi')).toEqual([[13, true, 5, ext]])
-    expect(ringkas('skp')).toEqual([[32, true, 5, ext]]) // MAKE-008
+    expect(ringkas('diklat')).toEqual([[5, true, ext]])
+    expect(ringkas('seminar')).toEqual([[22, true, ext]])
+    expect(ringkas('tanda-jasa')).toEqual([[23, true, ext]])
+    expect(ringkas('organisasi')).toEqual([[13, true, ext]])
+    expect(ringkas('skp')).toEqual([[32, true, ext]]) // MAKE-008
     // MAKE-012 (WS-2): Jabatan.php — SK 9 wajib, SK PS JFT 36 wajib bersyarat, perjanjian kerja 41 opsional.
-    expect(ringkas('jabatan')).toEqual([[9, true, 5, ext], [36, true, 5, ext], [41, false, 5, ext]])
+    expect(ringkas('jabatan')).toEqual([[9, true, ext], [36, true, ext], [41, false, ext]])
     expect(configFor('jabatan')?.lampiran[1]?.wajibBila).toEqual({ field: 'status_jft', in: ['2'] })
     // MAKE-013 (hook MAKE-018): jabatan disaring sub group + satker bila need_satker = '1'.
     expect(configFor('jabatan')?.fields.find((f) => f.name === 'id_jabatan')?.optionsFilter).toEqual([

@@ -285,7 +285,7 @@ describe('Riwayat — aksi baris Menunggu (CR-228 K4, S-2)', () => {
   const uji: RiwayatJenisConfig = {
     ...pendidikan,
     fields: [R('id_jenjang_pendidikan', 'Jenjang Pendidikan', 'jenjang-pendidikan', { required: true }), T('no_ijazah', 'Nomor Ijazah'), D('tgl_lulus', 'Tanggal Lulus', { required: true })],
-    lampiran: [{ id_riwayat: 14, label: 'Ijazah', wajib: false, batas_mb: 5, ekstensi: ['pdf'] }],
+    lampiran: [{ id_riwayat: 14, label: 'Ijazah', wajib: false, ekstensi: ['pdf'] }],
     kelolaAnak: true,
     pilihStatusSaatUbah: undefined,
   }

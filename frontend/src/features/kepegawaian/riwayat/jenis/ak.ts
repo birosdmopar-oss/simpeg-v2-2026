@@ -76,5 +76,5 @@ export default defineRiwayatJenis({
     ],
   },
   // Ak::kolomBerkas(): file PAK wajib, 1 MB.
-  berkasKolom: [{ kolom: 'file_pak', label: 'File PAK', wajib: true, batas_mb: 1, ekstensi: ['jpg', 'jpeg', 'png', 'gif', 'pdf', 'doc', 'docx', 'xls', 'xlsx'] }],
+  berkasKolom: [{ kolom: 'file_pak', label: 'File PAK', wajib: true, ekstensi: ['jpg', 'jpeg', 'png', 'gif', 'pdf', 'doc', 'docx', 'xls', 'xlsx'] }],
 })

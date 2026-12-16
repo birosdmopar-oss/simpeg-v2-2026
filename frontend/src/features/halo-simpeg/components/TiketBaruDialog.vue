@@ -180,7 +180,6 @@ async function onSubmit(): Promise<void> {
               :key="kunciBerkas"
               label="Lampiran (opsional)"
               :allowed="[...EKSTENSI_LAMPIRAN]"
-              :max-mb="BATAS_TIKET.lampiranMb"
               :disabled="submitting"
               @change="pilihBerkas"
             />

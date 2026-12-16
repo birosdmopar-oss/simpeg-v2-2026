@@ -22,5 +22,5 @@ export default defineRiwayatJenis({
   fields: [],
   lampiran: [],
   // SkpPeriodik::kolomBerkas(): arsip PDF 1 MB.
-  berkasKolom: [{ kolom: 'f_arsip_1', label: 'Arsip SKP', wajib: true, batas_mb: 1, ekstensi: ['pdf'] }],
+  berkasKolom: [{ kolom: 'f_arsip_1', label: 'Arsip SKP', wajib: true, ekstensi: ['pdf'] }],
 })

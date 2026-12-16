@@ -46,6 +46,7 @@ final class LoginTest extends DatabaseTestCase
         $json = $this->json($result);
 
         $this->assertSame('success', $json['status']);
+        $this->assertSame(5, $json['data']['batas_unggah_mb']);
         $this->assertSame(self::NIP, $json['data']['user']['nip']);
         $this->assertSame(2, $json['data']['user']['user_level']);
         $this->assertArrayNotHasKey('password', $json['data']['user']);

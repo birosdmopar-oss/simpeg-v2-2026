@@ -150,7 +150,7 @@ final class Diklat extends RiwayatDefinisi
      */
     public function lampiran(): array
     {
-        return [new AturanLampiran(self::LAMPIRAN_SERTIFIKAT, true, 1, self::EKSTENSI)];
+        return [AturanLampiran::global(self::LAMPIRAN_SERTIFIKAT, true, self::EKSTENSI)];
     }
 
     public function urutanTab(): int

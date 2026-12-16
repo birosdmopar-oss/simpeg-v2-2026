@@ -135,7 +135,7 @@ final class Hukdis extends RiwayatDefinisi
      */
     public function lampiran(): array
     {
-        return [new AturanLampiran(self::LAMPIRAN_SK_HUKDIS, true, 5, self::EKSTENSI)];
+        return [AturanLampiran::global(self::LAMPIRAN_SK_HUKDIS, true, self::EKSTENSI)];
     }
 
     public function urutanTab(): int

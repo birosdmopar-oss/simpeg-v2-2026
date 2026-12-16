@@ -174,7 +174,7 @@ final class Alamat extends RiwayatDefinisi
      */
     public function lampiran(): array
     {
-        return [new AturanLampiran(self::LAMPIRAN_KTP, true, 5, self::EKSTENSI)];
+        return [AturanLampiran::global(self::LAMPIRAN_KTP, true, self::EKSTENSI)];
     }
 
     public function lampiranWajib(AturanLampiran $aturan, array $nilai): bool

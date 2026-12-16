@@ -303,7 +303,6 @@ async function kirim(): Promise<void> {
             :key="kunciBerkas"
             label="Lampiran (opsional)"
             :allowed="[...EKSTENSI_LAMPIRAN]"
-            :max-mb="BATAS_TIKET.lampiranMb"
             :disabled="mengirim"
             @change="arsip = $event"
           />

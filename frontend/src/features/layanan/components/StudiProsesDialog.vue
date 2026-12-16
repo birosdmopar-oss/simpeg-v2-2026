@@ -126,7 +126,6 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
           appearance="dropzone"
           label="Surat (opsional, PDF)"
           :allowed="['pdf']"
-          :max-mb="5"
           @change="(f: File | null) => (berkas[cfg.berkasProses as string] = f ?? undefined)"
         />
         <p v-if="pesan(cfg.berkasProses)" role="alert" class="mt-1 text-caption text-danger">{{ pesan(cfg.berkasProses) }}</p>

@@ -51,6 +51,20 @@ final class WebConfigTest extends DatabaseTestCase
         parent::tearDown();
     }
 
+    public function testBatasUnggahMengikutiKonfigurasiDanReset(): void
+    {
+        $svc = service('webConfigService');
+        $uri = self::BASE . '/batas_unggah_mb';
+        $this->assertSame(5, $svc->batasUnggahMb());
+        foreach ([0, 11, '1.5'] as $nilai) {
+            $this->sendJson('PUT', $uri, ['config_value' => $nilai])->assertStatus(422);
+        }
+        $this->sendJson('PUT', $uri, ['config_value' => '3'])->assertStatus(201);
+        $this->assertSame(3, $svc->batasUnggahMb());
+        $this->sendJson('DELETE', $uri, [])->assertStatus(200);
+        $this->assertSame(5, $svc->batasUnggahMb());
+    }
+
     public function testOnlySuperAdminCanReadOrWrite(): void
     {
         $this->assertSame([Role::SUPER_ADMIN], WebConfigService::WRITE_ROLES);
@@ -86,7 +100,7 @@ final class WebConfigTest extends DatabaseTestCase
         $catalog = config(WebConfig::class)->keys;
 
         $this->assertSame(array_keys($catalog), array_column($items, 'config_name'));
-        $this->assertCount(42, $items, '24 key baseline + pdf_header_nama_unit (Slip Gaji) + 10 key potongan tukin/uang makan + 7 key jam kerja Fase 5A');
+        $this->assertCount(43, $items, '24 key baseline + pdf_header_nama_unit (Slip Gaji) + 10 key potongan tukin/uang makan + 7 key jam kerja Fase 5A');
 
         $byName = array_column($items, null, 'config_name');
         $this->assertTrue($byName['email_sent_time']['is_default']);

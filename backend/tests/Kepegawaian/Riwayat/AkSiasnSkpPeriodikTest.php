@@ -128,7 +128,7 @@ final class AkSiasnSkpPeriodikTest extends DatabaseTestCase
 
         $this->assertErrors(['berkas.f_arsip_1'], fn () => $this->engine()->ubah($this->admin, $this->nip, 'skp-periodik', $id, []));
         $this->assertErrors(['berkas.f_arsip_1'], fn () => $this->unggah($id, $this->berkasUji('skp.jpg', false)));
-        $this->assertErrors(['berkas.f_arsip_1'], fn () => $this->unggah($id, $this->berkasUji('skp.pdf', true, 1024 * 1024)));
+        $this->assertErrors(['berkas.f_arsip_1'], fn () => $this->unggah($id, $this->berkasUji('skp.pdf', true, 5 * 1024 * 1024)));
         $this->assertStatusApi(403, fn () => $this->engine()->ubah($this->adminSatker, $this->nip, 'skp-periodik', $id, [], ['f_arsip_1' => $this->berkasUji('skp.pdf')]));
 
         $row = $this->unggah($id, $this->berkasUji('skp.pdf'));

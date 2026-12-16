@@ -190,7 +190,7 @@ final class Ak extends RiwayatDefinisi
      */
     public function kolomBerkas(): array
     {
-        return [self::KOLOM_BERKAS => new AturanLampiran(0, true, 1, self::EKSTENSI)];
+        return [self::KOLOM_BERKAS => AturanLampiran::global(0, true, self::EKSTENSI)];
     }
 
     public function urutanTab(): int

@@ -42,8 +42,8 @@ final class ArsipDataUmum
     public static function aturan(int $idRiwayat): AturanLampiran
     {
         return $idRiwayat === self::KODE_STATUS
-            ? new AturanLampiran(self::KODE_STATUS, false, 5, ['jpg', 'jpeg', 'png', 'gif', 'pdf', 'doc', 'docx', 'xls', 'xlsx'])
-            : new AturanLampiran(self::KODE_ARSIP, false, 5, ['jpg', 'jpeg', 'png', 'pdf']);
+            ? AturanLampiran::global(self::KODE_STATUS, false, ['jpg', 'jpeg', 'png', 'gif', 'pdf', 'doc', 'docx', 'xls', 'xlsx'])
+            : AturanLampiran::global(self::KODE_ARSIP, false, ['jpg', 'jpeg', 'png', 'pdf']);
     }
 
     /**

@@ -122,8 +122,8 @@ final class Keluarga extends RiwayatDefinisi
     public function lampiran(): array
     {
         return [
-            new AturanLampiran(self::LAMPIRAN_BUKU_NIKAH, true, 5, self::EKSTENSI),
-            new AturanLampiran(self::LAMPIRAN_AKTE_ANAK, true, 5, self::EKSTENSI),
+            AturanLampiran::global(self::LAMPIRAN_BUKU_NIKAH, true, self::EKSTENSI),
+            AturanLampiran::global(self::LAMPIRAN_AKTE_ANAK, true, self::EKSTENSI),
         ];
     }
 

@@ -3,6 +3,7 @@
  * di FE), mker dikirim apa adanya, 4 berkas (2 MB) dengan galat 422 per kolom, role 1 memilih pegawai (pencarian server),
  * ubah (prefill, berkas yang sudah ada tidak wajib), dan halaman detail (data, stepper server, berkas, menu ⋮, galat).
  */
+import { terapkanBatasUnggah } from '@/shared/batasUnggah'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -109,6 +110,7 @@ async function isiDasar(): Promise<void> {
 }
 
 afterEach(() => {
+  terapkanBatasUnggah()
   document.body.innerHTML = ''
   vi.useRealTimers()
 })
@@ -226,7 +228,7 @@ describe('PmkFormDialog — simpan', () => {
 
     expect(q<HTMLInputElement>('[data-testid="pmk-instansi"] input')?.value).toBe('PT Contoh')
     expect(q('[data-testid="pmk-berkas-file_kontrak"]')?.textContent).toContain('Sudah ada')
-    // R2: judul grup "Berkas Wajib (maks. 2 MB)" tidak tampil di mode Ubah.
+    // R2: judul grup "Berkas Wajib (maks. 5 MB)" tidak tampil di mode Ubah.
     expect(q('[data-testid="pmk-berkas-judul-grup"]')).toBeNull()
     expect(q('[data-testid="pmk-berkas-file_paklaring"]')?.textContent).toContain('Wajib')
 
@@ -296,7 +298,7 @@ describe('PmkFormDialog — V5 (CR-252)', () => {
     // Putusan Horii (R1): label "Tanggal Mulai" dan judul grup berkas; tombol tetap "Simpan".
     expect(form.querySelector('[data-testid="pmk-tgl-awal"]')?.textContent).toContain('Tanggal Mulai')
     expect(form.querySelector('[data-testid="pmk-tgl-awal"]')?.textContent).not.toContain('Tanggal Awal')
-    expect(form.querySelector('[data-testid="pmk-berkas-judul-grup"]')?.textContent).toBe('Berkas Wajib (maks. 2 MB)')
+    expect(form.querySelector('[data-testid="pmk-berkas-judul-grup"]')?.textContent).toBe('Berkas Wajib (maks. 5 MB)')
     expect(simpan.textContent?.trim()).toBe('Simpan')
   })
 
@@ -307,17 +309,18 @@ describe('PmkFormDialog — V5 (CR-252)', () => {
     }
   })
 
-  it('R1 F-5: berkas lebih dari 2 MB ditolak inline di kolomnya dan tidak ikut dikirim', async () => {
+  it('R1 F-5: berkas melebihi batas Web Config ditolak inline di kolomnya dan tidak ikut dikirim', async () => {
     svc.create.mockResolvedValue(ITEM)
     await mountForm()
     await isiDasar()
-    const besar = new File([new Uint8Array(3 * 1024 * 1024)], 'kontrak-besar.pdf', { type: 'application/pdf' })
+    terapkanBatasUnggah(3)
+    const besar = new File([new Uint8Array(4 * 1024 * 1024)], 'kontrak-besar.pdf', { type: 'application/pdf' })
     const input = q<HTMLInputElement>('[data-testid="pmk-berkas-file_kontrak"] input[type="file"]')!
     Object.defineProperty(input, 'files', { value: [besar], configurable: true })
     input.dispatchEvent(new Event('change'))
     await flushPromises()
 
-    expect(q('[data-testid="pmk-berkas-file_kontrak"]')?.textContent).toContain('Ukuran berkas melebihi 2 MB.')
+    expect(q('[data-testid="pmk-berkas-file_kontrak"]')?.textContent).toContain('Ukuran berkas melebihi 3 MB.')
     expect(q('[data-testid="pmk-form-error"]')).toBeNull()
     q('[data-testid="pmk-form"]')?.dispatchEvent(new Event('submit'))
     await flushPromises()

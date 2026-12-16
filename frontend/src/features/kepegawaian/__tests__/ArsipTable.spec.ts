@@ -4,6 +4,7 @@
  * ConfirmDialog; disabled untuk lampiran terakhir kode wajib dan untuk semua baris selama satu aksi berjalan; 422
  * `errors.berkas` tampil), dan keadaan galat 403.
  */
+import { terapkanBatasUnggah } from '@/shared/batasUnggah'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -48,6 +49,7 @@ function lampiran(id: number, overrides: Partial<DocumentAttachment> = {}): Docu
 }
 
 afterEach(() => {
+  terapkanBatasUnggah()
   document.body.innerHTML = ''
 })
 enableAutoUnmount(afterEach)
@@ -55,6 +57,7 @@ enableAutoUnmount(afterEach)
 const pesanToast = (): string => useToast().items.value.map((t) => t.message).join(' | ')
 
 beforeEach(() => {
+  terapkanBatasUnggah(1)
   useToast().clear()
   for (const fn of Object.values(svc)) fn.mockReset()
   svc.list.mockResolvedValue([lampiran(1), lampiran(2, { file_size: 3 * 1024 * 1024 })])
