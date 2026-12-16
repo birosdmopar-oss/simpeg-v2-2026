@@ -330,6 +330,8 @@ final class DetailApprovalTest extends DatabaseTestCase
             return $this->jumlahKueri() - $mulai;
         };
 
+        // Bandingkan jumlah baris dengan kondisi cache aturan lampiran yang sama pada kedua pengukuran.
+        service('webConfigService')->batasUnggahMb();
         $satu = $hitung();
         $this->assertGreaterThan(0, $satu, 'penghitung kueri aktif');
 
