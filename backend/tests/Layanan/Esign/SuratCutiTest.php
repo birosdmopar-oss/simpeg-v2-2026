@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Tests\Layanan\Esign;
 
 use App\Exceptions\NotFoundException;
+use App\Interfaces\Kepegawaian\AttachmentServiceInterface;
 use App\Interfaces\PdfRendererInterface;
+use App\Libraries\Kepegawaian\Riwayat\AturanLampiran;
 use App\Libraries\Layanan\Cuti\CutiService;
 use App\Libraries\Layanan\Cuti\SuratCutiService;
 use App\Libraries\MasterData\WebConfigService;
@@ -86,6 +88,24 @@ final class SuratCutiTest extends DatabaseTestCase
         $this->assertSame(2, substr_count($kop, '<img src="@'), 'logo kiri dan kanan tertanam');
         $this->assertStringContainsString('border-top:1px solid #000000', $kop);
         $this->assertStringNotContainsString('<img src="@' . base64_encode((string) file_get_contents(KopResmi::logoBawaan(KopResmi::BERKAS_LOGO_KIRI))), $penangkap->dokumen->html, 'kop tidak masuk badan');
+    }
+
+    public function testPenerbitanSuratMemakaiBatasLimaMbSaatBatasUnggahSatuMb(): void
+    {
+        service('webConfigService')->set('batas_unggah_mb', ['config_value' => '1']);
+        ['id' => $id] = $this->cutiFinal();
+        $row          = $this->baris($id);
+
+        $lampiran = $this->createMock(AttachmentServiceInterface::class);
+        $lampiran->expects($this->once())->method('simpan')->with(
+            $row['nip'],
+            CutiService::ID_SURAT_BELUM_TTE,
+            $id,
+            $this->anything(),
+            $this->equalTo(new AturanLampiran(CutiService::ID_SURAT_BELUM_TTE, true, 5, ['pdf'])),
+        );
+
+        (new SuratCutiService($this->db, $lampiran))->terbitkanBelumTte($row);
     }
 
     public function testTerbitkanBelumTteMenyimpanSatuBerkasDanIdempoten(): void

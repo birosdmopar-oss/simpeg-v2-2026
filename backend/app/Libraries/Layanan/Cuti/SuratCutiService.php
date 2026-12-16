@@ -28,6 +28,9 @@ class SuratCutiService implements PenerbitSuratCutiInterface
     /** Kaki PDF cetak langsung (CR-211, keputusan Horii 02-12-2026 K-2; legacy "SIMPEG Kemenpar" `rwy/L_cuti.php:856`). */
     public const KAKI_CETAK = 'SIMPEG v2 Kemenpar';
 
+    /** PDF buatan server memakai batas tetap, terlepas dari Web Config batas_unggah_mb (CR-301 R1). */
+    private const BATAS_MB = 5;
+
     public function __construct(
         private readonly ?BaseConnection $db = null,
         private readonly ?AttachmentServiceInterface $lampiran = null,
@@ -234,7 +237,7 @@ class SuratCutiService implements PenerbitSuratCutiInterface
             // Berkas buatan server memakai jalur validasi & penyimpanan yang sama dengan unggahan.
             $berkas = new UploadedFile($path, $nama, 'application/pdf', (int) filesize($path), UPLOAD_ERR_OK);
 
-            return $this->lampiran()->simpan($nip, $kode, $id, $berkas, AturanLampiran::global($kode, true, ['pdf']));
+            return $this->lampiran()->simpan($nip, $kode, $id, $berkas, new AturanLampiran($kode, true, self::BATAS_MB, ['pdf']));
         } finally {
             @unlink($path);
         }

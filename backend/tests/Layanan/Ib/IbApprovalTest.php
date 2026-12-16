@@ -7,9 +7,12 @@ namespace Tests\Layanan\Ib;
 use App\Constants\Role;
 use App\Exceptions\ForbiddenException;
 use App\Exceptions\ValidationException;
+use App\Interfaces\Kepegawaian\AttachmentServiceInterface;
 use App\Libraries\Auth\AuthContext;
+use App\Libraries\Kepegawaian\Riwayat\AturanLampiran;
 use App\Libraries\Layanan\Ib\IbApprovalService;
 use App\Libraries\Layanan\Ib\IbService;
+use App\Libraries\Layanan\Ib\SuratIbService;
 use App\Libraries\Layanan\PetugasLayananService;
 use App\Libraries\Layanan\Studi\AturanStudi;
 use App\Libraries\Layanan\Studi\BerkasStudi;
@@ -75,6 +78,24 @@ final class IbApprovalTest extends DatabaseTestCase
         $this->assertCount(1, $detail['surat']);
         $this->assertTrue($detail['aksi']['unduh_surat']);
         $this->assertSame('Izin Belajar Disetujui', end($this->notif->kirim)['judul']);
+    }
+
+    public function testPenerbitanSuratMemakaiBatasLimaMbSaatBatasUnggahSatuMb(): void
+    {
+        service('webConfigService')->set('batas_unggah_mb', ['config_value' => '1']);
+        $id  = $this->ajukan();
+        $row = $this->db->table('riwayat_ib')->where('id_riwayat_ib', $id)->get()->getRowArray();
+
+        $lampiran = $this->createMock(AttachmentServiceInterface::class);
+        $lampiran->expects($this->once())->method('simpan')->with(
+            $row['nip'],
+            BerkasStudi::KODE_SURAT_IB,
+            $id,
+            $this->anything(),
+            $this->equalTo(new AturanLampiran(BerkasStudi::KODE_SURAT_IB, true, 5, ['pdf'])),
+        );
+
+        (new SuratIbService($this->db, $lampiran))->buatDanSimpan($row);
     }
 
     public function testSetujuiTanpaDataSkIbDitolak(): void

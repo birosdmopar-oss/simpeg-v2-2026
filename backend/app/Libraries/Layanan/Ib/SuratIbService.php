@@ -27,6 +27,9 @@ use RuntimeException;
  */
 class SuratIbService
 {
+    /** PDF buatan server memakai batas tetap, terlepas dari Web Config batas_unggah_mb (CR-301 R1). */
+    private const BATAS_MB = 5;
+
     public function __construct(
         private readonly ?BaseConnection $db = null,
         private readonly ?AttachmentServiceInterface $lampiran = null,
@@ -52,7 +55,7 @@ class SuratIbService
             // Berkas buatan server memakai jalur validasi & penyimpanan yang sama dengan unggahan (ValidasiBerkas membaca
             // isi dari path sementara).
             $berkas = new UploadedFile($path, "surat_ib_{$nip}_{$id}.pdf", 'application/pdf', (int) filesize($path), UPLOAD_ERR_OK);
-            $this->lampiran()->simpan($nip, BerkasStudi::KODE_SURAT_IB, $id, $berkas, AturanLampiran::global(BerkasStudi::KODE_SURAT_IB, true, BerkasStudi::EKSTENSI_SK));
+            $this->lampiran()->simpan($nip, BerkasStudi::KODE_SURAT_IB, $id, $berkas, new AturanLampiran(BerkasStudi::KODE_SURAT_IB, true, self::BATAS_MB, BerkasStudi::EKSTENSI_SK));
         } finally {
             @unlink($path);
         }
