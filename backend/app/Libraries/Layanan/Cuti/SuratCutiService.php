@@ -25,8 +25,6 @@ use RuntimeException;
  */
 class SuratCutiService implements PenerbitSuratCutiInterface
 {
-    public const BATAS_MB = 5;
-
     /** Kaki PDF cetak langsung (CR-211, keputusan Horii 02-12-2026 K-2; legacy "SIMPEG Kemenpar" `rwy/L_cuti.php:856`). */
     public const KAKI_CETAK = 'SIMPEG v2 Kemenpar';
 
@@ -236,7 +234,7 @@ class SuratCutiService implements PenerbitSuratCutiInterface
             // Berkas buatan server memakai jalur validasi & penyimpanan yang sama dengan unggahan.
             $berkas = new UploadedFile($path, $nama, 'application/pdf', (int) filesize($path), UPLOAD_ERR_OK);
 
-            return $this->lampiran()->simpan($nip, $kode, $id, $berkas, new AturanLampiran($kode, true, self::BATAS_MB, ['pdf']));
+            return $this->lampiran()->simpan($nip, $kode, $id, $berkas, AturanLampiran::global($kode, true, ['pdf']));
         } finally {
             @unlink($path);
         }

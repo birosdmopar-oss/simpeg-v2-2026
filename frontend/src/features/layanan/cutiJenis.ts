@@ -11,4 +11,4 @@ export const DURASI_OPSI = [
 ]
 
 /** Lampiran bukti cuti: 5 MB, jpg/jpeg/png/gif/pdf (PRD §6.2.3 `file_bukti`). */
-export const BERKAS_BUKTI = { allowed: ['jpg', 'jpeg', 'png', 'gif', 'pdf'], maxMb: 5 } as const
+export const BERKAS_BUKTI = { allowed: ['jpg', 'jpeg', 'png', 'gif', 'pdf'] } as const

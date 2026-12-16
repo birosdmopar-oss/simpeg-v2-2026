@@ -52,7 +52,7 @@ class SuratIbService
             // Berkas buatan server memakai jalur validasi & penyimpanan yang sama dengan unggahan (ValidasiBerkas membaca
             // isi dari path sementara).
             $berkas = new UploadedFile($path, "surat_ib_{$nip}_{$id}.pdf", 'application/pdf', (int) filesize($path), UPLOAD_ERR_OK);
-            $this->lampiran()->simpan($nip, BerkasStudi::KODE_SURAT_IB, $id, $berkas, new AturanLampiran(BerkasStudi::KODE_SURAT_IB, true, BerkasStudi::BATAS_MB, BerkasStudi::EKSTENSI_SK));
+            $this->lampiran()->simpan($nip, BerkasStudi::KODE_SURAT_IB, $id, $berkas, AturanLampiran::global(BerkasStudi::KODE_SURAT_IB, true, BerkasStudi::EKSTENSI_SK));
         } finally {
             @unlink($path);
         }

@@ -26,11 +26,10 @@ const emit = defineEmits<{ 'update:open': [value: boolean] }>()
 
 const KODE_ARSIP = 38
 const KODE_STATUS = 37
-const ATURAN_ARSIP: AturanLampiran = { id_riwayat: KODE_ARSIP, wajib: false, batas_mb: 5, ekstensi: ['jpg', 'jpeg', 'png', 'pdf'] }
-const ATURAN_STATUS: AturanLampiran = {
+const ATURAN_ARSIP: Omit<AturanLampiran, 'batas_mb'> = { id_riwayat: KODE_ARSIP, wajib: false, ekstensi: ['jpg', 'jpeg', 'png', 'pdf'] }
+const ATURAN_STATUS: Omit<AturanLampiran, 'batas_mb'> = {
   id_riwayat: KODE_STATUS,
   wajib: false,
-  batas_mb: 5,
   ekstensi: ['jpg', 'jpeg', 'png', 'gif', 'pdf', 'doc', 'docx', 'xls', 'xlsx'],
 }
 const JENIS = [

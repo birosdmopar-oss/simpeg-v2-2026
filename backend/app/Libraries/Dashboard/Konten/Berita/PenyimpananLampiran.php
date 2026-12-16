@@ -23,7 +23,6 @@ final class PenyimpananLampiran
 
     public const MIME = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'gif' => 'image/gif', 'pdf' => 'application/pdf'];
 
-    private const MAKS_MB = 5;
 
     private readonly LocalStorageAdapter $adapter;
 
@@ -39,7 +38,7 @@ final class PenyimpananLampiran
      */
     public function periksa(UploadedFile $berkas): array
     {
-        $hasil = ValidasiBerkas::periksa($berkas, new AturanLampiran(0, false, self::MAKS_MB, self::EKSTENSI), 'lampiran');
+        $hasil = ValidasiBerkas::periksa($berkas, AturanLampiran::global(0, false, self::EKSTENSI), 'lampiran');
 
         return ['isi' => $hasil['isi'], 'ekstensi' => $hasil['ekstensi']];
     }

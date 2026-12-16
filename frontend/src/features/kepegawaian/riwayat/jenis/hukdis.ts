@@ -35,6 +35,6 @@ export default defineRiwayatJenis({
     A('keterangan', 'Keterangan', { max: 255 }),
   ],
   // Hukdis::lampiran(): SK wajib (saat tambah, dan saat ubah bila belum ada); 5 MB.
-  lampiran: [{ id_riwayat: 7, label: 'SK Hukuman Disiplin', wajib: true, batas_mb: 5, ekstensi: ['jpg', 'jpeg', 'png', 'gif', 'pdf'] }],
+  lampiran: [{ id_riwayat: 7, label: 'SK Hukuman Disiplin', wajib: true, ekstensi: ['jpg', 'jpeg', 'png', 'gif', 'pdf'] }],
   // Hapus hanya role 1 (Hukdis::izin, ikut legacy) → can_delete role 3 false; tidak perlu kunci per baris.
 })

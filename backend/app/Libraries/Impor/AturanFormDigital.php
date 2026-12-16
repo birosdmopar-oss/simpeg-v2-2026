@@ -146,7 +146,7 @@ final class AturanFormDigital
                     break;
 
                 case 'file':
-                    $q += ['tipe' => 'berkas', 'berkas' => ['tipe' => SkemaForm::TIPE_BERKAS, 'maks_mb' => SkemaForm::MAKS_MB_BERKAS]];
+                    $q += ['tipe' => 'berkas', 'berkas' => ['tipe' => SkemaForm::TIPE_BERKAS, 'maks_mb' => max(SkemaForm::PILIHAN_MB)]];
 
                     break;
 

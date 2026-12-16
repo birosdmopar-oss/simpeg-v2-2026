@@ -29,7 +29,6 @@ final class PenyimpananDibo
         'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     ];
 
-    private const MAKS_MB = 5;
 
     private readonly LocalStorageAdapter $adapter;
 
@@ -45,7 +44,7 @@ final class PenyimpananDibo
      */
     public function periksa(UploadedFile $berkas, string $field): array
     {
-        $hasil = ValidasiBerkas::periksa($berkas, new AturanLampiran(0, false, self::MAKS_MB, self::EKSTENSI), $field);
+        $hasil = ValidasiBerkas::periksa($berkas, AturanLampiran::global(0, false, self::EKSTENSI), $field);
 
         return ['isi' => $hasil['isi'], 'ekstensi' => $hasil['ekstensi']];
     }

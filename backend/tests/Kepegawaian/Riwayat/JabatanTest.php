@@ -594,8 +594,7 @@ final class JabatanTest extends DatabaseTestCase
      */
     public function testNamaInstansiMemakaiWebConfigTerbaruBukanCache(): void
     {
-        $this->db->table('web_config')->where('config_name', 'nama_kementerian')->delete();
-        $this->db->table('web_config')->insert(['config_name' => 'nama_kementerian', 'config_value' => 'Kementerian Lama']);
+        service('webConfigService')->set('nama_kementerian', ['config_value' => 'Kementerian Lama']);
         $this->assertSame('Kementerian Lama', service('webConfigService')->mentah()['nama_kementerian'], 'cache terisi nilai lama');
 
         $this->db->table('web_config')->where('config_name', 'nama_kementerian')->update(['config_value' => 'Kementerian Baru']);

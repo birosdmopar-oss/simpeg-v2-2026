@@ -67,7 +67,7 @@ const uji: RiwayatJenisConfig = {
   lampiran: [],
   pilihStatusSaatUbah: undefined,
 }
-const ujiBerlampiran: RiwayatJenisConfig = { ...uji, lampiran: [{ id_riwayat: 14, label: 'Ijazah', wajib: true, batas_mb: 5, ekstensi: ['pdf'] }] }
+const ujiBerlampiran: RiwayatJenisConfig = { ...uji, lampiran: [{ id_riwayat: 14, label: 'Ijazah', wajib: true, ekstensi: ['pdf'] }] }
 
 function akun(level: RoleCode): User {
   return {

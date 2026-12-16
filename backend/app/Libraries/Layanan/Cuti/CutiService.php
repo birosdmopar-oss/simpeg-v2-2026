@@ -1555,7 +1555,7 @@ class CutiService
 
     private function aturanLampiran(): AturanLampiran
     {
-        return new AturanLampiran(self::ID_LAMPIRAN, false, 5, ['jpg', 'jpeg', 'png', 'gif', 'pdf']);
+        return AturanLampiran::global(self::ID_LAMPIRAN, false, ['jpg', 'jpeg', 'png', 'gif', 'pdf']);
     }
 
     private function wajibRoleRoute(AuthContext $auth): void

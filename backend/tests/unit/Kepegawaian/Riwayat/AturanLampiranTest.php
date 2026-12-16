@@ -26,13 +26,13 @@ final class AturanLampiranTest extends CIUnitTestCase
         $this->assertSame(['id_riwayat' => 14, 'wajib' => true, 'batas_mb' => 2, 'ekstensi' => ['pdf', 'jpg']], $aturan->toArray());
     }
 
-    public function testBatasMbHanya125(): void
+    public function testRentangBatasMb(): void
     {
-        foreach ([1, 2, 5] as $mb) {
+        foreach (range(1, 10) as $mb) {
             $this->assertSame($mb, (new AturanLampiran(1, false, $mb, ['pdf']))->batasMb);
         }
 
-        foreach ([0, 3, 4, 10] as $mb) {
+        foreach ([0, 11] as $mb) {
             try {
                 new AturanLampiran(1, false, $mb, ['pdf']);
                 $this->fail("batas {$mb} MB harus ditolak");

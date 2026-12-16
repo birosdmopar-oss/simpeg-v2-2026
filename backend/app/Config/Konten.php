@@ -13,9 +13,6 @@ use CodeIgniter\Config\BaseConfig;
  */
 class Konten extends BaseConfig
 {
-    /** Ukuran maksimum gambar (MB) — salah satu dari 1, 2, 5 (AturanLampiran). */
-    public int $gambarMaksMb = 5;
-
     /**
      * @var list<string>
      */

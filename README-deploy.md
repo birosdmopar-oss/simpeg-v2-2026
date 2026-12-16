@@ -993,6 +993,8 @@ Berkas terbesar yang diterima endpoint `/api/` = **5 MB per berkas**: lampiran r
 | PHP `upload_max_filesize` | `11M` | Ikut kebutuhan terbesar (PDF e-sign 10 MB, §1c); PHP satu nilai untuk semua lokasi. |
 | PHP `post_max_size` | `13M` | ≥ total body terbesar (§1c); harus ≥ `upload_max_filesize`. |
 
+Web Config **Batas ukuran unggah (MB)** berlaku per berkas (bawaan 5 MB, rentang 1–10 MB). Untuk mendukung lebih dari 10 MB, naikkan batas aplikasi, Nginx `client_max_body_size`, serta PHP `upload_max_filesize` dan `post_max_size`. Hitung ukuran total untuk formulir dengan beberapa berkas.
+
 **Di blok mana `client_max_body_size` dipasang.** Nginx memeriksa batas body di `location` yang **akhirnya menangani** request.
 `location /api/`, `location /simapi/`, dan `location /services/` pada contoh §1 hanya `try_files … /index.php$is_args$args` (internal
 redirect, §1j), jadi semuanya berakhir di `location ~ ^/(api/)?index\.php` (fastcgi_pass). Batas yang dipasang di blok prefix yang tidak

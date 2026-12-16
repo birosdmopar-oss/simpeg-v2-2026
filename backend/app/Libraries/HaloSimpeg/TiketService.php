@@ -782,7 +782,7 @@ final class TiketService extends MasterHaloSimpeg
         }
 
         try {
-            $hasil = ValidasiBerkas::periksa($arsip, new AturanLampiran(0, false, $this->config->lampiranMaksMb, $this->config->lampiranEkstensi), 'arsip');
+            $hasil = ValidasiBerkas::periksa($arsip, AturanLampiran::global(0, false, $this->config->lampiranEkstensi), 'arsip');
         } catch (ValidationException $e) {
             $errors['arsip'] = (string) ($e->getErrors()['arsip'][0] ?? $e->getMessage());
 

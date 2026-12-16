@@ -20,7 +20,6 @@ export interface UsulanConfig {
   titleMenurutJenisKelamin: { 1: string; 2: string } | null
   fields: FieldDef[]
   berkas: BerkasKolomDef[]
-  batas_mb: number
   ekstensi: string[]
 }
 
@@ -49,7 +48,6 @@ export const USULAN_KARPEG: UsulanConfig = {
     { kolom: 'file_5', label: 'Pas Foto', wajib: true },
     { kolom: 'file_surat_hilang', label: 'Surat Keterangan Hilang', wajib: true, wajibBila: { field: 'jenis_permohonan', in: ['Karena Kehilangan'] } },
   ],
-  batas_mb: 5,
   ekstensi: EKSTENSI,
 }
 
@@ -68,6 +66,5 @@ export const USULAN_KARISKARSU: UsulanConfig = {
     { kolom: 'file_surat_hilang', label: 'Surat Keterangan Hilang', wajib: false },
     { kolom: 'file_alasan', label: 'Akta Kematian/Surat Cerai', wajib: false },
   ],
-  batas_mb: 5,
   ekstensi: EKSTENSI,
 }

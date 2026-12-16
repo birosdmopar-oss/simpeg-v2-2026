@@ -90,7 +90,7 @@ final class KonketService implements KonketServiceInterface
 
     public static function aturanBerkas(): AturanLampiran
     {
-        return new AturanLampiran(0, true, 5, self::EKSTENSI);
+        return AturanLampiran::global(0, true, self::EKSTENSI);
     }
 
     public function daftar(AuthContext $auth, array $filter = []): array

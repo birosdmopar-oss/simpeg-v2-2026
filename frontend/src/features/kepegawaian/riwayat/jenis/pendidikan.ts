@@ -40,9 +40,9 @@ export default defineRiwayatJenis({
   ],
   // Pendidikan::lampiran(): Ijazah wajib (saat tambah, dan saat ubah bila belum ada), lainnya opsional; 5 MB.
   lampiran: [
-    { id_riwayat: 14, label: 'Ijazah', wajib: true, batas_mb: 5, ekstensi: EKSTENSI },
-    { id_riwayat: 39, label: 'SK Pencantuman Gelar', wajib: false, batas_mb: 5, ekstensi: EKSTENSI },
-    { id_riwayat: 40, label: 'Transkrip Nilai', wajib: false, batas_mb: 5, ekstensi: EKSTENSI },
+    { id_riwayat: 14, label: 'Ijazah', wajib: true, ekstensi: EKSTENSI },
+    { id_riwayat: 39, label: 'SK Pencantuman Gelar', wajib: false, ekstensi: EKSTENSI },
+    { id_riwayat: 40, label: 'Transkrip Nilai', wajib: false, ekstensi: EKSTENSI },
   ],
   // Pendidikan::rolePilihStatusSaatUbah() — legacy pendidikan/form.php:59-76 (keputusan user 12-10-2026).
   pilihStatusSaatUbah: [Role.SUPER_ADMIN],

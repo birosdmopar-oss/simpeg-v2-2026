@@ -25,7 +25,6 @@ const props = defineProps<{ open: boolean; row: DiboRow | null; opsiJenis: Selec
 const emit = defineEmits<{ 'update:open': [value: boolean]; saved: [row: DiboRow] }>()
 
 const BERKAS_EKSTENSI = ['pdf', 'xls', 'xlsx', 'doc', 'docx']
-const BERKAS_MAKS_MB = 5
 const NOMOR_BERKAS = [1, 2, 3] as const
 
 const isEdit = computed(() => props.row !== null)
@@ -129,7 +128,6 @@ async function onSubmit(): Promise<void> {
             <UiFileField
               :label="`Berkas ${no}${no === 1 ? '' : ' (opsional)'}`"
               :allowed="BERKAS_EKSTENSI"
-              :max-mb="BERKAS_MAKS_MB"
               :hint="isEdit && ada(no) ? 'Sudah ada berkas. Pilih berkas baru untuk menggantinya.' : 'PDF, XLS, XLSX, DOC, atau DOCX'"
               :disabled="submitting"
               @change="pilih(no, $event)"

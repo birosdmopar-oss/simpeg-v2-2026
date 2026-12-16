@@ -5,9 +5,11 @@
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { terapkanBatasUnggah } from '@/shared/batasUnggah'
 import UiFileField from '../UiFileField.vue'
 
 afterEach(() => {
+  terapkanBatasUnggah()
   document.body.innerHTML = ''
 })
 enableAutoUnmount(afterEach)
@@ -25,6 +27,13 @@ async function lepas(wrapper: ReturnType<typeof pasang>, file: File): Promise<vo
 }
 
 describe('UiFileField', () => {
+  it('mengikuti perubahan batas Web Config saat kolom terbuka', async () => {
+    const w = mount(UiFileField, { props: { label: 'Arsip', allowed: ['pdf'] } })
+    terapkanBatasUnggah(3)
+    await lepas(w, new File([new Uint8Array(3 * 1024 * 1024 + 1)], 'arsip.pdf'))
+    expect(w.get('[role="alert"]').text()).toBe('Ukuran berkas melebihi 3 MB.')
+  })
+
   it('seret-lepas gambar → change + pratinjau gambar; PDF → nama & ukuran', async () => {
     const w = pasang()
     const png = new File(['x'], 'foto.png', { type: 'image/png' })

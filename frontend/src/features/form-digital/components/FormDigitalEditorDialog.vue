@@ -5,6 +5,7 @@
  * Form yang sudah memiliki jawaban TERKUNCI pertanyaannya (Q7-25): area pertanyaan baca-saja; server tetap menolak 409.
  * Label/opsi teks polos; validasi mengikat di server (422 per field ditampilkan).
  */
+import { batasUnggahMb } from '@/shared/batasUnggah'
 import { ArrowDown, ArrowUp, Plus, Trash2, X } from 'lucide-vue-next'
 import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
 import { computed, reactive, ref, watch } from 'vue'
@@ -46,7 +47,6 @@ interface DrafPertanyaan {
 }
 
 const OPSI_TIPE: SelectOption[] = TIPE_PERTANYAAN.map((t) => ({ value: t.value, label: t.label }))
-const OPSI_MB: SelectOption[] = ['1', '2', '5'].map((v) => ({ value: v, label: `${v} MB` }))
 
 const form = reactive({ judul_form: '', tgl_mulai: '', tgl_akhir: '', order: '1', keterangan: '' })
 const target = ref<TargetForm>({ unit_satker: [], pegawai: [], kecuali: [] })
@@ -54,6 +54,11 @@ const labelPegawai = ref<Record<string, string>>({})
 const pertanyaan = ref<DrafPertanyaan[]>([])
 const opsiUnitSatker = ref<SelectOption[]>([])
 const terkunci = ref(false)
+const pilihanMb = computed(() => [1, 2, 5].filter((mb) => terkunci.value || mb <= batasUnggahMb.value))
+const opsiMb = computed<SelectOption[]>(() => pilihanMb.value.map((mb) => ({
+  value: String(mb),
+  label: String(mb) + ' MB',
+})))
 const memuat = ref(false)
 const menyimpan = ref(false)
 const galat = ref<Record<string, string>>({})
@@ -63,7 +68,7 @@ let urut = 0
 const isEdit = computed(() => props.idForm !== null)
 
 function drafBaru(tipe: TipePertanyaan = 'teks'): DrafPertanyaan {
-  return { kunci: ++urut, id: '', tipe, label: '', wajib: false, bantuan: '', opsiTeks: '', min: '', maksAngka: '', berkasTipe: ['pdf'], maksMb: '2' }
+  return { kunci: ++urut, id: '', tipe, label: '', wajib: false, bantuan: '', opsiTeks: '', min: '', maksAngka: '', berkasTipe: ['pdf'], maksMb: String(Math.min(2, batasUnggahMb.value)) }
 }
 
 function dariPertanyaan(p: Pertanyaan): DrafPertanyaan {
@@ -77,7 +82,7 @@ function dariPertanyaan(p: Pertanyaan): DrafPertanyaan {
     min: p.min === undefined ? '' : String(p.min),
     maksAngka: p.maks_angka === undefined ? '' : String(p.maks_angka),
     berkasTipe: p.berkas?.tipe ?? ['pdf'],
-    maksMb: String(p.berkas?.maks_mb ?? 2),
+    maksMb: String(Math.max(...pilihanMb.value.filter((mb) => mb <= (p.berkas?.maks_mb ?? 2)), 1)),
   }
 }
 
@@ -120,8 +125,8 @@ watch(open, async (buka) => {
       Object.assign(form, { judul_form: d.judul_form, tgl_mulai: d.tgl_mulai, tgl_akhir: d.tgl_akhir, order: String(d.order), keterangan: d.keterangan ?? '' })
       target.value = { unit_satker: d.target.unit_satker, pegawai: d.target.pegawai, kecuali: d.target.kecuali }
       labelPegawai.value = d.target.label_pegawai ?? {}
-      pertanyaan.value = d.form.pertanyaan.map(dariPertanyaan)
       terkunci.value = d.terkunci
+      pertanyaan.value = d.form.pertanyaan.map(dariPertanyaan)
     }
   } catch (e) {
     formError.value = isApiError(e) ? e.message : 'Gagal memuat form.'
@@ -288,7 +293,7 @@ async function simpan(): Promise<void> {
                     />
                   </div>
                   <p v-if="err(`form.pertanyaan.${i}.berkas.tipe`)" class="text-body2 text-danger">{{ err(`form.pertanyaan.${i}.berkas.tipe`) }}</p>
-                  <UiSelect v-model="d.maksMb" label="Ukuran maksimal" :options="OPSI_MB" :disabled="terkunci" class="w-40" />
+                  <UiSelect v-model="d.maksMb" label="Ukuran maksimal" :options="opsiMb" :disabled="terkunci" class="w-40" />
                 </div>
                 <UiCheckbox v-model="d.wajib" label="Wajib diisi" :disabled="terkunci" />
               </div>

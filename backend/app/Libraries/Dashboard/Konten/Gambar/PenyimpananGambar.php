@@ -39,7 +39,7 @@ final class PenyimpananGambar
      */
     public function periksa(UploadedFile $berkas, JenisGambar $jenis): array
     {
-        $aturan = new AturanLampiran(0, false, $this->config->gambarMaksMb, $this->config->gambarEkstensi);
+        $aturan = AturanLampiran::global(0, false, $this->config->gambarEkstensi);
         $hasil  = ValidasiBerkas::periksa($berkas, $aturan, 'berkas');
 
         $info = @getimagesizefromstring($hasil['isi']);

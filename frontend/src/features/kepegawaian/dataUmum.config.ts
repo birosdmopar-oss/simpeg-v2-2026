@@ -20,7 +20,7 @@ export const JENIS_KERABAT: FieldOption[] = ['Orang Tua', 'Suami/Istri', 'Saudar
 export const FOTO_SLOT = 0
 
 export function fotoLampiran(): LampiranDef {
-  return { id_riwayat: FOTO_SLOT, label: 'Foto Pegawai', wajib: true, batas_mb: 5, ekstensi: ['jpg', 'jpeg', 'png'] }
+  return { id_riwayat: FOTO_SLOT, label: 'Foto Pegawai', wajib: true, ekstensi: ['jpg', 'jpeg', 'png'] }
 }
 
 const LAIN = (kode: string): FieldOption[] => [{ value: kode, label: 'LAIN-LAIN' }]

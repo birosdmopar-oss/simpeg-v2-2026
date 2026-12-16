@@ -94,7 +94,7 @@ final class PmkPengajuanTest extends DatabaseTestCase
         [, $auth] = $this->aktorStudi(Role::PEGAWAI);
         $berkas   = $this->berkasPmk();
         unset($berkas['file_slip_gaji']);
-        $berkas['file_surat_phk'] = $this->berkasPdf('besar.pdf', 3 * 1024 * 1024);
+        $berkas['file_surat_phk'] = $this->berkasPdf('besar.pdf', 6 * 1024 * 1024);
 
         $errors = $this->galat(fn () => (new PmkPengajuanService())->tambah($auth, $this->isianPmk(['jenis_pmk' => 'Lainnya', 'tgl_akhir' => '2009-12-31', 'mker_th' => '']), $berkas));
 

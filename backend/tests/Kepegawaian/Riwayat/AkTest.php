@@ -268,7 +268,7 @@ final class AkTest extends DatabaseTestCase
     {
         $this->assertErrors(['berkas.file_pak'], fn () => $this->engine()->tambah($this->admin, $this->nip, 'ak', $this->dataAk('2024-01-01', '2024-06-30')));
         $this->assertErrors(['berkas.file_pak'], fn () => $this->tambah($this->dataAk('2024-01-01', '2024-06-30'), $this->berkasUji('pak.txt', false)));
-        $this->assertErrors(['berkas.file_pak'], fn () => $this->tambah($this->dataAk('2024-01-01', '2024-06-30'), $this->berkasUji('pak.pdf', true, 1024 * 1024)));
+        $this->assertErrors(['berkas.file_pak'], fn () => $this->tambah($this->dataAk('2024-01-01', '2024-06-30'), $this->berkasUji('pak.pdf', true, 5 * 1024 * 1024)));
     }
 
     public function testUbahAdminMenyetujuiDanMenghitungUlang(): void

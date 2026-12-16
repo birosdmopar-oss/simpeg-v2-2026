@@ -63,9 +63,6 @@ class HaloSimpeg extends BaseConfig
     /** Potongan isi pesan terakhir di daftar (code point). */
     public int $panjangPotongan = 100;
 
-    /** Lampiran tiket/pesan: 5 MB, 9 ekstensi legacy [K `LS:963-975`] (BP8-5). */
-    public int $lampiranMaksMb = 5;
-
     /** @var list<string> */
     public array $lampiranEkstensi = ['jpg', 'jpeg', 'png', 'gif', 'pdf', 'doc', 'docx', 'xls', 'xlsx'];
 

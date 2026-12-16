@@ -25,7 +25,7 @@ import { kolomSkStudi, type StudiIsian, type StudiItem, type StudiOpsi, type Stu
 const props = defineProps<{ open: boolean; row: StudiItem | null; cfg: StudiConfig; service: StudiService }>()
 const emit = defineEmits<{ 'update:open': [value: boolean]; saved: [] }>()
 
-const BERKAS = { allowed: ['jpg', 'jpeg', 'png', 'gif', 'pdf', 'doc', 'docx'], maxMb: 5 } as const
+const BERKAS = { allowed: ['jpg', 'jpeg', 'png', 'gif', 'pdf', 'doc', 'docx'] } as const
 const KOLOM_TETAP = ['nip', 'id_jenjang_pendidikan', 'institusi_pendidikan', 'jurusan_pendidikan', 'lokasi_pendidikan', 'lembaga_yang_mendanai', 'up', 'tgl_mulai', 'tgl_akhir', 'dalam_negeri', 'tembusan', 'keterangan', 'status']
 
 const auth = useAuthStore()
@@ -248,7 +248,6 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
             appearance="dropzone"
             :label="opsi.berkas_wajib && !edit ? `${slot.label} *` : slot.label"
             :allowed="[...BERKAS.allowed]"
-            :max-mb="BERKAS.maxMb"
             :hint="opsi.berkas_wajib && !edit ? 'Wajib diunggah.' : ''"
             :data-testid="`${cfg.testid}-berkas-${slot.tag}`"
             @change="(f: File | null) => (berkas[slot.tag] = f ?? undefined)"

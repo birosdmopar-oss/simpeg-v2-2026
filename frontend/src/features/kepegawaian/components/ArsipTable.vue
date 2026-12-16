@@ -13,6 +13,7 @@
  * 422 dari server (mis. hitungan di server berbeda) tampil dengan pesan `errors.berkas`-nya.
  * Aksi baris lewat menu ⋮ (AGENTS.md §1): Unduh → Hapus.
  */
+import { batasUnggahMb } from '@/shared/batasUnggah'
 import { FileSearch, FileText, Upload } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
@@ -32,7 +33,7 @@ const props = withDefaults(
     nip: string
     target: LampiranTarget
     /** Aturan kode ini (jenis & batas untuk petunjuk/cek awal); null = tanpa cek awal. */
-    aturan?: AturanLampiran | null
+    aturan?: Omit<AturanLampiran, 'batas_mb'> | null
     canUpload?: boolean
     canDelete?: boolean
     /** Judul kecil di atas tabel, mis. "Arsip Ijazah". */
@@ -64,7 +65,7 @@ const fileInput = ref<HTMLInputElement | null>(null)
 
 const accept = computed(() => (props.aturan ? props.aturan.ekstensi.map((ext) => `.${ext}`).join(',') : undefined))
 const hint = computed(() =>
-  props.aturan ? `Jenis ${props.aturan.ekstensi.map((e) => e.toUpperCase()).join(', ')}, maksimal ${props.aturan.batas_mb} MB.` : '',
+  props.aturan ? `Jenis ${props.aturan.ekstensi.map((e) => e.toUpperCase()).join(', ')}, maksimal ${batasUnggahMb.value} MB.` : '',
 )
 
 let requestId = 0
@@ -161,8 +162,8 @@ async function unggah(file: File): Promise<void> {
       toast.error(salahJenis)
       return
     }
-    if (file.size > aturan.batas_mb * 1024 * 1024) {
-      toast.error(`Ukuran berkas melebihi ${aturan.batas_mb} MB.`)
+    if (file.size > batasUnggahMb.value * 1024 * 1024) {
+      toast.error(`Ukuran berkas melebihi ${batasUnggahMb.value} MB.`)
       return
     }
   }

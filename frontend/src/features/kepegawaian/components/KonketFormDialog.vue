@@ -210,7 +210,6 @@ const status = (k: string): 'default' | 'error' => (errors.value[k] ? 'error' : 
             <UiFileField
               :label="`Berkas Bukti${row?.ada_berkas ? ' (sudah ada; pilih untuk mengganti)' : ' *'}`"
               :allowed="EKSTENSI"
-              :max-mb="5"
               @change="(f) => (berkas = f)"
             />
             <span v-if="errors.file_bukti" role="alert" class="mt-1 block text-caption text-danger">{{ errors.file_bukti }}</span>

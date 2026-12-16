@@ -91,7 +91,7 @@ final class SkpPeriodik extends RiwayatDefinisi
      */
     public function kolomBerkas(): array
     {
-        return [self::KOLOM_ARSIP => new AturanLampiran(0, true, 1, ['pdf'])];
+        return [self::KOLOM_ARSIP => AturanLampiran::global(0, true, ['pdf'])];
     }
 
     public function urutanTab(): int

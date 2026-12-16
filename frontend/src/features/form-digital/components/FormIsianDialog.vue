@@ -13,6 +13,7 @@
  * - CR-214 (putusan Horii 03-12): Enter di kotak satu baris (teks, angka, tanggal) TIDAK mengirim kuesioner — kuesioner
  *   hanya dikirim lewat tombol Simpan. Enter di textarea tetap baris baru; Enter/Spasi pada tombol tetap berfungsi.
  */
+import { batasUnggahMb } from '@/shared/batasUnggah'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
 import { computed, reactive, ref, useId, watch } from 'vue'
 
@@ -243,7 +244,7 @@ const opsiRadio = (p: Pertanyaan) => (p.opsi ?? []).map((o) => ({ value: o, labe
               <UiFileField
                 :label="p.wajib ? `${p.label} *` : p.label"
                 :allowed="p.berkas?.tipe ?? []"
-                :max-mb="p.berkas?.maks_mb ?? 5"
+                :max-mb="Math.min(p.berkas?.maks_mb ?? batasUnggahMb, batasUnggahMb)"
                 :hint="p.bantuan ?? ''"
                 @change="(f: File | null) => (berkas[p.id] = f)"
               />

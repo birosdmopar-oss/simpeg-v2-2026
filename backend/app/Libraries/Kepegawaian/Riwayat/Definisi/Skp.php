@@ -153,7 +153,7 @@ final class Skp extends RiwayatDefinisi
      */
     public function lampiran(): array
     {
-        return [new AturanLampiran(self::LAMPIRAN_SKP, true, 5, self::EKSTENSI)];
+        return [AturanLampiran::global(self::LAMPIRAN_SKP, true, self::EKSTENSI)];
     }
 
     public function urutanTab(): int

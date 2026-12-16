@@ -17,7 +17,7 @@ import { UiFileField } from '@/shared/ui'
 import UiButton from '@/shared/ui/UiButton.vue'
 import UiTextField from '@/shared/ui/UiTextField.vue'
 
-import { GAMBAR_EKSTENSI, GAMBAR_MAKS_MB, kelolaService } from '../services/kelola.service'
+import { GAMBAR_EKSTENSI, kelolaService } from '../services/kelola.service'
 import type { JenisKontenGambar, KontenGambarForm, KontenGambarRow, SpesifikasiTarget } from '../types'
 import type { HasilPegawai } from './PencarianPegawai.vue'
 import TargetPicker from './TargetPicker.vue'
@@ -177,7 +177,6 @@ async function onSubmit(): Promise<void> {
             <UiFileField
               label="Gambar"
               :allowed="GAMBAR_EKSTENSI"
-              :max-mb="GAMBAR_MAKS_MB"
               :hint="isEdit ? 'Kosongkan bila gambar tidak diganti.' : 'Gambar yang ditampilkan'"
               :disabled="submitting"
               @change="berkas = $event"

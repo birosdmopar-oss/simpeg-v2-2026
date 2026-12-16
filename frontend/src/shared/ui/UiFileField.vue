@@ -20,6 +20,7 @@
  *
  * Reusable.
  */
+import { batasUnggahMb } from '@/shared/batasUnggah'
 import { CircleAlert, File as FileIcon, FileText, Paperclip, Upload } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, ref, useId } from 'vue'
 
@@ -31,7 +32,7 @@ const props = withDefaults(
     label: string
     /** Ekstensi tanpa titik, huruf kecil. */
     allowed: string[]
-    maxMb: number
+    maxMb?: number
     /** Baris pertama petunjuk, mis. "Berkas yang diunggah Arsip status". */
     hint?: string
     disabled?: boolean
@@ -54,6 +55,7 @@ const seret = ref(false)
 const pratinjau = ref<string | null>(null)
 const pdf = ref(false)
 
+const maksMb = computed(() => props.maxMb ?? batasUnggahMb.value)
 const accept = computed(() => props.allowed.map((ext) => `.${ext}`).join(','))
 const dropzone = computed(() => props.appearance === 'dropzone')
 const tombol = computed(() => props.appearance === 'tombol')
@@ -89,8 +91,8 @@ function proses(file: File | null): void {
   const salahJenis = fileExtensionError(file.name, props.allowed)
   if (salahJenis !== null) {
     error.value = salahJenis
-  } else if (file.size > props.maxMb * 1024 * 1024) {
-    error.value = `Ukuran berkas melebihi ${props.maxMb} MB.`
+  } else if (file.size > maksMb.value * 1024 * 1024) {
+    error.value = `Ukuran berkas melebihi ${maksMb.value} MB.`
   }
 
   if (error.value) {
@@ -256,7 +258,7 @@ function hapus(): void {
         Jenis berkas yang diperbolehkan <strong class="font-semibold">{{ allowed.join(', ') }}</strong>
       </p>
       <p>
-        Ukuran berkas maks. <strong class="font-semibold">{{ maxMb }} MB</strong>
+        Ukuran berkas maks. <strong class="font-semibold">{{ maksMb }} MB</strong>
       </p>
     </div>
   </div>

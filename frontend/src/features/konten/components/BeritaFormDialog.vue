@@ -33,7 +33,6 @@ const emit = defineEmits<{ 'update:open': [value: boolean]; saved: [row: BeritaK
 
 const isEdit = computed(() => props.row !== null)
 const LAMPIRAN_EKSTENSI = ['jpg', 'jpeg', 'png', 'gif', 'pdf']
-const LAMPIRAN_MAKS_MB = 5
 
 const kosong = (): BeritaForm => ({ judul: '', id_kategori: '', isi: '', publish_at: '', publish_jam: '', target: '' })
 const lampiran = ref<File | null>(null)
@@ -167,7 +166,6 @@ async function onSubmit(): Promise<void> {
             <UiFileField
               label="Lampiran (opsional)"
               :allowed="LAMPIRAN_EKSTENSI"
-              :max-mb="LAMPIRAN_MAKS_MB"
               :hint="lampiranLama ? `Lampiran saat ini: ${lampiranLama.nama}. Pilih berkas baru untuk menggantinya.` : 'JPG, JPEG, PNG, GIF, atau PDF'"
               :disabled="submitting"
               @change="lampiran = $event"

@@ -155,7 +155,7 @@ final class DiklatTest extends DatabaseTestCase
         $this->tambah($prajab);
         $this->tambah($prajab);
 
-        $this->assertSame(1, $this->d->lampiran()[0]->batasMb);
+        $this->assertSame(5, $this->d->lampiran()[0]->batasMb);
     }
 
     /**

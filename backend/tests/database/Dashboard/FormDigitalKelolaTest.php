@@ -65,6 +65,23 @@ final class FormDigitalKelolaTest extends DatabaseTestCase
         $this->assertSame(1, $this->db->table('audit_logs')->where('entity', 'form_digital')->where('entity_id', (string) $data['id'])->where('event', 'create')->countAllResults());
     }
 
+    public function testBatasWebConfigMembatasiPertanyaanBaruDanMempertahankanFormTerkunci(): void
+    {
+        $nip   = $this->buatPegawai();
+        $input = $this->input([
+            'target' => ['pegawai' => [$nip]],
+            'form'   => [['id' => 'bukti', 'tipe' => 'berkas', 'label' => 'Bukti', 'berkas' => ['maks_mb' => 5]]],
+        ]);
+        $id = $this->buat($input);
+        service('webConfigService')->set('batas_unggah_mb', ['config_value' => '3']);
+        $res = $this->asUser($this->admin)->withBodyFormat('json')->post('api/v1/form-digital', $input);
+        $res->assertStatus(422);
+        $this->assertArrayHasKey('form.pertanyaan.0.berkas.maks_mb', $this->json($res)['errors']);
+        $this->db->table('filled_form_digital')->insert(['id_form_digital' => $id, 'nip' => $nip, 'response' => '{}']);
+        $input['judul_form'] = 'Judul baru';
+        $this->asUser($this->admin)->withBodyFormat('json')->put("api/v1/form-digital/{$id}", $input)->assertStatus(200);
+    }
+
     public function testValidasi422(): void
     {
         $nip = $this->buatPegawai();

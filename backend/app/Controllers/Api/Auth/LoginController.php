@@ -42,6 +42,7 @@ class LoginController extends ApiController
         $this->response->setCookie($jwt->refreshCookie($result['tokens']['refresh_token']));
 
         return $this->respondSuccess([
+            'batas_unggah_mb'    => service('webConfigService')->batasUnggahMb(),
             'user'               => PenggunaModel::toPublic($result['user']),
             'access_token'       => $result['tokens']['access_token'],
             'access_expires_at'  => $result['tokens']['access_expires_at'],

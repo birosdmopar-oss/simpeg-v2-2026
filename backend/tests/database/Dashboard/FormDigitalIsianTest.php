@@ -121,6 +121,26 @@ final class FormDigitalIsianTest extends DatabaseTestCase
         $this->asNip($nipAdmin)->post('api/v1/form-digital/1/isi', [])->assertStatus(403);
     }
 
+    public function testBatasGlobalBaruBerlakuPadaPertanyaanTersimpan(): void
+    {
+        $skema = SkemaForm::normalisasi([['id' => 'bukti', 'tipe' => 'berkas', 'label' => 'Bukti', 'berkas' => ['maks_mb' => 5]]]);
+        $id    = $this->form(['form_digital' => SkemaForm::keJson($skema)], [$this->nip]);
+        service('webConfigService')->set('batas_unggah_mb', ['config_value' => '1']);
+        $auth = new AuthContext();
+        $auth->setClaims($this->claimsForNip($this->nip));
+        $berkas = $this->png();
+        file_put_contents($berkas->getTempName(), str_repeat(' ', 1024 * 1024), FILE_APPEND);
+        clearstatcache(true, $berkas->getTempName());
+        try {
+            (new IsianFormDigital($this->db, $this->createStub(StorageAdapterInterface::class)))->isi($auth, $id, [], ['bukti' => $berkas]);
+            $this->fail('Unggahan harus ditolak setelah batas global diturunkan.');
+        } catch (\App\Exceptions\ValidationException $e) {
+            $this->assertSame(['Ukuran berkas melebihi 1 MB.'], $e->getErrors()['berkas_bukti']);
+        } finally {
+            unlink($berkas->getTempName());
+        }
+    }
+
     public function testCabangUniqueRace409DanBerkasDibersihkan(): void
     {
         $id      = $this->form(['form_digital' => SkemaForm::keJson(SkemaForm::normalisasi([['id' => 'bukti', 'tipe' => 'berkas', 'label' => 'Bukti', 'wajib' => true, 'berkas' => ['tipe' => ['png'], 'maks_mb' => 1]]]))], [$this->nip]);

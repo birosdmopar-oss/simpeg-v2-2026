@@ -31,7 +31,6 @@ class PmkPengajuanService extends DasarPmkService
 
     public const PER_PAGE_MAX = 100;
 
-    public const BATAS_MB = 2;
 
     public const EKSTENSI = ['jpg', 'jpeg', 'png', 'gif', 'pdf'];
 
@@ -300,7 +299,7 @@ class PmkPengajuanService extends DasarPmkService
 
     protected function aturanBerkas(int $kode = 0, array $ekstensi = self::EKSTENSI): AturanLampiran
     {
-        return new AturanLampiran($kode, true, self::BATAS_MB, $ekstensi);
+        return AturanLampiran::global($kode, true, $ekstensi);
     }
 
     /**
