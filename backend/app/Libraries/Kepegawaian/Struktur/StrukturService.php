@@ -7,14 +7,17 @@ namespace App\Libraries\Kepegawaian\Struktur;
 use App\Exceptions\ValidationException;
 use App\Interfaces\Kepegawaian\StrukturServiceInterface;
 use App\Libraries\Auth\AuthContext;
+use App\Libraries\CacheService;
 use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use App\Libraries\Pdf\DokumenPdf;
 use App\Libraries\Pdf\KopDokumen;
 use App\Libraries\Pdf\Pdf;
 use App\Libraries\Waktu\StempelUtc;
+use Closure;
 use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\I18n\Time;
 use DateTimeImmutable;
+use Throwable;
 
 /**
  * B-19 Struktur Organisasi (WS-2 M4 MAKE-012) — IKUT TEMPLAT LEGACY (keputusan user 13-10-2026).
@@ -91,8 +94,31 @@ final class StrukturService implements StrukturServiceInterface
      */
     public const BULAN_AWAL = '2025-01';
 
-    public function __construct(private readonly ?BaseConnection $db = null)
+    /** Awalan kunci cache hasil bagan; memakai `dashboard_stat_` agar ikut terhapus oleh {@see StatistikCache::invalidasi()}. */
+    public const PREFIKS_CACHE = 'dashboard_stat_struktur_';
+
+    /** TTL bulan berjalan (data jabatan bisa berubah hari ini) dan bulan lampau (hanya berubah lewat koreksi mundur). */
+    public const TTL_BULAN_BERJALAN = 600;
+
+    public const TTL_BULAN_LAMPAU = 3600;
+
+    /**
+     * @param Closure(): CacheService|null $cache penyedia cache (lazy, mengikuti reset service di test); null = tanpa cache
+     */
+    public function __construct(private readonly ?BaseConnection $db = null, private readonly ?Closure $cache = null)
     {
+    }
+
+    /**
+     * Hapus seluruh cache bagan (mutasi jabatan, Plt/Plh). Aman dipanggil dari hook: kegagalan hanya dicatat.
+     */
+    public static function invalidasi(?CacheService $cache = null): void
+    {
+        try {
+            ($cache ?? service('cacheService'))->invalidateMatching(self::PREFIKS_CACHE . '*');
+        } catch (Throwable $e) {
+            log_message('warning', '[struktur] invalidasi cache bagan gagal: {msg}', ['msg' => $e->getMessage()]);
+        }
     }
 
     public function pohon(AuthContext $auth, array $filter = []): array
@@ -114,7 +140,36 @@ final class StrukturService implements StrukturServiceInterface
 
         [$bulan, $this->tanggal] = $this->bulanDanTanggal($filter['bulan'] ?? null);
         $periode                 = $this->periodeAktif();
-        $this->muatPejabat();
+        $cache                   = $this->cache === null ? null : ($this->cache)();
+
+        if ($cache === null) {
+            return $this->susunPohon($pilihan, $kunci, $bulan, $periode);
+        }
+
+        // CR-314: hasil bagan sama untuk semua akun; layar dan PDF berbagi cache ini. Kunci memuat unit/satker, tanggal acuan, dan periode.
+        $ttl = $bulan === substr(TanggalBisnis::hariIni(), 0, 7) ? self::TTL_BULAN_BERJALAN : self::TTL_BULAN_LAMPAU;
+
+        /** @var array<string, mixed> $hasil */
+        $hasil = $cache->remember(
+            sprintf('%s%s_%s_%s', self::PREFIKS_CACHE, $kunci, $this->tanggal, $periode['id_periode_struktur_jabatan'] ?? 0),
+            $ttl,
+            fn (): array => $this->susunPohon($pilihan, $kunci, $bulan, $periode),
+        );
+        // Pilihan unit/satker dari kueri request ini (murah), jadi daftar pilihan tidak ikut basi.
+        $hasil['pilihan'] = $pilihan;
+
+        return $hasil;
+    }
+
+    /**
+     * @param list<array{value: string, label: string, level: int, disabled: bool}>                $pilihan
+     * @param array{id_periode_struktur_jabatan: int, periode_struktur_jabatan: string}|null $periode
+     *
+     * @return array<string, mixed>
+     */
+    private function susunPohon(array $pilihan, string $kunci, string $bulan, ?array $periode): array
+    {
+        $this->muatPejabat($periode['id_periode_struktur_jabatan'] ?? null);
         $this->muatPenugasan();
 
         $wc    = $this->webConfig();
@@ -485,25 +540,57 @@ final class StrukturService implements StrukturServiceInterface
 
     /**
      * Pejabat definitif per kunci (so_012025 :6430-6460).
+     *
+     * CR-314: dulu memuat SEMUA baris `riwayat_mutasi_jabatan` jenis 1 (±23 rb baris + join pegawai + filesort) lalu menyaring di
+     * PHP. Kini dua langkah dengan hasil identik: (1) NIP kandidat = NIP yang punya baris jabatan struktural/lain-lain
+     * (group 1/5) pada jabatan simpul bagan periode aktif; (2) seluruh baris NIP kandidat itu dimuat dan disaring persis seperti
+     * dulu (terbaru per NIP dari SEMUA jenis baris, baru dipetakan ke kunci). NIP yang baris terbarunya bukan simpul bagan tidak
+     * berpengaruh pada hasil, jadi tidak perlu dimuat.
      */
-    private function muatPejabat(): void
+    private function muatPejabat(?int $idPeriode): void
     {
-        $tgl  = $this->tanggal;
-        $rows = $this->db()->table('riwayat_mutasi_jabatan rmj')
-            ->select('rmj.nip, rmj.id_group_jabatan, rmj.jenis_jabatan_koord, rmj.id_jabatan_koord, rmj.id_jabatan, p.glr_awal, p.nama, p.glr_akhir')
-            ->join('pegawai p', 'p.nip = rmj.nip', 'left')
-            // `p.created_at` UTC vs tanggal bisnis WIB (CR-083): legacy `created_at < 'Y-m-d'` = sebelum 00:00 WIB.
-            ->where('rmj.status', 1)->where('rmj.tmtsk <=', $tgl)->where('rmj.jenis_jabatan', 1)->where('p.created_at <', StempelUtc::awalHari($tgl))
-            ->groupStart()
-            ->groupStart()->where('p.status', 1)->whereIn('p.id_jenis_status', [1, 12])->groupEnd()
-            ->orGroupStart()->where('p.status', 2)->where('p.tmt_status >', $tgl)->groupEnd()
-            ->groupEnd()
-            ->orderBy('rmj.nip', 'ASC')->orderBy('rmj.tmtsk', 'DESC')
-            ->get()->getResultArray();
+        $tgl = $this->tanggal;
 
         $this->pejabat  = [];
-        $sudah          = [];
         $this->golongan = [];
+
+        $idJabatan = [self::JABATAN_INSPEKTORAT];
+
+        if ($idPeriode !== null) {
+            $baris = $this->db()->table('struktur_jabatan')->select('id_jabatan')->distinct()
+                ->where('status', 1)->where('id_periode_struktur_jabatan', $idPeriode)->where('id_jabatan IS NOT NULL', null, false)
+                ->get()->getResultArray();
+            $idJabatan = array_merge($idJabatan, array_map(static fn (array $r): int => (int) $r['id_jabatan'], $baris));
+        }
+
+        $kandidat = $this->db()->table('riwayat_mutasi_jabatan')->select('nip')->distinct()
+            ->where('status', 1)->where('jenis_jabatan', 1)->where('tmtsk <=', $tgl)
+            ->whereIn('id_group_jabatan', [1, 5])->whereIn('id_jabatan', array_values(array_unique($idJabatan)))
+            ->get()->getResultArray();
+        $nipKandidat = array_values(array_unique(array_map(static fn (array $r): string => (string) $r['nip'], $kandidat)));
+
+        if ($nipKandidat === []) {
+            return;
+        }
+
+        $rows = [];
+
+        foreach (array_chunk($nipKandidat, 1000) as $potong) {
+            $rows = array_merge($rows, $this->db()->table('riwayat_mutasi_jabatan rmj')
+                ->select('rmj.nip, rmj.id_group_jabatan, rmj.jenis_jabatan_koord, rmj.id_jabatan_koord, rmj.id_jabatan, p.glr_awal, p.nama, p.glr_akhir')
+                ->join('pegawai p', 'p.nip = rmj.nip', 'left')
+                // `p.created_at` UTC vs tanggal bisnis WIB (CR-083): legacy `created_at < 'Y-m-d'` = sebelum 00:00 WIB.
+                ->where('rmj.status', 1)->where('rmj.tmtsk <=', $tgl)->where('rmj.jenis_jabatan', 1)->where('p.created_at <', StempelUtc::awalHari($tgl))
+                ->whereIn('rmj.nip', $potong)
+                ->groupStart()
+                ->groupStart()->where('p.status', 1)->whereIn('p.id_jenis_status', [1, 12])->groupEnd()
+                ->orGroupStart()->where('p.status', 2)->where('p.tmt_status >', $tgl)->groupEnd()
+                ->groupEnd()
+                ->orderBy('rmj.nip', 'ASC')->orderBy('rmj.tmtsk', 'DESC')
+                ->get()->getResultArray());
+        }
+
+        $sudah = [];
 
         foreach ($rows as $row) {
             if (isset($sudah[$row['nip']])) {
@@ -522,8 +609,6 @@ final class StrukturService implements StrukturServiceInterface
                 $this->pejabat[$kunci] = $row;
             }
         }
-
-        $this->golongan = [];
     }
 
     /**
