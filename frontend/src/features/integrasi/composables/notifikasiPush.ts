@@ -39,6 +39,8 @@ export const BATAS_LEPAS_MS = 3000
 type Messaging = import('@firebase/messaging').Messaging
 
 let tokenAktif: string | null = null
+/** CR-310: token yang sudah berhasil dikirim ke server pada sesi ini — tidak dikirim ulang selama tidak berubah. */
+let tokenTerkirim: string | null = null
 let messagingAktif: Messaging | null = null
 let pendaftaran: Promise<boolean> | null = null
 
@@ -111,6 +113,8 @@ export function daftarkanTokenPush(): Promise<boolean> {
   const konfigurasi = konfigurasiFirebase()
 
   if (konfigurasi === null || izinNotifikasi() !== 'granted') return Promise.resolve(false)
+  // CR-310: pendaftaran yang sedang berjalan dipakai bersama, bukan dimulai dua kali.
+  if (pendaftaran !== null) return pendaftaran
 
   const kerja = (async (): Promise<boolean> => {
     try {
@@ -118,7 +122,10 @@ export function daftarkanTokenPush(): Promise<boolean> {
       if (!token) return false
       // Token dicatat sebelum POST supaya Keluar di tengah pendaftaran tetap melepasnya.
       tokenAktif = token
+      // CR-310: token yang sama sudah tercatat di server pada sesi ini → tanpa POST ulang.
+      if (token === tokenTerkirim) return true
       await fcmTokenService.daftar(token)
+      tokenTerkirim = token
       return true
     } catch {
       console.warn('[notifikasi-push] pendaftaran token push gagal; aplikasi tetap berjalan.')
@@ -155,6 +162,7 @@ export async function lepasTokenPush(): Promise<void> {
 
   const token = tokenAktif
   tokenAktif = null
+  tokenTerkirim = null
 
   // Gagal/timeout: token server tetap tercatat untuk akun ini sampai dilepas lagi atau dibuang karena tidak sah di FCM;
   // token di klien tetap dihapus sehingga perangkat tidak menerima push lagi.
@@ -167,6 +175,7 @@ export async function hapusTokenPushLokal(): Promise<void> {
   const messaging = messagingAktif
   messagingAktif = null
   tokenAktif = null
+  tokenTerkirim = null
 
   if (messaging === null) return
 
@@ -196,6 +205,7 @@ export function tandaiDitunda(): void {
 /** Untuk test. */
 export function _resetNotifikasiPush(): void {
   tokenAktif = null
+  tokenTerkirim = null
   messagingAktif = null
   pendaftaran = null
 }

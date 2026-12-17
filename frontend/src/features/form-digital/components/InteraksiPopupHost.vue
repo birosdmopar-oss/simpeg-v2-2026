@@ -1,3 +1,8 @@
+<script lang="ts">
+/** CR-310: pengguna (objek sesi) yang popup form digital/survei-nya sudah dimuat. */
+const sudahDimuat = new WeakSet<object>()
+</script>
+
 <script setup lang="ts">
 /**
  * Host dialog interaksi di shell (Q7-40): form digital (MAKE-083) dan Survei Kepuasan Layanan (MAKE-084) tampil di halaman
@@ -87,6 +92,15 @@ function sklSelesai(): void {
 
 onMounted(() => {
   if (!bolehTampil) return
+  // CR-310: sekali per sesi login. Kuncinya objek pengguna di store (berganti saat login/keluar), jadi kerangka yang
+  // terpasang ulang di sesi yang sama tidak memuat ulang; antrean dialog yang tidak jadi dipakai dilepas.
+  const pengguna = auth.user
+  if (pengguna !== null && sudahDimuat.has(pengguna)) {
+    pesertaForm?.batal()
+    pesertaSkl?.batal()
+    return
+  }
+  if (pengguna !== null) sudahDimuat.add(pengguna)
   void muatForm()
   void muatSkl()
 })
