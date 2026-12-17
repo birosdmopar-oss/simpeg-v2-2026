@@ -19,7 +19,8 @@
  */
 import { computed, onMounted, ref } from 'vue'
 
-import { masterService } from '@/features/master-data/services/master.service'
+import { masterOptionsTersimpan } from '@/shared/services/masterOptions'
+import { simpanSementara } from '@/shared/services/masterOptionsCache'
 import { UiRadioGroup, UiSelect, type RadioOption, type SelectOption } from '@/shared/ui'
 
 import { pegawaiService } from '../services/pegawai.service'
@@ -56,7 +57,7 @@ const keOpsi = (list: Opsi[]): SelectOption[] => list.map((o) => ({ value: o.id,
 
 async function muat(entity: string, parent?: string): Promise<Opsi[]> {
   try {
-    return await masterService.options(entity, parent)
+    return await masterOptionsTersimpan(entity, parent)
   } catch {
     // Opsi gagal dimuat: filter itu kosong; daftar tetap bisa dipakai.
     return []
@@ -92,7 +93,7 @@ const subGroup = computed<SelectOption[]>(() => {
 /** CR-308 R1: daftar periode dimuat terpisah — gagal/lambatnya opsi master tidak menahan pilihan periode. */
 async function muatPeriodeSkp(): Promise<void> {
   try {
-    periodeSkp.value = (await pegawaiService.periodeSkp()).map((o) => ({ value: o.id, label: o.label }))
+    periodeSkp.value = (await simpanSementara('pegawai:periode-skp', () => pegawaiService.periodeSkp())).map((o) => ({ value: o.id, label: o.label }))
   } catch {
     periodeSkp.value = []
   }

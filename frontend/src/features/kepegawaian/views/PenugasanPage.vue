@@ -8,7 +8,7 @@
  */
 import { formatTanggalIndonesia as tgl } from '@/shared/utils/dateTime'
 import { Plus } from 'lucide-vue-next'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
@@ -19,6 +19,7 @@ import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiTab
 
 import PenugasanFormDialog from '../components/PenugasanFormDialog.vue'
 import { LABEL_PENUGASAN } from '../penugasan.config'
+import { useMuatDaftar } from '@/shared/composables/useMuatDaftar'
 import { describeApiError } from '../services/apiErrors'
 import { penugasanService } from '../services/penugasan.service'
 import type { JenisPenugasan, PenugasanItem, PenugasanListResponse } from '../types'
@@ -50,42 +51,31 @@ const editing = ref<PenugasanItem | null>(null)
 const deleting = ref<PenugasanItem | null>(null)
 const deleteOpen = ref(false)
 const busyId = ref<number | null>(null)
-let token = 0
-let searchTimer: ReturnType<typeof setTimeout> | undefined
-
 async function muat(): Promise<void> {
-  const saya = ++token
+  const saya = pemuat.mulai()
   memuat.value = true
   try {
-    const hasil = await penugasanService.list(jenis.value, { page: page.value, per_page: PER_PAGE, search: search.value.trim() })
-    if (saya === token) data.value = hasil
+    const hasil = await penugasanService.list(jenis.value, { page: page.value, per_page: PER_PAGE, search: pemuat.cariBerlaku.value })
+    if (pemuat.terkini(saya)) data.value = hasil
   } catch (e) {
-    if (saya !== token) return
+    if (!pemuat.terkini(saya)) return
     data.value = null
     notice.value = { tone: 'danger', text: describeApiError(e).message }
   } finally {
-    if (saya === token) memuat.value = false
+    if (pemuat.terkini(saya)) memuat.value = false
   }
 }
 
+// CR-317 (audit #7): ganti jenis = notifikasi dibersihkan sinkron; `useMuatDaftar` memuat sekali.
 watch(
   jenis,
   () => {
-    page.value = 1
     notice.value = null
-    void muat()
   },
-  { immediate: true },
+  { flush: 'sync' },
 )
-watch(page, () => void muat())
-watch(search, () => {
-  clearTimeout(searchTimer)
-  searchTimer = setTimeout(() => {
-    page.value = 1
-    void muat()
-  }, 300)
-})
-onBeforeUnmount(() => clearTimeout(searchTimer))
+const pemuat = useMuatDaftar({ page, filter: [jenis], cari: search, muat })
+onMounted(() => void muat())
 
 const canWrite = computed(() => data.value?.can_create ?? false)
 const label = computed(() => LABEL_PENUGASAN[jenis.value])

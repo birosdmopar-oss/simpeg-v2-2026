@@ -13,7 +13,7 @@
  * dan hak akses ditentukan server (ADR-025).
  */
 import { api } from '@/lib/axios'
-import { masterOptions } from '@/shared/services/masterOptions'
+import { masterOptionsTersimpan } from '@/shared/services/masterOptions'
 
 import type {
   BarisPresensi,
@@ -162,11 +162,11 @@ export const presensiService = {
   },
 
   async opsiUnit(): Promise<OpsiMaster[]> {
-    return (await masterOptions('unit')).map((o) => ({ value: String(o.id), label: String(o.nama) }))
+    return (await masterOptionsTersimpan('unit')).map((o) => ({ value: String(o.id), label: String(o.nama) }))
   },
 
   async opsiSatker(idUnit: string): Promise<OpsiMaster[]> {
-    return (await masterOptions('satker', idUnit)).map((o) => ({ value: String(o.id), label: String(o.nama) }))
+    return (await masterOptionsTersimpan('satker', idUnit)).map((o) => ({ value: String(o.id), label: String(o.nama) }))
   },
 }
 

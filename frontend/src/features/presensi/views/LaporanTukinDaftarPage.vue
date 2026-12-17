@@ -5,7 +5,7 @@
  * sendiri tidak bergantung bulan). Aksi baris lewat menu ⋮: Lihat laporan, Unduh PDF (CR-282, keputusan Horii 14-12). CR-276:
  * tampilan V5 mengikuti Figma Fase 5 D-01 (kartu kaca).
  */
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
@@ -28,7 +28,7 @@ const auth = useAuthStore()
 const crumbs = computed(() => [{ label: 'Home', to: { name: 'home' } }, { label: 'Presensi' }, { label: props.il ? 'Laporan Tukin Instansi Lain' : 'Laporan Tukin' }])
 
 const bisaPilihUnit = !props.il && auth.role === Role.SUPER_ADMIN
-const { filter, param, unitOpsi, satkerOpsi, jenisPegawaiOpsi, muatOpsi } = useFilterLaporan({ bisaPilihUnit, bulanTukin: true })
+const { filter, param, unitOpsi, satkerOpsi, jenisPegawaiOpsi, muatOpsi, cariBerlaku } = useFilterLaporan({ bisaPilihUnit, bulanTukin: true })
 const perPageOpsi = PER_PAGE_LAPORAN.map((n) => ({ value: String(n), label: String(n) }))
 const perPage = computed({ get: () => String(filter.perPage), set: (v: string) => (filter.perPage = Number(v)) })
 
@@ -40,7 +40,6 @@ const galat = ref('')
 const toast = useToast()
 const mengunduh = ref<string | null>(null)
 let token = 0
-let timer: ReturnType<typeof setTimeout> | undefined
 
 async function muat(): Promise<void> {
   const saya = ++token
@@ -62,19 +61,12 @@ onMounted(async () => {
   void muat()
   if (!props.il) await muatOpsi()
 })
-// Bulan tidak memuat ulang daftar; filter lain, halaman, dan jumlah baris ya (pencarian ditunda 300 ms).
+// Bulan tidak memuat ulang daftar; filter lain, halaman, dan jumlah baris ya. CR-317: pencarian memakai `cariBerlaku`
+// (sudah ditunda 300 ms di `useFilterLaporan`) dalam pemantau yang sama → satu request per perubahan.
 watch(
-  () => [filter.idUnit, filter.idSatker, filter.jenisPegawai.join(','), filter.perPage, filter.page],
+  () => [filter.idUnit, filter.idSatker, filter.jenisPegawai.join(','), filter.perPage, filter.page, cariBerlaku.value],
   () => void muat(),
 )
-watch(
-  () => filter.search,
-  () => {
-    clearTimeout(timer)
-    timer = setTimeout(() => void muat(), 300)
-  },
-)
-onBeforeUnmount(() => clearTimeout(timer))
 
 async function onAction(key: 'lihat' | 'pdf', row: PegawaiTukin): Promise<void> {
   if (key === 'lihat') {
