@@ -7,12 +7,16 @@ namespace Tests\Kepegawaian;
 use App\Constants\Role;
 use App\Exceptions\ApiException;
 use App\Interfaces\PdfRendererInterface;
+use App\Libraries\CacheService;
 use App\Libraries\Kepegawaian\Struktur\StrukturService;
 use App\Libraries\Pdf\DokumenPdf;
 use App\Libraries\Pdf\Pdf;
+use App\Models\Kepegawaian\PegawaiPltModel;
 use Closure;
+use CodeIgniter\Events\Events;
 use CodeIgniter\I18n\Time;
 use CodeIgniter\Test\FeatureTestTrait;
+use Config\Services;
 use Tests\Support\AuthTestTrait;
 use Tests\Support\DatabaseTestCase;
 use Tests\Support\Kepegawaian\RiwayatUjiTrait;
@@ -129,6 +133,150 @@ final class StrukturOrganisasiTest extends DatabaseTestCase
         $this->assertSame(['Urusan Uji'], array_column($hasil['data']['es3'][0]['es4'], 'jabatan'));
         $this->assertContains("sat_{$satUpt}", array_column($hasil['pilihan'], 'value'));
         $this->assertTrue($hasil['pilihan'][array_search('6', array_column($hasil['pilihan'], 'value'), true)]['disabled'], 'unit 6 tidak bisa dipilih langsung (legacy)');
+    }
+
+    /**
+     * Data uji CR-314: pejabat definitif + Plt + Plh + kasus tepi pemilihan "baris terbaru per NIP" (baris terbaru bukan simpul
+     * bagan → NIP tidak jadi pejabat meski baris lamanya struktural) + banyak riwayat jabatan non-simpul sebagai noise.
+     */
+    private function dataParitasCr314(): void
+    {
+        $this->pejabatDefinitif('sekretaris', ['nama' => 'Budi'], 'IV/e');
+        $this->pejabatDefinitif('deputi', ['nama' => 'Dedi'], 'IV/d');
+
+        // Baris struktural lama, tetapi baris TERBARU NIP ini jabatan non-struktural (group 2) → bukan pejabat Direktur.
+        $pindah = $this->pejabatDefinitif('direktur', ['nama' => 'Pindah Fungsional'], null, '2021-01-01');
+        $this->buatRiwayatMutasiJabatan($pindah, ['id_jabatan' => $this->jab['sekretaris'], 'id_group_jabatan' => 2, 'tmtsk' => '2024-01-01']);
+
+        // Baris terbaru struktural menggantikan baris lama di jabatan lain.
+        $naik = $this->pejabatDefinitif('kabiro', ['nama' => 'Naik Jabatan'], null, '2021-01-01');
+        $this->buatRiwayatMutasiJabatan($naik, ['id_jabatan' => $this->jab['sesdep'], 'id_group_jabatan' => 1, 'tmtsk' => '2023-01-01']);
+
+        $this->penugasan('plt', $this->buatPegawai(['nama' => 'Pelaksana Tugas']), 'direktur');
+        $this->penugasan('plh', $this->buatPegawai(['nama' => 'Pelaksana Harian']), 'kabiro');
+
+        // Noise: pegawai dengan riwayat jabatan group 2 pada jabatan lain.
+        for ($i = 0; $i < 12; $i++) {
+            $nip = $this->buatPegawai(['id_jenis_status' => 1, 'created_at' => '2020-01-01 00:00:00']);
+            $this->buatRiwayatMutasiJabatan($nip, ['id_jabatan' => $this->jab['seksi'], 'id_group_jabatan' => 2, 'tmtsk' => '2022-01-01']);
+        }
+    }
+
+    private function cacheUji(): CacheService
+    {
+        return new CacheService(service('cache'), '');
+    }
+
+    /**
+     * @return list<string> SQL setiap query selama $kerja
+     */
+    private function sqlSelama(Closure $kerja): array
+    {
+        $sql      = [];
+        $pencatat = static function ($query) use (&$sql): void {
+            $sql[] = (string) $query->getQuery();
+        };
+        Events::on('DBQuery', $pencatat);
+
+        try {
+            $kerja();
+        } finally {
+            Events::removeListener('DBQuery', $pencatat);
+        }
+
+        return $sql;
+    }
+
+    public function testCacheCr314HasilIdentikDanKunjunganKeduaTanpaMemuatPejabat(): void
+    {
+        $admin = $this->admin();
+        $this->dataParitasCr314();
+        $cache  = $this->cacheUji();
+        $tanpa  = new StrukturService();
+        $dengan = new StrukturService(null, static fn (): CacheService => $cache);
+
+        foreach ([[], ['id_unit_satker' => (string) $this->unitDep], ['id_unit_satker' => (string) $this->unitSek], ['bulan' => '2026-04']] as $filter) {
+            $this->assertSame($tanpa->pohon($admin, $filter), $dengan->pohon($admin, $filter), 'paritas (kunjungan pertama) ' . json_encode($filter));
+        }
+
+        $data     = $tanpa->pohon($admin)['data'];
+        $direktur = array_values(array_filter($data['deputi'][0]['list_es2'], static fn (array $e): bool => $e['jabatan'] === 'Direktur Uji'))[0];
+        $this->assertSame('plt', $direktur['jenis'], 'NIP yang baris terbarunya non-struktural tidak jadi pejabat → Plt mengisi');
+
+        $pertama = $this->sqlSelama(fn () => $tanpa->pohon($admin));
+        $kedua   = $this->sqlSelama(fn () => $dengan->pohon($admin));
+
+        $this->assertSame($tanpa->pohon($admin), $dengan->pohon($admin), 'paritas (dari cache)');
+        $this->assertLessThan(count($pertama), count($kedua), 'kunjungan kedua menjalankan lebih sedikit query');
+        $this->assertSame([], array_values(array_filter($kedua, static fn (string $q): bool => str_contains($q, 'riwayat_mutasi_jabatan'))), 'tanpa memuat riwayat jabatan');
+        $this->assertSame([], array_values(array_filter($kedua, static fn (string $q): bool => str_contains($q, 'pegawai_plt'))));
+    }
+
+    /**
+     * CR-314 R2 — pemetaan baris terbaru per NIP: baris koordinator/subkoordinator (`jenis_jabatan_koord` 1/2) dipetakan ke kunci
+     * `koord_*` (apa pun grupnya) yang TIDAK dibaca bagan (hanya `struk_*` / `ll_*`). Akibatnya: koordinator berjabatan pokok
+     * fungsional tidak muncul di simpul mana pun (kode lama maupun baru), dan NIP yang baris TERBARUNYA koordinator tidak lagi
+     * menjadi pejabat struktural meski baris lamanya struktural. Dijaga identik dengan kode lama (kandidat NIP tidak perlu memuat
+     * koordinator murni karena hasilnya tak pernah dipakai bagan).
+     */
+    public function testKoordinatorTidakMengubahBaganParitasCr314R2(): void
+    {
+        $admin = $this->admin();
+
+        // Koordinator berjabatan pokok fungsional (grup 2): baris koordinator pada id_jabatan simpul → tidak mengisi simpul.
+        $jf = $this->buatPegawai(['nama' => 'Koordinator JF', 'id_jenis_status' => 1, 'created_at' => '2020-01-01 00:00:00']);
+        $this->buatRiwayatMutasiJabatan($jf, ['id_jabatan' => $this->jab['kabiro'], 'id_group_jabatan' => 2, 'jenis_jabatan_koord' => 1, 'tmtsk' => '2022-01-01']);
+
+        // Pernah struktural (Staf Ahli) lalu baris TERBARU koordinator (grup 1): tidak boleh tampil sebagai pejabat Staf Ahli.
+        $pernah = $this->pejabatDefinitif('staf_ahli', ['nama' => 'Pernah Struktural'], null, '2021-01-01');
+        $this->buatRiwayatMutasiJabatan($pernah, ['id_jabatan' => $this->jab['staf_ahli'], 'id_group_jabatan' => 1, 'jenis_jabatan_koord' => 2, 'tmtsk' => '2024-01-01']);
+
+        // Struktural biasa tetap tampil (kontrol).
+        $this->pejabatDefinitif('sekretaris', ['nama' => 'Sekretaris Kontrol']);
+
+        $baru = new StrukturService();
+        $data = $baru->pohon($admin)['data'];
+
+        $this->assertStringContainsString('Sekretaris Kontrol', $data['sekretaris']['pejabat']);
+        $this->assertSame('', $data['staf_ahli'][0]['pejabat'], 'baris terbaru koordinator → bukan pejabat struktural (sama dengan kode lama)');
+        $this->assertSame('', $data['sekretaris']['list_es2'][0]['pejabat'], 'koordinator JF tidak mengisi simpul (kunci koord_* tak dibaca bagan)');
+        $this->assertStringNotContainsString('Koordinator JF', json_encode($data, JSON_THROW_ON_ERROR));
+        $this->assertStringNotContainsString('Pernah Struktural', json_encode($data, JSON_THROW_ON_ERROR));
+    }
+
+    public function testCacheCr314PdfBerbagiHasilDenganLayar(): void
+    {
+        $admin = $this->admin();
+        $this->dataParitasCr314();
+        $cache  = $this->cacheUji();
+        $dengan = new StrukturService(null, static fn (): CacheService => $cache);
+        $dengan->pohon($admin, ['id_unit_satker' => (string) $this->unitDep]);
+
+        $sql = $this->sqlSelama(fn () => $dengan->pdf($admin, ['id_unit_satker' => (string) $this->unitDep]));
+
+        $this->assertSame([], array_values(array_filter($sql, static fn (string $q): bool => str_contains($q, 'riwayat_mutasi_jabatan'))), 'PDF memakai hasil bagan yang sama dari cache');
+    }
+
+    public function testCacheCr314InvalidasiMenghapusHasilBasi(): void
+    {
+        $admin = $this->admin();
+        $this->dataParitasCr314();
+        $cache  = $this->cacheUji();
+        $dengan = new StrukturService(null, static fn (): CacheService => $cache);
+        $kosong = $dengan->pohon($admin);
+        $this->pejabatDefinitif('staf_ahli', ['nama' => 'Staf Baru']);
+
+        // `pilihan` (opsi unit/satker) selalu dibaca segar dan fixture pegawai bisa menambah unit, jadi yang dibandingkan isi bagan.
+        $this->assertSame($kosong['data'], $dengan->pohon($admin)['data'], 'masih dari cache sebelum invalidasi');
+
+        StrukturService::invalidasi($cache);
+        $this->assertStringContainsString('Staf Baru', $dengan->pohon($admin)['data']['staf_ahli'][0]['pejabat']);
+
+        // Hook model Plt/Plh memanggil invalidasi yang sama (tulis lewat model → cache bagan dibuang).
+        Services::injectMock('cacheService', $cache);
+        $cache->set(StrukturService::PREFIKS_CACHE . 'x', ['y' => 1]);
+        (new PegawaiPltModel())->invalidasiStruktur([]);
+        $this->assertNull($cache->get(StrukturService::PREFIKS_CACHE . 'x'));
     }
 
     public function testPilihanTidakTersediaDitolakDanTanpaPeriodeKosong(): void
