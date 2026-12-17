@@ -6,6 +6,7 @@ namespace Tests\Database\Dashboard;
 
 use App\Constants\Role;
 use App\Interfaces\Kepegawaian\BiodataServiceInterface;
+use App\Libraries\CacheService;
 use App\Libraries\Dashboard\Beranda\UlangTahunBeranda;
 use App\Libraries\Dashboard\Statistik\StatistikCache;
 use CodeIgniter\Events\Events;
@@ -152,7 +153,7 @@ final class UlangTahunBerandaTest extends DatabaseTestCase
         $this->buatPegawaiDiSatker($satker, ['tgl_lahir' => '1990-11-11', 'nama' => 'Besok']);
 
         $tanpaCache  = new UlangTahunBeranda(db_connect(), config(Dashboard::class), '2026-11-10');
-        $denganCache = new UlangTahunBeranda(db_connect(), config(Dashboard::class), '2026-11-10', service('cacheService'));
+        $denganCache = new UlangTahunBeranda(db_connect(), config(Dashboard::class), '2026-11-10', $this->cacheUji());
 
         foreach ([UlangTahunBeranda::HARI_INI, UlangTahunBeranda::BESOK] as $hari) {
             $this->assertSame($tanpaCache->daftar($hari), $denganCache->daftar($hari), "paritas {$hari} (panggilan pertama)");
@@ -173,9 +174,10 @@ final class UlangTahunBerandaTest extends DatabaseTestCase
         $ini    = $this->buatPegawaiDiSatker($satker, ['tgl_lahir' => '1980-11-10']);
         $besok  = $this->buatPegawaiDiSatker($satker, ['tgl_lahir' => '1981-11-11']);
         $lain   = $this->buatPegawaiDiSatker($satker, ['tgl_lahir' => '1982-05-05']);
-        $b      = new UlangTahunBeranda(db_connect(), config(Dashboard::class), '2026-11-10', service('cacheService'));
+        $b      = new UlangTahunBeranda(db_connect(), config(Dashboard::class), '2026-11-10', $this->cacheUji());
 
-        // Panggilan pertama mengisi cache (2 daftar); sesudahnya cek NIP tanpa query sama sekali.
+        // Pemanasan: NIP di luar daftar memaksa kedua daftar (ini + besok) terisi ke cache; sesudahnya cek NIP tanpa query.
+        $this->assertFalse($b->adaDiDaftar($lain));
         $this->assertTrue($b->adaDiDaftar($ini));
         $query = $this->hitungQuery(function () use ($b, $ini, $besok, $lain): void {
             $this->assertTrue($b->adaDiDaftar($ini));
@@ -190,7 +192,7 @@ final class UlangTahunBerandaTest extends DatabaseTestCase
     {
         $satker  = $this->buatSatker();
         $kabisat = $this->buatPegawaiDiSatker($satker, ['tgl_lahir' => '1980-02-29']);
-        $cache   = service('cacheService');
+        $cache   = $this->cacheUji();
 
         $tgl28 = new UlangTahunBeranda(db_connect(), config(Dashboard::class), '2028-02-28', $cache);
         $tgl29 = new UlangTahunBeranda(db_connect(), config(Dashboard::class), '2028-02-29', $cache);
@@ -209,7 +211,7 @@ final class UlangTahunBerandaTest extends DatabaseTestCase
     {
         $satker = $this->buatSatker();
         $a      = $this->buatPegawaiDiSatker($satker, ['nip' => '198011102005011002', 'tgl_lahir' => '1980-11-10']);
-        $cache  = service('cacheService');
+        $cache  = $this->cacheUji();
         $b      = new UlangTahunBeranda(db_connect(), config(Dashboard::class), '2026-11-10', $cache);
 
         $this->assertSame([$a], array_column($b->daftar(UlangTahunBeranda::HARI_INI), 'nip'));
@@ -232,6 +234,15 @@ final class UlangTahunBerandaTest extends DatabaseTestCase
         $res->assertStatus(200);
         $this->assertStringContainsString('private', $res->response()->getHeaderLine('Cache-Control'));
         $this->assertStringContainsString('max-age=3600', $res->response()->getHeaderLine('Cache-Control'));
+    }
+
+    /**
+     * CacheService di atas MockCache aktif dengan prefiks kosong (sama dengan MockCache yang tidak memberi prefiks; pola
+     * StatistikCacheParitasTest) supaya `invalidateMatching()` cocok dengan kunci.
+     */
+    private function cacheUji(): CacheService
+    {
+        return new CacheService(service('cache'), '');
     }
 
     /**
