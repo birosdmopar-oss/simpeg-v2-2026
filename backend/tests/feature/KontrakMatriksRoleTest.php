@@ -291,6 +291,7 @@ final class KontrakMatriksRoleTest extends CIUnitTestCase
             // Modul C — Fase 4 Cuti (MAKE-022, PRD §5.1): route role 1, 2, 3, 6, 7; hak per baris (pemilik, AL/PyB, ketua tim,
             // lingkup) di CutiService. `hitung-lama` = semua login (jwt saja).
             'GET api/v1/cuti/opsi'                         => [1, 2, 3, 6, 7],
+            'GET api/v1/cuti/ketua-tim'                    => [1, 2, 3, 6, 7], // CR-316 pencarian ketua tim (role 3/6 → 403 di service)
             'POST api/v1/cuti/hitung-lama'                 => self::JWT,
             'GET api/v1/cuti/saldo'                        => [1, 3],
             'POST api/v1/cuti/saldo'                       => [1, 3],

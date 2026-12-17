@@ -18,6 +18,8 @@ $routes->group('api/v1', ['namespace' => 'App\Controllers\Api\Layanan', 'filter'
 
     // Path literal didaftarkan sebelum cuti/(:num).
     $routes->get('cuti/opsi', 'CutiController::opsi', $cuti);
+    // CR-316: pencarian ketua tim (pengganti daftar penuh di cuti/opsi).
+    $routes->get('cuti/ketua-tim', 'CutiController::ketuaTim', $cuti);
     $routes->post('cuti/hitung-lama', 'CutiController::hitungLama'); // semua login (jwt saja)
     $routes->get('cuti/pengingat', 'CutiController::pengingat', $cuti);
 

@@ -22,7 +22,7 @@ import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { Role } from '@/features/auth/types'
 import { describeApiError, splitValidationErrors } from '@/features/kepegawaian/services/apiErrors'
 import { FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
-import { UiButton, UiCheckbox, UiContentSkeleton, UiFileField, UiFormDialog, UiNotice, UiRadioGroup, UiSearchInput, UiSelect, UiTextarea, UiTextField } from '@/shared/ui'
+import { UiButton, UiCheckbox, UiContentSkeleton, UiFileField, UiFormDialog, UiNotice, UiPencarianServer, UiRadioGroup, UiSelect, UiTextarea, UiTextField, type SaranServer } from '@/shared/ui'
 
 import { BERKAS_BUKTI, DURASI_OPSI } from '../cutiJenis'
 import { useHitungLama } from '../composables/useHitungLama'
@@ -71,7 +71,8 @@ const isian = reactive({
   nip_yang_menyetujui: '',
 })
 const ketuaTim = ref<string[]>([])
-const cariKetua = ref('')
+/** CR-316: nama ketua tim terpilih (dari hasil cari atau `ketua_tim_detail` saat ubah) — daftar penuh tidak lagi dimuat. */
+const namaKetua = ref<Record<string, string>>({})
 const berkas = ref<File | null>(null)
 const errors = ref<Record<string, string>>({})
 const umum = ref('')
@@ -90,11 +91,14 @@ const jenisOpsi = computed(() => (opsi.value?.jenis_cuti ?? []).map((j) => ({ va
 const pybOpsi = computed(() => (opsi.value?.pyb ?? []).map((p) => ({ value: p.nip, label: p.jabatan ? `${p.nama} — ${p.jabatan}` : p.nama })))
 const tampilPejabat = computed(() => opsi.value !== null && !opsi.value.eselon_i)
 const tampilPyb = computed(() => tampilPejabat.value && (opsi.value?.pyb.length ?? 0) > 0)
-const ketuaTersaring = computed(() => {
-  const kata = cariKetua.value.trim().toLowerCase()
-  const semua = opsi.value?.ketua_tim ?? []
-  return kata === '' ? semua : semua.filter((k) => k.nama.toLowerCase().includes(kata) || k.nip.includes(kata))
-})
+/** CR-316: ketua tim terpilih (nip + nama) untuk daftar centang di bawah kotak cari. */
+const ketuaTerpilih = computed(() => ketuaTim.value.map((nip) => ({ nip, nama: namaKetua.value[nip] ?? nip })))
+
+async function cariKetua(kata: string): Promise<SaranServer[]> {
+  const hasil = await cutiService.ketuaTim(kata)
+  for (const k of hasil) namaKetua.value[k.nip] = k.nama
+  return hasil.map((k) => ({ value: k.nip, label: `${k.nama} (${k.nip})` }))
+}
 /** CR-304: kartu tampil bila opsi memuat pegawai; Super Admin (tambah) hanya setelah memilih pegawai. */
 const kartuPegawai = computed(() => (opsi.value?.pegawai && (!admin.value || edit.value || isian.nip !== '') ? opsi.value.pegawai : null))
 const tampilPicker = computed(() => admin.value && !edit.value && kartuPegawai.value === null)
@@ -117,7 +121,7 @@ function reset(): void {
   errors.value = {}
   umum.value = ''
   berkas.value = null
-  cariKetua.value = ''
+  namaKetua.value = {}
   ketuaTim.value = []
   Object.assign(isian, {
     nip: '',
@@ -168,6 +172,7 @@ watch(
           nip_yang_menyetujui: d.nip_yang_menyetujui ?? '',
         })
         ketuaTim.value = d.ketua_tim_detail.map((k) => k.nip)
+        namaKetua.value = Object.fromEntries(d.ketua_tim_detail.map((k) => [k.nip, k.nama]))
       } catch (e) {
         umum.value = describeApiError(e).message
         return
@@ -397,12 +402,23 @@ const pesan = (k: string): string | undefined => errors.value[k] || kalkulator.g
 
         <fieldset :class="FORM_WIDE_CLASS" data-field="ketua_tim" data-testid="cuti-ketua-tim">
           <legend class="mb-1.5 text-body2 font-medium text-slate-700">Tembusan Ketua Tim (opsional)</legend>
-          <UiSearchInput v-model="cariKetua" label="Cari ketua tim" placeholder="Cari nama atau NIP" />
-          <ul class="scrollbar-slim mt-2 max-h-40 space-y-1 overflow-y-auto rounded-xl border border-slate-200 p-2">
-            <li v-for="k in ketuaTersaring" :key="k.nip">
-              <UiCheckbox :model-value="ketuaTim.includes(k.nip)" :label="`${k.nama} (${k.nip})`" @update:model-value="(v) => pilihKetua(k.nip, v)" />
+          <!-- CR-316: cari di server (min. 3 huruf, maks. 20 hasil); memilih saran menambah ke daftar terpilih di bawah. -->
+          <UiPencarianServer
+            :cari="cariKetua"
+            label="Cari ketua tim"
+            placeholder="Cari nama atau NIP"
+            kosongkan-setelah-pilih
+            teks-petunjuk="Ketik minimal 3 huruf NIP atau nama pegawai."
+            teks-memuat="Mencari pegawai..."
+            teks-kosong="Tidak ada ketua tim yang cocok."
+            teks-galat="Pencarian pegawai gagal. Coba lagi."
+            testid="cuti-ketua-cari"
+            @pilih="(nip) => pilihKetua(String(nip), true)"
+          />
+          <ul v-if="ketuaTerpilih.length > 0" class="scrollbar-slim mt-2 max-h-40 space-y-1 overflow-y-auto rounded-xl border border-slate-200 p-2" data-testid="cuti-ketua-terpilih">
+            <li v-for="k in ketuaTerpilih" :key="k.nip">
+              <UiCheckbox :model-value="true" :label="`${k.nama} (${k.nip})`" @update:model-value="(v) => pilihKetua(k.nip, v)" />
             </li>
-            <li v-if="ketuaTersaring.length === 0" class="px-1 text-body2 text-slate-500">Tidak ada ketua tim yang cocok.</li>
           </ul>
           <p class="mt-1 text-caption text-slate-500" data-testid="cuti-ketua-jumlah">{{ ketuaTim.length }} dipilih</p>
           <span v-if="errors.ketua_tim" role="alert" class="mt-1 block text-caption text-danger">{{ errors.ketua_tim }}</span>
