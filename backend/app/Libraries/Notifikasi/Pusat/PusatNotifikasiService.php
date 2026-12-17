@@ -77,6 +77,8 @@ final class PusatNotifikasiService
      */
     private readonly AntreanApproval $antrean;
 
+    private readonly CacheRingkasan $cache;
+
     public function __construct(
         ?BaseConnection $db = null,
         ?RiwayatRegistryInterface $registry = null,
@@ -84,6 +86,7 @@ final class PusatNotifikasiService
         ?SumberNotifikasiInterface $berita = null,
         ?RingkasanTiketInterface $tiket = null,
         ?ButuhApproval $approval = null,
+        ?CacheRingkasan $cache = null,
     ) {
         $this->db = $db ?? Database::connect();
         $registry ??= service('riwayatRegistry');
@@ -99,10 +102,12 @@ final class PusatNotifikasiService
         $this->approval = $approval ?? new ButuhApproval($this->db, $registry, $scope, $this->berita);
         $this->antrean  = new AntreanApproval($this->db, $registry, $scope);
         $this->histori  = new HistoriApproval($this->db, $registry, $scope, $this->berita, $this->antrean);
+        $this->cache    = $cache ?? new CacheRingkasan();
     }
 
     /**
-     * Kontrak lonceng (PRD Fase 7 v2.0 §7 C → D).
+     * Kontrak lonceng (PRD Fase 7 v2.0 §7 C → D). CR-311: di-cache per pengguna `Config\Notifikasi::$ttlRingkasanDetik`
+     * ({@see CacheRingkasan}); `diperbarui_at` = waktu angka dihitung.
      *
      * @return array{notifikasi_belum_dibaca: int, butuh_approval: int, akses_approval: bool, berita_belum_dibaca: int|null, tiket_belum_dibaca: int|null, diperbarui_at: string}
      */
@@ -114,6 +119,14 @@ final class PusatNotifikasiService
             throw new ForbiddenException();
         }
 
+        return $this->cache->ingat(CacheRingkasan::JENIS_NOTIFIKASI, $auth, config(\Config\Notifikasi::class)->ttlRingkasanDetik, fn (): array => $this->hitungRingkasan($auth, $role));
+    }
+
+    /**
+     * @return array{notifikasi_belum_dibaca: int, butuh_approval: int, akses_approval: bool, berita_belum_dibaca: int|null, tiket_belum_dibaca: int|null, diperbarui_at: string}
+     */
+    private function hitungRingkasan(AuthContext $auth, int $role): array
+    {
         $belum = 0;
 
         if (in_array($role, self::ROLE_DAFTAR, true)) {

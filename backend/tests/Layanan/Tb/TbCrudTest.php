@@ -272,6 +272,8 @@ final class TbCrudTest extends DatabaseTestCase
         $this->assertSame(1, (new TbService())->daftar($a, [])['total'], 'saya = milik sendiri');
         $antrean = (new TbService())->daftar($pic, ['mode' => 'pic']);
         $this->assertSame([2, true], [$antrean['total'], $antrean['can_process']]);
+        // CR-311: penghitung badge = total daftar mode pic; bukan PIC = 0 (daftar mode pic 403).
+        $this->assertSame([2, 0], [(new TbService())->jumlahAntreanPic($pic), (new TbService())->jumlahAntreanPic($a)]);
 
         $this->expectException(ForbiddenException::class);
         (new TbService())->daftar($a, ['mode' => 'pic']);
