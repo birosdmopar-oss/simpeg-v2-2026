@@ -222,7 +222,7 @@ final class UlangTahunBerandaTest extends DatabaseTestCase
         $this->assertSame([$a, $baru], array_column($b->daftar(UlangTahunBeranda::HARI_INI), 'nip'), 'invalidasi statistik ikut menghapus cache ulang tahun');
     }
 
-    public function testFotoDiberiCacheControlPrivateSatuJamCR313(): void
+    public function testFotoTetapPrivateNoStoreCR313(): void
     {
         $ultah   = $this->buatPegawaiDiSatker($this->buatSatker(), ['tgl_lahir' => '1980-11-10', 'foto' => 'foto/x.png']);
         $biodata = $this->createMock(BiodataServiceInterface::class);
@@ -233,7 +233,7 @@ final class UlangTahunBerandaTest extends DatabaseTestCase
 
         $res->assertStatus(200);
         $this->assertStringContainsString('private', $res->response()->getHeaderLine('Cache-Control'));
-        $this->assertStringContainsString('max-age=3600', $res->response()->getHeaderLine('Cache-Control'));
+        $this->assertStringContainsString('no-store', $res->response()->getHeaderLine('Cache-Control'), 'foto pegawai tidak boleh tertinggal di cache disk browser');
     }
 
     /**

@@ -8,6 +8,7 @@ import { terapkanBatasUnggah } from '@/shared/batasUnggah'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
+import { kosongkanCacheUlangTahun } from '@/features/dashboard/services/beranda.service'
 import { resetChatbot } from '@/features/halo-simpeg/chatbot/stores/percakapan'
 import { resetHaloSimpeg } from '@/features/halo-simpeg/stores/haloSimpeg'
 import { lepasTokenPush } from '@/features/integrasi/composables/notifikasiPush'
@@ -58,6 +59,8 @@ export const useAuthStore = defineStore('auth', () => {
     resetSesiKonten()
     kosongkanFolderArsip()
     cabutObjectUrlArsip()
+    // CR-313 R1: foto & daftar ulang tahun di memori milik sesi.
+    kosongkanCacheUlangTahun()
     resetChatbot()
     resetHaloSimpeg()
     terapkanBatasUnggah()
