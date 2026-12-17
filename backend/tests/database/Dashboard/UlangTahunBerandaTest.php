@@ -6,6 +6,9 @@ namespace Tests\Database\Dashboard;
 
 use App\Constants\Role;
 use App\Interfaces\Kepegawaian\BiodataServiceInterface;
+use App\Libraries\Dashboard\Beranda\UlangTahunBeranda;
+use App\Libraries\Dashboard\Statistik\StatistikCache;
+use CodeIgniter\Events\Events;
 use CodeIgniter\I18n\Time;
 use CodeIgniter\Test\FeatureTestTrait;
 use Config\Dashboard;
@@ -139,6 +142,116 @@ final class UlangTahunBerandaTest extends DatabaseTestCase
         $this->assertSame([$tampil], array_column($this->items($akun, 'ini'), 'nip'));
         $this->assertSame([], $this->items($akun, 'besok'));
         $this->asUser($akun)->get(self::URL . '/' . $kecuali . '/foto')->assertStatus(404);
+    }
+
+    public function testDaftarDariCacheIdentikDenganTanpaCacheDanTanpaQueryKeduaCR313(): void
+    {
+        $satker = $this->buatSatker(null, ['satker' => 'Satker Fixture']);
+        $this->buatPegawaiDiSatker($satker, ['nip' => '198011102005011002', 'nama' => 'Budi', 'tgl_lahir' => '1980-11-10']);
+        $this->buatPegawaiDiSatker($satker, ['nip' => '198511102010012001', 'nama' => 'Ani', 'tgl_lahir' => '1985-11-10']);
+        $this->buatPegawaiDiSatker($satker, ['tgl_lahir' => '1990-11-11', 'nama' => 'Besok']);
+
+        $tanpaCache  = new UlangTahunBeranda(db_connect(), config(Dashboard::class), '2026-11-10');
+        $denganCache = new UlangTahunBeranda(db_connect(), config(Dashboard::class), '2026-11-10', service('cacheService'));
+
+        foreach ([UlangTahunBeranda::HARI_INI, UlangTahunBeranda::BESOK] as $hari) {
+            $this->assertSame($tanpaCache->daftar($hari), $denganCache->daftar($hari), "paritas {$hari} (panggilan pertama)");
+        }
+
+        $query = $this->hitungQuery(function () use ($tanpaCache, $denganCache): void {
+            foreach ([UlangTahunBeranda::HARI_INI, UlangTahunBeranda::BESOK] as $hari) {
+                $this->assertSame($tanpaCache->daftar($hari), $denganCache->daftar($hari), "paritas {$hari} (dari cache)");
+            }
+        });
+        // Dua panggilan tanpa cache = 2 query; dengan cache 0 → total hanya milik instance tanpa cache.
+        $this->assertSame(2, $query, 'daftar ber-cache tidak menjalankan query lagi');
+    }
+
+    public function testAdaDiDaftarMemakaiCacheDanTetapMenolakNipDiLuarDaftarQd19CR313(): void
+    {
+        $satker = $this->buatSatker();
+        $ini    = $this->buatPegawaiDiSatker($satker, ['tgl_lahir' => '1980-11-10']);
+        $besok  = $this->buatPegawaiDiSatker($satker, ['tgl_lahir' => '1981-11-11']);
+        $lain   = $this->buatPegawaiDiSatker($satker, ['tgl_lahir' => '1982-05-05']);
+        $b      = new UlangTahunBeranda(db_connect(), config(Dashboard::class), '2026-11-10', service('cacheService'));
+
+        // Panggilan pertama mengisi cache (2 daftar); sesudahnya cek NIP tanpa query sama sekali.
+        $this->assertTrue($b->adaDiDaftar($ini));
+        $query = $this->hitungQuery(function () use ($b, $ini, $besok, $lain): void {
+            $this->assertTrue($b->adaDiDaftar($ini));
+            $this->assertTrue($b->adaDiDaftar($besok));
+            $this->assertFalse($b->adaDiDaftar($lain));
+            $this->assertFalse($b->adaDiDaftar('199999999999999999'));
+        });
+        $this->assertSame(0, $query);
+    }
+
+    public function testBatasTanggalDanTahunKabisat29FebruariCR313(): void
+    {
+        $satker  = $this->buatSatker();
+        $kabisat = $this->buatPegawaiDiSatker($satker, ['tgl_lahir' => '1980-02-29']);
+        $cache   = service('cacheService');
+
+        $tgl28 = new UlangTahunBeranda(db_connect(), config(Dashboard::class), '2028-02-28', $cache);
+        $tgl29 = new UlangTahunBeranda(db_connect(), config(Dashboard::class), '2028-02-29', $cache);
+        $this->assertSame([], array_column($tgl28->daftar(UlangTahunBeranda::HARI_INI), 'nip'));
+        $this->assertSame([$kabisat], array_column($tgl28->daftar(UlangTahunBeranda::BESOK), 'nip'), '28-02 kabisat: besok = 29-02');
+        $this->assertSame([$kabisat], array_column($tgl29->daftar(UlangTahunBeranda::HARI_INI), 'nip'));
+        // Kunci cache memuat tanggal: tanggal berbeda tidak memakai hasil tanggal lain.
+        $this->assertSame([], array_column($tgl29->daftar(UlangTahunBeranda::BESOK), 'nip'));
+
+        // Tahun biasa: 28-02 → besok 01-03, pegawai 29-02 tidak tampil (sama dengan perilaku sebelum cache).
+        $biasa = new UlangTahunBeranda(db_connect(), config(Dashboard::class), '2027-02-28', $cache);
+        $this->assertSame([], array_column($biasa->daftar(UlangTahunBeranda::BESOK), 'nip'));
+    }
+
+    public function testInvalidasiMenghapusCacheDaftarUlangTahunCR313(): void
+    {
+        $satker = $this->buatSatker();
+        $a      = $this->buatPegawaiDiSatker($satker, ['nip' => '198011102005011002', 'tgl_lahir' => '1980-11-10']);
+        $cache  = service('cacheService');
+        $b      = new UlangTahunBeranda(db_connect(), config(Dashboard::class), '2026-11-10', $cache);
+
+        $this->assertSame([$a], array_column($b->daftar(UlangTahunBeranda::HARI_INI), 'nip'));
+        $baru = $this->buatPegawaiDiSatker($satker, ['nip' => '198511102010012001', 'tgl_lahir' => '1985-11-10']);
+        $this->assertSame([$a], array_column($b->daftar(UlangTahunBeranda::HARI_INI), 'nip'), 'masih dari cache');
+
+        StatistikCache::invalidasi($cache);
+        $this->assertSame([$a, $baru], array_column($b->daftar(UlangTahunBeranda::HARI_INI), 'nip'), 'invalidasi statistik ikut menghapus cache ulang tahun');
+    }
+
+    public function testFotoDiberiCacheControlPrivateSatuJamCR313(): void
+    {
+        $ultah   = $this->buatPegawaiDiSatker($this->buatSatker(), ['tgl_lahir' => '1980-11-10', 'foto' => 'foto/x.png']);
+        $biodata = $this->createMock(BiodataServiceInterface::class);
+        $biodata->method('fotoSistem')->willReturn(['isi' => 'PNG', 'mime' => 'image/png', 'nama' => 'x.png']);
+        Services::injectMock('biodataService', $biodata);
+
+        $res = $this->asUser($this->buatAkunTanpaNip('admin.ultah.cc', Role::SUPER_ADMIN))->get(self::URL . '/' . $ultah . '/foto');
+
+        $res->assertStatus(200);
+        $this->assertStringContainsString('private', $res->response()->getHeaderLine('Cache-Control'));
+        $this->assertStringContainsString('max-age=3600', $res->response()->getHeaderLine('Cache-Control'));
+    }
+
+    /**
+     * Jumlah query yang dijalankan selama $kerja (event `DBQuery`).
+     */
+    private function hitungQuery(callable $kerja): int
+    {
+        $jumlah   = 0;
+        $pencatat = static function () use (&$jumlah): void {
+            $jumlah++;
+        };
+        Events::on('DBQuery', $pencatat);
+
+        try {
+            $kerja();
+        } finally {
+            Events::removeListener('DBQuery', $pencatat);
+        }
+
+        return $jumlah;
     }
 
     public function testTanpaToken401(): void

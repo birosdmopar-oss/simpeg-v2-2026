@@ -67,12 +67,12 @@ final class BerandaController extends ApiController
             ->setHeader('Content-Disposition', 'inline; filename="' . preg_replace('/[^A-Za-z0-9._-]+/', '_', $foto['nama']) . '"')
             ->setHeader('X-Content-Type-Options', 'nosniff')
             ->removeHeader('Cache-Control')
-            ->setHeader('Cache-Control', 'private, no-store')
+            ->setHeader('Cache-Control', 'private, max-age=3600')
             ->setBody($foto['isi']);
     }
 
     private function ulangTahunBeranda(): UlangTahunBeranda
     {
-        return new UlangTahunBeranda(db_connect(), config(Dashboard::class), TanggalBisnis::hariIni());
+        return new UlangTahunBeranda(db_connect(), config(Dashboard::class), TanggalBisnis::hariIni(), service('cacheService'));
     }
 }

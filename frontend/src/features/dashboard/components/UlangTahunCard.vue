@@ -4,6 +4,8 @@
  * role. Carousel `UiCarouselPanel` (padanan carousel Bootstrap + tombol Pause legacy). Tiap slide: foto (blob
  * `GET /dashboard/ulang-tahun/{kunci}/foto`, gagal/tidak ada → avatar inisial), nama, tanggal lahir, "jenis pegawai / NIP",
  * jabatan, satker; baris khusus hanya nama, tanggal lahir, jabatan. Memuat datanya sendiri; galat → pesan di kartu.
+ * CR-313: foto dimuat malas — hanya slide aktif dan slide berikutnya (bukan semua orang sekaligus); daftar dan foto di-cache di
+ * `berandaService` selama beberapa menit.
  */
 import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 
@@ -22,8 +24,11 @@ const loading = ref(true)
 const error = ref('')
 const foto = reactive<Record<string, string>>({})
 
-async function muatFoto(item: UlangTahunItem): Promise<void> {
-  if (!item.ada_foto) return
+const diminta = new Set<string>()
+
+async function muatFoto(item: UlangTahunItem | undefined): Promise<void> {
+  if (!item?.ada_foto || diminta.has(item.foto_kunci)) return
+  diminta.add(item.foto_kunci)
   try {
     foto[item.foto_kunci] = URL.createObjectURL(await berandaService.fotoUlangTahun(item.foto_kunci))
   } catch {
@@ -31,10 +36,17 @@ async function muatFoto(item: UlangTahunItem): Promise<void> {
   }
 }
 
+/** Slide aktif + berikutnya (bergulir) dimuat; sisanya menunggu giliran. */
+function muatDekat(aktif: number): void {
+  const n = items.value.length
+  void muatFoto(items.value[aktif])
+  if (n > 1) void muatFoto(items.value[(aktif + 1) % n])
+}
+
 onMounted(async () => {
   try {
     items.value = await berandaService.ulangTahun(props.hari)
-    void Promise.all(items.value.map(muatFoto))
+    muatDekat(0)
   } catch (err) {
     error.value = isApiError(err) ? err.message : 'Gagal memuat data ulang tahun.'
   } finally {
@@ -52,7 +64,7 @@ onBeforeUnmount(() => {
     <div class="px-5 pb-5">
       <p v-if="error" class="text-sm text-red-700" role="alert">{{ error }}</p>
       <UiContentSkeleton v-else-if="loading" varian="daftar" />
-      <UiCarouselPanel v-else :items="items" :label="JUDUL[hari]">
+      <UiCarouselPanel v-else :items="items" :label="JUDUL[hari]" @aktif="muatDekat">
         <template #item="{ item }">
           <div class="flex items-center gap-4" :data-testid="`beranda-ulang-tahun-${hari}-item`">
             <UiAvatar :name="item.nama" :src="foto[item.foto_kunci] ?? null" size="xl" :alt="`Foto ${item.nama}`" />
