@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Libraries\Presensi\Laporan;
 
+use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use CodeIgniter\Database\BaseConnection;
 
 /**
@@ -36,7 +37,7 @@ final class DataRekapBulan
         }
 
         foreach ($db->table('absen_ijin')->select('nip, date_start, date_end, kategori')->whereIn('nip', $nip)->where('status', 'V')
-            ->where('DATE(date_start) <=', $akhir)->where('DATE(date_end) >=', $awal)
+            ->where('date_start <', TanggalBisnis::hariBerikut($akhir))->where('date_end >=', $awal) // CR-318: sargable
             ->orderBy('nip', 'ASC')->orderBy('date_start', 'ASC')->orderBy('id', 'ASC')->get()->getResultArray() as $b) {
             $hasil['konket'][(string) $b['nip']][] = ['mulai' => (string) $b['date_start'], 'akhir' => (string) $b['date_end'], 'kategori' => (int) $b['kategori']];
         }

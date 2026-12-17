@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Libraries\Presensi\TukinData;
 
+use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use App\Libraries\Presensi\Tukin\JamKerja;
 use CodeIgniter\Database\BaseConnection;
 use DateInterval;
@@ -22,7 +23,7 @@ use InvalidArgumentException;
  * sakit yang tidak membaca presensi. Jam tidak sah (di luar 00:00:00–23:59:59) → {@see DataTukinTidakSah}.
  *
  * Konket [K rekap `L_presensi.php:12343-12373`]: `absen_ijin` `status = 'V'` dan `affect_tukin = 1` yang rentang
- * tanggalnya (`DATE(date_start)`..`DATE(date_end)`) beririsan dengan [awal, akhir]; setiap tanggal dalam rentang
+ * tanggalnya (`DATE(date_start)`..`DATE(date_end)`, ditulis sargable sejak CR-318) beririsan dengan [awal, akhir]; setiap tanggal dalam rentang
  * mendapat `{affect_tukin, kategori}`; tanggal yang tercakup lebih dari satu konket memakai baris terakhir menurut
  * urutan `date_start` naik (legacy menimpa entri per tanggal). Cuti & tugas belajar lewat {@see SumberCutiTbInterface}
  * (5A: fail-closed).
@@ -185,8 +186,8 @@ final class SumberHarianTukin
             ->where('nip', $nip)
             ->where('status', 'V')
             ->where('affect_tukin', 1)
-            ->where('DATE(date_start) <=', $akhir)
-            ->where('DATE(date_end) >=', $awal)
+            ->where('date_start <', TanggalBisnis::hariBerikut($akhir))
+            ->where('date_end >=', $awal)
             ->orderBy('date_start', 'ASC')
             ->orderBy('id', 'ASC')
             ->get()
@@ -233,8 +234,8 @@ final class SumberHarianTukin
             ->whereIn('nip', $nip)
             ->where('status', 'V')
             ->where('affect_tukin', 1)
-            ->where('DATE(date_start) <=', $akhir)
-            ->where('DATE(date_end) >=', $awal)
+            ->where('date_start <', TanggalBisnis::hariBerikut($akhir))
+            ->where('date_end >=', $awal)
             ->orderBy('nip', 'ASC')
             ->orderBy('date_start', 'ASC')
             ->orderBy('id', 'ASC')

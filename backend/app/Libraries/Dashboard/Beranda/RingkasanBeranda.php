@@ -253,7 +253,8 @@ final class RingkasanBeranda
                 $b->where('status', 1)->where('tgl_mulai <=', $tanggal)->where('tgl_akhir >=', $tanggal);
             }),
             'cuti' => $this->hitung('riwayat_cuti', $lingkup, $kementerian, static function (BaseBuilder $b) use ($tanggal): void {
-                $b->where('status', 1)->where('DATE(tgl_mulai) <=', $tanggal)->where('DATE(tgl_akhir) >=', $tanggal);
+                // CR-318: tgl_mulai/tgl_akhir bertipe DATE → tanpa DATE() (sargable, hasil sama).
+                $b->where('status', 1)->where('tgl_mulai <=', $tanggal)->where('tgl_akhir >=', $tanggal);
             }),
             'presensi_online' => $this->hitung('dh_online', $lingkup, $kementerian, static function (BaseBuilder $b) use ($tanggal): void {
                 $b->where('tgl', $tanggal);
