@@ -220,6 +220,16 @@ final class LayananStatusTest extends DatabaseTestCase
         $this->assertSame(5, $hal['total']);
         $this->assertSame(2, $hal['per_page']);
         $this->assertSame(['pmk', 'tb'], array_column($hal['items'], 'jenis'));
+
+        // CR-321: total ikut kueri halaman (UNION sekali); halaman terakhir parsial & halaman di luar jangkauan tetap total benar.
+        $akhir = $this->dasbor($admin, ['per_page' => '2', 'page' => '3']);
+        $this->assertSame(5, $akhir['total']);
+        $this->assertCount(1, $akhir['items']);
+        $this->assertSame(['id', 'jenis'], array_values(array_intersect(['id', 'jenis'], array_keys($akhir['items'][0]))));
+        $this->assertArrayNotHasKey('total_baris', $akhir['items'][0], 'kolom bantu tidak bocor ke item');
+        $luar = $this->dasbor($admin, ['per_page' => '2', 'page' => '9']);
+        $this->assertSame(5, $luar['total']);
+        $this->assertSame([], $luar['items']);
     }
 
     public function testParameterTidakSah422(): void

@@ -260,6 +260,22 @@ final class LayananStatusEksporTest extends DatabaseTestCase
             $this->assertStringContainsString('maksimal 2 baris', $e->getErrors()['format'][0]);
         }
 
+        // CR-321: tepat sama dengan batas tetap boleh (ambang `> maks` tidak berubah walau dihitung dari baris yang dimuat).
+        $total = (new LayananDashboardService())->status($auth, [])['total'];
+        $pas   = new class ($total) extends LayananDashboardService {
+            public function __construct(private readonly int $maks)
+            {
+                parent::__construct();
+            }
+
+            protected function maksEkspor(): int
+            {
+                return $this->maks;
+            }
+        };
+        $isi = $pas->ekspor($auth, ['format' => 'csv'])['isi'];
+        $this->assertCount($total + 1, array_filter(explode("\n", substr($isi, 3))), 'header + semua baris');
+
         $this->assertSame(20000, LayananDashboardService::MAKS_EKSPOR);
     }
 
