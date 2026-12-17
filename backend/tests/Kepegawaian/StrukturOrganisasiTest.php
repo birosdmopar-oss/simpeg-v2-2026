@@ -189,23 +189,24 @@ final class StrukturOrganisasiTest extends DatabaseTestCase
 
     public function testCacheCr314HasilIdentikDanKunjunganKeduaTanpaMemuatPejabat(): void
     {
+        $admin = $this->admin();
         $this->dataParitasCr314();
         $cache  = $this->cacheUji();
         $tanpa  = new StrukturService();
         $dengan = new StrukturService(null, static fn (): CacheService => $cache);
 
         foreach ([[], ['id_unit_satker' => (string) $this->unitDep], ['id_unit_satker' => (string) $this->unitSek], ['bulan' => '2026-04']] as $filter) {
-            $this->assertSame($tanpa->pohon($this->admin(), $filter), $dengan->pohon($this->admin(), $filter), 'paritas (kunjungan pertama) ' . json_encode($filter));
+            $this->assertSame($tanpa->pohon($admin, $filter), $dengan->pohon($admin, $filter), 'paritas (kunjungan pertama) ' . json_encode($filter));
         }
 
-        $data     = $tanpa->pohon($this->admin())['data'];
+        $data     = $tanpa->pohon($admin)['data'];
         $direktur = array_values(array_filter($data['deputi'][0]['list_es2'], static fn (array $e): bool => $e['jabatan'] === 'Direktur Uji'))[0];
         $this->assertSame('plt', $direktur['jenis'], 'NIP yang baris terbarunya non-struktural tidak jadi pejabat → Plt mengisi');
 
-        $pertama = $this->sqlSelama(fn () => $tanpa->pohon($this->admin()));
-        $kedua   = $this->sqlSelama(fn () => $dengan->pohon($this->admin()));
+        $pertama = $this->sqlSelama(fn () => $tanpa->pohon($admin));
+        $kedua   = $this->sqlSelama(fn () => $dengan->pohon($admin));
 
-        $this->assertSame($tanpa->pohon($this->admin()), $dengan->pohon($this->admin()), 'paritas (dari cache)');
+        $this->assertSame($tanpa->pohon($admin), $dengan->pohon($admin), 'paritas (dari cache)');
         $this->assertLessThan(count($pertama), count($kedua), 'kunjungan kedua menjalankan lebih sedikit query');
         $this->assertSame([], array_values(array_filter($kedua, static fn (string $q): bool => str_contains($q, 'riwayat_mutasi_jabatan'))), 'tanpa memuat riwayat jabatan');
         $this->assertSame([], array_values(array_filter($kedua, static fn (string $q): bool => str_contains($q, 'pegawai_plt'))));
@@ -213,28 +214,31 @@ final class StrukturOrganisasiTest extends DatabaseTestCase
 
     public function testCacheCr314PdfBerbagiHasilDenganLayar(): void
     {
+        $admin = $this->admin();
         $this->dataParitasCr314();
         $cache  = $this->cacheUji();
         $dengan = new StrukturService(null, static fn (): CacheService => $cache);
-        $dengan->pohon($this->admin(), ['id_unit_satker' => (string) $this->unitDep]);
+        $dengan->pohon($admin, ['id_unit_satker' => (string) $this->unitDep]);
 
-        $sql = $this->sqlSelama(fn () => $dengan->pdf($this->admin(), ['id_unit_satker' => (string) $this->unitDep]));
+        $sql = $this->sqlSelama(fn () => $dengan->pdf($admin, ['id_unit_satker' => (string) $this->unitDep]));
 
         $this->assertSame([], array_values(array_filter($sql, static fn (string $q): bool => str_contains($q, 'riwayat_mutasi_jabatan'))), 'PDF memakai hasil bagan yang sama dari cache');
     }
 
     public function testCacheCr314InvalidasiMenghapusHasilBasi(): void
     {
+        $admin = $this->admin();
         $this->dataParitasCr314();
         $cache  = $this->cacheUji();
         $dengan = new StrukturService(null, static fn (): CacheService => $cache);
-        $kosong = $dengan->pohon($this->admin());
+        $kosong = $dengan->pohon($admin);
         $this->pejabatDefinitif('staf_ahli', ['nama' => 'Staf Baru']);
 
-        $this->assertSame($kosong, $dengan->pohon($this->admin()), 'masih dari cache sebelum invalidasi');
+        // `pilihan` (opsi unit/satker) selalu dibaca segar dan fixture pegawai bisa menambah unit, jadi yang dibandingkan isi bagan.
+        $this->assertSame($kosong['data'], $dengan->pohon($admin)['data'], 'masih dari cache sebelum invalidasi');
 
         StrukturService::invalidasi($cache);
-        $this->assertStringContainsString('Staf Baru', $dengan->pohon($this->admin())['data']['staf_ahli'][0]['pejabat']);
+        $this->assertStringContainsString('Staf Baru', $dengan->pohon($admin)['data']['staf_ahli'][0]['pejabat']);
 
         // Hook model Plt/Plh memanggil invalidasi yang sama (tulis lewat model → cache bagan dibuang).
         Services::injectMock('cacheService', $cache);
