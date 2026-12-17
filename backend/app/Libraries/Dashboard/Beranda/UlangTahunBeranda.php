@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Libraries\Dashboard\Beranda;
 
+use App\Libraries\CacheService;
+use App\Libraries\Dashboard\Statistik\StatistikCache;
 use App\Libraries\Integrasi\Stat\PenyajiStat;
 use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use CodeIgniter\Database\BaseConnection;
@@ -30,14 +32,43 @@ final class UlangTahunBeranda
 
     public const BESOK = 'besok';
 
-    public function __construct(private readonly BaseConnection $db, private readonly Dashboard $config, private readonly string $hariIni)
+    /** Memakai awalan `dashboard_stat_` agar ikut terhapus oleh {@see StatistikCache::invalidasi()} (satu pola, tanpa titik invalidasi baru). */
+    public const PREFIKS = 'dashboard_stat_ultah_';
+
+    public const TTL = 3600;
+
+    public function __construct(private readonly BaseConnection $db, private readonly Dashboard $config, private readonly string $hariIni, private readonly ?CacheService $cache = null)
     {
     }
+
 
     /**
      * @return list<array<string, mixed>>
      */
     public function daftar(string $hari): array
+    {
+        if ($this->cache === null) {
+            return $this->hitung($hari);
+        }
+
+        $sidik = substr(hash('sha256', json_encode([
+            $this->config->idSatkerDikecualikanUlangTahun,
+            $this->nipDikecualikan(),
+            $this->config->labelJabatanNipSatu,
+        ], JSON_THROW_ON_ERROR)), 0, 12);
+
+        /** @var list<array<string, mixed>> */
+        return $this->cache->remember(
+            sprintf('%s%s_%s_%s', self::PREFIKS, $this->hariIni, $hari === self::BESOK ? self::BESOK : self::HARI_INI, $sidik),
+            self::TTL,
+            fn (): array => $this->hitung($hari),
+        );
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function hitung(string $hari): array
     {
         $tanggal = new DateTimeImmutable($this->hariIni);
 

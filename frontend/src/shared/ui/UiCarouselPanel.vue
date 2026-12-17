@@ -28,6 +28,9 @@ defineSlots<{
   empty?(): unknown
 }>()
 
+/** CR-313: memberi tahu pemakai slide mana yang tampil (mis. memuat foto hanya untuk slide aktif dan berikutnya). */
+const emit = defineEmits<{ aktif: [index: number] }>()
+
 const aktif = ref(0)
 const dijeda = ref(false)
 const ditahan = ref(false)
@@ -55,6 +58,7 @@ function mulai(): void {
   if (berputar.value) timer = setInterval(() => ke(aktif.value + 1), props.interval)
 }
 
+watch(aktif, (i) => emit('aktif', i))
 watch(berputar, mulai)
 watch(jumlah, (n) => {
   if (aktif.value >= n) aktif.value = 0
