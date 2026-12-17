@@ -10,6 +10,7 @@ import { isApiError } from '@/lib/axios'
 import FormField from '@/shared/components/FormField.vue'
 import type { SelectOption } from '@/shared/ui'
 import { UiExportMenu, UiSearchInput, UiSelect, UiTableSkeleton } from '@/shared/ui'
+import { useMuatDaftar } from '@/shared/composables/useMuatDaftar'
 
 import { surveiLayananService } from '../services/surveiLayanan.service'
 import { LABEL_RATING, type BarisSkl, type QuerySkl, type RingkasanSkl } from '../types'
@@ -49,23 +50,26 @@ function query(): QuerySkl {
     rate: rating.value ? Number(rating.value) : undefined,
     dari: dari.value || undefined,
     sampai: sampai.value || undefined,
-    q: cari.value.trim() || undefined,
+    q: pemuat.cariBerlaku.value || undefined,
   }
 }
 
 async function load(): Promise<void> {
+  const saya = pemuat.mulai()
   loading.value = true
   error.value = ''
   try {
     const r = await surveiLayananService.rekap({ ...query(), page: page.value, per_page: perPage })
+    if (!pemuat.terkini(saya)) return
     items.value = r.items
     total.value = r.total
     dimuat.value = true
   } catch (e) {
+    if (!pemuat.terkini(saya)) return
     dimuat.value = false
     error.value = pesan(e, 'Gagal memuat rekap survei.')
   } finally {
-    loading.value = false
+    if (pemuat.terkini(saya)) loading.value = false
   }
 }
 
@@ -77,19 +81,14 @@ async function loadRingkasan(): Promise<void> {
   }
 }
 
-watch([jenis, rating, cari], () => {
-  page.value = 1
-  void load()
-})
-watch([dari, sampai], () => {
-  page.value = 1
-  void load()
-  void loadRingkasan()
-})
+// CR-323 (audit #13): Cari ditunda 300 ms (dulu 1 request per ketikan) + penanda respons basi; periode juga
+// memuat ulang ringkasan.
+const pemuat = useMuatDaftar({ page, filter: [jenis, rating, dari, sampai], cari, muat: load })
+watch([dari, sampai], () => void loadRingkasan())
 
 function goTo(n: number): void {
+  // CR-323: perubahan halaman dimuat oleh pemantau `useMuatDaftar` (satu request).
   page.value = Math.min(Math.max(1, n), totalPages.value)
-  void load()
 }
 
 async function unduh(): Promise<void> {

@@ -7,6 +7,7 @@ import { onMounted, ref } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import { UiCard, UiTableSkeleton } from '@/shared/ui'
+import { BERLAKU_BERANDA_MS, simpanSementara } from '@/shared/services/masterOptionsCache'
 
 import { berandaService } from '../services/beranda.service'
 import type { DirekturPoliteknik } from '../types'
@@ -17,7 +18,7 @@ const error = ref('')
 
 onMounted(async () => {
   try {
-    items.value = await berandaService.direktur()
+    items.value = await simpanSementara('beranda:direktur', () => berandaService.direktur(), BERLAKU_BERANDA_MS)
   } catch (err) {
     error.value = isApiError(err) ? err.message : 'Gagal memuat data direktur.'
   } finally {

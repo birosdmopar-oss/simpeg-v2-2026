@@ -17,7 +17,7 @@ import { api } from '@/lib/axios'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
 
 import PresensiPage from '../views/PresensiPage.vue'
-import { useToast } from '@/shared/ui'
+import { UiMonthPicker, UiPagination, useToast } from '@/shared/ui'
 
 const get = vi.mocked(api.get)
 const post = vi.mocked(api.post)
@@ -275,5 +275,45 @@ describe('PresensiPage — memuat tanpa no-data dini (CR-200 R2)', () => {
     await flushPromises()
     expect(testid('presensi-riwayat-kosong')).not.toBeNull()
     expect(document.body.querySelector('[data-testid="presensi-panel-riwayat"] [data-ui="table-skeleton"]')).toBeNull()
+  })
+})
+
+describe('PresensiPage — CR-323 (audit #12)', () => {
+  const hitung = (url: string) => get.mock.calls.filter(([u]) => u === url).length
+
+  it('tab tersembunyi tidak polling "hari ini"; kembali terlihat → disegarkan sekali', async () => {
+    server()
+    await mountPage()
+    expect(hitung('/presensi/saya/hari-ini')).toBe(1)
+
+    const keadaan = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    await vi.advanceTimersByTimeAsync(3 * 60_000)
+    expect(hitung('/presensi/saya/hari-ini')).toBe(1)
+
+    keadaan.mockReturnValue('visible')
+    document.dispatchEvent(new Event('visibilitychange'))
+    await flushPromises()
+    expect(hitung('/presensi/saya/hari-ini')).toBe(2)
+
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(hitung('/presensi/saya/hari-ini')).toBe(3)
+    keadaan.mockRestore()
+  })
+
+  it('ganti bulan dari halaman 2 → satu request riwayat halaman 1 (dulu dua)', async () => {
+    server()
+    get.mockImplementation(((url: string) =>
+      url === '/presensi/saya/hari-ini' ? ok(HARI_INI()) : url === '/presensi/saya' ? ok({ ...RIWAYAT, total: '60' }) : gagal(404)) as never)
+    const wrapper = await mountPage()
+    expect(hitung('/presensi/saya')).toBe(1)
+
+    wrapper.findComponent(UiPagination).vm.$emit('update:page', 2)
+    await flushPromises()
+    expect(hitung('/presensi/saya')).toBe(2)
+
+    get.mockClear()
+    wrapper.findComponent(UiMonthPicker).vm.$emit('update:modelValue', '2026-09')
+    await flushPromises()
+    expect(get.mock.calls.filter(([u]) => u === '/presensi/saya')).toHaveLength(1)
   })
 })

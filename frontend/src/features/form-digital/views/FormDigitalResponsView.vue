@@ -5,11 +5,12 @@
  * Isi jawaban dirender sebagai teks (menutup XSS legacy). Rekap baca-saja: tanpa kolom Aksi ⋮.
  */
 import { ArrowLeft, Download, Paperclip } from 'lucide-vue-next'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import { UiSearchInput, UiTableSkeleton } from '@/shared/ui'
 import UiButton from '@/shared/ui/UiButton.vue'
+import { useMuatDaftar } from '@/shared/composables/useMuatDaftar'
 
 import { FORM_DIGITAL_ROUTE } from '../routes'
 import { formDigitalService } from '../services/formDigital.service'
@@ -33,30 +34,31 @@ const error = ref('')
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / perPage)))
 
 async function load(): Promise<void> {
+  const saya = pemuat.mulai()
   loading.value = true
   error.value = ''
   try {
-    const r = await formDigitalService.respons(props.idForm, { page: page.value, per_page: perPage, q: cari.value.trim() || undefined })
+    const r = await formDigitalService.respons(props.idForm, { page: page.value, per_page: perPage, q: pemuat.cariBerlaku.value || undefined })
+    if (!pemuat.terkini(saya)) return
     kolom.value = r.kolom
     items.value = r.items
     total.value = r.total
     dimuat.value = true
   } catch (e) {
+    if (!pemuat.terkini(saya)) return
     dimuat.value = false
     error.value = isApiError(e) ? e.message : 'Gagal memuat respons.'
   } finally {
-    loading.value = false
+    if (pemuat.terkini(saya)) loading.value = false
   }
 }
 
-watch(cari, () => {
-  page.value = 1
-  void load()
-})
+// CR-323 (audit #13): Cari ditunda 300 ms (dulu 1 request per ketikan) + penanda respons basi.
+const pemuat = useMuatDaftar({ page, cari, muat: load })
 
 function goTo(n: number): void {
+  // CR-323: perubahan halaman dimuat oleh pemantau `useMuatDaftar` (satu request).
   page.value = Math.min(Math.max(1, n), totalPages.value)
-  void load()
 }
 
 function simpanBlob(blob: Blob, nama: string): void {

@@ -4,6 +4,7 @@
  * dan `judul` ("Berita Terbaru"). Tautan "Lihat semua" memakai NAMA route portal berita. Kosong/403/galat → tidak merender.
  */
 import { onMounted, ref } from 'vue'
+import { BERLAKU_BERANDA_MS, simpanSementara } from '@/shared/services/masterOptionsCache'
 import { RouterLink } from 'vue-router'
 
 import { ROUTE_DETAIL_BERITA, ROUTE_PORTAL_BERITA } from '../routes'
@@ -24,7 +25,7 @@ function tanggalTampil(iso: string | null): string {
 
 onMounted(async () => {
   try {
-    daftar.value = await kontenService.beritaTerbaru(props.limit)
+    daftar.value = await simpanSementara(`beranda:konten:berita:${props.limit}`, () => kontenService.beritaTerbaru(props.limit), BERLAKU_BERANDA_MS)
   } catch (e) {
     if (import.meta.env.DEV) console.warn('[konten] berita terbaru gagal dimuat', e)
   }
