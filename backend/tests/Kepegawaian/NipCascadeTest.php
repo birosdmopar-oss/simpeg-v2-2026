@@ -15,6 +15,7 @@ use App\Libraries\Kepegawaian\Nip\RujukanNip;
 use App\Libraries\Kepegawaian\Nip\TabelAnakNip;
 use App\Libraries\Kepegawaian\NipCascadeService;
 use CodeIgniter\Database\Exceptions\DatabaseException;
+use CodeIgniter\Events\Events;
 use CodeIgniter\Test\FeatureTestTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\AuthTestTrait;
@@ -177,6 +178,39 @@ final class NipCascadeTest extends DatabaseTestCase
         $this->login($lama, self::NIP_BARU)->assertStatus(401);
         $this->clearAuthState();
         $this->login(self::NIP_BARU, self::NIP_BARU)->assertStatus(200);
+    }
+
+    /**
+     * CR-322: pemindaian `LIKE '%nip%'` tidak lagi memakai locking read; `FOR UPDATE` hanya atas baris yang benar-benar memuat NIP
+     * lama (dipilih lewat PK). Hasil koreksi sama (lihat test daftar/JSON lain).
+     */
+    public function testKunciBarisHanyaUntukBarisYangMemuatNipLamaCr322(): void
+    {
+        [$lama, $super] = $this->siapkan();
+        $pemohon        = $this->buatPegawai();
+        $lain           = $this->buatPegawai();
+        $cuti           = fn (string $ketuaTim): int => $this->sisip('riwayat_cuti', ['nip' => $pemohon, 'id_jenis_cuti' => 1, 'ketua_tim' => $ketuaTim]);
+        $a              = $cuti("{$lain}***{$lama}");
+        $cuti("{$lama}9***{$lain}"); // LIKE cocok, elemen tidak → tidak dikunci
+        $cuti($lain);
+
+        $sql      = [];
+        $pencatat = static function ($query) use (&$sql): void {
+            $sql[] = (string) $query->getQuery();
+        };
+        Events::on('DBQuery', $pencatat);
+
+        try {
+            (new NipCascadeService())->koreksi($super, $lama, self::NIP_BARU);
+        } finally {
+            Events::removeListener('DBQuery', $pencatat);
+        }
+
+        $kunci = array_values(array_filter($sql, static fn (string $q): bool => str_contains($q, 'FOR UPDATE') && str_contains($q, 'ketua_tim')));
+        $this->assertCount(1, $kunci, 'satu locking read untuk kolom ketua_tim');
+        $this->assertStringNotContainsString('LIKE', $kunci[0], 'locking read memilih lewat PK, bukan memindai LIKE');
+        $this->assertMatchesRegularExpression('/IN \(\s*' . $a . '\s*\)/', $kunci[0], 'hanya baris yang memuat NIP lama yang dikunci');
+        $this->assertSame([], array_values(array_filter($sql, static fn (string $q): bool => str_contains($q, 'LIKE') && str_contains($q, 'FOR UPDATE'))), 'tak ada locking read berpola LIKE');
     }
 
     public function testJsonDmUserLokasiPresensi(): void

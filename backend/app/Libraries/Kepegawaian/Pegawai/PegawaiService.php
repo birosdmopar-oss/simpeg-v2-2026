@@ -189,11 +189,11 @@ final class PegawaiService implements PegawaiServiceInterface
             throw ValidationException::forField('format', 'Format ekspor harus csv atau xlsx.');
         }
 
-        $kolom     = $this->kolomEkspor($filter['kolom'] ?? null);
-        $query     = ListQuery::from($filter, [...self::FILTER_DAFTAR, 'sort', 'order']);
-        [$builder] = $this->builderDaftar($auth, $query, $kriteria);
+        $kolom              = $this->kolomEkspor($filter['kolom'] ?? null);
+        $query              = ListQuery::from($filter, [...self::FILTER_DAFTAR, 'sort', 'order']);
+        [$builder, $hitung] = $this->builderDaftar($auth, $query, $kriteria);
 
-        if ((clone $builder)->countAllResults() > self::MAKS_EKSPOR) {
+        if ((clone $hitung)->countAllResults() > self::MAKS_EKSPOR) {
             throw ValidationException::forField('kolom', 'Data terlalu banyak untuk diekspor (maksimal ' . self::MAKS_EKSPOR . ' baris); persempit filter.');
         }
 
@@ -229,11 +229,11 @@ final class PegawaiService implements PegawaiServiceInterface
         $query = ListQuery::from($filter, [...self::FILTER_DAFTAR, 'sort', 'order', 'page', 'per_page']);
         $page  = $query->page();
         // CR-298: `per_page=semua` = seluruh hasil dalam satu halaman, dibatasi PER_PAGE_SEMUA_MAKS baris per halaman.
-        $semua     = strtolower($query->string('per_page')) === self::PER_PAGE_SEMUA;
-        $perPage   = $semua ? self::PER_PAGE_SEMUA_MAKS : $query->perPage(self::PER_PAGE_DEFAULT, self::PER_PAGE_MAX);
-        [$builder] = $this->builderDaftar($auth, $query, $kriteria);
+        $semua              = strtolower($query->string('per_page')) === self::PER_PAGE_SEMUA;
+        $perPage            = $semua ? self::PER_PAGE_SEMUA_MAKS : $query->perPage(self::PER_PAGE_DEFAULT, self::PER_PAGE_MAX);
+        [$builder, $hitung] = $this->builderDaftar($auth, $query, $kriteria);
 
-        $total = (clone $builder)->countAllResults();
+        $total = (clone $hitung)->countAllResults();
         $rows  = $this->urutkan($builder, $query)->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
 
         return [
@@ -255,7 +255,11 @@ final class PegawaiService implements PegawaiServiceInterface
      *
      * @param list<array{jenis_rwy: string, tabel: string, atribut: string, operator: string, nilai: string|list<string>, hubung: string}>|null $kriteria
      *
-     * @return array{0: BaseBuilder}
+     * CR-322: elemen kedua = builder yang sama TANPA join Periode SKP Periodik untuk COUNT (join itu memakai subkueri per NIP
+     * (satu baris per NIP) dan LEFT JOIN, jadi tidak menambah/mengurangi baris; menghitungnya hanya mematerialisasi
+     * `riwayat_skp_periodik` sia-sia). Tanpa `periode_skp` kedua elemen identik.
+     *
+     * @return array{0: BaseBuilder, 1: BaseBuilder}
      */
     private function builderDaftar(AuthContext $auth, ListQuery $query, ?array $kriteria): array
     {
@@ -278,11 +282,13 @@ final class PegawaiService implements PegawaiServiceInterface
         $this->scope()->terapkanKeQuery($builder, $auth, 'pegawai.nip');
         $kriteria === null ? $this->terapkanFilter($builder, $query, $db) : PencarianLanjutan::terapkan($builder, $kriteria, $db);
 
+        $hitung = clone $builder;
+
         if ($query->filled('periode_skp')) {
             $this->kolomSkpPeriodik($builder, $query->string('periode_skp'), $db);
         }
 
-        return [$builder];
+        return [$builder, $hitung];
     }
 
     /**
