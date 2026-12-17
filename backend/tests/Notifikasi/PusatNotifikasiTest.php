@@ -282,6 +282,12 @@ final class PusatNotifikasiTest extends DatabaseTestCase
         $data = $this->json($this->asRole(Role::PEGAWAI)->get(self::BASE . '/butuh-approval'))['data'];
         $this->assertSame([['kode' => 'lkh', 'label' => 'Verifikasi LKH', 'jumlah' => 2, 'url_fe' => '/lkh/verifikasi?tab=verifikasi']], $data['grup']);
         $this->assertSame(2, $this->ringkasan(Role::PEGAWAI)['butuh_approval']);
+
+        // CR-311: penghitung badge LKH = total antrean verifikasi tanpa filter.
+        $atasan = new \App\Libraries\Auth\AuthContext();
+        $atasan->setClaims(['sub' => 1, 'role' => Role::PEGAWAI, 'nip' => $this->nipPegawai]);
+        $this->assertSame(2, service('lkhService')->jumlahVerifikasiMenunggu($atasan));
+        $this->assertSame(2, service('lkhService')->verifikasi($atasan)['meta']['total']);
     }
 
     public function testHistoriApprovalBulanDanKolomUa(): void

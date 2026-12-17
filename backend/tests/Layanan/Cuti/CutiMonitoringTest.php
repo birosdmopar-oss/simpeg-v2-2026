@@ -143,6 +143,12 @@ final class CutiMonitoringTest extends DatabaseTestCase
 
         // `mode=persetujuan` tetap dipakai hitungan Butuh Approval.
         $this->assertSame([$antre], $this->ids($this->cutiService()->daftar($a['al']['auth'], ['mode' => 'persetujuan'])));
+
+        // CR-311: penghitung badge = total daftar persetujuan (AL 1, PyB 0 karena masih tahap AL, pemohon 0).
+        foreach ([[$a['al']['auth'], 1], [$a['pyb']['auth'], 0], [$a['pemohon']['auth'], 0]] as [$auth, $n]) {
+            $this->assertSame($n, $this->cutiService()->jumlahPersetujuan($auth));
+            $this->assertSame($n, $this->cutiService()->daftar($auth, ['mode' => 'persetujuan'])['total']);
+        }
     }
 
     /**

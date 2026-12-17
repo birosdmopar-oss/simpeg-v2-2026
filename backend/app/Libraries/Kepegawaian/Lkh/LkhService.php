@@ -147,6 +147,18 @@ final class LkhService implements LkhServiceInterface
         ];
     }
 
+    /**
+     * CR-311: jumlah antrean verifikasi Menunggu milik atasan ini untuk badge Butuh Approval — kondisi sama dengan
+     * {@see verifikasi()} tanpa filter (`status` tidak dikirim = Menunggu), hanya COUNT.
+     */
+    public function jumlahVerifikasiMenunggu(AuthContext $auth): int
+    {
+        $this->wajibRole($auth);
+        $nipSaya = (string) $auth->nip();
+
+        return $this->db()->table('riwayat_lckh')->where('nip_atasan', $nipSaya === '' ? '-' : $nipSaya)->where('status', self::MENUNGGU)->countAllResults();
+    }
+
     public function opsi(AuthContext $auth, ?string $nip = null): array
     {
         $this->wajibRole($auth);

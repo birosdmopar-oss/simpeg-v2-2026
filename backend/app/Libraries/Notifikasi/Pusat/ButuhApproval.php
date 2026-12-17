@@ -268,18 +268,20 @@ final class ButuhApproval
     }
 
     /**
-     * Penghitung bawaan memakai service antrean modul masing-masing (kondisi tunggal dengan halaman modul).
+     * Penghitung bawaan memakai service antrean modul masing-masing (kondisi tunggal dengan halaman modul). CR-311: lewat
+     * penghitung COUNT khusus modul (sumber kondisi sama dengan daftar modul), bukan menjalankan daftar lengkap (COUNT +
+     * SELECT baris + hidrasi/cek berkas) hanya untuk mengambil `total`.
      *
      * @return array<string, Closure(AuthContext): int>
      */
     private function penghitung(): array
     {
         return $this->penghitungLayanan ??= [
-            'lkh'  => static fn (AuthContext $a): int => (int) (service('lkhService')->verifikasi($a, ['status' => '0', 'per_page' => 1])['meta']['total'] ?? 0),
-            'cuti' => static fn (AuthContext $a): int => (int) (service('cutiService')->daftar($a, ['mode' => 'persetujuan', 'per_page' => 1])['total'] ?? 0),
-            'tb'   => static fn (AuthContext $a): int => (int) ((new TbService())->daftar($a, ['mode' => 'pic', 'per_page' => 1])['total']),
-            'ib'   => static fn (AuthContext $a): int => (int) ((new IbService())->daftar($a, ['mode' => 'pic', 'per_page' => 1])['total']),
-            'pmk'  => static fn (AuthContext $a): int => (int) ((new PmkPengajuanService())->daftar($a, ['mode' => 'pic', 'per_page' => 1])['total']),
+            'lkh'  => static fn (AuthContext $a): int => service('lkhService')->jumlahVerifikasiMenunggu($a),
+            'cuti' => static fn (AuthContext $a): int => service('cutiService')->jumlahPersetujuan($a),
+            'tb'   => static fn (AuthContext $a): int => (new TbService())->jumlahAntreanPic($a),
+            'ib'   => static fn (AuthContext $a): int => (new IbService())->jumlahAntreanPic($a),
+            'pmk'  => static fn (AuthContext $a): int => (new PmkPengajuanService())->jumlahAntreanPic($a),
         ];
     }
 }

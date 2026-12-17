@@ -132,6 +132,12 @@ Spesifikasi `0912_cr240_spesifikasi.md` R1. Legacy `need_approval` (`L_notificat
 - `notifikasi_belum_dibaca` hanya untuk role 2/3/6/7 dan `butuh_approval` hanya untuk role 1/2/3; role lain bernilai 0
   [K `MY_Controller:127-171`].
 - Field baru hanya aditif.
+- **Cache (CR-311):** hasil di-cache per pengguna `Config\Notifikasi::$ttlRingkasanDetik` (bawaan 60 detik, `.env`
+  `notifikasi.ttlRingkasanDetik`; 0 = tanpa cache). Dibuang saat pengguna itu mengirim permintaan non-GET (filter `jwt`), dan saat
+  ia menerima notifikasi inbox baru; perubahan lain (mis. antrean bertambah dari pengguna lain) terlihat paling lambat sesudah TTL.
+  `diperbarui_at` = waktu angka dihitung. Angka grup layanan role 2 dihitung lewat penghitung COUNT modul
+  (`jumlahVerifikasiMenunggu`, `jumlahPersetujuan`, `jumlahAntreanPic`) — kondisi sama dengan halaman modul. `GET
+  halo-simpeg/tiket/ringkasan` di-cache dengan aturan yang sama (`halosimpeg.ttlRingkasanTiketDetik`, bawaan 30 detik).
 
 ## History Pengajuan pegawai (CR-242, putusan Horii 09-12-2026 K-1..K-13)
 

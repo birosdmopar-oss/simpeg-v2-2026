@@ -119,6 +119,9 @@ class NotifikasiService implements NotifikasiLayananInterface
             $ids[] = $idMsg;
         }
 
+        // CR-311: penerima melihat angka lonceng baru pada poll berikutnya, bukan sesudah TTL cache.
+        (new \App\Libraries\Notifikasi\Pusat\CacheRingkasan())->lupakanNip(...array_values(array_filter($nips, static fn (string $n): bool => isset($ada[$n]))));
+
         return $ids;
     }
 

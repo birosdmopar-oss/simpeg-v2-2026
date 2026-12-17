@@ -14,6 +14,7 @@ use App\Libraries\Kepegawaian\Riwayat\AturanLampiran;
 use App\Libraries\Layanan\NamaPemroses;
 use App\Libraries\Layanan\Studi\RentangTanggal;
 use App\Libraries\ListQuery;
+use CodeIgniter\Database\BaseBuilder;
 use CodeIgniter\HTTP\Files\UploadedFile;
 use InvalidArgumentException;
 
@@ -59,7 +60,7 @@ class PmkPengajuanService extends DasarPmkService
         match ($mode) {
             'saya' => $builder->where("{$t}.nip", (string) $auth->nip() !== '' ? (string) $auth->nip() : '__tanpa_nip__'),
             // Antrean PIC = status 0 dan 3, tanpa batas unit [K P-19].
-            'pic'   => $isPic ? $builder->whereIn("{$t}.status", [StatusPmk::PENGAJUAN, StatusPmk::PROSES]) : throw new ForbiddenException('Anda bukan PIC peninjauan masa kerja aktif.'),
+            'pic'   => $isPic ? $this->terapkanAntreanPic($builder) : throw new ForbiddenException('Anda bukan PIC peninjauan masa kerja aktif.'),
             default => $admin ? ($auth->role() === Role::ADMIN_SATKER ? $this->scope()->terapkanKeQuery($builder, $auth, "{$t}.nip") : null) : throw new ForbiddenException('Mode admin hanya untuk Super Admin dan Admin Satker.'),
         };
 
@@ -91,6 +92,28 @@ class PmkPengajuanService extends DasarPmkService
             'can_create'  => $this->bolehMengajukan($auth),
             'can_process' => $isPic,
         ];
+    }
+
+    /**
+     * CR-311: jumlah antrean PIC (badge Butuh Approval) — sama dengan `total` {@see daftar()} `mode=pic` tanpa filter, hanya
+     * COUNT (tanpa join pegawai: LEFT JOIN tidak mengubah jumlah baris); bukan PIC aktif = 0 (daftar mode pic = 403).
+     */
+    public function jumlahAntreanPic(AuthContext $auth): int
+    {
+        if (! $this->adalahPic($auth)) {
+            return 0;
+        }
+
+        $b = $this->koneksi()->table($this->tabel());
+        $this->terapkanAntreanPic($b);
+
+        return $b->countAllResults();
+    }
+
+    /** Antrean PIC = status 0 dan 3, tanpa batas unit [K P-19] (satu sumber untuk daftar & badge). */
+    private function terapkanAntreanPic(BaseBuilder $b): BaseBuilder
+    {
+        return $b->whereIn($this->tabel() . '.status', [StatusPmk::PENGAJUAN, StatusPmk::PROSES]);
     }
 
     /**

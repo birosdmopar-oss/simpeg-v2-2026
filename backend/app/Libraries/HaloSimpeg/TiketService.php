@@ -14,6 +14,7 @@ use App\Libraries\Kepegawaian\Lampiran\ValidasiBerkas;
 use App\Libraries\Kepegawaian\Riwayat\AturanLampiran;
 use App\Libraries\Kepegawaian\Struktur\StrukturService;
 use App\Libraries\ListQuery;
+use App\Libraries\Notifikasi\Pusat\CacheRingkasan;
 use App\Models\HaloSimpeg\DisiplinTicketModel;
 use App\Models\HaloSimpeg\DisiplinTicketMsgModel;
 use CodeIgniter\Database\BaseBuilder;
@@ -203,7 +204,13 @@ final class TiketService extends MasterHaloSimpeg
     {
         $akses = $this->akses($auth);
 
-        return (new RingkasanTiket($this->db))->hitung($akses->idPengguna, $akses->kategoriPetugas());
+        // CR-311: cache singkat per pengguna (`Config\HaloSimpeg::$ttlRingkasanTiketDetik`), dibuang saat pengguna mengubah data.
+        return (new CacheRingkasan())->ingat(
+            CacheRingkasan::JENIS_TIKET,
+            $auth,
+            config(\Config\HaloSimpeg::class)->ttlRingkasanTiketDetik,
+            fn (): array => (new RingkasanTiket($this->db))->hitung($akses->idPengguna, $akses->kategoriPetugas()),
+        );
     }
 
     /**

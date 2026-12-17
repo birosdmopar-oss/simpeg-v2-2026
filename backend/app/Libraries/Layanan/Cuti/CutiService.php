@@ -434,6 +434,20 @@ class CutiService
     }
 
     /**
+     * CR-311: jumlah antrean persetujuan pemanggil (badge Butuh Approval) — sama dengan `total` {@see daftar()}
+     * `mode=persetujuan` tanpa filter, hanya COUNT.
+     */
+    public function jumlahPersetujuan(AuthContext $auth): int
+    {
+        $this->wajibRoleRoute($auth);
+
+        $b = $this->db->table('riwayat_cuti rc');
+        $this->terapkanPersetujuan($b, $auth->nip(), false);
+
+        return $b->countAllResults();
+    }
+
+    /**
      * Daftar pengingat persetujuan (§6.4.7): antrean `persetujuan` pemanggil yang flag tahapnya masih 0.
      *
      * @return array{items: list<array<string, mixed>>, total: int}
