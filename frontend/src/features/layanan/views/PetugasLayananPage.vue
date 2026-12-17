@@ -5,8 +5,9 @@
  * Hapus lewat ConfirmDialog (hapus fisik); aktifkan/nonaktifkan langsung lewat PUT kolom status.
  */
 import { Plus } from 'lucide-vue-next'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
+import { useMuatDaftar } from '@/shared/composables/useMuatDaftar'
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
@@ -49,31 +50,24 @@ const tableScroller = ref<HTMLElement | null>(null)
 const { actionsShadow, updateActionsShadow } = useStickyActionsShadow(tableScroller, [hasil, memuat])
 
 async function muat(): Promise<void> {
+  const saya = pemuat.mulai()
   memuat.value = true
   failure.value = null
   try {
-    hasil.value = await petugasLayananService.list({ id_jenis_layanan: idJenis.value, status: status.value, search: search.value, page: page.value, per_page: PER_PAGE })
+    const r = await petugasLayananService.list({ id_jenis_layanan: idJenis.value, status: status.value, search: pemuat.cariBerlaku.value, page: page.value, per_page: PER_PAGE })
+    if (!pemuat.terkini(saya)) return
+    hasil.value = r
   } catch (err) {
+    if (!pemuat.terkini(saya)) return
     hasil.value = null
     failure.value = describeApiError(err).message
   } finally {
-    memuat.value = false
+    if (pemuat.terkini(saya)) memuat.value = false
   }
 }
 
-let timer: ReturnType<typeof setTimeout> | undefined
-watch(search, () => {
-  clearTimeout(timer)
-  timer = setTimeout(() => {
-    page.value = 1
-    void muat()
-  }, 300)
-})
-watch([idJenis, status], () => {
-  page.value = 1
-  void muat()
-})
-watch(page, () => void muat())
+// CR-317 (audit #7): satu request per perubahan filter + penanda respons basi.
+const pemuat = useMuatDaftar({ page, filter: [idJenis, status], cari: search, muat })
 
 // --- Aksi baris (⋮) --------------------------------------------------------------------------------------------------
 const formOpen = ref(false)

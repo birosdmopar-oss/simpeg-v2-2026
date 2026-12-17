@@ -19,10 +19,11 @@
  * antrean (N, `mode=persetujuan`) jadi badge tab Monitoring. Tautan lama `?tab=persetujuan` → Monitoring + filter aktif,
  * `?tab=admin` → Monitoring (URL dirapikan dengan `replace`).
  */
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { Plus } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
 
+import { useMuatDaftar } from '@/shared/composables/useMuatDaftar'
 import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
@@ -102,11 +103,8 @@ const memuat = ref(true)
 const errorMuat = ref('')
 /** CR-248: tipe state galat muat daftar (`offline` = Coba Lagi, selain itu Muat Ulang). */
 const tipeGalat = ref<StateMessageType>('error')
-let token = 0
-let timer: ReturnType<typeof setTimeout> | undefined
-
 async function muat(): Promise<void> {
-  const saya = ++token
+  const saya = pemuat.mulai()
   memuat.value = true
   errorMuat.value = ''
   try {
@@ -117,19 +115,19 @@ async function muat(): Promise<void> {
       page: page.value,
       per_page: PER_PAGE,
       status: status.value,
-      search: search.value.trim(),
+      search: pemuat.cariBerlaku.value,
     })
-    if (saya !== token) return
+    if (!pemuat.terkini(saya)) return
     data.value = hasil
     bolehAjukan.value = hasil.can_create
-    if (filterTindakan && status.value === '' && search.value.trim() === '') jumlahTindakan.value = hasil.total
+    if (filterTindakan && status.value === '' && pemuat.cariBerlaku.value === '') jumlahTindakan.value = hasil.total
   } catch (e) {
-    if (saya !== token) return
+    if (!pemuat.terkini(saya)) return
     data.value = null
     tipeGalat.value = tipeStateGalat(e)
     errorMuat.value = describeApiError(e).message
   } finally {
-    if (saya === token) memuat.value = false
+    if (pemuat.terkini(saya)) memuat.value = false
   }
 }
 
@@ -183,31 +181,25 @@ onMounted(() => {
   void muat()
   void muatJumlahTindakan()
 })
-watch([tab, tindakan], ([baru], [lama]) => {
-  // CR-289: baris tab sebelumnya tidak boleh tampil di tab baru selama memuat (mis. cuti milik sendiri muncul di
-  // Monitoring lalu berganti kosong) — kosongkan data supaya tabel menampilkan kerangka memuat. CR-305: filter
-  // "Perlu tindakan saya" juga mengganti isi tabel; status/cari hanya dikosongkan saat tab berganti.
-  data.value = null
-  page.value = 1
-  if (baru !== lama) {
-    status.value = ''
-    search.value = ''
-  }
-  void muat()
-})
-watch(page, () => void muat())
-watch(status, () => {
-  page.value = 1
-  void muat()
-})
-watch(search, () => {
-  clearTimeout(timer)
-  timer = setTimeout(() => {
-    page.value = 1
-    void muat()
-  }, 300)
-})
-onBeforeUnmount(() => clearTimeout(timer))
+/**
+ * CR-317 (audit #7): satu request per perubahan tab/filter. Dulu ganti tab = watch tab + watch status + watch page + cari
+ * ber-debounce (hingga 4 request); kini reset dijalankan sinkron di tick yang sama, lalu `useMuatDaftar` memuat sekali.
+ */
+watch(
+  [tab, tindakan],
+  ([baru], [lama]) => {
+    // CR-289: baris tab sebelumnya tidak boleh tampil di tab baru selama memuat (mis. cuti milik sendiri muncul di
+    // Monitoring lalu berganti kosong) — kosongkan data supaya tabel menampilkan kerangka memuat. CR-305: filter
+    // "Perlu tindakan saya" juga mengganti isi tabel; status/cari hanya dikosongkan saat tab berganti.
+    data.value = null
+    if (baru !== lama) {
+      status.value = ''
+      pemuat.setelCari('')
+    }
+  },
+  { flush: 'sync' },
+)
+const pemuat = useMuatDaftar({ page, filter: [tab, tindakan, status], cari: search, muat })
 
 const STATUS_OPSI = [
   { value: '0', label: 'Menunggu' },

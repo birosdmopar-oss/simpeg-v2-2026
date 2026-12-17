@@ -17,6 +17,7 @@ import { cabutObjectUrlArsip } from '@/features/kepegawaian/arsip.popup'
 import { resetSesiKonten } from '@/features/konten/sesi'
 import { isApiError } from '@/lib/axios'
 import { resetKeadaanSidebar } from '@/shared/layouts/sidebarState'
+import { lupakanSemuaSimpanan } from '@/shared/services/masterOptionsCache'
 
 import { authService } from '../services/auth.service'
 import {
@@ -110,6 +111,7 @@ export const useAuthStore = defineStore('auth', () => {
       await authService.logout()
     } finally {
       clearSession()
+      lupakanSemuaSimpanan() // CR-317: cache opsi per sesi ikut berakhir.
     }
   }
 

@@ -13,7 +13,7 @@ vi.mock('../services/cuti.service', () => ({
 import { Role } from '@/features/auth/types'
 import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/rowActionsMenu.helpers'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
-import { useToast } from '@/shared/ui'
+import { UiPagination, UiSearchInput, useToast } from '@/shared/ui'
 
 import type { ApiError } from '@/lib/axios'
 
@@ -689,5 +689,42 @@ describe('CutiPage — ganti tab tidak menampilkan baris tab sebelumnya (CR-289)
     expect(svc.list.mock.calls.filter(([q]) => q.mode === 'monitoring' && q.per_page === 20)).toHaveLength(1)
     await flushPromises()
     expect(wrapper.findAll('[data-testid^="cuti-row-"]')).toHaveLength(2)
+  })
+})
+
+describe('CutiPage — CR-317 satu request per perubahan', () => {
+  const panggilanDaftar = () => svc.list.mock.calls.map((c) => c[0]).filter((qy) => !(qy.mode === 'persetujuan' && qy.per_page === 1))
+
+  it('status di halaman 2 → 1 request halaman 1; ketik 10 huruf → 1 request; ganti tab (reset status+cari) → 1 request', async () => {
+    svc.list.mockImplementation(async (query) => ({ ...daftar(query.mode, [baris(1)]), total: 60 }))
+    const { wrapper } = await mountPage(Role.PEGAWAI)
+    await wrapper.findAll('[role="tab"]').find((t) => t.text().includes('Monitoring'))?.trigger('click')
+    await flushPromises()
+    wrapper.findComponent(UiPagination).vm.$emit('update:page', 2)
+    await flushPromises()
+    expect(panggilanDaftar().at(-1)).toMatchObject({ mode: 'monitoring', page: 2 })
+
+    svc.list.mockClear()
+    await wrapper.get('[data-testid="cuti-status"] select').setValue('1')
+    await flushPromises()
+    expect(panggilanDaftar()).toEqual([expect.objectContaining({ mode: 'monitoring', page: 1, status: '1', search: '' })])
+
+    svc.list.mockClear()
+    const kotak = wrapper.findComponent(UiSearchInput).get('input')
+    let teks = ''
+    for (const huruf of 'budi santo'.split('')) {
+      teks += huruf
+      await kotak.setValue(teks)
+    }
+    await new Promise((r) => setTimeout(r, 350))
+    await flushPromises()
+    expect(panggilanDaftar()).toEqual([expect.objectContaining({ page: 1, status: '1', search: 'budi santo' })])
+
+    svc.list.mockClear()
+    await wrapper.findAll('[role="tab"]').find((t) => t.text().includes('Cuti Saya'))?.trigger('click')
+    await flushPromises()
+    await new Promise((r) => setTimeout(r, 350))
+    await flushPromises()
+    expect(panggilanDaftar()).toEqual([expect.objectContaining({ mode: 'saya', page: 1, status: '', search: '' })])
   })
 })

@@ -20,9 +20,10 @@
  * - Ganti tab/tampilan mengosongkan data lama sehingga tabel kembali ke keadaan memuat (CR-267/CR-289).
  */
 import { Plus } from 'lucide-vue-next'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import { useMuatDaftar } from '@/shared/composables/useMuatDaftar'
 import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { Role } from '@/features/auth/types'
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
@@ -106,32 +107,30 @@ const memuat = ref(true)
 const errorMuat = ref('')
 /** Tipe state galat muat daftar (`offline` = Coba Lagi, selain itu Muat Ulang). */
 const tipeGalat = ref<StateMessageType>('error')
-let token = 0
-let timer: ReturnType<typeof setTimeout> | undefined
 
 async function muat(): Promise<void> {
-  const saya = ++token
+  const saya = pemuat.mulai()
   memuat.value = true
   errorMuat.value = ''
   try {
     if (riwayatAktif.value) {
-      const hasil = await pmkService.riwayat({ page: page.value, per_page: PER_PAGE, nip: search.value.trim() })
-      if (saya !== token) return
+      const hasil = await pmkService.riwayat({ page: page.value, per_page: PER_PAGE, nip: pemuat.cariBerlaku.value })
+      if (!pemuat.terkini(saya)) return
       dataRiwayat.value = hasil
     } else {
-      const hasil = await pmkService.list({ mode: tab.value as ModePmk, page: page.value, per_page: PER_PAGE, status: status.value, search: search.value.trim() })
-      if (saya !== token) return
+      const hasil = await pmkService.list({ mode: tab.value as ModePmk, page: page.value, per_page: PER_PAGE, status: status.value, search: pemuat.cariBerlaku.value })
+      if (!pemuat.terkini(saya)) return
       dataPengajuan.value = hasil
     }
   } catch (e) {
-    if (saya !== token) return
+    if (!pemuat.terkini(saya)) return
     dataPengajuan.value = null
     dataRiwayat.value = null
     const gagal = describeApiError(e)
     tipeGalat.value = tipeStateGalat(e)
     errorMuat.value = tab.value === 'pic' && gagal.kind === 'forbidden' ? 'Anda bukan PIC peninjauan masa kerja yang aktif.' : gagal.message
   } finally {
-    if (saya === token) memuat.value = false
+    if (pemuat.terkini(saya)) memuat.value = false
   }
 }
 
@@ -219,27 +218,18 @@ onMounted(() => {
   void muatOpsi()
 })
 // CR-306: ganti tab atau tampilan → filter dikosongkan, data lama dibuang (tabel kembali memuat), lalu muat ulang.
-watch([tab, riwayatAktif], () => {
-  page.value = 1
-  status.value = ''
-  search.value = ''
-  dataPengajuan.value = null
-  dataRiwayat.value = null
-  void muat()
-})
-watch(page, () => void muat())
-watch(status, () => {
-  page.value = 1
-  void muat()
-})
-watch(search, () => {
-  clearTimeout(timer)
-  timer = setTimeout(() => {
-    page.value = 1
-    void muat()
-  }, 300)
-})
-onBeforeUnmount(() => clearTimeout(timer))
+// CR-317 (audit #7): reset tab/tampilan sinkron (filter dikosongkan, data lama dibuang) lalu `useMuatDaftar` memuat sekali.
+watch(
+  [tab, riwayatAktif],
+  () => {
+    status.value = ''
+    pemuat.setelCari('')
+    dataPengajuan.value = null
+    dataRiwayat.value = null
+  },
+  { flush: 'sync' },
+)
+const pemuat = useMuatDaftar({ page, filter: [tab, riwayatAktif, status], cari: search, muat })
 
 const STATUS_OPSI = [
   { value: '0', label: 'Menunggu PIC' },

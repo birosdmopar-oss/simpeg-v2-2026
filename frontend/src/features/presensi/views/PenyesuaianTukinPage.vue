@@ -6,7 +6,7 @@
  * badge. CR-278: tampilan V5 mengikuti Figma Fase 5 F-01 (kartu kaca, filter berlabel, tabel V5).
  */
 import { Pencil, Plus, Power, PowerOff, Trash2 } from 'lucide-vue-next'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
@@ -16,6 +16,7 @@ import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsSha
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
 import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiSelect, UiStateMessage, UiTableSkeleton, UiTextField, useToast } from '@/shared/ui'
 
+import { useMuatDaftar } from '@/shared/composables/useMuatDaftar'
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 
 import PenyesuaianTukinFormDialog from '../components/PenyesuaianTukinFormDialog.vue'
@@ -48,37 +49,30 @@ const OPSI_STATUS_FILTER = [
 ]
 
 async function muat(): Promise<void> {
+  const saya = pemuat.mulai()
   memuat.value = true
   failure.value = null
   try {
-    daftar.value = await penyesuaianTukinService.daftar({
-      nip: nip.value.trim() || undefined,
+    const hasil = await penyesuaianTukinService.daftar({
+      nip: pemuat.cariBerlaku.value || undefined,
       bulan: bulan.value || undefined,
       status: statusFilter.value,
       page: page.value,
       per_page: PER_PAGE,
     })
+    if (!pemuat.terkini(saya)) return
+    daftar.value = hasil
   } catch (err) {
+    if (!pemuat.terkini(saya)) return
     daftar.value = null
     failure.value = describeApiError(err).message
   } finally {
-    memuat.value = false
+    if (pemuat.terkini(saya)) memuat.value = false
   }
 }
 
-let timer: ReturnType<typeof setTimeout> | undefined
-watch(nip, () => {
-  clearTimeout(timer)
-  timer = setTimeout(() => {
-    page.value = 1
-    void muat()
-  }, 300)
-})
-watch([bulan, status], () => {
-  page.value = 1
-  void muat()
-})
-watch(page, () => void muat())
+// CR-317 (audit #7): satu request per perubahan filter + penanda respons basi.
+const pemuat = useMuatDaftar({ page, filter: [bulan, status], cari: nip, muat })
 
 const tableScroller = ref<HTMLElement | null>(null)
 const { actionsShadow, updateActionsShadow } = useStickyActionsShadow(tableScroller, [daftar, memuat])
