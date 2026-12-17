@@ -410,11 +410,6 @@ class CutiService
     }
 
     /**
-     * Daftar pengingat persetujuan (§6.4.7): antrean `persetujuan` pemanggil yang flag tahapnya masih 0.
-     *
-     * @return array{items: list<array<string, mixed>>, total: int}
-     */
-    /**
      * CR-311: jumlah antrean persetujuan pemanggil (badge Butuh Approval) — sama dengan `total` {@see daftar()}
      * `mode=persetujuan` tanpa filter, hanya COUNT.
      */
@@ -428,6 +423,11 @@ class CutiService
         return $b->countAllResults();
     }
 
+    /**
+     * Daftar pengingat persetujuan (§6.4.7): antrean `persetujuan` pemanggil yang flag tahapnya masih 0.
+     *
+     * @return array{items: list<array<string, mixed>>, total: int}
+     */
     public function pengingat(AuthContext $auth): array
     {
         $this->wajibRoleRoute($auth);
