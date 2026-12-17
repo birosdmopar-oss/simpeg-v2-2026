@@ -32,6 +32,7 @@ import type {
   LampiranCuti,
   ModeCuti,
   SuratCuti,
+  KetuaTimCuti,
 } from '../types'
 
 import { flag, normalisasiTampilan, num, teksOrNull } from './normalisasi'
@@ -149,6 +150,12 @@ function formData(isian: CutiIsian, berkas: File | null, method?: 'PUT'): FormDa
 }
 
 export const cutiService = {
+  /** CR-316: calon ketua tim `GET cuti/ketua-tim?search=` (min. 3 huruf, maks. 20; menggantikan daftar penuh di opsi). */
+  async ketuaTim(search: string): Promise<KetuaTimCuti[]> {
+    const { data } = await api.get<unknown>('/cuti/ketua-tim', { params: { search } })
+    return daftarRecord(data).map((k) => ({ nip: String(k.nip ?? ''), nama: String(k.nama ?? '') }))
+  },
+
   async opsi(nip?: string): Promise<CutiOpsi> {
     const { data } = await api.get<Record<string, unknown>>('/cuti/opsi', { params: nip ? { nip } : undefined })
     const saldo = data.saldo as Record<string, unknown> | null
@@ -174,7 +181,6 @@ export const cutiService = {
           }
         : null,
       tgl_akhir_maks: teksOrNull(data.tgl_akhir_maks),
-      ketua_tim: daftarRecord(data.ketua_tim).map((k) => ({ nip: String(k.nip ?? ''), nama: String(k.nama ?? '') })),
       can_create: flag(data.can_create),
       pegawai: normalisasiPegawaiOpsi(data.pegawai),
     }

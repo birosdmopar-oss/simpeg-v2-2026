@@ -348,7 +348,6 @@ describe('CutiPage — form pengajuan', () => {
       eselon_i: false,
       saldo: null,
       tgl_akhir_maks: null,
-      ketua_tim: [],
       can_create: true,
       pegawai: null,
     })
