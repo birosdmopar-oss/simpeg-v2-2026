@@ -111,9 +111,13 @@ class LayananDashboardService
             return ['items' => [], 'total' => 0, 'page' => $page, 'per_page' => $perPage, 'jenis' => [], 'can_export' => true];
         }
 
+        // CR-321: total ikut dalam kueri halaman (`COUNT(*) OVER()` dihitung sebelum LIMIT), jadi UNION dijalankan sekali,
+        // bukan dua kali (COUNT + halaman). Halaman di luar jangkauan tidak mengembalikan baris → total dihitung terpisah.
         $db    = $this->koneksi();
-        $total = (int) ($db->query("SELECT COUNT(*) AS n FROM ({$union}) u")->getRowArray()['n'] ?? 0);
-        $baris = $db->query("SELECT * FROM ({$union}) u ORDER BY u.created_at DESC, u.jenis ASC, u.id DESC LIMIT ? OFFSET ?", [$perPage, ($page - 1) * $perPage])->getResultArray();
+        $baris = $db->query("SELECT u.*, COUNT(*) OVER () AS total_baris FROM ({$union}) u ORDER BY u.created_at DESC, u.jenis ASC, u.id DESC LIMIT ? OFFSET ?", [$perPage, ($page - 1) * $perPage])->getResultArray();
+        $total = $baris !== []
+            ? (int) $baris[0]['total_baris']
+            : (int) ($db->query("SELECT COUNT(*) AS n FROM ({$union}) u")->getRowArray()['n'] ?? 0);
 
         // `can_export`: pemanggil sudah lolos ROLE_ROUTE, jadi boleh mengekspor lingkup yang sama (hanya untuk tampilan tombol).
         return ['items' => $this->isi($auth, $baris), 'total' => $total, 'page' => $page, 'per_page' => $perPage, 'jenis' => $modul, 'can_export' => true];
@@ -147,11 +151,13 @@ class LayananDashboardService
         if ($modul !== []) {
             $db = $this->koneksi();
 
-            if ((int) ($db->query("SELECT COUNT(*) AS n FROM ({$union}) u")->getRowArray()['n'] ?? 0) > $this->maksEkspor()) {
+            // CR-321: UNION dijalankan sekali (dulu COUNT + daftar): dimuat paling banyak maks+1 baris kunci (jenis, id, created_at);
+            // lebih dari maks → galat yang sama seperti dulu, sebelum baris lengkap dimuat `isi()`.
+            $urut = $db->query("SELECT * FROM ({$union}) u ORDER BY u.created_at DESC, u.jenis ASC, u.id DESC LIMIT ?", [$this->maksEkspor() + 1])->getResultArray();
+
+            if (count($urut) > $this->maksEkspor()) {
                 throw ValidationException::forField('format', 'Data terlalu banyak untuk diekspor (maksimal ' . $this->maksEkspor() . ' baris); persempit filter.');
             }
-
-            $urut = $db->query("SELECT * FROM ({$union}) u ORDER BY u.created_at DESC, u.jenis ASC, u.id DESC")->getResultArray();
 
             // Ekspor tidak memakai `url_detail`/`aksi` (lihat `barisEkspor`), jadi cek akses detail per pegawai dilewati;
             // PIC aktif per jenis dimuat sekali untuk seluruh berkas, bukan sekali per potongan (CR-160).
