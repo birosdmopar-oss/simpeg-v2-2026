@@ -96,6 +96,7 @@ const alasanMasuk = computed(() => alasan('masuk'))
 const alasanPulang = computed(() => alasan('pulang'))
 
 async function muatHariIni(): Promise<void> {
+  terakhirHariIni = Date.now()
   try {
     hariIni.value = await presensiService.hariIni()
     dasarMs = Date.now()
@@ -154,14 +155,32 @@ async function muatRiwayat(): Promise<void> {
   }
   memuatRiwayat.value = false
 }
-watch(bulan, (_baru, lama) => {
-  if (lama === '') return
-  page.value = 1
+// CR-323 (audit #12): ganti bulan dari halaman > 1 dulu = 2 request (watch bulan + watch page); kini halaman direset
+// sinkron dan satu pemantau gabungan memuat sekali. Bulan awal yang diisi dari respons pertama tidak memuat ulang.
+watch(
+  bulan,
+  (_baru, lama) => {
+    if (lama !== '' && page.value !== 1) page.value = 1
+  },
+  { flush: 'sync' },
+)
+watch([bulan, page], ([b], [lamaBulan]) => {
+  if (lamaBulan === '' && b !== lamaBulan) return
   void muatRiwayat()
 })
-watch(page, () => void muatRiwayat())
 
 let segar: ReturnType<typeof setInterval> | undefined
+/** CR-323 (audit #12): waktu muat "hari ini" terakhir — tab tersembunyi tidak polling; kembali terlihat → segarkan bila basi. */
+let terakhirHariIni = 0
+const SEGAR_MS = 60_000
+function segarkanHariIni(): void {
+  if (document.visibilityState === 'hidden') return
+  if (Date.now() - terakhirHariIni < SEGAR_MS - 1000) return
+  void muatHariIni()
+}
+function saatTerlihat(): void {
+  if (document.visibilityState === 'visible') segarkanHariIni()
+}
 onMounted(async () => {
   await muatHariIni()
   void muatRiwayat()
@@ -170,11 +189,13 @@ onMounted(async () => {
     detikBerjalan.value = Math.floor((Date.now() - dasarMs) / 1000)
   }, 1000)
   // `boleh_*` bisa berubah saat jendela terlewati; disegarkan dari server tiap menit.
-  segar = setInterval(() => void muatHariIni(), 60_000)
+  segar = setInterval(segarkanHariIni, SEGAR_MS)
+  document.addEventListener('visibilitychange', saatTerlihat)
 })
 onBeforeUnmount(() => {
   clearInterval(tick)
   clearInterval(segar)
+  document.removeEventListener('visibilitychange', saatTerlihat)
 })
 
 const statusIzin = computed(() => {

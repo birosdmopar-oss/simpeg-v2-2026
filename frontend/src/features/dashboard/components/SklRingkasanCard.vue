@@ -8,6 +8,7 @@
 import { onMounted, ref } from 'vue'
 
 import { UiCard } from '@/shared/ui'
+import { BERLAKU_BERANDA_MS, simpanSementara } from '@/shared/services/masterOptionsCache'
 
 import { berandaService } from '../services/beranda.service'
 import type { RingkasanSkl } from '../types'
@@ -30,7 +31,7 @@ function tanggal(ymd: string): string {
 
 onMounted(async () => {
   try {
-    data.value = await berandaService.ringkasanSkl()
+    data.value = await simpanSementara('beranda:skl', () => berandaService.ringkasanSkl(), BERLAKU_BERANDA_MS)
   } catch (e) {
     if (import.meta.env.DEV) console.warn('[dashboard] ringkasan SKL gagal dimuat', e)
   }

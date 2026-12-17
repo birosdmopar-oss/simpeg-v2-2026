@@ -3,6 +3,7 @@
  * Bentuk endpoint masih draf (PRD Fase 7 v2.0 §5.5-5.6) sampai BE F-07/F-12 masuk.
  */
 import { api } from '@/lib/axios'
+import { lupakanSimpanan } from '@/shared/services/masterOptionsCache'
 
 import type {
   BeritaForm,
@@ -94,18 +95,22 @@ export const beritaKelolaService = {
   /** Multipart: lampiran opsional (satu berkas); tanpa berkas saat ubah, lampiran lama dipertahankan. */
   async create(form: BeritaForm, lampiran: File | null): Promise<BeritaKelolaRow> {
     const { data } = await api.post<BeritaKelolaRowApi>('/konten/berita', toFormData(form, lampiran))
+    lupakanSimpanan('beranda:konten:') // CR-323: Beranda memuat ulang banner/berita sesudah konten diubah.
     return mapBerita(data)
   },
   async update(id: string, form: BeritaForm, lampiran: File | null): Promise<BeritaKelolaRow> {
     const { data } = await api.post<BeritaKelolaRowApi>(`/konten/berita/${id}`, toFormData(form, lampiran))
+    lupakanSimpanan('beranda:konten:') // CR-323: Beranda memuat ulang banner/berita sesudah konten diubah.
     return mapBerita(data)
   },
   /** Persetujuan (role 1): setuju / tolak (Q7-07/08). */
   async proses(id: string, aksi: 'setuju' | 'tolak', alasan?: string): Promise<void> {
     await api.post(`/konten/berita/${id}/proses`, aksi === 'tolak' ? { aksi, alasan } : { aksi })
+    lupakanSimpanan('beranda:konten:') // CR-323: Beranda memuat ulang banner/berita sesudah konten diubah.
   },
   async remove(id: string): Promise<void> {
     await api.delete(`/konten/berita/${id}`)
+    lupakanSimpanan('beranda:konten:') // CR-323: Beranda memuat ulang banner/berita sesudah konten diubah.
   },
 }
 

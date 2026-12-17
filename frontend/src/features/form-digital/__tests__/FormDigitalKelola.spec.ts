@@ -267,3 +267,24 @@ describe('Form digital — kosong tidak tampil sebelum data dimuat (CR-267)', ()
     w.unmount()
   })
 })
+
+describe('FormDigitalKelolaView — CR-323 (audit #13)', () => {
+  it('mengetik 10 huruf di Cari → satu request daftar sesudah jeda 300 ms (dulu satu per ketikan)', async () => {
+    const w = mount(FormDigitalKelolaView, { global: { plugins: [router()], stubs: { FormDigitalEditorDialog: true, FormDigitalTargetDialog: true } }, attachTo: document.body })
+    await flushPromises()
+    s.svc.daftar.mockClear()
+    const kotak = w.get('input[aria-label="Cari judul form"], [aria-label="Cari judul form"] input')
+    let teks = ''
+    for (const huruf of 'survei pkl'.split('')) {
+      teks += huruf
+      await kotak.setValue(teks)
+    }
+    await flushPromises()
+    expect(s.svc.daftar).not.toHaveBeenCalled()
+    await new Promise((r) => setTimeout(r, 350))
+    await flushPromises()
+    expect(s.svc.daftar).toHaveBeenCalledTimes(1)
+    expect(s.svc.daftar).toHaveBeenCalledWith(expect.objectContaining({ page: 1, q: 'survei pkl' }))
+    w.unmount()
+  })
+})
