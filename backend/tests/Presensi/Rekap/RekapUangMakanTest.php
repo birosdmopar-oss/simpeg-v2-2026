@@ -6,6 +6,8 @@ namespace Tests\Presensi\Rekap;
 
 use App\Constants\Role;
 use App\Exceptions\ValidationException;
+use App\Libraries\CacheService;
+use App\Libraries\Presensi\Laporan\RekapUangMakanService;
 use App\Libraries\Presensi\Slip\TarifUangMakan;
 use App\Libraries\Presensi\Slip\UangMakanSlipPresensi;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -147,6 +149,47 @@ final class RekapUangMakanTest extends DatabaseTestCase
         $this->assertSame([['NIP', 'TGL_ABSEN'], ['199001012020121002', '2026-09-01']], $this->baca($berkas['isi']), 'dua kolom, tanpa nominal');
 
         $this->assertSame('rekap_uang_makan_il_2026-09.xlsx', $this->serviceUangMakan()->xlsx($this->adminRekap(), ['bulan' => '2026-09'], true)['nama']);
+    }
+
+    /**
+     * CR-315: prasaring lingkup di SQL memakai jabatan berlaku per batas bulan — pegawai yang pindah satker SESUDAH bulan
+     * itu tetap di satker lama, yang pindah SEBELUM-nya di satker baru — angka identik dengan penilaian PHP; hasil cache
+     * dipakai ulang untuk cari/tampilan/halaman dengan angka sama.
+     */
+    public function testCr315LingkupSqlBerbatasDanCacheIdentik(): void
+    {
+        $lainUnit    = $this->buatUnit();
+        $lain        = $this->buatSatker($lainUnit);
+        $tetap       = $this->pegawaiRekap($this->satker, ['nama' => 'Tetap Uji']);
+        $pindahNanti = $this->pegawaiRekap($this->satker, ['nama' => 'Pindah Nanti Uji']);
+        $pindahDulu  = $this->pegawaiRekap($this->satker, ['nama' => 'Pindah Dulu Uji']);
+        $this->buatRiwayatMutasiJabatan($pindahNanti, ['id_satker' => $lain, 'id_unit' => $lainUnit, 'tmtsk' => '2026-10-05']);
+        $this->buatRiwayatMutasiJabatan($pindahDulu, ['id_satker' => $lain, 'id_unit' => $lainUnit, 'tmtsk' => '2026-09-02']);
+
+        foreach ([$tetap, $pindahNanti, $pindahDulu] as $n) {
+            $this->hadir($n, '2026-09-01');
+        }
+
+        $admin      = $this->adminRekap();
+        $nip        = fn (array $d): array => array_values(array_unique(array_column($d['items'], 'nip')));
+        $tanpaCache = $this->serviceUangMakan();
+        $this->assertEqualsCanonicalizing([$tetap, $pindahNanti], $nip($tanpaCache->daftar($admin, ['bulan' => '2026-09', 'unit_satker' => 'sat_' . $this->satker])));
+        $this->assertSame([$pindahDulu], $nip($tanpaCache->daftar($admin, ['bulan' => '2026-09', 'unit_satker' => 'sat_' . $lain])));
+        $this->assertSame([$pindahDulu], $nip($tanpaCache->daftar($admin, ['bulan' => '2026-09', 'unit_satker' => (string) $lainUnit])));
+
+        // Cache: hasil sama dengan tanpa cache untuk beberapa bentuk permintaan, dan populasi tidak dihitung ulang.
+        $cache = new CacheService(service('cache'), 'uji_cr315_');
+        $svc   = new RekapUangMakanService($this->db, self::jamRekap('2026-10-27 09:00:00'), null, null, $cache);
+        $q     = ['bulan' => '2026-09', 'unit_satker' => 'sat_' . $this->satker];
+
+        foreach ([$q, $q + ['search' => 'tetap'], $q + ['tampilan' => 'pegawai'], $q + ['per_page' => '1', 'page' => '2']] as $bentuk) {
+            $this->assertSame($tanpaCache->daftar($admin, $bentuk), $svc->daftar($admin, $bentuk), json_encode($bentuk));
+        }
+
+        // Bukti hasil dipakai ulang: data berubah sesudah hasil tersimpan → versi cache tetap (sampai TTL), tanpa cache berubah.
+        $this->hadir($tetap, '2026-09-02');
+        $this->assertSame(2, $svc->daftar($admin, $q)['total']);
+        $this->assertSame(3, $tanpaCache->daftar($admin, $q)['total']);
     }
 
     /**

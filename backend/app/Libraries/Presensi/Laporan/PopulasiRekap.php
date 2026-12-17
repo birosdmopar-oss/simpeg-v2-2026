@@ -25,6 +25,10 @@ use CodeIgniter\Database\BaseConnection;
  *   naik [V2] agar stabil. Pegawai PPPK (`id_jenis_pegawai` 6) yang punya jabatan memakai `gol_pppk` jabatan itu sebagai
  *   golongan urutan, dan di DH juga `tmtsk` jabatan sebagai TMT urutan [K `:6581-6584`; IL hanya golongan `:6742-6744`]
  *   (CR-178). Daftar NIP tester legacy tidak di-port (F5B-12).
+ * - CR-315 (optimasi P1-4): lingkup unit/satker DH lebih dulu disaring di SQL — NIP yang jabatan berlakunya (baris
+ *   `riwayat_mutasi_jabatan` terbaru per NIP, `ROW_NUMBER()`; MySQL 8 & MariaDB 10.4) berada di unit/satker itu — sehingga
+ *   pegawai & riwayat satu kementerian tidak dimuat untuk rekap satu satker. Penilaian PHP {@see LingkupLaporan::mencakup()}
+ *   tetap dijalankan atas jabatan yang sama, jadi hasilnya identik (prasaring hanya membuang yang pasti ditolak).
  */
 final class PopulasiRekap
 {
@@ -41,13 +45,18 @@ final class PopulasiRekap
      */
     public function dh(string $awal, string $akhir, LingkupLaporan $lingkup, array $jenisPegawai): array
     {
-        $pegawai = $this->db->table('pegawai')
+        $builder = $this->db->table('pegawai')
             ->select('nip, nama, glr_awal, glr_akhir, created_at, id_jenis_pegawai')
             ->groupStart()->where('status', 1)->orGroupStart()->where('status', 2)->where('tmt_status >', $awal)->groupEnd()->groupEnd()
             ->where('created_at <', StempelUtc::awalHariBerikut($akhir)) // DATE(created_at) <= akhir, WIB atas UTC (CR-083)
-            ->whereIn('id_jenis_pegawai', $jenisPegawai === [] ? [0] : $jenisPegawai)
-            ->orderBy('nip', 'ASC')
-            ->get()->getResultArray();
+            ->whereIn('id_jenis_pegawai', $jenisPegawai === [] ? [0] : $jenisPegawai);
+
+        if (in_array($lingkup->tipe, [LingkupLaporan::UNIT, LingkupLaporan::SATKER], true) && $lingkup->id !== null) {
+            // CR-315: prasaring lingkup di SQL (jabatan berlaku = baris terbaru per NIP dengan batas yang sama dengan lengkapi()).
+            $builder->where('nip IN (' . $this->sqlNipLingkup($akhir, $lingkup) . ')', null, false);
+        }
+
+        $pegawai = $builder->orderBy('nip', 'ASC')->get()->getResultArray();
 
         return $this->lengkapi($pegawai, 1, $akhir, $awal, true, $lingkup);
     }
@@ -129,6 +138,20 @@ final class PopulasiRekap
             <=> [$a['_kelas'], $a['_gol'], $b['_tmt'], $b['id_satker'] ?? PHP_INT_MAX, $b['nip']]);
 
         return array_map(static fn (array $p): array => array_diff_key($p, ['_kelas' => 1, '_gol' => 1, '_tmt' => 1]), $hasil);
+    }
+
+    /**
+     * CR-315: subkueri NIP yang jabatan DH berlakunya (`riwayat_mutasi_jabatan` status 1, `jenis_jabatan` 1, `tmtsk ≤ $batas`,
+     * terbaru per NIP: `tmtsk DESC`, id DESC — sama dengan {@see self::terbaru()}) berada di unit/satker lingkup.
+     */
+    private function sqlNipLingkup(string $batas, LingkupLaporan $lingkup): string
+    {
+        $t     = $this->db->escapeIdentifiers($this->db->prefixTable('riwayat_mutasi_jabatan'));
+        $kolom = $lingkup->tipe === LingkupLaporan::UNIT ? 'id_unit' : 'id_satker';
+
+        return 'SELECT j.nip FROM (SELECT nip, ' . $kolom . ', ROW_NUMBER() OVER (PARTITION BY nip ORDER BY tmtsk DESC, id_riwayat_mutasi_jabatan DESC) AS urut'
+            . " FROM {$t} WHERE status = 1 AND jenis_jabatan = 1 AND tmtsk <= " . $this->db->escape($batas)
+            . ') j WHERE j.urut = 1 AND j.' . $kolom . ' = ' . (int) $lingkup->id;
     }
 
     /**

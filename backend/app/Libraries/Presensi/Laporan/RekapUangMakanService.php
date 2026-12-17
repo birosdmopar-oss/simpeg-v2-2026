@@ -6,6 +6,7 @@ namespace App\Libraries\Presensi\Laporan;
 
 use App\Exceptions\ValidationException;
 use App\Libraries\Auth\AuthContext;
+use App\Libraries\CacheService;
 use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use App\Libraries\Kepegawaian\Pegawai\EksporTabel;
 use App\Libraries\ListQuery;
@@ -52,10 +53,17 @@ final class RekapUangMakanService
         ?Closure $jam = null,
         private readonly ?HariLiburService $hariLibur = null,
         private readonly ?WebConfigService $webConfig = null,
+        private readonly ?CacheService $cache = null,
     ) {
         $this->db  = $db ?? db_connect();
         $this->jam = $jam ?? static fn (): DateTimeInterface => new DateTimeImmutable('now', new DateTimeZone('UTC'));
     }
+
+    /**
+     * CR-315: masa simpan hasil hitung (populasi + hari dibayar) per (bulan, IL/DH, jenis pegawai, lingkup, hari ini).
+     * Pindah halaman, ganti tampilan, dan cari memakai hasil yang sama; data hari ini terbaru paling lambat setelah TTL.
+     */
+    public const CACHE_TTL = 300;
 
     /**
      * `GET presensi/uang-makan/rekap` (atau `rekap-il` bila `$il`).
@@ -178,36 +186,45 @@ final class RekapUangMakanService
      */
     private function hariDibayar(AuthContext $auth, array $query, bool $il): array
     {
-        $cari = self::cari($query);
+        $cari    = self::cari($query);
+        $hariIni = TanggalBisnis::hariIni(($this->jam)());
+        $p       = ParameterRekap::dari($query, $hariIni, $this->db, ! $il);
+        $lingkup = $il
+            ? new LingkupLaporan(LingkupLaporan::KEMENTERIAN, null, 'Instansi Lain')
+            : (new CakupanLaporan($this->db, $this->webConfig))->lingkup($auth, $p->unitSatker);
 
-        $p = ParameterRekap::dari($query, TanggalBisnis::hariIni(($this->jam)()), $this->db, ! $il);
+        // CR-315: populasi + hari dibayar seluruh lingkup dihitung sekali lalu disimpan; cari hanya menyaring hasil itu.
+        // Hari dibayar per NIP tidak bergantung NIP lain, jadi menyaring sesudah menghitung = menyaring sebelum (CR-307).
+        $hitung = function () use ($il, $p, $lingkup): array {
+            $populasi = $il
+                ? (new PopulasiRekap($this->db))->il($p->awal)
+                : (new PopulasiRekap($this->db))->dh($p->awal, $p->akhir, $lingkup, $p->jenisPegawai);
+            $nip  = array_map(static fn (array $peg): string => (string) $peg['nip'], $populasi);
+            $nama = [];
 
-        if ($il) {
-            $lingkup  = new LingkupLaporan(LingkupLaporan::KEMENTERIAN, null, 'Instansi Lain');
-            $populasi = (new PopulasiRekap($this->db))->il($p->awal);
-        } else {
-            $lingkup  = (new CakupanLaporan($this->db, $this->webConfig))->lingkup($auth, $p->unitSatker);
-            $populasi = (new PopulasiRekap($this->db))->dh($p->awal, $p->akhir, $lingkup, $p->jenisPegawai);
-        }
+            foreach ($populasi as $peg) {
+                $nama[(string) $peg['nip']] = ['nama' => (string) $peg['nama'], 'satker' => (string) $peg['satker']];
+            }
+
+            $hari = $nip === [] ? [] : (new UangMakanSlipPresensi($this->db, null, $this->hariLibur, $this->jam))->hariDibayarBanyak($nip, $p->tahun, $p->bulan);
+
+            return ['nip' => $nip, 'hari' => $hari, 'nama' => $nama];
+        };
+
+        $kunci = sprintf('rekap_uma_%s_%s_%s_%s_%s', $il ? 'il' : 'dh', $p->kunci(), $il ? '-' : implode('.', $p->jenisPegawai), $lingkup->kode(), $hariIni);
+        /** @var array{nip: list<string>, hari: array<array-key, list<string>>, nama: array<string, array{nama: string, satker: string}>} $hasil */
+        $hasil = $this->cache === null ? $hitung() : $this->cache->remember($kunci, self::CACHE_TTL, $hitung);
+        $nip   = $hasil['nip'];
 
         if ($cari !== '') {
-            // CR-307: saring populasi sebelum menghitung hari (nama bergelar atau NIP, tanpa beda huruf besar/kecil).
-            $populasi = array_values(array_filter(
-                $populasi,
-                static fn (array $peg): bool => str_contains(mb_strtolower((string) $peg['nama']), $cari) || str_contains((string) $peg['nip'], $cari),
+            // CR-307: nama bergelar atau NIP, tanpa beda huruf besar/kecil.
+            $nip = array_values(array_filter(
+                $nip,
+                static fn (string $n): bool => str_contains(mb_strtolower($hasil['nama'][$n]['nama'] ?? ''), $cari) || str_contains($n, $cari),
             ));
         }
 
-        $nip  = array_map(static fn (array $peg): string => (string) $peg['nip'], $populasi);
-        $nama = [];
-
-        foreach ($populasi as $peg) {
-            $nama[(string) $peg['nip']] = ['nama' => (string) $peg['nama'], 'satker' => (string) $peg['satker']];
-        }
-
-        $hari = $nip === [] ? [] : (new UangMakanSlipPresensi($this->db, null, $this->hariLibur, $this->jam))->hariDibayarBanyak($nip, $p->tahun, $p->bulan);
-
-        return [$p, $lingkup, $nip, $hari, $nama];
+        return [$p, $lingkup, $nip, $hasil['hari'], $hasil['nama']];
     }
 
     /**

@@ -32,22 +32,22 @@ final class RekapController extends ApiController
 
     public function uangMakan(): ResponseInterface
     {
-        return $this->respondSuccess((new RekapUangMakanService())->daftar(service('authContext'), $this->query()));
+        return $this->respondSuccess((new RekapUangMakanService(null, null, null, null, service('cacheService')))->daftar(service('authContext'), $this->query()));
     }
 
     public function uangMakanXlsx(): ResponseInterface
     {
-        return $this->berkas((new RekapUangMakanService())->xlsx(service('authContext'), $this->query()));
+        return $this->berkas((new RekapUangMakanService(null, null, null, null, service('cacheService')))->xlsx(service('authContext'), $this->query()));
     }
 
     public function uangMakanIl(): ResponseInterface
     {
-        return $this->respondSuccess((new RekapUangMakanService())->daftar(service('authContext'), $this->query(), true));
+        return $this->respondSuccess((new RekapUangMakanService(null, null, null, null, service('cacheService')))->daftar(service('authContext'), $this->query(), true));
     }
 
     public function uangMakanIlXlsx(): ResponseInterface
     {
-        return $this->berkas((new RekapUangMakanService())->xlsx(service('authContext'), $this->query(), true));
+        return $this->berkas((new RekapUangMakanService(null, null, null, null, service('cacheService')))->xlsx(service('authContext'), $this->query(), true));
     }
 
     /**
