@@ -17,6 +17,8 @@ namespace App\Libraries\HaloSimpeg\Chatbot;
  * - cosine = dot / (|pesan| × |dok|), 0 bila magnitudo 0; penjumlahan mengikuti urutan kosakata dev (urutan kemunculan
  *   pertama), sehingga hasil floating point identik dengan dev.
  * Struktur data: peta hash per dokumen (A9), bukan `in_array` O(kosakata).
+ *
+ * @phpstan-type Indeks array{dokumen: array<int, array<string, float>>, urutan: array<string, int>, idf: array<string, float>, idfPesan: array<string, float>}
  */
 final class TfIdf
 {
@@ -27,64 +29,72 @@ final class TfIdf
      */
     public static function skor(string $pesan, array $korpus): array
     {
-        /** @var list<array<string, int>> $tfDok kunci token => jumlah kemunculan */
-        $tfDok  = [];
-        $jumlah = [];
+        return self::skorIndeks($pesan, self::indeks($korpus));
+    }
 
-        /** @var array<string, int> $indeks kunci token => urutan kemunculan pertama di kosakata */
-        $indeks = [];
+    /**
+     * @param list<array{id_qna: int, teks: string}> $korpus
+     *
+     * @return Indeks
+     */
+    public static function indeks(array $korpus): array
+    {
+        $df      = [];
+        $dokumen = [];
 
-        $teks   = array_map(static fn (array $q): string => $q['teks'], $korpus);
-        $teks[] = $pesan;
-
-        foreach ($teks as $i => $t) {
-            $tf = [];
-            $n  = 0;
-
-            foreach (self::token($t) as $tok) {
-                $k      = self::kunci($tok);
-                $tf[$k] = ($tf[$k] ?? 0) + 1;
-                $n++;
-
-                if (! isset($indeks[$k])) {
-                    $indeks[$k] = count($indeks);
-                }
-            }
-
-            $tfDok[$i]  = $tf;
-            $jumlah[$i] = $n;
-        }
-
-        $nDok = count($teks);
-        $df   = [];
-
-        foreach ($tfDok as $tf) {
+        foreach ($korpus as $q) {
+            $tf = self::frekuensi($q['teks']);
             foreach ($tf as $k => $_) {
                 $df[$k] = ($df[$k] ?? 0) + 1;
             }
+
+            $dokumen[$q['id_qna']] = $tf;
         }
 
-        $idf = [];
+        $urutan = array_flip(array_keys($df));
+        foreach ($dokumen as &$tf) {
+            uksort($tf, static fn (string $a, string $b): int => $urutan[$a] <=> $urutan[$b]);
+        }
+        unset($tf);
 
-        foreach ($df as $k => $d) {
-            $idf[$k] = log($nDok / $d);
+        // Pesan selalu menjadi dokumen terakhir. Tiap istilah korpus hanya punya
+        // dua kemungkinan IDF, bergantung pada kemunculannya di pesan tersebut.
+        $nDok = count($dokumen) + 1;
+
+        return [
+            'dokumen'  => $dokumen,
+            'urutan'   => $urutan,
+            'idf'      => array_map(static fn (int $d): float => log($nDok / $d), $df),
+            'idfPesan' => array_map(static fn (int $d): float => log($nDok / ($d + 1)), $df),
+        ];
+    }
+
+    /** @return array<string, float> */
+    private static function frekuensi(string $teks): array
+    {
+        $token    = self::token($teks);
+        $jumlah   = count($token);
+        $hitungan = array_count_values(array_map(self::kunci(...), $token));
+
+        return array_map(static fn (int $n): float => $n / $jumlah, $hitungan);
+    }
+
+    /**
+     * @param Indeks $indeks
+     *
+     * @return list<array{id_qna: int, skor: float}>
+     */
+    public static function skorIndeks(string $pesan, array $indeks): array
+    {
+        $vPesan = self::frekuensi($pesan);
+        $urutan = $indeks['urutan'];
+        // uksort stabil: token baru tetap di belakang sesuai urutan pesan.
+        uksort($vPesan, static fn (string $a, string $b): int => ($urutan[$a] ?? PHP_INT_MAX) <=> ($urutan[$b] ?? PHP_INT_MAX));
+        $idfBaru = log(count($indeks['dokumen']) + 1);
+        foreach ($vPesan as $k => $tf) {
+            $vPesan[$k] = $tf * ($indeks['idfPesan'][$k] ?? $idfBaru);
         }
 
-        $vektor = [];
-
-        foreach ($tfDok as $i => $tf) {
-            $v = [];
-
-            foreach ($tf as $k => $c) {
-                $bobot = $jumlah[$i] > 0 ? ($c / $jumlah[$i]) : 0;
-                $v[$k] = $bobot * $idf[$k];
-            }
-
-            uksort($v, static fn (string $a, string $b): int => $indeks[$a] <=> $indeks[$b]);
-            $vektor[$i] = $v;
-        }
-
-        $vPesan   = $vektor[$nDok - 1];
         $magPesan = 0.0;
 
         foreach ($vPesan as $w) {
@@ -93,24 +103,22 @@ final class TfIdf
 
         $hasil = [];
 
-        foreach ($korpus as $i => $q) {
-            $vQ   = $vektor[$i];
+        foreach ($indeks['dokumen'] as $id => $vQ) {
             $dot  = 0.0;
             $magQ = 0.0;
 
-            foreach ($vQ as $k => $w) {
+            foreach ($vQ as $k => $tf) {
+                if (isset($vPesan[$k])) {
+                    $w = $tf * $indeks['idfPesan'][$k];
+                    $dot += $vPesan[$k] * $w;
+                } else {
+                    $w = $tf * $indeks['idf'][$k];
+                }
                 $magQ += pow($w, 2);
             }
 
-            // Hanya istilah bersama yang menyumbang dot (istilah lain bernilai 0 dan menambah 0,0 secara tepat di dev).
-            foreach ($vPesan as $k => $w) {
-                if (isset($vQ[$k])) {
-                    $dot += $w * $vQ[$k];
-                }
-            }
-
             $mag     = sqrt($magPesan) * sqrt($magQ);
-            $hasil[] = ['id_qna' => $q['id_qna'], 'skor' => $mag > 0 ? $dot / $mag : 0.0];
+            $hasil[] = ['id_qna' => $id, 'skor' => $mag > 0 ? $dot / $mag : 0.0];
         }
 
         return $hasil;

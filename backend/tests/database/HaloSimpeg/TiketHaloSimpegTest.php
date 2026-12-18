@@ -208,13 +208,14 @@ final class TiketHaloSimpegTest extends DatabaseTestCase
 
     public function testPesanTerakhirSeriWaktuMemilihIdTerbesar(): void
     {
-        $t  = $this->tiket($this->pemilik, $this->k1, null);
-        $m1 = $this->buatPesanHs($t, $this->pemilik, 'pertama', '2026-11-17 05:00:00');
-        $m2 = $this->buatPesanHs($t, $this->pemilik, 'kedua', '2026-11-17 05:00:00');
+        $t         = $this->tiket($this->pemilik, $this->k1, null);
+        $m1        = $this->buatPesanHs($t, $this->pemilik, 'pertama', '2026-11-17 05:00:00');
+        $m2        = $this->buatPesanHs($t, $this->pemilik, 'kedua', '2026-11-17 05:00:00');
+        $lebihLama = $this->buatPesanHs($t, $this->pemilik, 'terlambat masuk', '2026-11-17 04:00:00');
         $this->assertGreaterThan($m1, $m2);
         $baris = $this->data($this->sebagai($this->pemilik)->get(self::URL . 'tiket'))['items'][0];
         $this->assertSame([$m2, 'kedua'], [$baris['pesan_terakhir']['id_inbox_msg'], $baris['pesan_terakhir']['potongan']]);
-        $this->assertSame([$m1, $m2], array_column($this->data($this->sebagai($this->pemilik)->get(self::URL . "tiket/{$t}"))['pesan'], 'id_inbox_msg'));
+        $this->assertSame([$lebihLama, $m1, $m2], array_column($this->data($this->sebagai($this->pemilik)->get(self::URL . "tiket/{$t}"))['pesan'], 'id_inbox_msg'));
     }
 
     public function testFilterBacaDanPerluTindakSamaDenganRingkasan(): void

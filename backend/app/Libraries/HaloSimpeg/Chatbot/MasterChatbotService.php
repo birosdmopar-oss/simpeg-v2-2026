@@ -98,6 +98,8 @@ final class MasterChatbotService
         $this->wajibUnik($judul, null);
         $id = (int) $this->tulis(fn () => $this->model()->insert($data, true));
 
+        CacheChatbot::buang(CacheChatbot::KORPUS);
+
         return $this->detail($id);
     }
 
@@ -120,6 +122,8 @@ final class MasterChatbotService
         $this->wajibUnik($judul, $id);
         $this->tulis(fn () => $this->model()->update($id, $data));
 
+        CacheChatbot::buang(CacheChatbot::KORPUS);
+
         return $this->detail($id);
     }
 
@@ -131,6 +135,8 @@ final class MasterChatbotService
         $this->ambil($id);
         $this->model()->update($id, [$this->kolomStatus() => $this->statusValid($status), 'updated_at' => gmdate('Y-m-d H:i:s')]);
 
+        CacheChatbot::buang(CacheChatbot::KORPUS);
+
         return $this->detail($id);
     }
 
@@ -139,6 +145,7 @@ final class MasterChatbotService
     {
         $this->ambil($id);
         $this->model()->update($id, [$this->kolomStatus() => self::DIHAPUS, 'updated_at' => gmdate('Y-m-d H:i:s')]);
+        CacheChatbot::buang(CacheChatbot::KORPUS);
     }
 
     /**

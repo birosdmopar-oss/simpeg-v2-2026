@@ -6,8 +6,10 @@ namespace Tests\Database\HaloSimpeg\Chatbot;
 
 use App\Constants\Role;
 use App\Libraries\HaloSimpeg\Chatbot\ChatbotService;
+use App\Libraries\HaloSimpeg\Chatbot\QnaService;
 use App\Libraries\HaloSimpeg\Chatbot\TokenFeedback;
 use CodeIgniter\Config\Factories;
+use CodeIgniter\Events\Events;
 use CodeIgniter\Test\FeatureTestTrait;
 use CodeIgniter\Test\TestResponse;
 use Config\Chatbot;
@@ -122,6 +124,41 @@ final class WidgetEndpointTest extends DatabaseTestCase
         $this->assertSame([(int) $log[0]['id_log'], 'bagaimana cara mengajukan cuti tahunan', $this->qCuti, 1], [$d['id_log'], $log[0]['pesan_user'], (int) $log[0]['top_1_id_qna'], (int) $log[0]['status_match']]);
         $this->assertSame(['id_log', 'pesan_user', 'top_1_id_qna', 'top_1_skor', 'top_3_kandidat', 'status_match', 'feedback', 'waktu_interaksi'], array_keys($log[0]), 'tanpa identitas');
         $this->assertSame($auditSebelum, $this->db->table('audit_logs')->countAllResults(), 'log_chatbot tidak masuk audit_logs');
+    }
+
+    public function testCachePesanMenghindariTigaKueriDanDimuatUlangSaatDataBerubah(): void
+    {
+        $jumlah = 0;
+        $catat  = static function ($query) use (&$jumlah): void {
+            $sql = (string) $query;
+            if (str_contains($sql, 'status_qna_fk') || str_contains($sql, 'SUM(feedback')) {
+                $jumlah++;
+            }
+        };
+        $balas = fn (): array => $this->data($this->asRole(Role::PEGAWAI)->post(self::URL . 'widget/balas', ['pesan' => 'cara mengajukan cuti tahunan']));
+        Events::on('DBQuery', $catat);
+
+        try {
+            $pertama = $balas();
+            $this->assertSame(3, $jumlah);
+            $jumlah = 0;
+            $kedua  = $balas();
+            $this->assertSame(0, $jumlah);
+            $this->assertSame([$pertama['balasan'], $pertama['skor']], [$kedua['balasan'], $kedua['skor']]);
+
+            $this->asRole(Role::PEGAWAI)->post(self::URL . 'widget/feedback', ['id_log' => $kedua['id_log'], 'token' => $kedua['token_feedback'], 'nilai' => -1])->assertStatus(200);
+            $jumlah = 0;
+            $balas();
+            $this->assertSame(1, $jumlah);
+
+            (new QnaService($this->db))->setStatus($this->qCuti, 2);
+            $jumlah = 0;
+            $baru   = $balas();
+            $this->assertNotSame($pertama['balasan'], $baru['balasan']);
+            $this->assertGreaterThanOrEqual(2, $jumlah);
+        } finally {
+            Events::removeListener('DBQuery', $catat);
+        }
     }
 
     public function testBalasTidakCocokFallbackDanSaran(): void
