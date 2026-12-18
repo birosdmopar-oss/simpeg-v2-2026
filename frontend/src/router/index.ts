@@ -56,7 +56,7 @@ declare module 'vue-router' {
 /** Lupa/reset password (A-07) hanya aktif kalau VITE_PASSWORD_RESET_ENABLED=true (kanal email siap); selain itu → login. */
 const requirePasswordReset: NavigationGuard = () => (passwordResetEnabled() ? true : { name: 'login' })
 
-const routes: RouteRecordRaw[] = [
+const semuaRute: RouteRecordRaw[] = [
   {
     path: '/',
     name: 'home',
@@ -164,9 +164,38 @@ const routes: RouteRecordRaw[] = [
   },
 ]
 
+/**
+ * CR-310 — rute TANPA kerangka aplikasi (publik / halaman cetak): halaman ini tidak memakai `<RedesignShell>`. Semua rute
+ * lain menjadi anak layout rute induk `AppLayout`, yang memasang kerangka (sidebar, navbar, lonceng, popup) SEKALI dan
+ * merender halaman lewat `<RouterView>`; pindah halaman tidak lagi memasang ulang kerangka. Path anak tetap mutlak, jadi
+ * URL, nama rute, dan `meta` tidak berubah. `router.kerangka.spec.ts` menjaga daftar ini tetap cocok dengan isi halaman.
+ */
+export const RUTE_TANPA_KERANGKA: readonly string[] = ['login', 'forgot-password', 'reset-password', 'laporan-cetak', 'verifikasi-surat-cuti', 'verifikasi-slip']
+
+/** Path internal layout rute induk (lihat `routes`). */
+export const PATH_LAYOUT = '/_kerangka'
+
+const tanpaKerangka = (r: RouteRecordRaw): boolean => r.redirect !== undefined || (typeof r.name === 'string' && RUTE_TANPA_KERANGKA.includes(r.name))
+
+export const routes: RouteRecordRaw[] = [
+  {
+    // Layout tanpa nama dan tanpa `meta`: rute anak tetap menjadi rute yang cocok terakhir (`route.name`, `route.meta`).
+    // Path-nya sengaja BUKAN '/': bila sama dengan path Beranda, RouterLink ke Beranda dianggap aktif di semua halaman
+    // (kelas `router-link-active`). Path ini tidak pernah ditautkan; bila dibuka langsung, dialihkan ke Beranda.
+    path: PATH_LAYOUT,
+    redirect: { name: 'home' },
+    component: () => import('@/shared/layouts/AppLayout.vue'),
+    children: semuaRute.filter((r) => !tanpaKerangka(r)),
+  },
+  ...semuaRute.filter(tanpaKerangka),
+]
+
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
+  // CR-310: kerangka tidak lagi dipasang ulang per halaman, jadi posisi gulir diatur di sini — maju ke halaman lain mulai
+  // dari atas; Kembali/Maju memulihkan posisi; ganti query/hash di halaman yang sama tidak menggulir.
+  scrollBehavior: (to, from, tersimpan) => tersimpan ?? (to.path !== from.path ? { top: 0 } : false),
 })
 
 router.beforeEach(async (to) => {

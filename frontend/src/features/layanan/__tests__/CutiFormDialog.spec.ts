@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/features/kepegawaian/services/pegawai.service', () => ({ pegawaiService: { list: vi.fn() } }))
 vi.mock('../services/cuti.service', () => ({
-  cutiService: { list: vi.fn(), detail: vi.fn(), process: vi.fn(), tunda: vi.fn(), remove: vi.fn(), pengingat: vi.fn(), lampiran: vi.fn(), surat: vi.fn(), opsi: vi.fn(), hitungLama: vi.fn(), create: vi.fn(), update: vi.fn() },
+  cutiService: { list: vi.fn(), detail: vi.fn(), process: vi.fn(), tunda: vi.fn(), remove: vi.fn(), pengingat: vi.fn(), lampiran: vi.fn(), surat: vi.fn(), opsi: vi.fn(), hitungLama: vi.fn(), create: vi.fn(), update: vi.fn(), ketuaTim: vi.fn() },
 }))
 
 import { Role } from '@/features/auth/types'
@@ -41,10 +41,6 @@ const OPSI: CutiOpsi = {
   eselon_i: false,
   saldo: null,
   tgl_akhir_maks: '2027-12-31',
-  ketua_tim: [
-    { nip: '111', nama: 'Ketua Satu' },
-    { nip: '222', nama: 'Ketua Dua' },
-  ],
   can_create: true,
   pegawai: {
     nip: '198001012005011001',
@@ -234,9 +230,20 @@ describe('CutiFormDialog — simpan', () => {
     expect(atasan?.disabled).toBe(true)
     expect(q('[data-testid="cuti-atasan"]')?.textContent).toContain('Atasan Langsung')
     await isiSemua()
-    const cb = [...document.body.querySelectorAll<HTMLInputElement>('[data-testid="cuti-ketua-tim"] input[type="checkbox"]')]
-    cb[1]!.click()
+    // CR-316: ketua tim dipilih lewat pencarian server (bukan daftar penuh dari opsi).
+    svc.ketuaTim.mockResolvedValue([
+      { nip: '111', nama: 'Ketua Satu' },
+      { nip: '222', nama: 'Ketua Dua' },
+    ])
+    const kotak = wrapper.findComponent({ name: 'UiPencarianServer' })
+    expect(await (kotak.props('cari') as (k: string) => Promise<{ value: string; label: string }[]>)('ketua')).toEqual([
+      { value: '111', label: 'Ketua Satu (111)' },
+      { value: '222', label: 'Ketua Dua (222)' },
+    ])
+    expect(svc.ketuaTim).toHaveBeenCalledWith('ketua')
+    kotak.vm.$emit('pilih', '222', 'Ketua Dua (222)')
     await flushPromises()
+    expect(q('[data-testid="cuti-ketua-terpilih"]')?.textContent).toContain('Ketua Dua (222)')
     expect(q('[data-testid="cuti-ketua-jumlah"]')?.textContent).toContain('1 dipilih')
 
     q('[data-testid="cuti-form"]')?.dispatchEvent(new Event('submit'))
@@ -403,6 +410,8 @@ describe('CutiFormDialog — role 1 dan ubah', () => {
     expect(svc.detail).toHaveBeenCalledWith(5)
     expect(q<HTMLInputElement>('[data-testid="cuti-telp"] input')?.value).toBe('0811')
     expect(q('[data-testid="cuti-ketua-jumlah"]')?.textContent).toContain('1 dipilih')
+    // CR-316: nama ketua tim terpilih dari ketua_tim_detail (tanpa daftar penuh).
+    expect(q('[data-testid="cuti-ketua-terpilih"]')?.textContent).toContain('Ketua Satu (111)')
     expect(svc.hitungLama).toHaveBeenLastCalledWith(expect.objectContaining({ id_riwayat_cuti: 5 }))
 
     q('[data-testid="cuti-form"]')?.dispatchEvent(new Event('submit'))

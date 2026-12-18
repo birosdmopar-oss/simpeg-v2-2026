@@ -8,6 +8,7 @@ use App\Exceptions\ApiException;
 use App\Libraries\Presensi\Geo\LokasiGeofence;
 use App\Libraries\Presensi\Kehadiran\KodeGalatPresensi;
 use App\Libraries\Presensi\Kehadiran\ResolverLokasiPresensi;
+use App\Libraries\Presensi\Kehadiran\ZonaSatker;
 use CodeIgniter\Events\Events;
 use DateTimeImmutable;
 use Tests\Support\DatabaseTestCase;
@@ -144,5 +145,65 @@ final class ResolverLokasiPresensiTest extends DatabaseTestCase
         foreach (['target_lp', 'target_uns', 'target_jp', 'target_peg', 'excl_peg', 'hari_berlaku'] as $kolom) {
             $this->assertStringContainsString("`{$kolom}`", $aturan[0]);
         }
+    }
+    /**
+     * CR-321 (opsi A, tanpa cache — Q5A-04): `ZonaSatker::konteks()` + `untukPegawai()` (satu kueri pegawai/jabatan/zonasi
+     * per request) identik dengan jalur lama `zonasi()` + `untuk()` untuk: pegawai aktif berzonasi, nonaktif, tanpa jabatan,
+     * jabatan tanpa satker, zonasi 0, dan NIP tak dikenal; kueri baca turun 4 → 3.
+     */
+    public function testParitasKonteksSatuKueri(): void
+    {
+        $this->aturan([$this->l1], [(string) $this->p['id_unit']], [1]);
+        $this->aturan([$this->l2], ['0'], [1]);
+        $berzonasi = $this->pegawaiPresensi(60, 1);
+        $nol       = $this->pegawaiPresensi(0, 1);
+        $nonaktif  = $this->pegawaiPresensi(60, 1, ['status' => 2]);
+        $tanpaJab  = $this->pegawaiPresensi(60, 1);
+        $tanpaSat  = $this->pegawaiPresensi(60, 1);
+        $this->db->table('pegawai_mutasi_jabatan')->where('nip', $tanpaJab['nip'])->delete();
+        $this->db->table('pegawai_mutasi_jabatan')->where('nip', $tanpaSat['nip'])->update(['id_satker' => null]);
+        $tgl  = new DateTimeImmutable(self::SENIN);
+        $nips = [$this->p['nip'], $berzonasi['nip'], $nol['nip'], $nonaktif['nip'], $tanpaJab['nip'], $tanpaSat['nip'], '000000000000000000'];
+        $ids  = static fn (array $h): array => [$h['tercakup'], $h['tidak_sah'], array_map(static fn (LokasiGeofence $l): int => $l->id, $h['lokasi'])];
+
+        foreach ($nips as $nip) {
+            $zona = new ZonaSatker($this->db);
+            $kts  = $zona->konteks($nip);
+            $this->assertSame($zona->zonasi($nip), $kts['zonasi'], "zonasi {$nip}");
+            $this->assertSame(
+                $ids((new ResolverLokasiPresensi($this->db))->untuk($nip, $tgl)),
+                $ids((new ResolverLokasiPresensi($this->db))->untukPegawai($kts['pegawai'], $tgl)),
+                "resolver {$nip}",
+            );
+        }
+
+        $this->assertSame(60, (new ZonaSatker($this->db))->konteks($berzonasi['nip'])['zonasi']);
+        $this->assertNull((new ZonaSatker($this->db))->konteks($nonaktif['nip'])['pegawai']);
+        $this->assertSame(60, (new ZonaSatker($this->db))->konteks($nonaktif['nip'])['zonasi'], 'zonasi tetap dari jabatan walau nonaktif (seperti dulu)');
+
+        $hitung = function (callable $f): int {
+            $n      = 0;
+            $dengar = static function () use (&$n): void {
+                $n++;
+            };
+            Events::on('DBQuery', $dengar);
+
+            try {
+                $f();
+            } finally {
+                Events::removeListener('DBQuery', $dengar);
+            }
+
+            return $n;
+        };
+        $nip = $berzonasi['nip'];
+        $this->assertSame(4, $hitung(function () use ($nip, $tgl): void {
+            (new ZonaSatker($this->db))->zonasi($nip);
+            (new ResolverLokasiPresensi($this->db))->untuk($nip, $tgl);
+        }), 'jalur lama');
+        $this->assertSame(3, $hitung(function () use ($nip, $tgl): void {
+            $kts = (new ZonaSatker($this->db))->konteks($nip);
+            (new ResolverLokasiPresensi($this->db))->untukPegawai($kts['pegawai'], $tgl);
+        }), 'jalur CR-321');
     }
 }

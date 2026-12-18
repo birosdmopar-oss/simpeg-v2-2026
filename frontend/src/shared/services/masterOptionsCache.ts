@@ -1,0 +1,42 @@
+/**
+ * CR-317 (audit `frontend.md` #4, Filter Daftar Pegawai 6 request/buka): cache per sesi untuk data pilihan yang jarang
+ * berubah (opsi master `GET master/{entity}/options`, daftar periode SKP). Kunci → Promise, berlaku ±10 menit, sehingga
+ * panel/halaman yang dibuka berulang tidak meminta ulang dan permintaan yang sedang berjalan dipakai bersama.
+ *
+ * - Respons gagal tidak disimpan (permintaan berikutnya mencoba lagi).
+ * - `lupakanOpsiMaster(entity)` dipanggil `masterService` setelah create/update/setStatus/reorder/remove entitas itu.
+ * - `lupakanSemuaSimpanan()` dipanggil saat keluar (sesi berakhir) dan sebelum tiap test.
+ *
+ * Modul ini sengaja tanpa impor ke service mana pun supaya `masterService` bisa memakainya tanpa impor melingkar.
+ */
+const BERLAKU_MS = 10 * 60 * 1000
+
+const simpanan = new Map<string, { sejak: number; janji: Promise<unknown> }>()
+
+/** Ambil dari cache bila masih berlaku; selain itu panggil `ambil` dan simpan Promise-nya. */
+export function simpanSementara<T>(kunci: string, ambil: () => Promise<T>): Promise<T> {
+  const ada = simpanan.get(kunci)
+  if (ada && Date.now() - ada.sejak < BERLAKU_MS) return ada.janji as Promise<T>
+  const janji = ambil()
+  simpanan.set(kunci, { sejak: Date.now(), janji })
+  janji.catch(() => {
+    if (simpanan.get(kunci)?.janji === janji) simpanan.delete(kunci)
+  })
+  return janji
+}
+
+/** Kunci opsi master: entitas + induk + filter (urut kunci). */
+export function kunciOpsiMaster(entity: string, parent?: string | null, filters?: Record<string, string>): string {
+  const f = filters ? Object.keys(filters).sort().map((k) => `${k}=${filters[k]}`).join('&') : ''
+  return `master:${entity}|${parent ?? ''}|${f}`
+}
+
+/** Buang semua opsi master entitas ini (semua induk/filter). */
+export function lupakanOpsiMaster(entity: string): void {
+  const awalan = `master:${entity}|`
+  for (const kunci of [...simpanan.keys()]) if (kunci.startsWith(awalan)) simpanan.delete(kunci)
+}
+
+export function lupakanSemuaSimpanan(): void {
+  simpanan.clear()
+}

@@ -8,6 +8,8 @@
  */
 import { CalendarSearch, Pencil, Plus, Trash2 } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
+
+import { useMuatDaftar } from '@/shared/composables/useMuatDaftar'
 import { useRoute, useRouter } from 'vue-router'
 
 import { isApiError } from '@/lib/axios'
@@ -59,47 +61,47 @@ const opsiUnit = ref<OpsiMaster[]>([])
 const opsiSatker = ref<OpsiMaster[]>([])
 
 async function muatDaftar(): Promise<void> {
+  const saya = pemuat.mulai()
   memuatDaftar.value = true
   failure.value = null
   try {
-    daftar.value = await presensiService.daftarPegawai({ search: search.value, id_unit: unit.value, id_satker: satker.value, page: page.value, per_page: perPage })
+    const hasil = await presensiService.daftarPegawai({ search: pemuat.cariBerlaku.value, id_unit: unit.value, id_satker: satker.value, page: page.value, per_page: perPage })
+    if (!pemuat.terkini(saya)) return
+    daftar.value = hasil
   } catch (err) {
+    if (!pemuat.terkini(saya)) return
     daftar.value = null
     const gagal = describeApiError(err)
     failure.value = gagal.message
     tipeFailure.value = tipeDari(gagal.kind)
     ulangDaftar.value = bisaUlang(gagal.kind)
   } finally {
-    memuatDaftar.value = false
+    if (pemuat.terkini(saya)) memuatDaftar.value = false
   }
 }
 
-let timer: ReturnType<typeof setTimeout> | undefined
-watch(search, () => {
-  clearTimeout(timer)
-  timer = setTimeout(() => {
-    page.value = 1
-    void muatDaftar()
-  }, 300)
-})
+/**
+ * CR-317 (audit #6): satu muat per perubahan filter. Ganti Unit dulu = satker dikosongkan + page = 1 + muat (hingga 3 request)
+ * dan tanpa penanda respons basi; kini satker direset sinkron di tick yang sama dan `useMuatDaftar` memuat sekali.
+ */
+watch(
+  unit,
+  () => {
+    satker.value = ''
+    opsiSatker.value = []
+  },
+  { flush: 'sync' },
+)
 watch(unit, async (u) => {
-  satker.value = ''
-  opsiSatker.value = []
-  page.value = 1
-  void muatDaftar()
-  if (u) {
-    try {
-      opsiSatker.value = await presensiService.opsiSatker(u)
-    } catch {
-      opsiSatker.value = []
-    }
+  if (!u) return
+  try {
+    const opsi = await presensiService.opsiSatker(u)
+    if (unit.value === u) opsiSatker.value = opsi
+  } catch {
+    if (unit.value === u) opsiSatker.value = []
   }
 })
-watch(satker, () => {
-  page.value = 1
-  void muatDaftar()
-})
-watch(page, () => void muatDaftar())
+const pemuat = useMuatDaftar({ page, filter: [unit, satker], cari: search, muat: muatDaftar, aktif: () => nipDipilih.value === null })
 
 function aksiPegawai(): RowAction[] {
   return [{ key: 'lihat', label: 'Lihat presensi', icon: CalendarSearch }]
@@ -117,38 +119,53 @@ const detail = ref<DetailPresensiPegawai | null>(null)
 const memuatDetail = ref(nipDipilih.value !== null)
 const galatDetail = ref<string | null>(null)
 
+let tokenDetail = 0
 async function muatDetail(): Promise<void> {
   const nip = nipDipilih.value
   if (!nip) return
+  const saya = ++tokenDetail
   memuatDetail.value = true
   galatDetail.value = null
   try {
-    detail.value = await presensiService.detailPegawai(nip, { tgl_mulai: tglMulai.value, tgl_akhir: tglAkhir.value, page: pageDetail.value })
+    const hasil = await presensiService.detailPegawai(nip, { tgl_mulai: tglMulai.value, tgl_akhir: tglAkhir.value, page: pageDetail.value })
+    if (saya !== tokenDetail) return
+    detail.value = hasil
   } catch (err) {
+    if (saya !== tokenDetail) return
     detail.value = null
     const jenis = describeApiError(err).kind
     tipeGalatDetail.value = tipeDari(jenis)
     ulangDetail.value = bisaUlang(jenis)
     galatDetail.value = isApiError(err) && (err.status === 403 || err.status === 404 || err.status === 422) && err.message ? err.message : describeApiError(err).message
   } finally {
-    memuatDetail.value = false
+    if (saya === tokenDetail) memuatDetail.value = false
   }
 }
 
 // CR-212 R3: kotak tanggal ber-:key nip → dipasang ulang saat pegawai berganti (teks/galat tanggal lama tidak tertinggal).
-watch(nipDipilih, (nip) => {
-  tglMulai.value = ''
-  tglAkhir.value = ''
-  pageDetail.value = 1
-  detail.value = null
-  if (nip) void muatDetail()
+// CR-317: reset pegawai/tanggal → halaman detail kembali 1 secara sinkron; satu pemantau gabungan memuat detail sekali.
+watch(
+  nipDipilih,
+  () => {
+    tglMulai.value = ''
+    tglAkhir.value = ''
+    pageDetail.value = 1
+    detail.value = null
+    tokenDetail++
+  },
+  { flush: 'sync' },
+)
+watch(
+  [tglMulai, tglAkhir],
+  () => {
+    if (pageDetail.value !== 1) pageDetail.value = 1
+  },
+  { flush: 'sync' },
+)
+watch([nipDipilih, tglMulai, tglAkhir, pageDetail], () => {
+  if (nipDipilih.value) void muatDetail()
   else if (!daftar.value) void muatDaftar()
 })
-watch([tglMulai, tglAkhir], () => {
-  pageDetail.value = 1
-  void muatDetail()
-})
-watch(pageDetail, () => void muatDetail())
 
 const tableScroller = ref<HTMLElement | null>(null)
 const { actionsShadow, updateActionsShadow } = useStickyActionsShadow(tableScroller, [detail, daftar, memuatDetail, memuatDaftar])

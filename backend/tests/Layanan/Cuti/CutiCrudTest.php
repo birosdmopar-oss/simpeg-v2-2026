@@ -7,6 +7,7 @@ namespace Tests\Layanan\Cuti;
 use App\Exceptions\ForbiddenException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
+use App\Libraries\Layanan\Cuti\CutiService;
 use Tests\Support\Database\Seeds\MasterDataSeeder;
 use Tests\Support\DatabaseTestCase;
 use Tests\Support\Layanan\CutiUjiTrait;
@@ -305,22 +306,45 @@ final class CutiCrudTest extends DatabaseTestCase
         $this->assertSame('2027-12-31', $opsi['tgl_akhir_maks']);
     }
 
-    public function testOpsiKetuaTimHanyaNipDanNamaTerurutMenurutNama(): void
+    /**
+     * CR-316 (pengganti test daftar ketua tim di `opsi`): `opsi` tidak lagi mengirim seluruh pegawai; calon ketua tim dicari
+     * lewat `cariKetuaTim` — hanya `nip` + `nama` bergelar, pegawai aktif, urut nama, ber-LIMIT, min. 3 huruf, nama/NIP.
+     */
+    public function testKetuaTimLewatPencarianBerbatasTerurutNama(): void
     {
         $a = $this->buatAlurDuaLangkah();
-        $this->buatPegawai(['nama' => 'Zzz Terakhir']);
-        $this->buatPegawai(['nama' => 'Aaa Pertama', 'glr_akhir' => 'S.H.']);
+        $this->buatPegawai(['nama' => 'Ketua Zzz Terakhir']);
+        $this->buatPegawai(['nama' => 'Ketua Aaa Pertama', 'glr_akhir' => 'S.H.']);
+        $nonaktif = $this->buatPegawai(['nama' => 'Ketua Nonaktif', 'status' => 2]);
+        $auth     = $a['pemohon']['auth'];
 
-        $ketua = $this->cutiService()->opsi($a['pemohon']['auth'], null)['ketua_tim'];
+        $this->assertArrayNotHasKey('ketua_tim', $this->cutiService()->opsi($auth, null));
 
-        $this->assertNotEmpty($ketua);
+        $ketua = $this->cutiService()->cariKetuaTim($auth, 'ketua');
 
         foreach ($ketua as $k) {
             $this->assertSame(['nip', 'nama'], array_keys($k));
         }
 
         $nama = array_column($ketua, 'nama');
-        $this->assertSame('Aaa Pertama, S.H.', $nama[0]);
-        $this->assertSame('Zzz Terakhir', end($nama));
+        $this->assertSame(['Ketua Aaa Pertama, S.H.', 'Ketua Zzz Terakhir'], $nama);
+        $this->assertNotContains($nonaktif, array_column($ketua, 'nip'), 'hanya pegawai aktif (aturan lama)');
+        $this->assertSame([$a['al']['nip']], array_column($this->cutiService()->cariKetuaTim($auth, $a['al']['nip']), 'nip'), 'cari NIP');
+        $this->assertSame([], $this->cutiService()->cariKetuaTim($auth, '100%'), 'wildcard teks biasa');
+
+        for ($i = 0; $i < CutiService::KETUA_TIM_BATAS + 3; $i++) {
+            $this->buatPegawai(['nama' => sprintf('Banyak Ketua %02d', $i)]);
+        }
+
+        $this->assertCount(CutiService::KETUA_TIM_BATAS, $this->cutiService()->cariKetuaTim($auth, 'banyak ketua'));
+
+        foreach (['ab', '  a ', str_repeat('x', 101)] as $salah) {
+            try {
+                $this->cutiService()->cariKetuaTim($auth, $salah);
+                $this->fail('harus 422: ' . $salah);
+            } catch (ValidationException $e) {
+                $this->assertArrayHasKey('search', $e->getErrors() ?? []);
+            }
+        }
     }
 }

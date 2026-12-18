@@ -194,3 +194,52 @@ describe('lepas saat Keluar (review MAKE-066 P2)', () => {
     expect(svc.lepas).toHaveBeenCalledOnce()
   })
 })
+
+describe('CR-310: token dikirim hanya bila belum terkirim di sesi ini atau berubah', () => {
+  it('pendaftaran ulang dengan token yang sama tidak mengirim POST lagi', async () => {
+    izin = 'granted'
+    expect(await daftarkanTokenPush()).toBe(true)
+    expect(await daftarkanTokenPush()).toBe(true)
+    expect(await daftarkanTokenPush()).toBe(true)
+    expect(svc.daftar).toHaveBeenCalledTimes(1)
+    expect(svc.daftar).toHaveBeenCalledWith('tok-perangkat')
+  })
+
+  it('token berubah → dikirim lagi sekali', async () => {
+    izin = 'granted'
+    await daftarkanTokenPush()
+    fb.getToken.mockResolvedValueOnce('tok-baru')
+    await daftarkanTokenPush()
+    fb.getToken.mockResolvedValue('tok-baru')
+    await daftarkanTokenPush()
+    expect(svc.daftar.mock.calls.map((c) => (c as unknown as [string])[0])).toEqual(['tok-perangkat', 'tok-baru'])
+    fb.getToken.mockResolvedValue('tok-perangkat')
+  })
+
+  it('POST gagal → percobaan berikutnya mengirim lagi (belum tercatat terkirim)', async () => {
+    izin = 'granted'
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    svc.daftar.mockRejectedValueOnce(new Error('jaringan'))
+    expect(await daftarkanTokenPush()).toBe(false)
+    expect(await daftarkanTokenPush()).toBe(true)
+    expect(svc.daftar).toHaveBeenCalledTimes(2)
+  })
+
+  it('dua pendaftaran bersamaan berbagi satu proses (satu POST)', async () => {
+    izin = 'granted'
+    const [a, b] = await Promise.all([daftarkanTokenPush(), daftarkanTokenPush()])
+    expect([a, b]).toEqual([true, true])
+    expect(svc.daftar).toHaveBeenCalledTimes(1)
+  })
+
+  it('sesudah Keluar (token dilepas) atau sesi berakhir, sesi berikutnya mengirim lagi', async () => {
+    izin = 'granted'
+    await daftarkanTokenPush()
+    await lepasTokenPush()
+    await daftarkanTokenPush()
+    expect(svc.daftar).toHaveBeenCalledTimes(2)
+    await hapusTokenPushLokal()
+    await daftarkanTokenPush()
+    expect(svc.daftar).toHaveBeenCalledTimes(3)
+  })
+})

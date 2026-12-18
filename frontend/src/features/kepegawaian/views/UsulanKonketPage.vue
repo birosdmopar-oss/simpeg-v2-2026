@@ -7,7 +7,7 @@
  */
 import { formatTanggalIndonesia as tgl } from '@/shared/utils/dateTime'
 import { Plus } from 'lucide-vue-next'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 import ApprovalDialog from '@/shared/components/ApprovalDialog.vue'
 import { approvalRowActions, type ApprovalAksi, type ApprovalPayload } from '@/shared/components/approvalActions'
@@ -19,6 +19,7 @@ import RedesignShell from '@/shared/layouts/RedesignShell.vue'
 import { UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiSelect, UiTextField, UiTableSkeleton, useToast } from '@/shared/ui'
 
 import KonketFormDialog from '../components/KonketFormDialog.vue'
+import { useMuatDaftar } from '@/shared/composables/useMuatDaftar'
 import { describeApiError } from '../services/apiErrors'
 import { simpanBerkas } from '../services/berkasUnduhan'
 import { konketService } from '../services/konket.service'
@@ -51,19 +52,17 @@ const prosesError = ref('')
 const hapusOpen = ref(false)
 const hapusRow = ref<KonketItem | null>(null)
 const busyId = ref<number | null>(null)
-let token = 0
-let timer: ReturnType<typeof setTimeout> | undefined
 /** Rentang bawaan diisi dari respons pertama: watch ds/de dilewati sekali supaya daftar tidak dimuat dua kali. */
 let rentangDariServer = false
 
 const admin = computed(() => opsi.value?.mode === 'admin')
 
 async function muat(): Promise<void> {
-  const saya = ++token
+  const saya = pemuat.mulai()
   memuat.value = true
   try {
-    const hasil = await konketService.list({ page: page.value, per_page: PER_PAGE, search: search.value.trim(), status: status.value, ds: ds.value, de: de.value })
-    if (saya !== token) return
+    const hasil = await konketService.list({ page: page.value, per_page: PER_PAGE, search: pemuat.cariBerlaku.value, status: status.value, ds: ds.value, de: de.value })
+    if (!pemuat.terkini(saya)) return
     data.value = hasil
     if (hasil.rentang && !ds.value) {
       rentangDariServer = true
@@ -71,11 +70,11 @@ async function muat(): Promise<void> {
       de.value = hasil.rentang.de
     }
   } catch (e) {
-    if (saya !== token) return
+    if (!pemuat.terkini(saya)) return
     data.value = null
     notice.value = { tone: 'danger', text: describeApiError(e).message }
   } finally {
-    if (saya === token) memuat.value = false
+    if (pemuat.terkini(saya)) memuat.value = false
   }
 }
 
@@ -90,23 +89,21 @@ onMounted(async () => {
   await daftar
 })
 
-watch(page, () => void muat())
-watch([status, ds, de], () => {
-  if (rentangDariServer) {
+/**
+ * CR-317 (audit #7): satu request per perubahan filter + penanda respons basi. Rentang bawaan yang diisi dari respons
+ * server (`rentangDariServer`) tidak memicu muat ulang (sama seperti sebelumnya).
+ */
+const pemuat = useMuatDaftar({
+  page,
+  filter: [status, ds, de],
+  cari: search,
+  muat,
+  aktif: () => {
+    if (!rentangDariServer) return true
     rentangDariServer = false
-    return
-  }
-  page.value = 1
-  void muat()
+    return false
+  },
 })
-watch(search, () => {
-  clearTimeout(timer)
-  timer = setTimeout(() => {
-    page.value = 1
-    void muat()
-  }, 300)
-})
-onBeforeUnmount(() => clearTimeout(timer))
 
 function actionsFor(row: KonketItem): RowAction[] {
   const busy = busyId.value === row.id

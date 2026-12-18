@@ -97,7 +97,7 @@ export const EKSTENSI_LAMPIRAN = ['jpg', 'jpeg', 'png', 'gif', 'pdf', 'doc', 'do
 export const HALO_PEMBUAT_TIKET_ROLES: readonly RoleCode[] = [Role.PEGAWAI, Role.PTT, Role.PPPK]
 
 /** Polling ringkasan helpdesk saat tab terlihat (pola lonceng `useRingkasanNotifikasi`). */
-export const INTERVAL_RINGKASAN_MS = 60_000
+export const INTERVAL_RINGKASAN_MS = 180_000
 
 /** Kode galat bisnis bernama bagian tiket. */
 export const KODE_GALAT_TIKET = {

@@ -5,13 +5,14 @@
  * 10/25/50, tabel + ⋮ "Lihat detail" (hanya bila `aksi.lihat_detail` server), paginasi. Lingkup data dan hak lihat
  * ditegakkan server; halaman read-only (tanpa aksi tulis). Role 8 → 403.
  */
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { pesanGalatUnduhan } from '@/features/dokumen/dokumen.service'
+import { useMuatDaftar } from '@/shared/composables/useMuatDaftar'
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
-import { masterService } from '@/features/master-data/services/master.service'
+import { masterOptionsTersimpan } from '@/shared/services/masterOptions'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 import { UiButton, UiCard, UiExportMenu, UiNotice, UiPagination, UiSearchInput, UiSelect, UiStateMessage, UiTableToolbar, type SelectOption } from '@/shared/ui'
@@ -60,11 +61,8 @@ const FORMAT_EKSPOR = [
 ]
 const unitOpsi = ref<SelectOption[]>([])
 const satkerOpsi = ref<SelectOption[]>([])
-let token = 0
-let timer: ReturnType<typeof setTimeout> | undefined
-
 async function muat(): Promise<void> {
-  const saya = ++token
+  const saya = pemuat.mulai()
   memuat.value = true
   errorMuat.value = ''
   try {
@@ -75,16 +73,16 @@ async function muat(): Promise<void> {
       status: status.value,
       id_unit: idUnit.value,
       id_satker: idSatker.value,
-      search: search.value.trim(),
+      search: pemuat.cariBerlaku.value,
     })
-    if (saya !== token) return
+    if (!pemuat.terkini(saya)) return
     data.value = hasil
   } catch (e) {
-    if (saya !== token) return
+    if (!pemuat.terkini(saya)) return
     data.value = null
     errorMuat.value = describeApiError(e).message
   } finally {
-    if (saya === token) memuat.value = false
+    if (pemuat.terkini(saya)) memuat.value = false
   }
 }
 
@@ -92,7 +90,7 @@ const keOpsi = (list: { id: string; nama: string }[]): SelectOption[] => list.ma
 
 async function muatOpsiMaster(entity: string, parent?: string): Promise<SelectOption[]> {
   try {
-    return keOpsi(await masterService.options(entity, parent))
+    return keOpsi(await masterOptionsTersimpan(entity, parent))
   } catch {
     // Opsi filter gagal dimuat: filter itu kosong; daftar tetap bisa dipakai.
     return []
@@ -104,23 +102,24 @@ onMounted(async () => {
   if (filterUnit.value) unitOpsi.value = await muatOpsiMaster('unit')
 })
 
+/**
+ * CR-317 (audit #7): satu request per perubahan filter. Satker milik unit lama dikosongkan SINKRON saat Unit berganti
+ * (dulu dikosongkan sesudah opsi satker dimuat, sehingga daftar dimuat dua kali), lalu `useMuatDaftar` memuat sekali.
+ */
+watch(
+  idUnit,
+  () => {
+    idSatker.value = ''
+    satkerOpsi.value = []
+  },
+  { flush: 'sync' },
+)
 watch(idUnit, async (unit) => {
-  satkerOpsi.value = unit ? await muatOpsiMaster('satker', unit) : []
-  if (idSatker.value && !satkerOpsi.value.some((o) => String(o.value) === idSatker.value)) idSatker.value = ''
+  if (!unit) return
+  const opsi = await muatOpsiMaster('satker', unit)
+  if (idUnit.value === unit) satkerOpsi.value = opsi
 })
-watch(page, () => void muat())
-watch([jenis, status, idUnit, idSatker, perPage], () => {
-  page.value = 1
-  void muat()
-})
-watch(search, () => {
-  clearTimeout(timer)
-  timer = setTimeout(() => {
-    page.value = 1
-    void muat()
-  }, 300)
-})
-onBeforeUnmount(() => clearTimeout(timer))
+const pemuat = useMuatDaftar({ page, filter: [jenis, status, idUnit, idSatker, perPage], cari: search, muat })
 
 /** Ekspor data sesuai filter aktif (bukan hanya halaman ini); lingkup dan batas baris ditegakkan server. */
 async function ekspor(format: 'pdf' | 'xlsx' | 'csv'): Promise<void> {

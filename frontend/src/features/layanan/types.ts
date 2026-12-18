@@ -172,7 +172,6 @@ export interface CutiOpsi {
   eselon_i: boolean
   saldo: SaldoCutiOpsi | null
   tgl_akhir_maks: string | null
-  ketua_tim: KetuaTimCuti[]
   can_create: boolean
   /** CR-304: null untuk role yang tidak dapat mengajukan. */
   pegawai: PegawaiCutiOpsi | null

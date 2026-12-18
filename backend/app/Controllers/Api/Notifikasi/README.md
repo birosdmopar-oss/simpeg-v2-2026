@@ -31,7 +31,7 @@ antarmuka `Interfaces/Notifikasi/`.
 | `GET notifikasi/butuh-approval?page=&per_page=` | 1, 2, 3 [K `NC:39`] | `{ total, grup, riwayat }`. Rincian di bawah tabel |
 | `GET notifikasi/butuh-approval/antrean?jenis=&unit=\|satker=&search=&page=&per_page=` | 1, 3 | **CR-240** antrean terpadu. Lihat bagian CR-240 |
 | `GET notifikasi/butuh-approval/antrean/xlsx?jenis=&unit=\|satker=&search=` | 1, 3 | **CR-240** XLSX antrean (K-6 [V2]) |
-| `GET notifikasi/histori-approval?bulan=YYYY-MM&page=&per_page=` | 1, 2, 3 [K `NC:68`] | `{ bulan, pilihan_bulan (12 bulan terakhir, bulan ini dulu), items, total, page, per_page }`. Bulan di luar daftar → 422. **CR-241** item aditif: lihat bagian CR-241. **CR-296** (aditif): saringan `jenis` (kode dari `opsi_jenis`, lain → 422), `status` (`Disetujui`\|`Ditolak`\|`Revisi`, lain → 422), `unit`\|`satker` (role 1/3, lingkup proses = `opsi_lingkup`; keduanya → 422; di luar lingkup → 403; role 2 → 422), `tgl_mulai`+`tgl_akhir` (`YYYY-MM-DD`, ≤ 366 hari, menggantikan `bulan`); respons + `jumlah_per_jenis` (saringan lain kecuali jenis), `opsi_jenis` [{kode,label}], `opsi_lingkup` (role 1/3, sama dengan antrean). Cuti (lanjutan, putusan Horii b) berlabel keputusan pemanggil — PyB yang sudah memutus `status_pyb`, selain itu AL `status_al` (1 Disetujui, 2 Ditolak, 4 Ditangguhkan) — dan ikut saringan status; berita (sumber eksternal) hanya ikut bila tanpa saringan status/unit/satker/rentang |
+| `GET notifikasi/histori-approval?bulan=YYYY-MM&page=&per_page=` | 1, 2, 3 [K `NC:68`] | `{ bulan, pilihan_bulan (12 bulan terakhir, bulan ini dulu), items, total, page, per_page }`. Bulan di luar daftar → 422. **CR-241** item aditif: lihat bagian CR-241. **CR-296** (aditif): saringan `jenis` (kode dari `opsi_jenis`, lain → 422), `status` (`Disetujui`\|`Ditolak`\|`Revisi`, lain → 422), `unit`\|`satker` (role 1/3, lingkup proses = `opsi_lingkup`; keduanya → 422; di luar lingkup → 403; role 2 → 422), `tgl_mulai`+`tgl_akhir` (`YYYY-MM-DD`, ≤ 366 hari, menggantikan `bulan`); respons + `jumlah_per_jenis` (saringan lain kecuali jenis), `opsi_jenis` [{kode,label}], `opsi_lingkup` (role 1/3, sama dengan antrean). Cuti (lanjutan, putusan Horii b) berlabel keputusan pemanggil — PyB yang sudah memutus `status_pyb`, selain itu AL `status_al` (1 Disetujui, 2 Ditolak, 4 Ditangguhkan) — dan ikut saringan status; berita (sumber eksternal) hanya ikut bila tanpa saringan status/unit/satker/rentang. **CR-312:** periode bulan/rentang dibandingkan sebagai rentang `>= awal AND < akhir+1` pada `notif_date`/`updated_at` (sargable; hasil sama), skema tabel sumber dibaca satu kueri `information_schema` per permintaan |
 | `GET notifikasi/approval/{jenis}/{id}` | 1, 3 | **CR-241** Detail Review / detail History hanya-baca. Lihat bagian CR-241 |
 | `GET notifikasi/approval/{jenis}/{id}/berkas/{kunci}` | 1, 3 | **CR-241 K-10** unduh berkas pengajuan berlingkup proses |
 
@@ -132,6 +132,12 @@ Spesifikasi `0912_cr240_spesifikasi.md` R1. Legacy `need_approval` (`L_notificat
 - `notifikasi_belum_dibaca` hanya untuk role 2/3/6/7 dan `butuh_approval` hanya untuk role 1/2/3; role lain bernilai 0
   [K `MY_Controller:127-171`].
 - Field baru hanya aditif.
+- **Cache (CR-311):** hasil di-cache per pengguna `Config\Notifikasi::$ttlRingkasanDetik` (bawaan 60 detik, `.env`
+  `notifikasi.ttlRingkasanDetik`; 0 = tanpa cache). Dibuang saat pengguna itu mengirim permintaan non-GET (filter `jwt`), dan saat
+  ia menerima notifikasi inbox baru; perubahan lain (mis. antrean bertambah dari pengguna lain) terlihat paling lambat sesudah TTL.
+  `diperbarui_at` = waktu angka dihitung. Angka grup layanan role 2 dihitung lewat penghitung COUNT modul
+  (`jumlahVerifikasiMenunggu`, `jumlahPersetujuan`, `jumlahAntreanPic`) — kondisi sama dengan halaman modul. `GET
+  halo-simpeg/tiket/ringkasan` di-cache dengan aturan yang sama (`halosimpeg.ttlRingkasanTiketDetik`, bawaan 30 detik).
 
 ## History Pengajuan pegawai (CR-242, putusan Horii 09-12-2026 K-1..K-13)
 

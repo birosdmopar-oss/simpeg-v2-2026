@@ -10,7 +10,7 @@
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { onBeforeRouteUpdate, useRoute, useRouter, type LocationQuery, type LocationQueryRaw } from 'vue-router'
 
-import { masterService } from '@/features/master-data/services/master.service'
+import { masterOptionsTersimpan } from '@/shared/services/masterOptions'
 import type { SelectOption } from '@/shared/ui'
 
 import { PER_PAGE_LAPORAN, type FilterLaporan, type ParamLaporan } from '../types.laporan'
@@ -92,6 +92,29 @@ export function useFilterLaporan(opsi: OpsiFilterLaporan) {
   }
 
   const filter = reactive<FilterLaporan>(dariQuery(route.query))
+  /** true selama filter diterapkan dari URL (`terapkanQuery`): tanpa reset halaman/satker dan tanpa jeda cari. */
+  let dariUrl = false
+
+  /**
+   * CR-317 (audit #5): kata kunci Cari yang BERLAKU — mengikuti `filter.search` sesudah jeda 300 ms (ketik beruntun = satu
+   * request dan satu `router.replace`, bukan per huruf). `param`, `queryUrl`, dan reset halaman memakai nilai ini.
+   */
+  const cariBerlaku = ref(filter.search.trim())
+  let timerCari: ReturnType<typeof setTimeout> | undefined
+  watch(
+    () => filter.search,
+    (v) => {
+      clearTimeout(timerCari)
+      if (dariUrl) {
+        cariBerlaku.value = v.trim()
+        return
+      }
+      if (v.trim() === cariBerlaku.value) return
+      timerCari = setTimeout(() => (cariBerlaku.value = v.trim()), 300)
+    },
+    { flush: 'sync' },
+  )
+  onBeforeUnmount(() => clearTimeout(timerCari))
 
   const unitOpsi = ref<SelectOption[]>([])
   const satkerOpsi = ref<SelectOption[]>([])
@@ -101,7 +124,7 @@ export function useFilterLaporan(opsi: OpsiFilterLaporan) {
 
   async function opsiMaster(entitas: string, parent?: string): Promise<SelectOption[]> {
     try {
-      return keOpsi(await masterService.options(entitas, parent))
+      return keOpsi(await masterOptionsTersimpan(entitas, parent))
     } catch {
       return []
     }
@@ -118,8 +141,7 @@ export function useFilterLaporan(opsi: OpsiFilterLaporan) {
     const p: ParamLaporan = { bulan: filter.bulan, page: filter.page, per_page: filter.perPage }
     if (opsi.bisaPilihUnit) p.unit_satker = lingkupDariFilter(filter.idUnit, filter.idSatker)
     if (filter.jenisPegawai.length > 0) p.jenis_pegawai = [...filter.jenisPegawai]
-    const cari = filter.search.trim()
-    if (cari) p.search = cari
+    if (cariBerlaku.value) p.search = cariBerlaku.value
     return p
   })
 
@@ -130,24 +152,34 @@ export function useFilterLaporan(opsi: OpsiFilterLaporan) {
     if (filter.idUnit) u.unit = filter.idUnit
     if (filter.idSatker) u.satker = filter.idSatker
     if (filter.jenisPegawai.length > 0) u.jp = filter.jenisPegawai.join(',')
-    if (filter.search.trim()) u.q = filter.search.trim()
+    if (cariBerlaku.value) u.q = cariBerlaku.value
     if (filter.page > 1) u.page = String(filter.page)
     if (filter.perPage !== perPageBawaan) u.per_page = String(filter.perPage)
     return u
   })
 
   // Ganti Unit → Satker lama tidak sah lagi; ganti filter apa pun (selain halaman) kembali ke halaman 1.
+  // CR-317 (audit #6): Satker dikosongkan SINKRON di tick yang sama (dulu sesudah opsi satker dimuat → daftar dimuat dua
+  // kali). Unit + Satker dari URL (back/forward) diterapkan bersama, jadi tidak dikosongkan.
+  watch(
+    () => filter.idUnit,
+    () => {
+      if (dariUrl) return
+      filter.idSatker = ''
+      satkerOpsi.value = []
+    },
+    { flush: 'sync' },
+  )
   watch(
     () => filter.idUnit,
     async (unit) => {
-      satkerOpsi.value = unit ? await opsiMaster('satker', unit) : []
-      if (filter.idSatker && !satkerOpsi.value.some((o) => String(o.value) === filter.idSatker)) filter.idSatker = ''
+      const opsiBaru = unit ? await opsiMaster('satker', unit) : []
+      if (filter.idUnit === unit) satkerOpsi.value = opsiBaru
     },
   )
   // Sinkron agar tidak berjalan setelah penerapan dari URL (lihat `dariUrl`) dan mengatur halaman URL di belakangnya.
-  let dariUrl = false
   watch(
-    () => [filter.bulan, filter.idUnit, filter.idSatker, filter.jenisPegawai.join(','), filter.search, filter.perPage],
+    () => [filter.bulan, filter.idUnit, filter.idSatker, filter.jenisPegawai.join(','), cariBerlaku.value, filter.perPage],
     () => {
       if (!dariUrl) filter.page = 1
     },
@@ -168,6 +200,13 @@ export function useFilterLaporan(opsi: OpsiFilterLaporan) {
     { flush: 'post' },
   )
 
+  const kunciQuery = (q: LocationQuery | LocationQueryRaw): string =>
+    JSON.stringify(
+      Object.keys(q)
+        .sort()
+        .map((k) => [k, q[k]]),
+    )
+
   /** Terapkan query ke filter; hanya nilai yang benar-benar berbeda yang ditulis (penulisan ulang array memicu `queryUrl`). */
   function terapkanQuery(q: LocationQuery): void {
     const baru = dariQuery(q)
@@ -186,6 +225,9 @@ export function useFilterLaporan(opsi: OpsiFilterLaporan) {
   // terpicu saat halaman ditinggalkan ke rute lain, jadi query rute tujuan tidak tersentuh.
   onBeforeRouteUpdate((tujuan) => {
     urlSedangDiterapkan = true
+    // CR-317: pantulan `router.replace` milik halaman ini sendiri tidak diterapkan balik — kotak Cari yang masih menunggu
+    // jeda (belum masuk `q`) tidak boleh terhapus saat filter lain menulis URL.
+    if (kunciQuery(tujuan.query) === kunciQuery(queryUrl.value)) return
     terapkanQuery(tujuan.query)
   })
 
@@ -198,5 +240,5 @@ export function useFilterLaporan(opsi: OpsiFilterLaporan) {
     filter.jenisPegawai = aktif ? [...tanpa, id] : tanpa
   }
 
-  return { filter, param, queryUrl, unitOpsi, satkerOpsi, jenisPegawaiOpsi, muatOpsi, setBulan, setJenisPegawai }
+  return { filter, param, queryUrl, cariBerlaku, unitOpsi, satkerOpsi, jenisPegawaiOpsi, muatOpsi, setBulan, setJenisPegawai }
 }

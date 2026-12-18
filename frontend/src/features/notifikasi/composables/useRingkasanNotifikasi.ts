@@ -10,7 +10,8 @@ import { computed, getCurrentScope, onScopeDispose, readonly, ref, type Computed
 import { notifikasiService } from '../services/notifikasi.service'
 import type { RingkasanNotifikasi } from '../types'
 
-export const INTERVAL_POLLING_MS = 60_000
+// CR-310: 60 dtk → 180 dtk (beban server); jeda saat tab tersembunyi dan muat segera saat terlihat lagi tetap.
+export const INTERVAL_POLLING_MS = 180_000
 
 const ringkasan = ref<RingkasanNotifikasi | null>(null)
 let pemakai = 0

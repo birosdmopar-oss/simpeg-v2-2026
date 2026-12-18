@@ -37,6 +37,11 @@ use Throwable;
  */
 class CutiService
 {
+    /** CR-316: minimal huruf dan batas hasil pencarian ketua tim. */
+    public const KETUA_TIM_MIN = 3;
+
+    public const KETUA_TIM_BATAS = 20;
+
     public const MODE_SAYA = 'saya';
 
     public const MODE_PERSETUJUAN = 'persetujuan';
@@ -105,7 +110,7 @@ class CutiService
         $this->wajibRoleRoute($auth);
 
         if (! in_array((int) $auth->role(), self::ROLE_AJUKAN, true)) {
-            return ['jenis_cuti' => [], 'atasan_langsung' => null, 'pyb' => [], 'langkah_tunggal' => false, 'eselon_i' => false, 'saldo' => null, 'tgl_akhir_maks' => null, 'ketua_tim' => [], 'can_create' => false, 'pegawai' => null];
+            return ['jenis_cuti' => [], 'atasan_langsung' => null, 'pyb' => [], 'langkah_tunggal' => false, 'eselon_i' => false, 'saldo' => null, 'tgl_akhir_maks' => null, 'can_create' => false, 'pegawai' => null];
         }
 
         $nip    = $this->nipPemohon($auth, $nipQuery, 'nip');
@@ -134,7 +139,6 @@ class CutiService
             'eselon_i'        => $eselonI,
             'saldo'           => $saldo === null ? null : ['tahun' => $tahun] + $saldo->keBaris() + ['saldo_tahun_ini' => $saldo->total(), 'saldo_tahun_depan' => $saldo->saldoTahunDepan($this->aturan)],
             'tgl_akhir_maks'  => sprintf('%04d-12-31', $tahun + 1),
-            'ketua_tim'       => $this->daftarKetuaTim(),
             'can_create'      => $jenis !== [],
             'pegawai'         => $this->kartuPegawai($profil),
         ];
@@ -164,11 +168,31 @@ class CutiService
     }
 
     /**
+     * CR-316 (optimasi P1-5): pencarian ketua tim untuk form Ajukan/Ubah Cuti — menggantikan daftar ±5.700 pegawai di
+     * `cuti/opsi`. Himpunan calon sama dengan aturan lama (`pegawai` status 1) dan validasi simpan tidak berubah
+     * ({@see self::ketuaTim()}); hanya cara memilih: nama/NIP, minimal {@see self::KETUA_TIM_MIN} huruf, paling banyak
+     * {@see self::KETUA_TIM_BATAS} hasil urut nama.
+     *
      * @return list<array{nip: string, nama: string}>
      */
-    private function daftarKetuaTim(): array
+    public function cariKetuaTim(AuthContext $auth, string $search): array
     {
-        $rows = $this->db->table('pegawai')->select('nip, nama, glr_awal, glr_akhir')->where('status', 1)->orderBy('nama', 'ASC')->get()->getResultArray();
+        $this->wajibRoleRoute($auth);
+
+        if (! in_array((int) $auth->role(), self::ROLE_AJUKAN, true)) {
+            throw new ForbiddenException('Anda tidak berhak mengajukan cuti.');
+        }
+
+        $kata = trim($search);
+
+        if (mb_strlen($kata) < self::KETUA_TIM_MIN || mb_strlen($kata) > 100) {
+            throw ValidationException::forField('search', 'Ketik minimal ' . self::KETUA_TIM_MIN . ' huruf NIP atau nama pegawai.');
+        }
+
+        $like = ListQuery::likeLiteral($this->db, $kata);
+        $rows = $this->db->table('pegawai')->select('nip, nama, glr_awal, glr_akhir')->where('status', 1)
+            ->groupStart()->like('nama', $like)->orLike('nip', $like)->groupEnd()
+            ->orderBy('nama', 'ASC')->orderBy('nip', 'ASC')->limit(self::KETUA_TIM_BATAS)->get()->getResultArray();
 
         return array_map(
             static fn (array $p): array => ['nip' => (string) $p['nip'], 'nama' => StrukturService::namaGelar($p['glr_awal'], (string) $p['nama'], $p['glr_akhir'])],
@@ -407,6 +431,20 @@ class CutiService
             ->groupStart()->where('rc.nip_atasan_langsung', $nip)->where('COALESCE(rc.status_al, 0) !=', 0, false)->groupEnd()
             ->orGroupStart()->where('rc.nip_yang_menyetujui', $nip)->where('COALESCE(rc.status_pyb, 0) !=', 0, false)->groupEnd()
             ->groupEnd();
+    }
+
+    /**
+     * CR-311: jumlah antrean persetujuan pemanggil (badge Butuh Approval) — sama dengan `total` {@see daftar()}
+     * `mode=persetujuan` tanpa filter, hanya COUNT.
+     */
+    public function jumlahPersetujuan(AuthContext $auth): int
+    {
+        $this->wajibRoleRoute($auth);
+
+        $b = $this->db->table('riwayat_cuti rc');
+        $this->terapkanPersetujuan($b, $auth->nip(), false);
+
+        return $b->countAllResults();
     }
 
     /**

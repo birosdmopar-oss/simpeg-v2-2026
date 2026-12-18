@@ -11,7 +11,7 @@
  * (D-7). Kolom, filter, isi menu ⋮, dan hak akses tidak berubah.
  */
 import { Pencil, Plus, Trash2 } from 'lucide-vue-next'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
@@ -21,6 +21,7 @@ import RedesignShell from '@/shared/layouts/RedesignShell.vue'
 import { tipeStateGalat, UiButton, UiCard, UiPagination, UiSearchInput, UiStateMessage, UiTableSkeleton, UiTableToolbar, UiTextField, useToast } from '@/shared/ui'
 import type { StateMessageType } from '@/shared/ui'
 
+import { useMuatDaftar } from '@/shared/composables/useMuatDaftar'
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 
 import SaldoCutiFormDialog from '../components/SaldoCutiFormDialog.vue'
@@ -46,34 +47,25 @@ const tableScroller = ref<HTMLElement | null>(null)
 const { actionsShadow, updateActionsShadow } = useStickyActionsShadow(tableScroller, [daftar, memuat])
 
 async function muat(): Promise<void> {
+  const saya = pemuat.mulai()
   memuat.value = true
   failure.value = null
   try {
-    const hasil = await cutiSaldoService.list({ tahun: tahun.value, search: search.value, page: page.value, per_page: PER_PAGE })
+    const hasil = await cutiSaldoService.list({ tahun: tahun.value, search: pemuat.cariBerlaku.value, page: page.value, per_page: PER_PAGE })
+    if (!pemuat.terkini(saya)) return
     daftar.value = hasil
   } catch (err) {
+    if (!pemuat.terkini(saya)) return
     daftar.value = null
     tipeGalat.value = tipeStateGalat(err)
     failure.value = describeApiError(err).message
   } finally {
-    memuat.value = false
+    if (pemuat.terkini(saya)) memuat.value = false
   }
 }
 
-let timer: ReturnType<typeof setTimeout> | undefined
-watch(search, () => {
-  clearTimeout(timer)
-  timer = setTimeout(() => {
-    page.value = 1
-    void muat()
-  }, 300)
-})
-onBeforeUnmount(() => clearTimeout(timer))
-watch(tahun, () => {
-  page.value = 1
-  void muat()
-})
-watch(page, () => void muat())
+// CR-317 (audit #7): satu request per perubahan filter + penanda respons basi.
+const pemuat = useMuatDaftar({ page, filter: [tahun], cari: search, muat })
 
 // --- Aksi baris (⋮) ---------------------------------------------------------------------------------------------------
 const formOpen = ref(false)

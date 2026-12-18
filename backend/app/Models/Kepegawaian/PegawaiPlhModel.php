@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models\Kepegawaian;
 
+use App\Libraries\Kepegawaian\Struktur\StrukturService;
 use App\Models\BaseAuditableModel;
 
 /**
@@ -18,9 +19,29 @@ class PegawaiPlhModel extends BaseAuditableModel
     protected $primaryKey    = 'id_pegawai_plh';
     protected $returnType    = 'array';
     protected $useTimestamps = false;
+
+    protected $afterInsert = ['invalidasiStruktur'];
+
+    protected $afterUpdate = ['invalidasiStruktur'];
+
+    protected $afterDelete   = ['invalidasiStruktur'];
     protected $allowedFields = [
         'jenis_jabatan', 'jenis_jabatan_koord', 'tgl_mulai', 'tgl_akhir', 'nip_plh', 'id_jabatan', 'id_jabatan_koord',
         'id_group_jabatan', 'id_sub_group_jabatan', 'id_unit', 'id_satker', 'id_group_jabatan_plh', 'id_sub_group_jabatan_plh',
         'id_unit_plh', 'id_satker_plh', 'keterangan', 'lampiran', 'status', 'updated_by',
     ];
+
+    /**
+     * CR-314: penugasan Plh memengaruhi teks pejabat bagan struktur organisasi → buang cache bagan.
+     *
+     * @param array<string, mixed> $eventData
+     *
+     * @return array<string, mixed>
+     */
+    public function invalidasiStruktur(array $eventData): array
+    {
+        StrukturService::invalidasi();
+
+        return $eventData;
+    }
 }

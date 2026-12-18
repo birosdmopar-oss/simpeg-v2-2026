@@ -60,6 +60,15 @@ final class HistoriApproval
     private readonly AntreanApproval $antrean;
 
     /**
+     * CR-312: kolom per tabel (nama tanpa prefiks) untuk satu objek service — diisi SATU kueri `information_schema` untuk semua
+     * tabel kandidat histori, menggantikan `tableExists` + `getFieldNames` per tabel (2 kueri × ±20 tabel per permintaan).
+     * Selalu membaca skema terkini (tanpa cache daftar tabel CI4, CR-113).
+     *
+     * @var array<string, list<string>>|null
+     */
+    private ?array $skema = null;
+
+    /**
      * Saringan CR-296 untuk pemanggilan `daftar()` yang sedang berjalan.
      *
      * @var array{jenis?: string, status?: string, unit?: int, satker?: int, mulai?: string, akhir?: string}
@@ -210,16 +219,28 @@ final class HistoriApproval
 
     /**
      * CR-296: periode (bulan, atau rentang `mulai..akhir` bila diisi) pada kolom tanggal.
+     *
+     * CR-312 (audit optimasi 17-12 P1-7): ditulis sebagai rentang setengah-terbuka `kolom >= awal AND kolom < akhir+1`
+     * (sargable, indeks kolom tanggal terpakai) — hasil identik dengan `DATE(kolom) BETWEEN …` / `YEAR() = … AND MONTH() = …`
+     * untuk kolom DATETIME (semua `notif_date` / `updated_at` sumber histori). Nilai kolom dibandingkan apa adanya seperti
+     * sebelumnya (tanpa konversi zona waktu); NULL dan `0000-00-00` tetap tidak ikut.
      */
     private function periode(BaseBuilder $b, string $kolom, int $tahun, int $bln): void
     {
         if (isset($this->saring['mulai'], $this->saring['akhir'])) {
-            $b->where("DATE({$kolom}) >=", $this->saring['mulai'])->where("DATE({$kolom}) <=", $this->saring['akhir']);
-
-            return;
+            [$awal, $akhir] = [$this->saring['mulai'], self::hariBerikut($this->saring['akhir'])];
+        } else {
+            $awal  = sprintf('%04d-%02d-01', $tahun, $bln);
+            $akhir = $bln === 12 ? sprintf('%04d-01-01', $tahun + 1) : sprintf('%04d-%02d-01', $tahun, $bln + 1);
         }
 
-        $b->where("YEAR({$kolom})", $tahun, false)->where("MONTH({$kolom})", $bln, false);
+        $b->where("{$kolom} >=", $awal)->where("{$kolom} <", $akhir);
+    }
+
+    /** `Y-m-d` → hari berikutnya (kalender, tanpa zona waktu). */
+    private static function hariBerikut(string $tanggal): string
+    {
+        return (new \DateTimeImmutable($tanggal . ' 00:00:00', new \DateTimeZone('UTC')))->modify('+1 day')->format('Y-m-d');
     }
 
     /**
@@ -293,6 +314,59 @@ final class HistoriApproval
     }
 
     /**
+     * Kolom tabel; null = tabel tidak ada.
+     *
+     * @return list<string>|null
+     */
+    private function kolomTabel(string $tabel): ?array
+    {
+        if ($this->skema === null || (! array_key_exists($tabel, $this->skema) && ! in_array($tabel, $this->kandidat(), true))) {
+            $this->muatSkema(array_values(array_unique([...$this->kandidat(), $tabel])));
+        }
+
+        return $this->skema[$tabel] ?? null;
+    }
+
+    /**
+     * Tabel yang mungkin dibaca histori: semua riwayat registry + konket + biodata.
+     *
+     * @return list<string>
+     */
+    private function kandidat(): array
+    {
+        return [...array_map(static fn (RiwayatDefinisi $d): string => $d->tabel(), $this->registry->semua()), 'absen_ijin', 'pegawai_hist'];
+    }
+
+    /**
+     * @param list<string> $tabel nama tanpa prefiks
+     */
+    private function muatSkema(array $tabel): void
+    {
+        $peta = [];
+
+        foreach ($tabel as $t) {
+            $peta[strtolower($this->db->prefixTable($t))] = $t;
+        }
+
+        $rows = $this->db->query(
+            'SELECT TABLE_NAME AS tabel, COLUMN_NAME AS kolom FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME IN ? ORDER BY TABLE_NAME, ORDINAL_POSITION',
+            [$this->db->getDatabase(), array_keys($peta)],
+        )->getResultArray();
+
+        $skema = $this->skema ?? [];
+
+        foreach ($rows as $r) {
+            $nama = $peta[strtolower((string) $r['tabel'])] ?? null;
+
+            if ($nama !== null) {
+                $skema[$nama][] = (string) $r['kolom'];
+            }
+        }
+
+        $this->skema = $skema;
+    }
+
+    /**
      * @param array<int|string, string>           $label
      * @param array<string, RiwayatDefinisi|null> $detail jenis yang boleh dibuka Detail Approval (CR-241)
      *
@@ -300,13 +374,9 @@ final class HistoriApproval
      */
     private function sumberTabel(AuthContext $auth, string $kunci, string $judul, string $tabel, string $pk, string $kolomStatus, string $kolomUa, int $tahun, int $bln, string $url, array $label, array $detail): ?array
     {
-        if (! $this->db->tableExists($this->db->prefixTable($tabel), false)) {
-            return null;
-        }
+        $kolom = $this->kolomTabel($tabel);
 
-        $kolom = $this->db->getFieldNames($tabel);
-
-        if (! in_array($kolomUa, $kolom, true) || ! in_array('notif_date', $kolom, true) || ! in_array('nip', $kolom, true)) {
+        if ($kolom === null || ! in_array($kolomUa, $kolom, true) || ! in_array('notif_date', $kolom, true) || ! in_array('nip', $kolom, true)) {
             return null;
         }
 

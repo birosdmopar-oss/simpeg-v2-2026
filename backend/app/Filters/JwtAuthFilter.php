@@ -6,6 +6,7 @@ namespace App\Filters;
 
 use App\Exceptions\AuthException;
 use App\Libraries\Auth\AuthContext;
+use App\Libraries\Notifikasi\Pusat\CacheRingkasan;
 use App\Models\Auth\PenggunaModel;
 use CodeIgniter\Filters\FilterInterface;
 use CodeIgniter\HTTP\IncomingRequest;
@@ -83,6 +84,14 @@ class JwtAuthFilter implements FilterInterface
      */
     public function after(RequestInterface $request, ResponseInterface $response, $arguments = null): ?ResponseInterface
     {
+        // CR-311: pengguna yang baru mengubah data (setujui/tolak/ajukan/baca/hapus, …) melihat angka lonceng & tiket terbaru
+        // pada poll berikutnya — cache ringkasan miliknya dibuang ({@see CacheRingkasan}).
+        $auth = service('authContext');
+
+        if (! in_array(strtoupper($request->getMethod()), ['GET', 'HEAD', 'OPTIONS'], true) && $auth->isAuthenticated()) {
+            (new CacheRingkasan())->lupakan($auth);
+        }
+
         return null;
     }
 

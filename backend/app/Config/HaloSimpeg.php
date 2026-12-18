@@ -74,4 +74,11 @@ class HaloSimpeg extends BaseConfig
      * (`EksporTiketVolumeTest`, hasil di README bagian ekspor dan `docs/progress/08-HaloSimpeg.md`).
      */
     public int $eksporMaksKarakter = 5000000;
+
+    /**
+     * CR-311: TTL cache `GET tiket/ringkasan` per pengguna (detik). Dibuang saat pengguna itu mengubah data (POST/PUT/PATCH/
+     * DELETE, {@see \App\Filters\JwtAuthFilter::after()}); perubahan oleh pengguna lain terlihat paling lambat sesudah TTL.
+     * 0 = tanpa cache (bawaan PHPUnit lewat `phpunit.dist.xml`).
+     */
+    public int $ttlRingkasanTiketDetik = 30;
 }

@@ -7,7 +7,7 @@
  * mengikuti `aksi {}` dari server; "Buka ulang" lewat `ConfirmDialog`.
  */
 import { CircleCheck, Eye, FileText, Pencil, Printer, RotateCcw, TriangleAlert } from 'lucide-vue-next'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
@@ -17,6 +17,7 @@ import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsSha
 import { UiBadge, UiNotice, UiPagination, UiSearchInput, UiSelect, UiStateMessage, UiStatTile, UiTableSkeleton, useToast } from '@/shared/ui'
 import type { SelectOption } from '@/shared/ui'
 
+import { useMuatDaftar } from '@/shared/composables/useMuatDaftar'
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 
@@ -72,10 +73,12 @@ const tableScroller = ref<HTMLElement | null>(null)
 const { actionsShadow, updateActionsShadow } = useStickyActionsShadow(tableScroller, [hasil, memuat])
 
 async function muat(): Promise<void> {
+  const saya = pemuat.mulai()
   memuat.value = true
   failure.value = null
   try {
-    const data = await slipGajiAdminService.daftar({ periode: periode.value, unit_satker: satker.value, status_view: status.value, search: search.value, page: page.value, per_page: perPage })
+    const data = await slipGajiAdminService.daftar({ periode: periode.value, unit_satker: satker.value, status_view: status.value, search: pemuat.cariBerlaku.value, page: page.value, per_page: perPage })
+    if (!pemuat.terkini(saya)) return
     // Periode bawaan = periode terbaru yang tersedia [K `Sl_gaji.php:219-221`]; hanya sekali saat halaman dibuka.
     const terbaru = data.periode_tersedia[0]
     if (pertama && terbaru && !data.periode_tersedia.includes(periode.value)) {
@@ -86,26 +89,16 @@ async function muat(): Promise<void> {
     pertama = false
     hasil.value = data
   } catch (err) {
+    if (!pemuat.terkini(saya)) return
     hasil.value = null
     failure.value = describeApiError(err).message
   } finally {
-    memuat.value = false
+    if (pemuat.terkini(saya)) memuat.value = false
   }
 }
 
-let timer: ReturnType<typeof setTimeout> | undefined
-watch(search, () => {
-  clearTimeout(timer)
-  timer = setTimeout(() => {
-    page.value = 1
-    void muat()
-  }, 300)
-})
-watch([periode, satker, status], () => {
-  page.value = 1
-  void muat()
-})
-watch(page, () => void muat())
+// CR-317 (audit #7): satu request per perubahan filter + penanda respons basi.
+const pemuat = useMuatDaftar({ page, filter: [periode, satker, status], cari: search, muat })
 
 // --- Aksi baris -----------------------------------------------------------------------------------------------------
 const detailOpen = ref(false)

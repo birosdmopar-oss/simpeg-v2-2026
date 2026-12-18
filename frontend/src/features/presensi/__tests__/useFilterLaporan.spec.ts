@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { defineComponent, h, nextTick } from 'vue'
+import { defineComponent, h, nextTick, watch } from 'vue'
 import { createMemoryHistory, createRouter, RouterView, type Router } from 'vue-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -76,7 +76,44 @@ describe('bulanBerjalanWib & lingkupDariFilter', () => {
   })
 })
 
+/** CR-317: kata kunci Cari berlaku sesudah jeda 300 ms. */
+const jedaCari = () => new Promise((r) => setTimeout(r, 320)).then(() => flushPromises())
+
 describe('useFilterLaporan', () => {
+  it('CR-317: mengetik 10 huruf → param.search & URL `q` berubah SEKALI sesudah jeda (bukan router.replace per ketik)', async () => {
+    const { r, api } = await pasang({ bisaPilihUnit: true, bulanBawaan: '2026-10' })
+    api.filter.page = 3
+    await flushPromises()
+    const replace = vi.spyOn(r, 'replace')
+    const perubahanParam: string[] = []
+    const henti = watch(api.param, (p) => perubahanParam.push(p.search ?? ''))
+    for (const huruf of 'budi santo'.split('')) {
+      api.filter.search += huruf
+      await nextTick()
+    }
+    await flushPromises()
+    expect(replace).not.toHaveBeenCalled()
+    expect(api.param.value.search).toBeUndefined()
+
+    await jedaCari()
+    expect(perubahanParam).toEqual(['budi santo'])
+    expect(replace).toHaveBeenCalledTimes(1)
+    expect(r.currentRoute.value.query).toEqual({ q: 'budi santo' })
+    expect(api.filter.page).toBe(1)
+    henti()
+  })
+
+  it('CR-317: ganti Unit mengosongkan Satker di tick yang sama → param berubah sekali', async () => {
+    const { api } = await pasang({ bisaPilihUnit: true, bulanBawaan: '2026-10' }, '/x?unit=5&satker=9&page=2')
+    const perubahan: string[] = []
+    const henti = watch(api.param, (p) => perubahan.push(`${p.unit_satker}|${p.page}`))
+    api.filter.idUnit = '7'
+    await flushPromises()
+    expect(api.filter.idSatker).toBe('')
+    expect(perubahan).toEqual(['7|1'])
+    henti()
+  })
+
   it('param role 1: bulan, unit_satker, jenis_pegawai, search, paginasi; nilai kosong tidak dikirim', async () => {
     const { api } = await pasang({ bisaPilihUnit: true, bulanBawaan: '2026-10' })
     expect(api.param.value).toEqual({ bulan: '2026-10', unit_satker: '0', page: 1, per_page: 25 })
@@ -86,6 +123,7 @@ describe('useFilterLaporan', () => {
     api.setJenisPegawai('1', true)
     api.setJenisPegawai('6', true)
     api.filter.search = '  ani '
+    await jedaCari()
     expect(api.param.value).toEqual({ bulan: '2026-10', unit_satker: 'sat_9', jenis_pegawai: ['1', '6'], search: 'ani', page: 1, per_page: 25 })
     api.setJenisPegawai('1', false)
     expect(api.param.value.jenis_pegawai).toEqual(['6'])
