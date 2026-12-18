@@ -195,8 +195,8 @@ final class UangMakanSlipPresensi implements UangMakanSlipInterface
             ->select(['nip', 'date_start', 'date_end', 'affect_tukin', 'kategori'])
             ->whereIn('nip', $nip)
             ->where('status', 'V')
-            ->where('DATE(date_start) <=', $akhir)
-            ->where('DATE(date_end) >=', $awal)
+            ->where('date_start <', TanggalBisnis::hariBerikut($akhir)) // CR-318: sargable (DATETIME)
+            ->where('date_end >=', $awal)
             ->orderBy('nip', 'ASC')->orderBy('date_start', 'ASC')->orderBy('id', 'ASC')
             ->get()->getResultArray() as $b) {
             $hasil[(string) $b['nip']][] = [

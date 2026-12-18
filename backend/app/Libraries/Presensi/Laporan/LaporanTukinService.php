@@ -237,7 +237,7 @@ final class LaporanTukinService
         }
 
         foreach ($this->db->table('absen_ijin')->select('date_start, date_end, kategori')->where('nip', $nip)->where('status', 'V')->where('affect_tukin', 1)
-            ->where('DATE(date_start) <=', $akhir)->where('DATE(date_end) >=', $awal)->orderBy('date_start', 'ASC')->orderBy('id', 'ASC')->get()->getResultArray() as $b) {
+            ->where('date_start <', TanggalBisnis::hariBerikut($akhir))->where('date_end >=', $awal)->orderBy('date_start', 'ASC')->orderBy('id', 'ASC')->get()->getResultArray() as $b) {
             foreach (\App\Libraries\Presensi\Tukin\HariKerja::kalender(max(substr((string) $b['date_start'], 0, 10), $awal), min(substr((string) $b['date_end'], 0, 10), $akhir)) as $t) {
                 $hasil[$t]             = ($hasil[$t] ?? ['masuk' => null, 'pulang' => null]) + ['kategori' => null];
                 $hasil[$t]['kategori'] = (int) $b['kategori'];

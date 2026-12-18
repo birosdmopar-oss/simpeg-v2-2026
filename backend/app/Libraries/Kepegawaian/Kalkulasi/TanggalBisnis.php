@@ -144,6 +144,21 @@ final class TanggalBisnis
     }
 
     /**
+     * Hari kalender berikutnya (`2026-12-31` → `2027-01-01`). CR-318: batas atas eksklusif rentang sargable pada kolom
+     * DATETIME (`kolom < hariBerikut(akhir)` ⇔ `DATE(kolom) <= akhir`).
+     */
+    public static function hariBerikut(string $tanggal): string
+    {
+        [$tahun, $bulan, $hari] = self::urai($tanggal);
+
+        if ($hari < self::jumlahHari($tahun, $bulan)) {
+            return self::susun($tahun, $bulan, $hari + 1);
+        }
+
+        return $bulan === 12 ? self::susun($tahun + 1, 1, 1) : self::susun($tahun, $bulan + 1, 1);
+    }
+
+    /**
      * Tambah `$tahun` (≥ 0) tahun = {@see self::tambahBulan()} 12 × `$tahun` (`2024-02-29` + 2 = `2026-02-28`).
      */
     public static function tambahTahun(string $tanggal, int $tahun): string
