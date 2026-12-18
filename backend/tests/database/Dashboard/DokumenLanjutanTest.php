@@ -159,6 +159,55 @@ final class DokumenLanjutanTest extends DatabaseTestCase
         $this->assertSame(count($this->data($this->adminSatker(), 'kgb')['items']), $this->kartu($this->adminSatker(), 'kgb'));
     }
 
+    /**
+     * CR-320 (audit optimasi 17-12 P3): populasi daftar di-cache (MockCache) — pindah halaman tidak memuat ulang populasi,
+     * total/isi sama dengan tanpa cache, hasil Admin Satker tidak memakai cache Super Admin, dan invalidasi statistik membuang
+     * cache sehingga data baru terlihat.
+     */
+    public function testCachePopulasiDaftarPerLingkupDanInvalidasi(): void
+    {
+        Time::setTestNow('2026-05-10 09:00:00', 'Asia/Jakarta');
+        $a      = $this->pnsCpns('2024-03-01', ['nama' => 'Kgb Satu']);
+        $b      = $this->pnsCpns('2024-04-01', ['nama' => 'Kgb Dua']);
+        $c      = $this->pnsCpns('2024-05-01', ['nama' => 'Kgb Lain'], $this->satker2);
+        $super  = $this->akun(Role::SUPER_ADMIN);
+        $tanpa1 = $this->data($super, 'kgb', ['per_page' => '1']);
+        $tanpa2 = $this->data($super, 'kgb', ['per_page' => '1', 'page' => '2']);
+
+        Services::injectMock('cacheService', new \App\Libraries\CacheService(new MockCache(), '')); // MockCache tanpa prefiks: deleteMatching cocok pola
+        config(Dashboard::class)->ttlDokumenDetik = 900;
+
+        try {
+            $kueri  = 0;
+            $hitung = static function () use (&$kueri): void {
+                $kueri++;
+            };
+            \CodeIgniter\Events\Events::on('DBQuery', $hitung);
+            $hal1      = $this->data($super, 'kgb', ['per_page' => '1']);
+            $kueriHal1 = $kueri;
+            $kueri     = 0;
+            $hal2      = $this->data($super, 'kgb', ['per_page' => '1', 'page' => '2']);
+            $kueriHal2 = $kueri;
+            \CodeIgniter\Events\Events::removeListener('DBQuery', $hitung);
+
+            $this->assertSame([$tanpa1['total'], $tanpa1['items'], $tanpa2['items']], [$hal1['total'], $hal1['items'], $hal2['items']], 'hasil sama dengan tanpa cache');
+            $this->assertSame(3, $hal1['total']);
+            $this->assertLessThan($kueriHal1, $kueriHal2, 'halaman 2 memakai populasi tersimpan');
+
+            // Admin Satker: segmen scope berbeda → tidak memakai cache Super Admin.
+            $this->assertEqualsCanonicalizing([$a, $b], array_column($this->data($this->adminSatker(), 'kgb')['items'], 'nip'));
+
+            // Data baru tanpa invalidasi belum terlihat (≤ TTL); invalidasi statistik membuangnya.
+            $d = $this->pnsCpns('2024-06-01', ['nama' => 'Kgb Baru']);
+            $this->assertSame(3, $this->data($super, 'kgb')['total']);
+            \App\Libraries\Dashboard\Statistik\StatistikCache::invalidasi();
+            $this->assertContains($d, array_column($this->data($super, 'kgb')['items'], 'nip'));
+            $this->assertNotContains($c, array_column($this->data($this->adminSatker(), 'kgb')['items'], 'nip'));
+        } finally {
+            config(Dashboard::class)->ttlDokumenDetik = 0;
+        }
+    }
+
     public function testKgbCabangTertunggakDanKartuSamaDenganDokumen(): void
     {
         // Cabang RekomendasiKgb [K] LE:4175-4192 per 2026-05-10: > 36 bulan → acuan + 4, lalu + 2 sampai ≥ hari ini;
