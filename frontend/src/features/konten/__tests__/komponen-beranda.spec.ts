@@ -16,6 +16,7 @@ import { useAntreanDialog, resetAntreanDialog } from '@/shared/composables/antre
 
 import { resetSesiKonten } from '../sesi'
 import { kontenService } from '../services/konten.service'
+import { lupakanSemuaSimpanan, lupakanSimpanan } from '@/shared/services/masterOptionsCache'
 
 const popupAktif = vi.mocked(kontenService.popupAktif)
 const bannerAktif = vi.mocked(kontenService.bannerAktif)
@@ -163,10 +164,13 @@ describe('PopupAktifDialog', () => {
 
 describe('BannerCarousel', () => {
   it('kosong atau galat → tidak merender', async () => {
+    lupakanSemuaSimpanan() // CR-323: sesi baru (data Beranda tersimpan per sesi)
     bannerAktif.mockResolvedValueOnce([])
     const a = mount(BannerCarousel)
     await flushPromises()
     expect(a.find('[data-testid="konten-banner"]').exists()).toBe(false)
+
+    lupakanSemuaSimpanan() // CR-323: sesi baru (data Beranda tersimpan per sesi)
 
     bannerAktif.mockRejectedValueOnce(new Error('galat'))
     const b = mount(BannerCarousel)
@@ -175,11 +179,14 @@ describe('BannerCarousel', () => {
   })
 
   it('satu banner: tanpa navigasi; banyak: navigasi, indikator, dan panah keyboard memutar', async () => {
+    lupakanSemuaSimpanan() // CR-323: sesi baru (data Beranda tersimpan per sesi)
     bannerAktif.mockResolvedValueOnce([gambar('1')])
     const satu = mount(BannerCarousel)
     await flushPromises()
     expect(satu.find('[data-testid="konten-banner"]').exists()).toBe(true)
     expect(satu.find('[data-testid="konten-banner-berikutnya"]').exists()).toBe(false)
+
+    lupakanSemuaSimpanan() // CR-323: sesi baru (data Beranda tersimpan per sesi)
 
     bannerAktif.mockResolvedValueOnce([gambar('1'), gambar('2'), gambar('3')])
     const w = mount(BannerCarousel, { attrs: { class: 'mt-4' } })
@@ -198,6 +205,7 @@ describe('BannerCarousel', () => {
 
   it('autoplay berjalan, berhenti saat hover dan saat dijeda', async () => {
     vi.useFakeTimers()
+    lupakanSemuaSimpanan() // CR-323: sesi baru (data Beranda tersimpan per sesi)
     bannerAktif.mockResolvedValueOnce([gambar('1'), gambar('2')])
     const w = mount(BannerCarousel, { props: { intervalMs: 1000 } })
     await flushPromises()
@@ -220,6 +228,7 @@ describe('BannerCarousel', () => {
   it('prefers-reduced-motion: tanpa autoplay dan tanpa tombol jeda', async () => {
     vi.useFakeTimers()
     stubMatchMedia(true)
+    lupakanSemuaSimpanan() // CR-323: sesi baru (data Beranda tersimpan per sesi)
     bannerAktif.mockResolvedValueOnce([gambar('1'), gambar('2')])
     const w = mount(BannerCarousel, { props: { intervalMs: 1000 } })
     await flushPromises()
@@ -234,10 +243,13 @@ describe('BeritaTerbaruWidget', () => {
   const global = { stubs: { RouterLink: RouterLinkStub } }
 
   it('kosong atau galat → tidak merender', async () => {
+    lupakanSemuaSimpanan() // CR-323: sesi baru (data Beranda tersimpan per sesi)
     beritaTerbaru.mockResolvedValueOnce([])
     const a = mount(BeritaTerbaruWidget, { global })
     await flushPromises()
     expect(a.find('[data-testid="konten-berita-terbaru"]').exists()).toBe(false)
+
+    lupakanSemuaSimpanan() // CR-323: sesi baru (data Beranda tersimpan per sesi)
 
     beritaTerbaru.mockRejectedValueOnce(new Error('galat'))
     const b = mount(BeritaTerbaruWidget, { global })
@@ -246,6 +258,7 @@ describe('BeritaTerbaruWidget', () => {
   })
 
   it('limit bawaan 5, judul bawaan, tautan memakai nama route, tanggal WIB', async () => {
+    lupakanSemuaSimpanan() // CR-323: sesi baru (data Beranda tersimpan per sesi)
     beritaTerbaru.mockResolvedValueOnce([
       { id: '7', judul: 'Judul A', ringkasan: '', kategori: 'Diklat', tanggal: '2026-11-10T17:30:00Z', foto_url: null },
     ])
@@ -262,6 +275,7 @@ describe('BeritaTerbaruWidget', () => {
   })
 
   it('props limit dan judul diteruskan', async () => {
+    lupakanSemuaSimpanan() // CR-323: sesi baru (data Beranda tersimpan per sesi)
     beritaTerbaru.mockResolvedValueOnce([
       { id: '1', judul: 'X', ringkasan: '', kategori: '', tanggal: null, foto_url: null },
     ])
@@ -270,5 +284,25 @@ describe('BeritaTerbaruWidget', () => {
     expect(beritaTerbaru).toHaveBeenCalledWith(3)
     expect(w.text()).toContain('Kabar')
     expect(w.get('[data-testid="konten-berita-terbaru"]').attributes('aria-label')).toBe('Kabar')
+  })
+})
+
+describe('CR-323: data Beranda tersimpan per sesi (audit #9)', () => {
+  it('banner & berita: kunjungan Beranda kedua tidak meminta ulang; konten diubah admin → dimuat ulang', async () => {
+    bannerAktif.mockResolvedValue([gambar('1')])
+    beritaTerbaru.mockResolvedValue([])
+    mount(BannerCarousel).unmount()
+    mount(BeritaTerbaruWidget, { global: { stubs: { RouterLink: RouterLinkStub } } }).unmount()
+    await flushPromises()
+    mount(BannerCarousel).unmount()
+    mount(BeritaTerbaruWidget, { global: { stubs: { RouterLink: RouterLinkStub } } }).unmount()
+    await flushPromises()
+    expect(bannerAktif).toHaveBeenCalledTimes(1)
+    expect(beritaTerbaru).toHaveBeenCalledTimes(1)
+
+    lupakanSimpanan('beranda:konten:')
+    mount(BannerCarousel).unmount()
+    await flushPromises()
+    expect(bannerAktif).toHaveBeenCalledTimes(2)
   })
 })

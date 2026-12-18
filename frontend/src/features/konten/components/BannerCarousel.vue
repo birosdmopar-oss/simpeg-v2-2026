@@ -6,6 +6,7 @@
  */
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { BERLAKU_BERANDA_MS, simpanSementara } from '@/shared/services/masterOptionsCache'
 
 import GambarKonten from './GambarKonten.vue'
 import { sediakanCacheGambar } from '../cacheGambar'
@@ -81,7 +82,7 @@ onMounted(async () => {
     gerakBerkurang.value = false
   }
   try {
-    daftar.value = await kontenService.bannerAktif()
+    daftar.value = await simpanSementara('beranda:konten:banner', () => kontenService.bannerAktif(), BERLAKU_BERANDA_MS)
     atur()
   } catch (e) {
     if (import.meta.env.DEV) console.warn('[konten] banner aktif gagal dimuat', e)

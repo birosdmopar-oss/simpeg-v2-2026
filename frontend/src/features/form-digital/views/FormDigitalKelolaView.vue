@@ -5,7 +5,7 @@
  * Hapus = lunak (status Dihapus, jawaban tetap — Q7-19); form yang sudah dijawab terkunci pertanyaannya (Q7-25).
  */
 import { ClipboardList, Pencil, Plus, Power, PowerOff, Trash2, Users } from 'lucide-vue-next'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { isApiError } from '@/lib/axios'
@@ -14,6 +14,7 @@ import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import type { SelectOption } from '@/shared/ui'
 import { UiSearchInput, UiSelect, UiTableSkeleton, useToast } from '@/shared/ui'
+import { useMuatDaftar } from '@/shared/composables/useMuatDaftar'
 
 import FormDigitalEditorDialog from '../components/FormDigitalEditorDialog.vue'
 import FormDigitalTargetDialog from '../components/FormDigitalTargetDialog.vue'
@@ -53,34 +54,35 @@ const totalPages = computed(() => Math.max(1, Math.ceil(total.value / perPage)))
 const pesan = (e: unknown, c: string): string => (isApiError(e) ? e.message : c)
 
 async function load(): Promise<void> {
+  const saya = pemuat.mulai()
   loading.value = true
   error.value = ''
   try {
     const r = await formDigitalService.daftar({
       page: page.value,
       per_page: perPage,
-      q: cari.value.trim() || undefined,
+      q: pemuat.cariBerlaku.value || undefined,
       status: statusFilter.value ? Number(statusFilter.value) : undefined,
     })
+    if (!pemuat.terkini(saya)) return
     items.value = r.items
     total.value = r.total
     dimuat.value = true
   } catch (e) {
+    if (!pemuat.terkini(saya)) return
     dimuat.value = false
     error.value = pesan(e, 'Gagal memuat form digital.')
   } finally {
-    loading.value = false
+    if (pemuat.terkini(saya)) loading.value = false
   }
 }
 
-watch([statusFilter, cari], () => {
-  page.value = 1
-  void load()
-})
+// CR-323 (audit #13): Cari ditunda 300 ms (dulu 1 request per ketikan) + penanda respons basi.
+const pemuat = useMuatDaftar({ page, filter: [statusFilter], cari, muat: load })
 
 function goTo(n: number): void {
+  // CR-323: perubahan halaman dimuat oleh pemantau `useMuatDaftar` (satu request).
   page.value = Math.min(Math.max(1, n), totalPages.value)
-  void load()
 }
 
 function tambah(): void {
