@@ -61,7 +61,7 @@ Padanan legacy `hr/document/*` (`DocumentController` di spek): DUK, Nominatif, P
 
 | Method | Path | Keterangan |
 |---|---|---|
-| GET | `api/v1/dokumen/{jenis}` | Daftar JSON berhalaman; `jenis` ∈ `duk`, `nominatif`, `pensiun`, `baperjakat` (+ 5 jenis CR-226 di bawah) |
+| GET | `api/v1/dokumen/{jenis}` | Daftar JSON berhalaman; `jenis` ∈ `duk`, `nominatif`, `pensiun`, `baperjakat` (+ 5 jenis CR-226 di bawah). CR-320: populasi `pensiun` dan jenis CR-226 (disaring/diurut di PHP) di-cache `ttlDokumenDetik` (bawaan 900) per jenis + lingkup + segmen scope + filter + cari + tanggal; kunci `dashboard_stat_dok_*` ikut invalidasi statistik. Unduhan PDF/XLSX tidak memakai cache |
 | GET | `api/v1/dokumen/{jenis}/pdf` | PDF lanskap A4 sinkron (`?inline=1` → `inline`, selain itu `attachment`); `jenis` ∈ `duk`, `nominatif`, `pensiun` |
 | GET | `api/v1/dokumen/{jenis}/xlsx` | XLSX seluruh kolom legacy; `jenis` ∈ `duk`, `nominatif`, `pensiun` |
 | POST | `api/v1/dokumen/baperjakat/pdf`, `api/v1/dokumen/baperjakat/xlsx` | Body JSON `{ nip: string[1..2000] unik, judul: ≤150 (wajib), subjudul?: ≤150, teks?: ≤1000 }` |

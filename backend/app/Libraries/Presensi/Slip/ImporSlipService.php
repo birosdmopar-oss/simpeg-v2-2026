@@ -53,6 +53,9 @@ final class ImporSlipService
 
     private const ER_DUP_ENTRY = 1062;
 
+    /** CR-320: baris per INSERT/UPDATE batch saat commit. */
+    private const UKURAN_BATCH = 500;
+
     private readonly Presensi $config;
 
     private readonly PenyimpanPratinjau $penyimpan;
@@ -196,13 +199,14 @@ final class ImporSlipService
             $hitung   = ['disisip' => 0, 'diperbarui' => 0, 'dilewati' => 0, 'gagal' => 0];
             $keluaran = [];
             $periode  = [];
+            $tulis    = [PratinjauImpor::RENCANA_SISIP => [], PratinjauImpor::RENCANA_PERBARUI => []];
 
             foreach ($analisis['susun']['baris'] as $b) {
                 $rencana = PratinjauImpor::rencanaCommit($b['status'], $timpa);
                 $kunci   = $b['periode'] instanceof PeriodeSlip ? $b['periode']->kunci() : null;
 
                 if ($rencana === PratinjauImpor::RENCANA_SISIP || $rencana === PratinjauImpor::RENCANA_PERBARUI) {
-                    $this->tulis($db, $rencana, (string) $b['nip'], $b['periode'], $b['nominal'], $waktu, $id);
+                    $tulis[$rencana][]        = [(string) $b['nip'], $b['periode'], $b['nominal']];
                     $periode[(string) $kunci] = true;
                 }
 
@@ -220,6 +224,9 @@ final class ImporSlipService
                     'galat'   => $this->galatBaris($b),
                 ];
             }
+
+            // CR-320: tulis per batch (dulu satu INSERT/UPDATE per baris, ±5.700 round-trip dalam satu transaksi).
+            $this->tulisBatch($db, $tulis, $waktu, $id);
 
             ksort($periode);
             $this->audit($auth, null, 'import', [
@@ -259,11 +266,77 @@ final class ImporSlipService
     }
 
     /**
-     * Sisip baris baru atau perbarui 28 kolom nominal baris yang ada (tanpa menyentuh status dibuka, token, uang makan; S-6).
+     * Sisip baris baru dan perbarui 28 kolom nominal baris yang ada (tanpa menyentuh status dibuka, token, uang makan; S-6).
      *
-     * @param array<string, int> $nominal
+     * CR-320 (audit optimasi 17-12 P3): `insertBatch` / `updateBatch` (kunci `nip, bulan, tahun` = `uk_nip_bulan_tahun`) per
+     * {@see self::UKURAN_BATCH} baris, di transaksi pemanggil yang sama; kunci `FOR UPDATE` (CR-167) tidak berubah. Nilai yang
+     * ditulis sama dengan tulis per baris. 1062 pada batch sisip → {@see KonflikImporSlip} untuk baris PERTAMA (urutan berkas)
+     * di batch itu yang kuncinya sudah ada — baris yang sama yang dulu memicu 1062 pada tulis per baris; seluruh transaksi tetap
+     * di-rollback pemanggil.
+     *
+     * @param array<string, list<array{0: string, 1: PeriodeSlip, 2: array<string, int>}>> $tulis rencana => baris
      */
-    private function tulis(BaseConnection $db, string $rencana, string $nip, PeriodeSlip $periode, array $nominal, string $waktu, ?int $id): void
+    private function tulisBatch(BaseConnection $db, array $tulis, string $waktu, ?int $id): void
+    {
+        foreach (array_chunk($tulis[PratinjauImpor::RENCANA_SISIP] ?? [], self::UKURAN_BATCH) as $potong) {
+            $baris = [];
+
+            foreach ($potong as [$nip, $periode, $nominal]) {
+                if ($this->kaitSebelumTulis !== null) {
+                    ($this->kaitSebelumTulis)($db, $nip, $periode);
+                }
+
+                $baris[] = ['nip' => $nip, 'bulan' => $periode->bulan, 'tahun' => $periode->tahun, ...self::kolomNominal($nominal), 'created_at' => $waktu, 'created_by' => $id];
+            }
+
+            try {
+                $ok = $db->table('gaji_pegawai')->insertBatch($baris, null, count($baris));
+            } catch (DatabaseException $e) {
+                if ((int) $e->getCode() === self::ER_DUP_ENTRY) {
+                    $this->lemparKonflik($db, $potong);
+                }
+
+                throw $e;
+            }
+
+            // insertBatch tanpa DBDebug tidak selalu mengembalikan false saat satu potongan gagal; kode galat koneksi yang menentukan.
+            $kode = (int) ($db->error()['code'] ?? 0);
+
+            if ($ok === false || $kode !== 0) {
+                if ($kode === self::ER_DUP_ENTRY) {
+                    $this->lemparKonflik($db, $potong);
+                }
+
+                throw new RuntimeException('Tulis gaji_pegawai gagal: ' . $kode);
+            }
+        }
+
+        foreach (array_chunk($tulis[PratinjauImpor::RENCANA_PERBARUI] ?? [], self::UKURAN_BATCH) as $potong) {
+            $baris = [];
+
+            foreach ($potong as [$nip, $periode, $nominal]) {
+                if ($this->kaitSebelumTulis !== null) {
+                    ($this->kaitSebelumTulis)($db, $nip, $periode);
+                }
+
+                $baris[] = ['nip' => $nip, 'bulan' => $periode->bulan, 'tahun' => $periode->tahun, ...self::kolomNominal($nominal), 'updated_at' => $waktu, 'updated_by' => $id];
+            }
+
+            $ok   = $db->table('gaji_pegawai')->updateBatch($baris, ['nip', 'bulan', 'tahun'], count($baris));
+            $kode = (int) ($db->error()['code'] ?? 0);
+
+            if ($ok === false || $kode !== 0) {
+                throw new RuntimeException('Tulis gaji_pegawai gagal: ' . $kode);
+            }
+        }
+    }
+
+    /**
+     * @param array<string, int> $nominal
+     *
+     * @return array<string, string>
+     */
+    private static function kolomNominal(array $nominal): array
     {
         $kolom = [];
 
@@ -271,32 +344,31 @@ final class ImporSlipService
             $kolom[$field] = NominalGaji::keDesimal($nominal[$field] ?? 0);
         }
 
-        try {
-            if ($this->kaitSebelumTulis !== null) {
-                ($this->kaitSebelumTulis)($db, $nip, $periode);
-            }
+        return $kolom;
+    }
 
-            if ($rencana === PratinjauImpor::RENCANA_SISIP) {
-                $ok = $db->table('gaji_pegawai')->insert(['nip' => $nip, 'bulan' => $periode->bulan, 'tahun' => $periode->tahun, ...$kolom, 'created_at' => $waktu, 'created_by' => $id]);
-            } else {
-                $ok = $db->table('gaji_pegawai')->where(['nip' => $nip, 'bulan' => $periode->bulan, 'tahun' => $periode->tahun])
-                    ->update([...$kolom, 'updated_at' => $waktu, 'updated_by' => $id]);
-            }
-        } catch (DatabaseException $e) {
-            if ((int) $e->getCode() === self::ER_DUP_ENTRY) {
-                throw new KonflikImporSlip($nip, $periode);
-            }
+    /**
+     * 1062 pada batch sisip: cari baris pertama (urutan berkas) yang kuncinya kini sudah ada.
+     *
+     * @param list<array{0: string, 1: PeriodeSlip, 2: array<string, int>}> $potong
+     *
+     */
+    private function lemparKonflik(BaseConnection $db, array $potong): never
+    {
+        $ada = [];
 
-            throw $e;
+        foreach ($db->table('gaji_pegawai')->select('nip, bulan, tahun')->whereIn('nip', array_values(array_unique(array_column($potong, 0))))->get()->getResultArray() as $r) {
+            $ada[$r['nip'] . '|' . (int) $r['bulan'] . '|' . (int) $r['tahun']] = true;
         }
 
-        if ($ok === false) {
-            if ((int) ($db->error()['code'] ?? 0) === self::ER_DUP_ENTRY) {
+        foreach ($potong as [$nip, $periode]) {
+            if (isset($ada[$nip . '|' . $periode->bulan . '|' . $periode->tahun])) {
                 throw new KonflikImporSlip($nip, $periode);
             }
-
-            throw new RuntimeException('Tulis gaji_pegawai gagal: ' . (string) ($db->error()['code'] ?? ''));
         }
+
+        // Tidak ditemukan (kunci bentrok dengan baris lain di batch yang sama): laporkan baris pertama batch.
+        throw new KonflikImporSlip($potong[0][0], $potong[0][1]);
     }
 
     /**

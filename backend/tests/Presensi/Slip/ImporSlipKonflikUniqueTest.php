@@ -78,6 +78,52 @@ final class ImporSlipKonflikUniqueTest extends DatabaseTestCase
     }
 
     /**
+     * CR-320 (audit optimasi 17-12 P3): commit menulis per batch — satu INSERT untuk semua baris sisip dan satu UPDATE untuk
+     * semua baris perbarui, berapa pun jumlah barisnya; hasil per baris sama (sisip lalu timpa).
+     */
+    public function testCommitMenulisPerBatch(): void
+    {
+        $admin = $this->adminSlip();
+        $nip   = [];
+
+        for ($i = 0; $i < 6; $i++) {
+            $nip[] = $this->buatPegawai(['nama' => "Batch {$i}"]);
+        }
+
+        $berkas = fn (): string => $this->dataOk($this->unggahSlip($admin, $this->berkasSlip(
+            array_map(fn (string $n): array => $this->barisGpp($n, 9, 2026, 'Batch'), $nip),
+            array_map(fn (string $n): array => $this->barisTk($n, 9, 2026, 'Batch'), $nip),
+        )))['token_pratinjau'];
+
+        $tulis  = ['insert' => 0, 'update' => 0];
+        $hitung = static function ($q) use (&$tulis): void {
+            $sql = ltrim((string) $q->getQuery());
+
+            foreach (['insert', 'update'] as $j) {
+                if (stripos($sql, $j) === 0 && stripos($sql, 'gaji_pegawai') !== false && stripos($sql, 'audit') === false) {
+                    $tulis[$j]++;
+                }
+            }
+        };
+        \CodeIgniter\Events\Events::on('DBQuery', $hitung);
+
+        try {
+            $sisip = (new ImporSlipService())->commit($this->auth($admin), $berkas(), null);
+            $this->assertSame([6, 0], [$sisip['disisip'], $sisip['diperbarui']]);
+            $this->assertSame(['insert' => 1, 'update' => 0], $tulis, 'satu INSERT batch untuk 6 baris');
+
+            $tulis = ['insert' => 0, 'update' => 0];
+            $timpa = (new ImporSlipService())->commit($this->auth($admin), $berkas(), true);
+            $this->assertSame([0, 6], [$timpa['disisip'], $timpa['diperbarui']]);
+            $this->assertSame(['insert' => 0, 'update' => 1], $tulis, 'satu UPDATE batch untuk 6 baris');
+        } finally {
+            \CodeIgniter\Events\Events::removeListener('DBQuery', $hitung);
+        }
+
+        $this->assertSame(6, $this->db->table('gaji_pegawai')->whereIn('nip', $nip)->where(['bulan' => 9, 'tahun' => 2026])->countAllResults());
+    }
+
+    /**
      * @param array<string, mixed> $akun
      */
     private function auth(array $akun): AuthContext

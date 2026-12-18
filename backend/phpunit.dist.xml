@@ -60,5 +60,7 @@
         <!-- CR-311: cache lonceng & ringkasan tiket dimatikan (test menulis data langsung ke DB tanpa invalidasi); test cache menyalakan sendiri -->
         <env name="notifikasi.ttlRingkasanDetik" value="0" force="true"/>
         <env name="halosimpeg.ttlRingkasanTiketDetik" value="0" force="true"/>
+        <!-- CR-320: cache populasi daftar Dokumen F-09 dimatikan; test cache menyalakan sendiri -->
+        <env name="dashboard.ttlDokumenDetik" value="0" force="true"/>
     </php>
 </phpunit>

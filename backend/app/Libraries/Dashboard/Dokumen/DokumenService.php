@@ -12,6 +12,7 @@ use App\Exceptions\ValidationException;
 use App\Interfaces\Kepegawaian\PegawaiScopeInterface;
 use App\Libraries\Auth\AuthContext;
 use App\Libraries\Dashboard\Statistik\LingkupStatistik;
+use App\Libraries\Dashboard\Statistik\StatistikCache;
 use App\Libraries\Dashboard\Statistik\StatistikService;
 use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use App\Libraries\Kepegawaian\Pegawai\EksporTabel;
@@ -144,7 +145,7 @@ final class DokumenService
 
         if ($jenis === KolomDokumen::PENSIUN) {
             $rentang = ProyeksiPensiun::rentang($q->string('tahun'), $q->string('sampai'), $hariIni);
-            $semua   = $this->barisPensiun($auth, $lingkup, $q->string('search'), $rentang);
+            $semua   = $this->populasi(KolomDokumen::PENSIUN, $auth, $lingkup, $rentang, $q->string('search'), $hariIni, fn (): array => $this->barisPensiun($auth, $lingkup, $q->string('search'), $rentang));
             $total   = count($semua);
             $rows    = array_slice($semua, ($page - 1) * $perPage, $perPage);
             $param   = $rentang;
@@ -302,7 +303,7 @@ final class DokumenService
         $dok     = $this->lanjutan($hariIni);
         // Urutan galat F-09: lingkup lebih dulu, lalu validasi parameter per jenis.
         $filter = $dok->filter($jenis, $q);
-        $semua  = $dok->baris($auth, $jenis, $lingkup, $filter, $q->string('search'));
+        $semua  = $this->populasi($jenis, $auth, $lingkup, $filter, $q->string('search'), $hariIni, static fn (): array => $dok->baris($auth, $jenis, $lingkup, $filter, $q->string('search')));
         $total  = count($semua);
         $items  = [];
 
@@ -485,6 +486,53 @@ final class DokumenService
         $atas[] = ['teks' => ''];
 
         return $atas;
+    }
+
+    /**
+     * CR-320 (audit optimasi 17-12 P3): populasi penuh daftar yang disaring/diurut di PHP di-cache supaya pindah halaman tidak
+     * memuat ulang seluruh populasi. Kunci = jenis + lingkup + segmen scope akun ({@see StatistikCache::segmenScope()}, hasil satu
+     * satker tidak pernah tampil untuk satker lain) + tanggal bisnis + sidik filter & cari; berprefiks `dashboard_stat_` sehingga
+     * dibuang oleh invalidasi statistik (event riwayat, tulis `pegawai`). Hanya jalur daftar JSON; unduhan tetap membaca langsung.
+     * Galat cache tidak menggagalkan permintaan.
+     *
+     * @param array<string, mixed>                   $filter
+     * @param \Closure(): list<array<string, mixed>> $muat
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function populasi(string $jenis, AuthContext $auth, LingkupStatistik $lingkup, array $filter, string $search, string $hariIni, \Closure $muat): array
+    {
+        $ttl = config(\Config\Dashboard::class)->ttlDokumenDetik;
+
+        if ($ttl <= 0) {
+            return $muat();
+        }
+
+        $kunci = StatistikCache::PREFIKS . 'dok_' . $jenis . '_' . $lingkup->tipe . '_' . ($lingkup->id ?? 0) . '_' . StatistikCache::segmenScope($auth)
+            . '_' . str_replace('-', '', $hariIni) . '_' . md5((string) json_encode([$filter, trim($search)]));
+
+        $cache = Services::cacheService();
+
+        try {
+            $simpan = $cache->get($kunci);
+
+            if (is_array($simpan)) {
+                /** @var list<array<string, mixed>> $simpan */
+                return $simpan;
+            }
+        } catch (\Throwable) {
+            return $muat();
+        }
+
+        $semua = $muat();
+
+        try {
+            $cache->set($kunci, $semua, $ttl);
+        } catch (\Throwable) {
+            // tidak tersimpan: hasil tetap benar
+        }
+
+        return $semua;
     }
 
     /**
