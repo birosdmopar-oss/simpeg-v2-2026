@@ -209,7 +209,7 @@ final class NipCascadeTest extends DatabaseTestCase
         $kunci = array_values(array_filter($sql, static fn (string $q): bool => str_contains($q, 'FOR UPDATE') && str_contains($q, 'ketua_tim')));
         $this->assertCount(1, $kunci, 'satu locking read untuk kolom ketua_tim');
         $this->assertStringNotContainsString('LIKE', $kunci[0], 'locking read memilih lewat PK, bukan memindai LIKE');
-        $this->assertMatchesRegularExpression('/IN \(\s*' . $a . '\s*\)/', $kunci[0], 'hanya baris yang memuat NIP lama yang dikunci');
+        $this->assertMatchesRegularExpression('/IN \(\s*\'?' . $a . '\'?\s*\)/', $kunci[0], 'hanya baris yang memuat NIP lama yang dikunci');
         $this->assertSame([], array_values(array_filter($sql, static fn (string $q): bool => str_contains($q, 'LIKE') && str_contains($q, 'FOR UPDATE'))), 'tak ada locking read berpola LIKE');
     }
 
