@@ -304,13 +304,14 @@ class CutiService
             } elseif ($mode === self::MODE_PERSETUJUAN || $tindakan) {
                 $this->terapkanPersetujuan($b, $nip, false);
             } elseif ($mode === self::MODE_ADMIN) {
-                $b->where('YEAR(rc.tgl_mulai) >=', $tahunAw, false);
+                self::sejakTahun($b, 'rc.tgl_mulai', $tahunAw);
                 $this->scope->terapkanKeQuery($b, $auth, 'rc.nip');
             } else {
                 // CR-305 Monitoring: antrean (tanpa batas tahun) ATAU data ≥ tahun−2 (lingkup admin / pernah diproses).
                 $b->groupStart();
                 $this->terapkanPersetujuan($b, $nip, false);
-                $b->orGroupStart()->where('YEAR(rc.tgl_mulai) >=', $tahunAw, false);
+                $b->orGroupStart();
+                self::sejakTahun($b, 'rc.tgl_mulai', $tahunAw);
 
                 if ($roleAdm) {
                     $this->scope->terapkanKeQuery($b, $auth, 'rc.nip');
@@ -333,7 +334,7 @@ class CutiService
             }
 
             if (! $lingkup && $mode !== self::MODE_MONITORING && $q->filled('tahun') && ctype_digit($q->string('tahun'))) {
-                $b->where('YEAR(rc.tgl_mulai)', (int) $q->string('tahun'), false);
+                self::dalamTahun($b, 'rc.tgl_mulai', (int) $q->string('tahun'));
             }
 
             if ($q->filled('search')) {
@@ -1117,7 +1118,7 @@ class CutiService
         }
 
         $besar = $this->db->table('riwayat_cuti')->where('nip', $nip)->where('id_jenis_cuti', AturanCuti::JENIS_BESAR)->where('status', StatusCuti::DISETUJUI)
-            ->where('YEAR(tgl_akhir)', (int) substr($mulai, 0, 4), false)->where('tgl_akhir <', $mulai)->countAllResults();
+            ->where('tgl_akhir >=', substr($mulai, 0, 4) . '-01-01')->where('tgl_akhir <', $mulai)->countAllResults(); // CR-318: = YEAR(tgl_akhir) tahun $mulai
 
         if ($besar > 0) {
             $errors['id_jenis_cuti'] = AturanJenisCuti::PESAN_KEHILANGAN_TAHUNAN;
@@ -1329,8 +1330,9 @@ class CutiService
             }
         }
 
-        $besarTahunIni = $this->db->table('riwayat_cuti')->where('nip', $nip)->where('id_jenis_cuti', AturanCuti::JENIS_BESAR)->where('status', StatusCuti::DISETUJUI)
-            ->where('YEAR(tgl_mulai)', (int) substr($this->hariIni(), 0, 4), false)->countAllResults() > 0;
+        $b = $this->db->table('riwayat_cuti')->where('nip', $nip)->where('id_jenis_cuti', AturanCuti::JENIS_BESAR)->where('status', StatusCuti::DISETUJUI);
+        self::dalamTahun($b, 'tgl_mulai', (int) substr($this->hariIni(), 0, 4));
+        $besarTahunIni = $b->countAllResults() > 0;
 
         return AturanJenisCuti::jenisBoleh(
             $aktif,
@@ -1594,6 +1596,30 @@ class CutiService
     private function aturanLampiran(): AturanLampiran
     {
         return AturanLampiran::global(self::ID_LAMPIRAN, false, ['jpg', 'jpeg', 'png', 'gif', 'pdf']);
+    }
+
+    /**
+     * CR-318 (DBV-039): `YEAR(kolom) >= tahun` ditulis sargable `kolom >= 'tahun-01-01'` (kolom DATE `tgl_mulai`/`tgl_akhir`,
+     * NOT NULL; indeks `idx_rcuti_mulai_id`). Tahun dijepit ke 1..9999 agar literal tanggal selalu sah.
+     */
+    private static function sejakTahun(BaseBuilder $b, string $kolom, int $tahun): void
+    {
+        $b->where("{$kolom} >=", sprintf('%04d-01-01', max(1, min(9999, $tahun))));
+    }
+
+    /**
+     * CR-318: `YEAR(kolom) = tahun` ditulis sargable `kolom >= 'tahun-01-01' AND kolom < 'tahun+1-01-01'`; tahun di luar
+     * 1..9998 tidak cocok dengan tanggal mana pun (sama dengan YEAR() untuk tanggal sah).
+     */
+    private static function dalamTahun(BaseBuilder $b, string $kolom, int $tahun): void
+    {
+        if ($tahun < 1 || $tahun > 9998) {
+            $b->where('1 = 0', null, false);
+
+            return;
+        }
+
+        $b->where("{$kolom} >=", sprintf('%04d-01-01', $tahun))->where("{$kolom} <", sprintf('%04d-01-01', $tahun + 1));
     }
 
     private function wajibRoleRoute(AuthContext $auth): void

@@ -22,7 +22,7 @@ final class RentangKonketSargableTest extends DatabaseTestCase
 
     public function testPredikatBaruSamaDenganDateLama(): void
     {
-        $this->db->table('pegawai')->insert(['nip' => self::NIP, 'nama' => 'Konket Uji', 'status' => 1]);
+        $this->db->table('pegawai')->insert(['nip' => self::NIP, 'nama' => 'Konket Uji', 'tgl_lahir' => '1999-01-01', 'status' => 1]);
 
         foreach ([
             ['2026-10-31 23:59:59', '2026-10-31 23:59:59'],

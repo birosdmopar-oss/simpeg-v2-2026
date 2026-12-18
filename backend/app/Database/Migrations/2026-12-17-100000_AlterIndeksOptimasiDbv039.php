@@ -24,17 +24,17 @@ class AlterIndeksOptimasiDbv039 extends Migration
 {
     /** nama indeks => [tabel, kolom] */
     public const INDEKS = [
-        'idx_rskpp_periode_status_nip'   => ['riwayat_skp_periodik', ['periode_id', 'status', 'nip']],
-        'idx_absen_ijin_parent_status'   => ['absen_ijin', ['id_parent', 'status']],
+        'idx_rskpp_periode_status_nip'    => ['riwayat_skp_periodik', ['periode_id', 'status', 'nip']],
+        'idx_absen_ijin_parent_status'    => ['absen_ijin', ['id_parent', 'status']],
         'idx_absen_ijin_nip_status_mulai' => ['absen_ijin', ['nip', 'status', 'date_start']],
-        'idx_rlckh_nip_status_tgl'       => ['riwayat_lckh', ['nip', 'status', 'tgl_laporan']],
-        'idx_rlckh_atasan_status_tgl'    => ['riwayat_lckh', ['nip_atasan', 'status', 'tgl_laporan']],
-        'idx_rcuti_status_mulai_akhir'   => ['riwayat_cuti', ['status', 'tgl_mulai', 'tgl_akhir']],
-        'idx_rcuti_mulai_id'             => ['riwayat_cuti', ['tgl_mulai', 'id_riwayat_cuti']],
-        'idx_rmj_nip_status_jenis_tmt'   => ['riwayat_mutasi_jabatan', ['nip', 'status', 'jenis_jabatan', 'tmtsk']],
-        'idx_rkp_nip_status_tmt'         => ['riwayat_kp', ['nip', 'status', 'tmtsk']],
-        'idx_dticket_sender_diubah'      => ['disiplin_ticket', ['sender', 'updated_at']],
-        'idx_dticket_kategori_diubah'    => ['disiplin_ticket', ['id_question_category', 'updated_at']],
+        'idx_rlckh_nip_status_tgl'        => ['riwayat_lckh', ['nip', 'status', 'tgl_laporan']],
+        'idx_rlckh_atasan_status_tgl'     => ['riwayat_lckh', ['nip_atasan', 'status', 'tgl_laporan']],
+        'idx_rcuti_status_mulai_akhir'    => ['riwayat_cuti', ['status', 'tgl_mulai', 'tgl_akhir']],
+        'idx_rcuti_mulai_id'              => ['riwayat_cuti', ['tgl_mulai', 'id_riwayat_cuti']],
+        'idx_rmj_nip_status_jenis_tmt'    => ['riwayat_mutasi_jabatan', ['nip', 'status', 'jenis_jabatan', 'tmtsk']],
+        'idx_rkp_nip_status_tmt'          => ['riwayat_kp', ['nip', 'status', 'tmtsk']],
+        'idx_dticket_sender_diubah'       => ['disiplin_ticket', ['sender', 'updated_at']],
+        'idx_dticket_kategori_diubah'     => ['disiplin_ticket', ['id_question_category', 'updated_at']],
     ];
 
     /** indeks lama yang diganti => [tabel, kolom lama, indeks pengganti] */
