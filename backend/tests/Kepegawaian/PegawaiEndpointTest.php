@@ -10,6 +10,7 @@ use App\Libraries\Kepegawaian\Riwayat\Definisi\Hukdis;
 use App\Libraries\Kepegawaian\Riwayat\Definisi\Kp;
 use App\Libraries\Kepegawaian\Riwayat\Definisi\Pendidikan;
 use App\Libraries\Kepegawaian\Scope\PegawaiScope;
+use CodeIgniter\Events\Events;
 use CodeIgniter\Test\FeatureTestTrait;
 use Config\Services;
 use Tests\Support\AuthTestTrait;
@@ -163,6 +164,25 @@ final class PegawaiEndpointTest extends DatabaseTestCase
         $this->assertNull($dgn[$tanpa]['skp_hasil_akhir']);
         $this->assertNull($dgn[$menunggu]['skp_hasil_akhir'], 'hanya SKP final (status 1)');
         $this->assertCount(3, $dgn, 'join tidak menggandakan baris');
+
+        // CR-322: COUNT tidak lagi memuat subkueri Periode SKP Periodik (tidak memengaruhi total); data tetap memuatnya.
+        $sql      = [];
+        $pencatat = static function ($query) use (&$sql): void {
+            $sql[] = (string) $query->getQuery();
+        };
+        Events::on('DBQuery', $pencatat);
+
+        try {
+            $res = $this->json($this->asUser($super)->get('api/v1/pegawai?per_page=100&search=Skp+Periodik&periode_skp=uji-cr308-2026-11'))['data'];
+        } finally {
+            Events::removeListener('DBQuery', $pencatat);
+        }
+
+        $this->assertSame(3, $res['total']);
+        $hitung = array_values(array_filter($sql, static fn (string $q): bool => str_contains($q, 'COUNT(') && str_contains($q, 'pegawai')));
+        $this->assertNotSame([], $hitung);
+        $this->assertSame([], array_values(array_filter($hitung, static fn (string $q): bool => str_contains($q, 'riwayat_skp_periodik'))), 'COUNT tanpa join SKP');
+        $this->assertNotSame([], array_values(array_filter($sql, static fn (string $q): bool => str_contains($q, 'riwayat_skp_periodik') && ! str_contains($q, 'COUNT('))), 'query data tetap memuat kolom SKP');
 
         $tw = $daftar('&periode_skp=uji-cr308-2026-tw4');
         $this->assertSame(['2026-10-01', 'Triwulan'], [$tw[$final]['skp_periode_awal'], $tw[$final]['skp_hasil_kerja']]);

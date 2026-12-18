@@ -352,10 +352,18 @@ final class NipCascadeService implements NipCascadeInterface
         $t       = $db->escapeIdentifiers($db->prefixTable($rujukan->tabel));
         $adaDesc = in_array($rujukan->tabel, self::JSON_DENGAN_DESC, true);
         $kolDesc = $adaDesc ? $db->escapeIdentifiers($desc) : 'NULL';
-        $rows    = $db->query(
-            "SELECT {$db->escapeIdentifiers($pk)} AS pk, {$db->escapeIdentifiers($kolom)} AS isi, {$kolDesc} AS deskripsi FROM {$t} WHERE {$db->escapeIdentifiers($kolom)} LIKE ? FOR UPDATE",
-            ['%' . $db->escapeLikeString($lama) . '%'],
-        )->getResultArray();
+        $rows    = $this->barisTerkunci(
+            $db,
+            "SELECT {$db->escapeIdentifiers($pk)} AS pk, {$db->escapeIdentifiers($kolom)} AS isi, {$kolDesc} AS deskripsi FROM {$t}",
+            $db->escapeIdentifiers($kolom),
+            $pk,
+            $lama,
+            static function (array $row) use ($lama): bool {
+                $isi = json_decode((string) $row['isi'], true);
+
+                return is_array($isi) && in_array($lama, array_map('strval', $isi), true);
+            },
+        );
         $flags = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
         $ubah  = 0;
 
@@ -385,6 +393,38 @@ final class NipCascadeService implements NipCascadeInterface
     }
 
     /**
+     * CR-322: baris yang benar-benar memuat NIP lama, dikunci `FOR UPDATE` HANYA untuk baris itu. Dulu `WHERE kolom LIKE '%nip%'
+     * FOR UPDATE` memindai seluruh tabel dengan locking read, sehingga (REPEATABLE READ) semua baris yang dipindai ikut
+     * terkunci sampai commit dan menahan tulis modul lain. Kini: (1) pindai tanpa kunci dan saring di PHP (`$cocok` — penentu
+     * yang sama dengan pemrosesan), (2) kunci hanya baris kandidat lewat PK dan saring ULANG atas isi yang sudah terkunci
+     * (isi bisa berubah di antara dua langkah). Hasil perubahan identik; yang berubah hanya cakupan kunci.
+     *
+     * @param string                   $selectDasar `SELECT <pk> AS pk, <kolom> AS isi[, ...] FROM <tabel>` tanpa WHERE
+     * @param callable(array): bool    $cocok
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function barisTerkunci(BaseConnection $db, string $selectDasar, string $kolomEsc, string $pk, string $lama, callable $cocok): array
+    {
+        $kandidat   = $db->query($selectDasar . " WHERE {$kolomEsc} LIKE ?", ['%' . $db->escapeLikeString($lama) . '%'])->getResultArray();
+        $pkKandidat = array_column(array_filter($kandidat, $cocok), 'pk');
+
+        if ($pkKandidat === []) {
+            return [];
+        }
+
+        $hasil = [];
+
+        foreach (array_chunk($pkKandidat, 500) as $potong) {
+            $in    = implode(',', array_fill(0, count($potong), '?'));
+            $baris = $db->query($selectDasar . " WHERE {$db->escapeIdentifiers($pk)} IN ({$in}) FOR UPDATE", $potong)->getResultArray();
+            array_push($hasil, ...array_filter($baris, $cocok));
+        }
+
+        return $hasil;
+    }
+
+    /**
      * Kolom daftar NIP berpemisah (`DaftarNipBerpemisah`): ganti elemen = NIP lama (setelah trim) dengan NIP baru, elemen lain
      * dan urutan tetap, lalu tulis ulang dengan pemisah `***`. Baris dikunci `FOR UPDATE`; `LIKE` hanya penyaring awal,
      * kecocokan ditentukan per elemen (NIP lama sebagai bagian NIP lain tidak ikut diganti). Mengembalikan jumlah baris.
@@ -394,10 +434,14 @@ final class NipCascadeService implements NipCascadeInterface
         $kolom = $rujukan->kolomDiV2();
         $pk    = self::PK_DAFTAR[$rujukan->tabel] ?? throw new \LogicException("PK tabel daftar NIP {$rujukan->tabel} belum didaftarkan.");
         $t     = $db->escapeIdentifiers($db->prefixTable($rujukan->tabel));
-        $rows  = $db->query(
-            "SELECT {$db->escapeIdentifiers($pk)} AS pk, {$db->escapeIdentifiers($kolom)} AS isi FROM {$t} WHERE {$db->escapeIdentifiers($kolom)} LIKE ? FOR UPDATE",
-            ['%' . $db->escapeLikeString($lama) . '%'],
-        )->getResultArray();
+        $rows  = $this->barisTerkunci(
+            $db,
+            "SELECT {$db->escapeIdentifiers($pk)} AS pk, {$db->escapeIdentifiers($kolom)} AS isi FROM {$t}",
+            $db->escapeIdentifiers($kolom),
+            $pk,
+            $lama,
+            static fn (array $row): bool => in_array($lama, array_map('trim', explode(self::PEMISAH_DAFTAR_NIP, (string) $row['isi'])), true),
+        );
         $ubah = 0;
 
         foreach ($rows as $row) {
