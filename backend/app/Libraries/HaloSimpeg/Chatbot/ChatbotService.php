@@ -126,7 +126,9 @@ final class ChatbotService
                 throw ValidationException::forField('pesan', 'Pesan wajib diisi (maks ' . $this->config->maksPesan . ' karakter).');
             }
 
-            $hasil = (new MesinJawab($this->config))->rangking($pesanLog, $this->korpus(), $this->rekapFeedback());
+            $indeks = CacheChatbot::ingat(CacheChatbot::KORPUS, 3600, fn (): array => TfIdf::indeks($this->korpus()));
+            $rekap  = CacheChatbot::ingat(CacheChatbot::FEEDBACK, 300, $this->rekapFeedback(...));
+            $hasil  = (new MesinJawab($this->config))->urutkan(TfIdf::skorIndeks($pesanLog, $indeks), $rekap);
 
             if ($hasil === null) {
                 return ['balasan' => self::BALASAN_KOSONG, 'cocok' => false, 'skor' => 0.0, 'id_log' => null, 'bisa_feedback' => false, 'saran' => []];
@@ -205,6 +207,8 @@ final class ChatbotService
         }
 
         $model->update((int) $idLog, ['feedback' => (int) $nilai]);
+
+        CacheChatbot::buang(CacheChatbot::FEEDBACK);
 
         return ['id_log' => (int) $idLog, 'nilai' => (int) $nilai];
     }

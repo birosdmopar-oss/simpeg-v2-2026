@@ -31,11 +31,20 @@ final class MesinJawab
      */
     public function rangking(string $pesan, array $korpus, array $rekap): ?array
     {
-        if ($korpus === []) {
+        return $this->urutkan(TfIdf::skor($pesan, $korpus), $rekap);
+    }
+
+    /**
+     * @param list<array{id_qna: int, skor: float}> $hasil
+     * @param array<int, array{up: int, down: int}> $rekap
+     *
+     * @return array{cocok: bool, teratas: array{id_qna: int, skor: float, skor_akhir: float}, kandidat: list<array{id_qna: int, skor: float, skor_akhir: float}>}|null
+     */
+    public function urutkan(array $hasil, array $rekap): ?array
+    {
+        if ($hasil === []) {
             return null;
         }
-
-        $hasil = TfIdf::skor($pesan, $korpus);
 
         foreach ($hasil as $i => $h) {
             $fb                      = $rekap[$h['id_qna']] ?? ['up' => 0, 'down' => 0];

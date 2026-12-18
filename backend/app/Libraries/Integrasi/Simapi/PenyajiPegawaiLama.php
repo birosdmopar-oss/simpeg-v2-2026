@@ -85,9 +85,18 @@ final class PenyajiPegawaiLama
                 throw new RuntimeException('Kunci klien pegawai_update gagal.', (int) ($this->db->error()['code'] ?? 0));
             }
 
+            // MAX saja melewatkan id kecil yang baru commit sesudah id besar diterima.
+            // PK riwayat unik per klien: bila jumlah penanda mengisi seluruh rentang
+            // dari id log terkecil hingga MAX, semua id di rentang itu pasti sudah dikirim.
+            $log   = $this->db->prefixTable('simapi_update');
+            $batas = $this->db->table('simapi_update_hist')
+                ->select("CASE WHEN COUNT(*) = MAX(id_simapi_update) - (SELECT MIN(id_simapi_update) FROM {$log}) + 1 THEN MAX(id_simapi_update) + 1 ELSE 0 END", false)
+                ->where('id_klien', $idKlien)->getCompiledSelect();
+
             $hasil = $this->db->table('simapi_update su')
                 ->select('su.id_simapi_update AS id, su.nip, su.last_action, su.last_update, su.nama_field, su.nilai_lama, su.nilai_baru')
                 ->join('simapi_update_hist h', 'h.id_simapi_update = su.id_simapi_update AND h.id_klien = ' . $idKlien, 'left')
+                ->where("su.id_simapi_update >= ({$batas})", null, false)
                 ->where('h.id_simapi_update', null)
                 ->orderBy('su.id_simapi_update', 'ASC')
                 ->limit(self::BATAS)

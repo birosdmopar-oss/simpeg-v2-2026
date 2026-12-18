@@ -166,6 +166,8 @@ final class ImporQna
             $this->db->transException(false);
         }
 
+        CacheChatbot::buang(CacheChatbot::KORPUS);
+
         return ['ditambah' => $ditambah, 'kategori_baru' => $this->kategoriBaru, 'tag_baru' => $this->tagBaru, 'dilewati' => $dilewati, 'galat' => $galat];
     }
 

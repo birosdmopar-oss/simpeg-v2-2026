@@ -160,6 +160,18 @@ final class SimapiAPegawaiTest extends DatabaseTestCase
         $this->assertSame([null, null, null, 'Tidak Aktif'], [$d['username'], $d['password'], $d['email'], $d['status']]);
     }
 
+    public function testPegawaiUpdateMengirimCelahSebelumIdTerakhir(): void
+    {
+        $lama  = $this->su('000000000000000001');
+        $sudah = $this->su('000000000000000002');
+        $baru  = $this->su('000000000000000003');
+        $this->db->table('simapi_update_hist')->insert(['id_klien' => $this->klien['id'], 'id_simapi_update' => $sudah]);
+        $penyaji = new PenyajiPegawaiLama($this->db);
+
+        $this->assertSame([(string) $lama, (string) $baru], array_column($penyaji->pegawaiUpdate($this->klien['id']), 'id'));
+        $this->assertSame([], $penyaji->pegawaiUpdate($this->klien['id']));
+    }
+
     public function testPegawaiUpdateAckPerKlienBatasDanWib(): void
     {
         $token = $this->tokenLama($this->klien);
