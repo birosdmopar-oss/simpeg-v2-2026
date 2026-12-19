@@ -119,8 +119,9 @@ class NotifikasiService implements NotifikasiLayananInterface
             $ids[] = $idMsg;
         }
 
-        // CR-311: penerima melihat angka lonceng baru pada poll berikutnya, bukan sesudah TTL cache.
-        (new \App\Libraries\Notifikasi\Pusat\CacheRingkasan())->lupakanNip(...array_values(array_filter($nips, static fn (string $n): bool => isset($ada[$n]))));
+        // CR-311: penerima melihat angka lonceng baru pada poll berikutnya, bukan sesudah TTL cache. CR-326: dibuang SESUDAH commit
+        // transaksi pengirim (notifikasi ditulis di dalam transaksi keputusan).
+        \App\Libraries\Notifikasi\Pusat\CacheRingkasan::lupakanNipSesudahCommit($db, ...array_values(array_filter($nips, static fn (string $n): bool => isset($ada[$n]))));
 
         return $ids;
     }

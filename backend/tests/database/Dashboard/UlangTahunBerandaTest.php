@@ -218,8 +218,11 @@ final class UlangTahunBerandaTest extends DatabaseTestCase
         $baru = $this->buatPegawaiDiSatker($satker, ['nip' => '198511102010012001', 'tgl_lahir' => '1985-11-10']);
         $this->assertSame([$a], array_column($b->daftar(UlangTahunBeranda::HARI_INI), 'nip'), 'masih dari cache');
 
+        // CR-326: awalan ulang tahun terpisah — invalidasi statistik TIDAK lagi menyapunya; buang domain ultah yang menghapusnya.
         StatistikCache::invalidasi($cache);
-        $this->assertSame([$a, $baru], array_column($b->daftar(UlangTahunBeranda::HARI_INI), 'nip'), 'invalidasi statistik ikut menghapus cache ulang tahun');
+        $this->assertSame([$a], array_column($b->daftar(UlangTahunBeranda::HARI_INI), 'nip'), 'invalidasi statistik tidak menyentuh ulang tahun');
+        $cache->invalidateMatching(UlangTahunBeranda::PREFIKS . '*'); // = InvalidasiCacheDomain::buang(ULTAH) pada cacheService ini
+        $this->assertSame([$a, $baru], array_column($b->daftar(UlangTahunBeranda::HARI_INI), 'nip'), 'buang domain ultah menghapus cache ulang tahun');
     }
 
     public function testFotoTetapPrivateNoStoreCR313(): void

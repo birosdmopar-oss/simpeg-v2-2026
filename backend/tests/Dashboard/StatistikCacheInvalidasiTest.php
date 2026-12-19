@@ -22,8 +22,8 @@ use Tests\Support\Kepegawaian\RiwayatUjiTrait;
 
 /**
  * F-03 cache & invalidasi (MAKE-036, PRD §7.1.8 StatistikCacheInvalidasiTest, F7-12): permintaan kedua dari cache;
- * tulis `pegawai` lewat PegawaiModel (hook b) dan transisi riwayat lewat RiwayatEngine (event, listener a di
- * Config\Events) menghapus cache — statistik berubah tanpa menunggu TTL; TTL 900 terpasang pada respons.
+ * tulis `pegawai` lewat PegawaiModel (hook b) dan transisi riwayat lewat RiwayatEngine (CR-326: dari SnapshotSync::sinkronkan,
+ * sesudah commit) menghapus cache — statistik berubah tanpa menunggu TTL; TTL 900 terpasang pada respons.
  *
  * @internal
  */
@@ -47,14 +47,6 @@ final class StatistikCacheInvalidasiTest extends DatabaseTestCase
         $this->clearAuthState();
         $this->pasangCacheUji();
         $this->siapkanMasterStatistik();
-
-        // Listener Config\Events bisa sudah dilepas test lain dalam proses yang sama (RiwayatUjiTrait::lepasEngine
-        // memanggil Events::removeAllListeners); pasang ulang hanya bila hilang — saat berjalan sendiri harus sudah ada.
-        $ada = array_filter(Events::listeners(RiwayatEngine::EVENT_NOTIFIKASI), static fn ($l): bool => $l === [StatistikCache::class, 'invalidasiDariEvent']);
-
-        if ($ada === []) {
-            Events::on(RiwayatEngine::EVENT_NOTIFIKASI, [StatistikCache::class, 'invalidasiDariEvent']);
-        }
 
         $this->lahir = date('Y-m-d', strtotime(TanggalBisnis::hariIni() . ' -40 years -100 days'));
         $this->pegawaiStatistik('A1', ['jenis' => 1, 'lahir' => $this->lahir, 'pangkat' => 'III/a']);
@@ -133,19 +125,22 @@ final class StatistikCacheInvalidasiTest extends DatabaseTestCase
 
         $this->assertNotSame([], $this->notifikasiUji, 'event riwayat terpicu');
         $sesudah = $this->dataStatistik($this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/golongan'));
-        $this->assertFalse($sesudah['cache']['hit'], 'cache dihapus oleh listener event riwayat');
+        $this->assertFalse($sesudah['cache']['hit'], 'CR-326: cache dihapus dari SnapshotSync::sinkronkan (sesudah commit)');
         $this->assertSame(['pns_iii_a' => 2], $this->nilaiBaris($sesudah, 'Unit A'), 'pangkat baru dari snapshot ikut dihitung');
 
         $this->lepasEngine();
     }
 
-    public function testEventTanpaPayloadRelevanTetapMenghapusCache(): void
+    /**
+     * CR-326: event riwayat (mis. pengajuan tipe 1) tidak lagi membuang cache — pengajuan tidak mengubah data final.
+     */
+    public function testEventRiwayatTidakLagiMenghapusCache(): void
     {
         $this->dataStatistik($this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/usia'));
         $this->assertNotNull($this->cacheUji->get('dashboard_stat_usia_kementerian_0_all'));
 
         Events::trigger(RiwayatEngine::EVENT_NOTIFIKASI, ['tipe' => 1, 'jenis' => 'pendidikan', 'nip' => '0', 'id' => 1]);
 
-        $this->assertNull($this->cacheUji->get('dashboard_stat_usia_kementerian_0_all'));
+        $this->assertNotNull($this->cacheUji->get('dashboard_stat_usia_kementerian_0_all'));
     }
 }

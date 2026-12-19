@@ -205,8 +205,10 @@ final class StatistikService
         $this->wajibRole($auth);
         $this->wajibJenis($jenis);
 
-        $lingkup     = $this->lingkup($auth, ListQuery::from($query, ['lingkup', 'id']));
-        $key         = StatistikCache::key($this->kunciJenis($jenis), $lingkup, $auth);
+        $lingkup = $this->lingkup($auth, ListQuery::from($query, ['lingkup', 'id']));
+        $key     = StatistikCache::key($this->kunciJenis($jenis), $lingkup, $auth);
+        // CR-326: pembuangan yang diantre sesudah commit dijalankan dulu sebelum membaca.
+        \App\Libraries\Database\SesudahCommit::jalankanBilaBebas();
         $cache       = $this->cacheService();
         $tersimpan   = null;
         $bolehSimpan = false;

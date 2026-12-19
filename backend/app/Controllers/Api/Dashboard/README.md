@@ -43,7 +43,7 @@ Respons `GET statistik/{jenis}`:
 
 Populasi: `pegawai.status = 1` AND `id_jenis_pegawai IN (1 PNS, 6 PPPK)`; sumber = snapshot `pegawai_*`; kategori tanpa data tetap tampil 0; pegawai di unit/satker nonaktif tidak dihitung. Seri per jenis: unit-kerja PNS/PPPK; jenis-kelamin Laki-laki/Perempuan (`jenis_kelamin` 1 = L, selain itu P); jabatan Struktural/Fungsional/Pelaksana/Lain-lain (`id_group_jabatan` 1/2/3/lainnya); eselon = master `sub_group_jabatan` group 1 status 1 urut id; pendidikan = master `jenjang_pendidikan` status 1 urut `order` + "Tanpa data"; usia `≤ 30`, `31–40`, `41–45`, `46–50`, `51–56`, `57–60`, `> 60`; golongan = gol ruang PNS yang muncul (urut `pangkat.order`, CPNS digabung) lalu gol PPPK.
 
-Cache (F0-14): key `dashboard_stat_{jenis}_{lingkup}_{id}_{scope}` (scope `all` / `s<id_satker>` / `u<id_unit>` akun role 3), TTL 900 detik; dihapus oleh listener event riwayat (`Config\Events`) dan hook `PegawaiModel`; jalur tulis lain basi paling lama TTL (lihat `Libraries/Dashboard/Statistik/StatistikCache.php`). `cache.hit` di respons untuk QA.
+Cache (F0-14): key `dashboard_stat_{jenis}_{lingkup}_{id}_{scope}` (scope `all` / `s<id_satker>` / `u<id_unit>` akun role 3), TTL 900 detik; CR-326: dibuang terarah sesudah commit lewat `InvalidasiCacheDomain` (riwayat kp/jabatan/pendidikan/skp-periodik dari `SnapshotSync::sinkronkan`, kolom pegawai yang dibaca, sinkron BKN SKP periodik, koreksi NIP); event riwayat tidak lagi membuang cache; jalur tulis lain basi paling lama TTL (lihat `Libraries/Dashboard/Statistik/StatistikCache.php`). `cache.hit` di respons untuk QA.
 
 XLSX: satu sheet — baris 1 judul (tebal), nama lingkup, `Periode: <d M Y>`, header kolom, data, baris `SUBTOTAL`; nama berkas `statistik_{jenis}_{lingkup}{id}_{YmdHis}.xlsx`, `Content-Disposition: attachment`, `Cache-Control: private, no-store` (persis, CR-151).
 
@@ -61,7 +61,7 @@ Padanan legacy `hr/document/*` (`DocumentController` di spek): DUK, Nominatif, P
 
 | Method | Path | Keterangan |
 |---|---|---|
-| GET | `api/v1/dokumen/{jenis}` | Daftar JSON berhalaman; `jenis` ∈ `duk`, `nominatif`, `pensiun`, `baperjakat` (+ 5 jenis CR-226 di bawah). CR-320: populasi `pensiun` dan jenis CR-226 (disaring/diurut di PHP) di-cache `ttlDokumenDetik` (bawaan 900) per jenis + lingkup + segmen scope + filter + cari + tanggal; kunci `dashboard_stat_dok_*` ikut invalidasi statistik. Unduhan PDF/XLSX tidak memakai cache |
+| GET | `api/v1/dokumen/{jenis}` | Daftar JSON berhalaman; `jenis` ∈ `duk`, `nominatif`, `pensiun`, `baperjakat` (+ 5 jenis CR-226 di bawah). CR-320: populasi `pensiun` dan jenis CR-226 (disaring/diurut di PHP) di-cache `ttlDokumenDetik` (bawaan 900) per jenis + lingkup + segmen scope + filter + cari + tanggal; kunci `dokumen_populasi_*` (CR-326) dibuang lewat `InvalidasiCacheDomain` (riwayat kp/jabatan/pendidikan/kgb/diklat/tanda jasa/alamat, kolom pegawai yang dibaca, koreksi NIP). Unduhan PDF/XLSX tidak memakai cache |
 | GET | `api/v1/dokumen/{jenis}/pdf` | PDF lanskap A4 sinkron (`?inline=1` → `inline`, selain itu `attachment`); `jenis` ∈ `duk`, `nominatif`, `pensiun` |
 | GET | `api/v1/dokumen/{jenis}/xlsx` | XLSX seluruh kolom legacy; `jenis` ∈ `duk`, `nominatif`, `pensiun` |
 | POST | `api/v1/dokumen/baperjakat/pdf`, `api/v1/dokumen/baperjakat/xlsx` | Body JSON `{ nip: string[1..2000] unik, judul: ≤150 (wajib), subjudul?: ≤150, teks?: ≤1000 }` |

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Config;
 
 use App\Libraries\Auth\AuthService;
-use App\Libraries\Dashboard\Statistik\StatistikCache;
 use App\Libraries\Kepegawaian\Riwayat\RiwayatEngine;
 use App\Libraries\Layanan\Cuti\ResetTundaCuti;
 use CodeIgniter\Events\Events;
@@ -29,8 +28,10 @@ use CodeIgniter\HotReloader\HotReloader;
  *      Events::on('create', [$myInstance, 'myMethod']);
  */
 
-// Fase 7 F-03 (MAKE-036, PRD F7-12a): setiap transisi riwayat/snapshot menghapus cache statistik `dashboard_stat_*`.
-Events::on(RiwayatEngine::EVENT_NOTIFIKASI, [StatistikCache::class, 'invalidasiDariEvent']);
+// CR-326: cache Statistik/Ulang Tahun/Struktur/Dokumen tidak lagi dibuang dari event riwayat (payload tidak membedakan
+// pengajuan dari data final, dan admin yang langsung Disetujui tidak memicu event) — kini dari SnapshotSync::sinkronkan()
+// dan hook PegawaiModel lewat InvalidasiCacheDomain, dijalankan sesudah commit. Antrean sesudah-commit dijalankan di akhir request.
+Events::on('post_system', [\App\Libraries\Database\SesudahCommit::class, 'jalankanSemua']);
 
 // Fase 6 H-04 (MAKE-066, F6-13): push web riwayat ke penerima legacy `fcmQueue_rwy` (hanya driver push `fcm`).
 Events::on(RiwayatEngine::EVENT_NOTIFIKASI, [\App\Libraries\Push\AntrePushRiwayat::class, 'dariEvent']);

@@ -480,6 +480,8 @@ class WebConfigService
         }
 
         $this->cache->invalidate(self::CACHE_KEY);
+        // CR-326: bagan Struktur membaca Web Config (`mentah()`, mis. unit kepegawaian) → dibuang sesudah tulis selesai.
+        \App\Libraries\Dashboard\InvalidasiCacheDomain::tandai(null, \App\Libraries\Dashboard\InvalidasiCacheDomain::STRUKTUR);
 
         return $result;
     }

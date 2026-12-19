@@ -42,6 +42,11 @@ final class SnapshotSync implements SnapshotSyncInterface
 
     public function sinkronkan(RiwayatDefinisi $definisi, string $nip, ?AuthContext $pelaku = null): void
     {
+        // CR-326: satu-satunya titik "data final riwayat berubah" (dipanggil bila status lama ATAU baru = Disetujui, termasuk
+        // admin tambah/ubah langsung Disetujui dan hapus baris Disetujui). Cache domain yang membaca jenis ini dibuang sesudah
+        // commit; jenis tanpa snapshot (mis. skp-periodik) juga tercakup karena ditandai sebelum pemeriksaan aturan.
+        \App\Libraries\Dashboard\InvalidasiCacheDomain::tandai($this->db(), ...\App\Libraries\Dashboard\InvalidasiCacheDomain::untukJenis($definisi->jenis()));
+
         $aturan = $definisi->snapshot();
 
         if ($aturan === []) {
