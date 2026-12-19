@@ -412,6 +412,50 @@ final class LkhTest extends DatabaseTestCase
 
 
     /**
+     * CR-328: predikat status positif (`IN`) setara predikat lama untuk semua nilai domain (0/1/2/3/10) di daftar, verifikasi,
+     * rekap, rekap bawahan, dan validasi tanggal ganda; kolom MEDIUMTEXT yang tak ditampilkan tidak ikut dibaca di daftar.
+     */
+    public function testPredikatStatusPositifParitasSemuaStatusCr328(): void
+    {
+        $menunggu = $this->tambah($this->pegawai, '2026-10-08')['id'];
+        $setuju   = $this->tambah($this->pegawai, '2026-10-09')['id'];
+        $ditolak  = $this->tambah($this->pegawai, '2026-10-12')['id'];
+        $revisi   = $this->tambah($this->pegawai, '2026-10-13')['id'];
+        $this->svc()->proses($this->atasan, $setuju, 'setujui', null);
+        $this->svc()->proses($this->atasan, $ditolak, 'tolak', 'Tidak sesuai');
+        $this->svc()->proses($this->atasan, $revisi, 'revisi', 'Perbaiki');
+        // Status 10 (dihapus) pada tanggal yang sama dengan baris Ditolak (tanggal boleh dipakai ulang).
+        $dihapus = $this->tambah($this->pegawai, '2026-10-12')['id'];
+        $this->db->table('riwayat_lckh')->where('id_riwayat_lckh', $dihapus)->update(['status' => LkhService::DIHAPUS]);
+
+        // Daftar pegawai: Revisi, Menunggu, lalu Disetujui; Ditolak dan Dihapus tidak tampil.
+        $daftar = $this->svc()->daftar($this->pegawai);
+        $this->assertSame([$revisi, $menunggu, $setuju], array_column($daftar['items'], 'id'));
+        $this->assertSame(3, $daftar['meta']['total']);
+        $this->assertSame(['id', 'nip', 'nama', 'unit', 'satker', 'tgl_laporan', 'nip_atasan', 'nama_atasan', 'status', 'catatan', 'jumlah', 'aksi'], array_keys($daftar['items'][0]));
+        $this->assertSame(2, $daftar['items'][0]['jumlah'], 'jumlah kegiatan terisi dari kolom kegiatan (baris kosong tidak dihitung)');
+
+        // Verifikasi atasan: semua kecuali Dihapus; Menunggu saja bila status tidak dikirim.
+        $antrean = fn (array $filter): array => array_column($this->svc()->verifikasi($this->atasan, $filter)['items'], 'id');
+        $this->assertEqualsCanonicalizing([$menunggu, $setuju, $ditolak, $revisi], $antrean(['status' => '']));
+        $this->assertSame([$menunggu], $antrean([]));
+        $this->assertSame([$ditolak], $antrean(['status' => '2']));
+        $this->assertSame(4, $this->svc()->verifikasi($this->atasan, ['status' => ''])['meta']['total']);
+
+        // Rekap & rekap bawahan: Dihapus tidak dihitung.
+        $per = array_column($this->svc()->rekap($this->atasan)['items'], null, 'nip')[$this->nip];
+        $this->assertSame([1, 1, 1, 1, 4], [$per['menunggu'], $per['disetujui'], $per['ditolak'], $per['revisi'], $per['total']]);
+        $bawahan = $this->svc()->rekapBawahan($this->atasan, $this->nip);
+        $this->assertEqualsCanonicalizing([$menunggu, $setuju, $ditolak, $revisi], array_column($bawahan['items'], 'id'));
+
+        // Tanggal ganda: Menunggu/Disetujui/Revisi menolak; Ditolak dan Dihapus boleh dipakai ulang.
+        foreach (['2026-10-08', '2026-10-09', '2026-10-13'] as $tgl) {
+            $this->assertErrors(['tgl_laporan'], fn () => $this->tambah($this->pegawai, $tgl));
+        }
+        $this->assertGreaterThan(0, $this->tambah($this->pegawai, '2026-10-12')['id']);
+    }
+
+    /**
      * CR-184: 422 dengan `errors` tepat pada key itu (ADR-001).
      *
      * @param list<string> $keys

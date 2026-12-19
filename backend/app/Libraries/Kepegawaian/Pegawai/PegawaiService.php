@@ -284,11 +284,31 @@ final class PegawaiService implements PegawaiServiceInterface
 
         $hitung = clone $builder;
 
+        // CR-328: `pegawai_mutasi_jabatan`/`pegawai_kp` berkunci `nip` (LEFT JOIN 1:1, tidak mengubah jumlah baris). Tanpa kriteria
+        // lanjutan, pencarian, atau filter jabatan/unit/satker, COUNT cukup dari `pegawai` + lingkup + filter status/jenis.
+        if ($kriteria === null && ! $this->filterButuhJabatan($query)) {
+            $hitung = $db->table('pegawai');
+            $this->scope()->terapkanKeQuery($hitung, $auth, 'pegawai.nip');
+            $this->terapkanFilter($hitung, $query, $db);
+        }
+
         if ($query->filled('periode_skp')) {
             $this->kolomSkpPeriodik($builder, $query->string('periode_skp'), $db);
         }
 
         return [$builder, $hitung];
+    }
+
+    /** True bila pencarian/filter membaca kolom `pegawai_mutasi_jabatan` (lihat {@see self::terapkanFilter()}). */
+    private function filterButuhJabatan(ListQuery $query): bool
+    {
+        foreach (['search', 'id_unit', 'id_satker', 'id_group_jabatan', 'id_sub_group_jabatan'] as $kunci) {
+            if ($query->filled($kunci)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
