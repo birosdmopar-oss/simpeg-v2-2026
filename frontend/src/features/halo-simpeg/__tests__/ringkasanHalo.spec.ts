@@ -260,3 +260,33 @@ describe('tab tersembunyi dan pelepasan listener (review B1 N3)', () => {
     expect(svc.ringkasan).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('CR-324 (N5): tab kembali terlihat', () => {
+  const terlihatSebagai = (v: DocumentVisibilityState) => vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(v)
+  const ubahTerlihat = () => document.dispatchEvent(new Event('visibilitychange'))
+  afterEach(() => vi.restoreAllMocks())
+
+  it('kembali terlihat < 60 detik sesudah muat terakhir → tanpa request; > 60 detik → satu request', async () => {
+    vi.useFakeTimers()
+    login(Role.PEGAWAI)
+    pasang()
+    await flushPromises()
+    expect(svc.ringkasan).toHaveBeenCalledTimes(1)
+
+    terlihatSebagai('hidden')
+    ubahTerlihat()
+    await vi.advanceTimersByTimeAsync(30_000)
+    terlihatSebagai('visible')
+    ubahTerlihat()
+    await flushPromises()
+    expect(svc.ringkasan).toHaveBeenCalledTimes(1)
+
+    terlihatSebagai('hidden')
+    ubahTerlihat()
+    await vi.advanceTimersByTimeAsync(31_000)
+    terlihatSebagai('visible')
+    ubahTerlihat()
+    await flushPromises()
+    expect(svc.ringkasan).toHaveBeenCalledTimes(2)
+  })
+})

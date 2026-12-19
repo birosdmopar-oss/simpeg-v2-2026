@@ -17,7 +17,7 @@ import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTest
 import { lkhService } from '../services/lkh.service'
 import type { LkhItem } from '../types'
 import VerifikasiLkhPage from '../views/VerifikasiLkhPage.vue'
-import { useToast } from '@/shared/ui'
+import { UiPagination, useToast } from '@/shared/ui'
 
 const svc = vi.mocked(lkhService)
 const q = <T extends Element = HTMLElement>(sel: string) => document.body.querySelector<T>(sel)
@@ -197,5 +197,24 @@ describe('VerifikasiLkhPage — galat muat (CR-267 4D)', () => {
     const wrapper = await mountPage()
     expect(wrapper.find('[data-testid="lkh-notice"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="lkh-empty"]').exists()).toBe(false)
+  })
+})
+
+describe('VerifikasiLkhPage — CR-324 (N4)', () => {
+  it('ganti tab dari halaman 2 → satu request halaman 1 (dulu dua)', async () => {
+    svc.opsi.mockResolvedValue(null as never)
+    svc.list.mockResolvedValue({ items: [baris(1)], meta: { total: 60, page: 1, per_page: 20 } } as never)
+    svc.verifikasi.mockResolvedValue({ items: [baris(2)], meta: { total: 60, page: 1, per_page: 20 } } as never)
+    const wrapper = await mountPage('?tab=verifikasi', Role.SUPER_ADMIN)
+    wrapper.findComponent(UiPagination).vm.$emit('update:page', 2)
+    await flushPromises()
+    expect(svc.verifikasi).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }))
+
+    svc.list.mockClear()
+    svc.verifikasi.mockClear()
+    await wrapper.vm.$router.replace({ query: { tab: 'saya' } })
+    await flushPromises()
+    expect(svc.verifikasi).not.toHaveBeenCalled()
+    expect(svc.list.mock.calls).toEqual([[expect.objectContaining({ page: 1 })]])
   })
 })

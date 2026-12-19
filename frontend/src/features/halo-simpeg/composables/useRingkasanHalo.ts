@@ -21,6 +21,15 @@ let timer: ReturnType<typeof setInterval> | null = null
 /** Scope terlepas: watch gerbang tidak ikut mati saat shell pertama dilepas (shell dipasang ulang per route). */
 let lingkup: EffectScope | null = null
 let aktif = false
+/** CR-324 (N5): tab kembali terlihat → muat hanya bila muat terakhir lebih tua dari ini. */
+export const SEGAR_SAAT_TERLIHAT_MS = 60_000
+/** `Date.now()` saat muat terakhir dimulai lewat composable ini (0 = belum pernah). */
+let terakhirMuat = 0
+
+function muat(): void {
+  terakhirMuat = Date.now()
+  void muatRingkasan()
+}
 
 type Auth = ReturnType<typeof useAuthStore>
 const bolehAktif = (auth: Auth): boolean =>
@@ -31,15 +40,15 @@ function terlihat(): boolean {
 }
 
 function saatTerlihat(): void {
-  if (aktif && terlihat()) void muatRingkasan()
+  if (aktif && terlihat() && Date.now() - terakhirMuat > SEGAR_SAAT_TERLIHAT_MS) muat()
 }
 
 function mulaiPolling(): void {
   if (timer !== null) return
   aktif = true
-  void muatRingkasan()
+  muat()
   timer = setInterval(() => {
-    if (terlihat()) void muatRingkasan()
+    if (terlihat()) muat()
   }, INTERVAL_RINGKASAN_MS)
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', saatTerlihat)
 }
@@ -86,7 +95,7 @@ export function useRingkasanHalo(): { badge: ComputedRef<number>; aktif: Compute
     aktif: syarat,
     /** Muat ulang lembut (pindah halaman); tanpa efek bila gerbang tertutup. */
     muatUlang: () => {
-      if (syarat.value) void muatRingkasan()
+      if (syarat.value) muat()
     },
   }
 }
@@ -97,4 +106,5 @@ export function resetPolling(): void {
   lingkup?.stop()
   lingkup = null
   pemakai = 0
+  terakhirMuat = 0
 }
