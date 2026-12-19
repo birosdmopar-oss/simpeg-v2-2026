@@ -66,6 +66,79 @@ final class RekapUangMakanService
     public const CACHE_TTL = 300;
 
     /**
+     * CR-329: TTL bulan lampau (< bulan berjalan). Dibuang per bulan sesudah commit oleh presensi manual
+     * ({@see self::buangBulan()}) dan oleh setiap tulis model izin (`absen_ijin`), cuti, TB, perpanjangan TB, dan hari libur
+     * lewat rentang tanggal lama & baru ({@see self::tandaiRentang()}, R1); ganti NIP → semua bulan. Tulis builder di luar
+     * model hanya menyentuh kolom yang tidak dibaca rekap (flag tahap, berkas, skip tunda). Impor cutover tidak ber-hook.
+     */
+    public const CACHE_TTL_LAMPAU = 3600;
+
+    /**
+     * CR-329: buang cache rekap uang makan bulan `YYYY-MM` (versi per bulan diganti; tanpa glob). Panggil sesudah commit.
+     */
+    public static function buangBulan(string $bulan, ?CacheService $cache = null): void
+    {
+        try {
+            ($cache ?? \Config\Services::cacheService())->set('rekap_uma_versi_' . $bulan, bin2hex(random_bytes(6)), self::CACHE_TTL_LAMPAU);
+        } catch (\Throwable $e) {
+            log_message('warning', '[presensi] buang cache rekap uang makan {bulan} gagal: {msg}', ['bulan' => $bulan, 'msg' => $e->getMessage()]);
+        }
+    }
+
+    /** @var array<string, true> bulan yang menunggu dibuang sesudah commit; kunci `*` = semua bulan */
+    private static array $bulanTertunda = [];
+
+    /**
+     * CR-329 R1: tandai bulan yang dilalui rentang tanggal (YYYY-MM-DD / DATETIME) untuk dibuang sesudah commit. Hanya bulan
+     * lampau (< bulan berjalan WIB) yang dibuang: bulan berjalan memakai TTL {@see self::CACHE_TTL} tanpa hook, supaya
+     * pengajuan harian tidak terus membuang cache. `$rentang = null` (tak diketahui) → semua bulan.
+     *
+     * @param list<array{0: mixed, 1: mixed}>|null $rentang
+     */
+    public static function tandaiRentang(?BaseConnection $db, ?array $rentang): void
+    {
+        if ($rentang === null) {
+            self::$bulanTertunda['*'] = true;
+        } else {
+            $kini = substr(\App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis::hariIni(), 0, 7);
+
+            foreach ($rentang as [$mulai, $akhir]) {
+                $m = is_string($mulai) && strlen($mulai) >= 7 ? substr($mulai, 0, 7) : null;
+                $a = is_string($akhir) && strlen($akhir) >= 7 ? substr($akhir, 0, 7) : $m;
+
+                if ($m === null || $a === null) {
+                    continue;
+                }
+
+                [$m, $a] = $m <= $a ? [$m, $a] : [$a, $m];
+
+                for ($b = $m; $b <= $a && $b < $kini; $b = date('Y-m', strtotime($b . '-01 +1 month'))) {
+                    self::$bulanTertunda[$b] = true;
+                }
+            }
+        }
+
+        if (self::$bulanTertunda === []) {
+            return;
+        }
+
+        \App\Libraries\Database\SesudahCommit::jalankan($db, 'rekap-uma-rentang', static function (): void {
+            $bulan               = array_keys(self::$bulanTertunda);
+            self::$bulanTertunda = [];
+
+            foreach ($bulan as $b) {
+                $b === '*' ? self::buangSemua() : self::buangBulan((string) $b);
+            }
+        });
+    }
+
+    /** CR-329 R1: buang semua bulan (versi global diganti). */
+    public static function buangSemua(?CacheService $cache = null): void
+    {
+        self::buangBulan('semua', $cache);
+    }
+
+    /**
      * `GET presensi/uang-makan/rekap` (atau `rekap-il` bila `$il`).
      *
      * @param array<string, mixed> $query
@@ -211,9 +284,31 @@ final class RekapUangMakanService
             return ['nip' => $nip, 'hari' => $hari, 'nama' => $nama];
         };
 
-        $kunci = sprintf('rekap_uma_%s_%s_%s_%s_%s', $il ? 'il' : 'dh', $p->kunci(), $il ? '-' : implode('.', $p->jenisPegawai), $lingkup->kode(), $hariIni);
+        // CR-329: bulan lampau tidak bergantung "hari ini" → kunci tanpa tanggal + TTL panjang; versi per bulan dibuang
+        // presensi manual bulan itu. Bulan berjalan tetap per hari, TTL 5 menit (CR-315).
+        $hasil = $hitung;
+
+        if ($this->cache !== null) {
+            $lampau = $p->kunci() < substr($hariIni, 0, 7);
+            $versi  = '';
+
+            foreach ([$p->kunci(), 'semua'] as $v) {
+                $isi = $this->cache->get('rekap_uma_versi_' . $v);
+
+                if (! is_string($isi)) {
+                    $isi = bin2hex(random_bytes(6));
+                    $this->cache->set('rekap_uma_versi_' . $v, $isi, self::CACHE_TTL_LAMPAU);
+                }
+
+                $versi .= $isi;
+            }
+
+            $kunci = sprintf('rekap_uma_%s_%s_%s_%s_%s_%s', $il ? 'il' : 'dh', $p->kunci(), $il ? '-' : implode('.', $p->jenisPegawai), $lingkup->kode(), $lampau ? 'lampau' : $hariIni, $versi);
+            $hasil = fn (): array => $this->cache->remember($kunci, $lampau ? self::CACHE_TTL_LAMPAU : self::CACHE_TTL, $hitung);
+        }
+
         /** @var array{nip: list<string>, hari: array<array-key, list<string>>, nama: array<string, array{nama: string, satker: string}>} $hasil */
-        $hasil = $this->cache === null ? $hitung() : $this->cache->remember($kunci, self::CACHE_TTL, $hitung);
+        $hasil = $hasil();
         $nip   = $hasil['nip'];
 
         if ($cari !== '') {

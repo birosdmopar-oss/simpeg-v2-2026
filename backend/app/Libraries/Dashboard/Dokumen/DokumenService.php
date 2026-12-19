@@ -148,7 +148,7 @@ final class DokumenService
 
         if ($jenis === KolomDokumen::PENSIUN) {
             $rentang = ProyeksiPensiun::rentang($q->string('tahun'), $q->string('sampai'), $hariIni);
-            $semua   = $this->populasi(KolomDokumen::PENSIUN, $auth, $lingkup, $rentang, $q->string('search'), $hariIni, fn (): array => $this->barisPensiun($auth, $lingkup, $q->string('search'), $rentang));
+            $semua   = $this->populasi(KolomDokumen::PENSIUN, $auth, $lingkup, $rentang, $q->string('search'), $hariIni, fn (string $cari): array => $this->barisPensiun($auth, $lingkup, $cari, $rentang));
             $total   = count($semua);
             $rows    = array_slice($semua, ($page - 1) * $perPage, $perPage);
             $param   = $rentang;
@@ -306,7 +306,7 @@ final class DokumenService
         $dok     = $this->lanjutan($hariIni);
         // Urutan galat F-09: lingkup lebih dulu, lalu validasi parameter per jenis.
         $filter = $dok->filter($jenis, $q);
-        $semua  = $this->populasi($jenis, $auth, $lingkup, $filter, $q->string('search'), $hariIni, static fn (): array => $dok->baris($auth, $jenis, $lingkup, $filter, $q->string('search')));
+        $semua  = $this->populasi($jenis, $auth, $lingkup, $filter, $q->string('search'), $hariIni, static fn (string $cari): array => $dok->baris($auth, $jenis, $lingkup, $filter, $cari));
         $total  = count($semua);
         $items  = [];
 
@@ -499,8 +499,13 @@ final class DokumenService
      * kp/jabatan/pendidikan/kgb/diklat/tanda jasa/alamat dan kolom pegawai yang dibaca). Hanya jalur daftar JSON; unduhan tetap membaca langsung.
      * Galat cache tidak menggagalkan permintaan.
      *
-     * @param array<string, mixed>                   $filter
-     * @param \Closure(): list<array<string, mixed>> $muat
+     * CR-329 (B-7): kunci TANPA kata cari — satu populasi per (jenis, lingkup, filter, scope, tanggal). Kata cari dijalankan
+     * sebagai satu kueri NIP ringan dengan predikat SQL yang sama persis dengan builder (`peg.nama LIKE … OR peg.nip LIKE …`,
+     * collation DB), lalu populasi ter-cache disaring per NIP dengan urutan tetap — kata cari tidak menulis berkas cache baru.
+     * Sah karena saringan cari hanya membaca kolom `pegawai` baris itu sendiri (tidak mengubah baris lain/urutan).
+     *
+     * @param array<string, mixed>                         $filter
+     * @param \Closure(string): list<array<string, mixed>> $muat  pemuat populasi untuk kata cari tertentu ('' = tanpa cari)
      *
      * @return list<array<string, mixed>>
      */
@@ -509,12 +514,50 @@ final class DokumenService
         $ttl = config(\Config\Dashboard::class)->ttlDokumenDetik;
 
         if ($ttl <= 0) {
-            return $muat();
+            return $muat($search);
         }
+
+        $semua = $this->populasiTanpaCari($jenis, $auth, $lingkup, $filter, $hariIni, $ttl, $muat);
+
+        if ($search === '') {
+            return $semua;
+        }
+
+        $cocok = $this->nipCocokCari($search);
+
+        return array_values(array_filter($semua, static fn (array $r): bool => isset($cocok[(string) ($r['nip'] ?? '')])));
+    }
+
+    /**
+     * NIP pegawai yang cocok kata cari — predikat yang sama dengan `KueriDaftarPegawai::builder()` / `DokumenLanjutan`.
+     *
+     * @return array<string, true>
+     */
+    private function nipCocokCari(string $search): array
+    {
+        $db    = $this->koneksi();
+        $s     = ListQuery::likeLiteral($db, $search);
+        $hasil = [];
+
+        foreach ($db->table('pegawai peg')->select('peg.nip')->groupStart()->like('peg.nama', $s)->orLike('peg.nip', $s)->groupEnd()->get()->getResultArray() as $r) {
+            $hasil[(string) $r['nip']] = true;
+        }
+
+        return $hasil;
+    }
+
+    /**
+     * @param array<string, mixed>                         $filter
+     * @param \Closure(string): list<array<string, mixed>> $muat
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function populasiTanpaCari(string $jenis, AuthContext $auth, LingkupStatistik $lingkup, array $filter, string $hariIni, int $ttl, \Closure $muat): array
+    {
 
         \App\Libraries\Database\SesudahCommit::jalankanBilaBebas($this->db);
         $kunci = self::PREFIKS_CACHE . $jenis . '_' . $lingkup->tipe . '_' . ($lingkup->id ?? 0) . '_' . StatistikCache::segmenScope($auth)
-            . '_' . str_replace('-', '', $hariIni) . '_' . md5((string) json_encode([$filter, trim($search)]));
+            . '_' . str_replace('-', '', $hariIni) . '_' . md5((string) json_encode([$filter, '']));
 
         $cache = Services::cacheService();
 
@@ -526,10 +569,10 @@ final class DokumenService
                 return $simpan;
             }
         } catch (\Throwable) {
-            return $muat();
+            return $muat('');
         }
 
-        $semua = $muat();
+        $semua = $muat('');
 
         try {
             $cache->set($kunci, $semua, $ttl);

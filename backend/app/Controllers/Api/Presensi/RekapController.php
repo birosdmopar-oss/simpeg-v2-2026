@@ -17,17 +17,17 @@ final class RekapController extends ApiController
 {
     public function kehadiran(): ResponseInterface
     {
-        return $this->respondSuccess((new RekapKehadiranService())->daftar(service('authContext'), $this->query()));
+        return $this->respondSuccess((new RekapKehadiranService(null, null, null, null, null, service('cacheService')))->daftar(service('authContext'), $this->query()));
     }
 
     public function kehadiranXlsx(): ResponseInterface
     {
-        return $this->berkas((new RekapKehadiranService())->xlsx(service('authContext'), $this->query()));
+        return $this->berkas((new RekapKehadiranService(null, null, null, null, null, service('cacheService')))->xlsx(service('authContext'), $this->query()));
     }
 
     public function kehadiranXlsxHarian(): ResponseInterface
     {
-        return $this->berkas((new RekapKehadiranService())->xlsxHarian(service('authContext'), $this->query()));
+        return $this->berkas((new RekapKehadiranService(null, null, null, null, null, service('cacheService')))->xlsxHarian(service('authContext'), $this->query()));
     }
 
     public function uangMakan(): ResponseInterface

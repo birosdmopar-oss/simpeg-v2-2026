@@ -86,6 +86,58 @@ final class PengingatBerandaTest extends DatabaseTestCase
         $this->assertSame([0, 0, 0, 0], array_column($data['pengingat'], 'jumlah'));
     }
 
+    /**
+     * CR-329: pengingat ber-cache sampai pergantian hari WIB; perubahan data tanpa pembuangan belum terlihat, pembuangan domain
+     * Dokumen (CR-326) mengganti versi pengingat sehingga angka baru terlihat. Angka sama dengan tanpa cache.
+     */
+    public function testCachePengingatSampaiGantiHariDanDibuangDomainDokumen(): void
+    {
+        Time::setTestNow('2026-05-10 21:00:00', 'Asia/Jakarta');
+        $this->pns(['tgl_lahir' => '1968-03-15']);
+        $tanpa = $this->kartu($this->ringkasan($this->kementerian()), 'pensiun');
+
+        $mock = new \CodeIgniter\Test\Mock\MockCache();
+        Services::injectMock('cacheService', new \App\Libraries\CacheService($mock, ''));
+        config(Dashboard::class)->ttlRingkasanDetik = 900;
+
+        $this->assertSame($tanpa, $this->kartu($this->ringkasan($this->kementerian()), 'pensiun'));
+        $kunci = array_values(array_filter($mock->getCacheInfo(), static fn ($k): bool => str_starts_with((string) $k, 'dashboard_beranda_pengingat_') && ! str_ends_with((string) $k, '_versi')));
+        $this->assertCount(1, $kunci);
+        $this->assertSame(Time::parse('2026-05-11 00:00:00', 'Asia/Jakarta')->getTimestamp(), (new \ReflectionProperty($mock, 'expirations'))->getValue($mock)[$kunci[0]], 'berlaku sampai 00:00 WIB (getMetaData MockCache terbalik → baca langsung)');
+
+        $this->pns(['tgl_lahir' => '1968-04-15']); // BUP 58 → 1 Mei 2026, tulis mentah tanpa pembuangan
+        $this->assertSame($tanpa, $this->kartu($this->ringkasan($this->kementerian()), 'pensiun'), 'masih dari cache');
+
+        \App\Libraries\Dashboard\InvalidasiCacheDomain::buang(\App\Libraries\Dashboard\InvalidasiCacheDomain::DOKUMEN);
+        $this->assertSame($tanpa + 1, $this->kartu($this->ringkasan($this->kementerian()), 'pensiun'));
+    }
+
+    /**
+     * CR-329 R1: ubah master `jabatan` (umur_pensiun) lewat MasterService → domain Dokumen dibuang sesudah commit, sehingga
+     * pengingat dan populasi Dokumen dihitung ulang.
+     */
+    public function testUbahMasterJabatanMembuangPengingatDanDokumen(): void
+    {
+        Time::setTestNow('2026-05-10 09:00:00', 'Asia/Jakarta');
+        $nip  = $this->pns(['tgl_lahir' => '1968-03-15']);
+        $mock = new \CodeIgniter\Test\Mock\MockCache();
+        Services::injectMock('cacheService', new \App\Libraries\CacheService($mock, ''));
+        config(Dashboard::class)->ttlRingkasanDetik = 900;
+
+        $this->assertSame(1, $this->kartu($this->ringkasan($this->kementerian()), 'pensiun'));
+        $mock->save('dokumen_populasi_uji', ['x'], 900);
+
+        $idJab = (int) $this->db->table('pegawai_mutasi_jabatan')->select('id_jabatan')->where('nip', $nip)->get()->getRow('id_jabatan');
+        $this->db->table('jabatan')->where('id_jabatan', $idJab)->update(['umur_pensiun' => 60]); // BUP 60 → 2028
+        $this->assertSame(1, $this->kartu($this->ringkasan($this->kementerian()), 'pensiun'), 'tulis mentah: masih cache');
+
+        $svc = Services::masterService(false);
+        (new \ReflectionMethod($svc, 'invalidate'))->invoke($svc, $svc->registry()->get('jabatan'));
+
+        $this->assertSame(0, $this->kartu($this->ringkasan($this->kementerian()), 'pensiun'), 'pengingat dihitung ulang');
+        $this->assertNull($mock->get('dokumen_populasi_uji'), 'populasi Dokumen dibuang');
+    }
+
     public function testPensiunTahunBerjalanPnsBerjabatan(): void
     {
         Time::setTestNow('2026-05-10 09:00:00', 'Asia/Jakarta');

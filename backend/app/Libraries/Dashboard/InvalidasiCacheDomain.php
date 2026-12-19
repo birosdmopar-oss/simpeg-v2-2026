@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Libraries\Dashboard;
 
 use App\Libraries\CacheService;
+use App\Libraries\Dashboard\Beranda\RingkasanBeranda;
 use App\Libraries\Dashboard\Beranda\UlangTahunBeranda;
 use App\Libraries\Dashboard\Dokumen\DokumenService;
 use App\Libraries\Dashboard\Statistik\StatistikCache;
@@ -23,7 +24,7 @@ use Throwable;
  * | statistik | `dashboard_stat_` ({@see StatistikCache::PREFIKS}) | {@see StatistikCache::invalidasi()} |
  * | ultah | `beranda_ultah_` ({@see UlangTahunBeranda::PREFIKS}) | glob awalan |
  * | struktur | `struktur_bagan_` ({@see StrukturService::PREFIKS_CACHE}) | {@see StrukturService::invalidasi()} |
- * | dokumen | `dokumen_populasi_` ({@see DokumenService::PREFIKS_CACHE}) | glob awalan |
+ * | dokumen | `dokumen_populasi_` ({@see DokumenService::PREFIKS_CACHE}) + versi pengingat Beranda (CR-329) | glob awalan + {@see RingkasanBeranda::buangPengingat()} |
  *
  * Peta jenis riwayat → domain dan kolom `pegawai` → domain = Langkah 0 CR-326 yang disetujui reviewer (19-12-2026,
  * `wt/brief/1912_cr326_langkah0_pemetaan.md`). Pembuangan lewat {@see self::tandai()} dijalankan sesudah commit
@@ -133,9 +134,21 @@ final class InvalidasiCacheDomain
                 self::STATISTIK => StatistikCache::invalidasi(),
                 self::STRUKTUR  => StrukturService::invalidasi(),
                 self::ULTAH     => self::globAwalan(UlangTahunBeranda::PREFIKS),
-                self::DOKUMEN   => self::globAwalan(DokumenService::PREFIKS_CACHE),
+                self::DOKUMEN   => self::buangDokumen(),
                 default         => null,
             };
+        }
+    }
+
+    /** Dokumen: populasi Dokumen + versi pengingat Beranda (CR-329, sumber Pensiun/KP/KGB/Tanda Jasa yang sama). */
+    private static function buangDokumen(): void
+    {
+        self::globAwalan(DokumenService::PREFIKS_CACHE);
+
+        try {
+            RingkasanBeranda::buangPengingat();
+        } catch (Throwable $e) {
+            log_message('warning', '[dashboard] invalidasi pengingat beranda gagal: {msg}', ['msg' => $e->getMessage()]);
         }
     }
 

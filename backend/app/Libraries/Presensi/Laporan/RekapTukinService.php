@@ -6,6 +6,7 @@ namespace App\Libraries\Presensi\Laporan;
 
 use App\Exceptions\ApiException;
 use App\Libraries\Auth\AuthContext;
+use App\Libraries\CacheService;
 use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use App\Libraries\MasterData\WebConfigService;
 use App\Libraries\Pdf\Pdf;
@@ -55,6 +56,7 @@ final class RekapTukinService
         ?KalkulasiLaporanTukin $kalkulasi = null,
         private readonly ?WebConfigService $webConfig = null,
         private readonly ?Presensi $config = null,
+        private readonly ?CacheService $cache = null,
     ) {
         $this->db        = $db ?? db_connect();
         $this->jam       = $jam ?? static fn (): DateTimeInterface => new DateTimeImmutable('now', new DateTimeZone('UTC'));
@@ -156,7 +158,7 @@ final class RekapTukinService
             $populasi = (new PopulasiRekap($this->db))->il($periode->awal);
         } else {
             $lingkup  = (new CakupanLaporan($this->db, $this->webConfig))->lingkup($auth, $p->unitSatker);
-            $populasi = (new PopulasiRekap($this->db))->dh($periode->awal, $periode->akhir, $lingkup, $p->jenisPegawai);
+            $populasi = (new PopulasiRekap($this->db))->dhTercache($this->cache, $this->hariIni(), $periode->awal, $periode->akhir, $lingkup, $p->jenisPegawai);
         }
 
         return [$p, $lingkup, $periode, $populasi];

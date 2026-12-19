@@ -8,6 +8,8 @@ use App\Exceptions\ApiException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Libraries\Auth\AuthContext;
+use App\Libraries\Database\SesudahCommit;
+use App\Libraries\Presensi\Laporan\RekapUangMakanService;
 use App\Models\AuditLogModel;
 use Closure;
 use CodeIgniter\Database\BaseConnection;
@@ -116,7 +118,7 @@ final class PresensiManualService
             ($this->kaitSebelumTulis)($nip, (string) $tgl);
         }
 
-        $this->transaksi($db, function (BaseConnection $db) use ($auth, $baru, $nip, $tgl): void {
+        $this->transaksi($db, (string) $tgl, function (BaseConnection $db) use ($auth, $baru, $nip, $tgl): void {
             try {
                 $ok = $db->table('dh_online')->insert($baru);
             } catch (DatabaseException $e) {
@@ -166,7 +168,7 @@ final class PresensiManualService
             }
         }
 
-        $this->transaksi($db, function (BaseConnection $db) use ($auth, $nip, $tgl, $lama, $ubah): void {
+        $this->transaksi($db, $tgl, function (BaseConnection $db) use ($auth, $nip, $tgl, $lama, $ubah): void {
             $db->table('dh_online')->where(['nip' => $nip, 'tgl' => $tgl])->update($ubah);
             $this->audit($db, $auth, $nip, $tgl, AuditLogModel::EVENT_UPDATE, array_intersect_key($lama, $ubah), $ubah);
         });
@@ -183,7 +185,7 @@ final class PresensiManualService
         $db   = $this->koneksi();
         $lama = $this->barisPath($db, $nip, $tgl);
 
-        $this->transaksi($db, function (BaseConnection $db) use ($auth, $nip, $tgl, $lama): void {
+        $this->transaksi($db, $tgl, function (BaseConnection $db) use ($auth, $nip, $tgl, $lama): void {
             $db->table('dh_online')->where(['nip' => $nip, 'tgl' => $tgl])->delete();
             $this->audit($db, $auth, $nip, $tgl, AuditLogModel::EVENT_DELETE, $lama, null);
         });
@@ -297,7 +299,7 @@ final class PresensiManualService
     /**
      * @param Closure(BaseConnection): void $kerja
      */
-    private function transaksi(BaseConnection $db, Closure $kerja): void
+    private function transaksi(BaseConnection $db, string $tgl, Closure $kerja): void
     {
         $db->transBegin();
 
@@ -309,6 +311,8 @@ final class PresensiManualService
             }
 
             $db->transCommit();
+            // CR-329: rekap uang makan bulan tanggal ini dihitung ulang (sesudah commit transaksi luar bila ada).
+            SesudahCommit::jalankan($db, 'rekap-uma-' . substr($tgl, 0, 7), static fn () => RekapUangMakanService::buangBulan(substr($tgl, 0, 7)));
         } catch (Throwable $e) {
             $db->transRollback();
             $db->resetTransStatus();

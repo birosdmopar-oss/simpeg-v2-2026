@@ -193,6 +193,108 @@ final class RekapUangMakanTest extends DatabaseTestCase
     }
 
     /**
+     * CR-329: bulan lampau di-cache tanpa tanggal hari ini (hari berganti tetap memakai hasil yang sama) dan dibuang saat presensi
+     * manual bulan itu disimpan (sesudah commit); bulan lain tidak ikut dibuang. Angka identik dengan tanpa cache.
+     */
+    public function testCr329BulanLampauDanPresensiManualMembuang(): void
+    {
+        config(\Config\Presensi::class)->akunPresensiManual = [4675];
+        $a                                                  = $this->pegawaiRekap($this->satker, ['nama' => 'Lampau Satu']);
+        $b                                                  = $this->pegawaiRekap($this->satker, ['nama' => 'Lampau Dua']);
+        $this->hadir($a, '2026-09-01');
+        $this->hadir($a, '2026-08-03');
+        $admin = $this->adminRekap();
+        $q     = ['bulan' => '2026-09', 'unit_satker' => 'sat_' . $this->satker];
+        $qAgs  = ['bulan' => '2026-08', 'unit_satker' => 'sat_' . $this->satker];
+
+        $cache = new CacheService(new \CodeIgniter\Test\Mock\MockCache(), '');
+        \Config\Services::injectMock('cacheService', $cache);
+        $hari1 = new RekapUangMakanService($this->db, self::jamRekap('2026-10-27 09:00:00'), null, null, $cache);
+        $hari2 = new RekapUangMakanService($this->db, self::jamRekap('2026-10-28 09:00:00'), null, null, $cache);
+
+        try {
+            $this->assertSame($this->serviceUangMakan()->daftar($admin, $q), $hari1->daftar($admin, $q), 'identik dengan tanpa cache');
+            $this->assertSame(1, $hari1->daftar($admin, $qAgs)['total']);
+
+            // Data berubah lewat jalur mentah (tanpa buang) → hari berikutnya tetap memakai cache bulan lampau yang sama.
+            $this->hadir($b, '2026-09-02');
+            $this->hadir($b, '2026-08-04');
+            $this->assertSame(1, $hari2->daftar($admin, $q)['total'], 'kunci bulan lampau tanpa tanggal hari ini');
+
+            // Presensi manual September (sesudah commit) membuang September saja.
+            $this->presensiManual('2026-10-28 09:00:00')->tambah($this->authAdminRekap(), ['nip' => $a, 'tgl' => '2026-09-03', 'jam_masuk' => '07:30', 'jam_pulang' => '16:30']);
+            $this->assertSame($this->serviceUangMakan()->daftar($admin, $q), $hari2->daftar($admin, $q), 'September dihitung ulang');
+            $this->assertSame(3, $hari2->daftar($admin, $q)['total'], 'hari dibayar: a 1+3, b 2');
+            $this->assertSame(1, $hari2->daftar($admin, $qAgs)['total'], 'Agustus tidak ikut dibuang');
+        } finally {
+            config(\Config\Presensi::class)->akunPresensiManual = [4675, 4676];
+        }
+    }
+
+    /**
+     * CR-329 R1: persetujuan cuti/izin (tulis lewat model) dengan rentang bulan lampau membuang cache bulan yang dilalui
+     * (rentang melintasi bulan → semua bulannya); bulan lain tetap; perubahan bulan berjalan tidak membuang bulan lampau.
+     */
+    public function testCr329R1CutiDanIzinBulanLampauMembuang(): void
+    {
+        $a = $this->pegawaiRekap($this->satker, ['nama' => 'Hook Satu']);
+        $this->hadir($a, '2026-07-01');
+        $this->hadir($a, '2026-08-03');
+        $this->hadir($a, '2026-09-01');
+        $admin = $this->adminRekap();
+        $q     = fn (string $b): array => ['bulan' => $b, 'unit_satker' => 'sat_' . $this->satker];
+
+        $cache = new CacheService(new \CodeIgniter\Test\Mock\MockCache(), '');
+        \Config\Services::injectMock('cacheService', $cache);
+        \CodeIgniter\I18n\Time::setTestNow('2026-10-27 09:00:00', 'Asia/Jakarta');
+        $svc = new RekapUangMakanService($this->db, self::jamRekap('2026-10-27 09:00:00'), null, null, $cache);
+
+        try {
+            foreach (['2026-07', '2026-08', '2026-09'] as $b) {
+                $this->assertSame(1, $svc->daftar($admin, $q($b))['total']);
+            }
+
+            // Data mentah bertambah di ketiga bulan (tanpa hook) → masih dari cache.
+            foreach (['2026-07-02', '2026-08-04', '2026-09-02'] as $t) {
+                $this->hadir($a, $t);
+            }
+
+            // Cuti Agustus–September disetujui lewat model → kedua bulan dibuang, Juli tetap.
+            $this->cutiRekap($a, '2026-08-31', '2026-09-01');
+            $idCuti = (int) $this->db->insertID();
+            $this->db->table('riwayat_cuti')->where('id_riwayat_cuti', $idCuti)->update(['status' => 0]);
+            (new \App\Models\Layanan\RiwayatCutiModel($this->db))->update($idCuti, ['status' => 1]);
+
+            foreach (['2026-08', '2026-09'] as $b) {
+                $this->assertSame($this->serviceUangMakan()->daftar($admin, $q($b)), $svc->daftar($admin, $q($b)), "{$b} dihitung ulang");
+            }
+
+            $this->assertSame(1, $svc->daftar($admin, $q('2026-07'))['total'], 'Juli tidak ikut dibuang');
+
+            // Izin Juli disetujui (model absen_ijin) → Juli dibuang.
+            $this->konketRekap($a, '2026-07-02', 8);
+            $idIzin = (int) $this->db->insertID();
+            (new \App\Models\Kepegawaian\KonketModel($this->db))->update($idIzin, ['alasan' => 'Disetujui uji']);
+            $this->assertSame($this->serviceUangMakan()->daftar($admin, $q('2026-07')), $svc->daftar($admin, $q('2026-07')));
+        } finally {
+            \CodeIgniter\I18n\Time::setTestNow();
+        }
+    }
+
+    private function presensiManual(string $wib): \App\Libraries\Presensi\Kehadiran\PresensiManualService
+    {
+        return new \App\Libraries\Presensi\Kehadiran\PresensiManualService(null, null, static fn (): \DateTimeImmutable => new \DateTimeImmutable($wib, new \DateTimeZone('Asia/Jakarta')));
+    }
+
+    private function authAdminRekap(): \App\Libraries\Auth\AuthContext
+    {
+        $auth = new \App\Libraries\Auth\AuthContext();
+        $auth->setClaims(['sub' => '4675', 'role' => Role::SUPER_ADMIN, 'nip' => null, 'id_satker' => null]);
+
+        return $auth;
+    }
+
+    /**
      * CR-307: cari nama/NIP menyaring populasi; tampilan per pegawai (jumlah hari, urut nama, paging pegawai) + XLSX; IL ikut.
      */
     public function testCr307CariDanTampilanPerPegawai(): void

@@ -64,6 +64,73 @@ abstract class BaseAuditableModel extends Model
         $this->afterInsert[]  = 'auditAfterInsert';
         $this->afterUpdate[]  = 'auditAfterUpdate';
         $this->afterDelete[]  = 'auditAfterDelete';
+
+        if ($this->rentangUangMakan !== []) {
+            // CR-329 R1: data yang dibaca rekap uang makan → buang cache bulan (lampau) yang dilalui rentang lama & baru.
+            $this->beforeUpdate[] = 'uangMakanSebelum';
+            $this->beforeDelete[] = 'uangMakanSebelum';
+            $this->afterInsert[]  = 'uangMakanSesudah';
+            $this->afterUpdate[]  = 'uangMakanSesudah';
+        }
+    }
+
+    /**
+     * CR-329 R1: pasangan kolom [mulai, akhir] yang dibaca rekap uang makan (diisi model izin/cuti/TB/perpanjangan/hari libur).
+     *
+     * @var list<array{0: string, 1: string}>
+     */
+    protected array $rentangUangMakan = [];
+
+    /**
+     * @param array<string, mixed> $eventData
+     *
+     * @return array<string, mixed>
+     */
+    public function uangMakanSebelum(array $eventData): array
+    {
+        $this->tandaiUangMakan($this->normalizeIds($eventData['id'] ?? null), null);
+
+        return $eventData;
+    }
+
+    /**
+     * @param array<string, mixed> $eventData
+     *
+     * @return array<string, mixed>
+     */
+    public function uangMakanSesudah(array $eventData): array
+    {
+        if (($eventData['result'] ?? true) === false) {
+            return $eventData;
+        }
+
+        $ids = $this->normalizeIds($eventData['id'] ?? null);
+        $this->tandaiUangMakan($ids, $ids === [] && is_array($eventData['data'] ?? null) ? [$eventData['data']] : null);
+
+        return $eventData;
+    }
+
+    /**
+     * @param list<int|string>                     $ids
+     * @param list<array<string, mixed>>|null      $baris baris tulisan (insert tanpa id)
+     */
+    private function tandaiUangMakan(array $ids, ?array $baris): void
+    {
+        if ($ids === [] && $baris === null) {
+            \App\Libraries\Presensi\Laporan\RekapUangMakanService::tandaiRentang($this->db, null); // tulis berbasis where(): semua bulan
+
+            return;
+        }
+
+        $rentang = [];
+
+        foreach ($baris ?? $this->fetchRows($ids) as $r) {
+            foreach ($this->rentangUangMakan as [$mulai, $akhir]) {
+                $rentang[] = [$r[$mulai] ?? null, $r[$akhir] ?? null];
+            }
+        }
+
+        \App\Libraries\Presensi\Laporan\RekapUangMakanService::tandaiRentang($this->db, $rentang);
     }
 
     // ------------------------------------------------------------------
