@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Database\Integrasi;
 
+use App\Libraries\Integrasi\CacheIntegrasi;
 use App\Libraries\Integrasi\Klien\PembangkitKredensial;
 use App\Libraries\Integrasi\Klien\PenyimpanKlien;
 use CodeIgniter\Exceptions\PageNotFoundException;
@@ -185,6 +186,8 @@ final class SimapiAuthDmSinkronTest extends DatabaseTestCase
         $this->buatRiwayatMutasiJabatan($nip, ['tmtsk' => '2010-01-01', 'rumpun_jabatan' => 'Rumpun A']);
         $this->buatRiwayatMutasiJabatan($nip, ['tmtsk' => '2020-01-01', 'status' => 0]);
         $this->buatRiwayatMutasiJabatan($nip, ['tmtsk' => '2015-01-01', 'status' => 10]);
+        // CR-327: fixture menulis langsung (tanpa PencatatPerubahan::catat) → picu buang cache yang sama dengan jalur tulis.
+        CacheIntegrasi::dariPerubahan($this->db, 'riwayat_mutasi_jabatan', null, ['nip' => $nip]);
 
         $badan = $this->jsonUji($this->simapiUji('simapi/v1/a_sinkron/ambil_riwayat_mutasi', $token));
 

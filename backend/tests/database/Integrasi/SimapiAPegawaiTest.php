@@ -172,6 +172,36 @@ final class SimapiAPegawaiTest extends DatabaseTestCase
         $this->assertSame([], $penyaji->pegawaiUpdate($this->klien['id']));
     }
 
+    /**
+     * CR-327: watermark toleran celah — log ber-celah id (insert di savepoint yang di-rollback / baris tak pernah ada) tetap
+     * memakai batas bawah X+1; selisih jumlah (id kecil belum terkirim) → batas 0 (pindai penuh); hasil endpoint identik.
+     */
+    public function testPegawaiUpdateBatasBawahToleranCelah(): void
+    {
+        $penyaji = new PenyajiPegawaiLama($this->db);
+        $batas   = fn (): int => (int) $this->db->query('SELECT (' . (new \ReflectionMethod($penyaji, 'sqlBatasBawah'))->invoke($penyaji, $this->klien['id']) . ') AS b')->getRow('b');
+
+        $this->assertSame(1, $batas(), 'belum ada penanda → mulai id 1');
+
+        $a     = $this->su('000000000000000021');
+        $celah = $this->su('000000000000000022');
+        $this->db->table('simapi_update')->where('id_simapi_update', $celah)->delete(); // celah id permanen
+        $c = $this->su('000000000000000023');
+
+        $this->assertSame([(string) $a, (string) $c], array_column($penyaji->pegawaiUpdate($this->klien['id']), 'id'));
+        $this->assertSame($c + 1, $batas(), 'celah id tidak menggugurkan batas (syarat lama CR-319 → 0)');
+
+        $d = $this->su('000000000000000024');
+        $this->assertSame([(string) $d], array_column($penyaji->pegawaiUpdate($this->klien['id']), 'id'));
+        $this->assertSame($d + 1, $batas());
+
+        // Id kecil yang "terlambat" (penanda dihapus = belum terkirim) → batas 0, tetap terkirim (pindai penuh).
+        $this->db->table('simapi_update_hist')->where('id_klien', $this->klien['id'])->where('id_simapi_update', $a)->delete();
+        $this->assertSame(0, $batas());
+        $this->assertSame([(string) $a], array_column($penyaji->pegawaiUpdate($this->klien['id']), 'id'));
+        $this->assertSame([], $penyaji->pegawaiUpdate($this->klien['id']));
+    }
+
     public function testPegawaiUpdateAckPerKlienBatasDanWib(): void
     {
         $token = $this->tokenLama($this->klien);

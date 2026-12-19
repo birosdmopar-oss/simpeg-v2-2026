@@ -1550,6 +1550,9 @@ class MasterService
             \App\Libraries\Dashboard\InvalidasiCacheDomain::tandai($this->db, \App\Libraries\Dashboard\InvalidasiCacheDomain::STRUKTUR);
         }
 
+        // CR-327: populasi s_stat membaca master pangkat/jabatan/jenjang_pendidikan.
+        \App\Libraries\Integrasi\CacheIntegrasi::dariPerubahan($this->db, $def->table, null, null);
+
         foreach ($this->registry->all() as $other) {
             if ($other->statusChain && in_array($def->key, $this->registry->ancestorsOf($other), true)) {
                 $this->cache->invalidateMatching("master_opt_{$other->key}_*");

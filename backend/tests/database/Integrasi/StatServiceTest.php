@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Database\Integrasi;
 
+use App\Libraries\Integrasi\CacheIntegrasi;
 use App\Libraries\Integrasi\Stat\PenyajiStat;
 use App\Libraries\Integrasi\Stat\StatService;
 use Tests\Support\DatabaseTestCase;
@@ -187,6 +188,8 @@ final class StatServiceTest extends DatabaseTestCase
 
         // BUP 60 (umur_pensiun jabatan) → 2028 → tidak masuk tahun ini.
         $this->umurPensiunJabatan($a, 60);
+        // CR-327: fixture mengubah master `jabatan` langsung → picu buang cache yang sama dengan MasterService.
+        CacheIntegrasi::dariPerubahan($this->db, 'jabatan', null, null);
         $this->assertSame([], $this->service->rekomendasiPensiun(self::HARI_INI));
     }
 

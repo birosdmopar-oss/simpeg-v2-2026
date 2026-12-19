@@ -55,6 +55,7 @@ class PegawaiModel extends BaseAuditableModel
     {
         // CR-326: insert/delete → keempat domain (cache dibuang sesudah commit).
         \App\Libraries\Dashboard\InvalidasiCacheDomain::tandai($this->db, ...\App\Libraries\Dashboard\InvalidasiCacheDomain::SEMUA);
+        \App\Libraries\Integrasi\CacheIntegrasi::dariKolomPegawai($this->db, null); // CR-327
 
         return $eventData;
     }
@@ -71,6 +72,7 @@ class PegawaiModel extends BaseAuditableModel
         $data  = $eventData['data'] ?? null;
         $kolom = is_array($data) && $data !== [] ? array_map('strval', array_keys($data)) : null;
         \App\Libraries\Dashboard\InvalidasiCacheDomain::tandai($this->db, ...\App\Libraries\Dashboard\InvalidasiCacheDomain::untukKolomPegawai($kolom));
+        \App\Libraries\Integrasi\CacheIntegrasi::dariKolomPegawai($this->db, $kolom); // CR-327
 
         return $eventData;
     }
