@@ -11,6 +11,9 @@ use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use CodeIgniter\Database\BaseBuilder;
 use CodeIgniter\Database\BaseConnection;
 use Config\Dashboard;
+use Config\Services;
+use DateTimeImmutable;
+use DateTimeZone;
 
 /**
  * `GET api/v1/dashboard/ringkasan` (F-13, MAKE-087; PRD Fase 7 v2.0 §5.10) — bentuk per keluarga role.
@@ -49,6 +52,11 @@ use Config\Dashboard;
  */
 final class RingkasanBeranda
 {
+    private const KUNCI_VERSI_PENGINGAT = 'dashboard_beranda_pengingat_versi';
+
+    /** Versi hidup lebih lama dari entri terlama (≤ 1 hari); versi kedaluwarsa hanya menyebabkan cache miss. */
+    private const TTL_VERSI_PENGINGAT = 172800;
+
     public const KELUARGA_ADMIN = 'admin';
 
     public const KELUARGA_PEGAWAI = 'pegawai';
@@ -309,6 +317,24 @@ final class RingkasanBeranda
      *
      * @return array<string, mixed>
      */
+    /** CR-329: buang cache pengingat Beranda (ganti versi; tanpa glob). */
+    public static function buangPengingat(?CacheService $cache = null): void
+    {
+        ($cache ?? Services::cacheService())->set(self::KUNCI_VERSI_PENGINGAT, bin2hex(random_bytes(6)), self::TTL_VERSI_PENGINGAT);
+    }
+
+    private static function versiPengingat(CacheService $cache): string
+    {
+        $versi = $cache->get(self::KUNCI_VERSI_PENGINGAT);
+
+        if (! is_string($versi)) {
+            $versi = bin2hex(random_bytes(6));
+            $cache->set(self::KUNCI_VERSI_PENGINGAT, $versi, self::TTL_VERSI_PENGINGAT);
+        }
+
+        return $versi;
+    }
+
     private function ingat(string $jenis, array $lingkup, string $tanggal, callable $hitung): array
     {
         $ttl = $this->config->ttlRingkasanDetik;
@@ -320,6 +346,13 @@ final class RingkasanBeranda
         // Sidik konfigurasi (daftar NIP yang BERLAKU untuk akun ini, Q-D12) yang memengaruhi hasil: daftar NIP (Q7-41) dan saklar Tanda Jasa satker/unit; NIP tidak masuk kunci.
         $sidik = substr(hash('sha256', implode(',', $this->nipSembunyi) . '|tj' . (int) $this->config->tandaJasaIkutLegacy), 0, 12);
         $kunci = sprintf('dashboard_beranda_%s_%s_%s_%s_%s', $jenis, $lingkup['jenis'], $lingkup['id'] ?? 'x', $tanggal === '' ? 'x' : $tanggal, $sidik);
+
+        if ($jenis === 'pengingat' && $tanggal !== '') {
+            // CR-329: kunci sudah memuat tanggal → berlaku sampai pergantian hari WIB; kunci berversi, versi diganti saat domain
+            // Dokumen (Pensiun/KP/KGB/Tanda Jasa = sumber data yang sama) dibuang ({@see self::buangPengingat()}).
+            $ttl = max(1, (new DateTimeImmutable($tanggal . ' 00:00:00', new DateTimeZone('Asia/Jakarta')))->modify('+1 day')->getTimestamp() - \CodeIgniter\I18n\Time::now()->getTimestamp());
+            $kunci .= '_' . self::versiPengingat($this->cache);
+        }
 
         /** @var array<string, mixed> */
         return $this->cache->remember($kunci, $ttl, $hitung(...));

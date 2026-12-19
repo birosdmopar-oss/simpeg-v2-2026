@@ -66,6 +66,24 @@ final class RekapUangMakanService
     public const CACHE_TTL = 300;
 
     /**
+     * CR-329: TTL bulan lampau (< bulan berjalan). Presensi manual bulan itu membuang cache-nya ({@see self::buangBulan()});
+     * sumber lain yang bisa mengubah bulan lampau (izin/cuti/TB disetujui belakangan, hari libur) basi paling lama TTL ini.
+     */
+    public const CACHE_TTL_LAMPAU = 3600;
+
+    /**
+     * CR-329: buang cache rekap uang makan bulan `YYYY-MM` (versi per bulan diganti; tanpa glob). Panggil sesudah commit.
+     */
+    public static function buangBulan(string $bulan, ?CacheService $cache = null): void
+    {
+        try {
+            ($cache ?? \Config\Services::cacheService())->set('rekap_uma_versi_' . $bulan, bin2hex(random_bytes(6)), self::CACHE_TTL_LAMPAU);
+        } catch (\Throwable $e) {
+            log_message('warning', '[presensi] buang cache rekap uang makan {bulan} gagal: {msg}', ['bulan' => $bulan, 'msg' => $e->getMessage()]);
+        }
+    }
+
+    /**
      * `GET presensi/uang-makan/rekap` (atau `rekap-il` bila `$il`).
      *
      * @param array<string, mixed> $query
@@ -211,9 +229,25 @@ final class RekapUangMakanService
             return ['nip' => $nip, 'hari' => $hari, 'nama' => $nama];
         };
 
-        $kunci = sprintf('rekap_uma_%s_%s_%s_%s_%s', $il ? 'il' : 'dh', $p->kunci(), $il ? '-' : implode('.', $p->jenisPegawai), $lingkup->kode(), $hariIni);
+        // CR-329: bulan lampau tidak bergantung "hari ini" → kunci tanpa tanggal + TTL panjang; versi per bulan dibuang
+        // presensi manual bulan itu. Bulan berjalan tetap per hari, TTL 5 menit (CR-315).
+        $hasil = $hitung;
+
+        if ($this->cache !== null) {
+            $lampau = $p->kunci() < substr($hariIni, 0, 7);
+            $versi  = $this->cache->get('rekap_uma_versi_' . $p->kunci());
+
+            if (! is_string($versi)) {
+                $versi = bin2hex(random_bytes(6));
+                $this->cache->set('rekap_uma_versi_' . $p->kunci(), $versi, self::CACHE_TTL_LAMPAU);
+            }
+
+            $kunci = sprintf('rekap_uma_%s_%s_%s_%s_%s_%s', $il ? 'il' : 'dh', $p->kunci(), $il ? '-' : implode('.', $p->jenisPegawai), $lingkup->kode(), $lampau ? 'lampau' : $hariIni, $versi);
+            $hasil = fn (): array => $this->cache->remember($kunci, $lampau ? self::CACHE_TTL_LAMPAU : self::CACHE_TTL, $hitung);
+        }
+
         /** @var array{nip: list<string>, hari: array<array-key, list<string>>, nama: array<string, array{nama: string, satker: string}>} $hasil */
-        $hasil = $this->cache === null ? $hitung() : $this->cache->remember($kunci, self::CACHE_TTL, $hitung);
+        $hasil = $hasil();
         $nip   = $hasil['nip'];
 
         if ($cari !== '') {

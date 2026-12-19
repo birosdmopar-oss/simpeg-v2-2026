@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Libraries\Presensi\Laporan;
 
+use App\Libraries\CacheService;
 use App\Libraries\Kepegawaian\Riwayat\Definisi\Jabatan;
 use App\Libraries\Kepegawaian\Struktur\StrukturService;
 use App\Libraries\Waktu\StempelUtc;
@@ -34,8 +35,30 @@ final class PopulasiRekap
 {
     public const BATCH_NIP = 500;
 
+    /**
+     * CR-329: TTL cache populasi DH per (awal, akhir, jenis, lingkup, hari ini) untuk Rekap Kehadiran & Rekap Tukin DH
+     * ({@see self::dhTercache()}), sama dengan Rekap Uang Makan CR-315; tanpa invalidasi aktif (basi ≤ 5 menit).
+     */
+    public const CACHE_TTL = 300;
+
     public function __construct(private readonly BaseConnection $db)
     {
+    }
+
+    /**
+     * @param list<int> $jenisPegawai
+     *
+     * @return list<array{nip: string, nama: string, jabatan: string, id_unit: int|null, id_satker: int|null, unit: string, satker: string, dibuat: string}>
+     */
+    public function dhTercache(?CacheService $cache, string $hariIni, string $awal, string $akhir, LingkupLaporan $lingkup, array $jenisPegawai): array
+    {
+        if ($cache === null) {
+            return $this->dh($awal, $akhir, $lingkup, $jenisPegawai);
+        }
+
+        $kunci = sprintf('rekap_populasi_dh_%s_%s_%s_%s_%s', $awal, $akhir, implode('.', $jenisPegawai), $lingkup->kode(), $hariIni);
+
+        return $cache->remember($kunci, self::CACHE_TTL, fn (): array => $this->dh($awal, $akhir, $lingkup, $jenisPegawai));
     }
 
     /**

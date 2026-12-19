@@ -86,6 +86,32 @@ final class PengingatBerandaTest extends DatabaseTestCase
         $this->assertSame([0, 0, 0, 0], array_column($data['pengingat'], 'jumlah'));
     }
 
+    /**
+     * CR-329: pengingat ber-cache sampai pergantian hari WIB; perubahan data tanpa pembuangan belum terlihat, pembuangan domain
+     * Dokumen (CR-326) mengganti versi pengingat sehingga angka baru terlihat. Angka sama dengan tanpa cache.
+     */
+    public function testCachePengingatSampaiGantiHariDanDibuangDomainDokumen(): void
+    {
+        Time::setTestNow('2026-05-10 21:00:00', 'Asia/Jakarta');
+        $this->pns(['tgl_lahir' => '1968-03-15']);
+        $tanpa = $this->kartu($this->ringkasan($this->kementerian()), 'pensiun');
+
+        $mock = new \CodeIgniter\Test\Mock\MockCache();
+        Services::injectMock('cacheService', new \App\Libraries\CacheService($mock, ''));
+        config(Dashboard::class)->ttlRingkasanDetik = 900;
+
+        $this->assertSame($tanpa, $this->kartu($this->ringkasan($this->kementerian()), 'pensiun'));
+        $kunci = array_values(array_filter($mock->getCacheInfo(), static fn ($k): bool => str_starts_with((string) $k, 'dashboard_beranda_pengingat_') && ! str_ends_with((string) $k, '_versi')));
+        $this->assertCount(1, $kunci);
+        $this->assertSame(Time::parse('2026-05-11 00:00:00', 'Asia/Jakarta')->getTimestamp(), (new \ReflectionProperty($mock, 'expirations'))->getValue($mock)[$kunci[0]], 'berlaku sampai 00:00 WIB (getMetaData MockCache terbalik → baca langsung)');
+
+        $this->pns(['tgl_lahir' => '1968-04-15']); // BUP 58 → 1 Mei 2026, tulis mentah tanpa pembuangan
+        $this->assertSame($tanpa, $this->kartu($this->ringkasan($this->kementerian()), 'pensiun'), 'masih dari cache');
+
+        \App\Libraries\Dashboard\InvalidasiCacheDomain::buang(\App\Libraries\Dashboard\InvalidasiCacheDomain::DOKUMEN);
+        $this->assertSame($tanpa + 1, $this->kartu($this->ringkasan($this->kementerian()), 'pensiun'));
+    }
+
     public function testPensiunTahunBerjalanPnsBerjabatan(): void
     {
         Time::setTestNow('2026-05-10 09:00:00', 'Asia/Jakarta');

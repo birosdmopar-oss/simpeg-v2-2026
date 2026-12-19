@@ -208,6 +208,42 @@ final class DokumenLanjutanTest extends DatabaseTestCase
         }
     }
 
+    /**
+     * CR-329 (B-7): kata cari menyaring populasi ter-cache tanpa kata cari — hasil identik dengan cari di SQL (huruf besar/kecil,
+     * NIP sebagian, wildcard literal, tanpa hasil), dan berkas populasi tetap satu walau kata cari berganti.
+     */
+    public function testCariDariPopulasiTanpaCariIdentikDanSatuBerkas(): void
+    {
+        Time::setTestNow('2026-05-10 09:00:00', 'Asia/Jakarta');
+        $a = $this->pnsCpns('2024-03-01', ['nama' => 'Kgb Satu']);
+        $this->pnsCpns('2024-04-01', ['nama' => 'Kgb Dua']);
+        $this->pnsCpns('2024-05-01', ['nama' => 'Kgb Lain'], $this->satker2);
+        $super = $this->akun(Role::SUPER_ADMIN);
+        $kata  = ['satu', 'KGB', substr($a, 4, 8), '%', 'tidak-ada', 'gb d'];
+        $tanpa = [];
+
+        foreach ($kata as $k) {
+            $tanpa[$k] = $this->data($super, 'kgb', ['search' => $k]);
+        }
+
+        $mock = new MockCache();
+        Services::injectMock('cacheService', new \App\Libraries\CacheService($mock, ''));
+        config(Dashboard::class)->ttlDokumenDetik = 900;
+
+        try {
+            foreach ($kata as $k) {
+                $dengan = $this->data($super, 'kgb', ['search' => $k]);
+                $this->assertSame([$tanpa[$k]['total'], $tanpa[$k]['items']], [$dengan['total'], $dengan['items']], "cari '{$k}' identik");
+            }
+
+            $this->assertSame(1, $tanpa['satu']['total']);
+            $berkas = array_filter($mock->getCacheInfo(), static fn ($k): bool => str_starts_with((string) $k, 'dokumen_populasi_'));
+            $this->assertCount(1, $berkas, 'satu populasi untuk semua kata cari');
+        } finally {
+            config(Dashboard::class)->ttlDokumenDetik = 0;
+        }
+    }
+
     public function testKgbCabangTertunggakDanKartuSamaDenganDokumen(): void
     {
         // Cabang RekomendasiKgb [K] LE:4175-4192 per 2026-05-10: > 36 bulan → acuan + 4, lalu + 2 sampai ≥ hari ini;
