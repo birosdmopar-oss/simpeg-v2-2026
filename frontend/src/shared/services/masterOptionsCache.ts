@@ -45,6 +45,14 @@ export function lupakanSimpanan(awalan: string): void {
   for (const kunci of [...simpanan.keys()]) if (kunci.startsWith(awalan)) simpanan.delete(kunci)
 }
 
+/** CR-330: pembersih cache sesi lain (mis. object URL gambar banner) yang ikut dijalankan `lupakanSemuaSimpanan()`. */
+const pembersihSesi: Array<() => void> = []
+
+export function saatLupakanSemuaSimpanan(bersihkan: () => void): void {
+  pembersihSesi.push(bersihkan)
+}
+
 export function lupakanSemuaSimpanan(): void {
   simpanan.clear()
+  for (const bersihkan of pembersihSesi) bersihkan()
 }

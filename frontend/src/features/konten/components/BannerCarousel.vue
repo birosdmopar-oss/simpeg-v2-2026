@@ -16,8 +16,9 @@ import type { BannerAktif } from '../types'
 /** `class` dari parent diteruskan otomatis ke elemen akar (fallthrough attrs). */
 const props = withDefaults(defineProps<{ intervalMs?: number }>(), { intervalMs: 6000 })
 
-// Gambar per path diunduh sekali selama carousel hidup (endpoint no-store; T-08); object URL dilepas saat unmount.
-sediakanCacheGambar()
+// CR-330: gambar per path diunduh sekali per SESI (endpoint no-store; T-08) — membuka Beranda lagi tidak mengunduh ulang.
+// Cache tingkat sesi dikosongkan (object URL di-revoke) saat sesi berakhir dan saat konten banner diubah di halaman kelola.
+sediakanCacheGambar({ sesi: true })
 
 const daftar = ref<BannerAktif[]>([])
 const indeks = ref(0)

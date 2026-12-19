@@ -29,6 +29,7 @@ import RedesignShell from '@/shared/layouts/RedesignShell.vue'
 
 import { cutiService } from '../services/cuti.service'
 import type { CutiItem } from '../types'
+import { tungguKomponenMalas } from '@/test/komponenMalas'
 
 const svc = vi.mocked(cutiService)
 
@@ -55,7 +56,8 @@ async function mountShell(role: RoleCode, extra: Parameters<typeof loginAs>[1] =
   await router.push('/')
   await router.isReady()
   const wrapper = mount(RedesignShell, { slots: { default: '<p>beranda</p>' }, global: { plugins: [router], stubs: { ...STUB_HOST_SHELL, PengingatCutiShell: false } }, attachTo: document.body })
-  await flushPromises()
+  // CR-330: dialog pengingat dimuat malas saat pertama dibuka.
+  await tungguKomponenMalas()
   return { wrapper, router, auth }
 }
 
@@ -65,7 +67,8 @@ async function mountShellDenganStore() {
   await router.push('/')
   await router.isReady()
   const wrapper = mount(RedesignShell, { slots: { default: '<p>beranda</p>' }, global: { plugins: [router], stubs: { ...STUB_HOST_SHELL, PengingatCutiShell: false } }, attachTo: document.body })
-  await flushPromises()
+  // CR-330: dialog pengingat dimuat malas saat pertama dibuka.
+  await tungguKomponenMalas()
   return wrapper
 }
 

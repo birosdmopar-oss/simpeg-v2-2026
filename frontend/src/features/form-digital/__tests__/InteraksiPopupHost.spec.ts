@@ -27,6 +27,7 @@ import RedesignShell from '@/shared/layouts/RedesignShell.vue'
 import InteraksiPopupHost from '../components/InteraksiPopupHost.vue'
 import { formDigitalService } from '../services/formDigital.service'
 import type { FormSaya } from '../types'
+import { tungguKomponenMalas } from '@/test/komponenMalas'
 
 const svc = vi.mocked(formDigitalService)
 const cuti = vi.mocked(cutiService)
@@ -114,6 +115,8 @@ describe('InteraksiPopupHost', () => {
       total: 1,
     })
     await mountShell(Role.PEGAWAI)
+    // CR-330: dialog form/survei/pengingat dimuat malas saat pertama tampil.
+    await tungguKomponenMalas()
 
     expect(q('[data-testid="form-isian-dialog"]')?.textContent).toContain('Form 1')
     expect(q('[data-testid="pengingat-cuti-dialog"]')).toBeNull()
@@ -124,7 +127,7 @@ describe('InteraksiPopupHost', () => {
     expect(q('[data-testid="pengingat-cuti-dialog"]')).toBeNull()
 
     q<HTMLButtonElement>('[data-testid="form-isian-simpan"]')!.click()
-    await flushPromises()
+    await tungguKomponenMalas()
     expect(q('[data-testid="form-isian-dialog"]')).toBeNull()
     expect(q('[data-testid="pengingat-cuti-dialog"]')).not.toBeNull()
     expect(svc.isi.mock.calls.map((c) => c[0])).toEqual([1, 2])
@@ -134,11 +137,12 @@ describe('InteraksiPopupHost', () => {
     svc.saya.mockResolvedValue([form(1)])
     skl.saya.mockResolvedValue([{ jenis_rwy: 3, id_rwy: 9, jenis_layanan: 'KARPEG', info: 'Info KARPEG' }])
     await mountShell(Role.PEGAWAI)
+    await tungguKomponenMalas()
 
     expect(q('[data-testid="form-isian-dialog"]')).not.toBeNull()
     expect(q('[data-testid="skl-dialog"]')).toBeNull()
     q<HTMLButtonElement>('[data-testid="form-isian-simpan"]')!.click()
-    await flushPromises()
+    await tungguKomponenMalas()
     expect(q('[data-testid="skl-dialog"]')?.textContent).toContain('Info KARPEG')
   })
 

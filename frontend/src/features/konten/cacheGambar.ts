@@ -1,36 +1,66 @@
 /**
- * Cache object URL gambar konten per path selama komponen pemakai (carousel banner / dialog popup) hidup (CR-117 lanjutan, T-08).
- * Endpoint gambar sengaja `Cache-Control: private, no-store` (privasi), jadi tanpa cache ini setiap pergantian slide mengunduh ulang
- * berkas (bisa 5 MB). Cache hidup di komponen penyedia: `sediakanCacheGambar()` dipanggil di setup-nya, `GambarKonten` anak
- * memakainya lewat inject, dan semua object URL di-revoke saat penyedia dilepas. Tanpa penyedia (mis. kolom gambar di tabel kelola)
- * `GambarKonten` tetap memuat sendiri seperti sebelumnya.
+ * Cache object URL gambar konten per path (CR-117 lanjutan, T-08). Endpoint gambar sengaja `Cache-Control: private, no-store`
+ * (privasi), jadi tanpa cache ini setiap pergantian slide / pemasangan ulang komponen mengunduh ulang berkas (bisa 5 MB).
+ *
+ * Dua lingkup:
+ * - **Komponen** (`sediakanCacheGambar()`): cache hidup selama komponen penyedia hidup (dialog popup, halaman Kelola Popup/
+ *   Banner) dan semua object URL di-revoke saat penyedia dilepas.
+ * - **Sesi** (`sediakanCacheGambar({ sesi: true })`, CR-330): satu cache tingkat modul untuk banner Beranda — membuka Beranda
+ *   berkali-kali dalam satu sesi mengunduh tiap gambar sekali. Dikosongkan (object URL di-revoke) saat sesi berakhir
+ *   (`clearSession()` → `lupakanSemuaSimpanan()`) dan saat konten diubah dari halaman kelola (`kelola.service`).
+ *
+ * `GambarKonten` anak memakai cache lewat inject; tanpa penyedia ia memuat dan melepas object URL sendiri seperti sebelumnya.
  */
 import { type InjectionKey, inject, onBeforeUnmount, provide } from 'vue'
+
+import { saatLupakanSemuaSimpanan } from '@/shared/services/masterOptionsCache'
 
 import { kontenService } from './services/konten.service'
 
 export interface CacheGambar {
   /** Object URL gambar `path`; diunduh sekali per path (permintaan yang sedang jalan dipakai bersama). */
   ambil(path: string): Promise<string>
-  /** Revoke semua object URL dan tolak pemuatan yang belum selesai. */
+  /**
+   * Revoke semua object URL dan tolak pemuatan yang belum selesai; cache tetap bisa dipakai lagi (unduhan berikutnya baru).
+   * Dipakai saat isi gambar mungkin berubah (konten disimpan) atau sesi berakhir.
+   */
+  kosongkan(): void
+  /** Seperti `kosongkan()`, untuk penyedia yang dilepas (nama lama dipertahankan). */
   lepasSemua(): void
 }
 
 const KUNCI: InjectionKey<CacheGambar> = Symbol('cacheGambarKonten')
 
+/** Revoke yang tidak pernah melempar (lingkungan tanpa `URL.revokeObjectURL` tidak boleh menggagalkan pembersihan sesi). */
+function cabut(url: string): void {
+  try {
+    URL.revokeObjectURL(url)
+  } catch {
+    /* tidak tersedia → tidak ada yang perlu dicabut */
+  }
+}
+
 export function buatCacheGambar(muat: (path: string) => Promise<Blob> = (p) => kontenService.gambarBlob(p)): CacheGambar {
   const peta = new Map<string, Promise<string>>()
-  let dilepas = false
+  /** Naik setiap dikosongkan: unduhan yang dimulai pada generasi lama tidak boleh menghasilkan object URL yang hidup. */
+  let generasi = 0
+
+  function kosongkan(): void {
+    generasi++
+    for (const p of peta.values()) void p.then(cabut, () => undefined)
+    peta.clear()
+  }
 
   return {
     ambil(path) {
       const ada = peta.get(path)
       if (ada) return ada
 
+      const milik = generasi
       const p = muat(path).then((blob) => {
         const url = URL.createObjectURL(blob)
-        if (dilepas) {
-          URL.revokeObjectURL(url) // penyedia sudah dilepas saat unduhan selesai
+        if (milik !== generasi) {
+          cabut(url) // cache sudah dikosongkan/dilepas saat unduhan selesai
           throw new Error('cache gambar dilepas')
         }
 
@@ -44,16 +74,33 @@ export function buatCacheGambar(muat: (path: string) => Promise<Blob> = (p) => k
 
       return p
     },
-    lepasSemua() {
-      dilepas = true
-      for (const p of peta.values()) void p.then((url) => URL.revokeObjectURL(url), () => undefined)
-      peta.clear()
-    },
+    kosongkan,
+    lepasSemua: kosongkan,
   }
 }
 
-/** Dipanggil di setup komponen penyedia (carousel/dialog): membuat cache, membagikannya ke anak, dan melepasnya saat unmount. */
-export function sediakanCacheGambar(): CacheGambar {
+/** CR-330: cache gambar tingkat sesi (banner Beranda). */
+const cacheSesi = buatCacheGambar()
+
+/** Kosongkan cache gambar tingkat sesi dan revoke semua object URL-nya (sesi berakhir / konten banner diubah). */
+export function kosongkanCacheGambarSesi(): void {
+  cacheSesi.kosongkan()
+}
+
+// Ikut semua jalur "lupakan simpanan sesi": `clearSession()` (CR-325) dan pembersihan sebelum tiap test.
+saatLupakanSemuaSimpanan(kosongkanCacheGambarSesi)
+
+/**
+ * Dipanggil di setup komponen penyedia. Bawaan: cache milik komponen, dilepas saat unmount. `sesi: true` (CR-330): membagikan
+ * cache tingkat sesi — TIDAK dilepas saat komponen dilepas.
+ */
+export function sediakanCacheGambar(opsi: { sesi?: boolean } = {}): CacheGambar {
+  if (opsi.sesi) {
+    provide(KUNCI, cacheSesi)
+
+    return cacheSesi
+  }
+
   const cache = buatCacheGambar()
   provide(KUNCI, cache)
   onBeforeUnmount(() => cache.lepasSemua())

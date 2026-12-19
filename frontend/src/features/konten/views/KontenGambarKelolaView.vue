@@ -18,6 +18,7 @@ import type { RowAction } from '@/shared/components/rowActions'
 import type { SelectOption } from '@/shared/ui'
 import { UiFormDialog, UiSelect, UiTableSkeleton, UiTooltip, useToast } from '@/shared/ui'
 
+import { sediakanCacheGambar } from '../cacheGambar'
 import GambarKonten from '../components/GambarKonten.vue'
 import KontenGambarFormDialog from '../components/KontenGambarFormDialog.vue'
 import { kelolaService } from '../services/kelola.service'
@@ -29,6 +30,12 @@ const props = defineProps<{ jenis: JenisKontenGambar }>()
 const ADA_STATUS = false
 
 const nama = computed(() => (props.jenis === 'popup' ? 'Popup' : 'Banner'))
+/**
+ * CR-330: thumbnail (dan pratinjau) diunduh sekali per alamat selama halaman kelola terbuka — ubah status, geser urutan,
+ * ganti halaman/filter memuat ulang daftar tetapi tidak mengunduh ulang gambarnya. Thumbnail dimuat malas (`malas`).
+ */
+const cacheGambar = sediakanCacheGambar()
+
 /** CR-264: teks legacy kolom File (tooltip, aria-label, judul pratinjau). */
 const labelFile = computed(() => (props.jenis === 'popup' ? 'File Pop Up' : 'File Banner'))
 
@@ -122,6 +129,8 @@ function openCreate(): void {
 
 function onSaved(): void {
   toast.success(editing.value ? `${nama.value} diperbarui.` : `${nama.value} ditambahkan.`)
+  // Berkas gambar bisa diganti saat simpan sedangkan alamatnya (per id) tetap → thumbnail di cache dibuang dan dimuat ulang.
+  cacheGambar.kosongkan()
   void load()
 }
 
@@ -253,7 +262,7 @@ onMounted(() => {
                   :data-testid="tid(`file-${row.id}`)"
                   @click="bukaPratinjau(row)"
                 >
-                  <GambarKonten :path="row.gambar_url" :alt="row.keterangan || nama" class="h-12 w-24 rounded object-cover" />
+                  <GambarKonten :path="row.gambar_url" :alt="row.keterangan || nama" malas class="h-12 w-24 rounded object-cover" />
                 </button>
               </UiTooltip>
               <span v-else class="text-slate-400" :data-testid="tid(`file-kosong-${row.id}`)">—</span>

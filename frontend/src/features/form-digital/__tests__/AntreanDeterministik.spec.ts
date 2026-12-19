@@ -31,6 +31,7 @@ import RedesignShell from '@/shared/layouts/RedesignShell.vue'
 
 import { formDigitalService } from '../services/formDigital.service'
 import type { FormSaya } from '../types'
+import { tungguKomponenMalas } from '@/test/komponenMalas'
 
 const form: FormSaya = {
   id: 1,
@@ -94,7 +95,8 @@ describe('antrean dialog deterministik (CR-118)', () => {
     await flushPromises()
     expect(aktif.value).toBeNull()
     f.beres([form])
-    await flushPromises()
+    // CR-330: dialog form dimuat malas saat pertama tampil.
+    await tungguKomponenMalas()
     expect(aktif.value).toBe<NamaDialog>('form-digital')
     expect(document.body.querySelector('[data-testid="form-isian-dialog"]')).not.toBeNull()
   })

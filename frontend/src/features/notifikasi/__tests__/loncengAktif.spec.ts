@@ -21,6 +21,7 @@ import RedesignShell from '@/shared/layouts/RedesignShell.vue'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
 
 import { resetRingkasanNotifikasi } from '../composables/useRingkasanNotifikasi'
+import { tungguKomponenMalas } from '@/test/komponenMalas'
 
 const get = vi.mocked(api.get)
 const stub = { render: () => h('div') }
@@ -67,7 +68,8 @@ describe('Lonceng topbar (RedesignShell) — ACTIVE_PHASE ≥ FASE_LONCENG', () 
     const bell = wrapper.get('[data-testid="topbar-bell"]')
     expect(bell.attributes('aria-label')).toBe('Notifikasi, 3 perlu perhatian')
     await bell.trigger('click')
-    await flushPromises()
+    // CR-330: panel lonceng dimuat malas saat pertama dibuka.
+    await tungguKomponenMalas()
     expect(router.currentRoute.value.path).toBe('/')
     expect(document.querySelector('[data-testid="lonceng-panel"]')).not.toBeNull()
     expect(get).toHaveBeenCalledWith('/notifikasi/pengajuan', { params: { per_page: 5 } })

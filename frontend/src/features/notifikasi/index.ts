@@ -13,6 +13,6 @@ export {
   NOTIFIKASI_PENGAJUAN_ROLES,
   NOTIFIKASI_ROLES,
 } from './roles'
-/** CR-242: isi panel lonceng pegawai (dipasang RedesignShell). */
-export { default as LoncengPengajuanPanel } from './components/LoncengPengajuanPanel.vue'
+// CR-330: `LoncengPengajuanPanel` (isi panel lonceng pegawai, CR-242) sengaja TIDAK diekspor dari sini — kerangka memuatnya
+// secara malas langsung dari berkasnya; ekspor statis di barrel ini akan menariknya kembali ke chunk kerangka/dashboard.
 export type { RingkasanNotifikasi } from './types'
