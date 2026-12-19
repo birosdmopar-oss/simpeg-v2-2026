@@ -5,6 +5,7 @@
  */
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
+import { segarkanRingkasanNotifikasi } from '@/features/notifikasi/composables/useRingkasanNotifikasi'
 import { useToast } from '@/shared/ui'
 import { ref } from 'vue'
 
@@ -53,6 +54,7 @@ export function usePmkAksi(onSelesai: (aksi: 'proses' | 'hapus', id: number) => 
     try {
       await pmkService.process(row.id, prosesAksi.value, payload.reason_note)
       prosesOpen.value = false
+      void segarkanRingkasanNotifikasi() // CR-325: lonceng "Butuh approval" turun sesudah setujui/tolak.
       toast.success(PESAN_PROSES[prosesAksi.value])
       await onSelesai('proses', row.id)
     } catch (e) {

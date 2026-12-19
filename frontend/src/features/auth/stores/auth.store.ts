@@ -12,6 +12,7 @@ import { kosongkanCacheUlangTahun } from '@/features/dashboard/services/beranda.
 import { resetChatbot } from '@/features/halo-simpeg/chatbot/stores/percakapan'
 import { resetHaloSimpeg } from '@/features/halo-simpeg/stores/haloSimpeg'
 import { lepasTokenPush } from '@/features/integrasi/composables/notifikasiPush'
+import { resetRingkasanNotifikasi } from '@/features/notifikasi/composables/useRingkasanNotifikasi'
 import { resetPengingatCuti } from '@/features/layanan/composables/pengingatCuti'
 import { kosongkanFolderArsip } from '@/features/kepegawaian/arsip.cache'
 import { cabutObjectUrlArsip } from '@/features/kepegawaian/arsip.popup'
@@ -62,6 +63,10 @@ export const useAuthStore = defineStore('auth', () => {
     cabutObjectUrlArsip()
     // CR-313 R1: foto & daftar ulang tahun di memori milik sesi.
     kosongkanCacheUlangTahun()
+    // CR-325: semua jalur sesi berakhir (Keluar, refresh gagal, 401, ganti password) sama bersihnya — cache opsi/konten per
+    // sesi dan angka lonceng akun sebelumnya tidak boleh terbawa ke akun yang login berikutnya di tab yang sama.
+    lupakanSemuaSimpanan()
+    resetRingkasanNotifikasi()
     resetChatbot()
     resetHaloSimpeg()
     terapkanBatasUnggah()
@@ -114,7 +119,6 @@ export const useAuthStore = defineStore('auth', () => {
       await authService.logout()
     } finally {
       clearSession()
-      lupakanSemuaSimpanan() // CR-317: cache opsi per sesi ikut berakhir.
     }
   }
 

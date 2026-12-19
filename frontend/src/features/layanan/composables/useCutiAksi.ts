@@ -11,6 +11,7 @@
  */
 import { describeApiError, splitValidationErrors } from '@/features/kepegawaian/services/apiErrors'
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
+import { segarkanRingkasanNotifikasi } from '@/features/notifikasi/composables/useRingkasanNotifikasi'
 import { type ApiError, isApiError } from '@/lib/axios'
 import { useToast } from '@/shared/ui'
 import { ref } from 'vue'
@@ -132,6 +133,7 @@ export function useCutiAksi(
     try {
       const hasil = await cutiService.process(row.id, payload)
       prosesOpen.value = false
+      void segarkanRingkasanNotifikasi() // CR-325: lonceng "Butuh approval" turun sesudah setujui/tolak/tangguhkan.
       const atasNama = payload.atas_nama === true && hasil.aksi?.esign_atas_nama === true
       const lanjutTtd = payload.aksi !== 'tolak' && (hasil.aksi?.esign === true || atasNama)
       toast.success(lanjutTtd ? `${PESAN_PROSES[payload.aksi]} Lanjutkan tanda tangan elektronik.` : PESAN_PROSES[payload.aksi])

@@ -10,6 +10,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 
 import { describeApiError, splitValidationErrors } from '@/features/kepegawaian/services/apiErrors'
+import { segarkanRingkasanNotifikasi } from '@/features/notifikasi/composables/useRingkasanNotifikasi'
 import { FORM_ALERT_CLASS, FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
 import { UiButton, UiFileField, UiFormDialog, UiTextarea, UiTextField } from '@/shared/ui'
 
@@ -67,6 +68,7 @@ async function simpan(): Promise<void> {
   umum.value = ''
   try {
     await props.service.proses(props.row.id, payload(), berkas)
+    void segarkanRingkasanNotifikasi() // CR-325: lonceng "Butuh approval" turun sesudah setujui/tolak.
     emit('saved')
     emit('update:open', false)
   } catch (e) {
