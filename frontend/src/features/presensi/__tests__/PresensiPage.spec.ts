@@ -178,6 +178,40 @@ describe('PresensiPage — status lokasi & tombol', () => {
     expect(cekDipanggil()).toBe(3)
   })
 
+  it('CR-324 R1: putusan terakhir DI LUAR radius → cek di setiap pembacaan GPS (10 detik) walau diam; masuk radius → aturan hemat', async () => {
+    let dalam = '0'
+    server()
+    post.mockImplementation(((url: string) =>
+      url === '/presensi/cek-lokasi'
+        ? ok({ wajib_geofence: true, dalam_radius: dalam, lokasi_terdekat: { id: '3', nama: 'Kantor Pusat', radius: '56', jarak_m: dalam === '1' ? '16' : '80' } })
+        : gagal(404)) as never)
+    await mountPage()
+    expect(cekDipanggil()).toBe(1)
+
+    await vi.advanceTimersByTimeAsync(10_000)
+    await flushPromises()
+    expect(cekDipanggil()).toBe(2)
+    await vi.advanceTimersByTimeAsync(10_000)
+    await flushPromises()
+    expect(cekDipanggil()).toBe(3)
+
+    dalam = '1' // pegawai masuk area: putusan berikutnya di dalam radius
+    await vi.advanceTimersByTimeAsync(10_000)
+    await flushPromises()
+    expect(cekDipanggil()).toBe(4)
+    await vi.advanceTimersByTimeAsync(30_000)
+    await flushPromises()
+    expect(cekDipanggil()).toBe(4) // di dalam radius + diam → hemat
+  })
+
+  it('CR-324 R1: presensi tidak terikat lokasi (wajib_geofence false) → aturan hemat juga berlaku', async () => {
+    server(undefined, { wajib_geofence: false, dalam_radius: '0', lokasi_terdekat: null })
+    await mountPage()
+    await vi.advanceTimersByTimeAsync(30_000)
+    await flushPromises()
+    expect(cekDipanggil()).toBe(1)
+  })
+
   it('CR-324: tab tersembunyi → tanpa pembacaan GPS dan tanpa cek-lokasi; terlihat lagi → dibaca segera', async () => {
     server()
     await mountPage()

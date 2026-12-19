@@ -3,7 +3,7 @@
  * Presensi Saya (D-02, PRD Fase 5A §7.8.1; role 2, 6, 7) — mobile-first, dirancang dari 390 px [K `dashboard_pns.php`
  * panel presensi]. Tanggal & jam lokal, jendela, dan `boleh_masuk`/`boleh_pulang` dari server (zonasi satker); jam
  * berjalan di layar hanya tampilan. Panel status lokasi sebelum submit: izin lokasi, koordinat & akurasi, putusan
- * `POST presensi/cek-lokasi` (CR-324: hanya bila bergeser > 15 m / akurasi berubah > 15 m / putusan > 60 detik / dipaksa) + indikator radius SVG. Bila `wajib_geofence` dan di luar
+ * `POST presensi/cek-lokasi` (CR-324: di dalam radius hanya bila bergeser > 15 m / akurasi berubah > 15 m / putusan > 60 detik / dipaksa; di luar radius tiap pembacaan) + indikator radius SVG. Bila `wajib_geofence` dan di luar
  * radius / lokasi belum terbaca → tombol dinonaktifkan dengan alasan (UX; server tetap penentu, ADR-025). Riwayat
  * pribadi per bulan + paginasi. CR-272: tampilan V5 mengikuti Figma Fase 5 A-01 (kartu kaca; riwayat = daftar di bawah md).
  */
@@ -57,9 +57,13 @@ let posisiPutusan: { latitude: number; longitude: number; akurasi: number | null
  * `GESER_CEK_M` dari posisi putusan terakhir, (d) akurasi berubah lebih dari `AKURASI_BERUBAH_M`, atau (e) putusan
  * terakhir lebih tua dari `UMUR_PUTUSAN_MS` (toleransi 500 ms terhadap timer). Jarak di sini hanya pergeseran perangkat;
  * dalam/luar radius tetap diputus server (ADR-025).
+ * R1 (review): aturan hemat hanya bila putusan terakhir sah DAN tidak menahan tombol (di dalam radius, atau presensi tidak
+ * terikat lokasi). Di luar radius → dicek di setiap pembacaan GPS (tiap 10 detik, pola lama) supaya pegawai yang berjalan
+ * masuk area tidak menunggu 60 detik / 15 m.
  */
 function perluCek(p: { latitude: number; longitude: number; akurasi: number | null }): boolean {
-  if (!posisiPutusan) return true
+  if (!posisiPutusan || !cek.value) return true
+  if (cek.value.wajib_geofence && !cek.value.dalam_radius) return true
   if (Date.now() - cekTerakhir >= UMUR_PUTUSAN_MS - 500) return true
   if (jarakMeter(posisiPutusan, p) > GESER_CEK_M) return true
   const a = posisiPutusan.akurasi
