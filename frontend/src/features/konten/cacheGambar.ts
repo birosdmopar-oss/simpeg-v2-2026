@@ -9,6 +9,9 @@
  *   berkali-kali dalam satu sesi mengunduh tiap gambar sekali. Dikosongkan (object URL di-revoke) saat sesi berakhir
  *   (`clearSession()` → `lupakanSemuaSimpanan()`) dan saat konten diubah dari halaman kelola (`kelola.service`).
  *
+ * Kunci cache = `gambar_url` lengkap termasuk penanda versi `?v=…` dari server (CR-330 R1): berkas diganti → alamat baru →
+ * unduhan baru, tanpa menunggu sesi berakhir. Object URL versi lama dilepas saat cache dikosongkan.
+ *
  * `GambarKonten` anak memakai cache lewat inject; tanpa penyedia ia memuat dan melepas object URL sendiri seperti sebelumnya.
  */
 import { type InjectionKey, inject, onBeforeUnmount, provide } from 'vue'

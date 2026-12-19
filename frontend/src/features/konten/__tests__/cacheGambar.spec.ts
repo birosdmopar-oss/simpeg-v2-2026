@@ -19,7 +19,7 @@ import { createPinia, setActivePinia } from 'pinia'
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { resetAntreanDialog } from '@/shared/composables/antreanDialog'
-import { lupakanSemuaSimpanan } from '@/shared/services/masterOptionsCache'
+import { lupakanSemuaSimpanan, lupakanSimpanan } from '@/shared/services/masterOptionsCache'
 
 import { buatCacheGambar, kosongkanCacheGambarSesi } from '../cacheGambar'
 import BannerCarousel from '../components/BannerCarousel.vue'
@@ -152,6 +152,36 @@ describe('CR-330 — cache gambar banner tingkat sesi', () => {
     expect(URL.createObjectURL).toHaveBeenCalledTimes(1)
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:uji-1')
     w.unmount()
+  })
+
+  it('CR-330 R1: penanda versi (?v) bagian dari kunci cache — v sama tidak mengunduh ulang, v berubah mengunduh gambar baru', async () => {
+    const versi = (v: string) => [{ id: '1', gambar_url: `/konten/banner/1/gambar?v=${v}`, url: null, keterangan: 'Banner 1' }]
+    const buka = async (v: string) => {
+      vi.mocked(kontenService.bannerAktif).mockResolvedValue(versi(v))
+      lupakanSimpanan('beranda:konten:') // daftar banner segar lagi (CR-323), gambar sesi TIDAK dikosongkan
+      const w = mount(BannerCarousel, { attachTo: document.body })
+      await flushPromises()
+      return w
+    }
+
+    const a = await buka('aaaaaaaaaaaa')
+    const srcA = a.get('img').attributes('src')
+    a.unmount()
+    ;(await buka('aaaaaaaaaaaa')).unmount()
+    expect(gambarBlob.mock.calls.map((c) => c[0])).toEqual(['/konten/banner/1/gambar?v=aaaaaaaaaaaa'])
+
+    // Admin mengganti berkas: daftar banner segar membawa v baru → unduhan baru untuk alamat ber-v baru.
+    const b = await buka('bbbbbbbbbbbb')
+    expect(gambarBlob.mock.calls.map((c) => c[0])).toEqual(['/konten/banner/1/gambar?v=aaaaaaaaaaaa', '/konten/banner/1/gambar?v=bbbbbbbbbbbb'])
+    expect(b.get('img').attributes('src')).not.toBe(srcA)
+    b.unmount()
+
+    // Object URL versi lama dilepas saat cache sesi dikosongkan (bersama yang baru).
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled()
+    kosongkanCacheGambarSesi()
+    await flushPromises()
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith(srcA)
+    expect(URL.revokeObjectURL).toHaveBeenCalledTimes(2)
   })
 
   it('popup tetap memakai cache milik komponen (di-revoke saat dialog dilepas), bukan cache sesi', async () => {
