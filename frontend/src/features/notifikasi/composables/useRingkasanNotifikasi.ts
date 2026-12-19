@@ -85,6 +85,14 @@ export function useRingkasanNotifikasi(): {
   return { ringkasan: readonly(ringkasan), total: computed(() => totalRingkasan(ringkasan.value)), muatUlang }
 }
 
+/**
+ * CR-325: segarkan angka lonceng sekarang (mis. sesudah menyetujui/menolak pengajuan, supaya "Butuh approval" turun tanpa
+ * menunggu polling). Aman dipanggil dari mana saja (bukan dari setup): tidak mendaftarkan pemakai/polling baru.
+ */
+export function segarkanRingkasanNotifikasi(): Promise<void> {
+  return muatUlang()
+}
+
 /** Hanya untuk test & saat logout: lupakan ringkasan dan hentikan polling. */
 export function resetRingkasanNotifikasi(): void {
   berhenti()

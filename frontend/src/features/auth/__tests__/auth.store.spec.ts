@@ -3,6 +3,7 @@
  */
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { effectScope, type EffectScope } from 'vue'
 
 import { AxiosError } from 'axios'
 
@@ -10,11 +11,16 @@ vi.mock('../services/auth.service', () => ({
   authService: { me: vi.fn(), login: vi.fn(), logout: vi.fn(), changePassword: vi.fn() },
 }))
 
+vi.mock('@/features/notifikasi/services/notifikasi.service', () => ({ notifikasiService: { ringkasan: vi.fn() } }))
+
 import { ambilFolderArsip, kosongkanFolderArsip, simpanFolderArsip } from '@/features/kepegawaian/arsip.cache'
 import { catatObjectUrlArsip } from '@/features/kepegawaian/arsip.popup'
 import type { ArsipFolderResponse } from '@/features/kepegawaian/arsip.types'
 
+import { notifikasiService } from '@/features/notifikasi/services/notifikasi.service'
+import { resetRingkasanNotifikasi, totalRingkasan, useRingkasanNotifikasi } from '@/features/notifikasi/composables/useRingkasanNotifikasi'
 import { keadaanSidebar, resetKeadaanSidebar } from '@/shared/layouts/sidebarState'
+import { simpanSementara } from '@/shared/services/masterOptionsCache'
 
 import { authService } from '../services/auth.service'
 import { useAuthStore } from '../stores/auth.store'
@@ -197,5 +203,88 @@ describe('useAuthStore — keadaan sidebar per sesi (CR-200 R1 P2)', () => {
     expect(store.status).toBe('guest')
     expect(keadaanSidebar.gulirNav).toBe(0)
     expect(keadaanSidebar.submenuTerbuka.size).toBe(0)
+  })
+})
+
+describe('useAuthStore — data sesi dibersihkan di semua jalur (CR-325)', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.mocked(authService.me).mockReset()
+    vi.mocked(authService.login).mockReset()
+    vi.mocked(authService.logout).mockReset()
+    vi.mocked(authService.changePassword).mockReset()
+    resetRingkasanNotifikasi()
+  })
+
+  let scope: EffectScope
+  let ringkasanA: ReturnType<typeof useRingkasanNotifikasi>['ringkasan']
+
+  /** Isi cache opsi/konten per sesi dan angka lonceng "akun A". */
+  async function isiDataAkunA(): Promise<void> {
+    await simpanSementara('uji:cr325', async () => ['milik-A'])
+    vi.mocked(notifikasiService.ringkasan).mockResolvedValue({ notifikasi_belum_dibaca: 3, butuh_approval: 4, akses_approval: true, berita_belum_dibaca: 0, tiket_belum_dibaca: null, diperbarui_at: 'x' } as never)
+    scope = effectScope()
+    scope.run(() => {
+      ringkasanA = useRingkasanNotifikasi().ringkasan
+    })
+    await vi.waitFor(() => expect(totalRingkasan(ringkasanA.value as never)).toBe(7))
+  }
+
+  async function adaSimpananAkunA(): Promise<boolean> {
+    const baru = vi.fn(async () => ['milik-B'])
+    const hasil = await simpanSementara('uji:cr325', baru)
+    return hasil[0] === 'milik-A'
+  }
+
+  const JALUR: Array<[string, (store: ReturnType<typeof useAuthStore>) => Promise<void>]> = [
+    [
+      'sesi habis (refresh/me gagal 401)',
+      async (store) => {
+        vi.mocked(authService.me).mockRejectedValue(apiError(401))
+        await store.fetchCurrentUser()
+      },
+    ],
+    [
+      'Keluar',
+      async (store) => {
+        vi.mocked(authService.logout).mockResolvedValue(undefined)
+        await store.logout()
+      },
+    ],
+    [
+      'ganti password',
+      async (store) => {
+        vi.mocked(authService.changePassword).mockResolvedValue(undefined)
+        await store.changePassword({} as never)
+      },
+    ],
+  ]
+
+  for (const [nama, jalan] of JALUR) {
+    it(`${nama}: cache per sesi kosong dan angka lonceng akun sebelumnya hilang`, async () => {
+      await isiDataAkunA()
+      expect(await adaSimpananAkunA()).toBe(true)
+
+      await jalan(useAuthStore())
+
+      expect(await adaSimpananAkunA()).toBe(false)
+      expect(totalRingkasan(ringkasanA.value as never)).toBe(0)
+      scope.stop()
+    })
+  }
+
+  it('login akun B sesudah sesi A habis di tab yang sama: opsi dimuat ulang, bukan milik A', async () => {
+    await isiDataAkunA()
+    vi.mocked(authService.me).mockRejectedValue(apiError(401))
+    vi.mocked(authService.login).mockResolvedValue({ user: user(Role.PEGAWAI), access_expires_at: 1 } as never)
+    const store = useAuthStore()
+    await store.fetchCurrentUser()
+    await store.login({ username: 'b', password: 'p' } as never)
+
+    const dimuat = vi.fn(async () => ['milik-B'])
+    expect(await simpanSementara('uji:cr325', dimuat)).toEqual(['milik-B'])
+    expect(dimuat).toHaveBeenCalledTimes(1)
+    expect(totalRingkasan(ringkasanA.value as never)).toBe(0)
+    scope.stop()
   })
 })
