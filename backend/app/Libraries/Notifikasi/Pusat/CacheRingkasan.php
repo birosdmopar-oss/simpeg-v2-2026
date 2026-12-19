@@ -26,6 +26,9 @@ final class CacheRingkasan
 
     private const SEMUA_JENIS = [self::JENIS_NOTIFIKASI, self::JENIS_TIKET];
 
+    /** @var array<string, true> NIP penerima yang cache-nya dibuang sesudah commit */
+    private static array $nipTertunda = [];
+
     public function __construct(private readonly ?CacheService $cache = null)
     {
     }
@@ -45,6 +48,7 @@ final class CacheRingkasan
             return $hitung();
         }
 
+        \App\Libraries\Database\SesudahCommit::jalankanBilaBebas();
         $sidik = self::sidik($auth);
 
         try {
@@ -76,6 +80,27 @@ final class CacheRingkasan
         foreach (self::SEMUA_JENIS as $jenis) {
             $this->buang(self::kunci($jenis, $auth->nip(), $auth->idPengguna()));
         }
+    }
+
+    /**
+     * CR-326: buang angka lonceng penerima SESUDAH transaksi pengirim selesai (dulu langsung, sebelum commit: poll di antaranya
+     * bisa menyimpan lagi angka lama sampai TTL). NIP dikumpulkan; dijalankan {@see SesudahCommit}.
+     */
+    public static function lupakanNipSesudahCommit(?\CodeIgniter\Database\BaseConnection $db, string ...$nips): void
+    {
+        foreach ($nips as $nip) {
+            self::$nipTertunda[$nip] = true;
+        }
+
+        if (self::$nipTertunda === []) {
+            return;
+        }
+
+        \App\Libraries\Database\SesudahCommit::jalankan($db, 'ringkasan-lonceng', static function (): void {
+            $nips              = array_map('strval', array_keys(self::$nipTertunda));
+            self::$nipTertunda = [];
+            (new self())->lupakanNip(...$nips);
+        });
     }
 
     /**

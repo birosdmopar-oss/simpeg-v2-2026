@@ -18,13 +18,14 @@ use Throwable;
  * tampil untuk satker lain. TTL 900 detik menjadi pengaman untuk jalur tulis yang tidak lewat titik invalidasi
  * (koreksi NIP `NipCascadeService` tidak disentuh paket ini; koreksi NIP tidak mengubah agregat).
  *
- * Titik invalidasi (semua `invalidateMatching('dashboard_stat_*')`):
- *  (a) listener `Events::on(RiwayatEngine::EVENT_NOTIFIKASI, [StatistikCache::class, 'invalidasiDariEvent'])` di
- *      `Config\Events` — setiap transisi riwayat/snapshot;
- *  (b) hook `afterInsert/afterUpdate/afterDelete` `PegawaiModel::invalidasiStatistik()` — tulis tabel `pegawai`
- *      (termasuk `SiklusPegawai`, yang menulis lewat `PegawaiModel`).
- * Jalur tulis lain (mis. `RiwayatEngine::tambah` alur Admin yang langsung Disetujui tanpa event, koreksi NIP) diterima
- * basi paling lama TTL (keputusan reviewer CR 21-10-2026; PRD §13 pertanyaan terbuka).
+ * CR-326: awalan `dashboard_stat_` kini HANYA statistik (Ulang Tahun/Struktur/Dokumen punya awalan sendiri). Titik invalidasi
+ * lewat `App\Libraries\Dashboard\InvalidasiCacheDomain`, dijalankan sesudah commit:
+ *  (a) `SnapshotSync::sinkronkan()` untuk jenis riwayat `kp`, `jabatan`, `pendidikan`, `skp-periodik` — termasuk admin tambah/ubah
+ *      langsung Disetujui dan hapus baris Disetujui (dulu lewat event riwayat, yang tidak terpicu di jalur itu);
+ *  (b) hook `PegawaiModel`: insert/delete, dan update kolom yang dibaca statistik (status, jenis pegawai, jenis kelamin, agama,
+ *      tgl lahir);
+ *  (c) sinkron BKN `riwayat_skp_periodik` dan koreksi NIP.
+ * Tulis `pegawai` lewat query builder (bukan model) tidak membuang cache; basi paling lama TTL.
  * Kegagalan cache (mis. folder tidak bisa ditulis) hanya dicatat ke log; respons tidak berubah.
  */
 final class StatistikCache
@@ -80,16 +81,6 @@ final class StatistikCache
         } catch (Throwable $e) {
             log_message('warning', '[dashboard] invalidasi cache statistik gagal: {msg}', ['msg' => $e->getMessage()]);
         }
-    }
-
-    /**
-     * Listener event riwayat (`RiwayatEngine::EVENT_NOTIFIKASI`); isi payload tidak dipakai — semua tipe memicu.
-     *
-     * @param array<string, mixed> $payload
-     */
-    public static function invalidasiDariEvent(array $payload = []): void
-    {
-        self::invalidasi();
     }
 
     /**

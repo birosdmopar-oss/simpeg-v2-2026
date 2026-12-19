@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Libraries\Dashboard\Beranda;
 
 use App\Libraries\CacheService;
-use App\Libraries\Dashboard\Statistik\StatistikCache;
 use App\Libraries\Integrasi\Stat\PenyajiStat;
 use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use CodeIgniter\Database\BaseConnection;
@@ -32,8 +31,11 @@ final class UlangTahunBeranda
 
     public const BESOK = 'besok';
 
-    /** Memakai awalan `dashboard_stat_` agar ikut terhapus oleh {@see StatistikCache::invalidasi()} (satu pola, tanpa titik invalidasi baru). */
-    public const PREFIKS = 'dashboard_stat_ultah_';
+    /**
+     * CR-326: awalan sendiri (dulu `dashboard_stat_ultah_`); dibuang terarah lewat
+     * {@see \App\Libraries\Dashboard\InvalidasiCacheDomain} (tgl lahir/nama/foto/status pegawai, jabatan).
+     */
+    public const PREFIKS = 'beranda_ultah_';
 
     public const TTL = 3600;
 
@@ -56,6 +58,8 @@ final class UlangTahunBeranda
             $this->nipDikecualikan(),
             $this->config->labelJabatanNipSatu,
         ], JSON_THROW_ON_ERROR)), 0, 12);
+
+        \App\Libraries\Database\SesudahCommit::jalankanBilaBebas($this->db);
 
         /** @var list<array<string, mixed>> */
         return $this->cache->remember(

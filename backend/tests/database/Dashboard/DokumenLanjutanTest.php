@@ -200,7 +200,7 @@ final class DokumenLanjutanTest extends DatabaseTestCase
             // Data baru tanpa invalidasi belum terlihat (≤ TTL); invalidasi statistik membuangnya.
             $d = $this->pnsCpns('2024-06-01', ['nama' => 'Kgb Baru']);
             $this->assertSame(3, $this->data($super, 'kgb')['total']);
-            \App\Libraries\Dashboard\Statistik\StatistikCache::invalidasi();
+            \App\Libraries\Dashboard\InvalidasiCacheDomain::buang(\App\Libraries\Dashboard\InvalidasiCacheDomain::DOKUMEN); // CR-326: awalan dokumen sendiri
             $this->assertContains($d, array_column($this->data($super, 'kgb')['items'], 'nip'));
             $this->assertNotContains($c, array_column($this->data($this->adminSatker(), 'kgb')['items'], 'nip'));
         } finally {

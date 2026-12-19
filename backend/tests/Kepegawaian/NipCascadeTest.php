@@ -91,6 +91,24 @@ final class NipCascadeTest extends DatabaseTestCase
         $this->assertSame([[1, self::NIP_BARU, 1, null], [10, $lama, 1, $idRwy], [1, $lama, 2, null]], $ch);
     }
 
+    /**
+     * CR-326: koreksi NIP (pegawai, snapshot, dan riwayat lewat builder) membuang keempat cache domain sesudah commit.
+     */
+    public function testKoreksiNipMembuangKeempatCacheDomain(): void
+    {
+        [$lama, $super] = $this->siapkan();
+        $cache          = new \App\Libraries\CacheService(new \CodeIgniter\Test\Mock\MockCache(), '');
+        \Config\Services::injectMock('cacheService', $cache);
+
+        try {
+            $this->sisaCacheDomain($cache, true);
+            (new NipCascadeService())->koreksi($super, $lama, self::NIP_BARU);
+            $this->assertSame([], $this->sisaCacheDomain($cache));
+        } finally {
+            \Config\Services::resetSingle('cacheService');
+        }
+    }
+
     public function testCascadeSeluruhTabelRegistryDalamSatuTransaksi(): void
     {
         [$lama, $super] = $this->siapkan();
@@ -632,5 +650,30 @@ final class NipCascadeTest extends DatabaseTestCase
         } catch (ValidationException $e) {
             $this->assertArrayHasKey($field, $e->getErrors());
         }
+    }
+
+    /**
+     * @return list<string> domain cache (CR-326) yang kuncinya masih ada sesudah antrean sesudah-commit dijalankan
+     */
+    private function sisaCacheDomain(\App\Libraries\CacheService $cache, bool $isi = false): array
+    {
+        $kunci = [
+            'statistik' => \App\Libraries\Dashboard\Statistik\StatistikCache::PREFIKS . 'uji',
+            'ultah'     => \App\Libraries\Dashboard\Beranda\UlangTahunBeranda::PREFIKS . 'uji',
+            'struktur'  => \App\Libraries\Kepegawaian\Struktur\StrukturService::PREFIKS_CACHE . 'uji',
+            'dokumen'   => \App\Libraries\Dashboard\Dokumen\DokumenService::PREFIKS_CACHE . 'uji',
+        ];
+
+        if ($isi) {
+            foreach ($kunci as $k) {
+                $cache->set($k, ['x' => 1], 900);
+            }
+
+            return array_keys($kunci);
+        }
+
+        \App\Libraries\Database\SesudahCommit::jalankanBilaBebas($this->db);
+
+        return array_keys(array_filter($kunci, static fn (string $k): bool => $cache->get($k) !== null));
     }
 }

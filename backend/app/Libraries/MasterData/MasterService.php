@@ -97,6 +97,9 @@ class MasterService
 
     private BaseConnection $db;
 
+    /** CR-326: master yang dibaca bagan Struktur (`StrukturService::susunPohon`). */
+    private const TABEL_STRUKTUR = ['unit', 'satker', 'jabatan', 'periode_struktur_jabatan', 'jabatan_koordinasi', 'struktur_jabatan'];
+
     public function __construct(
         private MasterRegistry $registry,
         private CacheService $cache,
@@ -1541,6 +1544,11 @@ class MasterService
     private function invalidate(MasterDefinition $def): void
     {
         $this->cache->invalidateMatching("master_opt_{$def->key}_*");
+
+        // CR-326: bagan Struktur membaca nama/urutan unit, satker, jabatan, dan periode struktur → dibuang sesudah commit.
+        if (in_array($def->table, self::TABEL_STRUKTUR, true)) {
+            \App\Libraries\Dashboard\InvalidasiCacheDomain::tandai($this->db, \App\Libraries\Dashboard\InvalidasiCacheDomain::STRUKTUR);
+        }
 
         foreach ($this->registry->all() as $other) {
             if ($other->statusChain && in_array($def->key, $this->registry->ancestorsOf($other), true)) {

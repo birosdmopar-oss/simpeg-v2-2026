@@ -94,8 +94,11 @@ final class StrukturService implements StrukturServiceInterface
      */
     public const BULAN_AWAL = '2025-01';
 
-    /** Awalan kunci cache hasil bagan; memakai `dashboard_stat_` agar ikut terhapus oleh {@see StatistikCache::invalidasi()}. */
-    public const PREFIKS_CACHE = 'dashboard_stat_struktur_';
+    /**
+     * Awalan kunci cache hasil bagan. CR-326: awalan sendiri (dulu `dashboard_stat_struktur_`, ikut tersapu setiap invalidasi
+     * statistik); dibuang terarah lewat {@see \App\Libraries\Dashboard\InvalidasiCacheDomain}.
+     */
+    public const PREFIKS_CACHE = 'struktur_bagan_';
 
     /** TTL bulan berjalan (data jabatan bisa berubah hari ini) dan bulan lampau (hanya berubah lewat koreksi mundur). */
     public const TTL_BULAN_BERJALAN = 600;
@@ -110,7 +113,8 @@ final class StrukturService implements StrukturServiceInterface
     }
 
     /**
-     * Hapus seluruh cache bagan (mutasi jabatan, Plt/Plh). Aman dipanggil dari hook: kegagalan hanya dicatat.
+     * Hapus seluruh cache bagan (mutasi jabatan, Plt/Plh, master struktur, Web Config). Aman dipanggil dari hook: kegagalan hanya
+     * dicatat. Dari jalur tulis, pakai `InvalidasiCacheDomain::tandai()` (sesudah commit).
      */
     public static function invalidasi(?CacheService $cache = null): void
     {
@@ -146,6 +150,8 @@ final class StrukturService implements StrukturServiceInterface
             return $this->susunPohon($pilihan, $kunci, $bulan, $periode);
         }
 
+        // CR-326: pembuangan yang diantre sesudah commit dijalankan dulu sebelum membaca.
+        \App\Libraries\Database\SesudahCommit::jalankanBilaBebas($this->db);
         // CR-314: hasil bagan sama untuk semua akun; layar dan PDF berbagi cache ini. Kunci memuat unit/satker, tanggal acuan, dan periode.
         $ttl = $bulan === substr(TanggalBisnis::hariIni(), 0, 7) ? self::TTL_BULAN_BERJALAN : self::TTL_BULAN_LAMPAU;
 

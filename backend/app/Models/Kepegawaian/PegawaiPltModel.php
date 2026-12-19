@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Models\Kepegawaian;
 
-use App\Libraries\Kepegawaian\Struktur\StrukturService;
 use App\Models\BaseAuditableModel;
 
 /**
@@ -40,7 +39,7 @@ class PegawaiPltModel extends BaseAuditableModel
      */
     public function invalidasiStruktur(array $eventData): array
     {
-        StrukturService::invalidasi();
+        \App\Libraries\Dashboard\InvalidasiCacheDomain::tandai($this->db, \App\Libraries\Dashboard\InvalidasiCacheDomain::STRUKTUR); // CR-326: sesudah commit
 
         return $eventData;
     }

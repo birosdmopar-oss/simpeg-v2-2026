@@ -110,6 +110,9 @@ final class DokumenService
 
     private ?StatistikService $statistik = null;
 
+    /** CR-326: awalan cache populasi daftar (dulu `dashboard_stat_dok_`). */
+    public const PREFIKS_CACHE = 'dokumen_populasi_';
+
     public function __construct(
         private readonly ?BaseConnection $db = null,
         private readonly ?PegawaiScopeInterface $scope = null,
@@ -491,8 +494,9 @@ final class DokumenService
     /**
      * CR-320 (audit optimasi 17-12 P3): populasi penuh daftar yang disaring/diurut di PHP di-cache supaya pindah halaman tidak
      * memuat ulang seluruh populasi. Kunci = jenis + lingkup + segmen scope akun ({@see StatistikCache::segmenScope()}, hasil satu
-     * satker tidak pernah tampil untuk satker lain) + tanggal bisnis + sidik filter & cari; berprefiks `dashboard_stat_` sehingga
-     * dibuang oleh invalidasi statistik (event riwayat, tulis `pegawai`). Hanya jalur daftar JSON; unduhan tetap membaca langsung.
+     * satker tidak pernah tampil untuk satker lain) + tanggal bisnis + sidik filter & cari. CR-326: awalan sendiri
+     * {@see self::PREFIKS_CACHE} (dulu `dashboard_stat_dok_`), dibuang terarah lewat `InvalidasiCacheDomain` (riwayat
+     * kp/jabatan/pendidikan/kgb/diklat/tanda jasa/alamat dan kolom pegawai yang dibaca). Hanya jalur daftar JSON; unduhan tetap membaca langsung.
      * Galat cache tidak menggagalkan permintaan.
      *
      * @param array<string, mixed>                   $filter
@@ -508,7 +512,8 @@ final class DokumenService
             return $muat();
         }
 
-        $kunci = StatistikCache::PREFIKS . 'dok_' . $jenis . '_' . $lingkup->tipe . '_' . ($lingkup->id ?? 0) . '_' . StatistikCache::segmenScope($auth)
+        \App\Libraries\Database\SesudahCommit::jalankanBilaBebas($this->db);
+        $kunci = self::PREFIKS_CACHE . $jenis . '_' . $lingkup->tipe . '_' . ($lingkup->id ?? 0) . '_' . StatistikCache::segmenScope($auth)
             . '_' . str_replace('-', '', $hariIni) . '_' . md5((string) json_encode([$filter, trim($search)]));
 
         $cache = Services::cacheService();

@@ -86,8 +86,8 @@ class Dashboard extends BaseConfig
 
     /**
      * CR-320 (audit optimasi 17-12 P3): masa cache populasi penuh daftar Dokumen F-09 yang disaring/diurut di PHP (Pensiun,
-     * KP, KGB, Tanda Jasa, Alamat Struktural, Masa Kerja) per (jenis, lingkup, filter, cari, segmen scope, tanggal). Kunci berprefiks
-     * `dashboard_stat_` sehingga ikut invalidasi statistik (event riwayat + tulis pegawai). 0 = tanpa cache (bawaan PHPUnit).
+     * KP, KGB, Tanda Jasa, Alamat Struktural, Masa Kerja) per (jenis, lingkup, filter, cari, segmen scope, tanggal). CR-326: awalan
+     * `dokumen_populasi_`, dibuang terarah lewat `InvalidasiCacheDomain`. 0 = tanpa cache (bawaan PHPUnit).
      */
     public int $ttlDokumenDetik = 900;
 
