@@ -62,6 +62,17 @@ final class LkhService implements LkhServiceInterface
     public const REVISI    = 3;
     public const DIHAPUS   = 10;
 
+    /**
+     * Predikat positif (CR-328): domain `status` dikunci CHECK `chk_riwayat_lckh_status` = {0,1,2,3,10}, sehingga
+     * `status != 10` ≡ IN (0,1,2,3) dan `NOT IN (2,10)` ≡ IN (0,1,3). Bentuk IN memakai indeks DBV-039
+     * (nip|nip_atasan, status, tgl_laporan) untuk rentang tanggal.
+     */
+    private const STATUS_TAMPIL       = [self::MENUNGGU, self::DISETUJUI, self::DITOLAK, self::REVISI];
+    private const STATUS_AKTIF_DAFTAR = [self::MENUNGGU, self::DISETUJUI, self::REVISI];
+
+    /** Kolom daftar: tanpa MEDIUMTEXT yang tak dipakai respons daftar (output, jumlah_diselesaikan, jam_*). */
+    private const KOLOM_DAFTAR = 'id_riwayat_lckh, nip, nama, unit, satker, tgl_laporan, nip_atasan, nama_atasan, status, catatan, kegiatan';
+
     /** @var list<int> */
     public const ROLE_LKH = [Role::SUPER_ADMIN, Role::PEGAWAI, Role::ADMIN_SATKER, Role::PTT, Role::PPPK];
 
@@ -93,8 +104,9 @@ final class LkhService implements LkhServiceInterface
         $nip              = $this->nipSasaran($auth, $filter['nip'] ?? null, false);
         [$page, $perPage] = $this->halaman(ListQuery::from($filter, ['page', 'per_page']));
 
-        $builder = $this->db()->table('riwayat_lckh')->where('nip', $nip)->whereNotIn('status', [self::DITOLAK, self::DIHAPUS]);
+        $builder = $this->db()->table('riwayat_lckh')->where('nip', $nip)->whereIn('status', self::STATUS_AKTIF_DAFTAR);
         $total   = $builder->countAllResults(false);
+        $builder->select(self::KOLOM_DAFTAR);
         // Legacy list(): Revisi lalu Menunggu (tanggal naik), lalu Disetujui (tanggal turun).
         $rows = $builder
             ->orderBy('CASE status WHEN 3 THEN 0 WHEN 0 THEN 1 ELSE 2 END', 'ASC', false)
@@ -117,13 +129,15 @@ final class LkhService implements LkhServiceInterface
         $query            = ListQuery::from($filter, ['page', 'per_page', 'search', 'status']);
         [$page, $perPage] = $this->halaman($query);
 
-        $builder = $this->db()->table('riwayat_lckh')->where('nip_atasan', $nipSaya === '' ? '-' : $nipSaya)->where('status !=', self::DIHAPUS);
+        $builder = $this->db()->table('riwayat_lckh')->where('nip_atasan', $nipSaya === '' ? '-' : $nipSaya);
         // Jebakan (dijaga CR-184): `status` TIDAK dikirim = Menunggu (antrean legacy), sedangkan `status=` kosong = semua.
         // ListQuery::string() menyamakan keduanya, jadi keberadaan key dibaca dari $filter mentah. Nilai di luar 0..3 = semua (tanpa 422).
         $status = array_key_exists('status', $filter) ? $query->string('status') : (string) self::MENUNGGU;
 
         if (in_array($status, ['0', '1', '2', '3'], true)) {
             $builder->where('status', (int) $status);
+        } else {
+            $builder->whereIn('status', self::STATUS_TAMPIL);
         }
 
         foreach (['ds' => '>=', 'de' => '<='] as $k => $op) {
@@ -139,7 +153,7 @@ final class LkhService implements LkhServiceInterface
         }
 
         $total = $builder->countAllResults(false);
-        $rows  = $builder->orderBy('tgl_laporan', 'ASC')->orderBy('id_riwayat_lckh', 'ASC')->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
+        $rows  = $builder->select(self::KOLOM_DAFTAR)->orderBy('tgl_laporan', 'ASC')->orderBy('id_riwayat_lckh', 'ASC')->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
 
         return [
             'items' => array_map(fn (array $r): array => $this->bentuk($r, $auth), $rows),
@@ -401,7 +415,7 @@ final class LkhService implements LkhServiceInterface
         if ($bawahan !== []) {
             $rows = $this->db()->table('riwayat_lckh')->select('nip, status, COUNT(*) AS n', false)
                 ->whereIn('nip', array_keys($bawahan))->where('tgl_laporan >=', $awal)->where('tgl_laporan <=', $akhir)
-                ->where('status !=', self::DIHAPUS)->groupBy(['nip', 'status'])->get()->getResultArray();
+                ->whereIn('status', self::STATUS_TAMPIL)->groupBy(['nip', 'status'])->get()->getResultArray();
 
             foreach ($rows as $r) {
                 $jumlah[(string) $r['nip']][(int) $r['status']] = (int) $r['n'];
@@ -435,7 +449,7 @@ final class LkhService implements LkhServiceInterface
         }
 
         $rows = $this->db()->table('riwayat_lckh')->where('nip', $nip)->where('tgl_laporan >=', $awal)->where('tgl_laporan <=', $akhir)
-            ->where('status !=', self::DIHAPUS)->orderBy('tgl_laporan', 'ASC')->orderBy('id_riwayat_lckh', 'ASC')->get()->getResultArray();
+            ->whereIn('status', self::STATUS_TAMPIL)->select(self::KOLOM_DAFTAR)->orderBy('tgl_laporan', 'ASC')->orderBy('id_riwayat_lckh', 'ASC')->get()->getResultArray();
 
         return [
             'bulan'   => $bulan,
@@ -517,7 +531,7 @@ final class LkhService implements LkhServiceInterface
 
         // [V2] + pegawai yang LKH-nya pada rentang itu diajukan ke pemanggil.
         $lckh = array_column($db->table('riwayat_lckh')->distinct()->select('nip')->where('nip_atasan', $saya)
-            ->where('tgl_laporan >=', $awal)->where('tgl_laporan <=', $akhir)->where('status !=', self::DIHAPUS)
+            ->where('tgl_laporan >=', $awal)->where('tgl_laporan <=', $akhir)->whereIn('status', self::STATUS_TAMPIL)
             ->get()->getResultArray(), 'nip');
         $nip = array_values(array_unique(array_map('strval', [...$nip, ...$lckh])));
 
@@ -600,7 +614,7 @@ final class LkhService implements LkhServiceInterface
                 . ' s/d ' . TanggalBisnis::formatIndonesia($hariIni) . '. Silahkan gunakan tanggal laporan yang valid.');
         }
 
-        $ada = $this->db()->table('riwayat_lckh')->where('nip', $nip)->where('tgl_laporan', $tanggal)->whereNotIn('status', [self::DITOLAK, self::DIHAPUS]);
+        $ada = $this->db()->table('riwayat_lckh')->where('nip', $nip)->where('tgl_laporan', $tanggal)->whereIn('status', self::STATUS_AKTIF_DAFTAR);
 
         if ($lama !== null) {
             $ada->where('id_riwayat_lckh !=', (int) $lama['id_riwayat_lckh']);
@@ -745,7 +759,8 @@ final class LkhService implements LkhServiceInterface
     {
         $kolom = [];
 
-        foreach (self::KOLOM_KEGIATAN as $k) {
+        // Daftar (non-lengkap) hanya memuat `kegiatan` untuk menghitung `jumlah`; kolom lain tak dipilih (CR-328).
+        foreach ($lengkap ? self::KOLOM_KEGIATAN : ['kegiatan'] as $k) {
             $kolom[$k] = json_decode((string) ($r[$k] ?? '[]'), true);
             $kolom[$k] = is_array($kolom[$k]) ? array_values($kolom[$k]) : [];
         }

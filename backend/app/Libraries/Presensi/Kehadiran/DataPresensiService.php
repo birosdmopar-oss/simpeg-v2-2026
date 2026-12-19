@@ -74,8 +74,11 @@ final class DataPresensiService
             return $b;
         };
 
-        $total = $builder()->countAllResults();
-        $rows  = $builder()->select('p.nip, p.nama, p.glr_awal, p.glr_akhir, u.unit, s.satker')
+        // CR-328: join pmj/unit/satker (LEFT JOIN, kunci nip/PK) tidak mengubah jumlah baris; tanpa filter unit/satker COUNT tanpa join.
+        $total = ($q->filled('id_unit') || $q->filled('id_satker'))
+            ? $builder()->countAllResults()
+            : $this->hitungTanpaJoin($db, $auth, $q);
+        $rows = $builder()->select('p.nip, p.nama, p.glr_awal, p.glr_akhir, u.unit, s.satker')
             ->orderBy('p.nama')->orderBy('p.nip')->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
 
         return [
@@ -165,6 +168,19 @@ final class DataPresensiService
     private function scope(): PegawaiScope
     {
         return $this->scope ?? new PegawaiScope($this->db);
+    }
+
+    private function hitungTanpaJoin(BaseConnection $db, AuthContext $auth, ListQuery $q): int
+    {
+        $b = $db->table('pegawai p');
+        $this->scope()->terapkanKeQuery($b, $auth, 'p.nip');
+
+        if ($q->filled('search')) {
+            $cari = ListQuery::likeLiteral($db, $q->string('search'));
+            $b->groupStart()->like('p.nip', $cari, 'both', null, true)->orLike('p.nama', $cari, 'both', null, true)->groupEnd();
+        }
+
+        return $b->countAllResults();
     }
 
     private function koneksi(): BaseConnection

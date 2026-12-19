@@ -197,6 +197,42 @@ final class PegawaiEndpointTest extends DatabaseTestCase
         $this->assertStringContainsString('Baik', $isi);
     }
 
+    /**
+     * CR-328: total Daftar Pegawai tanpa pencarian/filter jabatan dihitung tanpa join jabatan/KP; angkanya identik dengan
+     * perhitungan langsung, dan dengan pencarian (jalur join) total tetap sama dengan jumlah baris.
+     */
+    public function testCr328TotalTanpaJoinSamaDenganHitungLangsung(): void
+    {
+        [, , $super] = $this->aktor(Role::SUPER_ADMIN);
+        $this->buatPegawai(['nama' => 'Hitung Tanpa Join A']);
+        $this->buatPegawai(['nama' => 'Hitung Tanpa Join B']);
+        $this->buatPegawai(['nama' => 'Hitung Tanpa Join C', 'status' => 2]);
+
+        $sql      = [];
+        $pencatat = static function ($query) use (&$sql): void {
+            $sql[] = (string) $query->getQuery();
+        };
+        Events::on('DBQuery', $pencatat);
+
+        try {
+            $semua = $this->json($this->asUser($super)->get('api/v1/pegawai?per_page=5'))['data'];
+        } finally {
+            Events::removeListener('DBQuery', $pencatat);
+        }
+
+        $this->assertSame($this->db->table('pegawai')->whereIn('status', [1, 2])->countAllResults(), $semua['total']);
+        $hitung = array_values(array_filter($sql, static fn (string $q): bool => str_contains($q, 'COUNT(') && str_contains($q, 'pegawai')));
+        $this->assertNotSame([], $hitung);
+        $this->assertSame([], array_values(array_filter($hitung, static fn (string $q): bool => str_contains($q, 'pegawai_mutasi_jabatan') || str_contains($q, 'pegawai_kp'))), 'COUNT tanpa join jabatan/KP');
+
+        $aktif = $this->json($this->asUser($super)->get('api/v1/pegawai?per_page=5&status=2'))['data'];
+        $this->assertSame($this->db->table('pegawai')->where('status', 2)->countAllResults(), $aktif['total']);
+
+        $cari = $this->json($this->asUser($super)->get('api/v1/pegawai?per_page=100&search=Hitung+Tanpa+Join'))['data'];
+        $this->assertSame(3, $cari['total']);
+        $this->assertCount(3, $cari['items']);
+    }
+
     public function testCr298PerPageSemuaMengembalikanSeluruhHasilDalamSatuHalaman(): void
     {
         [, , $super] = $this->aktor(Role::SUPER_ADMIN);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Presensi\Kehadiran;
 
 use App\Constants\Role;
+use CodeIgniter\Events\Events;
 use CodeIgniter\Test\FeatureTestTrait;
 use Config\Presensi;
 use Tests\Support\AuthTestTrait;
@@ -86,6 +87,35 @@ final class DataPresensiAdminTest extends DatabaseTestCase
         $this->assertSame([$this->dalam['nip']], $nip);
         $this->ambil($admin, "api/v1/presensi/pegawai/{$this->dalam['nip']}");
         $this->asUser($admin)->get("api/v1/presensi/pegawai/{$this->luar}")->assertStatus(403);
+    }
+
+    /** CR-328: total Data Presensi tanpa filter unit/satker dihitung tanpa join; angka identik dengan jalur join. */
+    public function testCr328TotalTanpaJoinIdentikDenganJoin(): void
+    {
+        $super = $this->akun(Role::ADMIN_VIEW_ESELON1);
+
+        $sql      = [];
+        $pencatat = static function ($query) use (&$sql): void {
+            $sql[] = (string) $query->getQuery();
+        };
+        Events::on('DBQuery', $pencatat);
+
+        try {
+            $tanpa = $this->ambil($super, 'api/v1/presensi/pegawai?per_page=100');
+        } finally {
+            Events::removeListener('DBQuery', $pencatat);
+        }
+
+        $hitung = array_values(array_filter($sql, static fn (string $q): bool => str_contains($q, 'COUNT(')));
+        $this->assertNotSame([], $hitung);
+        $this->assertSame([], array_values(array_filter($hitung, static fn (string $q): bool => str_contains($q, 'JOIN'))), 'COUNT tanpa join');
+        $this->assertSame($this->db->table('pegawai')->countAllResults(), $tanpa['total']);
+
+        $unit = $this->ambil($super, "api/v1/presensi/pegawai?per_page=100&id_unit={$this->dalam['id_unit']}");
+        $this->assertSame(count($unit['items']), $unit['total'], 'jalur join (filter unit) tetap benar');
+        $cari = $this->ambil($super, 'api/v1/presensi/pegawai?per_page=100&search=Hana+Dalam');
+        $this->assertSame([$this->dalam['nip']], array_column($cari['items'], 'nip'));
+        $this->assertSame(1, $cari['total']);
     }
 
     public function testRole4Dan5LihatSemuaRoleLain403(): void
