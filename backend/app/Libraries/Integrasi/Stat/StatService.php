@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Libraries\Integrasi\Stat;
 
 use App\Interfaces\Kepegawaian\StorageAdapterInterface;
+use App\Libraries\Integrasi\CacheIntegrasi;
 use CodeIgniter\Database\BaseConnection;
 use Throwable;
 
@@ -201,17 +202,18 @@ final class StatService
         $tahun = (int) substr($hariIni, 0, 4);
         $kelas = new RekomendasiPensiun($hariIni);
 
+        // CR-327: baris populasi mentah (tanpa tanggal) di-cache domain stat; perhitungan per tanggal tetap di bawah.
         /** @var list<array<string, mixed>> $rows */
-        $rows = $this->db->table('pegawai peg')
-            ->select('peg.nip, peg.glr_awal, peg.nama, peg.glr_akhir, peg.tgl_lahir, '
+        $rows = CacheIntegrasi::ingat($this->db, CacheIntegrasi::STAT, 'pensiun', fn (): array => $this->db->table('pegawai peg')
+                ->select('peg.nip, peg.glr_awal, peg.nama, peg.glr_akhir, peg.tgl_lahir, '
                 . 'pmj.jabatan, pmj.tmtsk AS tmtsk_jabatan, pmj.id_group_jabatan, pmj.id_sub_group_jabatan, pmj.id_unit, pmj.id_satker, pmj.satker, '
                 . 'jab.umur_pensiun')
-            ->join('pegawai_mutasi_jabatan pmj', 'pmj.nip = peg.nip', 'inner') // [K] LE:1346-1372: hanya pegawai ber-snapshot jabatan
-            ->join('jabatan jab', 'jab.id_jabatan = pmj.id_jabatan', 'left')
-            ->where('peg.status', 1)
-            ->where('peg.id_jenis_pegawai', 1)
-            ->orderBy('peg.nip', 'ASC') // S1: deterministik sebelum usort
-            ->get()->getResultArray();
+                ->join('pegawai_mutasi_jabatan pmj', 'pmj.nip = peg.nip', 'inner') // [K] LE:1346-1372: hanya pegawai ber-snapshot jabatan
+                ->join('jabatan jab', 'jab.id_jabatan = pmj.id_jabatan', 'left')
+                ->where('peg.status', 1)
+                ->where('peg.id_jenis_pegawai', 1)
+                ->orderBy('peg.nip', 'ASC') // S1: deterministik sebelum usort
+                ->get()->getResultArray());
 
         $daftar = [];
 
@@ -277,20 +279,21 @@ final class StatService
         $tahun = (int) substr($hariIni, 0, 4);
         $kelas = new RekomendasiKgb($hariIni);
 
+        // CR-327: baris populasi mentah di-cache domain stat.
         /** @var list<array<string, mixed>> $rows */
-        $rows = $this->db->table('pegawai peg')
-            ->select('peg.nip, peg.glr_awal, peg.nama, peg.glr_akhir, peg.id_jenis_pegawai, peg.jenis_pegawai, '
+        $rows = CacheIntegrasi::ingat($this->db, CacheIntegrasi::STAT, 'kgb', fn (): array => $this->db->table('pegawai peg')
+                ->select('peg.nip, peg.glr_awal, peg.nama, peg.glr_akhir, peg.id_jenis_pegawai, peg.jenis_pegawai, '
                 . 'pkgb.no_sk AS no_sk_last_kgb, pkgb.tmtsk AS tmtsk_kgb, pkgb.gaji_pokok AS gaji_last_kgb, '
                 . 'pcpns.tmtsk AS tmtsk_cpns, pkp.gol_ruang, '
                 . 'pmj.jabatan, pmj.id_sub_group_jabatan, pmj.id_unit, pmj.id_satker, pmj.satker, pmj.tmtsk AS tmtsk_pmj, pmj.gol_pppk')
-            ->join('pegawai_kgb pkgb', 'pkgb.nip = peg.nip', 'left')
-            ->join('pegawai_cpns pcpns', 'pcpns.nip = peg.nip', 'left')
-            ->join('pegawai_kp pkp', 'pkp.nip = peg.nip', 'left')
-            ->join('pegawai_mutasi_jabatan pmj', 'pmj.nip = peg.nip', 'left')
-            ->where('peg.status', 1)
-            ->whereIn('peg.id_jenis_pegawai', [1, 6])
-            ->orderBy('peg.nip', 'ASC')
-            ->get()->getResultArray();
+                ->join('pegawai_kgb pkgb', 'pkgb.nip = peg.nip', 'left')
+                ->join('pegawai_cpns pcpns', 'pcpns.nip = peg.nip', 'left')
+                ->join('pegawai_kp pkp', 'pkp.nip = peg.nip', 'left')
+                ->join('pegawai_mutasi_jabatan pmj', 'pmj.nip = peg.nip', 'left')
+                ->where('peg.status', 1)
+                ->whereIn('peg.id_jenis_pegawai', [1, 6])
+                ->orderBy('peg.nip', 'ASC')
+                ->get()->getResultArray());
 
         $daftar = [];
 
@@ -461,26 +464,30 @@ final class StatService
     {
         $kelas ??= $this->kelasKp($hariIni);
 
-        /** @var list<array<string, mixed>> $rows */
-        $rows = $this->db->table('pegawai peg')
-            ->select('peg.nip, peg.glr_awal, peg.nama, peg.glr_akhir, '
+        // CR-327: baris populasi mentah + TMT struktural terawal (tanpa tanggal) di-cache domain stat.
+        /** @var array{0: list<array<string, mixed>>, 1: array<string, array<int, string|null>>} $populasi */
+        $populasi = CacheIntegrasi::ingat($this->db, CacheIntegrasi::STAT, 'kp', function (): array {
+            $rows = $this->db->table('pegawai peg')
+                ->select('peg.nip, peg.glr_awal, peg.nama, peg.glr_akhir, '
                 . 'pkp.id_pangkat, pkp.gol_ruang, pkp.pangkat, pkp.tmtsk AS tmtsk_pangkat, pkp.id_jenis_kp, pkp.mker_th, pkp.mker_bl, pkp.gaji_pokok, '
                 . 'pk.`order` AS order_pangkat_old, '
                 . 'pmj.tmtsk AS tmtsk_jabatan, pmj.id_group_jabatan, pmj.group_jabatan, pmj.id_sub_group_jabatan, pmj.sub_group_jabatan, pmj.jabatan, pmj.id_unit, pmj.unit, pmj.id_satker, pmj.satker, pmj.kredit_jft, '
                 . 'ppen.tgl_lulus, ppen.jenjang_pendidikan_singkat, ppen.bidang_pendidikan, ppen.bidang_pendidikan_lain, ppen.updated_at AS lu_ppen, '
                 . 'jpen.jenjang_pendidikan')
-            ->join('pegawai_kp pkp', 'pkp.nip = peg.nip', 'left')
-            ->join('pangkat pk', 'pk.id_pangkat = pkp.id_pangkat', 'left')
-            ->join('pegawai_mutasi_jabatan pmj', 'pmj.nip = peg.nip', 'left')
-            ->join('pegawai_pendidikan ppen', 'ppen.nip = peg.nip', 'left')
-            ->join('jenjang_pendidikan jpen', 'jpen.id_jenjang_pendidikan = ppen.id_jenjang_pendidikan', 'left')
-            ->where('peg.status', 1)
-            ->where('peg.id_jenis_pegawai', 1)
-            ->orderBy('peg.nip', 'ASC')
-            ->get()->getResultArray();
+                ->join('pegawai_kp pkp', 'pkp.nip = peg.nip', 'left')
+                ->join('pangkat pk', 'pk.id_pangkat = pkp.id_pangkat', 'left')
+                ->join('pegawai_mutasi_jabatan pmj', 'pmj.nip = peg.nip', 'left')
+                ->join('pegawai_pendidikan ppen', 'ppen.nip = peg.nip', 'left')
+                ->join('jenjang_pendidikan jpen', 'jpen.id_jenjang_pendidikan = ppen.id_jenjang_pendidikan', 'left')
+                ->where('peg.status', 1)
+                ->where('peg.id_jenis_pegawai', 1)
+                ->orderBy('peg.nip', 'ASC')
+                ->get()->getResultArray();
 
-        $struktural = $this->tmtStrukturalTerawal(array_column($rows, 'nip'));
-        $hasil      = [];
+            return [$rows, $this->tmtStrukturalTerawal(array_column($rows, 'nip'))];
+        });
+        [$rows, $struktural] = $populasi;
+        $hasil               = [];
 
         foreach ($rows as $row) {
             $nip    = (string) $row['nip'];
