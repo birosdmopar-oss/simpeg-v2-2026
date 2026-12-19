@@ -1550,6 +1550,11 @@ class MasterService
             \App\Libraries\Dashboard\InvalidasiCacheDomain::tandai($this->db, \App\Libraries\Dashboard\InvalidasiCacheDomain::STRUKTUR);
         }
 
+        // CR-329 R1: Dokumen (Pensiun) dan pengingat Beranda membaca `jabatan.umur_pensiun` → domain Dokumen sesudah commit.
+        if ($def->table === 'jabatan') {
+            \App\Libraries\Dashboard\InvalidasiCacheDomain::tandai($this->db, \App\Libraries\Dashboard\InvalidasiCacheDomain::DOKUMEN);
+        }
+
         foreach ($this->registry->all() as $other) {
             if ($other->statusChain && in_array($def->key, $this->registry->ancestorsOf($other), true)) {
                 $this->cache->invalidateMatching("master_opt_{$other->key}_*");

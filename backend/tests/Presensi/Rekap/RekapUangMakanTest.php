@@ -231,6 +231,56 @@ final class RekapUangMakanTest extends DatabaseTestCase
         }
     }
 
+    /**
+     * CR-329 R1: persetujuan cuti/izin (tulis lewat model) dengan rentang bulan lampau membuang cache bulan yang dilalui
+     * (rentang melintasi bulan → semua bulannya); bulan lain tetap; perubahan bulan berjalan tidak membuang bulan lampau.
+     */
+    public function testCr329R1CutiDanIzinBulanLampauMembuang(): void
+    {
+        $a = $this->pegawaiRekap($this->satker, ['nama' => 'Hook Satu']);
+        $this->hadir($a, '2026-07-01');
+        $this->hadir($a, '2026-08-03');
+        $this->hadir($a, '2026-09-01');
+        $admin = $this->adminRekap();
+        $q     = fn (string $b): array => ['bulan' => $b, 'unit_satker' => 'sat_' . $this->satker];
+
+        $cache = new CacheService(new \CodeIgniter\Test\Mock\MockCache(), '');
+        \Config\Services::injectMock('cacheService', $cache);
+        \CodeIgniter\I18n\Time::setTestNow('2026-10-27 09:00:00', 'Asia/Jakarta');
+        $svc = new RekapUangMakanService($this->db, self::jamRekap('2026-10-27 09:00:00'), null, null, $cache);
+
+        try {
+            foreach (['2026-07', '2026-08', '2026-09'] as $b) {
+                $this->assertSame(1, $svc->daftar($admin, $q($b))['total']);
+            }
+
+            // Data mentah bertambah di ketiga bulan (tanpa hook) → masih dari cache.
+            foreach (['2026-07-02', '2026-08-04', '2026-09-02'] as $t) {
+                $this->hadir($a, $t);
+            }
+
+            // Cuti Agustus–September disetujui lewat model → kedua bulan dibuang, Juli tetap.
+            $this->cutiRekap($a, '2026-08-31', '2026-09-01');
+            $idCuti = (int) $this->db->insertID();
+            $this->db->table('riwayat_cuti')->where('id_riwayat_cuti', $idCuti)->update(['status' => 0]);
+            (new \App\Models\Layanan\RiwayatCutiModel($this->db))->update($idCuti, ['status' => 1]);
+
+            foreach (['2026-08', '2026-09'] as $b) {
+                $this->assertSame($this->serviceUangMakan()->daftar($admin, $q($b)), $svc->daftar($admin, $q($b)), "{$b} dihitung ulang");
+            }
+
+            $this->assertSame(1, $svc->daftar($admin, $q('2026-07'))['total'], 'Juli tidak ikut dibuang');
+
+            // Izin Juli disetujui (model absen_ijin) → Juli dibuang.
+            $this->konketRekap($a, '2026-07-02', 8);
+            $idIzin = (int) $this->db->insertID();
+            (new \App\Models\Kepegawaian\KonketModel($this->db))->update($idIzin, ['alasan' => 'Disetujui uji']);
+            $this->assertSame($this->serviceUangMakan()->daftar($admin, $q('2026-07')), $svc->daftar($admin, $q('2026-07')));
+        } finally {
+            \CodeIgniter\I18n\Time::setTestNow();
+        }
+    }
+
     private function presensiManual(string $wib): \App\Libraries\Presensi\Kehadiran\PresensiManualService
     {
         return new \App\Libraries\Presensi\Kehadiran\PresensiManualService(null, null, static fn (): \DateTimeImmutable => new \DateTimeImmutable($wib, new \DateTimeZone('Asia/Jakarta')));

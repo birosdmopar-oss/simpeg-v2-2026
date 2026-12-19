@@ -17,6 +17,9 @@ use CodeIgniter\Database\ConnectionInterface;
  */
 class HariLiburModel extends MasterModel
 {
+    /** CR-329 R1: rentang yang dibaca rekap uang makan ({@see \App\Models\BaseAuditableModel::$rentangUangMakan}). */
+    protected array $rentangUangMakan = [['tgl_mulai', 'tgl_akhir']];
+
     public function __construct(?ConnectionInterface $db = null)
     {
         parent::__construct(self::hariLiburDefinition(), $db);

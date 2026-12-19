@@ -12,6 +12,9 @@ namespace App\Models\Layanan;
  */
 class RiwayatTbModel extends LayananModel
 {
+    /** CR-329 R1: rentang yang dibaca rekap uang makan ({@see \App\Models\BaseAuditableModel::$rentangUangMakan}). */
+    protected array $rentangUangMakan = [['tgl_mulai', 'tgl_akhir'], ['tgl_mulai', 'tgl_akhir_perpan']];
+
     protected $table         = 'riwayat_tb';
     protected $primaryKey    = 'id_riwayat_tb';
     protected $returnType    = 'array';

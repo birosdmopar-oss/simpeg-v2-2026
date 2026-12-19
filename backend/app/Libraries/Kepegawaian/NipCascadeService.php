@@ -312,6 +312,7 @@ final class NipCascadeService implements NipCascadeInterface
 
         // CR-326: NIP berubah di pegawai, snapshot, dan riwayat (DELETE/INSERT lewat builder, tanpa hook model) → keempat domain.
         \App\Libraries\Dashboard\InvalidasiCacheDomain::tandai($db, ...\App\Libraries\Dashboard\InvalidasiCacheDomain::SEMUA);
+        \App\Libraries\Presensi\Laporan\RekapUangMakanService::tandaiRentang($db, null); // CR-329 R1: NIP berganti di izin/cuti/TB/presensi → semua bulan
 
         return ['nip_lama' => $lama, 'nip_baru' => $baru, 'tabel' => $tabel, 'dilewati' => $dilewati, 'sesi_dicabut' => $sesi];
     }
