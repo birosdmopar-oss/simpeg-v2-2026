@@ -14,26 +14,19 @@
  * - Status collapse sidebar diingat di localStorage (opsional; gagal → tetap jalan tanpa disimpan).
  * - Aksesibilitas: tautan "Lewati ke konten", landmark <main id="main-content">.
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter, type RouteLocationNormalized, type RouteLocationRaw } from 'vue-router'
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { ROLE_LABELS } from '@/features/auth/types'
 import InteraksiPopupHost from '@/features/form-digital/components/InteraksiPopupHost.vue'
-import VanyaWidget from '@/features/halo-simpeg/chatbot/components/widget/VanyaWidget.vue'
+import { CHATBOT_WIDGET_ROLES, FASE_CHATBOT } from '@/features/halo-simpeg/chatbot/constants'
 import { useRingkasanHalo } from '@/features/halo-simpeg/composables/useRingkasanHalo'
 import { sisipBadgeHalo } from '@/features/halo-simpeg/navBadge'
 import NotifikasiPushShell from '@/features/integrasi/components/NotifikasiPushShell.vue'
 import PengingatCutiShell from '@/features/layanan/components/PengingatCutiShell.vue'
 import { resetPengingatCuti } from '@/features/layanan/composables/pengingatCuti'
-import {
-  FASE_LONCENG,
-  LoncengPengajuanPanel,
-  NOTIFIKASI_PENGAJUAN_ROLES,
-  NOTIFIKASI_ROLES,
-  resetRingkasanNotifikasi,
-  useRingkasanNotifikasi,
-} from '@/features/notifikasi'
+import { FASE_LONCENG, NOTIFIKASI_PENGAJUAN_ROLES, NOTIFIKASI_ROLES, resetRingkasanNotifikasi, useRingkasanNotifikasi } from '@/features/notifikasi'
 import { UiBreadcrumb, type Crumb } from '@/shared/ui'
 
 import AppSidebar from './AppSidebar.vue'
@@ -44,6 +37,14 @@ import { saringAksesApproval, sisipBadgeAnak, sisipBadgeMenu } from './navBadge'
 import { pindahPenuh } from './pindahPenuh'
 import { prefetchRute } from './prefetchRute'
 import { resetKeadaanSidebar } from './sidebarState'
+
+/**
+ * CR-330 (N8): bagian kerangka yang tidak tampil pada muat pertama dipecah ke chunk sendiri dan baru diunduh saat dipakai —
+ * panel lonceng (saat lonceng diklik) dan widget Vanya (hanya untuk peran yang memilikinya). Dialog pengingat cuti dan
+ * dialog form digital/survei dipecah di komponen host-nya masing-masing. Perilaku tidak berubah.
+ */
+const LoncengPengajuanPanel = defineAsyncComponent(() => import('@/features/notifikasi/components/LoncengPengajuanPanel.vue'))
+const VanyaWidget = defineAsyncComponent(() => import('@/features/halo-simpeg/chatbot/components/widget/VanyaWidget.vue'))
 
 const props = defineProps<{ breadcrumbs?: Crumb[] }>()
 
@@ -252,6 +253,8 @@ const tampilan = computed(() => {
 })
 
 const panelLonceng = ref(false)
+/** Syarat tampil widget Vanya (sama dengan gerbang di dalam widget) — peran lain tidak mengunduh chunk-nya sama sekali. */
+const vanyaTampil = computed(() => ACTIVE_PHASE >= FASE_CHATBOT && auth.role !== null && CHATBOT_WIDGET_ROLES.includes(auth.role) && !auth.mustChangePassword)
 
 /**
  * CR-310: tidak ada lagi muat ulang ringkasan pada setiap navigasi. Ringkasan disegarkan oleh polling (180 dtk, jeda saat
@@ -371,7 +374,7 @@ async function logout(): Promise<void> {
       <PengingatCutiShell />
       <InteraksiPopupHost />
       <!-- Widget chatbot Vanya (PRD Fase 8 v1.1 F8-30/F8-43/F8-50): role UL_PEGAWAI, gerbang fase di komponen. -->
-      <VanyaWidget v-if="!auth.mustChangePassword" />
+      <VanyaWidget v-if="vanyaTampil" />
     </div>
 
     <!-- CR-206: lapisan tipis selama keluar; menahan klik (termasuk dialog/widget) sampai halaman login tampil. -->

@@ -33,7 +33,7 @@ use Throwable;
  * - Penerima = snapshot `user_popup`/`user_banner` saat simpan (Q7-15); ubah menyinkronkan SELISIH. Target kosong → 422.
  * - Periode: popup DATETIME WIB (`Y-m-d H:i`), banner DATE; `tgl_akhir >= tgl_mulai`. "Sekarang" WIB, bisa disuntik (test).
  * - Tampil tiap login selama periode (Q7-02): tanpa kolom/endpoint "dilihat" — penjaga sekali-per-sesi ada di FE.
- * - Gambar privat dengan kunci acak (Q7-14); tampil lewat `GET konten/{jenis}/{id}/gambar` terautentikasi (role 1 atau penerima). `gambar_url` = path relatif base API (`/konten/{jenis}/{id}/gambar`); FE mengambilnya sebagai blob (auth cookie httpOnly, bukan `<img src>`).
+ * - Gambar privat dengan kunci acak (Q7-14); tampil lewat `GET konten/{jenis}/{id}/gambar` terautentikasi (role 1 atau penerima). `gambar_url` = path relatif base API (`/konten/{jenis}/{id}/gambar?v=<penanda versi berkas>`, CR-330 R1); FE mengambilnya sebagai blob (auth cookie httpOnly, bukan `<img src>`).
  * - Urutan `order`: baru = maksimum + 1; naik/turun menukar dengan tetangga.
  * - Audit lewat BaseAuditableModel (Q7-16); hapus = baris dan berkas dihapus permanen, penerima ikut (FK CASCADE).
  * ⚑ nama kolom mengikuti draf DBV-032 dan bisa berubah setelah D1.
@@ -341,7 +341,8 @@ final class KontenGambarService
         $sekarang = $this->jenis->periodeDenganJam() ? $now->format('Y-m-d H:i:s') : $now->format('Y-m-d');
 
         $rows = $this->db->table($t)
-            ->select("{$t}.{$k}, {$t}.url, {$t}.keterangan")
+            // `file` dan `updated_at` hanya untuk penanda versi `gambar_url` (CR-330 R1); tidak dikirim ke klien.
+            ->select("{$t}.{$k}, {$t}.url, {$t}.keterangan, {$t}.file, {$t}.updated_at")
             ->join($u, "{$u}.{$k} = {$t}.{$k}")
             ->where("{$u}.nip", $nip)
             ->where("{$t}.tgl_mulai <=", $sekarang)
@@ -353,7 +354,7 @@ final class KontenGambarService
         return array_map(fn (array $r): array => [
             'id'         => (int) $r[$k],
             'url'        => $r['url'] !== null && $r['url'] !== '' ? (string) $r['url'] : null,
-            'gambar_url' => $this->urlGambar((int) $r[$k]),
+            'gambar_url' => $this->urlGambar((int) $r[$k], $r),
             'keterangan' => $r['keterangan'] !== null && $r['keterangan'] !== '' ? (string) $r['keterangan'] : null,
         ], $rows);
     }
@@ -542,7 +543,7 @@ final class KontenGambarService
             'id'              => (int) $r[$k],
             'keterangan'      => $r['keterangan'] !== null ? (string) $r['keterangan'] : null,
             'url'             => $r['url'] !== null ? (string) $r['url'] : null,
-            'gambar_url'      => $this->urlGambar((int) $r[$k]),
+            'gambar_url'      => $this->urlGambar((int) $r[$k], $r),
             'tgl_mulai'       => (string) $r['tgl_mulai'],
             'tgl_akhir'       => (string) $r['tgl_akhir'],
             'urutan'          => (int) $r['order'],
@@ -550,9 +551,24 @@ final class KontenGambarService
         ];
     }
 
-    private function urlGambar(int $id): string
+    /**
+     * `gambar_url` = `/konten/{jenis}/{id}/gambar?v=<penanda>` (CR-330 R1, aditif: path sama + query). Penanda = 12 hex pertama
+     * SHA-256 atas jenis, id, dan kunci berkas tersimpan — hanya berubah saat berkas diganti (ubah keterangan/periode/urutan
+     * tidak mengubahnya), sehingga klien boleh menyimpan gambar per `gambar_url` dan tahu kapan harus mengunduh lagi. Kunci
+     * berkas acak (Q7-14) tidak pernah dikirim dan tidak bisa diturunkan dari penanda. Kolom berkas kosong → dari `updated_at`.
+     * Endpoint gambar mengabaikan query; otorisasinya tidak berubah.
+     *
+     * @param array<string, mixed> $r baris yang memuat kolom `file` (dan `updated_at`)
+     */
+    private function urlGambar(int $id, array $r): string
     {
-        return '/konten/' . $this->jenis->value . '/' . $id . '/gambar';
+        $sumber = (string) ($r['file'] ?? '');
+
+        if ($sumber === '') {
+            $sumber = (string) ($r['updated_at'] ?? '');
+        }
+
+        return '/konten/' . $this->jenis->value . '/' . $id . '/gambar?v=' . substr(hash('sha256', $this->jenis->value . '|' . $id . '|' . $sumber), 0, 12);
     }
 
     private function model(): BaseAuditableModel

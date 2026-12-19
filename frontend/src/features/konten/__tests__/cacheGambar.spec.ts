@@ -6,16 +6,26 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('@/lib/axios', async (asli) => {
+  const a = await asli<typeof import('@/lib/axios')>()
+  const kosong = vi.fn(async () => ({ data: {} }))
+  return { ...a, api: { get: kosong, post: kosong, patch: kosong, delete: kosong, put: kosong } }
+})
 vi.mock('../services/konten.service', () => ({
   kontenService: { popupAktif: vi.fn(), bannerAktif: vi.fn(), beritaTerbaru: vi.fn(), gambarBlob: vi.fn(async () => new Blob(['x'])) },
 }))
 
-import { resetAntreanDialog } from '@/shared/composables/antreanDialog'
+import { createPinia, setActivePinia } from 'pinia'
 
-import { buatCacheGambar } from '../cacheGambar'
+import { useAuthStore } from '@/features/auth/stores/auth.store'
+import { resetAntreanDialog } from '@/shared/composables/antreanDialog'
+import { lupakanSemuaSimpanan, lupakanSimpanan } from '@/shared/services/masterOptionsCache'
+
+import { buatCacheGambar, kosongkanCacheGambarSesi } from '../cacheGambar'
 import BannerCarousel from '../components/BannerCarousel.vue'
 import GambarKonten from '../components/GambarKonten.vue'
 import PopupAktifDialog from '../components/PopupAktifDialog.vue'
+import { kelolaService } from '../services/kelola.service'
 import { kontenService } from '../services/konten.service'
 import { resetSesiKonten } from '../sesi'
 
@@ -55,12 +65,132 @@ describe('BannerCarousel — cache gambar per path', () => {
 
     expect(panggilPerPath()).toEqual(['/konten/x/1/gambar', '/konten/x/2/gambar', '/konten/x/3/gambar'])
     expect(URL.createObjectURL).toHaveBeenCalledTimes(3)
-    expect(URL.revokeObjectURL).not.toHaveBeenCalled() // selama carousel hidup, URL tidak dilepas (slide kembali memakainya)
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled() // selama sesi, URL tidak dilepas (slide kembali memakainya)
 
+    // CR-330: cache banner milik SESI — carousel dilepas (pindah halaman) tidak me-revoke; pembersihan sesi yang me-revoke.
     w.unmount()
+    await flushPromises()
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled()
+    lupakanSemuaSimpanan()
     await flushPromises()
     expect(URL.revokeObjectURL).toHaveBeenCalledTimes(3)
     for (const u of ['blob:uji-1', 'blob:uji-2', 'blob:uji-3']) expect(URL.revokeObjectURL).toHaveBeenCalledWith(u)
+  })
+})
+
+describe('CR-330 — cache gambar banner tingkat sesi', () => {
+  const BANNER = [item('1'), item('2')]
+  async function bukaBeranda() {
+    vi.mocked(kontenService.bannerAktif).mockResolvedValue(BANNER)
+    const w = mount(BannerCarousel, { attachTo: document.body })
+    await flushPromises()
+    await w.get('[data-testid="konten-banner-berikutnya"]').trigger('click')
+    await flushPromises()
+    return w
+  }
+
+  it('membuka Beranda 2× dalam satu sesi → tiap gambar banner diunduh sekali', async () => {
+    const pertama = await bukaBeranda()
+    expect(panggilPerPath()).toEqual(['/konten/x/1/gambar', '/konten/x/2/gambar'])
+    const srcPertama = pertama.get('img').attributes('src')
+    pertama.unmount()
+
+    const kedua = await bukaBeranda()
+    expect(gambarBlob).toHaveBeenCalledTimes(2)
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(2)
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled()
+    // Object URL yang sama dipakai lagi (gambar langsung tampil tanpa unduhan).
+    expect(kedua.get('img').attributes('src')).toBe(srcPertama)
+    kedua.unmount()
+  })
+
+  it('sesi berakhir (clearSession) → cache kosong, semua object URL di-revoke; sesi berikutnya mengunduh lagi', async () => {
+    setActivePinia(createPinia())
+    const auth = useAuthStore()
+    ;(await bukaBeranda()).unmount()
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled()
+
+    auth.clearSession()
+    await flushPromises()
+    expect(URL.revokeObjectURL).toHaveBeenCalledTimes(2)
+    for (const u of ['blob:uji-1', 'blob:uji-2']) expect(URL.revokeObjectURL).toHaveBeenCalledWith(u)
+
+    ;(await bukaBeranda()).unmount()
+    expect(gambarBlob).toHaveBeenCalledTimes(4)
+  })
+
+  it('konten banner diubah di halaman kelola → gambar lama dibuang (revoke) dan Beranda memuat gambar baru', async () => {
+    ;(await bukaBeranda()).unmount()
+    expect(gambarBlob).toHaveBeenCalledTimes(2)
+
+    for (const [nama, aksi] of [
+      ['setStatus', () => kelolaService('banner').setStatus('1', '2')],
+      ['geser', () => kelolaService('banner').geser('1', 'naik')],
+      ['remove', () => kelolaService('banner').remove('1')],
+    ] as const) {
+      vi.mocked(URL.revokeObjectURL).mockClear()
+      gambarBlob.mockClear()
+      ;(await bukaBeranda()).unmount() // isi cache
+      const sebelum = gambarBlob.mock.calls.length
+      await aksi()
+      await flushPromises()
+      expect(vi.mocked(URL.revokeObjectURL).mock.calls.length, nama).toBeGreaterThanOrEqual(2)
+      ;(await bukaBeranda()).unmount()
+      expect(gambarBlob.mock.calls.length - sebelum, nama).toBe(2)
+    }
+  })
+
+  it('unduhan yang masih berjalan saat sesi dikosongkan tidak meninggalkan object URL hidup', async () => {
+    let selesai: (b: Blob) => void = () => undefined
+    gambarBlob.mockImplementationOnce(() => new Promise<Blob>((r) => (selesai = r)))
+    vi.mocked(kontenService.bannerAktif).mockResolvedValue([item('9')])
+    const w = mount(BannerCarousel, { attachTo: document.body })
+    await flushPromises()
+    kosongkanCacheGambarSesi()
+    selesai(new Blob(['x']))
+    await flushPromises()
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(1)
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:uji-1')
+    w.unmount()
+  })
+
+  it('CR-330 R1: penanda versi (?v) bagian dari kunci cache — v sama tidak mengunduh ulang, v berubah mengunduh gambar baru', async () => {
+    const versi = (v: string) => [{ id: '1', gambar_url: `/konten/banner/1/gambar?v=${v}`, url: null, keterangan: 'Banner 1' }]
+    const buka = async (v: string) => {
+      vi.mocked(kontenService.bannerAktif).mockResolvedValue(versi(v))
+      lupakanSimpanan('beranda:konten:') // daftar banner segar lagi (CR-323), gambar sesi TIDAK dikosongkan
+      const w = mount(BannerCarousel, { attachTo: document.body })
+      await flushPromises()
+      return w
+    }
+
+    const a = await buka('aaaaaaaaaaaa')
+    const srcA = a.get('img').attributes('src')
+    a.unmount()
+    ;(await buka('aaaaaaaaaaaa')).unmount()
+    expect(gambarBlob.mock.calls.map((c) => c[0])).toEqual(['/konten/banner/1/gambar?v=aaaaaaaaaaaa'])
+
+    // Admin mengganti berkas: daftar banner segar membawa v baru → unduhan baru untuk alamat ber-v baru.
+    const b = await buka('bbbbbbbbbbbb')
+    expect(gambarBlob.mock.calls.map((c) => c[0])).toEqual(['/konten/banner/1/gambar?v=aaaaaaaaaaaa', '/konten/banner/1/gambar?v=bbbbbbbbbbbb'])
+    expect(b.get('img').attributes('src')).not.toBe(srcA)
+    b.unmount()
+
+    // Object URL versi lama dilepas saat cache sesi dikosongkan (bersama yang baru).
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled()
+    kosongkanCacheGambarSesi()
+    await flushPromises()
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith(srcA)
+    expect(URL.revokeObjectURL).toHaveBeenCalledTimes(2)
+  })
+
+  it('popup tetap memakai cache milik komponen (di-revoke saat dialog dilepas), bukan cache sesi', async () => {
+    vi.mocked(kontenService.popupAktif).mockResolvedValue([item('1')])
+    const w = mount(PopupAktifDialog, { attachTo: document.body })
+    await flushPromises()
+    w.unmount()
+    await flushPromises()
+    expect(URL.revokeObjectURL).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -100,6 +230,19 @@ describe('buatCacheGambar', () => {
     const c = buatCacheGambar(muat)
     await expect(c.ambil('/p')).rejects.toThrow()
     await expect(c.ambil('/p')).resolves.toMatch(/^blob:/)
+    expect(muat).toHaveBeenCalledTimes(2)
+    c.lepasSemua()
+  })
+
+  it('CR-330 kosongkan(): revoke semua, lalu cache bisa dipakai lagi dengan unduhan baru', async () => {
+    const muat = vi.fn(async () => new Blob(['x']))
+    const c = buatCacheGambar(muat)
+    const lama = await c.ambil('/p')
+    c.kosongkan()
+    await flushPromises()
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith(lama)
+    const baru = await c.ambil('/p')
+    expect(baru).not.toBe(lama)
     expect(muat).toHaveBeenCalledTimes(2)
     c.lepasSemua()
   })

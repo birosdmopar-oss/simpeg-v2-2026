@@ -14,20 +14,22 @@ const sudahDimuat = new WeakSet<object>()
  * - Peserta antrean didaftarkan sinkron di setup (CR-118); ada isi → `minta()`, kosong/galat → `batal()`; antrean menjamin form digital tampil lebih dulu dan SKL terakhir
  *   (urutan legacy). Giliran dilepas setelah butir terakhir.
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
-import SurveiLayananDialog from '@/features/survei-layanan/components/SurveiLayananDialog.vue'
 import { SKL_PENGISI_ROLES } from '@/features/survei-layanan/roles'
 import { surveiLayananService } from '@/features/survei-layanan/services/surveiLayanan.service'
 import type { TagihanSkl } from '@/features/survei-layanan/types'
 import { useAntreanDialog } from '@/shared/composables/antreanDialog'
 import { ACTIVE_PHASE } from '@/shared/layouts/nav.config'
 
-import FormIsianDialog from './FormIsianDialog.vue'
 import { FASE_INTERAKSI, FORM_DIGITAL_PENGISI_ROLES } from '../roles'
 import { formDigitalService } from '../services/formDigital.service'
 import type { FormSaya } from '../types'
+
+// CR-330 (N8): kedua dialog hanya tampil bila ada form/survei yang menunggu → chunk-nya baru diunduh saat itu.
+const FormIsianDialog = defineAsyncComponent(() => import('./FormIsianDialog.vue'))
+const SurveiLayananDialog = defineAsyncComponent(() => import('@/features/survei-layanan/components/SurveiLayananDialog.vue'))
 
 const props = withDefaults(defineProps<{ fase?: number }>(), { fase: ACTIVE_PHASE })
 

@@ -6,6 +6,8 @@ import { api } from '@/lib/axios'
 import type { SelectOption } from '@/shared/ui'
 import { lupakanSimpanan } from '@/shared/services/masterOptionsCache'
 
+import { kosongkanCacheGambarSesi } from '../cacheGambar'
+
 import type {
   JenisKontenGambar,
   KontenGambarForm,
@@ -47,6 +49,15 @@ function toFormData(form: KontenGambarForm, berkas: File | null, jenis: JenisKon
   return fd
 }
 
+/**
+ * Sesudah konten popup/banner diubah: Beranda memuat ulang daftar banner/berita (CR-323) dan gambar banner tingkat sesi
+ * dibuang (CR-330) — alamat gambar per id tidak berganti saat berkasnya diganti, jadi object URL lama tidak boleh dipakai lagi.
+ */
+function kontenDiubah(): void {
+  lupakanSimpanan('beranda:konten:')
+  kosongkanCacheGambarSesi()
+}
+
 export function kelolaService(jenis: JenisKontenGambar) {
   const base = `/konten/${jenis}`
   return {
@@ -56,7 +67,7 @@ export function kelolaService(jenis: JenisKontenGambar) {
     },
     async create(form: KontenGambarForm, berkas: File): Promise<KontenGambarRow> {
       const { data } = await api.post<KontenGambarRowApi>(base, toFormData(form, berkas, jenis))
-      lupakanSimpanan('beranda:konten:') // CR-323: Beranda memuat ulang banner/berita sesudah konten diubah.
+      kontenDiubah()
       return mapRow(data)
     },
     /** Gambar opsional saat ubah: tanpa berkas, gambar lama dipertahankan. */
@@ -64,20 +75,20 @@ export function kelolaService(jenis: JenisKontenGambar) {
       const fd = toFormData(form, berkas, jenis)
       fd.append('_method', 'PUT')
       const { data } = await api.post<KontenGambarRowApi>(`${base}/${id}`, fd)
-      lupakanSimpanan('beranda:konten:') // CR-323: Beranda memuat ulang banner/berita sesudah konten diubah.
+      kontenDiubah()
       return mapRow(data)
     },
     async setStatus(id: string, status: '1' | '2'): Promise<void> {
       await api.patch(`${base}/${id}/status`, { status })
-      lupakanSimpanan('beranda:konten:') // CR-323: Beranda memuat ulang banner/berita sesudah konten diubah.
+      kontenDiubah()
     },
     async geser(id: string, arah: 'naik' | 'turun'): Promise<void> {
       await api.post(`${base}/${id}/urutan`, { arah })
-      lupakanSimpanan('beranda:konten:') // CR-323: Beranda memuat ulang banner/berita sesudah konten diubah.
+      kontenDiubah()
     },
     async remove(id: string): Promise<void> {
       await api.delete(`${base}/${id}`)
-      lupakanSimpanan('beranda:konten:') // CR-323: Beranda memuat ulang banner/berita sesudah konten diubah.
+      kontenDiubah()
     },
     /** Target tersimpan + label "NIP - nama" untuk NIP yang dipilih/dikecualikan. */
     async target(id: string): Promise<{ target: SpesifikasiTarget; labelPegawai: Record<string, string> }> {

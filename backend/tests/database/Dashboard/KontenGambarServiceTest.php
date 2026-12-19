@@ -68,7 +68,8 @@ final class KontenGambarServiceTest extends DatabaseTestCase
         $this->assertSame(1, $r['urutan']);
         $this->assertSame(2, $s['urutan']);
         $this->assertSame(1, $r['jumlah_penerima']);
-        $this->assertSame('/konten/popup/' . $r['id'] . '/gambar', $r['gambar_url']);
+        // CR-330 R1: path tetap + penanda versi berkas (12 hex).
+        $this->assertMatchesRegularExpression('#^/konten/popup/' . $r['id'] . '/gambar\?v=[0-9a-f]{12}$#', $r['gambar_url']);
         $this->assertSame('2026-11-01 08:00:00', $r['tgl_mulai']);
 
         $row = $this->db->table('popup')->where('id_popup', $r['id'])->get()->getRowArray();
@@ -142,6 +143,52 @@ final class KontenGambarServiceTest extends DatabaseTestCase
         // tanpa berkas baru: gambar lama dipertahankan
         $svc->ubah($r['id'], $this->input(['target' => ['pegawai' => [$p1]]]), null, 2);
         $this->assertSame($baru['file'], $this->db->table('popup')->where('id_popup', $r['id'])->get()->getRowArray()['file']);
+    }
+
+    public function testCr330PenandaVersiGambarHanyaBerubahSaatBerkasDiganti(): void
+    {
+        [, $p1, $p2] = $this->satkerDenganDuaPegawai();
+        $svc         = $this->service(JenisGambar::Popup);
+        $input       = $this->input(['target' => ['pegawai' => [$p1, $p2]]]);
+        $a           = $svc->buat($input, $this->gambar(300, 200), 1);
+        $b           = $svc->buat($input, $this->gambar(300, 200), 1);
+        $v           = static fn (string $url): string => (string) parse_url($url, PHP_URL_QUERY);
+        $daftar      = fn (int $id): string => array_column($svc->daftar([])['items'], 'gambar_url', 'id')[$id];
+        $aktif       = fn (int $id): string => array_column($svc->aktif($p1), 'gambar_url', 'id')[$id];
+        $awal        = $a['gambar_url'];
+
+        $this->assertMatchesRegularExpression('/^v=[0-9a-f]{12}$/', $v($awal));
+        $this->assertNotSame($v($awal), $v($b['gambar_url']), 'penanda berbeda antar konten');
+        // Bentuk yang sama di semua respons: buat, daftar kelola, dan aktif.
+        $this->assertSame($awal, $daftar($a['id']));
+        $this->assertSame($awal, $aktif($a['id']));
+
+        // Ubah keterangan/periode/target tanpa berkas, dan geser urutan → penanda tetap.
+        $tanpaBerkas = $svc->ubah($a['id'], $this->input(['target' => ['pegawai' => [$p1]], 'keterangan' => 'berubah', 'tgl_akhir' => '2026-11-29 12:00']), null, 2);
+        $this->assertSame($awal, $tanpaBerkas['gambar_url']);
+        $svc->geser($a['id'], 'turun');
+        $this->assertSame($awal, $daftar($a['id']));
+        $this->assertSame($awal, $aktif($a['id']));
+
+        // Ganti berkas → penanda berubah; path tetap.
+        $ganti = $svc->ubah($a['id'], $this->input(['target' => ['pegawai' => [$p1]]]), $this->gambar(320, 220), 2);
+        $this->assertNotSame($v($awal), $v($ganti['gambar_url']));
+        $this->assertSame(strtok($awal, '?'), strtok($ganti['gambar_url'], '?'));
+        $this->assertSame($ganti['gambar_url'], $aktif($a['id']));
+
+        // Nama/kunci berkas acak dan kolom internal tidak muncul di respons mana pun.
+        $kunci = (string) $this->db->table('popup')->where('id_popup', $a['id'])->get()->getRowArray()['file'];
+        $acak  = pathinfo($kunci, PATHINFO_FILENAME);
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{32}$/', $acak);
+
+        foreach ([$ganti, $svc->daftar([]), $svc->aktif($p1)] as $respons) {
+            $json = (string) json_encode($respons);
+            $this->assertStringNotContainsString($acak, $json);
+            $this->assertStringNotContainsString(substr($acak, 0, 12), $json, 'penanda bukan potongan kunci berkas');
+            $this->assertStringNotContainsString('updated_at', $json);
+        }
+
+        $this->assertSame(['id', 'url', 'gambar_url', 'keterangan'], array_keys($svc->aktif($p1)[0]), 'bentuk respons aktif tetap');
     }
 
     public function testGeserDanHapus(): void
