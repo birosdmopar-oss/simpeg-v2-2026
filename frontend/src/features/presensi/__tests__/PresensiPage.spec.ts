@@ -1,8 +1,8 @@
 /**
  * PresensiPage (D-02, AC-FE.1, AC-FE.8): status lokasi tervisualisasi sebelum submit (izin, koordinat, akurasi, putusan
  * server dalam/luar radius, jarak, indikator radius); tombol masuk/pulang mengikuti `boleh_*` server dan — bila
- * `wajib_geofence` — putusan `cek-lokasi` server (FE tidak menghitung jarak sebagai penentu); `cek-lokasi` maks sekali
- * per 10 detik; koordinat dikirim di body; 422 server ditampilkan. Payload memakai angka/boolean string (MySQLi).
+ * `wajib_geofence` — putusan `cek-lokasi` server (FE tidak menghitung jarak sebagai penentu); `cek-lokasi` hanya bila
+ * bergeser > 15 m / akurasi berubah / putusan > 60 detik / dipaksa (CR-324); koordinat dikirim di body; 422 server ditampilkan. Payload memakai angka/boolean string (MySQLi).
  */
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -38,15 +38,21 @@ type Gagal = (e: { code: number }) => void
 let geoPanggil = 0
 let geoMode: 'izin' | 'tolak' = 'izin'
 
+/** CR-324: posisi perangkat uji (bisa digeser per test). */
+const posisiUji = { lat: -6.2001, lon: 106.8001, akurasi: 15.7 }
+
 function pasangGeolokasi(): void {
   geoPanggil = 0
+  posisiUji.lat = -6.2001
+  posisiUji.lon = 106.8001
+  posisiUji.akurasi = 15.7
   Object.defineProperty(navigator, 'geolocation', {
     configurable: true,
     value: {
       getCurrentPosition: (s: Sukses, e: Gagal) => {
         geoPanggil += 1
         if (geoMode === 'tolak') e({ code: 1 })
-        else s({ coords: { latitude: -6.2001, longitude: 106.8001, accuracy: 15.7 } })
+        else s({ coords: { latitude: posisiUji.lat, longitude: posisiUji.lon, accuracy: posisiUji.akurasi } })
       },
     },
   })
@@ -131,19 +137,66 @@ describe('PresensiPage — status lokasi & tombol', () => {
     expect(testid('indikator-radius')).toBeNull()
   })
 
-  it('geolokasi dibaca tiap 10 detik; cek-lokasi maks sekali per 10 detik', async () => {
+  it('CR-324: geolokasi tetap dibaca tiap 10 detik; perangkat diam → cek-lokasi hanya saat dibuka lalu tiap 60 detik', async () => {
     server()
     await mountPage()
     expect(geoPanggil).toBe(1)
     expect(cekDipanggil()).toBe(1)
 
-    await vi.advanceTimersByTimeAsync(5_000)
+    await vi.advanceTimersByTimeAsync(50_000)
+    await flushPromises()
+    expect(geoPanggil).toBe(6)
     expect(cekDipanggil()).toBe(1)
 
-    await vi.advanceTimersByTimeAsync(5_000)
+    await vi.advanceTimersByTimeAsync(10_000)
+    await flushPromises()
+    expect(geoPanggil).toBe(7)
+    expect(cekDipanggil()).toBe(2)
+  })
+
+  it('CR-324: bergeser ±20 m → cek-lokasi pada pembacaan berikutnya; geser < 15 m atau akurasi berubah kecil → tidak', async () => {
+    server()
+    await mountPage()
+    expect(cekDipanggil()).toBe(1)
+
+    posisiUji.lat += 0.00005 // ±5,6 m
+    posisiUji.akurasi = 20
+    await vi.advanceTimersByTimeAsync(10_000)
+    await flushPromises()
+    expect(cekDipanggil()).toBe(1)
+
+    posisiUji.lat += 0.00018 // ±20 m dari posisi putusan
+    await vi.advanceTimersByTimeAsync(10_000)
+    await flushPromises()
+    expect(cekDipanggil()).toBe(2)
+    const [, body] = post.mock.calls.filter(([url]) => url === '/presensi/cek-lokasi').at(-1)!
+    expect(body).toMatchObject({ latitude: posisiUji.lat, longitude: posisiUji.lon })
+
+    posisiUji.akurasi = 40 // berubah > 15 m
+    await vi.advanceTimersByTimeAsync(10_000)
+    await flushPromises()
+    expect(cekDipanggil()).toBe(3)
+  })
+
+  it('CR-324: tab tersembunyi → tanpa pembacaan GPS dan tanpa cek-lokasi; terlihat lagi → dibaca segera', async () => {
+    server()
+    await mountPage()
+    expect([geoPanggil, cekDipanggil()]).toEqual([1, 1])
+
+    const keadaan = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(3 * 60_000)
+    await flushPromises()
+    expect([geoPanggil, cekDipanggil()]).toEqual([1, 1])
+
+    keadaan.mockReturnValue('visible')
+    document.dispatchEvent(new Event('visibilitychange'))
     await flushPromises()
     expect(geoPanggil).toBe(2)
-    expect(cekDipanggil()).toBe(2)
+    expect(cekDipanggil()).toBe(2) // putusan terakhir > 60 detik
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(geoPanggil).toBe(3)
+    keadaan.mockRestore()
   })
 })
 
@@ -177,10 +230,13 @@ describe('PresensiPage — rekam & riwayat', () => {
         ? gagal(422, 'Anda berada di luar radius lokasi presensi. Lokasi terdekat: Kantor Pusat (jarak ±80 m, radius 56 m).')
         : ok({ wajib_geofence: true, dalam_radius: '0', lokasi_terdekat: { id: '3', nama: 'Kantor Pusat', radius: '56', jarak_m: '80' } })) as never)
 
+    const sebelum = cekDipanggil()
     tombol('presensi-masuk').click()
     await flushPromises()
     expect(useToast().items.value.map((t) => t.message).join(' | ')).toContain('jarak ±80 m, radius 56 m')
     expect(testid('presensi-galat-rekam')).toBeNull()
+    // CR-324: rekam ditolak → putusan dipaksa diperbarui langsung (tanpa menunggu 60 detik / pergeseran).
+    expect(cekDipanggil()).toBe(sebelum + 1)
   })
 
   it('riwayat: hari, tanggal, jam, badge sumber', async () => {

@@ -4,6 +4,7 @@
  * server dari body Blob tampil apa adanya), filter Pensiun, Baperjakat (centang lintas halaman + judul → POST), aksi
  * baris "Lihat DRH" lewat menu ⋮, galat daftar sebagai notice.
  */
+import { UiPagination } from '@/shared/ui'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { h } from 'vue'
@@ -539,5 +540,29 @@ describe('DokumenPage — celah header tabel dan tata letak Baperjakat (CR-288)'
     pasangApi()
     const wrapper = await mountPage('duk')
     expect(wrapper.find('[data-testid="dokumen-terpilih"]').exists()).toBe(false)
+  })
+})
+
+describe('DokumenPage — CR-324 (N4)', () => {
+  it('lingkup di halaman 2 → satu request; ganti jenis → satu request (dulu hingga 3)', async () => {
+    pasangApi({ total: 120 })
+    const wrapper = await mountPage('duk')
+    wrapper.findComponent(UiPagination).vm.$emit('update:page', 2)
+    await flushPromises()
+    expect(String((panggilDaftar('duk').at(-1)?.[1] as { params: { page: unknown } }).params.page)).toBe('2')
+
+    get.mockClear()
+    await pilihLingkup(wrapper, 'satker:31')
+    await new Promise((r) => setTimeout(r, 350))
+    await flushPromises()
+    expect(panggilDaftar('duk')).toHaveLength(1)
+    expect(String((panggilDaftar('duk')[0][1] as { params: { page: unknown } }).params.page)).toBe('1')
+
+    get.mockClear()
+    await wrapper.vm.$router.push('/dokumen/kp')
+    await new Promise((r) => setTimeout(r, 350))
+    await flushPromises()
+    expect(panggilDaftar('kp')).toHaveLength(1)
+    expect(panggilDaftar('duk')).toHaveLength(0)
   })
 })

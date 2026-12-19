@@ -3,7 +3,7 @@
  * Presensi Saya (D-02, PRD Fase 5A §7.8.1; role 2, 6, 7) — mobile-first, dirancang dari 390 px [K `dashboard_pns.php`
  * panel presensi]. Tanggal & jam lokal, jendela, dan `boleh_masuk`/`boleh_pulang` dari server (zonasi satker); jam
  * berjalan di layar hanya tampilan. Panel status lokasi sebelum submit: izin lokasi, koordinat & akurasi, putusan
- * `POST presensi/cek-lokasi` (maks sekali per 10 detik) + indikator radius SVG. Bila `wajib_geofence` dan di luar
+ * `POST presensi/cek-lokasi` (CR-324: hanya bila bergeser > 15 m / akurasi berubah > 15 m / putusan > 60 detik / dipaksa) + indikator radius SVG. Bila `wajib_geofence` dan di luar
  * radius / lokasi belum terbaca → tombol dinonaktifkan dengan alasan (UX; server tetap penentu, ADR-025). Riwayat
  * pribadi per bulan + paginasi. CR-272: tampilan V5 mengikuti Figma Fase 5 A-01 (kartu kaca; riwayat = daftar di bawah md).
  */
@@ -17,7 +17,7 @@ import { UiBadge, UiButton, UiCard, UiContentSkeleton, UiMonthPicker, UiNotice, 
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 
 import IndikatorRadius from '../components/IndikatorRadius.vue'
-import { INTERVAL_GEOLOKASI_MS, useGeolokasi } from '../composables/useGeolokasi'
+import { AKURASI_BERUBAH_M, GESER_CEK_M, jarakMeter, UMUR_PUTUSAN_MS, useGeolokasi } from '../composables/useGeolokasi'
 import { formatJam, formatTanggal, labelSumber, presensiService } from '../services/presensi.service'
 import type { CekLokasi, PresensiHariIni, RiwayatPresensi } from '../types'
 
@@ -49,20 +49,39 @@ const cek = ref<CekLokasi | null>(null)
 const mengecek = ref(false)
 const galatCek = ref('')
 let cekTerakhir = 0
+/** Posisi yang dikirim pada putusan terakhir (pembanding perlu-tidaknya cek ulang). */
+let posisiPutusan: { latitude: number; longitude: number; akurasi: number | null } | null = null
+
+/**
+ * CR-324: `POST presensi/cek-lokasi` hanya bila (a) dipaksa, (b) belum ada putusan, (c) posisi bergeser lebih dari
+ * `GESER_CEK_M` dari posisi putusan terakhir, (d) akurasi berubah lebih dari `AKURASI_BERUBAH_M`, atau (e) putusan
+ * terakhir lebih tua dari `UMUR_PUTUSAN_MS` (toleransi 500 ms terhadap timer). Jarak di sini hanya pergeseran perangkat;
+ * dalam/luar radius tetap diputus server (ADR-025).
+ */
+function perluCek(p: { latitude: number; longitude: number; akurasi: number | null }): boolean {
+  if (!posisiPutusan) return true
+  if (Date.now() - cekTerakhir >= UMUR_PUTUSAN_MS - 500) return true
+  if (jarakMeter(posisiPutusan, p) > GESER_CEK_M) return true
+  const a = posisiPutusan.akurasi
+  const b = p.akurasi
+  if ((a === null) !== (b === null)) return true
+  return a !== null && b !== null && Math.abs(a - b) > AKURASI_BERUBAH_M
+}
 
 async function cekLokasi(paksa = false): Promise<void> {
   const p = geo.posisi.value
   if (!p || mengecek.value) return
-  // Maks sekali per pembacaan lokasi (tiap 10 detik). Toleransi 500 ms supaya pembacaan yang datang beberapa
-  // milidetik lebih awal dari timer tidak terlewat (kalau terlewat, putusan baru tertunda 20 detik).
-  if (!paksa && Date.now() - cekTerakhir < INTERVAL_GEOLOKASI_MS - 500) return
+  if (!paksa && !perluCek(p)) return
   cekTerakhir = Date.now()
+  posisiPutusan = { latitude: p.latitude, longitude: p.longitude, akurasi: p.akurasi }
   mengecek.value = true
   galatCek.value = ''
   try {
     cek.value = await presensiService.cekLokasi({ latitude: p.latitude, longitude: p.longitude, akurasi: p.akurasi })
   } catch (err) {
     galatCek.value = isApiError(err) && err.status === 422 && err.message ? err.message : describeApiError(err).message
+    // Gagal → pembacaan berikutnya mencoba lagi (tidak menunggu 60 detik).
+    posisiPutusan = null
   } finally {
     mengecek.value = false
   }

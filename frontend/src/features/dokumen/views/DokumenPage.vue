@@ -172,57 +172,59 @@ async function load(): Promise<void> {
   }
 }
 
+/**
+ * CR-324 (N4): satu request per perubahan. Dulu ganti jenis = watch jenis + watch page + cari ber-jeda (hingga 3
+ * request), ganti lingkup/filter dari halaman > 1 = 2. Kini semua reset dijalankan sinkron di tick yang sama, isian
+ * ketik (Cari, Tahun, Sampai) berlaku sesudah jeda 300 ms, dan satu pemantau gabungan memuat sekali.
+ */
+const isianKetik = computed(() => JSON.stringify([search.value, tahun.value, sampai.value]))
+const isianKetikBerlaku = ref(isianKetik.value)
 let timer: ReturnType<typeof setTimeout> | null = null
-function muatTertunda(): void {
+watch(isianKetik, (v) => {
   if (timer) clearTimeout(timer)
-  timer = setTimeout(() => {
-    page.value = 1
-    void load()
-  }, 300)
-}
+  if (v === isianKetikBerlaku.value) return
+  timer = setTimeout(() => (isianKetikBerlaku.value = v), 300)
+})
 onBeforeUnmount(() => {
   if (timer) clearTimeout(timer)
 })
 
 void muatLingkup()
-/** Reset filter saat jenis berganti tidak boleh memicu muat ulang kedua dari watcher filter. */
-let lewatiFilter = false
 watch(
   jenis,
   () => {
-    const bulanAwal = bulanBerjalan()
-    lewatiFilter = periodeKp.value !== '' || jenisPegawai.value !== '' || eselon.value !== '' || bulan.value !== bulanAwal
     periodeKp.value = ''
     jenisPegawai.value = ''
     eselon.value = ''
-    bulan.value = bulanAwal
+    bulan.value = bulanBerjalan()
     // R1: kolom, judul, dan ekspor jenis lama tidak tampil sesaat selama jenis baru dimuat.
     data.value = null
     search.value = ''
+    if (timer) clearTimeout(timer)
+    isianKetikBerlaku.value = isianKetik.value
     page.value = 1
     galatUnduh.value = null
     terpilih.value = new Set()
-    void load()
   },
-  { immediate: true },
+  { immediate: true, flush: 'sync' },
 )
-watch(pilihan, () => {
-  page.value = 1
-  galatUnduh.value = null
-  void load()
-})
-watch([search, tahun, sampai], muatTertunda)
-// Filter pilihan (bukan ketikan): langsung muat ulang dari halaman 1.
-watch([periodeKp, jenisPegawai, eselon, bulan], () => {
-  if (lewatiFilter) {
-    lewatiFilter = false
-    return
-  }
-  page.value = 1
-  galatUnduh.value = null
-  void load()
-})
-watch(page, () => void load())
+// Lingkup & filter pilihan (bukan ketikan): langsung dari halaman 1.
+watch(
+  [pilihan, periodeKp, jenisPegawai, eselon, bulan],
+  () => {
+    page.value = 1
+    galatUnduh.value = null
+  },
+  { flush: 'sync' },
+)
+watch(
+  isianKetikBerlaku,
+  () => {
+    page.value = 1
+  },
+  { flush: 'sync' },
+)
+watch([jenis, pilihan, periodeKp, jenisPegawai, eselon, bulan, isianKetikBerlaku, page], () => void load(), { immediate: true })
 
 /** Kolom inti yang memang ada di respons (label dari server). */
 const kolom = computed(() =>

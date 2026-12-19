@@ -91,12 +91,23 @@ onMounted(async () => {
   }
 })
 
-watch(tab, () => {
-  page.value = 1
-  notice.value = null
-  if (tab.value !== 'rekap') void muat()
-}, { immediate: true })
-watch([page, statusVerif], () => void muat())
+// CR-324 (N4): ganti tab dari halaman > 1 dulu = 2 request (watch tab + watch page); kini halaman direset sinkron dan
+// satu pemantau gabungan memuat sekali. Status verifikasi tetap tidak mereset halaman (seperti sebelumnya).
+watch(
+  tab,
+  () => {
+    if (page.value !== 1) page.value = 1
+    notice.value = null
+  },
+  { flush: 'sync' },
+)
+watch(
+  [tab, page, statusVerif],
+  () => {
+    if (tab.value !== 'rekap') void muat()
+  },
+  { immediate: true },
+)
 
 function actionsFor(row: LkhItem): RowAction[] {
   const busy = busyId.value === row.id

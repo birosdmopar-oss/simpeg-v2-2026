@@ -5,13 +5,14 @@
  * (Q7-31: dibaca saat item dibuka). Hapus hanya untuk notifikasi riwayat (`dapat_dihapus`); layanan tanpa hapus (Q7-33).
  */
 import { CheckCheck, ExternalLink, Trash2 } from 'lucide-vue-next'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { isApiError } from '@/lib/axios'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import { UiBadge, UiButton, UiIconButton, UiNotice, UiPagination, UiSelect, type SelectOption, UiTableSkeleton, useToast } from '@/shared/ui'
 import { formatApiDateTime } from '@/shared/utils/dateTime'
+import { useMuatDaftar } from '@/shared/composables/useMuatDaftar'
 
 import { useRingkasanNotifikasi } from '../composables/useRingkasanNotifikasi'
 import { notifikasiService } from '../services/notifikasi.service'
@@ -45,22 +46,23 @@ function pesan(e: unknown, fallback: string): string {
 }
 
 async function muat(): Promise<void> {
+  const saya = pemuat.mulai()
   memuat.value = true
   try {
-    data.value = await notifikasiService.daftar({ status: status.value, page: page.value, per_page: PER_PAGE })
+    const hasil = await notifikasiService.daftar({ status: status.value, page: page.value, per_page: PER_PAGE })
+    if (!pemuat.terkini(saya)) return
+    data.value = hasil
   } catch (e) {
+    if (!pemuat.terkini(saya)) return
     data.value = null // CR-267 R1 (F-2): muat ulang gagal tidak meninggalkan daftar/kosong lama.
     notice.value = { tone: 'danger', text: pesan(e, 'Notifikasi gagal dimuat.') }
   } finally {
-    memuat.value = false
+    if (pemuat.terkini(saya)) memuat.value = false
   }
 }
 
-watch(status, () => {
-  page.value = 1
-  void muat()
-})
-watch(page, () => void muat())
+// CR-324 (N4): ganti status dari halaman > 1 dulu = 2 request; kini satu + respons basi diabaikan.
+const pemuat = useMuatDaftar({ page, filter: [status], muat })
 onMounted(() => void muat())
 
 function waktu(row: ItemNotifikasi): string {
