@@ -100,6 +100,8 @@ final class PegawaiService implements PegawaiServiceInterface
     /** CR-332: ukuran batch baca ekspor. */
     public const EKSPOR_BATCH = 1000;
 
+    private int $batchEkspor = self::EKSPOR_BATCH;
+
     /**
      * Kolom ekspor = kunci kolom Daftar Pegawai FE (`columns.ts`) => label. `nama_nip` dipecah Nama + NIP.
      *
@@ -173,6 +175,17 @@ final class PegawaiService implements PegawaiServiceInterface
         return PencarianLanjutan::katalog();
     }
 
+    /**
+     * CR-332: ubah ukuran batch baca ekspor (untuk uji lintas batas batch; produksi memakai {@see self::EKSPOR_BATCH}).
+     */
+    public function denganBatchEkspor(int $batch): static
+    {
+        $salinan              = clone $this;
+        $salinan->batchEkspor = max(1, $batch);
+
+        return $salinan;
+    }
+
     public function ekspor(AuthContext $auth, array $filter, bool $lanjutan = false): array
     {
         if (! in_array($auth->role(), self::ROLE_DAFTAR, true) || ! $auth->isAuthenticated()) {
@@ -228,14 +241,14 @@ final class PegawaiService implements PegawaiServiceInterface
      */
     private function barisEksporBertahap(BaseBuilder $builder, array $kolom): \Generator
     {
-        for ($offset = 0;; $offset += self::EKSPOR_BATCH) {
-            $rows = (clone $builder)->limit(self::EKSPOR_BATCH, $offset)->get()->getResultArray();
+        for ($offset = 0;; $offset += $this->batchEkspor) {
+            $rows = (clone $builder)->limit($this->batchEkspor, $offset)->get()->getResultArray();
 
             foreach ($rows as $r) {
                 yield $this->barisEkspor($r, $kolom);
             }
 
-            if (count($rows) < self::EKSPOR_BATCH) {
+            if (count($rows) < $this->batchEkspor) {
                 return;
             }
         }
