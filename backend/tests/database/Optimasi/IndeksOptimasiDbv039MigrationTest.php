@@ -5,21 +5,37 @@ declare(strict_types=1);
 namespace Tests\Database\Optimasi;
 
 use App\Database\Migrations\AlterIndeksOptimasiDbv039;
+use App\Database\Migrations\AlterIndeksOptimasiDbv040;
 use PHPUnit\Framework\Attributes\Group;
 use RuntimeException;
 use Tests\Support\DatabaseTestCase;
 
 require_once APPPATH . 'Database/Migrations/2026-12-17-100000_AlterIndeksOptimasiDbv039.php';
+require_once APPPATH . 'Database/Migrations/2026-12-20-100000_AlterIndeksOptimasiDbv040.php';
 
 /**
  * DBV-039 (CR-318): indeks gabungan optimasi; `riwayat_lckh.nip_atasan_status` diganti indeks yang mencakupnya. down() → up()
  * berulang (indeks lama kembali sesudah down); up() gagal melepas hanya indeks yang dibuat pada run itu.
+ * DBV-040 melepas dua indeks `disiplin_ticket` DBV-039, jadi skema diuji pada keadaan sesudah DBV-040 down() (= sesudah DBV-039)
+ * dan DBV-040 up() dijalankan lagi di tearDown.
  *
  * @internal
  */
 #[Group('db-isolasi-penuh')]
 final class IndeksOptimasiDbv039MigrationTest extends DatabaseTestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        (new AlterIndeksOptimasiDbv040())->down();
+    }
+
+    protected function tearDown(): void
+    {
+        (new AlterIndeksOptimasiDbv040())->up();
+        parent::tearDown();
+    }
+
     public function testIndeksAda(): void
     {
         foreach (AlterIndeksOptimasiDbv039::INDEKS as $nama => [$tabel, $kolom]) {
