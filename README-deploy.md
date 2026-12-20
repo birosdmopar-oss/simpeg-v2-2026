@@ -446,12 +446,15 @@ Job = command `php spark` + `cron.d` user `deploy` + `flock -n` (tanpa endpoint 
 | `layanan:status-harian` | 00:30 setiap hari | H-11 (MAKE-062) |
 | `pengguna:sinkron-nama` | 01:00 setiap hari (USULAN, PN-5: dicocokkan dengan crontab legacy) | F6-21 bersyarat (MAKE-062) |
 | `cuti:saldo-tahunan "<tahun UTC>"` | 08:00 waktu server setiap 1 Januari (keputusan Horii 19-11-2026, opsi (a); jam dipilih aman untuk server WIB maupun UTC, lihat catatan) | PRD Fase 4 §6.3.6 (CR-158) |
+| `cache:bersihkan-kedaluwarsa` | 03:30 setiap hari | CR-334: hapus berkas cache aplikasi (`writable/cache`, handler `file`) yang TTL-nya habis; berkas non-cache/rusak dilewati; no-op bila handler bukan `file` |
 
 ```bash
 # /etc/cron.d/simpeg-v2-status-harian
 30 0 * * * deploy cd /var/www/simpeg-v2/current/backend && flock -n /tmp/simpeg-v2-status-harian.lock php spark layanan:status-harian >> /var/www/simpeg-v2/logs/status-harian.log 2>&1
 # /etc/cron.d/simpeg-v2-sinkron-nama (usulan)
 0 1 * * * deploy cd /var/www/simpeg-v2/current/backend && flock -n /tmp/simpeg-v2-sinkron-nama.lock php spark pengguna:sinkron-nama >> /var/www/simpeg-v2/logs/sinkron-nama.log 2>&1
+# /etc/cron.d/simpeg-v2-cache-bersihkan — berkas cache kedaluwarsa (CR-334); aman diulang
+30 3 * * * deploy cd /var/www/simpeg-v2/current/backend && flock -n /tmp/simpeg-v2-cache-bersihkan.lock php spark cache:bersihkan-kedaluwarsa >> /var/www/simpeg-v2/logs/cache-bersihkan.log 2>&1
 # /etc/cron.d/simpeg-v2-cuti-saldo-tahunan — saldo cuti tahun baru, 1 Januari 08:00 waktu server. Tahun diambil dalam UTC (`date -u`),
 # sama dengan PHP (`appTimezone` = UTC). `%` wajib di-escape (`\%`) di cron.d, kalau tidak cron memotong baris di `%`.
 0 8 1 1 * deploy cd /var/www/simpeg-v2/current/backend && flock -n /tmp/simpeg-v2-cuti-saldo-tahunan.lock php spark cuti:saldo-tahunan "$(date -u +\%Y)" >> /var/www/simpeg-v2/logs/cuti.log 2>&1
