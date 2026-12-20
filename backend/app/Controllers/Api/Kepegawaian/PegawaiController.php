@@ -14,6 +14,7 @@ use App\Libraries\Kepegawaian\Pegawai\RiwayatPerubahanBiodata;
 use App\Libraries\Pdf\Pdf;
 use CodeIgniter\HTTP\Files\UploadedFile;
 use CodeIgniter\HTTP\ResponseInterface;
+use RuntimeException;
 
 /**
  * Endpoint pegawai WS-2 (MAKE-010) — kontrak: README.md bagian "Kontrak API Modul B" dan "Pegawai, biodata, koreksi NIP".
@@ -82,10 +83,17 @@ class PegawaiController extends ApiController
     }
 
     /**
-     * @param array{isi: string, nama: string, mime: string} $berkas
+     * @param array{berkas: string, nama: string, mime: string} $berkas CR-332: path berkas sementara; dibaca lalu dihapus
      */
     private function kirimEkspor(array $berkas): ResponseInterface
     {
+        $isi = file_get_contents($berkas['berkas']);
+        @unlink($berkas['berkas']);
+
+        if ($isi === false) {
+            throw new RuntimeException('Tidak dapat membaca berkas ekspor.');
+        }
+
         return $this->response
             ->setStatusCode(200)
             ->setHeader('Content-Type', $berkas['mime'])
@@ -93,7 +101,7 @@ class PegawaiController extends ApiController
             ->setHeader('X-Content-Type-Options', 'nosniff')
             ->removeHeader('Cache-Control')
             ->setHeader('Cache-Control', 'no-store')
-            ->setBody($berkas['isi']);
+            ->setBody($isi);
     }
 
     public function show(string $nip): ResponseInterface

@@ -88,7 +88,7 @@ sudo chown -R deploy:deploy /var/www/simpeg-v2
 
 # 3) .env backend (berisi secret — TIDAK dari git). Isi dari backend/.env.example
 cp backend/.env.example /var/www/simpeg-v2/shared/backend.env
-vi /var/www/simpeg-v2/shared/backend.env      # CI_ENVIRONMENT=development, database.*, jwt.secret, cors.allowedOrigins, dst.
+vi /var/www/simpeg-v2/shared/backend.env      # CI_ENVIRONMENT=production (JANGAN development di server: Debug Toolbar + berkas debugbar per request), database.*, jwt.secret, cors.allowedOrigins, dst.
 # Lupa password (ISSUE-006): auth.resetLinkBase = URL frontend server ini + /reset-password (production: https).
 # Driver auth.resetTokenNotifier=log menulis tautan reset ke writable/logs dan DITOLAK di production; production memakai
 # auth.resetTokenNotifier=email + blok email.* + encryption.key + worker antrean (§1a).
@@ -446,12 +446,15 @@ Job = command `php spark` + `cron.d` user `deploy` + `flock -n` (tanpa endpoint 
 | `layanan:status-harian` | 00:30 setiap hari | H-11 (MAKE-062) |
 | `pengguna:sinkron-nama` | 01:00 setiap hari (USULAN, PN-5: dicocokkan dengan crontab legacy) | F6-21 bersyarat (MAKE-062) |
 | `cuti:saldo-tahunan "<tahun UTC>"` | 08:00 waktu server setiap 1 Januari (keputusan Horii 19-11-2026, opsi (a); jam dipilih aman untuk server WIB maupun UTC, lihat catatan) | PRD Fase 4 §6.3.6 (CR-158) |
+| `cache:bersihkan-kedaluwarsa` | 03:30 setiap hari | CR-334: hapus berkas cache aplikasi (`writable/cache`, handler `file`) yang TTL-nya habis; berkas non-cache/rusak dilewati; no-op bila handler bukan `file` |
 
 ```bash
 # /etc/cron.d/simpeg-v2-status-harian
 30 0 * * * deploy cd /var/www/simpeg-v2/current/backend && flock -n /tmp/simpeg-v2-status-harian.lock php spark layanan:status-harian >> /var/www/simpeg-v2/logs/status-harian.log 2>&1
 # /etc/cron.d/simpeg-v2-sinkron-nama (usulan)
 0 1 * * * deploy cd /var/www/simpeg-v2/current/backend && flock -n /tmp/simpeg-v2-sinkron-nama.lock php spark pengguna:sinkron-nama >> /var/www/simpeg-v2/logs/sinkron-nama.log 2>&1
+# /etc/cron.d/simpeg-v2-cache-bersihkan — berkas cache kedaluwarsa (CR-334); aman diulang
+30 3 * * * deploy cd /var/www/simpeg-v2/current/backend && flock -n /tmp/simpeg-v2-cache-bersihkan.lock php spark cache:bersihkan-kedaluwarsa >> /var/www/simpeg-v2/logs/cache-bersihkan.log 2>&1
 # /etc/cron.d/simpeg-v2-cuti-saldo-tahunan — saldo cuti tahun baru, 1 Januari 08:00 waktu server. Tahun diambil dalam UTC (`date -u`),
 # sama dengan PHP (`appTimezone` = UTC). `%` wajib di-escape (`\%`) di cron.d, kalau tidak cron memotong baris di `%`.
 0 8 1 1 * deploy cd /var/www/simpeg-v2/current/backend && flock -n /tmp/simpeg-v2-cuti-saldo-tahunan.lock php spark cuti:saldo-tahunan "$(date -u +\%Y)" >> /var/www/simpeg-v2/logs/cuti.log 2>&1
@@ -657,7 +660,24 @@ dashboard.tandaJasaIkutLegacy = false
 
 Cache ringkasan beranda per lingkup (`Config\Dashboard::$ttlRingkasanDetik`, 900 detik) memakai cache aplikasi; perubahan
 `dashboard.nipDisembunyikan` / `dashboard.penggunaLihatSemua` langsung berlaku (sidik daftar yang berlaku untuk akun ada di
-kunci cache). Daftar ulang tahun tidak di-cache.
+kunci cache). Kartu Pengingat (Pensiun/KP/Tanda Jasa/KGB) berlaku sampai pergantian hari WIB (CR-329).
+
+**Cache aplikasi lain (CR-313..330).** Semua memakai handler cache CI4 (`Config\Cache`, bawaan berkas `writable/cache`):
+
+| Isi | Awalan kunci | TTL | Dibuang saat |
+|---|---|---|---|
+| Statistik dashboard | `dashboard_stat_` | 900 dtk | perubahan data yang dibaca (per domain, sesudah commit; CR-326) |
+| Ulang tahun Beranda | `beranda_ultah_` | 3600 dtk | perubahan tgl lahir/data pegawai terkait (CR-313, CR-326) |
+| Bagan Struktur | `struktur_bagan_` | 600 dtk (bulan berjalan) / 3600 dtk (bulan lampau) | perubahan jabatan, master struktur/periode, Web Config (CR-314, CR-326) |
+| Populasi Dokumen | `dokumen_populasi_` | `dashboard.ttlDokumenDetik` (900) | perubahan KP/jabatan/pendidikan/KGB/diklat/tanda jasa/alamat, master jabatan (CR-320, CR-326, CR-329) |
+| Ringkasan lonceng per pengguna | (CacheRingkasan) | `notifikasi.ttlRingkasanDetik` (60) | notifikasi baru/dibaca untuk penerima (CR-311) |
+| Ringkasan tiket Halo | (TiketService) | `halosimpeg.ttlRingkasanTiketDetik` (30) | perubahan tiket (CR-311) |
+| SIMAPI riwayat mutasi / populasi `s_stat` | `simapi_mutasi_`, `stat_populasi_` (berversi) | 3600 dtk | tulis tercatat SIMAPI, PegawaiModel, master (CR-327) |
+| Rekap Uang Makan | `rekap_uma_` (versi `rekap_uma_versi_<bulan>`) | 300 dtk (bulan berjalan) / 3600 dtk (bulan lampau) | presensi manual, izin, cuti, TB, hari libur bulan itu (CR-315, CR-329) |
+
+Kunci berversi dibuang dengan mengganti versi (tanpa memindai folder cache). Kunci lama `dashboard_stat_*` dari release
+sebelum CR-326 tidak perlu dihapus manual: habis sendiri oleh TTL. Impor cutover yang menulis langsung ke DB tidak
+membuang cache → kosongkan `writable/cache` sesudah impor.
 
 ### 1l. Nginx `/berkas/`: berkas arsip legacy lewat URL publik (F-10, MAKE-093, PRD F-10 §7)
 
