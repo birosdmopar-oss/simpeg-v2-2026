@@ -8,7 +8,8 @@
 2. DB Validator (WS-2) me-review dan memberi approve.
 3. Reviewer CR me-merge dengan izin Horii.
 
-**Status:** menunggu review WS-2. EXPLAIN ANALYZE di salinan data volume nyata dijalankan reviewer 20-12-2026 (§3).
+**Status:** ✅ APPROVE WS-2 @`1a3bf6f9` (20-12-2026): Q1–Q6 setuju, catatan non-blok C-1..C-3 (§9). Di `main` @`1a3bf6f9`
+(20-12-2026, PR #51). EXPLAIN ANALYZE di salinan data volume nyata dijalankan reviewer 20-12-2026 (§3).
 
 **Penulis:** coder Handling Case, 20-12-2026.
 
@@ -181,6 +182,10 @@ Diukur reviewer 20-12-2026 di salinan data volume nyata (data s.d. 2024/2025), c
 - `up()` gagal di tengah → langkah run itu dibalik: indeks baru yang sempat dibuat di-DROP, indeks yang sempat dilepas dibuat
   lagi. Galat asli tetap dilempar.
 - Kode CR-331 tetap benar tanpa indeks (hasil identik, hanya lebih lambat). Tidak ada data yang hilang.
+- **Urutan rollback DBV-039 ↔ DBV-040 (C-1):** sesudah DBV-040, `down()` DBV-039 tidak bisa dijalankan sendirian karena ia
+  men-DROP indeks `disiplin_ticket` yang sudah dilepas DBV-040. Rollback DBV-039 **wajib didahului** rollback DBV-040; jangan
+  menjalankan `down()` per kelas secara parsial. `php spark migrate:rollback` membalik migration dalam urutan terbalik, jadi
+  DBV-040 selalu dibalik lebih dulu dan aman.
 
 ## 6. Keputusan untuk DB Validator
 
@@ -207,3 +212,16 @@ Diukur reviewer 20-12-2026 di salinan data volume nyata (data s.d. 2024/2025), c
 
 Kolom, FK, CHECK, indeks lain, migration lama tidak disentuh. Tidak ada migrasi data. Kueri Histori Approval tidak diubah (sudah
 sargable sejak CR-312).
+
+## 9. Putusan DB Validator
+
+✅ **APPROVE WS-2 @`1a3bf6f9`** (20-12-2026). Q1–Q6 disetujui sesuai usulan coder di §6. Catatan non-blok:
+
+- **C-1 — urutan rollback DBV-039 ↔ DBV-040.** Dicatat di §5 (MAKE-102).
+- **C-2 — ukur ulang saat gladi.** Catat EXPLAIN Histori role 1 dan 3 untuk diklat, kgb, seminar, dan skp (di §3 diturunkan
+  dari pola, belum diukur per tabel). Untuk `absen_ijin` role 3 (masih terberat), catat apakah optimizer memilih
+  `idx_absen_ijin_notif` atau FK `nip` untuk satker padat. Bila tetap berat, buka DBV lanjutan sesudah ada bukti; jangan
+  memakai `FORCE INDEX`.
+- **C-3 — biaya halaman dalam Status Layanan.** Biaya top-N per cabang tumbuh dengan `offset` (setiap cabang membaca
+  `offset + per_page` baris). Volume sekarang kecil, jadi diterima. Bila kelak halaman sangat dalam lambat, pertimbangkan
+  pagination keyset lewat CR terpisah.

@@ -8,8 +8,8 @@
 2. DB Validator (WS-2) me-review dan memberi approve.
 3. Reviewer CR me-merge dengan izin Horii.
 
-**Status:** menunggu review WS-2. EXPLAIN di DB volume nyata dijalankan reviewer 18-12-2026 (§3); urutan kolom usulan
-dipertahankan.
+**Status:** ✅ APPROVE WS-2, di `main` @`cdf36191` (18-12-2026, PR #50). EXPLAIN di DB volume nyata dijalankan reviewer
+18-12-2026 (§3); urutan kolom usulan dipertahankan.
 
 **Penulis:** coder Handling Case, 17-12-2026.
 
@@ -140,6 +140,9 @@ Indeks di-rollback sesudah ukur.
 
 - `down()` membuat lagi `nip_atasan_status` lalu men-DROP kesebelas indeks. Kode tetap benar tanpa indeks (rewrite sargable
   hasilnya identik, hanya lebih lambat); tidak ada data yang hilang.
+- **Sesudah DBV-040** (`2026-12-20-100000_AlterIndeksOptimasiDbv040`): dua indeks `disiplin_ticket` DBV-039 sudah dilepas
+  DBV-040, jadi `down()` DBV-039 tidak bisa dijalankan sendirian. Rollback DBV-039 wajib didahului rollback DBV-040
+  (lihat DBV-040 §5, C-1 WS-2).
 
 ## 6. Keputusan untuk DB Validator
 
