@@ -56,7 +56,7 @@ interface PegawaiServiceInterface
      *
      * @param array<string, mixed> $filter
      *
-     * @return array{isi: string, nama: string, mime: string}
+     * @return array{berkas: string, nama: string, mime: string}  CR-332: `berkas` = path berkas sementara (pemanggil membaca lalu menghapusnya)
      */
     public function ekspor(AuthContext $auth, array $filter, bool $lanjutan = false): array;
 

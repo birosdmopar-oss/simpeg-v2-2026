@@ -97,6 +97,9 @@ final class PegawaiService implements PegawaiServiceInterface
     /** Batas baris satu ekspor (persempit filter bila lebih). */
     public const MAKS_EKSPOR = 20000;
 
+    /** CR-332: ukuran batch baca ekspor. */
+    public const EKSPOR_BATCH = 1000;
+
     /**
      * Kolom ekspor = kunci kolom Daftar Pegawai FE (`columns.ts`) => label. `nama_nip` dipecah Nama + NIP.
      *
@@ -197,23 +200,45 @@ final class PegawaiService implements PegawaiServiceInterface
             throw ValidationException::forField('kolom', 'Data terlalu banyak untuk diekspor (maksimal ' . self::MAKS_EKSPOR . ' baris); persempit filter.');
         }
 
-        $rows   = $this->urutkan($builder, $query)->get()->getResultArray();
         $header = [];
 
         foreach ($kolom as $k) {
             array_push($header, ...($k === 'nama_nip' ? ['Nama', 'NIP'] : [self::KOLOM_EKSPOR[$k]]));
         }
 
-        $baris = array_map(fn (array $r): array => $this->barisEkspor($r, $kolom), $rows);
-        $nama  = 'daftar_pegawai_' . date('Ymd_His') . '.' . $format;
+        $nama = 'daftar_pegawai_' . date('Ymd_His') . '.' . $format;
         // Kolom identitas (NIP, NIP lama) ditulis sebagai teks Excel di CSV (CR-050 A-F1).
-        $teks = array_keys(array_intersect($header, ['NIP', self::KOLOM_EKSPOR['nip_lama']]));
+        $teks  = array_keys(array_intersect($header, ['NIP', self::KOLOM_EKSPOR['nip_lama']]));
+        $baris = $this->barisEksporBertahap($this->urutkan($builder, $query), $kolom);
 
+        // CR-332: baris dibaca per batch dan ditulis bertahap ke berkas sementara; pemanggil menghapusnya.
         return [
-            'isi'  => $format === EksporTabel::CSV ? EksporTabel::csv($header, $baris, $teks) : EksporTabel::xlsx($header, $baris, 'Daftar Pegawai'),
-            'nama' => $nama,
-            'mime' => EksporTabel::MIME[$format],
+            'berkas' => $format === EksporTabel::CSV ? EksporTabel::csvBertahap($header, $baris, $teks) : EksporTabel::xlsxBertahap($header, $baris, 'Daftar Pegawai'),
+            'nama'   => $nama,
+            'mime'   => EksporTabel::MIME[$format],
         ];
+    }
+
+    /**
+     * CR-332: baris ekspor dibaca per {@see self::EKSPOR_BATCH} (urutan stabil: sort + nip) — tidak pernah memuat semua baris.
+     *
+     * @param list<string> $kolom
+     *
+     * @return \Generator<int, list<string>>
+     */
+    private function barisEksporBertahap(BaseBuilder $builder, array $kolom): \Generator
+    {
+        for ($offset = 0;; $offset += self::EKSPOR_BATCH) {
+            $rows = (clone $builder)->limit(self::EKSPOR_BATCH, $offset)->get()->getResultArray();
+
+            foreach ($rows as $r) {
+                yield $this->barisEkspor($r, $kolom);
+            }
+
+            if (count($rows) < self::EKSPOR_BATCH) {
+                return;
+            }
+        }
     }
 
     /**
