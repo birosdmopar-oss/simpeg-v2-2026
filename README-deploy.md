@@ -88,7 +88,7 @@ sudo chown -R deploy:deploy /var/www/simpeg-v2
 
 # 3) .env backend (berisi secret — TIDAK dari git). Isi dari backend/.env.example
 cp backend/.env.example /var/www/simpeg-v2/shared/backend.env
-vi /var/www/simpeg-v2/shared/backend.env      # CI_ENVIRONMENT=development, database.*, jwt.secret, cors.allowedOrigins, dst.
+vi /var/www/simpeg-v2/shared/backend.env      # CI_ENVIRONMENT=production (JANGAN development di server: Debug Toolbar + berkas debugbar per request), database.*, jwt.secret, cors.allowedOrigins, dst.
 # Lupa password (ISSUE-006): auth.resetLinkBase = URL frontend server ini + /reset-password (production: https).
 # Driver auth.resetTokenNotifier=log menulis tautan reset ke writable/logs dan DITOLAK di production; production memakai
 # auth.resetTokenNotifier=email + blok email.* + encryption.key + worker antrean (§1a).
@@ -660,7 +660,24 @@ dashboard.tandaJasaIkutLegacy = false
 
 Cache ringkasan beranda per lingkup (`Config\Dashboard::$ttlRingkasanDetik`, 900 detik) memakai cache aplikasi; perubahan
 `dashboard.nipDisembunyikan` / `dashboard.penggunaLihatSemua` langsung berlaku (sidik daftar yang berlaku untuk akun ada di
-kunci cache). Daftar ulang tahun tidak di-cache.
+kunci cache). Kartu Pengingat (Pensiun/KP/Tanda Jasa/KGB) berlaku sampai pergantian hari WIB (CR-329).
+
+**Cache aplikasi lain (CR-313..330).** Semua memakai handler cache CI4 (`Config\Cache`, bawaan berkas `writable/cache`):
+
+| Isi | Awalan kunci | TTL | Dibuang saat |
+|---|---|---|---|
+| Statistik dashboard | `dashboard_stat_` | 900 dtk | perubahan data yang dibaca (per domain, sesudah commit; CR-326) |
+| Ulang tahun Beranda | `beranda_ultah_` | 3600 dtk | perubahan tgl lahir/data pegawai terkait (CR-313, CR-326) |
+| Bagan Struktur | `struktur_bagan_` | 600 dtk (bulan berjalan) / 3600 dtk (bulan lampau) | perubahan jabatan, master struktur/periode, Web Config (CR-314, CR-326) |
+| Populasi Dokumen | `dokumen_populasi_` | `dashboard.ttlDokumenDetik` (900) | perubahan KP/jabatan/pendidikan/KGB/diklat/tanda jasa/alamat, master jabatan (CR-320, CR-326, CR-329) |
+| Ringkasan lonceng per pengguna | (CacheRingkasan) | `notifikasi.ttlRingkasanDetik` (60) | notifikasi baru/dibaca untuk penerima (CR-311) |
+| Ringkasan tiket Halo | (TiketService) | `halosimpeg.ttlRingkasanTiketDetik` (30) | perubahan tiket (CR-311) |
+| SIMAPI riwayat mutasi / populasi `s_stat` | `simapi_mutasi_`, `stat_populasi_` (berversi) | 3600 dtk | tulis tercatat SIMAPI, PegawaiModel, master (CR-327) |
+| Rekap Uang Makan | `rekap_uma_` (versi `rekap_uma_versi_<bulan>`) | 300 dtk (bulan berjalan) / 3600 dtk (bulan lampau) | presensi manual, izin, cuti, TB, hari libur bulan itu (CR-315, CR-329) |
+
+Kunci berversi dibuang dengan mengganti versi (tanpa memindai folder cache). Kunci lama `dashboard_stat_*` dari release
+sebelum CR-326 tidak perlu dihapus manual: habis sendiri oleh TTL. Impor cutover yang menulis langsung ke DB tidak
+membuang cache → kosongkan `writable/cache` sesudah impor.
 
 ### 1l. Nginx `/berkas/`: berkas arsip legacy lewat URL publik (F-10, MAKE-093, PRD F-10 §7)
 
