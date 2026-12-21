@@ -2,13 +2,16 @@
 /**
  * Detail berita (route `konten-berita-detail`, param `id`; PRD Fase 7 v2.0 §5.5). Isi HTML terbatas dibersihkan lagi
  * di FE (whitelist yang sama dengan editor) sebelum ditampilkan. 403/404 → pesan, dengan tautan kembali ke portal.
+ *
+ * CR-344 (Figma B-05 `3040:212371/213251/214126/215022`): kartu kaca, tombol kembali di kepala kartu, galat = `UiStateMessage`
+ * dengan tombol kembali (navy). Teks tetap teks `main`.
  */
 import { ArrowLeft, Paperclip } from 'lucide-vue-next'
 import { onMounted, ref, watch } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import { isApiError } from '@/lib/axios'
-import { UiContentSkeleton } from '@/shared/ui'
+import { UiButton, UiCard, UiContentSkeleton, UiStateMessage } from '@/shared/ui'
 import { bersihkanHtml } from '@/shared/ui/teksSederhana'
 
 import { ROUTE_PORTAL_BERITA } from '../routes'
@@ -16,6 +19,8 @@ import { beritaPortalService } from '../services/konten.service'
 import type { BeritaDetail } from '../types'
 
 const route = useRoute()
+const router = useRouter()
+const kembali = (): void => void router.push({ name: ROUTE_PORTAL_BERITA })
 const berita = ref<BeritaDetail | null>(null)
 const isi = ref('')
 const loading = ref(false)
@@ -75,39 +80,48 @@ onMounted(() => void load())
 </script>
 
 <template>
-  <article class="mx-auto flex max-w-3xl flex-col gap-4" data-testid="konten-berita-detail">
-    <RouterLink :to="{ name: ROUTE_PORTAL_BERITA }" class="inline-flex items-center gap-1 text-sm text-brand-link hover:underline">
-      <ArrowLeft class="h-4 w-4" aria-hidden="true" /> Kembali ke berita
-    </RouterLink>
+  <article class="flex flex-col gap-4" data-testid="konten-berita-detail">
+    <UiCard glass>
+      <template #actions>
+        <UiButton variant="secondary" size="sm" data-testid="berita-kembali" @click="kembali">
+          <template #icon-left><ArrowLeft class="h-4 w-4" aria-hidden="true" /></template>
+          Kembali ke berita
+        </UiButton>
+      </template>
 
-    <UiContentSkeleton v-if="loading" varian="detail" />
-    <p v-else-if="error" class="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ error }}</p>
-
-    <template v-else-if="berita">
-      <header class="flex flex-col gap-1">
-        <span v-if="berita.kategori" class="text-xs font-medium uppercase tracking-wide text-v5-text-secondary">{{ berita.kategori }}</span>
-        <h1 class="text-2xl font-semibold text-slate-900">{{ berita.judul }}</h1>
-        <p class="text-sm text-v5-text-secondary">
-          <time v-if="fmt(berita.tanggal)" :datetime="berita.tanggal ?? undefined">{{ fmt(berita.tanggal) }}</time>
-          <span v-if="berita.penulis"> · {{ berita.penulis }}</span>
-        </p>
-      </header>
-      <img v-if="berita.foto_url" :src="berita.foto_url" :alt="berita.judul" class="max-h-96 w-full rounded-xl object-cover" />
-      <!-- eslint-disable-next-line vue/no-v-html -- HTML sudah dibersihkan ke whitelist (bersihkanHtml) -->
-      <div class="isi-berita text-body1 text-slate-800" data-testid="berita-isi" v-html="isi" />
-      <div v-if="berita.lampiran" class="mt-2">
-        <button
-          type="button"
-          class="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-          :disabled="membukaLampiran"
-          data-testid="berita-lihat-lampiran"
-          @click="bukaLampiran(berita.lampiran.url)"
-        >
-          <Paperclip class="h-4 w-4" aria-hidden="true" /> {{ membukaLampiran ? "Membuka..." : "Lihat Lampiran" }}
-        </button>
-        <p v-if="galatLampiran" class="mt-1 text-body2 text-danger" role="alert">{{ galatLampiran }}</p>
+      <UiContentSkeleton v-if="loading" varian="detail" />
+      <div v-else-if="error" class="rounded-v5-lg bg-white/80 shadow-card" data-testid="berita-galat">
+        <UiStateMessage type="error" :title="error">
+          <template #actions>
+            <UiButton variant="primary" size="sm" @click="kembali">
+              <template #icon-left><ArrowLeft class="h-4 w-4" aria-hidden="true" /></template>
+              Kembali ke berita
+            </UiButton>
+          </template>
+        </UiStateMessage>
       </div>
-    </template>
+
+      <div v-else-if="berita" class="flex max-w-4xl flex-col gap-4">
+        <header class="flex flex-col gap-1.5">
+          <h1 class="text-h4 font-semibold text-v5-text">{{ berita.judul }}</h1>
+          <p class="text-body2 text-v5-text-muted">
+            <span v-if="berita.kategori">{{ berita.kategori }}</span>
+            <template v-if="fmt(berita.tanggal)"><span v-if="berita.kategori"> · </span><time :datetime="berita.tanggal ?? undefined">{{ fmt(berita.tanggal) }}</time></template>
+            <span v-if="berita.penulis"> · {{ berita.penulis }}</span>
+          </p>
+        </header>
+        <img v-if="berita.foto_url" :src="berita.foto_url" :alt="berita.judul" class="max-h-96 w-full rounded-v5-lg object-cover" />
+        <!-- eslint-disable-next-line vue/no-v-html -- HTML sudah dibersihkan ke whitelist (bersihkanHtml) -->
+        <div class="isi-berita text-body1 text-v5-text" data-testid="berita-isi" v-html="isi" />
+        <div v-if="berita.lampiran" class="mt-2">
+          <UiButton variant="secondary" appearance="outline" size="sm" :disabled="membukaLampiran" data-testid="berita-lihat-lampiran" @click="bukaLampiran(berita.lampiran.url)">
+            <template #icon-left><Paperclip class="h-4 w-4" aria-hidden="true" /></template>
+            {{ membukaLampiran ? "Membuka..." : "Lihat Lampiran" }}
+          </UiButton>
+          <p v-if="galatLampiran" class="mt-1 text-body2 text-danger" role="alert">{{ galatLampiran }}</p>
+        </div>
+      </div>
+    </UiCard>
   </article>
 </template>
 

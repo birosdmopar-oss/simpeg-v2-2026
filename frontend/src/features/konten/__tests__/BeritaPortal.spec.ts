@@ -97,7 +97,8 @@ describe('BeritaDetailView', () => {
     await router.push('/berita/9')
     const w = mount(BeritaDetailView, { global: { plugins: [router] } })
     await flushPromises()
-    expect(w.get('[role="alert"]').text()).toBe('Berita tidak ditemukan atau tidak tersedia untuk Anda.')
+    // CR-344: galat = UiStateMessage (role alert) berjudul pesan yang sama + tombol kembali.
+    expect(w.get('[role="alert"] p').text()).toBe('Berita tidak ditemukan atau tidak tersedia untuk Anda.')
     w.unmount()
   })
 
@@ -107,7 +108,7 @@ describe('BeritaDetailView', () => {
     await router.push('/berita/9')
     const w = mount(BeritaDetailView, { global: { plugins: [router] } })
     await flushPromises()
-    expect(w.get('[role="alert"]').text()).toBe('pesan server')
+    expect(w.get('[role="alert"] p').text()).toBe('pesan server')
     w.unmount()
   })
 })

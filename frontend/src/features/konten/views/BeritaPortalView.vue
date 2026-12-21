@@ -3,14 +3,16 @@
  * Portal berita (semua role; PRD Fase 7 v2.0 §5.5, route `konten-berita`): daftar kartu berita yang boleh dilihat aktor
  * (penargetan & jadwal terbit ditegakkan server), dengan pencarian, filter kategori, dan paginasi. Membuka portal
  * mereset penanda berita baru (Q7-09). Galat memuat → pesan, bukan halaman kosong.
+ *
+ * CR-344: Figma belum ada untuk daftar Portal Berita → pola Fase 5 / B-06 (kartu kaca, `UiSearchInput`, kartu berita kaca,
+ * kosong = `UiStateMessage`, galat = `UiNotice`). Teks tetap teks `main`.
  */
-import { Search } from 'lucide-vue-next'
 import { onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { isApiError } from '@/lib/axios'
 import type { SelectOption } from '@/shared/ui'
-import { UiPagination, UiSelect, UiContentSkeleton } from '@/shared/ui'
+import { UiCard, UiContentSkeleton, UiNotice, UiPagination, UiSearchInput, UiSelect, UiStateMessage } from '@/shared/ui'
 
 import { ROUTE_DETAIL_BERITA } from '../routes'
 import { beritaPortalService } from '../services/konten.service'
@@ -78,46 +80,40 @@ onMounted(async () => {
 
 <template>
   <section class="flex flex-col gap-4" data-testid="konten-berita-portal">
-    <div>
-      <h1 class="text-xl font-semibold text-slate-900">Berita</h1>
-      <p class="text-sm text-v5-text-secondary">Berita dan pengumuman terbaru untuk Anda.</p>
-    </div>
+    <UiCard glass flush>
+      <template #header>
+        <h1 class="text-h5 font-semibold text-v5-text">Berita</h1>
+      </template>
+      <div class="flex flex-col gap-4 border-t border-slate-200/70 px-5 pb-5 pt-4">
+        <p class="text-body2 text-v5-text-secondary">Berita dan pengumuman terbaru untuk Anda.</p>
 
-    <div class="flex flex-wrap gap-3 rounded-lg border border-slate-200 bg-white p-3">
-      <label class="relative min-w-[12.5rem] flex-1">
-        <span class="sr-only">Cari berita</span>
-        <Search class="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" aria-hidden="true" />
-        <input
-          v-model="q"
-          type="search"
-          placeholder="Cari berita"
-          class="w-full rounded-md border border-slate-300 py-2 pl-9 pr-3 text-sm focus:border-brand-tertiary focus:outline-none focus:ring-2 focus:ring-brand-tertiary/40"
-          data-testid="berita-cari"
-        />
-      </label>
-      <UiSelect v-model="kategori" :options="opsiKategori" clearable size="sm" placeholder="Semua kategori" aria-label="Filter kategori" class="w-52" />
-    </div>
+        <div class="flex flex-wrap items-end gap-3">
+          <UiSearchInput v-model="q" class="min-w-[12.5rem] flex-1" placeholder="Cari berita" label="Cari berita" data-testid="berita-cari" />
+          <UiSelect v-model="kategori" :options="opsiKategori" clearable size="sm" placeholder="Semua kategori" aria-label="Filter kategori" class="w-52" />
+        </div>
 
-    <p v-if="error" class="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ error }}</p>
-    <UiContentSkeleton v-else-if="loading" varian="daftar" />
-    <p v-else-if="dimuat && items.length === 0" class="rounded-lg border border-slate-200 bg-white p-6 text-center text-sm text-slate-500" data-testid="berita-kosong">
-      Belum ada berita yang cocok.
-    </p>
+        <UiNotice v-if="error" tone="danger">{{ error }}</UiNotice>
+        <UiContentSkeleton v-else-if="loading" varian="daftar" />
+        <div v-else-if="dimuat && items.length === 0" data-testid="berita-kosong">
+          <UiStateMessage type="no-result" compact title="Belum ada berita yang cocok." />
+        </div>
 
-    <ul v-if="!loading && !error && items.length > 0" class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3" data-testid="berita-daftar">
-      <li v-for="b in items" :key="b.id" class="overflow-hidden rounded-xl border border-slate-200 bg-white">
-        <RouterLink :to="{ name: ROUTE_DETAIL_BERITA, params: { id: b.id } }" class="flex h-full flex-col focus-visible:ring-2 focus-visible:ring-brand-tertiary/50">
-          <img v-if="b.foto_url" :src="b.foto_url" :alt="b.judul" class="h-40 w-full object-cover" loading="lazy" />
-          <div class="flex flex-1 flex-col gap-1 p-4">
-            <span v-if="b.kategori" class="text-xs font-medium uppercase tracking-wide text-slate-500">{{ b.kategori }}</span>
-            <h2 class="text-base font-semibold text-slate-900">{{ b.judul }}</h2>
-            <p v-if="b.ringkasan" class="line-clamp-3 text-sm text-slate-600">{{ b.ringkasan }}</p>
-            <time v-if="fmt(b.tanggal)" class="mt-auto pt-2 text-xs text-slate-500" :datetime="b.tanggal ?? undefined">{{ fmt(b.tanggal) }}</time>
-          </div>
-        </RouterLink>
-      </li>
-    </ul>
+        <ul v-if="!loading && !error && items.length > 0" class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3" data-testid="berita-daftar">
+          <li v-for="b in items" :key="b.id" class="overflow-hidden rounded-v5-lg border border-white/70 bg-white/80 shadow-card transition hover:bg-white">
+            <RouterLink :to="{ name: ROUTE_DETAIL_BERITA, params: { id: b.id } }" class="flex h-full flex-col focus-visible:ring-2 focus-visible:ring-brand-tertiary/50">
+              <img v-if="b.foto_url" :src="b.foto_url" :alt="b.judul" class="h-40 w-full object-cover" loading="lazy" />
+              <div class="flex flex-1 flex-col gap-1 p-4">
+                <span v-if="b.kategori" class="text-caption font-medium text-v5-text-muted">{{ b.kategori }}</span>
+                <h2 class="text-body1 font-semibold text-v5-text">{{ b.judul }}</h2>
+                <p v-if="b.ringkasan" class="line-clamp-3 text-body2 text-v5-text-secondary">{{ b.ringkasan }}</p>
+                <time v-if="fmt(b.tanggal)" class="mt-auto pt-2 text-caption text-v5-text-muted" :datetime="b.tanggal ?? undefined">{{ fmt(b.tanggal) }}</time>
+              </div>
+            </RouterLink>
+          </li>
+        </ul>
 
-    <UiPagination v-if="total > perPage" v-model:page="page" :per-page="perPage" :total="total" />
+        <UiPagination v-if="total > perPage" v-model:page="page" :per-page="perPage" :total="total" />
+      </div>
+    </UiCard>
   </section>
 </template>
