@@ -3,24 +3,24 @@
  * Master sederhana konten (role 1; PRD Fase 7 v2.0 Q7-07/11): kategori berita dan jenis DIBO — nama + urutan + status.
  * Aksi baris lewat menu ⋮ (AGENTS.md bagian 1): Edit → Aktifkan/Nonaktifkan → Naikkan/Turunkan urutan → Pulihkan →
  * Hapus (ConfirmDialog). Kolom Status hanya badge. Endpoint masih draf.
+ *
+ * CR-341 (V5 Fase 7, B-08 Kategori Berita `3021:189096` + Tambah `3021:190575`, Jenis Kamus `3022:193473` + Tambah
+ * `3022:196554`): kartu kaca (judul + Tambah di kepala kartu), tabel ber-header abu, keadaan memuat/kosong/galat pola
+ * Kelola Popup (B-08 tanpa frame keadaan), dialog Tambah/Ubah memakai `UiFormDialog`. Daftar tanpa paginasi (seperti main).
  */
-import { ArrowDown, ArrowUp, Pencil, Plus, Power, PowerOff, RotateCcw, Trash2, X } from 'lucide-vue-next'
-import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
-import { computed, onMounted, ref } from 'vue'
+import { ArrowDown, ArrowUp, Pencil, Plus, Power, PowerOff, RotateCcw, RotateCw, Save, Trash2 } from 'lucide-vue-next'
+import { computed, onMounted, ref, useId } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import FormField from '@/shared/components/FormField.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
-import { FORM_ACTIONS_CLASS, FORM_ALERT_CLASS } from '@/shared/components/formLayout'
-import { UiTableSkeleton, useToast } from '@/shared/ui'
-import UiButton from '@/shared/ui/UiButton.vue'
+import { FORM_INLINE_ALERT_CLASS } from '@/shared/components/formLayout'
+import { UiButton, UiCard, UiFormDialog, UiStateMessage, UiTableSkeleton, tipeStateGalat, useToast } from '@/shared/ui'
 
 import { masterKontenService } from '../services/kelolaTeks.service'
 import type { JenisMasterKonten, MasterKontenRow } from '../types'
-import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
-import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 const props = defineProps<{ jenis: JenisMasterKonten }>()
 
@@ -35,6 +35,9 @@ const loading = ref(true)
 /** CR-267: true hanya sesudah respons daftar berhasil; teks kosong tidak tampil sebelum muat/sesudah galat. */
 const dimuat = ref(false)
 const error = ref('')
+/** Galat daftar karena tidak ada koneksi → State Message "offline". */
+const offline = ref(false)
+const formId = `konten-master-${useId()}`
 const toast = useToast()
 const busy = ref(false)
 
@@ -53,12 +56,14 @@ const namaError = computed(() => (submitted.value && nama.value.trim() === '' ? 
 async function load(): Promise<void> {
   loading.value = true
   error.value = ''
+  offline.value = false
   try {
     items.value = await svc.value.list()
     dimuat.value = true
   } catch (e) {
     dimuat.value = false
     error.value = pesan(e, `Gagal memuat ${judul.value.toLowerCase()}.`)
+    offline.value = tipeStateGalat(e) === 'offline'
   } finally {
     loading.value = false
   }
@@ -92,7 +97,6 @@ async function onSubmit(): Promise<void> {
 
 async function jalankan(aksi: () => Promise<void>, sukses: string, gagal: string): Promise<void> {
   busy.value = true
-  error.value = ''
   try {
     await aksi()
     toast.success(sukses)
@@ -146,98 +150,98 @@ async function onConfirmDelete(): Promise<void> {
 }
 
 onMounted(() => void load())
+
+const TH = 'whitespace-nowrap px-4 py-3 text-[0.75rem] font-semibold leading-5 text-v5-text-muted first:rounded-l-v5-md last:rounded-r-v5-md'
+const TD = 'px-4 py-4'
 </script>
 
 <template>
-  <section class="page-fill flex flex-col gap-4" :data-testid="`konten-${jenis}-kelola`">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <h1 class="text-xl font-semibold text-slate-900">{{ judul }}</h1>
-      <button
-        type="button"
-        class="flex items-center gap-1.5 rounded-md bg-brand-primary px-4 py-2 text-sm font-medium text-white hover:bg-brand-primary/90"
-        :data-testid="`konten-${jenis}-add`"
-        @click="bukaForm(null)"
-      >
-        <Plus class="h-4 w-4" /> Tambah
-      </button>
-    </div>
+  <section class="page-fill flex flex-col" :data-testid="`konten-${jenis}-kelola`">
+    <UiCard glass fill flush>
+      <template #header>
+        <h1 class="text-[1.125rem] font-semibold leading-7 tracking-[-0.2px] text-v5-text">{{ judul }}</h1>
+      </template>
+      <template #actions>
+        <UiButton :data-testid="`konten-${jenis}-add`" @click="bukaForm(null)"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah</UiButton>
+      </template>
 
-    <p v-if="error" class="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ error }}</p>
+      <div v-if="loading" class="table-fill border-t border-v5-border-subtle px-5 pt-4" :data-testid="`konten-${jenis}-loading`">
+        <UiTableSkeleton :rows="6" :cols="4" :label="`Memuat ${judul.toLowerCase()}`" />
+      </div>
+      <div v-else-if="error" class="table-fill border-t border-v5-border-subtle px-5 pt-4" :data-testid="`konten-${jenis}-error`">
+        <UiStateMessage :type="offline ? 'offline' : 'error'" :description="error">
+          <template #actions>
+            <UiButton variant="secondary" :data-testid="`konten-${jenis}-retry`" @click="load"><RotateCw class="h-4 w-4" aria-hidden="true" /> Coba lagi</UiButton>
+          </template>
+        </UiStateMessage>
+      </div>
+      <div v-else-if="dimuat && items.length === 0" class="table-fill border-t border-v5-border-subtle px-5 py-4" :data-testid="`konten-${jenis}-empty`">
+        <div class="rounded-v5-lg bg-white/70">
+          <UiStateMessage type="no-data" description="Belum ada data.">
+            <template #actions>
+              <UiButton :data-testid="`konten-${jenis}-empty-add`" @click="bukaForm(null)"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah</UiButton>
+            </template>
+          </UiStateMessage>
+        </div>
+      </div>
+      <div v-else class="table-fill overflow-x-auto border-t border-v5-border-subtle px-5 pb-4 pt-4" :data-testid="`konten-${jenis}-table-scroll`">
+        <table class="min-w-full text-[0.8125rem] leading-5">
+          <thead class="text-left">
+            <tr>
+              <th :class="TH">Nama</th>
+              <th :class="TH">Urutan</th>
+              <th :class="TH">Status</th>
+              <th :class="[TH, 'text-right']">Aksi</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-v5-border-subtle">
+            <tr v-for="(row, i) in items" :key="row.id" class="hover:bg-white/60" :data-testid="`konten-${jenis}-row-${row.id}`">
+              <td :class="[TD, 'text-v5-text']">{{ row.nama }}</td>
+              <td :class="[TD, 'text-v5-text-secondary']">{{ row.urutan }}</td>
+              <td :class="TD">
+                <span class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium" :class="KELAS[row.status]" :data-status="row.status">
+                  {{ LABEL[row.status] }}
+                </span>
+              </td>
+              <td :class="[TD, 'text-right']">
+                <RowActionsMenu
+                  :actions="rowActions(row, i)"
+                  :label="`Aksi untuk ${row.nama}`"
+                  :testid="`konten-${jenis}-actions-${row.id}`"
+                  @select="onRowAction(row, $event)"
+                />
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </UiCard>
 
-    <div class="table-fill overflow-x-auto rounded-lg border border-slate-200 bg-white">
-      <table class="min-w-full text-sm">
-        <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
-          <tr>
-            <th class="px-4 py-3">Nama</th>
-            <th class="px-4 py-3">Urutan</th>
-            <th class="px-4 py-3">Status</th>
-            <th class="px-4 py-3 text-right">Aksi</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-slate-100">
-          <tr v-if="loading">
-            <td colspan="4" class="p-0"><UiTableSkeleton :rows="6" :cols="4" /></td>
-          </tr>
-          <tr v-else-if="dimuat && items.length === 0">
-            <td colspan="4" class="px-4 py-8 text-center text-slate-500">Belum ada data.</td>
-          </tr>
-          <tr v-for="(row, i) in items" v-else :key="row.id" class="hover:bg-slate-50" :data-testid="`konten-${jenis}-row-${row.id}`">
-            <td class="px-4 py-3 font-medium text-slate-800">{{ row.nama }}</td>
-            <td class="px-4 py-3 text-slate-600">{{ row.urutan }}</td>
-            <td class="px-4 py-3">
-              <span class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium" :class="KELAS[row.status]" :data-status="row.status">
-                {{ LABEL[row.status] }}
-              </span>
-            </td>
-            <td class="px-4 py-3 text-right">
-              <RowActionsMenu
-                :actions="rowActions(row, i)"
-                :label="`Aksi untuk ${row.nama}`"
-                :testid="`konten-${jenis}-actions-${row.id}`"
-                @select="onRowAction(row, $event)"
-              />
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <UiDialogRoot v-model:open="formOpen">
-      <DialogPortal>
-        <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-        <UiDialogContent
-          class="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
-        >
-          <div class="mb-4 flex items-start justify-between">
-            <div>
-              <DialogTitle class="text-h5 font-semibold text-slate-900">{{ editing ? 'Ubah' : 'Tambah' }} {{ judul }}</DialogTitle>
-              <DialogDescription class="text-sm text-slate-500">Nama harus unik.</DialogDescription>
-            </div>
-            <DialogClose class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Tutup">
-              <X class="h-5 w-5" />
-            </DialogClose>
-          </div>
-          <form class="flex flex-col gap-4" novalidate :data-testid="`konten-${jenis}-form`" @submit.prevent="onSubmit">
-            <p v-if="formError" :class="FORM_ALERT_CLASS" role="alert">{{ formError }}</p>
-            <FormField v-model="nama" name="nama" label="Nama" required :error="namaError" />
-            <FormField
-              v-if="jenis === 'berita-kategori'"
-              :model-value="allowAp ? '1' : '0'"
-              name="allow_ap"
-              label="Boleh dipakai penulis berita (role 3)"
-              type="checkbox"
-              @update:model-value="allowAp = $event === '1'"
-            />
-            <div :class="FORM_ACTIONS_CLASS">
-              <DialogClose as-child>
-                <UiButton variant="secondary" appearance="soft">Batal</UiButton>
-              </DialogClose>
-              <UiButton type="submit" :disabled="submitting">{{ submitting ? 'Menyimpan...' : 'Simpan' }}</UiButton>
-            </div>
-          </form>
-        </UiDialogContent>
-      </DialogPortal>
-    </UiDialogRoot>
+    <UiFormDialog
+      v-model:open="formOpen"
+      size="sm"
+      :title="`${editing ? 'Ubah' : 'Tambah'} ${judul}`"
+      description="Nama harus unik."
+      :tahan="submitting"
+      :testid="`konten-${jenis}-form-dialog`"
+    >
+      <form :id="formId" class="flex flex-col gap-4" novalidate :data-testid="`konten-${jenis}-form`" @submit.prevent="onSubmit">
+        <p v-if="formError" :class="FORM_INLINE_ALERT_CLASS" role="alert">{{ formError }}</p>
+        <FormField v-model="nama" name="nama" label="Nama" required :error="namaError" />
+        <FormField
+          v-if="jenis === 'berita-kategori'"
+          :model-value="allowAp ? '1' : '0'"
+          name="allow_ap"
+          label="Boleh dipakai penulis berita (role 3)"
+          type="checkbox"
+          @update:model-value="allowAp = $event === '1'"
+        />
+      </form>
+      <template #footer="{ tutup }">
+        <UiButton variant="secondary" :data-testid="`konten-${jenis}-form-batal`" @click="tutup">Batal</UiButton>
+        <UiButton type="submit" :form="formId" :disabled="submitting" :data-testid="`konten-${jenis}-form-simpan`"><Save class="h-4 w-4" aria-hidden="true" /> {{ submitting ? 'Menyimpan...' : 'Simpan' }}</UiButton>
+      </template>
+    </UiFormDialog>
 
     <ConfirmDialog
       v-model:open="confirm.open"

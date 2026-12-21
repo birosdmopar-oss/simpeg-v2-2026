@@ -7,8 +7,13 @@
  * CR-264 (putusan Horii 14-12, ikut legacy `announcement/popup|banner/list.php`): kolom "File" = thumbnail di dalam tombol
  * bertooltip "File Pop Up" / "File Banner" (aria-label sama); klik/Enter/Spasi membuka pratinjau gambar besar di
  * `UiFormDialog` (Esc menutup, fokus kembali ke tombol), bukan tab baru. Baris tanpa gambar "—". Periode memakai "s.d.".
+ *
+ * CR-341 (V5 Fase 7, Flow 37 B-01 `3021:182347` + B-02 `3021:185627`): satu kartu kaca (judul + tombol Tambah di kepala
+ * kartu, deskripsi di badan), tabel ber-header abu, keadaan memuat = skeleton, kosong/galat = `UiStateMessage` (kosong
+ * dengan tombol Tambah, galat dengan "Coba lagi"), paginasi "n data · halaman" + tombol abu seperti frame. Galat memuat
+ * pilihan target tetap pemberitahuan terpisah (daftar tetap tampil). Banner/Kategori tanpa frame keadaan → pola Popup.
  */
-import { ArrowDown, ArrowUp, Pencil, Plus, Power, PowerOff, RotateCcw, Trash2 } from 'lucide-vue-next'
+import { ArrowDown, ArrowUp, Pencil, Plus, Power, PowerOff, RotateCcw, RotateCw, Trash2 } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
@@ -16,7 +21,7 @@ import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import type { SelectOption } from '@/shared/ui'
-import { UiFormDialog, UiSelect, UiTableSkeleton, UiTooltip, useToast } from '@/shared/ui'
+import { UiButton, UiCard, UiFormDialog, UiNotice, UiSelect, UiStateMessage, UiTableSkeleton, UiTooltip, tipeStateGalat, useToast } from '@/shared/ui'
 
 import { sediakanCacheGambar } from '../cacheGambar'
 import GambarKonten from '../components/GambarKonten.vue'
@@ -67,6 +72,10 @@ const loading = ref(true)
 /** CR-267: true hanya sesudah respons daftar berhasil; teks kosong tidak tampil sebelum muat/sesudah galat. */
 const dimuat = ref(false)
 const error = ref('')
+/** Galat daftar karena tidak ada koneksi → State Message "offline". */
+const offline = ref(false)
+/** Galat memuat pilihan target (form tetap bisa dibuka; daftar tetap tampil). */
+const galatOpsi = ref('')
 const toast = useToast()
 const busy = ref(false)
 
@@ -91,6 +100,7 @@ function pesan(e: unknown, cadangan: string): string {
 async function load(): Promise<void> {
   loading.value = true
   error.value = ''
+  offline.value = false
   try {
     const r = await svc.value.list({ page: page.value, per_page: perPage, status: statusFilter.value || undefined })
     items.value = r.items
@@ -99,6 +109,7 @@ async function load(): Promise<void> {
   } catch (e) {
     dimuat.value = false
     error.value = pesan(e, `Gagal memuat ${nama.value.toLowerCase()}.`)
+    offline.value = tipeStateGalat(e) === 'offline'
   } finally {
     loading.value = false
   }
@@ -108,7 +119,7 @@ async function loadOpsi(): Promise<void> {
   try {
     opsiUnitSatker.value = await svc.value.opsiUnitSatker()
   } catch (e) {
-    error.value = `Gagal memuat pilihan target. ${pesan(e, '')}`.trim()
+    galatOpsi.value = `Gagal memuat pilihan target. ${pesan(e, '')}`.trim()
   }
 }
 
@@ -136,7 +147,6 @@ function onSaved(): void {
 
 async function jalankan(aksi: () => Promise<void>, sukses: string, gagal: string): Promise<void> {
   busy.value = true
-  error.value = ''
   try {
     await aksi()
     toast.success(sukses)
@@ -195,122 +205,127 @@ onMounted(() => {
   void load()
   void loadOpsi()
 })
+
+const TH = 'whitespace-nowrap px-4 py-3 text-[0.75rem] font-semibold leading-5 text-v5-text-muted first:rounded-l-v5-md last:rounded-r-v5-md'
+const TD = 'px-4 py-4'
 </script>
 
 <template>
-  <section class="page-fill flex flex-col gap-4" :data-testid="tid('page')">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 class="text-xl font-semibold text-slate-900">{{ nama }}</h1>
-        <p class="text-sm text-v5-text-secondary">
+  <section class="page-fill flex flex-col" :data-testid="tid('page')">
+    <UiCard glass fill flush>
+      <template #header>
+        <h1 class="text-[1.125rem] font-semibold leading-7 tracking-[-0.2px] text-v5-text">{{ nama }}</h1>
+      </template>
+      <template #actions>
+        <UiButton :data-testid="tid('add')" @click="openCreate"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah {{ nama }}</UiButton>
+      </template>
+
+      <div class="flex shrink-0 flex-col gap-3 border-t border-v5-border-subtle px-5 pb-4 pt-4">
+        <p class="text-[0.8125rem] leading-5 text-v5-text-secondary">
           {{ jenis === 'popup' ? 'Pengumuman bergambar yang tampil sekali per sesi login selama periode berlaku.' : 'Gambar slider di beranda selama periode berlaku, diurut menurut urutan.' }}
         </p>
+        <UiNotice v-if="galatOpsi" tone="danger" role="alert" :data-testid="tid('galat-opsi')">{{ galatOpsi }}</UiNotice>
+        <UiSelect
+          v-if="ADA_STATUS"
+          v-model="statusFilter"
+          :options="STATUS_FILTER"
+          clearable
+          label="Status"
+          placeholder="Aktif & Tidak Aktif"
+          class="w-full sm:w-52"
+          :data-testid="tid('status')"
+        />
       </div>
-      <button
-        type="button"
-        class="flex items-center gap-1.5 rounded-md bg-brand-primary px-4 py-2 text-sm font-medium text-white hover:bg-brand-primary/90"
-        :data-testid="tid('add')"
-        @click="openCreate"
+
+      <div v-if="loading" class="table-fill px-5" :data-testid="tid('loading')">
+        <UiTableSkeleton :rows="6" :cols="ADA_STATUS ? 8 : 7" :label="`Memuat ${nama.toLowerCase()}`" />
+      </div>
+      <div v-else-if="error" class="table-fill px-5" :data-testid="tid('error')">
+        <UiStateMessage :type="offline ? 'offline' : 'error'" :description="error">
+          <template #actions>
+            <UiButton variant="secondary" :data-testid="tid('retry')" @click="load"><RotateCw class="h-4 w-4" aria-hidden="true" /> Coba lagi</UiButton>
+          </template>
+        </UiStateMessage>
+      </div>
+      <div v-else-if="dimuat && items.length === 0" class="table-fill px-5" :data-testid="tid('empty')">
+        <div class="rounded-v5-lg bg-white/70">
+          <UiStateMessage type="no-data" :description="`Belum ada ${nama.toLowerCase()} yang cocok.`">
+            <template #actions>
+              <UiButton :data-testid="tid('empty-add')" @click="openCreate"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah {{ nama }}</UiButton>
+            </template>
+          </UiStateMessage>
+        </div>
+      </div>
+      <div v-else class="table-fill overflow-x-auto px-5" :data-testid="tid('table-scroll')">
+        <table class="min-w-full text-[0.8125rem] leading-5">
+          <thead class="text-left">
+            <tr>
+              <th :class="TH">File</th>
+              <th :class="TH">Keterangan</th>
+              <th :class="TH">Periode</th>
+              <th :class="TH">Tautan</th>
+              <th :class="TH">Urutan</th>
+              <th :class="TH">Penerima</th>
+              <th v-if="ADA_STATUS" :class="TH">Status</th>
+              <th :class="[TH, 'text-right']">Aksi</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-v5-border-subtle">
+            <tr v-for="(row, i) in items" :key="row.id" class="hover:bg-white/60" :data-testid="tid(`row-${row.id}`)">
+              <td :class="TD">
+                <UiTooltip v-if="row.gambar_url" :content="labelFile">
+                  <button
+                    type="button"
+                    :aria-label="labelFile"
+                    class="block rounded-v5-sm transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2"
+                    :data-testid="tid(`file-${row.id}`)"
+                    @click="bukaPratinjau(row)"
+                  >
+                    <GambarKonten :path="row.gambar_url" :alt="row.keterangan || nama" malas class="h-10 w-[4.5rem] rounded-v5-sm object-cover" />
+                  </button>
+                </UiTooltip>
+                <span v-else class="text-v5-text-muted" :data-testid="tid(`file-kosong-${row.id}`)">—</span>
+              </td>
+              <td :class="[TD, 'max-w-[16rem] text-v5-text']">{{ row.keterangan || '—' }}</td>
+              <td :class="[TD, 'text-v5-text-secondary']" :data-testid="tid(`periode-${row.id}`)">{{ fmt(row.tgl_mulai) }}{{ jenis === 'popup' && row.jam_mulai ? ` ${row.jam_mulai}` : '' }} s.d. {{ fmt(row.tgl_akhir) }}{{ jenis === 'popup' && row.jam_akhir ? ` ${row.jam_akhir}` : '' }}</td>
+              <td :class="[TD, 'max-w-[14rem]']" :data-testid="tid(`tautan-${row.id}`)">
+                <UiTooltip v-if="row.url" :content="row.url">
+                  <a :href="row.url" target="_blank" rel="noopener noreferrer" class="block truncate text-brand-tertiary hover:underline">{{ row.url }}</a>
+                </UiTooltip>
+                <span v-else class="text-v5-text-muted">—</span>
+              </td>
+              <td :class="[TD, 'text-v5-text-secondary']">{{ row.urutan }}</td>
+              <td :class="[TD, 'text-v5-text-secondary']">{{ row.jumlah_penerima }}</td>
+              <td v-if="ADA_STATUS" :class="TD">
+                <span class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium" :class="STATUS_CLASS[row.status]" :data-status="row.status">
+                  {{ STATUS_LABEL[row.status] }}
+                </span>
+              </td>
+              <td :class="[TD, 'text-right']">
+                <RowActionsMenu
+                  :actions="rowActions(row, i)"
+                  :label="`Aksi untuk ${row.keterangan || `${nama} ${row.id}`}`"
+                  :testid="`konten-${jenis}-actions-${row.id}`"
+                  @select="onRowAction(row, $event)"
+                />
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div
+        v-if="!error && total > 0"
+        class="flex shrink-0 flex-wrap items-center justify-between gap-2 px-5 py-4 text-[0.8125rem] leading-5 text-v5-text-secondary"
+        :data-testid="tid('pagination')"
       >
-        <Plus class="h-4 w-4" /> Tambah {{ nama }}
-      </button>
-    </div>
-
-    <p v-if="error" class="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ error }}</p>
-
-    <div v-if="ADA_STATUS" class="flex flex-wrap gap-3 rounded-lg border border-slate-200 bg-white p-3">
-      <UiSelect
-        v-model="statusFilter"
-        :options="STATUS_FILTER"
-        clearable
-        size="sm"
-        placeholder="Aktif & Tidak Aktif"
-        aria-label="Filter status"
-        class="w-52"
-        :data-testid="tid('status')"
-      />
-    </div>
-
-    <div class="table-fill overflow-x-auto rounded-lg border border-slate-200 bg-white">
-      <table class="min-w-full text-sm">
-        <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
-          <tr>
-            <th class="px-4 py-3">File</th>
-            <th class="px-4 py-3">Keterangan</th>
-            <th class="px-4 py-3">Periode</th>
-            <th class="px-4 py-3">Tautan</th>
-            <th class="px-4 py-3">Urutan</th>
-            <th class="px-4 py-3">Penerima</th>
-            <th v-if="ADA_STATUS" class="px-4 py-3">Status</th>
-            <th class="px-4 py-3 text-right">Aksi</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-slate-100">
-          <tr v-if="loading">
-            <td :colspan="ADA_STATUS ? 8 : 7" class="p-0"><UiTableSkeleton :rows="6" :cols="ADA_STATUS ? 8 : 7" /></td>
-          </tr>
-          <tr v-else-if="dimuat && items.length === 0">
-            <td :colspan="ADA_STATUS ? 8 : 7" class="px-4 py-8 text-center text-slate-500">Belum ada {{ nama.toLowerCase() }} yang cocok.</td>
-          </tr>
-          <tr v-for="(row, i) in items" v-else :key="row.id" class="hover:bg-slate-50" :data-testid="tid(`row-${row.id}`)">
-            <td class="px-4 py-3">
-              <UiTooltip v-if="row.gambar_url" :content="labelFile">
-                <button
-                  type="button"
-                  :aria-label="labelFile"
-                  class="block rounded transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2"
-                  :data-testid="tid(`file-${row.id}`)"
-                  @click="bukaPratinjau(row)"
-                >
-                  <GambarKonten :path="row.gambar_url" :alt="row.keterangan || nama" malas class="h-12 w-24 rounded object-cover" />
-                </button>
-              </UiTooltip>
-              <span v-else class="text-slate-400" :data-testid="tid(`file-kosong-${row.id}`)">—</span>
-            </td>
-            <td class="px-4 py-3 text-slate-800">{{ row.keterangan || '—' }}</td>
-            <td class="whitespace-nowrap px-4 py-3 text-slate-700" :data-testid="tid(`periode-${row.id}`)">{{ fmt(row.tgl_mulai) }}{{ jenis === 'popup' && row.jam_mulai ? ` ${row.jam_mulai}` : '' }} s.d. {{ fmt(row.tgl_akhir) }}{{ jenis === 'popup' && row.jam_akhir ? ` ${row.jam_akhir}` : '' }}</td>
-            <td class="max-w-[14rem] px-4 py-3" :data-testid="tid(`tautan-${row.id}`)">
-              <UiTooltip v-if="row.url" :content="row.url">
-                <a
-                  :href="row.url"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="block truncate text-blue-700 hover:underline"
-                >{{ row.url }}</a>
-              </UiTooltip>
-              <span v-else class="text-slate-400">—</span>
-            </td>
-            <td class="px-4 py-3 text-slate-600">{{ row.urutan }}</td>
-            <td class="px-4 py-3 text-slate-600">{{ row.jumlah_penerima }}</td>
-            <td v-if="ADA_STATUS" class="px-4 py-3">
-              <span class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium" :class="STATUS_CLASS[row.status]" :data-status="row.status">
-                {{ STATUS_LABEL[row.status] }}
-              </span>
-            </td>
-            <td class="px-4 py-3 text-right">
-              <RowActionsMenu
-                :actions="rowActions(row, i)"
-                :label="`Aksi untuk ${row.keterangan || `${nama} ${row.id}`}`"
-                :testid="`konten-${jenis}-actions-${row.id}`"
-                @select="onRowAction(row, $event)"
-              />
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <div class="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
-      <span>{{ total }} data · halaman {{ page }} dari {{ totalPages }}</span>
-      <div class="flex gap-1">
-        <button type="button" class="rounded-md border border-slate-300 px-3 py-1.5 disabled:opacity-40" :disabled="page <= 1" @click="goTo(page - 1)">
-          Sebelumnya
-        </button>
-        <button type="button" class="rounded-md border border-slate-300 px-3 py-1.5 disabled:opacity-40" :disabled="page >= totalPages" @click="goTo(page + 1)">
-          Berikutnya
-        </button>
+        <span>{{ total }} data · halaman {{ page }} dari {{ totalPages }}</span>
+        <div class="flex gap-2">
+          <UiButton variant="secondary" size="sm" :disabled="page <= 1 || loading" @click="goTo(page - 1)">Sebelumnya</UiButton>
+          <UiButton variant="secondary" size="sm" :disabled="page >= totalPages || loading" @click="goTo(page + 1)">Berikutnya</UiButton>
+        </div>
       </div>
-    </div>
+    </UiCard>
 
     <KontenGambarFormDialog
       v-model:open="formOpen"

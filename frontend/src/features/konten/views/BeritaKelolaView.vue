@@ -3,10 +3,13 @@
  * Kelola berita (role 1 dan 3; PRD Fase 7 v2.0 §5.5, Q7-07/08). Role 3 hanya membuat berita yang menunggu persetujuan;
  * persetujuan (Setujui/Tolak) khusus role 1. Aksi baris lewat menu ⋮ (AGENTS.md bagian 1): Edit → Setujui/Tolak →
  * Hapus (ConfirmDialog). Kolom Status hanya badge. Endpoint masih draf.
+ *
+ * CR-341 (V5 Fase 7, Flow 37 B-03: Super Admin `3021:186478`, Menu Aksi `3021:187341`, Admin Satker `3021:188257`, Tolak
+ * `3038:211819`): kartu kaca seperti Kelola Popup (judul + Tambah di kepala kartu, deskripsi + filter Status berlabel di
+ * badan), keadaan memuat/kosong/galat pola Popup (B-03 tanpa frame keadaan), dialog Tolak memakai `UiFormDialog`.
  */
-import { Check, Paperclip, Pencil, Plus, Trash2, X } from 'lucide-vue-next'
-import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
-import { computed, onMounted, ref, watch } from 'vue'
+import { Check, Paperclip, Pencil, Plus, RotateCw, Trash2, X } from 'lucide-vue-next'
+import { computed, onMounted, ref, useId, watch } from 'vue'
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { isApiError } from '@/lib/axios'
@@ -14,16 +17,13 @@ import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import type { SelectOption } from '@/shared/ui'
-import { UiSelect, UiTableSkeleton, useToast } from '@/shared/ui'
-import UiButton from '@/shared/ui/UiButton.vue'
+import { UiButton, UiCard, UiFormDialog, UiNotice, UiSelect, UiStateMessage, UiTableSkeleton, tipeStateGalat, useToast } from '@/shared/ui'
 
 import BeritaFormDialog from '../components/BeritaFormDialog.vue'
 import { kelolaService } from '../services/kelola.service'
 import { beritaKelolaService, masterKontenService } from '../services/kelolaTeks.service'
 import type { BeritaKelolaRow, StatusBerita } from '../types'
 import { vBatasKarakter } from '@/shared/ui/batasKarakter'
-import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
-import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 const auth = useAuthStore()
 const adalahAdmin = computed(() => auth.role === 1)
@@ -51,6 +51,11 @@ const loading = ref(true)
 /** CR-267: true hanya sesudah respons daftar berhasil; teks kosong tidak tampil sebelum muat/sesudah galat. */
 const dimuat = ref(false)
 const error = ref('')
+/** Galat daftar karena tidak ada koneksi → State Message "offline". */
+const offline = ref(false)
+/** Galat memuat pilihan form (daftar tetap tampil). */
+const galatOpsi = ref('')
+const formTolakId = `berita-tolak-${useId()}`
 const toast = useToast()
 const busy = ref(false)
 
@@ -75,6 +80,7 @@ const pesan = (e: unknown, c: string): string => (isApiError(e) ? e.message : c)
 async function load(): Promise<void> {
   loading.value = true
   error.value = ''
+  offline.value = false
   try {
     const r = await beritaKelolaService.list({ page: page.value, per_page: perPage, status: statusFilter.value || undefined })
     items.value = r.items
@@ -83,6 +89,7 @@ async function load(): Promise<void> {
   } catch (e) {
     dimuat.value = false
     error.value = pesan(e, 'Gagal memuat berita.')
+    offline.value = tipeStateGalat(e) === 'offline'
   } finally {
     loading.value = false
   }
@@ -95,7 +102,7 @@ async function loadOpsi(): Promise<void> {
     opsiKategori.value = kat.filter((k) => k.status === '1' && (adalahAdmin.value || k.allow_ap)).map((k) => ({ value: k.id, label: k.nama }))
     opsiUnitSatker.value = unit
   } catch (e) {
-    error.value = `Gagal memuat pilihan form. ${pesan(e, '')}`.trim()
+    galatOpsi.value = `Gagal memuat pilihan form. ${pesan(e, '')}`.trim()
   }
 }
 
@@ -116,7 +123,6 @@ function onSaved(): void {
 
 async function jalankan(aksi: () => Promise<void>, sukses: string, gagal: string): Promise<void> {
   busy.value = true
-  error.value = ''
   try {
     await aksi()
     toast.success(sukses)
@@ -192,85 +198,104 @@ onMounted(() => {
 })
 /** CR-212 R2: batas keras alasan penolakan (sebelumnya `maxlength="1000"` native UTF-16); code point seperti BE. */
 const ALASAN_TOLAK_MAKS = 1000
+
+function tambah(): void {
+  editing.value = null
+  formOpen.value = true
+}
+
+const TH = 'whitespace-nowrap px-4 py-3 text-[0.75rem] font-semibold leading-5 text-v5-text-muted first:rounded-l-v5-md last:rounded-r-v5-md'
+const TD = 'px-4 py-4'
 </script>
 
 <template>
-  <section class="page-fill flex flex-col gap-4" data-testid="konten-berita-kelola">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 class="text-xl font-semibold text-slate-900">Kelola Berita</h1>
-        <p class="text-sm text-v5-text-secondary">
+  <section class="page-fill flex flex-col" data-testid="konten-berita-kelola">
+    <UiCard glass fill flush>
+      <template #header>
+        <h1 class="text-[1.125rem] font-semibold leading-7 tracking-[-0.2px] text-v5-text">Kelola Berita</h1>
+      </template>
+      <template #actions>
+        <UiButton data-testid="konten-berita-add" @click="tambah"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah Berita</UiButton>
+      </template>
+
+      <div class="flex shrink-0 flex-col gap-3 border-t border-v5-border-subtle px-5 pb-4 pt-4">
+        <p class="text-[0.8125rem] leading-5 text-v5-text-secondary">
           {{ adalahAdmin ? 'Tulis, setujui, dan hapus berita.' : 'Berita yang Anda tulis menunggu persetujuan admin sebelum tampil.' }}
         </p>
+        <UiNotice v-if="galatOpsi" tone="danger" role="alert" data-testid="konten-berita-galat-opsi">{{ galatOpsi }}</UiNotice>
+        <UiSelect v-model="statusFilter" :options="FILTER" clearable label="Status" placeholder="Semua status" class="w-full sm:w-52" data-testid="konten-berita-status" />
       </div>
-      <button
-        type="button"
-        class="flex items-center gap-1.5 rounded-md bg-brand-primary px-4 py-2 text-sm font-medium text-white hover:bg-brand-primary/90"
-        data-testid="konten-berita-add"
-        @click="(editing = null), (formOpen = true)"
+
+      <div v-if="loading" class="table-fill px-5" data-testid="konten-berita-loading">
+        <UiTableSkeleton :rows="6" :cols="6" label="Memuat berita" />
+      </div>
+      <div v-else-if="error" class="table-fill px-5" data-testid="konten-berita-error">
+        <UiStateMessage :type="offline ? 'offline' : 'error'" :description="error">
+          <template #actions>
+            <UiButton variant="secondary" data-testid="konten-berita-retry" @click="load"><RotateCw class="h-4 w-4" aria-hidden="true" /> Coba lagi</UiButton>
+          </template>
+        </UiStateMessage>
+      </div>
+      <div v-else-if="dimuat && items.length === 0" class="table-fill px-5" data-testid="konten-berita-empty">
+        <div class="rounded-v5-lg bg-white/70">
+          <UiStateMessage :type="statusFilter ? 'no-result' : 'no-data'" description="Belum ada berita yang cocok.">
+            <template v-if="!statusFilter" #actions>
+              <UiButton data-testid="konten-berita-empty-add" @click="tambah"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah Berita</UiButton>
+            </template>
+          </UiStateMessage>
+        </div>
+      </div>
+      <div v-else class="table-fill overflow-x-auto px-5" data-testid="konten-berita-table-scroll">
+        <table class="min-w-full text-[0.8125rem] leading-5">
+          <thead class="text-left">
+            <tr>
+              <th :class="TH">Judul</th>
+              <th :class="TH">Kategori</th>
+              <th :class="TH">Penulis</th>
+              <th :class="TH">Terbit</th>
+              <th :class="TH">Status</th>
+              <th :class="[TH, 'text-right']">Aksi</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-v5-border-subtle">
+            <tr v-for="row in items" :key="row.id" class="hover:bg-white/60" :data-testid="`konten-berita-row-${row.id}`">
+              <td :class="[TD, 'max-w-[22rem] text-v5-text']">
+                {{ row.judul }}
+                <Paperclip v-if="row.ada_lampiran" class="ml-1 inline h-3.5 w-3.5 text-v5-text-muted" aria-label="Ada lampiran" role="img" data-testid="berita-ada-lampiran" />
+              </td>
+              <td :class="[TD, 'text-v5-text-secondary']">{{ row.kategori || '—' }}</td>
+              <td :class="[TD, 'text-v5-text-secondary']">{{ row.penulis || '—' }}</td>
+              <td :class="[TD, 'whitespace-nowrap text-v5-text-secondary']">{{ row.publish_at ? fmt(row.publish_at) : '—' }}</td>
+              <td :class="TD">
+                <span class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium" :class="KELAS[row.status]" :data-status="row.status">
+                  {{ LABEL[row.status] }}
+                </span>
+              </td>
+              <td :class="[TD, 'text-right']">
+                <RowActionsMenu
+                  :actions="rowActions(row)"
+                  :label="`Aksi untuk ${row.judul}`"
+                  :testid="`konten-berita-actions-${row.id}`"
+                  @select="onRowAction(row, $event)"
+                />
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div
+        v-if="!error && total > 0"
+        class="flex shrink-0 flex-wrap items-center justify-between gap-2 px-5 py-4 text-[0.8125rem] leading-5 text-v5-text-secondary"
+        data-testid="konten-berita-pagination"
       >
-        <Plus class="h-4 w-4" /> Tambah Berita
-      </button>
-    </div>
-
-    <p v-if="error" class="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ error }}</p>
-
-    <div class="flex flex-wrap gap-3 rounded-lg border border-slate-200 bg-white p-3">
-      <UiSelect v-model="statusFilter" :options="FILTER" clearable size="sm" placeholder="Semua status" aria-label="Filter status" class="w-52" />
-    </div>
-
-    <div class="table-fill overflow-x-auto rounded-lg border border-slate-200 bg-white">
-      <table class="min-w-full text-sm">
-        <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
-          <tr>
-            <th class="px-4 py-3">Judul</th>
-            <th class="px-4 py-3">Kategori</th>
-            <th class="px-4 py-3">Penulis</th>
-            <th class="px-4 py-3">Terbit</th>
-            <th class="px-4 py-3">Status</th>
-            <th class="px-4 py-3 text-right">Aksi</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-slate-100">
-          <tr v-if="loading">
-            <td colspan="6" class="p-0"><UiTableSkeleton :rows="6" :cols="6" /></td>
-          </tr>
-          <tr v-else-if="dimuat && items.length === 0">
-            <td colspan="6" class="px-4 py-8 text-center text-slate-500">Belum ada berita yang cocok.</td>
-          </tr>
-          <tr v-for="row in items" v-else :key="row.id" class="hover:bg-slate-50" :data-testid="`konten-berita-row-${row.id}`">
-            <td class="px-4 py-3 font-medium text-slate-800">
-              {{ row.judul }}
-              <Paperclip v-if="row.ada_lampiran" class="ml-1 inline h-3.5 w-3.5 text-slate-500" aria-label="Ada lampiran" role="img" data-testid="berita-ada-lampiran" />
-            </td>
-            <td class="px-4 py-3 text-slate-600">{{ row.kategori || '—' }}</td>
-            <td class="px-4 py-3 text-slate-600">{{ row.penulis || '—' }}</td>
-            <td class="whitespace-nowrap px-4 py-3 text-slate-700">{{ row.publish_at ? fmt(row.publish_at) : '—' }}</td>
-            <td class="px-4 py-3">
-              <span class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium" :class="KELAS[row.status]" :data-status="row.status">
-                {{ LABEL[row.status] }}
-              </span>
-            </td>
-            <td class="px-4 py-3 text-right">
-              <RowActionsMenu
-                :actions="rowActions(row)"
-                :label="`Aksi untuk ${row.judul}`"
-                :testid="`konten-berita-actions-${row.id}`"
-                @select="onRowAction(row, $event)"
-              />
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <div class="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
-      <span>{{ total }} data · halaman {{ page }} dari {{ totalPages }}</span>
-      <div class="flex gap-1">
-        <button type="button" class="rounded-md border border-slate-300 px-3 py-1.5 disabled:opacity-40" :disabled="page <= 1" @click="goTo(page - 1)">Sebelumnya</button>
-        <button type="button" class="rounded-md border border-slate-300 px-3 py-1.5 disabled:opacity-40" :disabled="page >= totalPages" @click="goTo(page + 1)">Berikutnya</button>
+        <span>{{ total }} data · halaman {{ page }} dari {{ totalPages }}</span>
+        <div class="flex gap-2">
+          <UiButton variant="secondary" size="sm" :disabled="page <= 1 || loading" @click="goTo(page - 1)">Sebelumnya</UiButton>
+          <UiButton variant="secondary" size="sm" :disabled="page >= totalPages || loading" @click="goTo(page + 1)">Berikutnya</UiButton>
+        </div>
       </div>
-    </div>
+    </UiCard>
 
     <BeritaFormDialog
       v-model:open="formOpen"
@@ -281,40 +306,33 @@ const ALASAN_TOLAK_MAKS = 1000
       @saved="onSaved"
     />
 
-    <UiDialogRoot v-model:open="tolak.open">
-      <DialogPortal>
-        <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-        <UiDialogContent
-          class="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
-        >
-          <DialogTitle class="text-h5 font-semibold text-slate-900">Tolak berita</DialogTitle>
-          <DialogDescription class="mb-3 text-sm text-slate-500">
-            Alasan dikirim ke penulis berita "{{ tolak.row?.judul }}".
-          </DialogDescription>
-          <form class="flex flex-col gap-3" novalidate data-testid="berita-tolak-form" @submit.prevent="onKirimTolak">
-            <label class="flex flex-col gap-1 text-body1 font-medium text-slate-700" for="berita-alasan">
-              Alasan penolakan
-              <textarea
-                id="berita-alasan"
-                v-model="tolak.alasan"
-                v-batas-karakter="ALASAN_TOLAK_MAKS"
-                rows="4"
-                class="w-full rounded-xl border border-slate-300 p-3 text-body1 font-normal text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary/50"
-                :aria-invalid="tolak.galat ? 'true' : undefined"
-                :aria-describedby="tolak.galat ? 'berita-alasan-galat' : undefined"
-              />
-            </label>
-            <p v-if="tolak.galat" id="berita-alasan-galat" class="text-body2 text-danger" role="alert">{{ tolak.galat }}</p>
-            <div class="flex justify-end gap-2">
-              <DialogClose as-child>
-                <UiButton variant="secondary" appearance="soft">Batal</UiButton>
-              </DialogClose>
-              <UiButton type="submit" :disabled="tolak.kirim">{{ tolak.kirim ? 'Mengirim...' : 'Tolak' }}</UiButton>
-            </div>
-          </form>
-        </UiDialogContent>
-      </DialogPortal>
-    </UiDialogRoot>
+    <UiFormDialog
+      v-model:open="tolak.open"
+      size="sm"
+      title="Tolak berita"
+      :description="`Alasan dikirim ke penulis berita &quot;${tolak.row?.judul ?? ''}&quot;.`"
+      :tahan="tolak.kirim"
+      testid="berita-tolak-dialog"
+    >
+      <form :id="formTolakId" class="flex flex-col gap-1.5" novalidate data-testid="berita-tolak-form" @submit.prevent="onKirimTolak">
+        <label class="text-[0.8125rem] font-medium leading-5 text-v5-text" for="berita-alasan">Alasan penolakan</label>
+        <textarea
+          id="berita-alasan"
+          v-model="tolak.alasan"
+          v-batas-karakter="ALASAN_TOLAK_MAKS"
+          rows="4"
+          class="w-full rounded-v5-md border border-v5-border bg-white px-[0.875rem] py-2.5 text-[0.875rem] leading-[1.375rem] text-v5-text outline-none transition hover:border-v5-border-hover focus:border-brand-tertiary focus:ring-2 focus:ring-brand-tertiary focus:ring-offset-2"
+          :class="tolak.galat ? 'border-danger' : ''"
+          :aria-invalid="tolak.galat ? 'true' : undefined"
+          :aria-describedby="tolak.galat ? 'berita-alasan-galat' : undefined"
+        />
+        <p v-if="tolak.galat" id="berita-alasan-galat" class="text-[0.8125rem] leading-5 text-danger-strong" role="alert">{{ tolak.galat }}</p>
+      </form>
+      <template #footer="{ tutup }">
+        <UiButton variant="secondary" data-testid="berita-tolak-batal" @click="tutup">Batal</UiButton>
+        <UiButton type="submit" :form="formTolakId" :disabled="tolak.kirim" data-testid="berita-tolak-kirim"><X class="h-4 w-4" aria-hidden="true" /> {{ tolak.kirim ? 'Mengirim...' : 'Tolak' }}</UiButton>
+      </template>
+    </UiFormDialog>
 
     <ConfirmDialog
       v-model:open="confirm.open"

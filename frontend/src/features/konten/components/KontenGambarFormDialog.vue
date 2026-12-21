@@ -3,26 +3,26 @@
  * Form tambah/ubah popup atau banner (role 1; PRD Fase 7 v2.0 §5.3-5.4): keterangan, tautan, periode (DATE), gambar
  * (wajib saat tambah, opsional saat ubah) dan target. Validasi di sini untuk UX; yang mengikat tetap di server
  * (tipe dari isi, ≤ 5 MB, periode, target tidak kosong).
+ *
+ * CR-341 (V5 Fase 7, B-01 Dialog Tambah `3021:189935`): `UiFormDialog` satu kolom, footer Batal + Simpan.
  */
-import { X } from 'lucide-vue-next'
-import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
-import { computed, reactive, ref, watch } from 'vue'
+import { Save } from 'lucide-vue-next'
+import { computed, reactive, ref, useId, watch } from 'vue'
 
 import { pegawaiService } from '@/features/kepegawaian/services/pegawai.service'
 import { isApiError } from '@/lib/axios'
 import FormField from '@/shared/components/FormField.vue'
-import { FORM_ACTIONS_CLASS, FORM_ALERT_CLASS, FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
+import { FORM_INLINE_ALERT_CLASS } from '@/shared/components/formLayout'
 import type { SelectOption } from '@/shared/ui'
 import { UiFileField } from '@/shared/ui'
 import UiButton from '@/shared/ui/UiButton.vue'
+import UiFormDialog from '@/shared/ui/UiFormDialog.vue'
 import UiTextField from '@/shared/ui/UiTextField.vue'
 
 import { GAMBAR_EKSTENSI, kelolaService } from '../services/kelola.service'
 import type { JenisKontenGambar, KontenGambarForm, KontenGambarRow, SpesifikasiTarget } from '../types'
 import type { HasilPegawai } from './PencarianPegawai.vue'
 import TargetPicker from './TargetPicker.vue'
-import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
-import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 const props = defineProps<{
   open: boolean
@@ -31,6 +31,7 @@ const props = defineProps<{
   opsiUnitSatker: SelectOption[]
 }>()
 const emit = defineEmits<{ 'update:open': [value: boolean]; saved: [row: KontenGambarRow] }>()
+const formId = `konten-gambar-form-${useId()}`
 
 const nama = computed(() => (props.jenis === 'popup' ? 'Popup' : 'Banner'))
 const isEdit = computed(() => props.row !== null)
@@ -123,26 +124,17 @@ async function onSubmit(): Promise<void> {
 </script>
 
 <template>
-  <UiDialogRoot :open="open" @update:open="emit('update:open', $event)">
-    <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <UiDialogContent
-        class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
-      >
-        <div class="mb-4 flex items-start justify-between">
-          <div>
-            <DialogTitle class="text-h5 font-semibold text-slate-900">{{ isEdit ? `Ubah ${nama}` : `Tambah ${nama}` }}</DialogTitle>
-            <DialogDescription class="text-sm text-slate-500">
-              Tampil ke pegawai yang masuk target selama periode berlaku. Daftar penerima disimpan saat data disimpan.
-            </DialogDescription>
-          </div>
-          <DialogClose class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Tutup">
-            <X class="h-5 w-5" />
-          </DialogClose>
-        </div>
-
-        <form :class="FORM_GRID_CLASS" novalidate data-testid="konten-gambar-form" @submit.prevent="onSubmit">
-          <p v-if="formError" :class="FORM_ALERT_CLASS" role="alert">{{ formError }}</p>
+  <UiFormDialog
+    :open="open"
+    :title="isEdit ? `Ubah ${nama}` : `Tambah ${nama}`"
+    description="Tampil ke pegawai yang masuk target selama periode berlaku. Daftar penerima disimpan saat data disimpan."
+    size="md"
+    :tahan="submitting"
+    testid="konten-gambar-form-dialog"
+    @update:open="emit('update:open', $event)"
+  >
+        <form :id="formId" class="flex flex-col gap-4" novalidate data-testid="konten-gambar-form" @submit.prevent="onSubmit">
+          <p v-if="formError" :class="FORM_INLINE_ALERT_CLASS" role="alert">{{ formError }}</p>
 
           <FormField v-model="form.tgl_mulai" name="tgl_mulai" label="Tanggal Mulai" type="date" required :error="err('tgl_mulai')" />
           <FormField v-model="form.tgl_akhir" name="tgl_akhir" label="Tanggal Selesai" type="date" required :error="err('tgl_akhir')" />
@@ -160,7 +152,7 @@ async function onSubmit(): Promise<void> {
             v-model="form.url"
             name="url"
             label="Tautan (opsional)"
-            :class="FORM_WIDE_CLASS"
+           
             hint="Dibuka saat gambar diklik."
             :error="err('url')"
           />
@@ -169,11 +161,11 @@ async function onSubmit(): Promise<void> {
             name="keterangan"
             label="Keterangan"
             type="textarea"
-            :class="FORM_WIDE_CLASS"
+           
             :error="err('keterangan')"
           />
 
-          <div :class="FORM_WIDE_CLASS">
+          <div>
             <UiFileField
               label="Gambar"
               :allowed="GAMBAR_EKSTENSI"
@@ -186,7 +178,7 @@ async function onSubmit(): Promise<void> {
             </p>
           </div>
 
-          <div :class="FORM_WIDE_CLASS">
+          <div>
             <TargetPicker
               v-model="form.target"
               :opsi-unit-satker="opsiUnitSatker"
@@ -196,15 +188,10 @@ async function onSubmit(): Promise<void> {
               :invalid="submitted"
             />
           </div>
-
-          <div :class="FORM_ACTIONS_CLASS">
-            <DialogClose as-child>
-              <UiButton variant="secondary" appearance="soft">Batal</UiButton>
-            </DialogClose>
-            <UiButton type="submit" :disabled="submitting">{{ submitting ? 'Menyimpan...' : 'Simpan' }}</UiButton>
-          </div>
         </form>
-      </UiDialogContent>
-    </DialogPortal>
-  </UiDialogRoot>
+    <template #footer="{ tutup }">
+      <UiButton variant="secondary" data-testid="konten-gambar-form-batal" @click="tutup">Batal</UiButton>
+      <UiButton type="submit" :form="formId" :disabled="submitting" data-testid="konten-gambar-form-simpan"><Save class="h-4 w-4" aria-hidden="true" /> {{ submitting ? 'Menyimpan...' : 'Simpan' }}</UiButton>
+    </template>
+  </UiFormDialog>
 </template>
