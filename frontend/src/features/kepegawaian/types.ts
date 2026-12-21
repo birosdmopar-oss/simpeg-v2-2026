@@ -401,8 +401,13 @@ export interface OrgNode {
   sub?: string
   /** Kotak "Jabatan Fungsional dan Jabatan Pelaksana" legacy. */
   jf?: boolean
+  /** CR-349: tingkat kotak dari posisi templat (warna V5 per eselon, Figma Kotak Jabatan `3238:275653`). */
+  tingkat?: SoTingkat
   children: OrgNode[]
 }
+
+/** CR-349: Menteri, Es.I (level struktur 2) … Es.IV (5), kotak JF. */
+export type SoTingkat = 'menteri' | 'es1' | 'es2' | 'es3' | 'es4' | 'jf'
 
 export interface SelectOptionItem {
   value: string

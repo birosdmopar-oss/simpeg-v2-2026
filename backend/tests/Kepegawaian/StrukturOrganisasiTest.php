@@ -6,11 +6,8 @@ namespace Tests\Kepegawaian;
 
 use App\Constants\Role;
 use App\Exceptions\ApiException;
-use App\Interfaces\PdfRendererInterface;
 use App\Libraries\CacheService;
 use App\Libraries\Kepegawaian\Struktur\StrukturService;
-use App\Libraries\Pdf\DokumenPdf;
-use App\Libraries\Pdf\Pdf;
 use App\Models\Kepegawaian\PegawaiPltModel;
 use Closure;
 use CodeIgniter\Events\Events;
@@ -341,35 +338,30 @@ final class StrukturOrganisasiTest extends DatabaseTestCase
             $this->assertStringStartsWith('%PDF-', $pdf['isi']);
             $this->assertSame("struktur_organisasi_{$this->unitDep}_2026-10.pdf", $pdf['nama']);
 
-            // Kop seragam (CR-191): bagan kini berkop unit/satker bagan (dulu tanpa kop); kementerian → tanpa baris unit.
-            $penangkap = new class () implements PdfRendererInterface {
-                public ?DokumenPdf $dokumen = null;
+            // CR-349: PDF = bagan vektor satu halaman A4 lanskap (bukan tabel).
+            $this->assertSame(1, substr_count($pdf['isi'], '/Type /Page '), 'satu halaman per bagan');
+            $this->assertStringContainsString('/MediaBox [0.000000 0.000000 841.890000 595.276000]', $pdf['isi'], 'A4 lanskap');
 
-                public function render(DokumenPdf $dokumen): string
-                {
-                    $this->dokumen = $dokumen;
-
-                    return '%PDF-uji';
-                }
-            };
-            Pdf::pakai($penangkap);
-
-            try {
-                (new StrukturService())->pdf($this->admin(), ['id_unit_satker' => (string) $this->unitDep]);
-                $kopUnit = $penangkap->dokumen->kopHtml ?? '';
-                $isiUnit = $penangkap->dokumen->html ?? '';
-                (new StrukturService())->pdf($this->admin());
-                $kopKem = $penangkap->dokumen->kopHtml ?? '';
-            } finally {
-                Pdf::reset();
-            }
-
+            // Kop teks ikut frame Flow 43 (tanpa logo): kementerian tanpa baris unit; unit → baris 2 = nama unit bagan.
+            $unit     = (new StrukturService())->isiPdf($this->admin(), ['id_unit_satker' => (string) $this->unitDep]);
+            $kem      = (new StrukturService())->isiPdf($this->admin());
             $namaUnit = mb_strtoupper((string) $this->db->table('unit')->select('unit')->where('id_unit', $this->unitDep)->get()->getRow('unit'));
-            $this->assertStringContainsString('<span style="font-size:11pt;"><b>' . esc($namaUnit) . '</b></span>', $kopUnit, 'baris 2 = unit bagan');
-            $this->assertSame(2, substr_count($kopUnit, '<img src="@'));
-            $this->assertStringContainsString('border-top:1px solid #000000', $kopUnit);
-            $this->assertStringNotContainsString('font-size:11pt', $kopKem, 'bagan kementerian: tanpa baris unit');
-            $this->assertStringStartsWith('<h3 style="text-align:center;">STRUKTUR ORGANISASI<br/>', $isiUnit, 'isi bagan tidak berubah');
+            $this->assertSame($namaUnit, $unit['kop2']);
+            $this->assertSame('STRUKTUR ORGANISASI ' . $namaUnit, $unit['judul']);
+            $this->assertSame('', $kem['kop2']);
+            $this->assertNotSame('', $kem['kop1']);
+            $this->assertStringStartsWith('Kondisi 13 Oktober 2026 · Periode struktur Periode Uji', $kem['keterangan']);
+            $this->assertSame('SIMPEG v2, 13 Oktober 2026, 10:00', $kem['kaki']);
+
+            // Simpul bertingkat (warna per eselon): unit Es.I → Es.II → Es.III → Es.IV; kementerian Es.II ditumpuk.
+            $this->assertSame(['es1', 'Deputi Bidang Uji'], [$unit['simpul'][0]['tingkat'], $unit['simpul'][0]['jabatan']]);
+            $this->assertSame(['es2', 'es2'], array_column($unit['simpul'][0]['anak'], 'tingkat'));
+            $direktur = $unit['simpul'][0]['anak'][1];
+            $this->assertSame(['es3'], array_column($direktur['anak'], 'tingkat'));
+            $this->assertSame(['es4'], array_column($direktur['anak'][0]['anak'], 'tingkat'));
+            $this->assertSame('menteri', $kem['simpul'][0]['tingkat']);
+            $sekretaris = array_values(array_filter($kem['simpul'][0]['anak'], static fn (array $n): bool => $n['jabatan'] === 'Sekretaris Kementerian'))[0];
+            $this->assertSame([true, 'es1', ['es2']], [$sekretaris['tumpuk'], $sekretaris['tingkat'], array_column($sekretaris['anak'], 'tingkat')]);
 
             [, , $akun] = $this->aktor(Role::PEGAWAI);
             $res        = $this->asUser($akun)->get('api/v1/struktur-organisasi/pdf?bulan=2026-09');

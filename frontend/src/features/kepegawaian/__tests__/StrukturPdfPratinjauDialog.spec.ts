@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../services/struktur.service', () => ({ strukturService: { bagan: vi.fn(), pdf: vi.fn() } }))
 
+import { useToast } from '@/shared/ui'
+
 import StrukturPdfPratinjauDialog from '../components/StrukturPdfPratinjauDialog.vue'
 import { strukturService } from '../services/struktur.service'
 
@@ -60,6 +62,9 @@ describe('StrukturPdfPratinjauDialog (CR-337)', () => {
     await badan().get('[data-testid="struktur-pratinjau-unduh"]').trigger('click')
     expect(klik).toHaveBeenCalledTimes(1)
     expect(pdf).toHaveBeenCalledTimes(1)
+    // CR-349 (frame "Setelah diunduh"): toast sukses dengan nama berkas.
+    const toast = useToast().items.value.at(-1)
+    expect(toast).toMatchObject({ type: 'success', title: 'PDF berhasil diunduh', message: 'struktur.pdf tersimpan di perangkat Anda.' })
     klik.mockRestore()
   })
 
@@ -67,7 +72,7 @@ describe('StrukturPdfPratinjauDialog (CR-337)', () => {
     pdf.mockRejectedValueOnce(apiError(500)).mockResolvedValueOnce(BERKAS)
     pasang()
     await flushPromises()
-    expect(badan().find('[data-testid="struktur-pratinjau-galat"]').exists()).toBe(true)
+    expect(badan().get('[data-testid="struktur-pratinjau-galat"]').text()).toContain('Gagal menyiapkan PDF')
     expect(badan().find('[data-testid="struktur-pratinjau-pdf"]').exists()).toBe(false)
     await badan().get('[data-testid="struktur-pratinjau-ulang"]').trigger('click')
     await flushPromises()

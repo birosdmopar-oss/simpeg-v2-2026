@@ -12,15 +12,22 @@
  *
  * CR-337: tombol "Pratinjau PDF" membuka dialog penampil PDF (pilihan + bulan aktif) dengan tombol Unduh di dalamnya;
  * "Unduh PDF" langsung tetap ada.
+ *
+ * CR-349 (Figma Flow 43 `3238:275513`): tombol Pratinjau/Unduh di kepala kartu (tetap berikon, aturan Horii 21-12-2026),
+ * baris legenda warna di atas bagan, kotak berwarna per eselon (`OrgChartNode`), keadaan Periode belum aktif (peringatan +
+ * tombol PDF nonaktif), Kosong, Gagal memuat, Mengunduh, Gagal unduh; area bagan gulir mendatar (mobile tanpa frame 390 →
+ * pola responsif Fase 5, Q-S4). Layar tetap mendatar seperti frame halaman; Es.II bertumpuk hanya di PDF kementerian.
  */
 import { formatTanggalIndonesia as tgl } from '@/shared/utils/dateTime'
-import { computed, ref, watch } from 'vue'
+import { Download, Eye } from 'lucide-vue-next'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
 import { UiButton, UiCard, UiNotice, UiSelect, type SelectOption, UiContentSkeleton } from '@/shared/ui'
 
 import OrgChartNode from '../components/OrgChartNode.vue'
+import StrukturLegenda from '../components/StrukturLegenda.vue'
 import StrukturPdfPratinjauDialog from '../components/StrukturPdfPratinjauDialog.vue'
 import { describeApiError } from '../services/apiErrors'
 import { simpanBerkas } from '../services/berkasUnduhan'
@@ -90,6 +97,16 @@ async function unduh(): Promise<void> {
 }
 
 const bagan = computed(() => (data.value ? susunBagan(data.value) : []))
+/** PDF hanya bila bagan siap dan periode struktur aktif (frame "Periode belum aktif": tombol PDF nonaktif). */
+const pdfNonaktif = computed(() => !data.value || memuat.value || !data.value.periode)
+
+/** CR-349: bagan lebih lebar dari kartu → posisi gulir awal di tengah (puncak bagan terlihat, frame Kementerian). */
+const areaBagan = ref<HTMLElement | null>(null)
+watch(bagan, async () => {
+  await nextTick()
+  const el = areaBagan.value
+  if (el) el.scrollLeft = Math.max(0, (el.scrollWidth - el.clientWidth) / 2)
+})
 const indent = (level: number): string => (level > 1 ? '─── ' : '─ ')
 </script>
 
@@ -97,8 +114,14 @@ const indent = (level: number): string => (level > 1 ? '─── ' : '─ ')
   <RedesignShell :breadcrumbs="crumbs">
     <UiCard title="Struktur Organisasi">
       <template #actions>
-        <UiButton appearance="soft" :disabled="!data || memuat" data-testid="struktur-pratinjau" @click="pratinjauBuka = true">Pratinjau PDF</UiButton>
-        <UiButton appearance="soft" :loading="mengunduh" :disabled="!data || memuat" data-testid="struktur-unduh" @click="unduh">Unduh PDF</UiButton>
+        <UiButton variant="secondary" appearance="soft" :disabled="pdfNonaktif || mengunduh" data-testid="struktur-pratinjau" @click="pratinjauBuka = true">
+          <template #icon-left><Eye class="h-4 w-4" aria-hidden="true" /></template>
+          Pratinjau PDF
+        </UiButton>
+        <UiButton variant="secondary" appearance="soft" :loading="mengunduh" :disabled="pdfNonaktif" data-testid="struktur-unduh" @click="unduh">
+          <template #icon-left><Download v-if="!mengunduh" class="h-4 w-4" aria-hidden="true" /></template>
+          Unduh PDF
+        </UiButton>
       </template>
       <div class="mb-4 grid max-w-3xl gap-3 md:grid-cols-[2fr_1fr]">
         <!-- CR-049 D-F14: UiSelect (komponen redesign), bukan <select> native. -->
@@ -106,32 +129,35 @@ const indent = (level: number): string => (level > 1 ? '─── ' : '─ ')
         <UiSelect v-model="bulan" label="Bulan" :options="opsiBulan" placeholder="Bulan ini" clearable data-testid="struktur-bulan" />
       </div>
 
-      <UiNotice v-if="errorUnduh" tone="danger" class="mb-3" data-testid="struktur-error-unduh">{{ errorUnduh }}</UiNotice>
-      <UiNotice v-if="error" tone="danger" data-testid="struktur-error">{{ error }}</UiNotice>
-      <UiContentSkeleton v-else-if="memuat" varian="pohon" label="Memuat struktur organisasi" data-testid="struktur-memuat" />
-      <template v-else-if="data">
-        <h2 class="mb-1 text-center text-h5 text-slate-900" data-testid="struktur-judul">
-          Struktur Organisasi<br />{{ data.judul }}
-        </h2>
-        <p class="mb-4 text-center text-caption text-slate-500" data-testid="struktur-periode">
-          Kondisi {{ tgl(data.tanggal) }}<template v-if="data.periode"> · Periode struktur: {{ data.periode.periode_struktur_jabatan }}</template>
-        </p>
-        <UiNotice v-if="!data.periode" tone="warning" data-testid="struktur-tanpa-periode">
-          Belum ada periode struktur jabatan yang aktif.
-        </UiNotice>
-        <p v-else-if="bagan.length === 0" class="text-body2 text-slate-500" data-testid="struktur-kosong">
-          Tidak ada jabatan struktural pada pilihan ini.
-        </p>
-        <div v-else class="overflow-x-auto pb-4">
-          <ul
-            class="org-tree flex min-w-max justify-center gap-6"
-            :data-format="data.format"
-            :aria-label="`Bagan struktur organisasi ${data.judul}`"
-            data-testid="struktur-pohon"
-          >
-            <OrgChartNode v-for="node in bagan" :key="node.id" :node="node" />
-          </ul>
-        </div>
+      <UiNotice v-if="error" tone="danger" title="Gagal memuat struktur organisasi" data-testid="struktur-error">{{ error }}</UiNotice>
+      <template v-else>
+        <StrukturLegenda class="mb-6" />
+        <UiNotice v-if="errorUnduh" tone="danger" title="Gagal mengunduh PDF" class="mb-4" data-testid="struktur-error-unduh">{{ errorUnduh }}</UiNotice>
+        <UiContentSkeleton v-if="memuat" varian="pohon" label="Memuat struktur organisasi" data-testid="struktur-memuat" />
+        <template v-else-if="data">
+          <h2 class="mb-1 text-center text-body1 font-semibold text-v5-text" data-testid="struktur-judul">
+            Struktur Organisasi<br />{{ data.judul }}
+          </h2>
+          <p class="mb-4 text-center text-[0.75rem] leading-4 text-v5-text-secondary" data-testid="struktur-periode">
+            Kondisi {{ tgl(data.tanggal) }}<template v-if="data.periode"> · Periode struktur: {{ data.periode.periode_struktur_jabatan }}</template>
+          </p>
+          <UiNotice v-if="!data.periode" tone="warning" title="Belum ada periode aktif" data-testid="struktur-tanpa-periode">
+            Belum ada periode struktur jabatan yang aktif.
+          </UiNotice>
+          <p v-else-if="bagan.length === 0" class="py-4 text-center text-body2 text-v5-text-secondary" data-testid="struktur-kosong">
+            Tidak ada jabatan struktural pada pilihan ini.
+          </p>
+          <div v-else ref="areaBagan" class="overflow-x-auto pb-4" data-testid="struktur-area-bagan">
+            <ul
+              class="org-tree flex min-w-max justify-center gap-6"
+              :data-format="data.format"
+              :aria-label="`Bagan struktur organisasi ${data.judul}`"
+              data-testid="struktur-pohon"
+            >
+              <OrgChartNode v-for="node in bagan" :key="node.id" :node="node" />
+            </ul>
+          </div>
+        </template>
       </template>
     </UiCard>
     <StrukturPdfPratinjauDialog

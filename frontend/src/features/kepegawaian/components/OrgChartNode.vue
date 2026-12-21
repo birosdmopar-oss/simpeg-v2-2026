@@ -1,43 +1,69 @@
 <script setup lang="ts">
 /**
- * Satu kotak bagan struktur organisasi (B-19; gaya redesign commit 3420e1a §4.1.2, hierarki templat legacy so_012025):
- * jabatan + teks pejabat legacy ("Nama, Gol, NIP"; awalan Plt./Plh.). Kotak lowong = "Lowong" (legacy kelas `empty`),
- * Plt/Plh = garis oranye + lencana (legacy kelas `plt`), kotak JF = garis putus-putus. Rekursif; garis penghubung
- * murni CSS (`.org-tree`).
+ * Satu kotak bagan struktur organisasi (B-19; hierarki templat legacy so_012025): jabatan + teks pejabat legacy
+ * ("Nama, Gol, NIP"). Rekursif; garis penghubung murni CSS (`.org-tree`).
+ *
+ * CR-349 (Figma Flow 43, komponen Kotak Jabatan `3238:275653`): warna V5 per tingkat (Menteri merah, Es.I oranye, Es.II
+ * hijau, Es.III biru muda, Es.IV indigo; garis tepi kuat + isi pucat), garis atas brand (Plt/Plh: oranye), garis aksen
+ * pendek, baris tambahan (Wakil Menteri / satker), kotak lowong abu + "Lowong" miring, kotak JF garis putus-putus, lencana
+ * "Plt."/"Plh." di kanan pejabat (awalan teks "Plt. "/"Plh. " diganti lencana).
  */
+import { computed } from 'vue'
+
 import { UiBadge } from '@/shared/ui'
 
-import type { OrgNode } from '../types'
+import { pejabatTanpaAwalan } from '../soTemplat'
+import type { OrgNode, SoTingkat } from '../types'
 
-defineProps<{ node: OrgNode }>()
+const props = defineProps<{ node: OrgNode }>()
+
+const WARNA: Record<Exclude<SoTingkat, 'jf'>, string> = {
+  menteri: 'border-v5-error-strong bg-v5-error-subtle',
+  es1: 'border-v5-warning-strong bg-v5-warning-subtle',
+  es2: 'border-v5-success-strong bg-v5-success-subtle',
+  es3: 'border-v5-info-strong bg-v5-info-subtle',
+  es4: 'border-v5-primary bg-brand-secondary',
+}
+
+const pengganti = computed(() => props.node.jenis === 'plt' || props.node.jenis === 'plh')
+const lowong = computed(() => !props.node.jf && !props.node.pejabat)
+const pejabat = computed(() => pejabatTanpaAwalan(props.node.pejabat, props.node.jenis))
+const warna = computed(() => {
+  if (props.node.jf) return 'border-dashed border-v5-border-strong bg-white/70'
+  if (lowong.value) return 'border-v5-border-strong bg-v5-disabled'
+  return WARNA[props.node.tingkat && props.node.tingkat !== 'jf' ? props.node.tingkat : 'es4']
+})
 </script>
 
 <template>
   <li>
     <article
-      class="org-card relative w-60 rounded-xl border bg-white px-4 pb-3 pt-3 text-left shadow-card"
-      :class="[
-        node.jf ? 'border-dashed border-slate-300 text-center' : 'border-slate-200 border-t-4',
-        !node.jf && (node.jenis === 'plt' || node.jenis === 'plh') ? 'border-t-warning' : '',
-        !node.jf && node.jenis !== 'plt' && node.jenis !== 'plh' ? 'border-t-brand-primary' : '',
-      ]"
+      class="org-card relative w-60 overflow-hidden rounded-v5-lg border text-left shadow-card"
+      :class="[warna, node.jf ? 'px-3.5 py-3 text-center' : 'px-3.5 pb-3 pt-4']"
       :data-testid="`org-node-${node.id}`"
+      :data-tingkat="node.tingkat"
       :aria-label="node.jf ? node.jabatan : `${node.jabatan}: ${node.pejabat || 'lowong'}`"
     >
-      <p class="text-[0.6875rem] font-semibold leading-4 text-slate-800" :class="node.jf ? 'italic text-slate-500' : ''">
-        {{ node.jabatan }}
-      </p>
-      <p v-if="node.sub" class="mt-1 text-caption text-slate-500">{{ node.sub }}</p>
-      <template v-if="!node.jf">
-        <span class="my-2 block h-0.5 w-12 rounded-full bg-gradient-to-r from-brand-primary to-brand-tertiary" aria-hidden="true" />
-        <p v-if="node.pejabat" class="flex items-start gap-2 text-body2 text-slate-900">
-          <span class="min-w-0 break-words">{{ node.pejabat }}</span>
-          <UiBadge v-if="node.jenis === 'plt' || node.jenis === 'plh'" tone="warning" :data-testid="`org-node-${node.id}-jenis`">
+      <span
+        v-if="!node.jf"
+        class="absolute inset-x-0 top-0 h-1"
+        :class="pengganti && !lowong ? 'bg-v5-warning-strong' : 'bg-v5-primary'"
+        aria-hidden="true"
+        :data-testid="`org-node-${node.id}-garis`"
+      />
+      <p v-if="node.jf" class="text-[0.6875rem] italic leading-[0.9375rem] text-v5-text-secondary">{{ node.jabatan }}</p>
+      <div v-else class="flex flex-col gap-1">
+        <p class="text-[0.6875rem] font-semibold leading-[0.9375rem] text-v5-text">{{ node.jabatan }}</p>
+        <p v-if="node.sub" class="text-[0.6875rem] leading-[0.875rem] text-v5-text-secondary">{{ node.sub }}</p>
+        <span class="block h-0.5 w-8 rounded-[0.0625rem] bg-v5-primary" aria-hidden="true" />
+        <p v-if="!lowong" class="flex items-start gap-1.5 text-[0.6875rem] leading-[0.9375rem] text-v5-text">
+          <span class="min-w-0 flex-1 break-words">{{ pejabat }}</span>
+          <UiBadge v-if="pengganti" tone="secondary" size="md" dot class="shrink-0" :data-testid="`org-node-${node.id}-jenis`">
             {{ node.jenis === 'plt' ? 'Plt.' : 'Plh.' }}
           </UiBadge>
         </p>
-        <p v-else class="text-body2 italic text-slate-400" :data-testid="`org-node-${node.id}-lowong`">Lowong</p>
-      </template>
+        <p v-else class="text-[0.6875rem] italic leading-[0.9375rem] text-v5-text-secondary" :data-testid="`org-node-${node.id}-lowong`">Lowong</p>
+      </div>
     </article>
 
     <ul v-if="node.children.length > 0">

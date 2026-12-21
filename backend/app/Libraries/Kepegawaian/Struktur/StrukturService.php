@@ -9,9 +9,7 @@ use App\Interfaces\Kepegawaian\StrukturServiceInterface;
 use App\Libraries\Auth\AuthContext;
 use App\Libraries\CacheService;
 use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
-use App\Libraries\Pdf\DokumenPdf;
 use App\Libraries\Pdf\KopDokumen;
-use App\Libraries\Pdf\Pdf;
 use App\Libraries\Waktu\StempelUtc;
 use Closure;
 use CodeIgniter\Database\BaseConnection;
@@ -37,7 +35,7 @@ use Throwable;
  * Pejabat per jabatan pada tanggal acuan (MAKE-013, legacy so() :1187 + so_012025 maxRwyDate): `bulan` YYYY-MM sejak
  * 2025-01 (legacy `month` n-Y sejak Jan 2022; bulan sebelum 2025-01 memakai templat legacy lain yang belum di-port —
  * keputusan user 13-10-2026, TODO BULAN_AWAL); bulan berjalan → hari ini, bulan lalu → hari terakhir bulan itu. Plt/Plh
- * dan golongan dimuat sekaligus (tanpa N+1). Ekspor PDF = tabel hierarki [V2] (ADR-033 tidak memakai wkhtmltopdf):
+ * dan golongan dimuat sekaligus (tanpa N+1). Ekspor PDF = bagan vektor TCPDF (CR-349, `BaganPdf`; ADR-033 tanpa wkhtmltopdf):
  *  - definitif = `riwayat_mutasi_jabatan` status 1, jenis 1, TMT ≤ tanggal, pegawai dibuat sebelum tanggal dan
  *    (aktif dengan jenis status 1/12, atau nonaktif dengan TMT status sesudah tanggal); per NIP baris TMT terbaru; kunci
  *    `koord_<id_jabatan_koord>` (koordinator/subkoordinator), `struk_<id_jabatan>` (group 1), `ll_<id_jabatan>` (group 5);
@@ -745,8 +743,11 @@ final class StrukturService implements StrukturServiceInterface
     }
 
     /**
-     * Ekspor PDF bagan (legacy export_so :1281 dengan wkhtmltopdf) — [V2] lewat pembungkus TCPDF (ADR-033) sebagai tabel
-     * hierarki berindentasi (jabatan | pejabat) mengikuti susunan templat yang sama dengan layar.
+     * Ekspor PDF bagan (legacy export_so :1281 dengan wkhtmltopdf). CR-349: bagan vektor TCPDF lewat {@see BaganPdf} (ADR-033)
+     * menggantikan tabel hierarki — A4 lanskap satu halaman, warna V5 per eselon, legenda, kaki; kop teks ikut frame Figma
+     * Flow 43 (nama kementerian, nama unit/satker untuk bagan unit/satker, alamat; tanpa logo — putusan Horii Q-S2 21-12-2026,
+     * menggantikan kop seragam CR-191 khusus dokumen ini). Isi kop dari sumber yang sama dengan kop seragam
+     * ({@see KopDokumen::data()}).
      *
      * @param array<string, mixed> $filter
      *
@@ -754,119 +755,40 @@ final class StrukturService implements StrukturServiceInterface
      */
     public function pdf(AuthContext $auth, array $filter = []): array
     {
-        $so    = $this->pohon($auth, $filter);
-        $baris = '';
+        $isi = $this->isiPdf($auth, $filter);
 
-        foreach ($this->barisPdf($so['format'], $so['data']) as [$level, $kotak]) {
-            $pejabat = (string) ($kotak['pejabat'] ?? '');
-            $baris .= '<tr><td style="padding-left:' . ($level * 12) . 'px;">' . str_repeat('&nbsp;&nbsp;&nbsp;', $level) . esc((string) $kotak['jabatan'])
-                . ($kotak['satker'] ?? null ? '<br/><span style="font-size:7pt;color:#555;">' . esc((string) $kotak['satker']) . '</span>' : '')
-                . '</td><td>' . ($pejabat === '' ? '<i>Lowong</i>' : esc($pejabat)) . '</td></tr>';
-        }
-
-        $html = '<h3 style="text-align:center;">STRUKTUR ORGANISASI<br/>' . esc(mb_strtoupper((string) $so['judul'])) . '</h3>'
-            . '<p style="text-align:center;font-size:8pt;">Kondisi ' . esc(TanggalBisnis::formatIndonesia((string) $so['tanggal']))
-            . ($so['periode'] ? ' · Periode struktur ' . esc((string) $so['periode']['periode_struktur_jabatan']) : '') . '</p>'
-            . '<table border="1" cellpadding="4" width="100%"><tr style="font-weight:bold;background-color:#eeeeee;"><td width="55%">Jabatan</td><td width="45%">Pejabat</td></tr>'
-            . ($baris === '' ? '<tr><td colspan="2">Tidak ada jabatan struktural.</td></tr>' : $baris) . '</table>';
-
-        // [CATAT] Kop seragam (keputusan Horii 24-11-2026, CR-191): bagan sebelumnya TANPA kop; kini kop unit/satker
-        // bagan yang dipilih (aturan `KopDokumen`; kementerian → tanpa baris unit). Isi bagan tidak berubah.
-        $kunci = (string) $so['id_unit_satker'];
-        $kop   = KopDokumen::html(
-            $kunci === '0' || str_starts_with($kunci, 'sat_') ? null : (int) $kunci,
-            str_starts_with($kunci, 'sat_') ? (int) substr($kunci, 4) : null,
-            $this->db(),
-            true,
-        );
-
-        $isi = Pdf::renderer()->render(new DokumenPdf(
-            'Struktur Organisasi ' . $so['judul'],
-            $html,
-            kopHtml: $kop,
-            kakiHtml: 'SIMPEG v2, ' . Time::now('Asia/Jakarta')->format('d-m-Y H:i'),
-            orientasi: 'L',
-            marginAtasKop: 40.0,
-        ));
-
-        return ['isi' => $isi, 'nama' => 'struktur_organisasi_' . $so['id_unit_satker'] . '_' . $so['bulan'] . '.pdf'];
+        return ['isi' => (new BaganPdf())->render($isi), 'nama' => $isi['nama']];
     }
 
     /**
-     * Baris PDF berurutan [level, kotak] — susunan sama dengan `soTemplat.ts` FE.
+     * Isi lembar PDF bagan (kop, judul, keterangan, kaki, simpul) — dipisah dari gambar supaya bisa diuji tanpa mengurai PDF.
      *
-     * @param array<string, mixed> $d
+     * @param array<string, mixed> $filter
      *
-     * @return list<array{0: int, 1: array<string, mixed>}>
+     * @return array{judul: string, kop1: string, kop2: string, alamat: string, keterangan: string, kaki: string, simpul: list<array<string, mixed>>, kosong: string, nama: string}
      */
-    private function barisPdf(string $format, array $d): array
+    public function isiPdf(AuthContext $auth, array $filter = []): array
     {
-        $hasil  = [];
-        $jf     = ['jabatan' => 'Jabatan Fungsional dan Jabatan Pelaksana', 'pejabat' => '-'];
-        $tambah = static function (int $level, ?array $k) use (&$hasil): void {
-            if ($k !== null) {
-                $hasil[] = [$level, $k];
-            }
-        };
+        $so    = $this->pohon($auth, $filter);
+        $kunci = (string) $so['id_unit_satker'];
+        $kop   = KopDokumen::data(
+            $kunci === '0' || str_starts_with($kunci, 'sat_') ? null : (int) $kunci,
+            str_starts_with($kunci, 'sat_') ? (int) substr($kunci, 4) : null,
+            $this->db(),
+        );
 
-        if ($format === 'kementerian') {
-            $tambah(0, $d['menteri'] ?? null);
-            $tambah(0, $d['wakil_menteri'] ?? null);
-
-            foreach ($d['staf_ahli'] ?? [] as $k) {
-                $tambah(1, $k);
-            }
-
-            $tambah(1, $d['inspektorat'] ?? null);
-
-            foreach (array_merge(($d['sekretaris'] ?? null) ? [$d['sekretaris']] : [], $d['deputi'] ?? []) as $es1) {
-                $tambah(1, $es1);
-
-                foreach ($es1['list_es2'] ?? [] as $es2) {
-                    $tambah(2, $es2);
-                }
-            }
-
-            return $hasil;
-        }
-
-        if (in_array($format, ['sesmen', 'deputi', 'inspektorat_unit'], true)) {
-            $tambah(0, $d['es1'] ?? null);
-
-            foreach (array_merge($d['es2_sek'] ?? [], $d['es2'] ?? []) as $es2) {
-                $tambah(1, $es2);
-
-                foreach ($es2['es3'] ?? [] as $es3) {
-                    $tambah(2, $es3);
-
-                    foreach ($es3['es4'] ?? [] as $es4) {
-                        $tambah(3, $es4);
-                    }
-                }
-            }
-
-            return $hasil;
-        }
-
-        $tambah(0, $d['es2'] ?? null);
-        $tambah(1, $d['es2_sek'] ?? null);
-        $tambah(1, $d['es3_sek'] ?? null);
-
-        foreach ($d['es3'] ?? [] as $es3) {
-            $tambah(1, $es3);
-
-            foreach ($es3['es4'] ?? [] as $es4) {
-                $tambah(2, $es4);
-            }
-        }
-
-        foreach ($d['es4'] ?? [] as $es4) {
-            $tambah(1, $es4);
-        }
-
-        $tambah(1, $jf);
-
-        return $hasil;
+        return [
+            'judul'      => 'STRUKTUR ORGANISASI ' . mb_strtoupper((string) $so['judul']),
+            'kop1'       => $kop['baris1'],
+            'kop2'       => $kunci === '0' ? '' : $kop['baris2'],
+            'alamat'     => implode(' · ', $kop['alamat']),
+            'keterangan' => 'Kondisi ' . TanggalBisnis::formatIndonesia((string) $so['tanggal'])
+                . ($so['periode'] ? ' · Periode struktur ' . $so['periode']['periode_struktur_jabatan'] : ''),
+            'kaki'   => 'SIMPEG v2, ' . TanggalBisnis::formatIndonesiaJam(Time::now('Asia/Jakarta')),
+            'simpul' => $so['periode'] ? BaganPdf::susun((string) $so['format'], $so['data']) : [],
+            'kosong' => $so['periode'] ? 'Tidak ada jabatan struktural pada pilihan ini.' : 'Belum ada periode struktur jabatan yang aktif.',
+            'nama'   => 'struktur_organisasi_' . $kunci . '_' . $so['bulan'] . '.pdf',
+        ];
     }
 
     private function golonganPegawai(string $nip): string

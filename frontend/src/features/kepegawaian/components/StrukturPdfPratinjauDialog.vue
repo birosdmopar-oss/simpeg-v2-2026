@@ -5,12 +5,15 @@
  * `application/pdf` (penampil PDF bawaan peramban; bukan kontrol formulir). Tombol "Unduh PDF" di dialog menyimpan
  * berkas yang sudah diambil (tanpa permintaan kedua). Object URL dicabut saat dialog ditutup / komponen dilepas; respons
  * lama (dialog sudah ditutup atau dibuka ulang) diabaikan lewat token.
+ *
+ * CR-349 (Figma Flow 43 pratinjau `3248:*`, 6 keadaan): memuat ("Menyiapkan PDF…"), tampil, galat (judul "Gagal
+ * menyiapkan PDF" + Muat Ulang), dan setelah diunduh (toast sukses "PDF berhasil diunduh"); tombol Unduh tetap berikon.
  */
-import { X } from 'lucide-vue-next'
+import { Download, X } from 'lucide-vue-next'
 import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
 import { onBeforeUnmount, ref, watch } from 'vue'
 
-import { UiButton, UiDialogContent, UiDialogRoot, UiNotice, UiSpinner } from '@/shared/ui'
+import { UiButton, UiDialogContent, UiDialogRoot, UiNotice, UiSpinner, useToast } from '@/shared/ui'
 
 import { describeApiError } from '../services/apiErrors'
 import { simpanBerkas, type BerkasUnduhan } from '../services/berkasUnduhan'
@@ -25,6 +28,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{ 'update:open': [value: boolean] }>()
+const toast = useToast()
 
 const memuat = ref(false)
 const galat = ref('')
@@ -75,7 +79,9 @@ onBeforeUnmount(() => {
 })
 
 function unduh(): void {
-  if (berkas.value) simpanBerkas(berkas.value)
+  if (!berkas.value) return
+  simpanBerkas(berkas.value)
+  toast.success(`${berkas.value.nama} tersimpan di perangkat Anda.`, { title: 'PDF berhasil diunduh' })
 }
 </script>
 
@@ -105,7 +111,7 @@ function unduh(): void {
             <span aria-hidden="true">Menyiapkan PDF…</span>
           </div>
           <div v-else-if="galat" class="p-4">
-            <UiNotice tone="danger" data-testid="struktur-pratinjau-galat">{{ galat }}</UiNotice>
+            <UiNotice tone="danger" title="Gagal menyiapkan PDF" data-testid="struktur-pratinjau-galat">{{ galat }}</UiNotice>
           </div>
           <iframe
             v-else-if="url"
@@ -121,7 +127,10 @@ function unduh(): void {
           <DialogClose as-child>
             <UiButton variant="secondary" appearance="soft" data-testid="struktur-pratinjau-tutup">Tutup</UiButton>
           </DialogClose>
-          <UiButton :disabled="!berkas" data-testid="struktur-pratinjau-unduh" @click="unduh">Unduh PDF</UiButton>
+          <UiButton :disabled="!berkas" data-testid="struktur-pratinjau-unduh" @click="unduh">
+            <template #icon-left><Download class="h-4 w-4" aria-hidden="true" /></template>
+            Unduh PDF
+          </UiButton>
         </div>
       </UiDialogContent>
     </DialogPortal>

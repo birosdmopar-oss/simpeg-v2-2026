@@ -91,11 +91,35 @@ describe('StrukturOrganisasiPage', () => {
     expect(bagan).toHaveBeenCalledWith('0', undefined)
     expect(wrapper.get('[data-testid="struktur-judul"]').text()).toContain('Kementerian Uji')
     const t = teks(wrapper)
-    for (const s of ['Menteri Uji', 'Wamen Uji', 'Staf Ahli Uji', 'Irjen, IV/e, 1', 'Budi, IV/e, 197001012000011001', 'Plt. Siti', 'Deputi Bidang Uji', 'Direktur Uji']) {
+    for (const s of ['Menteri Uji', 'Wamen Uji', 'Staf Ahli Uji', 'Irjen, IV/e, 1', 'Budi, IV/e, 197001012000011001', 'Siti, IV/a, 2', 'Deputi Bidang Uji', 'Direktur Uji']) {
       expect(t).toContain(s)
     }
+    // CR-349: awalan "Plt. " diganti lencana (Figma Kotak Jabatan).
+    expect(t).not.toContain('Plt. Siti')
     expect(wrapper.findAll('[data-testid$="-jenis"]').map((b) => b.text())).toEqual(['Plt.'])
     expect(wrapper.findAll('[data-testid$="-lowong"]').length).toBeGreaterThan(0)
+  })
+
+  it('CR-349: kotak berwarna per tingkat, garis atas oranye untuk Plt, legenda, tombol PDF berikon', async () => {
+    const { wrapper } = await mountPage()
+    const tingkat = (jabatan: string) =>
+      wrapper.findAll('article.org-card').find((a) => a.text().startsWith(jabatan))!
+    expect(tingkat('Menteri').attributes('data-tingkat')).toBe('menteri')
+    expect(tingkat('Menteri').classes()).toContain('bg-v5-error-subtle')
+    expect(tingkat('Sekretaris Kementerian').classes()).toContain('bg-v5-warning-subtle')
+    expect(tingkat('Inspektur Jenderal').attributes('data-tingkat')).toBe('es2')
+    const biro = tingkat('Kepala Biro')
+    expect(biro.classes()).toContain('bg-v5-success-subtle')
+    expect(biro.find('[data-testid$="-garis"]').classes()).toContain('bg-v5-warning-strong')
+    // Lowong: abu, bukan warna eselon.
+    expect(tingkat('Staf Ahli Uji').classes()).toContain('bg-v5-disabled')
+
+    const legenda = wrapper.get('[data-testid="struktur-legenda"]').text()
+    for (const s of ['Menteri', 'Eselon I', 'Eselon II', 'Eselon III', 'Eselon IV', 'Lowong', 'Jabatan fungsional dan pelaksana', 'Plt./Plh.']) {
+      expect(legenda).toContain(s)
+    }
+    expect(wrapper.get('[data-testid="struktur-pratinjau"]').find('svg').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="struktur-unduh"]').find('svg').exists()).toBe(true)
   })
 
   it('pemilih: opsi dari backend (unit 6 nonaktif); memilih → ?id_unit_satker= dan muat ulang', async () => {
@@ -120,7 +144,7 @@ describe('StrukturOrganisasiPage', () => {
     const { wrapper } = await mountPage()
     vi.mocked(strukturService.pdf).mockResolvedValue({ blob: new Blob(['%PDF'], { type: 'application/pdf' }), nama: 'so.pdf' })
     Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:so'), revokeObjectURL: vi.fn() })
-    expect(wrapper.get('[data-testid="struktur-pratinjau"]').text()).toBe('Pratinjau PDF')
+    expect(wrapper.get('[data-testid="struktur-pratinjau"]').text().trim()).toBe('Pratinjau PDF')
     await wrapper.get('[data-testid="struktur-pratinjau"]').trigger('click')
     await flushPromises()
     expect(document.body.querySelector('[data-testid="struktur-pratinjau-dialog"]')).not.toBeNull()
@@ -139,7 +163,7 @@ describe('StrukturOrganisasiPage', () => {
     await wrapper.get('[data-testid="struktur-unduh"]').trigger('click')
     await flushPromises()
     // Galat unduh tampil terpisah; bagan tetap tampil (review FE-2 MAKE-013).
-    expect(wrapper.find('[data-testid="struktur-error-unduh"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="struktur-error-unduh"]').text()).toContain('Gagal mengunduh PDF')
     expect(wrapper.find('[data-testid="struktur-error"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="struktur-judul"]').exists()).toBe(true)
 
@@ -164,7 +188,10 @@ describe('StrukturOrganisasiPage', () => {
     }))
 
     expect(pohon.map((n) => n.jabatan)).toEqual(['Deputi'])
+    expect(pohon[0]!.tingkat).toBe('es1')
     const [sek, dir] = pohon[0]!.children
+    expect([sek!.tingkat, dir!.tingkat, dir!.children[0]!.tingkat, dir!.children[0]!.children[0]!.tingkat]).toEqual(['es2', 'es2', 'es3', 'es4'])
+    expect(sek!.children.at(-1)!.tingkat).toBe('jf')
     expect(sek!.children.map((n) => n.jabatan)).toEqual(['Bagian Umum', 'Jabatan Fungsional dan Jabatan Pelaksana'])
     expect(dir!.children.map((n) => n.children.map((c) => c.jabatan))).toEqual([['Seksi 1'], ['Jabatan Fungsional dan Jabatan Pelaksana']])
   })
@@ -190,13 +217,18 @@ describe('StrukturOrganisasiPage', () => {
   it('tanpa periode aktif → pemberitahuan; galat API → pesan tanpa bagan', async () => {
     bagan.mockResolvedValueOnce(dasar({ periode: null, data: { staf_ahli: [], deputi: [] } }))
     const { wrapper } = await mountPage()
-    expect(wrapper.find('[data-testid="struktur-tanpa-periode"]').exists()).toBe(true)
+    const peringatan = wrapper.get('[data-testid="struktur-tanpa-periode"]')
+    expect(peringatan.text()).toContain('Belum ada periode aktif')
+    // CR-349: tombol PDF nonaktif selama periode belum aktif.
+    expect(wrapper.get('[data-testid="struktur-unduh"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-testid="struktur-pratinjau"]').attributes('disabled')).toBeDefined()
 
     bagan.mockRejectedValueOnce(apiError(422))
     const { wrapper: w2 } = await mountPage('?id_unit_satker=sat_999')
     expect(bagan).toHaveBeenLastCalledWith('sat_999', undefined)
-    expect(w2.find('[data-testid="struktur-error"]').exists()).toBe(true)
+    expect(w2.get('[data-testid="struktur-error"]').text()).toContain('Gagal memuat struktur organisasi')
     expect(w2.find('[data-testid="struktur-pohon"]').exists()).toBe(false)
+    expect(w2.find('[data-testid="struktur-legenda"]').exists()).toBe(false)
   })
 })
 
