@@ -10,6 +10,10 @@
  *
  * CR-230 (aditif): `dalamBingkai` = kartu identitas di dalam bingkai "Kelola Data" V5 (Figma 2431:23505): tanpa pita,
  * garis, dan bayangan kartu sendiri; foto bulat sejajar. Aksi (Arsip, Cetak, ⋯) tetap main.
+ *
+ * CR-348 (Kelola Data V2, Figma `2889:178146` / kartu kiri `2974:158712`): `vertikal` = kartu profil di kolom kiri — foto,
+ * nama + status di tengah, NIP / Jenis Pegawai / Tanggal Lahir berlabel, QR NIP, lalu tombol bertumpuk selebar kartu
+ * (Arsip Data Umum primer, Arsip garis, Cetak garis + ⋯). Isi, hak, ikon, testid, dan menu tetap sama.
  */
 import { Calendar, Folder, FolderOpen, IdCard, MoreHorizontal, PencilLine, Trash2, Upload, UserRound } from 'lucide-vue-next'
 import {
@@ -41,12 +45,15 @@ const props = withDefaults(
     printKinds?: Array<'data-umum' | 'drh'>
     /** CR-230: ditampilkan di dalam bingkai "Kelola Data" (tanpa pita & kartu sendiri). */
     dalamBingkai?: boolean
+    /** CR-348: kartu profil vertikal di kolom kiri Kelola Data V2. */
+    vertikal?: boolean
   }>(),
   {
     canKoreksiNip: false,
     canBukaArsip: false,
     deleting: false,
     printKinds: () => ['data-umum', 'drh'],
+    vertikal: false,
   },
 )
 
@@ -115,6 +122,113 @@ const menuItem =
 
 <template>
   <section
+    v-if="vertikal"
+    class="rounded-v5-lg border border-v5-border-subtle bg-white p-5"
+    data-vertikal="true"
+    data-testid="pegawai-header"
+  >
+    <div class="flex flex-col items-center text-center">
+      <UiAvatar :name="detail.nama" :src="fotoUrl" size="2xl" shape="circle" alt="" />
+      <h1 class="mt-4 break-words text-[1.125rem] font-semibold leading-7 text-v5-text" data-testid="pegawai-name">
+        {{ [detail.glr_awal, detail.nama].filter(Boolean).join(' ') }}<template v-if="detail.glr_akhir"
+          >, <span class="text-brand-tertiary">{{ detail.glr_akhir }}</span></template
+        >
+      </h1>
+      <UiBadge v-if="status" :tone="status.tone" class="mt-2" data-testid="pegawai-status">{{ status.label }}</UiBadge>
+    </div>
+
+    <dl class="mt-5 space-y-3 text-[0.875rem] leading-5">
+      <div>
+        <dt class="inline-flex items-center gap-1.5 text-[0.8125rem] text-v5-text-muted"><IdCard class="h-3.5 w-3.5" aria-hidden="true" />NIP</dt>
+        <dd class="mt-0.5 text-v5-text">{{ detail.nip }}</dd>
+      </div>
+      <div>
+        <dt class="inline-flex items-center gap-1.5 text-[0.8125rem] text-v5-text-muted"><UserRound class="h-3.5 w-3.5" aria-hidden="true" />Jenis Pegawai</dt>
+        <dd class="mt-1 min-w-0">
+          <UiTooltip v-if="detail.jenis_pegawai" :content="detail.jenis_pegawai">
+            <UiBadge :tone="nadaJenisPegawai(detail.id_jenis_pegawai)" data-testid="pegawai-jenis">{{ detail.jenis_pegawai }}</UiBadge>
+          </UiTooltip>
+          <template v-else>—</template>
+        </dd>
+      </div>
+      <div>
+        <dt class="inline-flex items-center gap-1.5 text-[0.8125rem] text-v5-text-muted"><Calendar class="h-3.5 w-3.5" aria-hidden="true" />Tanggal Lahir</dt>
+        <dd class="mt-0.5 text-v5-text">{{ tanggalLahir }}</dd>
+      </div>
+    </dl>
+
+    <img
+      v-if="qrNip"
+      :src="qrNip"
+      :alt="`Kode QR NIP ${detail.nip}`"
+      width="72"
+      height="72"
+      class="mx-auto mt-5 h-[4.5rem] w-[4.5rem] rounded border border-v5-border-subtle bg-white p-1"
+      data-testid="pegawai-qr"
+    />
+
+    <div class="mt-5 flex flex-col gap-3">
+      <UiButton class="w-full" data-testid="btn-arsip" @click="emit('arsip')">
+        <template #icon-left><FolderOpen class="h-4 w-4" aria-hidden="true" /></template>
+        Arsip Data Umum
+      </UiButton>
+      <UiButton
+        v-if="canBukaArsip"
+        variant="secondary"
+        appearance="outline"
+        class="w-full"
+        :to="{ name: 'arsip-pegawai', params: { nip: detail.nip } }"
+        data-testid="pegawai-header-arsip"
+      >
+        <template #icon-left><Folder class="h-4 w-4" aria-hidden="true" /></template>
+        Arsip
+      </UiButton>
+      <div v-if="canPrint || canDelete || canKoreksiNip" class="flex items-center gap-2">
+        <DropdownMenuRoot v-if="canPrint" :modal="false">
+          <DropdownMenuTrigger as-child>
+            <UiButton variant="secondary" appearance="outline" class="min-w-0 flex-1" data-testid="btn-cetak">
+              <template #icon-left><Upload class="h-4 w-4" aria-hidden="true" /></template>
+              Cetak
+            </UiButton>
+          </DropdownMenuTrigger>
+          <DropdownMenuPortal>
+            <DropdownMenuContent align="start" :side-offset="6" class="z-50 min-w-48 rounded-xl border border-slate-200 bg-white p-1 text-body2 shadow-panel">
+              <DropdownMenuItem v-if="printKinds.includes('data-umum')" :class="menuItem" data-action="cetak-data-umum" @select="emit('print', 'data-umum')">Cetak Data Umum</DropdownMenuItem>
+              <DropdownMenuItem v-if="printKinds.includes('drh')" :class="menuItem" data-action="cetak-drh" @select="emit('print', 'drh')">Cetak DRH</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenuPortal>
+        </DropdownMenuRoot>
+        <DropdownMenuRoot v-if="canDelete || canKoreksiNip" :modal="false">
+          <DropdownMenuTrigger
+            class="ml-auto inline-flex h-[2.375rem] w-[2.375rem] shrink-0 items-center justify-center rounded-v5-md bg-slate-100 text-slate-500 transition hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2 data-[state=open]:bg-slate-200"
+            aria-label="Menu lainnya"
+            data-testid="btn-more"
+          >
+            <MoreHorizontal class="h-4 w-4" aria-hidden="true" />
+          </DropdownMenuTrigger>
+          <DropdownMenuPortal>
+            <DropdownMenuContent align="end" :side-offset="6" class="z-50 min-w-48 rounded-xl border border-slate-200 bg-white p-1 text-body2 shadow-panel">
+              <DropdownMenuItem v-if="canKoreksiNip" :class="menuItem" data-action="koreksi-nip" @select="emit('koreksi-nip')">
+                <PencilLine class="h-4 w-4" aria-hidden="true" /> Koreksi NIP
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                v-if="canDelete"
+                :disabled="deleting"
+                class="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-danger outline-none data-[highlighted]:bg-danger-soft"
+                data-action="hapus-pegawai"
+                @select="emit('delete')"
+              >
+                <Trash2 class="h-4 w-4" aria-hidden="true" /> Hapus Pegawai
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenuPortal>
+        </DropdownMenuRoot>
+      </div>
+    </div>
+  </section>
+
+  <section
+    v-else
     :class="dalamBingkai ? '' : 'overflow-hidden rounded-card border border-slate-200 bg-white shadow-card'"
     :data-bingkai="dalamBingkai || undefined"
     data-testid="pegawai-header"

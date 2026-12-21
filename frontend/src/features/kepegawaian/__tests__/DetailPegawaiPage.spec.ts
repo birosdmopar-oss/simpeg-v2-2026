@@ -181,14 +181,18 @@ describe('DetailPegawaiPage — data', () => {
     expect(wrapper.find('[data-testid="pegawai-retry"]').exists()).toBe(false)
   })
 
-  it('CR-230: bingkai kaca "Kelola Data" membungkus kartu identitas (tanpa pita), tab garis bawah (P-25), dan kartu Data Umum', async () => {
+  it('CR-230 + CR-348: bingkai kaca "Kelola Data" berisi kartu profil vertikal (kiri) dan kartu Data Umum + panel Riwayat tertutup (kanan)', async () => {
+    // CR-348 (putusan Horii 21-12 §5.5): baris tab garis bawah (P-25) diganti panel "Riwayat Kepegawaian" yang bisa dibuka-tutup.
     const { wrapper } = await mountDetail()
     const bingkai = wrapper.get('[data-testid="kelola-data"]')
     expect(bingkai.attributes('data-glass')).toBe('true')
     expect(bingkai.get('h2').text()).toBe('Kelola Data')
-    expect(bingkai.get('[data-testid="pegawai-header"]').attributes('data-bingkai')).toBe('true')
-    expect(bingkai.get('[data-testid="riwayat-tabs"] [role="tab"][aria-selected="true"]').classes()).toEqual(expect.arrayContaining(['border-b-2', 'border-brand-primary']))
-    expect(bingkai.find('[data-testid="data-umum"]').exists()).toBe(true)
+    expect(bingkai.get('aside [data-testid="pegawai-header"]').attributes('data-vertikal')).toBe('true')
+    expect(bingkai.find('[data-testid="kartu-data-umum"] [data-testid="data-umum"]').exists()).toBe(true)
+    const toggle = bingkai.get('[data-testid="riwayat-panel-toggle"]')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(bingkai.find('[role="tab"][aria-selected="true"]').exists()).toBe(false)
+    expect(bingkai.find('[data-testid="riwayat-terpilih"]').exists()).toBe(false)
   })
 
   it('CR-230: memuat → skeleton detail di dalam bingkai (aria-busy), bukan blok pulse', async () => {
@@ -232,7 +236,8 @@ describe('DetailPegawaiPage — data', () => {
 describe('DetailPegawaiPage — tab dari descriptor', () => {
   it('urutan backend; can_view=false dan karpeg dibuang; lkh (non-engine) tetap tab', async () => {
     const { wrapper } = await mountDetail()
-    expect(tabLabels(wrapper)).toEqual(['Data Umum', 'Riwayat Jabatan', 'Riwayat Pendidikan', 'Laporan Kerja Harian'])
+    // CR-348: Data Umum kini kartu sendiri, bukan petak di panel Riwayat.
+    expect(tabLabels(wrapper)).toEqual(['Riwayat Jabatan', 'Riwayat Pendidikan', 'Laporan Kerja Harian'])
   })
 
   it('memilih tab merender RiwayatTabHost jenis itu dan menyimpan ?tab=<slug>', async () => {
@@ -243,21 +248,27 @@ describe('DetailPegawaiPage — tab dari descriptor', () => {
     expect(wrapper.find('[data-testid="riwayat-section-pendidikan"]').exists()).toBe(true)
   })
 
-  it('?tab=lkh membuka tab non-engine LKH (GET lkh?nip=, MAKE-014); ?tab yang tidak ada di descriptor kembali ke Data Umum', async () => {
+  it('?tab=lkh membuka panel + tab non-engine LKH (GET lkh?nip=, MAKE-014); ?tab yang tidak ada di descriptor → panel tertutup tanpa pilihan', async () => {
     const lkh = await mountDetail(`/pegawai/${NIP}?tab=lkh`)
+    expect(lkh.wrapper.get('[data-testid="riwayat-panel-toggle"]').attributes('aria-expanded')).toBe('true')
+    expect(lkh.wrapper.get('[role="tab"][aria-selected="true"]').text()).toBe('Laporan Kerja Harian')
     expect(lkh.wrapper.find('[data-testid="riwayat-belum-tersedia"]').exists()).toBe(false)
     expect(lkh.wrapper.find('[data-testid="lkh-tab-table"]').exists()).toBe(true)
     expect(vi.mocked(lkhService.list)).toHaveBeenCalledWith({ page: 1, per_page: 20, nip: NIP })
     lkh.wrapper.unmount()
 
     const { wrapper } = await mountDetail(`/pegawai/${NIP}?tab=kgb`)
-    expect(wrapper.get('[role="tab"][aria-selected="true"]').text()).toBe('Data Umum')
+    expect(wrapper.find('[role="tab"][aria-selected="true"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="riwayat-panel-toggle"]').attributes('aria-expanded')).toBe('false')
+    expect(wrapper.find('[data-testid="kartu-data-umum"]').exists()).toBe(true)
   })
 
-  it('descriptor kosong → hanya tab Data Umum', async () => {
+  it('descriptor kosong → hanya kartu Data Umum, tanpa panel Riwayat', async () => {
     detail.mockResolvedValue(pegawaiDetail([]))
     const { wrapper } = await mountDetail()
-    expect(tabLabels(wrapper)).toEqual(['Data Umum'])
+    expect(tabLabels(wrapper)).toEqual([])
+    expect(wrapper.find('[data-testid="riwayat-panel"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="kartu-data-umum"]').exists()).toBe(true)
   })
 })
 
