@@ -48,7 +48,8 @@ use Throwable;
  *    Aktif (legacy getPLT tanpa saring status; keputusan user 13-10-2026); [V2] lalu Plh (`pegawai_plh`, aturan sama,
  *    "Plh. …") bila tidak ada definitif maupun Plt — legacy bagan tidak memakai Plh (disetujui user 13-10-2026).
  *
- * [V2] simpul diambil dari `struktur_jabatan` periode aktif saja (legacy LEFT JOIN tanpa saring periode + GROUP BY).
+ * [V2] simpul diambil dari `struktur_jabatan` periode aktif saja (legacy LEFT JOIN tanpa saring periode + GROUP BY),
+ * kecuali Es.I aktif bagan kementerian tanpa baris struktur periode aktif: tetap tampil seperti legacy (CR-339).
  * Format `pusat` tidak punya view di legacy 2025 (bagan kosong); v2 merendernya dengan tata letak UPT.
  */
 final class StrukturService implements StrukturServiceInterface
@@ -279,6 +280,10 @@ final class StrukturService implements StrukturServiceInterface
             ->where('jab.id_group_jabatan', 1)->where('jab.id_sub_group_jabatan', 1)
             ->get()->getResultArray();
 
+        if ($idPeriode !== null) {
+            $es1 = array_merge($this->es1TanpaStruktur($es1), $es1);
+        }
+
         // Es.II semua sekretaris/deputi dimuat SEKALI (CR-166; dulu satu kueri per es1), lalu dipilah per es1 di bawah dengan
         // syarat yang sama. Urutan kueri (level, urutan, id_struktur_jabatan) terbawa ke tiap kelompok atasan.
         $idAtasan = [];
@@ -336,6 +341,39 @@ final class StrukturService implements StrukturServiceInterface
         }
 
         return $data;
+    }
+
+    /**
+     * CR-339: Es.I aktif (group 1, sub group 1) yang tidak punya baris `struktur_jabatan` aktif di periode berjalan.
+     * Legacy so_012025 (:6496) mengambil Es.I lewat LEFT JOIN `struktur_jabatan` tanpa saring periode, sehingga jabatan
+     * aktif tanpa baris struktur tetap tampil (sj NULL → paling depan pada ORDER BY level, urutan). Contoh data nyata:
+     * Staf Ahli aktif yang baris strukturnya masih menunjuk jabatan lama bernama sama yang sudah nonaktif.
+     * Hanya dipakai bila ada periode aktif (tanpa periode bagan tetap kosong, [V2]).
+     *
+     * @param list<array<string, mixed>> $es1 Es.I yang sudah diambil dari struktur periode aktif
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function es1TanpaStruktur(array $es1): array
+    {
+        $ada = [];
+
+        foreach ($es1 as $row) {
+            $ada[(int) $row['id_jabatan']] = true;
+        }
+
+        $baris = $this->db()->table('jabatan jab')
+            ->select('jab.id_jabatan, jab.jabatan, jab.id_satker, jab.id_group_jabatan, s.satker, s.id_unit')
+            ->join('satker s', 's.id_satker = jab.id_satker', 'left')
+            ->where('jab.status', 1)
+            ->where('jab.id_group_jabatan', 1)->where('jab.id_sub_group_jabatan', 1)
+            ->orderBy('jab.id_jabatan', 'ASC')
+            ->get()->getResultArray();
+
+        return array_values(array_map(
+            static fn (array $r): array => $r + ['level_struktur' => null, 'id_jabatan_atasan' => null],
+            array_filter($baris, static fn (array $r): bool => ! isset($ada[(int) $r['id_jabatan']])),
+        ));
     }
 
     /**
@@ -567,6 +605,11 @@ final class StrukturService implements StrukturServiceInterface
                 ->where('status', 1)->where('id_periode_struktur_jabatan', $idPeriode)->where('id_jabatan IS NOT NULL', null, false)
                 ->get()->getResultArray();
             $idJabatan = array_merge($idJabatan, array_map(static fn (array $r): int => (int) $r['id_jabatan'], $baris));
+            // CR-339: Es.I aktif tanpa baris struktur tetap tampil di bagan kementerian → pejabatnya ikut dimuat.
+            $es1 = $this->db()->table('jabatan')->select('id_jabatan')
+                ->where('status', 1)->where('id_group_jabatan', 1)->where('id_sub_group_jabatan', 1)
+                ->get()->getResultArray();
+            $idJabatan = array_merge($idJabatan, array_map(static fn (array $r): int => (int) $r['id_jabatan'], $es1));
         }
 
         $kandidat = $this->db()->table('riwayat_mutasi_jabatan')->select('nip')->distinct()

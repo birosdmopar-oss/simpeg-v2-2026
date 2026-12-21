@@ -279,6 +279,29 @@ final class StrukturOrganisasiTest extends DatabaseTestCase
         $this->assertNull($cache->get(StrukturService::PREFIKS_CACHE . 'x'));
     }
 
+    public function testKementerianEs1AktifTanpaStrukturTetapTampilCr339(): void
+    {
+        // Staf Ahli aktif tanpa baris struktur periode aktif; baris struktur menunjuk jabatan lama yang nonaktif (data nyata: bernama sama; di v2 nama unik per satker).
+        $this->db->table('jabatan')->insert(['id_group_jabatan' => 1, 'id_sub_group_jabatan' => 1, 'id_satker' => $this->satSek, 'jabatan' => 'Staf Ahli Bidang Regulasi Uji', 'status' => 2]);
+        $lama = (int) $this->db->insertID();
+        $this->db->table('struktur_jabatan')->insert([
+            'id_periode_struktur_jabatan' => $this->idPeriode, 'id_jabatan' => $lama, 'id_jabatan_atasan' => null,
+            'periode_struktur_jabatan'    => 'Periode Uji', 'jabatan' => 'Staf Ahli Bidang Regulasi Uji', 'level_struktur' => 2, 'urutan' => 2, 'status' => 1,
+        ]);
+        $this->db->table('jabatan')->insert(['id_group_jabatan' => 1, 'id_sub_group_jabatan' => 1, 'id_satker' => $this->satSek, 'jabatan' => 'Staf Ahli Bidang Regulasi Uji Baru', 'status' => 1]);
+        $this->jab['staf_ahli_baru'] = (int) $this->db->insertID();
+        $pejabat                     = $this->pejabatDefinitif('staf_ahli_baru', ['nama' => 'Ahli Regulasi'], 'IV/d');
+
+        $data = (new StrukturService())->pohon($this->admin())['data'];
+
+        $staf = array_column($data['staf_ahli'], null, 'id_jabatan');
+        $this->assertSame([$this->jab['staf_ahli_baru'], $this->jab['staf_ahli']], array_keys($staf), 'tanpa struktur paling depan (sj NULL)');
+        $this->assertArrayNotHasKey($lama, $staf, 'jabatan nonaktif tetap tidak tampil');
+        $this->assertSame("Ahli Regulasi, IV/d, {$pejabat}", $staf[$this->jab['staf_ahli_baru']]['pejabat']);
+        $this->assertSame(['Deputi Bidang Uji'], array_column($data['deputi'], 'jabatan'), 'Es.I lain tidak berlipat');
+        $this->assertSame('Sekretaris Kementerian', $data['sekretaris']['jabatan']);
+    }
+
     public function testPilihanTidakTersediaDitolakDanTanpaPeriodeKosong(): void
     {
         $this->assertSame(422, $this->statusDari(fn () => (new StrukturService())->pohon($this->admin(), ['id_unit_satker' => "sat_{$this->satDep}"])));
