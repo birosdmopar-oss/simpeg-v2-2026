@@ -9,7 +9,11 @@
  * Detil JF = pohon + GRAND TOTAL. R1: teks tetap ditulis HURUF BESAR literal seperti legacy, header grup kolom per jenis
  * (`CETAK_HEADER_GRUP`), tanggal periode format `dateToUserFull_local2` ("08 Desember 2026"). A4 potret; Strata Pendidikan lanskap. Cetak otomatis sekali setelah data (dan grafik)
  * siap, kecuali Detil JF (Q2 ikut legacy). Bar "Cetak"/"Tutup" tidak ikut tercetak. Data dari `GET statistik/{jenis}`.
+ *
+ * CR-346 (Figma `3202:229749` potret, `3202:229894` lanskap): tampilan lembar V5 — judul rata kiri, lingkup & periode di
+ * baris sendiri, tabel tanpa garis tegak (header & subtotal abu muda, angka rata kanan). Isi/kolom/teks tetap (R1, CR-238).
  */
+import { Printer, RefreshCw, X } from 'lucide-vue-next'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
@@ -112,8 +116,14 @@ function tutup(): void {
 <template>
   <div class="halaman-cetak" data-testid="laporan-cetak-page" :aria-busy="memuat">
     <div class="no-print bar-cetak" data-testid="laporan-cetak-bar">
-      <UiButton :disabled="!data" data-testid="laporan-cetak-cetak" @click="cetak">Cetak</UiButton>
-      <UiButton variant="secondary" appearance="outline" data-testid="laporan-cetak-tutup" @click="tutup">Tutup</UiButton>
+      <UiButton :disabled="!data" data-testid="laporan-cetak-cetak" @click="cetak">
+        <template #icon-left><Printer class="h-4 w-4" aria-hidden="true" /></template>
+        Cetak
+      </UiButton>
+      <UiButton variant="secondary" appearance="outline" data-testid="laporan-cetak-tutup" @click="tutup">
+        <template #icon-left><X class="h-4 w-4" aria-hidden="true" /></template>
+        Tutup
+      </UiButton>
     </div>
 
     <section class="kertas" :class="lanskap ? 'kertas-lanskap' : 'kertas-potret'" :data-orientasi="lanskap ? 'lanskap' : 'potret'">
@@ -121,12 +131,15 @@ function tutup(): void {
 
       <div v-if="failure" class="no-print galat" role="alert" data-testid="laporan-cetak-failure">
         <p>{{ failure }}</p>
-        <UiButton variant="primary" data-testid="laporan-cetak-coba-lagi" @click="load">Coba lagi</UiButton>
+        <UiButton variant="primary" data-testid="laporan-cetak-coba-lagi" @click="load">
+          <template #icon-left><RefreshCw class="h-4 w-4" aria-hidden="true" /></template>
+          Coba lagi
+        </UiButton>
       </div>
       <UiContentSkeleton v-else-if="!data" varian="baris" :jumlah="8" />
 
       <template v-else>
-        <h1 class="judul" data-testid="laporan-cetak-judul">{{ data.judul }}<br />{{ data.lingkup.nama }}</h1>
+        <h1 class="judul" data-testid="laporan-cetak-judul">{{ data.judul }}<span class="lingkup">{{ data.lingkup.nama }}</span></h1>
         <p class="periode" data-testid="laporan-cetak-periode">Periode: {{ formatTanggalLegacy(data.periode) }}</p>
 
         <div v-if="matriks && bergrafik" class="grafik" data-testid="laporan-cetak-grafik">
@@ -245,16 +258,24 @@ function tutup(): void {
   page: lanskap;
 }
 .judul {
-  margin: 0;
-  text-align: center;
-  font-size: 11pt;
-  font-weight: 700;
+  margin: 5mm 0 0;
+  font-size: 15pt;
+  font-weight: 600;
   text-transform: uppercase;
+  color: #1f2937;
+}
+.judul .lingkup {
+  display: block;
+  margin-top: 1.5mm;
+  font-size: 9.5pt;
+  font-weight: 400;
+  text-transform: none;
+  color: #4b5563;
 }
 .periode {
-  margin: 1mm 0 5mm;
-  text-align: center;
-  font-size: 11pt;
+  margin: 1.5mm 0 5mm;
+  font-size: 9.5pt;
+  color: #4b5563;
 }
 .grafik {
   margin: 0 0 5mm;
@@ -270,27 +291,30 @@ function tutup(): void {
 .tabel {
   width: 100%;
   border-collapse: collapse;
-  font-size: 9.5pt;
+  font-size: 9pt;
+  color: #1f2937;
 }
 .tabel th,
 .tabel td {
-  border: 1px solid #333;
-  padding: 1.3mm 1.6mm;
+  border-bottom: 1px solid #e5e7eb;
+  padding: 1.8mm 2mm;
   vertical-align: top;
 }
-.tabel th {
-  background: #f5f5f5;
-  font-weight: 800;
+.tabel thead th,
+.tabel tfoot th {
+  background: #eeeeef;
+  font-weight: 600;
   text-transform: uppercase;
   text-align: left;
 }
 .tabel tr {
   break-inside: avoid;
 }
-.tabel .kanan {
+.tabel .kanan,
+.tabel .tengah {
   text-align: right;
 }
-.tabel .tengah {
+.tabel thead .tengah[colspan] {
   text-align: center;
 }
 .kolom-no {
@@ -300,7 +324,8 @@ function tutup(): void {
   width: 26mm;
 }
 .baris-kelompok td {
-  font-weight: 700;
+  font-weight: 600;
+  background: #f6f6f7;
 }
 .menjorok {
   padding-left: 17mm !important;

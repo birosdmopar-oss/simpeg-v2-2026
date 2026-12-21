@@ -9,13 +9,17 @@
  * semua (Excel)" (semua tipe, `statistik/semua/xlsx`), "Cetak" (8 tipe, halaman cetak terpisah di tab baru), menu Ekspor
  * Excel (semua) + PDF (8 tipe, `statistik/{jenis}/pdf`). Kinerja = bulan berjalan tanpa pemilih + baris Persentase
  * (periode BKN belum ada → tabel nol, ikut legacy). Detil JF = tabel pohon (kelompok → jabatan, Grand Total), tanpa grafik.
+ *
+ * CR-346 (V5 Fase 7, section Figma Laporan `3181:230192`): satu kartu kaca berjudul laporan (aksi di kepala kartu) berisi
+ * Jumlah Pegawai (lingkup + grafik) dan Komposisi Pegawai (2 kartu donat bertotal), lalu kartu "Rincian per …" (cari + tabel).
+ * Keadaan memuat = skeleton; kosong/galat = `UiStateMessage` di dalam kartu (pemilih lingkup tetap tampil). Data/aksi tetap.
  */
-import { FileSpreadsheet, Printer } from 'lucide-vue-next'
+import { FileSpreadsheet, Printer, RefreshCw } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiBarChart, UiButton, UiCard, UiDonutChart, UiExportMenu, UiNotice, UiProgressBar, UiSearchInput, UiSelect, UiContentSkeleton } from '@/shared/ui'
+import { UiBarChart, UiButton, UiCard, UiContentSkeleton, UiExportMenu, UiNotice, UiSearchInput, UiSelect, UiStateMessage } from '@/shared/ui'
 import type { ExportFormat, SelectOption } from '@/shared/ui'
 
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
@@ -25,7 +29,6 @@ import { isLaporanCetak, isLaporanTipe, laporanService, lingkupKeQuery, punyaPdf
 import {
   DONAT_PALET,
   LAPORAN_LABEL,
-  PROGRES_TONE,
   SERI_PALET,
   isDetailJf,
   type LaporanData,
@@ -34,6 +37,7 @@ import {
   type LingkupTersedia,
   type StatistikData,
 } from '../types'
+import LaporanKomposisi from '../components/LaporanKomposisi.vue'
 import { formatPersen } from '../format'
 
 const route = useRoute()
@@ -134,8 +138,6 @@ const kosong = computed(() => data.value !== null && data.value.baris.length ===
 const persentase = computed(() => data.value?.persentase ?? null)
 const seri = computed(() => data.value?.seri ?? [])
 const warna = (i: number): string => SERI_PALET[i % SERI_PALET.length] ?? '#1e3a8a'
-const tone = (i: number) => PROGRES_TONE[i % PROGRES_TONE.length] ?? 'primary'
-const maksSeri = computed(() => seri.value.map((_, i) => Math.max(1, ...(data.value?.baris ?? []).map((b) => b.nilai[i] ?? 0))))
 const barSeries = computed(() => seri.value.map((s, i) => ({ label: s.label, color: warna(i), values: (data.value?.baris ?? []).map((b) => b.nilai[i] ?? 0) })))
 const donutBaris = computed(() => (data.value?.baris ?? []).map((b, i) => ({ label: b.label, value: b.total, color: DONAT_PALET[i % DONAT_PALET.length] ?? '#1e3a8a' })))
 const donutSeri = computed(() => seri.value.map((s, i) => ({ label: s.label, value: data.value?.subtotal[i] ?? 0, color: warna(i) })))
@@ -178,19 +180,17 @@ function cetak(): void {
 <template>
   <RedesignShell :breadcrumbs="crumbs">
     <UiNotice v-if="notice" tone="info" dismissible class="mb-4" @dismiss="notice = null">{{ notice }}</UiNotice>
-    <UiNotice v-if="failure" tone="danger" class="mb-4" data-testid="laporan-failure">{{ failure }}</UiNotice>
 
     <!-- Berisi grafik dan kartu komposisi: menggulir normal, bukan `page-fill` (AGENTS §3.4, CR-069). CR-225: Detil JF
          hanya tabel pohon → `page-fill` + kartu `fill` + `table-fill` (hanya badan tabel yang menggulir). -->
     <div :class="modePohon ? 'page-fill flex flex-col gap-5' : 'flex flex-col gap-5'" data-testid="laporan-page" :aria-busy="memuat">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 class="text-h2 font-semibold text-slate-900">{{ judul }}</h1>
-          <p v-if="mentah" class="text-body2 text-v5-text-secondary">{{ mentah.lingkup.nama }} · Data per {{ periode }}</p>
-        </div>
+      <UiCard glass :fill="modePohon" flush>
+        <template #header>
+          <h1 class="text-h5 font-semibold text-v5-text">{{ judul }}</h1>
+        </template>
         <!-- Urutan legacy (`views/hr/chart/<v>.php:12-16`): Unduh semua, lalu Cetak · Ekspor. -->
-        <div class="flex flex-wrap items-center gap-2">
-          <UiButton variant="primary" appearance="outline" :disabled="!mentah" :loading="mengunduhSemua" data-testid="laporan-unduh-semua" @click="unduhSemua">
+        <template #actions>
+          <UiButton variant="secondary" appearance="outline" :disabled="!mentah" :loading="mengunduhSemua" data-testid="laporan-unduh-semua" @click="unduhSemua">
             <template #icon-left><FileSpreadsheet class="h-4 w-4" aria-hidden="true" /></template>
             Unduh semua (Excel)
           </UiButton>
@@ -201,115 +201,140 @@ function cetak(): void {
           <div data-testid="laporan-export">
             <UiExportMenu :formats="FORMATS" :disabled="!mentah" :loading="mengekspor" @select="onExport" />
           </div>
-        </div>
-      </div>
+        </template>
 
-      <!-- CR-225: Detil JF = tabel pohon tanpa grafik (legacy `print/detail_jf.php`). -->
-      <UiCard v-if="modePohon" :title="`Tabel ${judul}`" flush fill data-testid="laporan-detail-jf">
-        <div v-if="lingkupOptions.length" class="mb-4 max-w-md px-5" data-testid="laporan-lingkup">
-          <UiSelect v-model="pilihan" label="Lingkup" :options="lingkupOptions" placeholder="Lingkup bawaan akun" clearable />
-        </div>
-        <UiContentSkeleton v-if="!pohon && !failure" varian="baris" class="px-5 pb-5" />
-        <div v-if="pohon" class="table-fill scrollbar-slim overflow-x-auto pb-2">
-          <table class="w-full min-w-[36rem] border-collapse text-left text-body1" data-testid="laporan-pohon">
-            <thead>
-              <tr class="border-y border-slate-200 text-body2 font-semibold text-slate-900">
-                <th scope="col" class="w-12 px-5 py-3 text-right">No</th>
-                <th scope="col" class="px-5 py-3">Jabatan Fungsional</th>
-                <th v-for="k in pohon.kolom" :key="k" scope="col" class="px-5 py-3 text-right">{{ k }}</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-200">
-              <template v-for="(k, i) in pohon.kelompok" :key="`k-${i}`">
-                <tr class="bg-slate-50/70 font-semibold text-slate-900" :data-testid="`laporan-kelompok-${i}`">
-                  <td class="px-5 py-3 text-right tabular-nums">{{ i + 1 }}</td>
-                  <td class="px-5 py-3">{{ k.label }}</td>
-                  <td class="px-5 py-3 text-right tabular-nums">{{ nf.format(k.pns) }}</td>
-                  <td class="px-5 py-3 text-right tabular-nums">{{ nf.format(k.pppk) }}</td>
-                  <td class="px-5 py-3 text-right tabular-nums">{{ nf.format(k.total) }}</td>
-                </tr>
-                <tr v-for="(j, n) in k.jabatan" :key="`k-${i}-${n}`" class="text-slate-700" :data-testid="`laporan-jabatan-${i}-${n}`">
-                  <td />
-                  <td class="py-2.5 pl-11 pr-5">{{ j.label }}</td>
-                  <td class="px-5 py-2.5 text-right tabular-nums">{{ nf.format(j.pns) }}</td>
-                  <td class="px-5 py-2.5 text-right tabular-nums">{{ nf.format(j.pppk) }}</td>
-                  <td class="px-5 py-2.5 text-right tabular-nums">{{ nf.format(j.total) }}</td>
-                </tr>
+        <div class="flex min-h-0 flex-1 flex-col gap-5 border-t border-slate-200/70 pt-4" :class="modePohon ? '' : 'px-5 pb-5'">
+          <p v-if="mentah" class="text-body2 text-v5-text-secondary" :class="modePohon ? 'px-5' : ''">{{ mentah.lingkup.nama }} · Data per {{ periode }}</p>
+
+          <section v-if="!modePohon" class="flex flex-col gap-3">
+            <div>
+              <h2 class="text-body1 font-semibold text-v5-text">Jumlah Pegawai</h2>
+              <p v-if="data" class="text-caption text-v5-text-muted">Per {{ data.label_kategori }}</p>
+            </div>
+            <div v-if="lingkupOptions.length" class="max-w-md" data-testid="laporan-lingkup">
+              <UiSelect v-model="pilihan" label="Lingkup" :options="lingkupOptions" placeholder="Lingkup bawaan akun" clearable />
+            </div>
+          </section>
+          <div v-else-if="lingkupOptions.length" class="max-w-md px-5" data-testid="laporan-lingkup">
+            <UiSelect v-model="pilihan" label="Lingkup" :options="lingkupOptions" placeholder="Lingkup bawaan akun" clearable />
+          </div>
+
+          <div v-if="failure" class="mx-auto w-full max-w-lg rounded-v5-lg bg-white/80 shadow-card" data-testid="laporan-failure">
+            <UiStateMessage type="error" title="Laporan gagal dimuat" :description="failure">
+              <template #actions>
+                <UiButton variant="primary" size="sm" data-testid="laporan-muat-ulang" @click="load">
+                  <template #icon-left><RefreshCw class="h-4 w-4" aria-hidden="true" /></template>
+                  Muat Ulang
+                </UiButton>
               </template>
-              <tr v-if="pohon.kelompok.length === 0">
-                <td colspan="5" class="px-5 py-10 text-center text-slate-500" data-testid="laporan-kosong">Tidak ada data pada lingkup ini</td>
-              </tr>
-              <tr class="bg-brand-primary/5 font-semibold text-slate-900" data-testid="laporan-grand-total">
-                <td colspan="2" class="px-5 py-3 text-right">Grand Total</td>
-                <td class="px-5 py-3 text-right tabular-nums">{{ nf.format(pohon.grand_total.pns) }}</td>
-                <td class="px-5 py-3 text-right tabular-nums">{{ nf.format(pohon.grand_total.pppk) }}</td>
-                <td class="px-5 py-3 text-right tabular-nums">{{ nf.format(pohon.grand_total.total) }}</td>
-              </tr>
-            </tbody>
-          </table>
+            </UiStateMessage>
+          </div>
+
+          <!-- CR-225: Detil JF = tabel pohon tanpa grafik (legacy `print/detail_jf.php`). -->
+          <template v-else-if="modePohon">
+            <UiContentSkeleton v-if="!pohon" varian="baris" class="px-5 pb-5" />
+            <div v-else class="table-fill scrollbar-slim overflow-x-auto pb-2" data-testid="laporan-detail-jf">
+              <table class="w-full min-w-[36rem] border-collapse text-left text-body2" data-testid="laporan-pohon">
+                <thead>
+                  <tr class="bg-slate-100/80 text-caption font-medium text-v5-text-muted">
+                    <th scope="col" class="w-12 px-5 py-3 text-right">No</th>
+                    <th scope="col" class="px-5 py-3">Jabatan Fungsional</th>
+                    <th v-for="k in pohon.kolom" :key="k" scope="col" class="px-5 py-3 text-right">{{ k }}</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200/70">
+                  <template v-for="(k, i) in pohon.kelompok" :key="`k-${i}`">
+                    <tr class="bg-slate-100/60 text-v5-text" :data-testid="`laporan-kelompok-${i}`">
+                      <td class="px-5 py-3 text-right tabular-nums">{{ i + 1 }}</td>
+                      <td class="px-5 py-3">{{ k.label }}</td>
+                      <td class="px-5 py-3 text-right tabular-nums">{{ nf.format(k.pns) }}</td>
+                      <td class="px-5 py-3 text-right tabular-nums">{{ nf.format(k.pppk) }}</td>
+                      <td class="px-5 py-3 text-right tabular-nums">{{ nf.format(k.total) }}</td>
+                    </tr>
+                    <tr v-for="(j, n) in k.jabatan" :key="`k-${i}-${n}`" class="font-semibold text-v5-text" :data-testid="`laporan-jabatan-${i}-${n}`">
+                      <td />
+                      <td class="py-3 pl-11 pr-5">{{ j.label }}</td>
+                      <td class="px-5 py-3 text-right tabular-nums">{{ nf.format(j.pns) }}</td>
+                      <td class="px-5 py-3 text-right tabular-nums">{{ nf.format(j.pppk) }}</td>
+                      <td class="px-5 py-3 text-right tabular-nums">{{ nf.format(j.total) }}</td>
+                    </tr>
+                  </template>
+                  <tr v-if="pohon.kelompok.length === 0">
+                    <td colspan="5" class="px-5 py-10 text-center text-v5-text-muted" data-testid="laporan-kosong">Tidak ada data pada lingkup ini</td>
+                  </tr>
+                  <tr class="bg-slate-100/80 text-v5-text" data-testid="laporan-grand-total">
+                    <td colspan="2" class="px-5 py-3 text-right">Grand Total</td>
+                    <td class="px-5 py-3 text-right tabular-nums">{{ nf.format(pohon.grand_total.pns) }}</td>
+                    <td class="px-5 py-3 text-right tabular-nums">{{ nf.format(pohon.grand_total.pppk) }}</td>
+                    <td class="px-5 py-3 text-right tabular-nums">{{ nf.format(pohon.grand_total.total) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </template>
+
+          <div v-else-if="kosong" class="mx-auto w-full max-w-lg rounded-v5-lg bg-white/80 shadow-card" data-testid="laporan-kosong">
+            <UiStateMessage type="no-data" title="Tidak ada data pada lingkup ini" description="Ubah lingkup untuk melihat laporan unit lain." />
+          </div>
+
+          <template v-else-if="data">
+            <UiBarChart :categories="data.baris.map((b) => b.label)" :series="barSeries" :caption="judul" />
+            <section class="flex flex-col gap-3">
+              <h2 class="text-body1 font-semibold text-v5-text">Komposisi Pegawai</h2>
+              <div class="grid gap-5 lg:grid-cols-2">
+                <LaporanKomposisi :judul="`Komposisi per ${data.label_kategori}`" :keterangan="`Total pegawai ${nf.format(data.total)}`" :slices="donutBaris" />
+                <LaporanKomposisi judul="Komposisi per Seri" keterangan="Lingkup terpilih" :slices="donutSeri" />
+              </div>
+            </section>
+          </template>
+
+          <template v-else>
+            <UiContentSkeleton varian="grafik" />
+            <div class="grid gap-5 lg:grid-cols-2">
+              <UiContentSkeleton varian="statistik" />
+              <UiContentSkeleton varian="statistik" />
+            </div>
+          </template>
         </div>
       </UiCard>
 
-      <UiCard v-if="!modePohon" title="Jumlah Pegawai" :subtitle="data ? `Per ${data.label_kategori}` : ''">
-        <div v-if="lingkupOptions.length" class="mb-4 max-w-md" data-testid="laporan-lingkup">
-          <UiSelect v-model="pilihan" label="Lingkup" :options="lingkupOptions" placeholder="Lingkup bawaan akun" clearable />
-        </div>
-        <p v-if="kosong" class="py-10 text-center text-slate-500" data-testid="laporan-kosong">Tidak ada data pada lingkup ini</p>
-        <UiBarChart v-else-if="data" :categories="data.baris.map((b) => b.label)" :series="barSeries" :caption="judul" />
-        <UiContentSkeleton v-else-if="!failure" varian="grafik" />
-      </UiCard>
-
-      <div v-if="data && !kosong" class="grid gap-5 lg:grid-cols-2">
-        <UiCard :title="`Komposisi per ${data.label_kategori}`" subtitle="Total pegawai per baris">
-          <UiDonutChart :slices="donutBaris" legend="bottom" :caption="`Komposisi per ${data.label_kategori}`" />
-        </UiCard>
-        <UiCard title="Komposisi per Seri" subtitle="Subtotal tiap seri">
-          <UiDonutChart :slices="donutSeri" legend="bottom" caption="Komposisi per seri" />
-        </UiCard>
-      </div>
-
-      <UiCard v-if="data && !kosong" :title="`Tabel ${judul}`" flush fill>
+      <UiCard v-if="data && !kosong && !failure" glass flush fill :title="`Rincian per ${data.label_kategori}`" :subtitle="`Jumlah pegawai menurut ${data.label_kategori} · Data per ${periode}`">
         <div class="flex min-h-0 flex-1 flex-col gap-4 pb-5">
           <div class="w-64 max-w-full px-5"><UiSearchInput v-model="search" placeholder="Cari baris" label="Cari baris laporan" /></div>
           <div class="table-fill scrollbar-slim overflow-x-auto">
-            <table class="w-full min-w-[40rem] border-collapse text-left text-body1" data-testid="laporan-table">
+            <table class="w-full min-w-[40rem] border-collapse text-left text-body2" data-testid="laporan-table">
               <thead>
-                <tr class="border-y border-slate-200 text-body2 font-semibold text-slate-900">
+                <tr class="bg-slate-100/80 text-caption font-medium text-v5-text-muted">
                   <th scope="col" class="px-5 py-3">{{ data.label_kategori }}</th>
                   <th v-for="s in seri" :key="s.key" scope="col" class="px-5 py-3">{{ s.label }}</th>
                   <th scope="col" class="px-5 py-3 text-right">Total</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-200">
-                <tr v-for="b in filtered" :key="b.kategori_id" :data-testid="`laporan-row-${b.kategori_id}`">
-                  <td class="px-5 py-3 text-slate-800">{{ b.label }}</td>
-                  <td v-for="(s, i) in seri" :key="s.key" class="px-5 py-3">
-                    <div class="flex items-center gap-3">
-                      <span class="w-12 tabular-nums">{{ nf.format(b.nilai[i] ?? 0) }}</span>
-                      <UiProgressBar class="w-28" :value="b.nilai[i] ?? 0" :max="maksSeri[i] ?? 1" :tone="tone(i)" :label="`${s.label} ${b.label}`" />
-                    </div>
-                  </td>
-                  <td class="px-5 py-3 text-right font-medium tabular-nums">{{ nf.format(b.total) }}</td>
+              <tbody class="divide-y divide-slate-200/70">
+                <tr v-for="b in filtered" :key="b.kategori_id" class="font-medium text-v5-text" :data-testid="`laporan-row-${b.kategori_id}`">
+                  <td class="px-5 py-3.5">{{ b.label }}</td>
+                  <td v-for="(s, i) in seri" :key="s.key" class="px-5 py-3.5 tabular-nums">{{ nf.format(b.nilai[i] ?? 0) }}</td>
+                  <td class="px-5 py-3.5 text-right tabular-nums">{{ nf.format(b.total) }}</td>
                 </tr>
                 <tr v-if="filtered.length === 0">
-                  <td :colspan="seri.length + 2" class="px-5 py-10 text-center text-slate-500" data-testid="laporan-empty">
+                  <td :colspan="seri.length + 2" class="px-5 py-10 text-center text-v5-text-muted" data-testid="laporan-empty">
                     Tidak ada baris yang cocok
                   </td>
                 </tr>
-                <tr class="bg-brand-primary/5 font-semibold text-slate-900" data-testid="laporan-subtotal">
-                  <td class="px-5 py-3">{{ mencari ? `Subtotal hasil pencarian (${filtered.length} baris)` : 'Subtotal' }}</td>
-                  <td v-for="(s, i) in seri" :key="s.key" class="px-5 py-3 tabular-nums">{{ nf.format(subtotalTampil.nilai[i] ?? 0) }}</td>
-                  <td class="px-5 py-3 text-right tabular-nums">{{ nf.format(subtotalTampil.total) }}</td>
+                <tr class="font-semibold text-v5-text" data-testid="laporan-subtotal">
+                  <td class="px-5 py-3.5">{{ mencari ? `Subtotal hasil pencarian (${filtered.length} baris)` : 'Subtotal' }}</td>
+                  <td v-for="(s, i) in seri" :key="s.key" class="px-5 py-3.5 tabular-nums">{{ nf.format(subtotalTampil.nilai[i] ?? 0) }}</td>
+                  <td class="px-5 py-3.5 text-right tabular-nums">{{ nf.format(subtotalTampil.total) }}</td>
                 </tr>
-                <tr v-if="persentase && !mencari" class="font-semibold text-slate-900" data-testid="laporan-persentase">
-                  <td class="px-5 py-3">Persentase</td>
-                  <td v-for="(s, i) in seri" :key="s.key" class="px-5 py-3 tabular-nums">{{ formatPersen(persentase[i] ?? 0) }}</td>
-                  <td class="px-5 py-3 text-right tabular-nums">{{ formatPersen(persentase[seri.length] ?? 0) }}</td>
+                <tr v-if="persentase && !mencari" class="font-semibold text-v5-text" data-testid="laporan-persentase">
+                  <td class="px-5 py-3.5">Persentase</td>
+                  <td v-for="(s, i) in seri" :key="s.key" class="px-5 py-3.5 tabular-nums">{{ formatPersen(persentase[i] ?? 0) }}</td>
+                  <td class="px-5 py-3.5 text-right tabular-nums">{{ formatPersen(persentase[seri.length] ?? 0) }}</td>
                 </tr>
-                <tr v-if="mencari" class="text-body2 text-slate-600" data-testid="laporan-total-keseluruhan">
-                  <td class="px-5 py-3">Total keseluruhan lingkup</td>
-                  <td v-for="(s, i) in seri" :key="s.key" class="px-5 py-3 tabular-nums">{{ nf.format(data.subtotal[i] ?? 0) }}</td>
-                  <td class="px-5 py-3 text-right tabular-nums">{{ nf.format(data.total) }}</td>
+                <tr v-if="mencari" class="text-v5-text-secondary" data-testid="laporan-total-keseluruhan">
+                  <td class="px-5 py-3.5">Total keseluruhan lingkup</td>
+                  <td v-for="(s, i) in seri" :key="s.key" class="px-5 py-3.5 tabular-nums">{{ nf.format(data.subtotal[i] ?? 0) }}</td>
+                  <td class="px-5 py-3.5 text-right tabular-nums">{{ nf.format(data.total) }}</td>
                 </tr>
               </tbody>
             </table>

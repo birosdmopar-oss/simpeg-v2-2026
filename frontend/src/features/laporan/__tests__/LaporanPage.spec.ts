@@ -217,7 +217,8 @@ describe('LaporanPage', () => {
   it('CR-064 T12: lingkup tanpa pegawai menampilkan "Tidak ada data pada lingkup ini" tanpa diagram, donat, dan tabel 0', async () => {
     pasangApi({ kosong: true })
     const { wrapper } = await mountPage('golongan')
-    expect(wrapper.get('[data-testid="laporan-kosong"]').text()).toBe('Tidak ada data pada lingkup ini')
+    // CR-346: keadaan kosong = UiStateMessage (judul sama + deskripsi frame `3201:229089`).
+    expect(wrapper.get('[data-testid="laporan-kosong"] [data-ui="state-message"] p').text()).toBe('Tidak ada data pada lingkup ini')
     expect(wrapper.find('figure').exists()).toBe(false)
     expect(wrapper.find('svg[role="img"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="laporan-table"]').exists()).toBe(false)
