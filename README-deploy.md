@@ -32,7 +32,7 @@ Prasyarat di server: `git`, `php` dengan patch aman (+ ext mysqli, intl, mbstrin
 | Runtime | Seri yang diterima | Alasan |
 |---|---|---|
 | PHP | 8.4.x ≥ **8.4.27** (dipakai proyek dan CI); 8.3.x ≥ **8.3.36** | PHP2Shell, CVE-2026-109618 / CVE-2026-109619 (RCE di PHP core) |
-| Node.js | 24.x ≥ **24.22.1** (dipakai proyek dan CI, lihat `frontend/.nvmrc`); 26.x ≥ **26.12.1** (Active LTS, mis. mesin dev); 22.x ≥ **22.23.4** | Node2Shell, CVE-2026-111497 (dekoder Brotli). Node 20 sudah EOL dan tidak mendapat patch. |
+| Node.js | 24.x ≥ **24.22.1** (dipakai proyek dan CI, lihat `frontend/.nvmrc`); 26.x ≥ **26.15.1** (Active LTS, mis. mesin dev); 22.x ≥ **22.23.4** | Node2Shell, CVE-2026-111497 (dekoder Brotli). Seri 26: CVE-2026-143945 (RCE `JSON.parse()` di V8, 26.x ≤ 26.15.0; seri 22/24 tidak terdampak; CR-335). Node 20 sudah EOL dan tidak mendapat patch. |
 
 Seri lain ditolak (default aman), termasuk seri yang sudah dipatch tetapi tidak diuji proyek (PHP 8.2.35 / 8.5.12, Node 25).
 
@@ -54,7 +54,7 @@ Penegakan:
   `PHP_BIN` dan `NODE_BIN` (deploy.env; default `node` di direktori `NPM_BIN` bila berupa path; bila `NODE_BIN` berupa path,
   direktorinya disisipkan di depan `PATH` supaya `npm ci`/`npm run build` memakai node yang sama). Ditolak → build gagal, release dihapus,
   `current` dan database tidak disentuh.
-- **npm** (`frontend/.npmrc` `engine-strict=true`, `engines.node` `>=22.23.4 <23 || >=24.22.1 <25 || >=26.12.1 <27`): `npm ci` menolak Node di luar rentang.
+- **npm** (`frontend/.npmrc` `engine-strict=true`, `engines.node` `>=22.23.4 <23 || >=24.22.1 <25 || >=26.15.1 <27`): `npm ci` menolak Node di luar rentang.
 - `composer.json` tetap `php ^8.2`: menaikkan batasnya mengubah hash `composer.lock` (perlu `composer update --lock`), jadi tidak
   dilakukan di CR-154; guard CI + post-receive sudah menolak PHP rentan.
 

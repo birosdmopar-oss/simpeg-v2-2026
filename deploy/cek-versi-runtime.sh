@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# SIMPEG v2 — guard versi runtime (CR-154; ISSUE-053 PHP2Shell, ISSUE-054 Node2Shell)
+# SIMPEG v2 — guard versi runtime (CR-154, CR-335; ISSUE-053 PHP2Shell, ISSUE-054 Node2Shell, ISSUE-055 JSON.parse Node 26)
 #
 # Menolak PHP/Node yang rentan. Dipakai CI (.github/workflows/quality-gate.yml) dan deploy/post-receive.
 #
@@ -12,12 +12,12 @@
 #
 # Daftar aman (seri lain, termasuk yang lebih baru, ditolak sampai daftar ini diperbarui lewat CR):
 #   PHP  : 8.3.x >= 8.3.36, 8.4.x >= 8.4.27
-#   Node : 22.x  >= 22.23.4, 24.x >= 24.22.1, 26.x >= 26.12.1
+#   Node : 22.x  >= 22.23.4, 24.x >= 24.22.1, 26.x >= 26.15.1 (CR-335: 26.x <= 26.15.0 rentan CVE-2026-143945)
 # =============================================================================
 set -euo pipefail
 
 ISU_PHP='ISSUE-053 (PHP2Shell, CVE-2026-109618/CVE-2026-109619)'
-ISU_NODE='ISSUE-054 (Node2Shell, CVE-2026-111497)'
+ISU_NODE='ISSUE-054 (Node2Shell, CVE-2026-111497); ISSUE-055 (RCE JSON.parse Node 26, CVE-2026-143945)'
 
 # versi_ge A B: 0 bila A >= B (keduanya X.Y.Z angka).
 versi_ge() {
@@ -58,7 +58,7 @@ case "$runtime" in
             versi_mentah="$("${NODE_BIN:-node}" -v 2>/dev/null)" || tolak "Node (${NODE_BIN:-node}) tidak bisa dijalankan; $ISU_NODE"
         fi
         isu="$ISU_NODE"
-        aman='22.x >= 22.23.4, 24.x >= 24.22.1, atau 26.x >= 26.12.1'
+        aman='22.x >= 22.23.4, 24.x >= 24.22.1, atau 26.x >= 26.15.1'
         ;;
     *)
         echo "Pemakaian: $0 php|node [VERSI]" >&2
@@ -69,7 +69,7 @@ esac
 versi="$(normalisasi "$versi_mentah")"
 [ -n "$versi" ] || tolak "versi $runtime tidak terbaca ('$versi_mentah'); aman: $aman; $isu"
 
-# Build pra-rilis (mis. 8.4.27-dev, 8.4.27RC1, v24.22.1-pre, v26.12.1-nightly…) belum tentu memuat patch → ditolak. Akhiran distro
+# Build pra-rilis (mis. 8.4.27-dev, 8.4.27RC1, v24.22.1-pre, v26.15.1-nightly…) belum tentu memuat patch → ditolak. Akhiran distro
 # (mis. 8.4.27-1ubuntu1) tetap diterima. Review CR-154 R1.
 akhiran="${versi_mentah#v}"
 akhiran="${akhiran#"$versi"}"
@@ -85,7 +85,7 @@ case "$runtime:$seri" in
     php:8.4) minimum=8.4.27 ;;
     node:22.*) minimum=22.23.4 ;;
     node:24.*) minimum=24.22.1 ;;
-    node:26.*) minimum=26.12.1 ;;
+    node:26.*) minimum=26.15.1 ;;
     *) minimum="" ;;
 esac
 
