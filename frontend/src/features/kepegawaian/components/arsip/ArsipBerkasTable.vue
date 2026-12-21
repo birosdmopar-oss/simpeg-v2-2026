@@ -80,25 +80,25 @@ function onAksi(key: string, item: ArsipBerkas): void {
             <th scope="col" :class="[TH, 'sticky right-0 text-right']">Aksi</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-slate-200">
+        <tbody class="divide-y divide-v5-border-subtle">
           <template v-if="loading">
             <tr v-for="n in 3" :key="`s-${n}`" aria-hidden="true">
-              <td :colspan="colspan" class="px-5 py-3"><div class="h-4 w-2/3 animate-pulse rounded bg-slate-200" /></td>
+              <td :colspan="colspan" class="px-5 py-3"><div class="h-4 w-2/3 animate-pulse rounded bg-v5-disabled" /></td>
             </tr>
           </template>
           <tr v-else-if="items.length === 0">
             <td :colspan="colspan" class="px-5 py-8 text-center" data-testid="arsip-berkas-kosong">
-              <FileSearch class="mx-auto mb-2 h-6 w-6 text-slate-300" aria-hidden="true" />
-              <p class="text-slate-600">{{ mencari ? 'Tidak ada berkas yang cocok dengan pencarian.' : 'Belum ada berkas.' }}</p>
+              <FileSearch class="mx-auto mb-2 h-6 w-6 text-v5-border-strong" aria-hidden="true" />
+              <p class="text-v5-text-secondary">{{ mencari ? 'Tidak ada berkas yang cocok dengan pencarian.' : 'Belum ada berkas.' }}</p>
             </td>
           </tr>
           <template v-else>
             <tr v-for="item in items" :key="item.id_attachment" :data-testid="`arsip-berkas-row-${item.id_attachment}`">
-              <td class="max-w-72 px-5 py-3 text-slate-800">
+              <td class="max-w-72 px-5 py-3 text-v5-text">
                 <UiTooltip :content="item.nama_arsip"><span class="block truncate">{{ item.nama_arsip }}</span></UiTooltip>
               </td>
-              <td v-if="tampilJenis" class="px-5 py-3 text-slate-700">{{ item.jenis_riwayat }}</td>
-              <td class="max-w-72 px-5 py-3 text-slate-600">
+              <td v-if="tampilJenis" class="px-5 py-3 text-v5-text-secondary">{{ item.jenis_riwayat }}</td>
+              <td class="max-w-72 px-5 py-3 text-v5-text-secondary">
                 <UiTooltip :content="item.ringkasan_riwayat"><span class="block truncate">{{ item.ringkasan_riwayat }}</span></UiTooltip>
               </td>
               <td class="px-5 py-3">
@@ -106,7 +106,7 @@ function onAksi(key: string, item: ArsipBerkas): void {
                 <UiBadge v-else-if="item.status_berkas === 'tak_dapat_dibuka'" tone="warning" :data-testid="`arsip-badge-tak-dapat-dibuka-${item.id_attachment}`">
                   Tidak dapat dibuka
                 </UiBadge>
-                <span v-else class="text-slate-400">—</span>
+                <span v-else class="text-v5-text-muted">—</span>
               </td>
               <td class="sticky right-0 bg-white px-5 py-3 text-right">
                 <RowActionsMenu

@@ -61,7 +61,7 @@ watch(
   <RedesignShell :breadcrumbs="crumbs">
     <!-- CR-265: `page-fill` di pembungkus (bukan di UiCard), hanya bila ada tabel. -->
     <div :class="punyaTabel ? 'page-fill flex flex-col' : ''">
-    <UiCard title="Butuh Approval" :fill="punyaTabel" data-testid="butuh-approval-page">
+    <UiCard glass title="Butuh Approval" :fill="punyaTabel" data-testid="butuh-approval-page">
       <UiNotice v-if="galat" tone="danger" class="mb-4">{{ galat }}</UiNotice>
 
       <UiContentSkeleton v-if="memuat" varian="daftar" class="py-4" />
@@ -69,18 +69,18 @@ watch(
         <li v-for="g in kartu" :key="g.kode">
           <RouterLink
             :to="g.url_fe as string"
-            class="flex items-center justify-between gap-3 rounded-v5-lg border border-slate-200 px-4 py-3 transition hover:border-brand-primary hover:bg-brand-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
+            class="flex items-center justify-between gap-3 rounded-v5-lg border border-v5-border-subtle px-4 py-3 transition hover:border-brand-primary hover:bg-brand-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
             :data-testid="`butuh-approval-grup-${g.kode}`"
           >
-            <span class="text-body1 font-medium text-slate-900">{{ g.label }}</span>
+            <span class="text-body1 font-medium text-v5-text">{{ g.label }}</span>
             <span class="flex items-center gap-2">
               <UiBadge tone="warning">{{ g.jumlah }}</UiBadge>
-              <ArrowRight class="h-4 w-4 text-slate-500" aria-hidden="true" />
+              <ArrowRight class="h-4 w-4 text-v5-text-muted" aria-hidden="true" />
             </span>
           </RouterLink>
         </li>
       </ul>
-      <p v-else-if="!punyaTabel && !galat" class="py-10 text-center text-body2 text-slate-500" data-testid="butuh-approval-empty">
+      <p v-else-if="!punyaTabel && !galat" class="py-10 text-center text-[0.8125rem] leading-5 text-v5-text-muted" data-testid="butuh-approval-empty">
         Tidak ada data yang menunggu persetujuan Anda.
       </p>
 

@@ -9,11 +9,12 @@
  * pemilih memakai `UiPencarianServer`. Halaman berisi grid kartu, bukan tabel → menggulir normal (tanpa `page-fill`).
  * Figma V5 untuk halaman Arsip belum ada (AGENTS §3.6): pola mengikuti halaman V5 lain (Manajemen Akun).
  */
+import { UserRound } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiButton, UiCard, UiNotice } from '@/shared/ui'
+import { UiButton, UiCard, UiStateMessage } from '@/shared/ui'
 import type { Crumb } from '@/shared/ui'
 
 import type { ArsipFolderResponse } from '../arsip.types'
@@ -77,7 +78,10 @@ function pilihPegawai(pilihan: string): void {
         <p v-else-if="nip === ''" class="mt-0.5 text-[0.8125rem] leading-5 text-v5-text-secondary">Pilih pegawai untuk melihat arsip berkasnya.</p>
       </template>
       <template v-if="nip !== ''" #actions>
-        <UiButton appearance="outline" :to="{ name: 'pegawai-detail', params: { nip } }" data-testid="arsip-ke-detail">Data Pegawai</UiButton>
+        <UiButton variant="secondary" :to="{ name: 'pegawai-detail', params: { nip } }" data-testid="arsip-ke-detail">
+          <template #icon-left><UserRound class="h-4 w-4" aria-hidden="true" /></template>
+          Data Pegawai
+        </UiButton>
       </template>
 
       <div v-if="nip === ''" class="border-t border-white/60 p-5">
@@ -85,12 +89,12 @@ function pilihPegawai(pilihan: string): void {
       </div>
 
       <div v-else class="flex flex-col gap-4 border-t border-white/60 p-5">
-        <UiNotice v-if="failure" tone="danger" data-testid="arsip-failure">{{ failure }}</UiNotice>
-        <div v-else-if="loading" class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-hidden="true" data-testid="arsip-memuat">
-          <div v-for="n in 3" :key="n" class="h-24 animate-pulse rounded-v5-lg bg-white/70" />
+        <UiStateMessage v-if="failure" type="error" :title="failure" compact data-testid="arsip-failure" />
+        <div v-else-if="loading" class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-hidden="true" data-testid="arsip-memuat">
+          <div v-for="n in 4" :key="n" class="h-[7.5rem] animate-pulse rounded-v5-lg bg-white/70" />
         </div>
         <template v-else-if="data">
-          <UiNotice v-if="data.total === 0" tone="info" data-testid="arsip-kosong">Pegawai ini belum memiliki berkas arsip.</UiNotice>
+          <UiStateMessage v-if="data.total === 0" type="no-data" title="Pegawai ini belum memiliki berkas arsip." compact data-testid="arsip-kosong" />
           <ArsipFolderGrid
             v-else
             :nip="data.pegawai.nip"

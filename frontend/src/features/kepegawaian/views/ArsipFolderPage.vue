@@ -10,6 +10,7 @@
  *    lihat. Sesudah mutasi daftar dimuat ulang, cache folder dikosongkan dan folder dimuat ulang (AC2-12).
  * Tanpa data contoh. Semua teks diinterpolasi (tanpa `v-html`).
  */
+import { FolderOpen, RefreshCw } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
@@ -18,7 +19,7 @@ import { Role } from '@/features/auth/types'
 import { isApiError } from '@/lib/axios'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiButton, UiCard, UiCheckbox, UiExportMenu, UiNotice, UiPagination, UiSearchInput, UiSelect, useToast } from '@/shared/ui'
+import { UiButton, UiCard, UiCheckbox, UiExportMenu, UiNotice, UiPagination, UiSearchInput, UiSelect, UiStateMessage, useToast } from '@/shared/ui'
 import type { Crumb, ExportFormat, SelectOption } from '@/shared/ui'
 
 import { ambilFolderArsip, kosongkanFolderArsip, simpanFolderArsip } from '../arsip.cache'
@@ -319,7 +320,10 @@ async function ekspor(format: ExportFormat['key']): Promise<void> {
           <div v-if="!folderTidakAda" data-testid="arsip-ekspor">
             <UiExportMenu :formats="FORMAT_EKSPOR" :disabled="loading" :loading="mengekspor" @select="ekspor" />
           </div>
-          <UiButton appearance="outline" :to="{ name: 'arsip-pegawai', params: { nip } }" data-testid="arsip-kembali">Semua folder</UiButton>
+          <UiButton variant="secondary" :to="{ name: 'arsip-pegawai', params: { nip } }" data-testid="arsip-kembali">
+            <template #icon-left><FolderOpen class="h-4 w-4" aria-hidden="true" /></template>
+            Semua folder
+          </UiButton>
         </template>
 
         <div v-if="pesan || galatRingkas" class="space-y-3 px-5 pb-3">
@@ -331,7 +335,7 @@ async function ekspor(format: ExportFormat['key']): Promise<void> {
         </div>
 
         <div v-if="folderTidakAda" class="px-5 pb-5">
-          <UiNotice tone="danger" data-testid="arsip-failure">{{ failure }}</UiNotice>
+          <UiStateMessage type="error" :title="failure ?? ''" compact data-testid="arsip-failure" />
         </div>
 
         <template v-else>
@@ -356,10 +360,14 @@ async function ekspor(format: ExportFormat['key']): Promise<void> {
           </template>
         </div>
         <div v-if="failure" class="table-fill bg-white p-5">
-          <UiNotice tone="danger" data-testid="arsip-failure">
-            <span>{{ failure }}</span>
-            <UiButton size="sm" appearance="outline" class="ml-3" data-testid="arsip-coba-lagi" @click="muatBerkas">Coba lagi</UiButton>
-          </UiNotice>
+          <UiStateMessage type="error" :title="failure" compact data-testid="arsip-failure">
+            <template #actions>
+              <UiButton variant="secondary" data-testid="arsip-coba-lagi" @click="muatBerkas">
+                <template #icon-left><RefreshCw class="h-4 w-4" aria-hidden="true" /></template>
+                Coba lagi
+              </UiButton>
+            </template>
+          </UiStateMessage>
         </div>
         <ArsipBerkasTable
           v-else

@@ -58,11 +58,11 @@ const tujuanTiket = computed(() => tujuanEntriTiket(haloState.ringkasan))
   <RedesignShell :breadcrumbs="crumbs">
     <!-- CR-265: `page-fill` di pembungkus (bukan di UiCard: `overflow-hidden` UiCard mengalahkan gulir cadangan `.page-fill`). -->
     <div class="page-fill flex flex-col">
-    <UiCard title="Notifikasi" fill data-testid="notifikasi-page">
+    <UiCard glass title="Notifikasi" fill data-testid="notifikasi-page">
       <RouterLink
         v-if="jumlahTiket > 0"
         :to="tujuanTiket"
-        class="mb-4 flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-body2 font-medium text-slate-700 transition-colors hover:border-brand-tertiary hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
+        class="mb-4 flex items-center gap-3 rounded-v5-md border border-v5-border-subtle bg-slate-50 px-4 py-3 text-body2 font-medium text-v5-text-secondary transition-colors hover:border-brand-tertiary hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
         data-testid="notifikasi-entri-tiket"
       >
         <MessageCircle class="h-5 w-5 shrink-0 text-brand-primary" aria-hidden="true" />

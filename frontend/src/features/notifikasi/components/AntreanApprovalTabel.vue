@@ -251,7 +251,7 @@ async function ekspor(): Promise<void> {
       <li><UiChip :label="`Unit / Satker: ${labelLingkup}`" testid="antrean-chip-lingkup" @remove="reset" /></li>
     </ul>
 
-    <div v-if="galat" class="rounded-v5-lg border border-slate-200" data-testid="antrean-galat" :data-state="galat.tipe">
+    <div v-if="galat" class="rounded-v5-lg border border-v5-border-subtle" data-testid="antrean-galat" :data-state="galat.tipe">
       <UiStateMessage :type="galat.tipe" :title="galat.pesan" compact>
         <template #actions>
           <UiButton variant="primary" data-testid="antrean-muat-ulang" @click="muat">{{ galat.tipe === 'offline' ? 'Coba Lagi' : 'Muat Ulang' }}</UiButton>
@@ -273,7 +273,7 @@ async function ekspor(): Promise<void> {
               <th scope="col" :class="[TH, 'sticky right-0 text-right']">Aksi</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-200">
+          <tbody class="divide-y divide-v5-border-subtle">
             <tr v-if="memuat && !data">
               <td :colspan="KOLOM" class="p-0" data-testid="antrean-loading"><UiTableSkeleton :rows="8" :cols="KOLOM - 1" /></td>
             </tr>
@@ -290,7 +290,7 @@ async function ekspor(): Promise<void> {
               v-for="row in data?.items ?? []"
               v-else
               :key="row.ref"
-              class="transition-colors hover:bg-slate-50/70"
+              class="transition-colors hover:bg-brand-secondary/40"
               :data-testid="`antrean-row-${row.ref.replace(':', '-')}`"
             >
               <td class="whitespace-nowrap px-5 py-4 text-[0.875rem] text-v5-text">{{ formatApiDateTime(row.waktu) ?? '—' }}</td>

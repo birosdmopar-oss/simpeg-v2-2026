@@ -5,7 +5,7 @@
  * `PATCH pegawai/{nip}/arsip/berkas/{id}`; galat 422 `errors.tag` tampil di isian, 403/404 sebagai pesan di dialog. Dialog
  * tidak bisa ditutup selama proses.
  */
-import { X } from 'lucide-vue-next'
+import { Save, X } from 'lucide-vue-next'
 import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
 import { ref, watch } from 'vue'
 
@@ -71,17 +71,17 @@ async function simpan(): Promise<void> {
 <template>
   <UiDialogRoot v-slot="{ tutup: mintaTutup }" :tahan="busy" :open="open" @update:open="(v) => !busy && emit('update:open', v)">
     <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
+      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/20 backdrop-blur-[6px]" />
       <UiDialogContent
-        class="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
+        class="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-v5-xl border border-white/75 bg-white p-6 shadow-v5-glass-thick focus:outline-none"
         data-testid="arsip-edit-dialog"
       >
         <div class="mb-4 flex items-start justify-between gap-3">
           <div>
-            <DialogTitle class="text-h5 text-slate-900">Ubah Nama Arsip</DialogTitle>
-            <DialogDescription class="text-body2 text-slate-500">{{ item?.jenis_riwayat }}</DialogDescription>
+            <DialogTitle class="text-[1.375rem] font-semibold leading-[1.875rem] tracking-[-0.3px] text-v5-text">Ubah Nama Arsip</DialogTitle>
+            <DialogDescription class="text-[0.8125rem] leading-5 text-v5-text-muted">{{ item?.jenis_riwayat }}</DialogDescription>
           </div>
-          <DialogClose :disabled="busy" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50" aria-label="Tutup">
+          <DialogClose :disabled="busy" class="-mr-1 grid h-9 w-9 shrink-0 place-items-center rounded-full text-v5-text-muted transition hover:bg-[rgb(29_29_31/0.05)] hover:text-v5-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2 disabled:opacity-50" aria-label="Tutup">
             <X class="h-5 w-5" aria-hidden="true" />
           </DialogClose>
         </div>
@@ -99,9 +99,12 @@ async function simpan(): Promise<void> {
             data-testid="arsip-edit-nama"
           />
           <UiNotice v-if="galatUmum" tone="danger" class="mt-3" data-testid="arsip-edit-galat">{{ galatUmum }}</UiNotice>
-          <div class="mt-6 flex justify-end gap-3">
-            <UiButton variant="secondary" appearance="soft" :disabled="busy" @click="mintaTutup">Batal</UiButton>
-            <UiButton type="submit" :loading="busy" data-testid="arsip-edit-simpan">Simpan</UiButton>
+          <div class="-mx-6 -mb-6 mt-6 flex justify-end gap-2 border-t border-v5-border-subtle px-6 py-4">
+            <UiButton variant="secondary" :disabled="busy" @click="mintaTutup">Batal</UiButton>
+            <UiButton type="submit" :loading="busy" data-testid="arsip-edit-simpan">
+              <template #icon-left><Save class="h-4 w-4" aria-hidden="true" /></template>
+              Simpan
+            </UiButton>
           </div>
         </form>
       </UiDialogContent>

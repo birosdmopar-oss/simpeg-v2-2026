@@ -12,6 +12,7 @@ import { computed, ref } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import FormField from '@/shared/components/FormField.vue'
+import { Save } from 'lucide-vue-next'
 import UiButton from '@/shared/ui/UiButton.vue'
 import UiNotice from '@/shared/ui/UiNotice.vue'
 import UiRadioGroup from '@/shared/ui/UiRadioGroup.vue'
@@ -64,21 +65,21 @@ function tahan(e: Event): void {
 <template>
   <DialogRoot :open="!!butir">
     <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
+      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/20 backdrop-blur-[6px]" />
       <DialogContent
         v-if="butir"
-        class="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-white shadow-panel"
+        class="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-v5-xl border border-white/75 bg-white shadow-v5-glass-thick"
         data-testid="skl-dialog"
         @escape-key-down="tahan"
         @pointer-down-outside="tahan"
         @interact-outside="tahan"
       >
-        <div class="border-b border-slate-200 px-5 py-4">
-          <DialogTitle class="text-h6 font-semibold text-slate-900">Survei Kepuasan Layanan Kepegawaian</DialogTitle>
-          <p v-if="tagihan.length > 1" class="text-body2 text-slate-500" aria-live="polite">{{ indeks + 1 }} dari {{ tagihan.length }} layanan</p>
+        <div class="px-6 pb-4 pt-6">
+          <DialogTitle class="text-[1.375rem] font-semibold leading-[1.875rem] tracking-[-0.3px] text-v5-text">Survei Kepuasan Layanan Kepegawaian</DialogTitle>
+          <p v-if="tagihan.length > 1" class="text-[0.8125rem] leading-5 text-v5-text-muted" aria-live="polite">{{ indeks + 1 }} dari {{ tagihan.length }} layanan</p>
         </div>
-        <form class="space-y-4 px-5 py-4" novalidate @submit.prevent="simpan">
-          <DialogDescription class="text-body1 text-slate-700" data-testid="skl-info">{{ butir.info }}</DialogDescription>
+        <form class="space-y-4 px-6 pb-6" novalidate @submit.prevent="simpan">
+          <DialogDescription class="text-[0.875rem] leading-[1.375rem] text-v5-text-secondary" data-testid="skl-info">{{ butir.info }}</DialogDescription>
           <UiNotice v-if="umum" tone="danger">{{ umum }}</UiNotice>
           <UiRadioGroup
             v-model="rate"
@@ -92,8 +93,11 @@ function tahan(e: Event): void {
           />
           <FormField v-model="kritik" type="textarea" label="Kritik & Saran" required name="kritik_saran" :error="galat.kritik" />
         </form>
-        <div class="flex justify-end border-t border-slate-200 px-5 py-3">
-          <UiButton :loading="sibuk" data-testid="skl-simpan" @click="simpan">Simpan</UiButton>
+        <div class="flex justify-end border-t border-v5-border-subtle px-6 py-4">
+          <UiButton :loading="sibuk" data-testid="skl-simpan" @click="simpan">
+            <template #icon-left><Save class="h-4 w-4" aria-hidden="true" /></template>
+            Simpan
+          </UiButton>
         </div>
       </DialogContent>
     </DialogPortal>

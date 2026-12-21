@@ -6,7 +6,7 @@
  * kode 38 tanpa pilihan data. Lalu `POST …/berkas/{id}/hubungkan`. Pesan 403 (kunci baris Disetujui) / 404 / 422 dari server
  * tampil di dialog. Dialog tidak bisa ditutup selama proses.
  */
-import { X } from 'lucide-vue-next'
+import { Link2, X } from 'lucide-vue-next'
 import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
 import { computed, ref, watch } from 'vue'
 
@@ -117,17 +117,17 @@ async function hubungkan(): Promise<void> {
 <template>
   <UiDialogRoot v-slot="{ tutup: mintaTutup }" :tahan="busy" :open="open" @update:open="(v) => !busy && emit('update:open', v)">
     <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
+      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/20 backdrop-blur-[6px]" />
       <UiDialogContent
-        class="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
+        class="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-v5-xl border border-white/75 bg-white p-6 shadow-v5-glass-thick focus:outline-none"
         data-testid="arsip-hubungkan-dialog"
       >
         <div class="mb-4 flex items-start justify-between gap-3">
           <div>
-            <DialogTitle class="text-h5 text-slate-900">Hubungkan Arsip</DialogTitle>
-            <DialogDescription class="text-body2 text-slate-500">{{ item?.nama_arsip }}</DialogDescription>
+            <DialogTitle class="text-[1.375rem] font-semibold leading-[1.875rem] tracking-[-0.3px] text-v5-text">Hubungkan Arsip</DialogTitle>
+            <DialogDescription class="text-[0.8125rem] leading-5 text-v5-text-muted">{{ item?.nama_arsip }}</DialogDescription>
           </div>
-          <DialogClose :disabled="busy" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50" aria-label="Tutup">
+          <DialogClose :disabled="busy" class="-mr-1 grid h-9 w-9 shrink-0 place-items-center rounded-full text-v5-text-muted transition hover:bg-[rgb(29_29_31/0.05)] hover:text-v5-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2 disabled:opacity-50" aria-label="Tutup">
             <X class="h-5 w-5" aria-hidden="true" />
           </DialogClose>
         </div>
@@ -145,18 +145,21 @@ async function hubungkan(): Promise<void> {
 
           <template v-if="kode !== null && !tanpaPilihanData">
             <UiContentSkeleton v-if="memuatOpsi" varian="baris" label="Memuat data riwayat" data-testid="arsip-hubungkan-memuat" />
-            <p v-else-if="opsi.length === 0 && !galat" class="text-body2 text-slate-600" data-testid="arsip-hubungkan-kosong">
+            <p v-else-if="opsi.length === 0 && !galat" class="text-[0.8125rem] leading-5 text-v5-text-muted" data-testid="arsip-hubungkan-kosong">
               Tidak ada data riwayat berstatus Disetujui untuk jenis ini.
             </p>
             <UiSelect v-else-if="opsi.length > 0" v-model="entri" label="Data Riwayat" placeholder="Pilih data riwayat" required :disabled="busy" :options="opsiEntri" data-testid="arsip-hubungkan-entri" />
           </template>
-          <p v-else-if="tanpaPilihanData" class="text-body2 text-slate-600" data-testid="arsip-hubungkan-tanpa-data">Arsip Data Umum tidak memerlukan pilihan data riwayat.</p>
+          <p v-else-if="tanpaPilihanData" class="text-[0.8125rem] leading-5 text-v5-text-muted" data-testid="arsip-hubungkan-tanpa-data">Arsip Data Umum tidak memerlukan pilihan data riwayat.</p>
 
           <UiNotice v-if="galat" tone="danger" data-testid="arsip-hubungkan-galat">{{ galat }}</UiNotice>
 
-          <div class="flex justify-end gap-3 pt-2">
-            <UiButton variant="secondary" appearance="soft" :disabled="busy" @click="mintaTutup">Batal</UiButton>
-            <UiButton type="submit" :loading="busy" :disabled="!bisaKirim" data-testid="arsip-hubungkan-simpan">Hubungkan</UiButton>
+          <div class="-mx-6 -mb-6 !mt-6 flex justify-end gap-2 border-t border-v5-border-subtle px-6 py-4">
+            <UiButton variant="secondary" :disabled="busy" @click="mintaTutup">Batal</UiButton>
+            <UiButton type="submit" :loading="busy" :disabled="!bisaKirim" data-testid="arsip-hubungkan-simpan">
+              <template #icon-left><Link2 class="h-4 w-4" aria-hidden="true" /></template>
+              Hubungkan
+            </UiButton>
           </div>
         </form>
       </UiDialogContent>

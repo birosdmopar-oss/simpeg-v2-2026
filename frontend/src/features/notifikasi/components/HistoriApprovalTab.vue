@@ -239,7 +239,7 @@ function toneStatus(label: string | null): 'success' | 'danger' | 'warning' | 'n
       </li>
     </ul>
 
-    <div v-if="galat" class="rounded-v5-lg border border-slate-200" data-testid="histori-galat" :data-state="tipeGalat">
+    <div v-if="galat" class="rounded-v5-lg border border-v5-border-subtle" data-testid="histori-galat" :data-state="tipeGalat">
       <UiStateMessage :type="tipeGalat" :title="galat" compact>
         <template #actions>
           <UiButton variant="primary" data-testid="histori-muat-ulang" @click="muat">{{ tipeGalat === 'offline' ? 'Coba Lagi' : 'Muat Ulang' }}</UiButton>
@@ -261,7 +261,7 @@ function toneStatus(label: string | null): 'success' | 'danger' | 'warning' | 'n
               <th scope="col" :class="[TH, 'sticky right-0 text-right']">Aksi</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-200">
+          <tbody class="divide-y divide-v5-border-subtle">
             <tr v-if="memuat && !data">
               <td colspan="7" class="p-0"><UiTableSkeleton :rows="6" :cols="7" /></td>
             </tr>
@@ -278,7 +278,7 @@ function toneStatus(label: string | null): 'success' | 'danger' | 'warning' | 'n
               v-for="row in data?.items ?? []"
               v-else
               :key="row.id"
-              class="transition-colors hover:bg-slate-50/70"
+              class="transition-colors hover:bg-brand-secondary/40"
               :data-testid="`histori-row-${row.id}`"
             >
               <td class="whitespace-nowrap px-5 py-4 text-[0.875rem] text-v5-text">{{ formatApiDateTime(row.waktu) ?? '—' }}</td>

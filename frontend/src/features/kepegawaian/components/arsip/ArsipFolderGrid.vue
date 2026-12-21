@@ -45,15 +45,17 @@ const kartu = computed<Kartu[]>(() => [
 </script>
 
 <template>
-  <ul class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="arsip-folder-grid">
+  <ul class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="arsip-folder-grid">
     <li v-for="k in kartu" :key="k.param">
       <RouterLink
         :to="{ name: 'arsip-folder', params: { nip, folder: k.param } }"
-        class="flex h-full flex-col gap-2 rounded-v5-lg border border-v5-border-subtle bg-white p-4 transition hover:border-brand-tertiary hover:bg-slate-50/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary/60"
+        class="flex h-full min-h-[7.5rem] flex-col gap-2 rounded-v5-lg border border-v5-border-subtle bg-white p-3 transition hover:border-brand-tertiary hover:bg-brand-secondary/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary/60"
         :data-testid="`arsip-folder-${k.param}`"
       >
-        <span class="flex items-center gap-2 text-[0.9375rem] font-semibold leading-6 text-v5-text">
-          <component :is="k.semua ? FolderOpen : Folder" class="h-5 w-5 shrink-0 text-brand-tertiary" aria-hidden="true" />
+        <span class="flex items-center gap-2 text-[0.875rem] font-medium leading-[1.375rem] tracking-[-0.1px] text-v5-text">
+          <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-v5-sm bg-brand-secondary text-brand-primary" aria-hidden="true">
+            <component :is="k.semua ? FolderOpen : Folder" class="h-4 w-4" />
+          </span>
           <span class="min-w-0 break-words">{{ k.label }}</span>
         </span>
         <span class="text-[0.8125rem] leading-5 text-v5-text-muted" :data-testid="`arsip-folder-jumlah-${k.param}`">{{ nf.format(k.jumlah) }} berkas</span>

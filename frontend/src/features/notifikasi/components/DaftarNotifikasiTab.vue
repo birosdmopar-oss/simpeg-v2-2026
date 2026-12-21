@@ -151,7 +151,7 @@ async function hapus(): Promise<void> {
     <div class="table-fill scrollbar-slim overflow-x-auto">
       <table class="w-full min-w-[44rem] border-collapse text-left text-body1" data-testid="notifikasi-table">
         <thead>
-          <tr class="border-b border-slate-200 text-body2 font-semibold text-slate-900">
+          <tr class="border-b border-v5-border-subtle text-body2 font-semibold text-v5-text">
             <th scope="col" class="px-4 py-3">Waktu</th>
             <th scope="col" class="px-4 py-3">Jenis</th>
             <th scope="col" class="px-4 py-3">Keterangan</th>
@@ -159,12 +159,12 @@ async function hapus(): Promise<void> {
             <th scope="col" class="sticky right-0 bg-white px-4 py-3 text-right">Aksi</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-slate-200">
+        <tbody class="divide-y divide-v5-border-subtle">
           <tr v-if="memuat && !data">
             <td colspan="5" class="p-0"><UiTableSkeleton :rows="6" :cols="5" /></td>
           </tr>
           <tr v-else-if="data && data.items.length === 0">
-            <td colspan="5" class="px-4 py-10 text-center text-body2 text-slate-500" data-testid="notifikasi-empty">
+            <td colspan="5" class="px-4 py-10 text-center text-[0.8125rem] leading-5 text-v5-text-muted" data-testid="notifikasi-empty">
               {{ status === 'belum' ? 'Tidak ada notifikasi yang belum dibaca.' : 'Belum ada notifikasi.' }}
             </td>
           </tr>
@@ -175,11 +175,11 @@ async function hapus(): Promise<void> {
             :class="row.dibaca ? '' : 'bg-brand-primary/5'"
             :data-testid="`notifikasi-row-${row.id}`"
           >
-            <td class="whitespace-nowrap px-4 py-3 text-slate-700">{{ waktu(row) }}</td>
-            <td class="px-4 py-3" :class="row.dibaca ? 'text-slate-700' : 'font-semibold text-slate-900'">{{ row.judul }}</td>
-            <td class="max-w-md px-4 py-3 text-slate-700">
+            <td class="whitespace-nowrap px-4 py-3 text-v5-text-secondary">{{ waktu(row) }}</td>
+            <td class="px-4 py-3" :class="row.dibaca ? 'text-v5-text-secondary' : 'font-semibold text-v5-text'">{{ row.judul }}</td>
+            <td class="max-w-md px-4 py-3 text-v5-text-secondary">
               <span class="line-clamp-2">{{ row.keterangan }}</span>
-              <span v-if="row.reason_note" class="block text-caption text-slate-500">Catatan: {{ row.reason_note }}</span>
+              <span v-if="row.reason_note" class="block text-caption text-v5-text-muted">Catatan: {{ row.reason_note }}</span>
             </td>
             <td class="px-4 py-3">
               <div class="flex flex-wrap gap-1">
