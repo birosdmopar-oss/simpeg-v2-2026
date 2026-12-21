@@ -107,7 +107,7 @@ describe('Shell V5 — breadcrumb bawaan (K12)', () => {
     const kelas = tombol.classes()
     expect(kelas.some((c) => c === 'absolute' || c.startsWith('-right-') || c.startsWith('-translate'))).toBe(false)
     expect(kelas.some((c) => c === 'border' || c.startsWith('border-') || c.startsWith('shadow'))).toBe(false)
-    expect(kelas).toEqual(expect.arrayContaining(['h-8', 'w-8', 'rounded-full', 'hidden', 'lg:inline-flex', 'focus-visible:ring-v5-blue']))
+    expect(kelas).toEqual(expect.arrayContaining(['h-[1.875rem]', 'w-[1.875rem]', 'rounded-v5-md', 'hidden', 'lg:inline-flex', 'focus-visible:ring-v5-blue']))
     expect(tombol.attributes('aria-label')).toBe('Ciutkan menu')
     expect(tombol.attributes('aria-expanded')).toBe('true')
 

@@ -18,6 +18,14 @@
  * - Item ber-`badge`: angka (`UiCountBadge`, > 99 → "99+") di kanan label; saat ciut angka menempel di sudut ikon
  *   (CR-212, menggantikan titik penanda MAKE-073). Jumlah dibacakan lewat `aria-label` tautan "<Label>, n perlu perhatian".
  *
+ * CR-340 (Figma "Sidebar · Referensi GitHub (21 Des)" 3219:257152, komponen V5 · Menu Item 2126:16002): panel 260 px
+ * (+ jarak 20), merek 24 semibold, tombol ciut kotak membulat 30 px, item 38 px berjarak 6 dengan ikon 22 dan teks primer,
+ * aktif = tint primary-subtle + teks navy medium, induk yang anaknya aktif = teks/ikon/chevron navy tanpa latar, chevron
+ * kanan (tertutup) → bawah (terbuka), anak ber-bullet (bulat kosong → penuh saat aktif), label seksi pt 20 / pb 6. Rel ciut:
+ * item 42 x 38; induk yang anaknya aktif = tint + titik penanda. Isi/urutan menu, testid, aria, dan perilaku tidak berubah.
+ *
+ * Item "Keluar" merah di dasar panel (putusan Horii 21-12) melengkapi menu profil, yang tetap berisi Ganti Password + Keluar.
+ *
  * Logo: aset `assets/auth/logo-kemenpar-128.png` (sama dengan halaman auth CR-190).
  *
  * CR-200 (F): setiap halaman memasang `RedesignShell` sendiri sehingga sidebar dipasang ulang tiap pindah rute. Posisi
@@ -233,18 +241,21 @@ function closeMobile(): void {
 
 /** Kelas dasar item nav = juga item menu profil (padding horizontal dan radius seragam, CR-060 G). */
 const itemBase =
-  'group flex w-full items-center gap-3 rounded-v5-md px-3 py-2.5 text-[0.875rem] leading-5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-0'
-const itemIdle = 'text-v5-text-secondary hover:bg-[rgb(29_29_31/0.05)] hover:text-v5-text'
-/** CR-196: aktif = tint primary-subtle + teks navy (Figma V5), bukan navy penuh. */
-const itemActive = 'bg-brand-secondary font-semibold text-brand-primary'
-/** Mode ciut: ikon di tengah kolom tanpa jarak label. */
-const itemCiut = 'justify-center gap-0 px-0'
+  'group flex h-[2.375rem] w-full items-center gap-2 rounded-v5-md px-3 text-[0.875rem] leading-[1.375rem] tracking-[-0.1px] transition-colors focus-visible:bg-white/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2 focus-visible:ring-offset-white'
+const itemIdle = 'text-v5-text hover:bg-[rgb(29_29_31/0.05)]'
+/** CR-196/CR-340: aktif = tint primary-subtle + teks navy medium (Figma V5), bukan navy penuh. */
+const itemActive = 'bg-brand-secondary font-medium text-brand-primary'
+/** CR-340: induk yang anaknya aktif = teks/ikon navy medium tanpa latar (rel ciut: tint + titik penanda). */
+const itemAnakAktif = 'font-medium text-brand-primary hover:bg-[rgb(29_29_31/0.05)]'
+/** Mode ciut: ikon di tengah kotak 42 x 38 tanpa jarak label. */
+const itemCiut = 'mx-auto w-[2.625rem] justify-center gap-0 px-0'
+const ikonItem = 'h-[1.375rem] w-[1.375rem] shrink-0'
 
 /** CR-212: nama aksesibel item ber-badge menyertakan jumlah (angka asli, bukan "99+"); tanpa badge → label teks biasa. */
 function labelBadge(item: NavItem | NavChild): string | undefined {
   return item.badge && item.badge > 0 ? `${item.label}, ${item.badge} perlu perhatian` : undefined
 }
-const menuItemBase = 'flex w-full cursor-pointer items-center gap-3 rounded-v5-md px-3 py-2.5 text-[0.875rem] leading-5 outline-none'
+const menuItemBase = 'flex h-[2.375rem] w-full cursor-pointer items-center gap-2 rounded-v5-md px-3 text-[0.875rem] leading-[1.375rem] tracking-[-0.1px] outline-none'
 </script>
 
 <template>
@@ -254,7 +265,7 @@ const menuItemBase = 'flex w-full cursor-pointer items-center gap-3 rounded-v5-m
   -->
   <aside
     class="fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col p-4 transition-transform duration-200 lg:sticky lg:top-0 lg:z-30 lg:h-screen lg:translate-x-0 lg:p-5 lg:pr-0"
-    :class="[mobileOpen ? 'translate-x-0' : '-translate-x-full', ciut ? 'lg:w-[6.5rem]' : 'lg:w-[19rem]']"
+    :class="[mobileOpen ? 'translate-x-0' : '-translate-x-full', ciut ? 'lg:w-[5.375rem]' : 'lg:w-[17.5rem]']"
     aria-label="Sidebar"
     data-testid="app-sidebar"
   >
@@ -275,44 +286,44 @@ const menuItemBase = 'flex w-full cursor-pointer items-center gap-3 rounded-v5-m
         AGENTS §3.6) tombol » berada di bawah logo, di tengah rel.
       -->
       <div
-        class="flex items-center gap-2 px-5 pb-3 pt-5"
-        :class="ciut ? 'flex-col justify-center gap-3 px-3' : 'justify-between'"
+        class="flex items-center pb-4 pt-4"
+        :class="ciut ? 'flex-col justify-center gap-3 px-3' : 'justify-between gap-2.5 pl-[1.375rem] pr-3'"
         data-testid="sidebar-header"
       >
-        <div class="flex min-w-0 items-center gap-3">
+        <div class="flex min-w-0 items-center gap-2.5">
           <img :src="logoKemenpar" alt="Logo Kementerian Pariwisata" class="h-10 w-10 shrink-0 object-contain" width="40" height="40" data-testid="sidebar-logo" />
-          <span v-if="!ciut" class="truncate text-[1.25rem] font-bold tracking-[-0.4px] text-v5-text">SIMPEG</span>
+          <span v-if="!ciut" class="truncate text-[1.5rem] font-semibold leading-8 text-v5-text">SIMPEG</span>
         </div>
 
         <button
           type="button"
-          class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-v5-disabled text-v5-text-secondary hover:bg-v5-secondary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary lg:hidden"
+          class="inline-flex h-[1.875rem] w-[1.875rem] shrink-0 items-center justify-center rounded-v5-md bg-[rgb(29_29_31/0.05)] text-v5-text hover:bg-v5-disabled focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary lg:hidden"
           aria-label="Tutup menu"
           data-testid="sidebar-close"
           @click="closeMobile"
         >
-          <X class="h-4 w-4" aria-hidden="true" />
+          <X class="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
         </button>
 
         <button
           v-if="isDesktop"
           type="button"
-          class="hidden h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[rgb(120_120_128/0.08)] text-[#5D5D62] transition hover:bg-v5-disabled hover:text-v5-text active:bg-v5-secondary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-v5-blue focus-visible:ring-offset-2 lg:inline-flex"
+          class="hidden h-[1.875rem] w-[1.875rem] shrink-0 items-center justify-center rounded-v5-md bg-[rgb(29_29_31/0.05)] text-v5-text transition hover:bg-v5-disabled active:bg-v5-secondary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-v5-blue focus-visible:ring-offset-2 lg:inline-flex"
           :aria-label="ciut ? 'Perluas menu' : 'Ciutkan menu'"
           :aria-expanded="!ciut"
           data-testid="sidebar-collapse"
           @click="emit('update:collapsed', !collapsed)"
         >
-          <ChevronsRight v-if="ciut" class="h-4 w-4" aria-hidden="true" />
-          <ChevronsLeft v-else class="h-4 w-4" aria-hidden="true" />
+          <ChevronsRight v-if="ciut" class="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
+          <ChevronsLeft v-else class="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
         </button>
       </div>
 
       <!-- Profil -->
-      <div class="border-b border-v5-border-subtle px-4 pb-4" :class="ciut ? 'px-3' : ''">
+      <div class="mx-3 border-b border-v5-border-subtle pb-2 pt-1">
         <DropdownMenuRoot :modal="false">
           <DropdownMenuTrigger
-            class="flex w-full items-center gap-3 rounded-v5-md px-3 py-2 text-left transition hover:bg-[rgb(29_29_31/0.05)] data-[state=open]:bg-brand-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
+            class="flex w-full items-center gap-3 rounded-v5-md px-2.5 py-2 text-left transition hover:bg-[rgb(29_29_31/0.05)] data-[state=open]:bg-brand-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
             :class="ciut ? 'justify-center px-0' : ''"
             :aria-label="`Menu pengguna ${userName}`"
             data-testid="user-menu"
@@ -320,9 +331,9 @@ const menuItemBase = 'flex w-full cursor-pointer items-center gap-3 rounded-v5-m
             <UiAvatar :name="userName" size="md" />
             <span v-if="!ciut" class="min-w-0 flex-1">
               <UiTooltip :content="userName">
-                <span class="block truncate text-[0.875rem] font-semibold text-v5-text" data-testid="user-name">{{ userName }}</span>
+                <span class="block truncate text-[0.875rem] font-medium leading-[1.375rem] tracking-[-0.1px] text-v5-text" data-testid="user-name">{{ userName }}</span>
               </UiTooltip>
-              <span class="block truncate text-[0.75rem] text-v5-text-muted">{{ userSubtitle }}</span>
+              <span class="mt-0.5 block truncate text-[0.8125rem] leading-5 tracking-[-0.05px] text-v5-text-muted">{{ userSubtitle }}</span>
             </span>
             <ChevronDown v-if="!ciut" class="h-4 w-4 shrink-0 text-v5-text-muted" aria-hidden="true" />
           </DropdownMenuTrigger>
@@ -360,46 +371,52 @@ const menuItemBase = 'flex w-full cursor-pointer items-center gap-3 rounded-v5-m
       -->
       <nav
         ref="navMain"
-        class="sidebar-scroll relative min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4"
-        :class="ciut ? 'px-3' : ''"
+        class="sidebar-scroll relative min-h-0 flex-1 space-y-1.5 overflow-y-auto px-3 pb-3 pt-3"
         aria-label="Navigasi utama"
         data-testid="nav-main"
         @scroll.passive="simpanGulir"
       >
-        <div v-for="group in groups" :key="group.key" class="space-y-1">
-          <p v-if="group.title && !ciut" class="px-3 pb-1 pt-1 text-[0.6875rem] font-bold uppercase leading-4 tracking-[0.88px] text-brand-primary">
+        <div v-for="group in groups" :key="group.key" class="space-y-1.5">
+          <p v-if="group.title && !ciut" class="px-3 pb-1.5 pt-5 text-[0.6875rem] font-bold uppercase leading-4 tracking-[0.88px] text-brand-primary">
             {{ group.title }}
           </p>
-          <hr v-else-if="group.title" class="mx-3 border-v5-border-subtle" />
+          <hr v-else-if="group.title" class="mx-2 !my-3 border-v5-border-subtle" />
 
           <template v-for="item in group.items" :key="item.key">
             <!-- Item dengan submenu -->
             <div v-if="item.children">
               <button
                 type="button"
-                :class="[itemBase, 'relative', ciut ? itemCiut : '', hasActiveChild(item) ? 'font-semibold text-brand-primary' : itemIdle]"
+                :class="[itemBase, 'relative', ciut ? itemCiut : '', hasActiveChild(item) ? (ciut ? itemActive : itemAnakAktif) : itemIdle]"
                 :aria-expanded="openKeys.has(item.key)"
                 :aria-label="labelBadge(item)"
                 :data-testid="`nav-${item.key}`"
                 @click="toggleParent(item)"
               >
-                <component :is="item.icon" class="h-5 w-5 shrink-0" aria-hidden="true" />
+                <component :is="item.icon" :class="ikonItem" :stroke-width="1.75" aria-hidden="true" />
                 <span :class="ciut ? 'sr-only' : 'flex-1 truncate text-left'">{{ item.label }}</span>
                 <!-- CR-240: induk ber-submenu juga memuat angka hitung (Notifikasi = total lonceng, seperti sebelum submenu). -->
                 <UiCountBadge :count="item.badge" :overlay="ciut" :class="ciut ? 'left-1/2 top-1 ml-1' : ''" :testid="`nav-${item.key}-badge`" />
+                <!-- CR-340: rel ciut, induk yang anaknya aktif diberi titik penanda (bila tidak tertutup angka hitung). -->
+                <span
+                  v-if="ciut && hasActiveChild(item) && !(item.badge && item.badge > 0)"
+                  class="absolute right-[0.1875rem] top-1 h-1.5 w-1.5 rounded-full bg-brand-primary"
+                  aria-hidden="true"
+                  :data-testid="`nav-${item.key}-titik`"
+                />
                 <ChevronDown
                   v-if="!ciut"
-                  class="h-4 w-4 shrink-0 text-v5-text-muted transition-transform"
-                  :class="openKeys.has(item.key) ? 'rotate-180' : '-rotate-90'"
+                  class="h-[1.125rem] w-[1.125rem] shrink-0 transition-transform"
+                  :class="openKeys.has(item.key) ? '' : '-rotate-90'"
                   aria-hidden="true"
                 />
               </button>
 
-              <ul v-if="openKeys.has(item.key) && !ciut" class="mt-1 space-y-1">
+              <ul v-if="openKeys.has(item.key) && !ciut" class="mt-1.5 space-y-1.5">
                 <li v-for="child in item.children" :key="child.key">
                   <RouterLink
                     :to="child.to"
-                    :class="[itemBase, 'pl-4 text-body2', isChildActive(child) ? itemActive : itemIdle]"
+                    :class="[itemBase, isChildActive(child) ? itemActive : itemIdle]"
                     :aria-current="isChildActive(child) ? 'page' : undefined"
                     :aria-label="labelBadge(child)"
                     :data-testid="`nav-${child.key}`"
@@ -407,11 +424,12 @@ const menuItemBase = 'flex w-full cursor-pointer items-center gap-3 rounded-v5-m
                     @mouseenter="muatAwal(child.to)"
                     @focus="muatAwal(child.to)"
                   >
-                    <span
-                      class="h-2 w-2 shrink-0 rounded-full border-2"
-                      :class="isChildActive(child) ? 'border-brand-primary bg-brand-primary' : 'border-v5-border-strong'"
-                      aria-hidden="true"
-                    />
+                    <span :class="[ikonItem, 'flex items-center justify-center']" aria-hidden="true">
+                      <span
+                        class="h-1.5 w-1.5 rounded-full"
+                        :class="isChildActive(child) ? 'bg-brand-primary' : 'border border-v5-text-muted'"
+                      />
+                    </span>
                     <span class="flex-1 truncate">{{ child.label }}</span>
                     <UiCountBadge :count="child.badge" :testid="`nav-${child.key}-badge`" />
                   </RouterLink>
@@ -431,7 +449,7 @@ const menuItemBase = 'flex w-full cursor-pointer items-center gap-3 rounded-v5-m
                 @mouseenter="muatAwal(item.to)"
                 @focus="muatAwal(item.to)"
               >
-                <component :is="item.icon" class="h-5 w-5 shrink-0" aria-hidden="true" />
+                <component :is="item.icon" :class="ikonItem" :stroke-width="1.75" aria-hidden="true" />
                 <span :class="ciut ? 'sr-only' : 'flex-1 truncate'">{{ item.label }}</span>
                 <!-- CR-212: angka hitung; saat ciut menempel di sudut kanan atas ikon (menggantikan titik penanda). -->
                 <UiCountBadge :count="item.badge" :overlay="ciut" :class="ciut ? 'left-1/2 top-1 ml-1' : ''" :testid="`nav-${item.key}-badge`" />
@@ -440,6 +458,24 @@ const menuItemBase = 'flex w-full cursor-pointer items-center gap-3 rounded-v5-m
           </template>
         </div>
       </nav>
+
+      <!--
+        CR-340 (putusan Horii 21-12): item "Keluar" merah di dasar panel, di bawah garis pemisah dan di luar area gulir menu
+        (selalu terlihat). Aksi sama dengan "Keluar" di menu profil, yang tetap ada bersama "Ganti Password".
+      -->
+      <div class="mx-3 border-t border-v5-border-subtle pb-4 pt-1.5" data-testid="sidebar-kaki">
+        <UiTooltip :content="ciut ? 'Keluar' : ''" side="right">
+          <button
+            type="button"
+            :class="[itemBase, ciut ? itemCiut : '', 'text-danger hover:bg-danger-soft']"
+            data-testid="sidebar-keluar"
+            @click="emit('logout')"
+          >
+            <LogOut :class="[ikonItem, ciut ? '' : 'text-v5-text']" :stroke-width="1.75" aria-hidden="true" />
+            <span :class="ciut ? 'sr-only' : 'flex-1 truncate text-left'">Keluar</span>
+          </button>
+        </UiTooltip>
+      </div>
     </div>
 
   </aside>

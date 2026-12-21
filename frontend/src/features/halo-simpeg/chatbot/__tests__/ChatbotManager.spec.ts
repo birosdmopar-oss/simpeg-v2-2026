@@ -586,7 +586,7 @@ describe('Chatbot Manager — route & menu', () => {
     const item = buildNav(Role.SUPER_ADMIN, 8)
       .flatMap((g) => g.items)
       .find((i) => i.key === 'chatbot-manager')
-    expect(item?.children?.map((c) => c.label)).toEqual(['Kategori', 'Tag', 'QnA', 'Statistik', 'Riwayat'])
+    expect(item?.children?.map((c) => c.label)).toEqual(['Kategori', 'Tag', 'Tanya Jawab', 'Statistik', 'Riwayat'])
   })
 })
 

@@ -18,7 +18,7 @@ const labels = (role: Parameters<typeof buildNav>[0], phase?: number): string[] 
 const rolesWith = (menu: string, phase?: number): RoleCode[] => Object.values(Role).filter((r) => labels(r, phase).includes(menu))
 
 // CR-302: Plt/Plh pindah ke Pengaturan → Petugas; Verifikasi LKH disembunyikan dari sidebar.
-const FASE3_MENUS = ['Daftar Pegawai', 'Struktur Organisasi', 'Usulan Konket', 'Usulan Karpeg/Karis']
+const FASE3_MENUS = ['Daftar Pegawai', 'Struktur Organisasi', 'Usulan Kondisi Kerja', 'Usulan Karpeg/Karis']
 
 describe('buildNav — fase aktif 8 (rilis menu Fase 8, CR-135)', () => {
   it('ACTIVE_PHASE = 8 sejak sign-off Fase 8 (Horii 18-11-2026, H8-11 (a))', () => {
@@ -31,24 +31,24 @@ describe('buildNav — fase aktif 8 (rilis menu Fase 8, CR-135)', () => {
     [
       Role.SUPER_ADMIN,
       ['Beranda', 'Notifikasi', ...FASE3_MENUS, 'Arsip', 'Layanan', 'Presensi', 'Laporan', 'Dokumen', ...BERITA, 'Kelola Berita', 'Kelola Konten', 'Form Digital', 'Survei Layanan',
-        'Master Data', 'Angka Kredit JF', 'Web Config', 'Hari Libur', 'Manajemen Akun', 'Petugas', 'Integrasi', 'Chatbot Manager', 'Halo Simpeg', 'Halo Simpeg', 'FAQ'],
+        'Master Data', 'Angka Kredit JF', 'Konfigurasi Web', 'Hari Libur', 'Manajemen Akun', 'Petugas', 'Integrasi', 'Chatbot Manager', 'Halo Simpeg', 'Halo Simpeg', 'FAQ'],
     ],
-    [Role.PEGAWAI, ['Beranda', 'Notifikasi', 'Arsip', 'Struktur Organisasi', 'Usulan Konket', 'Usulan Karpeg/Karis', 'Layanan', 'Presensi', ...BERITA, 'Halo Simpeg', 'FAQ']],
+    [Role.PEGAWAI, ['Beranda', 'Notifikasi', 'Arsip', 'Struktur Organisasi', 'Usulan Kondisi Kerja', 'Usulan Karpeg/Karis', 'Layanan', 'Presensi', ...BERITA, 'Halo Simpeg', 'FAQ']],
     [
       Role.ADMIN_SATKER,
-      ['Beranda', 'Notifikasi', 'Daftar Pegawai', 'Struktur Organisasi', 'Usulan Konket', 'Arsip', 'Layanan', 'Presensi', 'Laporan', 'Dokumen',
+      ['Beranda', 'Notifikasi', 'Daftar Pegawai', 'Struktur Organisasi', 'Usulan Kondisi Kerja', 'Arsip', 'Layanan', 'Presensi', 'Laporan', 'Dokumen',
         ...BERITA, 'Kelola Berita', 'Manajemen Akun', 'Petugas', 'Halo Simpeg', 'FAQ'],
     ],
     [
       Role.ADMIN_VIEW_ESELON1,
-      ['Beranda', 'Daftar Pegawai', 'Struktur Organisasi', 'Usulan Konket', 'Usulan Karpeg/Karis', 'Arsip', 'Layanan', 'Presensi', 'Laporan', 'Dokumen', ...BERITA, 'Hari Libur', 'Petugas', 'Halo Simpeg', 'FAQ'],
+      ['Beranda', 'Daftar Pegawai', 'Struktur Organisasi', 'Usulan Kondisi Kerja', 'Usulan Karpeg/Karis', 'Arsip', 'Layanan', 'Presensi', 'Laporan', 'Dokumen', ...BERITA, 'Hari Libur', 'Petugas', 'Halo Simpeg', 'FAQ'],
     ],
     [
       Role.MENTERI,
-      ['Beranda', 'Daftar Pegawai', 'Struktur Organisasi', 'Usulan Konket', 'Usulan Karpeg/Karis', 'Arsip', 'Layanan', 'Presensi', 'Laporan', 'Dokumen', ...BERITA, 'Hari Libur', 'Petugas', 'Halo Simpeg', 'FAQ'],
+      ['Beranda', 'Daftar Pegawai', 'Struktur Organisasi', 'Usulan Kondisi Kerja', 'Usulan Karpeg/Karis', 'Arsip', 'Layanan', 'Presensi', 'Laporan', 'Dokumen', ...BERITA, 'Hari Libur', 'Petugas', 'Halo Simpeg', 'FAQ'],
     ],
-    [Role.PTT, ['Beranda', 'Notifikasi', 'Arsip', 'Struktur Organisasi', 'Usulan Konket', 'Layanan', 'Presensi', ...BERITA, 'Halo Simpeg', 'FAQ']],
-    [Role.PPPK, ['Beranda', 'Notifikasi', 'Arsip', 'Struktur Organisasi', 'Usulan Konket', 'Usulan Karpeg/Karis', 'Layanan', 'Presensi', ...BERITA, 'Halo Simpeg', 'FAQ']],
+    [Role.PTT, ['Beranda', 'Notifikasi', 'Arsip', 'Struktur Organisasi', 'Usulan Kondisi Kerja', 'Layanan', 'Presensi', ...BERITA, 'Halo Simpeg', 'FAQ']],
+    [Role.PPPK, ['Beranda', 'Notifikasi', 'Arsip', 'Struktur Organisasi', 'Usulan Kondisi Kerja', 'Usulan Karpeg/Karis', 'Layanan', 'Presensi', ...BERITA, 'Halo Simpeg', 'FAQ']],
     [Role.PIMPINAN, ['Beranda', 'Daftar Pegawai', 'Struktur Organisasi', 'Laporan', 'Dokumen', ...BERITA, 'Hari Libur', 'FAQ']],
   ])('role %i melihat menu sesuai Matriks v2 + menu Fase 6–8', (role, harapan) => {
     expect(labels(role)).toEqual(harapan)
@@ -129,7 +129,7 @@ describe('buildNav — fase aktif 8 (rilis menu Fase 8, CR-135)', () => {
   })
 
   it('Usulan Konket = 1, 2, 3, 6, 7 + 4, 5 lihat saja [K]', () => {
-    expect(rolesWith('Usulan Konket')).toEqual([1, 2, 3, 4, 5, 6, 7])
+    expect(rolesWith('Usulan Kondisi Kerja')).toEqual([1, 2, 3, 4, 5, 6, 7])
   })
 
   it('Usulan Karpeg/Karis = role 1, 2, 4, 5, 7', () => {
@@ -146,7 +146,7 @@ describe('buildNav — fase aktif 8 (rilis menu Fase 8, CR-135)', () => {
   })
 
   it.each(Object.values(Role).filter((r) => r !== Role.SUPER_ADMIN))('role %i tidak melihat Web Config (G-09, role 1 saja)', (role) => {
-    expect(labels(role)).not.toContain('Web Config')
+    expect(labels(role)).not.toContain('Konfigurasi Web')
   })
 
   it('grup tanpa item dibuang (Pegawai tidak punya grup Pengaturan; Karier kosong karena itemnya tanpa tujuan)', () => {
@@ -214,7 +214,7 @@ describe('buildNav — fase 2 (sebelum B-20 penutup)', () => {
   })
 
   it('Super Admin melihat menu main saja (Integrasi fase 6 tanpa `rilis` sejak CR-135 → tidak ada di fase 2)', () => {
-    expect(labels(Role.SUPER_ADMIN, 2)).toEqual(['Beranda', 'Master Data', 'Web Config', 'Hari Libur', 'Manajemen Akun', 'FAQ'])
+    expect(labels(Role.SUPER_ADMIN, 2)).toEqual(['Beranda', 'Master Data', 'Konfigurasi Web', 'Hari Libur', 'Manajemen Akun', 'FAQ'])
   })
 })
 
@@ -224,7 +224,7 @@ describe('buildNav — fase berikutnya', () => {
     const laporan = buildNav(Role.SUPER_ADMIN, 7)
       .flatMap((g) => g.items)
       .find((i) => i.key === 'laporan')
-    expect(laporan?.children?.map((c) => c.label)).toEqual(['Unit Kerja', 'Jenis Kelamin', 'Struktural', 'Golongan', 'Strata Pendidikan', 'Usia', 'Jabatan', 'Fungsional', 'Detil JF', 'Agama', 'Kinerja'])
+    expect(laporan?.children?.map((c) => c.label)).toEqual(['Unit Kerja', 'Jenis Kelamin', 'Struktural', 'Golongan', 'Strata Pendidikan', 'Usia', 'Jabatan', 'Fungsional', 'Detail Jabatan Fungsional', 'Agama', 'Kinerja'])
     expect(laporan?.children?.map((c) => c.to)).toEqual([
       '/laporan/unit-kerja',
       '/laporan/jenis-kelamin',
@@ -252,7 +252,7 @@ describe('buildNav — fase berikutnya', () => {
     const dokumen = buildNav(Role.SUPER_ADMIN, 7)
       .flatMap((g) => g.items)
       .find((i) => i.key === 'dokumen')
-    expect(dokumen?.children?.map((c) => c.label)).toEqual(['DUK', 'Nominatif', 'Daftar KP', 'Proyeksi Pensiun', 'Daftar KGB', 'Tanda Jasa', 'Alamat Struktural', 'Ulang Tahun', 'Baperjakat'])
+    expect(dokumen?.children?.map((c) => c.label)).toEqual(['Daftar Urut Kepangkatan', 'Nominatif', 'Daftar Kenaikan Pangkat', 'Proyeksi Pensiun', 'Daftar Kenaikan Gaji Berkala', 'Tanda Jasa', 'Alamat Struktural', 'Ulang Tahun', 'Baperjakat'])
     expect(dokumen?.children?.map((c) => c.to)).toEqual([
       '/dokumen/duk',
       '/dokumen/nominatif',
@@ -274,9 +274,9 @@ describe('buildNav — fase berikutnya', () => {
         .find((i) => i.key === 'dokumen')
         ?.children?.map((c) => c.label)
     for (const role of [Role.SUPER_ADMIN, Role.ADMIN_VIEW_ESELON1, Role.MENTERI, Role.PIMPINAN]) {
-      expect(anak(role), `role ${role}`).toEqual(['DUK', 'Nominatif', 'Daftar KP', 'Proyeksi Pensiun', 'Daftar KGB', 'Tanda Jasa', 'Alamat Struktural', 'Ulang Tahun', 'Baperjakat'])
+      expect(anak(role), `role ${role}`).toEqual(['Daftar Urut Kepangkatan', 'Nominatif', 'Daftar Kenaikan Pangkat', 'Proyeksi Pensiun', 'Daftar Kenaikan Gaji Berkala', 'Tanda Jasa', 'Alamat Struktural', 'Ulang Tahun', 'Baperjakat'])
     }
-    expect(anak(Role.ADMIN_SATKER)).toEqual(['Daftar KP', 'Proyeksi Pensiun', 'Daftar KGB', 'Tanda Jasa', 'Ulang Tahun'])
+    expect(anak(Role.ADMIN_SATKER)).toEqual(['Daftar Kenaikan Pangkat', 'Proyeksi Pensiun', 'Daftar Kenaikan Gaji Berkala', 'Tanda Jasa', 'Ulang Tahun'])
   })
 })
 
@@ -393,9 +393,9 @@ describe('buildNav — grup Layanan Fase 4 per role (PRD Fase 4 §6.11.2, AC-11.
   const anak = (role: RoleCode) => layanan(role)?.children?.map((c) => c.label)
 
   it.each([
-    [Role.SUPER_ADMIN, ['Cuti', 'Saldo Cuti', 'Tugas Belajar', 'Izin Belajar', 'PMK', 'Status Layanan']],
-    [Role.PEGAWAI, ['Cuti', 'Tugas Belajar', 'Izin Belajar', 'PMK', 'Status Layanan']],
-    [Role.ADMIN_SATKER, ['Cuti', 'Saldo Cuti', 'Tugas Belajar', 'Izin Belajar', 'PMK', 'Status Layanan']],
+    [Role.SUPER_ADMIN, ['Cuti', 'Saldo Cuti', 'Tugas Belajar', 'Izin Belajar', 'Peninjauan Masa Kerja', 'Status Layanan']],
+    [Role.PEGAWAI, ['Cuti', 'Tugas Belajar', 'Izin Belajar', 'Peninjauan Masa Kerja', 'Status Layanan']],
+    [Role.ADMIN_SATKER, ['Cuti', 'Saldo Cuti', 'Tugas Belajar', 'Izin Belajar', 'Peninjauan Masa Kerja', 'Status Layanan']],
     [Role.ADMIN_VIEW_ESELON1, ['Status Layanan']],
     [Role.MENTERI, ['Status Layanan']],
     [Role.PTT, ['Cuti', 'Tugas Belajar', 'Status Layanan']],
@@ -481,11 +481,11 @@ describe('CR-302 — menu Petugas di Pengaturan; Verifikasi LKH disembunyikan', 
   const semuaLabel = (role: RoleCode | null) => semuaItem(role).flatMap((i) => [i.label, ...(i.children ?? []).map((c) => c.label)])
 
   it.each([
-    [Role.SUPER_ADMIN, ['Plt/Plh', 'Petugas Layanan', 'Petugas Approval Cuti']],
+    [Role.SUPER_ADMIN, ['Plt dan Plh', 'Petugas Layanan', 'Petugas Approval Cuti']],
     [Role.PEGAWAI, null],
-    [Role.ADMIN_SATKER, ['Plt/Plh', 'Petugas Approval Cuti']],
-    [Role.ADMIN_VIEW_ESELON1, ['Plt/Plh']],
-    [Role.MENTERI, ['Plt/Plh']],
+    [Role.ADMIN_SATKER, ['Plt dan Plh', 'Petugas Approval Cuti']],
+    [Role.ADMIN_VIEW_ESELON1, ['Plt dan Plh']],
+    [Role.MENTERI, ['Plt dan Plh']],
     [Role.PTT, null],
     [Role.PPPK, null],
     [Role.PIMPINAN, null],
@@ -508,7 +508,7 @@ describe('CR-302 — menu Petugas di Pengaturan; Verifikasi LKH disembunyikan', 
   it('ketiga item tidak lagi ada di Kepegawaian/Layanan; Saldo Cuti tetap di Layanan', () => {
     const kepegawaian = buildNav(Role.SUPER_ADMIN).find((g) => g.key === 'kepegawaian')!
     const label = kepegawaian.items.flatMap((i) => [i.label, ...(i.children ?? []).map((c) => c.label)])
-    for (const l of ['Plt/Plh', 'Petugas Layanan', 'Petugas Approval Cuti']) expect(label).not.toContain(l)
+    for (const l of ['Plt dan Plh', 'Petugas Layanan', 'Petugas Approval Cuti']) expect(label).not.toContain(l)
     expect(label).toContain('Saldo Cuti')
   })
 

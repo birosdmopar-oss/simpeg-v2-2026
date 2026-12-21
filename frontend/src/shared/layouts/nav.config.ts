@@ -184,7 +184,7 @@ const NAV: NavGroup[] = [
       { key: 'struktur', label: 'Struktur Organisasi', icon: Network, to: { name: 'org-structure' }, phase: 3 },
       // CR-302: Plt/Plh (B-07) pindah ke Pengaturan → Petugas.
       // Konket & Karpeg/Karis = halaman usulan mandiri (bukan tab Detail Pegawai); LKH diverifikasi atasan langsung.
-      { key: 'konket', label: 'Usulan Konket', icon: Briefcase, to: { name: 'konket-usulan' }, roles: KONKET_ROLES, phase: 3 },
+      { key: 'konket', label: 'Usulan Kondisi Kerja', icon: Briefcase, to: { name: 'konket-usulan' }, roles: KONKET_ROLES, phase: 3 },
       {
         key: 'karpeg-karis',
         label: 'Usulan Karpeg/Karis',
@@ -209,7 +209,7 @@ const NAV: NavGroup[] = [
           { key: 'layanan-cuti-saldo', label: 'Saldo Cuti', to: '/layanan/cuti/saldo', roles: CUTI_ADMIN_ROLES },
           { key: 'layanan-tb', label: 'Tugas Belajar', to: '/layanan/tb', roles: TB_ROLES },
           { key: 'layanan-ib', label: 'Izin Belajar', to: '/layanan/ib', roles: IB_ROLES },
-          { key: 'layanan-pmk', label: 'PMK', to: '/layanan/pmk', roles: PMK_ROLES },
+          { key: 'layanan-pmk', label: 'Peninjauan Masa Kerja', to: '/layanan/pmk', roles: PMK_ROLES },
           { key: 'layanan-status', label: 'Status Layanan', to: '/layanan/status', roles: STATUS_LAYANAN_ROLES },
           // CR-302: Petugas Approval Cuti dan Petugas Layanan pindah ke Pengaturan → Petugas.
         ],
@@ -253,7 +253,7 @@ const NAV: NavGroup[] = [
           { key: 'laporan-usia', label: 'Usia', to: '/laporan/usia' },
           { key: 'laporan-jabatan', label: 'Jabatan', to: '/laporan/jabatan' },
           { key: 'laporan-fungsional', label: 'Fungsional', to: '/laporan/fungsional' },
-          { key: 'laporan-detail-jf', label: 'Detil JF', to: '/laporan/detail-jf' },
+          { key: 'laporan-detail-jf', label: 'Detail Jabatan Fungsional', to: '/laporan/detail-jf' },
           { key: 'laporan-agama', label: 'Agama', to: '/laporan/agama' },
           { key: 'laporan-kinerja', label: 'Kinerja', to: '/laporan/kinerja' },
         ],
@@ -269,11 +269,11 @@ const NAV: NavGroup[] = [
         children: [
           // CR-223/CR-227: 9 item urutan legacy (`sidebar_menu/super_admin.php:40-64`), per jenis ikut role legacy
           // (Admin Satker: KP, Pensiun, KGB, Tanda Jasa, Ulang Tahun — `sidebar_menu/pegawai_admin.php`).
-          { key: 'dokumen-duk', label: 'DUK', to: '/dokumen/duk', roles: DOKUMEN_ROLES_JENIS.duk },
+          { key: 'dokumen-duk', label: 'Daftar Urut Kepangkatan', to: '/dokumen/duk', roles: DOKUMEN_ROLES_JENIS.duk },
           { key: 'dokumen-nominatif', label: 'Nominatif', to: '/dokumen/nominatif', roles: DOKUMEN_ROLES_JENIS.nominatif },
-          { key: 'dokumen-kp', label: 'Daftar KP', to: '/dokumen/kp', roles: DOKUMEN_ROLES_JENIS.kp },
+          { key: 'dokumen-kp', label: 'Daftar Kenaikan Pangkat', to: '/dokumen/kp', roles: DOKUMEN_ROLES_JENIS.kp },
           { key: 'dokumen-pensiun', label: 'Proyeksi Pensiun', to: '/dokumen/pensiun', roles: DOKUMEN_ROLES_JENIS.pensiun },
-          { key: 'dokumen-kgb', label: 'Daftar KGB', to: '/dokumen/kgb', roles: DOKUMEN_ROLES_JENIS.kgb },
+          { key: 'dokumen-kgb', label: 'Daftar Kenaikan Gaji Berkala', to: '/dokumen/kgb', roles: DOKUMEN_ROLES_JENIS.kgb },
           { key: 'dokumen-tanda-jasa', label: 'Tanda Jasa', to: '/dokumen/tanda-jasa', roles: DOKUMEN_ROLES_JENIS['tanda-jasa'] },
           { key: 'dokumen-alamat-struktural', label: 'Alamat Struktural', to: '/dokumen/alamat-struktural', roles: DOKUMEN_ROLES_JENIS['alamat-struktural'] },
           { key: 'dokumen-ulang-tahun', label: 'Ulang Tahun', to: '/dokumen/ulang-tahun', roles: DOKUMEN_ROLES_JENIS['ulang-tahun'] },
@@ -327,7 +327,7 @@ const NAV: NavGroup[] = [
       { key: 'master-data', label: 'Master Data', icon: Database, to: { name: 'master-data' }, roles: MASTER_DATA_ROLES, phase: 2 },
       // MAKE-021: legacy Data Master > JABATAN > Angka Kredit JF (master `dm_ak_jf`, role 1).
       { key: 'master-ak-jf', label: 'Angka Kredit JF', icon: Database, to: { name: 'master-ak-jf' }, roles: AK_JF_ROLES, phase: 3 },
-      { key: 'web-config', label: 'Web Config', icon: Settings, to: { name: 'web-config' }, roles: WEB_CONFIG_ROLES, phase: 2 },
+      { key: 'web-config', label: 'Konfigurasi Web', icon: Settings, to: { name: 'web-config' }, roles: WEB_CONFIG_ROLES, phase: 2 },
       { key: 'hari-libur', label: 'Hari Libur', icon: CalendarDays, to: { name: 'hari-libur' }, roles: HARI_LIBUR_READ_ROLES, phase: 2 },
       { key: 'users', label: 'Manajemen Akun', icon: UserCog, to: { name: 'users' }, roles: USER_MANAGEMENT_ROLES, phase: 1 },
       // CR-302 (K-11): induk "Petugas" = Plt/Plh (B-07, legacy hr/rwy/jabatan/list_off_plt|plh; MAKE-012), Petugas Layanan,
@@ -339,7 +339,7 @@ const NAV: NavGroup[] = [
         icon: UserCheck,
         phase: 3,
         children: [
-          { key: 'penugasan', label: 'Plt/Plh', to: { name: 'penugasan' }, roles: PENUGASAN_ROLES },
+          { key: 'penugasan', label: 'Plt dan Plh', to: { name: 'penugasan' }, roles: PENUGASAN_ROLES },
           { key: 'layanan-petugas', label: 'Petugas Layanan', to: '/layanan/petugas', roles: PETUGAS_LAYANAN_ROLES },
           { key: 'layanan-cuti-petugas-approval', label: 'Petugas Approval Cuti', to: '/layanan/cuti/petugas-approval', roles: CUTI_ADMIN_ROLES },
         ],
@@ -358,7 +358,7 @@ const NAV: NavGroup[] = [
         children: [
           { key: 'chatbot-kategori', label: 'Kategori', to: { name: 'chatbot-kategori' } },
           { key: 'chatbot-tag', label: 'Tag', to: { name: 'chatbot-tag' } },
-          { key: 'chatbot-qna', label: 'QnA', to: { name: 'chatbot-qna' } },
+          { key: 'chatbot-qna', label: 'Tanya Jawab', to: { name: 'chatbot-qna' } },
           { key: 'chatbot-statistik', label: 'Statistik', to: { name: 'chatbot-statistik' } },
           { key: 'chatbot-riwayat', label: 'Riwayat', to: { name: 'chatbot-riwayat' } },
         ],
