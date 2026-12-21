@@ -767,6 +767,26 @@ describe('DaftarPegawaiPage — tampilan V5 (CR-200 D)', () => {
     expect(wrapper.get('[data-testid="column-picker-trigger"]').classes()).toEqual(expect.arrayContaining(['w-full', 'sm:w-auto']))
   })
 
+  it('CR-338: < sm Filter · Filter Kolom · Ekspor dalam satu baris (flex, tidak dilipat; < 360 px boleh turun baris); ≥ sm pembungkus contents', async () => {
+    const { wrapper } = await mountList()
+    const aksi = wrapper.get('[data-testid="pegawai-toolbar-aksi"]')
+    expect(aksi.findAll('[data-testid="filter-trigger"], [data-testid="column-picker-trigger"], [data-testid="export-trigger"]').map((e) => e.attributes('data-testid'))).toEqual([
+      'filter-trigger',
+      'column-picker-trigger',
+      'export-trigger',
+    ])
+    expect(aksi.classes()).toEqual(expect.arrayContaining(['flex', 'sm:contents', 'max-[359px]:flex-wrap', 'max-sm:[&_button]:whitespace-nowrap']))
+    expect(aksi.find('input[type="search"]').exists()).toBe(false)
+  })
+
+  it('CR-338: role 8 tanpa Filter → baris aksi hanya Filter Kolom · Ekspor', async () => {
+    const { wrapper } = await mountList(Role.PIMPINAN)
+    const aksi = wrapper.get('[data-testid="pegawai-toolbar-aksi"]')
+    expect(aksi.find('[data-testid="filter-trigger"]').exists()).toBe(false)
+    expect(aksi.find('[data-testid="column-picker-trigger"]').exists()).toBe(true)
+    expect(aksi.find('[data-testid="export-trigger"]').exists()).toBe(true)
+  })
+
   it('D3: header satu baris berlatar opak (termasuk pojok Aksi) dengan garis bawah yang ikut menempel', async () => {
     const { wrapper } = await mountList()
     expect(wrapper.findAll('[data-testid="pegawai-table"] thead tr')).toHaveLength(1)

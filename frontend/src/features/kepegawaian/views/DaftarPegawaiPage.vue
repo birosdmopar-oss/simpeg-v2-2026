@@ -459,8 +459,9 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
       </template>
 
       <div class="mt-2 flex min-h-0 flex-1 flex-col gap-4 pb-5">
-        <!-- CR-217: toolbar satu baris (Cari · Filter · Filter Kolom · Ekspor). CR-200 (D2): < sm satu kolom (kontrol
-             selebar kartu, tinggi 38 seragam); ≥ sm satu baris, cari min 200 px. -->
+        <!-- CR-217: toolbar satu baris (Cari · Filter · Filter Kolom · Ekspor). CR-200 (D2): ≥ sm satu baris, cari min
+             200 px. CR-338: < sm cari selebar kartu, lalu Filter · Filter Kolom · Ekspor sebaris (flex, lebar ikut isi + sisa
+             dibagi, teks tidak dilipat, padding/teks ringkas; layar < 360 px → tombol boleh turun ke baris kedua); ≥ sm pembungkus `sm:contents` sehingga tata letak tetap. -->
         <div class="flex flex-col gap-3 px-5 sm:flex-row sm:flex-wrap sm:items-start" data-testid="pegawai-toolbar">
           <div class="w-full sm:min-w-[12.5rem] sm:flex-1">
             <UiSearchInput
@@ -474,28 +475,33 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
               Tidak dipakai saat pencarian lanjutan aktif.
             </p>
           </div>
-          <UiButton
-            v-if="bolehFilter"
-            variant="secondary"
-            appearance="soft"
-            class="w-full whitespace-nowrap sm:w-auto"
-            data-testid="filter-trigger"
-            aria-haspopup="dialog"
-            :aria-label="jumlahAktif > 0 ? `Filter, ${jumlahAktif} aktif` : 'Filter'"
-            @click="bukaPanel(kriteria ? 'lanjutan' : 'cepat')"
+          <div
+            class="flex gap-1.5 max-[359px]:flex-wrap sm:contents max-sm:[&>*]:w-auto max-sm:[&>*]:grow max-sm:min-[360px]:[&>*]:min-w-0 max-sm:[&>*_button]:w-full max-sm:[&_button]:gap-1 max-sm:[&_button]:whitespace-nowrap max-sm:[&_button]:px-2 max-sm:[&_button]:text-[0.8125rem] max-sm:[&_svg]:shrink-0"
+            data-testid="pegawai-toolbar-aksi"
           >
-            <template #icon-left><SlidersHorizontal class="h-4 w-4" aria-hidden="true" /></template>
-            Filter
-            <span
-              v-if="jumlahAktif > 0"
-              class="ml-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-primary px-1.5 text-[0.6875rem] font-semibold leading-none tabular-nums text-white"
-              aria-hidden="true"
-              data-testid="filter-jumlah"
-              >{{ jumlahAktif }}</span
+            <UiButton
+              v-if="bolehFilter"
+              variant="secondary"
+              appearance="soft"
+              class="w-full whitespace-nowrap sm:w-auto"
+              data-testid="filter-trigger"
+              aria-haspopup="dialog"
+              :aria-label="jumlahAktif > 0 ? `Filter, ${jumlahAktif} aktif` : 'Filter'"
+              @click="bukaPanel(kriteria ? 'lanjutan' : 'cepat')"
             >
-          </UiButton>
-          <PegawaiColumnPicker v-model="columnKeys" />
-          <UiExportMenu :formats="EXPORT_FORMATS" :loading="mengekspor" @select="ekspor" />
+              <template #icon-left><SlidersHorizontal class="h-4 w-4" aria-hidden="true" /></template>
+              Filter
+              <span
+                v-if="jumlahAktif > 0"
+                class="ml-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-primary px-1.5 text-[0.6875rem] font-semibold leading-none tabular-nums text-white"
+                aria-hidden="true"
+                data-testid="filter-jumlah"
+                >{{ jumlahAktif }}</span
+              >
+            </UiButton>
+            <PegawaiColumnPicker v-model="columnKeys" />
+            <UiExportMenu :formats="EXPORT_FORMATS" :loading="mengekspor" @select="ekspor" />
+          </div>
           <UiButton v-if="isSuperAdmin" variant="accent" class="hidden whitespace-nowrap xl:inline-flex" data-testid="add-pegawai-toolbar" @click="tambahOpen = true">
             <template #icon-left><Plus class="h-4 w-4" aria-hidden="true" /></template>
             Data Pegawai
