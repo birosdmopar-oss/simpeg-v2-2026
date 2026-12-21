@@ -9,6 +9,9 @@
  * skeleton "pohon" yang sama dengan muat pertama — judul, keterangan kondisi/periode, dan pohon lama tidak tampil seolah
  * hasil baru — dan Unduh PDF nonaktif. Data lama tetap disimpan agar opsi Unit/Bulan tetap bisa dipilih; respons lama
  * diabaikan lewat token.
+ *
+ * CR-337: tombol "Pratinjau PDF" membuka dialog penampil PDF (pilihan + bulan aktif) dengan tombol Unduh di dalamnya;
+ * "Unduh PDF" langsung tetap ada.
  */
 import { formatTanggalIndonesia as tgl } from '@/shared/utils/dateTime'
 import { computed, ref, watch } from 'vue'
@@ -18,6 +21,7 @@ import RedesignShell from '@/shared/layouts/RedesignShell.vue'
 import { UiButton, UiCard, UiNotice, UiSelect, type SelectOption, UiContentSkeleton } from '@/shared/ui'
 
 import OrgChartNode from '../components/OrgChartNode.vue'
+import StrukturPdfPratinjauDialog from '../components/StrukturPdfPratinjauDialog.vue'
 import { describeApiError } from '../services/apiErrors'
 import { simpanBerkas } from '../services/berkasUnduhan'
 import { strukturService } from '../services/struktur.service'
@@ -41,6 +45,7 @@ const bulan = computed<string>({
 
 const data = ref<StrukturOrganisasi | null>(null)
 const mengunduh = ref(false)
+const pratinjauBuka = ref(false)
 const memuat = ref(false)
 const error = ref('')
 /** Galat unduh PDF terpisah dari galat muat: bagan tetap tampil (review FE-2 MAKE-013). */
@@ -92,6 +97,7 @@ const indent = (level: number): string => (level > 1 ? '─── ' : '─ ')
   <RedesignShell :breadcrumbs="crumbs">
     <UiCard title="Struktur Organisasi">
       <template #actions>
+        <UiButton appearance="soft" :disabled="!data || memuat" data-testid="struktur-pratinjau" @click="pratinjauBuka = true">Pratinjau PDF</UiButton>
         <UiButton appearance="soft" :loading="mengunduh" :disabled="!data || memuat" data-testid="struktur-unduh" @click="unduh">Unduh PDF</UiButton>
       </template>
       <div class="mb-4 grid max-w-3xl gap-3 md:grid-cols-[2fr_1fr]">
@@ -128,5 +134,11 @@ const indent = (level: number): string => (level > 1 ? '─── ' : '─ ')
         </div>
       </template>
     </UiCard>
+    <StrukturPdfPratinjauDialog
+      v-model:open="pratinjauBuka"
+      :id-unit-satker="pilihanAktif"
+      :bulan="data?.bulan"
+      :judul="data?.judul"
+    />
   </RedesignShell>
 </template>

@@ -116,6 +116,17 @@ describe('StrukturOrganisasiPage', () => {
     expect(teks(wrapper)).toContain('Jabatan Fungsional dan Jabatan Pelaksana')
   })
 
+  it('CR-337: tombol Pratinjau PDF membuka dialog pratinjau dengan pilihan + bulan aktif', async () => {
+    const { wrapper } = await mountPage()
+    vi.mocked(strukturService.pdf).mockResolvedValue({ blob: new Blob(['%PDF'], { type: 'application/pdf' }), nama: 'so.pdf' })
+    Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:so'), revokeObjectURL: vi.fn() })
+    expect(wrapper.get('[data-testid="struktur-pratinjau"]').text()).toBe('Pratinjau PDF')
+    await wrapper.get('[data-testid="struktur-pratinjau"]').trigger('click')
+    await flushPromises()
+    expect(document.body.querySelector('[data-testid="struktur-pratinjau-dialog"]')).not.toBeNull()
+    expect(strukturService.pdf).toHaveBeenCalledWith('0', KEMENTERIAN.bulan)
+  })
+
   it('pemilih bulan → ?bulan= dan muat ulang; Unduh PDF memakai bulan aktif', async () => {
     const { wrapper, router } = await mountPage()
     bagan.mockResolvedValueOnce({ ...KEMENTERIAN, bulan: '2026-09' })
