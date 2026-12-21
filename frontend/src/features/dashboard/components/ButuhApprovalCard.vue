@@ -10,7 +10,8 @@ import { computed } from 'vue'
 
 import { BUTUH_APPROVAL_ROUTE, FASE_LONCENG, useRingkasanNotifikasi } from '@/features/notifikasi'
 import { ACTIVE_PHASE } from '@/shared/layouts/nav.config'
-import { UiStatTile } from '@/shared/ui'
+
+import UbinBeranda from './UbinBeranda.vue'
 
 const aktif = ACTIVE_PHASE >= FASE_LONCENG
 const sumber = aktif ? useRingkasanNotifikasi() : null
@@ -27,11 +28,11 @@ const nilai = computed(() => {
     <RouterLink
       v-if="aktif"
       :to="tujuan"
-      class="block rounded-card focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
+      class="block h-full rounded-v5-xl transition hover:brightness-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2"
       :aria-label="`Butuh Approval: ${nilai} — buka daftar`"
     >
-      <UiStatTile label="Butuh Approval" :value="nilai" :icon="ClipboardCheck" tone="success" />
+      <UbinBeranda label="Butuh Approval" :nilai="nilai" :icon="ClipboardCheck" nada="success" />
     </RouterLink>
-    <UiStatTile v-else label="Butuh Approval" :value="nilai" :icon="ClipboardCheck" tone="success" />
+    <UbinBeranda v-else label="Butuh Approval" :nilai="nilai" :icon="ClipboardCheck" nada="success" />
   </div>
 </template>

@@ -39,18 +39,18 @@ const punyaSkl = computed(() => KONTEN_BERANDA_AKTIF && auth.role !== null && SK
 
 <template>
   <div class="flex flex-col gap-4" data-testid="beranda-admin">
-    <p class="text-sm text-slate-500" data-testid="beranda-lingkup">Lingkup data: {{ LABEL_LINGKUP[ringkasan.lingkup.jenis] }}</p>
+    <p class="text-[0.8125rem] leading-5 tracking-[-0.05px] text-v5-text-muted" data-testid="beranda-lingkup">Lingkup data: {{ LABEL_LINGKUP[ringkasan.lingkup.jenis] }}</p>
     <PengingatCards :kartu="ringkasan.pengingat" />
     <div v-if="punyaApproval" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <ButuhApprovalCard />
     </div>
     <KomposisiPegawaiCard :ringkasan="ringkasan" />
     <DirekturCard v-if="punyaDirektur" />
-    <BeritaTerbaruWidget v-if="KONTEN_BERANDA_AKTIF" />
-    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
       <UlangTahunCard hari="ini" />
       <UlangTahunCard hari="besok" />
     </div>
+    <BeritaTerbaruWidget v-if="KONTEN_BERANDA_AKTIF" pengantar />
     <SklRingkasanCard v-if="punyaSkl" />
   </div>
 </template>

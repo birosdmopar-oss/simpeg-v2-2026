@@ -96,7 +96,7 @@ describe('HomeView — kartu admin M2a', () => {
     const wrapper = await mountAs(Role.SUPER_ADMIN)
 
     const kartu = wrapper.findAll('[data-testid^="beranda-pengingat-"]')
-    expect(kartu.map((k) => k.text())).toEqual(['12Pensiun', '1.340Naik Pangkat', '7Tanda Jasa', '0KGB'])
+    expect(kartu.map((k) => k.text())).toEqual(['Pensiun12', 'Naik Pangkat1.340', 'Tanda Jasa7', 'KGB0'])
     const tujuan = { pensiun: ['/dokumen/pensiun', 'Proyeksi Pensiun'], kp: ['/dokumen/kp', 'Daftar KP'], tj: ['/dokumen/tanda-jasa', 'Tanda Jasa'], kgb: ['/dokumen/kgb', 'Daftar KGB'] }
     for (const [kode, [href, label]] of Object.entries(tujuan)) {
       const a = wrapper.get(`[data-testid="beranda-pengingat-${kode}"] a`)
@@ -130,12 +130,12 @@ describe('HomeView — kartu admin M2a', () => {
     expect(kartu.find('a').exists()).toBe(false)
   })
 
-  it('tabel direktur: Nama, Politeknik, Masa Kerja ("—" bila kosong)', async () => {
+  it('kartu direktur (CR-343: bukan tabel): Nama, Politeknik, Masa Kerja ("—" bila kosong)', async () => {
     vi.mocked(berandaService.ringkasan).mockResolvedValue(admin('donut'))
     const wrapper = await mountAs(Role.SUPER_ADMIN)
 
-    expect(wrapper.get('[data-testid="beranda-direktur-0"]').findAll('td').map((t) => t.text())).toEqual(['Dr. Direktur Fixture, M.Par.', 'Politeknik Fixture', '2 Tahun 3 Bulan'])
-    expect(wrapper.get('[data-testid="beranda-direktur-1"]').findAll('td')[2]?.text()).toBe('—')
+    expect(wrapper.get('[data-testid="beranda-direktur-0"]').findAll('[data-kolom]').map((t) => t.text())).toEqual(['Dr. Direktur Fixture, M.Par.', 'Politeknik Fixture', '2 Tahun 3 Bulan'])
+    expect(wrapper.get('[data-testid="beranda-direktur-1"]').findAll('[data-kolom]')[2]?.text()).toBe('—')
   })
 
   it('galat tabel direktur hanya di kartunya', async () => {

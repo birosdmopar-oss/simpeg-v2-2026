@@ -3,6 +3,10 @@
  * Banner beranda (F-05, PRD Fase 7 v2.0 §5.4): carousel gambar rasio 4:1 dari banner aktif milik aktor (urut `order`).
  * Navigasi sebelumnya/berikutnya + indikator + panah keyboard; autoplay dapat dijeda (hover/fokus + tombol jeda) dan
  * TIDAK berjalan bila pengguna meminta gerak berkurang (prefers-reduced-motion). Kosong/403/galat → tidak merender apa pun.
+ *
+ * CR-343 (Figma Opsi 4 "F7 · Banner Carousel" + catatan `3223:272586`): pembingkai navy bersudut 24 setinggi tetap; gambar
+ * tampil UTUH di tengah (`object-contain`, tidak dipotong/diregangkan) dan sisa ruang diisi latar pembingkai. Warna latar =
+ * navy tetap (warna dominan gambar tidak dihitung). Indikator di tengah bawah, tombol jeda di kanan bawah.
  */
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
@@ -96,7 +100,7 @@ onBeforeUnmount(bersihkanTimer)
 <template>
   <section
     v-if="aktif"
-    class="relative overflow-hidden rounded-2xl bg-slate-100"
+    class="relative overflow-hidden rounded-v5-xl bg-brand-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-v5-blue focus-visible:ring-offset-2"
     role="region"
     aria-roledescription="tayangan bergilir"
     aria-label="Banner"
@@ -109,14 +113,14 @@ onBeforeUnmount(bersihkanTimer)
     @focusout="tahan(false)"
   >
     <a v-if="aktif.url" :href="aktif.url" target="_blank" rel="noopener noreferrer" data-testid="konten-banner-tautan">
-      <GambarKonten :path="aktif.gambar_url" :alt="aktif.keterangan ?? 'Banner'" class="aspect-[4/1] w-full object-cover" />
+      <GambarKonten :path="aktif.gambar_url" :alt="aktif.keterangan ?? 'Banner'" class="mx-auto block h-[11rem] w-full object-contain sm:h-[16.25rem]" />
     </a>
-    <GambarKonten v-else :path="aktif.gambar_url" :alt="aktif.keterangan ?? 'Banner'" class="aspect-[4/1] w-full object-cover" />
+    <GambarKonten v-else :path="aktif.gambar_url" :alt="aktif.keterangan ?? 'Banner'" class="mx-auto block h-[11rem] w-full object-contain sm:h-[16.25rem]" />
 
     <template v-if="daftar.length > 1">
       <button
         type="button"
-        class="absolute left-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/80 text-slate-700 shadow hover:bg-white"
+        class="absolute left-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/80 text-v5-text shadow transition hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
         aria-label="Banner sebelumnya"
         data-testid="konten-banner-sebelumnya"
         @click="sebelumnya"
@@ -125,14 +129,14 @@ onBeforeUnmount(bersihkanTimer)
       </button>
       <button
         type="button"
-        class="absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/80 text-slate-700 shadow hover:bg-white"
+        class="absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/80 text-v5-text shadow transition hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
         aria-label="Banner berikutnya"
         data-testid="konten-banner-berikutnya"
         @click="berikutnya"
       >
         <ChevronRight class="h-4 w-4" aria-hidden="true" />
       </button>
-      <div class="absolute inset-x-0 bottom-2 flex items-center justify-center gap-2">
+      <div class="absolute inset-x-0 bottom-3 flex items-center justify-center gap-2">
         <button
           v-for="(b, i) in daftar"
           :key="b.id"
@@ -147,7 +151,7 @@ onBeforeUnmount(bersihkanTimer)
         <button
           v-if="!gerakBerkurang"
           type="button"
-          class="ml-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-white/80 text-slate-700"
+          class="absolute bottom-0 right-4 inline-flex h-6 w-6 items-center justify-center rounded-full bg-white/80 text-v5-text transition hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
           :aria-label="dijeda ? 'Putar banner otomatis' : 'Jeda banner otomatis'"
           data-testid="konten-banner-jeda"
           @click="toggleJeda"

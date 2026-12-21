@@ -6,6 +6,10 @@
  * (`BawahanCards`) [K]. Kelengkapan data role 2 PNS (`KelengkapanCards`, kartu < 100%), ulang tahun, lalu berita terbaru
  * (`BeritaTerbaruWidget`, Jalur A; tidak tampil bila kosong, tidak dipasang selama `ACTIVE_PHASE < FASE_KONTEN`). Banner
  * dipasang di `HomeView` (semua role). Tautan
+ *
+ * CR-343 (Figma Opsi 4 `3164:223787`, putusan 21-12): dua kolom — utama (slot `atas` = banner/keadaan, prediksi, kelengkapan,
+ * bawahan, ulang tahun, berita) dan kanan 361 (slot `sapaan`, kartu Presensi, Butuh Approval). Di bawah `xl` kolom kanan
+ * tampil lebih dulu (sapaan + presensi), lalu kolom utama.
  * "update FK" PTT TIDAK dipasang: di legacy blok itu dikomentari (`dashboard_ptt.php:39-48`), jadi Q7-44 menunggu koreksi.
  */
 import { computed } from 'vue'
@@ -45,18 +49,22 @@ const punyaPresensi = computed(() => auth.role !== null && PRESENSI_PEGAWAI_ROLE
 </script>
 
 <template>
-  <div class="flex flex-col gap-4" data-testid="beranda-pegawai">
-    <PrediksiCards v-if="prediksi.length > 0" :kartu="prediksi" />
-    <KelengkapanCards v-if="kelengkapan.length > 0 && auth.user?.nip" :kartu="kelengkapan" :nip="auth.user.nip" />
-    <div v-if="punyaApproval || punyaPresensi" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+  <div class="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_22.5rem] xl:items-start" data-testid="beranda-pegawai">
+    <div class="flex min-w-0 flex-col gap-4" data-testid="beranda-kolom-utama">
+      <slot name="atas" />
+      <PrediksiCards v-if="prediksi.length > 0" :kartu="prediksi" />
+      <KelengkapanCards v-if="kelengkapan.length > 0 && auth.user?.nip" :kartu="kelengkapan" :nip="auth.user.nip" />
+      <BawahanCards v-if="ringkasan?.bawahan?.atasan" :bawahan="ringkasan.bawahan" />
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <UlangTahunCard hari="ini" />
+        <UlangTahunCard hari="besok" />
+      </div>
+      <BeritaTerbaruWidget v-if="KONTEN_BERANDA_AKTIF" />
+    </div>
+    <div class="order-first flex min-w-0 flex-col gap-4 xl:order-none" data-testid="beranda-kolom-kanan">
+      <slot name="sapaan" />
       <PresensiSayaCard v-if="punyaPresensi" />
       <ButuhApprovalCard v-if="punyaApproval" />
     </div>
-    <BawahanCards v-if="ringkasan?.bawahan?.atasan" :bawahan="ringkasan.bawahan" />
-    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <UlangTahunCard hari="ini" />
-      <UlangTahunCard hari="besok" />
-    </div>
-    <BeritaTerbaruWidget v-if="KONTEN_BERANDA_AKTIF" />
   </div>
 </template>

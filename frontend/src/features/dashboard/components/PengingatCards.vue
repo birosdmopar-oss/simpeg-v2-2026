@@ -4,24 +4,24 @@
  * kartu menaut ke dokumennya (Q7-37; CR-227 K-8): Pensiun → Proyeksi Pensiun, KP → Daftar KP, TJ → Tanda Jasa,
  * KGB → Daftar KGB. Hak per jenis sama untuk keempatnya (role 1, 3, 4, 5, 8).
  */
-import { Award, CalendarClock, TrendingUp, Wallet } from 'lucide-vue-next'
+import { Award, Banknote, Hourglass, TrendingUp } from 'lucide-vue-next'
 import type { Component } from 'vue'
 
 import { DOKUMEN_LABEL, type DokumenJenis } from '@/features/dokumen/types'
-import { UiStatTile } from '@/shared/ui'
-import type { StatTone } from '@/shared/ui/UiStatTile.vue'
-
 import type { KartuPengingat } from '../types'
+
+import UbinBeranda, { type NadaUbin } from './UbinBeranda.vue'
 
 defineProps<{ kartu: KartuPengingat[] }>()
 
 const angka = new Intl.NumberFormat('id-ID')
 
-const GAYA: Record<KartuPengingat['kode'], { icon: Component; tone: StatTone }> = {
-  pensiun: { icon: CalendarClock, tone: 'primary' },
-  kp: { icon: TrendingUp, tone: 'warning' },
-  tj: { icon: Award, tone: 'danger' },
-  kgb: { icon: Wallet, tone: 'violet' },
+const GAYA: Record<KartuPengingat['kode'], { icon: Component; nada: NadaUbin }> = {
+  // CR-343 (Figma Opsi 4 `3193:212848`): Pensiun kuning, Naik Pangkat hijau, Tanda Jasa biru, KGB navy.
+  pensiun: { icon: Hourglass, nada: 'warning' },
+  kp: { icon: TrendingUp, nada: 'success' },
+  tj: { icon: Award, nada: 'info' },
+  kgb: { icon: Banknote, nada: 'primary' },
 }
 
 /** Kartu → jenis dokumen tujuan (CR-227 K-8). */
@@ -33,10 +33,10 @@ const DOKUMEN: Record<KartuPengingat['kode'], DokumenJenis> = { pensiun: 'pensiu
     <li v-for="k in kartu" :key="k.kode" :data-testid="`beranda-pengingat-${k.kode}`">
       <RouterLink
         :to="{ name: 'dokumen', params: { jenis: DOKUMEN[k.kode] } }"
-        class="block rounded-card focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
+        class="block h-full rounded-v5-xl transition hover:brightness-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2"
         :aria-label="`${k.label}: ${angka.format(k.jumlah)} — buka ${DOKUMEN_LABEL[DOKUMEN[k.kode]]}`"
       >
-        <UiStatTile :label="k.label" :value="angka.format(k.jumlah)" :icon="GAYA[k.kode].icon" :tone="GAYA[k.kode].tone" />
+        <UbinBeranda :label="k.label" :nilai="angka.format(k.jumlah)" :icon="GAYA[k.kode].icon" :nada="GAYA[k.kode].nada" />
       </RouterLink>
     </li>
   </ul>

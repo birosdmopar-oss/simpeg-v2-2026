@@ -8,6 +8,10 @@
  * (`BannerCarousel`) di bawah sapaan untuk SEMUA role (Q7-39; BE yang menyaring sasaran). Keduanya memuat data sendiri dan
  * tidak merender apa pun bila kosong/403/galat, jadi tidak bergantung pada ringkasan beranda. Selama `ACTIVE_PHASE <
  * FASE_KONTEN` keduanya tidak dipasang (tanpa request, `../fase.ts`).
+ *
+ * CR-343 (Figma Beranda Opsi 4 `3164:223786`, putusan Horii 21-12): keluarga pegawai = dua kolom (utama: banner + kartu;
+ * kanan: kartu Sapaan navy + Presensi), keluarga admin = satu kolom TANPA kartu sapaan (langsung banner) — sapaan dan
+ * `home-role` admin tetap ada sebagai teks khusus pembaca layar (MTC-001). Galat ringkasan → `UiStateMessage`.
  */
 import { computed, onMounted, ref } from 'vue'
 
@@ -16,9 +20,10 @@ import { ROLE_LABELS } from '@/features/auth/types'
 import { BannerCarousel, PopupAktifDialog } from '@/features/konten'
 import { isApiError } from '@/lib/axios'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiContentSkeleton } from '@/shared/ui'
+import { UiContentSkeleton, UiStateMessage } from '@/shared/ui'
 
 import AdminDashboard from '../components/AdminDashboard.vue'
+import KartuSapaan from '../components/KartuSapaan.vue'
 import PegawaiDashboard from '../components/PegawaiDashboard.vue'
 import { KONTEN_BERANDA_AKTIF } from '../fase'
 import { berandaService } from '../services/beranda.service'
@@ -54,26 +59,30 @@ onMounted(() => {
 <template>
   <RedesignShell>
     <div class="flex flex-col gap-4" data-testid="beranda">
-      <section class="rounded-lg border border-slate-200 bg-white p-6">
-        <h1 class="text-xl font-semibold text-slate-900">Selamat datang, {{ auth.user?.username }}</h1>
-        <p class="mt-1 text-sm text-slate-500">
-          Anda masuk sebagai
-          <span class="font-medium text-brand-primary" data-testid="home-role">
-            {{ auth.role ? `${auth.role} — ${ROLE_LABELS[auth.role]}` : '' }}
-          </span>
-          <template v-if="auth.user?.id_satker"> · Satker {{ auth.user.id_satker }}</template>
-        </p>
-      </section>
-
-      <BannerCarousel v-if="KONTEN_BERANDA_AKTIF" />
-
-      <p v-if="error" class="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ error }}</p>
-      <UiContentSkeleton v-else-if="loading && !ringkasan" varian="statistik" label="Memuat ringkasan" data-testid="beranda-memuat" />
-
+      <!-- Keluarga admin: tanpa kartu sapaan (frame Opsi 4); sapaan + peran tetap terbaca pembaca layar. -->
       <template v-if="keluargaAdmin">
+        <div class="sr-only" data-testid="beranda-sapaan">
+          <h1>Selamat datang, {{ auth.user?.username }}</h1>
+          <p>
+            Anda masuk sebagai
+            <span data-testid="home-role">{{ auth.role ? `${auth.role} — ${ROLE_LABELS[auth.role]}` : '' }}</span>
+            <template v-if="auth.user?.id_satker"> · Satker {{ auth.user.id_satker }}</template>
+          </p>
+        </div>
+        <BannerCarousel v-if="KONTEN_BERANDA_AKTIF" />
+        <UiStateMessage v-if="error" type="error" compact :title="error" data-testid="beranda-galat" />
+        <UiContentSkeleton v-else-if="loading && !ringkasan" varian="statistik" label="Memuat ringkasan" data-testid="beranda-memuat" />
         <AdminDashboard v-if="dataAdmin" :ringkasan="dataAdmin" />
       </template>
-      <PegawaiDashboard v-else :ringkasan="dataPegawai" />
+
+      <PegawaiDashboard v-else :ringkasan="dataPegawai">
+        <template #sapaan><KartuSapaan /></template>
+        <template #atas>
+          <BannerCarousel v-if="KONTEN_BERANDA_AKTIF" />
+          <UiStateMessage v-if="error" type="error" compact :title="error" data-testid="beranda-galat" />
+          <UiContentSkeleton v-else-if="loading && !ringkasan" varian="statistik" label="Memuat ringkasan" data-testid="beranda-memuat" />
+        </template>
+      </PegawaiDashboard>
     </div>
     <PopupAktifDialog v-if="KONTEN_BERANDA_AKTIF" />
   </RedesignShell>

@@ -14,17 +14,17 @@ defineProps<{ kartu: KartuKelengkapan[]; nip: string }>()
 </script>
 
 <template>
-  <ul class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6" data-testid="beranda-kelengkapan">
+  <ul class="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4" data-testid="beranda-kelengkapan">
     <li v-for="k in kartu" :key="k.kode" :data-testid="`beranda-kelengkapan-${k.kode}`">
       <RouterLink
         :to="{ name: 'pegawai-detail', params: { nip }, query: { tab: k.kode } }"
-        class="block h-full rounded-card focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
+        class="block h-full rounded-v5-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2"
         :aria-label="`Klik Untuk Melengkapi ${k.label} Anda: ${k.persen}%`"
       >
-        <UiCard class="h-full">
-          <div class="flex flex-col gap-2 px-4 pb-4 pt-4">
-            <p class="text-body2 font-medium text-slate-600">{{ k.label }}</p>
-            <p class="text-h4 text-slate-900">{{ k.persen }}%</p>
+        <UiCard glass class="h-full">
+          <div class="flex flex-col gap-2 px-5 pb-5 pt-[1.125rem]">
+            <p class="text-[0.875rem] font-medium leading-[1.375rem] tracking-[-0.1px] text-v5-text-secondary">{{ k.label }}</p>
+            <p class="text-[1.375rem] font-semibold leading-[1.875rem] tracking-[-0.45px] text-v5-text">{{ k.persen }}%</p>
             <UiProgressBar :value="k.persen" :tone="k.persen >= 50 ? 'success' : 'danger'" size="xs" :label="k.label" />
           </div>
         </UiCard>

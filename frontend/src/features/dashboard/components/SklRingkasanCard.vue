@@ -41,6 +41,7 @@ onMounted(async () => {
 <template>
   <UiCard
     v-if="data"
+    glass
     title="Survei Kepuasan Layanan"
     :subtitle="`Periode ${tanggal(data.periode.dari)} – ${tanggal(data.periode.sampai)}`"
     flush
