@@ -11,12 +11,17 @@
  * CR-218 (V5, putusan H4): urut lewat judul kolom (`UiSortableTh`, `aria-sort`) untuk kolom yang punya kunci `sort` di
  * server (Nama/NIP → nama, Jabatan, Satuan Kerja, Unit Kerja, KP (Gol)); kolom lain berjudul teks biasa. Komponen ini
  * hanya memancarkan `sort`; halaman yang menentukan arah. Isi keadaan kosong bisa diganti lewat slot `kosong`.
+ *
+ * CR-336: selama memuat (awal maupun muat ulang karena cari/filter/urut/halaman) tampil pil spinner "Memuat data
+ * pegawai…" di tengah area tabel (sticky, tetap terlihat saat digulir); saat muat ulang baris lama diredupkan (opacity
+ * per `<tr>`; opacity `<tbody>` tidak dirender Chrome pada tabel border-collapse) dan tabel `aria-busy`. Muat awal
+ * tetap memakai kerangka `UiTableSkeleton` (label status sudah ada di sana, pil aria-hidden).
  */
 import { computed } from 'vue'
 
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
-import { UiAvatar, UiBadge, UiSortableTh, UiStateMessage, UiTableSkeleton, UiTooltip } from '@/shared/ui'
+import { UiAvatar, UiBadge, UiSortableTh, UiSpinner, UiStateMessage, UiTableSkeleton, UiTooltip } from '@/shared/ui'
 
 import { COLUMN_BY_KEY, fullName, nadaJenisPegawai, type KunciUrut } from '../columns'
 import type { AksiPegawaiBaris, PegawaiListItem } from '../types'
@@ -41,6 +46,8 @@ const emit = defineEmits<{
 }>()
 
 const columns = computed(() => props.columnKeys.map((k) => COLUMN_BY_KEY[k]).filter(Boolean))
+/** CR-336: muat ulang saat baris lama masih tampil. */
+const muatUlang = computed(() => props.loading && props.rows.length > 0)
 
 function actionsFor(row: PegawaiListItem): RowAction[] {
   return [
@@ -59,7 +66,22 @@ const TH = 'bg-slate-50 px-4 pb-3 pt-4 align-bottom shadow-[inset_0_-1px_0_rgb(2
 
 <template>
   <div class="table-fill scrollbar-slim overflow-x-auto">
-    <table class="w-full min-w-[52rem] border-collapse text-left text-body1" data-testid="pegawai-table">
+    <!-- CR-336: pil spinner memuat; sticky di tengah area gulir (h-0 agar tidak menggeser tabel), di bawah header (z 16). -->
+    <div v-if="loading" class="pointer-events-none sticky left-0 top-1/2 z-[15] flex h-0 w-full justify-center" data-testid="pegawai-memuat">
+      <div
+        class="flex -translate-y-1/2 items-center gap-3 rounded-full border border-slate-200 bg-white px-5 py-3 text-body1 font-semibold text-brand-primary shadow-lg"
+        :role="muatUlang ? 'status' : undefined"
+        :aria-hidden="muatUlang ? undefined : 'true'"
+      >
+        <UiSpinner size="lg" decorative />
+        <span>Memuat data pegawai…</span>
+      </div>
+    </div>
+    <table
+      class="w-full min-w-[52rem] border-collapse text-left text-body1"
+      :aria-busy="loading || undefined"
+      data-testid="pegawai-table"
+    >
       <thead>
         <tr class="text-body2 font-semibold text-slate-900">
           <UiSortableTh
@@ -94,7 +116,13 @@ const TH = 'bg-slate-50 px-4 pb-3 pt-4 align-bottom shadow-[inset_0_-1px_0_rgb(2
         </tr>
 
         <template v-else>
-        <tr v-for="row in rows" :key="row.nip" class="transition-colors hover:bg-slate-50/70" :data-testid="`pegawai-row-${row.nip}`">
+        <tr
+          v-for="row in rows"
+          :key="row.nip"
+          class="transition-[background-color,opacity] hover:bg-slate-50/70"
+          :class="{ 'opacity-40': muatUlang }"
+          :data-testid="`pegawai-row-${row.nip}`"
+        >
           <td v-for="column in columns" :key="column.key" class="px-4 py-3 align-middle">
             <div v-if="column.key === 'nama_nip'" class="flex min-w-[14rem] items-center gap-3">
               <UiAvatar :name="row.nama" size="md" alt="" />

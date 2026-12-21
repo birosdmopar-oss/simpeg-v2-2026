@@ -802,6 +802,41 @@ describe('DaftarPegawaiPage — tampilan V5 visual murni (CR-215)', () => {
     expect(wrapper.find('[data-testid="pegawai-empty"]').exists()).toBe(false)
   })
 
+  it('CR-336: memuat pertama juga menampilkan pil spinner "Memuat data pegawai…" (aria-hidden; label status di kerangka)', async () => {
+    list.mockReturnValue(new Promise(() => undefined))
+    const { wrapper } = await mountList()
+    const pil = wrapper.get('[data-testid="pegawai-memuat"]')
+    expect(pil.text()).toContain('Memuat data pegawai…')
+    expect(pil.find('[data-ui="spinner"]').exists()).toBe(true)
+    expect(pil.find('[role="status"]').exists()).toBe(false)
+    expect(pil.get('[aria-hidden="true"]').text()).toContain('Memuat data pegawai')
+    expect(wrapper.get('[data-testid="pegawai-table"]').attributes('aria-busy')).toBe('true')
+  })
+
+  it('CR-336: muat ulang (ganti baris per halaman): baris lama diredupkan + pil spinner role status; hilang sesudah respons', async () => {
+    const { wrapper } = await mountList()
+    expect(wrapper.find('[data-testid="pegawai-memuat"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="pegawai-table"]').attributes('aria-busy')).toBeUndefined()
+
+    let selesai!: (v: never) => void
+    list.mockReturnValue(new Promise((r) => (selesai = r)))
+    await wrapper.get('[data-testid="pegawai-kaki"] [data-testid="pegawai-per-halaman"] select').setValue('25')
+    await settle()
+
+    const pil = wrapper.get('[data-testid="pegawai-memuat"]')
+    expect(pil.get('[role="status"]').text()).toBe('Memuat data pegawai…')
+    expect(pil.find('[data-ui="spinner"]').attributes('aria-hidden')).toBe('true')
+    expect(wrapper.get('[data-testid="pegawai-table"]').attributes('aria-busy')).toBe('true')
+    expect(rows(wrapper).every((r) => r.classes().includes('opacity-40'))).toBe(true)
+    expect(rows(wrapper).length).toBeGreaterThan(0)
+
+    selesai({ items: ITEMS, total: 57, page: 1, per_page: 25 } as never)
+    await flushPromises()
+    expect(wrapper.find('[data-testid="pegawai-memuat"]').exists()).toBe(false)
+    expect(rows(wrapper).some((r) => r.classes().includes('opacity-40'))).toBe(false)
+    expect(wrapper.get('[data-testid="pegawai-table"]').attributes('aria-busy')).toBeUndefined()
+  })
+
   it('kosong (bawaan, tanpa kata kunci): UiStateMessage tipe no-data "Belum ada data pegawai" (CR-218: pesan per sebab)', async () => {
     list.mockResolvedValue({ items: [], total: 0, page: 1, per_page: 10 })
     const { wrapper } = await mountList()
