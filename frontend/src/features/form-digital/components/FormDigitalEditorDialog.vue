@@ -6,9 +6,8 @@
  * Label/opsi teks polos; validasi mengikat di server (422 per field ditampilkan).
  */
 import { batasUnggahMb } from '@/shared/batasUnggah'
-import { ArrowDown, ArrowUp, Plus, Trash2, X } from 'lucide-vue-next'
-import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
-import { computed, reactive, ref, watch } from 'vue'
+import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-vue-next'
+import { computed, reactive, ref, useId, watch } from 'vue'
 
 import { pegawaiService } from '@/features/kepegawaian/services/pegawai.service'
 import { TargetPicker } from '@/features/konten'
@@ -24,8 +23,7 @@ import UiTextField from '@/shared/ui/UiTextField.vue'
 
 import { formDigitalService } from '../services/formDigital.service'
 import { TIPE_BERKAS, TIPE_PERTANYAAN, type FormInput, type Pertanyaan, type TargetForm, type TipePertanyaan } from '../types'
-import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
-import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
+import UiFormDialog from '@/shared/ui/UiFormDialog.vue'
 
 const open = defineModel<boolean>('open', { required: true })
 const props = defineProps<{ idForm: number | null }>()
@@ -59,6 +57,7 @@ const opsiMb = computed<SelectOption[]>(() => pilihanMb.value.map((mb) => ({
   value: String(mb),
   label: String(mb) + ' MB',
 })))
+const formId = `form-digital-editor-${useId()}`
 const memuat = ref(false)
 const menyimpan = ref(false)
 const galat = ref<Record<string, string>>({})
@@ -191,27 +190,17 @@ async function simpan(): Promise<void> {
 </script>
 
 <template>
-  <UiDialogRoot v-slot="{ tutup: mintaTutup }" v-model:open="open">
-    <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <UiDialogContent
-        class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
-        data-testid="form-digital-editor"
-      >
-        <div class="mb-4 flex items-start justify-between">
-          <div>
-            <DialogTitle class="text-h5 font-semibold text-slate-900">{{ isEdit ? 'Ubah form digital' : 'Tambah form digital' }}</DialogTitle>
-            <DialogDescription class="text-sm text-slate-500">
-              Pegawai sasaran wajib mengisi form ini selama periode berlaku. Daftar penerima disimpan saat form disimpan.
-            </DialogDescription>
-          </div>
-          <DialogClose class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Tutup">
-            <X class="h-5 w-5" />
-          </DialogClose>
-        </div>
-
+  <UiFormDialog
+    :open="open"
+    :title="isEdit ? 'Ubah form digital' : 'Tambah form digital'"
+    description="Pegawai sasaran wajib mengisi form ini selama periode berlaku. Daftar penerima disimpan saat form disimpan."
+    size="lg"
+    testid="form-digital-editor"
+    :tahan="menyimpan"
+    @update:open="open = $event"
+  >
         <UiContentSkeleton v-if="memuat" varian="form" class="py-6" />
-        <form v-else class="space-y-5" novalidate data-testid="form-digital-editor-form" @submit.prevent="simpan">
+        <form v-else :id="formId" class="space-y-5" novalidate data-testid="form-digital-editor-form" @submit.prevent="simpan">
           <UiNotice v-if="formError" tone="danger">{{ formError }}</UiNotice>
 
           <div class="grid gap-4 sm:grid-cols-2">
@@ -227,21 +216,21 @@ async function simpan(): Promise<void> {
           </div>
 
           <section aria-labelledby="fd-pertanyaan" class="space-y-3">
-            <h3 id="fd-pertanyaan" class="text-body1 font-semibold text-slate-900">Pertanyaan</h3>
+            <h3 id="fd-pertanyaan" class="text-[0.9375rem] font-semibold leading-6 text-v5-text">Pertanyaan</h3>
             <UiNotice v-if="terkunci" tone="warning" data-testid="form-digital-terkunci">
               Form ini sudah memiliki jawaban, sehingga pertanyaannya tidak dapat diubah. Judul, periode, urutan, keterangan, dan
               target tetap dapat diubah.
             </UiNotice>
-            <p v-if="err('form.pertanyaan')" class="text-body2 text-danger">{{ err('form.pertanyaan') }}</p>
+            <p v-if="err('form.pertanyaan')" class="text-[0.8125rem] leading-5 text-danger-strong">{{ err('form.pertanyaan') }}</p>
             <fieldset :disabled="terkunci" class="space-y-3">
               <div
                 v-for="(d, i) in pertanyaan"
                 :key="d.kunci"
-                class="space-y-3 rounded-lg border border-slate-200 p-4"
+                class="space-y-3 rounded-v5-lg border border-v5-border-subtle bg-white/70 p-4"
                 :data-testid="`form-digital-q-${i}`"
               >
                 <div class="flex items-center justify-between gap-2">
-                  <span class="text-body2 font-medium text-slate-600">Pertanyaan {{ i + 1 }}</span>
+                  <span class="text-[0.8125rem] font-medium leading-5 text-v5-text-secondary">Pertanyaan {{ i + 1 }}</span>
                   <div v-if="!terkunci" class="flex gap-1">
                     <UiButton appearance="ghost" size="sm" variant="secondary" :disabled="i === 0" :aria-label="`Naikkan urutan pertanyaan ${i + 1}`" data-q-aksi="naik" @click="geser(i, -1)">
                       <ArrowUp class="h-4 w-4" />
@@ -281,7 +270,7 @@ async function simpan(): Promise<void> {
                   />
                 </div>
                 <div v-if="d.tipe === 'berkas'" class="space-y-2">
-                  <p class="text-body2 font-medium text-slate-700">Jenis berkas</p>
+                  <p class="text-[0.8125rem] font-medium leading-5 text-v5-text">Jenis berkas</p>
                   <div class="flex flex-wrap gap-3">
                     <UiCheckbox
                       v-for="ext in TIPE_BERKAS"
@@ -292,7 +281,7 @@ async function simpan(): Promise<void> {
                       @update:model-value="(v: boolean) => toggleBerkas(d, ext, v)"
                     />
                   </div>
-                  <p v-if="err(`form.pertanyaan.${i}.berkas.tipe`)" class="text-body2 text-danger">{{ err(`form.pertanyaan.${i}.berkas.tipe`) }}</p>
+                  <p v-if="err(`form.pertanyaan.${i}.berkas.tipe`)" class="text-[0.8125rem] leading-5 text-danger-strong">{{ err(`form.pertanyaan.${i}.berkas.tipe`) }}</p>
                   <UiSelect v-model="d.maksMb" label="Ukuran maksimal" :options="opsiMb" :disabled="terkunci" class="w-40" />
                 </div>
                 <UiCheckbox v-model="d.wajib" label="Wajib diisi" :disabled="terkunci" />
@@ -304,7 +293,7 @@ async function simpan(): Promise<void> {
           </section>
 
           <section aria-labelledby="fd-target" class="space-y-2">
-            <h3 id="fd-target" class="text-body1 font-semibold text-slate-900">Target</h3>
+            <h3 id="fd-target" class="text-[0.9375rem] font-semibold leading-6 text-v5-text">Target</h3>
             <TargetPicker
               v-model="target"
               :opsi-unit-satker="opsiUnitSatker"
@@ -312,15 +301,13 @@ async function simpan(): Promise<void> {
               :label-pegawai="labelPegawai"
               :invalid="!!err('target')"
             />
-            <p v-if="err('target')" class="text-body2 text-danger">{{ err('target') }}</p>
+            <p v-if="err('target')" class="text-[0.8125rem] leading-5 text-danger-strong">{{ err('target') }}</p>
           </section>
-
-          <div class="flex justify-end gap-2 border-t border-slate-200 pt-4">
-            <UiButton appearance="outline" variant="secondary" @click="mintaTutup">Batal</UiButton>
-            <UiButton type="submit" :loading="menyimpan" data-testid="form-digital-simpan">Simpan</UiButton>
-          </div>
         </form>
-      </UiDialogContent>
-    </DialogPortal>
-  </UiDialogRoot>
+
+    <template #footer="{ tutup: mintaTutup }">
+      <UiButton variant="secondary" data-testid="form-digital-batal" @click="mintaTutup">Batal</UiButton>
+      <UiButton type="submit" :form="formId" :loading="menyimpan" :disabled="memuat || menyimpan" data-testid="form-digital-simpan">Simpan</UiButton>
+    </template>
+  </UiFormDialog>
 </template>

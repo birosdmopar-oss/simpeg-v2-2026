@@ -8,8 +8,7 @@ import { ArrowLeft, Download, Paperclip } from 'lucide-vue-next'
 import { computed, onMounted, ref } from 'vue'
 
 import { isApiError } from '@/lib/axios'
-import { UiSearchInput, UiTableSkeleton } from '@/shared/ui'
-import UiButton from '@/shared/ui/UiButton.vue'
+import { UiButton, UiCard, UiSearchInput, UiStateMessage, UiTableSkeleton } from '@/shared/ui'
 import { useMuatDaftar } from '@/shared/composables/useMuatDaftar'
 
 import { FORM_DIGITAL_ROUTE } from '../routes'
@@ -29,7 +28,11 @@ const loading = ref(true)
 /** CR-267: true hanya sesudah respons daftar berhasil; teks kosong tidak tampil sebelum muat/sesudah galat. */
 const dimuat = ref(false)
 const mengunduh = ref(false)
+/** Galat muat daftar (mengganti tabel + Coba lagi). */
 const error = ref('')
+/** Galat aksi unduh (banner; tabel tetap tampil). */
+const errorAksi = ref('')
+const TH = 'whitespace-nowrap px-6 py-2.5 text-[0.75rem] font-semibold leading-4 tracking-[0.1px] text-v5-text-muted'
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / perPage)))
 
@@ -72,22 +75,22 @@ function simpanBlob(blob: Blob, nama: string): void {
 
 async function unduhXlsx(): Promise<void> {
   mengunduh.value = true
-  error.value = ''
+  errorAksi.value = ''
   try {
     simpanBlob(await formDigitalService.unduhXlsx(props.idForm), `respons-form-digital-${props.idForm}.xlsx`)
   } catch (e) {
-    error.value = isApiError(e) ? e.message : 'Gagal mengunduh XLSX.'
+    errorAksi.value = isApiError(e) ? e.message : 'Gagal mengunduh XLSX.'
   } finally {
     mengunduh.value = false
   }
 }
 
 async function unduhBerkas(row: BarisRespons, idPertanyaan: string): Promise<void> {
-  error.value = ''
+  errorAksi.value = ''
   try {
     simpanBlob(await formDigitalService.unduhBerkas(props.idForm, row.id, idPertanyaan), row.jawaban[idPertanyaan] || 'berkas')
   } catch (e) {
-    error.value = isApiError(e) ? e.message : 'Gagal mengunduh berkas.'
+    errorAksi.value = isApiError(e) ? e.message : 'Gagal mengunduh berkas.'
   }
 }
 
@@ -95,75 +98,87 @@ onMounted(() => void load())
 </script>
 
 <template>
-  <section class="page-fill flex flex-col gap-4" data-testid="form-digital-respons">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <UiButton appearance="ghost" size="sm" variant="secondary" :to="{ name: FORM_DIGITAL_ROUTE.KELOLA }">
-          <ArrowLeft class="h-4 w-4" /> Kembali
-        </UiButton>
-        <h1 class="mt-1 text-xl font-semibold text-slate-900">Respons Form Digital</h1>
-        <p class="text-sm text-v5-text-secondary">{{ total }} jawaban masuk.</p>
+  <section class="page-fill flex flex-col" data-testid="form-digital-respons">
+    <UiCard glass fill flush>
+      <template #header>
+        <div class="flex items-center gap-3">
+          <UiButton variant="secondary" :to="{ name: FORM_DIGITAL_ROUTE.KELOLA }" data-testid="form-digital-kembali"><ArrowLeft class="h-4 w-4" aria-hidden="true" /> Kembali</UiButton>
+          <h1 class="text-[1.0625rem] font-semibold leading-[1.625rem] tracking-[-0.25px] text-v5-text">Respons Form Digital</h1>
+        </div>
+      </template>
+      <template #actions>
+        <UiButton variant="secondary" :loading="mengunduh" data-testid="form-digital-unduh-xlsx" @click="unduhXlsx"><Download class="h-4 w-4" aria-hidden="true" /> Unduh XLSX</UiButton>
+      </template>
+
+      <p class="px-5 pt-2 text-[0.875rem] leading-[1.375rem] text-v5-text-secondary">{{ total }} jawaban masuk.</p>
+
+      <div class="px-5 pb-4 pt-3">
+        <UiSearchInput v-model="cari" placeholder="Cari nama atau NIP" aria-label="Cari nama atau NIP" label="Cari nama atau NIP" />
       </div>
-      <UiButton appearance="outline" :loading="mengunduh" data-testid="form-digital-unduh-xlsx" @click="unduhXlsx">
-        <Download class="h-4 w-4" /> Unduh XLSX
-      </UiButton>
-    </div>
 
-    <p v-if="error" class="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ error }}</p>
+      <p v-if="errorAksi" class="mx-5 mb-3 rounded-v5-md bg-danger-soft px-3 py-2 text-[0.8125rem] text-danger-strong" role="alert">{{ errorAksi }}</p>
 
-    <div class="flex flex-wrap gap-3 rounded-lg border border-slate-200 bg-white p-3">
-      <UiSearchInput v-model="cari" placeholder="Cari nama atau NIP" aria-label="Cari nama atau NIP" class="w-64" />
-    </div>
-
-    <div class="table-fill overflow-x-auto rounded-lg border border-slate-200 bg-white">
-      <table class="min-w-full text-sm">
-        <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
-          <tr>
-            <th class="px-4 py-3">Unit</th>
-            <th class="px-4 py-3">Satker</th>
-            <th class="px-4 py-3">Nama</th>
-            <th class="px-4 py-3">NIP</th>
-            <th v-for="k in kolom" :key="k.id" class="px-4 py-3" :data-testid="`form-digital-kolom-${k.id}`">{{ k.label }}</th>
-            <th class="px-4 py-3">Waktu Isi (WIB)</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-slate-100">
-          <tr v-if="loading">
-            <td :colspan="kolom.length + 5" class="p-0"><UiTableSkeleton :rows="6" :cols="kolom.length + 5" /></td>
-          </tr>
-          <!-- CR-267: kosong hanya sesudah respons berhasil. -->
-          <tr v-else-if="dimuat && items.length === 0">
-            <td :colspan="kolom.length + 5" class="px-4 py-8 text-center text-slate-500">Belum ada jawaban.</td>
-          </tr>
-          <tr v-for="row in items" v-else :key="row.id" :data-testid="`form-digital-respons-${row.id}`">
-            <td class="px-4 py-3 text-slate-600">{{ row.unit || '—' }}</td>
-            <td class="px-4 py-3 text-slate-600">{{ row.satker || '—' }}</td>
-            <td class="px-4 py-3 text-slate-800">{{ row.nama }}</td>
-            <td class="whitespace-nowrap px-4 py-3 text-slate-600">{{ row.nip }}</td>
-            <td v-for="k in kolom" :key="k.id" class="whitespace-pre-line px-4 py-3 text-slate-700">
-              <button
-                v-if="row.berkas.includes(k.id)"
-                type="button"
-                class="inline-flex items-center gap-1 text-brand-link hover:underline"
-                :data-testid="`form-digital-berkas-${row.id}-${k.id}`"
-                @click="unduhBerkas(row, k.id)"
-              >
-                <Paperclip class="h-4 w-4" aria-hidden="true" />{{ row.jawaban[k.id] }}
-              </button>
-              <template v-else>{{ row.jawaban[k.id] || '—' }}</template>
-            </td>
-            <td class="whitespace-nowrap px-4 py-3 text-slate-600">{{ row.diisi_at }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <div class="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
-      <span>{{ total }} data · halaman {{ page }} dari {{ totalPages }}</span>
-      <div class="flex gap-1">
-        <button type="button" class="rounded-md border border-slate-300 px-3 py-1.5 disabled:opacity-40" :disabled="page <= 1" @click="goTo(page - 1)">Sebelumnya</button>
-        <button type="button" class="rounded-md border border-slate-300 px-3 py-1.5 disabled:opacity-40" :disabled="page >= totalPages" @click="goTo(page + 1)">Berikutnya</button>
+      <div v-if="loading" class="table-fill" data-testid="form-digital-respons-loading">
+        <UiTableSkeleton :rows="6" :cols="kolom.length + 5" label="Memuat respons form digital" />
       </div>
-    </div>
+      <div v-else-if="error" class="table-fill" data-testid="form-digital-respons-error">
+        <UiStateMessage type="error" :description="error">
+          <template #actions>
+            <UiButton variant="secondary" data-testid="form-digital-respons-retry" @click="load">Coba lagi</UiButton>
+          </template>
+        </UiStateMessage>
+      </div>
+      <!-- CR-267: kosong hanya sesudah respons berhasil. -->
+      <div v-else-if="dimuat && items.length === 0" class="table-fill" data-testid="form-digital-respons-empty">
+        <UiStateMessage :type="cari.trim() !== '' ? 'no-result' : 'no-data'" description="Belum ada jawaban." />
+      </div>
+      <div v-else class="table-fill overflow-x-auto">
+        <table class="min-w-full text-[0.8125rem] leading-5">
+          <thead class="text-left">
+            <tr class="bg-[rgb(29_29_31/0.05)]">
+              <th :class="TH">Unit</th>
+              <th :class="TH">Satker</th>
+              <th :class="TH">Nama</th>
+              <th :class="TH">NIP</th>
+              <th v-for="k in kolom" :key="k.id" :class="TH" :data-testid="`form-digital-kolom-${k.id}`">{{ k.label }}</th>
+              <th :class="TH">Waktu Isi (WIB)</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-v5-border-subtle">
+            <tr v-for="row in items" :key="row.id" class="hover:bg-slate-50" :data-testid="`form-digital-respons-${row.id}`">
+              <td class="px-6 py-3 text-v5-text-secondary">{{ row.unit || '—' }}</td>
+              <td class="px-6 py-3 text-v5-text-secondary">{{ row.satker || '—' }}</td>
+              <td class="px-6 py-3 text-v5-text">{{ row.nama }}</td>
+              <td class="whitespace-nowrap px-6 py-3 text-v5-text-secondary">{{ row.nip }}</td>
+              <td v-for="k in kolom" :key="k.id" class="whitespace-pre-line px-6 py-3 text-v5-text-secondary">
+                <button
+                  v-if="row.berkas.includes(k.id)"
+                  type="button"
+                  class="inline-flex items-center gap-1 rounded-v5-sm text-brand-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
+                  :data-testid="`form-digital-berkas-${row.id}-${k.id}`"
+                  @click="unduhBerkas(row, k.id)"
+                >
+                  <Paperclip class="h-4 w-4" aria-hidden="true" />{{ row.jawaban[k.id] }}
+                </button>
+                <template v-else>{{ row.jawaban[k.id] || '—' }}</template>
+              </td>
+              <td class="whitespace-nowrap px-6 py-3 text-v5-text-secondary">{{ row.diisi_at }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div
+        v-if="!error && (total > 0 || (loading && dimuat))"
+        class="flex flex-wrap items-center justify-between gap-2 border-t border-v5-border-subtle px-6 py-3 text-[0.8125rem] leading-5 text-v5-text-muted"
+        data-testid="form-digital-respons-pagination"
+      >
+        <span>{{ total }} data · halaman {{ page }} dari {{ totalPages }}</span>
+        <div class="flex gap-2">
+          <UiButton variant="secondary" :disabled="page <= 1 || loading" @click="goTo(page - 1)">Sebelumnya</UiButton>
+          <UiButton variant="secondary" :disabled="page >= totalPages || loading" @click="goTo(page + 1)">Berikutnya</UiButton>
+        </div>
+      </div>
+    </UiCard>
   </section>
 </template>
