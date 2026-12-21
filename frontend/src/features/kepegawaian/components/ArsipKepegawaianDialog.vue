@@ -6,6 +6,9 @@
  *    lalu unggah; unggah/hapus role 1, 3 (lingkup), 2/6/7 milik sendiri; jpg/jpeg/png/pdf 5 MB;
  *  - Arsip Status (kode 37): nama arsip opsional; unggah/hapus role 1.
  * Lihat & unduh: siapa pun yang boleh melihat pegawai. Server tetap menegakkan hak & lingkup.
+ *
+ * CR-350 (Kelola Data V2, Figma `2986:*` / `2952:*`): kerangka disamakan dengan `UiFormDialog` V5 — latar blur, sudut V5,
+ * tombol × bulat abu. Isi, alur, dan teks tetap main.
  */
 import { X } from 'lucide-vue-next'
 import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
@@ -76,9 +79,9 @@ const isianStatus = computed<Record<string, string>>(() => {
 <template>
   <UiDialogRoot :open="open" :dirty="false" @update:open="emit('update:open', $event)">
     <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
+      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/20 backdrop-blur-[6px]" />
       <UiDialogContent
-        class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-4xl -translate-x-1/2 -translate-y-1/2 space-y-6 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
+        class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-4xl -translate-x-1/2 -translate-y-1/2 space-y-6 overflow-y-auto rounded-v5-xl border border-white/75 bg-white p-6 shadow-v5-glass-thick focus:outline-none"
         data-testid="arsip-kepegawaian"
       >
         <div class="flex items-start justify-between gap-3">
@@ -86,7 +89,7 @@ const isianStatus = computed<Record<string, string>>(() => {
             <DialogTitle class="text-h5 text-slate-900">Arsip Data Umum</DialogTitle>
             <DialogDescription class="text-body2 text-slate-500">{{ nama }} ({{ nip }})</DialogDescription>
           </div>
-          <DialogClose class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Tutup">
+          <DialogClose class="-mr-1 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-100 text-v5-text-muted transition hover:bg-slate-200 hover:text-v5-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2" aria-label="Tutup">
             <X class="h-5 w-5" aria-hidden="true" />
           </DialogClose>
         </div>

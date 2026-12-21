@@ -24,8 +24,8 @@
  * RULE tata letak ikut legacy khusus halaman ini): baris tab diganti tata letak dua kolom — kiri kartu profil vertikal
  * (PegawaiHeaderCard `vertikal`), kanan kartu bertumpuk Data Umum → Data Alamat → Data Keluarga → panel "Riwayat
  * Kepegawaian" yang bisa dibuka-tutup (RiwayatPanel; petak jenis dari descriptor + "Riwayat Perubahan"), lalu bagian jenis
- * terpilih di bawah panel. Alamat & Keluarga tampil sebagai kartu DAN tetap ada sebagai jenis di panel. `?tab=<jenis>` membuka
- * panel + jenis yang sama; tanpa `tab` / `tab=data-umum` / jenis tak dikenal = panel tertutup tanpa pilihan. Kunci pengajuan
+ * terpilih di bawah panel. Alamat & Keluarga tampil sebagai kartu DAN tetap ada sebagai jenis di panel. `?tab=<jenis>` =
+ * bagian jenis itu tampil (panel tertutup, "Dipilih: …", CR-350); tanpa `tab` / `tab=data-umum` / jenis tak dikenal = tanpa pilihan. Kunci pengajuan
  * per field (CR-228), proses, hak cetak (CR-299), `?edit=data-umum` tetap.
  */
 import { ArrowLeft, Check, LifeBuoy, PencilLine, RotateCw, X } from 'lucide-vue-next'
@@ -100,7 +100,9 @@ async function cetak(jenis: 'data-umum' | 'drh'): Promise<void> {
   try {
     simpanBerkas(jenis === 'drh' ? await pegawaiService.drh(detail.value.nip) : await pegawaiService.dataUmum(detail.value.nip))
   } catch (error) {
-    toast.error(`Gagal mencetak ${jenis === 'drh' ? 'DRH' : 'Data Umum'}: ${describeApiError(error).message}`)
+    // CR-350 (QA Cetak `3222:16575`): toast galat berjudul "Gagal mencetak <jenis>"; isi tetap teks main.
+    const label = jenis === 'drh' ? 'DRH' : 'Data Umum'
+    toast.error(`Gagal mencetak ${label}: ${describeApiError(error).message}`, { title: `Gagal mencetak ${label}` })
   } finally {
     mencetak.value = false
   }
@@ -110,7 +112,7 @@ const canDelete = computed(() => role.value === Role.SUPER_ADMIN)
 const riwayatTabs = computed(() => tabsFromDescriptors(detail.value?.tabs ?? []))
 /** CR-348: isi panel Riwayat — jenis dari descriptor (urutan backend) + "Riwayat Perubahan" bila boleh. */
 const menus = computed<RiwayatMenu[]>(() => [
-  ...riwayatTabs.value.map((t) => ({ key: t.descriptor.jenis, label: t.descriptor.label })),
+  ...riwayatTabs.value.map((t) => ({ key: t.descriptor.jenis, label: t.descriptor.label, bisaTambah: t.descriptor.can_create })),
   ...(detail.value?.aksi?.lihat_riwayat_perubahan ? [{ key: RIWAYAT_PERUBAHAN, label: 'Riwayat Perubahan' }] : []),
 ])
 
@@ -128,15 +130,15 @@ const activeTab = computed(() => riwayatTabs.value.find((t) => t.descriptor.jeni
 const tabAlamat = computed(() => riwayatTabs.value.find((t) => t.descriptor.jenis === 'alamat') ?? null)
 const tabKeluarga = computed(() => riwayatTabs.value.find((t) => t.descriptor.jenis === 'keluarga') ?? null)
 
-/** CR-348: panel Riwayat terbuka; jenis terpilih (dari klik atau `?tab=`) selalu membuka panel. */
+/**
+ * CR-350 (Q-350-2, ikut frame `2909:182431`): buka/tutup panel Riwayat tidak mengubah `?tab`; memilih jenis menutup panel
+ * dan menampilkan bagiannya di bawah panel (kepala panel bersubjudul "Dipilih: …"). `?tab=<jenis>` = bagian tampil, panel
+ * tertutup.
+ */
 const panelBuka = ref(false)
-watch(tab, (t) => {
-  if (t !== DATA_UMUM) panelBuka.value = true
-}, { immediate: true })
-function ubahPanel(buka: boolean): void {
-  panelBuka.value = buka
-  // Menutup panel = tanpa pilihan; URL tetap mencerminkan keadaan (`?tab` dibuang ke data-umum).
-  if (!buka && tab.value !== DATA_UMUM) tab.value = DATA_UMUM
+function pilihJenis(key: string): void {
+  tab.value = key
+  panelBuka.value = false
 }
 
 let requestId = 0
@@ -316,6 +318,7 @@ const crumbs = computed(() => [
               :can-koreksi-nip="detail.aksi?.koreksi_nip ?? false"
               :can-buka-arsip="canBukaArsip"
               :deleting="busyDelete"
+              :printing="mencetak"
               vertikal
               :print-kinds="['data-umum', 'drh']"
               @koreksi-nip="koreksiOpen = true"
@@ -382,7 +385,7 @@ const crumbs = computed(() => [
               <RiwayatTabHost :key="`${detail.nip}-kartu-keluarga`" :nip="detail.nip" :descriptor="tabKeluarga.descriptor" :config="tabKeluarga.config" />
             </div>
 
-            <RiwayatPanel v-if="menus.length > 0" v-model="tab" :open="panelBuka" :menus="menus" @update:open="ubahPanel" />
+            <RiwayatPanel v-if="menus.length > 0" v-model:open="panelBuka" :model-value="tab" :menus="menus" @update:model-value="pilihJenis" />
 
             <div
               v-if="tab !== DATA_UMUM"

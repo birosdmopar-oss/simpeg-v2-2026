@@ -248,9 +248,9 @@ describe('DetailPegawaiPage — tab dari descriptor', () => {
     expect(wrapper.find('[data-testid="riwayat-section-pendidikan"]').exists()).toBe(true)
   })
 
-  it('?tab=lkh membuka panel + tab non-engine LKH (GET lkh?nip=, MAKE-014); ?tab yang tidak ada di descriptor → panel tertutup tanpa pilihan', async () => {
+  it('?tab=lkh memilih tab non-engine LKH (GET lkh?nip=, MAKE-014; panel tertutup "Dipilih", CR-350); ?tab yang tidak ada di descriptor → tanpa pilihan', async () => {
     const lkh = await mountDetail(`/pegawai/${NIP}?tab=lkh`)
-    expect(lkh.wrapper.get('[data-testid="riwayat-panel-toggle"]').attributes('aria-expanded')).toBe('true')
+    expect(lkh.wrapper.get('[data-testid="riwayat-panel-toggle"]').attributes('aria-expanded')).toBe('false')
     expect(lkh.wrapper.get('[role="tab"][aria-selected="true"]').text()).toBe('Laporan Kerja Harian')
     expect(lkh.wrapper.find('[data-testid="riwayat-belum-tersedia"]').exists()).toBe(false)
     expect(lkh.wrapper.find('[data-testid="lkh-tab-table"]').exists()).toBe(true)

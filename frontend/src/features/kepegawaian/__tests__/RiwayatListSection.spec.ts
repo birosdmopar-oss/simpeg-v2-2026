@@ -263,19 +263,20 @@ describe('RiwayatListSection — hak dari descriptor & menu ⋮', () => {
     const wrapper = await mountTab({ can_process: true })
     expect(wrapper.find('[data-testid="riwayat-add"]').exists()).toBe(true)
     const items = await rowMenuActions(wrapper, 'riwayat-actions-2')
-    expect(items.map((i) => i.label)).toEqual(['Edit', 'Setujui', 'Tolak', 'Hapus'])
+    // CR-350 (Q-350-1): "Lihat detail" sesudah Edit.
+    expect(items.map((i) => i.label)).toEqual(['Edit', 'Lihat detail', 'Setujui', 'Tolak', 'Hapus'])
     expect(items.at(-1)?.danger).toBe(true)
     expect(wrapper.get('[data-testid="riwayat-actions-2"]').attributes('aria-label')).toBe('Aksi untuk S1')
   })
 
   it('jenis berlampiran: item Lampiran sesudah Setujui/Tolak, sebelum Hapus', async () => {
     const wrapper = await mountTab({ can_process: true }, ujiBerlampiran)
-    expect((await rowMenuActions(wrapper, 'riwayat-actions-2')).map((i) => i.label)).toEqual(['Edit', 'Setujui', 'Tolak', 'Lampiran', 'Hapus'])
+    expect((await rowMenuActions(wrapper, 'riwayat-actions-2')).map((i) => i.label)).toEqual(['Edit', 'Lihat detail', 'Setujui', 'Tolak', 'Lampiran', 'Hapus'])
   })
 
   it('baris Disetujui: Setujui/Tolak tidak tampil', async () => {
     const wrapper = await mountTab({ can_process: true })
-    expect((await rowMenuActions(wrapper, 'riwayat-actions-1')).map((i) => i.key)).toEqual(['edit', 'hapus'])
+    expect((await rowMenuActions(wrapper, 'riwayat-actions-1')).map((i) => i.key)).toEqual(['edit', 'detail', 'hapus'])
   })
 
   it('tanpa hak apa pun: tanpa tombol tambah dan tanpa kolom Aksi (jenis tanpa lampiran)', async () => {
@@ -287,12 +288,12 @@ describe('RiwayatListSection — hak dari descriptor & menu ⋮', () => {
 
   it('lihat saja pada jenis berlampiran: menu hanya Lampiran (unduh arsip)', async () => {
     const wrapper = await mountTab({ can_create: false, can_edit: false, can_delete: false, can_process: false }, ujiBerlampiran)
-    expect((await rowMenuActions(wrapper, 'riwayat-actions-1')).map((i) => i.key)).toEqual(['lampiran'])
+    expect((await rowMenuActions(wrapper, 'riwayat-actions-1')).map((i) => i.key)).toEqual(['detail', 'lampiran'])
   })
 
   it('hanya can_process: menu berisi Setujui/Tolak saja', async () => {
     const wrapper = await mountTab({ can_create: false, can_edit: false, can_delete: false, can_process: true })
-    expect((await rowMenuActions(wrapper, 'riwayat-actions-2')).map((i) => i.key)).toEqual(['setujui', 'tolak'])
+    expect((await rowMenuActions(wrapper, 'riwayat-actions-2')).map((i) => i.key)).toEqual(['detail', 'setujui', 'tolak'])
   })
 })
 
@@ -723,7 +724,7 @@ describe('RiwayatListSection — opsi ref MAKE-007 (filter, induk tetap, LAIN-LA
   it('keluarga: item ⋮ Anak (sesudah Lampiran) membuka dialog anak', async () => {
     svc.list.mockResolvedValue([{ id_riwayat_keluarga: 5, status: 0, nama_pasangan: 'Pasangan', urutan_perkawinan: 1 }])
     const wrapper = await mountTab({ can_process: true }, keluarga)
-    expect((await rowMenuActions(wrapper, 'riwayat-actions-5')).map((i) => i.key)).toEqual(['edit', 'setujui', 'tolak', 'lampiran', 'anak', 'hapus'])
+    expect((await rowMenuActions(wrapper, 'riwayat-actions-5')).map((i) => i.key)).toEqual(['edit', 'detail', 'setujui', 'tolak', 'lampiran', 'anak', 'hapus'])
   })
 
   it('diklat: respons opsi lama tidak menimpa yang baru; nilai turunan dikosongkan sinkron saat pemicu berubah', async () => {

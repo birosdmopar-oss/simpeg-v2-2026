@@ -2,7 +2,7 @@
  * CR-348 — Kelola Data V2 (Figma "Flow 01 V2 · Biodata collapsible" `2897:181201`, putusan Horii 21-12 §5.5):
  * - dua kolom: kartu profil vertikal (kiri) + kartu Data Umum / Data Alamat / Data Keluarga + panel "Riwayat Kepegawaian";
  * - panel bisa dibuka-tutup (`aria-expanded`), petak jenis = tablist/tab dengan roving tabindex + panah/Home/End;
- * - `?tab=<jenis>` membuka panel + jenis yang sama; menutup panel = tanpa pilihan (`?tab=data-umum`);
+ * - `?tab=<jenis>` = bagian jenis itu tampil, panel tertutup "Dipilih: …" (CR-350); buka/tutup panel tidak mengubah ?tab;
  * - Alamat & Keluarga tampil sebagai kartu DAN tetap ada sebagai jenis di panel;
  * - memuat = kerangka dua kolom.
  */
@@ -101,38 +101,48 @@ describe('Kelola Data V2 — tata letak', () => {
 })
 
 describe('Kelola Data V2 — panel Riwayat Kepegawaian', () => {
-  it('kepala panel membuka/menutup (aria-expanded + aria-controls); menutup membuang pilihan dari ?tab', async () => {
+  it('CR-350 (Q-350-2): kepala panel membuka/menutup (aria-expanded + aria-controls) tanpa mengubah ?tab; memilih petak menutup panel', async () => {
     const { wrapper, router } = await pasang()
     const toggle = () => wrapper.get('[data-testid="riwayat-panel-toggle"]')
     expect(toggle().attributes('aria-expanded')).toBe('false')
     expect(toggle().attributes('aria-controls')).toBe(wrapper.get('[data-testid="riwayat-panel-isi"]').attributes('id'))
     await toggle().trigger('click')
     expect(toggle().attributes('aria-expanded')).toBe('true')
+    expect(router.currentRoute.value.query.tab).toBeUndefined()
 
     await petak(wrapper)[0].trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.query.tab).toBe('pendidikan')
+    expect(toggle().attributes('aria-expanded')).toBe('false')
+    expect(wrapper.get('[data-testid="riwayat-panel-jumlah"]').text()).toBe('Dipilih: Riwayat Pendidikan')
     const isi = wrapper.get('[data-testid="riwayat-terpilih"]')
     expect(isi.attributes('role')).toBe('tabpanel')
     expect(isi.attributes('aria-labelledby')).toBe(petak(wrapper)[0].attributes('id'))
     expect(petak(wrapper)[0].attributes('aria-controls')).toBe(isi.attributes('id'))
 
+    // Buka lalu tutup lagi: pilihan dan ?tab tetap.
+    await toggle().trigger('click')
     await toggle().trigger('click')
     await flushPromises()
-    expect(toggle().attributes('aria-expanded')).toBe('false')
-    expect(router.currentRoute.value.query.tab).toBe('data-umum')
-    expect(wrapper.find('[data-testid="riwayat-terpilih"]').exists()).toBe(false)
+    expect(router.currentRoute.value.query.tab).toBe('pendidikan')
+    expect(wrapper.find('[data-testid="riwayat-terpilih"] [data-testid="riwayat-section-pendidikan"]').exists()).toBe(true)
   })
 
-  it('?tab=<jenis> membuka panel + jenis yang sama (tautan notifikasi/arsip)', async () => {
-    const { wrapper } = await pasang(`/pegawai/${NIP}?tab=jabatan`)
-    expect(wrapper.get('[data-testid="riwayat-panel-toggle"]').attributes('aria-expanded')).toBe('true')
-    expect(wrapper.get('[role="tab"][aria-selected="true"]').text()).toBe('Riwayat Jabatan')
-    expect(wrapper.find('[data-testid="riwayat-terpilih"] [data-testid="riwayat-section-jabatan"]').exists()).toBe(true)
+  it.each([
+    ['jabatan', 'Riwayat Jabatan', 'riwayat-section-jabatan'],
+    ['alamat', 'Data Alamat', 'riwayat-section-alamat'],
+    ['keluarga', 'Riwayat Keluarga', 'riwayat-section-keluarga'],
+  ])('tautan notifikasi/arsip ?tab=%s → bagian jenis itu tampil, panel tertutup "Dipilih: …"', async (jenis, label, testid) => {
+    const { wrapper } = await pasang(`/pegawai/${NIP}?tab=${jenis}`)
+    expect(wrapper.get('[data-testid="riwayat-panel-toggle"]').attributes('aria-expanded')).toBe('false')
+    expect(wrapper.get('[data-testid="riwayat-panel-jumlah"]').text()).toBe(`Dipilih: ${label}`)
+    expect(wrapper.get('[role="tab"][aria-selected="true"]').text()).toBe(label)
+    expect(wrapper.find(`[data-testid="riwayat-terpilih"] [data-testid="${testid}"]`).exists()).toBe(true)
   })
 
   it('keyboard: roving tabindex, panah kanan/bawah/kiri, Home/End memindah fokus; Enter memilih', async () => {
     const { wrapper, router } = await pasang(`/pegawai/${NIP}?tab=jabatan`)
+    await wrapper.get('[data-testid="riwayat-panel-toggle"]').trigger('click')
     const t = () => petak(wrapper)
     expect(t().map((x) => x.attributes('tabindex'))).toEqual(['-1', '0', '-1', '-1'])
     ;(t()[1].element as HTMLElement).focus()

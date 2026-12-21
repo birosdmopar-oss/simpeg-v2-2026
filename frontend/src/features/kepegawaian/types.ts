@@ -72,6 +72,8 @@ export interface RiwayatTabDescriptor {
 export interface RiwayatMenu {
   key: string
   label: string
+  /** CR-350: lencana "Bisa tambah" di popover Cari riwayat (descriptor `can_create`). */
+  bisaTambah?: boolean
 }
 
 /** Body `POST pegawai/{nip}/riwayat/{jenis}/{id}/process`. */

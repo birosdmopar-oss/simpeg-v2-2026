@@ -15,7 +15,7 @@
  * nama + status di tengah, NIP / Jenis Pegawai / Tanggal Lahir berlabel, QR NIP, lalu tombol bertumpuk selebar kartu
  * (Arsip Data Umum primer, Arsip garis, Cetak garis + ⋯). Isi, hak, ikon, testid, dan menu tetap sama.
  */
-import { Calendar, Folder, FolderOpen, IdCard, MoreHorizontal, PencilLine, Trash2, Upload, UserRound } from 'lucide-vue-next'
+import { Calendar, ChevronDown, Folder, FolderOpen, IdCard, MoreHorizontal, PencilLine, Trash2, Upload, UserRound } from 'lucide-vue-next'
 import {
   DropdownMenuContent,
   DropdownMenuItem,
@@ -47,6 +47,8 @@ const props = withDefaults(
     dalamBingkai?: boolean
     /** CR-348: kartu profil vertikal di kolom kiri Kelola Data V2. */
     vertikal?: boolean
+    /** CR-350 (QA Cetak `3222:16122`): cetak sedang diproses → tombol Cetak nonaktif (memuat). */
+    printing?: boolean
   }>(),
   {
     canKoreksiNip: false,
@@ -54,6 +56,7 @@ const props = withDefaults(
     deleting: false,
     printKinds: () => ['data-umum', 'drh'],
     vertikal: false,
+    printing: false,
   },
 )
 
@@ -186,9 +189,10 @@ const menuItem =
       <div v-if="canPrint || canDelete || canKoreksiNip" class="flex items-center gap-2">
         <DropdownMenuRoot v-if="canPrint" :modal="false">
           <DropdownMenuTrigger as-child>
-            <UiButton variant="secondary" appearance="outline" class="min-w-0 flex-1" data-testid="btn-cetak">
+            <UiButton variant="secondary" appearance="outline" class="min-w-0 flex-1" :disabled="printing" :aria-busy="printing || undefined" data-testid="btn-cetak">
               <template #icon-left><Upload class="h-4 w-4" aria-hidden="true" /></template>
               Cetak
+              <ChevronDown class="h-4 w-4" aria-hidden="true" />
             </UiButton>
           </DropdownMenuTrigger>
           <DropdownMenuPortal>

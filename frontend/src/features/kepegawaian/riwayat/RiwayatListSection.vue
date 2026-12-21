@@ -20,7 +20,7 @@
  * simpan/hapus/proses = toast (teks main), badge "Hanya lihat" bila descriptor tidak memberi aksi apa pun, dialog form V5.
  * Pegawai (role 2/6/7) yang menyimpan = pengajuan (alur SelfService, status Menunggu): dikonfirmasi dulu (P-15).
  */
-import { LifeBuoy, Plus } from 'lucide-vue-next'
+import { Eye, LifeBuoy, Plus, RotateCw } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
@@ -55,6 +55,7 @@ import { STATUS_RIWAYAT, STATUS_RIWAYAT_LABELS, type JenisEngine, type RiwayatRo
 import RiwayatFormDialog from './RiwayatFormDialog.vue'
 import BerkasKolomDialog from './BerkasKolomDialog.vue'
 import KeluargaAnakDialog from './KeluargaAnakDialog.vue'
+import RiwayatDetailDialog from './RiwayatDetailDialog.vue'
 import RiwayatLampiranDialog from './RiwayatLampiranDialog.vue'
 import { A, S, type ColumnDef, type FieldDef, type RiwayatJenisConfig } from './riwayat.config'
 import { adaBerkas } from './penandaBerkas'
@@ -99,6 +100,9 @@ const lampiranTersimpan = ref<Record<number, number>>({})
 
 const lampiranRow = ref<RiwayatRow | null>(null)
 const lampiranOpen = ref(false)
+/** CR-350 (Q-350-1): baris yang dibuka di dialog baca-saja "Lihat detail". */
+const detailRow = ref<RiwayatRow | null>(null)
+const detailOpen = ref(false)
 
 const anakRow = ref<RiwayatRow | null>(null)
 const anakOpen = ref(false)
@@ -250,6 +254,8 @@ function rowActions(row: RiwayatRow): RowAction[] {
   const ditinjau = sedangDitinjau(row)
   return [
     { key: 'edit', label: 'Edit', hidden: !canEdit.value, disabled: ditinjau || terkunci(row, props.config.kunciUbahDisetujuiRole) },
+    // CR-350 (putusan Horii Q-350-1): dialog baca-saja, sesudah Edit (AGENTS §1), untuk semua yang boleh melihat jenis.
+    { key: 'detail', label: 'Lihat detail', icon: Eye, hidden: props.config.fields.length === 0 },
     ...approvalRowActions({ canProcess: props.descriptor.can_process, status: rowStatus(row), busy }),
     { key: 'lampiran', label: 'Lampiran', hidden: !hasLampiran.value },
     { key: 'anak', label: 'Anak', hidden: !props.config.kelolaAnak },
@@ -281,6 +287,15 @@ async function muatLampiranTersimpan(row: RiwayatRow): Promise<void> {
   if (editing.value === row) lampiranTersimpan.value = hasil
 }
 
+/** CR-350: chip lampiran di dialog detail → tutup detail, buka dialog Lampiran baris yang sama. */
+function lampiranDariDetail(): void {
+  const row = detailRow.value
+  detailOpen.value = false
+  if (!row) return
+  lampiranRow.value = row
+  lampiranOpen.value = true
+}
+
 function onAction(key: string, row: RiwayatRow): void {
   if (key === 'edit') {
     editing.value = row
@@ -288,6 +303,9 @@ function onAction(key: string, row: RiwayatRow): void {
     lampiranTersimpan.value = {}
     formOpen.value = true
     void muatLampiranTersimpan(row)
+  } else if (key === 'detail') {
+    detailRow.value = row
+    detailOpen.value = true
   } else if (key === 'lampiran') {
     lampiranRow.value = row
     lampiranOpen.value = true
@@ -440,7 +458,8 @@ const failureType = computed<StateMessageType>(() => {
 const bisaCobaLagi = computed(() => failure.value?.kind === 'other' || failure.value?.kind === 'network')
 const bisaHalo = computed(() => bisaCobaLagi.value && auth.role !== null && HALO_ROLES.includes(auth.role))
 
-const TH = 'bg-slate-50 px-5 pb-3 pt-4 align-bottom text-[0.8125rem] font-semibold text-v5-text shadow-[inset_0_-1px_0_rgb(226_232_240)]'
+// CR-350 (Figma `2909:182918`): header tabel riwayat berlatar primary-subtle seperti frame Kelola Data V2.
+const TH = 'bg-brand-secondary px-5 pb-3 pt-4 align-bottom text-[0.8125rem] font-semibold text-v5-text shadow-[inset_0_-1px_0_rgb(226_232_240)]'
 </script>
 
 <template>
@@ -462,7 +481,10 @@ const TH = 'bg-slate-50 px-5 pb-3 pt-4 align-bottom text-[0.8125rem] font-semibo
       <div v-if="failure" class="mt-3 border-t border-slate-200" data-testid="riwayat-failure" :data-kind="failure.kind">
         <UiStateMessage :type="failureType" :title="failure.message" compact>
           <template v-if="bisaCobaLagi" #actions>
-            <UiButton variant="primary" data-testid="riwayat-retry" @click="load">Coba lagi</UiButton>
+            <UiButton variant="primary" data-testid="riwayat-retry" @click="load">
+              <template #icon-left><RotateCw class="h-4 w-4" aria-hidden="true" /></template>
+              Coba lagi
+            </UiButton>
             <UiButton v-if="bisaHalo" variant="primary" appearance="ghost" :to="{ name: 'halo-simpeg' }" data-testid="riwayat-halo">
               <template #icon-left><LifeBuoy class="h-4 w-4" aria-hidden="true" /></template>
               Hubungi Halo Simpeg
@@ -556,6 +578,8 @@ const TH = 'bg-slate-50 px-5 pb-3 pt-4 align-bottom text-[0.8125rem] font-semibo
       :busy="saving"
       @submit="onSubmit"
     />
+
+    <RiwayatDetailDialog v-model:open="detailOpen" :config="config" :row="detailRow" :ada-lampiran="hasLampiran" @lampiran="lampiranDariDetail" />
 
     <RiwayatLampiranDialog
       v-if="lampiranRow"
