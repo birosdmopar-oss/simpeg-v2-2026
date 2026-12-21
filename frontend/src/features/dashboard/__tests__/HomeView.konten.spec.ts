@@ -9,6 +9,11 @@ import { AxiosError } from 'axios'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+// CR-343: kartu Presensi Beranda memanggil layanan presensi; di-mock supaya spec ini tidak membuat request nyata.
+vi.mock('@/features/presensi/services/presensi.service', async (asli) => ({
+  ...(await asli<typeof import('@/features/presensi/services/presensi.service')>()),
+  presensiService: { hariIni: vi.fn(async () => Promise.reject(new Error('tiruan'))), riwayatSaya: vi.fn() },
+}))
 vi.mock('../services/beranda.service', () => ({
   berandaService: { ringkasan: vi.fn(), direktur: vi.fn(), ulangTahun: vi.fn(), fotoUlangTahun: vi.fn(), ringkasanSkl: vi.fn() },
 }))

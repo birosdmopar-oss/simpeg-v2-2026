@@ -79,8 +79,9 @@ onMounted(async () => {
     const bulan = hasil.data.tanggal_lokal.slice(0, 7)
     const r = await simpanSementara(`beranda:presensi:riwayat:${bulan}`, () => presensiService.riwayatSaya(bulan, 1, 31), BERLAKU_PRESENSI_MS)
     riwayat.value = [...r.items].sort((a, b) => b.tgl.localeCompare(a.tgl)).slice(0, JUMLAH_RIWAYAT)
-  } catch (e) {
-    if (import.meta.env.DEV) console.warn('[beranda] presensi gagal dimuat', e)
+  } catch {
+    // Diam: kartu tetap menautkan ke Presensi Saya (tanpa jam dan riwayat). Tanpa log supaya spec yang tidak me-mock
+    // layanan presensi tidak menulis ke konsol sesudah test selesai (lihat src/test/setup.ts).
   } finally {
     memuat.value = false
   }
