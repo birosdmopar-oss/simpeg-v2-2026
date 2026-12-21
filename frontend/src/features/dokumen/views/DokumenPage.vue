@@ -11,13 +11,17 @@
  * XLSX saja (K-1), semua kolom respons ditampilkan, filter per jenis berlabel legacy (`views/hr/document/*.php`): Periode
  * (KP, `periode_kp`), Jenis Pegawai (KGB), Eselon (Alamat), Bulan (Ulang Tahun, bawaan bulan berjalan). Unduhan XLSX
  * mengikuti filter + pencarian + lingkup aktif.
+ *
+ * CR-347 (V5 Fase 7 P6b; Figma belum ada → pola CR-346 Laporan): kepala halaman jadi kartu kaca (judul + ringkasan + Ekspor),
+ * kartu Baperjakat & tabel kaca, header tabel abu muda; galat daftar & data kosong = `UiStateMessage` (galat + "Muat Ulang").
+ * Alur, filter, kolom, dan API tetap.
  */
-import { FileText } from 'lucide-vue-next'
+import { FileText, RefreshCw } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiCard, UiCheckbox, UiExportMenu, UiIconButton, UiNotice, UiPagination, UiSearchInput, UiSelect, UiTextarea, UiTextField, UiTableSkeleton } from '@/shared/ui'
+import { UiButton, UiCard, UiCheckbox, UiExportMenu, UiIconButton, UiNotice, UiPagination, UiSearchInput, UiSelect, UiStateMessage, UiTextarea, UiTextField, UiTableSkeleton } from '@/shared/ui'
 import type { ExportFormat, SelectOption } from '@/shared/ui'
 
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
@@ -307,26 +311,28 @@ async function onAksi(key: string, row: DokumenItem): Promise<void> {
 
 <template>
   <RedesignShell :breadcrumbs="crumbs">
-    <UiNotice v-if="failure" tone="danger" class="mb-4" data-testid="dokumen-failure">{{ failure }}</UiNotice>
+    <UiNotice v-if="failure && data" tone="danger" class="mb-4">{{ failure }}</UiNotice>
     <UiNotice v-if="galatUnduh" tone="warning" dismissible class="mb-4" data-testid="dokumen-unduh-galat" @dismiss="galatUnduh = null">{{ galatUnduh }}</UiNotice>
 
     <!-- Berisi formulir filter dan pilihan baperjakat: menggulir normal, bukan `page-fill` (AGENTS §3.4, CR-069). -->
     <div class="flex flex-col gap-5" data-testid="dokumen-page" :aria-busy="memuat">
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 class="text-h2 font-semibold text-slate-900">{{ judul }}</h1>
-          <p v-if="data?.subjudul" class="text-body2 text-v5-text-secondary" data-testid="dokumen-subjudul">{{ data.subjudul }}</p>
-          <p v-if="data" class="text-body2 text-v5-text-secondary">{{ data.lingkup.nama }} · {{ nf.format(data.total) }} pegawai · Data per {{ periode }}</p>
+      <UiCard glass>
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 class="text-h5 font-semibold text-v5-text">{{ judul }}</h1>
+            <p v-if="data?.subjudul" class="mt-0.5 text-body2 text-v5-text-secondary" data-testid="dokumen-subjudul">{{ data.subjudul }}</p>
+            <p v-if="data" class="mt-0.5 text-body2 text-v5-text-secondary">{{ data.lingkup.nama }} · {{ nf.format(data.total) }} pegawai · Data per {{ periode }}</p>
+          </div>
+          <div class="flex flex-col items-end gap-1">
+            <!-- CR-212: dua format → satu tombol "Ekspor" ber-menu (UiExportMenu); PDF terkunci = item nonaktif + alasan di bawah. -->
+            <UiExportMenu :formats="formatEkspor" :disabled="!data" :loading="mengunduh !== null" testid="dokumen-ekspor" @select="(f) => f !== 'csv' && unduh(f)" />
+            <p v-if="data && alasanPdfTerkunci" class="max-w-sm text-right text-caption text-v5-text-secondary" data-testid="dokumen-pdf-alasan">{{ alasanPdfTerkunci }}</p>
+          </div>
         </div>
-        <div class="flex flex-col items-end gap-1">
-          <!-- CR-212: dua format → satu tombol "Ekspor" ber-menu (UiExportMenu); PDF terkunci = item nonaktif + alasan di bawah. -->
-          <UiExportMenu :formats="formatEkspor" :disabled="!data" :loading="mengunduh !== null" testid="dokumen-ekspor" @select="(f) => f !== 'csv' && unduh(f)" />
-          <p v-if="data && alasanPdfTerkunci" class="max-w-sm text-right text-caption text-v5-text-secondary" data-testid="dokumen-pdf-alasan">{{ alasanPdfTerkunci }}</p>
-        </div>
-      </div>
+      </UiCard>
 
       <!-- CR-288 (B): isian Baperjakat satu kartu ringkas; filter pindah jadi toolbar di kartu tabel; "N pegawai dipilih" di toolbar tabel. -->
-      <UiCard v-if="isBaperjakat" title="Dokumen Baperjakat" data-testid="dokumen-baperjakat">
+      <UiCard v-if="isBaperjakat" glass title="Dokumen Baperjakat" data-testid="dokumen-baperjakat">
         <div class="grid gap-4 md:grid-cols-2">
           <UiTextField
             v-model="bap.judul"
@@ -351,7 +357,7 @@ async function onAksi(key: string, row: DokumenItem): Promise<void> {
         <p v-if="bapErrors.nip" role="alert" class="mt-2 text-caption text-danger" data-testid="dokumen-bap-nip-galat">{{ bapErrors.nip }}</p>
       </UiCard>
 
-      <UiCard :title="`Tabel ${judul}`" :subtitle="isBaperjakat ? 'Daftar pegawai aktif; centang pegawai yang dimasukkan ke dokumen' : hanyaXlsx ? '' : 'Kolom lengkap tersedia di XLSX'" flush fill>
+      <UiCard :title="`Tabel ${judul}`" :subtitle="isBaperjakat ? 'Daftar pegawai aktif; centang pegawai yang dimasukkan ke dokumen' : hanyaXlsx ? '' : 'Kolom lengkap tersedia di XLSX'" glass flush fill>
         <div class="flex min-h-0 flex-1 flex-col gap-4 pb-5">
           <!-- CR-288: filter jadi toolbar tabel (kartu "Filter" terpisah dihapus; hemat tinggi, hierarki satu kartu). -->
           <div class="shrink-0 px-5">
@@ -385,7 +391,7 @@ async function onAksi(key: string, row: DokumenItem): Promise<void> {
             <!-- CR-288 (A): garis header = bayangan inset pada <th> (bukan border <tr> collapse yang tidak ikut sticky → teks baris tampak di atas header). -->
             <table class="w-full min-w-[48rem] border-collapse text-left text-body1" data-testid="dokumen-table">
               <thead>
-                <tr class="text-body2 font-semibold text-slate-900">
+                <tr class="bg-slate-100/80 text-caption font-medium text-v5-text-muted">
                   <th v-if="isBaperjakat" scope="col" :class="TH_GARIS" class="w-10">
                     <UiCheckbox :model-value="semuaHalamanTerpilih" label="Pilih semua di halaman ini" label-sr-only data-testid="dokumen-pilih-halaman" @update:model-value="pilihHalaman" />
                   </th>
@@ -394,7 +400,7 @@ async function onAksi(key: string, row: DokumenItem): Promise<void> {
                   <th scope="col" class="text-right" :class="TH_GARIS">Aksi</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-200">
+              <tbody class="divide-y divide-slate-200/70">
                 <tr v-for="row in items" :key="String(row.nip)" :data-testid="`dokumen-row-${row.nip}`">
                   <td v-if="isBaperjakat" class="px-5 py-3">
                     <UiCheckbox
@@ -408,14 +414,27 @@ async function onAksi(key: string, row: DokumenItem): Promise<void> {
                   <td class="px-5 py-3 tabular-nums">{{ row.no }}</td>
                   <!-- CR-227 R1: teks multi-baris (Alamat Struktural memakai "
 ") ditampilkan per baris. -->
-                  <td v-for="k in kolom" :key="k.key" class="whitespace-pre-line px-5 py-3 text-slate-800">{{ row[k.key] || '—' }}</td>
+                  <td v-for="k in kolom" :key="k.key" class="whitespace-pre-line px-5 py-3 text-v5-text">{{ row[k.key] || '—' }}</td>
                   <td class="px-5 py-3 text-right">
                     <UiIconButton :icon="FileText" :label="`Lihat DRH ${row.nama}`" :testid="`dokumen-drh-${row.nip}`" @click="onAksi('drh', row)" />
                   </td>
                 </tr>
                 <tr v-if="data && items.length === 0">
-                  <td :colspan="kolom.length + (isBaperjakat ? 3 : 2)" class="px-5 py-10 text-center text-slate-500" data-testid="dokumen-empty">
-                    {{ search ? 'Tidak ada pegawai yang cocok' : 'Belum ada data pada lingkup ini' }}
+                  <td :colspan="kolom.length + (isBaperjakat ? 3 : 2)" class="p-0" data-testid="dokumen-empty">
+                    <UiStateMessage :type="search ? 'no-result' : 'no-data'" compact :title="search ? 'Tidak ada pegawai yang cocok' : 'Belum ada data pada lingkup ini'" />
+                  </td>
+                </tr>
+                <tr v-if="!data && !memuat && failure">
+                  <td :colspan="kolom.length + (isBaperjakat ? 3 : 2)" class="p-0">
+                    <UiStateMessage type="error" compact title="Dokumen gagal dimuat">
+                      <template #description><span data-testid="dokumen-failure">{{ failure }}</span></template>
+                      <template #actions>
+                        <UiButton variant="primary" size="sm" data-testid="dokumen-muat-ulang" @click="load">
+                          <template #icon-left><RefreshCw class="h-4 w-4" aria-hidden="true" /></template>
+                          Muat Ulang
+                        </UiButton>
+                      </template>
+                    </UiStateMessage>
                   </td>
                 </tr>
                 <tr v-if="!data && memuat">
