@@ -85,7 +85,7 @@ function pilihPegawai(pilihan: string): void {
       </template>
 
       <div v-if="nip === ''" class="border-t border-white/60 p-5">
-        <div class="max-w-xl"><ArsipPemilihPegawai @pilih="pilihPegawai" /></div>
+        <ArsipPemilihPegawai @pilih="pilihPegawai" />
       </div>
 
       <div v-else class="flex flex-col gap-4 border-t border-white/60 p-5">
