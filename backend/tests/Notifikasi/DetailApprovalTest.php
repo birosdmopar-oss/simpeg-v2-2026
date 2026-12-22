@@ -142,7 +142,9 @@ final class DetailApprovalTest extends DatabaseTestCase
 
         $this->assertSame(["biodata:{$hist}", 'biodata', $hist, 0], [$d['id'], $d['jenis'], $d['id_baris'], $d['status']]);
         $this->assertSame('Andi Uji, S.E.', $d['nama']);
-        $this->assertContains(['field' => 'id_agama', 'label' => 'Agama', 'lama' => '1', 'baru' => '2', 'lama_tampil' => 'Islam', 'baru_tampil' => 'Kristen'], $d['perubahan']);
+        // CR-361: baris ID master tidak dikirim bila namanya ikut berubah.
+        $this->assertContains(['field' => 'agama', 'label' => 'Agama', 'lama' => 'Islam', 'baru' => 'Kristen', 'lama_tampil' => 'Islam', 'baru_tampil' => 'Kristen'], $d['perubahan']);
+        $this->assertNotContains('id_agama', array_column($d['perubahan'], 'field'));
         $this->assertSame([['label' => 'Foto', 'nama_berkas' => 'Foto.png', 'format' => 'png', 'url_unduh' => "/notifikasi/approval/biodata/{$hist}/berkas/foto"]], $d['berkas']);
         $this->assertSame("/biodata/pengajuan/{$hist}/process", $d['tautan']['api_proses']);
         $this->assertTrue($d['aksi']['proses']);
