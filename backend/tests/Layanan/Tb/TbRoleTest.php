@@ -95,6 +95,8 @@ final class TbRoleTest extends DatabaseTestCase
         $this->sebagai($nip, Role::PEGAWAI)->get("api/v1/tb/{$id}/surat")->assertStatus(404);
 
         $this->db->table('riwayat_tb')->where('id_riwayat_tb', $id)->update(['status' => 1] + $this->dataSkTb());
+        $this->sebagai($su, Role::SUPER_ADMIN)->get("api/v1/tb/{$id}/surat")->assertStatus(422);
+        $this->siapkanKabiroUji();
         $surat = $this->sebagai($su, Role::SUPER_ADMIN)->get("api/v1/tb/{$id}/surat");
         $surat->assertStatus(200);
         $this->assertStringStartsWith('%PDF', (string) $surat->response()->getBody());

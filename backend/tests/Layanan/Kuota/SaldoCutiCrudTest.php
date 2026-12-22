@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Layanan\Kuota;
 
+use App\Exceptions\ApiException;
 use App\Exceptions\ForbiddenException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Libraries\Kepegawaian\Scope\PegawaiScope;
+use App\Libraries\Layanan\Cuti\SaldoCuti;
 use App\Libraries\Layanan\Cuti\SaldoCutiService;
 use Tests\Support\Database\Seeds\MasterDataSeeder;
 use Tests\Support\DatabaseTestCase;
@@ -205,6 +207,31 @@ final class SaldoCutiCrudTest extends DatabaseTestCase
         $this->assertSame(['deleted' => true, 'id' => $id], $this->service()->hapus($admin['auth'], $id));
         $this->dontSeeInDatabase('pegawai_sisa_cuti', ['id_pegawai_sisa_cuti' => $id]);
         $this->seeInDatabase('audit_logs', ['entity' => 'pegawai_sisa_cuti', 'event' => 'delete']);
+    }
+
+    public function testUbahDitolak409BilaSaldoBerubahSejakFormDibuka(): void
+    {
+        $p     = $this->buatPemohon(2);
+        $admin = $this->buatPemohon(1);
+        $this->buatSaldo($p['nip'], 2026);
+        $baris = $this->db->table('pegawai_sisa_cuti')->where('nip', $p['nip'])->get()->getRowArray();
+        $id    = (int) $baris['id_pegawai_sisa_cuti'];
+        $awal  = array_intersect_key($baris, array_flip(SaldoCuti::KOLOM));
+
+        // Cuti disetujui sesudah form dibuka: saldo terpotong.
+        $this->db->table('pegawai_sisa_cuti')->where('id_pegawai_sisa_cuti', $id)->update(['sisa_cuti' => (int) $baris['sisa_cuti'] - 3]);
+
+        try {
+            $this->service()->ubah($admin['auth'], $id, $this->isian($p['nip'], ['awal' => $awal]));
+            $this->fail('Harus 409');
+        } catch (ApiException $e) {
+            $this->assertSame([409, SaldoCutiService::PESAN_BERUBAH], [$e->getStatusCode(), $e->getMessage()]);
+        }
+
+        $this->seeInDatabase('pegawai_sisa_cuti', ['id_pegawai_sisa_cuti' => $id, 'sisa_cuti' => (int) $baris['sisa_cuti'] - 3]);
+
+        $awal['sisa_cuti'] = (int) $baris['sisa_cuti'] - 3;
+        $this->assertSame(10, (int) $this->service()->ubah($admin['auth'], $id, $this->isian($p['nip'], ['sisa_cuti' => 10, 'awal' => $awal]))['sisa_cuti']);
     }
 
     public function testRole3HanyaLingkupSendiriDanRoleLainDitolak(): void

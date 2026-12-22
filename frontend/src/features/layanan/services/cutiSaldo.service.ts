@@ -130,7 +130,8 @@ export const cutiSaldoService = {
     }
   },
 
-  async ubah(id: number, payload: SaldoIsian): Promise<void> {
+  /** `awal` = saldo saat form dibuka; server menolak (409) bila sudah berubah (CR-362). */
+  async ubah(id: number, payload: SaldoIsian & { awal?: SaldoIsian }): Promise<void> {
     await api.put(`/cuti/saldo/${id}`, payload)
   },
 

@@ -110,7 +110,7 @@ class CutiService
         $this->wajibRoleRoute($auth);
 
         if (! in_array((int) $auth->role(), self::ROLE_AJUKAN, true)) {
-            return ['jenis_cuti' => [], 'atasan_langsung' => null, 'pyb' => [], 'langkah_tunggal' => false, 'eselon_i' => false, 'saldo' => null, 'tgl_akhir_maks' => null, 'can_create' => false, 'pegawai' => null];
+            return ['jenis_cuti' => [], 'atasan_langsung' => null, 'pyb' => [], 'langkah_tunggal' => false, 'eselon_i' => false, 'saldo' => null, 'tgl_akhir_maks' => null, 'can_create' => false, 'pesan_tidak_bisa' => null, 'pegawai' => null];
         }
 
         $nip    = $this->nipPemohon($auth, $nipQuery, 'nip');
@@ -140,7 +140,9 @@ class CutiService
             'saldo'           => $saldo === null ? null : ['tahun' => $tahun] + $saldo->keBaris() + ['saldo_tahun_ini' => $saldo->total(), 'saldo_tahun_depan' => $saldo->saldoTahunDepan($this->aturan)],
             'tgl_akhir_maks'  => sprintf('%04d-12-31', $tahun + 1),
             'can_create'      => $jenis !== [],
-            'pegawai'         => $this->kartuPegawai($profil),
+            // CR-362: alasan untuk ditampilkan layar.
+            'pesan_tidak_bisa' => $jenis === [] && (int) $profil['id_jenis_pegawai'] === AturanJenisCuti::ID_PTT ? 'PTT tidak memiliki hak cuti.' : null,
+            'pegawai'          => $this->kartuPegawai($profil),
         ];
     }
 

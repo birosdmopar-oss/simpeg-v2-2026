@@ -73,4 +73,13 @@ class IbService extends StudiPengajuanService
     {
         (new SuratIbService($this->koneksi(), $this->lampiran()))->buatDanSimpan($row);
     }
+
+    /**
+     * CR-362: data IB yang sudah disetujui diperbaiki → surat dibuat ulang; unduhan memakai surat terbaru, yang lama tetap
+     * tersimpan sebagai arsip. Tanggal penetapan tetap tanggal persetujuan.
+     */
+    protected function sesudahUbahFinal(array $row): void
+    {
+        (new SuratIbService($this->koneksi(), $this->lampiran()))->buatDanSimpan(['updated_at' => $row['notif_date'] ?? $row['updated_at']] + $row);
+    }
 }

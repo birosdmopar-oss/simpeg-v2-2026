@@ -15,6 +15,8 @@ final class AturanJenisCuti
 {
     public const ID_PNS = 1;
 
+    public const ID_PTT = 2;
+
     public const ID_PPPK = 6;
 
     /** `id_jenis_kp` CPNS (dan kosong) tidak berhak cuti Tahunan [K `L:313-321`]. */
@@ -57,6 +59,11 @@ final class AturanJenisCuti
         bool $adaCutiBesarTahunIni,
         bool $inputAdmin,
     ): array {
+        // CR-362: PTT tidak punya hak cuti (legacy hanya menampilkan PNS dan PPPK di pilihan pegawai, `L_cuti.php:634`).
+        if ($idJenisPegawai === self::ID_PTT) {
+            return [];
+        }
+
         $boleh = array_fill_keys($jenisAktif, true);
         $pppk  = $idJenisPegawai === self::ID_PPPK;
 

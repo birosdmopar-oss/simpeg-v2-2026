@@ -113,13 +113,18 @@ async function simpan(): Promise<void> {
   busy.value = true
   errors.value = {}
   umum.value = ''
+  // CR-362: masa kerja harus hasil hitungan tanggal terbaru; galatnya tampil di kolom tanggal atau kartu masa kerja.
+  if (!(await kalkulator.pastikan())) {
+    busy.value = false
+    return
+  }
   const data: PmkIsian = {
     jenis_pmk: isian.jenis_pmk,
     instansi: isian.instansi,
     tgl_awal: isian.tgl_awal,
     tgl_akhir: isian.tgl_akhir,
-    mker_th: String(kalkulator.hasil.value?.mker_th ?? props.row?.mker_th ?? ''),
-    mker_bl: String(kalkulator.hasil.value?.mker_bl ?? props.row?.mker_bl ?? ''),
+    mker_th: String(kalkulator.hasil.value?.mker_th ?? ''),
+    mker_bl: String(kalkulator.hasil.value?.mker_bl ?? ''),
   }
   if (admin.value) data.nip = isian.nip.trim()
   try {

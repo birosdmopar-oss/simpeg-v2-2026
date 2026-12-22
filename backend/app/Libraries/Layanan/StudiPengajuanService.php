@@ -10,6 +10,7 @@ use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Libraries\Auth\AuthContext;
 use App\Libraries\Kepegawaian\Lampiran\ValidasiBerkas;
+use App\Libraries\Layanan\Studi\AturanStudi;
 use App\Libraries\Layanan\Studi\BerkasStudi;
 use App\Libraries\Layanan\Studi\StatusStudi;
 use App\Libraries\Layanan\Studi\ValidasiStudi;
@@ -64,6 +65,26 @@ abstract class StudiPengajuanService extends LayananStudi
      * @param array<string, mixed> $row baris sesudah update
      */
     abstract protected function efekFinalSetuju(AuthContext $auth, array $row): void;
+
+    /**
+     * Isi baris yang sudah disetujui berubah lewat ubah() (CR-362; IB: surat dibuat ulang) — di dalam transaksi.
+     *
+     * @param array<string, mixed> $row baris sesudah update
+     */
+    protected function sesudahUbahFinal(array $row): void
+    {
+    }
+
+    /**
+     * @param array<string, mixed> $lama
+     * @param array<string, mixed> $baru
+     */
+    private function isiBerubah(array $lama, array $baru): bool
+    {
+        $abaikan = ['updated_at' => 0, 'updated_by' => 0];
+
+        return array_diff_key($lama, $abaikan) != array_diff_key($baru, $abaikan);
+    }
 
     /**
      * Pembersihan sebelum hapus fisik (anak, berkas, efek balik) — di dalam transaksi.
@@ -302,6 +323,8 @@ abstract class StudiPengajuanService extends LayananStudi
                 $this->notifikasiKeputusan($auth, $baru);
             } elseif ((int) $baru['status'] === StatusStudi::PENGAJUAN) {
                 $this->notifikasiPic($auth, $baru, false);
+            } elseif ((int) $baru['status'] === StatusStudi::DISETUJUI && $this->isiBerubah($row, $baru)) {
+                $this->sesudahUbahFinal($baru);
             }
         });
 
@@ -450,6 +473,11 @@ abstract class StudiPengajuanService extends LayananStudi
         $aturan = $this->aturan();
         $hasil  = ValidasiStudi::periksa($this->jenis(), $data, $kirim, $aturan);
         $errors = $hasil['errors'];
+
+        // CR-362: TB yang tetap Disetujui tidak boleh kehilangan data SK walau `status` tidak dikirim.
+        if ($kirim === null && $status === StatusStudi::DISETUJUI && $this->jenis() === AturanStudi::JENIS_TB) {
+            $errors += ValidasiStudi::periksaSk($data + $baris);
+        }
 
         $jenjang = null;
 

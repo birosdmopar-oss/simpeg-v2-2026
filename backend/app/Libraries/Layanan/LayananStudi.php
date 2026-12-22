@@ -437,7 +437,7 @@ abstract class LayananStudi
             return;
         }
 
-        $ids = $this->notif()->kirim($this->jenis(), $id, $tipe, $penerima, $judul, $isi, $reasonNote, $status, "/layanan/{$this->jenis()}/{$id}");
+        $ids = $this->notif()->kirim($this->jenis(), $id, $tipe, $penerima, $judul, $isi, $reasonNote, $status, $this->jenis() === 'pmk' ? "/layanan/pmk/pengajuan/{$id}" : "/layanan/{$this->jenis()}/{$id}");
 
         array_push($this->antreanPush, ...$ids);
     }

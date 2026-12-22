@@ -77,6 +77,17 @@ const HITUNG: HitungLamaCuti = {
 }
 
 const ITEM = { id: 5 } as CutiItem
+const DETAIL_362 = {
+  nip: '198001012005011001',
+  id_jenis_cuti: 1,
+  tgl_mulai: '2026-11-04',
+  tgl_akhir: '2026-11-06',
+  no_telp_saat_cuti: '0811',
+  alamat_saat_cuti: 'Jl. Lama',
+  keterangan: 'Keperluan lama sekali',
+  nip_yang_menyetujui: '196501012000011001',
+  ketua_tim_detail: [],
+}
 
 async function mountDialog(role: number = Role.PEGAWAI, props: { row?: CutiItem | null } = {}) {
   loginAs(role as never)
@@ -433,6 +444,36 @@ describe('CutiFormDialog — role 1 dan ubah', () => {
 
     expect(svc.update).toHaveBeenCalledWith(5, expect.objectContaining({ alamat_saat_cuti: 'Jl. Lama', ketua_tim: ['111'] }), null)
     expect(svc.create).not.toHaveBeenCalled()
+  })
+
+  it('CR-362: Super Admin mengubah — pilihan Status tidak tampil dan tidak dikirim', async () => {
+    svc.detail.mockResolvedValue({ ...DETAIL_362, id: 5 } as unknown as CutiDetail)
+    svc.update.mockResolvedValue({ id: 5 } as CutiItem)
+    await mountDialog(Role.SUPER_ADMIN, { row: ITEM })
+    expect(q('[data-field="status"]')).toBeNull()
+    q('[data-testid="cuti-form"]')?.dispatchEvent(new Event('submit'))
+    await flushPromises()
+    expect(svc.update).toHaveBeenCalledTimes(1)
+    expect(svc.update.mock.calls[0]![1]).not.toHaveProperty('status')
+  })
+
+  it('CR-362: jawaban detail milik baris sebelumnya dibuang saat dialog sudah dibuka untuk baris lain', async () => {
+    let selesaiLama: (d: CutiDetail) => void = () => {}
+    svc.detail.mockImplementationOnce(() => new Promise((r) => (selesaiLama = r)))
+    svc.detail.mockResolvedValueOnce({ ...DETAIL_362, id: 6, alamat_saat_cuti: 'Jl. Baru' } as unknown as CutiDetail)
+    const w = await mountDialog(Role.PEGAWAI, { row: ITEM })
+    await w.setProps({ open: false })
+    await w.setProps({ open: true, row: { id: 6 } as CutiItem })
+    await flushPromises()
+    selesaiLama({ ...DETAIL_362, id: 5, alamat_saat_cuti: 'Jl. Lama' } as unknown as CutiDetail)
+    await flushPromises()
+    expect(q<HTMLInputElement>('[data-testid="cuti-alamat"] input')?.value).toBe('Jl. Baru')
+  })
+
+  it('CR-362: alasan dari server tampil bila tidak ada jenis cuti (PTT)', async () => {
+    svc.opsi.mockResolvedValue({ ...OPSI, jenis_cuti: [], can_create: false, pesan_tidak_bisa: 'PTT tidak memiliki hak cuti.' })
+    await mountDialog()
+    expect(q('[data-testid="cuti-tidak-bisa"]')?.textContent).toContain('PTT tidak memiliki hak cuti.')
   })
 
   it('403 saat memuat opsi tampil sebagai pesan baku', async () => {

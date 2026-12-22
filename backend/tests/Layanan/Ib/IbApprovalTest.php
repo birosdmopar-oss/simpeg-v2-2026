@@ -13,6 +13,7 @@ use App\Libraries\Kepegawaian\Riwayat\AturanLampiran;
 use App\Libraries\Layanan\Ib\IbApprovalService;
 use App\Libraries\Layanan\Ib\IbService;
 use App\Libraries\Layanan\Ib\SuratIbService;
+use App\Libraries\Layanan\PenandaTanganKabiro;
 use App\Libraries\Layanan\PetugasLayananService;
 use App\Libraries\Layanan\Studi\AturanStudi;
 use App\Libraries\Layanan\Studi\BerkasStudi;
@@ -54,6 +55,7 @@ final class IbApprovalTest extends DatabaseTestCase
         [$this->nip, $this->pemohon] = $this->aktorStudi(Role::PPPK, ['id_jenis_pegawai' => 6]);
         [$picNip, $this->pic]        = $this->aktorStudi(Role::PEGAWAI, [], $this->buatSatker());
         $this->jadikanPic($picNip, PetugasLayananService::JENIS_IB);
+        $this->siapkanKabiroUji();
     }
 
     protected function tearDown(): void
@@ -106,6 +108,43 @@ final class IbApprovalTest extends DatabaseTestCase
         $this->assertSame(0, $this->db->table('document_attachment')->where('id_riwayat', BerkasStudi::KODE_SURAT_IB)->countAllResults());
     }
 
+    public function testTanpaPenandaTanganPersetujuanDitolakDanStatusTetap(): void
+    {
+        $this->db->table('web_config')->where('config_name', 'id_jabatan_kabiro_kepegawaian')->delete();
+        service('cacheService')->invalidate(\App\Libraries\MasterData\WebConfigService::CACHE_KEY);
+        $id = $this->ajukan();
+
+        $this->assertSame(['penanda_tangan'], $this->kunci(fn () => $this->setujui($id)));
+        $this->assertSame(0, (int) $this->db->table('riwayat_ib')->where('id_riwayat_ib', $id)->get()->getRow()->status);
+        $this->assertSame(0, $this->jumlahSurat($id));
+    }
+
+    public function testUbahIbDisetujuiMembuatUlangSurat(): void
+    {
+        [, $su] = $this->aktorStudi(Role::SUPER_ADMIN);
+        $id     = $this->ajukan();
+        $this->setujui($id);
+        $this->assertSame(1, $this->jumlahSurat($id));
+
+        (new IbService())->ubah($su, $id, $this->isianStudi(['institusi_pendidikan' => 'Universitas Perbaikan']), []);
+        $this->assertSame(2, $this->jumlahSurat($id), 'surat baru dengan data terbaru; yang lama tetap arsip');
+
+        (new IbService())->ubah($su, $id, $this->isianStudi(['institusi_pendidikan' => 'Universitas Perbaikan']), []);
+        $this->assertSame(2, $this->jumlahSurat($id), 'tanpa perubahan isi: tidak dibuat ulang');
+    }
+
+    public function testPangkatGolonganSuratTanpaKurungKosong(): void
+    {
+        $ttd = new PenandaTanganKabiro($this->db);
+        $this->assertSame('Penata (III/c)', $ttd->pangkatGolongan(['nip' => $this->nip, 'pangkat' => 'Penata', 'gol_ruang' => 'III/c']));
+
+        $this->db->table('pegawai_mutasi_jabatan')->where('nip', $this->nip)->delete();
+        $this->assertSame('-', $ttd->pangkatGolongan(['nip' => $this->nip, 'pangkat' => null, 'gol_ruang' => null]));
+
+        $this->db->table('pegawai_mutasi_jabatan')->insert(['nip' => $this->nip, 'jabatan' => 'Analis', 'tmtsk' => '2024-01-01', 'gol_pppk' => 'IX']);
+        $this->assertSame('Golongan IX', $ttd->pangkatGolongan(['nip' => $this->nip, 'pangkat' => null, 'gol_ruang' => null]));
+    }
+
     public function testTolakWajibAlasan(): void
     {
         $id = $this->ajukan();
@@ -125,6 +164,16 @@ final class IbApprovalTest extends DatabaseTestCase
 
         $this->expectException(ForbiddenException::class);
         (new IbApprovalService())->proses($picTb, $id, ['aksi' => 'tolak', 'reason_note' => 'x']);
+    }
+
+    private function setujui(int $id): void
+    {
+        (new IbApprovalService())->proses($this->pic, $id, ['aksi' => 'setujui', 'no_sk' => 'SK/IB/9', 'tgl_sk' => '2026-10-21', 'ds_ib' => 'Surat Kampus', 'no_ds_ib' => 'K/1']);
+    }
+
+    private function jumlahSurat(int $id): int
+    {
+        return $this->db->table('document_attachment')->where('id_riwayat', BerkasStudi::KODE_SURAT_IB)->where('id_entri', (string) $id)->countAllResults();
     }
 
     private function ajukan(): int

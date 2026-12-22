@@ -4,6 +4,7 @@
  */
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
+import { createMemoryHistory, createRouter, type RouteRecordRaw } from 'vue-router'
 
 import { Role, type RoleCode } from '@/features/auth/types'
 
@@ -48,7 +49,7 @@ describe('routes.layanan.ts', () => {
   it('nama route tetap; halaman cuti dan PMK terdaftar (menu tersembunyi)', () => {
     expect(LAYANAN_ROUTE.STATUS).toBe('layanan-status')
     expect(LAYANAN_ROUTE.CUTI_DETAIL).toBe('layanan-cuti-detail')
-    expect(layananRoutes.map((r) => r.name)).toEqual([
+    expect(layananRoutes.filter((r) => !r.redirect).map((r) => r.name)).toEqual([
       LAYANAN_ROUTE.CUTI,
       LAYANAN_ROUTE.CUTI_DETAIL,
       LAYANAN_ROUTE.CUTI_SALDO,
@@ -63,6 +64,14 @@ describe('routes.layanan.ts', () => {
       LAYANAN_ROUTE.PETUGAS,
       LAYANAN_ROUTE.VERIFIKASI_SURAT_CUTI,
     ])
+  })
+})
+
+describe('CR-362: alamat notifikasi PMK lama', () => {
+  it('/layanan/pmk/:id dialihkan ke halaman detail pengajuan', async () => {
+    const router = createRouter({ history: createMemoryHistory(), routes: layananRoutes.map((r) => (r.redirect ? r : { ...r, component: { template: '<i />' } })) as RouteRecordRaw[] })
+    await router.push('/layanan/pmk/31')
+    expect(router.currentRoute.value.fullPath).toBe('/layanan/pmk/pengajuan/31')
   })
 })
 

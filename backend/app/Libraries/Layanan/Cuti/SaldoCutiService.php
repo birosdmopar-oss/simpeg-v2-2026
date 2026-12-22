@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Libraries\Layanan\Cuti;
 
 use App\Constants\Role;
+use App\Exceptions\ApiException;
 use App\Exceptions\ForbiddenException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
@@ -30,6 +31,8 @@ class SaldoCutiService
     public const TARGET_SEMUA = 1;
 
     public const TARGET_PILIH = 2;
+
+    public const PESAN_BERUBAH = 'Saldo cuti ini sudah berubah sejak form dibuka. Tutup form, lalu buka lagi untuk melihat saldo terbaru.';
 
     public function __construct(
         private readonly BaseConnection $db,
@@ -153,9 +156,49 @@ class SaldoCutiService
             throw new ValidationException('Validasi gagal.', array_map(static fn (string $p): array => [$p], $errors));
         }
 
-        (new PegawaiSisaCutiModel())->update((int) $baris['id_pegawai_sisa_cuti'], $saldo->keBaris() + ['updated_by' => $auth->idPengguna() ?? 0]);
+        $awal = is_array($in['awal'] ?? null) ? $in['awal'] : [];
+        $this->db->transBegin();
+
+        try {
+            $this->tolakBilaBerubah($id, $awal);
+            (new PegawaiSisaCutiModel())->update((int) $baris['id_pegawai_sisa_cuti'], $saldo->keBaris() + ['updated_by' => $auth->idPengguna() ?? 0]);
+
+            if (! $this->db->transStatus()) {
+                throw new \RuntimeException('Saldo cuti gagal disimpan.');
+            }
+
+            $this->db->transCommit();
+        } catch (Throwable $e) {
+            $this->db->transRollback();
+            $this->db->resetTransStatus();
+
+            throw $e;
+        }
 
         return $this->ambil($id);
+    }
+
+    /**
+     * CR-362: `awal` = saldo yang dilihat admin saat form dibuka. Baris dikunci dan dibandingkan supaya potongan cuti yang
+     * terjadi sesudahnya tidak tertimpa → 409.
+     *
+     * @param array<array-key, mixed> $awal kolom saldo => nilai
+     */
+    private function tolakBilaBerubah(int $id, array $awal): void
+    {
+        $sql   = $this->db->table('pegawai_sisa_cuti')->where('id_pegawai_sisa_cuti', $id)->getCompiledSelect() . ' FOR UPDATE';
+        $hasil = $this->db->query($sql);
+        $kini  = $hasil instanceof \CodeIgniter\Database\ResultInterface ? $hasil->getRowArray() : null;
+
+        if ($kini === null) {
+            throw new NotFoundException();
+        }
+
+        foreach (SaldoCuti::KOLOM as $kolom) {
+            if (isset($awal[$kolom]) && is_scalar($awal[$kolom]) && (int) $awal[$kolom] !== (int) $kini[$kolom]) {
+                throw new ApiException(self::PESAN_BERUBAH, 409);
+            }
+        }
     }
 
     /**

@@ -43,6 +43,7 @@ final class LayananTanpaTiketTest extends DatabaseTestCase
     {
         parent::setUp();
         $this->siapkanLayananStudi();
+        $this->siapkanKabiroUji();
         // Layanan notifikasi asli (menulis `inbox`/`inbox_msg`), hanya pengantre push yang tiruan: jalur yang paling rawan
         // tercampur dengan tiket karena keduanya berasal dari inbox legacy (review CR-149 R1).
         Services::injectMock('notifikasiLayanan', new NotifikasiService($this->db, static fn (int $id): bool => true));

@@ -149,6 +149,20 @@ describe('PetugasApprovalFormDialog — V5 (CR-249)', () => {
     expect(wrapper.emitted('update:open')).toBeUndefined()
   })
 
+  it('CR-362: pengisian baris gagal → mengganti Unit Petugas tetap memuat Satker', async () => {
+    vi.mocked(masterService.options).mockImplementation(async (slug) => {
+      if (slug === 'satker') throw { status: 500, message: 'Galat', isNetworkError: false, original: new Error('x') }
+      return [] as never
+    })
+    const wrapper = await mountDialog()
+    expect(q('[data-testid="pa-form-error"]')).not.toBeNull()
+    vi.mocked(masterService.options).mockReset()
+    vi.mocked(masterService.options).mockResolvedValue([] as never)
+    wrapper.findAllComponents(UiSelect).find((s) => s.attributes('data-testid') === 'pa-unit-petugas')!.vm.$emit('update:modelValue', '12')
+    await flushPromises()
+    expect(vi.mocked(masterService.options).mock.calls.some(([slug]) => slug === 'satker')).toBe(true)
+  })
+
   it('Esc menutup dialog (emit update:open false)', async () => {
     const wrapper = await mountDialog()
     q('[data-testid="pa-form-dialog"]')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))

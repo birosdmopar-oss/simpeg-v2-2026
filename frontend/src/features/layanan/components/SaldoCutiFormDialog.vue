@@ -14,6 +14,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 
 import { describeApiError, splitValidationErrors } from '@/features/kepegawaian/services/apiErrors'
+import { isApiError } from '@/lib/axios'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import { FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
 import { UiButton, UiFormDialog, UiNotice, UiSelect, UiTextField } from '@/shared/ui'
@@ -23,7 +24,7 @@ import { cutiSaldoService, type HasilTambahSaldo, type SaldoCuti, type SaldoIsia
 import PegawaiPicker from './PegawaiPicker.vue'
 
 const props = defineProps<{ open: boolean; row: SaldoCuti | null; tahunAwal: number }>()
-const emit = defineEmits<{ 'update:open': [value: boolean]; saved: [hasil: HasilTambahSaldo | null] }>()
+const emit = defineEmits<{ 'update:open': [value: boolean]; saved: [hasil: HasilTambahSaldo | null]; basi: [] }>()
 
 const KOLOM = ['target', 'nip', 'tahun', 'sisa_cuti', 'sisa_cuti_n1', 'sisa_cuti_n2', 'utang_cuti', 'sisa_cuti_ditangguhkan']
 const TARGET_OPSI = [
@@ -106,7 +107,8 @@ async function simpan(): Promise<void> {
   umum.value = ''
   try {
     if (props.row) {
-      await cutiSaldoService.ubah(props.row.id, isianSaldo())
+      const { sisa_cuti, sisa_cuti_n1, sisa_cuti_n2, utang_cuti, sisa_cuti_ditangguhkan } = props.row
+      await cutiSaldoService.ubah(props.row.id, { ...isianSaldo(), awal: { sisa_cuti, sisa_cuti_n1, sisa_cuti_n2, utang_cuti, sisa_cuti_ditangguhkan } })
       emit('saved', null)
     } else {
       const hasil = await cutiSaldoService.tambah({ target: isian.target === '2' ? 2 : 1, ...(isian.target === '2' ? { nip: isian.nip.trim() } : {}), tahun: angka(isian.tahun), ...isianSaldo() })
@@ -114,6 +116,11 @@ async function simpan(): Promise<void> {
     }
     emit('update:open', false)
   } catch (e) {
+    if (isApiError(e) && e.status === 409) {
+      umum.value = e.message
+      emit('basi')
+      return
+    }
     const v = splitValidationErrors(e, KOLOM)
     errors.value = v.fields
     umum.value = v.general.length ? v.general.join(' ') : Object.keys(v.fields).length ? '' : describeApiError(e).message

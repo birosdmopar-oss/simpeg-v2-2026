@@ -71,6 +71,19 @@ final class ValidasiTanggalCutiTest extends CIUnitTestCase
         $this->assertSame(['tgl_akhir' => 'Lama cuti di luar tanggungan negara maksimal 3 tahun.'], $lewat['errors']);
     }
 
+    /**
+     * CR-362: jenis lain (dan jenis yang belum dipilih) ikut dibatasi supaya hitungan tidak menyusun jutaan tanggal.
+     */
+    public function testBatasUmumRentangUntukSakitDanJenisKosong(): void
+    {
+        foreach ([0, 3, 4] as $jenis) {
+            $hasil = ValidasiTanggalCuti::periksa($jenis, '2027-01-10', '2090-12-31', null, self::HARI_INI, self::TAHUN, $this->aturan);
+            $this->assertSame(['tgl_akhir' => 'Rentang cuti maksimal 3 tahun.'], $hasil['errors'], "jenis {$jenis}");
+        }
+
+        $this->assertSame([], ValidasiTanggalCuti::periksa(3, '2027-01-10', '2027-06-10', null, self::HARI_INI, self::TAHUN, $this->aturan)['errors']);
+    }
+
     public function testT7TahunanMaksimal3112TahunBerikutnya(): void
     {
         $ok = ValidasiTanggalCuti::periksa(1, '2028-12-27', '2028-12-31', null, self::HARI_INI, self::TAHUN, $this->aturan);

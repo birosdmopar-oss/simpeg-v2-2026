@@ -18,6 +18,7 @@ use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
  *   acuan + 1 (batas dua tahun kuota, keputusan #6 — tidak diterapkan ke jenis lain karena CLTN sah sampai 3 tahun dan
  *   jenis 2–6 tidak memotong kuota; dicatat untuk reviewer); jenis 5 ≤ `tgl_mulai` + 1 bulan PHP (31-01-2025 →
  *   03-03-2025, inklusif); jenis 6 ≤ `tgl_mulai` + 3 tahun PHP (29-02-2024 → 01-03-2027, inklusif).
+ * Jenis lain juga dibatasi {@see self::batasCltn()} (CR-362).
  * Validasi lain (jenis boleh dipilih, tumpang tindih, kuota, lama 0) ada di pemanggil / `KuotaCuti`.
  */
 final class ValidasiTanggalCuti
@@ -90,6 +91,9 @@ final class ValidasiTanggalCuti
                 $errors['tgl_akhir'] = self::pesanBatasAlasanPenting($aturan);
             } elseif ($jenis === AturanCuti::JENIS_CLTN && $akhir > self::batasCltn($mulai, $aturan)) {
                 $errors['tgl_akhir'] = self::pesanBatasCltn($aturan);
+            } elseif ($akhir > self::batasCltn($mulai, $aturan)) {
+                // CR-362: batas umum = jenis terlama (CLTN), supaya hitungan tidak menyusun jutaan tanggal.
+                $errors['tgl_akhir'] = self::pesanBatasUmum($aturan);
             }
         }
 
@@ -136,6 +140,11 @@ final class ValidasiTanggalCuti
     public static function pesanBatasCltn(AturanCuti $aturan): string
     {
         return "Lama cuti di luar tanggungan negara maksimal {$aturan->maksTahunCltn} tahun.";
+    }
+
+    public static function pesanBatasUmum(AturanCuti $aturan): string
+    {
+        return "Rentang cuti maksimal {$aturan->maksTahunCltn} tahun.";
     }
 
     /**

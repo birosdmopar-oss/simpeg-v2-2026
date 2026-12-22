@@ -177,6 +177,27 @@ describe('PmkFormDialog — simpan', () => {
     expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false])
   })
 
+  it('CR-362: Simpan sebelum jeda kalkulator selesai menunggu hitungan tanggal terbaru', async () => {
+    svc.create.mockResolvedValue(ITEM)
+    await mountForm()
+    await isiDasar()
+    svc.hitungMker.mockResolvedValue({ mker_th: 3, mker_bl: 0, peringatan: null })
+    isi('[data-testid="pmk-tgl-akhir"] input', '2004-01-02')
+    q('[data-testid="pmk-form"]')?.dispatchEvent(new Event('submit'))
+    await flushPromises()
+    expect(svc.hitungMker).toHaveBeenLastCalledWith('2001-01-01', '2004-01-02')
+    expect(svc.create).toHaveBeenCalledWith(expect.objectContaining({ tgl_akhir: '2004-01-02', mker_th: '3', mker_bl: '0' }), {})
+  })
+
+  it('CR-362: hitungan gagal saat mengubah → tidak mengirim masa kerja lama', async () => {
+    svc.hitungMker.mockRejectedValue({ status: 500, message: 'Galat', isNetworkError: false, original: new Error('x') })
+    await mountForm(Role.PEGAWAI, ITEM)
+    q('[data-testid="pmk-form"]')?.dispatchEvent(new Event('submit'))
+    await flushPromises()
+    expect(svc.update).not.toHaveBeenCalled()
+    expect(q('[data-testid="pmk-kalkulator-galat"]')).not.toBeNull()
+  })
+
   it('422 per kolom: tanggal, berkas, dan galat umum; dialog tetap terbuka', async () => {
     svc.create.mockRejectedValue(
       apiError(422, { tgl_awal: ['Tanggal awal harus sebelum TMT CPNS.'], file_kontrak: ['Surat kontrak kerja wajib diunggah.'], file_slip_gaji: ['Slip gaji wajib diunggah.'], lain: ['Tumpang tindih.'] }),

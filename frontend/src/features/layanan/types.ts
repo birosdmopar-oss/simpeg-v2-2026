@@ -173,6 +173,8 @@ export interface CutiOpsi {
   saldo: SaldoCutiOpsi | null
   tgl_akhir_maks: string | null
   can_create: boolean
+  /** CR-362: alasan tidak bisa mengajukan (mis. PTT); null = pesan umum. */
+  pesan_tidak_bisa?: string | null
   /** CR-304: null untuk role yang tidak dapat mengajukan. */
   pegawai: PegawaiCutiOpsi | null
 }

@@ -74,6 +74,7 @@ final class PmkApprovalTest extends DatabaseTestCase
         (new PmkApprovalService())->proses($this->pic, $id, ['aksi' => 'setujui']);
         $this->assertSame(1, (int) $this->baris($id)['status']);
         $this->assertSame('Peninjauan Masa Kerja Selesai', end($this->notif->kirim)['judul']);
+        $this->assertSame("/layanan/pmk/pengajuan/{$id}", end($this->notif->kirim)['url']);
 
         $this->assertSame(0, $this->db->table('riwayat_pmk')->countAllResults(), 'tanpa salin ke riwayat_pmk (D16)');
         $this->assertSame($sebelum, $this->jejakPegawai(), 'pegawai & snapshot masa kerja tidak berubah (D16)');

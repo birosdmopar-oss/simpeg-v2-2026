@@ -88,6 +88,11 @@ export const layananRoutes: RouteRecordRaw[] = [
     meta: { roles: PMK_ROLES, title: 'PMK' },
   },
   {
+    // CR-362: alamat notifikasi PMK lama yang sudah tersimpan.
+    path: '/layanan/pmk/:id(\\d+)',
+    redirect: (to) => ({ name: LAYANAN_ROUTE.PMK_DETAIL, params: { id: to.params.id } }),
+  },
+  {
     path: '/layanan/pmk/pengajuan/:id(\\d+)',
     name: LAYANAN_ROUTE.PMK_DETAIL,
     component: () => import('./views/PmkDetailPage.vue'),

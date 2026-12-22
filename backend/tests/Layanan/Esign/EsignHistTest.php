@@ -144,7 +144,7 @@ final class EsignHistTest extends DatabaseTestCase
         $this->assertSame(['2', '1'], $status);
     }
 
-    public function testKeteranganDipotong255Karakter(): void
+    public function testKeteranganDanUserAgentDipotong255Byte(): void
     {
         ['id' => $id] = $this->cutiFinal();
 
@@ -152,17 +152,20 @@ final class EsignHistTest extends DatabaseTestCase
             public function checkUser(string $nip): array
             {
                 // Jawaban gateway non-galat (sertifikat tidak aktif): pesannya disimpan. Galat 5xx kini pesan generik (review B4a P2).
-                return ['status_code' => '2011', 'message' => str_repeat('x', 400), 'nip' => $nip, 'has_certificate' => false, 'certificate_expires_at' => null];
+                return ['status_code' => '2011', 'message' => str_repeat('x', 254) . str_repeat('é', 100), 'nip' => $nip, 'has_certificate' => false, 'certificate_expires_at' => null];
             }
         };
         $svc = new EsignCutiService($this->db, $this->cutiService(), new SuratCutiService($this->db, $this->lampiranUji), $gateway);
 
         try {
-            $svc->terbitkan($this->admin(), $id, ['passphrase' => self::PASSPHRASE_UJI], null, null);
+            $svc->terbitkan($this->admin(), $id, ['passphrase' => self::PASSPHRASE_UJI], null, str_repeat('é', 300) . "\xFF");
         } catch (ValidationException) {
             // dicatat sebagai percobaan gagal
         }
 
-        $this->assertSame(255, strlen((string) $this->db->table('esign_hist')->where('id_rw', $id)->get()->getRowArray()['keterangan']));
+        // CR-362: TINYTEXT dibatasi byte tanpa memotong huruf multi-byte.
+        $hist = $this->db->table('esign_hist')->where('id_rw', $id)->get()->getRowArray();
+        $this->assertSame(str_repeat('x', 254), $hist['keterangan']);
+        $this->assertSame(str_repeat('é', 127), $hist['user_agent']);
     }
 }

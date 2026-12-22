@@ -138,30 +138,41 @@ function reset(): void {
   })
 }
 
+/** CR-362: jawaban untuk dialog/pegawai yang sudah berganti dibuang. */
+let sesi = 0
+let urutOpsi = 0
+
 async function muatOpsi(nip?: string): Promise<void> {
+  const saya = ++urutOpsi
   memuatOpsi.value = true
   umum.value = ''
   try {
     const o = await cutiService.opsi(nip)
+    if (saya !== urutOpsi) return
     opsi.value = o
     if (!isian.nip_yang_menyetujui && o.pyb.length === 1) isian.nip_yang_menyetujui = o.pyb[0]!.nip
   } catch (e) {
+    if (saya !== urutOpsi) return
     opsi.value = null
     umum.value = describeApiError(e).message
   } finally {
-    memuatOpsi.value = false
+    if (saya === urutOpsi) memuatOpsi.value = false
   }
 }
 
 watch(
   () => props.open,
   async (open) => {
+    const saya = ++sesi
+    urutOpsi++
+    memuatOpsi.value = false
     if (!open) return
     reset()
     const r = props.row
     if (r) {
       try {
         const d = await cutiService.detail(r.id)
+        if (saya !== sesi) return
         Object.assign(isian, {
           nip: d.nip,
           id_jenis_cuti: String(d.id_jenis_cuti),
@@ -175,6 +186,7 @@ watch(
         ketuaTim.value = d.ketua_tim_detail.map((k) => k.nip)
         namaKetua.value = Object.fromEntries(d.ketua_tim_detail.map((k) => [k.nip, k.nama]))
       } catch (e) {
+        if (saya !== sesi) return
         umum.value = describeApiError(e).message
         return
       }
@@ -222,7 +234,8 @@ function isianKirim(): CutiIsian {
   }
   if (admin.value) {
     data.nip = isian.nip.trim()
-    data.status = isian.status
+    // CR-362: status hanya berlaku saat menambah; ubah selalu tetap pengajuan.
+    if (!edit.value) data.status = isian.status
   }
   return data
 }
@@ -285,7 +298,7 @@ const pesan = (k: string): string | undefined => errors.value[k] || kalkulator.g
       <span v-if="!tampilPicker && errors.nip" role="alert" :class="[FORM_WIDE_CLASS, 'text-caption text-danger']" data-testid="cuti-nip-error">{{ errors.nip }}</span>
 
       <UiNotice v-if="opsi && !bisaDiisi" appearance="v5" tone="warning" :class="FORM_WIDE_CLASS" data-testid="cuti-tidak-bisa">
-        Tidak ada jenis cuti yang dapat diajukan untuk pegawai ini.
+        {{ opsi.pesan_tidak_bisa ?? 'Tidak ada jenis cuti yang dapat diajukan untuk pegawai ini.' }}
       </UiNotice>
 
       <template v-if="opsi && bisaDiisi">
@@ -314,7 +327,7 @@ const pesan = (k: string): string | undefined => errors.value[k] || kalkulator.g
         </div>
 
         <UiRadioGroup
-          v-if="admin"
+          v-if="admin && !edit"
           v-model="isian.status"
           label="Status Pengajuan"
           :options="[

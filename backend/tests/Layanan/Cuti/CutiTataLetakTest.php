@@ -116,4 +116,17 @@ final class CutiTataLetakTest extends DatabaseTestCase
             'jenis_kp' => 'CPNS', 'gol' => 'III', 'ruang' => 'a', 'gol_ruang' => 'III/a', 'pangkat' => 'Penata Muda',
         ]);
     }
+
+    /**
+     * CR-362: PTT tidak punya jenis cuti; form menampilkan alasannya.
+     */
+    public function testOpsiPttMemuatAlasanTidakBisaCuti(): void
+    {
+        $a = $this->buatAlurDuaLangkah();
+        $this->db->table('pegawai')->where('nip', $a['pemohon']['nip'])->update(['id_jenis_pegawai' => 2]);
+
+        $opsi = $this->cutiService()->opsi($a['pemohon']['auth'], null);
+
+        $this->assertSame([[], 'PTT tidak memiliki hak cuti.'], [$opsi['jenis_cuti'], $opsi['pesan_tidak_bisa']]);
+    }
 }

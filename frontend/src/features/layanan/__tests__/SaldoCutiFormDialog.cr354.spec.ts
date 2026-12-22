@@ -118,4 +118,18 @@ describe('SaldoCutiFormDialog (CR-354)', () => {
     expect(konfirmasi()).toBeNull()
     expect(svc.ubah).toHaveBeenCalledWith(12, expect.objectContaining({ sisa_cuti: 12, sisa_cuti_n1: 0 }))
   })
+
+  it('CR-362: ubah mengirim saldo awal; 409 menampilkan pesan, dialog tetap terbuka, daftar diminta segar', async () => {
+    svc.ubah.mockRejectedValue({ status: 409, message: 'Saldo cuti ini sudah berubah.', isNetworkError: false, original: new Error('x') })
+    const w = await buka(BARIS)
+    await isi('saldo-sisa', '10')
+    await simpan()
+    expect(svc.ubah).toHaveBeenCalledWith(
+      12,
+      expect.objectContaining({ sisa_cuti: 10, awal: { sisa_cuti: 12, sisa_cuti_n1: 3, sisa_cuti_n2: 0, utang_cuti: 0, sisa_cuti_ditangguhkan: 0 } }),
+    )
+    expect(q('[data-testid="saldo-form"]')!.textContent).toContain('Saldo cuti ini sudah berubah.')
+    expect(w.emitted('basi')).toHaveLength(1)
+    expect(w.emitted('update:open')).toBeUndefined()
+  })
 })

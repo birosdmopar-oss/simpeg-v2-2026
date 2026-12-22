@@ -228,7 +228,7 @@ const statHasil = computed(() =>
         </div>
       </UiCard>
 
-      <SaldoCutiFormDialog v-model:open="formOpen" :row="formRow" :tahun-awal="Number(tahun) || tahunIni" @saved="onTersimpan" />
+      <SaldoCutiFormDialog v-model:open="formOpen" :row="formRow" :tahun-awal="Number(tahun) || tahunIni" @saved="onTersimpan" @basi="muat" />
       <ConfirmDialog
         :open="hapus.open"
         title="Hapus Saldo Cuti"

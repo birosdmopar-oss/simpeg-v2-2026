@@ -32,6 +32,7 @@ final class IbSingleEndNodeTest extends DatabaseTestCase
     {
         parent::setUp();
         $this->siapkanLayananStudi();
+        $this->siapkanKabiroUji();
     }
 
     protected function tearDown(): void

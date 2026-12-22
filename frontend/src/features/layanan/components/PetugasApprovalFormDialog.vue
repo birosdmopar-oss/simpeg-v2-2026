@@ -157,11 +157,12 @@ watch(
           muatMaster('satker', 'satker', isian.id_unit_petugas),
         ])
         await nextTick()
-        mengisiBaris.value = false
       }
     } catch (e) {
       umum.value = describeApiError(e).message
     } finally {
+      // CR-362: juga saat gagal, supaya Group/Unit kembali memuat Sub Group dan Satker.
+      mengisiBaris.value = false
       memuat.value = false
     }
   },

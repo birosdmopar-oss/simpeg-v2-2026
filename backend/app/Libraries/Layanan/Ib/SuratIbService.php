@@ -88,7 +88,7 @@ class SuratIbService
     {
         $ttd    = new PenandaTanganKabiro($this->db);
         $tujuan = $ttd->unitKepegawaian() ?? 'Sekretaris ' . (string) service('webConfigService')->value('nama_kementerian');
-        $html   = view('pdf/surat_ib', ['ib' => $row, 'kabiro' => $ttd->kabiro(), 'tujuan' => $tujuan]);
+        $html   = view('pdf/surat_ib', ['ib' => $row, 'kabiro' => $ttd->wajibKabiro(), 'pangkat' => $ttd->pangkatGolongan($row), 'tujuan' => $tujuan]);
 
         return Pdf::renderer()->render(new DokumenPdf('Surat Izin Belajar ' . (string) $row['nama'], $html, KopDokumen::htmlSurat($this->db), marginAtasKop: 42));
     }

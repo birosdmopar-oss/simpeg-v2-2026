@@ -125,6 +125,12 @@ final class TbCrudTest extends DatabaseTestCase
         $this->assertSame([1, 1, 'SK/TB/001'], [(int) $tb['status'], (int) $tb['show_pl'], $tb['no_sk']]);
         $this->assertSame(2, (int) $this->db->table('pegawai')->where('nip', $nip)->get()->getRow()->id_jenis_status, 'hari ini dalam rentang → Tugas Belajar');
         $this->assertSame(1, $tb['status_penuh']);
+
+        // CR-362: ubah TB yang sudah disetujui tanpa `status` tidak boleh mengosongkan data SK.
+        $id   = (int) $tb['id_riwayat_tb'];
+        $ubah = array_diff_key($isian, ['status' => 0]);
+        $this->assertSame(['no_sk'], $this->kunci($this->galat(fn () => (new TbService())->ubah($su, $id, ['no_sk' => ''] + $ubah, []))));
+        $this->assertSame('SK/TB/001', (new TbService())->ubah($su, $id, $ubah, [])['no_sk']);
     }
 
     public function testRole3HanyaDalamLingkup(): void

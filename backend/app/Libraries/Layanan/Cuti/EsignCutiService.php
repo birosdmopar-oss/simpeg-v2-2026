@@ -461,7 +461,8 @@ class EsignCutiService
     }
 
     /**
-     * Satu baris `esign_hist` per percobaan, di luar transaksi bisnis.
+     * Satu baris `esign_hist` per percobaan, di luar transaksi bisnis. TINYTEXT (`user_agent`, `keterangan`) dibatasi byte:
+     * pencatatan yang gagal melewatkan batas percobaan passphrase (CR-362).
      *
      * @param array<string, mixed> $ttd baris `pegawai` penanda tangan
      */
@@ -483,8 +484,8 @@ class EsignCutiService
             'status'           => $status,
             'status_code'      => $kode !== null && $kode !== '' ? mb_substr($kode, 0, 10) : null,
             'ip_address'       => $ip !== null ? mb_substr($ip, 0, 45) : null,
-            'user_agent'       => $userAgent !== null ? mb_substr($userAgent, 0, 255) : null,
-            'keterangan'       => mb_substr($keterangan, 0, 255),
+            'user_agent'       => $userAgent !== null ? mb_strcut(mb_scrub($userAgent), 0, 255) : null,
+            'keterangan'       => mb_strcut(mb_scrub($keterangan), 0, 255),
             'created_at'       => gmdate('Y-m-d H:i:s'),
         ]);
     }

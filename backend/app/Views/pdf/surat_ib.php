@@ -9,7 +9,8 @@ use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
  * semua nilai di-escape. Kop dari `KopDokumen` (pemanggil).
  *
  * @var array<string, mixed>                                    $ib
- * @var array{nip: string, nama: string, jabatan: string}|null $kabiro
+ * @var string                                                  $pangkat pangkat/golongan siap tampil
+ * @var array{nip: string, nama: string, jabatan: string}      $kabiro
  * @var string                                                  $tujuan unit kepegawaian (tujuan laporan)
  */
 $tgl = static fn (?string $t): string => $t === null || $t === '' ? '' : TanggalBisnis::formatIndonesia(\App\Libraries\Waktu\StempelUtc::tanggalWib($t) ?? substr($t, 0, 10));
@@ -45,7 +46,7 @@ $laporan       = $e($tujuan) . ' u.p. ' . $e($ib['up']) . ($ada($ib['tembusan'] 
 <table class="tabel" width="100%" cellpadding="1">
     <tr><td width="15%">KEPADA</td><td width="3%" style="text-align: center;">:</td><td width="3%">-</td><td width="15%">Nama</td><td width="3%" style="text-align: center;">:</td><td width="61%"><?= $e($ib['nama']) ?></td></tr>
     <tr><td>&nbsp;</td><td>&nbsp;</td><td>-</td><td>NIP</td><td style="text-align: center;">:</td><td><?= $e($ib['nip']) ?></td></tr>
-    <tr><td>&nbsp;</td><td>&nbsp;</td><td>-</td><td>Pangkat/Gol</td><td style="text-align: center;">:</td><td><?= $e($ib['pangkat']) ?> (<?= $e($ib['gol_ruang']) ?>)</td></tr>
+    <tr><td>&nbsp;</td><td>&nbsp;</td><td>-</td><td>Pangkat/Gol</td><td style="text-align: center;">:</td><td><?= $e($pangkat) ?></td></tr>
     <tr><td>&nbsp;</td><td>&nbsp;</td><td>-</td><td>Jabatan</td><td style="text-align: center;">:</td><td><?= $e($ib['jabatan']) ?></td></tr>
     <tr><td>&nbsp;</td><td>&nbsp;</td><td>-</td><td>Satuan Kerja</td><td style="text-align: center;">:</td><td><?= $e($ib['satker']) ?></td></tr>
 </table>

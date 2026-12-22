@@ -9,7 +9,8 @@ use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
  * semua nilai di-escape. Kop dari `KopDokumen` (pemanggil).
  *
  * @var array<string, mixed>                                    $tb
- * @var array{nip: string, nama: string, jabatan: string}|null $kabiro
+ * @var string                                                  $pangkat pangkat/golongan siap tampil
+ * @var array{nip: string, nama: string, jabatan: string}      $kabiro
  * @var string                                                  $tujuan  unit kepegawaian (tujuan laporan)
  */
 $tgl = static fn (?string $t): string => $t === null || $t === '' ? '' : TanggalBisnis::formatIndonesia(\App\Libraries\Waktu\StempelUtc::tanggalWib($t) ?? substr($t, 0, 10));
@@ -42,7 +43,7 @@ $laporan = $e($tujuan) . ' u.p. ' . $e($tb['up']) . (($tb['tembusan'] ?? '') !==
 <table class="tabel" width="100%" cellpadding="1">
     <tr><td width="15%">KEPADA</td><td width="3%" style="text-align: center;">:</td><td width="3%">-</td><td width="15%">Nama</td><td width="3%" style="text-align: center;">:</td><td width="61%"><?= $e($tb['nama']) ?></td></tr>
     <tr><td>&nbsp;</td><td>&nbsp;</td><td>-</td><td>NIP</td><td style="text-align: center;">:</td><td><?= $e($tb['nip']) ?></td></tr>
-    <tr><td>&nbsp;</td><td>&nbsp;</td><td>-</td><td>Pangkat/Gol</td><td style="text-align: center;">:</td><td><?= $e($tb['pangkat']) ?> (<?= $e($tb['gol_ruang']) ?>)</td></tr>
+    <tr><td>&nbsp;</td><td>&nbsp;</td><td>-</td><td>Pangkat/Gol</td><td style="text-align: center;">:</td><td><?= $e($pangkat) ?></td></tr>
     <tr><td>&nbsp;</td><td>&nbsp;</td><td>-</td><td>Jabatan</td><td style="text-align: center;">:</td><td><?= $e($tb['jabatan']) ?></td></tr>
     <tr><td>&nbsp;</td><td>&nbsp;</td><td>-</td><td>Satuan Kerja</td><td style="text-align: center;">:</td><td><?= $e($tb['satker']) ?></td></tr>
 </table>
@@ -53,7 +54,7 @@ $laporan = $e($tujuan) . ' u.p. ' . $e($tb['up']) . (($tb['tembusan'] ?? '') !==
         <td width="79%" style="text-align: justify;">Mengikuti Program Studi <i><?= $e($tb['jurusan_pendidikan']) ?></i> (<?= $e($tb['jenjang_pendidikan_singkat']) ?>) di <i><?= $e($tb['institusi_pendidikan']) ?></i>, dengan ketentuan sebagai berikut :<br/>
             <table class="tabel" width="100%" cellpadding="1">
                 <tr><td width="3%">a.</td><td width="97%" style="text-align: justify;">Biaya selama mengikuti pendidikan ditanggung sepenuhnya oleh <?= $e($tb['lembaga_yang_mendanai']) ?>;</td></tr>
-                <tr><td>b.</td><td style="text-align: justify;">Jangka waktu pendidikan selama <?= $e($tb['lama_tahun']) ?> tahun terhitung mulai tanggal <?= $tgl((string) $tb['tgl_mulai']) ?> s.d. <?= $tgl((string) $tb['tgl_akhir']) ?> dihitung penuh sebagai masa kerja untuk menetapkan gaji dan pensiun, sedangkan gaji aktifnya dibayarkan kepada keluarganya atau yang dikuasakan sesuai ketentuan peraturan yang berlaku;</td></tr>
+                <tr><td>b.</td><td style="text-align: justify;">Jangka waktu pendidikan selama <?= $e(rtrim(rtrim(number_format((float) $tb['lama_tahun'], 2, ',', ''), '0'), ',')) ?> tahun terhitung mulai tanggal <?= $tgl((string) $tb['tgl_mulai']) ?> s.d. <?= $tgl((string) $tb['tgl_akhir']) ?> dihitung penuh sebagai masa kerja untuk menetapkan gaji dan pensiun, sedangkan gaji aktifnya dibayarkan kepada keluarganya atau yang dikuasakan sesuai ketentuan peraturan yang berlaku;</td></tr>
                 <tr><td>c.</td><td style="text-align: justify;">Kepada yang bersangkutan dibebaskan dari tugas sehari-hari untuk menyelesaikan pendidikan sesuai jadwal yang telah ditentukan;</td></tr>
                 <tr><td>d.</td><td style="text-align: justify;">Secara periodik 6 (enam) bulan sekali wajib membuat laporan secara tertulis hasil yang dicapai, dengan melampirkan Kartu Hasil Studi (KHS), dan disampaikan kepada <?= $laporan ?></td></tr>
             </table>

@@ -74,6 +74,7 @@ final class IbRoleTest extends DatabaseTestCase
         [$nip, $auth]   = $this->aktorStudi(Role::PPPK, ['id_jenis_pegawai' => 6]);
         [$picNip, $pic] = $this->aktorStudi(Role::PEGAWAI);
         $this->jadikanPic($picNip, PetugasLayananService::JENIS_IB);
+        $this->siapkanKabiroUji();
         $id = (int) (new IbService())->tambah($auth, $this->isianStudi(), $this->berkasSemuaSlot(AturanStudi::JENIS_IB))['id_riwayat_ib'];
 
         $this->sebagai($nip)->get("api/v1/ib/{$id}/surat")->assertStatus(404);
