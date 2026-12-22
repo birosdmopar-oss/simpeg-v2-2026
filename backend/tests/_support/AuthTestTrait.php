@@ -10,6 +10,7 @@ use App\Models\Auth\PenggunaModel;
 use CodeIgniter\Test\TestResponse;
 use Config\Jwt as JwtConfig;
 use Config\Services;
+use PHPUnit\Framework\Attributes\After;
 use Tests\Support\Database\Seeds\AuthSeeder;
 
 /**
@@ -93,6 +94,9 @@ trait AuthTestTrait
         }
     }
 
+    /** Lingkup palsu {@see anggapSatkerSendiri()} terpasang; dilepas {@see lepasSatkerPalsu()}. */
+    private bool $lingkupSatkerPalsu = false;
+
     /**
      * CR-351: anggap NIP berikut pegawai satker Admin Satker (AuthSeeder memakai satker teks `S01` yang tidak bisa
      * menjadi `pegawai_mutasi_jabatan.id_satker`). Lingkup sebenarnya diuji di `AkunSatkerSendiriTest`.
@@ -102,6 +106,19 @@ trait AuthTestTrait
         $scope = $this->createStub(\App\Interfaces\Kepegawaian\PegawaiScopeInterface::class);
         $scope->method('bolehProses')->willReturnCallback(static fn ($auth, string $nip): bool => in_array($nip, $nips, true));
         \Config\Services::injectMock('pegawaiScope', $scope);
+        $this->lingkupSatkerPalsu = true;
+    }
+
+    /**
+     * CR-356: lingkup palsu tidak boleh bocor ke kelas test berikutnya di proses yang sama.
+     */
+    #[After]
+    protected function lepasSatkerPalsu(): void
+    {
+        if ($this->lingkupSatkerPalsu) {
+            Services::resetSingle('pegawaiScope');
+            $this->lingkupSatkerPalsu = false;
+        }
     }
 
     /**
