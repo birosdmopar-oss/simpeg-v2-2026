@@ -328,22 +328,17 @@ final class BiodataTest extends DatabaseTestCase
         $this->assertNotSame('dipakai@contoh.test', (string) $this->db->table('pengguna')->where('nip', $nip)->get()->getRow()->email);
     }
 
-    public function testGelarTerlaluPanjangUntukPengajuan(): void
+    /**
+     * CR-359 (UAT O-03): `pegawai_hist` sudah VARCHAR(50) sejak DBV-020, jadi gelar panjang tidak menghalangi pengajuan.
+     */
+    public function testGelarPanjangTidakMenghalangiPengajuan(): void
     {
-        // Sementara sampai DBV-020: pegawai_hist.glr_awal VARCHAR(12), glr_akhir VARCHAR(24) [K].
-        $nip  = $this->pegawaiLengkap([], ['glr_awal' => 'Prof. Dr. Ir. H.', 'glr_akhir' => 'S.E., M.M., M.B.A., Ph.D., CPA']);
-        $auth = $this->authUntukAkun($this->buatAkunUntuk($nip, Role::PEGAWAI));
+        $gelar = ['glr_awal' => 'Prof. Dr. Ir. H.', 'glr_akhir' => 'S.E., M.M., M.B.A., Ph.D., CPA'];
+        $nip   = $this->pegawaiLengkap([], $gelar);
+        $auth  = $this->authUntukAkun($this->buatAkunUntuk($nip, Role::PEGAWAI));
 
-        try {
-            $this->service()->ubah($auth, $nip, $this->isian());
-            $this->fail('Seharusnya 422');
-        } catch (ValidationException $e) {
-            $this->assertStringContainsString('hubungi admin', $e->getErrors()['glr_awal'][0]);
-            $this->assertStringContainsString('maks. 24', $e->getErrors()['glr_akhir'][0]);
-        }
-
-        // Super Admin (jalur langsung ke pegawai, VARCHAR 50) tidak dibatasi.
-        $this->assertSame('langsung', $this->service()->ubah($this->auth(Role::SUPER_ADMIN), $nip, $this->isian())['jalur']);
+        $this->assertSame('pengajuan', $this->service()->ubah($auth, $nip, $this->isian(['no_hp' => '0899']))['jalur']);
+        $this->seeInDatabase('pegawai_hist', ['nip' => $nip] + $gelar);
     }
 
     public function testEndpointJsonDanMultipart(): void

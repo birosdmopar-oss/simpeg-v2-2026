@@ -354,4 +354,13 @@ describe('UserFormDialog — Unit dan Satker dari master (CR-357, U-16)', () => 
     expect(labelOpsi('id_satker')).toContain('Kode S99')
     wrapper.unmount()
   })
+
+  it('Admin Satker tidak bisa mengubah Unit maupun Satker (CR-359)', async () => {
+    useAuthStore().setSession(account({ id_pengguna: 1, username: 'admin', user_level: 3 }))
+    const wrapper = mountDialog(account())
+    await flushPromises()
+    expect(field<HTMLSelectElement>('id_unit').disabled).toBe(true)
+    expect(field<HTMLSelectElement>('id_satker').disabled).toBe(true)
+    wrapper.unmount()
+  })
 })

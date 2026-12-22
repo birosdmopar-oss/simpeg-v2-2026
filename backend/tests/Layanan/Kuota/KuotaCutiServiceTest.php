@@ -78,6 +78,24 @@ final class KuotaCutiServiceTest extends DatabaseTestCase
         $this->assertFalse($this->service()->periksa(self::NIP, '2026-12-07', '2026-12-14', 2026)->valid);
     }
 
+    /**
+     * CR-359 (UAT O-04): cuti tahun lalu yang belum diputuskan tidak menggagalkan pengajuan tahun baru, dan sebaliknya.
+     */
+    public function testMenungguTahunLainTidakMenggagalkanHitungan(): void
+    {
+        $this->saldo(self::NIP, 2027, [12, 0, 0, 0, 0]);
+        $this->cuti(self::NIP, 1, 0, '2026-12-14', '2026-12-18');
+        $lintas = $this->cuti(self::NIP, 1, 3, '2026-12-30', '2027-01-05');
+
+        // Hanya Jumat 1 s.d. Selasa 5 Jan 2027 yang memakai kuota 2027 (3 hari kerja).
+        $this->assertSame(['tahun_ini' => 3, 'tahun_depan' => 0], $this->service()->menunggu(self::NIP, 2027));
+        $this->assertSame(['tahun_ini' => 0, 'tahun_depan' => 0], $this->service()->menunggu(self::NIP, 2027, $lintas));
+        $this->assertTrue($this->service()->periksa(self::NIP, '2027-02-01', '2027-02-05', 2027)->valid);
+
+        $this->cuti(self::NIP, 1, 0, '2028-01-03', '2028-01-05');
+        $this->assertSame(['tahun_ini' => 7, 'tahun_depan' => 3], $this->service()->menunggu(self::NIP, 2026));
+    }
+
     public function testPotongLaluRefundKembaliKeAwalDenganAudit(): void
     {
         $this->saldo(self::NIP, 2026, [12, 6, 6, 0, 0]);

@@ -300,7 +300,7 @@ const onSubmit = handleSubmit(async (values) => {
         :error="errors.password"
       />
       <!-- CR-357 (U-16): Unit dan Satker dipilih dari master, bukan mengetik kode; pilihan Satker mengikuti Unit. -->
-      <FormField v-model="id_unit" name="id_unit" label="Unit" type="select" layout="inline" placeholder="Pilih unit" allow-empty :options="opsiUnit" :hint="galatOpsi" :error="errors.id_unit" />
+      <FormField v-model="id_unit" name="id_unit" label="Unit" type="select" layout="inline" placeholder="Pilih unit" allow-empty :options="opsiUnit" :disabled="auth.role === Role.ADMIN_SATKER" :hint="galatOpsi || (auth.role === Role.ADMIN_SATKER ? 'Admin Satker tidak dapat mengubah unit akun.' : '')" :error="errors.id_unit" />
       <FormField
         v-model="id_satker"
         name="id_satker"

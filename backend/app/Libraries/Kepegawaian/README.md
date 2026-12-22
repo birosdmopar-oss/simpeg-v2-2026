@@ -332,8 +332,8 @@ registry ⊇ semua FK ke `pegawai(nip)` di skema, endpoint).
 | `ValidasiBiodata` | Isian per role ikut form legacy, normalisasi `set_param` (digit, nama master turunan, "Kerabat Lain"), kewajiban `validate_param`; [V2] format email/tanggal, panjang DDL, master aktif bila berubah, kabupaten milik provinsi (kecuali 9999), jenis status milik status pegawai; isian tanpa hak yang nilainya berbeda → 422 (keputusan reviewer 13-10-2026; nilai sama diterima karena form legacy mengirim isian readonly apa adanya) |
 | `App\Models\Kepegawaian\PegawaiModel`, `PegawaiHistModel`, `PegawaiFotoModel` | Model auditable + `PelakuAuditTrait` (pelaku = AuthContext pemanggil, tulis gagal → DatabaseException) |
 
-Keputusan [K]/[V2] B-03: jalur pengajuan menolak gelar > 12/24 karakter (panjang
-`pegawai_hist.glr_awal`/`glr_akhir` [K], sementara sampai DBV-020 melebarkannya) dengan arahan menghubungi admin;
+Keputusan [K]/[V2] B-03: gelar tidak lagi membatasi pengajuan (`pegawai_hist.glr_awal`/`glr_akhir` VARCHAR(50) sejak
+DBV-020, CR-359);
 kolom `status` pegawai tidak dibuka di biodata (B-05, MAKE-011);
 arsip status/arsip data umum (`document_attachment` ARSIP_RWY `status_du`/`arsip_du`) ditunda ke M6; pegawai status 10
 tidak bisa diubah [V2]; email akun hanya disinkron pada jalur langsung (jalur pengajuan menyimpannya di `pegawai_hist.email`

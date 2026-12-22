@@ -15,6 +15,7 @@ use App\Libraries\ListQuery;
 use App\Models\Auth\ForgotAttemptModel;
 use App\Models\Auth\PenggunaModel;
 use Closure;
+use CodeIgniter\Database\BaseBuilder;
 use CodeIgniter\Database\Exceptions\DatabaseException;
 
 /**
@@ -67,6 +68,8 @@ class UserService
     /** CR-351: Admin Satker hanya membuat/menautkan akun untuk pegawai satkernya sendiri. */
     public const NIP_LUAR_SATKER = 'Pegawai ini bukan pegawai satker Anda.';
 
+    public const SATKER_BUKAN_UNIT = 'Satker tidak berada di unit yang dipilih.';
+
     public function __construct(
         private PenggunaModel $pengguna,
         private PasswordVerifier $passwords,
@@ -94,10 +97,25 @@ class UserService
         $builder = $this->pengguna->builder()->where('deleted_at', null)->where('username !=', \App\Constants\AkunSistem::USERNAME);
 
         if ($actor->role() === Role::ADMIN_SATKER) {
-            $builder->where('id_satker', $actor->idSatker())
-                ->groupStart()
+            $satker = (string) $actor->idSatker();
+            $angka  = ctype_digit($satker) ? (int) $satker : 0;
+
+            // CR-359 (UAT O-01): satker pegawai = jabatan saat ini; satker di akun hanya bila jabatannya tidak bersatker.
+            $builder->groupStart()
+                ->where('id_pengguna', $actor->idPengguna())
+                ->orGroupStart()
                 ->whereIn('user_level', Role::UL_PEGAWAI)
-                ->orWhere('id_pengguna', $actor->idPengguna())
+                ->groupStart()
+                ->whereIn('nip', static fn (BaseBuilder $sub): BaseBuilder => $sub->select('nip')->from('pegawai_mutasi_jabatan')->where('id_satker >', 0)->where('id_satker', $angka))
+                ->orGroupStart()
+                ->where('id_satker', $satker)
+                ->groupStart()
+                ->where('nip', null)
+                ->orWhereNotIn('nip', static fn (BaseBuilder $sub): BaseBuilder => $sub->select('nip')->from('pegawai_mutasi_jabatan')->where('nip IS NOT NULL')->where('id_satker >', 0))
+                ->groupEnd()
+                ->groupEnd()
+                ->groupEnd()
+                ->groupEnd()
                 ->groupEnd();
         } elseif ($query->filled('id_satker')) {
             $builder->where('id_satker', $query->string('id_satker'));
@@ -198,12 +216,19 @@ class UserService
             if (! empty($data['id_satker']) && (string) $data['id_satker'] !== $actor->idSatker()) {
                 throw new ForbiddenException('Admin Satker hanya dapat membuat akun di satkernya sendiri.');
             }
+            if (! empty($data['id_unit']) && (string) $data['id_unit'] !== (string) $actor->idUnit()) {
+                throw new ForbiddenException('Admin Satker hanya dapat membuat akun di unitnya sendiri.');
+            }
             $data['id_satker'] = $actor->idSatker();
-            $data['id_unit']   = $data['id_unit'] ?? $actor->idUnit();
+            $data['id_unit']   = $actor->idUnit();
 
             if (! in_array($level, Role::UL_PEGAWAI, true)) {
                 throw new ForbiddenException('Admin Satker hanya dapat membuat akun Pegawai/PTT/PPPK.');
             }
+        }
+
+        if (! $this->satkerMilikUnit($data['id_satker'] ?? null, $data['id_unit'] ?? null)) {
+            throw new ValidationException('Validasi gagal.', ['id_satker' => [self::SATKER_BUKAN_UNIT]]);
         }
 
         if ($nip !== null && $this->pengguna->withDeleted()->where('nip', $nip)->countAllResults() > 0) {
@@ -356,6 +381,18 @@ class UserService
             }
         }
 
+        // Form edit selalu mengirim unit dan satker; bagi Admin Satker keduanya hanya boleh sama dengan nilai sekarang.
+        if ($actor->role() === Role::ADMIN_SATKER) {
+            if (array_key_exists('id_unit', $data) && (string) $data['id_unit'] !== (string) $row['id_unit']) {
+                throw new ForbiddenException('Admin Satker tidak dapat mengubah unit akun.');
+            }
+
+            if (array_key_exists('id_satker', $data) && (string) $data['id_satker'] === (string) $row['id_satker']) {
+                unset($data['id_satker']);
+            }
+            unset($data['id_unit']);
+        }
+
         if (array_key_exists('id_unit', $data)) {
             $update['id_unit'] = $data['id_unit'] === '' ? null : $data['id_unit'];
         }
@@ -365,6 +402,14 @@ class UserService
                 throw new ForbiddenException('Admin Satker tidak dapat memindahkan akun ke satker lain.');
             }
             $update['id_satker'] = $data['id_satker'] === '' ? null : $data['id_satker'];
+        }
+
+        $unitAkhir   = array_key_exists('id_unit', $update) ? $update['id_unit'] : $row['id_unit'];
+        $satkerAkhir = array_key_exists('id_satker', $update) ? $update['id_satker'] : $row['id_satker'];
+
+        if (((string) $unitAkhir !== (string) $row['id_unit'] || (string) $satkerAkhir !== (string) $row['id_satker'])
+            && ! $this->satkerMilikUnit($satkerAkhir, $unitAkhir)) {
+            $errors['id_satker'][] = self::SATKER_BUKAN_UNIT;
         }
 
         if (! empty($data['password'])) {
@@ -469,6 +514,35 @@ class UserService
         return ($this->scope ?? service('pegawaiScope'))->bolehProses($actor, $nip);
     }
 
+    /**
+     * CR-359 (UAT O-01): satker yang berhak mengelola akun = satker jabatan pegawai saat ini (legacy User::edit/delete);
+     * satker di akun hanya dipakai bila akun tanpa NIP atau jabatannya belum bersatker.
+     *
+     * @param array<string, mixed> $row
+     */
+    private function satkerAkun(array $row): string
+    {
+        $nip     = self::nullableString($row['nip'] ?? null);
+        $jabatan = $nip === null ? null : db_connect()->table('pegawai_mutasi_jabatan')->select('id_satker')
+            ->where('nip', $nip)->where('id_satker >', 0)->get()->getRowArray();
+
+        return (string) ($jabatan['id_satker'] ?? $row['id_satker']);
+    }
+
+    /**
+     * Satker di master wajib berada di bawah unit yang dipilih; satker/unit kosong atau kode di luar master dilewati.
+     */
+    private function satkerMilikUnit(mixed $idSatker, mixed $idUnit): bool
+    {
+        if (! ctype_digit((string) $idSatker) || (string) $idUnit === '') {
+            return true;
+        }
+
+        $satker = db_connect()->table('satker')->select('id_unit')->where('id_satker', (int) $idSatker)->get()->getRowArray();
+
+        return $satker === null || (string) $satker['id_unit'] === (string) $idUnit;
+    }
+
     private function assertAdmin(AuthContext $actor): void
     {
         if (! in_array($actor->role(), [Role::SUPER_ADMIN, Role::ADMIN_SATKER], true)) {
@@ -496,7 +570,7 @@ class UserService
             throw new ForbiddenException('Akun sistem integrasi tidak dapat dikelola.');
         }
 
-        if ($actor->role() === Role::ADMIN_SATKER && (string) $row['id_satker'] !== $actor->idSatker()) {
+        if ($actor->role() === Role::ADMIN_SATKER && $id !== $actor->idPengguna() && $this->satkerAkun($row) !== $actor->idSatker()) {
             // Di luar scope satker → 403 (bukan 404) sesuai DoD A-08.
             throw new ForbiddenException('Akun berada di luar satker Anda.');
         }
