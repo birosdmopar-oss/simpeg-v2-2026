@@ -18,6 +18,8 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['src/**/*.{spec,test}.ts'],
     clearMocks: true,
+    // MAKE-103: bawaan 5 detik terlampaui saat runner sibuk (test lulus bila dijalankan sendiri).
+    testTimeout: 15_000,
     // CR-135: host shell yang memanggil API sendiri di-stub bawaan (lihat src/test/setup.ts).
     setupFiles: ['./src/test/setup.ts'],
   },
