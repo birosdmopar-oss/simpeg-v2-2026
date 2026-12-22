@@ -7,10 +7,14 @@
  *
  * CR-249 (V5 Fase 4, Figma D-08 `2713:15377`): kerangka `UiFormDialog size="lg"`, isian V5 dua kolom, footer Batal +
  * Simpan. Isian, urutan, validasi, dan teks tidak berubah; teks bantu batas hanya dari galat server (tidak di-hardcode).
+ *
+ * CR-354 (UAT T-03): kolom wajib yang kosong ditolak di form (dulu `Number('')` = 0 sehingga tersimpan sebagai saldo 0), dan
+ * tambah untuk semua pegawai meminta konfirmasi yang menyebut tahun dan angkanya.
  */
 import { computed, reactive, ref, watch } from 'vue'
 
 import { describeApiError, splitValidationErrors } from '@/features/kepegawaian/services/apiErrors'
+import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import { FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
 import { UiButton, UiFormDialog, UiNotice, UiSelect, UiTextField } from '@/shared/ui'
 
@@ -32,12 +36,16 @@ const isian = reactive({ target: '1', nip: '', tahun: '', sisa_cuti: '', sisa_cu
 const errors = ref<Record<string, string>>({})
 const umum = ref('')
 const busy = ref(false)
+const konfirmasi = ref(false)
+
+const WAJIB = ['sisa_cuti', 'sisa_cuti_n1', 'sisa_cuti_n2', 'utang_cuti'] as const
 
 const angka = (v: string): number => Number(v.trim())
 
 function reset(): void {
   errors.value = {}
   umum.value = ''
+  konfirmasi.value = false
   Object.assign(isian, { target: '1', nip: '', tahun: String(props.tahunAwal), sisa_cuti: '', sisa_cuti_n1: '', sisa_cuti_n2: '', utang_cuti: '', sisa_cuti_ditangguhkan: '' })
   if (props.row) {
     Object.assign(isian, {
@@ -73,6 +81,23 @@ function isianSaldo(): SaldoIsian {
   }
   if (isian.sisa_cuti_ditangguhkan.trim() !== '') out.sisa_cuti_ditangguhkan = angka(isian.sisa_cuti_ditangguhkan)
   return out
+}
+
+const ringkasan = computed(
+  () =>
+    `Saldo tahun ${isian.tahun} untuk semua pegawai aktif dalam lingkup: Sisa Cuti (N) ${isian.sisa_cuti}, (N-1) ${isian.sisa_cuti_n1}, (N-2) ${isian.sisa_cuti_n2}, Utang Cuti ${isian.utang_cuti}` +
+    `${isian.sisa_cuti_ditangguhkan.trim() === '' ? '' : `, Cuti Ditangguhkan ${isian.sisa_cuti_ditangguhkan}`}. Pegawai yang sudah punya saldo tahun itu dilewati.`,
+)
+
+/** Simpan dari form: kolom kosong ditolak lebih dulu; target semua pegawai menunggu konfirmasi. */
+function ajukan(): void {
+  if (busy.value) return
+  umum.value = ''
+  const wajib = edit.value ? WAJIB : (['tahun', ...WAJIB] as const)
+  errors.value = Object.fromEntries(wajib.filter((k) => isian[k].trim() === '').map((k) => [k, 'Wajib diisi.']))
+  if (Object.keys(errors.value).length) return
+  if (!edit.value && isian.target === '1') konfirmasi.value = true
+  else void simpan()
 }
 
 async function simpan(): Promise<void> {
@@ -115,7 +140,7 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
     testid="saldo-form-dialog"
     @update:open="(v) => (v ? emit('update:open', true) : tutup())"
   >
-    <form id="saldo-form" :class="FORM_GRID_CLASS" novalidate data-testid="saldo-form" @submit.prevent="simpan">
+    <form id="saldo-form" :class="FORM_GRID_CLASS" novalidate data-testid="saldo-form" @submit.prevent="ajukan">
       <UiNotice v-if="umum" appearance="v5" tone="danger" :class="FORM_WIDE_CLASS" role="alert" data-testid="saldo-form-error">{{ umum }}</UiNotice>
 
       <template v-if="!edit">
@@ -156,4 +181,14 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
       <UiButton type="submit" form="saldo-form" :loading="busy" data-testid="saldo-simpan">Simpan</UiButton>
     </template>
   </UiFormDialog>
+
+  <ConfirmDialog
+    :open="konfirmasi"
+    title="Tambah saldo untuk semua pegawai?"
+    :description="ringkasan"
+    confirm-label="Ya, simpan"
+    tone="warning"
+    @update:open="(v) => (konfirmasi = v)"
+    @confirm="simpan"
+  />
 </template>
