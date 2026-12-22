@@ -267,6 +267,20 @@ describe('CutiFormDialog — simpan', () => {
     expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false])
   })
 
+  it('CR-355 T-06: tanpa pejabat penyetuju, galat kolom yang tidak tampil muncul di atas form', async () => {
+    svc.opsi.mockResolvedValue({ ...OPSI, pyb: [] })
+    svc.create.mockRejectedValue(apiError(422, { nip_yang_menyetujui: ['Pejabat yang menyetujui tidak ditemukan.'], keterangan: ['Keterangan minimal 10 karakter.'] }))
+    await mountDialog()
+    await isiSemua()
+    q<HTMLFormElement>('#cuti-form')?.requestSubmit()
+    await flushPromises()
+
+    expect(svc.create).toHaveBeenCalled()
+    const umum = q('[data-testid="cuti-form-error"]')?.textContent ?? ''
+    expect(umum).toContain('Pejabat yang menyetujui tidak ditemukan.')
+    expect(umum).not.toContain('minimal 10 karakter')
+  })
+
   it('422 ditampilkan per kolom dan kuota (lama_cuti) di bawah kalkulator', async () => {
     svc.create.mockRejectedValue(
       apiError(422, { tgl_mulai: ['Tanggal mulai tidak boleh sebelum hari ini.'], keterangan: ['Keterangan minimal 10 karakter.'], lama_lama: ['x'], lama_cuti: ['Sisa cuti tidak mencukupi.'] }),

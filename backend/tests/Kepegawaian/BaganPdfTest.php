@@ -57,7 +57,7 @@ final class BaganPdfTest extends CIUnitTestCase
 
         $this->assertCount(1, $akar);
         $this->assertSame(['menteri', 'Wakil Menteri — Nama Wakil'], [$akar[0]['tingkat'], $akar[0]['sub']]);
-        $this->assertSame(['es1', 'es1', 'es2', 'es1', 'es1', 'es1'], array_column($akar[0]['anak'], 'tingkat'));
+        $this->assertSame(['es1', 'es1', 'es1', 'es1', 'es1', 'es1'], array_column($akar[0]['anak'], 'tingkat'));
         $this->assertSame([false, false, false, true, true, true], array_column($akar[0]['anak'], 'tumpuk'), 'Es.II ditumpuk di bawah Sekretaris/Deputi');
         $this->assertSame('Inspektorat', $akar[0]['anak'][2]['sub']);
         $this->assertSame(['Sekretariat'], array_column($akar[0]['anak'][3]['anak'], 'sub'));

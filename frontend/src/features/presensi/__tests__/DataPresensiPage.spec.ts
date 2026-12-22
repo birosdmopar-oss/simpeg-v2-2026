@@ -17,7 +17,7 @@ import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/r
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
 
 import DataPresensiPage from '../views/DataPresensiPage.vue'
-import { useToast } from '@/shared/ui'
+import { UiTextField, useToast } from '@/shared/ui'
 
 const get = vi.mocked(api.get)
 const del = vi.mocked(api.delete)
@@ -67,6 +67,9 @@ async function mountPage(path = '/presensi/data', role: RoleCode = Role.SUPER_AD
 const testid = (id: string) => document.body.querySelector<HTMLElement>(`[data-testid="${id}"]`)
 const tombol = (teks: string) => Array.from(document.body.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === teks)
 
+const ubahTanggal = (w: Awaited<ReturnType<typeof mountPage>>['wrapper'], id: string, nilai: string) =>
+  w.findAllComponents(UiTextField).find((c) => c.attributes('data-testid') === id)?.vm.$emit('update:modelValue', nilai)
+
 beforeEach(() => {
   useToast().clear()
   get.mockReset()
@@ -79,6 +82,24 @@ afterEach(() => {
 enableAutoUnmount(afterEach)
 
 describe('DataPresensiPage', () => {
+  it('CR-355 T-10: rentang terbalik → pesan di kotak tanggal, tanpa permintaan dan tanpa "Belum ada data presensi"', async () => {
+    server(false)
+    const { wrapper } = await mountPage('/presensi/data?nip=199001012020011001')
+    const awal = detailParams.length
+    ubahTanggal(wrapper, 'data-presensi-tgl-mulai', '2026-10-28')
+    ubahTanggal(wrapper, 'data-presensi-tgl-akhir', '2026-10-01')
+    await flushPromises()
+    expect(document.body.textContent).toContain('Tanggal akhir tidak boleh sebelum tanggal awal.')
+    expect(testid('data-presensi-rentang-terbalik')).not.toBeNull()
+    expect(testid('data-presensi-detail-kosong')).toBeNull()
+    expect(detailParams.slice(awal)).not.toContainEqual(expect.objectContaining({ tgl_akhir: '2026-10-01' }))
+
+    ubahTanggal(wrapper, 'data-presensi-tgl-akhir', '2026-10-30')
+    await flushPromises()
+    expect(detailParams.at(-1)).toMatchObject({ tgl_mulai: '2026-10-28', tgl_akhir: '2026-10-30' })
+    expect(testid('data-presensi-detail')).not.toBeNull()
+  })
+
   it('daftar pegawai → ⋮ "Lihat presensi" membuka detail (?nip=) dengan badge Sumber Online/Manual/Impor', async () => {
     server(false)
     const { wrapper, router } = await mountPage()

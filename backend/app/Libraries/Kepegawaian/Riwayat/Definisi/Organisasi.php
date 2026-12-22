@@ -116,7 +116,13 @@ final class Organisasi extends RiwayatDefinisi
      */
     public function validate(array $data, ?array $lama, AuthContext $auth): array
     {
-        $nilai   = $data + ($lama ?? []);
+        $nilai = $data + ($lama ?? []);
+
+        // CR-355 (T-08): keduanya `Y-m-d` (sudah divalidasi TYPE_DATE).
+        if (! empty($nilai['tgl_mulai']) && ! empty($nilai['tgl_akhir']) && $nilai['tgl_akhir'] < $nilai['tgl_mulai']) {
+            return ['tgl_akhir' => ['Tanggal akhir tidak boleh sebelum tanggal mulai.']];
+        }
+
         $builder = db_connect()->table($this->tabel())
             ->where($this->kolomNip(), $nilai[$this->kolomNip()])
             ->where('nama_organisasi', $nilai['nama_organisasi'] ?? null)

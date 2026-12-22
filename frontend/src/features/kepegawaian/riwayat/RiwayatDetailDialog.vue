@@ -33,7 +33,7 @@ function tanggal(v: string): string {
 /** Nama rujukan yang ikut dikirim server untuk isian `id_xxx` (kolom tampilan daftar), mis. `provinsi`, `nama_xxx`. */
 function namaRujukan(f: FieldDef): string {
   const dasar = f.name.replace(/^id_/, '')
-  for (const k of [dasar, `nama_${dasar}`, `${dasar}_nama`, `nm_${dasar}`]) {
+  for (const k of [dasar, `nama_${dasar}`, `${dasar}_nama`, `nm_${dasar}`, `${dasar}_singkat`]) {
     const v = nilai.value[k]
     if (k !== f.name && v) return v
   }
@@ -41,6 +41,8 @@ function namaRujukan(f: FieldDef): string {
 }
 
 function tampil(f: FieldDef): string {
+  // CR-355 (T-14): isian mentah (mis. sub rumpun) tidak ada di baris; nilainya tersimpan sebagai teks di kolom `loadFrom`.
+  if (f.loadFrom) return (nilai.value[f.loadFrom.kolom] ?? '').split(f.loadFrom.pemisah).filter(Boolean).join(', ') || KOSONG
   const v = nilai.value[f.name] ?? ''
   if (v === '') return KOSONG
   if (f.type === 'select') return f.options?.find((o) => o.value === v)?.label ?? v

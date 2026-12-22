@@ -119,11 +119,20 @@ const detail = ref<DetailPresensiPegawai | null>(null)
 const memuatDetail = ref(nipDipilih.value !== null)
 const galatDetail = ref<string | null>(null)
 
+const rentangTerbalik = computed(() => tglMulai.value !== '' && tglAkhir.value !== '' && tglAkhir.value < tglMulai.value)
+
 let tokenDetail = 0
 async function muatDetail(): Promise<void> {
   const nip = nipDipilih.value
   if (!nip) return
   const saya = ++tokenDetail
+  if (rentangTerbalik.value) {
+    // CR-355 (T-10): rentang terbalik tidak dikirim; pesannya tampil di kotak tanggal, bukan "Belum ada data presensi".
+    detail.value = null
+    galatDetail.value = null
+    memuatDetail.value = false
+    return
+  }
   memuatDetail.value = true
   galatDetail.value = null
   try {
@@ -308,11 +317,14 @@ const adaSaring = computed(() => search.value.trim() !== '' || unit.value !== ''
         <template v-else>
           <div class="flex shrink-0 flex-wrap items-end gap-3 px-5 py-4">
             <UiTextField :key="`mulai-${nipDipilih}`" v-model="tglMulai" type="date" label="Dari tanggal" class="w-full sm:w-44" data-testid="data-presensi-tgl-mulai" />
-            <UiTextField :key="`akhir-${nipDipilih}`" v-model="tglAkhir" type="date" label="Sampai tanggal" class="w-full sm:w-44" data-testid="data-presensi-tgl-akhir" />
+            <UiTextField :key="`akhir-${nipDipilih}`" v-model="tglAkhir" type="date" label="Sampai tanggal" class="w-full sm:w-44" :state="rentangTerbalik ? 'error' : 'default'" :help-text="rentangTerbalik ? 'Tanggal akhir tidak boleh sebelum tanggal awal.' : undefined" data-testid="data-presensi-tgl-akhir" />
             <p class="pb-2 text-[0.75rem] leading-4 text-v5-text-muted">Tanpa rentang: 100 data terbaru.</p>
           </div>
 
-          <div v-if="galatDetail" class="border-t border-v5-border-subtle p-5" data-testid="data-presensi-galat-detail" :data-state="tipeGalatDetail">
+          <div v-if="rentangTerbalik" class="border-t border-v5-border-subtle p-5" data-testid="data-presensi-rentang-terbalik">
+            <UiStateMessage type="no-result" title="Perbaiki rentang tanggal untuk melihat data presensi." compact />
+          </div>
+          <div v-else-if="galatDetail" class="border-t border-v5-border-subtle p-5" data-testid="data-presensi-galat-detail" :data-state="tipeGalatDetail">
             <UiStateMessage :type="tipeGalatDetail" :title="galatDetail" compact>
               <template v-if="ulangDetail" #actions>
                 <UiButton variant="primary" data-testid="data-presensi-detail-muat-ulang" @click="muatDetail">{{ tipeGalatDetail === 'offline' ? 'Coba Lagi' : 'Muat Ulang' }}</UiButton>

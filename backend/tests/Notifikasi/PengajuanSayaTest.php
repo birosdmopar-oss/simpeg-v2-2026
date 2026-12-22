@@ -170,6 +170,21 @@ final class PengajuanSayaTest extends DatabaseTestCase
         $this->asRole(Role::PPPK)->get(self::BASE . "/biodata/{$menunggu}")->assertStatus(404);
     }
 
+    public function testCariBiodataMenurutIsianYangDiajukan(): void
+    {
+        $this->hist(['flag_update' => 1, 'kolom_diajukan' => 'no_hp,no_taspen', 'created_at' => '2026-11-03 08:00:00']);
+        $this->hist(['flag_update' => 1, 'kolom_diajukan' => 'nama', 'created_at' => '2026-11-02 08:00:00']);
+
+        $this->assertSame(1, $this->daftar('?q=taspen')['total']);
+        $this->assertSame(1, $this->daftar('?q=HP')['total']);
+        $this->assertSame(2, $this->daftar('?q=biodata')['total'], 'judul tetap dicari');
+        $this->assertSame(0, $this->daftar('?q=agama')['total']);
+
+        // Pengajuan lama (NULL) memuat semua isian.
+        $this->hist(['flag_update' => 1, 'kolom_diajukan' => null, 'created_at' => '2026-11-01 08:00:00']);
+        $this->assertSame(1, $this->daftar('?q=agama')['total']);
+    }
+
     public function testPttHanyaJenisLegacyUl6(): void
     {
         $nipPtt = AuthSeeder::nipForRole(Role::PTT);

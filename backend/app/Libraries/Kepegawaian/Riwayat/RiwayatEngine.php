@@ -151,6 +151,7 @@ final class RiwayatEngine implements RiwayatServiceInterface
             $this->simpanBerkas($d, $nip, $id, $berkas);
 
             if ($status === StatusRiwayat::Disetujui) {
+                $this->tulisBarisLain($d, $auth, $nip, $id, null);
                 $this->snapshot()->sinkronkan($d, $nip, $auth);
                 $d->afterApprove($this->baris($d, $nip, $id), $auth);
             }
@@ -217,6 +218,10 @@ final class RiwayatEngine implements RiwayatServiceInterface
             if ($naikkanVersi) {
                 // CR-236: pemilik mengubah usulan Menunggu → versi pasti berubah (admin dengan versi lama → 409).
                 KunciPengajuan::naikkanVersi($this->db(), $d, $nip, $id, isset($lama['updated_at']) ? (string) $lama['updated_at'] : null);
+            }
+
+            if ($statusBaru === StatusRiwayat::Disetujui) {
+                $this->tulisBarisLain($d, $auth, $nip, $id, $lama);
             }
 
             if ($statusLama === StatusRiwayat::Disetujui || $statusBaru === StatusRiwayat::Disetujui) {
@@ -312,6 +317,7 @@ final class RiwayatEngine implements RiwayatServiceInterface
             $model->withActor($auth, static fn () => $model->update($id, $data));
 
             if ($statusBaru === StatusRiwayat::Disetujui) {
+                $this->tulisBarisLain($d, $auth, $nip, $id, $lama);
                 $this->snapshot()->sinkronkan($d, $nip, $auth);
                 $d->afterApprove($this->baris($d, $nip, $id), $auth);
             }
@@ -924,6 +930,21 @@ final class RiwayatEngine implements RiwayatServiceInterface
     private function kolomTabel(string $tabel): array
     {
         return $this->kolom[$tabel] ??= array_values($this->db()->getFieldNames($tabel));
+    }
+
+    /**
+     * CR-355 {@see RiwayatDefinisi::ubahanBarisLain()} — dipanggil di dalam transaksi, sesudah kunci pegawai.
+     *
+     * @param array<string, mixed>|null $lama
+     */
+    private function tulisBarisLain(RiwayatDefinisi $d, AuthContext $auth, string $nip, int $id, ?array $lama): void
+    {
+        foreach ($d->ubahanBarisLain($this->baris($d, $nip, $id), $lama) as $idLain => $ubahan) {
+            $sebelum = $this->barisTerkunci($d, $nip, $idLain);
+            $model   = $this->model($d);
+            $model->withActor($auth, static fn () => $model->update($idLain, $ubahan));
+            $this->catatSimapi($d, AturanTrigger::UPDATE, $sebelum, $this->baris($d, $nip, $idLain));
+        }
     }
 
     private function model(RiwayatDefinisi $d): RiwayatModel

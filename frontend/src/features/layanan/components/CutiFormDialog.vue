@@ -76,6 +76,7 @@ const namaKetua = ref<Record<string, string>>({})
 const berkas = ref<File | null>(null)
 const errors = ref<Record<string, string>>({})
 const umum = ref('')
+const formEl = ref<HTMLFormElement | null>(null)
 const busy = ref(false)
 
 const edit = computed(() => props.row !== null)
@@ -241,7 +242,11 @@ async function simpan(): Promise<void> {
   } catch (e) {
     const v = splitValidationErrors(e, KOLOM)
     errors.value = v.fields
-    umum.value = v.general.length ? v.general.join(' ') : Object.keys(v.fields).length ? '' : describeApiError(e).message
+    // CR-355 (T-06): galat kolom yang isiannya tidak tampil (mis. tidak ada pejabat penyetuju) naik ke pesan atas form.
+    await nextTick()
+    const tersembunyi = Object.entries(v.fields).filter(([k]) => !formEl.value?.querySelector(`[data-field="${k}"]`)).map(([, m]) => m)
+    const pesanUmum = [...v.general, ...tersembunyi]
+    umum.value = pesanUmum.length ? pesanUmum.join(' ') : Object.keys(v.fields).length ? '' : describeApiError(e).message
   } finally {
     busy.value = false
   }
@@ -268,7 +273,7 @@ const pesan = (k: string): string | undefined => errors.value[k] || kalkulator.g
   >
     <UiContentSkeleton v-if="memuatOpsi" varian="form" class="py-6" data-testid="cuti-form-memuat" />
 
-    <form v-else id="cuti-form" :class="FORM_GRID_CLASS" novalidate data-testid="cuti-form" @submit.prevent="simpan">
+    <form v-else id="cuti-form" ref="formEl" :class="FORM_GRID_CLASS" novalidate data-testid="cuti-form" @submit.prevent="simpan">
       <UiNotice v-if="umum" appearance="v5" tone="danger" :class="FORM_WIDE_CLASS" role="alert" data-testid="cuti-form-error">{{ umum }}</UiNotice>
 
       <PegawaiPicker v-if="tampilPicker" ref="picker" :class="FORM_WIDE_CLASS" :nip="isian.nip" :error="errors.nip" data-field="nip" @pilih="onPilihPegawai" />

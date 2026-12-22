@@ -16,6 +16,7 @@ use App\Libraries\Kepegawaian\Pegawai\EksporTabel;
 use App\Libraries\ListQuery;
 use App\Libraries\MasterData\WebConfigService;
 use App\Libraries\Pdf\KopDokumen;
+use App\Libraries\Waktu\StempelUtc;
 use App\Models\AuditLogModel;
 use CodeIgniter\Database\BaseConnection;
 use Config\Database;
@@ -249,7 +250,7 @@ final class StatistikService
     {
         $laporan = $this->statistik($auth, $jenis, $query);
         $lembar  = self::lembar($laporan);
-        $nama    = sprintf('statistik_%s_%s%s_%s.xlsx', $jenis, $laporan['lingkup']['tipe'], $laporan['lingkup']['id'] ?? '', date('YmdHis'));
+        $nama    = sprintf('statistik_%s_%s%s_%s.xlsx', $jenis, $laporan['lingkup']['tipe'], $laporan['lingkup']['id'] ?? '', StempelUtc::sekarangWib('YmdHis'));
         $isi     = EksporTabel::xlsx($lembar['header'], $lembar['baris'], mb_substr((string) $laporan['judul'], 0, 31));
 
         $this->catatUnduhan($auth, 'statistik_' . $jenis, EksporTabel::XLSX, $laporan, $lembar['jumlah']);
@@ -274,7 +275,7 @@ final class StatistikService
 
         $laporan = $this->statistik($auth, $jenis, $query);
         $isi     = (new RenderStatistikPdf($this->db))->render($laporan, $this->pencetak($auth));
-        $nama    = sprintf('statistik_%s_%s%s_%s.pdf', $jenis, $laporan['lingkup']['tipe'], $laporan['lingkup']['id'] ?? '', date('YmdHis'));
+        $nama    = sprintf('statistik_%s_%s%s_%s.pdf', $jenis, $laporan['lingkup']['tipe'], $laporan['lingkup']['id'] ?? '', StempelUtc::sekarangWib('YmdHis'));
 
         $this->catatUnduhan($auth, 'statistik_' . $jenis, 'pdf', $laporan, self::lembar($laporan)['jumlah']);
 
@@ -305,7 +306,7 @@ final class StatistikService
         }
 
         /** @var array<string, mixed> $pertama */
-        $nama = sprintf('statistik_semua_%s%s_%s.xlsx', $pertama['lingkup']['tipe'], $pertama['lingkup']['id'] ?? '', date('YmdHis'));
+        $nama = sprintf('statistik_semua_%s%s_%s.xlsx', $pertama['lingkup']['tipe'], $pertama['lingkup']['id'] ?? '', StempelUtc::sekarangWib('YmdHis'));
         $isi  = EksporTabel::xlsxBanyak($sheet);
 
         $this->catatUnduhan($auth, 'statistik_semua', EksporTabel::XLSX, $pertama, $jumlah);

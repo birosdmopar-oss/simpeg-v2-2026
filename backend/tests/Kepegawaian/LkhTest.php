@@ -197,6 +197,9 @@ final class LkhTest extends DatabaseTestCase
         $this->assertErrors(['kegiatan.0'], fn () => $this->svc()->tambah($this->pegawai, ['tgl_laporan' => '2026-10-12', 'kegiatan' => [['kegiatan' => 'A', 'output' => 'B']]]));
         $this->assertErrors(['kegiatan.0'], fn () => $this->svc()->tambah($this->pegawai, ['tgl_laporan' => '2026-10-12', 'kegiatan' => [$this->baris('25:00')]]));
 
+        // CR-355 (T-09): baris() selesai 10:00.
+        $this->assertErrors(['kegiatan.0'], fn () => $this->svc()->tambah($this->pegawai, ['tgl_laporan' => '2026-10-12', 'kegiatan' => [$this->baris('11:00')]]));
+
         $this->tambah($this->pegawai, '2026-10-12');
         $this->assertErrors(['tgl_laporan'], fn () => $this->tambah($this->pegawai, '2026-10-12'), 'tanggal kembar');
 

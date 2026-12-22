@@ -671,6 +671,11 @@ final class LkhService implements LkhServiceInterface
                 }
             }
 
+            // CR-355 (T-09): `JJ:MM` 24 jam, jadi perbandingan teks = perbandingan jam.
+            if (! isset($errors["kegiatan.{$i}"]) && $isi['jam_selesai'] < $isi['jam_mulai']) {
+                $errors["kegiatan.{$i}"] = ['Jam selesai tidak boleh sebelum jam mulai.'];
+            }
+
             foreach ($isi as $k => $v) {
                 $kolom[$k][] = $v;
             }

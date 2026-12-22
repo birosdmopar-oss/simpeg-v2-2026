@@ -152,7 +152,7 @@ describe('Kelola Berita (B-03)', () => {
 
   it('Tolak memakai UiFormDialog; tombol Tolak di footer mengirim alasan', async () => {
     s.berita.list.mockResolvedValue({
-      items: [{ id: '5', judul: 'Berita A', kategori: 'Umum', id_kategori: '1', penulis: 'Budi', publish_at: '2026-12-01', status: '0' }],
+      items: [{ id: '5', judul: 'Berita A', kategori: 'Umum', id_kategori: '1', penulis: 'Budi', publish_at: '2026-11-30T17:00:00Z', status: '0' }],
       total: 1,
     })
     s.berita.proses.mockResolvedValue(undefined)

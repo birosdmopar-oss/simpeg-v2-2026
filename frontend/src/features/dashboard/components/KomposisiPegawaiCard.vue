@@ -33,7 +33,7 @@ function format(t: TileBeranda): string {
 <template>
   <UiCard glass title="Komposisi Pegawai" :subtitle="`Total pegawai aktif ${angka.format(ringkasan.total_aktif)}`" data-testid="beranda-komposisi">
     <div v-if="ringkasan.tampilan_komposisi === 'donut'" data-testid="beranda-komposisi-donut" class="flex flex-col gap-6">
-      <UiDonutChart :slices="slices" legend="right" caption="Komposisi pegawai aktif per jenis pegawai" />
+      <UiDonutChart :slices="slices" legend="right" nilai caption="Komposisi pegawai aktif per jenis pegawai" />
       <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         <li v-for="t in hariIni" :key="t.kode" class="rounded-v5-lg border border-v5-border-subtle bg-white/60 p-3" :data-testid="`beranda-tile-${t.kode}`">
           <p class="text-[0.6875rem] font-semibold uppercase leading-4 tracking-[0.06em] text-v5-text-secondary">{{ t.label }}</p>

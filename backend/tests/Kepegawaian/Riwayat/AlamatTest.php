@@ -175,6 +175,39 @@ final class AlamatTest extends DatabaseTestCase
         }
     }
 
+    public function testAlamatUtamaBaruMenurunkanAlamatUtamaLama(): void
+    {
+        $utama = fn (array $r): int => (int) $this->db->table('riwayat_alamat')->where('id_riwayat_alamat', $r['id_riwayat_alamat'])->get()->getRow()->alamat_utama;
+
+        // Tambah langsung oleh admin (langsung Disetujui).
+        $a = $this->tambah($this->dataAlamat(['alamat_utama' => 1]));
+        $b = $this->tambah($this->dataAlamat(['jenis_alamat' => 2, 'alamat_utama' => 1, 'alamat' => 'Jl. Dua']));
+        $this->assertSame([2, 1], [$utama($a), $utama($b)]);
+
+        // Menyunting alamat utama yang sama tidak menggeser apa pun; menjadikan alamat lama utama kembali menggeser.
+        $this->engine()->ubah($this->admin, $this->nip, 'alamat', (int) $b['id_riwayat_alamat'], ['alamat' => 'Jl. Dua B']);
+        $this->assertSame([2, 1], [$utama($a), $utama($b)]);
+        $this->engine()->ubah($this->admin, $this->nip, 'alamat', (int) $a['id_riwayat_alamat'], ['alamat_utama' => 1]);
+        $this->assertSame([1, 2], [$utama($a), $utama($b)]);
+        $this->assertSame((string) $a['id_riwayat_alamat'], (string) $this->snapshotUji('pegawai_alamat', $this->nip)['id_riwayat_alamat']);
+    }
+
+    public function testAlamatUtamaUsulanBaruBerlakuSaatDisetujui(): void
+    {
+        [$nip, $pegawai] = $this->aktor(Role::PEGAWAI);
+        $ajukan          = fn (string $alamat): int => (int) $this->engine()->tambah($pegawai, $nip, 'alamat', $this->dataAlamat(['alamat_utama' => 1, 'alamat' => $alamat]), [Alamat::LAMPIRAN_KTP => $this->berkasUji('ktp.pdf')])['id_riwayat_alamat'];
+        $utama           = fn (int $id): int => (int) $this->db->table('riwayat_alamat')->where('id_riwayat_alamat', $id)->get()->getRow()->alamat_utama;
+
+        $lama = $ajukan('Jl. Lama');
+        $this->engine()->proses($this->admin, $nip, 'alamat', $lama, 'setujui', null);
+        $baru = $ajukan('Jl. Baru');
+        $this->assertSame(1, $utama($lama), 'usulan Menunggu belum menggeser alamat utama');
+
+        $this->engine()->proses($this->admin, $nip, 'alamat', $baru, 'setujui', null);
+        $this->assertSame([2, 1], [$utama($lama), $utama($baru)]);
+        $this->assertSame((string) $baru, (string) $this->snapshotUji('pegawai_alamat', $nip)['id_riwayat_alamat']);
+    }
+
     public function testStatusDiprosesTidakDipetakan(): void
     {
         // CHECK riwayat_alamat.status IN (0, 1, 2, 10).

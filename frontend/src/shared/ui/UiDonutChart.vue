@@ -17,8 +17,10 @@ const props = withDefaults(
     thickness?: number
     legend?: 'right' | 'bottom' | 'none'
     caption?: string
+    /** CR-355 (T-15): legenda menampilkan jumlah dan persen tiap potongan. */
+    nilai?: boolean
   }>(),
-  { thickness: 20, legend: 'right', caption: '' },
+  { thickness: 20, legend: 'right', caption: '', nilai: false },
 )
 
 const total = computed(() => props.slices.reduce((sum, s) => sum + s.value, 0))
@@ -71,6 +73,9 @@ function percent(value: number): string {
       <li v-for="slice in slices" :key="slice.label" class="flex items-center gap-2.5 text-body2 text-slate-600">
         <span class="h-2.5 w-2.5 shrink-0 rounded-full" :style="{ backgroundColor: slice.color }" aria-hidden="true" />
         <span class="truncate">{{ slice.label }}</span>
+        <span v-if="nilai" class="ml-auto shrink-0 pl-3 font-semibold tabular-nums text-v5-text">
+          {{ slice.value.toLocaleString('id-ID') }} <span class="font-normal text-v5-text-muted">({{ percent(slice.value).replace('.', ',') }})</span>
+        </span>
       </li>
     </ul>
 

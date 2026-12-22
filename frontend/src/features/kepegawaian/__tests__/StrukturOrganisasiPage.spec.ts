@@ -107,7 +107,7 @@ describe('StrukturOrganisasiPage', () => {
     expect(tingkat('Menteri').attributes('data-tingkat')).toBe('menteri')
     expect(tingkat('Menteri').classes()).toContain('bg-v5-error-subtle')
     expect(tingkat('Sekretaris Kementerian').classes()).toContain('bg-v5-warning-subtle')
-    expect(tingkat('Inspektur Jenderal').attributes('data-tingkat')).toBe('es2')
+    expect(tingkat('Inspektur Jenderal').attributes('data-tingkat')).toBe('es1') // CR-355 (T-17)
     const biro = tingkat('Kepala Biro')
     expect(biro.classes()).toContain('bg-v5-success-subtle')
     expect(biro.find('[data-testid$="-garis"]').classes()).toContain('bg-v5-warning-strong')

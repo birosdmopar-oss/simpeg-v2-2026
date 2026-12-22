@@ -13,6 +13,7 @@ use App\Libraries\Kepegawaian\Lampiran\KolomBerkas;
 use App\Libraries\Kepegawaian\Struktur\StrukturService;
 use App\Libraries\Pdf\DokumenPdf;
 use App\Libraries\Pdf\Pdf;
+use App\Libraries\Waktu\StempelUtc;
 use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\I18n\Time;
 
@@ -74,7 +75,7 @@ final class DrhPegawai
             marginAtasKop: 42,
         ));
 
-        return ['isi' => $isi, 'nama' => 'drh_' . $nip . '_' . date('Ymd') . '.pdf'];
+        return ['isi' => $isi, 'nama' => 'drh_' . $nip . '_' . StempelUtc::sekarangWib('Ymd') . '.pdf'];
     }
 
     /**

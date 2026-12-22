@@ -16,6 +16,7 @@ use App\Libraries\Auth\AuthContext;
 use App\Libraries\Kepegawaian\Lampiran\KolomBerkas;
 use App\Libraries\Kepegawaian\Struktur\StrukturService;
 use App\Libraries\ListQuery;
+use App\Libraries\Waktu\StempelUtc;
 use App\Models\Kepegawaian\PegawaiHistModel;
 use CodeIgniter\Database\BaseBuilder;
 use CodeIgniter\Database\BaseConnection;
@@ -219,7 +220,7 @@ final class PegawaiService implements PegawaiServiceInterface
             array_push($header, ...($k === 'nama_nip' ? ['Nama', 'NIP'] : [self::KOLOM_EKSPOR[$k]]));
         }
 
-        $nama = 'daftar_pegawai_' . date('Ymd_His') . '.' . $format;
+        $nama = 'daftar_pegawai_' . StempelUtc::sekarangWib('Ymd_His') . '.' . $format;
         // Kolom identitas (NIP, NIP lama) ditulis sebagai teks Excel di CSV (CR-050 A-F1).
         $teks  = array_keys(array_intersect($header, ['NIP', self::KOLOM_EKSPOR['nip_lama']]));
         $baris = $this->barisEksporBertahap($this->urutkan($builder, $query), $kolom);

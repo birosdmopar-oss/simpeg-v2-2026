@@ -176,7 +176,7 @@ class LayananDashboardService
         // NIP (kolom 1) ditulis sebagai teks Excel di CSV.
         return [
             'isi'  => $format === EksporTabel::CSV ? EksporTabel::csv(self::HEADER_EKSPOR, $baris, [1]) : EksporTabel::xlsx(self::HEADER_EKSPOR, $baris, 'Status Layanan'),
-            'nama' => 'status_layanan_' . date('Ymd_His') . '.' . $format,
+            'nama' => 'status_layanan_' . StempelUtc::sekarangWib('Ymd_His') . '.' . $format,
             'mime' => EksporTabel::MIME[$format],
         ];
     }

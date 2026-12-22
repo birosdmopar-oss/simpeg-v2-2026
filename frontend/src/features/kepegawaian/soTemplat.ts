@@ -37,7 +37,7 @@ function kementerian(d: StrukturOrganisasi['data']): OrgNode[] {
   const wakil = tunggal(d.wakil_menteri)
   const children: OrgNode[] = [
     ...daftar(d.staf_ahli).map((k) => kotak(k, 'es1')),
-    ...(tunggal(d.inspektorat) ? [kotak(tunggal(d.inspektorat) as SoKotak, 'es2', [], 'Inspektorat')] : []),
+    ...(tunggal(d.inspektorat) ? [kotak(tunggal(d.inspektorat) as SoKotak, 'es1', [], 'Inspektorat')] : []),
   ]
   const sek = tunggal(d.sekretaris)
   if (sek) children.push(kotak(sek, 'es1', daftar(sek.list_es2).map((e) => kotak(e, 'es2', [], e.satker))))

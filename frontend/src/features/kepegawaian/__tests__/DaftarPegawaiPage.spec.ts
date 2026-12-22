@@ -506,8 +506,8 @@ describe('DaftarPegawaiPage — data', () => {
     expect(wrapper.find('[data-testid="pegawai-toolbar"] input[type="search"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="column-picker-trigger"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="export-trigger"]').exists()).toBe(true)
-    // CR-218 R1 (S1): tanpa filter, tetapi urutan tetap dikirim.
-    expect(list).toHaveBeenCalledWith({ page: 1, per_page: 10, search: undefined, sort: 'nama', order: 'asc' })
+    // CR-218 R1 (S1): tanpa filter, tetapi urutan tetap dikirim. CR-355 (T-12): status bawaan Aktif juga.
+    expect(list).toHaveBeenCalledWith({ page: 1, per_page: 10, search: undefined, status: '1', sort: 'nama', order: 'asc' })
   })
 
   it.each([
@@ -1255,7 +1255,7 @@ describe('DaftarPegawaiPage — R1 CR-218', () => {
     ;[...document.body.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Ya, hapus'))?.click()
   }
 
-  it('S1: role 8 (tanpa filter) — klik judul kolom mengirim sort/order ke daftar dan ke ekspor; status/unit/satker/jenis tetap tidak dikirim', async () => {
+  it('S1: role 8 (tanpa filter) — klik judul kolom mengirim sort/order ke daftar dan ke ekspor bersama status Aktif (CR-355); unit/satker/jenis tetap tidak dikirim', async () => {
     const klik = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
     Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:x'), revokeObjectURL: vi.fn() })
     vi.mocked(pegawaiService.ekspor).mockReset()
@@ -1265,10 +1265,10 @@ describe('DaftarPegawaiPage — R1 CR-218', () => {
     await wrapper.get('[data-testid="urut-jabatan"]').trigger('click')
     await wrapper.get('[data-testid="urut-jabatan"]').trigger('click')
     await flushPromises()
-    expect(list).toHaveBeenLastCalledWith({ page: 1, per_page: 10, search: undefined, sort: 'jabatan', order: 'desc' })
+    expect(list).toHaveBeenLastCalledWith({ page: 1, per_page: 10, search: undefined, status: '1', sort: 'jabatan', order: 'desc' })
     expect((wrapper.get('[data-testid="urut-jabatan"]').element.closest('th') as HTMLElement).getAttribute('aria-sort')).toBe('descending')
     await pilihFormat('xlsx')
-    expect(vi.mocked(pegawaiService.ekspor).mock.lastCall?.[2]).toEqual({ search: undefined, sort: 'jabatan', order: 'desc' })
+    expect(vi.mocked(pegawaiService.ekspor).mock.lastCall?.[2]).toEqual({ search: undefined, status: '1', sort: 'jabatan', order: 'desc' })
     klik.mockRestore()
   })
 

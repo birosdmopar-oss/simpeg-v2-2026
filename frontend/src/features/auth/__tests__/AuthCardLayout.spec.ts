@@ -55,6 +55,10 @@ describe('AuthCardLayout (V5)', () => {
     expect(footer.text()).toContain('Badan Siber dan Sandi Negara (BSSN)')
   })
 
+  it('CR-355 T-11: halaman verifikasi mematikan segel sertifikat', () => {
+    expect(mount(AuthCardLayout, { props: { segelBsre: false } }).find('[data-testid="auth-footer"]').exists()).toBe(false)
+  })
+
   it('kartu memakai kelas kaca, dengan fallback solid untuk tanpa backdrop-filter, reduced transparency, dan forced colors', () => {
     expect(pasang().get('[data-testid="auth-card"]').classes()).toEqual(expect.arrayContaining(['auth-glass', 'rounded-v5-2xl', 'max-w-[28.75rem]']))
     expect(sumber).toContain('-webkit-backdrop-filter: blur(44px) saturate(1.2)')

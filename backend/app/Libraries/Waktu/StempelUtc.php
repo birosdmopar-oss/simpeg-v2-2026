@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Libraries\Waktu;
 
 use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
+use CodeIgniter\I18n\Time;
 use DateTimeImmutable;
 use DateTimeZone;
 
@@ -74,6 +75,12 @@ final class StempelUtc
     public static function epoch(?string $utc): ?int
     {
         return self::parse($utc)?->getTimestamp();
+    }
+
+    /** Waktu sekarang dalam jam dinding WIB; untuk stempel pada nama berkas unduhan (CR-355, T-20). */
+    public static function sekarangWib(string $format): string
+    {
+        return Time::now(TanggalBisnis::ZONA)->format($format);
     }
 
     private static function parse(?string $utc): ?DateTimeImmutable

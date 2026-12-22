@@ -107,7 +107,10 @@ onMounted(async () => {
           <UiSelect v-model="tahun" :options="opsiTahun" clearable size="sm" placeholder="Semua tahun" aria-label="Filter tahun" class="w-40" />
         </div>
 
-        <UiNotice v-if="error" tone="danger">{{ error }}</UiNotice>
+        <UiNotice v-if="error" tone="danger">
+          {{ error }}
+          <UiButton v-if="!dimuat" variant="secondary" size="sm" class="mt-2" :loading="loading" data-testid="dibo-coba-lagi" @click="load">Coba Lagi</UiButton>
+        </UiNotice>
 
         <div class="scrollbar-slim overflow-x-auto">
           <table class="min-w-full text-body2">

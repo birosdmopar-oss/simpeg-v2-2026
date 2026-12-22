@@ -78,7 +78,8 @@ async function muat(): Promise<void> {
   }
 }
 
-onMounted(async () => {
+async function muatAwal(): Promise<void> {
+  notice.value = null
   // CR-267 (4A): daftar dimuat paralel dengan opsi, tidak menunggu opsi selesai.
   const daftar = muat()
   try {
@@ -87,7 +88,8 @@ onMounted(async () => {
     notice.value = { tone: 'danger', text: describeApiError(e).message }
   }
   await daftar
-})
+}
+onMounted(muatAwal)
 
 /**
  * CR-317 (audit #7): satu request per perubahan filter + penanda respons basi. Rentang bawaan yang diisi dari respons
@@ -218,7 +220,10 @@ const STATUS_OPSI = [
         <UiSelect v-model="status" label="Status" placeholder="Semua status" :options="STATUS_OPSI" clearable />
       </div>
 
-      <UiNotice v-if="notice" :tone="notice.tone" class="mb-4" data-testid="konket-notice">{{ notice.text }}</UiNotice>
+      <UiNotice v-if="notice" :tone="notice.tone" class="mb-4" data-testid="konket-notice">
+        {{ notice.text }}
+        <UiButton variant="secondary" size="sm" class="mt-2" :loading="memuat" data-testid="konket-coba-lagi" @click="muatAwal">Coba Lagi</UiButton>
+      </UiNotice>
 
       <div class="table-fill scrollbar-slim overflow-x-auto">
         <table class="w-full min-w-[48rem] border-collapse text-left text-body1" data-testid="konket-table">

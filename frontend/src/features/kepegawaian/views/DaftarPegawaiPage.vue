@@ -209,8 +209,8 @@ async function load(opsi: { pertahankanGalat?: boolean } = {}): Promise<HasilMua
 
 /** Urutan selalu dikirim (juga role 8 yang tidak punya filter): judul kolom bisa diklik oleh semua role. */
 const urutBerlaku = (): Pick<PegawaiFilter, 'sort' | 'order'> => ({ sort: filter.value.sort, order: filter.value.order })
-/** Status/unit/satker/jenis hanya untuk role yang punya filter; urutan untuk semua. */
-const paramFilter = (): Partial<PegawaiFilter> => (bolehFilter.value ? filter.value : urutBerlaku())
+/** Unit/satker/jenis hanya untuk role yang punya filter; role tanpa filter memakai status bawaan Aktif (CR-355, T-12). */
+const paramFilter = (): Partial<PegawaiFilter> => (bolehFilter.value ? filter.value : { status: BAWAAN.status, ...urutBerlaku() })
 
 function schedule(resetPage: boolean): void {
   if (resetPage) page.value = 1

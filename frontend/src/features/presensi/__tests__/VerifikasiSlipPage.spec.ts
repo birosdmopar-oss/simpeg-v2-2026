@@ -215,4 +215,11 @@ describe('VerifikasiSlipPage — pola auth V5 (CR-200 A)', () => {
     expect(wrapper.get('[data-testid="verifikasi-periode"]').text()).toBe('November 2026')
     expect(wrapper.get('[data-testid="verifikasi-nama"]').text()).toBe('Nama Uji')
   })
+
+  it('CR-355 T-11: tanpa segel "Tersertifikasi Sertifikat Elektronik"', async () => {
+    get.mockRejectedValue({ status: 404, message: 'x', errors: null, isNetworkError: false, original: {} })
+    await mountPage()
+    expect(document.body.querySelector('[data-testid="auth-card"]')).not.toBeNull()
+    expect(document.body.textContent).not.toContain('Tersertifikasi')
+  })
 })

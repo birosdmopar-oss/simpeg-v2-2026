@@ -274,5 +274,12 @@ describe('UsulanKonketPage — kosong tidak tampil sebelum data dimuat (CR-267)'
     const w = await mountTanpaTunggu()
     await flushPromises()
     expect(w.find('[data-testid="konket-empty"]').exists()).toBe(false)
+
+    // CR-355 (T-19)
+    svc.list.mockResolvedValue(kosong())
+    await w.get('[data-testid="konket-coba-lagi"]').trigger('click')
+    await flushPromises()
+    expect(w.find('[data-testid="konket-notice"]').exists()).toBe(false)
+    expect(w.find('[data-testid="konket-empty"]').exists()).toBe(true)
   })
 })

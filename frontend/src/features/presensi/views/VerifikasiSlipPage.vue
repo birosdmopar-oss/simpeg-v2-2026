@@ -76,7 +76,7 @@ onBeforeUnmount(() => {
 <template>
   <!-- CR-200 (A): pola halaman auth V5 (AuthCardLayout CR-190): latar foto, kartu glass, brand SIMPEG (h1). Figma
        halaman verifikasi belum ada; isi, teks, dan alur tetap seperti sebelumnya. -->
-  <AuthCardLayout>
+  <AuthCardLayout :segel-bsre="false">
     <div class="flex flex-col gap-5">
       <div class="flex items-start gap-3">
         <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-v5-md bg-v5-primary/10 text-v5-primary">

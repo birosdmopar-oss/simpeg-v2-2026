@@ -52,6 +52,7 @@ async function muat(): Promise<void> {
     const hasil = await notifikasiService.daftar({ status: status.value, page: page.value, per_page: PER_PAGE })
     if (!pemuat.terkini(saya)) return
     data.value = hasil
+    notice.value = null
   } catch (e) {
     if (!pemuat.terkini(saya)) return
     data.value = null // CR-267 R1 (F-2): muat ulang gagal tidak meninggalkan daftar/kosong lama.
@@ -146,7 +147,9 @@ async function hapus(): Promise<void> {
       </UiButton>
     </div>
 
-    <UiNotice v-if="notice" :tone="notice.tone" class="mb-4" data-testid="notifikasi-notice">{{ notice.text }}</UiNotice>
+    <UiNotice v-if="notice" :tone="notice.tone" class="mb-4" data-testid="notifikasi-notice">{{ notice.text }}
+      <UiButton variant="secondary" size="sm" class="mt-2" :loading="memuat" data-testid="notifikasi-coba-lagi" @click="muat">Coba Lagi</UiButton>
+    </UiNotice>
 
     <div class="table-fill scrollbar-slim overflow-x-auto">
       <table class="w-full min-w-[44rem] border-collapse text-left text-body1" data-testid="notifikasi-table">

@@ -70,9 +70,10 @@ const confirm = ref<{ open: boolean; row: BeritaKelolaRow | null; loading: boole
 const tolak = ref<{ open: boolean; row: BeritaKelolaRow | null; alasan: string; kirim: boolean; galat: string }>({ open: false, row: null, alasan: '', kirim: false, galat: '' })
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / perPage)))
-const tanggal = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+const tanggal = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' })
+/** `publish_at` = ISO UTC; ditampilkan sebagai tanggal WIB, sama dengan portal berita (CR-355, T-13). */
 function fmt(v: string): string {
-  const t = Date.parse(`${v.slice(0, 10)}T00:00:00Z`)
+  const t = Date.parse(v)
   return Number.isNaN(t) ? v : tanggal.format(t)
 }
 const pesan = (e: unknown, c: string): string => (isApiError(e) ? e.message : c)

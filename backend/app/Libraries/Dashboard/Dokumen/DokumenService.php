@@ -17,6 +17,7 @@ use App\Libraries\Dashboard\Statistik\StatistikService;
 use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use App\Libraries\Kepegawaian\Pegawai\EksporTabel;
 use App\Libraries\ListQuery;
+use App\Libraries\Waktu\StempelUtc;
 use App\Models\AuditLogModel;
 use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\Throttle\ThrottlerInterface;
@@ -381,7 +382,7 @@ final class DokumenService
         }
 
         $atas[] = ['teks' => ''];
-        $nama   = sprintf('dokumen_%s%s_%s%s_%s.xlsx', $jenis, DokumenLanjutan::akhiranBerkas($filter), $lingkup->tipe, $lingkup->id ?? '', date('YmdHis'));
+        $nama   = sprintf('dokumen_%s%s_%s%s_%s.xlsx', $jenis, DokumenLanjutan::akhiranBerkas($filter), $lingkup->tipe, $lingkup->id ?? '', StempelUtc::sekarangWib('YmdHis'));
         $isi    = EksporTabel::xlsx(['NO', ...array_values(DokumenLanjutan::KOLOM[$jenis])], $rows, DokumenLanjutan::JUDUL[$jenis], $atas);
 
         $this->catatUnduhan($auth, $jenis, 'xlsx', $lingkup, $filter + ['search' => $search], count($rows));
@@ -438,7 +439,7 @@ final class DokumenService
      */
     private function berkas(string $jenis, string $format, array &$baris, LingkupStatistik $lingkup, string $hariIni, string $pencetak, array $ekstra = []): array
     {
-        $dasar = sprintf('%s_%s%s_%s', $jenis, $lingkup->tipe, $lingkup->id ?? '', date('YmdHis'));
+        $dasar = sprintf('%s_%s%s_%s', $jenis, $lingkup->tipe, $lingkup->id ?? '', StempelUtc::sekarangWib('YmdHis'));
 
         if ($format === 'pdf') {
             $kolom = KolomDokumen::kolomPdf($jenis);

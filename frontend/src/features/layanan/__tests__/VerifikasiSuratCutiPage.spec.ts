@@ -135,4 +135,11 @@ describe('VerifikasiSuratCutiPage — pola auth V5 (CR-200 A)', () => {
     expect(region.attributes('aria-busy')).toBe('true')
     expect(region.text()).toBe('Memeriksa dokumen…')
   })
+
+  it('CR-355 T-11: tanpa segel "Tersertifikasi Sertifikat Elektronik"', async () => {
+    get.mockRejectedValue({ status: 404, message: 'x', errors: null, isNetworkError: false, original: {} })
+    await mountPage()
+    expect(document.body.querySelector('[data-testid="auth-card"]')).not.toBeNull()
+    expect(document.body.textContent).not.toContain('Tersertifikasi')
+  })
 })

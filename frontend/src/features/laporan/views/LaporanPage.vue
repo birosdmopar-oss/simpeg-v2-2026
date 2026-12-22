@@ -134,7 +134,7 @@ const subtotalTampil = computed(() => {
     total: filtered.value.reduce((jumlah, b) => jumlah + b.total, 0),
   }
 })
-const kosong = computed(() => data.value !== null && data.value.baris.length === 0)
+const kosong = computed(() => data.value !== null && (data.value.baris.length === 0 || data.value.total === 0))
 const persentase = computed(() => data.value?.persentase ?? null)
 const seri = computed(() => data.value?.seri ?? [])
 const warna = (i: number): string => SERI_PALET[i % SERI_PALET.length] ?? '#1e3a8a'

@@ -199,7 +199,7 @@ final class BaganPdf
         }
 
         if (is_array($d['inspektorat'] ?? null)) {
-            $anak[] = self::simpul($d['inspektorat'], 'es2', [], 'Inspektorat');
+            $anak[] = self::simpul($d['inspektorat'], 'es1', [], 'Inspektorat');
         }
 
         foreach (array_merge(is_array($d['sekretaris'] ?? null) ? [$d['sekretaris']] : [], self::daftar($d['deputi'] ?? null)) as $es1) {

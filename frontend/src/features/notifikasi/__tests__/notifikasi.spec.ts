@@ -337,6 +337,12 @@ describe('DaftarNotifikasiTab — kosong tidak tampil sebelum data dimuat (CR-26
     await flushPromises()
     expect(w.find('[data-testid="notifikasi-notice"]').exists()).toBe(true)
     expect(w.find('[data-testid="notifikasi-empty"]').exists()).toBe(false)
+
+    // CR-355 (T-19): Coba Lagi memuat ulang dan menghapus pesan galat.
+    get.mockImplementation((async (path: string) => ({ data: jawab(path) })) as never)
+    await w.get('[data-testid="notifikasi-coba-lagi"]').trigger('click')
+    await flushPromises()
+    expect(w.find('[data-testid="notifikasi-notice"]').exists()).toBe(false)
   })
 
   it('R1 F-2: muat ULANG gagal sesudah daftar kosong tampil → kosong lama tidak ikut tampil', async () => {

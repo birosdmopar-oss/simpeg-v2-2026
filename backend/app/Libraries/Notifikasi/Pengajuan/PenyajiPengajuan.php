@@ -72,7 +72,7 @@ final class PenyajiPengajuan
                 ->where('status !=', 10)
                 ->whereIn('flag_update', [1, 2, 3]);
 
-            return $this->cari($b, null, 'Perubahan Biodata', $cari);
+            return $this->cariBiodata($b, $cari);
         }
 
         $d    = $this->definisi($jenis);
@@ -95,6 +95,27 @@ final class PenyajiPengajuan
             ->groupEnd();
 
         return $this->cari($b, $expr, $d->label(), $cari);
+    }
+
+    /**
+     * CR-355 (T-18): kata kunci dicocokkan dengan judul DAN nama isian yang diajukan — teks yang tampil di kolom Ringkasan.
+     * `kolom_diajukan` NULL (pengajuan lama) = semua isian, sama dengan {@see self::ringkasan()}.
+     */
+    private function cariBiodata(BaseBuilder $b, string $cari): BaseBuilder
+    {
+        $kelompok = $cari === '' ? [] : array_keys(array_filter(KelompokBiodata::LABEL, static fn (string $l): bool => mb_stripos($l, $cari) !== false));
+
+        if ($kelompok === []) {
+            return $this->cari($b, null, 'Perubahan Biodata', $cari);
+        }
+
+        $atas = ['kolom_diajukan IS NULL'];
+
+        foreach ($kelompok as $k) {
+            $atas[] = 'FIND_IN_SET(' . $this->db->escape($k) . ", REPLACE(kolom_diajukan, ' ', '')) > 0";
+        }
+
+        return $b->where('(' . implode(' OR ', $atas) . ')', null, false);
     }
 
     /**

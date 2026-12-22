@@ -284,6 +284,28 @@ final class Alamat extends RiwayatDefinisi
         return $data;
     }
 
+    /**
+     * CR-355 (T-07): satu pegawai hanya punya satu alamat utama. Saat alamat utama BARU berlaku (baru disetujui, atau
+     * diubah menjadi utama), alamat utama lain yang sudah disetujui menjadi bukan utama. Menyunting alamat yang memang
+     * sudah utama tidak menggeser alamat lain.
+     */
+    public function ubahanBarisLain(array $baris, ?array $lama): array
+    {
+        $utama = static fn (?array $b): bool => $b !== null && (int) ($b['status'] ?? 0) === 1 && (int) ($b['alamat_utama'] ?? 0) === 1;
+
+        if (! $utama($baris) || $utama($lama)) {
+            return [];
+        }
+
+        $lain = db_connect()->table($this->tabel())->select($this->primaryKey())
+            ->where($this->kolomNip(), $baris[$this->kolomNip()])
+            ->where($this->primaryKey() . ' !=', $baris[$this->primaryKey()])
+            ->where('status', 1)->where('alamat_utama', 1)
+            ->orderBy($this->primaryKey(), 'ASC')->get()->getResultArray();
+
+        return array_fill_keys(array_map('intval', array_column($lain, $this->primaryKey())), ['alamat_utama' => 2]);
+    }
+
     private function labelField(string $nama): string
     {
         foreach ($this->fields() as $field) {
