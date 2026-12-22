@@ -120,7 +120,7 @@ final class DiklatHukdisKonketTest extends DatabaseTestCase
         ], $meta['jenis-hukdis']['fields']);
         $this->assertSame([
             $field('old_id', 'Kode Kategori', 'int', true, null, 'Kode yang disimpan di pengajuan konket (absen_ijin.kategori). Unik. Mengubahnya memutus pengajuan lama yang memakai kode ini.', 1, 2147483647),
-            $field('affect_tukin', 'Pengaruh ke Tukin', 'select', true, $options([1 => 'Ya', 2 => 'Tidak']), 'Nilai awal saat pengajuan konket; admin tetap bisa mengubahnya per pengajuan.'),
+            $field('affect_tukin', 'Pengaruh ke Tukin', 'select', true, $options([1 => 'Ya (bebas potongan)', 2 => 'Tidak (potongan tetap)']), 'Ya: hari yang disetujui tidak dipotong tukin. Nilai awal saat pengajuan konket; admin tetap bisa mengubahnya per pengajuan.'),
         ], $meta['jenis-konket']['fields']);
         $this->assertSame([], $meta['tanda-jasa']['fields']);
 

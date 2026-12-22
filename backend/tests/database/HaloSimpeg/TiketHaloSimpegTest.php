@@ -411,14 +411,15 @@ final class TiketHaloSimpegTest extends DatabaseTestCase
         $this->db->table('pengguna')->where('id_pengguna', $nonaktif)->update(['status' => '0']);
         $this->db->table('pengguna')->where('id_pengguna', $terhapus)->update(['deleted_at' => '2026-11-01 00:00:00']);
 
+        // CR-356 (K-02): sesi akun nonaktif/terhapus langsung ditolak filter JWT (401); di tingkat service pun bukan petugas.
         foreach ([$nonaktif, $terhapus] as $akun) {
-            foreach ([['get', "tiket/{$t}"], ['post', "tiket/{$t}/baca"], ['post', "tiket/{$t}/tutup"], ['delete', "tiket/{$t}"]] as [$verb, $jalur]) {
-                $this->sebagai($akun)->{$verb}(self::URL . $jalur)->assertStatus(404);
+            foreach ([['get', "tiket/{$t}"], ['get', 'tiket?peran=petugas'], ['get', 'tiket/ringkasan'], ['post', "tiket/{$t}/baca"], ['post', "tiket/{$t}/tutup"], ['delete', "tiket/{$t}"]] as [$verb, $jalur]) {
+                $this->sebagai($akun)->{$verb}(self::URL . $jalur)->assertStatus(401);
             }
 
-            $this->sebagai($akun)->post(self::URL . "tiket/{$t}/pesan", ['msg' => 'x'])->assertStatus(404);
-            $this->assertSame(0, $this->data($this->sebagai($akun)->get(self::URL . 'tiket?peran=petugas'))['total']);
-            $this->assertSame(0, $this->data($this->sebagai($akun)->get(self::URL . 'tiket/ringkasan'))['belum_dibaca_petugas']);
+            $this->sebagai($akun)->post(self::URL . "tiket/{$t}/pesan", ['msg' => 'x'])->assertStatus(401);
+            $this->assertSame([], AksesTiket::kategoriAktif($this->db, $akun));
+            $this->assertSame(0, (new RingkasanTiket($this->db))->hitung($akun)['belum_dibaca_petugas']);
         }
 
         // Role 8 ditolak filter route (F8-04); di tingkat service pun bukan petugas.

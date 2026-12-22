@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Tests\Database\HaloSimpeg;
 
 use App\Constants\Role;
+use App\Exceptions\ApiException;
+use App\Libraries\Auth\AuthContext;
 use App\Libraries\HaloSimpeg\EksporTiketService;
+use App\Libraries\HaloSimpeg\PetugasService;
 use CodeIgniter\Config\Factories;
 use CodeIgniter\Database\Query;
 use CodeIgniter\Events\Events;
@@ -106,7 +109,8 @@ final class EksporTiketTest extends DatabaseTestCase
     /**
      * S12 di tingkat service (review E1): petugas `support_officer.status = 1` di k1 yang akunnya nonaktif (status '0'), terhapus
      * (`deleted_at`), atau `user_level` di DB berubah ke 8 sesudah token role 1–7 terbit → 403 `bukan_petugas` dan
-     * `bisa_ekspor = false`. Filter route hanya membaca role di token, jadi ketiganya sampai ke `EksporTiketService`.
+     * `bisa_ekspor = false`. Lewat HTTP, sejak CR-356 (K-02) sesi akun nonaktif/terhapus sudah ditolak filter JWT (401);
+     * perubahan role di DB belum terbaca filter (role dari token), jadi sampai ke service (403).
      */
     public function testS12AkunTidakAktifDitolakService(): void
     {
@@ -126,10 +130,24 @@ final class EksporTiketTest extends DatabaseTestCase
             $this->assertTrue($this->db->table('pengguna')->where('id_pengguna', $akun)->update($ubah), $nama);
             $this->assertSame(1, $this->db->affectedRows(), $nama);
 
-            $this->assertFalse($this->json($minta->get('api/v1/halo-simpeg/petugas/saya'))['data']['bisa_ekspor'], $nama);
+            $this->assertFalse((new PetugasService($this->db, config(HaloSimpeg::class)))->saya($akun)['bisa_ekspor'], $nama);
+            $auth = new AuthContext();
+            $auth->setClaims(['sub' => (string) $akun, 'role' => Role::ADMIN_SATKER]);
+
+            try {
+                (new EksporTiketService($this->db))->ekspor($auth, ['ds' => '2026-11-01', 'de' => '2026-11-30']);
+                $this->fail("{$nama}: ekspor seharusnya ditolak service");
+            } catch (ApiException $e) {
+                $this->assertSame([403, 'bukan_petugas'], [$e->getStatusCode(), $e->getKode()], $nama);
+            }
+
             Services::resetSingle('response');
-            $r = $minta->get(self::URL . '?ds=2026-11-01&de=2026-11-30');
-            $this->assertSame('bukan_petugas', $this->json($this->st($r, 403))['code'], $nama);
+            $r = $this->st($minta->get(self::URL . '?ds=2026-11-01&de=2026-11-30'), isset($ubah['user_level']) ? 403 : 401);
+
+            if (isset($ubah['user_level'])) {
+                $this->assertSame('bukan_petugas', $this->json($r)['code'], $nama);
+            }
+
             Services::resetSingle('response');
         }
 
