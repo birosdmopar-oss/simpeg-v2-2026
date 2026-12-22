@@ -890,7 +890,8 @@ class MasterData extends BaseConfig
         // Jabatan [K]: group & sub group wajib (dropdown berjenjang, sub group harus di bawah group yang dipilih), satker
         // dan kelas opsional (JF/Pelaksana tanpa satker, legacy form.php). Nama unik per (sub group, satker) — termasuk
         // satker kosong, yang hanya ditegakkan aplikasi (UNIQUE DB tidak membandingkan NULL). Tanpa `order` (legacy
-        // urut kelas/id). `id_jenjang_jf` tidak dikelola engine (FK ke jenjang_jf dibuat DBV-018, tanpa CRUD — G-02b Bagian 4 #12).
+        // urut kelas/id). `id_jenjang_jf` opsional (legacy form.php:98-112), pilihannya isi tabel `jenjang_jf` (tanpa CRUD);
+        // dipakai Angka Kredit JF dan target kenaikan pangkat (CR-365).
         'jabatan' => [
             'label'         => 'Jabatan',
             'controller'    => 'JabatanController',
@@ -917,6 +918,12 @@ class MasterData extends BaseConfig
                     'entity' => 'satker',
                     'hint'   => 'Kosongkan untuk jabatan yang tidak terikat satuan kerja (mis. jabatan fungsional/pelaksana).',
                 ],
+                'id_jenjang_jf' => [
+                    'label'       => 'Jenjang JF',
+                    'type'        => 'select',
+                    'optionsFrom' => \App\Libraries\MasterData\PilihanJenjangJf::class,
+                    'hint'        => 'Untuk jabatan fungsional. Tanpa jenjang, jabatan tidak muncul di Angka Kredit JF.',
+                ],
                 'kelas_jabatan' => ['label' => 'Kelas Jabatan', 'type' => 'ref', 'entity' => 'kelas-jabatan'],
                 // Legacy mask 50-80 (views/hr/master/jabatan/form.php:164-168), opsional.
                 'umur_pensiun' => [
@@ -931,9 +938,8 @@ class MasterData extends BaseConfig
             'filters'     => ['id_group_jabatan', 'id_sub_group_jabatan', 'id_satker', 'kelas_jabatan'],
             // CR-300: dropdown jabatan di form riwayat mengikuti legacy (Local.php list_all_atasan/list_atasan_jabatan,
             // getList tanpa ORDER BY → urutan id); bukan abjad. Daftar admin tidak terpengaruh.
-            'optionsOrder'  => ['id_jabatan'],
-            'hiddenColumns' => ['id_jenjang_jf'],
-            'auditColumns'  => self::AUDIT,
+            'optionsOrder' => ['id_jabatan'],
+            'auditColumns' => self::AUDIT,
         ],
         // --- /DBV-008 ---
 

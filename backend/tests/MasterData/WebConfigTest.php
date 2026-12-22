@@ -188,8 +188,37 @@ final class WebConfigTest extends DatabaseTestCase
         $this->sendJson('PUT', self::BASE . '/logo_kementerian_pdf', ['config_value' => 'kop/logo-kiri.png'])->assertStatus(201);
         $this->sendJson('PUT', self::BASE . '/nama_kementerian', ['config_value' => "Baris\nKedua"])->assertStatus(422);
         $this->sendJson('PUT', self::BASE . '/id_unit_kepegawaian', ['config_value' => '08'])->assertStatus(422);
+        $this->db->table('unit')->insertBatch([['id_unit' => 8, 'unit' => 'Unit Uji', 'status' => 1], ['id_unit' => 9, 'unit' => 'Unit Nonaktif', 'status' => 2]]);
         $this->sendJson('PUT', self::BASE . '/id_unit_kepegawaian', ['config_value' => '8'])->assertStatus(201);
         $this->assertSame(8, service('webConfigService')->value('id_unit_kepegawaian'));
+
+        // CR-365: ID yang tidak ada atau tidak aktif ditolak.
+        foreach (['9', '9999'] as $id) {
+            $r = $this->sendJson('PUT', self::BASE . '/id_unit_kepegawaian', ['config_value' => $id]);
+            $r->assertStatus(422);
+            $this->assertStringContainsString('tidak ditemukan atau tidak aktif', $this->json($r)['errors']['config_value'][0]);
+        }
+    }
+
+    /**
+     * CR-365: tarif yang tidak bisa dihitung dan dua rentang puasa sebulan ditolak saat menyimpan, bukan saat hitung Tukin.
+     */
+    public function testNilaiYangPastiDitolakHitunganTukinDitolakSaatMenyimpan(): void
+    {
+        foreach (['TL1/PSW1', 'TL2/PSW2', 'TL3/PSW3', 'TA', 'TK'] as $kunci) {
+            try {
+                service('webConfigService')->set($kunci, ['config_value' => '1.33']);
+                $this->fail("{$kunci} 1.33 seharusnya ditolak");
+            } catch (\App\Exceptions\ValidationException $e) {
+                $this->assertStringContainsString('kelipatan 0.05', $e->getErrors()['config_value'][0] ?? '');
+            }
+
+            $this->assertTrue(service('webConfigService')->set($kunci, ['config_value' => '1.35'])['created']);
+        }
+
+        $uri = self::BASE . '/rentang_puasa';
+        $this->sendJson('PUT', $uri, ['config_value' => "2030-01-05..2030-01-10\n2030-01-20..2030-02-03"])->assertStatus(422);
+        $this->sendJson('PUT', $uri, ['config_value' => "2030-01-05..2030-02-03\n2030-12-26..2031-01-24"])->assertStatus(201);
     }
 
     public function testDeleteRestoresDefault(): void

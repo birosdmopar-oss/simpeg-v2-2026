@@ -190,6 +190,8 @@ class MasterService
         /** @var list<array<string, mixed>> $rows */
         $rows = $builder
             ->orderBy($def->nameField, 'ASC')
+            // CR-365: nama boleh sama; tanpa kode sebagai penentu akhir, baris bisa terulang atau terlewat antar-halaman.
+            ->orderBy($def->primaryKey, 'ASC')
             ->limit($perPage, ($page - 1) * $perPage)
             ->get()
             ->getResultArray();

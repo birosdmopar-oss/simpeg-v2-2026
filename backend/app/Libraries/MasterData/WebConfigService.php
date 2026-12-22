@@ -9,6 +9,8 @@ use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Libraries\CacheService;
 use App\Libraries\Html\HtmlSanitizer;
+use App\Libraries\Presensi\Tukin\KonfigurasiTukin;
+use App\Libraries\Presensi\TukinData\KonfigurasiTukinDariWebConfig;
 use App\Models\MasterData\WebConfigModel;
 use Closure;
 use CodeIgniter\Database\BaseConnection;
@@ -233,6 +235,8 @@ class WebConfigService
             throw ValidationException::forField('config_value', $e->getMessage());
         }
 
+        $this->periksaPemakaian($name, $def, $value);
+
         $remark = array_key_exists('remark', $data) ? $this->remark($data['remark']) : false;
 
         $created = $this->write(function () use ($name, $def, $value, $remark): bool {
@@ -260,6 +264,41 @@ class WebConfigService
         }, $name, $value, $remark);
 
         return ['item' => $this->get($name), 'created' => $created];
+    }
+
+    /**
+     * CR-365: nilai yang bentuknya sah tetapi pasti ditolak atau tidak ditemukan pemakainya ditolak saat menyimpan. Hanya di
+     * sini, bukan di `WebConfigTypes::normalize()`: nilai lama yang sudah tersimpan tidak boleh diam-diam kembali ke bawaan.
+     *
+     * @param array<string, mixed> $def
+     */
+    private function periksaPemakaian(string $name, array $def, string $value): void
+    {
+        // Tarif dikali faktor presensi 0,2 harus pas dua angka desimal (KonfigurasiTukin).
+        if (in_array($name, KonfigurasiTukin::KUNCI_WAJIB, true) && (int) round((float) $value * 100) * KonfigurasiTukin::FAKTOR_PRESENSI_PERSEN % 100 !== 0) {
+            throw ValidationException::forField('config_value', 'Nilai harus kelipatan 0.05 (mis. 1.30 atau 1.35) agar potongan harian bisa dihitung.');
+        }
+
+        if ($def['type'] === WebConfigTypes::ID_REF) {
+            $tabel = (string) $def['ref'];
+
+            if ($this->db->table($tabel)->where("id_{$tabel}", (int) $value)->where('status', 1)->countAllResults() === 0) {
+                throw ValidationException::forField('config_value', ucfirst($tabel) . " dengan ID {$value} tidak ditemukan atau tidak aktif.");
+            }
+        }
+
+        if ($name === KonfigurasiTukinDariWebConfig::KUNCI_PUASA) {
+            $sebelum = null;
+
+            // Rentang sudah terurut dan tidak bertumpuk, jadi cukup dibandingkan dengan rentang sebelumnya.
+            foreach (WebConfigTypes::cast($def, $value) as $r) {
+                if ($sebelum !== null && substr($r['mulai'], 0, 7) === substr($sebelum, 0, 7)) {
+                    throw ValidationException::forField('config_value', 'Dua rentang puasa tidak boleh berada di bulan yang sama (' . substr($sebelum, 0, 7) . '); gabungkan menjadi satu rentang.');
+                }
+
+                $sebelum = $r['selesai'];
+            }
+        }
     }
 
     /**

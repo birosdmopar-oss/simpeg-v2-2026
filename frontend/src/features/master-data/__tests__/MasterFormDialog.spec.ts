@@ -41,6 +41,17 @@ function mountDialog(row: MasterRow | null) {
   })
 }
 
+const metaProvinsi: MasterMeta = { ...meta, key: 'provinsi', label: 'Provinsi', primary_key: 'id_provinsi', name_field: 'provinsi', fields: [] }
+const metaKota: MasterMeta = { ...metaProvinsi, key: 'kabupaten-kota', label: 'Kabupaten/Kota', primary_key: 'id_kabupaten_kota', name_field: 'kabupaten_kota', parent: { field: 'id_provinsi', entity: 'provinsi' } }
+
+it('CR-365: pilihan induk gagal dimuat → ada pesan', async () => {
+  vi.mocked(masterService.options).mockRejectedValueOnce({ status: 500, message: 'Server sibuk.', errors: null, isNetworkError: false, original: new AxiosError('x') })
+  const w = mount(MasterFormDialog, { props: { open: true, meta: metaKota, allMeta: [metaProvinsi, metaKota], row: null }, attachTo: document.body })
+  await flushPromises()
+  expect(document.body.querySelector('[data-testid="master-form"] [role="alert"]')?.textContent).toContain('Gagal memuat pilihan induk. Server sibuk.')
+  w.unmount()
+})
+
 function submitButton(): HTMLButtonElement {
   const button = document.body.querySelector<HTMLButtonElement>('button[type="submit"]')
   if (!button) throw new Error('tombol simpan tidak ditemukan')

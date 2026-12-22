@@ -96,6 +96,8 @@ final class MasterField
      *                                                  di master yang sama (mis. `provinsi_lain` → `id_provinsi`); hanya
      *                                                  metadata form (tampil bila field ref itu bernilai kode sistem),
      *                                                  wajib/NULL-nya ditegakkan hook master (CR-010)
+     * @param class-string|null         $optionsFrom    tipe select: kelas ber-method statis `pilihan()` untuk pilihan yang
+     *                                                  berasal dari tabel (CR-365), menggantikan `options`
      */
     public function __construct(
         public readonly string $name,
@@ -114,6 +116,7 @@ final class MasterField
         public readonly bool $checkDependsOn = true,
         public readonly bool $allowSystem = false,
         public readonly ?string $otherFor = null,
+        public readonly ?string $optionsFrom = null,
     ) {
         if (! in_array($type, self::TYPES, true)) {
             throw new LogicException("Tipe field master {$name} tidak dikenal: {$type}.");
@@ -131,6 +134,10 @@ final class MasterField
             throw new LogicException("entity/dependsOn hanya untuk field bertipe ref ({$name}).");
         }
 
+        if ($optionsFrom !== null && ($type !== self::TYPE_SELECT || ! method_exists($optionsFrom, 'pilihan'))) {
+            throw new LogicException("optionsFrom field {$name} hanya untuk tipe select dan wajib kelas ber-method pilihan().");
+        }
+
         if ($allowSystem && $type !== self::TYPE_REF) {
             throw new LogicException("allowSystem hanya untuk field bertipe ref ({$name}).");
         }
@@ -146,7 +153,7 @@ final class MasterField
      *     options?: array<string|int, string>, hint?: string, maxBytes?: int,
      *     columnType?: string, min?: int|float, max?: int|float,
      *     entity?: string, dependsOn?: string, checkDependsOn?: bool,
-     *     allowSystem?: bool, otherFor?: string
+     *     allowSystem?: bool, otherFor?: string, optionsFrom?: class-string
      * } $config
      */
     public static function fromConfig(string $name, array $config): self
@@ -168,7 +175,18 @@ final class MasterField
             checkDependsOn: $config['checkDependsOn'] ?? true,
             allowSystem: $config['allowSystem'] ?? false,
             otherFor: $config['otherFor'] ?? null,
+            optionsFrom: $config['optionsFrom'] ?? null,
         );
+    }
+
+    /**
+     * Pilihan tipe select yang berlaku saat ini: daftar tetap `options`, atau isi tabel lewat `optionsFrom`.
+     *
+     * @return array<string|int, string>
+     */
+    public function pilihan(): array
+    {
+        return $this->optionsFrom === null ? $this->options : $this->optionsFrom::pilihan();
     }
 
     /**
@@ -236,7 +254,7 @@ final class MasterField
             self::TYPE_INT     => $min !== null && $min < 0 ? 'integer' : 'is_natural',
             self::TYPE_DECIMAL => 'decimal',
             self::TYPE_DATE    => 'valid_date[Y-m-d]',
-            self::TYPE_SELECT  => 'in_list[' . implode(',', array_map('strval', array_keys($this->options))) . ']',
+            self::TYPE_SELECT  => 'in_list[' . implode(',', array_map('strval', array_keys($this->pilihan()))) . ']',
             self::TYPE_BOOLEAN => 'in_list[0,1]',
             // Bentuk saja (kode rujukan); keberadaan, status aktif, dan rantai dependsOn diperiksa MasterService.
             self::TYPE_REF => 'max_length[' . ($refIdMaxLength ?? 255) . ']',
@@ -349,7 +367,7 @@ final class MasterField
     public function acceptsFilterValue(string $value): bool
     {
         return match ($this->type) {
-            self::TYPE_SELECT  => in_array($value, array_map('strval', array_keys($this->options)), true),
+            self::TYPE_SELECT  => in_array($value, array_map('strval', array_keys($this->pilihan())), true),
             self::TYPE_BOOLEAN => in_array($value, ['0', '1'], true),
             self::TYPE_INT     => preg_match('/^-?[0-9]{1,20}\z/', $value) === 1,
             self::TYPE_REF     => preg_match('/^[A-Za-z0-9._-]{1,64}\z/', $value) === 1,
@@ -363,16 +381,17 @@ final class MasterField
     public function toMeta(): array
     {
         [$min, $max] = $this->bounds();
+        $pilihan     = $this->pilihan();
 
         $meta = [
             'name'     => $this->name,
             'label'    => $this->label,
             'type'     => $this->type,
             'required' => $this->required,
-            'options'  => $this->options === [] ? null : array_map(
+            'options'  => $pilihan === [] ? null : array_map(
                 static fn (string|int $value, string $label): array => ['value' => (string) $value, 'label' => $label],
-                array_keys($this->options),
-                array_values($this->options),
+                array_keys($pilihan),
+                array_values($pilihan),
             ),
             'hint' => $this->hint,
             // Batas byte UTF-8 (TINYTEXT = 255; html bawaan 1.000.000) agar form ikut memvalidasi; null = tanpa batas.

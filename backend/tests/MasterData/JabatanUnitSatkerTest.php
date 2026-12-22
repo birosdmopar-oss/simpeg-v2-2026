@@ -108,7 +108,7 @@ final class JabatanUnitSatkerTest extends DatabaseTestCase
         $this->assertSame(['int', true, 0, 2147483647], [$tukin['type'], $tukin['required'], $tukin['min'], $tukin['max']]);
 
         $jabatan = $fields('jabatan');
-        $this->assertSame(['id_group_jabatan', 'id_sub_group_jabatan', 'id_satker', 'kelas_jabatan', 'umur_pensiun'], array_keys($jabatan));
+        $this->assertSame(['id_group_jabatan', 'id_sub_group_jabatan', 'id_satker', 'id_jenjang_jf', 'kelas_jabatan', 'umur_pensiun'], array_keys($jabatan));
         $this->assertSame(
             [
                 ['ref', true, 'group-jabatan', null],
@@ -122,7 +122,6 @@ final class JabatanUnitSatkerTest extends DatabaseTestCase
 
         $json = (string) json_encode(array_intersect_key($meta, array_flip(self::G02)));
         $this->assertStringNotContainsString('logo_uns', $json);
-        $this->assertStringNotContainsString('id_jenjang_jf', $json);
     }
 
     /**
@@ -552,25 +551,23 @@ final class JabatanUnitSatkerTest extends DatabaseTestCase
     }
 
     /**
-     * `jabatan.id_jenjang_jf` (FK ke jenjang_jf DBV-018, tanpa CRUD) disimpan tetapi tidak dikirim maupun ditulis lewat API.
-     * Nilai 5 = jenjang seed MasterDataSeeder::seedG02b.
+     * CR-365: Jenjang JF jabatan diisi lewat form (pilihan = isi tabel jenjang_jf), opsional, dan nilai asing ditolak.
      */
-    public function testJenjangJfColumnIsNotManaged(): void
+    public function testJenjangJfDiisiLewatForm(): void
     {
-        $this->db->table('jabatan')->where('id_jabatan', 3)->update(['id_jenjang_jf' => 5]);
+        $meta    = array_column($this->json($this->get('api/v1/master/meta'))['data'], null, 'key')['jabatan'];
+        $jenjang = array_column($meta['fields'], null, 'name')['id_jenjang_jf'];
+        $this->assertSame(['select', false], [$jenjang['type'], $jenjang['required']]);
+        $this->assertContains(['value' => '2', 'label' => 'Ahli Muda'], $jenjang['options']);
 
-        foreach ([$this->get('api/v1/master/jabatan'), $this->get('api/v1/master/jabatan/3')] as $response) {
-            $response->assertStatus(200);
-            $this->assertStringNotContainsString('id_jenjang_jf', (string) $response->getJSON());
-        }
+        $data = ['id_group_jabatan' => '2', 'id_sub_group_jabatan' => '3', 'jabatan' => 'Analis Uji'];
+        $id   = $this->json($this->sendJson('POST', 'api/v1/master/jabatan', $data + ['id_jenjang_jf' => '2']))['data']['id_jabatan'];
+        $this->seeInDatabase('jabatan', ['id_jabatan' => $id, 'id_jenjang_jf' => 2]);
+        $this->assertSame('2', (string) $this->json($this->get("api/v1/master/jabatan/{$id}"))['data']['id_jenjang_jf']);
 
-        $this->sendJson('PUT', 'api/v1/master/jabatan/3', ['id_jenjang_jf' => '9', 'jabatan' => 'Analis SDM Aparatur Ahli Pertama'])->assertStatus(200);
-        $this->seeInDatabase('jabatan', ['id_jabatan' => 3, 'id_jenjang_jf' => 5, 'jabatan' => 'Analis SDM Aparatur Ahli Pertama']);
-
-        $created = $this->json($this->sendJson('POST', 'api/v1/master/jabatan', [
-            'id_group_jabatan' => '2', 'id_sub_group_jabatan' => '3', 'jabatan' => 'Analis Uji', 'id_jenjang_jf' => '9',
-        ]))['data'];
-        $this->seeInDatabase('jabatan', ['id_jabatan' => $created['id_jabatan'], 'id_jenjang_jf' => null]);
+        $this->sendJson('PUT', "api/v1/master/jabatan/{$id}", ['id_jenjang_jf' => '99'])->assertStatus(422);
+        $this->sendJson('PUT', "api/v1/master/jabatan/{$id}", ['id_jenjang_jf' => ''])->assertStatus(200);
+        $this->seeInDatabase('jabatan', ['id_jabatan' => $id, 'id_jenjang_jf' => null]);
     }
 
     /**

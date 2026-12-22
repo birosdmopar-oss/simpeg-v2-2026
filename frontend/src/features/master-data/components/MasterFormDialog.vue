@@ -291,8 +291,15 @@ watch(
 
     if (m.parent) {
       const directParent = row ? String(row[m.parent.field] ?? '') : ''
-      const path = directParent ? await resolveAncestorPath(chain.value, directParent) : []
-      await cascade.init(path)
+      const token = detailToken
+      let path: string[] = []
+      try {
+        if (directParent) path = await resolveAncestorPath(chain.value, directParent)
+        if (token !== detailToken) return
+        await cascade.init(path)
+      } catch (err) {
+        if (token === detailToken) galatInduk(err)
+      }
     }
   },
   { immediate: true },
@@ -401,8 +408,17 @@ function refSelectOptions(field: MasterFieldMeta): Array<{ value: string; label:
   return (refState.value[field.name]?.options ?? []).map((o) => ({ value: o.id, label: codeAsName && o.nama === o.id ? o.nama : `${o.nama} (${o.id})` }))
 }
 
+/** CR-365: pilihan induk yang gagal dimuat diberi pesan, bukan dropdown kosong tanpa keterangan. */
+function galatInduk(err: unknown): void {
+  formError.value = `Gagal memuat pilihan induk. ${isApiError(err) ? err.message : ''} Tutup lalu buka kembali form ini.`.replace('  ', ' ')
+}
+
 async function onLevelChange(index: number, value: string): Promise<void> {
-  await cascade.select(index, value)
+  try {
+    await cascade.select(index, value)
+  } catch (err) {
+    galatInduk(err)
+  }
   if (props.meta.parent) updateField(props.meta.parent.field, cascade.leafValue())
 }
 
