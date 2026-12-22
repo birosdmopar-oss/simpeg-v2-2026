@@ -140,6 +140,15 @@ describe('DetailPegawaiPage — data', () => {
     expect(wrapper.find('[data-testid="btn-ubah-data-umum"]').exists()).toBe(false)
   })
 
+  it('CR-361: tempat lahir LAIN-LAIN menampilkan nama yang diketik', async () => {
+    detail.mockResolvedValue(pegawaiDetail(TABS, { kabupaten_kota_lahir: 'LAIN-LAIN', kabupaten_kota_lahir_lain: 'Leiden', provinsi_lahir: 'LAIN-LAIN', provinsi_lahir_lain: 'Belanda' }))
+    const { wrapper } = await mountDetail()
+    const teks = wrapper.get('[data-testid="data-umum"]').text()
+    expect(teks).toContain('Leiden')
+    expect(teks).toContain('Belanda')
+    expect(teks).not.toContain('LAIN-LAIN')
+  })
+
   it('"Ubah Data Umum" (aksi.ubah_biodata) membuka form; pengajuan → konfirmasi (P-15) → toast "Pengajuan terkirim" + detail dimuat ulang', async () => {
     detail.mockResolvedValue(
       pegawaiDetail(TABS, { npwp: '1', bpjs_kes: '2', no_taspen: '3', jenis_kerabat: 'Anak', no_telp_kerabat: '4', ada_foto: true }, {
@@ -407,6 +416,7 @@ describe('DetailPegawaiPage — aksi kartu', () => {
       pegawai: { nip: NIP, nama: 'Budi Contoh', ada_foto: false, email: null },
       perubahan: [],
       can_process: false,
+      email_skipped: true,
     })
     const { wrapper } = await mountDetail()
 
@@ -428,6 +438,8 @@ describe('DetailPegawaiPage — aksi kartu', () => {
     tolak?.click()
     await vi.waitFor(() => expect(prosesPengajuan).toHaveBeenCalledWith(9, { aksi: 'tolak', reason_note: 'Lengkapi NPWP', versi: null }))
     await vi.waitFor(() => expect(toastTeks()).toContain('|Pengajuan perubahan data umum ditolak.'))
+    // CR-361: email yang dilewati server diberitahukan ke pemroses.
+    expect(toastTeks()).toContain('|Email akun tidak diganti karena sudah dipakai akun lain.')
   })
 
   it('MAKE-014: pemilik melihat perubahan yang diajukannya (tanpa tombol proses)', async () => {

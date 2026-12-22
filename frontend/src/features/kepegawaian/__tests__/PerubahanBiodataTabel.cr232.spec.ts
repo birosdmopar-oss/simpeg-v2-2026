@@ -23,6 +23,15 @@ describe('PerubahanBiodataTabel V5', () => {
     expect(w.get('[data-kolom="no_hp"] td:nth-child(2)').classes()).not.toContain('bg-warning-soft')
   })
 
+  it('CR-361: kode jenis kelamin dan status pernikahan tampil sebagai teks', () => {
+    const w = mount(PerubahanBiodataTabel, {
+      props: { perubahan: [{ kolom: 'jenis_kelamin', lama: 1, baru: '2' }, { kolom: 'status_pernikahan', lama: '2', baru: 1 }] },
+    })
+    const sel = (k: string) => w.findAll(`[data-kolom="${k}"] td`).slice(1).map((e) => e.text())
+    expect(sel('jenis_kelamin')).toEqual(['Laki-laki', 'Perempuan'])
+    expect(sel('status_pernikahan')).toEqual(['Tidak Menikah', 'Menikah'])
+  })
+
   it('tanpa perubahan → teks bantu, tanpa tabel', () => {
     const w = mount(PerubahanBiodataTabel, { props: { perubahan: [] } })
     expect(w.text()).toContain('Tidak ada kolom yang berubah.')

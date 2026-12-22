@@ -136,6 +136,9 @@ const tabKeluarga = computed(() => riwayatTabs.value.find((t) => t.descriptor.je
  * tertutup.
  */
 const panelBuka = ref(false)
+/** CR-361: alamat/keluarga bisa tampil di kartu dan di panel sekaligus; perubahan di satu sisi memuat ulang sisi lain. */
+const muatKartu = ref(0)
+const muatPanel = ref(0)
 function pilihJenis(key: string): void {
   tab.value = key
   panelBuka.value = false
@@ -215,6 +218,7 @@ function bukaProses(mode: ApprovalAksi): void {
 
 function onProcessed(hasil: PengajuanBiodataDetail): void {
   toast.success(Number(hasil.pengajuan.flag_update) === 3 ? 'Pengajuan perubahan data umum disetujui.' : 'Pengajuan perubahan data umum ditolak.')
+  if (hasil.email_skipped) toast.warning('Email akun tidak diganti karena sudah dipakai akun lain.')
   void load()
 }
 
@@ -383,10 +387,10 @@ const crumbs = computed(() => [
             </UiCard>
 
             <div v-if="tabAlamat" data-testid="kartu-data-alamat">
-              <RiwayatTabHost :key="`${detail.nip}-kartu-alamat`" :nip="detail.nip" :descriptor="tabAlamat.descriptor" :config="tabAlamat.config" />
+              <RiwayatTabHost :key="`${detail.nip}-kartu-alamat`" :nip="detail.nip" :descriptor="tabAlamat.descriptor" :config="tabAlamat.config" :muat-ulang="muatKartu" @berubah="muatPanel++" />
             </div>
             <div v-if="tabKeluarga" data-testid="kartu-data-keluarga">
-              <RiwayatTabHost :key="`${detail.nip}-kartu-keluarga`" :nip="detail.nip" :descriptor="tabKeluarga.descriptor" :config="tabKeluarga.config" />
+              <RiwayatTabHost :key="`${detail.nip}-kartu-keluarga`" :nip="detail.nip" :descriptor="tabKeluarga.descriptor" :config="tabKeluarga.config" :muat-ulang="muatKartu" @berubah="muatPanel++" />
             </div>
 
             <RiwayatPanel v-if="menus.length > 0" v-model:open="panelBuka" :model-value="tab" :menus="menus" @update:model-value="pilihJenis" />
@@ -405,6 +409,8 @@ const crumbs = computed(() => [
                 :nip="detail.nip"
                 :descriptor="activeTab.descriptor"
                 :config="activeTab.config"
+                :muat-ulang="muatPanel"
+                @berubah="muatKartu++"
               />
             </div>
           </div>

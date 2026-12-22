@@ -214,6 +214,8 @@ export interface PengajuanBiodataDetail {
   pegawai: Record<string, unknown> & { nip: string; nama: string; ada_foto: boolean; email: string | null }
   perubahan: PerubahanBiodata[]
   can_process: boolean
+  /** Hanya di balasan proses: email akun tidak diganti karena sudah dipakai akun lain. */
+  email_skipped?: boolean
 }
 
 /** `POST pegawai` → `data` (B-05): akun A-09 dengan password awal yang dikembalikan SEKALI. */

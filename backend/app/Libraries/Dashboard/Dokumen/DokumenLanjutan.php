@@ -396,7 +396,7 @@ final class DokumenLanjutan
                 'id_jenis_kp'   => $r['id_jenis_kp'] ?? '',
                 'strata'        => $r['jenjang_pendidikan_singkat'] ?? '',
                 'eselon'        => $eselon,
-            ], $subId === null ? null : ($struktural[$nip][$subId] ?? null));
+            ], $subId === null ? null : ($struktural[$nip][$subId] ?? null), true);
 
             if ($det['tgl_kp'] === '' || KalenderStat::tahunLegacy($det['tgl_kp']) !== $this->tahun()) {
                 continue;

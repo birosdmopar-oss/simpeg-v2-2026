@@ -9,14 +9,16 @@
  * kolom tabel jenis itu), lalu kartu lampiran per kode. Judul tetap "Lampiran …" (label aksi AGENTS §1; judul Figma
  * "Ganti Dokumen" = usulan teks). Unggah/hapus tetap langsung lewat ArsipTable (P-18), termasuk mode baca CR-228.
  */
+import { computed } from 'vue'
+
 import { UiFormDialog, UiTextField } from '@/shared/ui'
 
 import ArsipTable from '../components/ArsipTable.vue'
-import type { RiwayatTabDescriptor } from '../types'
+import type { RiwayatRow, RiwayatTabDescriptor } from '../types'
 
-import type { RiwayatJenisConfig } from './riwayat.config'
+import { syaratTerpenuhi, type RiwayatJenisConfig } from './riwayat.config'
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     /** CR-228: mode baca (admin pada baris yang sedang ditinjau) — hanya melihat/mengunduh, tanpa unggah/hapus. */
     bacaSaja?: boolean
@@ -29,10 +31,21 @@ withDefaults(
     subject: string
     /** CR-244: data baris (label kolom tabel → nilai tampil) sebagai isian terkunci hanya-baca. */
     ringkasan?: Array<{ label: string; nilai: string }>
+    /** CR-361: isi baris, penentu lampiran wajib bersyarat (`wajibBila`). */
+    nilai?: RiwayatRow | null
   }>(),
-  { bacaSaja: false, ringkasan: () => [] },
+  { bacaSaja: false, ringkasan: () => [], nilai: null },
 )
 const emit = defineEmits<{ 'update:open': [value: boolean] }>()
+
+/** Lampiran yang tidak wajib untuk baris ini boleh dihapus semua, sama dengan aturan server. */
+const lampiran = computed(() => {
+  const nilai = Object.fromEntries(Object.entries(props.nilai ?? {}).map(([k, v]) => [k, v === null || v === undefined ? '' : String(v)]))
+  return props.config.lampiran.map((def) => ({
+    ...def,
+    wajib: def.wajib && (!props.nilai || !def.wajibBila || syaratTerpenuhi(def.wajibBila, nilai)),
+  }))
+})
 </script>
 
 <template>
@@ -60,7 +73,7 @@ const emit = defineEmits<{ 'update:open': [value: boolean] }>()
 
     <div class="space-y-4">
       <section
-        v-for="def in config.lampiran"
+        v-for="def in lampiran"
         :key="def.id_riwayat"
         class="rounded-v5-lg border border-v5-border-subtle bg-white p-4"
         :data-testid="`riwayat-lampiran-kartu-${def.id_riwayat}`"

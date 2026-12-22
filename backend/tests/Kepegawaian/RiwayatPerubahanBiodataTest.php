@@ -274,6 +274,26 @@ final class RiwayatPerubahanBiodataTest extends DatabaseTestCase
         $this->assertSame('Aktif · PNS · TMT 1 April 2021', $perubahan['status_pegawai']['baru']);
     }
 
+    public function testTempatLahirLainLainMemakaiNamaYangDiketik(): void
+    {
+        $nip = $this->buatPegawai();
+        (new AuditLogModel($this->db))->record(
+            'pegawai',
+            $nip,
+            AuditLogModel::EVENT_UPDATE,
+            ['kabupaten_kota_lahir' => 'Kota Bandung', 'kabupaten_kota_lahir_lain' => null, 'provinsi_lahir' => 'Jawa Barat', 'provinsi_lahir_lain' => null],
+            ['kabupaten_kota_lahir' => 'LAIN-LAIN', 'kabupaten_kota_lahir_lain' => 'Leiden', 'provinsi_lahir' => 'LAIN-LAIN', 'provinsi_lahir_lain' => 'Belanda'],
+            null,
+            null,
+        );
+
+        $json = (string) json_encode($this->riwayat($this->auth(Role::SUPER_ADMIN), $nip)['items'][0]['perubahan']);
+
+        $this->assertStringContainsString('Leiden', $json);
+        $this->assertStringContainsString('Belanda', $json);
+        $this->assertStringNotContainsString('LAIN-LAIN', $json);
+    }
+
     public function testApprovalMenandaiSumberDanNomorPengajuan(): void
     {
         $nip   = $this->buatPegawai(['no_hp' => '081100001111']);

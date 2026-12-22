@@ -139,6 +139,11 @@ final class DiklatTest extends DatabaseTestCase
             ['nama_diklat', 'rumpun_sertifikasi', 'mb_sertifikat_awal', 'mb_sertifikat_akhir'],
             fn () => $this->tambah(['jenis_diklat' => 5, 'no_sertifikat' => 'C-1', 'tgl_sertifikat' => '2022-01-01', 'instansi_penyelenggara' => 'LSP']),
         );
+        // CR-361: masa berlaku akhir sebelum mulai ditolak.
+        $this->assertErrors(['mb_sertifikat_akhir'], fn () => $this->tambah([
+            'jenis_diklat'        => 5, 'nama_diklat' => 'Sertifikasi Uji', 'rumpun_sertifikasi' => 'Pariwisata', 'mb_sertifikat_awal' => '2025-01-01',
+            'mb_sertifikat_akhir' => '2022-01-01', 'no_sertifikat' => 'C-0', 'tgl_sertifikat' => '2022-01-01', 'instansi_penyelenggara' => 'LSP',
+        ]));
         $sert = $this->tambah([
             'jenis_diklat'        => 5, 'nama_diklat' => 'Sertifikasi Pemandu Wisata', 'rumpun_sertifikasi' => 'Pariwisata', 'mb_sertifikat_awal' => '2022-01-01',
             'mb_sertifikat_akhir' => '2025-01-01', 'no_sertifikat' => 'C-1', 'tgl_sertifikat' => '2022-01-01', 'jumlah_jp' => 10, 'instansi_penyelenggara' => 'LSP Pariwisata',

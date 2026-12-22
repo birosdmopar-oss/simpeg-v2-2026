@@ -330,8 +330,10 @@ final class JabatanTest extends DatabaseTestCase
         }
 
         // Non-PPPK: golongan & masa perjanjian dibuang (legacy set_param).
-        $row = $this->tambah($this->dataStruk('2018-03-01') + ['id_gol_pppk' => $idGol, 'pmk' => 2020]);
-        $this->assertSame([null, null, null], [$row['id_gol_pppk'], $row['gol_pppk'], $row['pmk']]);
+        // Tanggal terbalik pun tidak ditolak karena tidak disimpan (CR-361).
+        $terbalik = ['mhpk_mulai' => '2025-01-01', 'mhpk_akhir' => '2024-12-31'];
+        $row      = $this->tambah($this->dataStruk('2018-03-01') + ['id_gol_pppk' => $idGol, 'pmk' => 2020] + $terbalik);
+        $this->assertSame([null, null, null, null], [$row['id_gol_pppk'], $row['gol_pppk'], $row['pmk'], $row['mhpk_akhir']]);
 
         if ($this->db->table('jenis_pegawai')->where('id_jenis_pegawai', Jabatan::JENIS_PEGAWAI_PPPK)->countAllResults() === 0) {
             $this->db->table('jenis_pegawai')->insert(['id_jenis_pegawai' => Jabatan::JENIS_PEGAWAI_PPPK, 'jenis_pegawai' => 'PPPK', 'status' => 1]);
@@ -339,6 +341,8 @@ final class JabatanTest extends DatabaseTestCase
 
         $this->db->table('pegawai')->where('nip', $this->nip)->update(['id_jenis_pegawai' => Jabatan::JENIS_PEGAWAI_PPPK]);
         $this->assertErrors(['id_gol_pppk'], fn () => $this->tambah($this->dataStruk('2019-03-01')));
+
+        $this->assertErrors(['mhpk_akhir'], fn () => $this->tambah($this->dataStruk('2019-03-01') + ['id_gol_pppk' => $idGol] + $terbalik));
 
         $row = $this->tambah($this->dataStruk('2019-03-01') + ['id_gol_pppk' => $idGol, 'pmk' => 2020]);
         $this->assertSame([(string) $idGol, '2020'], [(string) $row['id_gol_pppk'], (string) $row['pmk']]);

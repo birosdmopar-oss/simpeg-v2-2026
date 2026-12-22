@@ -7,12 +7,18 @@
 import { labelKolomBiodata } from '../dataUmum.config'
 import type { PerubahanBiodata } from '../types'
 
+/** Kode kolom biodata (COMMENT DDL, sama dengan DataUmumView). */
+const LABEL_KODE: Record<string, Record<string, string>> = {
+  jenis_kelamin: { '1': 'Laki-laki', '2': 'Perempuan' },
+  status_pernikahan: { '1': 'Menikah', '2': 'Tidak Menikah' },
+}
+
 defineProps<{ perubahan: PerubahanBiodata[] }>()
 
 function tampil(p: PerubahanBiodata, sisi: 'lama' | 'baru'): string {
   const v = p[sisi]
   if (p.kolom === 'foto') return v ? 'Ada foto' : 'Tanpa foto'
-  return v === null || v === '' ? '—' : String(v)
+  return v === null || v === '' ? '—' : (LABEL_KODE[p.kolom]?.[String(v)] ?? String(v))
 }
 </script>
 

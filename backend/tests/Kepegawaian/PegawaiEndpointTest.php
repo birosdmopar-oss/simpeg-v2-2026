@@ -369,5 +369,13 @@ final class PegawaiEndpointTest extends DatabaseTestCase
         $data = $this->json($this->asUser($pegawai)->get("api/v1/pegawai/{$nip}"))['data'];
 
         $this->assertSame(['2', 'Lengkapi NPWP'], [(string) $data['pengajuan']['flag_update'], $data['pengajuan']['reason_note']]);
+
+        // CR-361: pengajuan yang masih menunggu didahulukan walau ada yang lebih baru dan sudah diproses.
+        $this->db->table('pegawai_hist')->insert(['nip' => $nip, 'nama' => 'X', 'tgl_lahir' => '1990-01-01', 'flag_update' => 1]);
+        $menunggu = (int) $this->db->insertID();
+        $this->db->table('pegawai_hist')->insert(['nip' => $nip, 'nama' => 'X', 'tgl_lahir' => '1990-01-01', 'flag_update' => 3]);
+
+        $data = $this->json($this->asUser($pegawai)->get("api/v1/pegawai/{$nip}"))['data'];
+        $this->assertSame([$menunggu, '1'], [(int) $data['pengajuan']['id_pegawai_hist'], (string) $data['pengajuan']['flag_update']]);
     }
 }

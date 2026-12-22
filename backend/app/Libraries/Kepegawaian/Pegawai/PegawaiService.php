@@ -547,6 +547,8 @@ final class PegawaiService implements PegawaiServiceInterface
     }
 
     /**
+     * Pengajuan yang masih menunggu didahulukan, baru pengajuan terakhir (CR-361).
+     *
      * Status pengajuan biodata terakhir bila `pegawai.flag_update` 1 (diajukan) atau 2 (ditolak) — legacy menampilkan
      * "Status Update" + alasan tolak di form (`views/hr/employee/form.php:114-140`).
      *
@@ -563,6 +565,7 @@ final class PegawaiService implements PegawaiServiceInterface
         $hist = $db->table('pegawai_hist')
             ->select('id_pegawai_hist, flag_update, reason_note, created_at, updated_at, notif_date')
             ->where('nip', $pegawai['nip'])
+            ->orderBy('(flag_update = ' . PegawaiHistModel::FLAG_DIAJUKAN . ') DESC', '', false)
             ->orderBy('id_pegawai_hist', 'DESC')
             ->limit(1)
             ->get()->getRowArray();

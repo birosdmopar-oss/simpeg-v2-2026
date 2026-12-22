@@ -202,7 +202,10 @@ final class RiwayatEngine implements RiwayatServiceInterface
                 $data                    = $this->tandaiNotifikasi($d, $statusLama, $statusBaru, $data);
             }
 
-            if ($pilihan === StatusRiwayat::Ditolak) {
+            if ($statusBaru !== $statusLama && in_array($statusBaru, [StatusRiwayat::Disetujui, StatusRiwayat::Ditolak], true)) {
+                // CR-361: memutus lewat form edit = memproses: pelakunya dicatat dan alasan lama tidak tertinggal.
+                $data = $this->saringKolom($d, ['approved_by' => $auth->idPengguna(), 'reason_note' => $alasanPilihan] + $data);
+            } elseif ($pilihan === StatusRiwayat::Ditolak) {
                 $data = $this->saringKolom($d, $data + ['reason_note' => $alasanPilihan]);
             }
 

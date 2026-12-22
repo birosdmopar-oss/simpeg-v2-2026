@@ -65,6 +65,16 @@ final class ApprovalBiodata
     ];
 
     /**
+     * Kolom ID master => kolom namanya. Bila namanya ikut berubah, baris ID tidak dikirim (CR-361).
+     *
+     * @var array<string, string>
+     */
+    private const NAMA_MASTER = [
+        'id_provinsi_lahir' => 'provinsi_lahir', 'id_kabupaten_kota_lahir' => 'kabupaten_kota_lahir', 'id_agama' => 'agama',
+        'id_jenis_pegawai'  => 'jenis_pegawai', 'id_jenis_status' => 'jenis_status',
+    ];
+
+    /**
      * Role proses pengajuan biodata (Matriks `hr/employee/process/{id_hist}`).
      *
      * @var list<int>
@@ -356,6 +366,9 @@ final class ApprovalBiodata
                     : ['kolom' => $kolom, 'lama' => $lama, 'baru' => $baru];
             }
         }
+
+        $berubah = array_column($hasil, 'kolom');
+        $hasil   = array_values(array_filter($hasil, static fn (array $h): bool => ! in_array(self::NAMA_MASTER[$h['kolom']] ?? '', $berubah, true)));
 
         if (($kelompok === null || in_array('email', $kelompok, true)) && (string) $email !== (string) ($hist['email'] ?? '')) {
             $hasil[] = ['kolom' => 'email', 'lama' => $email, 'baru' => $hist['email']];

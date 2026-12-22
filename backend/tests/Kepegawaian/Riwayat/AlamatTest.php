@@ -8,6 +8,7 @@ use App\Constants\Role;
 use App\Exceptions\ApiException;
 use App\Exceptions\ValidationException;
 use App\Libraries\Auth\AuthContext;
+use App\Libraries\Kepegawaian\Lampiran\OtorisasiLampiran;
 use App\Libraries\Kepegawaian\Riwayat\AksiRiwayat;
 use App\Libraries\Kepegawaian\Riwayat\Definisi\Alamat;
 use App\Libraries\Kepegawaian\Riwayat\RiwayatDefinisi;
@@ -125,6 +126,23 @@ final class AlamatTest extends DatabaseTestCase
     {
         $this->assertErrors(['berkas.1'], fn () => $this->tambah($this->dataAlamat(), []));
         $this->assertSame('3', (string) $this->tambah($this->dataAlamat(['jenis_alamat' => 3]), [])['jenis_alamat']);
+    }
+
+    /**
+     * CR-361: "lampiran wajib terakhir" menurut isi barisnya: KTP alamat kantor boleh dihapus, KTP alamat rumah tidak.
+     */
+    public function testKtpTerakhirBolehDihapusHanyaUntukAlamatKantor(): void
+    {
+        $otorisasi = new OtorisasiLampiran(service('riwayatRegistry'), service('pegawaiScope'));
+        $lampiran  = fn (array $baris): int => (int) $this->db->table('document_attachment')
+            ->where(['nip' => $this->nip, 'id_riwayat' => Alamat::LAMPIRAN_KTP, 'id_entri' => $baris['id_riwayat_alamat']])
+            ->get()->getRow()->id_attachment;
+
+        $kantor = $lampiran($this->tambah($this->dataAlamat(['jenis_alamat' => 3])));
+        $this->assertSame($kantor, (int) $otorisasi->bolehHapus($this->admin, $this->nip, $kantor)['id_attachment']);
+
+        $rumah = $lampiran($this->tambah($this->dataAlamat()));
+        $this->assertErrors(['berkas'], fn () => $otorisasi->bolehHapus($this->admin, $this->nip, $rumah));
     }
 
     public function testAlamatUtamaWajibKecualiKantor(): void

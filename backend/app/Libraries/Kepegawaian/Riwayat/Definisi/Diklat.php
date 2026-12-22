@@ -187,6 +187,10 @@ final class Diklat extends RiwayatDefinisi
             $wajib('rumpun_sertifikasi', 'Rumpun sertifikasi wajib diisi.');
             $wajib('mb_sertifikat_awal', 'Masa berlaku mulai wajib diisi.');
             $wajib('mb_sertifikat_akhir', 'Masa berlaku akhir wajib diisi.');
+
+            if (! isset($errors['mb_sertifikat_awal']) && ! isset($errors['mb_sertifikat_akhir']) && $nilai['mb_sertifikat_akhir'] < $nilai['mb_sertifikat_awal']) {
+                $errors['mb_sertifikat_akhir'] = ['Masa berlaku akhir tidak boleh sebelum masa berlaku mulai.'];
+            }
         } else {
             $wajib('id_diklat', 'Nama diklat wajib dipilih.');
 

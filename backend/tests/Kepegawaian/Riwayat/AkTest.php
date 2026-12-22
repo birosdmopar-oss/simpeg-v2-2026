@@ -252,6 +252,9 @@ final class AkTest extends DatabaseTestCase
         $this->tambah($this->dataAk('2024-01-01', '2024-06-30'));
         $this->assertErrors(['periode_awal'], fn () => $this->tambah($this->dataAk('2024-06-30', '2024-12-31')));
 
+        // CR-361: periode akhir sebelum periode awal ditolak.
+        $this->assertErrors(['periode_akhir'], fn () => $this->tambah($this->dataAk('2025-06-30', '2025-01-01')));
+
         // Baris ditolak tidak memblok periode.
         $this->sisipRiwayat($this->d, $this->nip, array_merge($this->btcBaris($this->nip), ['status' => 2, 'periode_awal' => '2025-01-01', 'periode_akhir' => '2025-06-30']));
         $this->tambah($this->dataAk('2025-01-01', '2025-06-30'));

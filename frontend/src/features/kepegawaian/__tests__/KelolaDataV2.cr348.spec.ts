@@ -25,6 +25,8 @@ vi.mock('../riwayat/riwayat.service', async (importOriginal) => {
 import { Role } from '@/features/auth/types'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
 
+import { riwayatService } from '../riwayat/riwayat.service'
+import RiwayatTabHost from '../riwayat/RiwayatTabHost.vue'
 import { pegawaiService } from '../services/pegawai.service'
 import DetailPegawaiPage from '../views/DetailPegawaiPage.vue'
 
@@ -89,6 +91,20 @@ describe('Kelola Data V2 — tata letak', () => {
     await petak(wrapper)[2].trigger('click')
     await flushPromises()
     expect(wrapper.find('[data-testid="riwayat-terpilih"] [data-testid="riwayat-section-alamat"]').exists()).toBe(true)
+  })
+
+  it('CR-361: perubahan di kartu memuat ulang bagian terpilih, dan sebaliknya', async () => {
+    const { wrapper } = await pasang(`/pegawai/${NIP}?tab=alamat`)
+    const list = vi.mocked(riwayatService.list)
+    const bagian = wrapper.findAllComponents(RiwayatTabHost).filter((h) => h.props('descriptor').jenis === 'alamat')
+    expect(bagian).toHaveLength(2)
+
+    for (const asal of bagian) {
+      list.mockClear()
+      asal.vm.$emit('berubah')
+      await flushPromises()
+      expect(list.mock.calls.filter((c) => c[1] === 'alamat')).toHaveLength(1)
+    }
   })
 
   it('memuat → kerangka dua kolom (profil + Data Umum) di dalam bingkai', async () => {

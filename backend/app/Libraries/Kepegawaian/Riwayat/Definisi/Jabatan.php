@@ -332,6 +332,11 @@ final class Jabatan extends RiwayatDefinisi
 
             if ($this->pegawaiPppk((string) $n[$this->kolomNip()])) {
                 $wajib('id_gol_pppk', 'Silakan pilih Golongan PPPK.');
+
+                // CR-361: hanya PPPK; untuk pegawai lain masa perjanjian dibuang di beforeSave().
+                if (($n['mhpk_mulai'] ?? '') !== '' && ($n['mhpk_akhir'] ?? '') !== '' && $n['mhpk_akhir'] < $n['mhpk_mulai']) {
+                    $errors['mhpk_akhir'] = ['Akhir masa perjanjian tidak boleh sebelum tanggal mulai.'];
+                }
             }
         }
 

@@ -62,7 +62,9 @@ import { adaBerkas } from './penandaBerkas'
 import { riwayatService, type BerkasMap, type RiwayatValues } from './riwayat.service'
 import { arahBerikut, urutkanBaris, type ArahUrut } from './riwayatUrut'
 
-const props = defineProps<{ nip: string; config: RiwayatJenisConfig; descriptor: RiwayatTabDescriptor }>()
+const props = withDefaults(defineProps<{ nip: string; config: RiwayatJenisConfig; descriptor: RiwayatTabDescriptor; muatUlang?: number }>(), { muatUlang: 0 })
+/** CR-361: data jenis ini berubah dari bagian ini (bagian lain berjenis sama memuat ulang). */
+const emit = defineEmits<{ berubah: [] }>()
 
 const PER_PAGE = 5
 
@@ -168,6 +170,7 @@ watch(
     void load()
   },
 )
+watch(() => props.muatUlang, () => void load())
 watch(search, () => (page.value = 1))
 
 const filtered = computed(() => {
@@ -385,6 +388,7 @@ async function simpan(teks: Record<string, string>, berkas: BerkasMap, jamak: Re
     page.value = 1
     if (mengajukan.value) toast.success(`Data ${props.config.singular} diajukan dan menunggu persetujuan admin.`, { title: 'Pengajuan terkirim' })
     else toast.success(`Data ${props.config.singular} tersimpan.`)
+    emit('berubah')
     await load()
   } catch (error) {
     const split = splitValidationErrors(
@@ -406,6 +410,7 @@ async function confirmDelete(): Promise<void> {
   try {
     await riwayatService.remove(props.nip, jenis.value, rowId(row))
     toast.success(`Data ${rowLabel(row)} dihapus.`)
+    emit('berubah')
     await load()
     if (page.value > 1 && paged.value.length === 0) page.value -= 1
   } catch (error) {
@@ -422,6 +427,7 @@ async function onProcess(payload: ApprovalPayload): Promise<void> {
     await riwayatService.process(props.nip, jenis.value, rowId(row), { ...payload, versi: (row.updated_at as string | null | undefined) ?? null })
     processOpen.value = false
     toast.success(payload.aksi === 'setujui' ? `Data ${rowLabel(row)} disetujui.` : `Data ${rowLabel(row)} ditolak.`)
+    emit('berubah')
     await load()
   } catch (error) {
     const konflik = galatKonflikProses(error)
@@ -590,6 +596,7 @@ const TH = 'bg-brand-secondary px-5 pb-3 pt-4 align-bottom text-[0.8125rem] font
       :id-entri="rowId(lampiranRow)"
       :subject="rowLabel(lampiranRow)"
       :baca-saja="bacaSaja(lampiranRow)"
+      :nilai="lampiranRow"
       :ringkasan="config.columns.map((c) => ({ label: c.label, nilai: cell(lampiranRow!, c) }))"
     />
 

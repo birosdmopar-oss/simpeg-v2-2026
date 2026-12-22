@@ -209,6 +209,10 @@ final class Ak extends RiwayatDefinisi
         $errors = [];
         $aktif  = [StatusRiwayat::Menunggu->value, StatusRiwayat::Disetujui->value];
 
+        if (($nilai['periode_awal'] ?? '') !== '' && ($nilai['periode_akhir'] ?? '') !== '' && $nilai['periode_akhir'] < $nilai['periode_awal']) {
+            $errors['periode_akhir'] = ['Periode akhir tidak boleh sebelum periode awal.'];
+        }
+
         $irisan = db_connect()->table($this->tabel())
             ->where($this->kolomNip(), $nip)
             ->where('periode_awal <=', $nilai['periode_akhir'] ?? null)

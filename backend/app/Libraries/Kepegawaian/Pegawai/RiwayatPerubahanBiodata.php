@@ -329,6 +329,14 @@ final class RiwayatPerubahanBiodata
     }
 
     /**
+     * Master "LAIN-LAIN" → nama daerah yang diketik, sama dengan DRH (CR-361).
+     */
+    private static function namaDaerah(string $master, string $lain): string
+    {
+        return $lain !== '' && ($master === '' || strtoupper($master) === 'LAIN-LAIN') ? $lain : $master;
+    }
+
+    /**
      * Teks tampil satu kelompok dari satu sisi snapshot (id referensi tidak pernah dikirim).
      *
      * @param array<string, mixed> $s
@@ -339,8 +347,8 @@ final class RiwayatPerubahanBiodata
 
         $teks = match ($kelompok) {
             'tempat_lahir' => implode(', ', array_filter([
-                $isi('kabupaten_kota_lahir') !== '' ? $isi('kabupaten_kota_lahir') : $isi('kabupaten_kota_lahir_lain'),
-                $isi('provinsi_lahir') !== '' ? $isi('provinsi_lahir') : $isi('provinsi_lahir_lain'),
+                self::namaDaerah($isi('kabupaten_kota_lahir'), $isi('kabupaten_kota_lahir_lain')),
+                self::namaDaerah($isi('provinsi_lahir'), $isi('provinsi_lahir_lain')),
             ], static fn (string $v): bool => $v !== '')),
             'agama'          => $isi('agama'),
             'jenis_pegawai'  => $isi('jenis_pegawai'),

@@ -76,9 +76,12 @@ final class RekomendasiKp
      * @param array<string, mixed> $p           `gol_ruang`, `tmtsk_pangkat`, `id_jenis_kp`, `strata`, `eselon` ('' | E.I..E.IV)
      * @param string|null          $tmtStruktural TMT jabatan struktural (eselon pegawai, status 1) paling awal, '' / null bila tidak ada
      *
+     * @param bool $abaikanPercepatanLewat CR-361 (K-17): percepatan dari tahun-tahun lalu tidak menggeser jadwal reguler tahun
+     *                                     ini; dipakai Beranda dan Dokumen, API statistik tetap ikut legacy
+     *
      * @return array{tgl_kp: string, id_jenis_kp: string|null, jenis_kp: string|null} `tgl_kp` '' = tidak direkomendasikan
      */
-    public function deteksi(array $p, ?string $tmtStruktural): array
+    public function deteksi(array $p, ?string $tmtStruktural, bool $abaikanPercepatanLewat = false): array
     {
         $golRuang = (string) ($p['gol_ruang'] ?? '');
         $tmtsk    = (string) ($p['tmtsk_pangkat'] ?? '');
@@ -143,7 +146,9 @@ final class RekomendasiKp
                 $tglPerc = $per1->modify('+1 year')->format('Y-m-d');
             }
 
-            if ($tglKp === '' || $tglPerc < $tglKp) {
+            $lewat = $abaikanPercepatanLewat && $tglKp !== '' && (int) substr($tglPerc, 0, 4) < $tahunNow;
+
+            if ($tglKp === '' || ($tglPerc < $tglKp && ! $lewat)) {
                 $idJenisKp = self::JENIS_PILIHAN;
                 $jenisKp   = 'Pilihan';
                 $tglKp     = $tglPerc;

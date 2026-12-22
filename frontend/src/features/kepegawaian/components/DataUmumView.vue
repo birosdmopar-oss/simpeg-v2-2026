@@ -20,10 +20,15 @@ function tanggal(value: string | null): string {
   return Number.isNaN(d.getTime()) ? value : d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
 }
 
+/** Master "LAIN-LAIN" → nama daerah yang diketik, sama dengan DRH (CR-361). */
+function namaDaerah(master: string | null, lain: string | null): string {
+  return lain && (!master || master.toUpperCase() === 'LAIN-LAIN') ? lain : (master ?? '')
+}
+
 const rows = computed(() => {
   const p = props.pegawai
-  const tempatLahir = p.kabupaten_kota_lahir || p.kabupaten_kota_lahir_lain || ''
-  const provinsiLahir = p.provinsi_lahir || p.provinsi_lahir_lain || ''
+  const tempatLahir = namaDaerah(p.kabupaten_kota_lahir, p.kabupaten_kota_lahir_lain)
+  const provinsiLahir = namaDaerah(p.provinsi_lahir, p.provinsi_lahir_lain)
   return [
     { key: 'nama', label: 'Nama', value: p.nama },
     { key: 'glr_awal', label: 'Gelar Depan', value: p.glr_awal },
