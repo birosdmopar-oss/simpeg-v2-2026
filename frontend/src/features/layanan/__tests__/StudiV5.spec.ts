@@ -3,7 +3,7 @@
  * - daftar: kartu kaca + tab `underline-v5` berangka, filter Status hanya di Monitoring (D-10 b1), state galat/offline,
  *   ⋮ per role, Perpanjangan dari ⋮ daftar langsung membuka dialog (D-14 b2);
  * - detail: Stepper chip (caption dari data server), Keterangan (D-14 b3), Unduh lampiran (UiBarisBerkas), ⋮ kepala per role;
- * - dialog V5 (UiFormDialog): role/label ARIA, Esc menutup, alasan Tolak wajib + penghitung byte.
+ * - dialog V5 (UiFormDialog): role/label ARIA, Esc menutup, alasan Tolak wajib + penghitung karakter.
  * Service di-mock; bentuk amplop diuji di studi.service.amplop.spec.ts.
  */
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
@@ -452,7 +452,7 @@ describe('CR-266 toast aksi Studi (daftar & detail)', () => {
 })
 
 describe('CR-251 dialog V5 — keyboard & ARIA', () => {
-  it('dialog Tolak: role dialog berlabel judul, alasan wajib (aria-required) dengan penghitung byte, Esc menutup', async () => {
+  it('dialog Tolak: role dialog berlabel judul, alasan wajib (aria-required) dengan penghitung karakter, Esc menutup', async () => {
     const wrapper = mount(StudiProsesDialog, {
       props: { open: true, row: item(1), aksi: 'tolak', cfg: STUDI_CONFIG.tb, service: tbService },
       attachTo: document.body,
@@ -468,7 +468,7 @@ describe('CR-251 dialog V5 — keyboard & ARIA', () => {
     alasan.value = 'Kuota habis'
     alasan.dispatchEvent(new Event('input'))
     await flushPromises()
-    expect(dialog.textContent).toContain('11/255 byte')
+    expect(dialog.textContent).toContain('11/255 karakter')
 
     // CR-295: alasan sudah diisi → Esc meminta konfirmasi dulu; "Tutup" baru menutup.
     dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))

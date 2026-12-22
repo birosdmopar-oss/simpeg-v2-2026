@@ -40,7 +40,7 @@ const router = useRouter()
 const auth = useAuthStore()
 const PER_PAGE = 20
 
-const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Layanan' }, { label: cfg.judul }]
+const crumbs = [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Layanan' }, { label: cfg.judul }]
 const admin = computed(() => auth.role === Role.SUPER_ADMIN || auth.role === Role.ADMIN_SATKER)
 const pegawai = computed(() => auth.role === Role.PEGAWAI || auth.role === Role.PTT || auth.role === Role.PPPK)
 

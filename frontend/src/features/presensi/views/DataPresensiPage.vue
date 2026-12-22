@@ -31,7 +31,7 @@ const router = useRouter()
 
 const nipDipilih = computed(() => (typeof route.query.nip === 'string' && route.query.nip !== '' ? route.query.nip : null))
 const crumbs = computed(() => [
-  { label: 'Home', to: { name: 'home' } },
+  { label: 'Beranda', to: { name: 'home' } },
   { label: 'Presensi' },
   nipDipilih.value ? { label: 'Data Presensi', to: { name: 'presensi-data' } } : { label: 'Data Presensi' },
   ...(nipDipilih.value ? [{ label: detail.value?.pegawai.nama || nipDipilih.value }] : []),

@@ -142,7 +142,7 @@ const barSeries = computed(() => seri.value.map((s, i) => ({ label: s.label, col
 const donutBaris = computed(() => (data.value?.baris ?? []).map((b, i) => ({ label: b.label, value: b.total, color: DONAT_PALET[i % DONAT_PALET.length] ?? '#1e3a8a' })))
 const donutSeri = computed(() => seri.value.map((s, i) => ({ label: s.label, value: data.value?.subtotal[i] ?? 0, color: warna(i) })))
 const judul = computed(() => mentah.value?.judul ?? `Laporan ${LAPORAN_LABEL[tipe.value]}`)
-const crumbs = computed(() => [{ label: 'Home', to: { name: 'home' } }, { label: 'Laporan' }, { label: judul.value }])
+const crumbs = computed(() => [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Laporan' }, { label: judul.value }])
 const periode = computed(() => (mentah.value ? new Date(`${mentah.value.periode}T00:00:00`).toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' }) : ''))
 
 async function onExport(format: ExportFormat['key']): Promise<void> {
@@ -281,7 +281,7 @@ function cetak(): void {
             <UiBarChart :categories="data.baris.map((b) => b.label)" :series="barSeries" :caption="judul" />
             <section class="flex flex-col gap-3">
               <h2 class="text-body1 font-semibold text-v5-text">Komposisi Pegawai</h2>
-              <div class="grid gap-5 lg:grid-cols-2">
+              <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
                 <LaporanKomposisi :judul="`Komposisi per ${data.label_kategori}`" :keterangan="`Total pegawai ${nf.format(data.total)}`" :slices="donutBaris" />
                 <LaporanKomposisi judul="Komposisi per Seri" keterangan="Lingkup terpilih" :slices="donutSeri" />
               </div>
@@ -290,7 +290,7 @@ function cetak(): void {
 
           <template v-else>
             <UiContentSkeleton varian="grafik" />
-            <div class="grid gap-5 lg:grid-cols-2">
+            <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
               <UiContentSkeleton varian="statistik" />
               <UiContentSkeleton varian="statistik" />
             </div>

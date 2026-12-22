@@ -23,7 +23,7 @@ import { PER_PAGE_LAPORAN } from '../types.laporan'
 import { REKAP_KEHADIRAN_PILIH_UNIT_ROLES } from '../roles'
 
 const auth = useAuthStore()
-const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Presensi' }, { label: 'Rekap Kehadiran' }]
+const crumbs = [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Presensi' }, { label: 'Rekap Kehadiran' }]
 
 // Unit/Satker: role 1 dan 4 boleh memilih (lingkup penuh); role 3 dipaksa server (`CakupanLaporan`).
 const bisaPilihUnit = auth.role !== null && REKAP_KEHADIRAN_PILIH_UNIT_ROLES.includes(auth.role)

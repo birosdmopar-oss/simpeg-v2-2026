@@ -1,5 +1,5 @@
 /**
- * CR-198 (V5, izin #26.5) — Master Data generik mengikuti pola halaman Akun CR-197: kartu kaca + CTA accent, menu kiri
+ * CR-198 (V5, izin #26.5) — Master Data generik mengikuti pola halaman Akun CR-197: kartu kaca + CTA primary, menu kiri
  * per grup (K2), cari satu baris dengan filter (U6), kolom tetap main (K6, tanpa kode tambahan di bawah nama), state +
  * tombol (K8), toast (K4), Hapus = ConfirmDialog merah keep-open + fokus kembali, paginasi tetap saat muat ulang (U7).
  */
@@ -82,14 +82,14 @@ afterEach(() => {
 enableAutoUnmount(afterEach)
 
 describe('MasterDataView V5 — tata letak', () => {
-  it('kartu kaca: h1 "Master Data" + subjudul main + CTA accent "Tambah <label>"', async () => {
+  it('kartu kaca: h1 "Master Data" + subjudul main + CTA primary "Tambah <label>"', async () => {
     const w = await mountMaster('agama')
     const kartu = w.get('[data-glass]')
     expect(kartu.get('h1').text()).toBe('Master Data')
-    expect(kartu.text()).toContain('Referensi yang dipakai dropdown seluruh modul. Hanya Super Admin.')
+    expect(kartu.text()).toContain('Referensi yang dipakai sebagai pilihan isian di seluruh modul. Hanya Super Admin.')
     const tambah = kartu.get('[data-testid="master-add"]')
     expect(tambah.text()).toContain('Tambah Agama')
-    expect(tambah.classes()).toContain('bg-brand-accent')
+    expect(tambah.classes()).toContain('bg-brand-primary')
   })
 
   it('K2: menu kiri dikelompokkan per grup (urutan peta) + "Lainnya"; aria-current di master aktif', async () => {
@@ -243,14 +243,14 @@ describe('MasterDataView V5 — toast (K4) dan Hapus keep-open', () => {
     vi.mocked(masterService.setStatus).mockResolvedValue(baris('1', 'Satu', '2'))
     await selectRowAction(w, 'master-actions-1', 'deactivate')
     await flushPromises()
-    expect(toasts()).toEqual([['success', '"Satu" dinonaktifkan dan tidak lagi muncul di dropdown.']])
+    expect(toasts()).toEqual([['success', '"Satu" dinonaktifkan dan tidak lagi muncul di pilihan isian.']])
     expect(dialogText()).toBeNull()
 
     useToast().clear()
     vi.mocked(masterService.setStatus).mockResolvedValue(baris('2', 'Dua', '1'))
     await selectRowAction(w, 'master-actions-2', 'activate')
     await flushPromises()
-    expect(toasts()).toEqual([['success', '"Dua" diaktifkan dan kembali muncul di dropdown.']])
+    expect(toasts()).toEqual([['success', '"Dua" diaktifkan dan kembali muncul di pilihan isian.']])
 
     useToast().clear()
     vi.mocked(masterService.setStatus).mockResolvedValue(baris('3', 'Tiga', '1'))

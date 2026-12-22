@@ -134,7 +134,7 @@ const status = (k: string): 'default' | 'error' => (errors.value[k] ? 'error' : 
           </DialogClose>
         </div>
 
-        <form class="grid gap-4 md:grid-cols-2" data-testid="konket-form" @submit.prevent="simpan">
+        <form class="grid grid-cols-1 gap-4 md:grid-cols-2" data-testid="konket-form" @submit.prevent="simpan">
           <UiTextField
             v-if="admin && !row"
             v-model="isian.nip"

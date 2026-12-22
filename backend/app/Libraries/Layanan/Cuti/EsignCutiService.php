@@ -61,7 +61,7 @@ class EsignCutiService
 
     public const PESAN_PASSPHRASE = 'Passphrase tanda tangan digital tidak boleh kosong.';
 
-    public const PESAN_PEJABAT = 'Data pejabat yang berwenang menyetujui cuti tidak terdaftar didalam sistem.';
+    public const PESAN_PEJABAT = 'Data pejabat yang berwenang menyetujui cuti tidak terdaftar di dalam sistem.';
 
     public const PESAN_NIK = 'NIK pejabat belum terdaftar.';
 

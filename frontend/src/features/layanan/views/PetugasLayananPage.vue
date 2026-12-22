@@ -26,7 +26,7 @@ import {
 } from '../services/petugasLayanan.service'
 
 const toast = useToast()
-const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Layanan' }, { label: 'Petugas Layanan (PIC)' }]
+const crumbs = [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Layanan' }, { label: 'Petugas Layanan (PIC)' }]
 const PER_PAGE = 20
 
 const jenis = ref<JenisLayanan[]>([])

@@ -130,7 +130,7 @@ const error = (key: string): string => errors.value[key] ?? (serverDijawab[key] 
         />
       </div>
 
-      <div class="grid gap-x-6 gap-y-5 md:grid-cols-2">
+      <div class="grid grid-cols-1 gap-x-6 gap-y-5 md:grid-cols-2">
         <div v-for="def in visibleBerkas" :key="def.kolom" :data-testid="`usulan-berkas-${def.kolom}`">
           <UiFileField
             :label="wajib(def) ? `${def.label} *` : def.label"

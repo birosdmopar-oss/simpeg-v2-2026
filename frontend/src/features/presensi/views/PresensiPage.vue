@@ -21,7 +21,7 @@ import { AKURASI_BERUBAH_M, GESER_CEK_M, jarakMeter, UMUR_PUTUSAN_MS, useGeoloka
 import { formatJam, formatTanggal, labelSumber, presensiService } from '../services/presensi.service'
 import type { CekLokasi, PresensiHariIni, RiwayatPresensi } from '../types'
 
-const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Presensi' }, { label: 'Presensi Saya' }]
+const crumbs = [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Presensi' }, { label: 'Presensi Saya' }]
 
 const hariIni = ref<PresensiHariIni | null>(null)
 const memuat = ref(true)

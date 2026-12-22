@@ -38,7 +38,7 @@ import type { StrukturOrganisasi } from '../types'
 const route = useRoute()
 const router = useRouter()
 
-const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Struktur Organisasi' }]
+const crumbs = [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Struktur Organisasi' }]
 
 const pilihanAktif = computed<string>({
   get: () => (typeof route.query.id_unit_satker === 'string' && route.query.id_unit_satker !== '' ? route.query.id_unit_satker : '0'),

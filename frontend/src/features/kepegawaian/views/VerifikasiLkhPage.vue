@@ -29,7 +29,7 @@ import type { LkhItem, LkhListResponse, LkhOpsi, StatusLkh } from '../types'
 
 const route = useRoute()
 const router = useRouter()
-const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Laporan Kerja Harian' }]
+const crumbs = [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Laporan Kerja Harian' }]
 const PER_PAGE = 20
 
 const TABS = [

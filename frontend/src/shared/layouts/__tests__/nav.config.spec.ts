@@ -18,7 +18,7 @@ const labels = (role: Parameters<typeof buildNav>[0], phase?: number): string[] 
 const rolesWith = (menu: string, phase?: number): RoleCode[] => Object.values(Role).filter((r) => labels(r, phase).includes(menu))
 
 // CR-302: Plt/Plh pindah ke Pengaturan → Petugas; Verifikasi LKH disembunyikan dari sidebar.
-const FASE3_MENUS = ['Daftar Pegawai', 'Struktur Organisasi', 'Usulan Kondisi Kerja', 'Usulan Karpeg/Karis']
+const FASE3_MENUS = ['Daftar Pegawai', 'Struktur Organisasi', 'Konfirmasi Ketidakhadiran', 'Usulan Karpeg/Karis']
 
 describe('buildNav — fase aktif 8 (rilis menu Fase 8, CR-135)', () => {
   it('ACTIVE_PHASE = 8 sejak sign-off Fase 8 (Horii 18-11-2026, H8-11 (a))', () => {
@@ -33,22 +33,22 @@ describe('buildNav — fase aktif 8 (rilis menu Fase 8, CR-135)', () => {
       ['Beranda', 'Notifikasi', ...FASE3_MENUS, 'Arsip', 'Layanan', 'Presensi', 'Laporan', 'Dokumen', ...BERITA, 'Kelola Berita', 'Kelola Konten', 'Form Digital', 'Survei Layanan',
         'Master Data', 'Angka Kredit JF', 'Konfigurasi Web', 'Hari Libur', 'Manajemen Akun', 'Petugas', 'Integrasi', 'Chatbot Manager', 'Halo Simpeg', 'Halo Simpeg', 'FAQ'],
     ],
-    [Role.PEGAWAI, ['Beranda', 'Notifikasi', 'Arsip', 'Struktur Organisasi', 'Usulan Kondisi Kerja', 'Usulan Karpeg/Karis', 'Layanan', 'Presensi', ...BERITA, 'Halo Simpeg', 'FAQ']],
+    [Role.PEGAWAI, ['Beranda', 'Notifikasi', 'Arsip', 'Struktur Organisasi', 'Konfirmasi Ketidakhadiran', 'Usulan Karpeg/Karis', 'Layanan', 'Presensi', ...BERITA, 'Halo Simpeg', 'FAQ']],
     [
       Role.ADMIN_SATKER,
-      ['Beranda', 'Notifikasi', 'Daftar Pegawai', 'Struktur Organisasi', 'Usulan Kondisi Kerja', 'Arsip', 'Layanan', 'Presensi', 'Laporan', 'Dokumen',
+      ['Beranda', 'Notifikasi', 'Daftar Pegawai', 'Struktur Organisasi', 'Konfirmasi Ketidakhadiran', 'Arsip', 'Layanan', 'Presensi', 'Laporan', 'Dokumen',
         ...BERITA, 'Kelola Berita', 'Manajemen Akun', 'Petugas', 'Halo Simpeg', 'FAQ'],
     ],
     [
       Role.ADMIN_VIEW_ESELON1,
-      ['Beranda', 'Daftar Pegawai', 'Struktur Organisasi', 'Usulan Kondisi Kerja', 'Usulan Karpeg/Karis', 'Arsip', 'Layanan', 'Presensi', 'Laporan', 'Dokumen', ...BERITA, 'Hari Libur', 'Petugas', 'Halo Simpeg', 'FAQ'],
+      ['Beranda', 'Daftar Pegawai', 'Struktur Organisasi', 'Konfirmasi Ketidakhadiran', 'Usulan Karpeg/Karis', 'Arsip', 'Layanan', 'Presensi', 'Laporan', 'Dokumen', ...BERITA, 'Hari Libur', 'Petugas', 'Halo Simpeg', 'FAQ'],
     ],
     [
       Role.MENTERI,
-      ['Beranda', 'Daftar Pegawai', 'Struktur Organisasi', 'Usulan Kondisi Kerja', 'Usulan Karpeg/Karis', 'Arsip', 'Layanan', 'Presensi', 'Laporan', 'Dokumen', ...BERITA, 'Hari Libur', 'Petugas', 'Halo Simpeg', 'FAQ'],
+      ['Beranda', 'Daftar Pegawai', 'Struktur Organisasi', 'Konfirmasi Ketidakhadiran', 'Usulan Karpeg/Karis', 'Arsip', 'Layanan', 'Presensi', 'Laporan', 'Dokumen', ...BERITA, 'Hari Libur', 'Petugas', 'Halo Simpeg', 'FAQ'],
     ],
-    [Role.PTT, ['Beranda', 'Notifikasi', 'Arsip', 'Struktur Organisasi', 'Usulan Kondisi Kerja', 'Layanan', 'Presensi', ...BERITA, 'Halo Simpeg', 'FAQ']],
-    [Role.PPPK, ['Beranda', 'Notifikasi', 'Arsip', 'Struktur Organisasi', 'Usulan Kondisi Kerja', 'Usulan Karpeg/Karis', 'Layanan', 'Presensi', ...BERITA, 'Halo Simpeg', 'FAQ']],
+    [Role.PTT, ['Beranda', 'Notifikasi', 'Arsip', 'Struktur Organisasi', 'Konfirmasi Ketidakhadiran', 'Layanan', 'Presensi', ...BERITA, 'Halo Simpeg', 'FAQ']],
+    [Role.PPPK, ['Beranda', 'Notifikasi', 'Arsip', 'Struktur Organisasi', 'Konfirmasi Ketidakhadiran', 'Usulan Karpeg/Karis', 'Layanan', 'Presensi', ...BERITA, 'Halo Simpeg', 'FAQ']],
     [Role.PIMPINAN, ['Beranda', 'Daftar Pegawai', 'Struktur Organisasi', 'Laporan', 'Dokumen', ...BERITA, 'Hari Libur', 'FAQ']],
   ])('role %i melihat menu sesuai Matriks v2 + menu Fase 6–8', (role, harapan) => {
     expect(labels(role)).toEqual(harapan)
@@ -129,7 +129,7 @@ describe('buildNav — fase aktif 8 (rilis menu Fase 8, CR-135)', () => {
   })
 
   it('Usulan Konket = 1, 2, 3, 6, 7 + 4, 5 lihat saja [K]', () => {
-    expect(rolesWith('Usulan Kondisi Kerja')).toEqual([1, 2, 3, 4, 5, 6, 7])
+    expect(rolesWith('Konfirmasi Ketidakhadiran')).toEqual([1, 2, 3, 4, 5, 6, 7])
   })
 
   it('Usulan Karpeg/Karis = role 1, 2, 4, 5, 7', () => {

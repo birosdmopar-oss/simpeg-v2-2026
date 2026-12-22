@@ -443,7 +443,7 @@ function onCreated(): void {
   void load()
 }
 
-const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawai' }]
+const crumbs = [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Daftar Pegawai' }]
 </script>
 
 <template>
@@ -455,7 +455,7 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
       <template #actions>
         <!-- R1: di ≥ xl tombol ini pindah ke toolbar (lihat `add-pegawai-toolbar`); di bawah xl tetap di kepala kartu —
              di lg (1024) lima kontrol tidak muat sebaris dan toolbar justru turun ke baris kedua (terukur −30 px tabel). -->
-        <UiButton v-if="isSuperAdmin" variant="accent" class="whitespace-nowrap xl:hidden" data-testid="add-pegawai" @click="tambahOpen = true">
+        <UiButton v-if="isSuperAdmin" class="whitespace-nowrap xl:hidden" data-testid="add-pegawai" @click="tambahOpen = true">
           <template #icon-left><Plus class="h-4 w-4" aria-hidden="true" /></template>
           Data Pegawai
         </UiButton>
@@ -505,7 +505,7 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
             <PegawaiColumnPicker v-model="columnKeys" />
             <UiExportMenu :formats="EXPORT_FORMATS" :loading="mengekspor" @select="ekspor" />
           </div>
-          <UiButton v-if="isSuperAdmin" variant="accent" class="hidden whitespace-nowrap xl:inline-flex" data-testid="add-pegawai-toolbar" @click="tambahOpen = true">
+          <UiButton v-if="isSuperAdmin" class="hidden whitespace-nowrap xl:inline-flex" data-testid="add-pegawai-toolbar" @click="tambahOpen = true">
             <template #icon-left><Plus class="h-4 w-4" aria-hidden="true" /></template>
             Data Pegawai
           </UiButton>
@@ -613,7 +613,7 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
             </UiStateMessage>
             <UiStateMessage v-else type="no-data" title="Belum ada data pegawai" data-sebab="belum-ada">
               <template v-if="isSuperAdmin" #actions>
-                <UiButton variant="accent" data-testid="kosong-tambah" @click="tambahOpen = true">
+                <UiButton data-testid="kosong-tambah" @click="tambahOpen = true">
                   <template #icon-left><Plus class="h-4 w-4" aria-hidden="true" /></template>
                   Data Pegawai
                 </UiButton>

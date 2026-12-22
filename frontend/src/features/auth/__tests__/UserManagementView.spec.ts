@@ -145,7 +145,7 @@ describe('UserManagementView — menu aksi baris ⋮', () => {
     await selectRowAction(wrapper, `user-actions-${active.id_pengguna}`, 'delete')
 
     expect(dialogText()).toContain('Hapus akun budi?')
-    expect(dialogText()).toContain('Akun dihapus (soft delete) dan seluruh sesi login akun tersebut dicabut.')
+    expect(dialogText()).toContain('Akun dihapus dan seluruh sesi login akun tersebut dicabut.')
     expect(usersService.remove).not.toHaveBeenCalled()
 
     const loadsBefore = vi.mocked(usersService.list).mock.calls.length
@@ -299,13 +299,13 @@ function apiError(message: string, extra: Partial<{ status: number | null; isNet
 }
 
 describe('UserManagementView — V5 (CR-197)', () => {
-  it('pola daftar V5: kartu kaca berisi h1 + CTA oranye "Tambah Akun", filter berlabel, UiSearchInput, UiPagination', async () => {
+  it('pola daftar V5: kartu kaca berisi h1 + CTA biru tua "Tambah Akun", filter berlabel, UiSearchInput, UiPagination', async () => {
     const wrapper = await mountView()
     const kartu = wrapper.get('[data-glass]')
     expect(kartu.get('h1').text()).toBe('Manajemen Akun')
     const tambah = kartu.get('[data-testid="user-add"]')
     expect(tambah.text()).toContain('Tambah Akun')
-    expect(tambah.classes()).toContain('bg-brand-accent')
+    expect(tambah.classes()).toContain('bg-brand-primary')
     expect(wrapper.findAllComponents(UiSelect).map((s) => s.props('label'))).toEqual(['Role', 'Status'])
     const cari = wrapper.get<HTMLInputElement>('input[data-testid="user-search"]')
     // CR-198 (U6): cari satu baris dengan filter berlabel.

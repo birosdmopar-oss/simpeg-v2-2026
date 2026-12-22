@@ -39,7 +39,7 @@ const config = computed(() => CONFIGS.find((c) => c.jenis === jenis.value) ?? US
 const auth = useAuthStore()
 const antrean = computed(() => !(auth.role !== null && USULAN_PENGUSUL_ROLES.includes(auth.role)))
 
-const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Usulan Karpeg/Karis' }]
+const crumbs = [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Usulan Karpeg/Karis' }]
 </script>
 
 <template>

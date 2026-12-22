@@ -37,7 +37,7 @@ const jenis = computed<JenisPenugasan>({
   set: (value) => void router.replace({ query: { ...route.query, jenis: value } }),
 })
 
-const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Plt/Plh' }]
+const crumbs = [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Plt/Plh' }]
 const PER_PAGE = 20
 
 const page = ref(1)

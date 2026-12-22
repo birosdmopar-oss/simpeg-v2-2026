@@ -96,7 +96,7 @@ onMounted(async () => {
   <section class="flex flex-col gap-4" data-testid="konten-dibo-baca">
     <UiCard glass flush>
       <template #header>
-        <h1 class="text-h5 font-semibold text-v5-text">Kamus Digital Kepegawaian</h1>
+        <h1 class="text-h5 font-semibold text-v5-text">Kamus Kepegawaian</h1>
       </template>
       <div class="flex flex-col gap-4 border-t border-slate-200/70 px-5 pb-5 pt-4">
         <p class="text-body2 text-v5-text-secondary">Dokumen dan peraturan kepegawaian yang dibagikan untuk Anda.</p>

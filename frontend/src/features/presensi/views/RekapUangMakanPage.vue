@@ -31,7 +31,7 @@ const props = withDefaults(defineProps<{ il?: boolean }>(), { il: false })
 
 const auth = useAuthStore()
 const router = useRouter()
-const crumbs = computed(() => [{ label: 'Home', to: { name: 'home' } }, { label: 'Presensi' }, { label: props.il ? 'Rekap Uang Makan Instansi Lain' : 'Rekap Uang Makan' }])
+const crumbs = computed(() => [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Presensi' }, { label: props.il ? 'Rekap Uang Makan Instansi Lain' : 'Rekap Uang Makan' }])
 const bisaIl = computed(() => auth.role === Role.SUPER_ADMIN)
 const il = computed(() => props.il && bisaIl.value)
 

@@ -86,7 +86,7 @@ const queryTab = computed(() => (diAntrean.value ? { tab: TAB_ANTREAN } : {}))
 const kategoriPetugas = computed(() => (haloState.petugasSaya?.kategori ?? []).map((k) => ({ id: k.id, nama: k.nama })))
 
 const crumbs = computed<Crumb[]>(() => {
-  const dasar: Crumb[] = [{ label: 'Home', to: { name: 'home' } }, { label: 'Halo Simpeg', to: { name: 'halo-simpeg' } }]
+  const dasar: Crumb[] = [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Halo Simpeg', to: { name: 'halo-simpeg' } }]
   if (props.idTidakSah) return [...dasar, { label: 'Tiket' }]
   return props.idTiket === null ? dasar : [...dasar, { label: `Tiket #${props.idTiket}` }]
 })

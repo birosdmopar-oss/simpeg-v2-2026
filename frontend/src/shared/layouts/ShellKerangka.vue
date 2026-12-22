@@ -369,7 +369,8 @@ async function logout(): Promise<void> {
           <!-- Izin & pendaftaran token push web (PRD Fase 6 F6-13, MAKE-066). -->
           <NotifikasiPushShell v-if="!auth.mustChangePassword" />
 
-          <main id="main-content" ref="mainEl" class="mt-4" tabindex="-1">
+          <!-- CR-357 (U-01): ruang bawah supaya baris/tombol terakhir bisa digulir ke atas ikon Vanya di HP. -->
+          <main id="main-content" ref="mainEl" class="mt-4" :class="{ 'max-lg:pb-16': vanyaTampil }" tabindex="-1">
             <slot />
           </main>
         </div>

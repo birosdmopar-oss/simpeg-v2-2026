@@ -237,6 +237,21 @@
   }
 
   /*
+   * CR-357 (U-02): pesan kosong/galat di tabel yang lebih lebar dari layar menempel di area yang terlihat, tidak di tengah
+   * tabel (di luar layar HP).
+   */
+  :where(.table-fill, .overflow-x-auto):has(td[colspan] > :is([data-ui='state-message'], .isi-kosong)) {
+    container-type: inline-size;
+  }
+
+  td[colspan] > :is([data-ui='state-message'], .isi-kosong) {
+    position: sticky;
+    left: 0;
+    width: 100cqw;
+    max-width: 100%;
+  }
+
+  /*
    * Header tabel menempel di atas area gulir tabel (CR-069). Berlaku di semua halaman daftar yang memakai kartu
    * `.table-fill`; `:where()` menjaga spesifisitas nol supaya kelas utilitas (mis. `sticky right-0 z-30` pada kolom
    * Aksi) tetap menang.

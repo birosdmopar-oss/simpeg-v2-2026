@@ -13,7 +13,7 @@ import StatistikChatbotView from './admin/StatistikChatbotView.vue'
 
 const props = defineProps<{ bagian: BagianChatbot }>()
 
-const crumbs = computed<Crumb[]>(() => [{ label: 'Home', to: { name: 'home' } }, { label: 'Chatbot Manager' }, { label: BAGIAN_CHATBOT[props.bagian] }])
+const crumbs = computed<Crumb[]>(() => [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Chatbot Manager' }, { label: BAGIAN_CHATBOT[props.bagian] }])
 </script>
 
 <template>

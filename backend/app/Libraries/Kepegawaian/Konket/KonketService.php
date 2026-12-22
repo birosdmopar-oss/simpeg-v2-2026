@@ -440,7 +440,7 @@ final class KonketService implements KonketServiceInterface
             }
 
             if ($irisan->countAllResults() > 0) {
-                $errors['date_start'] = ['Tanggal konfirmasi ketidakhadiran sudah terdaftar didalam sistem, silahkan gunakan tanggal konfirmasi ketidakhadiran yang berbeda.'];
+                $errors['date_start'] = ['Tanggal konfirmasi ketidakhadiran sudah terdaftar di dalam sistem, silahkan gunakan tanggal konfirmasi ketidakhadiran yang berbeda.'];
             } elseif ($lama === null && (int) $kategori === self::KATEGORI_SAKIT && (int) ($pegawai['id_jenis_pegawai'] ?? 0) !== self::JENIS_PEGAWAI_PTT) {
                 $errors += $this->periksaSakit($nip, $mulai, $akhir);
             }

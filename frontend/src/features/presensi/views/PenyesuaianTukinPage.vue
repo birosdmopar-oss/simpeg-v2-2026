@@ -29,7 +29,7 @@ import {
   type StatusPenyesuaian,
 } from '../services/penyesuaianTukin.service'
 
-const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Presensi' }, { label: 'Penyesuaian Tukin' }]
+const crumbs = [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Presensi' }, { label: 'Penyesuaian Tukin' }]
 
 const PER_PAGE = 25
 const nip = ref('')

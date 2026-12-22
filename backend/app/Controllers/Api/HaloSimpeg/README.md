@@ -305,13 +305,13 @@ Nama pengirim pesan baru = nama bergelar bila akun punya data pegawai (B-28), se
 - Paginasi dan galat query mengikuti konvensi master (`ListQuery`).
 
 **Buat tiket (E-03):**
-- Pelapor wajib akun ber-NIP yang terdaftar di `pegawai` [K `SC:612-617`]; selain itu 422 "Data pegawai tidak ditemukan didalam sistem.".
+- Pelapor wajib akun ber-NIP yang terdaftar di `pegawai` [K `SC:612-617`]; selain itu 422 "Data pegawai tidak ditemukan di dalam sistem.".
 - Throttle **5 per 10 menit** per akun, dicek sebelum validasi dan unggah: lewat batas → 429 tanpa baris dan tanpa berkas.
 - `id_question_category` kategori **aktif**; `subject` wajib ≤ 250; `msg` wajib (dicek sesudah trim **Unicode**, CR-148) dan ≤ 5.000 karakter nilai yang disimpan (sesudah trim ASCII; spasi Unicode di tepi ikut dihitung; CR-221: baris baru CRLF/CR dinormalkan ke LF lebih dulu, Enter = 1); `arsip` opsional.
 - Kategori aktif dicek ulang di dalam transaksi di bawah kunci bersama (`LOCK IN SHARE MODE`) sebelum INSERT; kategori yang
   dinonaktifkan/dihapus di sela itu (termasuk FK 1452) → 422 `errors.id_question_category` "Kategori tidak tersedia.".
 - FK 1452 karena pelapor sudah tidak ada di `pegawai` (FK ditahan DBV-022 `fk_nip_disiplin_ticket_to_pegawai`, aktif sesudah
-  dipasang; pegawai dihapus/dikoreksi NIP di sela cek awal dan INSERT) → 422 "Data pegawai tidak ditemukan didalam sistem."
+  dipasang; pegawai dihapus/dikoreksi NIP di sela cek awal dan INSERT) → 422 "Data pegawai tidak ditemukan di dalam sistem."
   (sama dengan cek awal), bukan pesan kategori (CR-171).
 - Tersimpan: `status = 0`, `allow_reply = 1`, `is_read = 1`, `is_read_off = 2`, `notify_pic = 2`, `receiver = 0`, `sender_name` =
   nama bergelar, `nip`, snapshot `jabatan`/`satker` jabatan aktif (AC-E03.8) + pesan pertama, dalam satu transaksi. Tidak menulis
@@ -393,7 +393,7 @@ terlihat petugas mana pun (404) dan tidak dihitung di sisi petugas.
 | 422 | `tiket_tanpa_balasan` | "Percakapan ini tidak memerlukan balasan. Silahkan tambah pertanyaan baru untuk memulai percakapan baru." [K `LS:1121`] |
 | 422 | `tiket_sudah_ditutup` | "Percakapan ini telah ditutup sebelumnya." |
 | 422 | `tiket_tanpa_kategori` | "Pertanyaan ini tidak memiliki kategori. Silakan tambah pertanyaan baru." |
-| 422 | — | "Data pegawai tidak ditemukan didalam sistem." [K `SC:614`, ejaan legacy dipertahankan] |
+| 422 | — | "Data pegawai tidak ditemukan di dalam sistem." [K `SC:614`, ejaan dibakukan CR-357] |
 | 429 | `throttle` | buat: "Terlalu banyak pertanyaan baru. Coba lagi dalam 10 menit."; balas: "Terlalu banyak pesan. Coba lagi dalam satu menit." |
 
 | Kolom | Teks |

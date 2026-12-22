@@ -79,7 +79,7 @@ const G06: MasterMeta[] = [
 ]
 
 const BASE =
-  'Data tidak dihapus permanen: statusnya menjadi Dihapus sehingga hilang dari daftar dan dropdown, sementara data pegawai/riwayat yang sudah memakainya tetap utuh. Bisa dipulihkan lewat filter status Dihapus.'
+  'Data tidak dihapus permanen: statusnya menjadi Dihapus sehingga hilang dari daftar dan pilihan isian, sementara data pegawai/riwayat yang sudah memakainya tetap utuh. Bisa dipulihkan lewat filter status Dihapus.'
 
 const item = (key: string, label: string, disabled = false, danger = false): RenderedRowAction => ({ key, label, disabled, danger })
 
@@ -178,14 +178,14 @@ describe('MasterDataView — master G-06 (DBV-005/CR-012)', () => {
     wrapper.unmount()
   })
 
-  it('tingkat hukdis: Hapus lewat menu ⋮ membuka konfirmasi yang menyebut jenis hukdis ikut tersembunyi dari dropdown', async () => {
+  it('tingkat hukdis: Hapus lewat menu ⋮ membuka konfirmasi yang menyebut jenis hukdis ikut tersembunyi dari pilihan isian', async () => {
     const wrapper = await mountMaster('tingkat-hukdis', [{ id_tingkat_hukdis: '1', tingkat_hukdis: 'Ringan', order: 1, status: '1' }])
 
     await selectRowAction(wrapper, 'master-actions-1', 'delete')
     const text = (document.body.querySelector('[role="alertdialog"]')?.textContent ?? '').replace(/\s+/g, ' ')
     expect(text).toContain('Hapus Tingkat Hukuman Disiplin "Ringan"?')
     expect(text).toContain(
-      `${BASE} Status Jenis Hukuman Disiplin di bawahnya tidak ikut diubah, tetapi ikut tersembunyi dari dropdown sampai entri ini dipulihkan.`,
+      `${BASE} Status Jenis Hukuman Disiplin di bawahnya tidak ikut diubah, tetapi ikut tersembunyi dari pilihan isian sampai entri ini dipulihkan.`,
     )
     expect(masterService.remove).not.toHaveBeenCalled()
     wrapper.unmount()

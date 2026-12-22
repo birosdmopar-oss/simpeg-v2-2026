@@ -117,7 +117,7 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
           required
           :rows="4"
           :error="pesan('reason_note')"
-          :hint="`${bytes}/${MAKS_ALASAN_BYTE} byte`"
+          :hint="`${bytes}/${MAKS_ALASAN_BYTE} karakter`"
           :testid="`${cfg.testid}-alasan`"
         />
       </div>
@@ -136,7 +136,7 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
 
     <template #footer="{ tutup: mintaTutup }">
       <UiButton variant="secondary" appearance="soft" :disabled="busy" @click="mintaTutup">Batal</UiButton>
-      <UiButton type="submit" :form="`${cfg.testid}-proses-form`" :disabled="busy" :data-testid="`${cfg.testid}-proses-simpan`">{{ busy ? 'Memproses…' : judulAksi }}</UiButton>
+      <UiButton type="submit" :variant="aksi === 'tolak' ? 'error' : 'primary'" :form="`${cfg.testid}-proses-form`" :disabled="busy" :data-testid="`${cfg.testid}-proses-simpan`">{{ busy ? 'Memproses…' : judulAksi }}</UiButton>
     </template>
   </UiFormDialog>
 </template>

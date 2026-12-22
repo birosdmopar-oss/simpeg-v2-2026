@@ -243,7 +243,7 @@ async function kirim(): Promise<void> {
             <dt class="sr-only">Status</dt>
             <dd>
               <UiBadge :tone="detail.status === 'open' ? 'success' : 'neutral'" size="sm" :data-status="detail.status">
-                {{ detail.status === 'open' ? 'Open' : 'Closed' }}
+                {{ detail.status === 'open' ? 'Terbuka' : 'Ditutup' }}
               </UiBadge>
             </dd>
           </div>

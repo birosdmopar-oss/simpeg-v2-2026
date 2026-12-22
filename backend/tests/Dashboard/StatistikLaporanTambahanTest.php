@@ -199,7 +199,7 @@ final class StatistikLaporanTambahanTest extends DatabaseTestCase
     {
         $data = $this->dataStatistik($this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/detail-jf'));
 
-        $this->assertSame('Detil Jabatan Fungsional', $data['judul']);
+        $this->assertSame('Detail Jabatan Fungsional', $data['judul']);
         $this->assertSame(['PNS', 'PPPK', 'TOTAL'], $data['kolom']);
         $this->assertSame(['Analis Uji', 'Pranata Uji'], array_column($data['kelompok'], 'label'));
         $this->assertSame(

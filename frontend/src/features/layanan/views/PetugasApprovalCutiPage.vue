@@ -26,7 +26,7 @@ import PetugasApprovalFormDialog from '../components/PetugasApprovalFormDialog.v
 import { cutiPetugasApprovalService, type PetugasApprovalCuti } from '../services/cutiPetugasApproval.service'
 
 const crumbs = [
-  { label: 'Home', to: { name: 'home' } },
+  { label: 'Beranda', to: { name: 'home' } },
   { label: 'Layanan' },
   { label: 'Cuti', to: { name: 'layanan-cuti' } },
   { label: 'Petugas Approval Cuti' },

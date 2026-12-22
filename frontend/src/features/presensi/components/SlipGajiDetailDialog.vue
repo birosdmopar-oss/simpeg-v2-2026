@@ -46,7 +46,7 @@ const emit = defineEmits<{ 'update:open': [value: boolean]; cetak: [] }>()
           <!-- CR-204 (permintaan Horii 02-12): lajur grid minmax(0,1fr) + baris/dd min-w-0 sehingga isi panjang (badge status,
                Satker/Unit, Jabatan) membungkus di dalam kotak, tidak menimpa lajur sebelah. Di < sm label di atas nilai
                sehingga nilai (mis. NIP 18 digit) mendapat lebar penuh kotak dan tidak terpotong di tengah angka. -->
-          <dl class="grid gap-x-6 gap-y-2 rounded-v5-lg border border-v5-border-subtle bg-white p-4 text-body2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:gap-y-1" data-testid="slip-detail-identitas">
+          <dl class="grid grid-cols-1 gap-x-6 gap-y-2 rounded-v5-lg border border-v5-border-subtle bg-white p-4 text-body2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:gap-y-1" data-testid="slip-detail-identitas">
             <div class="flex min-w-0 flex-col sm:flex-row sm:gap-2"><dt class="shrink-0 text-slate-500 sm:w-28">Nama</dt><dd class="min-w-0 break-words font-semibold text-slate-900">{{ slip.pegawai.nama ?? '-' }}</dd></div>
             <div class="flex min-w-0 flex-col sm:flex-row sm:gap-2"><dt class="shrink-0 text-slate-500 sm:w-28">Periode</dt><dd class="min-w-0 break-words font-semibold text-slate-900">{{ slip.label || labelPeriode(slip.periode) }}</dd></div>
             <div class="flex min-w-0 flex-col sm:flex-row sm:gap-2"><dt class="shrink-0 text-slate-500 sm:w-28">NIP</dt><dd class="min-w-0 font-semibold tabular-nums text-slate-900">{{ slip.nip }}</dd></div>
@@ -63,7 +63,7 @@ const emit = defineEmits<{ 'update:open': [value: boolean]; cetak: [] }>()
             <div class="flex min-w-0 flex-col sm:flex-row sm:gap-2"><dt class="shrink-0 text-slate-500 sm:w-28">IP Akses</dt><dd class="min-w-0 break-words tabular-nums text-slate-800">{{ slip.viewed_ip ?? '-' }}</dd></div>
           </dl>
 
-          <div class="mt-4 grid gap-6 md:grid-cols-2">
+          <div class="mt-4 grid grid-cols-1 gap-6 md:grid-cols-2">
             <section aria-labelledby="slip-detail-gpp">
               <h3 id="slip-detail-gpp" class="mb-1 border-b border-slate-200 pb-1 text-caption font-semibold uppercase tracking-wide text-brand-primary">GPP</h3>
               <div v-for="k in KOLOM_GPP" :key="k" class="flex justify-between gap-3 py-0.5 text-body2" :data-testid="`slip-detail-${k}`">

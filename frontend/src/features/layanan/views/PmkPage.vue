@@ -49,7 +49,7 @@ const PER_PAGE = 20
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
-const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Layanan' }, { label: 'PMK' }]
+const crumbs = [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Layanan' }, { label: 'PMK' }]
 
 const role = computed(() => auth.role)
 const tabs = computed(() => [

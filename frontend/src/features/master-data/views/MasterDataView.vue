@@ -146,7 +146,7 @@ const { actionsShadow, updateActionsShadow } = useStickyActionsShadow(tableScrol
  */
 const deleteDescription = computed(() => {
   const base =
-    'Data tidak dihapus permanen: statusnya menjadi Dihapus sehingga hilang dari daftar dan dropdown, sementara data pegawai/riwayat yang sudah memakainya tetap utuh. Bisa dipulihkan lewat filter status Dihapus.'
+    'Data tidak dihapus permanen: statusnya menjadi Dihapus sehingga hilang dari daftar dan pilihan isian, sementara data pegawai/riwayat yang sudah memakainya tetap utuh. Bisa dipulihkan lewat filter status Dihapus.'
   const current = meta.value
   const key = current?.key ?? ''
   const children = metas.value.filter((m) => m.parent?.entity === key).map((m) => m.label)
@@ -154,12 +154,12 @@ const deleteDescription = computed(() => {
   if (key.startsWith('faq-')) {
     return `${base} Status ${children.join(', ')} di bawahnya tidak ikut diubah, tetapi ikut tersembunyi dari halaman FAQ pegawai sampai entri ini dipulihkan.`
   }
-  // CR-009: master turunan ber-status_chain (di level mana pun) ikut tersembunyi dari dropdown selama entri ini tidak aktif.
+  // CR-009: master turunan ber-status_chain (di level mana pun) ikut tersembunyi dari pilihan isian selama entri ini tidak aktif.
   const chained = metas.value
     .filter((m) => m.status_chain && ancestorChain(m, metas.value).some((a) => a.key === key))
     .map((m) => m.label)
   if (chained.length > 0) {
-    return `${base} Status ${chained.join(', ')} di bawahnya tidak ikut diubah, tetapi ikut tersembunyi dari dropdown sampai entri ini dipulihkan.`
+    return `${base} Status ${chained.join(', ')} di bawahnya tidak ikut diubah, tetapi ikut tersembunyi dari pilihan isian sampai entri ini dipulihkan.`
   }
   return `${base} Status data turunan tidak ikut diubah.`
 })
@@ -438,7 +438,7 @@ async function toggleStatus(row: MasterRow, active: boolean): Promise<void> {
   try {
     const updated = await masterService.setStatus(meta.value.key, idOf(row), active ? '1' : '2')
     row.status = updated.status
-    toast.success(active ? `"${nameOf(row)}" diaktifkan dan kembali muncul di dropdown.` : `"${nameOf(row)}" dinonaktifkan dan tidak lagi muncul di dropdown.`)
+    toast.success(active ? `"${nameOf(row)}" diaktifkan dan kembali muncul di pilihan isian.` : `"${nameOf(row)}" dinonaktifkan dan tidak lagi muncul di pilihan isian.`)
   } catch (err) {
     toast.error(isApiError(err) ? err.message : 'Gagal mengubah status.')
   } finally {
@@ -584,10 +584,10 @@ onMounted(() => {
         >
           Master Data
         </h1>
-        <p class="mt-0.5 text-[0.8125rem] leading-5 text-v5-text-secondary">Referensi yang dipakai dropdown seluruh modul. Hanya Super Admin.</p>
+        <p class="mt-0.5 text-[0.8125rem] leading-5 text-v5-text-secondary">Referensi yang dipakai sebagai pilihan isian di seluruh modul. Hanya Super Admin.</p>
       </template>
       <template v-if="meta || metaLoading" #actions>
-        <UiButton v-if="meta" variant="accent" class="muncul" data-testid="master-add" @click="openCreate"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah {{ meta.label }}</UiButton>
+        <UiButton v-if="meta" class="muncul" data-testid="master-add" @click="openCreate"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah {{ meta.label }}</UiButton>
         <!-- CR-200 (B1): tempat CTA selama meta dimuat (label master belum diketahui) supaya header tidak bergeser. -->
         <span v-else class="block h-10 w-40 rounded-full bg-[rgb(15_23_42/0.12)] motion-safe:animate-pulse" aria-hidden="true" data-testid="master-add-placeholder" />
       </template>
@@ -727,7 +727,7 @@ onMounted(() => {
             </UiStateMessage>
             <UiStateMessage v-else type="no-data">
               <template #actions>
-                <UiButton variant="accent" data-testid="master-empty-add" @click="tambahDariStateKosong"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah {{ meta.label }}</UiButton>
+                <UiButton data-testid="master-empty-add" @click="tambahDariStateKosong"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah {{ meta.label }}</UiButton>
               </template>
             </UiStateMessage>
           </div>

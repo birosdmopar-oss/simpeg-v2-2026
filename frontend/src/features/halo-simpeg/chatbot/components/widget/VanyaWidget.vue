@@ -336,7 +336,7 @@ const kelasChip =
     <div class="pointer-events-auto relative">
       <p
         v-if="kartuTampil"
-        class="vanya-kartu absolute bottom-full right-0 mb-4 w-60 rounded-xl bg-white px-4 py-3 text-xs leading-relaxed text-slate-700 shadow-panel"
+        class="vanya-kartu max-sm:hidden absolute bottom-full right-0 mb-4 w-60 rounded-xl bg-white px-4 py-3 text-xs leading-relaxed text-slate-700 shadow-panel"
         data-testid="vanya-kartu"
         aria-hidden="true"
       >
@@ -346,7 +346,7 @@ const kelasChip =
       <button
         ref="launcherEl"
         type="button"
-        class="vanya-launcher relative block h-16 w-16 rounded-full transition-transform hover:scale-105 focus-visible:scale-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-tertiary motion-reduce:transition-none motion-reduce:hover:scale-100"
+        class="vanya-launcher relative block h-12 w-12 rounded-full sm:h-16 sm:w-16 transition-transform hover:scale-105 focus-visible:scale-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-tertiary motion-reduce:transition-none motion-reduce:hover:scale-100"
         :aria-label="TEKS_VANYA.launcher"
         aria-haspopup="dialog"
         :aria-expanded="state.terbuka ? 'true' : 'false'"

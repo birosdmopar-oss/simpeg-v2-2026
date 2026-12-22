@@ -1,6 +1,6 @@
 /**
- * CR-222 — label pengguna "DIBO" diganti "Kamus Kepegawaian" (nama menu legacy `hr/dibo`); judul halaman baca mengikuti
- * legacy "Kamus Digital Kepegawaian". Rute, nama rute, kunci menu, API, dan testid TIDAK berubah.
+ * CR-222 — label pengguna "DIBO" diganti "Kamus Kepegawaian" (nama menu legacy `hr/dibo`); judul halaman baca kini sama dengan nama menu (CR-357);
+ * judul legacy "Kamus Digital Kepegawaian" tidak dipakai lagi. Rute, nama rute, kunci menu, API, dan testid TIDAK berubah.
  */
 import { flushPromises, mount } from '@vue/test-utils'
 import { readFileSync } from 'node:fs'
@@ -60,10 +60,10 @@ describe('CR-222: label Kamus Kepegawaian', () => {
     expect(kontenRoutes.some((r) => /dibo/i.test(String(r.meta?.title ?? '')))).toBe(false)
   })
 
-  it('halaman baca: judul "Kamus Digital Kepegawaian" (legacy), pesan kosong tanpa kata DIBO; testid tetap', async () => {
+  it('halaman baca: judul "Kamus Kepegawaian" (CR-357), pesan kosong tanpa kata DIBO; testid tetap', async () => {
     const w = mount(DiboBacaView)
     await flushPromises()
-    expect(w.get('[data-testid="konten-dibo-baca"] h1').text()).toBe('Kamus Digital Kepegawaian')
+    expect(w.get('[data-testid="konten-dibo-baca"] h1').text()).toBe('Kamus Kepegawaian')
     expect(w.get('[data-testid="dibo-kosong"]').text()).toBe('Belum ada kamus kepegawaian yang cocok.')
     expect(w.text()).not.toMatch(/dibo/i)
     w.unmount()

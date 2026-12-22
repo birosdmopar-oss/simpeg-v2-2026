@@ -62,7 +62,7 @@ describe('RedesignShell — menu', () => {
     // CR-302: Plt/Plh kini anak grup "Petugas" (tombol grup, bukan <a>); Verifikasi LKH disembunyikan dari sidebar.
     // CR-135 (ACTIVE_PHASE 8): tautan langsung (item ber-anak = tombol grup, bukan <a>; sejak CR-240 "Notifikasi" ber-submenu) termasuk menu Fase 6–8.
     expect(links).toEqual([
-      'Beranda', 'Daftar Pegawai', 'Struktur Organisasi', 'Usulan Kondisi Kerja', 'Usulan Karpeg/Karis', 'Arsip',
+      'Beranda', 'Daftar Pegawai', 'Struktur Organisasi', 'Konfirmasi Ketidakhadiran', 'Usulan Karpeg/Karis', 'Arsip',
       'Portal Berita', 'Kamus Kepegawaian', 'Kelola Berita', 'Form Digital', 'Survei Layanan',
       'Master Data', 'Angka Kredit JF', 'Konfigurasi Web', 'Hari Libur', 'Manajemen Akun', 'Integrasi', 'Halo Simpeg', 'FAQ',
     ])
@@ -73,7 +73,7 @@ describe('RedesignShell — menu', () => {
   it('Pegawai melihat menu Fase 3 miliknya tanpa Daftar Pegawai', async () => {
     const { wrapper } = await mountShell(Role.PEGAWAI)
     expect(wrapper.get('[data-testid="nav-main"]').findAll('a').map((a) => a.text())).toEqual([
-      'Beranda', 'Arsip', 'Struktur Organisasi', 'Usulan Kondisi Kerja', 'Usulan Karpeg/Karis', 'Portal Berita', 'Kamus Kepegawaian', 'Halo Simpeg', 'FAQ',
+      'Beranda', 'Arsip', 'Struktur Organisasi', 'Konfirmasi Ketidakhadiran', 'Usulan Karpeg/Karis', 'Portal Berita', 'Kamus Kepegawaian', 'Halo Simpeg', 'FAQ',
     ])
     expect(wrapper.find('[data-testid="nav-pegawai"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="nav-struktur"]').attributes('href')).toBe('/struktur-organisasi')

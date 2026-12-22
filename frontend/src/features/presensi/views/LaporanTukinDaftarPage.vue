@@ -25,7 +25,7 @@ const props = withDefaults(defineProps<{ il?: boolean }>(), { il: false })
 
 const router = useRouter()
 const auth = useAuthStore()
-const crumbs = computed(() => [{ label: 'Home', to: { name: 'home' } }, { label: 'Presensi' }, { label: props.il ? 'Laporan Tukin Instansi Lain' : 'Laporan Tukin' }])
+const crumbs = computed(() => [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Presensi' }, { label: props.il ? 'Laporan Tukin Instansi Lain' : 'Laporan Tukin' }])
 
 const bisaPilihUnit = !props.il && auth.role === Role.SUPER_ADMIN
 const { filter, param, unitOpsi, satkerOpsi, jenisPegawaiOpsi, muatOpsi, cariBerlaku } = useFilterLaporan({ bisaPilihUnit, bulanTukin: true })

@@ -17,7 +17,7 @@ import type { TabItem } from '@/shared/ui'
 import SlipGajiImpor from '../components/SlipGajiImpor.vue'
 import SlipGajiMonitoring from '../components/SlipGajiMonitoring.vue'
 
-const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Presensi' }, { label: 'Kelola Slip Gaji' }]
+const crumbs = [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Presensi' }, { label: 'Kelola Slip Gaji' }]
 const tabs: TabItem[] = [
   { value: 'monitoring', label: 'Monitoring' },
   { value: 'impor', label: 'Impor' },

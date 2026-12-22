@@ -24,7 +24,7 @@ import type { FormatEksporStatus, LayananStatusItem, LayananStatusResponse } fro
 
 const router = useRouter()
 const auth = useAuthStore()
-const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Layanan' }, { label: 'Status Layanan' }]
+const crumbs = [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Layanan' }, { label: 'Status Layanan' }]
 
 const PER_PAGE_OPTIONS = ['10', '25', '50'].map((v) => ({ value: v, label: v }))
 const STATUS_OPSI = [

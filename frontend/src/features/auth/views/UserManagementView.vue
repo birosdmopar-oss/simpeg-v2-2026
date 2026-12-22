@@ -294,7 +294,7 @@ const confirmText = computed(() => {
   const u = confirm.value.user
   if (!u) return { title: '', description: '' }
   if (confirm.value.kind === 'delete') {
-    return { title: `Hapus akun ${u.username}?`, description: 'Akun dihapus (soft delete) dan seluruh sesi login akun tersebut dicabut. Tindakan ini tidak dapat dibatalkan dari halaman ini.' }
+    return { title: `Hapus akun ${u.username}?`, description: 'Akun dihapus dan seluruh sesi login akun tersebut dicabut. Tindakan ini tidak dapat dibatalkan dari halaman ini.' }
   }
   return u.status === '1'
     ? { title: `Nonaktifkan akun ${u.username}?`, description: 'Akun tidak akan bisa login sampai diaktifkan kembali. Sesi yang sedang berjalan ikut dicabut.' }
@@ -324,7 +324,7 @@ const TH = 'whitespace-nowrap px-4 py-3 text-[0.75rem] font-semibold uppercase l
         </p>
       </template>
       <template #actions>
-        <UiButton variant="accent" data-testid="user-add" @click="openCreate"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah Akun</UiButton>
+        <UiButton data-testid="user-add" @click="openCreate"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah Akun</UiButton>
       </template>
 
       <!-- U6: pencarian satu baris dengan filter berlabel (label terlihat; opsi tetap main). -->
@@ -377,7 +377,7 @@ const TH = 'whitespace-nowrap px-4 py-3 text-[0.75rem] font-semibold uppercase l
         </UiStateMessage>
         <UiStateMessage v-else type="no-data">
           <template #actions>
-            <UiButton variant="accent" data-testid="users-empty-add" @click="tambahDariStateKosong"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah Akun</UiButton>
+            <UiButton data-testid="users-empty-add" @click="tambahDariStateKosong"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah Akun</UiButton>
           </template>
         </UiStateMessage>
       </div>

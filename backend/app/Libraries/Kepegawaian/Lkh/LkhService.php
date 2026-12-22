@@ -205,7 +205,7 @@ final class LkhService implements LkhServiceInterface
             ->where('p.nip', $nip)->get()->getRowArray();
 
         if ($pegawai === null || $pegawai['ada_jabatan'] === null) {
-            throw ValidationException::forField('nip', 'Data unit dan satker pegawai tidak terdaftar didalam sistem, silahkan periksa riwayat jabatan anda.');
+            throw ValidationException::forField('nip', 'Data unit dan satker pegawai tidak terdaftar di dalam sistem, silahkan periksa riwayat jabatan anda.');
         }
 
         $atasan = $this->atasanManual($auth, $data) ?? $this->atasan()->untuk($nip);

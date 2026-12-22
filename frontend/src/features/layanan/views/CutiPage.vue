@@ -48,7 +48,7 @@ const PER_PAGE = 20
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
-const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Layanan' }, { label: 'Cuti' }]
+const crumbs = [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Layanan' }, { label: 'Cuti' }]
 
 type TabCuti = 'saya' | 'monitoring'
 

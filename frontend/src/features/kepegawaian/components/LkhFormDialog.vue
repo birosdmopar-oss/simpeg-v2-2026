@@ -13,7 +13,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { Role } from '@/features/auth/types'
 import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { isApiError } from '@/lib/axios'
-import { UiButton, UiNotice, UiTextField } from '@/shared/ui'
+import { UiButton, UiNotice, UiTextarea, UiTextField } from '@/shared/ui'
 
 import { describeApiError } from '../services/apiErrors'
 import { lkhService } from '../services/lkh.service'
@@ -99,7 +99,7 @@ function tutup(): void {
   if (!busy.value) emit('update:open', false)
 }
 
-const KOLOM: { key: keyof LkhKegiatan; label: string; type?: string }[] = [
+const KOLOM: { key: keyof LkhKegiatan; label: string; type?: 'time' }[] = [
   { key: 'kegiatan', label: 'Kegiatan' },
   { key: 'output', label: 'Output' },
   { key: 'jumlah_diselesaikan', label: 'Jumlah diselesaikan' },
@@ -121,7 +121,7 @@ const KOLOM: { key: keyof LkhKegiatan; label: string; type?: string }[] = [
             <DialogTitle class="text-h5 text-slate-900">{{ row ? 'Ubah' : 'Tambah' }} Laporan Kerja Harian</DialogTitle>
             <DialogDescription class="text-body2 text-slate-500">
               <template v-if="opsi">Tanggal laporan {{ tgl(opsi.tanggal_minimal) }} s.d. {{ tgl(opsi.tanggal_maksimal) }}.</template>
-              <template v-if="opsi?.atasan"> Diverifikasi oleh atasan langsung: {{ opsi.atasan.nama }}.</template>
+              <template v-if="opsi?.atasan"> Diverifikasi oleh atasan langsung: {{ opsi.atasan.nama.replace(/\.$/, '') }}.</template>
             </DialogDescription>
           </div>
           <DialogClose :disabled="busy" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Tutup">
@@ -160,20 +160,13 @@ const KOLOM: { key: keyof LkhKegiatan; label: string; type?: string }[] = [
             <div
               v-for="(baris, i) in isian.kegiatan"
               :key="baris._kunci"
-              class="grid gap-2 rounded-xl border border-slate-200 p-3 md:grid-cols-[2fr_2fr_1fr_1fr_1fr_auto]"
+              class="grid grid-cols-1 gap-2 rounded-xl border border-slate-200 p-3 md:grid-cols-2 lg:grid-cols-[2fr_2fr_1.1fr_1.2fr_1.2fr_auto]"
               :data-testid="`lkh-baris-${i}`"
             >
-              <label v-for="k in KOLOM" :key="k.key" class="text-caption text-slate-600">
-                {{ k.label }}
-                <textarea
-                  v-if="!k.type && (k.key === 'kegiatan' || k.key === 'output')"
-                  v-model="baris[k.key]"
-                  rows="2"
-                  class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1 text-body2"
-                  :data-field="k.key"
-                />
-                <input v-else v-model="baris[k.key]" :type="k.type ?? 'text'" class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1 text-body2" :data-field="k.key" />
-              </label>
+              <template v-for="k in KOLOM" :key="k.key">
+                <UiTextarea v-if="k.key === 'kegiatan' || k.key === 'output'" v-model="baris[k.key]" :label="k.label" :rows="2" :data-field="k.key" />
+                <UiTextField v-else v-model="baris[k.key]" :type="k.type ?? 'text'" :label="k.label" :data-field="k.key" />
+              </template>
               <button
                 type="button"
                 class="self-end rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-danger"
@@ -182,7 +175,7 @@ const KOLOM: { key: keyof LkhKegiatan; label: string; type?: string }[] = [
               >
                 <Trash2 class="h-4 w-4" aria-hidden="true" />
               </button>
-              <p v-if="errors[`kegiatan.${i}`]" role="alert" class="text-caption text-danger md:col-span-6">{{ errors[`kegiatan.${i}`] }}</p>
+              <p v-if="errors[`kegiatan.${i}`]" role="alert" class="text-caption text-danger col-span-full">{{ errors[`kegiatan.${i}`] }}</p>
             </div>
             <p v-if="errors.kegiatan" role="alert" class="text-caption text-danger">{{ errors.kegiatan }}</p>
             <UiButton type="button" variant="secondary" data-testid="lkh-tambah-baris" @click="tambahBaris">

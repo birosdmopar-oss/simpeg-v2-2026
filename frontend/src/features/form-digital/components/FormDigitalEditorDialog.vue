@@ -203,7 +203,7 @@ async function simpan(): Promise<void> {
         <form v-else :id="formId" class="space-y-5" novalidate data-testid="form-digital-editor-form" @submit.prevent="simpan">
           <UiNotice v-if="formError" tone="danger">{{ formError }}</UiNotice>
 
-          <div class="grid gap-4 sm:grid-cols-2">
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div class="sm:col-span-2">
               <FormField v-model="form.judul_form" name="judul_form" label="Judul form" required :error="err('judul_form')" />
             </div>
@@ -243,7 +243,7 @@ async function simpan(): Promise<void> {
                     </UiButton>
                   </div>
                 </div>
-                <div class="grid gap-3 sm:grid-cols-3">
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <div class="sm:col-span-2">
                     <UiTextField v-model="d.label" label="Teks pertanyaan" required :disabled="terkunci" :state="err(`form.pertanyaan.${i}.label`) ? 'error' : 'default'" :help-text="err(`form.pertanyaan.${i}.label`)" />
                   </div>
@@ -258,7 +258,7 @@ async function simpan(): Promise<void> {
                   :disabled="terkunci"
                   :error="err(`form.pertanyaan.${i}.opsi`)"
                 />
-                <div v-if="d.tipe === 'angka'" class="grid gap-3 sm:grid-cols-2">
+                <div v-if="d.tipe === 'angka'" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <UiTextField v-model="d.min" label="Nilai minimum (opsional)" type="number" :disabled="terkunci" />
                   <UiTextField
                     v-model="d.maksAngka"

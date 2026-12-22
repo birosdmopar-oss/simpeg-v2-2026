@@ -67,7 +67,7 @@ function onCaptchaVerified(token: string): void {
 }
 
 function onCaptchaExpired(): void {
-  setFieldValue('captcha_token', '')
+  setFieldValue('captcha_token', '', false)
 }
 
 const onSubmit = handleSubmit(async (values) => {
@@ -82,8 +82,9 @@ const onSubmit = handleSubmit(async (values) => {
         : '/'
     await router.replace(redirect)
   } catch (err) {
-    setFieldValue('password', '')
-    setFieldValue('captcha_token', '')
+    // CR-357 (U-06): dikosongkan tanpa validasi, supaya tidak muncul galat "wajib diisi" yang bukan salah pengguna.
+    setFieldValue('password', '', false)
+    setFieldValue('captcha_token', '', false)
     turnstile.value?.reset()
 
     if (!isApiError(err)) {

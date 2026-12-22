@@ -31,11 +31,11 @@ $status = match ((int) $lkh['status']) {
 <table border="1" width="100%" cellpadding="5">
     <tr style="font-weight:bold;">
         <td width="5%">NO</td>
-        <td width="30%">KEGIATAN</td>
-        <td width="28%">OUTPUT KEGIATAN</td>
-        <td width="17%" style="text-align:center;">JUMLAH DISELESAIKAN</td>
-        <td width="10%" style="text-align:center;">JAM MULAI</td>
-        <td width="10%" style="text-align:center;">JAM SELESAI</td>
+        <td width="27%">KEGIATAN</td>
+        <td width="26%">OUTPUT KEGIATAN</td>
+        <td width="18%" style="text-align:center;">JUMLAH DISELESAIKAN</td>
+        <td width="11%" style="text-align:center;">JAM MULAI</td>
+        <td width="13%" style="text-align:center;">JAM SELESAI</td>
     </tr>
     <?php foreach ($lkh['kegiatan'] ?? [] as $i => $k): ?>
     <tr>

@@ -49,7 +49,7 @@ const id = computed<number | null>(() => {
 })
 
 const crumbs = computed(() => [
-  { label: 'Home', to: { name: 'home' } },
+  { label: 'Beranda', to: { name: 'home' } },
   { label: 'Layanan' },
   { label: cfg.judul, to: { name: cfg.routeList } },
   { label: detail.value?.nama ?? `#${id.value ?? ''}` },

@@ -264,7 +264,7 @@ async function ekspor(): Promise<void> {
         <table class="w-full min-w-[56rem] border-collapse text-left text-body1" data-testid="antrean-table">
           <thead>
             <tr>
-              <th scope="col" :class="TH">UPDATED AT</th>
+              <th scope="col" :class="TH">DIPERBARUI</th>
               <th scope="col" :class="TH">JENIS DATA</th>
               <th scope="col" :class="TH">KETERANGAN</th>
               <th scope="col" :class="TH">NIP</th>

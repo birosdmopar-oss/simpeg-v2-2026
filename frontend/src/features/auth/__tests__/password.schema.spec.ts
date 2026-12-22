@@ -103,7 +103,7 @@ describe('resetPasswordSchema', () => {
 
     const noToken = resetPasswordSchema.safeParse({ token: '  ', new_password: 'BaruSekali2', new_password_confirmation: 'BaruSekali2' })
     expect(noToken.success).toBe(false)
-    if (!noToken.success) expect(noToken.error.issues[0]?.message).toBe('Token reset wajib diisi.')
+    if (!noToken.success) expect(noToken.error.issues[0]?.message).toBe('Kode reset wajib diisi.')
   })
 
   it('konfirmasi berbeda ditolak', () => {

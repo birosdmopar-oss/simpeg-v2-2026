@@ -122,8 +122,8 @@ final class ValidasiStudiTest extends CIUnitTestCase
         }
 
         $this->assertNull(ValidasiStudi::bentrok('2026-01-01', '2026-06-30', [['tgl_mulai' => '2025-01-01', 'tgl_akhir' => '2025-12-31', 'status' => 0]]));
-        $this->assertSame('Tanggal tugas belajar sudah terdaftar didalam sistem, silahkan gunakan tanggal tugas belajar yang berbeda.', ValidasiStudi::pesanBentrok(AturanStudi::JENIS_TB));
-        $this->assertSame('Tanggal izin belajar sudah terdaftar didalam sistem, silahkan gunakan tanggal izin belajar yang berbeda.', ValidasiStudi::pesanBentrok(AturanStudi::JENIS_IB));
+        $this->assertSame('Tanggal tugas belajar sudah terdaftar di dalam sistem, silahkan gunakan tanggal tugas belajar yang berbeda.', ValidasiStudi::pesanBentrok(AturanStudi::JENIS_TB));
+        $this->assertSame('Tanggal izin belajar sudah terdaftar di dalam sistem, silahkan gunakan tanggal izin belajar yang berbeda.', ValidasiStudi::pesanBentrok(AturanStudi::JENIS_IB));
     }
 
     public function testJenisTidakDikenalKesalahanPemanggil(): void

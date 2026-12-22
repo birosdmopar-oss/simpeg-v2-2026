@@ -45,7 +45,7 @@ const galat = ref('')
 const formOpen = ref(false)
 
 const crumbs = computed(() => [
-  { label: 'Home', to: { name: 'home' } },
+  { label: 'Beranda', to: { name: 'home' } },
   { label: 'Layanan' },
   { label: 'PMK', to: { name: LAYANAN_ROUTE.PMK } },
   { label: 'Detail PMK' },

@@ -253,11 +253,11 @@ describe('thread tiket', () => {
     expect(w.get('[data-testid="halo-pesan-pengirim"]').text()).toBe('Admin')
   })
 
-  it('Closed dengan ditutup_oleh_label null → status Closed tanpa nama penutup', async () => {
+  it('Closed dengan ditutup_oleh_label null → status Ditutup tanpa nama penutup', async () => {
     svc.tiket.detail.mockResolvedValueOnce({ ...DETAIL, belum_dibaca: false, status: 'closed', bisa_balas: false, ditutup_oleh_label: null })
     const { w } = await pasang({ idTiket: DETAIL.id })
     expect(w.find('[data-testid="halo-thread-ditutup"]').exists()).toBe(false)
-    expect(w.get('[data-testid="halo-thread"]').text()).toContain('Closed')
+    expect(w.get('[data-testid="halo-thread"]').text()).toContain('Ditutup')
   })
 
   it('lampiran lewat E-04 (blob) lalu simpanBerkas; bukan URL /berkas/', async () => {

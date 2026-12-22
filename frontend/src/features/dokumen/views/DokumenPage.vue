@@ -238,7 +238,7 @@ const kolom = computed(() =>
 )
 const items = computed<DokumenItem[]>(() => data.value?.items ?? [])
 const judul = computed(() => data.value?.judul ?? `Dokumen ${DOKUMEN_LABEL[jenis.value]}`)
-const crumbs = computed(() => [{ label: 'Home', to: { name: 'home' } }, { label: 'Dokumen' }, { label: judul.value }])
+const crumbs = computed(() => [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Dokumen' }, { label: judul.value }])
 const periode = computed(() => (data.value ? new Date(`${data.value.periode}T00:00:00`).toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' }) : ''))
 
 // --- Baperjakat: pilihan baris lintas halaman ---

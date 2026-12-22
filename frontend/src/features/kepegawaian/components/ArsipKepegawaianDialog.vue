@@ -95,7 +95,7 @@ const isianStatus = computed<Record<string, string>>(() => {
         </div>
 
         <div class="space-y-3">
-          <div v-if="bolehArsip" class="grid gap-3 sm:grid-cols-2">
+          <div v-if="bolehArsip" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <UiSelect v-model="jenis" label="Jenis Arsip" placeholder="Pilih jenis arsip" :options="JENIS" data-testid="arsip-du-jenis" />
             <UiTextField v-if="jenis === 'Lain-lain'" v-model="namaLain" label="Nama Arsip Lain" data-testid="arsip-du-nama-lain" />
           </div>

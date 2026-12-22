@@ -72,11 +72,11 @@ afterEach(() => {
 enableAutoUnmount(afterEach)
 
 describe('Hari Libur V5', () => {
-  it('kartu kaca: h1 + CTA accent (role 1); cari satu baris dengan filter Tahun/Status (U6, min 200 px); Aksi sticky (U2)', async () => {
+  it('kartu kaca: h1 + CTA primary (role 1); cari satu baris dengan filter Tahun/Status (U6, min 200 px); Aksi sticky (U2)', async () => {
     const w = await pasangHariLibur()
     const kartu = w.get('[data-glass]')
     expect(kartu.get('h1').text()).toBe('Hari Libur')
-    expect(kartu.get('[data-testid="hari-libur-add"]').classes()).toContain('bg-brand-accent')
+    expect(kartu.get('[data-testid="hari-libur-add"]').classes()).toContain('bg-brand-primary')
     const bar = w.get('[data-testid="hari-libur-filters"]')
     expect(bar.classes()).toEqual(expect.arrayContaining(['flex', 'flex-wrap', 'items-end']))
     expect(bar.get('input[data-testid="hari-libur-search"]').element.closest('.min-w-\\[12\\.5rem\\]')).not.toBeNull()

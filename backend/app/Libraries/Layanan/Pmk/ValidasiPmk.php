@@ -30,7 +30,7 @@ final class ValidasiPmk
 
     public const PESAN_URUTAN = 'Tanggal awal harus lebih kecil atau sama dengan tanggal akhir.';
 
-    public const PESAN_BENTROK = 'Tanggal pengajuan PMK sudah terdaftar didalam sistem, silahkan gunakan tanggal pengajuan yang berbeda.';
+    public const PESAN_BENTROK = 'Tanggal pengajuan PMK sudah terdaftar di dalam sistem, silahkan gunakan tanggal pengajuan yang berbeda.';
 
     private const MKER = [
         'mker_th' => 'Masa kerja (th.)',

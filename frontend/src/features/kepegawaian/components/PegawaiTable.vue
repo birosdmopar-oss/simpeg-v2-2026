@@ -95,7 +95,7 @@ const TH = 'bg-slate-50 px-4 pb-3 pt-4 align-bottom shadow-[inset_0_-1px_0_rgb(2
             :testid="`urut-${column.key}`"
             @sort="column.sort && emit('sort', column.sort)"
           />
-          <th scope="col" :class="[TH, 'sticky right-0 text-right']">Aksi</th>
+          <th scope="col" :class="[TH, 'sticky right-0 text-right max-sm:px-2']">Aksi</th>
         </tr>
       </thead>
 
@@ -124,7 +124,7 @@ const TH = 'bg-slate-50 px-4 pb-3 pt-4 align-bottom shadow-[inset_0_-1px_0_rgb(2
           :data-testid="`pegawai-row-${row.nip}`"
         >
           <td v-for="column in columns" :key="column.key" class="px-4 py-3 align-middle">
-            <div v-if="column.key === 'nama_nip'" class="flex min-w-[14rem] items-center gap-3">
+            <div v-if="column.key === 'nama_nip'" class="flex min-w-[14rem] items-center gap-3 max-sm:min-w-[10.5rem]">
               <UiAvatar :name="row.nama" size="md" alt="" />
               <div class="min-w-0">
                 <RouterLink
@@ -146,7 +146,7 @@ const TH = 'bg-slate-50 px-4 pb-3 pt-4 align-bottom shadow-[inset_0_-1px_0_rgb(2
             <span v-else class="text-slate-700">{{ column.value(row) }}</span>
           </td>
 
-          <td class="sticky right-0 bg-white px-4 py-3 text-right align-middle">
+          <td class="sticky right-0 bg-white px-4 py-3 text-right align-middle max-sm:px-2 max-sm:shadow-sticky-end">
             <RowActionsMenu
               :actions="actionsFor(row)"
               :label="`Aksi untuk ${row.nama}`"

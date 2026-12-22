@@ -81,15 +81,15 @@ describe('router — /pegawai/:nip dan /struktur-organisasi', () => {
 
   it('CR-212: judul tab statis, tidak berubah mengikuti rute', async () => {
     loginAs(Role.SUPER_ADMIN)
-    document.title = 'SIMPEG | Kementrian Pariwisata Republik Indonesia'
+    document.title = 'SIMPEG | Kementerian Pariwisata Republik Indonesia'
     await router.push('/struktur-organisasi')
-    expect(document.title).toBe('SIMPEG | Kementrian Pariwisata Republik Indonesia')
+    expect(document.title).toBe('SIMPEG | Kementerian Pariwisata Republik Indonesia')
     await router.push('/')
-    expect(document.title).toBe('SIMPEG | Kementrian Pariwisata Republik Indonesia')
+    expect(document.title).toBe('SIMPEG | Kementerian Pariwisata Republik Indonesia')
   })
 
-  it('CR-212: index.html memuat judul statis persis permintaan Horii', () => {
-    expect(indexHtml).toContain('<title>SIMPEG | Kementrian Pariwisata Republik Indonesia</title>')
+  it('CR-212: index.html memuat judul statis (ejaan dibakukan CR-357)', () => {
+    expect(indexHtml).toContain('<title>SIMPEG | Kementerian Pariwisata Republik Indonesia</title>')
   })
 })
 

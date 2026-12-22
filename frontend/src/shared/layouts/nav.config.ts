@@ -184,7 +184,7 @@ const NAV: NavGroup[] = [
       { key: 'struktur', label: 'Struktur Organisasi', icon: Network, to: { name: 'org-structure' }, phase: 3 },
       // CR-302: Plt/Plh (B-07) pindah ke Pengaturan → Petugas.
       // Konket & Karpeg/Karis = halaman usulan mandiri (bukan tab Detail Pegawai); LKH diverifikasi atasan langsung.
-      { key: 'konket', label: 'Usulan Kondisi Kerja', icon: Briefcase, to: { name: 'konket-usulan' }, roles: KONKET_ROLES, phase: 3 },
+      { key: 'konket', label: 'Konfirmasi Ketidakhadiran', icon: Briefcase, to: { name: 'konket-usulan' }, roles: KONKET_ROLES, phase: 3 },
       {
         key: 'karpeg-karis',
         label: 'Usulan Karpeg/Karis',

@@ -49,8 +49,8 @@ const emit = defineEmits<{ 'tiket-baru': []; aksi: [] }>()
 const router = useRouter()
 
 const FILTER_STATUS: SelectOption[] = [
-  { value: 'open', label: 'Open' },
-  { value: 'closed', label: 'Closed' },
+  { value: 'open', label: 'Terbuka' },
+  { value: 'closed', label: 'Ditutup' },
 ]
 const FILTER_BACA: SelectOption[] = [
   { value: 'semua', label: 'Semua' },
@@ -256,7 +256,7 @@ const teksKosong = computed(() =>
             </td>
           </tr>
           <tr v-else-if="items.length === 0">
-            <td :colspan="antrean ? 7 : 6" class="px-4 py-8 text-center text-slate-500" data-testid="halo-daftar-kosong">{{ teksKosong }}</td>
+            <td :colspan="antrean ? 7 : 6" class="p-0 text-center text-slate-500" data-testid="halo-daftar-kosong"><p class="isi-kosong px-4 py-8">{{ teksKosong }}</p></td>
           </tr>
           <tr
             v-for="t in items"
@@ -275,7 +275,7 @@ const teksKosong = computed(() =>
             <td class="px-4 py-3 text-slate-600" data-kolom="kategori">{{ t.kategori?.nama ?? '—' }}</td>
             <td class="px-4 py-3">
               <UiBadge :tone="t.status === 'open' ? 'success' : 'neutral'" size="sm" :data-status="t.status">
-                {{ t.status === 'open' ? 'Open' : 'Closed' }}
+                {{ t.status === 'open' ? 'Terbuka' : 'Ditutup' }}
               </UiBadge>
             </td>
             <td class="max-w-xs px-4 py-3 text-slate-600" data-kolom="pesan-terakhir">

@@ -24,8 +24,11 @@ import { FORM_INLINE_ALERT_CLASS, FORM_INLINE_CLASS } from '@/shared/components/
 import UiButton from '@/shared/ui/UiButton.vue'
 import UiFormDialog from '@/shared/ui/UiFormDialog.vue'
 
+import { masterService } from '@/features/master-data/services/master.service'
+import type { MasterOption } from '@/features/master-data/types'
+
 import { PASSWORD_POLICY_HINT } from '../schemas/password.schema'
-import { KODE_UNIT_SATKER_MAX, makeUserUpdateSchema, userCreateSchema } from '../schemas/user.schema'
+import { makeUserUpdateSchema, userCreateSchema } from '../schemas/user.schema'
 import { usersService } from '../services/users.service'
 import { useAuthStore } from '../stores/auth.store'
 import { ACCOUNT_EMAIL_MAX, ACCOUNT_NAME_MAX, NIP_MAX_DIGITS, Role, ROLE_LABELS, type RoleCode, UL_PEGAWAI, type User, type UserUpdatePayload, USERNAME_MAX } from '../types'
@@ -129,6 +132,35 @@ watch(
   },
   { immediate: true },
 )
+
+const unit = ref<MasterOption[]>([])
+const satker = ref<MasterOption[]>([])
+const galatOpsi = ref('')
+
+async function muatOpsi(): Promise<void> {
+  if (unit.value.length > 0) return
+  galatOpsi.value = ''
+  try {
+    ;[unit.value, satker.value] = await Promise.all([masterService.options('unit'), masterService.options('satker')])
+  } catch {
+    galatOpsi.value = 'Pilihan unit dan satker gagal dimuat. Tutup lalu buka lagi formulir ini.'
+  }
+}
+watch(() => props.open, (open) => open && void muatOpsi(), { immediate: true })
+
+/** Kode akun yang tidak ada di daftar aktif tetap tampil supaya tidak hilang saat akun disimpan. */
+function opsi(daftar: MasterOption[], nilai: string | undefined): { value: string; label: string }[] {
+  const hasil = daftar.map((o) => ({ value: String(o.id), label: o.nama }))
+  return nilai && !hasil.some((o) => o.value === nilai) ? [...hasil, { value: nilai, label: `Kode ${nilai}` }] : hasil
+}
+const opsiUnit = computed(() => opsi(unit.value, id_unit.value))
+const opsiSatker = computed(() => opsi(satker.value.filter((s) => !id_unit.value || String(s.parent) === id_unit.value), id_satker.value))
+
+/** Satker yang bukan milik unit baru dikosongkan (hanya saat pengguna mengganti Unit). */
+watch(id_unit, (baru) => {
+  const s = satker.value.find((o) => String(o.id) === id_satker.value)
+  if (baru && s && String(s.parent) !== baru && auth.role !== Role.ADMIN_SATKER) id_satker.value = ''
+})
 
 function trimmedOrNull(value: string | undefined): string | null {
   const trimmed = (value ?? '').trim()
@@ -267,14 +299,17 @@ const onSubmit = handleSubmit(async (values) => {
         :hint="isEdit ? `Kosongkan jika tidak diganti. ${PASSWORD_POLICY_HINT} Mengganti password mencabut seluruh sesi akun.` : PASSWORD_POLICY_HINT"
         :error="errors.password"
       />
-      <FormField v-model="id_unit" name="id_unit" label="Unit" layout="inline" placeholder="mis. U01" :max-chars="KODE_UNIT_SATKER_MAX" :error="errors.id_unit" />
+      <!-- CR-357 (U-16): Unit dan Satker dipilih dari master, bukan mengetik kode; pilihan Satker mengikuti Unit. -->
+      <FormField v-model="id_unit" name="id_unit" label="Unit" type="select" layout="inline" placeholder="Pilih unit" allow-empty :options="opsiUnit" :hint="galatOpsi" :error="errors.id_unit" />
       <FormField
         v-model="id_satker"
         name="id_satker"
         label="Satker"
-        :max-chars="KODE_UNIT_SATKER_MAX"
+        type="select"
         layout="inline"
-        placeholder="mis. S01"
+        placeholder="Pilih satker"
+        allow-empty
+        :options="opsiSatker"
         :disabled="auth.role === Role.ADMIN_SATKER"
         :hint="auth.role === Role.ADMIN_SATKER ? 'Admin Satker hanya dapat mengelola satkernya sendiri.' : ''"
         :error="errors.id_satker"

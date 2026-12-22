@@ -11,6 +11,22 @@ vi.mock('../services/users.service', () => ({
   usersService: { create: vi.fn(), update: vi.fn() },
 }))
 
+vi.mock('@/features/master-data/services/master.service', () => ({
+  masterService: {
+    options: vi.fn(async (entitas: string) =>
+      entitas === 'unit'
+        ? [
+            { id: 'U01', nama: 'Unit Satu', parent: null },
+            { id: 'U02', nama: 'Unit Dua', parent: null },
+          ]
+        : [
+            { id: 'S01', nama: 'Satker Satu', parent: 'U01' },
+            { id: 'S02', nama: 'Satker Dua', parent: 'U02' },
+          ],
+    ),
+  },
+}))
+
 import FormField from '@/shared/components/FormField.vue'
 
 import UserFormDialog from '../components/UserFormDialog.vue'
@@ -308,5 +324,34 @@ describe('UserFormDialog — tata letak V5 (CR-197, pola UiFormDialog)', () => {
       { value: '0', label: 'Tidak Aktif' },
     ])
     expect(w.findAllComponents(FormField).every((f) => f.props('layout') === 'inline')).toBe(true)
+  })
+})
+
+describe('UserFormDialog — Unit dan Satker dari master (CR-357, U-16)', () => {
+  const labelOpsi = (name: string): string[] => [...field<HTMLSelectElement>(name).options].map((o) => o.textContent?.trim() ?? '')
+
+  it('pilihan Satker mengikuti Unit; mengganti Unit mengosongkan Satker unit lama', async () => {
+    const wrapper = mountDialog(account())
+    await flushPromises()
+    expect(labelOpsi('id_unit')).toEqual(expect.arrayContaining(['Unit Satu', 'Unit Dua']))
+    expect(labelOpsi('id_satker')).toContain('Satker Satu')
+    expect(labelOpsi('id_satker')).not.toContain('Satker Dua')
+
+    const unit = field<HTMLSelectElement>('id_unit')
+    unit.value = 'U02'
+    unit.dispatchEvent(new Event('change'))
+    await flushPromises()
+    expect(field<HTMLSelectElement>('id_satker').value).toBe('')
+    expect(labelOpsi('id_satker')).toContain('Satker Dua')
+    wrapper.unmount()
+  })
+
+  it('kode akun yang tidak ada di daftar aktif tetap tampil dan tidak hilang', async () => {
+    const wrapper = mountDialog(account({ id_unit: 'U99', id_satker: 'S99' }))
+    await flushPromises()
+    expect(field<HTMLSelectElement>('id_unit').value).toBe('U99')
+    expect(field<HTMLSelectElement>('id_satker').value).toBe('S99')
+    expect(labelOpsi('id_satker')).toContain('Kode S99')
+    wrapper.unmount()
   })
 })

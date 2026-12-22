@@ -266,17 +266,21 @@ const bisaCobaLagi = computed(() => failure.value?.kind === 'other' || failure.v
 /** P-24: tautan Halo Simpeg di state galat hanya untuk role yang boleh membuka Halo Simpeg. */
 const bisaHalo = computed(() => bisaCobaLagi.value && role.value !== null && HALO_ROLES.includes(role.value))
 
+/** CR-357 (U-10): judul = nama menu ("Kelola Data") untuk data sendiri; role yang melihat pegawai lain = "Data Pegawai". */
+const bolehDaftar = computed(() => role.value !== null && PEGAWAI_LIST_ROLES.includes(role.value))
+const judulHalaman = computed(() => (bolehDaftar.value ? 'Data Pegawai' : 'Kelola Data'))
+
 /** D-F15: "Daftar Pegawai" hanya ditautkan bagi role yang boleh membukanya (1, 3, 4, 5, 8). */
 const crumbs = computed(() => [
-  { label: 'Home', to: { name: 'home' } },
-  ...(role.value !== null && PEGAWAI_LIST_ROLES.includes(role.value) ? [{ label: 'Daftar Pegawai', to: { name: 'pegawai-list' } }] : []),
-  { label: 'Data Pegawai' },
+  { label: 'Beranda', to: { name: 'home' } },
+  ...(bolehDaftar.value ? [{ label: 'Daftar Pegawai', to: { name: 'pegawai-list' } }] : []),
+  { label: judulHalaman.value },
 ])
 </script>
 
 <template>
   <RedesignShell :breadcrumbs="crumbs">
-    <UiCard glass title="Kelola Data" flush data-testid="kelola-data">
+    <UiCard glass :title="judulHalaman" flush data-testid="kelola-data">
       <div class="border-t border-white/60">
         <!-- CR-348 (Figma Loading `2891:179867`): kerangka dua kolom — kartu profil + kartu Data Umum. -->
         <div v-if="loading" class="grid items-start gap-4 p-5 lg:grid-cols-[17.5rem_minmax(0,1fr)]" aria-busy="true">
@@ -297,9 +301,9 @@ const crumbs = computed(() => [
                 <template #icon-left><RotateCw class="h-4 w-4" aria-hidden="true" /></template>
                 Coba lagi
               </UiButton>
-              <UiButton variant="primary" appearance="soft" :to="{ name: 'pegawai-list' }">
+              <UiButton variant="primary" appearance="soft" :to="{ name: bolehDaftar ? 'pegawai-list' : 'home' }" data-testid="pegawai-kembali">
                 <template #icon-left><ArrowLeft class="h-4 w-4" aria-hidden="true" /></template>
-                Kembali ke Daftar Pegawai
+                {{ bolehDaftar ? 'Kembali ke Daftar Pegawai' : 'Kembali ke Beranda' }}
               </UiButton>
               <UiButton v-if="bisaHalo" variant="primary" appearance="ghost" :to="{ name: 'halo-simpeg' }" data-testid="pegawai-halo">
                 <template #icon-left><LifeBuoy class="h-4 w-4" aria-hidden="true" /></template>

@@ -20,7 +20,7 @@ const persen = (v: number): string => (total.value > 0 ? `${Math.round((v / tota
 </script>
 
 <template>
-  <section class="rounded-v5-lg border border-white/70 bg-white/80 p-5 shadow-card" :data-testid="testid">
+  <section class="min-w-0 rounded-v5-lg border border-white/70 bg-white/80 p-5 shadow-card" :data-testid="testid">
     <header class="mb-4 flex flex-wrap items-baseline justify-between gap-2">
       <h3 class="text-body1 font-semibold text-v5-text">{{ judul }}</h3>
       <p class="text-caption text-v5-text-muted">{{ keterangan }}</p>
@@ -33,10 +33,10 @@ const persen = (v: number): string => (total.value > 0 ? `${Math.round((v / tota
           <span class="text-caption text-v5-text-muted">pegawai</span>
         </div>
       </div>
-      <ul class="min-w-0 flex-1 space-y-2.5">
+      <ul class="min-w-0 grow basis-48 space-y-2.5">
         <li v-for="s in slices" :key="s.label" class="flex items-center gap-2.5 text-body2 text-slate-700">
           <span class="h-2.5 w-2.5 shrink-0 rounded-full" :style="{ backgroundColor: s.color }" aria-hidden="true" />
-          <span class="min-w-0 flex-1 truncate">{{ s.label }}</span>
+          <span class="min-w-0 flex-1 break-words">{{ s.label }}</span>
           <span class="font-semibold tabular-nums text-v5-text">{{ nf.format(s.value) }}</span>
           <span class="w-9 text-right text-caption tabular-nums text-v5-text-muted">{{ persen(s.value) }}</span>
         </li>

@@ -146,7 +146,7 @@ async function kirim(values: Record<string, string>, berkas: BerkasMap): Promise
       Pegawai ini punya pengajuan yang menunggu verifikasi. Isian yang sedang diajukan dikunci; isian lain tersimpan langsung.
     </UiNotice>
 
-    <div v-if="readonlyFields.length" class="mb-5 grid gap-x-6 gap-y-5 md:grid-cols-2" data-testid="data-umum-readonly">
+    <div v-if="readonlyFields.length" class="mb-5 grid grid-cols-1 gap-x-6 gap-y-5 md:grid-cols-2" data-testid="data-umum-readonly">
       <UiTextField
         v-for="f in readonlyFields"
         :key="f.key"

@@ -429,7 +429,7 @@ const judulBanner = computed(() => {
 
 <template>
   <form novalidate :data-testid="`${testid}-form`" @submit.prevent="submit">
-    <div class="grid gap-x-6 gap-y-5 md:grid-cols-2">
+    <div class="grid grid-cols-1 gap-x-6 gap-y-5 md:grid-cols-2">
       <template v-for="f in fields" :key="f.name">
         <div v-if="visible(f)" :class="f.wide ? 'md:col-span-2' : ''">
           <FormField
@@ -479,7 +479,7 @@ const judulBanner = computed(() => {
             <legend class="mb-2 text-body2 font-medium text-slate-700">
               {{ f.label }}<span v-if="wajib(f)" class="text-danger" aria-hidden="true"> *</span>
             </legend>
-            <div class="grid gap-2 sm:grid-cols-2">
+            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <span v-for="o in refs.options(f.name)" :key="o.value" :data-opsi="o.value">
                 <UiCheckbox
                   :model-value="(jamak[f.name] ?? []).includes(o.value)"
@@ -560,7 +560,7 @@ const judulBanner = computed(() => {
     <section v-if="pratinjau && mode === 'create'" class="mt-6 border-t border-slate-200 pt-5" :data-testid="`${testid}-pratinjau`">
       <h3 class="mb-3 text-body1 font-semibold text-slate-900">Diisi otomatis dari data pegawai</h3>
       <p v-if="galatPratinjau" role="alert" class="text-body2 text-danger" :data-testid="`${testid}-pratinjau-galat`">{{ galatPratinjau }}</p>
-      <dl v-else-if="hasilPratinjau" class="grid gap-x-6 gap-y-2 text-body2 md:grid-cols-2">
+      <dl v-else-if="hasilPratinjau" class="grid grid-cols-1 gap-x-6 gap-y-2 text-body2 md:grid-cols-2">
         <div v-for="t in pratinjau.def.tampil" :key="t.label">
           <dt class="text-slate-500">{{ t.label }}</dt>
           <dd class="text-slate-900">{{ t.nilai(hasilPratinjau) || '—' }}</dd>
@@ -572,7 +572,7 @@ const judulBanner = computed(() => {
     <fieldset v-if="lampiran.length" class="mt-6 border-t border-slate-200 pt-5">
       <legend class="mb-3 text-body1 font-semibold text-slate-900">Lampiran</legend>
       <p v-if="mode === 'edit'" class="mb-3 text-body2 text-slate-500">Berkas yang dipilih ditambahkan ke lampiran data ini.</p>
-      <div class="grid gap-x-6 gap-y-5 md:grid-cols-2">
+      <div class="grid grid-cols-1 gap-x-6 gap-y-5 md:grid-cols-2">
         <div v-for="def in lampiran" :key="def.id_riwayat" :data-testid="`${testid}-berkas-${def.id_riwayat}`">
           <UiFileField
             :key="resetKe"
@@ -591,7 +591,7 @@ const judulBanner = computed(() => {
 
     <fieldset v-if="berkasKolom.length" class="mt-6 border-t border-slate-200 pt-5">
       <legend class="mb-3 text-body1 font-semibold text-slate-900">Berkas</legend>
-      <div class="grid gap-x-6 gap-y-5 md:grid-cols-2">
+      <div class="grid grid-cols-1 gap-x-6 gap-y-5 md:grid-cols-2">
         <div v-for="def in berkasKolom" :key="def.kolom" :data-testid="`${testid}-berkas-${def.kolom}`">
           <UiFileField
             :key="resetKe"

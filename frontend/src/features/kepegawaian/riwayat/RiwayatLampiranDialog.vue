@@ -45,7 +45,7 @@ const emit = defineEmits<{ 'update:open': [value: boolean] }>()
     :dirty="false"
     @update:open="emit('update:open', $event)"
   >
-    <div v-if="ringkasan.length" class="mb-6 grid gap-x-6 gap-y-4 md:grid-cols-2" data-testid="riwayat-lampiran-ringkasan">
+    <div v-if="ringkasan.length" class="mb-6 grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-2" data-testid="riwayat-lampiran-ringkasan">
       <UiTextField
         v-for="(r, i) in ringkasan"
         :key="`${r.label}-${i}`"

@@ -24,7 +24,7 @@ import SlipGajiKartu from '../components/SlipGajiKartu.vue'
 import { slipGajiService } from '../services/slipGaji.service'
 import type { PeriodeSlip, SlipTerbuka } from '../types'
 
-const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Presensi' }, { label: 'Slip Gaji' }]
+const crumbs = [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Presensi' }, { label: 'Slip Gaji' }]
 
 const items = ref<PeriodeSlip[]>([])
 const dipilih = ref<string>('')

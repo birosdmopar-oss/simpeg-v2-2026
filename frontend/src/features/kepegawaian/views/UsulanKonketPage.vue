@@ -25,7 +25,7 @@ import { simpanBerkas } from '../services/berkasUnduhan'
 import { konketService } from '../services/konket.service'
 import type { KonketItem, KonketListResponse, KonketOpsi, StatusKonket } from '../types'
 
-const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Konfirmasi Ketidakhadiran' }]
+const crumbs = [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Konfirmasi Ketidakhadiran' }]
 const PER_PAGE = 20
 
 /** Status konket → status riwayat StatusBadge (W 0 Menunggu, V 1 Disetujui, X 2 Ditolak). */

@@ -27,7 +27,7 @@ import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 import SaldoCutiFormDialog from '../components/SaldoCutiFormDialog.vue'
 import { cutiSaldoService, type HasilTambahSaldo, type SaldoCuti } from '../services/cutiSaldo.service'
 
-const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Layanan' }, { label: 'Cuti', to: { name: 'layanan-cuti' } }, { label: 'Saldo Cuti' }]
+const crumbs = [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Layanan' }, { label: 'Cuti', to: { name: 'layanan-cuti' } }, { label: 'Saldo Cuti' }]
 const PER_PAGE = 20
 const tahunIni = new Date().getFullYear()
 const TH = 'whitespace-nowrap border-b border-v5-border-subtle bg-slate-50 px-4 py-3 text-[0.75rem] font-normal leading-4 text-v5-text-muted'

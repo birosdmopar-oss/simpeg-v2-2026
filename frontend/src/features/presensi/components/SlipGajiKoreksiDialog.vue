@@ -100,7 +100,7 @@ async function simpan(event: Event): Promise<void> {
         <form novalidate data-testid="slip-koreksi-form" @submit="simpan">
           <UiNotice v-if="formError" appearance="v5" tone="danger" class="mb-4" data-testid="slip-koreksi-error">{{ formError }}</UiNotice>
 
-          <div class="grid gap-6 min-[601px]:grid-cols-2">
+          <div class="grid grid-cols-1 gap-6 min-[601px]:grid-cols-2">
             <fieldset>
               <legend class="mb-2 w-full border-b border-slate-200 pb-1 text-caption font-semibold uppercase tracking-wide text-brand-primary">GPP (Rupiah)</legend>
               <div class="space-y-2">

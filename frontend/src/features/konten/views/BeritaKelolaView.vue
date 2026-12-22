@@ -317,7 +317,7 @@ const TD = 'px-4 py-4'
       testid="berita-tolak-dialog"
     >
       <form :id="formTolakId" class="flex flex-col gap-1.5" novalidate data-testid="berita-tolak-form" @submit.prevent="onKirimTolak">
-        <label class="text-[0.8125rem] font-medium leading-5 text-v5-text" for="berita-alasan">Alasan penolakan</label>
+        <label class="text-[0.8125rem] font-medium leading-5 text-v5-text" for="berita-alasan">Alasan penolakan<span class="text-danger" aria-hidden="true"> *</span></label>
         <textarea
           id="berita-alasan"
           v-model="tolak.alasan"
@@ -332,7 +332,7 @@ const TD = 'px-4 py-4'
       </form>
       <template #footer="{ tutup }">
         <UiButton variant="secondary" data-testid="berita-tolak-batal" @click="tutup">Batal</UiButton>
-        <UiButton type="submit" :form="formTolakId" :disabled="tolak.kirim" data-testid="berita-tolak-kirim"><X class="h-4 w-4" aria-hidden="true" /> {{ tolak.kirim ? 'Mengirim...' : 'Tolak' }}</UiButton>
+        <UiButton type="submit" variant="error" :form="formTolakId" :disabled="tolak.kirim" data-testid="berita-tolak-kirim"><X class="h-4 w-4" aria-hidden="true" /> {{ tolak.kirim ? 'Mengirim...' : 'Tolak' }}</UiButton>
       </template>
     </UiFormDialog>
 

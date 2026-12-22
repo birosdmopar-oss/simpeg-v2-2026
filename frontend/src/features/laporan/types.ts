@@ -36,7 +36,7 @@ export const LAPORAN_LABEL: Record<LaporanTipe, string> = {
   usia: 'Usia',
   jabatan: 'Jabatan',
   fungsional: 'Fungsional',
-  'detail-jf': 'Detil JF',
+  'detail-jf': 'Detail JF',
   agama: 'Agama',
   kinerja: 'Kinerja',
 }

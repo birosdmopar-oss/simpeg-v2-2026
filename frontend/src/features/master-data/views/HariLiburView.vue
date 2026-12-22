@@ -311,7 +311,7 @@ const TH = 'whitespace-nowrap px-4 py-3 text-[0.75rem] font-semibold uppercase l
         </p>
       </template>
       <template v-if="canWrite" #actions>
-        <UiButton variant="accent" data-testid="hari-libur-add" @click="openCreate"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah Hari Libur</UiButton>
+        <UiButton data-testid="hari-libur-add" @click="openCreate"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah Hari Libur</UiButton>
       </template>
 
       <!-- U6: pencarian satu baris dengan filter berlabel (turun ke baris berikut di layar sempit). -->
@@ -350,7 +350,7 @@ const TH = 'whitespace-nowrap px-4 py-3 text-[0.75rem] font-semibold uppercase l
         </UiStateMessage>
         <UiStateMessage v-else type="no-data" description="Belum ada hari libur yang cocok.">
           <template v-if="canWrite" #actions>
-            <UiButton variant="accent" data-testid="hari-libur-empty-add" @click="tambahDariStateKosong"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah Hari Libur</UiButton>
+            <UiButton data-testid="hari-libur-empty-add" @click="tambahDariStateKosong"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah Hari Libur</UiButton>
           </template>
         </UiStateMessage>
       </div>

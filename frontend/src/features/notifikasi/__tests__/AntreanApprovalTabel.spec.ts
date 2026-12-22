@@ -100,7 +100,7 @@ describe('tabel antrean — kolom legacy dan isi', () => {
   it('memuat dengan query awal, header legacy, dan sel per kolom', async () => {
     const { wrapper } = await pasang()
     expect(terakhir()).toEqual({ jenis: undefined, unit: undefined, satker: undefined, search: undefined, page: 1, per_page: 20 })
-    expect(wrapper.findAll('thead th').map((t) => t.text())).toEqual(['UPDATED AT', 'JENIS DATA', 'KETERANGAN', 'NIP', 'NAMA', 'SATUAN KERJA', 'Aksi'])
+    expect(wrapper.findAll('thead th').map((t) => t.text())).toEqual(['DIPERBARUI', 'JENIS DATA', 'KETERANGAN', 'NIP', 'NAMA', 'SATUAN KERJA', 'Aksi'])
     const kolom = wrapper.get('[data-testid="antrean-row-pendidikan-123"]').findAll('td').map((t) => t.text())
     expect(kolom.slice(1)).toEqual(['Pendidikan', '(S.1) Universitas Indonesia', NIP, 'Dr. Budi, S.E.', 'Pusdatin', ''])
     expect(kolom[0]).toMatch(/2026/)

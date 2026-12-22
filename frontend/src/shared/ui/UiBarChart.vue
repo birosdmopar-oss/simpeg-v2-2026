@@ -40,13 +40,12 @@ const width = computed(() => `${Math.max(props.categories.length * props.minCate
     <div class="scrollbar-slim overflow-x-auto pb-2">
       <div :style="{ minWidth: width }">
         <div class="relative pl-10 pt-6" :style="{ height: `${height / 16}rem` }" role="img" :aria-label="caption || 'Diagram batang'">
-          <!-- Garis bantu + sumbu Y -->
-          <div v-for="tick in ticks" :key="tick" class="pointer-events-none absolute inset-x-0 flex items-center" :style="{ bottom: `${pct(tick)}%` }">
-            <span class="w-8 pr-2 text-right text-caption text-slate-400">{{ tick }}</span>
-            <span class="h-px flex-1 bg-slate-100" />
-          </div>
-
           <div class="relative flex h-full items-end">
+            <!-- Garis bantu + sumbu Y; CR-357 (U-17): satu wadah dengan batang, garisnya tepat di nilainya. -->
+            <div v-for="tick in ticks" :key="tick" class="pointer-events-none absolute -left-10 right-0 flex h-0 items-center" :style="{ bottom: `${pct(tick)}%` }">
+              <span class="w-8 pr-2 text-right text-caption text-slate-400">{{ tick }}</span>
+              <span class="h-px flex-1 bg-slate-100" />
+            </div>
             <div v-for="(category, ci) in categories" :key="category" class="flex h-full flex-1 items-end justify-center gap-1.5 px-2">
               <div
                 v-for="s in series"

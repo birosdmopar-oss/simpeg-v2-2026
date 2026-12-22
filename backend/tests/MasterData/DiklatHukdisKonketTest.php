@@ -119,7 +119,7 @@ final class DiklatHukdisKonketTest extends DatabaseTestCase
             $field('masa_sanksi_bulan', 'Masa Sanksi (bulan)', 'int', false, null, 'Opsional. Nilai awal hitung akhir hukuman (TMT + masa); kosongkan bila tanpa masa. Riwayat tetap menyimpan masa per SK.', 1, 255),
         ], $meta['jenis-hukdis']['fields']);
         $this->assertSame([
-            $field('old_id', 'Kode Kategori', 'int', true, null, 'Kode yang disimpan di pengajuan konket (absen_ijin.kategori). Unik. Mengubahnya memutus pengajuan lama yang memakai kode ini.', 1, 2147483647),
+            $field('old_id', 'Kode Kategori', 'int', true, null, 'Kode yang disimpan di pengajuan konfirmasi ketidakhadiran. Unik. Mengubahnya memutus pengajuan lama yang memakai kode ini.', 1, 2147483647),
             $field('affect_tukin', 'Pengaruh ke Tukin', 'select', true, $options([1 => 'Ya (bebas potongan)', 2 => 'Tidak (potongan tetap)']), 'Ya: hari yang disetujui tidak dipotong tukin. Nilai awal saat pengajuan konket; admin tetap bisa mengubahnya per pengajuan.'),
         ], $meta['jenis-konket']['fields']);
         $this->assertSame([], $meta['tanda-jasa']['fields']);

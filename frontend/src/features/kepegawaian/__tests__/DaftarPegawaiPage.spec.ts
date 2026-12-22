@@ -460,7 +460,7 @@ describe('DaftarPegawaiPage — data', () => {
     // Tombol tambah: kepala kartu di bawah xl, toolbar mulai xl; keduanya membuka dialog yang sama; hanya role 1.
     expect(wrapper.get('[data-testid="add-pegawai"]').classes()).toContain('xl:hidden')
     const diToolbar = wrapper.get('[data-testid="pegawai-toolbar"] [data-testid="add-pegawai-toolbar"]')
-    expect(diToolbar.classes()).toEqual(expect.arrayContaining(['hidden', 'xl:inline-flex', 'bg-brand-accent']))
+    expect(diToolbar.classes()).toEqual(expect.arrayContaining(['hidden', 'xl:inline-flex', 'bg-brand-primary']))
     await diToolbar.trigger('click')
     await flushPromises()
     expect(document.body.querySelector('[data-field="nip"]')).not.toBeNull()
@@ -889,9 +889,9 @@ describe('DaftarPegawaiPage — tampilan V5 visual murni (CR-215)', () => {
     expect(pesan.attributes('role')).toBe(peran)
   })
 
-  it('tombol "+ Data Pegawai" memakai varian aksen (CTA Tambah V5)', async () => {
+  it('tombol "+ Data Pegawai" memakai varian primary, seragam dengan halaman lain (CR-357 U-18)', async () => {
     const { wrapper } = await mountList()
-    expect(wrapper.get('[data-testid="add-pegawai"]').classes()).toContain('bg-brand-accent')
+    expect(wrapper.get('[data-testid="add-pegawai"]').classes()).toContain('bg-brand-primary')
   })
 
   it('popup Filter Kolom: berjudul "Filter Kolom", tombol Tutup tetap ada, daftar satu lajur', async () => {

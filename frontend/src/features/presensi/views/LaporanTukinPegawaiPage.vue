@@ -40,7 +40,7 @@ let nipAktif = nip.value
 /** true selama bulan diterapkan dari URL: penulisan balik ke URL dan muat ulang dilakukan oleh guard, bukan watcher. */
 let dariUrl = false
 
-const crumbs = computed(() => [{ label: 'Home', to: { name: 'home' } }, { label: 'Presensi' }, { label: props.saya ? 'Laporan Tukin Saya' : 'Laporan Tukin' }])
+const crumbs = computed(() => [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Presensi' }, { label: props.saya ? 'Laporan Tukin Saya' : 'Laporan Tukin' }])
 
 const data = ref<LaporanTukinPegawai | null>(null)
 const memuat = ref(false)

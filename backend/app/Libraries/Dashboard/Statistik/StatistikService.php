@@ -69,7 +69,7 @@ final class StatistikService
         self::USIA          => 'Formasi Usia',
         self::GOLONGAN      => 'Formasi Golongan',
         self::FUNGSIONAL    => 'Formasi Fungsional',
-        self::DETAIL_JF     => 'Detil Jabatan Fungsional',
+        self::DETAIL_JF     => 'Detail Jabatan Fungsional',
         self::AGAMA         => 'Formasi Agama',
         self::KINERJA       => 'Formasi Berdasarkan Kinerja',
     ];

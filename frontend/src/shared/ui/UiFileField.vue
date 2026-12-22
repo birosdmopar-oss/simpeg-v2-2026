@@ -252,7 +252,7 @@ function hapus(): void {
         <p class="text-caption text-slate-500">{{ ukuran(fileSize) }}</p>
       </div>
     </div>
-    <div :id="`${id}-hint`" class="mt-1 space-y-0.5 text-[0.6875rem] leading-4 text-slate-400">
+    <div :id="`${id}-hint`" class="mt-1 space-y-0.5 text-[0.75rem] leading-4 text-v5-text-secondary">
       <p v-if="hint">{{ hint }}</p>
       <p>
         Jenis berkas yang diperbolehkan <strong class="font-semibold">{{ allowed.join(', ') }}</strong>

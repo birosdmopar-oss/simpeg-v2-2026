@@ -51,7 +51,7 @@ const memuat = ref(true)
 const galat = ref('')
 
 const crumbs = computed(() => [
-  { label: 'Home', to: { name: 'home' } },
+  { label: 'Beranda', to: { name: 'home' } },
   { label: 'Layanan' },
   { label: 'Cuti', to: { name: LAYANAN_ROUTE.CUTI } },
   { label: 'Detail Cuti' },

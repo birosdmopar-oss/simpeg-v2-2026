@@ -110,7 +110,7 @@ describe('LkhTab', () => {
     await flushPromises()
     const b = q('[data-testid="lkh-baris-0"]')
     for (const [field, nilai] of [['kegiatan', 'Rapat'], ['output', 'Notula'], ['jumlah_diselesaikan', '1'], ['jam_mulai', '08:00'], ['jam_selesai', '09:00']]) {
-      const el = b?.querySelector<HTMLInputElement>(`[data-field="${field}"]`)
+      const el = b?.querySelector<HTMLInputElement>(`[data-field="${field}"] :is(input, textarea)`)
       if (el) {
         el.value = nilai
         el.dispatchEvent(new Event('input'))

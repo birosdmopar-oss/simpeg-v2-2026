@@ -158,7 +158,7 @@ final class ValidasiStudi
     {
         $nama = AturanStudi::namaLayanan($jenis);
 
-        return "Tanggal {$nama} sudah terdaftar didalam sistem, silahkan gunakan tanggal {$nama} yang berbeda.";
+        return "Tanggal {$nama} sudah terdaftar di dalam sistem, silahkan gunakan tanggal {$nama} yang berbeda.";
     }
 
     /**

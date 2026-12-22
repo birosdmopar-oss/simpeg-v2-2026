@@ -1,6 +1,6 @@
 /**
  * CR-072 (temuan QA Lapis 1 Fase 4, C-11) — perbaikan FE layanan yang bisa diuji di jsdom:
- * breadcrumb "Home / Layanan / …" (butir 1), h1 pada Cuti/PMK/Status Layanan (2), label filter Title Case (3),
+ * breadcrumb "Beranda / Layanan / …" (butir 1), h1 pada Cuti/PMK/Status Layanan (2), label filter Title Case (3),
  * label ⋮ "Unduh Surat PHK" (4), breadcrumb Petugas Approval Cuti (5), tanda wajib berkas (7), fokus kembali ke ⋮
  * setelah dialog ditutup dengan Esc (8), dan judul dialog PMK memakai nama pegawai (10). Service di-mock.
  */
@@ -60,7 +60,7 @@ const pmk = vi.mocked(pmkService)
 const q = <T extends Element = HTMLElement>(sel: string) => document.body.querySelector<T>(sel)
 const teks = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim()
 
-/** Urutan kemunculan teks dalam breadcrumb: `Home` sebelum `Layanan`, lalu halaman. */
+/** Urutan kemunculan teks dalam breadcrumb: `Beranda` sebelum `Layanan`, lalu halaman. */
 function urutanBreadcrumb(urutan: string[]): void {
   const crumb = teks(q('nav[aria-label="Jejak halaman"]'))
   let posisi = -1
@@ -196,19 +196,19 @@ beforeEach(() => {
 })
 
 describe('CR-072 butir 1 & 2 — breadcrumb dan h1 Cuti/PMK', () => {
-  it('Cuti: breadcrumb Home / Layanan / Cuti dan h1 "Cuti"', async () => {
+  it('Cuti: breadcrumb Beranda / Layanan / Cuti dan h1 "Cuti"', async () => {
     await mountCuti(Role.PEGAWAI)
-    urutanBreadcrumb(['Home', 'Layanan', 'Cuti'])
+    urutanBreadcrumb(['Beranda', 'Layanan', 'Cuti'])
     expect(q('h1')?.textContent?.trim()).toBe('Cuti')
   })
 
-  it('PMK: breadcrumb Home / Layanan / PMK dan h1 "Peninjauan Masa Kerja (PMK)"', async () => {
+  it('PMK: breadcrumb Beranda / Layanan / PMK dan h1 "Peninjauan Masa Kerja (PMK)"', async () => {
     await mountPmk(Role.SUPER_ADMIN)
-    urutanBreadcrumb(['Home', 'Layanan', 'PMK'])
+    urutanBreadcrumb(['Beranda', 'Layanan', 'PMK'])
     expect(q('h1')?.textContent?.trim()).toBe('Peninjauan Masa Kerja (PMK)')
   })
 
-  it('Status Layanan: breadcrumb Home / Layanan / Status Layanan dan h1', async () => {
+  it('Status Layanan: breadcrumb Beranda / Layanan / Status Layanan dan h1', async () => {
     vi.mocked(layananStatusService).list.mockResolvedValue({ items: [], total: 0, page: 1, per_page: 10, can_export: false })
     loginAs(Role.SUPER_ADMIN as never)
     const router = createShellRouter()
@@ -217,7 +217,7 @@ describe('CR-072 butir 1 & 2 — breadcrumb dan h1 Cuti/PMK', () => {
     await router.isReady()
     mount(LayananStatusPage, { global: { plugins: [router] }, attachTo: document.body })
     await flushPromises()
-    urutanBreadcrumb(['Home', 'Layanan', 'Status Layanan'])
+    urutanBreadcrumb(['Beranda', 'Layanan', 'Status Layanan'])
     expect(q('h1')?.textContent?.trim()).toBe('Status Layanan')
   })
 
@@ -231,7 +231,7 @@ describe('CR-072 butir 1 & 2 — breadcrumb dan h1 Cuti/PMK', () => {
     await router.isReady()
     mount(PetugasApprovalCutiPage, { global: { plugins: [router] }, attachTo: document.body })
     await flushPromises()
-    urutanBreadcrumb(['Home', 'Layanan', 'Cuti', 'Petugas Approval Cuti'])
+    urutanBreadcrumb(['Beranda', 'Layanan', 'Cuti', 'Petugas Approval Cuti'])
     expect(teks(q('nav[aria-label="Jejak halaman"]'))).not.toMatch(/Petugas Approval(?! Cuti)/)
   })
 })

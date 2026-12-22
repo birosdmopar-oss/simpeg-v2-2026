@@ -168,6 +168,18 @@ describe('DetailPegawaiPage — data', () => {
   })
 
   it.each([
+    [Role.SUPER_ADMIN, '/pegawai', 'Kembali ke Daftar Pegawai', 'Data Pegawai'],
+    [Role.PEGAWAI, '/', 'Kembali ke Beranda', 'Kelola Data'],
+  ] as const)('CR-357 (U-10, U-13) role %i: tombol kembali ke %s dan judul sesuai menu', async (role, tujuan, label, judul) => {
+    detail.mockRejectedValue(apiError(403))
+    const { wrapper } = await mountDetail(`/pegawai/${NIP}`, role)
+    const tombol = wrapper.get('[data-testid="pegawai-kembali"]')
+    expect(tombol.text()).toBe(label)
+    expect(tombol.attributes('href')).toBe(tujuan)
+    expect(wrapper.get('[data-testid="kelola-data"] h2').text()).toBe(judul)
+  })
+
+  it.each([
     [404, 'not-found', 'Pegawai tidak ditemukan'],
     [403, 'forbidden', 'Akses ditolak'],
     [501, 'unavailable', 'Data pegawai belum tersedia'],
@@ -181,12 +193,12 @@ describe('DetailPegawaiPage — data', () => {
     expect(wrapper.find('[data-testid="pegawai-retry"]').exists()).toBe(false)
   })
 
-  it('CR-230 + CR-348: bingkai kaca "Kelola Data" berisi kartu profil vertikal (kiri) dan kartu Data Umum + panel Riwayat tertutup (kanan)', async () => {
+  it('CR-230 + CR-348: bingkai kaca "Data Pegawai" berisi kartu profil vertikal (kiri) dan kartu Data Umum + panel Riwayat tertutup (kanan)', async () => {
     // CR-348 (putusan Horii 21-12 §5.5): baris tab garis bawah (P-25) diganti panel "Riwayat Kepegawaian" yang bisa dibuka-tutup.
     const { wrapper } = await mountDetail()
     const bingkai = wrapper.get('[data-testid="kelola-data"]')
     expect(bingkai.attributes('data-glass')).toBe('true')
-    expect(bingkai.get('h2').text()).toBe('Kelola Data')
+    expect(bingkai.get('h2').text()).toBe('Data Pegawai')
     expect(bingkai.get('aside [data-testid="pegawai-header"]').attributes('data-vertikal')).toBe('true')
     expect(bingkai.find('[data-testid="kartu-data-umum"] [data-testid="data-umum"]').exists()).toBe(true)
     const toggle = bingkai.get('[data-testid="riwayat-panel-toggle"]')

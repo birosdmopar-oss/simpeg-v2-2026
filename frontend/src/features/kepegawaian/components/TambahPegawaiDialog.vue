@@ -101,7 +101,7 @@ function tutup(): void {
         </div>
 
         <div v-if="hasil" data-testid="tambah-pegawai-hasil">
-          <dl class="grid gap-3 text-body1 md:grid-cols-2">
+          <dl class="grid grid-cols-1 gap-3 text-body1 md:grid-cols-2">
             <div>
               <dt class="text-body2 text-slate-500">NIP / Username</dt>
               <dd class="font-medium text-slate-900">{{ hasil.akun.username }}</dd>

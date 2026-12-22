@@ -70,9 +70,11 @@ final class RenderStatistikPdf
     {
         $seri  = $l['seri'];
         $nSeri = count($seri);
-        $lebar = $nSeri > 0 ? (int) floor(55 / ($nSeri + 1)) : 55;
+        // CR-357 (U-12): seri banyak (mis. Strata Pendidikan) → kolom nama menyempit supaya judul kolom angka tidak terpenggal.
+        $nama  = $nSeri > 6 ? 24 : 39;
+        $lebar = round((94 - $nama) / ($nSeri + 1), 2);
         $h     = '<table border="1" cellpadding="3" cellspacing="0" style="font-size:7pt;" width="100%"><thead>'
-            . '<tr style="background-color:#e5e7eb;font-weight:bold;text-align:center;"><th width="6%">NO</th><th width="39%">'
+            . '<tr style="background-color:#e5e7eb;font-weight:bold;text-align:center;"><th width="6%">NO</th><th width="' . $nama . '%">'
             . esc(mb_strtoupper((string) $l['label_kategori'])) . '</th>';
 
         foreach ($seri as $s) {
@@ -82,7 +84,7 @@ final class RenderStatistikPdf
         $h .= '<th width="' . $lebar . '%">TOTAL</th></tr></thead><tbody>';
 
         foreach ($l['baris'] as $i => $b) {
-            $h .= '<tr><td width="6%" style="text-align:right;">' . ($i + 1) . '</td><td width="39%">' . esc((string) $b['label']) . '</td>';
+            $h .= '<tr><td width="6%" style="text-align:right;">' . ($i + 1) . '</td><td width="' . $nama . '%">' . esc((string) $b['label']) . '</td>';
 
             foreach ($b['nilai'] as $n) {
                 $h .= '<td width="' . $lebar . '%" style="text-align:right;">' . esc(self::angka((int) $n)) . '</td>';
@@ -91,10 +93,10 @@ final class RenderStatistikPdf
             $h .= '<td width="' . $lebar . '%" style="text-align:right;">' . esc(self::angka((int) $b['total'])) . '</td></tr>';
         }
 
-        $h .= self::barisRingkas('SUBTOTAL', array_map(static fn ($n): string => self::angka((int) $n), [...$l['subtotal'], $l['total']]), $lebar);
+        $h .= self::barisRingkas('SUBTOTAL', array_map(static fn ($n): string => self::angka((int) $n), [...$l['subtotal'], $l['total']]), $lebar, $nama);
 
         if (isset($l['persentase'])) {
-            $h .= self::barisRingkas('PERSENTASE', array_map(static fn ($p): string => self::persen((float) $p), $l['persentase']), $lebar);
+            $h .= self::barisRingkas('PERSENTASE', array_map(static fn ($p): string => self::persen((float) $p), $l['persentase']), $lebar, $nama);
         }
 
         return $h . '</tbody></table>';
@@ -103,9 +105,9 @@ final class RenderStatistikPdf
     /**
      * @param list<string> $nilai
      */
-    private static function barisRingkas(string $label, array $nilai, int $lebar): string
+    private static function barisRingkas(string $label, array $nilai, float $lebar, int $nama): string
     {
-        $h = '<tr style="font-weight:bold;background-color:#f3f4f6;"><td width="45%" colspan="2" style="text-align:right;">' . esc($label) . '</td>';
+        $h = '<tr style="font-weight:bold;background-color:#f3f4f6;"><td width="' . (6 + $nama) . '%" colspan="2" style="text-align:right;">' . esc($label) . '</td>';
 
         foreach ($nilai as $v) {
             $h .= '<td width="' . $lebar . '%" style="text-align:right;">' . esc($v) . '</td>';

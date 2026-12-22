@@ -215,6 +215,16 @@ final class TanggalBisnis
     }
 
     /**
+     * Format tabel "01 Okt 2023" (legacy `dateToUser` berbulan Inggris; CR-357 U-11).
+     */
+    public static function formatSingkat(string $tanggal): string
+    {
+        [$tahun, $bulan, $hari] = self::urai($tanggal);
+
+        return sprintf('%02d %s %d', $hari, $bulan === 8 ? 'Agt' : substr(self::NAMA_BULAN[$bulan], 0, 3), $tahun);
+    }
+
+    /**
      * Format waktu "8 Desember 2026, 10:15" di zona bisnis WIB (legacy `dateTimeToUserFull_local`,
      * `helpers/function_helper.php:1187-1190` = `dateToUserFull_local` + ", H:i"; CR-237). Waktu wajib diberikan pemanggil
      * (kelas kalkulasi murni tidak membaca jam sendiri, `KalkulasiMurniTest`).
