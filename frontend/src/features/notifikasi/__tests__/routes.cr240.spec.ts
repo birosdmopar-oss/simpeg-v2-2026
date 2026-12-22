@@ -35,7 +35,7 @@ function masuk(role: RoleCode) {
   auth.setSession({ id_pengguna: 1, nip: null, username: 'u', name: 'U', email: null, user_level: role, id_unit: null, id_satker: null, status: '1', last_login_at: null, created_at: null, updated_at: null })
 }
 
-const dasar = { notifikasi_belum_dibaca: 0, butuh_approval: 0, akses_approval: false, berita_belum_dibaca: null, tiket_belum_dibaca: null, diperbarui_at: 'x' }
+const dasar = { notifikasi_belum_dibaca: 0, butuh_approval: 0, akses_approval: false, berita_belum_dibaca: null, tiket_belum_dibaca: null, pengajuan_belum_dibaca: null, diperbarui_at: 'x' }
 
 beforeEach(() => {
   setActivePinia(createPinia())

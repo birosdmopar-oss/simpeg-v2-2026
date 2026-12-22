@@ -324,8 +324,9 @@ final class BeritaService
             $data['lampiran'] = $kunci;
         }
 
-        // Saklar `Config\Konten::$beritaUbahRole3KembaliMenunggu`: default false = paritas legacy [K] (keputusan Horii 10-11), true = [V2] kembali menunggu.
-        if (! $admin && config(Konten::class)->beritaUbahRole3KembaliMenunggu) {
+        // CR-356 (K-09, putusan Horii 22-12): menyimpan berita yang DITOLAK = mengajukan ulang, selalu kembali menunggu.
+        // Saklar `Config\Konten::$beritaUbahRole3KembaliMenunggu` (berita lain): default false = paritas legacy [K] (keputusan Horii 10-11), true = [V2] kembali menunggu.
+        if (! $admin && ((int) $lama['status'] === self::DITOLAK || config(Konten::class)->beritaUbahRole3KembaliMenunggu)) {
             $data += ['status' => self::MENUNGGU, 'approved_at' => null, 'approved_by' => null, 'reason_note' => null, 'show_notif' => 0, 'notif_date' => null];
         }
 

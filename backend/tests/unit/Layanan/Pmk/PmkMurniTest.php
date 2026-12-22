@@ -55,7 +55,8 @@ final class PmkMurniTest extends CIUnitTestCase
         $a = AturanPmk::bawaan();
 
         $this->assertSame([], ValidasiPmk::periksa(self::sah(), '2015-03-01', $a));
-        $this->assertSame([], ValidasiPmk::periksa(self::sah(['mker_th' => '0', 'mker_bl' => '0']), null, $a), '"0" lolos [K]; TMT tak diketahui tidak dicek');
+        $this->assertSame([], ValidasiPmk::periksa(self::sah(['mker_th' => '0', 'mker_bl' => '1']), null, $a), '"0" tahun lolos [K]; TMT tak diketahui tidak dicek');
+        $this->assertSame(['mker_bl' => MasaKerjaPmk::PESAN_KURANG_SEBULAN], ValidasiPmk::periksa(self::sah(['mker_th' => '0', 'mker_bl' => '0']), null, $a), 'CR-356 K-03');
 
         $this->assertSame([
             'jenis_pmk' => ValidasiPmk::PESAN_JENIS_WAJIB,

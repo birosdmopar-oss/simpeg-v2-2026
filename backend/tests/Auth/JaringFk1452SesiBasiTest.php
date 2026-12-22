@@ -101,7 +101,7 @@ final class JaringFk1452SesiBasiTest extends DatabaseTestCase
 
     public function testFk1452TokenTanpaNipTetap500(): void
     {
-        $this->db->table('pengguna')->insert(['nip' => null, 'username' => 'admin.tanpa.nip.fk', 'name' => 'Admin Tanpa NIP', 'user_level' => Role::SUPER_ADMIN, 'status' => 1]);
+        $this->db->table('pengguna')->insert(['nip' => null, 'username' => 'admin.tanpa.nip.fk', 'name' => 'Admin Tanpa NIP', 'user_level' => Role::SUPER_ADMIN, 'status' => '1']);
         $token = $this->tokenUntuk((int) $this->db->insertID());
 
         $this->assertTetap500(fn () => $this->withBearer($token)->post('api/v1/_probe/fk/ganti'));
@@ -182,8 +182,8 @@ final class JaringFk1452SesiBasiTest extends DatabaseTestCase
             Events::removeListener('DBQuery', $dengar);
         }
 
-        // Cek NIP filter (CR-175) tepat satu; jaring 1452 tidak menambah kueri di jalur sukses.
-        $this->assertCount(1, array_filter($kueri, static fn (string $q): bool => str_contains($q, 'pengguna') && str_contains($q, 'COUNT')), implode("\n", $kueri));
+        // Cek sesi di filter (CR-175, CR-356) tepat satu; jaring 1452 tidak menambah kueri di jalur sukses.
+        $this->assertCount(1, array_filter($kueri, static fn (string $q): bool => str_contains($q, 'pengguna') && str_contains($q, 'deleted_at')), implode("\n", $kueri));
     }
 
     private function siapkanPresensi(): void

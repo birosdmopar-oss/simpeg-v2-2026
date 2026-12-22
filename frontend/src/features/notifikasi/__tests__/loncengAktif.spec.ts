@@ -25,7 +25,7 @@ import { tungguKomponenMalas } from '@/test/komponenMalas'
 
 const get = vi.mocked(api.get)
 const stub = { render: () => h('div') }
-const RINGKASAN = { notifikasi_belum_dibaca: 2, butuh_approval: 1, berita_belum_dibaca: null, tiket_belum_dibaca: null, diperbarui_at: '2026-11-10T08:00:00Z' }
+const RINGKASAN = { notifikasi_belum_dibaca: 2, butuh_approval: 1, berita_belum_dibaca: null, tiket_belum_dibaca: null, pengajuan_belum_dibaca: 1, diperbarui_at: '2026-11-10T08:00:00Z' }
 
 beforeEach(() => {
   resetRingkasanNotifikasi()
@@ -60,13 +60,13 @@ describe('Lonceng topbar (RedesignShell) — ACTIVE_PHASE ≥ FASE_LONCENG', () 
     expect(router.currentRoute.value.path).toBe('/notifikasi')
   })
 
-  it('CR-242: role 2 — klik lonceng membuka panel History Pengajuan (tetap di halaman), angka lonceng sama', async () => {
+  it('CR-242: role 2 — klik lonceng membuka panel History Pengajuan (tetap di halaman); CR-356: angka = isi panel, bukan total', async () => {
     get.mockReset().mockImplementation(async (path: string) =>
       ({ data: path === '/notifikasi/pengajuan' ? { items: [], total: 0, page: 1, per_page: 5, jumlah_per_status: {} } : RINGKASAN }) as never,
     )
     const { wrapper, router } = await mountShell(Role.PEGAWAI)
     const bell = wrapper.get('[data-testid="topbar-bell"]')
-    expect(bell.attributes('aria-label')).toBe('Notifikasi, 3 perlu perhatian')
+    expect(bell.attributes('aria-label')).toBe('Notifikasi, 1 perlu perhatian')
     await bell.trigger('click')
     // CR-330: panel lonceng dimuat malas saat pertama dibuka.
     await tungguKomponenMalas()
@@ -86,7 +86,7 @@ describe('Lonceng topbar (RedesignShell) — ACTIVE_PHASE ≥ FASE_LONCENG', () 
     [99, '99'],
     [100, '99+'],
   ])('CR-212: total %i → lonceng & menu "%s" (0 → tanpa badge)', async (n, teks) => {
-    get.mockReset().mockResolvedValue({ data: { ...RINGKASAN, notifikasi_belum_dibaca: n, butuh_approval: 0 } } as never)
+    get.mockReset().mockResolvedValue({ data: { ...RINGKASAN, notifikasi_belum_dibaca: n, butuh_approval: 0, pengajuan_belum_dibaca: n } } as never)
     const { wrapper } = await mountShell(Role.PEGAWAI)
     for (const id of ['topbar-bell-badge', 'nav-notifikasi-badge']) {
       const el = wrapper.find(`[data-testid="${id}"]`)
@@ -99,15 +99,13 @@ describe('Lonceng topbar (RedesignShell) — ACTIVE_PHASE ≥ FASE_LONCENG', () 
   it('CR-212 R2: tiket_belum_dibaca tidak ikut angka lonceng & menu Notifikasi (tiket hanya di menu Halo)', async () => {
     get.mockReset().mockResolvedValue({ data: { ...RINGKASAN, tiket_belum_dibaca: 7 } } as never)
     const { wrapper } = await mountShell(Role.PEGAWAI)
-    expect(wrapper.get('[data-testid="topbar-bell-badge"]').text()).toBe('3')
+    expect(wrapper.get('[data-testid="topbar-bell-badge"]').text()).toBe('1')
     expect(wrapper.get('[data-testid="nav-notifikasi-badge"]').text()).toBe('3')
-    expect(wrapper.get('[data-testid="topbar-bell"]').attributes('aria-label')).toBe('Notifikasi, 3 perlu perhatian')
   })
 
-  it('role tanpa halaman notifikasi: klik lonceng tidak berpindah', async () => {
-    const { wrapper, router } = await mountShell(Role.MENTERI)
-    await wrapper.get('[data-testid="topbar-bell"]').trigger('click')
-    await flushPromises()
-    expect(router.currentRoute.value.path).toBe('/')
+  it.each([Role.ADMIN_VIEW_ESELON1, Role.MENTERI, Role.PIMPINAN])('CR-356 (K-16): role %i tanpa halaman notifikasi → tanpa lonceng', async (role) => {
+    const { wrapper } = await mountShell(role)
+    expect(wrapper.find('[data-testid="app-topbar"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="topbar-bell"]').exists()).toBe(false)
   })
 })

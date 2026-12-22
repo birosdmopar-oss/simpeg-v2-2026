@@ -77,7 +77,7 @@ final class PusatNotifikasiTest extends DatabaseTestCase
             $this->assertSame('private, no-store', $res->response()->getHeaderLine('Cache-Control'), 'CR-147: tepat satu nilai');
 
             $data = $this->json($res)['data'];
-            $this->assertSame(['notifikasi_belum_dibaca', 'butuh_approval', 'akses_approval', 'berita_belum_dibaca', 'tiket_belum_dibaca', 'diperbarui_at'], array_keys($data), "role {$role}");
+            $this->assertSame(['notifikasi_belum_dibaca', 'butuh_approval', 'akses_approval', 'berita_belum_dibaca', 'tiket_belum_dibaca', 'pengajuan_belum_dibaca', 'diperbarui_at'], array_keys($data), "role {$role}");
             // CR-240 K-5: role 1/3 selalu; role 2 tanpa bawahan LKH / petugas layanan aktif = false; role lain false.
             $this->assertSame(in_array($role, [Role::SUPER_ADMIN, Role::ADMIN_SATKER], true), $data['akses_approval'], "akses_approval role {$role}");
             $this->assertSame(0, $data['notifikasi_belum_dibaca']);

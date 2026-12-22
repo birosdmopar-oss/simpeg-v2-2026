@@ -177,7 +177,8 @@ final class SumberShowNotifSkemaTest extends DatabaseTestCase
 
         $metadata = array_values(array_filter($kueri, static fn (string $q): bool => preg_match('/^\s*(SHOW|DESCRIBE)\b|information_schema/i', $q) === 1));
         $this->assertSame([], $metadata, 'lonceng role 2 tanpa SHOW TABLES / SHOW COLUMNS (C-01)');
-        $this->assertSame(1, count(array_filter($kueri, static fn (string $q): bool => str_contains($q, 'UNION ALL') && str_contains($q, 'show_notif'))), 'satu UNION ALL show_notif (C-02)');
+        // CR-356 (K-16): + satu kueri hitungan pengajuan untuk angka lonceng pegawai.
+        $this->assertSame(2, count(array_filter($kueri, static fn (string $q): bool => str_contains($q, 'UNION ALL') && str_contains($q, 'show_notif'))), 'satu UNION ALL show_notif (C-02) + satu hitungan pengajuan');
     }
 
     public function testLoncengRole1TidakMenjalankanDaftarBerita(): void

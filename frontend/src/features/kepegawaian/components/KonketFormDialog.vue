@@ -190,8 +190,8 @@ const status = (k: string): 'default' | 'error' => (errors.value[k] ? 'error' : 
             v-model="isian.affect_tukin"
             label="Pengaruh ke Tukin"
             :options="[
-              { value: '1', label: 'Ya' },
-              { value: '2', label: 'Tidak' },
+              { value: '1', label: 'Ya (bebas potongan)' },
+              { value: '2', label: 'Tidak (potongan tetap)' },
             ]"
             :state="status('affect_tukin')"
             :help-text="errors.affect_tukin"

@@ -79,7 +79,8 @@ final class PenyajiPengajuan
         $s    = $d->kolomStatus();
         $tiga = $this->diprosesAktif ? 3 : 0;
         // CR-241: tabel alur Admin `riwayat_ak` tidak punya `approved_by` (DDL legacy) → NULL.
-        $oleh = $this->punyaKolom($d->tabel(), 'approved_by') ? 'approved_by' : 'NULL';
+        // CR-356: jenis self-service (ada di RINGKASAN) pasti punya kolomnya, jadi lonceng tidak menambah SHOW COLUMNS (C-01).
+        $oleh = array_key_exists($jenis, self::RINGKASAN) || $this->punyaKolom($d->tabel(), 'approved_by') ? 'approved_by' : 'NULL';
         $expr = self::RINGKASAN[$jenis] ?? null; // alur Admin (CR-241) tanpa kolom ringkasan
         $b    = $this->db->table($d->tabel())
             ->select("{$lit} AS jenis, {$d->primaryKey()} AS id, CASE WHEN {$s} = 3 THEN {$tiga} ELSE {$s} END AS status_n, "
@@ -354,13 +355,13 @@ final class PenyajiPengajuan
 
     /**
      * Nama approver [V2]: `approved_by` = `pengguna.id_pengguna` → nama bergelar pegawai akun itu (`NamaPemroses`, CR-241
-     * K-5); akun tanpa pegawai → null (username tidak pernah dikirim).
+     * K-5); akun tanpa pegawai → nama akun (CR-356 K-14; username tidak pernah dikirim).
      *
      * @return array{nama: string}|null
      */
     public function approver(mixed $idPengguna): ?array
     {
-        $nama = NamaPemroses::dari($this->db, $idPengguna);
+        $nama = NamaPemroses::dari($this->db, $idPengguna, true);
 
         return $nama === null ? null : ['nama' => $nama];
     }

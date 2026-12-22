@@ -57,6 +57,7 @@ export function normalisasiRingkasan(raw: Raw): RingkasanNotifikasi {
     akses_approval: raw.akses_approval === true,
     berita_belum_dibaca: angkaAtauNull(raw.berita_belum_dibaca),
     tiket_belum_dibaca: angkaAtauNull(raw.tiket_belum_dibaca),
+    pengajuan_belum_dibaca: angkaAtauNull(raw.pengajuan_belum_dibaca),
     diperbarui_at: teks(raw.diperbarui_at),
   }
 }

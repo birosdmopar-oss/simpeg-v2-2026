@@ -7,15 +7,16 @@
  */
 import { X } from 'lucide-vue-next'
 import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import { UiButton, UiNotice, UiTextField } from '@/shared/ui'
 
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 
+import { formatRupiah } from '../services/slipGaji.service'
 import { labelPeriode, slipGajiAdminService } from '../services/slipGajiAdmin.service'
-import { KOLOM_GPP, KOLOM_TK, LABEL_KOLOM, type SlipAdmin } from '../types'
+import { KELOMPOK_GPP, KOLOM_GPP, KOLOM_TK, LABEL_KOLOM, type SlipAdmin } from '../types'
 import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
 import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
@@ -38,6 +39,19 @@ watch(
   },
   { immediate: true },
 )
+
+/**
+ * CR-356 (K-15, putusan Horii 22-12): Gaji Bersih tetap nilai berkas (tidak dihitung ulang), tetapi admin diperingatkan bila
+ * tidak sama dengan penghasilan dikurangi potongan. Hanya peringatan; Simpan tidak dikunci. null = cocok / isian belum sah.
+ */
+const selisihBersih = computed(() => {
+  const sen = (k: string): number => (/^\d+(\.\d{1,2})?$/.test((nilai.value[k] ?? '').trim()) ? Math.round(Number(nilai.value[k]) * 100) : Number.NaN)
+  const jumlah = (kelompok: { kolom: string[] }[]): number => kelompok.flatMap((k) => k.kolom).reduce((n, k) => n + sen(k), 0)
+  const hitung = jumlah(KELOMPOK_GPP.penghasilan) - jumlah(KELOMPOK_GPP.potongan)
+  const bersih = sen('bersih_gpp')
+  if (Number.isNaN(hitung) || Number.isNaN(bersih) || hitung === bersih) return null
+  return { hitung: formatRupiah((hitung / 100).toFixed(2)), bersih: formatRupiah((bersih / 100).toFixed(2)) }
+})
 
 async function simpan(event: Event): Promise<void> {
   event.preventDefault()
@@ -128,6 +142,11 @@ async function simpan(event: Event): Promise<void> {
               </UiNotice>
             </fieldset>
           </div>
+
+          <UiNotice v-if="selisihBersih" appearance="v5" tone="warning" title="Gaji Bersih tidak cocok" class="mt-6" data-testid="slip-koreksi-selisih">
+            Penghasilan dikurangi potongan = Rp. {{ selisihBersih.hitung }}, sedangkan Gaji Bersih (GPP) tertulis Rp. {{ selisihBersih.bersih }}. Periksa
+            lagi sebelum menyimpan.
+          </UiNotice>
 
           <div class="mt-6 flex flex-wrap justify-end gap-2">
             <UiButton variant="secondary" appearance="v5" :disabled="menyimpan" @click="mintaTutup">Batal</UiButton>

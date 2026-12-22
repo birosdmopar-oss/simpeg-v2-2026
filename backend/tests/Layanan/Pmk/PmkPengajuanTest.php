@@ -102,6 +102,19 @@ final class PmkPengajuanTest extends DatabaseTestCase
         $this->assertSame(ValidasiPmk::PESAN_URUTAN, $errors['tgl_akhir'][0]);
     }
 
+    /**
+     * CR-356 (K-03, putusan Horii 22-12).
+     */
+    public function testLamaMasaKerjaNolDitolak(): void
+    {
+        [, $auth] = $this->aktorStudi(Role::PEGAWAI);
+        $isian    = $this->isianPmk(['tgl_akhir' => '2010-01-10', 'mker_th' => '0', 'mker_bl' => '0']);
+
+        $this->assertSame(['mker_bl'], $this->kunci(fn () => (new PmkPengajuanService())->tambah($auth, $isian, $this->berkasPmk())));
+        $satu = (new PmkPengajuanService())->tambah($auth, ['tgl_akhir' => '2010-02-10', 'mker_bl' => '1'] + $isian, $this->berkasPmk());
+        $this->assertSame([0, 1], [(int) $satu['mker_th'], (int) $satu['mker_bl']]);
+    }
+
     public function testBatasTmtCpnsDanOpsi(): void
     {
         [$nip, $auth] = $this->aktorStudi(Role::PEGAWAI);
@@ -137,7 +150,7 @@ final class PmkPengajuanTest extends DatabaseTestCase
         $this->assertSame(0, (int) (new PmkPengajuanService())->tambah($auth, $this->isianPmk(['tgl_awal' => '2012-06-01']), $this->berkasPmk())['status'], 'yang ditolak tidak ikut tumpang tindih [K]');
     }
 
-    public function testUbahTanpaSyaratStatusDanStatusTetap(): void
+    public function testUbahSelamaBelumSelesaiDanStatusTetap(): void
     {
         [$nip, $auth]   = $this->aktorStudi(Role::PEGAWAI);
         [$picNip, $pic] = $this->aktorStudi(Role::PEGAWAI);
@@ -163,6 +176,9 @@ final class PmkPengajuanTest extends DatabaseTestCase
 
         (new PmkApprovalService())->proses($pic, $a, ['aksi' => 'setujui']);
         $this->assertSame(['status'], $this->kunci(fn () => (new PmkPengajuanService())->hapus($auth, $a)));
+        // CR-356 (K-04): ubah juga terkunci sesudah Selesai.
+        $this->assertSame(['status'], $this->kunci(fn () => (new PmkPengajuanService())->ubah($auth, $a, $this->isianPmk(['instansi' => 'PT Lain']), [])));
+        $this->assertSame('PT Uji', $this->db->table('riwayat_pmk_req')->where('id_riwayat_pmk_req', $a)->get()->getRow()->instansi);
 
         (new PmkPengajuanService())->hapus($auth, $b);
         $this->assertSame(0, $this->db->table('riwayat_pmk_req')->where('id_riwayat_pmk_req', $b)->countAllResults());

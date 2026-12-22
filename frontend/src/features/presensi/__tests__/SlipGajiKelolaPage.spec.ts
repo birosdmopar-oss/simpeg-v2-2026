@@ -206,6 +206,22 @@ describe('SlipGajiKelolaPage — Monitoring', () => {
     expect(testid('slip-koreksi-form')?.textContent).toContain('Nilai harus berupa angka non-negatif.')
   })
 
+  it('CR-356 (K-15): Gaji Bersih tidak cocok → peringatan, Simpan tetap bisa; cocok → peringatan hilang', async () => {
+    server()
+    const wrapper = await mountPage()
+    await selectRowAction(wrapper, 'slipgaji-actions-11', 'edit')
+    await flushPromises()
+    const selisih = () => testid('slip-koreksi-selisih')
+    expect(selisih()?.textContent).toContain('3.000.000')
+    expect((testid('slip-koreksi-simpan') as HTMLButtonElement).disabled).toBe(false)
+
+    const bersih = document.body.querySelector<HTMLInputElement>('[data-testid="slip-koreksi-bersih_gpp"] input, input[data-testid="slip-koreksi-bersih_gpp"]')!
+    bersih.value = '3000000.00'
+    bersih.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+    expect(selisih()).toBeNull()
+  })
+
   it('403 saat memuat → pesan "tidak berhak"', async () => {
     get.mockImplementation(() => gagal(403) as never)
     await mountPage(Role.ADMIN_SATKER)

@@ -160,7 +160,7 @@ final class HistoriApproval
         }
 
         // CR-241 K-6: nama approver satu query untuk semua item (tanpa N+1).
-        $nama = NamaPemroses::banyak($this->db, array_column($items, '_approved_by'));
+        $nama = NamaPemroses::banyak($this->db, array_column($items, '_approved_by'), true);
 
         foreach ($items as &$item) {
             $id               = $item['_approved_by'] ?? null;

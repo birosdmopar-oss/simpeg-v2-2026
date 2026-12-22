@@ -33,7 +33,7 @@ const post = vi.mocked(api.post)
 const del = vi.mocked(api.delete)
 const stub = { render: () => h('div') }
 
-const RINGKASAN = { notifikasi_belum_dibaca: 2, butuh_approval: 1, akses_approval: true, berita_belum_dibaca: null, tiket_belum_dibaca: null, diperbarui_at: '2026-11-10T08:00:00Z' }
+const RINGKASAN = { notifikasi_belum_dibaca: 2, butuh_approval: 1, akses_approval: true, berita_belum_dibaca: null, tiket_belum_dibaca: null, pengajuan_belum_dibaca: null, diperbarui_at: '2026-11-10T08:00:00Z' }
 
 const ITEM_RIWAYAT = {
   id: 'alamat:5', sumber: 'alamat', judul: 'Riwayat Alamat', keterangan: 'Riwayat Alamat disetujui.', status_label: 'Disetujui',
@@ -81,7 +81,7 @@ describe('notifikasi.service', () => {
     const r = await notifikasiService.ringkasan()
     expect(get).toHaveBeenCalledWith('/notifikasi/ringkasan')
     // `akses_approval` (CR-240) bukan `true` → false (fail-closed).
-    expect(r).toEqual({ notifikasi_belum_dibaca: 3, butuh_approval: 0, akses_approval: false, berita_belum_dibaca: null, tiket_belum_dibaca: null, diperbarui_at: 'x' })
+    expect(r).toEqual({ notifikasi_belum_dibaca: 3, butuh_approval: 0, akses_approval: false, berita_belum_dibaca: null, tiket_belum_dibaca: null, pengajuan_belum_dibaca: null, diperbarui_at: 'x' })
     get.mockResolvedValueOnce({ data: { akses_approval: true } } as never)
     expect((await notifikasiService.ringkasan()).akses_approval).toBe(true)
   })

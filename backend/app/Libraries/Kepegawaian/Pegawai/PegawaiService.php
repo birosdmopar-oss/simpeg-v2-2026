@@ -166,14 +166,25 @@ final class PegawaiService implements PegawaiServiceInterface
     {
         $this->wajibPencarian($auth);
 
-        return $this->halaman($auth, $data, PencarianLanjutan::normalisasi($data['kriteria'] ?? null));
+        return $this->halaman($auth, $data, PencarianLanjutan::normalisasi($data['kriteria'] ?? null, self::jenisPencarianTertutup($auth)));
+    }
+
+    /**
+     * CR-356 (K-01, putusan Horii 22-12): Hukuman Disiplin hanya untuk role 1 dan 3 (sama dengan tab riwayatnya), jadi tidak
+     * bisa dicari Admin View Eselon 1 dan Menteri.
+     *
+     * @return list<string>
+     */
+    private static function jenisPencarianTertutup(AuthContext $auth): array
+    {
+        return in_array($auth->role(), [Role::SUPER_ADMIN, Role::ADMIN_SATKER], true) ? [] : ['hd'];
     }
 
     public function katalogPencarian(AuthContext $auth): array
     {
         $this->wajibPencarian($auth);
 
-        return PencarianLanjutan::katalog();
+        return PencarianLanjutan::katalog(self::jenisPencarianTertutup($auth));
     }
 
     /**
@@ -197,7 +208,7 @@ final class PegawaiService implements PegawaiServiceInterface
 
         if ($lanjutan) {
             $this->wajibPencarian($auth);
-            $kriteria = PencarianLanjutan::normalisasi($filter['kriteria'] ?? null);
+            $kriteria = PencarianLanjutan::normalisasi($filter['kriteria'] ?? null, self::jenisPencarianTertutup($auth));
         }
 
         $format = is_string($filter['format'] ?? null) ? strtolower($filter['format']) : EksporTabel::XLSX;

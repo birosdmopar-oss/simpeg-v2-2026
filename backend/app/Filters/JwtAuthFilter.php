@@ -24,7 +24,8 @@ use Config\Jwt as JwtConfig;
  * filter jwt). Route lain → 403 `code` = `password_change_required`. Fail-closed: route baru otomatis ikut ditolak.
  *
  * CR-175: sesi dengan NIP basi (klaim `nip` tidak lagi dipegang akun `sub`, mis. sesudah koreksi NIP atau hapus pegawai)
- * → 401 generik, dicek sebelum `must_change_password`. Satu kueri tambahan hanya untuk token ber-NIP.
+ * → 401 generik, dicek sebelum `must_change_password`. CR-356 (K-02): akun nonaktif/terhapus juga → 401 seketika. Satu
+ * kueri lewat PK per request.
  */
 class JwtAuthFilter implements FilterInterface
 {
@@ -60,7 +61,7 @@ class JwtAuthFilter implements FilterInterface
 
         service('authContext')->setClaims($claims);
 
-        if (! $this->nipMasihSesuai()) {
+        if (! $this->sesiMasihBerlaku()) {
             service('authContext')->clear();
 
             return $this->unauthorized();
@@ -97,21 +98,16 @@ class JwtAuthFilter implements FilterInterface
 
     /**
      * CR-175: klaim `nip` tidak null → akun `sub` wajib masih memegang NIP itu (sesudah koreksi NIP / hapus pegawai,
-     * access token lama membawa NIP lama sampai `exp`). Token tanpa NIP tidak menambah kueri. Dicek sebelum
-     * `must_change_password` agar sesi basi selalu 401, bukan 403.
+     * access token lama membawa NIP lama sampai `exp`). CR-356 (K-02): akun yang dinonaktifkan/dihapus juga langsung
+     * ditolak, tidak menunggu `exp`. Dicek sebelum `must_change_password` agar sesi basi selalu 401, bukan 403.
      */
-    private function nipMasihSesuai(): bool
+    private function sesiMasihBerlaku(): bool
     {
         $auth = service('authContext');
         $nip  = $auth->nip();
+        $id   = $auth->idPengguna();
 
-        if ($nip === null) {
-            return true;
-        }
-
-        $id = $auth->idPengguna();
-
-        return $id !== null && model(PenggunaModel::class)->masihMemegangNip($id, $nip);
+        return $id === null ? $nip === null : model(PenggunaModel::class)->sesiMasihBerlaku($id, $nip);
     }
 
     /**

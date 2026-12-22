@@ -165,6 +165,26 @@ final class SesiNipBasiTest extends DatabaseTestCase
         $this->assertUnauthorized($this->withBearer($token)->get('api/v1/lkh'));
     }
 
+    /**
+     * CR-356 (K-02, putusan Horii 22-12): akun yang dinonaktifkan atau dihapus langsung ditolak, tidak menunggu token habis.
+     */
+    public function testAkunNonaktifAtauDihapusLangsungDitolak(): void
+    {
+        [, $token, $id] = $this->pegawaiDenganToken();
+        $tanpaNip       = $this->akunTanpaNip();
+        $tokenTanpa     = $this->tokenUntuk($tanpaNip);
+
+        $this->db->table('pengguna')->whereIn('id_pengguna', [$id, $tanpaNip])->update(['status' => '0']);
+        $this->assertUnauthorized($this->withBearer($token)->get('api/v1/lkh'));
+        $this->assertUnauthorized($this->withBearer($tokenTanpa)->get('api/v1/auth/me'));
+
+        $this->db->table('pengguna')->whereIn('id_pengguna', [$id, $tanpaNip])->update(['status' => '1']);
+        $this->withBearer($token)->get('api/v1/lkh')->assertStatus(200);
+
+        $this->db->table('pengguna')->where('id_pengguna', $id)->update(['deleted_at' => '2026-11-10 03:00:00']);
+        $this->assertUnauthorized($this->withBearer($token)->get('api/v1/lkh'));
+    }
+
     // ---- Non-regresi ---------------------------------------------------------------------------------------------
 
     public function testTokenValidDanTokenTanpaNipTetapDilayani(): void
@@ -242,13 +262,13 @@ final class SesiNipBasiTest extends DatabaseTestCase
         $this->post('api/v1/auth/refresh')->assertStatus(200);
     }
 
-    public function testTepatSatuKueriTambahanHanyaUntukTokenBerNip(): void
+    public function testTepatSatuKueriPerRequest(): void
     {
         [, $tokenNip] = $this->pegawaiDenganToken();
         $tokenTanpa   = $this->tokenUntuk($this->akunTanpaNip());
 
         $this->assertSame([null, 1], $this->kueriFilter($tokenNip));
-        $this->assertSame([null, 0], $this->kueriFilter($tokenTanpa));
+        $this->assertSame([null, 1], $this->kueriFilter($tokenTanpa), 'CR-356: status akun dicek juga tanpa NIP');
     }
 
     // ---- Bantuan -------------------------------------------------------------------------------------------------
@@ -327,7 +347,7 @@ final class SesiNipBasiTest extends DatabaseTestCase
     private function akunTanpaNip(): int
     {
         $this->db->table('pengguna')->insert([
-            'nip' => null, 'username' => 'admin.tanpa.nip', 'name' => 'Admin Tanpa NIP', 'user_level' => Role::SUPER_ADMIN, 'status' => 1,
+            'nip' => null, 'username' => 'admin.tanpa.nip', 'name' => 'Admin Tanpa NIP', 'user_level' => Role::SUPER_ADMIN, 'status' => '1',
         ]);
 
         return (int) $this->db->insertID();

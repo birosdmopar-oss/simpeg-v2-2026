@@ -17,6 +17,7 @@ use App\Libraries\Auth\AuthContext;
 use App\Libraries\Dashboard\Dokumen\DokumenService;
 use App\Libraries\Kepegawaian\Pegawai\EksporTabel;
 use App\Libraries\ListQuery;
+use App\Libraries\Notifikasi\Pengajuan\PengajuanSayaService;
 use App\Models\AuditLogModel;
 use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\I18n\Time;
@@ -109,7 +110,7 @@ final class PusatNotifikasiService
      * Kontrak lonceng (PRD Fase 7 v2.0 §7 C → D). CR-311: di-cache per pengguna `Config\Notifikasi::$ttlRingkasanDetik`
      * ({@see CacheRingkasan}); `diperbarui_at` = waktu angka dihitung.
      *
-     * @return array{notifikasi_belum_dibaca: int, butuh_approval: int, akses_approval: bool, berita_belum_dibaca: int|null, tiket_belum_dibaca: int|null, diperbarui_at: string}
+     * @return array{notifikasi_belum_dibaca: int, butuh_approval: int, akses_approval: bool, berita_belum_dibaca: int|null, tiket_belum_dibaca: int|null, pengajuan_belum_dibaca: int|null, diperbarui_at: string}
      */
     public function ringkasan(AuthContext $auth): array
     {
@@ -123,7 +124,7 @@ final class PusatNotifikasiService
     }
 
     /**
-     * @return array{notifikasi_belum_dibaca: int, butuh_approval: int, akses_approval: bool, berita_belum_dibaca: int|null, tiket_belum_dibaca: int|null, diperbarui_at: string}
+     * @return array{notifikasi_belum_dibaca: int, butuh_approval: int, akses_approval: bool, berita_belum_dibaca: int|null, tiket_belum_dibaca: int|null, pengajuan_belum_dibaca: int|null, diperbarui_at: string}
      */
     private function hitungRingkasan(AuthContext $auth, int $role): array
     {
@@ -145,7 +146,9 @@ final class PusatNotifikasiService
             'akses_approval'          => $akses,
             'berita_belum_dibaca'     => $this->berita->tersedia() ? $this->berita->jumlahLonceng($auth) : null,
             'tiket_belum_dibaca'      => $this->tiket->jumlahBelumDibaca($auth),
-            'diperbarui_at'           => (string) self::iso(Time::now('UTC')->toDateTimeString()),
+            // CR-356 (K-16): angka lonceng pegawai = isi panelnya; null untuk role tanpa panel.
+            'pengajuan_belum_dibaca' => in_array($role, PengajuanSayaService::ROLE, true) ? (new PengajuanSayaService($this->db))->jumlahBelumDibaca($auth) : null,
+            'diperbarui_at'          => (string) self::iso(Time::now('UTC')->toDateTimeString()),
         ];
     }
 

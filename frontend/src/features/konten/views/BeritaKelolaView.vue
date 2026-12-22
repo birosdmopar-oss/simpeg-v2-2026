@@ -118,7 +118,8 @@ function goTo(n: number): void {
 }
 
 function onSaved(): void {
-  toast.success(editing.value ? 'Berita diperbarui.' : adalahAdmin.value ? 'Berita ditambahkan.' : 'Berita dikirim dan menunggu persetujuan.')
+  const ajukanUlang = editing.value?.status === '2' && !adalahAdmin.value
+  toast.success(ajukanUlang ? 'Berita diajukan ulang dan menunggu persetujuan.' : editing.value ? 'Berita diperbarui.' : adalahAdmin.value ? 'Berita ditambahkan.' : 'Berita dikirim dan menunggu persetujuan.')
   void load()
 }
 

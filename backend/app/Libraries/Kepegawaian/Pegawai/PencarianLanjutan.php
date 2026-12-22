@@ -159,13 +159,15 @@ final class PencarianLanjutan
     /**
      * Katalog untuk form (jenis → jenis data, atribut, pilihan; operator).
      *
+     * @param list<string> $tertutup jenis riwayat yang tidak boleh dilihat pemanggil
+     *
      * @return array{jenis: list<array{key: string, label: string, jenis_data: list<string>, atribut: list<array{field: string, label: string, pilihan: string|list<array{id: string, nama: string}>|null, hanya_rwy: bool}>}>, operator: list<string>}
      */
-    public static function katalog(): array
+    public static function katalog(array $tertutup = []): array
     {
         $jenis = [];
 
-        foreach (self::JENIS as $key => $j) {
+        foreach (array_diff_key(self::JENIS, array_flip($tertutup)) as $key => $j) {
             $jenis[] = [
                 'key'        => $key,
                 'label'      => $j['label'],
@@ -189,9 +191,11 @@ final class PencarianLanjutan
     /**
      * Validasi kriteria (whitelist) → bentuk normal. 422 per `kriteria.<i>.<kunci>`.
      *
+     * @param list<string> $tertutup {@see self::katalog()}
+     *
      * @return list<array{jenis_rwy: string, tabel: string, atribut: string, operator: string, nilai: string|list<string>, hubung: string}>
      */
-    public static function normalisasi(mixed $kriteria): array
+    public static function normalisasi(mixed $kriteria, array $tertutup = []): array
     {
         if (! is_array($kriteria) || $kriteria === [] || ! array_is_list($kriteria)) {
             throw ValidationException::forField('kriteria', 'Isi minimal satu kriteria pencarian.');
@@ -214,7 +218,7 @@ final class PencarianLanjutan
             $nilai = $k['nilai'] ?? null;
             $err   = [];
 
-            if (! isset(self::JENIS[$jenis])) {
+            if (! isset(self::JENIS[$jenis]) || in_array($jenis, $tertutup, true)) {
                 $err['jenis_rwy'] = 'Jenis riwayat tidak dikenal.';
             } else {
                 $tabel = self::JENIS[$jenis][$data === 'last' ? 'last' : 'rwy'];

@@ -276,8 +276,9 @@ final class KueriStatistik
     }
 
     /**
-     * Formasi Agama [K `L_chart.php`:3704-3871]: seri = master `agama` status 1 urut `order`; pegawai tanpa agama tidak
-     * dihitung (INNER JOIN, :3755).
+     * Formasi Agama [K `L_chart.php`:3704-3871]: seri = master `agama` status 1 urut `order`. CR-356 (K-10, putusan Horii
+     * 22-12): pegawai tanpa agama (atau agamanya tidak aktif lagi) masuk kolom "Tanpa data" supaya total sama dengan laporan
+     * lain; legacy tidak menghitungnya (INNER JOIN, :3755).
      *
      * @return array{seri: list<array{key: string, label: string}>, matriks: array<string, array<string, int>>}
      */
@@ -289,11 +290,11 @@ final class KueriStatistik
             $seri[] = ['key' => 'a' . $r['id_agama'], 'label' => (string) $r['agama']];
         }
 
-        $b = $this->dasar($auth, $l)
-            ->join('agama aga', 'aga.id_agama = peg.id_agama')
-            ->where('aga.status', 1);
+        $seri[] = ['key' => 'a0', 'label' => 'Tanpa data'];
 
-        return ['seri' => $seri, 'matriks' => $this->agregat($b, $l, 'aga.id_agama', static fn (string $d): string => 'a' . $d)];
+        $b = $this->dasar($auth, $l)->join('agama aga', 'aga.id_agama = peg.id_agama AND aga.status = 1', 'left');
+
+        return ['seri' => $seri, 'matriks' => $this->agregat($b, $l, 'COALESCE(aga.id_agama, 0)', static fn (string $d): string => 'a' . $d)];
     }
 
     /**

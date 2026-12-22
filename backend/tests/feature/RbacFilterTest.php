@@ -65,7 +65,7 @@ final class RbacFilterTest extends DatabaseTestCase
     public function testValidTokenViaHttpOnlyCookieReturns200(): void
     {
         // CR-175: claim `nip` wajib masih dipegang akun `sub` di DB (sesi NIP basi → 401), jadi akunnya dibuat nyata.
-        $this->db->table('pengguna')->insert(['nip' => '198501012010011001', 'username' => 'rbac.cookie', 'name' => 'Pegawai Rbac', 'user_level' => Role::PEGAWAI, 'status' => 1]);
+        $this->db->table('pengguna')->insert(['nip' => '198501012010011001', 'username' => 'rbac.cookie', 'name' => 'Pegawai Rbac', 'user_level' => Role::PEGAWAI, 'status' => '1']);
         $id    = (int) $this->db->insertID();
         $token = service('jwt')->issueAccessToken(['sub' => (string) $id, 'nip' => '198501012010011001', 'role' => Role::PEGAWAI]);
 

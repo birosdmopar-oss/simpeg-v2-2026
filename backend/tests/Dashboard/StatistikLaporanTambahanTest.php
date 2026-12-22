@@ -155,14 +155,19 @@ final class StatistikLaporanTambahanTest extends DatabaseTestCase
         $this->assertSame(4, $data['total'], 'PTT, nonaktif, sub golongan nonaktif tidak dihitung');
     }
 
-    public function testAgamaTanpaAgamaTidakDihitung(): void
+    public function testAgamaTanpaAgamaMasukKolomTanpaData(): void
     {
         $data  = $this->dataStatistik($this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/agama', ['lingkup' => 'unit', 'id' => (string) $this->unit['A']]));
         $nilai = $this->nilaiBaris($data, 'Satker A1');
 
         $this->assertSame(3, $nilai['a' . $this->agamaUji['Agama Uji Satu']]);
         $this->assertSame(1, $nilai['a' . $this->agamaUji['Agama Uji Dua']]);
-        $this->assertSame(0, array_sum($this->nilaiBaris($data, 'Satker A2')), 'pegawai tanpa agama tidak dihitung');
+        // CR-356 (K-10): pegawai tanpa agama masuk kolom sendiri supaya total sama dengan laporan lain.
+        $this->assertSame(['key' => 'a0', 'label' => 'Tanpa data'], $data['seri'][count($data['seri']) - 1]);
+        $this->assertSame(0, $nilai['a0']);
+        $a2 = $this->nilaiBaris($data, 'Satker A2');
+        $this->assertGreaterThan(0, $a2['a0']);
+        $this->assertSame($a2['a0'], array_sum($a2), 'hanya kolom Tanpa data yang terisi');
     }
 
     public function testKinerjaNormalisasiNilaiLiarDanPersentase(): void

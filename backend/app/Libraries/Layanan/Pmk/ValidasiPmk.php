@@ -82,6 +82,12 @@ final class ValidasiPmk
             }
         }
 
+        // CR-356 (K-03, putusan Horii 22-12): 0 tahun 0 bulan ditolak (legacy hanya memperingatkan di form).
+        if (! isset($errors['tgl_awal']) && ! isset($errors['tgl_akhir']) && ! isset($errors['mker_th']) && ! isset($errors['mker_bl'])
+            && MasaKerjaPmk::kurangSebulan((int) self::teks($data, 'mker_th'), (int) self::teks($data, 'mker_bl'))) {
+            $errors['mker_bl'] = MasaKerjaPmk::PESAN_KURANG_SEBULAN;
+        }
+
         return $errors;
     }
 

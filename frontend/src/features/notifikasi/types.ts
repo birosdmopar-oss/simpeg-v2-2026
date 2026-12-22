@@ -10,6 +10,8 @@ export interface RingkasanNotifikasi {
   akses_approval: boolean
   berita_belum_dibaca: number | null
   tiket_belum_dibaca: number | null
+  /** CR-356 (K-16): hasil pengajuan belum dibaca = angka lonceng role 2/6/7; null untuk role tanpa panel. */
+  pengajuan_belum_dibaca: number | null
   diperbarui_at: string
 }
 

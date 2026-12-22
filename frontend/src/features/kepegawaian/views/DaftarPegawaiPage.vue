@@ -61,7 +61,8 @@ import PegawaiFilterPanel, { type LabelFilter, type PegawaiFilter } from '../com
 import PencarianLanjutanPanel from '../components/PencarianLanjutanPanel.vue'
 import PegawaiTable from '../components/PegawaiTable.vue'
 import TambahPegawaiDialog from '../components/TambahPegawaiDialog.vue'
-import { DEFAULT_COLUMN_KEYS, fullName, SKP_COLUMN_KEYS, type KunciUrut } from '../columns'
+import { fullName, SKP_COLUMN_KEYS, type KunciUrut } from '../columns'
+import { bacaKolomTersimpan, simpanKolom } from '../kolomTersimpan'
 import { describeApiError, type ApiFailure } from '../services/apiErrors'
 import { simpanBerkas } from '../services/berkasUnduhan'
 import { pegawaiService } from '../services/pegawai.service'
@@ -123,7 +124,9 @@ const idFormLanjutan = useId()
 const idCariNonaktif = useId()
 
 const search = ref('')
-const columnKeys = ref<string[]>([...DEFAULT_COLUMN_KEYS])
+/** CR-356 (K-11): pilihan Filter Kolom diingat per akun di browser ini. */
+const columnKeys = ref<string[]>(bacaKolomTersimpan(auth.user?.id_pengguna))
+watch(columnKeys, (kolom) => simpanKolom(auth.user?.id_pengguna, kolom), { deep: true })
 /** CR-308: kolom SKP Periodik ikut tampil (dan ikut ekspor, seperti legacy) bila filter Periode SKP Periodik berlaku. */
 const kolomTampil = computed(() => (filter.value.periode_skp && !kriteria.value ? [...columnKeys.value, ...SKP_COLUMN_KEYS] : columnKeys.value))
 

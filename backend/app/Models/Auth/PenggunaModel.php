@@ -116,6 +116,25 @@ class PenggunaModel extends BaseAuditableModel
     }
 
     /**
+     * CR-356 (K-02, putusan Horii 22-12): sesi akun masih berlaku — akun aktif dan belum dihapus, dan (bila klaim ber-NIP)
+     * masih memegang NIP itu (CR-175). Satu kueri lewat PK. Akun yang barisnya tidak ada hanya ditolak bila klaimnya ber-NIP,
+     * sama seperti sebelumnya (hapus akun = soft delete, baris selalu ada).
+     *
+     * @phpstan-impure
+     */
+    public function sesiMasihBerlaku(int $idPengguna, ?string $nip): bool
+    {
+        $akun = $this->db->table($this->table)->select('nip, status, deleted_at')->where('id_pengguna', $idPengguna)->get()->getRowArray();
+
+        if ($akun === null) {
+            return $nip === null;
+        }
+
+        return (string) $akun['status'] === self::STATUS_ACTIVE && $akun['deleted_at'] === null
+            && ($nip === null || (string) $akun['nip'] === $nip);
+    }
+
+    /**
      * Email sudah dipakai akun lain yang belum dihapus, aktif maupun nonaktif (syarat DBV-010 D-6: email unik selama
      * menjadi kanal reset password; UNIQUE di DB menunggu audit data legacy). Dibandingkan MySQL dengan collation kolom
      * `utf8mb4_unicode_ci` (huruf besar/kecil dianggap sama) — sengaja tidak di-lower-case di PHP. Akun terhapus tidak

@@ -116,6 +116,25 @@ final class PengajuanSayaService
     }
 
     /**
+     * CR-356 (K-16): jumlah hasil pengajuan (Disetujui/Ditolak) yang belum dibaca — angka lonceng role 2/6/7, sama dengan isi
+     * panelnya ({@see PenyajiPengajuan::item()} `dibaca`).
+     */
+    public function jumlahBelumDibaca(AuthContext $auth): int
+    {
+        $this->wajibRole($auth);
+        $nip   = $this->nip($auth);
+        $jenis = $this->jenisRole($auth);
+
+        if ($nip === null || $jenis === []) {
+            return 0;
+        }
+
+        $gabungan = '(' . implode(') UNION ALL (', array_map(fn (string $j): string => $this->penyaji->cabang($j, $nip, '')->getCompiledSelect(), $jenis)) . ')';
+
+        return (int) ($this->penyaji->kueri("SELECT COUNT(*) AS n FROM ({$gabungan}) u WHERE status_n IN (1, 2) AND show_notif = 1")[0]['n'] ?? 0);
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function detail(AuthContext $auth, string $jenis, int $id): array

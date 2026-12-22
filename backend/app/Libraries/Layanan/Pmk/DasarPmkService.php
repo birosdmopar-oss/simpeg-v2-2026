@@ -92,7 +92,8 @@ abstract class DasarPmkService extends LayananStudi
 
     protected function galatUbah(string $pelaku, array $row): ?string
     {
-        return null;
+        // CR-356 (K-04, putusan Horii 22-12): terkunci sesudah Selesai, sama dengan hapus.
+        return (int) $row['status'] === StatusPmk::SELESAI ? 'Pengajuan PMK yang sudah selesai tidak dapat diubah.' : null;
     }
 
     protected function galatHapus(string $pelaku, array $row): ?string
@@ -110,7 +111,7 @@ abstract class DasarPmkService extends LayananStudi
         $status = (int) $row['status'];
         $pelaku = $this->pelakuTulis($auth, $row);
         $aksi   = [
-            'ubah'   => $pelaku !== null,
+            'ubah'   => $pelaku !== null && $this->galatUbah($pelaku, $row) === null,
             'hapus'  => $pelaku !== null && $this->galatHapus($pelaku, $row) === null,
             'proses' => $this->bolehProses($auth, $row),
         ];

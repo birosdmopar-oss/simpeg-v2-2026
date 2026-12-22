@@ -36,7 +36,7 @@ use Throwable;
  *
  * Hak akses (keputusan user 13-10-2026; tulis/proses ikut legacy):
  * - pegawai (2/6/7): mengajukan untuk diri sendiri (add, status W), mengubah miliknya selama W (edit), menghapus miliknya
- *   (delete legacy tanpa syarat status), melihat miliknya;
+ *   selama W (CR-356; delete legacy tanpa syarat status), melihat miliknya;
  * - role 1: semua pegawai (add_ad, edit_ad, delete, process); role 3: pegawai dalam lingkup (PegawaiScope: lihat/ubah
  *   = daftar, proses = jalur proses CR-045, sama dengan legacy process() UNIT_DESTINASI + BPO); peserta dinas
  *   gabungan yang diisi role 3 wajib dalam lingkupnya (legacy form_ad.php:152-171 hanya menawarkan pegawai satker/unit);
@@ -710,9 +710,10 @@ final class KonketService implements KonketServiceInterface
         }
 
         if (! $this->adalahAdmin($auth)) {
-            $milik = $nip === (string) $auth->nip();
+            // CR-356 (K-07, putusan Horii 22-12): sesudah diputuskan (V/X) terkunci untuk pemiliknya; admin tetap boleh.
+            $terbuka = $nip === (string) $auth->nip() && $row['status'] === self::W;
 
-            return ['ubah' => $milik && $induk && $row['status'] === self::W, 'hapus' => $milik, 'proses' => false];
+            return ['ubah' => $terbuka && $induk, 'hapus' => $terbuka, 'proses' => false];
         }
 
         $ubah = $this->scope()->bolehUbah($auth, $nip);

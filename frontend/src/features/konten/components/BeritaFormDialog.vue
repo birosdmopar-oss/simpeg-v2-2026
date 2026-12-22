@@ -105,7 +105,7 @@ async function onSubmit(): Promise<void> {
   <UiFormDialog
     :open="open"
     :title="isEdit ? 'Ubah Berita' : 'Tambah Berita'"
-    :description="perluPersetujuan ? 'Berita akan menunggu persetujuan admin sebelum tampil.' : 'Berita tampil ke pegawai yang masuk target setelah tanggal terbit.'"
+    :description="perluPersetujuan && row?.status === '2' ? 'Berita ini ditolak. Menyimpan perubahan akan mengajukannya ulang untuk disetujui admin.' : perluPersetujuan ? 'Berita akan menunggu persetujuan admin sebelum tampil.' : 'Berita tampil ke pegawai yang masuk target setelah tanggal terbit.'"
     size="md"
     :tahan="submitting"
     testid="berita-form-dialog"

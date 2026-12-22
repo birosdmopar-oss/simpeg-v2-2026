@@ -231,14 +231,16 @@ class PmkPengajuanService extends DasarPmkService
      */
     public function ubah(AuthContext $auth, int $id, array $data, array $berkas): array
     {
-        $awal = $this->barisTerlihat($auth, $id);
-        $this->pelakuTulis($auth, $awal) ?? $this->terlarang();
+        $awal   = $this->barisTerlihat($auth, $id);
+        $pelaku = $this->pelakuTulis($auth, $awal) ?? $this->terlarang();
+        $this->tolakBila($this->galatUbah($pelaku, $awal));
 
         $nip = (string) $awal['nip'];
 
         $this->transaksi(function () use ($auth, $id, $nip, $data, $berkas): void {
-            $row = $this->kunciBaris($nip, $id);
-            $this->pelakuTulis($auth, $row) ?? $this->terlarang();
+            $row    = $this->kunciBaris($nip, $id);
+            $pelaku = $this->pelakuTulis($auth, $row) ?? $this->terlarang();
+            $this->tolakBila($this->galatUbah($pelaku, $row));
 
             $param = $this->validasi($nip, $data, $berkas, $row);
             $this->periksaBentrok($nip, (string) $param['tgl_awal'], (string) $param['tgl_akhir'], $id);

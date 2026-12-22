@@ -70,6 +70,7 @@ afterEach(() => {
 enableAutoUnmount(afterEach)
 
 beforeEach(() => {
+  window.localStorage.clear() // CR-356: pilihan Filter Kolom diingat per akun
   useToast().clear()
   list.mockReset()
   list.mockResolvedValue({ items: ITEMS, total: 57, page: 1, per_page: 10 })
@@ -532,6 +533,17 @@ describe('DaftarPegawaiPage — data', () => {
 })
 
 describe('DaftarPegawaiPage — popup Filter Kolom', () => {
+  it('CR-356 (K-11): pilihan kolom tetap ada setelah halaman dibuka ulang', async () => {
+    const { wrapper: pertama } = await mountList()
+    const awal = headers(pertama)
+    ;(pertama.findComponent({ name: 'PegawaiColumnPicker' }) as unknown as { vm: { $emit: (n: string, v: string[]) => void } }).vm.$emit('update:modelValue', ['nama_nip', 'agama'])
+    await flushPromises()
+    pertama.unmount()
+    const { wrapper: kedua } = await mountList()
+    expect(headers(kedua)).not.toEqual(awal)
+    expect(headers(kedua).join(' ')).toContain('Agama')
+  })
+
   const picker = () => document.body.querySelector<HTMLElement>('[data-testid="column-picker"]')
   const checkbox = (label: string) =>
     [...(picker()?.querySelectorAll('label') ?? [])].find((l) => l.textContent?.trim() === label)?.querySelector('input') ?? undefined

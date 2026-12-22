@@ -337,6 +337,20 @@ final class BeritaServiceTest extends DatabaseTestCase
         $this->assertSame([], array_column($svc->portal($this->pegawaiA, [])['items'], 'judul'));
     }
 
+    /**
+     * CR-356 (K-09, putusan Horii 22-12): berita ditolak yang disimpan lagi oleh pembuatnya = diajukan ulang.
+     */
+    public function testBeritaDitolakDisimpanRole3KembaliMenunggu(): void
+    {
+        $svc = $this->service();
+        $r   = $svc->buat($this->satker3A, $this->input(['id_kategori' => $this->kategoriAp]));
+        $svc->proses($this->admin, $r['id'], ['aksi' => 'tolak', 'alasan' => 'Kurang lengkap']);
+
+        $u = $svc->ubah($this->satker3A, $r['id'], $this->input(['id_kategori' => $this->kategoriAp, 'judul' => 'Sudah lengkap']));
+        $this->assertSame([0, 'Sudah lengkap'], [$u['status'], $u['judul']]);
+        $this->assertSame(1, $svc->proses($this->admin, $r['id'], ['aksi' => 'setuju'])['status'], 'bisa diproses lagi');
+    }
+
     public function testRole3HanyaMengubahMilikSendiriDanKembaliMenungguBilaSaklarAktif(): void
     {
         $konfig = config(\Config\Konten::class);

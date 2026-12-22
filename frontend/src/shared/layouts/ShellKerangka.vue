@@ -222,7 +222,8 @@ watch(
 )
 /**
  * Lonceng F-08 (MAKE-085): angka dari `useRingkasanNotifikasi` (singleton, polling 60 detik), dimuat ulang tiap pindah
- * halaman. Klik lonceng → Pusat Notifikasi untuk role yang punya halamannya (Q7-29); role lain tetap melihat angka saja.
+ * halaman. Klik lonceng → Pusat Notifikasi untuk role yang punya halamannya (Q7-29); role lain (4/5/8) tidak punya lonceng
+ * karena tidak ada tujuannya (CR-356, K-16).
  * Mengikuti fase menu (keputusan reviewer 10-11-2026, pola F7-14): selama `ACTIVE_PHASE < FASE_LONCENG` lonceng tetap
  * tanpa angka, tanpa polling, dan klik tidak berpindah — dibuka di penutup Fase 7.
  */
@@ -281,6 +282,10 @@ watch(
 const punyaPanelLonceng = computed(
   () => loncengAktif && !auth.mustChangePassword && auth.role !== null && NOTIFIKASI_PENGAJUAN_ROLES.includes(auth.role),
 )
+
+/** CR-356 (K-16): angka di lonceng pegawai = isi panelnya (pengajuan saja); angka menu Notifikasi tetap total. */
+const angkaLonceng = computed(() => (punyaPanelLonceng.value ? (lonceng?.ringkasan.value?.pengajuan_belum_dibaca ?? 0) : unread.value))
+const loncengTampil = computed(() => auth.role === null || NOTIFIKASI_ROLES.includes(auth.role))
 
 function bukaNotifikasi(): void {
   if (!loncengAktif || auth.mustChangePassword || auth.role === null || !NOTIFIKASI_ROLES.includes(auth.role)) return
@@ -352,7 +357,7 @@ async function logout(): Promise<void> {
             class="navbar-sela sticky top-0 z-20 -mx-4 -mt-4 px-4 pb-3 pt-4 lg:-mx-5 lg:-mt-5 lg:px-5 lg:pt-5"
             data-testid="app-topbar-sticky"
           >
-            <AppTopbar v-model:panel-open="panelLonceng" :unread="unread" @open-menu="mobileOpen = true" @open-notifikasi="bukaNotifikasi">
+            <AppTopbar v-model:panel-open="panelLonceng" :unread="angkaLonceng" :lonceng="loncengTampil" @open-menu="mobileOpen = true" @open-notifikasi="bukaNotifikasi">
               <template v-if="punyaPanelLonceng" #panel>
                 <LoncengPengajuanPanel v-if="panelLonceng" @tutup="panelLonceng = false" />
               </template>

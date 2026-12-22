@@ -33,7 +33,7 @@ const ringkasan = vi.mocked(notifikasiService.ringkasan)
 const peg = vi.mocked(pegawaiService)
 
 const NIP = '198001012005011001'
-const RING = { notifikasi_belum_dibaca: 0, butuh_approval: 3, akses_approval: true, berita_belum_dibaca: null, tiket_belum_dibaca: null, diperbarui_at: 'x' }
+const RING = { notifikasi_belum_dibaca: 0, butuh_approval: 3, akses_approval: true, berita_belum_dibaca: null, tiket_belum_dibaca: null, pengajuan_belum_dibaca: null, diperbarui_at: 'x' }
 
 const baris = (o: Partial<ItemAntrean> = {}): ItemAntrean => ({
   ref: 'pendidikan:123', jenis: 'pendidikan', label_jenis: 'Pendidikan', id: 123, nip: NIP, nama: 'Dr. Budi, S.E.', satker: 'Pusdatin', id_unit: 3, id_satker: 12,

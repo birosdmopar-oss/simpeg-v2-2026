@@ -306,10 +306,12 @@ final class KonketTest extends DatabaseTestCase
         $this->assertSame([$row['id']], array_column($this->svc()->daftar($this->adminSatker)['items'], 'id'));
         $this->assertSame([], $this->svc()->daftar($adminLain)['items']);
 
-        // Pegawai tidak bisa mengubah setelah diproses, tetapi tetap boleh menghapus (legacy delete tanpa syarat status).
+        // Pegawai tidak bisa mengubah setelah diproses, dan (CR-356 K-07) tidak bisa menghapusnya; admin tetap boleh.
         $this->svc()->proses($this->admin, $row['id'], 'setujui', null);
         $this->assertStatusApi(403, fn () => $this->svc()->ubah($this->pegawai, $row['id'], $this->data('2026-10-05'), null));
-        $this->assertSame([$row['id']], $this->svc()->hapus($this->pegawai, $row['id'])['ids']);
+        $this->assertFalse($this->svc()->detail($this->pegawai, $row['id'])['aksi']['hapus']);
+        $this->assertStatusApi(403, fn () => $this->svc()->hapus($this->pegawai, $row['id']));
+        $this->assertSame([$row['id']], $this->svc()->hapus($this->admin, $row['id'])['ids']);
         $this->assertStatusApi(404, fn () => $this->svc()->detail($this->pegawai, $row['id']));
         $this->assertSame('10', (string) $this->db->table('absen_ijin')->where('id', $row['id'])->get()->getRow()->status);
     }

@@ -289,6 +289,25 @@ final class PengajuanSayaTest extends DatabaseTestCase
     }
 
     /**
+     * CR-356 (K-16): angka lonceng pegawai = hasil (Disetujui/Ditolak) yang belum dibaca; menunggu dan yang sudah dibaca
+     * tidak ikut.
+     */
+    public function testJumlahBelumDibacaSamaDenganIsiPanel(): void
+    {
+        $this->alamat(['status' => 0, 'alamat' => 'Menunggu', 'show_notif' => 1]);
+        $this->alamat(['status' => 1, 'alamat' => 'Setuju baru', 'show_notif' => 1, 'notif_date' => '2026-11-02 08:00:00']);
+        $this->alamat(['status' => 2, 'alamat' => 'Tolak baru', 'show_notif' => 1]);
+        $this->alamat(['status' => 1, 'alamat' => 'Sudah dibaca', 'show_notif' => 2, 'notif_date' => '2026-11-02 08:00:00']);
+
+        $belum = count(array_filter($this->daftar()['items'], static fn (array $i): bool => $i['dibaca'] === false));
+        $this->assertSame(2, $belum);
+
+        $ringkasan = $this->json($this->asRole(Role::PEGAWAI)->get('api/v1/notifikasi/ringkasan'))['data'];
+        $this->assertSame($belum, $ringkasan['pengajuan_belum_dibaca']);
+        $this->assertNull($this->json($this->asRole(Role::SUPER_ADMIN)->get('api/v1/notifikasi/ringkasan'))['data']['pengajuan_belum_dibaca'], 'role tanpa panel');
+    }
+
+    /**
      * CR-241 K-5 (putusan Horii 09-12-2026): nama approver = `NamaPemroses` (bergelar); akun tanpa nama pegawai → null,
      * cadangan username dihapus.
      */
@@ -302,9 +321,15 @@ final class PengajuanSayaTest extends DatabaseTestCase
         $pimpinan = $this->idPengguna(Role::PIMPINAN);
         $username = AuthSeeder::nipForRole(Role::PIMPINAN);
         $this->db->table('pegawai')->where('nip', $username)->update(['nama' => '']);
+        $this->db->table('pengguna')->where('id_pengguna', $pimpinan)->update(['name' => null]);
         $dua = $this->alamat(['status' => 2, 'alamat' => 'B', 'approved_by' => $pimpinan]);
         $d   = $this->json($this->asRole(Role::PEGAWAI)->get(self::BASE . "/alamat/{$dua}"))['data'];
         $this->assertNull($d['approver'], 'nama pegawai kosong → null (username tidak pernah dikirim)');
+
+        // CR-356 (K-14): akun tanpa pegawai (nama pegawai kosong) → nama akun; username tetap tidak dikirim.
+        $this->db->table('pengguna')->where('id_pengguna', $pimpinan)->update(['name' => 'Admin Biro']);
+        $d = $this->json($this->asRole(Role::PEGAWAI)->get(self::BASE . "/alamat/{$dua}"))['data'];
+        $this->assertSame(['nama' => 'Admin Biro'], $d['approver']);
 
         $tiga = $this->alamat(['status' => 2, 'alamat' => 'C', 'approved_by' => 999999]);
         $this->assertNull($this->json($this->asRole(Role::PEGAWAI)->get(self::BASE . "/alamat/{$tiga}"))['data']['approver']);
