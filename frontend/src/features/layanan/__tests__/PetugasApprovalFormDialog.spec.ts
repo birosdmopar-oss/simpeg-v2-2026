@@ -11,6 +11,7 @@ vi.mock('../services/cutiPetugasApproval.service', () => ({
 }))
 vi.mock('@/features/master-data/services/master.service', () => ({ masterService: { options: vi.fn() } }))
 
+import { UiSelect } from '@/shared/ui'
 import { masterService } from '@/features/master-data/services/master.service'
 
 import PetugasApprovalFormDialog from '../components/PetugasApprovalFormDialog.vue'
@@ -61,7 +62,7 @@ enableAutoUnmount(afterEach)
 
 beforeEach(() => {
   for (const fn of Object.values(svc)) fn.mockReset()
-  svc.opsi.mockResolvedValue({ id_jenis_pa: 1, jenis_pegawai: [{ id_jenis_pegawai: 1, jenis_pegawai: 'PNS' }], group_jabatan_pakai_gol: [], jabatan_koordinasi: [], unit_terkunci: null })
+  svc.opsi.mockResolvedValue({ id_jenis_pa: 1, jenis_pegawai: [{ id_jenis_pegawai: 1, jenis_pegawai: 'PNS' }], group_jabatan_pakai_gol: [], gol_ruang_pemohon: [], jabatan_koordinasi: [], unit_terkunci: null })
   vi.mocked(masterService.options).mockReset()
   vi.mocked(masterService.options).mockResolvedValue([] as never)
 })
@@ -105,6 +106,35 @@ describe('PetugasApprovalFormDialog — V5 (CR-249)', () => {
     expect(svc.tambah).not.toHaveBeenCalled()
     expect(wrapper.emitted('saved')).toHaveLength(1)
     expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false])
+  })
+
+  it('golongan: pilihan ikut jenis pemohon dan terkirim sebagai teks, bukan ID pangkat (CR-352)', async () => {
+    svc.opsi.mockResolvedValue({
+      id_jenis_pa: 1,
+      jenis_pegawai: [{ id_jenis_pegawai: 1, jenis_pegawai: 'PNS' }, { id_jenis_pegawai: 6, jenis_pegawai: 'PPPK' }],
+      group_jabatan_pakai_gol: [2],
+      gol_ruang_pemohon: [{ id_jenis_pegawai: 1, pilihan: ['II', 'III/d'] }, { id_jenis_pegawai: 6, pilihan: ['IX'] }],
+      jabatan_koordinasi: [],
+      unit_terkunci: null,
+    })
+    svc.ubah.mockResolvedValue(undefined as never)
+    const wrapper = await mountDialog({ ...BARIS, gol_ruang_pemohon: 'III/d' })
+    const pilih = (id: string) => wrapper.findAllComponents(UiSelect).find((s) => s.attributes('data-testid') === id || s.props('label') === id)!
+    const gol = () => pilih('Golongan/Ruang Pemohon')
+    expect(gol().props('modelValue')).toBe('III/d')
+    expect(gol().props('options')).toEqual([{ value: 'II', label: 'II' }, { value: 'III/d', label: 'III/d' }])
+
+    gol().vm.$emit('update:modelValue', 'II')
+    await flushPromises()
+    q('[data-testid="pa-form"]')?.dispatchEvent(new Event('submit'))
+    await flushPromises()
+    expect(svc.ubah).toHaveBeenCalledWith(7, expect.objectContaining({ gol_ruang_pemohon: 'II' }))
+
+    // Ganti jenis pemohon: pilihan berganti dan nilai lama dikosongkan.
+    wrapper.findAllComponents(UiSelect).find((s) => (s.props('options') as { label: string }[]).some((o) => o.label === 'PPPK'))!.vm.$emit('update:modelValue', '6')
+    await flushPromises()
+    expect(gol().props('modelValue')).toBe('')
+    expect(gol().props('options')).toEqual([{ value: 'IX', label: 'IX' }])
   })
 
   it('422 per kolom tampil di isiannya; galat umum tampil sebagai notice; dialog tetap terbuka', async () => {

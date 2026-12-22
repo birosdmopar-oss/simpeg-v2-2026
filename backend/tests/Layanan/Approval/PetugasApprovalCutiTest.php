@@ -6,6 +6,7 @@ namespace Tests\Layanan\Approval;
 
 use App\Exceptions\ForbiddenException;
 use App\Exceptions\ValidationException;
+use App\Libraries\Layanan\Cuti\PejabatBerwenangCuti;
 use App\Libraries\Layanan\Cuti\PetugasApprovalCutiService;
 use Tests\Support\Database\Seeds\MasterDataSeeder;
 use Tests\Support\DatabaseTestCase;
@@ -78,6 +79,41 @@ final class PetugasApprovalCutiTest extends DatabaseTestCase
         $this->assertSame($pej['nip'], $hasil['nip']);
         $this->assertSame('III/a', $hasil['gol_ruang_pemohon']);
         $this->assertNull($hasil['id_sub_group_jabatan_pemohon']);
+    }
+
+    /**
+     * CR-352 (UAT T-05): form dulu mengirim ID pangkat ("9"), sehingga aturan tidak pernah cocok dengan golongan pemohon.
+     */
+    public function testGolRuangHarusPilihanJenisPegawaiDanCocokDenganPemohon(): void
+    {
+        $admin = $this->buatPemohon(1);
+        $pej   = $this->buatPejabat(2);
+        $this->db->table('group_jabatan')->ignore(true)->insert(['id_group_jabatan' => 2, 'group_jabatan' => 'JF', 'status' => 1]);
+        $this->db->table('gol_pppk')->ignore(true)->insert(['id_gol_pppk' => 9, 'gol_pppk' => 'IX', 'order' => 9, 'status' => 1]);
+        $isi = fn (int $jenis, string $gol): array => $this->isian(['petugas' => 'struk_' . $pej['id_jabatan'], 'id_jenis_pegawai' => $jenis, 'id_group_jabatan_pemohon' => 2, 'gol_ruang_pemohon' => $gol]);
+
+        foreach ([[1, '9'], [1, 'IX'], [1, 'II/a'], [6, 'III/a'], [6, '9']] as [$jenis, $gol]) {
+            try {
+                $this->service()->tambah($admin['auth'], $isi($jenis, $gol));
+                $this->fail("{$jenis}/{$gol} seharusnya ditolak");
+            } catch (ValidationException $e) {
+                $this->assertSame(['gol_ruang_pemohon'], array_keys($e->getErrors()), "{$jenis}/{$gol}");
+            }
+        }
+
+        $pilihan = array_column($this->service()->opsi($admin['auth'])['gol_ruang_pemohon'], 'pilihan', 'id_jenis_pegawai');
+        $this->assertSame(['I', 'II', 'III/a', 'III/b', 'III/c', 'III/d', 'IV/a', 'IV/b', 'IV/c', 'IV/d', 'IV/e'], $pilihan[1]);
+        $this->assertContains('IX', $pilihan[6]);
+
+        // Aturan yang disimpan benar-benar ditemukan untuk pemohon bergolongan sama.
+        foreach ([[1, 'III/a', ['gol' => 'III', 'ruang' => 'a']], [1, 'II', ['gol' => 'II', 'ruang' => 'c']], [6, 'IX', ['gol_pppk' => 'IX']]] as [$jenis, $gol, $golPemohon]) {
+            $aturan  = $this->service()->tambah($admin['auth'], $isi($jenis, $gol));
+            $pejabat = (new PejabatBerwenangCuti($this->db))->daftar($golPemohon + [
+                'id_jenis_pegawai' => $jenis, 'id_group_jabatan' => 2, 'id_sub_group_jabatan' => 1,
+                'id_unit'          => $aturan['id_unit_pemohon'], 'id_satker' => $aturan['id_satker_petugas'],
+            ], date('Y-m-d'));
+            $this->assertSame([$pej['nip']], array_column($pejabat, 'nip'), "{$jenis}/{$gol}");
+        }
     }
 
     public function testValidasiKolomWajibDikumpulkanBersama(): void

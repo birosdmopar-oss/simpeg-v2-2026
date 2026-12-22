@@ -26,6 +26,9 @@ class PetugasApprovalCutiService
 
     private const GOL_GJ = [2, 3];
 
+    /** Pilihan Gol. Ruang Pemohon PNS, sama dengan legacy (`L_cuti.php:3953` `listGR_pemohon`): I/II tanpa ruang. */
+    private const GOL_RUANG_PNS = ['I', 'II', 'III/a', 'III/b', 'III/c', 'III/d', 'IV/a', 'IV/b', 'IV/c', 'IV/d', 'IV/e'];
+
     public function __construct(private readonly BaseConnection $db)
     {
     }
@@ -91,7 +94,7 @@ class PetugasApprovalCutiService
      * Opsi form petugas approval cuti yang TIDAK tersedia di master options: jabatan koordinasi/sub koordinasi (`koord_<id>`),
      * jenis pemohon yang sah (PNS/PPPK), group jabatan yang memakai golongan/ruang, jenis layanan tetap, dan unit terkunci
      * untuk Admin Satker. Daftar lain memakai `GET master/{entitas}/options`: `unit`, `satker`, `group-jabatan`,
-     * `sub-group-jabatan` (parent group), `pangkat` (gol/ruang), `jabatan` (`struk_<id>`); pegawai lain (`other_<nip>`) lewat
+     * `sub-group-jabatan` (parent group), `jabatan` (`struk_<id>`); pegawai lain (`other_<nip>`) lewat
      * `GET pegawai?search=`.
      *
      * @return array<string, mixed>
@@ -118,8 +121,12 @@ class PetugasApprovalCutiService
             'id_jenis_pa'             => self::ID_JENIS_PA_CUTI,
             'jenis_pegawai'           => array_map(static fn (array $r): array => ['id_jenis_pegawai' => (int) $r['id_jenis_pegawai'], 'jenis_pegawai' => (string) $r['jenis_pegawai']], $jenisPegawai),
             'group_jabatan_pakai_gol' => self::GOL_GJ,
-            'jabatan_koordinasi'      => array_map(static fn (array $r): array => ['id_jabatan_koordinasi' => (int) $r['id_jabatan_koordinasi'], 'jabatan' => (string) $r['jabatan'], 'jenis' => (int) $r['jenis']], $koordinasi),
-            'unit_terkunci'           => $unitTerkunci,
+            'gol_ruang_pemohon'       => [
+                ['id_jenis_pegawai' => AturanJenisCuti::ID_PNS, 'pilihan' => $this->pilihanGol(AturanJenisCuti::ID_PNS)],
+                ['id_jenis_pegawai' => AturanJenisCuti::ID_PPPK, 'pilihan' => $this->pilihanGol(AturanJenisCuti::ID_PPPK)],
+            ],
+            'jabatan_koordinasi' => array_map(static fn (array $r): array => ['id_jabatan_koordinasi' => (int) $r['id_jabatan_koordinasi'], 'jabatan' => (string) $r['jabatan'], 'jenis' => (int) $r['jenis']], $koordinasi),
+            'unit_terkunci'      => $unitTerkunci,
         ];
     }
 
@@ -176,6 +183,24 @@ class PetugasApprovalCutiService
     // ------------------------------------------------------------------
 
     /**
+     * Pilihan `gol_ruang_pemohon` per jenis pegawai, dalam bentuk yang dicocokkan `PejabatBerwenangCuti`: PNS I/II = golongan,
+     * selain itu gol/ruang; PPPK = `gol_pppk` aktif (legacy `listGR_pemohon` / `listGolPPPK`).
+     *
+     * @return list<string>
+     */
+    private function pilihanGol(int $jenisPegawai): array
+    {
+        if ($jenisPegawai !== AturanJenisCuti::ID_PPPK) {
+            return self::GOL_RUANG_PNS;
+        }
+
+        $baris = $this->db->table('gol_pppk')->select('gol_pppk')->where('status', 1)
+            ->orderBy('order', 'ASC')->orderBy('id_gol_pppk', 'ASC')->get()->getResultArray();
+
+        return array_map(static fn (array $r): string => (string) $r['gol_pppk'], $baris);
+    }
+
+    /**
      * @param array<string, mixed> $in
      *
      * @return array<string, mixed>
@@ -203,6 +228,9 @@ class PetugasApprovalCutiService
         if ($gj !== null && in_array($gj, self::GOL_GJ, true)) {
             if ($gol === '') {
                 $errors['gol_ruang_pemohon'] = 'Silahkan isi golongan/ruang pemohon.';
+            } elseif (! isset($errors['id_jenis_pegawai']) && ! in_array($gol, $this->pilihanGol((int) $jenisPeg), true)) {
+                // CR-352: nilai ini dicocokkan apa adanya dengan golongan pemohon (`PejabatBerwenangCuti`).
+                $errors['gol_ruang_pemohon'] = 'Golongan/ruang pemohon tidak valid untuk jenis pegawai ini.';
             }
         } else {
             $this->wajibAda($errors, 'id_sub_group_jabatan_pemohon', $sgj, 'sub_group_jabatan', 'id_sub_group_jabatan', 'Silahkan pilih sub group jabatan pemohon.');

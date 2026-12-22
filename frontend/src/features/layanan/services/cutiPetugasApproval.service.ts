@@ -58,6 +58,8 @@ export interface PetugasOpsi {
   id_jenis_pa: number
   jenis_pegawai: { id_jenis_pegawai: number; jenis_pegawai: string }[]
   group_jabatan_pakai_gol: number[]
+  /** Pilihan `gol_ruang_pemohon` per jenis pegawai; nilainya disimpan apa adanya (CR-352). */
+  gol_ruang_pemohon: { id_jenis_pegawai: number; pilihan: string[] }[]
   jabatan_koordinasi: { id_jabatan_koordinasi: number; jabatan: string; jenis: number }[]
   unit_terkunci: { id_unit: number; unit: string } | null
 }
@@ -130,6 +132,10 @@ export const cutiPetugasApprovalService = {
       id_jenis_pa: num(data.id_jenis_pa),
       jenis_pegawai: daftarRecord(data.jenis_pegawai).map((j) => ({ id_jenis_pegawai: num(j.id_jenis_pegawai), jenis_pegawai: String(j.jenis_pegawai ?? '') })),
       group_jabatan_pakai_gol: (Array.isArray(data.group_jabatan_pakai_gol) ? data.group_jabatan_pakai_gol : []).map((g) => num(g)),
+      gol_ruang_pemohon: daftarRecord(data.gol_ruang_pemohon).map((g) => ({
+        id_jenis_pegawai: num(g.id_jenis_pegawai),
+        pilihan: (Array.isArray(g.pilihan) ? g.pilihan : []).map((p) => String(p)),
+      })),
       jabatan_koordinasi: daftarRecord(data.jabatan_koordinasi).map((k) => ({
         id_jabatan_koordinasi: num(k.id_jabatan_koordinasi),
         jabatan: String(k.jabatan ?? ''),

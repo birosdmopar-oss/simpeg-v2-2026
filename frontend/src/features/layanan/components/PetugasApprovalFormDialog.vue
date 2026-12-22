@@ -84,6 +84,10 @@ async function muatMaster(kunci: string, entitas: string, parent?: string | null
 const golDipakai = computed(() => opsi.value !== null && isian.id_group_jabatan_pemohon !== '' && opsi.value.group_jabatan_pakai_gol.includes(Number(isian.id_group_jabatan_pemohon)))
 const jenisOpsi = computed<SelectOption[]>(() => (opsi.value?.jenis_pegawai ?? []).map((j) => ({ value: String(j.id_jenis_pegawai), label: j.jenis_pegawai })))
 const koordOpsi = computed<SelectOption[]>(() => (opsi.value?.jabatan_koordinasi ?? []).map((k) => ({ value: String(k.id_jabatan_koordinasi), label: k.jabatan })))
+// Golongan disimpan sebagai teks (III/d, IX) karena dicocokkan dengan golongan pemohon; pilihannya ikut jenis pemohon (CR-352).
+const golOpsi = computed<SelectOption[]>(() =>
+  (opsi.value?.gol_ruang_pemohon.find((g) => String(g.id_jenis_pegawai) === isian.id_jenis_pegawai)?.pilihan ?? []).map((g) => ({ value: g, label: g })),
+)
 const terkunci = computed(() => opsi.value?.unit_terkunci ?? null)
 
 function reset(): void {
@@ -141,7 +145,6 @@ watch(
       await Promise.all([
         muatMaster('unit', 'unit'),
         muatMaster('group', 'group-jabatan'),
-        muatMaster('pangkat', 'pangkat'),
         muatMaster('jabatan', 'jabatan'),
       ])
       if (opsi.value.unit_terkunci) isian.id_unit_pemohon = String(opsi.value.unit_terkunci.id_unit)
@@ -165,6 +168,12 @@ watch(
   { immediate: true },
 )
 
+watch(
+  () => isian.id_jenis_pegawai,
+  () => {
+    if (!mengisiBaris.value) isian.gol_ruang_pemohon = ''
+  },
+)
 // Sub group jabatan mengikuti group jabatan (pemohon dan petugas); satker mengikuti unit petugas.
 watch(
   () => isian.id_group_jabatan_pemohon,
@@ -280,7 +289,7 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
         v-if="golDipakai"
         v-model="isian.gol_ruang_pemohon"
         label="Golongan/Ruang Pemohon"
-        :options="opsiMaster.pangkat ?? []"
+        :options="golOpsi"
         required
         :state="state('gol_ruang_pemohon')"
         :help-text="pesan('gol_ruang_pemohon')"
