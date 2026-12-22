@@ -286,7 +286,11 @@ final class DokumenLanjutanTest extends DatabaseTestCase
 
         $this->assertContains($kpSendiri, array_column($this->data($admin, 'kp')['items'], 'nip'));
         // K-5: Ulang Tahun Mei menampilkan pegawai satker lain untuk Admin Satker.
-        $this->assertContains($kpLain, array_column($this->data($admin, 'ulang-tahun', ['bulan' => '5'])['items'], 'nip'));
+        $mei = array_column($this->data($admin, 'ulang-tahun', ['bulan' => '5'])['items'], null, 'nip');
+        $this->assertArrayHasKey($kpLain, $mei);
+        // CR-364: DRH pegawai di luar satker tidak boleh dibuka → tombolnya disembunyikan.
+        $this->assertFalse($mei[$kpLain]['boleh_drh'] ?? true);
+        $this->assertArrayNotHasKey('boleh_drh', $this->data($admin, 'kp')['items'][0]);
     }
 
     public function testKgbRole7DitolakPutusanA(): void

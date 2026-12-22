@@ -9,6 +9,7 @@
  */
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
 import { computed, ref } from 'vue'
+import type { AxiosError } from 'axios'
 
 import { isApiError } from '@/lib/axios'
 import FormField from '@/shared/components/FormField.vue'
@@ -29,6 +30,22 @@ const kritik = ref('')
 const galat = ref<{ rate?: string; kritik?: string }>({})
 const umum = ref('')
 const sibuk = ref(false)
+/** CR-364: keterangan bahwa layanan sebelumnya dilewati karena tidak perlu dinilai lagi. */
+const dilewati = ref(false)
+
+/** Status layanan berubah saat dialog terbuka: butir ini tidak akan pernah diterima server. */
+function tidakPerluDinilai(e: unknown): boolean {
+  if (!isApiError(e)) return false
+  const kode = (e.original as AxiosError<{ code?: unknown }> | undefined)?.response?.data?.code
+  return e.status === 404 || kode === 'tidak_perlu_dinilai' || kode === 'layanan_belum_selesai'
+}
+
+function lanjut(): void {
+  rate.value = ''
+  kritik.value = ''
+  if (indeks.value >= props.tagihan.length - 1) emit('selesai')
+  else indeks.value += 1
+}
 
 const butir = computed<TagihanSkl | undefined>(() => props.tagihan[indeks.value])
 const OPSI = [5, 4, 3, 2, 1].map((n) => ({ value: String(n), label: `${n} — ${LABEL_RATING[n]}`, testid: `skl-rate-${n}` }))
@@ -41,16 +58,19 @@ async function simpan(): Promise<void> {
   if (kritik.value.trim() === '') lokal.kritik = 'Kritik & saran wajib diisi.'
   galat.value = lokal
   umum.value = ''
+  dilewati.value = false
   if (lokal.rate || lokal.kritik) return
 
   sibuk.value = true
   try {
     await surveiLayananService.kirim({ jenis_rwy: b.jenis_rwy, id_rwy: b.id_rwy, rate: Number(rate.value), kritik_saran: kritik.value.trim() })
-    rate.value = ''
-    kritik.value = ''
-    if (indeks.value >= props.tagihan.length - 1) emit('selesai')
-    else indeks.value += 1
+    lanjut()
   } catch (e) {
+    if (tidakPerluDinilai(e)) {
+      dilewati.value = true
+      lanjut()
+      return
+    }
     umum.value = isApiError(e) ? e.message : 'Gagal menyimpan penilaian. Coba lagi.'
   } finally {
     sibuk.value = false
@@ -80,6 +100,7 @@ function tahan(e: Event): void {
         </div>
         <form class="space-y-4 px-6 pb-6" novalidate @submit.prevent="simpan">
           <DialogDescription class="text-[0.875rem] leading-[1.375rem] text-v5-text-secondary" data-testid="skl-info">{{ butir.info }}</DialogDescription>
+          <UiNotice v-if="dilewati" tone="info" data-testid="skl-dilewati">Layanan sebelumnya sudah tidak perlu dinilai. Lanjutkan ke layanan ini.</UiNotice>
           <UiNotice v-if="umum" tone="danger">{{ umum }}</UiNotice>
           <UiRadioGroup
             v-model="rate"

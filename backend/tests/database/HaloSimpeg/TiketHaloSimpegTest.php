@@ -299,8 +299,9 @@ final class TiketHaloSimpegTest extends DatabaseTestCase
         $r = $this->data($this->sebagai($this->pemilik)->post(self::URL . "tiket/{$t}/baca"));
         $this->assertSame(['is_read' => 1, 'is_read_off' => 2], $baca());
         $this->assertSame(['belum_dibaca_saya', 'belum_dibaca_petugas', 'perlu_tindak', 'badge', 'total'], array_keys($r));
-        // (ii) petugas POST baca → is_read_off = 1; berulang idempoten tanpa audit.
-        $this->sebagai($this->admin)->post(self::URL . "tiket/{$t}/baca")->assertStatus(200);
+        // (ii) petugas POST baca → is_read_off = 1; berulang idempoten tanpa audit. CR-364: angka lonceng langsung berkurang.
+        $this->assertSame(1, $this->data($this->sebagai($this->admin)->get(self::URL . 'tiket/ringkasan'))['belum_dibaca_petugas']);
+        $this->assertSame(0, $this->data($this->sebagai($this->admin)->post(self::URL . "tiket/{$t}/baca"))['belum_dibaca_petugas']);
         $this->assertSame(['is_read' => 1, 'is_read_off' => 1], $baca());
         $audit = $this->db->table('audit_logs')->where('entity', 'disiplin_ticket')->countAllResults();
         $this->sebagai($this->admin)->post(self::URL . "tiket/{$t}/baca")->assertStatus(200);

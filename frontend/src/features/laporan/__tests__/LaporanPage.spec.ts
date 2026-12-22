@@ -98,6 +98,7 @@ describe('LaporanPage', () => {
     expect(get).toHaveBeenCalledWith('/statistik/lingkup')
     expect(get).toHaveBeenCalledWith('/statistik/unit-kerja', { params: {} })
     expect(wrapper.text()).toContain('Formasi unit-kerja')
+    expect(wrapper.get('[data-testid="laporan-cakupan"]').text()).toBe('Hanya PNS dan PPPK yang memiliki unit kerja.')
     expect(wrapper.findAll('[data-testid^="laporan-row-"]')).toHaveLength(2)
     expect(wrapper.get('[data-testid="laporan-row-3"]').text()).toContain('1.500')
     const sub = wrapper.get('[data-testid="laporan-subtotal"]').text()

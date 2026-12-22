@@ -155,13 +155,16 @@ final class KelolaFormDigital
         $jawaban                = $this->nipSudahMengisi($id);
         [$nilai, $target, $nip] = $this->validasi($input, false, $jawaban !== []);
 
-        if ($jawaban !== [] && ! SkemaForm::sama(SkemaForm::dariJson((string) $lama['form_digital']), SkemaForm::dariJson((string) $nilai['form_digital']))) {
-            throw new ApiException('Pertanyaan form yang sudah memiliki jawaban tidak dapat diubah.', 409, ['form' => ['Form terkunci karena sudah dijawab.']], self::KODE_TERKUNCI);
-        }
+        $this->wajibTidakTerkunci($jawaban, (string) $lama['form_digital'], (string) $nilai['form_digital']);
 
         $aktor = (int) $auth->idPengguna();
 
-        $this->dalamTransaksi(function () use ($id, $nilai, $target, $nip, $jawaban, $aktor): int {
+        $this->dalamTransaksi(function () use ($id, $nilai, $target, $nip, $aktor): int {
+            // CR-364: jawaban pertama bisa masuk sesudah pemeriksaan di atas; kunci baris form lalu periksa ulang.
+            $kini    = $this->db->query('SELECT `form_digital` FROM ' . $this->db->prefixTable('form_digital') . ' WHERE `id_form_digital` = ? FOR UPDATE', [$id])->getRowArray();
+            $jawaban = $this->nipSudahMengisi($id);
+            $this->wajibTidakTerkunci($jawaban, (string) ($kini['form_digital'] ?? ''), (string) $nilai['form_digital']);
+
             $this->db->table('form_digital')->where('id_form_digital', $id)->update($nilai + $target->keKolom() + [
                 'updated_at' => gmdate('Y-m-d H:i:s'),
                 'updated_by' => $aktor,
@@ -175,6 +178,16 @@ final class KelolaFormDigital
         $this->catat($auth, $id, 'update', $this->jejak($this->lengkap($lama)), $this->jejak($hasil));
 
         return $hasil;
+    }
+
+    /**
+     * @param array<string, bool> $jawaban
+     */
+    private function wajibTidakTerkunci(array $jawaban, string $lama, string $baru): void
+    {
+        if ($jawaban !== [] && ! SkemaForm::sama(SkemaForm::dariJson($lama), SkemaForm::dariJson($baru))) {
+            throw new ApiException('Pertanyaan form yang sudah memiliki jawaban tidak dapat diubah.', 409, ['form' => ['Form terkunci karena sudah dijawab.']], self::KODE_TERKUNCI);
+        }
     }
 
     public function setStatus(AuthContext $auth, int $id, mixed $status): void

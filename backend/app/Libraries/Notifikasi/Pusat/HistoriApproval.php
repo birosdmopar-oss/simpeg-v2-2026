@@ -13,6 +13,7 @@ use App\Libraries\Auth\AuthContext;
 use App\Libraries\Kepegawaian\Riwayat\AlurRiwayat;
 use App\Libraries\Kepegawaian\Riwayat\RiwayatDefinisi;
 use App\Libraries\Layanan\NamaPemroses;
+use App\Libraries\Waktu\StempelUtc;
 use CodeIgniter\Database\BaseBuilder;
 use CodeIgniter\Database\BaseConnection;
 
@@ -222,25 +223,19 @@ final class HistoriApproval
      *
      * CR-312 (audit optimasi 17-12 P1-7): ditulis sebagai rentang setengah-terbuka `kolom >= awal AND kolom < akhir+1`
      * (sargable, indeks kolom tanggal terpakai) — hasil identik dengan `DATE(kolom) BETWEEN …` / `YEAR() = … AND MONTH() = …`
-     * untuk kolom DATETIME (semua `notif_date` / `updated_at` sumber histori). Nilai kolom dibandingkan apa adanya seperti
-     * sebelumnya (tanpa konversi zona waktu); NULL dan `0000-00-00` tetap tidak ikut.
+     * untuk kolom DATETIME (semua `notif_date` / `updated_at` sumber histori). CR-364: tanggal saringan = tanggal
+     * WIB (sama dengan yang tampil), diubah ke UTC karena kolomnya UTC; NULL dan `0000-00-00` tetap tidak ikut.
      */
     private function periode(BaseBuilder $b, string $kolom, int $tahun, int $bln): void
     {
         if (isset($this->saring['mulai'], $this->saring['akhir'])) {
-            [$awal, $akhir] = [$this->saring['mulai'], self::hariBerikut($this->saring['akhir'])];
+            [$awal, $akhir] = [StempelUtc::awalHari($this->saring['mulai']), StempelUtc::awalHariBerikut($this->saring['akhir'])];
         } else {
-            $awal  = sprintf('%04d-%02d-01', $tahun, $bln);
-            $akhir = $bln === 12 ? sprintf('%04d-01-01', $tahun + 1) : sprintf('%04d-%02d-01', $tahun, $bln + 1);
+            $awal  = StempelUtc::awalHari(sprintf('%04d-%02d-01', $tahun, $bln));
+            $akhir = StempelUtc::awalHari($bln === 12 ? sprintf('%04d-01-01', $tahun + 1) : sprintf('%04d-%02d-01', $tahun, $bln + 1));
         }
 
         $b->where("{$kolom} >=", $awal)->where("{$kolom} <", $akhir);
-    }
-
-    /** `Y-m-d` → hari berikutnya (kalender, tanpa zona waktu). */
-    private static function hariBerikut(string $tanggal): string
-    {
-        return (new \DateTimeImmutable($tanggal . ' 00:00:00', new \DateTimeZone('UTC')))->modify('+1 day')->format('Y-m-d');
     }
 
     /**

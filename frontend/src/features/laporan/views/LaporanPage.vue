@@ -205,6 +205,7 @@ function cetak(): void {
 
         <div class="flex min-h-0 flex-1 flex-col gap-5 border-t border-slate-200/70 pt-4" :class="modePohon ? '' : 'px-5 pb-5'">
           <p v-if="mentah" class="text-body2 text-v5-text-secondary" :class="modePohon ? 'px-5' : ''">{{ mentah.lingkup.nama }} · Data per {{ periode }}</p>
+          <p v-if="mentah && tipe === 'unit-kerja'" class="-mt-3 text-caption text-v5-text-muted" data-testid="laporan-cakupan">Hanya PNS dan PPPK yang memiliki unit kerja.</p>
 
           <section v-if="!modePohon" class="flex flex-col gap-3">
             <div>

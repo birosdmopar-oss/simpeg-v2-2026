@@ -371,7 +371,7 @@ const menuItemBase = 'flex h-[2.375rem] w-full cursor-pointer items-center gap-2
       -->
       <nav
         ref="navMain"
-        class="sidebar-scroll relative min-h-0 flex-1 space-y-1.5 overflow-y-auto px-3 pb-3 pt-3"
+        class="sidebar-scroll relative min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-contain px-3 pb-3 pt-3"
         aria-label="Navigasi utama"
         data-testid="nav-main"
         @scroll.passive="simpanGulir"

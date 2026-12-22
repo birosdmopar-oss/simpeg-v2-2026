@@ -658,6 +658,15 @@ describe('perilaku inti (review B2 P6)', () => {
     expect(svc.tiket.balas).toHaveBeenCalledTimes(1)
   })
 
+  it('CR-364: tiket ditutup → tautan "Buat pertanyaan baru" membuka dialog Tambah Pertanyaan', async () => {
+    const ditutup = detailDitutup.data as TiketDetail
+    svc.tiket.detail.mockResolvedValueOnce({ ...ditutup, sebagai_petugas: false })
+    const { w } = await pasang({ idTiket: ditutup.id, role: Role.PEGAWAI })
+    await w.get('[data-testid="halo-tertutup-tiket-baru"]').trigger('click')
+    await flushPromises()
+    expect(document.querySelector('[data-testid="halo-tiket-baru-dialog"]')).not.toBeNull()
+  })
+
   it('9. ditutup_oleh_label terisi → nama penutup tampil', async () => {
     const ditutup = detailDitutup.data as TiketDetail
     svc.tiket.detail.mockResolvedValueOnce(ditutup)

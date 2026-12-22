@@ -113,6 +113,9 @@ async function simpan(): Promise<void> {
   } catch (e) {
     if (isApiError(e) && e.status === 409) {
       emit('selesai', 'Form ini sudah pernah Anda isi.')
+    } else if (isApiError(e) && e.status === 404) {
+      // CR-364: form dinonaktifkan, dihapus, atau berakhir saat dialog terbuka; dialog wajib ini tidak boleh macet.
+      emit('selesai', 'Form ini sudah tidak tersedia, jadi tidak perlu diisi.')
     } else if (isApiError(e) && e.status === 422 && e.errors) {
       const per: Record<string, string> = {}
       for (const [k, v] of Object.entries(e.errors)) {

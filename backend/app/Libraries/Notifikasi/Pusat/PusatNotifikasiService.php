@@ -378,7 +378,7 @@ final class PusatNotifikasiService
         $saring  = $this->saringHistori($auth, $q);
         $page    = $q->page();
         $perPage = $q->perPage(20, 50);
-        $hasil   = $this->histori->daftar($auth, $bulan, min(self::BATAS_GABUNGAN, $page * $perPage), $saring);
+        $hasil   = $this->histori->daftar($auth, $bulan, $page * $perPage, $saring);
         $lingkup = in_array((int) $auth->role(), [Role::SUPER_ADMIN, Role::ADMIN_SATKER], true) ? $this->antrean->opsiLingkup($auth) : [];
 
         return [

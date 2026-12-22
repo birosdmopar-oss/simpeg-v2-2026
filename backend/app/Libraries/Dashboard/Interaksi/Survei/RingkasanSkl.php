@@ -103,17 +103,19 @@ final class RingkasanSkl
     {
         $hariIni = TanggalBisnis::hariIni();
         $sampai  = is_string($query['sampai'] ?? null) && $query['sampai'] !== '' ? $query['sampai'] : $hariIni;
-        $dari    = is_string($query['dari'] ?? null) && $query['dari'] !== ''
+
+        // CR-364: `dari` bawaan dihitung dari `sampai`, jadi `sampai` diperiksa lebih dulu.
+        if (! TanggalBisnis::valid($sampai)) {
+            throw new ValidationException('Periode tidak valid.', ['sampai' => ['Tanggal sampai tidak valid.']]);
+        }
+
+        $dari = is_string($query['dari'] ?? null) && $query['dari'] !== ''
             ? $query['dari']
             : (new DateTimeImmutable($sampai, new DateTimeZone(TanggalBisnis::ZONA)))->modify('-12 months +1 day')->format('Y-m-d');
         $galat = [];
 
         if (! TanggalBisnis::valid($dari)) {
             $galat['dari'] = ['Tanggal dari tidak valid.'];
-        }
-
-        if (! TanggalBisnis::valid($sampai)) {
-            $galat['sampai'] = ['Tanggal sampai tidak valid.'];
         }
 
         if ($galat === [] && $dari > $sampai) {

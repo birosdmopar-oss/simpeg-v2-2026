@@ -144,6 +144,41 @@ final class PegawaiScope implements PegawaiScopeInterface, PegawaiScopeProsesInt
         return $this->dalamLingkupTerbatas($auth, $role, $nip, self::JALUR_DETAIL);
     }
 
+    /**
+     * CR-364: bagian `$nips` yang lolos {@see self::bolehLihat()}, satu kueri untuk satu halaman daftar.
+     *
+     * @param list<string> $nips
+     *
+     * @return list<string>
+     */
+    public function nipBolehLihat(AuthContext $auth, array $nips): array
+    {
+        $role = $this->role($auth);
+        $nips = array_values(array_filter($nips, static fn (string $n): bool => $n !== ''));
+
+        if ($role === null || $nips === []) {
+            return [];
+        }
+
+        if (in_array($role, self::ROLE_LIHAT_SEMUA, true)) {
+            return $nips;
+        }
+
+        if ($role !== Role::ADMIN_SATKER) {
+            return array_values(array_filter($nips, fn (string $n): bool => $this->bolehLihat($auth, $n)));
+        }
+
+        $lingkup = $this->lingkupAdminSatker($auth);
+
+        if ($lingkup === null) {
+            return [];
+        }
+
+        $builder = $this->koneksi()->table(self::TABEL_PMJ)->select('nip')->whereIn('nip', $nips);
+
+        return array_map('strval', array_column($this->terapkanPredikat($builder, $lingkup, self::JALUR_DETAIL)->get()->getResultArray(), 'nip'));
+    }
+
     public function bolehUbah(AuthContext $auth, string $nip): bool
     {
         $role = $this->role($auth);

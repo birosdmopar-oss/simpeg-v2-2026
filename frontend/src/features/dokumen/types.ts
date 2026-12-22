@@ -103,7 +103,8 @@ export const BAPERJAKAT_TEKS_MAKS = 1000
 
 export type DokumenFormat = 'pdf' | 'xlsx'
 
-export type DokumenItem = { no: number } & Record<string, string | number>
+/** `boleh_drh` (CR-364): false = pegawai di luar lingkup, tombol Lihat DRH tidak ditampilkan. */
+export type DokumenItem = { no: number; boleh_drh?: boolean } & Record<string, string | number | boolean | undefined>
 
 /** `GET dokumen/{jenis}` → `data`. */
 export interface DokumenData {

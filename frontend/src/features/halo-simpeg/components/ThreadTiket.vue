@@ -30,9 +30,9 @@ import { tiketHaloService } from '../services/tiket.service'
 import { balasTiket, bukaTiket, detailTiket } from '../stores/tiket'
 import type { Lampiran, LampiranRingkas, Pesan } from '../types'
 
-const props = withDefaults(defineProps<{ idTiket: number; tampilKembali?: boolean }>(), { tampilKembali: false })
-/** `aksi`: pengguna memulai aksi di thread (kirim balasan), dipakai halaman untuk menutup notice sukses (CR-142 V2). */
-const emit = defineEmits<{ kembali: []; aksi: [] }>()
+const props = withDefaults(defineProps<{ idTiket: number; tampilKembali?: boolean; bolehBuat?: boolean }>(), { tampilKembali: false, bolehBuat: false })
+/** `tiketBaru` (CR-364): tautan "Buat pertanyaan baru" pada tiket yang sudah ditutup. `aksi`: pengguna memulai aksi di thread (kirim balasan), dipakai halaman untuk menutup notice sukses (CR-142 V2). */
+const emit = defineEmits<{ kembali: []; aksi: []; tiketBaru: [] }>()
 
 const detail = computed(() => (detailTiket.detail?.id === props.idTiket ? detailTiket.detail : null))
 const judulEl = ref<HTMLElement | null>(null)
@@ -328,6 +328,12 @@ async function kirim(): Promise<void> {
         <UiNotice v-else tone="info" data-testid="halo-balas-tertutup">
           {{ detail.status === 'closed' ? 'Percakapan ini telah ditutup.' : 'Percakapan ini tidak menerima balasan.' }}
           <template v-if="galatBalas"><br />{{ galatBalas }}</template>
+          <template v-if="detail.status === 'closed' && bolehBuat && !detail.sebagai_petugas">
+            Masih ada kendala?
+            <button type="button" class="font-semibold underline underline-offset-2 hover:no-underline" data-testid="halo-tertutup-tiket-baru" @click="emit('tiketBaru')">
+              Buat pertanyaan baru
+            </button>
+          </template>
         </UiNotice>
       </div>
     </template>

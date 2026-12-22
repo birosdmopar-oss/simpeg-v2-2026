@@ -93,6 +93,9 @@ final class IsianFormDigital
         foreach ($berkas as $id => $b) {
             if ($b->getError() === UPLOAD_ERR_OK) {
                 $adaBerkas[] = (string) $id;
+            } elseif ($b->getError() !== UPLOAD_ERR_NO_FILE) {
+                // CR-364: berkas opsional yang gagal terunggah tidak boleh hilang diam-diam (form hanya bisa diisi sekali).
+                throw ValidationException::forField('berkas_' . $id, 'Berkas gagal diunggah. Periksa ukurannya, lalu pilih ulang berkasnya.');
             }
         }
 
@@ -103,6 +106,7 @@ final class IsianFormDigital
         }
 
         $tersimpan = [];
+        $transaksi = false;
 
         try {
             foreach ($skema['pertanyaan'] as $p) {
@@ -124,6 +128,8 @@ final class IsianFormDigital
             $respons  = ['versi' => SkemaForm::VERSI, 'jawaban' => $bersih];
 
             $this->db->transException(true)->transStart();
+            $transaksi = true;
+            $this->wajibFormTetap($idForm, (string) $form['form_digital']);
             $this->db->table('filled_form_digital')->insert([
                 'id_form_digital' => $idForm,
                 'nip'             => $nip,
@@ -134,6 +140,10 @@ final class IsianFormDigital
             $idJawaban = (int) $this->db->insertID();
             $this->db->transComplete();
         } catch (Throwable $e) {
+            if ($transaksi && $this->db->transDepth > 0) {
+                $this->db->transRollback();
+            }
+
             $this->db->transException(false);
 
             foreach ($tersimpan as $kunci) {
@@ -177,6 +187,23 @@ final class IsianFormDigital
         }
 
         return $form;
+    }
+
+    /**
+     * CR-364: di dalam transaksi, kunci baris form (dibaca bersama antar-pengisi, menahan perubahan admin) lalu pastikan form
+     * masih aktif dan pertanyaannya sama dengan yang dipakai memeriksa jawaban.
+     */
+    private function wajibFormTetap(int $idForm, string $pertanyaan): void
+    {
+        $kini = $this->db->query('SELECT `status`, `form_digital` FROM ' . $this->db->prefixTable('form_digital') . ' WHERE `id_form_digital` = ? LOCK IN SHARE MODE', [$idForm])->getRowArray();
+
+        if (! is_array($kini) || (int) $kini['status'] !== 1) {
+            throw new NotFoundException('Form tidak ditemukan.');
+        }
+
+        if ((string) $kini['form_digital'] !== $pertanyaan) {
+            throw new ApiException('Pertanyaan form baru saja diubah. Muat ulang halaman, lalu isi lagi.', 422);
+        }
     }
 
     private function sudahDiisi(int $idForm, string $nip): bool

@@ -76,6 +76,8 @@ final class SurveiLayananRingkasanTest extends DatabaseTestCase
         $this->assertSame([1, 5.0], [$data['per_jenis'][1]['jumlah'], (float) $data['per_jenis'][1]['rata_rata']]);
         $this->asUser($this->admin)->get('api/v1/survei-layanan/ringkasan?dari=2026-03-01&sampai=2026-02-01')->assertStatus(422);
         $this->asUser($this->admin)->get('api/v1/survei-layanan/ringkasan?dari=bukan')->assertStatus(422);
+        $this->asUser($this->admin)->get('api/v1/survei-layanan/ringkasan?sampai=bukan')->assertStatus(422);
+        $this->asUser($this->admin)->get('api/v1/survei-layanan/ringkasan?sampai=2026-02-31')->assertStatus(422);
     }
 
     public function testRoleLainDitolak403(): void

@@ -7,6 +7,7 @@ namespace App\Libraries\Dashboard\Konten\Berita;
 use App\Constants\Role;
 use App\Interfaces\Notifikasi\SumberNotifikasiInterface;
 use App\Libraries\Auth\AuthContext;
+use App\Libraries\Waktu\StempelUtc;
 use CodeIgniter\Database\BaseBuilder;
 use CodeIgniter\Database\BaseConnection;
 use DateTimeImmutable;
@@ -140,12 +141,13 @@ final class SumberBerita implements SumberNotifikasiInterface
             return ['items' => [], 'total' => 0];
         }
 
-        $awal   = new DateTimeImmutable($bulan . '-01 00:00:00', new DateTimeZone('UTC'));
-        $akhir  = $awal->modify('+1 month');
+        // CR-364: bulan dibaca sebagai bulan WIB (sama dengan yang tampil), kolomnya UTC.
+        $awal   = StempelUtc::awalHari($bulan . '-01');
+        $akhir  = StempelUtc::awalHari((new DateTimeImmutable($bulan . '-01', new DateTimeZone('UTC')))->modify('+1 month')->format('Y-m-d'));
         $saring = static function (BaseBuilder $b) use ($id, $awal, $akhir): void {
             $b->where('news.approved_by', $id)
-                ->where('news.approved_at >=', $awal->format('Y-m-d H:i:s'))
-                ->where('news.approved_at <', $akhir->format('Y-m-d H:i:s'));
+                ->where('news.approved_at >=', $awal)
+                ->where('news.approved_at <', $akhir);
         };
 
         return ['items' => $this->halaman($saring, 'news.approved_at', $page, $perPage), 'total' => $this->total($saring)];

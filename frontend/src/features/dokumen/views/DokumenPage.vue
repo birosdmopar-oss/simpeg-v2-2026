@@ -416,7 +416,7 @@ async function onAksi(key: string, row: DokumenItem): Promise<void> {
 ") ditampilkan per baris. -->
                   <td v-for="k in kolom" :key="k.key" class="whitespace-pre-line px-5 py-3 text-v5-text">{{ row[k.key] || '—' }}</td>
                   <td class="px-5 py-3 text-right">
-                    <UiIconButton :icon="FileText" :label="`Lihat DRH ${row.nama}`" :testid="`dokumen-drh-${row.nip}`" @click="onAksi('drh', row)" />
+                    <UiIconButton v-if="row.boleh_drh !== false" :icon="FileText" :label="`Lihat DRH ${row.nama}`" :testid="`dokumen-drh-${row.nip}`" @click="onAksi('drh', row)" />
                   </td>
                 </tr>
                 <tr v-if="data && items.length === 0">

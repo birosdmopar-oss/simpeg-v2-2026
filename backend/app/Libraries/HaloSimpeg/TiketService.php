@@ -445,6 +445,9 @@ final class TiketService extends MasterHaloSimpeg
             (new DisiplinTicketModel($this->db))->update($id, ['is_read_off' => 1]);
         }
 
+        // CR-364: angka lonceng tersimpan masih menghitung tiket ini; dibuang dulu agar jawaban sudah berkurang.
+        (new CacheRingkasan())->lupakan($auth);
+
         return $this->ringkasan($auth);
     }
 

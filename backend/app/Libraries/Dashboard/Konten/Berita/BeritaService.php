@@ -247,7 +247,11 @@ final class BeritaService
         $id = $auth->idPengguna();
 
         if ($id !== null) {
-            $this->db->table('news_flag')->where('id_user', $id)->delete();
+            // CR-364: penanda berita terjadwal dipertahankan supaya lonceng tetap menyala saat berita itu terbit.
+            $sekarang = $this->sekarang();
+            $this->db->table('news_flag')->where('id_user', $id)
+                ->whereIn('id_news', static fn (BaseBuilder $s): BaseBuilder => $s->select('id_news')->from('news')->where('status', self::TERBIT)->where('publish_at <=', $sekarang))
+                ->delete();
         }
     }
 
@@ -534,13 +538,14 @@ final class BeritaService
         $b->groupStart()->where('news.status', self::TERBIT)->where('news.publish_at <=', $this->sekarang());
 
         if ((int) $auth->role() !== Role::SUPER_ADMIN) {
+            $lingkup = $this->lingkupPembaca($auth);
             $b->groupStart()->where('news.target', 1);
 
-            if (($unit = $this->angka($auth->idUnit())) !== null) {
+            if (($unit = $lingkup['unit']) !== null) {
                 $b->orGroupStart()->where('news.target', 2)->where('news.id_unit_target', $unit)->groupEnd();
             }
 
-            if (($satker = $this->angka($auth->idSatker())) !== null) {
+            if (($satker = $lingkup['satker']) !== null) {
                 $b->orGroupStart()->where('news.target', 3)->where('news.id_satker_target', $satker)->groupEnd();
             }
 
@@ -548,6 +553,29 @@ final class BeritaService
         }
 
         $b->groupEnd();
+    }
+
+    /**
+     * Unit dan satker pembaca untuk mencocokkan target (CR-364, legacy `L_news.php:27`): jabatan terakhir pegawai
+     * (`pegawai_mutasi_jabatan`), bukan salinan di akun. Role 3 dan akun tanpa data jabatan memakai unit/satker akun.
+     * Aturan yang sama dipakai {@see self::hitungUlangFlag()}.
+     *
+     * @return array{unit: int|null, satker: int|null}
+     */
+    private function lingkupPembaca(AuthContext $auth): array
+    {
+        $nip = (string) ($auth->nip() ?? '');
+
+        if ($nip !== '' && (int) $auth->role() !== Role::ADMIN_SATKER) {
+            // Kueri langsung, bukan Query Builder: builder kedua menghapus alias tabel builder berita yang sedang disusun.
+            $pmj = $this->db->query('SELECT `id_unit`, `id_satker` FROM ' . $this->db->prefixTable('pegawai_mutasi_jabatan') . ' WHERE `nip` = ?', [$nip])->getRowArray();
+
+            if (is_array($pmj)) {
+                return ['unit' => $this->angka((string) $pmj['id_unit']), 'satker' => $this->angka((string) $pmj['id_satker'])];
+            }
+        }
+
+        return ['unit' => $this->angka($auth->idUnit()), 'satker' => $this->angka($auth->idSatker())];
     }
 
     private function batasMilik(BaseBuilder $b, AuthContext $auth): void
@@ -589,10 +617,10 @@ final class BeritaService
         }
 
         if ((int) $r['target'] === 2) {
-            return $r['id_unit_target'] !== null && (int) $r['id_unit_target'] === $this->angka($auth->idUnit());
+            return $r['id_unit_target'] !== null && (int) $r['id_unit_target'] === $this->lingkupPembaca($auth)['unit'];
         }
 
-        return $r['id_satker_target'] !== null && (int) $r['id_satker_target'] === $this->angka($auth->idSatker());
+        return $r['id_satker_target'] !== null && (int) $r['id_satker_target'] === $this->lingkupPembaca($auth)['satker'];
     }
 
     /**
@@ -778,15 +806,26 @@ final class BeritaService
             return;
         }
 
-        $b = $this->db->table('pengguna')->select('id_pengguna')->where('status', '1');
+        $b = $this->db->table('pengguna p')->join('pegawai_mutasi_jabatan pmj', 'pmj.nip = p.nip', 'left')->select('p.id_pengguna')->where('p.status', '1');
 
-        match ((int) $r['target']) {
-            2       => $b->where('id_unit', (string) $r['id_unit_target']),
-            3       => $b->where('id_satker', (string) $r['id_satker_target']),
-            default => null,
+        // Pembaca dicocokkan dengan aturan lingkupPembaca().
+        [$kolom, $nilai] = match ((int) $r['target']) {
+            2       => ['id_unit', (int) $r['id_unit_target']],
+            3       => ['id_satker', (int) $r['id_satker_target']],
+            default => [null, 0],
         };
 
-        $ids = array_map('intval', array_column($b->get()->getResultArray(), 'id_pengguna'));
+        if ($kolom !== null) {
+            $b->groupStart()
+                ->groupStart()
+                ->groupStart()->where('p.user_level', Role::ADMIN_SATKER)->orWhere('pmj.nip IS NULL', null, false)->groupEnd()
+                ->where("p.{$kolom}", (string) $nilai)
+                ->groupEnd()
+                ->orGroupStart()->where('p.user_level !=', Role::ADMIN_SATKER)->where("pmj.{$kolom}", $nilai)->groupEnd()
+                ->groupEnd();
+        }
+
+        $ids = array_values(array_unique(array_map('intval', array_column($b->get()->getResultArray(), 'id_pengguna'))));
 
         $dibuat = gmdate('Y-m-d H:i:s');
 

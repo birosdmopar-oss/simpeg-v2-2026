@@ -16,6 +16,7 @@ use App\Libraries\Dashboard\Statistik\StatistikCache;
 use App\Libraries\Dashboard\Statistik\StatistikService;
 use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use App\Libraries\Kepegawaian\Pegawai\EksporTabel;
+use App\Libraries\Kepegawaian\Scope\PegawaiScope;
 use App\Libraries\ListQuery;
 use App\Libraries\Waktu\StempelUtc;
 use App\Models\AuditLogModel;
@@ -174,12 +175,30 @@ final class DokumenService
             'lingkup'   => $lingkup->toArray(),
             'parameter' => $param,
             'kolom'     => $jenis === KolomDokumen::PENSIUN ? KolomDokumen::KOLOM_PENSIUN : KolomDokumen::KOLOM_LENGKAP,
-            'items'     => $items,
+            'items'     => $this->tandaiDrh($auth, $items),
             'total'     => $total,
             'page'      => $page,
             'per_page'  => $perPage,
             'periode'   => $hariIni,
         ];
+    }
+
+    /**
+     * CR-364: baris yang DRH-nya tidak boleh dibuka pemanggil diberi `boleh_drh: false` (tombolnya disembunyikan). Baris lain
+     * tidak diberi kunci tambahan.
+     *
+     * @param list<array<string, mixed>> $items
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function tandaiDrh(AuthContext $auth, array $items): array
+    {
+        $scope = $this->scope ?? Services::pegawaiScope();
+        $nips  = array_values(array_unique(array_map('strval', array_column($items, 'nip'))));
+        $boleh = $scope instanceof PegawaiScope ? $scope->nipBolehLihat($auth, $nips) : array_values(array_filter($nips, static fn (string $n): bool => $scope->bolehLihat($auth, $n)));
+        $boleh = array_flip($boleh);
+
+        return array_map(static fn (array $i): array => isset($i['nip']) && ! isset($boleh[(string) $i['nip']]) ? $i + ['boleh_drh' => false] : $i, $items);
     }
 
     /**
@@ -338,7 +357,7 @@ final class DokumenService
             'lingkup'   => $lingkup->toArray(),
             'parameter' => $filter,
             'kolom'     => DokumenLanjutan::KOLOM[$jenis],
-            'items'     => $items,
+            'items'     => $this->tandaiDrh($auth, $items),
             'total'     => $total,
             'page'      => $page,
             'per_page'  => $perPage,

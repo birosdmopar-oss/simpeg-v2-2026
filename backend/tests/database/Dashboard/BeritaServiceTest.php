@@ -433,6 +433,37 @@ final class BeritaServiceTest extends DatabaseTestCase
         $this->assertSame(2, $svc->jumlahBelumDibuka($this->pegawaiB), 'penanda pembaca lain tetap');
     }
 
+    /** CR-364: penanda berita terjadwal tidak ikut terhapus saat portal dibuka. */
+    public function testDibukaMempertahankanPenandaBeritaTerjadwal(): void
+    {
+        $svc = $this->service();
+        $svc->buat($this->admin, $this->input(['judul' => 'Terbit']));
+        $jadwal = $svc->buat($this->admin, $this->input(['judul' => 'Terjadwal', 'publish_at' => '2026-12-01']));
+
+        $svc->dibuka($this->pegawaiA);
+        $sisa = $this->db->table('news_flag')->select('id_news')->where('id_user', $this->pegawaiA->idPengguna())->get()->getResultArray();
+        $this->assertSame([$jadwal['id']], array_map('intval', array_column($sisa, 'id_news')));
+    }
+
+    /** CR-364: target dicocokkan dengan jabatan terakhir pegawai, walau salinan unit/satker di akun masih lama. */
+    public function testTargetMengikutiJabatanTerakhirBukanAkun(): void
+    {
+        $this->db->table('pegawai_mutasi_jabatan')->where('nip', $this->pegawaiA->nip())->update(['id_unit' => $this->unitB, 'id_satker' => $this->satkerB]);
+        $svc     = $this->service();
+        $untukB  = $svc->buat($this->admin, $this->input(['judul' => 'Satker B', 'target' => "sat_{$this->satkerB}"]));
+        $unitB   = $svc->buat($this->admin, $this->input(['judul' => 'Unit B', 'target' => (string) $this->unitB]));
+        $untukA  = $svc->buat($this->admin, $this->input(['judul' => 'Satker A', 'target' => "sat_{$this->satkerA}"]));
+        $penanda = array_map('intval', array_column($this->db->table('news_flag')->select('id_news')->where('id_user', $this->pegawaiA->idPengguna())->get()->getResultArray(), 'id_news'));
+
+        $this->assertEqualsCanonicalizing([$untukB['id'], $unitB['id']], $penanda);
+        $this->assertSame(2, $svc->jumlahBelumDibuka($this->pegawaiA));
+        $this->assertNotContains($untukA['id'], $penanda);
+        $this->assertSame('Satker B', $svc->detail($this->pegawaiA, $untukB['id'])['judul']);
+
+        $this->expectException(\App\Exceptions\NotFoundException::class);
+        $svc->detail($this->pegawaiA, $untukA['id']);
+    }
+
     public function testKelolaDitolakUntukRoleLain(): void
     {
         $this->expectException(ApiException::class);

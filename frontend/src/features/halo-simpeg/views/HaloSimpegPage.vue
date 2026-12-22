@@ -232,7 +232,7 @@ function hapusFilterPerluTindak(): void {
           {{ TEKS_GALAT_TIKET.tidakDitemukan }}
         </p>
         <!-- :key per tiket (review B2 P2): respons balas/unduh tiket A yang terlambat tidak menyentuh form/galat tiket B. -->
-        <ThreadTiket v-else-if="idTiket !== null" :key="idTiket" :id-tiket="idTiket" :tampil-kembali="!isDesktop" @kembali="kembali" @aksi="suksesBaru = null" />
+        <ThreadTiket v-else-if="idTiket !== null" :key="idTiket" :id-tiket="idTiket" :tampil-kembali="!isDesktop" :boleh-buat="bolehBuat" @kembali="kembali" @aksi="suksesBaru = null" @tiket-baru="dialogBaru = true" />
         <p v-else class="py-10 text-center text-sm text-slate-500" data-testid="halo-thread-kosong">
           Pilih "Lihat detail" pada daftar untuk membuka percakapan.
         </p>
