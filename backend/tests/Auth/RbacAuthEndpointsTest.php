@@ -83,6 +83,7 @@ final class RbacAuthEndpointsTest extends DatabaseTestCase
         $allowed = in_array($role, [Role::SUPER_ADMIN, Role::ADMIN_SATKER], true);
         $id      = (int) $this->db->table('pengguna')->where('nip', AuthSeeder::nipForRole(Role::PEGAWAI))->get()->getRowArray()['id_pengguna'];
 
+        $this->anggapSatkerSendiri('200001012024011001');
         $create = $this->asRole($role)->withBodyFormat('json')->post('api/v1/auth/users', [
             'nip' => '200001012024011001', 'password' => 'AkunBaru2026', 'user_level' => Role::PEGAWAI,
         ]);

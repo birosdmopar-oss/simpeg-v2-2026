@@ -510,6 +510,7 @@ final class UserCrudScopedTest extends DatabaseTestCase
         $this->seeInDatabase('pengguna', ['id_pengguna' => $ownId, 'user_level' => Role::PPPK]);
 
         // Create: satker dipaksa ke satker admin; satker lain → 403.
+        $this->anggapSatkerSendiri(self::NEW_NIP);
         $created = $admin()->withBodyFormat('json')->post('api/v1/auth/users', [
             'nip' => self::NEW_NIP, 'password' => self::NEW_PASSWORD, 'user_level' => Role::PEGAWAI,
         ]);

@@ -8,6 +8,7 @@ use App\Constants\Role;
 use App\Exceptions\ForbiddenException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
+use App\Interfaces\Kepegawaian\PegawaiScopeInterface;
 use App\Libraries\Integrasi\Simapi\AturanTrigger;
 use App\Libraries\Integrasi\Simapi\PencatatPerubahan;
 use App\Libraries\ListQuery;
@@ -63,11 +64,15 @@ class UserService
 
     private const PER_PAGE_DEFAULT = 20;
 
+    /** CR-351: Admin Satker hanya membuat/menautkan akun untuk pegawai satkernya sendiri. */
+    public const NIP_LUAR_SATKER = 'Pegawai ini bukan pegawai satker Anda.';
+
     public function __construct(
         private PenggunaModel $pengguna,
         private PasswordVerifier $passwords,
         private JwtService $jwt,
         private ?ForgotAttemptModel $forgotAttempts = null,
+        private ?PegawaiScopeInterface $scope = null,
     ) {
         $this->forgotAttempts ??= new ForgotAttemptModel();
     }
@@ -210,6 +215,10 @@ class UserService
             throw self::nipTidakTerdaftar();
         }
 
+        if ($nip !== null && ! $this->pegawaiDalamSatker($actor, $nip)) {
+            throw new ValidationException('Validasi gagal.', ['nip' => [self::NIP_LUAR_SATKER]]);
+        }
+
         if ($this->pengguna->withDeleted()->where('username', $username)->countAllResults() > 0) {
             throw new ValidationException('Validasi gagal.', ['username' => ['Username sudah dipakai.']]);
         }
@@ -279,6 +288,8 @@ class UserService
                         $errors['nip'][] = 'NIP sudah memiliki akun.';
                     } elseif (! $this->pengguna->nipTerdaftarPegawai($nip)) {
                         $errors['nip'][] = PenggunaModel::NIP_TIDAK_TERDAFTAR;
+                    } elseif (! $this->pegawaiDalamSatker($actor, $nip)) {
+                        $errors['nip'][] = self::NIP_LUAR_SATKER;
                     } else {
                         $update['nip'] = $nip;
                     }
@@ -444,6 +455,19 @@ class UserService
     }
 
     // ------------------------------------------------------------------
+
+    /**
+     * CR-351: NIP yang diberi akun wajib pegawai satker Admin Satker (jabatan saat ini, `PegawaiScope`). Role 1 bebas.
+     * Pegawai tanpa jabatan/satker dianggap di luar satker (fail-closed).
+     */
+    private function pegawaiDalamSatker(AuthContext $actor, string $nip): bool
+    {
+        if ($actor->role() !== Role::ADMIN_SATKER) {
+            return true;
+        }
+
+        return ($this->scope ?? service('pegawaiScope'))->bolehProses($actor, $nip);
+    }
 
     private function assertAdmin(AuthContext $actor): void
     {

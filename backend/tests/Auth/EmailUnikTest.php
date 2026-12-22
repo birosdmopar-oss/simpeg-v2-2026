@@ -163,6 +163,7 @@ final class EmailUnikTest extends DatabaseTestCase
      */
     public function testAdminSatkerGetsGenericMessageForCrossSatkerDuplicate(): void
     {
+        $this->anggapSatkerSendiri(self::NEW_NIP);
         $created = $this->create(self::ADMIN_S01, self::NEW_NIP, 'budi@example.go.id');
         $created->assertStatus(422);
         $this->assertSame(['email' => self::MESSAGE], $this->json($created)['errors']);

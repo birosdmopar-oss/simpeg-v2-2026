@@ -148,6 +148,7 @@ final class UserInputShapeTest extends DatabaseTestCase
      */
     public function testScalarValuesStillAccepted(): void
     {
+        $this->anggapSatkerSendiri(self::NEW_NIP);
         $created = $this->asNip(self::ADMIN_S01)->withBodyFormat('json')->post('api/v1/auth/users', $this->validCreateBody());
         $created->assertStatus(201);
         $id = (int) $this->json($created)['data']['id_pengguna'];

@@ -94,6 +94,17 @@ trait AuthTestTrait
     }
 
     /**
+     * CR-351: anggap NIP berikut pegawai satker Admin Satker (AuthSeeder memakai satker teks `S01` yang tidak bisa
+     * menjadi `pegawai_mutasi_jabatan.id_satker`). Lingkup sebenarnya diuji di `AkunSatkerSendiriTest`.
+     */
+    protected function anggapSatkerSendiri(string ...$nips): void
+    {
+        $scope = $this->createStub(\App\Interfaces\Kepegawaian\PegawaiScopeInterface::class);
+        $scope->method('bolehProses')->willReturnCallback(static fn ($auth, string $nip): bool => in_array($nip, $nips, true));
+        \Config\Services::injectMock('pegawaiScope', $scope);
+    }
+
+    /**
      * Akun tanpa NIP (role 1/3/4/5/8, K2) dengan password AuthSeeder::PASSWORD (Argon2id). Test yang memakainya WAJIB
      * memanggil bersihkanDataDbv010() di tearDown(): down() migration DBV-010 menolak akun tanpa NIP.
      *
