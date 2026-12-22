@@ -221,7 +221,22 @@ final class TanggalBisnis
     {
         [$tahun, $bulan, $hari] = self::urai($tanggal);
 
-        return sprintf('%02d %s %d', $hari, $bulan === 8 ? 'Agt' : substr(self::NAMA_BULAN[$bulan], 0, 3), $tahun);
+        return sprintf('%02d %s %d', $hari, self::bulanSingkat($bulan), $tahun);
+    }
+
+    /**
+     * Format periode "Okt 2026" (CR-358, U-11).
+     */
+    public static function formatBulanSingkat(string $tanggal): string
+    {
+        [$tahun, $bulan] = self::urai($tanggal);
+
+        return sprintf('%s %d', self::bulanSingkat($bulan), $tahun);
+    }
+
+    private static function bulanSingkat(int $bulan): string
+    {
+        return $bulan === 8 ? 'Agt' : substr(self::NAMA_BULAN[$bulan], 0, 3);
     }
 
     /**

@@ -13,6 +13,7 @@ use App\Libraries\Integrasi\Stat\KalenderStat;
 use App\Libraries\Integrasi\Stat\PenyajiStat;
 use App\Libraries\Integrasi\Stat\RekomendasiKgb;
 use App\Libraries\Integrasi\Stat\RekomendasiKp;
+use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use App\Libraries\ListQuery;
 use CodeIgniter\Database\BaseBuilder;
 use CodeIgniter\Database\BaseConnection;
@@ -409,8 +410,8 @@ final class DokumenLanjutan
                 'nama'          => PenyajiStat::namaGelar($r['glr_awal'], (string) $r['nama'], $r['glr_akhir']),
                 'nip'           => $nip,
                 'gol_ruang'     => self::teks($r['gol_ruang'] ?? null),
-                'tmtsk_pangkat' => PenyajiStat::tanggalPengguna($r['tmtsk_pangkat'] ?? null),
-                'periode_kp'    => PenyajiStat::periodeKp($det['tgl_kp']),
+                'tmtsk_pangkat' => self::tanggal($r['tmtsk_pangkat'] ?? null),
+                'periode_kp'    => TanggalBisnis::formatBulanSingkat($det['tgl_kp']),
                 'pangkat'       => self::teks($r['pangkat'] ?? null),
                 'jabatan'       => self::teks($r['jabatan'] ?? null),
                 'satker'        => self::teks($r['satker'] ?? null),
@@ -469,11 +470,11 @@ final class DokumenLanjutan
             $hasil[] = [
                 'nama'           => PenyajiStat::namaGelar($r['glr_awal'], (string) $r['nama'], $r['glr_akhir']),
                 'nip'            => (string) $r['nip'],
-                'tmtsk_kgb'      => PenyajiStat::tanggalPengguna($k['tmtsk_kgb']),
+                'tmtsk_kgb'      => self::tanggal($k['tmtsk_kgb']),
                 'kgb_th'         => (string) $k['kgb_th'],
                 'kgb_bl'         => (string) $k['kgb_bl'],
                 'no_sk_last_kgb' => self::teks($k['no_sk_last_kgb']),
-                'tmtsk_last_kgb' => $k['tmtsk_last_kgb'] === '' ? '' : PenyajiStat::tanggalPengguna($k['tmtsk_last_kgb']),
+                'tmtsk_last_kgb' => $k['tmtsk_last_kgb'] === '' ? '' : self::tanggal($k['tmtsk_last_kgb']),
                 // [K] LD:280 formatUang: number_format(…, 0, ',', '.') bila > 0.
                 'gaji_last_kgb' => is_numeric($gaji) && (float) $gaji > 0 ? number_format((float) $gaji, 0, ',', '.') : '',
                 'eselon'        => PenyajiStat::eselon($r['id_sub_group_jabatan'] ?? null),
@@ -523,10 +524,10 @@ final class DokumenLanjutan
             $hasil[] = [
                 'nama'                     => PenyajiStat::namaGelar($r['glr_awal'], (string) $r['nama'], $r['glr_akhir']),
                 'nip'                      => $nip,
-                'tmtsk_cpns'               => PenyajiStat::tanggalPengguna($r['tmtsk_cpns'] ?? null),
+                'tmtsk_cpns'               => self::tanggal($r['tmtsk_cpns'] ?? null),
                 'lama_bekerja'             => $lama > 0 ? "{$lama} Tahun" : '',
                 'tanda_jasa_terakhir'      => $tj['terakhir'] === null ? '' : $tj['terakhir']['tanda_jasa'],
-                'tgl_penghargaan_terakhir' => $tj['terakhir'] === null ? '' : PenyajiStat::tanggalPengguna($tj['terakhir']['tgl']),
+                'tgl_penghargaan_terakhir' => $tj['terakhir'] === null ? '' : self::tanggal($tj['terakhir']['tgl']),
                 'tanda_jasa'               => $p['tanda_jasa'],
                 'jabatan'                  => self::teks($r['jabatan'] ?? null),
                 'satker'                   => self::teks($r['satker'] ?? null),
@@ -671,7 +672,7 @@ final class DokumenLanjutan
             $hasil[] = [
                 'nama'      => PenyajiStat::namaGelar($r['glr_awal'], (string) $r['nama'], $r['glr_akhir']),
                 'nip'       => (string) $r['nip'],
-                'tgl_lahir' => PenyajiStat::tanggalPengguna($tgl),
+                'tgl_lahir' => self::tanggal($tgl),
                 // [K] LD:497-500: umur pada hari ini (`DateTime::diff`).
                 'usia_th' => (string) $kini->diff(KalenderStat::parse($tgl))->y,
                 'satker'  => self::teks($r['satker'] ?? null),
@@ -694,6 +695,12 @@ final class DokumenLanjutan
     /**
      * Pegawai aktif + snapshot jabatan (LEFT) pada lingkup, pencarian nama/NIP, dan `PegawaiScope` (F7-22).
      */
+    /** Tanggal tabel berbulan Indonesia (CR-358, U-11); `PenyajiStat` tetap berformat legacy untuk API stat. */
+    private static function tanggal(?string $ymd): string
+    {
+        return KalenderStat::valid($ymd) ? TanggalBisnis::formatSingkat((string) $ymd) : '';
+    }
+
     private function dasar(AuthContext $auth, LingkupStatistik $lingkup, string $search, bool $scope): BaseBuilder
     {
         $b = $this->dasarTanpaScope($lingkup, $search);

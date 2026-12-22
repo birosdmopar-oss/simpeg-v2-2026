@@ -107,7 +107,7 @@ final class DokumenLanjutanTest extends DatabaseTestCase
         $this->assertSame(['Ani April', 'Budi Oktober'], array_column($data['items'], 'nama'), 'gol & satker sama → nama ASC');
         $this->assertSame(['nama', 'nip', 'gol_ruang', 'tmtsk_pangkat', 'periode_kp', 'pangkat', 'jabatan', 'satker', 'strata'], array_keys(array_diff_key($data['items'][0], ['no' => 1])));
         $this->assertSame('Daftar pegawai yang akan naik pangkat pada tahun 2026', $data['subjudul']);
-        $this->assertSame(['Apr 2026', 'Oct 2026'], array_column($data['items'], 'periode_kp'));
+        $this->assertSame(['Apr 2026', 'Okt 2026'], array_column($data['items'], 'periode_kp'));
 
         $this->assertSame([$april], array_column($this->data($super, 'kp', ['periode_kp' => 'april'])['items'], 'nip'));
         $this->assertSame([$oktober], array_column($this->data($super, 'kp', ['periode_kp' => 'Oktober'])['items'], 'nip'));
@@ -256,7 +256,7 @@ final class DokumenLanjutanTest extends DatabaseTestCase
         $super       = $this->akun(Role::SUPER_ADMIN);
 
         $tmt = array_column($this->data($super, 'kgb')['items'], 'tmtsk_kgb', 'nip');
-        $this->assertEquals([$lama36 => '01 Jul 2026', $antara => '10 May 2026', $baru => '01 Jun 2026'], array_intersect_key($tmt, array_flip([$lama36, $antara, $baru])));
+        $this->assertEquals([$lama36 => '01 Jul 2026', $antara => '10 Mei 2026', $baru => '01 Jun 2026'], array_intersect_key($tmt, array_flip([$lama36, $antara, $baru])));
         $this->assertArrayNotHasKey($lama36Lewat, $tmt, 'TMT 2028 → bukan tahun berjalan');
 
         // Kartu "≤ tahun berjalan" = dokumen "= tahun berjalan" pada ketiga cabang (kementerian dan satker).
@@ -314,7 +314,7 @@ final class DokumenLanjutanTest extends DatabaseTestCase
         $this->assertEqualsCanonicalizing([$x, $xx], array_column($data['items'], 'nip'));
         $this->assertSame('Daftar pegawai yang akan menerima penghargaan pada tahun 2026', $data['subjudul']);
         $baris = array_column($data['items'], null, 'nip')[$xx];
-        $this->assertSame(['21 Tahun', 'SL X Tahun', '17 Aug 2015', 'Satyalancana Karya Satya XX Tahun'], [$baris['lama_bekerja'], $baris['tanda_jasa_terakhir'], $baris['tgl_penghargaan_terakhir'], $baris['tanda_jasa']]);
+        $this->assertSame(['21 Tahun', 'SL X Tahun', '17 Agt 2015', 'Satyalancana Karya Satya XX Tahun'], [$baris['lama_bekerja'], $baris['tanda_jasa_terakhir'], $baris['tgl_penghargaan_terakhir'], $baris['tanda_jasa']]);
         $this->assertSame($data['total'], $this->kartu($super, 'tj'), 'kartu TJ kementerian = baris');
     }
 

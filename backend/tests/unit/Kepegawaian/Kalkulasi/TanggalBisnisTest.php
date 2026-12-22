@@ -205,6 +205,12 @@ final class TanggalBisnisTest extends CIUnitTestCase
         );
     }
 
+    /** CR-358 (U-11): periode Daftar Kenaikan Pangkat. */
+    public function testFormatBulanSingkatIndonesia(): void
+    {
+        $this->assertSame(['Mei 2026', 'Agt 2026', 'Okt 2026', 'Des 2026'], array_map(TanggalBisnis::formatBulanSingkat(...), ['2026-05-01', '2026-08-17', '2026-10-01', '2026-12-31']));
+    }
+
     public function testFormatIndonesiaJamZonaWibDanTanpaNolDepanHari(): void
     {
         // UTC 03:15 = WIB 10:15 (legacy `dateTimeToUserFull_local` "j F Y, H:i").
