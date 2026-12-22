@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Libraries\Auth;
 
+use App\Libraries\Integrasi\Klien\PengesahKlien;
 use App\Libraries\Integrasi\Simapi\PencatatPerubahan;
 use App\Models\Auth\PenggunaModel;
 use Config\Auth as AuthConfig;
@@ -71,6 +72,15 @@ class PasswordVerifier
         }
 
         return ['ok' => false, 'path' => 'none', 'rehashed' => false];
+    }
+
+    /**
+     * CR-360: samakan waktu jawaban login untuk akun yang tidak ada, nonaktif, atau masih ber-hash MD5 dengan akun
+     * Argon2id, supaya selisihnya tidak membuka username mana yang terdaftar. Hasilnya sengaja dibuang.
+     */
+    public function samakanWaktu(#[\SensitiveParameter] string $plain): void
+    {
+        password_verify($plain, PengesahKlien::HASH_TIRUAN_ARGON2ID);
     }
 
     /**

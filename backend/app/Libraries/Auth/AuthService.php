@@ -61,6 +61,7 @@ class AuthService
         $user = $this->pengguna->findByUsername($username);
 
         if ($user === null) {
+            $this->passwords->samakanWaktu($password);
             $this->lockout->recordFailure($username, $ip);
 
             throw AuthException::invalidCredentials(AuthException::REASON_NOT_FOUND);
@@ -68,12 +69,14 @@ class AuthService
 
         // DBV-027 T3: akun sistem integrasi bukan akun manusia — ditolak walau diaktifkan/diberi password.
         if (\App\Constants\AkunSistem::adalah($user)) {
+            $this->passwords->samakanWaktu($password);
             $this->lockout->recordFailure($username, $ip);
 
             throw AuthException::invalidCredentials(AuthException::REASON_INACTIVE);
         }
 
         if ((string) $user['status'] !== PenggunaModel::STATUS_ACTIVE) {
+            $this->passwords->samakanWaktu($password);
             $this->lockout->recordFailure($username, $ip);
 
             throw AuthException::invalidCredentials(AuthException::REASON_INACTIVE);
@@ -82,6 +85,9 @@ class AuthService
         $result = $this->passwords->verify($user, $password);
 
         if (! $result['ok']) {
+            if ($result['path'] !== 'argon2id') {
+                $this->passwords->samakanWaktu($password);
+            }
             $this->lockout->recordFailure($username, $ip);
 
             throw AuthException::invalidCredentials();

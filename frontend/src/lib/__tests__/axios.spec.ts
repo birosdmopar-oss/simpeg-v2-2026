@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   createApiClient,
+  KUNCI_REFRESH_TERAKHIR,
   isApiError,
   PASSWORD_CHANGE_REQUIRED_CODE,
   REFRESH_PATH,
@@ -74,6 +75,7 @@ describe('src/lib/axios (F0-09)', () => {
   beforeEach(() => {
     onAuthFailure.mockReset()
     setAuthFailureHandler(onAuthFailure)
+    localStorage.removeItem(KUNCI_REFRESH_TERAKHIR)
   })
 
   afterEach(() => {
@@ -125,6 +127,41 @@ describe('src/lib/axios (F0-09)', () => {
 
     expect(server.calls.map((c) => `${c.method} ${c.url}`)).toEqual(['GET /pegawai', `POST ${REFRESH_PATH}`])
     expect(onAuthFailure).toHaveBeenCalledTimes(1)
+  })
+
+  it('refresh gagal karena server/jaringan (bukan 401) → pengguna tidak dikeluarkan (CR-360)', async () => {
+    const server = makeServer({ '/pegawai': [401], [REFRESH_PATH]: [500] })
+    const api = createApiClient({ adapter: server.adapter })
+
+    await expect(api.get('/pegawai')).rejects.toMatchObject({ status: 500 })
+    expect(onAuthFailure).not.toHaveBeenCalled()
+  })
+
+  it('sesi sudah diperbarui tab lain sejak permintaan dikirim → diulang tanpa refresh kedua (CR-360)', async () => {
+    const server = makeServer({ '/pegawai': [401] })
+    const kirim = server.adapter as (config: InternalAxiosRequestConfig) => Promise<AxiosResponse>
+    const api = createApiClient({
+      adapter: async (config) => {
+        localStorage.setItem(KUNCI_REFRESH_TERAKHIR, String(Date.now() + 1000))
+        return kirim(config)
+      },
+    })
+
+    expect((await api.get('/pegawai')).status).toBe(200)
+    expect(server.calls.map((c) => c.url)).toEqual(['/pegawai', '/pegawai'])
+  })
+
+  it('refresh menunggu giliran Web Locks antar-tab (CR-360)', async () => {
+    const request = vi.fn((_nama: string, kerja: () => Promise<void>) => kerja())
+    vi.stubGlobal('navigator', { locks: { request } })
+    const server = makeServer({ '/pegawai': [401] })
+    try {
+      await createApiClient({ adapter: server.adapter }).get('/pegawai')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+    expect(request).toHaveBeenCalledTimes(1)
+    expect(server.calls.map((c) => c.url)).toEqual(['/pegawai', REFRESH_PATH, '/pegawai'])
   })
 
   it('retry setelah refresh tetap 401 → berhenti (tidak infinite loop) dan handler terpanggil', async () => {

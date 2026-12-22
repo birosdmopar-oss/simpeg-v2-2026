@@ -17,7 +17,7 @@ import { resetPengingatCuti } from '@/features/layanan/composables/pengingatCuti
 import { kosongkanFolderArsip } from '@/features/kepegawaian/arsip.cache'
 import { cabutObjectUrlArsip } from '@/features/kepegawaian/arsip.popup'
 import { resetSesiKonten } from '@/features/konten/sesi'
-import { isApiError } from '@/lib/axios'
+import { isApiError, REFRESH_PATH } from '@/lib/axios'
 import { resetKeadaanSidebar } from '@/shared/layouts/sidebarState'
 import { lupakanSemuaSimpanan } from '@/shared/services/masterOptionsCache'
 
@@ -90,7 +90,8 @@ export const useAuthStore = defineStore('auth', () => {
       return true
     } catch (err) {
       clearSession()
-      if (isApiError(err) && (err.status === 401 || err.status === null)) return false
+      // Refresh yang gagal karena server (5xx) tetap menuju halaman masuk, bukan layar kosong (CR-360).
+      if (isApiError(err) && (err.status === 401 || err.status === null || err.original?.config?.url === REFRESH_PATH)) return false
       throw err
     }
   }
@@ -117,9 +118,11 @@ export const useAuthStore = defineStore('auth', () => {
     await lepasTokenPush()
     try {
       await authService.logout()
-    } finally {
-      clearSession()
+    } catch (err) {
+      // CR-360: selain 401, cookie sesi masih berlaku; jangan tampak keluar padahal belum.
+      if (!isApiError(err) || err.status !== 401) throw err
     }
+    clearSession()
   }
 
   /**

@@ -102,7 +102,7 @@ describe('useAuthStore', () => {
     },
   )
 
-  it('login menyimpan user & claims; logout mengosongkan sesi walau API gagal', async () => {
+  it('login menyimpan user & claims; logout gagal (500) mempertahankan sesi, 401 mengosongkannya (CR-360)', async () => {
     vi.mocked(authService.login).mockResolvedValue({ user: user(Role.PEGAWAI), access_token: 't', access_expires_at: 99, refresh_expires_at: 100 })
     vi.mocked(authService.logout).mockRejectedValue(apiError(500))
     const store = useAuthStore()
@@ -112,6 +112,10 @@ describe('useAuthStore', () => {
     expect(store.claims?.role).toBe(2)
 
     await expect(store.logout()).rejects.toBeTruthy()
+    expect(store.isAuthenticated).toBe(true)
+
+    vi.mocked(authService.logout).mockRejectedValue(apiError(401))
+    await store.logout()
     expect(store.status).toBe('guest')
     expect(store.user).toBeNull()
   })

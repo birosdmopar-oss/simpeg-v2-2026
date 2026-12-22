@@ -466,7 +466,11 @@ class UserService
 
         // Perubahan role/status/password/satker/NIP langsung berlaku: cabut sesi lama akun tsb (MTC-004). NIP ikut
         // karena claims sesi memuat `nip`.
-        if (isset($update['user_level']) || isset($update['status']) || isset($update['password']) || isset($update['nip']) || array_key_exists('id_satker', $update)) {
+        // CR-360: form edit selalu mengirim status dan satker, jadi yang dihitung hanya nilai yang benar-benar berubah.
+        $statusBerubah = isset($update['status']) && $update['status'] !== (string) $row['status'];
+        $satkerBerubah = (string) $satkerAkhir !== (string) $row['id_satker'];
+
+        if (isset($update['user_level']) || $statusBerubah || isset($update['password']) || isset($update['nip']) || $satkerBerubah) {
             $this->jwt->revokeAllForUser($id);
         }
 

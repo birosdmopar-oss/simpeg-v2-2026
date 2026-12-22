@@ -51,7 +51,32 @@ export const REFRESH_PATH = '/auth/refresh'
 /** Route halaman login (Modul A, Fase 1). */
 export const LOGIN_ROUTE = '/login'
 
-type RetriableConfig = InternalAxiosRequestConfig & { _retry?: boolean; _isRefresh?: boolean }
+type RetriableConfig = InternalAxiosRequestConfig & { _retry?: boolean; _isRefresh?: boolean; _dikirim?: number }
+
+/** Waktu refresh terakhir yang berhasil, dibaca bersama oleh semua tab (CR-360). */
+export const KUNCI_REFRESH_TERAKHIR = 'simpeg.sesi.refresh'
+
+function refreshTerakhir(): number {
+  try {
+    return Number(localStorage.getItem(KUNCI_REFRESH_TERAKHIR)) || 0
+  } catch {
+    return 0
+  }
+}
+
+function catatRefresh(): void {
+  try {
+    localStorage.setItem(KUNCI_REFRESH_TERAKHIR, String(Date.now()))
+  } catch {
+    // Penyimpanan ditolak peramban: antar-tab tidak terkoordinasi, sesi tab ini tetap jalan.
+  }
+}
+
+/** Satu tab pada satu waktu (Web Locks; hanya ada di HTTPS/localhost). Tanpa dukungan itu, langsung dijalankan. */
+function bergiliranAntarTab(kerja: () => Promise<void>): Promise<void> {
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks
+  return locks ? locks.request('simpeg-refresh', kerja) : kerja()
+}
 
 export type AuthFailureHandler = () => void
 
@@ -186,18 +211,28 @@ export function createApiClient(options: CreateApiClientOptions = {}): AxiosInst
   // Satu refresh in-flight untuk seluruh request yang 401 bersamaan.
   let refreshPromise: Promise<void> | null = null
 
-  const refreshOnce = (): Promise<void> => {
+  /**
+   * CR-360: tab lain bisa sudah memperbarui sesi sejak permintaan ini dikirim. Token lama yang dikirim lagi dibaca
+   * server sebagai pemakaian ulang dan mencabut SEMUA sesi akun, jadi permintaannya cukup diulang dengan cookie baru.
+   */
+  const refreshOnce = (dikirim: number): Promise<void> => {
     if (refreshPromise === null) {
       const refreshConfig: AxiosRequestConfig & { _isRefresh: boolean } = { _isRefresh: true }
-      refreshPromise = client
-        .post(REFRESH_PATH, null, refreshConfig)
-        .then(() => undefined)
-        .finally(() => {
-          refreshPromise = null
-        })
+      refreshPromise = bergiliranAntarTab(async () => {
+        if (refreshTerakhir() > dikirim) return
+        await client.post(REFRESH_PATH, null, refreshConfig)
+        catatRefresh()
+      }).finally(() => {
+        refreshPromise = null
+      })
     }
     return refreshPromise
   }
+
+  client.interceptors.request.use((config: RetriableConfig) => {
+    config._dikirim = Date.now()
+    return config
+  })
 
   client.interceptors.response.use(unwrapEnvelope, async (error: unknown) => {
     if (!axios.isAxiosError(error)) {
@@ -212,8 +247,10 @@ export function createApiClient(options: CreateApiClientOptions = {}): AxiosInst
         // Percobaan pertama: refresh lalu ulangi request SEKALI.
         config._retry = true
         try {
-          await refreshOnce()
-        } catch {
+          await refreshOnce(config._dikirim ?? Date.now())
+        } catch (galat) {
+          // Jaringan putus atau server galat: refresh token masih sah, jadi pengguna tidak dikeluarkan (CR-360).
+          if (isApiError(galat) && galat.status !== 401) return Promise.reject(galat)
           authFailureHandler()
           return Promise.reject(normalizeError(error))
         }

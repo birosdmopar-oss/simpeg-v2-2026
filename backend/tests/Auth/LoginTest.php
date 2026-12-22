@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace Tests\Auth;
 
 use App\Libraries\Auth\MockCaptchaVerifier;
+use App\Libraries\Auth\PasswordVerifier;
+use App\Models\Auth\PenggunaModel;
 use CodeIgniter\Test\FeatureTestTrait;
 use Config\Auth as AuthConfig;
+use Config\Services;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\AuthTestTrait;
 use Tests\Support\Database\Seeds\AuthSeeder;
@@ -36,6 +39,25 @@ final class LoginTest extends DatabaseTestCase
     {
         $this->clearAuthState();
         parent::tearDown();
+    }
+
+    /**
+     * CR-360: akun tidak ada, nonaktif, dan ber-hash MD5 tetap menjalankan satu pemeriksaan Argon2id tiruan.
+     */
+    public function testLoginGagalMenyamakanWaktuUntukAkunTanpaArgon2id(): void
+    {
+        $verifier = $this->getMockBuilder(PasswordVerifier::class)
+            ->setConstructorArgs([new PenggunaModel(), config(AuthConfig::class)])
+            ->onlyMethods(['samakanWaktu'])->getMock();
+        $verifier->expects($this->exactly(3))->method('samakanWaktu');
+
+        $this->db->table('pengguna')->where('nip', AuthSeeder::NIP_ARGON)->update(['status' => '0']);
+
+        foreach (['tidak.ada', AuthSeeder::NIP_ARGON, self::NIP] as $username) {
+            $this->clearAuthState();
+            Services::injectMock('passwordVerifier', $verifier);
+            $this->login($username, 'SalahSekali1')->assertStatus(401);
+        }
     }
 
     public function testLoginSuccessReturnsAccessTokenAndSetsHttpOnlyCookies(): void

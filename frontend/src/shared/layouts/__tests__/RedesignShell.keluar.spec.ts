@@ -20,6 +20,8 @@ import { authService } from '@/features/auth/services/auth.service'
 import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { Role } from '@/features/auth/types'
 
+import { useToast } from '@/shared/ui'
+
 import AppSidebar from '../AppSidebar.vue'
 import type { NavGroup } from '../nav.config'
 import RedesignShell from '../RedesignShell.vue'
@@ -111,6 +113,24 @@ describe('RedesignShell — keluar tanpa celah (CR-206)', () => {
     for (const nama of s.namaSelamaKeluar) expect(nama).toBe('Admin Uji')
     for (const dom of s.domSelamaKeluar) expect(dom).toEqual(s.navAwal)
     expect(authService.logout).toHaveBeenCalledTimes(1)
+  })
+
+  it('logout gagal (jaringan/500) → tetap di halaman, pesan + "Coba lagi" yang berhasil keluar (CR-360)', async () => {
+    const s = await pasangShell()
+    vi.mocked(authService.logout).mockRejectedValueOnce(new Error('jaringan putus'))
+    await s.wrapper.get('[data-testid="user-menu"]').trigger('click')
+    await flushPromises()
+    document.body.querySelector<HTMLElement>('[data-testid="nav-logout"]')?.click()
+    await flushPromises()
+    expect(useAuthStore().isAuthenticated).toBe(true)
+    expect(s.router.currentRoute.value.path).toBe('/pegawai')
+    expect(document.body.querySelector('[data-testid="shell-keluar"]')).toBeNull()
+    const pesan = useToast().items.value.at(-1)
+    expect(pesan?.message).toContain('Gagal keluar')
+
+    pesan?.action?.onClick()
+    await flushPromises()
+    expect(s.router.currentRoute.value.name).toBe('login')
   })
 
   it('klik Keluar dua kali selama proses → logout hanya sekali', async () => {

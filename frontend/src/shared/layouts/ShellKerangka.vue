@@ -27,7 +27,7 @@ import NotifikasiPushShell from '@/features/integrasi/components/NotifikasiPushS
 import PengingatCutiShell from '@/features/layanan/components/PengingatCutiShell.vue'
 import { resetPengingatCuti } from '@/features/layanan/composables/pengingatCuti'
 import { FASE_LONCENG, NOTIFIKASI_PENGAJUAN_ROLES, NOTIFIKASI_ROLES, resetRingkasanNotifikasi, useRingkasanNotifikasi } from '@/features/notifikasi'
-import { UiBreadcrumb, type Crumb } from '@/shared/ui'
+import { UiBreadcrumb, type Crumb, useToast } from '@/shared/ui'
 
 import AppSidebar from './AppSidebar.vue'
 import AppTopbar from './AppTopbar.vue'
@@ -292,6 +292,7 @@ function bukaNotifikasi(): void {
   void router.push('/notifikasi')
 }
 
+const toast = useToast()
 async function logout(): Promise<void> {
   if (sedangKeluar.value) return
   sedangKeluar.value = true
@@ -300,19 +301,24 @@ async function logout(): Promise<void> {
   void prefetchRute(router, { name: 'login' })
   try {
     await auth.logout()
+  } catch {
+    // CR-360: sesi di server belum berakhir, jadi pengguna tetap di halaman ini dan bisa mencoba lagi.
+    sedangKeluar.value = false
+    keluarManual = false
+    toast.error('Gagal keluar. Sesi Anda masih aktif di perangkat ini.', { action: { label: 'Coba lagi', onClick: () => void logout() } })
+    return
+  }
+  resetPengingatCuti()
+  resetRingkasanNotifikasi()
+  // CR-200 R1 (P2): posisi gulir menu + submenu terbuka tidak terbawa ke akun berikutnya di tab yang sama.
+  resetKeadaanSidebar()
+  try {
+    await router.push({ name: 'login' })
+  } catch {
+    // CR-206 R1-1: push gagal (chunk/guard) tidak dibiarkan menjadi penolakan tak tertangani; afterEach/onError di atas
+    // sudah menjadwalkan upaya ulang / pindah penuh ke login.
   } finally {
-    resetPengingatCuti()
-    resetRingkasanNotifikasi()
-    // CR-200 R1 (P2): posisi gulir menu + submenu terbuka tidak terbawa ke akun berikutnya di tab yang sama.
-    resetKeadaanSidebar()
-    try {
-      await router.push({ name: 'login' })
-    } catch {
-      // CR-206 R1-1: push gagal (chunk/guard) tidak dibiarkan menjadi penolakan tak tertangani; afterEach/onError di atas
-      // sudah menjadwalkan upaya ulang / pindah penuh ke login.
-    } finally {
-      sedangKeluar.value = false
-    }
+    sedangKeluar.value = false
   }
 }
 </script>
