@@ -39,22 +39,29 @@ const sedangUnduh = ref<'' | 'ringkas' | 'harian'>('')
 const perPageOpsi = PER_PAGE_LAPORAN.map((n) => ({ value: String(n), label: String(n) }))
 const judulBulan = computed(() => labelBulan(filter.bulan))
 
+/** CR-363: hanya permintaan terbaru yang boleh menulis hasil, galat, dan tanda memuat. */
+let token = 0
+
 async function muat(): Promise<void> {
+  const saya = ++token
   memuat.value = true
   failure.value = null
   try {
-    daftar.value = await rekapKehadiranService.daftar({
+    const hasil = await rekapKehadiranService.daftar({
       bulan: param.value.bulan,
       unit_satker: param.value.unit_satker,
       jenis_pegawai: param.value.jenis_pegawai,
       page: filter.page,
       per_page: filter.perPage,
     })
+    if (saya !== token) return
+    daftar.value = hasil
   } catch (err) {
+    if (saya !== token) return
     daftar.value = null
     failure.value = describeApiError(err).message
   } finally {
-    memuat.value = false
+    if (saya === token) memuat.value = false
   }
 }
 

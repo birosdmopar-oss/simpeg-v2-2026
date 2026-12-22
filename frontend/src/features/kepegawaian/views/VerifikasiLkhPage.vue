@@ -16,6 +16,7 @@ import { useRoute, useRouter } from 'vue-router'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
+import { mundurBilaKosong } from '@/shared/composables/useMuatDaftar'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
 import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiSelect, UiTabs, UiTableSkeleton, useToast } from '@/shared/ui'
 
@@ -73,7 +74,10 @@ async function muat(): Promise<void> {
     const hasil = tab.value === 'verifikasi'
       ? await lkhService.verifikasi({ page: page.value, per_page: PER_PAGE, status: statusVerif.value })
       : await lkhService.list({ page: page.value, per_page: PER_PAGE })
-    if (saya === token) data.value = hasil
+    if (saya !== token) return
+    if (mundurBilaKosong(page, { jumlah: hasil.items.length, total: hasil.meta.total, perPage: PER_PAGE })) return
+    data.value = hasil
+    notice.value = null
   } catch (e) {
     if (saya !== token) return
     data.value = null
@@ -92,12 +96,19 @@ onMounted(async () => {
 })
 
 // CR-324 (N4): ganti tab dari halaman > 1 dulu = 2 request (watch tab + watch page); kini halaman direset sinkron dan
-// satu pemantau gabungan memuat sekali. Status verifikasi tetap tidak mereset halaman (seperti sebelumnya).
+// satu pemantau gabungan memuat sekali. CR-363: ganti Status juga kembali ke halaman 1.
 watch(
   tab,
   () => {
     if (page.value !== 1) page.value = 1
     notice.value = null
+  },
+  { flush: 'sync' },
+)
+watch(
+  statusVerif,
+  () => {
+    if (page.value !== 1) page.value = 1
   },
   { flush: 'sync' },
 )

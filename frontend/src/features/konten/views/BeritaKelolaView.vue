@@ -16,6 +16,7 @@ import { isApiError } from '@/lib/axios'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
+import { mundurBilaKosong } from '@/shared/composables/useMuatDaftar'
 import type { SelectOption } from '@/shared/ui'
 import { UiButton, UiCard, UiFormDialog, UiNotice, UiSelect, UiStateMessage, UiTableSkeleton, tipeStateGalat, useToast } from '@/shared/ui'
 
@@ -78,21 +79,28 @@ function fmt(v: string): string {
 }
 const pesan = (e: unknown, c: string): string => (isApiError(e) ? e.message : c)
 
+/** CR-363: hanya permintaan terbaru yang boleh menulis hasil, galat, dan tanda memuat. */
+let token = 0
+
 async function load(): Promise<void> {
+  const saya = ++token
   loading.value = true
   error.value = ''
   offline.value = false
   try {
     const r = await beritaKelolaService.list({ page: page.value, per_page: perPage, status: statusFilter.value || undefined })
+    if (saya !== token) return
+    if (mundurBilaKosong(page, { jumlah: r.items.length, total: r.total, perPage })) return await load()
     items.value = r.items
     total.value = r.total
     dimuat.value = true
   } catch (e) {
+    if (saya !== token) return
     dimuat.value = false
     error.value = pesan(e, 'Gagal memuat berita.')
     offline.value = tipeStateGalat(e) === 'offline'
   } finally {
-    loading.value = false
+    if (saya === token) loading.value = false
   }
 }
 

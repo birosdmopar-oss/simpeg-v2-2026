@@ -13,6 +13,7 @@ import { onMounted, ref, watch } from 'vue'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
+import { mundurBilaKosong } from '@/shared/composables/useMuatDaftar'
 import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiTableSkeleton, useToast } from '@/shared/ui'
 
 import { describeApiError } from '../services/apiErrors'
@@ -52,6 +53,7 @@ async function muat(): Promise<void> {
   try {
     const hasil = await lkhService.list({ page: page.value, per_page: PER_PAGE, nip: props.nip })
     if (saya !== token) return
+    if (mundurBilaKosong(page, { jumlah: hasil.items.length, total: hasil.meta.total, perPage: PER_PAGE })) return
     data.value = hasil
     if (notice.value) notice.value = null
   } catch (e) {

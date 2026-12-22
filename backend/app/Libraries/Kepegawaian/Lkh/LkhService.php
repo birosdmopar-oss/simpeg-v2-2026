@@ -20,8 +20,11 @@ use App\Libraries\Pdf\Pdf;
 use App\Libraries\Waktu\StempelUtc;
 use App\Models\Kepegawaian\LkhModel;
 use CodeIgniter\Database\BaseConnection;
+use CodeIgniter\Database\ResultInterface;
 use CodeIgniter\I18n\Time;
 use DateTimeImmutable;
+use RuntimeException;
+use Throwable;
 
 /**
  * B-12b Laporan Kerja Harian (WS-2 M5 MAKE-013) — service di luar engine, tabel `riwayat_lckh`.
@@ -90,6 +93,8 @@ final class LkhService implements LkhServiceInterface
         3 => ['id_atasan_es_4', 'id_atasan_es_4_koord'],
         4 => [],
     ];
+
+    public const PESAN_BERUBAH = 'Laporan ini baru saja berubah. Muat ulang halaman, lalu periksa kembali sebelum melanjutkan.';
 
     public function __construct(
         private readonly ?BaseConnection $db = null,
@@ -263,8 +268,7 @@ final class LkhService implements LkhServiceInterface
             $param['status'] = self::MENUNGGU;
         }
 
-        $model = new LkhModel($this->db());
-        $model->withActor($auth, static fn () => $model->update($id, $param));
+        $this->simpanTerkunci($auth, $lama, $param);
 
         // F6-13 (Fase 6 MAKE-066): perubahan yang kembali menunggu → push web ke atasan [K `L_lkh.php:540-543`].
         if (($param['status'] ?? null) === self::MENUNGGU) {
@@ -287,8 +291,7 @@ final class LkhService implements LkhServiceInterface
 
         $this->wajibTerbuka($auth, $row, LkhAturan::batasHapus(TanggalBisnis::hariIni()), [self::MENUNGGU, self::DISETUJUI], 'menghapus', true);
 
-        $model = new LkhModel($this->db());
-        $model->withActor($auth, static fn () => $model->update($id, ['status' => self::DIHAPUS, 'updated_by' => $auth->idPengguna()]));
+        $this->simpanTerkunci($auth, $row, ['status' => self::DIHAPUS, 'updated_by' => $auth->idPengguna()]);
 
         return ['deleted' => true, 'id' => $id];
     }
@@ -320,14 +323,13 @@ final class LkhService implements LkhServiceInterface
             throw new ValidationException('Validasi gagal.', $errors);
         }
 
-        $model = new LkhModel($this->db());
-        $model->withActor($auth, static fn () => $model->update($id, [
+        $this->simpanTerkunci($auth, $row, [
             'status'      => $status,
             'catatan'     => $catatan === '' ? null : $catatan,
             'approved_by' => $auth->idPengguna(),
             'updated_by'  => $auth->idPengguna(),
             'show_notif'  => 1,
-        ]));
+        ]);
         // F6-13 (Fase 6 MAKE-066): hasil verifikasi → push web ke pegawai [K `L_lkh.php:1065-1067`].
         (new \App\Libraries\Push\AntrePushRiwayat())->antre(2, 'lkh', $id, [self::DISETUJUI => 'Disetujui', self::DITOLAK => 'Ditolak'][$status] ?? 'Butuh Revisi');
         // F6-13 (review MAKE-066 P1): push Android ke pegawai [K `L_lkh.php:1071-1140`].
@@ -745,6 +747,44 @@ final class LkhService implements LkhServiceInterface
         }
 
         return $row;
+    }
+
+    /**
+     * CR-363: kunci baris dan pastikan isinya masih sama dengan yang diperiksa pemanggil, lalu simpan. Perubahan pegawai
+     * dan keputusan atasan yang bersamaan tidak saling menimpa.
+     *
+     * @param array<string, mixed> $dilihat baris yang sudah diperiksa
+     * @param array<string, mixed> $param
+     */
+    private function simpanTerkunci(AuthContext $auth, array $dilihat, array $param): void
+    {
+        $db = $this->db();
+        $id = (int) $dilihat['id_riwayat_lckh'];
+        $db->transBegin();
+
+        try {
+            $hasil = $db->query('SELECT * FROM ' . $db->prefixTable('riwayat_lckh') . ' WHERE id_riwayat_lckh = ? FOR UPDATE', [$id]);
+            $kini  = $hasil instanceof ResultInterface ? $hasil->getRowArray() : null;
+
+            if ($kini === null || array_intersect_key($dilihat, $kini) != $kini) {
+                throw ValidationException::forField('status', self::PESAN_BERUBAH);
+            }
+
+            $model = new LkhModel($db);
+            $model->withActor($auth, static fn () => $model->update($id, $param));
+
+            if ($db->transStatus() === false) {
+                throw new RuntimeException('Laporan kerja harian gagal disimpan.');
+            }
+
+            $db->transCommit();
+        } catch (Throwable $e) {
+            $db->transRollback();
+
+            throw $e;
+        } finally {
+            $db->resetTransStatus();
+        }
     }
 
     /**

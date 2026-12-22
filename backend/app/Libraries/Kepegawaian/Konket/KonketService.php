@@ -19,6 +19,7 @@ use App\Libraries\ListQuery;
 use App\Models\Kepegawaian\KonketModel;
 use CodeIgniter\Database\BaseBuilder;
 use CodeIgniter\Database\BaseConnection;
+use CodeIgniter\Database\ResultInterface;
 use CodeIgniter\HTTP\Files\UploadedFile;
 use CodeIgniter\I18n\Time;
 use Config\Konket;
@@ -80,6 +81,8 @@ final class KonketService implements KonketServiceInterface
 
     /** @var list<string> */
     public const EKSTENSI = ['jpg', 'jpeg', 'png', 'gif', 'pdf', 'xls', 'xlsx', 'doc', 'docx'];
+
+    public const PESAN_BERUBAH = 'Data konfirmasi ketidakhadiran ini baru saja berubah. Muat ulang halaman, lalu periksa kembali sebelum melanjutkan.';
 
     public function __construct(
         private readonly ?BaseConnection $db = null,
@@ -242,12 +245,16 @@ final class KonketService implements KonketServiceInterface
 
         // Dinas gabungan: induk + semua peserta dihapus bersama (legacy delete :897-925).
         $idInduk = $row['id_parent'] !== null ? (int) $row['id_parent'] : $id;
-        $ids     = $this->dinasGabungan($row)
-            ? array_merge([$idInduk], array_map('intval', array_column($this->db()->table('absen_ijin')->select('id')->where('id_parent', $idInduk)->where('status !=', self::HAPUS)->get()->getResultArray(), 'id')))
-            : [$id];
+        $ids     = [$id];
 
         $model = new KonketModel($this->db());
-        $this->transaksi(function () use ($model, $auth, $ids): void {
+        $this->transaksi(function () use ($model, $auth, $row, $idInduk, &$ids): void {
+            $this->kunciTetap($row);
+
+            if ($this->dinasGabungan($row)) {
+                $ids = array_merge([$idInduk], $this->idPeserta($idInduk));
+            }
+
             foreach ($ids as $idHapus) {
                 $model->withActor($auth, static fn () => $model->update($idHapus, ['status' => self::HAPUS, 'updated_by' => $auth->idPengguna()]));
             }
@@ -311,14 +318,11 @@ final class KonketService implements KonketServiceInterface
             $param['show_ua_deputi'] = 1;
         }
 
-        $ids = [$id];
-
-        if ($this->dinasGabungan($row)) {
-            $ids = array_merge($ids, array_map('intval', array_column($this->db()->table('absen_ijin')->select('id')->where('id_parent', $id)->where('status !=', self::HAPUS)->get()->getResultArray(), 'id')));
-        }
-
         $model = new KonketModel($this->db());
-        $this->transaksi(function () use ($model, $auth, $ids, $param): void {
+        $this->transaksi(function () use ($model, $auth, $id, $row, $param): void {
+            $this->kunciTetap($row);
+            $ids = $this->dinasGabungan($row) ? array_merge([$id], $this->idPeserta($id)) : [$id];
+
             foreach ($ids as $idProses) {
                 $model->withActor($auth, static fn () => $model->update($idProses, $param));
             }
@@ -568,6 +572,10 @@ final class KonketService implements KonketServiceInterface
         $db->transBegin();
 
         try {
+            if ($lama !== null) {
+                $this->kunciTetap($lama);
+            }
+
             if ($berkas !== null) {
                 $param['file_bukti'] = $kolom->simpan($berkas, self::aturanBerkas(), 'absen_ijin', 'file_bukti', 'file_bukti');
                 $kolom->hapus($lama['file_bukti'] ?? null, 'absen_ijin', 'file_bukti');
@@ -630,6 +638,31 @@ final class KonketService implements KonketServiceInterface
         foreach ($lama as $idLama) {
             $model->withActor($auth, static fn () => $model->update($idLama, ['status' => self::HAPUS, 'updated_by' => $auth->idPengguna()]));
         }
+    }
+
+    /**
+     * CR-363: kunci baris di dalam transaksi dan pastikan isinya masih sama dengan yang diperiksa pemanggil, supaya
+     * perubahan pegawai dan keputusan admin yang bersamaan tidak saling menimpa.
+     *
+     * @param array<string, mixed> $dilihat
+     */
+    private function kunciTetap(array $dilihat): void
+    {
+        $db    = $this->db();
+        $hasil = $db->query('SELECT * FROM ' . $db->prefixTable('absen_ijin') . ' WHERE id = ? FOR UPDATE', [(int) $dilihat['id']]);
+        $kini  = $hasil instanceof ResultInterface ? $hasil->getRowArray() : null;
+
+        if ($kini === null || array_intersect_key($dilihat, $kini) != $kini) {
+            throw ValidationException::forField('status', self::PESAN_BERUBAH);
+        }
+    }
+
+    /**
+     * @return list<int> id peserta dinas gabungan yang belum dihapus
+     */
+    private function idPeserta(int $idInduk): array
+    {
+        return array_map('intval', array_column($this->db()->table('absen_ijin')->select('id')->where('id_parent', $idInduk)->where('status !=', self::HAPUS)->get()->getResultArray(), 'id'));
     }
 
     /**

@@ -251,6 +251,15 @@ describe('SlipGajiPage — buka sekali & cetak', () => {
     expect(toastTeks()).toEqual([])
     expect(testid('buka-slip-dialog')).not.toBeNull()
     expect(testid('slip-kartu')).toBeNull()
+
+    // CR-363: dialog ditutup lalu dibuka lagi → galat percobaan sebelumnya hilang.
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(testid('buka-slip-dialog')).toBeNull()
+    ;(testid('slip-lihat') as HTMLButtonElement).click()
+    await flushPromises()
+    expect(testid('buka-slip-dialog')).not.toBeNull()
+    expect(testid('buka-slip-error')).toBeNull()
   })
 
   it('403 saat memuat daftar → pesan "tidak berhak"', async () => {

@@ -266,6 +266,20 @@ final class KonketTest extends DatabaseTestCase
         $this->assertSame((int) $row['id'], (int) $baris['id']);
     }
 
+    /**
+     * CR-363: isi yang berubah sesudah diperiksa (perubahan pegawai & keputusan admin bersamaan) → 422, tidak ditimpa.
+     */
+    public function testBarisYangBerubahSesudahDiperiksaDitolak(): void
+    {
+        $row     = $this->tambah($this->pegawai, $this->data('2026-10-05'));
+        $dilihat = (new \ReflectionMethod($this->svc(), 'baris'))->invoke($this->svc(), $row['id']);
+        $kunci   = new \ReflectionMethod($this->svc(), 'kunciTetap');
+
+        $kunci->invoke($this->svc(), $dilihat);
+        $this->db->table('absen_ijin')->where('id', $row['id'])->update(['status' => 'V']);
+        $this->assertErrors(['status'], fn () => $kunci->invoke($this->svc(), $dilihat));
+    }
+
     public function testProsesTolakWajibAlasanDanHanyaMenunggu(): void
     {
         $row = $this->tambah($this->pegawai, $this->data('2026-10-05'));

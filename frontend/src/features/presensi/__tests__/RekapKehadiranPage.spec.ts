@@ -200,6 +200,21 @@ describe('kosong tidak tampil sebelum data dimuat (CR-267)', () => {
     expect(w.get('[data-testid="rekap-kehadiran-kosong"] [data-ui="state-message"]').text()).toContain('Tidak ada data untuk filter ini.')
   })
 
+  it('CR-363: balasan lama yang datang belakangan tidak menimpa hasil terbaru', async () => {
+    const tunda: ((v: DaftarRes) => void)[] = []
+    svc.daftar.mockImplementation(() => new Promise((r) => tunda.push(r)))
+    const w = await mountTanpaTunggu()
+    await flushPromises()
+    w.findComponent({ name: 'FilterLaporanBar' }).vm.$emit('update:bulan', '2026-09')
+    await vi.waitFor(() => expect(tunda.length).toBe(2), { timeout: 2000 })
+    tunda[1]!(kosong())
+    await flushPromises()
+    tunda[0]!({ ...kosong(), total: 999 })
+    await flushPromises()
+    expect(w.find('[data-testid="rekap-kehadiran-kosong"]').exists()).toBe(true)
+    expect(w.text()).not.toContain('999')
+  })
+
   it('galat muat: tanpa teks kosong', async () => {
     svc.daftar.mockRejectedValue(new Error('x'))
     const w = await mountTanpaTunggu()

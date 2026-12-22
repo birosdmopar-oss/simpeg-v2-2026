@@ -106,7 +106,11 @@ function messageOf(err: unknown, fallback: string): string {
   return isApiError(err) ? err.message : fallback
 }
 
+/** CR-363: hanya permintaan terbaru yang boleh menulis hasil, galat, dan tanda memuat. */
+let token = 0
+
 async function load(): Promise<void> {
+  const saya = ++token
   loading.value = true
   error.value = ''
   offline.value = false
@@ -118,21 +122,24 @@ async function load(): Promise<void> {
       page: page.value,
       per_page: perPage,
     })
+    if (saya !== token) return
     const lastPage = Math.max(1, Math.ceil(result.total / perPage))
     if (result.items.length === 0 && result.total > 0 && page.value > lastPage) {
       page.value = lastPage
-      loading.value = false
       await load()
       return
     }
     items.value = result.items
     total.value = result.total
   } catch (err) {
+    if (saya !== token) return
     error.value = messageOf(err, 'Gagal memuat hari libur.')
     offline.value = tipeStateGalat(err) === 'offline'
   } finally {
-    loading.value = false
-    firstLoad.value = false
+    if (saya === token) {
+      loading.value = false
+      firstLoad.value = false
+    }
   }
 }
 

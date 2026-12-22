@@ -19,7 +19,7 @@ import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiTab
 
 import PenugasanFormDialog from '../components/PenugasanFormDialog.vue'
 import { LABEL_PENUGASAN } from '../penugasan.config'
-import { useMuatDaftar } from '@/shared/composables/useMuatDaftar'
+import { mundurBilaKosong, useMuatDaftar } from '@/shared/composables/useMuatDaftar'
 import { describeApiError } from '../services/apiErrors'
 import { penugasanService } from '../services/penugasan.service'
 import type { JenisPenugasan, PenugasanItem, PenugasanListResponse } from '../types'
@@ -56,7 +56,9 @@ async function muat(): Promise<void> {
   memuat.value = true
   try {
     const hasil = await penugasanService.list(jenis.value, { page: page.value, per_page: PER_PAGE, search: pemuat.cariBerlaku.value })
-    if (pemuat.terkini(saya)) data.value = hasil
+    if (!pemuat.terkini(saya)) return
+    if (mundurBilaKosong(page, { jumlah: hasil.items.length, total: hasil.meta.total, perPage: PER_PAGE })) return
+    data.value = hasil
   } catch (e) {
     if (!pemuat.terkini(saya)) return
     data.value = null

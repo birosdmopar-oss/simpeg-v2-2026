@@ -60,17 +60,23 @@ function filter(): LogIntegrasiFilter {
   }
 }
 
+/** CR-363: hanya permintaan terbaru yang boleh menulis hasil, galat, dan tanda memuat. */
+let token = 0
+
 async function load(): Promise<void> {
+  const saya = ++token
   loading.value = true
   error.value = ''
   fieldErrors.value = {}
   try {
     const hasil = await logIntegrasiService.list(filter())
+    if (saya !== token) return
     items.value = hasil.items
     total.value = hasil.total
     layananTersedia.value = hasil.layanan_tersedia
     dimuat.value = true
   } catch (err) {
+    if (saya !== token) return
     dimuat.value = false
     items.value = []
     total.value = 0
@@ -81,7 +87,7 @@ async function load(): Promise<void> {
       error.value = isApiError(err) ? err.message : 'Gagal memuat log integrasi.'
     }
   } finally {
-    loading.value = false
+    if (saya === token) loading.value = false
   }
 }
 

@@ -19,7 +19,7 @@ import RedesignShell from '@/shared/layouts/RedesignShell.vue'
 import { UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiSelect, UiTextField, UiTableSkeleton, useToast } from '@/shared/ui'
 
 import KonketFormDialog from '../components/KonketFormDialog.vue'
-import { useMuatDaftar } from '@/shared/composables/useMuatDaftar'
+import { mundurBilaKosong, useMuatDaftar } from '@/shared/composables/useMuatDaftar'
 import { describeApiError } from '../services/apiErrors'
 import { simpanBerkas } from '../services/berkasUnduhan'
 import { konketService } from '../services/konket.service'
@@ -63,6 +63,7 @@ async function muat(): Promise<void> {
   try {
     const hasil = await konketService.list({ page: page.value, per_page: PER_PAGE, search: pemuat.cariBerlaku.value, status: status.value, ds: ds.value, de: de.value })
     if (!pemuat.terkini(saya)) return
+    if (mundurBilaKosong(page, { jumlah: hasil.items.length, total: hasil.meta.total, perPage: PER_PAGE })) return
     data.value = hasil
     if (hasil.rentang && !ds.value) {
       rentangDariServer = true

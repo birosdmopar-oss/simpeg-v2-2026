@@ -15,6 +15,17 @@
  */
 import { onBeforeUnmount, ref, watch, type Ref, type WatchSource } from 'vue'
 
+/**
+ * CR-363: halaman terakhir yang sudah habis (baris terakhirnya dihapus/diproses) → mundur ke halaman terakhir yang masih
+ * berisi. `true` = `page` diubah; pemantau halaman (atau pemanggil) yang memuat ulang.
+ */
+export function mundurBilaKosong(page: Ref<number>, hasil: { jumlah: number; total: number; perPage: number }): boolean {
+  const terakhir = Math.max(1, Math.ceil(hasil.total / hasil.perPage))
+  if (hasil.jumlah > 0 || page.value <= terakhir) return false
+  page.value = terakhir
+  return true
+}
+
 export interface OpsiMuatDaftar {
   page: Ref<number>
   filter?: WatchSource[]

@@ -9,6 +9,7 @@ use App\Exceptions\ForbiddenException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Libraries\Auth\AuthContext;
+use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use App\Libraries\Kepegawaian\Scope\PegawaiScope;
 use App\Libraries\ListQuery;
 use App\Libraries\Presensi\SlipGaji\PencocokanNama;
@@ -128,8 +129,8 @@ final class DataPresensiService
 
             foreach (['tgl_mulai' => '>=', 'tgl_akhir' => '<='] as $f => $op) {
                 if ($q->filled($f)) {
-                    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $q->string($f)) !== 1) {
-                        throw ValidationException::forField($f, 'Format tanggal harus YYYY-MM-DD.');
+                    if (! TanggalBisnis::valid($q->string($f))) {
+                        throw ValidationException::forField($f, 'Tanggal tidak valid. Gunakan format YYYY-MM-DD.');
                     }
 
                     $b->where("d.tgl {$op}", $q->string($f));

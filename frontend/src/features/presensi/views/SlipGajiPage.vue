@@ -9,7 +9,7 @@
  */
 // CR-280: ikon keadaan mengikuti Figma B-01 — kaca pembesar (belum tersedia), pindai (sudah dibuka), dokumen (tersedia).
 import { FileText, Printer, ScanFace, Search } from 'lucide-vue-next'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
@@ -35,6 +35,10 @@ const dialog = ref(false)
 const membuka = ref(false)
 const galatBuka = ref('')
 const mencetak = ref(false)
+// CR-363: galat percobaan sebelumnya tidak ikut tampil saat dialog dibuka lagi.
+watch(dialog, (v) => {
+  if (v) galatBuka.value = ''
+})
 // CR-285 (keputusan Horii 14-12): hasil aksi (Cetak PDF, 422 saat Buka slip) lewat toast; `failure` hanya untuk galat muat.
 const toast = useToast()
 

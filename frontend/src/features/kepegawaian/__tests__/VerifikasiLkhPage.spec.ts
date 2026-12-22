@@ -17,7 +17,7 @@ import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTest
 import { lkhService } from '../services/lkh.service'
 import type { LkhItem } from '../types'
 import VerifikasiLkhPage from '../views/VerifikasiLkhPage.vue'
-import { UiPagination, useToast } from '@/shared/ui'
+import { UiPagination, UiSelect, useToast } from '@/shared/ui'
 
 const svc = vi.mocked(lkhService)
 const q = <T extends Element = HTMLElement>(sel: string) => document.body.querySelector<T>(sel)
@@ -216,5 +216,38 @@ describe('VerifikasiLkhPage — CR-324 (N4)', () => {
     await flushPromises()
     expect(svc.verifikasi).not.toHaveBeenCalled()
     expect(svc.list.mock.calls).toEqual([[expect.objectContaining({ page: 1 })]])
+  })
+})
+
+describe('VerifikasiLkhPage — CR-363', () => {
+  const respons = (items: LkhItem[], total: number) => ({ items, meta: { page: 1, per_page: 20, total } })
+
+  it('ganti Status dari halaman 2 → satu request halaman 1', async () => {
+    svc.verifikasi.mockResolvedValue(respons([baris(2)], 60))
+    const w = await mountPage('?tab=verifikasi')
+    w.findComponent(UiPagination).vm.$emit('update:page', 2)
+    await flushPromises()
+    svc.verifikasi.mockClear()
+    w.findComponent(UiSelect).vm.$emit('update:modelValue', '1')
+    await flushPromises()
+    expect(svc.verifikasi.mock.calls).toEqual([[expect.objectContaining({ page: 1 })]])
+  })
+
+  it('halaman terakhir habis setelah diproses → mundur ke halaman yang masih berisi', async () => {
+    svc.verifikasi.mockImplementation((async (p: { page: number }) => respons(p.page === 2 ? [] : [baris(1)], p.page === 2 ? 20 : 21)) as never)
+    const w = await mountPage('?tab=verifikasi')
+    w.findComponent(UiPagination).vm.$emit('update:page', 2)
+    await flushPromises()
+    expect(svc.verifikasi.mock.calls.map(([p]) => (p as { page: number }).page)).toEqual([1, 2, 1])
+    expect(q('[data-testid="lkh-row-1"]')).not.toBeNull()
+  })
+
+  it('pesan galat hilang setelah muat berhasil', async () => {
+    svc.verifikasi.mockRejectedValueOnce({ status: 500, message: 'x', errors: null, isNetworkError: false })
+    const w = await mountPage('?tab=verifikasi')
+    expect(q('[data-testid="lkh-notice"]')).not.toBeNull()
+    w.findComponent(UiSelect).vm.$emit('update:modelValue', '1')
+    await flushPromises()
+    expect(q('[data-testid="lkh-notice"]')).toBeNull()
   })
 })

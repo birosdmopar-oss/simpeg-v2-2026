@@ -35,7 +35,11 @@ const mengunduh = ref('')
 const tahunIni = new Date().getFullYear()
 const opsiTahun: SelectOption[] = Array.from({ length: 15 }, (_, i) => ({ value: String(tahunIni - i), label: String(tahunIni - i) }))
 
+/** CR-363: hanya permintaan terbaru yang boleh menulis hasil, galat, dan tanda memuat. */
+let token = 0
+
 async function load(): Promise<void> {
+  const saya = ++token
   loading.value = true
   error.value = ''
   try {
@@ -46,14 +50,16 @@ async function load(): Promise<void> {
       jenis: jenis.value || undefined,
       tahun: tahun.value || undefined,
     })
+    if (saya !== token) return
     items.value = r.items
     total.value = r.total
     dimuat.value = true
   } catch (e) {
+    if (saya !== token) return
     dimuat.value = false
     error.value = isApiError(e) ? e.message : 'Gagal memuat kamus kepegawaian.'
   } finally {
-    loading.value = false
+    if (saya === token) loading.value = false
   }
 }
 

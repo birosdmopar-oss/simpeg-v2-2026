@@ -64,6 +64,8 @@ async function muat(nipTuju: string = nipAktif, bulanTuju: string = bulan.value)
   if (!POLA_BULAN.test(bulanTuju) || nipTuju === '') return
   const saya = ++token
   memuat.value = true
+  // CR-363: laporan bulan/NIP lama tidak ditampilkan di bawah pilihan baru; Unduh PDF ikut nonaktif selama memuat.
+  data.value = null
   galat.value = ''
   try {
     const hasil = await laporanTukinService.laporan(nipTuju, bulanTuju)

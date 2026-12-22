@@ -16,7 +16,7 @@ import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsSha
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
 import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiSelect, UiStateMessage, UiTableSkeleton, UiTextField, useToast } from '@/shared/ui'
 
-import { useMuatDaftar } from '@/shared/composables/useMuatDaftar'
+import { mundurBilaKosong, useMuatDaftar } from '@/shared/composables/useMuatDaftar'
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 
 import PenyesuaianTukinFormDialog from '../components/PenyesuaianTukinFormDialog.vue'
@@ -61,6 +61,7 @@ async function muat(): Promise<void> {
       per_page: PER_PAGE,
     })
     if (!pemuat.terkini(saya)) return
+    if (mundurBilaKosong(page, { jumlah: hasil.items.length, total: hasil.total, perPage: PER_PAGE })) return
     daftar.value = hasil
   } catch (err) {
     if (!pemuat.terkini(saya)) return

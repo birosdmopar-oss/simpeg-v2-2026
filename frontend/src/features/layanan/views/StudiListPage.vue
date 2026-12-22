@@ -71,18 +71,25 @@ const tabItems = computed<TabItem[]>(() => {
   return out
 })
 
+/** CR-363: hanya permintaan terbaru yang boleh menulis hasil, galat, dan tanda memuat. */
+let token = 0
+
 async function muat(): Promise<void> {
+  const saya = ++token
   memuat.value = true
   galat.value = null
   try {
-    hasil.value = await service.list({ mode: tab.value, search: search.value, page: page.value, per_page: PER_PAGE, ...(tab.value === 'admin' && status.value !== '' ? { status: status.value } : {}) })
+    const r = await service.list({ mode: tab.value, search: search.value, page: page.value, per_page: PER_PAGE, ...(tab.value === 'admin' && status.value !== '' ? { status: status.value } : {}) })
+    if (saya !== token) return
+    hasil.value = r
     // CR-251 R1 F-1: angka tab hanya dari daftar tanpa pencarian (pola CutiPage).
-    if (tab.value === 'pic' && search.value.trim() === '') jumlahPic.value = hasil.value.total
+    if (tab.value === 'pic' && search.value.trim() === '') jumlahPic.value = r.total
   } catch (err) {
+    if (saya !== token) return
     hasil.value = null
     galat.value = { tipe: tipeStateGalat(err), pesan: describeApiError(err).message }
   } finally {
-    memuat.value = false
+    if (saya === token) memuat.value = false
   }
 }
 

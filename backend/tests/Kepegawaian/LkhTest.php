@@ -208,6 +208,20 @@ final class LkhTest extends DatabaseTestCase
         $this->assertErrors(['nip_atasan'], fn () => $this->tambah($this->pegawai, '2026-10-09'));
     }
 
+    /**
+     * CR-363: isi yang berubah sesudah diperiksa (perubahan pegawai & keputusan atasan bersamaan) → 422, tidak ditimpa.
+     */
+    public function testBarisYangBerubahSesudahDiperiksaTidakDitimpa(): void
+    {
+        $a       = $this->tambah($this->pegawai, '2026-10-12');
+        $dilihat = $this->db->table('riwayat_lckh')->where('id_riwayat_lckh', $a['id'])->get()->getRowArray();
+        $simpan  = new \ReflectionMethod($this->svc(), 'simpanTerkunci');
+
+        $this->db->table('riwayat_lckh')->where('id_riwayat_lckh', $a['id'])->update(['status' => 3, 'catatan' => 'Rinci output']);
+        $this->assertErrors(['status'], fn () => $simpan->invoke($this->svc(), $this->atasan, $dilihat, ['status' => 1]));
+        $this->assertSame('3', (string) $this->db->table('riwayat_lckh')->where('id_riwayat_lckh', $a['id'])->get()->getRowArray()['status']);
+    }
+
     public function testVerifikasiAtasanSetujuiTolakRevisi(): void
     {
         $a = $this->tambah($this->pegawai, '2026-10-12');

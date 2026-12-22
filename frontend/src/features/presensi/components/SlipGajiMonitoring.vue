@@ -118,18 +118,25 @@ function aksiBaris(row: SlipMonitoring): RowAction[] {
   ]
 }
 
+/** CR-363: rincian slip yang diminta terakhir; balasan slip sebelumnya diabaikan (hasil `null` tanpa galat). */
+let tokenDetail = 0
+
 async function ambilDetail(row: SlipMonitoring): Promise<SlipAdmin | null> {
+  const saya = ++tokenDetail
   memuatDetail.value = true
   galatDetail.value = ''
   slip.value = null
   try {
-    slip.value = await slipGajiAdminService.detail(row.id)
-    return slip.value
+    const hasilDetail = await slipGajiAdminService.detail(row.id)
+    if (saya !== tokenDetail) return null
+    slip.value = hasilDetail
+    return hasilDetail
   } catch (err) {
+    if (saya !== tokenDetail) return null
     galatDetail.value = describeApiError(err).message
     return null
   } finally {
-    memuatDetail.value = false
+    if (saya === tokenDetail) memuatDetail.value = false
   }
 }
 
@@ -151,7 +158,7 @@ async function onAksi(row: SlipMonitoring, key: string): Promise<void> {
   } else if (key === 'edit') {
     const d = await ambilDetail(row)
     if (d) koreksiOpen.value = true
-    else toast.error(galatDetail.value)
+    else if (galatDetail.value) toast.error(galatDetail.value)
   } else if (key === 'cetak') {
     await cetak(row.id, row.nip, row.periode)
   } else if (key === 'buka-ulang') {

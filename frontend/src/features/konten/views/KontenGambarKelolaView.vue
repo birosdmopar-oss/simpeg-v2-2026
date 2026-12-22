@@ -20,6 +20,7 @@ import { isApiError } from '@/lib/axios'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
+import { mundurBilaKosong } from '@/shared/composables/useMuatDaftar'
 import type { SelectOption } from '@/shared/ui'
 import { UiButton, UiCard, UiFormDialog, UiNotice, UiSelect, UiStateMessage, UiTableSkeleton, UiTooltip, tipeStateGalat, useToast } from '@/shared/ui'
 
@@ -97,21 +98,28 @@ function pesan(e: unknown, cadangan: string): string {
   return isApiError(e) ? e.message : cadangan
 }
 
+/** CR-363: hanya permintaan terbaru yang boleh menulis hasil, galat, dan tanda memuat. */
+let token = 0
+
 async function load(): Promise<void> {
+  const saya = ++token
   loading.value = true
   error.value = ''
   offline.value = false
   try {
     const r = await svc.value.list({ page: page.value, per_page: perPage, status: statusFilter.value || undefined })
+    if (saya !== token) return
+    if (mundurBilaKosong(page, { jumlah: r.items.length, total: r.total, perPage })) return await load()
     items.value = r.items
     total.value = r.total
     dimuat.value = true
   } catch (e) {
+    if (saya !== token) return
     dimuat.value = false
     error.value = pesan(e, `Gagal memuat ${nama.value.toLowerCase()}.`)
     offline.value = tipeStateGalat(e) === 'offline'
   } finally {
-    loading.value = false
+    if (saya === token) loading.value = false
   }
 }
 
