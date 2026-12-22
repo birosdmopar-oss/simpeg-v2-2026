@@ -40,7 +40,7 @@ abstract class KontenGambarController extends ApiController
         return $this->respondSuccess($data, 201);
     }
 
-    /** Multipart tidak terurai di PUT PHP → ubah lewat POST ke id (FE mengirim `_method=PUT`, diabaikan). */
+    /** Multipart tidak terurai di PUT PHP → ubah lewat POST ke id tanpa `_method` (dengan `_method=PUT` rute tidak ditemukan). */
     public function update(int|string $id): ResponseInterface
     {
         return $this->respondSuccess($this->service()->ubah($this->idValid($id), $this->payload(), $this->request->getFile('berkas'), $this->idPengguna()));

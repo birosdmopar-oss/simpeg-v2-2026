@@ -72,9 +72,8 @@ export function kelolaService(jenis: JenisKontenGambar) {
     },
     /** Gambar opsional saat ubah: tanpa berkas, gambar lama dipertahankan. */
     async update(id: string, form: KontenGambarForm, berkas: File | null): Promise<KontenGambarRow> {
-      const fd = toFormData(form, berkas, jenis)
-      fd.append('_method', 'PUT')
-      const { data } = await api.post<KontenGambarRowApi>(`${base}/${id}`, fd)
+      // Rute ubah = POST multipart; `_method=PUT` membuat server mencari rute PUT yang tidak ada → 404 (CR-353).
+      const { data } = await api.post<KontenGambarRowApi>(`${base}/${id}`, toFormData(form, berkas, jenis))
       kontenDiubah()
       return mapRow(data)
     },
