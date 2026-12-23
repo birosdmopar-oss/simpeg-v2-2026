@@ -6,19 +6,23 @@ permissions:
   contents: read
 jobs:
   ulang:
-    name: Putaran ${{ matrix.n }}
+    name: ${{ matrix.versi }} ${{ matrix.n }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         n: [1, 2, 3, 4, 5, 6, 7, 8]
+        versi: [lama, baru]
     defaults:
       run:
         working-directory: frontend
         shell: bash
     steps:
       - uses: actions/checkout@v5
+      - if: matrix.versi == 'baru'
+        working-directory: .
+        run: git fetch --depth=1 origin fix/make-104 && git checkout FETCH_HEAD -- frontend
       - uses: actions/setup-node@v5
         with:
           node-version: '24'
@@ -35,8 +39,8 @@ jobs:
             set -e
             if [ $kode -ne 0 ]; then
               gagal=1
-              isi=$(grep -vE 'Not implemented|^ *$|✓' "v$i.log" | grep -E -A14 'FAIL|Unhandled|Error:|Errors|Test Files|Tests ' | head -90 | cut -c1-260 | sed 's/%/%25/g' | awk '{printf "%s%%0A",$0}' || true)
-              echo "::error title=Vitest putaran ${{ matrix.n }}.$i kode $kode::$isi"
+              isi=$( (grep -nE -A6 'Unhandled|Closing rpc|This error originated|EnvironmentTeardown' "v$i.log" | head -45; grep -E '^ *(FAIL|Test Files|Tests |Errors )' "v$i.log" | sort -u | head -12; grep -c kosongkanCacheUlangTahun "v$i.log") | cut -c1-220 | sed 's/%/%25/g' | awk '{printf "%s%%0A",$0}' || true)
+              echo "::error title=Vitest ${{ matrix.versi }} ${{ matrix.n }}.$i kode $kode::$isi"
             fi
           done
           exit $gagal
