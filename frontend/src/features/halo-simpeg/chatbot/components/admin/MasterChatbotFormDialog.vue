@@ -2,21 +2,20 @@
 /**
  * Form tambah/ubah kategori atau tag chatbot (PRD Fase 8 v1.1 §7.10.4, `dev:V/form_kategori.php:41-50`): judul wajib; kategori
  * punya "Bubble Vanya" Ya/Tidak; status 1/2 hanya saat ubah (status awal 1). Keunikan judul ditegakkan BE (422, F8-40).
+ * CR-371: dialog V5 (`UiFormDialog`, label kiri).
  */
-import { X } from 'lucide-vue-next'
-import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
-import { computed, reactive, ref, watch } from 'vue'
+import { Save } from 'lucide-vue-next'
+import { computed, reactive, ref, useId, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import FormField from '@/shared/components/FormField.vue'
-import { FORM_ACTIONS_CLASS, FORM_ALERT_CLASS, FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
-import { UiButton, UiRadioGroup } from '@/shared/ui'
+import { FORM_INLINE_ALERT_CLASS, FORM_INLINE_CLASS } from '@/shared/components/formLayout'
+import { UiButton, UiFormDialog, UiRadioGroup } from '@/shared/ui'
 import { galatPerKolom } from '@/shared/utils/galatKolom'
 
+import { BARIS_FORM_CLASS } from '../../../tampilan'
 import { kategoriChatbotService, tagChatbotService } from '../../services/chatbot.service'
 import type { KategoriRow, StatusUbah, TagRow } from '../../types'
-import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
-import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 export type JenisMasterChatbot = 'kategori' | 'tag'
 
@@ -35,6 +34,7 @@ const STATUS = [
 ]
 
 const isEdit = computed(() => props.row !== null)
+const formId = `${useId()}-form`
 const form = reactive({ judul: '', bubble: '0', status: '1' })
 const submitting = ref(false)
 const submitted = ref(false)
@@ -90,44 +90,37 @@ async function onSubmit(): Promise<void> {
 </script>
 
 <template>
-  <UiDialogRoot :open="open" @update:open="emit('update:open', $event)">
-    <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <UiDialogContent
-        class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
-      >
-        <div class="mb-4 flex items-start justify-between">
-          <div>
-            <DialogTitle class="text-h5 font-semibold text-slate-900">{{ isEdit ? `Ubah ${NAMA[jenis]}` : `Tambah ${NAMA[jenis]}` }}</DialogTitle>
-            <DialogDescription class="text-sm text-slate-500">
-              {{ jenis === 'kategori' ? 'Kategori mengelompokkan QnA Vanya.' : 'Tag membantu Vanya mencocokkan pertanyaan.' }}
-            </DialogDescription>
-          </div>
-          <DialogClose class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Tutup">
-            <X class="h-5 w-5" />
-          </DialogClose>
+  <UiFormDialog
+    :open="open"
+    :title="`${isEdit ? 'Edit' : 'Tambah'} ${NAMA[jenis]}`"
+    :description="jenis === 'kategori' ? 'Kategori mengelompokkan QnA Vanya.' : 'Tag membantu Vanya mencocokkan pertanyaan.'"
+    size="md"
+    :tahan="submitting"
+    :testid="`chatbot-${jenis}-dialog`"
+    @update:open="emit('update:open', $event)"
+  >
+    <form :id="formId" :class="FORM_INLINE_CLASS" novalidate :data-testid="`chatbot-${jenis}-form`" @submit.prevent="onSubmit">
+      <p v-if="formError" :class="FORM_INLINE_ALERT_CLASS" role="alert">{{ formError }}</p>
+      <FormField v-model="form.judul" layout="inline" name="judul" :label="NAMA[jenis]" :placeholder="`Masukkan judul ${jenis}`" required :max-chars="MAKS[jenis]" :error="err('judul')" />
+      <div v-if="jenis === 'kategori'" :class="BARIS_FORM_CLASS" data-testid="chatbot-kategori-bubble">
+        <span class="mb-1 text-[0.8125rem] font-medium leading-5 text-v5-text sm:mb-0" aria-hidden="true">Bubble Vanya</span>
+        <div>
+          <UiRadioGroup v-model="form.bubble" name="tampil_bubble" label="Bubble Vanya" label-hidden :options="YA_TIDAK" />
+          <p class="mt-1 text-[0.8125rem] leading-5 text-v5-text-muted">Jika "Ya", kategori ini tampil sebagai bubble topik di chat Vanya (mis. Cuti, SIMPEG, Kinerja, MT).</p>
+          <p v-if="err('tampil_bubble')" class="mt-1 text-body2 text-danger" role="alert">{{ err('tampil_bubble') }}</p>
         </div>
-
-        <form :class="FORM_GRID_CLASS" novalidate :data-testid="`chatbot-${jenis}-form`" @submit.prevent="onSubmit">
-          <p v-if="formError" :class="FORM_ALERT_CLASS" role="alert">{{ formError }}</p>
-          <FormField v-model="form.judul" name="judul" :label="NAMA[jenis]" required :max-chars="MAKS[jenis]" :class="FORM_WIDE_CLASS" :error="err('judul')" />
-          <div v-if="jenis === 'kategori'" :class="FORM_WIDE_CLASS" data-testid="chatbot-kategori-bubble">
-            <UiRadioGroup v-model="form.bubble" name="tampil_bubble" label="Bubble Vanya" :options="YA_TIDAK" />
-            <p class="mt-1 text-caption text-slate-500">Jika "Ya", kategori ini tampil sebagai bubble topik di chat Vanya (mis. Cuti, SIMPEG, Kinerja, MT).</p>
-            <p v-if="err('tampil_bubble')" class="mt-1 text-body2 text-danger" role="alert">{{ err('tampil_bubble') }}</p>
-          </div>
-          <div v-if="isEdit" :class="FORM_WIDE_CLASS" :data-testid="`chatbot-${jenis}-status`">
-            <UiRadioGroup v-model="form.status" name="status" label="Status" :options="STATUS" />
-            <p v-if="err('status')" class="mt-1 text-body2 text-danger" role="alert">{{ err('status') }}</p>
-          </div>
-          <div :class="FORM_ACTIONS_CLASS">
-            <DialogClose as-child>
-              <UiButton variant="secondary" appearance="soft">Batal</UiButton>
-            </DialogClose>
-            <UiButton type="submit" :disabled="submitting">{{ submitting ? 'Menyimpan...' : 'Simpan' }}</UiButton>
-          </div>
-        </form>
-      </UiDialogContent>
-    </DialogPortal>
-  </UiDialogRoot>
+      </div>
+      <div v-if="isEdit" :class="BARIS_FORM_CLASS" :data-testid="`chatbot-${jenis}-status`">
+        <span class="mb-1 text-[0.8125rem] font-medium leading-5 text-v5-text sm:mb-0" aria-hidden="true">Status</span>
+        <div>
+          <UiRadioGroup v-model="form.status" name="status" label="Status" label-hidden :options="STATUS" />
+          <p v-if="err('status')" class="mt-1 text-body2 text-danger" role="alert">{{ err('status') }}</p>
+        </div>
+      </div>
+    </form>
+    <template #footer="{ tutup }">
+      <UiButton variant="secondary" @click="tutup">Batal</UiButton>
+      <UiButton type="submit" :form="formId" :disabled="submitting"><Save class="h-4 w-4" aria-hidden="true" /> {{ submitting ? 'Menyimpan...' : 'Simpan' }}</UiButton>
+    </template>
+  </UiFormDialog>
 </template>

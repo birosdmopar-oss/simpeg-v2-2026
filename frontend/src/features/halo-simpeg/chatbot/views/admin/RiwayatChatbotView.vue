@@ -4,15 +4,17 @@
  * QnA teratas ("(Tidak ada kecocokan)" bila kosong), Skor, Status ("Cocok"/"Fallback"), Feedback (ikon + teks pembaca layar).
  * Paginasi dan filter (rentang tanggal WIB inklusif, status cocok, feedback) di server; tanpa aksi baris dan tanpa ekspor.
  * Pesan pengguna selalu teks ter-escape (A12, AC-E10.18).
+ * CR-371: tanpa frame Figma, mengikuti pola V5 CR-367.
  */
-import { ThumbsDown, ThumbsUp } from 'lucide-vue-next'
-import { onMounted, ref, watch } from 'vue'
+import { RotateCcw, RotateCw, ThumbsDown, ThumbsUp } from 'lucide-vue-next'
+import { computed, onMounted, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import { formatApiDateTime } from '@/shared/utils/dateTime'
-import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiSelect, UiTextField, type SelectOption, UiTableSkeleton } from '@/shared/ui'
+import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiSelect, UiTextField, type SelectOption, UiStateMessage, UiTableSkeleton, tipeStateGalat } from '@/shared/ui'
 import { galatPerKolom } from '@/shared/utils/galatKolom'
 
+import { JUDUL_HALAMAN_CLASS, SUB_JUDUL_CLASS, TABEL_CLASS, TD_CLASS as TD, TH_CLASS as TH } from '../../../tampilan'
 import { statistikChatbotService } from '../../services/chatbot.service'
 import type { FilterRiwayat, NilaiFeedback, RiwayatRow } from '../../types'
 
@@ -40,6 +42,10 @@ const memuat = ref(true)
 /** CR-267: true hanya sesudah respons daftar berhasil; teks kosong tidak tampil sebelum muat/sesudah galat. */
 const dimuat = ref(false)
 const failure = ref('')
+const jenisGalat = ref<'offline' | 'error'>('error')
+/** CR-371: galat memuat daftar tampil di area tabel dengan "Coba lagi"; galat lain (ekspor, pilihan filter) tetap di atas kartu. */
+const gagalMuat = computed(() => failure.value !== '' && !memuat.value && !dimuat.value)
+const menyaring = computed(() => [dari, sampai, cocok, feedback].some((f) => f.value !== ''))
 const fieldErrors = ref<Record<string, string>>({})
 
 const waktu = (v: string): string => formatApiDateTime(v, WIB) ?? v
@@ -73,6 +79,7 @@ async function muat(): Promise<void> {
     dimuat.value = true
   } catch (e) {
     if (n !== urutanMuat) return
+    jenisGalat.value = tipeStateGalat(e)
     dimuat.value = false
     items.value = []
     total.value = 0
@@ -109,20 +116,20 @@ onMounted(() => void muat())
 <template>
   <section class="page-fill flex flex-col gap-4" data-testid="chatbot-riwayat-page">
     <div>
-      <h1 class="text-h2 font-semibold text-slate-900">Riwayat Chat</h1>
-      <p class="text-body2 text-v5-text-secondary">Chatbot Manager · log percakapan anonim Vanya (waktu WIB)</p>
+      <h1 :class="JUDUL_HALAMAN_CLASS">Riwayat Chat</h1>
+      <p :class="SUB_JUDUL_CLASS">Chatbot Manager · log percakapan anonim Vanya (waktu WIB)</p>
     </div>
 
-    <UiNotice v-if="failure" tone="danger"><span role="alert">{{ failure }}</span></UiNotice>
+    <UiNotice v-if="failure && !gagalMuat" tone="danger"><span role="alert">{{ failure }}</span></UiNotice>
 
-    <UiCard title="Log Chat" flush fill class="flex min-h-0 flex-1 flex-col">
-      <div class="flex flex-wrap items-end gap-3 border-b border-slate-100 p-4">
+    <UiCard title="Log Chat" glass flush fill>
+      <div class="flex flex-wrap items-end gap-3 border-t border-v5-border-subtle px-5 py-4">
         <UiTextField
           :key="`dari-${kunciTanggal}`"
           v-model="dari"
           type="date"
           label="Dari"
-          class="w-44"
+          class="w-full sm:w-44"
           :max="sampai || undefined"
           :state="fieldErrors.dari ? 'error' : 'default'"
           :help-text="fieldErrors.dari"
@@ -133,59 +140,72 @@ onMounted(() => void muat())
           v-model="sampai"
           type="date"
           label="Sampai"
-          class="w-44"
+          class="w-full sm:w-44"
           :min="dari || undefined"
           :state="fieldErrors.sampai ? 'error' : 'default'"
           :help-text="fieldErrors.sampai"
           data-testid="chatbot-riwayat-sampai"
         />
-        <UiSelect v-model="cocok" :options="OPSI_COCOK" clearable size="sm" placeholder="Semua status" aria-label="Filter status cocok" class="w-40" />
-        <UiSelect v-model="feedback" :options="OPSI_FEEDBACK" clearable size="sm" placeholder="Semua feedback" aria-label="Filter feedback" class="w-44" />
-        <UiButton variant="secondary" appearance="ghost" size="sm" data-testid="chatbot-riwayat-reset" @click="reset">Atur ulang</UiButton>
+        <UiSelect v-model="cocok" :options="OPSI_COCOK" clearable placeholder="Semua status" aria-label="Filter status cocok" class="w-full sm:w-40" />
+        <UiSelect v-model="feedback" :options="OPSI_FEEDBACK" clearable placeholder="Semua feedback" aria-label="Filter feedback" class="w-full sm:w-44" />
+        <UiButton variant="secondary" data-testid="chatbot-riwayat-reset" @click="reset"><RotateCcw class="h-4 w-4" aria-hidden="true" /> Atur ulang</UiButton>
       </div>
-      <div class="table-fill scrollbar-slim overflow-x-auto">
-        <table class="min-w-full text-sm">
-          <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+      <div v-if="gagalMuat" class="table-fill px-5 pb-4" data-testid="chatbot-riwayat-galat">
+        <UiStateMessage :type="jenisGalat" :description="failure">
+          <template #actions>
+            <UiButton variant="secondary" data-testid="chatbot-riwayat-coba-lagi" @click="muat"><RotateCw class="h-4 w-4" aria-hidden="true" /> Coba lagi</UiButton>
+          </template>
+        </UiStateMessage>
+      </div>
+      <div v-else class="table-fill scrollbar-slim overflow-x-auto px-5 pb-4">
+        <table :class="TABEL_CLASS">
+          <thead class="text-left">
             <tr>
-              <th class="w-14 px-4 py-3">No</th>
-              <th class="px-4 py-3">Waktu</th>
-              <th class="px-4 py-3">Pesan pengguna</th>
-              <th class="px-4 py-3">QnA teratas</th>
-              <th class="px-4 py-3 text-right">Skor</th>
-              <th class="px-4 py-3">Status</th>
-              <th class="px-4 py-3">Feedback</th>
+              <th :class="[TH, 'w-14']">No</th>
+              <th :class="TH">Waktu</th>
+              <th :class="TH">Pesan pengguna</th>
+              <th :class="TH">QnA teratas</th>
+              <th :class="[TH, 'text-right']">Skor</th>
+              <th :class="TH">Status</th>
+              <th :class="TH">Feedback</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
+          <tbody class="divide-y divide-v5-border-subtle">
             <tr v-if="memuat">
               <td colspan="7" class="p-0"><UiTableSkeleton :rows="6" :cols="7" /></td>
             </tr>
             <!-- CR-267: kosong hanya sesudah respons berhasil. -->
             <tr v-else-if="dimuat && items.length === 0">
-              <td colspan="7" class="p-0"><div class="isi-kosong px-4 py-8 text-center text-slate-500">Belum ada riwayat yang cocok.</div></td>
+              <td colspan="7" class="p-0">
+                <UiStateMessage
+                  :type="menyaring ? 'no-result' : 'no-data'"
+                  :title="menyaring ? 'Belum ada riwayat yang cocok.' : 'Belum ada riwayat chat.'"
+                  :description="menyaring ? 'Ubah rentang tanggal atau filter, lalu coba lagi.' : ''"
+                />
+              </td>
             </tr>
-            <tr v-for="(row, i) in items" v-else :key="row.id_log" class="align-top hover:bg-slate-50" :data-testid="`chatbot-riwayat-row-${row.id_log}`">
-              <td class="px-4 py-3 text-slate-500">{{ nomor(i) }}</td>
-              <td class="whitespace-nowrap px-4 py-3 text-slate-600" data-kolom="waktu">{{ waktu(row.waktu) }}</td>
-              <td class="max-w-sm whitespace-pre-wrap break-words px-4 py-3 text-slate-800" data-kolom="pesan">{{ row.pesan_user }}</td>
-              <td class="max-w-sm px-4 py-3 text-slate-700">
+            <tr v-for="(row, i) in items" v-else :key="row.id_log" class="align-top hover:bg-white/60" :data-testid="`chatbot-riwayat-row-${row.id_log}`">
+              <td :class="[TD, 'text-v5-text-secondary']">{{ nomor(i) }}</td>
+              <td :class="[TD, 'whitespace-nowrap text-v5-text-secondary']" data-kolom="waktu">{{ waktu(row.waktu) }}</td>
+              <td :class="[TD, 'max-w-sm whitespace-pre-wrap break-words text-v5-text']" data-kolom="pesan">{{ row.pesan_user }}</td>
+              <td :class="[TD, 'max-w-sm text-v5-text-secondary']">
                 <span v-if="row.pertanyaan_teratas">{{ row.pertanyaan_teratas }}</span>
-                <span v-else class="text-slate-400">(Tidak ada kecocokan)</span>
+                <span v-else class="text-v5-text-muted">(Tidak ada kecocokan)</span>
               </td>
-              <td class="px-4 py-3 text-right tabular-nums">{{ skor(row.skor) }}</td>
-              <td class="px-4 py-3">
-                <UiBadge :tone="row.cocok ? 'success' : 'warning'" size="sm">{{ row.cocok ? 'Cocok' : 'Fallback' }}</UiBadge>
+              <td :class="[TD, 'text-right tabular-nums']">{{ skor(row.skor) }}</td>
+              <td :class="TD">
+                <UiBadge :tone="row.cocok ? 'success' : 'warning'" dot>{{ row.cocok ? 'Cocok' : 'Fallback' }}</UiBadge>
               </td>
-              <td class="px-4 py-3" data-kolom="feedback">
-                <span v-if="row.feedback === 1" class="inline-flex items-center gap-1 text-green-700"><ThumbsUp class="h-4 w-4" aria-hidden="true" /><span class="sr-only">Membantu</span></span>
-                <span v-else-if="row.feedback === -1" class="inline-flex items-center gap-1 text-red-700"><ThumbsDown class="h-4 w-4" aria-hidden="true" /><span class="sr-only">Tidak membantu</span></span>
-                <span v-else class="text-slate-400">—<span class="sr-only">Belum dinilai</span></span>
+              <td :class="TD" data-kolom="feedback">
+                <span v-if="row.feedback === 1" class="inline-flex items-center gap-1 text-success-strong"><ThumbsUp class="h-4 w-4" aria-hidden="true" /><span class="sr-only">Membantu</span></span>
+                <span v-else-if="row.feedback === -1" class="inline-flex items-center gap-1 text-danger-strong"><ThumbsDown class="h-4 w-4" aria-hidden="true" /><span class="sr-only">Tidak membantu</span></span>
+                <span v-else class="text-v5-text-muted">—<span class="sr-only">Belum dinilai</span></span>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div v-if="total > PER_PAGE" class="p-4"><UiPagination v-model:page="page" :per-page="PER_PAGE" :total="total" /></div>
+      <div v-if="total > PER_PAGE" class="border-t border-v5-border-subtle px-5 py-4"><UiPagination v-model:page="page" :per-page="PER_PAGE" :total="total" /></div>
     </UiCard>
   </section>
 </template>

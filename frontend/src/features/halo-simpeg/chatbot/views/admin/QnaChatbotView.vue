@@ -4,8 +4,9 @@
  * Pertanyaan, Opsi Alternatif, Status; filter server status (bawaan Aktif), kategori, tag, `q`. Tombol level halaman
  * "Unduh template" dan "Impor Excel". ⋮: Edit → Aktifkan/Nonaktifkan (`PATCH …/status`) → Hapus (status 10). Status induk
  * F8-49: kategori/tag Tidak Aktif berbadge, kategori Dihapus berpenanda; tag Dihapus tidak tampil.
+ * CR-371: tanpa frame Figma, mengikuti pola V5 CR-367.
  */
-import { Download, Pencil, Plus, Power, PowerOff, Trash2, Upload } from 'lucide-vue-next'
+import { Download, Pencil, Plus, Power, PowerOff, RotateCw, Trash2, Upload } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
@@ -13,8 +14,9 @@ import { isApiError } from '@/lib/axios'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
-import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiSelect, type SelectOption, UiTableSkeleton, useToast } from '@/shared/ui'
+import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiSelect, type SelectOption, UiStateMessage, UiTableSkeleton, tipeStateGalat, useToast } from '@/shared/ui'
 
+import { JUDUL_HALAMAN_CLASS, SUB_JUDUL_CLASS, TABEL_CLASS, TD_CLASS as TD, TH_CLASS as TH } from '../../../tampilan'
 import ImporQnaDialog from '../../components/admin/ImporQnaDialog.vue'
 import QnaFormDialog from '../../components/admin/QnaFormDialog.vue'
 import StatusChatbotBadge from '../../components/admin/StatusChatbotBadge.vue'
@@ -44,6 +46,10 @@ const busy = ref(false)
 const mengunduh = ref(false)
 const toast = useToast()
 const failure = ref('')
+const jenisGalat = ref<'offline' | 'error'>('error')
+/** CR-371: galat memuat daftar tampil di area tabel dengan "Coba lagi"; galat lain (ekspor, pilihan filter) tetap di atas kartu. */
+const gagalMuat = computed(() => failure.value !== '' && !memuat.value && !dimuat.value)
+const menyaring = computed(() => q.value !== '' || statusFilter.value !== '' || kategoriFilter.value !== '' || tagFilter.value !== '')
 const formOpen = ref(false)
 const imporOpen = ref(false)
 const editing = ref<QnaRow | null>(null)
@@ -78,6 +84,7 @@ async function muat(): Promise<void> {
     dimuat.value = true
   } catch (e) {
     if (n !== urutanMuat) return
+    jenisGalat.value = tipeStateGalat(e)
     dimuat.value = false
     items.value = []
     total.value = 0
@@ -216,81 +223,94 @@ onBeforeUnmount(() => {
   <section class="page-fill flex flex-col gap-4" data-testid="chatbot-qna-page">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h1 class="text-h2 font-semibold text-slate-900">QnA</h1>
-        <p class="text-body2 text-v5-text-secondary">Chatbot Manager · pertanyaan dan jawaban sumber pengetahuan Vanya</p>
+        <h1 :class="JUDUL_HALAMAN_CLASS">QnA</h1>
+        <p :class="SUB_JUDUL_CLASS">Chatbot Manager · pertanyaan dan jawaban sumber pengetahuan Vanya</p>
       </div>
       <div class="flex flex-wrap gap-2">
-        <UiButton variant="secondary" appearance="outline" :disabled="mengunduh" data-testid="chatbot-qna-template" @click="unduhTemplate">
+        <UiButton variant="secondary" :disabled="mengunduh" data-testid="chatbot-qna-template" @click="unduhTemplate">
           <Download class="h-4 w-4" aria-hidden="true" /> Unduh template
         </UiButton>
-        <UiButton variant="secondary" appearance="outline" data-testid="chatbot-qna-impor" @click="imporOpen = true">
+        <UiButton variant="secondary" data-testid="chatbot-qna-impor" @click="imporOpen = true">
           <Upload class="h-4 w-4" aria-hidden="true" /> Impor Excel
         </UiButton>
         <UiButton data-testid="chatbot-qna-tambah" @click="tambah"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah QnA</UiButton>
       </div>
     </div>
 
-    <UiNotice v-if="failure" tone="danger">
+    <UiNotice v-if="failure && !gagalMuat" tone="danger">
       <span role="alert">{{ failure }}</span>
     </UiNotice>
 
-    <UiCard title="Daftar QnA" flush fill class="flex min-h-0 flex-1 flex-col">
-      <div class="flex flex-wrap items-end gap-3 border-b border-slate-100 p-4">
-        <UiSelect v-model="statusFilter" :options="FILTER_STATUS" clearable size="sm" placeholder="Semua status" aria-label="Filter status" class="w-40" />
-        <UiSelect v-model="kategoriFilter" :options="opsiKategori" clearable searchable size="sm" placeholder="Semua kategori" aria-label="Filter kategori" class="w-52" />
-        <UiSelect v-model="tagFilter" :options="opsiTag" clearable searchable size="sm" placeholder="Semua tag" aria-label="Filter tag" class="w-44" />
-        <UiSearchInput v-model="search" placeholder="Cari pertanyaan" label="Cari pertanyaan" class="min-w-[12.5rem] flex-1" />
+    <UiCard title="Daftar QnA" glass flush fill>
+      <div class="flex flex-wrap items-center gap-3 border-t border-v5-border-subtle px-5 py-4">
+        <UiSelect v-model="statusFilter" :options="FILTER_STATUS" clearable placeholder="Semua status" aria-label="Filter status" class="w-full sm:w-40" />
+        <UiSelect v-model="kategoriFilter" :options="opsiKategori" clearable searchable placeholder="Semua kategori" aria-label="Filter kategori" class="w-full sm:w-52" />
+        <UiSelect v-model="tagFilter" :options="opsiTag" clearable searchable placeholder="Semua tag" aria-label="Filter tag" class="w-full sm:w-44" />
+        <UiSearchInput v-model="search" placeholder="Cari pertanyaan" label="Cari pertanyaan" class="w-full sm:min-w-[12.5rem] sm:flex-1" />
       </div>
-      <div class="table-fill scrollbar-slim overflow-x-auto">
-        <table class="min-w-full text-sm">
-          <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+      <div v-if="gagalMuat" class="table-fill px-5 pb-4" data-testid="chatbot-qna-galat">
+        <UiStateMessage :type="jenisGalat" :description="failure">
+          <template #actions>
+            <UiButton variant="secondary" data-testid="chatbot-qna-coba-lagi" @click="muat"><RotateCw class="h-4 w-4" aria-hidden="true" /> Coba lagi</UiButton>
+          </template>
+        </UiStateMessage>
+      </div>
+      <div v-else class="table-fill scrollbar-slim overflow-x-auto px-5 pb-4">
+        <table :class="TABEL_CLASS">
+          <thead class="text-left">
             <tr>
-              <th class="w-16 px-4 py-3">No</th>
-              <th class="px-4 py-3">Kategori</th>
-              <th class="px-4 py-3">Tag</th>
-              <th class="px-4 py-3">Pertanyaan</th>
-              <th class="px-4 py-3">Opsi Alternatif</th>
-              <th class="px-4 py-3">Status</th>
-              <th class="px-4 py-3 text-right">Aksi</th>
+              <th :class="[TH, 'w-16']">No</th>
+              <th :class="TH">Kategori</th>
+              <th :class="TH">Tag</th>
+              <th :class="TH">Pertanyaan</th>
+              <th :class="TH">Opsi Alternatif</th>
+              <th :class="TH">Status</th>
+              <th :class="[TH, 'text-right']">Aksi</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
+          <tbody class="divide-y divide-v5-border-subtle">
             <tr v-if="memuat">
               <td colspan="7" class="p-0"><UiTableSkeleton :rows="6" :cols="7" /></td>
             </tr>
             <!-- CR-267: kosong hanya sesudah respons berhasil. -->
             <tr v-else-if="dimuat && items.length === 0">
-              <td colspan="7" class="p-0"><div class="isi-kosong px-4 py-8 text-center text-slate-500">Belum ada QnA yang cocok.</div></td>
+              <td colspan="7" class="p-0">
+                <UiStateMessage
+                  :type="menyaring ? 'no-result' : 'no-data'"
+                  :title="menyaring ? 'Belum ada QnA yang cocok.' : 'Belum ada QnA.'"
+                  :description="menyaring ? 'Ubah kata kunci atau filter, lalu coba lagi.' : ''"
+                />
+              </td>
             </tr>
-            <tr v-for="(row, i) in items" v-else :key="row.id" class="align-top hover:bg-slate-50" :data-testid="`chatbot-qna-row-${row.id}`">
-              <td class="px-4 py-3 text-slate-500">{{ nomor(i) }}</td>
-              <td class="px-4 py-3 text-slate-700" data-kolom="kategori">
+            <tr v-for="(row, i) in items" v-else :key="row.id" class="align-top hover:bg-white/60" :data-testid="`chatbot-qna-row-${row.id}`">
+              <td :class="[TD, 'text-v5-text-secondary']">{{ nomor(i) }}</td>
+              <td :class="[TD, 'text-v5-text-secondary']" data-kolom="kategori">
                 <template v-if="row.kategori">
                   {{ row.kategori.judul }}
-                  <UiBadge v-if="row.kategori.status === 2" tone="neutral" size="sm" data-status="2">Tidak Aktif</UiBadge>
-                  <UiBadge v-else-if="row.kategori.status === 10" tone="danger" size="sm" data-status="10">Dihapus</UiBadge>
+                  <UiBadge v-if="row.kategori.status === 2" tone="neutral" dot data-status="2">Tidak Aktif</UiBadge>
+                  <UiBadge v-else-if="row.kategori.status === 10" tone="danger" dot data-status="10">Dihapus</UiBadge>
                 </template>
-                <span v-else class="text-slate-400">—</span>
+                <span v-else class="text-v5-text-muted">—</span>
               </td>
-              <td class="px-4 py-3" data-kolom="tag">
+              <td :class="TD" data-kolom="tag">
                 <div class="flex max-w-xs flex-wrap gap-1">
                   <UiBadge v-for="t in tagTampil(row)" :key="t.id" :tone="t.status === 2 ? 'neutral' : 'info'" size="sm" :data-status="t.status">
                     {{ t.judul }}<template v-if="t.status === 2"> (Tidak Aktif)</template>
                   </UiBadge>
-                  <span v-if="tagTampil(row).length === 0" class="text-slate-400">—</span>
+                  <span v-if="tagTampil(row).length === 0" class="text-v5-text-muted">—</span>
                 </div>
               </td>
-              <td class="max-w-md px-4 py-3 text-slate-800">{{ row.pertanyaan }}</td>
-              <td class="px-4 py-3 text-slate-600">{{ row.is_fallback_option ? 'Ya' : 'Tidak' }}</td>
-              <td class="px-4 py-3"><StatusChatbotBadge :status="row.status" /></td>
-              <td class="px-4 py-3 text-right">
+              <td :class="[TD, 'max-w-md text-v5-text']">{{ row.pertanyaan }}</td>
+              <td :class="[TD, 'text-v5-text-secondary']">{{ row.is_fallback_option ? 'Ya' : 'Tidak' }}</td>
+              <td :class="TD"><StatusChatbotBadge :status="row.status" /></td>
+              <td :class="[TD, 'text-right']">
                 <RowActionsMenu :actions="aksiBaris(row)" :label="`Aksi untuk ${row.pertanyaan}`" :testid="`chatbot-qna-actions-${row.id}`" @select="onAksi(row, $event)" />
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div v-if="total > PER_PAGE" class="p-4"><UiPagination v-model:page="page" :per-page="PER_PAGE" :total="total" /></div>
+      <div v-if="total > PER_PAGE" class="border-t border-v5-border-subtle px-5 py-4"><UiPagination v-model:page="page" :per-page="PER_PAGE" :total="total" /></div>
     </UiCard>
 
     <QnaFormDialog v-model:open="formOpen" :row="editing" :opsi="opsi" :opsi-siap="opsiSiap" :opsi-galat="opsiGalat" :opsi-memuat="opsiMemuat" @saved="onSaved" @muat-ulang-opsi="muatOpsi" />
@@ -299,8 +319,9 @@ onBeforeUnmount(() => {
       :open="hapus.open"
       title="Hapus QnA ini?"
       description="QnA dihapus dan tidak lagi dipakai Vanya maupun tampil di daftar."
-      confirm-label="Hapus"
+      confirm-label="Ya, Hapus"
       danger
+      tone="destructive"
       :loading="hapus.loading"
       @update:open="(v) => !hapus.loading && (hapus.open = v)"
       @confirm="konfirmasiHapus"

@@ -3,9 +3,9 @@
  * Chatbot Manager → Kategori / Tag (role 1; PRD Fase 8 v1.1 §6.3, §7.10.4; `dev:V/list_kategori.php:39-46`). Tabel `page-fill`
  * + ⋮ (AGENTS.md §1): Edit → Aktifkan/Nonaktifkan (`PATCH …/status`) → Hapus (status 10, `ConfirmDialog`, tanpa Pulihkan,
  * F8-38). Status hanya badge. Daftar berhalaman dan tersaring di server (status 1/2 bawaan Aktif, `q`); tag punya ekspor xlsx
- * (F8-47). Tanpa frame Figma: ikut pola tabel v2 (K-11 / AGENTS.md §3.6).
+ * (F8-47). CR-371: tanpa frame Figma, mengikuti pola V5 Kategori/Petugas Halo Simpeg (CR-367).
  */
-import { Pencil, Plus, Power, PowerOff, Trash2 } from 'lucide-vue-next'
+import { Pencil, Plus, Power, PowerOff, RotateCw, Trash2 } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
@@ -13,9 +13,10 @@ import { isApiError } from '@/lib/axios'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
-import { UiButton, UiCard, UiExportMenu, UiNotice, UiPagination, UiSearchInput, UiSelect, type SelectOption, UiTableSkeleton, useToast } from '@/shared/ui'
+import { UiButton, UiCard, UiExportMenu, UiNotice, UiPagination, UiSearchInput, UiSelect, type SelectOption, UiStateMessage, UiTableSkeleton, tipeStateGalat, useToast } from '@/shared/ui'
 
 import MasterChatbotFormDialog, { type JenisMasterChatbot } from '../../components/admin/MasterChatbotFormDialog.vue'
+import { JUDUL_HALAMAN_CLASS, SUB_JUDUL_CLASS, TABEL_CLASS, TD_CLASS as TD, TH_CLASS as TH } from '../../../tampilan'
 import StatusChatbotBadge from '../../components/admin/StatusChatbotBadge.vue'
 import { kategoriChatbotService, tagChatbotService } from '../../services/chatbot.service'
 import type { KategoriRow, StatusUbah, TagRow } from '../../types'
@@ -48,6 +49,10 @@ const busy = ref(false)
 const mengekspor = ref(false)
 const toast = useToast()
 const failure = ref('')
+const jenisGalat = ref<'offline' | 'error'>('error')
+/** CR-371: galat memuat daftar tampil di area tabel dengan "Coba lagi"; galat lain (ekspor, pilihan filter) tetap di atas kartu. */
+const gagalMuat = computed(() => failure.value !== '' && !memuat.value && !dimuat.value)
+const menyaring = computed(() => q.value !== '' || statusFilter.value !== '')
 const formOpen = ref(false)
 const editing = ref<Row | null>(null)
 const hapus = ref<{ open: boolean; row: Row | null; loading: boolean }>({ open: false, row: null, loading: false })
@@ -72,6 +77,7 @@ async function muat(): Promise<void> {
     dimuat.value = true
   } catch (e) {
     if (n !== urutanMuat) return
+    jenisGalat.value = tipeStateGalat(e)
     dimuat.value = false
     items.value = []
     total.value = 0
@@ -179,8 +185,8 @@ onBeforeUnmount(() => {
   <section class="page-fill flex flex-col gap-4" :data-testid="`chatbot-${jenis}-page`">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h1 class="text-h2 font-semibold text-slate-900">{{ jenis === 'kategori' ? 'Kategori QnA' : 'Tag QnA' }}</h1>
-        <p class="text-body2 text-v5-text-secondary">Chatbot Manager · {{ jenis === 'kategori' ? 'kelompok QnA dan bubble topik Vanya' : 'kata kunci tambahan pencocokan Vanya' }}</p>
+        <h1 :class="JUDUL_HALAMAN_CLASS">{{ jenis === 'kategori' ? 'Kategori QnA' : 'Tag QnA' }}</h1>
+        <p :class="SUB_JUDUL_CLASS">Chatbot Manager · {{ jenis === 'kategori' ? 'kelompok QnA dan bubble topik Vanya' : 'kata kunci tambahan pencocokan Vanya' }}</p>
       </div>
       <div class="flex flex-wrap gap-2">
         <UiExportMenu v-if="jenis === 'tag'" :formats="EKSPOR" :loading="mengekspor" testid="chatbot-tag-ekspor" @select="ekspor" />
@@ -188,47 +194,60 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <UiNotice v-if="failure" tone="danger">
+    <UiNotice v-if="failure && !gagalMuat" tone="danger">
       <span role="alert">{{ failure }}</span>
     </UiNotice>
 
-    <UiCard :title="`Daftar ${JUDUL[jenis]}`" flush fill class="flex min-h-0 flex-1 flex-col">
-      <div class="flex flex-wrap items-end gap-3 border-b border-slate-100 p-4">
-        <UiSelect v-model="statusFilter" :options="FILTER_STATUS" clearable size="sm" placeholder="Semua status" aria-label="Filter status" class="w-44" />
-        <UiSearchInput v-model="search" :placeholder="`Cari ${jenis}`" :label="`Cari judul ${jenis}`" class="min-w-[12.5rem] flex-1" />
+    <UiCard :title="`Daftar ${JUDUL[jenis]}`" glass flush fill>
+      <div class="flex flex-wrap items-center gap-3 border-t border-v5-border-subtle px-5 py-4">
+        <UiSelect v-model="statusFilter" :options="FILTER_STATUS" clearable placeholder="Semua status" aria-label="Filter status" class="w-full sm:w-44" />
+        <UiSearchInput v-model="search" :placeholder="`Cari ${jenis}`" :label="`Cari judul ${jenis}`" class="w-full sm:max-w-md" />
       </div>
-      <div class="table-fill scrollbar-slim overflow-x-auto">
-        <table class="min-w-full text-sm">
-          <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+      <div v-if="gagalMuat" class="table-fill px-5 pb-4" :data-testid="`chatbot-${jenis}-galat`">
+        <UiStateMessage :type="jenisGalat" :description="failure">
+          <template #actions>
+            <UiButton variant="secondary" :data-testid="`chatbot-${jenis}-coba-lagi`" @click="muat"><RotateCw class="h-4 w-4" aria-hidden="true" /> Coba lagi</UiButton>
+          </template>
+        </UiStateMessage>
+      </div>
+      <div v-else class="table-fill scrollbar-slim overflow-x-auto px-5 pb-4">
+        <table :class="TABEL_CLASS">
+          <thead class="text-left">
             <tr>
-              <th class="w-16 px-4 py-3">No</th>
-              <th class="px-4 py-3">{{ JUDUL[jenis] }}</th>
-              <th v-if="jenis === 'kategori'" class="px-4 py-3">Bubble</th>
-              <th class="px-4 py-3">Status</th>
-              <th class="px-4 py-3 text-right">Aksi</th>
+              <th :class="[TH, 'w-16']">No</th>
+              <th :class="TH">{{ JUDUL[jenis] }}</th>
+              <th v-if="jenis === 'kategori'" :class="TH">Bubble</th>
+              <th :class="TH">Status</th>
+              <th :class="[TH, 'text-right']">Aksi</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
+          <tbody class="divide-y divide-v5-border-subtle">
             <tr v-if="memuat">
               <td :colspan="jenis === 'kategori' ? 5 : 4" class="p-0"><UiTableSkeleton :rows="6" :cols="jenis === 'kategori' ? 5 : 4" /></td>
             </tr>
             <!-- CR-267: kosong hanya sesudah respons berhasil. -->
             <tr v-else-if="dimuat && items.length === 0">
-              <td :colspan="jenis === 'kategori' ? 5 : 4" class="p-0"><div class="isi-kosong px-4 py-8 text-center text-slate-500">Belum ada {{ jenis }} yang cocok.</div></td>
+              <td :colspan="jenis === 'kategori' ? 5 : 4" class="p-0">
+                <UiStateMessage
+                  :type="menyaring ? 'no-result' : 'no-data'"
+                  :title="menyaring ? `Belum ada ${jenis} yang cocok.` : `Belum ada ${jenis}.`"
+                  :description="menyaring ? 'Ubah kata kunci atau filter status, lalu coba lagi.' : ''"
+                />
+              </td>
             </tr>
-            <tr v-for="(row, i) in items" v-else :key="row.id" class="hover:bg-slate-50" :data-testid="`chatbot-${jenis}-row-${row.id}`">
-              <td class="px-4 py-3 text-slate-500">{{ nomor(i) }}</td>
-              <td class="px-4 py-3 font-medium text-slate-800">{{ row.judul }}</td>
-              <td v-if="jenis === 'kategori'" class="px-4 py-3 text-slate-600">{{ bubble(row) ? 'Ya' : 'Tidak' }}</td>
-              <td class="px-4 py-3"><StatusChatbotBadge :status="row.status" /></td>
-              <td class="px-4 py-3 text-right">
+            <tr v-for="(row, i) in items" v-else :key="row.id" class="hover:bg-white/60" :data-testid="`chatbot-${jenis}-row-${row.id}`">
+              <td :class="[TD, 'text-v5-text-secondary']">{{ nomor(i) }}</td>
+              <td :class="[TD, 'text-v5-text']">{{ row.judul }}</td>
+              <td v-if="jenis === 'kategori'" :class="[TD, 'text-v5-text-secondary']">{{ bubble(row) ? 'Ya' : 'Tidak' }}</td>
+              <td :class="TD"><StatusChatbotBadge :status="row.status" /></td>
+              <td :class="[TD, 'text-right']">
                 <RowActionsMenu :actions="aksiBaris(row)" :label="`Aksi untuk ${row.judul}`" :testid="`chatbot-${jenis}-actions-${row.id}`" @select="onAksi(row, $event)" />
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div v-if="total > PER_PAGE" class="p-4"><UiPagination v-model:page="page" :per-page="PER_PAGE" :total="total" /></div>
+      <div v-if="total > PER_PAGE" class="border-t border-v5-border-subtle px-5 py-4"><UiPagination v-model:page="page" :per-page="PER_PAGE" :total="total" /></div>
     </UiCard>
 
     <MasterChatbotFormDialog v-model:open="formOpen" :jenis="jenis" :row="editing" @saved="onSaved" />
@@ -236,8 +255,9 @@ onBeforeUnmount(() => {
       :open="hapus.open"
       :title="`Hapus ${jenis} ini?`"
       :description="`${JUDUL[jenis]} “${hapus.row?.judul ?? ''}” dihapus dan tidak tampil lagi di daftar maupun widget Vanya.`"
-      confirm-label="Hapus"
+      confirm-label="Ya, Hapus"
       danger
+      tone="destructive"
       :loading="hapus.loading"
       @update:open="(v) => !hapus.loading && (hapus.open = v)"
       @confirm="konfirmasiHapus"

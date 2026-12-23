@@ -124,7 +124,7 @@ describe('Chatbot Manager — Kategori', () => {
 
     await selectRowAction(w, 'chatbot-kategori-actions-4', 'delete')
     expect(svc.kategori.hapus).not.toHaveBeenCalled()
-    const konfirmasi = [...document.querySelectorAll('[role="alertdialog"] button')].find((b) => b.textContent?.trim() === 'Hapus') as HTMLButtonElement
+    const konfirmasi = [...document.querySelectorAll('[role="alertdialog"] button')].find((b) => b.textContent?.trim() === 'Ya, Hapus') as HTMLButtonElement
     konfirmasi.click()
     await flushPromises()
     expect(svc.kategori.hapus).toHaveBeenCalledWith(4)
@@ -361,7 +361,7 @@ function tunda<T>() {
 }
 
 const klikKonfirmasi = (): void => {
-  ;([...document.querySelectorAll('[role="alertdialog"] button')].find((b) => b.textContent?.trim() === 'Hapus') as HTMLButtonElement).click()
+  ;([...document.querySelectorAll('[role="alertdialog"] button')].find((b) => b.textContent?.trim() === 'Ya, Hapus') as HTMLButtonElement).click()
 }
 
 describe('Chatbot Manager — Riwayat: Atur ulang tanggal tidak sah (CR-212 R2 N1)', () => {
@@ -412,7 +412,7 @@ describe('Chatbot Manager — review CR (M-1..M-3, M-9, M-11)', () => {
     await selectRowAction(w, 'chatbot-qna-actions-12', 'edit')
     await flushPromises()
     expect(document.querySelector('[data-testid="chatbot-qna-opsi-galat"]')?.textContent).toContain('Server galat.')
-    const simpan = document.querySelector('[data-testid="chatbot-qna-form"] button[type="submit"]') as HTMLButtonElement
+    const simpan = document.querySelector('[data-testid="chatbot-qna-dialog"] button[type="submit"]') as HTMLButtonElement
     expect(simpan.disabled).toBe(true)
     expect(document.querySelector('[data-testid="chatbot-qna-tag-4"]')).not.toBeNull()
 
@@ -595,7 +595,7 @@ describe('Chatbot Manager — kosong tidak tampil sebelum data dimuat (CR-267)',
     { nama: 'Kategori', komponen: MasterChatbotView, props: { jenis: 'kategori' }, list: () => svc.kategori.list, teks: 'Belum ada kategori yang cocok.' },
     { nama: 'Tag', komponen: MasterChatbotView, props: { jenis: 'tag' }, list: () => svc.tag.list, teks: 'Belum ada tag yang cocok.' },
     { nama: 'QnA', komponen: QnaChatbotView, props: {}, list: () => svc.qna.list, teks: 'Belum ada QnA yang cocok.' },
-    { nama: 'Riwayat', komponen: RiwayatChatbotView, props: {}, list: () => svc.stat.riwayat, teks: 'Belum ada riwayat yang cocok.' },
+    { nama: 'Riwayat', komponen: RiwayatChatbotView, props: {}, list: () => svc.stat.riwayat, teks: 'Belum ada riwayat chat.' },
   ] as const
 
   for (const k of kasus) {
@@ -617,6 +617,18 @@ describe('Chatbot Manager — kosong tidak tampil sebelum data dimuat (CR-267)',
       k.list().mockRejectedValue(apiError(500, 'Server galat.'))
       const w = await pasang(k.komponen, k.props)
       expect(w.text()).not.toContain(k.teks)
+    })
+
+    it(`${k.nama}: galat muat → pesan BE di area tabel + "Coba lagi" memuat ulang (CR-371)`, async () => {
+      k.list().mockReset().mockRejectedValueOnce(apiError(500, 'Server galat.')).mockResolvedValue(daftar([]))
+      const w = await pasang(k.komponen, k.props)
+      const kunci = `chatbot-${k.nama.toLowerCase()}`
+      expect(w.get(`[data-testid="${kunci}-galat"]`).text()).toContain('Server galat.')
+      expect(w.text().split('Server galat.')).toHaveLength(2)
+      await w.get(`[data-testid="${kunci}-coba-lagi"]`).trigger('click')
+      await flushPromises()
+      expect(w.find(`[data-testid="${kunci}-galat"]`).exists()).toBe(false)
+      expect(w.text()).toContain(k.teks)
     })
   }
 })
