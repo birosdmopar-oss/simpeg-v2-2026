@@ -14,7 +14,8 @@ vi.mock('@/features/presensi/services/presensi.service', async (asli) => ({
   ...(await asli<typeof import('@/features/presensi/services/presensi.service')>()),
   presensiService: { hariIni: vi.fn(async () => Promise.reject(new Error('tiruan'))), riwayatSaya: vi.fn() },
 }))
-vi.mock('../services/beranda.service', () => ({
+vi.mock('../services/beranda.service', async (asli) => ({
+  ...(await asli<typeof import('../services/beranda.service')>()),
   berandaService: { ringkasan: vi.fn(), direktur: vi.fn(), ulangTahun: vi.fn(), fotoUlangTahun: vi.fn(), ringkasanSkl: vi.fn() },
 }))
 vi.mock('@/shared/layouts/nav.config', async (asli) => ({ ...(await asli<typeof import('@/shared/layouts/nav.config')>()), ACTIVE_PHASE: 7 }))
@@ -74,6 +75,8 @@ const ADMIN: readonly RoleCode[] = [Role.SUPER_ADMIN, Role.ADMIN_SATKER]
 async function mountAs(role: RoleCode) {
   setActivePinia(createPinia())
   useAuthStore().user = { username: 'uji', user_level: role } as User
+  // MAKE-104: tanpa ini router memanggil auth/me sungguhan dan galatnya bisa muncul setelah test selesai.
+  useAuthStore().status = 'authenticated'
   const wrapper = mount(HomeView, { attachTo: document.body, global: { plugins: [router], stubs: { RedesignShell: { template: '<div><slot /></div>' } } } })
   await flushPromises()
   return wrapper

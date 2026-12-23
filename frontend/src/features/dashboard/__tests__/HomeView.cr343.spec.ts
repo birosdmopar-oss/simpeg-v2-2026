@@ -7,7 +7,8 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('../services/beranda.service', () => ({
+vi.mock('../services/beranda.service', async (asli) => ({
+  ...(await asli<typeof import('../services/beranda.service')>()),
   berandaService: { ringkasan: vi.fn(), direktur: vi.fn(), ulangTahun: vi.fn(async () => []), fotoUlangTahun: vi.fn(), ringkasanSkl: vi.fn() },
 }))
 vi.mock('@/shared/layouts/nav.config', async (asli) => ({ ...(await asli<typeof import('@/shared/layouts/nav.config')>()), ACTIVE_PHASE: 6 }))
@@ -42,6 +43,8 @@ const baris = (tgl: string, masuk: string | null, pulang: string | null) => ({ t
 async function mountAs(role: RoleCode) {
   setActivePinia(createPinia())
   useAuthStore().user = { username: 'uji', user_level: role } as User
+  // MAKE-104: tanpa ini router memanggil auth/me sungguhan dan galatnya bisa muncul setelah test selesai.
+  useAuthStore().status = 'authenticated'
   const wrapper = mount(HomeView, { attachTo: document.body, global: { plugins: [router], stubs: { RedesignShell: { template: '<div><slot /></div>' } } } })
   await flushPromises()
   return wrapper
