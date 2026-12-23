@@ -204,7 +204,7 @@ describe('daftar Tiket saya', () => {
     await flushPromises()
     expect(svc.tiket.hapus).toHaveBeenCalledWith(6)
     expect(toastsTiket()).toEqual([{ type: 'success', message: 'Percakapan berhasil dihapus.' }])
-    expect(document.body.querySelector('[role="status"]')).toBeNull()
+    expect(document.body.querySelector('[role="status"]:not([data-ui="state-message"])')).toBeNull()
   })
 
   it('CR-266: galat aksi (500) → toast.error berisi pesan; galat daftar tidak muncul; isi daftar tetap tampil', async () => {
@@ -238,7 +238,13 @@ describe('daftar Tiket saya', () => {
     svc.tiket.list.mockResolvedValueOnce({ ...DAFTAR, items: [], total: 0 })
     await w.get('[data-testid="halo-daftar-galat"] button').trigger('click')
     await flushPromises()
-    expect(w.get('[data-testid="halo-daftar-kosong"]').text()).toBe('Belum ada percakapan.')
+    const kosong = w.get('[data-testid="halo-daftar-kosong"]')
+    expect(kosong.text()).toContain('Belum ada percakapan.')
+    // CR-368: ajakan pertanyaan pertama membuka dialog yang sama dengan tombol kepala kartu.
+    expect(kosong.text()).toContain('Ajukan pertanyaan pertama Anda kepada petugas Halo Simpeg.')
+    await kosong.get('[data-testid="halo-kosong-tiket-baru"]').trigger('click')
+    await flushPromises()
+    expect(document.querySelector('[data-testid="halo-tiket-baru-dialog"]')).not.toBeNull()
   })
 })
 
@@ -739,35 +745,59 @@ describe('tab Antrean petugas (B3)', () => {
 })
 
 describe('thread sisi petugas (B3)', () => {
-  it('R6: snapshot lewat tombol "Data pelapor" + aria-describedby + tooltip (role tooltip); tanpa title; pemilik tanpa snapshot → tanpa tombol', async () => {
+  const pelapor = () => [...document.querySelectorAll('[data-testid="halo-data-pelapor"] dl > div')].map((d) => [d.querySelector('dt')?.textContent, d.querySelector('dd')?.textContent])
+
+  it.each([true, false])('CR-368: tombol "Data pelapor" membuka panel nama, NIP, jabatan, unit kerja (desktop: %s); pemilik tanpa tombol', async (lebar) => {
+    desktop.nilai = lebar
     const sn = detailPetugas.data.snapshot
     svc.tiket.detail.mockResolvedValueOnce({ ...(detailPetugas.data as TiketDetail), belum_dibaca: false })
     const a = await pasang({ idTiket: detailPetugas.data.id })
     const tombol = a.w.get('[data-testid="halo-thread-snapshot"]')
-    expect(tombol.attributes('aria-label')).toBe('Data pelapor')
-    expect(tombol.attributes('title')).toBeUndefined()
-    const isi = document.getElementById(tombol.attributes('aria-describedby')!)?.textContent
-    expect(isi).toBe(`NIP: ${sn.nip} · Jabatan: ${sn.jabatan} · Satker: ${sn.satker}`)
-    await tombol.trigger('focus')
+    expect(tombol.text()).toBe('Data pelapor')
+    expect(tombol.attributes('aria-expanded')).toBe('false')
+    await tombol.trigger('click')
     await flushPromises()
-    await vi.waitFor(() => expect(document.querySelector('[role="tooltip"]')?.textContent).toContain(`NIP: ${sn.nip}`))
-    expect(document.querySelector('[data-testid="halo-thread"] [title]')).toBeNull()
+    expect(tombol.attributes('aria-expanded')).toBe('true')
+    expect(pelapor()).toEqual([
+      ['Nama', detailPetugas.data.pemilik_nama],
+      ['NIP', sn.nip],
+      ['Jabatan', sn.jabatan],
+      ['Unit kerja', sn.satker],
+    ])
+    ;(document.querySelector('button[aria-label="Tutup data pelapor"]') as HTMLButtonElement).click()
+    await flushPromises()
+    expect(document.querySelector('[data-testid="halo-data-pelapor"]')).toBeNull()
     a.w.unmount()
     svc.tiket.detail.mockResolvedValueOnce({ ...DETAIL, belum_dibaca: false, snapshot: null, pengingat: null })
     const b = await pasang({ idTiket: DETAIL.id })
     expect(b.w.find('[data-testid="halo-thread-snapshot"]').exists()).toBe(false)
   })
 
-  it('R6: snapshot tanpa jabatan/satker → "—"; layar sempit → teks kecil (tanpa tombol tooltip)', async () => {
+  it('CR-368: pelapor tanpa jabatan/satker → "—"; Esc menutup panel', async () => {
     svc.tiket.detail.mockResolvedValue({ ...(detailTanpaJabatan.data as TiketDetail), belum_dibaca: false })
-    const a = await pasang({ idTiket: detailTanpaJabatan.data.id })
-    const tombol = a.w.get('[data-testid="halo-thread-snapshot"]')
-    expect(document.getElementById(tombol.attributes('aria-describedby')!)?.textContent).toContain('Jabatan: — · Satker: —')
-    a.w.unmount()
-    desktop.nilai = false
-    const b = await pasang({ idTiket: detailTanpaJabatan.data.id })
-    expect(b.w.find('[data-testid="halo-thread-snapshot"]').exists()).toBe(false)
-    expect(b.w.get('[data-testid="halo-thread-snapshot-teks"]').text()).toContain('Jabatan: — · Satker: —')
+    const { w } = await pasang({ idTiket: detailTanpaJabatan.data.id })
+    await w.get('[data-testid="halo-thread-snapshot"]').trigger('click')
+    await flushPromises()
+    expect(pelapor().slice(2)).toEqual([['Jabatan', '—'], ['Unit kerja', '—']])
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(document.querySelector('[data-testid="halo-data-pelapor"]')).toBeNull()
+  })
+
+  it('CR-368: pesan sendiri biru muda + "(Anda)", lawan abu; panel Perlu ditindak menulis lama menunggu', async () => {
+    svc.petugas.saya.mockResolvedValue({ petugas: true, aktif: true, kategori: [{ id: 1, nama: 'Cuti', status: 1 }], bisa_ekspor: false })
+    const lalu = (hari: number) => new Date(Date.now() - hari * 86_400_000 - 60_000).toISOString()
+    const pt = DAFTAR.items[0]!.pesan_terakhir!
+    svc.tiket.list.mockResolvedValue({ ...DAFTAR, items: [baris({ id: 41, pesan_terakhir: { ...pt, waktu: lalu(3) } }), baris({ id: 42, pesan_terakhir: { ...pt, waktu: lalu(0) } })], total: 2 })
+    const p = DETAIL.pesan[0]!
+    svc.tiket.detail.mockResolvedValue({ ...DETAIL, belum_dibaca: false, pesan: [{ ...p, id_inbox_msg: 1, milik_saya: true, pengirim_label: 'Budi' }, { ...p, id_inbox_msg: 2, milik_saya: false, pengirim_label: 'Admin' }] })
+    const { w } = await pasang({ idTiket: DETAIL.id, query: '?tab=antrean' })
+    expect(w.get('[data-testid="halo-pesan-1"]').text()).toContain('Budi (Anda)')
+    expect(w.get('[data-testid="halo-pesan-2"]').text()).not.toContain('(Anda)')
+    expect(w.find('[data-testid="halo-pesan-1"] .bg-brand-secondary').exists()).toBe(true)
+    expect(w.find('[data-testid="halo-pesan-2"] .bg-brand-secondary').exists()).toBe(false)
+    expect(w.get('[data-testid="halo-perlu-tindak-41"] [data-kolom="menunggu"]').text()).toBe('Menunggu 3 hari')
+    expect(w.get('[data-testid="halo-perlu-tindak-42"] [data-kolom="menunggu"]').text()).toBe('Menunggu < 1 hari')
   })
 
   it('centang "Ingatkan Saya Kembali?" hanya bila pengingat !== null; dicentang → ingatkan_24_jam true', async () => {
@@ -1201,26 +1231,6 @@ describe('S3: panel disegarkan sesudah baca bila ringkasan belum ada', () => {
   })
 })
 
-describe('S4: tombol "Data pelapor"', () => {
-  it('klik membuka lalu menutup tooltip; isi hanya lewat aria-describedby ke elemen hidden', async () => {
-    svc.tiket.detail.mockResolvedValueOnce({ ...(detailPetugas.data as TiketDetail), belum_dibaca: false })
-    const { w } = await pasang({ idTiket: detailPetugas.data.id })
-    const tombol = w.get('[data-testid="halo-thread-snapshot"]')
-    const rujukan = document.getElementById(tombol.attributes('aria-describedby')!)!
-    expect(rujukan.hasAttribute('hidden')).toBe(true)
-    expect([...document.querySelectorAll('[data-testid="halo-thread"] .sr-only')].some((e) => e.textContent?.includes('NIP:'))).toBe(false)
-    const klik = async () => {
-      tombol.element.dispatchEvent(new Event('pointerdown', { bubbles: true }))
-      await tombol.trigger('click')
-      await flushPromises()
-    }
-    await klik()
-    await vi.waitFor(() => expect(document.querySelector('[role="tooltip"]')?.textContent).toContain('NIP:'))
-    await klik()
-    await vi.waitFor(() => expect(document.querySelector('[role="tooltip"]')).toBeNull())
-  })
-})
-
 describe('S5: label pengingat berganti saat jatuh tempo lewat', () => {
   it('"Pengingat aktif" → (60 dtk, jatuh tempo lewat) → "Pengingat jatuh tempo" tanpa muat ulang', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
@@ -1267,25 +1277,6 @@ describe('B4 T1: pesan 403 bukan_petugas tetap terbaca walau bisa_ekspor jadi fa
     await setujuTutupFormulir()
     expect(document.querySelector('[data-testid="halo-ekspor-dialog"]')).toBeNull()
     expect(w.find('[data-testid="halo-ekspor-buka"]').exists()).toBe(false)
-  })
-})
-
-describe('B4 K1: "Data pelapor" lewat keyboard', () => {
-  it('fokus membuka tooltip; Enter (keydown + click) menutup; Enter lagi membuka', async () => {
-    svc.tiket.detail.mockResolvedValueOnce({ ...(detailPetugas.data as TiketDetail), belum_dibaca: false })
-    const { w } = await pasang({ idTiket: detailPetugas.data.id })
-    const tombol = w.get('[data-testid="halo-thread-snapshot"]')
-    await tombol.trigger('focus')
-    await vi.waitFor(() => expect(document.querySelector('[role="tooltip"]')).not.toBeNull())
-    const enter = async () => {
-      await tombol.trigger('keydown', { key: 'Enter' })
-      await tombol.trigger('click')
-      await flushPromises()
-    }
-    await enter()
-    await vi.waitFor(() => expect(document.querySelector('[role="tooltip"]')).toBeNull())
-    await enter()
-    await vi.waitFor(() => expect(document.querySelector('[role="tooltip"]')?.textContent).toContain('NIP:'))
   })
 })
 

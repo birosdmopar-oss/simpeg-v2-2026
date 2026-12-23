@@ -4,15 +4,15 @@
  * (9 ekstensi, ≤ 5 MB). Hanya dipasang untuk role 2/6/7 (pemanggil). Validasi klien = batas & teks BE (`tiketBaruFormSchema`);
  * 422 BE per kolom (`id_question_category`, `subject`, `msg`, `arsip`) dan 429 throttle ditampilkan dari amplop.
  * Pesan galat yang sudah tampil di kolom tidak diulang di notice atas form (pola CR-134 T-02).
+ * CR-368: dialog V5 (`UiFormDialog`, label kiri; Figma `3227:278342`).
  */
-import { X } from 'lucide-vue-next'
-import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
-import { computed, reactive, ref, watch } from 'vue'
+import { Send } from 'lucide-vue-next'
+import { computed, reactive, ref, useId, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import FormField from '@/shared/components/FormField.vue'
-import { FORM_ACTIONS_CLASS, FORM_ALERT_CLASS, FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
-import { UiButton, UiFileField } from '@/shared/ui'
+import { FORM_INLINE_ALERT_CLASS, FORM_INLINE_CLASS } from '@/shared/components/formLayout'
+import { UiButton, UiFileField, UiFormDialog } from '@/shared/ui'
 import { galatPerKolom } from '@/shared/utils/galatKolom'
 
 import { BATAS_TIKET, EKSTENSI_LAMPIRAN } from '../constants'
@@ -21,12 +21,12 @@ import { kategoriHaloService } from '../services/master.service'
 import { buatTiket } from '../stores/tiket'
 import type { KategoriOpsi, TiketDetail } from '../types'
 import { TEKS_SUKSES_TIKET_BARU } from '../constants'
-import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
-import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
+import { BARIS_FORM_CLASS } from '../tampilan'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ 'update:open': [value: boolean]; dibuat: [tiket: TiketDetail, pesan: string] }>()
 
+const formId = `${useId()}-form`
 const form = reactive({ id_kategori: '', subjek: '', pesan: '' })
 const arsip = ref<File | null>(null)
 const kunciBerkas = ref(0)
@@ -131,68 +131,54 @@ async function onSubmit(): Promise<void> {
 </script>
 
 <template>
-  <UiDialogRoot :open="open" @update:open="emit('update:open', $event)">
-    <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <UiDialogContent
-        class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
-        data-testid="halo-tiket-baru-dialog"
-        @close-auto-focus="(e: Event) => berhasil && e.preventDefault()"
-      >
-        <div class="mb-4 flex items-start justify-between">
-          <div>
-            <DialogTitle class="text-h5 font-semibold text-slate-900">Tambah Pertanyaan</DialogTitle>
-            <DialogDescription class="text-sm text-slate-500">Pertanyaan dikirim ke petugas Halo Simpeg sesuai kategori.</DialogDescription>
-          </div>
-          <DialogClose class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Tutup">
-            <X class="h-5 w-5" />
-          </DialogClose>
+  <UiFormDialog
+    :open="open"
+    title="Tambah Pertanyaan"
+    description="Pertanyaan dikirim ke petugas Halo Simpeg sesuai kategori."
+    size="md"
+    :tahan="submitting"
+    testid="halo-tiket-baru-dialog"
+    @update:open="emit('update:open', $event)"
+    @close-auto-focus="(e: Event) => berhasil && e.preventDefault()"
+  >
+    <form :id="formId" :class="FORM_INLINE_CLASS" novalidate data-testid="halo-tiket-baru-form" @submit.prevent="onSubmit">
+      <p v-if="formError" :class="FORM_INLINE_ALERT_CLASS" role="alert" data-testid="halo-tiket-baru-galat">{{ formError }}</p>
+      <p v-if="galatOpsi" :class="FORM_INLINE_ALERT_CLASS" role="alert">{{ galatOpsi }}</p>
+      <FormField
+        v-model="form.id_kategori"
+        layout="inline"
+        name="id_kategori"
+        label="Kategori"
+        type="select"
+        required
+        :placeholder="memuatOpsi ? 'Memuat...' : 'Pilih kategori'"
+        :options="opsiKategori"
+        :error="err('id_kategori')"
+      />
+      <FormField v-model="form.subjek" layout="inline" name="subjek" label="Subjek" placeholder="Tulis subjek pertanyaan" required :max-chars="BATAS_TIKET.subjek" :error="err('subjek')" />
+      <FormField
+        v-model="form.pesan"
+        layout="inline"
+        name="pesan"
+        label="Pesan"
+        type="textarea"
+        placeholder="Tulis pesan Anda"
+        required
+        :hint="`Maksimal ${BATAS_TIKET.pesan.toLocaleString('id-ID')} karakter.`"
+        :max-chars="BATAS_TIKET.pesan"
+        :error="err('pesan')"
+      />
+      <div :class="BARIS_FORM_CLASS">
+        <span class="mb-1 text-[0.8125rem] font-medium leading-5 text-v5-text sm:mb-0" aria-hidden="true">Lampiran</span>
+        <div class="min-w-0">
+          <UiFileField :key="kunciBerkas" label="Lampiran (opsional)" label-hidden appearance="tombol" :allowed="[...EKSTENSI_LAMPIRAN]" :disabled="submitting" @change="pilihBerkas" />
+          <p v-if="err('arsip')" class="mt-1 text-caption text-danger" role="alert" data-testid="halo-tiket-baru-galat-arsip">{{ err('arsip') }}</p>
         </div>
-
-        <form :class="FORM_GRID_CLASS" novalidate data-testid="halo-tiket-baru-form" @submit.prevent="onSubmit">
-          <p v-if="formError" :class="FORM_ALERT_CLASS" role="alert" data-testid="halo-tiket-baru-galat">{{ formError }}</p>
-          <p v-if="galatOpsi" :class="FORM_ALERT_CLASS" role="alert">{{ galatOpsi }}</p>
-          <FormField
-            v-model="form.id_kategori"
-            name="id_kategori"
-            label="Kategori"
-            type="select"
-            required
-            :placeholder="memuatOpsi ? 'Memuat...' : 'Pilih kategori'"
-            :options="opsiKategori"
-            :error="err('id_kategori')"
-            :class="FORM_WIDE_CLASS"
-          />
-          <FormField v-model="form.subjek" name="subjek" label="Subjek" required :max-chars="BATAS_TIKET.subjek" :error="err('subjek')" :class="FORM_WIDE_CLASS" />
-          <FormField
-            v-model="form.pesan"
-            name="pesan"
-            label="Pesan"
-            type="textarea"
-            required
-            :hint="`Maksimal ${BATAS_TIKET.pesan.toLocaleString('id-ID')} karakter.`"
-            :max-chars="BATAS_TIKET.pesan"
-            :error="err('pesan')"
-            :class="FORM_WIDE_CLASS"
-          />
-          <div :class="FORM_WIDE_CLASS">
-            <UiFileField
-              :key="kunciBerkas"
-              label="Lampiran (opsional)"
-              :allowed="[...EKSTENSI_LAMPIRAN]"
-              :disabled="submitting"
-              @change="pilihBerkas"
-            />
-            <p v-if="err('arsip')" class="mt-1 text-caption text-danger" role="alert" data-testid="halo-tiket-baru-galat-arsip">{{ err('arsip') }}</p>
-          </div>
-          <div :class="FORM_ACTIONS_CLASS">
-            <DialogClose as-child>
-              <UiButton variant="secondary" appearance="soft">Batal</UiButton>
-            </DialogClose>
-            <UiButton type="submit" :disabled="submitting" data-testid="halo-tiket-baru-kirim">{{ submitting ? 'Mengirim...' : 'Kirim' }}</UiButton>
-          </div>
-        </form>
-      </UiDialogContent>
-    </DialogPortal>
-  </UiDialogRoot>
+      </div>
+    </form>
+    <template #footer="{ tutup }">
+      <UiButton variant="secondary" @click="tutup">Batal</UiButton>
+      <UiButton type="submit" :form="formId" :disabled="submitting" data-testid="halo-tiket-baru-kirim"><Send class="h-4 w-4" aria-hidden="true" /> {{ submitting ? 'Mengirim...' : 'Kirim' }}</UiButton>
+    </template>
+  </UiFormDialog>
 </template>

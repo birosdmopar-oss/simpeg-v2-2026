@@ -7,9 +7,11 @@
  *   `/halo-simpeg/tiket/{id}`, tombol kembali browser berfungsi; fokus ke judul thread).
  * - < 1024 px: satu panel — daftar, atau thread + "Kembali ke daftar" (perilaku responsif, bukan deviasi).
  * - "Tambah Pertanyaan" hanya role 2/6/7 (`POST tiket`, F8-04).
+ * - CR-368 (V5 Fase 8, Figma `3227:278342`): dua kolom kartu kaca; tab di atas kartu; "Tambah Pertanyaan" / "Ekspor Rekap" di
+ *   kepala kartu; "Perlu ditindak" kartu sendiri di atas antrean.
  * - `idTidakSah` (id 0 / di luar batas) → "Data percakapan tidak ditemukan." (review B1 V3).
  */
-import { ArrowLeft } from 'lucide-vue-next'
+import { ArrowLeft, Download, Plus } from 'lucide-vue-next'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -197,49 +199,56 @@ function hapusFilterPerluTindak(): void {
     </UiNotice>
     <div class="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" :class="RUANG_LAUNCHER_CLASS" data-testid="halo-halaman">
       <div v-if="tampilDaftar" ref="panelDaftarEl" class="flex min-w-0 flex-col gap-4" data-testid="halo-panel-daftar">
-        <UiCard v-if="memuatAntrean" title="Antrean">
+        <!-- S2 (b): tab tetap ada saat galat agar "Tiket Saya" selalu bisa dipilih. -->
+        <UiTabs v-if="galatAntrean" :model-value="TAB_ANTREAN" :items="TAB_GALAT" variant="underline-v5" aria-label="Halo Simpeg" data-testid="halo-tabs" @update:model-value="tab = $event" />
+        <UiTabs v-else-if="tabs.length > 1 && !memuatAntrean" v-model="tab" :items="tabs" variant="underline-v5" aria-label="Halo Simpeg" data-testid="halo-tabs" />
+        <UiCard v-if="memuatAntrean" glass title="Antrean">
           <UiContentSkeleton varian="daftar" class="py-6" data-testid="halo-antrean-memuat" />
         </UiCard>
-        <UiCard v-else-if="galatAntrean" title="Antrean">
-          <!-- S2 (b): tab tetap ada agar "Tiket Saya" selalu bisa dipilih; S2 (c): UiNotice danger sudah role="alert". -->
-          <UiTabs :model-value="TAB_ANTREAN" :items="TAB_GALAT" aria-label="Halo Simpeg" class="mb-4" data-testid="halo-tabs" @update:model-value="tab = $event" />
+        <UiCard v-else-if="galatAntrean" glass title="Antrean">
+          <!-- S2 (c): UiNotice danger sudah role="alert". -->
           <UiNotice tone="danger" data-testid="halo-antrean-galat">{{ haloState.galatPetugasSaya }}</UiNotice>
-          <UiButton size="sm" variant="secondary" appearance="outline" class="mt-3" data-testid="halo-antrean-coba-lagi" @click="muatPetugasSaya(true)">
-            Coba lagi
-          </UiButton>
+          <UiButton size="sm" variant="secondary" class="mt-3" data-testid="halo-antrean-coba-lagi" @click="muatPetugasSaya(true)">Coba lagi</UiButton>
         </UiCard>
-        <UiCard v-else :title="diAntrean ? 'Antrean' : 'Tiket Saya'">
-          <UiTabs v-if="tabs.length > 1" v-model="tab" :items="tabs" aria-label="Halo Simpeg" class="mb-4" data-testid="halo-tabs" />
-          <template v-if="diAntrean">
-            <div v-if="bisaEkspor" class="mb-3 flex justify-end">
-              <UiButton size="sm" variant="secondary" appearance="outline" data-testid="halo-ekspor-buka" @click="dialogEkspor = true">Ekspor Rekap</UiButton>
-            </div>
-            <PanelPerluTindak class="mb-3" @lihat-semua="lihatSemuaPerluTindak" />
-            <div v-if="daftarAntrean.state.filter.perlu_tindak" class="mb-2 flex items-center gap-2 text-sm" data-testid="halo-filter-perlu-tindak">
-              <span class="rounded-full bg-warning-soft px-2 py-0.5 text-warning-strong">Hanya perlu ditindak</span>
-              <UiButton size="sm" variant="secondary" appearance="ghost" data-testid="halo-hapus-filter-perlu-tindak" @click="hapusFilterPerluTindak">Hapus filter</UiButton>
-            </div>
-            <DaftarTiket :key="TAB_ANTREAN" :daftar="daftarAntrean" @aksi="suksesBaru = null" :id-aktif="idTiket" :kategori-petugas="kategoriPetugas" />
-          </template>
-          <DaftarTiket v-else :key="TAB_SAYA" :daftar="daftarSaya" @aksi="suksesBaru = null" :boleh-buat="bolehBuat" :id-aktif="idTiket" @tiket-baru="dialogBaru = true" />
-        </UiCard>
+        <template v-else>
+          <PanelPerluTindak v-if="diAntrean" @lihat-semua="lihatSemuaPerluTindak" />
+          <UiCard glass flush class="flex flex-1 flex-col" :title="diAntrean ? 'Antrean' : 'Tiket Saya'">
+            <template v-if="diAntrean ? bisaEkspor : bolehBuat" #actions>
+              <UiButton v-if="diAntrean" variant="secondary" data-testid="halo-ekspor-buka" @click="dialogEkspor = true">
+                <template #icon-left><Download class="h-4 w-4" aria-hidden="true" /></template>
+                Ekspor Rekap
+              </UiButton>
+              <UiButton v-else data-testid="halo-tiket-baru" @click="dialogBaru = true">
+                <template #icon-left><Plus class="h-4 w-4" aria-hidden="true" /></template>
+                Tambah Pertanyaan
+              </UiButton>
+            </template>
+            <template v-if="diAntrean">
+              <div v-if="daftarAntrean.state.filter.perlu_tindak" class="flex items-center gap-2 px-5 pb-3 text-[0.8125rem]" data-testid="halo-filter-perlu-tindak">
+                <span class="rounded-full bg-warning-soft px-2 py-0.5 text-warning-strong">Hanya perlu ditindak</span>
+                <UiButton size="sm" variant="secondary" appearance="ghost" data-testid="halo-hapus-filter-perlu-tindak" @click="hapusFilterPerluTindak">Hapus filter</UiButton>
+              </div>
+              <DaftarTiket :key="TAB_ANTREAN" :daftar="daftarAntrean" @aksi="suksesBaru = null" :id-aktif="idTiket" :kategori-petugas="kategoriPetugas" />
+            </template>
+            <DaftarTiket v-else :key="TAB_SAYA" :daftar="daftarSaya" @aksi="suksesBaru = null" :boleh-buat="bolehBuat" :id-aktif="idTiket" @tiket-baru="dialogBaru = true" />
+          </UiCard>
+        </template>
         <!-- S2 (a): non-petugas dengan ?tab=antrean melihat tab Saya → kartu Kontak tetap tampil (kecuali saat memuat/galat). -->
         <KontakHelpdeskCard v-if="!diAntrean && !memuatAntrean && !galatAntrean" />
       </div>
 
-      <UiCard v-if="tampilThread" class="min-w-0" data-testid="halo-panel-thread">
+      <UiCard v-if="tampilThread" glass class="min-w-0" data-testid="halo-panel-thread">
         <p v-if="idTidakSah" class="py-6 text-sm text-danger" role="alert" data-testid="halo-tiket-tidak-ditemukan">
           {{ TEKS_GALAT_TIKET.tidakDitemukan }}
         </p>
         <!-- :key per tiket (review B2 P2): respons balas/unduh tiket A yang terlambat tidak menyentuh form/galat tiket B. -->
         <ThreadTiket v-else-if="idTiket !== null" :key="idTiket" :id-tiket="idTiket" :tampil-kembali="!isDesktop" :boleh-buat="bolehBuat" @kembali="kembali" @aksi="suksesBaru = null" @tiket-baru="dialogBaru = true" />
-        <p v-else class="py-10 text-center text-sm text-slate-500" data-testid="halo-thread-kosong">
+        <p v-else class="py-10 text-center text-[0.8125rem] leading-5 text-v5-text-muted" data-testid="halo-thread-kosong">
           Pilih "Lihat detail" pada daftar untuk membuka percakapan.
         </p>
         <UiButton
           v-if="idTidakSah && !isDesktop"
           variant="secondary"
-          appearance="soft"
           size="sm"
           class="mt-2"
           data-testid="halo-tidak-sah-kembali"

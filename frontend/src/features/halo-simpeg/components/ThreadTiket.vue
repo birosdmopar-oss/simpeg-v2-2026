@@ -3,24 +3,22 @@
  * Panel percakapan tiket (B2, E-04; pola gelembung Gambar 33/34, tanpa frame Figma H8-9). Sumber = `detailTiket.detail`.
  * - Header: subjek (menerima fokus saat panel dibuka), kategori ("—" bila NULL), pemilik, tanggal dibuat, status, dan
  *   `ditutup_oleh_label` (null pada tiket Closed = tanpa nama penutup).
- * - Gelembung: `milik_saya` di kanan; `pengirim_label` ditampilkan apa adanya (dihitung BE, D7 (a)); warna per
- *   `urutan_pengirim` [K `VD:44`]; isi sebagai teks (`white-space: pre-wrap`, tanpa `v-html`, BP8-4).
+ * - Pesan (CR-368, Figma `3227:278342`): selebar panel, nama pengirim + waktu di atas; biru muda = pesan sendiri, abu = lawan
+ *   bicara; `pengirim_label` ditampilkan apa adanya (dihitung BE, D7 (a)); isi sebagai teks (`white-space: pre-wrap`, tanpa `v-html`, BP8-4).
  * - Lampiran lama/baru lewat E-04 sebagai blob (AC-E08.9), object URL dicabut sesudah klik unduh (`simpanBerkas`).
- * - Petugas tiket (bukan pemilik): `snapshot` NIP/jabatan/satker pelapor di header lewat `UiTooltip` [K `VD:21-26`], bukan
- *   `title`; centang "Ingatkan Saya Kembali?" (`ingatkan_24_jam`, F8-11) hanya bila `pengingat !== null`, jatuh tempo tampil
+ * - Petugas tiket (bukan pemilik): `snapshot` pelapor di header lewat tombol "Data pelapor" (`DataPelapor`) [K `VD:21-26`]; centang "Ingatkan Saya Kembali?" (`ingatkan_24_jam`, F8-11) hanya bila `pengingat !== null`, jatuh tempo tampil
  *   bila `pengingat.aktif`.
  * - Form balas hanya bila `bisa_balas`; tiket berkategori NULL → catatan pengganti (H8-16 (a1)); 422 tiket ditutup / tanpa
  *   balasan / tanpa kategori → pesan BE + detail dimuat ulang.
  */
-import { ArrowLeft, Info, Paperclip } from 'lucide-vue-next'
-import { computed, nextTick, onBeforeUnmount, reactive, ref, useId, watch } from 'vue'
+import { ArrowLeft, Paperclip, Send } from 'lucide-vue-next'
+import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 import { isApiError } from '@/lib/axios'
 import FormField from '@/shared/components/FormField.vue'
-import { useIsDesktop } from '@/shared/composables/useIsDesktop'
 import { formatApiDateTime } from '@/shared/utils/dateTime'
-import { UiBadge, UiButton, UiCheckbox, UiFileField, UiNotice, UiTooltip, UiContentSkeleton } from '@/shared/ui'
+import { UiBadge, UiButton, UiCheckbox, UiFileField, UiNotice, UiContentSkeleton } from '@/shared/ui'
 import { galatPerKolom } from '@/shared/utils/galatKolom'
 
 import { BATAS_TIKET, EKSTENSI_LAMPIRAN, KODE_GALAT_TIKET, TEKS_GALAT_TIKET } from '../constants'
@@ -28,6 +26,7 @@ import { balasFormSchema } from '../schemas'
 import { kodeGalat } from '../services/master.service'
 import { tiketHaloService } from '../services/tiket.service'
 import { balasTiket, bukaTiket, detailTiket } from '../stores/tiket'
+import DataPelapor from './DataPelapor.vue'
 import type { Lampiran, LampiranRingkas, Pesan } from '../types'
 
 const props = withDefaults(defineProps<{ idTiket: number; tampilKembali?: boolean; bolehBuat?: boolean }>(), { tampilKembali: false, bolehBuat: false })
@@ -48,9 +47,7 @@ watch(
   { immediate: true },
 )
 
-// CR-195: palet pengirim memakai token tint V5 (primary-subtle, success/warning/info soft) menggantikan heks lama.
-const WARNA_PENGIRIM = ['bg-slate-100', 'bg-brand-secondary', 'bg-success-soft', 'bg-warning-soft', 'bg-info-soft'] as const
-const warna = (p: Pesan): string => (p.milik_saya ? 'bg-brand-tertiary text-white' : (WARNA_PENGIRIM[p.urutan_pengirim % WARNA_PENGIRIM.length] ?? WARNA_PENGIRIM[0]))
+const warna = (p: Pesan): string => (p.milik_saya ? 'bg-brand-secondary' : 'bg-v5-disabled')
 const waktu = (iso: string | null): string => (iso ? (formatApiDateTime(iso) ?? iso) : '—')
 
 /**
@@ -120,34 +117,6 @@ const pengingatLewat = computed(() => {
   const jt = detail.value?.pengingat?.jatuh_tempo
   return jt ? new Date(jt).getTime() <= sekarang.value : false
 })
-const isDesktop = useIsDesktop()
-const idSnapshot = `${useId()}-snapshot`
-/**
- * Review S4 (a): klik "Data pelapor" membuka/menutup tooltip di semua lebar (termasuk layar sentuh ≥ 1024 px). Radix menutup
- * tooltip saat klik pemicu, jadi keadaan dibaca SEBELUM penutupan itu — saat pointerdown (mouse/sentuh) atau keydown Enter/Spasi
- * (keyboard, review B4 K1: fokus sudah membuka tooltip, Enter/Spasi menutupnya) — lalu dibalik saat click. Pointerdown yang tidak
- * berakhir click (`pointercancel`) membuang keadaan tersimpan.
- */
-const snapshotBuka = ref(false)
-let bukaSaatTekan: boolean | null = null
-function tekanSnapshot(): void {
-  bukaSaatTekan = snapshotBuka.value
-}
-function tekanTombolSnapshot(e: KeyboardEvent): void {
-  if (e.key === 'Enter' || e.key === ' ') tekanSnapshot()
-}
-function batalTekanSnapshot(): void {
-  bukaSaatTekan = null
-}
-function klikSnapshot(): void {
-  snapshotBuka.value = !(bukaSaatTekan ?? snapshotBuka.value)
-  bukaSaatTekan = null
-}
-const teksSnapshot = computed(() => {
-  const sn = detail.value?.snapshot
-  return sn ? `NIP: ${sn.nip} · Jabatan: ${sn.jabatan ?? '—'} · Satker: ${sn.satker ?? '—'}` : ''
-})
-
 const errBalas = (f: string): string | undefined => galatKolom.value[f] ?? (submitted.value ? galatKlien.value[f] : undefined)
 
 /** Kode yang berarti keadaan tiket berubah di server → detail dimuat ulang agar flag `bisa_*` terbaru. */
@@ -184,7 +153,7 @@ async function kirim(): Promise<void> {
 <template>
   <section class="flex min-h-0 flex-1 flex-col" aria-labelledby="halo-thread-judul" data-testid="halo-thread">
     <div v-if="tampilKembali" class="mb-3">
-      <UiButton variant="secondary" appearance="soft" size="sm" data-testid="halo-thread-kembali" @click="emit('kembali')">
+      <UiButton variant="secondary" size="sm" data-testid="halo-thread-kembali" @click="emit('kembali')">
         <template #icon-left><ArrowLeft class="h-4 w-4" aria-hidden="true" /></template>
         Kembali ke daftar
       </UiButton>
@@ -192,7 +161,7 @@ async function kirim(): Promise<void> {
 
     <UiContentSkeleton v-if="detailTiket.statusDetail === 'memuat' && !detail" varian="daftar" class="py-8" />
     <div v-else-if="detailTiket.statusDetail === 'galat'" class="space-y-3 py-6" data-testid="halo-thread-galat">
-      <p class="text-sm text-danger" role="alert">{{ detailTiket.galatDetail?.pesan }}</p>
+      <p class="text-[0.8125rem] leading-5 text-danger" role="alert">{{ detailTiket.galatDetail?.pesan }}</p>
       <UiButton
         v-if="(detailTiket.galatDetail?.status ?? 500) >= 500 || detailTiket.galatDetail?.status === null"
         size="sm"
@@ -205,90 +174,66 @@ async function kirim(): Promise<void> {
     </div>
 
     <template v-else-if="detail">
-      <header class="border-b border-slate-100 pb-3">
-        <h2 id="halo-thread-judul" ref="judulEl" tabindex="-1" class="text-h6 font-semibold text-slate-900 focus:outline-none" data-testid="halo-thread-judul">
-          {{ detail.subjek }}
-        </h2>
-        <dl class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-caption text-slate-500">
-          <div><dt class="sr-only">Kategori</dt><dd data-testid="halo-thread-kategori">{{ detail.kategori?.nama ?? '—' }}</dd></div>
-          <div>
-            <dt class="sr-only">Pemilik</dt>
-            <dd class="inline-flex items-center gap-1">
-              {{ detail.pemilik_nama }}
-              <!-- Review B3 R6 / S4: desktop = tombol ikon + tooltip (hover, fokus, atau klik). Pembaca layar: nama tombol
-                   "Data pelapor", isi HANYA lewat aria-describedby ke elemen `hidden` (tidak ikut terbaca di alur baca).
-                   Layar sempit: snapshot tampil sebagai teks kecil. -->
-              <template v-if="detail.snapshot && isDesktop">
-                <UiTooltip v-model:open="snapshotBuka" :content="teksSnapshot" side="bottom">
-                  <button
-                    type="button"
-                    class="rounded p-0.5 text-brand-primary hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
-                    aria-label="Data pelapor"
-                    :aria-describedby="idSnapshot"
-                    data-testid="halo-thread-snapshot"
-                    @pointerdown="tekanSnapshot"
-                    @pointercancel="batalTekanSnapshot"
-                    @keydown="tekanTombolSnapshot"
-                    @click="klikSnapshot"
-                  >
-                    <Info class="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                </UiTooltip>
-                <span :id="idSnapshot" hidden>{{ teksSnapshot }}</span>
-              </template>
-            </dd>
+      <header class="border-b border-v5-border-subtle pb-3">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <h2 id="halo-thread-judul" ref="judulEl" tabindex="-1" class="min-w-0 basis-full break-words sm:flex-1 sm:basis-0 text-[1.0625rem] font-semibold leading-[1.625rem] tracking-[-0.2px] text-v5-text focus:outline-none" data-testid="halo-thread-judul">
+            {{ detail.subjek }}
+          </h2>
+          <div class="flex shrink-0 items-center gap-2">
+            <UiBadge :tone="detail.status === 'open' ? 'info' : 'neutral'" dot :data-status="detail.status">
+              <span class="sr-only">Status: </span>{{ detail.status === 'open' ? 'Terbuka' : 'Ditutup' }}
+            </UiBadge>
+            <DataPelapor v-if="detail.snapshot" :nama="detail.pemilik_nama" :snapshot="detail.snapshot" />
           </div>
-          <div><dt class="sr-only">Dibuat</dt><dd>{{ waktu(detail.dibuat_pada) }}</dd></div>
-          <div>
-            <dt class="sr-only">Status</dt>
-            <dd>
-              <UiBadge :tone="detail.status === 'open' ? 'success' : 'neutral'" size="sm" :data-status="detail.status">
-                {{ detail.status === 'open' ? 'Terbuka' : 'Ditutup' }}
-              </UiBadge>
-            </dd>
-          </div>
+        </div>
+        <dl class="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[0.8125rem] leading-5 text-v5-text-muted">
+          <div><dt class="inline">Kategori</dt> <dd class="inline" data-testid="halo-thread-kategori">{{ detail.kategori?.nama ?? '—' }}</dd></div>
+          <div><dt class="sr-only">Pemilik</dt><dd>{{ detail.pemilik_nama }}</dd></div>
+          <div><dt class="inline">dibuat</dt> <dd class="inline">{{ waktu(detail.dibuat_pada) }}</dd></div>
           <div v-if="detail.status === 'closed' && detail.ditutup_oleh_label" data-testid="halo-thread-ditutup">
             <dt class="inline">Ditutup oleh</dt> <dd class="inline">{{ detail.ditutup_oleh_label }}</dd>
           </div>
         </dl>
-        <p v-if="detail.snapshot && !isDesktop" class="mt-1 text-caption text-slate-500" data-testid="halo-thread-snapshot-teks">{{ teksSnapshot }}</p>
       </header>
 
-      <p v-if="galatUnduh" class="mt-3 text-sm text-danger" role="alert" data-testid="halo-thread-galat-unduh">{{ galatUnduh }}</p>
+      <p v-if="galatUnduh" class="mt-3 text-[0.8125rem] leading-5 text-danger" role="alert" data-testid="halo-thread-galat-unduh">{{ galatUnduh }}</p>
 
       <ol class="scrollbar-slim mt-3 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1" aria-label="Pesan" data-testid="halo-thread-pesan">
-        <li v-if="detail.pesan.length === 0" class="py-6 text-center text-sm text-slate-500">Belum ada pesan.</li>
+        <li v-if="detail.pesan.length === 0" class="py-6 text-center text-[0.8125rem] leading-5 text-v5-text-muted">Belum ada pesan.</li>
         <li
           v-for="p in detail.pesan"
           :key="p.id_inbox_msg"
-          class="flex max-w-[85%] flex-col"
-          :class="p.milik_saya ? 'items-end self-end' : 'items-start self-start'"
+          class="flex flex-col"
           :data-pesan="p.milik_saya ? 'saya' : 'lawan'"
           :data-urutan="p.urutan_pengirim"
           :data-testid="`halo-pesan-${p.id_inbox_msg}`"
         >
-          <span class="mb-0.5 text-caption font-medium text-slate-600" data-testid="halo-pesan-pengirim">{{ p.pengirim_label }}</span>
-          <p class="whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-sm" :class="warna(p)" data-testid="halo-pesan-isi">{{ p.isi }}</p>
-          <UiButton
-            v-if="p.lampiran"
-            size="sm"
-            variant="secondary"
-            appearance="soft"
-            class="mt-1"
-            :disabled="mengunduh === p.id_inbox_msg"
-            :data-testid="`halo-pesan-lampiran-${p.id_inbox_msg}`"
-            @click="unduh(p, p.lampiran)"
-          >
-            <template #icon-left><Paperclip class="h-4 w-4" aria-hidden="true" /></template>
-            {{ p.lampiran.nama }}
-          </UiButton>
-          <span class="mt-0.5 text-[0.65rem] text-slate-400">{{ waktu(p.waktu) }}</span>
+          <p class="mb-1 flex flex-wrap items-baseline gap-x-2 text-[0.8125rem] leading-5">
+            <span class="font-medium text-v5-text"><span data-testid="halo-pesan-pengirim">{{ p.pengirim_label }}</span><template v-if="p.milik_saya"> (Anda)</template></span>
+            <span class="text-[0.75rem] text-v5-text-muted">{{ waktu(p.waktu) }}</span>
+          </p>
+          <div class="rounded-v5-md px-3 py-2 text-[0.8125rem] leading-5 text-v5-text" :class="warna(p)">
+            <p class="whitespace-pre-wrap break-words" data-testid="halo-pesan-isi">{{ p.isi }}</p>
+            <UiButton
+              v-if="p.lampiran"
+              size="sm"
+              variant="secondary"
+              appearance="ghost"
+              class="-ml-2 mt-1 max-w-full"
+              :disabled="mengunduh === p.id_inbox_msg"
+              :data-testid="`halo-pesan-lampiran-${p.id_inbox_msg}`"
+              @click="unduh(p, p.lampiran)"
+            >
+              <template #icon-left><Paperclip class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+              <span class="truncate">{{ p.lampiran.nama }}</span>
+            </UiButton>
+          </div>
         </li>
       </ol>
 
-      <div class="mt-3 border-t border-slate-100 pt-3">
+      <div class="mt-3 border-t border-v5-border-subtle pt-3">
         <form v-if="detail.bisa_balas" novalidate class="space-y-3" data-testid="halo-balas-form" @submit.prevent="kirim">
-          <p v-if="galatBalas" class="text-sm text-danger" role="alert" data-testid="halo-balas-galat">{{ galatBalas }}</p>
+          <p v-if="galatBalas" class="text-[0.8125rem] leading-5 text-danger" role="alert" data-testid="halo-balas-galat">{{ galatBalas }}</p>
           <FormField
             v-model="balas.pesan"
             name="pesan"
@@ -299,27 +244,33 @@ async function kirim(): Promise<void> {
             :max-chars="BATAS_TIKET.pesan"
             :error="errBalas('pesan')"
           />
-          <UiFileField
-            :key="kunciBerkas"
-            label="Lampiran (opsional)"
-            :allowed="[...EKSTENSI_LAMPIRAN]"
-            :disabled="mengirim"
-            @change="arsip = $event"
-          />
-          <p v-if="errBalas('arsip')" class="text-caption text-danger" role="alert">{{ errBalas('arsip') }}</p>
           <div v-if="bolehIngatkan" data-testid="halo-balas-ingatkan">
             <UiCheckbox v-model="balas.ingatkan" label="Ingatkan Saya Kembali?" :disabled="mengirim" />
             <template v-if="detail.pengingat?.aktif">
-              <p class="mt-1 text-caption text-slate-500" data-testid="halo-pengingat-jatuh-tempo">
+              <p class="mt-1 text-caption text-v5-text-muted" data-testid="halo-pengingat-jatuh-tempo">
                 {{ pengingatLewat ? 'Pengingat jatuh tempo' : 'Pengingat aktif' }}: {{ waktu(detail.pengingat.jatuh_tempo) }}
               </p>
               <!-- Review B3 R7: bawaan centang kosong [K]; mengirim tanpa centang membatalkan pengingat (notify_pic = 2). -->
-              <p class="mt-0.5 text-caption text-slate-500" data-testid="halo-pengingat-hint">Kirim tanpa centang akan membatalkan pengingat.</p>
+              <p class="mt-0.5 text-caption text-v5-text-muted" data-testid="halo-pengingat-hint">Kirim tanpa centang akan membatalkan pengingat.</p>
             </template>
             <p v-if="errBalas('ingatkan_24_jam')" class="mt-1 text-caption text-danger" role="alert">{{ errBalas('ingatkan_24_jam') }}</p>
           </div>
-          <div class="flex justify-end">
-            <UiButton type="submit" :disabled="mengirim" data-testid="halo-balas-kirim">{{ mengirim ? 'Mengirim...' : 'Kirim' }}</UiButton>
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0 flex-1">
+              <UiFileField
+                :key="kunciBerkas"
+                label="Lampiran (opsional)"
+                appearance="pil"
+                :allowed="[...EKSTENSI_LAMPIRAN]"
+                :disabled="mengirim"
+                @change="arsip = $event"
+              />
+              <p v-if="errBalas('arsip')" class="mt-1 text-caption text-danger" role="alert">{{ errBalas('arsip') }}</p>
+            </div>
+            <UiButton type="submit" class="shrink-0" :disabled="mengirim" data-testid="halo-balas-kirim">
+              <template #icon-left><Send class="h-4 w-4" aria-hidden="true" /></template>
+              {{ mengirim ? 'Mengirim...' : 'Kirim' }}
+            </UiButton>
           </div>
         </form>
         <UiNotice v-else-if="detail.kategori === null" tone="info" data-testid="halo-balas-tanpa-kategori">

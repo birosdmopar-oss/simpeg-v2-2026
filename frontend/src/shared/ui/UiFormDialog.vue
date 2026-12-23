@@ -40,7 +40,8 @@ withDefaults(
   { description: '', size: 'md', sampingLabel: '', closeLabel: 'Tutup', testid: undefined, dirty: undefined, tahan: false },
 )
 
-const emit = defineEmits<{ 'update:open': [value: boolean] }>()
+/** CR-368 (aditif) `closeAutoFocus`: pemanggil boleh `preventDefault()` agar fokus tidak kembali ke pemicu saat dialog ditutup. */
+const emit = defineEmits<{ 'update:open': [value: boolean]; closeAutoFocus: [event: Event] }>()
 
 const LEBAR = { sm: 'max-w-[30rem]', md: 'max-w-[40rem]', lg: 'max-w-[50rem]', xl: 'max-w-[60rem]' } as const
 </script>
@@ -54,6 +55,7 @@ const LEBAR = { sm: 'max-w-[30rem]', md: 'max-w-[40rem]', lg: 'max-w-[50rem]', x
         :class="LEBAR[size]"
         :data-testid="testid"
         data-ui="form-dialog"
+        @close-auto-focus="(e: Event) => emit('closeAutoFocus', e)"
         v-bind="description ? {} : { 'aria-describedby': undefined }"
       >
         <header class="flex items-start justify-between gap-4 px-6 pb-4 pt-6">
