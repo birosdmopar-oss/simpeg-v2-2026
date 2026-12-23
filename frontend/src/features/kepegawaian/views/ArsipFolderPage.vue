@@ -226,6 +226,7 @@ const namaPegawai = computed(() => (ringkas.value ? namaPegawaiArsip(ringkas.val
 const namaFolder = computed(() => labelFolder(folderParam.value, ringkas.value?.folder ?? []))
 
 const crumbs = computed<Crumb[]>(() => [
+  { label: 'Beranda', to: { name: 'home' } },
   { label: 'Arsip', to: { name: 'arsip' } },
   { label: namaPegawai.value, to: { name: 'arsip-pegawai', params: { nip: nip.value } } },
   { label: namaFolder.value },
@@ -307,7 +308,7 @@ async function ekspor(format: ExportFormat['key']): Promise<void> {
 <template>
   <RedesignShell :breadcrumbs="crumbs">
     <!-- CR-234 (P6, AGENTS §3.4): halaman tabel = page-fill + kartu kaca fill + table-fill; judul di dalam kartu.
-         Figma V5 untuk halaman Arsip belum ada (AGENTS §3.6): pola mengikuti Manajemen Akun. -->
+         CR-370 (Figma Flow 41): tabel tembus di atas kartu kaca, header kolom abu. -->
     <section class="page-fill flex flex-col" data-testid="arsip-folder-page" :aria-busy="loading">
       <UiCard glass fill flush>
         <template #header>
@@ -359,7 +360,7 @@ async function ekspor(format: ExportFormat['key']): Promise<void> {
             </div>
           </template>
         </div>
-        <div v-if="failure" class="table-fill bg-white p-5">
+        <div v-if="failure" class="table-fill p-5">
           <UiStateMessage type="error" :title="failure" compact data-testid="arsip-failure">
             <template #actions>
               <UiButton variant="secondary" data-testid="arsip-coba-lagi" @click="muatBerkas">
@@ -381,7 +382,7 @@ async function ekspor(format: ExportFormat['key']): Promise<void> {
           @hubungkan="bukaHubungkan"
           @hapus="bukaHapus"
         />
-        <div v-if="hasil && hasil.total > hasil.per_page" class="border-t border-v5-border-subtle bg-white px-5 py-4">
+        <div v-if="hasil && hasil.total > hasil.per_page" class="border-t border-v5-border-subtle px-5 py-4">
           <UiPagination v-model:page="page" :per-page="hasil.per_page" :total="hasil.total" />
         </div>
         </template>
@@ -406,6 +407,7 @@ async function ekspor(format: ExportFormat['key']): Promise<void> {
       :description="hapusItem ? `${hapusItem.nama_arsip} akan dihapus dari daftar arsip. Berkas fisik tidak ikut dihapus.` : ''"
       confirm-label="Ya, hapus"
       danger
+      tone="destructive"
       @confirm="konfirmasiHapus"
     />
   </RedesignShell>

@@ -232,13 +232,13 @@ const colspan = computed(() => (props.tampilTag ? 5 : 4))
   <section class="space-y-3" :data-testid="`arsip-${target.id_riwayat}-${target.id_entri}`">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h3 class="text-body1 font-semibold text-slate-900">{{ title }}</h3>
-        <p v-if="hint" class="text-caption text-slate-500">{{ hint }}</p>
+        <h3 class="text-[0.9375rem] font-semibold leading-6 text-v5-text">{{ title }}</h3>
+        <p v-if="hint" class="text-[0.8125rem] leading-5 text-v5-text-muted">{{ hint }}</p>
       </div>
       <template v-if="canUpload">
         <input ref="fileInput" type="file" class="sr-only" :accept="accept" data-testid="arsip-input" :aria-label="`Pilih berkas ${title}`" @change="onPick" />
         <UiButton
-          appearance="soft"
+          variant="secondary"
           :loading="uploading"
           :disabled="Boolean(unggahDitahan)"
           :aria-describedby="unggahDitahan ? `arsip-tahan-${target.id_riwayat}` : undefined"
@@ -251,8 +251,8 @@ const colspan = computed(() => (props.tampilTag ? 5 : 4))
       </template>
       <div
         v-if="canUpload"
-        class="flex w-full flex-col items-center justify-center gap-1 rounded-lg border border-dashed px-4 py-4 text-center text-body2 transition"
-        :class="seret ? 'border-brand-tertiary bg-brand-tertiary/5 text-brand-tertiary' : 'border-slate-300 text-slate-500'"
+        class="flex w-full flex-col items-center justify-center gap-1 rounded-v5-md border border-dashed px-4 py-4 text-center text-[0.8125rem] leading-5 transition"
+        :class="seret ? 'border-brand-tertiary bg-brand-tertiary/5 text-brand-tertiary' : 'border-v5-border-strong text-v5-text-muted'"
         data-testid="arsip-dropzone"
         @dragenter.prevent="seret = !unggahDitahan"
         @dragover.prevent="seret = !unggahDitahan"
@@ -276,7 +276,7 @@ const colspan = computed(() => (props.tampilTag ? 5 : 4))
       <p
         v-if="canUpload && unggahDitahan"
         :id="`arsip-tahan-${target.id_riwayat}`"
-        class="w-full text-right text-caption text-slate-500"
+        class="w-full text-right text-[0.8125rem] leading-5 text-v5-text-muted"
         data-testid="arsip-tahan"
       >
         {{ unggahDitahan }}
@@ -285,10 +285,10 @@ const colspan = computed(() => (props.tampilTag ? 5 : 4))
 
     <UiNotice v-if="failure" :tone="failure.kind === 'unavailable' ? 'info' : 'danger'" data-testid="arsip-failure">{{ failure.message }}</UiNotice>
 
-    <div v-else class="scrollbar-slim overflow-x-auto rounded-lg border border-slate-200">
-      <table class="w-full min-w-[32rem] border-collapse text-left text-body2" data-testid="arsip-table">
+    <div v-else class="scrollbar-slim overflow-x-auto rounded-v5-md border border-v5-border-subtle">
+      <table class="w-full min-w-[32rem] border-collapse text-left text-[0.8125rem] leading-5" data-testid="arsip-table">
         <thead>
-          <tr class="border-b border-slate-200 font-semibold text-slate-900">
+          <tr class="border-b border-v5-border-subtle font-semibold text-v5-text">
             <th v-if="tampilTag" scope="col" class="px-4 py-2.5">Jenis</th>
             <th scope="col" class="px-4 py-2.5">Nama berkas</th>
             <th scope="col" class="px-4 py-2.5">Ukuran</th>
@@ -296,28 +296,28 @@ const colspan = computed(() => (props.tampilTag ? 5 : 4))
             <th scope="col" class="sticky right-0 bg-white px-4 py-2.5 text-right">Aksi</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-slate-200">
+        <tbody class="divide-y divide-v5-border-subtle">
           <template v-if="loading">
             <tr v-for="n in 2" :key="`s-${n}`" aria-hidden="true">
-              <td :colspan="colspan" class="px-4 py-3"><div class="h-4 w-2/3 animate-pulse rounded bg-slate-200" /></td>
+              <td :colspan="colspan" class="px-4 py-3"><div class="h-4 w-2/3 animate-pulse rounded bg-v5-disabled" /></td>
             </tr>
           </template>
           <tr v-else-if="rows.length === 0">
             <td :colspan="colspan" class="p-0" data-testid="arsip-empty">
               <div class="isi-kosong px-4 py-8 text-center">
-                <FileSearch class="mx-auto mb-2 h-6 w-6 text-slate-300" aria-hidden="true" />
-                <p class="text-slate-600">Belum ada berkas.</p>
+                <FileSearch class="mx-auto mb-2 h-6 w-6 text-v5-border-strong" aria-hidden="true" />
+                <p class="text-v5-text-secondary">Belum ada berkas.</p>
               </div>
             </td>
           </tr>
           <template v-else>
             <tr v-for="row in rows" :key="row.id_attachment" :data-testid="`arsip-row-${row.id_attachment}`">
-              <td v-if="tampilTag" class="px-4 py-2.5 text-slate-800">{{ row.tag || '—' }}</td>
-              <td class="max-w-72 px-4 py-2.5 text-slate-800">
+              <td v-if="tampilTag" class="px-4 py-2.5 text-v5-text">{{ row.tag || '—' }}</td>
+              <td class="max-w-72 px-4 py-2.5 text-v5-text">
                 <UiTooltip :content="nama(row)"><span class="block truncate">{{ nama(row) }}</span></UiTooltip>
               </td>
-              <td class="px-4 py-2.5 text-slate-600">{{ ukuran(row.file_size) }}</td>
-              <td class="px-4 py-2.5 text-slate-600">{{ formatApiDateTime(row.created_at) || '—' }}</td>
+              <td class="px-4 py-2.5 text-v5-text-secondary">{{ ukuran(row.file_size) }}</td>
+              <td class="px-4 py-2.5 text-v5-text-secondary">{{ formatApiDateTime(row.created_at) || '—' }}</td>
               <td class="sticky right-0 bg-white px-4 py-2.5 text-right">
                 <RowActionsMenu
                   :actions="rowActions(row)"
@@ -338,6 +338,7 @@ const colspan = computed(() => (props.tampilTag ? 5 : 4))
       :description="deleting ? `${nama(deleting)} akan dihapus permanen.` : ''"
       confirm-label="Ya, hapus"
       danger
+      tone="destructive"
       @update:open="(v) => (deleteOpen = v)"
       @confirm="confirmDelete"
     />
