@@ -83,7 +83,7 @@ describe('MasterAkJfView', () => {
     expect(wrapper.findAll('thead th').at(-1)?.classes()).toEqual(expect.arrayContaining(['sticky', 'right-0', 'z-10']))
     expect(wrapper.get('[data-testid="ak-jf-row-11-9"]').findAll('td').at(-1)?.classes()).toEqual(expect.arrayContaining(['sticky', 'right-0', 'z-10', 'bg-white']))
 
-    await wrapper.get('[data-testid="ak-jf-search"]').setValue('pranata')
+    await wrapper.get('input[type="search"]').setValue('pranata')
     expect(wrapper.findAll('[data-testid^="ak-jf-row-"]')).toHaveLength(1)
   })
 
@@ -118,7 +118,7 @@ describe('MasterAkJfView', () => {
 
     // Isi tabel berubah (pencarian) → dihitung ulang sesudah render.
     setScrollSize(scroller.element as HTMLElement, { scrollWidth: 700, clientWidth: 390, scrollLeft: 0 })
-    await wrapper.get('[data-testid="ak-jf-search"]').setValue('pranata')
+    await wrapper.get('input[type="search"]').setValue('pranata')
     await flushPromises()
     expect(header().classes()).toContain('shadow-sticky-end')
   })
@@ -214,9 +214,14 @@ describe('MasterAkJfView — kosong tidak tampil sebelum data dimuat (CR-267)', 
     expect(q('[data-testid="ak-jf-kosong"]')).not.toBeNull()
   })
 
-  it('galat muat tanpa teks kosong (CR-267)', async () => {
-    svc.list.mockRejectedValue(new Error('x'))
-    await mountView()
+  it('galat muat tanpa teks kosong (CR-267); Coba lagi memuat ulang (CR-369)', async () => {
+    svc.list.mockRejectedValueOnce(new Error('x'))
+    const wrapper = await mountView()
     expect(q('[data-testid="ak-jf-kosong"]')).toBeNull()
+    expect(q('[data-testid="ak-jf-galat"]')?.textContent).toContain('Gagal memuat data.')
+    await wrapper.get('[data-testid="ak-jf-coba-lagi"]').trigger('click')
+    await flushPromises()
+    expect(q('[data-testid="ak-jf-galat"]')).toBeNull()
+    expect(q('[data-testid="ak-jf-row-11-9"]')).not.toBeNull()
   })
 })
