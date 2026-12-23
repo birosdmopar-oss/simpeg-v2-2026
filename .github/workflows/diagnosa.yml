@@ -1,0 +1,42 @@
+name: Diagnosa frontend
+on:
+  push:
+    branches: ['diagnosa/**']
+permissions:
+  contents: read
+jobs:
+  ulang:
+    name: Putaran ${{ matrix.n }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4, 5, 6, 7, 8]
+    defaults:
+      run:
+        working-directory: frontend
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Vitest dua kali
+        run: |
+          gagal=0
+          for i in 1 2; do
+            set +e
+            NO_COLOR=1 npx vitest run --reporter=default > "v$i.log" 2>&1
+            kode=$?
+            set -e
+            if [ $kode -ne 0 ]; then
+              gagal=1
+              isi=$(grep -vE 'Not implemented|^ *$|✓' "v$i.log" | grep -E -A14 'FAIL|Unhandled|Error:|Errors|Test Files|Tests ' | head -90 | cut -c1-260 | sed 's/%/%25/g' | awk '{printf "%s%%0A",$0}' || true)
+              echo "::error title=Vitest putaran ${{ matrix.n }}.$i kode $kode::$isi"
+            fi
+          done
+          exit $gagal
