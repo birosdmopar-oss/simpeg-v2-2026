@@ -260,7 +260,7 @@ onBeforeUnmount(() => {
             </tr>
             <!-- CR-267: kosong hanya sesudah respons berhasil. -->
             <tr v-else-if="dimuat && items.length === 0">
-              <td colspan="7" class="px-4 py-8 text-center text-slate-500">Belum ada QnA yang cocok.</td>
+              <td colspan="7" class="p-0"><div class="isi-kosong px-4 py-8 text-center text-slate-500">Belum ada QnA yang cocok.</div></td>
             </tr>
             <tr v-for="(row, i) in items" v-else :key="row.id" class="align-top hover:bg-slate-50" :data-testid="`chatbot-qna-row-${row.id}`">
               <td class="px-4 py-3 text-slate-500">{{ nomor(i) }}</td>

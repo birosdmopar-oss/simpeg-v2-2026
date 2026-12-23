@@ -140,7 +140,7 @@ onMounted(() => void load())
           </tr>
           <!-- CR-267: kosong hanya sesudah respons berhasil. -->
           <tr v-else-if="dimuat && filtered.length === 0">
-            <td colspan="7" class="px-4 py-8 text-center text-slate-500" data-testid="ak-jf-kosong">Belum ada angka kredit JF yang cocok.</td>
+            <td colspan="7" class="p-0" data-testid="ak-jf-kosong"><div class="isi-kosong px-4 py-8 text-center text-slate-500">Belum ada angka kredit JF yang cocok.</div></td>
           </tr>
           <tr v-for="row in filtered" v-else :key="idOf(row)" class="group hover:bg-slate-50" :data-testid="`ak-jf-row-${idOf(row)}`">
             <td class="px-4 py-3 font-medium text-slate-800">{{ row.jabatan }}</td>

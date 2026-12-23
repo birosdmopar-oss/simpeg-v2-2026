@@ -245,8 +245,10 @@ const STATUS_OPSI = [
             </tr>
             <!-- CR-267: kosong hanya sesudah respons berhasil (bukan sebelum muat, bukan sesudah galat). -->
             <tr v-else-if="data && data.items.length === 0">
-              <td :colspan="admin ? 7 : 5" class="px-4 py-10 text-center text-body2 text-slate-500" data-testid="konket-empty">
-                Belum ada konfirmasi ketidakhadiran.
+              <td :colspan="admin ? 7 : 5" class="p-0" data-testid="konket-empty">
+                <div class="isi-kosong px-4 py-10 text-center text-body2 text-slate-500">
+                  Belum ada konfirmasi ketidakhadiran.
+                </div>
               </td>
             </tr>
             <tr v-for="row in data?.items ?? []" v-else :key="row.id" :data-testid="`konket-row-${row.id}`">

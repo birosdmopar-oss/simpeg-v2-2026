@@ -240,7 +240,7 @@
    * CR-357 (U-02): pesan kosong/galat di tabel yang lebih lebar dari layar menempel di area yang terlihat, tidak di tengah
    * tabel (di luar layar HP).
    */
-  :where(.table-fill, .overflow-x-auto):has(td[colspan] > :is([data-ui='state-message'], .isi-kosong)) {
+  :where(.table-fill, .overflow-x-auto, .overflow-auto):has(td[colspan] > :is([data-ui='state-message'], .isi-kosong)) {
     container-type: inline-size;
   }
 

@@ -82,7 +82,7 @@ onMounted(() => void muat())
             </thead>
             <tbody class="divide-y divide-slate-100">
               <tr v-if="t.baris.length === 0">
-                <td colspan="3" class="px-4 py-6 text-center text-slate-500">Belum ada data.</td>
+                <td colspan="3" class="p-0"><div class="isi-kosong px-4 py-6 text-center text-slate-500">Belum ada data.</div></td>
               </tr>
               <tr v-for="(b, i) in t.baris" :key="i">
                 <td class="px-4 py-2 text-slate-500">{{ i + 1 }}</td>

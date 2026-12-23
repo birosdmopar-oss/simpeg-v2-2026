@@ -228,9 +228,11 @@ function tanggal(value: unknown): string {
               <tbody class="divide-y divide-slate-200">
                 <tr v-if="loading"><td colspan="4" class="px-4 py-3"><div class="h-4 w-2/3 animate-pulse rounded bg-slate-200" /></td></tr>
                 <tr v-else-if="rows.length === 0">
-                  <td colspan="4" class="px-4 py-8 text-center" data-testid="anak-empty">
-                    <FileSearch class="mx-auto mb-2 h-6 w-6 text-slate-300" aria-hidden="true" />
-                    <p class="text-slate-600">Belum ada data anak.</p>
+                  <td colspan="4" class="p-0" data-testid="anak-empty">
+                    <div class="isi-kosong px-4 py-8 text-center">
+                      <FileSearch class="mx-auto mb-2 h-6 w-6 text-slate-300" aria-hidden="true" />
+                      <p class="text-slate-600">Belum ada data anak.</p>
+                    </div>
                   </td>
                 </tr>
                 <tr v-for="row in rows" v-else :key="idAnak(row)" :data-testid="`anak-row-${idAnak(row)}`">

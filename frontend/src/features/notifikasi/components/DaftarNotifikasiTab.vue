@@ -167,8 +167,10 @@ async function hapus(): Promise<void> {
             <td colspan="5" class="p-0"><UiTableSkeleton :rows="6" :cols="5" /></td>
           </tr>
           <tr v-else-if="data && data.items.length === 0">
-            <td colspan="5" class="px-4 py-10 text-center text-[0.8125rem] leading-5 text-v5-text-muted" data-testid="notifikasi-empty">
-              {{ status === 'belum' ? 'Tidak ada notifikasi yang belum dibaca.' : 'Belum ada notifikasi.' }}
+            <td colspan="5" class="p-0" data-testid="notifikasi-empty">
+              <div class="isi-kosong px-4 py-10 text-center text-[0.8125rem] leading-5 text-v5-text-muted">
+                {{ status === 'belum' ? 'Tidak ada notifikasi yang belum dibaca.' : 'Belum ada notifikasi.' }}
+              </div>
             </td>
           </tr>
           <tr

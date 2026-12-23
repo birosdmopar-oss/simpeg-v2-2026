@@ -67,7 +67,7 @@ $laporan       = $e($tujuan) . ' u.p. ' . $e($ib['up']) . ($ada($ib['tembusan'] 
 </table>
 <br/><br/><br/>
 <table class="tabel" width="100%" cellpadding="1">
-    <tr>
+    <tr nobr="true">
         <td width="65%">&nbsp;</td>
         <td width="35%" style="text-align: center;">Ditetapkan di Jakarta<br/>pada tanggal <?= $tgl((string) ($ib['updated_at'] ?? $ib['created_at'] ?? '')) ?><br/><?= $e($kabiro['jabatan'] ?? '') ?><br/><br/><br/><br/><br/><br/><br/><u><?= $e($kabiro['nama'] ?? '') ?></u><br/>NIP. <?= $e($kabiro['nip'] ?? '') ?></td>
     </tr>

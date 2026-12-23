@@ -116,7 +116,7 @@ function goTo(n: number): void {
             </tr>
             <!-- CR-267: kosong hanya sesudah respons berhasil. -->
             <tr v-else-if="dimuat && items.length === 0">
-              <td colspan="3" class="px-3 py-6 text-center text-slate-500">Tidak ada penerima.</td>
+              <td colspan="3" class="p-0"><div class="isi-kosong px-3 py-6 text-center text-slate-500">Tidak ada penerima.</div></td>
             </tr>
             <tr v-for="t in items" v-else :key="t.nip" :data-testid="`form-digital-target-${t.nip}`">
               <td class="whitespace-nowrap px-3 py-2 text-slate-700">{{ t.nip }}</td>

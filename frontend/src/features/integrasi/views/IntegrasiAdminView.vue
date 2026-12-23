@@ -230,7 +230,7 @@ onMounted(() => {
           </tr>
           <!-- CR-267: kosong hanya sesudah respons berhasil. -->
           <tr v-else-if="dimuat && items.length === 0">
-            <td colspan="8" class="px-4 py-8 text-center text-slate-500">Belum ada log integrasi yang cocok.</td>
+            <td colspan="8" class="p-0"><div class="isi-kosong px-4 py-8 text-center text-slate-500">Belum ada log integrasi yang cocok.</div></td>
           </tr>
           <tr
             v-for="row in items"

@@ -87,9 +87,11 @@ function onAksi(key: string, item: ArsipBerkas): void {
             </tr>
           </template>
           <tr v-else-if="items.length === 0">
-            <td :colspan="colspan" class="px-5 py-8 text-center" data-testid="arsip-berkas-kosong">
-              <FileSearch class="mx-auto mb-2 h-6 w-6 text-v5-border-strong" aria-hidden="true" />
-              <p class="text-v5-text-secondary">{{ mencari ? 'Tidak ada berkas yang cocok dengan pencarian.' : 'Belum ada berkas.' }}</p>
+            <td :colspan="colspan" class="p-0" data-testid="arsip-berkas-kosong">
+              <div class="isi-kosong px-5 py-8 text-center">
+                <FileSearch class="mx-auto mb-2 h-6 w-6 text-v5-border-strong" aria-hidden="true" />
+                <p class="text-v5-text-secondary">{{ mencari ? 'Tidak ada berkas yang cocok dengan pencarian.' : 'Belum ada berkas.' }}</p>
+              </div>
             </td>
           </tr>
           <template v-else>

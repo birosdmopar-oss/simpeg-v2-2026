@@ -90,7 +90,7 @@ async function lihat(row: LkhRekapItem): Promise<void> {
             <td colspan="7" class="p-0"><UiTableSkeleton :rows="6" :cols="7" /></td>
           </tr>
           <tr v-else-if="rekap && rekap.items.length === 0">
-            <td colspan="7" class="px-4 py-10 text-center text-body2 text-slate-500" data-testid="lkh-rekap-empty">Tidak ada bawahan langsung.</td>
+            <td colspan="7" class="p-0" data-testid="lkh-rekap-empty"><div class="isi-kosong px-4 py-10 text-center text-body2 text-slate-500">Tidak ada bawahan langsung.</div></td>
           </tr>
           <tr v-for="row in rekap?.items ?? []" v-else :key="row.nip" :data-testid="`lkh-rekap-row-${row.nip}`">
             <td class="px-4 py-3">

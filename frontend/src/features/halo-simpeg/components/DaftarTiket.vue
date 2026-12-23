@@ -241,18 +241,20 @@ const teksKosong = computed(() =>
             <td :colspan="antrean ? 7 : 6" class="p-0"><UiTableSkeleton :rows="6" :cols="antrean ? 7 : 6" /></td>
           </tr>
           <tr v-else-if="st.statusDaftar === 'galat'">
-            <td :colspan="antrean ? 7 : 6" class="px-4 py-8 text-center" data-testid="halo-daftar-galat">
-              <p class="text-danger" role="alert">{{ st.galatDaftar?.pesan }}</p>
-              <UiButton
-                v-if="st.galatDaftar?.status !== 403"
-                size="sm"
-                variant="secondary"
-                appearance="outline"
-                class="mt-2"
-                @click="daftar.muat()"
-              >
-                Muat ulang
-              </UiButton>
+            <td :colspan="antrean ? 7 : 6" class="p-0" data-testid="halo-daftar-galat">
+              <div class="isi-kosong px-4 py-8 text-center">
+                <p class="text-danger" role="alert">{{ st.galatDaftar?.pesan }}</p>
+                <UiButton
+                  v-if="st.galatDaftar?.status !== 403"
+                  size="sm"
+                  variant="secondary"
+                  appearance="outline"
+                  class="mt-2"
+                  @click="daftar.muat()"
+                >
+                  Muat ulang
+                </UiButton>
+              </div>
             </td>
           </tr>
           <tr v-else-if="items.length === 0">

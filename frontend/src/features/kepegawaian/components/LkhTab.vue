@@ -169,7 +169,7 @@ function tambah(): void {
             <td colspan="5" class="p-0"><UiTableSkeleton :rows="6" :cols="5" /></td>
           </tr>
           <tr v-else-if="data && data.items.length === 0">
-            <td colspan="5" class="px-4 py-10 text-center text-body2 text-slate-500" data-testid="lkh-tab-empty">Belum ada laporan kerja harian.</td>
+            <td colspan="5" class="p-0" data-testid="lkh-tab-empty"><div class="isi-kosong px-4 py-10 text-center text-body2 text-slate-500">Belum ada laporan kerja harian.</div></td>
           </tr>
           <tr v-for="row in data?.items ?? []" v-else :key="row.id" :data-testid="`lkh-tab-row-${row.id}`">
             <td class="px-4 py-3 text-slate-700">{{ tgl(row.tgl_laporan) }}</td>

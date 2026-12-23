@@ -261,7 +261,7 @@ function cetak(): void {
                     </tr>
                   </template>
                   <tr v-if="pohon.kelompok.length === 0">
-                    <td colspan="5" class="px-5 py-10 text-center text-v5-text-muted" data-testid="laporan-kosong">Tidak ada data pada lingkup ini</td>
+                    <td colspan="5" class="p-0" data-testid="laporan-kosong"><div class="isi-kosong px-5 py-10 text-center text-v5-text-muted">Tidak ada data pada lingkup ini</div></td>
                   </tr>
                   <tr class="bg-slate-100/80 text-v5-text" data-testid="laporan-grand-total">
                     <td colspan="2" class="px-5 py-3 text-right">Grand Total</td>
@@ -318,8 +318,10 @@ function cetak(): void {
                   <td class="px-5 py-3.5 text-right tabular-nums">{{ nf.format(b.total) }}</td>
                 </tr>
                 <tr v-if="filtered.length === 0">
-                  <td :colspan="seri.length + 2" class="px-5 py-10 text-center text-v5-text-muted" data-testid="laporan-empty">
-                    Tidak ada baris yang cocok
+                  <td :colspan="seri.length + 2" class="p-0" data-testid="laporan-empty">
+                    <div class="isi-kosong px-5 py-10 text-center text-v5-text-muted">
+                      Tidak ada baris yang cocok
+                    </div>
                   </td>
                 </tr>
                 <tr class="font-semibold text-v5-text" data-testid="laporan-subtotal">

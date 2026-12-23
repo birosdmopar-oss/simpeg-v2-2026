@@ -253,8 +253,10 @@ const kolom = computed(() => (props.bagian === 'kategori' ? 5 : props.bagian ===
             </tr>
             <!-- CR-267: kosong hanya sesudah respons berhasil. -->
             <tr v-else-if="dimuat && items.length === 0">
-              <td :colspan="kolom" class="px-4 py-8 text-center text-slate-500" :data-testid="`halo-${bagian}-kosong`">
-                Belum ada {{ JUDUL[bagian].toLowerCase() }} yang cocok.
+              <td :colspan="kolom" class="p-0" :data-testid="`halo-${bagian}-kosong`">
+                <div class="isi-kosong px-4 py-8 text-center text-slate-500">
+                  Belum ada {{ JUDUL[bagian].toLowerCase() }} yang cocok.
+                </div>
               </td>
             </tr>
             <tr v-for="(row, i) in items" v-else :key="row.id" class="align-top hover:bg-slate-50" :data-testid="`halo-${bagian}-row-${row.id}`">

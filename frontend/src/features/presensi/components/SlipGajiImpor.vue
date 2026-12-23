@@ -243,7 +243,7 @@ const TD = 'border-b border-v5-border-subtle px-4 py-3 text-[0.875rem] leading-5
           </thead>
           <tbody>
             <tr v-if="pratinjau.baris.length === 0">
-              <td colspan="7" class="px-4 py-6 text-center text-[0.875rem] text-v5-text-secondary">Berkas tidak berisi baris data.</td>
+              <td colspan="7" class="p-0"><div class="isi-kosong px-4 py-6 text-center text-[0.875rem] text-v5-text-secondary">Berkas tidak berisi baris data.</div></td>
             </tr>
             <tr
               v-for="b in pratinjau.baris"

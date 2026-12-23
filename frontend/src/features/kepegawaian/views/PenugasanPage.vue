@@ -189,8 +189,10 @@ const aktif = (row: PenugasanItem): boolean => String(row.status) === '1'
               </tr>
               <!-- CR-267 (4D): kosong hanya sesudah respons berhasil, tidak bersama galat. -->
               <tr v-else-if="data && data.items.length === 0">
-                <td colspan="6" class="px-4 py-10 text-center text-body2 text-slate-500" data-testid="penugasan-empty">
-                  Belum ada penugasan {{ label }}.
+                <td colspan="6" class="p-0" data-testid="penugasan-empty">
+                  <div class="isi-kosong px-4 py-10 text-center text-body2 text-slate-500">
+                    Belum ada penugasan {{ label }}.
+                  </div>
                 </td>
               </tr>
               <tr v-for="row in data?.items ?? []" v-else :key="row.id" :data-testid="`penugasan-row-${row.id}`">

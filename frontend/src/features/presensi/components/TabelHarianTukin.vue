@@ -41,7 +41,7 @@ function kelasBaris(h: HarianLaporan): string {
       </thead>
       <tbody class="divide-y divide-v5-border-subtle">
         <tr v-if="harian.length === 0">
-          <td colspan="6" class="px-3 py-8 text-center text-v5-text-secondary" data-testid="tabel-harian-kosong">Tidak ada data harian pada periode ini.</td>
+          <td colspan="6" class="p-0" data-testid="tabel-harian-kosong"><div class="isi-kosong px-3 py-8 text-center text-v5-text-secondary">Tidak ada data harian pada periode ini.</div></td>
         </tr>
         <tr v-for="h in harian" v-else :key="h.tanggal" :class="kelasBaris(h)" :data-testid="`harian-${h.tanggal}`" :data-status="h.status">
           <td class="col-sticky-kiri whitespace-nowrap px-3 py-2 font-medium text-v5-text">{{ formatTanggalIndonesia(h.tanggal) }}</td>

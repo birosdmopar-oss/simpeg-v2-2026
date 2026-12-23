@@ -333,7 +333,13 @@ const menuItemBase = 'flex h-[2.375rem] w-full cursor-pointer items-center gap-2
               <UiTooltip :content="userName">
                 <span class="block truncate text-[0.875rem] font-medium leading-[1.375rem] tracking-[-0.1px] text-v5-text" data-testid="user-name">{{ userName }}</span>
               </UiTooltip>
-              <span class="mt-0.5 block truncate text-[0.8125rem] leading-5 tracking-[-0.05px] text-v5-text-muted">{{ userSubtitle }}</span>
+              <!-- CR-366: NIP (18 angka) sedikit lebih kecil supaya terbaca utuh. -->
+              <span
+                class="mt-0.5 block truncate leading-5 text-v5-text-muted"
+                :class="/^\d{18}$/.test(userSubtitle ?? '') ? 'text-[0.75rem] tracking-[-0.2px]' : 'text-[0.8125rem] tracking-[-0.05px]'"
+                data-testid="user-subtitle"
+                >{{ userSubtitle }}</span
+              >
             </span>
             <ChevronDown v-if="!ciut" class="h-4 w-4 shrink-0 text-v5-text-muted" aria-hidden="true" />
           </DropdownMenuTrigger>

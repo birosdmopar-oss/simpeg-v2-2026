@@ -303,9 +303,11 @@ const colspan = computed(() => (props.tampilTag ? 5 : 4))
             </tr>
           </template>
           <tr v-else-if="rows.length === 0">
-            <td :colspan="colspan" class="px-4 py-8 text-center" data-testid="arsip-empty">
-              <FileSearch class="mx-auto mb-2 h-6 w-6 text-slate-300" aria-hidden="true" />
-              <p class="text-slate-600">Belum ada berkas.</p>
+            <td :colspan="colspan" class="p-0" data-testid="arsip-empty">
+              <div class="isi-kosong px-4 py-8 text-center">
+                <FileSearch class="mx-auto mb-2 h-6 w-6 text-slate-300" aria-hidden="true" />
+                <p class="text-slate-600">Belum ada berkas.</p>
+              </div>
             </td>
           </tr>
           <template v-else>
