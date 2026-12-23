@@ -5,6 +5,7 @@
  * (`ACTIVE_PHASE >= FASE_CHATBOT`), role sesi ∈ `UL_PEGAWAI` (F8-30), dan tidak sedang wajib ganti password (F8-43).
  * Isi percakapan di `stores/percakapan.ts` (memori, bertahan lintas halaman, dikosongkan saat logout).
  * Jawaban HTML hanya lewat `SafeHtml`; pesan pengguna dan teks sistem selalu teks (BP8-14, A2).
+ * CR-372: token V5 (kartu kaca, radius, tombol pil bersama `UiButton`); frame Figma Vanya belum ada, perilaku tidak berubah.
  * Launcher membuka/menutup jendela (`dev:VP:382`); Escape menutup dari mana pun selama terbuka (`dev:VP:384`) dan fokus
  * kembali ke launcher [V2].
  */
@@ -14,6 +15,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useAuthStore } from '@/features/auth/stores/auth.store'
 import SafeHtml from '@/shared/components/SafeHtml.vue'
 import { ACTIVE_PHASE } from '@/shared/layouts/nav.config'
+import { UiButton } from '@/shared/ui'
 
 import {
   CHATBOT_WIDGET_ROLES,
@@ -146,9 +148,9 @@ onBeforeUnmount(() => {
 })
 
 const kelasBalonBot =
-  'max-w-full whitespace-pre-wrap break-words rounded-2xl rounded-bl-sm border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700'
+  'max-w-full whitespace-pre-wrap break-words rounded-v5-lg rounded-bl-v5-sm border border-v5-border-subtle bg-white px-3 py-2 text-[0.8125rem] leading-5 text-v5-text'
 const kelasChip =
-  'rounded-full border px-3 py-1.5 text-left text-xs font-semibold leading-snug focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary disabled:opacity-60'
+  'rounded-full border px-3 py-1.5 text-left text-[0.75rem] font-medium leading-4 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary disabled:opacity-60'
 </script>
 
 <template>
@@ -162,7 +164,7 @@ const kelasChip =
       id="vanya-jendela"
       role="dialog"
       aria-labelledby="vanya-judul"
-      class="vanya-jendela pointer-events-auto flex h-[min(36rem,calc(100dvh-7rem))] w-[min(24rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-panel"
+      class="vanya-jendela pointer-events-auto flex h-[min(36rem,calc(100dvh-7rem))] w-[min(24rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-v5-xl border border-white/75 bg-white shadow-v5-glass-thick"
       data-testid="vanya-jendela"
     >
       <h2 id="vanya-judul" class="sr-only">{{ TEKS_VANYA.judulDialog }}</h2>
@@ -173,15 +175,15 @@ const kelasChip =
           ><VanyaAvatar :size="40"
         /></span>
         <div class="min-w-0 flex-1">
-          <p class="text-sm font-semibold">{{ TEKS_VANYA.nama }}</p>
-          <p class="flex items-center gap-1.5 text-xs text-white/80">
+          <p class="text-[0.9375rem] font-semibold leading-6">{{ TEKS_VANYA.nama }}</p>
+          <p class="flex items-center gap-1.5 text-[0.75rem] leading-4 text-white/80">
             <span class="inline-block h-2 w-2 rounded-full bg-success" aria-hidden="true" />
             {{ TEKS_VANYA.peran }} · {{ TEKS_VANYA.online }}
           </p>
         </div>
         <button
           type="button"
-          class="rounded-lg p-1 text-white/80 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          class="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white/80 transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
           aria-label="Tutup chat"
           data-testid="vanya-tutup"
           @click="tutup"
@@ -199,12 +201,12 @@ const kelasChip =
         <template v-for="p in state.pesan" :key="p.id">
           <div v-if="p.jenis === 'user'" class="ml-auto flex max-w-[85%] flex-col items-end">
             <p
-              class="whitespace-pre-wrap break-words rounded-2xl rounded-br-sm bg-brand-tertiary px-3 py-2 text-sm text-white"
+              class="whitespace-pre-wrap break-words rounded-v5-lg rounded-br-v5-sm bg-brand-primary px-3 py-2 text-[0.8125rem] leading-5 text-white"
               data-pesan="user"
             >
               {{ p.teks }}
             </p>
-            <span class="mt-0.5 text-[0.6rem] text-slate-400" aria-hidden="true" data-testid="vanya-jam">{{ p.jam }}</span>
+            <span class="mt-0.5 text-[0.6875rem] leading-4 text-v5-text-muted" aria-hidden="true" data-testid="vanya-jam">{{ p.jam }}</span>
           </div>
           <div v-else class="flex max-w-[92%] items-start gap-2">
             <span class="h-7 w-7 shrink-0 overflow-hidden rounded-full"><VanyaAvatar :size="28" /></span>
@@ -215,7 +217,7 @@ const kelasChip =
               >
                 <p
                   v-if="p.jenis === 'sistem'"
-                  :class="[kelasBalonBot, p.galat ? 'border-danger/40 bg-danger-soft text-red-700' : '']"
+                  :class="[kelasBalonBot, p.galat ? 'border-danger/40 bg-danger-soft text-danger-strong' : '']"
                 >
                   {{ p.teks }}
                 </p>
@@ -235,7 +237,7 @@ const kelasChip =
                       <button
                         type="button"
                         :class="kelasChip"
-                        class="border-brand-tertiary bg-white text-brand-tertiary hover:bg-brand-tertiary hover:text-white"
+                        class="border-brand-primary bg-white text-brand-primary hover:bg-brand-primary hover:text-white"
                         :data-testid="`vanya-topik-${t.id}`"
                         :disabled="state.mengetik"
                         @click="lalu(vanya.pilihTopik(t))"
@@ -252,7 +254,7 @@ const kelasChip =
                       <button
                         type="button"
                         :class="kelasChip"
-                        class="rounded-xl border-slate-300 bg-white font-medium text-brand-primary hover:border-brand-primary hover:bg-brand-primary hover:text-white"
+                        class="border-v5-border bg-white text-brand-primary hover:border-brand-primary hover:bg-brand-primary hover:text-white"
                         :data-testid="`vanya-pertanyaan-${q.id_qna}`"
                         :disabled="state.mengetik"
                         @click="lalu(vanya.pilihPertanyaan(q))"
@@ -263,14 +265,14 @@ const kelasChip =
                   </ul>
                 </template>
               </div>
-              <span class="mt-0.5 text-[0.6rem] text-slate-400" aria-hidden="true" data-testid="vanya-jam">{{ p.jam }}</span>
+              <span class="mt-0.5 text-[0.6875rem] leading-4 text-v5-text-muted" aria-hidden="true" data-testid="vanya-jam">{{ p.jam }}</span>
             </div>
           </div>
         </template>
         <div v-if="state.mengetik" class="flex items-start gap-2" data-testid="vanya-mengetik">
           <span class="h-7 w-7 shrink-0 overflow-hidden rounded-full"><VanyaAvatar :size="28" /></span>
           <p
-            class="flex items-center gap-1 rounded-2xl rounded-bl-sm border border-slate-200 bg-white px-3 py-3"
+            class="flex items-center gap-1 rounded-v5-lg rounded-bl-v5-sm border border-v5-border-subtle bg-white px-3 py-3"
           >
             <span class="sr-only">{{ TEKS_VANYA.mengetik }}</span>
             <span
@@ -283,26 +285,14 @@ const kelasChip =
         </div>
       </div>
 
-      <div class="border-t border-slate-200 bg-white px-3 pb-3 pt-2">
+      <div class="border-t border-v5-border-subtle bg-white px-3 pb-3 pt-2">
         <div class="mb-2 flex gap-1.5">
-          <button
-            type="button"
-            class="flex items-center gap-1 rounded-full border border-brand-primary px-3 py-1 text-xs font-semibold text-brand-primary hover:bg-brand-primary hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary disabled:opacity-60"
-            data-testid="vanya-btn-topik"
-            :disabled="state.mengetik"
-            @click="lalu(vanya.tampilTopik())"
-          >
+          <UiButton size="sm" variant="secondary" data-testid="vanya-btn-topik" :disabled="state.mengetik" @click="lalu(vanya.tampilTopik())">
             <LayoutGrid class="h-3.5 w-3.5" aria-hidden="true" /> Topik
-          </button>
-          <button
-            type="button"
-            class="flex items-center gap-1 rounded-full border border-brand-primary px-3 py-1 text-xs font-semibold text-brand-primary hover:bg-brand-primary hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary disabled:opacity-60"
-            data-testid="vanya-btn-populer"
-            :disabled="state.mengetik"
-            @click="lalu(vanya.tampilPopuler())"
-          >
+          </UiButton>
+          <UiButton size="sm" variant="secondary" data-testid="vanya-btn-populer" :disabled="state.mengetik" @click="lalu(vanya.tampilPopuler())">
             <Star class="h-3.5 w-3.5" aria-hidden="true" /> Populer
-          </button>
+          </UiButton>
         </div>
         <form class="flex items-center gap-2" data-testid="vanya-form" @submit.prevent="kirim">
           <label for="vanya-input" class="sr-only">Pertanyaan untuk Vanya</label>
@@ -316,13 +306,13 @@ const kelasChip =
             autocomplete="off"
             :placeholder="TEKS_VANYA.placeholder"
             aria-describedby="vanya-sisa"
-            class="min-w-0 flex-1 rounded-full border-0 bg-slate-100 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-tertiary/50"
+            class="min-w-0 flex-1 rounded-full border border-v5-border bg-white px-4 py-2 text-[0.8125rem] leading-5 text-v5-text placeholder:text-v5-text-muted focus:border-brand-tertiary focus:outline-none focus:ring-2 focus:ring-brand-tertiary/40"
             data-testid="vanya-input"
           />
           <span id="vanya-sisa" class="sr-only">Sisa {{ sisa }} karakter</span>
           <button
             type="submit"
-            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-primary text-white hover:bg-brand-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2 disabled:opacity-50"
+            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-primary text-white shadow-v5-button transition hover:bg-brand-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-v5-disabled disabled:text-v5-text-disabled disabled:shadow-none"
             aria-label="Kirim"
             data-testid="vanya-kirim"
             :disabled="state.mengetik || ketikan.trim() === ''"
@@ -336,7 +326,7 @@ const kelasChip =
     <div class="pointer-events-auto relative">
       <p
         v-if="kartuTampil"
-        class="vanya-kartu max-sm:hidden absolute bottom-full right-0 mb-4 w-60 rounded-xl bg-white px-4 py-3 text-xs leading-relaxed text-slate-700 shadow-panel"
+        class="vanya-kartu max-sm:hidden absolute bottom-full right-0 mb-4 w-60 rounded-v5-lg border border-white/75 bg-white px-4 py-3 text-[0.75rem] leading-5 text-v5-text-secondary shadow-v5-glass-thick"
         data-testid="vanya-kartu"
         aria-hidden="true"
       >

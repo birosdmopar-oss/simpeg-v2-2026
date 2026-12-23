@@ -18,8 +18,8 @@ const props = defineProps<{ penilaian: Penilaian; idPesan: number }>()
 const emit = defineEmits<{ nilai: [nilai: NilaiFeedback] }>()
 
 const TOMBOL = [
-  { nilai: 1 as const, label: TEKS_VANYA.membantu, icon: ThumbsUp, aksi: 'suka', kelasTerpilih: 'border-success bg-success-soft text-green-700' },
-  { nilai: -1 as const, label: TEKS_VANYA.tidakMembantu, icon: ThumbsDown, aksi: 'tidak-suka', kelasTerpilih: 'border-danger bg-danger-soft text-red-700' },
+  { nilai: 1 as const, label: TEKS_VANYA.membantu, icon: ThumbsUp, aksi: 'suka', kelasTerpilih: 'border-success bg-success-soft text-success-strong' },
+  { nilai: -1 as const, label: TEKS_VANYA.tidakMembantu, icon: ThumbsDown, aksi: 'tidak-suka', kelasTerpilih: 'border-danger bg-danger-soft text-danger-strong' },
 ]
 
 const terkirim = computed(() => props.penilaian.status === 'terkirim')
@@ -33,12 +33,12 @@ const label = computed(() => {
 </script>
 
 <template>
-  <div class="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500" :data-testid="`vanya-penilaian-${idPesan}`" :data-status="penilaian.status">
+  <div class="mt-2 flex flex-wrap items-center gap-2 text-[0.75rem] leading-4 text-v5-text-muted" :data-testid="`vanya-penilaian-${idPesan}`" :data-status="penilaian.status">
     <span :role="penilaian.status === 'gagal' ? 'alert' : penilaian.status === 'terkirim' ? 'status' : undefined" data-testid="vanya-penilaian-label">{{ label }}</span>
     <UiTooltip v-for="t in tombol" :key="t.nilai" :content="t.label" :disabled="terkirim">
       <button
         type="button"
-        class="inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-300 text-slate-500 hover:bg-slate-100 hover:text-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary disabled:cursor-default"
+        class="inline-flex h-7 w-7 items-center justify-center rounded-full border border-v5-border text-v5-text-muted transition hover:bg-slate-100 hover:text-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary disabled:cursor-default"
         :class="terkirim ? t.kelasTerpilih : ''"
         :aria-label="t.label"
         :aria-pressed="terkirim ? 'true' : undefined"
