@@ -160,7 +160,7 @@ describe('admin Petugas (AC-E08.16)', () => {
     svc.petugas.hapus.mockRejectedValueOnce(apiError(422, galat422Terakhir))
     const w = await pasang('petugas')
     await selectRowAction(w, `halo-petugas-actions-${bebas.id}`, 'delete')
-    konfirmasi('Hapus')
+    konfirmasi('Ya, Hapus')
     await flushPromises()
     expect(svc.petugas.hapus).toHaveBeenCalledWith(bebas.id)
     expect(useToast().items.value.map((t) => t.message)).toContain(galat422Terakhir.message)
@@ -360,7 +360,7 @@ describe('R9: halaman kosong sesudah hapus', () => {
     await flushPromises()
     expect(svc.kontak.list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }))
     await selectRowAction(w, `halo-kontak-actions-${k.id}`, 'delete')
-    konfirmasi('Hapus')
+    konfirmasi('Ya, Hapus')
     await flushPromises()
     await flushPromises()
     expect(svc.kontak.list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }))
@@ -417,7 +417,7 @@ describe('R10: test admin yang mengikat perilaku', () => {
     const w = await pasang('kategori')
     const muat0 = svc.kategori.list.mock.calls.length
     await selectRowAction(w, `halo-kategori-actions-${k.id}`, 'delete')
-    konfirmasi('Hapus')
+    konfirmasi('Ya, Hapus')
     await flushPromises()
     expect(useToast().items.value.map((t) => t.message)).toContain('Kategori masih dipakai tiket atau petugas. Nonaktifkan kategori ini.')
     expect(w.find('[data-testid="halo-kategori-galat"]').exists()).toBe(false)
@@ -438,6 +438,53 @@ describe('R10: test admin yang mengikat perilaku', () => {
     const ids = (akun.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean)
     expect(ids.map((i) => document.getElementById(i)?.textContent?.trim()).join(' ')).toContain('Akun ini sudah terdaftar sebagai petugas.')
     expect(document.querySelector('[data-testid="halo-petugas-form-galat"]')).toBeNull()
+  })
+})
+
+describe('CR-367: tampilan V5 Kelola Halo', () => {
+  it('petugas dengan lebih dari dua kategori diringkas "nama +n", daftar lengkap terbaca lewat fokus; dua kategori ditulis penuh', async () => {
+    const k = (id: number, nama: string, status = 1) => ({ id, nama, status })
+    const dasar = petugasDaftar.data.items[0]!
+    const banyak = { ...dasar, id: 901, kategori: [k(1, 'Mutasi'), k(2, 'Cuti'), k(3, 'Lama', 0)] }
+    const dua = { ...dasar, id: 902, kategori: [k(1, 'Mutasi'), k(2, 'Cuti')] }
+    svc.petugas.list.mockResolvedValue({ ...petugasDaftar.data, items: [banyak, dua], total: 2 })
+    const w = await pasang('petugas')
+    const ringkas = w.get('[data-testid="halo-petugas-kategori-ringkas-901"]')
+    expect(ringkas.text()).toBe('Mutasi +2')
+    expect(ringkas.attributes('tabindex')).toBe('0')
+    expect(ringkas.attributes('aria-label')).toBe('Kategori: Mutasi, Cuti, Lama (Tidak Aktif)')
+    expect(w.get('[data-testid="halo-petugas-row-902"] [data-kolom="kategori"]').text()).toBe('Mutasi, Cuti')
+  })
+
+  it('dialog Tambah menampilkan Status (bawaan Aktif) dan mengirim pilihan Tidak Aktif', async () => {
+    svc.kategori.tambah.mockResolvedValueOnce(kategoriDaftar.data.items[0])
+    const w = await pasang('kategori')
+    await w.get('[data-testid="halo-kategori-tambah"]').trigger('click')
+    await flushPromises()
+    const form = document.querySelector('[data-testid="halo-kategori-form"]') as HTMLFormElement
+    const [aktif, tidak] = [...form.querySelectorAll<HTMLInputElement>('input[name="status"]')]
+    expect(aktif!.checked).toBe(true)
+    tidak!.checked = true
+    tidak!.dispatchEvent(new Event('change'))
+    const nama = form.querySelector('input[name="nama"]') as HTMLInputElement
+    nama.value = 'Arsip lama'
+    nama.dispatchEvent(new Event('input'))
+    form.dispatchEvent(new Event('submit'))
+    await flushPromises()
+    expect(svc.kategori.tambah).toHaveBeenCalledWith({ nama: 'Arsip lama', status: 0 })
+  })
+
+  it('galat muat → pesan + Coba lagi memuat ulang daftar; pencarian tanpa hasil memakai teks "yang cocok"', async () => {
+    svc.kategori.list.mockRejectedValueOnce(apiError(500, { message: 'Server galat.' }))
+    const w = await pasang('kategori')
+    expect(w.get('[data-testid="halo-kategori-galat"] [role="alert"]').text()).toContain('Server galat.')
+    await w.get('[data-testid="halo-kategori-coba-lagi"]').trigger('click')
+    await flushPromises()
+    expect(w.find('[data-testid="halo-kategori-galat"]').exists()).toBe(false)
+    svc.kategori.list.mockResolvedValue({ items: [], total: 0, page: 1, per_page: 20 })
+    w.findAllComponents({ name: 'UiSelect' })[0]!.vm.$emit('update:modelValue', '0')
+    await flushPromises()
+    expect(w.get('[data-testid="halo-kategori-kosong"]').text()).toContain('Belum ada kategori yang cocok.')
   })
 })
 

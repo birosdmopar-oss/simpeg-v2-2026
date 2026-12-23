@@ -7,15 +7,18 @@
  * R2). Kolom Status hanya badge (AGENTS.md §1 butir 5).
  * `peringatan` PATCH/PUT petugas (S8) → `UiNotice` nada peringatan; 422 `kategori_dipakai` / `petugas_terakhir` → pesan BE.
  * Daftar berhalaman dan tersaring di server (`status` 0/1, `q`).
+ *
+ * CR-367 (V5 Fase 8, Figma `3204:533875`): kartu kaca, tabel V5, keadaan kosong/galat `UiStateMessage`, dan kategori petugas
+ * diringkas (sampai dua nama; lebih dari itu "Mutasi +2", daftar lengkap di tooltip hover/fokus).
  */
-import { Pencil, Plus, Power, PowerOff, Trash2 } from 'lucide-vue-next'
+import { Pencil, Plus, Power, PowerOff, RotateCw, Trash2 } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
-import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiSelect, type SelectOption, UiTableSkeleton, useToast } from '@/shared/ui'
+import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiSelect, type SelectOption, UiStateMessage, UiTableSkeleton, UiTooltip, tipeStateGalat, useToast } from '@/shared/ui'
 
 import MasterHaloFormDialog from '../../components/admin/MasterHaloFormDialog.vue'
 import PetugasFormDialog from '../../components/admin/PetugasFormDialog.vue'
@@ -23,6 +26,7 @@ import { PER_PAGE_MASTER } from '../../constants'
 import type { BagianAdminHalo } from '../../routes.halo'
 import { kategoriHaloService, kontakHaloService, petugasHaloService } from '../../services/master.service'
 import { muatPetugasSaya } from '../../stores/haloSimpeg'
+import { JUDUL_HALAMAN_CLASS, SUB_JUDUL_CLASS, TABEL_CLASS, TD_CLASS as TD, TH_CLASS as TH } from '../../tampilan'
 import type { Kategori, Kontak, Petugas, StatusMaster } from '../../types'
 
 type Row = Kategori | Petugas | Kontak
@@ -55,6 +59,7 @@ const busy = ref(false)
 const toast = useToast()
 const peringatan = ref('')
 const failure = ref('')
+const jenisGalat = ref<'offline' | 'error'>('error')
 const formOpen = ref(false)
 const editing = ref<Row | null>(null)
 const hapus = ref<{ open: boolean; row: Row | null; loading: boolean }>({ open: false, row: null, loading: false })
@@ -86,6 +91,7 @@ async function muat(): Promise<void> {
     dimuat.value = false
     items.value = []
     total.value = 0
+    jenisGalat.value = tipeStateGalat(e)
     failure.value = pesan(e, `Gagal memuat ${JUDUL[props.bagian].toLowerCase()}.`)
   } finally {
     if (n === urutanMuat) memuat.value = false
@@ -108,7 +114,6 @@ watch(page, () => void muat())
 
 function bersihkanNotice(): void {
   peringatan.value = ''
-  failure.value = ''
 }
 
 function tambah(): void {
@@ -200,6 +205,13 @@ onBeforeUnmount(() => {
   if (debounce) clearTimeout(debounce)
 })
 
+const menyaring = computed(() => statusFilter.value !== '' || q.value !== '')
+
+/** Kategori petugas di tabel: sampai dua nama ditulis penuh, lebih dari itu nama pertama + jumlah sisanya. */
+const KATEGORI_PENUH = 2
+const namaKategori = (k: Petugas['kategori'][number]): string => (k.status === 1 ? k.nama : `${k.nama} (Tidak Aktif)`)
+const semuaKategori = (row: Petugas): string => row.kategori.map(namaKategori).join(', ')
+
 const kolom = computed(() => (props.bagian === 'kategori' ? 5 : props.bagian === 'petugas' ? 7 : 6))
 </script>
 
@@ -207,94 +219,108 @@ const kolom = computed(() => (props.bagian === 'kategori' ? 5 : props.bagian ===
   <section class="page-fill flex flex-col gap-4" :data-testid="`halo-${bagian}-page`">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h1 class="text-h2 font-semibold text-slate-900">{{ JUDUL[bagian] }} Halo Simpeg</h1>
-        <p class="text-body2 text-v5-text-secondary">{{ DESKRIPSI[bagian] }}</p>
+        <h1 :class="JUDUL_HALAMAN_CLASS">{{ JUDUL[bagian] }} Halo Simpeg</h1>
+        <p :class="SUB_JUDUL_CLASS">{{ DESKRIPSI[bagian] }}</p>
       </div>
       <UiButton :data-testid="`halo-${bagian}-tambah`" @click="tambah"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah {{ JUDUL[bagian] }}</UiButton>
     </div>
 
     <UiNotice v-if="peringatan" tone="warning" :data-testid="`halo-${bagian}-peringatan`">{{ peringatan }}</UiNotice>
-    <UiNotice v-if="failure" tone="danger">
-      <span role="alert" :data-testid="`halo-${bagian}-galat`">{{ failure }}</span>
-    </UiNotice>
 
-    <UiCard :title="`Daftar ${JUDUL[bagian]}`" flush fill class="flex min-h-0 flex-1 flex-col">
-      <div class="flex flex-wrap items-end gap-3 border-b border-slate-100 p-4">
-        <UiSelect v-model="statusFilter" :options="FILTER_STATUS" clearable size="sm" placeholder="Semua status" aria-label="Filter status" class="w-44" />
-        <UiSearchInput v-model="search" :placeholder="`Cari ${JUDUL[bagian].toLowerCase()}`" :label="`Cari ${JUDUL[bagian].toLowerCase()}`" class="min-w-[12.5rem] flex-1" />
+    <UiCard glass flush fill :title="`Daftar ${JUDUL[bagian]}`">
+      <div class="flex flex-wrap items-center gap-3 border-t border-v5-border-subtle px-5 py-4">
+        <UiSelect v-model="statusFilter" :options="FILTER_STATUS" clearable placeholder="Semua status" aria-label="Filter status" class="w-full sm:w-44" />
+        <UiSearchInput v-model="search" :placeholder="`Cari ${JUDUL[bagian].toLowerCase()}`" :label="`Cari ${JUDUL[bagian].toLowerCase()}`" class="w-full sm:max-w-md" />
       </div>
-      <div class="table-fill scrollbar-slim overflow-x-auto">
-        <table class="min-w-full text-sm">
-          <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+      <div v-if="failure" class="table-fill px-5 pb-4" :data-testid="`halo-${bagian}-galat`">
+        <UiStateMessage :type="jenisGalat" :description="failure">
+          <template #actions>
+            <UiButton variant="secondary" :data-testid="`halo-${bagian}-coba-lagi`" @click="muat"><RotateCw class="h-4 w-4" aria-hidden="true" /> Coba lagi</UiButton>
+          </template>
+        </UiStateMessage>
+      </div>
+      <div v-else class="table-fill scrollbar-slim overflow-x-auto px-5 pb-4">
+        <table :class="TABEL_CLASS">
+          <thead class="text-left">
             <tr>
-              <th class="w-16 px-4 py-3">No</th>
+              <th :class="[TH, 'w-16']">No</th>
               <template v-if="bagian === 'kategori'">
-                <th class="px-4 py-3">Nama</th>
-                <th class="px-4 py-3">Jumlah Petugas</th>
+                <th :class="TH">Nama</th>
+                <th :class="TH">Jumlah Petugas</th>
               </template>
               <template v-else-if="bagian === 'petugas'">
-                <th class="px-4 py-3">Akun</th>
-                <th class="px-4 py-3">Email</th>
-                <th class="px-4 py-3">No HP</th>
-                <th class="px-4 py-3">Kategori</th>
+                <th :class="TH">Akun</th>
+                <th :class="TH">Email</th>
+                <th :class="TH">No HP</th>
+                <th :class="TH">Kategori</th>
               </template>
               <template v-else>
-                <th class="px-4 py-3">Nama</th>
-                <th class="px-4 py-3">Nomor</th>
-                <th class="px-4 py-3">Email</th>
+                <th :class="TH">Nama</th>
+                <th :class="TH">Nomor</th>
+                <th :class="TH">Email</th>
               </template>
-              <th class="px-4 py-3">Status</th>
-              <th class="px-4 py-3 text-right">Aksi</th>
+              <th :class="TH">Status</th>
+              <th :class="[TH, 'text-right']">Aksi</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
+          <tbody class="divide-y divide-v5-border-subtle">
             <tr v-if="memuat && items.length === 0">
               <td :colspan="kolom" class="p-0"><UiTableSkeleton :rows="6" :cols="kolom" /></td>
             </tr>
             <!-- CR-267: kosong hanya sesudah respons berhasil. -->
             <tr v-else-if="dimuat && items.length === 0">
               <td :colspan="kolom" class="p-0" :data-testid="`halo-${bagian}-kosong`">
-                <div class="isi-kosong px-4 py-8 text-center text-slate-500">
-                  Belum ada {{ JUDUL[bagian].toLowerCase() }} yang cocok.
-                </div>
+                <UiStateMessage
+                  :type="menyaring ? 'no-result' : 'no-data'"
+                  :title="menyaring ? `Belum ada ${JUDUL[bagian].toLowerCase()} yang cocok.` : `Belum ada ${JUDUL[bagian].toLowerCase()}.`"
+                  :description="menyaring ? 'Ubah kata kunci atau filter status, lalu coba lagi.' : ''"
+                />
               </td>
             </tr>
-            <tr v-for="(row, i) in items" v-else :key="row.id" class="align-top hover:bg-slate-50" :data-testid="`halo-${bagian}-row-${row.id}`">
-              <td class="px-4 py-3 text-slate-500">{{ nomor(i) }}</td>
+            <tr v-for="(row, i) in items" v-else :key="row.id" class="hover:bg-white/60" :data-testid="`halo-${bagian}-row-${row.id}`">
+              <td :class="[TD, 'text-v5-text-secondary']">{{ nomor(i) }}</td>
               <template v-if="'jumlah_petugas' in row">
-                <td class="px-4 py-3 text-slate-800">{{ row.nama }}</td>
-                <td class="px-4 py-3 text-slate-600">{{ row.jumlah_petugas }}</td>
+                <td :class="[TD, 'break-words text-v5-text']">{{ row.nama }}</td>
+                <td :class="[TD, 'text-v5-text-secondary']">{{ row.jumlah_petugas }}</td>
               </template>
               <template v-else-if="'label' in row">
-                <td class="max-w-xs px-4 py-3 text-slate-800">{{ row.label }}</td>
-                <td class="px-4 py-3 text-slate-600">{{ row.email }}</td>
-                <td class="px-4 py-3 text-slate-600">{{ row.no_hp ?? '—' }}</td>
-                <td class="px-4 py-3">
-                  <div class="flex max-w-xs flex-wrap gap-1">
-                    <UiBadge v-for="k in row.kategori" :key="k.id" :tone="k.status === 1 ? 'info' : 'neutral'" size="sm" :data-status="k.status">
-                      {{ k.nama }}<template v-if="k.status !== 1"> (Tidak Aktif)</template>
-                    </UiBadge>
-                  </div>
+                <td :class="[TD, 'max-w-xs text-v5-text']">{{ row.label }}</td>
+                <td :class="[TD, 'text-v5-text-secondary']">{{ row.email }}</td>
+                <td :class="[TD, 'whitespace-nowrap text-v5-text-secondary']">{{ row.no_hp ?? '—' }}</td>
+                <td :class="[TD, 'max-w-xs text-v5-text-secondary']" data-kolom="kategori">
+                  <template v-if="row.kategori.length <= KATEGORI_PENUH">
+                    <span v-for="(k, n) in row.kategori" :key="k.id" :data-status="k.status">{{ n > 0 ? ', ' : '' }}{{ namaKategori(k) }}</span>
+                  </template>
+                  <UiTooltip v-else :content="semuaKategori(row)">
+                    <span
+                      tabindex="0"
+                      role="note"
+                      class="cursor-help rounded-v5-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
+                      :aria-label="`Kategori: ${semuaKategori(row)}`"
+                      :data-testid="`halo-petugas-kategori-ringkas-${row.id}`"
+                      >{{ namaKategori(row.kategori[0]!) }} +{{ row.kategori.length - 1 }}</span
+                    >
+                  </UiTooltip>
                 </td>
               </template>
               <template v-else>
-                <td class="px-4 py-3 text-slate-800">{{ row.nama }}</td>
-                <td class="px-4 py-3 text-slate-600">{{ row.kontak }}</td>
-                <td class="px-4 py-3 text-slate-600">{{ row.email ?? '—' }}</td>
+                <td :class="[TD, 'break-words text-v5-text']">{{ row.nama }}</td>
+                <td :class="[TD, 'whitespace-nowrap text-v5-text-secondary']">{{ row.kontak }}</td>
+                <td :class="[TD, 'text-v5-text-secondary']">{{ row.email ?? '—' }}</td>
               </template>
-              <td class="px-4 py-3">
-                <UiBadge :tone="row.status === 1 ? 'success' : 'neutral'" size="sm" :data-status="row.status">
+              <td :class="TD">
+                <UiBadge :tone="row.status === 1 ? 'success' : 'neutral'" dot :data-status="row.status">
                   {{ row.status === 1 ? 'Aktif' : 'Tidak Aktif' }}
                 </UiBadge>
               </td>
-              <td class="px-4 py-3 text-right">
+              <td :class="[TD, 'text-right']">
                 <RowActionsMenu :actions="aksiBaris(row)" :label="`Aksi untuk ${nama(row)}`" :testid="`halo-${bagian}-actions-${row.id}`" @select="onAksi(row, $event)" />
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div v-if="total > PER_PAGE_MASTER" class="p-4"><UiPagination v-model:page="page" :per-page="PER_PAGE_MASTER" :total="total" /></div>
+      <div v-if="total > PER_PAGE_MASTER" class="border-t border-v5-border-subtle px-5 py-4"><UiPagination v-model:page="page" :per-page="PER_PAGE_MASTER" :total="total" /></div>
     </UiCard>
 
     <PetugasFormDialog v-if="bagian === 'petugas'" v-model:open="formOpen" :row="(editing as Petugas | null)" @saved="onSaved" />
@@ -302,9 +328,10 @@ const kolom = computed(() => (props.bagian === 'kategori' ? 5 : props.bagian ===
     <ConfirmDialog
       :open="hapus.open"
       :title="`Hapus ${JUDUL[bagian].toLowerCase()} ini?`"
-      :description="`${hapus.row ? nama(hapus.row) : ''} dihapus permanen.`"
-      confirm-label="Hapus"
+      :description="`${JUDUL[bagian]} “${hapus.row ? nama(hapus.row) : ''}” akan dihapus. Tindakan ini tidak dapat dibatalkan.`"
+      confirm-label="Ya, Hapus"
       danger
+      tone="destructive"
       :loading="hapus.loading"
       @update:open="(v) => !hapus.loading && (hapus.open = v)"
       @confirm="konfirmasiHapus"

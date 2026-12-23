@@ -6,26 +6,24 @@
  *   hasil server tidak disaring ulang (`saring-lokal=false`, kandidat yang cocok lewat username/NIP tetap tampil); pilihan
  *   dipetakan lewat indeks → `id_user` (label kembar aman); mengetik ulang mengosongkan pilihan ("Akun petugas wajib dipilih.").
  * - Kategori: `UiPilihBanyak` (opsi `kategori/opsi` aktif + kategori lama yang Tidak Aktif berbadge, tetap terpilih).
- * - Email (wajib), No HP (opsional), Status (hanya saat Edit). Validasi klien = `petugasFormSchema` (teks BE).
+ * - Email (wajib), No HP (opsional), Status (Tambah dan Edit, bawaan Aktif; CR-367, Figma `3207:233774` / `3207:234983`). Validasi klien = `petugasFormSchema` (teks BE).
  * - 422 per kolom (`id_user`, `category`, `email`, `no_hp`) dan `petugas_duplikat` tampil di kolom; PUT yang mengembalikan
  *   `peringatan` (S8) diteruskan ke pemanggil (`saved`).
  */
-import { X } from 'lucide-vue-next'
-import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { Save } from 'lucide-vue-next'
+import { computed, onBeforeUnmount, reactive, ref, useId, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import FormField from '@/shared/components/FormField.vue'
-import { FORM_ACTIONS_CLASS, FORM_ALERT_CLASS, FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
-import { type OpsiPilihBanyak, UiButton, UiNotice, UiPilihBanyak, UiRadioGroup, UiTextField } from '@/shared/ui'
+import { FORM_INLINE_ALERT_CLASS, FORM_INLINE_CLASS } from '@/shared/components/formLayout'
+import { type OpsiPilihBanyak, UiButton, UiFormDialog, UiNotice, UiPilihBanyak, UiRadioGroup, UiTextField } from '@/shared/ui'
 import { galatPerKolom } from '@/shared/utils/galatKolom'
 
 import { cariKandidatSchema, petugasFormSchema } from '../../schemas'
 import { kategoriHaloService, petugasHaloService } from '../../services/master.service'
+import { BARIS_FORM_CLASS as BARIS_CLASS } from '../../tampilan'
 import type { KategoriOpsi, Petugas, PetugasKandidat, StatusMaster } from '../../types'
 import { BATAS_MASTER } from '../../constants'
-import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
-import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 const props = defineProps<{ open: boolean; row: Petugas | null }>()
 const emit = defineEmits<{ 'update:open': [value: boolean]; saved: [peringatan: string | null] }>()
@@ -35,6 +33,7 @@ const STATUS = [
   { value: '0', label: 'Tidak Aktif' },
 ]
 
+const formId = `${useId()}-form`
 const isEdit = computed(() => props.row !== null)
 const form = reactive({ akun: '', id_user: null as number | null, kategori: [] as number[], email: '', no_hp: '', status: '1' })
 const kandidat = ref<PetugasKandidat[]>([])
@@ -181,69 +180,54 @@ async function onSubmit(): Promise<void> {
 </script>
 
 <template>
-  <UiDialogRoot :open="open" @update:open="emit('update:open', $event)">
-    <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <UiDialogContent
-        class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
-        data-testid="halo-petugas-dialog"
-      >
-        <div class="mb-4 flex items-start justify-between">
-          <div>
-            <DialogTitle class="text-h5 font-semibold text-slate-900">{{ isEdit ? 'Edit' : 'Tambah' }} Petugas</DialogTitle>
-            <DialogDescription class="text-sm text-slate-500">Petugas menjawab tiket pada kategori yang ditugaskan.</DialogDescription>
-          </div>
-          <DialogClose class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Tutup">
-            <X class="h-5 w-5" />
-          </DialogClose>
-        </div>
-
-        <form :class="FORM_GRID_CLASS" novalidate data-testid="halo-petugas-form" @submit.prevent="onSubmit">
-          <p v-if="formError" :class="FORM_ALERT_CLASS" role="alert" data-testid="halo-petugas-form-galat">{{ formError }}</p>
-          <div :class="FORM_WIDE_CLASS">
-            <UiTextField
-              :model-value="form.akun"
-              name="akun"
-              :max-chars="BATAS_MASTER.cariKandidatMaks"
-              label="Akun Petugas"
-              type="text"
-              required
-              placeholder="Ketik minimal 2 huruf nama, NIP, atau username"
-              :suggestions="saran"
-              :saring-lokal="false"
-              :state="err('id_user') ? 'error' : 'default'"
-              :help-text="err('id_user') ?? galatKandidat"
-              @update:model-value="ubahAkun"
-              @pilih="pilihAkun"
-            />
-            <UiNotice v-if="peringatanKandidat" tone="warning" class="mt-2" data-testid="halo-kandidat-peringatan">{{ peringatanKandidat }}</UiNotice>
-          </div>
-          <div :class="FORM_WIDE_CLASS">
-            <UiPilihBanyak
-              v-model="form.kategori"
-              :opsi="opsiPilih"
-              legend="Kategori"
-              label-cari="Cari kategori"
-              teks-kosong="Tidak ada kategori yang cocok."
-              testid="halo-petugas-kategori"
-              required
-              :disabled="submitting"
-              :error="err('kategori')"
-            />
-          </div>
-          <FormField v-model="form.email" name="email" label="Email" required :max-chars="BATAS_MASTER.emailPetugas" :error="err('email')" />
-          <FormField v-model="form.no_hp" name="no_hp" label="No HP" :max-chars="BATAS_MASTER.noHpPetugas" :error="err('no_hp')" />
-          <div v-if="isEdit" :class="FORM_WIDE_CLASS">
-            <UiRadioGroup v-model="form.status" name="status" label="Status" :options="STATUS" />
-          </div>
-          <div :class="FORM_ACTIONS_CLASS">
-            <DialogClose as-child>
-              <UiButton variant="secondary" appearance="soft">Batal</UiButton>
-            </DialogClose>
-            <UiButton type="submit" :disabled="submitting" data-testid="halo-petugas-simpan">{{ submitting ? 'Menyimpan...' : 'Simpan' }}</UiButton>
-          </div>
-        </form>
-      </UiDialogContent>
-    </DialogPortal>
-  </UiDialogRoot>
+  <UiFormDialog
+    :open="open"
+    :title="`${isEdit ? 'Edit' : 'Tambah'} Petugas`"
+    size="md"
+    :tahan="submitting"
+    testid="halo-petugas-dialog"
+    @update:open="emit('update:open', $event)"
+  >
+    <form :id="formId" :class="FORM_INLINE_CLASS" novalidate data-testid="halo-petugas-form" @submit.prevent="onSubmit">
+      <p v-if="formError" :class="FORM_INLINE_ALERT_CLASS" role="alert" data-testid="halo-petugas-form-galat">{{ formError }}</p>
+      <UiTextField
+        :model-value="form.akun"
+        layout="inline"
+        name="akun"
+        :max-chars="BATAS_MASTER.cariKandidatMaks"
+        label="Akun Petugas"
+        type="text"
+        required
+        placeholder="Ketik minimal 2 huruf nama, NIP, atau username"
+        :suggestions="saran"
+        :saring-lokal="false"
+        :state="err('id_user') ? 'error' : 'default'"
+        :help-text="err('id_user') ?? galatKandidat"
+        @update:model-value="ubahAkun"
+        @pilih="pilihAkun"
+      />
+      <UiNotice v-if="peringatanKandidat" tone="warning" class="sm:ml-[12.25rem]" data-testid="halo-kandidat-peringatan">{{ peringatanKandidat }}</UiNotice>
+      <FormField v-model="form.email" layout="inline" name="email" label="Email" placeholder="Masukkan email" required :max-chars="BATAS_MASTER.emailPetugas" :error="err('email')" />
+      <FormField v-model="form.no_hp" layout="inline" name="no_hp" label="No HP" placeholder="Masukkan nomor HP" :max-chars="BATAS_MASTER.noHpPetugas" :error="err('no_hp')" />
+      <UiPilihBanyak
+        v-model="form.kategori"
+        :opsi="opsiPilih"
+        legend="Kategori"
+        label-cari="Cari kategori"
+        teks-kosong="Tidak ada kategori yang cocok."
+        testid="halo-petugas-kategori"
+        required
+        :disabled="submitting"
+        :error="err('kategori')"
+      />
+      <div :class="BARIS_CLASS">
+        <span class="mb-1 text-[0.8125rem] font-medium leading-5 text-v5-text sm:mb-0" aria-hidden="true">Status<span class="text-danger-strong"> *</span></span>
+        <UiRadioGroup v-model="form.status" name="status" label="Status" label-hidden required :options="STATUS" />
+      </div>
+    </form>
+    <template #footer="{ tutup }">
+      <UiButton variant="secondary" @click="tutup">Batal</UiButton>
+      <UiButton type="submit" :form="formId" :disabled="submitting" data-testid="halo-petugas-simpan"><Save class="h-4 w-4" aria-hidden="true" /> {{ submitting ? 'Menyimpan...' : 'Simpan' }}</UiButton>
+    </template>
+  </UiFormDialog>
 </template>
