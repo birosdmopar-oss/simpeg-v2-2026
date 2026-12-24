@@ -212,6 +212,43 @@ final class PemeriksaanKeputusanTest extends DatabaseTestCase
         $this->assertSame(['tidak_terkait', 'Uraian perbuatan uji'], [$data['isian']['pemeriksaan']['keterkaitan'], $data['isian']['pemeriksaan']['pola_lainnya_uraian']]);
     }
 
+    /**
+     * CR-269 (K-53 butir 1, prototipe v31): pola utama "Di luar Tabel 1 (lainnya)" tanpa pola pendukung — memilih pola 0
+     * mengosongkannya, mengirimnya saat pola 0 ditolak 422, dan baris lama yang masih berisi pola pendukung tertahan saat selesaikan.
+     */
+    public function testPolaLainnyaTanpaPolaPendukung(): void
+    {
+        $id    = $this->keTahap3();
+        $pesan = ['Pola pendukung tidak berlaku untuk pola "Di luar Tabel 1 (lainnya)".'];
+        $this->unggahSemua($id, self::DOKUMEN_TAHAP_3);
+        $this->data($this->kirim('patch', "kasus/{$id}/isian", $this->isianTahap3('tidak_terbukti') + ['pola_pendukung' => [3, 5]]));
+
+        $p = $this->data($this->kirim('patch', "kasus/{$id}/isian", ['pola_utama' => 0]))['isian']['pemeriksaan'];
+        $this->assertSame([0, []], [$p['pola_utama'], $p['pola_pendukung']], 'pola 0 mengosongkan pola pendukung');
+        $this->assertNull($this->db->table('dis_pemeriksaan')->where('id_kasus', $id)->get()->getRowArray()['pola_pendukung']);
+
+        $res = $this->kirim('patch', "kasus/{$id}/isian", ['pola_pendukung' => [4]]);
+        $res->assertStatus(422);
+        $this->assertSame($pesan, $this->json($res)['errors']['pola_pendukung'] ?? null);
+
+        $res = $this->kirim('patch', "kasus/{$id}/isian", ['pola_utama' => 0, 'pola_pendukung' => [4]]);
+        $res->assertStatus(422);
+        $this->assertSame($pesan, $this->json($res)['errors']['pola_pendukung'] ?? null);
+
+        $this->data($this->kirim('patch', "kasus/{$id}/isian", ['pola_pendukung' => []]));
+        $p = $this->data($this->kirim('patch', "kasus/{$id}/isian", ['pola_utama' => 2, 'pola_pendukung' => [4]]))['isian']['pemeriksaan'];
+        $this->assertSame([2, [4]], [$p['pola_utama'], $p['pola_pendukung']], 'pola 1..13 tetap boleh berpola pendukung');
+
+        // Baris lama (sebelum CR-269): pola 0 dengan pola pendukung → tertahan saat selesaikan.
+        $this->db->table('dis_pemeriksaan')->where('id_kasus', $id)->update(['pola_utama' => 0, 'keterkaitan' => 'tidak_terkait', 'pola_lainnya_uraian' => 'Uraian uji']);
+        $res = $this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 3]);
+        $this->harapGalat($res, 422, 'isian_tidak_konsisten');
+        $this->assertSame(['pola_pendukung'], array_keys($this->json($res)['errors']));
+
+        $this->data($this->kirim('patch', "kasus/{$id}/isian", ['pola_utama' => 0]));
+        $this->assertSame(4, $this->data($this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 3]))['kasus']['tahap']);
+    }
+
     public function testAcD053TanpaPemeriksaanTidakMewajibkanD33(): void
     {
         $id = $this->keTahap3();

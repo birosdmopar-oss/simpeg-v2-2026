@@ -47,6 +47,8 @@ const opsiPendukung = computed(() =>
   (props.referensi?.pola ?? []).filter((x) => x.kode !== 0 && x.kode !== p.value?.pola_utama).map((x) => ({ id: x.kode, label: `${x.kode} · ${x.label}` })),
 )
 const polaLainnya = computed(() => p.value?.pola_utama === POLA_LAINNYA)
+/** CR-269 (v31 `polaPendHtml`): pola pendukung hanya untuk pola utama 1..13 (tersembunyi bila kosong atau di luar Tabel 1). */
+const tampilPendukung = computed(() => p.value?.pola_utama !== null && p.value?.pola_utama !== undefined && !polaLainnya.value)
 const opsiKeterkaitan = computed(() => {
   const semua = props.referensi?.keterkaitan?.length ? props.referensi.keterkaitan.map((k) => ({ value: k.kode, label: k.label })) : OPSI_KETERKAITAN
   // K-46: "Tidak terkait Tabel 1" hanya untuk pola lainnya (dan menjadi satu-satunya nilai di sana).
@@ -62,6 +64,8 @@ function pilihPolaUtama(nilai: string): void {
   const patch: Record<string, unknown> = { pola_utama: pola }
   // Pola pendukung tidak boleh sama dengan pola utama: buang dari daftar sekalian.
   if (pola !== null && p.value?.pola_pendukung.includes(pola)) patch.pola_pendukung = p.value.pola_pendukung.filter((x) => x !== pola)
+  // CR-269: pola di luar Tabel 1 tanpa pola pendukung (server juga mengosongkannya).
+  if (pola === POLA_LAINNYA && p.value?.pola_pendukung.length) patch.pola_pendukung = []
   emit('simpan', patch)
 }
 
@@ -182,6 +186,7 @@ const keadaan = (kolom: string) => (props.galat[kolom] ? 'error' : 'default')
     </div>
 
     <UiPilihBanyak
+      v-if="tampilPendukung"
       :model-value="p?.pola_pendukung ?? []"
       :opsi="opsiPendukung"
       legend="Pola pendukung (opsional)"

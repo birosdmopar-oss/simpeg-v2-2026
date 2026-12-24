@@ -13,10 +13,11 @@
  */
 import { computed, ref, watch } from 'vue'
 
-import { UiCheckbox, UiRadioGroup, UiSelect, UiTextarea, UiTextField } from '@/shared/ui'
+import { UiCheckbox, UiNotice, UiRadioGroup, UiSelect, UiTextarea, UiTextField } from '@/shared/ui'
 
 import {
   CATATAN_GABUNG,
+  CATATAN_PELAPOR_ANONIM,
   DASAR_BENTURAN,
   DASAR_JALUR,
   DASAR_KEWENANGAN,
@@ -69,6 +70,8 @@ const alasanGabung = computed(() => props.referensi?.kode_alasan.find((k) => k.k
 /** K-37: 100 kasus aktif, terlapor yang sama di atas, label "nomor · nama terlapor" (pencarian server = backlog). */
 const opsiInduk = computed(() => opsiKasusInduk(props.kandidatInduk, props.kasus))
 const tampilItikad = computed(() => hasil.value === 'hentikan' && props.kasus.pelapor_jenis !== 'anonim')
+/** CR-269 (v31 `itkFields`): pelapor anonim → catatan pengganti isian itikad buruk. */
+const catatanAnonim = computed(() => hasil.value === 'hentikan' && props.kasus.pelapor_jenis === 'anonim')
 
 /** Pilih hasil: kolom turunan ikut diselaraskan dalam satu PATCH. */
 function pilihHasil(nilai: string): void {
@@ -231,6 +234,7 @@ const keadaan = (kolom: string) => (props.galat[kolom] ? 'error' : 'default')
       />
     </template>
 
+    <UiNotice v-if="catatanAnonim" tone="info" data-testid="disiplin-v-itikad-anonim">{{ CATATAN_PELAPOR_ANONIM }}</UiNotice>
     <div v-if="tampilItikad" class="flex flex-col gap-3 rounded-lg border border-slate-200 p-4" data-testid="disiplin-v-itikad">
       <UiCheckbox
         :model-value="kasus.itikad_buruk === true"

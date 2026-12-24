@@ -166,12 +166,16 @@ describe('Isian verifikasi (keputusan K-29 / K-31 / K-32, Kode Etik)', () => {
   it('K-31: penanda itikad buruk hanya untuk hasil hentikan dengan pelapor bukan anonim', async () => {
     let w = await pasang(detailKasus({ verifikasi: verifikasiKosong({ hasil: 'hentikan' }) }))
     expect(q('[data-testid="disiplin-v-itikad"]')).not.toBeNull()
+    expect(q('[data-testid="disiplin-v-itikad-anonim"]')).toBeNull()
     w.unmount()
     w = await pasang(detailKasus({ kasus: { pelapor_jenis: 'anonim' }, verifikasi: verifikasiKosong({ hasil: 'hentikan' }) }))
     expect(q('[data-testid="disiplin-v-itikad"]')).toBeNull()
+    // CR-269 (v31 `itkFields`): catatan pengganti untuk pelapor anonim.
+    expect(q('[data-testid="disiplin-v-itikad-anonim"]')!.textContent?.trim()).toBe('Pelapor anonim: penilaian itikad buruk tidak dapat dicatat.')
     w.unmount()
-    await pasang(detailKasus({ verifikasi: verifikasiKosong({ hasil: 'lanjut' }) }))
+    await pasang(detailKasus({ kasus: { pelapor_jenis: 'anonim' }, verifikasi: verifikasiKosong({ hasil: 'lanjut' }) }))
     expect(q('[data-testid="disiplin-v-itikad"]')).toBeNull()
+    expect(q('[data-testid="disiplin-v-itikad-anonim"]')).toBeNull()
   })
 
   it('K-46: opsi "Di luar Tabel 1 (lainnya)" tanpa nomor; uraian tidak tampil untuk pola 1..13', async () => {
