@@ -34,6 +34,13 @@ final class DokumenKasus extends LayananDisiplin
     /** Kode dokumen keputusan Tahap 5 yang disalin sebagai lampiran SK riwayat hukdis di Tahap 7 (CR-266). */
     public const KODE_SK = 'D5.1';
 
+    /** Kode keputusan koreksi FD-21 yang menjadi lampiran SK riwayat hukdis sesudah koreksi `ubah`/`tanggal` (MAKE-516 keputusan 8). */
+    public const KODE_SK_KOREKSI = 'DK.1';
+
+    public const LABEL_SK = 'Keputusan (D5.1)';
+
+    public const LABEL_SK_KOREKSI = 'Keputusan koreksi (DK.1)';
+
     private const MIME = ['pdf' => 'application/pdf', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png'];
 
     private readonly StorageAdapterInterface $storage;
@@ -92,6 +99,16 @@ final class DokumenKasus extends LayananDisiplin
         // riwayat sejak diunggah. Dilewati bila hasil keputusan sudah "tidak terbukti" (tanpa riwayat hukdis) [I].
         if ($hasil !== null && $kode === self::KODE_SK && $this->hasilKeputusan($idKasus) !== 'tidak_terbukti') {
             $salah = self::galatLampiranRiwayat($hasil['ekstensi'], $hasil['ukuran']);
+
+            if ($salah !== null) {
+                $errors['berkas'] = $salah;
+            }
+        }
+
+        // MAKE-516 (keputusan 8 Sahisnu): DK.1 koreksi `ubah`/`tanggal` menjadi lampiran SK riwayat hukdis, jadi batasnya sama dengan
+        // D5.1 sejak diunggah. Dilewati bila hasil koreksi sudah `batal` (riwayat dihapus lunak, tanpa lampiran baru) [I].
+        if ($hasil !== null && $kode === self::KODE_SK_KOREKSI && $this->hasilKoreksi($idKoreksi) !== 'batal') {
+            $salah = self::galatLampiranRiwayat($hasil['ekstensi'], $hasil['ukuran'], self::LABEL_SK_KOREKSI);
 
             if ($salah !== null) {
                 $errors['berkas'] = $salah;
@@ -169,9 +186,10 @@ final class DokumenKasus extends LayananDisiplin
     }
 
     /**
-     * Pesan galat bila berkas D5.1 (ekstensi, ukuran byte) tidak memenuhi batas lampiran riwayat hukdis; null bila memenuhi (CR-266).
+     * Pesan galat bila berkas SK (D5.1, CR-266; DK.1, MAKE-516 keputusan 8) dengan ekstensi dan ukuran byte itu tidak memenuhi batas
+     * lampiran riwayat hukdis; null bila memenuhi.
      */
-    public static function galatLampiranRiwayat(string $ekstensi, int $ukuran): ?string
+    public static function galatLampiranRiwayat(string $ekstensi, int $ukuran, string $label = self::LABEL_SK): ?string
     {
         $aturan = self::aturanLampiranRiwayat();
 
@@ -179,7 +197,7 @@ final class DokumenKasus extends LayananDisiplin
             return null;
         }
 
-        return 'Keputusan (D5.1) akan dilampirkan ke riwayat hukuman disiplin pegawai, jadi berkasnya maksimal ' . $aturan['batas_mb']
+        return $label . ' akan dilampirkan ke riwayat hukuman disiplin pegawai, jadi berkasnya maksimal ' . $aturan['batas_mb']
             . ' MB dengan jenis ' . implode(', ', $aturan['ekstensi']) . '. Unggah ulang berkas yang memenuhi batas itu.';
     }
 
@@ -211,6 +229,17 @@ final class DokumenKasus extends LayananDisiplin
             'diunggah_peran' => (string) $r['diunggah_peran'],
             'dibuat_pada'    => self::iso($r['created_at']),
         ];
+    }
+
+    private function hasilKoreksi(?int $idKoreksi): ?string
+    {
+        if ($idKoreksi === null) {
+            return null;
+        }
+
+        $r = $this->db->table('dis_koreksi')->select('hasil')->where('id_koreksi', $idKoreksi)->get()->getRowArray();
+
+        return is_array($r) && is_string($r['hasil']) ? $r['hasil'] : null;
     }
 
     private function hasilKeputusan(int $idKasus): ?string

@@ -769,7 +769,10 @@ final class PenyampaianPenutupan extends LayananDisiplin
 
         $auth = new AuthContext();
         $auth->setClaims(['sub' => (string) $oleh, 'role' => 1, 'sumber' => Hukdis::SUMBER_DISIPLIN]);
-        $sementara = $this->salinSk($id);
+        // Keputusan 8 Sahisnu (MAKE-516): sesudah koreksi `ubah`/`tanggal` selesai, lampiran SK riwayat = DK.1 koreksi itu (sejalan
+        // dengan nomor/tanggal SK di atas), bukan salinan D5.1.
+        $berkasKoreksi = $sk === null ? null : (new KoreksiKasus($this->db, $this->config))->berkasSkKoreksi($id);
+        $sementara     = $berkasKoreksi === null ? $this->salinSk($id) : KoreksiKasus::salinSementara($berkasKoreksi);
 
         try {
             $berkas = new UploadedFile($sementara['path'], $sementara['nama'], $sementara['mime'], (int) filesize($sementara['path']), UPLOAD_ERR_OK);

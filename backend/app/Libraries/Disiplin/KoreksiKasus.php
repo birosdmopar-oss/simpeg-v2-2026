@@ -19,6 +19,7 @@ use App\Models\Disiplin\DisPenutupanModel;
 use App\Models\Disiplin\DisPenyampaianModel;
 use App\Models\Disiplin\DisTahapLogModel;
 use CodeIgniter\Database\BaseConnection;
+use CodeIgniter\HTTP\Files\UploadedFile;
 use Config\Disiplin;
 use RuntimeException;
 
@@ -34,7 +35,7 @@ use RuntimeException;
  *   lunak (status 10); berdampak keuangan dan potongan sudah masuk Tahap 8 → Tahap 9 jalur pemulihan dengan butir "Pengembalian
  *   potongan oleh Biro Keuangan" + N12 ke Biro Keuangan, selain itu langsung ditutup (keputusan 14). `ubah`/`tanggal` → snapshot
  *   hukuman/tanggal, blokir dan riwayat dihitung ulang (nilai riwayat semula lengkap di audit; nomor/tanggal SK riwayat = DK.1,
- *   keputusan 13), lalu Tahap 7.
+ *   keputusan 13; lampiran SK riwayat = berkas DK.1, keputusan 8 — DK.1 wajib memenuhi batas lampiran riwayat hukdis), lalu Tahap 7.
  */
 final class KoreksiKasus extends LayananDisiplin
 {
@@ -56,7 +57,7 @@ final class KoreksiKasus extends LayananDisiplin
     public const ENTITAS_BATAL = 'dis_koreksi_batal';
 
     /** Label butir Tahap 9 jalur pemulihan sesudah koreksi batal dengan potongan terealisasi (keputusan 14). */
-    public const LABEL_PENGEMBALIAN = 'Pengembalian potongan oleh Biro Keuangan';
+    public const LABEL_PENGEMBALIAN = 'Pengembalian potongan oleh Biro Keuangan (atau konfirmasi tidak ada potongan)';
 
     private const KUNCI = ['dasar', 'nomor_dasar', 'tgl_dasar', 'hasil', 'id_jenis_hukuman_pengganti', 'tgl_mulai_benar', 'cek_riwayat', 'cek_blokir', 'cek_keuangan'];
 
@@ -234,6 +235,20 @@ final class KoreksiKasus extends LayananDisiplin
     }
 
     /**
+     * Berkas DK.1 (versi terakhir) koreksi `ubah`/`tanggal` terakhir yang selesai, untuk lampiran SK riwayat hukdis yang ditulis
+     * Tahap 7 sesudah koreksi (keputusan 8 Sahisnu); null bila tidak ada.
+     *
+     * @return array{path: string, nama_berkas: string, mime: string, ukuran: int}|null
+     */
+    public function berkasSkKoreksi(int $idKasus): ?array
+    {
+        $r = $this->db->table('dis_koreksi')->select('id_koreksi')->where('id_kasus', $idKasus)->where('selesai_at IS NOT NULL', null, false)
+            ->whereIn('hasil', ['ubah', 'tanggal'])->orderBy('id_koreksi', 'DESC')->limit(1)->get()->getRowArray();
+
+        return is_array($r) ? $this->berkasDk1((int) $r['id_koreksi']) : null;
+    }
+
+    /**
      * `PATCH kasus/{id}/isian` selama `mode = koreksi`: hanya kunci koreksi; kunci lain → 422 per kolom.
      *
      * @param array<string, mixed> $k
@@ -327,6 +342,17 @@ final class KoreksiKasus extends LayananDisiplin
 
         if ($hasil !== 'batal' && $dk1 !== null && ($dk1['nomor'] === '' || $dk1['tanggal'] === '')) {
             $galat[self::KODE_KEPUTUSAN] = 'Nomor dan tanggal keputusan koreksi (DK.1) wajib diisi saat diunggah; unggah ulang DK.1 dengan nomor dan tanggalnya.';
+        }
+
+        // Keputusan 8 Sahisnu: DK.1 menjadi lampiran SK riwayat hukdis, jadi versi terakhirnya harus memenuhi batas lampiran riwayat.
+        $berkasDk1 = $r === [] || $hasil === 'batal' ? null : $this->berkasDk1((int) $r['id_koreksi']);
+
+        if ($berkasDk1 !== null && ! isset($galat[self::KODE_KEPUTUSAN])) {
+            $salah = DokumenKasus::galatLampiranRiwayat(DokumenKasus::ekstensiMime((string) $berkasDk1['mime']), (int) $berkasDk1['ukuran'], DokumenKasus::LABEL_SK_KOREKSI);
+
+            if ($salah !== null) {
+                $galat[self::KODE_KEPUTUSAN] = $salah;
+            }
         }
 
         return ['kurang' => ['isian' => $isian, 'dokumen' => $dokumen], 'galat' => $galat];
@@ -631,10 +657,33 @@ final class KoreksiKasus extends LayananDisiplin
         $data['no_sk']        = $sk['nomor'];
         $data['tgl_sk']       = $sk['tanggal'];
 
-        $this->auditRiwayat((int) $k['id_kasus'], $riwayat, $data, AuditLogModel::EVENT_UPDATE, $oleh);
+        // Keputusan 8 Sahisnu: lampiran SK riwayat = berkas DK.1 (bukan salinan D5.1). Lampiran SK lama dilepas sesudah DK.1
+        // terlampir; metadatanya ikut audit (berkas D5.1 sendiri tetap ada di dokumen kasus) [I].
+        $nip      = (string) $k['nip_terlapor'];
+        $idRwy    = (int) $riwayat['id_riwayat_hukdis'];
+        $berkasSk = $this->berkasDk1((int) $r['id_koreksi']);
+
+        if ($berkasSk === null) {
+            throw self::galatKode('isian_tidak_konsisten', 'Keputusan koreksi (DK.1) belum diunggah.', self::KODE_KEPUTUSAN);
+        }
+
+        $lampiranLama = $this->lampiranSk($nip, $idRwy);
+        $this->auditRiwayat(
+            (int) $k['id_kasus'],
+            $riwayat + ['lampiran_sk' => $lampiranLama],
+            $data + ['lampiran_sk' => [['display_name' => $berkasSk['nama_berkas'], 'file_size' => $berkasSk['ukuran'], 'sumber' => self::KODE_KEPUTUSAN]]],
+            AuditLogModel::EVENT_UPDATE,
+            $oleh,
+        );
+        $sementara = self::salinSementara($berkasSk);
 
         try {
-            service('riwayatService')->ubah($this->auth($oleh), (string) $k['nip_terlapor'], 'hukdis', (int) $riwayat['id_riwayat_hukdis'], $data);
+            $berkas = new UploadedFile($sementara['path'], $sementara['nama'], $sementara['mime'], (int) filesize($sementara['path']), UPLOAD_ERR_OK);
+            service('riwayatService')->ubah($this->auth($oleh), $nip, 'hukdis', $idRwy, $data, [Hukdis::LAMPIRAN_SK_HUKDIS => $berkas]);
+
+            foreach ($lampiranLama as $lama) {
+                service('attachmentService')->hapus($nip, $lama['id_attachment']);
+            }
         } catch (ValidationException $e) {
             $pesan = $e->getMessage();
 
@@ -649,6 +698,8 @@ final class KoreksiKasus extends LayananDisiplin
             }
 
             throw self::galatKode('riwayat_gagal', 'Riwayat hukuman disiplin gagal diperbarui: ' . $pesan);
+        } finally {
+            @unlink($sementara['path']);
         }
     }
 
@@ -775,6 +826,57 @@ final class KoreksiKasus extends LayananDisiplin
         $tanggal = (string) $d['tanggal'];
 
         return $lengkap && ($nomor === '' || $tanggal === '') ? null : ['nomor' => $nomor, 'tanggal' => $tanggal];
+    }
+
+    /**
+     * Versi terakhir DK.1 koreksi `$idKoreksi` (path internal, nama, MIME, ukuran); null bila belum diunggah.
+     *
+     * @return array{path: string, nama_berkas: string, mime: string, ukuran: int}|null
+     */
+    private function berkasDk1(int $idKoreksi): ?array
+    {
+        $d = $this->db->table('dis_dokumen')->select('path, nama_berkas, mime, ukuran')->where('kode', self::KODE_KEPUTUSAN)->where('id_koreksi', $idKoreksi)
+            ->orderBy('versi', 'DESC')->limit(1)->get()->getRowArray();
+
+        return is_array($d) ? ['path' => (string) $d['path'], 'nama_berkas' => (string) $d['nama_berkas'], 'mime' => (string) $d['mime'], 'ukuran' => (int) $d['ukuran']] : null;
+    }
+
+    /**
+     * Salinan sementara berkas dokumen kasus (path internal) sebagai `UploadedFile` untuk lampiran riwayat; pemanggil menghapus
+     * `path` sesudah dipakai.
+     *
+     * @param array{path: string, nama_berkas: string, mime: string, ukuran: int} $d
+     *
+     * @return array{path: string, nama: string, mime: string}
+     */
+    public static function salinSementara(array $d): array
+    {
+        $path = tempnam(sys_get_temp_dir(), 'dis_sk');
+
+        if ($path === false || file_put_contents($path, service('storageAdapter')->baca($d['path'])) === false) {
+            throw new RuntimeException('Salinan SK hukuman gagal dibuat.');
+        }
+
+        return ['path' => $path, 'nama' => $d['nama_berkas'], 'mime' => $d['mime']];
+    }
+
+    /**
+     * Lampiran SK (kode `LAMPIRAN_SK_HUKDIS`) baris riwayat hukdis `$idRiwayat` milik `$nip`, tanpa path internal.
+     *
+     * @return list<array{id_attachment: int, display_name: string, file_size: int, file_ext: string}>
+     */
+    private function lampiranSk(string $nip, int $idRiwayat): array
+    {
+        $rows = $this->db->table('document_attachment')->select('id_attachment, display_name, file_size, file_ext')
+            ->where('NIP', $nip)->where('id_riwayat', Hukdis::LAMPIRAN_SK_HUKDIS)->where('id_entri', (string) $idRiwayat)
+            ->orderBy('id_attachment', 'ASC')->get()->getResultArray();
+
+        return array_values(array_map(static fn (array $a): array => [
+            'id_attachment' => (int) $a['id_attachment'],
+            'display_name'  => (string) $a['display_name'],
+            'file_size'     => (int) $a['file_size'],
+            'file_ext'      => (string) $a['file_ext'],
+        ], $rows));
     }
 
     /**

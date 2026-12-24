@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Tests\Database\Disiplin;
 
+use App\Commands\DisiplinHarian;
 use App\Constants\Role;
+use App\Libraries\Disiplin\DokumenKasus;
 use App\Libraries\Disiplin\HarianDisiplin;
 use App\Libraries\Disiplin\KoreksiKasus;
 use App\Libraries\Integrasi\AkunSistemIntegrasi;
 use App\Libraries\Layanan\NotifikasiService;
 use CodeIgniter\Test\FeatureTestTrait;
+use CodeIgniter\Test\StreamFilterTrait;
 use CodeIgniter\Test\TestResponse;
 use Config\Disiplin;
 use Config\Services;
@@ -34,6 +37,7 @@ final class MenuPegawaiKoreksiTest extends DatabaseTestCase
     use AuthTestTrait;
     use FeatureTestTrait;
     use PegawaiFixtureTrait;
+    use StreamFilterTrait;
 
     private const URL = 'api/v1/disiplin/';
 
@@ -42,6 +46,14 @@ final class MenuPegawaiKoreksiTest extends DatabaseTestCase
     private const PP = 'PP 94/2021';
 
     private const PENURUNAN = 'Penurunan pangkat setingkat lebih rendah selama 1 tahun';
+
+    private const TEGURAN = 'Teguran tertulis';
+
+    /** `jenis_hukdis` MasterDataSeeder: id 2 Teguran Tertulis (tingkat Ringan). */
+    private const JENIS_HUKDIS_TEGURAN = 2;
+
+    /** Isi PDF DK.1 yang dapat dibedakan dari D5.1 (lampiran SK riwayat sesudah koreksi, keputusan 8). */
+    private const PDF_DK1 = "%PDF-1.4\n% DK.1 koreksi uji\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n";
 
     /** `jenis_hukdis` MasterDataSeeder: id 4 tingkat Sedang. */
     private const JENIS_HUKDIS_SEDANG = 4;
@@ -298,7 +310,7 @@ final class MenuPegawaiKoreksiTest extends DatabaseTestCase
         $this->assertSame(['berjalan', 9, true], [$data['kasus']['keadaan'], $data['kasus']['tahap'], $data['kasus']['dibatalkan']], 'keputusan 14: Tahap 9 jalur pemulihan');
         $this->assertTrue($data['isian']['penutupan']['jalur_pemulihan']);
         $this->assertSame(['cek_dokumen', 'cek_pemulihan_nama_baik', 'cek_keuangan'], $data['isian']['penutupan']['cek_wajib']);
-        $this->assertSame(['cek_keuangan' => KoreksiKasus::LABEL_PENGEMBALIAN], $data['isian']['penutupan']['cek_label']);
+        $this->assertSame(['cek_keuangan' => 'Pengembalian potongan oleh Biro Keuangan (atau konfirmasi tidak ada potongan)'], $data['isian']['penutupan']['cek_label'], 'asumsi 1');
         $this->assertSame($sebelum + 1, $this->jumlahNotif($this->keuangan, 4), 'N12 ke Biro Keuangan');
 
         $res = $this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 9]);
@@ -342,6 +354,115 @@ final class MenuPegawaiKoreksiTest extends DatabaseTestCase
         $this->assertSame(1, $this->db->table('riwayat_hukdis')->where('nip', $terlapor)->countAllResults(), 'Tahap 7 tidak menulis riwayat baru');
     }
 
+    public function testKoreksiUbahHukumanPenggantiBlokirDanRiwayatDenganSkDanLampiranDk1(): void
+    {
+        [$id, $terlapor] = $this->keTahap7();
+        $this->selesaikanTahap7($id, $terlapor);
+        $rwy     = $this->db->table('riwayat_hukdis')->where('nip', $terlapor)->get()->getRowArray();
+        $idRwy   = (int) $rwy['id_riwayat_hukdis'];
+        $lama    = $this->lampiranSk($terlapor, $idRwy);
+        $teguran = $this->jenis('PNS', self::TEGURAN);
+        $this->assertCount(1, $lama, 'lampiran SK awal = salinan D5.1');
+        $this->assertSame(2, $this->db->table('dis_blokir')->where('id_kasus', $id)->where('dibuka_at', null)->countAllResults(), 'blokir hukuman semula aktif');
+        $this->db->table('dis_jenis_hukuman')->where('untuk', 'PNS')->where('nama', self::TEGURAN)->update(['id_jenis_hukdis' => self::JENIS_HUKDIS_TEGURAN]);
+
+        $this->data($this->kirim('post', "kasus/{$id}/koreksi", ['dasar' => KoreksiKasus::DASAR[0], 'hasil' => 'ubah']));
+        $this->data($this->kirim('patch', "kasus/{$id}/isian", ['id_jenis_hukuman_pengganti' => $teguran, 'cek_riwayat' => 1, 'cek_blokir' => 1, 'cek_keuangan' => 1]));
+        $this->unggah($id, 'DK.1', ['nomor' => 'DK-UJI/03', 'tanggal' => $this->hariIni()], self::PDF_DK1, 'dk1-uji.pdf')->assertStatus(201);
+        $this->unggah($id, 'DK.2', [])->assertStatus(201);
+        $data = $this->data($this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 8]));
+        $this->assertSame([7, 'normal'], [$data['kasus']['tahap'], $data['kasus']['mode']]);
+
+        // Hukuman pengganti: snapshot keputusan mengikuti master jenis pengganti.
+        $kp = $this->db->table('dis_keputusan')->where('id_kasus', $id)->get()->getRowArray();
+        $this->assertSame([$teguran, self::TEGURAN, 'ringan', 0, 0, 0], [
+            (int) $kp['id_jenis_hukuman'], $kp['hk_nama'], $kp['hk_tingkat'], (int) $kp['hk_blokir_kgb_pangkat'], (int) $kp['hk_blokir_promosi'], (int) $kp['hk_berdampak_keuangan'],
+        ]);
+        // Blokir dihitung ulang: teguran tanpa blokir → kedua blokir dibuka dengan alasan koreksi.
+        $this->assertSame(0, $this->db->table('dis_blokir')->where('id_kasus', $id)->where('dibuka_at', null)->countAllResults());
+        $this->assertSame(['koreksi'], array_values(array_unique(array_column($this->db->table('dis_blokir')->select('alasan_buka')->where('id_kasus', $id)->get()->getResultArray(), 'alasan_buka'))));
+
+        // Riwayat diperbarui: jenis pengganti, nomor/tanggal SK = DK.1, lampiran SK = berkas DK.1 (keputusan 8).
+        $baru = $this->db->table('riwayat_hukdis')->where('id_riwayat_hukdis', $idRwy)->get()->getRowArray();
+        $this->assertSame([self::JENIS_HUKDIS_TEGURAN, 1, 'DK-UJI/03', $this->hariIni(), 1], [(int) $baru['id_jenis_hukdis'], (int) $baru['id_tingkat_hukdis'], $baru['no_sk'], $baru['tgl_sk'], (int) $baru['status']]);
+        $sesudah = $this->lampiranSk($terlapor, $idRwy);
+        $this->assertCount(1, $sesudah, 'lampiran SK lama diganti');
+        $this->assertSame('dk1-uji.pdf', $sesudah[0]['display_name']);
+        $this->assertSame(self::PDF_DK1, $this->storage->baca((string) $sesudah[0]['path']), 'isi lampiran = berkas DK.1');
+        $this->assertSame(1, $this->db->table('riwayat_hukdis')->where('nip', $terlapor)->countAllResults());
+
+        // Nilai lama riwayat lengkap di audit, termasuk lampiran SK semula.
+        $audit = $this->db->table('audit_logs')->where('entity', KoreksiKasus::ENTITAS_RIWAYAT)->where('event', 'update')->get()->getRowArray();
+        $this->assertIsArray($audit);
+        $semula = json_decode((string) $audit['before_json'], true);
+        $this->assertIsArray($semula);
+        $this->assertSame(
+            [$rwy['no_sk'], $rwy['tgl_sk'], (int) $rwy['id_jenis_hukdis'], (int) $rwy['id_tingkat_hukdis'], $rwy['masa_hukuman'], $rwy['tmtsk'], $rwy['akhir_hukdis']],
+            [$semula['no_sk'] ?? null, $semula['tgl_sk'] ?? null, (int) ($semula['id_jenis_hukdis'] ?? 0), (int) ($semula['id_tingkat_hukdis'] ?? 0), $semula['masa_hukuman'] ?? null, $semula['tmtsk'] ?? null, $semula['akhir_hukdis'] ?? null],
+            'nilai semula lengkap di audit',
+        );
+        $this->assertSame([$lama[0]['display_name']], array_column($semula['lampiran_sk'] ?? [], 'display_name'), 'lampiran SK semula di audit');
+
+        // Tahap 7 sesudah koreksi tidak menulis riwayat baru; teguran tanpa dampak keuangan → langsung Tahap 9.
+        $this->assertSame(9, $this->data($this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 7]))['kasus']['tahap']);
+        $this->assertSame(1, $this->db->table('riwayat_hukdis')->where('nip', $terlapor)->countAllResults());
+    }
+
+    public function testKoreksiSebelumRiwayatDitulisTahap7MemakaiSkDanLampiranDk1(): void
+    {
+        [$id, $terlapor] = $this->keTahap7();
+        $efektif         = (string) $this->db->table('dis_penyampaian')->select('tgl_efektif')->where('id_kasus', $id)->get()->getRow('tgl_efektif');
+        $benar           = (new DateTimeImmutable($efektif))->modify('-2 day')->format('Y-m-d');
+
+        $this->data($this->kirim('post', "kasus/{$id}/koreksi", ['dasar' => KoreksiKasus::DASAR[0], 'hasil' => 'tanggal']));
+        $this->data($this->kirim('patch', "kasus/{$id}/isian", ['tgl_mulai_benar' => $benar, 'cek_riwayat' => 1, 'cek_blokir' => 1, 'cek_keuangan' => 1]));
+        $this->unggah($id, 'DK.1', ['nomor' => 'DK-UJI/04', 'tanggal' => $this->hariIni()], self::PDF_DK1, 'dk1-uji.pdf')->assertStatus(201);
+        $this->unggah($id, 'DK.2', [])->assertStatus(201);
+        $this->assertSame(7, $this->data($this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 7]))['kasus']['tahap']);
+        $this->assertSame(0, $this->db->table('riwayat_hukdis')->where('nip', $terlapor)->countAllResults(), 'riwayat belum ditulis');
+
+        $this->selesaikanTahap7($id, $terlapor);
+        $rwy = $this->db->table('riwayat_hukdis')->where('nip', $terlapor)->get()->getRowArray();
+        $this->assertSame(['DK-UJI/04', $this->hariIni(), $benar], [$rwy['no_sk'], $rwy['tgl_sk'], $rwy['tmtsk']], 'asumsi 8: SK = DK.1');
+        $lampiran = $this->lampiranSk($terlapor, (int) $rwy['id_riwayat_hukdis']);
+        $this->assertSame(['dk1-uji.pdf'], array_column($lampiran, 'display_name'), 'keputusan 8: lampiran SK = DK.1');
+        $this->assertSame(self::PDF_DK1, $this->storage->baca((string) $lampiran[0]['path']));
+    }
+
+    public function testDk1DiLuarBatasLampiranRiwayatDitolakSaatUnggahDanSaatSelesai(): void
+    {
+        [$id, $terlapor] = $this->keTahap7();
+        $this->selesaikanTahap7($id, $terlapor);
+        $aturan = DokumenKasus::aturanLampiranRiwayat();
+        $besar  = self::PDF . str_repeat('%', $aturan['batas_mb'] * 1024 * 1024 + 1);
+
+        $this->data($this->kirim('post', "kasus/{$id}/koreksi", ['dasar' => KoreksiKasus::DASAR[0], 'hasil' => 'tanggal']));
+        $res = $this->unggah($id, 'DK.1', ['nomor' => 'DK-UJI/05', 'tanggal' => $this->hariIni()], $besar, 'dk1-besar.pdf');
+        $res->assertStatus(422);
+        $pesan = (string) ($this->json($res)['errors']['berkas'][0] ?? '');
+        $this->assertStringContainsString('Keputusan koreksi (DK.1)', $pesan, (string) $res->getJSON());
+        $this->assertStringContainsString('maksimal ' . $aturan['batas_mb'] . ' MB', $pesan);
+        $this->assertSame(0, $this->db->table('dis_dokumen')->where('id_kasus', $id)->where('kode', 'DK.1')->countAllResults());
+
+        // DK.1 yang tersimpan di luar batas (mis. batas riwayat diperketat sesudah unggah) menahan penyelesaian koreksi.
+        $efektif = (string) $this->db->table('dis_penyampaian')->select('tgl_efektif')->where('id_kasus', $id)->get()->getRow('tgl_efektif');
+        $this->data($this->kirim('patch', "kasus/{$id}/isian", ['tgl_mulai_benar' => (new DateTimeImmutable($efektif))->modify('-1 day')->format('Y-m-d'), 'cek_riwayat' => 1, 'cek_blokir' => 1, 'cek_keuangan' => 1]));
+        $this->unggah($id, 'DK.1', ['nomor' => 'DK-UJI/05', 'tanggal' => $this->hariIni()])->assertStatus(201);
+        $this->unggah($id, 'DK.2', [])->assertStatus(201);
+        $this->db->table('dis_dokumen')->where('id_kasus', $id)->where('kode', 'DK.1')->update(['ukuran' => $aturan['batas_mb'] * 1024 * 1024 + 1]);
+        $res = $this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 8]);
+        $this->harapGalat($res, 422, 'isian_tidak_konsisten');
+        $galat = $this->json($res)['errors']['DK.1'] ?? '';
+        $this->assertStringContainsString('Keputusan koreksi (DK.1)', is_array($galat) ? (string) ($galat[0] ?? '') : (string) $galat);
+        $this->assertSame('koreksi', (string) $this->db->table('dis_kasus')->select('mode')->where('id_kasus', $id)->get()->getRow('mode'));
+
+        // Koreksi `batal` tidak melampirkan DK.1 ke riwayat: batas lampiran riwayat tidak berlaku [I].
+        [$id2, $terlapor2] = $this->keTahap7();
+        $this->selesaikanTahap7($id2, $terlapor2);
+        $this->data($this->kirim('post', "kasus/{$id2}/koreksi", ['dasar' => KoreksiKasus::DASAR[0], 'hasil' => 'batal']));
+        $this->unggah($id2, 'DK.1', ['nomor' => 'DK-UJI/06', 'tanggal' => $this->hariIni()], $besar, 'dk1-besar.pdf')->assertStatus(201);
+    }
+
     // -------------------------------------------------------------------- Job harian (AC-D07.10)
 
     public function testJobHarianMembukaBlokirBerakhirSekaliDenganN11(): void
@@ -371,7 +492,71 @@ final class MenuPegawaiKoreksiTest extends DatabaseTestCase
         $this->assertSame($sebelum + 1, $this->jumlahNotif($terlapor, 3));
     }
 
+    public function testCommandDisiplinHarianDryRunJalanNyataDanJalanUlangTanpaN11Ganda(): void
+    {
+        [$id, $terlapor] = $this->keTahap7();
+        (new AkunSistemIntegrasi($this->db))->siapkan();
+        $hariIni = $this->hariIni();
+        $this->db->table('dis_blokir')->where('id_kasus', $id)->update(['akhir' => $hariIni]);
+        Services::resetSingle('authContext');
+        $n11 = $this->jumlahNotif($terlapor, 3);
+
+        // --tanggal tidak sah, masa depan, dan lampau tanpa --dry-run ditolak tanpa menulis apa pun.
+        $besok   = (new DateTimeImmutable($hariIni))->modify('+1 day')->format('Y-m-d');
+        $kemarin = (new DateTimeImmutable($hariIni))->modify('-1 day')->format('Y-m-d');
+        $this->assertSame(EXIT_USER_INPUT, $this->jalankanHarian(['tanggal' => '2026-13-45'])[0], 'format tidak sah');
+        $this->assertSame(EXIT_USER_INPUT, $this->jalankanHarian(['tanggal' => $besok])[0], 'masa depan');
+        $this->assertSame(EXIT_USER_INPUT, $this->jalankanHarian(['tanggal' => $kemarin])[0], 'lampau tanpa --dry-run');
+        $this->assertSame(EXIT_USER_INPUT, $this->jalankanHarian(['tanggal' => null])[0], '--tanggal tanpa nilai');
+
+        // --dry-run: hanya jumlah, tanpa menulis dan tanpa N11.
+        [$kode, $keluaran] = $this->jalankanHarian(['dry-run' => null]);
+        $this->assertSame(EXIT_SUCCESS, $kode);
+        $this->assertStringContainsString('[dry-run]', $keluaran);
+        $this->assertStringContainsString('akan dibuka 2 pada 1 kasus', $keluaran);
+        $this->assertSame(2, $this->db->table('dis_blokir')->where('id_kasus', $id)->where('dibuka_at', null)->countAllResults(), 'dry-run tidak menulis');
+        $this->assertSame($n11, $this->jumlahNotif($terlapor, 3), 'dry-run tanpa N11');
+
+        // Jalan nyata: blokir dibuka, N11 sekali, keluaran tanpa NIP.
+        [$kode, $keluaran] = $this->jalankanHarian([]);
+        $this->assertSame(EXIT_SUCCESS, $kode);
+        $this->assertStringContainsString('dibuka 2 pada 1 kasus, gagal 0 kasus', $keluaran);
+        $this->assertStringNotContainsString($terlapor, $keluaran);
+        $this->assertSame(0, $this->db->table('dis_blokir')->where('id_kasus', $id)->where('dibuka_at', null)->countAllResults());
+        $this->assertSame($n11 + 1, $this->jumlahNotif($terlapor, 3), 'N11 sekali');
+
+        // Jalan ulang: idempoten, tanpa N11 ganda.
+        [$kode, $keluaran] = $this->jalankanHarian([]);
+        $this->assertSame(EXIT_SUCCESS, $kode);
+        $this->assertStringContainsString('dibuka 0 pada 0 kasus', $keluaran);
+        $this->assertSame($n11 + 1, $this->jumlahNotif($terlapor, 3), 'tanpa N11 ganda');
+    }
+
     // -------------------------------------------------------------------- Bantuan
+
+    /**
+     * @param array<int|string, string|null> $params
+     *
+     * @return array{0: int, 1: string}
+     */
+    private function jalankanHarian(array $params): array
+    {
+        $this->resetStreamFilterBuffer();
+        $kode = (new DisiplinHarian(Services::logger(), Services::commands()))->run($params);
+
+        return [$kode, $this->getStreamFilterBuffer()];
+    }
+
+    /**
+     * Lampiran SK (kode 7) baris riwayat hukdis, termasuk path internal (hanya untuk test).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function lampiranSk(string $nip, int $idRiwayat): array
+    {
+        return $this->db->table('document_attachment')->where('NIP', $nip)->where('id_riwayat', 7)->where('id_entri', (string) $idRiwayat)
+            ->orderBy('id_attachment', 'ASC')->get()->getResultArray();
+    }
 
     /**
      * @param array<string, mixed> $in
@@ -602,11 +787,12 @@ final class MenuPegawaiKoreksiTest extends DatabaseTestCase
     /**
      * @param array<string, mixed>|null $isi
      */
-    private function unggah(int $id, string $kode, ?array $isi = null): TestResponse
+    private function unggah(int $id, string $kode, ?array $isi = null, ?string $konten = null, string $nama = 'dokumen.pdf'): TestResponse
     {
+        $konten ??= self::PDF;
         $path = (string) tempnam(sys_get_temp_dir(), 'dis');
-        file_put_contents($path, self::PDF);
-        service('superglobals')->setFilesArray(['berkas' => ['name' => 'dokumen.pdf', 'type' => 'application/pdf', 'tmp_name' => $path, 'error' => UPLOAD_ERR_OK, 'size' => strlen(self::PDF)]]);
+        file_put_contents($path, $konten);
+        service('superglobals')->setFilesArray(['berkas' => ['name' => $nama, 'type' => 'application/pdf', 'tmp_name' => $path, 'error' => UPLOAD_ERR_OK, 'size' => strlen($konten)]]);
 
         try {
             return $this->asNip($this->pic)->post(self::URL . "kasus/{$id}/dokumen", ['kode' => $kode] + ($isi ?? ['nomor' => 'ND-UJI']));
