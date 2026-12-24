@@ -730,8 +730,10 @@ final class PenyampaianPenutupan extends LayananDisiplin
         $now = self::sekarang();
 
         // MAKE-516 (asumsi 13): sesudah koreksi `ubah`/`tanggal` baris riwayat modul sudah diperbarui; tidak ditulis ulang.
-        if ($e !== null && $e['id_riwayat_hukdis'] !== null
-            && $this->db->table('riwayat_hukdis')->where('id_riwayat_hukdis', (int) $e['id_riwayat_hukdis'])->where('status', 1)->countAllResults() > 0) {
+        $riwayatAktif = $e !== null && $e['id_riwayat_hukdis'] !== null
+            && $this->db->table('riwayat_hukdis')->where('id_riwayat_hukdis', (int) $e['id_riwayat_hukdis'])->where('status', 1)->countAllResults() > 0;
+
+        if ($riwayatAktif) {
             (new DisEksekusiModel($this->db))->update($id, ['sdm_selesai_at' => $now, 'updated_at' => $now]);
 
             return (int) $kp['hk_berdampak_keuangan'] === 1 ? 8 : 9;

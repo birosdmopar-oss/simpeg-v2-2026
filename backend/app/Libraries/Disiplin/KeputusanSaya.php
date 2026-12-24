@@ -223,7 +223,7 @@ final class KeputusanSaya extends LayananDisiplin
             $dokumen->simpan($id, ['kode' => self::KODE_SALINAN, 'tanggal' => $tgl], $salinan, $oleh, 'terlapor');
             $dokumen->simpan($id, ['kode' => self::KODE_TANDA_TERIMA, 'tanggal' => $tgl], $tandaTerima, $oleh, 'terlapor');
 
-            $label = self::LABEL_JENIS[$jenis] ?? ucfirst($jenis);
+            $label = ucfirst($jenis);
             $notif->kirim(
                 $id,
                 (int) $k['tahap'],

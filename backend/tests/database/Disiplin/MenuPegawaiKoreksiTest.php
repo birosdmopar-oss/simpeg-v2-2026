@@ -43,8 +43,6 @@ final class MenuPegawaiKoreksiTest extends DatabaseTestCase
 
     private const PENURUNAN = 'Penurunan pangkat setingkat lebih rendah selama 1 tahun';
 
-    private const PENUNDAAN_PANGKAT = 'Penundaan kenaikan pangkat selama 1 tahun';
-
     /** `jenis_hukdis` MasterDataSeeder: id 4 tingkat Sedang. */
     private const JENIS_HUKDIS_SEDANG = 4;
 
@@ -158,6 +156,7 @@ final class MenuPegawaiKoreksiTest extends DatabaseTestCase
             $this->db->table('dis_dokumen')->select('kode, diunggah_peran')->where('id_kasus', $id)->whereIn('kode', ['D6.2', 'D6.5'])->orderBy('kode', 'ASC')->get()->getResultArray(),
         ));
         $this->assertSame(1, $this->jumlahNotif($this->pic, 1), 'N08 tipe 1 ke PIC');
+        $this->assertNotSame([], $this->antre, 'push di-enqueue sesudah commit');
         $kasus = $this->data($this->kirim('get', "kasus/{$id}"))['kasus'];
         $this->assertTrue($kasus['menunggu_putusan'], 'CR-266: menunggu putusan');
 
