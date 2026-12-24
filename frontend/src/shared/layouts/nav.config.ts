@@ -29,7 +29,9 @@ import {
   ClipboardPen,
   FileText,
   ClipboardList,
+  FilePen,
   Files,
+  Gavel,
   House,
   MessageCircle,
   MousePointerClick,
@@ -45,7 +47,7 @@ import type { Component } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 
 import { UL_PEGAWAI, USER_MANAGEMENT_ROLES, type RoleCode } from '@/features/auth/types'
-import { DISIPLIN_PETUGAS_ROLES } from '@/features/disiplin/constants'
+import { DISIPLIN_PEGAWAI_ROLES, DISIPLIN_PETUGAS_ROLES } from '@/features/disiplin/constants'
 import { DOKUMEN_ROLES, DOKUMEN_ROLES_JENIS } from '@/features/dokumen/types'
 import { CHATBOT_ADMIN_ROLES } from '@/features/halo-simpeg/chatbot/constants'
 import { HALO_ADMIN_ROLES, HALO_ROLES } from '@/features/halo-simpeg/constants'
@@ -286,6 +288,10 @@ const NAV: NavGroup[] = [
       { key: 'disiplin-tugas', label: 'Tugas Saya', icon: ClipboardCheck, to: { name: 'disiplin-tugas' }, roles: DISIPLIN_PETUGAS_ROLES, phase: 8 },
       { key: 'disiplin-kasus', label: 'Daftar Kasus', icon: Folder, to: { name: 'disiplin-kasus' }, roles: DISIPLIN_PETUGAS_ROLES, phase: 8 },
       { key: 'disiplin-registrasi', label: 'Registrasi Temuan', icon: ClipboardPen, to: { name: 'disiplin-registrasi' }, roles: DISIPLIN_PETUGAS_ROLES, phase: 8 },
+      // MAKE-509 (PRD §6.2, [P `MENU`] v31 terlapor): menu pegawai role 2/6/7, tampil bila `GET disiplin/saya` `menu_pegawai`.
+      { key: 'disiplin-beranda', label: 'Beranda', icon: House, to: { name: 'disiplin-beranda' }, roles: DISIPLIN_PEGAWAI_ROLES, phase: 8 },
+      { key: 'disiplin-keputusan', label: 'Keputusan Saya', icon: Gavel, to: { name: 'disiplin-keputusan' }, roles: DISIPLIN_PEGAWAI_ROLES, phase: 8 },
+      { key: 'disiplin-koreksi-data', label: 'Koreksi Data', icon: FilePen, to: { name: 'disiplin-koreksi-data' }, roles: DISIPLIN_PEGAWAI_ROLES, phase: 8 },
     ],
   },
   {

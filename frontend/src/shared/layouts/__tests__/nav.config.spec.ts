@@ -26,6 +26,8 @@ describe('buildNav — fase aktif 8 (rilis menu Fase 8, CR-135)', () => {
 
   // Menu lengkap per role (urut sidebar). Role 1: "Halo Simpeg" dua kali = master admin (Pengaturan) + halaman tiket (Pusat Bantuan).
   const BERITA = ['Portal Berita', 'Kamus Kepegawaian']
+  // MAKE-509: menu pegawai Disiplin (role 2/6/7); shell menyaringnya dengan `saya.menu_pegawai` (`saringMenuDisiplin`).
+  const DISIPLIN_PEGAWAI = ['Beranda', 'Keputusan Saya', 'Koreksi Data']
   it.each([
     [
       Role.SUPER_ADMIN,
@@ -33,10 +35,11 @@ describe('buildNav — fase aktif 8 (rilis menu Fase 8, CR-135)', () => {
         'Master Data', 'Angka Kredit JF', 'Web Config', 'Hari Libur', 'Manajemen Akun', 'Integrasi', 'Chatbot Manager', 'Halo Simpeg', 'Halo Simpeg', 'FAQ'],
     ],
     // MAKE-505: grup Disiplin Terintegrasi ada di buildNav role 2; shell menyaringnya per peran petugas (`saringMenuDisiplin`).
+    // MAKE-509: + menu pegawai (Beranda, Keputusan Saya, Koreksi Data) untuk role 2/6/7.
     [
       Role.PEGAWAI,
       ['Beranda', 'Notifikasi', 'Arsip', 'Struktur Organisasi', 'Usulan Konket', 'Usulan Karpeg/Karis', 'Verifikasi LKH', 'Layanan', 'Presensi',
-        'Tugas Saya', 'Daftar Kasus', 'Registrasi Temuan', ...BERITA, 'Halo Simpeg', 'FAQ'],
+        'Tugas Saya', 'Daftar Kasus', 'Registrasi Temuan', ...DISIPLIN_PEGAWAI, ...BERITA, 'Halo Simpeg', 'FAQ'],
     ],
     [
       Role.ADMIN_SATKER,
@@ -51,8 +54,11 @@ describe('buildNav — fase aktif 8 (rilis menu Fase 8, CR-135)', () => {
       Role.MENTERI,
       ['Beranda', 'Daftar Pegawai', 'Struktur Organisasi', 'Plt/Plh', 'Usulan Konket', 'Usulan Karpeg/Karis', 'Arsip', 'Layanan', 'Presensi', 'Laporan', 'Dokumen', ...BERITA, 'Hari Libur', 'Halo Simpeg', 'FAQ'],
     ],
-    [Role.PTT, ['Beranda', 'Notifikasi', 'Arsip', 'Struktur Organisasi', 'Usulan Konket', 'Verifikasi LKH', 'Layanan', 'Presensi', ...BERITA, 'Halo Simpeg', 'FAQ']],
-    [Role.PPPK, ['Beranda', 'Notifikasi', 'Arsip', 'Struktur Organisasi', 'Usulan Konket', 'Usulan Karpeg/Karis', 'Verifikasi LKH', 'Layanan', 'Presensi', ...BERITA, 'Halo Simpeg', 'FAQ']],
+    [Role.PTT, ['Beranda', 'Notifikasi', 'Arsip', 'Struktur Organisasi', 'Usulan Konket', 'Verifikasi LKH', 'Layanan', 'Presensi', ...DISIPLIN_PEGAWAI, ...BERITA, 'Halo Simpeg', 'FAQ']],
+    [
+      Role.PPPK,
+      ['Beranda', 'Notifikasi', 'Arsip', 'Struktur Organisasi', 'Usulan Konket', 'Usulan Karpeg/Karis', 'Verifikasi LKH', 'Layanan', 'Presensi', ...DISIPLIN_PEGAWAI, ...BERITA, 'Halo Simpeg', 'FAQ'],
+    ],
     [Role.PIMPINAN, ['Beranda', 'Daftar Pegawai', 'Struktur Organisasi', 'Laporan', 'Dokumen', ...BERITA, 'Hari Libur', 'FAQ']],
   ])('role %i melihat menu sesuai Matriks v2 + menu Fase 6–8', (role, harapan) => {
     expect(labels(role)).toEqual(harapan)

@@ -32,7 +32,7 @@ import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTest
 async function mountShell(role: RoleCode) {
   loginAs(role)
   const router = createShellRouter()
-  for (const name of ['disiplin-tugas', 'disiplin-kasus', 'disiplin-registrasi']) {
+  for (const name of ['disiplin-tugas', 'disiplin-kasus', 'disiplin-registrasi', 'disiplin-beranda', 'disiplin-keputusan', 'disiplin-koreksi-data']) {
     router.addRoute({ path: `/${name}`, name, component: { render: () => null } })
   }
   await router.push('/')
@@ -77,6 +77,15 @@ describe('AC-D04.1 menu Disiplin pada shell', () => {
   it('GET saya gagal (403 / jaringan): fail-closed tanpa menu', async () => {
     await mountShell(Role.PEGAWAI)
     expect(jaringan.panggilan).toContain('get /disiplin/saya')
+    expect(menuDisiplin()).toEqual([])
+  })
+
+  it('MAKE-509: pegawai PPPK (role 7) tanpa peran petugas melihat Beranda, Keputusan Saya, Koreksi Data', async () => {
+    jaringan.saya = { peran: [], menu_petugas: false, menu_pegawai: true, menu_pengaturan: false, jumlah_tugas: 0 }
+    await mountShell(Role.PPPK)
+    expect(jaringan.panggilan).toContain('get /disiplin/saya')
+    const grup = [...document.body.querySelectorAll<HTMLAnchorElement>('[data-testid="app-sidebar"] a')].map((a) => a.textContent?.replace(/\s+/g, ' ').trim() ?? '')
+    expect(grup.filter((t) => /Keputusan Saya|Koreksi Data/.test(t))).toEqual(['Keputusan Saya', 'Koreksi Data'])
     expect(menuDisiplin()).toEqual([])
   })
 
