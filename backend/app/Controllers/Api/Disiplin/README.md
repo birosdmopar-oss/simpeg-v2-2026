@@ -962,3 +962,48 @@ saat diunggah dan saat koreksi diselesaikan. Daftar semula (untuk jejak):
    DK.1 terlampir (jadi riwayat hanya berlampiran SK DK.1); metadata lampiran lama (id, nama, ukuran, ekstensi) ikut `before_json`
    audit `dis_koreksi_riwayat`. Berkas D5.1 tetap tersimpan di dokumen kasus.
 2. Batas lampiran riwayat untuk DK.1 tidak diperiksa bila hasil koreksi `batal` (riwayat dihapus lunak, tanpa lampiran baru).
+
+## MAKE-509 — FE irisan 3 (PRD §6.2, §7.8; murni FE, K-55)
+
+Tanpa perubahan kontrak/BE. Layar memakai endpoint MAKE-508, CR-266, CR-268, MAKE-516 di atas apa adanya.
+
+- **Detail Kasus (P):** panel Tahap 6 fase `ba`/`masa` (`isian.penyampaian`, `isian.upaya`), Tahap 7–8 (`isian.eksekusi`), Tahap 9
+  (`isian.penutupan`: hanya butir `cek_wajib`, label `cek_label` menimpa bawaan), mode koreksi (`isian.koreksi`; DK.1/DK.2, Batalkan
+  koreksi selama `bisa_dibatalkan`), panel kasus selesai (`isian.koreksi_riwayat[]`) + dialog mulai koreksi (`POST kasus/{id}/koreksi`).
+- **Detail Kasus (K):** tampilan hanya baca tanpa tab Pihak/Riwayat (AC-D08.4): kartu keputusan + D5.1/D8.1/D8.2.
+- **Tugas Saya (P):** tab kedua "Permohonan koreksi data" (`GET koreksi-data?status=diajukan`, `koreksi-data/{id}/bukti`,
+  `koreksi-data/{id}/selesai`).
+- **Menu pegawai (G):** `/disiplin/beranda` (`saya/beranda`), `/disiplin/keputusan` (`saya/keputusan`, `…/dilihat`, `…/dokumen/{id}/berkas`),
+  `/disiplin/keputusan/:id/upaya` (`…/upaya-administratif`), `/disiplin/koreksi-data` (`saya/koreksi-data`). Menu tampil bila
+  `saya.menu_pegawai`; guard route `wajibPegawai`.
+
+Asumsi [I] MAKE-509 (perlu keputusan Sahisnu):
+
+1. Akun petugas yang juga pegawai: item menu petugas dulu (Tugas Saya …), lalu item pegawai (Beranda, Keputusan Saya, Koreksi Data);
+   pegawai tanpa peran petugas: Beranda pertama (AC-D08.8).
+2. `/disiplin` diarahkan guard: petugas → Daftar Kasus (CR-260), pegawai → Beranda, lainnya → 403.
+3. Tugas Saya: permohonan koreksi data di tab kedua (bukan kartu di bawah tabel seperti v31) supaya halaman tetap `page-fill` dengan
+   satu tabel bergulir (AGENTS.md §3.4); tiap baris dua aksi cepat tombol ikon (Unduh bukti, Proses).
+4. Proses koreksi data: dialog dengan hasil Selesai/Tolak; tanggapan terisi awal "Data diperbaiki sesuai keputusan" (v31); Tolak
+   (keputusan 10) wajib alasan dan lewat ConfirmDialog.
+5. Catat Pengajuan memuat `saya/keputusan?per_page=100` lalu mencari kasusnya (tidak ada endpoint satu keputusan).
+6. Kalimat hak keberatan selalu "… kepada <pemutus> dengan tembusan kepada pejabat yang menetapkan (<jabatan pejabat penetap>)
+   (PP 79/2021 Ps 3–7)"; v31 menghilangkan tembusan bila pejabat penetap = PPK, tetapi DTO tidak memuat level matriks.
+   Banding: "… kepada <BPASN> dengan tembusan kepada PPK (PP 79/2021 Ps 10–11)".
+7. Keputusan Saya dan Koreksi Data tidak menyebut angka P07/P03 (tidak ada di DTO pegawai): "Batas dihitung sejak keputusan Anda terima
+   (<tanggal>)" dan "dalam batas waktu layanan".
+8. Tahap 6 fase `masa` tanpa pengajuan: PIC dapat mencatat pengajuan dari panel (tanggal + alasan, ConfirmDialog; K-7 = A,
+   `upaya_tgl_pengajuan`), selain pencatatan terlapor; v31 hanya pencatatan terlapor.
+9. Tahap 9 hanya menampilkan butir `cek_wajib` server; status "Cocok/Periksa" di tabel pencocokan dihitung klien (riwayat aktif ⇔
+   jalur berhukuman; pemblokiran masih terbuka pada jalur pemulihan = Periksa).
+10. Dialog mulai koreksi memuat nomor & tanggal dasar (opsional, kunci kontrak `nomor_dasar`/`tgl_dasar`); v31 tidak memuatnya.
+11. Biro Keuangan: nomor & tanggal keputusan dibaca dari metadata D5.1; tanpa kartu ringkas dan langkah 1–9 (seperti v31).
+12. Beranda: tautan "Lihat Dashboard Disiplin" diganti teks "menyusul" sampai layar Dashboard ada (MAKE-511).
+13. Tahap 8: periode realisasi sebelum bulan efektif ditolak di klien tanpa PATCH (AC-D08.3; `UiMonthPicker` belum punya batas min);
+    nilai potongan "1.250.000" dikirim sebagai "1250000".
+
+Temuan kontrak (tanpa perubahan BE di MAKE-509):
+
+- DTO Biro Keuangan `GET kasus/{id}` tidak memuat jenis hukuman dan tanggal efektif yang ditampilkan v31 (`vDetail` keuangan).
+- DTO `saya/keputusan` tidak memuat level pejabat penetap (aturan tembusan PPK v31) maupun nilai P07/P03 untuk teks pegawai.
+- Bagian MAKE-516 menyebut `isian.koreksi_selesai[]`, sedangkan BE mengirim `isian.koreksi_riwayat[]` (FE memakai yang dikirim BE).
