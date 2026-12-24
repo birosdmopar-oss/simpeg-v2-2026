@@ -42,6 +42,10 @@ final class AkKumulatifTest extends DatabaseTestCase
         $turunan = Ak::turunan($nip);
         $this->assertSame([70.0, 120.0], [$turunan['ak_kum_kp'], $turunan['ak_kum_next_jen']]);
 
+        // CR-382: baris yang sedang diubah tidak mengurangi AK kumulatifnya sendiri; baris lain tetap mengurangi.
+        $idAk = (int) $this->db->table('pegawai_ak')->where('nip', $nip)->get()->getRowArray()['id_riwayat_ak'];
+        $this->assertSame([100.0, 70.0], [Ak::turunan($nip, '', $idAk)['ak_kum_kp'], Ak::turunan($nip, '', $idAk + 1)['ak_kum_kp']]);
+
         // Tanpa jenjang yang lebih tinggi di sub kelompok yang sama → AK jenjang berikut 0.
         $this->db->table('jabatan')->where('id_jenjang_jf', $this->jenjangMuda)->update(['id_jenjang_jf' => null]);
         $this->assertSame(0.0, Ak::turunan($nip)['ak_kum_next_jen']);

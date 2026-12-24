@@ -238,8 +238,8 @@ final class AkTest extends DatabaseTestCase
      */
     public function testUbahTanggalPakMenggantiJabatanBerlaku(): void
     {
-        [, $idDulu] = $this->siapkanRiwayatLampau();
-        $id         = (int) $this->tambah($this->dataAk('2024-01-01', '2024-06-30'))['id_riwayat_ak'];
+        [$idKini, $idDulu] = $this->siapkanRiwayatLampau();
+        $id                = (int) $this->tambah($this->dataAk('2024-01-01', '2024-06-30'))['id_riwayat_ak'];
 
         $this->db->table('riwayat_ak')->where('id_riwayat_ak', $id)->update(['jabatan' => 'Teks Impor']);
         $row = $this->engine()->ubah($this->admin, $this->nip, 'ak', $id, ['tgl_pak' => '2024-08-15']);
@@ -247,6 +247,12 @@ final class AkTest extends DatabaseTestCase
 
         $row = $this->engine()->ubah($this->admin, $this->nip, 'ak', $id, ['tgl_pak' => '2017-07-01']);
         $this->assertSame([(string) $idDulu, '2016-01-01', '1', '6', 'II/c'], [(string) $row['id_jabatan'], $row['tmt_jab'], (string) $row['mker_th_jab'], (string) $row['mker_bl_jab'], $row['gol_ruang']]);
+
+        // Kembali ke jabatan yang sama: 2015 dan 2018 berjabatan sama, TMT tetap mengikuti tanggalnya.
+        $row = $this->engine()->ubah($this->admin, $this->nip, 'ak', $id, ['tgl_pak' => '2015-07-01']);
+        $this->assertSame([(string) $idKini, '2015-01-01'], [(string) $row['id_jabatan'], $row['tmt_jab']]);
+        $row = $this->engine()->ubah($this->admin, $this->nip, 'ak', $id, ['tgl_pak' => '2024-07-01']);
+        $this->assertSame([(string) $idKini, '2018-01-01', '6', '6'], [(string) $row['id_jabatan'], $row['tmt_jab'], (string) $row['mker_th_jab'], (string) $row['mker_bl_jab']]);
     }
 
     /**

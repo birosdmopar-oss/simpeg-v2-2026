@@ -258,7 +258,7 @@ final class Ak extends RiwayatDefinisi
             $data['jenis_ak']   = 2;
             $data['created_by'] = $auth->idPengguna();
         } elseif ((int) ($lama['jenis_ak'] ?? 0) !== self::JENIS_CURRENT && (string) ($data['tgl_pak'] ?? $lama['tgl_pak'] ?? '') !== (string) ($lama['tgl_pak'] ?? '')) {
-            $data = self::pindahTanggal((string) $lama[$this->kolomNip()], (string) ($lama['tgl_pak'] ?? ''), (string) $data['tgl_pak']) + $data;
+            $data = self::pindahTanggal($lama, (string) $data['tgl_pak']) + $data;
         }
 
         $nilai     = $data + ($lama ?? []);
@@ -336,17 +336,21 @@ final class Ak extends RiwayatDefinisi
 
     /**
      * CR-382: isian yang ikut berganti saat Tanggal PAK diubah — hanya bila jabatan atau pangkat yang berlaku pada tanggal baru
-     * berbeda dari tanggal lama, supaya isian baris impor yang tidak terpengaruh tetap utuh.
+     * berbeda dari tanggal lama, supaya isian baris impor yang tidak terpengaruh tetap utuh. TMT ikut dibandingkan karena
+     * pegawai bisa kembali ke jabatan yang sama; AK kumulatif tidak dikurangi nilai baris yang sedang diubah.
+     *
+     * @param array<string, mixed> $baris
      *
      * @return array<string, mixed>
      */
-    private static function pindahTanggal(string $nip, string $dari, string $ke): array
+    private static function pindahTanggal(array $baris, string $ke): array
     {
-        $lama  = self::turunan($nip, $dari);
-        $baru  = self::turunan($nip, $ke);
+        $nip   = (string) $baris['nip'];
+        $lama  = self::turunan($nip, (string) ($baris['tgl_pak'] ?? ''));
+        $baru  = self::turunan($nip, $ke, (int) $baris['id_riwayat_ak']);
         $kolom = [];
 
-        if ($lama['id_jabatan'] !== $baru['id_jabatan']) {
+        if ([$lama['id_jabatan'], $lama['tmt_jab']] !== [$baru['id_jabatan'], $baru['tmt_jab']]) {
             $kolom = ['id_jabatan', 'jabatan', 'no_induk_jf', 'tmt_jab'];
         }
 
@@ -395,11 +399,12 @@ final class Ak extends RiwayatDefinisi
     }
 
     /**
-     * Isian turunan legacy form() :312-405 untuk pegawai $nip pada Tanggal PAK $tglPak (kosong = data saat ini).
+     * Isian turunan legacy form() :312-405 untuk pegawai $nip pada Tanggal PAK $tglPak (kosong = data saat ini);
+     * $idDiubah = baris yang sedang diubah, tidak dihitung sebagai AK terakhir.
      *
      * @return array<string, mixed>
      */
-    public static function turunan(string $nip, string $tglPak = ''): array
+    public static function turunan(string $nip, string $tglPak = '', ?int $idDiubah = null): array
     {
         $db  = db_connect();
         $peg = $db->table('pegawai peg')
@@ -463,17 +468,19 @@ final class Ak extends RiwayatDefinisi
             'pangkat'     => $peg['pangkat'] ?? null,
             'gol_ruang'   => $peg['gol_ruang'] ?? null,
             'tmt_pang'    => $tmtPang,
-        ] + self::akKumulatif($nip, $peg, $idJabatan, $idPangkat);
+        ] + self::akKumulatif($nip, $peg, $idJabatan, $idPangkat, $idDiubah);
     }
 
     /**
      * AK terakhir pegawai untuk jabatan + pangkat yang sama = `pegawai_ak.nilai_ak` (legacy form() :357-363 `akSebelumnya`;
      * dipakai pengurang AK kumulatif dan bawaan "AK Lama" di form), 0 bila tidak ada.
      */
-    public static function akTerakhir(string $nip, ?int $idJabatan, ?int $idPangkat): float
+    public static function akTerakhir(string $nip, ?int $idJabatan, ?int $idPangkat, ?int $idDiubah = null): float
     {
-        return (float) (db_connect()->table('pegawai_ak')->select('nilai_ak')->where('nip', $nip)
-            ->where('id_jabatan', $idJabatan)->where('id_pangkat', $idPangkat)->get()->getRowArray()['nilai_ak'] ?? 0);
+        $row = db_connect()->table('pegawai_ak')->select('nilai_ak, id_riwayat_ak')->where('nip', $nip)
+            ->where('id_jabatan', $idJabatan)->where('id_pangkat', $idPangkat)->get()->getRowArray();
+
+        return $row === null || ($idDiubah !== null && (int) $row['id_riwayat_ak'] === $idDiubah) ? 0.0 : (float) $row['nilai_ak'];
     }
 
     /**
@@ -484,7 +491,7 @@ final class Ak extends RiwayatDefinisi
      *
      * @return array{ak_kum_kp: float, ak_kum_next_jen: float}
      */
-    private static function akKumulatif(string $nip, array $peg, ?int $idJabatan, ?int $idPangkat): array
+    private static function akKumulatif(string $nip, array $peg, ?int $idJabatan, ?int $idPangkat, ?int $idDiubah): array
     {
         $db     = db_connect();
         $kumKp  = 0.0;
@@ -513,7 +520,7 @@ final class Ak extends RiwayatDefinisi
             }
         }
 
-        $sebelumnya = self::akTerakhir($nip, $idJabatan, $idPangkat);
+        $sebelumnya = self::akTerakhir($nip, $idJabatan, $idPangkat, $idDiubah);
 
         return [
             'ak_kum_kp'       => $kumKp > 0 ? $kumKp - $sebelumnya : $kumKp,
