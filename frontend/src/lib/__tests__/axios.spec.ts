@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   createApiClient,
   KUNCI_REFRESH_TERAKHIR,
+  LOGIN_PATH,
   isApiError,
   PASSWORD_CHANGE_REQUIRED_CODE,
   REFRESH_PATH,
@@ -116,6 +117,16 @@ describe('src/lib/axios (F0-09)', () => {
       `POST ${REFRESH_PATH}`,
       'GET /pegawai',
     ])
+    expect(onAuthFailure).not.toHaveBeenCalled()
+  })
+
+  it('login ditolak 401 → dikirim sekali saja, tanpa refresh maupun redirect (CR-375)', async () => {
+    const server = makeServer({ [LOGIN_PATH]: [401, 401] })
+    const api = createApiClient({ adapter: server.adapter })
+
+    await expect(api.post(LOGIN_PATH, { username: 'uji', password: 'salah' })).rejects.toMatchObject({ status: 401 })
+
+    expect(server.calls.map((c) => `${c.method} ${c.url}`)).toEqual([`POST ${LOGIN_PATH}`])
     expect(onAuthFailure).not.toHaveBeenCalled()
   })
 

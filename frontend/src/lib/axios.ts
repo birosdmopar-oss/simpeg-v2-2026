@@ -6,6 +6,7 @@
  *                               dan normalisasi error menjadi {status, message, errors}.
  * - Auto-refresh              → response 401 memicu POST /auth/refresh lalu request diulang SEKALI.
  *                               Kalau refresh gagal (atau retry tetap 401) → handler auth-failure (default: redirect /login).
+ *                               401 dari /auth/login tidak di-refresh maupun diulang (CR-375).
  *                               Beberapa 401 bersamaan berbagi satu refresh in-flight (tidak ada refresh storm/loop).
  * - 403 password_change_required (MAKE-020/028) → handler wajib-ganti-password dijalankan SEKALI (bersama untuk
  *                               request paralel): pemanggil mengambil ulang /auth/me dan mengarahkan ke /ganti-password.
@@ -47,6 +48,9 @@ export const API_BASE_URL: string =
 
 /** Endpoint refresh token (Modul A, Fase 1). Relatif terhadap baseURL. */
 export const REFRESH_PATH = '/auth/refresh'
+
+/** Endpoint login. 401-nya berarti username/password salah, bukan sesi habis (CR-375). */
+export const LOGIN_PATH = '/auth/login'
 
 /** Route halaman login (Modul A, Fase 1). */
 export const LOGIN_ROUTE = '/login'
@@ -242,7 +246,8 @@ export function createApiClient(options: CreateApiClientOptions = {}): AxiosInst
     const config = error.config as RetriableConfig | undefined
     const status = error.response?.status
 
-    if (status === 401 && config && !config._isRefresh) {
+    // CR-375: login yang ditolak tidak diulang; tiap pengiriman dihitung server sebagai satu percobaan gagal.
+    if (status === 401 && config && !config._isRefresh && config.url !== LOGIN_PATH) {
       if (!config._retry) {
         // Percobaan pertama: refresh lalu ulangi request SEKALI.
         config._retry = true
