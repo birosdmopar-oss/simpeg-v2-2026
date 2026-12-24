@@ -291,3 +291,15 @@ describe('R7 (b): muat ulang detail sesudah balas', () => {
     expect(svc.detail).toHaveBeenCalledTimes(1)
   })
 })
+
+it('CR-378 (O-58): baris terakhir di halaman 2 dihapus → daftar mundur ke halaman 1', async () => {
+  const satu = { ...DAFTAR, items: [DAFTAR.items[0]!], total: 21 }
+  svc.list.mockResolvedValueOnce(satu).mockResolvedValueOnce({ ...satu, items: [], total: 20 }).mockResolvedValueOnce({ ...satu, total: 20 })
+  svc.hapus.mockResolvedValue(undefined)
+  await daftarSaya.ubahFilter({ page: 2 })
+  await hapusTiket(DAFTAR.items[0]!.id)
+  await vi.waitFor(() => expect(svc.list).toHaveBeenCalledTimes(3))
+  expect(svc.list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }))
+  await vi.waitFor(() => expect(daftarSaya.state.daftar?.items).toHaveLength(1))
+  expect(daftarSaya.state.filter.page).toBe(1)
+})

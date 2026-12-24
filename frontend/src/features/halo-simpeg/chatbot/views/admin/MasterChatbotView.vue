@@ -13,6 +13,7 @@ import { isApiError } from '@/lib/axios'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
+import { mundurBilaKosong } from '@/shared/composables/useMuatDaftar'
 import { UiButton, UiCard, UiExportMenu, UiNotice, UiPagination, UiSearchInput, UiSelect, type SelectOption, UiStateMessage, UiTableSkeleton, tipeStateGalat, useToast } from '@/shared/ui'
 
 import MasterChatbotFormDialog, { type JenisMasterChatbot } from '../../components/admin/MasterChatbotFormDialog.vue'
@@ -49,9 +50,11 @@ const busy = ref(false)
 const mengekspor = ref(false)
 const toast = useToast()
 const failure = ref('')
+/** CR-378: galat memuat daftar dipisah dari galat lain, supaya "Coba lagi" tidak hilang sesudah unduhan. */
+const galatDaftar = ref('')
 const jenisGalat = ref<'offline' | 'error'>('error')
 /** CR-371: galat memuat daftar tampil di area tabel dengan "Coba lagi"; galat lain (ekspor, pilihan filter) tetap di atas kartu. */
-const gagalMuat = computed(() => failure.value !== '' && !memuat.value && !dimuat.value)
+const gagalMuat = computed(() => galatDaftar.value !== '' && !memuat.value)
 const menyaring = computed(() => q.value !== '' || statusFilter.value !== '')
 const formOpen = ref(false)
 const editing = ref<Row | null>(null)
@@ -69,9 +72,11 @@ async function muat(): Promise<void> {
   const n = ++urutanMuat
   memuat.value = true
   failure.value = ''
+  galatDaftar.value = ''
   try {
     const r = await svc.value.list({ page: page.value, per_page: PER_PAGE, status: statusFilter.value === '' ? undefined : (Number(statusFilter.value) as StatusUbah), q: q.value })
     if (n !== urutanMuat) return
+    if (mundurBilaKosong(page, { jumlah: r.items.length, total: r.total, perPage: PER_PAGE })) return
     items.value = r.items
     total.value = r.total
     dimuat.value = true
@@ -81,7 +86,7 @@ async function muat(): Promise<void> {
     dimuat.value = false
     items.value = []
     total.value = 0
-    failure.value = pesan(e, `Gagal memuat ${props.jenis}.`)
+    galatDaftar.value = pesan(e, `Gagal memuat ${props.jenis}.`)
   } finally {
     if (n === urutanMuat) memuat.value = false
   }
@@ -194,7 +199,7 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <UiNotice v-if="failure && !gagalMuat" tone="danger">
+    <UiNotice v-if="failure" tone="danger">
       <span role="alert">{{ failure }}</span>
     </UiNotice>
 
@@ -204,7 +209,7 @@ onBeforeUnmount(() => {
         <UiSearchInput v-model="search" :placeholder="`Cari ${jenis}`" :label="`Cari judul ${jenis}`" class="w-full sm:max-w-md" />
       </div>
       <div v-if="gagalMuat" class="table-fill px-5 pb-4" :data-testid="`chatbot-${jenis}-galat`">
-        <UiStateMessage :type="jenisGalat" :description="failure">
+        <UiStateMessage :type="jenisGalat" :description="galatDaftar">
           <template #actions>
             <UiButton variant="secondary" :data-testid="`chatbot-${jenis}-coba-lagi`" @click="muat"><RotateCw class="h-4 w-4" aria-hidden="true" /> Coba lagi</UiButton>
           </template>

@@ -1080,3 +1080,16 @@ describe('RiwayatListSection — tampilan V5 (CR-231)', () => {
     expect(toastTeks()).toEqual([])
   })
 })
+
+it('CR-378 (O-66): data terakhir di halaman 2 hilang → panel mundur ke halaman 1', async () => {
+  svc.list.mockResolvedValueOnce([1, 2, 3, 4, 5, 6].map((n) => pendidikanRow(n, { status: 1 }))).mockResolvedValue([1, 2, 3, 4, 5].map((n) => pendidikanRow(n, { status: 1 })))
+  const w = await mountTab()
+  w.getComponent({ name: 'UiPagination' }).vm.$emit('update:page', 2)
+  await flushPromises()
+  expect(w.findAll('tbody tr')).toHaveLength(1)
+  svc.remove.mockResolvedValue(undefined)
+  await selectRowAction(w, 'riwayat-actions-6', 'hapus')
+  ;([...document.querySelectorAll('[role="alertdialog"] button')].find((b) => /hapus/i.test(b.textContent ?? '')) as HTMLButtonElement).click()
+  await flushPromises()
+  expect(w.findAll('tbody tr')).toHaveLength(5)
+})

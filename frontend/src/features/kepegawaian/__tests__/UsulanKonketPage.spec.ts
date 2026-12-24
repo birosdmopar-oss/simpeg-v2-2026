@@ -275,6 +275,16 @@ describe('UsulanKonketPage — kosong tidak tampil sebelum data dimuat (CR-267)'
     await flushPromises()
     expect(w.find('[data-testid="konket-empty"]').exists()).toBe(false)
 
+    // CR-378 (O-70): daftar berhasil dimuat lewat filter (bukan "Coba lagi") → pesan galat hilang.
+    svc.list.mockResolvedValueOnce(kosong())
+    w.getComponent({ name: 'UiSelect' }).vm.$emit('update:modelValue', 'W')
+    await flushPromises()
+    expect(w.find('[data-testid="konket-notice"]').exists()).toBe(false)
+    svc.list.mockRejectedValue(apiError(500))
+    w.getComponent({ name: 'UiSelect' }).vm.$emit('update:modelValue', 'V')
+    await flushPromises()
+    expect(w.find('[data-testid="konket-notice"]').exists()).toBe(true)
+
     // CR-355 (T-19)
     svc.list.mockResolvedValue(kosong())
     await w.get('[data-testid="konket-coba-lagi"]').trigger('click')

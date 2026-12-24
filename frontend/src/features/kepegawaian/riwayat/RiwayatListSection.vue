@@ -153,6 +153,7 @@ async function load(): Promise<void> {
     const result = await riwayatService.list(props.nip, jenis.value)
     if (current !== requestId) return
     rows.value = result
+    page.value = Math.min(page.value, Math.max(1, Math.ceil(filtered.value.length / PER_PAGE))) // CR-378
   } catch (error) {
     if (current !== requestId) return
     rows.value = []

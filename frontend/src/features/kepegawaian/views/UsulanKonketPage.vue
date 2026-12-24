@@ -57,6 +57,9 @@ let rentangDariServer = false
 
 const admin = computed(() => opsi.value?.mode === 'admin')
 
+/** CR-378: pesan yang tampil berasal dari muat daftar, jadi hilang begitu daftar berhasil dimuat. */
+let galatDaftar = false
+
 async function muat(): Promise<void> {
   const saya = pemuat.mulai()
   memuat.value = true
@@ -65,6 +68,8 @@ async function muat(): Promise<void> {
     if (!pemuat.terkini(saya)) return
     if (mundurBilaKosong(page, { jumlah: hasil.items.length, total: hasil.meta.total, perPage: PER_PAGE })) return
     data.value = hasil
+    if (galatDaftar) notice.value = null
+    galatDaftar = false
     if (hasil.rentang && !ds.value) {
       rentangDariServer = true
       ds.value = hasil.rentang.ds
@@ -73,6 +78,7 @@ async function muat(): Promise<void> {
   } catch (e) {
     if (!pemuat.terkini(saya)) return
     data.value = null
+    galatDaftar = true
     notice.value = { tone: 'danger', text: describeApiError(e).message }
   } finally {
     if (pemuat.terkini(saya)) memuat.value = false

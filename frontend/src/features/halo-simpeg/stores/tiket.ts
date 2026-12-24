@@ -58,6 +58,12 @@ export function buatDaftarTiket(peran: PeranTiket, filterAwal: Omit<FilterTiket,
     try {
       const hasil = await tiketHaloService.list({ ...state.filter, ...tetap, peran })
       if (gen !== generasi || u !== urutan) return
+      // CR-378: halaman yang sudah habis mundur ke halaman terakhir yang masih berisi.
+      const akhir = Math.max(1, Math.ceil(hasil.total / (state.filter.per_page ?? PER_PAGE_MASTER)))
+      if (hasil.items.length === 0 && (state.filter.page ?? 1) > akhir) {
+        state.filter = { ...state.filter, page: akhir }
+        return await muat()
+      }
       state.daftar = hasil
       state.statusDaftar = 'siap'
     } catch (e) {
@@ -84,6 +90,7 @@ export function buatDaftarTiket(peran: PeranTiket, filterAwal: Omit<FilterTiket,
   function buangBaris(id: number): void {
     if (!state.daftar || !state.daftar.items.some((t) => t.id === id)) return
     state.daftar = { ...state.daftar, items: state.daftar.items.filter((t) => t.id !== id), total: Math.max(0, state.daftar.total - 1) }
+    if (state.daftar.items.length === 0 && state.daftar.total > 0) void muat()
   }
 
   function baris(id: number): TiketBaris | undefined {
