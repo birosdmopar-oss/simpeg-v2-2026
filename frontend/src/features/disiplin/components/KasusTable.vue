@@ -65,7 +65,7 @@ const TH = 'px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide te
               <p class="text-slate-800">{{ row.terlapor.nama }}</p>
               <p class="text-xs text-slate-500">{{ row.terlapor.nip }} · {{ row.terlapor.jenis_asn }}</p>
             </td>
-            <td class="px-4 py-3 text-slate-700">{{ row.tahap }} · {{ NAMA_TAHAP[row.tahap] ?? '' }}</td>
+            <td class="px-4 py-3 text-slate-700">{{ row.mode === 'koreksi' ? 'Koreksi/Pemulihan' : `${row.tahap} · ${NAMA_TAHAP[row.tahap] ?? ''}` }}</td>
             <td class="px-4 py-3">
               <UiBadge :tone="TONE_KEADAAN[row.keadaan]" size="sm">{{ LABEL_KEADAAN[row.keadaan] }}</UiBadge>
             </td>

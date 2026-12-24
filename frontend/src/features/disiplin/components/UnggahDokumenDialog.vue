@@ -22,6 +22,10 @@ const props = defineProps<{
   kodeAlasan: KodeAlasan[]
   /** Kode alasan versi yang diizinkan (mis. D2.2 di Tahap 3 hanya K04, AC-D05.10); kosong = semua kelompok versi. */
   alasanDiizinkan?: string[]
+  /** MAKE-516 keputusan 13: DK.1 koreksi ubah/tanggal wajib bernomor dan bertanggal (nomor/tanggal SK riwayat hukdis). */
+  wajibNomorTanggal?: boolean
+  /** Petunjuk singkat di atas isian (mis. batas lampiran riwayat untuk D5.1/DK.1). */
+  catatan?: string
 }>()
 
 const emit = defineEmits<{ 'update:open': [value: boolean]; terunggah: [dokumen: Dokumen]; galat: [err: unknown] }>()
@@ -56,6 +60,10 @@ watch(
 async function kirim(): Promise<void> {
   galatUmum.value = ''
   galat.value = galatBerkas(berkas.value, mengganti.value, isian.alasan_versi)
+  if (props.wajibNomorTanggal) {
+    if (isian.nomor.trim() === '') galat.value.nomor = 'Nomor dokumen wajib diisi.'
+    if (isian.tanggal === '') galat.value.tanggal = 'Tanggal dokumen wajib diisi.'
+  }
   if (Object.keys(galat.value).length > 0 || !berkas.value) return
   mengirim.value = true
   try {
@@ -91,6 +99,7 @@ async function kirim(): Promise<void> {
   >
     <form id="disiplin-unggah-form" class="flex flex-col gap-4" novalidate @submit.prevent="kirim">
       <UiNotice v-if="galatUmum" tone="danger" data-testid="disiplin-unggah-galat">{{ galatUmum }}</UiNotice>
+      <p v-if="catatan" class="text-sm text-slate-600" data-testid="disiplin-unggah-catatan">{{ catatan }}</p>
       <p v-if="mengganti && aktif" class="text-sm text-slate-600">
         Versi aktif: v{{ aktif.versi }} · {{ aktif.nama_berkas }}. Versi lama tetap tersimpan di riwayat.
       </p>
@@ -117,11 +126,22 @@ async function kirim(): Promise<void> {
         data-testid="disiplin-unggah-alasan"
       />
       <div class="grid gap-4 sm:grid-cols-2">
-        <UiTextField v-model="isian.nomor" label="Nomor dokumen" placeholder="Opsional" :max-chars="100" :state="galat.nomor ? 'error' : 'default'" :help-text="galat.nomor" />
+        <UiTextField
+          v-model="isian.nomor"
+          label="Nomor dokumen"
+          :placeholder="wajibNomorTanggal ? undefined : 'Opsional'"
+          :required="wajibNomorTanggal"
+          :max-chars="100"
+          :state="galat.nomor ? 'error' : 'default'"
+          :help-text="galat.nomor"
+          data-testid="disiplin-unggah-nomor"
+        />
         <UiTextField
           v-model="isian.tanggal"
           type="date"
           label="Tanggal dokumen"
+          :required="wajibNomorTanggal"
+          data-testid="disiplin-unggah-tanggal"
           :max="hariIniLokal()"
           :state="galat.tanggal ? 'error' : 'default'"
           :help-text="galat.tanggal"

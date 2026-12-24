@@ -1,17 +1,20 @@
 <script setup lang="ts">
 /**
- * Tugas Saya — PIC Disiplin (PRD §6.2, prototipe v28 `vTugas`; tanpa frame Figma, PN-D7). KPI + kasus berjalan yang perlu
- * ditindak, urut tenggat terdekat (`GET disiplin/tugas`).
+ * Tugas Saya — PIC Disiplin (PRD §6.2, prototipe v31 `vTugas`; tanpa frame Figma, PN-D7). KPI + kasus berjalan yang perlu
+ * ditindak, urut tenggat terdekat (`GET disiplin/tugas`). MAKE-509: permohonan koreksi data dari pegawai (`GET koreksi-data`,
+ * status `diajukan`) di tab kedua [I] supaya halaman tetap `page-fill` dengan satu tabel bergulir (AGENTS.md §3.4).
  */
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
-import { UiButton, UiCard, UiNotice, UiPagination, UiStatTile } from '@/shared/ui'
+import { UiButton, UiCard, UiNotice, UiPagination, UiStatTile, UiTabs } from '@/shared/ui'
 
 import KasusTable from '../components/KasusTable.vue'
+import KoreksiDataTable from '../components/KoreksiDataTable.vue'
 import { BATAS_MENDEKATI_TENGGAT_HK } from '../constants'
 import { disiplinService, pesanGalat } from '../services/disiplin.service'
-import type { KasusItem, Tugas } from '../types'
+import { muatSaya } from '../stores/disiplin'
+import type { Halaman, KasusItem, KoreksiData, Tugas } from '../types'
 
 const PER_HALAMAN = 20
 const LABEL_MENDEKATI = `Mendekati tenggat (≤ ${BATAS_MENDEKATI_TENGGAT_HK} HK)`
@@ -42,6 +45,48 @@ function keHalaman(p: number): void {
   void muat()
 }
 
+// Permohonan koreksi data (tab kedua).
+const tab = ref<'kasus' | 'koreksi'>('kasus')
+const koreksi = ref<Halaman<KoreksiData> | null>(null)
+const memuatKoreksi = ref(false)
+const galatKoreksi = ref('')
+const halamanKoreksi = ref(1)
+let urutanKoreksi = 0
+const tabs = computed(() => [
+  { value: 'kasus', label: 'Kasus perlu ditindak' },
+  { value: 'koreksi', label: `Permohonan koreksi data${data.value ? ` (${data.value.kpi.koreksi_data})` : ''}` },
+])
+
+async function muatKoreksi(): Promise<void> {
+  const ke = ++urutanKoreksi
+  memuatKoreksi.value = true
+  galatKoreksi.value = ''
+  try {
+    const hasil = await disiplinService.koreksiData('diajukan', halamanKoreksi.value, PER_HALAMAN)
+    if (ke === urutanKoreksi) koreksi.value = hasil
+  } catch (err) {
+    if (ke === urutanKoreksi) galatKoreksi.value = pesanGalat(err, 'Permohonan koreksi data gagal dimuat.')
+  } finally {
+    if (ke === urutanKoreksi) memuatKoreksi.value = false
+  }
+}
+
+function pilihTab(v: string): void {
+  tab.value = v === 'koreksi' ? 'koreksi' : 'kasus'
+  if (tab.value === 'koreksi' && koreksi.value === null) void muatKoreksi()
+}
+
+function keHalamanKoreksi(p: number): void {
+  halamanKoreksi.value = p
+  void muatKoreksi()
+}
+
+function sesudahDiproses(): void {
+  void muatKoreksi()
+  void muat()
+  void muatSaya(true)
+}
+
 function buka(item: KasusItem): void {
   void router.push({ name: 'disiplin-kasus-detail', params: { id: item.id } })
 }
@@ -69,10 +114,27 @@ onMounted(muat)
 
     <UiNotice v-if="galat" tone="danger" data-testid="disiplin-tugas-galat">{{ galat }}</UiNotice>
 
-    <UiCard flush fill>
-      <KasusTable :items="data?.items ?? []" :memuat="memuat" kosong="Tidak ada tugas yang perlu ditindak." @buka="buka" />
-    </UiCard>
+    <UiTabs :model-value="tab" :items="tabs" variant="underline-v5" aria-label="Daftar tugas" data-testid="disiplin-tugas-tab" @update:model-value="pilihTab" />
 
-    <UiPagination v-if="data && data.total > PER_HALAMAN" :page="halaman" :per-page="PER_HALAMAN" :total="data.total" :disabled="memuat" @update:page="keHalaman" />
+    <template v-if="tab === 'kasus'">
+      <UiCard flush fill role="tabpanel" aria-label="Kasus perlu ditindak">
+        <KasusTable :items="data?.items ?? []" :memuat="memuat" kosong="Tidak ada tugas yang perlu ditindak." @buka="buka" />
+      </UiCard>
+      <UiPagination v-if="data && data.total > PER_HALAMAN" :page="halaman" :per-page="PER_HALAMAN" :total="data.total" :disabled="memuat" @update:page="keHalaman" />
+    </template>
+    <template v-else>
+      <UiNotice v-if="galatKoreksi" tone="danger" data-testid="disiplin-koreksi-galat-muat">{{ galatKoreksi }}</UiNotice>
+      <UiCard flush fill role="tabpanel" aria-label="Permohonan koreksi data">
+        <KoreksiDataTable :items="koreksi?.items ?? []" :memuat="memuatKoreksi" @diproses="sesudahDiproses" />
+      </UiCard>
+      <UiPagination
+        v-if="koreksi && koreksi.total > PER_HALAMAN"
+        :page="halamanKoreksi"
+        :per-page="PER_HALAMAN"
+        :total="koreksi.total"
+        :disabled="memuatKoreksi"
+        @update:page="keHalamanKoreksi"
+      />
+    </template>
   </section>
 </template>

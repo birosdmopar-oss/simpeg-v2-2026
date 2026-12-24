@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
- * Detail Kasus (PRD §7.4, prototipe v28 `vDetail`; tanpa frame Figma, PN-D7): kartu ringkas, langkah 1–9, panel tahap
- * berjalan (PIC), panel tidak dilanjutkan + buka kembali, dan tab Dokumen / Riwayat / Pihak. Biro Keuangan hanya melihat
- * DTO terbatas (kartu + dokumen D5.1/D8.1/D8.2).
+ * Detail Kasus (PRD §7.4/§7.8, prototipe v31 `vDetail`; tanpa frame Figma, PN-D7): kartu ringkas, langkah 1–9, panel tahap
+ * berjalan (PIC; Tahap 1–9 + koreksi/pemulihan FD-21), panel tidak dilanjutkan + buka kembali, panel kasus selesai (+ mulai
+ * koreksi), dan tab Dokumen / Riwayat / Pihak. Biro Keuangan: tampilan hanya baca tanpa tab Pihak/Riwayat (AC-D08.4).
  * - 409 `tahap_berubah` (PATCH isian, selesaikan, buka kembali) → kasus dimuat ulang + pesan (AC-D04.6).
  * - 422 `tahap_belum_lengkap` → daftar "Lengkapi" diperbarui dari `errors.kurang`; `isian_tidak_konsisten` → galat kolom.
  * - Selesaikan & buka kembali lewat ConfirmDialog (AGENTS.md §1.6).
@@ -11,21 +11,46 @@
 import { computed, onMounted, ref, watch } from 'vue'
 
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
-import { UiButton, UiCard, UiContentSkeleton, UiNotice, UiStateMessage, UiStepper, UiTabs, useToast } from '@/shared/ui'
+import {
+  UiButton,
+  UiCard,
+  UiContentSkeleton,
+  UiFormDialog,
+  UiNotice,
+  UiSelect,
+  UiStateMessage,
+  UiStepper,
+  UiTabs,
+  UiTextarea,
+  UiTextField,
+  useToast,
+} from '@/shared/ui'
 import { isApiError } from '@/lib/axios'
 
 import DokumenKasusTab from '../components/DokumenKasusTab.vue'
 import KartuRingkas from '../components/KartuRingkas.vue'
+import PanelSelesai from '../components/PanelSelesai.vue'
 import PanelTahap from '../components/PanelTahap.vue'
 import PanelTidakDilanjutkan from '../components/PanelTidakDilanjutkan.vue'
 import PihakKasus from '../components/PihakKasus.vue'
 import RiwayatKasus from '../components/RiwayatKasus.vue'
+import TampilanKeuangan from '../components/TampilanKeuangan.vue'
 import UnggahDokumenDialog from '../components/UnggahDokumenDialog.vue'
-import { NAMA_TAHAP } from '../constants'
-import { jalurBerikutnya, langkahKasus } from '../kasus'
+import {
+  CATATAN_DK1_RIWAYAT,
+  CATATAN_SK_RIWAYAT,
+  KODE_DK1,
+  KODE_SK,
+  MAKS_ALASAN_BATAL_KOREKSI,
+  NAMA_TAHAP,
+  OPSI_DASAR_KOREKSI,
+  OPSI_HASIL_KOREKSI,
+  PUTUSAN_BATAL,
+} from '../constants'
+import { formatTanggal, hariIniLokal, jalurBerikutnya, langkahKasus } from '../kasus'
 import { disiplinService, galatKolom, kodeGalat, kurangDariGalat, pesanGalat } from '../services/disiplin.service'
 import { muatReferensi, muatSaya, petugasPic } from '../stores/disiplin'
-import type { BarisDokumen, DetailKasus, KasusItem, ReferensiDisiplin } from '../types'
+import type { BarisDokumen, DetailKasus, HasilKoreksi, KasusItem, ReferensiDisiplin } from '../types'
 
 const props = defineProps<{ idKasus: number | null }>()
 
@@ -49,18 +74,12 @@ const kasus = computed(() => detail.value?.kasus ?? null)
 const pic = computed(() => petugasPic.value && detail.value?.isian !== undefined)
 const langkah = computed(() => (kasus.value ? langkahKasus(kasus.value.tahap, kasus.value.keadaan) : []))
 const galatGabungan = computed(() => ({ ...(detail.value?.kelengkapan?.galat ?? {}), ...galatIsian.value }))
-const tabs = computed(() =>
-  pic.value
-    ? [
-        { value: 'dokumen', label: 'Dokumen' },
-        { value: 'riwayat', label: 'Riwayat' },
-        { value: 'pihak', label: 'Pihak' },
-      ]
-    : [
-        { value: 'dokumen', label: 'Dokumen' },
-        { value: 'pihak', label: 'Pihak' },
-      ],
-)
+/** Tab hanya untuk PIC; Biro Keuangan memakai tampilan hanya baca tanpa tab Pihak/Riwayat (AC-D08.4). */
+const tabs = [
+  { value: 'dokumen', label: 'Dokumen' },
+  { value: 'riwayat', label: 'Riwayat' },
+  { value: 'pihak', label: 'Pihak' },
+]
 
 async function muat(): Promise<void> {
   if (props.idKasus === null) {
@@ -143,15 +162,12 @@ async function selesaikan(): Promise<void> {
   memproses.value = true
   try {
     const tahapLama = k.tahap
+    const koreksiLama = k.mode === 'koreksi'
     detail.value = await disiplinService.selesaikan(k.id, k.tahap)
     galatIsian.value = {}
     konflik.value = ''
     const baru = detail.value.kasus
-    toast.success(
-      baru.keadaan === 'tidak_dilanjutkan'
-        ? `Kasus tidak dilanjutkan. Nomor arsip ${baru.nomor_arsip ?? '-'}.`
-        : `Tahap ${tahapLama} selesai. Kasus masuk Tahap ${baru.tahap} · ${NAMA_TAHAP[baru.tahap] ?? ''}.`,
-    )
+    toast.success(pesanSelesai(tahapLama, koreksiLama, baru))
     void muatSaya(true)
   } catch (err) {
     await tanganiGalat(err, 'Tahap gagal diselesaikan.')
@@ -161,9 +177,43 @@ async function selesaikan(): Promise<void> {
   }
 }
 
+function pesanSelesai(tahapLama: number, koreksiLama: boolean, baru: DetailKasus['kasus']): string {
+  if (baru.keadaan === 'tidak_dilanjutkan') return `Kasus tidak dilanjutkan. Nomor arsip ${baru.nomor_arsip ?? '-'}.`
+  if (baru.keadaan === 'selesai') return `Kasus ditutup. Nomor arsip ${baru.nomor_arsip ?? '-'}.`
+  if (koreksiLama) return `Koreksi/pemulihan disimpan. Kasus masuk Tahap ${baru.tahap} · ${NAMA_TAHAP[baru.tahap] ?? ''}.`
+  if (baru.tahap === tahapLama && tahapLama === 6) return 'Berita acara penyampaian disimpan. Keputusan tampil di Keputusan Saya dan masa upaya administratif berjalan.'
+  return `Tahap ${tahapLama} selesai. Kasus masuk Tahap ${baru.tahap} · ${NAMA_TAHAP[baru.tahap] ?? ''}.`
+}
+
 const deskripsiSelesai = computed(() => {
   const k = kasus.value
   if (!k) return ''
+  const isian = detail.value?.isian
+  if (k.mode === 'koreksi') {
+    const h = isian?.koreksi?.hasil
+    if (h === 'batal') {
+      return 'Keputusan semula ditandai tidak berlaku, seluruh blokir dibuka, dan riwayat hukuman disiplin modul dihapus (salinannya disimpan di jejak audit). Bila potongan keuangan sudah berjalan, kasus masuk Tahap 9 jalur pemulihan untuk konfirmasi pengembalian potongan; selain itu kasus langsung ditutup.'
+    }
+    return `${h === 'ubah' ? 'Jenis hukuman diganti hukuman pengganti' : 'Tanggal mulai berlaku dikoreksi'}; blokir dihitung ulang dan riwayat hukuman disiplin diperbarui dengan nomor, tanggal, dan berkas DK.1 (nilai lama disimpan di jejak audit). Kasus kembali ke Tahap 7.`
+  }
+  if (k.tahap === 6) {
+    const py = isian?.penyampaian
+    if (py?.fase === 'ba') {
+      return isian?.keputusan?.hasil === 'tidak_terbukti'
+        ? 'Berita acara penyampaian disimpan. Hasil tidak terbukti: kasus langsung masuk Tahap 9 · Penutupan untuk pemulihan nama baik.'
+        : 'Berita acara penyampaian disimpan. Keputusan tampil di Keputusan Saya terlapor; batas upaya administratif dan rencana tanggal efektif dihitung dari tanggal diterima.'
+    }
+    const put = isian?.upaya?.putusan
+    if (put && PUTUSAN_BATAL.includes(put)) return `Putusan ${put === 'mencabut' ? 'mencabut' : 'membatalkan'} keputusan: tanpa tanggal efektif, tanpa pemblokiran, dan kasus masuk Tahap 9 · Penutupan untuk pemulihan.`
+    const tgl = isian?.upaya?.tgl_berlaku ?? py?.rencana_efektif
+    return `Tanggal efektif ditetapkan ${formatTanggal(put === 'tidak_diterima' ? py?.rencana_efektif : tgl)}. Pemblokiran dibuat sesuai jenis hukuman dan kasus masuk Tahap 7 · Eksekusi SDM.`
+  }
+  if (k.tahap === 7) {
+    const keu = isian?.keputusan?.hukuman?.berdampak_keuangan ?? false
+    return `Riwayat hukuman disiplin ditulis otomatis ke SIMPEG dengan lampiran SK. Kasus berlanjut ke ${keu ? 'Tahap 8 · Eksekusi Keuangan' : 'Tahap 9 · Penutupan'}.`
+  }
+  if (k.tahap === 8) return 'Eksekusi keuangan dicatat dan kasus berlanjut ke Tahap 9 · Penutupan.'
+  if (k.tahap === 9) return 'Kasus ditutup dan diberi nomor arsip. Bila keputusan berubah kemudian, ajukan koreksi/pemulihan dari kasus yang sudah selesai.'
   if (k.tahap === 2 && detail.value?.isian?.verifikasi?.hasil && detail.value.isian.verifikasi.hasil !== 'lanjut') {
     return 'Hasil verifikasi menghentikan penanganan: kasus menjadi "Tidak dilanjutkan" dan diberi nomor arsip. Kasus dapat dibuka kembali bila ada bukti baru.'
   }
@@ -211,6 +261,93 @@ async function bukaKembali(): Promise<void> {
     konfirmasiBuka.value = false
   }
 }
+
+// Koreksi/pemulihan FD-21 (MAKE-516): mulai lewat dialog, batalkan selama DK.1 belum diunggah (keputusan 12).
+const bolehKoreksiSelesai = computed(
+  () => !!kasus.value && kasus.value.keadaan === 'selesai' && !kasus.value.dibatalkan && !!detail.value?.isian?.penyampaian?.tgl_efektif,
+)
+const dialogKoreksi = ref(false)
+const isianKoreksi = ref<{ dasar: string; hasil: HasilKoreksi | ''; nomor_dasar: string; tgl_dasar: string }>({ dasar: '', hasil: '', nomor_dasar: '', tgl_dasar: '' })
+const galatKoreksi = ref<Record<string, string>>({})
+
+function bukaKoreksi(): void {
+  isianKoreksi.value = { dasar: '', hasil: '', nomor_dasar: '', tgl_dasar: '' }
+  galatKoreksi.value = {}
+  dialogKoreksi.value = true
+}
+
+async function mulaiKoreksi(): Promise<void> {
+  const k = kasus.value
+  if (!k) return
+  const g: Record<string, string> = {}
+  if (isianKoreksi.value.dasar === '') g.dasar = 'Dasar koreksi wajib dipilih.'
+  if (isianKoreksi.value.hasil === '') g.hasil = 'Hasil koreksi wajib dipilih.'
+  galatKoreksi.value = g
+  if (Object.keys(g).length > 0 || isianKoreksi.value.hasil === '') return
+  memproses.value = true
+  try {
+    detail.value = await disiplinService.mulaiKoreksi(k.id, { ...isianKoreksi.value, hasil: isianKoreksi.value.hasil })
+    konflik.value = ''
+    galatIsian.value = {}
+    dialogKoreksi.value = false
+    toast.success('Koreksi/pemulihan dimulai. Lengkapi isian dan unggah DK.1 serta DK.2.')
+    void muatSaya(true)
+  } catch (err) {
+    galatKoreksi.value = galatKolom(err)
+    if (kodeGalat(err) === 'koreksi_berjalan' || kodeGalat(err) === 'koreksi_tidak_tersedia') {
+      dialogKoreksi.value = false
+      await muat()
+    }
+    toast.error(pesanGalat(err, 'Koreksi/pemulihan gagal dimulai.'))
+  } finally {
+    memproses.value = false
+  }
+}
+
+const konfirmasiBatalKoreksi = ref(false)
+const alasanBatalKoreksi = ref('')
+const galatBatalKoreksi = ref('')
+
+function mintaBatalKoreksi(): void {
+  alasanBatalKoreksi.value = ''
+  galatBatalKoreksi.value = ''
+  konfirmasiBatalKoreksi.value = true
+}
+
+async function batalKoreksi(): Promise<void> {
+  const k = kasus.value
+  if (!k) return
+  if (alasanBatalKoreksi.value.trim() === '') {
+    galatBatalKoreksi.value = 'Alasan pembatalan wajib diisi.'
+    return
+  }
+  memproses.value = true
+  try {
+    detail.value = await disiplinService.batalKoreksi(k.id, alasanBatalKoreksi.value)
+    konflik.value = ''
+    galatIsian.value = {}
+    konfirmasiBatalKoreksi.value = false
+    toast.success('Koreksi/pemulihan dibatalkan; kasus kembali ke keadaan sebelum koreksi.')
+    void muatSaya(true)
+  } catch (err) {
+    galatBatalKoreksi.value = galatKolom(err).alasan ?? ''
+    if (kodeGalat(err) === 'koreksi_dk1_diunggah' || kodeGalat(err) === 'koreksi_tidak_berjalan') {
+      konfirmasiBatalKoreksi.value = false
+      await muat()
+    }
+    toast.error(pesanGalat(err, 'Koreksi gagal dibatalkan.'))
+  } finally {
+    memproses.value = false
+  }
+}
+
+/** Petunjuk dialog unggah: D5.1 (CR-266) dan DK.1 ubah/tanggal (keputusan 8 & 13) menjadi lampiran SK riwayat. */
+const unggahDk1Riwayat = computed(() => barisUnggah.value?.kode === KODE_DK1 && detail.value?.isian?.koreksi?.hasil !== 'batal' && kasus.value?.mode === 'koreksi')
+const catatanUnggah = computed(() => {
+  if (unggahDk1Riwayat.value) return CATATAN_DK1_RIWAYAT
+  if (barisUnggah.value?.kode === KODE_SK && kasus.value?.tahap === 5 && detail.value?.isian?.keputusan?.hasil !== 'tidak_terbukti') return CATATAN_SK_RIWAYAT
+  return undefined
+})
 
 // Unggah dokumen
 const dialogUnggah = ref(false)
@@ -280,13 +417,15 @@ onMounted(async () => {
     <template v-else-if="detail && kasus">
       <UiNotice v-if="konflik" tone="warning" dismissible data-testid="disiplin-konflik" @dismiss="konflik = ''">{{ konflik }}</UiNotice>
 
-      <KartuRingkas :kasus="kasus" :referensi="referensi" />
+      <TampilanKeuangan v-if="!pic" :detail="detail" />
 
-      <UiCard>
-        <UiStepper :steps="langkah" variant="chip" size="ringkas" aria-label="Langkah penanganan kasus" data-testid="disiplin-langkah" />
-      </UiCard>
+      <template v-else>
+        <KartuRingkas :kasus="kasus" :referensi="referensi" />
 
-      <template v-if="pic">
+        <UiCard>
+          <UiStepper :steps="langkah" variant="chip" size="ringkas" aria-label="Langkah penanganan kasus" data-testid="disiplin-langkah" />
+        </UiCard>
+
         <UiNotice
           v-for="lain in detail.pemeriksaan_otomatis?.kasus_aktif_lain ?? []"
           :key="lain.id"
@@ -307,7 +446,10 @@ onMounted(async () => {
           @simpan="simpanIsian"
           @selesaikan="konfirmasiSelesai = true"
           @unggah="bukaUnggah"
+          @koreksi="bukaKoreksi"
+          @batal-koreksi="mintaBatalKoreksi"
         />
+        <PanelSelesai v-else-if="kasus.keadaan === 'selesai'" :detail="detail" :boleh-koreksi="bolehKoreksiSelesai" @koreksi="bukaKoreksi" />
         <UiCard v-else-if="kasus.keadaan === 'tidak_dilanjutkan'" title="Kasus tidak dilanjutkan">
           <PanelTidakDilanjutkan
             :kasus="kasus"
@@ -318,16 +460,16 @@ onMounted(async () => {
             @buka-kembali="mintaBukaKembali"
           />
         </UiCard>
-      </template>
 
-      <UiCard>
-        <UiTabs v-model="tab" :items="tabs" variant="underline-v5" aria-label="Informasi kasus" class="mb-4" />
-        <div role="tabpanel" :aria-label="tabs.find((t) => t.value === tab)?.label">
-          <DokumenKasusTab v-if="tab === 'dokumen'" :id-kasus="kasus.id" :dokumen="detail.dokumen" />
-          <RiwayatKasus v-else-if="tab === 'riwayat' && pic" :id-kasus="kasus.id" />
-          <PihakKasus v-else-if="tab === 'pihak'" :kasus="kasus" :boleh-lihat-pelapor="pic" />
-        </div>
-      </UiCard>
+        <UiCard>
+          <UiTabs v-model="tab" :items="tabs" variant="underline-v5" aria-label="Informasi kasus" class="mb-4" />
+          <div role="tabpanel" :aria-label="tabs.find((t) => t.value === tab)?.label">
+            <DokumenKasusTab v-if="tab === 'dokumen'" :id-kasus="kasus.id" :dokumen="detail.dokumen" />
+            <RiwayatKasus v-else-if="tab === 'riwayat'" :id-kasus="kasus.id" />
+            <PihakKasus v-else-if="tab === 'pihak'" :kasus="kasus" :boleh-lihat-pelapor="pic" />
+          </div>
+        </UiCard>
+      </template>
 
       <UnggahDokumenDialog
         v-if="barisUnggah"
@@ -338,9 +480,76 @@ onMounted(async () => {
         :aktif="barisUnggah.aktif"
         :kode-alasan="referensi?.kode_alasan ?? []"
         :alasan-diizinkan="barisUnggah.alasanVersi"
+        :wajib-nomor-tanggal="unggahDk1Riwayat"
+        :catatan="catatanUnggah"
         @terunggah="muat"
         @galat="galatUnggah"
       />
+
+      <UiFormDialog v-model:open="dialogKoreksi" title="Ajukan koreksi/pemulihan" :description="`Kasus ${kasus.nomor}`" size="md" testid="disiplin-koreksi-dialog">
+        <form id="disiplin-koreksi-form" class="flex flex-col gap-4" novalidate @submit.prevent="mulaiKoreksi">
+          <p class="text-sm text-slate-600">
+            Untuk keputusan yang berubah sesudah efektif (putusan keberatan/banding, putusan pengadilan, atau pembatalan oleh pejabat yang
+            berwenang). Kasus dibuka sementara dengan tenggat pemulihan P04.
+          </p>
+          <UiSelect
+            v-model="isianKoreksi.dasar"
+            :options="OPSI_DASAR_KOREKSI"
+            label="Dasar koreksi"
+            placeholder="Pilih dasar koreksi"
+            required
+            :state="galatKoreksi.dasar ? 'error' : 'default'"
+            :help-text="galatKoreksi.dasar"
+            data-testid="disiplin-koreksi-dasar"
+          />
+          <UiSelect
+            v-model="isianKoreksi.hasil"
+            :options="OPSI_HASIL_KOREKSI"
+            label="Hasil"
+            placeholder="Pilih hasil koreksi"
+            required
+            :state="galatKoreksi.hasil ? 'error' : 'default'"
+            :help-text="galatKoreksi.hasil"
+            data-testid="disiplin-koreksi-hasil"
+          />
+          <div class="grid gap-4 sm:grid-cols-2">
+            <UiTextField v-model="isianKoreksi.nomor_dasar" label="Nomor dasar (opsional)" :max-chars="100" :state="galatKoreksi.nomor_dasar ? 'error' : 'default'" :help-text="galatKoreksi.nomor_dasar" />
+            <UiTextField
+              v-model="isianKoreksi.tgl_dasar"
+              type="date"
+              label="Tanggal dasar (opsional)"
+              :max="hariIniLokal()"
+              :state="galatKoreksi.tgl_dasar ? 'error' : 'default'"
+              :help-text="galatKoreksi.tgl_dasar"
+            />
+          </div>
+        </form>
+        <template #footer>
+          <UiButton variant="secondary" appearance="outline" :disabled="memproses" @click="dialogKoreksi = false">Batal</UiButton>
+          <UiButton type="submit" form="disiplin-koreksi-form" :loading="memproses" data-testid="disiplin-koreksi-mulai">Mulai koreksi/pemulihan</UiButton>
+        </template>
+      </UiFormDialog>
+
+      <ConfirmDialog
+        v-model:open="konfirmasiBatalKoreksi"
+        title="Batalkan koreksi/pemulihan?"
+        description="Koreksi yang belum diunggah DK.1-nya dibatalkan dan kasus kembali ke keadaan sebelum koreksi. Isian dan dokumen koreksi tetap tersimpan sebagai jejak."
+        confirm-label="Ya, batalkan koreksi"
+        danger
+        :loading="memproses"
+        keep-open
+        @confirm="batalKoreksi"
+      >
+        <UiTextarea
+          v-model="alasanBatalKoreksi"
+          label="Alasan pembatalan"
+          :max-chars="MAKS_ALASAN_BATAL_KOREKSI"
+          :rows="3"
+          required
+          :error="galatBatalKoreksi"
+          testid="disiplin-koreksi-batal-alasan"
+        />
+      </ConfirmDialog>
 
       <ConfirmDialog
         v-model:open="konfirmasiSelesai"

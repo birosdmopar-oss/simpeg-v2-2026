@@ -326,12 +326,15 @@ describe('Kasus tidak dilanjutkan', () => {
 })
 
 describe('Biro Keuangan', () => {
-  it('DTO terbatas: tanpa panel tahap, tab Riwayat, maupun aksi identitas pelapor', async () => {
+  it('AC-D08.4: tampilan hanya baca tanpa panel tahap, tab Pihak/Riwayat, maupun aksi identitas pelapor', async () => {
     const d = detailKasus({ kasus: { tahap: 6 } })
     await pasang({ kasus: d.kasus, dokumen: [] }, ['keuangan'])
     expect(q('[data-testid="disiplin-panel-tahap"]')).toBeNull()
     expect(tombol('Riwayat')).toBeUndefined()
-    expect(q('[data-testid="disiplin-kartu"]')).not.toBeNull()
+    expect(tombol('Pihak')).toBeUndefined()
+    expect(q('[data-testid="disiplin-tampilan-keuangan"]')).not.toBeNull()
+    expect(q('[data-testid="disiplin-keu-terkunci-pihak"]')!.textContent).toContain('tidak tersedia untuk peran Anda')
+    expect(qs('[data-testid^="disiplin-keu-dok-"]').map((e) => e.dataset.testid)).toEqual(['disiplin-keu-dok-D5.1', 'disiplin-keu-dok-D8.1', 'disiplin-keu-dok-D8.2'])
   })
 })
 
