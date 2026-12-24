@@ -117,7 +117,7 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
           required
           :rows="4"
           :error="pesan('reason_note')"
-          :hint="`${bytes}/${MAKS_ALASAN_BYTE} karakter`"
+          :hint="`${bytes}/${MAKS_ALASAN_BYTE} byte. Huruf biasa 1 byte; tanda kutip dari Word dan emoji 3 sampai 4 byte.`"
           :testid="`${cfg.testid}-alasan`"
         />
       </div>

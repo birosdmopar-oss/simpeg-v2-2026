@@ -61,8 +61,9 @@ async function muatJabatan(): Promise<void> {
   form.id_jabatan = ''
   daftarJabatan.value = []
   jabatanDimuat.value = false
-  if (!form.id_group_jabatan || !form.id_sub_group_jabatan || !form.id_jenjang_jf) return
+  // CR-377: permintaan lama batal juga saat rantai pilihan belum lengkap.
   const t = ++token
+  if (!form.id_group_jabatan || !form.id_sub_group_jabatan || !form.id_jenjang_jf) return
   try {
     const hasil = await akJfService.jabatan({ id_group_jabatan: form.id_group_jabatan, id_sub_group_jabatan: form.id_sub_group_jabatan, id_jenjang_jf: form.id_jenjang_jf })
     if (t === token) {

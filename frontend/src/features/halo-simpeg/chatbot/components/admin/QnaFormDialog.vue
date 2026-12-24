@@ -41,6 +41,10 @@ const form = reactive({ id_kategori: '', tag: [] as number[], fallback: '0', sta
 const kategoriAwal = ref<RujukanBerstatus | null>(null)
 const tagAwal = ref<RujukanBerstatus[]>([])
 const memuatDetail = ref(false)
+/** CR-377: detail gagal dimuat → Simpan ditahan supaya tag dan status tersimpan tidak tertimpa nilai awal. */
+const detailGagal = ref(false)
+/** CR-377: hanya jawaban pembukaan form terakhir yang dipakai. */
+let urutanDetail = 0
 const submitting = ref(false)
 const submitted = ref(false)
 const formError = ref('')
@@ -60,6 +64,9 @@ function isiDari(d: QnaDetail | null): void {
 watch(
   () => [props.open, props.row] as const,
   async ([open, row]) => {
+    const urutan = ++urutanDetail
+    memuatDetail.value = false
+    detailGagal.value = false
     if (!open) return
     submitted.value = false
     formError.value = ''
@@ -69,11 +76,13 @@ watch(
     memuatDetail.value = true
     try {
       const d = await qnaChatbotService.detail(row.id)
-      if (props.open && props.row?.id === row.id) isiDari(d)
+      if (urutan === urutanDetail) isiDari(d)
     } catch (e) {
-      formError.value = isApiError(e) ? e.message : 'Gagal memuat QnA.'
+      if (urutan !== urutanDetail) return
+      detailGagal.value = true
+      formError.value = `${isApiError(e) ? e.message : 'Gagal memuat QnA.'} Simpan ditahan. Tutup lalu buka kembali form ini.`
     } finally {
-      memuatDetail.value = false
+      if (urutan === urutanDetail) memuatDetail.value = false
     }
   },
   { immediate: true },
@@ -120,6 +129,7 @@ function err(f: string): string | undefined {
 }
 
 async function onSubmit(): Promise<void> {
+  if (detailGagal.value) return
   submitted.value = true
   formError.value = ''
   serverErrors.value = {}
@@ -224,7 +234,7 @@ async function onSubmit(): Promise<void> {
     </form>
     <template #footer="{ tutup }">
       <UiButton variant="secondary" @click="tutup">Batal</UiButton>
-      <UiButton type="submit" :form="formId" :disabled="submitting || memuatDetail || !opsiSiap"><Save class="h-4 w-4" aria-hidden="true" /> {{ submitting ? 'Menyimpan...' : 'Simpan' }}</UiButton>
+      <UiButton type="submit" :form="formId" :disabled="submitting || memuatDetail || detailGagal || !opsiSiap"><Save class="h-4 w-4" aria-hidden="true" /> {{ submitting ? 'Menyimpan...' : 'Simpan' }}</UiButton>
     </template>
   </UiFormDialog>
 </template>

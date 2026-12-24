@@ -33,6 +33,7 @@ import { buildNav } from '@/shared/layouts/nav.config'
 import { useToast } from '@/shared/ui'
 
 import MasterChatbotView from '../views/admin/MasterChatbotView.vue'
+import QnaFormDialog from '../components/admin/QnaFormDialog.vue'
 import QnaChatbotView from '../views/admin/QnaChatbotView.vue'
 import RiwayatChatbotView from '../views/admin/RiwayatChatbotView.vue'
 import StatistikChatbotView from '../views/admin/StatistikChatbotView.vue'
@@ -631,4 +632,57 @@ describe('Chatbot Manager — kosong tidak tampil sebelum data dimuat (CR-267)',
       expect(w.text()).toContain(k.teks)
     })
   }
+})
+
+describe('Chatbot Manager — temuan review kode (CR-377, CR-378)', () => {
+  const simpan = () => document.querySelector('[data-testid="chatbot-qna-dialog"] button[type="submit"]') as HTMLButtonElement
+
+  it('O-56: detail QnA gagal dimuat → Simpan ditahan, tidak ada yang terkirim', async () => {
+    svc.qna.detail.mockRejectedValue(apiError(500, 'Server galat.'))
+    const w = await pasang(QnaChatbotView)
+    await selectRowAction(w, 'chatbot-qna-actions-12', 'edit')
+    await flushPromises()
+    const form = document.querySelector('[data-testid="chatbot-qna-form"]') as HTMLFormElement
+    expect(form.textContent).toContain('Server galat. Simpan ditahan.')
+    expect(simpan().disabled).toBe(true)
+    form.dispatchEvent(new Event('submit'))
+    await flushPromises()
+    expect(svc.qna.simpan).not.toHaveBeenCalled()
+  })
+
+  it('O-61: detail QnA pertama yang gagal terlambat tidak mengganggu QnA kedua', async () => {
+    let tolak: (e: unknown) => void = () => {}
+    svc.qna.detail.mockReturnValueOnce(new Promise((_, t) => (tolak = t))).mockResolvedValueOnce({ ...qna[1]!, jawaban: '<p>Kedua</p>' })
+    const props = { open: true, row: qna[0]!, opsi: { kategori: [], tag: [] }, opsiSiap: true, opsiGalat: '', opsiMemuat: false }
+    const w = await pasang(QnaFormDialog, props)
+    await w.setProps({ row: qna[1]! })
+    await flushPromises()
+    tolak(apiError(500, 'Galat QnA pertama.'))
+    await flushPromises()
+    const form = document.querySelector('[data-testid="chatbot-qna-form"]')!
+    expect(form.textContent).not.toContain('Galat QnA pertama.')
+    expect((document.querySelector('textarea[name="jawaban"], textarea.font-mono') as HTMLTextAreaElement).value).toBe('<p>Kedua</p>')
+    expect(simpan().disabled).toBe(false)
+  })
+
+  it('O-62: Unduh template sesudah daftar gagal dimuat → "Coba lagi" tetap ada', async () => {
+    svc.qna.list.mockRejectedValue(apiError(500, 'Server galat.'))
+    const w = await pasang(QnaChatbotView)
+    await w.get('[data-testid="chatbot-qna-template"]').trigger('click')
+    await flushPromises()
+    expect(w.find('[data-testid="chatbot-qna-coba-lagi"]').exists()).toBe(true)
+  })
+
+  it('O-58: baris terakhir halaman 2 dihapus → mundur ke halaman 1', async () => {
+    svc.tag.list.mockResolvedValueOnce(daftar(tags, 21)).mockResolvedValueOnce(daftar(tags, 21)).mockResolvedValueOnce(daftar([], 20)).mockResolvedValue(daftar(tags, 20))
+    svc.tag.hapus.mockResolvedValue(undefined)
+    const w = await pasang(MasterChatbotView, { jenis: 'tag' })
+    w.getComponent({ name: 'UiPagination' }).vm.$emit('update:page', 2)
+    await flushPromises()
+    await selectRowAction(w, 'chatbot-tag-actions-6', 'delete')
+    ;([...document.querySelectorAll('[role="alertdialog"] button')].find((b) => b.textContent?.trim() === 'Ya, Hapus') as HTMLButtonElement).click()
+    await flushPromises()
+    expect(svc.tag.list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }))
+    expect(w.find('[data-testid="chatbot-tag-row-6"]').exists()).toBe(true)
+  })
 })

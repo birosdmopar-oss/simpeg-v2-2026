@@ -364,3 +364,22 @@ describe('UserFormDialog — Unit dan Satker dari master (CR-357, U-16)', () => 
     wrapper.unmount()
   })
 })
+
+it('CR-377 (O-60): satker yang sudah pindah unit tidak terhapus saat form dibuka; mengganti Unit tetap mengosongkannya', async () => {
+  const wrapper = mountDialog(account({ id_unit: 'U01', id_satker: 'S02' }))
+  await flushPromises()
+  const satker = field<HTMLSelectElement>('id_satker')
+  expect(satker.value).toBe('S02')
+  expect(satker.selectedOptions[0]?.textContent).toContain('Satker Dua')
+
+  const unit = field<HTMLSelectElement>('id_unit')
+  unit.value = 'U02'
+  unit.dispatchEvent(new Event('change'))
+  await flushPromises()
+  expect(field<HTMLSelectElement>('id_satker').value).toBe('S02')
+  unit.value = 'U01'
+  unit.dispatchEvent(new Event('change'))
+  await flushPromises()
+  expect(field<HTMLSelectElement>('id_satker').value).toBe('')
+  wrapper.unmount()
+})

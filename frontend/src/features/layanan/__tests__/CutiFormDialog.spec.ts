@@ -292,6 +292,15 @@ describe('CutiFormDialog — simpan', () => {
     expect(umum).not.toContain('minimal 10 karakter')
   })
 
+  it('CR-377 (O-67): galat NIP tampil tepat satu kali', async () => {
+    svc.create.mockRejectedValue(apiError(422, { nip: ['Pegawai tidak aktif.'] }))
+    await mountDialog()
+    await isiSemua()
+    q<HTMLFormElement>('#cuti-form')?.requestSubmit()
+    await flushPromises()
+    expect(q('[role="dialog"]')?.textContent?.split('Pegawai tidak aktif.')).toHaveLength(2)
+  })
+
   it('422 ditampilkan per kolom dan kuota (lama_cuti) di bawah kalkulator', async () => {
     svc.create.mockRejectedValue(
       apiError(422, { tgl_mulai: ['Tanggal mulai tidak boleh sebelum hari ini.'], keterangan: ['Keterangan minimal 10 karakter.'], lama_lama: ['x'], lama_cuti: ['Sisa cuti tidak mencukupi.'] }),

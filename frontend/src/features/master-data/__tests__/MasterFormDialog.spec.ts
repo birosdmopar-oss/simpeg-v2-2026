@@ -649,3 +649,17 @@ describe('MasterFormDialog — tata letak redesign (CR-028 / ISSUE-007)', () => 
   })
 })
 
+it('CR-377 (O-55): induk tingkat atas diganti lalu langsung Simpan → induk lama tidak ikut tersimpan', async () => {
+  const kec: MasterMeta = { ...metaProvinsi, key: 'kecamatan', label: 'Kecamatan', primary_key: 'id_kecamatan', name_field: 'kecamatan', has_order: false, parent: { field: 'id_kabupaten_kota', entity: 'kabupaten-kota' } }
+  vi.mocked(masterService.options).mockImplementation(async (entity) => (entity === 'provinsi' ? [{ id: '31', nama: 'A', parent: null }, { id: '32', nama: 'B', parent: null }] : [{ id: '3171', nama: 'Kota A', parent: '31' }]))
+  vi.mocked(masterService.get).mockResolvedValue({ id_kabupaten_kota: '3171', id_provinsi: '31' })
+  const w = mount(MasterFormDialog, { props: { open: true, meta: kec, allMeta: [metaProvinsi, metaKota, kec], row: { id_kecamatan: '3171010', kecamatan: 'Gambir', id_kabupaten_kota: '3171', status: '1' } }, attachTo: document.body })
+  await flushPromises()
+  vi.mocked(masterService.options).mockReturnValue(new Promise(() => {}))
+  await chooseOption(0, '32')
+  await submitForm()
+  await new Promise((r) => setTimeout(r, 30))
+  expect(masterService.update).not.toHaveBeenCalled()
+  expect(document.body.querySelector('[data-testid="master-form"]')?.textContent).toMatch(/wajib/i)
+  w.unmount()
+})

@@ -172,6 +172,21 @@ describe('MasterAkJfView', () => {
     expect(q('[data-testid="ak-jf-form"]')?.textContent).toContain('Tidak ada jabatan untuk pilihan ini')
   })
 
+  it('CR-377 (O-65): daftar jabatan yang terlambat datang sesudah Group diganti diabaikan', async () => {
+    const wrapper = await mountView()
+    await wrapper.get('[data-testid="ak-jf-add"]').trigger('click')
+    await flushPromises()
+    let lepas: (v: { id_jabatan: number; jabatan: string }[]) => void = () => {}
+    svc.jabatan.mockReturnValueOnce(new Promise((r) => (lepas = r)) as never)
+    await isi('id_group_jabatan', '2')
+    await isi('id_sub_group_jabatan', '5')
+    await isi('id_jenjang_jf', '1')
+    await isi('id_group_jabatan', '')
+    lepas([{ id_jabatan: 11, jabatan: 'Jabatan group lama' }])
+    await flushPromises()
+    expect(q('[data-testid="ak-jf-form"]')?.textContent).not.toContain('Jabatan group lama')
+  })
+
   it('tambah: validasi klien (wajib, AK angka maks 3 desimal) tanpa memanggil API', async () => {
     const wrapper = await mountView()
     await wrapper.get('[data-testid="ak-jf-add"]').trigger('click')

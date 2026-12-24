@@ -375,12 +375,24 @@ async function onRefChange(field: MasterFieldMeta, value: string): Promise<void>
 }
 
 async function resetDependents(name: string): Promise<void> {
+  clearDependents(name)
+  await loadDependents(name)
+}
+
+/** CR-377: seluruh turunan dikosongkan seketika, sebelum pilihannya dimuat, supaya Simpan tidak membawa nilai induk lama. */
+function clearDependents(name: string): void {
   const parentIsSystem = isSystemField(name)
   for (const child of dependentsOf(name)) {
     const lainLain = parentIsSystem ? systemOption(child) : null
     setFieldValue(child.name, lainLain ? lainLain.id : '', false)
+    clearDependents(child.name)
+  }
+}
+
+async function loadDependents(name: string): Promise<void> {
+  for (const child of dependentsOf(name)) {
     await loadRefOptions(child)
-    await resetDependents(child.name)
+    await loadDependents(child.name)
   }
 }
 
@@ -414,12 +426,14 @@ function galatInduk(err: unknown): void {
 }
 
 async function onLevelChange(index: number, value: string): Promise<void> {
+  const memuat = cascade.select(index, value)
+  // CR-377: nilai induk mengikuti pilihan baru seketika, tidak menunggu pilihan level berikutnya termuat.
+  if (props.meta.parent) updateField(props.meta.parent.field, cascade.leafValue())
   try {
-    await cascade.select(index, value)
+    await memuat
   } catch (err) {
     galatInduk(err)
   }
-  if (props.meta.parent) updateField(props.meta.parent.field, cascade.leafValue())
 }
 
 const onSubmit = handleSubmit(async (formValues) => {

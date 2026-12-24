@@ -49,7 +49,7 @@ const selisihBersih = computed(() => {
   const jumlah = (kelompok: { kolom: string[] }[]): number => kelompok.flatMap((k) => k.kolom).reduce((n, k) => n + sen(k), 0)
   const hitung = jumlah(KELOMPOK_GPP.penghasilan) - jumlah(KELOMPOK_GPP.potongan)
   const bersih = sen('bersih_gpp')
-  if (Number.isNaN(hitung) || Number.isNaN(bersih) || hitung === bersih) return null
+  if (Number.isNaN(hitung) || Number.isNaN(bersih) || Math.abs(hitung - bersih) < 100) return null // CR-377: selisih di bawah satu rupiah tidak terlihat di angka yang tampil
   return { hitung: formatRupiah((hitung / 100).toFixed(2)), bersih: formatRupiah((bersih / 100).toFixed(2)) }
 })
 

@@ -295,7 +295,7 @@ const pesan = (k: string): string | undefined => errors.value[k] || kalkulator.g
           <UiButton appearance="ghost" size="sm" variant="secondary" :disabled="busy" data-testid="cuti-ganti-pegawai" @click="gantiPegawai">Ganti pegawai</UiButton>
         </template>
       </KartuPegawaiCuti>
-      <span v-if="!tampilPicker && errors.nip" role="alert" :class="[FORM_WIDE_CLASS, 'text-caption text-danger']" data-testid="cuti-nip-error">{{ errors.nip }}</span>
+      <span v-if="!tampilPicker && errors.nip" data-field="nip" role="alert" :class="[FORM_WIDE_CLASS, 'text-caption text-danger']" data-testid="cuti-nip-error">{{ errors.nip }}</span>
 
       <UiNotice v-if="opsi && !bisaDiisi" appearance="v5" tone="warning" :class="FORM_WIDE_CLASS" data-testid="cuti-tidak-bisa">
         {{ opsi.pesan_tidak_bisa ?? 'Tidak ada jenis cuti yang dapat diajukan untuk pegawai ini.' }}

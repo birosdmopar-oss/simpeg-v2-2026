@@ -151,16 +151,21 @@ watch(() => props.open, (open) => open && void muatOpsi(), { immediate: true })
 /** Kode akun yang tidak ada di daftar aktif tetap tampil supaya tidak hilang saat akun disimpan. */
 function opsi(daftar: MasterOption[], nilai: string | undefined): { value: string; label: string }[] {
   const hasil = daftar.map((o) => ({ value: String(o.id), label: o.nama }))
-  return nilai && !hasil.some((o) => o.value === nilai) ? [...hasil, { value: nilai, label: `Kode ${nilai}` }] : hasil
+  if (!nilai || hasil.some((o) => o.value === nilai)) return hasil
+  // CR-377: satker yang sudah pindah unit tetap tampil dengan namanya.
+  const nama = daftar === unit.value ? undefined : satker.value.find((o) => String(o.id) === nilai)?.nama
+  return [...hasil, { value: nilai, label: nama ?? `Kode ${nilai}` }]
 }
 const opsiUnit = computed(() => opsi(unit.value, id_unit.value))
 const opsiSatker = computed(() => opsi(satker.value.filter((s) => !id_unit.value || String(s.parent) === id_unit.value), id_satker.value))
 
 /** Satker yang bukan milik unit baru dikosongkan (hanya saat pengguna mengganti Unit). */
-watch(id_unit, (baru) => {
+function gantiUnit(nilai: unknown): void {
+  const baru = nilai === null || nilai === undefined ? '' : String(nilai)
+  id_unit.value = baru
   const s = satker.value.find((o) => String(o.id) === id_satker.value)
   if (baru && s && String(s.parent) !== baru && auth.role !== Role.ADMIN_SATKER) id_satker.value = ''
-})
+}
 
 function trimmedOrNull(value: string | undefined): string | null {
   const trimmed = (value ?? '').trim()
@@ -296,11 +301,11 @@ const onSubmit = handleSubmit(async (values) => {
         layout="inline"
         autocomplete="new-password"
         :required="!isEdit"
-        :hint="isEdit ? `Kosongkan jika tidak diganti. ${PASSWORD_POLICY_HINT} Mengganti password mencabut seluruh sesi akun.` : PASSWORD_POLICY_HINT"
+        :hint="isEdit ? `Kosongkan jika tidak diganti. ${PASSWORD_POLICY_HINT} Setelah diganti, sesi akun yang masih terbuka berakhir paling lama 60 menit.` : PASSWORD_POLICY_HINT"
         :error="errors.password"
       />
       <!-- CR-357 (U-16): Unit dan Satker dipilih dari master, bukan mengetik kode; pilihan Satker mengikuti Unit. -->
-      <FormField v-model="id_unit" name="id_unit" label="Unit" type="select" layout="inline" placeholder="Pilih unit" allow-empty :options="opsiUnit" :disabled="auth.role === Role.ADMIN_SATKER" :hint="galatOpsi || (auth.role === Role.ADMIN_SATKER ? 'Admin Satker tidak dapat mengubah unit akun.' : '')" :error="errors.id_unit" />
+      <FormField :model-value="id_unit" name="id_unit" label="Unit" type="select" layout="inline" placeholder="Pilih unit" allow-empty :options="opsiUnit" @update:model-value="gantiUnit" :disabled="auth.role === Role.ADMIN_SATKER" :hint="galatOpsi || (auth.role === Role.ADMIN_SATKER ? 'Admin Satker tidak dapat mengubah unit akun.' : '')" :error="errors.id_unit" />
       <FormField
         v-model="id_satker"
         name="id_satker"

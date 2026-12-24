@@ -468,7 +468,7 @@ describe('CR-251 dialog V5 — keyboard & ARIA', () => {
     alasan.value = 'Kuota habis'
     alasan.dispatchEvent(new Event('input'))
     await flushPromises()
-    expect(dialog.textContent).toContain('11/255 karakter')
+    expect(dialog.textContent).toContain('11/255 byte')
 
     // CR-295: alasan sudah diisi → Esc meminta konfirmasi dulu; "Tutup" baru menutup.
     dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))

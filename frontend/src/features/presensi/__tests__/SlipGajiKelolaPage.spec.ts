@@ -220,6 +220,14 @@ describe('SlipGajiKelolaPage — Monitoring', () => {
     bersih.dispatchEvent(new Event('input', { bubbles: true }))
     await flushPromises()
     expect(selisih()).toBeNull()
+
+    // CR-377 (O-71): selisih di bawah satu rupiah tidak memunculkan dua angka yang sama.
+    for (const [nilai, tampil] of [['3000000.40', false], ['3000001.00', true]] as const) {
+      bersih.value = nilai
+      bersih.dispatchEvent(new Event('input', { bubbles: true }))
+      await flushPromises()
+      expect(selisih() !== null).toBe(tampil)
+    }
   })
 
   it('403 saat memuat → pesan "tidak berhak"', async () => {
