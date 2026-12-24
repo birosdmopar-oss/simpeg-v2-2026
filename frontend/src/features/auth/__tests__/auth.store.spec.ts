@@ -11,12 +11,15 @@ vi.mock('../services/auth.service', () => ({
   authService: { me: vi.fn(), login: vi.fn(), logout: vi.fn(), changePassword: vi.fn() },
 }))
 
+vi.mock('@/features/integrasi/composables/notifikasiPush', () => ({ lepasTokenPush: vi.fn().mockResolvedValue(undefined), daftarkanTokenPush: vi.fn().mockResolvedValue(true) }))
+
 vi.mock('@/features/notifikasi/services/notifikasi.service', () => ({ notifikasiService: { ringkasan: vi.fn() } }))
 
 import { ambilFolderArsip, kosongkanFolderArsip, simpanFolderArsip } from '@/features/kepegawaian/arsip.cache'
 import { catatObjectUrlArsip } from '@/features/kepegawaian/arsip.popup'
 import type { ArsipFolderResponse } from '@/features/kepegawaian/arsip.types'
 
+import { daftarkanTokenPush } from '@/features/integrasi/composables/notifikasiPush'
 import { notifikasiService } from '@/features/notifikasi/services/notifikasi.service'
 import { resetRingkasanNotifikasi, totalRingkasan, useRingkasanNotifikasi } from '@/features/notifikasi/composables/useRingkasanNotifikasi'
 import { keadaanSidebar, resetKeadaanSidebar } from '@/shared/layouts/sidebarState'
@@ -113,11 +116,14 @@ describe('useAuthStore', () => {
 
     await expect(store.logout()).rejects.toBeTruthy()
     expect(store.isAuthenticated).toBe(true)
+    // CR-379 (O-57): perangkat didaftarkan lagi karena pengguna tetap masuk.
+    expect(daftarkanTokenPush).toHaveBeenCalledTimes(1)
 
     vi.mocked(authService.logout).mockRejectedValue(apiError(401))
     await store.logout()
     expect(store.status).toBe('guest')
     expect(store.user).toBeNull()
+    expect(daftarkanTokenPush).toHaveBeenCalledTimes(1)
   })
 
   it('changePassword sukses: sesi lokal dikosongkan TANPA memanggil /auth/logout (ISSUE-006)', async () => {

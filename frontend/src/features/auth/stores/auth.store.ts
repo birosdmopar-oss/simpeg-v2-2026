@@ -11,7 +11,7 @@ import { computed, ref } from 'vue'
 import { kosongkanCacheUlangTahun } from '@/features/dashboard/services/beranda.service'
 import { resetChatbot } from '@/features/halo-simpeg/chatbot/stores/percakapan'
 import { resetHaloSimpeg } from '@/features/halo-simpeg/stores/haloSimpeg'
-import { lepasTokenPush } from '@/features/integrasi/composables/notifikasiPush'
+import { daftarkanTokenPush, lepasTokenPush } from '@/features/integrasi/composables/notifikasiPush'
 import { resetRingkasanNotifikasi } from '@/features/notifikasi/composables/useRingkasanNotifikasi'
 import { resetPengingatCuti } from '@/features/layanan/composables/pengingatCuti'
 import { kosongkanFolderArsip } from '@/features/kepegawaian/arsip.cache'
@@ -120,7 +120,11 @@ export const useAuthStore = defineStore('auth', () => {
       await authService.logout()
     } catch (err) {
       // CR-360: selain 401, cookie sesi masih berlaku; jangan tampak keluar padahal belum.
-      if (!isApiError(err) || err.status !== 401) throw err
+      if (!isApiError(err) || err.status !== 401) {
+        // CR-379: pengguna tetap masuk, jadi perangkat ini didaftarkan lagi supaya notifikasi tidak berhenti.
+        void daftarkanTokenPush()
+        throw err
+      }
     }
     clearSession()
   }

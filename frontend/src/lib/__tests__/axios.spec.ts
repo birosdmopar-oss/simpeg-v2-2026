@@ -153,13 +153,21 @@ describe('src/lib/axios (F0-09)', () => {
     const kirim = server.adapter as (config: InternalAxiosRequestConfig) => Promise<AxiosResponse>
     const api = createApiClient({
       adapter: async (config) => {
-        localStorage.setItem(KUNCI_REFRESH_TERAKHIR, String(Date.now() + 1000))
+        await new Promise((selesai) => setTimeout(selesai, 5))
+        localStorage.setItem(KUNCI_REFRESH_TERAKHIR, String(Date.now()))
         return kirim(config)
       },
     })
 
     expect((await api.get('/pegawai')).status).toBe(200)
     expect(server.calls.map((c) => c.url)).toEqual(['/pegawai', '/pegawai'])
+  })
+
+  it('CR-379 (O-63): catatan refresh di masa depan (jam perangkat dimundurkan) tidak membuat perpanjangan sesi dilewati', async () => {
+    localStorage.setItem(KUNCI_REFRESH_TERAKHIR, String(Date.now() + 3_600_000))
+    const server = makeServer({ '/pegawai': [401] })
+    await createApiClient({ adapter: server.adapter }).get('/pegawai')
+    expect(server.calls.map((c) => c.url)).toEqual(['/pegawai', REFRESH_PATH, '/pegawai'])
   })
 
   it('refresh menunggu giliran Web Locks antar-tab (CR-360)', async () => {

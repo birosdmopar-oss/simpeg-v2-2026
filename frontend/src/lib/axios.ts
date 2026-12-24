@@ -223,7 +223,9 @@ export function createApiClient(options: CreateApiClientOptions = {}): AxiosInst
     if (refreshPromise === null) {
       const refreshConfig: AxiosRequestConfig & { _isRefresh: boolean } = { _isRefresh: true }
       refreshPromise = bergiliranAntarTab(async () => {
-        if (refreshTerakhir() > dikirim) return
+        // CR-379: catatan di masa depan berarti jam perangkat dimundurkan; sesi tetap diperpanjang.
+        const terakhir = refreshTerakhir()
+        if (terakhir > dikirim && terakhir <= Date.now()) return
         await client.post(REFRESH_PATH, null, refreshConfig)
         catatRefresh()
       }).finally(() => {
