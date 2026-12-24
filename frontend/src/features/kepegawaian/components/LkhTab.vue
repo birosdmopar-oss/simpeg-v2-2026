@@ -2,7 +2,7 @@
 /**
  * Tab LKH di Detail Pegawai (B-12b × B-20 penutup, pemilik WS-2, MAKE-014) — tab non-engine `lkh` dari descriptor
  * server (`PegawaiService::detail` → `LkhService::descriptorTab`: pemilik, role 1, role 3 dalam lingkup).
- * Data `GET lkh?nip=` (urut legacy Revisi → Menunggu → Disetujui), Tambah untuk pegawai itu (`can_create`), menu ⋮ per
+ * Data `GET lkh?nip=` (urut legacy Revisi → Menunggu → Disetujui/Ditolak), Tambah untuk pegawai itu (`can_create`), menu ⋮ per
  * baris dari `aksi` server: Edit → Unduh PDF (hanya Disetujui) → Hapus (ConfirmDialog). Verifikasi tetap di halaman
  * Verifikasi LKH (atasan langsung).
  */

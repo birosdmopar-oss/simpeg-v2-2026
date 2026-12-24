@@ -256,6 +256,12 @@ final class LkhTest extends DatabaseTestCase
             $this->assertStatusApi(403, fn () => $this->svc()->ubah($siapa, $b['id'], ['kegiatan' => [$this->baris('08:00')]]));
             $this->assertStatusApi(403, fn () => $this->svc()->hapus($siapa, $b['id']));
         }
+
+        // Pengganti pada tanggal yang sama: yang terbaru dulu, urutannya pasti antar halaman.
+        $ganti = $this->tambah($this->pegawai, (string) $items[$b['id']]['tgl_laporan'])['id'];
+        $this->svc()->proses($this->atasan, $ganti, 'setujui', null);
+        $urut = array_column($this->svc()->daftar($this->pegawai)['items'], 'id');
+        $this->assertSame(1, array_search($b['id'], $urut, true) - array_search($ganti, $urut, true));
     }
 
     /**

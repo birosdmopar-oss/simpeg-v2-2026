@@ -117,7 +117,7 @@ final class LkhService implements LkhServiceInterface
         $rows = $builder
             ->orderBy('CASE status WHEN 3 THEN 0 WHEN 0 THEN 1 ELSE 2 END', 'ASC', false)
             ->orderBy('CASE WHEN status IN (1, 2) THEN NULL ELSE tgl_laporan END', 'ASC', false)
-            ->orderBy('tgl_laporan', 'DESC')
+            ->orderBy('tgl_laporan', 'DESC')->orderBy('id_riwayat_lckh', 'DESC')
             ->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
 
         return [

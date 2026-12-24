@@ -186,11 +186,12 @@ final class PusatNotifikasiTest extends DatabaseTestCase
     }
 
     /**
-     * CR-384: alasan LKH ditolak (`riwayat_lckh.catatan`) ikut tampil seperti alasan sumber lain; tanpa catatan → null.
+     * CR-384: alasan LKH ditolak (`riwayat_lckh.catatan`) ikut tampil seperti alasan sumber lain; catatan revisi lama pada LKH yang
+     * sudah disetujui atau kembali menunggu tidak ditampilkan.
      */
     public function testNotifikasiLkhMemuatAlasan(): void
     {
-        foreach ([[2, 'Output belum sesuai', '2026-10-06 01:00:00'], [1, null, '2026-10-05 01:00:00']] as [$status, $catatan, $waktu]) {
+        foreach ([[2, 'Output belum sesuai', '2026-10-07 01:00:00'], [3, 'Rinci output', '2026-10-06 01:00:00'], [1, 'Catatan revisi lama', '2026-10-05 01:00:00'], [0, 'Catatan revisi lama', '2026-10-04 01:00:00']] as [$status, $catatan, $waktu]) {
             $this->db->table('riwayat_lckh')->insert([
                 'nip'         => $this->nipPegawai, 'nama' => 'Pegawai Uji', 'tgl_laporan' => '2026-10-05', 'nip_atasan' => AuthSeeder::nipForRole(Role::SUPER_ADMIN),
                 'nama_atasan' => 'Atasan Uji', 'kegiatan' => 'Uji', 'output' => 'Uji', 'status' => $status, 'catatan' => $catatan, 'show_notif' => 1, 'updated_at' => $waktu,
@@ -198,7 +199,7 @@ final class PusatNotifikasiTest extends DatabaseTestCase
         }
 
         $items = $this->json($this->asRole(Role::PEGAWAI)->get(self::BASE))['data']['items'];
-        $this->assertSame([['Ditolak', 'Output belum sesuai'], ['Disetujui', null]], array_map(static fn (array $i): array => [$i['status_label'], $i['reason_note']], $items));
+        $this->assertSame([['Ditolak', 'Output belum sesuai'], ['Revisi', 'Rinci output'], ['Disetujui', null], ['Menunggu', null]], array_map(static fn (array $i): array => [$i['status_label'], $i['reason_note']], $items));
     }
 
     /**

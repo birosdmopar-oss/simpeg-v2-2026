@@ -129,14 +129,16 @@ final class SumberShowNotif implements SumberDaftar
                 ->orderBy($d['waktu'], 'DESC')->orderBy($d['pk'], 'DESC')->limit($batas)->get()->getResultArray();
 
             foreach ($rows as $r) {
-                $status  = $this->labelStatus($k, (string) $r['status_baris']);
+                $status = $this->labelStatus($k, (string) $r['status_baris']);
+                // CR-384: `catatan` LKH tidak dikosongkan saat diperbaiki pegawai atau disetujui otomatis, jadi hanya milik Ditolak/Revisi.
+                $alasan  = $k === 'lkh' && ! in_array((int) $r['status_baris'], [2, 3], true) ? '' : (string) ($r['alasan'] ?? '');
                 $hasil[] = [
                     'id'            => $k . ':' . (int) $r['id'],
                     'sumber'        => $k,
                     'judul'         => $d['label'],
                     'keterangan'    => $status === null ? $d['label'] : "{$d['label']} {$this->kecil($status)}.",
                     'status_label'  => $status,
-                    'reason_note'   => trim((string) ($r['alasan'] ?? '')) !== '' ? (string) $r['alasan'] : null,
+                    'reason_note'   => trim($alasan) !== '' ? $alasan : null,
                     'url_fe'        => str_replace('{nip}', rawurlencode((string) $r['nip']), $d['url']),
                     'dibaca'        => (int) $r['show_notif'] !== 1,
                     'waktu'         => (string) ($r['waktu'] ?? ''),
