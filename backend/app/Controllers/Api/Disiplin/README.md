@@ -585,3 +585,6 @@ Asumsi [I] CR-269:
 
 1. Pola pendukung juga disembunyikan selama pola utama belum dipilih (perilaku v31), bukan hanya saat pola 0.
 2. Catatan pelapor anonim memakai `UiNotice` nada `info`: komponen bersama belum punya nada abu-abu seperti `note(…, "gray")` v31.
+
+Status review Sahisnu (24-12-2026): asumsi 1 dan 2 **disetujui**; tangkapan 03 diambil ulang dengan data tiruan `kurang` yang
+benar (FE membaca `kelengkapan.kurang` dari server, bukan bug).
