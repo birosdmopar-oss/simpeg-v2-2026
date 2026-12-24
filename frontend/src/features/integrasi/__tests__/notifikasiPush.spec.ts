@@ -268,4 +268,25 @@ describe('CR-310: token dikirim hanya bila belum terkirim di sesi ini atau berub
       vi.useRealTimers()
     }
   })
+
+  it('CR-379: Keluar lagi membatalkan percobaan ulang, termasuk yang pendaftarannya sedang berjalan', async () => {
+    izin = 'granted'
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    vi.useFakeTimers()
+    svc.daftar.mockRejectedValueOnce(new Error('503'))
+    await pulihkanTokenPush(() => true)
+    await lepasTokenPush()
+    await vi.advanceTimersByTimeAsync(600_000)
+    expect(svc.daftar).toHaveBeenCalledTimes(1)
+
+    let gagal: (e: Error) => void = () => undefined
+    svc.daftar.mockImplementationOnce(() => new Promise<never>((_, tolak) => (gagal = tolak)))
+    const pulih = pulihkanTokenPush(() => true)
+    await vi.advanceTimersByTimeAsync(0)
+    const lepas = lepasTokenPush()
+    gagal(new Error('503'))
+    await Promise.all([pulih, lepas])
+    await vi.advanceTimersByTimeAsync(600_000)
+    expect(svc.daftar).toHaveBeenCalledTimes(2)
+  })
 })

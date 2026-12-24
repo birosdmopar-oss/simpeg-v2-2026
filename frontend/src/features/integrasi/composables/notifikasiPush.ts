@@ -47,14 +47,25 @@ let pendaftaran: Promise<boolean> | null = null
 /** Jeda dan jumlah percobaan {@link pulihkanTokenPush}. */
 const JEDA_PULIH_MS = 60_000
 const MAKS_PULIH = 5
+let putaranPulih = 0
+let pewaktuPulih: ReturnType<typeof setTimeout> | undefined
+
+/** Percobaan ulang dihentikan begitu token dilepas, supaya perangkat tidak terdaftar lagi di tengah Keluar. */
+function batalkanPulih(): void {
+  putaranPulih++
+  clearTimeout(pewaktuPulih)
+}
 
 /**
  * CR-379: Keluar gagal sesudah token dilepas → daftarkan lagi. Server yang sedang galat biasanya juga menolak pendaftaran,
  * jadi dicoba lagi tiap menit (paling banyak {@link MAKS_PULIH} kali) selama pengguna masih masuk.
  */
 export async function pulihkanTokenPush(masihMasuk: () => boolean, sisa = MAKS_PULIH): Promise<void> {
+  const putaran = putaranPulih
   if ((await daftarkanTokenPush()) || sisa <= 1 || izinNotifikasi() !== 'granted') return
-  setTimeout(() => {
+  if (putaran !== putaranPulih) return
+  clearTimeout(pewaktuPulih)
+  pewaktuPulih = setTimeout(() => {
     if (masihMasuk()) void pulihkanTokenPush(masihMasuk, sisa - 1)
   }, JEDA_PULIH_MS)
 }
@@ -173,6 +184,7 @@ export async function aktifkanNotifikasiPush(): Promise<IzinNotifikasi> {
 
 /** Lepas token perangkat ini dari akun (dipanggil saat Keluar, sebelum sesi diakhiri). Gagal/lambat → diabaikan. */
 export async function lepasTokenPush(): Promise<void> {
+  batalkanPulih()
   if (pendaftaran !== null) await denganBatas(pendaftaran, BATAS_LEPAS_MS)
 
   const token = tokenAktif
@@ -187,6 +199,7 @@ export async function lepasTokenPush(): Promise<void> {
 
 /** Hapus token FCM di klien (`deleteToken`) — saat Keluar dan saat sesi berakhir (refresh gagal). Gagal → diabaikan. */
 export async function hapusTokenPushLokal(): Promise<void> {
+  batalkanPulih()
   const messaging = messagingAktif
   messagingAktif = null
   tokenAktif = null
@@ -219,6 +232,7 @@ export function tandaiDitunda(): void {
 
 /** Untuk test. */
 export function _resetNotifikasiPush(): void {
+  batalkanPulih()
   tokenAktif = null
   tokenTerkirim = null
   messagingAktif = null
