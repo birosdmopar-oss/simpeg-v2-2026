@@ -129,6 +129,19 @@ final class DetailApprovalTest extends DatabaseTestCase
 
     // 2. Biodata ------------------------------------------------------------------------------------------------------
 
+    /**
+     * CR-381: status pernikahan tampil sebagai teks, bukan kode 1/2.
+     */
+    public function testBiodataStatusPernikahanTampilSebagaiTeks(): void
+    {
+        $this->db->table('pegawai')->where('nip', $this->nipA)->update(['status_pernikahan' => 2]);
+        $hist = $this->biodata($this->nipA, ['status_pernikahan' => 1, 'kolom_diajukan' => 'status_pernikahan']);
+        $d    = $this->detail($this->akun(Role::SUPER_ADMIN), 'biodata', $hist);
+
+        $this->assertSame(['Menikah'], array_column($d['nilai_diajukan'], 'nilai_tampil'));
+        $this->assertSame([['Tidak Menikah', 'Menikah']], array_map(static fn (array $p): array => [$p['lama_tampil'], $p['baru_tampil']], $d['perubahan']));
+    }
+
     public function testBiodataMenungguPerubahanTampilDanFinal(): void
     {
         $this->db->table('agama')->ignore(true)->insertBatch([['id_agama' => 1, 'agama' => 'Islam'], ['id_agama' => 2, 'agama' => 'Kristen']]);

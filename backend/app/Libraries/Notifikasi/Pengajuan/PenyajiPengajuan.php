@@ -414,6 +414,12 @@ final class PenyajiPengajuan
                 '2'     => 'Perempuan',
                 default => null,
             },
+            // CR-381: kode 1/2 ditampilkan sebagai teks, sama dengan form Data Umum.
+            'status_pernikahan' => match ((string) ($row['status_pernikahan'] ?? '')) {
+                '1'     => 'Menikah',
+                '2'     => 'Tidak Menikah',
+                default => null,
+            },
             default => $teks($kolom),
         };
     }
