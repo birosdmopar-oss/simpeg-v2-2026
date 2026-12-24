@@ -332,7 +332,11 @@ final class MenuPegawaiKoreksiTest extends DatabaseTestCase
         $this->assertSame([$benar, 'DK-UJI/02', $this->hariIni(), 1], [$baru['tmtsk'], $baru['no_sk'], $baru['tgl_sk'], (int) $baru['status']], 'keputusan 13: SK = DK.1');
         $audit = $this->db->table('audit_logs')->where('entity', KoreksiKasus::ENTITAS_RIWAYAT)->where('event', 'update')->get()->getRowArray();
         $this->assertIsArray($audit);
-        $this->assertStringContainsString((string) $rwy['no_sk'], (string) $audit['before_json'], 'nilai semula lengkap di audit');
+        $semula = json_decode((string) $audit['before_json'], true);
+        $this->assertIsArray($semula);
+        $this->assertSame([$rwy['no_sk'], $rwy['tgl_sk'], $rwy['tmtsk'], $rwy['masa_hukuman'], $rwy['akhir_hukdis']], [
+            $semula['no_sk'] ?? null, $semula['tgl_sk'] ?? null, $semula['tmtsk'] ?? null, $semula['masa_hukuman'] ?? null, $semula['akhir_hukdis'] ?? null,
+        ], 'nilai semula lengkap di audit');
 
         $this->assertSame(8, $this->data($this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 7]))['kasus']['tahap']);
         $this->assertSame(1, $this->db->table('riwayat_hukdis')->where('nip', $terlapor)->countAllResults(), 'Tahap 7 tidak menulis riwayat baru');
