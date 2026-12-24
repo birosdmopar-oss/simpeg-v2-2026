@@ -584,3 +584,5 @@ Asumsi [I] CR-268:
 1. Tanggal tak berhari kerja (akhir pekan/libur) sesudah hari kerja ke-2 tetap bersisa 2 HK, sehingga ikut dihitung.
 2. Kartu "Permohonan koreksi data" berwarna netral (`primary`, seperti v31) agar tidak sama dengan kartu "Mendekati tenggat"
    (`warning`, emas di v31).
+
+Status review Sahisnu (24-12-2026): asumsi 1 dan 2 **disetujui**; tangkapan layar sesuai.
