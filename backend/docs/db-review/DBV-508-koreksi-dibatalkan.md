@@ -3,9 +3,10 @@
 **Key review:** `DBV-508` (modul Disiplin Terintegrasi; `MAKE-516`, keputusan Sahisnu 24-12-2026 butir 12 atas kontrak beku MAKE-516:
 aksi "Batalkan koreksi" selama DK.1 belum diunggah; PRD §7.7 koreksi/pemulihan FD-21).
 **Branch:** `fitur/disiplin-make-516` (sesudah DBV-507). Commit ini berisi migration, test skema, dan dokumen ini; kode bisnis yang
-memakai kolom ini ada di commit sesudahnya dan baru digabung sesudah DBV-508 disetujui.
+memakai kolom ini ada di commit sesudahnya (digabung sesudah persetujuan DBV-508).
 
-**Status:** ⏳ Menunggu review WS-2 (DB Validator).
+**Status:** ✅ APPROVE WS-2 (DB Validator) @`f4a423d6`, 24-12-2026. Keputusan WS-2: keadaan sebelum koreksi tetap diturunkan dari data yang ada (§3), **tanpa kolom snapshot**. Digabung ke `fitur/disiplin` bersama MAKE-516; ke `main`
+bersama seluruh modul (M8, PR #49).
 
 **Migration:** `backend/app/Database/Migrations/2026-12-24-110000_AlterDisKoreksiBatalDbv508.php`
 (`AlterDisKoreksiBatalDbv508`). **Test:** `backend/tests/database/Disiplin/SkemaKoreksiBatalTest.php`.
@@ -66,8 +67,8 @@ ALTER TABLE `dis_koreksi`
 | `dis_kasus.batas_tahap` | kasus selesai = NULL; kasus berjalan = `mulai` + `batas_hari` (hari kerja) baris `dis_tahap_log` jenis `tahap` yang masih terbuka untuk tahap berjalan (nilai yang sama dengan yang ditulis saat tahap dimulai) |
 | `dis_kasus.tahap`, `tahap_mulai` | tidak diubah saat koreksi dimulai |
 
-Bila DB Validator lebih memilih snapshot eksplisit, dua kolom tambahan (`keadaan_semula` VARCHAR(18), `batas_tahap_semula` DATE) dapat
-ditambahkan di DBV ini.
+Alternatif snapshot eksplisit (`keadaan_semula` VARCHAR(18), `batas_tahap_semula` DATE) **tidak dipakai**: WS-2 (24-12-2026) memutuskan
+keadaan sebelum koreksi tetap diturunkan dari data yang ada.
 
 ## 4. Dampak ke kode sesudah disetujui (MAKE-516)
 
@@ -97,9 +98,9 @@ ditambahkan di DBV ini.
 
 ## 7. Checklist DB Validator
 
-- [ ] `dis_koreksi.dibatalkan_at` DATETIME NULL + `dibatalkan_oleh` INT UNSIGNED NULL (FK RESTRICT `pengguna`) sesudah `selesai_at`.
-- [ ] CHECK `chk_dis_koreksi_selesai_batal` (tidak sekaligus selesai dan dibatalkan).
-- [ ] Keadaan semula diturunkan dari data yang ada (§3), tanpa kolom snapshot — atau minta kolom snapshot.
-- [ ] Butir 14 memakai `dis_penutupan.cek_keuangan` yang ada, tanpa kolom baru.
-- [ ] Tanpa migrasi data; `down()` fail-closed; migration DBV-501..507 tidak diedit; urutan versi benar.
-- [ ] CI hijau di MySQL 8.0 dan MariaDB 10.4 (developer: run 51569975391 ✅, run 51574529925 ✅).
+- [x] `dis_koreksi.dibatalkan_at` DATETIME NULL + `dibatalkan_oleh` INT UNSIGNED NULL (FK RESTRICT `pengguna`) sesudah `selesai_at`.
+- [x] CHECK `chk_dis_koreksi_selesai_batal` (tidak sekaligus selesai dan dibatalkan).
+- [x] Keadaan semula diturunkan dari data yang ada (§3), tanpa kolom snapshot (diputuskan WS-2, 24-12-2026).
+- [x] Butir 14 memakai `dis_penutupan.cek_keuangan` yang ada, tanpa kolom baru.
+- [x] Tanpa migrasi data; `down()` fail-closed; migration DBV-501..507 tidak diedit; urutan versi benar.
+- [x] CI hijau di MySQL 8.0 dan MariaDB 10.4 (developer: run 51569975391 ✅, run 51574529925 ✅).

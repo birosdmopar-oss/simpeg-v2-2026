@@ -3,9 +3,10 @@
 **Key review:** `DBV-507` (modul Disiplin Terintegrasi; `MAKE-516`, keputusan Sahisnu 24-12-2026 atas kontrak beku MAKE-516:
 opsi A; PRD §6.1 `POST saya/keputusan/{id}/upaya-administratif`, §7.8 AC-D08.1–AC-D08.2).
 **Branch:** `fitur/disiplin-make-516` (dari merge CR-269 @`384cd866`). Commit ini berisi migration seed, test, dan dokumen ini;
-kode bisnis yang memakai D6.5 ada di commit sesudahnya dan baru digabung sesudah DBV-507 disetujui.
+kode bisnis yang memakai D6.5 ada di commit sesudahnya (digabung sesudah persetujuan DBV-507).
 
-**Status:** ⏳ Menunggu review WS-2 (DB Validator).
+**Status:** ✅ APPROVE WS-2 (DB Validator) @`88373f7f`, 24-12-2026. Digabung ke `fitur/disiplin` bersama MAKE-516; ke `main`
+bersama seluruh modul (M8, PR #49).
 
 **Migration:** `backend/app/Database/Migrations/2026-12-24-100000_SeedDisJenisDokumenDbv507.php`
 (`SeedDisJenisDokumenDbv507`). **Test:** `backend/tests/database/Disiplin/SkemaJenisDokumenTandaTerimaTest.php`.
@@ -92,8 +93,8 @@ UPDATE dis_jenis_dokumen SET nama = 'Salinan surat keberatan/banding dan tanda t
 
 ## 7. Checklist DB Validator
 
-- [ ] D6.5 "Tanda terima pengajuan upaya administratif" (tahap 6, jalur `semua`, status 1), `order` = `order` terbesar tahap 6.
-- [ ] Nama D6.2 → "Salinan surat keberatan/banding" hanya bila masih nilai seed; nama buatan Super Admin tidak ditimpa.
-- [ ] up() fail-closed bila D6.5 sudah ada; down() fail-closed bila D6.5 dipakai; keduanya satu transaksi.
-- [ ] Migration seed DBV-501 tidak diedit; urutan versi benar.
-- [ ] CI hijau di MySQL 8.0 dan MariaDB 10.4 (developer: run 51569975391 ✅, run 51574529925 ✅).
+- [x] D6.5 "Tanda terima pengajuan upaya administratif" (tahap 6, jalur `semua`, status 1), `order` = `order` terbesar tahap 6.
+- [x] Nama D6.2 → "Salinan surat keberatan/banding" hanya bila masih nilai seed; nama buatan Super Admin tidak ditimpa.
+- [x] up() fail-closed bila D6.5 sudah ada; down() fail-closed bila D6.5 dipakai; keduanya satu transaksi.
+- [x] Migration seed DBV-501 tidak diedit; urutan versi benar.
+- [x] CI hijau di MySQL 8.0 dan MariaDB 10.4 (developer: run 51569975391 ✅, run 51574529925 ✅).
