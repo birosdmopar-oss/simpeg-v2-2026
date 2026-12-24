@@ -309,6 +309,27 @@ final class PusatNotifikasiTest extends DatabaseTestCase
     }
 
     /**
+     * CR-380 (O-59): banyak keputusan pada detik yang sama tetap terurut sama di setiap halaman (id 9 dan 10 tidak tertukar).
+     */
+    public function testHistoriApprovalWaktuSamaTidakBerulangAntarHalaman(): void
+    {
+        $waktu = Time::now('Asia/Jakarta')->format('Y-m') . '-01 03:00:00';
+
+        foreach (range(95, 106) as $id) {
+            $this->riwayatAlamat($this->nipPegawai, ['id_riwayat_alamat' => $id, 'status' => 1, 'show_ua_biro' => 1, 'notif_date' => $waktu]);
+        }
+
+        $ids = [];
+
+        foreach ([1, 2, 3] as $hal) {
+            $data = $this->json($this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/histori-approval', ['page' => $hal, 'per_page' => 5]))['data'];
+            array_push($ids, ...array_column($data['items'], 'id_baris'));
+        }
+
+        $this->assertSame(range(106, 95), $ids);
+    }
+
+    /**
      * CR-296: saringan histori — kategori jenis (+ jumlah & opsi), status, rentang tanggal (menggantikan bulan), validasi.
      */
     public function testHistoriApprovalSaringanCr296(): void

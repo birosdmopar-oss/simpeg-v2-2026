@@ -171,7 +171,8 @@ final class HistoriApproval
 
         unset($item);
 
-        usort($items, static fn (array $a, array $b): int => [$b['waktu'], $b['id']] <=> [$a['waktu'], $a['id']]);
+        // CR-380: urutan sama dengan query per sumber (waktu, lalu id sebagai angka), supaya halaman tidak bertumpang tindih.
+        usort($items, static fn (array $a, array $b): int => [$b['waktu'], $b['sumber'], $b['id_baris']] <=> [$a['waktu'], $a['sumber'], $a['id_baris']]);
 
         $opsiJenis = [];
 
@@ -446,7 +447,7 @@ final class HistoriApproval
             'waktu'        => (string) ($r['updated_at'] ?? ''),
             'jenis'        => 'lkh',
             'id_baris'     => (int) $r['id_riwayat_lckh'],
-        ] + self::TANPA_DETAIL, $bangun()->select('t.id_riwayat_lckh, t.nip, t.nama, t.status, t.updated_at')->orderBy('t.updated_at', 'DESC')->limit($batas)->get()->getResultArray());
+        ] + self::TANPA_DETAIL, $bangun()->select('t.id_riwayat_lckh, t.nip, t.nama, t.status, t.updated_at')->orderBy('t.updated_at', 'DESC')->orderBy('t.id_riwayat_lckh', 'DESC')->limit($batas)->get()->getResultArray());
 
         return [$bangun, $ambil, 'lkh', 'Laporan Kinerja Harian'];
     }
@@ -481,7 +482,7 @@ final class HistoriApproval
             'waktu'        => (string) ($r['updated_at'] ?? ''),
             'jenis'        => 'cuti',
             'id_baris'     => (int) $r['id_riwayat_cuti'],
-        ] + self::TANPA_DETAIL, $bangun()->select('t.id_riwayat_cuti, t.nip, t.nama, t.updated_at, t.nip_atasan_langsung, t.nip_yang_menyetujui, t.status_al, t.status_pyb')->orderBy('t.updated_at', 'DESC')->limit($batas)->get()->getResultArray());
+        ] + self::TANPA_DETAIL, $bangun()->select('t.id_riwayat_cuti, t.nip, t.nama, t.updated_at, t.nip_atasan_langsung, t.nip_yang_menyetujui, t.status_al, t.status_pyb')->orderBy('t.updated_at', 'DESC')->orderBy('t.id_riwayat_cuti', 'DESC')->limit($batas)->get()->getResultArray());
 
         return [$bangun, $ambil, 'cuti', 'Cuti'];
     }

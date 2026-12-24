@@ -178,6 +178,8 @@ final class PengajuanSayaTest extends DatabaseTestCase
         $this->assertSame(1, $this->daftar('?q=taspen')['total']);
         $this->assertSame(1, $this->daftar('?q=HP')['total']);
         $this->assertSame(2, $this->daftar('?q=biodata')['total'], 'judul tetap dicari');
+        // CR-380 (O-64): "per" cocok dengan judul (PERubahan) dan satu nama isian (PERnikahan) → semua pengajuan tampil.
+        $this->assertSame(2, $this->daftar('?q=per')['total'], 'judul yang cocok tidak dipersempit nama isian');
         $this->assertSame(0, $this->daftar('?q=agama')['total']);
 
         // Pengajuan lama (NULL) memuat semua isian.

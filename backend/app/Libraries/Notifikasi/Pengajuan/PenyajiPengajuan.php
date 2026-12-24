@@ -106,7 +106,8 @@ final class PenyajiPengajuan
     {
         $kelompok = $cari === '' ? [] : array_keys(array_filter(KelompokBiodata::LABEL, static fn (string $l): bool => mb_stripos($l, $cari) !== false));
 
-        if ($kelompok === []) {
+        // CR-380: judul yang cocok menampilkan semua pengajuan biodata, walau nama isian juga ada yang cocok.
+        if ($kelompok === [] || mb_stripos('Perubahan Biodata', $cari) !== false) {
             return $this->cari($b, null, 'Perubahan Biodata', $cari);
         }
 

@@ -692,15 +692,15 @@ final class DokumenLanjutan
     // Bersama
     // ------------------------------------------------------------------
 
-    /**
-     * Pegawai aktif + snapshot jabatan (LEFT) pada lingkup, pencarian nama/NIP, dan `PegawaiScope` (F7-22).
-     */
     /** Tanggal tabel berbulan Indonesia (CR-358, U-11); `PenyajiStat` tetap berformat legacy untuk API stat. */
     private static function tanggal(?string $ymd): string
     {
         return KalenderStat::valid($ymd) ? TanggalBisnis::formatSingkat((string) $ymd) : '';
     }
 
+    /**
+     * Pegawai aktif + snapshot jabatan (LEFT) pada lingkup, pencarian nama/NIP, dan `PegawaiScope` (F7-22).
+     */
     private function dasar(AuthContext $auth, LingkupStatistik $lingkup, string $search, bool $scope): BaseBuilder
     {
         $b = $this->dasarTanpaScope($lingkup, $search);
