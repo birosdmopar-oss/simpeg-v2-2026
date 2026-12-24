@@ -293,3 +293,16 @@ describe('UsulanKonketPage — kosong tidak tampil sebelum data dimuat (CR-267)'
     expect(w.find('[data-testid="konket-empty"]').exists()).toBe(true)
   })
 })
+
+it('CR-378: daftar berhasil dimuat tidak menghapus galat pilihan form; "Coba Lagi" tetap ada sampai pilihan termuat', async () => {
+  const kosong = () => ({ mode: 'pegawai', items: [], meta: { page: 1, per_page: 20, total: 0 }, can_create: true, rentang: null }) as Awaited<ReturnType<typeof konketService.list>>
+  svc.list.mockRejectedValueOnce(apiError(500)).mockResolvedValue(kosong())
+  svc.opsi.mockRejectedValueOnce(apiError(500))
+  const w = await mountPage(2)
+  w.getComponent({ name: 'UiSelect' }).vm.$emit('update:modelValue', 'W')
+  await flushPromises()
+  expect(w.find('[data-testid="konket-notice"]').exists()).toBe(true)
+  await w.get('[data-testid="konket-notice"] button').trigger('click')
+  await flushPromises()
+  expect(w.find('[data-testid="konket-notice"]').exists()).toBe(false)
+})

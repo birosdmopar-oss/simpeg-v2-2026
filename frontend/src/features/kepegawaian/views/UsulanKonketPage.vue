@@ -41,7 +41,10 @@ const de = ref('')
 /** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
 const memuat = ref(true)
 const toast = useToast()
-const notice = ref<{ tone: 'danger'; text: string } | null>(null)
+/** CR-378: galat daftar dan galat pilihan form disimpan terpisah; yang satu berhasil tidak menghapus pesan yang lain. */
+const galatDaftar = ref('')
+const galatOpsi = ref('')
+const notice = computed(() => galatOpsi.value || galatDaftar.value)
 const formOpen = ref(false)
 const editing = ref<KonketItem | null>(null)
 const prosesOpen = ref(false)
@@ -57,9 +60,6 @@ let rentangDariServer = false
 
 const admin = computed(() => opsi.value?.mode === 'admin')
 
-/** CR-378: pesan yang tampil berasal dari muat daftar, jadi hilang begitu daftar berhasil dimuat. */
-let galatDaftar = false
-
 async function muat(): Promise<void> {
   const saya = pemuat.mulai()
   memuat.value = true
@@ -68,8 +68,7 @@ async function muat(): Promise<void> {
     if (!pemuat.terkini(saya)) return
     if (mundurBilaKosong(page, { jumlah: hasil.items.length, total: hasil.meta.total, perPage: PER_PAGE })) return
     data.value = hasil
-    if (galatDaftar) notice.value = null
-    galatDaftar = false
+    galatDaftar.value = ''
     if (hasil.rentang && !ds.value) {
       rentangDariServer = true
       ds.value = hasil.rentang.ds
@@ -78,21 +77,21 @@ async function muat(): Promise<void> {
   } catch (e) {
     if (!pemuat.terkini(saya)) return
     data.value = null
-    galatDaftar = true
-    notice.value = { tone: 'danger', text: describeApiError(e).message }
+    galatDaftar.value = describeApiError(e).message
   } finally {
     if (pemuat.terkini(saya)) memuat.value = false
   }
 }
 
 async function muatAwal(): Promise<void> {
-  notice.value = null
+  galatDaftar.value = ''
+  galatOpsi.value = ''
   // CR-267 (4A): daftar dimuat paralel dengan opsi, tidak menunggu opsi selesai.
   const daftar = muat()
   try {
     opsi.value = await konketService.opsi()
   } catch (e) {
-    notice.value = { tone: 'danger', text: describeApiError(e).message }
+    galatOpsi.value = describeApiError(e).message
   }
   await daftar
 }
@@ -227,8 +226,8 @@ const STATUS_OPSI = [
         <UiSelect v-model="status" label="Status" placeholder="Semua status" :options="STATUS_OPSI" clearable />
       </div>
 
-      <UiNotice v-if="notice" :tone="notice.tone" class="mb-4" data-testid="konket-notice">
-        {{ notice.text }}
+      <UiNotice v-if="notice" tone="danger" class="mb-4" data-testid="konket-notice">
+        {{ notice }}
         <UiButton variant="secondary" size="sm" class="mt-2" :loading="memuat" data-testid="konket-coba-lagi" @click="muatAwal">Coba Lagi</UiButton>
       </UiNotice>
 
