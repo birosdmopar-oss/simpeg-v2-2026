@@ -44,6 +44,21 @@ let tokenTerkirim: string | null = null
 let messagingAktif: Messaging | null = null
 let pendaftaran: Promise<boolean> | null = null
 
+/** Jeda dan jumlah percobaan {@link pulihkanTokenPush}. */
+const JEDA_PULIH_MS = 60_000
+const MAKS_PULIH = 5
+
+/**
+ * CR-379: Keluar gagal sesudah token dilepas → daftarkan lagi. Server yang sedang galat biasanya juga menolak pendaftaran,
+ * jadi dicoba lagi tiap menit (paling banyak {@link MAKS_PULIH} kali) selama pengguna masih masuk.
+ */
+export async function pulihkanTokenPush(masihMasuk: () => boolean, sisa = MAKS_PULIH): Promise<void> {
+  if ((await daftarkanTokenPush()) || sisa <= 1 || izinNotifikasi() !== 'granted') return
+  setTimeout(() => {
+    if (masihMasuk()) void pulihkanTokenPush(masihMasuk, sisa - 1)
+  }, JEDA_PULIH_MS)
+}
+
 /** Selesai dalam `ms` atau berhenti menunggu (hasil `undefined`); galat ditelan. */
 async function denganBatas<T>(kerja: Promise<T>, ms: number): Promise<T | undefined> {
   let pewaktu: ReturnType<typeof setTimeout> | undefined

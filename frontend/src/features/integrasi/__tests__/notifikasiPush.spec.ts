@@ -29,6 +29,7 @@ import {
   izinNotifikasi,
   konfigurasiFirebase,
   lepasTokenPush,
+  pulihkanTokenPush,
   SW_PATH,
 } from '../composables/notifikasiPush'
 
@@ -241,5 +242,30 @@ describe('CR-310: token dikirim hanya bila belum terkirim di sesi ini atau berub
     await hapusTokenPushLokal()
     await daftarkanTokenPush()
     expect(svc.daftar).toHaveBeenCalledTimes(3)
+  })
+
+  it('CR-379: server masih galat sesudah Keluar gagal → dicoba lagi tiap menit selama masih masuk', async () => {
+    izin = 'granted'
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    svc.daftar.mockRejectedValueOnce(new Error('503'))
+    vi.useFakeTimers()
+    let masuk = true
+    try {
+      await pulihkanTokenPush(() => masuk)
+      expect(svc.daftar).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(svc.daftar).toHaveBeenCalledTimes(2)
+      await vi.advanceTimersByTimeAsync(600_000)
+      expect(svc.daftar).toHaveBeenCalledTimes(2)
+
+      _resetNotifikasiPush()
+      svc.daftar.mockClear().mockRejectedValueOnce(new Error('503'))
+      await pulihkanTokenPush(() => masuk)
+      masuk = false
+      await vi.advanceTimersByTimeAsync(600_000)
+      expect(svc.daftar).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
