@@ -22,6 +22,8 @@
     /* Ruang yang dicadangkan di bawah wadah tabel di layar sempit untuk paginasi (mt-4 + tinggi tombol), supaya saat
      * halaman digulir sampai paginasi, batas kartu induk tidak mendorong header tabel ke bawah navbar (CR-070). */
     --table-foot: 6rem;
+    /* CR-373: ruang di bawah halaman untuk ikon Vanya; diisi `.ada-vanya` pada shell yang memuat widget itu. */
+    --ruang-vanya: 0px;
 
     /* CR-201/CR-202: gambar latar ambient V5 (4 bercak), satu sumber untuk .ambient-v5 dan .navbar-sela. */
     --ambient-v5-gambar:
@@ -322,6 +324,25 @@
   }
 
   /*
+   * Ikon Vanya (CR-373): menempel di kanan bawah layar, jadi paginasi dan tombol baris terakhir harus berhenti di atasnya.
+   * Tinggi 4.5rem = jarak bawah + ikon 4rem dikurangi --shell-gap yang sudah ada. `.sisi-vanya` = baris tombol di tepi
+   * kanan yang bisa berada sejajar ikon sebelum halaman digulir (mis. Kirim pada percakapan tiket).
+   */
+  .ada-vanya {
+    --ruang-vanya: 4.5rem;
+  }
+
+  .ada-vanya .sisi-vanya {
+    padding-right: 2.5rem;
+  }
+
+  @media (min-width: 640px) {
+    .ada-vanya .sisi-vanya {
+      padding-right: 4.5rem;
+    }
+  }
+
+  /*
    * Halaman "isi penuh" (CR-060, Master Data): dari lg, halaman TIDAK menggulir di window. `.page-fill` setinggi sisa
    * viewport di bawah navbar sticky (tanpa angka tetap per halaman: --page-top = padding shell + tinggi navbar +
    * pembungkus + jarak konten); bagian atas halaman (judul, aksi, pencarian/filter) tetap terlihat. `.pane-fill` =
@@ -338,8 +359,8 @@
      */
     .page-fill {
       position: relative;
-      height: calc(100vh - var(--page-top) - var(--shell-gap));
-      height: calc(100dvh - var(--page-top) - var(--shell-gap));
+      height: calc(100vh - var(--page-top) - var(--shell-gap) - var(--ruang-vanya));
+      height: calc(100dvh - var(--page-top) - var(--shell-gap) - var(--ruang-vanya));
       min-height: 0;
       overflow: hidden;
     }

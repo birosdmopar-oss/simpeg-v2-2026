@@ -255,7 +255,7 @@ async function kirim(): Promise<void> {
             </template>
             <p v-if="errBalas('ingatkan_24_jam')" class="mt-1 text-caption text-danger" role="alert">{{ errBalas('ingatkan_24_jam') }}</p>
           </div>
-          <div class="flex items-start justify-between gap-3">
+          <div class="sisi-vanya flex items-start justify-between gap-3">
             <div class="min-w-0 flex-1">
               <UiFileField
                 :key="kunciBerkas"

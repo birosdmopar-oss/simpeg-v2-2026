@@ -54,6 +54,17 @@ beforeEach(() => {
   vi.mocked(authService.logout).mockClear()
 })
 
+describe('RedesignShell — ruang ikon Vanya (CR-373)', () => {
+  it.each([
+    ['Pegawai', Role.PEGAWAI, true],
+    ['Super Admin', Role.SUPER_ADMIN, false],
+  ])('%s: ruang bawah hanya disediakan bila widget dimuat', async (_nama, role, ada) => {
+    const { wrapper } = await mountShell(role)
+    expect(wrapper.get('[data-testid="app-shell"]').classes().includes('ada-vanya')).toBe(ada)
+    expect(wrapper.get('#main-content').classes().includes('pb-16')).toBe(ada)
+  })
+})
+
 describe('RedesignShell — menu', () => {
   it('Super Admin melihat menu Fase 3 + menu main dan slot konten dirender di <main>', async () => {
     const { wrapper } = await mountShell(Role.SUPER_ADMIN)

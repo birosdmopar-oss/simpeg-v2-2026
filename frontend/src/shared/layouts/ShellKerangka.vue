@@ -324,7 +324,7 @@ async function logout(): Promise<void> {
 </script>
 
 <template>
-  <div ref="rootEl" class="ambient-v5 min-h-screen" :style="{ '--page-top': pageTop }" data-testid="app-shell">
+  <div ref="rootEl" class="ambient-v5 min-h-screen" :class="{ 'ada-vanya': vanyaTampil }" :style="{ '--page-top': pageTop }" data-testid="app-shell">
     <!-- CR-206 R1 (catatan 3): selama keluar seluruh isi shell (skip-link, sidebar, konten, widget) inert. -->
     <div data-testid="shell-isi" :inert="sesiBerakhir || undefined" :aria-busy="sesiBerakhir || undefined">
       <a
@@ -375,8 +375,8 @@ async function logout(): Promise<void> {
           <!-- Izin & pendaftaran token push web (PRD Fase 6 F6-13, MAKE-066). -->
           <NotifikasiPushShell v-if="!auth.mustChangePassword" />
 
-          <!-- CR-357 (U-01): ruang bawah supaya baris/tombol terakhir bisa digulir ke atas ikon Vanya di HP. -->
-          <main id="main-content" ref="mainEl" class="mt-4" :class="{ 'max-lg:pb-16': vanyaTampil }" tabindex="-1">
+          <!-- CR-357 (U-01), CR-373: ruang bawah supaya baris/tombol terakhir bisa digulir ke atas ikon Vanya. -->
+          <main id="main-content" ref="mainEl" class="mt-4" :class="{ 'pb-16 lg:pb-[4.5rem]': vanyaTampil }" tabindex="-1">
             <slot />
           </main>
         </div>

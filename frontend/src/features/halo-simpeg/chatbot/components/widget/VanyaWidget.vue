@@ -326,7 +326,7 @@ const kelasChip =
     <div class="pointer-events-auto relative">
       <p
         v-if="kartuTampil"
-        class="vanya-kartu max-sm:hidden absolute bottom-full right-0 mb-4 w-60 rounded-v5-lg border border-white/75 bg-white px-4 py-3 text-[0.75rem] leading-5 text-v5-text-secondary shadow-v5-glass-thick"
+        class="vanya-kartu pointer-events-none max-sm:hidden absolute bottom-full right-0 mb-4 w-60 rounded-v5-lg border border-white/75 bg-white px-4 py-3 text-[0.75rem] leading-5 text-v5-text-secondary shadow-v5-glass-thick"
         data-testid="vanya-kartu"
         aria-hidden="true"
       >

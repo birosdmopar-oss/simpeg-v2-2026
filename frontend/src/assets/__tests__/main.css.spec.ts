@@ -83,10 +83,16 @@ describe('main.css', () => {
     const media = css.match(/@media \(min-width: 1024px\)\s*\{(?:\s|\/\*[\s\S]*?\*\/)*\.page-fill\s*\{[^}]*\}[\s\S]*?\.table-fill\s*\{[^}]*\}/)
     expect(media, 'tiga utilitas di dalam satu media lg').not.toBeNull()
     const blok = media?.[0] ?? ''
-    expect(blok).toMatch(/\.page-fill\s*\{[^}]*calc\(100dvh - var\(--page-top\) - var\(--shell-gap\)\)[^}]*overflow:\s*hidden/s)
+    expect(blok).toMatch(/\.page-fill\s*\{[^}]*calc\(100dvh - var\(--page-top\) - var\(--shell-gap\) - var\(--ruang-vanya\)\)[^}]*overflow:\s*hidden/s)
     expect(blok).toMatch(/\.pane-fill\s*\{[^}]*height:\s*100%[^}]*overflow-y:\s*auto/s)
     expect(blok).toMatch(/\.table-fill\s*\{[^}]*flex:\s*1 1 0%[^}]*min-height:\s*0[^}]*overflow-y:\s*auto/s)
     expect(css).toMatch(/--page-top:\s*calc\(/)
+  })
+
+  it('CR-373: ruang ikon Vanya nol secara bawaan dan hanya terisi di shell yang memuat widget', () => {
+    expect(css).toMatch(/--ruang-vanya:\s*0px/)
+    expect(css).toMatch(/\.ada-vanya\s*\{[^}]*--ruang-vanya:\s*4\.5rem/s)
+    expect(css).toMatch(/\.ada-vanya \.sisi-vanya\s*\{[^}]*padding-right/s)
   })
 
   it('utilitas isi-penuh adalah kotak penampung (position: relative) dan window tidak menggulir selama ada .page-fill', () => {
