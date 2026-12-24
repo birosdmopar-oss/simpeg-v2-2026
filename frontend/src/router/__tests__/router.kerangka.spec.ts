@@ -76,7 +76,9 @@ describe('router — layout rute induk kerangka aplikasi (CR-310)', () => {
     expect(pegawai.name).toBe('pegawai-list')
     expect(pegawai.meta.roles).toBeDefined()
     expect(router.resolve('/login').meta.requiresAuth).toBe(false)
-    expect(router.resolve('/tidak-ada-halaman').matched.at(-1)?.redirect).toBeDefined()
+    // CR-376 (K-12): alamat yang salah = halaman "tidak ditemukan" di dalam kerangka, bukan pengalihan ke Beranda.
+    const salah = router.resolve('/tidak-ada-halaman')
+    expect([salah.name, salah.matched.length, salah.matched.at(-1)?.redirect]).toEqual(['not-found', 2, undefined])
   })
 
   it('path layout bukan path Beranda (RouterLink Beranda tidak aktif di semua halaman) dan dialihkan ke Beranda bila dibuka langsung', () => {

@@ -159,8 +159,11 @@ const semuaRute: RouteRecordRaw[] = [
     meta: { title: 'Akses ditolak' },
   },
   {
+    // CR-376 (K-12): alamat yang salah diberi pesan, tidak lagi dialihkan ke Beranda.
     path: '/:pathMatch(.*)*',
-    redirect: { name: 'home' },
+    name: 'not-found',
+    component: () => import('@/shared/views/NotFoundView.vue'),
+    meta: { title: 'Halaman tidak ditemukan' },
   },
 ]
 
