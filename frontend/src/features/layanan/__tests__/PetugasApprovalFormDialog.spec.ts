@@ -108,6 +108,18 @@ describe('PetugasApprovalFormDialog — V5 (CR-249)', () => {
     expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false])
   })
 
+  it.each([
+    ['struktural', { id_jabatan: 21, id_jabatan_koord: null }, 'struk_21'],
+    ['koordinasi', { id_jabatan: null, id_jabatan_koord: 9 }, 'koord_9'],
+    ['perorangan', { id_jabatan: null, id_jabatan_koord: null }, 'other_198001012005011001'],
+  ])('CR-374: aturan %s tetap jenis yang sama saat disimpan ulang walau NIP pemegangnya terisi', async (_nama, jabatan, harapan) => {
+    svc.ubah.mockResolvedValue(undefined as never)
+    await mountDialog({ ...BARIS, ...jabatan, petugas: { nip: '198001012005011001', nama: 'Pemegang Uji', jabatan: null } })
+    q('[data-testid="pa-form"]')?.dispatchEvent(new Event('submit'))
+    await flushPromises()
+    expect(svc.ubah).toHaveBeenCalledWith(7, expect.objectContaining({ petugas: harapan }))
+  })
+
   it('golongan: pilihan ikut jenis pemohon dan terkirim sebagai teks, bukan ID pangkat (CR-352)', async () => {
     svc.opsi.mockResolvedValue({
       id_jenis_pa: 1,

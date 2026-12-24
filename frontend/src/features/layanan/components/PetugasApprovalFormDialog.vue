@@ -122,15 +122,16 @@ function isiDariBaris(r: PetugasApprovalCuti): void {
     id_group_jabatan_petugas: String(r.id_group_jabatan_petugas),
     id_sub_group_jabatan_petugas: String(r.id_sub_group_jabatan_petugas),
   })
-  if (r.petugas.nip) {
-    isian.mode = 'other'
-    isian.nip = r.petugas.nip
-  } else if (r.id_jabatan_koord !== null) {
+  // CR-374: `petugas.nip` juga berisi pemegang jabatan saat ini, jadi aturan berbasis jabatan dikenali lebih dulu dari id-nya.
+  if (r.id_jabatan_koord !== null) {
     isian.mode = 'koord'
     isian.id_jabatan_koord = String(r.id_jabatan_koord)
   } else if (r.id_jabatan !== null) {
     isian.mode = 'struk'
     isian.id_jabatan = String(r.id_jabatan)
+  } else if (r.petugas.nip) {
+    isian.mode = 'other'
+    isian.nip = r.petugas.nip
   }
 }
 
