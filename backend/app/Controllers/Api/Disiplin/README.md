@@ -613,7 +613,8 @@ benar (FE membaca `kelengkapan.kurang` dari server, bukan bug).
 
 **Status:** dibekukan ulang sesudah keputusan Sahisnu 24-12-2026 (K-56): asumsi 1, 2, 3, 4, 6, 7, 8, 9, 11, 15, 16, 17, 18
 disetujui; 5, 12, 14 diubah; 10 dan 13 disetujui dengan syarat; DBV-507 opsi A. Bagian yang bergantung pada skema baru diberi tanda
-**[DBV-507]** (seed D6.5) atau **[DBV-508]** (penanda koreksi dibatalkan); keduanya menunggu persetujuan WS-2 sebelum digabung.
+**[DBV-507]** (seed D6.5) atau **[DBV-508]** (penanda koreksi dibatalkan): **DBV-507 APPROVE WS-2 @`88373f7f`** dan **DBV-508
+APPROVE WS-2 @`f4a423d6`** (24-12-2026; keadaan sebelum koreksi tetap diturunkan dari data yang ada, tanpa kolom snapshot).
 
 Dibekukan sebelum koding (K-55): sisa BE irisan 3 + BE Beranda (`saya/beranda`, K-49), sehingga MAKE-509 murni FE. Acuan: PRD
 §6.1 (baris MAKE-516), §7.7 (menu pegawai, koreksi/pemulihan, job harian), §7.8 (Beranda), §7.12 (notifikasi); prototipe v31
@@ -788,7 +789,11 @@ Selama `mode = koreksi`:
   `cek_keuangan` (0/1). Kunci tahap 6–9 → 422 per kolom. Mengganti `hasil` mengosongkan kunci milik hasil lain.
 - `POST kasus/{id}/dokumen` menerima **DK.1**, **DK.2** (diberi `id_koreksi` koreksi aktif); kode DK di luar mode koreksi → 422
   `errors.kode`. Alasan versi hanya wajib bila koreksi yang sama sudah punya kode itu [I]. **DK.1 wajib bernomor dan bertanggal**
-  untuk hasil `ubah`/`tanggal` (keputusan 13): tanpa itu `selesaikan` → 422 `isian_tidak_konsisten` `errors["DK.1"]`.
+  untuk hasil `ubah`/`tanggal` (keputusan 13): tanpa itu `selesaikan` → 422 `isian_tidak_konsisten` `errors["DK.1"]`. **DK.1 menjadi
+  lampiran SK riwayat hukdis** (keputusan 8 Sahisnu), jadi wajib memenuhi batas lampiran riwayat (maks 5 MB; jpg/jpeg/png/gif/pdf,
+  satu sumber `Hukdis::lampiran()` seperti D5.1 CR-266): saat unggah → 422 `errors.berkas` "Keputusan koreksi (DK.1) akan dilampirkan
+  …"; versi terakhir di luar batas saat `selesaikan` → 422 `isian_tidak_konsisten` `errors["DK.1"]`. Tidak berlaku bila hasil
+  koreksi `batal` (tanpa lampiran baru ke riwayat) [I].
 - Kelengkapan (`kurang`): `dasar`, `hasil`, `id_jenis_hukuman_pengganti` (ubah), `tgl_mulai_benar` (tanggal), ketiga `cek_*`
   dicentang [P `needs()`]; dokumen **DK.1 + DK.2** milik koreksi aktif (`id_koreksi`). Konsistensi (`isian_tidak_konsisten`):
   `tgl_mulai_benar` = tanggal efektif semula; pengganti = jenis yang berlaku; DK.1 tanpa nomor/tanggal (`ubah`/`tanggal`).
@@ -799,7 +804,7 @@ Selama `mode = koreksi`:
     (status 10) lewat `riwayatService->hapus()` (K-24); `dibatalkan` = 1, `mode = normal`, `tahap` 9 (AC-D07.11). Lalu:
     - keputusan **berdampak keuangan dan kasus pernah masuk Tahap 8** (potongan sudah berjalan) → **Tahap 9 jalur pemulihan
       berjalan** (`keadaan = berjalan`, tenggat P08, log tahap 9 baru, daftar periksa dikosongkan) dengan butir wajib tambahan
-      `cek_keuangan` berlabel **"Pengembalian potongan oleh Biro Keuangan"** (`isian.penutupan.cek_label`) + **N12** tipe 4 ke Biro
+      `cek_keuangan` berlabel **"Pengembalian potongan oleh Biro Keuangan (atau konfirmasi tidak ada potongan)"** (`isian.penutupan.cek_label`) + **N12** tipe 4 ke Biro
       Keuangan "potongan yang sudah terealisasi perlu dikembalikan";
     - selain itu → langsung ditutup (`keadaan = selesai`, `dis_penutupan.ditutup_at` = sekarang, nomor arsip tetap/dibentuk).
   - **`ubah`**: `dis_keputusan.id_jenis_hukuman` + snapshot `hk_*` + `dampak_keuangan` dari master pengganti; `tgl_akhir` = efektif +
@@ -809,8 +814,9 @@ Selama `mode = koreksi`:
     langsung dibuka `alasan_buka = koreksi`); riwayat `tmtsk`/`akhir_hukdis` diperbarui.
   - Keputusan 13 (`ubah`/`tanggal`): nilai riwayat **sebelum** koreksi (seluruh kolom, termasuk nomor/tanggal SK, jenis, masa, TMT,
     akhir) tercatat di `audit_logs` (`entity = dis_koreksi_riwayat`, event `update`, `before_json` lengkap, `after_json` = nilai
-    baru); `no_sk`/`tgl_sk` riwayat **diganti nomor/tanggal DK.1**. Riwayat yang baru ditulis Tahap 7 sesudah koreksi (bila belum
-    ada saat koreksi) juga memakai nomor/tanggal DK.1.
+    baru); `no_sk`/`tgl_sk` riwayat **diganti nomor/tanggal DK.1** dan **lampiran SK riwayat diganti berkas DK.1** (keputusan 8;
+    lampiran SK lama dilepas sesudah DK.1 terlampir, metadatanya ikut audit `lampiran_sk`; berkas D5.1 tetap di dokumen kasus) [I].
+    Riwayat yang baru ditulis Tahap 7 sesudah koreksi (bila belum ada saat koreksi) memakai nomor/tanggal **dan berkas** DK.1.
   - `ubah`/`tanggal` → `tahap` 7, `keadaan = berjalan`, `mode = normal`, `batas_tahap` = P08; `dis_penutupan` centang dikosongkan
     dan `ditutup_at` null; `dis_eksekusi.sdm_selesai_at`/`keuangan_selesai_at` null, `periode_seharusnya` dihitung ulang saat
     Tahap 8 dimulai (realisasi lama tetap sebagai isian awal) [I]. Menyelesaikan Tahap 7 lagi **tidak** menulis baris riwayat
@@ -876,8 +882,7 @@ tanpa isi kasus), AC-D08.5–AC-D08.7 (`saya/beranda`), dasar FE AC-D08.1–AC-D
 ### Tahap 9 jalur pemulihan sesudah koreksi batal (keputusan 14)
 
 `isian.penutupan`: `jalur_pemulihan` = true untuk kasus `dibatalkan`; `cek_wajib` = `cek_dokumen`, `cek_pemulihan_nama_baik` +
-`cek_keuangan` bila keputusan berdampak keuangan dan kasus pernah masuk Tahap 8; `cek_label` = `{"cek_keuangan": "Pengembalian
-potongan oleh Biro Keuangan"}` untuk butir itu (objek kosong `{}` bila tidak ada label khusus). Kelengkapan dan `selesaikan` Tahap 9
+`cek_keuangan` bila keputusan berdampak keuangan dan kasus pernah masuk Tahap 8; `cek_label` = `{"cek_keuangan": "Pengembalian potongan oleh Biro Keuangan (atau konfirmasi tidak ada potongan)"}` untuk butir itu (objek kosong `{}` bila tidak ada label khusus). Kelengkapan dan `selesaikan` Tahap 9
 mengikuti `cek_wajib`. Tidak ada kolom baru: memakai `dis_penutupan.cek_keuangan` [I].
 
 ### Kebutuhan skema
@@ -930,7 +935,12 @@ opsi A. Daftar semula (untuk jejak):
 17. Statistik Beranda dikirim sebagai string ("<5" atau angka) dan angka milik sendiri sebagai int; `wbs_url` hanya `https://`.
 18. Job: `--dry-run`/`--tanggal` mengikuti pola `layanan:status-harian`; N11 sekali per kasus per run walau dua baris blokir dibuka.
 
-### Asumsi [I] baru sesudah keputusan Sahisnu (MAKE-516, 24-12-2026; perlu keputusan)
+### Asumsi [I] baru sesudah keputusan Sahisnu (MAKE-516, 24-12-2026)
+
+Status review Sahisnu (24-12-2026): **1 disetujui** dengan label butir pemulihan "Pengembalian potongan oleh Biro Keuangan (atau
+konfirmasi tidak ada potongan)"; **2–7 disetujui**; **8 diubah**: riwayat hukdis sesudah koreksi `ubah`/`tanggal` memakai **berkas
+DK.1** sebagai lampiran SK (bukan salinan D5.1), sejalan dengan nomor/tanggal DK.1, dan DK.1 diperiksa terhadap batas lampiran riwayat
+saat diunggah dan saat koreksi diselesaikan. Daftar semula (untuk jejak):
 
 1. "Potongan sudah terealisasi (Tahap 8 sudah berjalan)" = kasus **pernah memasuki Tahap 8** (ada log tahap 8), bukan hanya bila
    `periode_realisasi` terisi — lebih aman bagi pegawai (Biro Keuangan memeriksa pengembalian).
@@ -944,4 +954,11 @@ opsi A. Daftar semula (untuk jejak):
 7. N11 job harian: tipe 3 ke terlapor (url `/disiplin/keputusan`) dan tipe 4 ke PIC aktif (url `/disiplin/kasus/{id}`); audit
    pembukaan blokir oleh akun sistem integrasi (`audit_logs.entity = dis_blokir`).
 8. Riwayat baru yang ditulis Tahap 7 sesudah koreksi `ubah`/`tanggal` memakai nomor/tanggal DK.1 koreksi selesai terakhir; lampiran
-   SK riwayat tetap salinan D5.1 (DK.1 tidak dilampirkan ke riwayat).
+   SK riwayat tetap salinan D5.1 (DK.1 tidak dilampirkan ke riwayat). → **Diubah** (lihat status review di atas).
+
+### Asumsi [I] sesudah keputusan 8 (MAKE-516, 24-12-2026)
+
+1. Saat koreksi `ubah`/`tanggal` memperbarui riwayat yang sudah ada, **semua lampiran SK (kode 7) baris riwayat itu dilepas** sesudah
+   DK.1 terlampir (jadi riwayat hanya berlampiran SK DK.1); metadata lampiran lama (id, nama, ukuran, ekstensi) ikut `before_json`
+   audit `dis_koreksi_riwayat`. Berkas D5.1 tetap tersimpan di dokumen kasus.
+2. Batas lampiran riwayat untuk DK.1 tidak diperiksa bila hasil koreksi `batal` (riwayat dihapus lunak, tanpa lampiran baru).
