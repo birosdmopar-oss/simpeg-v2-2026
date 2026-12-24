@@ -6,6 +6,7 @@ namespace App\Controllers\Api\Disiplin;
 
 use App\Libraries\Disiplin\AlurKasus;
 use App\Libraries\Disiplin\KasusDisiplin;
+use App\Libraries\Disiplin\KoreksiKasus;
 use CodeIgniter\HTTP\Files\UploadedFile;
 use CodeIgniter\HTTP\ResponseInterface;
 
@@ -57,6 +58,16 @@ final class KasusController extends DisiplinController
     public function bukaKembali(int|string $id): ResponseInterface
     {
         return $this->respondSuccess((new AlurKasus())->bukaKembali($this->akses(), $this->idValid($id), $this->payload()));
+    }
+
+    public function koreksi(int|string $id): ResponseInterface
+    {
+        return $this->respondSuccess((new KoreksiKasus())->mulai($this->akses(), $this->idValid($id), $this->payload()));
+    }
+
+    public function batalKoreksi(int|string $id): ResponseInterface
+    {
+        return $this->respondSuccess((new KoreksiKasus())->batal($this->akses(), $this->idValid($id), $this->payload()));
     }
 
     public function dokumen(int|string $id): ResponseInterface

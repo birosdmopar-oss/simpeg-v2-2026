@@ -94,6 +94,12 @@ class Disiplin extends BaseConfig
     public int $maksKetentuan = 20;
 
     /**
+     * Alamat WBS Kemenpar untuk ajakan melapor di Beranda pegawai (K-49, AC-D08.7; MAKE-516). Diisi lewat env
+     * `disiplin.wbsUrl`; hanya URL `https://` yang dikirim (`KeputusanSaya::urlWbs()`), kosong = tombol nonaktif.
+     */
+    public string $wbsUrl = '';
+
+    /**
      * Peraturan yang dapat dipilih untuk ketentuan yang dilanggar (Tahap 3, jalur Disiplin) => nama lengkap untuk diktum
      * [P `PERN`]. Kode = nilai `dis_ketentuan.peraturan`.
      *

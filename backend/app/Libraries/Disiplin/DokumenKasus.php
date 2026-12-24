@@ -22,6 +22,8 @@ use Config\Disiplin;
  *   (MIME dari isi ≙ ekstensi) — AC-D02.7. Path privat `disiplin/{id_kasus}/{32 hex}.{ext}`, tidak pernah dikirim ke klien.
  * - Versi = versi terakhir (kasus, kode) + 1, dihitung di dalam transaksi sesudah baris kasus dikunci. Versi > 1 wajib
  *   `alasan_versi` = kode alasan kelompok `versi` (K02/K03/K04) yang aktif → selain itu 422 (AC-D02.8). Versi lama tidak dihapus.
+ *   MAKE-516: unggahan terlapor (`diunggah_peran = terlapor`) tidak wajib beralasan (asumsi 8, disetujui); dokumen koreksi DK.*
+ *   (`id_koreksi`) wajib beralasan hanya bila koreksi yang sama sudah punya kode itu [I].
  * - Berkas ditulis sebelum transaksi dan dicatat `PenjagaBerkas`; bila baris tidak jadi tertulis (galat, rollback) berkas dihapus
  *   sehingga tidak ada baris/berkas sisa (AC-D02.7).
  */
@@ -44,11 +46,12 @@ final class DokumenKasus extends LayananDisiplin
 
     /**
      * @param array<string, mixed> $in    `kode`, `nomor?`, `tanggal?` (YYYY-MM-DD), `penandatangan?`, `alasan_versi?`
-     * @param string               $peran `pic` | `terlapor` (`dis_dokumen.diunggah_peran`)
+     * @param string               $peran     `pic` | `terlapor` (`dis_dokumen.diunggah_peran`)
+     * @param int|null             $idKoreksi koreksi FD-21 pemilik dokumen DK.* (`dis_dokumen.id_koreksi`)
      *
      * @return array<string, mixed> dokumen tersimpan (tanpa path)
      */
-    public function simpan(int $idKasus, array $in, ?UploadedFile $berkas, int $oleh, string $peran = 'pic'): array
+    public function simpan(int $idKasus, array $in, ?UploadedFile $berkas, int $oleh, string $peran = 'pic', ?int $idKoreksi = null): array
     {
         $errors = [];
         $kode   = self::teksDari($in, 'kode', $errors);
@@ -77,7 +80,7 @@ final class DokumenKasus extends LayananDisiplin
             $errors['penandatangan'] = "Penandatangan maksimal {$this->config->maksPenandatangan} karakter.";
         }
 
-        if (! isset($errors['kode']) && $this->versiTerakhir($idKasus, $kode) > 0) {
+        if (! isset($errors['kode']) && $peran === 'pic' && $this->versiSebelumnya($idKasus, $kode, $idKoreksi) > 0) {
             $this->periksaAlasan($alasan, $errors);
         } elseif (! isset($errors['alasan_versi']) && $alasan !== '') {
             $this->periksaAlasan($alasan, $errors);
@@ -108,12 +111,12 @@ final class DokumenKasus extends LayananDisiplin
         $penjaga->catat($path, 'dis_dokumen', 'path');
 
         try {
-            $id = (int) $this->dalamTransaksi(function () use ($idKasus, $kode, $nomor, $tgl, $ttd, $alasan, $hasil, $ekstensi, $path, $oleh, $peran): int {
+            $id = (int) $this->dalamTransaksi(function () use ($idKasus, $kode, $nomor, $tgl, $ttd, $alasan, $hasil, $ekstensi, $path, $oleh, $peran, $idKoreksi): int {
                 $this->kunci('dis_kasus', 'id_kasus', [$idKasus]);
                 $versi = $this->versiTerakhir($idKasus, $kode) + 1;
 
                 // Balapan dua unggah pertama: yang kedua menjadi versi 2 dan tetap wajib beralasan (AC-D02.8).
-                if ($versi > 1 && $alasan === '') {
+                if ($peran === 'pic' && $alasan === '' && $this->versiSebelumnya($idKasus, $kode, $idKoreksi) > 0) {
                     throw self::galatKode('alasan_versi_wajib', self::PESAN_ALASAN_VERSI, 'alasan_versi');
                 }
 
@@ -121,10 +124,11 @@ final class DokumenKasus extends LayananDisiplin
                     'id_kasus'       => $idKasus,
                     'kode'           => $kode,
                     'versi'          => $versi,
+                    'id_koreksi'     => $idKoreksi,
                     'nomor'          => $nomor === '' ? null : $nomor,
                     'tanggal'        => $tgl === '' ? null : $tgl,
                     'penandatangan'  => $ttd === '' ? null : $ttd,
-                    'kode_alasan'    => $versi > 1 ? $alasan : null,
+                    'kode_alasan'    => $versi > 1 && $alasan !== '' ? $alasan : null,
                     'path'           => $path,
                     'nama_berkas'    => $hasil['nama_tampil'],
                     'ukuran'         => $hasil['ukuran'],
@@ -219,6 +223,16 @@ final class DokumenKasus extends LayananDisiplin
     private function versiTerakhir(int $idKasus, string $kode): int
     {
         return (int) ($this->db->table('dis_dokumen')->selectMax('versi', 'v')->where('id_kasus', $idKasus)->where('kode', $kode)->get()->getRow('v') ?? 0);
+    }
+
+    /** Jumlah versi pembanding alasan versi: seluruh kasus, atau hanya koreksi `$idKoreksi` untuk dokumen DK.* (MAKE-516). */
+    private function versiSebelumnya(int $idKasus, string $kode, ?int $idKoreksi): int
+    {
+        if ($idKoreksi === null) {
+            return $this->versiTerakhir($idKasus, $kode);
+        }
+
+        return $this->db->table('dis_dokumen')->where('id_kasus', $idKasus)->where('kode', $kode)->where('id_koreksi', $idKoreksi)->countAllResults();
     }
 
     /**

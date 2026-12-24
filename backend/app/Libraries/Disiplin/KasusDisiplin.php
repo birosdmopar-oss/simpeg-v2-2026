@@ -224,7 +224,8 @@ final class KasusDisiplin extends LayananDisiplin
 
         $alur  = new AlurKasus($this->db, $this->config);
         $isian = ['verifikasi' => $alur->isianVerifikasi($id)] + (new PemeriksaanKeputusan($this->db, $this->config))->isian($kasus)
-            + (new PenyampaianPenutupan($this->db, $this->config))->isian($kasus);
+            + (new PenyampaianPenutupan($this->db, $this->config))->isian($kasus)
+            + (new KoreksiKasus($this->db, $this->config))->isian($id);
 
         return [
             'kasus'                => $this->kasusPic($kasus),
@@ -318,7 +319,18 @@ final class KasusDisiplin extends LayananDisiplin
         $kode  = is_string($in['kode'] ?? null) ? trim($in['kode']) : '';
         $jenis = $this->db->table('dis_jenis_dokumen')->where('kode', $kode)->where('status', self::STATUS_AKTIF)->get()->getRowArray();
 
-        if (is_array($jenis) && ($jenis['tahap'] === null || (int) $jenis['tahap'] > (int) $kasus['tahap'] || ! in_array($jenis['jalur'], ['semua', $kasus['jalur']], true)
+        // MAKE-516: dokumen koreksi DK.* (tahap NULL) hanya selama koreksi/pemulihan berjalan, ditautkan ke koreksi aktif.
+        if (is_array($jenis) && $jenis['tahap'] === null) {
+            $koreksi = (string) $kasus['mode'] === 'koreksi' ? (new KoreksiKasus($this->db, $this->config))->aktif($id) : null;
+
+            if ($koreksi === null) {
+                throw ValidationException::forField('kode', 'Dokumen koreksi hanya dapat diunggah selama koreksi/pemulihan berjalan.');
+            }
+
+            return (new DokumenKasus($this->db, $this->config, $this->storage()))->simpan($id, $in, $berkas, (int) $akses->idPengguna, 'pic', (int) $koreksi['id_koreksi']);
+        }
+
+        if (is_array($jenis) && ((int) $jenis['tahap'] > (int) $kasus['tahap'] || ! in_array($jenis['jalur'], ['semua', $kasus['jalur']], true)
             || ($kode === self::DOKUMEN_SURAT_TUGAS && (int) $kasus['tahap'] > 3))) {
             throw ValidationException::forField('kode', 'Dokumen ini tidak dapat diunggah pada tahap kasus saat ini.');
         }

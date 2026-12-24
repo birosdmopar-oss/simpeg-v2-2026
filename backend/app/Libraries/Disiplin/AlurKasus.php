@@ -27,6 +27,7 @@ use App\Models\Disiplin\DisVerifikasiModel;
  *   dilepas, dokumen lama tetap sebagai riwayat versi (FD-20).
  * - Setiap perpindahan menutup baris `dis_tahap_log` tahap lama (hari kerja, lewat) dan membuka yang baru (batas = P02 untuk
  *   Tahap 5, P08 untuk tahap lain; AC-D05.8).
+ * - MAKE-516: selama `mode = koreksi`, `isian()`, `kelengkapan()`, dan `selesaikan()` milik `KoreksiKasus` (FD-21).
  */
 final class AlurKasus extends LayananDisiplin
 {
@@ -65,7 +66,9 @@ final class AlurKasus extends LayananDisiplin
         $this->dalamTransaksi(function () use ($id, $in, $tahapKlien, $oleh): void {
             $k = $this->kunciKasus($id, $tahapKlien);
 
-            if ((int) $k['tahap'] === 1) {
+            if ((string) $k['mode'] === 'koreksi') {
+                (new KoreksiKasus($this->db, $this->config))->simpan($k, $in);
+            } elseif ((int) $k['tahap'] === 1) {
                 $this->simpanTahap1($k, $in);
             } elseif ((int) $k['tahap'] === 2) {
                 $this->simpanTahap2($k, $in);
@@ -93,8 +96,9 @@ final class AlurKasus extends LayananDisiplin
         $tahapKlien = $this->tahapKlien($in, true);
         $oleh       = (int) $akses->idPengguna;
         $akhir      = new PenyampaianPenutupan($this->db, $this->config);
+        $koreksi    = new KoreksiKasus($this->db, $this->config);
 
-        $this->dalamTransaksi(function () use ($id, $tahapKlien, $oleh, $akhir): void {
+        $this->dalamTransaksi(function () use ($id, $tahapKlien, $oleh, $akhir, $koreksi): void {
             $k     = $this->kunciKasus($id, $tahapKlien);
             $tahap = (int) $k['tahap'];
             $cek   = $this->kelengkapan($k);
@@ -108,6 +112,12 @@ final class AlurKasus extends LayananDisiplin
             }
 
             $hariIni = self::hariIni();
+
+            if ((string) $k['mode'] === 'koreksi') {
+                $koreksi->selesaikan($k, $oleh);
+
+                return;
+            }
 
             if ($tahap > self::TAHAP_KEPUTUSAN) {
                 $this->selesaikanAkhir($k, $akhir, $hariIni, $oleh);
@@ -139,6 +149,8 @@ final class AlurKasus extends LayananDisiplin
         if ($akhir->push() !== []) {
             service('notifikasiLayanan')->enqueuePush($akhir->push());
         }
+
+        $koreksi->notif()->enqueue();
 
         return (new KasusDisiplin($this->db, $this->config))->detail($akses, $id);
     }
@@ -240,6 +252,10 @@ final class AlurKasus extends LayananDisiplin
      */
     public function kelengkapan(array $k): array
     {
+        if ((string) ($k['mode'] ?? 'normal') === 'koreksi') {
+            return (new KoreksiKasus($this->db, $this->config))->kelengkapan($k);
+        }
+
         $isian = [];
         $galat = [];
         $wajib = [];
@@ -652,7 +668,8 @@ final class AlurKasus extends LayananDisiplin
         $this->kunci('dis_kasus', 'id_kasus', [$id]);
         $k = (array) $this->db->table('dis_kasus')->where('id_kasus', $id)->get()->getRowArray();
 
-        if ($wajibBerjalan && ($k['keadaan'] !== 'berjalan' || $k['mode'] !== 'normal')) {
+        // MAKE-516: kasus `mode = koreksi` tetap berjalan; isian/penyelesaiannya dialihkan ke `KoreksiKasus` oleh pemanggil.
+        if ($wajibBerjalan && $k['keadaan'] !== 'berjalan') {
             throw KasusDisiplin::galatTahapBerubah();
         }
 

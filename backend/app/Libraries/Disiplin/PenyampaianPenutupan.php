@@ -32,7 +32,11 @@ use RuntimeException;
  * - Tahap 7: riwayat hukdis ditulis lewat `riwayatService` dalam transaksi yang sama (FD-13, K-26); gagal → 422 `riwayat_gagal`
  *   dan tahap tidak berpindah (AC-D07.7). Lanjut Tahap 8 bila berdampak keuangan, selain itu Tahap 9 (AC-D07.8).
  * - Tahap 8: periode seharusnya dari P09 (AC-D07.9), periode realisasi, nilai potongan, alasan terlambat + D8.1, D8.2.
- * - Tahap 9: daftar periksa rekonsiliasi + pencocokan otomatis; selesai → keadaan `selesai` + nomor arsip.
+ * - Tahap 9: daftar periksa rekonsiliasi + pencocokan otomatis; selesai → keadaan `selesai` + nomor arsip. MAKE-516: kasus yang
+ *   dibatalkan lewat koreksi FD-21 = jalur pemulihan; bila berdampak keuangan dan sudah masuk Tahap 8, butir `cek_keuangan` wajib
+ *   berlabel "Pengembalian potongan oleh Biro Keuangan" (keputusan 14 Sahisnu).
+ * - MAKE-516: Tahap 7 sesudah koreksi `ubah`/`tanggal` tidak menulis riwayat baru bila baris riwayat modul masih aktif (sudah
+ *   diperbarui saat koreksi); riwayat yang baru ditulis sesudah koreksi memakai nomor/tanggal DK.1 sebagai SK (keputusan 13).
  *
  * Notifikasi ditulis di dalam transaksi (`kirim()`); id `inbox_msg` dikumpulkan di `push()` untuk di-enqueue pemanggil sesudah
  * commit (AC-D07.13). Isi notifikasi tanpa isi kasus (BPD-8).
@@ -722,7 +726,18 @@ final class PenyampaianPenutupan extends LayananDisiplin
         $kp  = $this->keputusan($id);
         $py  = $this->penyampaian($id);
         $nip = (string) $k['nip_terlapor'];
+        $e   = $this->eksekusi($id);
+        $now = self::sekarang();
 
+        // MAKE-516 (asumsi 13): sesudah koreksi `ubah`/`tanggal` baris riwayat modul sudah diperbarui; tidak ditulis ulang.
+        if ($e !== null && $e['id_riwayat_hukdis'] !== null
+            && $this->db->table('riwayat_hukdis')->where('id_riwayat_hukdis', (int) $e['id_riwayat_hukdis'])->where('status', 1)->countAllResults() > 0) {
+            (new DisEksekusiModel($this->db))->update($id, ['sdm_selesai_at' => $now, 'updated_at' => $now]);
+
+            return (int) $kp['hk_berdampak_keuangan'] === 1 ? 8 : 9;
+        }
+
+        $sk = (new KoreksiKasus($this->db, $this->config))->skKoreksi($id);
         $jh = $this->db->table('dis_jenis_hukuman j')->select('j.id_jenis_hukdis, h.id_tingkat_hukdis')
             ->join('jenis_hukdis h', 'h.id_jenis_hukdis = j.id_jenis_hukdis', 'inner')
             ->where('j.id_jenis_hukuman', (int) $kp['id_jenis_hukuman'])->get()->getRowArray();
@@ -741,8 +756,8 @@ final class PenyampaianPenutupan extends LayananDisiplin
             'id_jenis_hukdis'   => (int) $jh['id_jenis_hukdis'],
             'id_pangkat'        => $pangkat === null ? null : (int) $pangkat,
             'tmtsk'             => (string) $py['tgl_efektif'],
-            'no_sk'             => (string) $kp['nomor'],
-            'tgl_sk'            => (string) $kp['tanggal'],
+            'no_sk'             => $sk['nomor'] ?? (string) $kp['nomor'],
+            'tgl_sk'            => $sk['tanggal'] ?? (string) $kp['tanggal'],
             'masa_hukuman'      => $masa > 0 ? HukumanDisiplin::masaTeks($masa) : self::MASA_TANPA,
             'akhir_hukdis'      => $py['tgl_akhir'] ?? '',
             'aturan_dilanggar'  => self::potong(trim($diktum) !== '' ? $diktum : (string) $kp['hk_dasar']),
@@ -769,7 +784,6 @@ final class PenyampaianPenutupan extends LayananDisiplin
             @unlink($sementara['path']);
         }
 
-        $now = self::sekarang();
         (new DisEksekusiModel($this->db))->update($id, [
             'id_riwayat_hukdis'  => (int) $baris['id_riwayat_hukdis'],
             'riwayat_ditulis_at' => $now,
@@ -949,7 +963,7 @@ final class PenyampaianPenutupan extends LayananDisiplin
         $p     = $this->db->table('dis_penutupan')->where('id_kasus', $id)->get()->getRowArray() ?? [];
         $isian = [];
 
-        foreach ($this->pulih($id) ? self::CEK_PULIH : self::CEK_HUKUMAN as $kolom) {
+        foreach ($this->cekWajib($id) as $kolom) {
             if ((int) ($p[$kolom] ?? 0) !== 1) {
                 $isian[] = $kolom;
             }
@@ -1116,10 +1130,12 @@ final class PenyampaianPenutupan extends LayananDisiplin
 
         return $cek + [
             'jalur_pemulihan' => $pulih,
-            'cek_wajib'       => $pulih ? self::CEK_PULIH : self::CEK_HUKUMAN,
-            'catatan'         => $p['catatan'],
-            'ditutup_pada'    => self::iso($p['ditutup_at']),
-            'pencocokan'      => [
+            'cek_wajib'       => $this->cekWajib($id),
+            // MAKE-516 (keputusan 14): label butir yang berbeda dari bawaan FE.
+            'cek_label'    => $this->pengembalianPotongan($id) ? ['cek_keuangan' => KoreksiKasus::LABEL_PENGEMBALIAN] : (object) [],
+            'catatan'      => $p['catatan'],
+            'ditutup_pada' => self::iso($p['ditutup_at']),
+            'pencocokan'   => [
                 'jenis_hukuman'   => $pulih ? null : $kp['hk_nama'],
                 'nomor_keputusan' => $kp['nomor'] ?? null,
                 'riwayat'         => is_array($rwy) ? [
@@ -1157,9 +1173,42 @@ final class PenyampaianPenutupan extends LayananDisiplin
 
     // ------------------------------------------------------------------ Bantuan
 
-    /** Jalur pemulihan nama baik: hasil tidak terbukti atau putusan Mencabut/Membatalkan. */
+    /**
+     * Daftar periksa wajib Tahap 9 per jalur (MAKE-516: + `cek_keuangan` untuk pengembalian potongan sesudah koreksi batal).
+     *
+     * @return list<string>
+     */
+    private function cekWajib(int $id): array
+    {
+        if (! $this->pulih($id)) {
+            return self::CEK_HUKUMAN;
+        }
+
+        return $this->pengembalianPotongan($id) ? [...self::CEK_PULIH, 'cek_keuangan'] : self::CEK_PULIH;
+    }
+
+    /** Kasus dibatalkan lewat koreksi FD-21 yang keputusannya berdampak keuangan dan sudah masuk Tahap 8 (keputusan 14) [I]. */
+    private function pengembalianPotongan(int $id): bool
+    {
+        if (! $this->dibatalkan($id) || (int) ($this->keputusan($id)['hk_berdampak_keuangan'] ?? 0) !== 1) {
+            return false;
+        }
+
+        return (new KoreksiKasus($this->db, $this->config))->pernahTahap8($id);
+    }
+
+    private function dibatalkan(int $id): bool
+    {
+        return $this->db->table('dis_kasus')->where('id_kasus', $id)->where('dibatalkan', 1)->countAllResults() > 0;
+    }
+
+    /** Jalur pemulihan nama baik: hasil tidak terbukti, putusan Mencabut/Membatalkan, atau dibatalkan lewat koreksi (MAKE-516). */
     private function pulih(int $id): bool
     {
+        if ($this->dibatalkan($id)) {
+            return true;
+        }
+
         $kp = $this->keputusan($id);
 
         if (($kp['hasil'] ?? null) !== 'terbukti') {

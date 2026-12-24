@@ -9,7 +9,8 @@ use CodeIgniter\Router\RouteCollection;
  * Route modul Disiplin Terintegrasi (MAKE-503 fondasi, MAKE-504 kasus Tahap 1–2; PRD Disiplin v1.1 §6.1). Dimuat lewat Config\Routing::$routeFiles. Filter
  * `jwt` di level grup; `role:*` per route = gerbang kasar: `saya` role 1–7; endpoint petugas (P/K) role 2 (K-19 = A, peran aktif
  * dicek di service, BPD-1); Pengaturan "A (GET juga P)" role 1 dan 2; tulis Pengaturan role 1. Route literal didaftarkan sebelum
- * `(:num)`. Kontrak: Controllers/Api/Disiplin/README.md.
+ * `(:num)`. MAKE-516: menu pegawai `saya/*` role 2/6/7 (`Role::UL_PEGAWAI`, NIP pegawai dicek service). Kontrak:
+ * Controllers/Api/Disiplin/README.md.
  *
  * @var RouteCollection $routes
  */
@@ -19,7 +20,18 @@ $routes->group('api/v1/disiplin', ['namespace' => 'App\Controllers\Api\Disiplin'
     $adminAtauP = ['filter' => Role::filter(Role::SUPER_ADMIN, Role::PEGAWAI)];
     $admin      = ['filter' => Role::filter(Role::SUPER_ADMIN)];
 
+    $pegawai = ['filter' => Role::filter(...Role::UL_PEGAWAI)];
+
     $routes->get('saya', 'SayaController::index', $semua);
+
+    // Menu pegawai (MAKE-516): Keputusan Saya, pengajuan upaya administratif, Beranda, Koreksi Data.
+    $routes->get('saya/keputusan', 'KeputusanSayaController::index', $pegawai);
+    $routes->post('saya/keputusan/(:num)/dilihat', 'KeputusanSayaController::dilihat/$1', $pegawai);
+    $routes->get('saya/keputusan/(:num)/dokumen/(:num)/berkas', 'KeputusanSayaController::berkas/$1/$2', $pegawai);
+    $routes->post('saya/keputusan/(:num)/upaya-administratif', 'KeputusanSayaController::upaya/$1', $pegawai);
+    $routes->get('saya/beranda', 'KeputusanSayaController::beranda', $pegawai);
+    $routes->get('saya/koreksi-data', 'KeputusanSayaController::koreksiData', $pegawai);
+    $routes->post('saya/koreksi-data', 'KeputusanSayaController::ajukanKoreksiData', $pegawai);
     $routes->get('referensi', 'ReferensiController::index', $petugas);
     $routes->get('pegawai', 'PegawaiController::index', $petugas);
     $routes->get('pegawai/(:segment)', 'PegawaiController::show/$1', $petugas);
@@ -36,6 +48,13 @@ $routes->group('api/v1/disiplin', ['namespace' => 'App\Controllers\Api\Disiplin'
     $routes->get('kasus/(:num)/riwayat', 'KasusController::riwayat/$1', $petugas);
     $routes->get('kasus/(:num)/pelapor', 'KasusController::pelapor/$1', $petugas);
     $routes->post('kasus/(:num)/buka-kembali', 'KasusController::bukaKembali/$1', $petugas);
+    $routes->post('kasus/(:num)/koreksi', 'KasusController::koreksi/$1', $petugas);
+    $routes->post('kasus/(:num)/koreksi/batal', 'KasusController::batalKoreksi/$1', $petugas);
+
+    // Koreksi Data (MAKE-516): penanganan PIC.
+    $routes->get('koreksi-data', 'KoreksiDataController::index', $petugas);
+    $routes->get('koreksi-data/(:num)/bukti', 'KoreksiDataController::bukti/$1', $petugas);
+    $routes->post('koreksi-data/(:num)/selesai', 'KoreksiDataController::selesai/$1', $petugas);
 
     // Pengaturan (MAKE-503): petugas dan peran.
     $routes->get('pengaturan/petugas/kandidat', 'PetugasController::kandidat', $admin);
