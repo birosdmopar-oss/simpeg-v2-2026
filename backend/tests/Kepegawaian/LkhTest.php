@@ -245,10 +245,17 @@ final class LkhTest extends DatabaseTestCase
         $this->assertSame(1, $this->svc()->proses($this->atasan, $a['id'], 'setujui', null)['status']);
         $this->assertSame(2, $this->svc()->proses($this->atasan, $b['id'], 'tolak', 'Tidak sesuai')['status']);
 
-        // Disetujui: pegawai tidak bisa ubah/hapus; Ditolak tidak tampil di daftar pegawai.
+        // Disetujui: pegawai tidak bisa ubah/hapus. CR-384: Ditolak tampil beserta alasannya, hanya baca (juga untuk role 1).
         $this->assertStatusApi(403, fn () => $this->svc()->ubah($this->pegawai, $a['id'], ['kegiatan' => [$this->baris('08:00')]]));
         $this->assertStatusApi(403, fn () => $this->svc()->hapus($this->pegawai, $a['id']));
-        $this->assertSame([$a['id']], array_column($this->svc()->daftar($this->pegawai)['items'], 'id'));
+        $items = array_column($this->svc()->daftar($this->pegawai)['items'], null, 'id');
+        $this->assertEqualsCanonicalizing([$a['id'], $b['id']], array_keys($items));
+        $this->assertSame([2, 'Tidak sesuai', ['ubah' => false, 'hapus' => false, 'proses' => false]], [$items[$b['id']]['status'], $items[$b['id']]['catatan'], $items[$b['id']]['aksi']]);
+
+        foreach ([$this->pegawai, $this->aktor(Role::SUPER_ADMIN)[1]] as $siapa) {
+            $this->assertStatusApi(403, fn () => $this->svc()->ubah($siapa, $b['id'], ['kegiatan' => [$this->baris('08:00')]]));
+            $this->assertStatusApi(403, fn () => $this->svc()->hapus($siapa, $b['id']));
+        }
     }
 
     /**
@@ -445,10 +452,10 @@ final class LkhTest extends DatabaseTestCase
         $dihapus = $this->tambah($this->pegawai, '2026-10-12')['id'];
         $this->db->table('riwayat_lckh')->where('id_riwayat_lckh', $dihapus)->update(['status' => LkhService::DIHAPUS]);
 
-        // Daftar pegawai: Revisi, Menunggu, lalu Disetujui; Ditolak dan Dihapus tidak tampil.
+        // Daftar pegawai: Revisi, Menunggu, lalu Disetujui dan Ditolak menurut tanggal turun (CR-384); Dihapus tidak tampil.
         $daftar = $this->svc()->daftar($this->pegawai);
-        $this->assertSame([$revisi, $menunggu, $setuju], array_column($daftar['items'], 'id'));
-        $this->assertSame(3, $daftar['meta']['total']);
+        $this->assertSame([$revisi, $menunggu, $ditolak, $setuju], array_column($daftar['items'], 'id'));
+        $this->assertSame(4, $daftar['meta']['total']);
         $this->assertSame(['id', 'nip', 'nama', 'unit', 'satker', 'tgl_laporan', 'nip_atasan', 'nama_atasan', 'status', 'catatan', 'jumlah', 'aksi'], array_keys($daftar['items'][0]));
         $this->assertSame(2, $daftar['items'][0]['jumlah'], 'jumlah kegiatan terisi dari kolom kegiatan (baris kosong tidak dihitung)');
 

@@ -109,13 +109,14 @@ final class LkhService implements LkhServiceInterface
         $nip              = $this->nipSasaran($auth, $filter['nip'] ?? null, false);
         [$page, $perPage] = $this->halaman(ListQuery::from($filter, ['page', 'per_page']));
 
-        $builder = $this->db()->table('riwayat_lckh')->where('nip', $nip)->whereIn('status', self::STATUS_AKTIF_DAFTAR);
+        $builder = $this->db()->table('riwayat_lckh')->where('nip', $nip)->whereIn('status', self::STATUS_TAMPIL);
         $total   = $builder->countAllResults(false);
         $builder->select(self::KOLOM_DAFTAR);
-        // Legacy list(): Revisi lalu Menunggu (tanggal naik), lalu Disetujui (tanggal turun).
+        // Legacy list(): Revisi lalu Menunggu (tanggal naik), lalu Disetujui (tanggal turun). [V2] CR-384 (keputusan Horii
+        // 25-12-2026): Ditolak ikut tampil bersama Disetujui, hanya baca, supaya pegawai bisa membaca alasannya.
         $rows = $builder
             ->orderBy('CASE status WHEN 3 THEN 0 WHEN 0 THEN 1 ELSE 2 END', 'ASC', false)
-            ->orderBy('CASE WHEN status = 1 THEN NULL ELSE tgl_laporan END', 'ASC', false)
+            ->orderBy('CASE WHEN status IN (1, 2) THEN NULL ELSE tgl_laporan END', 'ASC', false)
             ->orderBy('tgl_laporan', 'DESC')
             ->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
 
@@ -707,6 +708,11 @@ final class LkhService implements LkhServiceInterface
         if (in_array($auth->role(), Role::UL_PEGAWAI, true) && (int) $row['status'] === self::DISETUJUI) {
             throw new ForbiddenException('Laporan kerja harian yang sudah disetujui tidak dapat diubah atau dihapus.');
         }
+
+        // CR-384: Ditolak bersifat final. Tanggalnya boleh dipakai LKH baru, jadi mengaktifkannya lagi bisa membuat LKH ganda.
+        if ((int) $row['status'] === self::DITOLAK) {
+            throw new ForbiddenException('Laporan kerja harian yang ditolak tidak dapat diubah atau dihapus. Buat laporan baru untuk tanggal tersebut.');
+        }
     }
 
     /**
@@ -839,9 +845,9 @@ final class LkhService implements LkhServiceInterface
             'catatan'     => $r['catatan'],
             'jumlah'      => count($kegiatan),
             'aksi'        => [
-                'ubah' => $kelola && ! ($pegawai && $status === self::DISETUJUI)
+                'ubah' => $kelola && $status !== self::DITOLAK && ! ($pegawai && $status === self::DISETUJUI)
                     && ! ($r['tgl_laporan'] < LkhAturan::batasUbah($hariIni) && in_array($status, [0, 1, 3], true)),
-                'hapus' => $kelola && ! ($status === self::DISETUJUI && $auth->role() !== Role::SUPER_ADMIN)
+                'hapus' => $kelola && $status !== self::DITOLAK && ! ($status === self::DISETUJUI && $auth->role() !== Role::SUPER_ADMIN)
                     && ! ($r['tgl_laporan'] <= LkhAturan::batasHapus($hariIni) && in_array($status, [0, 1], true)),
                 'proses' => $saya !== '' && (string) $r['nip_atasan'] === $saya && $status === self::MENUNGGU,
             ],

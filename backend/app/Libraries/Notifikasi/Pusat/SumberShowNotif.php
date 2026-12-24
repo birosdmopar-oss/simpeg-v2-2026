@@ -39,7 +39,7 @@ final class SumberShowNotif implements SumberDaftar
     /**
      * CR-159 (C-01): bentuk kolom tabel sumber ditetapkan di sini, bukan lewat introspeksi skema per request (dulu 17
      * `tableExists` + 17 `SHOW COLUMNS` per poll lonceng). Semua tabel sumber punya `nip`, `status`, `show_notif`,
-     * `notif_date`, dan `reason_note`, KECUALI kunci di bawah (LKH: waktu = `updated_at` [K `LN:3990`], tanpa alasan).
+     * `notif_date`, dan `reason_note`, KECUALI kunci di bawah (LKH: waktu = `updated_at` [K `LN:3990`], alasan = `catatan`, CR-384).
      * Tabelnya dibuat migration yang sudah ada di `main`; kecocokan dengan skema dijaga `SumberShowNotifSkemaTest`.
      */
     public const TANPA_NOTIF_DATE = ['lkh'];
@@ -47,7 +47,7 @@ final class SumberShowNotif implements SumberDaftar
     public const TANPA_REASON_NOTE = ['lkh'];
 
     /**
-     * @var array<string, array{tabel: string, pk: string, status: string, waktu: string, alasan: ?string, hapus: bool, label: string, url: string}>|null
+     * @var array<string, array{tabel: string, pk: string, status: string, waktu: string, alasan: string, hapus: bool, label: string, url: string}>|null
      */
     private ?array $definisi = null;
 
@@ -125,7 +125,7 @@ final class SumberShowNotif implements SumberDaftar
         foreach ($this->kunci($auth) as $k) {
             $d    = $this->definisi()[$k];
             $rows = $this->builder($k, $nip, $hanyaBelumDibaca)
-                ->select("{$d['pk']} AS id, nip, {$d['status']} AS status_baris, show_notif, {$d['waktu']} AS waktu" . ($d['alasan'] === null ? '' : ", {$d['alasan']} AS alasan"))
+                ->select("{$d['pk']} AS id, nip, {$d['status']} AS status_baris, show_notif, {$d['waktu']} AS waktu, {$d['alasan']} AS alasan")
                 ->orderBy($d['waktu'], 'DESC')->orderBy($d['pk'], 'DESC')->limit($batas)->get()->getResultArray();
 
             foreach ($rows as $r) {
@@ -136,7 +136,7 @@ final class SumberShowNotif implements SumberDaftar
                     'judul'         => $d['label'],
                     'keterangan'    => $status === null ? $d['label'] : "{$d['label']} {$this->kecil($status)}.",
                     'status_label'  => $status,
-                    'reason_note'   => isset($r['alasan']) && trim((string) $r['alasan']) !== '' ? (string) $r['alasan'] : null,
+                    'reason_note'   => trim((string) ($r['alasan'] ?? '')) !== '' ? (string) $r['alasan'] : null,
                     'url_fe'        => str_replace('{nip}', rawurlencode((string) $r['nip']), $d['url']),
                     'dibaca'        => (int) $r['show_notif'] !== 1,
                     'waktu'         => (string) ($r['waktu'] ?? ''),
@@ -207,7 +207,7 @@ final class SumberShowNotif implements SumberDaftar
      * Definisi tabel per kunci dari registry + konstanta (CR-159: tanpa kueri metadata). Kolom waktu = `notif_date`, kecuali
      * {@see self::TANPA_NOTIF_DATE} → `updated_at` (LKH legacy: `updated_at`, `LN:3990`).
      *
-     * @return array<string, array{tabel: string, pk: string, status: string, waktu: string, alasan: ?string, hapus: bool, label: string, url: string}>
+     * @return array<string, array{tabel: string, pk: string, status: string, waktu: string, alasan: string, hapus: bool, label: string, url: string}>
      */
     private function definisi(): array
     {
@@ -237,7 +237,7 @@ final class SumberShowNotif implements SumberDaftar
         foreach ($calon as $kunci => $c) {
             $hasil[$kunci] = $c + [
                 'waktu'  => in_array($kunci, self::TANPA_NOTIF_DATE, true) ? 'updated_at' : 'notif_date',
-                'alasan' => in_array($kunci, self::TANPA_REASON_NOTE, true) ? null : 'reason_note',
+                'alasan' => in_array($kunci, self::TANPA_REASON_NOTE, true) ? 'catatan' : 'reason_note',
                 'hapus'  => true,
             ];
         }

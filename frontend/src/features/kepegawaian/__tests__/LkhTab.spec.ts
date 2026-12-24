@@ -74,6 +74,17 @@ beforeEach(() => {
 })
 
 describe('LkhTab', () => {
+  it('LKH Ditolak menampilkan alasan dan tidak punya aksi (CR-384)', async () => {
+    svc.list.mockResolvedValue({
+      items: [baris(5, { status: 2, catatan: 'Output belum sesuai', aksi: { ubah: false, hapus: false, proses: false } })],
+      meta: { page: 1, per_page: 20, total: 1 },
+    })
+    const wrapper = await mountTab()
+    expect(wrapper.text()).toContain('Catatan: Output belum sesuai')
+    expect(wrapper.text()).toContain('Ditolak')
+    expect(wrapper.find('button[aria-label^="Aksi untuk"]').attributes('disabled')).toBeDefined()
+  })
+
   it('memuat LKH pegawai tab; ⋮ mengikuti aksi server (PDF hanya Disetujui)', async () => {
     const w = await mountTab()
     expect(svc.list).toHaveBeenCalledWith({ page: 1, per_page: 20, nip: NIP })
