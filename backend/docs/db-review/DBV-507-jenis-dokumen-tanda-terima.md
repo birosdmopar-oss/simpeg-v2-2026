@@ -86,9 +86,9 @@ UPDATE dis_jenis_dokumen SET nama = 'Salinan surat keberatan/banding dan tanda t
 
 | Cek | Hasil |
 |---|---|
-| `SkemaJenisDokumenTandaTerimaTest` (seed sesudah up: D6.5 tahap 6/semua/status 1, urutan tampil D6.1..D6.5, nama D6.2 baru, 24 baris; up() kedua ditolak; down() ditolak bila D6.5 dipakai; siklus down()/up(); nama D6.2 buatan Super Admin tidak ditimpa up()/down()) | ⏳ CI |
-| `SkemaDisiplinTest`, `PengaturanDisiplinTest` (24 jenis dokumen) dan siklus DBV-501..506 | ⏳ CI |
-| MySQL 8.0 dan MariaDB 10.4 (workflow quality gate) | ⏳ CI |
+| `SkemaJenisDokumenTandaTerimaTest` (seed sesudah up: D6.5 tahap 6/semua/status 1, urutan tampil D6.1..D6.5, nama D6.2 baru, 24 baris; up() kedua ditolak; down() ditolak bila D6.5 dipakai; siklus down()/up(); nama D6.2 buatan Super Admin tidak ditimpa up()/down()) | ✅ lolos (run 51569975391 @`f4a423d6`; ulang bersama kode MAKE-516 run 51574529925 @`cab81b1d`) |
+| `SkemaDisiplinTest`, `PengaturanDisiplinTest` (24 jenis dokumen) dan siklus DBV-501..506 | ✅ lolos (run 51569975391 @`f4a423d6`; ulang bersama kode MAKE-516 run 51574529925 @`cab81b1d`) |
+| MySQL 8.0 dan MariaDB 10.4 (workflow quality gate) | ✅ lolos (run 51569975391 @`f4a423d6`; ulang bersama kode MAKE-516 run 51574529925 @`cab81b1d`) |
 
 ## 7. Checklist DB Validator
 
@@ -96,4 +96,4 @@ UPDATE dis_jenis_dokumen SET nama = 'Salinan surat keberatan/banding dan tanda t
 - [ ] Nama D6.2 → "Salinan surat keberatan/banding" hanya bila masih nilai seed; nama buatan Super Admin tidak ditimpa.
 - [ ] up() fail-closed bila D6.5 sudah ada; down() fail-closed bila D6.5 dipakai; keduanya satu transaksi.
 - [ ] Migration seed DBV-501 tidak diedit; urutan versi benar.
-- [ ] CI hijau di MySQL 8.0 dan MariaDB 10.4.
+- [ ] CI hijau di MySQL 8.0 dan MariaDB 10.4 (developer: run 51569975391 ✅, run 51574529925 ✅).

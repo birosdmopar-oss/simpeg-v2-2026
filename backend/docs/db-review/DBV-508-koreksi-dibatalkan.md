@@ -91,9 +91,9 @@ ditambahkan di DBV ini.
 
 | Cek | Hasil |
 |---|---|
-| `SkemaKoreksiBatalTest` (struktur + urutan kolom, FK RESTRICT ke `pengguna`, NULL tanpa bawaan, CHECK selesai+dibatalkan ditolak, FK akun tidak ada ditolak, `down()` fail-closed, siklus `down()`/`up()`) | ⏳ CI |
-| `SkemaDisiplinTest` (40 FK, semua RESTRICT, nama CHECK berawalan `chk_dis_koreksi_`) | ⏳ CI |
-| MySQL 8.0 dan MariaDB 10.4 (workflow quality gate) | ⏳ CI |
+| `SkemaKoreksiBatalTest` (struktur + urutan kolom, FK RESTRICT ke `pengguna`, NULL tanpa bawaan, CHECK selesai+dibatalkan ditolak, FK akun tidak ada ditolak, `down()` fail-closed, siklus `down()`/`up()`) | ✅ lolos (run 51569975391 @`f4a423d6`; ulang bersama kode MAKE-516 run 51574529925 @`cab81b1d`) |
+| `SkemaDisiplinTest` (40 FK, semua RESTRICT, nama CHECK berawalan `chk_dis_koreksi_`) | ✅ lolos (run 51569975391 @`f4a423d6`; ulang bersama kode MAKE-516 run 51574529925 @`cab81b1d`) |
+| MySQL 8.0 dan MariaDB 10.4 (workflow quality gate) | ✅ lolos (run 51569975391 @`f4a423d6`; ulang bersama kode MAKE-516 run 51574529925 @`cab81b1d`) |
 
 ## 7. Checklist DB Validator
 
@@ -102,4 +102,4 @@ ditambahkan di DBV ini.
 - [ ] Keadaan semula diturunkan dari data yang ada (§3), tanpa kolom snapshot — atau minta kolom snapshot.
 - [ ] Butir 14 memakai `dis_penutupan.cek_keuangan` yang ada, tanpa kolom baru.
 - [ ] Tanpa migrasi data; `down()` fail-closed; migration DBV-501..507 tidak diedit; urutan versi benar.
-- [ ] CI hijau di MySQL 8.0 dan MariaDB 10.4.
+- [ ] CI hijau di MySQL 8.0 dan MariaDB 10.4 (developer: run 51569975391 ✅, run 51574529925 ✅).
