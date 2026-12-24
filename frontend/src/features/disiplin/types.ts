@@ -282,6 +282,126 @@ export interface Kasus {
   diubah_pada?: string
 }
 
+// ------------------------------------------------------------------ Tahap 6–9 + koreksi (MAKE-508, CR-266, MAKE-516)
+
+export type JenisBlokir = 'kgb_pangkat' | 'promosi'
+
+export interface Blokir {
+  jenis: JenisBlokir
+  mulai: string
+  akhir: string | null
+  dibuka_pada: string | null
+  alasan_buka: string | null
+}
+
+/** `isian.penyampaian` (Tahap 6, fase `ba` → `masa` → `selesai`). */
+export interface Penyampaian {
+  fase: 'ba' | 'masa' | 'selesai'
+  tgl_penyampaian: string | null
+  hadir: boolean | null
+  tgl_diterima: string | null
+  jenis_upaya: 'keberatan' | 'banding' | null
+  pemutus_upaya: string | null
+  batas_upaya: string | null
+  masa_upaya_lewat: boolean | null
+  tanpa_upaya: boolean
+  rencana_efektif: string | null
+  tgl_efektif: string | null
+  tgl_akhir: string | null
+  blokir: Blokir[]
+  diubah_pada: string | null
+}
+
+export type Putusan = 'memperkuat' | 'memperingan' | 'memperberat' | 'mengubah' | 'mencabut' | 'membatalkan' | 'tidak_diterima'
+
+/** `isian.upaya` (Tahap 6 fase `masa`; dicatat PIC atau terlapor). */
+export interface Upaya {
+  jenis: 'keberatan' | 'banding'
+  tgl_pengajuan: string
+  alasan: string | null
+  dicatat_peran: 'pic' | 'terlapor'
+  pemutus: string | null
+  putusan: Putusan | null
+  nomor_putusan: string | null
+  tgl_putusan: string | null
+  tgl_berlaku: string | null
+  /** CR-266 b: jenis semula bila hukuman pengganti dipasang (DBV-506). */
+  hukuman_semula: { id: number; nama: string | null; tingkat: string | null; dampak_keuangan: string | null } | null
+  diubah_pada: string | null
+}
+
+export interface DampakLayanan {
+  layanan: 'riwayat_disiplin' | 'kgb' | 'kenaikan_pangkat' | 'promosi_mutasi'
+  label: string
+  terdampak: boolean
+  sampai: string | null
+}
+
+/** `isian.eksekusi` (Tahap 7–8). */
+export interface Eksekusi {
+  id_riwayat_hukdis: number | null
+  riwayat_ditulis_pada: string | null
+  sdm_selesai_pada: string | null
+  dampak: DampakLayanan[]
+  periode_seharusnya: string | null
+  periode_realisasi: string | null
+  nilai_potongan: string | null
+  alasan_terlambat: string | null
+  keuangan_selesai_pada: string | null
+  diubah_pada: string | null
+}
+
+export type CekPenutupan = 'cek_riwayat' | 'cek_keuangan' | 'cek_dokumen' | 'cek_blokir' | 'cek_pemulihan_nama_baik'
+
+/** `isian.penutupan` (Tahap 9): centang + jalur + tabel pencocokan otomatis. */
+export interface Penutupan extends Record<CekPenutupan, boolean> {
+  jalur_pemulihan: boolean
+  cek_wajib: CekPenutupan[]
+  /** MAKE-516 (keputusan 14): label butir yang berbeda dari bawaan FE, mis. pengembalian potongan. */
+  cek_label: Partial<Record<CekPenutupan, string>>
+  catatan: string | null
+  ditutup_pada: string | null
+  pencocokan: {
+    jenis_hukuman: string | null
+    nomor_keputusan: string | null
+    riwayat: { id: number; jenis_hukdis: string | null; tmtsk: string | null; akhir_hukdis: string | null; no_sk: string | null; status: number } | null
+    berdampak_keuangan: boolean
+    realisasi_keuangan: { periode: string | null; nilai_potongan: string | null } | null
+    blokir: Blokir[]
+    jumlah_dokumen: number
+  }
+}
+
+export type HasilKoreksi = 'ubah' | 'tanggal' | 'batal'
+
+/** `isian.koreksi` (mode koreksi/pemulihan FD-21, MAKE-516). */
+export interface Koreksi {
+  id: number
+  dasar: string | null
+  nomor_dasar: string | null
+  tgl_dasar: string | null
+  hasil: HasilKoreksi | null
+  id_jenis_hukuman_pengganti: number | null
+  hukuman_semula: { id: number; nama: string | null } | null
+  tgl_efektif_semula: string | null
+  tgl_mulai_benar: string | null
+  cek_riwayat: boolean
+  cek_blokir: boolean
+  cek_keuangan: boolean
+  mulai_pada: string | null
+  batas: string | null
+  /** Keputusan 12: "Batalkan koreksi" hanya selama DK.1 koreksi aktif belum diunggah (DBV-508). */
+  bisa_dibatalkan: boolean
+}
+
+export interface KoreksiRiwayat {
+  id: number
+  dasar: string | null
+  hasil: HasilKoreksi | null
+  selesai_pada: string | null
+  dibatalkan_pada: string | null
+}
+
 /** `GET kasus/{id}` — PIC lengkap; Biro Keuangan hanya `kasus` (DTO terbatas) + `dokumen`. */
 export interface DetailKasus {
   kasus: Kasus
@@ -290,6 +410,12 @@ export interface DetailKasus {
     pemeriksaan?: Pemeriksaan | null
     analisis?: Analisis | null
     keputusan?: Keputusan | null
+    penyampaian?: Penyampaian | null
+    upaya?: Upaya | null
+    eksekusi?: Eksekusi | null
+    penutupan?: Penutupan | null
+    koreksi?: Koreksi | null
+    koreksi_riwayat?: KoreksiRiwayat[]
   }
   kelengkapan?: { kurang: Kurang; galat: Record<string, string> } | null
   dokumen: DokumenKasus[]
@@ -369,4 +495,126 @@ export interface BarisDokumen {
   catatan?: string
   /** Galat konsistensi dokumen dari server (mis. D5.1 di luar batas lampiran riwayat, CR-266). */
   galat?: string
+}
+
+// ------------------------------------------------------------------ Menu pegawai (MAKE-516 `saya/*`) dan Koreksi Data
+
+export type StatusKeputusanSaya =
+  | 'dibatalkan_koreksi'
+  | 'dicabut'
+  | 'dibatalkan'
+  | 'tidak_terbukti'
+  | 'koreksi'
+  | 'berakhir'
+  | 'efektif'
+  | 'menunggu_putusan'
+  | 'upaya_diputus'
+  | 'masa_upaya'
+  | 'menunggu_efektif'
+
+export interface LangkahKemajuan {
+  langkah: 'disampaikan' | 'diterima' | 'upaya' | 'efektif'
+  label: string
+  keterangan: string | null
+  selesai: boolean
+}
+
+/** Item `GET saya/keputusan` (DTO pegawai; tanpa pelapor/uraian/penandatangan/diktum, AC-D07.12). */
+export interface KeputusanSaya {
+  id: number
+  nomor: string
+  judul: string
+  hasil: 'terbukti' | 'tidak_terbukti' | null
+  status: StatusKeputusanSaya
+  hukuman: { nama: string | null; tingkat: string | null; masa_bulan: number | null } | null
+  /** Keputusan 5 Sahisnu: `pejabat_penetap` = jabatan (snapshot matriks), tanpa nama orang. */
+  keputusan: { nomor: string | null; tanggal: string | null; pejabat_penetap: string | null }
+  penyampaian: { tgl_penyampaian: string | null; hadir: boolean | null; tgl_diterima: string | null }
+  upaya: {
+    jenis: 'keberatan' | 'banding' | null
+    pemutus: string | null
+    batas: string | null
+    sisa_hari_kerja: number | null
+    masa_lewat: boolean
+    bisa_dicatat: boolean
+    alasan_tidak_bisa: string | null
+    pengajuan: {
+      jenis: 'keberatan' | 'banding'
+      tgl_pengajuan: string
+      dicatat_peran: 'pic' | 'terlapor'
+      putusan: Putusan | null
+      putusan_label: string | null
+      nomor_putusan: string | null
+      tgl_putusan: string | null
+      tgl_berlaku: string | null
+    } | null
+  } | null
+  rencana_efektif: string | null
+  tgl_efektif: string | null
+  tgl_akhir: string | null
+  kemajuan: LangkahKemajuan[]
+  dampak: {
+    berdampak_keuangan: boolean
+    dampak_keuangan: string | null
+    periode_mulai: string | null
+    periode_akhir: string | null
+    blokir: { jenis: JenisBlokir; label: string; mulai: string; akhir: string | null; dibuka_pada: string | null }[]
+  } | null
+  dokumen: { id: number; kode: string; nama: string }[]
+  bisa_koreksi_data: boolean
+  dilihat_pada: string | null
+}
+
+/** `GET saya/beranda` (AC-D08.5–AC-D08.7): angka milik sendiri int, statistik anonim string ("<5"). */
+export interface BerandaSaya {
+  keputusan: number
+  koreksi_data_diproses: number
+  statistik: { tahun: number; teregistrasi: string; selesai: string; keputusan_ditetapkan: string }
+  wbs_url: string | null
+}
+
+export type DataKoreksi = 'potongan_tunkin' | 'riwayat_disiplin' | 'pemblokiran' | 'tanggal_masa'
+export type StatusKoreksiData = 'diajukan' | 'selesai' | 'ditolak'
+
+/** Item permohonan koreksi data (pegawai: `saya/koreksi-data`; PIC: `koreksi-data` + pemohon dan tenggat P03). */
+export interface KoreksiData {
+  id: number
+  nomor: string
+  kasus: { id: number; nomor: string } | null
+  data: DataKoreksi
+  data_label: string
+  tercatat: string
+  seharusnya: string
+  penjelasan: string | null
+  bukti: { nama: string | null; ukuran: number | null; mime: string | null } | null
+  status: StatusKoreksiData
+  tanggapan: string | null
+  diajukan_pada: string
+  selesai_pada: string | null
+  pemohon?: { nip: string; nama: string | null }
+  batas?: string | null
+  sisa_hari_kerja?: number | null
+  lewat_hari?: number
+  selesai_oleh?: string | null
+}
+
+export interface HalamanKoreksiSaya extends Halaman<KoreksiData> {
+  kasus_tersedia: { id: number; nomor: string; hukuman: string | null }[]
+}
+
+export interface IsianKoreksiData {
+  id_kasus: number | null
+  data: DataKoreksi | ''
+  tercatat: string
+  seharusnya: string
+  penjelasan: string
+  bukti: File | null
+}
+
+export interface IsianUpayaSaya {
+  tgl_pengajuan: string
+  salinan_surat: File | null
+  tanda_terima: File | null
+  alasan: string
+  pernyataan: boolean
 }

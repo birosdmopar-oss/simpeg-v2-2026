@@ -1,5 +1,5 @@
 /**
- * Klien API modul Disiplin Terintegrasi (`api/v1/disiplin`, README kontrak MAKE-503/MAKE-504). Interceptor `@/lib/axios`
+ * Klien API modul Disiplin Terintegrasi (`api/v1/disiplin`, README kontrak MAKE-503..MAKE-516). Interceptor `@/lib/axios`
  * sudah membuka amplop, jadi `data` di sini = isi `data` backend. Galat dinormalisasi `ApiError`; kode galat (`code`) dan
  * `errors.kurang` dibaca lewat `kodeGalat` / `kurangDariGalat`.
  */
@@ -7,10 +7,18 @@ import { ambilBerkas, type BerkasUnduhan } from '@/features/kepegawaian/services
 import { api, isApiError } from '@/lib/axios'
 
 import type {
+  BerandaSaya,
   DetailKasus,
   Dokumen,
   Halaman,
+  HalamanKoreksiSaya,
+  HasilKoreksi,
+  IsianKoreksiData,
   IsianRegistrasi,
+  IsianUpayaSaya,
+  KeputusanSaya,
+  KoreksiData,
+  StatusKoreksiData,
   KasusItem,
   Kurang,
   PegawaiRingkas,
@@ -151,6 +159,89 @@ export const disiplinService = {
 
   async riwayat(id: number): Promise<RiwayatKasus> {
     const { data } = await api.get<RiwayatKasus>(`${BASIS_DISIPLIN}/kasus/${id}/riwayat`)
+    return data
+  },
+
+  // -------------------------------------------------------------- koreksi/pemulihan FD-21 (P, MAKE-516)
+
+  async mulaiKoreksi(id: number, isian: { dasar: string; hasil: HasilKoreksi; nomor_dasar?: string; tgl_dasar?: string }): Promise<DetailKasus> {
+    const body: Record<string, unknown> = { dasar: isian.dasar, hasil: isian.hasil }
+    if (isian.nomor_dasar?.trim()) body.nomor_dasar = isian.nomor_dasar.trim()
+    if (isian.tgl_dasar) body.tgl_dasar = isian.tgl_dasar
+    const { data } = await api.post<DetailKasus>(`${BASIS_DISIPLIN}/kasus/${id}/koreksi`, body)
+    return data
+  },
+
+  /** Keputusan 12 (DBV-508): batalkan koreksi selama DK.1 belum diunggah. */
+  async batalKoreksi(id: number, alasan: string): Promise<DetailKasus> {
+    const { data } = await api.post<DetailKasus>(`${BASIS_DISIPLIN}/kasus/${id}/koreksi/batal`, { alasan: alasan.trim() })
+    return data
+  },
+
+  // -------------------------------------------------------------- Koreksi Data (P)
+
+  async koreksiData(status: StatusKoreksiData | 'semua', page = 1, perPage = 20): Promise<Halaman<KoreksiData>> {
+    const { data } = await api.get<Halaman<KoreksiData>>(`${BASIS_DISIPLIN}/koreksi-data`, { params: { status, page, per_page: perPage } })
+    return data
+  },
+
+  unduhBukti(item: Pick<KoreksiData, 'id' | 'nomor'>): Promise<BerkasUnduhan> {
+    return ambilBerkas(`${BASIS_DISIPLIN}/koreksi-data/${item.id}/bukti`, `bukti-${item.nomor}`)
+  },
+
+  /** Keputusan 10: `ditolak` wajib alasan (`tanggapan`), dikirim ke pemohon lewat N12. */
+  async selesaiKoreksiData(id: number, hasil: 'selesai' | 'ditolak', tanggapan: string): Promise<KoreksiData> {
+    const { data } = await api.post<KoreksiData>(`${BASIS_DISIPLIN}/koreksi-data/${id}/selesai`, { hasil, tanggapan: tanggapan.trim() })
+    return data
+  },
+
+  // -------------------------------------------------------------- menu pegawai `saya/*` (G, MAKE-516)
+
+  async beranda(): Promise<BerandaSaya> {
+    const { data } = await api.get<BerandaSaya>(`${BASIS_DISIPLIN}/saya/beranda`)
+    return data
+  },
+
+  async keputusanSaya(page = 1, perPage = 20): Promise<Halaman<KeputusanSaya>> {
+    const { data } = await api.get<Halaman<KeputusanSaya>>(`${BASIS_DISIPLIN}/saya/keputusan`, { params: { page, per_page: perPage } })
+    return data
+  },
+
+  /** BPD-10: penanda pertama kali dilihat (idempoten). */
+  async dilihat(id: number): Promise<{ dilihat_pada: string }> {
+    const { data } = await api.post<{ dilihat_pada: string }>(`${BASIS_DISIPLIN}/saya/keputusan/${id}/dilihat`)
+    return data
+  },
+
+  unduhBerkasSaya(id: number, dok: { id: number; kode: string }): Promise<BerkasUnduhan> {
+    return ambilBerkas(`${BASIS_DISIPLIN}/saya/keputusan/${id}/dokumen/${dok.id}/berkas`, dok.kode)
+  },
+
+  async catatUpaya(id: number, isian: IsianUpayaSaya): Promise<KeputusanSaya> {
+    const form = new FormData()
+    form.append('tgl_pengajuan', isian.tgl_pengajuan)
+    if (isian.salinan_surat) form.append('salinan_surat', isian.salinan_surat)
+    if (isian.tanda_terima) form.append('tanda_terima', isian.tanda_terima)
+    if (isian.alasan.trim() !== '') form.append('alasan', isian.alasan.trim())
+    form.append('pernyataan', isian.pernyataan ? '1' : '0')
+    const { data } = await api.post<KeputusanSaya>(`${BASIS_DISIPLIN}/saya/keputusan/${id}/upaya-administratif`, form)
+    return data
+  },
+
+  async koreksiDataSaya(page = 1, perPage = 20): Promise<HalamanKoreksiSaya> {
+    const { data } = await api.get<HalamanKoreksiSaya>(`${BASIS_DISIPLIN}/saya/koreksi-data`, { params: { page, per_page: perPage } })
+    return data
+  },
+
+  async ajukanKoreksiData(isian: IsianKoreksiData): Promise<KoreksiData> {
+    const form = new FormData()
+    if (isian.id_kasus !== null) form.append('id_kasus', String(isian.id_kasus))
+    form.append('data', isian.data)
+    form.append('tercatat', isian.tercatat.trim())
+    form.append('seharusnya', isian.seharusnya.trim())
+    form.append('penjelasan', isian.penjelasan.trim())
+    if (isian.bukti) form.append('bukti', isian.bukti)
+    const { data } = await api.post<KoreksiData>(`${BASIS_DISIPLIN}/saya/koreksi-data`, form)
     return data
   },
 }

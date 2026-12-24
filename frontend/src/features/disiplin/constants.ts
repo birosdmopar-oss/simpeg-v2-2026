@@ -2,12 +2,29 @@
  * Konstanta modul Disiplin Terintegrasi (PRD v1.2 §6.2, §7.3–7.4; prototipe v28 `ST`, `HOW`, `KEW`, `bkHtml`).
  * Opsi yang datang dari server (sumber, pola, kewenangan, kode alasan, jenis dokumen) dibaca dari `GET referensi`.
  */
-import { Role, type RoleCode } from '@/features/auth/types'
+import { Role, UL_PEGAWAI, type RoleCode } from '@/features/auth/types'
 
-import type { HasilVerifikasi, Keadaan, PelaporJenis, Peraturan, Saring, TingkatHukuman, UsulanTingkat } from './types'
+import type {
+  CekPenutupan,
+  DataKoreksi,
+  HasilKoreksi,
+  HasilVerifikasi,
+  Keadaan,
+  PelaporJenis,
+  Peraturan,
+  Putusan,
+  Saring,
+  StatusKeputusanSaya,
+  StatusKoreksiData,
+  TingkatHukuman,
+  UsulanTingkat,
+} from './types'
 
 /** Role akun petugas (backend `Config\Disiplin::$rolePetugas`, K-19 = A). Gerbang kasar; peran dicek lewat `GET saya`. */
 export const DISIPLIN_PETUGAS_ROLES: readonly RoleCode[] = [Role.PEGAWAI]
+
+/** Role menu pegawai `saya/*` (MAKE-516, backend `Role::UL_PEGAWAI` 2/6/7; NIP pegawai dicek server, `saya.menu_pegawai`). */
+export const DISIPLIN_PEGAWAI_ROLES: readonly RoleCode[] = UL_PEGAWAI
 
 export const NAMA_TAHAP: Record<number, string> = {
   1: 'Registrasi',
@@ -28,7 +45,127 @@ export const CARA_MENGISI: Record<number, string> = {
   3: 'Bila susunan tim pemeriksa berubah, ganti D2.2 dengan surat tugas perubahan (alasan K04). Catat pelaksanaan pemeriksaan dan indikasi pidana, unggah dokumen pemeriksaan (D3.1–D3.5; BAP tidak diwajibkan bila terlapor tidak hadir pada panggilan kedua), lalu isi hasil pemeriksaan dan ketentuan yang dilanggar.',
   4: 'Catat usulan tingkat hukuman dan pejabat yang berwenang menetapkan, lalu isi catatan hasil telaah kepegawaian (Biro SDMO) dan telaah hukum (Biro Umum dan Hukum) bila ada. Dokumen hasil analisis (D4.1) dapat diunggah bila ada; tidak wajib.',
   5: 'Unggah keputusan bertanda tangan (D5.1) dan salin isinya, termasuk pasal yang dilanggar. Daftar hukuman menyesuaikan status terlapor (PNS/CPNS atau PPPK). Tanggal berlaku tidak diisi di sini; dihitung dari tanggal diterima di Tahap 6.',
+  7: 'Periksa data riwayat hukuman disiplin dan pemblokiran di tabel ini, lalu selesaikan tahap. Riwayat hukdis dicatat otomatis ke SIMPEG oleh sistem.',
+  8: 'Teruskan keputusan ke Biro Keuangan (D8.1); setelah potongan dijalankan, unggah bukti realisasi (D8.2) dan catat periodenya.',
+  9: 'Periksa hasil pencocokan otomatis, centang daftar periksa rekonsiliasi, lalu tutup kasus.',
 }
+
+// ------------------------------------------------------------------ Tahap 6–9 + koreksi (MAKE-509, PRD §7.8; prototipe v31)
+
+/** Prototipe v31 `HOW` 61/62/K. */
+export const CARA_MENGISI_BA = 'Catat tanggal penyampaian; bila terlapor tidak hadir, catat tanggal keputusan diterima. Unggah berita acaranya (D6.1).'
+export const CARA_MENGISI_MASA =
+  'Terlapor dapat mencatat pengajuan keberatan/banding yang ia ajukan langsung kepada pejabat atau BPASN. Bila ada, catat hasil putusan dan unggah D6.3; bila tidak, tunggu masa pengajuan berakhir. Lalu tetapkan tanggal efektif.'
+export const CARA_MENGISI_KOREKSI = 'Unggah keputusan pengganti (DK.1), selesaikan butir pemulihan, unggah bukti pemulihan (DK.2), lalu ajukan.'
+
+export const OPSI_HADIR = [
+  { value: '1', label: 'Hadir (diserahkan langsung)' },
+  { value: '0', label: 'Tidak hadir (dikirim ke alamat)' },
+]
+export const LABEL_JENIS_UPAYA: Record<string, string> = { keberatan: 'Keberatan', banding: 'Banding administratif' }
+export const LABEL_PUTUSAN: Record<Putusan, string> = {
+  memperkuat: 'Memperkuat',
+  memperingan: 'Memperingan',
+  memperberat: 'Memperberat',
+  mengubah: 'Mengubah',
+  mencabut: 'Mencabut',
+  membatalkan: 'Membatalkan',
+  tidak_diterima: 'Tidak dapat diterima (lewat waktu)',
+}
+/** Putusan yang memerlukan hukuman pengganti / tanpa tanggal berlaku (BE `PUTUSAN_PENGGANTI`, `PUTUSAN_TANPA_BERLAKU`). */
+export const PUTUSAN_PENGGANTI: Putusan[] = ['memperingan', 'memperberat', 'mengubah']
+export const PUTUSAN_BATAL: Putusan[] = ['mencabut', 'membatalkan']
+export const PUTUSAN_TANPA_BERLAKU: Putusan[] = ['mencabut', 'membatalkan', 'tidak_diterima']
+export const PEMUTUS_BANDING = 'Badan Pertimbangan Aparatur Sipil Negara (BPASN)'
+export const CATATAN_BA =
+  'Setelah diselesaikan, keputusan tampil di Keputusan Saya. Masa pengajuan upaya administratif dan tanggal berlaku dihitung dari tanggal keputusan diterima terlapor (PP 79/2021).'
+export const CATATAN_UPAYA_BERJALAN = 'Selama upaya administratif berjalan, keputusan belum berlaku (PP 94/2021 Ps 38 ayat 2).'
+
+/** Label daftar periksa Tahap 9 (prototipe v31 `chkF` k1–k5; review MAKE-508: label butir keuangan). */
+export const LABEL_CEK_PENUTUPAN: Record<CekPenutupan, string> = {
+  cek_riwayat: 'Isi keputusan sesuai riwayat disiplin di SIMPEG',
+  cek_keuangan: 'Realisasi keuangan sesuai keputusan (atau tidak ada dampak)',
+  cek_dokumen: 'Semua dokumen wajib lengkap',
+  cek_blokir: 'Pemblokiran sesuai keputusan',
+  cek_pemulihan_nama_baik:
+    'Pemulihan data, status kepegawaian, dan nama baik secara kedinasan telah dilakukan (SK Sesmen 116/2026 Lampiran huruf C angka 4 huruf g)',
+}
+export const URUTAN_CEK_PENUTUPAN: CekPenutupan[] = ['cek_riwayat', 'cek_keuangan', 'cek_dokumen', 'cek_blokir', 'cek_pemulihan_nama_baik']
+
+/** Koreksi/pemulihan FD-21 (BE `KoreksiKasus::DASAR`, prototipe `fieldsHtml` mode koreksi). */
+export const OPSI_DASAR_KOREKSI = [
+  'Putusan keberatan mengubah keputusan',
+  'Putusan banding administratif',
+  'Putusan pengadilan',
+  'Pembatalan oleh pejabat yang berwenang',
+].map((d) => ({ value: d, label: d }))
+export const OPSI_HASIL_KOREKSI: { value: HasilKoreksi; label: string }[] = [
+  { value: 'ubah', label: 'Jenis hukuman diubah' },
+  { value: 'tanggal', label: 'Tanggal mulai berlaku dikoreksi' },
+  { value: 'batal', label: 'Keputusan dibatalkan' },
+]
+export const LABEL_CEK_KOREKSI: Record<'cek_riwayat' | 'cek_blokir' | 'cek_keuangan', string> = {
+  cek_riwayat: 'Riwayat hukuman disiplin diperbarui sesuai keputusan pengganti (otomatis saat disimpan)',
+  cek_blokir: 'Blokir layanan dibuka atau disesuaikan (otomatis saat disimpan)',
+  cek_keuangan: 'Penyesuaian/pengembalian potongan tunjangan diminta ke Biro Keuangan (bila ada)',
+}
+export const KODE_DK1 = 'DK.1'
+export const KODE_DK2 = 'DK.2'
+export const CATATAN_DK1_RIWAYAT =
+  'Wajib bernomor dan bertanggal. Maks. 5 MB (jpg, jpeg, png, gif, pdf): berkas ini menjadi lampiran SK riwayat hukuman disiplin pegawai.'
+export const CATATAN_KOREKSI_BATAL = 'Keputusan semula ditandai tidak berlaku, seluruh blokir dibuka, dan kasus ditutup tanpa hukuman.'
+
+// ------------------------------------------------------------------ Menu pegawai (MAKE-509, PRD §6.2/§7.8)
+
+export const LABEL_STATUS_KEPUTUSAN: Record<StatusKeputusanSaya, string> = {
+  dibatalkan_koreksi: 'Dibatalkan',
+  dicabut: 'Dicabut',
+  dibatalkan: 'Dibatalkan',
+  tidak_terbukti: 'Tidak terbukti',
+  koreksi: 'Sedang dikoreksi',
+  berakhir: 'Masa hukuman berakhir',
+  efektif: 'Efektif',
+  menunggu_putusan: 'Menunggu putusan',
+  upaya_diputus: 'Upaya administratif diputus',
+  masa_upaya: 'Masa upaya administratif',
+  menunggu_efektif: 'Menunggu tanggal efektif',
+}
+export const NADA_STATUS_KEPUTUSAN: Record<StatusKeputusanSaya, 'success' | 'info' | 'warning' | 'neutral'> = {
+  dibatalkan_koreksi: 'neutral',
+  dicabut: 'neutral',
+  dibatalkan: 'neutral',
+  tidak_terbukti: 'success',
+  koreksi: 'warning',
+  berakhir: 'neutral',
+  efektif: 'success',
+  menunggu_putusan: 'info',
+  upaya_diputus: 'info',
+  masa_upaya: 'warning',
+  menunggu_efektif: 'info',
+}
+export const TENTANG_LAYANAN =
+  'Setiap laporan dan temuan dicatat, diverifikasi, diperiksa, dan diputus oleh pejabat yang berwenang. Pegawai yang dijatuhi keputusan dapat melihat keputusannya, mengajukan upaya administratif, dan meminta koreksi data di sini.'
+export const DASAR_LAYANAN =
+  'Dasar: SK Sesmen 116/2026 tentang Kepatuhan Integritas · PP 94/2021 · Permenparekraf 10/2024 (PPPK) · PP 79/2021 (upaya administratif).'
+export const AJAKAN_WBS =
+  'Sampaikan laporan melalui kanal pelaporan pelanggaran WBS Kemenpar. Identitas pelapor dilindungi, dan laporan anonim tetap ditindaklanjuti sepanjang informasinya cukup untuk diverifikasi (SK Sesmen 116/2026 Lampiran huruf C angka 1 huruf c).'
+export const ALASAN_WBS_KOSONG = 'Alamat WBS Kemenpar belum dikonfigurasi'
+export const PERNYATAAN_UPAYA = 'Saya menyatakan dokumen yang saya unggah adalah salinan pengajuan yang benar.'
+export const OPSI_DATA_KOREKSI: { value: DataKoreksi; label: string }[] = [
+  { value: 'potongan_tunkin', label: 'Potongan tunjangan kinerja' },
+  { value: 'riwayat_disiplin', label: 'Riwayat disiplin' },
+  { value: 'pemblokiran', label: 'Pemblokiran layanan' },
+  { value: 'tanggal_masa', label: 'Tanggal masa hukuman' },
+]
+export const LABEL_STATUS_KOREKSI: Record<StatusKoreksiData, string> = { diajukan: 'Diproses', selesai: 'Selesai', ditolak: 'Ditolak' }
+export const NADA_STATUS_KOREKSI: Record<StatusKoreksiData, 'info' | 'success' | 'danger'> = { diajukan: 'info', selesai: 'success', ditolak: 'danger' }
+export const MAKS_PENJELASAN_KOREKSI = 2000
+export const MAKS_TANGGAPAN_KOREKSI = 2000
+export const MAKS_ALASAN_UPAYA = 5000
+export const MAKS_ALASAN_BATAL_KOREKSI = 500
+/** Unggahan terlapor (BE `ValidasiBerkas`): salinan surat PDF; tanda terima & bukti koreksi PDF/JPG/PNG, ≤ 10 MB. */
+export const EKSTENSI_SALINAN = ['pdf']
+export const EKSTENSI_BUKTI = ['pdf', 'jpg', 'jpeg', 'png']
 
 export const LABEL_KEADAAN: Record<Keadaan, string> = {
   berjalan: 'Berjalan',
@@ -230,6 +367,35 @@ export const LABEL_ISIAN: Record<string, string> = {
 /** Label isian yang berbeda per tahap (kunci `kurang.isian` sama, mis. `hasil` Tahap 2 vs Tahap 5). */
 export const LABEL_ISIAN_TAHAP: Record<number, Record<string, string>> = {
   5: { hasil: 'hasil keputusan' },
+  6: {
+    tgl_penyampaian: 'tanggal penyampaian',
+    hadir: 'kehadiran terlapor',
+    tgl_diterima: 'tanggal diterima terlapor',
+    putusan: 'hasil putusan',
+    nomor_putusan: 'nomor putusan',
+    tgl_putusan: 'tanggal putusan',
+    id_jenis_hukuman_pengganti: 'hukuman pengganti',
+    tgl_berlaku: 'tanggal berlaku menurut putusan',
+  },
+  8: { periode_realisasi: 'periode realisasi pertama', nilai_potongan: 'nilai potongan sesuai D8.2', alasan_terlambat: 'alasan keterlambatan' },
+  9: {
+    cek_riwayat: 'daftar periksa: riwayat disiplin',
+    cek_keuangan: 'daftar periksa: keuangan',
+    cek_dokumen: 'daftar periksa: dokumen',
+    cek_blokir: 'daftar periksa: pemblokiran',
+    cek_pemulihan_nama_baik: 'pemulihan nama baik',
+  },
+}
+
+/** Label `kurang.isian` mode koreksi/pemulihan (prototipe v31 `needs()` koreksi). */
+export const LABEL_ISIAN_KOREKSI: Record<string, string> = {
+  dasar: 'dasar koreksi',
+  hasil: 'hasil koreksi',
+  id_jenis_hukuman_pengganti: 'hukuman pengganti',
+  tgl_mulai_benar: 'tanggal mulai yang benar',
+  cek_riwayat: 'butir pemulihan riwayat',
+  cek_blokir: 'butir pemulihan blokir',
+  cek_keuangan: 'butir pemulihan keuangan',
 }
 
 /** Unggahan dokumen kasus (BE `DokumenKasus`, AC-D04.3). */

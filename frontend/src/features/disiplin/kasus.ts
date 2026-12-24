@@ -5,20 +5,38 @@ import {
   BERKAS_EKSTENSI,
   BERKAS_MAKS_MB,
   LABEL_ISIAN,
+  LABEL_ISIAN_KOREKSI,
   LABEL_ISIAN_TAHAP,
+  LABEL_JENIS_UPAYA,
+  MAKS_PENJELASAN_KOREKSI,
+  PEMUTUS_BANDING,
   NAMA_PERATURAN,
   NAMA_TAHAP,
   TINGKAT_BUKAN_PLT,
 } from './constants'
-import type { IsianRegistrasi, JenisHukuman, Kasus, Keadaan, Ketentuan, Kurang, KasusItem, Terlapor } from './types'
+import type {
+  IsianKoreksiData,
+  IsianRegistrasi,
+  IsianUpayaSaya,
+  JenisHukuman,
+  Kasus,
+  Keadaan,
+  KeputusanSaya,
+  Ketentuan,
+  Kurang,
+  KasusItem,
+  Penyampaian,
+  Terlapor,
+  Upaya,
+} from './types'
 
 export const kurangKosong = (k: Kurang | null | undefined): boolean => !k || (k.isian.length === 0 && k.dokumen.length === 0)
 
 /** Butir "Lengkapi: …" (prototipe `stagePanel`): dokumen lebih dulu, lalu isian berlabel. */
-export function butirLengkapi(k: Kurang | null | undefined, tahap?: number): string[] {
+export function butirLengkapi(k: Kurang | null | undefined, tahap?: number, koreksi = false): string[] {
   if (!k) return []
   const butir: string[] = []
-  const khusus = tahap === undefined ? {} : (LABEL_ISIAN_TAHAP[tahap] ?? {})
+  const khusus = koreksi ? LABEL_ISIAN_KOREKSI : tahap === undefined ? {} : (LABEL_ISIAN_TAHAP[tahap] ?? {})
   if (k.dokumen.length > 0) butir.push(`dokumen ${k.dokumen.join(', ')}`)
   for (const isian of k.isian) butir.push(khusus[isian] ?? LABEL_ISIAN[isian] ?? isian)
   return butir
@@ -226,4 +244,105 @@ export function jalurBerikutnya(hasil: string | null | undefined, berdampakKeuan
 /** Hari kerja berlakunya keputusan sejak diterima: PNS 15 (PerBKN 6/2022 Ps 50), PPPK 10 (Permenparekraf 10/2024 Ps 26). */
 export function hariBerlaku(jenisAsn: string): { hari: number; dasar: string } {
   return jenisAsn === 'PPPK' ? { hari: 10, dasar: 'Permenparekraf 10/2024 Ps 26' } : { hari: 15, dasar: 'PerBKN 6/2022 Ps 50' }
+}
+
+// ------------------------------------------------------------------ Tahap 6–9, koreksi, menu pegawai (MAKE-509)
+
+const NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
+
+/** `YYYY-MM` → "Januari 2027" (tanpa zona waktu). */
+export function formatBulan(bulan: string | null | undefined): string {
+  if (!bulan) return '—'
+  const m = /^(\d{4})-(\d{2})/.exec(bulan)
+  if (!m) return bulan
+  return `${NAMA_BULAN[Number(m[2]) - 1] ?? m[2]} ${m[1]}`
+}
+
+/** Bulan `YYYY-MM` + n bulan (kalender lokal, tanpa `toISOString()`). */
+export function tambahBulan(bulan: string, n: number): string {
+  const m = /^(\d{4})-(\d{2})/.exec(bulan)
+  if (!m) return bulan
+  const total = Number(m[1]) * 12 + (Number(m[2]) - 1) + n
+  return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}`
+}
+
+/** Nilai rupiah teks server ("1250000.00") → "1.250.000". */
+export function formatRupiah(nilai: string | null | undefined): string {
+  if (nilai === null || nilai === undefined || nilai === '') return '—'
+  const [bulat, desimal] = nilai.split('.')
+  const ribuan = (bulat ?? '').replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+  return desimal && Number(desimal) > 0 ? `${ribuan},${desimal}` : ribuan
+}
+
+/** Nilai potongan isian ("1.250.000" / "1250000,5") → teks angka untuk PATCH ("1250000.5"); null bila bukan angka. */
+export function nilaiPotongan(teks: string): string | null {
+  const bersih = teks.trim().replace(/\./g, '').replace(',', '.')
+  return /^\d+(\.\d{1,2})?$/.test(bersih) ? bersih : null
+}
+
+/** Jalur Tahap 6 fase `masa`: ada pengajuan upaya / tanpa upaya (jenis tanpa upaya) / menunggu masa berakhir. */
+export function keadaanMasa(py: Penyampaian, upaya: Upaya | null | undefined): 'upaya' | 'tanpa_upaya' | 'menunggu' | 'siap' {
+  if (upaya) return 'upaya'
+  if (py.jenis_upaya === null || py.tanpa_upaya) return py.tanpa_upaya ? 'siap' : 'tanpa_upaya'
+  return py.masa_upaya_lewat ? 'siap' : 'menunggu'
+}
+
+/** Kalimat hak upaya (prototipe v31 `vKeputusan()`; keputusan 5 Sahisnu: pemutus + jabatan pejabat penetap). */
+export function kalimatHakUpaya(item: Pick<KeputusanSaya, 'upaya' | 'keputusan'>): string {
+  const u = item.upaya
+  if (!u?.jenis) return ''
+  if (u.jenis === 'banding') {
+    return `Ajukan banding administratif secara tertulis kepada ${u.pemutus ?? PEMUTUS_BANDING} dengan tembusan kepada PPK (PP 79/2021 Ps 10–11).`
+  }
+  const tembusan = item.keputusan.pejabat_penetap ? ` dengan tembusan kepada pejabat yang menetapkan (${item.keputusan.pejabat_penetap})` : ''
+  return `Ajukan keberatan secara tertulis, disertai alasan dan data pendukung, kepada ${u.pemutus ?? 'pejabat yang berwenang'}${tembusan} (PP 79/2021 Ps 3–7).`
+}
+
+/** Kalimat ringkas tujuan pengajuan (Catat Pengajuan, Keputusan Saya). */
+export function kalimatDiajukanKepada(item: Pick<KeputusanSaya, 'upaya' | 'keputusan'>): string {
+  const u = item.upaya
+  if (!u?.jenis) return ''
+  if (u.jenis === 'banding') return `Diajukan kepada ${u.pemutus ?? PEMUTUS_BANDING} dengan tembusan kepada PPK (PP 79/2021 Ps 10–11).`
+  const tembusan = item.keputusan.pejabat_penetap ? ` dengan tembusan kepada pejabat yang menetapkan (${item.keputusan.pejabat_penetap})` : ''
+  return `Diajukan kepada ${u.pemutus ?? 'pejabat yang berwenang'}${tembusan} (PP 79/2021 Ps 3–7).`
+}
+
+export const labelJenisUpaya = (jenis: string | null | undefined): string => (jenis ? (LABEL_JENIS_UPAYA[jenis] ?? jenis) : '—')
+
+/** Validasi berkas unggahan pegawai (ekstensi + ukuran); aturan mengikat (isi berkas) tetap di server. */
+export function galatBerkasPegawai(berkas: File | null, ekstensi: string[], maksMb: number, wajib = 'Berkas wajib diunggah.'): string | null {
+  if (!berkas) return wajib
+  const ext = berkas.name.includes('.') ? (berkas.name.split('.').pop() ?? '').toLowerCase() : ''
+  if (!ekstensi.includes(ext)) return `Jenis berkas tidak diizinkan (hanya ${ekstensi.join(', ')}).`
+  if (berkas.size > maksMb * 1024 * 1024) return `Ukuran berkas melebihi ${maksMb} MB.`
+  if (berkas.size === 0) return 'Berkas kosong.'
+  return null
+}
+
+/** AC-D08.2: form catat pengajuan mewajibkan dua berkas + pernyataan (pemeriksaan klien; server tetap mengikat). */
+export function periksaUpaya(isian: IsianUpayaSaya, hariIni: string, minimal: string | null): Record<string, string> {
+  const g: Record<string, string> = {}
+  if (isian.tgl_pengajuan === '') g.tgl_pengajuan = 'Tanggal pengajuan wajib diisi.'
+  else if (isian.tgl_pengajuan > hariIni) g.tgl_pengajuan = 'Tanggal tidak boleh melewati hari ini.'
+  else if (minimal && isian.tgl_pengajuan < minimal) g.tgl_pengajuan = 'Tanggal tidak boleh sebelum keputusan diterima.'
+  const surat = galatBerkasPegawai(isian.salinan_surat, ['pdf'], 10, 'Salinan surat wajib diunggah.')
+  if (surat) g.salinan_surat = surat
+  const terima = galatBerkasPegawai(isian.tanda_terima, ['pdf', 'jpg', 'jpeg', 'png'], 10, 'Tanda terima wajib diunggah.')
+  if (terima) g.tanda_terima = terima
+  if (!isian.pernyataan) g.pernyataan = 'Pernyataan wajib dicentang.'
+  return g
+}
+
+/** Pemeriksaan klien form Koreksi Data (semua isian wajib, bukti wajib). */
+export function periksaKoreksiData(isian: IsianKoreksiData): Record<string, string> {
+  const g: Record<string, string> = {}
+  if (isian.id_kasus === null) g.id_kasus = 'Kasus wajib dipilih.'
+  if (isian.data === '') g.data = 'Data yang keliru wajib dipilih.'
+  if (isian.tercatat.trim() === '') g.tercatat = 'Data yang tercatat wajib diisi.'
+  if (isian.seharusnya.trim() === '') g.seharusnya = 'Data yang seharusnya wajib diisi.'
+  if (isian.penjelasan.trim() === '') g.penjelasan = 'Penjelasan wajib diisi.'
+  else if (isian.penjelasan.trim().length > MAKS_PENJELASAN_KOREKSI) g.penjelasan = `Penjelasan maksimal ${MAKS_PENJELASAN_KOREKSI} karakter.`
+  const bukti = galatBerkasPegawai(isian.bukti, ['pdf', 'jpg', 'jpeg', 'png'], 10, 'Bukti pendukung wajib diunggah.')
+  if (bukti) g.bukti = bukti
+  return g
 }
