@@ -94,7 +94,7 @@ final class SkemaDisiplinTest extends DatabaseTestCase
         [$fks, , $bukanRestrict] = $this->skemaForeignKeys(CreateDisiplinTerintegrasi::TABEL, []);
 
         $this->assertSame([], $bukanRestrict, 'semua FK RESTRICT/RESTRICT');
-        $this->assertCount(39, $fks);
+        $this->assertCount(40, $fks, '39 DBV-501 + fk_dibatalkan_oleh_dkr_to_pengguna DBV-508');
 
         $luar = array_values(array_unique(array_filter(
             array_map(static fn (array $fk): string => $fk[2], $fks),
