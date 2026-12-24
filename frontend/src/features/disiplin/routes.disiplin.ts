@@ -1,13 +1,15 @@
 /**
- * Route modul Disiplin Terintegrasi irisan 1 (PRD v1.2 §6.2, MAKE-505). Diimpor sekali dari `router/index.ts`.
- * - `meta.roles` = gerbang kasar role akun petugas (role 2, K-19 = A); global guard memeriksanya lebih dulu.
- * - `beforeEnter` = gerbang peran petugas dari `GET disiplin/saya` (AC-D04.1, FD-30): akun tanpa penugasan aktif yang sesuai
- *   dialihkan ke halaman 403. Guard FE hanya UX (ADR-024); backend tetap menegakkan peran (403 `bukan_petugas_aktif`).
- * Layar lain (Keputusan Saya, Dashboard, Pengaturan, dst.) menyusul task berikutnya.
+ * Route modul Disiplin Terintegrasi (PRD v1.11 §6.2; MAKE-505, MAKE-509). Diimpor sekali dari `router/index.ts`.
+ * - `meta.roles` = gerbang kasar role: akun petugas (role 2, K-19 = A) atau menu pegawai (role 2/6/7, MAKE-516 `saya/*`);
+ *   global guard memeriksanya lebih dulu.
+ * - `beforeEnter` = gerbang dari `GET disiplin/saya` (AC-D04.1, FD-30): peran petugas aktif (`peran`) atau `menu_pegawai`;
+ *   selain itu ke halaman 403. Guard FE hanya UX (ADR-024); backend tetap menegakkan (403 `bukan_petugas_aktif`/`bukan_pegawai`).
+ * - `/disiplin` mengarah ke Daftar Kasus untuk petugas, Beranda untuk pegawai (PRD §7.8 [I]).
+ * Dashboard, Kasus Berdampak Keuangan, Pengaturan, dst. menyusul MAKE-511.
  */
 import type { NavigationGuard, RouteRecordRaw } from 'vue-router'
 
-import { DISIPLIN_PETUGAS_ROLES } from './constants'
+import { DISIPLIN_PEGAWAI_ROLES, DISIPLIN_PETUGAS_ROLES } from './constants'
 import { disiplinState, muatSaya } from './stores/disiplin'
 import type { PeranPetugas } from './types'
 
@@ -18,6 +20,23 @@ export function wajibPeran(...peran: PeranPetugas[]): NavigationGuard {
     const punya = disiplinState.saya?.peran ?? []
     return peran.some((p) => punya.includes(p)) ? true : { name: 'forbidden' }
   }
+}
+
+/** Guard menu pegawai (MAKE-516 `saya/*`): lolos bila `saya.menu_pegawai` (role 2/6/7 ber-NIP); selain itu ke 403. */
+export function wajibPegawai(): NavigationGuard {
+  return async () => {
+    await muatSaya()
+    return disiplinState.saya?.menu_pegawai === true ? true : { name: 'forbidden' }
+  }
+}
+
+/** `/disiplin`: petugas → Daftar Kasus (CR-260), pegawai → Beranda (PRD §7.8), selain itu 403. */
+export const arahAwalDisiplin: NavigationGuard = async () => {
+  await muatSaya()
+  const saya = disiplinState.saya
+  if ((saya?.peran.length ?? 0) > 0) return { name: 'disiplin-kasus' }
+  if (saya?.menu_pegawai) return { name: 'disiplin-beranda' }
+  return { name: 'forbidden' }
 }
 
 /** `:id` yang lolos pola `\d+` → angka positif; selain itu `null`. */
@@ -32,7 +51,36 @@ export const disiplinRoutes: RouteRecordRaw[] = [
     path: '/disiplin',
     component: () => import('./views/DisiplinLayout.vue'),
     children: [
-      { path: '', redirect: { name: 'disiplin-kasus' } },
+      { path: '', name: 'disiplin', component: () => import('./views/BerandaView.vue'), beforeEnter: arahAwalDisiplin },
+      {
+        path: 'beranda',
+        name: 'disiplin-beranda',
+        component: () => import('./views/BerandaView.vue'),
+        beforeEnter: wajibPegawai(),
+        meta: { roles: DISIPLIN_PEGAWAI_ROLES, title: 'Beranda · Disiplin' },
+      },
+      {
+        path: 'keputusan',
+        name: 'disiplin-keputusan',
+        component: () => import('./views/KeputusanSayaView.vue'),
+        beforeEnter: wajibPegawai(),
+        meta: { roles: DISIPLIN_PEGAWAI_ROLES, title: 'Keputusan Saya · Disiplin' },
+      },
+      {
+        path: 'keputusan/:id(\\d+)/upaya',
+        name: 'disiplin-keputusan-upaya',
+        component: () => import('./views/CatatUpayaView.vue'),
+        props: (route) => ({ idKasus: idKasusDariParam(route.params.id) }),
+        beforeEnter: wajibPegawai(),
+        meta: { roles: DISIPLIN_PEGAWAI_ROLES, title: 'Catat Pengajuan · Disiplin' },
+      },
+      {
+        path: 'koreksi-data',
+        name: 'disiplin-koreksi-data',
+        component: () => import('./views/KoreksiDataView.vue'),
+        beforeEnter: wajibPegawai(),
+        meta: { roles: DISIPLIN_PEGAWAI_ROLES, title: 'Koreksi Data · Disiplin' },
+      },
       {
         path: 'tugas',
         name: 'disiplin-tugas',

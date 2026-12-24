@@ -33,10 +33,10 @@ import type { SayaDisiplin } from '../types'
 import { galatApi } from './galatApi'
 
 const svc = vi.mocked(disiplinService)
-const saya = (peran: SayaDisiplin['peran'], jumlah = 0): SayaDisiplin => ({
+const saya = (peran: SayaDisiplin['peran'], jumlah = 0, pegawai = false): SayaDisiplin => ({
   peran,
   menu_petugas: peran.length > 0,
-  menu_pegawai: true,
+  menu_pegawai: pegawai,
   menu_pengaturan: false,
   jumlah_tugas: jumlah,
 })

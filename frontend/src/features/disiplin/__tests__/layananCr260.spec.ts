@@ -15,7 +15,7 @@ import { api } from '@/lib/axios'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { isianDariKasus, patchRegistrasi, periksaRegistrasi } from '../kasus'
-import { disiplinRoutes } from '../routes.disiplin'
+import { arahAwalDisiplin, disiplinRoutes } from '../routes.disiplin'
 import { disiplinService } from '../services/disiplin.service'
 
 import { detailKasus } from './fixture'
@@ -89,8 +89,8 @@ describe('CR-260 route Disiplin di dalam RedesignShell', () => {
     expect(router.resolve('/disiplin/kasus/abc').matched).toHaveLength(0)
   })
 
-  it('/disiplin dialihkan ke Daftar Kasus', () => {
+  it('/disiplin diarahkan guard `arahAwalDisiplin` (petugas → Daftar Kasus, pegawai → Beranda; MAKE-509)', () => {
     const anak = disiplinRoutes[0]!.children!.find((c) => c.path === '')
-    expect(anak?.redirect).toEqual({ name: 'disiplin-kasus' })
+    expect(anak?.beforeEnter).toBe(arahAwalDisiplin)
   })
 })
