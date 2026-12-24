@@ -265,7 +265,7 @@ final class PengaturanDisiplinTest extends DatabaseTestCase
 
         $this->assertCount(10, $this->data($this->kirim('get', 'pengaturan/kode-alasan')));
         $dokumen = $this->data($this->kirim('get', 'pengaturan/jenis-dokumen'));
-        $this->assertCount(23, $dokumen);
+        $this->assertCount(24, $dokumen, '23 seed DBV-501 + D6.5 DBV-507');
         $this->assertSame(['kode', 'nama', 'tahap', 'jalur', 'status'], array_keys($dokumen[0]));
     }
 

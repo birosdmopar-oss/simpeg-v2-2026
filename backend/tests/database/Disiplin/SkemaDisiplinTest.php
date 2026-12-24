@@ -177,7 +177,7 @@ final class SkemaDisiplinTest extends DatabaseTestCase
         $this->assertSame(23, $this->db->table('dis_jenis_hukuman')->countAllResults());
         $this->assertSame(1, $this->db->table('dis_matriks_kewenangan')->countAllResults());
         $this->assertSame(10, $this->db->table('dis_kode_alasan')->countAllResults());
-        $this->assertSame(23, $this->db->table('dis_jenis_dokumen')->countAllResults());
+        $this->assertSame(24, $this->db->table('dis_jenis_dokumen')->countAllResults(), '23 seed DBV-501 + D6.5 DBV-507');
 
         $this->assertSame([3, 10], [$this->nilai('P05'), $this->nilai('P08')], 'K-1 = A');
         $this->assertSame(0, $this->db->table('dis_parameter')->where('kode', 'P06')->countAllResults(), 'P06 gugur bersama verifikator');
