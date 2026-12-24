@@ -1,7 +1,8 @@
 # Kontrak API modul Disiplin Terintegrasi (`api/v1/disiplin`)
 
 Acuan: `docs/disiplin/PRD_Disiplin.md` v1.1 (§6.1, §7.2), skema `backend/docs/db-review/DBV-501-skema-disiplin.md`. Kontrak di sini
-dibekukan per task: MAKE-503 (fondasi), MAKE-504 (kasus Tahap 1–2), MAKE-506 (Tahap 3–5, §7.5). Tahap 6 dst. menyusul MAKE-508.
+dibekukan per task: MAKE-503 (fondasi), MAKE-504 (kasus Tahap 1–2), MAKE-506 (Tahap 3–5, §7.5), MAKE-508 (Tahap 6–9, §7.7),
+MAKE-516 (menu pegawai, Koreksi Data, koreksi/pemulihan, Beranda, job harian; K-55).
 
 ## Umum
 
@@ -472,7 +473,7 @@ tidak menerima notifikasi atas aksinya sendiri.
 ### Belum dikerjakan (lanjutan MAKE-508)
 
 Koreksi/pemulihan FD-21 (AC-D07.11), job `disiplin:harian` buka blokir + N11 (AC-D07.10), menu pegawai `saya/keputusan` +
-pencatatan upaya oleh terlapor + N08 (AC-D07.12), Koreksi Data + N03, `StatusBlokirDisiplin` untuk modul layanan.
+pencatatan upaya oleh terlapor + N08 (AC-D07.12), Koreksi Data + N03, `StatusBlokirDisiplin` untuk modul layanan. → Kontrak beku di bagian **MAKE-516** (K-55), kecuali `StatusBlokirDisiplin` (titik sambung modul layanan, K-12; di luar kontrak ini).
 
 ### Asumsi [I] MAKE-508 (perlu keputusan Sahisnu)
 
@@ -607,3 +608,272 @@ Asumsi [I] CR-269:
 
 Status review Sahisnu (24-12-2026): asumsi 1 dan 2 **disetujui**; tangkapan 03 diambil ulang dengan data tiruan `kurang` yang
 benar (FE membaca `kelengkapan.kurang` dari server, bukan bug).
+
+## MAKE-516 — kontrak beku: menu pegawai, Koreksi Data, koreksi/pemulihan FD-21, Beranda, job harian (PRD v1.10 K-55)
+
+Dibekukan sebelum koding (K-55): sisa BE irisan 3 + BE Beranda (`saya/beranda`, K-49), sehingga MAKE-509 murni FE. Acuan: PRD
+§6.1 (baris MAKE-516), §7.7 (menu pegawai, koreksi/pemulihan, job harian), §7.8 (Beranda), §7.12 (notifikasi); prototipe v31
+`vKeputusan()`, `vKeberatan()`, `vKoreksiData()`, `vTugas()` (permohonan koreksi data), `fieldsHtml()`/`needs()` mode koreksi,
+`applyKoreksi()`, `checkMasa()`, `vBeranda()`, `stats()`/`mask()`. Pola umum tetap (amplop, halaman, tanggal WIB, galat
+`code` + `errors.<kolom>`, notifikasi ditulis di transaksi + push sesudah commit, BPD-8 tanpa isi kasus).
+
+### Gerbang dan akses
+
+| Kelompok | Filter route | Pemeriksaan service |
+|---|---|---|
+| `saya/*` (G) | `jwt` + role **2, 6, 7** (`Role::UL_PEGAWAI`) | akun ber-NIP pegawai, selain itu **403 `bukan_pegawai`** [I]; data hanya milik NIP akun; kasus/permohonan orang lain atau yang belum boleh tampil → **404** (AC-D07.12) |
+| `koreksi-data*`, `kasus/{id}/koreksi` (P) | `jwt` + role 2 (sama dengan endpoint kasus) | PIC aktif, selain itu **403 `bukan_petugas_aktif`**; Biro Keuangan → 403 |
+| Job `disiplin:harian` | CLI | akun sistem (`AkunSistemIntegrasi`) sebagai pelaku tulis |
+
+"Keputusan tampil" (dipakai `saya/keputusan`, `saya/beranda`, BPD-10 [I]) = kasus jalur disiplin dengan `nip_terlapor` = NIP akun
+dan baris `dis_penyampaian` berfase `masa` atau `selesai` (Tahap 6 fase masa dan sesudahnya, termasuk hasil tidak terbukti yang
+langsung ke Tahap 9 sesudah fase `ba`). Fase `ba` belum tampil.
+
+### `GET saya/keputusan?page=&per_page=` (G)
+
+Halaman keputusan yang tampil, terbaru (tanggal diterima) dulu. Tidak mengubah data (BPD-10). Item:
+
+```json
+{
+  "id": 7, "nomor": "DT-2026-0007",
+  "judul": "Hukuman disiplin ringan",
+  "hasil": "terbukti",
+  "status": "masa_upaya",
+  "hukuman": {"nama": "Teguran tertulis", "tingkat": "ringan", "masa_bulan": 0},
+  "keputusan": {"nomor": "KEP-07/BUC/XII/2026", "tanggal": "2026-12-11"},
+  "penyampaian": {"tgl_penyampaian": "2026-12-14", "hadir": true, "tgl_diterima": "2026-12-14"},
+  "upaya": {
+    "jenis": "keberatan", "pemutus": "Sekretaris Kementerian Contoh",
+    "batas": "2027-01-05", "sisa_hari_kerja": 9, "masa_lewat": false,
+    "bisa_dicatat": true, "alasan_tidak_bisa": null,
+    "pengajuan": null
+  },
+  "rencana_efektif": "2027-01-06", "tgl_efektif": null, "tgl_akhir": null,
+  "kemajuan": [
+    {"langkah": "disampaikan", "label": "Disampaikan", "keterangan": "2026-12-14", "selesai": true},
+    {"langkah": "diterima", "label": "Diterima", "keterangan": "2026-12-14", "selesai": true},
+    {"langkah": "upaya", "label": "Masa keberatan", "keterangan": "s.d. 2027-01-05", "selesai": false},
+    {"langkah": "efektif", "label": "Efektif", "keterangan": null, "selesai": false}
+  ],
+  "dampak": null,
+  "dokumen": [{"id": 31, "kode": "D5.1", "nama": "Keputusan pejabat yang berwenang"}, {"id": 40, "kode": "D6.1", "nama": "Berita acara penyampaian"}],
+  "bisa_koreksi_data": false,
+  "dilihat_pada": null
+}
+```
+
+- **`status`** (satu nilai, urutan uji): `dibatalkan_koreksi` (koreksi FD-21 `batal`, `dis_kasus.dibatalkan` = 1) · `dicabut` /
+  `dibatalkan` (putusan upaya `mencabut` / `membatalkan`; catatan MAKE-509 review MAKE-508) · `tidak_terbukti` · `koreksi` (kasus
+  `mode = koreksi`) · `berakhir` (efektif dan `tgl_akhir` ≤ hari ini) · `efektif` · `menunggu_putusan` (upaya diajukan, putusan
+  belum dicatat; CR-266) · `upaya_diputus` (putusan dicatat, tanggal efektif belum ditetapkan) · `masa_upaya` (masa P07 berjalan)
+  · `menunggu_efektif` (masa lewat/tanpa upaya, belum ditetapkan).
+- **`judul`**: "Keputusan dibatalkan" (`dibatalkan_koreksi`, `dicabut`, `dibatalkan`), "Tidak terbukti melakukan pelanggaran",
+  atau "Hukuman disiplin <tingkat>" [P `vKeputusan()`]. `hukuman` = snapshot `dis_keputusan.hk_*` yang berlaku (sudah termasuk
+  pengganti dari putusan/koreksi); `null` bila tidak terbukti.
+- **`upaya`**: `null` bila tidak terbukti; `jenis` = `hk_upaya` (`keberatan|banding`; selain itu `null` + `alasan_tidak_bisa`
+  "Jenis hukuman ini tanpa upaya administratif."); `pemutus` = snapshot (banding = BPASN); `sisa_hari_kerja` sampai `batas`
+  (`null` bila lewat); `bisa_dicatat` = terbukti, fase `masa`, jenis keberatan/banding, belum ada pengajuan, `tanpa_upaya` = 0,
+  hari ini ≤ `batas`; `alasan_tidak_bisa` teks bila tidak; `pengajuan` = `{jenis, tgl_pengajuan, dicatat_peran: terlapor|pic,
+  putusan, putusan_label, nomor_putusan, tgl_putusan, tgl_berlaku}` | `null`.
+- **`kemajuan`**: 4 langkah [P bar 4]; langkah `upaya` berlabel "Masa keberatan"/"Masa banding" (keterangan "s.d. <batas>" atau
+  "Tidak tersedia"), "Keberatan diproses"/"Keberatan diputus" bila ada pengajuan (keterangan = label putusan).
+- **`dampak`** (hanya sesudah `tgl_efektif`, selain itu `null`): `{berdampak_keuangan, dampak_keuangan (teks keputusan),
+  periode_mulai, periode_akhir, blokir: [{jenis: kgb_pangkat|promosi, label, mulai, akhir, dibuka_pada}]}`; `periode_mulai` =
+  `periode_realisasi` ?? `periode_seharusnya` (null sebelum Tahap 8 dimulai) [I], `periode_akhir` = mulai + masa − 1 bulan.
+- **`dokumen`**: versi terakhir **D5.1** dan **D6.1** saja (unduh lewat endpoint di bawah); `bisa_koreksi_data` = ada `tgl_efektif`.
+- **Tidak pernah dikirim** (AC-D07.12, test bentuk JSON): pelapor (jenis/NIP/nama/kontak), saksi, `uraian`, `asal_bukti`,
+  isian Tahap 2–4, pelanggaran/ketentuan/diktum, `itikad_buruk*`, pejabat penetap/penandatangan, dokumen Tahap 1–4, `id_riwayat_hukdis`.
+
+### `GET saya/keputusan/{id}/dokumen/{idDokumen}/berkas` (G) [I]
+
+Unduh D5.1/D6.1 versi yang tercantum di `dokumen` keputusan miliknya; dokumen/kode lain → 404. Header BPD-6 (`attachment`,
+`nosniff`, `private, no-store`); setiap unduhan dicatat `audit_logs` (BPD-7). Jalur `saya/*` dipakai karena `kasus/*` difilter role 2
+saja (pegawai role 6/7 tidak dapat masuk) [I].
+
+### `POST saya/keputusan/{id}/dilihat` (G) → 200 `{dilihat_pada}`
+
+Penanda pertama kali dilihat (BPD-10): mengisi `dis_penyampaian.dilihat_at` bila masih null; panggilan berikutnya idempoten
+(nilai pertama dikembalikan). Tanpa log tahap; tulis lewat model beraudit. FE memanggilnya sekali saat Keputusan Saya dibuka.
+
+### `POST saya/keputusan/{id}/upaya-administratif` (G, multipart) → 201 item keputusan
+
+Pencatatan pengajuan oleh terlapor (K-7 = A; PIC tetap dapat mencatat lewat `PATCH isian`, MAKE-508). Body:
+
+| Kolom | Aturan |
+|---|---|
+| `tgl_pengajuan` | wajib, `YYYY-MM-DD`, tidak sebelum `tgl_diterima`, tidak melewati hari ini; sesudah `batas_upaya` → **422 `masa_upaya_berakhir`** (AC-D07.2) |
+| `salinan_surat` | wajib, **PDF**, ≤ 10 MB, isi dicek `ValidasiBerkas` → dokumen **D6.2** |
+| `tanda_terima` | wajib, PDF/JPG/PNG, ≤ 10 MB, isi dicek → dokumen **D6.5** (bergantung **DBV-507**; lihat asumsi 3) |
+| `alasan` | opsional, ≤ 5000 |
+| `pernyataan` | wajib `true`/`1` ("Saya menyatakan dokumen yang saya unggah adalah salinan pengajuan yang benar."), selain itu 422 `errors.pernyataan` |
+
+- Prasyarat: `upaya.bisa_dicatat`. Sudah ada pengajuan (oleh siapa pun) → **409 `upaya_sudah_dicatat`**; jenis tanpa upaya, fase
+  bukan `masa`, `tanpa_upaya` = 1, atau tidak terbukti → **422 `upaya_tidak_tersedia`**.
+- Efek (satu transaksi, kunci baris kasus): baris `dis_upaya_administratif` (`jenis` = `hk_upaya`, `dicatat_peran = terlapor`,
+  `dicatat_oleh` = akun, `pemutus` snapshot seperti MAKE-508); dua baris `dis_dokumen` (`diunggah_peran = terlapor`, `tanggal` =
+  `tgl_pengajuan`, nomor kosong; bila kode sudah punya versi → versi berikut tanpa kode alasan [I]); tenggat kasus menjadi
+  "Menunggu putusan" (CR-266). Tanpa log tahap (bukan transisi). **N08** tipe 1 ke PIC aktif: "<Jenis> dicatat terlapor ·
+  <nomor kasus>", url `/disiplin/kasus/{id}`.
+- Berkas gagal simpan → transaksi dibatalkan dan berkas yang sudah ditulis dihapus.
+
+### `GET saya/koreksi-data?page=&per_page=` (G)
+
+`{items, total, page, per_page, kasus_tersedia}`; `items` = permohonan milik NIP akun (terbaru dulu): `{id, nomor, kasus: {id,
+nomor}, data, data_label, tercatat, seharusnya, penjelasan, bukti: {nama, ukuran, mime}, status: diajukan|selesai|ditolak,
+tanggapan, diajukan_pada, selesai_pada}`; `kasus_tersedia` = `[{id, nomor, hukuman}]` keputusan miliknya yang sudah efektif
+(pilihan form) [I].
+
+### `POST saya/koreksi-data` (G, multipart) → 201 item
+
+| Kolom | Aturan |
+|---|---|
+| `id_kasus` | wajib; salah satu `kasus_tersedia` (selain itu 422 `errors.id_kasus`) |
+| `data` | wajib: `potongan_tunkin` "Potongan tunjangan kinerja" · `riwayat_disiplin` "Riwayat disiplin" · `pemblokiran` "Pemblokiran layanan" · `tanggal_masa` "Tanggal masa hukuman" [P] |
+| `tercatat`, `seharusnya` | wajib, ≤ 500 |
+| `penjelasan` | wajib, ≤ 2000 [I] |
+| `bukti` | wajib, PDF/JPG/PNG ≤ 10 MB, isi dicek (CHECK skema `mime_bukti`, `ukuran_bukti`) |
+
+Efek: nomor **`KD-YYYY-NNNN`** dari `dis_penomoran` jenis `koreksi_data`; status `diajukan`; berkas privat; **N03** tipe 1 ke PIC
+aktif "Permohonan koreksi data <nomor>", url `/disiplin/tugas`. Masuk KPI `tugas.kpi.koreksi_data` dan badge `saya.jumlah_tugas`.
+
+### `GET koreksi-data?status=&page=&per_page=` (P)
+
+`status` = `diajukan` (bawaan) | `selesai` | `ditolak` | `semua`; nilai lain 422. Urut `diajukan_at` menaik (yang lama dulu). Item:
+`{id, nomor, kasus: {id, nomor}, pemohon: {nip, nama}, data, data_label, tercatat, seharusnya, penjelasan, bukti: {nama, ukuran,
+mime}, status, tanggapan, diajukan_pada, batas, sisa_hari_kerja, lewat_hari, selesai_pada, selesai_oleh}`; `batas` = diajukan +
+**P03** HK (tenggat tanda, FD-19).
+
+### `GET koreksi-data/{id}/bukti` (P) [I]
+
+Unduh bukti permohonan (header BPD-6, diaudit). Tidak tercantum di §6.1, ditambahkan agar PIC dapat memeriksa bukti.
+
+### `POST koreksi-data/{id}/selesai` (P) `{tanggapan, hasil?}` → 200 item
+
+`tanggapan` wajib ≤ 2000; `hasil` = `selesai` (bawaan) | `ditolak` [I]. Sudah tidak `diajukan` → **409 `koreksi_data_sudah_diproses`**.
+Efek: `status`, `tanggapan`, `selesai_at`, `selesai_oleh`; **N12** tipe 2 ke pemohon "Koreksi data <nomor> selesai"/"ditolak",
+url `/disiplin/koreksi-data`. Perbaikan data riwayat/potongan dilakukan di modul pemiliknya (bukan otomatis). Tanpa log tahap; tulis
+beraudit.
+
+### Koreksi/pemulihan FD-21 (P): `POST kasus/{id}/koreksi` → 200 detail
+
+Body `{dasar, hasil, nomor_dasar?, tgl_dasar?}`: `dasar` = salah satu [P]: "Putusan keberatan mengubah keputusan", "Putusan banding
+administratif", "Putusan pengadilan", "Pembatalan oleh pejabat yang berwenang"; `hasil` = `ubah|tanggal|batal`; `nomor_dasar` ≤
+100; `tgl_dasar` tanggal ≤ hari ini.
+
+- Prasyarat: `tgl_efektif` ada (tahap ≥ 7 atau selesai), `dibatalkan` = 0, jalur disiplin; selain itu **422
+  `koreksi_tidak_tersedia`**. Sudah `mode = koreksi` → **409 `koreksi_berjalan`**.
+- Efek: baris `dis_koreksi` (`mulai_at`, `dibuat_oleh`); kasus `mode = koreksi`, `keadaan = berjalan` (kasus selesai dibuka
+  sementara), `tahap` tetap; `batas_tahap` = hari ini + **P04** HK; `dis_tahap_log` jenis `koreksi` dibuka (`tahap` = tahap saat
+  itu, `batas_hari` = P04, `catatan` = dasar). Kasus tampil di Tugas Saya (KPI ikut menghitung) dengan status "Koreksi/Pemulihan".
+
+Selama `mode = koreksi`:
+
+- `GET kasus/{id}` menambah `isian.koreksi` = `{id, dasar, nomor_dasar, tgl_dasar, hasil, id_jenis_hukuman_pengganti,
+  hukuman_semula: {id, nama}, tgl_efektif_semula, tgl_mulai_benar, cek_riwayat, cek_blokir, cek_keuangan, mulai_pada, batas}`;
+  `kelengkapan` = kelengkapan koreksi. Sesudah selesai, `isian.koreksi` = null dan `isian.koreksi_selesai[]` = `{dasar, hasil,
+  selesai_pada}` (riwayat ringkas) [I].
+- `PATCH kasus/{id}/isian` hanya menerima kunci koreksi: `dasar`, `nomor_dasar`, `tgl_dasar`, `hasil`, `id_jenis_hukuman_pengganti`
+  (jenis aktif, `untuk` = status terlapor, ≠ jenis berlaku), `tgl_mulai_benar` (tanggal), `cek_riwayat`, `cek_blokir`,
+  `cek_keuangan` (0/1). Kunci tahap 6–9 → 422 per kolom. Mengganti `hasil` mengosongkan kunci milik hasil lain.
+- `POST kasus/{id}/dokumen` menerima **DK.1**, **DK.2** (diberi `id_koreksi`); kode DK di luar mode koreksi → 422. Alasan versi
+  hanya wajib bila koreksi yang sama sudah punya kode itu [I].
+- Kelengkapan (`kurang`): `dasar`, `hasil`, `id_jenis_hukuman_pengganti` (ubah), `tgl_mulai_benar` (tanggal), ketiga `cek_*`
+  dicentang [P `needs()`]; dokumen **DK.1 + DK.2**. Konsistensi: `tgl_mulai_benar` = tanggal efektif semula → `isian_tidak_konsisten`.
+- `POST kasus/{id}/selesaikan {tahap}` (tahap = tahap tersimpan, 409 `tahap_berubah` seperti biasa) menerapkan koreksi dalam satu
+  transaksi:
+  - **`batal`**: semua blokir terbuka dibuka (`alasan_buka = dibatalkan`); riwayat hukdis yang ditulis modul dihapus (status 10)
+    lewat `riwayatService->hapus()` (K-24); `dibatalkan` = 1, `keadaan = selesai`, `tahap` 9, `mode = normal`, nomor arsip tetap
+    (dibentuk bila belum ada); AC-D07.11.
+  - **`ubah`**: `dis_keputusan.id_jenis_hukuman` + snapshot `hk_*` + `dampak_keuangan` dari master pengganti; `tgl_akhir` = efektif +
+    masa baru; blokir dihitung ulang (baris jenis yang tidak berlaku lagi dibuka `alasan_buka = koreksi`, baris baru/diubah sesuai
+    tanda jenis baru); riwayat hukdis diperbarui lewat `riwayatService->ubah()` (jenis, tingkat, masa, akhir).
+  - **`tanggal`**: `tgl_efektif` = `tgl_mulai_benar`; `tgl_akhir` dan `mulai/akhir` blokir dihitung ulang (akhir ≤ hari ini →
+    langsung dibuka `alasan_buka = koreksi`); riwayat `tmtsk`/`akhir_hukdis` diperbarui.
+  - `ubah`/`tanggal` → `tahap` 7, `keadaan = berjalan`, `mode = normal`, `batas_tahap` = P08; `dis_penutupan` centang dikosongkan
+    dan `ditutup_at` null; `dis_eksekusi.sdm_selesai_at`/`keuangan_selesai_at` null, `periode_seharusnya` dihitung ulang saat
+    Tahap 8 dimulai (realisasi lama tetap sebagai isian awal) [I]. Menyelesaikan Tahap 7 lagi **tidak** menulis baris riwayat
+    baru bila `dis_eksekusi.id_riwayat_hukdis` masih berstatus 1 [I].
+  - Galat riwayat → **422 `riwayat_gagal`** (seluruh koreksi dibatalkan). Sukses: `dis_koreksi.selesai_at`; log `koreksi` ditutup;
+    **N12** tipe 2 ke terlapor "Pemulihan selesai: <ringkas hasil>" dan tipe 4 ke petugas Biro Keuangan aktif bila keputusan
+    berdampak keuangan sebelum atau sesudah koreksi [I] (url `/disiplin/kasus/{id}`).
+- Tidak ada "batalkan koreksi" (v31 juga tidak) [I].
+
+### `GET saya/beranda` (G)
+
+```json
+{
+  "keputusan": 1,
+  "koreksi_data_diproses": 0,
+  "statistik": {"tahun": 2026, "teregistrasi": "12", "selesai": "<5", "keputusan_ditetapkan": "6"},
+  "wbs_url": null
+}
+```
+
+- `keputusan` = jumlah keputusan yang tampil (sama dengan `saya/keputusan.total`, BPD-10); `koreksi_data_diproses` = permohonan
+  miliknya berstatus `diajukan`. Angka milik sendiri dikirim apa adanya (int).
+- `statistik` (anonim, seluruh Kemenpar, tahun berjalan menurut `dis_kasus.created_at` WIB, K-54 butir 7): `teregistrasi` = semua
+  kasus jalur disiplin; `selesai` = `keadaan = selesai`; `keputusan_ditetapkan` = kasus Tahap ≥ 6 atau selesai dengan Tahap 5
+  diselesaikan (termasuk tidak terbukti dan dibatalkan) [P `stats()`]. Setiap angka **string**: 0–4 → `"<5"`, selain itu angka
+  sebagai teks (AC-D08.6) [I].
+- `wbs_url` = `Config\Disiplin::$wbsUrl` (env `disiplin.wbsUrl`), hanya URL `https://` yang sah, selain itu `null` (AC-D08.7).
+- Tidak memuat nomor kasus, nama, unit, atau rincian keputusan (AC-D08.5, test bentuk JSON). Tidak mengubah data.
+
+### Job `php spark disiplin:harian [--dry-run] [--tanggal=YYYY-MM-DD]`
+
+Pola `layanan:status-harian` (ADR-037): run nyata selalu hari ini WIB; `--tanggal` lampau hanya bersama `--dry-run`, masa depan
+ditolak. Langkah:
+
+1. Kunci `GET_LOCK('disiplin_harian', 0)`; gagal → keluar **EXIT_ERROR** "sedang berjalan".
+2. Blokir `dibuka_at IS NULL AND akhir <= tanggal` dibuka (`dibuka_at` = sekarang UTC, `alasan_buka = masa_berakhir`), satu
+   transaksi per kasus (FD-14, AC-D07.10). Idempoten: baris yang sudah dibuka tidak disentuh, sehingga **N11** tidak terkirim dua
+   kali.
+3. **N11** sekali per kasus yang blokirnya dibuka pada run itu: tipe 3 ke terlapor "Masa hukuman berakhir; layanan tidak lagi
+   diblokir" (url `/disiplin/keputusan`), tipe 4 ke PIC aktif "Masa hukuman <nomor kasus> berakhir; blokir dibuka" (url
+   `/disiplin/kasus/{id}`); push sesudah commit per kasus.
+4. Keluaran hanya jumlah (diperiksa, dibuka, kasus, gagal), tanpa NIP/nama; `--dry-run` tidak menulis dan tidak mengirim.
+
+Kode keluar: `EXIT_SUCCESS` (0); `EXIT_USER_INPUT` argumen salah; `EXIT_ERROR` bila kunci sibuk, akun sistem belum siap, atau ada
+kasus gagal (jalankan ulang, idempoten). Tidak mengubah tahap/keadaan kasus. Crontab dicatat di `README-deploy.md` (MAKE-513).
+
+### Rujukan AC
+
+AC-D07.10 (job), AC-D07.11 (koreksi batal), AC-D07.12 (`saya/keputusan` 404 + bentuk JSON), AC-D07.13 (N08, N11, N12 sesudah commit,
+tanpa isi kasus), AC-D08.5–AC-D08.7 (`saya/beranda`), dasar FE AC-D08.1–AC-D08.2 (`upaya.bisa_dicatat`, dua berkas + pernyataan).
+
+### Kebutuhan skema
+
+Semua kolom tersedia di DBV-501..506 (`dis_penyampaian.dilihat_at`, `dis_upaya_administratif`, `dis_koreksi`, `dis_koreksi_data`,
+`dis_penomoran.koreksi_data`, `dis_blokir.alasan_buka`, `dis_dokumen.id_koreksi`/`diunggah_peran`, `dis_kasus.mode`/`dibatalkan`),
+**kecuali** jenis dokumen tanda terima: seed `dis_jenis_dokumen` hanya punya **D6.2** "Salinan surat keberatan/banding dan tanda
+terima" (satu kode), padahal form terlapor memuat dua berkas terpisah [P `vKeberatan()`]. Usulan **DBV-507** (seed, tanpa ubah
+struktur): tambah `D6.5` "Tanda terima pengajuan upaya administratif" (tahap 6, jalur `semua`, status 1) dan ubah nama D6.2 menjadi
+"Salinan surat keberatan/banding". Bagian yang bergantung: kolom `tanda_terima` di atas.
+
+### Asumsi [I] MAKE-516 (perlu keputusan Sahisnu)
+
+1. `saya/*` difilter role 2/6/7; akun tanpa NIP pegawai → 403 `bukan_pegawai`.
+2. "Keputusan tampil" = Tahap 6 fase `masa` atau `selesai` (termasuk tidak terbukti); jumlah Beranda memakai aturan yang sama.
+3. Tanda terima disimpan sebagai jenis dokumen baru **D6.5** lewat DBV-507 (opsi A). Opsi B tanpa DBV: satu berkas gabungan D6.2
+   (menyimpang dari dua isian v31/PRD §6.1). D6.5 tidak menjadi syarat "Tetapkan tanggal efektif" untuk upaya yang dicatat PIC.
+4. Unduh dokumen terlapor lewat `GET saya/keputusan/{id}/dokumen/{idDokumen}/berkas`, hanya D5.1 dan D6.1 versi terakhir.
+5. DTO `saya/keputusan` tidak memuat pejabat penetap, penandatangan, teks pelanggaran, maupun diktum.
+6. `status` keputusan memakai 10 nilai di atas (termasuk `dicabut`/`dibatalkan` dari putusan upaya dan `dibatalkan_koreksi`).
+7. `periode_mulai` dampak = realisasi, atau periode seharusnya; `null` sebelum Tahap 8 dimulai.
+8. Terlapor yang mengunggah D6.2 saat kode itu sudah punya versi: versi berikut tanpa kode alasan (pengecualian FD-09 untuk jalur
+   terlapor).
+9. Koreksi Data: `id_kasus` wajib (hanya kasus berefektif miliknya), `data` berupa kode 4 pilihan v31, `penjelasan` wajib ≤ 2000;
+   `GET saya/koreksi-data` menyertakan `kasus_tersedia`.
+10. PIC dapat menolak permohonan (`hasil = ditolak`, kolom skema sudah ada); v31 hanya "Tandai selesai".
+11. Endpoint tambahan `GET koreksi-data/{id}/bukti` (P) untuk memeriksa bukti.
+12. Mulai koreksi wajib `dasar` + `hasil` (kolom NOT NULL), keduanya dapat diubah lewat `PATCH isian`; kasus selesai dibuka
+    sementara (`keadaan = berjalan`, `mode = koreksi`) dengan tenggat P04; tidak ada "batalkan koreksi".
+13. Koreksi `ubah`/`tanggal` kembali ke Tahap 7: centang Tahap 9 dan stempel selesai Tahap 7/8 dikosongkan; Tahap 7 tidak menulis
+    riwayat baru bila baris riwayat modul masih aktif (sudah diperbarui saat koreksi).
+14. Koreksi `batal` langsung menutup kasus (Tahap 9, "Selesai · dibatalkan") tanpa daftar periksa Tahap 9; riwayat hukdis modul
+    dihapus status 10.
+15. N12 koreksi ke Biro Keuangan hanya bila keputusan berdampak keuangan sebelum atau sesudah koreksi (FD-06: tanpa itu Biro Keuangan
+    tidak dapat membuka kasus). Jejak jenis/tanggal semula koreksi disimpan di `audit_logs` dan `dis_tahap_log.catatan`, tanpa kolom baru.
+16. Tipe notifikasi: N03/N08 tipe 1 (Diajukan) ke PIC; N11 tipe 3 (Perubahan) ke terlapor + tipe 4 ke PIC; N12 tipe 2 ke
+    terlapor/pemohon + tipe 4 ke Biro Keuangan.
+17. Statistik Beranda dikirim sebagai string ("<5" atau angka) dan angka milik sendiri sebagai int; `wbs_url` hanya `https://`.
+18. Job: `--dry-run`/`--tanggal` mengikuti pola `layanan:status-harian`; N11 sekali per kasus per run walau dua baris blokir dibuka.
