@@ -172,7 +172,8 @@ final class SumberShowNotif implements SumberDaftar
         $d = $this->definisi()[$kunci];
         $b = $this->builder($kunci, $nip, false)->whereIn($d['pk'], $ids);
         $dari !== null && $b->where('show_notif', $dari);
-        $b->update(['show_notif' => $ke]);
+        // CR-383: `updated_at` (ON UPDATE CURRENT_TIMESTAMP) dipertahankan, karena menjadi waktu keputusan LKH dan versi baris.
+        $b->set('show_notif', $ke)->set('updated_at', 'updated_at', false)->update();
 
         return $this->db->affectedRows();
     }

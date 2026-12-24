@@ -185,6 +185,24 @@ final class PusatNotifikasiTest extends DatabaseTestCase
         $this->assertSame([], $this->json($this->asRole(Role::PEGAWAI)->get(self::BASE, ['status' => 'belum']))['data']['items']);
     }
 
+    /**
+     * CR-383: membaca atau menghapus notifikasi tidak mengubah waktu keputusan LKH (`updated_at`).
+     */
+    public function testBacaDanHapusTidakMengubahWaktuKeputusan(): void
+    {
+        $this->db->table('riwayat_lckh')->insert([
+            'nip'         => $this->nipPegawai, 'nama' => 'Pegawai Uji', 'tgl_laporan' => '2026-10-05', 'nip_atasan' => AuthSeeder::nipForRole(Role::SUPER_ADMIN),
+            'nama_atasan' => 'Atasan Uji', 'kegiatan' => 'Uji', 'output' => 'Uji', 'status' => 1, 'show_notif' => 1, 'updated_at' => '2026-10-05 01:00:00',
+        ]);
+        $id    = (int) $this->db->insertID();
+        $baris = fn (): array => array_map('strval', $this->db->table('riwayat_lckh')->select('show_notif, updated_at')->where('id_riwayat_lckh', $id)->get()->getRowArray());
+
+        $this->asRole(Role::PEGAWAI)->withBodyFormat('json')->post(self::BASE . '/baca', ['ids' => ["lkh:{$id}"]])->assertStatus(200);
+        $this->assertSame(['show_notif' => '3', 'updated_at' => '2026-10-05 01:00:00'], $baris());
+        $this->asRole(Role::PEGAWAI)->delete(self::BASE . "/lkh/{$id}")->assertStatus(200);
+        $this->assertSame(['show_notif' => '2', 'updated_at' => '2026-10-05 01:00:00'], $baris());
+    }
+
     public function testTandaiSemuaDanValidasiId(): void
     {
         $this->notifLayanan($this->nipPegawai, '2026-11-01 08:00:00');
