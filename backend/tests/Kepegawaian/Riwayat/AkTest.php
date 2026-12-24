@@ -214,6 +214,62 @@ final class AkTest extends DatabaseTestCase
         $this->assertNull($tanpa['mker_th_jab']);
     }
 
+    /**
+     * CR-382: jabatan dan pangkat mengikuti Tanggal PAK; Plt, riwayat belum disetujui, dan KP jenis 6 tidak dipakai.
+     */
+    public function testIsianTurunanMengikutiTanggalPak(): void
+    {
+        [$idKini, $idDulu, $idPangkatDulu] = $this->siapkanRiwayatLampau();
+
+        $row = $this->tambah(['tgl_pak' => '2017-07-01'] + $this->dataAk('2017-01-01', '2017-06-30'));
+        $this->assertSame([(string) $idDulu, 'JF-LAMA', '2016-01-01'], [(string) $row['id_jabatan'], $row['no_induk_jf'], $row['tmt_jab']]);
+        $this->assertSame([(string) $idPangkatDulu, 'Pengatur', 'II/c', '2015-01-01'], [(string) $row['id_pangkat'], $row['pangkat'], $row['gol_ruang'], $row['tmt_pang']]);
+        $this->assertSame(['1', '6', '2', '6'], [(string) $row['mker_th_jab'], (string) $row['mker_bl_jab'], (string) $row['mker_th_pang'], (string) $row['mker_bl_pang']]);
+
+        // Jabatan sekarang yang TMT-nya lebih awal di riwayat: tetap jabatan sekarang.
+        $this->assertSame([$idKini, '2018-01-01'], array_values(array_intersect_key(Ak::turunan($this->nip, '2019-06-01'), ['id_jabatan' => 1, 'tmt_jab' => 1])));
+
+        // Tanpa riwayat sebelum tanggal itu: data saat ini, sama dengan tanpa tanggal.
+        $this->assertSame(Ak::turunan($this->nip), Ak::turunan($this->nip, '2000-01-01'));
+    }
+
+    /**
+     * CR-382: mengubah Tanggal PAK mengganti isian turunan hanya bila jabatan/pangkat yang berlaku memang berbeda.
+     */
+    public function testUbahTanggalPakMenggantiJabatanBerlaku(): void
+    {
+        [, $idDulu] = $this->siapkanRiwayatLampau();
+        $id         = (int) $this->tambah($this->dataAk('2024-01-01', '2024-06-30'))['id_riwayat_ak'];
+
+        $this->db->table('riwayat_ak')->where('id_riwayat_ak', $id)->update(['jabatan' => 'Teks Impor']);
+        $row = $this->engine()->ubah($this->admin, $this->nip, 'ak', $id, ['tgl_pak' => '2024-08-15']);
+        $this->assertSame('Teks Impor', $row['jabatan']);
+
+        $row = $this->engine()->ubah($this->admin, $this->nip, 'ak', $id, ['tgl_pak' => '2017-07-01']);
+        $this->assertSame([(string) $idDulu, '2016-01-01', '1', '6', 'II/c'], [(string) $row['id_jabatan'], $row['tmt_jab'], (string) $row['mker_th_jab'], (string) $row['mker_bl_jab'], $row['gol_ruang']]);
+    }
+
+    /**
+     * @return array{0: int, 1: int, 2: int} jabatan sekarang, jabatan sejak 2016-01-01, pangkat sejak 2015-01-01
+     */
+    private function siapkanRiwayatLampau(): array
+    {
+        $idKini = $this->siapkanIsianTurunan();
+        $lama   = $this->db->table('riwayat_mutasi_jabatan')->where('nip', $this->nip)->where('tmtsk', '2016-01-01')->get()->getRowArray();
+        $this->db->table('riwayat_mutasi_jabatan')->where('id_riwayat_mutasi_jabatan', $lama['id_riwayat_mutasi_jabatan'])->update(['no_induk_jft' => 'JF-LAMA']);
+        // Pengecoh yang lebih baru: Plt dan jabatan yang belum disetujui.
+        $this->buatRiwayatMutasiJabatan($this->nip, ['tmtsk' => '2016-06-01', 'jenis_jabatan' => 3]);
+        $this->buatRiwayatMutasiJabatan($this->nip, ['tmtsk' => '2016-07-01', 'status' => 0]);
+
+        $this->db->table('pangkat')->insert(['pangkat' => 'Pengatur', 'gol' => 'II', 'ruang' => 'c', 'gol_ruang' => 'II/c', 'order' => 7, 'status' => 1]);
+        $idPangkat = (int) $this->db->insertID();
+        $dulu      = ['id_pangkat' => $idPangkat, 'pangkat' => 'Pengatur', 'gol' => 'II', 'ruang' => 'c', 'gol_ruang' => 'II/c', 'status' => 1];
+        $this->sisipRiwayat(new Kp(), $this->nip, $dulu + $this->barisKp(3, '2015-01-01'));
+        $this->sisipRiwayat(new Kp(), $this->nip, $this->barisKp(6, '2016-01-01') + ['status' => 1]);
+
+        return [$idKini, (int) $lama['id_jabatan'], $idPangkat];
+    }
+
     public function testPratinjauIzinTambahDanValidasi(): void
     {
         [, , $super] = $this->aktor(Role::SUPER_ADMIN);

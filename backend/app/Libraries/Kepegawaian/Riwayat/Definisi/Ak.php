@@ -41,6 +41,9 @@ use DateTimeImmutable;
  * di-reset saat ubah (legacy sp() menulis 2 setiap simpan). Master `dm_ak_jf` dibuat DBV-020 (migration
  * `2026-10-13-100100`, FK RESTRICT ke `jabatan`/`pangkat`, isi lewat impor); master kosong atau tanpa baris untuk jenjang
  * pegawai → AK kumulatif = 0 (nilai bawaan legacy sp() :888-889).
+ *
+ * [V2] CR-382 (keputusan Horii 25-12-2026): jabatan dan pangkat mengikuti Tanggal PAK (legacy: selalu data saat ini), diambil
+ * dari riwayat disetujui yang berlaku pada tanggal itu; tanpa riwayat sebelum tanggal itu → data saat ini.
  */
 final class Ak extends RiwayatDefinisi
 {
@@ -250,10 +253,12 @@ final class Ak extends RiwayatDefinisi
     public function beforeSave(array $data, ?array $lama, AuthContext $auth): array
     {
         if ($lama === null) {
-            $data = self::turunan((string) $data[$this->kolomNip()]) + $data;
+            $data = self::turunan((string) $data[$this->kolomNip()], (string) ($data['tgl_pak'] ?? '')) + $data;
 
             $data['jenis_ak']   = 2;
             $data['created_by'] = $auth->idPengguna();
+        } elseif ((int) ($lama['jenis_ak'] ?? 0) !== self::JENIS_CURRENT && (string) ($data['tgl_pak'] ?? $lama['tgl_pak'] ?? '') !== (string) ($lama['tgl_pak'] ?? '')) {
+            $data = self::pindahTanggal((string) $lama[$this->kolomNip()], (string) ($lama['tgl_pak'] ?? ''), (string) $data['tgl_pak']) + $data;
         }
 
         $nilai     = $data + ($lama ?? []);
@@ -293,7 +298,7 @@ final class Ak extends RiwayatDefinisi
             throw ValidationException::forField('tgl_pak', 'Tanggal PAK harus berformat YYYY-MM-DD.');
         }
 
-        $turunan                                             = self::turunan($nip);
+        $turunan                                             = self::turunan($nip, $tglPak);
         [$turunan['mker_th_jab'], $turunan['mker_bl_jab']]   = self::masaKerja($turunan['tmt_jab'], $tglPak);
         [$turunan['mker_th_pang'], $turunan['mker_bl_pang']] = self::masaKerja($turunan['tmt_pang'], $tglPak);
         $turunan['ak_terakhir']                              = self::akTerakhir($nip, $turunan['id_jabatan'], $turunan['id_pangkat']);
@@ -330,11 +335,71 @@ final class Ak extends RiwayatDefinisi
     }
 
     /**
-     * Isian turunan legacy form() :312-405 untuk pegawai $nip.
+     * CR-382: isian yang ikut berganti saat Tanggal PAK diubah — hanya bila jabatan atau pangkat yang berlaku pada tanggal baru
+     * berbeda dari tanggal lama, supaya isian baris impor yang tidak terpengaruh tetap utuh.
      *
      * @return array<string, mixed>
      */
-    public static function turunan(string $nip): array
+    private static function pindahTanggal(string $nip, string $dari, string $ke): array
+    {
+        $lama  = self::turunan($nip, $dari);
+        $baru  = self::turunan($nip, $ke);
+        $kolom = [];
+
+        if ($lama['id_jabatan'] !== $baru['id_jabatan']) {
+            $kolom = ['id_jabatan', 'jabatan', 'no_induk_jf', 'tmt_jab'];
+        }
+
+        if ($lama['id_pangkat'] !== $baru['id_pangkat']) {
+            $kolom = [...$kolom, 'id_pangkat', 'pangkat', 'gol_ruang', 'tmt_pang'];
+        }
+
+        return $kolom === [] ? [] : array_intersect_key($baru, array_flip([...$kolom, 'ak_kum_kp', 'ak_kum_next_jen']));
+    }
+
+    /**
+     * CR-382: jabatan (tanpa Plt) dan pangkat dari riwayat disetujui yang berlaku pada $tgl. Bagian yang sudah berlaku pada
+     * tanggal itu menurut data saat ini, atau tanpa riwayat sebelumnya, tidak diganti.
+     *
+     * @param array<string, mixed> $peg
+     *
+     * @return array<string, mixed>
+     */
+    private static function berlakuPada(string $nip, array $peg, string $tgl): array
+    {
+        $db = db_connect();
+
+        if (($peg['tmt_jab'] ?? null) !== null && $peg['tmt_jab'] > $tgl) {
+            $jab = $db->table('riwayat_mutasi_jabatan rmj')
+                ->select('rmj.id_sub_group_jabatan, rmj.id_jabatan, rmj.jabatan, rmj.tmtsk AS tmt_jab, rmj.no_induk_jft, '
+                    . 'jjf.id_jenjang_jf, jjf.kategori_jf, jjf.`order` AS lvl_jenjang', false)
+                ->join('jabatan jab', 'jab.id_jabatan = rmj.id_jabatan', 'left')
+                ->join('jenjang_jf jjf', 'jjf.id_jenjang_jf = jab.id_jenjang_jf', 'left')
+                ->where('rmj.nip', $nip)->where('rmj.tmtsk <=', $tgl)->where('rmj.status', StatusRiwayat::Disetujui->value)
+                ->where('rmj.jenis_jabatan !=', Jabatan::JENIS_PLT)
+                ->orderBy('rmj.tmtsk', 'DESC')->orderBy('rmj.updated_at', 'DESC')->limit(1)->get()->getRowArray();
+            $peg = ($jab ?? []) + $peg;
+        }
+
+        if (($peg['tmt_pang'] ?? null) !== null && $peg['tmt_pang'] > $tgl) {
+            $kp = $db->table('riwayat_kp rkp')
+                ->select('rkp.id_pangkat, rkp.pangkat, rkp.gol_ruang, rkp.tmtsk AS tmt_pang, pang.`order` AS lvl_pangkat', false)
+                ->join('pangkat pang', 'pang.id_pangkat = rkp.id_pangkat', 'left')
+                ->where('rkp.nip', $nip)->where('rkp.tmtsk <=', $tgl)->where('rkp.status', StatusRiwayat::Disetujui->value)
+                ->where('rkp.id_jenis_kp !=', 6)
+                ->orderBy('rkp.tmtsk', 'DESC')->limit(1)->get()->getRowArray();
+            $peg = ($kp ?? []) + $peg;
+        }
+
+        return $peg;
+    }
+
+    /**
+     * Isian turunan legacy form() :312-405 untuk pegawai $nip pada Tanggal PAK $tglPak (kosong = data saat ini).
+     *
+     * @return array<string, mixed>
+     */
+    public static function turunan(string $nip, string $tglPak = ''): array
     {
         $db  = db_connect();
         $peg = $db->table('pegawai peg')
@@ -349,6 +414,10 @@ final class Ak extends RiwayatDefinisi
             ->where('peg.nip', $nip)
             ->get()
             ->getRowArray() ?? [];
+
+        if ($tglPak !== '') {
+            $peg = self::berlakuPada($nip, $peg, $tglPak);
+        }
 
         $nama = trim(trim((string) ($peg['glr_awal'] ?? '')) . ' ' . trim((string) ($peg['nama'] ?? '')));
 
