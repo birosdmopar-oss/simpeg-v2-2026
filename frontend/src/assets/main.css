@@ -581,7 +581,7 @@
     }
 
     /*
-     * CR-388: tabel di halaman yang menggulir normal (tanpa `.page-fill`, mis. Dokumen dan rincian Laporan) tidak punya sisa
+     * CR-388: tabel di halaman yang menggulir normal (tanpa `.page-fill`, mis. rincian Laporan) tidak punya sisa
      * tinggi untuk diisi, sehingga dulu selalu setinggi minimum 18rem (1 sampai 2 baris). Dengan `tabel-isi` tingginya mengikuti isi
      * sampai batas viewport di bawah navbar, lalu menggulir sendiri.
      */

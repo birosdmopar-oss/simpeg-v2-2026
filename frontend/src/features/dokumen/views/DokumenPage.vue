@@ -391,7 +391,7 @@ async function onAksi(key: string, row: DokumenItem): Promise<void> {
               </div>
             </div>
           </div>
-          <div class="table-fill tabel-isi scrollbar-slim overflow-x-auto">
+          <div class="table-fill scrollbar-slim overflow-x-auto">
             <!-- CR-288 (A): garis header = bayangan inset pada <th> (bukan border <tr> collapse yang tidak ikut sticky → teks baris tampak di atas header). -->
             <table class="tabel-rapat w-full min-w-[48rem] border-collapse text-left text-body1" data-testid="dokumen-table">
               <thead>
