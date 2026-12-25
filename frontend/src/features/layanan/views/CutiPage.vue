@@ -25,7 +25,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { useMuatDaftar } from '@/shared/composables/useMuatDaftar'
 import { useAuthStore } from '@/features/auth/stores/auth.store'
-import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
+import { pesanGalatPermintaan } from '@/features/kepegawaian/services/apiErrors'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
 import { tipeStateGalat, UiButton, UiCard, UiPagination, UiSearchInput, UiSelect, UiStateMessage, UiTableToolbar, UiTabs, useToast } from '@/shared/ui'
@@ -125,7 +125,7 @@ async function muat(): Promise<void> {
     if (!pemuat.terkini(saya)) return
     data.value = null
     tipeGalat.value = tipeStateGalat(e)
-    errorMuat.value = describeApiError(e).message
+    errorMuat.value = pesanGalatPermintaan(e)
   } finally {
     if (pemuat.terkini(saya)) memuat.value = false
   }

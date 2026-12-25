@@ -11,6 +11,7 @@ import { computed, reactive, ref, useId, watch } from 'vue'
 import { isApiError } from '@/lib/axios'
 import FormField from '@/shared/components/FormField.vue'
 import { FORM_INLINE_ALERT_CLASS, FORM_INLINE_CLASS } from '@/shared/components/formLayout'
+import { fokusGalat } from '@/shared/composables/useGalatForm'
 import { UiButton, UiFormDialog } from '@/shared/ui'
 
 import { akJfService, type AkJfJabatan, type AkJfOpsi, type AkJfRow } from './akJf.service'
@@ -89,6 +90,10 @@ function validasiKlien(): boolean {
   // Galat server kiriman sebelumnya dibuang: validasi dihitung ulang dari isian sekarang.
   for (const k of Object.keys(errors)) delete errors[k]
   if (!isEdit.value) {
+    // CR-389 (U-37): isian bertanda * yang kosong ditandai sendiri, bukan hanya Jabatan yang bergantung padanya.
+    if (!form.id_group_jabatan) errors.id_group_jabatan = 'Group jabatan wajib dipilih.'
+    if (!form.id_sub_group_jabatan) errors.id_sub_group_jabatan = 'Sub group jabatan wajib dipilih.'
+    if (!form.id_jenjang_jf) errors.id_jenjang_jf = 'Jenjang JF wajib dipilih.'
     if (!form.id_jabatan) errors.id_jabatan = 'Silahkan pilih jabatan.'
     if (!form.id_pangkat) errors.id_pangkat = 'Silahkan pilih gol. ruang.'
   }
@@ -100,7 +105,8 @@ function validasiKlien(): boolean {
 
 async function onSubmit(event: Event): Promise<void> {
   event.preventDefault()
-  if (submitting.value || !validasiKlien()) return
+  if (submitting.value) return
+  if (!validasiKlien()) return void fokusGalat()
   submitting.value = true
   formError.value = ''
   const ak = form.ak.trim().replace(',', '.')
@@ -114,6 +120,7 @@ async function onSubmit(event: Event): Promise<void> {
     if (isApiError(err) && err.status === 422 && err.errors) {
       for (const [k, v] of Object.entries(err.errors)) errors[k] = v[0] ?? ''
       if (!Object.keys(err.errors).some((k) => k in form)) formError.value = err.message
+      void fokusGalat()
     } else {
       formError.value = isApiError(err) ? err.message : 'Gagal menyimpan.'
     }

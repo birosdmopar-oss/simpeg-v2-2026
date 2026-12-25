@@ -30,6 +30,7 @@ import { isApiError } from '@/lib/axios'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import FormField from '@/shared/components/FormField.vue'
 import { FORM_INLINE_ALERT_CLASS, FORM_INLINE_CLASS } from '@/shared/components/formLayout'
+import { fokusGalat, RINGKASAN_GALAT } from '@/shared/composables/useGalatForm'
 import UiButton from '@/shared/ui/UiButton.vue'
 import UiFormDialog from '@/shared/ui/UiFormDialog.vue'
 
@@ -201,6 +202,8 @@ function fieldError(field: string): string | undefined {
 
 function updateField(field: string, value: string): void {
   interacted.value.add(field)
+  // CR-389 (U-25): galat server (mis. "Kode 8 sudah dipakai.") tidak menempel setelah isiannya diubah.
+  setFieldError(field, undefined)
   setFieldValue(field, value)
 }
 
@@ -444,6 +447,11 @@ async function onLevelChange(index: number, value: string): Promise<void> {
 const konfirmasiPeriode = ref(false)
 let nilaiTertahan: Record<string, unknown> = {}
 
+/** CR-389 (U-25): banner ringkas ikut hilang setelah isian bertanda terakhir dibetulkan. */
+watch(errors, (e) => {
+  if (Object.keys(e).length === 0 && RINGKASAN_GALAT.includes(formError.value)) formError.value = ''
+})
+
 const onSubmit = handleSubmit(async (formValues) => {
   // Nilai field listExclude belum termuat: jangan kirim (akan terkirim kosong / menghapus isi).
   if (pendingFields.value.size > 0 || detailFailed.value) return
@@ -453,7 +461,7 @@ const onSubmit = handleSubmit(async (formValues) => {
     return
   }
   await simpan(formValues)
-})
+}, () => void fokusGalat())
 
 async function simpan(formValues: Record<string, unknown>): Promise<void> {
   submitting.value = true
@@ -485,6 +493,7 @@ async function simpan(formValues: Record<string, unknown>): Promise<void> {
     emit('saved', saved)
     emit('update:open', false)
   } catch (err) {
+    void fokusGalat()
     if (isApiError(err) && err.errors) {
       for (const [field, messages] of Object.entries(err.errors)) {
         setFieldError(field, messages[0])

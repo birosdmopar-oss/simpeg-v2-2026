@@ -41,6 +41,16 @@ export function describeApiError(error: unknown): ApiFailure {
   return { kind, status, message: MESSAGES[kind] }
 }
 
+/**
+ * Pesan galat permintaan yang TIDAK punya isian untuk ditandai (memuat opsi, daftar): pesan 422 server bila ada (mis.
+ * "Tugas belajar hanya untuk Pegawai Negeri Sipil."), selain itu pesan baku. CR-389 (U-54): dulu 422 di sini tampil
+ * sebagai "Periksa kembali isian yang ditandai." padahal tidak ada isian yang ditandai.
+ */
+export function pesanGalatPermintaan(error: unknown): string {
+  const pesan = splitValidationErrors(error).general
+  return pesan.length > 0 ? pesan.join(' ') : describeApiError(error).message
+}
+
 export interface RiwayatValidationErrors {
   /** errors.<kolom DDL> → pesan pertama. */
   fields: Record<string, string>

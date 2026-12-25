@@ -15,8 +15,9 @@ import { computed, reactive, ref, watch } from 'vue'
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { Role } from '@/features/auth/types'
-import { describeApiError, splitValidationErrors } from '@/features/kepegawaian/services/apiErrors'
+import { describeApiError, pesanGalatPermintaan, splitValidationErrors } from '@/features/kepegawaian/services/apiErrors'
 import { FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
+import { fokusGalat, useGalatForm } from '@/shared/composables/useGalatForm'
 import { UiButton, UiContentSkeleton, UiFileField, UiFormDialog, UiNotice, UiSelect, UiTextField } from '@/shared/ui'
 
 import { useHitungMker } from '../composables/useHitungMker'
@@ -50,11 +51,19 @@ const errors = ref<Record<string, string>>({})
 const umum = ref('')
 const busy = ref(false)
 
+/** CR-389: gulir/fokus ke isian galat pertama setelah ditolak; galat hilang saat isiannya diubah. */
+useGalatForm({
+  galat: errors,
+  umum,
+  isian: () => ({ ...isian, ...berkas.value }),
+  ikut: { tgl_awal: ['tgl_akhir', 'mker_th', 'mker_bl'], tgl_akhir: ['tgl_awal', 'mker_th', 'mker_bl'] },
+})
+
 const aktifKalkulator = computed(() => props.open && opsi.value !== null)
 const kalkulator = useHitungMker(isian, aktifKalkulator)
 
 const jenisOpsi = computed(() => (opsi.value?.jenis_pmk ?? []).map((j) => ({ value: j, label: j })))
-const bisaDiisi = computed(() => opsi.value !== null && opsi.value.can_create)
+const bisaDiisi = computed(() => opsi.value !== null && (opsi.value.can_create || edit.value))
 const labelBerkas = (kolom: string): string => opsi.value?.berkas[kolom] ?? LABEL_BAWAAN[kolom] ?? kolom
 const sudahAda = (kolom: KolomBerkasPmk): boolean => props.row?.berkas[kolom] === true
 
@@ -74,7 +83,7 @@ async function muatOpsi(nip?: string): Promise<void> {
     opsi.value = await pmkService.opsi(nip)
   } catch (e) {
     opsi.value = null
-    umum.value = describeApiError(e).message
+    umum.value = pesanGalatPermintaan(e)
   } finally {
     memuatOpsi.value = false
   }
@@ -116,6 +125,7 @@ async function simpan(): Promise<void> {
   // CR-362: masa kerja harus hasil hitungan tanggal terbaru; galatnya tampil di kolom tanggal atau kartu masa kerja.
   if (!(await kalkulator.pastikan())) {
     busy.value = false
+    void fokusGalat()
     return
   }
   const data: PmkIsian = {
@@ -158,7 +168,7 @@ const pesan = (k: string): string | undefined => errors.value[k] || kalkulator.g
     testid="pmk-form-dialog"
     @update:open="(v) => (v ? emit('update:open', true) : tutup())"
   >
-    <UiContentSkeleton v-if="memuatOpsi" varian="form" class="py-6" data-testid="pmk-form-memuat" />
+    <UiContentSkeleton v-if="memuatOpsi && !(admin && !edit)" varian="form" class="py-6" data-testid="pmk-form-memuat" />
 
     <form v-else id="pmk-form" :class="FORM_GRID_CLASS" novalidate data-testid="pmk-form" @submit.prevent="simpan">
       <UiNotice v-if="umum" appearance="v5" tone="danger" :class="FORM_WIDE_CLASS" data-testid="pmk-form-error">{{ umum }}</UiNotice>
@@ -169,6 +179,8 @@ const pesan = (k: string): string | undefined => errors.value[k] || kalkulator.g
         TMT CPNS: {{ opsi.tmt_cpns }}. Tanggal awal PMK harus sebelum TMT CPNS.
       </UiNotice>
 
+      <!-- CR-389 (U-49): pemilih pegawai tetap terpasang selama opsi dimuat, jadi nama yang dipilih tidak hilang. -->
+      <UiContentSkeleton v-if="memuatOpsi" varian="form" :class="FORM_WIDE_CLASS" data-testid="pmk-form-memuat" />
       <template v-if="opsi && bisaDiisi">
         <UiSelect
           v-model="isian.jenis_pmk"

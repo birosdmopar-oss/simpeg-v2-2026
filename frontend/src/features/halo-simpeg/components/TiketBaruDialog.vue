@@ -12,6 +12,7 @@ import { computed, reactive, ref, useId, watch } from 'vue'
 import { isApiError } from '@/lib/axios'
 import FormField from '@/shared/components/FormField.vue'
 import { FORM_INLINE_ALERT_CLASS, FORM_INLINE_CLASS } from '@/shared/components/formLayout'
+import { fokusGalat, useGalatForm } from '@/shared/composables/useGalatForm'
 import { UiButton, UiFileField, UiFormDialog } from '@/shared/ui'
 import { galatPerKolom } from '@/shared/utils/galatKolom'
 
@@ -40,6 +41,9 @@ const submitted = ref(false)
 const berhasil = ref(false)
 const formError = ref('')
 const serverErrors = ref<Record<string, string>>({})
+
+/** CR-389: gulir/fokus ke isian galat pertama setelah ditolak; galat hilang saat isiannya diubah. */
+useGalatForm({ galat: serverErrors, umum: formError, isian: () => ({ ...form, arsip: arsip.value }) })
 
 const opsiKategori = computed(() => opsi.value.map((k) => ({ value: String(k.id), label: k.nama })))
 
@@ -107,7 +111,8 @@ async function onSubmit(): Promise<void> {
   submitted.value = true
   formError.value = ''
   serverErrors.value = {}
-  if (Object.keys(galatKlien.value).length > 0 || submitting.value) return
+  if (Object.keys(galatKlien.value).length > 0) return void fokusGalat()
+  if (submitting.value) return
   submitting.value = true
   try {
     const hasil = await buatTiket(tiketBaruFormSchema.parse(isian.value))
@@ -116,14 +121,14 @@ async function onSubmit(): Promise<void> {
     if (hasil) emit('dibuat', hasil.tiket, hasil.pesan ?? TEKS_SUKSES_TIKET_BARU)
     emit('update:open', false)
   } catch (e) {
-    serverErrors.value = galatPerKolom(e, (k) => PETA[k] ?? k)
+    const galat = galatPerKolom(e, (k) => PETA[k] ?? k)
+    // Dikosongkan sebelum galat dipasang: perubahan isian menghapus galat kolomnya (CR-389).
+    if (galat.id_kategori) form.id_kategori = ''
+    serverErrors.value = galat
     const pesan = isApiError(e) ? e.message : 'Terjadi kesalahan. Silakan coba lagi.'
     formError.value = Object.values(serverErrors.value).includes(pesan) ? '' : pesan
     // Review B2 P5 (b): kategori dinonaktifkan/dihapus di sela → kosongkan pilihan dan muat ulang opsi (galat tetap tampil).
-    if (serverErrors.value.id_kategori) {
-      form.id_kategori = ''
-      void muatOpsi()
-    }
+    if (galat.id_kategori) void muatOpsi()
   } finally {
     submitting.value = false
   }

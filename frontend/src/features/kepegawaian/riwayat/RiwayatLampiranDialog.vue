@@ -5,13 +5,14 @@
  * server tetap menegakkan izin Definisi, lingkup, kunci baris, dan lampiran wajib terakhir.
  *
  * CR-244 (P2-b, Figma Flow 03 frame 2495:65138 "Ganti Dokumen · Dialog"): TAMPILAN saja, alur ikut main (P-8). Kerangka
- * `UiFormDialog` V5 (judul + ×, badan bergulir, latar blur), data baris tampil sebagai isian terkunci hanya-baca (label =
- * kolom tabel jenis itu), lalu kartu lampiran per kode. Judul tetap "Lampiran …" (label aksi AGENTS §1; judul Figma
+ * `UiFormDialog` V5 (judul + ×, badan bergulir, latar blur), data baris (label = kolom tabel jenis itu), lalu kartu lampiran per kode. Judul tetap "Lampiran …" (label aksi AGENTS §1; judul Figma
  * "Ganti Dokumen" = usulan teks). Unggah/hapus tetap langsung lewat ArsipTable (P-18), termasuk mode baca CR-228.
+ * CR-389 (U-29): data baris tampil sebagai daftar deskripsi (seperti dialog Detail), bukan kotak isian nonaktif yang pucat
+ * dan memotong teks panjang.
  */
 import { computed } from 'vue'
 
-import { UiFormDialog, UiTextField } from '@/shared/ui'
+import { UiDescriptionList, UiFormDialog } from '@/shared/ui'
 
 import ArsipTable from '../components/ArsipTable.vue'
 import type { RiwayatRow, RiwayatTabDescriptor } from '../types'
@@ -29,7 +30,7 @@ const props = withDefaults(
     /** PK baris riwayat (`id_entri` lampiran). */
     idEntri: string
     subject: string
-    /** CR-244: data baris (label kolom tabel → nilai tampil) sebagai isian terkunci hanya-baca. */
+    /** CR-244: data baris (label kolom tabel → nilai tampil) sebagai daftar deskripsi. */
     ringkasan?: Array<{ label: string; nilai: string }>
     /** CR-361: isi baris, penentu lampiran wajib bersyarat (`wajibBila`). */
     nilai?: RiwayatRow | null
@@ -58,18 +59,7 @@ const lampiran = computed(() => {
     :dirty="false"
     @update:open="emit('update:open', $event)"
   >
-    <div v-if="ringkasan.length" class="mb-6 grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-2" data-testid="riwayat-lampiran-ringkasan">
-      <UiTextField
-        v-for="(r, i) in ringkasan"
-        :key="`${r.label}-${i}`"
-        :model-value="r.nilai || '—'"
-        :label="r.label"
-        readonly
-        disabled
-        appearance="v5"
-        :data-ringkasan="r.label"
-      />
-    </div>
+    <UiDescriptionList v-if="ringkasan.length" class="mb-6" :items="ringkasan.map((r, i) => ({ key: String(i), label: r.label, value: r.nilai }))" testid="riwayat-lampiran-ringkasan" />
 
     <div class="space-y-4">
       <section

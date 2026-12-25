@@ -330,6 +330,20 @@ describe('MasterFormDialog — master G-02 (DBV-008/CR-026)', () => {
     wrapper.unmount()
   })
 
+  it('CR-389 (U-25): galat server "sudah dipakai" beserta banner hilang setelah isiannya diubah', async () => {
+    vi.mocked(masterService.update).mockRejectedValue({ status: 422, message: 'Validasi gagal.', errors: { tukin: ['Nilai ini sudah dipakai.'] }, isNetworkError: false, original: new Error('x') })
+    const wrapper = mountForm(KELAS, { kelas_jabatan: '9', tukin: '6335750', status: '1' })
+    await flushPromises()
+    await typeInto('input[name="tukin"]', '6400000')
+    await submitForm()
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Nilai ini sudah dipakai.'))
+    await typeInto('input[name="tukin"]', '6500000')
+    await flushPromises()
+    expect(document.body.textContent).not.toContain('Nilai ini sudah dipakai.')
+    expect(document.body.textContent).not.toContain('Validasi gagal.')
+    wrapper.unmount()
+  })
+
   it('kelas jabatan (edit): nomor kelas tidak bisa diubah — tanpa input kode/nama, payload membawa nomor yang sama', async () => {
     vi.mocked(masterService.update).mockResolvedValue({ kelas_jabatan: '9', tukin: '6400000', status: '1' })
     const wrapper = mountForm(KELAS, { kelas_jabatan: '9', tukin: '6335750', status: '1' })

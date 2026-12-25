@@ -11,6 +11,7 @@ import { isApiError } from '@/lib/axios'
 import { UiButton, UiFormDialog, UiNotice, UiTextField } from '@/shared/ui'
 
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
+import { useGalatForm } from '@/shared/composables/useGalatForm'
 
 import { formatJam, formatTanggal, presensiService } from '../services/presensi.service'
 import type { BarisPresensiAdmin } from '../types'
@@ -33,6 +34,14 @@ const jamPulang = ref('')
 const errors = ref<Record<string, string>>({})
 const formError = ref('')
 const menyimpan = ref(false)
+
+/** CR-389: gulir/fokus ke isian galat pertama setelah ditolak; galat hilang saat isiannya diubah. */
+useGalatForm({
+  galat: errors,
+  umum: formError,
+  isian: () => ({ nip: nip.value, tgl: tgl.value, jam_masuk: jamMasuk.value, jam_pulang: jamPulang.value }),
+  ikut: { nip: ['tgl'], jam_masuk: ['jam_pulang'], jam_pulang: ['jam_masuk'] },
+})
 
 watch(
   () => [props.open, props.baris] as const,

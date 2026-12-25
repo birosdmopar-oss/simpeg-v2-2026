@@ -113,7 +113,7 @@ function rowActions(row: DocumentAttachment): RowAction[] {
   const adaProses = busyId.value !== null
   return [
     { key: 'unduh', label: 'Unduh', disabled: busy },
-    { key: 'hapus', label: 'Hapus', danger: true, hidden: !props.canDelete, disabled: adaProses || terakhirWajib.value },
+    { key: 'hapus', label: 'Hapus', danger: true, hidden: !props.canDelete, disabled: adaProses || terakhirWajib.value, keterangan: terakhirWajib.value ? 'Lampiran wajib. Unggah berkas baru dulu, lalu hapus yang lama.' : undefined },
   ]
 }
 

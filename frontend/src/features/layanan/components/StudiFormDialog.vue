@@ -13,8 +13,9 @@ import { computed, reactive, ref, watch } from 'vue'
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { Role } from '@/features/auth/types'
-import { describeApiError, splitValidationErrors } from '@/features/kepegawaian/services/apiErrors'
+import { describeApiError, pesanGalatPermintaan, splitValidationErrors } from '@/features/kepegawaian/services/apiErrors'
 import { FORM_ALERT_CLASS, FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
+import { useGalatForm } from '@/shared/composables/useGalatForm'
 import { UiButton, UiFileField, UiFormDialog, UiNotice, UiSelect, UiTextField, UiContentSkeleton } from '@/shared/ui'
 import type { SelectOption } from '@/shared/ui'
 
@@ -26,10 +27,15 @@ const props = defineProps<{ open: boolean; row: StudiItem | null; cfg: StudiConf
 const emit = defineEmits<{ 'update:open': [value: boolean]; saved: [] }>()
 
 const BERKAS = { allowed: ['jpg', 'jpeg', 'png', 'gif', 'pdf', 'doc', 'docx'] } as const
-const KOLOM_TETAP = ['nip', 'id_jenjang_pendidikan', 'institusi_pendidikan', 'jurusan_pendidikan', 'lokasi_pendidikan', 'lembaga_yang_mendanai', 'up', 'tgl_mulai', 'tgl_akhir', 'dalam_negeri', 'tembusan', 'keterangan', 'status']
+const KOLOM_TETAP = ['id_jenjang_pendidikan', 'institusi_pendidikan', 'jurusan_pendidikan', 'lokasi_pendidikan', 'lembaga_yang_mendanai', 'up', 'tgl_mulai', 'tgl_akhir', 'dalam_negeri', 'tembusan', 'keterangan']
 
 const auth = useAuthStore()
 const admin = computed(() => auth.role === Role.SUPER_ADMIN)
+/**
+ * Role 1 dan 3 mengajukan untuk pegawai lain (kontrak `POST tb|ib`: role 3 `nip` dalam lingkup). CR-389: dulu pemilih
+ * pegawai hanya tampil untuk role 1, sehingga Simpan Admin Satker ditolak tanpa pesan yang terlihat.
+ */
+const memilihPegawai = computed(() => admin.value || auth.role === Role.ADMIN_SATKER)
 const edit = computed(() => props.row !== null)
 const sk = computed(() => kolomSkStudi(props.cfg.jenis))
 
@@ -61,6 +67,18 @@ const isian = reactive({
   no_ds: '',
   tgl_ds: '',
   perihal_ds: '',
+})
+
+/** CR-389: gulir/fokus ke isian galat pertama setelah ditolak; galat hilang saat isiannya diubah. */
+useGalatForm({
+  galat: errors,
+  umum,
+  isian: () => {
+    const { no_sk, tgl_sk, ds, no_ds, tgl_ds, perihal_ds, ...lain } = isian
+    const k = sk.value
+    return { ...lain, [k.no_sk]: no_sk, [k.tgl_sk]: tgl_sk, [k.ds]: ds, [k.no_ds]: no_ds, [k.tgl_ds]: tgl_ds, [k.perihal_ds]: perihal_ds, ...berkas }
+  },
+  ikut: { tgl_mulai: ['tgl_akhir'], tgl_akhir: ['tgl_mulai'] },
 })
 
 const JENIS_OPSI: SelectOption[] = [
@@ -113,7 +131,7 @@ async function muatOpsi(nip?: string): Promise<void> {
     if (!edit.value && opsi.value.up) isian.up = opsi.value.up
   } catch (e) {
     opsi.value = null
-    umum.value = describeApiError(e).message
+    umum.value = pesanGalatPermintaan(e)
   } finally {
     memuat.value = false
   }
@@ -124,7 +142,7 @@ watch(
   async (open) => {
     if (!open) return
     reset()
-    await muatOpsi(props.row && admin.value ? props.row.nip : undefined)
+    await muatOpsi(props.row && memilihPegawai.value ? props.row.nip : undefined)
   },
   { immediate: true },
 )
@@ -150,8 +168,8 @@ function payload(): StudiIsian {
     tembusan: isian.tembusan,
     keterangan: isian.keterangan,
   }
+  if (memilihPegawai.value && !edit.value) data.nip = isian.nip.trim()
   if (admin.value) {
-    if (!edit.value) data.nip = isian.nip.trim()
     if (tampilStatus.value) data.status = isian.status
     if (tampilSk.value) {
       data[sk.value.no_sk] = isian.no_sk
@@ -165,6 +183,13 @@ function payload(): StudiIsian {
   return data
 }
 
+/** Kolom yang isiannya sedang tampil; galat kolom lain naik ke pesan umum supaya tidak hilang (CR-389, U-24). */
+function kolomTampil(): string[] {
+  const pegawai = memilihPegawai.value && !edit.value ? ['nip'] : []
+  if (!opsi.value || !(opsi.value.can_create || edit.value)) return pegawai
+  return [...pegawai, ...KOLOM_TETAP, ...(tampilStatus.value ? ['status'] : []), ...(tampilSk.value ? Object.values(sk.value) : []), ...opsi.value.slot_berkas.map((s) => s.tag)]
+}
+
 async function simpan(): Promise<void> {
   busy.value = true
   errors.value = {}
@@ -175,7 +200,7 @@ async function simpan(): Promise<void> {
     emit('saved')
     emit('update:open', false)
   } catch (e) {
-    const v = splitValidationErrors(e, [...KOLOM_TETAP, ...Object.values(sk.value), ...(opsi.value?.slot_berkas.map((s) => s.tag) ?? [])])
+    const v = splitValidationErrors(e, kolomTampil())
     errors.value = v.fields
     umum.value = v.general.length ? v.general.join(' ') : Object.keys(v.fields).length ? '' : describeApiError(e).message
   } finally {
@@ -201,15 +226,17 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
     :testid="`${cfg.testid}-form-dialog`"
     @update:open="(v) => (v ? emit('update:open', true) : tutup())"
   >
-    <UiContentSkeleton v-if="memuat" varian="form" class="py-6" :data-testid="`${cfg.testid}-form-memuat`" />
+    <UiContentSkeleton v-if="memuat && !(memilihPegawai && !edit)" varian="form" class="py-6" :data-testid="`${cfg.testid}-form-memuat`" />
 
     <form v-else :id="`${cfg.testid}-form`" :class="FORM_GRID_CLASS" novalidate :data-testid="`${cfg.testid}-form`" @submit.prevent="simpan">
       <p v-if="umum" role="alert" :class="FORM_ALERT_CLASS" :data-testid="`${cfg.testid}-form-error`">{{ umum }}</p>
 
-      <PegawaiPicker v-if="admin && !edit" :class="tampilStatus && opsi && (opsi.can_create || edit) ? '' : FORM_WIDE_CLASS" :nip="isian.nip" :error="errors.nip" @pilih="onPilihPegawai" />
+      <PegawaiPicker v-if="memilihPegawai && !edit" :class="tampilStatus && opsi && (opsi.can_create || edit) ? '' : FORM_WIDE_CLASS" :nip="isian.nip" :error="errors.nip" @pilih="onPilihPegawai" />
       <UiSelect v-if="tampilStatus && opsi && (opsi.can_create || edit)" v-model="isian.status" label="Status Awal" :options="STATUS_OPSI" :state="state('status')" :help-text="pesan('status')" />
       <UiNotice v-if="opsi && !opsi.can_create && !edit" appearance="v5" tone="warning" :class="FORM_WIDE_CLASS">Pengajuan {{ cfg.judul }} tidak dapat dibuat untuk pegawai ini.</UiNotice>
 
+      <!-- CR-389 (U-49): pemilih pegawai tetap terpasang selama opsi dimuat, jadi nama yang dipilih tidak hilang. -->
+      <UiContentSkeleton v-if="memuat" varian="form" :class="FORM_WIDE_CLASS" :data-testid="`${cfg.testid}-form-memuat`" />
       <template v-if="opsi && (opsi.can_create || edit)">
         <UiSelect
           v-model="isian.id_jenjang_pendidikan"
@@ -248,7 +275,7 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
             appearance="dropzone"
             :label="opsi.berkas_wajib && !edit ? `${slot.label} *` : slot.label"
             :allowed="[...BERKAS.allowed]"
-            :hint="opsi.berkas_wajib && !edit ? 'Wajib diunggah.' : ''"
+            :hint="edit ? 'Berkas yang sudah ada tetap dipakai bila tidak diganti.' : opsi.berkas_wajib ? 'Wajib diunggah.' : ''"
             :data-testid="`${cfg.testid}-berkas-${slot.tag}`"
             @change="(f: File | null) => (berkas[slot.tag] = f ?? undefined)"
           />

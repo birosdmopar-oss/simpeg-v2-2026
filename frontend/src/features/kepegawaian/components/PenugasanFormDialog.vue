@@ -90,6 +90,7 @@ function tutup(): void {
           :key="formKey"
           :fields="fields"
           :initial="initial"
+          :baris="row"
           :mode="row ? 'edit' : 'create'"
           :berkas-kolom="[LAMPIRAN_PENUGASAN]"
           :kolom-terisi="{ lampiran: row?.ada_lampiran ?? false }"

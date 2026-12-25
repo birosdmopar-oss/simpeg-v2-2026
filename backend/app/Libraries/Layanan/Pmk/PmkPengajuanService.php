@@ -136,7 +136,8 @@ class PmkPengajuanService extends DasarPmkService
             'tmt_cpns'      => $tmt,
             'tgl_awal_maks' => $tmt !== null ? RentangTanggal::tambahHari($tmt, -1) : null,
             'berkas'        => self::BERKAS,
-            'can_create'    => $this->bolehMengajukan($auth),
+            // CR-389 (U-54): pegawai bukan PNS ditolak saat dipilih, bukan baru saat disimpan.
+            'can_create' => $this->bolehMengajukan($auth) && ($target === null || $this->pns($target)),
             // Penanda tampilan (FE menyembunyikan tab Perlu Persetujuan); hak proses tetap ditegakkan service.
             'adalah_pic' => $this->adalahPic($auth),
         ];
@@ -369,6 +370,11 @@ class PmkPengajuanService extends DasarPmkService
         }
 
         return $nip;
+    }
+
+    private function pns(string $nip): bool
+    {
+        return (int) ($this->pegawai($nip)['id_jenis_pegawai'] ?? 0) === self::JENIS_PEGAWAI_PNS;
     }
 
     private function tmtCpns(string $nip): ?string

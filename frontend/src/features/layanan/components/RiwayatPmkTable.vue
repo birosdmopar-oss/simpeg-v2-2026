@@ -47,7 +47,7 @@ const TD = 'px-4 py-4 text-[0.875rem] text-v5-text'
     <table class="w-full min-w-[52rem] border-collapse text-left" data-testid="riwayat-pmk-table">
       <thead>
         <tr>
-          <th v-if="tampilkanNip" scope="col" :class="TH">NIP</th>
+          <th v-if="tampilkanNip" scope="col" :class="TH">Pegawai</th>
           <th scope="col" :class="TH">No. SK</th>
           <th scope="col" :class="[TH, 'whitespace-nowrap']">Tanggal SK</th>
           <th scope="col" :class="TH">Instansi</th>
@@ -67,7 +67,10 @@ const TD = 'px-4 py-4 text-[0.875rem] text-v5-text'
           </td>
         </tr>
         <tr v-for="row in items" v-else :key="row.id" class="group transition-colors hover:bg-slate-50/70" :data-testid="`riwayat-pmk-row-${row.id}`">
-          <td v-if="tampilkanNip" :class="[TD, 'tabular-nums']">{{ row.nip }}</td>
+          <td v-if="tampilkanNip" :class="TD">
+            <span v-if="row.nama" class="block font-medium">{{ row.nama }}</span>
+            <span class="block text-[0.8125rem] tabular-nums text-v5-text-muted">{{ row.nip }}</span>
+          </td>
           <td :class="TD">{{ row.no_sk }}</td>
           <td :class="[TD, 'whitespace-nowrap']">{{ tgl(row.tgl_sk) }}</td>
           <td :class="TD">{{ row.instansi ?? '—' }}</td>

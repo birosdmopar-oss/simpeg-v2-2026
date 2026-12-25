@@ -26,6 +26,8 @@ const FILTER: SelectOption[] = [
 
 const items = ref<BarisTarget[]>([])
 const total = ref(0)
+/** Jumlah dari respons daftar target, supaya keterangan sama dengan isi tabel (CR-389, U-55). */
+const jumlah = ref({ target: 0, sudah: 0 })
 const page = ref(1)
 const perPage = 20
 const isi = ref('')
@@ -51,6 +53,7 @@ async function load(): Promise<void> {
     const r = await formDigitalService.target(props.row.id, { page: page.value, per_page: perPage, isi: (isi.value || undefined) as 'sudah' | 'belum' | undefined })
     items.value = r.items
     total.value = r.total
+    jumlah.value = { target: r.jumlah_target ?? props.row?.jumlah_target ?? 0, sudah: r.sudah_mengisi ?? props.row?.sudah_mengisi ?? 0 }
     dimuat.value = true
   } catch (e) {
     dimuat.value = false
@@ -64,6 +67,7 @@ watch(
   () => props.row?.id,
   (id) => {
     if (id === undefined) return
+    jumlah.value = { target: props.row?.jumlah_target ?? 0, sudah: props.row?.sudah_mengisi ?? 0 }
     page.value = 1
     isi.value = ''
     dimuat.value = false
@@ -93,7 +97,7 @@ function goTo(n: number): void {
           <div>
             <DialogTitle class="text-h5 font-semibold text-slate-900">Target: {{ row?.judul_form }}</DialogTitle>
             <DialogDescription class="text-sm text-slate-500">
-              {{ row?.sudah_mengisi ?? 0 }} dari {{ row?.jumlah_target ?? 0 }} pegawai sudah mengisi.
+              {{ jumlah.sudah }} dari {{ jumlah.target }} pegawai sudah mengisi.
             </DialogDescription>
           </div>
           <DialogClose class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Tutup">

@@ -10,7 +10,7 @@ import { ref, watch } from 'vue'
 
 import { UiBadge, UiButton, UiIconButton, UiNotice, UiTextField, UiTableSkeleton } from '@/shared/ui'
 
-import { describeApiError } from '../services/apiErrors'
+import { pesanGalatPermintaan } from '../services/apiErrors'
 import { lkhService } from '../services/lkh.service'
 import type { LkhRekap, LkhRekapBawahan, LkhRekapItem, StatusLkh } from '../types'
 
@@ -42,7 +42,7 @@ async function muat(): Promise<void> {
   } catch (e) {
     if (saya !== token) return
     rekap.value = null
-    galat.value = describeApiError(e).message
+    galat.value = pesanGalatPermintaan(e)
   } finally {
     if (saya === token) memuat.value = false
   }
@@ -60,7 +60,7 @@ async function lihat(row: LkhRekapItem): Promise<void> {
   try {
     detail.value = await lkhService.rekapBawahan(row.nip, bulan.value || undefined)
   } catch (e) {
-    galat.value = describeApiError(e).message
+    galat.value = pesanGalatPermintaan(e)
   }
 }
 </script>

@@ -78,7 +78,7 @@ class RiwayatPmkService extends DasarPmkService
         }
 
         $total = (clone $builder)->countAllResults();
-        $rows  = $builder->select("{$t}.*")->orderBy("{$t}.tgl_sk", 'DESC')->orderBy("{$t}.id_riwayat_pmk", 'DESC')
+        $rows  = $builder->select("{$t}.*, pegawai.nama")->join('pegawai', "pegawai.nip = {$t}.nip", 'left')->orderBy("{$t}.tgl_sk", 'DESC')->orderBy("{$t}.id_riwayat_pmk", 'DESC')
             ->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
 
         return [

@@ -43,6 +43,8 @@ watch(
   },
 )
 
+watch(nama, () => (galatNama.value = ''), { flush: 'sync' })
+
 async function simpan(): Promise<void> {
   if (sibuk.value) return
   const teks = nama.value.trim()

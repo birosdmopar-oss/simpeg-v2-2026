@@ -482,7 +482,7 @@ describe('PmkPage — V5 (CR-252)', () => {
   it('tabel: kolom tetap (K6), periode tanggal penuh, baris "Ditolak: <alasan>", menu tetap ⋮', async () => {
     svc.list.mockImplementation(async (query) => daftar(query.mode, [baris(3, { status: 2, reason_note: 'Berkas tidak lengkap', label_status: 'Ditolak', nada_status: 'danger' })]))
     const { wrapper } = await mountPage(Role.SUPER_ADMIN, '?tab=admin')
-    expect(wrapper.findAll('[data-testid="pmk-table"] thead th').map((th) => th.text())).toEqual(['NIP', 'Jenis', 'Instansi', 'Periode', 'Masa Kerja', 'Status', 'Aksi'])
+    expect(wrapper.findAll('[data-testid="pmk-table"] thead th').map((th) => th.text())).toEqual(['Pegawai', 'Jenis', 'Instansi', 'Periode', 'Masa Kerja', 'Status', 'Aksi'])
     const teks = wrapper.get('[data-testid="pmk-row-3"]').text()
     expect(teks).toContain('1 Januari 2001 s.d. 30 Juni 2003')
     expect(teks).toContain('Ditolak: Berkas tidak lengkap')

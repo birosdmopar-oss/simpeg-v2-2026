@@ -20,8 +20,9 @@ import { computed, nextTick, reactive, ref, useTemplateRef, watch, type Componen
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { Role } from '@/features/auth/types'
-import { describeApiError, splitValidationErrors } from '@/features/kepegawaian/services/apiErrors'
+import { describeApiError, pesanGalatPermintaan, splitValidationErrors } from '@/features/kepegawaian/services/apiErrors'
 import { FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
+import { useGalatForm } from '@/shared/composables/useGalatForm'
 import { UiButton, UiCheckbox, UiContentSkeleton, UiFileField, UiFormDialog, UiNotice, UiPencarianServer, UiRadioGroup, UiSelect, UiTextarea, UiTextField, type SaranServer } from '@/shared/ui'
 
 import { BERKAS_BUKTI, DURASI_OPSI } from '../cutiJenis'
@@ -78,6 +79,19 @@ const errors = ref<Record<string, string>>({})
 const umum = ref('')
 const formEl = ref<HTMLFormElement | null>(null)
 const busy = ref(false)
+
+/** CR-389: gulir/fokus ke isian galat pertama setelah ditolak; galat hilang saat isiannya diubah. */
+useGalatForm({
+  galat: errors,
+  umum,
+  isian: () => ({ ...isian, ketua_tim: ketuaTim.value, file_bukti: berkas.value }),
+  ikut: {
+    id_jenis_cuti: ['tgl_mulai', 'tgl_akhir', 'durasi', 'lama_cuti', 'file_bukti'],
+    tgl_mulai: ['tgl_akhir', 'durasi', 'lama_cuti'],
+    tgl_akhir: ['tgl_mulai', 'lama_cuti'],
+    durasi: ['tgl_mulai', 'tgl_akhir', 'lama_cuti'],
+  },
+})
 
 const edit = computed(() => props.row !== null)
 const jenisDipilih = computed(() => opsi.value?.jenis_cuti.find((j) => String(j.id_jenis_cuti) === isian.id_jenis_cuti) ?? null)
@@ -154,7 +168,7 @@ async function muatOpsi(nip?: string): Promise<void> {
   } catch (e) {
     if (saya !== urutOpsi) return
     opsi.value = null
-    umum.value = describeApiError(e).message
+    umum.value = pesanGalatPermintaan(e)
   } finally {
     if (saya === urutOpsi) memuatOpsi.value = false
   }
@@ -271,6 +285,12 @@ function tutup(): void {
 
 const state = (k: string): 'default' | 'error' => (errors.value[k] || kalkulator.galat.value[k] ? 'error' : 'default')
 const pesan = (k: string): string | undefined => errors.value[k] || kalkulator.galat.value[k] || undefined
+/** Rincian saldo sudah tertulis di Kalkulator Cuti: di isian cukup ringkas, supaya pesan sama tidak tampil dua kali (CR-389, U-37). */
+const pesanLama = computed(() => {
+  const kuota = kalkulator.hasil.value?.kuota
+  const teks = pesan('lama_cuti')
+  return teks && kuota && !kuota.cukup && kuota.pesan === teks ? 'Sisa cuti tidak mencukupi. Rinciannya ada di Kalkulator Cuti.' : teks
+})
 </script>
 
 <template>
@@ -379,7 +399,7 @@ const pesan = (k: string): string | undefined => errors.value[k] || kalkulator.g
           data-testid="cuti-tgl-akhir"
         />
         <p v-if="state('lama_cuti') === 'error'" role="alert" class="text-caption text-danger" :class="FORM_WIDE_CLASS" data-testid="cuti-lama-error">
-          {{ pesan('lama_cuti') }}
+          {{ pesanLama }}
         </p>
 
         <UiTextField

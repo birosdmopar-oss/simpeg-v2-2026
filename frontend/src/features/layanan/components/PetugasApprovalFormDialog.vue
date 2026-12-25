@@ -13,6 +13,7 @@ import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { describeApiError, splitValidationErrors } from '@/features/kepegawaian/services/apiErrors'
 import { masterService } from '@/features/master-data/services/master.service'
 import { FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
+import { useGalatForm } from '@/shared/composables/useGalatForm'
 import { UiButton, UiContentSkeleton, UiFormDialog, UiNotice, UiSelect } from '@/shared/ui'
 import type { SelectOption } from '@/shared/ui'
 
@@ -70,6 +71,14 @@ const isian = reactive({
   id_jabatan: '',
   id_jabatan_koord: '',
   nip: '',
+})
+
+/** CR-389: gulir/fokus ke isian galat pertama setelah ditolak; galat hilang saat isiannya diubah. */
+useGalatForm({
+  galat: errors,
+  umum,
+  isian: () => ({ ...isian }),
+  ikut: { mode: ['petugas'], id_jabatan: ['petugas'], id_jabatan_koord: ['petugas'], nip: ['petugas'] },
 })
 
 const opsiMaster = reactive<Record<string, SelectOption[]>>({})

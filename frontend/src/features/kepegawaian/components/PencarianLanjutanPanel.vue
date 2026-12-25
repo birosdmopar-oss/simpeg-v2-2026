@@ -15,9 +15,10 @@
  * membuka panel dengan isi terakhir.
  */
 import { Plus, Trash2 } from 'lucide-vue-next'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 
 import { masterService } from '@/features/master-data/services/master.service'
+import { useGalatForm } from '@/shared/composables/useGalatForm'
 import { UiButton, UiNotice, UiRadioGroup, UiSelect, UiTextField, type RadioOption, type SelectOption } from '@/shared/ui'
 
 import { describeApiError } from '../services/apiErrors'
@@ -126,8 +127,23 @@ function reset(): void {
 
 defineExpose({ reset })
 
-const galat = (i: number, k: string): string => props.errors?.[`kriteria.${i}.${k}`] ?? ''
-const galatUmum = computed(() => props.errors?.kriteria ?? '')
+/** Salinan galat server: tanda sebuah isian hilang saat isian itu diubah, isian lain tetap bertanda (CR-389). */
+const galatIsian = ref<Record<string, string>>({ ...props.errors })
+useGalatForm({
+  galat: galatIsian,
+  isian: () =>
+    Object.fromEntries([
+      ['kriteria', baris.value.length],
+      ...baris.value.flatMap((b, i) => (['hubung', 'jenis_rwy', 'jenis_data', 'atribut', 'operator', 'nilai'] as const).map((k) => [`kriteria.${i}.${k}`, b[k]])),
+    ]),
+})
+watch(
+  () => props.errors,
+  (e) => (galatIsian.value = { ...e }),
+)
+
+const galat = (i: number, k: string): string => galatIsian.value[`kriteria.${i}.${k}`] ?? ''
+const galatUmum = computed(() => galatIsian.value.kriteria ?? '')
 </script>
 
 <template>

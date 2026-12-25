@@ -18,6 +18,7 @@ import { computed, reactive, ref, useId, watch } from 'vue'
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 import { isApiError } from '@/lib/axios'
 import { FORM_INLINE_CLASS } from '@/shared/components/formLayout'
+import { fokusGalat } from '@/shared/composables/useGalatForm'
 import { UiButton, UiFormDialog, UiNotice, UiTextField } from '@/shared/ui'
 import { galatPerKolom } from '@/shared/utils/galatKolom'
 
@@ -83,7 +84,8 @@ async function onSubmit(): Promise<void> {
   kosong.value = ''
   galatUmum.value = ''
   galatServer.value = {}
-  if (Object.keys(galatKlien.value).length > 0 || mengunduh.value) return
+  if (Object.keys(galatKlien.value).length > 0) return void fokusGalat()
+  if (mengunduh.value) return
   const gen = generasi
   mengunduh.value = true
   try {
@@ -99,6 +101,7 @@ async function onSubmit(): Promise<void> {
   } catch (e) {
     if (gen !== generasi) return
     galatServer.value = galatPerKolom(e)
+    void fokusGalat()
     const pesan = isApiError(e) ? e.message : 'Ekspor gagal. Silakan coba lagi.'
     galatUmum.value = Object.values(galatServer.value).includes(pesan) ? '' : pesan
     if (kodeGalat(e) === 'bukan_petugas') void muatPetugasSaya(true)

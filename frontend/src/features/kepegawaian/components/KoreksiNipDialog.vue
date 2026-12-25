@@ -44,6 +44,8 @@ watch(
   },
 )
 
+watch(nipBaru, () => (fieldError.value = ''), { flush: 'sync' })
+
 function lanjut(): void {
   fieldError.value = formatValid.value ? '' : 'NIP baru wajib angka 1–18 digit dan berbeda dari NIP lama.'
   if (!fieldError.value) langkah.value = 'tinjau'

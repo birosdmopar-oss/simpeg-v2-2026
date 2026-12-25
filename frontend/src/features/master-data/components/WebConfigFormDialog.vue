@@ -9,6 +9,7 @@ import { computed, ref, useId, watch } from 'vue'
 import { isApiError } from '@/lib/axios'
 import FormField from '@/shared/components/FormField.vue'
 import { FORM_INLINE_ALERT_CLASS, FORM_INLINE_CLASS } from '@/shared/components/formLayout'
+import { useGalatForm } from '@/shared/composables/useGalatForm'
 import UiButton from '@/shared/ui/UiButton.vue'
 import UiFormDialog from '@/shared/ui/UiFormDialog.vue'
 import UiSelect from '@/shared/ui/UiSelect.vue'
@@ -25,9 +26,10 @@ const emit = defineEmits<{ 'update:open': [value: boolean]; saved: [item: WebCon
 
 const value = ref('')
 const remark = ref('')
-const errors = ref<{ config_value?: string; remark?: string }>({})
+const errors = ref<Record<string, string>>({})
 const formError = ref('')
 const submitting = ref(false)
+useGalatForm({ galat: errors, umum: formError, isian: () => ({ config_value: value.value, remark: remark.value }) })
 /** CR-199: tombol Simpan di footer UiFormDialog (di luar <form>) mengirim lewat atribut `form`. */
 const formId = `web-config-form-${useId()}`
 
@@ -123,10 +125,7 @@ async function onSubmit(event: Event): Promise<void> {
     emit('update:open', false)
   } catch (err) {
     if (isApiError(err) && err.errors) {
-      errors.value = {
-        config_value: err.errors.config_value?.[0],
-        remark: err.errors.remark?.[0],
-      }
+      errors.value = Object.fromEntries(Object.entries(err.errors).map(([k, v]) => [k, v[0]]))
     }
     formError.value = isApiError(err) ? err.message : 'Terjadi kesalahan. Silakan coba lagi.'
   } finally {

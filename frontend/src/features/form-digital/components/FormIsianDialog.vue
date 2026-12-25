@@ -19,6 +19,7 @@ import { computed, reactive, ref, useId, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import FormField from '@/shared/components/FormField.vue'
+import { useGalatForm } from '@/shared/composables/useGalatForm'
 import { Save } from 'lucide-vue-next'
 import UiButton from '@/shared/ui/UiButton.vue'
 import UiCheckbox from '@/shared/ui/UiCheckbox.vue'
@@ -44,6 +45,13 @@ const idForm = useId()
 const pesanTanggal = (id: string): string => galatTanggal[id] || galat.value[id] || ''
 const umum = ref('')
 const sibuk = ref(false)
+
+/** CR-389: gulir/fokus ke isian galat pertama setelah ditolak; galat hilang saat isiannya diubah. */
+useGalatForm({
+  galat,
+  umum,
+  isian: () => ({ ...teks, ...Object.fromEntries(Object.entries(ganda).map(([k, v]) => [k, v.join('\n')])), ...berkas }),
+})
 
 const pertanyaan = computed<Pertanyaan[]>(() => props.form.form.pertanyaan)
 

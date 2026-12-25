@@ -25,7 +25,7 @@ export default defineRiwayatJenis({
     D('tmtsk', 'TMT SK', { required: true, hint: 'KP selain pengangkatan CPNS/PNS ber-TMT 1 April atau 1 Oktober.' }),
     T('no_sk', 'Nomor SK', { required: true, max: 100 }),
     D('tgl_sk', 'Tanggal SK', { required: true }),
-    N('gaji_pokok', 'Gaji Pokok', { required: true }),
+    N('gaji_pokok', 'Gaji Pokok', { required: true, ribuan: true }),
     N('mker_th', 'Masa Kerja (Tahun)', { required: true }),
     N('mker_bl', 'Masa Kerja (Bulan)', { required: true }),
     A('keterangan', 'Keterangan', { max: 255 }),

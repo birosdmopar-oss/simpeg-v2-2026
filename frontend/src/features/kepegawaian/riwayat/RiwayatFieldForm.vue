@@ -32,7 +32,9 @@ import { computed, onMounted, reactive, ref, type Ref, watch } from 'vue'
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { Role } from '@/features/auth/types'
+import PegawaiPicker from '@/features/layanan/components/PegawaiPicker.vue'
 import FormField from '@/shared/components/FormField.vue'
+import { fokusGalat } from '@/shared/composables/useGalatForm'
 import { UiButton, UiCheckbox, UiContentSkeleton, UiFieldMarker, UiFileField, UiNotice, UiRadioGroup, UiSelect, UiTextField } from '@/shared/ui'
 
 import type { RiwayatValidationErrors } from '../services/apiErrors'
@@ -168,12 +170,26 @@ const berkasError = reactive<Record<number | string, string>>({})
  * tidak ditampilkan lagi sampai galat server baru datang (Q4R3-I1; sebelumnya pesan lama tetap tampil walau berkasnya sudah diganti).
  */
 const berkasServerDijawab = reactive<Record<number | string, true>>({})
+/** CR-389 (U-25): hal yang sama untuk isian — galat server sebuah isian hilang begitu isian itu diubah. */
+const isianServerDijawab = reactive<Record<string, true>>({})
+const formEl = ref<HTMLFormElement | null>(null)
+/** CR-389 (U-24): gulir dan fokus ke isian galat pertama form ini. */
+const keGalat = (): void => void fokusGalat(() => formEl.value)
 
 watch(
   () => props.serverErrors,
-  () => {
+  (galat) => {
     for (const key of Object.keys(berkasServerDijawab)) delete berkasServerDijawab[key]
+    for (const key of Object.keys(isianServerDijawab)) delete isianServerDijawab[key]
+    if (galat) keGalat()
   },
+)
+watch(
+  () => ({ ...values }) as Record<string, string>,
+  (baru, lama) => {
+    for (const k of Object.keys(baru)) if (baru[k] !== lama[k]) isianServerDijawab[k] = true
+  },
+  { flush: 'sync' },
 )
 
 const refs = useRiwayatRefOptions(props.fields)
@@ -226,6 +242,7 @@ function kosongkan(name: string): void {
 
 function onEdited(name: string): void {
   disentuh.add(name)
+  isianServerDijawab[name] = true
   for (const g of props.fields) {
     if (g.resetOn?.includes(name)) kosongkan(g.name)
   }
@@ -366,7 +383,7 @@ const submit = handleSubmit(
   (submitted) => {
     const lewat = lewatBatas(submitted)
     const kurang = jamakKurang()
-    if (missingWajib() || lewat || kurang) return
+    if (missingWajib() || lewat || kurang) return keGalat()
     // Isian bersyarat yang tersembunyi dikirim kosong (= NULL), bukan nilai lama yang tak terlihat.
     const out = Object.fromEntries(props.fields.filter((f) => f.type !== 'multiselect').map((f) => [f.name, visible(f) ? (submitted[f.name] ?? '') : '']))
     const pilihan = Object.fromEntries(jamakFields.map((f) => [f.name, visible(f) ? [...(jamak[f.name] ?? [])] : []]))
@@ -376,6 +393,7 @@ const submit = handleSubmit(
     lewatBatas(values as Record<string, string>)
     jamakKurang()
     missingWajib()
+    keGalat()
   },
 )
 
@@ -384,7 +402,8 @@ function cancel(): void {
   emit('cancel')
 }
 
-const fieldError = (name: string): string => galatJamak[name] || (errors.value[name] ?? props.serverErrors?.fields[name] ?? '')
+const galatServer = (name: string): string => (isianServerDijawab[name] ? '' : (props.serverErrors?.fields[name] ?? ''))
+const fieldError = (name: string): string => galatJamak[name] || (errors.value[name] ?? galatServer(name))
 const fileError = (id: number): string => berkasError[id] ?? (berkasServerDijawab[id] ? '' : (props.serverErrors?.berkas[id] ?? ''))
 const kolomError = (def: BerkasKolomDef): string =>
   berkasError[def.kolom] || (berkasServerDijawab[`berkas.${def.kolom}`] ? '' : (props.serverErrors?.fields[`berkas.${def.kolom}`] ?? ''))
@@ -412,13 +431,25 @@ async function jabatanBaru(id: string): Promise<void> {
   onEdited('id_jabatan')
 }
 
+/** Nama pegawai baris yang diedit, selama NIP-nya belum diganti. */
+const namaPegawaiAwal = (name: string): string => (models[name]?.value === props.initial[name] ? String(props.baris?.nama_lengkap ?? '') : '')
+function pilihPegawai(name: string, nip: string): void {
+  setFieldValue(name, nip, false)
+  if (nip !== '') setFieldError(name, undefined)
+  onEdited(name)
+}
+
 const helpText = (f: FieldDef): string => fieldError(f.name) || f.hint || ''
 /** CR-239 R1: id UiFieldMarker isian terkunci, dirujuk aria-describedby isiannya (keterangan tetap terbaca saat fokus). */
 const penandaId = (f: FieldDef): string | undefined => (props.terkunci[f.name] ? `${props.testid}-${f.name}-penanda` : undefined)
 
 const v5 = computed(() => props.appearance === 'v5')
 /** CR-230: jumlah isian yang ditolak server (422) — untuk banner galat V5. */
-const jumlahGalatServer = computed(() => Object.keys(props.serverErrors?.fields ?? {}).length + Object.keys(props.serverErrors?.berkas ?? {}).length)
+const jumlahGalatServer = computed(
+  () =>
+    Object.keys(props.serverErrors?.fields ?? {}).filter((k) => !isianServerDijawab[k] && !berkasServerDijawab[k]).length +
+    Object.keys(props.serverErrors?.berkas ?? {}).filter((k) => !berkasServerDijawab[k]).length,
+)
 const bannerV5 = computed(() => v5.value && Boolean(props.serverErrors) && (props.serverErrors!.general.length > 0 || jumlahGalatServer.value > 0))
 const judulBanner = computed(() => {
   if (props.serverErrors?.kind === 'network') return 'Tidak dapat terhubung ke server'
@@ -428,7 +459,7 @@ const judulBanner = computed(() => {
 </script>
 
 <template>
-  <form novalidate :data-testid="`${testid}-form`" @submit.prevent="submit">
+  <form ref="formEl" novalidate :data-testid="`${testid}-form`" @submit.prevent="submit">
     <div class="grid grid-cols-1 gap-x-6 gap-y-5 md:grid-cols-2">
       <template v-for="f in fields" :key="f.name">
         <div v-if="visible(f)" :class="f.wide ? 'md:col-span-2' : ''">
@@ -445,6 +476,16 @@ const judulBanner = computed(() => {
             :placeholder="f.placeholder"
             :max-chars="batasField(f)"
             :data-field="f.name"
+          />
+          <PegawaiPicker
+            v-else-if="f.pemilihPegawai"
+            :nip="models[f.name].value"
+            :nama="namaPegawaiAwal(f.name)"
+            :label="f.label"
+            :disabled="busy || terkunciIsian(f)"
+            :error="fieldError(f.name)"
+            :data-field="f.name"
+            @pilih="(nip) => pilihPegawai(f.name, nip)"
           />
           <div v-else-if="f.type === 'ref'" class="flex items-start gap-2">
             <div class="min-w-0 flex-1">

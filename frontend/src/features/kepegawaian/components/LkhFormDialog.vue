@@ -13,6 +13,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { Role } from '@/features/auth/types'
 import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { isApiError } from '@/lib/axios'
+import { useGalatForm } from '@/shared/composables/useGalatForm'
 import { UiButton, UiNotice, UiTextarea, UiTextField } from '@/shared/ui'
 
 import { describeApiError } from '../services/apiErrors'
@@ -37,6 +38,18 @@ const isian = reactive<{ tgl_laporan: string; nip_atasan: string; kegiatan: Bari
 const errors = ref<Record<string, string>>({})
 const umum = ref('')
 const busy = ref(false)
+
+/** CR-389: gulir/fokus ke isian galat pertama setelah ditolak; galat hilang saat isiannya diubah. */
+useGalatForm({
+  galat: errors,
+  umum,
+  isian: () => ({
+    tgl_laporan: isian.tgl_laporan,
+    nip_atasan: isian.nip_atasan,
+    kegiatan: isian.kegiatan.length,
+    ...Object.fromEntries(isian.kegiatan.map(({ kegiatan, output, jumlah_diselesaikan, jam_mulai, jam_selesai }, i) => [`kegiatan.${i}`, JSON.stringify([kegiatan, output, jumlah_diselesaikan, jam_mulai, jam_selesai])])),
+  }),
+})
 
 watch(
   () => props.open,

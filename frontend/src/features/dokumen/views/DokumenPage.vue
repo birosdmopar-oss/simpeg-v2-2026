@@ -21,6 +21,7 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
+import { fokusGalat } from '@/shared/composables/useGalatForm'
 import { UiButton, UiCard, UiCheckbox, UiExportMenu, UiIconButton, UiNotice, UiPagination, UiSearchInput, UiSelect, UiStateMessage, UiTextarea, UiTextField, UiTableSkeleton } from '@/shared/ui'
 import type { ExportFormat, SelectOption } from '@/shared/ui'
 
@@ -270,12 +271,15 @@ function validasiBaperjakat(): boolean {
   else if (panjangKarakter(bap.judul.trim()) > BAPERJAKAT_JUDUL_MAKS) bapErrors.judul = `Judul maksimal ${BAPERJAKAT_JUDUL_MAKS} karakter.`
   return !bapErrors.judul && !bapErrors.nip
 }
+// CR-389 (U-25): galat hilang begitu isiannya dibetulkan.
+watch(() => bap.judul, () => (bapErrors.judul = undefined))
+watch(terpilih, () => (bapErrors.nip = undefined))
 
 // --- Unduhan ---
 async function unduh(format: DokumenFormat): Promise<void> {
   if (mengunduh.value) return
   galatUnduh.value = null
-  if (isBaperjakat.value && !validasiBaperjakat()) return
+  if (isBaperjakat.value && !validasiBaperjakat()) return void fokusGalat()
 
   mengunduh.value = format
   try {

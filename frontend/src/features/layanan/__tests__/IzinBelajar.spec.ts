@@ -164,6 +164,17 @@ describe('(c) berkas IB wajib untuk semua role, sumber server', () => {
     expect(document.body.textContent).toContain('Wajib diunggah.')
   })
 
+  it('CR-389 (U-49): Admin Satker (role 3) memilih pegawai lewat pencarian; pegawai sendiri tidak', async () => {
+    for (const [role, ada] of [[Role.ADMIN_SATKER, true], [Role.PEGAWAI, false]] as const) {
+      loginAs(role as never)
+      svc.opsi.mockResolvedValue(opsiIb())
+      const w = mount(StudiFormDialog, { props: { open: true, row: null, cfg: STUDI_CONFIG.ib, service: ibService }, attachTo: document.body })
+      await flushPromises()
+      expect(q('[data-testid="pegawai-picker"]') !== null, `role ${role}`).toBe(ada)
+      w.unmount()
+    }
+  })
+
   it('slot berkas diambil dari opsi server (label dari server, bukan konfigurasi FE)', async () => {
     loginAs(Role.PEGAWAI as never)
     svc.opsi.mockResolvedValue(opsiIb({ slot_berkas: [{ tag: 'file_sp', label: 'Label Dari Server' }] }))

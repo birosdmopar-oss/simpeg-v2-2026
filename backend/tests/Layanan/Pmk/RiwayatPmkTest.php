@@ -52,6 +52,8 @@ final class RiwayatPmkTest extends DatabaseTestCase
         $this->assertSame(1, (new RiwayatPmkService())->daftar($admin3, [])['total'], 'role 3 lingkup');
         $this->assertSame(2, (new RiwayatPmkService())->daftar($su, [])['total']);
         $this->assertSame(1, (new RiwayatPmkService())->daftar($su, ['nip' => $b])['total']);
+        $nama = $this->db->table('pegawai')->select('nama')->where('nip', $b)->get()->getRow('nama');
+        $this->assertSame($nama, (new RiwayatPmkService())->daftar($su, ['nip' => $b])['items'][0]['nama'] ?? null, 'daftar memuat nama pegawai (CR-389)');
     }
 
     public function testArsipSkMinimalSatuTersisa(): void

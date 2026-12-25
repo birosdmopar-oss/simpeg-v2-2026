@@ -289,6 +289,8 @@ export interface ArsipPmk {
 export interface RiwayatPmkItem {
   id: number
   nip: string
+  /** Nama pegawai dari server (CR-389); null bila pegawai tak ditemukan. */
+  nama?: string | null
   no_sk: string
   tgl_sk: string
   instansi: string | null

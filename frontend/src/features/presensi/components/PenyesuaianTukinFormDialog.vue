@@ -12,6 +12,7 @@ import { isApiError } from '@/lib/axios'
 import { UiButton, UiFormDialog, UiNotice, UiTextField } from '@/shared/ui'
 
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
+import { useGalatForm } from '@/shared/composables/useGalatForm'
 
 import { labelBulan } from '../formatLaporan'
 import { penyesuaianTukinService, type IsianPenyesuaian, type PenyesuaianTukin } from '../services/penyesuaianTukin.service'
@@ -32,6 +33,14 @@ const alasan = ref('')
 const errors = ref<Record<string, string>>({})
 const formError = ref('')
 const menyimpan = ref(false)
+
+/** CR-389: gulir/fokus ke isian galat pertama setelah ditolak; galat hilang saat isiannya diubah. */
+useGalatForm({
+  galat: errors,
+  umum: formError,
+  isian: () => ({ nip: nip.value, bulan_mulai: bulanMulai.value, bulan_akhir: bulanAkhir.value, persen: persen.value, alasan: alasan.value }),
+  ikut: { bulan_mulai: ['bulan_akhir'], bulan_akhir: ['bulan_mulai'] },
+})
 
 watch(
   () => [props.open, props.baris] as const,

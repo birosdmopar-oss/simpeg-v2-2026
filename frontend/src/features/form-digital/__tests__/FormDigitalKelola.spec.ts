@@ -258,6 +258,15 @@ describe('Form digital — kosong tidak tampil sebelum data dimuat (CR-267)', ()
     w.unmount()
   })
 
+  it('Target: jumlah pengisi memakai angka terbaru dari respons, bukan baris daftar yang sudah lama (CR-389)', async () => {
+    s.svc.target.mockResolvedValue({ ...kosong, jumlah_target: 4, sudah_mengisi: 2 })
+    const w = mount(FormDigitalTargetDialog, { props: { row: null }, attachTo: document.body })
+    await w.setProps({ row: baris(5) })
+    await flushPromises()
+    expect(document.body.textContent).toContain('2 dari 4')
+    w.unmount()
+  })
+
   it('Target: galat muat tanpa teks kosong (CR-267)', async () => {
     s.svc.target.mockRejectedValue(new Error('x'))
     const w = mount(FormDigitalTargetDialog, { props: { row: null }, attachTo: document.body })

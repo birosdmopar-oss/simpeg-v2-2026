@@ -21,6 +21,7 @@ import { computed, ref, useId, watch } from 'vue'
 import { isApiError } from '@/lib/axios'
 import FormField from '@/shared/components/FormField.vue'
 import { FORM_INLINE_ALERT_CLASS, FORM_INLINE_CLASS } from '@/shared/components/formLayout'
+import { fokusGalat, RINGKASAN_GALAT } from '@/shared/composables/useGalatForm'
 import UiButton from '@/shared/ui/UiButton.vue'
 import UiFormDialog from '@/shared/ui/UiFormDialog.vue'
 
@@ -172,6 +173,11 @@ function trimmedOrNull(value: string | undefined): string | null {
   return trimmed === '' ? null : trimmed
 }
 
+/** CR-389 (U-25): banner ringkas ikut hilang setelah isian bertanda terakhir dibetulkan. */
+watch(errors, (e) => {
+  if (Object.keys(e).length === 0 && RINGKASAN_GALAT.includes(formError.value)) formError.value = ''
+})
+
 const onSubmit = handleSubmit(async (values) => {
   submitting.value = true
   formError.value = ''
@@ -208,6 +214,7 @@ const onSubmit = handleSubmit(async (values) => {
     emit('saved', saved)
     emit('update:open', false)
   } catch (err) {
+    void fokusGalat()
     if (isApiError(err) && err.errors) {
       for (const [field, messages] of Object.entries(err.errors)) {
         setFieldError(field as keyof UserFormValues, messages[0])
@@ -221,7 +228,7 @@ const onSubmit = handleSubmit(async (values) => {
   } finally {
     submitting.value = false
   }
-})
+}, () => void fokusGalat())
 </script>
 
 <template>

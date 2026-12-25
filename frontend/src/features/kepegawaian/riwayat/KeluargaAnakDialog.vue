@@ -265,6 +265,7 @@ function tanggal(value: unknown): string {
           :busy="saving"
           :submit-label="editing ? 'Simpan Perubahan' : 'Simpan'"
           testid="anak"
+          appearance="v5"
           @submit="onSubmit"
           @cancel="mode = 'daftar'"
         />

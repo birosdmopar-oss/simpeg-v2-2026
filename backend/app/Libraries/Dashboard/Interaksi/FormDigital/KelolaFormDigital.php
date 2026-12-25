@@ -272,7 +272,7 @@ final class KelolaFormDigital
             'total'    => $total,
             'page'     => $page,
             'per_page' => $perPage,
-        ];
+        ] + $this->jumlahPengisi($id);
     }
 
     // ------------------------------------------------------------------
@@ -406,13 +406,24 @@ final class KelolaFormDigital
     private function lengkap(array $row): array
     {
         $id      = (int) $row['id_form_digital'];
-        $target  = $this->db->table('user_form_digital')->where('id_form_digital', $id)->countAllResults();
         $jawaban = $this->db->table('filled_form_digital')->where('id_form_digital', $id)->countAllResults();
-        $sudah   = $this->db->table('filled_form_digital j')->join('user_form_digital u', 'u.id_form_digital = j.id_form_digital AND u.nip = j.nip')->where('j.id_form_digital', $id)->countAllResults();
 
-        return $this->baris($row + ['jumlah_target' => $target, 'jumlah_jawaban' => $jawaban, 'sudah_mengisi' => $sudah]) + [
+        return $this->baris($row + ['jumlah_jawaban' => $jawaban] + $this->jumlahPengisi($id)) + [
             'form'   => SkemaForm::dariJson((string) $row['form_digital']),
             'target' => LabelTarget::untuk($this->db, SpesifikasiTarget::dariKolom(self::str($row['target_uns'] ?? null), self::str($row['target_peg'] ?? null), self::str($row['excl_peg'] ?? null))),
+        ];
+    }
+
+    /**
+     * Jumlah penerima dan yang sudah mengisi saat ini (CR-389: keterangan dialog Target ikut data terbaru).
+     *
+     * @return array{jumlah_target: int, sudah_mengisi: int}
+     */
+    private function jumlahPengisi(int $id): array
+    {
+        return [
+            'jumlah_target' => (int) $this->db->table('user_form_digital')->where('id_form_digital', $id)->countAllResults(),
+            'sudah_mengisi' => (int) $this->db->table('filled_form_digital j')->join('user_form_digital u', 'u.id_form_digital = j.id_form_digital AND u.nip = j.nip')->where('j.id_form_digital', $id)->countAllResults(),
         ];
     }
 

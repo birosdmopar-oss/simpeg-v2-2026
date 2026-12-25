@@ -5,7 +5,7 @@
 import { api } from '@/lib/axios'
 import type { SelectOption } from '@/shared/ui'
 
-import type { BarisTarget, FormDetail, FormInput, FormRingkas, FormSaya, Halaman, NilaiJawaban, RekapRespons } from '../types'
+import type { FormDetail, FormInput, FormRingkas, FormSaya, Halaman, HalamanTarget, NilaiJawaban, RekapRespons } from '../types'
 
 export interface QueryDaftar {
   q?: string
@@ -63,8 +63,8 @@ export const formDigitalService = {
     await api.delete(`/form-digital/${id}`)
   },
 
-  async target(id: number, query: { isi?: 'sudah' | 'belum'; q?: string; page?: number; per_page?: number } = {}): Promise<Halaman<BarisTarget>> {
-    const { data } = await api.get<Halaman<BarisTarget>>(`/form-digital/${id}/target`, { params: query })
+  async target(id: number, query: { isi?: 'sudah' | 'belum'; q?: string; page?: number; per_page?: number } = {}): Promise<HalamanTarget> {
+    const { data } = await api.get<HalamanTarget>(`/form-digital/${id}/target`, { params: query })
     return data
   },
 

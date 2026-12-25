@@ -12,6 +12,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { describeApiError, splitValidationErrors } from '@/features/kepegawaian/services/apiErrors'
 import { segarkanRingkasanNotifikasi } from '@/features/notifikasi/composables/useRingkasanNotifikasi'
 import { FORM_ALERT_CLASS, FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
+import { useGalatForm } from '@/shared/composables/useGalatForm'
 import { UiButton, UiFileField, UiFormDialog, UiTextarea, UiTextField } from '@/shared/ui'
 
 import type { StudiConfig } from '../studiConfig'
@@ -31,6 +32,17 @@ const busy = ref(false)
 const isian = reactive({ no_sk: '', tgl_sk: '', ds: '', no_ds: '', tgl_ds: '', perihal_ds: '', reason_note: '' })
 
 const sk = computed(() => kolomSkStudi(props.cfg.jenis))
+
+/** CR-389: gulir/fokus ke isian galat pertama setelah ditolak; galat hilang saat isiannya diubah. */
+useGalatForm({
+  galat: errors,
+  umum,
+  isian: () => {
+    const { no_sk, tgl_sk, ds, no_ds, tgl_ds, perihal_ds, reason_note } = isian
+    const k = sk.value
+    return { reason_note, no_sk, tgl_sk, [k.no_sk]: no_sk, [k.tgl_sk]: tgl_sk, [k.ds]: ds, [k.no_ds]: no_ds, [k.tgl_ds]: tgl_ds, [k.perihal_ds]: perihal_ds, ...berkas }
+  },
+})
 const judulAksi = computed(() => (props.aksi === 'setujui' ? 'Setujui' : 'Tolak'))
 const bytes = computed(() => new TextEncoder().encode(isian.reason_note).length)
 const KOLOM_KNOWN = computed(() => ['aksi', 'reason_note', 'no_sk', 'tgl_sk', ...Object.values(sk.value), ...(props.cfg.berkasProses ? [props.cfg.berkasProses] : [])])

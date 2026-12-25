@@ -13,7 +13,7 @@ import { UiButton, UiFormDialog } from '@/shared/ui'
 
 import type { RiwayatRow } from '../types'
 
-import { fieldVisible, type FieldDef, type RiwayatJenisConfig } from './riwayat.config'
+import { fieldVisible, formatRibuan, type FieldDef, type RiwayatJenisConfig } from './riwayat.config'
 
 const props = defineProps<{ open: boolean; config: RiwayatJenisConfig; row: RiwayatRow | null; adaLampiran: boolean }>()
 const emit = defineEmits<{ 'update:open': [value: boolean]; lampiran: [] }>()
@@ -48,6 +48,7 @@ function tampil(f: FieldDef): string {
   if (f.type === 'select') return f.options?.find((o) => o.value === v)?.label ?? v
   if (f.type === 'date') return tanggal(v)
   if (f.type === 'ref') return (f.extraOptions ?? []).find((o) => o.value === v)?.label ?? (namaRujukan(f) || v)
+  if (f.ribuan) return formatRibuan(v)
   return v
 }
 

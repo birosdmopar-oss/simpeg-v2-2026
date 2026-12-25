@@ -484,7 +484,7 @@ describe('RiwayatListSection — tambah/ubah/hapus', () => {
     }
   })
 
-  it('CR-244: dialog Lampiran V5 (UiFormDialog) — judul tetap "Lampiran …", data baris sebagai isian terkunci hanya-baca, kartu lampiran per kode', async () => {
+  it('CR-244: dialog Lampiran V5 (UiFormDialog) — judul tetap "Lampiran …", data baris sebagai daftar deskripsi (CR-389), kartu lampiran per kode', async () => {
     const wrapper = await mountTab({}, pendidikan)
     await selectRowAction(wrapper, 'riwayat-actions-2', 'lampiran')
     await flushPromises()
@@ -492,13 +492,10 @@ describe('RiwayatListSection — tambah/ubah/hapus', () => {
     expect(dialog.getAttribute('role')).toBe('dialog')
     expect(dialog.textContent).toContain('Lampiran S1')
     expect(dialog.textContent).not.toContain('Ganti Dokumen')
-    const isian = [...dialog.querySelectorAll<HTMLInputElement>('[data-testid="riwayat-lampiran-ringkasan"] input')]
-    expect(isian.length).toBe(pendidikan.columns.length)
-    for (const el of isian) {
-      expect(el.disabled).toBe(true)
-      expect(el.readOnly).toBe(true)
-    }
-    expect(isian.map((i) => i.value)).toContain('30 Agustus 2012')
+    expect(dialog.querySelector('[data-testid="riwayat-lampiran-ringkasan"] input')).toBeNull()
+    const nilai = [...dialog.querySelectorAll('[data-testid="riwayat-lampiran-ringkasan"] dd')].map((el) => el.textContent?.trim())
+    expect(nilai.length).toBe(pendidikan.columns.length)
+    expect(nilai).toContain('30 Agustus 2012')
     expect(dialog.textContent).toContain(pendidikan.columns[0]!.label)
     for (const kode of [14, 39, 40]) expect(dialog.querySelector(`[data-testid="riwayat-lampiran-kartu-${kode}"] [data-testid="arsip-${kode}-2"]`)).not.toBeNull()
   })

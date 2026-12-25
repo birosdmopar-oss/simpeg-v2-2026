@@ -162,6 +162,10 @@ final class PegawaiPencarianEksporTest extends DatabaseTestCase
         ]])));
         $this->assertArrayHasKey('kriteria.0.atribut', $this->galat422($post(['kriteria' => [$this->k('pelatihan', 'last', 'jenis_diklat', '=', '1')]])), 'atribut hanya riwayat');
 
+        // CR-389 (U-51): pilihan kosong diminta dipilih, bukan "tidak dikenal".
+        $this->assertSame(['Jenis riwayat wajib dipilih.'], $this->galat422($post(['kriteria' => [['jenis_rwy' => ''] + $this->k('umum', 'rwy', 'nama', '=', 'x')]]))['kriteria.0.jenis_rwy']);
+        $this->assertSame(['Atribut wajib dipilih.'], $this->galat422($post(['kriteria' => [['atribut' => ''] + $this->k('umum', 'rwy', 'nama', '=', 'x')]]))['kriteria.0.atribut']);
+
         // Nilai berkutip/komentar SQL diperlakukan sebagai data (tanpa galat SQL, tanpa hasil).
         $this->assertSame([], $this->cari($super, [$this->k('umum', 'rwy', 'nama', '=', "x' OR '1'='1")]));
         $this->assertSame([], $this->cari($super, [$this->k('umum', 'rwy', 'nama', 'LIKE', '%')]), 'wildcard LIKE di-escape');

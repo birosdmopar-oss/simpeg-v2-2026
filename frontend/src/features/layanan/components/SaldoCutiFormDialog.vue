@@ -17,6 +17,7 @@ import { describeApiError, splitValidationErrors } from '@/features/kepegawaian/
 import { isApiError } from '@/lib/axios'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import { FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
+import { useGalatForm } from '@/shared/composables/useGalatForm'
 import { UiButton, UiFormDialog, UiNotice, UiSelect, UiTextField } from '@/shared/ui'
 
 import { cutiSaldoService, type HasilTambahSaldo, type SaldoCuti, type SaldoIsian } from '../services/cutiSaldo.service'
@@ -37,6 +38,9 @@ const isian = reactive({ target: '1', nip: '', tahun: '', sisa_cuti: '', sisa_cu
 const errors = ref<Record<string, string>>({})
 const umum = ref('')
 const busy = ref(false)
+
+/** CR-389: gulir/fokus ke isian galat pertama setelah ditolak; galat hilang saat isiannya diubah. */
+useGalatForm({ galat: errors, umum, isian: () => ({ ...isian }), ikut: { target: ['nip'], tahun: ['nip'] } })
 const konfirmasi = ref(false)
 
 const WAJIB = ['sisa_cuti', 'sisa_cuti_n1', 'sisa_cuti_n2', 'utang_cuti'] as const

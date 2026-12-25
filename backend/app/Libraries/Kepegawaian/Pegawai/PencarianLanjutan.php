@@ -218,7 +218,9 @@ final class PencarianLanjutan
             $nilai = $k['nilai'] ?? null;
             $err   = [];
 
-            if (! isset(self::JENIS[$jenis]) || in_array($jenis, $tertutup, true)) {
+            if ($jenis === '') {
+                $err['jenis_rwy'] = 'Jenis riwayat wajib dipilih.';
+            } elseif (! isset(self::JENIS[$jenis]) || in_array($jenis, $tertutup, true)) {
                 $err['jenis_rwy'] = 'Jenis riwayat tidak dikenal.';
             } else {
                 $tabel = self::JENIS[$jenis][$data === 'last' ? 'last' : 'rwy'];
@@ -227,7 +229,9 @@ final class PencarianLanjutan
                     $err['jenis_data'] = 'Jenis data tidak tersedia untuk jenis riwayat ini.';
                 }
 
-                if (! isset(self::ATRIBUT[$jenis][$attr])) {
+                if ($attr === '') {
+                    $err['atribut'] = 'Atribut wajib dipilih.';
+                } elseif (! isset(self::ATRIBUT[$jenis][$attr])) {
                     $err['atribut'] = 'Atribut tidak dikenal untuk jenis riwayat ini.';
                 } elseif ($data === 'last' && in_array($attr, self::HANYA_RWY[$jenis] ?? [], true)) {
                     $err['atribut'] = 'Atribut ini hanya tersedia untuk Seluruh Riwayat.';

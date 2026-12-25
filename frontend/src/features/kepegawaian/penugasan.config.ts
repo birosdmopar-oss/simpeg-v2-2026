@@ -1,8 +1,9 @@
 /**
  * Isian form penugasan Plt/Plh (B-07, MAKE-012) — salinan aturan backend `Struktur/PenugasanService.php` (legacy
  * validate_param_off_plt / vp_off_plh). Dipakai PenugasanFormDialog lewat RiwayatFieldForm (dropdown berjenjang master).
- * Batasan M4: jabatan koordinasi belum punya master `options`, jadi diisi ID-nya; pegawai Plt/Plh diisi NIP.
- * TODO(kartu lanjutan F4 review MAKE-012): combobox pencarian pegawai + master options `jabatan-koordinasi`.
+ * Batasan M4: jabatan koordinasi belum punya master `options`, jadi diisi ID-nya; pegawai Plt/Plh dipilih lewat
+ * pencarian nama atau NIP (CR-389), nilai yang dikirim tetap NIP.
+ * TODO(kartu lanjutan F4 review MAKE-012): master options `jabatan-koordinasi`.
  */
 import { A, D, N, R, S, T, type BerkasKolomDef, type FieldDef } from './riwayat/riwayat.config'
 import type { JenisPenugasan, PenugasanItem } from './types'
@@ -20,7 +21,7 @@ const KOORDINASI = { field: 'jenis_jabatan', in: ['2'] }
 export function penugasanFields(jenis: JenisPenugasan): FieldDef[] {
   const label = LABEL_PENUGASAN[jenis]
   return [
-    T(`nip_${jenis}`, `NIP Pegawai ${label}`, { required: true, max: 30, hint: 'NIP pegawai yang ditugaskan.' }),
+    T(`nip_${jenis}`, `Pegawai ${label}`, { required: true, max: 30, wide: true, pemilihPegawai: true }),
     S('status', 'Status', STATUS_PENUGASAN, { required: true }),
     D('tgl_mulai', 'Tanggal Mulai', { required: true }),
     D('tgl_akhir', 'Tanggal Akhir', { required: true }),

@@ -2,8 +2,9 @@
 /**
  * Form Konfirmasi Ketidakhadiran (B-13, MAKE-013) — salinan isian legacy `views/hr/employee/rwy/konket/form.php`
  * (pegawai) dan `form_ad.php` (role 1/3: pilih pegawai, Pengaruh ke Tukin). Tanggal dibatasi [tanggal minimal, hari ini]
- * (aturan server tetap mengikat, 422 per kolom); Dinas Luar (kategori 8) gabungan meminta peserta (NIP per baris —
- * TODO kartu lanjutan: combobox pencarian pegawai). Berkas bukti wajib saat tambah (5 MB, jpg/jpeg/png/gif/pdf/
+ * (aturan server tetap mengikat, 422 per kolom); Dinas Luar (kategori 8) gabungan meminta peserta. Admin memilih
+ * pegawai dan peserta lewat pencarian nama atau NIP (CR-389); pegawai biasa mengisi NIP peserta satu per baris karena
+ * `GET pegawai` tidak terbuka untuk role-nya. Berkas bukti wajib saat tambah (5 MB, jpg/jpeg/png/gif/pdf/
  * xls/xlsx/doc/docx).
  */
 import { formatTanggalIndonesia as tgl } from '@/shared/utils/dateTime'
@@ -11,10 +12,14 @@ import { X } from 'lucide-vue-next'
 import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
 import { computed, reactive, ref, watch } from 'vue'
 
+import PencarianPegawai, { type HasilPegawai } from '@/features/konten/components/PencarianPegawai.vue'
+import PegawaiPicker from '@/features/layanan/components/PegawaiPicker.vue'
 import { isApiError } from '@/lib/axios'
-import { UiButton, UiFileField, UiNotice, UiRadioGroup, UiSelect, UiTextField } from '@/shared/ui'
+import { useGalatForm } from '@/shared/composables/useGalatForm'
+import { UiButton, UiFileField, UiNotice, UiRadioGroup, UiSelect, UiTextarea, UiTextField } from '@/shared/ui'
 
 import { describeApiError } from '../services/apiErrors'
+import { pegawaiService } from '../services/pegawai.service'
 import { konketService, type KonketIsian } from '../services/konket.service'
 import type { KonketItem, KonketOpsi } from '../types'
 import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
@@ -30,6 +35,14 @@ const berkas = ref<File | null>(null)
 const errors = ref<Record<string, string>>({})
 const umum = ref('')
 const busy = ref(false)
+
+/** CR-389: gulir/fokus ke isian galat pertama setelah ditolak; galat hilang saat isiannya diubah. */
+useGalatForm({
+  galat: errors,
+  umum,
+  isian: () => ({ ...isian, file_bukti: berkas.value }),
+  ikut: { date_start: ['date_end'], date_end: ['date_start'], kategori: ['peserta', 'jenis_dinas'] },
+})
 
 const admin = computed(() => props.opsi.mode === 'admin')
 const dinas = computed(() => Number(isian.kategori) === props.opsi.kategori_dinas)
@@ -57,7 +70,9 @@ watch(
     if (r && r.kategori === props.opsi.kategori_dinas && r.jenis_dinas === 1) {
       try {
         const detail = await konketService.detail(r.id)
-        isian.peserta = (detail.peserta ?? []).filter((p) => !p.pemohon).map((p) => p.nip).join('\n')
+        const peserta = (detail.peserta ?? []).filter((p) => !p.pemohon)
+        namaPeserta.value = Object.fromEntries(peserta.map((p) => [p.nip, `${p.nip} — ${p.nama_lengkap}`]))
+        isian.peserta = peserta.map((p) => p.nip).join('\n')
       } catch {
         // Peserta tidak termuat → diisi ulang pengguna.
       }
@@ -76,6 +91,28 @@ watch(
   },
 )
 
+// --- Peserta dinas gabungan (admin): pencarian nama/NIP, nilai tetap daftar NIP di `isian.peserta`.
+const namaPeserta = ref<Record<string, string>>({})
+const daftarPeserta = computed(() => pecahNip(isian.peserta))
+
+function pecahNip(teks: string): string[] {
+  return teks.split(/[\s,;]+/).map((n) => n.trim()).filter(Boolean)
+}
+
+async function cariPegawai(kata: string): Promise<HasilPegawai[]> {
+  const hasil = await pegawaiService.list({ page: 1, per_page: 10, search: kata })
+  return hasil.items.map((p) => ({ value: p.nip, label: `${p.nip} — ${[p.glr_awal, p.nama].filter(Boolean).join(' ')}${p.glr_akhir ? `, ${p.glr_akhir}` : ''}` }))
+}
+
+function tambahPeserta(nip: string, label: string): void {
+  namaPeserta.value = { ...namaPeserta.value, [nip]: label }
+  isian.peserta = [...new Set([...daftarPeserta.value, nip])].join('\n')
+}
+
+function hapusPeserta(nip: string): void {
+  isian.peserta = daftarPeserta.value.filter((n) => n !== nip).join('\n')
+}
+
 async function simpan(): Promise<void> {
   busy.value = true
   errors.value = {}
@@ -89,7 +126,7 @@ async function simpan(): Promise<void> {
   if (admin.value && !props.row) data.nip = isian.nip.trim()
   if (admin.value) data.affect_tukin = isian.affect_tukin
   if (dinas.value) data.jenis_dinas = isian.jenis_dinas
-  if (gabungan.value) data.peserta = isian.peserta.split(/[\s,;]+/).map((n) => n.trim()).filter(Boolean)
+  if (gabungan.value) data.peserta = daftarPeserta.value
   try {
     const row = props.row ? await konketService.update(props.row.id, data, berkas.value) : await konketService.create(data, berkas.value)
     emit('saved', row)
@@ -135,16 +172,9 @@ const status = (k: string): 'default' | 'error' => (errors.value[k] ? 'error' : 
         </div>
 
         <form class="grid grid-cols-1 gap-4 md:grid-cols-2" data-testid="konket-form" @submit.prevent="simpan">
-          <UiTextField
-            v-if="admin && !row"
-            v-model="isian.nip"
-            class="md:col-span-2"
-            label="NIP Pegawai"
-            required
-            :state="status('nip')"
-            :help-text="errors.nip"
-            data-testid="konket-nip"
-          />
+          <div v-if="admin && !row" class="md:col-span-2" data-testid="konket-nip">
+            <PegawaiPicker :nip="isian.nip" :error="errors.nip" @pilih="(nip) => (isian.nip = nip)" />
+          </div>
           <UiTextField
             v-model="isian.date_start"
             type="date"
@@ -196,16 +226,29 @@ const status = (k: string): 'default' | 'error' => (errors.value[k] ? 'error' : 
             :state="status('affect_tukin')"
             :help-text="errors.affect_tukin"
           />
-          <label v-if="gabungan" class="md:col-span-2" data-testid="konket-peserta">
-            <span class="mb-1 block text-body2 font-medium text-slate-700">Peserta (NIP, satu per baris) *</span>
-            <textarea v-model="isian.peserta" rows="3" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-body1" />
-            <span v-if="errors.peserta" role="alert" class="mt-1 block text-caption text-danger">{{ errors.peserta }}</span>
-          </label>
-          <label class="md:col-span-2">
-            <span class="mb-1 block text-body2 font-medium text-slate-700">Alasan *</span>
-            <textarea v-model="isian.alasan" rows="3" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-body1" data-testid="konket-alasan" />
-            <span v-if="errors.alasan" role="alert" class="mt-1 block text-caption text-danger">{{ errors.alasan }}</span>
-          </label>
+          <div v-if="gabungan" class="md:col-span-2" data-testid="konket-peserta">
+            <template v-if="admin">
+              <p class="mb-1 text-body2 font-medium text-slate-700">Peserta<span class="text-danger" aria-hidden="true"> *</span></p>
+              <PencarianPegawai label="Cari peserta dinas" :cari="cariPegawai" :disabled="busy" @pilih="tambahPeserta" />
+              <ul v-if="daftarPeserta.length > 0" class="mt-2 flex flex-wrap gap-2" data-testid="konket-peserta-daftar">
+                <li v-for="n in daftarPeserta" :key="n" class="inline-flex items-center gap-1 rounded-full bg-slate-100 py-1 pl-3 pr-1 text-body2 text-slate-800">
+                  {{ namaPeserta[n] ?? n }}
+                  <button
+                    type="button"
+                    class="inline-flex h-5 w-5 items-center justify-center rounded-full hover:bg-slate-200"
+                    :aria-label="`Hapus peserta ${namaPeserta[n] ?? n}`"
+                    :disabled="busy"
+                    @click="hapusPeserta(n)"
+                  >
+                    <X class="h-3 w-3" aria-hidden="true" />
+                  </button>
+                </li>
+              </ul>
+              <p v-if="errors.peserta" role="alert" class="mt-1 text-caption text-danger">{{ errors.peserta }}</p>
+            </template>
+            <UiTextarea v-else v-model="isian.peserta" label="Peserta (NIP, satu per baris)" required :rows="3" :error="errors.peserta" />
+          </div>
+          <UiTextarea v-model="isian.alasan" class="md:col-span-2" label="Alasan" required :rows="3" :error="errors.alasan" testid="konket-alasan" />
           <div class="md:col-span-2" data-testid="konket-berkas">
             <UiFileField
               :label="`Berkas Bukti${row?.ada_berkas ? ' (sudah ada; pilih untuk mengganti)' : ' *'}`"

@@ -139,6 +139,7 @@ final class FormDigitalKelolaTest extends DatabaseTestCase
 
         $target = $this->json($this->asUser($this->admin)->get("api/v1/form-digital/{$id}/target?isi=belum"))['data'];
         $this->assertSame([$b], array_column($target['items'], 'nip'));
+        $this->assertSame([2, 1], [$target['jumlah_target'] ?? null, $target['sudah_mengisi'] ?? null], 'jumlah terbaru ikut daftar target, tidak terpengaruh filter (CR-389)');
 
         $this->asUser($this->admin)->withBodyFormat('json')->patch("api/v1/form-digital/{$id}/status", ['status' => 2])->assertStatus(200);
         $this->asUser($this->admin)->withBodyFormat('json')->patch("api/v1/form-digital/{$id}/status", ['status' => 10])->assertStatus(422);

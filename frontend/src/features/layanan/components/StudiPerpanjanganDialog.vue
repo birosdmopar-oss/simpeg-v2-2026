@@ -11,6 +11,7 @@ import { computed, reactive, ref, watch } from 'vue'
 
 import { describeApiError, splitValidationErrors } from '@/features/kepegawaian/services/apiErrors'
 import { FORM_ALERT_CLASS, FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
+import { useGalatForm } from '@/shared/composables/useGalatForm'
 import { UiButton, UiFileField, UiFormDialog, UiNotice, UiTextField } from '@/shared/ui'
 
 import type { PerpanjanganStudi, StudiItem, StudiService } from '../services/studi.service'
@@ -26,6 +27,14 @@ const errors = ref<Record<string, string>>({})
 const umum = ref('')
 const busy = ref(false)
 const isian = reactive({ tgl_mulai_perpan: '', tgl_akhir_perpan: '' })
+
+/** CR-389: gulir/fokus ke isian galat pertama setelah ditolak; galat hilang saat isiannya diubah. */
+useGalatForm({
+  galat: errors,
+  umum,
+  isian: () => ({ ...isian, file_sperpan: berkas.value }),
+  ikut: { tgl_mulai_perpan: ['tgl_akhir_perpan'], tgl_akhir_perpan: ['tgl_mulai_perpan'] },
+})
 
 watch(
   () => props.open,

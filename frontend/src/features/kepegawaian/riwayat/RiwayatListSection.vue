@@ -57,7 +57,7 @@ import BerkasKolomDialog from './BerkasKolomDialog.vue'
 import KeluargaAnakDialog from './KeluargaAnakDialog.vue'
 import RiwayatDetailDialog from './RiwayatDetailDialog.vue'
 import RiwayatLampiranDialog from './RiwayatLampiranDialog.vue'
-import { A, S, type ColumnDef, type FieldDef, type RiwayatJenisConfig } from './riwayat.config'
+import { formatRibuan, A, S, type ColumnDef, type FieldDef, type RiwayatJenisConfig } from './riwayat.config'
 import { adaBerkas } from './penandaBerkas'
 import { riwayatService, type BerkasMap, type RiwayatValues } from './riwayat.service'
 import { arahBerikut, urutkanBaris, type ArahUrut } from './riwayatUrut'
@@ -222,6 +222,7 @@ function cell(row: RiwayatRow, col: ColumnDef): string {
     const d = new Date(`${value.slice(0, 10)}T00:00:00`)
     return Number.isNaN(d.getTime()) ? value : d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
   }
+  if (col.format === 'ribuan') return formatRibuan(value)
   return value
 }
 

@@ -38,6 +38,8 @@ watch(
   { immediate: true },
 )
 
+watch([catatan, aksi], () => (galatCatatan.value = ''), { flush: 'sync' })
+
 async function kirim(): Promise<void> {
   if (!props.row) return
   galatCatatan.value = ''

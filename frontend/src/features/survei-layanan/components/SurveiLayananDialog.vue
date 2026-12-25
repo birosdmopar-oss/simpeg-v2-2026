@@ -13,6 +13,7 @@ import type { AxiosError } from 'axios'
 
 import { isApiError } from '@/lib/axios'
 import FormField from '@/shared/components/FormField.vue'
+import { useGalatForm } from '@/shared/composables/useGalatForm'
 import { Save } from 'lucide-vue-next'
 import UiButton from '@/shared/ui/UiButton.vue'
 import UiNotice from '@/shared/ui/UiNotice.vue'
@@ -27,9 +28,10 @@ const emit = defineEmits<{ selesai: [] }>()
 const indeks = ref(0)
 const rate = ref('')
 const kritik = ref('')
-const galat = ref<{ rate?: string; kritik?: string }>({})
+const galat = ref<Record<string, string>>({})
 const umum = ref('')
 const sibuk = ref(false)
+useGalatForm({ galat, umum, isian: () => ({ rate: rate.value, kritik: kritik.value }) })
 /** CR-364: keterangan bahwa layanan sebelumnya dilewati karena tidak perlu dinilai lagi. */
 const dilewati = ref(false)
 
@@ -53,7 +55,7 @@ const OPSI = [5, 4, 3, 2, 1].map((n) => ({ value: String(n), label: `${n} — ${
 async function simpan(): Promise<void> {
   const b = butir.value
   if (!b) return
-  const lokal: { rate?: string; kritik?: string } = {}
+  const lokal: Record<string, string> = {}
   if (rate.value === '') lokal.rate = 'Pilih tingkat kepuasan.'
   if (kritik.value.trim() === '') lokal.kritik = 'Kritik & saran wajib diisi.'
   galat.value = lokal

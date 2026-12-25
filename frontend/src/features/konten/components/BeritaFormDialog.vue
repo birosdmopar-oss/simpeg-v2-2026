@@ -6,12 +6,13 @@
  *
  * CR-341 (V5 Fase 7, B-03 Dialog Tambah `3021:190189` / `3021:190384`): `UiFormDialog` satu kolom, footer Batal + Simpan.
  */
-import { Save } from 'lucide-vue-next'
+import { CircleAlert, Save } from 'lucide-vue-next'
 import { computed, reactive, ref, useId, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import FormField from '@/shared/components/FormField.vue'
 import { FORM_INLINE_ALERT_CLASS } from '@/shared/components/formLayout'
+import { fokusGalat, useGalatForm } from '@/shared/composables/useGalatForm'
 import type { SelectOption } from '@/shared/ui'
 import { UiFileField, UiTeksSederhana } from '@/shared/ui'
 import UiButton from '@/shared/ui/UiButton.vue'
@@ -43,6 +44,9 @@ const submitting = ref(false)
 const submitted = ref(false)
 const formError = ref('')
 const serverErrors = ref<Record<string, string>>({})
+
+/** CR-389: gulir/fokus ke isian galat pertama setelah ditolak; galat hilang saat isiannya diubah. */
+useGalatForm({ galat: serverErrors, umum: formError, isian: () => ({ ...form, lampiran: lampiran.value }) })
 
 watch(
   () => [props.open, props.row] as const,
@@ -86,14 +90,15 @@ async function onSubmit(): Promise<void> {
   submitted.value = true
   formError.value = ''
   serverErrors.value = {}
-  if (Object.keys(errors.value).length > 0 || submitting.value) return
+  if (Object.keys(errors.value).length > 0) return void fokusGalat()
+  if (submitting.value) return
   submitting.value = true
   try {
     const saved = props.row ? await beritaKelolaService.update(props.row.id, form, lampiran.value) : await beritaKelolaService.create(form, lampiran.value)
     emit('saved', saved)
     emit('update:open', false)
   } catch (e) {
-    if (isApiError(e) && e.errors) for (const [f, m] of Object.entries(e.errors)) serverErrors.value[f] = m[0]
+    if (isApiError(e) && e.errors) serverErrors.value = Object.fromEntries(Object.entries(e.errors).map(([f, m]) => [f, m[0]]))
     formError.value = isApiError(e) ? e.message : 'Terjadi kesalahan. Silakan coba lagi.'
   } finally {
     submitting.value = false
@@ -137,8 +142,10 @@ async function onSubmit(): Promise<void> {
           />
 
           <div>
-            <UiTeksSederhana v-model="form.isi" label="Isi berita" :invalid="submitted && !!errors.isi" :disabled="submitting" />
-            <p v-if="err('isi')" class="mt-1 text-body2 text-danger" role="alert">{{ err('isi') }}</p>
+            <UiTeksSederhana v-model="form.isi" label="Isi berita *" :invalid="submitted && !!errors.isi" :disabled="submitting" />
+            <p v-if="err('isi')" class="mt-1 flex items-start gap-1 text-[0.8125rem] leading-5 text-danger-strong" role="alert">
+              <CircleAlert class="mt-[0.1875rem] h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span>{{ err('isi') }}</span>
+            </p>
           </div>
 
           <FormField

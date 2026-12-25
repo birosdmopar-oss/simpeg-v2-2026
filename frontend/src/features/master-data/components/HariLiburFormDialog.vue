@@ -12,6 +12,7 @@ import { computed, ref, useId, watch } from 'vue'
 import { isApiError } from '@/lib/axios'
 import FormField from '@/shared/components/FormField.vue'
 import { FORM_INLINE_ALERT_CLASS, FORM_INLINE_CLASS } from '@/shared/components/formLayout'
+import { fokusGalat, RINGKASAN_GALAT } from '@/shared/composables/useGalatForm'
 import UiButton from '@/shared/ui/UiButton.vue'
 import UiFormDialog from '@/shared/ui/UiFormDialog.vue'
 
@@ -49,6 +50,8 @@ function fieldError(field: keyof HariLiburFormValues): string | undefined {
 
 function updateField(field: keyof HariLiburFormValues, value: string): void {
   interacted.value.add(field)
+  // CR-389 (U-25): galat server (mis. "Kode 8 sudah dipakai.") tidak menempel setelah isiannya diubah.
+  setFieldError(field, undefined)
   setFieldValue(field, value)
 }
 
@@ -105,6 +108,11 @@ function onMulaiChange(value: string): void {
 
 const durasi = computed(() => jumlahHari(String(values.tgl_mulai ?? ''), String(values.tgl_akhir ?? '')))
 
+/** CR-389 (U-25): banner ringkas ikut hilang setelah isian bertanda terakhir dibetulkan. */
+watch(errors, (e) => {
+  if (Object.keys(e).length === 0 && RINGKASAN_GALAT.includes(formError.value)) formError.value = ''
+})
+
 const onSubmit = handleSubmit(async (form) => {
   submitting.value = true
   formError.value = ''
@@ -129,6 +137,7 @@ const onSubmit = handleSubmit(async (form) => {
     emit('saved', saved)
     emit('update:open', false)
   } catch (err) {
+    void fokusGalat()
     if (isApiError(err) && err.errors) {
       for (const [field, messages] of Object.entries(err.errors)) setFieldError(field as keyof HariLiburFormValues, messages[0])
     }
@@ -136,7 +145,7 @@ const onSubmit = handleSubmit(async (form) => {
   } finally {
     submitting.value = false
   }
-})
+}, () => void fokusGalat())
 </script>
 
 <template>

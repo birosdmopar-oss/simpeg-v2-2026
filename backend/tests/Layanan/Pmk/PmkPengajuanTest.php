@@ -127,6 +127,19 @@ final class PmkPengajuanTest extends DatabaseTestCase
         $this->assertSame(0, (int) (new PmkPengajuanService())->tambah($auth, $this->isianPmk(['tgl_akhir' => '2015-02-28']), $this->berkasPmk())['status']);
     }
 
+    /**
+     * CR-389 (U-54): pegawai bukan PNS ditolak saat dipilih, bukan baru saat disimpan.
+     */
+    public function testOpsiPegawaiBukanPnsTidakBisaMengajukan(): void
+    {
+        [, $su]  = $this->aktorStudi(Role::SUPER_ADMIN);
+        [$pns]   = $this->aktorStudi(Role::PEGAWAI);
+        [$pppk]  = $this->aktorStudi(Role::PEGAWAI, ['id_jenis_pegawai' => 6]);
+        $layanan = new PmkPengajuanService();
+
+        $this->assertSame([true, true, false], [$layanan->opsi($su, null)['can_create'], $layanan->opsi($su, $pns)['can_create'], $layanan->opsi($su, $pppk)['can_create']]);
+    }
+
     public function testOpsiMemuatPenandaAdalahPic(): void
     {
         [, $auth]       = $this->aktorStudi(Role::PEGAWAI);

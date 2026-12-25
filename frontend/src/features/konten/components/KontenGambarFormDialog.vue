@@ -13,6 +13,7 @@ import { pegawaiService } from '@/features/kepegawaian/services/pegawai.service'
 import { isApiError } from '@/lib/axios'
 import FormField from '@/shared/components/FormField.vue'
 import { FORM_INLINE_ALERT_CLASS } from '@/shared/components/formLayout'
+import { fokusGalat, useGalatForm } from '@/shared/composables/useGalatForm'
 import type { SelectOption } from '@/shared/ui'
 import { UiFileField } from '@/shared/ui'
 import UiButton from '@/shared/ui/UiButton.vue'
@@ -55,6 +56,9 @@ const submitting = ref(false)
 const submitted = ref(false)
 const formError = ref('')
 const serverErrors = ref<Record<string, string>>({})
+
+/** CR-389: gulir/fokus ke isian galat pertama setelah ditolak; galat hilang saat isiannya diubah. */
+useGalatForm({ galat: serverErrors, umum: formError, isian: () => ({ ...form, berkas: berkas.value }) })
 
 watch(
   () => [props.open, props.row] as const,
@@ -102,20 +106,25 @@ function err(field: string): string | undefined {
   return serverErrors.value[field] ?? (submitted.value ? errors.value[field] : undefined)
 }
 
+/** CR-389 (U-42): syarat ukuran ditulis sebelum mengunggah; salinan batas `Config\Konten` (server tetap menegakkan). */
+const petunjukGambar = computed(() => {
+  const syarat = props.jenis === 'popup' ? 'Sisi gambar 200–4000 px.' : 'Rasio lebar banding tinggi 4:1, lebar 800–4000 px.'
+  return isEdit.value ? `${syarat} Kosongkan bila gambar tidak diganti.` : syarat
+})
+
 async function onSubmit(): Promise<void> {
   submitted.value = true
   formError.value = ''
   serverErrors.value = {}
-  if (Object.keys(errors.value).length > 0 || targetKosong.value || submitting.value) return
+  if (Object.keys(errors.value).length > 0 || targetKosong.value) return void fokusGalat()
+  if (submitting.value) return
   submitting.value = true
   try {
     const saved = props.row ? await svc.value.update(props.row.id, form, berkas.value) : await svc.value.create(form, berkas.value as File)
     emit('saved', saved)
     emit('update:open', false)
   } catch (e) {
-    if (isApiError(e) && e.errors) {
-      for (const [field, messages] of Object.entries(e.errors)) serverErrors.value[field] = messages[0]
-    }
+    if (isApiError(e) && e.errors) serverErrors.value = Object.fromEntries(Object.entries(e.errors).map(([f, m]) => [f, m[0]]))
     formError.value = isApiError(e) ? e.message : 'Terjadi kesalahan. Silakan coba lagi.'
   } finally {
     submitting.value = false
@@ -167,9 +176,9 @@ async function onSubmit(): Promise<void> {
 
           <div>
             <UiFileField
-              label="Gambar"
+              :label="isEdit ? 'Gambar' : 'Gambar *'"
               :allowed="GAMBAR_EKSTENSI"
-              :hint="isEdit ? 'Kosongkan bila gambar tidak diganti.' : 'Gambar yang ditampilkan'"
+              :hint="petunjukGambar"
               :disabled="submitting"
               @change="berkas = $event"
             />

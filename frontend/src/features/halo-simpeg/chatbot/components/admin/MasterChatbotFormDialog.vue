@@ -10,6 +10,7 @@ import { computed, reactive, ref, useId, watch } from 'vue'
 import { isApiError } from '@/lib/axios'
 import FormField from '@/shared/components/FormField.vue'
 import { FORM_INLINE_ALERT_CLASS, FORM_INLINE_CLASS } from '@/shared/components/formLayout'
+import { fokusGalat, useGalatForm } from '@/shared/composables/useGalatForm'
 import { UiButton, UiFormDialog, UiRadioGroup } from '@/shared/ui'
 import { galatPerKolom } from '@/shared/utils/galatKolom'
 
@@ -41,6 +42,9 @@ const submitted = ref(false)
 const formError = ref('')
 const serverErrors = ref<Record<string, string>>({})
 
+/** CR-389: gulir/fokus ke isian galat pertama setelah ditolak; galat hilang saat isiannya diubah. */
+useGalatForm({ galat: serverErrors, umum: formError, isian: () => ({ ...form }) })
+
 watch(
   () => [props.open, props.row] as const,
   ([open, row]) => {
@@ -71,7 +75,8 @@ async function onSubmit(): Promise<void> {
   submitted.value = true
   formError.value = ''
   serverErrors.value = {}
-  if (Object.keys(errors.value).length > 0 || submitting.value) return
+  if (Object.keys(errors.value).length > 0) return void fokusGalat()
+  if (submitting.value) return
   submitting.value = true
   const id = props.row?.id ?? null
   const status = Number(form.status) as StatusUbah

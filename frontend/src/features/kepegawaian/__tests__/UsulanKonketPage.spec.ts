@@ -15,6 +15,8 @@ import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTest
 
 import { konketService } from '../services/konket.service'
 import type { KonketItem, KonketOpsi } from '../types'
+import PencarianPegawai from '@/features/konten/components/PencarianPegawai.vue'
+import PegawaiPicker from '@/features/layanan/components/PegawaiPicker.vue'
 import UsulanKonketPage from '../views/UsulanKonketPage.vue'
 
 import { apiError } from './fixtures'
@@ -156,7 +158,7 @@ describe('UsulanKonketPage', () => {
     expect(svc.list).toHaveBeenCalledTimes(2)
   })
 
-  it('admin: Tambah dinas gabungan → Pengaruh Tukin bawaan master, peserta[] dari teks', async () => {
+  it('admin: Tambah dinas gabungan → Pengaruh Tukin bawaan master; pegawai dan peserta dipilih lewat pencarian (CR-389)', async () => {
     svc.opsi.mockResolvedValue(OPSI('admin'))
     svc.list.mockResolvedValue({ mode: 'admin', items: [], meta: { page: 1, per_page: 20, total: 0 }, can_create: true, rentang: { ds: '2026-10-01', de: '2026-10-31' } })
     svc.create.mockResolvedValue(baris(3))
@@ -164,7 +166,7 @@ describe('UsulanKonketPage', () => {
 
     await w.get('[data-testid="konket-tambah"]').trigger('click')
     await flushPromises()
-    isi('[data-testid="konket-nip"] input', '198001012005011001')
+    w.findComponent(PegawaiPicker).vm.$emit('pilih', '198001012005011001')
     isi('[data-testid="konket-date-start"] input', '2026-10-06')
     isi('[data-testid="konket-date-end"] input', '2026-10-07')
     isi('[data-testid="konket-kategori"] select', '8')
@@ -172,7 +174,12 @@ describe('UsulanKonketPage', () => {
     const gabungan = [...document.body.querySelectorAll<HTMLLabelElement>('[data-testid="konket-dialog"] label')].find((l) => l.textContent?.trim() === 'Gabungan')
     gabungan?.querySelector<HTMLInputElement>('input')?.click()
     await flushPromises()
-    isi('[data-testid="konket-peserta"] textarea', '199001012015011001\n199101012015011002, 199201012015011003')
+    expect(q('[data-testid="konket-peserta"] textarea')).toBeNull()
+    for (const [nip, nama] of [['199001012015011001', 'Ani'], ['199101012015011002', 'Bima'], ['199201012015011003', 'Cici']]) {
+      w.findComponent(PencarianPegawai).vm.$emit('pilih', nip!, `${nip} — ${nama}`)
+      await flushPromises()
+    }
+    expect(q('[data-testid="konket-peserta-daftar"]')?.textContent).toContain('Bima')
     isi('[data-testid="konket-alasan"]', 'Rapat koordinasi')
     await flushPromises()
     q('[data-testid="konket-form"]')?.dispatchEvent(new Event('submit'))

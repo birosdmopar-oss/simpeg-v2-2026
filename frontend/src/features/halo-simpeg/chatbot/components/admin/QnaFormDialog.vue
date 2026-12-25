@@ -13,6 +13,7 @@ import { computed, reactive, ref, useId, watch } from 'vue'
 import { isApiError } from '@/lib/axios'
 import FormField from '@/shared/components/FormField.vue'
 import { FORM_INLINE_ALERT_CLASS, FORM_INLINE_CLASS } from '@/shared/components/formLayout'
+import { fokusGalat, useGalatForm } from '@/shared/composables/useGalatForm'
 import { type OpsiPilihBanyak, UiButton, UiFormDialog, UiNotice, UiPilihBanyak, UiRadioGroup, UiContentSkeleton } from '@/shared/ui'
 import { galatPerKolom } from '@/shared/utils/galatKolom'
 
@@ -49,6 +50,9 @@ const submitting = ref(false)
 const submitted = ref(false)
 const formError = ref('')
 const serverErrors = ref<Record<string, string>>({})
+
+/** CR-389: gulir/fokus ke isian galat pertama setelah ditolak; galat hilang saat isiannya diubah. */
+useGalatForm({ galat: serverErrors, umum: formError, isian: () => ({ ...form }) })
 
 function isiDari(d: QnaDetail | null): void {
   kategoriAwal.value = d?.kategori ?? null
@@ -133,7 +137,8 @@ async function onSubmit(): Promise<void> {
   submitted.value = true
   formError.value = ''
   serverErrors.value = {}
-  if (Object.keys(errors.value).length > 0 || submitting.value || memuatDetail.value || !props.opsiSiap) return
+  if (Object.keys(errors.value).length > 0) return void fokusGalat()
+  if (submitting.value || memuatDetail.value || !props.opsiSiap) return
   submitting.value = true
   try {
     await qnaChatbotService.simpan(props.row?.id ?? null, {

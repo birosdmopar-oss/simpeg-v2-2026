@@ -16,7 +16,7 @@ import type { RowAction } from '@/shared/components/rowActions'
 import { mundurBilaKosong } from '@/shared/composables/useMuatDaftar'
 import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiTableSkeleton, useToast } from '@/shared/ui'
 
-import { describeApiError } from '../services/apiErrors'
+import { describeApiError, pesanGalatPermintaan } from '../services/apiErrors'
 import { simpanBerkas } from '../services/berkasUnduhan'
 import { lkhService } from '../services/lkh.service'
 import type { LkhItem, LkhListResponse, LkhOpsi, RiwayatTabDescriptor, StatusLkh } from '../types'
@@ -59,7 +59,7 @@ async function muat(): Promise<void> {
   } catch (e) {
     if (saya !== token) return
     data.value = null
-    notice.value = { tone: 'danger', text: describeApiError(e).message }
+    notice.value = { tone: 'danger', text: pesanGalatPermintaan(e) }
   } finally {
     if (saya === token) memuat.value = false
   }

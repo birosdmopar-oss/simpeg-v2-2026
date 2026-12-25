@@ -13,6 +13,7 @@ import { pegawaiService } from '@/features/kepegawaian/services/pegawai.service'
 import { TargetPicker } from '@/features/konten'
 import { isApiError } from '@/lib/axios'
 import FormField from '@/shared/components/FormField.vue'
+import { useGalatForm } from '@/shared/composables/useGalatForm'
 import { UiContentSkeleton } from '@/shared/ui'
 import type { SelectOption } from '@/shared/ui'
 import UiButton from '@/shared/ui/UiButton.vue'
@@ -62,6 +63,26 @@ const memuat = ref(false)
 const menyimpan = ref(false)
 const galat = ref<Record<string, string>>({})
 const formError = ref('')
+
+/** CR-389: gulir/fokus ke isian galat pertama setelah ditolak; galat hilang saat isiannya diubah. */
+useGalatForm({
+  galat,
+  umum: formError,
+  isian: () => ({
+    ...form,
+    target: target.value,
+    'form.pertanyaan': pertanyaan.value.length,
+    ...Object.fromEntries(
+      pertanyaan.value.flatMap((p, i) => [
+        [`form.pertanyaan.${i}.label`, p.label],
+        [`form.pertanyaan.${i}.opsi`, `${p.tipe}|${p.opsiTeks}`],
+        [`form.pertanyaan.${i}.maks_angka`, `${p.min}|${p.maksAngka}`],
+        [`form.pertanyaan.${i}.berkas.tipe`, p.berkasTipe.join()],
+      ]),
+    ),
+  }),
+  ikut: { tgl_mulai: ['tgl_akhir'], tgl_akhir: ['tgl_mulai'] },
+})
 let urut = 0
 
 const isEdit = computed(() => props.idForm !== null)
@@ -221,7 +242,7 @@ async function simpan(): Promise<void> {
               Form ini sudah memiliki jawaban, sehingga pertanyaannya tidak dapat diubah. Judul, periode, urutan, keterangan, dan
               target tetap dapat diubah.
             </UiNotice>
-            <p v-if="err('form.pertanyaan')" class="text-[0.8125rem] leading-5 text-danger-strong">{{ err('form.pertanyaan') }}</p>
+            <p v-if="err('form.pertanyaan')" role="alert" class="text-[0.8125rem] leading-5 text-danger-strong">{{ err('form.pertanyaan') }}</p>
             <fieldset :disabled="terkunci" class="space-y-3">
               <div
                 v-for="(d, i) in pertanyaan"
@@ -281,7 +302,7 @@ async function simpan(): Promise<void> {
                       @update:model-value="(v: boolean) => toggleBerkas(d, ext, v)"
                     />
                   </div>
-                  <p v-if="err(`form.pertanyaan.${i}.berkas.tipe`)" class="text-[0.8125rem] leading-5 text-danger-strong">{{ err(`form.pertanyaan.${i}.berkas.tipe`) }}</p>
+                  <p v-if="err(`form.pertanyaan.${i}.berkas.tipe`)" role="alert" class="text-[0.8125rem] leading-5 text-danger-strong">{{ err(`form.pertanyaan.${i}.berkas.tipe`) }}</p>
                   <UiSelect v-model="d.maksMb" label="Ukuran maksimal" :options="opsiMb" :disabled="terkunci" class="w-40" />
                 </div>
                 <UiCheckbox v-model="d.wajib" label="Wajib diisi" :disabled="terkunci" />
@@ -300,8 +321,9 @@ async function simpan(): Promise<void> {
               :cari-pegawai="cariPegawai"
               :label-pegawai="labelPegawai"
               :invalid="!!err('target')"
+              :pesan-kosong="err('target')"
             />
-            <p v-if="err('target')" class="text-[0.8125rem] leading-5 text-danger-strong">{{ err('target') }}</p>
+            <p v-if="err('target') && (target.unit_satker.length > 0 || target.pegawai.length > 0)" role="alert" class="text-[0.8125rem] leading-5 text-danger-strong">{{ err('target') }}</p>
           </section>
         </form>
 

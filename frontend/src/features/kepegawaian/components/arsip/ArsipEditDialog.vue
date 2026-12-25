@@ -38,6 +38,8 @@ watch(
   { immediate: true },
 )
 
+watch(nama, () => (galatKolom.value = ''), { flush: 'sync' })
+
 async function simpan(): Promise<void> {
   const item = props.item
   if (!item || busy.value) return

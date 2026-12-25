@@ -11,6 +11,7 @@
 import { batasUnggahMb } from '@/shared/batasUnggah'
 import { computed, reactive, ref, watch } from 'vue'
 
+import { fokusGalat } from '@/shared/composables/useGalatForm'
 import { UiButton, UiFileField, UiFormDialog, UiNotice, UiSelect } from '@/shared/ui'
 
 import type { ApiFailureKind } from '../services/apiErrors'
@@ -44,9 +45,22 @@ const serverDijawab = reactive<Record<string, true>>({})
 
 watch(
   () => props.serverErrors,
-  () => {
+  (galat) => {
     for (const key of Object.keys(serverDijawab)) delete serverDijawab[key]
+    if (galat) void fokusGalat()
   },
+)
+// CR-389 (U-25): galat sebuah isian hilang begitu isian itu diubah.
+watch(
+  () => ({ ...values }),
+  (baru, lama) => {
+    for (const k of Object.keys(baru)) {
+      if (baru[k] === lama[k]) continue
+      delete errors.value[k]
+      serverDijawab[k] = true
+    }
+  },
+  { flush: 'sync' },
 )
 
 watch(
@@ -84,7 +98,7 @@ function submit(): void {
   for (const f of props.config.fields) if (fieldWajib(f, values) && (values[f.name] ?? '').trim() === '') next[f.name] = `${f.label} wajib diisi`
   for (const def of props.config.berkas) if (wajib(def) && !berkas[def.kolom]) next[`berkas.${def.kolom}`] = `${def.label} wajib diunggah.`
   errors.value = next
-  if (Object.keys(next).length > 0) return
+  if (Object.keys(next).length > 0) return void fokusGalat()
   // Berkas bersyarat yang syaratnya tidak terpenuhi (mis. surat hilang untuk permohonan pertama) tidak dikirim.
   const kirim: BerkasMap = {}
   for (const def of props.config.berkas) {
@@ -94,7 +108,7 @@ function submit(): void {
   emit('submit', { ...values }, kirim)
 }
 
-const jumlahGalatServer = computed(() => Object.keys(props.serverErrors?.fields ?? {}).length)
+const jumlahGalatServer = computed(() => Object.keys(props.serverErrors?.fields ?? {}).filter((k) => !serverDijawab[k]).length)
 const adaBanner = computed(() => Boolean(props.serverErrors) && (props.serverErrors!.umum.length > 0 || jumlahGalatServer.value > 0))
 const judulBanner = computed(() => {
   if (props.serverErrors?.kind === 'network') return 'Tidak dapat terhubung ke server'

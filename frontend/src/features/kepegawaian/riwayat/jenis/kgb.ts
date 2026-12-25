@@ -14,7 +14,7 @@ export default defineRiwayatJenis({
   primaryKey: 'id_riwayat_kgb',
   columns: [
     { key: 'tmtsk', label: 'TMT', format: 'date' },
-    { key: 'gaji_pokok', label: 'Gaji Pokok', sort: 'number' },
+    { key: 'gaji_pokok', label: 'Gaji Pokok', sort: 'number', format: 'ribuan' },
     { key: 'mker_gol_th', label: 'Masa Kerja Gol. (thn)', sort: 'number' },
     { key: 'no_sk', label: 'No. SK' },
     { key: 'jym', label: 'Yang Menandatangani' },
@@ -24,7 +24,7 @@ export default defineRiwayatJenis({
     T('no_sk', 'Nomor SK', { required: true, max: 100 }),
     D('tgl_sk', 'Tanggal SK', { required: true }),
     N('mker_gol_th', 'Masa Kerja Golongan (Tahun)'),
-    N('gaji_pokok', 'Gaji Pokok', { required: true }),
+    N('gaji_pokok', 'Gaji Pokok', { required: true, ribuan: true }),
     T('jym', 'Jabatan yang Menandatangani', { required: true }),
     A('keterangan', 'Keterangan', { max: 255 }),
   ],

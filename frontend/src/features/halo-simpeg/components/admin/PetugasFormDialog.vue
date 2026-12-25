@@ -16,6 +16,7 @@ import { computed, onBeforeUnmount, reactive, ref, useId, watch } from 'vue'
 import { isApiError } from '@/lib/axios'
 import FormField from '@/shared/components/FormField.vue'
 import { FORM_INLINE_ALERT_CLASS, FORM_INLINE_CLASS } from '@/shared/components/formLayout'
+import { fokusGalat, useGalatForm } from '@/shared/composables/useGalatForm'
 import { type OpsiPilihBanyak, UiButton, UiFormDialog, UiNotice, UiPilihBanyak, UiRadioGroup, UiTextField } from '@/shared/ui'
 import { galatPerKolom } from '@/shared/utils/galatKolom'
 
@@ -46,6 +47,9 @@ const submitting = ref(false)
 const submitted = ref(false)
 const formError = ref('')
 const serverErrors = ref<Record<string, string>>({})
+
+/** CR-389: gulir/fokus ke isian galat pertama setelah ditolak; galat hilang saat isiannya diubah. */
+useGalatForm({ galat: serverErrors, umum: formError, isian: () => ({ ...form }) })
 let jeda: ReturnType<typeof setTimeout> | null = null
 let urutanCari = 0
 
@@ -161,7 +165,8 @@ async function onSubmit(): Promise<void> {
   submitted.value = true
   formError.value = ''
   serverErrors.value = {}
-  if (Object.keys(galatKlien.value).length > 0 || submitting.value) return
+  if (Object.keys(galatKlien.value).length > 0) return void fokusGalat()
+  if (submitting.value) return
   submitting.value = true
   try {
     let peringatan: string | null = null

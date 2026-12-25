@@ -78,8 +78,12 @@ export interface FieldDef {
   /** Panjang maksimum teks (default 255; textarea 1000) — ikuti panjang kolom DDL. */
   max?: number
   placeholder?: string
+  /** CR-389 (U-49, aditif): isian NIP dipilih lewat pencarian nama atau NIP (`PegawaiPicker`); nilai tetap NIP. */
+  pemilihPegawai?: boolean
   /** Lebar penuh (2 kolom) pada form. */
   wide?: boolean
+  /** CR-389 (U-28): nilai ditampilkan bertitik ribuan di dialog Detail; isian form tetap angka polos. */
+  ribuan?: boolean
   /**
    * CR-230 (aditif): isian `select` ditampilkan sebagai pilihan radio (`UiRadioGroup`) bila form ber-`appearance="v5"`.
    * Pilihan, nilai, dan validasi tetap sama dengan `select`.
@@ -153,12 +157,18 @@ export interface FieldDef {
   batasAtas?: (values: Record<string, string>) => number | null
 }
 
+/** Angka bertitik ribuan, mis. 2700000 → "2.700.000"; teks bukan angka dikembalikan apa adanya. */
+export function formatRibuan(nilai: string): string {
+  const n = Number(nilai)
+  return nilai.trim() === '' || Number.isNaN(n) ? nilai : n.toLocaleString('id-ID')
+}
+
 export interface ColumnDef {
   /** Nama kolom DDL pada baris respons. */
   key: string
   label: string
-  /** `date` = "1 Januari 2026"; default teks apa adanya. */
-  format?: 'date'
+  /** `date` = "1 Januari 2026"; `ribuan` = "2.700.000" (CR-389); default teks apa adanya. */
+  format?: 'date' | 'ribuan'
   /** Kolom berkode (mis. `jenis_alamat`): tampilkan label opsi, bukan kodenya. */
   options?: FieldOption[]
   /** CR-309: jenis nilai untuk urut kolom (`riwayatUrut.ts`); bawaan `date` bila `format: 'date'`, selain itu `text`. */

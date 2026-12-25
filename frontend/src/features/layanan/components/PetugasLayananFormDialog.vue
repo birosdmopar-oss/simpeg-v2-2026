@@ -9,6 +9,7 @@ import { computed, reactive, ref, watch } from 'vue'
 
 import { describeApiError, splitValidationErrors } from '@/features/kepegawaian/services/apiErrors'
 import { FORM_ALERT_CLASS, FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
+import { useGalatForm } from '@/shared/composables/useGalatForm'
 import { UiButton, UiFormDialog, UiTextField, UiNotice, UiSelect } from '@/shared/ui'
 import type { SelectOption } from '@/shared/ui'
 
@@ -37,6 +38,9 @@ const peringatan = ref<string | null>(null)
 const errors = ref<Record<string, string>>({})
 const umum = ref('')
 const busy = ref(false)
+
+/** CR-389: gulir/fokus ke isian galat pertama setelah ditolak; galat hilang saat isiannya diubah. */
+useGalatForm({ galat: errors, umum, isian: () => ({ ...isian }), ikut: { id_jenis_layanan: ['nip'], nip: ['id_jenis_layanan'] } })
 let timer: ReturnType<typeof setTimeout> | undefined
 
 const labelKandidat = (k: KandidatPetugas): string => `${k.nip} — ${k.nama}`
