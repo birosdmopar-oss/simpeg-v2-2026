@@ -9,6 +9,7 @@ const NAVIGASI = new Set(['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRigh
 const PENGUBAH = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock'])
 
 let navigasi = true
+let fokusProgram = false
 
 if (typeof document !== 'undefined') {
   document.addEventListener(
@@ -19,6 +20,17 @@ if (typeof document !== 'undefined') {
     true,
   )
   document.addEventListener('pointerdown', () => (navigasi = false), true)
+  // Dicatat di document (capture, sebelum handler pemicu), BUKAN sebagai listener Vue kedua di elemen pemicu: Vue melewati
+  // listener kedua bila event terjadi pada milidetik yang sama dengan pemasangannya, sehingga tooltip kadang tidak terbuka.
+  document.addEventListener(
+    'focus',
+    () => {
+      fokusProgram = !navigasi
+      queueMicrotask(() => (fokusProgram = false))
+    },
+    true,
+  )
 }
 
-export const fokusDariNavigasi = (): boolean => navigasi
+/** Event `focus` yang sedang berlangsung bukan dari navigasi keyboard (dikembalikan program atau karena klik). */
+export const fokusProgramBerlangsung = (): boolean => fokusProgram

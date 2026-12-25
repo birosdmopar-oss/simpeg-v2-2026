@@ -25,7 +25,7 @@
  * - radix `disableHoverableContent`: tooltip menutup saat pointer meninggalkan pemicu.
  *
  * CR-388: fokus yang dikembalikan program (mis. ke ⋮ sesudah dialog ditutup dengan klik atau Enter) tidak memunculkan tooltip;
- * hanya fokus dari navigasi keyboard (`fokusDariNavigasi`) dan hover. Dijaga lewat `open` yang dikendalikan di sini: permintaan
+ * hanya fokus dari navigasi keyboard (`modalitasFokus`) dan hover. Dijaga lewat `open` yang dikendalikan di sini: permintaan
  * buka saat event `focus` berlangsung ditolak bila bukan dari navigasi.
  * Penyimpangan WCAG 1.4.13 (Hoverable) diterima (putusan Horii 10-12): isi tooltip = nama aksesibel pemicu, tanpa
  * informasi tambahan; Esc tetap menutup dan tooltip tetap tampil selama hover/fokus. Bawaan `false` (perilaku lama).
@@ -33,7 +33,7 @@
 import { TooltipContent, TooltipPortal, TooltipProvider, TooltipRoot, TooltipTrigger } from 'radix-vue'
 import { computed, ref, type Directive } from 'vue'
 
-import { fokusDariNavigasi } from './modalitasFokus'
+import { fokusProgramBerlangsung } from './modalitasFokus'
 
 defineOptions({ inheritAttrs: false })
 
@@ -58,16 +58,9 @@ const emit = defineEmits<{ 'update:open': [value: boolean] }>()
 
 const bukaSendiri = ref(false)
 const terbuka = computed(() => props.open ?? bukaSendiri.value)
-let fokusProgram = false
-
-/** Fase capture pada pemicu: berjalan sebelum radix meminta tooltip dibuka karena fokus (sinkron di event yang sama). */
-function sebelumFokus(): void {
-  fokusProgram = !fokusDariNavigasi()
-  queueMicrotask(() => (fokusProgram = false))
-}
 
 function ubahBuka(nilai: boolean): void {
-  if (nilai && fokusProgram) return
+  if (nilai && fokusProgramBerlangsung()) return
   bukaSendiri.value = nilai
   emit('update:open', nilai)
 }
@@ -87,7 +80,7 @@ const vTembus: Directive<HTMLElement, boolean> = {
 <template>
   <TooltipProvider :delay-duration="delay" :skip-delay-duration="150" :disable-hoverable-content="tembus">
     <TooltipRoot :disabled="disabled || content === ''" :open="terbuka" @update:open="ubahBuka">
-      <TooltipTrigger as-child v-bind="$attrs" @focus.capture="sebelumFokus" :data-tooltip="content || undefined">
+      <TooltipTrigger as-child v-bind="$attrs" :data-tooltip="content || undefined">
         <slot />
       </TooltipTrigger>
       <TooltipPortal>
