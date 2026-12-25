@@ -143,19 +143,64 @@ class CutiService
             // CR-362: alasan untuk ditampilkan layar.
             'pesan_tidak_bisa' => $jenis === [] && (int) $profil['id_jenis_pegawai'] === AturanJenisCuti::ID_PTT ? 'PTT tidak memiliki hak cuti.' : null,
             // CR-391 (P-K): tanpa pejabat penyetuju pengajuan pasti ditolak saat disimpan; form memberi tahu sejak dibuka.
-            'pesan_tanpa_pejabat' => $eselonI || $pyb !== [] ? null : $this->pesanTanpaPejabat($auth),
+            'pesan_tanpa_pejabat' => $eselonI || $pyb !== [] ? null : $this->pesanTanpaPejabat($auth, $profil),
             'pegawai'             => $this->kartuPegawai($profil),
         ];
     }
 
     /**
      * CR-391 (P-K): aturan petugas approval cuti untuk unit, jabatan, dan golongan pemohon belum ada (atau pejabatnya kosong).
+     * CR-394: bila penyebabnya data kepegawaian pemohon sendiri yang kosong (jabatan, satuan kerja, atau golongan — syarat yang
+     * sama dengan {@see PejabatBerwenangCuti::daftar()}), pesannya mengarahkan untuk melengkapi data itu, bukan Petugas
+     * Approval Cuti.
+     *
+     * @param array<string, mixed> $profil
      */
-    private function pesanTanpaPejabat(AuthContext $auth): string
+    private function pesanTanpaPejabat(AuthContext $auth, array $profil): string
     {
-        return (int) $auth->role() === Role::SUPER_ADMIN
+        $admin  = (int) $auth->role() === Role::SUPER_ADMIN;
+        $kosong = $this->dataPemohonKosong($profil);
+
+        if ($kosong !== []) {
+            $daftar = implode(', ', $kosong);
+
+            return $admin
+                ? "Data kepegawaian pegawai ini belum lengkap ({$daftar}), jadi pejabat yang menyetujui cuti belum dapat ditentukan. Lengkapi dulu data tersebut, lalu buka lagi formulir ini."
+                : "Data kepegawaian Anda belum lengkap ({$daftar}), jadi pejabat yang menyetujui cuti belum dapat ditentukan dan pengajuan belum dapat disimpan. Hubungi admin kepegawaian satuan kerja Anda agar melengkapi data tersebut.";
+        }
+
+        return $admin
             ? 'Belum ada pejabat yang menyetujui cuti untuk unit, jabatan, dan golongan pegawai ini. Lengkapi dulu di menu Petugas Approval Cuti, lalu buka lagi formulir ini.'
             : 'Belum ada pejabat yang menyetujui cuti untuk unit, jabatan, dan golongan Anda, jadi pengajuan belum dapat disimpan. Hubungi admin kepegawaian satuan kerja Anda agar melengkapi Petugas Approval Cuti.';
+    }
+
+    /**
+     * CR-394: data pemohon yang kosong sehingga {@see PejabatBerwenangCuti::daftar()} pasti mengembalikan daftar kosong —
+     * jabatan (grup/sub grup jabatan), satuan kerja (unit/satker), golongan (PNS: golongan/ruang; PPPK: golongan PPPK).
+     *
+     * @param array<string, mixed> $profil
+     *
+     * @return list<string>
+     */
+    private function dataPemohonKosong(array $profil): array
+    {
+        $ada    = static fn (string $kunci): bool => trim((string) ($profil[$kunci] ?? '')) !== '';
+        $jenis  = (string) ($profil['id_jenis_pegawai'] ?? '');
+        $kosong = [];
+
+        if (! $ada('id_group_jabatan') || ! $ada('id_sub_group_jabatan')) {
+            $kosong[] = 'jabatan';
+        }
+
+        if (! $ada('id_unit') || ! $ada('id_satker')) {
+            $kosong[] = 'satuan kerja';
+        }
+
+        if (($jenis === '1' && (! $ada('gol') || ! $ada('ruang'))) || ($jenis === '6' && ! $ada('gol_pppk'))) {
+            $kosong[] = 'golongan';
+        }
+
+        return $kosong;
     }
 
     /**
@@ -1056,7 +1101,7 @@ class CutiService
         if (! $eselonI) {
             foreach ([['nip_atasan_langsung', $nipAl, 'Silahkan pilih pejabat atasan langsung.'], ['nip_yang_menyetujui', $nipPyb, 'Silahkan pilih pejabat yang berwenang menyetujui cuti.']] as [$f, $v, $pesan]) {
                 if ($v === null || $v === '') {
-                    $errors[$f] = $f === 'nip_yang_menyetujui' && $this->pejabat->daftar($profil, $hari) === [] ? $this->pesanTanpaPejabat($auth) : $pesan;
+                    $errors[$f] = $f === 'nip_yang_menyetujui' && $this->pejabat->daftar($profil, $hari) === [] ? $this->pesanTanpaPejabat($auth, $profil) : $pesan;
                 } elseif ($this->db->table('pegawai')->where('nip', $v)->countAllResults() === 0) {
                     $errors[$f] = 'Pegawai tidak ditemukan.';
                 }

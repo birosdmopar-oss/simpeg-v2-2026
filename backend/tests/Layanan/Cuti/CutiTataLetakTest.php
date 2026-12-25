@@ -155,4 +155,34 @@ final class CutiTataLetakTest extends DatabaseTestCase
             $this->assertSame([$opsi['pesan_tanpa_pejabat']], (array) ($e->getErrors()['nip_yang_menyetujui'] ?? null));
         }
     }
+
+    /**
+     * CR-394: bila yang kosong data kepegawaian pemohon (di sini golongan), pesannya mengarahkan untuk melengkapi data itu,
+     * bukan Petugas Approval Cuti; opsi form dan galat simpan memakai pesan yang sama. Data lengkap tanpa aturan → pesan lama
+     * (diuji di atas).
+     */
+    public function testDataPemohonKosongMemuatPesanLengkapiDataKepegawaian(): void
+    {
+        $a   = $this->buatAlurDuaLangkah();
+        $svc = $this->cutiService();
+        $this->assertNull($svc->opsi($a['pemohon']['auth'], null)['pesan_tanpa_pejabat']);
+
+        $this->db->table('pegawai_kp')->where('nip', $a['pemohon']['nip'])->delete(); // pegawai tanpa data pangkat → golongan kosong
+
+        $pesan = $svc->opsi($a['pemohon']['auth'], null)['pesan_tanpa_pejabat'];
+        $this->assertStringContainsString('Data kepegawaian Anda belum lengkap (golongan)', (string) $pesan);
+        $this->assertStringContainsString('melengkapi data tersebut', (string) $pesan);
+        $this->assertStringNotContainsString('Petugas Approval Cuti', (string) $pesan);
+
+        $admin = $svc->opsi($this->buatPemohon(1)['auth'], $a['pemohon']['nip'])['pesan_tanpa_pejabat'];
+        $this->assertStringContainsString('Data kepegawaian pegawai ini belum lengkap (golongan)', (string) $admin);
+        $this->assertStringNotContainsString('Petugas Approval Cuti', (string) $admin);
+
+        try {
+            $svc->tambah($a['pemohon']['auth'], $this->isianCuti($a['al']['nip'], ''), null);
+            $this->fail('Harus 422');
+        } catch (\App\Exceptions\ValidationException $e) {
+            $this->assertSame([$pesan], (array) ($e->getErrors()['nip_yang_menyetujui'] ?? null));
+        }
+    }
 }

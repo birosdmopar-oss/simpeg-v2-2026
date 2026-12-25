@@ -51,6 +51,26 @@ useGalatForm({
   }),
 })
 
+/** Pesan kotak merah dari galat 422 yang bukan milik satu isian (mis. `kegiatan` = "minimal satu kegiatan"). */
+const gabungUmum = (galat: Record<string, string>): string =>
+  Object.entries(galat)
+    .filter(([k]) => k !== 'tgl_laporan' && k !== 'nip_atasan' && !k.startsWith('kegiatan.'))
+    .map(([, v]) => v)
+    .join(' ')
+
+// CR-394: galat daftar kegiatan (`kegiatan`, "minimal satu kegiatan") hilang begitu isi salah satu baris diubah — di bawah
+// daftar maupun di kotak merah — tanpa menekan Simpan lagi. `useGalatForm` hanya menghapusnya saat JUMLAH baris berubah.
+watch(
+  () => JSON.stringify(isian.kegiatan.map(({ kegiatan, output, jumlah_diselesaikan, jam_mulai, jam_selesai }) => [kegiatan, output, jumlah_diselesaikan, jam_mulai, jam_selesai])),
+  () => {
+    if (!('kegiatan' in errors.value)) return
+    const kotakDariGalat = umum.value === gabungUmum(errors.value)
+    delete errors.value.kegiatan
+    if (kotakDariGalat) umum.value = gabungUmum(errors.value)
+  },
+  { flush: 'sync' },
+)
+
 watch(
   () => props.open,
   async (open) => {
@@ -96,10 +116,7 @@ async function simpan(): Promise<void> {
   } catch (e) {
     if (isApiError(e) && e.status === 422 && e.errors) {
       errors.value = Object.fromEntries(Object.entries(e.errors).map(([k, v]) => [k, v?.[0] ?? '']))
-      umum.value = Object.entries(errors.value)
-        .filter(([k]) => k !== 'tgl_laporan' && k !== 'nip_atasan' && !k.startsWith('kegiatan.'))
-        .map(([, v]) => v)
-        .join(' ')
+      umum.value = gabungUmum(errors.value)
     } else {
       umum.value = describeApiError(e).message
     }

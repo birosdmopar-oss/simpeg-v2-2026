@@ -493,7 +493,6 @@ async function simpan(formValues: Record<string, unknown>): Promise<void> {
     emit('saved', saved)
     emit('update:open', false)
   } catch (err) {
-    void fokusGalat()
     if (isApiError(err) && err.errors) {
       for (const [field, messages] of Object.entries(err.errors)) {
         setFieldError(field, messages[0])
@@ -504,6 +503,8 @@ async function simpan(formValues: Record<string, unknown>): Promise<void> {
     } else {
       formError.value = 'Terjadi kesalahan. Silakan coba lagi.'
     }
+    // CR-394: gulir/fokus SESUDAH galat server dipasang; bila dipanggil lebih dulu, ia berjalan sebelum galat dirender.
+    void fokusGalat()
   } finally {
     submitting.value = false
   }

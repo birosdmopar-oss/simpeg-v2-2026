@@ -222,6 +222,25 @@ describe('MasterFormDialog — payload simpan field html (CR-003)', () => {
     wrapper.unmount()
   })
 
+  it('CR-394: 422 server yang datang TERTUNDA → fokus pindah ke isian yang ditolak', async () => {
+    const galat = { status: 422, message: 'Validasi gagal.', errors: { title: ['Judul ditolak server.'] }, isNetworkError: false, original: new AxiosError('x') }
+    vi.mocked(masterService.create).mockImplementation(() => new Promise<never>((_, tolak) => setTimeout(() => tolak(galat), 30)))
+    const wrapper = mountArticleDialog(null)
+    await flushPromises()
+
+    await chooseOption(0, '2')
+    await chooseOption(1, '5')
+    typeInto('input[name="title"]', 'Cara ganti foto')
+    typeInto('textarea[name="content"]', '<p>Buka menu Profil.</p>')
+    await flushPromises()
+    document.body.querySelector<HTMLTextAreaElement>('textarea[name="content"]')?.focus()
+    await submitForm()
+
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Judul ditolak server.'))
+    await vi.waitFor(() => expect(document.activeElement).toBe(document.body.querySelector('input[name="title"]')))
+    wrapper.unmount()
+  })
+
   it('tambah → create() membawa content yang diketik', async () => {
     const wrapper = mountArticleDialog(null)
     await flushPromises()

@@ -157,6 +157,8 @@ final class RekapTukinIlTest extends DatabaseTestCase
 
         foreach (['2026-08-15 17:00:00', '2026-08-16 17:00:00', '2026-08-16 23:59:59'] as $dibuat) {
             $nip[$dibuat] = $this->buatPegawai(['created_at' => $dibuat, 'id_jenis_pegawai' => 2], ['jenis_jabatan' => 2]);
+            // CR-394: populasi IL ditentukan riwayat jabatan yang berlaku pada awal periode, jadi tiap pegawai uji diberi riwayat IL.
+            $this->buatRiwayatMutasiJabatan($nip[$dibuat], ['jenis_jabatan' => 2]);
         }
 
         $ada = array_column((new PopulasiRekap($this->db))->il('2026-08-16'), 'nip');

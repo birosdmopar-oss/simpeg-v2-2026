@@ -265,4 +265,20 @@ describe('HariLiburFormDialog — tata letak redesign (CR-028 / ISSUE-007)', () 
     expect(form.contains(simpan)).toBe(false)
     expect(simpan.getAttribute('form')).toBe(form.id)
   })
+
+  it('CR-394: 422 server yang datang TERTUNDA → fokus pindah ke isian yang ditolak', async () => {
+    const galat = { status: 422, message: 'Validasi gagal.', errors: { nama_libur: ['Nama libur ditolak server.'] }, isNetworkError: false, original: new AxiosError('x') }
+    vi.mocked(hariLiburService.create).mockImplementation(() => new Promise<never>((_, tolak) => setTimeout(() => tolak(galat), 30)))
+    const wrapper = await mountDialog(null)
+
+    await setValue('input[name="tgl_mulai"]', '2026-05-01')
+    await setValue('select[name="id_jenis_libur"]', '1', 'change')
+    await setValue('input[name="nama_libur"]', 'Hari Buruh')
+    field<HTMLInputElement>('input[name="tgl_mulai"]').focus()
+    await submitForm()
+
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Nama libur ditolak server.'))
+    await vi.waitFor(() => expect(document.activeElement).toBe(field('input[name="nama_libur"]')))
+    wrapper.unmount()
+  })
 })

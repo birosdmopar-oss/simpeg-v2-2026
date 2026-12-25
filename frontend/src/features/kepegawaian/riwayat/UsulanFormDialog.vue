@@ -9,7 +9,7 @@
  * isian Anda" + jumlah isian / "Tidak dapat terhubung ke server", teks CR-230). Isian & berkas tetap main (P-9).
  */
 import { batasUnggahMb } from '@/shared/batasUnggah'
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 
 import { fokusGalat } from '@/shared/composables/useGalatForm'
 import { UiButton, UiFileField, UiFormDialog, UiNotice, UiSelect } from '@/shared/ui'
@@ -47,7 +47,11 @@ watch(
   () => props.serverErrors,
   (galat) => {
     for (const key of Object.keys(serverDijawab)) delete serverDijawab[key]
-    if (galat) void fokusGalat()
+    if (!galat) return
+    // CR-394: gagal tanpa galat per isian (mis. server/jaringan) → gulir ke pesan kegagalan yang BARU. `fokusGalat()` akan
+    // berhenti di tanda galat pertama di dialog, yaitu kotak "Alasan penolakan" lama di atas formulir.
+    if (Object.keys(galat.fields).length > 0) return void fokusGalat()
+    void nextTick(() => document.querySelector('[data-testid="usulan-general-error"]')?.scrollIntoView?.({ block: 'nearest' }))
   },
 )
 // CR-389 (U-25): galat sebuah isian hilang begitu isian itu diubah.

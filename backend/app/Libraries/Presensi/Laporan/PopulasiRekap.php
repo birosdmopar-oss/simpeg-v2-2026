@@ -19,11 +19,20 @@ use CodeIgniter\Database\BaseConnection;
  *   `status = 1`, `jenis_jabatan = 1`, `tmtsk ≤` akhir bulan terbaru (seri → id terbesar [V2]); pangkat = `riwayat_kp`
  *   `status = 1`, `tmtsk ≤` awal bulan terbaru. Lingkup unit/satker diterapkan pada jabatan berlaku (tanpa jabatan → hanya
  *   lingkup kementerian) [K `L_presensi.php:505-541`].
- * - **IL** (`:6617-6775`): `pegawai` ⋈ `pegawai_mutasi_jabatan` `jenis_jabatan = 2`, status sama, `DATE(created_at) ≤`
- *   **awal** bulan [K]; jabatan dari `riwayat_mutasi_jabatan` `jenis_jabatan = 2`, `tmtsk ≤` awal bulan; tanpa filter jenis
- *   pegawai & lingkup.
- * - `$tanpaIl` (CR-387, Rekap Tukin & Uang Makan): DH tanpa pegawai yang masuk populasi IL periode yang sama; legacy
- *   menampilkannya di kedua rekap. Rekap Kehadiran tidak punya tab IL, jadi tetap memuatnya.
+ * - **IL** (`:6617-6775`): status sama, `DATE(created_at) ≤` **awal** bulan [K]; jabatan dari `riwayat_mutasi_jabatan`
+ *   `jenis_jabatan = 2`, `tmtsk ≤` awal bulan; tanpa filter jenis pegawai & lingkup.
+ *   **Penyimpangan dari legacy (CR-394, disetujui Horii 25-12-2026):** legacy menentukan pegawai IL dari
+ *   `pegawai_mutasi_jabatan` (jabatan SAAT INI), sehingga rekap bulan lampau ikut berubah saat pegawai pindah. Di sini
+ *   penentunya **posisi pada awal periode rekap** ({@see self::sqlNipIl()}): baris `riwayat_mutasi_jabatan` `status = 1`
+ *   terbaru dengan `tmtsk ≤` awal periode (semua jenis jabatan; seri → id terbesar) berjenis 2.
+ * - `$tanpaIl` (CR-387, Rekap Tukin & Uang Makan): DH tanpa pegawai yang masuk populasi IL periode yang sama (syarat
+ *   yang persis sama dengan `il()`, jadi tiap pegawai muncul tepat sekali); legacy menampilkannya di kedua rekap. Rekap
+ *   Kehadiran tidak punya tab IL, jadi tetap memuatnya.
+ * - Aturan pindah di tengah periode (CR-394): yang dipakai posisi pada **awal** periode. Pindah ke Instansi Lain di tengah
+ *   periode → periode itu masih di tab Pegawai (satker lama; jabatan DH terbaru ≤ akhir periode), mulai periode berikutnya di
+ *   tab Instansi Lain. Kembali dari Instansi Lain di tengah periode → periode itu masih di tab Instansi Lain, berikutnya di
+ *   tab Pegawai. Pegawai tanpa riwayat jabatan ≤ awal periode (termasuk tanpa riwayat sama sekali) bukan IL, jadi selalu
+ *   ada di tab Pegawai (tanpa jabatan → hanya lingkup kementerian, seperti sebelumnya) dan tidak hilang dari kedua tab.
  * - Urutan [K `:6607-6611`]: `kelas_jabatan` turun, `gol_ruang` turun (teks), TMT pangkat naik, `id_satker` naik; lalu NIP
  *   naik [V2] agar stabil. Pegawai PPPK (`id_jenis_pegawai` 6) yang punya jabatan memakai `gol_pppk` jabatan itu sebagai
  *   golongan urutan, dan di DH juga `tmtsk` jabatan sebagai TMT urutan [K `:6581-6584`; IL hanya golongan `:6742-6744`]
@@ -58,7 +67,8 @@ final class PopulasiRekap
             return $this->dh($awal, $akhir, $lingkup, $jenisPegawai, $tanpaIl);
         }
 
-        $kunci = sprintf('rekap_populasi_dh%s_%s_%s_%s_%s_%s', $tanpaIl ? '_tanpa_il' : '', $awal, $akhir, implode('.', $jenisPegawai), $lingkup->kode(), $hariIni);
+        // CR-394: sufiks kunci diganti (isi berubah: IL ditentukan posisi periode) supaya cache versi lama tidak terbaca.
+        $kunci = sprintf('rekap_populasi_dh%s_%s_%s_%s_%s_%s', $tanpaIl ? '_tanpa_il_periode' : '', $awal, $akhir, implode('.', $jenisPegawai), $lingkup->kode(), $hariIni);
 
         return $cache->remember($kunci, self::CACHE_TTL, fn (): array => $this->dh($awal, $akhir, $lingkup, $jenisPegawai, $tanpaIl));
     }
@@ -82,9 +92,10 @@ final class PopulasiRekap
         }
 
         if ($tanpaIl) {
-            // CR-387 (keputusan Horii 25-12, K-28): syarat sama dengan populasi il(), jadi setiap pegawai ada di tepat satu tab.
+            // CR-387 (K-28) + CR-394: syarat sama dengan populasi il() — posisi pada awal periode — jadi setiap pegawai ada di
+            // tepat satu tab.
             $builder->where('NOT (' . $this->db->protectIdentifiers('created_at') . ' < ' . $this->db->escape(StempelUtc::awalHariBerikut($awal))
-                . ' AND nip IN (SELECT nip FROM ' . $this->db->escapeIdentifiers($this->db->prefixTable('pegawai_mutasi_jabatan')) . ' WHERE jenis_jabatan = 2 AND nip IS NOT NULL))', null, false);
+                . ' AND nip IN (' . $this->sqlNipIl($awal) . '))', null, false);
         }
 
         $pegawai = $builder->orderBy('nip', 'ASC')->get()->getResultArray();
@@ -99,10 +110,9 @@ final class PopulasiRekap
     {
         $pegawai = $this->db->table('pegawai peg')
             ->select('peg.nip, peg.nama, peg.glr_awal, peg.glr_akhir, peg.created_at, peg.id_jenis_pegawai')
-            ->join('pegawai_mutasi_jabatan pmj', 'pmj.nip = peg.nip', 'inner')
             ->groupStart()->where('peg.status', 1)->orGroupStart()->where('peg.status', 2)->where('peg.tmt_status >', $awal)->groupEnd()->groupEnd()
             ->where('peg.created_at <', StempelUtc::awalHariBerikut($awal)) // DATE(created_at) <= awal, WIB atas UTC (CR-083)
-            ->where('pmj.jenis_jabatan', 2)
+            ->where('peg.nip IN (' . $this->sqlNipIl($awal) . ')', null, false) // CR-394: posisi pada awal periode
             ->orderBy('peg.nip', 'ASC')
             ->get()->getResultArray();
 
@@ -183,6 +193,23 @@ final class PopulasiRekap
         return 'SELECT j.nip FROM (SELECT nip, ' . $kolom . ', ROW_NUMBER() OVER (PARTITION BY nip ORDER BY tmtsk DESC, id_riwayat_mutasi_jabatan DESC) AS urut'
             . " FROM {$t} WHERE status = 1 AND jenis_jabatan = 1 AND tmtsk <= " . $this->db->escape($batas)
             . ') j WHERE j.urut = 1 AND j.' . $kolom . ' = ' . (int) $lingkup->id;
+    }
+
+    /**
+     * CR-394: subkueri NIP yang posisinya pada `$awal` adalah Instansi Lain — baris `riwayat_mutasi_jabatan` `status = 1`
+     * terbaru per NIP dengan `tmtsk ≤ $awal` (semua jenis jabatan; `tmtsk DESC`, id DESC seperti {@see self::terbaru()})
+     * berjenis 2. Jendela hanya dihitung untuk NIP yang punya baris jenis 2 pada batas itu (jumlahnya kecil), bukan seluruh
+     * tabel riwayat.
+     */
+    private function sqlNipIl(string $awal): string
+    {
+        $t     = $this->db->escapeIdentifiers($this->db->prefixTable('riwayat_mutasi_jabatan'));
+        $batas = $this->db->escape($awal);
+
+        return 'SELECT p.nip FROM (SELECT nip, jenis_jabatan, ROW_NUMBER() OVER (PARTITION BY nip ORDER BY tmtsk DESC, id_riwayat_mutasi_jabatan DESC) AS urut'
+            . " FROM {$t} WHERE status = 1 AND tmtsk <= {$batas}"
+            . " AND nip IN (SELECT nip FROM {$t} WHERE status = 1 AND jenis_jabatan = 2 AND tmtsk <= {$batas} AND nip IS NOT NULL)"
+            . ') p WHERE p.urut = 1 AND p.jenis_jabatan = 2';
     }
 
     /**

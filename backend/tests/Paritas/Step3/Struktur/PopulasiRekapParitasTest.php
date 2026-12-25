@@ -293,7 +293,11 @@ final class PopulasiRekapParitasTest extends DatabaseTestCase
         // R2: baris LEBIH BARU dari pemenang (≤ awal) yang harus tersaring sebelum memilih terbaru.
         $this->rmj($il, $s1, '2026-03-01', 'IL Status 2', ['jenis_jabatan' => 2, 'status' => 2]);
         $this->rmj($il, $s1, '2026-03-10', 'IL Status 10', ['jenis_jabatan' => 2, 'status' => 10]);
-        $this->rmj($il, $s1, '2026-03-20', 'Jenis 1', ['jenis_jabatan' => 1]);
+        // CR-394 (penyimpangan dari legacy, disetujui Horii 25-12-2026): pegawai IL = posisi pada awal periode. Baris jenis 1
+        // yang lebih baru dari jabatan IL (≤ awal) berarti pegawai sudah kembali dan TIDAK lagi di populasi IL (diuji di
+        // PopulasiRekapPosisiPeriodeTest). Di sini baris jenis 1 dibuat LEBIH LAMA dari pemenang: tetap tidak boleh terpilih
+        // sebagai jabatan IL.
+        $this->rmj($il, $s1, '2026-01-15', 'Jenis 1', ['jenis_jabatan' => 1]);
         $this->rmj($il, $s1, '2026-04-02', 'IL Sesudah Awal', ['jenis_jabatan' => 2]);
         $bukanIl  = $this->pegawai();
         $baruIl   = $this->pegawai(['created_at' => '2026-04-01 17:00:00'], ['jenis_jabatan' => 2]); // 02-04 WIB

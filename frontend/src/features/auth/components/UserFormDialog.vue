@@ -214,7 +214,6 @@ const onSubmit = handleSubmit(async (values) => {
     emit('saved', saved)
     emit('update:open', false)
   } catch (err) {
-    void fokusGalat()
     if (isApiError(err) && err.errors) {
       for (const [field, messages] of Object.entries(err.errors)) {
         setFieldError(field as keyof UserFormValues, messages[0])
@@ -225,6 +224,8 @@ const onSubmit = handleSubmit(async (values) => {
     } else {
       formError.value = 'Terjadi kesalahan. Silakan coba lagi.'
     }
+    // CR-394: gulir/fokus SESUDAH galat server dipasang; bila dipanggil lebih dulu, ia berjalan sebelum galat dirender.
+    void fokusGalat()
   } finally {
     submitting.value = false
   }

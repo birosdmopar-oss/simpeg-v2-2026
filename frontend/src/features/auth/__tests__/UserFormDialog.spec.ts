@@ -383,3 +383,23 @@ it('CR-377 (O-60): satker yang sudah pindah unit tidak terhapus saat form dibuka
   expect(field<HTMLSelectElement>('id_satker').value).toBe('')
   wrapper.unmount()
 })
+
+it('CR-394: 422 server yang datang TERTUNDA → fokus pindah ke isian pertama yang ditolak', async () => {
+  // Balasan tertunda (bukan mock yang langsung menolak): gulir/fokus harus terjadi sesudah galat dirender.
+  const galat = { status: 422, message: 'Validasi gagal.', errors: { email: ['Email ditolak server.'] }, isNetworkError: false, original: new AxiosError('x') }
+  vi.mocked(usersService.create).mockImplementation(() => new Promise<never>((_, tolak) => setTimeout(() => tolak(galat), 30)))
+  const wrapper = mountDialog(null)
+  await flushPromises()
+
+  await chooseRole('5')
+  typeInto('name', 'Menteri')
+  typeInto('username', 'menteri')
+  typeInto('password', 'AkunBaru2026')
+  await flushPromises()
+  field('username').focus()
+  await submitForm()
+
+  await vi.waitFor(() => expect(field('email').getAttribute('aria-invalid')).toBe('true'))
+  await vi.waitFor(() => expect(document.activeElement).toBe(field('email')))
+  wrapper.unmount()
+})

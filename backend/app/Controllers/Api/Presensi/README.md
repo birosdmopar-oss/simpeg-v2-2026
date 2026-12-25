@@ -237,3 +237,20 @@ Dieksekusi tim infra saat cutover; tanpa nama host/IP di repo.
 - **Di belakang reverse proxy / load balancer:** isi `Config\App::$proxyIPs` (lewat `.env`) dengan alamat proxy
   agar IP klien dibaca dari header proxy; tanpa itu throttle verifikasi publik (30/60 dtk per IP) menghitung semua
   permintaan sebagai satu IP proxy.
+
+## CR-394 — tab Pegawai / Instansi Lain memakai posisi pada periode rekap (penyimpangan dari legacy)
+
+Berlaku untuk Rekap Tukin dan Rekap Uang Makan (layar dan Excel); Rekap Kehadiran tidak berubah.
+
+- Legacy menentukan pegawai Instansi Lain dari `pegawai_mutasi_jabatan` (jabatan saat ini), sehingga rekap bulan lampau ikut
+  berubah ketika pegawai pindah. Sejak CR-394 (disetujui Horii 25-12-2026) penentunya **posisi pada awal periode rekap**:
+  baris `riwayat_mutasi_jabatan` `status = 1` terbaru dengan `tmtsk ≤` awal periode (semua jenis jabatan; seri → id terbesar).
+  Berjenis 2 → tab Instansi Lain; selain itu → tab Pegawai. Tiap pegawai muncul tepat satu kali.
+- Pindah di tengah periode berlaku mulai periode berikutnya: pindah ke Instansi Lain di tengah periode → periode itu masih di
+  tab Pegawai (satker lama); kembali dari Instansi Lain di tengah periode → periode itu masih di tab Instansi Lain.
+- Pegawai tanpa riwayat jabatan sampai awal periode (termasuk tanpa riwayat sama sekali, walau jabatan saat ini Instansi
+  Lain) masuk tab Pegawai, jadi tidak hilang dari kedua tab. Tanpa jabatan → hanya tampil di lingkup kementerian (seperti
+  sebelumnya).
+- Syarat lain tetap: tab Instansi Lain hanya pegawai yang dibuat ≤ awal periode, tanpa saringan jenis pegawai dan lingkup;
+  lingkup Admin Satker di tab Pegawai memakai jabatan DH terbaru ≤ akhir periode.
+- Kode: `App\Libraries\Presensi\Laporan\PopulasiRekap` (`sqlNipIl`); test `PopulasiRekapPosisiPeriodeTest`.
