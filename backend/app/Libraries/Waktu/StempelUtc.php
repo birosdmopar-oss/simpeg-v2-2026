@@ -59,6 +59,14 @@ final class StempelUtc
         return $waktu?->setTimezone(new DateTimeZone(TanggalBisnis::ZONA))->format($format);
     }
 
+    /** Teks "25 Desember 2026, 17:23" (WIB) dari stempel UTC untuk berkas ekspor (CR-397); '' bila kosong/tak terbaca. */
+    public static function teksWib(?string $utc): string
+    {
+        $waktu = self::parse($utc);
+
+        return $waktu === null ? '' : TanggalBisnis::formatIndonesiaJam($waktu);
+    }
+
     /** Tanggal bisnis (WIB, `Y-m-d`) dari stempel UTC; `null` bila kosong/tak terbaca. */
     public static function tanggalWib(?string $utc): ?string
     {

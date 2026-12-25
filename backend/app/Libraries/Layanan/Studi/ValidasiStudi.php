@@ -72,7 +72,7 @@ final class ValidasiStudi
         $jenjang = self::teks($data, 'id_jenjang_pendidikan');
 
         if ($jenjang === '') {
-            $errors['id_jenjang_pendidikan'] = "Silahkan pilih jenjang pendidikan {$nama}.";
+            $errors['id_jenjang_pendidikan'] = "Silakan pilih jenjang pendidikan {$nama}.";
         } elseif (! ctype_digit($jenjang) || (int) $jenjang <= $aturan->jenjangMinEksklusif) {
             $errors['id_jenjang_pendidikan'] = "Jenjang pendidikan {$nama} tidak valid.";
         }
@@ -158,7 +158,7 @@ final class ValidasiStudi
     {
         $nama = AturanStudi::namaLayanan($jenis);
 
-        return "Tanggal {$nama} sudah terdaftar di dalam sistem, silahkan gunakan tanggal {$nama} yang berbeda.";
+        return "Tanggal {$nama} sudah terdaftar di dalam sistem, silakan gunakan tanggal {$nama} yang berbeda.";
     }
 
     /**

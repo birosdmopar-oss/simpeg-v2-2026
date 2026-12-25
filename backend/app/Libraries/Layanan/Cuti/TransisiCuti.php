@@ -37,10 +37,10 @@ final class TransisiCuti
 
     public const TAHAP_PYB = 'pyb';
 
-    public const PESAN_AKSI = 'Silahkan setujui, tolak, atau tangguhkan permohonan cuti online pegawai.';
+    public const PESAN_AKSI = 'Silakan setujui, tolak, atau tangguhkan permohonan cuti online pegawai.';
 
     /** [K] `L:3657-3663`. */
-    public const PESAN_REASON_WAJIB = 'Silahkan isi alasan penolakan jika menolak permohonan cuti online pegawai.';
+    public const PESAN_REASON_WAJIB = 'Silakan isi alasan penolakan jika menolak permohonan cuti online pegawai.';
 
     public const PESAN_REASON_PANJANG = 'Alasan maksimal 255 karakter.';
 

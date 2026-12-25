@@ -15,6 +15,7 @@ use App\Interfaces\Notifikasi\RingkasanTiketInterface;
 use App\Interfaces\Notifikasi\SumberNotifikasiInterface;
 use App\Libraries\Auth\AuthContext;
 use App\Libraries\Dashboard\Dokumen\DokumenService;
+use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use App\Libraries\Kepegawaian\Pegawai\EksporTabel;
 use App\Libraries\ListQuery;
 use App\Libraries\Notifikasi\Pengajuan\PengajuanSayaService;
@@ -53,8 +54,8 @@ final class PusatNotifikasiService
     /** CR-240 K-6: batas baris ekspor antrean (pola `PegawaiService::MAKS_EKSPOR`). */
     public const MAKS_EKSPOR = 20000;
 
-    /** Kolom ekspor legacy (kolom tampak tanpa tombol, `list_na.php:65-75, 154-186`). */
-    public const KOLOM_EKSPOR = ['UPDATED AT', 'JENIS DATA', 'KETERANGAN', 'NIP', 'NAMA', 'SATUAN KERJA'];
+    /** Kolom ekspor legacy (kolom tampak tanpa tombol, `list_na.php:65-75, 154-186`); "UPDATED AT" legacy → "DIPERBARUI" (CR-397). */
+    public const KOLOM_EKSPOR = ['DIPERBARUI', 'JENIS DATA', 'KETERANGAN', 'NIP', 'NAMA', 'SATUAN KERJA'];
 
     private const POLA_ID = '/^([a-z][a-z0-9-]*):([1-9][0-9]{0,18})$/';
 
@@ -345,7 +346,7 @@ final class PusatNotifikasiService
     }
 
     /**
-     * Waktu UTC (kolom audit) → "d M Y, H:i" WIB (legacy `dateTimeUser_format` `list_na.php:132`).
+     * Waktu UTC (kolom audit) → "25 Des 2026, 08:00" WIB (legacy `dateTimeUser_format` `list_na.php:132`; bulan Indonesia CR-397).
      */
     private static function waktuPengguna(string $utc): string
     {
@@ -353,7 +354,9 @@ final class PusatNotifikasiService
             return '';
         }
 
-        return Time::parse($utc, 'UTC')->setTimezone('Asia/Jakarta')->format('d M Y, H:i');
+        $wib = Time::parse($utc, 'UTC')->setTimezone('Asia/Jakarta');
+
+        return TanggalBisnis::formatSingkat($wib->format('Y-m-d')) . $wib->format(', H:i');
     }
 
     /**

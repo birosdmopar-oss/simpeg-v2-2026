@@ -113,6 +113,26 @@ final class StrukturOrganisasiTest extends DatabaseTestCase
         $this->assertSame('Akun Dummy', $data['es2'][0]['es3'][0]['es4'][0]['pejabat'], 'NIP dummy legacy → nama saja');
     }
 
+    public function testSesmenMemuatPusatDiBawahSekretarisCr397(): void
+    {
+        service('webConfigService')->set('id_unit_kepegawaian', ['config_value' => (string) $this->unitSek]);
+        $satPusat = $this->buatSatker($this->unitSek, ['satker' => 'Pusat Data Uji']);
+        $this->jabatan('kapus', 'Kepala Pusat Data dan Sistem Informasi Uji', $satPusat, 2, 'sekretaris', 3);
+        $this->jabatan('bagian_kapus', 'Kepala Bagian Tata Usaha Pusat Uji', $satPusat, 3, 'kapus', 4);
+        $this->jabatan('subbag_kapus', 'Kepala Subbagian Umum Pusat Uji', $satPusat, 4, 'bagian_kapus', 5);
+        // Bukan bawahan langsung Sekretaris, dan jabatan selain Biro/Pusat: tetap tidak tampil (legacy).
+        $this->jabatan('kapus_lain', 'Kepala Pusat Lain Uji', $satPusat, 2, 'staf_ahli', 3);
+        $this->jabatan('lain', 'Asisten Khusus Uji', $satPusat, 2, 'sekretaris', 3);
+
+        $hasil = (new StrukturService())->pohon($this->admin(), ['id_unit_satker' => (string) $this->unitSek]);
+
+        $this->assertSame('sesmen', $hasil['format']);
+        $this->assertSame(['Biro Uji', 'Pusat Data dan Sistem Informasi Uji'], array_column($hasil['data']['es2'], 'jabatan'));
+        $pusat = $hasil['data']['es2'][1];
+        $this->assertSame(['Bagian Tata Usaha Pusat Uji'], array_column($pusat['es3'], 'jabatan'));
+        $this->assertSame(['Subbagian Umum Pusat Uji'], array_column($pusat['es3'][0]['es4'], 'jabatan'));
+    }
+
     public function testSatkerUptEs3DenganEs4(): void
     {
         // Satker hanya bisa dipilih bila legacy menawarkannya: semua satker unit 6.

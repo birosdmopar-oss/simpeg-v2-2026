@@ -59,7 +59,7 @@ Spesifikasi `0912_cr240_spesifikasi.md` R1. Legacy `need_approval` (`L_notificat
 | `pendidikan`, `diklat`, `seminar`, `organisasi`, `keluarga`, `alamat`, `skp` | Pendidikan, Pelatihan, Kursus / Seminar, Organisasi, Keluarga, Alamat, Sasaran Kerja | ✓ | ✓ |
 | `kp`, `jabatan`, `kgb`, `tanda-jasa` (K-2, alur Admin yang masih menunggu) | Kenaikan Pangkat, Jabatan, KGB, Tanda Jasa | ✓ | ✓ |
 | `ak` (K-2, status 0 saja `LN:1700`) | Angka Kredit | ✓ | — |
-| `karpeg`, `kariskarsu` (K-1 [V2]; legacy: petugas layanan role 2) | KARPEG, KARISKARSU | ✓ | — |
+| `karpeg`, `kariskarsu` (K-1 [V2]; legacy: petugas layanan role 2) | Kartu Pegawai, Karis/Karsu (istilah baku, CR-397) | ✓ | — |
 
 - **Status (K-11 [V2]):** `StatusRiwayat::berlaku()` ∩ {0, 3} ∩ pemetaan Definisi; role 3 dan AK hanya 0. Selama
   `Config\Kepegawaian::$statusDiprosesAktif` = false hanya 0 (baris 3 tidak bisa diproses). Legacy SA `NOT IN (1,2,10)`
@@ -102,7 +102,7 @@ Spesifikasi `0912_cr240_spesifikasi.md` R1. Legacy `need_approval` (`L_notificat
   UNION yang sama (`AntreanApproval::hitung()` = Σ `jumlah_per_jenis` tanpa filter).
 - **XLSX (K-6 [V2], CSV tidak dibawa):**
   - filter dan urutan sama, tanpa paginasi;
-  - kolom ekspor legacy `UPDATED AT` (WIB "d M Y, H:i"), `JENIS DATA`, `KETERANGAN`, `NIP`, `NAMA`, `SATUAN KERJA`
+  - kolom ekspor `DIPERBARUI` (legacy `UPDATED AT`; WIB "25 Des 2026, 08:00", CR-397), `JENIS DATA`, `KETERANGAN`, `NIP`, `NAMA`, `SATUAN KERJA`
     (`list_na.php:154-186`);
   - lebih dari 20.000 baris → 422;
   - urutan F-09: hitung → > 20.000 → 422 → throttle 6/menit per akun (kunci sama dengan Dokumen F-09) → 429 → baru ambil

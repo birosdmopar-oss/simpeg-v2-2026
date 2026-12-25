@@ -76,6 +76,30 @@ final class SurveiLayananRekapTest extends DatabaseTestCase
         $this->assertSame(1, json_decode((string) $audit['after_json'], true)['jumlah_baris']);
     }
 
+    public function testXlsxWaktuDanLayananBerbahasaIndonesiaCr397(): void
+    {
+        $this->skl($this->buatPegawai(), 2, 1, 4, 'uji', '2026-11-10 17:30:00');
+
+        $sel = $this->sel((string) $this->asUser($this->admin)->get('api/v1/survei-layanan?format=xlsx')->response()->getBody());
+
+        $this->assertSame(['Karis/Karsu', '11 November 2026, 00:30'], [$sel[1][0], $sel[1][6]]);
+    }
+
+    /**
+     * @return list<list<mixed>>
+     */
+    private function sel(string $isi): array
+    {
+        $tmp = (string) tempnam(sys_get_temp_dir(), 'xlsx');
+        file_put_contents($tmp, $isi);
+
+        try {
+            return array_values(array_map('array_values', \PhpOffice\PhpSpreadsheet\IOFactory::load($tmp)->getActiveSheet()->toArray(null, false, false, false)));
+        } finally {
+            @unlink($tmp);
+        }
+    }
+
     public function testRoleLainDitolak403(): void
     {
         $nip = $this->buatPegawai();

@@ -211,8 +211,8 @@ final class SurveiLayananService
 
         return match ($kode) {
             1       => $awal . 'permohonan ' . trim((string) ($r['nama_jenis_cuti'] ?? 'Cuti')) . ' pada tanggal ' . $tgl($r['tgl_mulai'] ?? null) . ' hingga ' . $tgl($r['tgl_akhir'] ?? null) . '.',
-            2       => $awal . 'KARIS/KARSU pada tanggal ' . $wib($r['created_at'] ?? null) . '.',
-            3       => $awal . 'KARPEG pada tanggal ' . $wib($r['created_at'] ?? null) . '.',
+            2       => $awal . 'Karis/Karsu pada tanggal ' . $wib($r['created_at'] ?? null) . '.',
+            3       => $awal . 'Kartu Pegawai pada tanggal ' . $wib($r['created_at'] ?? null) . '.',
             4, 5    => $awal . ($kode === 4 ? 'Tugas Belajar ' : 'Izin Belajar ') . trim((string) ($r['jenjang_pendidikan_singkat'] ?? '')) . ' di ' . trim((string) ($r['institusi_pendidikan'] ?? '')) . ' pada tanggal ' . $tgl($r['tgl_mulai'] ?? null) . '.',
             default => $awal . 'kepegawaian.',
         };

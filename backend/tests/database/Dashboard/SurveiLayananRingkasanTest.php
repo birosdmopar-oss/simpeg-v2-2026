@@ -56,7 +56,7 @@ final class SurveiLayananRingkasanTest extends DatabaseTestCase
 
         $this->assertSame(['dari' => '2025-11-12', 'sampai' => '2026-11-11'], $data['periode']);
         $this->assertSame([1, 2, 3, 4, 5], array_column($data['per_jenis'], 'jenis_rwy'));
-        $this->assertSame(['Cuti', 'KARISKARSU', 'KARPEG', 'Tugas Belajar', 'Izin Belajar'], array_column($data['per_jenis'], 'jenis_layanan'));
+        $this->assertSame(['Cuti', 'Karis/Karsu', 'Kartu Pegawai', 'Tugas Belajar', 'Izin Belajar'], array_column($data['per_jenis'], 'jenis_layanan'));
         $this->assertSame([3, 0, 1, 0, 0], array_column($data['per_jenis'], 'jumlah'));
         $this->assertEqualsWithDelta(4.3, $data['per_jenis'][0]['rata_rata'], 0.001);
         $this->assertNull($data['per_jenis'][1]['rata_rata']);

@@ -31,7 +31,7 @@ final class TransisiPmk
     public const AKSI = [self::AKSI_PROSES, self::AKSI_SETUJUI, self::AKSI_TOLAK];
 
     /** [K `L_pmk.php:1761`] diperluas dengan aksi proses [V2]. */
-    public const PESAN_AKSI = 'Silahkan proses, setujui, atau tolak pengajuan PMK pegawai.';
+    public const PESAN_AKSI = 'Silakan proses, setujui, atau tolak pengajuan PMK pegawai.';
 
     /** [K `L_pmk.php:1766`]. */
     public const PESAN_REASON_WAJIB = 'Alasan ditolak tidak boleh kosong.';

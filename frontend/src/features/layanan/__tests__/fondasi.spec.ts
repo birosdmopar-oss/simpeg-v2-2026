@@ -126,6 +126,17 @@ describe('normalisasi — payload string MySQLi', () => {
     ])
   })
 
+  it('CR-397: nada warning tahap yang menangguhkan diteruskan ke Stepper; nilai lain diabaikan', () => {
+    const tahap = normalisasiTahap([
+      { kode: 'atasan', label: 'Ditangguhkan oleh Atasan Langsung', state: 'done', nama_petugas: null, nada: 'warning' },
+      { kode: 'selesai', label: 'Selesai', state: 'done', nama_petugas: null, nada: 'merah' },
+    ])
+    expect(tahapKeSteps(tahap)).toEqual([
+      { label: 'Ditangguhkan oleh Atasan Langsung', state: 'done', nada: 'warning' },
+      { label: 'Selesai', state: 'done' },
+    ])
+  })
+
   it('normalisasiTampilan menggabungkan label, nada, tahap, aksi', () => {
     const t = normalisasiTampilan({
       label_status: 'Menunggu Atasan',

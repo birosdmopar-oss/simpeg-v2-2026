@@ -435,7 +435,7 @@ final class DokumenLanjutanTest extends DatabaseTestCase
         $this->assertMatchesRegularExpression('/filename="dokumen_kp_oktober_kementerian_\d{14}\.xlsx"/', $res->response()->getHeaderLine('Content-Disposition'));
         $sel  = $this->sel((string) $res->response()->getBody());
         $teks = array_map(static fn (array $b): string => (string) ($b[0] ?? ''), $sel);
-        $this->assertSame(['Kenaikan Pangkat', 'Daftar pegawai yang akan naik pangkat pada tahun 2026'], array_slice($teks, 0, 2));
+        $this->assertSame(['Daftar Kenaikan Pangkat', 'Daftar pegawai yang akan naik pangkat pada tahun 2026'], array_slice($teks, 0, 2));
         $this->assertContains('Periode: Oktober', $teks);
         $this->assertContains('Pencarian: budi', $teks);
         $header = array_search('NO', $teks, true);

@@ -37,7 +37,7 @@ final class ValidasiTanggalCuti
 
     public const PESAN_AKHIR_SEBELUM_MULAI = 'Tanggal akhir tidak boleh sebelum tanggal mulai.';
 
-    public const PESAN_DURASI = 'Silahkan pilih durasi cuti besar.';
+    public const PESAN_DURASI = 'Silakan pilih durasi cuti besar.';
 
     public const PESAN_LAMA_NOL = 'Lama cuti tidak boleh 0 hari.';
 

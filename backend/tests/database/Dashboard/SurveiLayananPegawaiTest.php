@@ -53,7 +53,7 @@ final class SurveiLayananPegawaiTest extends DatabaseTestCase
         $data = $this->json($this->asNip($this->nip)->get('api/v1/survei-layanan/saya'))['data'];
 
         $this->assertSame([[1, min($cuti1, $cuti2)], [1, max($cuti1, $cuti2)], [3, $karpeg], [4, $tb]], array_map(static fn (array $r): array => [$r['jenis_rwy'], $r['id_rwy']], $data));
-        $this->assertSame('KARPEG', $data[2]['jenis_layanan']);
+        $this->assertSame('Kartu Pegawai', $data[2]['jenis_layanan']);
         $this->assertStringContainsString('10 November 2026', $data[2]['info'], 'created_at UTC → tanggal WIB');
         $this->assertStringContainsString('Tugas Belajar S2 di Universitas Uji', $data[3]['info']);
     }

@@ -91,6 +91,30 @@ describe('PenugasanPage', () => {
     expect(svc.list).toHaveBeenLastCalledWith('plh', { page: 1, per_page: 20, search: '' })
   })
 
+  it.each(['plt', 'plh'])('CR-397 (P-W): %s aktif yang periodenya lewat (WIB) → "Berakhir"; hari terakhir masih Aktif', async (jenis) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    // 25 Des 2026 00:30 WIB = 24 Des 17:30 UTC
+    vi.setSystemTime(new Date('2026-12-24T17:30:00Z'))
+    try {
+      svc.list.mockResolvedValue(
+        respons(true, [
+          baris(1, { tgl_akhir: '2026-12-24' }),
+          baris(2, { tgl_akhir: '2026-12-25' }),
+          baris(3, { tgl_akhir: '2026-12-01', status: 2 }),
+        ]),
+      )
+      const { wrapper } = await mountPage(Role.SUPER_ADMIN, `?jenis=${jenis}`)
+      const lencana = (id: number) => wrapper.get(`[data-testid="penugasan-row-${id}"]`).text()
+      expect(lencana(1)).toContain('Berakhir')
+      expect(lencana(1)).not.toContain('Aktif')
+      expect(lencana(2)).toContain('Aktif')
+      expect(lencana(2)).not.toContain('Berakhir')
+      expect(lencana(3)).toContain('Tidak Aktif')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('menu ⋮ penulis: Edit → Unduh lampiran → Hapus; lampiran tersembunyi bila tidak ada', async () => {
     const { wrapper } = await mountPage()
 

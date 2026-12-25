@@ -142,7 +142,7 @@ const TEKS = 'mt-2 text-[0.875rem] leading-[1.375rem] text-v5-text-secondary'
           <p class="text-[0.875rem] leading-5 text-v5-text-secondary">Lihat rincian penghasilan bersih Anda.</p>
 
           <UiNotice appearance="v5" tone="info" title="Informasi Slip Gaji.">
-            Data pada slip gaji berasal dari Biro Perencanaan Keuangan. Jika terdapat ketidaksesuaian data gaji, silahkan hubungi Biro Perencanaan Keuangan.
+            Data pada slip gaji berasal dari Biro Perencanaan Keuangan. Jika terdapat ketidaksesuaian data gaji, silakan hubungi Biro Perencanaan Keuangan.
           </UiNotice>
           <UiNotice appearance="v5" tone="warning" title="Perhatian.">Slip gaji hanya bisa diakses 1x per bulan dan dapat diunduh dalam format PDF.</UiNotice>
           <UiNotice v-if="failure" appearance="v5" tone="danger" data-testid="slip-failure">{{ failure }}</UiNotice>
@@ -161,7 +161,7 @@ const TEKS = 'mt-2 text-[0.875rem] leading-[1.375rem] text-v5-text-secondary'
             <span :class="[IKON, 'bg-warning-soft text-warning-strong']"><Search class="h-6 w-6" aria-hidden="true" /></span>
             <h2 :class="JUDUL">Data Belum Tersedia</h2>
             <p :class="[TEKS, 'max-w-sm']">
-              Data slip gaji untuk periode <strong class="font-semibold text-v5-text">{{ periode?.label }}</strong> belum tersedia. Silahkan pilih periode lain atau
+              Data slip gaji untuk periode <strong class="font-semibold text-v5-text">{{ periode?.label }}</strong> belum tersedia. Silakan pilih periode lain atau
               hubungi <strong class="font-semibold text-v5-text">Admin SIMPEG</strong>.
             </p>
           </div>
@@ -174,7 +174,7 @@ const TEKS = 'mt-2 text-[0.875rem] leading-[1.375rem] text-v5-text-secondary'
               {{ periode?.viewed_at_wib }}
             </p>
             <p :class="[TEKS, 'mt-3 max-w-sm']">
-              Slip gaji hanya bisa dibuka 1 (satu) kali. Untuk membuka kembali, silahkan hubungi <strong class="font-semibold text-v5-text">Admin SIMPEG</strong>.
+              Slip gaji hanya bisa dibuka 1 (satu) kali. Untuk membuka kembali, silakan hubungi <strong class="font-semibold text-v5-text">Admin SIMPEG</strong>.
             </p>
           </div>
 

@@ -51,6 +51,7 @@ export function normalisasiTahap(value: unknown): TahapLayanan[] {
       state: STATE.includes(row.state as StateTahap) ? (row.state as StateTahap) : 'todo',
       nama_petugas: teksOrNull(row.nama_petugas),
       ...('waktu' in row ? { waktu: teksOrNull(row.waktu) } : {}),
+      ...(row.nada === 'warning' ? { nada: 'warning' as const } : {}),
     }
   })
 }

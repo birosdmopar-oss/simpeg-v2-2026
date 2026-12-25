@@ -151,6 +151,11 @@ function onSaved(): void {
 const jabatanRow = (row: PenugasanItem): string => row.jabatan ?? row.jabatan_koord ?? '—'
 const periode = (row: PenugasanItem): string => [tgl(row.tgl_mulai), tgl(row.tgl_akhir)].filter(Boolean).join(' s.d. ') || '—'
 const aktif = (row: PenugasanItem): boolean => String(row.status) === '1'
+/** CR-397 (P-W): penugasan aktif yang periodenya sudah lewat (tanggal WIB) → "Berakhir"; hanya tampilan, data tidak berubah. */
+const hariIniWib = (): string => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+const berakhir = (row: PenugasanItem): boolean => aktif(row) && /^\d{4}-\d{2}-\d{2}/.test(row.tgl_akhir ?? '') && (row.tgl_akhir ?? '').slice(0, 10) < hariIniWib()
+const lencana = (row: PenugasanItem): { tone: 'success' | 'warning' | 'neutral'; teks: string } =>
+  berakhir(row) ? { tone: 'warning', teks: 'Berakhir' } : aktif(row) ? { tone: 'success', teks: 'Aktif' } : { tone: 'neutral', teks: 'Tidak Aktif' }
 </script>
 
 <template>
@@ -204,7 +209,7 @@ const aktif = (row: PenugasanItem): boolean => String(row.status) === '1'
                 <td class="px-4 py-3 text-slate-700">{{ [row.unit, row.satker].filter(Boolean).join(' / ') || '—' }}</td>
                 <td class="px-4 py-3 text-slate-700">{{ periode(row) }}</td>
                 <td class="px-4 py-3">
-                  <UiBadge :tone="aktif(row) ? 'success' : 'neutral'">{{ aktif(row) ? 'Aktif' : 'Tidak Aktif' }}</UiBadge>
+                  <UiBadge :tone="lencana(row).tone">{{ lencana(row).teks }}</UiBadge>
                 </td>
                 <td class="sticky right-0 bg-white px-4 py-3 text-right">
                   <RowActionsMenu

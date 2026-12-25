@@ -60,6 +60,16 @@ final class PetugasLayananCrudTest extends DatabaseTestCase
         parent::tearDown();
     }
 
+    public function testNamaLayananMemakaiIstilahBakuCr397(): void
+    {
+        $nama = array_column($this->json($this->sebagai($this->admin)->get('api/v1/layanan/jenis')), 'jenis_layanan');
+
+        $this->assertSame([], array_values(array_intersect($nama, ['KARPEG', 'KARISKARSU'])), 'kode legacy tidak tampil');
+        $this->assertContains('Kartu Pegawai', $nama);
+        $this->assertContains('Karis/Karsu', $nama);
+        $this->assertContains('Tugas Belajar', $nama);
+    }
+
     public function testRole1MenunjukPicDanTercatatAudit(): void
     {
         $res = $this->sebagai($this->admin)->withBodyFormat('json')->post('api/v1/layanan/petugas', ['id_jenis_layanan' => 3, 'nip' => $this->kandidat]);

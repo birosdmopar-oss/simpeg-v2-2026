@@ -47,7 +47,7 @@ final class TransisiStudi
      */
     public static function pesanAksi(string $jenis): string
     {
-        return 'Silahkan setujui atau tolak permohonan data ' . AturanStudi::namaLayanan($jenis) . ' pegawai.';
+        return 'Silakan setujui atau tolak permohonan data ' . AturanStudi::namaLayanan($jenis) . ' pegawai.';
     }
 
     public static function pesanStatus(string $jenis): string

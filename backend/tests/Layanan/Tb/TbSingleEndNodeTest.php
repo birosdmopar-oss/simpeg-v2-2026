@@ -33,6 +33,7 @@ final class TbSingleEndNodeTest extends DatabaseTestCase
     {
         parent::setUp();
         $this->siapkanLayananStudi();
+        $this->siapkanKabiroUji(); // CR-397 (P-R): persetujuan TB butuh penanda tangan
     }
 
     protected function tearDown(): void

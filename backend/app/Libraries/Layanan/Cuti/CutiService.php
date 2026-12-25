@@ -293,7 +293,7 @@ class CutiService
         $errors = $cek['errors'];
 
         if ($jenis === null || ! $this->aturan->jenisDikenal($jenis)) {
-            $errors['id_jenis_cuti'] = 'Silahkan pilih jenis cuti.';
+            $errors['id_jenis_cuti'] = 'Silakan pilih jenis cuti.';
         }
 
         if ($errors !== [] || $cek['tgl_akhir'] === null) {
@@ -1040,7 +1040,7 @@ class CutiService
         $jenis  = $this->angka($in['id_jenis_cuti'] ?? null);
 
         if ($jenis === null || $jenis === 0) {
-            $errors['id_jenis_cuti'] = 'Silahkan pilih jenis cuti.';
+            $errors['id_jenis_cuti'] = 'Silakan pilih jenis cuti.';
         } elseif (! in_array($jenis, $this->daftarJenisId($profil, $auth), true)) {
             $errors['id_jenis_cuti'] = AturanJenisCuti::PESAN_JENIS_TIDAK_TERSEDIA;
         }
@@ -1099,7 +1099,7 @@ class CutiService
         $nipPyb  = $this->teks($in['nip_yang_menyetujui'] ?? null);
 
         if (! $eselonI) {
-            foreach ([['nip_atasan_langsung', $nipAl, 'Silahkan pilih pejabat atasan langsung.'], ['nip_yang_menyetujui', $nipPyb, 'Silahkan pilih pejabat yang berwenang menyetujui cuti.']] as [$f, $v, $pesan]) {
+            foreach ([['nip_atasan_langsung', $nipAl, 'Silakan pilih pejabat atasan langsung.'], ['nip_yang_menyetujui', $nipPyb, 'Silakan pilih pejabat yang berwenang menyetujui cuti.']] as [$f, $v, $pesan]) {
                 if ($v === null || $v === '') {
                     $errors[$f] = $f === 'nip_yang_menyetujui' && $this->pejabat->daftar($profil, $hari) === [] ? $this->pesanTanpaPejabat($auth, $profil) : $pesan;
                 } elseif ($this->db->table('pegawai')->where('nip', $v)->countAllResults() === 0) {

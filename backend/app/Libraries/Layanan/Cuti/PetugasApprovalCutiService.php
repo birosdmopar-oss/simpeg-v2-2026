@@ -217,29 +217,29 @@ class PetugasApprovalCutiService
         $sgj      = $int('id_sub_group_jabatan_pemohon');
         $gol      = isset($in['gol_ruang_pemohon']) && is_string($in['gol_ruang_pemohon']) ? trim($in['gol_ruang_pemohon']) : '';
 
-        $this->wajibAda($errors, 'id_jenis_pa', $jenisPa, 'jenis_pa', 'id_jenis_pa', 'Silahkan pilih layanan.');
-        $this->wajibAda($errors, 'id_unit_pemohon', $unit, 'unit', 'id_unit', 'Silahkan pilih unit pemohon.');
-        $this->wajibAda($errors, 'id_group_jabatan_pemohon', $gj, 'group_jabatan', 'id_group_jabatan', 'Silahkan pilih group jabatan pemohon.');
+        $this->wajibAda($errors, 'id_jenis_pa', $jenisPa, 'jenis_pa', 'id_jenis_pa', 'Silakan pilih layanan.');
+        $this->wajibAda($errors, 'id_unit_pemohon', $unit, 'unit', 'id_unit', 'Silakan pilih unit pemohon.');
+        $this->wajibAda($errors, 'id_group_jabatan_pemohon', $gj, 'group_jabatan', 'id_group_jabatan', 'Silakan pilih group jabatan pemohon.');
 
         if ($jenisPeg === null || ! in_array($jenisPeg, [AturanJenisCuti::ID_PNS, AturanJenisCuti::ID_PPPK], true)) {
-            $errors['id_jenis_pegawai'] = 'Silahkan pilih jenis pemohon (PNS atau PPPK).';
+            $errors['id_jenis_pegawai'] = 'Silakan pilih jenis pemohon (PNS atau PPPK).';
         }
 
         if ($gj !== null && in_array($gj, self::GOL_GJ, true)) {
             if ($gol === '') {
-                $errors['gol_ruang_pemohon'] = 'Silahkan isi golongan/ruang pemohon.';
+                $errors['gol_ruang_pemohon'] = 'Silakan isi golongan/ruang pemohon.';
             } elseif (! isset($errors['id_jenis_pegawai']) && ! in_array($gol, $this->pilihanGol((int) $jenisPeg), true)) {
                 // CR-352: nilai ini dicocokkan apa adanya dengan golongan pemohon (`PejabatBerwenangCuti`).
                 $errors['gol_ruang_pemohon'] = 'Golongan/ruang pemohon tidak valid untuk jenis pegawai ini.';
             }
         } else {
-            $this->wajibAda($errors, 'id_sub_group_jabatan_pemohon', $sgj, 'sub_group_jabatan', 'id_sub_group_jabatan', 'Silahkan pilih sub group jabatan pemohon.');
+            $this->wajibAda($errors, 'id_sub_group_jabatan_pemohon', $sgj, 'sub_group_jabatan', 'id_sub_group_jabatan', 'Silakan pilih sub group jabatan pemohon.');
         }
 
-        $this->wajibAda($errors, 'id_unit_petugas', $int('id_unit_petugas'), 'unit', 'id_unit', 'Silahkan pilih unit petugas.');
-        $this->wajibAda($errors, 'id_satker_petugas', $int('id_satker_petugas'), 'satker', 'id_satker', 'Silahkan pilih satker petugas.');
-        $this->wajibAda($errors, 'id_group_jabatan_petugas', $int('id_group_jabatan_petugas'), 'group_jabatan', 'id_group_jabatan', 'Silahkan pilih group jabatan petugas.');
-        $this->wajibAda($errors, 'id_sub_group_jabatan_petugas', $int('id_sub_group_jabatan_petugas'), 'sub_group_jabatan', 'id_sub_group_jabatan', 'Silahkan pilih sub group jabatan petugas.');
+        $this->wajibAda($errors, 'id_unit_petugas', $int('id_unit_petugas'), 'unit', 'id_unit', 'Silakan pilih unit petugas.');
+        $this->wajibAda($errors, 'id_satker_petugas', $int('id_satker_petugas'), 'satker', 'id_satker', 'Silakan pilih satker petugas.');
+        $this->wajibAda($errors, 'id_group_jabatan_petugas', $int('id_group_jabatan_petugas'), 'group_jabatan', 'id_group_jabatan', 'Silakan pilih group jabatan petugas.');
+        $this->wajibAda($errors, 'id_sub_group_jabatan_petugas', $int('id_sub_group_jabatan_petugas'), 'sub_group_jabatan', 'id_sub_group_jabatan', 'Silakan pilih sub group jabatan petugas.');
 
         $petugas = $this->urai(isset($in['petugas']) && is_string($in['petugas']) ? $in['petugas'] : '', $errors);
 
@@ -286,7 +286,7 @@ class PetugasApprovalCutiService
         $kosong = ['id_jabatan' => null, 'id_jabatan_koord' => null, 'nip' => null];
 
         if (preg_match('/^(struk|koord|other)_(.+)$/', trim($nilai), $m) !== 1) {
-            $errors['petugas'] = 'Silahkan pilih petugas.';
+            $errors['petugas'] = 'Silakan pilih petugas.';
 
             return $kosong;
         }

@@ -94,8 +94,8 @@ function validasiKlien(): boolean {
     if (!form.id_group_jabatan) errors.id_group_jabatan = 'Group jabatan wajib dipilih.'
     if (!form.id_sub_group_jabatan) errors.id_sub_group_jabatan = 'Sub group jabatan wajib dipilih.'
     if (!form.id_jenjang_jf) errors.id_jenjang_jf = 'Jenjang JF wajib dipilih.'
-    if (!form.id_jabatan) errors.id_jabatan = 'Silahkan pilih jabatan.'
-    if (!form.id_pangkat) errors.id_pangkat = 'Silahkan pilih gol. ruang.'
+    if (!form.id_jabatan) errors.id_jabatan = 'Silakan pilih jabatan.'
+    if (!form.id_pangkat) errors.id_pangkat = 'Silakan pilih gol. ruang.'
   }
   const ak = form.ak.trim().replace(',', '.')
   if (ak === '') errors.ak = 'Angka kredit tidak boleh kosong.'

@@ -61,12 +61,12 @@ final class DokumenLanjutan
     public const JENIS = [self::KP, self::KGB, self::TANDA_JASA, self::ALAMAT, self::ULANG_TAHUN];
 
     /**
-     * Judul halaman legacy (`$param['page']['title']`).
+     * Judul halaman legacy (`$param['page']['title']`); KP memakai nama menunya (CR-397 U-38).
      *
      * @var array<string, string>
      */
     public const JUDUL = [
-        self::KP          => 'Kenaikan Pangkat',
+        self::KP          => 'Daftar Kenaikan Pangkat',
         self::KGB         => 'Kenaikan Gaji Berkala',
         self::TANDA_JASA  => 'Tanda Jasa',
         self::ALAMAT      => 'Alamat Struktural',
