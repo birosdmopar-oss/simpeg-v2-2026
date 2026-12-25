@@ -366,7 +366,10 @@ async function onAksi(key: string, row: DokumenItem): Promise<void> {
 
       <UiCard :title="`Tabel ${judul}`" :subtitle="isBaperjakat ? 'Daftar pegawai aktif; centang pegawai yang dimasukkan ke dokumen' : hanyaXlsx ? '' : 'Kolom lengkap tersedia di XLSX'" glass flush fill>
         <!-- CR-390: pesan pemilihan pegawai tampil di kartu tabel, dekat centangnya. -->
-        <p v-if="bapErrors.nip" role="alert" class="shrink-0 px-5 pb-3 text-caption text-danger" data-testid="dokumen-bap-nip-galat">{{ bapErrors.nip }}</p>
+        <!-- Pembungkus sendiri: fokusGalat menggulir ke pesan ini, tidak memfokuskan filter di kartu yang sama. -->
+        <div v-if="bapErrors.nip" class="shrink-0 px-5 pb-3">
+          <p role="alert" class="text-caption text-danger" data-testid="dokumen-bap-nip-galat">{{ bapErrors.nip }}</p>
+        </div>
         <div class="flex min-h-0 flex-1 flex-col gap-4 pb-5">
           <!-- CR-288: filter jadi toolbar tabel (kartu "Filter" terpisah dihapus; hemat tinggi, hierarki satu kartu). -->
           <div class="shrink-0 px-5">

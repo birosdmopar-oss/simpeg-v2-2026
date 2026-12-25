@@ -13,16 +13,23 @@
  */
 import { nextTick, watch, type Ref } from 'vue'
 
-const KONTROL = 'input:not([type="hidden"]), textarea, select, button[role="combobox"], [role="combobox"], [role="radiogroup"], [contenteditable="true"]'
+// Tanpa `select`: satu-satunya select native di aplikasi adalah cermin tersembunyi UiSelect (aria-hidden), bukan isian terlihat.
+const KONTROL = 'input:not([type="hidden"]), textarea, button[role="combobox"], [role="combobox"], [role="radiogroup"], [contenteditable="true"]'
+
+/** Isian terkunci (termasuk lewat `<fieldset disabled>`) tidak bisa difokus dan bukan sumber galat. */
+function nonaktif(el: Element): boolean {
+  return el.matches(':disabled') || el.closest('fieldset[disabled]') !== null
+}
 
 /** Isian yang bertanda galat: kontrol ber-`aria-invalid`, atau kontrol di wadah yang sama dengan pesan `role="alert"`. */
 function isianDari(tanda: Element): HTMLElement | null {
   if (tanda.getAttribute('aria-invalid') === 'true') {
+    if (nonaktif(tanda)) return null
     return tanda.matches('[role="radiogroup"]') ? (tanda.querySelector<HTMLElement>('input:checked, input') ?? (tanda as HTMLElement)) : (tanda as HTMLElement)
   }
   const wadah = tanda.parentElement
   if (!wadah || wadah.matches('form, [role="dialog"]')) return null
-  return wadah.querySelector<HTMLElement>(KONTROL)
+  return [...wadah.querySelectorAll<HTMLElement>(KONTROL)].find((el) => !nonaktif(el)) ?? null
 }
 
 function wadahGalat(): ParentNode {

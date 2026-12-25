@@ -2,9 +2,9 @@ import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import { defineComponent, nextTick, reactive, ref, type Ref } from 'vue'
 
-import { UiTextField } from '@/shared/ui'
+import { UiSelect, UiTextField } from '@/shared/ui'
 
-import { fokusGalat, useGalatForm } from '../useGalatForm'
+import { fokusGalat, fokusGalatPertama, useGalatForm } from '../useGalatForm'
 
 let galat: Ref<Record<string, string>>
 let umum: Ref<string>
@@ -48,6 +48,25 @@ describe('useGalatForm (CR-389, U-24 & U-25)', () => {
     await tunggu()
     expect(document.activeElement?.getAttribute('name')).toBe('nama')
     w.unmount()
+  })
+
+  it('galat di samping UiSelect memfokuskan combobox yang terlihat, bukan select cermin tersembunyi', () => {
+    const w = mount(
+      { components: { UiSelect }, template: '<main><div><UiSelect label="Unit" :options="[]" /><p role="alert">Target wajib dipilih</p></div></main>' },
+      { attachTo: document.body },
+    )
+    expect(fokusGalatPertama()).toBe(true)
+    expect(document.activeElement?.getAttribute('role')).toBe('combobox')
+    expect(document.activeElement?.closest('[aria-hidden="true"]')).toBeNull()
+    w.unmount()
+  })
+
+  it('banner di bagian yang seluruh isiannya terkunci dilewati, fokus ke isian galat berikutnya', () => {
+    document.body.innerHTML = `<main>
+      <section><div role="alert">Pertanyaan terkunci</div><fieldset disabled><input name="terkunci" /></fieldset></section>
+      <section><input name="target" /><p role="alert">Target wajib dipilih</p></section></main>`
+    expect(fokusGalatPertama()).toBe(true)
+    expect(document.activeElement?.getAttribute('name')).toBe('target')
   })
 
   it('galat berupa teks role=alert di samping kontrol juga ditemukan', async () => {
