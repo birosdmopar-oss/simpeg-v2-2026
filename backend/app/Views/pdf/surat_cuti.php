@@ -173,7 +173,8 @@ table td.td-title { font-weight: bold; }
     </tr>
 </table>
 <?php if (! ($cetak ?? false)): ?>
-<br/>
+<?php // CR-385 (U-35): jarak kosong di atas QR (minimal 4 modul QR); `<br/>` tunggal tidak memberi jarak sesudah tabel. ?>
+<div style="font-size: 14pt; line-height: 1;">&nbsp;</div>
 <table width="100%" cellpadding="0" nobr="true">
     <tr><td width="75%" style="font-size: 7pt;">Dokumen ini dihasilkan SIMPEG dan sah setelah ditandatangani secara elektronik.</td><td width="25%" style="text-align: right;"><?= $qr ?></td></tr>
 </table>

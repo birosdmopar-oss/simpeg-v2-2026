@@ -29,10 +29,10 @@ if (($tb['perihal_ds_tb'] ?? '') !== '' && $tb['perihal_ds_tb'] !== null) {
 $laporan = $e($tujuan) . ' u.p. ' . $e($tb['up']) . (($tb['tembusan'] ?? '') !== '' && $tb['tembusan'] !== null ? ' dengan tembusan ' . $e($tb['tembusan']) : '');
 ?>
 <style>
-.tabel td { vertical-align: top; line-height: 1.3; font-size: 11.5px; }
+.tabel td { vertical-align: top; line-height: 1.2; font-size: 11.5px; }
 </style>
 <div style="font-size: 11.5px; text-align: center;"><b><u>SURAT TUGAS BELAJAR</u></b><br/>Nomor: <?= $e($tb['no_sk']) ?></div>
-<br/><br/>
+<br/>
 <table class="tabel" width="100%" cellpadding="1">
     <tr><td width="15%">DASAR</td><td width="3%" style="text-align: center;">:</td><td width="3%">1.</td><td width="79%"><?= $dasar ?>;</td></tr>
     <tr><td>&nbsp;</td><td>&nbsp;</td><td>2.</td><td>Untuk Kepentingan Dinas.</td></tr>
@@ -61,15 +61,17 @@ $laporan = $e($tujuan) . ' u.p. ' . $e($tb['up']) . (($tb['tembusan'] ?? '') !==
         </td>
     </tr>
     <tr><td>&nbsp;</td><td>&nbsp;</td><td>2.</td><td style="text-align: justify;">Setelah menyelesaikan pendidikan, dan dalam waktu 30 hari kerja wajib mengajukan laporan secara tertulis disampaikan kepada <?= $laporan ?></td></tr>
-    <tr><td>&nbsp;</td><td>&nbsp;</td><td>3.</td><td style="text-align: justify;">Bersedia mengabdikan diri kembali di instansi asal. Pengabdian diri dimaksud sekurang-kurangnya selama 5 (lima) tahun. Apabila masa tugas belajar lebih dari 2 (dua) tahun kewajiban bekerja menggunakan rumus 2 x n + 1, dimana n adalah masa tugas belajar.</td></tr>
 </table>
-<br/><br/><br/>
-<table class="tabel" width="100%" cellpadding="1">
-    <tr nobr="true">
-        <td width="65%">&nbsp;</td>
-        <td width="35%" style="text-align: center;">Ditetapkan di Jakarta<br/>pada tanggal <?= $tgl((string) ($tb['updated_at'] ?? $tb['created_at'] ?? '')) ?><br/><?= $e($kabiro['jabatan'] ?? '') ?><br/><br/><br/><br/><br/><br/><br/><u><?= $e($kabiro['nama'] ?? '') ?></u><br/>NIP. <?= $e($kabiro['nip'] ?? '') ?></td>
+<?php // CR-385 (U-41): butir 3, tanda tangan, dan tembusan satu blok, supaya tidak ada yang sendirian di halaman 2. ?>
+<table class="tabel" width="100%" cellpadding="1" nobr="true">
+    <tr><td width="15%">&nbsp;</td><td width="3%">&nbsp;</td><td width="3%">3.</td><td width="79%" style="text-align: justify;">Bersedia mengabdikan diri kembali di instansi asal. Pengabdian diri dimaksud sekurang-kurangnya selama 5 (lima) tahun. Apabila masa tugas belajar lebih dari 2 (dua) tahun kewajiban bekerja menggunakan rumus 2 x n + 1, dimana n adalah masa tugas belajar.</td></tr>
+    <tr><td width="100%" colspan="4">&nbsp;</td></tr>
+    <tr>
+        <td width="65%" colspan="3">&nbsp;</td>
+        <td width="35%" style="text-align: center;">Ditetapkan di Jakarta<br/>pada tanggal <?= $tgl((string) ($tb['updated_at'] ?? $tb['created_at'] ?? '')) ?><br/><?= $e($kabiro['jabatan'] ?? '') ?><br/><br/><br/><br/><br/><u><?= $e($kabiro['nama'] ?? '') ?></u><br/>NIP. <?= $e($kabiro['nip'] ?? '') ?></td>
     </tr>
-</table>
 <?php if (($tb['tembusan'] ?? '') !== '' && $tb['tembusan'] !== null): ?>
-<br/><div style="font-size: 11.5px; line-height: 1.2;">Tembusan Yth :<br/><?= nl2br($e($tb['tembusan'])) ?></div>
+    <tr><td width="100%" colspan="4">&nbsp;</td></tr>
+    <tr><td width="100%" colspan="4">Tembusan Yth :<br/><?= nl2br($e($tb['tembusan'])) ?></td></tr>
 <?php endif ?>
+</table>

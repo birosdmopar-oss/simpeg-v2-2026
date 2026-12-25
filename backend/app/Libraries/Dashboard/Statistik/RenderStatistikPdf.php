@@ -71,7 +71,8 @@ final class RenderStatistikPdf
         $seri  = $l['seri'];
         $nSeri = count($seri);
         // CR-357 (U-12): seri banyak (mis. Strata Pendidikan) → kolom nama menyempit supaya judul kolom angka tidak terpenggal.
-        $nama  = $nSeri > 6 ? 24 : 39;
+        // CR-385 (U-34): 24% masih memenggal "KONGHUCU" (Agama, 7 seri) → 20%.
+        $nama  = $nSeri > 6 ? 20 : 39;
         $lebar = round((94 - $nama) / ($nSeri + 1), 2);
         $h     = '<table border="1" cellpadding="3" cellspacing="0" style="font-size:7pt;" width="100%"><thead>'
             . '<tr style="background-color:#e5e7eb;font-weight:bold;text-align:center;"><th width="6%">NO</th><th width="' . $nama . '%">'

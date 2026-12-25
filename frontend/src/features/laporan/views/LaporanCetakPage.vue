@@ -146,82 +146,86 @@ function tutup(): void {
           <UiBarChart :categories="matriks.baris.map((b) => b.label)" :series="barSeries" :caption="matriks.judul" />
         </div>
 
-        <table v-if="matriks" class="tabel" data-testid="laporan-cetak-tabel">
-          <thead>
-            <!-- Legacy print/<v>.php:190-200: NO & kategori rowspan 2, header grup di atas seri + TOTAL. -->
-            <tr v-if="headerGrup" data-testid="laporan-cetak-header-grup">
-              <th rowspan="2" class="kanan kolom-no">NO</th>
-              <th rowspan="2">{{ matriks.label_kategori }}</th>
-              <th :colspan="matriks.seri.length + 1" class="tengah">{{ headerGrup }}</th>
-            </tr>
-            <tr>
-              <template v-if="!headerGrup">
-                <th class="kanan kolom-no">NO</th>
-                <th>{{ matriks.label_kategori }}</th>
-              </template>
-              <th v-for="s in matriks.seri" :key="s.key" class="tengah">{{ s.label }}</th>
-              <th class="tengah">TOTAL</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="(b, i) in matriks.baris" :key="b.kategori_id">
-              <td class="kanan">{{ i + 1 }}</td>
-              <td>{{ b.label }}</td>
-              <td v-for="(s, n) in matriks.seri" :key="s.key" class="tengah">{{ nf.format(b.nilai[n] ?? 0) }}</td>
-              <td class="tengah">{{ nf.format(b.total) }}</td>
-            </tr>
-          </tbody>
-          <tfoot>
-            <tr data-testid="laporan-cetak-subtotal">
-              <th colspan="2" class="kanan">SUBTOTAL</th>
-              <th v-for="(s, n) in matriks.seri" :key="s.key" class="tengah">{{ nf.format(matriks.subtotal[n] ?? 0) }}</th>
-              <th class="tengah">{{ nf.format(matriks.total) }}</th>
-            </tr>
-            <tr v-if="matriks.persentase" data-testid="laporan-cetak-persentase">
-              <th colspan="2" class="kanan">PERSENTASE</th>
-              <th v-for="(s, n) in matriks.seri" :key="s.key" class="tengah">{{ formatPersen(matriks.persentase[n] ?? 0) }}</th>
-              <th class="tengah">{{ formatPersen(matriks.persentase[matriks.seri.length] ?? 0) }}</th>
-            </tr>
-          </tfoot>
-        </table>
-
-        <table v-if="pohon" class="tabel" data-testid="laporan-cetak-pohon">
-          <thead>
-            <tr>
-              <!-- Legacy print/detail_jf.php:210-214 (kolom ketiga = "Grand Total"). -->
-              <th class="kanan kolom-no">NO</th>
-              <th>JABATAN FUNGSIONAL</th>
-              <th class="tengah kolom-angka">PNS</th>
-              <th class="tengah kolom-angka">PPPK</th>
-              <th class="tengah kolom-angka">GRAND TOTAL</th>
-            </tr>
-          </thead>
-          <tbody>
-            <template v-for="(k, i) in pohon.kelompok" :key="`k-${i}`">
-              <tr class="baris-kelompok">
+        <div v-if="matriks" class="wadah-tabel scrollbar-slim">
+          <table class="tabel" data-testid="laporan-cetak-tabel">
+            <thead>
+              <!-- Legacy print/<v>.php:190-200: NO & kategori rowspan 2, header grup di atas seri + TOTAL. -->
+              <tr v-if="headerGrup" data-testid="laporan-cetak-header-grup">
+                <th rowspan="2" class="kanan kolom-no">NO</th>
+                <th rowspan="2">{{ matriks.label_kategori }}</th>
+                <th :colspan="matriks.seri.length + 1" class="tengah">{{ headerGrup }}</th>
+              </tr>
+              <tr>
+                <template v-if="!headerGrup">
+                  <th class="kanan kolom-no">NO</th>
+                  <th>{{ matriks.label_kategori }}</th>
+                </template>
+                <th v-for="s in matriks.seri" :key="s.key" class="tengah">{{ s.label }}</th>
+                <th class="tengah">TOTAL</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="(b, i) in matriks.baris" :key="b.kategori_id">
                 <td class="kanan">{{ i + 1 }}</td>
-                <td>{{ k.label }}</td>
-                <td class="tengah">{{ nf.format(k.pns) }}</td>
-                <td class="tengah">{{ nf.format(k.pppk) }}</td>
-                <td class="tengah">{{ nf.format(k.total) }}</td>
+                <td>{{ b.label }}</td>
+                <td v-for="(s, n) in matriks.seri" :key="s.key" class="tengah">{{ nf.format(b.nilai[n] ?? 0) }}</td>
+                <td class="tengah">{{ nf.format(b.total) }}</td>
               </tr>
-              <tr v-for="(j, n) in k.jabatan" :key="`k-${i}-${n}`">
-                <td colspan="2" class="menjorok">{{ j.label }}</td>
-                <td class="tengah">{{ nf.format(j.pns) }}</td>
-                <td class="tengah">{{ nf.format(j.pppk) }}</td>
-                <td class="tengah">{{ nf.format(j.total) }}</td>
+            </tbody>
+            <tfoot>
+              <tr data-testid="laporan-cetak-subtotal">
+                <th colspan="2" class="kanan">SUBTOTAL</th>
+                <th v-for="(s, n) in matriks.seri" :key="s.key" class="tengah">{{ nf.format(matriks.subtotal[n] ?? 0) }}</th>
+                <th class="tengah">{{ nf.format(matriks.total) }}</th>
               </tr>
-            </template>
-          </tbody>
-          <tfoot>
-            <tr data-testid="laporan-cetak-grand-total">
-              <th colspan="2" class="kanan">GRAND TOTAL</th>
-              <th class="tengah">{{ nf.format(pohon.grand_total.pns) }}</th>
-              <th class="tengah">{{ nf.format(pohon.grand_total.pppk) }}</th>
-              <th class="tengah">{{ nf.format(pohon.grand_total.total) }}</th>
-            </tr>
-          </tfoot>
-        </table>
+              <tr v-if="matriks.persentase" data-testid="laporan-cetak-persentase">
+                <th colspan="2" class="kanan">PERSENTASE</th>
+                <th v-for="(s, n) in matriks.seri" :key="s.key" class="tengah">{{ formatPersen(matriks.persentase[n] ?? 0) }}</th>
+                <th class="tengah">{{ formatPersen(matriks.persentase[matriks.seri.length] ?? 0) }}</th>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        <div v-if="pohon" class="wadah-tabel scrollbar-slim">
+          <table class="tabel" data-testid="laporan-cetak-pohon">
+            <thead>
+              <tr>
+                <!-- Legacy print/detail_jf.php:210-214 (kolom ketiga = "Grand Total"). -->
+                <th class="kanan kolom-no">NO</th>
+                <th>JABATAN FUNGSIONAL</th>
+                <th class="tengah kolom-angka">PNS</th>
+                <th class="tengah kolom-angka">PPPK</th>
+                <th class="tengah kolom-angka">GRAND TOTAL</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template v-for="(k, i) in pohon.kelompok" :key="`k-${i}`">
+                <tr class="baris-kelompok">
+                  <td class="kanan">{{ i + 1 }}</td>
+                  <td>{{ k.label }}</td>
+                  <td class="tengah">{{ nf.format(k.pns) }}</td>
+                  <td class="tengah">{{ nf.format(k.pppk) }}</td>
+                  <td class="tengah">{{ nf.format(k.total) }}</td>
+                </tr>
+                <tr v-for="(j, n) in k.jabatan" :key="`k-${i}-${n}`">
+                  <td colspan="2" class="menjorok">{{ j.label }}</td>
+                  <td class="tengah">{{ nf.format(j.pns) }}</td>
+                  <td class="tengah">{{ nf.format(j.pppk) }}</td>
+                  <td class="tengah">{{ nf.format(j.total) }}</td>
+                </tr>
+              </template>
+            </tbody>
+            <tfoot>
+              <tr data-testid="laporan-cetak-grand-total">
+                <th colspan="2" class="kanan">GRAND TOTAL</th>
+                <th class="tengah">{{ nf.format(pohon.grand_total.pns) }}</th>
+                <th class="tengah">{{ nf.format(pohon.grand_total.pppk) }}</th>
+                <th class="tengah">{{ nf.format(pohon.grand_total.total) }}</th>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
       </template>
     </section>
   </div>
@@ -329,6 +333,26 @@ function tutup(): void {
 }
 .menjorok {
   padding-left: 17mm !important;
+}
+
+/* CR-385 (U-34): di layar yang lebih sempit dari kertas (HP, tablet) lembar mengikuti lebar layar dan tabel menggulir di
+   dalam lembar. Hanya `screen`: hasil cetak tetap A4. */
+@media screen {
+  .kertas {
+    max-width: 100%;
+  }
+  .wadah-tabel {
+    overflow-x: auto;
+  }
+}
+@media screen and (max-width: 640px) {
+  .halaman-cetak {
+    padding: 4mm 3mm;
+  }
+  .kertas {
+    min-height: 0;
+    padding: 4mm;
+  }
 }
 
 @page {

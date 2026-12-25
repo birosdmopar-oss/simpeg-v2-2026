@@ -161,7 +161,8 @@ final class RenderDokumenPdf
 
         foreach ($baris as $r) {
             $no++;
-            $h .= '<tr><td width="' . $lebar['no'] . '%">' . $no . '</td>';
+            // CR-385 (U-34): `nobr` = satu pegawai tidak terbelah di pergantian halaman.
+            $h .= '<tr nobr="true"><td width="' . $lebar['no'] . '%">' . $no . '</td>';
 
             foreach (array_keys($kolom) as $k) {
                 $h .= '<td width="' . $lebar['kolom'][$k] . '%">' . esc($r[$k] ?? '') . '</td>';

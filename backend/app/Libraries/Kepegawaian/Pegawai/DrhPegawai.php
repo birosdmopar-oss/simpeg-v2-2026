@@ -10,6 +10,7 @@ use App\Interfaces\Kepegawaian\PegawaiScopeInterface;
 use App\Libraries\Auth\AuthContext;
 use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use App\Libraries\Kepegawaian\Lampiran\KolomBerkas;
+use App\Libraries\Kepegawaian\Riwayat\Definisi\Diklat;
 use App\Libraries\Kepegawaian\Struktur\StrukturService;
 use App\Libraries\Pdf\DokumenPdf;
 use App\Libraries\Pdf\Pdf;
@@ -128,6 +129,9 @@ final class DrhPegawai
                 'baris' => $no($diklat(2), static fn (array $r): array => [(string) (($r['nama_diklat'] ?? '') !== '' ? $r['nama_diklat'] : ($r['deskripsi'] ?? '')), (string) ($r['deskripsi'] ?? ''), $th($r['tgl_sertifikat'] ?? null), $ket($r)])],
             ['kode'     => '', 'judul' => '', ...$pelatihan('E.3. PELATIHAN FUNGSIONAL'),
                 'baris' => $no($diklat(3), static fn (array $r): array => [(string) ($r['sub_group_jabatan'] ?? ''), (string) ($r['deskripsi'] ?? ''), $th($r['tgl_sertifikat'] ?? null), $ket($r)])],
+            // [V2] CR-385 (K-20, keputusan 25-12-2026): legacy tidak mencetak diklat Sertifikasi.
+            ['kode'     => '', 'judul' => '', ...$pelatihan('E.4. PELATIHAN SERTIFIKASI'),
+                'baris' => $no($diklat(Diklat::SERTIFIKASI), static fn (array $r): array => [(string) (($r['nama_diklat'] ?? '') !== '' ? $r['nama_diklat'] : ($r['deskripsi'] ?? '')), (string) ($r['deskripsi'] ?? ''), $th($r['tgl_sertifikat'] ?? null), $ket($r)])],
             ['kode'     => 'F', 'judul' => 'RIWAYAT KURSUS / SEMINAR', 'kolom' => [['NO.', 5], ['JENIS', 12], ['NAMA', 38], ['BIDANG', 27], ['TGL. SERTIFIKAT', 18]],
                 'baris' => $no($this->riwayat('riwayat_seminar', $nip, ['tgl_sertifikat']), static fn (array $r): array => [
                     (string) ($r['jenis_seminar'] ?? '') === '1' ? 'SEMINAR' : 'KURSUS', (string) ($r['nama_seminar'] ?? ''), (string) ($r['bidang_seminar'] ?? ''), $tgl($r['tgl_sertifikat'] ?? null),

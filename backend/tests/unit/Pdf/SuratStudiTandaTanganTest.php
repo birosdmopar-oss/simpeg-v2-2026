@@ -45,10 +45,14 @@ final class SuratStudiTandaTanganTest extends CIUnitTestCase
             $this->assertSame($atas, $bawah, "{$baris} baris perihal: tanda tangan satu halaman");
             $this->assertGreaterThan($yBawah, $yAtas, "{$baris} baris perihal: \"Ditetapkan\" di atas NIP");
             $halaman[$atas] = true;
+
+            // CR-385 (U-41): tanda tangan surat Tugas Belajar tidak sendirian; butir 3 selalu ikut di halamannya.
+            if ($kunci === 'tb') {
+                $this->assertSame($atas, $this->letak($pdf, 'mengabdikan')[0], "{$baris} baris perihal: butir 3 sehalaman");
+            }
         }
 
-        // Isi baku surat Tugas Belajar sudah memenuhi halaman 1, jadi tanda tangannya selalu di halaman 2.
-        $this->assertCount($kunci === 'ib' ? 2 : 1, $halaman, 'uji mencakup tanda tangan yang pindah halaman');
+        $this->assertCount(2, $halaman, 'uji mencakup tanda tangan yang pindah halaman');
     }
 
     /**
