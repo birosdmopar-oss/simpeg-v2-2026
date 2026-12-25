@@ -27,7 +27,7 @@
  * CTA "Tambah <label>": sebelum meta siap hanya placeholder (label belum diketahui), aktif begitu meta siap.
  */
 import { ArrowDown, ArrowUp, Pencil, Plus, Power, PowerOff, RotateCcw, Trash2 } from 'lucide-vue-next'
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { isApiError } from '@/lib/axios'
@@ -87,6 +87,19 @@ async function tampilkanMasterAktif(): Promise<void> {
     nav.scrollLeft += kiri - n.left - 12
   }
 }
+
+/**
+ * CR-388: menu berganti bentuk (tegak di lg, mendatar di layar sempit) saat lebar jendela berubah atau perangkat diputar, dan
+ * posisi gulirnya hilang; tampilkan lagi master aktifnya. Perubahan tinggi saja (bilah alamat HP) tidak menggeser menu.
+ */
+let lebarJendela = window.innerWidth
+function saatUbahUkuran(): void {
+  if (window.innerWidth === lebarJendela) return
+  lebarJendela = window.innerWidth
+  void tampilkanMasterAktif()
+}
+onMounted(() => window.addEventListener('resize', saatUbahUkuran))
+onBeforeUnmount(() => window.removeEventListener('resize', saatUbahUkuran))
 
 const items = ref<MasterRow[]>([])
 const total = ref(0)
@@ -259,7 +272,7 @@ async function loadMeta(): Promise<void> {
   try {
     metas.value = await masterService.meta()
     const requested = typeof route.params.entity === 'string' ? route.params.entity : ''
-    activeKey.value = metas.value.some((m) => m.key === requested) ? requested : (metas.value[0]?.key ?? '')
+    activeKey.value = metas.value.some((m) => m.key === requested) ? requested : (grupMaster.value[0]?.items[0]?.key ?? '')
   } catch (err) {
     metaError.value = isApiError(err) ? err.message : 'Gagal memuat daftar master.'
     metaErrorType.value = tipeStateGalat(err)
@@ -629,7 +642,7 @@ onMounted(() => {
           >
             <p
               :id="`master-grup-${grup.key}`"
-              class="whitespace-nowrap px-2 text-[0.6875rem] font-semibold uppercase leading-4 tracking-[0.88px] text-v5-text-muted lg:px-3 lg:pb-1"
+              class="whitespace-nowrap px-2 text-[0.6875rem] font-semibold uppercase leading-4 tracking-[0.88px] text-v5-text-muted lg:whitespace-normal lg:break-words lg:px-3 lg:pb-1"
             >
               {{ grup.label }}
             </p>
@@ -738,7 +751,7 @@ onMounted(() => {
             data-testid="master-table-scroll"
             @scroll.passive="updateActionsShadow"
           >
-            <table class="min-w-full text-[0.875rem] leading-5">
+            <table class="tabel-rapat min-w-full text-[0.875rem] leading-5">
               <thead class="text-left" data-testid="master-thead">
                 <tr class="border-b border-v5-border-subtle">
                   <th v-if="meta.has_order" :class="[thSticky, TH, 'w-16']">Urutan</th>

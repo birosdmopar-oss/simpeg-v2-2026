@@ -81,6 +81,43 @@ afterEach(() => {
 // Hook after berjalan terbalik (stack): pembersihan body didaftarkan dulu agar jalan SETELAH auto-unmount.
 enableAutoUnmount(afterEach)
 
+describe('MasterDataView — master aktif di menu (CR-388 U-48)', () => {
+  it('lebar jendela berubah: panel menu digulir lagi sampai master aktif terlihat; perubahan tinggi saja tidak', async () => {
+    vi.mocked(masterService.meta).mockResolvedValue(metas)
+    vi.mocked(masterService.list).mockResolvedValue(hasil([]))
+    const lebar = window.innerWidth
+    const kotak = (top: number, bottom: number) => ({ top, bottom, left: 0, right: 100, width: 100, height: bottom - top, x: 0, y: top, toJSON: () => ({}) }) as DOMRect
+    const mata = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return this.dataset.testid === 'master-nav-jenis-libur' ? kotak(900, 940) : kotak(0, 400)
+    })
+    try {
+      const w = await mountMaster('jenis-libur')
+      await flushPromises()
+      const nav = w.get('[data-testid="master-nav-jenis-libur"]').element.closest('nav') as HTMLElement
+      nav.scrollTop = 0
+      window.dispatchEvent(new Event('resize'))
+      await flushPromises()
+      expect(nav.scrollTop).toBe(0)
+      window.innerWidth = lebar - 300
+      window.dispatchEvent(new Event('resize'))
+      await flushPromises()
+      expect(nav.scrollTop).toBe(860)
+    } finally {
+      window.innerWidth = lebar
+      mata.mockRestore()
+    }
+  })
+
+  it('tanpa master di alamat: yang terbuka adalah item pertama di menu, bukan yang pertama dari server', async () => {
+    vi.mocked(masterService.meta).mockResolvedValue([...metas].reverse())
+    vi.mocked(masterService.list).mockResolvedValue(hasil([]))
+    const w = await mountMaster('')
+    await flushPromises()
+    const pertama = w.findAll('[data-testid^="master-nav-"]').find((b) => b.element.tagName === 'BUTTON')!
+    expect(pertama.attributes('aria-current')).toBe('page')
+  })
+})
+
 describe('MasterDataView V5 — tata letak', () => {
   it('kartu kaca: h1 "Master Data" + subjudul main + CTA primary "Tambah <label>"', async () => {
     const w = await mountMaster('agama')
