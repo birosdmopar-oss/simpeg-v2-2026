@@ -386,7 +386,7 @@ final class BiodataService implements BiodataServiceInterface
             (int) $akun['id_pengguna'],
             AuditLogModel::EVENT_UPDATE,
             ['email' => $akun['email']],
-            ['email' => $email],
+            ['email' => $email, RiwayatPerubahanBiodata::KUNCI_JALUR => 'langsung'],
             $auth->idPengguna(),
             $auth->nip(),
         );

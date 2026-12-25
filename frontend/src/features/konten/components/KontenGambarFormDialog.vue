@@ -136,7 +136,7 @@ async function onSubmit(): Promise<void> {
   <UiFormDialog
     :open="open"
     :title="isEdit ? `Ubah ${nama}` : `Tambah ${nama}`"
-    description="Tampil ke pegawai yang masuk target selama periode berlaku. Daftar penerima disimpan saat data disimpan."
+    :description="`Tampil ke pegawai yang masuk target selama periode berlaku. Daftar penerima disimpan saat data disimpan${jenis === 'banner' ? ', kecuali target Seluruh kementerian yang juga mencakup pegawai baru' : ''}.`"
     size="md"
     :tahan="submitting"
     testid="konten-gambar-form-dialog"

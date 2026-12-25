@@ -313,6 +313,65 @@ final class RiwayatPerubahanBiodataTest extends DatabaseTestCase
         $this->assertSame(1, $this->riwayat($super, $nip)['total']);
     }
 
+    public function testPerubahanEmailAkunTampilSebagaiTandaTanpaNilai(): void
+    {
+        $nip   = $this->buatPegawai(['nama' => 'Email Uji']);
+        $lain  = $this->buatPegawai();
+        $super = $this->auth(Role::SUPER_ADMIN);
+        $akun  = $this->buatAkunUntuk($nip, Role::PEGAWAI);
+        $model = new PenggunaModel($this->db);
+
+        $model->update($akun, ['email' => 'lama@contoh.test']);
+        $model->update($akun, ['email' => 'baru@contoh.test', 'status' => '2']);
+        $model->update($akun, ['status' => '1']); // kolom akun lain bukan perubahan biodata
+
+        $hasil = $this->riwayat($super, $nip);
+        $this->assertSame(2, $hasil['total']);
+        $this->assertSame([['kolom' => 'email', 'label' => 'Email', 'lama' => null, 'baru' => null, 'disamarkan' => true]], $hasil['items'][0]['perubahan']);
+        $this->assertStringNotContainsString('contoh.test', (string) json_encode($hasil));
+
+        // Akun yang waktu itu dipegang NIP lain tidak ikut terbawa.
+        $this->db->table('pengguna')->where('id_pengguna', $akun)->update(['nip' => $lain]);
+        $this->assertSame(0, $this->riwayat($super, $lain)['total']);
+    }
+
+    /**
+     * Email yang diubah sebelum koreksi NIP tetap milik pegawai ini, dan ratusan login (audit akun tanpa perubahan email)
+     * tidak menghabiskan batas baris.
+     */
+    public function testEmailSebelumKoreksiNipDanBanyakLoginTetapTerbaca(): void
+    {
+        $lama  = $this->buatPegawai();
+        $baru  = $this->buatPegawai();
+        $akun  = $this->buatAkunUntuk($baru, Role::PEGAWAI);
+        $audit = new AuditLogModel($this->db);
+
+        $audit->record('pengguna', $akun, AuditLogModel::EVENT_UPDATE, ['nip' => $lama, 'email' => null], ['nip' => $lama, 'email' => 'a@contoh.test'], null, null);
+        $audit->record('pegawai', $baru, AuditLogModel::EVENT_UPDATE, ['nip' => $lama], ['nip' => $baru, 'koreksi_nip' => ['tabel' => ['pegawai' => 1], 'dilewati' => [], 'sesi_dicabut' => 0]], null, null);
+        $login = ['entity' => 'pengguna', 'entity_id' => (string) $akun, 'event' => AuditLogModel::EVENT_UPDATE, 'created_at' => '2026-12-25 00:00:00', 'before_json' => json_encode(['nip' => $baru, 'email' => 'a@contoh.test']), 'after_json' => json_encode(['nip' => $baru, 'email' => 'a@contoh.test'])];
+        $this->db->table('audit_logs')->insertBatch(array_fill(0, RiwayatPerubahanBiodata::BATAS_BARIS + 5, $login), null, 500);
+
+        $hasil = $this->riwayat($this->auth(Role::SUPER_ADMIN), $baru);
+
+        $this->assertSame([2, false], [$hasil['total'], $hasil['terpotong']]);
+        $this->assertSame(['nip', 'email'], array_map(static fn (array $i): string => $i['perubahan'][0]['kolom'], $hasil['items']));
+    }
+
+    public function testEmailLewatApprovalMembawaNomorPengajuan(): void
+    {
+        $nip = $this->buatPegawai();
+        $this->buatAkunUntuk($nip, Role::PEGAWAI);
+        $super = $this->auth(Role::SUPER_ADMIN);
+        $id    = $this->ajukan($nip, ['email' => 'usulan@contoh.test']);
+
+        $this->service()->prosesPengajuan($super, $id, 'setujui', null);
+
+        $hasil = $this->riwayat($super, $nip);
+        $this->assertSame(1, $hasil['total']);
+        $this->assertSame(['approval', $id], [$hasil['items'][0]['sumber'], $hasil['items'][0]['id_pengajuan']]);
+        $this->assertSame(['email'], array_column($hasil['items'][0]['perubahan'], 'kolom'));
+    }
+
     public function testPaginasiSesudahPenyaringanDanValidasi(): void
     {
         $nip   = $this->buatPegawai(['nama' => 'N0']);

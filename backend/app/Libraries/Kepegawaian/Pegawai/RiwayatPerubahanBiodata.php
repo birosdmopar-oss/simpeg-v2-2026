@@ -30,6 +30,7 @@ use CodeIgniter\Database\BaseConnection;
  *
  * Snapshot parsial (StatusHarian, koreksi NIP): hanya kolom yang ada di KEDUA sisi yang dibandingkan.
  * Kolom termasker (`BaseAuditableModel::KUNCI_DIMASKER_BERUBAH`): perubahan dibaca dari daftar nama kolom di `after_json`.
+ * Email (CR-393): dari audit entity `pengguna` milik akun pegawai ini, hanya tanda "diubah"; kolom akun lain tidak pernah ikut.
  * Koreksi NIP (K-13): satu baris bertanda "NIP" tanpa nilai, dan riwayat NIP lama ikut ditampilkan.
  */
 final class RiwayatPerubahanBiodata
@@ -66,7 +67,7 @@ final class RiwayatPerubahanBiodata
         'bpjs_ket'          => self::HANYA_TANDA,
         'no_taspen'         => self::HANYA_TANDA,
         'foto'              => self::HANYA_TANDA,
-        // Email disimpan di `pengguna`, bukan `pegawai` — tidak pernah muncul dari audit `pegawai` (K-5 A).
+        // Email disimpan di `pengguna`; dibaca dari audit akun pegawai ini (CR-393, putusan Horii 25-12-2026 menggantikan K-5 A).
         'email' => self::HANYA_TANDA,
     ];
 
@@ -218,12 +219,14 @@ final class RiwayatPerubahanBiodata
         $rantai = [$nip];
         // [NIP, batas id_log]: NIP lama hanya dibaca SEBELUM baris koreksi yang menautkannya — NIP lama bisa dipakai
         // ulang pegawai lain sesudah koreksi, dan riwayat pegawai lain itu tidak boleh ikut tampil (CR-243 R1 F-1).
-        $antre = [[$nip, null]];
-        $semua = [];
+        $antre    = [[$nip, null]];
+        $semua    = [];
+        $batasNip = [];
 
         while ($antre !== [] && count($rantai) <= 10) {
-            [$kini, $batas] = array_shift($antre);
-            $builder        = $db->table('audit_logs')
+            [$kini, $batas]         = array_shift($antre);
+            $batasNip['n:' . $kini] = $batas ?? PHP_INT_MAX;
+            $builder                = $db->table('audit_logs')
                 ->select('id_log, id_pengguna_actor, before_json, after_json, created_at')
                 ->where('entity', 'pegawai')
                 ->where('entity_id', (string) $kini)
@@ -247,6 +250,10 @@ final class RiwayatPerubahanBiodata
             }
         }
 
+        foreach ($this->barisEmail($nip, $batasNip) as $r) {
+            $semua[(int) $r['id_log']] = $r;
+        }
+
         krsort($semua);
         $terpotong = count($semua) > self::BATAS_BARIS;
 
@@ -255,6 +262,53 @@ final class RiwayatPerubahanBiodata
         }
 
         return [array_slice(array_values($semua), 0, self::BATAS_BARIS), $terpotong];
+    }
+
+    /**
+     * CR-393: baris audit akun (`pengguna`) pegawai ini yang mengubah email. Snapshot dipersempit ke `email` + penanda jalur
+     * SEBELUM dibandingkan, sebab kolom akun lain bernama sama dengan kolom biodata (mis. `status`). Baris saat akun itu
+     * memegang NIP di luar rantai koreksi dibuang. Penyaringan email di SQL: setiap login juga menulis audit `pengguna`,
+     * jadi tanpa itu batas baris habis oleh login.
+     *
+     * @param array<string, int> $batasNip `n:<NIP rantai>` => id_log batas (eksklusif)
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function barisEmail(string $nip, array $batasNip): array
+    {
+        $db   = $this->koneksi();
+        $akun = array_map('strval', array_column($db->table('pengguna')->select('id_pengguna')->where('nip', $nip)->get()->getResultArray(), 'id_pengguna'));
+
+        if ($akun === []) {
+            return [];
+        }
+
+        $rows = $db->table('audit_logs')
+            ->select('id_log, id_pengguna_actor, before_json, after_json, created_at')
+            ->where('entity', 'pengguna')
+            ->whereIn('entity_id', $akun)
+            ->where('event', AuditLogModel::EVENT_UPDATE)
+            ->where("NOT (HEX(JSON_EXTRACT(before_json, '$.email')) <=> HEX(JSON_EXTRACT(after_json, '$.email')))", null, false)
+            ->orderBy('id_log', 'DESC')->limit(self::BATAS_BARIS + 1)->get()->getResultArray();
+        $hasil = [];
+
+        foreach ($rows as $r) {
+            $before = $this->json($r['before_json'] ?? null) ?? [];
+            $after  = $this->json($r['after_json'] ?? null) ?? [];
+
+            if (! array_key_exists('email', $before) || ! array_key_exists('email', $after) || (string) $before['email'] === (string) $after['email']) {
+                continue;
+            }
+
+            if (array_key_exists('nip', $after) && (int) $r['id_log'] >= ($batasNip['n:' . $after['nip']] ?? 0)) {
+                continue;
+            }
+
+            $sempit  = array_flip(['email', self::KUNCI_JALUR, self::KUNCI_PENGAJUAN]);
+            $hasil[] = ['before_json' => json_encode(array_intersect_key($before, $sempit)), 'after_json' => json_encode(array_intersect_key($after, $sempit))] + $r;
+        }
+
+        return $hasil;
     }
 
     /**
@@ -274,7 +328,7 @@ final class RiwayatPerubahanBiodata
         $hasil     = [];
 
         foreach (KelompokBiodata::KOLOM as $kelompok => $kolom) {
-            $banding = KelompokBiodata::BANDING[$kelompok] ?? $kolom;
+            $banding = $kelompok === 'email' ? ['email'] : (KelompokBiodata::BANDING[$kelompok] ?? $kolom);
             $beda    = false;
 
             foreach ($banding as $k) {

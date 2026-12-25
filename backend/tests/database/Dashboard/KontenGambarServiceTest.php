@@ -251,6 +251,44 @@ final class KontenGambarServiceTest extends DatabaseTestCase
         $this->assertCount(0, $this->service(JenisGambar::Banner, '2026-12-01 00:00:00')->aktif($p1));
     }
 
+    public function testBannerSeluruhKementerianSampaiKePegawaiYangDitambahkanKemudian(): void
+    {
+        [$satker, $p1, $p2] = $this->satkerDenganDuaPegawai();
+        $periode            = ['tgl_mulai' => '2026-11-01', 'tgl_akhir' => '2026-11-30'];
+        $svc                = $this->service(JenisGambar::Banner, '2026-11-15 10:00:00');
+        $semua              = $svc->buat($periode + ['target' => ['unit_satker' => ['0'], 'kecuali' => [$p2]]], $this->gambar(1600, 400), 1);
+        $unit               = $svc->buat($periode + ['target' => ['unit_satker' => ["sat_{$satker}"]]], $this->gambar(1600, 400), 1);
+        $popup              = $this->service(JenisGambar::Popup, '2026-11-15 10:00:00');
+        $popup->buat($this->input(['target' => ['unit_satker' => ['0']]]), $this->gambar(300, 200), 1);
+
+        $baru  = $this->buatPegawaiDiSatker($satker);
+        $nonak = $this->buatPegawaiDiSatker($satker);
+        $this->db->table('pegawai')->where('nip', $nonak)->update(['status' => 2]);
+
+        // Hanya banner seluruh kementerian; target satker dan popup tetap penerima saat disimpan.
+        $this->assertSame([$semua['id']], array_column($svc->aktif($baru), 'id'));
+        $this->assertSame([], $popup->aktif($baru));
+        $this->assertSame([$semua['id'], $unit['id']], array_column($svc->aktif($p1), 'id'));
+        $this->assertSame([$unit['id']], array_column($svc->aktif($p2), 'id'), 'dikecualikan');
+        $this->assertSame([], $svc->aktif($nonak), 'pegawai tidak aktif');
+        $this->assertSame('image/png', $svc->bacaGambar($semua['id'], Role::PEGAWAI, $baru)['mime']);
+
+        $jumlah   = array_column($svc->daftar([])['items'], 'jumlah_penerima', 'id');
+        $penerima = $svc->penerima($semua['id'], []);
+        $this->assertSame([$semua['jumlah_penerima'] + 1, 2], [$jumlah[$semua['id']], $jumlah[$unit['id']]]);
+        $this->assertSame($jumlah[$semua['id']], $penerima['total']);
+        $this->assertContains($baru, array_column($penerima['items'], 'nip'));
+        $this->assertNotContains($p2, array_column($penerima['items'], 'nip'));
+
+        // Penerima lama yang kemudian tidak aktif tetap penerima, dan jumlahnya tidak berubah.
+        $this->db->table('pegawai')->where('nip', $p1)->update(['status' => 2]);
+        $this->assertSame([$semua['id'], $unit['id']], array_column($svc->aktif($p1), 'id'));
+        $this->assertSame($penerima['total'], $svc->penerima($semua['id'], [])['total']);
+
+        $this->expectException(NotFoundException::class);
+        $svc->bacaGambar($unit['id'], Role::PEGAWAI, $baru);
+    }
+
     public function testAksesGambarHanyaRole1AtauPenerima(): void
     {
         [, $p1, $p2] = $this->satkerDenganDuaPegawai();

@@ -305,7 +305,7 @@ final class ApprovalBiodata
         }
 
         if ($kelompok === null || in_array('email', $kelompok, true)) {
-            $this->emailDilewati = ! $this->sinkronEmail($auth, $nip, $hist['email'] === null ? null : (string) $hist['email']);
+            $this->emailDilewati = ! $this->sinkronEmail($auth, $id, $nip, $hist['email'] === null ? null : (string) $hist['email']);
         }
     }
 
@@ -313,7 +313,7 @@ final class ApprovalBiodata
      * Email akun aktif disamakan dengan email pengajuan [K] (:1083-1090, akun `status` 1). Email yang sementara itu sudah
      * dipakai akun lain (A-01 D-6) TIDAK disinkron → false (`email_skipped` di respons proses, MAKE-011).
      */
-    private function sinkronEmail(AuthContext $auth, string $nip, ?string $email): bool
+    private function sinkronEmail(AuthContext $auth, int $id, string $nip, ?string $email): bool
     {
         $akun = $this->db->table('pengguna')->select('id_pengguna, email')->where('nip', $nip)->where('status', '1')->get()->getRowArray();
 
@@ -335,7 +335,7 @@ final class ApprovalBiodata
 
         PencatatPerubahan::sesudahUbah($this->db, 'pengguna', 'id_pengguna', (int) $akun['id_pengguna'], $lamaSimapi); // MAKE-060 A5b
 
-        (new AuditLogModel($this->db))->record('pengguna', (int) $akun['id_pengguna'], AuditLogModel::EVENT_UPDATE, ['email' => $akun['email']], ['email' => $email], $auth->idPengguna(), $auth->nip());
+        (new AuditLogModel($this->db))->record('pengguna', (int) $akun['id_pengguna'], AuditLogModel::EVENT_UPDATE, ['email' => $akun['email']], ['email' => $email, RiwayatPerubahanBiodata::KUNCI_JALUR => 'approval', RiwayatPerubahanBiodata::KUNCI_PENGAJUAN => $id], $auth->idPengguna(), $auth->nip());
 
         return true;
     }

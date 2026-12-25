@@ -19,6 +19,7 @@ use App\Models\BaseAuditableModel;
 use App\Models\Konten\BannerModel;
 use App\Models\Konten\PopupModel;
 use Closure;
+use CodeIgniter\Database\BaseBuilder;
 use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\HTTP\Files\UploadedFile;
 use DateTimeImmutable;
@@ -31,6 +32,10 @@ use Throwable;
  * §5.3/5.4). Kelola = role 1 (filter route); tampil `aktif` = role ber-NIP yang masuk target (Q7-05).
  *
  * - Penerima = snapshot `user_popup`/`user_banner` saat simpan (Q7-15); ubah menyinkronkan SELISIH. Target kosong → 422.
+ * - Banner bertarget seluruh kementerian (CR-393, putusan Horii 25-12-2026, mengubah Q7-15 khusus kasus ini): penerimanya semua
+ *   pegawai aktif SAAT INI selain yang dikecualikan, ditambah snapshot-nya, jadi pegawai yang ditambahkan sesudah banner
+ *   disimpan ikut menerima dan tidak ada penerima lama yang hilang.
+ *   Penerima lain (unit, satker, pegawai pilihan) dan semua popup tetap snapshot.
  * - Periode: popup DATETIME WIB (`Y-m-d H:i`), banner DATE; `tgl_akhir >= tgl_mulai`. "Sekarang" WIB, bisa disuntik (test).
  * - Tampil tiap login selama periode (Q7-02): tanpa kolom/endpoint "dilihat" — penjaga sekali-per-sesi ada di FE.
  * - Gambar privat dengan kunci acak (Q7-14); tampil lewat `GET konten/{jenis}/{id}/gambar` terautentikasi (role 1 atau penerima). `gambar_url` = path relatif base API (`/konten/{jenis}/{id}/gambar?v=<penanda versi berkas>`, CR-330 R1); FE mengambilnya sebagai blob (auth cookie httpOnly, bukan `<img src>`).
@@ -109,7 +114,7 @@ final class KontenGambarService
             ->get()->getResultArray();
 
         return [
-            'items'    => array_map(fn (array $r): array => $this->baris($r), $baris),
+            'items'    => array_map(fn (array $r): array => $this->baris(['jumlah_penerima' => $this->jumlahLangsung($r) ?? $r['jumlah_penerima']] + $r), $baris),
             'total'    => $total,
             'page'     => $page,
             'per_page' => $perPage,
@@ -137,26 +142,32 @@ final class KontenGambarService
      */
     public function penerima(int $id, array $query): array
     {
-        $this->ambil($id);
+        $r = $this->ambil($id);
 
         $params  = ListQuery::from($query, ['page', 'per_page']);
         $page    = $params->page();
         $perPage = $params->perPage(self::BATAS_PENERIMA, self::BATAS_PENERIMA);
         $u       = $this->jenis->tabelPenerima()->value;
         $k       = $this->jenis->kolomId();
+        $target  = $this->targetLangsung($r);
 
-        $total = (int) $this->db->table($u)->where($k, $id)->countAllResults();
-        $rows  = $this->db->table("{$u} up")
-            ->join('pegawai peg', 'peg.nip = up.nip', 'left')
-            ->select('up.nip, peg.glr_awal, peg.nama, peg.glr_akhir')
-            ->where("up.{$k}", $id)
-            ->orderBy('up.nip', 'ASC')
-            ->limit($perPage, ($page - 1) * $perPage)
-            ->get()->getResultArray();
+        if ($target !== null) {
+            $total   = $this->penerimaLangsung($id, $target)->countAllResults();
+            $builder = $this->penerimaLangsung($id, $target)->select('peg.nip, peg.glr_awal, peg.nama, peg.glr_akhir')->orderBy('peg.nip', 'ASC');
+        } else {
+            $total   = $this->db->table($u)->where($k, $id)->countAllResults();
+            $builder = $this->db->table("{$u} up")
+                ->join('pegawai peg', 'peg.nip = up.nip', 'left')
+                ->select('up.nip, peg.glr_awal, peg.nama, peg.glr_akhir')
+                ->where("up.{$k}", $id)
+                ->orderBy('up.nip', 'ASC');
+        }
+
+        $rows = $builder->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
 
         return [
             'items'    => array_map(static fn (array $r): array => ['nip' => (string) $r['nip'], 'nama' => LabelTarget::namaLengkap($r)], $rows),
-            'total'    => $total,
+            'total'    => (int) $total,
             'page'     => $page,
             'per_page' => $perPage,
         ];
@@ -322,7 +333,7 @@ final class KontenGambarService
     // ------------------------------------------------------------------
 
     /**
-     * Aktif untuk NIP aktor: periode berlaku sekarang (WIB) dan NIP ada di snapshot penerima, urut `order` (Q7-05).
+     * Aktif untuk NIP aktor: periode berlaku sekarang (WIB) dan NIP termasuk penerima ({@see self::penerimaKah()}), urut `order` (Q7-05).
      * Aktor tanpa NIP (role 1) → daftar kosong.
      *
      * @return list<array{id: int, url: ?string, gambar_url: string, keterangan: ?string}>
@@ -342,14 +353,15 @@ final class KontenGambarService
 
         $rows = $this->db->table($t)
             // `file` dan `updated_at` hanya untuk penanda versi `gambar_url` (CR-330 R1); tidak dikirim ke klien.
-            ->select("{$t}.{$k}, {$t}.url, {$t}.keterangan, {$t}.file, {$t}.updated_at")
-            ->join($u, "{$u}.{$k} = {$t}.{$k}")
-            ->where("{$u}.nip", $nip)
+            ->select("{$t}.{$k}, {$t}.url, {$t}.keterangan, {$t}.file, {$t}.updated_at, {$t}.target_uns, {$t}.target_peg, {$t}.excl_peg, {$u}.nip AS nip_snapshot")
+            ->join($u, "{$u}.{$k} = {$t}.{$k} AND {$u}.nip = " . $this->db->escape($nip), 'left')
             ->where("{$t}.tgl_mulai <=", $sekarang)
             ->where("{$t}.tgl_akhir >=", $sekarang)
             ->orderBy("{$t}.order", 'ASC')
             ->orderBy("{$t}.{$k}", 'ASC')
             ->get()->getResultArray();
+
+        $rows = array_values(array_filter($rows, fn (array $r): bool => $this->penerimaKah($r, $r['nip_snapshot'] !== null, $nip)));
 
         return array_map(fn (array $r): array => [
             'id'         => (int) $r[$k],
@@ -360,7 +372,7 @@ final class KontenGambarService
     }
 
     /**
-     * Isi gambar untuk role 1 atau penerima (snapshot). Selain itu 404 (tidak membocorkan keberadaan).
+     * Isi gambar untuk role 1 atau penerima. Selain itu 404 (tidak membocorkan keberadaan).
      *
      * @return array{isi: string, mime: string, nama: string}
      */
@@ -371,7 +383,8 @@ final class KontenGambarService
         $boleh = $role === Role::SUPER_ADMIN;
 
         if (! $boleh && $nip !== null && $nip !== '') {
-            $boleh = $this->db->table($this->jenis->tabelPenerima()->value)->where([$this->jenis->kolomId() => $id, 'nip' => $nip])->countAllResults() > 0;
+            $snapshot = $this->db->table($this->jenis->tabelPenerima()->value)->where([$this->jenis->kolomId() => $id, 'nip' => $nip])->countAllResults() > 0;
+            $boleh    = $this->penerimaKah($r, $snapshot, $nip);
         }
 
         $kunci = (string) $r['file'];
@@ -525,9 +538,60 @@ final class KontenGambarService
         return $r;
     }
 
+    /**
+     * Target yang penerimanya dihitung saat dibaca (CR-393): banner seluruh kementerian. Selain itu null = snapshot.
+     *
+     * @param array<string, mixed> $r baris yang memuat kolom target
+     */
+    private function targetLangsung(array $r): ?SpesifikasiTarget
+    {
+        if ($this->jenis !== JenisGambar::Banner) {
+            return null;
+        }
+
+        $spes = SpesifikasiTarget::dariKolom($r['target_uns'] ?? null, $r['target_peg'] ?? null, $r['excl_peg'] ?? null);
+
+        return $spes->seluruhKementerian() ? $spes : null;
+    }
+
+    /**
+     * Pegawai aktif selain yang dikecualikan + penerima di snapshot. Sumber tunggal untuk akses, daftar, dan jumlah penerima.
+     */
+    private function penerimaLangsung(int $id, SpesifikasiTarget $target): BaseBuilder
+    {
+        $snapshot = $this->db->table($this->jenis->tabelPenerima()->value)->select('nip')->where($this->jenis->kolomId(), $id);
+        $b        = $this->db->table('pegawai peg')->groupStart()->where('peg.status', 1)->orWhereIn('peg.nip', $snapshot)->groupEnd();
+
+        return $target->kecuali === [] ? $b : $b->whereNotIn('peg.nip', $target->kecuali);
+    }
+
+    /**
+     * @param array<string, mixed> $r baris yang memuat kolom id dan target
+     */
+    private function penerimaKah(array $r, bool $snapshot, string $nip): bool
+    {
+        if ($snapshot) {
+            return true;
+        }
+
+        $target = $this->targetLangsung($r);
+
+        return $target !== null && $this->penerimaLangsung((int) $r[$this->jenis->kolomId()], $target)->where('peg.nip', $nip)->countAllResults() > 0;
+    }
+
+    /**
+     * @param array<string, mixed> $r baris yang memuat kolom id dan target
+     */
+    private function jumlahLangsung(array $r): ?int
+    {
+        $target = $this->targetLangsung($r);
+
+        return $target === null ? null : (int) $this->penerimaLangsung((int) $r[$this->jenis->kolomId()], $target)->countAllResults();
+    }
+
     private function hitungPenerima(int $id): int
     {
-        return (int) $this->db->table($this->jenis->tabelPenerima()->value)->where($this->jenis->kolomId(), $id)->countAllResults();
+        return $this->jumlahLangsung($this->ambil($id)) ?? (int) $this->db->table($this->jenis->tabelPenerima()->value)->where($this->jenis->kolomId(), $id)->countAllResults();
     }
 
     /**
