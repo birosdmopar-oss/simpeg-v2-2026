@@ -44,7 +44,7 @@ final class RekapRespons
     /**
      * @param array<string, mixed> $query `q`, `page`, `per_page`
      *
-     * @return array{kolom: list<array{id: string, label: string, tipe: string}>, items: list<array<string, mixed>>, total: int, page: int, per_page: int}
+     * @return array{judul_form: string, kolom: list<array{id: string, label: string, tipe: string}>, items: list<array<string, mixed>>, total: int, page: int, per_page: int}
      */
     public function halaman(AuthContext $auth, int $idForm, array $query): array
     {
@@ -58,11 +58,12 @@ final class RekapRespons
         $rows    = $b->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
 
         return [
-            'kolom'    => self::kolom($skema),
-            'items'    => array_map(fn (array $r): array => $this->baris($r, $skema), $rows),
-            'total'    => $total,
-            'page'     => $page,
-            'per_page' => $perPage,
+            'judul_form' => (string) $this->db->table('form_digital')->select('judul_form')->where('id_form_digital', $idForm)->get()->getRow('judul_form'),
+            'kolom'      => self::kolom($skema),
+            'items'      => array_map(fn (array $r): array => $this->baris($r, $skema), $rows),
+            'total'      => $total,
+            'page'       => $page,
+            'per_page'   => $perPage,
         ];
     }
 

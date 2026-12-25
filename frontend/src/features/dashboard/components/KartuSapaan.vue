@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * Kartu sapaan Beranda (CR-343; Figma Opsi 4 "Card · Sapaan" `3179:224567`): kartu navy dengan dua lingkaran dekor, chip
- * peran, ikon sapaan, lalu teks sapaan. Teks tetap teks `main` ("Selamat datang, …" + "Anda masuk sebagai …");
+ * peran, ikon sapaan, lalu teks sapaan. Teks "Selamat datang, …" + "Anda masuk sebagai …" memuat nama, nama role, dan nama
+ * satker, bukan username/kode (CR-390);
  * `data-testid="home-role"` dipertahankan (MTC-001). `ringkas` = varian pendek selebar halaman untuk keluarga admin
  * (frame admin tidak punya kartu sapaan).
  */
@@ -36,12 +37,12 @@ const auth = useAuthStore()
 
     <div class="relative flex min-w-0 flex-col gap-0.5">
       <h1 class="break-words font-semibold tracking-[-0.45px]" :class="ringkas ? 'text-[1.375rem] leading-[1.875rem]' : 'text-[1.75rem] leading-[1.875rem]'">
-        Selamat datang, {{ auth.user?.username }}
+        Selamat datang, {{ auth.user?.name || auth.user?.username }}
       </h1>
       <p class="text-[0.8125rem] leading-5 tracking-[-0.05px] text-white/80">
         Anda masuk sebagai
-        <span class="font-medium text-white" data-testid="home-role">{{ auth.role ? `${auth.role} — ${ROLE_LABELS[auth.role]}` : '' }}</span>
-        <template v-if="auth.user?.id_satker"> · Satker {{ auth.user.id_satker }}</template>
+        <span class="font-medium text-white" data-testid="home-role">{{ auth.role ? ROLE_LABELS[auth.role] : '' }}</span>
+        <template v-if="auth.user?.nama_satker"> · {{ auth.user.nama_satker }}</template>
       </p>
     </div>
   </section>

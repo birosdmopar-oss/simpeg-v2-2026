@@ -8,7 +8,9 @@ import {
   buildMasterSchema,
   fieldsMissingFromRow,
   formatDerivedName,
+  formatHariBerlaku,
   isManualOrder,
+  KOLOM_TAMBAHAN,
   MASTER_HTML_MAX_BYTES,
 } from '../schemas/master.schema'
 import type { MasterMeta } from '../types'
@@ -305,5 +307,18 @@ describe('formatDerivedName (G-03 *_desc legacy)', () => {
     expect(formatDerivedName('Kantor Pusat')).toBe('Kantor Pusat')
     expect(formatDerivedName('[rusak')).toBe('[rusak')
     expect(formatDerivedName('{"a":1}')).toBe('{"a":1}')
+  })
+})
+
+describe('kolom tambahan daftar master (CR-390, U-56)', () => {
+  it('hari berlaku: nomor hari → nama; kosong = setiap hari', () => {
+    expect(formatHariBerlaku('1,3')).toBe('Senin, Rabu')
+    expect(formatHariBerlaku('')).toBe('Setiap hari')
+  })
+
+  it('aturan lokasi menampilkan sasaran, pangkat menampilkan nama dan jenis', () => {
+    expect(KOLOM_TAMBAHAN['aturan-lokasi-presensi']!.map((k) => k.label)).toEqual(['Unit/Satker', 'Jenis Pegawai', 'Hari Berlaku', 'Keterangan'])
+    expect(KOLOM_TAMBAHAN.pangkat!.map((k) => k.label)).toEqual(['Pangkat', 'Jenis'])
+    expect(KOLOM_TAMBAHAN.pangkat![1]!.format!('2')).toBe('PNS')
   })
 })

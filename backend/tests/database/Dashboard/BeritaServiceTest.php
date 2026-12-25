@@ -331,6 +331,7 @@ final class BeritaServiceTest extends DatabaseTestCase
 
         $this->assertSame(2, $t['status']);
         $this->assertSame('Kurang lengkap', $t['alasan']);
+        $this->assertSame(['Kurang lengkap'], array_column($svc->kelola($this->satker3A, [])['items'], 'alasan'), 'penulis membaca alasannya di daftar (CR-390)');
         $row = $this->db->table('news')->where('id_news', $r['id'])->get()->getRowArray();
         $this->assertSame(1, (int) $row['show_notif'], 'pembuat role 3 diberi notifikasi juga saat ditolak');
         $this->assertNotNull($row['notif_date'], 'notif_date diisi juga saat tolak');

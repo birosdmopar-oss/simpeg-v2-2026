@@ -338,7 +338,7 @@ final class PenyesuaianTukinService
             return 'Bulan harus berformat YYYY-MM.';
         }
 
-        return $minimum && $nilai < self::BULAN_MINIMUM ? 'Bulan paling awal 2024-04.' : null;
+        return $minimum && $nilai < self::BULAN_MINIMUM ? 'Bulan paling awal April 2024.' : null;
     }
 
     /**

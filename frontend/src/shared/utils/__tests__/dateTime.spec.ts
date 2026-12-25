@@ -9,7 +9,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { API_DATETIME_FORMAT, formatApiDateTime, parseApiDateTime } from '../dateTime'
+import { API_DATETIME_FORMAT, formatApiDateTime, formatWaktuIndonesia, parseApiDateTime } from '../dateTime'
 
 const WIB: Intl.DateTimeFormatOptions = { ...API_DATETIME_FORMAT, timeZone: 'Asia/Jakarta' }
 
@@ -115,4 +115,13 @@ describe('formatApiDateTime', () => {
     expect(formatApiDateTime('2026-02-30 10:00:00')).toBeNull()
     expect(formatApiDateTime('bukan tanggal')).toBeNull()
   })
+})
+
+describe('formatWaktuIndonesia (CR-390)', () => {
+  it.each([
+    ['2026-12-25 07:57:10', '25 Desember 2026, 07:57'],
+    ['2026-12-25', '25 Desember 2026'],
+    ['', ''],
+    [null, ''],
+  ])('%s → %s', (nilai, hasil) => expect(formatWaktuIndonesia(nilai)).toBe(hasil))
 })

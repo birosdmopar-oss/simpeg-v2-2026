@@ -43,7 +43,7 @@ class LoginController extends ApiController
 
         return $this->respondSuccess([
             'batas_unggah_mb'    => service('webConfigService')->batasUnggahMb(),
-            'user'               => PenggunaModel::toPublic($result['user']),
+            'user'               => (new PenggunaModel())->untukSesi($result['user']),
             'access_token'       => $result['tokens']['access_token'],
             'access_expires_at'  => $result['tokens']['access_expires_at'],
             'refresh_expires_at' => $result['tokens']['refresh_expires_at'],

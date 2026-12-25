@@ -244,6 +244,42 @@ class PenggunaModel extends BaseAuditableModel
     }
 
     /**
+     * Nama satker per `id_satker` akun (CR-390): tampilan memakai nama, bukan kode. Satker yang tidak ditemukan tidak ikut.
+     *
+     * @param list<mixed> $idSatker
+     *
+     * @return array<string, string>
+     */
+    public function namaSatker(array $idSatker): array
+    {
+        $id = array_values(array_unique(array_filter(array_map(static fn (mixed $v): string => (string) $v, $idSatker), ctype_digit(...))));
+
+        if ($id === []) {
+            return [];
+        }
+
+        $nama = [];
+
+        foreach ($this->db->table('satker')->select('id_satker, satker')->whereIn('id_satker', $id)->get()->getResultArray() as $r) {
+            $nama[(string) $r['id_satker']] = (string) $r['satker'];
+        }
+
+        return $nama;
+    }
+
+    /**
+     * {@see self::toPublic()} + `nama_satker` untuk sesi (login, `auth/me`).
+     *
+     * @param array<string, mixed> $row
+     *
+     * @return array<string, mixed>
+     */
+    public function untukSesi(array $row): array
+    {
+        return self::toPublic($row) + ['nama_satker' => $this->namaSatker([$row['id_satker'] ?? null])[(string) ($row['id_satker'] ?? '')] ?? null];
+    }
+
+    /**
      * Penanda `must_change_password` = 1 (MAKE-020). MySQLi mengembalikan string; kolom tidak ada di baris = tidak.
      *
      * @param array<string, mixed> $row

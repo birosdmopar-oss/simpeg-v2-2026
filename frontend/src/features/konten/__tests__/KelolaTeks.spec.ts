@@ -79,6 +79,12 @@ describe('BeritaKelolaView', () => {
 
   beforeEach(() => s.berita.list.mockResolvedValue({ items: [baris], total: 1 }))
 
+  it('CR-390 (U-56): alasan penolakan tampil di daftar', async () => {
+    s.berita.list.mockResolvedValue({ items: [{ ...baris, status: '2', alasan: 'Judul kurang jelas' }], total: 1 })
+    const w = await pasang(BeritaKelolaView, 3)
+    expect(w.get('[data-testid="konten-berita-alasan-5"]').text()).toBe('Alasan: Judul kurang jelas')
+  })
+
   it('role 1 melihat Setujui/Tolak pada berita menunggu, lalu memanggil proses', async () => {
     s.berita.proses.mockResolvedValue(undefined)
     const w = await pasang(BeritaKelolaView, 1)

@@ -62,11 +62,11 @@ onMounted(() => {
       <!-- Keluarga admin: tanpa kartu sapaan (frame Opsi 4); sapaan + peran tetap terbaca pembaca layar. -->
       <template v-if="keluargaAdmin">
         <div class="sr-only" data-testid="beranda-sapaan">
-          <h1>Selamat datang, {{ auth.user?.username }}</h1>
+          <h1>Selamat datang, {{ auth.user?.name || auth.user?.username }}</h1>
           <p>
             Anda masuk sebagai
-            <span data-testid="home-role">{{ auth.role ? `${auth.role} — ${ROLE_LABELS[auth.role]}` : '' }}</span>
-            <template v-if="auth.user?.id_satker"> · Satker {{ auth.user.id_satker }}</template>
+            <span data-testid="home-role">{{ auth.role ? ROLE_LABELS[auth.role] : '' }}</span>
+            <template v-if="auth.user?.nama_satker"> · {{ auth.user.nama_satker }}</template>
           </p>
         </div>
         <BannerCarousel v-if="KONTEN_BERANDA_AKTIF" />

@@ -36,6 +36,7 @@ export function mapBerita(r: BeritaKelolaRowApi): BeritaKelolaRow {
     penulis: r.penulis ?? '',
     publish_at: r.publish_at ?? '',
     ada_lampiran: r.ada_lampiran === true,
+    ...(r.alasan ? { alasan: r.alasan } : {}),
     status: (['0', '1', '2', '10'].includes(s) ? s : '0') as StatusBerita,
   }
 }

@@ -28,7 +28,7 @@ import ThreadTiket from '../components/ThreadTiket.vue'
 import TiketBaruDialog from '../components/TiketBaruDialog.vue'
 import { BACA_BAWAAN_ANTREAN, HALO_PEMBUAT_TIKET_ROLES, RUANG_LAUNCHER_CLASS, TAB_ANTREAN, TEKS_GALAT_TIKET } from '../constants'
 import { bisaEkspor, haloState, muatPetugasSaya, petugasAktif } from '../stores/haloSimpeg'
-import { bukaTiket, daftarAntrean, daftarSaya, tutupPanel, type DaftarTiket as Daftar } from '../stores/tiket'
+import { bukaTiket, daftarAntrean, daftarSaya, detailTiket, tutupPanel, type DaftarTiket as Daftar } from '../stores/tiket'
 import type { TiketDetail } from '../types'
 
 const props = defineProps<{ idTiket: number | null; idTidakSah: boolean }>()
@@ -146,6 +146,15 @@ watch(
     else void bukaTiket(id)
     const [idSebelum, tidakSahSebelum] = sebelum ?? [null, false]
     if (id === null && !isDesktop.value && (idSebelum !== null || tidakSahSebelum)) void fokusSesudahKembali(idSebelum)
+  },
+  { immediate: true },
+)
+
+/** CR-390 (U-53): tiket antrean yang dibuka lewat alamat langsung (tanpa `?tab`) menampilkan tab Antrean, bukan Tiket Saya. */
+watch(
+  () => petugasAktif.value && props.idTiket !== null && detailTiket.detail?.id === props.idTiket && detailTiket.detail.sebagai_petugas && route.query.tab === undefined,
+  (perlu) => {
+    if (perlu) void router.replace({ name: 'halo-tiket', params: { id: props.idTiket }, query: { tab: TAB_ANTREAN } })
   },
   { immediate: true },
 )

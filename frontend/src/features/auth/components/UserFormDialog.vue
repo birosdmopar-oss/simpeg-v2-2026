@@ -53,7 +53,7 @@ const roleOptions = computed(() =>
       (code) =>
         auth.role === Role.SUPER_ADMIN || (UL_PEGAWAI as readonly number[]).includes(code) || code === props.user?.user_level,
     )
-    .map((code) => ({ value: code, label: `${code} — ${ROLE_LABELS[code]}` })),
+    .map((code) => ({ value: code, label: ROLE_LABELS[code] })),
 )
 
 /** Admin Satker mengedit akunnya sendiri: role dikunci (backend menolak perubahan role akun sendiri). */

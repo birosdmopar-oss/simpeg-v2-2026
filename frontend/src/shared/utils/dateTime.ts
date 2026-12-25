@@ -98,3 +98,12 @@ export function formatTanggalIndonesia(value: string | null | undefined): string
   const d = new Date(`${value.slice(0, 10)}T00:00:00`)
   return Number.isNaN(d.getTime()) ? value : d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
 }
+
+/**
+ * Stempel waktu yang sudah WIB dari server (`YYYY-MM-DD HH:mm[:ss]`) → "25 Desember 2026, 07:57", tanpa geser zona (CR-390).
+ * Tanpa jam → tanggal saja; tidak terbaca → teks apa adanya.
+ */
+export function formatWaktuIndonesia(value: string | null | undefined): string {
+  const jam = /^\d{4}-\d{2}-\d{2}[ T](\d{2}:\d{2})/.exec(value ?? '')?.[1]
+  return jam ? `${formatTanggalIndonesia(value)}, ${jam}` : formatTanggalIndonesia(value)
+}

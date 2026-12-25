@@ -358,7 +358,7 @@ final class PusatNotifikasiService
 
     /**
      * @param array<string, mixed> $query bulan=YYYY-MM (12 bulan terakhir [K], bawaan bulan ini), page, per_page; CR-296:
-     *                                    jenis, status (Disetujui|Ditolak|Revisi), unit|satker (role 1/3, lingkup proses),
+     *                                    jenis, status (Disetujui|Ditolak|Revisi|Ditangguhkan), unit|satker (role 1/3, lingkup proses),
      *                                    tgl_mulai + tgl_akhir (YYYY-MM-DD, ≤ 366 hari; menggantikan bulan bila diisi)
      *
      * @return array{bulan: string, pilihan_bulan: list<string>, items: list<array<string, mixed>>, total: int, page: int, per_page: int, jumlah_per_jenis: array<string, int>, opsi_jenis: list<array{kode: string, label: string}>, opsi_lingkup: list<array<string, mixed>>}
@@ -417,7 +417,7 @@ final class PusatNotifikasiService
             $status = $q->string('status');
 
             if (! in_array($status, HistoriApproval::STATUS, true)) {
-                throw ValidationException::forField('status', 'Status harus Disetujui, Ditolak, atau Revisi.');
+                throw ValidationException::forField('status', 'Status harus Disetujui, Ditolak, Revisi, atau Ditangguhkan.');
             }
 
             $saring['status'] = $status;

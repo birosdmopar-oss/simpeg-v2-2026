@@ -19,6 +19,7 @@ import { describeApiError, pesanGalatPermintaan, splitValidationErrors } from '@
 import { FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
 import { fokusGalat, useGalatForm } from '@/shared/composables/useGalatForm'
 import { UiButton, UiContentSkeleton, UiFileField, UiFormDialog, UiNotice, UiSelect, UiTextField } from '@/shared/ui'
+import { formatTanggalIndonesia } from '@/shared/utils/dateTime'
 
 import { useHitungMker } from '../composables/useHitungMker'
 import { KOLOM_BERKAS_PMK, pmkService } from '../services/pmk.service'
@@ -176,7 +177,7 @@ const pesan = (k: string): string | undefined => errors.value[k] || kalkulator.g
       <PegawaiPicker v-if="admin && !edit" :class="FORM_WIDE_CLASS" :nip="isian.nip" :error="errors.nip" @pilih="onPilihPegawai" />
       <UiNotice v-if="opsi && !bisaDiisi" appearance="v5" tone="warning" :class="FORM_WIDE_CLASS" data-testid="pmk-tidak-bisa">PMK hanya dapat diajukan oleh PNS.</UiNotice>
       <UiNotice v-if="opsi && opsi.tmt_cpns" appearance="v5" tone="info" :class="FORM_WIDE_CLASS" data-testid="pmk-tmt-cpns">
-        TMT CPNS: {{ opsi.tmt_cpns }}. Tanggal awal PMK harus sebelum TMT CPNS.
+        TMT CPNS: {{ formatTanggalIndonesia(opsi.tmt_cpns) }}. Tanggal awal PMK harus sebelum TMT CPNS.
       </UiNotice>
 
       <!-- CR-389 (U-49): pemilih pegawai tetap terpasang selama opsi dimuat, jadi nama yang dipilih tidak hilang. -->

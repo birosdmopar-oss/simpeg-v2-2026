@@ -87,6 +87,7 @@ final class FormDigitalResponsTest extends DatabaseTestCase
         $data = $this->json($this->asUser($this->admin)->get("api/v1/form-digital/{$id}/respons"))['data'];
 
         $this->assertSame(['nama', 'minat', 'bukti'], array_column($data['kolom'], 'id'));
+        $this->assertSame($this->db->table('form_digital')->select('judul_form')->where('id_form_digital', $id)->get()->getRow('judul_form'), $data['judul_form'] ?? null, 'judul form ikut (CR-390)');
         $this->assertSame(2, $data['total']);
         $this->assertSame([$a, $b], array_column($data['items'], 'nip'));
         $this->assertSame(['nama' => 'Ani', 'minat' => '', 'bukti' => ''], $data['items'][0]['jawaban']);

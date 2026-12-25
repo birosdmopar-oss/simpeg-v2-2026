@@ -358,11 +358,11 @@ describe('Detail History — hanya-baca', () => {
     expect(wrapper.find('[data-testid="detail-approval-setujui"]').exists()).toBe(false)
   })
 
-  it('"Kembali ke History Approval" → daftar histori; judul/breadcrumb Detail Pengajuan', async () => {
+  it('"Kembali ke Histori Approval" → daftar histori; judul/breadcrumb Detail Pengajuan', async () => {
     detailJawab = RIWAYAT_FINAL()
     const { wrapper, router } = await pasang('/notifikasi/histori-approval/pendidikan/123')
     expect(wrapper.text()).toContain('Detail Pengajuan')
-    expect(wrapper.get('[data-testid="detail-approval-kembali"]').text()).toBe('Kembali ke History Approval')
+    expect(wrapper.get('[data-testid="detail-approval-kembali"]').text()).toBe('Kembali ke Histori Approval')
     await wrapper.get('[data-testid="detail-approval-kembali"]').trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.name).toBe('notifikasi-histori-approval')

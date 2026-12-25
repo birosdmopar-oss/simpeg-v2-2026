@@ -84,7 +84,7 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
     :tahan="busy"
     :open="open"
     :title="`${edit ? 'Ubah' : 'Tambah'} Perpanjangan`"
-    :description="`Perpanjangan untuk Tugas Belajar ${induk.nama ?? induk.nip}.`"
+    :description="`Perpanjangan untuk Tugas Belajar ${induk.nama ?? induk.nip}`.replace(/\.?$/, '.')"
     testid="tb-perpanjangan-dialog"
     @update:open="(v) => (v ? emit('update:open', true) : tutup())"
   >

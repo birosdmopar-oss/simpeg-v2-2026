@@ -6,6 +6,7 @@ namespace App\Libraries\Layanan\Cuti;
 
 use App\Exceptions\NotFoundException;
 use App\Interfaces\Layanan\TokenSuratCutiInterface;
+use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use App\Libraries\Presensi\SlipGaji\TokenQr;
 use CodeIgniter\Database\BaseConnection;
 use DateTimeImmutable;
@@ -123,7 +124,7 @@ final class VerifikasiSuratCutiService
             return null;
         }
 
-        return (new DateTimeImmutable($utc, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Asia/Jakarta'))->format('Y-m-d H:i') . ' WIB';
+        return TanggalBisnis::formatIndonesiaJam(new DateTimeImmutable($utc, new DateTimeZone('UTC'))) . ' WIB';
     }
 
     private function teks(mixed $nilai): ?string

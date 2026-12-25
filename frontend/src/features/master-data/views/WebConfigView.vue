@@ -171,7 +171,7 @@ const TH = 'whitespace-nowrap px-4 py-3 text-[0.75rem] font-semibold uppercase l
           tabindex="-1"
           class="rounded-v5-sm text-[1.375rem] font-semibold leading-[1.875rem] tracking-[-0.3px] text-v5-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
         >
-          Web Config
+          Konfigurasi Web
         </h1>
         <p class="mt-0.5 max-w-3xl text-[0.8125rem] leading-5 text-v5-text-secondary">
           Parameter sistem (identitas instansi, kop PDF, tarif potongan tukin, uang makan, dll.). Perubahan langsung dipakai

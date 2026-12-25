@@ -145,8 +145,10 @@ class UserService
         /** @var list<array<string, mixed>> $rows */
         $rows = $builder->orderBy($sort, $order)->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
 
+        $namaSatker = $this->pengguna->namaSatker(array_column($rows, 'id_satker'));
+
         return [
-            'items'    => array_map([PenggunaModel::class, 'toPublic'], $rows),
+            'items'    => array_map(static fn (array $r): array => PenggunaModel::toPublic($r) + ['nama_satker' => $namaSatker[(string) ($r['id_satker'] ?? '')] ?? null], $rows),
             'total'    => $total,
             'page'     => $page,
             'per_page' => $perPage,

@@ -745,6 +745,18 @@ describe('tab Antrean petugas (B3)', () => {
 })
 
 describe('thread sisi petugas (B3)', () => {
+  it.each([
+    ['tiket antrean', detailPetugas.data as TiketDetail, 'antrean'],
+    ['tiket milik sendiri', DETAIL, undefined],
+  ])('CR-390 (U-53): %s dibuka lewat alamat langsung → tab yang sesuai', async (_nama, detail, tab) => {
+    svc.petugas.saya.mockResolvedValue({ petugas: true, aktif: true, kategori: [], bisa_ekspor: false })
+    svc.tiket.detail.mockResolvedValue({ ...detail, belum_dibaca: false })
+    const { router } = await pasang({ idTiket: detail.id })
+    await flushPromises()
+    expect(router.currentRoute.value.query.tab).toBe(tab)
+    expect(router.currentRoute.value.params.id).toBe(String(detail.id))
+  })
+
   const pelapor = () => [...document.querySelectorAll('[data-testid="halo-data-pelapor"] dl > div')].map((d) => [d.querySelector('dt')?.textContent, d.querySelector('dd')?.textContent])
 
   it.each([true, false])('CR-368: tombol "Data pelapor" membuka panel nama, NIP, jabatan, unit kerja (desktop: %s); pemilik tanpa tombol', async (lebar) => {

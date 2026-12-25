@@ -30,7 +30,7 @@ import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { resetSesiKonten } from '@/features/konten'
 import { kontenService } from '@/features/konten/services/konten.service'
 import { resetAntreanDialog } from '@/shared/composables/antreanDialog'
-import { Role, type RoleCode, type User } from '@/features/auth/types'
+import { Role, ROLE_LABELS, type RoleCode, type User } from '@/features/auth/types'
 import router from '@/router'
 
 import { berandaService } from '../services/beranda.service'
@@ -163,7 +163,7 @@ describe('HomeView — keluarga admin', () => {
 
     expect(wrapper.find('[data-testid="beranda-admin"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="beranda-pegawai"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="home-role"]').text()).toContain(`${role} — `)
+    expect(wrapper.get('[data-testid="home-role"]').text()).toBe(ROLE_LABELS[role])
   })
 
   it('mode donut: donut komposisi (jenis pegawai) + tile status hari ini saja', async () => {
@@ -391,7 +391,7 @@ describe('HomeView — keluarga pegawai & galat', () => {
     const wrapper = await mountAs(Role.SUPER_ADMIN)
 
     expect(wrapper.get('[role="alert"]').text()).toBe('Server sedang bermasalah.')
-    expect(wrapper.get('[data-testid="home-role"]').text()).toContain('1 — ')
+    expect(wrapper.get('[data-testid="home-role"]').text()).toBe('Super Admin')
     expect(wrapper.find('[data-testid="beranda-admin"]').exists()).toBe(false)
   })
 })

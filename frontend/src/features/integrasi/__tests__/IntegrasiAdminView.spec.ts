@@ -195,7 +195,7 @@ describe('IntegrasiAdminView — log integrasi', () => {
     vi.mocked(logIntegrasiService.list).mockRejectedValue(apiError(403, 'Akses ditolak.'))
     const wrapper = await mountView()
 
-    expect(wrapper.get('[role="alert"]').text()).toBe('Akses ditolak.')
+    expect(wrapper.get('[data-testid="integrasi-galat"] [role="alert"]').text()).toContain('Akses ditolak.')
     // CR-267: sesudah galat muat, teks kosong tidak lagi ditampilkan (dulu dikunci tampil).
     expect(wrapper.text()).not.toContain('Belum ada log integrasi yang cocok.')
   })
@@ -204,7 +204,7 @@ describe('IntegrasiAdminView — log integrasi', () => {
     vi.mocked(logIntegrasiService.list).mockRejectedValue(apiError(422, 'Parameter daftar tidak valid.', { tanggal_selesai: ['Tanggal selesai tidak boleh sebelum tanggal mulai.'] }))
     const wrapper = await mountView()
 
-    expect(wrapper.get('[role="alert"]').text()).toContain('Filter tidak valid')
+    expect(wrapper.get('[data-testid="integrasi-galat"]').text()).toContain('Filter tidak valid')
     expect(wrapper.get('[data-testid="integrasi-filter-selesai"]').text()).toContain('Tanggal selesai tidak boleh sebelum tanggal mulai.')
   })
 })

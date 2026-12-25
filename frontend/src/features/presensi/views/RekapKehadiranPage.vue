@@ -115,8 +115,8 @@ const TH = 'border-b border-v5-border-subtle !bg-slate-50 text-[0.75rem] font-no
           <!-- CR-212: dua varian berformat sama → satu tombol "Ekspor" ber-menu; teks varian lama dipertahankan isinya. -->
           <UiExportMenu
             :formats="[
-              { key: 'xlsx', id: 'ringkas', isi: 'Ringkas, seluruh lingkup' },
-              { key: 'xlsx', id: 'harian', isi: 'Harian, seluruh lingkup' },
+              { key: 'xlsx', id: 'ringkas', label: 'Excel ringkas (.xlsx), seluruh lingkup' },
+              { key: 'xlsx', id: 'harian', label: 'Excel harian (.xlsx), seluruh lingkup' },
             ]"
             :loading="sedangUnduh !== ''"
             testid="rekap-kehadiran-ekspor"
@@ -193,7 +193,7 @@ const TH = 'border-b border-v5-border-subtle !bg-slate-50 text-[0.75rem] font-no
 
         <div class="flex shrink-0 flex-wrap items-center justify-between gap-3 px-5 py-3">
           <p class="text-[0.75rem] leading-4 text-v5-text-muted" data-testid="rekap-kehadiran-catatan-tb">
-            Kolom TB adalah tambahan v2: jumlah hari tugas belajar, informasi saja, dan tidak mengurangi kolom lain.
+            Kolom TB berisi jumlah hari tugas belajar. Hanya informasi, tidak mengurangi kolom lain.
           </p>
           <div class="flex items-center gap-2">
             <span class="text-[0.75rem] leading-4 text-v5-text-muted">Baris per halaman</span>

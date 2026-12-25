@@ -68,7 +68,7 @@ const roleFilter = ref<RoleCode | ''>('')
 const statusFilter = ref<'0' | '1' | ''>('')
 
 /** Opsi filter dropdown custom (UiSelect, AGENTS.md bagian 3); opsi kosong = "Semua ..." lewat `clearable`. */
-const roleFilterOptions = Object.entries(ROLE_LABELS).map(([code, label]) => ({ value: Number(code), label: `${code} — ${label}` }))
+const roleFilterOptions = Object.entries(ROLE_LABELS).map(([code, label]) => ({ value: Number(code), label }))
 const statusFilterOptions = [
   { value: '1', label: 'Aktif' },
   { value: '0', label: 'Tidak Aktif' },
@@ -320,7 +320,7 @@ const TH = 'whitespace-nowrap px-4 py-3 text-[0.75rem] font-semibold uppercase l
       <template #header>
         <h1 ref="judul" tabindex="-1" class="rounded-v5-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary text-[1.375rem] font-semibold leading-[1.875rem] tracking-[-0.3px] text-v5-text">Manajemen Akun</h1>
         <p class="mt-0.5 text-[0.8125rem] leading-5 text-v5-text-secondary" data-testid="users-subtitle">
-          {{ auth.role === Role.ADMIN_SATKER ? `Akun di satker ${auth.user?.id_satker ?? ''}` : 'Seluruh akun pengguna' }}
+          {{ auth.role === Role.ADMIN_SATKER ? `Akun di ${auth.user?.nama_satker ?? `satker ${auth.user?.id_satker ?? ''}`}` : 'Seluruh akun pengguna' }}
         </p>
       </template>
       <template #actions>
@@ -409,15 +409,15 @@ const TH = 'whitespace-nowrap px-4 py-3 text-[0.75rem] font-semibold uppercase l
             <tr v-for="u in items" :key="u.id_pengguna" class="group hover:bg-slate-50" :data-testid="`user-row-${u.id_pengguna}`">
               <td class="whitespace-nowrap px-4 py-4 font-medium text-v5-text">{{ u.username }}</td>
               <td class="px-4 py-4 text-v5-text">{{ u.name ?? '—' }}</td>
-              <td class="whitespace-nowrap px-4 py-4 font-mono text-[0.8125rem] text-v5-text-secondary">{{ u.nip ?? '—' }}</td>
-              <td class="px-4 py-4 text-v5-text">{{ u.user_level }} — {{ ROLE_LABELS[u.user_level] }}</td>
+              <td class="whitespace-nowrap px-4 py-4 tabular-nums text-v5-text-secondary">{{ u.nip ?? '—' }}</td>
+              <td class="px-4 py-4 text-v5-text">{{ ROLE_LABELS[u.user_level] }}</td>
               <td class="px-4 py-4">
                 <UiBadge :tone="u.status === '1' ? 'success' : 'neutral'" dot data-testid="user-status-badge">
                   {{ u.status === '1' ? 'Aktif' : 'Tidak Aktif' }}
                 </UiBadge>
               </td>
               <td class="whitespace-nowrap px-4 py-4 text-v5-text-secondary">{{ formatDate(u.last_login_at) }}</td>
-              <td class="px-4 py-4 text-v5-text-secondary">{{ u.id_satker ?? '—' }}</td>
+              <td class="px-4 py-4 text-v5-text-secondary">{{ u.nama_satker ?? u.id_satker ?? '—' }}</td>
               <td
                 class="sticky right-0 z-10 bg-white px-4 py-4 group-hover:bg-slate-50"
                 :class="{ 'shadow-sticky-end': actionsShadow }"

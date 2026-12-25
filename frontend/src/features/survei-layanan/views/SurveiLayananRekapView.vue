@@ -13,15 +13,18 @@ import { UiBadge, UiButton, UiCard, UiExportMenu, UiSearchInput, UiSelect, UiSta
 import { useMuatDaftar } from '@/shared/composables/useMuatDaftar'
 
 import { surveiLayananService } from '../services/surveiLayanan.service'
+import { formatTanggalIndonesia, formatWaktuIndonesia } from '@/shared/utils/dateTime'
 import { LABEL_RATING, type BarisSkl, type QuerySkl, type RingkasanSkl } from '../types'
 
 const JENIS: SelectOption[] = [
   { value: '1', label: 'Cuti' },
-  { value: '2', label: 'KARIS/KARSU' },
-  { value: '3', label: 'KARPEG' },
+  { value: '2', label: 'Karis/Karsu' },
+  { value: '3', label: 'Kartu Pegawai' },
   { value: '4', label: 'Tugas Belajar' },
   { value: '5', label: 'Izin Belajar' },
 ]
+/** CR-390: nama layanan sama dengan pilihan saringan (master menyimpan kode KARPEG/KARISKARSU). */
+const namaJenis = (kode: number, cadangan: string): string => JENIS.find((j) => j.value === String(kode))?.label ?? cadangan
 /** Nada lencana Rating (Figma E-05): 5 hijau, 4 biru, 3 kuning, 2–1 merah. */
 const NADA_RATING: Record<number, 'success' | 'info' | 'warning' | 'danger'> = { 5: 'success', 4: 'info', 3: 'warning', 2: 'danger', 1: 'danger' }
 const TILE = 'rounded-v5-lg border border-v5-border-subtle bg-white/70 p-3'
@@ -133,14 +136,14 @@ onMounted(() => {
 
       <p class="px-5 pt-2 text-[0.875rem] leading-[1.375rem] text-v5-text-secondary">
         Penilaian pegawai atas layanan kepegawaian yang telah selesai.
-        <template v-if="ringkasan">Periode ringkasan {{ ringkasan.periode.dari }} s.d. {{ ringkasan.periode.sampai }}.</template>
+        <template v-if="ringkasan">Periode ringkasan {{ formatTanggalIndonesia(ringkasan.periode.dari) }} s.d. {{ formatTanggalIndonesia(ringkasan.periode.sampai) }}.</template>
       </p>
 
       <p v-if="error && dimuat" class="mx-5 mt-3 rounded-v5-md bg-danger-soft px-3 py-2 text-[0.8125rem] text-danger-strong" role="alert">{{ error }}</p>
 
       <div v-if="ringkasan" class="grid gap-3 px-5 pt-3 sm:grid-cols-3 lg:grid-cols-6" data-testid="skl-ringkasan">
         <div v-for="j in ringkasan.per_jenis" :key="j.jenis_rwy" :class="TILE" :data-testid="`skl-ringkasan-${j.jenis_rwy}`">
-          <p class="text-[0.75rem] leading-4 text-v5-text-secondary">{{ j.jenis_layanan }}</p>
+          <p class="text-[0.75rem] leading-4 text-v5-text-secondary">{{ namaJenis(j.jenis_rwy, j.jenis_layanan) }}</p>
           <p class="text-[1.375rem] font-semibold leading-7 tracking-[-0.3px] text-v5-text">{{ j.rata_rata === null ? '—' : j.rata_rata.toFixed(1) }}</p>
           <p class="text-[0.75rem] leading-4 text-v5-text-muted">{{ j.jumlah }} penilaian</p>
         </div>
@@ -189,13 +192,13 @@ onMounted(() => {
           </thead>
           <tbody class="divide-y divide-v5-border-subtle">
             <tr v-for="row in items" :key="row.id" class="hover:bg-slate-50" :data-testid="`skl-row-${row.id}`">
-              <td class="px-6 py-3 text-v5-text">{{ row.jenis_layanan }}</td>
+              <td class="px-6 py-3 text-v5-text">{{ namaJenis(row.jenis_rwy, row.jenis_layanan) }}</td>
               <td class="whitespace-nowrap px-6 py-3 text-v5-text-secondary">{{ row.nip }}</td>
               <td class="px-6 py-3 text-v5-text">{{ row.nama }}</td>
               <td class="px-6 py-3 text-v5-text-secondary">{{ row.unit || '—' }}</td>
               <td class="px-6 py-3 text-v5-text-secondary">{{ row.satker || '—' }}</td>
               <td class="whitespace-pre-line px-6 py-3 text-v5-text-secondary">{{ row.kritik_saran || '—' }}</td>
-              <td class="whitespace-nowrap px-6 py-3 text-v5-text-secondary">{{ row.dinilai_at }}</td>
+              <td class="whitespace-nowrap px-6 py-3 text-v5-text-secondary">{{ formatWaktuIndonesia(row.dinilai_at) }}</td>
               <td class="whitespace-nowrap px-6 py-3">
                 <UiBadge :tone="NADA_RATING[row.rate] ?? 'neutral'" dot>{{ row.rate }} — {{ LABEL_RATING[row.rate] }}</UiBadge>
               </td>

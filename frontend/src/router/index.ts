@@ -123,7 +123,7 @@ const semuaRute: RouteRecordRaw[] = [
     path: '/web-config',
     name: 'web-config',
     component: () => import('@/features/master-data/views/WebConfigPage.vue'),
-    meta: { roles: MASTER_DATA_ROLES, title: 'Web Config' },
+    meta: { roles: MASTER_DATA_ROLES, title: 'Konfigurasi Web' },
   },
   // Modul B (Fase 3): route per workstream — WS-2 di routes.pegawai.ts, WS-1 di routes.riwayat.ts.
   ...pegawaiRoutes,

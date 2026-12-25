@@ -438,6 +438,10 @@ final class PusatNotifikasiTest extends DatabaseTestCase
         $this->assertSame(["cuti:{$pyb}"], array_column($tolak['items'], 'id'), 'PyB: status_pyb, bukan status_al');
 
         $this->assertSame(0, $this->json($this->asRole(Role::PEGAWAI)->get($url, ['status' => 'Revisi', 'jenis' => 'cuti']))['data']['total']);
+
+        $tangguh = $this->asRole(Role::PEGAWAI)->get($url, ['status' => 'Ditangguhkan']);
+        $tangguh->assertStatus(200);
+        $this->assertSame(["cuti:{$tund}"], array_column($this->json($tangguh)['data']['items'], 'id'), 'CR-390: Ditangguhkan bisa disaring');
     }
 
     /** CR-391 (P-B): histori cuti dan LKH role 2 memuat penyetuju dan alasan tahap yang ditampilkan. */

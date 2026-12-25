@@ -51,7 +51,7 @@ import MasterFormDialog from '../components/MasterFormDialog.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import { useCascadeOptions } from '../composables/useCascadeOptions'
 import { kelompokkanMaster } from '../masterGroups'
-import { ancestorChain, formatDerivedName, isManualOrder } from '../schemas/master.schema'
+import { ancestorChain, formatDerivedName, isManualOrder, KOLOM_TAMBAHAN } from '../schemas/master.schema'
 import { masterService } from '../services/master.service'
 import type { MasterFieldMeta, MasterMeta, MasterOption, MasterRow, MasterStatus } from '../types'
 
@@ -264,6 +264,13 @@ function nameOf(row: MasterRow): string {
   const name = String(row[meta.value.name_field] ?? '')
   // Nama turunan (G-03 aturan lokasi presensi): `*_desc` legacy berupa JSON array nama → tampil "A, B".
   return meta.value.name_required === false ? formatDerivedName(name) : name
+}
+
+const kolomTambahan = computed(() => KOLOM_TAMBAHAN[activeKey.value] ?? [])
+
+function nilaiTambahan(row: MasterRow, kolom: (typeof kolomTambahan.value)[number]): string {
+  const v = String(row[kolom.key] ?? '')
+  return (kolom.format ? kolom.format(v) : v) || '—'
 }
 
 async function loadMeta(): Promise<void> {
@@ -758,6 +765,7 @@ onMounted(() => {
                   <th :class="[thSticky, TH]">Kode</th>
                   <th :class="[thSticky, TH]">{{ meta.name_label }}</th>
                   <th v-if="meta.parent" :class="[thSticky, TH]">{{ metas.find((m) => m.key === meta?.parent?.entity)?.label ?? 'Induk' }}</th>
+                  <th v-for="k in kolomTambahan" :key="k.key" :class="[thSticky, TH]">{{ k.label }}</th>
                   <th :class="[thSticky, TH]">Status</th>
                   <th
                     :class="[TH, 'sticky right-0 top-0 z-30 bg-slate-50 text-right', { 'shadow-sticky-end': actionsShadow }]"
@@ -773,6 +781,7 @@ onMounted(() => {
                   <td class="whitespace-nowrap px-4 py-4 font-mono text-[0.8125rem] text-v5-text-secondary">{{ idOf(row) }}</td>
                   <td class="px-4 py-4 font-medium text-v5-text">{{ nameOf(row) }}</td>
                   <td v-if="meta.parent" class="px-4 py-4 text-v5-text-secondary">{{ row.parent_nama ?? '—' }}</td>
+                  <td v-for="k in kolomTambahan" :key="k.key" class="max-w-xs break-words px-4 py-4 text-v5-text-secondary" :data-kolom="k.key">{{ nilaiTambahan(row, k) }}</td>
                   <td class="px-4 py-4">
                     <StatusBadge :status="row.status ?? '1'" />
                   </td>

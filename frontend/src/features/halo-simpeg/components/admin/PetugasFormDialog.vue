@@ -203,7 +203,7 @@ async function onSubmit(): Promise<void> {
         label="Akun Petugas"
         type="text"
         required
-        placeholder="Ketik minimal 2 huruf nama, NIP, atau username"
+        placeholder="Ketik minimal 2 huruf nama atau NIP"
         :suggestions="saran"
         :saring-lokal="false"
         :state="err('id_user') ? 'error' : 'default'"

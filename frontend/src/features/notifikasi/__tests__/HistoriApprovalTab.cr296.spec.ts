@@ -71,6 +71,14 @@ describe('HistoriApprovalTab CR-296 — kategori', () => {
 })
 
 describe('HistoriApprovalTab CR-296 — saringan draf', () => {
+  it('CR-390 (U-47): saringan Status memuat Ditangguhkan', async () => {
+    const { wrapper } = await pasang()
+    await pilih(wrapper, 'histori-status', 'Ditangguhkan')
+    await wrapper.get('[data-testid="histori-terapkan"]').trigger('click')
+    await flushPromises()
+    expect(histori.mock.lastCall?.[0]).toMatchObject({ status: 'Ditangguhkan' })
+  })
+
   it('Status & Unit/Satker baru berlaku setelah Terapkan; chip tampil; × chip menghapus saringan', async () => {
     const { wrapper, router } = await pasang()
     await pilih(wrapper, 'histori-status', 'Ditolak')

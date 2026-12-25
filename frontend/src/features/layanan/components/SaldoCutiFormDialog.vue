@@ -29,7 +29,7 @@ const emit = defineEmits<{ 'update:open': [value: boolean]; saved: [hasil: Hasil
 
 const KOLOM = ['target', 'nip', 'tahun', 'sisa_cuti', 'sisa_cuti_n1', 'sisa_cuti_n2', 'utang_cuti', 'sisa_cuti_ditangguhkan']
 const TARGET_OPSI = [
-  { value: '1', label: 'Semua pegawai aktif (jenis 1 dan 6) dalam lingkup' },
+  { value: '1', label: 'Semua pegawai aktif (PNS dan PPPK) dalam lingkup' },
   { value: '2', label: 'Satu pegawai' },
 ]
 

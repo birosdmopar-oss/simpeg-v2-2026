@@ -10,6 +10,7 @@ import { computed, onMounted, ref } from 'vue'
 import { isApiError } from '@/lib/axios'
 import { UiButton, UiCard, UiSearchInput, UiStateMessage, UiTableSkeleton } from '@/shared/ui'
 import { useMuatDaftar } from '@/shared/composables/useMuatDaftar'
+import { formatTanggalIndonesia, formatWaktuIndonesia } from '@/shared/utils/dateTime'
 
 import { FORM_DIGITAL_ROUTE } from '../routes'
 import { formDigitalService } from '../services/formDigital.service'
@@ -20,6 +21,8 @@ const props = defineProps<{ idForm: number }>()
 const kolom = ref<KolomRespons[]>([])
 const items = ref<BarisRespons[]>([])
 const total = ref(0)
+/** CR-390: judul form yang responsnya dibuka. */
+const judulForm = ref('')
 const page = ref(1)
 const perPage = 20
 const cari = ref('')
@@ -44,6 +47,7 @@ async function load(): Promise<void> {
     const r = await formDigitalService.respons(props.idForm, { page: page.value, per_page: perPage, q: pemuat.cariBerlaku.value || undefined })
     if (!pemuat.terkini(saya)) return
     kolom.value = r.kolom
+    judulForm.value = r.judul_form ?? ''
     items.value = r.items
     total.value = r.total
     dimuat.value = true
@@ -110,7 +114,7 @@ onMounted(() => void load())
         <UiButton variant="secondary" :loading="mengunduh" data-testid="form-digital-unduh-xlsx" @click="unduhXlsx"><Download class="h-4 w-4" aria-hidden="true" /> Unduh XLSX</UiButton>
       </template>
 
-      <p class="px-5 pt-2 text-[0.875rem] leading-[1.375rem] text-v5-text-secondary">{{ total }} jawaban masuk.</p>
+      <p class="px-5 pt-2 text-[0.875rem] leading-[1.375rem] text-v5-text-secondary"><span v-if="judulForm" class="font-medium text-v5-text" data-testid="form-digital-respons-judul">{{ judulForm }}</span><template v-if="judulForm"> · </template>{{ total }} jawaban masuk.</p>
 
       <div class="px-5 pb-4 pt-3">
         <UiSearchInput v-model="cari" placeholder="Cari nama atau NIP" aria-label="Cari nama atau NIP" label="Cari nama atau NIP" />
@@ -160,9 +164,9 @@ onMounted(() => void load())
                 >
                   <Paperclip class="h-4 w-4" aria-hidden="true" />{{ row.jawaban[k.id] }}
                 </button>
-                <template v-else>{{ row.jawaban[k.id] || '—' }}</template>
+                <template v-else>{{ (k.tipe === 'tanggal' ? formatTanggalIndonesia(row.jawaban[k.id]) : row.jawaban[k.id]) || '—' }}</template>
               </td>
-              <td class="whitespace-nowrap px-6 py-3 text-v5-text-secondary">{{ row.diisi_at }}</td>
+              <td class="whitespace-nowrap px-6 py-3 text-v5-text-secondary">{{ formatWaktuIndonesia(row.diisi_at) }}</td>
             </tr>
           </tbody>
         </table>

@@ -119,6 +119,7 @@ export interface BeritaKelolaRowApi {
   publish_at?: string | null
   ada_lampiran?: boolean
   status?: number | string | null
+  alasan?: string | null
 }
 
 export interface BeritaKelolaRow {
@@ -130,6 +131,8 @@ export interface BeritaKelolaRow {
   publish_at: string
   ada_lampiran: boolean
   status: StatusBerita
+  /** Alasan penolakan (hanya berstatus Ditolak, CR-390). */
+  alasan?: string
 }
 
 export interface BeritaForm {

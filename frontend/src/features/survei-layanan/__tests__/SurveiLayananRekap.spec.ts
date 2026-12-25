@@ -41,6 +41,10 @@ describe('SurveiLayananRekapView', () => {
     expect(q('[data-testid="skl-row-1"] img')).toBeNull()
     expect(q('[data-testid="skl-row-1"]')!.textContent).toContain('<img src=x>')
     expect(q('[data-testid="skl-row-1"]')!.textContent).toContain('5 — Sangat Memuaskan')
+    // CR-390: nama layanan dan tanggal terbaca, bukan kode dan format mesin.
+    expect(q('[data-testid="skl-ringkasan-2"]')!.textContent).toContain('Karis/Karsu')
+    expect(q('[data-testid="skl-row-1"]')!.textContent).toContain('11 November 2026, 08:00')
+    expect(document.body.textContent).toContain('12 November 2025 s.d. 11 November 2026')
   })
 })
 

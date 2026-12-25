@@ -83,7 +83,7 @@ async function unggah(): Promise<void> {
   <UiFormDialog
     :open="open"
     title="Impor Excel"
-    description="Gunakan template impor (4 kolom). Satu baris galat membatalkan seluruh impor."
+    description="Gunakan template impor (4 kolom). Baris dengan pertanyaan atau jawaban kosong dilewati; satu baris galat lain membatalkan seluruh impor."
     size="md"
     :dirty="berkas !== null"
     :tahan="mengunggah"

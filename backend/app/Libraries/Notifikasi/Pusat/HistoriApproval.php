@@ -31,7 +31,7 @@ use CodeIgniter\Database\BaseConnection;
  *   N+1), `reason_note`, `url_detail_fe` (= `/notifikasi/histori-approval/{jenis}/{id}` hanya bila jenis ∈
  *   `AntreanApproval::jenis(auth)`, selain itu null — FE tetap memakai `url_fe`). Role 1/3 juga memuat alur Admin yang
  *   boleh diproses (kp/jabatan/kgb/tanda-jasa; role 1 + ak), ikut legacy `LN:3351-3364`, `LN:3554-3572`, `LN:3770-3788`.
- * - CR-296: saringan `jenis` (kategori), `status` (label Disetujui/Ditolak/Revisi → kode status per sumber), `unit|satker`
+ * - CR-296: saringan `jenis` (kategori), `status` (label Disetujui/Ditolak/Revisi/Ditangguhkan → kode status per sumber), `unit|satker`
  *   (snapshot `pegawai_mutasi_jabatan`, pola antrean) dan rentang tanggal `mulai..akhir` (menggantikan bulan bila diisi).
  *   Hitungan per jenis (`jumlah_per_jenis`) memakai saringan yang sama kecuali `jenis`. Berita (sumber eksternal)
  *   tidak ikut bila saringan status/unit/satker/rentang dipakai (tidak bisa dicocokkan). Lanjutan (putusan Horii b):
@@ -49,14 +49,14 @@ final class HistoriApproval
     /**
      * Label status saringan CR-296 (nilai `status` yang diterima endpoint).
      */
-    public const STATUS = ['Disetujui', 'Ditolak', 'Revisi'];
+    public const STATUS = ['Disetujui', 'Ditolak', 'Revisi', 'Ditangguhkan'];
 
     private const LABEL_LKH = ['1' => 'Disetujui', '2' => 'Ditolak', '3' => 'Revisi'];
 
     /**
      * CR-296 lanjutan (putusan Horii b): label keputusan pemanggil atas cuti — `status_al` bila ia atasan langsung,
-     * `status_pyb` bila ia PyB (PyB yang sudah memutus didahulukan). Kode 4 "Ditangguhkan" di luar tiga label saringan
-     * (teks label = Usulan); tidak cocok dengan saringan Status mana pun.
+     * `status_pyb` bila ia PyB (PyB yang sudah memutus didahulukan). Kode 4 "Ditangguhkan" (teks label =
+     * Usulan) hanya ada pada cuti; sejak CR-390 ikut menjadi pilihan saringan Status.
      */
     private const LABEL_CUTI = ['1' => 'Disetujui', '2' => 'Ditolak', '4' => 'Ditangguhkan'];
 

@@ -5,6 +5,8 @@
  * `GET pegawai` (MAKE-010): biodata `pegawai` + snapshot jabatan (`pegawai_mutasi_jabatan`) + pangkat (`pegawai_kp`).
  * Kolom legacy lain (90 kolom `L_employee::list`) belum dibawa (kartu lanjutan); ekspor memakai kolom yang sama (MAKE-014).
  */
+import { formatTanggalIndonesia } from '@/shared/utils/dateTime'
+
 import type { PegawaiListItem, PegawaiListQuery } from './types'
 
 export type KunciUrut = NonNullable<PegawaiListQuery['sort']>
@@ -43,8 +45,8 @@ export const COLUMNS: PegawaiColumn[] = [
   { key: 'jenis_kelamin', label: 'Jenis Kelamin', value: (r) => JENIS_KELAMIN[r.jenis_kelamin] ?? '' },
   { key: 'agama', label: 'Agama', value: (r) => text(r.agama) },
   // CR-308 (K-5, label legacy `L_employee.php:6251`): tampil otomatis bila filter Periode SKP Periodik diisi (bukan pilihan Filter Kolom).
-  { key: 'skp_periode_awal', label: 'Periode Awal SKP Periodik', skp: true, value: (r) => text(r.skp_periode_awal) },
-  { key: 'skp_periode_akhir', label: 'Periode Akhir SKP Periodik', skp: true, value: (r) => text(r.skp_periode_akhir) },
+  { key: 'skp_periode_awal', label: 'Periode Awal SKP Periodik', skp: true, value: (r) => text(formatTanggalIndonesia(r.skp_periode_awal)) },
+  { key: 'skp_periode_akhir', label: 'Periode Akhir SKP Periodik', skp: true, value: (r) => text(formatTanggalIndonesia(r.skp_periode_akhir)) },
   { key: 'skp_hasil_kerja', label: 'Nilai Sasaran Kerja Periodik', skp: true, value: (r) => text(r.skp_hasil_kerja) },
   { key: 'skp_perilaku_kerja', label: 'Nilai Perilaku Kerja Periodik', skp: true, value: (r) => text(r.skp_perilaku_kerja) },
   { key: 'skp_hasil_akhir', label: 'Nilai Akhir SKP Periodik', skp: true, value: (r) => text(r.skp_hasil_akhir) },

@@ -53,7 +53,7 @@ const toast = useToast()
 const { muatUlang: muatUlangRingkasan } = useRingkasanNotifikasi()
 
 const histori = computed(() => route.meta.mode === 'histori')
-const namaInduk = computed(() => (histori.value ? 'History Approval' : 'Butuh Approval'))
+const namaInduk = computed(() => (histori.value ? 'Histori Approval' : 'Butuh Approval'))
 const ruteInduk = computed(() => (histori.value ? HISTORI_APPROVAL_ROUTE : BUTUH_APPROVAL_ROUTE))
 const judulHalaman = computed(() => (histori.value ? 'Detail Pengajuan' : 'Detail Review'))
 const crumbs = computed(() => [

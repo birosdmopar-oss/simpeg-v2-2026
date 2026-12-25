@@ -244,3 +244,24 @@ export function formatDerivedName(value: string): string {
     return value
   }
 }
+
+const NAMA_HARI = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu']
+
+/** "1,3" → "Senin, Rabu"; kosong = setiap hari (G3-FR-13). */
+export function formatHariBerlaku(value: string): string {
+  return value.trim() === '' ? 'Setiap hari' : value.split(',').map((n) => NAMA_HARI[Number(n) - 1] ?? n).join(', ')
+}
+
+/** Kolom keterangan tambahan di daftar master yang namanya saja tidak cukup membedakan baris (CR-390, U-56). */
+export const KOLOM_TAMBAHAN: Record<string, ReadonlyArray<{ key: string; label: string; format?: (value: string) => string }>> = {
+  'aturan-lokasi-presensi': [
+    { key: 'target_uns_desc', label: 'Unit/Satker', format: formatDerivedName },
+    { key: 'target_jp_desc', label: 'Jenis Pegawai', format: formatDerivedName },
+    { key: 'hari_berlaku', label: 'Hari Berlaku', format: formatHariBerlaku },
+    { key: 'keterangan', label: 'Keterangan' },
+  ],
+  pangkat: [
+    { key: 'pangkat', label: 'Pangkat' },
+    { key: 'cpns', label: 'Jenis', format: (v) => ({ '1': 'CPNS', '2': 'PNS' })[v] ?? v },
+  ],
+}

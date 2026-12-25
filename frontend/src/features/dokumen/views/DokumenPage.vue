@@ -340,7 +340,7 @@ async function onAksi(key: string, row: DokumenItem): Promise<void> {
       </UiCard>
 
       <!-- CR-288 (B): isian Baperjakat satu kartu ringkas; filter pindah jadi toolbar di kartu tabel; "N pegawai dipilih" di toolbar tabel. -->
-      <UiCard v-if="isBaperjakat" glass title="Dokumen Baperjakat" data-testid="dokumen-baperjakat">
+      <UiCard v-if="isBaperjakat" glass title="Isian Dokumen" data-testid="dokumen-baperjakat">
         <div class="grid gap-4 md:grid-cols-2">
           <UiTextField
             v-model="bap.judul"
@@ -362,10 +362,11 @@ async function onAksi(key: string, row: DokumenItem): Promise<void> {
             testid="dokumen-bap-teks"
           />
         </div>
-        <p v-if="bapErrors.nip" role="alert" class="mt-2 text-caption text-danger" data-testid="dokumen-bap-nip-galat">{{ bapErrors.nip }}</p>
       </UiCard>
 
       <UiCard :title="`Tabel ${judul}`" :subtitle="isBaperjakat ? 'Daftar pegawai aktif; centang pegawai yang dimasukkan ke dokumen' : hanyaXlsx ? '' : 'Kolom lengkap tersedia di XLSX'" glass flush fill>
+        <!-- CR-390: pesan pemilihan pegawai tampil di kartu tabel, dekat centangnya. -->
+        <p v-if="bapErrors.nip" role="alert" class="shrink-0 px-5 pb-3 text-caption text-danger" data-testid="dokumen-bap-nip-galat">{{ bapErrors.nip }}</p>
         <div class="flex min-h-0 flex-1 flex-col gap-4 pb-5">
           <!-- CR-288: filter jadi toolbar tabel (kartu "Filter" terpisah dihapus; hemat tinggi, hierarki satu kartu). -->
           <div class="shrink-0 px-5">

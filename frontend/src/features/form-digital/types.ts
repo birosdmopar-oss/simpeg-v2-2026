@@ -113,6 +113,8 @@ export interface BarisRespons {
 }
 
 export interface RekapRespons extends Halaman<BarisRespons> {
+  /** Judul form (CR-390). */
+  judul_form?: string
   kolom: KolomRespons[]
 }
 

@@ -46,7 +46,7 @@ import type { HistoriApproval, ItemApproval, QueryHistori } from '../types'
 
 const PER_PAGE = 20
 const NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
-const STATUS_OPSI: SelectOption[] = ['Disetujui', 'Ditolak', 'Revisi'].map((s) => ({ value: s, label: s }))
+const STATUS_OPSI: SelectOption[] = ['Disetujui', 'Ditolak', 'Revisi', 'Ditangguhkan'].map((s) => ({ value: s, label: s }))
 
 const TH = 'bg-slate-50 px-5 pb-3 pt-4 align-bottom text-[0.8125rem] font-semibold text-v5-text shadow-[inset_0_-1px_0_rgb(226_232_240)]'
 

@@ -92,6 +92,22 @@ final class UserCrudScopedTest extends DatabaseTestCase
         $this->assertSame('***', json_decode((string) $log['after_json'], true)['password']);
     }
 
+    /**
+     * CR-390 (U-27): daftar akun dan sesi membawa nama satker, bukan hanya kodenya; kode tanpa baris satker → null.
+     */
+    public function testDaftarAkunDanSesiMemuatNamaSatker(): void
+    {
+        $this->db->table('unit')->insert(['unit' => 'Unit Uji CR-390', 'status' => 1]);
+        $this->db->table('satker')->insert(['id_unit' => (int) $this->db->insertID(), 'satker' => 'Biro Uji CR-390', 'status' => 1]);
+        $this->db->table('pengguna')->where('nip', self::PEGAWAI_S01)->update(['id_satker' => (string) $this->db->insertID()]);
+
+        $daftar = array_column($this->json($this->asNip(self::SUPER_ADMIN)->get('api/v1/auth/users?per_page=100'))['data']['items'], 'nama_satker', 'nip');
+        $this->assertSame(['Biro Uji CR-390', null], [$daftar[self::PEGAWAI_S01], $daftar[self::PEGAWAI_S02]]);
+
+        $sesi = $this->json($this->asNip(self::PEGAWAI_S01)->get('api/v1/auth/me'))['data']['user'];
+        $this->assertSame('Biro Uji CR-390', $sesi['nama_satker']);
+    }
+
     public function testSuperAdminListSearchesAndSortsAllAccounts(): void
     {
         $all = $this->json($this->asNip(self::SUPER_ADMIN)->get('api/v1/auth/users?per_page=100'));

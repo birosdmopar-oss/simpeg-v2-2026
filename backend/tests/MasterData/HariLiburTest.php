@@ -319,9 +319,9 @@ final class HariLiburTest extends DatabaseTestCase
     public function testOverlapIsCheckedAgainstEveryStatus(): void
     {
         $cases = [
-            [['2026-03-20', '2026-03-21'], 'Rentang tanggal bentrok dengan hari libur "Cuti Bersama Idul Fitri" (2026-03-19 s.d. 2026-03-20).'],
-            [['2026-04-30', '2026-05-02'], 'Rentang tanggal bentrok dengan hari libur "Hari Buruh Internasional" (2026-05-01 s.d. 2026-05-01) (tidak aktif — aktifkan atau ubah entri tersebut).'],
-            [['2026-06-01', '2026-06-01'], 'Rentang tanggal bentrok dengan hari libur "Hari Lahir Pancasila" (2026-06-01 s.d. 2026-06-01) (sudah dihapus — pulihkan atau ubah entri tersebut lewat filter status Dihapus).'],
+            [['2026-03-20', '2026-03-21'], 'Rentang tanggal bentrok dengan hari libur "Cuti Bersama Idul Fitri" (19 Maret 2026 s.d. 20 Maret 2026).'],
+            [['2026-04-30', '2026-05-02'], 'Rentang tanggal bentrok dengan hari libur "Hari Buruh Internasional" (1 Mei 2026) (tidak aktif — aktifkan atau ubah entri tersebut).'],
+            [['2026-06-01', '2026-06-01'], 'Rentang tanggal bentrok dengan hari libur "Hari Lahir Pancasila" (1 Juni 2026) (sudah dihapus — pulihkan atau ubah entri tersebut lewat filter status Dihapus).'],
         ];
 
         foreach ($cases as [[$mulai, $akhir], $message]) {
@@ -427,7 +427,7 @@ final class HariLiburTest extends DatabaseTestCase
             $racing->create($this->payload('2026-01-01', '2026-01-03', 'Pemenang Balapan'));
             $this->fail('Pelanggaran UNIQUE tgl_mulai harus menjadi ValidationException (422).');
         } catch (ValidationException $e) {
-            $this->assertSame(['tgl_mulai' => ['Rentang tanggal bentrok dengan hari libur "Tahun Baru 2026 Masehi" (2026-01-01 s.d. 2026-01-01).']], $e->getErrors());
+            $this->assertSame(['tgl_mulai' => ['Rentang tanggal bentrok dengan hari libur "Tahun Baru 2026 Masehi" (1 Januari 2026).']], $e->getErrors());
         }
 
         $this->assertSame(5, $this->db->table('hari_libur')->countAllResults());

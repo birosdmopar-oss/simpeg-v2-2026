@@ -179,6 +179,7 @@ final class BeritaService
                 'publish_at'   => $this->iso((string) $r['publish_at']),
                 'ada_lampiran' => (string) ($r['lampiran'] ?? '') !== '',
                 'status'       => (int) $r['status'],
+                'alasan'       => (int) $r['status'] === self::DITOLAK && $r['reason_note'] !== null ? (string) $r['reason_note'] : null,
             ], $rows),
             'total'    => $total,
             'page'     => $page,

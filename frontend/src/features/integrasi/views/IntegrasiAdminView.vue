@@ -8,13 +8,15 @@
  * - Tombol level halaman "Tarik Ulang e-Kinerja" → `POST api/v1/integrasi/bkn/tarik` (202 = job diantre). Bukan aksi
  *   baris karena tarik ulang berlaku per periode, bukan per baris log.
  *
- * Figma halaman ini belum ada: tata letak mengikuti halaman daftar lain (Hari Libur: page-fill + table-fill).
+ * Figma halaman ini belum ada: tata letak mengikuti halaman Pengaturan lain (Hari Libur, Konfigurasi Web): judul,
+ * tombol, filter, tabel, dan paginasi dalam satu kartu kaca (CR-390).
  */
 import { Eye, RefreshCw } from 'lucide-vue-next'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
-import { UiBadge, UiButton, UiIconButton, UiPagination, UiSelect, UiTextField, UiTableSkeleton, useToast } from '@/shared/ui'
+import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
+import { UiBadge, UiButton, UiCard, UiIconButton, UiPagination, UiSelect, UiStateMessage, UiTableSkeleton, UiTextField, tipeStateGalat, useToast } from '@/shared/ui'
 
 import LogIntegrasiDetailDialog from '../components/LogIntegrasiDetailDialog.vue'
 import TarikEkinerjaDialog from '../components/TarikEkinerjaDialog.vue'
@@ -41,6 +43,8 @@ const loading = ref(true)
 /** CR-267: true hanya sesudah respons daftar berhasil; teks kosong tidak tampil sebelum muat/sesudah galat. */
 const dimuat = ref(false)
 const error = ref('')
+const offline = ref(false)
+const judul = ref<HTMLElement | null>(null)
 const fieldErrors = ref<Record<string, string>>({})
 const toast = useToast()
 
@@ -67,6 +71,7 @@ async function load(): Promise<void> {
   const saya = ++token
   loading.value = true
   error.value = ''
+  offline.value = false
   fieldErrors.value = {}
   try {
     const hasil = await logIntegrasiService.list(filter())
@@ -85,6 +90,7 @@ async function load(): Promise<void> {
       error.value = 'Filter tidak valid. Periksa isian yang ditandai.'
     } else {
       error.value = isApiError(err) ? err.message : 'Gagal memuat log integrasi.'
+      offline.value = tipeStateGalat(err) === 'offline'
     }
   } finally {
     if (saya === token) loading.value = false
@@ -95,6 +101,15 @@ watch([layanan, status, tanggalMulai, tanggalSelesai], () => {
   page.value = 1
   void load()
 })
+
+const tableScroller = ref<HTMLElement | null>(null)
+const { actionsShadow, updateActionsShadow } = useStickyActionsShadow(tableScroller, [items, loading])
+
+async function cobaLagi(): Promise<void> {
+  await load()
+  await nextTick()
+  judul.value?.focus()
+}
 
 function goTo(next: number): void {
   page.value = next
@@ -140,131 +155,141 @@ function onQueued(hasil: TarikEkinerjaHasil): void {
 onMounted(() => {
   void load()
 })
+
+const TH = 'whitespace-nowrap px-4 py-3 text-[0.75rem] font-semibold uppercase leading-5 tracking-[0.4px] text-v5-text-muted'
 </script>
 
 <template>
-  <section class="page-fill flex flex-col gap-4" data-testid="integrasi-admin-page">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 class="text-xl font-semibold text-slate-900">Integrasi</h1>
-        <p class="text-sm text-v5-text-secondary">Log panggilan ke dan dari layanan luar (BKN, BSrE, SIASN, FCM, SIMAPI). Disimpan 180 hari.</p>
+  <section class="page-fill flex flex-col" data-testid="integrasi-admin-page">
+    <UiCard glass fill flush>
+      <template #header>
+        <h1
+          ref="judul"
+          tabindex="-1"
+          class="rounded-v5-sm text-[1.375rem] font-semibold leading-[1.875rem] tracking-[-0.3px] text-v5-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
+        >
+          Integrasi
+        </h1>
+        <p class="mt-0.5 text-[0.8125rem] leading-5 text-v5-text-secondary">Log panggilan ke dan dari layanan luar (BKN, BSrE, SIASN, FCM, SIMAPI). Disimpan 180 hari.</p>
+      </template>
+      <template #actions>
+        <UiButton data-testid="integrasi-tarik-buka" @click="tarikOpen = true"><RefreshCw class="h-4 w-4" aria-hidden="true" /> Tarik Ulang e-Kinerja</UiButton>
+      </template>
+
+      <div class="flex shrink-0 flex-wrap items-end gap-3 border-b border-v5-border-subtle px-5 pb-4" data-testid="integrasi-filters">
+        <UiSelect
+          v-model="layanan"
+          :options="layananOptions"
+          clearable
+          label="Layanan"
+          placeholder="Semua layanan"
+          class="w-full sm:w-52"
+          :state="fieldErrors.layanan ? 'error' : 'default'"
+          :help-text="fieldErrors.layanan ?? ''"
+          data-testid="integrasi-filter-layanan"
+        />
+        <UiSelect
+          :model-value="status"
+          :options="STATUS_OPTIONS"
+          clearable
+          label="Status"
+          placeholder="Semua status"
+          class="w-full sm:w-44"
+          :state="fieldErrors.status ? 'error' : 'default'"
+          :help-text="fieldErrors.status ?? ''"
+          data-testid="integrasi-filter-status"
+          @update:model-value="status = ($event ?? '') as '' | '1' | '2'"
+        />
+        <UiTextField
+          :key="`mulai-${kunciTanggal}`"
+          v-model="tanggalMulai"
+          type="date"
+          label="Dari tanggal"
+          :max="tanggalSelesai || undefined"
+          :state="fieldErrors.tanggal_mulai ? 'error' : 'default'"
+          :help-text="fieldErrors.tanggal_mulai ?? ''"
+          class="w-full sm:w-44"
+          data-testid="integrasi-filter-mulai"
+        />
+        <UiTextField
+          :key="`selesai-${kunciTanggal}`"
+          v-model="tanggalSelesai"
+          type="date"
+          label="Sampai tanggal"
+          :min="tanggalMulai || undefined"
+          :state="fieldErrors.tanggal_selesai ? 'error' : 'default'"
+          :help-text="fieldErrors.tanggal_selesai ?? ''"
+          class="w-full sm:w-44"
+          data-testid="integrasi-filter-selesai"
+        />
+        <UiButton v-if="adaFilter" variant="secondary" appearance="ghost" data-testid="integrasi-filter-reset" @click="resetFilter">
+          Hapus filter
+        </UiButton>
       </div>
-      <UiButton data-testid="integrasi-tarik-buka" @click="tarikOpen = true">
-        <RefreshCw class="h-4 w-4" /> Tarik Ulang e-Kinerja
-      </UiButton>
-    </div>
 
-    <p v-if="error" class="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ error }}</p>
+      <!-- Area data: skeleton / State Message / tabel (satu-satunya area gulir data, header sticky — CR-069). -->
+      <div v-if="loading" class="table-fill bg-white" data-testid="integrasi-memuat">
+        <UiTableSkeleton :rows="6" :cols="8" label="Memuat log integrasi" />
+      </div>
+      <div v-else-if="error" class="table-fill bg-white" data-testid="integrasi-galat">
+        <UiStateMessage :type="offline ? 'offline' : 'error'" :description="error">
+          <template #actions>
+            <UiButton variant="secondary" data-testid="integrasi-muat-ulang" @click="cobaLagi">Coba lagi</UiButton>
+          </template>
+        </UiStateMessage>
+      </div>
+      <!-- CR-267: kosong hanya sesudah respons berhasil. -->
+      <div v-else-if="dimuat && items.length === 0" class="table-fill bg-white" data-testid="integrasi-kosong">
+        <UiStateMessage :type="adaFilter ? 'no-result' : 'no-data'" description="Belum ada log integrasi yang cocok." />
+      </div>
+      <div v-else ref="tableScroller" class="table-fill overflow-x-auto bg-white" data-testid="integrasi-log-table-scroll" @scroll.passive="updateActionsShadow">
+        <table class="min-w-full text-[0.875rem] leading-5">
+          <thead class="text-left">
+            <tr class="border-b border-v5-border-subtle">
+              <th :class="TH">Waktu (WIB)</th>
+              <th :class="TH">Layanan</th>
+              <th :class="TH">Arah</th>
+              <th :class="TH">Operasi</th>
+              <th :class="TH">HTTP</th>
+              <th :class="TH">Kode</th>
+              <th :class="TH">Status</th>
+              <th :class="[TH, 'sticky right-0 z-30 bg-slate-50 text-right', { 'shadow-sticky-end': actionsShadow }]">Aksi</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-v5-border-subtle">
+            <tr
+              v-for="row in items"
+              :key="row.id_integrasi_log"
+              class="group hover:bg-slate-50"
+              :data-testid="`integrasi-log-row-${row.id_integrasi_log}`"
+            >
+              <td class="whitespace-nowrap px-4 py-4 text-v5-text">{{ waktu(row) }}</td>
+              <td class="px-4 py-4 font-medium text-v5-text">{{ labelLayanan(row.layanan) }}</td>
+              <td class="px-4 py-4 text-v5-text-secondary">{{ LABEL_ARAH[row.arah] ?? row.arah }}</td>
+              <td class="px-4 py-4 text-v5-text-secondary">{{ row.operasi }}</td>
+              <td class="px-4 py-4 text-v5-text-secondary">{{ http(row) }}</td>
+              <td class="px-4 py-4 text-v5-text-secondary">{{ row.kode ?? '—' }}</td>
+              <td class="px-4 py-4">
+                <UiBadge :tone="row.status === 1 ? 'success' : 'danger'" dot>{{ LABEL_STATUS[row.status] ?? row.status }}</UiBadge>
+              </td>
+              <td class="sticky right-0 z-10 bg-white px-4 py-4 text-right group-hover:bg-slate-50" :class="{ 'shadow-sticky-end': actionsShadow }">
+                <UiIconButton
+                  :icon="Eye"
+                  :label="`Lihat detail log ${labelLayanan(row.layanan)} ${row.operasi} #${row.id_integrasi_log}`"
+                  :testid="`integrasi-detail-${row.id_integrasi_log}`"
+                  @click="onRowAction(row, 'detail')"
+                />
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
-    <div class="flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-white p-3">
-      <UiSelect
-        v-model="layanan"
-        :options="layananOptions"
-        clearable
-        size="sm"
-        placeholder="Semua layanan"
-        aria-label="Filter layanan"
-        class="w-52"
-        :state="fieldErrors.layanan ? 'error' : 'default'"
-        :help-text="fieldErrors.layanan ?? ''"
-        data-testid="integrasi-filter-layanan"
-      />
-      <UiSelect
-        :model-value="status"
-        :options="STATUS_OPTIONS"
-        clearable
-        size="sm"
-        placeholder="Semua status"
-        aria-label="Filter status"
-        class="w-44"
-        :state="fieldErrors.status ? 'error' : 'default'"
-        :help-text="fieldErrors.status ?? ''"
-        data-testid="integrasi-filter-status"
-        @update:model-value="status = ($event ?? '') as '' | '1' | '2'"
-      />
-      <UiTextField
-        :key="`mulai-${kunciTanggal}`"
-        v-model="tanggalMulai"
-        type="date"
-        label="Dari tanggal"
-        :max="tanggalSelesai || undefined"
-        :state="fieldErrors.tanggal_mulai ? 'error' : 'default'"
-        :help-text="fieldErrors.tanggal_mulai ?? ''"
-        class="w-44"
-        data-testid="integrasi-filter-mulai"
-      />
-      <UiTextField
-        :key="`selesai-${kunciTanggal}`"
-        v-model="tanggalSelesai"
-        type="date"
-        label="Sampai tanggal"
-        :min="tanggalMulai || undefined"
-        :state="fieldErrors.tanggal_selesai ? 'error' : 'default'"
-        :help-text="fieldErrors.tanggal_selesai ?? ''"
-        class="w-44"
-        data-testid="integrasi-filter-selesai"
-      />
-      <UiButton v-if="adaFilter" variant="secondary" appearance="ghost" size="sm" data-testid="integrasi-filter-reset" @click="resetFilter">
-        Hapus filter
-      </UiButton>
-    </div>
-
-    <!-- Kartu tabel: satu-satunya area gulir data (table-fill); header tabel sticky di atasnya (CR-069). -->
-    <div class="table-fill overflow-x-auto rounded-lg border border-slate-200 bg-white" data-testid="integrasi-log-table-scroll">
-      <table class="min-w-full text-sm">
-        <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
-          <tr>
-            <th class="px-4 py-3">Waktu (WIB)</th>
-            <th class="px-4 py-3">Layanan</th>
-            <th class="px-4 py-3">Arah</th>
-            <th class="px-4 py-3">Operasi</th>
-            <th class="px-4 py-3">HTTP</th>
-            <th class="px-4 py-3">Kode</th>
-            <th class="px-4 py-3">Status</th>
-            <th class="px-4 py-3 text-right">Aksi</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-slate-100">
-          <tr v-if="loading">
-            <td colspan="8" class="p-0"><UiTableSkeleton :rows="6" :cols="8" /></td>
-          </tr>
-          <!-- CR-267: kosong hanya sesudah respons berhasil. -->
-          <tr v-else-if="dimuat && items.length === 0">
-            <td colspan="8" class="p-0"><div class="isi-kosong px-4 py-8 text-center text-slate-500">Belum ada log integrasi yang cocok.</div></td>
-          </tr>
-          <tr
-            v-for="row in items"
-            v-else
-            :key="row.id_integrasi_log"
-            class="hover:bg-slate-50"
-            :data-testid="`integrasi-log-row-${row.id_integrasi_log}`"
-          >
-            <td class="whitespace-nowrap px-4 py-3 text-slate-700">{{ waktu(row) }}</td>
-            <td class="px-4 py-3 font-medium text-slate-800">{{ labelLayanan(row.layanan) }}</td>
-            <td class="px-4 py-3 text-slate-600">{{ LABEL_ARAH[row.arah] ?? row.arah }}</td>
-            <td class="px-4 py-3 text-slate-600">{{ row.operasi }}</td>
-            <td class="px-4 py-3 text-slate-600">{{ http(row) }}</td>
-            <td class="px-4 py-3 text-slate-600">{{ row.kode ?? '—' }}</td>
-            <td class="px-4 py-3">
-              <UiBadge :tone="row.status === 1 ? 'success' : 'danger'" dot>{{ LABEL_STATUS[row.status] ?? row.status }}</UiBadge>
-            </td>
-            <td class="px-4 py-3 text-right">
-              <UiIconButton
-                :icon="Eye"
-                :label="`Lihat detail log ${labelLayanan(row.layanan)} ${row.operasi} #${row.id_integrasi_log}`"
-                :testid="`integrasi-detail-${row.id_integrasi_log}`"
-                @click="onRowAction(row, 'detail')"
-              />
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <div class="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
-      <span data-testid="integrasi-log-total">{{ total }} log</span>
-      <UiPagination :page="page" :per-page="PER_PAGE" :total="total" data-testid="integrasi-log-pagination" @update:page="goTo" />
-    </div>
+      <div v-if="!error && dimuat" class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-v5-border-subtle px-5 py-3 text-[0.8125rem] leading-5 text-v5-text-secondary">
+        <span data-testid="integrasi-log-total">{{ total }} log</span>
+        <UiPagination :page="page" :per-page="PER_PAGE" :total="total" :disabled="loading" data-testid="integrasi-log-pagination" @update:page="goTo" />
+      </div>
+    </UiCard>
 
     <LogIntegrasiDetailDialog v-model:open="detail.open" :row="detail.row" />
     <TarikEkinerjaDialog v-model:open="tarikOpen" @queued="onQueued" />

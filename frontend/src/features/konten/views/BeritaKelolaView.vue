@@ -33,7 +33,7 @@ const LABEL: Record<StatusBerita, string> = { '0': 'Menunggu', '1': 'Disetujui',
 const KELAS: Record<StatusBerita, string> = {
   '0': 'bg-amber-100 text-amber-800',
   '1': 'bg-green-100 text-green-800',
-  '2': 'bg-slate-200 text-slate-600',
+  '2': 'bg-red-100 text-red-700',
   '10': 'bg-red-100 text-red-700',
 }
 const FILTER: SelectOption[] = [
@@ -239,7 +239,7 @@ const TD = 'px-4 py-4'
 
       <div class="flex shrink-0 flex-col gap-3 border-t border-v5-border-subtle px-5 pb-4 pt-4">
         <p class="text-[0.8125rem] leading-5 text-v5-text-secondary">
-          {{ adalahAdmin ? 'Tulis, setujui, dan hapus berita.' : 'Berita yang Anda tulis menunggu persetujuan admin sebelum tampil.' }}
+          {{ adalahAdmin ? 'Tulis, setujui, dan hapus berita.' : 'Berita baru yang Anda tulis menunggu persetujuan admin sebelum tampil.' }}
         </p>
         <UiNotice v-if="galatOpsi" tone="danger" role="alert" data-testid="konten-berita-galat-opsi">{{ galatOpsi }}</UiNotice>
         <UiSelect v-model="statusFilter" :options="FILTER" clearable label="Status" placeholder="Semua status" class="w-full sm:w-52" data-testid="konten-berita-status" />
@@ -289,6 +289,7 @@ const TD = 'px-4 py-4'
                 <span class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium" :class="KELAS[row.status]" :data-status="row.status">
                   {{ LABEL[row.status] }}
                 </span>
+                <p v-if="row.alasan" class="mt-1 max-w-xs whitespace-pre-line break-words text-[0.75rem] leading-4 text-v5-text-secondary" :data-testid="`konten-berita-alasan-${row.id}`">Alasan: {{ row.alasan }}</p>
               </td>
               <td :class="[TD, 'text-right']">
                 <RowActionsMenu

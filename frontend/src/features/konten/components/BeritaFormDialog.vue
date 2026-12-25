@@ -14,7 +14,7 @@ import FormField from '@/shared/components/FormField.vue'
 import { FORM_INLINE_ALERT_CLASS } from '@/shared/components/formLayout'
 import { fokusGalat, useGalatForm } from '@/shared/composables/useGalatForm'
 import type { SelectOption } from '@/shared/ui'
-import { UiFileField, UiTeksSederhana } from '@/shared/ui'
+import { UiFileField, UiNotice, UiTeksSederhana } from '@/shared/ui'
 import UiButton from '@/shared/ui/UiButton.vue'
 import UiFormDialog from '@/shared/ui/UiFormDialog.vue'
 import UiTextField from '@/shared/ui/UiTextField.vue'
@@ -110,7 +110,7 @@ async function onSubmit(): Promise<void> {
   <UiFormDialog
     :open="open"
     :title="isEdit ? 'Ubah Berita' : 'Tambah Berita'"
-    :description="perluPersetujuan && row?.status === '2' ? 'Berita ini ditolak. Menyimpan perubahan akan mengajukannya ulang untuk disetujui admin.' : perluPersetujuan ? 'Berita akan menunggu persetujuan admin sebelum tampil.' : 'Berita tampil ke pegawai yang masuk target setelah tanggal terbit.'"
+    :description="perluPersetujuan && row?.status === '2' ? 'Berita ini ditolak. Menyimpan perubahan akan mengajukannya ulang untuk disetujui admin.' : perluPersetujuan ? row?.status === '1' ? 'Berita ini sudah disetujui. Perubahan langsung berlaku.' : 'Berita akan menunggu persetujuan admin sebelum tampil.' : 'Berita tampil ke pegawai yang masuk target setelah tanggal terbit.'"
     size="md"
     :tahan="submitting"
     testid="berita-form-dialog"
@@ -118,6 +118,7 @@ async function onSubmit(): Promise<void> {
   >
         <form :id="formId" class="flex flex-col gap-4" novalidate data-testid="berita-form" @submit.prevent="onSubmit">
           <p v-if="formError" :class="FORM_INLINE_ALERT_CLASS" role="alert">{{ formError }}</p>
+          <UiNotice v-if="row?.alasan" tone="danger" data-testid="berita-form-alasan">Alasan ditolak: {{ row.alasan }}</UiNotice>
 
           <FormField v-model="form.judul" name="judul" label="Judul" required :error="err('judul')" />
           <FormField

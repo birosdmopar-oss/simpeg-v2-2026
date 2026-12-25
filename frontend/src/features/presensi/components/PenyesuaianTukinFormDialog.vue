@@ -106,7 +106,7 @@ const ALASAN_PENYESUAIAN_MAKS = 255
     :tahan="menyimpan"
     :open="open"
     :title="isEdit ? 'Edit Penyesuaian Tukin' : 'Tambah Penyesuaian Tukin'"
-    description="Persen negatif = pengurangan (mis. -20). Rentang bulan dibatasi mulai 2024-04. Tidak boleh tumpang tindih dengan penyesuaian aktif NIP yang sama. Status diubah lewat menu ⋮."
+    description="Persen negatif = pengurangan (mis. -20). Rentang bulan dibatasi mulai April 2024. Tidak boleh tumpang tindih dengan penyesuaian aktif NIP yang sama. Status diubah lewat menu ⋮."
     size="sm"
     testid="penyesuaian-tukin-dialog"
     @update:open="(v) => !menyimpan && emit('update:open', v)"

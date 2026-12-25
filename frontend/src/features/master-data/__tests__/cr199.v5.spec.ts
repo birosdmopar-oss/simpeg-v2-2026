@@ -222,7 +222,7 @@ describe('Web Config V5', () => {
   it('tetap per grup (urutan katalog) termasuk Kop Dokumen PDF; nilai HTML tampil sebagai teks; Aksi sticky; kartu kaca', async () => {
     const w = mount(WebConfigView, { attachTo: document.body })
     await flushPromises()
-    expect(w.get('[data-glass] h1').text()).toBe('Web Config')
+    expect(w.get('[data-glass] h1').text()).toBe('Konfigurasi Web')
     expect(w.findAll('[data-testid^="web-config-group-"]').map((g) => g.text())).toEqual(['Identitas Instansi', 'Kop Dokumen PDF', 'Presensi'])
     const nilai = w.get('[data-testid="web-config-row-kop_html"] [data-testid="web-config-value"]')
     expect(nilai.text()).toBe('<b>INSTANSI</b>')

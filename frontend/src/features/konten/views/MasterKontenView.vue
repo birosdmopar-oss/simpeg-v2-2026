@@ -232,7 +232,7 @@ const TD = 'px-4 py-4'
           v-if="jenis === 'berita-kategori'"
           :model-value="allowAp ? '1' : '0'"
           name="allow_ap"
-          label="Boleh dipakai penulis berita (role 3)"
+          label="Boleh dipakai penulis berita (Admin Satker)"
           type="checkbox"
           @update:model-value="allowAp = $event === '1'"
         />

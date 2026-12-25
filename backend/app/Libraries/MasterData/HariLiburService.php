@@ -8,6 +8,7 @@ use App\Constants\Role;
 use App\Exceptions\ApiException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
+use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use App\Libraries\ListQuery;
 use App\Models\MasterData\HariLiburModel;
 use App\Models\MasterData\MasterModel;
@@ -445,9 +446,13 @@ class HariLiburService
             default                      => '',
         };
 
+        $mulai = TanggalBisnis::formatIndonesia(substr((string) $overlap['tgl_mulai'], 0, 10));
+        $akhir = TanggalBisnis::formatIndonesia(substr((string) $overlap['tgl_akhir'], 0, 10));
+        $kapan = $mulai === $akhir ? $mulai : "{$mulai} s.d. {$akhir}";
+
         return ValidationException::forField(
             'tgl_mulai',
-            "Rentang tanggal bentrok dengan hari libur \"{$overlap['nama_libur']}\" ({$overlap['tgl_mulai']} s.d. {$overlap['tgl_akhir']}){$hint}.",
+            "Rentang tanggal bentrok dengan hari libur \"{$overlap['nama_libur']}\" ({$kapan}){$hint}.",
         );
     }
 
