@@ -108,6 +108,8 @@ DEFAULT dari DB.
   PK yang tidak diimpor beserta kode aturan; boleh menggagalkan impor dengan jumlah saja. Dipakai
   `AturanSiasn::skpPeriodik` dan `AturanSiasn::uploadArsip`.
 - `pascaImpor` (B3): hitung INFO di tujuan sesudah tier di-commit (bukan dry-run), dicatat sebagai koreksi.
+  `pengguna` (CR-391): jumlah email yang dipakai lebih dari satu akun dan jumlah akunnya. Akun tetap diimpor; daftar id:
+  `SELECT a.id_pengguna, a.nip FROM pengguna a JOIN (SELECT email FROM pengguna WHERE deleted_at IS NULL AND TRIM(COALESCE(email,'')) <> '' GROUP BY email HAVING COUNT(*) > 1) g ON g.email = a.email WHERE a.deleted_at IS NULL`.
 - Pra-cek B3 (sebelum apa pun ditulis, juga dry-run): kolom yang disebut di `petaKolom` wajib ada di sumber; kunci baca
   sumber wajib unik sesudah normalisasi untuk tabel ber-`sumber`/`skemaSiasn` atau ber-PK `kolomKode` (ganda → gagal
   dengan jumlah); `praPindai` dijalankan di fase ini. Sesudah tiap tabel, `sumber = ditulis + dilewati + dibuang`

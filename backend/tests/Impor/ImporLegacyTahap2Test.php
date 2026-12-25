@@ -83,6 +83,26 @@ final class ImporLegacyTahap2Test extends ImporLegacyTestCase
         $this->assertArrayNotHasKey('password_decode', $this->db->table('pengguna')->get()->getRowArray());
     }
 
+    /**
+     * CR-391 (P-P): email yang dipakai lebih dari satu akun dilaporkan; akunnya tetap diimpor.
+     */
+    public function testPenggunaEmailBentrokDilaporkan(): void
+    {
+        $this->src->table('pengguna')->insertBatch([
+            $this->akun(8, 2, self::NIP_A, md5('a'), ['email' => 'sama@uji.test']),
+            $this->akun(9, 2, self::NIP_B, md5('b'), ['email' => 'SAMA@uji.test']),
+            $this->akun(10, 4, null, md5('c'), ['email' => 'lain@uji.test']),
+            $this->akun(11, 4, null, md5('d'), ['email' => '']),
+            $this->akun(12, 4, null, md5('e'), ['email' => '']),
+        ]);
+
+        $laporan = $this->jalankanImpor([8]);
+
+        $this->assertSame(1, $laporan['pengguna']['koreksi']['INFO email dipakai lebih dari satu akun'] ?? null);
+        $this->assertSame(2, $laporan['pengguna']['koreksi']['INFO akun dengan email bentrok'] ?? null);
+        $this->assertSame(5, $this->db->table('pengguna')->countAllResults());
+    }
+
     public function testPenggunaRolePegawaiTanpaNipGagalDenganJumlah(): void
     {
         $this->src->table('pengguna')->insertBatch([$this->akun(7, 2, null, md5('x')), $this->akun(8, 6, '', md5('x')), $this->akun(9, 3, null, md5('x'), ['name' => ' '])]);

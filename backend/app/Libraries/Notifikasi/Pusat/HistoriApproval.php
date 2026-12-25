@@ -36,11 +36,13 @@ use CodeIgniter\Database\BaseConnection;
  *   Hitungan per jenis (`jumlah_per_jenis`) memakai saringan yang sama kecuali `jenis`. Berita (sumber eksternal)
  *   tidak ikut bila saringan status/unit/satker/rentang dipakai (tidak bisa dicocokkan). Lanjutan (putusan Horii b):
  *   cuti kini berlabel keputusan pemanggil (AL `status_al` / PyB `status_pyb`) dan ikut saringan Status.
+ * - CR-391 (P-B): LKH dan cuti ikut mengisi `approver` dan `reason_note`. LKH = `approved_by` dan `catatan` (hanya
+ *   Ditolak/Revisi, alasan sama dengan CR-384); cuti = nama dan alasan tahap yang labelnya ditampilkan (AL atau PyB).
  */
 final class HistoriApproval
 {
     /**
-     * Kunci CR-241 untuk sumber tanpa Detail Approval (LKH, cuti, berita).
+     * Kunci CR-241 untuk sumber tanpa Detail Approval (LKH, cuti, berita); LKH dan cuti mengisi sendiri alasannya (CR-391).
      */
     private const TANPA_DETAIL = ['reason_note' => null, 'url_detail_fe' => null, '_approved_by' => null];
 
@@ -164,8 +166,8 @@ final class HistoriApproval
         $nama = NamaPemroses::banyak($this->db, array_column($items, '_approved_by'), true);
 
         foreach ($items as &$item) {
-            $id               = $item['_approved_by'] ?? null;
-            $item['approver'] = is_numeric($id) && isset($nama[(int) $id]) ? ['nama' => $nama[(int) $id]] : null;
+            $id = $item['_approved_by'] ?? null;
+            $item['approver'] ??= is_numeric($id) && isset($nama[(int) $id]) ? ['nama' => $nama[(int) $id]] : null;
             unset($item['_approved_by']);
         }
 
@@ -271,10 +273,40 @@ final class HistoriApproval
      */
     private static function labelCuti(array $r, string $nip): ?string
     {
-        $pyb  = (string) ($r['nip_yang_menyetujui'] ?? '') === $nip && (int) ($r['status_pyb'] ?? 0) !== 0;
-        $kode = $pyb ? (int) $r['status_pyb'] : ((string) ($r['nip_atasan_langsung'] ?? '') === $nip ? (int) ($r['status_al'] ?? 0) : 0);
+        $kode = self::sebagaiPyb($r, $nip) ? (int) $r['status_pyb'] : ((string) ($r['nip_atasan_langsung'] ?? '') === $nip ? (int) ($r['status_al'] ?? 0) : 0);
 
         return self::LABEL_CUTI[(string) $kode] ?? null;
+    }
+
+    /**
+     * Pemanggil dilihat sebagai PyB bila ia PyB yang sudah memutus; selain itu sebagai AL.
+     *
+     * @param array<string, mixed> $r
+     */
+    private static function sebagaiPyb(array $r, string $nip): bool
+    {
+        return (string) ($r['nip_yang_menyetujui'] ?? '') === $nip && (int) ($r['status_pyb'] ?? 0) !== 0;
+    }
+
+    /**
+     * CR-391: nama penyetuju dan alasan pada tahap yang sama dengan {@see self::labelCuti()}. `reason_note` umum hanya diisi
+     * keputusan tolak, jadi dipakai sebagai cadangan (data impor tanpa alasan per tahap) hanya saat tahap itu menolak.
+     *
+     * @param array<string, mixed> $r
+     *
+     * @return array{approver: array{nama: string}|null, reason_note: string|null}
+     */
+    private static function keputusanCuti(array $r, string $nip): array
+    {
+        $pyb    = self::sebagaiPyb($r, $nip);
+        $nama   = trim((string) ($r[$pyb ? 'nama_yang_menyetujui' : 'nama_atasan_langsung'] ?? ''));
+        $alasan = trim((string) ($r[$pyb ? 'reason_note_pyb' : 'reason_note_al'] ?? ''));
+
+        if ($alasan === '' && (int) ($r[$pyb ? 'status_pyb' : 'status_al'] ?? 0) === 2) {
+            $alasan = trim((string) ($r['reason_note'] ?? ''));
+        }
+
+        return ['approver' => $nama === '' ? null : ['nama' => $nama], 'reason_note' => $alasan === '' ? null : $alasan];
     }
 
     /**
@@ -447,7 +479,10 @@ final class HistoriApproval
             'waktu'        => (string) ($r['updated_at'] ?? ''),
             'jenis'        => 'lkh',
             'id_baris'     => (int) $r['id_riwayat_lckh'],
-        ] + self::TANPA_DETAIL, $bangun()->select('t.id_riwayat_lckh, t.nip, t.nama, t.status, t.updated_at')->orderBy('t.updated_at', 'DESC')->orderBy('t.id_riwayat_lckh', 'DESC')->limit($batas)->get()->getResultArray());
+            // Sama dengan CR-384: `catatan` tidak dikosongkan saat disetujui, jadi hanya milik Ditolak/Revisi.
+            'reason_note'  => in_array((int) $r['status'], [2, 3], true) && trim((string) $r['catatan']) !== '' ? trim((string) $r['catatan']) : null,
+            '_approved_by' => $r['approved_by'],
+        ] + self::TANPA_DETAIL, $bangun()->select('t.id_riwayat_lckh, t.nip, t.nama, t.status, t.updated_at, t.catatan, t.approved_by')->orderBy('t.updated_at', 'DESC')->orderBy('t.id_riwayat_lckh', 'DESC')->limit($batas)->get()->getResultArray());
 
         return [$bangun, $ambil, 'lkh', 'Laporan Kinerja Harian'];
     }
@@ -482,7 +517,7 @@ final class HistoriApproval
             'waktu'        => (string) ($r['updated_at'] ?? ''),
             'jenis'        => 'cuti',
             'id_baris'     => (int) $r['id_riwayat_cuti'],
-        ] + self::TANPA_DETAIL, $bangun()->select('t.id_riwayat_cuti, t.nip, t.nama, t.updated_at, t.nip_atasan_langsung, t.nip_yang_menyetujui, t.status_al, t.status_pyb')->orderBy('t.updated_at', 'DESC')->orderBy('t.id_riwayat_cuti', 'DESC')->limit($batas)->get()->getResultArray());
+        ] + self::keputusanCuti($r, $nip) + self::TANPA_DETAIL, $bangun()->select('t.id_riwayat_cuti, t.nip, t.nama, t.updated_at, t.nip_atasan_langsung, t.nip_yang_menyetujui, t.status_al, t.status_pyb, t.nama_atasan_langsung, t.nama_yang_menyetujui, t.reason_note_al, t.reason_note_pyb, t.reason_note')->orderBy('t.updated_at', 'DESC')->orderBy('t.id_riwayat_cuti', 'DESC')->limit($batas)->get()->getResultArray());
 
         return [$bangun, $ambil, 'cuti', 'Cuti'];
     }

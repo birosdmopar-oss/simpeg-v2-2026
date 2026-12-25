@@ -288,6 +288,9 @@ const pesan = (k: string): string | undefined => errors.value[k] || kalkulator.g
 
     <form v-else id="cuti-form" ref="formEl" :class="FORM_GRID_CLASS" novalidate data-testid="cuti-form" @submit.prevent="simpan">
       <UiNotice v-if="umum" appearance="v5" tone="danger" :class="FORM_WIDE_CLASS" role="alert" data-testid="cuti-form-error">{{ umum }}</UiNotice>
+      <UiNotice v-if="bisaDiisi && opsi?.pesan_tanpa_pejabat && !umum.includes(opsi.pesan_tanpa_pejabat)" appearance="v5" tone="warning" :class="FORM_WIDE_CLASS" data-testid="cuti-tanpa-pejabat">
+        {{ opsi.pesan_tanpa_pejabat }}
+      </UiNotice>
 
       <PegawaiPicker v-if="tampilPicker" ref="picker" :class="FORM_WIDE_CLASS" :nip="isian.nip" :error="errors.nip" data-field="nip" @pilih="onPilihPegawai" />
       <KartuPegawaiCuti v-else-if="kartuPegawai" :class="FORM_WIDE_CLASS" :pegawai="kartuPegawai" :saldo="opsi?.saldo ?? null" :data-field="admin && !edit ? 'nip' : undefined">

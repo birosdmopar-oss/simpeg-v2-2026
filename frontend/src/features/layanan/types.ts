@@ -175,6 +175,8 @@ export interface CutiOpsi {
   can_create: boolean
   /** CR-362: alasan tidak bisa mengajukan (mis. PTT); null = pesan umum. */
   pesan_tidak_bisa?: string | null
+  /** CR-391: belum ada pejabat penyetuju; berisi siapa yang harus dihubungi. */
+  pesan_tanpa_pejabat?: string | null
   /** CR-304: null untuk role yang tidak dapat mengajukan. */
   pegawai: PegawaiCutiOpsi | null
 }

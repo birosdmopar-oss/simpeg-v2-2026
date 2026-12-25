@@ -242,4 +242,39 @@ describe('MasterFormDialog — master G-02 sisa (DBV-018/CR-032)', () => {
     )
     wrapper.unmount()
   })
+
+  it('CR-391 (P-J): menambah periode struktur meminta konfirmasi sebelum disimpan; mengubah tidak', async () => {
+    const dialog = () => document.body.querySelector<HTMLElement>('[role="alertdialog"]')
+    const klik = async (teks: string) => {
+      ;[...dialog()!.querySelectorAll('button')].find((b) => b.textContent?.trim() === teks)!.click()
+      await flushPromises()
+    }
+    const baris: MasterRow = { id_periode_struktur_jabatan: '3', periode_struktur_jabatan: '2027', status: '1' }
+    vi.mocked(masterService.create).mockResolvedValue(baris)
+    let wrapper = mount(MasterFormDialog, { props: { open: true, meta: PERIODE, allMeta: G02B, row: null }, attachTo: document.body })
+    await flushPromises()
+    await typeInto('input[name="periode_struktur_jabatan"]', '2027')
+    await submitForm()
+    await vi.waitFor(() => expect(dialog()?.textContent).toContain('langsung menggantikan periode yang berjalan di seluruh aplikasi'))
+    expect(masterService.create).not.toHaveBeenCalled()
+    await klik('Batal')
+    expect(dialog()).toBeNull()
+    expect(masterService.create).not.toHaveBeenCalled()
+    expect(el<HTMLInputElement>('input[name="periode_struktur_jabatan"]').value).toBe('2027')
+
+    await submitForm()
+    await vi.waitFor(() => expect(dialog()).not.toBeNull())
+    await klik('Ya, simpan')
+    expect(masterService.create).toHaveBeenCalledWith('periode-struktur-jabatan', expect.objectContaining({ periode_struktur_jabatan: '2027' }))
+    expect(wrapper.emitted('saved')).toHaveLength(1)
+    wrapper.unmount()
+
+    vi.mocked(masterService.update).mockResolvedValue(baris)
+    wrapper = mount(MasterFormDialog, { props: { open: true, meta: PERIODE, allMeta: G02B, row: baris }, attachTo: document.body })
+    await flushPromises()
+    await submitForm()
+    await vi.waitFor(() => expect(masterService.update).toHaveBeenCalled())
+    expect(dialog()).toBeNull()
+    wrapper.unmount()
+  })
 })

@@ -440,6 +440,46 @@ final class PusatNotifikasiTest extends DatabaseTestCase
         $this->assertSame(0, $this->json($this->asRole(Role::PEGAWAI)->get($url, ['status' => 'Revisi', 'jenis' => 'cuti']))['data']['total']);
     }
 
+    /** CR-391 (P-B): histori cuti dan LKH role 2 memuat penyetuju dan alasan tahap yang ditampilkan. */
+    public function testHistoriCutiDanLkhMemuatPenyetujuDanAlasan(): void
+    {
+        $pemohon = AuthSeeder::nipForRole(Role::ADMIN_SATKER);
+        $saya    = $this->nipPegawai;
+        $waktu   = Time::now('UTC')->format('Y-m-d H:i:s');
+        $akun    = (int) $this->db->table('pengguna')->select('id_pengguna')->where('nip', $saya)->get()->getRow()->id_pengguna;
+        $cuti    = function (array $lebih) use ($pemohon, $waktu): string {
+            $this->db->table('riwayat_cuti')->insert($lebih + [
+                'nip'       => $pemohon, 'status' => 2, 'id_jenis_cuti' => 1, 'nama_jenis_cuti' => 'Cuti Tahunan', 'tgl_mulai' => '2026-12-21', 'tgl_akhir' => '2026-12-21',
+                'lama_cuti' => 1, 'nama_atasan_langsung' => 'Atasan Uji, S.E.', 'nama_yang_menyetujui' => 'Pejabat Uji, M.M.', 'updated_at' => $waktu,
+            ]);
+
+            return 'cuti:' . $this->db->insertID();
+        };
+        $lkh = function (int $status, string $catatan) use ($pemohon, $saya, $akun, $waktu): string {
+            $this->db->table('riwayat_lckh')->insert([
+                'nip'        => $pemohon, 'nama' => 'Pemohon Uji', 'tgl_laporan' => '2026-12-01', 'kegiatan' => '-', 'output' => '-', 'jumlah_diselesaikan' => '-', 'jam_mulai' => '-', 'jam_selesai' => '-', 'nip_atasan' => $saya, 'nama_atasan' => 'Atasan Uji', 'status' => $status, 'catatan' => $catatan, 'approved_by' => $akun,
+                'updated_at' => $waktu, 'show_history_atasan' => 1,
+            ]);
+
+            return 'lkh:' . $this->db->insertID();
+        };
+        $al     = $cuti(['nip_atasan_langsung' => $saya, 'status_al' => 1, 'nip_yang_menyetujui' => $pemohon, 'status_pyb' => 2, 'reason_note_pyb' => 'Alasan PyB', 'reason_note' => 'Alasan PyB']);
+        $pyb    = $cuti(['nip_atasan_langsung' => $pemohon, 'status_al' => 1, 'nip_yang_menyetujui' => $saya, 'status_pyb' => 2, 'reason_note_pyb' => 'Jadwal bentrok', 'reason_note' => 'Jadwal bentrok']);
+        $lama   = $cuti(['nip_atasan_langsung' => $saya, 'status_al' => 2, 'nip_yang_menyetujui' => $pemohon, 'status_pyb' => 0, 'reason_note' => 'Alasan data lama']);
+        $revisi = $lkh(3, 'Lengkapi output');
+        $setuju = $lkh(1, 'Catatan revisi lama');
+
+        $items = array_column($this->json($this->asRole(Role::PEGAWAI)->get(self::BASE . '/histori-approval'))['data']['items'], null, 'id');
+        $isi   = static fn (string $id): array => [$items[$id]['approver']['nama'] ?? null, $items[$id]['reason_note']];
+        $this->assertSame(['Atasan Uji, S.E.', null], $isi($al), 'keputusan AL, bukan alasan PyB');
+        $this->assertSame(['Pejabat Uji, M.M.', 'Jadwal bentrok'], $isi($pyb));
+        $this->assertSame(['Atasan Uji, S.E.', 'Alasan data lama'], $isi($lama));
+        $this->assertSame('Lengkapi output', $items[$revisi]['reason_note']);
+        $this->assertNotEmpty($items[$revisi]['approver']['nama']);
+        $this->assertNull($items[$setuju]['reason_note']);
+        $this->assertArrayNotHasKey('_approved_by', $items[$revisi]);
+    }
+
     public function testAlurPusatNotifikasiTidakMenyentuhTicketing(): void
     {
         $idAlamat = $this->riwayatAlamat($this->nipPegawai, ['status' => 1, 'show_notif' => 1, 'notif_date' => '2026-11-02 09:00:00']);

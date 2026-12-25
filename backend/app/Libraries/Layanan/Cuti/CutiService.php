@@ -110,7 +110,7 @@ class CutiService
         $this->wajibRoleRoute($auth);
 
         if (! in_array((int) $auth->role(), self::ROLE_AJUKAN, true)) {
-            return ['jenis_cuti' => [], 'atasan_langsung' => null, 'pyb' => [], 'langkah_tunggal' => false, 'eselon_i' => false, 'saldo' => null, 'tgl_akhir_maks' => null, 'can_create' => false, 'pesan_tidak_bisa' => null, 'pegawai' => null];
+            return ['jenis_cuti' => [], 'atasan_langsung' => null, 'pyb' => [], 'langkah_tunggal' => false, 'eselon_i' => false, 'saldo' => null, 'tgl_akhir_maks' => null, 'can_create' => false, 'pesan_tidak_bisa' => null, 'pesan_tanpa_pejabat' => null, 'pegawai' => null];
         }
 
         $nip    = $this->nipPemohon($auth, $nipQuery, 'nip');
@@ -142,8 +142,20 @@ class CutiService
             'can_create'      => $jenis !== [],
             // CR-362: alasan untuk ditampilkan layar.
             'pesan_tidak_bisa' => $jenis === [] && (int) $profil['id_jenis_pegawai'] === AturanJenisCuti::ID_PTT ? 'PTT tidak memiliki hak cuti.' : null,
-            'pegawai'          => $this->kartuPegawai($profil),
+            // CR-391 (P-K): tanpa pejabat penyetuju pengajuan pasti ditolak saat disimpan; form memberi tahu sejak dibuka.
+            'pesan_tanpa_pejabat' => $eselonI || $pyb !== [] ? null : $this->pesanTanpaPejabat($auth),
+            'pegawai'             => $this->kartuPegawai($profil),
         ];
+    }
+
+    /**
+     * CR-391 (P-K): aturan petugas approval cuti untuk unit, jabatan, dan golongan pemohon belum ada (atau pejabatnya kosong).
+     */
+    private function pesanTanpaPejabat(AuthContext $auth): string
+    {
+        return (int) $auth->role() === Role::SUPER_ADMIN
+            ? 'Belum ada pejabat yang menyetujui cuti untuk unit, jabatan, dan golongan pegawai ini. Lengkapi dulu di menu Petugas Approval Cuti, lalu buka lagi formulir ini.'
+            : 'Belum ada pejabat yang menyetujui cuti untuk unit, jabatan, dan golongan Anda, jadi pengajuan belum dapat disimpan. Hubungi admin kepegawaian satuan kerja Anda agar melengkapi Petugas Approval Cuti.';
     }
 
     /**
@@ -1044,7 +1056,7 @@ class CutiService
         if (! $eselonI) {
             foreach ([['nip_atasan_langsung', $nipAl, 'Silahkan pilih pejabat atasan langsung.'], ['nip_yang_menyetujui', $nipPyb, 'Silahkan pilih pejabat yang berwenang menyetujui cuti.']] as [$f, $v, $pesan]) {
                 if ($v === null || $v === '') {
-                    $errors[$f] = $pesan;
+                    $errors[$f] = $f === 'nip_yang_menyetujui' && $this->pejabat->daftar($profil, $hari) === [] ? $this->pesanTanpaPejabat($auth) : $pesan;
                 } elseif ($this->db->table('pegawai')->where('nip', $v)->countAllResults() === 0) {
                     $errors[$f] = 'Pegawai tidak ditemukan.';
                 }

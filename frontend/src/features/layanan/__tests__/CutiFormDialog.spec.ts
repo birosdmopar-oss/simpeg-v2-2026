@@ -485,6 +485,16 @@ describe('CutiFormDialog — role 1 dan ubah', () => {
     expect(q('[data-testid="cuti-tidak-bisa"]')?.textContent).toContain('PTT tidak memiliki hak cuti.')
   })
 
+  it('CR-391 (P-K): belum ada pejabat penyetuju → pesan siapa yang dihubungi tampil sejak formulir dibuka', async () => {
+    svc.opsi.mockResolvedValue({ ...OPSI, pyb: [], pesan_tanpa_pejabat: 'Hubungi admin kepegawaian.' })
+    const w = await mountDialog()
+    expect(q('[data-testid="cuti-tanpa-pejabat"]')?.textContent).toContain('Hubungi admin kepegawaian.')
+    w.unmount()
+    svc.opsi.mockResolvedValue({ ...OPSI, pesan_tanpa_pejabat: null })
+    await mountDialog()
+    expect(q('[data-testid="cuti-tanpa-pejabat"]')).toBeNull()
+  })
+
   it('403 saat memuat opsi tampil sebagai pesan baku', async () => {
     svc.opsi.mockRejectedValue(apiError(403))
     await mountDialog()

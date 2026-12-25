@@ -67,6 +67,9 @@ const formOpen = ref(false)
 const editing = ref<BeritaKelolaRow | null>(null)
 const confirm = ref<{ open: boolean; row: BeritaKelolaRow | null; loading: boolean }>({ open: false, row: null, loading: false })
 
+/** CR-391 (P-L): menyetujui langsung menerbitkan berita, jadi diminta konfirmasi. */
+const setuju = ref<{ open: boolean; row: BeritaKelolaRow | null }>({ open: false, row: null })
+
 /** Penolakan butuh alasan (server menolak tanpa alasan, 422). */
 const tolak = ref<{ open: boolean; row: BeritaKelolaRow | null; alasan: string; kirim: boolean; galat: string }>({ open: false, row: null, alasan: '', kirim: false, galat: '' })
 
@@ -159,9 +162,15 @@ function onRowAction(row: BeritaKelolaRow, key: string): void {
   if (key === 'edit') {
     editing.value = row
     formOpen.value = true
-  } else if (key === 'approve') void jalankan(() => beritaKelolaService.proses(row.id, 'setuju'), 'Berita disetujui.', 'Gagal menyetujui.')
+  } else if (key === 'approve') setuju.value = { open: true, row }
   else if (key === 'reject') tolak.value = { open: true, row, alasan: '', kirim: false, galat: '' }
   else if (key === 'delete') confirm.value = { open: true, row, loading: false }
+}
+
+async function onSetujui(): Promise<void> {
+  const row = setuju.value.row
+  if (!row || busy.value) return
+  await jalankan(() => beritaKelolaService.proses(row.id, 'setuju'), 'Berita disetujui.', 'Gagal menyetujui.')
 }
 
 async function onKirimTolak(): Promise<void> {
@@ -343,6 +352,14 @@ const TD = 'px-4 py-4'
         <UiButton type="submit" variant="error" :form="formTolakId" :disabled="tolak.kirim" data-testid="berita-tolak-kirim"><X class="h-4 w-4" aria-hidden="true" /> {{ tolak.kirim ? 'Mengirim...' : 'Tolak' }}</UiButton>
       </template>
     </UiFormDialog>
+
+    <ConfirmDialog
+      v-model:open="setuju.open"
+      title="Setujui berita ini?"
+      :description="`&quot;${setuju.row?.judul ?? ''}&quot; akan tampil ke pegawai yang masuk target setelah tanggal terbit.`"
+      confirm-label="Setujui"
+      @confirm="onSetujui"
+    />
 
     <ConfirmDialog
       v-model:open="confirm.open"

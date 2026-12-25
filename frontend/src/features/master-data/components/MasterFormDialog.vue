@@ -27,6 +27,7 @@ import { type TypedSchema, useForm } from 'vee-validate'
 import { computed, ref, useId, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
+import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import FormField from '@/shared/components/FormField.vue'
 import { FORM_INLINE_ALERT_CLASS, FORM_INLINE_CLASS } from '@/shared/components/formLayout'
 import UiButton from '@/shared/ui/UiButton.vue'
@@ -436,9 +437,25 @@ async function onLevelChange(index: number, value: string): Promise<void> {
   }
 }
 
+/**
+ * CR-391 (P-J): periode aktif terbaru menjadi acuan seluruh aplikasi (bagan, atasan, penanda tangan), jadi menambahnya
+ * meminta konfirmasi. Nilai form yang sudah lolos validasi ditahan di sini sampai dikonfirmasi.
+ */
+const konfirmasiPeriode = ref(false)
+let nilaiTertahan: Record<string, unknown> = {}
+
 const onSubmit = handleSubmit(async (formValues) => {
   // Nilai field listExclude belum termuat: jangan kirim (akan terkirim kosong / menghapus isi).
   if (pendingFields.value.size > 0 || detailFailed.value) return
+  if (!isEdit.value && props.meta.key === 'periode-struktur-jabatan') {
+    nilaiTertahan = formValues
+    konfirmasiPeriode.value = true
+    return
+  }
+  await simpan(formValues)
+})
+
+async function simpan(formValues: Record<string, unknown>): Promise<void> {
   submitting.value = true
   formError.value = ''
   const m = props.meta
@@ -481,7 +498,7 @@ const onSubmit = handleSubmit(async (formValues) => {
   } finally {
     submitting.value = false
   }
-})
+}
 
 /** CR-028: field teks panjang (textarea/html) memakai dua kolom penuh pada grid form. */
 function isWideField(field: MasterFieldMeta): boolean {
@@ -686,6 +703,16 @@ const { levels } = cascade
           />
 
         </form>
+
+        <ConfirmDialog
+          :open="konfirmasiPeriode"
+          tone="warning"
+          title="Ganti periode struktur jabatan?"
+          description="Periode baru langsung menggantikan periode yang berjalan di seluruh aplikasi: struktur organisasi, atasan pada data jabatan, dan pejabat penanda tangan laporan. Struktur jabatan periode lama tidak ikut pindah."
+          confirm-label="Ya, simpan"
+          @update:open="konfirmasiPeriode = $event"
+          @confirm="simpan(nilaiTertahan)"
+        />
 
     <template #footer="{ tutup: mintaTutup }">
       <UiButton variant="secondary" data-testid="master-form-cancel" @click="mintaTutup">Batal</UiButton>

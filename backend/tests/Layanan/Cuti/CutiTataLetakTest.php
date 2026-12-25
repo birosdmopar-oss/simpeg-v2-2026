@@ -129,4 +129,30 @@ final class CutiTataLetakTest extends DatabaseTestCase
 
         $this->assertSame([[], 'PTT tidak memiliki hak cuti.'], [$opsi['jenis_cuti'], $opsi['pesan_tidak_bisa']]);
     }
+
+    /**
+     * CR-391 (P-K): golongan tanpa aturan petugas approval → opsi dan galat simpan menyebut siapa yang harus dihubungi.
+     */
+    public function testTanpaAturanPejabatMemuatPesanSiapaDihubungi(): void
+    {
+        $a    = $this->buatAlurDuaLangkah();
+        $svc  = $this->cutiService();
+        $awal = $svc->opsi($a['pemohon']['auth'], null);
+        $this->assertNull($awal['pesan_tanpa_pejabat']);
+
+        $this->db->table('pa_layanan')->where('id_jenis_pa', 1)->update(['status' => 2]);
+
+        $opsi = $svc->opsi($a['pemohon']['auth'], null);
+        $this->assertSame([], $opsi['pyb']);
+        $this->assertTrue($opsi['can_create']);
+        $this->assertStringContainsString('Hubungi admin kepegawaian satuan kerja Anda', $opsi['pesan_tanpa_pejabat']);
+        $this->assertStringContainsString('menu Petugas Approval Cuti', $svc->opsi($this->buatPemohon(1)['auth'], $a['pemohon']['nip'])['pesan_tanpa_pejabat']);
+
+        try {
+            $svc->tambah($a['pemohon']['auth'], $this->isianCuti($a['al']['nip'], ''), null);
+            $this->fail('Harus 422');
+        } catch (\App\Exceptions\ValidationException $e) {
+            $this->assertSame([$opsi['pesan_tanpa_pejabat']], (array) ($e->getErrors()['nip_yang_menyetujui'] ?? null));
+        }
+    }
 }

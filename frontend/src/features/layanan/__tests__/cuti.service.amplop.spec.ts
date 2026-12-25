@@ -164,6 +164,14 @@ describe('cutiService — amplop backend nyata lewat klien asli', () => {
     expect(o.pegawai).toEqual({ nip: '198001012005011001', nama: 'Budi', jabatan: 'Analis', pangkat: null, golongan: 'III/c', satker: null, masa_kerja: { tahun: 12, bulan: 3 } })
   })
 
+  it('CR-391 (P-K): opsi() meneruskan pesan_tanpa_pejabat', async () => {
+    const dasar = { jenis_cuti: [], atasan_langsung: null, pyb: [], saldo: null, can_create: true, pegawai: null }
+    server.balasan['get /cuti/opsi'] = sukses({ ...dasar, pesan_tanpa_pejabat: 'Hubungi admin.' })
+    expect((await cutiService.opsi()).pesan_tanpa_pejabat).toBe('Hubungi admin.')
+    server.balasan['get /cuti/opsi'] = sukses({ ...dasar, pesan_tanpa_pejabat: null })
+    expect((await cutiService.opsi()).pesan_tanpa_pejabat).toBeNull()
+  })
+
   it('opsi() tanpa pegawai (role tanpa hak ajukan) → pegawai null', async () => {
     server.balasan['get /cuti/opsi'] = sukses({ jenis_cuti: [], atasan_langsung: null, pyb: [], saldo: null, ketua_tim: [], can_create: false, pegawai: null })
     expect((await cutiService.opsi()).pegawai).toBeNull()

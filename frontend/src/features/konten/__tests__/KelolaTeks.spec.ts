@@ -46,6 +46,18 @@ async function aksi(w: { get: (q: string) => { trigger: (e: string) => Promise<u
   return [...document.body.querySelectorAll('[data-action]')].map((e) => e.getAttribute('data-action') ?? '')
 }
 
+/** CR-391 (P-L): Setujui berita meminta konfirmasi; tidak ada yang terkirim sebelum dikonfirmasi. */
+async function yakin(): Promise<void> {
+  await flushPromises()
+  await new Promise((r) => setTimeout(r, 0))
+  const dialog = document.body.querySelector('[role="alertdialog"]')
+  expect(dialog?.textContent).toContain('Setujui berita ini?')
+  expect(dialog?.textContent).toContain('Berita A')
+  expect(s.berita.proses).not.toHaveBeenCalled()
+  ;[...dialog!.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Setujui')!.click()
+  await flushPromises()
+}
+
 /** Toast global (CR-266): bukan lagi notice/`<p role=status>` yang menempel di halaman. */
 const toasts = () => useToast().items.value.map((t) => ({ type: t.type, message: t.message }))
 const tanpaNoticeLama = () => expect(document.body.querySelector('[role="status"]')).toBeNull()
@@ -72,7 +84,7 @@ describe('BeritaKelolaView', () => {
     const w = await pasang(BeritaKelolaView, 1)
     expect(await aksi(w, 'konten-berita-actions-5')).toEqual(['edit', 'approve', 'reject', 'delete'])
     ;(document.body.querySelector('[data-action="approve"]') as HTMLElement).click()
-    await flushPromises()
+    await yakin()
     expect(s.berita.proses).toHaveBeenCalledWith('5', 'setuju')
     w.unmount()
   })
@@ -82,7 +94,7 @@ describe('BeritaKelolaView', () => {
     const w = await pasang(BeritaKelolaView, 1)
     await aksi(w, 'konten-berita-actions-5')
     ;(document.body.querySelector('[data-action="approve"]') as HTMLElement).click()
-    await flushPromises()
+    await yakin()
     expect(toasts()).toEqual([{ type: 'success', message: 'Berita disetujui.' }])
     tanpaNoticeLama()
     w.unmount()
@@ -93,7 +105,7 @@ describe('BeritaKelolaView', () => {
     const w = await pasang(BeritaKelolaView, 1)
     await aksi(w, 'konten-berita-actions-5')
     ;(document.body.querySelector('[data-action="approve"]') as HTMLElement).click()
-    await flushPromises()
+    await yakin()
     expect(toasts()).toEqual([{ type: 'error', message: 'Gagal menyetujui.' }])
     tanpaGalatMuat()
     expect(w.text()).toContain('Berita A')
