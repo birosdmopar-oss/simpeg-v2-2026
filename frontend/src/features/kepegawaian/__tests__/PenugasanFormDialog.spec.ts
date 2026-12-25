@@ -127,3 +127,11 @@ describe('penugasanService.lampiran', () => {
     expect(get).toHaveBeenLastCalledWith('/penugasan/plh/3/lampiran', { responseType: 'blob' })
   })
 })
+
+it('CR-396 (U-61): Plt — Jabatan tepat di bawah Satuan Kerja', async () => {
+  await mountDialog()
+  const urut = [...document.body.querySelectorAll('[data-field]')].map((e) => e.getAttribute('data-field'))
+  const unik = urut.filter((n, i) => urut.indexOf(n) === i)
+  expect(unik.indexOf('id_satker')).toBeGreaterThan(unik.indexOf('id_unit'))
+  expect(unik.indexOf('id_jabatan')).toBe(unik.indexOf('id_satker') + 1)
+})

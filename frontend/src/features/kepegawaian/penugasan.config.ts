@@ -31,6 +31,14 @@ export function penugasanFields(jenis: JenisPenugasan): FieldDef[] {
     ], { required: true }),
     R('id_group_jabatan', 'Group Jabatan', 'group-jabatan', { required: true, showWhen: NORMAL }),
     R('id_sub_group_jabatan', 'Sub Group Jabatan', 'sub-group-jabatan', { required: true, dependsOn: 'id_group_jabatan', showWhen: NORMAL }),
+    S('jenis_jabatan_koord', 'Jenis Koordinasi', [
+      { value: '1', label: 'Koordinator' },
+      { value: '2', label: 'Subkoordinator' },
+    ], { required: true, showWhen: KOORDINASI }),
+    N('id_jabatan_koord', 'ID Jabatan Koordinasi', { required: true, showWhen: KOORDINASI }),
+    R('id_unit', 'Unit Kerja Jabatan', 'unit', { required: true }),
+    R('id_satker', 'Satuan Kerja Jabatan', 'satker', { required: true, dependsOn: 'id_unit' }),
+    // CR-396 (U-61): Jabatan sesudah Unit dan Satuan Kerja, karena memilih keduanya mengosongkan Jabatan.
     R('id_jabatan', 'Jabatan', 'jabatan', {
       required: true,
       wide: true,
@@ -41,13 +49,6 @@ export function penugasanFields(jenis: JenisPenugasan): FieldDef[] {
         { param: 'id_satker', field: 'id_satker', when: { field: 'id_sub_group_jabatan', opsi: 'need_satker', in: ['1'] } },
       ],
     }),
-    S('jenis_jabatan_koord', 'Jenis Koordinasi', [
-      { value: '1', label: 'Koordinator' },
-      { value: '2', label: 'Subkoordinator' },
-    ], { required: true, showWhen: KOORDINASI }),
-    N('id_jabatan_koord', 'ID Jabatan Koordinasi', { required: true, showWhen: KOORDINASI }),
-    R('id_unit', 'Unit Kerja Jabatan', 'unit', { required: true }),
-    R('id_satker', 'Satuan Kerja Jabatan', 'satker', { required: true, dependsOn: 'id_unit' }),
     R(`id_group_jabatan_${jenis}`, `Group Jabatan ${label}`, 'group-jabatan', { required: true }),
     R(`id_sub_group_jabatan_${jenis}`, `Sub Group Jabatan ${label}`, 'sub-group-jabatan', { required: true, dependsOn: `id_group_jabatan_${jenis}` }),
     R(`id_unit_${jenis}`, `Unit Kerja ${label}`, 'unit', { required: true }),

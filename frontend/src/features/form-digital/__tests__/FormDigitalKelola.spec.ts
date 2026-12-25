@@ -25,7 +25,7 @@ const s = vi.hoisted(() => ({
 vi.mock('../services/formDigital.service', () => ({ formDigitalService: s.svc }))
 vi.mock('@/features/kepegawaian/services/pegawai.service', () => ({ pegawaiService: { list: vi.fn().mockResolvedValue({ items: [] }) } }))
 
-import { useToast } from '@/shared/ui'
+import { UiSelect, UiTextField, useToast } from '@/shared/ui'
 
 import FormDigitalEditorDialog from '../components/FormDigitalEditorDialog.vue'
 import FormDigitalTargetDialog from '../components/FormDigitalTargetDialog.vue'
@@ -294,6 +294,44 @@ describe('FormDigitalKelolaView — CR-323 (audit #13)', () => {
     await flushPromises()
     expect(s.svc.daftar).toHaveBeenCalledTimes(1)
     expect(s.svc.daftar).toHaveBeenCalledWith(expect.objectContaining({ page: 1, q: 'survei pkl' }))
+    w.unmount()
+  })
+})
+
+describe('CR-396', () => {
+  it('O-76: Petunjuk yang ditolak server ditandai di bawah isiannya dan hilang setelah diubah', async () => {
+    const pesan = 'Bantuan maksimal 500 karakter, teks polos.'
+    s.svc.buat.mockRejectedValue({ status: 422, message: 'Periksa kembali isian yang ditandai.', errors: { 'form.pertanyaan.0.bantuan': [pesan] }, isNetworkError: false, original: new Error('x') })
+    const w = mount(FormDigitalEditorDialog, { props: { open: false, idForm: null }, attachTo: document.body })
+    await w.setProps({ open: true })
+    await flushPromises()
+    q<HTMLButtonElement>('[data-testid="form-digital-simpan"]')!.click()
+    await flushPromises()
+    const petunjuk = () => w.findAllComponents(UiTextField).find((c) => c.props('label') === 'Petunjuk (opsional)')!
+    expect(petunjuk().props('helpText')).toBe(pesan)
+    expect(petunjuk().props('state')).toBe('error')
+    petunjuk().vm.$emit('update:modelValue', 'singkat')
+    await flushPromises()
+    expect(petunjuk().props('state')).toBe('default')
+    w.unmount()
+  })
+
+  it('O-80: jawaban saringan sebelumnya yang datang terlambat diabaikan', async () => {
+    const lepas: ((v: unknown) => void)[] = []
+    s.svc.target.mockImplementation(() => new Promise((r) => lepas.push(r)))
+    const hasil = (nama: string) => ({ items: [{ nip: nama, nama, unit: 'U', satker: 'S', sudah: false }], total: 1, page: 1, per_page: 20, jumlah_target: 1, sudah_mengisi: 0 })
+    const w = mount(FormDigitalTargetDialog, { props: { row: null }, attachTo: document.body })
+    await w.setProps({ row: baris(5) })
+    await flushPromises()
+    w.findComponent(UiSelect).vm.$emit('update:modelValue', 'sudah')
+    await flushPromises()
+    expect(lepas).toHaveLength(2)
+    lepas[1]!(hasil('Pegawai Baru'))
+    await flushPromises()
+    lepas[0]!(hasil('Pegawai Lama'))
+    await flushPromises()
+    expect(document.body.textContent).toContain('Pegawai Baru')
+    expect(document.body.textContent).not.toContain('Pegawai Lama')
     w.unmount()
   })
 })

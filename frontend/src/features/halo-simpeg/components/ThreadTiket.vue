@@ -119,6 +119,18 @@ const pengingatLewat = computed(() => {
 })
 const errBalas = (f: string): string | undefined => galatKolom.value[f] ?? (submitted.value ? galatKlien.value[f] : undefined)
 
+/**
+ * CR-396 (O-81): galat dari server hilang begitu isiannya diubah. Pesan umum hilang saat isian mana pun diubah. Sinkron supaya
+ * pengosongan form sesudah terkirim atau ubah-lalu-kirim tidak menghapus galat kiriman berikutnya.
+ */
+function lepasGalat(kolom: string): void {
+  galatBalas.value = ''
+  if (kolom in galatKolom.value) delete galatKolom.value[kolom]
+}
+watch(() => balas.pesan, () => lepasGalat('pesan'), { flush: 'sync' })
+watch(arsip, () => lepasGalat('arsip'), { flush: 'sync' })
+watch(() => balas.ingatkan, () => lepasGalat('ingatkan_24_jam'), { flush: 'sync' })
+
 /** Kode yang berarti keadaan tiket berubah di server → detail dimuat ulang agar flag `bisa_*` terbaru. */
 const KODE_MUAT_ULANG: string[] = [KODE_GALAT_TIKET.tiketDitutup, KODE_GALAT_TIKET.tiketTanpaBalasan, KODE_GALAT_TIKET.tiketTanpaKategori]
 
@@ -263,9 +275,9 @@ async function kirim(): Promise<void> {
                 appearance="pil"
                 :allowed="[...EKSTENSI_LAMPIRAN]"
                 :disabled="mengirim"
+                :error="errBalas('arsip')"
                 @change="arsip = $event"
               />
-              <p v-if="errBalas('arsip')" class="mt-1 text-caption text-danger" role="alert">{{ errBalas('arsip') }}</p>
             </div>
             <UiButton type="submit" class="shrink-0" :disabled="mengirim" data-testid="halo-balas-kirim">
               <template #icon-left><Send class="h-4 w-4" aria-hidden="true" /></template>

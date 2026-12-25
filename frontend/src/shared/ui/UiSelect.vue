@@ -108,7 +108,7 @@ const tone = computed(() => {
   // Field terkunci tetap menampilkan pesan error berwarna merah (mis. dropdown induk belum dipilih saat form dikirim).
   // CR-195: warna field V5 (label tetap gelap saat galat; galat ditandai border + helper berikon).
   if (props.disabled) {
-    return { border: 'border-v5-border', label: 'text-v5-text-disabled', help: props.state === 'error' ? 'text-danger' : 'text-v5-text-disabled' }
+    return { border: props.state === 'error' ? 'border-danger' : 'border-v5-border', label: 'text-v5-text-disabled', help: props.state === 'error' ? 'text-danger' : 'text-v5-text-disabled' }
   }
   if (props.state === 'error') return { border: 'border-danger', label: 'text-v5-text', help: 'text-danger' }
   if (props.state === 'success') return { border: 'border-success', label: 'text-v5-text', help: 'text-success-strong' }

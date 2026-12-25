@@ -344,9 +344,10 @@ const pesanLama = computed(() => {
             :allowed="[...BERKAS_BUKTI.allowed]"
             :hint="lampiranWajib && !edit ? 'Wajib untuk jenis cuti ini.' : 'Opsional.'"
             appearance="dropzone"
+            :error="errors.file_bukti"
+            error-testid="cuti-file-error"
             @change="(f) => (berkas = f)"
           />
-          <span v-if="errors.file_bukti" role="alert" class="mt-1 block text-caption text-danger" data-testid="cuti-file-error">{{ errors.file_bukti }}</span>
         </div>
 
         <UiRadioGroup
@@ -398,7 +399,7 @@ const pesanLama = computed(() => {
           data-field="tgl_akhir"
           data-testid="cuti-tgl-akhir"
         />
-        <p v-if="state('lama_cuti') === 'error'" role="alert" class="text-caption text-danger" :class="FORM_WIDE_CLASS" data-testid="cuti-lama-error">
+        <p v-if="state('lama_cuti') === 'error'" role="alert" class="text-caption text-danger" :class="FORM_WIDE_CLASS" data-field="lama_cuti" data-testid="cuti-lama-error">
           {{ pesanLama }}
         </p>
 

@@ -621,11 +621,10 @@ const judulBanner = computed(() => {
             :allowed="def.ekstensi"
             :disabled="busy"
             :appearance="v5 ? 'dropzone' : 'default'"
+            :error="fileError(def.id_riwayat)"
+            :error-testid="`${testid}-berkas-error-${def.id_riwayat}`"
             @change="(file) => onFile(def, file)"
           />
-          <p v-if="fileError(def.id_riwayat)" role="alert" class="mt-1 text-caption text-danger" :data-testid="`${testid}-berkas-error-${def.id_riwayat}`">
-            {{ fileError(def.id_riwayat) }}
-          </p>
         </div>
       </div>
     </fieldset>
@@ -640,17 +639,11 @@ const judulBanner = computed(() => {
             :allowed="def.ekstensi ?? ['pdf']"
             :disabled="busy"
             :appearance="v5 ? 'dropzone' : 'default'"
+            :error="kolomError(def)"
+            :error-testid="`${testid}-berkas-error-${def.kolom}`"
             @change="(file) => onFileKolom(def, file)"
           />
           <p v-if="kolomTerisi[def.kolom]" class="mt-1 text-caption text-slate-500">Sudah ada; pilih berkas untuk mengganti.</p>
-          <p
-            v-if="kolomError(def)"
-            role="alert"
-            class="mt-1 text-caption text-danger"
-            :data-testid="`${testid}-berkas-error-${def.kolom}`"
-          >
-            {{ kolomError(def) }}
-          </p>
         </div>
       </div>
     </fieldset>

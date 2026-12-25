@@ -133,3 +133,15 @@ describe('SaldoCutiFormDialog (CR-354)', () => {
     expect(w.emitted('update:open')).toBeUndefined()
   })
 })
+
+describe('SaldoCutiFormDialog — CR-396 (U-60)', () => {
+  it('Pegawai kosong ditandai bersama kolom angka yang kosong', async () => {
+    const w = await buka()
+    w.findAllComponents(UiSelect).find((s) => s.props('options')?.some((o) => o.value === '2'))!.vm.$emit('update:modelValue', '2')
+    await flushPromises()
+    await simpan()
+    expect(w.findComponent(PegawaiPicker).props('error')).toBe('Silakan pilih pegawai.')
+    expect((q('[data-testid="saldo-form"]')!.textContent!.match(/Wajib diisi\./g) ?? []).length).toBe(4)
+    expect(svc.tambah).not.toHaveBeenCalled()
+  })
+})

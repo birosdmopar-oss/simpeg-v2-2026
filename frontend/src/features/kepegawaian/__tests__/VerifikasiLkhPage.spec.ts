@@ -251,3 +251,12 @@ describe('VerifikasiLkhPage — CR-363', () => {
     expect(q('[data-testid="lkh-notice"]')).toBeNull()
   })
 })
+
+describe('VerifikasiLkhPage — CR-396 (U-54)', () => {
+  it('akun tanpa data pegawai: dijelaskan belum terhubung, bukan "Periksa kembali isian"', async () => {
+    svc.list.mockRejectedValue({ status: 422, message: 'Periksa kembali isian yang ditandai.', errors: { nip: ['Silakan pilih pegawai.'] }, isNetworkError: false, original: new Error('x') })
+    const w = await mountPage('', Role.SUPER_ADMIN)
+    expect(w.text()).toContain('belum terhubung ke data pegawai')
+    expect(w.text()).not.toContain('Periksa kembali isian')
+  })
+})

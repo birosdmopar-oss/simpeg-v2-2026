@@ -423,7 +423,7 @@ describe('PmkPage — V5 (CR-252)', () => {
     expect(toolbar.find('[data-slot="left"] [data-testid="pmk-tambah"]').exists()).toBe(false)
   })
 
-  it('D-10: tab Pengajuan Saya punya cari instansi (dikirim sebagai search); Riwayat pegawai tanpa cari, admin cari NIP', async () => {
+  it('D-10: tab Pengajuan Saya punya cari instansi (dikirim sebagai search); Riwayat pegawai tanpa cari, admin cari nama atau NIP (CR-396)', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const { wrapper } = await mountPage(Role.PEGAWAI, '?tab=saya&tampil=riwayat')
     expect(wrapper.find('[data-testid="pmk-cari"]').exists()).toBe(false)
@@ -439,7 +439,7 @@ describe('PmkPage — V5 (CR-252)', () => {
     document.body.innerHTML = ''
 
     const admin = await mountPage(Role.SUPER_ADMIN, '?tab=admin&tampil=riwayat')
-    expect(admin.wrapper.get('[data-testid="pmk-cari"]').attributes('placeholder')).toBe('NIP pegawai')
+    expect(admin.wrapper.get('[data-testid="pmk-cari"]').attributes('placeholder')).toBe('Cari nama atau NIP')
     expect(admin.wrapper.find('[data-testid="pmk-status"]').exists()).toBe(false)
   })
 
@@ -597,7 +597,7 @@ describe('PmkPage — CR-306 gabung Riwayat PMK ke Monitoring + pemilih tampilan
     expect(svc.riwayat).toHaveBeenCalledTimes(1)
     expect(wrapper.find('[data-testid="riwayat-pmk-row-5"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="pmk-status"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="pmk-cari"]').attributes('placeholder')).toBe('NIP pegawai')
+    expect(wrapper.get('[data-testid="pmk-cari"]').attributes('placeholder')).toBe('Cari nama atau NIP')
 
     await pilihTampil(wrapper, 'Pengajuan')
     expect(router.currentRoute.value.query.tampil).toBeUndefined()
@@ -646,5 +646,18 @@ describe('PmkPage — CR-306 gabung Riwayat PMK ke Monitoring + pemilih tampilan
     lepas(RIWAYAT)
     await flushPromises()
     expect(wrapper.find('[data-testid="riwayat-pmk-row-5"]').exists()).toBe(true)
+  })
+})
+
+describe('PmkPage — CR-396 (U-49)', () => {
+  it('Riwayat SK: nama pegawai tampil dan pencarian dikirim sebagai search', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const { wrapper } = await mountPage(Role.SUPER_ADMIN, '?tab=admin&tampil=riwayat')
+    await wrapper.get('[data-testid="pmk-cari"]').setValue('Budi')
+    await vi.advanceTimersByTimeAsync(300)
+    await flushPromises()
+    vi.useRealTimers()
+    expect(svc.riwayat.mock.lastCall?.[0]).toMatchObject({ search: 'Budi', page: 1 })
+    expect(svc.riwayat.mock.lastCall?.[0]).not.toHaveProperty('nip')
   })
 })

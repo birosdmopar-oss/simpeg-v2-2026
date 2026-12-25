@@ -313,3 +313,23 @@ it('CR-378: daftar berhasil dimuat tidak menghapus galat pilihan form; "Coba Lag
   await flushPromises()
   expect(w.find('[data-testid="konket-notice"]').exists()).toBe(false)
 })
+
+it('CR-396 (U-60): peserta kosong → kotak pencarian peserta ikut merah', async () => {
+  svc.opsi.mockResolvedValue(OPSI('admin'))
+  svc.list.mockResolvedValue({ mode: 'admin', items: [], meta: { page: 1, per_page: 20, total: 0 }, can_create: true, rentang: null })
+  svc.create.mockRejectedValueOnce(apiError(422, { peserta: ['Peserta wajib diisi.'] }))
+  const w = await mountPage(Role.SUPER_ADMIN)
+  await w.get('[data-testid="konket-tambah"]').trigger('click')
+  await flushPromises()
+  isi('[data-testid="konket-kategori"] select', '8')
+  await flushPromises()
+  const gabungan = [...document.body.querySelectorAll<HTMLLabelElement>('[data-testid="konket-dialog"] label')].find((l) => l.textContent?.trim() === 'Gabungan')
+  gabungan?.querySelector<HTMLInputElement>('input')?.click()
+  await flushPromises()
+  const input = () => q<HTMLInputElement>('[data-testid="konket-peserta"] input')!
+  expect(input().getAttribute('aria-invalid')).not.toBe('true')
+  q('[data-testid="konket-form"]')?.dispatchEvent(new Event('submit'))
+  await flushPromises()
+  expect(q('[data-testid="konket-peserta"]')?.textContent).toContain('Peserta wajib diisi.')
+  expect(input().getAttribute('aria-invalid')).toBe('true')
+})

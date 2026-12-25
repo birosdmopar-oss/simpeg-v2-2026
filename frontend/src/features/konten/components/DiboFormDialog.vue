@@ -129,6 +129,7 @@ async function onSubmit(): Promise<void> {
               :allowed="BERKAS_EKSTENSI"
               :hint="isEdit && ada(no) ? 'Sudah ada berkas. Pilih berkas baru untuk menggantinya.' : 'PDF, XLS, XLSX, DOC, atau DOCX'"
               :disabled="submitting"
+              :error="err(`file_${no}`)"
               @change="pilih(no, $event)"
             />
             <UiCheckbox
@@ -138,7 +139,6 @@ async function onSubmit(): Promise<void> {
               :disabled="submitting"
               @update:model-value="berkas = { ...berkas, [no === 2 ? 'hapus2' : 'hapus3']: $event === true }"
             />
-            <p v-if="err(`file_${no}`)" class="mt-1 text-body2 text-danger" role="alert">{{ err(`file_${no}`) }}</p>
           </div>
         </form>
     <template #footer="{ tutup }">

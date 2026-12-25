@@ -13,6 +13,7 @@ import { Plus } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import { isApiError } from '@/lib/axios'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
@@ -56,7 +57,9 @@ const page = ref(1)
 const statusVerif = ref('0')
 const memuat = ref(false)
 const toast = useToast()
-const notice = ref<{ tone: 'danger'; text: string } | null>(null)
+const notice = ref<{ tone: 'danger' | 'info'; text: string } | null>(null)
+/** CR-396 (U-54): server menolak LKH sendiri dengan `errors.nip` hanya bila akun tidak punya NIP. */
+const TANPA_PEGAWAI = 'Akun Anda belum terhubung ke data pegawai, jadi tidak memiliki laporan kerja harian sendiri.'
 const formOpen = ref(false)
 const editing = ref<LkhItem | null>(null)
 const prosesOpen = ref(false)
@@ -81,7 +84,8 @@ async function muat(): Promise<void> {
   } catch (e) {
     if (saya !== token) return
     data.value = null
-    notice.value = { tone: 'danger', text: describeApiError(e).message }
+    const tanpaPegawai = tab.value === 'saya' && isApiError(e) && e.status === 422 && Boolean(e.errors?.nip)
+    notice.value = tanpaPegawai ? { tone: 'info', text: TANPA_PEGAWAI } : { tone: 'danger', text: describeApiError(e).message }
   } finally {
     if (saya === token) memuat.value = false
   }

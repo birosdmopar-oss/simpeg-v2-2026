@@ -119,6 +119,9 @@ const detail = ref<DetailPresensiPegawai | null>(null)
 const memuatDetail = ref(nipDipilih.value !== null)
 const galatDetail = ref<string | null>(null)
 
+/** CR-396 (P-X): nama pegawai tetap tampil saat rentang tanggal salah atau rincian gagal dimuat. */
+const namaPegawai = ref('')
+
 const rentangTerbalik = computed(() => tglMulai.value !== '' && tglAkhir.value !== '' && tglAkhir.value < tglMulai.value)
 
 let tokenDetail = 0
@@ -139,6 +142,7 @@ async function muatDetail(): Promise<void> {
     const hasil = await presensiService.detailPegawai(nip, { tgl_mulai: tglMulai.value, tgl_akhir: tglAkhir.value, page: pageDetail.value })
     if (saya !== tokenDetail) return
     detail.value = hasil
+    namaPegawai.value = hasil.pegawai.nama
   } catch (err) {
     if (saya !== tokenDetail) return
     detail.value = null
@@ -160,6 +164,7 @@ watch(
     tglAkhir.value = ''
     pageDetail.value = 1
     detail.value = null
+    namaPegawai.value = ''
     tokenDetail++
   },
   { flush: 'sync' },
@@ -259,7 +264,7 @@ const adaSaring = computed(() => search.value.trim() !== '' || unit.value !== ''
         </template>
 
         <p class="shrink-0 border-t border-white/60 px-5 pt-4 text-[0.875rem] leading-5 text-v5-text-secondary" data-testid="data-presensi-keterangan">
-          {{ nipDipilih ? `Presensi ${detail?.pegawai.nama ?? ''} (NIP ${nipDipilih})` : 'Lihat data presensi pegawai dalam lingkup Anda.' }}
+          {{ nipDipilih ? `Presensi ${namaPegawai} (NIP ${nipDipilih})` : 'Lihat data presensi pegawai dalam lingkup Anda.' }}
         </p>
 
         <!-- Daftar pegawai -->

@@ -168,9 +168,9 @@ async function onSubmit(): Promise<void> {
               :allowed="LAMPIRAN_EKSTENSI"
               :hint="lampiranLama ? `Lampiran saat ini: ${lampiranLama.nama}. Pilih berkas baru untuk menggantinya.` : 'JPG, JPEG, PNG, GIF, atau PDF'"
               :disabled="submitting"
+              :error="err('lampiran')"
               @change="lampiran = $event"
             />
-            <p v-if="err('lampiran')" class="mt-1 text-body2 text-danger" role="alert">{{ err('lampiran') }}</p>
           </div>
         </form>
     <template #footer="{ tutup }">

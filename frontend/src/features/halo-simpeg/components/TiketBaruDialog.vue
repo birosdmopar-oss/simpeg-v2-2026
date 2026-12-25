@@ -176,8 +176,7 @@ async function onSubmit(): Promise<void> {
       <div :class="BARIS_FORM_CLASS">
         <span class="mb-1 text-[0.8125rem] font-medium leading-5 text-v5-text sm:mb-0" aria-hidden="true">Lampiran</span>
         <div class="min-w-0">
-          <UiFileField :key="kunciBerkas" label="Lampiran (opsional)" label-hidden appearance="tombol" :allowed="[...EKSTENSI_LAMPIRAN]" :disabled="submitting" @change="pilihBerkas" />
-          <p v-if="err('arsip')" class="mt-1 text-caption text-danger" role="alert" data-testid="halo-tiket-baru-galat-arsip">{{ err('arsip') }}</p>
+          <UiFileField :key="kunciBerkas" label="Lampiran (opsional)" label-hidden appearance="tombol" :allowed="[...EKSTENSI_LAMPIRAN]" :disabled="submitting" :error="err('arsip')" error-testid="halo-tiket-baru-galat-arsip" @change="pilihBerkas" />
         </div>
       </div>
     </form>

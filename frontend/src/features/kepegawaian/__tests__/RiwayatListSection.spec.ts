@@ -45,6 +45,7 @@ import kp from '../riwayat/jenis/kp'
 import lkh from '../riwayat/jenis/lkh'
 import pendidikan from '../riwayat/jenis/pendidikan'
 import { D, R, T, type RiwayatJenisConfig } from '../riwayat/riwayat.config'
+import KeluargaAnakDialog from '../riwayat/KeluargaAnakDialog.vue'
 import RiwayatFormDialog from '../riwayat/RiwayatFormDialog.vue'
 import RiwayatTabHost from '../riwayat/RiwayatTabHost.vue'
 import { riwayatService } from '../riwayat/riwayat.service'
@@ -1089,4 +1090,16 @@ it('CR-378 (O-66): data terakhir di halaman 2 hilang → panel mundur ke halaman
   ;([...document.querySelectorAll('[role="alertdialog"] button')].find((b) => /hapus/i.test(b.textContent ?? '')) as HTMLButtonElement).click()
   await flushPromises()
   expect(w.findAll('tbody tr')).toHaveLength(5)
+})
+
+it('CR-396 (U-58): data anak berubah → daftar dimuat ulang dan bagian lain diberi tahu', async () => {
+  svc.list.mockResolvedValue([{ id_riwayat_keluarga: 5, status: 0, nama_pasangan: 'Pasangan', urutan_perkawinan: 1 }])
+  const wrapper = await mountTab({ can_process: true }, keluarga)
+  await selectRowAction(wrapper, 'riwayat-actions-5', 'anak')
+  await flushPromises()
+  const awal = svc.list.mock.calls.length
+  wrapper.findComponent(KeluargaAnakDialog).vm.$emit('changed')
+  await flushPromises()
+  expect(svc.list.mock.calls.length).toBe(awal + 1)
+  expect(wrapper.emitted('berubah')).toHaveLength(1)
 })

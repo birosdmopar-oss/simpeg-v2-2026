@@ -53,17 +53,18 @@ class RiwayatPmkService extends DasarPmkService
     }
 
     /**
-     * @param array<string, mixed> $filter `nip`, `page`, `per_page`
+     * @param array<string, mixed> $filter `nip`, `search` (nama atau NIP, CR-396 U-49; hanya role 1/3, di dalam lingkupnya), `page`, `per_page`
      *
      * @return array{items: list<array<string, mixed>>, total: int, page: int, per_page: int, can_edit: bool}
      */
     public function daftar(AuthContext $auth, array $filter): array
     {
-        $query   = ListQuery::from($filter, ['nip', 'page', 'per_page']);
+        $query   = ListQuery::from($filter, ['nip', 'search', 'page', 'per_page']);
         $page    = $query->page();
         $perPage = $query->perPage(PmkPengajuanService::PER_PAGE_DEFAULT, PmkPengajuanService::PER_PAGE_MAX);
         $t       = $this->tabel();
-        $builder = $this->koneksi()->table($t);
+        $db      = $this->koneksi();
+        $builder = $db->table($t)->join('pegawai', "pegawai.nip = {$t}.nip", 'left');
 
         if ($auth->role() === Role::PEGAWAI) {
             $builder->where("{$t}.nip", (string) $auth->nip() !== '' ? (string) $auth->nip() : '__tanpa_nip__');
@@ -75,10 +76,15 @@ class RiwayatPmkService extends DasarPmkService
             if ($query->filled('nip')) {
                 $builder->where("{$t}.nip", $query->string('nip'));
             }
+
+            if ($query->filled('search')) {
+                $s = ListQuery::likeLiteral($db, $query->string('search'));
+                $builder->groupStart()->like('pegawai.nama', $s)->orLike("{$t}.nip", $s)->groupEnd();
+            }
         }
 
         $total = (clone $builder)->countAllResults();
-        $rows  = $builder->select("{$t}.*, pegawai.nama")->join('pegawai', "pegawai.nip = {$t}.nip", 'left')->orderBy("{$t}.tgl_sk", 'DESC')->orderBy("{$t}.id_riwayat_pmk", 'DESC')
+        $rows  = $builder->select("{$t}.*, pegawai.nama")->orderBy("{$t}.tgl_sk", 'DESC')->orderBy("{$t}.id_riwayat_pmk", 'DESC')
             ->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
 
         return [

@@ -17,8 +17,10 @@ withDefaults(
     label: string
     placeholder?: string
     disabled?: boolean
+    /** Tandai kotak merah (pesannya ditampilkan pemanggil). */
+    invalid?: boolean
   }>(),
-  { placeholder: 'Cari NIP atau nama (min. 3 huruf)…', disabled: false },
+  { placeholder: 'Cari NIP atau nama (min. 3 huruf)…', disabled: false, invalid: false },
 )
 
 const emit = defineEmits<{ pilih: [nip: string, label: string] }>()
@@ -30,6 +32,7 @@ const emit = defineEmits<{ pilih: [nip: string, label: string] }>()
     :label="label"
     :placeholder="placeholder"
     :disabled="disabled"
+    :invalid="invalid"
     kosongkan-setelah-pilih
     teks-petunjuk="Ketik minimal 3 huruf NIP atau nama pegawai."
     teks-memuat="Mencari pegawai..."

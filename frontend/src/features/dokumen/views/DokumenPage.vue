@@ -59,6 +59,8 @@ const TH_GARIS = 'px-5 py-3 shadow-[inset_0_1px_0_rgb(226_232_240),inset_0_-1px_
 
 const route = useRoute()
 const data = ref<DokumenData | null>(null)
+/** CR-396 (P-X): judul terakhir dari server untuk jenis ini; tetap dipakai saat filter ditolak supaya judul tidak berganti. */
+const judulServer = ref('')
 const lingkupTersedia = ref<LingkupTersedia | null>(null)
 const pilihan = ref<LingkupPilihan>('')
 const search = ref('')
@@ -167,7 +169,9 @@ async function load(): Promise<void> {
       per_page: PER_PAGE,
       ...filterJenis.value,
     })
-    if (ini === permintaan) data.value = hasil
+    if (ini !== permintaan) return
+    data.value = hasil
+    judulServer.value = hasil.judul
   } catch (error) {
     if (ini !== permintaan) return
     data.value = null
@@ -204,6 +208,7 @@ watch(
     bulan.value = bulanBerjalan()
     // R1: kolom, judul, dan ekspor jenis lama tidak tampil sesaat selama jenis baru dimuat.
     data.value = null
+    judulServer.value = ''
     search.value = ''
     if (timer) clearTimeout(timer)
     isianKetikBerlaku.value = isianKetik.value
@@ -238,7 +243,7 @@ const kolom = computed(() =>
     .map((k) => ({ key: k, label: data.value?.kolom[k] ?? k })),
 )
 const items = computed<DokumenItem[]>(() => data.value?.items ?? [])
-const judul = computed(() => data.value?.judul ?? `Dokumen ${DOKUMEN_LABEL[jenis.value]}`)
+const judul = computed(() => judulServer.value || `Dokumen ${DOKUMEN_LABEL[jenis.value]}`)
 const crumbs = computed(() => [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Dokumen' }, { label: judul.value }])
 const periode = computed(() => (data.value ? new Date(`${data.value.periode}T00:00:00`).toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' }) : ''))
 

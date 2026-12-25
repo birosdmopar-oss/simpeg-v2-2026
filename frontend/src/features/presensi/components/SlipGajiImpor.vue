@@ -189,10 +189,11 @@ const TD = 'border-b border-v5-border-subtle px-4 py-3 text-[0.875rem] leading-5
         hint="Sheet GPP dan TK sesuai templat data gaji dari Biro Perencanaan Keuangan."
         :disabled="memproses"
         appearance="tombol"
+        :error="galatField.berkas"
+        error-testid="impor-galat-berkas"
         data-testid="impor-berkas"
         @change="pilihBerkas"
       />
-      <p v-if="galatField.berkas" class="text-[0.8125rem] leading-5 text-danger-strong" data-testid="impor-galat-berkas">{{ galatField.berkas }}</p>
       <div class="max-w-xs">
         <UiMonthPicker
           v-model="filter"

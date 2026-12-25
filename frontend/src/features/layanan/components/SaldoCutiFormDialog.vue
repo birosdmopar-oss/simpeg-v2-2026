@@ -100,6 +100,8 @@ function ajukan(): void {
   umum.value = ''
   const wajib = edit.value ? WAJIB : (['tahun', ...WAJIB] as const)
   errors.value = Object.fromEntries(wajib.filter((k) => isian[k].trim() === '').map((k) => [k, 'Wajib diisi.']))
+  // CR-396 (U-60): pegawai yang belum dipilih ditandai bersama kolom lain, tidak menunggu semua angka terisi.
+  if (!edit.value && isian.target === '2' && isian.nip.trim() === '') errors.value.nip = 'Silakan pilih pegawai.'
   if (Object.keys(errors.value).length) return
   if (!edit.value && isian.target === '1') konfirmasi.value = true
   else void simpan()

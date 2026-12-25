@@ -575,3 +575,18 @@ describe('DokumenPage — CR-324 (N4)', () => {
     expect(panggilDaftar('duk')).toHaveLength(0)
   })
 })
+
+it('CR-396 (P-X): rentang tahun ditolak server → judul tetap, pesan di area isi', async () => {
+  pasangApi()
+  vi.useFakeTimers()
+  const wrapper = await mountPage('pensiun')
+  expect(wrapper.text()).toContain('Judul pensiun')
+  get.mockRejectedValue({ status: 422, message: 'Rentang tahun tidak sah.', errors: { sampai: ['Rentang tahun tidak sah.'] }, isNetworkError: false, original: {} })
+  await wrapper.get('[data-testid="dokumen-rentang"] input[name="tahun"]').setValue('2029')
+  await wrapper.get('[data-testid="dokumen-rentang"] input[name="sampai"]').setValue('2027')
+  await vi.advanceTimersByTimeAsync(350)
+  vi.useRealTimers()
+  await flushPromises()
+  expect(wrapper.find('[data-testid="dokumen-failure"]').exists()).toBe(true)
+  expect(wrapper.text()).toContain('Judul pensiun')
+})
