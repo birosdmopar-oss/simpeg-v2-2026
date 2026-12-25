@@ -172,6 +172,11 @@ describe('cutiService — amplop backend nyata lewat klien asli', () => {
     expect((await cutiService.opsi()).pesan_tanpa_pejabat).toBeNull()
   })
 
+  it('CR-362: opsi() meneruskan alasan tidak bisa mengajukan (PTT)', async () => {
+    server.balasan['get /cuti/opsi'] = sukses({ jenis_cuti: [], atasan_langsung: null, pyb: [], saldo: null, can_create: false, pegawai: null, pesan_tidak_bisa: 'PTT tidak memiliki hak cuti.' })
+    expect((await cutiService.opsi()).pesan_tidak_bisa).toBe('PTT tidak memiliki hak cuti.')
+  })
+
   it('opsi() tanpa pegawai (role tanpa hak ajukan) → pegawai null', async () => {
     server.balasan['get /cuti/opsi'] = sukses({ jenis_cuti: [], atasan_langsung: null, pyb: [], saldo: null, ketua_tim: [], can_create: false, pegawai: null })
     expect((await cutiService.opsi()).pegawai).toBeNull()

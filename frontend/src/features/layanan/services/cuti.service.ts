@@ -182,6 +182,7 @@ export const cutiService = {
         : null,
       tgl_akhir_maks: teksOrNull(data.tgl_akhir_maks),
       can_create: flag(data.can_create),
+      pesan_tidak_bisa: teksOrNull(data.pesan_tidak_bisa),
       pesan_tanpa_pejabat: teksOrNull(data.pesan_tanpa_pejabat),
       pegawai: normalisasiPegawaiOpsi(data.pegawai),
     }
