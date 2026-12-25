@@ -40,6 +40,8 @@ ALTER TABLE `news` ADD COLUMN `gambar` VARCHAR(255) NULL DEFAULT NULL
 - Disimpan privat dan dibaca lewat `GET /konten/berita/{id}/gambar` dengan aturan visibilitas yang sama dengan detail berita.
 - Mengganti gambar atau menghapus berita menghapus berkas lama setelah commit.
 
+Uji: `NewsGambarDbv041MigrationTest` (kolom, `down()` lalu `up()`, baris berita dan lampiran tetap) dan `BeritaGambarTest`.
+
 ## 4. Yang diminta dari DB Validator
 
 1. Tipe, nullability, posisi, dan komentar kolom.
