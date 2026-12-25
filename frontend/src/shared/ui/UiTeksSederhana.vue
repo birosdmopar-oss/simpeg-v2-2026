@@ -16,11 +16,13 @@ const props = withDefaults(
     label?: string
     disabled?: boolean
     invalid?: boolean
+    /** CR-389: tanda wajib merah seperti isian lain. */
+    required?: boolean
     describedBy?: string
     rows?: number
     placeholder?: string
   }>(),
-  { modelValue: '', label: 'Isi', disabled: false, invalid: false, describedBy: undefined, rows: 8, placeholder: '' },
+  { modelValue: '', label: 'Isi', disabled: false, invalid: false, required: false, describedBy: undefined, rows: 8, placeholder: '' },
 )
 
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
@@ -99,7 +101,7 @@ const aksi = [
 
 <template>
   <div class="flex flex-col gap-2" data-testid="teks-sederhana">
-    <label :for="id" class="text-body1 font-medium text-slate-700">{{ label }}</label>
+    <label :for="id" class="text-body1 font-medium text-slate-700">{{ label }}<span v-if="required" class="text-danger"> *</span></label>
     <div role="toolbar" :aria-label="`Format ${label}`" class="flex flex-wrap gap-1">
       <button
         v-for="a in aksi"
@@ -124,6 +126,7 @@ const aksi = [
       :disabled="disabled"
       :placeholder="placeholder"
       :aria-invalid="invalid || undefined"
+      :aria-required="required || undefined"
       :aria-describedby="describedBy"
       @input="onInput"
     />

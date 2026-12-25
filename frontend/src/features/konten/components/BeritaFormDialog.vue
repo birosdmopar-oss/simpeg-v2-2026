@@ -143,7 +143,7 @@ async function onSubmit(): Promise<void> {
           />
 
           <div>
-            <UiTeksSederhana v-model="form.isi" label="Isi berita *" :invalid="submitted && !!errors.isi" :disabled="submitting" />
+            <UiTeksSederhana v-model="form.isi" label="Isi berita" required :invalid="submitted && !!errors.isi" :disabled="submitting" />
             <p v-if="err('isi')" class="mt-1 flex items-start gap-1 text-[0.8125rem] leading-5 text-danger-strong" role="alert">
               <CircleAlert class="mt-[0.1875rem] h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span>{{ err('isi') }}</span>
             </p>

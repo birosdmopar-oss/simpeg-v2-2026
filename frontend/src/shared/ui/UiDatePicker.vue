@@ -194,6 +194,11 @@ function validasiKetikan(teks: string): void {
   galat(parsed ? PESAN_RENTANG : PESAN_FORMAT)
 }
 
+// CR-389 (U-25): batas berubah (mis. tanggal awal dibetulkan) → tanggal yang tadinya di luar rentang dinilai ulang.
+watch([() => props.min, () => props.max], () => {
+  if (tidakSah.value && tanggalLengkap(draft.value)) validasiKetikan(draft.value)
+})
+
 function terapkan(el: HTMLInputElement, teks: string, kursor: number): void {
   diubah = true
   draft.value = teks
