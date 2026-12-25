@@ -29,8 +29,8 @@ import { isLaporanCetak, isLaporanTipe, laporanService, lingkupKeQuery, punyaPdf
 import {
   DONAT_PALET,
   LAPORAN_LABEL,
-  SERI_PALET,
   isDetailJf,
+  warnaSeri,
   type LaporanData,
   type LaporanTipe,
   type LingkupPilihan,
@@ -137,10 +137,14 @@ const subtotalTampil = computed(() => {
 const kosong = computed(() => data.value !== null && (data.value.baris.length === 0 || data.value.total === 0))
 const persentase = computed(() => data.value?.persentase ?? null)
 const seri = computed(() => data.value?.seri ?? [])
-const warna = (i: number): string => SERI_PALET[i % SERI_PALET.length] ?? '#1e3a8a'
-const barSeries = computed(() => seri.value.map((s, i) => ({ label: s.label, color: warna(i), values: (data.value?.baris ?? []).map((b) => b.nilai[i] ?? 0) })))
+const barSeries = computed(() => seri.value.map((s, i) => ({ label: s.label, color: warnaSeri(s, i), values: (data.value?.baris ?? []).map((b) => b.nilai[i] ?? 0) })))
 const donutBaris = computed(() => (data.value?.baris ?? []).map((b, i) => ({ label: b.label, value: b.total, color: DONAT_PALET[i % DONAT_PALET.length] ?? '#1e3a8a' })))
-const donutSeri = computed(() => seri.value.map((s, i) => ({ label: s.label, value: data.value?.subtotal[i] ?? 0, color: warna(i) })))
+const donutSeri = computed(() => seri.value.map((s, i) => ({ label: s.label, value: data.value?.subtotal[i] ?? 0, color: warnaSeri(s, i) })))
+/**
+ * CR-386 (U-21): lebar kategori mengikuti jumlah seri (batang 8px + jarak 6px, tepi 16px). Dengan lebar bawaan 88px, jarak antar
+ * 17 batang Golongan sudah menghabiskan tempat sehingga batangnya 0px di HP; grafik menggulir mendatar bila tidak muat.
+ */
+const lebarKategori = computed(() => Math.max(88, seri.value.length * 14 + 16))
 const judul = computed(() => mentah.value?.judul ?? `Laporan ${LAPORAN_LABEL[tipe.value]}`)
 const crumbs = computed(() => [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Laporan' }, { label: judul.value }])
 const periode = computed(() => (mentah.value ? new Date(`${mentah.value.periode}T00:00:00`).toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' }) : ''))
@@ -245,14 +249,14 @@ function cetak(): void {
                 </thead>
                 <tbody class="divide-y divide-slate-200/70">
                   <template v-for="(k, i) in pohon.kelompok" :key="`k-${i}`">
-                    <tr class="bg-slate-100/60 text-v5-text" :data-testid="`laporan-kelompok-${i}`">
+                    <tr class="bg-slate-100/60 font-semibold text-v5-text" :data-testid="`laporan-kelompok-${i}`">
                       <td class="px-5 py-3 text-right tabular-nums">{{ i + 1 }}</td>
                       <td class="px-5 py-3">{{ k.label }}</td>
                       <td class="px-5 py-3 text-right tabular-nums">{{ nf.format(k.pns) }}</td>
                       <td class="px-5 py-3 text-right tabular-nums">{{ nf.format(k.pppk) }}</td>
                       <td class="px-5 py-3 text-right tabular-nums">{{ nf.format(k.total) }}</td>
                     </tr>
-                    <tr v-for="(j, n) in k.jabatan" :key="`k-${i}-${n}`" class="font-semibold text-v5-text" :data-testid="`laporan-jabatan-${i}-${n}`">
+                    <tr v-for="(j, n) in k.jabatan" :key="`k-${i}-${n}`" class="text-v5-text" :data-testid="`laporan-jabatan-${i}-${n}`">
                       <td />
                       <td class="py-3 pl-11 pr-5">{{ j.label }}</td>
                       <td class="px-5 py-3 text-right tabular-nums">{{ nf.format(j.pns) }}</td>
@@ -279,7 +283,7 @@ function cetak(): void {
           </div>
 
           <template v-else-if="data">
-            <UiBarChart :categories="data.baris.map((b) => b.label)" :series="barSeries" :caption="judul" />
+            <UiBarChart :categories="data.baris.map((b) => b.label)" :series="barSeries" :caption="judul" :min-category-width="lebarKategori" />
             <section class="flex flex-col gap-3">
               <h2 class="text-body1 font-semibold text-v5-text">Komposisi Pegawai</h2>
               <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">

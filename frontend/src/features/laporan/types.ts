@@ -168,6 +168,37 @@ export interface LingkupQuery {
 }
 
 /** Palet seri (batang/donat): monoton kebiruan lalu aksen, sesuai anotasi "Pewarnaan Grafik" (Gambar 16). */
-export const SERI_PALET = ['#1e3a8a', '#0ea5e9', '#6366f1', '#14b8a6', '#f59e0b', '#ef4444', '#8b5cf6', '#64748b'] as const
+export const SERI_PALET = [
+  '#1e3a8a', '#0ea5e9', '#6366f1', '#14b8a6', '#f59e0b', '#ef4444', '#8b5cf6', '#db2777',
+  '#65a30d', '#78350f', '#155e75', '#ea580c', '#a21caf', '#166534', '#7dd3fc', '#881337',
+] as const
+/** CR-386 (U-22): "Tanpa data" selalu abu-abu, tidak pernah sewarna dengan seri berdata. */
+export const WARNA_TANPA_DATA = '#94a3b8'
+/**
+ * CR-386 (U-21): Golongan bisa 17+ seri, jadi warna mengikuti golongannya: satu rona per golongan, makin gelap makin tinggi
+ * ruangnya (PPPK: satu rona per empat tingkat). Tetap sama di lingkup mana pun, tidak tergantung urutan kolom.
+ */
+const RONA_PNS: Record<string, readonly string[]> = {
+  I: ['#2dd4bf', '#14b8a6', '#0f766e', '#134e4a'],
+  II: ['#84cc16', '#22c55e', '#15803d', '#14532d'],
+  III: ['#38bdf8', '#0284c7', '#1d4ed8', '#1e3a8a'],
+  IV: ['#fbbf24', '#f97316', '#c2410c', '#92400e', '#451a03'],
+}
+const ROMAWI = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII']
+const RONA_PPPK = [
+  '#e879f9', '#c026d3', '#86198f', '#4a044e',
+  '#f87171', '#dc2626', '#991b1b', '#450a0a',
+  '#a78bfa', '#7c3aed', '#5b21b6', '#2e1065',
+  '#f472b6', '#db2777', '#9d174d', '#500724', '#0f172a',
+]
+/** Warna satu seri grafik laporan (batang, donat, legenda). */
+export function warnaSeri(seri: StatistikSeri, indeks: number): string {
+  if (seri.label === 'Tanpa data') return WARNA_TANPA_DATA
+  const cadangan = SERI_PALET[indeks % SERI_PALET.length] ?? SERI_PALET[0]
+  const pns = seri.key.startsWith('pns_') ? /^(I|II|III|IV)\/([a-e])$/.exec(seri.label) : null
+  if (pns) return RONA_PNS[pns[1] ?? '']?.['abcde'.indexOf(pns[2] ?? '')] ?? cadangan
+  if (seri.key.startsWith('pppk_')) return RONA_PPPK[ROMAWI.indexOf(seri.label)] ?? cadangan
+  return cadangan
+}
 export const DONAT_PALET = ['#1e3a8a', '#2563eb', '#0ea5e9', '#38bdf8', '#7dd3fc', '#6366f1', '#a5b4fc', '#14b8a6', '#f59e0b', '#64748b'] as const
 export const PROGRES_TONE = ['primary', 'info', 'violet', 'success', 'warning', 'danger'] as const

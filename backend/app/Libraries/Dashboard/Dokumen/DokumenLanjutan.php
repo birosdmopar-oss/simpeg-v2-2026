@@ -26,11 +26,11 @@ use CodeIgniter\Database\BaseConnection;
  * Satu sumber baris untuk JSON dan XLSX (K-1: tanpa PDF, K-2: tanpa CSV). Baris = kolom yang diekspor legacy
  * (`exportOptions ':visible'`, K-3). Kalkulasi KP/KGB/TJ memakai ulang port murni MAKE-061/F-13 ({@see RekomendasiKp},
  * {@see RekomendasiKgb}, {@see ProyeksiTandaJasa}) dengan populasi per lingkup yang sama dengan kartu beranda
- * (`PengingatBeranda`), sehingga hitungan kartu KP/TJ kementerian = jumlah baris dokumen.
+ * (`PengingatBeranda`), sehingga hitungan kartu KP/TJ di semua lingkup = jumlah baris dokumen.
  *
  * Aturan per jenis [K] (path:baris di spesifikasi):
  * - KP: PNS aktif; `tgl_kp` (deteksi `get_all_kp`) di tahun berjalan (LD:178-186); satker/unit memakai perilaku
- *   `get_all_kp` (deviasi tepi `gol_ruang` kosong, sama dengan beranda). Filter `periode_kp` april|oktober (K-9).
+ *   `get_all_kp`. CR-386 (K-23): PNS tanpa pangkat tidak ikut, sama dengan beranda. Filter `periode_kp` april|oktober (K-9).
  * - KGB: K-4 = B per LINGKUP (= beranda): kementerian PNS + PPPK (`id_jenis_pegawai` 1, 6), unit/satker PNS saja; TMT
  *   KGB berikutnya di tahun berjalan (LD:276-283; kartu memakai ≤, sengaja berbeda). Filter `jenis_pegawai` 1|6.
  * - Tanda Jasa: PNS aktif; tahun acuan = tahun berjalan bila bulan < 9, selain itu tahun depan (LD:341-343); baris bila
@@ -378,7 +378,8 @@ final class DokumenLanjutan
         $b     = $this->dasar($auth, $lingkup, $search, true)
             ->select('peg.nip, peg.glr_awal, peg.nama, peg.glr_akhir, pkp.gol_ruang, pkp.pangkat, pkp.tmtsk AS tmtsk_pangkat, pkp.id_jenis_kp, '
                 . 'pmj.jabatan, pmj.id_sub_group_jabatan, pmj.id_satker, pmj.satker, ppen.jenjang_pendidikan_singkat')
-            ->join('pegawai_kp pkp', 'pkp.nip = peg.nip', 'left')
+            // CR-386 (K-23, keputusan 25-12-2026): tanpa pangkat tidak ikut; TMT kosong terbaca tahun 1970 oleh kalkulasi legacy.
+            ->join('pegawai_kp pkp', "pkp.nip = peg.nip AND pkp.gol_ruang <> ''")
             ->join('pegawai_pendidikan ppen', 'ppen.nip = peg.nip', 'left')
             ->where('peg.id_jenis_pegawai', 1);
         $rows       = $b->get()->getResultArray();

@@ -311,17 +311,21 @@ async function onAksi(key: string, row: DokumenItem): Promise<void> {
 
 <template>
   <RedesignShell :breadcrumbs="crumbs">
-    <UiNotice v-if="failure && data" tone="danger" class="mb-4">{{ failure }}</UiNotice>
-    <UiNotice v-if="galatUnduh" tone="warning" dismissible class="mb-4" data-testid="dokumen-unduh-galat" @dismiss="galatUnduh = null">{{ galatUnduh }}</UiNotice>
-
-    <!-- Berisi formulir filter dan pilihan baperjakat: menggulir normal, bukan `page-fill` (AGENTS §3.4, CR-069). -->
-    <div class="flex flex-col gap-5" data-testid="dokumen-page" :aria-busy="memuat">
+    <!-- CR-386 (U-23): halaman daftar bertabel → `page-fill` (AGENTS §3.4): tabel mengisi sisa layar dari lg ke atas, dulu berhenti
+         di tinggi minimum 18rem. Isian Baperjakat yang tinggi tetap bisa digulir di dalam `page-fill` (CR-077). -->
+    <div class="page-fill flex flex-col gap-5" data-testid="dokumen-page" :aria-busy="memuat">
+      <UiNotice v-if="failure && data" tone="danger">{{ failure }}</UiNotice>
+      <UiNotice v-if="galatUnduh" tone="warning" dismissible data-testid="dokumen-unduh-galat" @dismiss="galatUnduh = null">{{ galatUnduh }}</UiNotice>
       <UiCard glass>
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 class="text-h5 font-semibold text-v5-text">{{ judul }}</h1>
             <p v-if="data?.subjudul" class="mt-0.5 text-body2 text-v5-text-secondary" data-testid="dokumen-subjudul">{{ data.subjudul }}</p>
             <p v-if="data" class="mt-0.5 text-body2 text-v5-text-secondary">{{ data.lingkup.nama }} · {{ nf.format(data.total) }} pegawai · Data per {{ periode }}</p>
+            <!-- CR-386 (P-F): KGB per unit/satker hanya PNS (K-4), kementerian PNS + PPPK. -->
+            <p v-if="jenis === 'kgb' && data && data.lingkup.tipe !== 'kementerian'" class="mt-0.5 text-caption text-v5-text-muted" data-testid="dokumen-kgb-cakupan">
+              Daftar per unit atau satuan kerja hanya memuat PNS; PPPK tidak termasuk.
+            </p>
           </div>
           <div class="flex flex-col items-end gap-1">
             <!-- CR-212: dua format → satu tombol "Ekspor" ber-menu (UiExportMenu); PDF terkunci = item nonaktif + alasan di bawah. -->

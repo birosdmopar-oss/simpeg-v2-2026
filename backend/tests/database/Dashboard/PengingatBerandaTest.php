@@ -162,8 +162,10 @@ final class PengingatBerandaTest extends DatabaseTestCase
             config(Dashboard::class)->tandaJasaIkutLegacy = $legacy;
             $mode                                         = $legacy ? 'legacy' : 'v2';
             $this->assertSame(2, $this->kartu($this->ringkasan($this->kementerian()), 'tj'), "kementerian ≤ acuan ({$mode})");
-            $this->assertSame(1, $this->kartu($this->ringkasan($this->adminSatker()), 'tj'), "satker tepat 1 Agustus ({$mode})");
-            $this->assertSame(1, $this->kartu($this->ringkasan($this->adminUnit()), 'tj'), "unit tepat 1 Agustus ({$mode})");
+            // CR-386 (K-19, keputusan 25-12-2026): bawaan satker/unit ikut menghitung yang terlewat (≤), sama dengan daftar
+            // Dokumen Tanda Jasa yang dibuka kartunya; dulu tepat 1 Agustus tahun acuan (1). Saklar legacy tetap tepat.
+            $this->assertSame($legacy ? 1 : 2, $this->kartu($this->ringkasan($this->adminSatker()), 'tj'), "satker ({$mode})");
+            $this->assertSame($legacy ? 1 : 2, $this->kartu($this->ringkasan($this->adminUnit()), 'tj'), "unit ({$mode})");
         }
     }
 
@@ -174,10 +176,11 @@ final class PengingatBerandaTest extends DatabaseTestCase
         $this->pnsCpns('2016-09-01');                                // acuan 2027: 10 th per 2027-08-01 → X 2027-08-01
 
         // [V2] bawaan: satker/unit memakai tahun acuan kementerian (2027) → pegawai yang genap pada 01-08-2027 terhitung.
+        // CR-386 (K-19, keputusan 25-12-2026): yang terlewat (2026-08-01) ikut terhitung, sama dengan daftarnya (dulu 1).
         config(Dashboard::class)->tandaJasaIkutLegacy = false;
         $this->assertSame(2, $this->kartu($this->ringkasan($this->kementerian()), 'tj'), 'kementerian tidak berubah');
-        $this->assertSame(1, $this->kartu($this->ringkasan($this->adminSatker()), 'tj'));
-        $this->assertSame(1, $this->kartu($this->ringkasan($this->adminUnit()), 'tj'));
+        $this->assertSame(2, $this->kartu($this->ringkasan($this->adminSatker()), 'tj'));
+        $this->assertSame(2, $this->kartu($this->ringkasan($this->adminUnit()), 'tj'));
 
         // Saklar rollback: persis legacy — proyeksi tahun berjalan (2016-09-01 baru 9 th), sasaran 2027-08-01 → 0.
         config(Dashboard::class)->tandaJasaIkutLegacy = true;

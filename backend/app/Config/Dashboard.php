@@ -59,7 +59,7 @@ class Dashboard extends BaseConfig
      * Kartu Tanda Jasa beranda role 3 (satker/unit) — deviasi [V2] keputusan Horii 10-11-2026 (README `Libraries/Dashboard`,
      * "Deviasi dari legacy — Tanda Jasa satker/unit").
      * `false` (bawaan, [V2]): tahun acuan sama dengan kementerian (tahun berjalan bila bulan < 9, tahun depan bila ≥ 9) untuk
-     * proyeksi dan tanggal pembanding, sehingga kartu tidak ≈0 pada September–Desember.
+     * proyeksi, dan yang terlewat ikut dihitung (CR-386, K-19) sehingga angka kartu = daftar Dokumen Tanda Jasa.
      * `true`: persis legacy `L_user::dashboard_satker|unit` (proyeksi selalu tahun berjalan; pembanding 1 Agustus tahun depan
      * mulai September → praktis 0). Kementerian tidak terpengaruh saklar ini.
      */

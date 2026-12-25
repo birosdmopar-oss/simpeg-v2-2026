@@ -144,10 +144,39 @@ final class StatistikEndpointTest extends DatabaseTestCase
         $data = $this->dataStatistik($this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/golongan'));
 
         // II/a tidak punya data → tidak jadi kolom; CPNS III/a digabung ke III/a; PPPK V setelah PNS.
-        $this->assertSame(['III/a', 'IV/a', 'V'], array_column($data['seri'], 'label'));
-        $this->assertSame(['pns_iii_a' => 2, 'pns_iv_a' => 0, 'pppk_v' => 1], $this->nilaiBaris($data, 'Unit A'));
-        $this->assertSame(['pns_iii_a' => 0, 'pns_iv_a' => 1, 'pppk_v' => 0], $this->nilaiBaris($data, 'Unit B'));
+        // CR-386 (K-21, keputusan 25-12-2026): kolom terakhir "Tanpa data" seperti Pendidikan dan Agama.
+        $this->assertSame(['III/a', 'IV/a', 'V', 'Tanpa data'], array_column($data['seri'], 'label'));
+        $this->assertSame(['pns_iii_a' => 2, 'pns_iv_a' => 0, 'pppk_v' => 1, 'tanpa' => 0], $this->nilaiBaris($data, 'Unit A'));
+        $this->assertSame(['pns_iii_a' => 0, 'pns_iv_a' => 1, 'pppk_v' => 0, 'tanpa' => 0], $this->nilaiBaris($data, 'Unit B'));
         $this->assertSame(4, $data['total']);
+    }
+
+    /**
+     * CR-386 (K-21, keputusan 25-12-2026): pegawai tanpa golongan (PNS maupun PPPK) masuk kolom "Tanpa data", sehingga total
+     * Laporan Golongan = jumlah pegawai (= Laporan Unit Kerja).
+     */
+    public function testGolonganTanpaDataMembuatTotalSamaDenganJumlahPegawai(): void
+    {
+        $this->pegawaiStatistik('A1', ['jenis' => 1, 'jk' => 1, 'lahir' => $this->lahir(35)]);
+        $this->pegawaiStatistik('B1', ['jenis' => 6, 'jk' => 2, 'lahir' => $this->lahir(35)]);
+
+        $data = $this->dataStatistik($this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/golongan'));
+        $this->assertSame(1, $this->nilaiBaris($data, 'Unit A')['tanpa'] ?? null);
+        $this->assertSame(1, $this->nilaiBaris($data, 'Unit B')['tanpa'] ?? null);
+        $this->assertSame(6, $data['total']);
+        $this->assertSame($this->dataStatistik($this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/unit-kerja'))['total'], $data['total']);
+    }
+
+    /**
+     * CR-386 (U-21): baris master "CPNS III/a" yang ber-order kecil tidak menarik kolom III/a ke depan II/a.
+     */
+    public function testGolonganUrutMasterPnsWalauOrderCpnsLebihKecil(): void
+    {
+        $this->db->table('pangkat')->where('gol_ruang', 'CPNS III/a')->update(['order' => 0]);
+        $this->pegawaiStatistik('A1', ['jenis' => 1, 'jk' => 1, 'lahir' => $this->lahir(35), 'pangkat' => 'II/a']);
+
+        $data = $this->dataStatistik($this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/golongan'));
+        $this->assertSame(['II/a', 'III/a', 'IV/a', 'V', 'Tanpa data'], array_column($data['seri'], 'label'));
     }
 
     public function testSemuaJenisMenjawabUntukTigaLingkup(): void

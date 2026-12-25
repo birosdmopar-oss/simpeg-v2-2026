@@ -117,6 +117,23 @@ final class DokumenLanjutanTest extends DatabaseTestCase
         $this->assertSame($data['total'], $this->kartu($super, 'kp'));
     }
 
+    /**
+     * CR-386 (K-23, keputusan 25-12-2026): PNS tanpa pangkat tidak ikut Daftar Kenaikan Pangkat maupun kartunya (dulu ikut di
+     * tahun berkelipatan 4 karena TMT kosong dibaca legacy sebagai tahun 1970).
+     */
+    public function testKpTanpaPangkatTidakIkut(): void
+    {
+        Time::setTestNow('2026-05-10 09:00:00', 'Asia/Jakarta');
+        $ada   = $this->pnsKp('2022-03-01');
+        $tanpa = $this->buatPegawaiDiSatker($this->satker, ['id_jenis_pegawai' => 1]);
+        $this->db->table('pegawai_pendidikan')->insert(['nip' => $tanpa, 'tgl_lulus' => '2010-08-30', 'jenjang_pendidikan_singkat' => 'S.1']);
+        $super = $this->akun(Role::SUPER_ADMIN);
+
+        $this->assertSame([$ada], array_column($this->data($super, 'kp')['items'], 'nip'));
+        $this->assertSame(1, $this->kartu($super, 'kp'));
+        $this->assertSame(1, $this->kartu($this->adminSatker(), 'kp'));
+    }
+
     public function testKpUrutanSekunderGolSatkerNamaNip(): void
     {
         Time::setTestNow('2026-05-10 09:00:00', 'Asia/Jakarta');
@@ -320,6 +337,11 @@ final class DokumenLanjutanTest extends DatabaseTestCase
         $baris = array_column($data['items'], null, 'nip')[$xx];
         $this->assertSame(['21 Tahun', 'SL X Tahun', '17 Agt 2015', 'Satyalancana Karya Satya XX Tahun'], [$baris['lama_bekerja'], $baris['tanda_jasa_terakhir'], $baris['tgl_penghargaan_terakhir'], $baris['tanda_jasa']]);
         $this->assertSame($data['total'], $this->kartu($super, 'tj'), 'kartu TJ kementerian = baris');
+
+        // CR-386 (K-19, keputusan 25-12-2026): kartu satker = isi daftar yang dibukanya, termasuk yang tertunggak.
+        $satker = $this->adminSatker();
+        $this->assertSame(2, $this->data($satker, 'tanda-jasa')['total']);
+        $this->assertSame(2, $this->kartu($satker, 'tj'), 'kartu TJ satker = baris');
     }
 
     public function testTandaJasaMulaiSeptemberAcuanTahunDepan(): void

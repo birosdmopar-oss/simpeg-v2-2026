@@ -36,16 +36,14 @@ September–Desember. Kementerian (`dashboard_sa` + `get_all_tj($nextYear)`, :55
 ikut bergeser.
 
 **(b) Perubahan v2.** Satker/unit memakai tahun acuan yang SAMA dengan kementerian (tahun berjalan bila bulan < 9, tahun depan
-bila ≥ 9) untuk proyeksi; pembanding tetap tanggal tepat `{tahun acuan}-08-01` (operator `=` legacy satker/unit
-dipertahankan — hanya kesalahan tahunnya yang diperbaiki). Lingkup tetap `pmj.id_satker` / `pmj.id_unit` [K]. Kementerian
-tidak berubah (`≤` tahun acuan).
+bila ≥ 9) untuk proyeksi. Lingkup tetap `pmj.id_satker` / `pmj.id_unit` [K].
 
-Alasan tidak menyeragamkan operator ke `≤` kementerian: `≤` ikut menghitung tunggakan tahun-tahun sebelumnya (pegawai yang
-terlewat dan belum menerima); memindahkannya ke satker/unit adalah deviasi tambahan yang tidak diminta dan mengubah angka
-Januari–Agustus juga. Dengan `=` angka Januari–Agustus identik dengan legacy; hanya September–Desember yang berubah.
+**CR-386 (K-19, keputusan Horii 25-12-2026):** pembanding satker/unit juga `≤ {tahun acuan}-08-01` seperti kementerian dan daftar
+Dokumen Tanda Jasa (`DokumenLanjutan::tandaJasa`), sehingga angka kartu = isi daftar yang dibukanya. Menggantikan keputusan
+10-11-2026 yang mempertahankan operator `=` legacy (yang terlewat tidak terhitung di kartu tetapi tampil di daftar).
 
-**(c) Dampak angka.** Januari–Agustus: sama dengan legacy. September–Desember: satker/unit kini menghitung pegawai yang genap
-10/20/30 tahun pada 1 Agustus tahun depan dan belum memiliki tingkat itu (sebelumnya ≈0).
+**(c) Dampak angka.** Kartu satker/unit ikut menghitung pegawai yang terlewat pada tahun-tahun sebelumnya dan belum menerima,
+sepanjang tahun; pada September–Desember juga pegawai yang genap 10/20/30 tahun pada 1 Agustus tahun depan (legacy ≈0).
 
 **(d) Kembali ke legacy.** `Config\Dashboard::$tandaJasaIkutLegacy = true` (atau `.env` `dashboard.tandaJasaIkutLegacy = true`)
 tanpa ubah kode; bawaan `false`. Kedua mode dijaga `tests/database/Dashboard/PengingatBerandaTest.php`. Saklar ikut sidik kunci

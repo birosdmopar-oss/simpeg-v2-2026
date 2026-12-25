@@ -116,7 +116,7 @@ final class StatistikCacheInvalidasiTest extends DatabaseTestCase
         $admin = $this->admin();
 
         $awal = $this->dataStatistik($this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/golongan'));
-        $this->assertSame(['III/a'], array_column($awal['seri'], 'label'));
+        $this->assertSame(['III/a', 'Tanpa data'], array_column($awal['seri'], 'label')); // CR-386 (K-21, 25-12-2026)
         $this->assertTrue($this->dataStatistik($this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/golongan'))['cache']['hit']);
 
         // Riwayat KP Menunggu lalu disetujui lewat engine → snapshot pegawai_kp disinkronkan + event NOTIF_DIPROSES.
@@ -126,7 +126,7 @@ final class StatistikCacheInvalidasiTest extends DatabaseTestCase
         $this->assertNotSame([], $this->notifikasiUji, 'event riwayat terpicu');
         $sesudah = $this->dataStatistik($this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/golongan'));
         $this->assertFalse($sesudah['cache']['hit'], 'CR-326: cache dihapus dari SnapshotSync::sinkronkan (sesudah commit)');
-        $this->assertSame(['pns_iii_a' => 2], $this->nilaiBaris($sesudah, 'Unit A'), 'pangkat baru dari snapshot ikut dihitung');
+        $this->assertSame(['pns_iii_a' => 2, 'tanpa' => 0], $this->nilaiBaris($sesudah, 'Unit A'), 'pangkat baru dari snapshot ikut dihitung');
 
         $this->lepasEngine();
     }

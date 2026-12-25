@@ -15,7 +15,7 @@ import { api } from '@/lib/axios'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
 
 import { isLaporanTipe, lingkupKeQuery } from '../laporan.service'
-import type { DetailJfData, LingkupTersedia, StatistikData } from '../types'
+import { warnaSeri, type DetailJfData, type LingkupTersedia, type StatistikData } from '../types'
 import LaporanPage from '../views/LaporanPage.vue'
 
 const get = vi.mocked(api.get)
@@ -540,5 +540,55 @@ describe('LaporanPage — loading state saat berganti sub menu (CR-287)', () => 
     expect(wrapper.find('[data-ui="content-skeleton"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="laporan-kosong"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="laporan-empty"]').exists()).toBe(false)
+  })
+})
+
+describe('CR-386 — grafik Golongan/Pendidikan dan tebal Detail JF', () => {
+  const PNS = ['I/a', 'I/b', 'I/c', 'I/d', 'II/a', 'II/b', 'II/c', 'II/d', 'III/a', 'III/b', 'III/c', 'III/d', 'IV/a', 'IV/b', 'IV/c', 'IV/d', 'IV/e']
+  const PPPK = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII']
+  const golongan = [
+    ...PNS.map((label) => ({ key: `pns_${label.toLowerCase().replace('/', '_')}`, label })),
+    ...PPPK.map((label) => ({ key: `pppk_${label.toLowerCase()}`, label })),
+    { key: 'tanpa', label: 'Tanpa data' },
+  ]
+
+  it('U-21: setiap golongan punya warna sendiri dan warnanya tidak bergantung pada posisi kolom', () => {
+    const warna = golongan.map((s, i) => warnaSeri(s, i))
+    expect(new Set(warna).size).toBe(golongan.length)
+    expect(warnaSeri({ key: 'pns_iii_a', label: 'III/a' }, 0)).toBe(warnaSeri({ key: 'pns_iii_a', label: 'III/a' }, 7))
+  })
+
+  it('U-22: "Tanpa data" Pendidikan (seri ke-9) tidak sewarna dengan SD maupun jenjang lain', () => {
+    const seri = ['SD', 'SLTP', 'SLTA', 'D.III', 'D.IV', 'S.1', 'S.2', 'S.3', 'Tanpa data'].map((label, i) => ({ key: i === 8 ? 'tanpa' : `j${i}`, label }))
+    expect(new Set(seri.map((s, i) => warnaSeri(s, i))).size).toBe(9)
+  })
+
+  it('U-21: lebar grafik mengikuti jumlah seri sehingga batang tetap punya lebar di HP; seri sedikit tetap 88px', async () => {
+    const lebar = (w: Awaited<ReturnType<typeof mountPage>>['wrapper']) => w.get('figure [style*="min-width"]').attributes('style')
+    const seri = golongan.slice(0, 18)
+    pasangApi({
+      data: (jenis) => {
+        if (jenis !== 'golongan') return undefined
+        const nilai = seri.map(() => 1)
+        return { ...statistik('golongan'), seri, subtotal: nilai, total: 18, baris: ['A', 'B', 'C', 'D'].map((label) => ({ kategori_id: label, label, nilai, total: 18 })) }
+      },
+    })
+    const { wrapper, router } = await mountPage('golongan')
+    expect(lebar(wrapper)).toContain(`min-width: ${(4 * (18 * 14 + 16)) / 16}rem`)
+    await router.push('/laporan/unit-kerja')
+    await flushPromises()
+    expect(lebar(wrapper)).toContain('min-width: 20rem')
+  })
+
+  it('U-36: Detail JF — baris kelompok tebal, baris rincian biasa', async () => {
+    const pohon: DetailJfData = {
+      jenis: 'detail-jf', judul: 'Detail JF', lingkup: { tipe: 'kementerian', id: null, nama: 'Kementerian Uji' }, kolom: ['PNS', 'PPPK', 'TOTAL'],
+      kelompok: [{ label: 'Analis', pns: 1, pppk: 0, total: 1, jabatan: [{ label: 'Analis Muda', pns: 1, pppk: 0, total: 1 }] }],
+      grand_total: { pns: 1, pppk: 0, total: 1 }, periode: '2026-12-25', cache: { hit: false, ttl: 900 },
+    }
+    pasangApi({ data: (jenis) => (jenis === 'detail-jf' ? pohon : undefined) })
+    const { wrapper } = await mountPage('detail-jf')
+    expect(wrapper.get('[data-testid="laporan-kelompok-0"]').classes()).toContain('font-semibold')
+    expect(wrapper.get('[data-testid="laporan-jabatan-0-0"]').classes()).not.toContain('font-semibold')
   })
 })

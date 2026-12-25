@@ -318,6 +318,15 @@ describe('DokumenPage — 5 jenis CR-227 (XLSX saja, filter per jenis)', () => {
     expect(ambilBerkas).toHaveBeenLastCalledWith('/dokumen/kp/xlsx', 'dokumen_kp', { lingkup: 'satker', id: '31', search: 'budi', periode_kp: 'oktober' })
   })
 
+  it('CR-386 (P-F): keterangan PPPK hanya di KGB per unit/satker; tabel mengisi layar (U-23, page-fill)', async () => {
+    pasangApi()
+    const wrapper = await mountPage('kgb')
+    expect(wrapper.find('[data-testid="dokumen-kgb-cakupan"]').exists()).toBe(false)
+    await pilihLingkup(wrapper, 'satker:31')
+    expect(wrapper.get('[data-testid="dokumen-kgb-cakupan"]').text()).toContain('PPPK tidak termasuk')
+    expect(wrapper.get('[data-testid="dokumen-table"]').element.closest('.table-fill')?.closest('.page-fill')).not.toBeNull()
+  })
+
   it('KGB: "Jenis Pegawai" PNS/PPPK → jenis_pegawai', async () => {
     pasangApi()
     const wrapper = await mountPage('kgb')

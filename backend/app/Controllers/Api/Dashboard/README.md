@@ -41,7 +41,7 @@ Respons `GET statistik/{jenis}`:
   "cache": { "hit": false, "ttl": 900 } } }
 ```
 
-Populasi: `pegawai.status = 1` AND `id_jenis_pegawai IN (1 PNS, 6 PPPK)`; sumber = snapshot `pegawai_*`; kategori tanpa data tetap tampil 0; pegawai di unit/satker nonaktif tidak dihitung. Seri per jenis: unit-kerja PNS/PPPK; jenis-kelamin Laki-laki/Perempuan (`jenis_kelamin` 1 = L, selain itu P); jabatan Struktural/Fungsional/Pelaksana/Lain-lain (`id_group_jabatan` 1/2/3/lainnya); eselon = master `sub_group_jabatan` group 1 status 1 urut id; pendidikan = master `jenjang_pendidikan` status 1 urut `order` + "Tanpa data"; usia `≤ 30`, `31–40`, `41–45`, `46–50`, `51–56`, `57–60`, `> 60`; golongan = gol ruang PNS yang muncul (urut `pangkat.order`, CPNS digabung) lalu gol PPPK.
+Populasi: `pegawai.status = 1` AND `id_jenis_pegawai IN (1 PNS, 6 PPPK)`; sumber = snapshot `pegawai_*`; kategori tanpa data tetap tampil 0; pegawai di unit/satker nonaktif tidak dihitung. Seri per jenis: unit-kerja PNS/PPPK; jenis-kelamin Laki-laki/Perempuan (`jenis_kelamin` 1 = L, selain itu P); jabatan Struktural/Fungsional/Pelaksana/Lain-lain (`id_group_jabatan` 1/2/3/lainnya); eselon = master `sub_group_jabatan` group 1 status 1 urut id; pendidikan = master `jenjang_pendidikan` status 1 urut `order` + "Tanpa data"; usia `≤ 30`, `31–40`, `41–45`, `46–50`, `51–56`, `57–60`, `> 60`; golongan = gol ruang PNS yang muncul (urut `pangkat.order`, CPNS digabung) lalu gol PPPK + "Tanpa data" (CR-386, K-21: total = jumlah pegawai).
 
 Cache (F0-14): key `dashboard_stat_{jenis}_{lingkup}_{id}_{scope}` (scope `all` / `s<id_satker>` / `u<id_unit>` akun role 3), TTL 900 detik; CR-326: dibuang terarah sesudah commit lewat `InvalidasiCacheDomain` (riwayat kp/jabatan/pendidikan/skp-periodik dari `SnapshotSync::sinkronkan`, kolom pegawai yang dibaca, sinkron BKN SKP periodik, koreksi NIP); event riwayat tidak lagi membuang cache; jalur tulis lain basi paling lama TTL (lihat `Libraries/Dashboard/Statistik/StatistikCache.php`). `cache.hit` di respons untuk QA.
 
@@ -126,8 +126,8 @@ berubah; hak per jenis lewat `DokumenService::ROLE_PER_JENIS`.
   (`{"periode_kp": "oktober"}`, `{"bulan": "2"}`, …); `total` = jumlah baris sesudah filter + `search`.
 - **Urutan galat** (F-09): role umum 403 → jenis 404 → role per jenis 403 → lingkup (422/404/403) → parameter per jenis 422.
 - **Populasi & aturan** [K] (rinci di `Libraries/Dashboard/Dokumen/DokumenLanjutan.php`):
-  - KP: PNS aktif, `tgl_kp` (`RekomendasiKp`, port `get_all_kp`) di tahun berjalan. Deviasi [I]: lingkup unit/satker
-    memakai perilaku `get_all_kp` (tepi `gol_ruang` kosong), sama dengan kartu beranda.
+  - KP: PNS aktif, `tgl_kp` (`RekomendasiKp`, port `get_all_kp`) di tahun berjalan. CR-386 (K-23, keputusan
+    25-12-2026): PNS tanpa pangkat tidak ikut di semua lingkup, sama dengan kartu beranda.
   - KGB **K-4 = B per lingkup** (= kartu beranda): kementerian PNS + PPPK, unit/satker PNS saja untuk semua role; TMT
     KGB berikutnya (`RekomendasiKgb`) di tahun berjalan. `gol_ruang` PPPK dari `pmj.gol_pppk`. B-8: legacy role 3 hanya
     14 kolom untuk header 16 — v2 13 kolom yang sama untuk semua role.
@@ -197,8 +197,8 @@ Bentuk respons menurut keluarga role ikut legacy (`User.php:526-567`).
 
 - `pengingat` (M2): 4 kartu `dashboard_ad.php:8-37` — `pensiun`, `kp` (Naik Pangkat), `tj` (Tanda Jasa), `kgb` — ikut
   `L_user::dashboard_*` + `L_employee::get_*` per lingkup (rincian `PengingatBeranda`): Pensiun/KP tahun berjalan (PNS); KGB
-  ≤ tahun berjalan (kementerian PNS+PPPK, satker/unit PNS); Tanda Jasa kementerian ≤ tahun acuan (tahun depan bila bulan ≥ 9),
-  satker/unit tepat 1 Agustus tahun berjalan/depan. Tanpa pengecualian NIP. Cache per lingkup + tanggal.
+  ≤ tahun berjalan (kementerian PNS+PPPK, satker/unit PNS); Tanda Jasa ≤ tahun acuan (tahun depan bila bulan ≥ 9) di
+  semua lingkup (CR-386, K-19). Tanpa pengecualian NIP. Cache per lingkup + tanggal.
 
 **Pegawai (role 2/6/7)** — `{"keluarga": "pegawai", "tanggal": "2026-11-10", "prediksi": [...], "bawahan": {...},
 "kelengkapan": [...]}` (M2b). `prediksi` per kartu
@@ -244,9 +244,9 @@ ini atau besok; selain itu / tanpa foto → 404 seragam. Header sama dengan `peg
 - **Q-D12 (A, Horii 10-11-2026):** akun di `.env` rahasia `dashboard.penggunaLihatSemua` (daftar `id_pengguna`) tidak memakai
   pengecualian `dashboard.nipDisembunyikan` (persis legacy: `$whereHide_nip` kosong untuk akun tertentu); kosong = semua akun
   memakai pengecualian.
-- **Deviasi [V2] Tanda Jasa satker/unit** (Horii 10-11-2026): tahun acuan sama dengan kementerian; rollback
+- **Deviasi [V2] Tanda Jasa satker/unit** (Horii 10-11-2026): tahun acuan sama dengan kementerian, sejak CR-386 juga `≤`; rollback
   `Config\Dashboard::$tandaJasaIkutLegacy = true`. Rincian (a)–(d): `app/Libraries/Dashboard/README.md`.
-- **[I] KP satker/unit:** `get_kp_satker|unit` legacy menghitung percepatan juga untuk `gol_ruang` kosong; v2 memakai perilaku
-  `get_all_kp` di semua lingkup (dicek saat QA).
+- **[V2] KP tanpa pangkat** (CR-386, K-23, Horii 25-12-2026): PNS dengan `gol_ruang` kosong tidak dihitung di kartu maupun
+  daftar, di semua lingkup.
 - **Kelengkapan data (Q-D13..Q-D17, semua A, Horii 10-11-2026):** diterapkan; rincian deviasi di README library.
 - **M3 (lanjutan MAKE-087):** pemasangan komponen Jalur A (popup, banner, berita) dan Jalur B (ringkasan SKL) setelah komponennya ada di `main`.

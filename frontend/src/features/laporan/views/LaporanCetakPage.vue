@@ -28,8 +28,8 @@ import {
   CETAK_HEADER_GRUP,
   CETAK_LANSKAP,
   CETAK_TANPA_OTOMATIS,
-  SERI_PALET,
   isDetailJf,
+  warnaSeri,
   type KopLaporan,
   type LaporanData,
   type LaporanTipeCetak,
@@ -59,9 +59,8 @@ const bergrafik = computed(() => CETAK_BERGRAFIK.includes(tipe.value))
 const lanskap = computed(() => CETAK_LANSKAP.includes(tipe.value))
 const headerGrup = computed(() => CETAK_HEADER_GRUP[tipe.value] ?? null)
 const nf = new Intl.NumberFormat('id-ID')
-const warna = (i: number): string => SERI_PALET[i % SERI_PALET.length] ?? '#1e3a8a'
 const barSeries = computed(() =>
-  (matriks.value?.seri ?? []).map((s, i) => ({ label: s.label, color: warna(i), values: (matriks.value?.baris ?? []).map((b) => b.nilai[i] ?? 0) })),
+  (matriks.value?.seri ?? []).map((s, i) => ({ label: s.label, color: warnaSeri(s, i), values: (matriks.value?.baris ?? []).map((b) => b.nilai[i] ?? 0) })),
 )
 
 let sudahCetak = false

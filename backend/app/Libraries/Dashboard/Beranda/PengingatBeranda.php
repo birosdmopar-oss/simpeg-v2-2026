@@ -21,14 +21,13 @@ use Config\Dashboard;
  *
  * Aturan per kartu [K]:
  * - Pensiun: PNS aktif ber-snapshot jabatan; tahun TMT pensiun = tahun berjalan.
- * - KP: PNS aktif; tahun `tgl_kp` (deteksi `get_all_kp`) = tahun berjalan. **[I] beda tepi legacy:** `get_kp_satker|unit`
- *   menghitung percepatan juga untuk `gol_ruang` kosong (indeks tak terdefinisi), `get_all_kp` tidak; di sini semua lingkup
- *   memakai perilaku `get_all_kp` (PNS tanpa golongan sangat jarang; dicatat di README).
+ * - KP: PNS aktif; tahun `tgl_kp` (deteksi `get_all_kp`) = tahun berjalan. **[V2] CR-386 (K-23, keputusan
+ *   25-12-2026):** PNS tanpa pangkat (`gol_ruang` kosong) tidak dihitung di semua lingkup, sama dengan daftar Dokumen KP.
  * - Tanda Jasa: PNS aktif. Kementerian [K]: tahun acuan = tahun berjalan bila bulan < 9, selain itu tahun depan; dihitung bila
  *   tahun penghargaan ≤ tahun acuan. Satker/unit [V2 bawaan, Horii 10-11-2026]: tahun proyeksi SAMA dengan acuan kementerian;
- *   dihitung bila tanggal penghargaan TEPAT `{acuan}-08-01` (operator `=` legacy dipertahankan). Saklar
- *   `Config\Dashboard::$tandaJasaIkutLegacy = true` → persis legacy (proyeksi selalu tahun berjalan; pembanding sama) sehingga
- *   ≈0 pada September–Desember. Rincian: README "Deviasi dari legacy — Tanda Jasa satker/unit".
+ *   CR-386 (K-19, keputusan 25-12-2026): yang terlewat ikut dihitung (`≤`), sama dengan daftar Dokumen Tanda Jasa. Saklar
+ *   `Config\Dashboard::$tandaJasaIkutLegacy = true` → persis legacy (proyeksi selalu tahun berjalan; tanggal TEPAT
+ *   `{acuan}-08-01`) sehingga ≈0 pada September–Desember. Rincian: README "Deviasi dari legacy — Tanda Jasa satker/unit".
  * - KGB: kementerian PNS + PPPK (`id_jenis_pegawai` 1, 6), satker/unit PNS saja; tahun TMT KGB berikutnya ≤ tahun berjalan.
  * Pengecualian NIP (`$whereHide_nip`) TIDAK dipakai di kartu ini (legacy tidak memakainya).
  */
@@ -105,7 +104,8 @@ final class PengingatBeranda
         $kelas = new RekomendasiKp($this->hariIni, $perOrder);
         $b     = $this->db->table('pegawai peg')
             ->select('peg.nip, pkp.gol_ruang, pkp.tmtsk AS tmtsk_pangkat, pkp.id_jenis_kp, pmj.id_sub_group_jabatan, ppen.jenjang_pendidikan_singkat')
-            ->join('pegawai_kp pkp', 'pkp.nip = peg.nip', 'left')
+            // CR-386 (K-23, keputusan 25-12-2026): tanpa pangkat tidak ikut (sama dengan `DokumenLanjutan::kp`).
+            ->join('pegawai_kp pkp', "pkp.nip = peg.nip AND pkp.gol_ruang <> ''")
             ->join('pegawai_mutasi_jabatan pmj', 'pmj.nip = peg.nip', 'left')
             ->join('pegawai_pendidikan ppen', 'ppen.nip = peg.nip', 'left')
             ->where('peg.status', 1)
@@ -159,7 +159,7 @@ final class PengingatBeranda
 
         $rows     = $b->get()->getResultArray();
         $dimiliki = $this->tandaJasaDimiliki(array_column($rows, 'nip'));
-        // Pembanding satker/unit `=` [K] = `{tahun acuan kementerian}-08-01` di kedua mode; yang berbeda hanya tahun proyeksi.
+        // CR-386 (K-19): bawaan `≤` di semua lingkup = isi daftar `DokumenLanjutan::tandaJasa`; mode legacy satker/unit `=` [K].
         $sasaran = sprintf('%04d-08-01', $acuanKem);
         $n       = 0;
 
@@ -170,7 +170,7 @@ final class PengingatBeranda
                 continue;
             }
 
-            if ($kementerian ? (int) substr($p['tgl_penghargaan'], 0, 4) <= $acuan : $p['tgl_penghargaan'] === $sasaran) {
+            if ($ikutLegacy ? $p['tgl_penghargaan'] === $sasaran : $p['tgl_penghargaan'] <= $sasaran) {
                 $n++;
             }
         }
