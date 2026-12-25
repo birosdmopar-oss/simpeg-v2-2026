@@ -192,7 +192,7 @@ function onPointerDownOutside(e: CustomEvent<{ originalEvent: PointerEvent }>): 
             role="option"
             :aria-selected="i === active ? 'true' : 'false'"
             :data-active="i === active || undefined"
-            class="cursor-pointer select-none truncate rounded-lg px-3 py-2 text-slate-700"
+            class="cursor-pointer select-none break-words rounded-lg px-3 py-2 text-slate-700"
             :class="i === active ? 'bg-brand-secondary' : ''"
             @mousedown.prevent
             @mousemove="active = i"

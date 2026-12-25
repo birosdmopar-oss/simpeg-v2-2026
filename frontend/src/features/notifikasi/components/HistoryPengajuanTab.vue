@@ -180,7 +180,7 @@ function lihat(row: ItemPengajuan): void {
 
     <template v-else>
       <div class="table-fill scrollbar-slim overflow-x-auto">
-        <table class="w-full min-w-[52rem] border-collapse text-left text-body1" data-testid="pengajuan-table">
+        <table class="tabel-hp w-full min-w-[52rem] border-collapse text-left text-body1" data-testid="pengajuan-table">
           <thead>
             <tr>
               <th scope="col" :class="TH">Jenis Pengajuan</th>
@@ -210,7 +210,7 @@ function lihat(row: ItemPengajuan): void {
             >
               <td class="px-5 py-4 text-[0.875rem] font-medium text-v5-text">{{ row.label_jenis }}</td>
               <td class="px-5 py-4 text-[0.875rem] text-v5-text [overflow-wrap:anywhere]">{{ row.ringkasan ?? '—' }}</td>
-              <td class="whitespace-nowrap px-5 py-4 text-[0.875rem] text-v5-text">{{ formatTanggalPengajuan(row.tanggal_pengajuan) }}</td>
+              <td class="whitespace-nowrap px-5 py-4 text-[0.875rem] text-v5-text" data-label="Diajukan">{{ formatTanggalPengajuan(row.tanggal_pengajuan) }}</td>
               <td class="px-5 py-4">
                 <UiBadge :tone="NADA_STATUS_PENGAJUAN[row.status]" dot :data-status="row.status">{{ row.status_label }}</UiBadge>
                 <p
@@ -221,7 +221,7 @@ function lihat(row: ItemPengajuan): void {
                   Alasan: {{ row.reason_note }}
                 </p>
               </td>
-              <td class="whitespace-nowrap px-5 py-4 text-[0.875rem] text-v5-text">{{ formatTanggalPengajuan(row.tanggal_diproses) }}</td>
+              <td class="whitespace-nowrap px-5 py-4 text-[0.875rem] text-v5-text" data-label="Diproses">{{ formatTanggalPengajuan(row.tanggal_diproses) }}</td>
               <td class="sticky right-0 bg-white px-5 py-4 text-right">
                 <UiIconButton
                   v-if="pathAman(row.url_fe)"

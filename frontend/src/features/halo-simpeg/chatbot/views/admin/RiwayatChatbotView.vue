@@ -123,7 +123,7 @@ onMounted(() => void muat())
     <UiNotice v-if="failure && !gagalMuat" tone="danger"><span role="alert">{{ failure }}</span></UiNotice>
 
     <UiCard title="Log Chat" glass flush fill>
-      <div class="flex flex-wrap items-end gap-3 border-t border-v5-border-subtle px-5 py-4">
+      <div class="baris-filter flex flex-wrap gap-3 border-t border-v5-border-subtle px-5 py-4">
         <UiTextField
           :key="`dari-${kunciTanggal}`"
           v-model="dari"

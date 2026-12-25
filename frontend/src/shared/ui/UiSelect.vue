@@ -408,7 +408,7 @@ const displayText = computed(() => (selected.value ? selected.value.label : ''))
               @mousemove="!item.disabled && (active = index)"
               @click="choose(item)"
             >
-              <span class="truncate">{{ item.label }}</span>
+              <span class="min-w-0 break-words">{{ item.label }}</span>
               <Check v-if="!item.clear && item.value === current" class="h-4 w-4 shrink-0 text-brand-tertiary" aria-hidden="true" />
             </li>
             <li v-if="items.length === 0" class="px-3 py-2 text-slate-400" role="presentation">Tidak ada pilihan.</li>

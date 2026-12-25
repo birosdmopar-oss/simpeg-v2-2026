@@ -219,7 +219,7 @@ const STATUS_VERIF = [
         <UiNotice v-if="notice" :tone="notice.tone" class="mb-4" data-testid="lkh-notice">{{ notice.text }}</UiNotice>
 
         <div class="table-fill scrollbar-slim overflow-x-auto">
-          <table class="w-full min-w-[44rem] border-collapse text-left text-body1" data-testid="lkh-table">
+          <table class="tabel-hp w-full min-w-[44rem] border-collapse text-left text-body1" data-testid="lkh-table">
             <thead>
               <tr class="border-b border-slate-200 text-body2 font-semibold text-slate-900">
                 <th v-if="tab === 'verifikasi'" scope="col" class="px-4 py-3">Pegawai</th>
@@ -248,7 +248,7 @@ const STATUS_VERIF = [
                   {{ row.jumlah }} kegiatan
                   <span v-if="row.catatan" class="block text-caption text-slate-500">Catatan: {{ row.catatan }}</span>
                 </td>
-                <td v-if="tab === 'saya'" class="px-4 py-3 text-slate-700">{{ row.nama_atasan }}</td>
+                <td v-if="tab === 'saya'" data-label="Atasan" class="px-4 py-3 text-slate-700">{{ row.nama_atasan }}</td>
                 <td class="px-4 py-3"><UiBadge :tone="STATUS[row.status].tone">{{ STATUS[row.status].label }}</UiBadge></td>
                 <td class="sticky right-0 bg-white px-4 py-3 text-right">
                   <RowActionsMenu

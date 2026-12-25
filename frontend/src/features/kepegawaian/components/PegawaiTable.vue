@@ -78,7 +78,7 @@ const TH = 'bg-slate-50 px-4 pb-3 pt-4 align-bottom shadow-[inset_0_-1px_0_rgb(2
       </div>
     </div>
     <table
-      class="w-full min-w-[52rem] border-collapse text-left text-body1"
+      class="tabel-rapat w-full min-w-[52rem] border-collapse text-left text-body1"
       :aria-busy="loading || undefined"
       data-testid="pegawai-table"
     >

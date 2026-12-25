@@ -184,7 +184,7 @@ const TD = 'px-4 py-4'
           </UiStateMessage>
         </div>
       </div>
-      <div v-else class="table-fill overflow-x-auto border-t border-v5-border-subtle px-5 pb-4 pt-4" :data-testid="`konten-${jenis}-table-scroll`">
+      <div v-else class="table-fill mx-5 mb-4 mt-4 overflow-x-auto" :data-testid="`konten-${jenis}-table-scroll`">
         <table class="min-w-full text-[0.8125rem] leading-5">
           <thead class="text-left">
             <tr>

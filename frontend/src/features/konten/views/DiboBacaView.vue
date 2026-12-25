@@ -119,7 +119,7 @@ onMounted(async () => {
         </UiNotice>
 
         <div class="scrollbar-slim overflow-x-auto">
-          <table class="min-w-full text-body2">
+          <table class="tabel-hp min-w-full text-body2">
             <thead class="bg-slate-100/80 text-left text-caption font-medium text-v5-text-muted">
               <tr>
                 <th class="px-4 py-3">Nomor</th>
@@ -140,12 +140,12 @@ onMounted(async () => {
               </tr>
               <tr v-for="row in items" v-else :key="row.id" class="hover:bg-white/60" :data-testid="`dibo-row-${row.id}`">
                 <td class="whitespace-nowrap px-4 py-3 font-medium text-v5-text">{{ row.nomor || '—' }}</td>
-                <td class="px-4 py-3 text-v5-text-secondary">{{ row.tahun || '—' }}</td>
+                <td class="px-4 py-3 text-v5-text-secondary" data-label="Tahun">{{ row.tahun || '—' }}</td>
                 <td class="px-4 py-3 text-v5-text">
                   {{ row.tentang }}
                   <span v-if="row.keterangan" class="mt-0.5 block text-caption text-v5-text-muted">{{ row.keterangan }}</span>
                 </td>
-                <td class="px-4 py-3 text-v5-text-secondary">{{ row.jenis || '—' }}</td>
+                <td class="px-4 py-3 text-v5-text-secondary" data-label="Jenis">{{ row.jenis || '—' }}</td>
                 <td class="px-4 py-3">
                   <div class="flex flex-wrap gap-2">
                     <UiButton

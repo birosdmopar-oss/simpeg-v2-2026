@@ -261,7 +261,7 @@ async function ekspor(): Promise<void> {
 
     <template v-else>
       <div class="table-fill scrollbar-slim overflow-x-auto">
-        <table class="w-full min-w-[56rem] border-collapse text-left text-body1" data-testid="antrean-table">
+        <table class="tabel-hp w-full min-w-[56rem] border-collapse text-left text-body1" data-testid="antrean-table">
           <thead>
             <tr>
               <th scope="col" :class="TH">DIPERBARUI</th>

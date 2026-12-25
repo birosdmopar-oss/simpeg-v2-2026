@@ -138,19 +138,19 @@ onBeforeUnmount(() => {
 
       <p v-if="riwayat.length === 0" class="text-[0.8125rem] leading-5 text-v5-text-muted" data-testid="beranda-presensi-riwayat-kosong">Belum ada presensi bulan ini.</p>
       <ul v-else class="flex flex-col gap-3">
-        <li v-for="b in riwayat" :key="b.tgl" class="flex items-center gap-3" :data-testid="`beranda-presensi-riwayat-${b.tgl}`">
+        <li v-for="b in riwayat" :key="b.tgl" class="flex items-center gap-3 max-sm:gap-2" :data-testid="`beranda-presensi-riwayat-${b.tgl}`">
           <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-v5-sm bg-info-soft text-info-strong" aria-hidden="true">
             <CalendarCheck class="h-[1.125rem] w-[1.125rem]" />
           </span>
-          <span class="min-w-0 flex-1 truncate text-[0.875rem] font-medium leading-[1.375rem] tracking-[-0.1px] text-v5-text">{{ formatTanggal(b.tgl).tanggal }}</span>
+          <span class="min-w-0 flex-1 text-[0.875rem] font-medium leading-[1.375rem] tracking-[-0.1px] text-v5-text">{{ formatTanggal(b.tgl).tanggal }}</span>
           <span
-            class="rounded-v5-sm px-2 py-0.5 text-[0.8125rem] font-medium leading-5 tabular-nums"
+            class="rounded-v5-sm px-2 py-0.5 text-[0.8125rem] font-medium leading-5 tabular-nums max-sm:px-1.5"
             :class="b.jam_masuk ? 'bg-success-soft text-success-strong' : 'bg-v5-disabled text-v5-text-muted'"
             :aria-label="`Jam masuk ${formatJam(b.jam_masuk)}`"
             >{{ formatJam(b.jam_masuk) }}</span
           >
           <span
-            class="rounded-v5-sm px-2 py-0.5 text-[0.8125rem] font-medium leading-5 tabular-nums"
+            class="rounded-v5-sm px-2 py-0.5 text-[0.8125rem] font-medium leading-5 tabular-nums max-sm:px-1.5"
             :class="b.jam_pulang ? 'bg-danger-soft text-danger-strong' : 'bg-v5-disabled text-v5-text-muted'"
             :aria-label="`Jam pulang ${formatJam(b.jam_pulang)}`"
             >{{ formatJam(b.jam_pulang) }}</span

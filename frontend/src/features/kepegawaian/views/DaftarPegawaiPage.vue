@@ -539,7 +539,7 @@ const crumbs = [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Daftar Peg
             </li>
           </template>
           <template v-else>
-            <li v-for="c in chips" :key="c.kunci">
+            <li v-for="c in chips" :key="c.kunci" class="flex min-w-0 max-w-full">
               <UiChip :label="c.teks" :remove-label="`Hapus filter ${c.teks}`" :testid="`chip-${c.kunci}`" @remove="hapusChip(c.kunci)" />
             </li>
             <li v-if="!filterBawaan">

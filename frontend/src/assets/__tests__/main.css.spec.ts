@@ -126,6 +126,18 @@ describe('main.css', () => {
     expect(zPojok).toBeLessThan(20)
   })
 
+  it('CR-388: baris-filter mulai 768 px rata atas; kontrol tanpa label terlihat turun setinggi label', () => {
+    expect(css).toMatch(/@media \(min-width: 768px\) \{\s*\.baris-filter \{\s*align-items: flex-start;/)
+    expect(css).toMatch(/\.baris-filter > :not\(:has\(label:not\(\.sr-only\)\)\) \{\s*margin-top: 1\.5rem;/)
+  })
+
+  it('CR-388: tabel-hp hanya di bawah 640 px dan header tetap sticky; latar kolom Aksi punya cadangan tanpa scroll timeline', () => {
+    expect(css).toMatch(/@media \(max-width: 639\.98px\) \{\s*table\.tabel-hp \{[^}]*display: block;[^}]*min-width: 0;/)
+    expect(css).toMatch(/\.tabel-hp > thead \{[^}]*position: sticky;/)
+    expect(css).toMatch(/tbody td\.sticky\.right-0 \{\s*background-color: var\(--sel-sticky, rgb\(255 255 255\)\);/)
+    expect(css).toMatch(/@supports \(animation-timeline: scroll\(\)\)/)
+  })
+
   it('CR-069: header tabel sticky di dalam .table-fill (spesifisitas nol lewat :where), kelas utilitas Aksi tetap menang', () => {
     expect(css).toMatch(/:where\(\.table-fill\) thead th\s*\{[^}]*position: sticky;[^}]*top: 0;/)
   })

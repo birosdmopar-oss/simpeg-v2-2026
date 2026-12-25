@@ -249,7 +249,7 @@ function toneStatus(label: string | null): 'success' | 'danger' | 'warning' | 'n
 
     <template v-else>
       <div class="table-fill scrollbar-slim overflow-x-auto">
-        <table class="w-full min-w-[60rem] border-collapse text-left text-body1" data-testid="histori-table">
+        <table class="tabel-hp w-full min-w-[60rem] border-collapse text-left text-body1" data-testid="histori-table">
           <thead>
             <tr>
               <th scope="col" :class="TH">Waktu</th>
@@ -291,8 +291,8 @@ function toneStatus(label: string | null): 'success' | 'danger' | 'warning' | 'n
                 <UiBadge v-if="row.status_label" :tone="toneStatus(row.status_label)" size="sm" dot>{{ row.status_label }}</UiBadge>
                 <span v-else class="text-v5-text-muted">—</span>
               </td>
-              <td class="px-5 py-4 text-[0.875rem] text-v5-text" :data-testid="`histori-approver-${row.id.replace(':', '-')}`">{{ row.approver?.nama ?? '—' }}</td>
-              <td class="max-w-[16rem] break-words px-5 py-4 text-[0.875rem] text-v5-text" :data-testid="`histori-alasan-${row.id.replace(':', '-')}`">{{ row.reason_note ?? '—' }}</td>
+              <td class="px-5 py-4 text-[0.875rem] text-v5-text" data-label="Approver" :data-testid="`histori-approver-${row.id.replace(':', '-')}`">{{ row.approver?.nama ?? '—' }}</td>
+              <td class="max-w-[16rem] break-words px-5 py-4 text-[0.875rem] text-v5-text" data-label="Alasan" :data-testid="`histori-alasan-${row.id.replace(':', '-')}`">{{ row.reason_note ?? '—' }}</td>
               <td class="sticky right-0 bg-white px-5 py-4 text-right">
                 <UiIconButton
                   v-if="tujuan(row)?.detail"

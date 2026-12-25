@@ -159,17 +159,17 @@ function onAction(key: string, row: LayananStatusItem): void {
         <template #actions>
           <UiExportMenu v-if="data?.can_export" :formats="FORMAT_EKSPOR" :loading="mengekspor" @select="ekspor" />
         </template>
-        <UiTableToolbar class="sm:items-end [&>[data-slot=left]]:shrink-0">
+        <UiTableToolbar class="sm:items-end [&>[data-slot=left]]:shrink-0 [&>[data-slot=right]]:flex-1">
           <template #left>
             <UiSelect v-model="perPage" class="w-20" :options="PER_PAGE_OPTIONS" placeholder="10" aria-label="Jumlah baris" />
           </template>
           <template #right>
-            <div class="flex flex-wrap items-end gap-2 sm:justify-end" data-testid="layanan-status-filter">
-              <UiSelect v-if="filterUnit" v-model="idUnit" class="w-36" label="Unit" placeholder="Semua Unit" :options="unitOpsi" clearable />
-              <UiSelect v-if="filterUnit" v-model="idSatker" class="w-36" label="Satker" :placeholder="idUnit ? 'Semua Satker' : 'Pilih Unit Dulu'" :options="satkerOpsi" :disabled="!idUnit" clearable />
-              <UiSelect v-model="jenis" class="w-44" label="Jenis Layanan" placeholder="Semua Jenis Layanan" :options="JENIS_OPSI" clearable />
-              <UiSelect v-model="status" class="w-40" label="Status" placeholder="Semua Status" :options="STATUS_OPSI" clearable />
-              <UiSearchInput v-model="search" class="sm:w-48" label="Cari pegawai" placeholder="Cari nama atau NIP" />
+            <div class="flex w-full flex-wrap items-end gap-2 sm:justify-end" data-testid="layanan-status-filter">
+              <UiSelect v-if="filterUnit" v-model="idUnit" class="w-full sm:w-auto sm:min-w-[11.5rem] sm:flex-1" label="Unit" placeholder="Semua Unit" :options="unitOpsi" clearable />
+              <UiSelect v-if="filterUnit" v-model="idSatker" class="w-full sm:w-auto sm:min-w-[11.5rem] sm:flex-1" label="Satker" :placeholder="idUnit ? 'Semua Satker' : 'Pilih Unit Dulu'" :options="satkerOpsi" :disabled="!idUnit" clearable />
+              <UiSelect v-model="jenis" class="w-full sm:w-auto sm:min-w-[13rem] sm:flex-1" label="Jenis Layanan" placeholder="Semua Jenis Layanan" :options="JENIS_OPSI" clearable />
+              <UiSelect v-model="status" class="w-full sm:w-auto sm:min-w-[11rem] sm:flex-1" label="Status" placeholder="Semua Status" :options="STATUS_OPSI" clearable />
+              <UiSearchInput v-model="search" class="sm:w-auto sm:min-w-[12.5rem] sm:flex-1" label="Cari pegawai" placeholder="Cari nama atau NIP" />
             </div>
           </template>
         </UiTableToolbar>

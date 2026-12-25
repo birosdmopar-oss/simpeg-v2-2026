@@ -264,8 +264,8 @@ const TD = 'px-4 py-4'
           </UiStateMessage>
         </div>
       </div>
-      <div v-else class="table-fill overflow-x-auto px-5" :data-testid="tid('table-scroll')">
-        <table class="min-w-full text-[0.8125rem] leading-5">
+      <div v-else class="table-fill mx-5 overflow-x-auto" :data-testid="tid('table-scroll')">
+        <table class="tabel-hp min-w-full text-[0.8125rem] leading-5">
           <thead class="text-left">
             <tr>
               <th :class="TH">File</th>
@@ -275,7 +275,7 @@ const TD = 'px-4 py-4'
               <th :class="TH">Urutan</th>
               <th :class="TH">Penerima</th>
               <th v-if="ADA_STATUS" :class="TH">Status</th>
-              <th :class="[TH, 'text-right']">Aksi</th>
+              <th :class="[TH, 'sticky right-0 text-right']">Aksi</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-v5-border-subtle">
@@ -289,27 +289,27 @@ const TD = 'px-4 py-4'
                     :data-testid="tid(`file-${row.id}`)"
                     @click="bukaPratinjau(row)"
                   >
-                    <GambarKonten :path="row.gambar_url" :alt="row.keterangan || nama" malas class="h-10 w-[4.5rem] rounded-v5-sm object-cover" />
+                    <GambarKonten :path="row.gambar_url" :alt="row.keterangan || nama" malas class="h-10 w-[4.5rem] min-w-[4.5rem] rounded-v5-sm object-cover" />
                   </button>
                 </UiTooltip>
                 <span v-else class="text-v5-text-muted" :data-testid="tid(`file-kosong-${row.id}`)">—</span>
               </td>
               <td :class="[TD, 'max-w-[16rem] text-v5-text']">{{ row.keterangan || '—' }}</td>
-              <td :class="[TD, 'text-v5-text-secondary']" :data-testid="tid(`periode-${row.id}`)">{{ fmt(row.tgl_mulai) }}{{ jenis === 'popup' && row.jam_mulai ? ` ${row.jam_mulai}` : '' }} s.d. {{ fmt(row.tgl_akhir) }}{{ jenis === 'popup' && row.jam_akhir ? ` ${row.jam_akhir}` : '' }}</td>
-              <td :class="[TD, 'max-w-[14rem]']" :data-testid="tid(`tautan-${row.id}`)">
+              <td :class="[TD, 'text-v5-text-secondary']" data-label="Periode" :data-testid="tid(`periode-${row.id}`)">{{ fmt(row.tgl_mulai) }}{{ jenis === 'popup' && row.jam_mulai ? ` ${row.jam_mulai}` : '' }} s.d. {{ fmt(row.tgl_akhir) }}{{ jenis === 'popup' && row.jam_akhir ? ` ${row.jam_akhir}` : '' }}</td>
+              <td :class="[TD, 'max-w-[14rem]']" data-label="Tautan" :data-testid="tid(`tautan-${row.id}`)">
                 <UiTooltip v-if="row.url" :content="row.url">
                   <a :href="row.url" target="_blank" rel="noopener noreferrer" class="block truncate text-brand-tertiary hover:underline">{{ row.url }}</a>
                 </UiTooltip>
                 <span v-else class="text-v5-text-muted">—</span>
               </td>
-              <td :class="[TD, 'text-v5-text-secondary']">{{ row.urutan }}</td>
-              <td :class="[TD, 'text-v5-text-secondary']">{{ row.jumlah_penerima }}</td>
+              <td :class="[TD, 'text-v5-text-secondary']" data-label="Urutan">{{ row.urutan }}</td>
+              <td :class="[TD, 'text-v5-text-secondary']" data-label="Penerima">{{ row.jumlah_penerima }}</td>
               <td v-if="ADA_STATUS" :class="TD">
                 <span class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium" :class="STATUS_CLASS[row.status]" :data-status="row.status">
                   {{ STATUS_LABEL[row.status] }}
                 </span>
               </td>
-              <td :class="[TD, 'text-right']">
+              <td :class="[TD, 'sticky right-0 text-right']">
                 <RowActionsMenu
                   :actions="rowActions(row, i)"
                   :label="`Aksi untuk ${row.keterangan || `${nama} ${row.id}`}`"

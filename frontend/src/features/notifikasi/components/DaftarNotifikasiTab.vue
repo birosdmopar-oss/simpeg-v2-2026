@@ -152,7 +152,7 @@ async function hapus(): Promise<void> {
     </UiNotice>
 
     <div class="table-fill scrollbar-slim overflow-x-auto">
-      <table class="w-full min-w-[44rem] border-collapse text-left text-body1" data-testid="notifikasi-table">
+      <table class="tabel-hp w-full min-w-[44rem] border-collapse text-left text-body1" data-testid="notifikasi-table">
         <thead>
           <tr class="border-b border-v5-border-subtle text-body2 font-semibold text-v5-text">
             <th scope="col" class="px-4 py-3">Waktu</th>
@@ -177,13 +177,13 @@ async function hapus(): Promise<void> {
             v-for="row in data?.items ?? []"
             v-else
             :key="row.id"
-            :class="row.dibaca ? '' : 'bg-brand-primary/5'"
+            :class="row.dibaca ? '' : 'bg-brand-primary/5 [--sel-sticky:rgb(245_245_250)]'"
             :data-testid="`notifikasi-row-${row.id}`"
           >
             <td class="whitespace-nowrap px-4 py-3 text-v5-text-secondary">{{ waktu(row) }}</td>
             <td class="px-4 py-3" :class="row.dibaca ? 'text-v5-text-secondary' : 'font-semibold text-v5-text'">{{ row.judul }}</td>
             <td class="max-w-md px-4 py-3 text-v5-text-secondary">
-              <span class="line-clamp-2">{{ row.keterangan }}</span>
+              <span class="sm:line-clamp-2">{{ row.keterangan }}</span>
               <span v-if="row.reason_note" class="block text-caption text-v5-text-muted">Catatan: {{ row.reason_note }}</span>
             </td>
             <td class="px-4 py-3">

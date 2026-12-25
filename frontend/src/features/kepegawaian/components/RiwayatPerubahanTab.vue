@@ -77,7 +77,7 @@ const TH = 'bg-slate-50 px-4 py-3 text-[0.75rem] font-semibold leading-4 text-v5
     </div>
 
     <div v-else class="scrollbar-slim overflow-x-auto">
-      <table class="w-full min-w-[40rem] border-collapse text-left text-body1" data-testid="riwayat-perubahan-table">
+      <table class="tabel-hp w-full min-w-[40rem] border-collapse text-left text-body1" data-testid="riwayat-perubahan-table">
         <thead>
           <tr>
             <th scope="col" :class="[TH, 'w-48']">Waktu</th>
@@ -101,7 +101,7 @@ const TH = 'bg-slate-50 px-4 py-3 text-[0.75rem] font-semibold leading-4 text-v5
                 <li v-for="p in r.perubahan" :key="p.kolom" :data-kolom="p.kolom">{{ teksPerubahan(p) }}</li>
               </ul>
             </td>
-            <td class="px-4 py-3 text-slate-700" data-kolom="oleh">
+            <td class="px-4 py-3 text-slate-700" data-label="Oleh" data-kolom="oleh">
               <UiBadge v-if="r.sumber === 'langsung'" tone="info" dot wrap>Diubah langsung oleh {{ peran(r) }}</UiBadge>
               <span v-else>{{ teksOleh(r) }}</span>
             </td>

@@ -239,7 +239,7 @@ function cetak(): void {
           <template v-else-if="modePohon">
             <UiContentSkeleton v-if="!pohon" varian="baris" class="px-5 pb-5" />
             <div v-else class="table-fill scrollbar-slim overflow-x-auto pb-2" data-testid="laporan-detail-jf">
-              <table class="w-full min-w-[36rem] border-collapse text-left text-body2" data-testid="laporan-pohon">
+              <table class="tabel-rapat w-full border-collapse sm:min-w-[36rem] text-left text-body2" data-testid="laporan-pohon">
                 <thead>
                   <tr class="bg-slate-100/80 text-caption font-medium text-v5-text-muted">
                     <th scope="col" class="w-12 px-5 py-3 text-right">No</th>
@@ -258,7 +258,7 @@ function cetak(): void {
                     </tr>
                     <tr v-for="(j, n) in k.jabatan" :key="`k-${i}-${n}`" class="text-v5-text" :data-testid="`laporan-jabatan-${i}-${n}`">
                       <td />
-                      <td class="py-3 pl-11 pr-5">{{ j.label }}</td>
+                      <td class="py-3 !pl-11 pr-5 max-sm:!pl-4">{{ j.label }}</td>
                       <td class="px-5 py-3 text-right tabular-nums">{{ nf.format(j.pns) }}</td>
                       <td class="px-5 py-3 text-right tabular-nums">{{ nf.format(j.pppk) }}</td>
                       <td class="px-5 py-3 text-right tabular-nums">{{ nf.format(j.total) }}</td>
@@ -306,8 +306,8 @@ function cetak(): void {
       <UiCard v-if="data && !kosong && !failure" glass flush fill :title="`Rincian per ${data.label_kategori}`" :subtitle="`Jumlah pegawai menurut ${data.label_kategori} · Data per ${periode}`">
         <div class="flex min-h-0 flex-1 flex-col gap-4 pb-5">
           <div class="w-64 max-w-full px-5"><UiSearchInput v-model="search" placeholder="Cari baris" label="Cari baris laporan" /></div>
-          <div class="table-fill scrollbar-slim overflow-x-auto">
-            <table class="w-full min-w-[40rem] border-collapse text-left text-body2" data-testid="laporan-table">
+          <div class="table-fill tabel-isi scrollbar-slim overflow-x-auto">
+            <table class="tabel-rapat w-full border-collapse sm:min-w-[40rem] text-left text-body2" data-testid="laporan-table">
               <thead>
                 <tr class="bg-slate-100/80 text-caption font-medium text-v5-text-muted">
                   <th scope="col" class="px-5 py-3">{{ data.label_kategori }}</th>

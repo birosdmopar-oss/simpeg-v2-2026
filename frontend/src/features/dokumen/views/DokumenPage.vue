@@ -366,7 +366,7 @@ async function onAksi(key: string, row: DokumenItem): Promise<void> {
           <!-- CR-288: filter jadi toolbar tabel (kartu "Filter" terpisah dihapus; hemat tinggi, hierarki satu kartu). -->
           <div class="shrink-0 px-5">
             <!-- CR-271: items-end — kotak cari (label sr-only) sejajar dasar kotak isian berlabel terlihat. -->
-            <div class="grid items-end gap-4 md:grid-cols-3" data-testid="dokumen-filter">
+            <div class="baris-filter grid gap-4 md:grid-cols-3" data-testid="dokumen-filter">
               <div v-if="lingkupOptions.length" data-testid="dokumen-lingkup">
                 <UiSelect v-model="pilihan" label="Lingkup" :options="lingkupOptions" placeholder="Lingkup bawaan akun" clearable />
               </div>
@@ -391,9 +391,9 @@ async function onAksi(key: string, row: DokumenItem): Promise<void> {
               </div>
             </div>
           </div>
-          <div class="table-fill scrollbar-slim overflow-x-auto">
+          <div class="table-fill tabel-isi scrollbar-slim overflow-x-auto">
             <!-- CR-288 (A): garis header = bayangan inset pada <th> (bukan border <tr> collapse yang tidak ikut sticky → teks baris tampak di atas header). -->
-            <table class="w-full min-w-[48rem] border-collapse text-left text-body1" data-testid="dokumen-table">
+            <table class="tabel-rapat w-full min-w-[48rem] border-collapse text-left text-body1" data-testid="dokumen-table">
               <thead>
                 <tr class="bg-slate-100/80 text-caption font-medium text-v5-text-muted">
                   <th v-if="isBaperjakat" scope="col" :class="TH_GARIS" class="w-10">
@@ -418,7 +418,7 @@ async function onAksi(key: string, row: DokumenItem): Promise<void> {
                   <td class="px-5 py-3 tabular-nums">{{ row.no }}</td>
                   <!-- CR-227 R1: teks multi-baris (Alamat Struktural memakai "
 ") ditampilkan per baris. -->
-                  <td v-for="k in kolom" :key="k.key" class="whitespace-pre-line px-5 py-3 text-v5-text">{{ row[k.key] || '—' }}</td>
+                  <td v-for="k in kolom" :key="k.key" class="whitespace-pre-line px-5 py-3 text-v5-text" :class="k.key === 'nama' ? 'min-w-[11rem]' : ''">{{ row[k.key] || '—' }}</td>
                   <td class="px-5 py-3 text-right">
                     <UiIconButton v-if="row.boleh_drh !== false" :icon="FileText" :label="`Lihat DRH ${row.nama}`" :testid="`dokumen-drh-${row.nip}`" @click="onAksi('drh', row)" />
                   </td>

@@ -110,7 +110,7 @@ const TD = 'px-4 py-3'
       </div>
 
       <div ref="tableScroller" class="table-fill scrollbar-slim overflow-x-auto" data-testid="ak-jf-table-scroll" @scroll.passive="updateActionsShadow">
-        <table class="min-w-full bg-white text-[0.8125rem] leading-5">
+        <table class="tabel-hp min-w-full bg-white text-[0.8125rem] leading-5">
           <thead class="text-left">
             <tr>
               <th :class="[TH, 'pl-5']">Jabatan</th>
@@ -132,11 +132,11 @@ const TD = 'px-4 py-3'
             </tr>
             <tr v-for="row in filtered" v-else :key="idOf(row)" class="group hover:bg-slate-50" :data-testid="`ak-jf-row-${idOf(row)}`">
               <td :class="[TD, 'pl-5 text-v5-text']">{{ row.jabatan }}</td>
-              <td :class="[TD, 'text-v5-text-secondary']">{{ row.group_jabatan ?? '—' }}</td>
-              <td :class="[TD, 'text-v5-text-secondary']">{{ row.sub_group_jabatan ?? '—' }}</td>
-              <td :class="[TD, 'text-v5-text-secondary']">{{ row.jenjang_jf ? `${row.kategori_jf} — ${row.jenjang_jf}` : '—' }}</td>
-              <td :class="[TD, 'whitespace-nowrap']"><UiBadge tone="neutral">{{ row.gol_ruang }}</UiBadge></td>
-              <td :class="[TD, 'text-right tabular-nums text-v5-text']">{{ angka.format(row.ak) }}</td>
+              <td :class="[TD, 'text-v5-text-secondary']" data-label="Group">{{ row.group_jabatan ?? '—' }}</td>
+              <td :class="[TD, 'text-v5-text-secondary']" data-label="Sub Group">{{ row.sub_group_jabatan ?? '—' }}</td>
+              <td :class="[TD, 'text-v5-text-secondary']" data-label="Jenjang">{{ row.jenjang_jf ? `${row.kategori_jf} — ${row.jenjang_jf}` : '—' }}</td>
+              <td :class="[TD, 'whitespace-nowrap']" data-label="Gol. Ruang"><UiBadge tone="neutral">{{ row.gol_ruang }}</UiBadge></td>
+              <td :class="[TD, 'text-right tabular-nums text-v5-text']" data-label="Angka Kredit">{{ angka.format(row.ak) }}</td>
               <td :class="[TD, 'sticky right-0 z-10 bg-white pr-5 text-right group-hover:bg-slate-50', { 'shadow-sticky-end': actionsShadow }]">
                 <RowActionsMenu
                   :actions="rowActions()"

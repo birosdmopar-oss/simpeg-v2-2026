@@ -208,7 +208,7 @@ const TH = 'whitespace-nowrap px-4 py-3 text-[0.75rem] font-semibold uppercase l
         data-testid="web-config-table-scroll"
         @scroll.passive="updateActionsShadow"
       >
-        <table class="min-w-full text-[0.875rem] leading-5">
+        <table class="tabel-hp min-w-full text-[0.875rem] leading-5">
           <thead class="text-left">
             <tr class="border-b border-v5-border-subtle">
               <th :class="TH">Nama</th>

@@ -26,6 +26,8 @@
  *
  * Item "Keluar" merah di dasar panel (putusan Horii 21-12) melengkapi menu profil, yang tetap berisi Ganti Password + Keluar.
  *
+ * CR-388: nama akun, role, dan label menu yang panjang turun ke baris berikutnya (dulu dipotong "…").
+ *
  * Logo: aset `assets/auth/logo-kemenpar-128.png` (sama dengan halaman auth CR-190).
  *
  * CR-200 (F): setiap halaman memasang `RedesignShell` sendiri sehingga sidebar dipasang ulang tiap pindah rute. Posisi
@@ -241,7 +243,7 @@ function closeMobile(): void {
 
 /** Kelas dasar item nav = juga item menu profil (padding horizontal dan radius seragam, CR-060 G). */
 const itemBase =
-  'group flex h-[2.375rem] w-full items-center gap-2 rounded-v5-md px-3 text-[0.875rem] leading-[1.375rem] tracking-[-0.1px] transition-colors focus-visible:bg-white/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2 focus-visible:ring-offset-white'
+  'group flex min-h-[2.375rem] w-full items-center gap-2 rounded-v5-md px-3 text-[0.875rem] leading-[1.375rem] tracking-[-0.1px] transition-colors focus-visible:bg-white/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2 focus-visible:ring-offset-white'
 const itemIdle = 'text-v5-text hover:bg-[rgb(29_29_31/0.05)]'
 /** CR-196/CR-340: aktif = tint primary-subtle + teks navy medium (Figma V5), bukan navy penuh. */
 const itemActive = 'bg-brand-secondary font-medium text-brand-primary'
@@ -331,11 +333,11 @@ const menuItemBase = 'flex h-[2.375rem] w-full cursor-pointer items-center gap-2
             <UiAvatar :name="userName" size="md" />
             <span v-if="!ciut" class="min-w-0 flex-1">
               <UiTooltip :content="userName">
-                <span class="block truncate text-[0.875rem] font-medium leading-[1.375rem] tracking-[-0.1px] text-v5-text" data-testid="user-name">{{ userName }}</span>
+                <span class="line-clamp-3 break-words text-[0.875rem] font-medium leading-[1.375rem] tracking-[-0.1px] text-v5-text" data-testid="user-name">{{ userName }}</span>
               </UiTooltip>
               <!-- CR-366: NIP (18 angka) sedikit lebih kecil supaya terbaca utuh. -->
               <span
-                class="mt-0.5 block truncate leading-5 text-v5-text-muted"
+                class="mt-0.5 line-clamp-3 break-words leading-5 text-v5-text-muted"
                 :class="/^\d{18}$/.test(userSubtitle ?? '') ? 'text-[0.75rem] tracking-[-0.2px]' : 'text-[0.8125rem] tracking-[-0.05px]'"
                 data-testid="user-subtitle"
                 >{{ userSubtitle }}</span
@@ -400,7 +402,7 @@ const menuItemBase = 'flex h-[2.375rem] w-full cursor-pointer items-center gap-2
                 @click="toggleParent(item)"
               >
                 <component :is="item.icon" :class="ikonItem" :stroke-width="1.75" aria-hidden="true" />
-                <span :class="ciut ? 'sr-only' : 'flex-1 truncate text-left'">{{ item.label }}</span>
+                <span :class="ciut ? 'sr-only' : 'min-w-0 flex-1 break-words py-1 text-left leading-5'">{{ item.label }}</span>
                 <!-- CR-240: induk ber-submenu juga memuat angka hitung (Notifikasi = total lonceng, seperti sebelum submenu). -->
                 <UiCountBadge :count="item.badge" :overlay="ciut" :class="ciut ? 'left-1/2 top-1 ml-1' : ''" :testid="`nav-${item.key}-badge`" />
                 <!-- CR-340: rel ciut, induk yang anaknya aktif diberi titik penanda (bila tidak tertutup angka hitung). -->
@@ -436,7 +438,7 @@ const menuItemBase = 'flex h-[2.375rem] w-full cursor-pointer items-center gap-2
                         :class="isChildActive(child) ? 'bg-brand-primary' : 'border border-v5-text-muted'"
                       />
                     </span>
-                    <span class="flex-1 truncate">{{ child.label }}</span>
+                    <span class="min-w-0 flex-1 break-words py-1 leading-5">{{ child.label }}</span>
                     <UiCountBadge :count="child.badge" :testid="`nav-${child.key}-badge`" />
                   </RouterLink>
                 </li>
@@ -456,7 +458,7 @@ const menuItemBase = 'flex h-[2.375rem] w-full cursor-pointer items-center gap-2
                 @focus="muatAwal(item.to)"
               >
                 <component :is="item.icon" :class="ikonItem" :stroke-width="1.75" aria-hidden="true" />
-                <span :class="ciut ? 'sr-only' : 'flex-1 truncate'">{{ item.label }}</span>
+                <span :class="ciut ? 'sr-only' : 'min-w-0 flex-1 break-words py-1 leading-5'">{{ item.label }}</span>
                 <!-- CR-212: angka hitung; saat ciut menempel di sudut kanan atas ikon (menggantikan titik penanda). -->
                 <UiCountBadge :count="item.badge" :overlay="ciut" :class="ciut ? 'left-1/2 top-1 ml-1' : ''" :testid="`nav-${item.key}-badge`" />
               </RouterLink>
@@ -478,7 +480,7 @@ const menuItemBase = 'flex h-[2.375rem] w-full cursor-pointer items-center gap-2
             @click="emit('logout')"
           >
             <LogOut :class="[ikonItem, ciut ? '' : 'text-v5-text']" :stroke-width="1.75" aria-hidden="true" />
-            <span :class="ciut ? 'sr-only' : 'flex-1 truncate text-left'">Keluar</span>
+            <span :class="ciut ? 'sr-only' : 'min-w-0 flex-1 break-words py-1 text-left leading-5'">Keluar</span>
           </button>
         </UiTooltip>
       </div>

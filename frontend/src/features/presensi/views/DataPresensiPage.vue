@@ -315,10 +315,10 @@ const adaSaring = computed(() => search.value.trim() !== '' || unit.value !== ''
 
         <!-- Detail presensi pegawai -->
         <template v-else>
-          <div class="flex shrink-0 flex-wrap items-end gap-3 px-5 py-4">
+          <div class="baris-filter flex shrink-0 flex-wrap gap-3 px-5 py-4">
             <UiTextField :key="`mulai-${nipDipilih}`" v-model="tglMulai" type="date" label="Dari tanggal" class="w-full sm:w-44" data-testid="data-presensi-tgl-mulai" />
             <UiTextField :key="`akhir-${nipDipilih}`" v-model="tglAkhir" type="date" label="Sampai tanggal" class="w-full sm:w-44" :state="rentangTerbalik ? 'error' : 'default'" :help-text="rentangTerbalik ? 'Tanggal akhir tidak boleh sebelum tanggal awal.' : undefined" data-testid="data-presensi-tgl-akhir" />
-            <p class="pb-2 text-[0.75rem] leading-4 text-v5-text-muted">Tanpa rentang: 100 data terbaru.</p>
+            <p class="py-2.5 text-[0.75rem] leading-4 text-v5-text-muted">Tanpa rentang: 100 data terbaru.</p>
           </div>
 
           <div v-if="rentangTerbalik" class="border-t border-v5-border-subtle p-5" data-testid="data-presensi-rentang-terbalik">

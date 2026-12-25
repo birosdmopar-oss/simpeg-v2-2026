@@ -197,7 +197,7 @@ function hapusFilterPerluTindak(): void {
     <UiNotice v-if="suksesBaru" tone="success" dismissible class="mb-4" data-testid="halo-tiket-baru-sukses" @dismiss="suksesBaru = null">
       {{ suksesBaru.pesan }}
     </UiNotice>
-    <div class="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" :class="RUANG_LAUNCHER_CLASS" data-testid="halo-halaman">
+    <div class="grid gap-4" :class="[RUANG_LAUNCHER_CLASS, idTiket === null ? 'lg:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]']" data-testid="halo-halaman">
       <div v-if="tampilDaftar" ref="panelDaftarEl" class="flex min-w-0 flex-col gap-4" data-testid="halo-panel-daftar">
         <!-- S2 (b): tab tetap ada saat galat agar "Tiket Saya" selalu bisa dipilih. -->
         <UiTabs v-if="galatAntrean" :model-value="TAB_ANTREAN" :items="TAB_GALAT" variant="underline-v5" aria-label="Halo Simpeg" data-testid="halo-tabs" @update:model-value="tab = $event" />

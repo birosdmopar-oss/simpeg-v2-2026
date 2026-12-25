@@ -112,6 +112,7 @@ function pilih(f: ExportFormat): void {
       <DropdownMenuContent
         align="end"
         :side-offset="6"
+        :collision-padding="24"
         class="z-50 min-w-44 max-w-[min(24rem,calc(100vw-2rem))] rounded-xl border border-slate-200 bg-white p-1 text-body2 shadow-panel"
         data-testid="export-menu"
       >

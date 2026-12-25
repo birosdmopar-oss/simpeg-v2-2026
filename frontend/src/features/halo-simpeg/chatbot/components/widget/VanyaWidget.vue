@@ -323,7 +323,8 @@ const kelasChip =
       </div>
     </section>
 
-    <div class="pointer-events-auto relative">
+    <!-- CR-388: di HP ikon merapat ke tepi kanan (terlihat 36 px = gutter halaman + padding kartu) supaya tidak menutupi isi kartu. -->
+    <div class="pointer-events-auto relative max-sm:translate-x-6">
       <p
         v-if="kartuTampil"
         class="vanya-kartu pointer-events-none max-sm:hidden absolute bottom-full right-0 mb-4 w-60 rounded-v5-lg border border-white/75 bg-white px-4 py-3 text-[0.75rem] leading-5 text-v5-text-secondary shadow-v5-glass-thick"
@@ -336,7 +337,7 @@ const kelasChip =
       <button
         ref="launcherEl"
         type="button"
-        class="vanya-launcher relative block h-12 w-12 rounded-full sm:h-16 sm:w-16 transition-transform hover:scale-105 focus-visible:scale-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-tertiary motion-reduce:transition-none motion-reduce:hover:scale-100"
+        class="vanya-launcher relative block h-11 w-11 rounded-full sm:h-16 sm:w-16 transition-transform hover:scale-105 focus-visible:scale-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-tertiary motion-reduce:transition-none motion-reduce:hover:scale-100"
         :aria-label="TEKS_VANYA.launcher"
         aria-haspopup="dialog"
         :aria-expanded="state.terbuka ? 'true' : 'false'"
@@ -352,7 +353,7 @@ const kelasChip =
           ><VanyaAvatar :size="58"
         /></span>
         <span
-          class="absolute bottom-0.5 right-0.5 h-3.5 w-3.5 rounded-full border-2 border-white bg-success"
+          class="absolute bottom-0.5 left-0 h-3.5 w-3.5 rounded-full border-2 border-white bg-success sm:left-auto sm:right-0.5"
           aria-hidden="true"
         />
       </button>

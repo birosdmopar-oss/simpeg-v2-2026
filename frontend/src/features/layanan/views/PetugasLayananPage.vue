@@ -145,17 +145,17 @@ onMounted(async () => {
         <UiTableToolbar>
           <template #right>
             <div class="flex flex-wrap items-end gap-2 sm:justify-end">
-              <UiSelect v-model="idJenis" :options="jenisOpsi" label="Filter jenis layanan" class="w-48" data-testid="layanan-petugas-filter-jenis" />
-              <UiSelect v-model="status" :options="statusOpsi" label="Filter status" class="w-40" data-testid="layanan-petugas-filter-status" />
+              <UiSelect v-model="idJenis" :options="jenisOpsi" label="Filter jenis layanan" class="w-full sm:w-56" data-testid="layanan-petugas-filter-jenis" />
+              <UiSelect v-model="status" :options="statusOpsi" label="Filter status" class="w-full sm:w-40" data-testid="layanan-petugas-filter-status" />
               <UiSearchInput v-model="search" placeholder="Cari NIP / nama" label="Cari NIP atau nama PIC" class="sm:w-64" data-testid="layanan-petugas-search" />
             </div>
           </template>
         </UiTableToolbar>
 
         <div ref="tableScroller" class="table-fill scrollbar-slim overflow-x-auto" data-testid="layanan-petugas-table-scroll" @scroll.passive="updateActionsShadow">
-          <table class="w-full border-collapse text-left text-body1" data-testid="layanan-petugas-tabel">
+          <table class="tabel-hp tabel-rapat w-full border-collapse text-left text-body1" data-testid="layanan-petugas-tabel">
             <thead>
-              <tr class="border-b border-v5-border-subtle text-body2 text-v5-text-muted [&>th]:bg-white">
+              <tr class="border-b border-v5-border-subtle text-body2 text-v5-text-muted">
                 <th scope="col" class="font-medium whitespace-nowrap px-4 py-3">NIP</th>
                 <th scope="col" class="font-medium min-w-[12rem] px-4 py-3">Nama</th>
                 <th scope="col" class="font-medium min-w-[10rem] px-4 py-3">Jabatan</th>
@@ -179,10 +179,10 @@ onMounted(async () => {
               <tr v-for="row in hasil?.items ?? []" v-else :key="row.id" class="group hover:bg-slate-50" :data-testid="`layanan-petugas-baris-${row.id}`">
                 <td class="whitespace-nowrap px-4 py-3 tabular-nums text-slate-700">{{ row.nip }}</td>
                 <td class="px-4 py-3 font-medium text-slate-800">{{ row.nama ?? '-' }}</td>
-                <td class="px-4 py-3 text-slate-600">{{ row.jabatan ?? '-' }}</td>
-                <td class="px-4 py-3 text-slate-600">{{ row.satker ?? '-' }}</td>
-                <td class="px-4 py-3 text-slate-600">{{ row.unit ?? '-' }}</td>
-                <td class="px-4 py-3 text-slate-600">{{ row.jenis_layanan ?? '-' }}</td>
+                <td data-label="Jabatan" class="px-4 py-3 text-slate-600">{{ row.jabatan ?? '-' }}</td>
+                <td data-label="Satker" class="px-4 py-3 text-slate-600">{{ row.satker ?? '-' }}</td>
+                <td data-label="Unit" class="px-4 py-3 text-slate-600">{{ row.unit ?? '-' }}</td>
+                <td data-label="Jenis Layanan" class="px-4 py-3 text-slate-600">{{ row.jenis_layanan ?? '-' }}</td>
                 <td class="px-4 py-3" :data-testid="`layanan-petugas-status-${row.id}`">
                   <UiBadge dot :tone="row.status === 1 ? 'success' : 'neutral'" size="sm" class="whitespace-nowrap">{{ row.label_status }}</UiBadge>
                 </td>

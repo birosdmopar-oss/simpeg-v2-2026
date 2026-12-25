@@ -43,14 +43,14 @@ const catatanUangMakan = computed(() => {
 <template>
   <div class="rounded-v5-lg border border-v5-border-subtle bg-white" data-testid="slip-kartu">
     <div class="grid gap-x-10 gap-y-1 p-5 text-body2 md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] sm:p-6">
-      <dl class="grid grid-cols-[8.5rem_0.75rem_minmax(0,1fr)] gap-y-1.5" data-testid="slip-identitas">
+      <dl class="grid grid-cols-[5.5rem_0.75rem_minmax(0,1fr)] gap-y-1.5 sm:grid-cols-[8.5rem_0.75rem_minmax(0,1fr)]" data-testid="slip-identitas">
         <template v-for="[label, isi] in identitas" :key="label">
           <dt class="text-slate-500">{{ label }}</dt>
           <dd class="text-slate-500">:</dd>
           <dd class="break-words text-slate-900">{{ isi }}</dd>
         </template>
       </dl>
-      <dl class="grid grid-cols-[5rem_0.75rem_minmax(0,1fr)] content-center gap-y-1.5">
+      <dl class="grid grid-cols-[5.5rem_0.75rem_minmax(0,1fr)] content-center sm:grid-cols-[5rem_0.75rem_minmax(0,1fr)] gap-y-1.5">
         <dt class="text-slate-500">Bulan</dt>
         <dd class="text-slate-500">:</dd>
         <dd class="font-semibold text-slate-900">{{ namaBulan }}</dd>

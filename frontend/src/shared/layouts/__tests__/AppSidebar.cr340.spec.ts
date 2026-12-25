@@ -53,7 +53,7 @@ describe('CR-340 — sidebar ikut frame Referensi GitHub', () => {
     const wrapper = await pasang('/layanan/cuti')
     const anak = wrapper.get('[data-testid="nav-layanan-cuti"]')
     expect(anak.attributes('aria-current')).toBe('page')
-    expect(anak.classes()).toEqual(expect.arrayContaining(['bg-brand-secondary', 'font-medium', 'text-brand-primary', 'h-[2.375rem]']))
+    expect(anak.classes()).toEqual(expect.arrayContaining(['bg-brand-secondary', 'font-medium', 'text-brand-primary', 'min-h-[2.375rem]']))
     expect(anak.get('span span').classes()).toContain('bg-brand-primary')
     expect(wrapper.get('[data-testid="nav-layanan-tb"] span span').classes()).toContain('border')
 

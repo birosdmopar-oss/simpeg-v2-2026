@@ -505,7 +505,7 @@ const TH = 'bg-brand-secondary px-5 pb-3 pt-4 align-bottom text-[0.8125rem] font
         <p class="sr-only" aria-live="polite" data-testid="riwayat-jumlah">{{ filtered.length }} data</p>
 
         <div class="scrollbar-slim mt-3 overflow-x-auto border-t border-slate-200">
-          <table class="w-full min-w-[40rem] border-collapse text-left text-body1" data-testid="riwayat-table">
+          <table class="tabel-rapat w-full min-w-[40rem] border-collapse text-left text-body1" data-testid="riwayat-table">
             <thead>
               <tr>
                 <UiSortableTh

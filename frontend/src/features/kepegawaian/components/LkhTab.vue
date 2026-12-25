@@ -154,7 +154,7 @@ function tambah(): void {
     <UiNotice v-if="notice" :tone="notice.tone" class="mb-4" data-testid="lkh-tab-notice">{{ notice.text }}</UiNotice>
 
     <div class="scrollbar-slim overflow-x-auto">
-      <table class="w-full min-w-[40rem] border-collapse text-left text-body1" data-testid="lkh-tab-table">
+      <table class="tabel-hp w-full min-w-[40rem] border-collapse text-left text-body1" data-testid="lkh-tab-table">
         <thead>
           <tr class="border-b border-slate-200 text-body2 font-semibold text-slate-900">
             <th scope="col" class="px-4 py-3">Tanggal</th>
@@ -177,7 +177,7 @@ function tambah(): void {
               {{ row.jumlah }} kegiatan
               <span v-if="row.catatan" class="block text-caption text-slate-500">Catatan: {{ row.catatan }}</span>
             </td>
-            <td class="px-4 py-3 text-slate-700">{{ row.nama_atasan }}</td>
+            <td data-label="Atasan" class="px-4 py-3 text-slate-700">{{ row.nama_atasan }}</td>
             <td class="px-4 py-3"><UiBadge :tone="STATUS[row.status].tone">{{ STATUS[row.status].label }}</UiBadge></td>
             <td class="sticky right-0 bg-white px-4 py-3 text-right">
               <RowActionsMenu

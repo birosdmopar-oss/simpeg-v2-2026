@@ -44,6 +44,8 @@ describe('PerubahanBiodataTabel — nilai panjang', () => {
     const w = mount(PerubahanBiodataTabel, { props: { perubahan: [{ kolom: 'email', lama: null, baru: 'nama.panjang.sekali@subdomain.kementerian-pariwisata.go.id' }] } })
     const sel = w.findAll('tbody td')
     expect(sel).toHaveLength(3)
-    expect(sel.every((td) => td.classes().includes('[overflow-wrap:anywhere]'))).toBe(true)
+    expect(sel.slice(1).every((td) => td.classes().includes('[overflow-wrap:anywhere]'))).toBe(true)
+    // CR-388: nama kolom (mis. "Kabupaten/Kota") tidak dipatah di tengah kata.
+    expect(sel[0]!.classes()).toContain('break-words')
   })
 })

@@ -205,7 +205,7 @@ const teksKosong = computed(() =>
   <div class="flex min-h-0 flex-1 flex-col" :data-testid="antrean ? 'halo-daftar-antrean' : 'halo-daftar-saya'">
     <div class="flex flex-wrap items-center gap-3 border-t border-v5-border-subtle px-5 py-4">
       <UiSearchInput v-model="cari" placeholder="Cari subjek atau pesan" label="Cari percakapan" class="w-full sm:w-auto sm:min-w-[12.5rem] sm:flex-1" />
-      <UiSelect v-model="status" :options="FILTER_STATUS" clearable placeholder="Semua status" aria-label="Filter status" class="w-full sm:w-36" />
+      <UiSelect v-model="status" :options="FILTER_STATUS" clearable placeholder="Semua status" aria-label="Filter status" class="w-full sm:w-44" />
       <UiSelect v-model="baca" :options="FILTER_BACA" aria-label="Filter baca" class="w-full sm:w-40" data-testid="halo-filter-baca" />
       <UiSelect
         v-if="tampilFilterKategori"
@@ -228,7 +228,7 @@ const teksKosong = computed(() =>
       @scroll.passive="updateActionsShadow"
     >
       <!-- Latar tegas: kolom Aksi sticky harus menutup isi yang tergulir, jadi seluruh tabel berlatar sama. -->
-      <table :class="[TABEL_CLASS, 'bg-white']">
+      <table :class="[TABEL_CLASS, 'tabel-hp tabel-rapat bg-white']">
         <thead class="bg-slate-50 text-left">
           <tr>
             <th :class="TH">Subjek</th>
@@ -236,7 +236,7 @@ const teksKosong = computed(() =>
             <th :class="TH">Kategori</th>
             <th :class="TH">Status</th>
             <th :class="TH">Pesan Terakhir</th>
-            <th :class="TH">Lampiran Terakhir</th>
+            <th :class="[TH, '!whitespace-normal']">Lampiran Terakhir</th>
             <th :class="[TH, 'sticky right-0 z-10 bg-slate-50 text-right', { 'shadow-sticky-end': actionsShadow }]" data-kolom="aksi">Aksi</th>
           </tr>
         </thead>
@@ -271,7 +271,7 @@ const teksKosong = computed(() =>
             v-else
             :key="t.id"
             class="align-top"
-            :class="idAktif === t.id ? 'bg-brand-secondary' : ''"
+            :class="idAktif === t.id ? 'bg-brand-secondary [--sel-sticky:theme(colors.brand.secondary)]' : ''"
             :aria-current="idAktif === t.id ? 'true' : undefined"
             :data-testid="`halo-tiket-row-${t.id}`"
           >
@@ -279,8 +279,8 @@ const teksKosong = computed(() =>
               <span class="mr-1" :class="t.belum_dibaca ? 'font-semibold' : ''">{{ t.subjek }}</span>
               <UiBadge v-if="t.belum_dibaca" tone="primary" size="sm" data-testid="halo-badge-belum-dibaca">Belum dibaca</UiBadge>
             </td>
-            <td v-if="antrean" :class="[TD, 'text-v5-text-secondary']" data-kolom="pemilik">{{ t.pemilik_nama }}</td>
-            <td :class="[TD, 'text-v5-text-secondary']" data-kolom="kategori">{{ t.kategori?.nama ?? '—' }}</td>
+            <td v-if="antrean" :class="[TD, 'min-w-[7rem] text-v5-text-secondary']" data-label="Pemilik" data-kolom="pemilik">{{ t.pemilik_nama }}</td>
+            <td :class="[TD, 'text-v5-text-secondary']" data-label="Kategori" data-kolom="kategori">{{ t.kategori?.nama ?? '—' }}</td>
             <td :class="TD">
               <UiBadge :tone="t.status === 'open' ? 'info' : 'neutral'" dot :data-status="t.status">
                 {{ t.status === 'open' ? 'Terbuka' : 'Ditutup' }}
@@ -294,7 +294,7 @@ const teksKosong = computed(() =>
               </template>
               <span v-else class="text-v5-text-muted">—</span>
             </td>
-            <td :class="TD" data-kolom="lampiran">
+            <td :class="TD" data-label="Lampiran" data-kolom="lampiran">
               <span v-if="t.pesan_terakhir?.lampiran" class="text-v5-text-secondary" :data-testid="`halo-tiket-lampiran-${t.id}`">
                 {{ t.pesan_terakhir.lampiran.nama }}
               </span>

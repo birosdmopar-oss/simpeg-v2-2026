@@ -278,6 +278,172 @@
   }
 
   /*
+   * CR-388: kolom Aksi yang menempel di kanan (`sticky right-0`), satu latar di semua tabel.
+   * - Header: sama dengan header kolom lain (dulu sebagian putih di sebelah header abu).
+   * - Sel isi: menyatu dengan barisnya selama tidak menutupi kolom lain. Saat masih ada kolom di bawahnya (tabel lebih lebar
+   *   dari wadah dan belum digeser sampai ujung) latarnya tegas + bayangan pemisah. Keadaan itu dibaca dari posisi gulir
+   *   wadah (scroll-driven animation); peramban tanpa dukungan memakai latar tegas seperti semula. Baris berwarna memasang
+   *   `--sel-sticky` (warna solid setara) di `<tr>`.
+   * Wadah gulir tabel tidak boleh diberi padding (`px-*`/`pt-*`): sel sticky berhenti di tepi dalam padding, sehingga isi
+   * tabel terlihat di sebelah kanan kolom Aksi dan di atas header. Pakai margin (`mx-5 mt-4`).
+   */
+  .table-fill thead th.sticky.right-0 {
+    background-color: rgb(248 250 252);
+  }
+
+  tbody td.sticky.right-0 {
+    background-color: var(--sel-sticky, rgb(255 255 255));
+  }
+
+  @supports (animation-timeline: scroll()) {
+    tbody td.sticky.right-0 {
+      background-color: var(--latar-aksi, transparent);
+      box-shadow: var(--bayang-aksi, none);
+      animation: aksi-menempel linear both;
+      animation-timeline: scroll(nearest inline);
+    }
+  }
+
+  @keyframes aksi-menempel {
+    0%,
+    99% {
+      --latar-aksi: var(--sel-sticky, rgb(255 255 255));
+      --bayang-aksi: theme('boxShadow.sticky-end');
+    }
+
+    100% {
+      --latar-aksi: transparent;
+      --bayang-aksi: none;
+    }
+  }
+
+  /*
+   * CR-388: tabel lebar di laptop kecil dan HP. `tabel-rapat` merapatkan jarak antar sel supaya kolom terakhir tidak
+   * tertutup kolom Aksi; di layar >= 1440 px jarak kembali normal.
+   */
+  @media (max-width: 1439.98px) {
+    .tabel-rapat > :is(thead, tbody) > tr > :is(th, td):not([colspan]) {
+      padding-inline: 0.625rem;
+    }
+  }
+
+  @media (max-width: 639.98px) {
+    .tabel-rapat > :is(thead, tbody) > tr > :is(th, td):not([colspan]) {
+      padding-inline: 0.375rem;
+    }
+
+    .tabel-rapat > :is(thead, tbody) > tr > :is(th, td):first-child:not([colspan]) {
+      padding-left: 0.75rem;
+    }
+  }
+
+  /*
+   * CR-388: tabel yang isinya tidak muat di HP. Di bawah 640 px isi satu baris disusun ke bawah di kolom pertama dan tombol
+   * Aksi tetap di kanan, jadi alasan, status, dan keterangan terbaca tanpa menggeser tabel. Header menyisakan judul kolom
+   * pertama + Aksi (tetap sticky, AGENTS bagian 3.4). `data-label` pada `<td>` memberi nama nilai yang tidak jelas tanpa judul kolom.
+   * Sel, urutan, dan isi tabel tidak berubah; mulai 640 px tampil sebagai tabel biasa.
+   */
+  @media (max-width: 639.98px) {
+    table.tabel-hp {
+      display: block;
+      min-width: 0;
+    }
+
+    .tabel-hp > :is(thead, tbody) {
+      display: block;
+    }
+
+    .tabel-hp > thead {
+      position: sticky;
+      top: 0;
+      z-index: 16;
+      background-color: rgb(248 250 252);
+    }
+
+    .tabel-hp > :is(thead, tbody) > tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .tabel-hp > thead > tr > th {
+      position: static;
+      width: auto;
+      min-width: 0;
+      box-shadow: none;
+    }
+
+    .tabel-hp > thead > tr > th:not(:first-child, .sticky) {
+      display: none;
+    }
+
+    .tabel-hp > tbody > tr:not(:has(> [colspan])) {
+      padding-block: 0.625rem;
+    }
+
+    .tabel-hp > tbody > tr > td:not([colspan]) {
+      grid-column: 1;
+      min-width: 0;
+      max-width: none;
+      padding-block: 0.125rem;
+      text-align: left;
+      overflow-wrap: anywhere;
+    }
+
+    .tabel-hp > :is(thead, tbody) > tr > :is(th, td):not([colspan], #x) {
+      padding-inline: 1rem;
+    }
+
+    .tabel-hp > tbody > tr > td:empty {
+      display: none;
+    }
+
+    .tabel-hp > tbody > tr > td[data-label]::before {
+      content: attr(data-label) ': ';
+      flex-shrink: 0;
+      white-space: pre;
+      color: theme('colors.v5.text.muted');
+      font-weight: 400;
+    }
+
+    .tabel-hp > tbody > tr > td.sticky {
+      position: static;
+      grid-column: 2;
+      grid-row: 1 / span 9;
+      align-self: start;
+      box-shadow: none;
+      background-color: transparent;
+      animation: none;
+    }
+
+    .tabel-hp > tbody > tr > [colspan] {
+      grid-column: 1 / -1;
+    }
+  }
+
+  /* CR-388: isi dan placeholder yang lebih panjang dari kotaknya berakhir "…", bukan terpotong di tengah huruf. */
+  input {
+    text-overflow: ellipsis;
+  }
+
+  /*
+   * CR-388: baris filter yang isiannya bisa memunculkan petunjuk atau pesan galat di bawah kotak. Isian disejajarkan dari atas
+   * sehingga kotaknya tetap segaris; kontrol tanpa label terlihat (kotak cari, tombol) turun setinggi label (1.5rem).
+   */
+  .baris-filter {
+    align-items: flex-end;
+  }
+
+  @media (min-width: 768px) {
+    .baris-filter {
+      align-items: flex-start;
+    }
+
+    .baris-filter > :not(:has(label:not(.sr-only))) {
+      margin-top: 1.5rem;
+    }
+  }
+
+  /*
    * Kolom identitas tabel densitas tinggi menempel di kiri saat tabel digulir horizontal (laporan Presensi 5C, AC-FE5C.4).
    * Pasang `col-sticky-kiri` pada `<th>`/`<td>` kolom No/Nama/NIP; kolom kedua dst. memberi offset lewat
    * `style="--sticky-kiri: <lebar kolom sebelumnya>"`. Latar dibuat tegas (bukan transparan) supaya isi yang tergulir tidak
@@ -412,6 +578,19 @@
       min-height: var(--table-fill-min, 18rem);
       contain: size;
       isolation: isolate;
+    }
+
+    /*
+     * CR-388: tabel di halaman yang menggulir normal (tanpa `.page-fill`, mis. Dokumen dan rincian Laporan) tidak punya sisa
+     * tinggi untuk diisi, sehingga dulu selalu setinggi minimum 18rem (1 sampai 2 baris). Dengan `tabel-isi` tingginya mengikuti isi
+     * sampai batas viewport di bawah navbar, lalu menggulir sendiri.
+     */
+    .table-fill.tabel-isi {
+      flex: 0 0 auto;
+      min-height: 0;
+      max-height: calc(100vh - var(--sticky-top) - var(--shell-gap) - var(--table-foot));
+      max-height: calc(100dvh - var(--sticky-top) - var(--shell-gap) - var(--table-foot));
+      contain: none;
     }
 
     /*

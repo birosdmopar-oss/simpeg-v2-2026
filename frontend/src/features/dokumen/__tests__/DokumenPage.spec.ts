@@ -474,11 +474,11 @@ describe('DokumenPage — CR-227 R1', () => {
 })
 
 describe('DokumenPage — baris filter sejajar (CR-271)', () => {
-  it('grid filter rata bawah: kotak cari (label sr-only) sejajar isian berlabel', async () => {
+  it('CR-388 (menggantikan rata bawah CR-271): baris-filter — kotak cari sejajar isian berlabel, juga saat ada petunjuk atau galat', async () => {
     pasangApi()
     const wrapper = await mountPage('duk')
     const filter = wrapper.get('[data-testid="dokumen-filter"]')
-    expect(filter.classes()).toEqual(expect.arrayContaining(['grid', 'items-end', 'md:grid-cols-3']))
+    expect(filter.classes()).toEqual(expect.arrayContaining(['grid', 'baris-filter', 'md:grid-cols-3']))
     expect(filter.find('[data-testid="dokumen-lingkup"]').exists()).toBe(true)
     expect(filter.find('label.sr-only').text()).toBe('Cari pegawai')
   })

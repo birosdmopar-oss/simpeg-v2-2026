@@ -68,8 +68,8 @@ function onAksi(key: string, item: ArsipBerkas): void {
   <div class="flex min-h-0 flex-1 flex-col">
     <UiNotice v-if="galat" tone="danger" dismissible class="mx-5 my-3" data-testid="arsip-buka-galat" @dismiss="galat = null">{{ galat }}</UiNotice>
 
-    <div class="table-fill scrollbar-slim overflow-x-auto px-5 pb-4 pt-4">
-      <table class="w-full min-w-[40rem] text-left text-[0.8125rem] leading-5" data-testid="arsip-berkas-table">
+    <div class="table-fill scrollbar-slim mx-5 mb-4 mt-4 overflow-x-auto">
+      <table class="tabel-hp w-full min-w-[40rem] text-left text-[0.8125rem] leading-5" data-testid="arsip-berkas-table">
         <thead>
           <tr>
             <th scope="col" :class="TH">Nama Arsip</th>
@@ -95,11 +95,11 @@ function onAksi(key: string, item: ArsipBerkas): void {
               <td class="max-w-72 px-4 py-3 text-v5-text">
                 <UiTooltip :content="item.nama_arsip"><span class="block truncate">{{ item.nama_arsip }}</span></UiTooltip>
               </td>
-              <td v-if="tampilJenis" class="px-4 py-3 text-v5-text-secondary">{{ item.jenis_riwayat }}</td>
-              <td class="max-w-72 px-4 py-3 text-v5-text-secondary">
-                <UiTooltip :content="item.ringkasan_riwayat"><span class="block truncate">{{ item.ringkasan_riwayat }}</span></UiTooltip>
+              <td v-if="tampilJenis" data-label="Jenis" class="px-4 py-3 text-v5-text-secondary">{{ item.jenis_riwayat }}</td>
+              <td data-label="Data" class="max-w-72 px-4 py-3 text-v5-text-secondary max-sm:flex max-sm:gap-1">
+                <UiTooltip :content="item.ringkasan_riwayat"><span class="block min-w-0 truncate">{{ item.ringkasan_riwayat }}</span></UiTooltip>
               </td>
-              <td class="px-4 py-3">
+              <td data-label="Status berkas" class="px-4 py-3">
                 <UiBadge v-if="item.status_berkas === 'hilang'" tone="danger" :data-testid="`arsip-badge-hilang-${item.id_attachment}`">Berkas hilang</UiBadge>
                 <UiBadge v-else-if="item.status_berkas === 'tak_dapat_dibuka'" tone="warning" :data-testid="`arsip-badge-tak-dapat-dibuka-${item.id_attachment}`">
                   Tidak dapat dibuka

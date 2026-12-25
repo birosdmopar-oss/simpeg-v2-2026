@@ -172,7 +172,7 @@ const aktif = (row: PenugasanItem): boolean => String(row.status) === '1'
         <UiNotice v-if="notice" :tone="notice.tone" class="mb-4" data-testid="penugasan-notice">{{ notice.text }}</UiNotice>
 
         <div class="table-fill scrollbar-slim overflow-x-auto">
-          <table class="w-full min-w-[48rem] border-collapse text-left text-body1" data-testid="penugasan-table">
+          <table class="tabel-hp w-full min-w-[48rem] border-collapse text-left text-body1" data-testid="penugasan-table">
             <thead>
               <tr class="border-b border-slate-200 text-body2 font-semibold text-slate-900">
                 <th scope="col" class="px-4 py-3">Pegawai</th>

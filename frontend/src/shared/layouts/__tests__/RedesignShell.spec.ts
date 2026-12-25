@@ -340,15 +340,16 @@ describe('RedesignShell — sidebar: tombol ciut di tepi, dropdown profil, ciut 
       expect(item).not.toBeNull()
       const cls = [...(item?.classList ?? [])]
       // Padding horizontal, radius, dan w-full sama dengan item navigasi.
-      for (const shared of ['w-full', 'px-3', 'h-[2.375rem]', 'rounded-v5-md']) {
+      for (const shared of ['w-full', 'px-3', 'rounded-v5-md']) {
         expect(cls, shared).toContain(shared)
         expect(navItem, shared).toContain(shared)
       }
     }
 
-    // Nama panjang: dipotong (truncate) dan nama lengkap lewat UiTooltip, bukan atribut title.
+    // Nama panjang: turun baris (CR-388, U-32; dulu dipotong) dan nama lengkap lewat UiTooltip, bukan atribut title.
     const name = wrapper.get('[data-testid="user-name"]')
-    expect(name.classes()).toContain('truncate')
+    expect(name.classes()).toContain('line-clamp-3')
+    expect(name.classes()).not.toContain('truncate')
     expect(name.attributes('title')).toBeUndefined()
     expect(name.attributes('data-tooltip')).toBe('Hadi Wibowo Susanto Kusumawardhani, S.Kom., M.M.')
   })

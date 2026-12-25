@@ -118,25 +118,17 @@ onBeforeUnmount(bersihkanTimer)
     <GambarKonten v-else :path="aktif.gambar_url" :alt="aktif.keterangan ?? 'Banner'" class="mx-auto block h-[11rem] w-full object-contain sm:h-[16.25rem]" />
 
     <template v-if="daftar.length > 1">
-      <button
-        type="button"
-        class="absolute left-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/80 text-v5-text shadow transition hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
-        aria-label="Banner sebelumnya"
-        data-testid="konten-banner-sebelumnya"
-        @click="sebelumnya"
-      >
-        <ChevronLeft class="h-4 w-4" aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        class="absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/80 text-v5-text shadow transition hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
-        aria-label="Banner berikutnya"
-        data-testid="konten-banner-berikutnya"
-        @click="berikutnya"
-      >
-        <ChevronRight class="h-4 w-4" aria-hidden="true" />
-      </button>
-      <div class="absolute inset-x-0 bottom-3 flex items-center justify-center gap-2">
+      <!-- CR-388: tombol di baris sendiri di bawah gambar, tidak menindih tulisan pada gambar banner. -->
+      <div class="flex items-center justify-center gap-2 py-2">
+        <button
+          type="button"
+          class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/80 text-v5-text shadow transition hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          aria-label="Banner sebelumnya"
+          data-testid="konten-banner-sebelumnya"
+          @click="sebelumnya"
+        >
+          <ChevronLeft class="h-4 w-4" aria-hidden="true" />
+        </button>
         <button
           v-for="(b, i) in daftar"
           :key="b.id"
@@ -149,9 +141,18 @@ onBeforeUnmount(bersihkanTimer)
           @click="pergi(i)"
         />
         <button
+          type="button"
+          class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/80 text-v5-text shadow transition hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          aria-label="Banner berikutnya"
+          data-testid="konten-banner-berikutnya"
+          @click="berikutnya"
+        >
+          <ChevronRight class="h-4 w-4" aria-hidden="true" />
+        </button>
+        <button
           v-if="!gerakBerkurang"
           type="button"
-          class="absolute bottom-0 right-4 inline-flex h-6 w-6 items-center justify-center rounded-full bg-white/80 text-v5-text transition hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-white/80 text-v5-text transition hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
           :aria-label="dijeda ? 'Putar banner otomatis' : 'Jeda banner otomatis'"
           data-testid="konten-banner-jeda"
           @click="toggleJeda"
