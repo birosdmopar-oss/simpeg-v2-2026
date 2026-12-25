@@ -151,6 +151,22 @@ final class RekapUangMakanTest extends DatabaseTestCase
         $this->assertSame('rekap_uang_makan_il_2026-09.xlsx', $this->serviceUangMakan()->xlsx($this->adminRekap(), ['bulan' => '2026-09'], true)['nama']);
     }
 
+    /** CR-387 (K-28): pegawai Instansi Lain tidak terhitung dua kali; tab Pegawai dan Excel-nya tanpa pegawai IL. */
+    public function testPegawaiIlTidakIkutDiTabPegawai(): void
+    {
+        $dh = $this->pegawaiRekap($this->satker, ['nip' => '199001012020121002']);
+        $il = $this->pegawaiRekap($this->satker, ['nip' => '199001012020121003']);
+        $this->db->table('pegawai_mutasi_jabatan')->where('nip', $il)->update(['jenis_jabatan' => 2]);
+        $this->buatRiwayatMutasiJabatan($il, ['jenis_jabatan' => 2]);
+        $this->hadir($dh, '2026-09-01');
+        $this->hadir($il, '2026-09-02');
+
+        $data = $this->serviceUangMakan()->daftar($this->adminRekap(), ['bulan' => '2026-09']);
+        $this->assertSame([1, [['nip' => $dh, 'tgl_absen' => '2026-09-01']]], [$data['total'], $this->tanpaNama($data['items'])]);
+        $this->assertSame([['NIP', 'TGL_ABSEN'], [$dh, '2026-09-01']], $this->baca($this->serviceUangMakan()->xlsx($this->adminRekap(), ['bulan' => '2026-09'])['isi']));
+        $this->assertSame([$il], array_column($this->serviceUangMakan()->daftar($this->adminRekap(), ['bulan' => '2026-09'], true)['items'], 'nip'));
+    }
+
     /**
      * CR-315: prasaring lingkup di SQL memakai jabatan berlaku per batas bulan — pegawai yang pindah satker SESUDAH bulan
      * itu tetap di satker lama, yang pindah SEBELUM-nya di satker baru — angka identik dengan penilaian PHP; hasil cache

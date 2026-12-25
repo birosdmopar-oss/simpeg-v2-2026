@@ -11,6 +11,7 @@ import { CheckCircle2, Clock, XCircle } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
+import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
 import { UiBadge, UiButton, UiCard, UiContentSkeleton, UiMonthPicker, UiNotice, UiPagination, UiStateMessage, UiTableSkeleton, useToast } from '@/shared/ui'
 
@@ -132,6 +133,14 @@ async function muatHariIni(): Promise<void> {
   }
 }
 
+/** CR-387: jam pulang yang sudah terekam saat Rekam Pulang ditekan lagi; terisi = dialog konfirmasi terbuka. */
+const pulangLama = ref<string | null>(null)
+function tekanPulang(): void {
+  const sudah = hariIni.value?.presensi?.jam_pulang ?? null
+  if (sudah) pulangLama.value = sudah
+  else void rekam('pulang')
+}
+
 async function rekam(jenis: 'masuk' | 'pulang'): Promise<void> {
   if (merekam.value) return
   merekam.value = jenis
@@ -143,7 +152,8 @@ async function rekam(jenis: 'masuk' | 'pulang'): Promise<void> {
     await Promise.all([muatHariIni(), muatRiwayat()])
   } catch (err) {
     toast.error(isApiError(err) && err.status === 422 && err.message ? err.message : describeApiError(err).message)
-    await muatHariIni()
+    // CR-387: ditolak karena sudah terekam di tab/perangkat lain → riwayat ikut disegarkan, bukan hanya kartu jam.
+    await Promise.all([muatHariIni(), muatRiwayat()])
     void cekLokasi(true)
   } finally {
     merekam.value = null
@@ -295,7 +305,7 @@ const toneSumber = (sumber: number | null) => (sumber === 2 ? ('warning' as cons
                 :loading="merekam === 'pulang'"
                 :aria-describedby="alasanPulang ? 'alasan-pulang' : undefined"
                 data-testid="presensi-pulang"
-                @click="rekam('pulang')"
+                @click="tekanPulang"
               >
                 Rekam Pulang
               </UiButton>
@@ -408,5 +418,15 @@ const toneSumber = (sumber: number | null) => (sumber === 2 ? ('warning' as cons
         </div>
       </UiCard>
     </div>
+
+    <ConfirmDialog
+      :open="pulangLama !== null"
+      tone="warning"
+      title="Rekam pulang lagi?"
+      :description="`Presensi pulang hari ini sudah terekam pukul ${formatJam(pulangLama)}. Bila dilanjutkan, jam itu diganti dengan jam sekarang.`"
+      confirm-label="Ya, rekam lagi"
+      @update:open="(v: boolean) => { if (!v) pulangLama = null }"
+      @confirm="rekam('pulang')"
+    />
   </RedesignShell>
 </template>

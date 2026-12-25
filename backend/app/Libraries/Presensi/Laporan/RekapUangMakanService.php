@@ -31,7 +31,8 @@ use DateTimeZone;
  * melekat, perpanjangan TB, pegawai baru dihitung).
  *
  * Populasi DH {@see PopulasiRekap::dh()} dalam lingkup {@see CakupanLaporan} (role 1, 3); varian IL
- * {@see PopulasiRekap::il()} hanya role 1 (F5B-6), tanpa lingkup & jenis pegawai [K].
+ * {@see PopulasiRekap::il()} hanya role 1 (F5B-6), tanpa lingkup & jenis pegawai [K]; pegawai IL
+ * tidak ikut di DH (CR-387).
  *
  * CR-307 (Catatan Evaluasi Horii 15-12, aditif): `search` (nama/NIP, ≤ 100 karakter) menyaring populasi SEBELUM hari dihitung;
  * `tampilan` = `harian` (bawaan, bentuk legacy + `nama`) atau `pegawai` (satu baris per pegawai ber-hari dibayar ≥ 1:
@@ -271,7 +272,7 @@ final class RekapUangMakanService
         $hitung = function () use ($il, $p, $lingkup): array {
             $populasi = $il
                 ? (new PopulasiRekap($this->db))->il($p->awal)
-                : (new PopulasiRekap($this->db))->dh($p->awal, $p->akhir, $lingkup, $p->jenisPegawai);
+                : (new PopulasiRekap($this->db))->dh($p->awal, $p->akhir, $lingkup, $p->jenisPegawai, true);
             $nip  = array_map(static fn (array $peg): string => (string) $peg['nip'], $populasi);
             $nama = [];
 
@@ -303,7 +304,7 @@ final class RekapUangMakanService
                 $versi .= $isi;
             }
 
-            $kunci = sprintf('rekap_uma_%s_%s_%s_%s_%s_%s', $il ? 'il' : 'dh', $p->kunci(), $il ? '-' : implode('.', $p->jenisPegawai), $lingkup->kode(), $lampau ? 'lampau' : $hariIni, $versi);
+            $kunci = sprintf('rekap_uma_%s_%s_%s_%s_%s_%s', $il ? 'il' : 'dh_tanpa_il', $p->kunci(), $il ? '-' : implode('.', $p->jenisPegawai), $lingkup->kode(), $lampau ? 'lampau' : $hariIni, $versi);
             $hasil = fn (): array => $this->cache->remember($kunci, $lampau ? self::CACHE_TTL_LAMPAU : self::CACHE_TTL, $hitung);
         }
 

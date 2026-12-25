@@ -66,6 +66,34 @@ final class RekapTukinIlTest extends DatabaseTestCase
     }
 
     /**
+     * CR-387 (K-28): pegawai Instansi Lain tidak ikut di tab Pegawai (JSON, total, XLSX), termasuk yang masih punya riwayat
+     * jabatan DH di satker; pegawai IL yang belum masuk populasi IL (dibuat setelah awal periode) tetap di tab Pegawai.
+     */
+    public function testPegawaiIlTidakIkutDiTabPegawai(): void
+    {
+        $satker = $this->buatSatker($this->buatUnit());
+        $dh     = $this->pegawaiRekap($satker);
+        $il     = $this->pegawaiRekap($satker);
+        $baru   = $this->buatPegawai(['created_at' => '2026-08-20 00:00:00', 'id_jenis_pegawai' => 1], ['jenis_jabatan' => 2]);
+        $this->db->table('pegawai_mutasi_jabatan')->where('nip', $il)->update(['jenis_jabatan' => 2]);
+        $this->buatRiwayatMutasiJabatan($il, ['jenis_jabatan' => 2]);
+
+        $s     = $this->serviceRekapTukin();
+        $semua = $s->daftar($this->adminRekap(), ['bulan' => '2026-09', 'jenis_pegawai' => ['1']]);
+        $this->assertEqualsCanonicalizing([$dh, $baru], array_column($semua['items'], 'nip'));
+        $this->assertSame(2, $semua['total']);
+        $this->assertSame([$dh], array_column($s->daftar($this->adminRekap(), ['bulan' => '2026-09', 'jenis_pegawai' => ['1'], 'unit_satker' => 'sat_' . $satker])['items'], 'nip'), 'lingkup satker');
+        $this->assertSame([$il], array_column($s->daftar($this->adminRekap(), ['bulan' => '2026-09'], true)['items'], 'nip'));
+
+        $tmp = (string) tempnam(sys_get_temp_dir(), 'ril');
+        file_put_contents($tmp, $s->xlsx($this->adminRekap(), ['bulan' => '2026-09', 'jenis_pegawai' => ['1']])['isi']);
+        $sel = array_map(strval(...), array_merge(...IOFactory::load($tmp)->getActiveSheet()->toArray()));
+        @unlink($tmp);
+        $this->assertContains($dh, $sel);
+        $this->assertNotContains($il, $sel);
+    }
+
+    /**
      * CR-083, keputusan Horii 30-10 [K]: `laporan_tukin_us_skp_il` (`L_presensi.php:13494-15452`) tidak punya blok pegawai
      * baru (`isPegBaru` hanya di rekap DH :12702-12743), jadi di IL `tmtMasuk` null dan `lewatiLoopHarian` false:
      * PPPK IL tanpa TMT (jabatan jenis 2 saja, tanpa `riwayat_kp`) dan PPPK ber-TMT di tengah periode dihitung normal (tanpa

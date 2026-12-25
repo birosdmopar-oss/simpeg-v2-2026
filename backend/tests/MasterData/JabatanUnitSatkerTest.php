@@ -224,6 +224,19 @@ final class JabatanUnitSatkerTest extends DatabaseTestCase
         $this->sendJson('PUT', "api/v1/master/satker/{$id}", ['zonasi' => '120'])->assertStatus(200);
         $this->seeInDatabase('satker', ['id_satker' => $id, 'zonasi' => 120]);
 
+        // CR-387 (P-Q): hanya 0/60/120; nilai lama selain itu tidak menahan perubahan kolom lain.
+        foreach (['7', '1', '90'] as $value) {
+            $result = $this->sendJson('POST', 'api/v1/master/satker', ['id_unit' => '1', 'satker' => 'Biro Zona Lain', 'zonasi' => $value]);
+            $result->assertStatus(422);
+            $this->assertSame(['Zonasi Presensi harus 0 (WIB), 60 (WITA), atau 120 (WIT) menit.'], $this->json($result)['errors']['zonasi']);
+            $this->sendJson('PUT', "api/v1/master/satker/{$id}", ['zonasi' => $value])->assertStatus(422);
+        }
+
+        $this->db->table('satker')->where('id_satker', $id)->update(['zonasi' => 7]);
+        $this->sendJson('PUT', "api/v1/master/satker/{$id}", ['satker' => 'Biro Zona Lama', 'zonasi' => '7'])->assertStatus(200);
+        $this->seeInDatabase('satker', ['id_satker' => $id, 'satker' => 'Biro Zona Lama', 'zonasi' => 7]);
+        $this->sendJson('PUT', "api/v1/master/satker/{$id}", ['zonasi' => '60'])->assertStatus(200);
+
         // Seed: satker 3 (UPT, WITA) tersimpan 60; is_upt boolean 1/0.
         $this->assertSame(['60', '1'], [(string) $this->json($this->get('api/v1/master/satker/3'))['data']['zonasi'], (string) $this->json($this->get('api/v1/master/satker/3'))['data']['is_upt']]);
         $this->sendJson('PUT', 'api/v1/master/satker/3', ['is_upt' => '2'])->assertStatus(422);

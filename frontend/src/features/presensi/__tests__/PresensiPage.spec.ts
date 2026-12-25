@@ -273,6 +273,56 @@ describe('PresensiPage — rekam & riwayat', () => {
     expect(cekDipanggil()).toBe(sebelum + 1)
   })
 
+  it('CR-387 (U-45): Rekam Masuk ditolak karena sudah terekam di tab lain → tabel riwayat ikut memuat hari itu', async () => {
+    server()
+    await mountPage()
+    expect(testid('presensi-riwayat-2026-10-28')).toBeNull()
+    post.mockImplementation(((url: string) =>
+      url === '/presensi/masuk' ? gagal(422, 'Presensi masuk hari ini sudah terekam.') : ok({ wajib_geofence: true, dalam_radius: '1', lokasi_terdekat: null })) as never)
+    get.mockImplementation(((url: string) =>
+      url === '/presensi/saya/hari-ini'
+        ? ok(HARI_INI({ boleh_masuk: '0', presensi: { jam_masuk: '07:05:00', jam_pulang: null } }))
+        : ok({ ...RIWAYAT, total: '2', items: [{ tgl: '2026-10-28', jam_masuk: '07:05:00', jam_pulang: null, sumber: '1' }, ...RIWAYAT.items] })) as never)
+
+    tombol('presensi-masuk').click()
+    await flushPromises()
+    expect(testid('presensi-status-hari-ini')?.textContent).toContain('07:05')
+    expect(testid('presensi-riwayat-2026-10-28')?.textContent).toContain('07:05')
+  })
+
+  it('CR-387 (P-G): Rekam Pulang pertama langsung; berikutnya meminta konfirmasi yang menyebut jam terekam', async () => {
+    const pulang = () => post.mock.calls.filter(([url]) => url === '/presensi/pulang').length
+    const dialog = () => document.body.querySelector<HTMLElement>('[role="alertdialog"]')
+    const klik = async (teks: string) => {
+      ;[...dialog()!.querySelectorAll('button')].find((b) => b.textContent?.trim() === teks)!.click()
+      await flushPromises()
+    }
+    server(HARI_INI({ boleh_masuk: '0', boleh_pulang: '1', presensi: { jam_masuk: '07:42:00', jam_pulang: null } }))
+    await mountPage()
+    post.mockImplementation(((url: string) =>
+      url === '/presensi/pulang'
+        ? ok({ tgl: '2026-10-28', jam_masuk: '07:42:00', jam_pulang: '16:05:00', id_lokasi_masuk: '3', jarak_m: '16' })
+        : ok({ wajib_geofence: true, dalam_radius: '1', lokasi_terdekat: null })) as never)
+    get.mockImplementation(((url: string) =>
+      url === '/presensi/saya/hari-ini' ? ok(HARI_INI({ boleh_masuk: '0', boleh_pulang: '1', presensi: { jam_masuk: '07:42:00', jam_pulang: '16:05:00' } })) : ok(RIWAYAT)) as never)
+
+    tombol('presensi-pulang').click()
+    await flushPromises()
+    expect([pulang(), dialog()]).toEqual([1, null])
+
+    tombol('presensi-pulang').click()
+    await flushPromises()
+    expect(pulang()).toBe(1)
+    expect(dialog()?.textContent).toContain('sudah terekam pukul 16:05')
+    await klik('Batal')
+    expect([pulang(), dialog()]).toEqual([1, null])
+
+    tombol('presensi-pulang').click()
+    await flushPromises()
+    await klik('Ya, rekam lagi')
+    expect([pulang(), dialog()]).toEqual([2, null])
+  })
+
   it('riwayat: hari, tanggal, jam, badge sumber', async () => {
     server()
     await mountPage()

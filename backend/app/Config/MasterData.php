@@ -799,6 +799,7 @@ class MasterData extends BaseConfig
             'parent'        => ['field' => 'id_unit', 'entity' => 'unit'],
             'fields'        => [
                 // DoD G-02: offset waktu presensi (legacy "WIB + N menit", mask 0-120); CHECK chk_satker_zonasi lapis kedua.
+                // CR-387: hanya 0/60/120, ditegakkan SatkerHooks (min/max tetap untuk form).
                 'zonasi' => [
                     'label'    => 'Zonasi Presensi (menit)',
                     'type'     => 'int',
@@ -813,6 +814,7 @@ class MasterData extends BaseConfig
                 'lokasi_kppn'       => self::DBV008_LOKASI_KPPN,
             ],
             'hiddenColumns'   => ['logo_uns'],
+            'hooks'           => \App\Libraries\MasterData\SatkerHooks::class,
             'auditColumns'    => self::AUDIT,
             'orderColumnType' => 'smallint',
             'statusChain'     => true,

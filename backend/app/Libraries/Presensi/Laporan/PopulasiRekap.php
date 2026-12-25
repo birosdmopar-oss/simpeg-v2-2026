@@ -22,6 +22,8 @@ use CodeIgniter\Database\BaseConnection;
  * - **IL** (`:6617-6775`): `pegawai` ⋈ `pegawai_mutasi_jabatan` `jenis_jabatan = 2`, status sama, `DATE(created_at) ≤`
  *   **awal** bulan [K]; jabatan dari `riwayat_mutasi_jabatan` `jenis_jabatan = 2`, `tmtsk ≤` awal bulan; tanpa filter jenis
  *   pegawai & lingkup.
+ * - `$tanpaIl` (CR-387, Rekap Tukin & Uang Makan): DH tanpa pegawai yang masuk populasi IL periode yang sama; legacy
+ *   menampilkannya di kedua rekap. Rekap Kehadiran tidak punya tab IL, jadi tetap memuatnya.
  * - Urutan [K `:6607-6611`]: `kelas_jabatan` turun, `gol_ruang` turun (teks), TMT pangkat naik, `id_satker` naik; lalu NIP
  *   naik [V2] agar stabil. Pegawai PPPK (`id_jenis_pegawai` 6) yang punya jabatan memakai `gol_pppk` jabatan itu sebagai
  *   golongan urutan, dan di DH juga `tmtsk` jabatan sebagai TMT urutan [K `:6581-6584`; IL hanya golongan `:6742-6744`]
@@ -50,15 +52,15 @@ final class PopulasiRekap
      *
      * @return list<array{nip: string, nama: string, jabatan: string, id_unit: int|null, id_satker: int|null, unit: string, satker: string, dibuat: string}>
      */
-    public function dhTercache(?CacheService $cache, string $hariIni, string $awal, string $akhir, LingkupLaporan $lingkup, array $jenisPegawai): array
+    public function dhTercache(?CacheService $cache, string $hariIni, string $awal, string $akhir, LingkupLaporan $lingkup, array $jenisPegawai, bool $tanpaIl = false): array
     {
         if ($cache === null) {
-            return $this->dh($awal, $akhir, $lingkup, $jenisPegawai);
+            return $this->dh($awal, $akhir, $lingkup, $jenisPegawai, $tanpaIl);
         }
 
-        $kunci = sprintf('rekap_populasi_dh_%s_%s_%s_%s_%s', $awal, $akhir, implode('.', $jenisPegawai), $lingkup->kode(), $hariIni);
+        $kunci = sprintf('rekap_populasi_dh%s_%s_%s_%s_%s_%s', $tanpaIl ? '_tanpa_il' : '', $awal, $akhir, implode('.', $jenisPegawai), $lingkup->kode(), $hariIni);
 
-        return $cache->remember($kunci, self::CACHE_TTL, fn (): array => $this->dh($awal, $akhir, $lingkup, $jenisPegawai));
+        return $cache->remember($kunci, self::CACHE_TTL, fn (): array => $this->dh($awal, $akhir, $lingkup, $jenisPegawai, $tanpaIl));
     }
 
     /**
@@ -66,7 +68,7 @@ final class PopulasiRekap
      *
      * @return list<array{nip: string, nama: string, jabatan: string, id_unit: int|null, id_satker: int|null, unit: string, satker: string, dibuat: string}>
      */
-    public function dh(string $awal, string $akhir, LingkupLaporan $lingkup, array $jenisPegawai): array
+    public function dh(string $awal, string $akhir, LingkupLaporan $lingkup, array $jenisPegawai, bool $tanpaIl = false): array
     {
         $builder = $this->db->table('pegawai')
             ->select('nip, nama, glr_awal, glr_akhir, created_at, id_jenis_pegawai')
@@ -77,6 +79,12 @@ final class PopulasiRekap
         if (in_array($lingkup->tipe, [LingkupLaporan::UNIT, LingkupLaporan::SATKER], true) && $lingkup->id !== null) {
             // CR-315: prasaring lingkup di SQL (jabatan berlaku = baris terbaru per NIP dengan batas yang sama dengan lengkapi()).
             $builder->where('nip IN (' . $this->sqlNipLingkup($akhir, $lingkup) . ')', null, false);
+        }
+
+        if ($tanpaIl) {
+            // CR-387 (keputusan Horii 25-12, K-28): syarat sama dengan populasi il(), jadi setiap pegawai ada di tepat satu tab.
+            $builder->where('NOT (' . $this->db->protectIdentifiers('created_at') . ' < ' . $this->db->escape(StempelUtc::awalHariBerikut($awal))
+                . ' AND nip IN (SELECT nip FROM ' . $this->db->escapeIdentifiers($this->db->prefixTable('pegawai_mutasi_jabatan')) . ' WHERE jenis_jabatan = 2 AND nip IS NOT NULL))', null, false);
         }
 
         $pegawai = $builder->orderBy('nip', 'ASC')->get()->getResultArray();
