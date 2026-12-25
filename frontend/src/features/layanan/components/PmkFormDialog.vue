@@ -77,22 +77,31 @@ function reset(): void {
   Object.assign(isian, { nip: '', jenis_pmk: '', instansi: '', tgl_awal: '', tgl_akhir: '' })
 }
 
+/** CR-396 (O-75): jawaban untuk pegawai atau dialog yang sudah berganti dibuang (pola form Cuti). */
+let urutOpsi = 0
+
 async function muatOpsi(nip?: string): Promise<void> {
+  const saya = ++urutOpsi
   memuatOpsi.value = true
   umum.value = ''
   try {
-    opsi.value = await pmkService.opsi(nip)
+    const o = await pmkService.opsi(nip)
+    if (saya !== urutOpsi) return
+    opsi.value = o
   } catch (e) {
+    if (saya !== urutOpsi) return
     opsi.value = null
     umum.value = pesanGalatPermintaan(e)
   } finally {
-    memuatOpsi.value = false
+    if (saya === urutOpsi) memuatOpsi.value = false
   }
 }
 
 watch(
   () => props.open,
   async (open) => {
+    urutOpsi++
+    memuatOpsi.value = false
     if (!open) return
     reset()
     const r = props.row
@@ -109,6 +118,8 @@ watch(
 function onPilihPegawai(nip: string): void {
   isian.nip = nip
   opsi.value = null
+  urutOpsi++
+  memuatOpsi.value = false
   if (nip !== '') void muatOpsi(nip)
 }
 
@@ -240,9 +251,9 @@ const pesan = (k: string): string | undefined => errors.value[k] || kalkulator.g
             :allowed="[...BERKAS.allowed]"
             :hint="sudahAda(kolom) ? 'Sudah ada; unggah untuk mengganti.' : 'Wajib.'"
             appearance="dropzone"
+            :error="errors[kolom]"
             @change="(f) => pilihBerkas(kolom, f)"
           />
-          <span v-if="errors[kolom]" role="alert" class="mt-1 block text-caption text-danger">{{ errors[kolom] }}</span>
         </div>
       </template>
     </form>

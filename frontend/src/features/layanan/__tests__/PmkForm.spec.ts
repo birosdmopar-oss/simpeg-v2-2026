@@ -532,3 +532,24 @@ describe('PmkDetailPage — V5 (CR-252)', () => {
     expect(wrapper.find('[data-testid="pmk-detail-berkas-file_kontrak-meta"]').exists()).toBe(false)
   })
 })
+
+describe('PmkFormDialog — CR-396', () => {
+  it('O-75: opsi pegawai sebelumnya yang datang terlambat diabaikan', async () => {
+    const A = '198001012005011001'
+    const B = '199001012015011002'
+    const lepas: Record<string, (o: PmkOpsi) => void> = {}
+    svc.opsi.mockImplementation((nip?: string) => new Promise((r) => (lepas[nip!] = r)))
+    const w = await mountForm(Role.SUPER_ADMIN)
+    const picker = w.findComponent({ name: 'PegawaiPicker' })
+    picker.vm.$emit('pilih', A)
+    await flushPromises()
+    picker.vm.$emit('pilih', B)
+    await flushPromises()
+    lepas[B]!({ ...OPSI, berkas: { ...OPSI.berkas, file_kontrak: 'Berkas milik B' } })
+    await flushPromises()
+    lepas[A]!({ ...OPSI, berkas: { ...OPSI.berkas, file_kontrak: 'Berkas milik A' } })
+    await flushPromises()
+    expect(document.body.textContent).toContain('Berkas milik B')
+    expect(document.body.textContent).not.toContain('Berkas milik A')
+  })
+})

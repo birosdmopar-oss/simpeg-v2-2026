@@ -92,6 +92,8 @@ const STATUS_OPSI: SelectOption[] = [
 const jenjangOpsi = computed<SelectOption[]>(() => (opsi.value?.jenjang_pendidikan ?? []).map((j) => ({ value: String(j.id_jenjang_pendidikan), label: j.jenjang_pendidikan })))
 const tampilSk = computed(() => admin.value && (!props.cfg.statusAdminDipilih || isian.status === '1'))
 const tampilStatus = computed(() => admin.value && props.cfg.statusAdminDipilih)
+/** CR-396 (U-60): data SK wajib saat Tugas Belajar langsung disetujui (`ValidasiStudi::sk`); Izin Belajar tidak mewajibkannya. */
+const skWajib = computed(() => tampilStatus.value && isian.status === '1')
 
 /** Nilai awal dari baris (ubah) atau kosong (tambah). */
 function reset(): void {
@@ -123,23 +125,32 @@ function reset(): void {
   })
 }
 
+/** CR-396 (O-75): jawaban untuk pegawai atau dialog yang sudah berganti dibuang (pola form Cuti). */
+let urutOpsi = 0
+
 async function muatOpsi(nip?: string): Promise<void> {
+  const saya = ++urutOpsi
   memuat.value = true
   umum.value = ''
   try {
-    opsi.value = await props.service.opsi(nip)
-    if (!edit.value && opsi.value.up) isian.up = opsi.value.up
+    const o = await props.service.opsi(nip)
+    if (saya !== urutOpsi) return
+    opsi.value = o
+    if (!edit.value && o.up) isian.up = o.up
   } catch (e) {
+    if (saya !== urutOpsi) return
     opsi.value = null
     umum.value = pesanGalatPermintaan(e)
   } finally {
-    memuat.value = false
+    if (saya === urutOpsi) memuat.value = false
   }
 }
 
 watch(
   () => props.open,
   async (open) => {
+    urutOpsi++
+    memuat.value = false
     if (!open) return
     reset()
     await muatOpsi(props.row && memilihPegawai.value ? props.row.nip : undefined)
@@ -150,6 +161,8 @@ watch(
 async function onPilihPegawai(nip: string): Promise<void> {
   isian.nip = nip
   opsi.value = null
+  urutOpsi++
+  memuat.value = false
   if (nip !== '') await muatOpsi(nip)
 }
 
@@ -261,10 +274,10 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
 
         <template v-if="tampilSk">
           <p :class="FORM_WIDE_CLASS" class="text-[0.875rem] font-semibold leading-[1.375rem] text-v5-text">Data SK</p>
-          <UiTextField v-model="isian.no_sk" appearance="v5" label="No. SK" :state="state(sk.no_sk)" :help-text="pesan(sk.no_sk)" />
-          <UiTextField v-model="isian.tgl_sk" appearance="v5" type="date" label="Tanggal SK" :state="state(sk.tgl_sk)" :help-text="pesan(sk.tgl_sk)" />
-          <UiTextField v-model="isian.ds" appearance="v5" label="Dasar SK" :state="state(sk.ds)" :help-text="pesan(sk.ds)" />
-          <UiTextField v-model="isian.no_ds" appearance="v5" label="No. Dasar" :state="state(sk.no_ds)" :help-text="pesan(sk.no_ds)" />
+          <UiTextField v-model="isian.no_sk" appearance="v5" label="No. SK" :required="skWajib" :state="state(sk.no_sk)" :help-text="pesan(sk.no_sk)" />
+          <UiTextField v-model="isian.tgl_sk" appearance="v5" type="date" label="Tanggal SK" :required="skWajib" :state="state(sk.tgl_sk)" :help-text="pesan(sk.tgl_sk)" />
+          <UiTextField v-model="isian.ds" appearance="v5" label="Dasar SK" :required="skWajib" :state="state(sk.ds)" :help-text="pesan(sk.ds)" />
+          <UiTextField v-model="isian.no_ds" appearance="v5" label="No. Dasar" :required="skWajib" :state="state(sk.no_ds)" :help-text="pesan(sk.no_ds)" />
           <UiTextField v-model="isian.tgl_ds" appearance="v5" type="date" label="Tanggal Dasar" :state="state(sk.tgl_ds)" :help-text="pesan(sk.tgl_ds)" />
           <UiTextField v-model="isian.perihal_ds" appearance="v5" label="Perihal Dasar" :state="state(sk.perihal_ds)" :help-text="pesan(sk.perihal_ds)" />
         </template>
@@ -276,10 +289,10 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
             :label="opsi.berkas_wajib && !edit ? `${slot.label} *` : slot.label"
             :allowed="[...BERKAS.allowed]"
             :hint="edit ? 'Berkas yang sudah ada tetap dipakai bila tidak diganti.' : opsi.berkas_wajib ? 'Wajib diunggah.' : ''"
+            :error="errors[slot.tag]"
             :data-testid="`${cfg.testid}-berkas-${slot.tag}`"
             @change="(f: File | null) => (berkas[slot.tag] = f ?? undefined)"
           />
-          <p v-if="errors[slot.tag]" role="alert" class="mt-1 text-caption text-danger">{{ errors[slot.tag] }}</p>
         </div>
       </template>
     </form>

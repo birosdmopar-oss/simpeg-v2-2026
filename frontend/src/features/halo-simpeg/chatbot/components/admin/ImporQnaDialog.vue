@@ -91,7 +91,7 @@ async function unggah(): Promise<void> {
     @update:open="emit('update:open', $event)"
   >
     <div class="flex flex-col gap-4">
-      <UiFileField appearance="dropzone" :key="kunciField" label="Berkas Excel" :allowed="['xlsx']" :max-mb="2" hint="Hanya .xlsx, maksimal 2 MB dan 1.000 baris." :disabled="mengunggah" @change="pilih" />
+      <UiFileField appearance="dropzone" :key="kunciField" label="Berkas Excel" :allowed="['xlsx']" :max-mb="2" hint="Hanya .xlsx, maksimal 2 MB dan 1.000 baris." :disabled="mengunggah" :invalid="galat !== ''" @change="pilih" />
       <p v-if="galat" :class="FORM_INLINE_ALERT_CLASS" role="alert" data-testid="chatbot-impor-galat">
         {{ galat }}
         <template v-for="(m, i) in galatKolom" :key="i"><br />{{ m }}</template>

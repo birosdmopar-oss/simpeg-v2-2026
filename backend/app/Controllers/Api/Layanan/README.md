@@ -95,7 +95,7 @@ Route: `Config/RoutesLayananStudi.php`, filter `jwt` + `role:1,2,3` (`DasarPmkSe
 
 | Method & path | Role | Isi |
 |---|---|---|
-| `GET pmk?nip=&page=&per_page=` | 1,2,3 | Riwayat PMK final (`riwayat_pmk`, impor/SIASN): role 2 diri sendiri, 3 lingkup, 1 semua; item + `arsip[]` (kode 42); `can_edit` |
+| `GET pmk?nip=&search=&page=&per_page=` | 1,2,3 | Riwayat PMK final (`riwayat_pmk`, impor/SIASN): role 2 diri sendiri, 3 lingkup, 1 semua; item + `nama` + `arsip[]` (kode 42); `can_edit`. `search` (CR-396) = nama atau NIP, hanya dibaca untuk role 1/3 dan tetap di dalam lingkupnya |
 | `PUT pmk/{id}` (multipart `arsip`) | 1,2,3 | Role 1 saja: tambah arsip SK (wajib, 2 MB, `jpg jpeg png gif pdf`) → daftar arsip |
 | `DELETE pmk/{id}` | 1,2,3 | Role 1 saja: hapus fisik + audit + arsip |
 | `DELETE pmk/{id}/arsip/{id_attachment}` | 1,2,3 | Role 1 saja; minimal satu arsip tersisa (422 `errors.arsip`); arsip bukan milik baris → 404 |

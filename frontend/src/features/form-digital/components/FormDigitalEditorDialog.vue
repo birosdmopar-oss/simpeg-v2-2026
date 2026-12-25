@@ -75,6 +75,7 @@ useGalatForm({
     ...Object.fromEntries(
       pertanyaan.value.flatMap((p, i) => [
         [`form.pertanyaan.${i}.label`, p.label],
+        [`form.pertanyaan.${i}.bantuan`, p.bantuan],
         [`form.pertanyaan.${i}.opsi`, `${p.tipe}|${p.opsiTeks}`],
         [`form.pertanyaan.${i}.maks_angka`, `${p.min}|${p.maksAngka}`],
         [`form.pertanyaan.${i}.berkas.tipe`, p.berkasTipe.join()],
@@ -270,7 +271,7 @@ async function simpan(): Promise<void> {
                   </div>
                   <UiSelect v-model="d.tipe" label="Tipe" :options="OPSI_TIPE" :disabled="terkunci" />
                 </div>
-                <UiTextField v-model="d.bantuan" label="Petunjuk (opsional)" :disabled="terkunci" />
+                <UiTextField v-model="d.bantuan" label="Petunjuk (opsional)" :disabled="terkunci" :state="err(`form.pertanyaan.${i}.bantuan`) ? 'error' : 'default'" :help-text="err(`form.pertanyaan.${i}.bantuan`)" />
                 <FormField
                   v-if="d.tipe === 'pilihan_tunggal' || d.tipe === 'pilihan_ganda'"
                   v-model="d.opsiTeks"

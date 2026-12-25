@@ -204,7 +204,19 @@ function updateField(field: string, value: string): void {
   interacted.value.add(field)
   // CR-389 (U-25): galat server (mis. "Kode 8 sudah dipakai.") tidak menempel setelah isiannya diubah.
   setFieldError(field, undefined)
+  lepasBanner(field)
   setFieldValue(field, value)
+}
+
+/**
+ * CR-396 (U-25): banner penolakan server hanya mengulang galat isian (mis. "Kode 5 sudah dipakai."), jadi ikut hilang setelah
+ * semua isian yang ditolak diubah.
+ */
+let kolomBanner: string[] = []
+function lepasBanner(field: string): void {
+  if (!kolomBanner.includes(field)) return
+  kolomBanner = kolomBanner.filter((k) => k !== field)
+  if (kolomBanner.length === 0) formError.value = ''
 }
 
 const rowId = computed(() => (props.row ? String(props.row[props.meta.primary_key] ?? '') : ''))
@@ -271,6 +283,7 @@ watch(
     detailToken++
     if (!open) return
     formError.value = ''
+    kolomBanner = []
     const m = props.meta
     const initial: MasterFormValues = {
       [m.primary_key]: row ? String(row[m.primary_key] ?? '') : '',
@@ -466,6 +479,7 @@ const onSubmit = handleSubmit(async (formValues) => {
 async function simpan(formValues: Record<string, unknown>): Promise<void> {
   submitting.value = true
   formError.value = ''
+  kolomBanner = []
   const m = props.meta
   const payload: Record<string, string | number> = { [m.name_field]: String(formValues[m.name_field] ?? '').trim() }
   if (m.parent) payload[m.parent.field] = String(formValues[m.parent.field] ?? '')
@@ -497,6 +511,7 @@ async function simpan(formValues: Record<string, unknown>): Promise<void> {
       for (const [field, messages] of Object.entries(err.errors)) {
         setFieldError(field, messages[0])
       }
+      kolomBanner = Object.keys(err.errors)
       formError.value = err.message
     } else if (isApiError(err)) {
       formError.value = err.message

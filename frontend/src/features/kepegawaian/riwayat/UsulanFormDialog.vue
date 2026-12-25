@@ -155,12 +155,11 @@ const error = (key: string): string => errors.value[key] ?? (serverDijawab[key] 
             :allowed="config.ekstensi"
             :disabled="busy"
             appearance="dropzone"
+            :error="error(`berkas.${def.kolom}`)"
+            :error-testid="`usulan-berkas-error-${def.kolom}`"
             @change="(file) => onFile(def, file)"
           />
           <p v-if="row && adaBerkas(row[def.kolom])" class="mt-1 text-caption text-v5-text-muted">Sudah ada; pilih berkas untuk mengganti.</p>
-          <p v-if="error(`berkas.${def.kolom}`)" role="alert" class="mt-1 text-caption text-danger" :data-testid="`usulan-berkas-error-${def.kolom}`">
-            {{ error(`berkas.${def.kolom}`) }}
-          </p>
         </div>
       </div>
 

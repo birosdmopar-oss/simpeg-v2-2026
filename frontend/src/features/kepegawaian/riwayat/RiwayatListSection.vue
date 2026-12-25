@@ -405,6 +405,12 @@ async function simpan(teks: Record<string, string>, berkas: BerkasMap, jamak: Re
   }
 }
 
+/** CR-396 (U-58): Jumlah Anak ikut berubah, jadi bagian lain berjenis sama (kartu dan panel riwayat) juga memuat ulang. */
+function onAnakBerubah(): void {
+  emit('berubah')
+  void load()
+}
+
 async function confirmDelete(): Promise<void> {
   deleteOpen.value = false
   const row = deleting.value
@@ -611,7 +617,7 @@ const TH = 'bg-brand-secondary px-5 pb-3 pt-4 align-bottom text-[0.8125rem] font
       :izin-ubah="descriptor.can_edit && !bacaSaja(anakRow)"
       :terkunci-ubah="terkunci(anakRow, config.kunciUbahDisetujuiRole)"
       :terkunci-hapus="terkunci(anakRow, config.kunciHapusDisetujuiRole)"
-      @changed="load"
+      @changed="onAnakBerubah"
     />
 
     <BerkasKolomDialog

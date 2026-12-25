@@ -1448,3 +1448,25 @@ describe('CR-142 V2: notice sukses tiket baru tidak menumpuk dengan pesan aksi b
     expect(b.w.find('[data-testid="halo-tiket-baru-sukses"]').exists()).toBe(false)
   })
 })
+
+describe('balasan tiket — CR-396 (O-81)', () => {
+  it('galat umum dan galat kolom hilang setelah pesan diubah', async () => {
+    svc.tiket.detail.mockResolvedValue(DETAIL)
+    const { w } = await pasang({ idTiket: DETAIL.id })
+    const kolom = () => w.get('[data-testid="halo-balas-form"] textarea')
+    await kolom().setValue('x')
+    svc.tiket.balas.mockRejectedValueOnce(apiError(429, galat429))
+    await w.get('[data-testid="halo-balas-form"]').trigger('submit')
+    await flushPromises()
+    expect(w.find('[data-testid="halo-balas-galat"]').exists()).toBe(true)
+    await kolom().setValue('xy')
+    expect(w.find('[data-testid="halo-balas-galat"]').exists()).toBe(false)
+
+    svc.tiket.balas.mockRejectedValueOnce(apiError(422, { message: 'Pesan maksimal 5.000 karakter.', errors: { msg: ['Pesan maksimal 5.000 karakter.'] } }))
+    await w.get('[data-testid="halo-balas-form"]').trigger('submit')
+    await flushPromises()
+    expect(w.get('[data-testid="halo-balas-form"]').text()).toContain('Pesan maksimal 5.000 karakter.')
+    await kolom().setValue('xyz')
+    expect(w.get('[data-testid="halo-balas-form"]').text()).not.toContain('Pesan maksimal 5.000 karakter.')
+  })
+})

@@ -102,9 +102,9 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
           label="Surat Perpanjangan *"
           :allowed="['jpg', 'jpeg', 'png', 'gif', 'pdf', 'doc', 'docx']"
           hint="Wajib diunggah."
+          :error="pesan('file_sperpan')"
           @change="(f: File | null) => (berkas = f ?? undefined)"
         />
-        <p v-if="pesan('file_sperpan')" role="alert" class="mt-1 text-caption text-danger">{{ pesan('file_sperpan') }}</p>
       </div>
     </form>
 

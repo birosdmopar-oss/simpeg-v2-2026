@@ -707,3 +707,25 @@ describe('CutiFormDialog — kartu data pegawai (CR-304)', () => {
     expect(q('[data-testid="cuti-ganti-pegawai"]')).toBeNull()
   })
 })
+
+describe('CutiFormDialog — CR-396 (U-37, U-25)', () => {
+  it('saldo tidak cukup: pesan server sekali di bawah tanggal, tanpa banner; hilang setelah tanggal diubah', async () => {
+    const pesan = 'Sisa cuti tidak mencukupi untuk 3 hari.'
+    svc.create.mockRejectedValue({ ...apiError(422, { lama_cuti: [pesan] }), message: pesan })
+    await mountDialog()
+    await isiDasar()
+    isi('[data-testid="cuti-tgl-akhir"] input', '2026-11-06')
+    isi('[data-testid="cuti-telp"] input', '08123456789')
+    isi('[data-testid="cuti-alamat"] input', 'Jl. Uji No. 1')
+    isi('[data-testid="cuti-keterangan"]', 'Keperluan keluarga besar')
+    await flushPromises()
+    q('[data-testid="cuti-form"]')?.dispatchEvent(new Event('submit'))
+    await flushPromises()
+    expect(q('[data-testid="cuti-lama-error"]')).not.toBeNull()
+    expect(q('[data-testid="cuti-form-error"]')).toBeNull()
+
+    isi('[data-testid="cuti-tgl-akhir"] input', '2026-11-05')
+    await flushPromises()
+    expect(q('[data-testid="cuti-lama-error"]')).toBeNull()
+  })
+})

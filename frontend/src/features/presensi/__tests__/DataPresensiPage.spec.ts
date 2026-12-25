@@ -359,3 +359,14 @@ describe('CR-273: tampilan V5 (Figma Fase 5 A-02)', () => {
     expect(testid('data-presensi-muat-ulang')).toBeNull()
   })
 })
+
+it('CR-396 (P-X): rentang terbalik → nama pegawai di judul rincian tetap tampil', async () => {
+  server(false)
+  const { wrapper } = await mountPage('/presensi/data?nip=199001012020011001')
+  expect(document.body.textContent).toContain('Presensi Budi Santoso (NIP 199001012020011001)')
+  ubahTanggal(wrapper, 'data-presensi-tgl-mulai', '2026-10-28')
+  ubahTanggal(wrapper, 'data-presensi-tgl-akhir', '2026-10-01')
+  await flushPromises()
+  expect(testid('data-presensi-rentang-terbalik')).not.toBeNull()
+  expect(document.body.textContent).toContain('Presensi Budi Santoso (NIP 199001012020011001)')
+})

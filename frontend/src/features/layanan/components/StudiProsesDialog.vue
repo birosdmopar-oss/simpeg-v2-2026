@@ -140,9 +140,9 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
           appearance="dropzone"
           label="Surat (opsional, PDF)"
           :allowed="['pdf']"
+          :error="pesan(cfg.berkasProses)"
           @change="(f: File | null) => (berkas[cfg.berkasProses as string] = f ?? undefined)"
         />
-        <p v-if="pesan(cfg.berkasProses)" role="alert" class="mt-1 text-caption text-danger">{{ pesan(cfg.berkasProses) }}</p>
       </div>
     </form>
 

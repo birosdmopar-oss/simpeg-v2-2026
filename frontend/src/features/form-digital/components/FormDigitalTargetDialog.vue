@@ -45,21 +45,26 @@ const open = computed({
 })
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / perPage)))
 
+/** CR-396 (O-80): jawaban untuk saringan, halaman, atau form yang sudah berganti diabaikan. */
+let permintaan = 0
 async function load(): Promise<void> {
   if (!props.row) return
+  const ini = ++permintaan
   loading.value = true
   error.value = ''
   try {
     const r = await formDigitalService.target(props.row.id, { page: page.value, per_page: perPage, isi: (isi.value || undefined) as 'sudah' | 'belum' | undefined })
+    if (ini !== permintaan) return
     items.value = r.items
     total.value = r.total
     jumlah.value = { target: r.jumlah_target ?? props.row?.jumlah_target ?? 0, sudah: r.sudah_mengisi ?? props.row?.sudah_mengisi ?? 0 }
     dimuat.value = true
   } catch (e) {
+    if (ini !== permintaan) return
     dimuat.value = false
     error.value = isApiError(e) ? e.message : 'Gagal memuat target.'
   } finally {
-    loading.value = false
+    if (ini === permintaan) loading.value = false
   }
 }
 

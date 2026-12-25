@@ -180,11 +180,10 @@ async function onSubmit(): Promise<void> {
               :allowed="GAMBAR_EKSTENSI"
               :hint="petunjukGambar"
               :disabled="submitting"
+              :error="err('berkas') || err('gambar')"
+              error-testid="konten-gambar-berkas-error"
               @change="berkas = $event"
             />
-            <p v-if="err('berkas') || err('gambar')" class="mt-1 text-body2 text-danger" role="alert" data-testid="konten-gambar-berkas-error">
-              {{ err('berkas') ?? err('gambar') }}
-            </p>
           </div>
 
           <div>

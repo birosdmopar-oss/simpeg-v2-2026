@@ -114,7 +114,7 @@ async function muat(): Promise<void> {
   errorMuat.value = ''
   try {
     if (riwayatAktif.value) {
-      const hasil = await pmkService.riwayat({ page: page.value, per_page: PER_PAGE, nip: pemuat.cariBerlaku.value })
+      const hasil = await pmkService.riwayat({ page: page.value, per_page: PER_PAGE, search: pemuat.cariBerlaku.value })
       if (!pemuat.terkini(saya)) return
       dataRiwayat.value = hasil
     } else {
@@ -237,10 +237,10 @@ const STATUS_OPSI = [
   { value: '1', label: 'Selesai' },
   { value: '2', label: 'Ditolak' },
 ]
-/** D-10: tab Pengajuan Saya mendapat cari instansi; Riwayat hanya cari NIP untuk non-pegawai (seperti main). */
+/** D-10: tab Pengajuan Saya mendapat cari instansi; Riwayat mencari nama atau NIP untuk non-pegawai (CR-396, U-49). */
 const adaCari = computed(() => !riwayatAktif.value || role.value !== Role.PEGAWAI)
 const cari = computed(() => {
-  if (riwayatAktif.value) return { label: 'Cari NIP', placeholder: 'NIP pegawai' }
+  if (riwayatAktif.value) return { label: 'Cari pegawai', placeholder: 'Cari nama atau NIP' }
   if (tab.value === 'saya') return { label: 'Cari instansi', placeholder: 'Cari instansi' }
   return { label: 'Cari pegawai', placeholder: 'Cari nama atau NIP' }
 })

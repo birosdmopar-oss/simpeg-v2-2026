@@ -183,7 +183,7 @@ describe('pmkService — amplop backend nyata lewat klien asli', () => {
 
   it('riwayat() menormalkan item final + arsip; tambahArsip/hapus memakai rute yang benar', async () => {
     server.balasan['get /pmk'] = sukses({
-      items: [{ id_riwayat_pmk: '5', nip: '1', no_sk: 'SK-1', tgl_sk: '2020-01-01', instansi: null, tgl_awal: null, tgl_akhir: null, mker_th: '1', mker_bl: '0', arsip: [{ id_attachment: '9', display_name: 'sk.pdf' }] }],
+      items: [{ id_riwayat_pmk: '5', nip: '1', nama: 'Budi', no_sk: 'SK-1', tgl_sk: '2020-01-01', instansi: null, tgl_awal: null, tgl_akhir: null, mker_th: '1', mker_bl: '0', arsip: [{ id_attachment: '9', display_name: 'sk.pdf' }] }],
       total: '1',
       page: '1',
       per_page: '20',
@@ -194,6 +194,7 @@ describe('pmkService — amplop backend nyata lewat klien asli', () => {
     server.balasan['delete /pmk/5'] = sukses({ deleted: true })
 
     const r = await pmkService.riwayat({ nip: '1', page: 1, per_page: 20 })
+    expect(r.items[0]?.nama).toBe('Budi') // CR-396 (U-49)
     expect(r.can_edit).toBe(true)
     expect(r.items[0]).toMatchObject({ id: 5, mker_th: 1, instansi: null, arsip: [{ id_attachment: 9, display_name: 'sk.pdf' }] })
     expect(server.permintaan[0]?.params).toEqual({ page: 1, per_page: 20, nip: '1' })

@@ -229,7 +229,7 @@ const status = (k: string): 'default' | 'error' => (errors.value[k] ? 'error' : 
           <div v-if="gabungan" class="md:col-span-2" data-testid="konket-peserta">
             <template v-if="admin">
               <p class="mb-1 text-body2 font-medium text-slate-700">Peserta<span class="text-danger" aria-hidden="true"> *</span></p>
-              <PencarianPegawai label="Cari peserta dinas" :cari="cariPegawai" :disabled="busy" @pilih="tambahPeserta" />
+              <PencarianPegawai label="Cari peserta dinas" :cari="cariPegawai" :disabled="busy" :invalid="Boolean(errors.peserta)" @pilih="tambahPeserta" />
               <ul v-if="daftarPeserta.length > 0" class="mt-2 flex flex-wrap gap-2" data-testid="konket-peserta-daftar">
                 <li v-for="n in daftarPeserta" :key="n" class="inline-flex items-center gap-1 rounded-full bg-slate-100 py-1 pl-3 pr-1 text-body2 text-slate-800">
                   {{ namaPeserta[n] ?? n }}
@@ -253,9 +253,9 @@ const status = (k: string): 'default' | 'error' => (errors.value[k] ? 'error' : 
             <UiFileField
               :label="`Berkas Bukti${row?.ada_berkas ? ' (sudah ada; pilih untuk mengganti)' : ' *'}`"
               :allowed="EKSTENSI"
+              :error="errors.file_bukti"
               @change="(f) => (berkas = f)"
             />
-            <span v-if="errors.file_bukti" role="alert" class="mt-1 block text-caption text-danger">{{ errors.file_bukti }}</span>
           </div>
 
           <UiNotice v-if="umum" tone="danger" class="md:col-span-2" data-testid="konket-error">{{ umum }}</UiNotice>

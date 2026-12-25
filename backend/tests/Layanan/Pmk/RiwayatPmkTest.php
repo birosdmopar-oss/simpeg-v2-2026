@@ -56,6 +56,30 @@ final class RiwayatPmkTest extends DatabaseTestCase
         $this->assertSame($nama, (new RiwayatPmkService())->daftar($su, ['nip' => $b])['items'][0]['nama'] ?? null, 'daftar memuat nama pegawai (CR-389)');
     }
 
+    /** CR-396 (U-49): cari nama atau NIP; lingkup role tetap membatasi hasilnya. */
+    public function testCariNamaAtauNipTetapDalamLingkup(): void
+    {
+        $idSatker    = $this->buatSatker();
+        [$a, $authA] = $this->aktorStudi(Role::PEGAWAI, [], $idSatker);
+        [$b]         = $this->aktorStudi(Role::PEGAWAI, [], $this->buatSatker());
+        [, $admin3]  = $this->aktorStudi(Role::ADMIN_SATKER, [], $idSatker);
+        [, $su]      = $this->aktorStudi(Role::SUPER_ADMIN);
+        $this->db->table('pegawai')->where('nip', $a)->update(['nama' => 'Umi Cariwati']);
+        $this->db->table('pegawai')->where('nip', $b)->update(['nama' => 'Umi Luarsatker']);
+        $this->riwayat($a);
+        $this->riwayat($b);
+        $svc = new RiwayatPmkService();
+        $nip = static fn (array $hasil): array => array_column($hasil['items'], 'nip');
+
+        $this->assertSame([$b], $nip($svc->daftar($su, ['search' => 'luarsat'])), 'sebagian nama');
+        $this->assertSame([$a], $nip($svc->daftar($su, ['search' => $a])), 'NIP');
+        $this->assertSame(2, $svc->daftar($su, ['search' => 'Umi'])['total']);
+        $this->assertSame(0, $svc->daftar($su, ['search' => '%'])['total'], 'karakter pola diperlakukan sebagai teks');
+        $this->assertSame([$a], $nip($svc->daftar($admin3, ['search' => 'Umi'])), 'role 3 hanya lingkupnya');
+        $this->assertSame(0, $svc->daftar($admin3, ['search' => $b])['total'], 'role 3 tidak menemukan pegawai luar lingkup');
+        $this->assertSame([$a], $nip($svc->daftar($authA, ['search' => 'Luarsatker'])), 'role 2 selalu riwayat sendiri');
+    }
+
     public function testArsipSkMinimalSatuTersisa(): void
     {
         [$nip]  = $this->aktorStudi(Role::PEGAWAI);

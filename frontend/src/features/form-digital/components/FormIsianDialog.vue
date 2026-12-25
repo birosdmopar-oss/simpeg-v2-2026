@@ -258,9 +258,9 @@ const opsiRadio = (p: Pertanyaan) => (p.opsi ?? []).map((o) => ({ value: o, labe
                 :allowed="p.berkas?.tipe ?? []"
                 :max-mb="Math.min(p.berkas?.maks_mb ?? batasUnggahMb, batasUnggahMb)"
                 :hint="p.bantuan ?? ''"
+                :error="galat[p.id]"
                 @change="(f: File | null) => (berkas[p.id] = f)"
               />
-              <p v-if="galat[p.id]" class="mt-1 text-body2 text-danger">{{ galat[p.id] }}</p>
             </div>
           </div>
         </form>

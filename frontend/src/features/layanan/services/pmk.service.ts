@@ -1,7 +1,7 @@
 /**
  * Klien Modul C — PMK (PRD Fase 4 §5.4, §6.9, README controller Layanan). `api` sudah membuka amplop `{status, data}`
  * (interceptor): service membaca `res.data` langsung (CR-059) dan menormalkan string MySQLi (CR-049).
- *   GET    pmk?nip=&page=&per_page=                       riwayat PMK final (+ `arsip[]`, `can_edit`)
+ *   GET    pmk?nip=&search=&page=&per_page=                       riwayat PMK final (+ `arsip[]`, `can_edit`)
  *   GET    pmk/{id}/arsip/{id_attachment}                 unduh arsip SK (semua yang boleh melihat riwayat)
  *   PUT    pmk/{id} (POST multipart + `_method=PUT`)      tambah arsip SK (role 1)
  *   DELETE pmk/{id}, pmk/{id}/arsip/{id_attachment}       hapus riwayat / arsip (role 1)
@@ -73,6 +73,7 @@ function normalisasiRiwayat(raw: Record<string, unknown>): RiwayatPmkItem {
   return {
     id: num(raw.id_riwayat_pmk),
     nip: String(raw.nip ?? ''),
+    nama: teksOrNull(raw.nama),
     no_sk: String(raw.no_sk ?? ''),
     tgl_sk: String(raw.tgl_sk ?? ''),
     instansi: teksOrNull(raw.instansi),
@@ -156,9 +157,10 @@ export const pmkService = {
     return ambilBerkas(`/pmk/pengajuan/${id}/berkas/${kolom}`, `pmk-${id}-${kolom}`)
   },
 
-  async riwayat(query: { nip?: string; page: number; per_page: number }): Promise<RiwayatPmkResponse> {
+  async riwayat(query: { nip?: string; search?: string; page: number; per_page: number }): Promise<RiwayatPmkResponse> {
     const params: Record<string, string | number> = { page: query.page, per_page: query.per_page }
     if (query.nip) params.nip = query.nip
+    if (query.search) params.search = query.search
     const { data } = await api.get<Record<string, unknown>>('/pmk', { params })
     return {
       items: daftarRecord(data.items).map(normalisasiRiwayat),
