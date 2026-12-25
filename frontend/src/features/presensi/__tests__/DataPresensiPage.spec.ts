@@ -207,11 +207,9 @@ describe('CR-082 T5A-04: fokus setelah Hapus memuat ulang detail', () => {
 
     await selectRowAction(wrapper, 'presensi-actions-199001012020011001-2026-10-27', 'hapus')
     tombol('Ya, hapus')?.click()
-    await new Promise((r) => setTimeout(r, 30))
-    await flushPromises()
-
-    expect(testid('data-presensi-baris-2026-10-27')).toBeNull()
-    expect(document.activeElement).toBe(testid('presensi-actions-199001012020011001-2026-10-26'))
+    // Menunggu keadaan akhirnya, bukan jeda tetap: di mesin lambat muat ulang bisa selesai sesudah jeda (MAKE-106).
+    await vi.waitFor(() => expect(testid('data-presensi-baris-2026-10-27')).toBeNull())
+    await vi.waitFor(() => expect(document.activeElement).toBe(testid('presensi-actions-199001012020011001-2026-10-26')))
   })
 })
 
