@@ -33,6 +33,11 @@ class Konten extends BaseConfig
 
     public int $popupSisiMaks = 4000;
 
+    /** Gambar berita (CR-392): sisi terpendek/terpanjang (px) yang diterima; rasio bebas. */
+    public int $beritaGambarSisiMin = 200;
+
+    public int $beritaGambarSisiMaks = 4000;
+
     /**
      * Berita (F-07): role 3 mengubah berita → status kembali menunggu persetujuan? Keputusan Horii (10-11): FALSE = langsung berlaku
      * seperti legacy [K] — form ubah legacy tidak punya field status, jadi `L_news::update` (:489, `set_param`:877) membiarkan

@@ -24,11 +24,17 @@ final class PenyimpananLampiran
     public const MIME = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'gif' => 'image/gif', 'pdf' => 'application/pdf'];
 
 
+    /** Ekstensi gambar berita (CR-392). */
+    public const EKSTENSI_GAMBAR = ['jpg', 'jpeg', 'png', 'gif'];
+
+    private readonly Konten $config;
+
     private readonly LocalStorageAdapter $adapter;
 
     public function __construct(?Konten $config = null, ?LocalStorageAdapter $adapter = null)
     {
-        $this->adapter = $adapter ?? new LocalStorageAdapter(($config ?? config(Konten::class))->akarPenyimpanan);
+        $this->config  = $config ?? config(Konten::class);
+        $this->adapter = $adapter ?? new LocalStorageAdapter($this->config->akarPenyimpanan);
     }
 
     /**
@@ -44,7 +50,32 @@ final class PenyimpananLampiran
     }
 
     /**
-     * @return string kunci relatif untuk kolom `news.lampiran`
+     * Gambar berita (CR-392): hanya gambar, dan sisinya dibatasi karena tampil di kartu portal serta kepala berita.
+     *
+     * @return array{isi: string, ekstensi: string}
+     *
+     * @throws ValidationException 422 pada field `gambar`
+     */
+    public function periksaGambar(UploadedFile $berkas): array
+    {
+        $hasil = ValidasiBerkas::periksa($berkas, AturanLampiran::global(0, false, self::EKSTENSI_GAMBAR), 'gambar');
+        $info  = @getimagesizefromstring($hasil['isi']);
+
+        if ($info === false) {
+            throw ValidationException::forField('gambar', 'Isi berkas bukan gambar yang valid.');
+        }
+
+        [$min, $maks] = [$this->config->beritaGambarSisiMin, $this->config->beritaGambarSisiMaks];
+
+        if (min($info[0], $info[1]) < $min || max($info[0], $info[1]) > $maks) {
+            throw ValidationException::forField('gambar', "Sisi gambar harus {$min}–{$maks} px (gambar {$info[0]}×{$info[1]} px).");
+        }
+
+        return ['isi' => $hasil['isi'], 'ekstensi' => $hasil['ekstensi']];
+    }
+
+    /**
+     * @return string kunci relatif untuk kolom `news.lampiran` / `news.gambar`
      */
     public function simpan(string $isi, string $ekstensi): string
     {

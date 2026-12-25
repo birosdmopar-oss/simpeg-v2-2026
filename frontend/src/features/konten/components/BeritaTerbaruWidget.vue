@@ -15,6 +15,7 @@ import { RouterLink } from 'vue-router'
 import { ROUTE_DETAIL_BERITA, ROUTE_PORTAL_BERITA } from '../routes'
 import { kontenService } from '../services/konten.service'
 import type { BeritaRingkas } from '../types'
+import GambarKonten from './GambarKonten.vue'
 
 const props = withDefaults(defineProps<{ limit?: number; judul?: string; pengantar?: boolean }>(), { limit: 5, judul: 'Berita Terbaru', pengantar: false })
 
@@ -72,7 +73,7 @@ onMounted(async () => {
           data-testid="konten-berita-item"
         >
           <span class="relative block h-[11rem] w-full shrink-0 bg-brand-secondary">
-            <img v-if="b.foto_url" :src="b.foto_url" alt="" class="h-full w-full object-cover" loading="lazy" />
+            <GambarKonten v-if="b.foto_url" :path="b.foto_url" alt="" malas class="h-full w-full object-cover" />
             <span v-else class="flex h-full w-full items-center justify-center text-brand-primary/40" aria-hidden="true">
               <Newspaper class="h-10 w-10" />
             </span>

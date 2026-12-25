@@ -127,7 +127,7 @@ final class BeritaService
                 'kategori'  => (string) ($r['category'] ?? ''),
                 'penulis'   => (string) ($r['penulis'] ?? ''),
                 'tanggal'   => $this->iso((string) $r['publish_at']),
-                'foto_url'  => null,
+                'foto_url'  => $this->urlGambar($r),
             ], $rows),
             'total'    => $total,
             'page'     => $page,
@@ -214,7 +214,7 @@ final class BeritaService
             'ringkasan'   => SanitasiBerita::ringkasan((string) $r['news']),
             'tanggal'     => $this->iso((string) $r['publish_at']),
             'publish_at'  => (new DateTimeImmutable((string) $r['publish_at'], new DateTimeZone('UTC')))->setTimezone($zona)->format('Y-m-d'),
-            'foto_url'    => null,
+            'foto_url'    => $this->urlGambar($r),
             'lampiran'    => $this->infoLampiran($r),
             'publish_jam' => (new DateTimeImmutable((string) $r['publish_at'], new DateTimeZone('UTC')))->setTimezone($zona)->format('H:i'),
             'isi'         => (string) $r['news'],
@@ -268,7 +268,7 @@ final class BeritaService
      *
      * @return array<string, mixed>
      */
-    public function buat(AuthContext $auth, array $input, ?UploadedFile $lampiran = null): array
+    public function buat(AuthContext $auth, array $input, ?UploadedFile $lampiran = null, ?UploadedFile $gambar = null): array
     {
         $this->wajibPengelola($auth);
         $nilai = $this->validasi($auth, $input);
@@ -279,12 +279,12 @@ final class BeritaService
             $this->wajibAsalPembuatValid($auth);
         }
 
-        $kunci = $this->simpanLampiran($lampiran);
+        $berkas = $this->simpanBerkas($lampiran, $gambar);
 
         $this->db->transStart();
 
         try {
-            $id = (new NewsModel())->insert($nilai['kolom'] + ['lampiran' => $kunci] + [
+            $id = (new NewsModel())->insert($nilai['kolom'] + $berkas + [
                 'status'            => $admin ? self::TERBIT : self::MENUNGGU,
                 'ul_creator'        => (int) $auth->role(),
                 'id_unit_creator'   => $admin ? null : $this->angka($auth->idUnit()),
@@ -298,13 +298,13 @@ final class BeritaService
             $this->db->transComplete();
         } catch (Throwable $e) {
             $this->batalTransaksi();
-            $this->hapusLampiranDiam($kunci);
+            $this->hapusBerkasDiam($berkas);
 
             throw $e;
         }
 
         if (! $this->db->transStatus()) {
-            $this->hapusLampiranDiam($kunci);
+            $this->hapusBerkasDiam($berkas);
 
             throw new ApiException('Gagal menyimpan berita.', 500);
         }
@@ -317,20 +317,16 @@ final class BeritaService
      *
      * @return array<string, mixed>
      */
-    public function ubah(AuthContext $auth, int $id, array $input, ?UploadedFile $lampiran = null): array
+    public function ubah(AuthContext $auth, int $id, array $input, ?UploadedFile $lampiran = null, ?UploadedFile $gambar = null): array
     {
         $this->wajibPengelola($auth);
-        $lama  = $this->ambilKelola($auth, $id);
-        $nilai = $this->validasi($auth, $input);
-        $admin = (int) $auth->role() === Role::SUPER_ADMIN;
-        $kunci = $this->simpanLampiran($lampiran);
+        $lama   = $this->ambilKelola($auth, $id);
+        $nilai  = $this->validasi($auth, $input);
+        $admin  = (int) $auth->role() === Role::SUPER_ADMIN;
+        $berkas = $this->simpanBerkas($lampiran, $gambar);
 
-        $data = $nilai['kolom'] + ['updated_at' => gmdate('Y-m-d H:i:s'), 'updated_by' => (int) $auth->idPengguna()];
-
-        // Tanpa berkas baru, lampiran lama dipertahankan (legacy: unggah hanya mengganti, tanpa opsi hapus).
-        if ($kunci !== null) {
-            $data['lampiran'] = $kunci;
-        }
+        // Tanpa berkas baru, lampiran dan gambar lama dipertahankan (legacy: unggah hanya mengganti, tanpa opsi hapus).
+        $data = $nilai['kolom'] + $berkas + ['updated_at' => gmdate('Y-m-d H:i:s'), 'updated_by' => (int) $auth->idPengguna()];
 
         // CR-356 (K-09, putusan Horii 22-12): menyimpan berita yang DITOLAK = mengajukan ulang, selalu kembali menunggu.
         // Saklar `Config\Konten::$beritaUbahRole3KembaliMenunggu` (berita lain): default false = paritas legacy [K] (keputusan Horii 10-11), true = [V2] kembali menunggu.
@@ -346,21 +342,19 @@ final class BeritaService
             $this->db->transComplete();
         } catch (Throwable $e) {
             $this->batalTransaksi();
-            $this->hapusLampiranDiam($kunci);
+            $this->hapusBerkasDiam($berkas);
 
             throw $e;
         }
 
         if (! $this->db->transStatus()) {
-            $this->hapusLampiranDiam($kunci);
+            $this->hapusBerkasDiam($berkas);
 
             throw new ApiException('Gagal menyimpan berita.', 500);
         }
 
         // Berkas lama dihapus SETELAH commit (legacy L_news.php:717).
-        if ($kunci !== null) {
-            $this->hapusLampiranDiam((string) ($lama['lampiran'] ?? ''));
-        }
+        $this->hapusBerkasDiam(array_intersect_key($lama, $berkas));
 
         return $this->detail($auth, $id);
     }
@@ -378,8 +372,8 @@ final class BeritaService
             throw new ApiException('Gagal menghapus berita.', 500);
         }
 
-        // Hapus berita menghapus lampirannya setelah commit (legacy L_news.php:812).
-        $this->hapusLampiranDiam((string) ($lama['lampiran'] ?? ''));
+        // Hapus berita menghapus lampiran dan gambarnya setelah commit (legacy L_news.php:812).
+        $this->hapusBerkasDiam(['lampiran' => $lama['lampiran'] ?? null, 'gambar' => $lama['gambar'] ?? null]);
     }
 
     /**
@@ -401,6 +395,28 @@ final class BeritaService
             'isi'  => $this->lampiran->baca((string) $r['lampiran']),
             'mime' => PenyimpananLampiran::MIME[$ext] ?? 'application/octet-stream',
             'nama' => 'lampiran-berita-' . $id . '.' . $ext,
+        ];
+    }
+
+    /**
+     * Gambar berita (CR-392): aturan visibilitas sama dengan detail. Tanpa gambar / bukan hak pembaca → 404.
+     *
+     * @return array{isi: string, mime: string, nama: string}
+     */
+    public function bacaGambar(AuthContext $auth, int $id): array
+    {
+        $r = $this->db->table('news')->where('id_news', $id)->get()->getRowArray();
+
+        if (! is_array($r) || ! $this->boleh($auth, $r) || (string) ($r['gambar'] ?? '') === '' || ! $this->lampiran->ada((string) $r['gambar'], 'gambar-berita', $id)) {
+            throw new NotFoundException('Gambar tidak ditemukan.');
+        }
+
+        $ext = NamaBerkas::ekstensi((string) $r['gambar']);
+
+        return [
+            'isi'  => $this->lampiran->baca((string) $r['gambar']),
+            'mime' => PenyimpananLampiran::MIME[$ext] ?? 'application/octet-stream',
+            'nama' => 'gambar-berita-' . $id . '.' . $ext,
         ];
     }
 
@@ -521,27 +537,67 @@ final class BeritaService
         return '';
     }
 
-    private function simpanLampiran(?UploadedFile $berkas): ?string
+    /**
+     * Alamat gambar dengan penanda versi (pola CR-330 `gambar_url`): penanda hanya berubah saat berkas diganti, sehingga klien
+     * boleh menyimpannya. Kunci berkas acak tidak pernah dikirim.
+     *
+     * @param array<string, mixed> $r
+     */
+    private function urlGambar(array $r): ?string
     {
-        if ($berkas === null || $berkas->getError() === UPLOAD_ERR_NO_FILE) {
-            return null;
-        }
+        $kunci = (string) ($r['gambar'] ?? '');
 
-        $periksa = $this->lampiran->periksa($berkas);
-
-        return $this->lampiran->simpan($periksa['isi'], $periksa['ekstensi']);
+        return $kunci === '' ? null : '/konten/berita/' . $r['id_news'] . '/gambar?v=' . substr(hash('sha256', 'berita|' . $r['id_news'] . '|' . $kunci), 0, 12);
     }
 
-    private function hapusLampiranDiam(?string $kunci): void
+    /**
+     * Kedua berkas diperiksa dulu, baru ditulis, supaya berkas yang satu tidak tertinggal saat yang lain ditolak.
+     *
+     * @return array{lampiran?: string, gambar?: string} hanya kolom yang dikirim
+     */
+    private function simpanBerkas(?UploadedFile $lampiran, ?UploadedFile $gambar): array
     {
-        if ($kunci === null || $kunci === '') {
-            return;
+        $ada     = static fn (?UploadedFile $b): bool => $b !== null && $b->getError() !== UPLOAD_ERR_NO_FILE;
+        $periksa = [];
+
+        if ($lampiran !== null && $ada($lampiran)) {
+            $periksa['lampiran'] = $this->lampiran->periksa($lampiran);
         }
 
+        if ($gambar !== null && $ada($gambar)) {
+            $periksa['gambar'] = $this->lampiran->periksaGambar($gambar);
+        }
+
+        $kunci = [];
+
         try {
-            $this->lampiran->hapus($kunci);
-        } catch (Throwable) {
-            // Berkas yatim tidak boleh menggagalkan permintaan; dibersihkan manual.
+            foreach ($periksa as $kolom => $p) {
+                $kunci[$kolom] = $this->lampiran->simpan($p['isi'], $p['ekstensi']);
+            }
+        } catch (Throwable $e) {
+            $this->hapusBerkasDiam($kunci);
+
+            throw $e;
+        }
+
+        return $kunci;
+    }
+
+    /**
+     * @param array<string, mixed> $kunci
+     */
+    private function hapusBerkasDiam(array $kunci): void
+    {
+        foreach ($kunci as $k) {
+            if (! is_string($k) || $k === '') {
+                continue;
+            }
+
+            try {
+                $this->lampiran->hapus($k);
+            } catch (Throwable) {
+                // Berkas yatim tidak boleh menggagalkan permintaan; dibersihkan manual.
+            }
         }
     }
 

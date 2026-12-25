@@ -123,6 +123,17 @@ describe('beritaKelolaService — multipart', () => {
     const [url, body] = post.mock.calls[0] as [string, FormData]
     expect(url).toBe('/konten/berita/9')
     expect(body.has('lampiran')).toBe(false)
+    expect(body.has('gambar')).toBe(false)
+  })
+
+  it('CR-392: gambar dikirim sebagai berkas terpisah dari lampiran', async () => {
+    post.mockResolvedValue({ data: { id: 1, judul: 'Judul', status: 1 } })
+
+    await beritaKelolaService.create(form, null, new File(['x'], 'g.png', { type: 'image/png' }))
+
+    const [, body] = post.mock.calls[0] as [string, FormData]
+    expect((body.get('gambar') as File).name).toBe('g.png')
+    expect(body.has('lampiran')).toBe(false)
   })
 })
 

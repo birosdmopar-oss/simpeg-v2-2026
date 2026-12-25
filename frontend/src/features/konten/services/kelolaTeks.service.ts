@@ -55,7 +55,7 @@ export function mapDibo(r: DiboRowApi): DiboRow {
   }
 }
 
-function toFormData(form: BeritaForm, lampiran: File | null): FormData {
+function toFormData(form: BeritaForm, lampiran: File | null, gambar: File | null): FormData {
   const fd = new FormData()
   fd.append('judul', form.judul.trim())
   fd.append('id_kategori', form.id_kategori)
@@ -63,6 +63,7 @@ function toFormData(form: BeritaForm, lampiran: File | null): FormData {
   fd.append('publish_at', form.publish_jam ? `${form.publish_at} ${form.publish_jam}` : form.publish_at)
   fd.append('target', form.target)
   if (lampiran) fd.append('lampiran', lampiran)
+  if (gambar) fd.append('gambar', gambar)
   return fd
 }
 
@@ -71,7 +72,7 @@ export const beritaKelolaService = {
     const { data } = await api.get<Daftar<BeritaKelolaRowApi>>('/konten/berita', { params: { ...params, kelola: 1 } })
     return { items: (data?.items ?? []).map(mapBerita), total: data?.total ?? 0 }
   },
-  async detail(id: string): Promise<{ form: BeritaForm; lampiran: LampiranBerita | null }> {
+  async detail(id: string): Promise<{ form: BeritaForm; lampiran: LampiranBerita | null; gambarUrl: string | null }> {
     const { data } = await api.get<{
       judul: string
       id_kategori: number | string
@@ -80,6 +81,7 @@ export const beritaKelolaService = {
       publish_jam?: string
       target?: string
       lampiran?: LampiranBerita | null
+      foto_url?: string | null
     }>(`/konten/berita/${id}`)
     return {
       form: {
@@ -91,16 +93,17 @@ export const beritaKelolaService = {
         target: data.target ?? '',
       },
       lampiran: data.lampiran ?? null,
+      gambarUrl: data.foto_url ?? null,
     }
   },
-  /** Multipart: lampiran opsional (satu berkas); tanpa berkas saat ubah, lampiran lama dipertahankan. */
-  async create(form: BeritaForm, lampiran: File | null): Promise<BeritaKelolaRow> {
-    const { data } = await api.post<BeritaKelolaRowApi>('/konten/berita', toFormData(form, lampiran))
+  /** Multipart: lampiran dan gambar opsional (masing-masing satu berkas); tanpa berkas saat ubah, yang lama dipertahankan. */
+  async create(form: BeritaForm, lampiran: File | null, gambar: File | null = null): Promise<BeritaKelolaRow> {
+    const { data } = await api.post<BeritaKelolaRowApi>('/konten/berita', toFormData(form, lampiran, gambar))
     lupakanSimpanan('beranda:konten:') // CR-323: Beranda memuat ulang banner/berita sesudah konten diubah.
     return mapBerita(data)
   },
-  async update(id: string, form: BeritaForm, lampiran: File | null): Promise<BeritaKelolaRow> {
-    const { data } = await api.post<BeritaKelolaRowApi>(`/konten/berita/${id}`, toFormData(form, lampiran))
+  async update(id: string, form: BeritaForm, lampiran: File | null, gambar: File | null = null): Promise<BeritaKelolaRow> {
+    const { data } = await api.post<BeritaKelolaRowApi>(`/konten/berita/${id}`, toFormData(form, lampiran, gambar))
     lupakanSimpanan('beranda:konten:') // CR-323: Beranda memuat ulang banner/berita sesudah konten diubah.
     return mapBerita(data)
   },

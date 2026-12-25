@@ -21,6 +21,7 @@ import UiTextField from '@/shared/ui/UiTextField.vue'
 
 import { beritaKelolaService } from '../services/kelolaTeks.service'
 import type { BeritaForm, BeritaKelolaRow, LampiranBerita } from '../types'
+import GambarKonten from './GambarKonten.vue'
 
 const props = defineProps<{
   open: boolean
@@ -35,10 +36,14 @@ const formId = `berita-form-${useId()}`
 
 const isEdit = computed(() => props.row !== null)
 const LAMPIRAN_EKSTENSI = ['jpg', 'jpeg', 'png', 'gif', 'pdf']
+const GAMBAR_EKSTENSI = ['jpg', 'jpeg', 'png', 'gif']
+const GAMBAR_SYARAT = 'JPG, JPEG, PNG, atau GIF, sisi 200–4000 px. Tampil di Beranda, daftar berita, dan halaman berita.'
 
 const kosong = (): BeritaForm => ({ judul: '', id_kategori: '', isi: '', publish_at: '', publish_jam: '', target: '' })
 const lampiran = ref<File | null>(null)
 const lampiranLama = ref<LampiranBerita | null>(null)
+const gambar = ref<File | null>(null)
+const gambarLama = ref<string | null>(null)
 const form = reactive<BeritaForm>(kosong())
 const submitting = ref(false)
 const submitted = ref(false)
@@ -58,11 +63,14 @@ watch(
     Object.assign(form, kosong())
     lampiran.value = null
     lampiranLama.value = null
+    gambar.value = null
+    gambarLama.value = null
     if (row) {
       try {
         const d = await beritaKelolaService.detail(row.id)
         Object.assign(form, d.form)
         lampiranLama.value = d.lampiran
+        gambarLama.value = d.gambarUrl
       } catch (e) {
         formError.value = `Gagal memuat berita. ${isApiError(e) ? e.message : ''}`.trim()
       }
@@ -94,7 +102,7 @@ async function onSubmit(): Promise<void> {
   if (submitting.value) return
   submitting.value = true
   try {
-    const saved = props.row ? await beritaKelolaService.update(props.row.id, form, lampiran.value) : await beritaKelolaService.create(form, lampiran.value)
+    const saved = props.row ? await beritaKelolaService.update(props.row.id, form, lampiran.value, gambar.value) : await beritaKelolaService.create(form, lampiran.value, gambar.value)
     emit('saved', saved)
     emit('update:open', false)
   } catch (e) {
@@ -161,6 +169,19 @@ async function onSubmit(): Promise<void> {
             :options="opsiUnitSatker.map((o) => ({ value: o.value, label: o.label }))"
             :error="err('target')"
           />
+
+          <div>
+            <GambarKonten v-if="gambarLama && !gambar" :path="gambarLama" alt="Gambar berita saat ini" class="mb-2 max-h-40 w-full rounded-v5-lg object-cover" />
+            <UiFileField
+              label="Gambar (opsional)"
+              :allowed="GAMBAR_EKSTENSI"
+              :hint="gambarLama ? `Pilih berkas baru untuk mengganti gambar. ${GAMBAR_SYARAT}` : GAMBAR_SYARAT"
+              :disabled="submitting"
+              data-testid="berita-form-gambar"
+              @change="gambar = $event"
+            />
+            <p v-if="err('gambar')" class="mt-1 text-body2 text-danger" role="alert">{{ err('gambar') }}</p>
+          </div>
 
           <div>
             <UiFileField
