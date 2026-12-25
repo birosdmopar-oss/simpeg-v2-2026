@@ -4,7 +4,7 @@
  * portal <body>.
  */
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import UiTooltip from '../UiTooltip.vue'
 
@@ -12,6 +12,8 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 enableAutoUnmount(afterEach)
+// Fokus di berkas ini = fokus keyboard (Tab); fokus program diuji di UiTooltip.cr388.spec.ts.
+beforeEach(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })))
 
 const tooltip = () => document.body.querySelector<HTMLElement>('[role="tooltip"], [data-testid="ui-tooltip"]')
 

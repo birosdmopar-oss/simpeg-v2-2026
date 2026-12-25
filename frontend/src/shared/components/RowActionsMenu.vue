@@ -19,7 +19,7 @@
  * CR-257: tooltip ⋮ di SAMPING KIRI (`side="left"`) dan `tembus` (klik tembus penuh, tidak bisa di-hover; penyimpangan
  * WCAG 1.4.13 diterima Horii karena isi tooltip = aria-label). Setelah dialog dari ⋮ ditutup, fokus kembali ke ⋮
  * (CR-072/078) dan tooltip muncul karena fokus; dulu `side="top"` dua baris menutupi ⋮ baris di atasnya dan menghalangi
- * klik. Posisi kiri = keputusan CR-257 (bukan dari Figma); di dekat tepi kiri viewport radix membaliknya ke kanan. Tooltip
+ * klik. CR-388: fokus yang dikembalikan program tidak lagi memunculkannya (lihat UiTooltip). Posisi kiri = keputusan CR-257 (bukan dari Figma); di dekat tepi kiri viewport radix membaliknya ke kanan. Tooltip
  * tetap muncul untuk Tab keyboard dan hover; Esc menutup; nama aksesibel = `aria-label`.
  */
 import { computed, onBeforeUnmount, ref, useId } from 'vue'
@@ -107,6 +107,7 @@ onBeforeUnmount(() => {
       <DropdownMenuContent
         align="end"
         :side-offset="4"
+        :collision-padding="8"
         class="glass-regular z-50 min-w-48 rounded-v5-lg p-1.5 text-[0.875rem]"
         :data-testid="testid ? `${testid}-menu` : undefined"
       >

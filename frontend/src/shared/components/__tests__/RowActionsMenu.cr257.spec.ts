@@ -52,6 +52,7 @@ const tunggu = async (): Promise<void> => {
   await new Promise((r) => setTimeout(r, 0))
   await flushPromises()
 }
+const tab = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
 const tooltip = () => document.body.querySelector<HTMLElement>('[data-testid="ui-tooltip"]')
 const pemicu = (id: string) => document.body.querySelector<HTMLElement>(`[data-testid="row-${id}"]`)!
 
@@ -66,11 +67,14 @@ describe('RowActionsMenu — tooltip ⋮ (CR-257)', () => {
     await selectRowAction(w, 'row-b', 'edit')
     await tunggu()
     const batal = [...document.body.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Batal')!
+    batal.dispatchEvent(new Event('pointerdown', { bubbles: true }))
     batal.click()
     await tunggu()
     expect(document.activeElement).toBe(pemicu('b'))
+    expect(tooltip()).toBeNull()
 
-    // tooltip boleh muncul karena fokus, tetapi di samping dan tidak menangkap pointer
+    // CR-388: fokus karena navigasi keyboard memunculkan tooltip, di samping dan tidak menangkap pointer
+    tab()
     pemicu('b').dispatchEvent(new FocusEvent('focus'))
     await flushPromises()
     const tip = tooltip()
@@ -105,6 +109,7 @@ describe('RowActionsMenu — tooltip ⋮ (CR-257)', () => {
 
   it('R1 F-3: pointerdown pada ⋮ baris lain menutup tooltip yang terbuka, lalu menu baris itu terbuka', async () => {
     const w = mount(Harness, { attachTo: document.body })
+    tab()
     pemicu('b').focus()
     pemicu('b').dispatchEvent(new FocusEvent('focus'))
     await flushPromises()
