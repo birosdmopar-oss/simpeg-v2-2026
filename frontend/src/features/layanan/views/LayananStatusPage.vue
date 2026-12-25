@@ -159,7 +159,8 @@ function onAction(key: string, row: LayananStatusItem): void {
         <template #actions>
           <UiExportMenu v-if="data?.can_export" :formats="FORMAT_EKSPOR" :loading="mengekspor" @select="ekspor" />
         </template>
-        <UiTableToolbar class="sm:items-end [&>[data-slot=left]]:shrink-0 [&>[data-slot=right]]:flex-1">
+        <!-- CR-395 (U-63): `!` karena `sm:items-center` bawaan toolbar menang urutan CSS, sehingga kotak jumlah baris lebih tinggi. -->
+        <UiTableToolbar class="sm:!items-end [&>[data-slot=left]]:shrink-0 [&>[data-slot=right]]:flex-1">
           <template #left>
             <UiSelect v-model="perPage" class="w-20" :options="PER_PAGE_OPTIONS" placeholder="10" aria-label="Jumlah baris" />
           </template>

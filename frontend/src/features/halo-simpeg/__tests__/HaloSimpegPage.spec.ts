@@ -146,9 +146,13 @@ describe('daftar Tiket saya', () => {
       ['Hapus', true],
     ])
     expect(w.get('[data-testid="halo-tiket-actions-1"]').attributes('aria-label')).toBe('Aksi untuk Open')
-    // Kolom Lampiran Terakhir hanya teks (tanpa tombol, AGENTS.md §1).
-    expect(w.get('[data-testid="halo-tiket-lampiran-3"]').element.tagName).toBe('SPAN')
-    expect(w.find('[data-testid="halo-tiket-row-3"] [data-kolom="lampiran"] button').exists()).toBe(false)
+    // CR-395 (U-52): lampiran = ikon klip di kolom Pesan Terakhir, bernama untuk pembaca layar, tanpa tombol (AGENTS.md §1).
+    expect(w.findAll('thead th').map((th) => th.text())).toEqual(['Subjek', 'Kategori', 'Status', 'Pesan Terakhir', 'Aksi'])
+    const klip = w.get('[data-testid="halo-tiket-row-3"] [data-kolom="pesan-terakhir"] [data-testid="halo-tiket-lampiran-3"]')
+    expect(klip.element.tagName).toBe('SPAN')
+    expect(klip.attributes()).toMatchObject({ role: 'img', 'aria-label': 'Lampiran: lampiran-3-9.pdf' })
+    expect(klip.find('button').exists()).toBe(false)
+    expect(w.find('[data-testid="halo-tiket-lampiran-1"]').exists()).toBe(false)
   })
 
   it('Lihat detail mengubah rute; klik baris tidak berbuat apa-apa; tanpa role="option" (AC-E08.10)', async () => {

@@ -16,6 +16,7 @@ import { isApiError } from '@/lib/axios'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
+import { useIsDesktop } from '@/shared/composables/useIsDesktop'
 import { mundurBilaKosong } from '@/shared/composables/useMuatDaftar'
 import type { SelectOption } from '@/shared/ui'
 import { UiButton, UiCard, UiFormDialog, UiNotice, UiSelect, UiStateMessage, UiTableSkeleton, tipeStateGalat, useToast } from '@/shared/ui'
@@ -223,6 +224,8 @@ function tambah(): void {
   formOpen.value = true
 }
 
+/** CR-395 (K-31): di bawah 1024 px kolom Status pindah ke depan, terlihat tanpa menggeser tabel; desktop urutannya tetap. */
+const isDesktop = useIsDesktop()
 const TH = 'whitespace-nowrap px-4 py-3 text-[0.75rem] font-semibold leading-5 text-v5-text-muted first:rounded-l-v5-md last:rounded-r-v5-md'
 const TD = 'px-4 py-4'
 </script>
@@ -264,16 +267,17 @@ const TD = 'px-4 py-4'
           </UiStateMessage>
         </div>
       </div>
-      <div v-else class="table-fill overflow-x-auto px-5" data-testid="konten-berita-table-scroll">
-        <table class="min-w-full text-[0.8125rem] leading-5">
+      <div v-else class="table-fill mx-5 overflow-x-auto" data-testid="konten-berita-table-scroll">
+        <table class="tabel-rapat min-w-full max-lg:bg-white text-[0.8125rem] leading-5">
           <thead class="text-left">
             <tr>
               <th :class="TH">Judul</th>
+              <th v-if="!isDesktop" :class="TH">Status</th>
               <th :class="TH">Kategori</th>
               <th :class="TH">Penulis</th>
               <th :class="TH">Terbit</th>
-              <th :class="TH">Status</th>
-              <th :class="[TH, 'text-right']">Aksi</th>
+              <th v-if="isDesktop" :class="TH">Status</th>
+              <th :class="[TH, 'sticky right-0 text-right']">Aksi</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-v5-border-subtle">
@@ -282,16 +286,22 @@ const TD = 'px-4 py-4'
                 {{ row.judul }}
                 <Paperclip v-if="row.ada_lampiran" class="ml-1 inline h-3.5 w-3.5 text-v5-text-muted" aria-label="Ada lampiran" role="img" data-testid="berita-ada-lampiran" />
               </td>
+              <td v-if="!isDesktop" :class="TD">
+                <span class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium" :class="KELAS[row.status]" :data-status="row.status">
+                  {{ LABEL[row.status] }}
+                </span>
+                <p v-if="row.alasan" class="mt-1 max-w-xs whitespace-pre-line max-sm:max-w-[8.5rem] break-words text-[0.75rem] leading-4 text-v5-text-secondary" :data-testid="`konten-berita-alasan-${row.id}`">Alasan: {{ row.alasan }}</p>
+              </td>
               <td :class="[TD, 'text-v5-text-secondary']">{{ row.kategori || '—' }}</td>
               <td :class="[TD, 'text-v5-text-secondary']">{{ row.penulis || '—' }}</td>
               <td :class="[TD, 'whitespace-nowrap text-v5-text-secondary']">{{ row.publish_at ? fmt(row.publish_at) : '—' }}</td>
-              <td :class="TD">
+              <td v-if="isDesktop" :class="TD">
                 <span class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium" :class="KELAS[row.status]" :data-status="row.status">
                   {{ LABEL[row.status] }}
                 </span>
                 <p v-if="row.alasan" class="mt-1 max-w-xs whitespace-pre-line break-words text-[0.75rem] leading-4 text-v5-text-secondary" :data-testid="`konten-berita-alasan-${row.id}`">Alasan: {{ row.alasan }}</p>
               </td>
-              <td :class="[TD, 'text-right']">
+              <td :class="[TD, 'sticky right-0 z-10 text-right']">
                 <RowActionsMenu
                   :actions="rowActions(row)"
                   :label="`Aksi untuk ${row.judul}`"

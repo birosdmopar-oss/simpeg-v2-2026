@@ -191,6 +191,12 @@ describe('LayananStatusPage', () => {
     expect(baris.get('[data-testid="layanan-petugas"]').text()).toContain('PIC: Contoh PIC')
   })
 
+  it('CR-395 (U-63): kotak jumlah baris rata bawah dengan filter lain (mengalahkan `sm:items-center` bawaan toolbar)', async () => {
+    server.balasan['get /layanan/status'] = daftar([item()])
+    const { wrapper } = await mountPage()
+    expect(wrapper.get('[data-ui="table-toolbar"]').classes()).toContain('sm:!items-end')
+  })
+
   it('CR-255: tahap ber-state rejected tampil sebagai chip merah di stepper ringkas (teks pembaca layar "ditolak")', async () => {
     server.balasan['get /layanan/status'] = daftar([
       item({

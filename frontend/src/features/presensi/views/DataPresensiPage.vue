@@ -290,7 +290,8 @@ const adaSaring = computed(() => search.value.trim() !== '' || unit.value !== ''
             <UiStateMessage :type="adaSaring ? 'no-result' : 'no-data'" title="Tidak ada pegawai yang cocok." compact />
           </div>
           <div v-else ref="tableScroller" class="table-fill scrollbar-slim overflow-x-auto" @scroll.passive="updateActionsShadow">
-            <table class="w-full min-w-[44rem] border-collapse text-left" data-testid="data-presensi-pegawai">
+            <!-- CR-395 (U-40): di bawah lg kolom Aksi menutupi kolom lain dengan latar putih, jadi seluruh tabel berlatar sama. -->
+            <table class="w-full min-w-[44rem] border-collapse text-left max-lg:bg-white" data-testid="data-presensi-pegawai">
               <thead>
                 <tr>
                   <th scope="col" :class="TH">NIP</th>
@@ -343,7 +344,7 @@ const adaSaring = computed(() => search.value.trim() !== '' || unit.value !== ''
             <UiStateMessage type="no-data" title="Belum ada data presensi." compact />
           </div>
           <div v-else ref="tableScroller" class="table-fill scrollbar-slim overflow-x-auto" @scroll.passive="updateActionsShadow">
-            <table class="w-full min-w-[56rem] border-collapse text-left" data-testid="data-presensi-detail">
+            <table class="w-full min-w-[56rem] border-collapse text-left max-lg:bg-white" data-testid="data-presensi-detail">
               <thead>
                 <tr>
                   <th scope="col" :class="TH">Hari</th>

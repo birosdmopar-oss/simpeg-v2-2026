@@ -177,7 +177,7 @@ onMounted(() => {
         <UiStateMessage :type="filterAktif ? 'no-result' : 'no-data'" description="Belum ada penilaian yang cocok." />
       </div>
       <div v-else class="table-fill overflow-x-auto">
-        <table class="min-w-full text-[0.8125rem] leading-5">
+        <table class="tabel-rapat min-w-full text-[0.8125rem] leading-5">
           <thead class="text-left">
             <tr class="bg-[rgb(29_29_31/0.05)]">
               <th :class="TH">Jenis Layanan</th>

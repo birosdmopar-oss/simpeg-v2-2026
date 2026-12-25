@@ -472,6 +472,8 @@ const failureType = computed<StateMessageType>(() => {
 const bisaCobaLagi = computed(() => failure.value?.kind === 'other' || failure.value?.kind === 'network')
 const bisaHalo = computed(() => bisaCobaLagi.value && auth.role !== null && HALO_ROLES.includes(auth.role))
 
+/** CR-395 (U-31): riwayat berkolom banyak (mis. Jabatan) dipadatkan supaya No. SK dan Status terbaca di laptop. */
+const KOLOM_BANYAK = 8
 // CR-350 (Figma `2909:182918`): header tabel riwayat berlatar primary-subtle seperti frame Kelola Data V2.
 const TH = 'bg-brand-secondary px-5 pb-3 pt-4 align-bottom text-[0.8125rem] font-semibold text-v5-text shadow-[inset_0_-1px_0_rgb(226_232_240)]'
 </script>
@@ -512,7 +514,7 @@ const TH = 'bg-brand-secondary px-5 pb-3 pt-4 align-bottom text-[0.8125rem] font
         <p class="sr-only" aria-live="polite" data-testid="riwayat-jumlah">{{ filtered.length }} data</p>
 
         <div class="scrollbar-slim mt-3 overflow-x-auto border-t border-slate-200">
-          <table class="tabel-rapat w-full min-w-[40rem] border-collapse text-left text-body1" data-testid="riwayat-table">
+          <table class="tabel-rapat w-full min-w-[40rem] border-collapse text-left text-body1" :class="{ 'tabel-padat': config.columns.length >= KOLOM_BANYAK }" data-testid="riwayat-table">
             <thead>
               <tr>
                 <UiSortableTh
@@ -554,7 +556,7 @@ const TH = 'bg-brand-secondary px-5 pb-3 pt-4 align-bottom text-[0.8125rem] font
               </tr>
               <template v-else>
                 <tr v-for="row in paged" :key="rowId(row)" class="transition-colors hover:bg-slate-50/70" :data-testid="`riwayat-row-${rowId(row)}`">
-                  <td v-for="col in config.columns" :key="col.key" class="px-5 py-4 text-[0.875rem] text-v5-text">{{ cell(row, col) }}</td>
+                  <td v-for="col in config.columns" :key="col.key" class="px-5 py-4 text-[0.875rem] text-v5-text" :class="{ 'min-w-[4rem] [overflow-wrap:anywhere]': col.key === 'no_sk' }"><template v-if="col.key === 'no_sk'"><template v-for="(bagian, i) in cell(row, col).split('/')" :key="i"><template v-if="i">/<wbr /></template>{{ bagian }}</template></template><template v-else>{{ cell(row, col) }}</template></td>
                   <td class="px-5 py-4">
                     <StatusBadge :status="rowStatus(row)" />
                     <p v-if="rowStatus(row) === STATUS_RIWAYAT.DITOLAK && row.reason_note" class="mt-1 max-w-56 text-caption text-v5-text-muted">

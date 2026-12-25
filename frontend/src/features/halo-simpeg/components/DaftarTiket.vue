@@ -6,12 +6,12 @@
  * tidak bisa diklik; aksi per baris lewat ⋮ (AGENTS.md §1): **Lihat detail** (→ rute `/halo-simpeg/tiket/:id`, panel kanan) →
  * **Tutup** (`hidden` bila Closed atau `!bisa_tutup`) → **Unduh lampiran** (lampiran pesan terakhir lewat E-04; `hidden` bila
  * tanpa lampiran, `disabled` saat memproses; review B2 P3) → **Hapus** (`danger`, `hidden` bila `!bisa_hapus`; T2 pemilik selalu
- * tidak bisa — flag dari BE, tidak dihitung ulang). Kolom "Lampiran Terakhir" hanya teks nama berkas. Konfirmasi lewat `ConfirmDialog` dengan teks legacy (`VI:136`, `VI:140`).
+ * tidak bisa — flag dari BE, tidak dihitung ulang). Lampiran pesan terakhir = ikon klip di kolom "Pesan Terakhir" (CR-395, U-52), nama berkas di tooltip/label. Konfirmasi lewat `ConfirmDialog` dengan teks legacy (`VI:136`, `VI:140`).
  * Filter: cari (subjek/isi), status, baca (bawaan per tab), kategori (tab saya [V2] PRD §7.4).
  * CR-368 (V5): tabel V5 di kartu kaca, badge status bertitik, keadaan kosong/galat `UiStateMessage`; tombol "Tambah Pertanyaan" pindah
  * ke kepala kartu (halaman) dan muncul di keadaan kosong tiket sendiri.
  */
-import { Plus, RotateCw } from 'lucide-vue-next'
+import { Paperclip, Plus, RotateCw } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -22,7 +22,7 @@ import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
 import { formatApiDateTime } from '@/shared/utils/dateTime'
-import { UiBadge, UiButton, UiPagination, UiSearchInput, UiSelect, type SelectOption, UiStateMessage, UiTableSkeleton, useToast } from '@/shared/ui'
+import { UiBadge, UiButton, UiPagination, UiSearchInput, UiSelect, type SelectOption, UiStateMessage, UiTableSkeleton, UiTooltip, useToast } from '@/shared/ui'
 
 import { TABEL_CLASS, TD_CLASS as TD, TH_CLASS as TH } from '../tampilan'
 import { KODE_GALAT_TIKET, PER_PAGE_MASTER, TAB_ANTREAN, TEKS_GALAT_TIKET } from '../constants'
@@ -236,16 +236,15 @@ const teksKosong = computed(() =>
             <th :class="TH">Kategori</th>
             <th :class="TH">Status</th>
             <th :class="TH">Pesan Terakhir</th>
-            <th :class="[TH, '!whitespace-normal']">Lampiran Terakhir</th>
             <th :class="[TH, 'sticky right-0 z-10 bg-slate-50 text-right', { 'shadow-sticky-end': actionsShadow }]" data-kolom="aksi">Aksi</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-v5-border-subtle">
           <tr v-if="(st.statusDaftar === 'awal' || st.statusDaftar === 'memuat') && items.length === 0">
-            <td :colspan="antrean ? 7 : 6" class="p-0"><UiTableSkeleton :rows="6" :cols="antrean ? 7 : 6" /></td>
+            <td :colspan="antrean ? 6 : 5" class="p-0"><UiTableSkeleton :rows="6" :cols="antrean ? 6 : 5" /></td>
           </tr>
           <tr v-else-if="st.statusDaftar === 'galat'">
-            <td :colspan="antrean ? 7 : 6" class="p-0" data-testid="halo-daftar-galat">
+            <td :colspan="antrean ? 6 : 5" class="p-0" data-testid="halo-daftar-galat">
               <UiStateMessage type="error" :description="st.galatDaftar?.pesan">
                 <template v-if="st.galatDaftar?.status !== 403" #actions>
                   <UiButton size="sm" variant="secondary" @click="daftar.muat()"><RotateCw class="h-3.5 w-3.5" aria-hidden="true" /> Muat ulang</UiButton>
@@ -254,7 +253,7 @@ const teksKosong = computed(() =>
             </td>
           </tr>
           <tr v-else-if="items.length === 0">
-            <td :colspan="antrean ? 7 : 6" class="p-0" data-testid="halo-daftar-kosong">
+            <td :colspan="antrean ? 6 : 5" class="p-0" data-testid="halo-daftar-kosong">
               <UiStateMessage
                 :type="menyaring ? 'no-result' : 'no-data'"
                 :title="teksKosong"
@@ -290,14 +289,22 @@ const teksKosong = computed(() =>
               <template v-if="t.pesan_terakhir">
                 <span class="block text-[0.75rem] leading-4 font-medium text-v5-text-secondary">{{ t.pesan_terakhir.pengirim_label }}</span>
                 <span class="block truncate">{{ t.pesan_terakhir.potongan }}</span>
-                <span class="block text-[0.75rem] leading-4 text-v5-text-muted">{{ waktu(t.pesan_terakhir.waktu) }}</span>
+                <span class="block text-[0.75rem] leading-4 text-v5-text-muted">
+                  {{ waktu(t.pesan_terakhir.waktu) }}
+                  <UiTooltip v-if="t.pesan_terakhir.lampiran" :content="t.pesan_terakhir.lampiran.nama">
+                    <span
+                      class="ml-1 inline-flex items-center gap-1 align-middle text-v5-text-secondary"
+                      role="img"
+                      :aria-label="`Lampiran: ${t.pesan_terakhir.lampiran.nama}`"
+                      :data-testid="`halo-tiket-lampiran-${t.id}`"
+                    >
+                      <Paperclip class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <!-- Layar sentuh tidak punya tooltip: nama berkas tetap tertulis di HP. -->
+                      <span class="break-all sm:hidden">{{ t.pesan_terakhir.lampiran.nama }}</span>
+                    </span>
+                  </UiTooltip>
+                </span>
               </template>
-              <span v-else class="text-v5-text-muted">—</span>
-            </td>
-            <td :class="TD" data-label="Lampiran" data-kolom="lampiran">
-              <span v-if="t.pesan_terakhir?.lampiran" class="text-v5-text-secondary" :data-testid="`halo-tiket-lampiran-${t.id}`">
-                {{ t.pesan_terakhir.lampiran.nama }}
-              </span>
               <span v-else class="text-v5-text-muted">—</span>
             </td>
             <td

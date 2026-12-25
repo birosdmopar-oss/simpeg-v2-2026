@@ -45,6 +45,8 @@ const emit = defineEmits<{
   sort: [key: KunciUrut]
 }>()
 
+/** CR-395 (U-31): mulai jumlah kolom ini (mis. dengan kolom SKP Periodik) tabel dipadatkan supaya muat di laptop. */
+const KOLOM_BANYAK = 8
 const columns = computed(() => props.columnKeys.map((k) => COLUMN_BY_KEY[k]).filter(Boolean))
 /** CR-336: muat ulang saat baris lama masih tampil. */
 const muatUlang = computed(() => props.loading && props.rows.length > 0)
@@ -79,6 +81,7 @@ const TH = 'bg-slate-50 px-4 pb-3 pt-4 align-bottom shadow-[inset_0_-1px_0_rgb(2
     </div>
     <table
       class="tabel-rapat w-full min-w-[52rem] border-collapse text-left text-body1"
+      :class="{ 'tabel-padat': columns.length >= KOLOM_BANYAK }"
       :aria-busy="loading || undefined"
       data-testid="pegawai-table"
     >

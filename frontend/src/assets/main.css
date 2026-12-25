@@ -338,6 +338,28 @@
   }
 
   /*
+   * CR-395 (U-31, U-23): tabel berkolom banyak di laptop. `tabel-padat` memakai huruf 13 px, jarak sel sempit, dan judul kolom
+   * yang boleh turun baris supaya semua kolom terbaca tanpa digeser. Hanya 1024 sampai 1599 px; di luar itu tampilan biasa.
+   */
+  @media (min-width: 1024px) and (max-width: 1599.98px) {
+    .tabel-padat > :is(thead, tbody) > tr > :is(th, td):not([colspan]) {
+      padding: 0.375rem;
+      font-size: 0.8125rem;
+      line-height: 1.125rem;
+    }
+
+    .tabel-padat > :is(thead, tbody) > tr > :is(th, td):first-child:not([colspan]) {
+      padding-left: 0.75rem;
+    }
+
+    .tabel-padat > thead > tr > th:not([colspan]) {
+      white-space: normal;
+      font-size: 0.75rem;
+      line-height: 1rem;
+    }
+  }
+
+  /*
    * CR-388: tabel yang isinya tidak muat di HP. Di bawah 640 px isi satu baris disusun ke bawah di kolom pertama dan tombol
    * Aksi tetap di kanan, jadi alasan, status, dan keterangan terbaca tanpa menggeser tabel. Header menyisakan judul kolom
    * pertama + Aksi (tetap sticky, AGENTS bagian 3.4). `data-label` pada `<td>` memberi nama nilai yang tidak jelas tanpa judul kolom.
@@ -613,13 +635,15 @@
    * dan bertinggi maksimum = sisa viewport di bawah navbar dikurangi ruang paginasi (`--table-foot`), sehingga wadah itu
    * menggulir sendiri, `thead th` sticky (CR-069) menempel di bawahnya, dan batas kartu induk tidak mendorongnya ke atas
    * saat paginasi terlihat. `max-height` (bukan height): tabel pendek tidak punya ruang kosong atau scrollbar palsu.
+   * CR-395 (U-57): gulir ke bawah/atas diteruskan ke halaman saat tabel sudah di ujung, supaya isi di bawah tabel terjangkau;
+   * gulir ke samping tetap ditahan (`contain`) agar tidak memicu "kembali" di browser.
    */
   @media (max-width: 1023.98px) {
     .table-fill {
       position: sticky;
       top: var(--sticky-top);
       overflow-y: auto;
-      overscroll-behavior: contain;
+      overscroll-behavior: contain auto;
       max-height: calc(100vh - var(--sticky-top) - var(--shell-gap) - var(--table-foot));
       max-height: calc(100dvh - var(--sticky-top) - var(--shell-gap) - var(--table-foot));
     }

@@ -15,6 +15,7 @@ import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import StatusBadge from '@/shared/components/StatusBadge.vue'
+import { useIsDesktop } from '@/shared/composables/useIsDesktop'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
 import { UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiSelect, UiTextField, UiTableSkeleton, useToast } from '@/shared/ui'
 
@@ -202,6 +203,9 @@ const STATUS_OPSI = [
   { value: 'V', label: 'Disetujui' },
   { value: 'X', label: 'Ditolak' },
 ]
+
+/** CR-395 (K-31): di bawah 1024 px kolom Status pindah ke depan, terlihat tanpa menggeser tabel; desktop urutannya tetap. */
+const isDesktop = useIsDesktop()
 </script>
 
 <template>
@@ -232,15 +236,18 @@ const STATUS_OPSI = [
       </UiNotice>
 
       <div class="table-fill scrollbar-slim overflow-x-auto">
-        <table class="w-full min-w-[48rem] border-collapse text-left text-body1" data-testid="konket-table">
+        <table class="tabel-rapat w-full min-w-[48rem] border-collapse text-left text-body1" data-testid="konket-table">
           <thead>
             <tr class="border-b border-slate-200 text-body2 font-semibold text-slate-900">
-              <th v-if="admin" scope="col" class="px-4 py-3">Pegawai</th>
+              <th v-if="admin" scope="col" class="px-4 py-3 max-lg:w-px">Pegawai</th>
+              <!-- Urutan di HP: identitas baris (Pegawai, atau Tanggal bagi pegawai sendiri) lalu Status. -->
+              <th v-if="!isDesktop && admin" scope="col" class="w-px px-4 py-3">Status</th>
               <th scope="col" class="px-4 py-3">Tanggal</th>
+              <th v-if="!isDesktop && !admin" scope="col" class="px-4 py-3">Status</th>
               <th scope="col" class="px-4 py-3">Jenis</th>
               <th scope="col" class="px-4 py-3">Alasan</th>
               <th v-if="admin" scope="col" class="px-4 py-3">Pengaruh Tukin</th>
-              <th scope="col" class="px-4 py-3">Status</th>
+              <th v-if="isDesktop" scope="col" class="px-4 py-3">Status</th>
               <th scope="col" class="sticky right-0 bg-white px-4 py-3 text-right">Aksi</th>
             </tr>
           </thead>
@@ -261,7 +268,9 @@ const STATUS_OPSI = [
                 <span class="block font-medium text-slate-900">{{ row.nama_lengkap }}</span>
                 <span class="block text-body2 text-slate-500">{{ row.nip }}</span>
               </td>
+              <td v-if="!isDesktop && admin" class="px-4 py-3"><StatusBadge :status="STATUS_BADGE[row.status]" /></td>
               <td class="px-4 py-3 text-slate-700">{{ periode(row) }}</td>
+              <td v-if="!isDesktop && !admin" class="px-4 py-3"><StatusBadge :status="STATUS_BADGE[row.status]" /></td>
               <td class="px-4 py-3 text-slate-700">
                 {{ row.jenis_konket ?? '—' }}
                 <span v-if="row.jenis_dinas === 1" class="block text-caption text-slate-500">Dinas gabungan</span>
@@ -271,7 +280,7 @@ const STATUS_OPSI = [
                 <span v-if="row.status === 'X' && row.reason_note" class="block text-caption text-danger">Ditolak: {{ row.reason_note }}</span>
               </td>
               <td v-if="admin" class="px-4 py-3 text-slate-700">{{ row.affect_tukin === 1 ? 'Ya' : 'Tidak' }}</td>
-              <td class="px-4 py-3"><StatusBadge :status="STATUS_BADGE[row.status]" /></td>
+              <td v-if="isDesktop" class="px-4 py-3"><StatusBadge :status="STATUS_BADGE[row.status]" /></td>
               <td class="sticky right-0 bg-white px-4 py-3 text-right">
                 <RowActionsMenu
                   :actions="actionsFor(row)"

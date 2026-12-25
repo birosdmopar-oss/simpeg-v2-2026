@@ -101,7 +101,8 @@ const TH = 'bg-slate-50 px-4 py-3 text-[0.75rem] font-semibold leading-4 text-v5
                 <li v-for="p in r.perubahan" :key="p.kolom" :data-kolom="p.kolom">{{ teksPerubahan(p) }}</li>
               </ul>
             </td>
-            <td class="px-4 py-3 text-slate-700" data-label="Oleh" data-kolom="oleh">
+            <!-- CR-395 (K-31): flex di HP supaya label mengecil di samping "Oleh:", tidak melewati tepi kartu. -->
+            <td class="px-4 py-3 text-slate-700 max-sm:flex max-sm:items-start" data-label="Oleh" data-kolom="oleh">
               <UiBadge v-if="r.sumber === 'langsung'" tone="info" dot wrap>Diubah langsung oleh {{ peran(r) }}</UiBadge>
               <span v-else>{{ teksOleh(r) }}</span>
             </td>

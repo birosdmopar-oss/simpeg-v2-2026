@@ -4,6 +4,7 @@
  * `data-action`), 403/422, tarik ulang e-Kinerja (payload per jenis, 202 → pesan antre, 422 per field), route /integrasi
  * hanya role 1, dan menu Pengaturan → Integrasi hanya untuk role 1.
  */
+import { barisMenurutKolom, siapkanLayarSempit } from '@/test/layarSempit'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { AxiosError } from 'axios'
 import { createPinia, setActivePinia } from 'pinia'
@@ -317,5 +318,25 @@ describe('IntegrasiAdminView — kosong tidak tampil sebelum data dimuat (CR-267
     const w = await mountView()
     expect(w.text()).not.toContain(TEKS)
     w.unmount()
+  })
+})
+
+describe('IntegrasiAdminView — HP (CR-395, K-31)', () => {
+  const sempit = siapkanLayarSempit()
+
+  it('Status tepat sesudah Layanan di bawah 1024 px, sel cocok dengan judul; desktop tetap', async () => {
+    sempit()
+    const hp = await mountView()
+    const a = barisMenurutKolom(hp.element, hp.get('[data-testid="integrasi-log-row-9"]').element)
+    expect(a.judul).toEqual(['Waktu (WIB)', 'Layanan', 'Status', 'Arah', 'Operasi', 'HTTP', 'Kode', 'Aksi'])
+    expect(a.isi).toMatchObject({ Layanan: 'BSrE (e-sign)', Status: 'Gagal', Arah: 'Keluar', Kode: 'E500' })
+    hp.unmount()
+
+    vi.unstubAllGlobals()
+    const lap = await mountView()
+    const b = barisMenurutKolom(lap.element, lap.get('[data-testid="integrasi-log-row-9"]').element)
+    expect(b.judul).toEqual(['Waktu (WIB)', 'Layanan', 'Arah', 'Operasi', 'HTTP', 'Kode', 'Status', 'Aksi'])
+    expect(b.isi).toMatchObject({ Status: 'Gagal', Kode: 'E500' })
+    lap.unmount()
   })
 })

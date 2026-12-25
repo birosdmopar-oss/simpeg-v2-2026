@@ -530,7 +530,7 @@ describe('DokumenPage — celah header tabel dan tata letak Baperjakat (CR-288)'
     expect(terpilih.text()).toBe('0 pegawai dipilih')
     expect(terpilih.attributes('aria-live')).toBe('polite')
     expect(terpilih.attributes('aria-atomic')).toBe('true')
-    // Urutan DOM: kartu isian → kartu tabel (toolbar + tabel).
+    // Urutan DOM: isian → toolbar + tabel (satu kartu sejak CR-395).
     const posisi = kartu.element.compareDocumentPosition(wrapper.get('[data-testid="dokumen-table"]').element)
     expect(posisi & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
@@ -549,6 +549,25 @@ describe('DokumenPage — celah header tabel dan tata letak Baperjakat (CR-288)'
     pasangApi()
     const wrapper = await mountPage('duk')
     expect(wrapper.find('[data-testid="dokumen-terpilih"]').exists()).toBe(false)
+  })
+})
+
+describe('DokumenPage — satu kartu dan baris rapat (CR-395)', () => {
+  it.each(['duk', 'kgb', 'alamat-struktural', 'baperjakat'] as DokumenJenis[])('%s: judul, keterangan, Ekspor, filter, dan tabel dalam satu kartu', async (jenis) => {
+    pasangApi()
+    const wrapper = await mountPage(jenis)
+    const kartu = wrapper.get('[data-testid="dokumen-table"]').element.closest('.glass-regular')!
+    expect(wrapper.findAll('[data-testid="dokumen-page"] .glass-regular')).toHaveLength(1)
+    expect(kartu.querySelector('h1')).not.toBeNull()
+    expect(kartu.textContent).toMatch(/pegawai · Data per/)
+    for (const id of ['dokumen-ekspor', 'dokumen-filter']) expect(kartu.querySelector(`[data-testid="${id}"]`), id).not.toBeNull()
+    // U-31: judul kolom boleh turun baris di laptop.
+    expect(wrapper.get('[data-testid="dokumen-table"]').classes()).toContain('tabel-padat')
+  })
+
+  it('Baperjakat: keterangan cara memilih pegawai tetap tampil', async () => {
+    pasangApi()
+    expect((await mountPage('baperjakat')).text()).toContain('Daftar pegawai aktif; centang pegawai yang dimasukkan ke dokumen')
   })
 })
 
