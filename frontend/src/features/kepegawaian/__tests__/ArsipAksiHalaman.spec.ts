@@ -260,7 +260,7 @@ describe('aksi baris', () => {
   })
 
   it('Hapus ditolak 422 (bukan kode 0) → pesan legacy apa adanya; daftar dimuat ulang karena baris sudah berubah', async () => {
-    const pesan = 'Data arsip ini telah terhubung ke data riwayat pegawai. Silahkan hubungkan data arsip lain yang belum terhubung ke data riwayat.'
+    const pesan = 'Data arsip ini telah terhubung ke data riwayat pegawai. Silakan hubungkan data arsip lain yang belum terhubung ke data riwayat.'
     hapusApi.mockRejectedValue(galat(422, 'Periksa kembali isian yang ditandai.', { id_attachment: [pesan] }))
     const wrapper = await pasang(`/arsip/${NIP}/semua`)
     await selectRowAction(wrapper, 'arsip-actions-1', 'hapus')

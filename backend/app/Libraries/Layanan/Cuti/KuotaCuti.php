@@ -31,7 +31,7 @@ final class KuotaCuti
     public const KODE_UTANG_MELEBIHI_BATAS = 'utang_melebihi_batas';
 
     /** [K] `L_cuti.php:1655-1658`. */
-    public const PESAN_SALDO_TIDAK_TERDAFTAR = 'Saldo cuti anda tidak terdaftar di dalam sistem. Silahkan hubungi admin SIMPEG untuk menambahkan saldo cuti tahunan anda.';
+    public const PESAN_SALDO_TIDAK_TERDAFTAR = 'Saldo cuti anda tidak terdaftar di dalam sistem. Silakan hubungi admin SIMPEG untuk menambahkan saldo cuti tahunan anda.';
 
     private function __construct()
     {

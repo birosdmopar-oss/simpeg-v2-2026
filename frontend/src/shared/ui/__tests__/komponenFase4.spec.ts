@@ -49,6 +49,16 @@ describe('UiStepper varian chip (CR-245)', () => {
     expect(li[1].attributes('aria-current')).toBeUndefined()
   })
 
+  it('CR-397 (P-W): tahap done bernada warning tampil kuning; tahap done lain tetap hijau', () => {
+    const w = mount(UiStepper, {
+      props: { variant: 'chip', steps: [{ label: 'Diajukan', state: 'done' }, { label: 'Ditangguhkan oleh Atasan Langsung', state: 'done', nada: 'warning' }] },
+    })
+    const li = w.findAll('li')
+    expect(li[0].find('span').classes()).toContain('bg-success-soft')
+    expect(li[1].find('span').classes()).toContain('bg-warning-soft')
+    expect(li[1].find('span').classes()).not.toContain('bg-success-soft')
+  })
+
   it('Besar: caption "nama · waktu" hanya dari data yang dikirim; tanpa data → tanpa caption', () => {
     const w = mount(UiStepper, { props: { steps: TAHAP, variant: 'chip', size: 'besar' } })
     const cap = w.findAll('li').map((l) => l.find('[data-ui="stepper-caption"]'))

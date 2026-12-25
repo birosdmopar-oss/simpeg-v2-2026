@@ -54,4 +54,15 @@ final class TahapCutiTest extends CIUnitTestCase
         $this->assertSame($state, array_column($tahap, 'state'));
         $this->assertSame('selesai', $tahap[array_key_last($tahap)]['kode']);
     }
+
+    public function testHanyaTahapYangMenangguhkanBernadaKuningCr397(): void
+    {
+        $kode = static fn (array $cuti, bool $tunggal): array => array_column(array_filter(CutiPenyaji::tahap($cuti, $tunggal), static fn (array $t): bool => ($t['nada'] ?? null) === 'warning'), 'kode');
+
+        $this->assertSame(['atasan'], $kode(['status' => StatusCuti::DITANGGUHKAN, 'status_al' => 4, 'status_pyb' => 0], false));
+        $this->assertSame(['pejabat'], $kode(['status' => StatusCuti::DITANGGUHKAN, 'status_al' => 1, 'status_pyb' => 4], false));
+        $this->assertSame(['pejabat'], $kode(['status' => StatusCuti::DITANGGUHKAN, 'status_al' => 4, 'status_pyb' => 4], true));
+        $this->assertSame([], $kode(['status' => StatusCuti::DITOLAK, 'status_al' => 1, 'status_pyb' => 2], false));
+        $this->assertSame([], $kode(['status' => StatusCuti::DISETUJUI, 'status_al' => 1, 'status_pyb' => 1], false));
+    }
 }

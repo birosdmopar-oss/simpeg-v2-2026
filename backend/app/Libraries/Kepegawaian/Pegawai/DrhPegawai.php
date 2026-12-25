@@ -132,6 +132,9 @@ final class DrhPegawai
             // [V2] CR-385 (K-20, keputusan 25-12-2026): legacy tidak mencetak diklat Sertifikasi.
             ['kode'     => '', 'judul' => '', ...$pelatihan('E.4. PELATIHAN SERTIFIKASI'),
                 'baris' => $no($diklat(Diklat::SERTIFIKASI), static fn (array $r): array => [(string) (($r['nama_diklat'] ?? '') !== '' ? $r['nama_diklat'] : ($r['deskripsi'] ?? '')), (string) ($r['deskripsi'] ?? ''), $th($r['tgl_sertifikat'] ?? null), $ket($r)])],
+            // [V2] CR-397 (P-T): legacy tidak mencetak diklat Prajabatan.
+            ['kode'     => '', 'judul' => '', ...$pelatihan('E.5. PELATIHAN PRAJABATAN'),
+                'baris' => $no($diklat(Diklat::PRAJABATAN), static fn (array $r): array => [(string) (($r['nama_diklat'] ?? '') !== '' ? $r['nama_diklat'] : ($r['deskripsi'] ?? '')), (string) ($r['deskripsi'] ?? ''), $th($r['tgl_sertifikat'] ?? null), $ket($r)])],
             ['kode'     => 'F', 'judul' => 'RIWAYAT KURSUS / SEMINAR', 'kolom' => [['NO.', 5], ['JENIS', 12], ['NAMA', 38], ['BIDANG', 27], ['TGL. SERTIFIKAT', 18]],
                 'baris' => $no($this->riwayat('riwayat_seminar', $nip, ['tgl_sertifikat']), static fn (array $r): array => [
                     (string) ($r['jenis_seminar'] ?? '') === '1' ? 'SEMINAR' : 'KURSUS', (string) ($r['nama_seminar'] ?? ''), (string) ($r['bidang_seminar'] ?? ''), $tgl($r['tgl_sertifikat'] ?? null),

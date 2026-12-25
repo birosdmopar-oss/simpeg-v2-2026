@@ -48,6 +48,8 @@ use Throwable;
  *
  * [V2] simpul diambil dari `struktur_jabatan` periode aktif saja (legacy LEFT JOIN tanpa saring periode + GROUP BY),
  * kecuali Es.I aktif bagan kementerian tanpa baris struktur periode aktif: tetap tampil seperti legacy (CR-339).
+ * [V2] CR-397 (K-30): bagan Sekretariat Kementerian juga memuat Pusat langsung di bawah Sekretaris Kementerian yang tidak
+ * punya bagan sendiri (Pusat Data dan Sistem Informasi) beserta bawahannya; legacy hanya memuat "Kepala Biro".
  * Format `pusat` tidak punya view di legacy 2025 (bagan kosong); v2 merendernya dengan tata letak UPT.
  */
 final class StrukturService implements StrukturServiceInterface
@@ -376,7 +378,8 @@ final class StrukturService implements StrukturServiceInterface
 
     /**
      * so_012025 cabang unit (:6820-6965). Sesmen: Es.I staf ahli dilewati, Es.II hanya "Kepala Biro", Es.IV satker
-     * pusat 49/50 dilewati.
+     * pusat 49/50 dilewati. [V2] CR-397 (K-30): Es.II "Kepala Pusat" langsung di bawah Sekretaris Kementerian ikut tampil,
+     * kecuali satker 49/50 yang punya bagan sendiri; dikenali dari nama dan atasannya, bukan ID jabatan.
      *
      * @return array<string, mixed>
      */
@@ -395,7 +398,7 @@ final class StrukturService implements StrukturServiceInterface
             $nama  = strtolower((string) $row['jabatan']);
 
             if ($sesmen && (($level === 2 && str_starts_with($nama, 'staf ahli'))
-                || ($level === 3 && ! str_starts_with($nama, 'kepala biro'))
+                || ($level === 3 && ! str_starts_with($nama, 'kepala biro') && ! self::pusatSesmen($row, $nama, $data['es1']))
                 || ($level === 5 && in_array((int) $row['id_satker'], self::SATKER_PUSAT, true)))) {
                 continue;
             }
@@ -441,6 +444,19 @@ final class StrukturService implements StrukturServiceInterface
         $data['es2']     = $daftar($es2);
 
         return $data;
+    }
+
+    /**
+     * [V2] CR-397 (K-30): Pusat yang dibawahkan langsung Sekretaris Kementerian (baris urut level, Es.I sudah terbaca).
+     *
+     * @param array<string, mixed>      $row
+     * @param array<string, mixed>|null $es1
+     */
+    private static function pusatSesmen(array $row, string $nama, ?array $es1): bool
+    {
+        return $es1 !== null && str_starts_with($nama, 'kepala pusat')
+            && (int) $row['id_jabatan_atasan'] === (int) $es1['id_jabatan']
+            && ! in_array((int) $row['id_satker'], self::SATKER_PUSAT, true);
     }
 
     /**

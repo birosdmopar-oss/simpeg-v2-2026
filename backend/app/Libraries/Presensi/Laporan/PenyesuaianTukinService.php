@@ -302,7 +302,7 @@ final class PenyesuaianTukinService
         $nilai = $body[$field] ?? null;
 
         if (! is_string($nilai) || trim($nilai) === '') {
-            $errors[$field][] = 'Bulan wajib diisi (YYYY-MM).';
+            $errors[$field][] = 'Bulan wajib diisi.';
 
             return null;
         }
@@ -335,7 +335,7 @@ final class PenyesuaianTukinService
     private static function pesanBulan(string $nilai, bool $minimum): ?string
     {
         if (preg_match('/^(\d{4})-(\d{2})$/', $nilai, $m) !== 1 || (int) $m[2] < 1 || (int) $m[2] > 12) {
-            return 'Bulan harus berformat YYYY-MM.';
+            return 'Bulan tidak valid. Gunakan format bb/tttt, misalnya 12/2026.';
         }
 
         return $minimum && $nilai < self::BULAN_MINIMUM ? 'Bulan paling awal April 2024.' : null;

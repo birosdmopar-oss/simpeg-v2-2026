@@ -114,6 +114,24 @@ final class FormDigitalResponsTest extends DatabaseTestCase
         $this->assertSame(3, json_decode((string) $audit['after_json'], true)['jumlah_baris']);
     }
 
+    public function testXlsxTanggalFormatIndonesiaCr397(): void
+    {
+        $id = $this->form();
+        $this->db->table('form_digital')->where('id_form_digital', $id)->update(['form_digital' => SkemaForm::keJson(SkemaForm::normalisasi([
+            ['id' => 'nama', 'tipe' => 'teks', 'label' => 'Nama'],
+            ['id' => 'hari', 'tipe' => 'tanggal', 'label' => 'Tanggal Acara'],
+        ]))]);
+        $this->jawab($id, $this->buatPegawai(), ['nama' => '2026-12-28', 'hari' => '2026-12-28'], '2026-11-11 17:30:00');
+        $this->jawab($id, $this->buatPegawai(), ['nama' => 'B'], '2026-11-12 01:00:00');
+
+        $sel = $this->sel((string) $this->asUser($this->admin)->get("api/v1/form-digital/{$id}/respons?format=xlsx")->response()->getBody());
+
+        $this->assertSame(['2026-12-28', '28 Desember 2026', '12 November 2026, 00:30'], array_slice($sel[1], 4), 'jawaban teks apa adanya; tanggal & waktu isi (WIB) Indonesia');
+        $this->assertSame('', (string) $sel[2][5]);
+        $json = $this->json($this->asUser($this->admin)->get("api/v1/form-digital/{$id}/respons"))['data'];
+        $this->assertSame('2026-12-28', $json['items'][0]['jawaban']['hari'], 'API tidak berubah');
+    }
+
     public function testUnduhBerkasJawabanHanyaKunciFormItu(): void
     {
         $id                                          = $this->form();
@@ -140,6 +158,21 @@ final class FormDigitalResponsTest extends DatabaseTestCase
 
         $this->asNip($nip)->get("api/v1/form-digital/{$id}/respons")->assertStatus(403);
         $this->asNip($nip)->get("api/v1/form-digital/{$id}/respons?format=xlsx")->assertStatus(403);
+    }
+
+    /**
+     * @return list<list<mixed>>
+     */
+    private function sel(string $isi): array
+    {
+        $tmp = (string) tempnam(sys_get_temp_dir(), 'xlsx');
+        file_put_contents($tmp, $isi);
+
+        try {
+            return array_values(array_map('array_values', \PhpOffice\PhpSpreadsheet\IOFactory::load($tmp)->getActiveSheet()->toArray(null, false, false, false)));
+        } finally {
+            @unlink($tmp);
+        }
     }
 
     private function form(): int

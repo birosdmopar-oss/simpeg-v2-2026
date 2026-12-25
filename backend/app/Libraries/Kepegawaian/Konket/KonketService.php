@@ -444,7 +444,7 @@ final class KonketService implements KonketServiceInterface
             }
 
             if ($irisan->countAllResults() > 0) {
-                $errors['date_start'] = ['Tanggal konfirmasi ketidakhadiran sudah terdaftar di dalam sistem, silahkan gunakan tanggal konfirmasi ketidakhadiran yang berbeda.'];
+                $errors['date_start'] = ['Tanggal konfirmasi ketidakhadiran sudah terdaftar di dalam sistem, silakan gunakan tanggal konfirmasi ketidakhadiran yang berbeda.'];
             } elseif ($lama === null && (int) $kategori === self::KATEGORI_SAKIT && (int) ($pegawai['id_jenis_pegawai'] ?? 0) !== self::JENIS_PEGAWAI_PTT) {
                 $errors += $this->periksaSakit($nip, $mulai, $akhir);
             }
@@ -502,7 +502,7 @@ final class KonketService implements KonketServiceInterface
 
             if ($ada !== null) {
                 return ['kategori' => ['Pengajuan izin sakit tidak boleh dihari yang berturut-turut. Anda telah memiliki pengajuan izin sakit pada tanggal '
-                    . TanggalBisnis::formatIndonesia(substr((string) $ada['date_start'], 0, 10)) . '. Silahkan Pengajuan Melalui Cuti Sakit Online.']];
+                    . TanggalBisnis::formatIndonesia(substr((string) $ada['date_start'], 0, 10)) . '. Silakan Pengajuan Melalui Cuti Sakit Online.']];
             }
         }
 

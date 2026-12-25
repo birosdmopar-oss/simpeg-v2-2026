@@ -38,10 +38,11 @@ final class CutiPenyaji
      * CR-253 K-4: `waktu` per tahap (aditif) — Diajukan = `created_at`; tahap lain null (legacy tidak menyimpan waktu per
      * tahap; waktu dari `audit_logs` ditunda, D-2).
      * CR-255: tahap yang menolak (label "Ditolak oleh …") diberi `state: 'rejected'`; penangguhan tetap `done`.
+     * CR-397 (P-W): tahap yang menangguhkan diberi `nada: 'warning'` (aditif, hanya tampilan); klien menampilkannya kuning.
      *
      * @param array<string, mixed> $cuti
      *
-     * @return list<array{kode: string, label: string, state: string, nama_petugas: string|null, waktu: string|null}>
+     * @return list<array{kode: string, label: string, state: string, nama_petugas: string|null, waktu: string|null, nada?: string}>
      */
     public static function tahap(array $cuti, bool $langkahTunggal): array
     {
@@ -61,7 +62,8 @@ final class CutiPenyaji
                 $labelAl = 'Ditangguhkan oleh Atasan Langsung';
             }
 
-            $tahap[] = ['kode' => 'atasan', 'label' => $labelAl, 'state' => $stateAl, 'nama_petugas' => $cuti['nama_atasan_langsung'] ?? null, 'waktu' => null];
+            $tahap[] = ['kode' => 'atasan', 'label' => $labelAl, 'state' => $stateAl, 'nama_petugas' => $cuti['nama_atasan_langsung'] ?? null, 'waktu' => null]
+                + ($keputusanAl === StatusCuti::DITANGGUHKAN ? ['nada' => 'warning'] : []);
         }
 
         $sudahAl = ! $langkahTunggal && (int) ($cuti['status_al'] ?? 0) !== 0 && in_array($status, [StatusCuti::DITOLAK, StatusCuti::DITANGGUHKAN], true)
@@ -79,7 +81,8 @@ final class CutiPenyaji
             $labelPyb = 'Ditangguhkan oleh Pejabat Berwenang';
         }
 
-        $tahap[] = ['kode' => 'pejabat', 'label' => $labelPyb, 'state' => $statePyb, 'nama_petugas' => $cuti['nama_yang_menyetujui'] ?? null, 'waktu' => null];
+        $tahap[] = ['kode' => 'pejabat', 'label' => $labelPyb, 'state' => $statePyb, 'nama_petugas' => $cuti['nama_yang_menyetujui'] ?? null, 'waktu' => null]
+            + (! $sudahAl && (int) ($cuti['status_pyb'] ?? 0) === StatusCuti::DITANGGUHKAN ? ['nada' => 'warning'] : []);
         // Label tetap "Selesai" seperti TB/IB/PMK (§6.11.4, CR-073); hasil terlihat dari badge & label tahap yang memutus.
         $tahap[] = ['kode' => 'selesai', 'label' => 'Selesai', 'state' => $final ? 'done' : 'todo', 'nama_petugas' => null, 'waktu' => null];
 

@@ -98,6 +98,12 @@ class PetugasLayananService
     // ------------------------------------------------------------------------------------------------------------
     // CRUD (C-10)
 
+    /** CR-397 (U-38): kode legacy di master ditampilkan dengan istilah baku; nama lain apa adanya. */
+    private static function namaLayanan(?string $nama): ?string
+    {
+        return ['KARPEG' => 'Kartu Pegawai', 'KARISKARSU' => 'Karis/Karsu'][trim((string) $nama)] ?? $nama;
+    }
+
     /**
      * Master `jenis_layanan` aktif (`GET layanan/jenis`).
      *
@@ -107,7 +113,7 @@ class PetugasLayananService
     {
         $this->wajibRoleRoute($auth);
 
-        return (new JenisLayananModel($this->db()))->aktif();
+        return array_map(static fn (array $r): array => ['jenis_layanan' => self::namaLayanan($r['jenis_layanan'])] + $r, (new JenisLayananModel($this->db()))->aktif());
     }
 
     /**
@@ -271,14 +277,14 @@ class PetugasLayananService
         $status = $this->nilaiAngka($in, 'status', $lama === null ? self::STATUS_AKTIF : (int) $lama['status']);
 
         if ($jenis === null) {
-            $errors['id_jenis_layanan'] = 'Silahkan pilih layanan.';
+            $errors['id_jenis_layanan'] = 'Silakan pilih layanan.';
         } elseif (($lama === null || $jenis !== (int) $lama['id_jenis_layanan'])
             && $this->db()->table('jenis_layanan')->where('id_jenis_layanan', $jenis)->where('status', JenisLayananModel::STATUS_AKTIF)->countAllResults() === 0) {
             $errors['id_jenis_layanan'] = 'Layanan tidak ditemukan atau tidak aktif.';
         }
 
         if ($nip === '') {
-            $errors['nip'] = 'Silahkan pilih petugas.';
+            $errors['nip'] = 'Silakan pilih petugas.';
         } elseif ($lama === null || $nip !== (string) $lama['nip']) {
             $galat = $this->galatKandidat($nip);
 
@@ -388,7 +394,7 @@ class PetugasLayananService
         return [
             'id_petugas_layanan' => (int) $r['id_petugas_layanan'],
             'id_jenis_layanan'   => (int) $r['id_jenis_layanan'],
-            'jenis_layanan'      => $r['jenis_layanan'],
+            'jenis_layanan'      => self::namaLayanan($r['jenis_layanan']),
             'nip'                => (string) $r['nip'],
             'nama'               => $r['nama'] === null ? null : StrukturService::namaGelar($r['glr_awal'], (string) $r['nama'], $r['glr_akhir']),
             'jabatan'            => $r['jabatan'],

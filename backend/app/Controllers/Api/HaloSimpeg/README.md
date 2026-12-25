@@ -389,8 +389,8 @@ terlihat petugas mana pun (404) dan tidak dihitung di sisi petugas.
 | 404 | — | "Data percakapan tidak ditemukan." (tiket tidak ada / tidak berhak melihat) |
 | 404 | — | "Lampiran tidak ditemukan." |
 | 403 | `bukan_pihak_berwenang` | "Anda tidak berwenang melakukan tindakan ini pada percakapan ini." |
-| 422 | `tiket_ditutup` | "Percakapan ini telah di tutup oleh admin. Silahkan tambah pertanyaan baru untuk memulai percakapan baru." [K `LS:1117`] |
-| 422 | `tiket_tanpa_balasan` | "Percakapan ini tidak memerlukan balasan. Silahkan tambah pertanyaan baru untuk memulai percakapan baru." [K `LS:1121`] |
+| 422 | `tiket_ditutup` | "Percakapan ini telah di tutup oleh admin. Silakan tambah pertanyaan baru untuk memulai percakapan baru." [K `LS:1117`] |
+| 422 | `tiket_tanpa_balasan` | "Percakapan ini tidak memerlukan balasan. Silakan tambah pertanyaan baru untuk memulai percakapan baru." [K `LS:1121`] |
 | 422 | `tiket_sudah_ditutup` | "Percakapan ini telah ditutup sebelumnya." |
 | 422 | `tiket_tanpa_kategori` | "Pertanyaan ini tidak memiliki kategori. Silakan tambah pertanyaan baru." |
 | 422 | — | "Data pegawai tidak ditemukan di dalam sistem." [K `SC:614`, ejaan dibakukan CR-357] |

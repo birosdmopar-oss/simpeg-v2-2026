@@ -211,7 +211,7 @@ final class LkhService implements LkhServiceInterface
             ->where('p.nip', $nip)->get()->getRowArray();
 
         if ($pegawai === null || $pegawai['ada_jabatan'] === null) {
-            throw ValidationException::forField('nip', 'Data unit dan satker pegawai tidak terdaftar di dalam sistem, silahkan periksa riwayat jabatan anda.');
+            throw ValidationException::forField('nip', 'Data unit dan satker pegawai tidak terdaftar di dalam sistem, silakan periksa riwayat jabatan anda.');
         }
 
         $atasan = $this->atasanManual($auth, $data) ?? $this->atasan()->untuk($nip);
@@ -614,7 +614,7 @@ final class LkhService implements LkhServiceInterface
 
         if ($tanggal < $minimal || $tanggal > $hariIni) {
             throw ValidationException::forField('tgl_laporan', 'Periode tanggal laporan LKH yang diterima sistem adalah ' . TanggalBisnis::formatIndonesia($minimal)
-                . ' s/d ' . TanggalBisnis::formatIndonesia($hariIni) . '. Silahkan gunakan tanggal laporan yang valid.');
+                . ' s/d ' . TanggalBisnis::formatIndonesia($hariIni) . '. Silakan gunakan tanggal laporan yang valid.');
         }
 
         $ada = $this->db()->table('riwayat_lckh')->where('nip', $nip)->where('tgl_laporan', $tanggal)->whereIn('status', self::STATUS_AKTIF_DAFTAR);
@@ -625,7 +625,7 @@ final class LkhService implements LkhServiceInterface
 
         if ($ada->countAllResults() > 0) {
             throw ValidationException::forField('tgl_laporan', 'Laporan kerja harian dengan tanggal ' . TanggalBisnis::formatIndonesia($tanggal)
-                . ' sudah terdaftar pada riwayat LKH pegawai. Silahkan gunakan tanggal laporan yang berbeda.');
+                . ' sudah terdaftar pada riwayat LKH pegawai. Silakan gunakan tanggal laporan yang berbeda.');
         }
 
         return $tanggal;
@@ -685,7 +685,7 @@ final class LkhService implements LkhServiceInterface
         }
 
         if ($errors === [] && $kolom['kegiatan'] === []) {
-            $errors['kegiatan'] = ['Silahkan isi minimal satu kegiatan.'];
+            $errors['kegiatan'] = ['Silakan isi minimal satu kegiatan.'];
         }
 
         if ($errors !== []) {

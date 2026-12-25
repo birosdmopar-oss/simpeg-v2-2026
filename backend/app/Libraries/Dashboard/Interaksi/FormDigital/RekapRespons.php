@@ -9,6 +9,7 @@ use App\Exceptions\ApiException;
 use App\Exceptions\NotFoundException;
 use App\Interfaces\Kepegawaian\StorageAdapterInterface;
 use App\Libraries\Auth\AuthContext;
+use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use App\Libraries\Kepegawaian\Pegawai\EksporTabel;
 use App\Libraries\ListQuery;
 use App\Libraries\Waktu\StempelUtc;
@@ -80,10 +81,11 @@ final class RekapRespons
 
         foreach ($rows as $r) {
             $b       = $this->baris($r, $skema);
+            $isi     = $b['jawaban'];
             $baris[] = [
                 (string) $b['unit'], (string) $b['satker'], (string) $b['nama'], (string) $b['nip'],
-                ...array_map(static fn (array $k): string => (string) ($b['jawaban'][$k['id']] ?? ''), $kolom),
-                (string) $b['diisi_at'],
+                ...array_map(static fn (array $k): string => self::teksXlsx($k['tipe'], (string) ($isi[$k['id']] ?? '')), $kolom),
+                StempelUtc::teksWib((string) $r['created_at']),
             ];
         }
 
@@ -98,6 +100,14 @@ final class RekapRespons
         ], $auth->idPengguna(), $auth->nip());
 
         return ['nama' => 'respons-form-digital-' . $idForm . '.xlsx', 'mime' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'isi' => $isi];
+    }
+
+    /**
+     * CR-397 (U-43): jawaban tanggal di XLSX ditulis "28 Desember 2026"; JSON tetap `YYYY-MM-DD`.
+     */
+    private static function teksXlsx(string $tipe, string $nilai): string
+    {
+        return $tipe === 'tanggal' && TanggalBisnis::valid($nilai) ? TanggalBisnis::formatIndonesia($nilai) : $nilai;
     }
 
     /**

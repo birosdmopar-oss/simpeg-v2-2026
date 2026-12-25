@@ -105,7 +105,7 @@ class SaldoCutiService
         $target = isset($in['target']) && (string) $in['target'] === '1' ? self::TARGET_SEMUA : (isset($in['target']) && (string) $in['target'] === '2' ? self::TARGET_PILIH : null);
 
         if ($target === null) {
-            $errors['target'] = 'Silahkan pilih target (semua pegawai atau pilih pegawai).';
+            $errors['target'] = 'Silakan pilih target (semua pegawai atau pilih pegawai).';
         }
 
         $nip = null;
@@ -114,7 +114,7 @@ class SaldoCutiService
             $nip = isset($in['nip']) && is_string($in['nip']) ? trim($in['nip']) : '';
 
             if ($nip === '') {
-                $errors['nip'] = 'Silahkan pilih pegawai.';
+                $errors['nip'] = 'Silakan pilih pegawai.';
             } elseif (! $this->pegawaiBolehDikelola($auth, $nip)) {
                 $errors['nip'] = 'Pegawai tidak ditemukan atau di luar lingkup Anda.';
             } elseif ($tahun !== null && $this->db->table('pegawai_sisa_cuti')->where('nip', $nip)->where('tahun', $tahun)->countAllResults() > 0) {

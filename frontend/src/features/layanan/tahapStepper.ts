@@ -18,6 +18,7 @@ export function tahapKeSteps(tahap: readonly TahapLayanan[]): Step[] {
     if (t.nama_petugas) langkah.nama = t.nama_petugas
     const waktu = t.waktu ? formatApiDateTime(t.waktu) : null
     if (waktu) langkah.waktu = waktu
+    if (t.nada) langkah.nada = t.nada
     return langkah
   })
 }

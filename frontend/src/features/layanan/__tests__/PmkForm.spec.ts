@@ -349,7 +349,7 @@ describe('PmkFormDialog — V5 (CR-252)', () => {
   })
 
   it('D-7: periode tumpang tindih (422 tgl_awal) tetap inline di Tanggal Mulai dengan pesan server, bukan banner atas', async () => {
-    const pesan = 'Tanggal pengajuan PMK sudah terdaftar didalam sistem, silahkan gunakan tanggal pengajuan yang berbeda.'
+    const pesan = 'Tanggal pengajuan PMK sudah terdaftar didalam sistem, silakan gunakan tanggal pengajuan yang berbeda.'
     svc.create.mockRejectedValue(apiError(422, { tgl_awal: [pesan] }))
     await mountForm()
     await isiDasar()

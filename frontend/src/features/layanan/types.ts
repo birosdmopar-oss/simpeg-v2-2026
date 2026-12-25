@@ -17,6 +17,8 @@ export interface TahapLayanan {
   nama_petugas: string | null
   /** CR-251 (aditif): waktu tahap dari server (`TampilanStudi::tahap`), caption Stepper chip; null bila tidak dikirim. */
   waktu?: string | null
+  /** CR-397 (P-W): tahap yang menangguhkan (`state` tetap `done`) ditampilkan kuning. */
+  nada?: 'warning'
 }
 
 /** `aksi {}` per baris: kunci → boleh/tidak (server; FE hanya menyembunyikan/menonaktifkan item ⋮). */

@@ -78,7 +78,7 @@ final class CutiStateMachineTest extends DatabaseTestCase
             $svc->process($a['al']['auth'], $id, ['aksi' => 'tolak']);
             $this->fail('Tolak tanpa alasan harus 422');
         } catch (ValidationException $e) {
-            $this->assertSame('Silahkan isi alasan penolakan jika menolak permohonan cuti online pegawai.', $e->getErrors()['reason_note'][0]);
+            $this->assertSame('Silakan isi alasan penolakan jika menolak permohonan cuti online pegawai.', $e->getErrors()['reason_note'][0]);
         }
 
         $t5 = $svc->process($a['al']['auth'], $id, ['aksi' => 'tolak', 'reason_note' => 'Bentrok agenda']);
@@ -156,7 +156,7 @@ final class CutiStateMachineTest extends DatabaseTestCase
             $svc->process($a['al']['auth'], $id, ['aksi' => 'hapus']);
             $this->fail('Aksi tidak dikenal');
         } catch (ValidationException $e) {
-            $this->assertSame('Silahkan setujui, tolak, atau tangguhkan permohonan cuti online pegawai.', $e->getErrors()['aksi'][0]);
+            $this->assertSame('Silakan setujui, tolak, atau tangguhkan permohonan cuti online pegawai.', $e->getErrors()['aksi'][0]);
         }
 
         $sakit = $this->buatBarisCuti($a['pemohon']['nip'], ['id_jenis_cuti' => 3, 'nama_jenis_cuti' => 'Cuti Sakit', 'nip_atasan_langsung' => $a['al']['nip'], 'nip_yang_menyetujui' => $a['pyb']['nip'], 'tgl_mulai' => '2026-12-07', 'tgl_akhir' => '2026-12-08']);

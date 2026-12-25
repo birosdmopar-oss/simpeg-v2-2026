@@ -194,8 +194,8 @@ describe('MasterAkJfView', () => {
     await isi('ak', '1,2345')
     await kirim()
     const teks = q('[data-testid="ak-jf-form"]')?.textContent ?? ''
-    expect(teks).toContain('Silahkan pilih jabatan.')
-    expect(teks).toContain('Silahkan pilih gol. ruang.')
+    expect(teks).toContain('Silakan pilih jabatan.')
+    expect(teks).toContain('Silakan pilih gol. ruang.')
     expect(teks).toContain('paling banyak 3 angka desimal')
     expect(svc.create).not.toHaveBeenCalled()
   })

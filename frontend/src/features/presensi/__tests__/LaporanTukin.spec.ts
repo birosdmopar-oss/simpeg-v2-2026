@@ -279,6 +279,19 @@ describe('LaporanTukinPegawaiPage', () => {
     expect(wrapper.get('[data-testid="tukin-keterangan"]').text()).toContain('Cuti tahunan')
   })
 
+  it('CR-397 (P-U): kalimat penyesuaian tampil sekali; keterangan lain tetap', async () => {
+    const kalimat = 'Penyesuaian Tukin Pemutihan -20% (sebelum potongan lain).'
+    const penyesuaian = { persen: '-20', alasan: 'Pemutihan' }
+    server.balasan[`get /presensi/tukin/laporan/${NIP}`] = sukses(laporan({ penyesuaian, keterangan: `${kalimat} Cuti tahunan (1 Oktober 2026)` }))
+    const { wrapper } = await mountLaporan()
+    expect(wrapper.get('[data-testid="tukin-penyesuaian"]').text()).toContain('(sebelum potongan lain)')
+    expect(wrapper.get('[data-testid="tukin-keterangan"]').text()).toBe('Cuti tahunan (1 Oktober 2026)')
+
+    server.balasan[`get /presensi/tukin/laporan/${NIP}`] = sukses(laporan({ penyesuaian, keterangan: kalimat }))
+    const { wrapper: tanpaSisa } = await mountLaporan()
+    expect(tanpaSisa.find('[data-testid="tukin-keterangan"]').exists()).toBe(false)
+  })
+
   it('"Saya" memakai NIP akun tanpa input NIP; role tanpa NIP tidak memanggil API', async () => {
     server.balasan[`get /presensi/tukin/laporan/${NIP}`] = sukses(laporan())
     const { wrapper } = await mountLaporan({ role: Role.PEGAWAI, saya: true })

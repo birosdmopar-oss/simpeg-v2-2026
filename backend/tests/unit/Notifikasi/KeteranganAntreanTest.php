@@ -43,10 +43,10 @@ final class KeteranganAntreanTest extends CIUnitTestCase
         }
     }
 
-    public function testLabelLegacy(): void
+    public function testLabelLegacyDenganIstilahBakuCr397(): void
     {
         $this->assertSame(
-            ['Data Umum', 'Pelatihan', 'Kursus / Seminar', 'Sasaran Kerja', 'Kenaikan Pangkat', 'KARPEG', 'KARISKARSU'],
+            ['Data Umum', 'Pelatihan', 'Kursus / Seminar', 'Sasaran Kerja', 'Kenaikan Pangkat', 'Kartu Pegawai', 'Karis/Karsu'],
             array_map(KeteranganAntrean::label(...), ['biodata', 'diklat', 'seminar', 'skp', 'kp', 'karpeg', 'kariskarsu']),
         );
     }

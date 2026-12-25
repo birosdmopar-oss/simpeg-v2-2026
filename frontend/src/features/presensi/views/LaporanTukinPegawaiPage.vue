@@ -59,6 +59,16 @@ const KOLOM_RINCIAN: [string, string][] = [
   ['CUTI', 'Cuti'],
 ]
 const berjalan = computed(() => data.value !== null && data.value.periode.dihitung_sampai !== '' && data.value.periode.dihitung_sampai < data.value.periode.akhir)
+/**
+ * CR-397 (P-U): keterangan server diawali kalimat penyesuaian yang sudah tampil di kotak info; di halaman ini kalimat itu
+ * cukup sekali, sisanya (cuti, TB/CLTN) tetap tampil. Teks server untuk PDF/Excel tidak berubah.
+ */
+const keterangan = computed(() => {
+  const teks = data.value?.keterangan ?? ''
+  const p = data.value?.penyesuaian
+  const awalan = p ? `Penyesuaian Tukin ${p.alasan} ${p.persen}% (sebelum potongan lain).` : ''
+  return awalan !== '' && teks.startsWith(awalan) ? teks.slice(awalan.length).trim() : teks
+})
 
 async function muat(nipTuju: string = nipAktif, bulanTuju: string = bulan.value): Promise<void> {
   if (!POLA_BULAN.test(bulanTuju) || nipTuju === '') return
@@ -188,9 +198,9 @@ async function unduhPdf(): Promise<void> {
                 <div><dt class="text-v5-text-secondary">Total potongan</dt><dd class="text-h6 font-semibold text-v5-text" data-testid="tukin-total-potongan">{{ persenId(data.total_potongan) }}</dd></div>
               </dl>
               <UiNotice v-if="data.penyesuaian" appearance="v5" tone="info" class="mt-4" data-testid="tukin-penyesuaian">
-                Penyesuaian Tukin {{ persenId(data.penyesuaian.persen) }}: {{ data.penyesuaian.alasan }}
+                Penyesuaian Tukin {{ persenId(data.penyesuaian.persen) }} (sebelum potongan lain): {{ data.penyesuaian.alasan }}
               </UiNotice>
-              <p v-if="data.keterangan" class="mt-4 whitespace-pre-line text-[0.875rem] leading-5 text-v5-text-secondary" data-testid="tukin-keterangan">{{ data.keterangan }}</p>
+              <p v-if="keterangan" class="mt-4 whitespace-pre-line text-[0.875rem] leading-5 text-v5-text-secondary" data-testid="tukin-keterangan">{{ keterangan }}</p>
             </section>
           </template>
         </div>

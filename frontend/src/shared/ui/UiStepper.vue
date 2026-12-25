@@ -24,6 +24,8 @@ export type Step = {
   /** CR-245: caption varian chip Besar — nama pemroses / waktu, hanya bila dikirim server. */
   nama?: string | null
   waktu?: string | null
+  /** CR-397: varian chip — tahap ini berwarna kuning walau `state` = `done` (keputusan menangguhkan). */
+  nada?: 'warning'
 }
 
 withDefaults(
@@ -80,7 +82,7 @@ const TONES = {
     >
       <div class="flex min-w-0 flex-col items-start gap-1">
         <!-- CR-245 R1: label selalu boleh membungkus (juga Ringkas di sel tabel sempit), tidak pernah terpotong. -->
-        <UiBadge :tone="CHIP[step.state]" dot size="sm" wrap>
+        <UiBadge :tone="step.nada ?? CHIP[step.state]" dot size="sm" wrap>
           {{ step.label }}<span class="sr-only">, {{ STATUS_SR[step.state] }}</span>
         </UiBadge>
         <span

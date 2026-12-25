@@ -105,7 +105,7 @@ describe('HomeView — kartu admin M2a', () => {
 
     const kartu = wrapper.findAll('[data-testid^="beranda-pengingat-"]')
     expect(kartu.map((k) => k.text())).toEqual(['Pensiun12', 'Naik Pangkat1.340', 'Tanda Jasa7', 'KGB0'])
-    const tujuan = { pensiun: ['/dokumen/pensiun', 'Proyeksi Pensiun'], kp: ['/dokumen/kp', 'Daftar KP'], tj: ['/dokumen/tanda-jasa', 'Tanda Jasa'], kgb: ['/dokumen/kgb', 'Daftar KGB'] }
+    const tujuan = { pensiun: ['/dokumen/pensiun', 'Proyeksi Pensiun'], kp: ['/dokumen/kp', 'Daftar Kenaikan Pangkat'], tj: ['/dokumen/tanda-jasa', 'Tanda Jasa'], kgb: ['/dokumen/kgb', 'Daftar KGB'] }
     for (const [kode, [href, label]] of Object.entries(tujuan)) {
       const a = wrapper.get(`[data-testid="beranda-pengingat-${kode}"] a`)
       expect(a.attributes('href'), kode).toBe(href)

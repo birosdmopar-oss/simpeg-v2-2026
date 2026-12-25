@@ -14,6 +14,7 @@ use App\Libraries\Layanan\Studi\RentangTanggal;
  *
  * - Wajib: `jenis_pmk` ∈ {Swasta, Negeri} [V2 P-5 enum], `instansi`, `tgl_awal`, `tgl_akhir`, `mker_th`, `mker_bl`
  *   (dari klien [K D19/P-4]; bilangan bulat 0..255 = TINYINT [V2], legacy hanya cek kosong).
+ *   Masa kerja dihitung sistem dari tanggal: bila tanggalnya belum terisi, hanya tanggal yang diminta (CR-397 U-38).
  * - `tgl_akhir >= tgl_awal` [K `:806-810`] — dicek bila kedua tanggal sah (legacy: bila tidak ada galat lain; di v2 semua
  *   galat dikumpulkan, jadi syaratnya cukup kedua tanggal sah — keputusan coder #4).
  * - TMT CPNS: periode PMK harus berakhir sebelum TMT CPNS → galat bila `tgl_akhir >= TMT CPNS` [V2 P-3, Q-15; legacy hanya
@@ -22,7 +23,7 @@ use App\Libraries\Layanan\Studi\RentangTanggal;
  */
 final class ValidasiPmk
 {
-    public const PESAN_JENIS_WAJIB = 'Silahkan pilih jenis PMK.';
+    public const PESAN_JENIS_WAJIB = 'Silakan pilih jenis PMK.';
 
     public const PESAN_JENIS_TIDAK_VALID = 'Jenis PMK hanya boleh Swasta atau Negeri.';
 
@@ -30,7 +31,7 @@ final class ValidasiPmk
 
     public const PESAN_URUTAN = 'Tanggal awal harus lebih kecil atau sama dengan tanggal akhir.';
 
-    public const PESAN_BENTROK = 'Tanggal pengajuan PMK sudah terdaftar di dalam sistem, silahkan gunakan tanggal pengajuan yang berbeda.';
+    public const PESAN_BENTROK = 'Tanggal pengajuan PMK sudah terdaftar di dalam sistem, silakan gunakan tanggal pengajuan yang berbeda.';
 
     private const MKER = [
         'mker_th' => 'Masa kerja (th.)',
@@ -74,6 +75,10 @@ final class ValidasiPmk
 
         foreach (self::MKER as $field => $label) {
             $nilai = self::teks($data, $field);
+
+            if ($nilai === '' && ($awal === null || $akhir === null)) {
+                continue;
+            }
 
             if ($nilai === '') {
                 $errors[$field] = "{$label} wajib diisi.";

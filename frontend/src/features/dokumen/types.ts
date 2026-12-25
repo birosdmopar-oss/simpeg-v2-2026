@@ -43,7 +43,7 @@ export const DOKUMEN_ROLES_JENIS: Readonly<Record<DokumenJenis, readonly RoleCod
 export const DOKUMEN_LABEL: Record<DokumenJenis, string> = {
   duk: 'DUK',
   nominatif: 'Nominatif',
-  kp: 'Daftar KP',
+  kp: 'Daftar Kenaikan Pangkat', // CR-397 (U-38): sama dengan menu
   pensiun: 'Proyeksi Pensiun',
   kgb: 'Daftar KGB',
   'tanda-jasa': 'Tanda Jasa',

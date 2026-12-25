@@ -95,7 +95,7 @@ const catatanUangMakan = computed(() => {
         </div>
         <div class="mt-3 flex justify-between gap-3 rounded-lg bg-slate-100 px-3 py-2 text-body2 font-semibold text-slate-900">
           <span>{{ LABEL_GPP_BERSIH }}</span>
-          <span class="tabular-nums" data-testid="slip-bersih-gpp-kolom">Rp. {{ formatRupiah(nilai('bersih_gpp')) }}</span>
+          <span class="shrink-0 whitespace-nowrap tabular-nums" data-testid="slip-bersih-gpp-kolom">Rp. {{ formatRupiah(nilai('bersih_gpp')) }}</span>
         </div>
       </section>
 
@@ -111,7 +111,7 @@ const catatanUangMakan = computed(() => {
         </div>
         <div class="mt-2 flex justify-between gap-3 rounded-lg bg-slate-100 px-3 py-2 text-body2 font-semibold text-slate-900">
           <span>{{ LABEL_TK_BERSIH }}</span>
-          <span class="tabular-nums" data-testid="slip-bersih-2">Rp. {{ formatRupiah(nilai('bersih_2')) }}</span>
+          <span class="shrink-0 whitespace-nowrap tabular-nums" data-testid="slip-bersih-2">Rp. {{ formatRupiah(nilai('bersih_2')) }}</span>
         </div>
 
         <h3 class="mb-2 mt-5 text-caption font-semibold uppercase tracking-wide text-slate-500">C. Uang Makan</h3>

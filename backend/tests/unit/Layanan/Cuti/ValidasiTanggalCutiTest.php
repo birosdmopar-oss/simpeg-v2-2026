@@ -119,11 +119,11 @@ final class ValidasiTanggalCutiTest extends CIUnitTestCase
         $this->assertSame('2027-02-27', $hasil['tgl_akhir']);
 
         $hasil = ValidasiTanggalCuti::periksa(2, '2027-01-31', '2027-12-31', null, self::HARI_INI, self::TAHUN, $this->aturan);
-        $this->assertSame(['durasi' => 'Silahkan pilih durasi cuti besar.'], $hasil['errors']);
+        $this->assertSame(['durasi' => 'Silakan pilih durasi cuti besar.'], $hasil['errors']);
         $this->assertNull($hasil['tgl_akhir']);
 
         $hasil = ValidasiTanggalCuti::periksa(2, '2027-01-31', null, 4, self::HARI_INI, self::TAHUN, $this->aturan);
-        $this->assertSame(['durasi' => 'Silahkan pilih durasi cuti besar.'], $hasil['errors']);
+        $this->assertSame(['durasi' => 'Silakan pilih durasi cuti besar.'], $hasil['errors']);
     }
 
     public function testSemuaGalatDikumpulkan(): void
