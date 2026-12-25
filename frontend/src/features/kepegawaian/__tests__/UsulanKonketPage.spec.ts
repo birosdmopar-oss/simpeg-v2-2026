@@ -2,6 +2,7 @@
  * UsulanKonketPage (B-13, MAKE-013): mode pegawai (Ajukan, daftar sendiri) dan admin (filter rentang, antrean),
  * menu ⋮ dari `aksi` server (Edit → Setujui/Tolak → Unduh bukti → Hapus), form multipart + 422 per kolom, proses.
  */
+import { barisMenurutKolom, siapkanLayarSempit } from '@/test/layarSempit'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -312,4 +313,34 @@ it('CR-378: daftar berhasil dimuat tidak menghapus galat pilihan form; "Coba Lag
   await w.get('[data-testid="konket-notice"] button').trigger('click')
   await flushPromises()
   expect(w.find('[data-testid="konket-notice"]').exists()).toBe(false)
+})
+
+describe('UsulanKonketPage — HP (CR-395, K-31)', () => {
+  const sempit = siapkanLayarSempit()
+  const tabel = (w: Awaited<ReturnType<typeof mountPage>>) => barisMenurutKolom(w.element, w.get('[data-testid="konket-row-1"]').element)
+  const muat = (mode: 'admin' | 'pegawai') => {
+    svc.opsi.mockResolvedValue(OPSI(mode))
+    svc.list.mockResolvedValue({ mode, items: [baris(1, { status: 'X' })], meta: { page: 1, per_page: 20, total: 1 }, can_create: true, rentang: null })
+  }
+
+  it('di bawah 1024 px Status tepat sesudah Pegawai (admin) atau Tanggal (pegawai), sel cocok dengan judul', async () => {
+    sempit()
+    muat('admin')
+    const a = tabel(await mountPage(Role.SUPER_ADMIN))
+    expect(a.judul).toEqual(['Pegawai', 'Status', 'Tanggal', 'Jenis', 'Alasan', 'Pengaruh Tukin', 'Aksi'])
+    expect(a.isi.Status).toBe('Ditolak')
+    expect(a.isi.Tanggal).toContain('5 Oktober 2026')
+
+    muat('pegawai')
+    const b = tabel(await mountPage(Role.PEGAWAI))
+    expect(b.judul).toEqual(['Tanggal', 'Status', 'Jenis', 'Alasan', 'Aksi'])
+    expect(b.isi.Status).toBe('Ditolak')
+  })
+
+  it('desktop: urutan kolom tidak berubah', async () => {
+    muat('admin')
+    const a = tabel(await mountPage(Role.SUPER_ADMIN))
+    expect(a.judul).toEqual(['Pegawai', 'Tanggal', 'Jenis', 'Alasan', 'Pengaruh Tukin', 'Status', 'Aksi'])
+    expect(a.isi.Status).toBe('Ditolak')
+  })
 })

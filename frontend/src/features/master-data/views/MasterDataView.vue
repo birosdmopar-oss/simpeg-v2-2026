@@ -34,6 +34,7 @@ import { isApiError } from '@/lib/axios'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
+import { useIsDesktop } from '@/shared/composables/useIsDesktop'
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
 import {
   UiButton,
@@ -121,9 +122,12 @@ const search = ref('')
 const statusFilter = ref<MasterStatus | ''>('')
 
 /** Header tabel menempel di atas area gulir tabel (CR-060); sel Aksi punya sticky kanan sendiri (z-30). */
+/** CR-395 (K-31): di bawah 1024 px kolom Status pindah ke depan, terlihat tanpa menggeser tabel; desktop urutannya tetap. */
+const isDesktop = useIsDesktop()
 const thSticky = 'sticky top-0 z-20 bg-slate-50'
 /** Sel header V5 (pola Akun CR-197). */
-const TH = 'whitespace-nowrap px-4 py-3 text-[0.75rem] font-semibold uppercase leading-5 tracking-[0.4px] text-v5-text-muted'
+const TOMBOL_IKUT_ISI = 'max-sm:h-auto max-sm:min-h-[2.375rem] max-sm:py-2'
+const TH = 'max-lg:whitespace-normal max-sm:!text-[0.6875rem] max-sm:!tracking-normal whitespace-nowrap px-4 py-3 text-[0.75rem] font-semibold uppercase leading-5 tracking-[0.4px] text-v5-text-muted'
 
 /** Filter status: kosong = Aktif & Tidak Aktif (tanpa Dihapus), lewat `clearable` UiSelect. */
 const STATUS_FILTER_OPTIONS = [
@@ -607,7 +611,8 @@ onMounted(() => {
         <p class="mt-0.5 text-[0.8125rem] leading-5 text-v5-text-secondary">Referensi yang dipakai sebagai pilihan isian di seluruh modul. Hanya Super Admin.</p>
       </template>
       <template v-if="meta || metaLoading" #actions>
-        <UiButton v-if="meta" class="muncul" data-testid="master-add" @click="openCreate"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah {{ meta.label }}</UiButton>
+        <!-- CR-395 (U-64): nama master yang panjang turun baris di HP; tinggi tombol mengikuti tulisan. -->
+        <UiButton v-if="meta" :class="['muncul', TOMBOL_IKUT_ISI]" data-testid="master-add" @click="openCreate"><Plus class="h-4 w-4 shrink-0" aria-hidden="true" /> Tambah {{ meta.label }}</UiButton>
         <!-- CR-200 (B1): tempat CTA selama meta dimuat (label master belum diketahui) supaya header tidak bergeser. -->
         <span v-else class="block h-10 w-40 rounded-full bg-[rgb(15_23_42/0.12)] motion-safe:animate-pulse" aria-hidden="true" data-testid="master-add-placeholder" />
       </template>
@@ -747,7 +752,7 @@ onMounted(() => {
             </UiStateMessage>
             <UiStateMessage v-else type="no-data">
               <template #actions>
-                <UiButton data-testid="master-empty-add" @click="tambahDariStateKosong"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah {{ meta.label }}</UiButton>
+                <UiButton :class="TOMBOL_IKUT_ISI" data-testid="master-empty-add" @click="tambahDariStateKosong"><Plus class="h-4 w-4 shrink-0" aria-hidden="true" /> Tambah {{ meta.label }}</UiButton>
               </template>
             </UiStateMessage>
           </div>
@@ -764,9 +769,10 @@ onMounted(() => {
                   <th v-if="meta.has_order" :class="[thSticky, TH, 'w-16']">Urutan</th>
                   <th :class="[thSticky, TH]">Kode</th>
                   <th :class="[thSticky, TH]">{{ meta.name_label }}</th>
+                  <th v-if="!isDesktop" :class="[thSticky, TH]">Status</th>
                   <th v-if="meta.parent" :class="[thSticky, TH]">{{ metas.find((m) => m.key === meta?.parent?.entity)?.label ?? 'Induk' }}</th>
                   <th v-for="k in kolomTambahan" :key="k.key" :class="[thSticky, TH]">{{ k.label }}</th>
-                  <th :class="[thSticky, TH]">Status</th>
+                  <th v-if="isDesktop" :class="[thSticky, TH]">Status</th>
                   <th
                     :class="[TH, 'sticky right-0 top-0 z-30 bg-slate-50 text-right', { 'shadow-sticky-end': actionsShadow }]"
                     data-testid="master-col-actions"
@@ -780,9 +786,10 @@ onMounted(() => {
                   <td v-if="meta.has_order" class="px-4 py-4 text-v5-text-secondary">{{ row.order }}</td>
                   <td class="whitespace-nowrap px-4 py-4 font-mono text-[0.8125rem] text-v5-text-secondary">{{ idOf(row) }}</td>
                   <td class="px-4 py-4 font-medium text-v5-text">{{ nameOf(row) }}</td>
+                  <td v-if="!isDesktop" class="px-4 py-4"><StatusBadge :status="row.status ?? '1'" /></td>
                   <td v-if="meta.parent" class="px-4 py-4 text-v5-text-secondary">{{ row.parent_nama ?? '—' }}</td>
                   <td v-for="k in kolomTambahan" :key="k.key" class="max-w-xs break-words px-4 py-4 text-v5-text-secondary" :data-kolom="k.key">{{ nilaiTambahan(row, k) }}</td>
-                  <td class="px-4 py-4">
+                  <td v-if="isDesktop" class="px-4 py-4">
                     <StatusBadge :status="row.status ?? '1'" />
                   </td>
                   <td class="sticky right-0 z-10 bg-white px-4 py-4 text-right group-hover:bg-slate-50" :class="{ 'shadow-sticky-end': actionsShadow }">

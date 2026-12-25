@@ -153,6 +153,18 @@ describe('main.css', () => {
     expect(mobile?.[1]).not.toMatch(/(^|[\s;])height:/)
   })
 
+  it('CR-395 (U-57): di bawah lg gulir vertikal tabel diteruskan ke halaman, ke samping tetap ditahan; desktop tetap mandiri', () => {
+    const mobile = css.match(/@media \(max-width: 1023\.98px\) \{\s*\.table-fill \{([^}]*)\}/)?.[1] ?? ''
+    expect(mobile).toMatch(/overscroll-behavior: contain auto;/)
+    const desktop = css.match(/@media \(min-width: 1024px\)\s*\{[\s\S]*?html:has\(\.page-fill\)/)?.[0] ?? ''
+    expect(desktop).toMatch(/\.table-fill \{[^}]*overscroll-behavior: contain;/)
+  })
+
+  it('CR-395 (U-31): tabel-padat hanya 1024 sampai 1599 px dan judul kolom boleh turun baris', () => {
+    expect(css).toMatch(/@media \(min-width: 1024px\) and \(max-width: 1599\.98px\) \{\s*\.tabel-padat/)
+    expect(css).toMatch(/\.tabel-padat > thead > tr > th:not\(\[colspan\]\) \{\s*white-space: normal;/)
+  })
+
   it('variabel jarak shell terdefinisi (tinggi navbar dan batas atas sticky)', () => {
     expect(css).toMatch(/--topbar-h:\s*3\.5rem/)
     expect(css).toMatch(/--sticky-top:\s*calc\(/)

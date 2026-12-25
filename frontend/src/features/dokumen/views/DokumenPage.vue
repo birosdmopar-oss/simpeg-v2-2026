@@ -15,6 +15,8 @@
  * CR-347 (V5 Fase 7 P6b; Figma belum ada → pola CR-346 Laporan): kepala halaman jadi kartu kaca (judul + ringkasan + Ekspor),
  * kartu Baperjakat & tabel kaca, header tabel abu muda; galat daftar & data kosong = `UiStateMessage` (galat + "Muat Ulang").
  * Alur, filter, kolom, dan API tetap.
+ *
+ * CR-395 (U-23): kepala halaman dan tabel kini satu kartu (isian Baperjakat ikut di dalamnya), baris tabel dirapatkan di laptop.
  */
 import { FileText, RefreshCw } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
@@ -56,6 +58,14 @@ const PER_PAGE = 20
 const nf = new Intl.NumberFormat('id-ID')
 /** CR-288: kelas <th> header tabel — garis atas/bawah = bayangan inset (border collapse <tr> tidak ikut sticky). */
 const TH_GARIS = 'px-5 py-3 shadow-[inset_0_1px_0_rgb(226_232_240),inset_0_-1px_0_rgb(226_232_240)]'
+
+/** CR-395 (U-31): lebar minimum kolom supaya semua kolom muat di laptop; No. SK dan email panjang boleh turun baris. */
+const KELAS_KOLOM: Record<string, string> = {
+  nama: 'min-w-[8.5rem] max-lg:min-w-[11rem]',
+  tmtsk_kgb: 'min-w-[4rem] min-[1600px]:min-w-[5.75rem]',
+  no_sk_last_kgb: 'min-w-[6.5rem] min-[1600px]:min-w-[7.75rem] [overflow-wrap:anywhere]',
+  email: 'min-w-[9rem] [overflow-wrap:anywhere]',
+}
 
 const route = useRoute()
 const data = ref<DokumenData | null>(null)
@@ -239,6 +249,9 @@ const kolom = computed(() =>
 )
 const items = computed<DokumenItem[]>(() => data.value?.items ?? [])
 const judul = computed(() => data.value?.judul ?? `Dokumen ${DOKUMEN_LABEL[jenis.value]}`)
+const keteranganTabel = computed(() =>
+  isBaperjakat.value ? 'Daftar pegawai aktif; centang pegawai yang dimasukkan ke dokumen' : hanyaXlsx.value ? '' : 'Kolom lengkap tersedia di XLSX',
+)
 const crumbs = computed(() => [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Dokumen' }, { label: judul.value }])
 const periode = computed(() => (data.value ? new Date(`${data.value.periode}T00:00:00`).toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' }) : ''))
 
@@ -320,57 +333,60 @@ async function onAksi(key: string, row: DokumenItem): Promise<void> {
     <div class="page-fill flex flex-col gap-5" data-testid="dokumen-page" :aria-busy="memuat">
       <UiNotice v-if="failure && data" tone="danger">{{ failure }}</UiNotice>
       <UiNotice v-if="galatUnduh" tone="warning" dismissible data-testid="dokumen-unduh-galat" @dismiss="galatUnduh = null">{{ galatUnduh }}</UiNotice>
-      <UiCard glass>
-        <div class="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 class="text-h5 font-semibold text-v5-text">{{ judul }}</h1>
-            <p v-if="data?.subjudul" class="mt-0.5 text-body2 text-v5-text-secondary" data-testid="dokumen-subjudul">{{ data.subjudul }}</p>
-            <p v-if="data" class="mt-0.5 text-body2 text-v5-text-secondary">{{ data.lingkup.nama }} · {{ nf.format(data.total) }} pegawai · Data per {{ periode }}</p>
+      <!-- CR-395 (U-23): satu kartu. Judul, keterangan, dan Ekspor (dulu kartu sendiri) jadi kepala kartu tabel supaya lebih banyak baris terlihat. -->
+      <UiCard glass flush fill>
+        <template #header>
+          <h1 class="text-h5 font-semibold text-v5-text">{{ judul }}</h1>
+          <div class="mt-0.5 flex flex-col text-body2 text-v5-text-secondary lg:flex-row lg:flex-wrap lg:gap-x-4">
+            <p v-if="data?.subjudul" data-testid="dokumen-subjudul">{{ data.subjudul }}</p>
+            <p v-if="data">{{ data.lingkup.nama }} · {{ nf.format(data.total) }} pegawai · Data per {{ periode }}</p>
+            <p v-if="keteranganTabel" class="text-v5-text-muted">{{ keteranganTabel }}</p>
             <!-- CR-386 (P-F): KGB per unit/satker hanya PNS (K-4), kementerian PNS + PPPK. -->
-            <p v-if="jenis === 'kgb' && data && data.lingkup.tipe !== 'kementerian'" class="mt-0.5 text-caption text-v5-text-muted" data-testid="dokumen-kgb-cakupan">
+            <p v-if="jenis === 'kgb' && data && data.lingkup.tipe !== 'kementerian'" class="text-v5-text-muted" data-testid="dokumen-kgb-cakupan">
               Daftar per unit atau satuan kerja hanya memuat PNS; PPPK tidak termasuk.
             </p>
           </div>
+        </template>
+        <template #actions>
           <div class="flex flex-col items-end gap-1">
             <!-- CR-212: dua format → satu tombol "Ekspor" ber-menu (UiExportMenu); PDF terkunci = item nonaktif + alasan di bawah. -->
             <UiExportMenu :formats="formatEkspor" :disabled="!data" :loading="mengunduh !== null" testid="dokumen-ekspor" @select="(f) => f !== 'csv' && unduh(f)" />
             <p v-if="data && alasanPdfTerkunci" class="max-w-sm text-right text-caption text-v5-text-secondary" data-testid="dokumen-pdf-alasan">{{ alasanPdfTerkunci }}</p>
           </div>
-        </div>
-      </UiCard>
+        </template>
 
-      <!-- CR-288 (B): isian Baperjakat satu kartu ringkas; filter pindah jadi toolbar di kartu tabel; "N pegawai dipilih" di toolbar tabel. -->
-      <UiCard v-if="isBaperjakat" glass title="Isian Dokumen" data-testid="dokumen-baperjakat">
-        <div class="grid gap-4 md:grid-cols-2">
-          <UiTextField
-            v-model="bap.judul"
-            label="Judul"
-            name="judul"
-            required
-            :max-chars="BAPERJAKAT_JUDUL_MAKS"
-            :state="bapErrors.judul ? 'error' : 'default'"
-            :help-text="bapErrors.judul ?? `Maks. ${BAPERJAKAT_JUDUL_MAKS} karakter`"
-          />
-          <UiTextField v-model="bap.subjudul" label="Subjudul" name="subjudul" :max-chars="BAPERJAKAT_JUDUL_MAKS" :help-text="`Opsional, maks. ${BAPERJAKAT_JUDUL_MAKS} karakter`" />
-          <UiTextarea
-            v-model="bap.teks"
-            class="md:col-span-2"
-            label="Teks"
-            name="teks"
-            :rows="2"
-            :max-chars="BAPERJAKAT_TEKS_MAKS"
-            testid="dokumen-bap-teks"
-          />
-        </div>
-      </UiCard>
+        <!-- CR-288 (B): isian Baperjakat ringkas di atas filter; "N pegawai dipilih" di toolbar tabel. -->
+        <section v-if="isBaperjakat" class="mb-4 shrink-0 border-y border-v5-border-subtle px-5 py-4" aria-labelledby="dokumen-isian-judul" data-testid="dokumen-baperjakat">
+          <h2 id="dokumen-isian-judul" class="mb-3 text-[0.875rem] font-semibold leading-5 text-v5-text">Isian Dokumen</h2>
+          <div class="grid gap-4 md:grid-cols-2">
+            <UiTextField
+              v-model="bap.judul"
+              label="Judul"
+              name="judul"
+              required
+              :max-chars="BAPERJAKAT_JUDUL_MAKS"
+              :state="bapErrors.judul ? 'error' : 'default'"
+              :help-text="bapErrors.judul ?? `Maks. ${BAPERJAKAT_JUDUL_MAKS} karakter`"
+            />
+            <UiTextField v-model="bap.subjudul" label="Subjudul" name="subjudul" :max-chars="BAPERJAKAT_JUDUL_MAKS" :help-text="`Opsional, maks. ${BAPERJAKAT_JUDUL_MAKS} karakter`" />
+            <UiTextarea
+              v-model="bap.teks"
+              class="md:col-span-2"
+              label="Teks"
+              name="teks"
+              :rows="2"
+              :max-chars="BAPERJAKAT_TEKS_MAKS"
+              testid="dokumen-bap-teks"
+            />
+          </div>
+        </section>
 
-      <UiCard :title="`Tabel ${judul}`" :subtitle="isBaperjakat ? 'Daftar pegawai aktif; centang pegawai yang dimasukkan ke dokumen' : hanyaXlsx ? '' : 'Kolom lengkap tersedia di XLSX'" glass flush fill>
         <!-- CR-390: pesan pemilihan pegawai tampil di kartu tabel, dekat centangnya. -->
         <!-- Pembungkus sendiri: fokusGalat menggulir ke pesan ini, tidak memfokuskan filter di kartu yang sama. -->
         <div v-if="bapErrors.nip" class="shrink-0 px-5 pb-3">
           <p role="alert" class="text-caption text-danger" data-testid="dokumen-bap-nip-galat">{{ bapErrors.nip }}</p>
         </div>
-        <div class="flex min-h-0 flex-1 flex-col gap-4 pb-5">
+        <div class="flex min-h-0 flex-1 flex-col gap-3 pb-4">
           <!-- CR-288: filter jadi toolbar tabel (kartu "Filter" terpisah dihapus; hemat tinggi, hierarki satu kartu). -->
           <div class="shrink-0 px-5">
             <!-- CR-271: items-end — kotak cari (label sr-only) sejajar dasar kotak isian berlabel terlihat. -->
@@ -401,14 +417,14 @@ async function onAksi(key: string, row: DokumenItem): Promise<void> {
           </div>
           <div class="table-fill scrollbar-slim overflow-x-auto">
             <!-- CR-288 (A): garis header = bayangan inset pada <th> (bukan border <tr> collapse yang tidak ikut sticky → teks baris tampak di atas header). -->
-            <table class="tabel-rapat w-full min-w-[48rem] border-collapse text-left text-body1" data-testid="dokumen-table">
+            <table class="tabel-rapat tabel-padat w-full min-w-[48rem] border-collapse text-left text-body1" data-testid="dokumen-table">
               <thead>
                 <tr class="bg-slate-100/80 text-caption font-medium text-v5-text-muted">
                   <th v-if="isBaperjakat" scope="col" :class="TH_GARIS" class="w-10">
                     <UiCheckbox :model-value="semuaHalamanTerpilih" label="Pilih semua di halaman ini" label-sr-only data-testid="dokumen-pilih-halaman" @update:model-value="pilihHalaman" />
                   </th>
                   <th scope="col" :class="TH_GARIS">No</th>
-                  <th v-for="k in kolom" :key="k.key" scope="col" class="whitespace-nowrap" :class="TH_GARIS">{{ k.label }}</th>
+                  <th v-for="k in kolom" :key="k.key" scope="col" class="max-lg:whitespace-nowrap" :class="TH_GARIS">{{ k.label }}</th>
                   <th scope="col" class="text-right" :class="TH_GARIS">Aksi</th>
                 </tr>
               </thead>
@@ -426,7 +442,7 @@ async function onAksi(key: string, row: DokumenItem): Promise<void> {
                   <td class="px-5 py-3 tabular-nums">{{ row.no }}</td>
                   <!-- CR-227 R1: teks multi-baris (Alamat Struktural memakai "
 ") ditampilkan per baris. -->
-                  <td v-for="k in kolom" :key="k.key" class="whitespace-pre-line px-5 py-3 text-v5-text" :class="k.key === 'nama' ? 'min-w-[11rem]' : ''">{{ row[k.key] || '—' }}</td>
+                  <td v-for="k in kolom" :key="k.key" class="whitespace-pre-line px-5 py-3 text-v5-text" :class="KELAS_KOLOM[k.key]">{{ row[k.key] || '—' }}</td>
                   <td class="px-5 py-3 text-right">
                     <UiIconButton v-if="row.boleh_drh !== false" :icon="FileText" :label="`Lihat DRH ${row.nama}`" :testid="`dokumen-drh-${row.nip}`" @click="onAksi('drh', row)" />
                   </td>

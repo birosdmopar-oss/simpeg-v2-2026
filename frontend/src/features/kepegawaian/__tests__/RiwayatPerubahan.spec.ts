@@ -137,6 +137,8 @@ describe('RiwayatPerubahanTab', () => {
 
     expect(baris(5).text()).toContain('Agama: Contoh A → Contoh B')
     expect(baris(5).get('[data-kolom="oleh"]').text()).toBe('Diubah langsung oleh Super Admin')
+    // CR-395 (K-31): label tidak melewati tepi kartu di HP.
+    expect(baris(5).get('[data-kolom="oleh"]').classes()).toContain('max-sm:flex')
 
     expect(baris(4).findAll('li').map((l) => l.text())).toEqual(['NIK diubah', 'No. HP: 0812****00 → 0813****11', 'Gelar Belakang: — → S.Kom.'])
     // Putusan Horii R1: kolom Oleh = peran saja (nama pelaku tidak tampil).

@@ -2,6 +2,7 @@
  * Kelola berita (persetujuan hanya role 1), DIBO (aksi status), dan master sederhana (urutan). Service di-mock;
  * dialog form di-stub. Aksi dibaca dari menu ⋮ yang dibuka.
  */
+import { barisMenurutKolom, siapkanLayarSempit } from '@/test/layarSempit'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -284,4 +285,32 @@ describe('Kelola teks — kosong tidak tampil sebelum data dimuat (CR-267)', () 
       w.unmount()
     })
   }
+})
+
+describe('BeritaKelolaView — HP (CR-395, K-31)', () => {
+  const sempit = siapkanLayarSempit()
+  const ditolak = { id: '5', judul: 'Berita A', kategori: 'Umum', id_kategori: '1', penulis: 'Budi', publish_at: '2026-11-01', status: '2', alasan: 'Judul kurang jelas' }
+
+  it('Status beserta alasan tepat sesudah Judul di bawah 1024 px dan Aksi menempel di kanan; urutan desktop tetap', async () => {
+    s.berita.list.mockResolvedValue({ items: [ditolak], total: 1 })
+    sempit()
+    const hp = await pasang(BeritaKelolaView, 1)
+    const baris = hp.get('[data-testid="konten-berita-row-5"]')
+    const a = barisMenurutKolom(hp.element, baris.element)
+    expect(a.judul).toEqual(['Judul', 'Status', 'Kategori', 'Penulis', 'Terbit', 'Aksi'])
+    expect(a.isi.Status).toContain('Alasan: Judul kurang jelas')
+    expect(a.isi.Kategori).toBe('Umum')
+    expect(hp.findAll('thead th').at(-1)!.classes()).toEqual(expect.arrayContaining(['sticky', 'right-0']))
+    expect(baris.findAll('td').at(-1)!.classes()).toEqual(expect.arrayContaining(['sticky', 'right-0']))
+    // Wadah gulir tanpa padding: isi tabel tidak boleh terlihat di kanan kolom Aksi (CR-388).
+    expect(hp.get('[data-testid="konten-berita-table-scroll"]').classes().some((c) => c.startsWith('px-'))).toBe(false)
+    hp.unmount()
+
+    vi.unstubAllGlobals()
+    const lap = await pasang(BeritaKelolaView, 1)
+    const b = barisMenurutKolom(lap.element, lap.get('[data-testid="konten-berita-row-5"]').element)
+    expect(b.judul).toEqual(['Judul', 'Kategori', 'Penulis', 'Terbit', 'Status', 'Aksi'])
+    expect(b.isi.Status).toContain('Alasan: Judul kurang jelas')
+    lap.unmount()
+  })
 })

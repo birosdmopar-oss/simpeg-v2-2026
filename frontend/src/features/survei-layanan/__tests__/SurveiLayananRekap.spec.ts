@@ -38,6 +38,8 @@ describe('SurveiLayananRekapView', () => {
     expect(q('[data-testid="skl-ringkasan-1"]')!.textContent).toContain('4.3')
     expect(q('[data-testid="skl-ringkasan-2"]')!.textContent).toContain('—')
     expect(q('[data-testid="skl-rekap"] thead')!.textContent).not.toContain('Aksi')
+    // CR-395 (U-31): semua kolom muat di laptop 1366 px.
+    expect(q('[data-testid="skl-rekap"] table.tabel-rapat, table.tabel-rapat[data-testid="skl-rekap"]')).not.toBeNull()
     expect(q('[data-testid="skl-row-1"] img')).toBeNull()
     expect(q('[data-testid="skl-row-1"]')!.textContent).toContain('<img src=x>')
     expect(q('[data-testid="skl-row-1"]')!.textContent).toContain('5 — Sangat Memuaskan')

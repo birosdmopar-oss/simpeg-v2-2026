@@ -1090,3 +1090,18 @@ it('CR-378 (O-66): data terakhir di halaman 2 hilang → panel mundur ke halaman
   await flushPromises()
   expect(w.findAll('tbody tr')).toHaveLength(5)
 })
+
+describe('RiwayatListSection — riwayat berkolom banyak (CR-395, U-31)', () => {
+  const kolom = (n: number) => [...uji.columns.slice(0, 1), ...Array.from({ length: n - 2 }, (_, i) => ({ key: `k${i}`, label: `Kolom ${i}` })), { key: 'no_sk', label: 'No. SK' }]
+
+  it('mulai 8 kolom tabel dipadatkan, di bawah itu tidak; No. SK hanya turun baris sesudah garis miring dan teksnya utuh', async () => {
+    svc.list.mockResolvedValue([{ id: 1, status: 1, no_sk: 'KP.648/SK/2010' }] as never)
+    const banyak = await mountTab({}, { ...uji, columns: kolom(8) })
+    expect(banyak.get('[data-testid="riwayat-table"]').classes()).toContain('tabel-padat')
+    const sk = banyak.findAll('[data-testid="riwayat-table"] tbody td')[7]!
+    expect(sk.text()).toBe('KP.648/SK/2010')
+    expect(sk.findAll('wbr')).toHaveLength(2)
+    const sedikit = await mountTab({}, { ...uji, columns: kolom(7) })
+    expect(sedikit.get('[data-testid="riwayat-table"]').classes()).not.toContain('tabel-padat')
+  })
+})

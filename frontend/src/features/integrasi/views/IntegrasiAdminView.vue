@@ -15,6 +15,7 @@ import { Eye, RefreshCw } from 'lucide-vue-next'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
+import { useIsDesktop } from '@/shared/composables/useIsDesktop'
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
 import { UiBadge, UiButton, UiCard, UiIconButton, UiPagination, UiSelect, UiStateMessage, UiTableSkeleton, UiTextField, tipeStateGalat, useToast } from '@/shared/ui'
 
@@ -156,6 +157,8 @@ onMounted(() => {
   void load()
 })
 
+/** CR-395 (K-31): di bawah 1024 px kolom Status pindah ke depan, terlihat tanpa menggeser tabel; desktop urutannya tetap. */
+const isDesktop = useIsDesktop()
 const TH = 'whitespace-nowrap px-4 py-3 text-[0.75rem] font-semibold uppercase leading-5 tracking-[0.4px] text-v5-text-muted'
 </script>
 
@@ -243,16 +246,17 @@ const TH = 'whitespace-nowrap px-4 py-3 text-[0.75rem] font-semibold uppercase l
         <UiStateMessage :type="adaFilter ? 'no-result' : 'no-data'" description="Belum ada log integrasi yang cocok." />
       </div>
       <div v-else ref="tableScroller" class="table-fill overflow-x-auto bg-white" data-testid="integrasi-log-table-scroll" @scroll.passive="updateActionsShadow">
-        <table class="min-w-full text-[0.875rem] leading-5">
+        <table class="tabel-rapat min-w-full text-[0.875rem] leading-5">
           <thead class="text-left">
             <tr class="border-b border-v5-border-subtle">
               <th :class="TH">Waktu (WIB)</th>
               <th :class="TH">Layanan</th>
+              <th v-if="!isDesktop" :class="TH">Status</th>
               <th :class="TH">Arah</th>
               <th :class="TH">Operasi</th>
               <th :class="TH">HTTP</th>
               <th :class="TH">Kode</th>
-              <th :class="TH">Status</th>
+              <th v-if="isDesktop" :class="TH">Status</th>
               <th :class="[TH, 'sticky right-0 z-30 bg-slate-50 text-right', { 'shadow-sticky-end': actionsShadow }]">Aksi</th>
             </tr>
           </thead>
@@ -263,13 +267,16 @@ const TH = 'whitespace-nowrap px-4 py-3 text-[0.75rem] font-semibold uppercase l
               class="group hover:bg-slate-50"
               :data-testid="`integrasi-log-row-${row.id_integrasi_log}`"
             >
-              <td class="whitespace-nowrap px-4 py-4 text-v5-text">{{ waktu(row) }}</td>
+              <td class="whitespace-nowrap px-4 py-4 text-v5-text max-sm:whitespace-normal">{{ waktu(row) }}</td>
               <td class="px-4 py-4 font-medium text-v5-text">{{ labelLayanan(row.layanan) }}</td>
+              <td v-if="!isDesktop" class="px-4 py-4">
+                <UiBadge :tone="row.status === 1 ? 'success' : 'danger'" dot>{{ LABEL_STATUS[row.status] ?? row.status }}</UiBadge>
+              </td>
               <td class="px-4 py-4 text-v5-text-secondary">{{ LABEL_ARAH[row.arah] ?? row.arah }}</td>
               <td class="px-4 py-4 text-v5-text-secondary">{{ row.operasi }}</td>
               <td class="px-4 py-4 text-v5-text-secondary">{{ http(row) }}</td>
               <td class="px-4 py-4 text-v5-text-secondary">{{ row.kode ?? '—' }}</td>
-              <td class="px-4 py-4">
+              <td v-if="isDesktop" class="px-4 py-4">
                 <UiBadge :tone="row.status === 1 ? 'success' : 'danger'" dot>{{ LABEL_STATUS[row.status] ?? row.status }}</UiBadge>
               </td>
               <td class="sticky right-0 z-10 bg-white px-4 py-4 text-right group-hover:bg-slate-50" :class="{ 'shadow-sticky-end': actionsShadow }">

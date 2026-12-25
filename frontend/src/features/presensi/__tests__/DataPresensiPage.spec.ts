@@ -104,6 +104,8 @@ describe('DataPresensiPage', () => {
     server(false)
     const { wrapper, router } = await mountPage()
     expect(testid('data-presensi-pegawai-199001012020011001')?.textContent).toContain('Budi Santoso')
+    // CR-395 (U-40): di bawah lg baris berlatar sama dengan kolom Aksi yang menempel.
+    expect(testid('data-presensi-pegawai')?.classList).toContain('max-lg:bg-white')
     expect(testid('data-presensi-tambah')).toBeNull()
 
     await selectRowAction(wrapper, 'presensi-pegawai-actions-199001012020011001', 'lihat')
