@@ -5,7 +5,7 @@
  *
  * CR-341 (V5 Fase 7, Flow 38 B-07: default `3022:190174`, Menu Aksi `3022:191052`, Memuat `3022:191973`, Kosong
  * `3022:192746`, Konfirmasi Hapus `3022:196354`): kartu kaca pola Kelola Popup (judul + Tambah di kepala kartu, deskripsi +
- * filter Status berlabel di badan), skeleton, `UiStateMessage` kosong/galat, paginasi seperti frame.
+ * filter Status berlabel di badan), skeleton, `UiStateMessage` kosong/galat, paginasi seperti frame. Kolom Aksi menempel di kanan (CR-402).
  */
 import { Pencil, Plus, Power, PowerOff, RotateCcw, RotateCw, Trash2 } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
@@ -204,7 +204,7 @@ const TD = 'px-4 py-4'
           </UiStateMessage>
         </div>
       </div>
-      <div v-else class="table-fill overflow-x-auto px-5" data-testid="konten-dibo-table-scroll">
+      <div v-else class="table-fill mx-5 overflow-x-auto" data-testid="konten-dibo-table-scroll">
         <table class="min-w-full text-[0.8125rem] leading-5">
           <thead class="text-left">
             <tr>
@@ -214,7 +214,7 @@ const TD = 'px-4 py-4'
               <th :class="TH">Jenis</th>
               <th :class="TH">Berkas</th>
               <th :class="TH">Status</th>
-              <th :class="[TH, 'text-right']">Aksi</th>
+              <th :class="[TH, 'sticky right-0 text-right']">Aksi</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-v5-border-subtle">
@@ -229,7 +229,7 @@ const TD = 'px-4 py-4'
                   {{ LABEL[row.status] }}
                 </span>
               </td>
-              <td :class="[TD, 'text-right']">
+              <td :class="[TD, 'sticky right-0 text-right']">
                 <RowActionsMenu
                   :actions="rowActions(row)"
                   :label="`Aksi untuk kamus kepegawaian ${row.nomor}`"

@@ -67,18 +67,24 @@ function bungkus(awalan: string, akhiran: string, contoh: string): void {
   void ganti(s, e, `${awalan}${dipilih}${akhiran}`, awalan.length, awalan.length + dipilih.length)
 }
 
-/** `lewatiKosong` (CR-401): baris kosong di antara paragraf terpilih tidak ikut ditandai (subjudul, kutipan). */
-function awaliBaris(contoh: string, awalan: (i: number) => string, lewatiKosong = false): void {
+/**
+ * Baris kosong di antara paragraf terpilih tidak ikut ditandai (CR-401). `rapat` (CR-402, daftar): baris kosong di antara
+ * butir dibuang supaya tetap satu daftar bernomor urut; yang di tepi pilihan dibiarkan agar tidak menyatu dengan teks lain.
+ */
+function awaliBaris(contoh: string, awalan: (i: number) => string, rapat = false): void {
   const el = area.value
   if (!el || props.disabled) return
   const awalBaris = teks.value.lastIndexOf('\n', el.selectionStart - 1) + 1
   const akhirIdx = teks.value.indexOf('\n', el.selectionEnd)
   const akhirBaris = akhirIdx === -1 ? teks.value.length : akhirIdx
   const pilihan = teks.value.slice(awalBaris, akhirBaris)
-  const bagian = pilihan === '' || (lewatiKosong && pilihan.trim() === '') ? contoh + pilihan : pilihan
-  const hasil = bagian
-    .split('\n')
-    .map((l, i) => (lewatiKosong && l.trim() === '' ? l : awalan(i) + l.replace(/^(- |\d+\. |## |> )/, '')))
+  const baris = (pilihan.trim() === '' ? contoh + pilihan : pilihan).split('\n')
+  const berisi = baris.map((l) => l.trim() !== '')
+  const [awal, akhir] = [berisi.indexOf(true), berisi.lastIndexOf(true)]
+  let urut = 0
+  const hasil = baris
+    .filter((_, i) => !rapat || berisi[i] || i < awal || i > akhir)
+    .map((l) => (l.trim() === '' ? l : awalan(urut++) + l.replace(/^(- |\d+\. |## |> )/, '')))
     .join('\n')
   void ganti(awalBaris, akhirBaris, hasil, 0, hasil.length)
 }
@@ -94,12 +100,12 @@ function tautan(): void {
 }
 
 const aksi: { kode: string; label: string; ikon: Component; pisah?: boolean; jalan: () => void }[] = [
-  { kode: 'subjudul', label: 'Subjudul', ikon: Heading, jalan: () => awaliBaris('Subjudul', () => '## ', true) },
+  { kode: 'subjudul', label: 'Subjudul', ikon: Heading, jalan: () => awaliBaris('Subjudul', () => '## ') },
   { kode: 'tebal', pisah: true, label: 'Tebal', ikon: Bold, jalan: () => bungkus('**', '**', 'teks tebal') },
   { kode: 'miring', label: 'Miring', ikon: Italic, jalan: () => bungkus('*', '*', 'teks miring') },
-  { kode: 'kutipan', pisah: true, label: 'Kutipan', ikon: Quote, jalan: () => awaliBaris('kutipan', () => '> ', true) },
-  { kode: 'daftar', label: 'Daftar', ikon: List, jalan: () => awaliBaris('butir', () => '- ') },
-  { kode: 'daftar-nomor', label: 'Daftar bernomor', ikon: ListOrdered, jalan: () => awaliBaris('butir', (i) => `${i + 1}. `) },
+  { kode: 'kutipan', pisah: true, label: 'Kutipan', ikon: Quote, jalan: () => awaliBaris('kutipan', () => '> ') },
+  { kode: 'daftar', label: 'Daftar', ikon: List, jalan: () => awaliBaris('butir', () => '- ', true) },
+  { kode: 'daftar-nomor', label: 'Daftar bernomor', ikon: ListOrdered, jalan: () => awaliBaris('butir', (i) => `${i + 1}. `, true) },
   { kode: 'tautan', pisah: true, label: 'Tautan', ikon: Link2, jalan: tautan },
 ]
 </script>

@@ -175,6 +175,15 @@ describe('Kelola Berita (B-03)', () => {
 })
 
 describe('Kelola Kamus Kepegawaian (B-07)', () => {
+  it('kolom Aksi menempel di kanan; wadah tabel tanpa padding (CR-402)', async () => {
+    s.dibo.list.mockResolvedValueOnce({ items: [{ id: '3', nomor: '1', tahun: '2026', tentang: 'T', jenis: 'J', berkas: [], status: '1' }], total: 1 })
+    const w = await pasang(DiboKelolaView)
+    expect(w.findAll('th').at(-1)!.classes()).toEqual(expect.arrayContaining(['sticky', 'right-0']))
+    expect(w.get('[data-testid="konten-dibo-row-3"]').findAll('td').at(-1)!.classes()).toEqual(expect.arrayContaining(['sticky', 'right-0']))
+    expect(w.get('[data-testid="konten-dibo-table-scroll"]').classes()).not.toContain('px-5')
+    w.unmount()
+  })
+
   it('galat → State Message galat + Coba lagi; kosong → no-data + Tambah', async () => {
     s.dibo.list.mockRejectedValueOnce(new Error('x'))
     const w = await pasang(DiboKelolaView)

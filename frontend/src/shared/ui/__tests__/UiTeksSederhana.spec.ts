@@ -162,6 +162,30 @@ describe('UiTeksSederhana', () => {
     w.unmount()
   })
 
+  it('Daftar dan Daftar bernomor merapatkan baris kosong menjadi satu daftar (CR-402)', async () => {
+    const w = pasang({ modelValue: '<p>satu</p><p>dua</p><p>tiga</p>' })
+    const area = w.get('textarea').element
+    const pilihSemua = () => area.setSelectionRange(0, area.value.length)
+    pilihSemua()
+    await w.get('[data-aksi="daftar-nomor"]').trigger('click')
+    expect(area.value).toBe('1. satu\n2. dua\n3. tiga')
+    expect(w.emitted('update:modelValue')?.at(-1)).toEqual(['<ol><li>satu</li><li>dua</li><li>tiga</li></ol>'])
+    pilihSemua()
+    await w.get('[data-aksi="daftar"]').trigger('click')
+    expect(w.emitted('update:modelValue')?.at(-1)).toEqual(['<ul><li>satu</li><li>dua</li><li>tiga</li></ul>'])
+
+    // Baris kosong di tepi pilihan tetap ada, jadi daftar tidak menyatu dengan paragraf sesudahnya.
+    await w.get('textarea').setValue('satu\n\ndua\n\nakhir')
+    area.setSelectionRange(0, 10)
+    await w.get('[data-aksi="daftar"]').trigger('click')
+    expect(w.emitted('update:modelValue')?.at(-1)).toEqual(['<ul><li>satu</li><li>dua</li></ul><p>akhir</p>'])
+
+    await w.get('textarea').setValue('')
+    await w.get('[data-aksi="daftar-nomor"]').trigger('click')
+    expect(area.value).toBe('1. butir')
+    w.unmount()
+  })
+
   it('disabled mematikan toolbar dan textarea; invalid menandai aria-invalid', () => {
     const w = pasang({ disabled: true, invalid: true, describedBy: 'err' })
     expect(w.get('textarea').attributes('disabled')).toBeDefined()
