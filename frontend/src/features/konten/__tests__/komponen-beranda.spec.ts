@@ -260,7 +260,7 @@ describe('BeritaTerbaruWidget', () => {
   it('limit bawaan 5, judul bawaan, tautan memakai nama route, tanggal WIB', async () => {
     lupakanSemuaSimpanan() // CR-323: sesi baru (data Beranda tersimpan per sesi)
     beritaTerbaru.mockResolvedValueOnce([
-      { id: '7', judul: 'Judul A', ringkasan: '', kategori: 'Diklat', tanggal: '2026-11-10T17:30:00Z', foto_url: null },
+      { id: '7', judul: 'Judul A', ringkasan: '', kategori: 'Diklat', penulis: '', tanggal: '2026-11-10T17:30:00Z', foto_url: null },
     ])
     const w = mount(BeritaTerbaruWidget, { global })
     await flushPromises()
@@ -277,7 +277,7 @@ describe('BeritaTerbaruWidget', () => {
   it('props limit dan judul diteruskan', async () => {
     lupakanSemuaSimpanan() // CR-323: sesi baru (data Beranda tersimpan per sesi)
     beritaTerbaru.mockResolvedValueOnce([
-      { id: '1', judul: 'X', ringkasan: '', kategori: '', tanggal: null, foto_url: null },
+      { id: '1', judul: 'X', ringkasan: '', kategori: '', penulis: '', tanggal: null, foto_url: null },
     ])
     const w = mount(BeritaTerbaruWidget, { global, props: { limit: 3, judul: 'Kabar' } })
     await flushPromises()

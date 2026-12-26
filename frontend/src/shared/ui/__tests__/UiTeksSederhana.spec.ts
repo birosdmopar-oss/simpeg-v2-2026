@@ -27,6 +27,15 @@ describe('markupKeHtml', () => {
     expect(markupKeHtml('[surel](mailto:a@contoh.test)')).toContain('<a href="mailto:a@contoh.test">')
   })
 
+  it('subjudul dan kutipan, juga tanpa baris kosong di antaranya (CR-398)', () => {
+    expect(markupKeHtml('## Ketentuan **baru**\nIsi\n> kutip satu\n> kutip dua\nAkhir')).toBe(
+      '<h2>Ketentuan <strong>baru</strong></h2><p>Isi</p><blockquote>kutip satu<br>kutip dua</blockquote><p>Akhir</p>',
+    )
+    expect(markupKeHtml('## A\n## B')).toBe('<h2>A</h2><h2>B</h2>')
+    expect(markupKeHtml('> <img src=x onerror=y>')).toBe('<blockquote>&lt;img src=x onerror=y&gt;</blockquote>')
+    expect(markupKeHtml('##tanpa spasi')).toBe('<p>##tanpa spasi</p>')
+  })
+
   it('kosong → kosong', () => {
     expect(markupKeHtml('   \n\n ')).toBe('')
   })
@@ -38,6 +47,15 @@ describe('htmlKeMarkup & bersihkanHtml', () => {
     const md = htmlKeMarkup(html)
     expect(md).toBe('Halo **dunia**\n\n- satu\n- dua\n\n[tautan](https://contoh.test)')
     expect(markupKeHtml(md)).toBe(html)
+  })
+
+  it('bolak-balik subjudul dan kutipan; paragraf di dalam kutipan menjadi baris (CR-398)', () => {
+    const html = '<p>Awal</p><h2>Judul</h2><blockquote>satu<br>dua</blockquote><ul><li>a</li></ul>'
+    const md = htmlKeMarkup(html)
+    expect(md).toBe('Awal\n\n## Judul\n\n> satu\n> dua\n\n- a')
+    expect(markupKeHtml(md)).toBe(html)
+    expect(htmlKeMarkup('<blockquote><p>satu</p><p>dua</p></blockquote><h2> </h2>')).toBe('> satu\n> dua')
+    expect(bersihkanHtml('<h2 onclick="x()">J</h2><blockquote style="a" cite="javascript:x">K</blockquote>')).toBe('<h2>J</h2><blockquote>K</blockquote>')
   })
 
   it('bersihkanHtml membuang script/atribut/tag di luar whitelist dan tautan berbahaya, mempertahankan teks', () => {
@@ -72,7 +90,7 @@ describe('UiTeksSederhana', () => {
     const area = w.get('textarea')
     expect(w.get(`label[for="${area.attributes('id')}"]`).text()).toBe('Isi berita')
     expect(w.get('[role="toolbar"]').attributes('aria-label')).toBe('Format Isi berita')
-    expect(w.findAll('button').map((b) => b.attributes('aria-label'))).toEqual(['Tebal', 'Miring', 'Daftar', 'Daftar bernomor', 'Tautan'])
+    expect(w.findAll('button').map((b) => b.attributes('aria-label'))).toEqual(['Subjudul', 'Tebal', 'Miring', 'Kutipan', 'Daftar', 'Daftar bernomor', 'Tautan'])
     w.unmount()
   })
 
@@ -107,6 +125,18 @@ describe('UiTeksSederhana', () => {
     area.setSelectionRange(0, 5)
     await w.get('[data-aksi="tautan"]').trigger('click')
     expect(area.value).toBe('[situs](https://)')
+    w.unmount()
+  })
+
+  it('tombol Subjudul dan Kutipan mengawali baris dan saling menggantikan (CR-398)', async () => {
+    const w = pasang({ modelValue: '<p>kata</p>' })
+    const area = w.get('textarea').element
+    area.setSelectionRange(0, 0)
+    await w.get('[data-aksi="subjudul"]').trigger('click')
+    expect(w.emitted('update:modelValue')?.at(-1)).toEqual(['<h2>kata</h2>'])
+    await w.get('[data-aksi="kutipan"]').trigger('click')
+    expect(area.value).toBe('> kata')
+    expect(w.emitted('update:modelValue')?.at(-1)).toEqual(['<blockquote>kata</blockquote>'])
     w.unmount()
   })
 

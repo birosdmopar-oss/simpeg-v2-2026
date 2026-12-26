@@ -266,6 +266,25 @@ final class BeritaServiceTest extends DatabaseTestCase
         $this->assertSame(0, $svc->portal($this->pegawaiA, ['q' => '%'])['total'], 'wildcard dicari sebagai karakter biasa');
     }
 
+    public function testPenulisAsalDanRingkasanUntukPortalDanDetail(): void
+    {
+        $svc    = $this->service();
+        $pusat  = $svc->buat($this->admin, $this->input(['isi' => '<h2>Sub</h2><p>Isi berita</p>']));
+        $satker = $svc->buat($this->satker3A, $this->input(['id_kategori' => $this->kategoriAp]));
+        $asal   = $this->db->table('news')->where('id_news', $satker['id'])->get()->getRow()->id_satker_creator;
+
+        $this->assertSame(['', 'Sub Isi berita'], [$pusat['asal'], $pusat['ringkasan']]);
+        $this->assertSame((string) $this->db->table('satker')->where('id_satker', $asal)->get()->getRow()->satker, $satker['asal']);
+        $this->assertNotSame('', $satker['asal']);
+
+        // Pembuat tanpa satker → nama unit.
+        $this->db->table('news')->where('id_news', $satker['id'])->update(['id_satker_creator' => null, 'id_unit_creator' => $this->unitA]);
+        $this->assertSame((string) $this->db->table('unit')->where('id_unit', $this->unitA)->get()->getRow()->unit, $svc->detail($this->admin, $satker['id'])['asal']);
+
+        $this->assertSame($pusat['penulis'], $svc->portal($this->pegawaiA, [])['items'][0]['penulis']);
+        $this->assertNotSame('', $pusat['penulis']);
+    }
+
     public function testRole3MenungguPersetujuanLaluDisetujui(): void
     {
         $svc = $this->service();

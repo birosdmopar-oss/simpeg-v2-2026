@@ -125,6 +125,7 @@ final class BeritaService
                 'judul'     => (string) $r['title'],
                 'ringkasan' => SanitasiBerita::ringkasan((string) $r['news']),
                 'kategori'  => (string) ($r['category'] ?? ''),
+                'penulis'   => (string) ($r['penulis'] ?? ''),
                 'tanggal'   => $this->iso((string) $r['publish_at']),
                 'foto_url'  => null,
             ], $rows),
@@ -209,6 +210,8 @@ final class BeritaService
             'kategori'    => (string) ($r['category'] ?? ''),
             'id_kategori' => $r['id_news_category'] !== null ? (int) $r['id_news_category'] : null,
             'penulis'     => (string) ($r['penulis'] ?? ''),
+            'asal'        => $this->asalPembuat($r),
+            'ringkasan'   => SanitasiBerita::ringkasan((string) $r['news']),
             'tanggal'     => $this->iso((string) $r['publish_at']),
             'publish_at'  => (new DateTimeImmutable((string) $r['publish_at'], new DateTimeZone('UTC')))->setTimezone($zona)->format('Y-m-d'),
             'foto_url'    => null,
@@ -479,7 +482,7 @@ final class BeritaService
     /**
      * @param array<string, mixed> $r
      *
-     * @return array{nama: string, tipe: string, url: string}|null
+     * @return array{nama: string, tipe: string, url: string, ukuran: int|null}|null
      */
     private function infoLampiran(array $r): ?array
     {
@@ -492,10 +495,30 @@ final class BeritaService
         $ext = NamaBerkas::ekstensi($kunci);
 
         return [
-            'nama' => 'lampiran-berita-' . $r['id_news'] . '.' . $ext,
-            'tipe' => PenyimpananLampiran::MIME[$ext] ?? 'application/octet-stream',
-            'url'  => '/konten/berita/' . $r['id_news'] . '/lampiran',
+            'nama'   => 'lampiran-berita-' . $r['id_news'] . '.' . $ext,
+            'tipe'   => PenyimpananLampiran::MIME[$ext] ?? 'application/octet-stream',
+            'url'    => '/konten/berita/' . $r['id_news'] . '/lampiran',
+            'ukuran' => $this->lampiran->ukuran($kunci),
         ];
+    }
+
+    /**
+     * Nama satker (atau unit) pembuat berita untuk baris penulis di detail (CR-398). Berita admin pusat tidak punya asal → ''.
+     *
+     * @param array<string, mixed> $r
+     */
+    private function asalPembuat(array $r): string
+    {
+        foreach (['satker', 'unit'] as $jenis) {
+            $id    = (int) ($r["id_{$jenis}_creator"] ?? 0);
+            $baris = $id > 0 ? $this->db->table($jenis)->select($jenis)->where("id_{$jenis}", $id)->get()->getRowArray() : null;
+
+            if (is_array($baris) && (string) $baris[$jenis] !== '') {
+                return (string) $baris[$jenis];
+            }
+        }
+
+        return '';
     }
 
     private function simpanLampiran(?UploadedFile $berkas): ?string

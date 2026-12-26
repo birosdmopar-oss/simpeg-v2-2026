@@ -103,7 +103,7 @@ afterEach(() => {
 
 describe('HomeView — konten Jalur A (M3, ACTIVE_PHASE 7)', () => {
   const gambar = (id: string) => ({ id, gambar_url: `/g/${id}.png`, url: null, keterangan: `Ket ${id}` })
-  const berita = { id: '7', judul: 'Berita Uji', ringkasan: '', kategori: 'Umum', tanggal: null, foto_url: null }
+  const berita = { id: '7', judul: 'Berita Uji', ringkasan: '', kategori: 'Umum', penulis: '', tanggal: null, foto_url: null }
 
   it.each([Role.SUPER_ADMIN, Role.ADMIN_SATKER, Role.PEGAWAI, Role.PTT, Role.PPPK])('role %i: banner + sapaan + berita terbaru', async (role) => {
     vi.mocked(berandaService.ringkasan).mockResolvedValue(ADMIN.includes(role) ? admin() : pegawai())

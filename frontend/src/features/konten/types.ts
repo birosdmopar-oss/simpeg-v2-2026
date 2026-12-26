@@ -24,6 +24,7 @@ export interface BeritaRingkasApi {
   judul: string
   ringkasan?: string | null
   kategori?: string | null
+  penulis?: string | null
   /** ISO 8601 (waktu terbit). */
   tanggal?: string | null
   foto_url?: string | null
@@ -48,6 +49,7 @@ export interface BeritaRingkas {
   judul: string
   ringkasan: string
   kategori: string
+  penulis: string
   tanggal: string | null
   foto_url: string | null
 }
@@ -153,6 +155,8 @@ export interface LampiranBerita {
   nama: string
   tipe: string
   url: string
+  /** Byte; null bila berkasnya tidak ditemukan di penyimpanan. */
+  ukuran?: number | null
 }
 
 export interface DiboRowApi {
@@ -215,6 +219,10 @@ export interface BeritaDetailApi {
   judul: string
   kategori?: string | null
   penulis?: string | null
+  /** Satker/unit pembuat; kosong untuk berita admin pusat. */
+  asal?: string | null
+  /** Potongan teks polos isi berita. */
+  ringkasan?: string | null
   tanggal?: string | null
   foto_url?: string | null
   /** HTML terbatas; dibersihkan ulang di FE sebelum ditampilkan. */
@@ -227,6 +235,8 @@ export interface BeritaDetail {
   judul: string
   kategori: string
   penulis: string
+  asal: string
+  ringkasan: string
   tanggal: string | null
   foto_url: string | null
   isi: string

@@ -1,14 +1,15 @@
 /**
  * Teks sederhana (Q7-10, PRD Fase 7 v2.0 §5.5) — format penulisan ringan ⇄ HTML terbatas.
  *
- * HTML yang dihasilkan HANYA memuat `p, br, strong, em, ul, ol, li, a[href]` (whitelist sama dengan server, yang tetap
+ * HTML yang dihasilkan HANYA memuat `p, br, strong, em, ul, ol, li, a[href], h2, blockquote` (whitelist sama dengan server, yang tetap
  * membersihkan ulang dengan HTMLPurifier). Penulisan:
  *   **tebal**   *miring*   [teks](https://alamat)   "- butir" → daftar   "1. butir" → daftar bernomor   baris kosong → paragraf.
+ *   "## subjudul" → h2   "> kutipan" → blockquote (CR-398)
  * Tautan hanya http(s) dan mailto. Fungsi murni (tanpa efek samping); `bersihkanHtml` memakai DOMParser (peramban/jsdom).
  */
 
 const TAUTAN_AMAN = /^(https?:\/\/|mailto:)[^\s"'<>]+$/i
-const TAG_BOLEH = new Set(['P', 'BR', 'STRONG', 'EM', 'UL', 'OL', 'LI', 'A'])
+const TAG_BOLEH = new Set(['P', 'BR', 'STRONG', 'EM', 'UL', 'OL', 'LI', 'A', 'H2', 'BLOCKQUOTE'])
 
 export function adalahTautanAman(url: string): boolean {
   return TAUTAN_AMAN.test(url.trim())
@@ -29,11 +30,28 @@ function inline(raw: string): string {
   return out
 }
 
+const jenisBaris = (l: string): 'judul' | 'kutipan' | 'teks' => (/^## /.test(l) ? 'judul' : /^> /.test(l) ? 'kutipan' : 'teks')
+
+/** Subjudul dan kutipan memisahkan diri dari baris lain walau tanpa baris kosong; subjudul selalu satu baris. */
+function pecahBlok(blok: string): string[] {
+  const hasil: string[] = []
+  let akhir = ''
+  for (const l of blok.split('\n')) {
+    const jenis = jenisBaris(l)
+    if (jenis === akhir && jenis !== 'judul') hasil[hasil.length - 1] += `\n${l}`
+    else hasil.push(l)
+    akhir = jenis
+  }
+  return hasil
+}
+
 export function markupKeHtml(teks: string): string {
-  const blok = teks.replace(/\r\n?/g, '\n').split(/\n{2,}/).map((b) => b.trim()).filter((b) => b !== '')
+  const blok = teks.replace(/\r\n?/g, '\n').split(/\n{2,}/).map((b) => b.trim()).filter((b) => b !== '').flatMap(pecahBlok)
   return blok
     .map((b) => {
       const baris = b.split('\n')
+      if (jenisBaris(b) === 'judul') return `<h2>${inline(b.slice(3))}</h2>`
+      if (jenisBaris(b) === 'kutipan') return `<blockquote>${baris.map((l) => inline(l.slice(2))).join('<br>')}</blockquote>`
       if (baris.every((l) => /^- /.test(l))) {
         return `<ul>${baris.map((l) => `<li>${inline(l.slice(2))}</li>`).join('')}</ul>`
       }
@@ -72,6 +90,14 @@ function ke(node: Node, ctx: { ol: number }): string {
       return `${Array.from(el.children).map((li, i) => `${i + 1}. ${ke(li, ctx).trim()}`).join('\n')}\n\n`
     case 'LI':
       return anak()
+    case 'H2': {
+      const judul = anak().replace(/\s+/g, ' ').trim()
+      return judul === '' ? '' : `\n\n## ${judul}\n\n`
+    }
+    case 'BLOCKQUOTE': {
+      const baris = anak().split('\n').map((l) => l.trim()).filter((l) => l !== '')
+      return baris.length === 0 ? '' : `\n\n${baris.map((l) => `> ${l}`).join('\n')}\n\n`
+    }
     default:
       return anak()
   }

@@ -190,7 +190,7 @@ butir dikunci. Rincian opsi & perbandingan: `Keputusan_Q7_Fase7.md`, `Perbanding
   lampiran terautentikasi. Visibilitas [K]: `status=1 AND publish_at<=NOW()` + target kementerian/unit/satker.
 - Kelola: berita role 1,3 (role 3 → status 0 menunggu, kategori `allow_ap=1`, hanya miliknya); kategori role 1. Persetujuan role 1
   (setuju/tolak + `reason_note`) di halaman kelola berita.
-- Editor teks sederhana (Q7-10): komponen custom `shared/ui` (tanpa pustaka baru) menghasilkan HTML terbatas (`p, br, strong, em, ul, ol, li, a`);
+- Editor teks sederhana (Q7-10): komponen custom `shared/ui` (tanpa pustaka baru) menghasilkan HTML terbatas (`p, br, strong, em, ul, ol, li, a`; sejak CR-398 juga `h2` untuk subjudul dan `blockquote` untuk kutipan, sesuai Figma Flow 49);
   server membersihkan dengan whitelist yang sama; lampiran berkas tetap.
 - `news_flag` (Q7-09): dibuat saat berita terbit untuk target (dihitung, bukan sisip massal tanpa kondisi); reset eksplisit
   `POST konten/berita/dibuka`; `news.show_notif`: 1 saat diproses [V2 sampai D1], 3 saat ditandai dibaca oleh F-08, 2 saat pembuat menghapus [V2].

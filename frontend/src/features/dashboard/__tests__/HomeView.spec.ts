@@ -403,7 +403,7 @@ describe('HomeView — konten Jalur A digerbang fase (ACTIVE_PHASE 6 < FASE_KONT
     vi.mocked(berandaService.ringkasan).mockResolvedValue(role === Role.SUPER_ADMIN ? admin('donut') : pegawai([]))
     vi.mocked(kontenService.bannerAktif).mockResolvedValue([gambar('b1')])
     vi.mocked(kontenService.popupAktif).mockResolvedValue([gambar('p1')])
-    vi.mocked(kontenService.beritaTerbaru).mockResolvedValue([{ id: '7', judul: 'Berita Uji', ringkasan: '', kategori: '', tanggal: null, foto_url: null }])
+    vi.mocked(kontenService.beritaTerbaru).mockResolvedValue([{ id: '7', judul: 'Berita Uji', ringkasan: '', kategori: '', penulis: '', tanggal: null, foto_url: null }])
     const wrapper = await mountAs(role)
 
     expect(wrapper.find('[data-testid="konten-banner"]').exists()).toBe(false)

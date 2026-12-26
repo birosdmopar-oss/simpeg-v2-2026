@@ -35,6 +35,7 @@ export function mapBeritaRingkas(row: BeritaRingkasApi): BeritaRingkas {
     judul: row.judul,
     ringkasan: row.ringkasan ?? '',
     kategori: row.kategori ?? '',
+    penulis: row.penulis ?? '',
     tanggal: row.tanggal ?? null,
     foto_url: row.foto_url ?? null,
   }
@@ -79,6 +80,8 @@ export const beritaPortalService = {
       judul: data.judul,
       kategori: data.kategori ?? '',
       penulis: data.penulis ?? '',
+      asal: data.asal ?? '',
+      ringkasan: data.ringkasan ?? '',
       tanggal: data.tanggal ?? null,
       foto_url: data.foto_url ?? null,
       isi: data.isi ?? '',

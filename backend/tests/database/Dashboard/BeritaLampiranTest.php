@@ -86,6 +86,7 @@ final class BeritaLampiranTest extends DatabaseTestCase
 
         $this->assertSame(['image/png', "/konten/berita/{$png['id']}/lampiran"], [$png['lampiran']['tipe'], $png['lampiran']['url']]);
         $this->assertSame('application/pdf', $pdf['lampiran']['tipe']);
+        $this->assertSame(strlen($svc->bacaLampiran($this->admin, $pdf['id'])['isi']), $pdf['lampiran']['ukuran']);
 
         $baca = $svc->bacaLampiran($this->pegawaiA, $png['id']);
         $this->assertSame('image/png', $baca['mime']);
@@ -193,6 +194,7 @@ final class BeritaLampiranTest extends DatabaseTestCase
             $this->db->table('news')->where('id_news', $r['id'])->update(['lampiran' => $jahat]);
 
             try {
+                $this->assertNull($svc->detail($this->admin, $r['id'])['lampiran']['ukuran'] ?? null, 'ukuran berkas di luar akar tidak bocor');
                 $svc->bacaLampiran($this->admin, $r['id']);
                 $this->fail('Kunci tidak boleh terbaca: ' . $jahat);
             } catch (NotFoundException) {

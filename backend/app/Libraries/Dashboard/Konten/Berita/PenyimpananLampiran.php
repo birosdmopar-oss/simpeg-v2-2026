@@ -72,6 +72,18 @@ final class PenyimpananLampiran
         }
     }
 
+    /**
+     * Ukuran berkas dalam byte untuk ditampilkan (CR-398); null bila berkas tidak ada atau kuncinya tidak sah.
+     */
+    public function ukuran(string $kunci): ?int
+    {
+        try {
+            return $this->adapter->ukuran($kunci);
+        } catch (InvalidArgumentException) {
+            return null;
+        }
+    }
+
     public function baca(string $kunci): string
     {
         return $this->adapter->baca($kunci);

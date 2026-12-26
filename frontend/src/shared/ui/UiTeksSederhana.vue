@@ -1,12 +1,13 @@
 <script setup lang="ts">
 /**
- * Editor teks sederhana (Q7-10, PRD Fase 7 v2.0 §5.5): tebal, miring, daftar, tautan — tanpa pustaka rich-text.
- * `v-model` = HTML terbatas (`p, br, strong, em, ul, ol, li, a`); server tetap membersihkan ulang. Penulisan di textarea
- * memakai format ringan (**tebal**, *miring*, "- butir", [teks](https://…)), tombol toolbar membungkus pilihan.
+ * Editor teks sederhana (Q7-10, PRD Fase 7 v2.0 §5.5): subjudul, tebal, miring, kutipan, daftar, tautan — tanpa pustaka
+ * rich-text. CR-398 (Figma `3320:412657`): toolbar menyatu dengan kotak tulis, tombol Subjudul dan Kutipan.
+ * `v-model` = HTML terbatas (`p, br, strong, em, ul, ol, li, a, h2, blockquote`); server tetap membersihkan ulang. Penulisan di textarea
+ * memakai format ringan (**tebal**, *miring*, "- butir", "## subjudul", "> kutipan", [teks](https://…)), tombol toolbar membungkus pilihan.
  * Aksesibel: toolbar `role="toolbar"` dengan label, tombol ber-aria-label, textarea ber-label; pratinjau hasil bersih.
  */
-import { List, ListOrdered, Link2, Bold, Italic } from 'lucide-vue-next'
-import { computed, nextTick, ref, useId, watch } from 'vue'
+import { Bold, Heading, Italic, Link2, List, ListOrdered, Quote } from 'lucide-vue-next'
+import { computed, nextTick, ref, useId, watch, type Component } from 'vue'
 
 import { bersihkanHtml, htmlKeMarkup, markupKeHtml } from './teksSederhana'
 
@@ -66,16 +67,16 @@ function bungkus(awalan: string, akhiran: string, contoh: string): void {
   void ganti(s, e, `${awalan}${dipilih}${akhiran}`, awalan.length, awalan.length + dipilih.length)
 }
 
-function daftar(bernomor: boolean): void {
+function awaliBaris(contoh: string, awalan: (i: number) => string): void {
   const el = area.value
   if (!el || props.disabled) return
   const awalBaris = teks.value.lastIndexOf('\n', el.selectionStart - 1) + 1
   const akhirIdx = teks.value.indexOf('\n', el.selectionEnd)
   const akhirBaris = akhirIdx === -1 ? teks.value.length : akhirIdx
-  const bagian = teks.value.slice(awalBaris, akhirBaris) || 'butir'
+  const bagian = teks.value.slice(awalBaris, akhirBaris) || contoh
   const hasil = bagian
     .split('\n')
-    .map((l, i) => `${bernomor ? `${i + 1}. ` : '- '}${l.replace(/^(- |\d+\. )/, '')}`)
+    .map((l, i) => awalan(i) + l.replace(/^(- |\d+\. |## |> )/, ''))
     .join('\n')
   void ganti(awalBaris, akhirBaris, hasil, 0, hasil.length)
 }
@@ -90,46 +91,53 @@ function tautan(): void {
   void ganti(s, e, hasil, dipilih.length + 3, hasil.length - 1)
 }
 
-const aksi = [
-  { kode: 'tebal', label: 'Tebal', ikon: Bold, jalan: () => bungkus('**', '**', 'teks tebal') },
+const aksi: { kode: string; label: string; ikon: Component; pisah?: boolean; jalan: () => void }[] = [
+  { kode: 'subjudul', label: 'Subjudul', ikon: Heading, jalan: () => awaliBaris('Subjudul', () => '## ') },
+  { kode: 'tebal', pisah: true, label: 'Tebal', ikon: Bold, jalan: () => bungkus('**', '**', 'teks tebal') },
   { kode: 'miring', label: 'Miring', ikon: Italic, jalan: () => bungkus('*', '*', 'teks miring') },
-  { kode: 'daftar', label: 'Daftar', ikon: List, jalan: () => daftar(false) },
-  { kode: 'daftar-nomor', label: 'Daftar bernomor', ikon: ListOrdered, jalan: () => daftar(true) },
-  { kode: 'tautan', label: 'Tautan', ikon: Link2, jalan: tautan },
+  { kode: 'kutipan', pisah: true, label: 'Kutipan', ikon: Quote, jalan: () => awaliBaris('kutipan', () => '> ') },
+  { kode: 'daftar', label: 'Daftar', ikon: List, jalan: () => awaliBaris('butir', () => '- ') },
+  { kode: 'daftar-nomor', label: 'Daftar bernomor', ikon: ListOrdered, jalan: () => awaliBaris('butir', (i) => `${i + 1}. `) },
+  { kode: 'tautan', pisah: true, label: 'Tautan', ikon: Link2, jalan: tautan },
 ]
 </script>
 
 <template>
   <div class="flex flex-col gap-2" data-testid="teks-sederhana">
-    <label :for="id" class="text-body1 font-medium text-slate-700">{{ label }}<span v-if="required" class="text-danger"> *</span></label>
-    <div role="toolbar" :aria-label="`Format ${label}`" class="flex flex-wrap gap-1">
-      <button
-        v-for="a in aksi"
-        :key="a.kode"
-        type="button"
-        class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-brand-tertiary/50 disabled:cursor-not-allowed disabled:opacity-50"
-        :aria-label="a.label"
-        :data-aksi="a.kode"
+    <label :for="id" class="text-[0.8125rem] font-medium leading-5 text-v5-text">{{ label }}<span v-if="required" class="text-danger"> *</span></label>
+    <div
+      class="overflow-hidden rounded-v5-md border bg-white focus-within:ring-2 focus-within:ring-brand-tertiary focus-within:ring-offset-2"
+      :class="invalid ? 'border-danger' : 'border-v5-border'"
+    >
+      <div role="toolbar" :aria-label="`Format ${label}`" class="flex flex-wrap items-center gap-0.5 border-b border-v5-border-subtle bg-slate-50 p-1.5">
+        <template v-for="a in aksi" :key="a.kode">
+          <span v-if="a.pisah" class="h-[1.125rem] w-px bg-v5-border" aria-hidden="true" />
+          <button
+            type="button"
+            class="inline-flex h-8 w-8 items-center justify-center rounded-md text-v5-text-secondary hover:bg-brand-primary/10 hover:text-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-tertiary disabled:cursor-not-allowed disabled:opacity-50"
+            :aria-label="a.label"
+            :data-aksi="a.kode"
+            :disabled="disabled"
+            @click="a.jalan"
+          >
+            <component :is="a.ikon" class="h-4 w-4" aria-hidden="true" />
+          </button>
+        </template>
+      </div>
+      <textarea
+        :id="id"
+        ref="area"
+        class="block w-full bg-transparent p-3 text-[0.875rem] leading-[1.375rem] text-v5-text outline-none placeholder:text-v5-text-muted disabled:bg-slate-100"
+        :rows="rows"
+        :value="teks"
         :disabled="disabled"
-        @click="a.jalan"
-      >
-        <component :is="a.ikon" class="h-4 w-4" aria-hidden="true" />
-      </button>
+        :placeholder="placeholder"
+        :aria-invalid="invalid || undefined"
+        :aria-required="required || undefined"
+        :aria-describedby="describedBy"
+        @input="onInput"
+      />
     </div>
-    <textarea
-      :id="id"
-      ref="area"
-      class="w-full rounded-xl border bg-white p-3 text-body1 text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary/50 disabled:bg-slate-100"
-      :class="invalid ? 'border-danger' : 'border-slate-300'"
-      :rows="rows"
-      :value="teks"
-      :disabled="disabled"
-      :placeholder="placeholder"
-      :aria-invalid="invalid || undefined"
-      :aria-required="required || undefined"
-      :aria-describedby="describedBy"
-      @input="onInput"
-    />
     <div v-if="pratinjau" class="rounded-xl bg-slate-50 p-3 text-body1 text-slate-800" data-testid="teks-sederhana-pratinjau">
       <span class="mb-1 block text-body2 font-medium text-slate-500">Pratinjau</span>
       <!-- eslint-disable-next-line vue/no-v-html -- HTML sudah dibersihkan ke whitelist (bersihkanHtml) -->
@@ -147,12 +155,22 @@ const aksi = [
   list-style: decimal;
   padding-left: 1.25rem;
 }
-.teks-sederhana :deep(p + p),
-.teks-sederhana :deep(p + ul),
-.teks-sederhana :deep(p + ol),
-.teks-sederhana :deep(ul + p),
-.teks-sederhana :deep(ol + p) {
+.teks-sederhana :deep(* + p),
+.teks-sederhana :deep(* + ul),
+.teks-sederhana :deep(* + ol),
+.teks-sederhana :deep(* + h2),
+.teks-sederhana :deep(* + blockquote) {
   margin-top: 0.5rem;
+}
+.teks-sederhana :deep(h2) {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+.teks-sederhana :deep(blockquote) {
+  border-left: 3px solid theme('colors.brand.primary.DEFAULT');
+  padding-left: 0.625rem;
+  font-style: italic;
+  color: theme('colors.v5.text.muted');
 }
 .teks-sederhana :deep(a) {
   text-decoration: underline;
