@@ -126,6 +126,12 @@ describe('HomeView — kartu admin M2a', () => {
     expect(wrapper.find('[data-testid="beranda-butuh-approval"]').exists()).toBe(approval)
     expect(wrapper.find('[data-testid="beranda-direktur"]').exists()).toBe(direktur)
     expect(berandaService.direktur).toHaveBeenCalledTimes(direktur ? 1 : 0)
+
+    // CR-400: satu baris 6 kolom (4 pengingat @1 + Butuh Approval 2); tanpa Butuh Approval tetap 4 kolom.
+    const baris = wrapper.get('[data-testid="beranda-pengingat"]')
+    expect(baris.classes()).toContain(approval ? 'xl:grid-cols-6' : 'xl:grid-cols-4')
+    expect(baris.findAll(':scope > li')).toHaveLength(approval ? 5 : 4)
+    expect(baris.find('li.sm\\:col-span-2 [data-testid="beranda-butuh-approval"]').exists()).toBe(approval)
   })
 
   it('Butuh Approval "—" tanpa tautan selama lonceng Jalur C belum dibuka (ACTIVE_PHASE < FASE_LONCENG)', async () => {

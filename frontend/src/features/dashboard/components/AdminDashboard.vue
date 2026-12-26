@@ -2,7 +2,7 @@
 /**
  * Beranda keluarga admin (role 1/3/4/5/8; F-13 MAKE-087, PRD Fase 7 v2.0 §5.10):
  * 1. 4 kartu pengingat Pensiun / Naik Pangkat / Tanda Jasa / KGB (`PengingatCards`) [K];
- * 2. kartu Butuh Approval (Jalur C) untuk role yang angkanya berlaku (`BUTUH_APPROVAL_ROLES`: 1, 3 di keluarga ini);
+ * 2. kartu Butuh Approval (Jalur C), sebaris dengan pengingat selebar 2 dari 6 kolom (CR-400), untuk role yang angkanya berlaku (`BUTUH_APPROVAL_ROLES`: 1, 3 di keluarga ini);
  * 3. komposisi pegawai + status hari ini (`KomposisiPegawaiCard`, saklar Q7-36);
  * 4. masa kerja direktur politeknik (role 1/4, `DirekturCard`) [K];
  * 5. berita terbaru (`BeritaTerbaruWidget`, Jalur A; tidak tampil bila kosong, tidak dipasang selama `ACTIVE_PHASE < FASE_KONTEN`);
@@ -40,10 +40,9 @@ const punyaSkl = computed(() => KONTEN_BERANDA_AKTIF && auth.role !== null && SK
 <template>
   <div class="flex flex-col gap-4" data-testid="beranda-admin">
     <p class="text-[0.8125rem] leading-5 tracking-[-0.05px] text-v5-text-muted" data-testid="beranda-lingkup">Lingkup data: {{ LABEL_LINGKUP[ringkasan.lingkup.jenis] }}</p>
-    <PengingatCards :kartu="ringkasan.pengingat" />
-    <div v-if="punyaApproval" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <ButuhApprovalCard />
-    </div>
+    <PengingatCards :kartu="ringkasan.pengingat">
+      <template v-if="punyaApproval" #tambahan><ButuhApprovalCard class="h-full" /></template>
+    </PengingatCards>
     <KomposisiPegawaiCard :ringkasan="ringkasan" />
     <DirekturCard v-if="punyaDirektur" />
     <div class="grid grid-cols-1 gap-4 md:grid-cols-2">

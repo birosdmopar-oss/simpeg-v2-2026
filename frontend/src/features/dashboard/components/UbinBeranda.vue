@@ -29,8 +29,8 @@ const NADA: Record<NadaUbin, { latar: string; ikon: string }> = {
         <component :is="icon" class="h-[1.125rem] w-[1.125rem]" />
       </span>
     </div>
-    <!-- Nilai kosong tetap memakan satu baris supaya tinggi ubin seragam. -->
-    <p class="min-h-[1.875rem] text-[1.375rem] font-semibold leading-[1.875rem] tracking-[-0.45px] text-v5-text" data-testid="judul">{{ nilai }}</p>
+    <!-- Nilai kosong tetap memakan satu baris supaya tinggi ubin seragam; `mt-auto` = nilai sebaris sejajar walau label ubin lain turun baris. -->
+    <p class="mt-auto min-h-[1.875rem] text-[1.375rem] font-semibold leading-[1.875rem] tracking-[-0.45px] text-v5-text" data-testid="judul">{{ nilai }}</p>
     <p v-if="keterangan !== null" class="text-[0.8125rem] leading-5 tracking-[-0.05px] text-v5-text-secondary" data-testid="ket">{{ keterangan }}</p>
   </article>
 </template>
