@@ -23,10 +23,10 @@ import { ROUTE_DETAIL_BERITA } from '../routes'
 import { beritaPortalService } from '../services/konten.service'
 import type { BeritaRingkas } from '../types'
 
-/** CR-401: gambar yang sudah diunduh dipakai lagi saat ganti kategori, mencari, atau pindah halaman; dilepas saat portal ditutup. */
-sediakanCacheGambar()
-
 const perPage = 9
+/** CR-401: gambar yang sudah diunduh dipakai lagi saat ganti kategori, mencari, atau pindah halaman; dilepas saat portal ditutup. CR-403: paling banyak tiga halaman gambar terakhir. */
+sediakanCacheGambar({ maks: perPage * 3 })
+
 const items = ref<BeritaRingkas[]>([])
 const total = ref(0)
 const page = ref(1)

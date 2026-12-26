@@ -78,6 +78,39 @@ describe('BannerCarousel — cache gambar per path', () => {
   })
 })
 
+describe('CR-403 — batas jumlah gambar', () => {
+  it('melewati batas: yang paling lama tidak dipakai di-revoke dan diunduh lagi bila diminta', async () => {
+    const muat = vi.fn(async () => new Blob(['x']))
+    const c = buatCacheGambar(muat, 2)
+    const a = await c.ambil('a')
+    const b = await c.ambil('b')
+    expect(await c.ambil('a')).toBe(a) // a baru dipakai, jadi b yang tersingkir
+    await c.ambil('c')
+    await flushPromises()
+    expect(vi.mocked(URL.revokeObjectURL).mock.calls).toEqual([[b]])
+    expect(await c.ambil('a')).toBe(a)
+    expect(muat).toHaveBeenCalledTimes(3)
+    expect(await c.ambil('b')).not.toBe(b)
+    expect(muat).toHaveBeenCalledTimes(4)
+
+    c.lepasSemua()
+    await flushPromises()
+    expect(URL.revokeObjectURL).toHaveBeenCalledTimes(4) // semua object URL yang dibuat dilepas tepat sekali
+    expect(new Set(vi.mocked(URL.revokeObjectURL).mock.calls.map((x) => x[0])).size).toBe(4)
+  })
+
+  it('tersingkir saat masih mengunduh: object URL tetap di-revoke', async () => {
+    let selesai!: (b: Blob) => void
+    const c = buatCacheGambar((p) => (p === 'lambat' ? new Promise((r) => (selesai = r)) : Promise.resolve(new Blob(['x']))), 1)
+    const p = c.ambil('lambat')
+    await c.ambil('b')
+    selesai(new Blob(['y']))
+    const url = await p
+    await flushPromises()
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith(url)
+  })
+})
+
 describe('CR-330 — cache gambar banner tingkat sesi', () => {
   const BANNER = [item('1'), item('2')]
   async function bukaBeranda() {

@@ -12,6 +12,9 @@
  * Kunci cache = `gambar_url` lengkap termasuk penanda versi `?v=…` dari server (CR-330 R1): berkas diganti → alamat baru →
  * unduhan baru, tanpa menunggu sesi berakhir. Object URL versi lama dilepas saat cache dikosongkan.
  *
+ * `maks` (CR-403): hanya sejumlah gambar yang terakhir dipakai yang disimpan; yang paling lama tidak dipakai di-revoke. Batasnya
+ * harus lebih besar daripada jumlah gambar yang bisa tampil bersamaan. Tanpa `maks`, tidak dibatasi.
+ *
  * `GambarKonten` anak memakai cache lewat inject; tanpa penyedia ia memuat dan melepas object URL sendiri seperti sebelumnya.
  */
 import { type InjectionKey, inject, onBeforeUnmount, provide } from 'vue'
@@ -43,7 +46,8 @@ function cabut(url: string): void {
   }
 }
 
-export function buatCacheGambar(muat: (path: string) => Promise<Blob> = (p) => kontenService.gambarBlob(p)): CacheGambar {
+export function buatCacheGambar(muat: (path: string) => Promise<Blob> = (p) => kontenService.gambarBlob(p), maks = Infinity): CacheGambar {
+  /** Urutan Map = urutan pemakaian, yang paling lama tidak dipakai di depan. */
   const peta = new Map<string, Promise<string>>()
   /** Naik setiap dikosongkan: unduhan yang dimulai pada generasi lama tidak boleh menghasilkan object URL yang hidup. */
   let generasi = 0
@@ -57,7 +61,11 @@ export function buatCacheGambar(muat: (path: string) => Promise<Blob> = (p) => k
   return {
     ambil(path) {
       const ada = peta.get(path)
-      if (ada) return ada
+      if (ada) {
+        peta.delete(path)
+        peta.set(path, ada)
+        return ada
+      }
 
       const milik = generasi
       const p = muat(path).then((blob) => {
@@ -74,6 +82,11 @@ export function buatCacheGambar(muat: (path: string) => Promise<Blob> = (p) => k
         if (peta.get(path) === p) peta.delete(path)
       })
       peta.set(path, p)
+      for (const [lama, janji] of peta) {
+        if (peta.size <= maks) break
+        peta.delete(lama)
+        void janji.then(cabut, () => undefined)
+      }
 
       return p
     },
@@ -97,14 +110,14 @@ saatLupakanSemuaSimpanan(kosongkanCacheGambarSesi)
  * Dipanggil di setup komponen penyedia. Bawaan: cache milik komponen, dilepas saat unmount. `sesi: true` (CR-330): membagikan
  * cache tingkat sesi — TIDAK dilepas saat komponen dilepas.
  */
-export function sediakanCacheGambar(opsi: { sesi?: boolean } = {}): CacheGambar {
+export function sediakanCacheGambar(opsi: { sesi?: boolean; maks?: number } = {}): CacheGambar {
   if (opsi.sesi) {
     provide(KUNCI, cacheSesi)
 
     return cacheSesi
   }
 
-  const cache = buatCacheGambar()
+  const cache = buatCacheGambar(undefined, opsi.maks)
   provide(KUNCI, cache)
   onBeforeUnmount(() => cache.lepasSemua())
 
