@@ -190,7 +190,7 @@ final class BeritaGambarTest extends DatabaseTestCase
         $this->assertSame(str_repeat('é', 255), $svc->buat($this->admin, $this->input(['keterangan_gambar' => str_repeat('é', 255)]), null, $this->gambar())['keterangan_gambar']);
         $berkas = count(glob($this->akar . '/*/*') ?: []);
 
-        foreach ([str_repeat('a', 256), "baris\nbaru", "nul\0x", "\xC3\x28"] as $buruk) {
+        foreach ([str_repeat('a', 256), "baris\nbaru", "nul\0x", "\xC3\x28", 123, ['a']] as $buruk) {
             try {
                 $svc->buat($this->admin, $this->input(['keterangan_gambar' => $buruk]), null, $this->gambar());
                 $this->fail('Harus 422');

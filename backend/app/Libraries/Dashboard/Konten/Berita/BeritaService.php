@@ -568,7 +568,13 @@ final class BeritaService
             return false;
         }
 
-        $teks = is_string($input['keterangan_gambar']) ? trim(str_replace("\t", ' ', $input['keterangan_gambar'])) : '';
+        $nilai = $input['keterangan_gambar'] ?? '';
+
+        if (! is_string($nilai)) {
+            throw ValidationException::forField('keterangan_gambar', 'Keterangan gambar harus berupa teks.');
+        }
+
+        $teks = trim(str_replace("\t", ' ', $nilai));
 
         if (preg_match('//u', $teks) !== 1 || preg_match('/\p{Cc}/u', $teks) === 1) {
             throw ValidationException::forField('keterangan_gambar', 'Keterangan gambar berisi karakter yang tidak sah.');

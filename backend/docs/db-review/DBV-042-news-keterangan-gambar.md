@@ -5,7 +5,7 @@
 
 **Alur `[CR]+[DBV]`:** reviewer CR membuka PR, DB Validator me-review dan memberi approve, reviewer CR me-merge.
 
-**Status:** menunggu review DB Validator.
+**Status:** disetujui DB Validator (WS-2) 26-12-2026 pada `6b96307a`, tanpa temuan yang memblok.
 
 **Dasar:** putusan Horii 26-12-2026: keterangan foto di halaman Detail Berita dibuat sesuai Figma Flow 49 (`3315:314388`).
 
@@ -38,7 +38,7 @@ ALTER TABLE `news` ADD COLUMN `keterangan_gambar` VARCHAR(255) NULL DEFAULT NULL
 
 - Opsional. Teks polos UTF-8 tanpa karakter kontrol, maksimal 255 karakter.
 - Hanya disimpan bila beritanya bergambar. Tanpa gambar, nilainya NULL.
-- Permintaan ubah yang tidak mengirim isian ini mempertahankan nilai lama; isian kosong menghapusnya.
+- Permintaan ubah yang tidak mengirim isian ini mempertahankan nilai lama; isian kosong atau null menghapusnya; tipe selain teks ditolak (422).
 - Hanya dikirim di detail berita, dengan aturan visibilitas yang sama.
 
 ## 4. Yang diminta dari DB Validator
