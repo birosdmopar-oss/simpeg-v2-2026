@@ -162,6 +162,46 @@ final class BeritaGambarTest extends DatabaseTestCase
 
     // ------------------------------------------------------------------
 
+    public function testKeteranganGambarDisimpanDipertahankanDanDihapus(): void
+    {
+        $svc = $this->service();
+        $r   = $svc->buat($this->admin, $this->input(['keterangan_gambar' => "  Suasana\trapat <b>x</b>  "]), null, $this->gambar());
+        $this->assertSame('Suasana rapat <b>x</b>', $r['keterangan_gambar'], 'teks polos apa adanya; tampilan yang meng-escape');
+        $this->assertSame($r['keterangan_gambar'], $svc->detail($this->pegawaiA, $r['id'])['keterangan_gambar']);
+
+        // Isian tidak dikirim → tetap; ganti gambar tidak menghapus keterangan; dikirim kosong → NULL.
+        $this->assertSame($r['keterangan_gambar'], $svc->ubah($this->admin, $r['id'], $this->input(), null, $this->gambar(300, 300))['keterangan_gambar']);
+        $this->assertSame('Baru', $svc->ubah($this->admin, $r['id'], $this->input(['keterangan_gambar' => 'Baru']))['keterangan_gambar']);
+        $this->assertNull($svc->ubah($this->admin, $r['id'], $this->input(['keterangan_gambar' => ' ']))['keterangan_gambar']);
+        $this->assertNull($this->baris($r['id'])['keterangan_gambar']);
+    }
+
+    public function testKeteranganTanpaGambarTidakDisimpan(): void
+    {
+        $r = $this->service()->buat($this->admin, $this->input(['keterangan_gambar' => 'Tanpa gambar']));
+
+        $this->assertNull($r['keterangan_gambar']);
+        $this->assertNull($this->baris($r['id'])['keterangan_gambar']);
+    }
+
+    public function testKeteranganTidakSahDitolakSebelumBerkasDisimpan(): void
+    {
+        $svc = $this->service();
+        $this->assertSame(str_repeat('é', 255), $svc->buat($this->admin, $this->input(['keterangan_gambar' => str_repeat('é', 255)]), null, $this->gambar())['keterangan_gambar']);
+        $berkas = count(glob($this->akar . '/*/*') ?: []);
+
+        foreach ([str_repeat('a', 256), "baris\nbaru", "nul\0x", "\xC3\x28"] as $buruk) {
+            try {
+                $svc->buat($this->admin, $this->input(['keterangan_gambar' => $buruk]), null, $this->gambar());
+                $this->fail('Harus 422');
+            } catch (ValidationException $e) {
+                $this->assertArrayHasKey('keterangan_gambar', $e->getErrors() ?? []);
+            }
+        }
+
+        $this->assertCount($berkas, glob($this->akar . '/*/*') ?: [], 'tidak ada berkas tertinggal');
+    }
+
     private function service(): BeritaService
     {
         $c                  = new Konten();

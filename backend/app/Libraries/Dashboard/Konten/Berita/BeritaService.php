@@ -49,7 +49,8 @@ final class BeritaService
 
     private const PER_PAGE_MAX = 100;
 
-    private const JUDUL_MAKS = 255;
+    private const JUDUL_MAKS      = 255;
+    private const KETERANGAN_MAKS = 255;
 
     private const ALASAN_MAKS = 1000;
 
@@ -215,12 +216,14 @@ final class BeritaService
             'tanggal'     => $this->iso((string) $r['publish_at']),
             'publish_at'  => (new DateTimeImmutable((string) $r['publish_at'], new DateTimeZone('UTC')))->setTimezone($zona)->format('Y-m-d'),
             'foto_url'    => $this->urlGambar($r),
-            'lampiran'    => $this->infoLampiran($r),
-            'publish_jam' => (new DateTimeImmutable((string) $r['publish_at'], new DateTimeZone('UTC')))->setTimezone($zona)->format('H:i'),
-            'isi'         => (string) $r['news'],
-            'status'      => (int) $r['status'],
-            'target'      => $this->tokenTarget($r),
-            'alasan'      => $r['reason_note'] !== null ? (string) $r['reason_note'] : null,
+            // CR-399: hanya bermakna bila ada gambar.
+            'keterangan_gambar' => $this->urlGambar($r) !== null ? ($r['keterangan_gambar'] ?? null) : null,
+            'lampiran'          => $this->infoLampiran($r),
+            'publish_jam'       => (new DateTimeImmutable((string) $r['publish_at'], new DateTimeZone('UTC')))->setTimezone($zona)->format('H:i'),
+            'isi'               => (string) $r['news'],
+            'status'            => (int) $r['status'],
+            'target'            => $this->tokenTarget($r),
+            'alasan'            => $r['reason_note'] !== null ? (string) $r['reason_note'] : null,
         ];
     }
 
@@ -279,7 +282,9 @@ final class BeritaService
             $this->wajibAsalPembuatValid($auth);
         }
 
-        $berkas = $this->simpanBerkas($lampiran, $gambar);
+        $keterangan = $this->keteranganGambar($input);
+        $berkas     = $this->simpanBerkas($lampiran, $gambar);
+        $nilai['kolom'] += $this->kolomKeterangan($keterangan, [], $berkas);
 
         $this->db->transStart();
 
@@ -320,10 +325,12 @@ final class BeritaService
     public function ubah(AuthContext $auth, int $id, array $input, ?UploadedFile $lampiran = null, ?UploadedFile $gambar = null): array
     {
         $this->wajibPengelola($auth);
-        $lama   = $this->ambilKelola($auth, $id);
-        $nilai  = $this->validasi($auth, $input);
-        $admin  = (int) $auth->role() === Role::SUPER_ADMIN;
-        $berkas = $this->simpanBerkas($lampiran, $gambar);
+        $lama       = $this->ambilKelola($auth, $id);
+        $nilai      = $this->validasi($auth, $input);
+        $admin      = (int) $auth->role() === Role::SUPER_ADMIN;
+        $keterangan = $this->keteranganGambar($input);
+        $berkas     = $this->simpanBerkas($lampiran, $gambar);
+        $nilai['kolom'] += $this->kolomKeterangan($keterangan, $lama, $berkas);
 
         // Tanpa berkas baru, lampiran dan gambar lama dipertahankan (legacy: unggah hanya mengganti, tanpa opsi hapus).
         $data = $nilai['kolom'] + $berkas + ['updated_at' => gmdate('Y-m-d H:i:s'), 'updated_by' => (int) $auth->idPengguna()];
@@ -548,6 +555,50 @@ final class BeritaService
         $kunci = (string) ($r['gambar'] ?? '');
 
         return $kunci === '' ? null : '/konten/berita/' . $r['id_news'] . '/gambar?v=' . substr(hash('sha256', 'berita|' . $r['id_news'] . '|' . $kunci), 0, 12);
+    }
+
+    /**
+     * Keterangan gambar (CR-399): opsional, teks polos satu baris. false = isian tidak dikirim (nilai lama dipertahankan).
+     *
+     * @param array<string, mixed> $input
+     */
+    private function keteranganGambar(array $input): string|false|null
+    {
+        if (! array_key_exists('keterangan_gambar', $input)) {
+            return false;
+        }
+
+        $teks = is_string($input['keterangan_gambar']) ? trim(str_replace("\t", ' ', $input['keterangan_gambar'])) : '';
+
+        if (preg_match('//u', $teks) !== 1 || preg_match('/\p{Cc}/u', $teks) === 1) {
+            throw ValidationException::forField('keterangan_gambar', 'Keterangan gambar berisi karakter yang tidak sah.');
+        }
+
+        if (mb_strlen($teks) > self::KETERANGAN_MAKS) {
+            throw ValidationException::forField('keterangan_gambar', 'Keterangan gambar maksimal ' . self::KETERANGAN_MAKS . ' karakter.');
+        }
+
+        return $teks === '' ? null : $teks;
+    }
+
+    /**
+     * Kolom ditulis hanya bila nilainya berubah, sehingga berita tanpa keterangan tetap bisa disimpan sebelum migration DBV-042.
+     *
+     * @param array<string, mixed> $lama   baris sekarang; kosong saat membuat
+     * @param array<string, mixed> $berkas berkas yang baru disimpan
+     *
+     * @return array{keterangan_gambar?: string|null}
+     */
+    private function kolomKeterangan(string|false|null $keterangan, array $lama, array $berkas): array
+    {
+        $sekarang = isset($lama['keterangan_gambar']) ? (string) $lama['keterangan_gambar'] : null;
+        $baru     = $keterangan === false ? $sekarang : $keterangan;
+
+        if ((string) ($berkas['gambar'] ?? $lama['gambar'] ?? '') === '') {
+            $baru = null;
+        }
+
+        return $baru === $sekarang ? [] : ['keterangan_gambar' => $baru];
     }
 
     /**

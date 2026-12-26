@@ -84,6 +84,7 @@ export const beritaPortalService = {
       ringkasan: data.ringkasan ?? '',
       tanggal: data.tanggal ?? null,
       foto_url: data.foto_url ?? null,
+      keterangan_gambar: data.keterangan_gambar ?? '',
       isi: data.isi ?? '',
       lampiran: data.lampiran ?? null,
     }

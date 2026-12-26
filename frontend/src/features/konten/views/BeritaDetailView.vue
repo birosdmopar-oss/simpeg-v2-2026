@@ -8,7 +8,7 @@
  *
  * CR-398 (Figma Flow 49 `3315:314388`): sorotan bergambar berisi kategori, judul, ringkasan, dan info; isi di kiri dengan gaya
  * subjudul/kutipan, "Berita lainnya" di kanan (turun ke bawah isi di layar sempit), kartu lampiran dengan nama dan ukuran.
- * Keterangan foto di Figma belum ada datanya. Lama baca dihitung dari jumlah kata (200 kata per menit).
+ * CR-399: keterangan gambar di bawah sorotan. Lama baca dihitung dari jumlah kata (200 kata per menit).
  */
 import { ArrowLeft, FileText, Paperclip } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
@@ -149,6 +149,7 @@ onMounted(() => void load())
 
         <template v-else-if="berita">
           <BeritaHero besar :judul="berita.judul" :kategori="berita.kategori" :ringkasan="berita.ringkasan" :info="info" :foto-url="berita.foto_url" />
+          <p v-if="berita.foto_url && berita.keterangan_gambar" class="mt-3 break-words text-[0.75rem] leading-4 text-v5-text-muted" data-testid="berita-keterangan-gambar">{{ berita.keterangan_gambar }}</p>
 
           <div class="mt-6 flex flex-col gap-8 sm:mt-8 xl:flex-row xl:items-start xl:gap-12">
             <div class="flex min-w-0 flex-1 flex-col gap-6">

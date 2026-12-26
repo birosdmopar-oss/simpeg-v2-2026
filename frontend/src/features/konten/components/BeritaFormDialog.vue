@@ -39,7 +39,8 @@ const LAMPIRAN_EKSTENSI = ['jpg', 'jpeg', 'png', 'gif', 'pdf']
 const GAMBAR_EKSTENSI = ['jpg', 'jpeg', 'png', 'gif']
 const GAMBAR_SYARAT = 'JPG, JPEG, PNG, atau GIF, sisi 200–4000 px. Tampil di Beranda, daftar berita, dan halaman berita.'
 
-const kosong = (): BeritaForm => ({ judul: '', id_kategori: '', isi: '', publish_at: '', publish_jam: '', target: '' })
+const kosong = (): BeritaForm => ({ judul: '', id_kategori: '', isi: '', publish_at: '', publish_jam: '', target: '', keterangan_gambar: '' })
+const KETERANGAN_MAKS = 255
 const lampiran = ref<File | null>(null)
 const lampiranLama = ref<LampiranBerita | null>(null)
 const gambar = ref<File | null>(null)
@@ -51,7 +52,7 @@ const formError = ref('')
 const serverErrors = ref<Record<string, string>>({})
 
 /** CR-389: gulir/fokus ke isian galat pertama setelah ditolak; galat hilang saat isiannya diubah. */
-useGalatForm({ galat: serverErrors, umum: formError, isian: () => ({ ...form, lampiran: lampiran.value }) })
+useGalatForm({ galat: serverErrors, umum: formError, isian: () => ({ ...form, lampiran: lampiran.value, gambar: gambar.value }) })
 
 watch(
   () => [props.open, props.row] as const,
@@ -87,6 +88,7 @@ const errors = computed(() => {
   if (form.publish_at === '') e.publish_at = 'Tanggal terbit wajib diisi.'
   if (form.publish_jam === '') e.publish_jam = 'Jam terbit wajib diisi.'
   if (form.target === '') e.target = 'Target wajib dipilih.'
+  if (form.keterangan_gambar.trim().length > KETERANGAN_MAKS) e.keterangan_gambar = `Keterangan gambar maksimal ${KETERANGAN_MAKS} karakter.`
   return e
 })
 
@@ -182,6 +184,14 @@ async function onSubmit(): Promise<void> {
             />
             <p v-if="err('gambar')" class="mt-1 text-body2 text-danger" role="alert">{{ err('gambar') }}</p>
           </div>
+          <FormField
+            v-if="gambar || gambarLama"
+            v-model="form.keterangan_gambar"
+            name="keterangan_gambar"
+            label="Keterangan Gambar (opsional)"
+            hint="Tampil di bawah gambar pada halaman berita."
+            :error="err('keterangan_gambar')"
+          />
 
           <div>
             <UiFileField

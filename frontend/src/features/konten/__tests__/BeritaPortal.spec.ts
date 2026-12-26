@@ -203,4 +203,16 @@ describe('CR-398 — Portal dan Detail Berita sesuai Figma Flow 49', () => {
     expect(w.get('h1').text()).toBe('Berita 2')
     w.unmount()
   })
+
+  it('detail: keterangan gambar tampil di bawah gambar, dan tidak tampil bila beritanya tanpa gambar (CR-399)', async () => {
+    svc.list.mockResolvedValue({ items: [], total: 0 })
+    for (const [foto_url, ada] of [['/konten/berita/2/gambar?v=a', true], [null, false]] as const) {
+      svc.detail.mockResolvedValue({ ...rincian('2'), foto_url, keterangan_gambar: 'Suasana rapat <b>koordinasi</b>' })
+      const { w } = await pasang(BeritaDetailView, '/berita/2')
+      const k = w.find('[data-testid="berita-keterangan-gambar"]')
+      expect(k.exists()).toBe(ada)
+      if (ada) expect(k.text()).toBe('Suasana rapat <b>koordinasi</b>')
+      w.unmount()
+    }
+  })
 })

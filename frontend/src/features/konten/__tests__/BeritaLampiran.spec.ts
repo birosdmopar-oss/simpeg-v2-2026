@@ -99,7 +99,7 @@ describe('Detail berita — lampiran', () => {
 })
 
 describe('beritaKelolaService — multipart', () => {
-  const form = { judul: ' Judul ', id_kategori: '3', isi: '<p>x</p>', publish_at: '2026-11-01', publish_jam: '08:30', target: 'sat_5' }
+  const form = { judul: ' Judul ', id_kategori: '3', isi: '<p>x</p>', publish_at: '2026-11-01', publish_jam: '08:30', target: 'sat_5', keterangan_gambar: ' Gunung Bromo ' }
 
   it('create mengirim FormData dengan jam terbit dan lampiran', async () => {
     post.mockResolvedValue({ data: { id: 1, judul: 'Judul', status: 1 } })
@@ -112,6 +112,7 @@ describe('beritaKelolaService — multipart', () => {
     expect(body.get('judul')).toBe('Judul')
     expect(body.get('publish_at')).toBe('2026-11-01 08:30')
     expect(body.get('target')).toBe('sat_5')
+    expect(body.get('keterangan_gambar')).toBe('Gunung Bromo')
     expect((body.get('lampiran') as File).name).toBe('l.pdf')
   })
 

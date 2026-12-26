@@ -64,4 +64,39 @@ describe('gambar berita (CR-392)', () => {
     await flushPromises()
     expect(h.update).toHaveBeenCalledWith('7', expect.objectContaining({ judul: 'J' }), null, g)
   })
+
+  it('Keterangan Gambar (CR-399) hanya muncul bila ada gambar, terisi nilai sekarang, dan dibatasi 255 karakter', async () => {
+    const isian = { judul: 'J', id_kategori: '1', isi: '<p>x</p>', publish_at: '2026-11-01', publish_jam: '08:30', target: '0' }
+    const props = { open: true, opsiKategori: [{ value: '1', label: 'Umum' }], opsiUnitSatker: [{ value: '0', label: 'Semua' }] }
+    const kotak = () => document.body.querySelector<HTMLInputElement>('input[name="keterangan_gambar"]')
+    const kirim = async () => {
+      document.body.querySelector('[data-testid="berita-form"]')!.dispatchEvent(new Event('submit', { cancelable: true }))
+      await flushPromises()
+    }
+
+    h.detail.mockResolvedValue({ form: { ...isian, keterangan_gambar: '' }, lampiran: null, gambarUrl: null })
+    const w = mount(BeritaFormDialog, { props: { ...props, row: { id: '7', status: '1' } as never }, attachTo: document.body })
+    await flushPromises()
+    expect(kotak()).toBeNull()
+    w.findAllComponents(UiFileField).find((f) => f.props('label') === 'Gambar (opsional)')!.vm.$emit('change', new File(['x'], 'g.png', { type: 'image/png' }))
+    await flushPromises()
+    expect(kotak()).not.toBeNull()
+    w.unmount()
+
+    h.detail.mockResolvedValue({ form: { ...isian, keterangan_gambar: 'Lama' }, lampiran: null, gambarUrl: URL_GAMBAR })
+    mount(BeritaFormDialog, { props: { ...props, row: { id: '7', status: '1' } as never }, attachTo: document.body })
+    await flushPromises()
+    expect(kotak()!.value).toBe('Lama')
+
+    const isi = async (v: string) => {
+      kotak()!.value = v
+      kotak()!.dispatchEvent(new Event('input'))
+      await kirim()
+    }
+    await isi('a'.repeat(256))
+    expect(h.update).not.toHaveBeenCalled()
+    expect(document.body.textContent).toContain('Keterangan gambar maksimal 255 karakter.')
+    await isi('Baru')
+    expect(h.update).toHaveBeenCalledWith('7', expect.objectContaining({ keterangan_gambar: 'Baru' }), null, null)
+  })
 })

@@ -148,6 +148,8 @@ export interface BeritaForm {
   publish_jam: string
   /** Target tunggal: "0" seluruh kementerian, "<id_unit>", atau "sat_<id_satker>" (berita tidak memakai daftar pegawai). */
   target: string
+  /** Teks polos di bawah gambar (opsional, hanya bila beritanya bergambar). */
+  keterangan_gambar: string
 }
 
 /** Lampiran berita (satu berkas JPG/JPEG/PNG/GIF/PDF ≤ 5 MB, paritas legacy); `url` relatif terhadap base API. */
@@ -225,6 +227,8 @@ export interface BeritaDetailApi {
   ringkasan?: string | null
   tanggal?: string | null
   foto_url?: string | null
+  /** Teks polos di bawah gambar; null bila tanpa gambar atau tanpa keterangan. */
+  keterangan_gambar?: string | null
   /** HTML terbatas; dibersihkan ulang di FE sebelum ditampilkan. */
   isi?: string | null
   lampiran?: LampiranBerita | null
@@ -239,6 +243,7 @@ export interface BeritaDetail {
   ringkasan: string
   tanggal: string | null
   foto_url: string | null
+  keterangan_gambar: string
   isi: string
   lampiran: LampiranBerita | null
 }

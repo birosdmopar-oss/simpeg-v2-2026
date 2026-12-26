@@ -62,6 +62,7 @@ function toFormData(form: BeritaForm, lampiran: File | null, gambar: File | null
   fd.append('isi', form.isi)
   fd.append('publish_at', form.publish_jam ? `${form.publish_at} ${form.publish_jam}` : form.publish_at)
   fd.append('target', form.target)
+  fd.append('keterangan_gambar', form.keterangan_gambar.trim())
   if (lampiran) fd.append('lampiran', lampiran)
   if (gambar) fd.append('gambar', gambar)
   return fd
@@ -82,6 +83,7 @@ export const beritaKelolaService = {
       target?: string
       lampiran?: LampiranBerita | null
       foto_url?: string | null
+      keterangan_gambar?: string | null
     }>(`/konten/berita/${id}`)
     return {
       form: {
@@ -91,6 +93,7 @@ export const beritaKelolaService = {
         publish_at: data.publish_at ?? '',
         publish_jam: data.publish_jam ?? '',
         target: data.target ?? '',
+        keterangan_gambar: data.keterangan_gambar ?? '',
       },
       lampiran: data.lampiran ?? null,
       gambarUrl: data.foto_url ?? null,
