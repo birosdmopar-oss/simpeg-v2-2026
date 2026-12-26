@@ -538,8 +538,8 @@ final class BeritaService
     }
 
     /**
-     * Alamat gambar dengan penanda versi (pola CR-330 `gambar_url`): penanda hanya berubah saat berkas diganti, sehingga klien
-     * boleh menyimpannya. Kunci berkas acak tidak pernah dikirim.
+     * Alamat gambar dengan penanda versi (pola CR-330 `gambar_url`): penanda hanya berubah saat berkas diganti, sehingga
+     * alamatnya tetap selama gambarnya sama. Berkasnya dikirim `private, no-store` (terbatas pembaca berita). Kunci berkas acak tidak pernah dikirim.
      *
      * @param array<string, mixed> $r
      */

@@ -5,7 +5,7 @@
 
 **Alur `[CR]+[DBV]`:** reviewer CR membuka PR, DB Validator me-review dan memberi approve, reviewer CR me-merge.
 
-**Status:** menunggu review DB Validator.
+**Status:** APPROVE DB Validator (WS-2) 26-12-2026 pada `d5326f93`, tanpa temuan yang memblok; catatan C-1 dan C-2 sudah ditindaklanjuti.
 
 **Dasar:** putusan Horii 25-12-2026 atas temuan K-24 laporan QA-UAT-SIMPEGV2-ALL-2026-003: form Berita diberi isian Gambar.
 
@@ -31,7 +31,7 @@ ALTER TABLE `news` ADD COLUMN `gambar` VARCHAR(255) NULL DEFAULT NULL
 | Data lama | Tidak diubah. NULL = ikon bawaan seperti sebelumnya. |
 | Impor legacy | Tidak diisi. Legacy tidak punya kolom gambar berita, jadi hasil impor NULL. |
 | Migration | `2026-12-25-100000_AlterNewsGambarDbv041.php`. Migration lama tidak diedit. |
-| Rollback | `down()` menghapus kolom. Berkas gambar di storage tidak ikut terhapus dan perlu dibersihkan terpisah. |
+| Rollback | `down()` menghapus kolom. Berkas gambar di storage tidak ikut terhapus dan perlu dibersihkan terpisah. Sebelum `down()` di lingkungan berisi data, simpan dulu daftar `id_news, gambar` untuk pembersihan atau pemulihan. Jangan menghapus isi folder `berita/` sekaligus, karena lampiran ada di sana (C-1). |
 | Urutan rilis | Migration dijalankan sebelum kode baru menerima unggahan gambar. Berita tanpa gambar tetap bisa disimpan sebelum migration. |
 
 ## 3. Aturan aplikasi
