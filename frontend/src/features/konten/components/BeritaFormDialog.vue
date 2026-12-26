@@ -14,7 +14,7 @@ import FormField from '@/shared/components/FormField.vue'
 import { FORM_INLINE_ALERT_CLASS } from '@/shared/components/formLayout'
 import { fokusGalat, useGalatForm } from '@/shared/composables/useGalatForm'
 import type { SelectOption } from '@/shared/ui'
-import { UiFileField, UiNotice, UiTeksSederhana } from '@/shared/ui'
+import { UiContentSkeleton, UiFileField, UiNotice, UiTeksSederhana } from '@/shared/ui'
 import UiButton from '@/shared/ui/UiButton.vue'
 import UiFormDialog from '@/shared/ui/UiFormDialog.vue'
 import UiTextField from '@/shared/ui/UiTextField.vue'
@@ -46,6 +46,11 @@ const lampiranLama = ref<LampiranBerita | null>(null)
 const gambar = ref<File | null>(null)
 const gambarLama = ref<string | null>(null)
 const form = reactive<BeritaForm>(kosong())
+const memuatDetail = ref(false)
+/** CR-401: detail gagal dimuat → Simpan ditahan supaya berita tersimpan tidak tertimpa isian kosong. */
+const detailGagal = ref(false)
+/** CR-401: hanya jawaban pembukaan form terakhir yang dipakai. */
+let urutanDetail = 0
 const submitting = ref(false)
 const submitted = ref(false)
 const formError = ref('')
@@ -57,6 +62,9 @@ useGalatForm({ galat: serverErrors, umum: formError, isian: () => ({ ...form, la
 watch(
   () => [props.open, props.row] as const,
   async ([open, row]) => {
+    const urutan = ++urutanDetail
+    memuatDetail.value = false
+    detailGagal.value = false
     if (!open) return
     submitted.value = false
     formError.value = ''
@@ -66,15 +74,20 @@ watch(
     lampiranLama.value = null
     gambar.value = null
     gambarLama.value = null
-    if (row) {
-      try {
-        const d = await beritaKelolaService.detail(row.id)
-        Object.assign(form, d.form)
-        lampiranLama.value = d.lampiran
-        gambarLama.value = d.gambarUrl
-      } catch (e) {
-        formError.value = `Gagal memuat berita. ${isApiError(e) ? e.message : ''}`.trim()
-      }
+    if (!row) return
+    memuatDetail.value = true
+    try {
+      const d = await beritaKelolaService.detail(row.id)
+      if (urutan !== urutanDetail) return
+      Object.assign(form, d.form)
+      lampiranLama.value = d.lampiran
+      gambarLama.value = d.gambarUrl
+    } catch (e) {
+      if (urutan !== urutanDetail) return
+      detailGagal.value = true
+      formError.value = `${isApiError(e) ? e.message : 'Gagal memuat berita.'} Simpan ditahan. Tutup lalu buka kembali form ini.`
+    } finally {
+      if (urutan === urutanDetail) memuatDetail.value = false
     }
   },
   { immediate: true },
@@ -97,6 +110,7 @@ function err(f: string): string | undefined {
 }
 
 async function onSubmit(): Promise<void> {
+  if (memuatDetail.value || detailGagal.value) return
   submitted.value = true
   formError.value = ''
   serverErrors.value = {}
@@ -126,7 +140,8 @@ async function onSubmit(): Promise<void> {
     testid="berita-form-dialog"
     @update:open="emit('update:open', $event)"
   >
-        <form :id="formId" class="flex flex-col gap-4" novalidate data-testid="berita-form" @submit.prevent="onSubmit">
+        <UiContentSkeleton v-if="memuatDetail" varian="form" class="py-6" label="Memuat berita" data-testid="berita-form-memuat" />
+        <form v-else :id="formId" class="flex flex-col gap-4" novalidate data-testid="berita-form" @submit.prevent="onSubmit">
           <p v-if="formError" :class="FORM_INLINE_ALERT_CLASS" role="alert">{{ formError }}</p>
           <UiNotice v-if="row?.alasan" tone="danger" data-testid="berita-form-alasan">Alasan ditolak: {{ row.alasan }}</UiNotice>
 
@@ -179,10 +194,10 @@ async function onSubmit(): Promise<void> {
               :allowed="GAMBAR_EKSTENSI"
               :hint="gambarLama ? `Pilih berkas baru untuk mengganti gambar. ${GAMBAR_SYARAT}` : GAMBAR_SYARAT"
               :disabled="submitting"
+              :error="err('gambar')"
               data-testid="berita-form-gambar"
               @change="gambar = $event"
             />
-            <p v-if="err('gambar')" class="mt-1 text-body2 text-danger" role="alert">{{ err('gambar') }}</p>
           </div>
           <FormField
             v-if="gambar || gambarLama"
@@ -206,7 +221,7 @@ async function onSubmit(): Promise<void> {
         </form>
     <template #footer="{ tutup }">
       <UiButton variant="secondary" data-testid="berita-form-batal" @click="tutup">Batal</UiButton>
-      <UiButton type="submit" :form="formId" :disabled="submitting" data-testid="berita-form-simpan"><Save class="h-4 w-4" aria-hidden="true" /> {{ submitting ? 'Menyimpan...' : 'Simpan' }}</UiButton>
+      <UiButton type="submit" :form="formId" :disabled="submitting || memuatDetail || detailGagal" data-testid="berita-form-simpan"><Save class="h-4 w-4" aria-hidden="true" /> {{ submitting ? 'Menyimpan...' : 'Simpan' }}</UiButton>
     </template>
   </UiFormDialog>
 </template>

@@ -188,6 +188,14 @@ describe('Kelola Kamus Kepegawaian (B-07)', () => {
 })
 
 describe('Kategori Berita / Jenis Kamus (B-08)', () => {
+  it('kolom Aksi menempel di kanan seperti tabel lain (CR-401)', async () => {
+    s.master.list.mockResolvedValueOnce([{ id: '1', nama: 'Umum', urutan: 1, status: '1', allow_ap: false }])
+    const w = await pasang(MasterKontenView, { jenis: 'berita-kategori' })
+    expect(w.findAll('th').at(-1)!.classes()).toEqual(expect.arrayContaining(['sticky', 'right-0']))
+    expect(w.get('[data-testid="konten-berita-kategori-row-1"]').findAll('td').at(-1)!.classes()).toEqual(expect.arrayContaining(['sticky', 'right-0']))
+    w.unmount()
+  })
+
   it('kosong → Tambah membuka UiFormDialog; Simpan di footer menyimpan', async () => {
     s.master.simpan.mockResolvedValue(undefined)
     const w = await pasang(MasterKontenView, { jenis: 'berita-kategori' })

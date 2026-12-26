@@ -14,6 +14,7 @@ vi.mock('../services/konten.service', async (orig) => ({
 }))
 
 import { ROUTE_DETAIL_BERITA, ROUTE_PORTAL_BERITA } from '../routes'
+import { kontenService } from '../services/konten.service'
 import BeritaDetailView from '../views/BeritaDetailView.vue'
 import BeritaPortalView from '../views/BeritaPortalView.vue'
 
@@ -51,6 +52,28 @@ describe('BeritaPortalView', () => {
     expect(tautan.attributes('href')).toBe('/berita/7')
     expect(tautan.text()).toContain('Judul A')
     w.unmount()
+  })
+
+  it('gambar yang sudah diunduh dipakai lagi saat ganti kategori; dilepas saat portal ditutup (CR-401)', async () => {
+    let n = 0
+    URL.createObjectURL = vi.fn(() => `blob:uji-${++n}`)
+    URL.revokeObjectURL = vi.fn()
+    const unduh = vi.spyOn(kontenService, 'gambarBlob').mockResolvedValue(new Blob(['x']))
+    const berita = (id: string) => ({ id, judul: `Judul ${id}`, ringkasan: '', kategori: 'Umum', tanggal: null, foto_url: `/konten/berita/${id}/gambar?v=a` })
+    svc.list.mockResolvedValueOnce({ items: [berita('1'), berita('2')], total: 2 }).mockResolvedValueOnce({ items: [berita('1'), berita('2'), berita('3')], total: 3 })
+    const router = buatRouter()
+    await router.push('/berita')
+    const w = mount(BeritaPortalView, { global: { plugins: [router] } })
+    await flushPromises()
+    await w.findAll('[data-testid="berita-pil-kategori"] button')[1]!.trigger('click')
+    await flushPromises()
+    expect(w.findAll('[data-testid="berita-daftar"] img')).toHaveLength(3)
+    expect(unduh.mock.calls.map((c) => c[0]).sort()).toEqual(['1', '2', '3'].map((id) => `/konten/berita/${id}/gambar?v=a`))
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled()
+    w.unmount()
+    await flushPromises()
+    expect(URL.revokeObjectURL).toHaveBeenCalledTimes(3)
+    unduh.mockRestore()
   })
 
   it('kosong → pesan; galat → alert', async () => {

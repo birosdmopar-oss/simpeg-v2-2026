@@ -99,4 +99,86 @@ describe('gambar berita (CR-392)', () => {
     await isi('Baru')
     expect(h.update).toHaveBeenCalledWith('7', expect.objectContaining({ keterangan_gambar: 'Baru' }), null, null)
   })
+
+  describe('memuat detail (CR-401)', () => {
+    const isian = (judul: string) => ({
+      form: { judul, id_kategori: '1', isi: '<p>x</p>', publish_at: '2026-11-01', publish_jam: '08:30', target: '0', keterangan_gambar: '' },
+      lampiran: null,
+      gambarUrl: null,
+    })
+    const props = { open: true, opsiKategori: [{ value: '1', label: 'Umum' }], opsiUnitSatker: [{ value: '0', label: 'Semua' }] }
+    const baris = (id: string) => ({ id, status: '1' }) as never
+    const judul = () => document.body.querySelector<HTMLInputElement>('input[name="judul"]')
+    const simpan = () => document.body.querySelector<HTMLButtonElement>('[data-testid="berita-form-simpan"]')!
+
+    it('jawaban berita yang sudah ditutup diabaikan; form terkunci sampai datanya sendiri selesai', async () => {
+      const selesai: Record<string, (v: unknown) => void> = {}
+      h.detail.mockImplementation((id: string) => new Promise((r) => (selesai[id] = r)))
+      const w = mount(BeritaFormDialog, { props: { ...props, row: baris('A') }, attachTo: document.body })
+      await flushPromises()
+      expect(judul()).toBeNull()
+      expect(simpan().disabled).toBe(true)
+
+      await w.setProps({ open: false })
+      await w.setProps({ open: true, row: baris('B') })
+      selesai.A!(isian('Berita A'))
+      await flushPromises()
+      expect(judul()).toBeNull()
+      expect(simpan().disabled).toBe(true)
+
+      selesai.B!(isian('Berita B'))
+      await flushPromises()
+      expect(judul()!.value).toBe('Berita B')
+      expect(simpan().disabled).toBe(false)
+    })
+
+    it('jawaban lama yang datang belakangan tidak menimpa, juga saat pindah ke Tambah', async () => {
+      const selesai: Record<string, (v: unknown) => void> = {}
+      h.detail.mockImplementation((id: string) => new Promise((r) => (selesai[id] = r)))
+      const w = mount(BeritaFormDialog, { props: { ...props, row: baris('A') }, attachTo: document.body })
+      await w.setProps({ row: baris('B') })
+      selesai.B!(isian('Berita B'))
+      await flushPromises()
+      selesai.A!(isian('Berita A'))
+      await flushPromises()
+      expect(judul()!.value).toBe('Berita B')
+
+      await w.setProps({ row: baris('C') })
+      await w.setProps({ row: null })
+      selesai.C!(isian('Berita C'))
+      await flushPromises()
+      expect(judul()!.value).toBe('')
+      expect(simpan().disabled).toBe(false)
+    })
+
+    it('gagal memuat menahan Simpan', async () => {
+      h.detail.mockRejectedValue(new Error('x'))
+      mount(BeritaFormDialog, { props: { ...props, row: baris('A') }, attachTo: document.body })
+      await flushPromises()
+      expect(document.body.querySelector('[role="alert"]')?.textContent).toContain('Gagal memuat berita. Simpan ditahan.')
+      expect(simpan().disabled).toBe(true)
+      document.body.querySelector('[data-testid="berita-form"]')!.dispatchEvent(new Event('submit', { cancelable: true }))
+      await flushPromises()
+      expect(h.update).not.toHaveBeenCalled()
+    })
+  })
+
+  it('gambar ditolak server: kotak Gambar ditandai merah seperti Lampiran (CR-401)', async () => {
+    h.detail.mockResolvedValue({
+      form: { judul: 'J', id_kategori: '1', isi: '<p>x</p>', publish_at: '2026-11-01', publish_jam: '08:30', target: '0', keterangan_gambar: '' },
+      lampiran: null,
+      gambarUrl: null,
+    })
+    h.update.mockRejectedValue({ status: 422, message: 'Data tidak valid.', errors: { gambar: ['Gambar terlalu kecil.'] }, isNetworkError: false, original: {} })
+    const w = mount(BeritaFormDialog, {
+      props: { open: true, row: { id: '7', status: '1' } as never, opsiKategori: [{ value: '1', label: 'Umum' }], opsiUnitSatker: [{ value: '0', label: 'Semua' }] },
+      attachTo: document.body,
+    })
+    await flushPromises()
+    document.body.querySelector('[data-testid="berita-form"]')!.dispatchEvent(new Event('submit', { cancelable: true }))
+    await flushPromises()
+    const kotak = w.findAllComponents(UiFileField).find((f) => f.props('label') === 'Gambar (opsional)')!
+    expect(kotak.get('input').attributes('aria-invalid')).toBe('true')
+    expect(kotak.get('[role="alert"]').text()).toBe('Gambar terlalu kecil.')
+  })
 })

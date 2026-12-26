@@ -67,16 +67,18 @@ function bungkus(awalan: string, akhiran: string, contoh: string): void {
   void ganti(s, e, `${awalan}${dipilih}${akhiran}`, awalan.length, awalan.length + dipilih.length)
 }
 
-function awaliBaris(contoh: string, awalan: (i: number) => string): void {
+/** `lewatiKosong` (CR-401): baris kosong di antara paragraf terpilih tidak ikut ditandai (subjudul, kutipan). */
+function awaliBaris(contoh: string, awalan: (i: number) => string, lewatiKosong = false): void {
   const el = area.value
   if (!el || props.disabled) return
   const awalBaris = teks.value.lastIndexOf('\n', el.selectionStart - 1) + 1
   const akhirIdx = teks.value.indexOf('\n', el.selectionEnd)
   const akhirBaris = akhirIdx === -1 ? teks.value.length : akhirIdx
-  const bagian = teks.value.slice(awalBaris, akhirBaris) || contoh
+  const pilihan = teks.value.slice(awalBaris, akhirBaris)
+  const bagian = pilihan === '' || (lewatiKosong && pilihan.trim() === '') ? contoh + pilihan : pilihan
   const hasil = bagian
     .split('\n')
-    .map((l, i) => awalan(i) + l.replace(/^(- |\d+\. |## |> )/, ''))
+    .map((l, i) => (lewatiKosong && l.trim() === '' ? l : awalan(i) + l.replace(/^(- |\d+\. |## |> )/, '')))
     .join('\n')
   void ganti(awalBaris, akhirBaris, hasil, 0, hasil.length)
 }
@@ -92,10 +94,10 @@ function tautan(): void {
 }
 
 const aksi: { kode: string; label: string; ikon: Component; pisah?: boolean; jalan: () => void }[] = [
-  { kode: 'subjudul', label: 'Subjudul', ikon: Heading, jalan: () => awaliBaris('Subjudul', () => '## ') },
+  { kode: 'subjudul', label: 'Subjudul', ikon: Heading, jalan: () => awaliBaris('Subjudul', () => '## ', true) },
   { kode: 'tebal', pisah: true, label: 'Tebal', ikon: Bold, jalan: () => bungkus('**', '**', 'teks tebal') },
   { kode: 'miring', label: 'Miring', ikon: Italic, jalan: () => bungkus('*', '*', 'teks miring') },
-  { kode: 'kutipan', pisah: true, label: 'Kutipan', ikon: Quote, jalan: () => awaliBaris('kutipan', () => '> ') },
+  { kode: 'kutipan', pisah: true, label: 'Kutipan', ikon: Quote, jalan: () => awaliBaris('kutipan', () => '> ', true) },
   { kode: 'daftar', label: 'Daftar', ikon: List, jalan: () => awaliBaris('butir', () => '- ') },
   { kode: 'daftar-nomor', label: 'Daftar bernomor', ikon: ListOrdered, jalan: () => awaliBaris('butir', (i) => `${i + 1}. `) },
   { kode: 'tautan', pisah: true, label: 'Tautan', ikon: Link2, jalan: tautan },

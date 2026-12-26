@@ -140,6 +140,28 @@ describe('UiTeksSederhana', () => {
     w.unmount()
   })
 
+  it('Subjudul dan Kutipan melewati baris kosong di antara paragraf terpilih (CR-401)', async () => {
+    const w = pasang({ modelValue: '<p>satu</p><p>dua</p>' })
+    const area = w.get('textarea').element
+    const pilihSemua = () => area.setSelectionRange(0, area.value.length)
+    pilihSemua()
+    await w.get('[data-aksi="subjudul"]').trigger('click')
+    expect(area.value).toBe('## satu\n\n## dua')
+    expect(w.emitted('update:modelValue')?.at(-1)).toEqual(['<h2>satu</h2><h2>dua</h2>'])
+    pilihSemua()
+    await w.get('[data-aksi="kutipan"]').trigger('click')
+    expect(area.value).toBe('> satu\n\n> dua')
+
+    await w.get('textarea').setValue('')
+    await w.get('[data-aksi="subjudul"]').trigger('click')
+    expect(area.value).toBe('## Subjudul')
+    await w.get('textarea').setValue('\n\n')
+    pilihSemua()
+    await w.get('[data-aksi="kutipan"]').trigger('click')
+    expect(area.value).toBe('\n> kutipan\n')
+    w.unmount()
+  })
+
   it('disabled mematikan toolbar dan textarea; invalid menandai aria-invalid', () => {
     const w = pasang({ disabled: true, invalid: true, describedBy: 'err' })
     expect(w.get('textarea').attributes('disabled')).toBeDefined()

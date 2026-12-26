@@ -6,7 +6,7 @@
  *
  * CR-341 (V5 Fase 7, B-08 Kategori Berita `3021:189096` + Tambah `3021:190575`, Jenis Kamus `3022:193473` + Tambah
  * `3022:196554`): kartu kaca (judul + Tambah di kepala kartu), tabel ber-header abu, keadaan memuat/kosong/galat pola
- * Kelola Popup (B-08 tanpa frame keadaan), dialog Tambah/Ubah memakai `UiFormDialog`. Daftar tanpa paginasi (seperti main).
+ * Kelola Popup (B-08 tanpa frame keadaan), kolom Aksi menempel di kanan (CR-401), dialog Tambah/Ubah memakai `UiFormDialog`. Daftar tanpa paginasi (seperti main).
  */
 import { ArrowDown, ArrowUp, Pencil, Plus, Power, PowerOff, RotateCcw, RotateCw, Save, Trash2 } from 'lucide-vue-next'
 import { computed, onMounted, ref, useId } from 'vue'
@@ -191,7 +191,7 @@ const TD = 'px-4 py-4'
               <th :class="TH">Nama</th>
               <th :class="TH">Urutan</th>
               <th :class="TH">Status</th>
-              <th :class="[TH, 'text-right']">Aksi</th>
+              <th :class="[TH, 'sticky right-0 text-right']">Aksi</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-v5-border-subtle">
@@ -203,7 +203,7 @@ const TD = 'px-4 py-4'
                   {{ LABEL[row.status] }}
                 </span>
               </td>
-              <td :class="[TD, 'text-right']">
+              <td :class="[TD, 'sticky right-0 text-right']">
                 <RowActionsMenu
                   :actions="rowActions(row, i)"
                   :label="`Aksi untuk ${row.nama}`"

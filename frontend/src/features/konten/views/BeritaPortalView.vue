@@ -16,11 +16,15 @@ import { isApiError } from '@/lib/axios'
 import type { SelectOption } from '@/shared/ui'
 import { UiCard, UiContentSkeleton, UiNotice, UiPagination, UiSearchInput, UiSelect, UiStateMessage } from '@/shared/ui'
 
+import { sediakanCacheGambar } from '../cacheGambar'
 import BeritaHero from '../components/BeritaHero.vue'
 import GambarKonten from '../components/GambarKonten.vue'
 import { ROUTE_DETAIL_BERITA } from '../routes'
 import { beritaPortalService } from '../services/konten.service'
 import type { BeritaRingkas } from '../types'
+
+/** CR-401: gambar yang sudah diunduh dipakai lagi saat ganti kategori, mencari, atau pindah halaman; dilepas saat portal ditutup. */
+sediakanCacheGambar()
 
 const perPage = 9
 const items = ref<BeritaRingkas[]>([])
