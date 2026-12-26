@@ -152,6 +152,12 @@ describe('UiTeksSederhana', () => {
     await w.get('[data-aksi="kutipan"]').trigger('click')
     expect(area.value).toBe('> satu\n\n> dua')
 
+    // Baris berisi spasi saja dianggap kosong, bukan paragraf (CR-402).
+    await w.get('textarea').setValue('satu\n   \ndua')
+    pilihSemua()
+    await w.get('[data-aksi="kutipan"]').trigger('click')
+    expect(w.emitted('update:modelValue')?.at(-1)).toEqual(['<blockquote>satu</blockquote><blockquote>dua</blockquote>'])
+
     await w.get('textarea').setValue('')
     await w.get('[data-aksi="subjudul"]').trigger('click')
     expect(area.value).toBe('## Subjudul')

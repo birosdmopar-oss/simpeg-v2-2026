@@ -84,7 +84,7 @@ function awaliBaris(contoh: string, awalan: (i: number) => string, rapat = false
   let urut = 0
   const hasil = baris
     .filter((_, i) => !rapat || berisi[i] || i < awal || i > akhir)
-    .map((l) => (l.trim() === '' ? l : awalan(urut++) + l.replace(/^(- |\d+\. |## |> )/, '')))
+    .map((l) => (l.trim() === '' ? '' : awalan(urut++) + l.replace(/^(- |\d+\. |## |> )/, '')))
     .join('\n')
   void ganti(awalBaris, akhirBaris, hasil, 0, hasil.length)
 }
