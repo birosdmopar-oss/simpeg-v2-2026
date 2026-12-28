@@ -282,6 +282,7 @@ final class KontrakMatriksRoleTest extends CIUnitTestCase
             'POST api/v1/disiplin/koreksi-data/([0-9]+)/selesai'             => [2],
             // MAKE-516: menu pegawai = UL_PEGAWAI (2, 6, 7), NIP pegawai dicek service.
             'GET api/v1/disiplin/saya/keputusan'                                  => [2, 6, 7],
+            'GET api/v1/disiplin/saya/keputusan/([0-9]+)'                         => [2, 6, 7],
             'POST api/v1/disiplin/saya/keputusan/([0-9]+)/dilihat'                => [2, 6, 7],
             'GET api/v1/disiplin/saya/keputusan/([0-9]+)/dokumen/([0-9]+)/berkas' => [2, 6, 7],
             'POST api/v1/disiplin/saya/keputusan/([0-9]+)/upaya-administratif'    => [2, 6, 7],
