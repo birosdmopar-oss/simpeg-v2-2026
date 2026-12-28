@@ -1459,8 +1459,8 @@ Asumsi [I] MAKE-511:
 4. Dashboard: "Sanksi moral" hanya tampil bila nilainya > 0 (jalur Kode Etik ditunda, K-3); label pola dipendekkan 40 karakter
    dengan teks lengkap di tooltip + `aria-label`; tren ditampilkan sebagai tabel (seperti v31), bukan grafik garis.
 5. Validasi memakai pencarian pegawai Registrasi `untuk=terlapor` (PNS/PPPK termasuk CPNS) dan kartu terlapor; jenis usulan lewat
-   `UiSelect`; hasil dimuat ulang setiap pegawai/jenis berganti. "Catat hasil validasi" untuk **penugasan berisiko** nonaktif
-   (`aria-disabled` + tooltip) sampai DBV-510 digabung, karena `POST` masih 422.
+   `UiSelect`; hasil dimuat ulang setiap pegawai/jenis berganti. "Catat hasil validasi" aktif untuk ketiga jenis usulan, termasuk
+   **penugasan berisiko** (DBV-510 sudah digabung, `POST` menerimanya; semula tombol nonaktif + tooltip sampai DBV-510).
 6. Kasus Berdampak Keuangan: aksi baris tunggal tombol ikon "Buka" ke Detail Kasus tampilan Biro Keuangan; kolom "Dampak keuangan"
    = teks `dampak_keuangan`, cadangan nama hukuman.
 7. Pengaturan: tab menjadi segmen URL; tambah/ubah (petugas, jenis hukuman, matriks) lewat dialog dan setiap simpan/ubah status/hapus
@@ -1483,3 +1483,8 @@ Temuan kontrak (BE tidak diubah):
    pelaku). Bila saringan pelaku diperlukan, perlu `pilihan_pengguna` di respons atau endpoint pencarian akun.
 3. Catatan komponen: tooltip radix (`UiTooltip`) di dalam dialog tidak terbuka oleh fokus keyboard pada pembungkus isian terkunci
    (hover tetap); karena itu alasan "Sudah dipakai kasus" juga ditulis sebagai teks bantu di bawah isian.
+
+Status review Sahisnu (28-12-2026): asumsi 1–11 **disetujui** (9 sementara sampai CR-407: DTO `Petugas` memuat `nama`, `jabatan`,
+`unit` terpisah dan FE berhenti mengurai `label`; asumsi 5 diperbarui — catat penugasan berisiko aktif sesudah DBV-510). Temuan 1 →
+**CR-407**. Temuan 2 **tidak dikerjakan**: saringan pelaku cukup lewat `q` (nama/NIP), tanpa menambah daftar akun. Temuan 3: teks bantu
+di bawah isian terkunci sudah tepat. Route Unduh Laporan `/disiplin/laporan` dicatat di PRD §6.2.

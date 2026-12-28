@@ -20,7 +20,7 @@ statistik anonim 0–4 = "<5". Jam tiruan 28 Des 2026 09.00 WIB. Figma halaman i
 | 09 | Validasi promosi: Diblokir → "Tidak dapat diproses lebih lanjut" + pemberitahuan SK E.2.f | p09 |
 | 10 | Konfirmasi "Catat hasil validasi" | — |
 | 11 | Validasi penugasan berisiko: Peringatan (SK D.2) → "Dapat diproses dengan catatan" + catatan PIC | p11 |
-| 11b | Tombol "Catat hasil validasi" nonaktif untuk penugasan berisiko + tooltip (menunggu DBV-510) | — |
+| 11b | Konfirmasi "Catat hasil validasi?" untuk penugasan berisiko (tombol aktif sesudah DBV-510) | — |
 | 12 | Kasus Berdampak Keuangan (Biro Keuangan, menu pertama): 4 KPI + daftar + tombol ikon Buka + tugas Biro Keuangan | p12 |
 | 13 | Dashboard Biro Keuangan = versi anonim (tanpa saringan unit, unduh, kartu operasional) | p13 |
 | 14 | Beranda Disiplin pegawai: tautan "Lihat Dashboard Disiplin" aktif | p14 |
@@ -60,3 +60,6 @@ Perbedaan dengan prototipe:
 Ralat 28-12-2026 (pemeriksaan sebelum review): data tiruan KPI "Potongan dimulai tepat periode" dan "Potongan tunjangan tepat periode"
 semula 1 / 1, padahal daftar Kasus Berdampak Keuangan memuat dua kasus yang Tahap 8-nya sudah selesai (DT-2026-0005 dan
 DT-2026-0002). Data tiruan dikoreksi menjadi 2 / 2 dan tangkapan 03, 12, dan 28 diambil ulang. Tampilan FE tidak berubah.
+
+Pembaruan 28-12-2026 (sesudah DBV-510 digabung): tombol "Catat hasil validasi" untuk penugasan berisiko kini aktif. Tangkapan 11
+diambil ulang (tombol aktif) dan `11b-validasi-catat-nonaktif-tooltip.jpg` diganti `11b-validasi-penugasan-berisiko-konfirmasi.jpg`.
