@@ -6,6 +6,7 @@ namespace Tests\Database\Disiplin;
 
 use App\Constants\Role;
 use App\Libraries\Disiplin\HariKerjaDisiplin;
+use App\Libraries\Disiplin\KasusDisiplin;
 use App\Libraries\Disiplin\PemeriksaanKeputusan;
 use CodeIgniter\Test\FeatureTestTrait;
 use CodeIgniter\Test\TestResponse;
@@ -260,17 +261,26 @@ final class PemeriksaanKeputusanTest extends DatabaseTestCase
         $this->assertSame(4, $this->data($this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 3]))['kasus']['tahap']);
     }
 
-    /** K-43 (6b): D2.2 tetap dapat diganti selama Tahap 3 hanya dengan alasan K04; tanpa alasan/kode lain ditolak; sesudah Tahap 3 terkunci. */
-    public function testSuratTugasDiTahap3HanyaDiGantiDenganAlasanK04(): void
+    /**
+     * K-43 (6b) + penyisiran 4 (CR-412): D2.2 dapat diganti selama Tahap 3 dengan alasan versi yang aktif; tanpa alasan/kode tidak
+     * dikenal tetap 422; alasan selain K04 → peringatan Tahap 3 (hilang setelah versi K04); sesudah Tahap 3 tetap terkunci.
+     */
+    public function testSuratTugasDiTahap3SelainK04Peringatan(): void
     {
         $id = $this->keTahap3();
+        $this->assertSame([], $this->data($this->kirim('get', "kasus/{$id}"))['kelengkapan']['peringatan'], 'versi 1 dari Tahap 2');
         $this->harapGalat($this->unggah($id, 'D2.2'), 422, null);
         $this->assertArrayHasKey('alasan_versi', $this->json($this->unggah($id, 'D2.2'))['errors']);
-        $res = $this->unggah($id, 'D2.2', ['alasan_versi' => 'K02']);
-        $this->harapGalat($res, 422, null);
-        $this->assertSame(['Surat tugas pemeriksaan di Tahap 3 hanya dapat diganti dengan alasan K04.'], $this->json($res)['errors']['alasan_versi'] ?? null);
+        $this->harapGalat($this->unggah($id, 'D2.2', ['alasan_versi' => 'K99']), 422, null);
+
+        $this->unggah($id, 'D2.2', ['alasan_versi' => 'K02'])->assertStatus(201);
+        $this->assertSame(
+            [['kolom' => 'D2.2', 'pesan' => KasusDisiplin::PESAN_SURAT_TUGAS]],
+            $this->data($this->kirim('get', "kasus/{$id}"))['kelengkapan']['peringatan'],
+        );
         $this->unggah($id, 'D2.2', ['alasan_versi' => 'K04'])->assertStatus(201);
-        $this->assertSame(2, $this->db->table('dis_dokumen')->where('id_kasus', $id)->where('kode', 'D2.2')->countAllResults());
+        $this->assertSame(3, $this->db->table('dis_dokumen')->where('id_kasus', $id)->where('kode', 'D2.2')->countAllResults());
+        $this->assertSame([], $this->data($this->kirim('get', "kasus/{$id}"))['kelengkapan']['peringatan'], 'versi aktif K04');
 
         $this->keTahap4($id);
         $this->harapGalat($this->unggah($id, 'D2.2', ['alasan_versi' => 'K04']), 422, null);
@@ -496,6 +506,7 @@ final class PemeriksaanKeputusanTest extends DatabaseTestCase
         [$ringan, $d] = $kasus($this->isianTahap5() + $plt + ['id_jenis_hukuman' => $this->jenis('PNS', 'Teguran lisan')]);
         $this->assertSame([], $d['kelengkapan']['peringatan'], 'plt + terbukti + ringan: tanpa peringatan');
         $this->assertSame(6, $this->data($this->kirim('post', "kasus/{$ringan}/selesaikan", ['tahap' => 5]))['kasus']['tahap'], 'plt + terbukti + ringan');
+        $this->assertNull($this->db->table('dis_tahap_log')->where('id_kasus', $ringan)->where('tahap', 5)->get()->getRow()->catatan, 'tanpa peringatan → tanpa catatan');
 
         foreach ([
             'plh + terbukti + sedang' => $plh + ['id_jenis_hukuman' => $this->jenis('PNS', 'Penundaan kenaikan gaji berkala selama 1 tahun')],
@@ -513,6 +524,18 @@ final class PemeriksaanKeputusanTest extends DatabaseTestCase
                 PemeriksaanKeputusan::PESAN_PLT,
             );
             $this->assertSame(6, $this->data($this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 5]))['kasus']['tahap'], "{$kasusUji}: tetap dapat diselesaikan");
+
+            // CR-412 (asumsi 4 CR-409): peringatan aktif saat diselesaikan tercatat di log tahap + entri audit "Penyelesaian tahap".
+            $log = $this->db->table('dis_tahap_log')->where('id_kasus', $id)->where('jenis', 'tahap')->where('tahap', 5)->get()->getRowArray();
+            $this->assertSame('Diselesaikan dengan peringatan: ' . PemeriksaanKeputusan::PESAN_PLT, $log['catatan'], $kasusUji);
+            $audit = $this->db->table('audit_logs')->where('entity', 'dis_tahap_log')->where('entity_id', (string) $log['id_tahap_log'])
+                ->orderBy('id_log', 'DESC')->get()->getRowArray();
+            $this->assertStringContainsString(PemeriksaanKeputusan::PESAN_PLT, (string) json_decode((string) $audit['after_json'], true)['catatan'], $kasusUji);
+            $this->assertSame(
+                ['Diselesaikan dengan peringatan: ' . PemeriksaanKeputusan::PESAN_PLT],
+                array_column(array_filter($this->data($this->kirim('get', "kasus/{$id}/riwayat"))['tahap'], static fn (array $r): bool => $r['tahap'] === 5), 'catatan'),
+                "{$kasusUji}: tab Riwayat",
+            );
         }
 
         [$tidak, $d] = $kasus(['nomor' => 'KEP-UJI/02', 'tanggal' => $this->hariIni(), 'hasil' => 'tidak_terbukti'] + $plt);
@@ -521,6 +544,14 @@ final class PemeriksaanKeputusanTest extends DatabaseTestCase
 
         [$tanpa, $d] = $kasus($this->isianTahap5() + ['id_jenis_hukuman' => $this->jenis('PNS', 'Penurunan jabatan setingkat lebih rendah selama 12 bulan')]);
         $this->assertSame([], $d['kelengkapan']['peringatan'], 'tanpa penandatangan + berat');
+
+        // CR-412 (K-58 butir J, DBV-512): pejabat definitif lain → tanpa peringatan SE BKN, tersimpan, tetap berpasangan.
+        $definitif = ['penandatangan' => 'Pejabat Definitif Lain Uji', 'penandatangan_sebagai' => 'definitif'];
+        [$def, $d] = $kasus($this->isianTahap5() + $definitif + ['id_jenis_hukuman' => $this->jenis('PNS', 'Penurunan jabatan setingkat lebih rendah selama 12 bulan')]);
+        $this->assertSame([], $d['kelengkapan']['peringatan'], 'definitif + berat: tanpa peringatan');
+        $this->assertSame('definitif', $d['isian']['keputusan']['penandatangan_sebagai']);
+        $this->assertSame(6, $this->data($this->kirim('post', "kasus/{$def}/selesaikan", ['tahap' => 5]))['kasus']['tahap'], 'definitif + berat');
+        $this->assertSame('definitif', $this->db->table('dis_keputusan')->where('id_kasus', $def)->get()->getRow()->penandatangan_sebagai);
         $this->assertSame(6, $this->data($this->kirim('post', "kasus/{$tanpa}/selesaikan", ['tahap' => 5]))['kasus']['tahap'], 'tanpa penandatangan + berat');
     }
 

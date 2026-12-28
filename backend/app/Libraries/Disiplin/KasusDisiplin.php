@@ -46,10 +46,16 @@ final class KasusDisiplin extends LayananDisiplin
      */
     public const BATAS_MENDEKATI_TENGGAT_HK = 2;
 
-    /** D2.2 surat tugas pemeriksaan: versi baru di Tahap 3 hanya dengan alasan K04; sesudah Tahap 3 terkunci. */
+    /**
+     * D2.2 surat tugas pemeriksaan: versi baru di Tahap 3 seharusnya dengan alasan K04 (peringatan bila tidak, penyisiran 4 CR-412);
+     * sesudah Tahap 3 terkunci.
+     */
     private const DOKUMEN_SURAT_TUGAS = 'D2.2';
 
     private const ALASAN_SURAT_TUGAS = 'K04';
+
+    /** Penyisiran 4 (CR-412): D2.2 diganti di Tahap 3 dengan alasan selain K04 → peringatan, bukan 422. */
+    public const PESAN_SURAT_TUGAS = 'Surat tugas pemeriksaan (D2.2) diganti di Tahap 3 dengan alasan selain K04 (perubahan susunan tim pemeriksa); pastikan sesuai dokumen.';
 
     private readonly ?StorageAdapterInterface $storage;
 
@@ -339,12 +345,8 @@ final class KasusDisiplin extends LayananDisiplin
             throw ValidationException::forField('kode', 'Dokumen ini tidak dapat diunggah pada tahap kasus saat ini.');
         }
 
-        // Surat tugas pemeriksaan boleh diganti di Tahap 3 hanya karena perubahan susunan tim (K04, PRD §7.5; K-43).
-        if ($kode === self::DOKUMEN_SURAT_TUGAS && (int) $kasus['tahap'] === 3
-            && (is_string($in['alasan_versi'] ?? null) ? trim($in['alasan_versi']) : '') !== self::ALASAN_SURAT_TUGAS) {
-            throw ValidationException::forField('alasan_versi', 'Surat tugas pemeriksaan di Tahap 3 hanya dapat diganti dengan alasan K04.');
-        }
-
+        // Penyisiran 4 (CR-412, prinsip peringatan): surat tugas pemeriksaan di Tahap 3 diganti dengan alasan versi apa pun yang aktif
+        // (K02–K04, diperiksa `DokumenKasus`); selain K04 → peringatan Tahap 3 (`peringatanSuratTugas`). Batas tahap tetap.
         return (new DokumenKasus($this->db, $this->config, $this->storage()))->simpan($id, $in, $berkas, (int) $akses->idPengguna);
     }
 
@@ -372,6 +374,31 @@ final class KasusDisiplin extends LayananDisiplin
         $this->catatAudit(self::ENTITAS_UNDUH, $idDokumen, ['id_kasus' => $id, 'kode' => $d['kode'], 'versi' => (int) $d['versi']], $akses);
 
         return ['isi' => $isi, 'nama' => (string) $d['nama_berkas'], 'mime' => (string) $d['mime']];
+    }
+
+    /**
+     * Peringatan Tahap 3 (penyisiran 4, CR-412): versi aktif D2.2 yang diunggah selama Tahap 3 berjalan dengan alasan selain K04.
+     *
+     * @param array<string, mixed> $k baris `dis_kasus`
+     *
+     * @return list<array{kolom: string, pesan: string}>
+     */
+    public function peringatanSuratTugas(array $k): array
+    {
+        $id  = (int) $k['id_kasus'];
+        $dok = $this->db->table('dis_dokumen')->select('versi, kode_alasan, created_at')->where('id_kasus', $id)->where('kode', self::DOKUMEN_SURAT_TUGAS)
+            ->orderBy('versi', 'DESC')->limit(1)->get()->getRowArray();
+
+        if (! is_array($dok) || (int) $dok['versi'] < 2 || (string) $dok['kode_alasan'] === self::ALASAN_SURAT_TUGAS) {
+            return [];
+        }
+
+        $log = $this->db->table('dis_tahap_log')->select('created_at')->where('id_kasus', $id)->where('jenis', 'tahap')->where('tahap', 3)
+            ->orderBy('id_tahap_log', 'DESC')->limit(1)->get()->getRowArray();
+
+        return is_array($log) && (string) $dok['created_at'] >= (string) $log['created_at']
+            ? [['kolom' => self::DOKUMEN_SURAT_TUGAS, 'pesan' => self::PESAN_SURAT_TUGAS]]
+            : [];
     }
 
     /** Nilai parameter tenggat tahap (hari kerja) saat tahap dimulai: P08 lama setiap tahap; P02 untuk Tahap 5 (AC-D05.8). */

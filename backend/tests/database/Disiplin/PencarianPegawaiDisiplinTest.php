@@ -14,7 +14,8 @@ use Tests\Support\Kepegawaian\PegawaiFixtureTrait;
 
 /**
  * CR-260 (K-35) — `GET disiplin/pegawai?q=&untuk=`: hanya PIC aktif, kata kunci ≥ 3 karakter, maks 6 hasil, kolom terbatas
- * (NIP, nama, jabatan, unit), pegawai tidak aktif tidak tampil, `untuk=terlapor` hanya PNS/PPPK. Data uji sintetis.
+ * (NIP, nama, jabatan, unit + penanda `aktif`), pegawai tidak aktif tidak tampil untuk pelapor, `untuk=terlapor` hanya PNS/PPPK
+ * berstatus 1/2 (CR-412: tidak aktif ikut tampil dengan `aktif: false`, yang dihapus tidak). Data uji sintetis.
  *
  * @internal
  */
@@ -81,9 +82,54 @@ final class PencarianPegawaiDisiplinTest extends DatabaseTestCase
         $this->assertSame('Cariuji Pegawai 1', $items[0]['nama'], 'urut nama, tanpa beda huruf besar/kecil');
 
         foreach ($items as $item) {
-            $this->assertSame(['jabatan', 'nama', 'nip', 'unit'], $this->kunci($item));
+            $this->assertSame(['aktif', 'jabatan', 'nama', 'nip', 'unit'], $this->kunci($item));
             $this->assertNotNull($item['jabatan']);
+            $this->assertTrue($item['aktif']);
         }
+    }
+
+    /**
+     * CR-412 (K-58 butir K, penyisiran 7): pencarian terlapor menampilkan PNS/PPPK tidak aktif (status 2) dengan `aktif: false`;
+     * yang dihapus (status 10) dan pelapor tidak aktif tetap tidak tampil. Kartu memuat `aktif`; registrasi diterima dengan
+     * peringatan Tahap 1 (teks Sahisnu), pegawai dihapus tetap 422.
+     */
+    public function testCr412TerlaporTidakAktifTampilDenganPenandaDanPeringatan(): void
+    {
+        $aktif   = $this->buatPegawai(['nama' => 'Nonaktifuji Aktif', 'id_jenis_pegawai' => 1]);
+        $tidak   = $this->buatPegawai(['nama' => 'Nonaktifuji Pensiun', 'id_jenis_pegawai' => 6, 'status' => 2]);
+        $dihapus = $this->buatPegawai(['nama' => 'Nonaktifuji Dihapus', 'id_jenis_pegawai' => 1, 'status' => 10]);
+        $this->buatPegawai(['nama' => 'Nonaktifuji Honorer', 'id_jenis_pegawai' => 2, 'status' => 2]);
+
+        $items = $this->items($this->asNip($this->pic)->get(self::URL . '?q=Nonaktifuji&untuk=terlapor'));
+        $this->assertSame([[$aktif, true], [$tidak, false]], array_map(static fn (array $i): array => [$i['nip'], $i['aktif']], $items));
+        $this->assertSame([$aktif], array_column($this->items($this->asNip($this->pic)->get(self::URL . '?q=Nonaktifuji')), 'nip'), 'pelapor: hanya aktif');
+
+        $kartu = $this->json($this->asNip($this->pic)->get(self::URL . '/' . $tidak))['data'];
+        $this->assertFalse($kartu['aktif']);
+        $this->assertTrue($this->json($this->asNip($this->pic)->get(self::URL . '/' . $aktif))['data']['aktif']);
+        $this->asNip($this->pic)->get(self::URL . '/' . $dihapus)->assertStatus(404);
+
+        $isian = [
+            'sumber'        => 3,
+            'tgl_diterima'  => '2026-01-05',
+            'pelapor_jenis' => 'anonim',
+            'asal_bukti'    => 'Surat tanpa nama (uji)',
+            'uraian'        => 'Uraian dugaan pelanggaran (uji).',
+        ];
+        $res = $this->asNip($this->pic)->withBodyFormat('json')->post('api/v1/disiplin/kasus', $isian + ['nip_terlapor' => $tidak]);
+        $res->assertStatus(201);
+        $this->assertSame(
+            [['kolom' => 'nip_terlapor', 'pesan' => 'Pegawai ini berstatus tidak aktif di SIMPEG; pastikan masih dapat dijatuhi hukuman disiplin.']],
+            $this->json($res)['data']['kelengkapan']['peringatan'],
+        );
+        $this->assertSame('PPPK', $this->json($res)['data']['kasus']['terlapor']['jenis_asn']);
+
+        $res = $this->asNip($this->pic)->withBodyFormat('json')->post('api/v1/disiplin/kasus', $isian + ['nip_terlapor' => $aktif]);
+        $this->assertSame([], $this->json($res)['data']['kelengkapan']['peringatan'], 'terlapor aktif: tanpa peringatan');
+
+        $res = $this->asNip($this->pic)->withBodyFormat('json')->post('api/v1/disiplin/kasus', $isian + ['nip_terlapor' => $dihapus]);
+        $res->assertStatus(422);
+        $this->assertSame(['Terlapor harus pegawai PNS atau PPPK yang terdaftar (belum dihapus) di SIMPEG.'], $this->json($res)['errors']['nip_terlapor'] ?? null);
     }
 
     public function testCariNipDanUntukTerlapor(): void
@@ -156,7 +202,7 @@ final class PencarianPegawaiDisiplinTest extends DatabaseTestCase
         $res = $this->asNip($this->pic)->get(self::URL . '/' . $nip);
         $res->assertStatus(200);
         $kartu = $this->json($res)['data'];
-        $this->assertSame(['nip', 'nama', 'jabatan', 'unit', 'satker', 'pangkat_gol', 'nama_atasan', 'jenis_asn', 'penempatan', 'status_kepegawaian'], array_keys($kartu));
+        $this->assertSame(['nip', 'nama', 'jabatan', 'unit', 'satker', 'pangkat_gol', 'nama_atasan', 'jenis_asn', 'penempatan', 'status_kepegawaian', 'aktif'], array_keys($kartu));
         $this->assertSame([$nip, 'Terlapor Kartuuji', 'IX', 'Kabag Kartuuji', 'PPPK', 'PPPK'], [$kartu['nip'], $kartu['nama'], $kartu['pangkat_gol'], $kartu['nama_atasan'], $kartu['jenis_asn'], $kartu['status_kepegawaian']]);
 
         $ptt = $this->buatPegawai(['id_jenis_pegawai' => 2]);

@@ -6,6 +6,7 @@ namespace Tests\Database\Disiplin;
 
 use App\Constants\Role;
 use App\Libraries\Disiplin\HariKerjaDisiplin;
+use App\Libraries\Disiplin\RegistrasiKasus;
 use CodeIgniter\Test\FeatureTestTrait;
 use CodeIgniter\Test\TestResponse;
 use Config\Services;
@@ -85,13 +86,21 @@ final class KasusDisiplinTest extends DatabaseTestCase
         $this->assertSame(0, $this->db->table('dis_kasus')->countAllResults());
     }
 
-    public function testAcD032TerlaporBukanPnsPppkAtauTidakAktifDitolak(): void
+    /** AC-D03.2; CR-412 (K-58 butir K): pegawai tidak aktif (status 2) diterima dengan peringatan, yang dihapus (10) ditolak. */
+    public function testAcD032TerlaporBukanPnsPppkAtauDihapusDitolak(): void
     {
-        foreach (['PTT' => $this->terlapor(2), 'nonaktif' => $this->terlapor(1, 2), 'tanpa jenis' => $this->buatPegawai()] as $kasus => $nip) {
+        foreach (['PTT' => $this->terlapor(2), 'dihapus' => $this->terlapor(1, 10), 'tanpa jenis' => $this->buatPegawai()] as $kasus => $nip) {
             $res = $this->kirim('post', 'kasus', $this->isianRegistrasi($nip));
             $res->assertStatus(422);
-            $this->assertSame(['Terlapor harus pegawai aktif berjenis PNS atau PPPK.'], $this->json($res)['errors']['nip_terlapor'] ?? null, $kasus);
+            $this->assertSame([RegistrasiKasus::PESAN_TERLAPOR], $this->json($res)['errors']['nip_terlapor'] ?? null, $kasus);
         }
+
+        $data = $this->data($this->kirim('post', 'kasus', $this->isianRegistrasi($this->terlapor(1, 2))));
+        $this->assertSame([['kolom' => 'nip_terlapor', 'pesan' => RegistrasiKasus::PESAN_TERLAPOR_TIDAK_AKTIF]], $data['kelengkapan']['peringatan']);
+        $this->assertFalse($data['pemeriksaan_otomatis']['terlapor_terdaftar'], 'status saat ini tetap dilaporkan');
+        // Peringatan hanya di Tahap 1 dan dihitung dari status saat ini.
+        $this->db->table('pegawai')->where('nip', $data['kasus']['terlapor']['nip'])->update(['status' => 1]);
+        $this->assertSame([], $this->data($this->kirim('get', "kasus/{$data['kasus']['id']}"))['kelengkapan']['peringatan']);
     }
 
     public function testAcD033NomorKasusTerbentukDiTahap1DenganSnapshotDanPeringatan(): void
