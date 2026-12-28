@@ -7,7 +7,7 @@ angka 2).
 skema, dan dokumen ini; kode `POST validasi` yang menyimpan `penugasan_berisiko` ada di commit sesudahnya di branch yang sama.
 `fitur/disiplin-make-510` sendiri tidak memuat DBV-510 (`POST validasi` tetap menolak `penugasan_berisiko` dengan 422).
 
-**Status:** ⏳ Menunggu review WS-2 (DB Validator). Review migration + test skema + dokumen @`fbcdf4e1`; CI hijau run 52241603308 @`e7613675` (migration tidak berubah sesudah `fbcdf4e1`).
+**Status:** ✅ APPROVE WS-2 (DB Validator) @`fbcdf4e1`, 28-12-2026. Digabung ke `fitur/disiplin` bersama `e7613675` (POST validasi mencatat penugasan berisiko); ke `main` bersama seluruh modul (M8, PR #49). Asumsi `hasil = memenuhi` + `alasan` disetujui dengan teks alasan diawali "Peringatan: " (dikerjakan bersama CR asumsi 12). Review migration + test skema + dokumen @`fbcdf4e1`; CI hijau run 52241603308 @`e7613675` (migration tidak berubah sesudah `fbcdf4e1`).
 
 **Migration:** `backend/app/Database/Migrations/2026-12-28-110000_AlterDisValidasiJenisUsulanDbv510.php`
 (`AlterDisValidasiJenisUsulanDbv510`). **Test:** `backend/tests/database/Disiplin/SkemaValidasiJenisUsulanTest.php`.
@@ -91,8 +91,8 @@ ALTER TABLE `dis_validasi` ADD CONSTRAINT `chk_dis_validasi_jenis_usulan`
 
 ## 7. Checklist DB Validator
 
-- [ ] `dis_validasi.jenis_usulan` VARCHAR(18) NOT NULL, CHECK nama sama dengan domain `promosi | mutasi | penugasan_berisiko`.
-- [ ] `hasil` tidak berubah; peringatan penugasan berisiko dicatat `memenuhi` + `alasan` [I].
-- [ ] Tanpa migrasi data; `down()` fail-closed; `up()` gagal tidak meninggalkan skema setengah jadi.
-- [ ] Migration DBV-501..509 tidak diedit; urutan versi benar.
-- [ ] CI hijau di MySQL 8.0 dan MariaDB 10.4.
+- [x] `dis_validasi.jenis_usulan` VARCHAR(18) NOT NULL, CHECK nama sama dengan domain `promosi | mutasi | penugasan_berisiko`.
+- [x] `hasil` tidak berubah; peringatan penugasan berisiko dicatat `memenuhi` + `alasan` [I].
+- [x] Tanpa migrasi data; `down()` fail-closed; `up()` gagal tidak meninggalkan skema setengah jadi.
+- [x] Migration DBV-501..509 tidak diedit; urutan versi benar.
+- [x] CI hijau di MySQL 8.0 dan MariaDB 10.4.
