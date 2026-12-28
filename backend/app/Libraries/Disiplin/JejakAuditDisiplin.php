@@ -100,12 +100,12 @@ final class JejakAuditDisiplin extends LayananDisiplin
             }
 
             if ($saring['kasus'] !== null) {
-                $id   = $saring['kasus'];
-                $json = ListQuery::likeLiteral($this->db, '"id_kasus":' . $id);
+                // JSON_EXTRACT, bukan LIKE: MySQL menormalkan kolom JSON (spasi sesudah ':'), MariaDB menyimpan teks apa adanya.
+                $id = (int) $saring['kasus'];
                 $b->groupStart()
                     ->groupStart()->whereIn('a.entity', self::ENTITAS_KASUS)->where('a.entity_id', (string) $id)->groupEnd()
-                    ->orGroupStart()->like('a.after_json', $json . ',', 'both', null, true)->orLike('a.after_json', $json . '}', 'both', null, true)
-                    ->orLike('a.before_json', $json . ',', 'both', null, true)->orLike('a.before_json', $json . '}', 'both', null, true)->groupEnd()
+                    ->orWhere("JSON_EXTRACT(a.after_json, '\$.id_kasus') = {$id}", null, false)
+                    ->orWhere("JSON_EXTRACT(a.before_json, '\$.id_kasus') = {$id}", null, false)
                     ->groupEnd();
             }
 
