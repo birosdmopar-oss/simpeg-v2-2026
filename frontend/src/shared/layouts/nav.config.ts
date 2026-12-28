@@ -18,6 +18,7 @@
 import {
   AlarmClock,
   BadgeCheck,
+  BarChart3,
   Bell,
   Bot,
   Briefcase,
@@ -29,6 +30,7 @@ import {
   ClipboardPen,
   FileText,
   ClipboardList,
+  FileBarChart,
   FilePen,
   Files,
   Gavel,
@@ -38,16 +40,19 @@ import {
   Network,
   Newspaper,
   Plug,
+  ScrollText,
   Settings,
+  ShieldCheck,
   TrendingUp,
   UserCog,
   Users,
+  Wallet,
 } from 'lucide-vue-next'
 import type { Component } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 
 import { UL_PEGAWAI, USER_MANAGEMENT_ROLES, type RoleCode } from '@/features/auth/types'
-import { DISIPLIN_PEGAWAI_ROLES, DISIPLIN_PETUGAS_ROLES } from '@/features/disiplin/constants'
+import { DISIPLIN_ADMIN_ROLES, DISIPLIN_PEGAWAI_ROLES, DISIPLIN_PETUGAS_ROLES } from '@/features/disiplin/constants'
 import { DOKUMEN_ROLES, DOKUMEN_ROLES_JENIS } from '@/features/dokumen/types'
 import { CHATBOT_ADMIN_ROLES } from '@/features/halo-simpeg/chatbot/constants'
 import { HALO_ADMIN_ROLES, HALO_ROLES } from '@/features/halo-simpeg/constants'
@@ -292,6 +297,14 @@ const NAV: NavGroup[] = [
       { key: 'disiplin-beranda', label: 'Beranda Disiplin', icon: House, to: { name: 'disiplin-beranda' }, roles: DISIPLIN_PEGAWAI_ROLES, phase: 8 },
       { key: 'disiplin-keputusan', label: 'Keputusan Saya', icon: Gavel, to: { name: 'disiplin-keputusan' }, roles: DISIPLIN_PEGAWAI_ROLES, phase: 8 },
       { key: 'disiplin-koreksi-data', label: 'Koreksi Data', icon: FilePen, to: { name: 'disiplin-koreksi-data' }, roles: DISIPLIN_PEGAWAI_ROLES, phase: 8 },
+      // MAKE-511 (PRD §6.2, [P `MENU`] v31): Kasus Berdampak Keuangan (K), Validasi + Laporan Semester (P), Dashboard (G/P/K),
+      // Pengaturan + Jejak Audit (A, role 1). Urutan per peran disusun `saringMenuDisiplin` (navBadge Disiplin).
+      { key: 'disiplin-keuangan', label: 'Kasus Berdampak Keuangan', icon: Wallet, to: { name: 'disiplin-keuangan' }, roles: DISIPLIN_PETUGAS_ROLES, phase: 8 },
+      { key: 'disiplin-validasi', label: 'Validasi Promosi/Mutasi', icon: ShieldCheck, to: { name: 'disiplin-validasi' }, roles: DISIPLIN_PETUGAS_ROLES, phase: 8 },
+      { key: 'disiplin-dashboard', label: 'Dashboard Disiplin', icon: BarChart3, to: { name: 'disiplin-dashboard' }, roles: DISIPLIN_PEGAWAI_ROLES, phase: 8 },
+      { key: 'disiplin-laporan-semester', label: 'Laporan Semester', icon: FileBarChart, to: { name: 'disiplin-laporan-semester' }, roles: DISIPLIN_PETUGAS_ROLES, phase: 8 },
+      { key: 'disiplin-pengaturan', label: 'Pengaturan', icon: Settings, to: { name: 'disiplin-pengaturan', params: { tab: 'parameter' } }, roles: DISIPLIN_ADMIN_ROLES, phase: 8 },
+      { key: 'disiplin-audit', label: 'Jejak Audit', icon: ScrollText, to: { name: 'disiplin-audit' }, roles: DISIPLIN_ADMIN_ROLES, phase: 8 },
     ],
   },
   {
