@@ -7,7 +7,7 @@ angka 2).
 skema, dan dokumen ini; kode `POST validasi` yang menyimpan `penugasan_berisiko` ada di commit sesudahnya di branch yang sama.
 `fitur/disiplin-make-510` sendiri tidak memuat DBV-510 (`POST validasi` tetap menolak `penugasan_berisiko` dengan 422).
 
-**Status:** ⏳ Menunggu review WS-2 (DB Validator).
+**Status:** ⏳ Menunggu review WS-2 (DB Validator). Review migration + test skema + dokumen @`fbcdf4e1`; CI hijau run 52241603308 @`e7613675` (migration tidak berubah sesudah `fbcdf4e1`).
 
 **Migration:** `backend/app/Database/Migrations/2026-12-28-110000_AlterDisValidasiJenisUsulanDbv510.php`
 (`AlterDisValidasiJenisUsulanDbv510`). **Test:** `backend/tests/database/Disiplin/SkemaValidasiJenisUsulanTest.php`.
@@ -85,9 +85,9 @@ ALTER TABLE `dis_validasi` ADD CONSTRAINT `chk_dis_validasi_jenis_usulan`
 
 | Cek | Hasil |
 |---|---|
-| `SkemaValidasiJenisUsulanTest` (struktur VARCHAR(18) NOT NULL + CHECK, ketiga jenis diterima, `kenaikan_jabatan` ditolak CHECK, `down()` fail-closed, siklus `down()`/`up()`) | ⏳ CI |
-| Test skema DBV-501..509 (siklus ikut melepas dan memasang ulang DBV-510) | ⏳ CI |
-| MySQL 8.0 dan MariaDB 10.4 (workflow quality gate) | ⏳ CI |
+| `SkemaValidasiJenisUsulanTest` (struktur VARCHAR(18) NOT NULL + CHECK, ketiga jenis diterima, `kenaikan_jabatan` ditolak CHECK, `down()` fail-closed, siklus `down()`/`up()`) | ✅ lolos (run 52241603308 @`e7613675`) |
+| Test skema DBV-501..509 (siklus ikut melepas dan memasang ulang DBV-510) | ✅ lolos (run 52241603308 @`e7613675`) |
+| MySQL 8.0 dan MariaDB 10.4 (workflow quality gate) | ✅ lolos (run 52241603308 @`e7613675`) |
 
 ## 7. Checklist DB Validator
 
