@@ -217,7 +217,7 @@ final class PenyampaianPenutupanTest extends DatabaseTestCase
         $this->assertStringEndsWith('menu Koreksi Data.', $teks);
     }
 
-    public function testAcD071EfektifPppkHariKerjaKe10DanTanpaUpayaDitolakUntukJenisBerupaya(): void
+    public function testAcD071EfektifPppkHariKerjaKe10DanTanpaUpayaDenganPeringatanUntukJenisBerupaya(): void
     {
         [$id] = $this->keTahap6('terbukti', $this->terlapor(6), 'Teguran lisan', 'PPPK');
         $this->data($this->kirim('patch', "kasus/{$id}/isian", ['tgl_penyampaian' => $this->hariIni(), 'hadir' => 1]));
@@ -226,7 +226,10 @@ final class PenyampaianPenutupanTest extends DatabaseTestCase
         $py = $this->data($this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 6]))['isian']['penyampaian'];
         $this->assertSame(HariKerjaDisiplin::kalenderTambah($this->hariIni(), 10), $py['rencana_efektif'], 'AC-D07.1: PPPK = HK ke-10');
         $this->assertSame($this->hariIni(), $py['tgl_diterima'], 'hadir → diterima = tanggal penyampaian');
-        $this->harapGalat($this->kirim('patch', "kasus/{$id}/isian", ['tanpa_upaya' => true]), 422, null);
+        // CR-411 (penyisiran 1): jenis berhak upaya dapat ditandai tanpa upaya sesuai dokumen, dengan peringatan selama masa berjalan.
+        $data = $this->data($this->kirim('patch', "kasus/{$id}/isian", ['tanpa_upaya' => true]));
+        $this->assertTrue($data['isian']['penyampaian']['tanpa_upaya']);
+        $this->assertSame(['batas_upaya'], array_column($data['kelengkapan']['peringatan'], 'kolom'));
     }
 
     /**
