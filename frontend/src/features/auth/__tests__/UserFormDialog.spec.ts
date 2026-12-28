@@ -132,26 +132,34 @@ describe('UserFormDialog — penanda wajib (*) mengikuti role dan NIP', () => {
 })
 
 describe('UserFormDialog — pilihan role per admin', () => {
-  it('Super Admin: role 1-8', async () => {
+  it('Super Admin: role 1-8 tanpa PTT (CR-405)', async () => {
     const wrapper = mountDialog(null)
     await flushPromises()
 
-    expect(roleOptionValues()).toEqual(['1', '2', '3', '4', '5', '6', '7', '8'])
+    expect(roleOptionValues()).toEqual(['1', '2', '3', '4', '5', '7', '8'])
     expect(field<HTMLSelectElement>('user_level').disabled).toBe(false)
     wrapper.unmount()
   })
 
-  it('Admin Satker: hanya Pegawai/PTT/PPPK; akun lain ber-role 3 tetap menampilkan role-nya', async () => {
+  it('Admin Satker: hanya Pegawai/PPPK; akun lain ber-role 3 tetap menampilkan role-nya', async () => {
     useAuthStore().setSession(account({ id_pengguna: 30, username: 'admin.s01', user_level: Role.ADMIN_SATKER }))
     const wrapper = mountDialog(null)
     await flushPromises()
-    expect(roleOptionValues()).toEqual(['2', '6', '7'])
+    expect(roleOptionValues()).toEqual(['2', '7'])
     wrapper.unmount()
 
     const edit = mountDialog(account({ id_pengguna: 31, username: 'admin.lain', user_level: Role.ADMIN_SATKER }))
     await flushPromises()
-    expect(roleOptionValues()).toEqual(['2', '3', '6', '7'])
+    expect(roleOptionValues()).toEqual(['2', '3', '7'])
     expect(field<HTMLSelectElement>('user_level').disabled).toBe(false)
+    edit.unmount()
+  })
+
+  it('CR-405: akun PTT lama tetap menampilkan role-nya saat diedit', async () => {
+    const edit = mountDialog(account({ id_pengguna: 32, username: 'ptt.lama', user_level: Role.PTT }))
+    await flushPromises()
+    expect(roleOptionValues()).toContain('6')
+    expect(field<HTMLSelectElement>('user_level').value).toBe('6')
     edit.unmount()
   })
 
@@ -208,14 +216,14 @@ describe('UserFormDialog — tambah akun', () => {
     const wrapper = mountDialog(null)
     await flushPromises()
 
-    await chooseRole('6')
+    await chooseRole('7')
     typeInto('nip', '3171012345678901')
     typeInto('password', 'AkunBaru2026')
     await flushPromises()
     await submitForm()
     await vi.waitFor(() => expect(usersService.create).toHaveBeenCalledTimes(1))
 
-    expect(usersService.create).toHaveBeenCalledWith(expect.objectContaining({ nip: '3171012345678901', name: null, username: undefined, user_level: 6 }))
+    expect(usersService.create).toHaveBeenCalledWith(expect.objectContaining({ nip: '3171012345678901', name: null, username: undefined, user_level: 7 }))
     wrapper.unmount()
   })
 

@@ -217,7 +217,7 @@ function userActions(user: User): RowAction[] {
     { key: 'edit', label: 'Edit', icon: Pencil },
     user.status === '1'
       ? { key: 'toggle', label: 'Nonaktifkan', icon: UserX, disabled: self }
-      : { key: 'toggle', label: 'Aktifkan', icon: UserCheck, disabled: self },
+      : { key: 'toggle', label: 'Aktifkan', icon: UserCheck, disabled: self, hidden: user.user_level === Role.PTT }, // CR-405: akun PTT tidak diaktifkan lagi
     { key: 'delete', label: 'Hapus', icon: Trash2, danger: true, disabled: self },
   ]
 }

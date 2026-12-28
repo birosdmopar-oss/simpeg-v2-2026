@@ -28,7 +28,7 @@ use CodeIgniter\Database\Exceptions\DatabaseException;
  *   1/3/4/5/8 lain → 403 dan tidak muncul di daftar (CR-017, legacy User::edit/delete menolak target selain level
  *   pegawai; tanpa ini Admin Satker bisa mengganti password / menonaktifkan Super Admin satu satker). Level 7 (PPPK)
  *   ikut boleh dikelola agar konsisten dengan aturan buat akun (legacy edit/delete hanya 2/6, tidak konsisten).
- *   Admin Satker hanya boleh membuat akun / memberi role Pegawai/PTT/PPPK (Role::UL_PEGAWAI, legacy L_user
+ *   Admin Satker hanya boleh membuat akun / memberi role Pegawai/PPPK (Role::UL_PEGAWAI tanpa PTT, CR-405; legacy L_user
  *   validate_param: "Pegawai admin hanya bisa menambah user dengan level pegawai atau PTT") dan tidak boleh mengubah
  *   role akunnya sendiri (mencegah eskalasi hak ke role lintas satker 1/4/5/8).
  * - Role lain: 403 di semua operasi (sudah dicegat RoleFilter; dicek ulang di sini sebagai lapis kedua).
@@ -61,6 +61,9 @@ use CodeIgniter\Database\Exceptions\DatabaseException;
  */
 class UserService
 {
+    /** CR-405 (putusan Horii 28-12): role PTT tidak dipakai lagi. */
+    public const PTT_TIDAK_DIPAKAI = 'Akun PTT sudah tidak digunakan.';
+
     private const PER_PAGE_MAX = 100;
 
     private const PER_PAGE_DEFAULT = 20;
@@ -200,6 +203,10 @@ class UserService
         if (! Role::isValid($level)) {
             $errors['user_level'][] = 'Role tidak valid (1-8).';
         } else {
+            if ($level === Role::PTT) {
+                $errors['user_level'][] = self::PTT_TIDAK_DIPAKAI;
+            }
+
             self::validateAccountInvariant($level, $nip, $name, $errors);
         }
 
@@ -213,7 +220,7 @@ class UserService
             throw new ValidationException('Validasi gagal.', $errors);
         }
 
-        // Scoping Admin Satker: akun baru wajib di satkernya sendiri, dan hanya role Pegawai/PTT/PPPK (legacy).
+        // Scoping Admin Satker: akun baru wajib di satkernya sendiri, dan hanya role Pegawai/PPPK (legacy; PTT ditolak di atas).
         if ($actor->role() === Role::ADMIN_SATKER) {
             if (! empty($data['id_satker']) && (string) $data['id_satker'] !== $actor->idSatker()) {
                 throw new ForbiddenException('Admin Satker hanya dapat membuat akun di satkernya sendiri.');
@@ -225,7 +232,7 @@ class UserService
             $data['id_unit']   = $actor->idUnit();
 
             if (! in_array($level, Role::UL_PEGAWAI, true)) {
-                throw new ForbiddenException('Admin Satker hanya dapat membuat akun Pegawai/PTT/PPPK.');
+                throw new ForbiddenException('Admin Satker hanya dapat membuat akun Pegawai/PPPK.');
             }
         }
 
@@ -369,7 +376,9 @@ class UserService
             } elseif ($actor->role() === Role::ADMIN_SATKER && $id === $actor->idPengguna()) {
                 throw new ForbiddenException('Admin Satker tidak dapat mengubah role akunnya sendiri.');
             } elseif ($actor->role() === Role::ADMIN_SATKER && ! in_array($level, Role::UL_PEGAWAI, true)) {
-                throw new ForbiddenException('Admin Satker hanya dapat memberikan role Pegawai/PTT/PPPK.');
+                throw new ForbiddenException('Admin Satker hanya dapat memberikan role Pegawai/PPPK.');
+            } elseif ($level === Role::PTT) {
+                $errors['user_level'][] = self::PTT_TIDAK_DIPAKAI;
             } else {
                 $update['user_level'] = $level;
             }
@@ -380,6 +389,15 @@ class UserService
 
             if ($update['status'] === PenggunaModel::STATUS_INACTIVE && $id === $actor->idPengguna()) {
                 $errors['status'][] = 'Tidak dapat menonaktifkan akun sendiri.';
+            }
+
+            // CR-405: akun PTT tidak diaktifkan lagi, kecuali rolenya sekaligus diganti.
+            if (
+                $update['status'] === PenggunaModel::STATUS_ACTIVE
+                && (string) $row['status'] !== PenggunaModel::STATUS_ACTIVE
+                && (int) ($update['user_level'] ?? $row['user_level']) === Role::PTT
+            ) {
+                $errors['status'][] = self::PTT_TIDAK_DIPAKAI;
             }
         }
 
@@ -778,7 +796,7 @@ class UserService
     private static function validateAccountInvariant(int $level, ?string $nip, ?string $name, array &$errors): void
     {
         if ($nip === null && Role::wajibNip($level)) {
-            $errors['nip'][] = 'NIP wajib diisi untuk role Pegawai/PTT/PPPK.';
+            $errors['nip'][] = 'NIP wajib diisi untuk role Pegawai/PPPK.';
         }
 
         if ($nip === null && $name === null) {

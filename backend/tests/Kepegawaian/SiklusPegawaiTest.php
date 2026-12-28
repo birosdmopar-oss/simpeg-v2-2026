@@ -93,11 +93,22 @@ final class SiklusPegawaiTest extends DatabaseTestCase
 
     public function testRoleAkunDariJenisPegawai(): void
     {
-        foreach (['1' => Role::PEGAWAI, '2' => Role::PTT, '6' => Role::PPPK] as $jenis => $role) {
+        foreach (['1' => Role::PEGAWAI, '6' => Role::PPPK] as $jenis => $role) {
             $nip = '19850505201001' . $jenis . '00' . $jenis;
             $this->service()->tambah($this->super(), $this->isian(['nip' => $nip, 'id_jenis_pegawai' => (string) $jenis, 'email' => "j{$jenis}@contoh.test"]), $this->berkasPng());
             $this->assertSame($role, (int) $this->db->table('pengguna')->where('nip', $nip)->get()->getRow()->user_level, "jenis {$jenis}");
         }
+    }
+
+    /** CR-405: pegawai PTT disimpan tanpa akun login. */
+    public function testPegawaiPttTanpaAkun(): void
+    {
+        $nip   = '198505052010012002';
+        $hasil = $this->service()->tambah($this->super(), $this->isian(['nip' => $nip, 'id_jenis_pegawai' => '2', 'email' => 'ptt@contoh.test']), $this->berkasPng());
+
+        $this->assertSame([null, false, null], [$hasil['akun']['id_pengguna'], $hasil['akun']['created'], $hasil['akun']['initial_password']]);
+        $this->assertSame(1, $this->db->table('pegawai')->where('nip', $nip)->countAllResults());
+        $this->assertSame(0, $this->db->table('pengguna')->where('nip', $nip)->countAllResults());
     }
 
     public function testValidasiTambah(): void

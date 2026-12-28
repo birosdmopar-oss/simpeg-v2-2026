@@ -2,11 +2,11 @@
 /**
  * Form tambah/edit akun (A-12) — Radix Vue Dialog + VeeValidate/Zod. Error 422 backend dipetakan ke field.
  *
- * Akun non-pegawai (DBV-010/CR-013): NIP wajib untuk role Pegawai/PTT/PPPK, opsional untuk role lain; akun tanpa NIP
+ * Akun non-pegawai (DBV-010/CR-013): NIP wajib untuk role Pegawai/PPPK, opsional untuk role lain; akun tanpa NIP
  * wajib nama dan username. Saat edit, NIP yang sudah ada tampil read-only (ganti NIP = fitur B-06); akun tanpa NIP bisa
  * ditautkan ke pegawai dengan mengisi NIP.
  *
- * Admin Satker (legacy L_user): pilihan role hanya Pegawai/PTT/PPPK (ditambah role akun yang sedang diedit agar tetap
+ * Admin Satker (legacy L_user): pilihan role hanya Pegawai/PPPK (ditambah role akun yang sedang diedit agar tetap
  * tampil), dan role akunnya sendiri tidak bisa diubah. Backend UserService tetap penentu akhir (403).
  *
  * CR-197 (V5): kerangka UiFormDialog (640, judul + ×, footer Batal abu + Simpan navy) dengan field `layout="inline"`
@@ -48,10 +48,12 @@ const formError = ref('')
 
 const roleOptions = computed(() =>
   (Object.keys(ROLE_LABELS).map(Number) as RoleCode[])
-    // Admin Satker hanya boleh membuat/memberi role Pegawai/PTT/PPPK (aturan backend UserService, legacy L_user).
+    // Admin Satker hanya boleh membuat/memberi role Pegawai/PPPK (aturan backend UserService, legacy L_user).
+    // CR-405: PTT tidak ditawarkan lagi; hanya tampil sebagai role sekarang pada akun PTT lama.
     .filter(
       (code) =>
-        auth.role === Role.SUPER_ADMIN || (UL_PEGAWAI as readonly number[]).includes(code) || code === props.user?.user_level,
+        code === props.user?.user_level ||
+        (code !== Role.PTT && (auth.role === Role.SUPER_ADMIN || (UL_PEGAWAI as readonly number[]).includes(code))),
     )
     .map((code) => ({ value: code, label: ROLE_LABELS[code] })),
 )
@@ -98,7 +100,7 @@ const nipRequired = computed(() => (UL_PEGAWAI as readonly number[]).includes(Nu
 /** Akun (hasil akhir) tanpa NIP → nama dan username wajib. */
 const withoutNip = computed(() => existingNip.value === null && (formValues.nip ?? '').trim() === '')
 
-const nipHint = `Wajib untuk Pegawai/PTT/PPPK; opsional untuk role lain. Angka, maks. ${NIP_MAX_DIGITS} digit (NIK 16 digit diterima).`
+const nipHint = `Wajib untuk Pegawai/PPPK; opsional untuk role lain. Angka, maks. ${NIP_MAX_DIGITS} digit (NIK 16 digit diterima).`
 
 watch(
   () => [props.open, props.user] as const,

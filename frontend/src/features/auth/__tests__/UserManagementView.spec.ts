@@ -111,6 +111,11 @@ describe('UserManagementView — menu aksi baris ⋮', () => {
       ['Hapus', false],
     ])
 
+    // CR-405: akun PTT nonaktif tidak bisa diaktifkan lagi.
+    vi.mocked(usersService.list).mockResolvedValue({ items: [{ ...inactive, user_level: 6 }], total: 1, page: 1, per_page: 10 })
+    const ptt = await mountView()
+    expect((await rowMenuActions(ptt, `user-actions-${inactive.id_pengguna}`)).map((a) => a.label)).toEqual(['Edit', 'Hapus'])
+
     const row = wrapper.get(`[data-testid="user-row-${active.id_pengguna}"]`)
     expect(row.findAll('button').map((b) => b.attributes('data-testid'))).toEqual([
       `user-actions-${active.id_pengguna}`,

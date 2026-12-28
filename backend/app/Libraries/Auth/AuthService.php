@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Libraries\Auth;
 
+use App\Constants\Role;
 use App\Exceptions\AuthException;
 use App\Exceptions\LockedException;
 use App\Exceptions\ValidationException;
@@ -75,7 +76,8 @@ class AuthService
             throw AuthException::invalidCredentials(AuthException::REASON_INACTIVE);
         }
 
-        if ((string) $user['status'] !== PenggunaModel::STATUS_ACTIVE) {
+        // CR-405: akun PTT tidak dipakai lagi — ditolak walau statusnya belum dinonaktifkan (mis. sesudah impor legacy).
+        if ((string) $user['status'] !== PenggunaModel::STATUS_ACTIVE || (int) $user['user_level'] === Role::PTT) {
             $this->passwords->samakanWaktu($password);
             $this->lockout->recordFailure($username, $ip);
 

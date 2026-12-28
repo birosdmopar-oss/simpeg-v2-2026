@@ -158,8 +158,8 @@ final class UserInputShapeTest extends DatabaseTestCase
         // CR-359: unit akun hanya diubah Super Admin.
         $this->asNip(self::ADMIN_S01)->withBodyFormat('json')->put('api/v1/auth/users/' . $id, ['id_unit' => 'U02'])->assertStatus(403);
         $this->clearAuthState();
-        $this->asNip(self::SUPER_ADMIN)->withBodyFormat('json')->put('api/v1/auth/users/' . $id, ['user_level' => Role::PTT, 'id_unit' => 'U02', 'status' => '0'])->assertStatus(200);
-        $this->seeInDatabase('pengguna', ['id_pengguna' => $id, 'user_level' => Role::PTT, 'id_unit' => 'U02', 'status' => '0']);
+        $this->asNip(self::SUPER_ADMIN)->withBodyFormat('json')->put('api/v1/auth/users/' . $id, ['user_level' => Role::PPPK, 'id_unit' => 'U02', 'status' => '0'])->assertStatus(200);
+        $this->seeInDatabase('pengguna', ['id_pengguna' => $id, 'user_level' => Role::PPPK, 'id_unit' => 'U02', 'status' => '0']);
 
         $this->clearAuthState();
         $this->asNip(self::ADMIN_S01)->withBodyFormat('json')->patch('api/v1/auth/users/' . $id . '/status', ['status' => '1'])->assertStatus(200);

@@ -353,7 +353,8 @@ Rinci di `backend/docs/db-review/DBV-036-pemetaan-lampiran-cuti-legacy.md`. Ring
    (T12 memuat T12b Halo Simpeg; audit DBV-028 legacy lebih dulu, runbook T12b),
    lalu tiket lama (T13, sesudah daftar eskalasi F-02 diputus), lalu konten Fase 7 (T14, per tabel + `--jejak`), lalu tier SIASN (T15, terakhir). T10/T11 transaksi per tabel; terhenti → `--tier N --lanjut`.
 3. `integrasi:siapkan-akun-sistem` (sesudah T8 `pengguna`, Z-1).
-4. `akun:bootstrap-admin` bila diperlukan (terminal interaktif).
+4. `akun:bootstrap-admin` bila diperlukan (terminal interaktif), lalu `pengguna:nonaktifkan-ptt` (CR-405: semua akun PTT
+   hasil impor dinonaktifkan).
 5. `impor:lampiran-cuti --dry-run` → `impor:lampiran-cuti` (CR-180b/DBV-036; keluar 1 = galat fail-closed, cutover
    berhenti sampai diputus).
 6. Salin berkas: rsync tim server S0–S3 (§4a, Q9/Q10) → `lampiran:manifest` → `lampiran:tarik` hanya untuk sisa/delta

@@ -219,6 +219,33 @@ final class UserCrudScopedTest extends DatabaseTestCase
     // DBV-010/CR-013: akun tanpa NIP (K2)
     // ------------------------------------------------------------------
 
+    /** CR-405 (putusan Horii 28-12): role PTT tidak dapat dibuat, diberikan, atau diaktifkan lagi. */
+    public function testRolePttTidakDipakaiLagi(): void
+    {
+        $admin = fn () => $this->asNip(self::SUPER_ADMIN)->withBodyFormat('json');
+        $pesan = ['Akun PTT sudah tidak digunakan.'];
+        $id    = $this->idOf(self::PEGAWAI_S02); // akun PTT lama
+
+        $buat = $admin()->post('api/v1/auth/users', ['nip' => '3171012345678901', 'password' => self::NEW_PASSWORD, 'user_level' => Role::PTT]);
+        $buat->assertStatus(422);
+        $this->assertSame($pesan, $this->json($buat)['errors']['user_level']);
+
+        $ubah = $admin()->put('api/v1/auth/users/' . $this->idOf(self::PEGAWAI_S01), ['user_level' => Role::PTT]);
+        $ubah->assertStatus(422);
+        $this->assertSame($pesan, $this->json($ubah)['errors']['user_level']);
+
+        // Akun PTT lama tetap dapat diubah dan dinonaktifkan, tetapi tidak diaktifkan lagi.
+        $admin()->put("api/v1/auth/users/{$id}", ['name' => 'Budi', 'user_level' => Role::PTT, 'status' => '0'])->assertStatus(200);
+        $aktif = $admin()->patch("api/v1/auth/users/{$id}/status", ['status' => '1']);
+        $aktif->assertStatus(422);
+        $this->assertSame($pesan, $this->json($aktif)['errors']['status']);
+        $this->seeInDatabase('pengguna', ['id_pengguna' => $id, 'name' => 'Budi', 'status' => '0']);
+
+        // Diganti role sekaligus diaktifkan → boleh.
+        $admin()->put("api/v1/auth/users/{$id}", ['user_level' => Role::PEGAWAI, 'status' => '1'])->assertStatus(200);
+        $this->seeInDatabase('pengguna', ['id_pengguna' => $id, 'user_level' => Role::PEGAWAI, 'status' => '1']);
+    }
+
     public function testCreateAppliesNipRulesPerRole(): void
     {
         $post = fn (array $body) => $this->asNip(self::SUPER_ADMIN)->withBodyFormat('json')->post('api/v1/auth/users', $body + ['password' => self::NEW_PASSWORD]);
@@ -227,7 +254,7 @@ final class UserCrudScopedTest extends DatabaseTestCase
         foreach ([Role::PEGAWAI, Role::PTT, Role::PPPK] as $role) {
             $result = $post(['user_level' => $role, 'name' => 'Tanpa NIP', 'username' => 'tanpa.nip.' . $role]);
             $result->assertStatus(422);
-            $this->assertSame(['NIP wajib diisi untuk role Pegawai/PTT/PPPK.'], $this->json($result)['errors']['nip'], "role {$role}");
+            $this->assertSame(['NIP wajib diisi untuk role Pegawai/PPPK.'], $this->json($result)['errors']['nip'], "role {$role}");
         }
 
         // Role 1/3/4/5/8 tanpa NIP: nama dan username wajib.
@@ -246,7 +273,7 @@ final class UserCrudScopedTest extends DatabaseTestCase
         $this->seeInDatabase('pengguna', ['id_pengguna' => $data['id_pengguna'], 'nip' => null, 'username' => 'menteri']);
 
         // NIP ikut legacy: angka maks. 18 digit (NIK 16 digit Non-PNS diterima).
-        $post(['user_level' => Role::PTT, 'nip' => '3171012345678901'])->assertStatus(201);
+        $post(['user_level' => Role::PPPK, 'nip' => '3171012345678901'])->assertStatus(201);
         $this->seeInDatabase('pengguna', ['nip' => '3171012345678901', 'username' => '3171012345678901']);
 
         foreach (['1234567890123456789', '19900215A0150220', '1990-0215'] as $nip) {
@@ -561,7 +588,7 @@ final class UserCrudScopedTest extends DatabaseTestCase
                 'name' => 'Akun ' . $role, 'username' => 'akun' . $role, 'password' => self::NEW_PASSWORD, 'user_level' => $role,
             ]);
             $result->assertStatus(403);
-            $this->assertSame('Admin Satker hanya dapat membuat akun Pegawai/PTT/PPPK.', $this->json($result)['message'], "role {$role}");
+            $this->assertSame('Admin Satker hanya dapat membuat akun Pegawai/PPPK.', $this->json($result)['message'], "role {$role}");
             $this->dontSeeInDatabase('pengguna', ['username' => 'akun' . $role]);
         }
 

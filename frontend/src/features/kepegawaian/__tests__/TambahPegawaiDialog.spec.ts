@@ -111,6 +111,21 @@ describe('TambahPegawaiDialog', () => {
     expect(q('[data-testid="tambah-pegawai-form"]')).not.toBeNull()
   })
 
+  it('CR-405: pegawai PTT disimpan tanpa akun → tanpa teks akun dibuat atau password', async () => {
+    tambah.mockResolvedValue({
+      pegawai: pegawai({ nip: ISIAN.nip }),
+      akun: { id_pengguna: null, username: ISIAN.nip, user_level: 6, created: false, initial_password: null, email_skipped: false },
+    })
+    mount(TambahPegawaiDialog, { props: { open: true }, global: { plugins: [createShellRouter()] }, attachTo: document.body })
+    await flushPromises()
+    await isiForm()
+    await pilihFoto()
+    await submit()
+    await vi.waitFor(() => expect(q('[data-testid="tambah-pegawai-tanpa-akun"]')?.textContent).toContain('tanpa akun login'))
+    expect(document.body.textContent).not.toContain('Akun login pegawai sudah dibuat')
+    expect(q('[data-testid="tambah-pegawai-password"]')).toBeNull()
+  })
+
   it('422 errors.nip ditampilkan di isian NIP', async () => {
     tambah.mockRejectedValue(apiError(422, { nip: ['NIP sudah terdaftar di dalam sistem; gunakan NIP yang berbeda.'] }))
     mount(TambahPegawaiDialog, { props: { open: true }, global: { plugins: [createShellRouter()] }, attachTo: document.body })
