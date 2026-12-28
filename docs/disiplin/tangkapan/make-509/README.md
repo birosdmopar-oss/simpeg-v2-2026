@@ -20,7 +20,7 @@ di browser sesuai kontrak `backend/app/Controllers/Api/Disiplin/README.md` (MAKE
 | 10, 11 | Kasus selesai + riwayat koreksi; dialog Ajukan koreksi/pemulihan | p10 |
 | 12 | Biro Keuangan: hanya baca, dokumen D5.1/D8.1/D8.2, tanpa tab Pihak/Riwayat (AC-D08.4) | p12 |
 | 13, 14 | Tugas Saya tab "Permohonan koreksi data" + dialog Proses (Tolak beralasan, keputusan 10) | p13 |
-| 15 | Beranda pegawai: tombol WBS nonaktif + tooltip (AC-D08.7), statistik "<5" (AC-D08.6) | p15 |
+| 15 | Beranda Disiplin (pegawai): tombol "Buka WBS Kemenpar" aktif ke `https://wbs.kemenpar.go.id/` (tab baru), statistik "<5" (AC-D08.6) | p15 |
 | 16 | Keputusan Saya masa upaya: kalimat pemutus + jabatan pejabat penetap (keputusan 5), batas + sisa HK | p16 |
 | 17 | Keputusan Saya efektif: dampak keuangan + blokir, ajakan Koreksi Data | p17 |
 | 18 | Keputusan Saya dicabut melalui keberatan | p18 |
@@ -41,3 +41,9 @@ Perbedaan dengan prototipe v31:
 - Biro Keuangan: jenis hukuman dan tanggal efektif tidak ditampilkan (tidak ada di DTO K); nomor/tanggal keputusan dari metadata D5.1.
 - Beranda: tautan Dashboard Disiplin menyusul (MAKE-511).
 - Widget asisten virtual milik seluruh SIMPEG dan tidak diubah.
+
+Ralat 28-12-2026 (review Sahisnu): menu pegawai "Beranda" menjadi **"Beranda Disiplin"**, dan alamat WBS Kemenpar
+`https://wbs.kemenpar.go.id/` menjadi nilai bawaan `Config\Disiplin::$wbsUrl`. Tangkapan 15 diambil ulang dengan tombol aktif;
+tangkapan lain yang memuat menu samping pegawai (01–08b, 10, 12, 13, 16–20) diambil ulang hanya karena label menu berubah. Bila
+alamat dikosongkan, tombol nonaktif dengan tooltip "Tautan kanal WBS Kemenpar segera tersedia." (diuji Vitest). Tidak ada tangkapan
+yang memuat kalimat banding; kalimat banding merujuk PP 79/2021 Ps 10–11 dan diuji Vitest.
