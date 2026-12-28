@@ -26,6 +26,9 @@ export const DISIPLIN_PETUGAS_ROLES: readonly RoleCode[] = [Role.PEGAWAI]
 /** Role menu pegawai `saya/*` (MAKE-516, backend `Role::UL_PEGAWAI` 2/6/7; NIP pegawai dicek server, `saya.menu_pegawai`). */
 export const DISIPLIN_PEGAWAI_ROLES: readonly RoleCode[] = UL_PEGAWAI
 
+/** Role Pengaturan & Jejak Audit (Super Admin, PRD §6.2; backend filter `role:1`, `saya.menu_pengaturan`). */
+export const DISIPLIN_ADMIN_ROLES: readonly RoleCode[] = [Role.SUPER_ADMIN]
+
 export const NAMA_TAHAP: Record<number, string> = {
   1: 'Registrasi',
   2: 'Verifikasi',
@@ -410,3 +413,114 @@ export const KELOMPOK_VERSI = 'versi'
  * (konstanta kode, bukan parameter); hitungannya dari server (`kpi.mendekati_tenggat`), di sini hanya untuk label.
  */
 export const BATAS_MENDEKATI_TENGGAT_HK = 2
+
+// ------------------------------------------------------------------ irisan 4 (MAKE-511, PRD §7.10; prototipe v31)
+
+/** Tahun pertama saringan periode (kontrak MAKE-510 asumsi 1: 2020..tahun berjalan). */
+export const TAHUN_PERIODE_AWAL = 2020
+
+export const CATATAN_ANONIM =
+  'Angka di bawah 5 ditampilkan sebagai “<5” agar tidak dapat dikaitkan dengan orang tertentu. Kasus dihitung menurut tanggal registrasi.'
+
+export const DESKRIPSI_DASHBOARD_ANONIM =
+  'Statistik anonim penanganan disiplin di Kementerian Pariwisata. Hanya angka agregat, tanpa nama, NIP, unit, atau nomor kasus (SK Sesmen 116/2026 Lampiran huruf F angka 6).'
+
+export const DESKRIPSI_DASHBOARD_PIC = 'Dashboard operasional untuk PIC Disiplin. Dihitung otomatis dari status dan tanggal dokumen di data kasus.'
+
+export const DESKRIPSI_LAPORAN_ANONIM =
+  'Pratinjau isi laporan statistik anonim: hanya angka agregat, tanpa nama, NIP, atau nomor kasus. SK Sesmen 116/2026 Lampiran huruf F angka 6 membolehkan hasil penanganan dikomunikasikan dalam bentuk statistik atau ringkasan anonim, dengan tetap menjaga kerahasiaan, asas praduga tidak bersalah, dan pelindungan data pribadi.'
+
+export const CATATAN_LAPORAN_ANONIM = 'Kasus dihitung pada tanggal registrasi; keputusan pada tanggal penetapan; tahap pada tanggal selesai; keberatan/banding pada tanggal pengajuan.'
+
+export const DESKRIPSI_LAPORAN_SEMESTER =
+  'Indikator yang dihitung otomatis dari data sistem sebagai bahan laporan pelaksanaan yang disusun Biro SDMO paling sedikit setiap semester (SK Sesmen 116/2026 Lampiran huruf F angka 1). Indikator yang datanya berasal dari luar sistem dilengkapi manual oleh Biro SDMO.'
+
+export const CATATAN_LAPORAN_SEMESTER =
+  'Laporan semester ini disusun untuk monitoring dan evaluasi (F.1, F.5). Bila hasil penanganan dikomunikasikan ke luar, gunakan Unduh Laporan di Dashboard yang berisi statistik anonim (F.6).'
+
+export const DESKRIPSI_VALIDASI =
+  'Cek kelayakan administratif saat pengusulan promosi, mutasi, atau penugasan berisiko (SK Sesmen 116/2026 Lampiran huruf E angka 2).'
+
+export const OPSI_JENIS_USULAN: { value: 'promosi' | 'mutasi' | 'penugasan_berisiko'; label: string }[] = [
+  { value: 'promosi', label: 'Promosi' },
+  { value: 'mutasi', label: 'Mutasi' },
+  { value: 'penugasan_berisiko', label: 'Penugasan berisiko' },
+]
+
+/** POST `penugasan_berisiko` → 422 sampai DBV-510 digabung (kontrak MAKE-510 "Kebutuhan skema"). */
+export const ALASAN_CATAT_PENUGASAN_BERISIKO = 'Hasil validasi penugasan berisiko belum dapat dicatat; menunggu pembaruan skema (DBV-510).'
+
+export const LABEL_HASIL_VALIDASI: Record<string, { label: string; tone: 'success' | 'warning' | 'danger' }> = {
+  dapat_diproses: { label: 'Dapat diproses', tone: 'success' },
+  dapat_diproses_dengan_catatan: { label: 'Dapat diproses dengan catatan', tone: 'warning' },
+  tidak_dapat_diproses: { label: 'Tidak dapat diproses lebih lanjut', tone: 'danger' },
+}
+
+export const LABEL_STATUS_BUTIR: Record<string, { label: string; tone: 'success' | 'warning' | 'danger' | 'neutral' | 'info' }> = {
+  diblokir: { label: 'Diblokir', tone: 'danger' },
+  tidak_ada: { label: 'Tidak ada', tone: 'success' },
+  peringatan: { label: 'Peringatan', tone: 'warning' },
+  data_belum_tersedia: { label: 'Data belum tersedia', tone: 'neutral' },
+  kebijakan_internal: { label: 'Mengikuti kebijakan internal yang berlaku', tone: 'neutral' },
+}
+
+export const DESKRIPSI_KEUANGAN =
+  'Ringkasan dan daftar keputusan disiplin yang perlu ditindaklanjuti dalam pembayaran gaji atau tunjangan. Data minimum sesuai matriks hak akses; identitas pelapor dan dokumen pemeriksaan tidak ditampilkan.'
+
+export const TUGAS_BIRO_KEUANGAN =
+  'Jalankan potongan atau penghentian di aplikasi pembayaran mulai periode yang tercantum, lalu serahkan bukti realisasi (D8.2) kepada Biro SDMO.'
+
+export const TONE_STATUS_KEUANGAN: Record<string, 'success' | 'warning' | 'info' | 'neutral' | 'danger'> = {
+  perlu_tindak_lanjut: 'warning',
+  potongan_berjalan: 'info',
+  menunggu_tanggal_efektif: 'neutral',
+  gaji_dihentikan: 'neutral',
+  selesai: 'success',
+  dibatalkan: 'danger',
+}
+
+export const PERAN_PETUGAS_LABEL: Record<'pic' | 'keuangan', string> = { pic: 'PIC Disiplin (Biro SDMO)', keuangan: 'Petugas Biro Keuangan' }
+
+export const CATATAN_PETUGAS =
+  'Petugas memakai akun pegawai SIMPEG biasa (UserLevel 2). Super Admin menugaskan pegawai sebagai PIC Disiplin atau Petugas Biro Keuangan; menu penanganan muncul bagi petugas yang terdaftar dan aktif. Penugasan ini terpisah dari petugas Halo Simpeg.'
+
+export const CATATAN_PARAMETER =
+  'Parameter berlabel “Kebijakan internal” tidak diatur SK Sesmen 116/2026; nilainya dipakai sementara agar tenggat dapat berjalan dan perlu ditetapkan Biro SDMO. Semua tenggat dihitung dalam hari kerja dan tidak menghitung hari libur nasional maupun cuti bersama (Master Data › Hari Libur). Perubahan langsung memengaruhi tanda lewat tenggat dan dashboard, dan tercatat di Jejak Audit.'
+
+export const CATATAN_JENIS_HUKUMAN =
+  'Daftar ini dipakai di Tahap 5 (pilihan jenis hukuman), dampak keputusan, upaya administratif yang tersedia bagi terlapor, dan pemblokiran layanan. Jenis yang sudah dipakai kasus tidak dapat diubah nama, masa, dan persentasenya agar keputusan lama tetap sesuai; nonaktifkan lalu tambah jenis baru. Setiap perubahan tercatat di Jejak Audit.'
+
+export const CATATAN_MATRIKS =
+  'Matriks ini menentukan kepada siapa keberatan diteruskan: pejabat yang menetapkan keputusan (dipilih di Tahap 4) dipasangkan dengan pejabat yang memutus keberatan. Banding administratif selalu diteruskan ke BPASN. Baris berstatus “Contoh” perlu ditetapkan Biro Hukum sebelum dapat dipilih di Tahap 4.'
+
+export const ACUAN_MATRIKS =
+  'Acuan: keberatan atas keputusan PPK diajukan kepada PPK; keberatan atas keputusan pejabat lain diajukan kepada atasan pejabat tersebut; banding administratif atas pemberhentian/pemutusan hubungan kerja diajukan kepada BPASN (PP 79/2021 Ps 3 dan Ps 10). Setiap perubahan tercatat di Jejak Audit.'
+
+export const LABEL_UNTUK_HUKUMAN: Record<string, string> = { PNS: 'PNS', PPPK: 'PPPK', KE: 'Kode etik' }
+export const LABEL_TINGKAT_HUKUMAN: Record<string, string> = { ringan: 'Ringan', sedang: 'Sedang', berat: 'Berat', sanksi_moral: 'Sanksi moral' }
+export const LABEL_KELOMPOK_HUKUMAN: Record<string, string> = { berlaku: 'Berlaku saat ini', ditunda: 'Menunggu peraturan pelaksana' }
+export const LABEL_UPAYA_HUKUMAN: Record<string, string> = {
+  keberatan: 'Keberatan',
+  banding: 'Banding administratif',
+  tidak_ada: 'Tidak ada',
+  belum_ditetapkan: 'Belum ditetapkan Biro Hukum',
+}
+export const LABEL_LEVEL_PENETAP: Record<string, string> = {
+  ppk: 'PPK',
+  jptm: 'JPT Madya',
+  jptp: 'JPT Pratama',
+  adm: 'Administrator',
+  pgw: 'Pengawas',
+  dir: 'Direktur Politeknik',
+}
+export const LABEL_PENETAPAN: Record<string, string> = { contoh: 'Contoh', ditetapkan: 'Ditetapkan Biro Hukum' }
+export const LABEL_KELOMPOK_ALASAN: Record<string, string> = {
+  hentikan: 'Dihentikan',
+  alihkan: 'Dialihkan',
+  gabung: 'Digabung',
+  versi: 'Ganti versi dokumen',
+}
+
+/** Kolom jenis hukuman yang terkunci bila sudah dipakai kasus (K-5 = A; backend `JenisHukumanDisiplin::KUNCI`). */
+export const ALASAN_KOLOM_TERKUNCI = 'Sudah dipakai kasus'
+

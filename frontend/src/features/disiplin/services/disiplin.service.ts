@@ -8,6 +8,25 @@ import { api, isApiError } from '@/lib/axios'
 
 import type {
   BerandaSaya,
+  CatatanValidasi,
+  DashboardDisiplin,
+  FilterAudit,
+  HalamanAudit,
+  HalamanKeuangan,
+  IsianJenisHukuman,
+  IsianMatriks,
+  JenisDokumen,
+  JenisHukumanAdmin,
+  JenisUsulanValidasi,
+  KandidatPetugas,
+  KodeAlasan,
+  LaporanAnonim,
+  LaporanSemester,
+  MatriksKewenangan,
+  ParameterDisiplin,
+  PeranPetugas,
+  Petugas,
+  Validasi,
   DetailKasus,
   Dokumen,
   Halaman,
@@ -248,6 +267,134 @@ export const disiplinService = {
     form.append('penjelasan', isian.penjelasan.trim())
     if (isian.bukti) form.append('bukti', isian.bukti)
     const { data } = await api.post<KoreksiData>(`${BASIS_DISIPLIN}/saya/koreksi-data`, form)
+    return data
+  },
+
+  // -------------------------------------------------------------- irisan 4 (MAKE-510 kontrak beku; FE MAKE-511)
+
+  /** G/P/K. P → operasional; G/K → anonim. G/K tidak boleh mengirim `unit` (422), jadi `unit` hanya dikirim bila diisi. */
+  async dashboard(periode?: string, unit?: number | null): Promise<DashboardDisiplin> {
+    const { data } = await api.get<DashboardDisiplin>(`${BASIS_DISIPLIN}/dashboard`, { params: params({ periode, unit: unit ?? undefined }) })
+    return data
+  },
+
+  async laporanAnonim(periode: string): Promise<LaporanAnonim> {
+    const { data } = await api.get<LaporanAnonim>(`${BASIS_DISIPLIN}/laporan-anonim`, { params: { periode } })
+    return data
+  },
+
+  /** Unduhan diaudit di server (`dis_laporan_unduh`, AC-D09.7). */
+  unduhLaporanAnonim(periode: string, format: 'xlsx' | 'pdf'): Promise<BerkasUnduhan> {
+    return ambilBerkas(`${BASIS_DISIPLIN}/laporan-anonim`, `statistik-anonim-disiplin-${periode}`, { periode, format })
+  },
+
+  async laporanSemester(semester: 1 | 2, tahun: number): Promise<LaporanSemester> {
+    const { data } = await api.get<LaporanSemester>(`${BASIS_DISIPLIN}/laporan-semester`, { params: { semester, tahun } })
+    return data
+  },
+
+  unduhLaporanSemester(semester: 1 | 2, tahun: number, format: 'xlsx' | 'pdf'): Promise<BerkasUnduhan> {
+    return ambilBerkas(`${BASIS_DISIPLIN}/laporan-semester/${format}`, `laporan-semester-${semester}-${tahun}`, { semester, tahun })
+  },
+
+  async validasi(nip: string, jenis: JenisUsulanValidasi): Promise<Validasi> {
+    const { data } = await api.get<Validasi>(`${BASIS_DISIPLIN}/validasi`, { params: { nip, jenis } })
+    return data
+  },
+
+  async catatValidasi(nip: string, jenis: JenisUsulanValidasi): Promise<CatatanValidasi> {
+    const { data } = await api.post<CatatanValidasi>(`${BASIS_DISIPLIN}/validasi`, { nip, jenis })
+    return data
+  },
+
+  async keuangan(page = 1, perPage = 20): Promise<HalamanKeuangan> {
+    const { data } = await api.get<HalamanKeuangan>(`${BASIS_DISIPLIN}/keuangan`, { params: { page, per_page: perPage } })
+    return data
+  },
+
+  async audit(filter: FilterAudit): Promise<HalamanAudit> {
+    const { data } = await api.get<HalamanAudit>(`${BASIS_DISIPLIN}/audit`, { params: params(filter) })
+    return data
+  },
+
+  // -------------------------------------------------------------- Pengaturan (A; kontrak MAKE-503, K-40)
+
+  async petugas(filter: { status?: string; peran?: string; q?: string; page?: number; per_page?: number }): Promise<Halaman<Petugas>> {
+    const { data } = await api.get<Halaman<Petugas>>(`${BASIS_DISIPLIN}/pengaturan/petugas`, { params: params(filter) })
+    return data
+  },
+
+  async kandidatPetugas(q: string, peran: PeranPetugas): Promise<KandidatPetugas[]> {
+    const { data } = await api.get<{ items: KandidatPetugas[] }>(`${BASIS_DISIPLIN}/pengaturan/petugas/kandidat`, { params: { q: q.trim(), peran } })
+    return data.items
+  },
+
+  async tambahPetugas(idPengguna: number, peran: PeranPetugas): Promise<Petugas> {
+    const { data } = await api.post<Petugas>(`${BASIS_DISIPLIN}/pengaturan/petugas`, { id_pengguna: idPengguna, peran })
+    return data
+  },
+
+  async statusPetugas(id: number, status: 1 | 2): Promise<Petugas> {
+    const { data } = await api.patch<Petugas>(`${BASIS_DISIPLIN}/pengaturan/petugas/${id}/status`, { status })
+    return data
+  },
+
+  async hapusPetugas(id: number): Promise<void> {
+    await api.delete(`${BASIS_DISIPLIN}/pengaturan/petugas/${id}`)
+  },
+
+  async parameter(): Promise<ParameterDisiplin[]> {
+    const { data } = await api.get<ParameterDisiplin[]>(`${BASIS_DISIPLIN}/pengaturan/parameter`)
+    return data
+  },
+
+  async ubahParameter(kode: string, nilai: number): Promise<ParameterDisiplin> {
+    const { data } = await api.put<ParameterDisiplin>(`${BASIS_DISIPLIN}/pengaturan/parameter/${encodeURIComponent(kode)}`, { nilai })
+    return data
+  },
+
+  async jenisHukuman(filter: { untuk?: string; status?: string; q?: string; page?: number; per_page?: number }): Promise<Halaman<JenisHukumanAdmin>> {
+    const { data } = await api.get<Halaman<JenisHukumanAdmin>>(`${BASIS_DISIPLIN}/pengaturan/jenis-hukuman`, { params: params(filter) })
+    return data
+  },
+
+  async simpanJenisHukuman(id: number | null, isian: IsianJenisHukuman): Promise<JenisHukumanAdmin> {
+    const { data } =
+      id === null
+        ? await api.post<JenisHukumanAdmin>(`${BASIS_DISIPLIN}/pengaturan/jenis-hukuman`, isian)
+        : await api.put<JenisHukumanAdmin>(`${BASIS_DISIPLIN}/pengaturan/jenis-hukuman/${id}`, isian)
+    return data
+  },
+
+  async statusJenisHukuman(id: number, status: 1 | 2): Promise<JenisHukumanAdmin> {
+    const { data } = await api.patch<JenisHukumanAdmin>(`${BASIS_DISIPLIN}/pengaturan/jenis-hukuman/${id}/status`, { status })
+    return data
+  },
+
+  async matriks(): Promise<MatriksKewenangan[]> {
+    const { data } = await api.get<{ items: MatriksKewenangan[] }>(`${BASIS_DISIPLIN}/pengaturan/matriks`)
+    return data.items
+  },
+
+  async simpanMatriks(id: number | null, isian: IsianMatriks): Promise<MatriksKewenangan> {
+    const { data } =
+      id === null
+        ? await api.post<MatriksKewenangan>(`${BASIS_DISIPLIN}/pengaturan/matriks`, isian)
+        : await api.put<MatriksKewenangan>(`${BASIS_DISIPLIN}/pengaturan/matriks/${id}`, isian)
+    return data
+  },
+
+  async hapusMatriks(id: number): Promise<void> {
+    await api.delete(`${BASIS_DISIPLIN}/pengaturan/matriks/${id}`)
+  },
+
+  async kodeAlasan(): Promise<KodeAlasan[]> {
+    const { data } = await api.get<KodeAlasan[]>(`${BASIS_DISIPLIN}/pengaturan/kode-alasan`)
+    return data
+  },
+
+  async jenisDokumen(): Promise<JenisDokumen[]> {
+    const { data } = await api.get<JenisDokumen[]>(`${BASIS_DISIPLIN}/pengaturan/jenis-dokumen`)
     return data
   },
 }

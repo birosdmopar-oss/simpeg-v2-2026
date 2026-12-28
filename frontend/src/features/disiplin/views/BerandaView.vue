@@ -2,11 +2,12 @@
 /**
  * Beranda pegawai Disiplin (PRD §7.8 K-49, prototipe v31 `vBeranda()`; tanpa frame Figma, PN-D7): tentang layanan, ajakan lapor
  * lewat WBS Kemenpar (`wbs_url`; kosong → tombol nonaktif + tooltip, AC-D08.7), ringkasan keputusan + koreksi data milik sendiri,
- * statistik anonim tahun berjalan ("<5" dari server, AC-D08.6), tautan Dashboard (MAKE-511). Data `GET saya/beranda`; halaman
+ * statistik anonim tahun berjalan ("<5" dari server, AC-D08.6), tautan Dashboard Disiplin (aktif sejak MAKE-511). Data `GET saya/beranda`; halaman
  * tidak memuat nomor kasus, nama, unit, atau rincian keputusan (AC-D08.5). Menggulir normal (bukan halaman tabel).
  */
-import { ExternalLink } from 'lucide-vue-next'
+import { ArrowRight, ExternalLink } from 'lucide-vue-next'
 import { onMounted, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 
 import { UiButton, UiCard, UiContentSkeleton, UiNotice, UiTooltip } from '@/shared/ui'
 
@@ -110,7 +111,15 @@ onMounted(async () => {
             </div>
           </dl>
           <p class="mt-2 text-xs text-slate-500">Angka di bawah 5 ditampilkan "&lt;5" agar tidak dapat dikenali.</p>
-          <p class="mt-2 text-xs text-slate-500" data-testid="disiplin-beranda-dashboard">Dashboard Disiplin menyusul pada pembaruan berikutnya.</p>
+          <div class="mt-2">
+            <RouterLink
+              :to="{ name: 'disiplin-dashboard' }"
+              class="inline-flex items-center gap-1 rounded text-sm font-medium text-brand-link hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+              data-testid="disiplin-beranda-dashboard"
+            >
+              Lihat Dashboard Disiplin <ArrowRight class="size-4" aria-hidden="true" />
+            </RouterLink>
+          </div>
         </UiCard>
       </div>
     </template>

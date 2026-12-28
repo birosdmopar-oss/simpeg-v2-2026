@@ -639,3 +639,208 @@ export interface IsianUpayaSaya {
   alasan: string
   pernyataan: boolean
 }
+
+// ------------------------------------------------------------------ irisan 4 (MAKE-510 kontrak beku; FE MAKE-511, PRD §7.10)
+
+/** Objek `periode` respons (K-51, K-52): `dari`/`sampai` tanggal WIB inklusif, `null` untuk `semua`. */
+export interface PeriodeLaporan {
+  kode: string
+  label: string
+  dari: string | null
+  sampai: string | null
+}
+
+/** `GET dashboard` P — operasional, angka asli. */
+export interface DashboardOperasional {
+  jenis: 'operasional'
+  periode: PeriodeLaporan
+  unit: { id: number; nama: string } | null
+  pilihan_unit: { id: number; nama: string }[]
+  cakupan: number
+  kpi: { teregistrasi: number; berjalan: number; selesai: number; tidak_dilanjutkan: number; lewat_tenggat: number }
+  per_tahap: { tahap: number; label: string; jumlah: number }[]
+  jenis_keputusan: { ringan: number; sedang: number; berat: number; sanksi_moral: number; tidak_terbukti: number; total: number }
+  ketepatan_waktu: { tahap_selesai: number; tepat_waktu: number; persen: number | null; median_hari_kerja: number | null; median_dari?: number }
+  pola: { kode: number; label: string; jumlah: number }[]
+  pola_lainnya_uraian: string[]
+  tren: { bulan: string; masuk: number; diputus: number }[]
+  upaya_administratif: { diajukan: number; menguatkan: number; mengubah: number; membatalkan: number; tidak_dapat_diterima: number; belum_diputus: number }
+  kepatuhan_eksekusi: { sdm_selesai: number; sdm_total: number; blokir_aktif: number; potongan_tepat: number; potongan_total: number; koreksi_pemulihan: number }
+}
+
+/** `GET dashboard` G/K — anonim (AC-D09.1): semua angka teks, 0–4 → "<5". */
+export interface DashboardAnonim {
+  jenis: 'anonim'
+  periode: PeriodeLaporan
+  teregistrasi: string
+  selesai: string
+  keputusan_ditetapkan: string
+  keputusan_per_tingkat: { ringan: string; sedang: string; berat: string; tidak_terbukti: string }
+}
+
+export type DashboardDisiplin = DashboardOperasional | DashboardAnonim
+
+/** `GET laporan-anonim` (P, SK F.6): pratinjau indikator anonim. */
+export interface LaporanAnonim {
+  periode: PeriodeLaporan
+  indikator: { kode: string; label: string; nilai: string; definisi: string }[]
+}
+
+/** `GET laporan-semester` (P; SK F.1, F.3, F.4): indikator internal (angka asli). */
+export interface IndikatorSemester {
+  acuan: string
+  kode: string
+  label: string
+  nilai: string | null
+  data: Record<string, number | null> | null
+  rincian: Record<string, string | number>[] | null
+  catatan: string | null
+}
+
+export interface LaporanSemester {
+  semester: 1 | 2
+  tahun: number
+  dari: string
+  sampai: string
+  indikator: IndikatorSemester[]
+}
+
+export type JenisUsulanValidasi = 'promosi' | 'mutasi' | 'penugasan_berisiko'
+export type HasilValidasi = 'dapat_diproses' | 'dapat_diproses_dengan_catatan' | 'tidak_dapat_diproses'
+export type StatusButirValidasi = 'diblokir' | 'tidak_ada' | 'peringatan' | 'data_belum_tersedia' | 'kebijakan_internal'
+
+/** `GET validasi?nip=&jenis=` (P; SK E.2). */
+export interface Validasi {
+  pegawai: { nip: string; nama: string; jabatan: string | null; unit: string | null }
+  jenis: JenisUsulanValidasi
+  hasil: HasilValidasi
+  butir: {
+    kode: string
+    label: string
+    status: StatusButirValidasi | string
+    rincian: { nomor_kasus?: string; hukuman?: string | null; akhir?: string | null }[]
+    dasar: string
+  }[]
+  peringatan: string[]
+  pemberitahuan: string | null
+  catatan: string | null
+}
+
+/** `POST validasi` → 201. */
+export interface CatatanValidasi {
+  id: number
+  jenis: JenisUsulanValidasi
+  hasil: 'memenuhi' | 'tidak_memenuhi'
+  alasan: string | null
+  dicatat_pada: string
+  validasi: Validasi
+}
+
+export type StatusKeuangan = 'dibatalkan' | 'menunggu_tanggal_efektif' | 'perlu_tindak_lanjut' | 'gaji_dihentikan' | 'potongan_berjalan' | 'selesai'
+
+/** Item `GET keuangan` (K, K-50; FD-06: tanpa pelapor/uraian/pelanggaran/pejabat). */
+export interface KasusKeuangan {
+  id: number
+  nomor: string
+  tahap: number
+  keadaan: Keadaan
+  terlapor: { nama: string; unit: string | null }
+  hukuman: { nama: string; persen_tunkin: number | null; masa_bulan: number | null } | null
+  dampak_keuangan: string | null
+  tgl_efektif: string | null
+  periode: { mulai: string | null; akhir: string | null; seterusnya: boolean } | null
+  status: StatusKeuangan
+  status_label: string
+}
+
+export interface HalamanKeuangan extends Halaman<KasusKeuangan> {
+  kpi: { perlu_tindak_lanjut: number; potongan_berjalan: number; menunggu_tanggal_efektif: number; tepat_periode: { tepat: number; total: number } }
+}
+
+/** Baris `GET audit` (A, FD-33). */
+export interface BarisAudit {
+  id: number
+  waktu: string
+  pengguna: { id: number | null; nama: string | null; nip: string | null } | null
+  entitas: string
+  entitas_id: string | null
+  event: string
+  sebelum: Record<string, unknown> | null
+  sesudah: Record<string, unknown> | null
+}
+
+export interface HalamanAudit extends Halaman<BarisAudit> {
+  pilihan_jenis: { kode: string; label: string }[]
+}
+
+export interface FilterAudit {
+  dari?: string
+  sampai?: string
+  pengguna?: string
+  jenis?: string
+  kasus?: string
+  q?: string
+  page?: number
+  per_page?: number
+}
+
+// ------------------------------------------------------------------ Pengaturan (A; MAKE-503 kontrak, MAKE-511 FE)
+
+export interface Petugas {
+  id: number
+  id_pengguna: number
+  label: string
+  nip: string | null
+  peran: PeranPetugas
+  status: number
+  akun_memenuhi_syarat: boolean
+  bisa_hapus: boolean
+  alasan_tidak_bisa_hapus: string | null
+  dibuat_pada: string | null
+  diubah_pada: string | null
+}
+
+/** Kandidat petugas (K-40 = B): pola pencarian Registrasi. */
+export interface KandidatPetugas {
+  id_pengguna: number
+  label: string
+  nip: string | null
+  nama: string | null
+  jabatan: string | null
+  unit: string | null
+}
+
+export interface ParameterDisiplin {
+  kode: string
+  nama: string
+  nilai: number
+  satuan: string
+  acuan: string | null
+  kebijakan_internal: boolean
+  diubah_pada: string | null
+}
+
+export interface JenisHukumanAdmin extends JenisHukuman {
+  id_jenis_hukdis: number | null
+  order: number
+  terkunci: boolean
+  kolom_terkunci: string[]
+}
+
+export type IsianJenisHukuman = Omit<JenisHukumanAdmin, 'id' | 'terkunci' | 'kolom_terkunci'>
+
+export interface MatriksKewenangan {
+  id: number
+  penetap: string
+  level: LevelPenetap
+  level_label: string
+  pemutus: string
+  penetapan: 'contoh' | 'ditetapkan'
+  penetapan_label: string
+  order: number
+  status: number
+  bisa_hapus: boolean
+  alasan_tidak_bisa_hapus: string | null
+}
+
+export type IsianMatriks = Pick<MatriksKewenangan, 'penetap' | 'level' | 'pemutus' | 'penetapan' | 'order' | 'status'>

@@ -33,6 +33,13 @@ export function routerUji(): Router {
       { path: '/disiplin/keputusan', name: 'disiplin-keputusan', component: Kosong },
       { path: '/disiplin/keputusan/:id/upaya', name: 'disiplin-keputusan-upaya', component: Kosong },
       { path: '/disiplin/koreksi-data', name: 'disiplin-koreksi-data', component: Kosong },
+      { path: '/disiplin/dashboard', name: 'disiplin-dashboard', component: Kosong },
+      { path: '/disiplin/laporan', name: 'disiplin-laporan', component: Kosong },
+      { path: '/disiplin/laporan-semester', name: 'disiplin-laporan-semester', component: Kosong },
+      { path: '/disiplin/validasi', name: 'disiplin-validasi', component: Kosong },
+      { path: '/disiplin/keuangan', name: 'disiplin-keuangan', component: Kosong },
+      { path: '/disiplin/pengaturan/:tab?', name: 'disiplin-pengaturan', component: Kosong },
+      { path: '/disiplin/audit', name: 'disiplin-audit', component: Kosong },
     ],
   })
 }
