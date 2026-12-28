@@ -156,10 +156,10 @@ menampilkan "18 Des 2026 · sisa 5 HK" atau "18 Des 2026 · Lewat 3 HK".
 
 - Hanya **PIC aktif** [I: Biro Keuangan tidak meregistrasi]; selain itu 403 `bukan_petugas_aktif`. `q` (nama atau NIP, tanpa beda
   huruf besar/kecil) di-trim, **3–50 karakter** → selain itu 422 `errors.q`. `untuk` = `terlapor` (hanya PNS termasuk CPNS
-  — `id_jenis_pegawai` 1 — dan PPPK 6) | kosong (pelapor: semua pegawai aktif, tidak disaring); nilai lain (termasuk `pelapor`)
-  422 `errors.untuk` (CR-261).
-- `{items: [{nip, nama, jabatan, unit}]}` — maksimal **6**, pegawai aktif (`pegawai.status` 1), urut nama lalu NIP. Hanya empat kolom
-  itu (tanpa data pribadi lain). Validasi registrasi tetap berlaku (AC-D03.2, K-33).
+  — `id_jenis_pegawai` 1 — dan PPPK 6, `pegawai.status` 1 atau 2 sejak CR-412) | kosong (pelapor: semua pegawai aktif, jenis tidak
+  disaring); nilai lain (termasuk `pelapor`) 422 `errors.untuk` (CR-261).
+- `{items: [{nip, nama, jabatan, unit, aktif}]}` — maksimal **6**, urut nama lalu NIP. Empat kolom itu + penanda `aktif`
+  (`pegawai.status` = 1; CR-412) tanpa data pribadi lain. Validasi registrasi tetap berlaku (AC-D03.2, K-33).
 - FE (prototipe `ac()`): pencarian mulai 3 huruf, debounce, hasil menampilkan jabatan dan unit, lalu kartu pegawai terpilih.
   Daftar hasil selalu membuka ke bawah kotak (`UiPencarianServer tetap-di-bawah`, CR-261). Pencarian pelapor tanpa `untuk`.
 - Irisan 4 (K-40): Super Admin memakai pola pencarian yang sama di Pengaturan › Tambah petugas; akses role 1 disediakan MAKE-510.
@@ -186,9 +186,9 @@ Body: `{sumber (1..7), nomor_sumber?, tgl_diterima (YYYY-MM-DD, ≤ hari ini), p
 (pegawai), pelapor_nama (manual, ≤ 150), pelapor_kontak? (manual, ≤ 150), asal_bukti (wajib bila anonim, ≤ 2.000 [I]), nip_terlapor,
 uraian (≤ 2.000)}`.
 
-- 422 per kolom (AC-D03.1). Terlapor harus pegawai aktif PNS (`id_jenis_pegawai` 1, CPNS termasuk) atau PPPK (6) → selain itu
-  `errors.nip_terlapor` "Terlapor harus pegawai aktif berjenis PNS atau PPPK." (AC-D03.2). Pelapor pegawai tidak boleh sama dengan
-  terlapor (K-33).
+- 422 per kolom (AC-D03.1). Terlapor harus pegawai PNS (`id_jenis_pegawai` 1, CPNS termasuk) atau PPPK (6) berstatus 1 atau 2 →
+  selain itu `errors.nip_terlapor` "Terlapor harus pegawai PNS atau PPPK yang terdaftar (belum dihapus) di SIMPEG." (AC-D03.2;
+  status 2 diterima dengan peringatan sejak CR-412). Pelapor pegawai tidak boleh sama dengan terlapor (K-33).
 - Kolom pelapor yang tidak sesuai jenisnya dikosongkan (manual/anonim tanpa NIP, AC-D03.11).
 - Nomor `DT-YYYY-NNNN` (tahun WIB), Tahap 1, `berjalan`, jalur `disiplin` (AC-D03.3). Snapshot terlapor: nama bergelar, jabatan,
   unit, satker, pangkat (PNS: `pegawai_kp` "pangkat (gol)" = riwayat KP Disetujui terakhir, bukan pengajuan Menunggu (K-34, CR-228);
@@ -283,8 +283,8 @@ berikutnya wajib alasan versi). Log `buka_kembali` (catatan = alasan) + Tahap 2 
 `{kode, nomor?, tanggal?, penandatangan?, alasan_versi?, berkas}` — aturan `DokumenKasus` (MAKE-503: ≤ 10 MB, pdf/jpg/jpeg/png,
 versi > 1 wajib alasan K02–K04). Tambahan [I]: kasus harus berjalan (lainnya 422 `kasus_tidak_berjalan`), jenis dokumen
 bertahap ≤ tahap kasus dan jalurnya `semua`/jalur kasus (lainnya 422 `errors.kode`); DK.* lewat koreksi (MAKE-508). D2.2 (surat
-tugas) di Tahap 3 hanya versi baru beralasan **K04** (tanpa alasan atau kode lain → 422 `errors.alasan_versi`); sesudah Tahap 3 →
-422 `errors.kode` (PRD §7.5, K-43).
+tugas) di Tahap 3: versi baru dengan alasan versi yang aktif (tanpa alasan/kode tidak dikenal → 422 `errors.alasan_versi`); alasan
+selain **K04** → peringatan Tahap 3 (CR-412 penyisiran 4; semula 422); sesudah Tahap 3 → 422 `errors.kode` (PRD §7.5, K-43).
 
 ### `GET kasus/{id}/dokumen/{idDokumen}/berkas` (P; K hanya D5.1/D8.1/D8.2)
 
@@ -342,7 +342,8 @@ Selesaikan: wajib `usulan_tingkat`, `id_matriks`; matriks dinonaktifkan sesudah 
 di-seed nonaktif, K-11), `pelanggaran` (≤ 5000), `dampak_keuangan` (≤ 500; bila `id_jenis_hukuman` dikirim tanpa
 `dampak_keuangan`, terisi dari jenis [P `dkText()`]: persen tunkin → "Pemotongan tunjangan kinerja P% selama M bulan" (PPPK BPOP:
 selisih honorarium), selain itu keterangan keuangan jenis atau "Tidak ada"), `itikad_buruk` (0/1) + `itikad_buruk_catatan` (≤ 500),
-`penandatangan` (≤ 150) + `penandatangan_sebagai` (`plt|plh`): penandatangan sebenarnya bila berbeda dari pejabat penetap hasil
+`penandatangan` (≤ 150) + `penandatangan_sebagai` (`plt|plh|definitif`; `definitif` = pejabat definitif lain, DBV-512/CR-412):
+penandatangan sebenarnya bila berbeda dari pejabat penetap hasil
 snapshot (DBV-504, K-43 butir 6a); keduanya kosong = ditandatangani pejabat penetap.
 
 `isian.keputusan` = `{nomor, tanggal, hasil, pejabat_penetap, pemutus_keberatan, penandatangan, penandatangan_sebagai, id_jenis_hukuman, pelanggaran, dampak_keuangan,
@@ -1713,4 +1714,58 @@ Asumsi [I] CR-411:
 5. Penanda N11 Biro Keuangan memakai `audit_logs` (tanpa kolom baru); kasus yang `tgl_akhir`-nya sudah lewat sebelum job pertama
    berjalan menerima N11 sekali pada run berikutnya.
 6. Peringatan masa upaya berjalan tetap tampil sesudah ditandai "tidak ada upaya" selama masa upaya belum berakhir.
+
+## CR-412 — penandatangan definitif, terlapor tidak aktif, D2.2 selain K04, peringatan di log penyelesaian tahap (K-58 butir J dan K, penyisiran 4 dan 7, asumsi 4 CR-409; keputusan Sahisnu 28-12-2026)
+
+Nomor CR mengikuti aturan K-57 (dihitung ulang tepat sebelum commit pertama). Skema: DBV-512 (`penandatangan_sebagai` +
+`definitif`, APPROVE WS-2 @`de3fc287`); tanpa migration baru.
+
+**J · "Pejabat definitif lain".** `PATCH isian` Tahap 5 `penandatangan_sebagai` menerima `plt|plh|definitif` (selain itu 422
+"Penandatangan sebagai harus Plt, Plh, atau pejabat definitif lain."). Tetap berpasangan dengan `penandatangan`. Peringatan SE Kepala
+BKN 1/SE/I/2021 hanya untuk `plt|plh` (`SEBAGAI_SEMENTARA`); `definitif` + sedang/berat tanpa peringatan. FE: opsi "Pejabat definitif
+lain" di "Menandatangani sebagai"; catatan penandatangan disesuaikan.
+
+**K · terlapor tidak aktif (penyisiran 7 mengikuti).** Terlapor PNS/PPPK berstatus 2 (masih di `pegawai`, belum dihapus) dapat
+dipilih:
+
+- `GET pegawai?untuk=terlapor` memuat pegawai status 1 dan 2 dengan `aktif` (false = tidak aktif); status 10 tidak tampil. Pelapor
+  (tanpa `untuk`) tetap hanya status 1.
+- `GET pegawai/{nip}` (kartu) + `aktif`; status 1/2 → 200, lainnya 404 "Pegawai PNS/PPPK tidak ditemukan.".
+- `POST kasus` / `PATCH isian` Tahap 1 menerima terlapor status 2; status 10 / bukan PNS-PPPK → 422 `PESAN_TERLAPOR` (teks baru di atas).
+- `kelengkapan.peringatan` Tahap 1 (dihitung dari status saat ini): `{kolom: 'nip_terlapor', pesan: "Pegawai ini berstatus tidak aktif
+  di SIMPEG; pastikan masih dapat dijatuhi hukuman disiplin."}`. `pemeriksaan_otomatis.terlapor_terdaftar` tetap `false` untuk status ≠ 1.
+- FE: saran pencarian "Tidak aktif di SIMPEG · jabatan · unit"; kartu terlapor dengan lencana "Tidak aktif di SIMPEG" + peringatan
+  (Registrasi dan ubah Tahap 1). Validasi promosi/mutasi memakai pencarian yang sama: lencana saja, tanpa peringatan hukuman disiplin.
+
+**Penyisiran 4 · D2.2 di Tahap 3.** Lihat bagian unggah dokumen. Peringatan Tahap 3 `{kolom: 'D2.2', pesan: "Surat tugas pemeriksaan
+(D2.2) diganti di Tahap 3 dengan alasan selain K04 (perubahan susunan tim pemeriksa); pastikan sesuai dokumen."}` bila versi aktif D2.2
+(versi ≥ 2) diunggah sejak Tahap 3 dimulai dengan `kode_alasan` ≠ K04; hilang bila versi aktif berikutnya beralasan K04. FE: dialog
+ganti versi D2.2 menawarkan semua alasan versi (K02–K04).
+
+**Asumsi 4 CR-409 (ditambah Sahisnu) · peringatan di log penyelesaian tahap.** Bila `kelengkapan.peringatan` tidak kosong saat
+`selesaikan`, teksnya dicatat di `dis_tahap_log.catatan` baris tahap yang diselesaikan: "Diselesaikan dengan peringatan: <pesan> <pesan>"
+(digabung " · " dengan catatan lama, ≤ 500 karakter, akhiran "…"). Pembaruan baris log lewat model beraudit, jadi entri Jejak Audit
+"Penyelesaian tahap" (`dis_tahap_log`, `after.catatan`) memuat teks itu; tab Riwayat menampilkannya. Tahap 6 fase berita acara → fase
+masa (log belum ditutup): "Fase berita acara: Diselesaikan dengan peringatan: …" ditambahkan ke baris log yang masih terbuka. Mode
+koreksi tanpa peringatan.
+
+Uji: `PemeriksaanKeputusanTest::testAcD0511…` (definitif tanpa peringatan; catatan log + audit + riwayat), `testSuratTugasDiTahap3SelainK04Peringatan`;
+`KasusDisiplinTest::testAcD032TerlaporBukanPnsPppkAtauDihapusDitolak`; `PencarianPegawaiDisiplinTest::testCr412TerlaporTidakAktif…`,
+`testMaksimal6Hasil…`, `testKartuTerlapor…`; `PenyampaianPenutupanTest::testCr409…` (catatan fase berita acara + fase masa). Vitest
+`PemeriksaanKeputusanPanel` (definitif, D2.2 semua alasan + peringatan), `RegistrasiView` (penanda + peringatan terlapor tidak aktif).
+
+Status asumsi lama yang tergantikan: AC-D03.2 (terlapor tidak aktif 422) → diterima dengan peringatan; AC-D05.10 (D2.2 Tahap 3 hanya
+K04) → peringatan; asumsi 4 CR-409 → disetujui dengan pencatatan di log/audit penyelesaian tahap.
+
+Asumsi [I] CR-412:
+
+1. "Tidak aktif" = `pegawai.status` 2; nilai di luar 1/2/10 tidak dianggap terlapor (tidak tampil, 422).
+2. Peringatan terlapor tidak aktif hanya di Tahap 1 dan dihitung dari status saat ini (bukan saat registrasi); sesudah Tahap 1 tidak
+   ditampilkan lagi.
+3. Aturan pelapor tidak berubah: pencarian pelapor hanya pegawai aktif; pelapor pegawai cukup ada di tabel `pegawai`.
+4. Validasi promosi/mutasi ikut menampilkan pegawai tidak aktif (pencarian `untuk=terlapor` yang sama) dengan lencana, tanpa peringatan.
+5. Peringatan D2.2 dinilai dari versi aktif: penggantian non-K04 yang kemudian diganti lagi dengan K04 tidak lagi diperingatkan;
+   "sejak Tahap 3 dimulai" = `dis_dokumen.created_at` ≥ `created_at` baris log Tahap 3 terakhir (UTC).
+6. Catatan peringatan memakai kolom `dis_tahap_log.catatan` yang ada (tanpa skema baru); entri audit penyelesaian tahap = pembaruan
+   baris log itu.
 
