@@ -162,7 +162,7 @@ final class KeputusanSaya extends LayananDisiplin
      *
      * @param array<string, mixed> $in `tgl_pengajuan`, `alasan?`, `pernyataan`
      *
-     * @return array<string, mixed> item keputusan
+     * @return array<string, mixed> item keputusan + `peringatan` (CR-409: `{kolom, pesan}[]`, tidak menahan pencatatan)
      */
     public function ajukanUpaya(AksesKasus $akses, int $id, array $in, ?UploadedFile $salinan, ?UploadedFile $tandaTerima): array
     {
@@ -195,7 +195,9 @@ final class KeputusanSaya extends LayananDisiplin
         $this->periksaBerkas($tandaTerima, $this->config->berkasEkstensi, 'tanda_terima', 'Tanda terima hanya PDF, JPG, atau PNG.', $errors);
         $notif = new NotifikasiDisiplin();
 
-        $this->dalamTransaksi(function () use ($k, $id, $tgl, $alasan, $salinan, $tandaTerima, $oleh, $errors, $notif): void {
+        $peringatan = [];
+
+        $this->dalamTransaksi(function () use ($k, $id, $tgl, $alasan, $salinan, $tandaTerima, $oleh, $errors, $notif, &$peringatan): void {
             $this->kunci('dis_kasus', 'id_kasus', [$id]);
             $kp    = $this->keputusan($id);
             $py    = $this->penyampaian($id);
@@ -210,16 +212,11 @@ final class KeputusanSaya extends LayananDisiplin
                 throw self::galatKode('upaya_tidak_tersedia', 'Upaya administratif tidak tersedia untuk keputusan ini.');
             }
 
-            if (self::hariIni() > (string) $py['batas_upaya'] || ($tgl !== '' && ! isset($errors['tgl_pengajuan']) && $tgl > (string) $py['batas_upaya'])) {
-                throw self::galatKode('masa_upaya_berakhir', 'Masa pengajuan ' . $jenis . ' sudah berakhir (batas ' . $py['batas_upaya'] . ').', 'tgl_pengajuan');
-            }
-
-            if (! isset($errors['tgl_pengajuan']) && $tgl < (string) $py['tgl_diterima']) {
-                $errors['tgl_pengajuan'] = 'Tanggal pengajuan tidak boleh sebelum keputusan diterima.';
-            }
-
+            // CR-409 (butir G dan I): pengajuan sesudah batas P07 atau bertanggal sebelum keputusan diterima tetap dicatat; peringatan
+            // dikembalikan di respons (pemutus dapat menetapkan tidak dapat diterima).
             self::lemparBilaGalat($errors);
-            $now = self::sekarang();
+            $peringatan = PenyampaianPenutupan::peringatanUpaya($kp, $py, ['jenis' => $jenis, 'tgl_pengajuan' => $tgl], 'tgl_pengajuan');
+            $now        = self::sekarang();
 
             (new DisUpayaAdministratifModel($this->db))->insert([
                 'id_kasus'      => $id,
@@ -251,7 +248,7 @@ final class KeputusanSaya extends LayananDisiplin
 
         $notif->enqueue();
 
-        return $this->item($this->milik($nip, $id));
+        return $this->item($this->milik($nip, $id)) + ['peringatan' => $peringatan];
     }
 
     /**
@@ -426,11 +423,11 @@ final class KeputusanSaya extends LayananDisiplin
         $sisa  = $batas === null || $lewat ? null : HariKerjaDisiplin::selisih($hariIni, $batas, service('hariLiburService')->tanggalLibur($hariIni, $batas));
 
         $alasan = match (true) {
-            $jenis === null                                                  => 'Jenis hukuman ini tanpa upaya administratif.',
-            $u !== null                                                      => 'Pengajuan ' . $jenis . ' sudah dicatat.',
-            (int) $py['tanpa_upaya'] === 1                                   => 'Keputusan ditandai tanpa upaya administratif.',
-            $py['fase'] !== 'masa'                                           => 'Masa upaya administratif sudah selesai.',
-            $lewat                                                           => 'Masa pengajuan ' . $jenis . ' sudah berakhir.',
+            $jenis === null                => 'Jenis hukuman ini tanpa upaya administratif.',
+            $u !== null                    => 'Pengajuan ' . $jenis . ' sudah dicatat.',
+            (int) $py['tanpa_upaya'] === 1 => 'Keputusan ditandai tanpa upaya administratif.',
+            $py['fase'] !== 'masa'         => 'Masa upaya administratif sudah selesai.',
+            // CR-409 (butir G): sesudah batas P07 pengajuan tetap dapat dicatat dengan peringatan (`masa_lewat` = true).
             (string) $k['mode'] !== 'normal' || (int) $k['dibatalkan'] === 1 => 'Upaya administratif tidak tersedia.',
             default                                                          => null,
         };

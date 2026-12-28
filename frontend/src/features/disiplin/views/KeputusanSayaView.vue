@@ -2,7 +2,8 @@
 /**
  * Keputusan Saya — pegawai (PRD §6.2/§7.8, prototipe v31 `vKeputusan()`; tanpa frame Figma, PN-D7). Data `GET saya/keputusan`
  * (DTO pegawai tanpa pelapor/uraian/penandatangan/diktum, AC-D07.12). Per keputusan: bar 4 langkah (`kemajuan`), kartu
- * keputusan + unduh D5.1/D6.1, kartu hak upaya administratif hanya selama `upaya.bisa_dicatat` (AC-D08.1) dengan kalimat pemutus
+ * keputusan + unduh D5.1/D6.1, kartu hak upaya administratif selama `upaya.bisa_dicatat` (AC-D08.1; CR-409: juga sesudah batas P07, dengan
+ * peringatan) dengan kalimat pemutus
  * + jabatan pejabat penetap (keputusan 5 Sahisnu), status Dicabut/Dibatalkan, dampak sesudah efektif, dan ajakan Koreksi Data.
  * Keputusan yang baru dibuka ditandai dilihat (BPD-10, `POST …/dilihat` sekali; galat diabaikan).
  */
@@ -211,6 +212,10 @@ onMounted(muat)
               <p class="mt-2 text-sm text-slate-700" :data-testid="`disiplin-keputusan-kalimat-${item.id}`">
                 {{ kalimatHakUpaya(item) }} {{ kalimatBatasUpaya(item) }}
               </p>
+              <!-- CR-409 (butir G): sesudah batas P07 pengajuan tetap dapat dicatat, dengan peringatan. -->
+              <UiNotice v-if="item.upaya.masa_lewat" tone="warning" class="mt-2" :data-testid="`disiplin-keputusan-lewat-batas-${item.id}`">
+                Masa pengajuan sudah berakhir. Pengajuan tetap dapat dicatat sesuai dokumen; pemutus dapat menetapkan tidak dapat diterima.
+              </UiNotice>
               <p class="mt-1 text-xs text-slate-500">
                 Setelah mengajukan, catat di sini dengan mengunggah salinan surat dan tanda terimanya agar Biro SDMO dapat memantau.
               </p>

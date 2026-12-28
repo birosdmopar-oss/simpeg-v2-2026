@@ -429,44 +429,50 @@ final class PemeriksaanKeputusanTest extends DatabaseTestCase
     }
 
     /**
-     * CR-265 (K-44, SE Kepala BKN Nomor 1/SE/I/2021 butir 3.b.5.f): Plt/Plh hanya menjatuhkan hukuman tingkat ringan;
-     * tidak terbukti dengan Plt/Plh tetap boleh; tanpa penandatangan sebenarnya tingkat berat boleh.
+     * K-44 (diputuskan Sahisnu 28-12-2026, CR-409; semula CR-265 AC-D05.11): Plt/Plh + hukuman sedang/berat bukan lagi 422, tetapi
+     * peringatan `kelengkapan.peringatan` di kolom `penandatangan_sebagai` (SE Kepala BKN Nomor 1/SE/I/2021) yang tidak menahan
+     * selesaikan. Ringan, tidak terbukti, atau tanpa penandatangan sebenarnya → tanpa peringatan.
      */
-    public function testAcD0511PltPlhHanyaHukumanTingkatRingan(): void
+    public function testAcD0511PltPlhSedangBeratPeringatanTidakMenahan(): void
     {
         $plt = ['penandatangan' => 'Pejabat Pelaksana Tugas Uji', 'penandatangan_sebagai' => 'plt'];
         $plh = ['penandatangan' => 'Pejabat Pelaksana Harian Uji', 'penandatangan_sebagai' => 'plh'];
 
-        $kasus = function (array $isian): int {
+        $kasus = function (array $isian): array {
             $id = $this->keTahap5();
             $this->unggah($id, 'D5.1');
-            $this->data($this->kirim('patch', "kasus/{$id}/isian", $isian));
 
-            return $id;
+            return [$id, $this->data($this->kirim('patch', "kasus/{$id}/isian", $isian))];
         };
 
-        $ringan = $kasus($this->isianTahap5() + $plt + ['id_jenis_hukuman' => $this->jenis('PNS', 'Teguran lisan')]);
+        [$ringan, $d] = $kasus($this->isianTahap5() + $plt + ['id_jenis_hukuman' => $this->jenis('PNS', 'Teguran lisan')]);
+        $this->assertSame([], $d['kelengkapan']['peringatan'], 'plt + terbukti + ringan: tanpa peringatan');
         $this->assertSame(6, $this->data($this->kirim('post', "kasus/{$ringan}/selesaikan", ['tahap' => 5]))['kasus']['tahap'], 'plt + terbukti + ringan');
 
         foreach ([
             'plh + terbukti + sedang' => $plh + ['id_jenis_hukuman' => $this->jenis('PNS', 'Penundaan kenaikan gaji berkala selama 1 tahun')],
             'plt + terbukti + berat'  => $plt + ['id_jenis_hukuman' => $this->jenis('PNS', 'Penurunan jabatan setingkat lebih rendah selama 12 bulan')],
         ] as $kasusUji => $isian) {
-            $id  = $kasus($this->isianTahap5() + $isian);
-            $res = $this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 5]);
-            $this->harapGalat($res, 422, 'isian_tidak_konsisten');
+            [$id, $d] = $kasus($this->isianTahap5() + $isian);
             $this->assertSame(
-                ['penandatangan_sebagai' => [PemeriksaanKeputusan::PESAN_PLT]],
-                $this->json($res)['errors'],
+                [['kolom' => 'penandatangan_sebagai', 'pesan' => PemeriksaanKeputusan::PESAN_PLT]],
+                $d['kelengkapan']['peringatan'],
                 $kasusUji,
             );
-            $this->assertSame(5, $this->data($this->kirim('get', "kasus/{$id}"))['kasus']['tahap'], "{$kasusUji}: tetap di Tahap 5");
+            $this->assertSame([], $d['kelengkapan']['galat'], "{$kasusUji}: bukan galat");
+            $this->assertSame(
+                'Menurut SE Kepala BKN Nomor 1/SE/I/2021, Plt/Plh hanya berwenang menjatuhkan hukuman disiplin tingkat ringan.',
+                PemeriksaanKeputusan::PESAN_PLT,
+            );
+            $this->assertSame(6, $this->data($this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 5]))['kasus']['tahap'], "{$kasusUji}: tetap dapat diselesaikan");
         }
 
-        $tidak = $kasus(['nomor' => 'KEP-UJI/02', 'tanggal' => $this->hariIni(), 'hasil' => 'tidak_terbukti'] + $plt);
+        [$tidak, $d] = $kasus(['nomor' => 'KEP-UJI/02', 'tanggal' => $this->hariIni(), 'hasil' => 'tidak_terbukti'] + $plt);
+        $this->assertSame([], $d['kelengkapan']['peringatan'], 'plt + tidak terbukti');
         $this->assertSame(6, $this->data($this->kirim('post', "kasus/{$tidak}/selesaikan", ['tahap' => 5]))['kasus']['tahap'], 'plt + tidak terbukti');
 
-        $tanpa = $kasus($this->isianTahap5() + ['id_jenis_hukuman' => $this->jenis('PNS', 'Penurunan jabatan setingkat lebih rendah selama 12 bulan')]);
+        [$tanpa, $d] = $kasus($this->isianTahap5() + ['id_jenis_hukuman' => $this->jenis('PNS', 'Penurunan jabatan setingkat lebih rendah selama 12 bulan')]);
+        $this->assertSame([], $d['kelengkapan']['peringatan'], 'tanpa penandatangan + berat');
         $this->assertSame(6, $this->data($this->kirim('post', "kasus/{$tanpa}/selesaikan", ['tahap' => 5]))['kasus']['tahap'], 'tanpa penandatangan + berat');
     }
 

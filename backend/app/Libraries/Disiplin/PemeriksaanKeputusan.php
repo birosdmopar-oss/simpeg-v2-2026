@@ -47,10 +47,13 @@ final class PemeriksaanKeputusan extends LayananDisiplin
 
     public const PESAN_ITIKAD = 'Penanda itikad buruk Tahap 5 hanya untuk hasil Tidak terbukti dengan pelapor teridentifikasi.';
 
-    /** K-44 (CR-265): SE Kepala BKN Nomor 1/SE/I/2021 butir 3.b.5.f. */
-    public const PESAN_PLT = 'Plt/Plh hanya dapat menjatuhkan hukuman disiplin tingkat ringan (SE Kepala BKN Nomor 1/SE/I/2021 butir 3.b.5.f).';
+    /** K-44 (CR-265; diputuskan Sahisnu 28-12-2026, CR-409): peringatan, bukan penolakan (SE Kepala BKN Nomor 1/SE/I/2021). */
+    public const PESAN_PLT = 'Menurut SE Kepala BKN Nomor 1/SE/I/2021, Plt/Plh hanya berwenang menjatuhkan hukuman disiplin tingkat ringan.';
 
-    /** Tingkat hukuman yang tidak boleh dijatuhkan Plt/Plh (K-44). */
+    /** Penandatangan sementara yang dibatasi SE Kepala BKN Nomor 1/SE/I/2021 (K-44); bukan pejabat definitif. */
+    public const SEBAGAI_SEMENTARA = ['plt', 'plh'];
+
+    /** Tingkat hukuman yang menurut SE hanya boleh dijatuhkan pejabat definitif (K-44, peringatan). */
     private const TINGKAT_BUKAN_PLT = ['sedang', 'berat'];
 
     private const DOKUMEN_TAHAP_3 = ['D3.1', 'D3.2', 'D3.3', 'D3.4', 'D3.5'];
@@ -109,6 +112,33 @@ final class PemeriksaanKeputusan extends LayananDisiplin
             4       => $this->kelengkapanAnalisis($k),
             default => $this->kelengkapanKeputusan($k),
         };
+    }
+
+    /**
+     * Peringatan Tahap 5 (prinsip peringatan, CR-409): penandatangan Plt/Plh dengan hukuman tingkat sedang/berat (K-44, SE Kepala
+     * BKN Nomor 1/SE/I/2021). Tidak menahan selesaikan; SK yang kemudian dibatalkan ditangani lewat koreksi/pemulihan (FD-21).
+     *
+     * @param array<string, mixed> $k
+     *
+     * @return list<array{kolom: string, pesan: string}>
+     */
+    public function peringatan(array $k): array
+    {
+        if ((int) $k['tahap'] !== 5) {
+            return [];
+        }
+
+        $kp = $this->db->table('dis_keputusan')->where('id_kasus', (int) $k['id_kasus'])->get()->getRowArray() ?? [];
+
+        if (($kp['hasil'] ?? null) !== 'terbukti' || ! in_array($kp['penandatangan_sebagai'] ?? null, self::SEBAGAI_SEMENTARA, true) || ($kp['id_jenis_hukuman'] ?? null) === null) {
+            return [];
+        }
+
+        $jenis = $this->jenisHukuman((int) $kp['id_jenis_hukuman']);
+
+        return $jenis !== null && in_array($jenis['tingkat'], self::TINGKAT_BUKAN_PLT, true)
+            ? [['kolom' => 'penandatangan_sebagai', 'pesan' => self::PESAN_PLT]]
+            : [];
     }
 
     /**
@@ -872,15 +902,7 @@ final class PemeriksaanKeputusan extends LayananDisiplin
             $isian[] = 'penandatangan';
         }
 
-        // K-44 (CR-265, AC-D05.11): SE Kepala BKN Nomor 1/SE/I/2021 butir 3.b.5.f — Plt/Plh hanya menjatuhkan hukuman
-        // disiplin tingkat ringan. Hasil tidak terbukti tetap boleh (butir konfirmasi Biro Hukum).
-        if ($hasil === 'terbukti' && in_array($sebagai, self::SEBAGAI, true) && ($kp['id_jenis_hukuman'] ?? null) !== null) {
-            $jenis = $this->jenisHukuman((int) $kp['id_jenis_hukuman']);
-
-            if ($jenis !== null && in_array($jenis['tingkat'], self::TINGKAT_BUKAN_PLT, true)) {
-                $galat['penandatangan_sebagai'] = self::PESAN_PLT;
-            }
-        }
+        // K-44 (CR-409): Plt/Plh + hukuman sedang/berat bukan galat lagi; lihat `peringatan()`.
 
         // CR-266 (asumsi 11 MAKE-508): D5.1 terakhir harus memenuhi batas lampiran riwayat hukdis (disalin di Tahap 7).
         if ($hasil === 'terbukti') {

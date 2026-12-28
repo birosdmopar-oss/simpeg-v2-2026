@@ -324,8 +324,12 @@ export const LABEL_UPAYA: Record<string, string> = {
   tidak_ada: 'tidak ada',
   belum_ditetapkan: 'belum ditetapkan',
 }
-/** K-44 (CR-265): SE Kepala BKN Nomor 1/SE/I/2021 butir 3.b.5.f — teks sama dengan pesan 422 backend. */
-export const PESAN_PLT = 'Plt/Plh hanya dapat menjatuhkan hukuman disiplin tingkat ringan (SE Kepala BKN Nomor 1/SE/I/2021 butir 3.b.5.f).'
+/** K-44 (diputuskan Sahisnu 28-12-2026, CR-409): peringatan, bukan penolakan — teks sama dengan BE `PemeriksaanKeputusan::PESAN_PLT`. */
+export const PESAN_PLT = 'Menurut SE Kepala BKN Nomor 1/SE/I/2021, Plt/Plh hanya berwenang menjatuhkan hukuman disiplin tingkat ringan.'
+/** CR-409 (butir G): pencatatan upaya untuk jenis tanpa hak upaya (sama dengan BE `PenyampaianPenutupan::PESAN_TANPA_HAK_UPAYA`). */
+export const PESAN_TANPA_HAK_UPAYA = 'Jenis hukuman ini tidak memberi hak upaya administratif; pemutus dapat menetapkan tidak dapat diterima.'
+/** CR-409: judul ringkasan peringatan panel tahap (prinsip peringatan: tidak menghalangi penyelesaian tahap). */
+export const JUDUL_PERINGATAN = 'Peringatan — periksa kembali kesesuaian dengan dokumen (tidak menghalangi penyelesaian tahap)'
 export const TINGKAT_BUKAN_PLT: string[] = ['sedang', 'berat']
 export const CATATAN_PENANDATANGAN =
   'Isi hanya bila keputusan ditandatangani pejabat lain dari pejabat penetap (Plt/Plh). Plt/Plh hanya dapat menjatuhkan hukuman tingkat ringan (SE Kepala BKN Nomor 1/SE/I/2021 butir 3.b.5.f).'

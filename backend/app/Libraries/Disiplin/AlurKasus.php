@@ -244,17 +244,48 @@ final class AlurKasus extends LayananDisiplin
     }
 
     /**
-     * Kelengkapan tahap berjalan: `kurang` = isian/dokumen wajib yang belum ada; `galat` = isian yang tidak konsisten (per kolom).
+     * Kelengkapan tahap berjalan: `kurang` = isian/dokumen wajib yang belum ada; `galat` = isian yang tidak konsisten (per kolom,
+     * menahan selesaikan); `peringatan` = aturan peraturan yang tidak dipenuhi menurut isian (FD prinsip peringatan, CR-409): daftar
+     * `{kolom, pesan}` yang TIDAK menahan selesaikan — aplikasi mencatat kenyataan sesuai dokumen.
      *
      * @param array<string, mixed> $k baris `dis_kasus`
      *
-     * @return array{kurang: array{isian: list<string>, dokumen: list<string>}, galat: array<string, string>}
+     * @return array{kurang: array{isian: list<string>, dokumen: list<string>}, galat: array<string, string>, peringatan: list<array{kolom: string, pesan: string}>}
      */
     public function kelengkapan(array $k): array
     {
         if ((string) ($k['mode'] ?? 'normal') === 'koreksi') {
-            return (new KoreksiKasus($this->db, $this->config))->kelengkapan($k);
+            return (new KoreksiKasus($this->db, $this->config))->kelengkapan($k) + ['peringatan' => []];
         }
+
+        return $this->kelengkapanNormal($k) + ['peringatan' => $this->peringatan($k)];
+    }
+
+    /**
+     * Peringatan tahap berjalan (tidak menahan selesaikan). Tahap 5: Plt/Plh (K-44); Tahap 6: urutan tanggal dan upaya administratif.
+     *
+     * @param array<string, mixed> $k
+     *
+     * @return list<array{kolom: string, pesan: string}>
+     */
+    public function peringatan(array $k): array
+    {
+        $tahap = (int) $k['tahap'];
+
+        return match (true) {
+            $tahap === self::TAHAP_KEPUTUSAN => (new PemeriksaanKeputusan($this->db, $this->config))->peringatan($k),
+            $tahap === 6                     => (new PenyampaianPenutupan($this->db, $this->config))->peringatan($k),
+            default                          => [],
+        };
+    }
+
+    /**
+     * @param array<string, mixed> $k
+     *
+     * @return array{kurang: array{isian: list<string>, dokumen: list<string>}, galat: array<string, string>}
+     */
+    private function kelengkapanNormal(array $k): array
+    {
 
         $isian = [];
         $galat = [];

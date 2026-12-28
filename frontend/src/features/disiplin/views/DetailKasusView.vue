@@ -114,7 +114,7 @@ async function tanganiGalat(err: unknown, cadangan: string): Promise<void> {
   }
   if (kode === 'tahap_belum_lengkap' && detail.value) {
     const kurang = kurangDariGalat(err)
-    if (kurang) detail.value = { ...detail.value, kelengkapan: { kurang, galat: detail.value.kelengkapan?.galat ?? {} } }
+    if (kurang) detail.value = { ...detail.value, kelengkapan: { ...detail.value.kelengkapan, kurang, galat: detail.value.kelengkapan?.galat ?? {} } }
   }
   if (kode === 'isian_tidak_konsisten' || (isApiError(err) && err.status === 422)) galatIsian.value = galatKolom(err)
   toast.error(pesanGalat(err, cadangan))

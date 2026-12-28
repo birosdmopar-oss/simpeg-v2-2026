@@ -452,6 +452,56 @@ final class IrisanEmpatDisiplinTest extends DatabaseTestCase
         $this->assertSame([null, 'memenuhi'], [$this->data($this->sebagai($this->pic, 'validasi', 'post', ['nip' => $teguran, 'jenis' => 'penugasan_berisiko']))['alasan'], 'memenuhi']);
     }
 
+    /**
+     * Susulan CR-408 (CR-409, keputusan Sahisnu 28-12-2026; PP 79/2021 Ps 28): hukuman pemberhentian yang sudah ditetapkan tetapi belum
+     * final tetap memunculkan peringatan penugasan berisiko; sesudah final tanpa peringatan.
+     */
+    public function testPenugasanBerisikoPemberhentianBelumFinal(): void
+    {
+        $hariIni = $this->hariIni();
+        $periksa = fn (string $nip): array => $this->data($this->sebagai($this->pic, 'validasi?nip=' . $nip . '&jenis=penugasan_berisiko'));
+        $henti   = function (string $nip, array $py, array $kasus = []): int {
+            $id = $this->kasus(array_merge(['tahap' => 6, 'nip_terlapor' => $nip], $kasus));
+            $this->keputusan($id, 'terbukti', 'berat', false, 0);
+            $this->db->table('dis_keputusan')->where('id_kasus', $id)->update(['hk_pemberhentian' => 1, 'diputus_at' => gmdate('Y-m-d H:i:s')]);
+            $this->db->table('dis_penyampaian')->insert(['id_kasus' => $id] + $py);
+
+            return $id;
+        };
+
+        // Belum disampaikan (fase ba) → peringatan, dengan catatan belum final.
+        $ba  = $this->buatPegawai(['nama' => 'Pegawai Henti Belum Disampaikan', 'id_jenis_pegawai' => 1]);
+        $kBa = $henti($ba, ['fase' => 'ba']);
+        $r   = $periksa($ba);
+        $this->assertSame(['dapat_diproses_dengan_catatan', 'peringatan'], [$r['hasil'], $r['butir'][0]['status']]);
+        $this->assertSame([['nomor_kasus' => $this->nomor($kBa), 'hukuman' => 'Hukuman berat', 'akhir' => null, 'belum_final' => true]], $r['butir'][0]['rincian']);
+        $this->assertStringContainsString('belum final', $r['peringatan'][0]);
+
+        // Masih dalam masa upaya tanpa pengajuan → peringatan; masa lewat tanpa pengajuan → final, tanpa peringatan.
+        $masa = $this->buatPegawai(['nama' => 'Pegawai Henti Masa Upaya', 'id_jenis_pegawai' => 1]);
+        $henti($masa, ['fase' => 'masa', 'tgl_diterima' => $this->geser($hariIni, -3), 'batas_upaya' => $hariIni]);
+        $this->assertSame('dapat_diproses_dengan_catatan', $periksa($masa)['hasil'], 'batas upaya = hari ini');
+        $lewat = $this->buatPegawai(['nama' => 'Pegawai Henti Masa Lewat', 'id_jenis_pegawai' => 1]);
+        $henti($lewat, ['fase' => 'masa', 'tgl_diterima' => $this->geser($hariIni, -30), 'batas_upaya' => $this->geser($hariIni, -1)]);
+        $this->assertSame('dapat_diproses', $periksa($lewat)['hasil'], 'masa lewat tanpa pengajuan = final');
+
+        // Banding diajukan dan belum diputus → peringatan; sudah diputus (memperkuat atau membatalkan) → tanpa peringatan.
+        $banding = $this->buatPegawai(['nama' => 'Pegawai Henti Banding', 'id_jenis_pegawai' => 1]);
+        $this->upaya($henti($banding, ['fase' => 'masa', 'tgl_diterima' => $this->geser($hariIni, -30), 'batas_upaya' => $this->geser($hariIni, -16)]), null);
+        $this->assertSame('dapat_diproses_dengan_catatan', $periksa($banding)['hasil'], 'banding belum diputus');
+        $diputus = $this->buatPegawai(['nama' => 'Pegawai Henti Banding Diputus', 'id_jenis_pegawai' => 1]);
+        $this->upaya($henti($diputus, ['fase' => 'masa', 'tgl_diterima' => $this->geser($hariIni, -30), 'batas_upaya' => $this->geser($hariIni, -16)]), 'memperkuat');
+        $this->upaya($henti($diputus, ['fase' => 'masa', 'tgl_diterima' => $this->geser($hariIni, -30), 'batas_upaya' => $this->geser($hariIni, -16)]), 'membatalkan');
+        $this->assertSame('dapat_diproses', $periksa($diputus)['hasil'], 'banding diputus = final');
+
+        // Sudah final (tanggal efektif ditetapkan) dan kasus dibatalkan lewat koreksi → tanpa peringatan; promosi/mutasi tidak berubah.
+        $final = $this->buatPegawai(['nama' => 'Pegawai Henti Final', 'id_jenis_pegawai' => 1]);
+        $henti($final, ['fase' => 'selesai', 'tgl_diterima' => $this->geser($hariIni, -40), 'batas_upaya' => $this->geser($hariIni, -26), 'tgl_efektif' => $this->geser($hariIni, -10)], ['tahap' => 9, 'keadaan' => 'selesai']);
+        $henti($final, ['fase' => 'ba'], ['dibatalkan' => 1]);
+        $this->assertSame('dapat_diproses', $periksa($final)['hasil']);
+        $this->assertSame('dapat_diproses', $this->data($this->sebagai($this->pic, 'validasi?nip=' . $ba . '&jenis=promosi'))['hasil'], 'promosi: hanya blokir promosi');
+    }
+
     // -------------------------------------------------------------------- Kasus Berdampak Keuangan (AC-D09.13)
 
     public function testKeuanganStatusKpiUrutanDanHanyaBiroKeuangan(): void

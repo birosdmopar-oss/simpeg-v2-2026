@@ -3,8 +3,8 @@
  * Isian Tahap 5 · Keputusan (PRD §7.6, prototipe v28 `fieldsHtml` t=5 + `itikadHtml`). PATCH sebagian lewat `simpan`.
  * - Jenis hukuman disaring status terlapor (`referensi.jenis_hukuman[jenis_asn]`, aktif saja; AC-D06.2) + info otomatis dasar,
  *   masa, dampak keuangan, pemblokiran, upaya administratif; kelompok `ditunda` diberi peringatan "Belum berlaku".
- * - Penandatangan sebenarnya Plt/Plh (DBV-504, K-43 6a; opsional, berpasangan). K-44 (CR-265): Plt/Plh hanya menjatuhkan
- *   hukuman tingkat ringan — petunjuk klien di kolom ini; galat 422 server `errors.penandatangan_sebagai` tampil di kolom yang sama.
+ * - Penandatangan sebenarnya Plt/Plh (DBV-504, K-43 6a; opsional, berpasangan). K-44 (CR-409, diputuskan Sahisnu 28-12-2026):
+ *   Plt/Plh + hukuman sedang/berat = PERINGATAN di bawah kolom ini (`kelengkapan.peringatan`), tidak menahan selesaikan.
  * - Hasil tidak terbukti: catatan pemulihan + penanda itikad buruk (pelapor pegawai/manual bernama saja, K-31; catatan wajib, K-43).
  */
 import { computed, ref, watch } from 'vue'
@@ -31,6 +31,8 @@ const props = defineProps<{
   keputusan: Keputusan | null
   referensi: ReferensiDisiplin | null
   galat: Record<string, string>
+  /** CR-409: peringatan server per kolom (tidak menahan selesaikan). */
+  peringatan?: Record<string, string>
   menyimpan: boolean
 }>()
 
@@ -65,9 +67,10 @@ const infoJenis = computed(() => {
 const berlaku = computed(() => hariBerlaku(props.kasus.terlapor.jenis_asn))
 const jalur = computed(() => jalurBerikutnya(hasil.value, jenis.value?.berdampak_keuangan ?? false))
 
-// K-44 (CR-265): petunjuk klien; galat server didahulukan.
+// K-44 (CR-409): Plt/Plh + sedang/berat = peringatan (server `kelengkapan.peringatan`; petunjuk klien sebelum PATCH kembali).
 const pltDilarang = computed(() => melanggarPlt(kp.value?.penandatangan_sebagai, hasil.value, jenis.value))
-const galatSebagai = computed(() => props.galat.penandatangan_sebagai ?? (pltDilarang.value ? PESAN_PLT : undefined))
+const galatSebagai = computed(() => props.galat.penandatangan_sebagai)
+const peringatanSebagai = computed(() => props.peringatan?.penandatangan_sebagai ?? (pltDilarang.value ? PESAN_PLT : undefined))
 
 const tampilItikad = computed(() => hasil.value === 'tidak_terbukti' && props.kasus.pelapor_jenis !== 'anonim')
 /** CR-269 (v31 `itkFields`): pelapor anonim → catatan pengganti isian itikad buruk. */
@@ -258,6 +261,9 @@ const keadaan = (kolom: string) => (props.galat[kolom] ? 'error' : 'default')
           @update:model-value="emit('simpan', { penandatangan_sebagai: $event === '' ? null : $event })"
         />
       </div>
+      <UiNotice v-if="peringatanSebagai && !galatSebagai" tone="warning" data-testid="disiplin-k-ttd-peringatan">
+        {{ peringatanSebagai }} Keputusan tetap dapat dicatat sesuai dokumen; bila SK kemudian dibatalkan, tempuh koreksi/pemulihan.
+      </UiNotice>
     </div>
 
     <UiNotice tone="info" data-testid="disiplin-k-jalur">Jalur berikutnya: {{ jalur }}</UiNotice>

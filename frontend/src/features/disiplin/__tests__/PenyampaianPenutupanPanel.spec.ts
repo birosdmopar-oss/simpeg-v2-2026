@@ -35,6 +35,7 @@ vi.mock('../services/disiplin.service', async (asli) => {
   }
 })
 
+import { PESAN_TANPA_HAK_UPAYA } from '../constants'
 import { disiplinService } from '../services/disiplin.service'
 import { muatSaya, resetDisiplin } from '../stores/disiplin'
 import type { DetailKasus, JenisHukuman, Keputusan, ReferensiDisiplin } from '../types'
@@ -221,6 +222,26 @@ describe('Tahap 6 · Penyampaian', () => {
     tombol('Ya, tandai')!.click()
     await flushPromises()
     expect(svc.isian).toHaveBeenLastCalledWith(7, 6, { tanpa_upaya: 1 })
+  })
+
+  it('CR-409 (butir G): masa lewat atau jenis tanpa hak upaya → PIC tetap dapat mencatat pengajuan, dengan peringatan', async () => {
+    const w = await pasang(detail(6, { penyampaian: penyampaian({ masa_upaya_lewat: true }) }))
+    expect(q('[data-testid="disiplin-py-masa-lewat"]')).not.toBeNull()
+    expect(q('[data-testid="disiplin-py-catat-luar-ketentuan"]')!.textContent).toContain('pemutus dapat menetapkan tidak dapat diterima')
+    expect(q('[data-testid="disiplin-py-pic-catat"]')).not.toBeNull()
+    w.unmount()
+
+    await pasang(detail(6, { penyampaian: penyampaian({ jenis_upaya: null, batas_upaya: null }) }))
+    expect(q('[data-testid="disiplin-py-catat-luar-ketentuan"]')!.textContent).toBe(PESAN_TANPA_HAK_UPAYA)
+    expect(q('[data-testid="disiplin-py-catat-pic"]')!.textContent).toContain('Catat pengajuan keberatan oleh PIC')
+  })
+
+  it('CR-409 (butir I): peringatan urutan tanggal di ringkasan panel; pemilih tanggal tidak dibatasi tanggal lain', async () => {
+    const d = detail(6, { penyampaian: penyampaian({ fase: 'ba', tgl_penyampaian: null, hadir: null, tgl_diterima: null }) })
+    d.kelengkapan!.peringatan = [{ kolom: 'tgl_penyampaian', pesan: 'Tanggal penyampaian lebih awal dari tanggal keputusan; pastikan sesuai dokumen.' }]
+    await pasang(d)
+    expect(q('[data-testid="disiplin-peringatan"]')!.textContent).toContain('pastikan sesuai dokumen')
+    expect(q<HTMLButtonElement>('[data-testid="disiplin-selesaikan"]')!.disabled).toBe(false)
   })
 })
 

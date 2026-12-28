@@ -433,7 +433,8 @@ export interface DetailKasus {
     koreksi?: Koreksi | null
     koreksi_riwayat?: KoreksiRiwayat[]
   }
-  kelengkapan?: { kurang: Kurang; galat: Record<string, string> } | null
+  /** `peringatan` (CR-409): aturan peraturan yang tidak dipenuhi menurut isian — tidak menahan selesaikan. */
+  kelengkapan?: { kurang: Kurang; galat: Record<string, string>; peringatan?: Peringatan[] } | null
   dokumen: DokumenKasus[]
   pemeriksaan_otomatis?: {
     terlapor_terdaftar: boolean
@@ -718,7 +719,8 @@ export interface Validasi {
     kode: string
     label: string
     status: StatusButirValidasi | string
-    rincian: { nomor_kasus?: string; hukuman?: string | null; akhir?: string | null }[]
+    /** `belum_final` (CR-409, susulan CR-408): pemberhentian yang belum final (PP 79/2021 Ps 28). */
+    rincian: { nomor_kasus?: string; hukuman?: string | null; akhir?: string | null; belum_final?: boolean }[]
     dasar: string
   }[]
   peringatan: string[]
@@ -848,3 +850,9 @@ export interface MatriksKewenangan {
 }
 
 export type IsianMatriks = Pick<MatriksKewenangan, 'penetap' | 'level' | 'pemutus' | 'penetapan' | 'order' | 'status'>
+
+/** CR-409 (prinsip peringatan): satu peringatan per kolom isian; aplikasi mencatat kenyataan sesuai dokumen. */
+export interface Peringatan {
+  kolom: string
+  pesan: string
+}

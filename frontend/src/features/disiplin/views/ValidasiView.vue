@@ -112,7 +112,9 @@ const statusButir = (s: string) => LABEL_STATUS_BUTIR[s] ?? { label: s, tone: 'n
               <td class="px-4 py-3">
                 <UiBadge :tone="statusButir(b.status).tone" wrap>{{ statusButir(b.status).label }}</UiBadge>
                 <ul v-if="b.rincian.length" class="mt-1 text-xs text-slate-600">
-                  <li v-for="(r, i) in b.rincian" :key="i">{{ [r.hukuman, r.nomor_kasus, r.akhir ? `s.d. ${formatTanggal(r.akhir)}` : null].filter(Boolean).join(' · ') }}</li>
+                  <li v-for="(r, i) in b.rincian" :key="i">
+                    {{ [r.hukuman, r.nomor_kasus, r.akhir ? `s.d. ${formatTanggal(r.akhir)}` : null, r.belum_final ? 'belum final' : null].filter(Boolean).join(' · ') }}
+                  </li>
                 </ul>
               </td>
               <td class="whitespace-nowrap px-4 py-3 text-xs text-slate-500">{{ b.dasar }}</td>
