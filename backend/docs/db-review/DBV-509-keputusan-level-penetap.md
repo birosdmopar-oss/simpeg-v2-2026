@@ -5,7 +5,7 @@ snapshot seperti `pejabat_penetap`/`pemutus_keberatan`, FD-17; PRD §7.5 Tahap 5
 **Branch:** `fitur/disiplin-dbv-509` (dari `fitur/disiplin` @`d5eb76ff`). Commit ini berisi migration, test skema, dan dokumen ini; kode
 yang memakai kolom ini ada di commit sesudahnya (`CR-405`, digabung sesudah persetujuan DBV-509). Tidak menahan MAKE-510.
 
-**Status:** ⏳ Menunggu review WS-2 (DB Validator). Review migration + dokumen @`4d2ad2c7`; test skema diperbaiki @`789672d0` (nilai uji di luar domain sebelumnya melebihi VARCHAR(4) → galat 1406, bukan CHECK). CI hijau run 52225992500 @`789672d0`.
+**Status:** ✅ APPROVE WS-2 (DB Validator) @`789672d0`, 28-12-2026. Asumsi backfill dari matriks saat migration dan level NULL → kalimat keberatan tetap memakai tembusan: disetujui. Digabung ke `fitur/disiplin` bersama CR-405; ke `main` bersama seluruh modul (M8, PR #49). Review migration + dokumen @`4d2ad2c7`; test skema diperbaiki @`789672d0` (nilai uji di luar domain sebelumnya melebihi VARCHAR(4) → galat 1406, bukan CHECK). CI hijau run 52225992500 @`789672d0`.
 
 **Migration:** `backend/app/Database/Migrations/2026-12-28-100000_AlterDisKeputusanLevelPenetapDbv509.php`
 (`AlterDisKeputusanLevelPenetapDbv509`). **Test:** `backend/tests/database/Disiplin/SkemaKeputusanLevelPenetapTest.php`.
@@ -112,9 +112,9 @@ WHERE k.`level_penetap` IS NULL;
 
 ## 7. Checklist DB Validator
 
-- [ ] `dis_keputusan.level_penetap` VARCHAR(4) NULL sesudah `pejabat_penetap`, domain CHECK sama dengan `dis_matriks_kewenangan.level`.
-- [ ] Diisi saat snapshot Tahap 5 bersama `pejabat_penetap`/`pemutus_keberatan`; dibaca `saya/keputusan` dari snapshot.
-- [ ] Backfill dari baris matriks Tahap 4 (nilai saat migration); baris tanpa rujukan matriks tetap NULL.
-- [ ] `down()` fail-closed untuk snapshot yang tidak dapat diturunkan dari matriks; `up()` gagal tidak meninggalkan kolom setengah jadi.
-- [ ] Migration DBV-501..508 tidak diedit; urutan versi benar.
-- [ ] CI hijau di MySQL 8.0 dan MariaDB 10.4.
+- [x] `dis_keputusan.level_penetap` VARCHAR(4) NULL sesudah `pejabat_penetap`, domain CHECK sama dengan `dis_matriks_kewenangan.level`.
+- [x] Diisi saat snapshot Tahap 5 bersama `pejabat_penetap`/`pemutus_keberatan`; dibaca `saya/keputusan` dari snapshot.
+- [x] Backfill dari baris matriks Tahap 4 (nilai saat migration); baris tanpa rujukan matriks tetap NULL.
+- [x] `down()` fail-closed untuk snapshot yang tidak dapat diturunkan dari matriks; `up()` gagal tidak meninggalkan kolom setengah jadi.
+- [x] Migration DBV-501..508 tidak diedit; urutan versi benar.
+- [x] CI hijau di MySQL 8.0 dan MariaDB 10.4.

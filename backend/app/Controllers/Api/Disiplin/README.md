@@ -1109,3 +1109,5 @@ Asumsi [I] CR-405:
    matriks); modul belum di `main`, jadi belum ada keputusan nyata.
 2. Keputusan tanpa rujukan matriks Tahap 4 (tidak terjadi pada alur normal; pejabat wajib di Tahap 4) → `level_penetap` null →
    kalimat keberatan dengan tembusan (perilaku sama dengan level non-PPK tanpa jabatan, asumsi 4 CR-270).
+
+Status review Sahisnu (28-12-2026): DBV-509 APPROVE WS-2 @`789672d0`; asumsi 1 dan 2 **disetujui**.
