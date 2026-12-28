@@ -36,8 +36,8 @@ final class PemeriksaanKeputusan extends LayananDisiplin
 
     public const HASIL = ['terbukti', 'tidak_terbukti'];
 
-    /** `dis_keputusan.penandatangan_sebagai` (DBV-504, K-43 butir 6a). */
-    public const SEBAGAI = ['plt', 'plh'];
+    /** `dis_keputusan.penandatangan_sebagai` (DBV-504, K-43 butir 6a; `definitif` = pejabat definitif lain, DBV-512/CR-412). */
+    public const SEBAGAI = ['plt', 'plh', 'definitif'];
 
     public const PERATURAN_PNS = 'PP 94/2021';
 
@@ -818,7 +818,7 @@ final class PemeriksaanKeputusan extends LayananDisiplin
 
         self::pilihan($in, [
             'hasil'                 => [self::HASIL, 'Hasil keputusan tidak valid.'],
-            'penandatangan_sebagai' => [self::SEBAGAI, 'Penandatangan sebagai harus Plt atau Plh.'],
+            'penandatangan_sebagai' => [self::SEBAGAI, 'Penandatangan sebagai harus Plt, Plh, atau pejabat definitif lain.'],
         ], $kp, $errors);
         self::teks($in, [
             'nomor'           => self::MAKS_NOMOR,
@@ -971,7 +971,8 @@ final class PemeriksaanKeputusan extends LayananDisiplin
             }
         }
 
-        // K-43 (6a, DBV-504): penandatangan sebenarnya (Plt/Plh) opsional; bila salah satu diisi, pasangannya wajib.
+        // K-43 (6a, DBV-504/512): penandatangan sebenarnya (Plt/Plh/pejabat definitif lain) opsional; bila salah satu diisi,
+        // pasangannya wajib.
         $nama    = trim((string) ($kp['penandatangan'] ?? ''));
         $sebagai = $kp['penandatangan_sebagai'] ?? null;
 

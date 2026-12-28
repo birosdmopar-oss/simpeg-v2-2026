@@ -279,9 +279,12 @@ export const DASAR_PELAKSANAAN = 'SK Sesmen 116/2026 Lampiran huruf C angka 3 hu
 export const DASAR_INDIKASI = 'Arah tindak lanjut Tabel 1 SK Sesmen 116/2026'
 export const CATATAN_TANPA_PERIKSA =
   'Hukuman dijatuhkan berdasarkan alat bukti dan keterangan yang ada. BAP (D3.3) tidak diwajibkan; lampirkan berita acara ketidakhadiran pada daftar bukti (D3.4).'
-export const CATATAN_SURAT_TUGAS = 'Ganti dengan surat tugas perubahan bila susunan tim pemeriksa berubah (alasan K04).'
+export const CATATAN_SURAT_TUGAS =
+  'Ganti dengan surat tugas perubahan bila susunan tim pemeriksa berubah (alasan K04). Alasan lain tetap dapat dicatat sesuai dokumen, dengan peringatan.'
 export const KODE_SURAT_TUGAS = 'D2.2'
-export const ALASAN_SURAT_TUGAS = 'K04'
+/** Penyisiran 4 (CR-412): sama dengan BE `KasusDisiplin::PESAN_SURAT_TUGAS`. */
+export const PESAN_SURAT_TUGAS =
+  'Surat tugas pemeriksaan (D2.2) diganti di Tahap 3 dengan alasan selain K04 (perubahan susunan tim pemeriksa); pastikan sesuai dokumen.'
 
 /** CR-266: D5.1 (keputusan) disalin ke lampiran riwayat hukdis di Tahap 7; batas = aturan lampiran `Hukdis` (BE satu sumber). */
 export const KODE_SK = 'D5.1'
@@ -316,6 +319,8 @@ export const OPSI_HASIL_KEPUTUSAN = [
 export const OPSI_SEBAGAI = [
   { value: 'plt', label: 'Plt (Pelaksana Tugas)' },
   { value: 'plh', label: 'Plh (Pelaksana Harian)' },
+  // CR-412 (K-58 butir J, DBV-512): pejabat definitif selain pejabat penetap; tanpa peringatan SE BKN.
+  { value: 'definitif', label: 'Pejabat definitif lain' },
 ]
 export const LABEL_TINGKAT: Record<TingkatHukuman, string> = { ringan: 'Ringan', sedang: 'Sedang', berat: 'Berat', sanksi_moral: 'Sanksi moral' }
 export const LABEL_UPAYA: Record<string, string> = {
@@ -331,6 +336,10 @@ export const OPSI_BERDAMPAK_KEUANGAN = [
   { value: 'tidak', label: 'Tidak' },
 ]
 export const PESAN_PLT = 'Menurut SE Kepala BKN Nomor 1/SE/I/2021, Plt/Plh hanya berwenang menjatuhkan hukuman disiplin tingkat ringan.'
+/** CR-412 (K-58 butir K): terlapor berstatus tidak aktif — sama dengan BE `RegistrasiKasus::PESAN_TERLAPOR_TIDAK_AKTIF`. */
+export const PESAN_TERLAPOR_TIDAK_AKTIF = 'Pegawai ini berstatus tidak aktif di SIMPEG; pastikan masih dapat dijatuhi hukuman disiplin.'
+export const LABEL_TIDAK_AKTIF = 'Tidak aktif di SIMPEG'
+
 /** CR-409 (butir G): pencatatan upaya untuk jenis tanpa hak upaya (sama dengan BE `PenyampaianPenutupan::PESAN_TANPA_HAK_UPAYA`). */
 export const PESAN_TANPA_HAK_UPAYA = 'Jenis hukuman ini tidak memberi hak upaya administratif; pemutus dapat menetapkan tidak dapat diterima.'
 /** CR-409: judul ringkasan peringatan panel tahap (prinsip peringatan: tidak menghalangi penyelesaian tahap). */
@@ -345,7 +354,7 @@ export const PESAN_REALISASI_SEBELUM_EFEKTIF =
   'Periode realisasi lebih awal dari bulan tanggal efektif; pastikan sesuai bukti realisasi (D8.2) dan isi alasan selisih periode.'
 export const TINGKAT_BUKAN_PLT: string[] = ['sedang', 'berat']
 export const CATATAN_PENANDATANGAN =
-  'Isi hanya bila keputusan ditandatangani pejabat lain dari pejabat penetap (Plt/Plh). Plt/Plh hanya dapat menjatuhkan hukuman tingkat ringan (SE Kepala BKN Nomor 1/SE/I/2021 butir 3.b.5.f).'
+  'Isi hanya bila keputusan ditandatangani pejabat lain dari pejabat penetap: Plt, Plh, atau pejabat definitif lain. Menurut SE Kepala BKN Nomor 1/SE/I/2021 butir 3.b.5.f, Plt/Plh hanya dapat menjatuhkan hukuman tingkat ringan; catat sesuai dokumen, aplikasi menampilkan peringatan.'
 export const CATATAN_DITUNDA =
   'Belum berlaku. Jenis hukuman ini berlaku setelah PP Gaji dan Tunjangan (PP 94/2021 Ps 42). Saat ini gunakan padanannya: 6 bulan → penundaan KGB 1 tahun, 9 bulan → penundaan kenaikan pangkat 1 tahun, 12 bulan → penurunan pangkat 1 tahun (PerBKN 6/2022 Ps 62).'
 export const CATATAN_TIDAK_TERBUKTI =
@@ -382,7 +391,7 @@ export const LABEL_ISIAN: Record<string, string> = {
   dampak_keuangan: 'dampak keuangan',
   berdampak_keuangan: 'berdampak keuangan (Ya/Tidak)',
   penandatangan: 'nama/jabatan penandatangan',
-  penandatangan_sebagai: 'penandatangan sebagai Plt/Plh',
+  penandatangan_sebagai: 'penandatangan sebagai (Plt/Plh/definitif)',
 }
 
 /** Label isian yang berbeda per tahap (kunci `kurang.isian` sama, mis. `hasil` Tahap 2 vs Tahap 5). */

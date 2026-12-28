@@ -10,13 +10,15 @@ use App\Libraries\Kepegawaian\Struktur\StrukturService;
 use App\Libraries\ListQuery;
 
 /**
- * `GET disiplin/pegawai?q=&untuk=` (K-35, CR-260): pencarian pegawai aktif untuk isian terlapor dan pelapor pegawai di Tahap 1
+ * `GET disiplin/pegawai?q=&untuk=` (K-35, CR-260): pencarian pegawai untuk isian terlapor dan pelapor pegawai di Tahap 1
  * (prototipe `ac()`). Hanya PIC aktif [I]; kata kunci 3–50 karakter (nama atau NIP); maksimal 6 hasil; kolom hanya NIP, nama
- * bergelar, jabatan, unit (tanpa data pribadi lain). `untuk=terlapor` membatasi ke PNS (termasuk CPNS)/PPPK (CR-261); tanpa `untuk` (pelapor) tidak disaring.
+ * bergelar, jabatan, unit + penanda `aktif` (tanpa data pribadi lain). `untuk=terlapor` membatasi ke PNS (termasuk CPNS)/PPPK
+ * (CR-261) berstatus 1 atau 2 (pegawai tidak aktif ikut tampil dengan `aktif: false`, K-58 butir K/CR-412); tanpa `untuk`
+ * (pelapor) hanya pegawai aktif, jenis tidak disaring.
  *
  * `GET disiplin/pegawai/{nip}` (K-41, CR-262): kartu terlapor sebelum kasus dibuat = snapshot registrasi yang akan disalin
- * (`RegistrasiKasus::snapshot()`): nama, jabatan, unit, satker, pangkat/golongan, atasan langsung, jenis ASN, penempatan. Hanya
- * pegawai aktif PNS (termasuk CPNS)/PPPK; selain itu 404. Daftar pencarian tetap 4 kolom (K-35).
+ * (`RegistrasiKasus::snapshot()`): nama, jabatan, unit, satker, pangkat/golongan, atasan langsung, jenis ASN, penempatan, `aktif`.
+ * Hanya pegawai PNS (termasuk CPNS)/PPPK berstatus 1/2; selain itu 404. Daftar pencarian tetap 4 kolom + penanda (K-35).
  */
 final class PencarianPegawaiDisiplin extends LayananDisiplin
 {
@@ -26,7 +28,7 @@ final class PencarianPegawaiDisiplin extends LayananDisiplin
     /**
      * @param array<string, mixed> $query
      *
-     * @return array{items: list<array{nip: string, nama: string, jabatan: string|null, unit: string|null}>}
+     * @return array{items: list<array{nip: string, nama: string, jabatan: string|null, unit: string|null, aktif: bool}>}
      */
     public function cari(AksesKasus $akses, array $query): array
     {
@@ -51,13 +53,15 @@ final class PencarianPegawaiDisiplin extends LayananDisiplin
 
         $like    = ListQuery::likeLiteral($this->db, $cari);
         $builder = $this->db->table('pegawai p')
-            ->select('p.nip, p.glr_awal, p.nama, p.glr_akhir, pmj.jabatan, pmj.unit')
+            ->select('p.nip, p.glr_awal, p.nama, p.glr_akhir, p.status, pmj.jabatan, pmj.unit')
             ->join('pegawai_mutasi_jabatan pmj', 'pmj.nip = p.nip', 'left')
-            ->where('p.status', 1)
             ->groupStart()->like('p.nama', $like, 'both', null, true)->orLike('p.nip', $like, 'both', null, true)->groupEnd();
 
         if ($untuk === 'terlapor') {
-            $builder->whereIn('p.id_jenis_pegawai', self::JENIS_TERLAPOR);
+            // CR-412 (K-58 butir K): pegawai tidak aktif (status 2) tetap dapat dipilih sebagai terlapor; yang dihapus (10) tidak.
+            $builder->whereIn('p.id_jenis_pegawai', self::JENIS_TERLAPOR)->whereIn('p.status', RegistrasiKasus::STATUS_TERLAPOR);
+        } else {
+            $builder->where('p.status', 1);
         }
 
         $rows = $builder->orderBy('p.nama', 'ASC')->orderBy('p.nip', 'ASC')->limit($this->config->pegawaiMaks)->get()->getResultArray();
@@ -67,6 +71,7 @@ final class PencarianPegawaiDisiplin extends LayananDisiplin
             'nama'    => StrukturService::namaGelar($r['glr_awal'], (string) $r['nama'], $r['glr_akhir']),
             'jabatan' => self::kosongNull($r['jabatan']),
             'unit'    => self::kosongNull($r['unit']),
+            'aktif'   => (int) $r['status'] === 1,
         ], $rows)];
     }
 
@@ -75,16 +80,19 @@ final class PencarianPegawaiDisiplin extends LayananDisiplin
      * `CPNS` bila PNS dan pangkat KP Disetujui terakhir (`pegawai_kp.id_pangkat`) ber-`pangkat.cpns` = 1, `PNS` untuk PNS lain,
      * `PPPK` untuk PPPK.
      *
-     * @return array{nip: string, nama: mixed, jabatan: mixed, unit: mixed, satker: mixed, pangkat_gol: mixed, nama_atasan: mixed, jenis_asn: mixed, penempatan: mixed, status_kepegawaian: string}
+     * `aktif` (CR-412): false bila `pegawai.status` = 2 (FE menampilkan peringatan `RegistrasiKasus::PESAN_TERLAPOR_TIDAK_AKTIF`).
+     *
+     * @return array{nip: string, nama: mixed, jabatan: mixed, unit: mixed, satker: mixed, pangkat_gol: mixed, nama_atasan: mixed, jenis_asn: mixed, penempatan: mixed, status_kepegawaian: string, aktif: bool}
      */
     public function kartu(AksesKasus $akses, string $nip): array
     {
         $akses->wajibPetugas('pic');
 
-        $snapshot = preg_match('/^\d{9,30}\z/', $nip) === 1 ? (new RegistrasiKasus($this->db, $this->config))->snapshot($nip) : null;
+        $aktif    = false;
+        $snapshot = preg_match('/^\d{9,30}\z/', $nip) === 1 ? (new RegistrasiKasus($this->db, $this->config))->snapshot($nip, $aktif) : null;
 
         if ($snapshot === null) {
-            throw new NotFoundException('Pegawai aktif PNS/PPPK tidak ditemukan.');
+            throw new NotFoundException('Pegawai PNS/PPPK tidak ditemukan.');
         }
 
         return [
@@ -98,6 +106,7 @@ final class PencarianPegawaiDisiplin extends LayananDisiplin
             'jenis_asn'          => $snapshot['jenis_asn'],
             'penempatan'         => $snapshot['penempatan'],
             'status_kepegawaian' => $this->statusKepegawaian($nip, (string) $snapshot['jenis_asn']),
+            'aktif'              => $aktif,
         ];
     }
 

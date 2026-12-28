@@ -5,11 +5,14 @@
  * kotak diganti kartu pegawai (nama, NIP, jabatan, unit) dengan tombol "Ganti".
  * CR-262 (K-41): untuk terlapor, kartu juga memuat status kepegawaian, pangkat/golongan, dan atasan langsung dari
  * `GET disiplin/pegawai/{nip}` (snapshot yang sama dengan registrasi). Pencarian tetap empat kolom (K-35).
+ * CR-412 (K-58 butir K): terlapor berstatus tidak aktif ikut tampil di pencarian dengan penanda "Tidak aktif di SIMPEG" dan tetap
+ * dapat dipilih; kartunya memuat lencana yang sama dan peringatan (tidak menghalangi registrasi).
  */
-import { nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 
-import { UiButton, UiPencarianServer, type SaranServer } from '@/shared/ui'
+import { UiBadge, UiButton, UiNotice, UiPencarianServer, type SaranServer } from '@/shared/ui'
 
+import { LABEL_TIDAK_AKTIF, PESAN_TERLAPOR_TIDAK_AKTIF } from '../constants'
 import { disiplinService } from '../services/disiplin.service'
 import { statusKepegawaian } from '../kasus'
 import type { PegawaiRingkas, Terlapor } from '../types'
@@ -22,8 +25,10 @@ const props = withDefaults(
     error?: string
     hint?: string
     testid: string
+    /** CR-412: tampilkan peringatan terlapor tidak aktif (Registrasi); Validasi hanya memakai lencana. */
+    peringatanTidakAktif?: boolean
   }>(),
-  { error: '', hint: '' },
+  { error: '', hint: '', peringatanTidakAktif: true },
 )
 
 const emit = defineEmits<{ 'update:pegawai': [pegawai: PegawaiRingkas | null] }>()
@@ -59,7 +64,10 @@ watch(
 
 const nilaiRinci = (v: string | null | undefined): string => (memuatRinci.value ? 'Memuat...' : v || '—')
 
-const keterangan = (p: PegawaiRingkas): string => [p.jabatan, p.unit].filter(Boolean).join(' · ')
+const keterangan = (p: PegawaiRingkas): string => [p.aktif === false ? LABEL_TIDAK_AKTIF : null, p.jabatan, p.unit].filter(Boolean).join(' · ')
+
+/** CR-412: penanda dari hasil pencarian atau dari kartu `GET disiplin/pegawai/{nip}` (mis. saat mengubah Tahap 1). */
+const tidakAktif = computed(() => props.untuk === 'terlapor' && (props.pegawai?.aktif === false || rinci.value?.aktif === false))
 
 async function cari(kata: string): Promise<SaranServer[]> {
   hasil = await disiplinService.cariPegawai(kata, props.untuk)
@@ -90,9 +98,10 @@ async function ganti(): Promise<void> {
     >
       <p class="mb-1 text-[0.8125rem] text-v5-text">{{ label }}</p>
       <div class="flex flex-wrap items-start justify-between gap-2">
-        <p>
+        <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span class="font-semibold text-slate-900">{{ pegawai.nama }}</span>
-          <span class="ml-2 font-mono text-xs text-slate-500">{{ pegawai.nip }}</span>
+          <span class="font-mono text-xs text-slate-500">{{ pegawai.nip }}</span>
+          <UiBadge v-if="tidakAktif" tone="warning" :data-testid="`${testid}-status-aktif`">{{ LABEL_TIDAK_AKTIF }}</UiBadge>
         </p>
         <UiButton variant="secondary" appearance="outline" size="sm" :aria-label="`Ganti ${label.toLowerCase()}`" :data-testid="`${testid}-ganti`" @click="ganti">
           Ganti
@@ -112,6 +121,7 @@ async function ganti(): Promise<void> {
           <dd class="text-slate-900" :data-testid="`${testid}-atasan`">{{ nilaiRinci(rinci?.nama_atasan) }}</dd>
         </template>
       </dl>
+      <UiNotice v-if="tidakAktif && peringatanTidakAktif" tone="warning" class="mt-2" :data-testid="`${testid}-tidak-aktif`">{{ PESAN_TERLAPOR_TIDAK_AKTIF }}</UiNotice>
       <p class="mt-2 text-xs text-slate-500">Diambil otomatis dari SIMPEG; tidak dapat diubah di sini.</p>
       <p v-if="error" role="alert" class="mt-1 text-caption text-danger" :data-testid="`${testid}-galat`">{{ error }}</p>
     </div>

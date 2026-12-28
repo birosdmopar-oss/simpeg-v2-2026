@@ -11,8 +11,9 @@ use App\Libraries\Kepegawaian\Struktur\StrukturService;
  *
  * - Satu aturan untuk `POST kasus` (registrasi) dan `PATCH kasus/{id}/isian` di Tahap 1: masukan digabung dengan nilai tersimpan,
  *   lalu seluruh isian diperiksa sehingga Tahap 1 tidak pernah tersimpan tidak lengkap.
- * - Terlapor = pegawai aktif (`pegawai.status` 1) berjenis PNS (`id_jenis_pegawai` 1, CPNS termasuk) atau PPPK (6). Data terlapor
- *   disalin ke kasus (snapshot, PRD §8) saat registrasi atau saat terlapor diganti di Tahap 1.
+ * - Terlapor = pegawai berjenis PNS (`id_jenis_pegawai` 1, CPNS termasuk) atau PPPK (6) yang belum dihapus: `pegawai.status` 1
+ *   (aktif) atau 2 (tidak aktif; dicatat dengan peringatan, K-58 butir K/CR-412). Data terlapor disalin ke kasus (snapshot, PRD §8)
+ *   saat registrasi atau saat terlapor diganti di Tahap 1.
  * - Pelapor: `pegawai` (NIP pegawai SIMPEG), `manual` (nama + kontak, tanpa NIP), `anonim` (tanpa identitas; asal-usul bukti wajib).
  *   Kolom yang tidak sesuai jenisnya dikosongkan (AC-D03.11).
  */
@@ -28,7 +29,13 @@ final class RegistrasiKasus extends LayananDisiplin
 
     public const PELAPOR = ['pegawai', 'manual', 'anonim'];
 
-    public const PESAN_TERLAPOR = 'Terlapor harus pegawai aktif berjenis PNS atau PPPK.';
+    public const PESAN_TERLAPOR = 'Terlapor harus pegawai PNS atau PPPK yang terdaftar (belum dihapus) di SIMPEG.';
+
+    /** K-58 butir K (CR-412): terlapor berstatus tidak aktif tetap dapat dipilih, dengan peringatan (teks dari Sahisnu). */
+    public const PESAN_TERLAPOR_TIDAK_AKTIF = 'Pegawai ini berstatus tidak aktif di SIMPEG; pastikan masih dapat dijatuhi hukuman disiplin.';
+
+    /** `pegawai.status` yang boleh menjadi terlapor: 1 Aktif, 2 Tidak Aktif (10 = dihapus, ditolak). */
+    public const STATUS_TERLAPOR = [1, 2];
 
     /** `id_jenis_pegawai` → `dis_kasus.jenis_asn` (CPNS tercatat sebagai PNS). */
     /** `id_jenis_pegawai` 1 = PNS termasuk CPNS (CPNS = PNS, DBV-501 §3.2), 6 = PPPK. */
@@ -151,11 +158,11 @@ final class RegistrasiKasus extends LayananDisiplin
 
     /**
      * Snapshot data terlapor (`dis_kasus.terlapor_*`, `id_unit`, `id_satker`, `jenis_asn`, `penempatan`); null bila bukan pegawai
-     * aktif PNS/PPPK (AC-D03.2).
+     * PNS/PPPK berstatus 1/2 (AC-D03.2, CR-412). `$aktif` diisi true bila `pegawai.status` = 1.
      *
      * @return array<string, mixed>|null
      */
-    public function snapshot(string $nip): ?array
+    public function snapshot(string $nip, ?bool &$aktif = null): ?array
     {
         $p = $this->db->table('pegawai p')
             ->select('p.nip, p.glr_awal, p.nama, p.glr_akhir, p.status, p.id_jenis_pegawai, pmj.jabatan, pmj.unit, pmj.satker, pmj.id_unit, '
@@ -166,9 +173,11 @@ final class RegistrasiKasus extends LayananDisiplin
             ->join('pegawai_kp kp', 'kp.nip = p.nip', 'left')
             ->where('p.nip', $nip)->get()->getRowArray();
 
-        if (! is_array($p) || (int) $p['status'] !== 1 || ! isset(self::JENIS_ASN[(int) ($p['id_jenis_pegawai'] ?? 0)])) {
+        if (! is_array($p) || ! in_array((int) $p['status'], self::STATUS_TERLAPOR, true) || ! isset(self::JENIS_ASN[(int) ($p['id_jenis_pegawai'] ?? 0)])) {
             return null;
         }
+
+        $aktif = (int) $p['status'] === 1;
 
         $jenisAsn = self::JENIS_ASN[(int) $p['id_jenis_pegawai']];
 
@@ -184,6 +193,20 @@ final class RegistrasiKasus extends LayananDisiplin
             'jenis_asn'            => $jenisAsn,
             'penempatan'           => $this->config->penempatan(is_string($p['satker']) ? $p['satker'] : null),
         ];
+    }
+
+    /**
+     * Peringatan Tahap 1 (K-58 butir K, CR-412): terlapor yang kini berstatus tidak aktif di `pegawai` (status ≠ 1).
+     *
+     * @param array<string, mixed> $k baris `dis_kasus`
+     *
+     * @return list<array{kolom: string, pesan: string}>
+     */
+    public function peringatan(array $k): array
+    {
+        $p = $this->db->table('pegawai')->select('status')->where('nip', (string) ($k['nip_terlapor'] ?? ''))->get()->getRowArray();
+
+        return is_array($p) && (int) $p['status'] !== 1 ? [['kolom' => 'nip_terlapor', 'pesan' => self::PESAN_TERLAPOR_TIDAK_AKTIF]] : [];
     }
 
     /**

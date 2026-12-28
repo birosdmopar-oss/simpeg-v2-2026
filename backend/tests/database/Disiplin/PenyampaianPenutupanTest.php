@@ -251,6 +251,13 @@ final class PenyampaianPenutupanTest extends DatabaseTestCase
         ], $data['kelengkapan']['peringatan']);
         $this->unggah($id, 'D6.1')->assertStatus(201);
         $this->assertSame('masa', $this->data($this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 6]))['isian']['penyampaian']['fase'], 'tidak menahan selesaikan');
+        // CR-412 (asumsi 4): fase berita acara diselesaikan dengan peringatan → dicatat di log Tahap 6 yang masih terbuka.
+        $log = $this->db->table('dis_tahap_log')->where('id_kasus', $id)->where('tahap', 6)->get()->getRowArray();
+        $this->assertNull($log['selesai']);
+        $this->assertSame(
+            'Fase berita acara: Diselesaikan dengan peringatan: ' . PenyampaianPenutupan::PESAN_URUTAN['tgl_penyampaian'] . ' ' . PenyampaianPenutupan::PESAN_URUTAN['tgl_diterima'],
+            $log['catatan'],
+        );
 
         // Fase masa: pengajuan sesudah batas P07; putusan sebelum pengajuan; berlaku sebelum diterima.
         [$id] = $this->keMasa();
@@ -272,6 +279,9 @@ final class PenyampaianPenutupanTest extends DatabaseTestCase
         $this->unggah($id, 'D6.2')->assertStatus(201);
         $this->unggah($id, 'D6.3')->assertStatus(201);
         $this->assertSame(7, $this->data($this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 6]))['kasus']['tahap'], 'tidak menahan selesaikan');
+        $catatan = (string) $this->db->table('dis_tahap_log')->where('id_kasus', $id)->where('tahap', 6)->get()->getRow()->catatan;
+        $this->assertStringStartsWith('Diselesaikan dengan peringatan: Pengajuan keberatan tercatat sesudah batas', $catatan, 'CR-412: log tahap 6');
+        $this->assertStringContainsString(PenyampaianPenutupan::PESAN_URUTAN['tgl_berlaku'], $catatan);
     }
 
     public function testAcD074PutusanMembatalkanKeTahap9TanpaBlokirDanRiwayat(): void

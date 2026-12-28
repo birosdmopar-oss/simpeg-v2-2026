@@ -93,6 +93,8 @@ export interface Terlapor {
   penempatan: string
   /** Hanya dari `GET disiplin/pegawai/{nip}` (CR-263): CPNS dari master `pangkat.cpns`; snapshot kasus tidak memuatnya. */
   status_kepegawaian?: 'PNS' | 'CPNS' | 'PPPK'
+  /** Hanya dari `GET disiplin/pegawai/{nip}` (CR-412): false bila pegawai berstatus tidak aktif di SIMPEG. */
+  aktif?: boolean
 }
 
 /** Item daftar kasus (PIC); item Biro Keuangan memuat sebagian kolom saja. */
@@ -239,7 +241,7 @@ export interface Keputusan {
   pejabat_penetap: string | null
   pemutus_keberatan: string | null
   penandatangan: string | null
-  penandatangan_sebagai: 'plt' | 'plh' | null
+  penandatangan_sebagai: 'plt' | 'plh' | 'definitif' | null
   id_jenis_hukuman: number | null
   pelanggaran: string | null
   dampak_keuangan: string | null
@@ -484,12 +486,14 @@ export interface RiwayatKasus {
   dokumen: (Dokumen & { oleh?: string | null })[]
 }
 
-/** `GET pegawai?q=` (K-35): hasil pencarian terlapor/pelapor pegawai — hanya empat kolom. */
+/** `GET pegawai?q=` (K-35): hasil pencarian terlapor/pelapor pegawai — empat kolom + penanda `aktif` (CR-412). */
 export interface PegawaiRingkas {
   nip: string
   nama: string
   jabatan: string | null
   unit: string | null
+  /** CR-412 (K-58 butir K): false = `pegawai.status` tidak aktif (hanya pencarian terlapor). */
+  aktif?: boolean
 }
 
 /** Body `POST kasus` (registrasi Tahap 1). */

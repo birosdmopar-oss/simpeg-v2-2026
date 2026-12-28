@@ -43,6 +43,9 @@ final class AlurKasus extends LayananDisiplin
 
     private const MAKS_TUJUAN = 255;
 
+    /** `dis_tahap_log.catatan` VARCHAR(500). */
+    private const MAKS_CATATAN_LOG = 500;
+
     /** Tahap terakhir milik `PemeriksaanKeputusan` (MAKE-506); Tahap 6–9 milik `PenyampaianPenutupan` (MAKE-508). */
     private const TAHAP_KEPUTUSAN = 5;
 
@@ -112,6 +115,9 @@ final class AlurKasus extends LayananDisiplin
             }
 
             $hariIni = self::hariIni();
+            // CR-412 (asumsi 4 CR-409 ditambah Sahisnu): tahap yang diselesaikan saat peringatan masih aktif → teks peringatan
+            // dicatat di `dis_tahap_log.catatan` (entri audit "Penyelesaian tahap" memuatnya; tab Riwayat menampilkannya).
+            $catatan = self::catatanPeringatan($cek['peringatan']);
 
             if ((string) $k['mode'] === 'koreksi') {
                 $koreksi->selesaikan($k, $oleh);
@@ -120,12 +126,12 @@ final class AlurKasus extends LayananDisiplin
             }
 
             if ($tahap > self::TAHAP_KEPUTUSAN) {
-                $this->selesaikanAkhir($k, $akhir, $hariIni, $oleh, $in);
+                $this->selesaikanAkhir($k, $akhir, $hariIni, $oleh, $in, $catatan);
 
                 return;
             }
 
-            $this->tutupLog($k, $hariIni);
+            $this->tutupLog($k, $hariIni, $catatan);
 
             if ($tahap === 1) {
                 $this->mulaiTahap($k, 2, $hariIni, $oleh);
@@ -262,7 +268,9 @@ final class AlurKasus extends LayananDisiplin
     }
 
     /**
-     * Peringatan tahap berjalan (tidak menahan selesaikan). Tahap 5: Plt/Plh (K-44); Tahap 6: urutan tanggal dan upaya administratif.
+     * Peringatan tahap berjalan (tidak menahan selesaikan). Tahap 1: terlapor tidak aktif (K-58 butir K); Tahap 3: D2.2 diganti
+     * dengan alasan selain K04 (penyisiran 4); Tahap 5: Plt/Plh (K-44);
+     * Tahap 6: urutan tanggal, upaya administratif, masa upaya berjalan; Tahap 8: periode realisasi sebelum bulan efektif.
      *
      * @param array<string, mixed> $k
      *
@@ -273,6 +281,8 @@ final class AlurKasus extends LayananDisiplin
         $tahap = (int) $k['tahap'];
 
         return match (true) {
+            $tahap === 1                     => (new RegistrasiKasus($this->db, $this->config))->peringatan($k),
+            $tahap === 3                     => (new KasusDisiplin($this->db, $this->config))->peringatanSuratTugas($k),
             $tahap === self::TAHAP_KEPUTUSAN => (new PemeriksaanKeputusan($this->db, $this->config))->peringatan($k),
             $tahap === 6                     => (new PenyampaianPenutupan($this->db, $this->config))->peringatan($k),
             $tahap === 8                     => (new PenyampaianPenutupan($this->db, $this->config))->peringatanKeuangan($k),
@@ -606,17 +616,23 @@ final class AlurKasus extends LayananDisiplin
      * terakhir (kasus `selesai`).
      *
      * @param array<string, mixed> $k
-     * @param array<string, mixed> $in body selesaikan (CR-411: `tgl_efektif`, `alasan_tgl_efektif` Tahap 6 fase `masa`)
+     * @param array<string, mixed> $in      body selesaikan (CR-411: `tgl_efektif`, `alasan_tgl_efektif` Tahap 6 fase `masa`)
+     * @param string|null          $catatan peringatan aktif saat diselesaikan (CR-412), dicatat di log tahap
      */
-    private function selesaikanAkhir(array $k, PenyampaianPenutupan $akhir, string $hariIni, int $oleh, array $in): void
+    private function selesaikanAkhir(array $k, PenyampaianPenutupan $akhir, string $hariIni, int $oleh, array $in, ?string $catatan): void
     {
         $ke = $akhir->selesaikan($k, $oleh, $in);
 
         if ($ke === null) {
+            // Tahap 6 fase berita acara → fase masa: log tahap tetap terbuka; peringatan dicatat di baris log itu.
+            if ($catatan !== null) {
+                $this->catatLog($k, 'Fase berita acara: ' . $catatan);
+            }
+
             return;
         }
 
-        $this->tutupLog($k, $hariIni);
+        $this->tutupLog($k, $hariIni, $catatan);
 
         if ($ke === 0) {
             return;
@@ -648,12 +664,11 @@ final class AlurKasus extends LayananDisiplin
      *
      * @param array<string, mixed> $k
      */
-    private function tutupLog(array $k, string $hariIni): void
+    private function tutupLog(array $k, string $hariIni, ?string $catatan = null): void
     {
-        $log = $this->db->table('dis_tahap_log')->where('id_kasus', (int) $k['id_kasus'])->where('jenis', 'tahap')
-            ->where('tahap', (int) $k['tahap'])->where('selesai', null)->orderBy('id_tahap_log', 'DESC')->limit(1)->get()->getRowArray();
+        $log = $this->logBerjalan($k);
 
-        if (! is_array($log)) {
+        if ($log === null) {
             return;
         }
 
@@ -661,7 +676,56 @@ final class AlurKasus extends LayananDisiplin
             'selesai'    => $hariIni,
             'hari_kerja' => HariKerjaDisiplin::kalenderSelisih((string) $log['mulai'], $hariIni),
             'lewat'      => is_string($k['batas_tahap']) && $hariIni > $k['batas_tahap'] ? 1 : 0,
-        ]);
+        ] + ($catatan === null ? [] : ['catatan' => self::gabungCatatan($log['catatan'], $catatan)]));
+    }
+
+    /**
+     * Tambahkan catatan ke baris log tahap berjalan tanpa menutupnya (Tahap 6 fase berita acara, CR-412).
+     *
+     * @param array<string, mixed> $k
+     */
+    private function catatLog(array $k, string $catatan): void
+    {
+        $log = $this->logBerjalan($k);
+
+        if ($log !== null) {
+            (new DisTahapLogModel($this->db))->update((int) $log['id_tahap_log'], ['catatan' => self::gabungCatatan($log['catatan'], $catatan)]);
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $k
+     *
+     * @return array<string, mixed>|null
+     */
+    private function logBerjalan(array $k): ?array
+    {
+        $log = $this->db->table('dis_tahap_log')->where('id_kasus', (int) $k['id_kasus'])->where('jenis', 'tahap')
+            ->where('tahap', (int) $k['tahap'])->where('selesai', null)->orderBy('id_tahap_log', 'DESC')->limit(1)->get()->getRowArray();
+
+        return is_array($log) ? $log : null;
+    }
+
+    /**
+     * CR-412: teks peringatan aktif saat tahap diselesaikan, untuk `dis_tahap_log.catatan` (null bila tanpa peringatan).
+     *
+     * @param list<array{kolom: string, pesan: string}> $peringatan
+     */
+    public static function catatanPeringatan(array $peringatan): ?string
+    {
+        if ($peringatan === []) {
+            return null;
+        }
+
+        return 'Diselesaikan dengan peringatan: ' . implode(' ', array_map(static fn (array $p): string => rtrim($p['pesan'], '.') . '.', $peringatan));
+    }
+
+    /** Gabung catatan lama + baru dengan " · ", dipotong ke batas kolom VARCHAR(500) (akhiran "…"). */
+    private static function gabungCatatan(mixed $lama, string $baru): string
+    {
+        $teks = trim((is_string($lama) && trim($lama) !== '' ? trim($lama) . ' · ' : '') . $baru);
+
+        return mb_strlen($teks) > self::MAKS_CATATAN_LOG ? mb_substr($teks, 0, self::MAKS_CATATAN_LOG - 1) . '…' : $teks;
     }
 
     private function kosongkanVerifikasi(int $id): void

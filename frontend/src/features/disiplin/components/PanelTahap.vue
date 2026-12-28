@@ -11,7 +11,6 @@ import { computed } from 'vue'
 import { UiButton, UiNotice } from '@/shared/ui'
 
 import {
-  ALASAN_SURAT_TUGAS,
   CARA_MENGISI,
   CARA_MENGISI_BA,
   CARA_MENGISI_KOREKSI,
@@ -122,10 +121,11 @@ const barisDokumen = computed<BarisDokumen[]>(() => {
     if (skRiwayat && j.kode === KODE_SK) Object.assign(b, { catatan: CATATAN_SK_RIWAYAT, galat: props.galat[KODE_SK] })
     return b
   })
-  // AC-D05.10 (K-43 6b): selama Tahap 3, D2.2 surat tugas dapat diganti versi baru dengan alasan K04 saja.
+  // AC-D05.10 (K-43 6b) + penyisiran 4 (CR-412): selama Tahap 3, D2.2 surat tugas dapat diganti versi baru; alasan selain K04 →
+  // peringatan server (ringkasan), tidak ditolak.
   const suratTugas = props.detail.dokumen.find((d) => d.kode === KODE_SURAT_TUGAS && d.aktif !== null)
   if (kasus.value.tahap === 3 && suratTugas) {
-    baris.unshift({ kode: suratTugas.kode, nama: suratTugas.nama, aktif: suratTugas.aktif, alasanVersi: [ALASAN_SURAT_TUGAS], catatan: CATATAN_SURAT_TUGAS })
+    baris.unshift({ kode: suratTugas.kode, nama: suratTugas.nama, aktif: suratTugas.aktif, catatan: CATATAN_SURAT_TUGAS })
   }
   return baris
 })
