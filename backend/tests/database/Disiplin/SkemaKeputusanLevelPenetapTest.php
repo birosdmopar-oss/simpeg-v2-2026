@@ -69,7 +69,7 @@ final class SkemaKeputusanLevelPenetapTest extends DatabaseTestCase
             $this->assertSame($level, $this->level($id));
         }
 
-        $this->assertDbError(self::CHECK, fn () => $this->db->table('dis_keputusan')->where('id_kasus', $id)->update(['level_penetap' => 'eselon']));
+        $this->assertDbError(self::CHECK, fn () => $this->db->table('dis_keputusan')->where('id_kasus', $id)->update(['level_penetap' => 'esl']));
     }
 
     public function testBackfillDariMatriksTahap4(): void
