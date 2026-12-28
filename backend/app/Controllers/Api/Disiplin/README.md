@@ -1256,11 +1256,14 @@ PDF: kop kementerian (`KopDokumen::html`), judul "Statistik Anonim Penanganan Di
   `promosi` \| `mutasi` \| `penugasan_berisiko` → selain itu 422 `errors.jenis`.
 - Butir (1) **status hukuman**: baris `dis_blokir` `jenis = promosi`, `nip`, `dibuka_at` NULL, `mulai` ≤ hari ini ≤ `akhir` (WIB) →
   `diblokir` untuk usulan **promosi dan mutasi** (SK E.2.b; AC-D09.5: blokir berakhir kemarin, meski belum dibuka job, → tidak
-  menghalangi). Untuk **penugasan berisiko** blokir aktif = `peringatan` (dasar SK D.2), bukan pemblokiran (asumsi 7b, diubah Sahisnu).
+  menghalangi). Untuk **penugasan berisiko** dasarnya setiap hukuman yang masanya sedang berjalan (CR-408): `dis_penyampaian.tgl_efektif`
+  ≤ hari ini ≤ `tgl_akhir` (WIB), hasil keputusan `terbukti`, kasus tidak `dibatalkan` dan tanpa putusan upaya `mencabut`/`membatalkan`;
+  hukuman tanpa masa (`tgl_akhir` NULL, mis. teguran) tidak dihitung → `peringatan` (dasar SK D.2), bukan pemblokiran (asumsi 7b dan 12,
+  diubah Sahisnu). `rincian[].akhir` = `tgl_akhir` hukuman.
   (2) **Pembelajaran Integritas** (K-13 = C): `data_belum_tersedia`, teks "Data belum tersedia", tidak memblokir. (3) **Persyaratan
   integritas lain**: teks tetap "Mengikuti kebijakan internal yang berlaku".
 - `hasil` = `tidak_dapat_diproses` bila butir (1) diblokir; `dapat_diproses_dengan_catatan` bila penugasan berisiko dengan hukuman
-  aktif (`peringatan[]` berisi catatan untuk PIC: "… usulan tetap dapat diproses dengan catatan PIC"); selain itu `dapat_diproses`
+  yang masanya berjalan (`peringatan[]` berisi catatan untuk PIC: "… usulan tetap dapat diproses dengan catatan PIC"); selain itu `dapat_diproses`
   (`peringatan` = `[]`). `pemberitahuan` (SK E.2.f) = teks untuk pegawai bila tidak dapat diproses, selain itu `null`; validasi tidak
   mengirim notifikasi. Notifikasi otomatis kepada terlapor saat pemblokiran mulai berlaku dikirim N10 (lihat "Pesan N10" di bawah).
 
@@ -1408,6 +1411,16 @@ Asumsi [I] baru sesudah review:
 13. Sesudah DBV-510, hasil penugasan berisiko dengan peringatan dicatat `hasil = memenuhi` dengan `alasan` = sebab peringatan (kolom
     `hasil` tetap `memenuhi|tidak_memenuhi`, DBV-501).
 
+Status review Sahisnu (28-12-2026) atas asumsi 12–14 sesudah revisi:
+
+- **12 diubah** lewat CR-408: peringatan penugasan berisiko untuk setiap hukuman yang masanya sedang berjalan (efektif ≤ hari ini ≤
+  akhir), bukan hanya yang punya blokir promosi; hukuman tanpa masa (teguran) tanpa peringatan; promosi/mutasi tetap blokir promosi
+  (SK E.2.b).
+- **13 disetujui** dengan ubahan: `alasan` diawali "Peringatan: " (CR-408).
+- **14 disetujui**: statistik anonim Beranda = definisi dashboard (Tahap ≥ 6 dengan keputusan); jumlah keputusan milik sendiri tetap
+  sejak fase masa.
+- DBV-510 APPROVE WS-2 @`fbcdf4e1`.
+
 ## CR-405 — `level_penetap` dari snapshot `dis_keputusan` (DBV-509; asumsi 1 CR-270 diubah Sahisnu, 28-12-2026)
 
 Nomor CR mengikuti aturan K-57 (CR tertinggi di semua branch remote + 1; saat dikerjakan CR-404 → CR-405).
@@ -1507,3 +1520,28 @@ dipakai branch Disiplin lain → CR-407.
   Jabatan = `jabatan` + `unit` (teks kecil); `aria-label` ⋮ "Aksi untuk <nama>". Tangkapan `make-511/17` dan `18` diambil ulang.
 - Test: `PengaturanDisiplinTest` (urutan kunci DTO, isi sama dengan item kandidat, `label` tetap, daftar petugas), Vitest
   `PengaturanDisiplin.spec.ts` (kolom terpisah tanpa mengurai `label`; akun tanpa data pegawai → `label`).
+
+## CR-408 — peringatan penugasan berisiko untuk setiap hukuman yang masanya berjalan (asumsi 12–13 MAKE-510, keputusan Sahisnu 28-12-2026)
+
+Nomor CR mengikuti aturan K-57 (CR tertinggi di semua branch remote + 1). CR-404..406 juga dipakai pekerjaan lain di `main` pada hari
+yang sama, dan CR-407 dicadangkan untuk DTO Petugas (temuan 1 MAKE-511), sehingga pekerjaan ini memakai CR-408.
+
+- `GET validasi?jenis=penugasan_berisiko`: butir status hukuman tidak lagi membaca `dis_blokir`. Sumbernya setiap kasus terlapor dengan
+  keputusan `terbukti` dan `dis_penyampaian.tgl_efektif` ≤ hari ini ≤ `tgl_akhir` (WIB), kecuali kasus `dibatalkan` (koreksi FD-21) atau
+  dengan putusan upaya `mencabut`/`membatalkan`. Hukuman tanpa masa (`tgl_akhir` NULL: teguran, juga hukuman pemberhentian) tidak
+  memunculkan peringatan. Bentuk DTO tidak berubah (`rincian[].akhir` = `tgl_akhir`).
+- `GET validasi?jenis=promosi|mutasi`: tidak berubah (blokir `promosi` aktif, SK E.2.b).
+- `POST validasi` penugasan berisiko berperingatan: `alasan` = "Peringatan: sedang menjalani hukuman disiplin (<nomor kasus, …>)."
+  (`ValidasiDisiplin::AWALAN_PERINGATAN`); promosi/mutasi yang diblokir tetap "Sedang menjalani hukuman disiplin (…)."; tanpa sebab →
+  `alasan` NULL.
+- Test: `IrisanEmpatDisiplinTest::testPenugasanBerisikoPeringatanUntukSetiapHukumanYangMasanyaBerjalan` (hukuman sedang tanpa blokir
+  promosi → peringatan, promosi/mutasi tetap dapat diproses; batas hari ini; teguran; masa berakhir kemarin; efektif besok; dibatalkan
+  koreksi; putusan mencabut; putusan memperkuat tetap dihitung; awalan alasan POST) dan penyesuaian
+  `testValidasiBlokirPromosiAktifDanBerakhirKemarinSertaCatatHasil`.
+
+Asumsi [I] CR-408:
+
+1. Hukuman pemberhentian (masa 0, `tgl_akhir` NULL) diperlakukan seperti hukuman tanpa masa: tidak memunculkan peringatan penugasan
+   berisiko (pegawai berhenti; penugasan tidak relevan).
+2. Kasus yang sedang dalam mode koreksi FD-21 tetap dihitung selama tanggal efektif/akhirnya berjalan (koreksi belum mengubah
+   keputusan).

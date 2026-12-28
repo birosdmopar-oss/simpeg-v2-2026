@@ -15,13 +15,15 @@ use App\Models\Disiplin\DisValidasiModel;
  *
  * - Butir (1) status hukuman: blokir `promosi` aktif (belum dibuka, mulai ≤ hari ini ≤ akhir, WIB). Untuk usulan **promosi dan mutasi**
  *   → tidak dapat diproses (SK E.2.b); blokir yang berakhir kemarin tidak menghalangi walau job harian belum membukanya. Untuk
- *   **penugasan berisiko** blokir aktif hanya peringatan sebagai bahan pertimbangan (SK D.2): hasil `dapat_diproses_dengan_catatan` +
- *   `peringatan[]`, usulan tetap dapat diproses dengan catatan PIC (asumsi 7b MAKE-510 diubah Sahisnu 28-12-2026). (2) Pembelajaran
+ *   **penugasan berisiko** dasarnya bukan blokir, melainkan setiap hukuman yang masanya sedang berjalan (`dis_penyampaian.tgl_efektif`
+ *   ≤ hari ini ≤ `tgl_akhir`, WIB; hukuman tanpa masa/tanpa tanggal akhir tidak dihitung; kasus dibatalkan lewat koreksi atau
+ *   dicabut/dibatalkan lewat upaya tidak dihitung) → peringatan sebagai bahan pertimbangan (SK D.2): hasil `dapat_diproses_dengan_catatan`
+ *   + `peringatan[]`, usulan tetap dapat diproses dengan catatan PIC (asumsi 7b MAKE-510 dan CR-408, keputusan Sahisnu 28-12-2026). (2) Pembelajaran
  *   Integritas: "Data belum tersedia", tidak memblokir (K-13 = C). (3) Persyaratan integritas lain: teks tetap.
  * - Pemberitahuan kepada pegawai (SK E.2.f) untuk usulan yang tidak dapat diproses dikembalikan sebagai teks untuk PIC; notifikasi
  *   otomatis kepada terlapor saat blokir mulai berlaku dikirim modul (N10, `PenyampaianPenutupan::teksPemblokiran()`).
  * - `POST validasi` menyimpan hasil yang dihitung ulang di server ke `dis_validasi` (model beraudit), termasuk `penugasan_berisiko`
- *   (DBV-510): hasil dengan peringatan dicatat `memenuhi` dengan `alasan` = sebab peringatan.
+ *   (DBV-510): hasil dengan peringatan dicatat `memenuhi` dengan `alasan` = "Peringatan: " + sebab peringatan (asumsi 13 MAKE-510).
  */
 final class ValidasiDisiplin extends LayananDisiplin
 {
@@ -38,6 +40,9 @@ final class ValidasiDisiplin extends LayananDisiplin
         . 'ketentuan manajemen ASN dan kebijakan internal (SK E.2.b).';
 
     private const MAKS_ALASAN = 500;
+
+    /** Awalan `dis_validasi.alasan` untuk penugasan berisiko berperingatan (asumsi 13 MAKE-510, CR-408). */
+    public const AWALAN_PERINGATAN = 'Peringatan: ';
 
     /**
      * `GET validasi?nip=&jenis=` (P).
@@ -73,9 +78,13 @@ final class ValidasiDisiplin extends LayananDisiplin
         [$hasil, $sebab] = $this->hitung($nip, $jenis);
 
         $memenuhi = $hasil['hasil'] !== 'tidak_dapat_diproses';
-        $alasan   = $sebab === null ? null : mb_substr(ucfirst($sebab) . '.', 0, self::MAKS_ALASAN);
-        $now      = self::sekarang();
-        $id       = (int) (new DisValidasiModel($this->db))->insert([
+        $alasan   = match (true) {
+            $sebab === null                                     => null,
+            $hasil['hasil'] === 'dapat_diproses_dengan_catatan' => mb_substr(self::AWALAN_PERINGATAN . $sebab . '.', 0, self::MAKS_ALASAN),
+            default                                             => mb_substr(ucfirst($sebab) . '.', 0, self::MAKS_ALASAN),
+        };
+        $now = self::sekarang();
+        $id  = (int) (new DisValidasiModel($this->db))->insert([
             'nip'          => $nip,
             'jenis_usulan' => $jenis,
             'hasil'        => $memenuhi ? 'memenuhi' : 'tidak_memenuhi',
@@ -120,17 +129,13 @@ final class ValidasiDisiplin extends LayananDisiplin
             throw new NotFoundException('Pegawai tidak ditemukan.');
         }
 
-        $hariIni = self::hariIni();
-        $blokir  = $this->db->table('dis_blokir b')->select('k.nomor, kp.hk_nama, b.akhir')
-            ->join('dis_kasus k', 'k.id_kasus = b.id_kasus', 'inner')
-            ->join('dis_keputusan kp', 'kp.id_kasus = b.id_kasus', 'left')
-            ->where('b.nip', $nip)->where('b.jenis', 'promosi')->where('b.dibuka_at', null)
-            ->where('b.mulai <=', $hariIni)->where('b.akhir >=', $hariIni)->orderBy('b.akhir', 'DESC')->get()->getResultArray();
-
-        $rincian    = array_map(static fn (array $r): array => ['nomor_kasus' => (string) $r['nomor'], 'hukuman' => $r['hk_nama'], 'akhir' => (string) $r['akhir']], $blokir);
+        $hariIni    = self::hariIni();
+        $jenisBlok  = in_array($jenis, self::JENIS_DIBLOKIR, true);
+        $baris      = $jenisBlok ? $this->blokirPromosiAktif($nip, $hariIni) : $this->hukumanBerjalan($nip, $hariIni);
+        $rincian    = array_map(static fn (array $r): array => ['nomor_kasus' => (string) $r['nomor'], 'hukuman' => $r['hk_nama'], 'akhir' => (string) $r['akhir']], $baris);
         $menjalani  = $rincian !== [];
-        $diblok     = $menjalani && in_array($jenis, self::JENIS_DIBLOKIR, true);
-        $peringatan = $menjalani && ! $diblok;
+        $diblok     = $menjalani && $jenisBlok;
+        $peringatan = $menjalani && ! $jenisBlok;
         $sebab      = $menjalani ? 'sedang menjalani hukuman disiplin (' . implode(', ', array_column($rincian, 'nomor_kasus')) . ')' : null;
         $hasil      = match (true) {
             $diblok     => 'tidak_dapat_diproses',
@@ -160,6 +165,40 @@ final class ValidasiDisiplin extends LayananDisiplin
                 . 'ajukan koreksi data.',
             'catatan' => self::CATATAN,
         ], $sebab];
+    }
+
+    /**
+     * Promosi/mutasi (SK E.2.b): blokir `promosi` aktif — belum dibuka, mulai ≤ hari ini ≤ akhir (asumsi 7a MAKE-510).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function blokirPromosiAktif(string $nip, string $hariIni): array
+    {
+        return $this->db->table('dis_blokir b')->select('k.nomor, kp.hk_nama, b.akhir')
+            ->join('dis_kasus k', 'k.id_kasus = b.id_kasus', 'inner')
+            ->join('dis_keputusan kp', 'kp.id_kasus = b.id_kasus', 'left')
+            ->where('b.nip', $nip)->where('b.jenis', 'promosi')->where('b.dibuka_at', null)
+            ->where('b.mulai <=', $hariIni)->where('b.akhir >=', $hariIni)->orderBy('b.akhir', 'DESC')->get()->getResultArray();
+    }
+
+    /**
+     * Penugasan berisiko (SK D.2, CR-408): setiap hukuman terbukti yang masanya sedang berjalan — tanggal efektif ≤ hari ini ≤ tanggal
+     * akhir. Hukuman tanpa masa (`tgl_akhir` NULL, mis. teguran) tidak dihitung; kasus dibatalkan lewat koreksi FD-21 atau
+     * dicabut/dibatalkan lewat upaya administratif tidak dihitung.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function hukumanBerjalan(string $nip, string $hariIni): array
+    {
+        return $this->db->table('dis_penyampaian py')->select('k.nomor, kp.hk_nama, py.tgl_akhir AS akhir')
+            ->join('dis_kasus k', 'k.id_kasus = py.id_kasus', 'inner')
+            ->join('dis_keputusan kp', 'kp.id_kasus = py.id_kasus', 'inner')
+            ->join('dis_upaya_administratif u', 'u.id_kasus = py.id_kasus', 'left')
+            ->where('k.nip_terlapor', $nip)->where('k.dibatalkan', 0)->where('kp.hasil', 'terbukti')
+            ->where('py.tgl_efektif IS NOT NULL')->where('py.tgl_akhir IS NOT NULL')
+            ->where('py.tgl_efektif <=', $hariIni)->where('py.tgl_akhir >=', $hariIni)
+            ->groupStart()->where('u.putusan', null)->orWhereNotIn('u.putusan', PenyampaianPenutupan::PUTUSAN_PULIH)->groupEnd()
+            ->orderBy('py.tgl_akhir', 'DESC')->get()->getResultArray();
     }
 
     private static function kosongNull(mixed $v): ?string
