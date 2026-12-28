@@ -289,6 +289,16 @@ final class KontrakMatriksRoleTest extends CIUnitTestCase
             'GET api/v1/disiplin/saya/beranda'                                    => [2, 6, 7],
             'GET api/v1/disiplin/saya/koreksi-data'                               => [2, 6, 7],
             'POST api/v1/disiplin/saya/koreksi-data'                              => [2, 6, 7],
+            // MAKE-510: dashboard G/P/K (role 2/6/7; PIC → operasional, lainnya → anonim), laporan/validasi/keuangan role 2 (peran dicek
+            // service), Jejak Audit role 1.
+            'GET api/v1/disiplin/dashboard'                => [2, 6, 7],
+            'GET api/v1/disiplin/laporan-anonim'           => [2],
+            'GET api/v1/disiplin/laporan-semester'         => [2],
+            'GET api/v1/disiplin/laporan-semester/([^/]+)' => [2],
+            'GET api/v1/disiplin/validasi'                 => [2],
+            'POST api/v1/disiplin/validasi'                => [2],
+            'GET api/v1/disiplin/keuangan'                 => [2],
+            'GET api/v1/disiplin/audit'                    => [1],
             // Modul C — Fase 4 C-07 Tugas Belajar (MAKE-024 M5): PRD §5.2, Matriks `hr/rwy/tb/*` = 1, 2, 3, 6 (role 7 → 403,
             // DoD 070-4); aturan pemilik/PIC/lingkup/role 1 di service (TbService::ROLE_ROUTE).
             'GET api/v1/tb'                            => [1, 2, 3, 6],
