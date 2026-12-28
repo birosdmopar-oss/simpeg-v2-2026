@@ -611,7 +611,8 @@ final class PenyampaianPenutupanTest extends DatabaseTestCase
         $this->assertSame([[$pilih, $akhir], [$pilih, $akhir]], array_map(static fn (array $b): array => [$b['mulai'], $b['akhir']], $data['isian']['penyampaian']['blokir']), 'blokir mengikuti tanggal ditetapkan');
         $audit = $this->db->table('audit_logs')->where('entity', PenyampaianPenutupan::ENTITAS_TGL_EFEKTIF)->where('entity_id', (string) $id)->get()->getResultArray();
         $this->assertCount(1, $audit);
-        $this->assertSame([
+        // MySQL menormalkan urutan kunci JSON → bandingkan tanpa urutan.
+        $this->assertEquals([
             'tgl_efektif_hitungan' => $hitungan,
             'tgl_efektif'          => $pilih,
             'alasan_tgl_efektif'   => $alasan,
