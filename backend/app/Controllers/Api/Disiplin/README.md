@@ -1427,3 +1427,59 @@ Asumsi [I] CR-405:
    kalimat keberatan dengan tembusan (perilaku sama dengan level non-PPK tanpa jabatan, asumsi 4 CR-270).
 
 Status review Sahisnu (28-12-2026): DBV-509 APPROVE WS-2 @`789672d0`; asumsi 1 dan 2 **disetujui**.
+
+## MAKE-511 — FE irisan 4 (PRD §6.2, §7.10; kontrak MAKE-510 dan MAKE-503 Pengaturan tidak diubah)
+
+Layar (route `frontend/src/features/disiplin/routes.disiplin.ts`, menu `nav.config.ts` + `saringMenuDisiplin`):
+
+| Route | Peran (guard) | Endpoint |
+|---|---|---|
+| `/disiplin/dashboard` | G/P/K (`saya.peran` ada atau `menu_pegawai`) | `GET dashboard` (P → operasional; G/K → anonim) |
+| `/disiplin/laporan` | P | `GET laporan-anonim` (+ `format=xlsx\|pdf`) |
+| `/disiplin/laporan-semester` | P | `GET laporan-semester` (+ `/xlsx`, `/pdf`) |
+| `/disiplin/validasi` | P | `GET validasi`, `POST validasi`; pencarian pegawai `GET pegawai?untuk=terlapor` + `GET pegawai/{nip}` |
+| `/disiplin/keuangan` | K | `GET keuangan` |
+| `/disiplin/pengaturan/:tab(parameter\|petugas\|hukuman\|matriks\|kode)` | A (`saya.menu_pengaturan`) | `pengaturan/*` (MAKE-503, kandidat K-40) |
+| `/disiplin/audit` | A | `GET audit` |
+
+Komponen bersama baru: `UiBarHorizontal` (`frontend/src/shared/ui`; batang horizontal satu seri, dl/dt/dd, batang `aria-hidden`,
+label panjang lewat tooltip + `aria-label`, AC-D10.3/AC-D10.7). Pencarian kandidat petugas = `PilihKandidatPetugas` (pola
+`PilihPegawaiDisiplin`, AC-D10.4).
+
+Asumsi [I] MAKE-511:
+
+1. Urutan menu per peran persis [P `MENU`] v31 (PIC: Tugas Saya, Daftar Kasus, Registrasi Temuan, Validasi Promosi/Mutasi, Dashboard
+   Disiplin, Laporan Semester; Biro Keuangan: Kasus Berdampak Keuangan, Daftar Kasus, Dashboard Disiplin; pegawai: Beranda Disiplin,
+   Keputusan Saya, Koreksi Data, Dashboard Disiplin; Super Admin: Pengaturan, Jejak Audit). Notifikasi = menu lonceng SIMPEG yang ada.
+   Akun berperan ganda: PIC → Biro Keuangan → pegawai → Super Admin, tanpa item ganda.
+2. `/disiplin` mengarah ke menu pertama: PIC → Daftar Kasus (CR-260), Biro Keuangan → Kasus Berdampak Keuangan, pegawai → Beranda
+   Disiplin, Super Admin → Pengaturan.
+3. Saringan periode disusun FE (2020..tahun berjalan; urutan [P `perOpts()`] lalu tahun-tahun sebelumnya); "Semua periode" hanya
+   untuk PIC (G/K → 422 di server). Unduh Laporan bawaan tahun berjalan; Laporan Semester bawaan semester dan tahun berjalan.
+4. Dashboard: "Sanksi moral" hanya tampil bila nilainya > 0 (jalur Kode Etik ditunda, K-3); label pola dipendekkan 40 karakter
+   dengan teks lengkap di tooltip + `aria-label`; tren ditampilkan sebagai tabel (seperti v31), bukan grafik garis.
+5. Validasi memakai pencarian pegawai Registrasi `untuk=terlapor` (PNS/PPPK termasuk CPNS) dan kartu terlapor; jenis usulan lewat
+   `UiSelect`; hasil dimuat ulang setiap pegawai/jenis berganti. "Catat hasil validasi" untuk **penugasan berisiko** nonaktif
+   (`aria-disabled` + tooltip) sampai DBV-510 digabung, karena `POST` masih 422.
+6. Kasus Berdampak Keuangan: aksi baris tunggal tombol ikon "Buka" ke Detail Kasus tampilan Biro Keuangan; kolom "Dampak keuangan"
+   = teks `dampak_keuangan`, cadangan nama hukuman.
+7. Pengaturan: tab menjadi segmen URL; tambah/ubah (petugas, jenis hukuman, matriks) lewat dialog dan setiap simpan/ubah status/hapus
+   lewat `ConfirmDialog` (FD-07; [P `CONF_ACT`]); parameter disimpan per baris dengan tombol ikon "Simpan" (nonaktif bila nilai belum
+   berubah). Aktifkan/Nonaktifkan baris matriks memakai `PUT pengaturan/matriks/{id}` dengan isi baris lengkap (tidak ada `PATCH status`).
+8. Jenis hukuman: dialog menambah pemetaan "jenis hukdis SIMPEG" (`id_jenis_hukdis`, opsi `GET master/jenis-hukdis/options`, K-28) dan
+   urutan; kolom terkunci ditampilkan nonaktif dengan teks + tooltip "Sudah dipakai kasus" pada pembungkus yang bisa difokus.
+9. Petugas: kolom Pegawai/Jabatan diurai dari `label` "NIP - nama - jabatan" (lihat temuan 1); peran tambah petugas dipilih dulu
+   (kandidat bergantung peran), ganti peran mengosongkan pegawai terpilih.
+10. Jejak Audit: kotak cari (`q`, min. 2 huruf, jeda 300 ms) + panel Filter (dari/sampai, jenis data dari `pilihan_jenis`, nomor
+    kasus) + chip aktif; saringan `pengguna` (id) tidak ditampilkan (lihat temuan 2), pelaku dicari lewat `q`. Kolom "Perubahan"
+    meringkas maks. 4 kolom before → after.
+11. Beranda Disiplin: teks "menyusul" diganti tautan aktif "Lihat Dashboard Disiplin" (`/disiplin/dashboard`).
+
+Temuan kontrak (BE tidak diubah):
+
+1. DTO `Petugas` hanya memuat `label` gabungan; kolom `nama`, `jabatan`, `unit` terpisah (seperti item kandidat K-40) akan
+   menghindari penguraian teks di FE.
+2. `GET audit` menyaring `pengguna` dengan `id_pengguna`, tetapi tidak ada daftar pelaku untuk dipilih; FE memakai `q` (nama/NIP
+   pelaku). Bila saringan pelaku diperlukan, perlu `pilihan_pengguna` di respons atau endpoint pencarian akun.
+3. Catatan komponen: tooltip radix (`UiTooltip`) di dalam dialog tidak terbuka oleh fokus keyboard pada pembungkus isian terkunci
+   (hover tetap); karena itu alasan "Sudah dipakai kasus" juga ditulis sebagai teks bantu di bawah isian.
