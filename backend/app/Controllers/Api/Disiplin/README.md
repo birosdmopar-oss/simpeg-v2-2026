@@ -1281,9 +1281,9 @@ PDF: kop kementerian (`KopDokumen::html`), judul "Statistik Anonim Penanganan Di
 - Hasil dihitung ulang di server (masukan klien selain `nip`/`jenis` diabaikan), disimpan ke `dis_validasi` (`hasil` =
   `memenuhi`/`tidak_memenuhi`, `alasan` = ringkasan sebab bila tidak memenuhi, ≤ 500) lewat model beraudit (`audit_logs` entitas
   `dis_validasi`).
-- `jenis = penugasan_berisiko` → **422** `errors.jenis` "Hasil validasi penugasan berisiko belum dapat dicatat." — CHECK
-  `chk_dis_validasi_jenis_usulan` (DBV-501) hanya `promosi`/`mutasi`; diterima sesudah DBV-510 (branch `fitur/disiplin-dbv-510`,
-  menunggu review WS-2).
+- `jenis = penugasan_berisiko` dapat dicatat sejak **DBV-510** (`jenis_usulan` VARCHAR(18), CHECK + `penugasan_berisiko`): hasil
+  `dapat_diproses_dengan_catatan` dicatat `hasil = memenuhi` dengan `alasan` = sebab peringatan; tanpa hukuman aktif `memenuhi` tanpa
+  alasan (asumsi 13).
 - Respons: `{id, jenis, hasil, alasan, dicatat_pada, validasi: <objek GET>}`.
 
 ### `GET keuangan?page=&per_page=` (K) — Kasus Berdampak Keuangan (K-50, AC-D09.13) [P `vKeu()`, `perKeu()`]
@@ -1352,10 +1352,10 @@ AC-D09.8 (batas semester WIB, 422 G/K), AC-D09.9 (unit snapshot, 422 G/K), AC-D0
 ### Kebutuhan skema
 
 - **Validasi penugasan berisiko**: `dis_validasi.jenis_usulan` VARCHAR(7) + CHECK `IN ('promosi','mutasi')` (DBV-501) tidak dapat
-  menyimpan `penugasan_berisiko` (18 karakter). Rancangan **DBV-510** (disetujui Sahisnu 28-12-2026): perlebar kolom ke VARCHAR(18) dan
-  ganti CHECK menjadi `IN ('promosi','mutasi','penugasan_berisiko')`, pola DBV-503/505; migration + dokumen di branch
-  `fitur/disiplin-dbv-510` menunggu review WS-2. Sampai DBV-510 digabung, `GET validasi` menerima ketiga jenis, `POST validasi` menolak
-  `penugasan_berisiko` (422).
+  menyimpan `penugasan_berisiko` (18 karakter). **DBV-510** (rancangan disetujui Sahisnu 28-12-2026; migration
+  `2026-12-28-110000_AlterDisValidasiJenisUsulanDbv510.php`, dokumen `backend/docs/db-review/DBV-510-validasi-jenis-usulan.md`, menunggu
+  review WS-2): kolom diperlebar ke VARCHAR(18) dan CHECK menjadi `IN ('promosi','mutasi','penugasan_berisiko')`, pola DBV-503/505.
+  Sesudah DBV-510, `POST validasi` menerima ketiga jenis.
 
 ### Asumsi [I] MAKE-510
 

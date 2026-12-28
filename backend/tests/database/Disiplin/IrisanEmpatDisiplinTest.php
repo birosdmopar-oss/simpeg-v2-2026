@@ -369,7 +369,16 @@ final class IrisanEmpatDisiplinTest extends DatabaseTestCase
         $this->assertSame([$this->terlapor, 'tidak_memenuhi', $this->akunPic], [$baris['nip'], $baris['hasil'], (int) $baris['dicatat_oleh']]);
         $this->assertSame(1, $this->jumlahAudit('dis_validasi'));
 
-        $this->harapGalat($this->sebagai($this->pic, 'validasi', 'post', ['nip' => $lain, 'jenis' => 'penugasan_berisiko']), 422, 'jenis');
+        // DBV-510: hasil penugasan berisiko dapat dicatat; peringatan → `memenuhi` + alasan (asumsi 13 MAKE-510).
+        $pb = $this->sebagai($this->pic, 'validasi', 'post', ['nip' => $this->terlapor, 'jenis' => 'penugasan_berisiko']);
+        $pb->assertStatus(201);
+        $pbData = $this->data($pb);
+        $this->assertSame(['penugasan_berisiko', 'memenuhi', 'dapat_diproses_dengan_catatan'], [$pbData['jenis'], $pbData['hasil'], $pbData['validasi']['hasil']]);
+        $this->assertStringContainsString($this->nomor($aktif), (string) $pbData['alasan']);
+        $this->assertSame('penugasan_berisiko', $this->db->table('dis_validasi')->where('id_validasi', $pbData['id'])->get()->getRow('jenis_usulan'));
+        $bersih = $this->data($this->sebagai($this->pic, 'validasi', 'post', ['nip' => $lain, 'jenis' => 'penugasan_berisiko']));
+        $this->assertSame(['memenuhi', null], [$bersih['hasil'], $bersih['alasan']]);
+        $this->assertSame(3, $this->jumlahAudit('dis_validasi'));
         $this->harapGalat($this->sebagai($this->pic, 'validasi?nip=' . $lain . '&jenis=kenaikan'), 422, 'jenis');
         $this->harapGalat($this->sebagai($this->pic, 'validasi?nip=12ab&jenis=promosi'), 422, 'nip');
         $this->harapGalat($this->sebagai($this->pic, 'validasi?nip=999999999999999999&jenis=promosi'), 404, null);

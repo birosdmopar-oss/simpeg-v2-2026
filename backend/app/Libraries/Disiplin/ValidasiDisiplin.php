@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Libraries\Disiplin;
 
 use App\Exceptions\NotFoundException;
-use App\Exceptions\ValidationException;
 use App\Libraries\Kepegawaian\Struktur\StrukturService;
 use App\Libraries\ListQuery;
 use App\Models\Disiplin\DisValidasiModel;
@@ -21,8 +20,8 @@ use App\Models\Disiplin\DisValidasiModel;
  *   Integritas: "Data belum tersedia", tidak memblokir (K-13 = C). (3) Persyaratan integritas lain: teks tetap.
  * - Pemberitahuan kepada pegawai (SK E.2.f) untuk usulan yang tidak dapat diproses dikembalikan sebagai teks untuk PIC; notifikasi
  *   otomatis kepada terlapor saat blokir mulai berlaku dikirim modul (N10, `PenyampaianPenutupan::teksPemblokiran()`).
- * - `POST validasi` menyimpan hasil yang dihitung ulang di server ke `dis_validasi` (model beraudit). `penugasan_berisiko` belum dapat
- *   disimpan (CHECK DBV-501 hanya promosi/mutasi).
+ * - `POST validasi` menyimpan hasil yang dihitung ulang di server ke `dis_validasi` (model beraudit), termasuk `penugasan_berisiko`
+ *   (DBV-510): hasil dengan peringatan dicatat `memenuhi` dengan `alasan` = sebab peringatan.
  */
 final class ValidasiDisiplin extends LayananDisiplin
 {
@@ -31,9 +30,6 @@ final class ValidasiDisiplin extends LayananDisiplin
         'mutasi'             => 'Mutasi',
         'penugasan_berisiko' => 'Penugasan berisiko',
     ];
-
-    /** Jenis yang dapat disimpan ke `dis_validasi.jenis_usulan` (CHECK DBV-501). */
-    public const JENIS_SIMPAN = ['promosi', 'mutasi'];
 
     /** Jenis usulan yang diblokir oleh hukuman disiplin aktif (SK E.2.b); jenis lain = peringatan (SK D.2). */
     public const JENIS_DIBLOKIR = ['promosi', 'mutasi'];
@@ -73,11 +69,8 @@ final class ValidasiDisiplin extends LayananDisiplin
         $jenis  = self::teksDari($in, 'jenis', $errors);
         self::lemparBilaGalat($errors);
 
+        // Ketiga jenis dapat disimpan sejak DBV-510 (`chk_dis_validasi_jenis_usulan`).
         [$hasil, $sebab] = $this->hitung($nip, $jenis);
-
-        if (! in_array($jenis, self::JENIS_SIMPAN, true)) {
-            throw ValidationException::forField('jenis', 'Hasil validasi penugasan berisiko belum dapat dicatat.');
-        }
 
         $memenuhi = $hasil['hasil'] !== 'tidak_dapat_diproses';
         $alasan   = $sebab === null ? null : mb_substr(ucfirst($sebab) . '.', 0, self::MAKS_ALASAN);
