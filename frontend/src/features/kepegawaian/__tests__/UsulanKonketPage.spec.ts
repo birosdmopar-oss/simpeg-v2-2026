@@ -33,8 +33,8 @@ const OPSI = (mode: 'pegawai' | 'admin'): KonketOpsi => ({
   kategori_dinas: 8,
   kategori_sakit: 10,
   jenis: [
-    { kategori: 1, jenis_konket: 'Izin', affect_tukin: 1 },
-    { kategori: 8, jenis_konket: 'Dinas Luar', affect_tukin: 2 },
+    { kategori: 1, jenis_konket: 'Izin' },
+    { kategori: 8, jenis_konket: 'Dinas Luar' },
   ],
 })
 
@@ -159,7 +159,7 @@ describe('UsulanKonketPage', () => {
     expect(svc.list).toHaveBeenCalledTimes(2)
   })
 
-  it('admin: Tambah dinas gabungan → Pengaruh Tukin bawaan master; pegawai dan peserta dipilih lewat pencarian (CR-389)', async () => {
+  it('admin: Tambah dinas gabungan tanpa pilihan Pengaruh Tukin (CR-406); pegawai dan peserta dipilih lewat pencarian (CR-389)', async () => {
     svc.opsi.mockResolvedValue(OPSI('admin'))
     svc.list.mockResolvedValue({ mode: 'admin', items: [], meta: { page: 1, per_page: 20, total: 0 }, can_create: true, rentang: { ds: '2026-10-01', de: '2026-10-31' } })
     svc.create.mockResolvedValue(baris(3))
@@ -168,6 +168,7 @@ describe('UsulanKonketPage', () => {
     await w.get('[data-testid="konket-tambah"]').trigger('click')
     await flushPromises()
     w.findComponent(PegawaiPicker).vm.$emit('pilih', '198001012005011001')
+    expect(document.body.textContent).not.toContain('Pengaruh ke Tukin')
     isi('[data-testid="konket-date-start"] input', '2026-10-06')
     isi('[data-testid="konket-date-end"] input', '2026-10-07')
     isi('[data-testid="konket-kategori"] select', '8')
@@ -192,7 +193,6 @@ describe('UsulanKonketPage', () => {
       date_end: '2026-10-07',
       kategori: '8',
       alasan: 'Rapat koordinasi',
-      affect_tukin: '2',
       jenis_dinas: '1',
       peserta: ['199001012015011001', '199101012015011002', '199201012015011003'],
     }, null)

@@ -72,7 +72,6 @@ const G06: MasterMeta[] = [
   g06Meta('jenis-konket', 'Jenis Konfirmasi Ketidakhadiran', 'id_jenis_konket', 'jenis_konket', 255, {
     fields: [
       field('old_id', 'Kode Kategori', 'int', true, { min: 1, max: 2147483647 }),
-      field('affect_tukin', 'Pengaruh ke Tukin', 'select', true, { options: [{ value: '1', label: 'Ya' }, { value: '2', label: 'Tidak' }] }),
     ],
   }),
   g06Meta('tanda-jasa', 'Tanda Jasa', 'id_tanda_jasa', 'tanda_jasa', 255),

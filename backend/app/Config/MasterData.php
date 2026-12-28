@@ -732,15 +732,6 @@ class MasterData extends BaseConfig
                     'min'      => 1,
                     'hint'     => 'Kode yang disimpan di pengajuan konfirmasi ketidakhadiran. Unik. Mengubahnya memutus pengajuan lama yang memakai kode ini.',
                 ],
-                // K5a: nilai awal "Pengaruh ke Tukin" pengajuan (label legacy rwy/konket/form_ad.php:113). Wajib: kosong akan
-                // menjadi NULL di kolom NOT NULL (1048 → 500). Default kolom 1 tetap berlaku untuk impor/SQL.
-                'affect_tukin' => [
-                    'label'    => 'Pengaruh ke Tukin',
-                    'type'     => 'select',
-                    'required' => true,
-                    'options'  => [1 => 'Ya (bebas potongan)', 2 => 'Tidak (potongan tetap)'],
-                    'hint'     => 'Ya: hari yang disetujui tidak dipotong tukin. Nilai awal saat pengajuan konket; admin tetap bisa mengubahnya per pengajuan.',
-                ],
             ],
             'uniqueFields'    => ['old_id'],
             'orderColumnType' => 'tinyint',

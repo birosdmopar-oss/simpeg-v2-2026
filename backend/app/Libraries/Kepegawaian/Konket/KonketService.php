@@ -142,7 +142,7 @@ final class KonketService implements KonketServiceInterface
     {
         $this->wajibRole($auth, self::ROLE_LIHAT);
 
-        $rows = $this->db()->table('jenis_konket')->select('id_jenis_konket, old_id, jenis_konket, affect_tukin')
+        $rows = $this->db()->table('jenis_konket')->select('id_jenis_konket, old_id, jenis_konket')
             ->where('status', 1)->whereNotIn('id_jenis_konket', $this->jenisTerlarang($auth))
             ->orderBy('order', 'ASC')->orderBy('id_jenis_konket', 'ASC')->get()->getResultArray();
 
@@ -156,7 +156,6 @@ final class KonketService implements KonketServiceInterface
             'jenis'           => array_map(static fn (array $r): array => [
                 'kategori'     => (int) $r['old_id'],
                 'jenis_konket' => (string) $r['jenis_konket'],
-                'affect_tukin' => (int) $r['affect_tukin'],
             ], $rows),
         ];
     }
@@ -193,10 +192,6 @@ final class KonketService implements KonketServiceInterface
 
         $param = $this->validasi($auth, $data, $berkas, $pegawai, null);
         $param += ['nip' => $nip, 'status' => self::W];
-
-        // Pegawai tidak mengisi pengaruh tukin (legacy form.php); admin boleh (form_ad.php). Nilai awal dari master jenis
-        // (validasi(), [V2] CR-050); 1 bila tidak ada.
-        $param['affect_tukin'] ??= 1;
 
         $id = $this->tulis($auth, null, $param, $berkas, $this->daftarPeserta($auth, $param, $data, $nip));
         // F6-13 (Fase 6 MAKE-066): push web ke admin pembawah sesudah commit [K `L_konket.php:368-371`].
@@ -308,6 +303,10 @@ final class KonketService implements KonketServiceInterface
             'show_notif'  => 1,
             'notif_date'  => Time::now('UTC')->toDateTimeString(),
         ];
+
+        if ($param['status'] === self::V) {
+            $param['affect_tukin'] = 1; // CR-406: pengajuan lama yang masih menunggu bisa bernilai 2.
+        }
 
         // Penanda riwayat pemroses (legacy set_param_process :2010-2023).
         if ($auth->role() === Role::SUPER_ADMIN) {
@@ -423,16 +422,6 @@ final class KonketService implements KonketServiceInterface
             }
         }
 
-        $affect = null;
-
-        if ($this->adalahAdmin($auth) && $v('affect_tukin') !== '') {
-            $affect = (int) $v('affect_tukin');
-
-            if (! in_array($affect, [1, 2], true)) {
-                $errors['affect_tukin'] = ['Pengaruh ke tukin tidak valid.'];
-            }
-        }
-
         $nip = (string) ($lama['nip'] ?? $pegawai['nip'] ?? '');
 
         if (! isset($errors['date_start']) && ! isset($errors['date_end'])) {
@@ -464,14 +453,10 @@ final class KonketService implements KonketServiceInterface
             'updated_by'   => $auth->idPengguna(),
         ];
 
-        if ($affect !== null) {
-            $param['affect_tukin'] = $affect;
-        } elseif ($lama === null || (int) $kategori !== (int) ($lama['kategori'] ?? 0)) {
-            // [V2] CR-050 (QA B-F1, DoD B-13 "flag affect_tukin dari master terbawa"; dok G-06 K5a): pengajuan baru memakai
-            // `jenis_konket.affect_tukin` sebagai nilai awal (legacy selalu 1 = default kolom). CR-051 (QA R1F-F1): ubah yang
-            // MENGGANTI jenis juga mengambil nilai master jenis baru (pegawai 2/6/7, atau admin tanpa `affect_tukin`); jenis
-            // tetap → nilai tersimpan dipertahankan. Admin (1/3) yang mengirim `affect_tukin` selalu menimpa.
-            $param['affect_tukin'] = (int) ($jenis['affect_tukin'] ?? 1);
+        // CR-406 (putusan Horii 28-12): ketidakhadiran yang disetujui selalu bebas potongan tukin, jadi nilainya selalu 1 dan
+        // tidak dipilih lagi. Data lama yang sudah disetujui tidak diubah agar rekap bulan lalu tetap.
+        if ($lama === null || $lama['status'] !== self::V) {
+            $param['affect_tukin'] = 1;
         }
 
         return $param;

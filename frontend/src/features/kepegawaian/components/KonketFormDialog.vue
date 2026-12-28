@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Form Konfirmasi Ketidakhadiran (B-13, MAKE-013) — salinan isian legacy `views/hr/employee/rwy/konket/form.php`
- * (pegawai) dan `form_ad.php` (role 1/3: pilih pegawai, Pengaruh ke Tukin). Tanggal dibatasi [tanggal minimal, hari ini]
+ * (pegawai) dan `form_ad.php` (role 1/3: pilih pegawai; tanpa Pengaruh ke Tukin, CR-406). Tanggal dibatasi [tanggal minimal, hari ini]
  * (aturan server tetap mengikat, 422 per kolom); Dinas Luar (kategori 8) gabungan meminta peserta. Admin memilih
  * pegawai dan peserta lewat pencarian nama atau NIP (CR-389); pegawai biasa mengisi NIP peserta satu per baris karena
  * `GET pegawai` tidak terbuka untuk role-nya. Berkas bukti wajib saat tambah (5 MB, jpg/jpeg/png/gif/pdf/
@@ -30,7 +30,7 @@ const emit = defineEmits<{ 'update:open': [value: boolean]; saved: [row: KonketI
 
 const EKSTENSI = ['jpg', 'jpeg', 'png', 'gif', 'pdf', 'xls', 'xlsx', 'doc', 'docx']
 
-const isian = reactive({ nip: '', date_start: '', date_end: '', kategori: '', jenis_dinas: '0', affect_tukin: '1', alasan: '', peserta: '' })
+const isian = reactive({ nip: '', date_start: '', date_end: '', kategori: '', jenis_dinas: '0', alasan: '', peserta: '' })
 const berkas = ref<File | null>(null)
 const errors = ref<Record<string, string>>({})
 const umum = ref('')
@@ -63,7 +63,6 @@ watch(
       date_end: r?.date_end ?? '',
       kategori: r ? String(r.kategori) : '',
       jenis_dinas: r?.jenis_dinas === 1 ? '1' : '0',
-      affect_tukin: String(r?.affect_tukin ?? 1),
       alasan: r?.alasan ?? '',
       peserta: '',
     })
@@ -79,16 +78,6 @@ watch(
     }
   },
   { immediate: true },
-)
-
-// Admin: nilai awal Pengaruh ke Tukin dari master jenis (K5a) saat jenis dipilih pada pengajuan baru.
-watch(
-  () => isian.kategori,
-  (kategori) => {
-    if (!admin.value || props.row) return
-    const j = props.opsi.jenis.find((x) => String(x.kategori) === kategori)
-    if (j) isian.affect_tukin = String(j.affect_tukin)
-  },
 )
 
 // --- Peserta dinas gabungan (admin): pencarian nama/NIP, nilai tetap daftar NIP di `isian.peserta`.
@@ -124,7 +113,6 @@ async function simpan(): Promise<void> {
     alasan: isian.alasan,
   }
   if (admin.value && !props.row) data.nip = isian.nip.trim()
-  if (admin.value) data.affect_tukin = isian.affect_tukin
   if (dinas.value) data.jenis_dinas = isian.jenis_dinas
   if (gabungan.value) data.peserta = daftarPeserta.value
   try {
@@ -134,7 +122,7 @@ async function simpan(): Promise<void> {
   } catch (e) {
     if (isApiError(e) && e.status === 422 && e.errors) {
       errors.value = Object.fromEntries(Object.entries(e.errors).map(([k, v]) => [k, v?.[0] ?? '']))
-      const dikenal = ['nip', 'date_start', 'date_end', 'kategori', 'jenis_dinas', 'affect_tukin', 'alasan', 'peserta', 'file_bukti']
+      const dikenal = ['nip', 'date_start', 'date_end', 'kategori', 'jenis_dinas', 'alasan', 'peserta', 'file_bukti']
       umum.value = Object.entries(errors.value).filter(([k]) => !dikenal.includes(k)).map(([, v]) => v).join(' ')
     } else {
       umum.value = describeApiError(e).message
@@ -214,17 +202,6 @@ const status = (k: string): 'default' | 'error' => (errors.value[k] ? 'error' : 
             ]"
             :state="status('jenis_dinas')"
             :help-text="errors.jenis_dinas"
-          />
-          <UiRadioGroup
-            v-if="admin"
-            v-model="isian.affect_tukin"
-            label="Pengaruh ke Tukin"
-            :options="[
-              { value: '1', label: 'Ya (bebas potongan)' },
-              { value: '2', label: 'Tidak (potongan tetap)' },
-            ]"
-            :state="status('affect_tukin')"
-            :help-text="errors.affect_tukin"
           />
           <div v-if="gabungan" class="md:col-span-2" data-testid="konket-peserta">
             <template v-if="admin">

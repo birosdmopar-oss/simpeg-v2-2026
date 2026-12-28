@@ -969,7 +969,7 @@ export interface KonketOpsi {
   hari_ini: string
   kategori_dinas: number
   kategori_sakit: number
-  jenis: { kategori: number; jenis_konket: string; affect_tukin: number }[]
+  jenis: { kategori: number; jenis_konket: string }[]
 }
 
 /* ----------------------------------------------------------------------------------------------------------------
