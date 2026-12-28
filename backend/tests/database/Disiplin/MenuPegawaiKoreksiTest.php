@@ -18,6 +18,7 @@ use Config\Disiplin;
 use Config\Services;
 use DateTimeImmutable;
 use DateTimeZone;
+use ReflectionProperty;
 use Tests\Support\AuthTestTrait;
 use Tests\Support\Database\Seeds\MasterDataSeeder;
 use Tests\Support\DatabaseTestCase;
@@ -92,7 +93,7 @@ final class MenuPegawaiKoreksiTest extends DatabaseTestCase
     protected function tearDown(): void
     {
         service('superglobals')->setFilesArray([]);
-        config(Disiplin::class)->wbsUrl = '';
+        config(Disiplin::class)->wbsUrl = self::wbsBawaan();
         Services::resetSingle('storageAdapter');
         Services::resetSingle('attachmentService');
         Services::resetSingle('notifikasiLayanan');
@@ -190,6 +191,14 @@ final class MenuPegawaiKoreksiTest extends DatabaseTestCase
         [$id, $terlapor] = $this->keTahap6('terbukti');
         $this->buatAkunUntuk($terlapor, Role::PEGAWAI);
         $this->keMasaDari($id);
+
+        // Nilai bawaan = kanal WBS Kemenpar (review MAKE-509, 28-12-2026); dibaca dari deklarasi agar env tidak memengaruhi uji.
+        $this->assertSame('https://wbs.kemenpar.go.id/', self::wbsBawaan());
+        config(Disiplin::class)->wbsUrl = self::wbsBawaan();
+        $this->assertSame('https://wbs.kemenpar.go.id/', $this->data($this->sebagai($terlapor, 'get', 'saya/beranda'))['wbs_url']);
+
+        // Dikosongkan (mis. env `disiplin.wbsUrl` = '') → null, tombol nonaktif.
+        config(Disiplin::class)->wbsUrl = '';
 
         $data = $this->data($this->sebagai($terlapor, 'get', 'saya/beranda'));
         $this->assertSame(['keputusan', 'koreksi_data_diproses', 'statistik', 'wbs_url'], array_keys($data), 'AC-D08.5: tanpa nomor/nama/unit');
@@ -836,5 +845,11 @@ final class MenuPegawaiKoreksiTest extends DatabaseTestCase
     private function hariIni(): string
     {
         return (new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta')))->format('Y-m-d');
+    }
+
+    /** Nilai bawaan `Config\Disiplin::$wbsUrl` menurut deklarasi kelas (tanpa pengaruh env). */
+    private static function wbsBawaan(): string
+    {
+        return (string) (new ReflectionProperty(Disiplin::class, 'wbsUrl'))->getDefaultValue();
     }
 }

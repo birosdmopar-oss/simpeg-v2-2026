@@ -94,10 +94,11 @@ class Disiplin extends BaseConfig
     public int $maksKetentuan = 20;
 
     /**
-     * Alamat WBS Kemenpar untuk ajakan melapor di Beranda pegawai (K-49, AC-D08.7; MAKE-516). Diisi lewat env
-     * `disiplin.wbsUrl`; hanya URL `https://` yang dikirim (`KeputusanSaya::urlWbs()`), kosong = tombol nonaktif.
+     * Alamat WBS Kemenpar untuk ajakan melapor di Beranda Disiplin pegawai (K-49, AC-D08.7; MAKE-516). Bawaan = kanal WBS
+     * Kemenpar yang ditetapkan Sahisnu (28-12-2026, review MAKE-509); env `disiplin.wbsUrl` dapat menimpanya. Hanya URL
+     * `https://` yang dikirim (`KeputusanSaya::urlWbs()`); nilai kosong = tombol nonaktif dengan tooltip.
      */
-    public string $wbsUrl = '';
+    public string $wbsUrl = 'https://wbs.kemenpar.go.id/';
 
     /**
      * Peraturan yang dapat dipilih untuk ketentuan yang dilanggar (Tahap 3, jalur Disiplin) => nama lengkap untuk diktum
