@@ -215,8 +215,8 @@ PIC:
   kasus tidak berjalan; untuk tahap ≥ 6 daftar kosong sampai MAKE-508. Dokumen = `{id, id_kasus, kode, versi, nomor, tanggal, penandatangan, kode_alasan, nama_berkas, ukuran, mime,
   diunggah_peran, dibuat_pada}` (tanpa path).
 - **Identitas pelapor** (NIP, nama, kontak) tidak ada di detail (K-10 = A): lihat `GET kasus/{id}/pelapor`.
-- K (BPD-2, AC-D03.10): `{kasus: {id, nomor, tahap, keadaan, mode, terlapor, nomor_arsip, dibatalkan}, dokumen: [hanya D5.1, D8.1,
-  D8.2]}`; kasus tahap 1–5 = 404.
+- K (BPD-2, AC-D03.10): `{kasus: {id, nomor, tahap, keadaan, mode, terlapor, nomor_arsip, dibatalkan}, keputusan: {…} (CR-270),
+  dokumen: [hanya D5.1, D8.1, D8.2]}`; kasus tahap 1–5 = 404. `keputusan` lihat bagian CR-270.
 
 ### `GET kasus/{id}/pelapor` (P)
 
@@ -645,10 +645,10 @@ Halaman keputusan yang tampil, terbaru (tanggal diterima) dulu. Tidak mengubah d
   "hasil": "terbukti",
   "status": "masa_upaya",
   "hukuman": {"nama": "Teguran tertulis", "tingkat": "ringan", "masa_bulan": 0},
-  "keputusan": {"nomor": "KEP-07/BUC/XII/2026", "tanggal": "2026-12-11", "pejabat_penetap": "Kepala Biro Contoh"},
+  "keputusan": {"nomor": "KEP-07/BUC/XII/2026", "tanggal": "2026-12-11", "pejabat_penetap": "Kepala Biro Contoh", "level_penetap": "jptp"},
   "penyampaian": {"tgl_penyampaian": "2026-12-14", "hadir": true, "tgl_diterima": "2026-12-14"},
   "upaya": {
-    "jenis": "keberatan", "pemutus": "Sekretaris Kementerian Contoh",
+    "jenis": "keberatan", "lama_hari_kerja": 14, "pemutus": "Sekretaris Kementerian Contoh",
     "batas": "2027-01-05", "sisa_hari_kerja": 9, "masa_lewat": false,
     "bisa_dicatat": true, "alasan_tidak_bisa": null,
     "pengajuan": null
@@ -677,7 +677,10 @@ Halaman keputusan yang tampil, terbaru (tanggal diterima) dulu. Tidak mengubah d
   pengganti dari putusan/koreksi); `null` bila tidak terbukti.
 - **`keputusan.pejabat_penetap`** (keputusan 5): **jabatan** pejabat penetap = snapshot matriks `dis_keputusan.pejabat_penetap`
   (tanpa nama orang; penandatangan Plt/Plh tidak dikirim). Bersama `upaya.pemutus` dipakai FE untuk kalimat v31 "Diajukan kepada
-  <pemutus> dengan tembusan kepada pejabat yang menetapkan (PP 79/2021 Ps 3–7)".
+  <pemutus> dengan tembusan kepada pejabat yang menetapkan (PP 79/2021 Ps 3–7)". **`keputusan.level_penetap`** (CR-270) = level
+  baris matriks pejabat penetap (`ppk|jptm|jptp|adm|pgw|dir`; `null` bila tidak ada): `ppk` → kalimat keberatan **tanpa** tembusan
+  [P `pejLvl()`]. **`upaya.lama_hari_kerja`** (CR-270) = nilai P07 (hari kerja) untuk teks "Batas dihitung 14 hari kerja sejak …";
+  `null` bila `jenis` null.
 - **`upaya`**: `null` bila tidak terbukti; `jenis` = `hk_upaya` (`keberatan|banding`; selain itu `null` + `alasan_tidak_bisa`
   "Jenis hukuman ini tanpa upaya administratif."); `pemutus` = snapshot pemutus keberatan/banding (banding = BPASN) — wajib ada
   (keputusan 5); `sisa_hari_kerja` sampai `batas`
@@ -693,6 +696,11 @@ Halaman keputusan yang tampil, terbaru (tanggal diterima) dulu. Tidak mengubah d
 - **Tidak pernah dikirim** (AC-D07.12, test bentuk JSON): pelapor (jenis/NIP/nama/kontak), saksi, `uraian`, `asal_bukti`,
   isian Tahap 2–4, pelanggaran/ketentuan/diktum, `itikad_buruk*`, penandatangan (nama/Plt/Plh), dokumen Tahap 1–4,
   `id_riwayat_hukdis`. (Jabatan pejabat penetap **dikirim**, keputusan 5.)
+
+### `GET saya/keputusan/{id}` (G, CR-270)
+
+Satu item keputusan (bentuk sama dengan item daftar). Akses sama dengan daftar: hanya keputusan milik NIP akun yang sudah tampil
+(fase `masa`/`selesai`); selain itu **404**; akun bukan pegawai **403 `bukan_pegawai`**. Dipakai layar Catat Pengajuan.
 
 ### `GET saya/keputusan/{id}/dokumen/{idDokumen}/berkas` (G) [I]
 
@@ -782,7 +790,7 @@ Selama `mode = koreksi`:
 
 - `GET kasus/{id}` menambah `isian.koreksi` = `{id, dasar, nomor_dasar, tgl_dasar, hasil, id_jenis_hukuman_pengganti,
   hukuman_semula: {id, nama}, tgl_efektif_semula, tgl_mulai_benar, cek_riwayat, cek_blokir, cek_keuangan, mulai_pada, batas}`;
-  `kelengkapan` = kelengkapan koreksi. Sesudah selesai, `isian.koreksi` = null dan `isian.koreksi_selesai[]` = `{dasar, hasil,
+  `kelengkapan` = kelengkapan koreksi. Sesudah selesai, `isian.koreksi` = null dan `isian.koreksi_riwayat[]` (ralat CR-270; sebelumnya tertulis `koreksi_selesai[]`) = `{dasar, hasil,
   selesai_pada, dibatalkan_pada}` (riwayat ringkas) [I].
 - `PATCH kasus/{id}/isian` hanya menerima kunci koreksi: `dasar`, `nomor_dasar`, `tgl_dasar`, `hasil`, `id_jenis_hukuman_pengganti`
   (jenis aktif, `untuk` = status terlapor, ≠ jenis berlaku), `tgl_mulai_benar` (tanggal), `cek_riwayat`, `cek_blokir`,
@@ -1022,3 +1030,45 @@ Status review Sahisnu (28-12-2026): MAKE-509 disetujui untuk digabung setelah ub
 - Temuan kontrak 1–3 → **CR-270** (sebelum MAKE-510): DTO Biro Keuangan + jenis hukuman (nama, persen tunkin, masa bulan), tanggal
   efektif, periode potongan seharusnya/realisasi; `saya/keputusan` + level pejabat penetap (penetap PPK → tanpa kalimat tembusan) dan
   P07, + `GET saya/keputusan/{id}` untuk Catat Pengajuan; ralat README `isian.koreksi_riwayat[]`.
+- **Sesudah CR-270:** asumsi 5 diganti (Catat Pengajuan memakai `GET saya/keputusan/{id}`); asumsi 6 mengikuti `level_penetap`
+  (PPK → tanpa tembusan); asumsi 7 diterapkan (teks "Batas dihitung <P07> hari kerja sejak keputusan Anda terima (…)", Catat
+  Pengajuan "Batas pengajuan <tgl> · <P07> hari kerja"); asumsi 11 diganti (Biro Keuangan membaca `keputusan` DTO; metadata D5.1
+  hanya cadangan); syarat asumsi 13 dipenuhi (BE menolak periode realisasi sebelum bulan efektif saat PATCH, 422).
+
+## CR-270 — DTO Biro Keuangan, level penetap + P07 di Keputusan Saya, `GET saya/keputusan/{id}`, validasi periode realisasi (review Sahisnu atas MAKE-509, 28-12-2026)
+
+1. **`GET kasus/{id}` (K)** menambah `keputusan` [P `vDetail`] peran keuangan:
+
+   ```json
+   "keputusan": {
+     "nomor": "KEP-07/BUC/XII/2026", "tanggal": "2026-12-11",
+     "hukuman": {"nama": "Pemotongan tunjangan kinerja 25% selama 6 bulan", "persen_tunkin": 25, "masa_bulan": 6},
+     "dampak_keuangan": "Tunjangan kinerja dipotong 25% selama 6 bulan",
+     "tgl_efektif": "2027-01-06", "tgl_akhir": "2027-07-05",
+     "periode_potongan": {"seharusnya": "2027-01", "realisasi": "2027-02"}
+   }
+   ```
+
+   `hukuman` = snapshot `dis_keputusan.hk_*` yang berlaku (termasuk pengganti), `null` bila tidak terbukti; `tgl_efektif`/`tgl_akhir`
+   dari `dis_penyampaian` (null sebelum ditetapkan); `periode_potongan` dari `dis_eksekusi` (null sebelum Tahap 8). Tetap **tanpa**
+   pelanggaran/diktum, pejabat penetap, pemutus, penandatangan, isian Tahap 2–4 (BPD-2; test bentuk JSON). FE `TampilanKeuangan`:
+   Jenis hukuman ("<nama> · potongan tunkin <n>% · <m> bulan"), Tanggal efektif (s.d. akhir), Nomor/Tanggal keputusan, Periode
+   potongan seharusnya/realisasi, Dampak keuangan.
+2. **`GET saya/keputusan`** + `keputusan.level_penetap` dan `upaya.lama_hari_kerja` (P07); **`GET saya/keputusan/{id}`** baru (lihat
+   bagian MAKE-516). FE: kalimat keberatan tanpa tembusan bila `level_penetap = ppk` (banding tetap "dengan tembusan kepada PPK
+   (PP 79/2021 Ps 10–11)"); Keputusan Saya "Batas dihitung <P07> hari kerja sejak keputusan Anda terima (<tgl>)"; Catat Pengajuan
+   memakai endpoint satu keputusan (404 → "Keputusan tidak ditemukan") dan "Batas pengajuan <tgl> · <P07> hari kerja".
+3. Ralat bagian MAKE-516: `isian.koreksi_riwayat[]`.
+4. **Tahap 8 `PATCH isian`**: `periode_realisasi` sebelum bulan `tgl_efektif` → **422** `errors.periode_realisasi` "Periode realisasi
+   tidak boleh sebelum bulan tanggal efektif." (seluruh PATCH ditolak); pemeriksaan saat `selesaikan` (422 `isian_tidak_konsisten`)
+   tetap untuk data lama. FE tetap memvalidasi sebelum PATCH (asumsi 13 MAKE-509).
+
+Asumsi [I] CR-270:
+
+1. `level_penetap` dibaca dari baris matriks yang dipilih di Tahap 4 (`dis_analisis.id_matriks`), bukan snapshot: bila Super Admin
+   mengubah level baris itu kemudian, kalimat tembusan ikut berubah. Snapshot kolom level di `dis_keputusan` memerlukan DBV.
+2. `lama_hari_kerja` = nilai P07 saat ini (bukan nilai saat batas dihitung); `batas` tetap tanggal tersimpan.
+3. DTO Biro Keuangan juga memuat teks `dampak_keuangan` dan `tgl_akhir` (selain yang diminta) karena dipakai halaman Kasus Berdampak
+   Keuangan (K-50) dan rentang potongan.
+4. Penetap PPK tanpa `pejabat_penetap` tetap tanpa tembusan; penetap non-PPK tanpa jabatan → "dengan tembusan kepada pejabat yang
+   menetapkan" (tanpa tanda kurung).

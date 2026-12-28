@@ -359,6 +359,7 @@ akhir dibekukan di README `Controllers/Api/Disiplin` pada task masing-masing [I]
 | GET | `saya/beranda` | G | Beranda pegawai [P `vBeranda()`]: jumlah keputusan milik akun (yang tampil di Keputusan Saya), jumlah permohonan koreksi data milik akun yang sedang diproses, statistik anonim tahun berjalan (teregistrasi, selesai, keputusan ditetapkan; 0–4 → `"<5"`), `wbs_url` dari `Config\Disiplin` (null bila belum diisi) [I] (K-49) | MAKE-516 (K-55) |
 | GET | `keuangan?page=` | K | Kasus Berdampak Keuangan [P `vKeu()`]: 4 KPI + daftar (§7.9) (K-50) | MAKE-510 |
 | GET | `saya/keputusan` | G | keputusan kasus milik akun yang sudah disampaikan (Tahap 6 fase masa dan sesudahnya); DTO pegawai (§7.7) | MAKE-516 (K-55) |
+| GET | `saya/keputusan/{id}` | G | satu keputusan milik akun (Catat Pengajuan); keputusan lain → 404 | CR-270 |
 | POST | `saya/keputusan/{id}/dilihat` | G | penanda pertama kali dilihat (BPD-10) | MAKE-516 (K-55) |
 | POST | `saya/keputusan/{id}/upaya-administratif` | G | multipart `{tanggal, salinan_surat (PDF), tanda_terima (PDF/JPG/PNG), alasan?, pernyataan: true}` dalam masa P07 | MAKE-516 (K-55) |
 | GET, POST | `saya/koreksi-data` | G | daftar / ajukan `{id_kasus, data, tercatat, seharusnya, penjelasan, bukti}` | MAKE-516 (K-55) |
