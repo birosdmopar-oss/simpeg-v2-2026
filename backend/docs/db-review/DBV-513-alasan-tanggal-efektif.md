@@ -4,7 +4,7 @@
 **Branch:** `fitur/disiplin-dbv-511` (DBV-511..513 ditumpuk berurutan, dari `fitur/disiplin` @`aa886dcf`). Commit ini berisi
 migration, test skema, dan dokumen ini; kode Tahap 6 yang memakai kolom ini dikerjakan sesudah DBV ini disetujui (STREAM 3).
 
-**Status:** ⏳ Menunggu review WS-2 (DB Validator). Review migration + test + dokumen @`f1605b43`; CI hijau run 52302647118 @`f1605b43` (DBV-511..513 ditumpuk; migration tidak berubah sesudah commit review masing-masing).
+**Status:** ✅ APPROVE WS-2 (DB Validator) @`f1605b43`, 28-12-2026, dengan syarat CI commit itu hijau: run 52302647118 @`f1605b43` ✅. Digabung ke `fitur/disiplin`; ke `main` bersama seluruh modul (M8, PR #49).
 
 **Migration:** `backend/app/Database/Migrations/2026-12-28-140000_AlterDisPenyampaianAlasanEfektifDbv513.php`
 (`AlterDisPenyampaianAlasanEfektifDbv513`). **Test:** `backend/tests/database/Disiplin/SkemaAlasanTanggalEfektifTest.php`.
@@ -90,8 +90,8 @@ ALTER TABLE `dis_penyampaian`
 
 ## 7. Checklist DB Validator
 
-- [ ] `dis_penyampaian.alasan_tgl_efektif` VARCHAR(500) NULL sesudah `tgl_efektif`, tanpa CHECK.
-- [ ] Nilai hitungan tidak disimpan (diturunkan dari kolom yang ada); wajib alasan ditegakkan aplikasi.
-- [ ] Tanpa migrasi data; `down()` fail-closed.
-- [ ] Migration DBV-501..512 tidak diedit; urutan versi benar.
-- [ ] CI hijau di MySQL 8.0 dan MariaDB 10.4.
+- [x] `dis_penyampaian.alasan_tgl_efektif` VARCHAR(500) NULL sesudah `tgl_efektif`, tanpa CHECK.
+- [x] Nilai hitungan tidak disimpan (diturunkan dari kolom yang ada); wajib alasan ditegakkan aplikasi.
+- [x] Tanpa migrasi data; `down()` fail-closed.
+- [x] Migration DBV-501..512 tidak diedit; urutan versi benar.
+- [x] CI hijau di MySQL 8.0 dan MariaDB 10.4.

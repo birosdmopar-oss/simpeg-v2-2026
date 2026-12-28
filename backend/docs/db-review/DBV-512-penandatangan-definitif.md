@@ -4,7 +4,7 @@
 **Branch:** `fitur/disiplin-dbv-511` (DBV-511..513 ditumpuk berurutan, dari `fitur/disiplin` @`aa886dcf`). Commit ini berisi
 migration, test skema, dan dokumen ini; kode Tahap 5 yang memakai nilai baru dikerjakan sesudah DBV ini disetujui (STREAM 3).
 
-**Status:** ⏳ Menunggu review WS-2 (DB Validator). Review migration + test + dokumen @`de3fc287`; CI hijau run 52302647118 @`f1605b43` (DBV-511..513 ditumpuk; migration tidak berubah sesudah commit review masing-masing).
+**Status:** ✅ APPROVE WS-2 (DB Validator) @`de3fc287`, 28-12-2026, dengan syarat CI commit itu hijau: run 52329521210 @`de3fc287` ✅. Digabung ke `fitur/disiplin`; ke `main` bersama seluruh modul (M8, PR #49).
 
 **Migration:** `backend/app/Database/Migrations/2026-12-28-130000_AlterDisKeputusanPenandatanganDefinitifDbv512.php`
 (`AlterDisKeputusanPenandatanganDefinitifDbv512`). **Test:** `backend/tests/database/Disiplin/SkemaPenandatanganDefinitifTest.php`
@@ -91,8 +91,8 @@ ALTER TABLE `dis_keputusan` ADD CONSTRAINT `chk_dis_keputusan_penandatangan_seba
 
 ## 7. Checklist DB Validator
 
-- [ ] `dis_keputusan.penandatangan_sebagai` VARCHAR(9) NULL, CHECK nama sama dengan domain `plt | plh | definitif`.
-- [ ] Nama dan jabatan tetap di `penandatangan` VARCHAR(150); pasangan diperiksa aplikasi.
-- [ ] Tanpa migrasi data; `down()` fail-closed; `up()` gagal tidak meninggalkan skema setengah jadi.
-- [ ] Migration DBV-501..511 tidak diedit; urutan versi benar.
-- [ ] CI hijau di MySQL 8.0 dan MariaDB 10.4.
+- [x] `dis_keputusan.penandatangan_sebagai` VARCHAR(9) NULL, CHECK nama sama dengan domain `plt | plh | definitif`.
+- [x] Nama dan jabatan tetap di `penandatangan` VARCHAR(150); pasangan diperiksa aplikasi.
+- [x] Tanpa migrasi data; `down()` fail-closed; `up()` gagal tidak meninggalkan skema setengah jadi.
+- [x] Migration DBV-501..511 tidak diedit; urutan versi benar.
+- [x] CI hijau di MySQL 8.0 dan MariaDB 10.4.

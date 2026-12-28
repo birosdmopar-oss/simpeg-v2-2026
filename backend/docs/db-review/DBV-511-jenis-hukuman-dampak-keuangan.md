@@ -4,7 +4,7 @@
 Kasus Berdampak Keuangan). **Seed saja**, tanpa ubah struktur (pola DBV-507).
 **Branch:** `fitur/disiplin-dbv-511` (dari `fitur/disiplin` @`aa886dcf`). Commit ini berisi migration, test, dan dokumen ini.
 
-**Status:** ⏳ Menunggu review WS-2 (DB Validator). Review migration + test + dokumen @`01310461`; CI hijau run 52302647118 @`f1605b43` (DBV-511..513 ditumpuk; migration tidak berubah sesudah commit review masing-masing).
+**Status:** ✅ APPROVE WS-2 (DB Validator) @`01310461`, 28-12-2026, dengan syarat CI commit itu hijau: run 52329517468 @`01310461` ✅. Digabung ke `fitur/disiplin`; ke `main` bersama seluruh modul (M8, PR #49). Syarat persetujuan: baris yang dilewati karena nama/nilai sudah diubah ditulis ke log migration — ditambahkan sesudah persetujuan di `69cc9253` (CI hijau run 52329761071; migration @`01310461` tidak berubah selain penambahan log dan test-nya).
 
 **Migration:** `backend/app/Database/Migrations/2026-12-28-120000_SeedDisJenisHukumanKeuanganDbv511.php`
 (`SeedDisJenisHukumanKeuanganDbv511`). **Test:** `backend/tests/database/Disiplin/SkemaJenisHukumanKeuanganTest.php`.
@@ -98,8 +98,8 @@ UPDATE `dis_jenis_hukuman`
 
 ## 7. Checklist DB Validator
 
-- [ ] Kelima baris b1/b2/b3/pb2/pb3 → `berdampak_keuangan = 1` + teks keputusan Sahisnu, hanya bila masih bernilai seed lama.
-- [ ] Ubahan Super Admin tidak ditimpa; `up()` idempoten.
-- [ ] `down()` hanya mengembalikan baris bernilai DBV-511 dan fail-closed bila ada kasus bergantung.
-- [ ] Migration DBV-501..510 tidak diedit; urutan versi benar.
-- [ ] CI hijau di MySQL 8.0 dan MariaDB 10.4.
+- [x] Kelima baris b1/b2/b3/pb2/pb3 → `berdampak_keuangan = 1` + teks keputusan Sahisnu, hanya bila masih bernilai seed lama.
+- [x] Ubahan Super Admin tidak ditimpa; `up()` idempoten.
+- [x] `down()` hanya mengembalikan baris bernilai DBV-511 dan fail-closed bila ada kasus bergantung.
+- [x] Migration DBV-501..510 tidak diedit; urutan versi benar.
+- [x] CI hijau di MySQL 8.0 dan MariaDB 10.4.
