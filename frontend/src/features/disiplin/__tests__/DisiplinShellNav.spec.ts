@@ -1,7 +1,8 @@
 /**
  * MAKE-505 AC-D04.1 pada shell asli (`RedesignShell` + `buildNav` asli): menu "Disiplin Terintegrasi" hanya tampil untuk
  * peran petugas aktif dari `GET disiplin/saya` (badge Tugas Saya = `jumlah_tugas`); tanpa penugasan / galat = tidak tampil;
- * role bukan petugas tidak memanggil `disiplin/saya`.
+ * MAKE-511: urutan per peran [P `MENU`] v31 (Biro Keuangan: Kasus Berdampak Keuangan pertama, AC-D10.6); Super Admin memanggil
+ * `disiplin/saya` dan melihat Pengaturan + Jejak Audit bila `menu_pengaturan`.
  */
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -32,9 +33,22 @@ import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTest
 async function mountShell(role: RoleCode) {
   loginAs(role)
   const router = createShellRouter()
-  for (const name of ['disiplin-tugas', 'disiplin-kasus', 'disiplin-registrasi', 'disiplin-beranda', 'disiplin-keputusan', 'disiplin-koreksi-data']) {
+  for (const name of [
+    'disiplin-tugas',
+    'disiplin-kasus',
+    'disiplin-registrasi',
+    'disiplin-beranda',
+    'disiplin-keputusan',
+    'disiplin-koreksi-data',
+    'disiplin-keuangan',
+    'disiplin-validasi',
+    'disiplin-dashboard',
+    'disiplin-laporan-semester',
+    'disiplin-audit',
+  ]) {
     router.addRoute({ path: `/${name}`, name, component: { render: () => null } })
   }
+  router.addRoute({ path: '/disiplin-pengaturan/:tab?', name: 'disiplin-pengaturan', component: { render: () => null } })
   await router.push('/')
   await router.isReady()
   const w = mount(RedesignShell, { slots: { default: '<p>isi</p>' }, global: { plugins: [router], stubs: STUB_HOST_SHELL }, attachTo: document.body })
@@ -89,9 +103,33 @@ describe('AC-D04.1 menu Disiplin pada shell', () => {
     expect(menuDisiplin()).toEqual([])
   })
 
-  it('role bukan akun petugas (admin) tidak memanggil disiplin/saya', async () => {
+  const grupDisiplin = () =>
+    [...document.body.querySelectorAll<HTMLAnchorElement>('[data-testid="app-sidebar"] a')]
+      .map((a) => a.textContent?.replace(/\s+/g, ' ').trim() ?? '')
+      .filter((t) => /Kasus Berdampak Keuangan|Daftar Kasus|Dashboard Disiplin|Pengaturan|Jejak Audit|Validasi|Laporan Semester|Tugas Saya|Registrasi/.test(t))
+
+  it('MAKE-511 Super Admin (role 1): GET saya → Pengaturan, Jejak Audit bila menu_pengaturan; tanpa itu tidak tampil', async () => {
+    jaringan.saya = { peran: [], menu_petugas: false, menu_pegawai: false, menu_pengaturan: true, jumlah_tugas: 0 }
     await mountShell(Role.SUPER_ADMIN)
-    expect(jaringan.panggilan).not.toContain('get /disiplin/saya')
+    expect(jaringan.panggilan).toContain('get /disiplin/saya')
+    expect(grupDisiplin()).toEqual(['Pengaturan', 'Jejak Audit'])
     expect(menuDisiplin()).toEqual([])
+  })
+
+  it('MAKE-511 Super Admin: GET saya gagal → fail-closed tanpa Pengaturan/Jejak Audit', async () => {
+    await mountShell(Role.SUPER_ADMIN)
+    expect(grupDisiplin()).toEqual([])
+  })
+
+  it('AC-D10.6 Biro Keuangan: Kasus Berdampak Keuangan pertama, lalu Daftar Kasus, Dashboard Disiplin ([P MENU] v31)', async () => {
+    jaringan.saya = { peran: ['keuangan'], menu_petugas: true, menu_pegawai: false, menu_pengaturan: false, jumlah_tugas: 0 }
+    await mountShell(Role.PEGAWAI)
+    expect(grupDisiplin()).toEqual(['Kasus Berdampak Keuangan', 'Daftar Kasus', 'Dashboard Disiplin'])
+  })
+
+  it('MAKE-511 PIC: Tugas Saya, Daftar Kasus, Registrasi, Validasi, Dashboard, Laporan Semester ([P MENU] v31)', async () => {
+    jaringan.saya = { peran: ['pic'], menu_petugas: true, menu_pegawai: false, menu_pengaturan: false, jumlah_tugas: 0 }
+    await mountShell(Role.PEGAWAI)
+    expect(grupDisiplin()).toEqual(['Tugas Saya', 'Daftar Kasus', 'Registrasi Temuan', 'Validasi Promosi/Mutasi', 'Dashboard Disiplin', 'Laporan Semester'])
   })
 })

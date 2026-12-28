@@ -83,13 +83,25 @@ afterEach(() => {
 enableAutoUnmount(afterEach)
 
 describe('AC-D08.8 menu pegawai & route', () => {
-  it('pegawai (role 2/6/7) tanpa peran petugas: Beranda Disiplin pertama, Keputusan Saya, Koreksi Data', () => {
-    for (const role of [Role.PEGAWAI, Role.PTT, Role.PPPK]) expect(menu(role, saya([], true))).toEqual(['Beranda Disiplin', 'Keputusan Saya', 'Koreksi Data'])
+  it('pegawai (role 2/6/7) tanpa peran petugas: Beranda Disiplin pertama, Keputusan Saya, Koreksi Data, Dashboard Disiplin (MAKE-511)', () => {
+    for (const role of [Role.PEGAWAI, Role.PTT, Role.PPPK])
+      expect(menu(role, saya([], true))).toEqual(['Beranda Disiplin', 'Keputusan Saya', 'Koreksi Data', 'Dashboard Disiplin'])
   })
 
   it('akun petugas yang juga pegawai: item petugas dulu, lalu item pegawai; tanpa menu_pegawai / saya belum termuat = tanpa item pegawai', () => {
-    expect(menu(Role.PEGAWAI, saya(['pic'], true))).toEqual(['Tugas Saya', 'Daftar Kasus', 'Registrasi Temuan', 'Beranda Disiplin', 'Keputusan Saya', 'Koreksi Data'])
-    expect(menu(Role.PEGAWAI, saya(['keuangan'], false))).toEqual(['Daftar Kasus'])
+    expect(menu(Role.PEGAWAI, saya(['pic'], true))).toEqual([
+      'Tugas Saya',
+      'Daftar Kasus',
+      'Registrasi Temuan',
+      'Validasi Promosi/Mutasi',
+      'Dashboard Disiplin',
+      'Laporan Semester',
+      'Beranda Disiplin',
+      'Keputusan Saya',
+      'Koreksi Data',
+    ])
+    // AC-D10.6: Biro Keuangan — Kasus Berdampak Keuangan pertama ([P MENU] v31).
+    expect(menu(Role.PEGAWAI, saya(['keuangan'], false))).toEqual(['Kasus Berdampak Keuangan', 'Daftar Kasus', 'Dashboard Disiplin'])
     expect(menu(Role.PPPK, null)).toEqual([])
   })
 
@@ -106,6 +118,13 @@ describe('AC-D08.8 menu pegawai & route', () => {
     resetDisiplin()
     svc.saya.mockResolvedValueOnce(saya([], false))
     expect(await guard(arahAwalDisiplin)).toEqual({ name: 'forbidden' })
+    // MAKE-511: Biro Keuangan → Kasus Berdampak Keuangan; Super Admin → Pengaturan.
+    resetDisiplin()
+    svc.saya.mockResolvedValueOnce(saya(['keuangan'], false))
+    expect(await guard(arahAwalDisiplin)).toEqual({ name: 'disiplin-keuangan' })
+    resetDisiplin()
+    svc.saya.mockResolvedValueOnce({ ...saya([], false), menu_pengaturan: true })
+    expect(await guard(arahAwalDisiplin)).toEqual({ name: 'disiplin-pengaturan', params: { tab: 'parameter' } })
   })
 })
 
@@ -125,6 +144,8 @@ describe('Beranda (AC-D08.5–AC-D08.7)', () => {
     expect(wbs.getAttribute('data-tooltip')).toBe('Tautan kanal WBS Kemenpar segera tersedia.')
     wbs.focus()
     expect(document.activeElement).toBe(wbs)
+    // MAKE-511: tautan Dashboard Disiplin aktif (sebelumnya teks "menyusul").
+    expect(q('[data-testid="disiplin-beranda-dashboard"]')!.getAttribute('href')).toBe('/disiplin/dashboard')
   })
 
   it('wbs_url terisi → tautan tab baru dengan rel noopener noreferrer', async () => {

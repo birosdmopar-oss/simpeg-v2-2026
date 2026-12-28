@@ -52,9 +52,10 @@ beforeEach(() => {
 afterEach(() => resetDisiplin())
 
 describe('AC-D04.1 menu petugas & route', () => {
-  it('buildNav memuat grup Disiplin hanya untuk role akun petugas (role 2)', () => {
+  it('buildNav memuat grup Disiplin untuk role akun petugas (role 2); Super Admin hanya Pengaturan + Jejak Audit (MAKE-511)', () => {
     expect(grupDisiplin(buildNav(Role.PEGAWAI))).toBeDefined()
-    expect(grupDisiplin(buildNav(Role.SUPER_ADMIN))).toBeUndefined()
+    expect(grupDisiplin(buildNav(Role.SUPER_ADMIN))?.items.map((i) => i.key)).toEqual(['disiplin-pengaturan', 'disiplin-audit'])
+    expect(grupDisiplin(buildNav(Role.ADMIN_SATKER))).toBeUndefined()
   })
 
   it('tanpa penugasan (saya belum termuat / peran kosong) grup Disiplin hilang; grup lain tetap', () => {
@@ -66,14 +67,32 @@ describe('AC-D04.1 menu petugas & route', () => {
     }
   })
 
-  it('PIC melihat Tugas Saya (ber-badge jumlah tugas), Daftar Kasus, Registrasi; Biro Keuangan hanya Daftar Kasus', () => {
+  it('PIC melihat Tugas Saya (ber-badge jumlah tugas) … Laporan Semester; Biro Keuangan: Kasus Berdampak Keuangan pertama (AC-D10.6)', () => {
     const nav = buildNav(Role.PEGAWAI)
     const pic = grupDisiplin(saringMenuDisiplin(nav, saya(['pic'], 4)))!
-    expect(pic.items.map((i) => i.key)).toEqual(['disiplin-tugas', 'disiplin-kasus', 'disiplin-registrasi'])
+    expect(pic.items.map((i) => i.key)).toEqual([
+      'disiplin-tugas',
+      'disiplin-kasus',
+      'disiplin-registrasi',
+      'disiplin-validasi',
+      'disiplin-dashboard',
+      'disiplin-laporan-semester',
+    ])
     expect(pic.items[0].badge).toBe(4)
     const keu = grupDisiplin(saringMenuDisiplin(nav, saya(['keuangan'], 4)))!
-    expect(keu.items.map((i) => i.key)).toEqual(['disiplin-kasus'])
-    expect(keu.items[0].badge).toBeUndefined()
+    expect(keu.items.map((i) => i.key)).toEqual(['disiplin-keuangan', 'disiplin-kasus', 'disiplin-dashboard'])
+    expect(keu.items.every((i) => i.badge === undefined)).toBe(true)
+    // Peran ganda: PIC lalu Biro Keuangan tanpa item ganda [I].
+    const ganda = grupDisiplin(saringMenuDisiplin(nav, saya(['keuangan', 'pic'], 1)))!
+    expect(ganda.items.map((i) => i.key)).toEqual([
+      'disiplin-tugas',
+      'disiplin-kasus',
+      'disiplin-registrasi',
+      'disiplin-validasi',
+      'disiplin-dashboard',
+      'disiplin-laporan-semester',
+      'disiplin-keuangan',
+    ])
   })
 
   it('guard route: akun tanpa peran → forbidden; PIC lolos; keuangan tidak lolos route khusus PIC', async () => {
