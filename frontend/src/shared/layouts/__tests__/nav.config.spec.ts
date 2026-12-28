@@ -27,7 +27,7 @@ describe('buildNav — fase aktif 8 (rilis menu Fase 8, CR-135)', () => {
   // Menu lengkap per role (urut sidebar). Role 1: "Halo Simpeg" dua kali = master admin (Pengaturan) + halaman tiket (Pusat Bantuan).
   const BERITA = ['Portal Berita', 'Kamus Kepegawaian']
   // MAKE-509: menu pegawai Disiplin (role 2/6/7); shell menyaringnya dengan `saya.menu_pegawai` (`saringMenuDisiplin`).
-  const DISIPLIN_PEGAWAI = ['Beranda', 'Keputusan Saya', 'Koreksi Data']
+  const DISIPLIN_PEGAWAI = ['Beranda Disiplin', 'Keputusan Saya', 'Koreksi Data']
   it.each([
     [
       Role.SUPER_ADMIN,

@@ -289,7 +289,7 @@ const NAV: NavGroup[] = [
       { key: 'disiplin-kasus', label: 'Daftar Kasus', icon: Folder, to: { name: 'disiplin-kasus' }, roles: DISIPLIN_PETUGAS_ROLES, phase: 8 },
       { key: 'disiplin-registrasi', label: 'Registrasi Temuan', icon: ClipboardPen, to: { name: 'disiplin-registrasi' }, roles: DISIPLIN_PETUGAS_ROLES, phase: 8 },
       // MAKE-509 (PRD §6.2, [P `MENU`] v31 terlapor): menu pegawai role 2/6/7, tampil bila `GET disiplin/saya` `menu_pegawai`.
-      { key: 'disiplin-beranda', label: 'Beranda', icon: House, to: { name: 'disiplin-beranda' }, roles: DISIPLIN_PEGAWAI_ROLES, phase: 8 },
+      { key: 'disiplin-beranda', label: 'Beranda Disiplin', icon: House, to: { name: 'disiplin-beranda' }, roles: DISIPLIN_PEGAWAI_ROLES, phase: 8 },
       { key: 'disiplin-keputusan', label: 'Keputusan Saya', icon: Gavel, to: { name: 'disiplin-keputusan' }, roles: DISIPLIN_PEGAWAI_ROLES, phase: 8 },
       { key: 'disiplin-koreksi-data', label: 'Koreksi Data', icon: FilePen, to: { name: 'disiplin-koreksi-data' }, roles: DISIPLIN_PEGAWAI_ROLES, phase: 8 },
     ],
