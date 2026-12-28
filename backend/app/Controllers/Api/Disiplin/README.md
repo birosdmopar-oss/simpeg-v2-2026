@@ -1007,3 +1007,18 @@ Temuan kontrak (tanpa perubahan BE di MAKE-509):
 - DTO Biro Keuangan `GET kasus/{id}` tidak memuat jenis hukuman dan tanggal efektif yang ditampilkan v31 (`vDetail` keuangan).
 - DTO `saya/keputusan` tidak memuat level pejabat penetap (aturan tembusan PPK v31) maupun nilai P07/P03 untuk teks pegawai.
 - Bagian MAKE-516 menyebut `isian.koreksi_selesai[]`, sedangkan BE mengirim `isian.koreksi_riwayat[]` (FE memakai yang dikirim BE).
+
+Status review Sahisnu (28-12-2026): MAKE-509 disetujui untuk digabung setelah ubahan FE kecil (sudah diterapkan):
+
+- Menu pegawai "Beranda" → **"Beranda Disiplin"** (route tetap `/disiplin/beranda`, judul rute "Beranda Disiplin").
+- Alamat WBS Kemenpar `https://wbs.kemenpar.go.id/` = nilai bawaan `Config\Disiplin::$wbsUrl` (env `disiplin.wbsUrl` tetap dapat
+  menimpa); tombol "Buka WBS Kemenpar" aktif ke tab baru (`rel="noopener noreferrer"`); bila dikosongkan → nonaktif dengan tooltip
+  "Tautan kanal WBS Kemenpar segera tersedia.".
+- Kalimat banding merujuk PP 79/2021 Ps 10–11 (tembusan kepada PPK = Ps 11 ayat 2), keberatan Ps 3–7 (diuji Vitest).
+- Asumsi 1–6 dan 8–13 **disetujui**: 5 dan 11 bersifat sementara sampai CR-270 (endpoint `GET saya/keputusan/{id}`; DTO Biro
+  Keuangan); 13 dengan syarat validasi BE (periode realisasi sebelum bulan efektif → 422) di CR-270.
+- Asumsi 7 **diubah**: layar pegawai menyebut lama masa upaya dari P07 ("14 hari kerja"); P03 tidak perlu. Dikerjakan di CR-270
+  karena P07 belum ada di DTO `saya/keputusan`.
+- Temuan kontrak 1–3 → **CR-270** (sebelum MAKE-510): DTO Biro Keuangan + jenis hukuman (nama, persen tunkin, masa bulan), tanggal
+  efektif, periode potongan seharusnya/realisasi; `saya/keputusan` + level pejabat penetap (penetap PPK → tanpa kalimat tembusan) dan
+  P07, + `GET saya/keputusan/{id}` untuk Catat Pengajuan; ralat README `isian.koreksi_riwayat[]`.
