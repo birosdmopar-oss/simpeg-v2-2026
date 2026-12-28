@@ -1072,3 +1072,13 @@ Asumsi [I] CR-270:
    Keuangan (K-50) dan rentang potongan.
 4. Penetap PPK tanpa `pejabat_penetap` tetap tanpa tembusan; penetap non-PPK tanpa jabatan → "dengan tembusan kepada pejabat yang
    menetapkan" (tanpa tanda kurung).
+
+Status review Sahisnu (28-12-2026): CR-270 **disetujui**.
+
+- Rujukan dasar hukum di akhir kalimat upaya ("(PP 79/2021 Ps 3–7)" keberatan, "(PP 79/2021 Ps 10–11)" banding) **tidak ditampilkan**
+  bila teks pemutus sudah memuat "PP 79/2021" (mis. pemutus matriks PPK "Menteri Pariwisata selaku PPK (PP 79/2021 Ps 3 ayat 2)"),
+  supaya tidak ada dua rujukan berurutan; tangkapan 04 diambil ulang.
+- Asumsi 2, 3, 4 **disetujui**.
+- Asumsi 1 **diubah**: level pejabat penetap harus **snapshot** seperti `pejabat_penetap`/`pemutus_keberatan` (FD-17). Dikerjakan
+  sebagai **DBV-509** terpisah sesudah merge CR-270: kolom snapshot level di `dis_keputusan`, diisi saat snapshot Tahap 5, baris lama
+  di-backfill dari matriks. Sampai DBV-509 masuk, `level_penetap` tetap dibaca dari baris matriks Tahap 4. Tidak menahan MAKE-510.
