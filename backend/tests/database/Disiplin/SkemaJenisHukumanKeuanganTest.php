@@ -64,6 +64,7 @@ final class SkemaJenisHukumanKeuanganTest extends DatabaseTestCase
             ->update(['berdampak_keuangan' => 1, 'keterangan_keuangan' => 'Disesuaikan Super Admin']);
         $this->pasangUlang();
         $this->assertSame('Disesuaikan Super Admin', $this->jenis($untuk, $nama)['keterangan_keuangan'] ?? null, 'up() tidak menimpa');
+        $this->assertLogged('warning', 'DBV-511: b1 dilewati, nilai sudah diubah (berdampak_keuangan=1, keterangan_keuangan="Disesuaikan Super Admin").');
         [$u2, $n2, $k2] = SeedDisJenisHukumanKeuanganDbv511::BARIS['b2'];
         $this->assertSame($k2, $this->jenis($u2, $n2)['keterangan_keuangan'] ?? null);
 
@@ -73,6 +74,23 @@ final class SkemaJenisHukumanKeuanganTest extends DatabaseTestCase
         $this->db->table('dis_jenis_hukuman')->where('untuk', $untuk)->where('nama', $nama)
             ->update(['berdampak_keuangan' => 0, 'keterangan_keuangan' => null]);
         $this->pasangUlang();
+    }
+
+    public function testUpMencatatBarisYangNamanyaSudahDiubah(): void
+    {
+        [$untuk, $nama] = SeedDisJenisHukumanKeuanganDbv511::BARIS['pb3'];
+        $this->lepasSejak(self::VERSI);
+        $this->db->table('dis_jenis_hukuman')->where('untuk', $untuk)->where('nama', $nama)->update(['nama' => 'PHK tidak dengan hormat (diubah)']);
+
+        try {
+            $this->pasangUlang();
+            $this->assertLogged('warning', "DBV-511: pb3 dilewati, jenis hukuman {$untuk} \"{$nama}\" tidak ditemukan (nama sudah diubah?).");
+            $this->assertSame(['0', null], [(string) ($this->jenis($untuk, 'PHK tidak dengan hormat (diubah)')['berdampak_keuangan'] ?? ''), $this->jenis($untuk, 'PHK tidak dengan hormat (diubah)')['keterangan_keuangan'] ?? null]);
+        } finally {
+            $this->lepasSejak(self::VERSI);
+            $this->db->table('dis_jenis_hukuman')->where('untuk', $untuk)->where('nama', 'PHK tidak dengan hormat (diubah)')->update(['nama' => $nama]);
+            $this->pasangUlang();
+        }
     }
 
     public function testDownDitolakBilaKeputusanKasusBergantung(): void

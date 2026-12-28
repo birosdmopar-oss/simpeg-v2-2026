@@ -18,7 +18,8 @@ use Throwable;
  * b1/b2/b3 (PNS) dan pb2/pb3 (PPPK), dikenali dari kunci unik `untuk` + `nama` seed DBV-501.
  *
  * Hanya baris yang masih bernilai seed lama (`berdampak_keuangan = 0` dan `keterangan_keuangan IS NULL`) yang diubah, sehingga
- * ubahan Super Admin tidak ditimpa (pola DBV-507). up() idempoten: baris yang sudah bernilai baru atau sudah diubah dilewati.
+ * ubahan Super Admin tidak ditimpa (pola DBV-507). up() idempoten: baris yang sudah bernilai baru atau sudah diubah dilewati; baris
+ * yang dilewati karena nama/nilai sudah diubah dicatat ke log migration (`warning`).
  * down() mengembalikan nilai lama hanya pada baris yang masih bernilai DBV-511, dan ditolak (fail-closed) selama ada keputusan
  * kasus atau simpanan hukuman semula (DBV-506) yang memakai salah satu jenis itu dengan dampak keuangan = ya: kasus tersebut sudah
  * dialirkan ke Tahap 8 dan cakupan Biro Keuangan menurut nilai baru, sehingga master tidak boleh diam-diam kembali bertentangan.
@@ -51,8 +52,38 @@ class SeedDisJenisHukumanKeuanganDbv511 extends Migration
                     [$keterangan, $now, $untuk, $nama],
                     "tandai {$kode} berdampak keuangan",
                 );
+
+                if ($this->koneksi()->affectedRows() === 0) {
+                    $this->catatDilewati($kode, $untuk, $nama, $keterangan);
+                }
             }
         });
+    }
+
+    /**
+     * Baris yang tidak diubah up() dicatat ke log migration (review Sahisnu 28-12-2026): nama sudah diganti (baris tidak
+     * ditemukan) atau nilai sudah diubah Super Admin. Baris yang sudah bernilai DBV-511 (up() kedua) tidak dicatat sebagai
+     * peringatan.
+     */
+    private function catatDilewati(string $kode, string $untuk, string $nama, string $keterangan): void
+    {
+        $row = $this->db->table('dis_jenis_hukuman')->select('berdampak_keuangan, keterangan_keuangan')
+            ->where('untuk', $untuk)->where('nama', $nama)->get()->getRowArray();
+
+        if ($row === null) {
+            log_message('warning', "DBV-511: {$kode} dilewati, jenis hukuman {$untuk} \"{$nama}\" tidak ditemukan (nama sudah diubah?).");
+
+            return;
+        }
+
+        if ((int) $row['berdampak_keuangan'] === 1 && $row['keterangan_keuangan'] === $keterangan) {
+            log_message('info', "DBV-511: {$kode} sudah bernilai DBV-511.");
+
+            return;
+        }
+
+        $teks = $row['keterangan_keuangan'] === null ? 'NULL' : '"' . $row['keterangan_keuangan'] . '"';
+        log_message('warning', "DBV-511: {$kode} dilewati, nilai sudah diubah (berdampak_keuangan=" . (int) $row['berdampak_keuangan'] . ", keterangan_keuangan={$teks}).");
     }
 
     public function down(): void
