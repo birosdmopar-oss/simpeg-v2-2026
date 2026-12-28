@@ -16,6 +16,10 @@ use DateTimeZone;
  * - Periode potongan: mulai = `periode_seharusnya`, atau dihitung dari tanggal efektif + P09 bila Tahap 8 belum dimulai; akhir = mulai +
  *   masa − 1 bulan; masa 0/NULL = "dan seterusnya" (gaji dan tunjangan dihentikan).
  * - Data minimum: tanpa pelapor, uraian, pelanggaran, pejabat, dokumen pemeriksaan (FD-06).
+ * - CR-410: cakupan memakai isian per kasus "Berdampak keuangan?" Tahap 5 (snapshot `hk_berdampak_keuangan`, butir E). Status per kasus
+ *   dari atribut jenis (butir B): persen tunkin > 0 → "Potongan berjalan"; bermasa tanpa persen → "Penyesuaian berjalan"; tanpa masa
+ *   → "Gaji dan tunjangan dihentikan". KPI `potongan_berjalan` = "Potongan/penyesuaian berjalan"; `tepat_periode` = "Tindak lanjut
+ *   dimulai tepat periode".
  */
 final class KeuanganDisiplin extends LayananDisiplin
 {
@@ -25,8 +29,12 @@ final class KeuanganDisiplin extends LayananDisiplin
         'perlu_tindak_lanjut'      => 'Perlu tindak lanjut (Tahap 8)',
         'gaji_dihentikan'          => 'Gaji dan tunjangan dihentikan',
         'potongan_berjalan'        => 'Potongan berjalan',
+        'penyesuaian_berjalan'     => 'Penyesuaian berjalan',
         'selesai'                  => 'Selesai',
     ];
+
+    /** KPI "Potongan/penyesuaian berjalan" (CR-410 butir B) menghitung kedua status ini. */
+    public const STATUS_BERJALAN = ['potongan_berjalan', 'penyesuaian_berjalan'];
 
     /**
      * `GET keuangan?page=&per_page=` (K).
@@ -62,7 +70,9 @@ final class KeuanganDisiplin extends LayananDisiplin
                 continue;
             }
 
-            if (isset($kpi[$it['status']])) {
+            if (in_array($it['status'], self::STATUS_BERJALAN, true)) {
+                $kpi['potongan_berjalan']++;
+            } elseif (isset($kpi[$it['status']])) {
                 $kpi[$it['status']]++;
             }
 
@@ -111,8 +121,12 @@ final class KeuanganDisiplin extends LayananDisiplin
             $status = 'perlu_tindak_lanjut';
         } elseif ($periode['akhir'] === null) {
             $status = 'gaji_dihentikan';
+        } elseif ($periode['akhir'] < $bulan) {
+            $status = 'selesai';
         } else {
-            $status = $periode['akhir'] >= $bulan ? 'potongan_berjalan' : 'selesai';
+            // CR-410 (butir B): istilah dari atribut jenis — persen tunkin > 0 → potongan; bermasa tanpa persen → penyesuaian
+            // (mis. tunjangan/gaji mengikuti jabatan atau pangkat lebih rendah).
+            $status = (int) ($r['hk_persen_tunkin'] ?? 0) > 0 ? 'potongan_berjalan' : 'penyesuaian_berjalan';
         }
 
         return [

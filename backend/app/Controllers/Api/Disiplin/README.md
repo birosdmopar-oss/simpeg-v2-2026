@@ -349,7 +349,8 @@ snapshot (DBV-504, K-43 butir 6a); keduanya kosong = ditandatangani pejabat pene
 hukuman: snapshot | null, diputus_pada, diubah_pada}`; `hukuman` = `{nama, dasar, untuk, tingkat, upaya, masa_bulan, persen_tunkin,
 blokir_kgb_pangkat, blokir_promosi, berdampak_keuangan, pemberhentian}` sesudah Tahap 5 selesai (FD-17).
 
-Selesaikan: wajib `nomor`, `tanggal`, `hasil`; bila `terbukti` juga `id_jenis_hukuman`, `pelanggaran`, `dampak_keuangan` (jenis
+Selesaikan: wajib `nomor`, `tanggal`, `hasil`; bila `terbukti` juga `id_jenis_hukuman`, `pelanggaran`, `berdampak_keuangan`
+(CR-410) dan `dampak_keuangan` bila berdampak = Ya (jenis
 nonaktif/tidak sesuai → `isian_tidak_konsisten`); bila salah satu dari `penandatangan`/`penandatangan_sebagai` diisi, pasangannya
 masuk `kurang.isian`. **Plt/Plh (K-44; sejak CR-409 PERINGATAN, bukan 422):** bila `hasil` `terbukti`, `penandatangan_sebagai`
 `plt|plh`, dan tingkat jenis hukuman `sedang|berat` → `kelengkapan.peringatan` `{kolom: penandatangan_sebagai, pesan: "Menurut SE
@@ -1595,4 +1596,50 @@ Asumsi [I] CR-409:
 4. Peringatan dihitung ulang dari data tersimpan (tidak disimpan); setelah data diperbaiki, peringatan hilang dengan sendirinya.
 5. Penandaan "tidak ada upaya" dan penetapan tanggal efektif sebelum batas upaya lewat (`galat.batas_upaya`, AC-D07.3) tetap
    ditolak di CR ini (bagian butir F/stream lain; dilaporkan sebagai temuan penyisiran).
+
+## CR-410 — dampak keuangan per kasus, istilah Biro Keuangan, N11 ke Biro Keuangan (butir E, B, C; keputusan Sahisnu 28-12-2026)
+
+Nomor CR mengikuti aturan K-57 (dihitung ulang tepat sebelum commit pertama). Tanpa perubahan skema.
+
+**E · "Berdampak keuangan? Ya/Tidak" per kasus (Tahap 5, [P v31 t=5]).**
+
+- `PATCH isian` Tahap 5 menerima `berdampak_keuangan`: `ya|tidak` (juga `true|false|1|0`; `null`/`''` mengosongkan; selain itu 422
+  `errors.berdampak_keuangan`). Disimpan di `dis_keputusan.hk_berdampak_keuangan` — kolom yang sesudah Tahap 5 menjadi snapshot dan
+  dibaca semua konsumen (Tahap 7→8/9, Kasus Berdampak Keuangan, dashboard/laporan, akses Biro Keuangan, N10/N11/N12). Perubahan
+  tercatat di audit (`dis_keputusan`, model beraudit).
+- Terisi awal dari jenis: memilih `id_jenis_hukuman` (tanpa `berdampak_keuangan` di body) mengisi pilihan dari atribut jenis, dan teks
+  `dampak_keuangan` dari `dampakBawaan()` seperti sebelumnya.
+- Tidak → `dampak_keuangan` = "Tidak ada" (bila teks tidak dikirim). Ya → teks dari jenis bila teks masih kosong/"Tidak ada"; jenis
+  tanpa uraian dampak → kosong (wajib diisi PIC).
+- Kelengkapan (terbukti): `berdampak_keuangan` null → `kurang.isian` `berdampak_keuangan`; Ya dengan teks kosong/"Tidak ada" →
+  `kurang.isian` `dampak_keuangan`; Tidak → teks tidak wajib.
+- Selesai Tahap 5: snapshot atribut jenis (FD-17) dengan `hk_berdampak_keuangan` = pilihan PIC.
+- DTO `isian.keputusan.berdampak_keuangan`: `ya|tidak|null`. Snapshot `hukuman.berdampak_keuangan` = pilihan PIC.
+- Jenis berganti sesudah Tahap 5 (hukuman pengganti putusan upaya, koreksi `ubah`) → snapshot jenis baru (kembali mengikuti jenis);
+  simpanan semula DBV-506 (`hk_semula_berdampak_keuangan`) memulihkan pilihan PIC saat pengganti dikosongkan (perilaku yang sudah ada).
+- FE Tahap 5: `UiRadioGroup` "Berdampak keuangan?" Ya/Tidak di samping jenis hukuman ("Terisi dari tabel jenis hukuman; dapat
+  disesuaikan"); kolom "Dampak keuangan" hanya tampil (dan wajib) bila Ya; "Jalur berikutnya" mengikuti pilihan.
+
+**B · istilah Biro Keuangan.** `GET keuangan` status per kasus dari atribut jenis (snapshot): persen tunkin > 0 → `potongan_berjalan`
+"Potongan berjalan"; bermasa tanpa persen → `penyesuaian_berjalan` "Penyesuaian berjalan" (baru); tanpa masa → `gaji_dihentikan`
+"Gaji dan tunjangan dihentikan". KPI `potongan_berjalan` menghitung kedua status berjalan, label FE "Potongan/penyesuaian berjalan";
+`tepat_periode` berlabel "Tindak lanjut dimulai tepat periode". Isian Tahap 8 "Nilai potongan/penyesuaian per periode (Rp)"; teks Biro
+Keuangan dan kartu Dashboard ("Tindak lanjut keuangan dimulai tepat periode") disesuaikan.
+
+**C · N11 ke Biro Keuangan.** Job `disiplin:harian`: saat blokir kasus dibuka karena masa berakhir, selain terlapor (tipe 3) dan PIC
+(tipe 4), N11 tipe 4 juga dikirim ke petugas Biro Keuangan aktif bila kasus berdampak keuangan ("akhiri potongan/penyesuaian gaji
+atau tunjangan sesuai periode keputusan"); tetap sekali per kasus (idempoten).
+
+Uji: `PemeriksaanKeputusanTest::testCr410BerdampakKeuanganPerKasusTahap5`, `IrisanEmpatDisiplinTest::testCr410StatusPenyesuaian…`,
+`MenuPegawaiKoreksiTest::testJobHarianMembukaBlokirBerakhirSekaliDenganN11` (N11 Biro Keuangan); Vitest `PemeriksaanKeputusanPanel`,
+`IrisanEmpat`.
+
+Asumsi [I] CR-410:
+
+1. Pilihan per kasus disimpan di kolom snapshot yang sudah ada (`hk_berdampak_keuangan`), diisi sejak Tahap 5 berjalan; sebelum Tahap 5
+   selesai nilai itu adalah isian, sesudahnya snapshot. Tidak perlu DBV.
+2. Tidak → teks dampak "Tidak ada" (bukan NULL), sama dengan jenis tanpa dampak.
+3. KPI `potongan_berjalan` mempertahankan kunci lama (kompatibilitas) dengan arti baru "potongan/penyesuaian berjalan".
+4. N11 ke Biro Keuangan hanya terpicu bersama pembukaan blokir (pola N11 yang ada); kasus berdampak keuangan tanpa blokir tidak
+   mendapat N11.
 

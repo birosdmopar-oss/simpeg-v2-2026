@@ -311,6 +311,9 @@ describe('Kasus Berdampak Keuangan', () => {
     svc.keuangan.mockResolvedValue(data)
     const { router } = await pasang(KeuanganView, '/disiplin/keuangan')
     expect(teks('[data-testid="disiplin-keu-kpi-tepat"]')).toContain('3 / 4')
+    // CR-410 (butir B): istilah KPI potongan/penyesuaian dan tindak lanjut.
+    expect(teks('[data-testid="disiplin-keu-kpi-berjalan"]')).toContain('Potongan/penyesuaian berjalan')
+    expect(teks('[data-testid="disiplin-keu-kpi-tepat"]')).toContain('Tindak lanjut dimulai tepat periode')
     expect(teks('[data-testid="disiplin-keu-baris-7"]')).toContain('Januari 2027 – Juni 2027')
     expect(teks('[data-testid="disiplin-keu-baris-7"]')).toContain('Perlu tindak lanjut (Tahap 8)')
     const buka = q<HTMLButtonElement>('[data-testid="disiplin-keu-buka-7"]')!

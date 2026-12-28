@@ -521,8 +521,10 @@ final class MenuPegawaiKoreksiTest extends DatabaseTestCase
         $this->assertSame(2, $this->db->table('dis_blokir')->where('id_kasus', $id)->where('dibuka_at', null)->countAllResults(), 'dry-run tidak menulis');
 
         $sebelum = $this->jumlahNotif($terlapor, 3);
+        $keu     = $this->jumlahNotif($this->keuangan, 4);
         $hasil   = $svc->jalankan($hariIni, false, $pelaku);
         $this->assertSame([2, 1, 0], [$hasil['dibuka'], $hasil['kasus'], $hasil['gagal']]);
+        $this->assertSame($keu + 1, $this->jumlahNotif($this->keuangan, 4), 'CR-410 (butir C): N11 ke Biro Keuangan (berdampak keuangan)');
         $this->assertSame(['masa_berakhir'], array_values(array_unique(array_column($this->db->table('dis_blokir')->select('alasan_buka')->where('id_kasus', $id)->get()->getResultArray(), 'alasan_buka'))));
         $this->assertSame($sebelum + 1, $this->jumlahNotif($terlapor, 3), 'N11 sekali ke terlapor');
         $this->assertSame(1, $this->jumlahNotif($this->pic, 4), 'N11 tembusan ke PIC');
@@ -530,6 +532,7 @@ final class MenuPegawaiKoreksiTest extends DatabaseTestCase
         $lagi = $svc->jalankan($hariIni, false, $pelaku);
         $this->assertSame([0, 0, 0], [$lagi['diperiksa'], $lagi['dibuka'], $lagi['kasus']], 'idempoten');
         $this->assertSame($sebelum + 1, $this->jumlahNotif($terlapor, 3));
+        $this->assertSame($keu + 1, $this->jumlahNotif($this->keuangan, 4), 'tanpa N11 ganda ke Biro Keuangan');
     }
 
     public function testCommandDisiplinHarianDryRunJalanNyataDanJalanUlangTanpaN11Ganda(): void

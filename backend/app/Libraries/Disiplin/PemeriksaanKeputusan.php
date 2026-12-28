@@ -69,6 +69,9 @@ final class PemeriksaanKeputusan extends LayananDisiplin
 
     private const MAKS_CATATAN_ITIKAD = 500;
 
+    /** Teks dampak keuangan untuk keputusan tanpa dampak (sama dengan `dampakBawaan()` jenis tanpa dampak). */
+    public const DAMPAK_TIDAK_ADA = 'Tidak ada';
+
     /** Kolom snapshot jenis hukuman FD-17 di `dis_keputusan`. */
     private const KOLOM_SNAPSHOT = [
         'hk_nama', 'hk_dasar', 'hk_untuk', 'hk_tingkat', 'hk_upaya', 'hk_masa_bulan', 'hk_persen_tunkin', 'hk_blokir_kgb_pangkat',
@@ -160,6 +163,11 @@ final class PemeriksaanKeputusan extends LayananDisiplin
 
         if ($kp['hasil'] === 'terbukti') {
             $hk = self::snapshotJenis((array) $this->jenisHukuman((int) $kp['id_jenis_hukuman']));
+
+            // CR-410 (butir E): pilihan PIC "Berdampak keuangan?" Tahap 5 menimpa atribut jenis di snapshot.
+            if ($kp['hk_berdampak_keuangan'] !== null) {
+                $hk['hk_berdampak_keuangan'] = (int) $kp['hk_berdampak_keuangan'];
+            }
         } else {
             $hk += ['id_jenis_hukuman' => null, 'pelanggaran' => null, 'dampak_keuangan' => null];
         }
@@ -839,10 +847,21 @@ final class PemeriksaanKeputusan extends LayananDisiplin
 
             if ($salah !== null) {
                 $errors['id_jenis_hukuman'] = $salah;
-            } elseif ($jenis !== null && ! array_key_exists('dampak_keuangan', $in)) {
-                // Dampak keuangan terisi dari jenis, tetap dapat disesuaikan (PRD §7.5).
-                $kp['dampak_keuangan'] = self::dampakBawaan($jenis, (string) $k['penempatan']);
+            } elseif ($jenis !== null) {
+                // CR-410 (butir E, [P v31 t=5]): "Berdampak keuangan?" terisi dari jenis, tetap dapat diubah PIC.
+                if (! array_key_exists('berdampak_keuangan', $in)) {
+                    $kp['hk_berdampak_keuangan'] = (int) $jenis['berdampak_keuangan'];
+                }
+
+                if (! array_key_exists('dampak_keuangan', $in)) {
+                    // Dampak keuangan terisi dari jenis, tetap dapat disesuaikan (PRD §7.5).
+                    $kp['dampak_keuangan'] = self::dampakBawaan($jenis, (string) $k['penempatan']);
+                }
             }
+        }
+
+        if (array_key_exists('berdampak_keuangan', $in)) {
+            $this->berdampakDari($k, $in, $kp, $errors);
         }
 
         $kasus = self::itikadDari($in, $errors);
@@ -855,6 +874,56 @@ final class PemeriksaanKeputusan extends LayananDisiplin
 
         if ($kasus !== []) {
             (new DisKasusModel($this->db))->update($id, $kasus + ['updated_at' => $now]);
+        }
+    }
+
+    /**
+     * CR-410 (butir E): isian per kasus "Berdampak keuangan? Ya/Tidak" (`ya|tidak`, juga boolean/1/0; null mengosongkan) disimpan di
+     * `dis_keputusan.hk_berdampak_keuangan` — kolom yang sesudah Tahap 5 menjadi snapshot dan dibaca Tahap 7→8/9, Biro Keuangan, dan
+     * notifikasi. Perubahan tercatat di audit (`DisKeputusanModel` beraudit). Tidak → teks dampak "Tidak ada" (bila teks tidak
+     * dikirim); Ya → teks dampak dari jenis bila teks masih kosong/"Tidak ada" (jenis tanpa uraian → kosong, wajib diisi PIC).
+     *
+     * @param array<string, mixed>  $k
+     * @param array<string, mixed>  $in
+     * @param array<string, mixed>  $kp     isian yang akan disimpan
+     * @param array<string, string> $errors
+     */
+    private function berdampakDari(array $k, array $in, array &$kp, array &$errors): void
+    {
+        $nilai = $in['berdampak_keuangan'];
+        $ya    = match (true) {
+            $nilai === null || $nilai === ''                 => null,
+            in_array($nilai, ['ya', true, 1, '1'], true)     => 1,
+            in_array($nilai, ['tidak', false, 0, '0'], true) => 0,
+            default                                          => false,
+        };
+
+        if ($ya === false) {
+            $errors['berdampak_keuangan'] = 'Berdampak keuangan harus Ya atau Tidak.';
+
+            return;
+        }
+
+        $kp['hk_berdampak_keuangan'] = $ya;
+
+        if (array_key_exists('dampak_keuangan', $in) || $ya === null) {
+            return;
+        }
+
+        if ($ya === 0) {
+            $kp['dampak_keuangan'] = self::DAMPAK_TIDAK_ADA;
+
+            return;
+        }
+
+        $id      = (int) $k['id_kasus'];
+        $teks    = trim((string) ($kp['dampak_keuangan'] ?? $this->db->table('dis_keputusan')->select('dampak_keuangan')->where('id_kasus', $id)->get()->getRow('dampak_keuangan') ?? ''));
+        $idJenis = $kp['id_jenis_hukuman'] ?? $this->db->table('dis_keputusan')->select('id_jenis_hukuman')->where('id_kasus', $id)->get()->getRow('id_jenis_hukuman');
+
+        if ($teks === '' || $teks === self::DAMPAK_TIDAK_ADA) {
+            $jenis                 = $idJenis === null ? null : $this->jenisHukuman((int) $idJenis);
+            $bawaan                = $jenis === null ? '' : self::dampakBawaan($jenis, (string) $k['penempatan']);
+            $kp['dampak_keuangan'] = $bawaan === self::DAMPAK_TIDAK_ADA || $bawaan === '' ? null : $bawaan;
         }
     }
 
@@ -877,10 +946,20 @@ final class PemeriksaanKeputusan extends LayananDisiplin
         }
 
         if ($hasil === 'terbukti') {
-            foreach (['id_jenis_hukuman', 'pelanggaran', 'dampak_keuangan'] as $kolom) {
+            foreach (['id_jenis_hukuman', 'pelanggaran'] as $kolom) {
                 if (trim((string) ($kp[$kolom] ?? '')) === '') {
                     $isian[] = $kolom;
                 }
+            }
+
+            // CR-410 (butir E): "Berdampak keuangan?" wajib dijawab; teks dampak wajib bila Ya.
+            $berdampak = $kp['hk_berdampak_keuangan'] ?? null;
+            $dampak    = trim((string) ($kp['dampak_keuangan'] ?? ''));
+
+            if ($berdampak === null) {
+                $isian[] = 'berdampak_keuangan';
+            } elseif ((int) $berdampak === 1 && ($dampak === '' || $dampak === self::DAMPAK_TIDAK_ADA)) {
+                $isian[] = 'dampak_keuangan';
             }
 
             if (($kp['id_jenis_hukuman'] ?? null) !== null) {
@@ -966,6 +1045,7 @@ final class PemeriksaanKeputusan extends LayananDisiplin
             'id_jenis_hukuman'      => $kp['id_jenis_hukuman'] === null ? null : (int) $kp['id_jenis_hukuman'],
             'pelanggaran'           => $kp['pelanggaran'],
             'dampak_keuangan'       => $kp['dampak_keuangan'],
+            'berdampak_keuangan'    => $kp['hk_berdampak_keuangan'] === null ? null : ((int) $kp['hk_berdampak_keuangan'] === 1 ? 'ya' : 'tidak'),
             'hukuman'               => $snapshot,
             'diputus_pada'          => self::iso($kp['diputus_at']),
             'diubah_pada'           => self::iso($kp['updated_at']),
@@ -1016,7 +1096,7 @@ final class PemeriksaanKeputusan extends LayananDisiplin
 
         $ket = trim((string) ($j['keterangan_keuangan'] ?? ''));
 
-        return $ket !== '' ? $ket : 'Tidak ada';
+        return $ket !== '' ? $ket : self::DAMPAK_TIDAK_ADA;
     }
 
     // ------------------------------------------------------------------ Bantuan

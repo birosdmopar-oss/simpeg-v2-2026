@@ -387,6 +387,54 @@ final class PemeriksaanKeputusanTest extends DatabaseTestCase
         $this->assertSame(['isian' => ['tgl_penyampaian', 'hadir'], 'dokumen' => ['D6.1']], $this->json($res)['errors']['kurang']);
     }
 
+    /**
+     * CR-410 (butir E, [P v31 t=5]): isian per kasus "Berdampak keuangan? Ya/Tidak" — terisi awal dari jenis, dapat diubah PIC
+     * (tercatat di audit), teks dampak wajib bila Ya; pilihan PIC masuk snapshot `hk_berdampak_keuangan` saat Tahap 5 selesai.
+     */
+    public function testCr410BerdampakKeuanganPerKasusTahap5(): void
+    {
+        // Jenis berdampak (Penurunan pangkat) → Ya + teks dari jenis; PIC ubah ke Tidak → teks "Tidak ada", tercatat di audit.
+        $id   = $this->keTahap5();
+        $data = $this->data($this->kirim('patch', "kasus/{$id}/isian", $this->isianTahap5() + ['id_jenis_hukuman' => $this->jenis('PNS', 'Penurunan pangkat setingkat lebih rendah selama 1 tahun')]));
+        $this->assertSame(['ya', 'Gaji pokok mengikuti pangkat setingkat lebih rendah selama 12 bulan'], [$data['isian']['keputusan']['berdampak_keuangan'], $data['isian']['keputusan']['dampak_keuangan']]);
+        $this->harapGalat($this->kirim('patch', "kasus/{$id}/isian", ['berdampak_keuangan' => 'mungkin']), 422, null);
+
+        $data = $this->data($this->kirim('patch', "kasus/{$id}/isian", ['berdampak_keuangan' => 'tidak']));
+        $this->assertSame(['tidak', 'Tidak ada'], [$data['isian']['keputusan']['berdampak_keuangan'], $data['isian']['keputusan']['dampak_keuangan']]);
+        $audit = $this->db->table('audit_logs')->where('entity', 'dis_keputusan')->where('entity_id', (string) $id)->orderBy('id_log', 'DESC')->get()->getRowArray();
+        $this->assertIsArray($audit);
+        $this->assertSame(0, (int) (json_decode((string) $audit['after_json'], true)['hk_berdampak_keuangan'] ?? -1), 'perubahan PIC tercatat di audit');
+
+        // Ya lagi → teks dampak dari jenis kembali; selesaikan dengan Tidak → snapshot mengikuti pilihan PIC, bukan jenis.
+        $data = $this->data($this->kirim('patch', "kasus/{$id}/isian", ['berdampak_keuangan' => 'ya']));
+        $this->assertSame('Gaji pokok mengikuti pangkat setingkat lebih rendah selama 12 bulan', $data['isian']['keputusan']['dampak_keuangan']);
+        $this->data($this->kirim('patch', "kasus/{$id}/isian", ['berdampak_keuangan' => false]));
+        $this->unggah($id, 'D5.1');
+        $data = $this->data($this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 5]));
+        $this->assertSame(6, $data['kasus']['tahap']);
+        $this->assertFalse($data['isian']['keputusan']['hukuman']['berdampak_keuangan'], 'snapshot = pilihan PIC');
+        $this->assertSame(0, (int) $this->db->table('dis_keputusan')->where('id_kasus', $id)->get()->getRow('hk_berdampak_keuangan'));
+
+        // Jenis tanpa dampak (Teguran tertulis) + PIC pilih Ya → teks dampak wajib (kurang), lalu diisi → snapshot berdampak.
+        $teguran = $this->keTahap5();
+        $data    = $this->data($this->kirim('patch', "kasus/{$teguran}/isian", $this->isianTahap5() + ['id_jenis_hukuman' => $this->jenis('PNS', 'Teguran tertulis')]));
+        $this->assertSame(['tidak', 'Tidak ada'], [$data['isian']['keputusan']['berdampak_keuangan'], $data['isian']['keputusan']['dampak_keuangan']]);
+        $data = $this->data($this->kirim('patch', "kasus/{$teguran}/isian", ['berdampak_keuangan' => 'ya']));
+        $this->assertNull($data['isian']['keputusan']['dampak_keuangan'], 'jenis tanpa uraian dampak → kosong, wajib diisi');
+        $this->assertContains('dampak_keuangan', $data['kelengkapan']['kurang']['isian']);
+        $data = $this->data($this->kirim('patch', "kasus/{$teguran}/isian", ['dampak_keuangan' => 'Tunjangan kinerja disesuaikan (uji)']));
+        $this->assertNotContains('dampak_keuangan', $data['kelengkapan']['kurang']['isian']);
+        $this->unggah($teguran, 'D5.1');
+        $data = $this->data($this->kirim('post', "kasus/{$teguran}/selesaikan", ['tahap' => 5]));
+        $this->assertTrue($data['isian']['keputusan']['hukuman']['berdampak_keuangan']);
+
+        // Belum dijawab (dikosongkan) → kurang `berdampak_keuangan`.
+        $kosong = $this->keTahap5();
+        $this->data($this->kirim('patch', "kasus/{$kosong}/isian", $this->isianTahap5() + ['id_jenis_hukuman' => $this->jenis('PNS', 'Teguran tertulis')]));
+        $data = $this->data($this->kirim('patch', "kasus/{$kosong}/isian", ['berdampak_keuangan' => null]));
+        $this->assertContains('berdampak_keuangan', $data['kelengkapan']['kurang']['isian']);
+    }
+
     public function testAcD058TenggatTahap5DihitungDariP02(): void
     {
         $this->db->table('dis_parameter')->where('kode', 'P02')->update(['nilai' => 7]);

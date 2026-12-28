@@ -67,10 +67,10 @@ onMounted(muat)
 
     <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="disiplin-keuangan-kpi">
       <UiStatTile label="Perlu tindak lanjut (Tahap 8)" :value="data?.kpi.perlu_tindak_lanjut ?? '—'" tone="warning" outlined data-testid="disiplin-keu-kpi-tindak" />
-      <UiStatTile label="Potongan berjalan" :value="data?.kpi.potongan_berjalan ?? '—'" tone="info" outlined data-testid="disiplin-keu-kpi-berjalan" />
+      <UiStatTile label="Potongan/penyesuaian berjalan" :value="data?.kpi.potongan_berjalan ?? '—'" tone="info" outlined data-testid="disiplin-keu-kpi-berjalan" />
       <UiStatTile label="Menunggu tanggal efektif" :value="data?.kpi.menunggu_tanggal_efektif ?? '—'" tone="violet" outlined data-testid="disiplin-keu-kpi-menunggu" />
       <UiStatTile
-        label="Potongan dimulai tepat periode"
+        label="Tindak lanjut dimulai tepat periode"
         :value="data ? `${data.kpi.tepat_periode.tepat} / ${data.kpi.tepat_periode.total}` : '—'"
         tone="success"
         outlined

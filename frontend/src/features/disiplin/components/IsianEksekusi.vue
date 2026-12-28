@@ -72,7 +72,7 @@ function simpanNilai(): void {
   }
   const angka = nilaiPotongan(teks)
   if (angka === null) {
-    galatLokal.value = { ...galatLokal.value, nilai_potongan: 'Nilai potongan berupa angka (contoh 1.250.000).' }
+    galatLokal.value = { ...galatLokal.value, nilai_potongan: 'Nilai potongan/penyesuaian berupa angka (contoh 1.250.000).' }
     return
   }
   galatLokal.value = tanpaKunci(galatLokal.value, 'nilai_potongan')
@@ -175,7 +175,7 @@ const st = (k: string) => (galatKolom(k) ? 'error' : 'default')
       />
       <UiTextField
         v-model="nilai"
-        label="Nilai potongan per periode (Rp)"
+        label="Nilai potongan/penyesuaian per periode (Rp)"
         inputmode="numeric"
         placeholder="Contoh: 1.250.000"
         required
