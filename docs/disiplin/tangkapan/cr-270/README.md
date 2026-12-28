@@ -12,7 +12,8 @@ prototipe `docs/disiplin/prototipe/prototipe-disiplin-v31.html` (berkas `p…`, 
 | 04 | Keputusan Saya, penetap PPK (`level_penetap = ppk`): keberatan tanpa kalimat tembusan | p04 |
 | 05 | Catat Pengajuan memakai `GET saya/keputusan/{id}`; "Batas pengajuan 25 Jan 2027 · 14 hari kerja" | p05 |
 
-Catatan: pada 04 teks pemutus matriks PPK sendiri memuat "(PP 79/2021 Ps 3 ayat 2)", sehingga kalimat berisi dua rujukan berurutan;
-v31 menampilkan hal yang sama (p04). Perbedaan lain dengan v31: Biro Keuangan menampilkan periode potongan dan dampak keuangan
+Catatan: pada 04 teks pemutus matriks PPK sendiri memuat "(PP 79/2021 Ps 3 ayat 2)". Versi pertama tangkapan 04 menampilkan dua
+rujukan berurutan seperti v31 (p04); sesuai keputusan Sahisnu (28-12-2026) rujukan "(PP 79/2021 Ps 3–7)" tidak ditampilkan bila teks
+pemutus sudah memuat "PP 79/2021" (aturan yang sama untuk banding Ps 10–11), dan tangkapan 04 diambil ulang. Perbedaan lain dengan v31: Biro Keuangan menampilkan periode potongan dan dampak keuangan
 (diminta Sahisnu, CR-270), v31 hanya jenis hukuman, tanggal efektif, dan nomor keputusan. Widget asisten virtual milik seluruh SIMPEG
 dan tidak diubah.
