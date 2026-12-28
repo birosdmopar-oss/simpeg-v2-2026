@@ -20,7 +20,7 @@ use InvalidArgumentException;
 
 /**
  * Pengajuan PMK C-09 (PRD Fase 4 §5.4, §6.9.1): daftar `mode=saya|pic|admin`, opsi (`tmt_cpns`, `tgl_awal_maks`),
- * kalkulator `hitung-mker`, detail, tambah (role 2 PNS diri sendiri; role 1 `nip` PNS; role 3 → 403), ubah, hapus fisik +
+ * kalkulator `hitung-mker`, detail, tambah (role 2 PNS diri sendiri; role 1 `nip` PNS), ubah, hapus fisik +
  * audit + berkas. Isian `jenis_pmk`, `instansi`, `tgl_awal`, `tgl_akhir`, `mker_th`/`mker_bl` **dari klien** [K D19/P-4];
  * empat berkas kolom [K] (`file_kontrak`, `file_paklaring`, `file_surat_phk`, `file_slip_gaji`) wajib saat tambah, saat ubah
  * wajib bila kolom kosong; 2 MB, `jpg jpeg png gif pdf` [K P-6]; disimpan lewat KolomBerkas (pola transBegin §7.4).
@@ -45,7 +45,7 @@ class PmkPengajuanService extends DasarPmkService
         $query   = ListQuery::from($filter, ['mode', 'status', 'search', 'page', 'per_page']);
         $page    = $query->page();
         $perPage = $query->perPage(self::PER_PAGE_DEFAULT, self::PER_PAGE_MAX);
-        $admin   = in_array($auth->role(), [Role::SUPER_ADMIN, Role::ADMIN_SATKER], true);
+        $admin   = $auth->role() === Role::SUPER_ADMIN;
         $mode    = $query->filled('mode') ? $query->string('mode') : ($admin ? 'admin' : 'saya');
         $isPic   = $this->adalahPic($auth);
 
@@ -61,7 +61,7 @@ class PmkPengajuanService extends DasarPmkService
             'saya' => $builder->where("{$t}.nip", (string) $auth->nip() !== '' ? (string) $auth->nip() : '__tanpa_nip__'),
             // Antrean PIC = status 0 dan 3, tanpa batas unit [K P-19].
             'pic'   => $isPic ? $this->terapkanAntreanPic($builder) : throw new ForbiddenException('Anda bukan PIC peninjauan masa kerja aktif.'),
-            default => $admin ? ($auth->role() === Role::ADMIN_SATKER ? $this->scope()->terapkanKeQuery($builder, $auth, "{$t}.nip") : null) : throw new ForbiddenException('Mode admin hanya untuk Super Admin dan Admin Satker.'),
+            default => $admin ? null : throw new ForbiddenException('Mode admin hanya untuk Super Admin.'),
         };
 
         if ($query->filled('status')) {
@@ -329,18 +329,10 @@ class PmkPengajuanService extends DasarPmkService
     }
 
     /**
-     * NIP pengaju: role 1 `nip` isian (PNS); role 2 diri sendiri (harus PNS); role 3 → 403 (lihat saja).
+     * NIP pengaju: role 1 `nip` isian (PNS); role 2 diri sendiri (harus PNS); role lain → null.
      */
     private function nipPengaju(AuthContext $auth, ?string $nip, bool $wajib): ?string
     {
-        if ($auth->role() === Role::ADMIN_SATKER) {
-            if ($wajib) {
-                throw new ForbiddenException('Admin Satker hanya dapat melihat pengajuan PMK.');
-            }
-
-            return $nip !== null && $this->scope()->bolehLihat($auth, $nip) ? $nip : null;
-        }
-
         if ($auth->role() === Role::SUPER_ADMIN) {
             if ($nip === null || $nip === '') {
                 if ($wajib) {

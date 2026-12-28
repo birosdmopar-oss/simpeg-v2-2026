@@ -22,10 +22,10 @@ use App\Models\Layanan\RiwayatIbModel;
 class IbService extends StudiPengajuanService
 {
     /** Role route IB (PRD §5.3; role 6 → 403, DoD 071-3) — dipakai RoutesLayananStudi.php & KontrakMatriksRoleTest. */
-    public const ROLE_ROUTE = [Role::SUPER_ADMIN, Role::PEGAWAI, Role::ADMIN_SATKER, Role::PPPK];
+    public const ROLE_ROUTE = [Role::SUPER_ADMIN, Role::PEGAWAI, Role::PPPK];
 
-    /** Role yang mengajukan untuk diri sendiri. */
-    public const ROLE_PENGAJU = [Role::PEGAWAI, Role::PPPK];
+    /** Role yang mengajukan untuk diri sendiri (CR-404: PNS saja; role 7 hanya melihat pengajuan lamanya). */
+    public const ROLE_PENGAJU = [Role::PEGAWAI];
 
     protected function jenis(): string
     {

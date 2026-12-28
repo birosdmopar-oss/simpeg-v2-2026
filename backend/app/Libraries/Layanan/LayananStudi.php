@@ -9,7 +9,6 @@ use App\Exceptions\ForbiddenException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Interfaces\Kepegawaian\AttachmentServiceInterface;
-use App\Interfaces\Kepegawaian\PegawaiScopeInterface;
 use App\Interfaces\Layanan\NotifikasiLayananInterface;
 use App\Libraries\Auth\AuthContext;
 use App\Libraries\Integrasi\Simapi\PencatatPerubahan;
@@ -36,8 +35,8 @@ use Throwable;
  * Aturan bisnis (validasi, transisi, lama tahun, tumpang tindih, slot berkas) = kelas murni `Studi/*`; kelas ini hanya
  * membungkusnya dengan DB.
  *
- * Hak lihat detail (§5.2/§5.3): pemilik, PIC aktif jenis itu, role 1, role 3 dalam lingkup (`bolehLihat`); selain itu 404.
- * Hak tulis (§6.7.2, §6.8.1): role 1 semua status kecuali 2 (hapus: semua); role 3 status 0 + lingkup (`bolehUbah`);
+ * Hak lihat detail (§5.2/§5.3): pemilik, PIC aktif jenis itu, role 1; selain itu 404 (CR-404: Admin Satker tidak terlibat).
+ * Hak tulis (§6.7.2, §6.8.1): role 1 semua status kecuali 2 (hapus: semua);
  * pemilik ber-role pengaju: ubah status 0 dan `tgl_mulai > hari ini`, hapus status 0. Proses: PIC aktif, status 0.
  * Urutan §7.10: 404 (tak terlihat) → 403 (bukan pelaku) → 422 (`errors.status` untuk status yang salah).
  *
@@ -61,7 +60,6 @@ abstract class LayananStudi
 
     public function __construct(
         protected readonly ?BaseConnection $db = null,
-        private readonly ?PegawaiScopeInterface $scope = null,
         private readonly ?AttachmentServiceInterface $lampiran = null,
         private readonly ?PetugasLayananService $pic = null,
         private readonly ?NotifikasiLayananInterface $notifikasi = null,
@@ -72,7 +70,7 @@ abstract class LayananStudi
     abstract protected function jenis(): string;
 
     /**
-     * Role yang mengajukan untuk diri sendiri (TB 2, 6; IB 2, 7).
+     * Role yang mengajukan untuk diri sendiri (TB dan IB: 2).
      *
      * @return list<int>
      */
@@ -179,26 +177,24 @@ abstract class LayananStudi
     protected function bolehLihat(AuthContext $auth, array $row): bool
     {
         return match (true) {
-            $auth->role() === Role::SUPER_ADMIN                                                             => true,
-            $this->pemilik($auth, $row)                                                                     => true,
-            $this->adalahPic($auth)                                                                         => true,
-            $auth->role() === Role::ADMIN_SATKER && $this->scope()->bolehLihat($auth, (string) $row['nip']) => true,
-            default                                                                                         => false,
+            $auth->role() === Role::SUPER_ADMIN => true,
+            $this->pemilik($auth, $row)         => true,
+            $this->adalahPic($auth)             => true,
+            default                             => false,
         };
     }
 
     /**
-     * Pelaku ubah: `admin1` | `admin3` | `pemilik` | null (bukan pelaku → 403).
+     * Pelaku ubah: `admin1` | `pemilik` | null (bukan pelaku → 403).
      *
      * @param array<string, mixed> $row
      */
     protected function pelakuTulis(AuthContext $auth, array $row): ?string
     {
         return match (true) {
-            $auth->role() === Role::SUPER_ADMIN                                                            => 'admin1',
-            $auth->role() === Role::ADMIN_SATKER && $this->scope()->bolehUbah($auth, (string) $row['nip']) => 'admin3',
-            in_array($auth->role(), $this->rolePengaju(), true) && $this->pemilik($auth, $row)             => 'pemilik',
-            default                                                                                        => null,
+            $auth->role() === Role::SUPER_ADMIN                                                => 'admin1',
+            in_array($auth->role(), $this->rolePengaju(), true) && $this->pemilik($auth, $row) => 'pemilik',
+            default                                                                            => null,
         };
     }
 
@@ -213,7 +209,6 @@ abstract class LayananStudi
 
         return match ($pelaku) {
             'admin1' => $status === StatusStudi::DITOLAK ? "{$this->judulNama()} yang ditolak tidak dapat diubah." : null,
-            'admin3' => $status === StatusStudi::PENGAJUAN ? null : "Hanya pengajuan {$this->namaKecil()} berstatus Pengajuan yang dapat diubah.",
             default  => $status !== StatusStudi::PENGAJUAN
                 ? "Hanya pengajuan {$this->namaKecil()} berstatus Pengajuan yang dapat diubah."
                 : ((string) $row['tgl_mulai'] > $this->hariIni() ? null : "Pengajuan {$this->namaKecil()} hanya dapat diubah sebelum tanggal mulai."),
@@ -560,11 +555,6 @@ abstract class LayananStudi
     protected function koneksi(): BaseConnection
     {
         return $this->db ?? db_connect();
-    }
-
-    protected function scope(): PegawaiScopeInterface
-    {
-        return $this->scope ?? service('pegawaiScope');
     }
 
     protected function lampiran(): AttachmentServiceInterface

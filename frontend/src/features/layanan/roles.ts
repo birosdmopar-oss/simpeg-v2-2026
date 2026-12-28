@@ -14,14 +14,14 @@ export const CUTI_ADMIN_ROLES: readonly RoleCode[] = [Role.SUPER_ADMIN, Role.ADM
 /** Tab "Cuti Saya" / tombol "Ajukan Cuti" ditampilkan untuk role pemilik; hak sebenarnya dari server (`can_create`). */
 export const CUTI_SAYA_ROLES: readonly RoleCode[] = [Role.PEGAWAI, Role.PTT, Role.PPPK]
 
-/** Tugas Belajar (1, 2, 3, 6) — role 7 (PPPK) tidak punya TB (DoD 070-4). */
-export const TB_ROLES: readonly RoleCode[] = [Role.SUPER_ADMIN, Role.PEGAWAI, Role.ADMIN_SATKER, Role.PTT]
+/** Tugas Belajar (1, 2). CR-404: pegawai PNS mengajukan, PIC memproses; Admin Satker, PTT, dan PPPK tidak terlibat. */
+export const TB_ROLES: readonly RoleCode[] = [Role.SUPER_ADMIN, Role.PEGAWAI]
 
-/** Izin Belajar (1, 2, 3, 7) — role 6 (PTT) tidak punya IB (DoD 071-3). */
-export const IB_ROLES: readonly RoleCode[] = [Role.SUPER_ADMIN, Role.PEGAWAI, Role.ADMIN_SATKER, Role.PPPK]
+/** Izin Belajar (1, 2, 7): menunya disembunyikan (CR-404), halamannya tetap ada untuk pengajuan lama. */
+export const IB_ROLES: readonly RoleCode[] = [Role.SUPER_ADMIN, Role.PEGAWAI, Role.PPPK]
 
-/** PMK (1, 2, 3). */
-export const PMK_ROLES: readonly RoleCode[] = [Role.SUPER_ADMIN, Role.PEGAWAI, Role.ADMIN_SATKER]
+/** PMK (1, 2; CR-404: Admin Satker tidak terlibat). */
+export const PMK_ROLES: readonly RoleCode[] = [Role.SUPER_ADMIN, Role.PEGAWAI]
 
 /** Status Layanan (1–7; role 8 tidak). Lingkup data ditegakkan backend. */
 export const STATUS_LAYANAN_ROLES: readonly RoleCode[] = [

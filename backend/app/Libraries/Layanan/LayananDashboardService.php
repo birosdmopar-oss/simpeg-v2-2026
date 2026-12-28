@@ -31,7 +31,7 @@ use CodeIgniter\Database\BaseConnection;
  * dengan tahap & petugas yang dihitung server. Lihat saja — tidak ada aksi tulis.
  *
  * Lingkup = `PegawaiScope::terapkanKeQuery` per cabang (role 1/4/5 semua, role 2/6/7 NIP sendiri, role 3 jalur daftar);
- * modul per role: 6 cuti + TB, 7 cuti + IB, lainnya keempatnya. Aturan tampilan memakai penyaji murni modul masing-masing
+ * modul per role: 3 dan 6 cuti, 7 cuti + IB, lainnya keempatnya (CR-404). Aturan tampilan memakai penyaji murni modul masing-masing
  * (CutiPenyaji, TampilanStudi, TampilanPmk) agar tahap & label sama dengan halaman modul. Aksi "Lihat detail" hanya bila
  * pemanggil punya route detail modul itu (role 4/5 tidak), dan untuk role 3 bila detail pegawainya terlihat (jalur detail).
  */
@@ -58,8 +58,8 @@ class LayananDashboardService
 
     private const CHUNK_EKSPOR = 500;
 
-    /** Modul yang dilihat role pegawai non-PNS (§6.10.1): PTT cuti + TB, PPPK cuti + IB. */
-    private const MODUL_ROLE = [Role::PTT => ['cuti', 'tb'], Role::PPPK => ['cuti', 'ib']];
+    /** Modul yang dilihat role tertentu (CR-404: Admin Satker tidak terlibat TB/IB/PMK; PPPK melihat IB lamanya). */
+    private const MODUL_ROLE = [Role::ADMIN_SATKER => ['cuti'], Role::PTT => ['cuti'], Role::PPPK => ['cuti', 'ib']];
 
     /** Role route detail modul (RoutesLayanan / RoutesLayananStudi). */
     private const ROLE_DETAIL = [

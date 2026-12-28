@@ -9,6 +9,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
+import { Role, type RoleCode } from '@/features/auth/types'
 import { pesanGalatUnduhan } from '@/features/dokumen/dokumen.service'
 import { useMuatDaftar } from '@/shared/composables/useMuatDaftar'
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
@@ -38,6 +39,12 @@ const JENIS_OPSI: SelectOption[] = [
   { value: 'ib', label: 'Izin Belajar' },
   { value: 'pmk', label: 'PMK' },
 ]
+/** Modul per role, sama dengan `LayananDashboardService::MODUL_ROLE` (CR-404); role lain melihat semuanya. */
+const JENIS_ROLE: Partial<Record<RoleCode, string[]>> = { [Role.ADMIN_SATKER]: ['cuti'], [Role.PTT]: ['cuti'], [Role.PPPK]: ['cuti', 'ib'] }
+const jenisOpsi = computed(() => {
+  const boleh = auth.role !== null ? JENIS_ROLE[auth.role] : undefined
+  return boleh ? JENIS_OPSI.filter((o) => boleh.includes(String(o.value))) : JENIS_OPSI
+})
 
 const filterUnit = computed(() => auth.role !== null && STATUS_LAYANAN_FILTER_UNIT_ROLES.includes(auth.role))
 
@@ -168,7 +175,7 @@ function onAction(key: string, row: LayananStatusItem): void {
             <div class="flex w-full flex-wrap items-end gap-2 sm:justify-end" data-testid="layanan-status-filter">
               <UiSelect v-if="filterUnit" v-model="idUnit" class="w-full sm:w-auto sm:min-w-[11.5rem] sm:flex-1" label="Unit" placeholder="Semua Unit" :options="unitOpsi" clearable />
               <UiSelect v-if="filterUnit" v-model="idSatker" class="w-full sm:w-auto sm:min-w-[11.5rem] sm:flex-1" label="Satker" :placeholder="idUnit ? 'Semua Satker' : 'Pilih Unit Dulu'" :options="satkerOpsi" :disabled="!idUnit" clearable />
-              <UiSelect v-model="jenis" class="w-full sm:w-auto sm:min-w-[13rem] sm:flex-1" label="Jenis Layanan" placeholder="Semua Jenis Layanan" :options="JENIS_OPSI" clearable />
+              <UiSelect v-model="jenis" class="w-full sm:w-auto sm:min-w-[13rem] sm:flex-1" label="Jenis Layanan" placeholder="Semua Jenis Layanan" :options="jenisOpsi" clearable />
               <UiSelect v-model="status" class="w-full sm:w-auto sm:min-w-[11rem] sm:flex-1" label="Status" placeholder="Semua Status" :options="STATUS_OPSI" clearable />
               <UiSearchInput v-model="search" class="sm:w-auto sm:min-w-[12.5rem] sm:flex-1" label="Cari pegawai" placeholder="Cari nama atau NIP" />
             </div>

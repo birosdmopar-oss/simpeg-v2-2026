@@ -252,6 +252,14 @@ describe('LayananStatusPage', () => {
     expect(options).toHaveBeenCalledWith('unit', undefined)
   })
 
+  it('CR-404: pilihan Jenis Admin Satker hanya Cuti', async () => {
+    server.balasan['get /layanan/status'] = daftar([])
+    const { wrapper } = await mountPage(Role.ADMIN_SATKER)
+    const pilihan = wrapper.get('[data-testid="layanan-status-filter"]').findAll('select').map((s) => s.findAll('option').map((o) => o.element.value).filter(Boolean))
+    expect(pilihan).toContainEqual(['cuti'])
+    expect(pilihan.flat()).not.toContain('tb')
+  })
+
   it('filter Jenis dan Status mengirim parameter ke server dan kembali ke halaman 1', async () => {
     server.balasan['get /layanan/status'] = daftar([])
     const { wrapper } = await mountPage()

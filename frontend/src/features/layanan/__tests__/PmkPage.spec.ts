@@ -139,12 +139,9 @@ describe('PmkPage — tab per role', () => {
     expect(svc.riwayat).not.toHaveBeenCalled()
   })
 
-  it('super admin (1) dan admin satker (3) — CR-306: Perlu Persetujuan, Monitoring; tanpa Riwayat PMK & Pengajuan Saya', async () => {
-    for (const role of [Role.SUPER_ADMIN, Role.ADMIN_SATKER]) {
-      const { wrapper } = await mountPage(role)
-      expect(labelTab(wrapper)).toEqual(['Perlu Persetujuan', 'Monitoring'])
-      wrapper.unmount()
-    }
+  it('super admin (1) — CR-306: Perlu Persetujuan, Monitoring; tanpa Riwayat PMK & Pengajuan Saya', async () => {
+    const { wrapper } = await mountPage(Role.SUPER_ADMIN)
+    expect(labelTab(wrapper)).toEqual(['Perlu Persetujuan', 'Monitoring'])
   })
 
   it('adalah_pic=false dari server menyembunyikan tab Perlu Persetujuan; true/unknown menampilkannya', async () => {
@@ -167,7 +164,7 @@ describe('PmkPage — tab per role', () => {
     expect(wrapper.find('[data-testid="pmk-tambah"]').exists()).toBe(true)
 
     svc.opsi.mockResolvedValue({ ...OPSI, can_create: false })
-    const { wrapper: w3 } = await mountPage(Role.ADMIN_SATKER, '?tab=admin')
+    const { wrapper: w3 } = await mountPage(Role.SUPER_ADMIN, '?tab=admin')
     expect(w3.find('[data-testid="pmk-tambah"]').exists()).toBe(false)
   })
 })
@@ -202,7 +199,7 @@ describe('PmkPage — menu ⋮ dari server', () => {
 
   it('tanpa hak: hanya Lihat detail', async () => {
     svc.list.mockImplementation(async (query) => daftar(query.mode, [baris(33)]))
-    const { wrapper } = await mountPage(Role.ADMIN_SATKER, '?tab=admin')
+    const { wrapper } = await mountPage(Role.SUPER_ADMIN, '?tab=admin')
 
     expect((await rowMenuActions(wrapper, 'pmk-actions-33')).map((a) => a.key)).toEqual(['detail'])
   })
@@ -583,7 +580,7 @@ describe('PmkPage — CR-306 gabung Riwayat PMK ke Monitoring + pemilih tampilan
     await flushPromises()
   }
 
-  it.each([Role.SUPER_ADMIN, Role.ADMIN_SATKER])('role %i: Monitoring punya pemilih Pengajuan | Riwayat SK; Riwayat SK memuat GET pmk & tersimpan di URL', async (role) => {
+  it.each([Role.SUPER_ADMIN])('role %i: Monitoring punya pemilih Pengajuan | Riwayat SK; Riwayat SK memuat GET pmk & tersimpan di URL', async (role) => {
     svc.riwayat.mockResolvedValue(RIWAYAT)
     const { wrapper, router } = await mountPage(role, '?tab=admin')
     const pemilih = wrapper.get('[data-testid="pmk-tampil"]')
@@ -624,7 +621,6 @@ describe('PmkPage — CR-306 gabung Riwayat PMK ke Monitoring + pemilih tampilan
   it.each([
     [Role.PEGAWAI, 'saya'],
     [Role.SUPER_ADMIN, 'admin'],
-    [Role.ADMIN_SATKER, 'admin'],
   ])('tautan lama ?tab=riwayat (role %i) → tab %s + tampil=riwayat, tanpa 404', async (role, tabSetara) => {
     svc.riwayat.mockResolvedValue(RIWAYAT)
     const { wrapper, router } = await mountPage(role, '?tab=riwayat')

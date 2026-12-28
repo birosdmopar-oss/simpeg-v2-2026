@@ -49,20 +49,19 @@ final class RiwayatPmkTest extends DatabaseTestCase
         $this->riwayat($b);
 
         $this->assertSame(1, (new RiwayatPmkService())->daftar($authA, ['nip' => $b])['total'], 'role 2 hanya diri sendiri');
-        $this->assertSame(1, (new RiwayatPmkService())->daftar($admin3, [])['total'], 'role 3 lingkup');
+        $this->assertSame(0, (new RiwayatPmkService())->daftar($admin3, [])['total'], 'role 3 tidak melihat riwayat pegawai lain (CR-404)');
         $this->assertSame(2, (new RiwayatPmkService())->daftar($su, [])['total']);
         $this->assertSame(1, (new RiwayatPmkService())->daftar($su, ['nip' => $b])['total']);
         $nama = $this->db->table('pegawai')->select('nama')->where('nip', $b)->get()->getRow('nama');
         $this->assertSame($nama, (new RiwayatPmkService())->daftar($su, ['nip' => $b])['items'][0]['nama'] ?? null, 'daftar memuat nama pegawai (CR-389)');
     }
 
-    /** CR-396 (U-49): cari nama atau NIP; lingkup role tetap membatasi hasilnya. */
-    public function testCariNamaAtauNipTetapDalamLingkup(): void
+    /** CR-396 (U-49): cari nama atau NIP; selain role 1 selalu riwayat sendiri. */
+    public function testCariNamaAtauNip(): void
     {
         $idSatker    = $this->buatSatker();
         [$a, $authA] = $this->aktorStudi(Role::PEGAWAI, [], $idSatker);
         [$b]         = $this->aktorStudi(Role::PEGAWAI, [], $this->buatSatker());
-        [, $admin3]  = $this->aktorStudi(Role::ADMIN_SATKER, [], $idSatker);
         [, $su]      = $this->aktorStudi(Role::SUPER_ADMIN);
         $this->db->table('pegawai')->where('nip', $a)->update(['nama' => 'Umi Cariwati']);
         $this->db->table('pegawai')->where('nip', $b)->update(['nama' => 'Umi Luarsatker']);
@@ -75,8 +74,6 @@ final class RiwayatPmkTest extends DatabaseTestCase
         $this->assertSame([$a], $nip($svc->daftar($su, ['search' => $a])), 'NIP');
         $this->assertSame(2, $svc->daftar($su, ['search' => 'Umi'])['total']);
         $this->assertSame(0, $svc->daftar($su, ['search' => '%'])['total'], 'karakter pola diperlakukan sebagai teks');
-        $this->assertSame([$a], $nip($svc->daftar($admin3, ['search' => 'Umi'])), 'role 3 hanya lingkupnya');
-        $this->assertSame(0, $svc->daftar($admin3, ['search' => $b])['total'], 'role 3 tidak menemukan pegawai luar lingkup');
         $this->assertSame([$a], $nip($svc->daftar($authA, ['search' => 'Luarsatker'])), 'role 2 selalu riwayat sendiri');
     }
 
@@ -100,27 +97,26 @@ final class RiwayatPmkTest extends DatabaseTestCase
 
     public function testUnduhArsipSkMengikutiHakLihatRiwayat(): void
     {
-        $idSatker       = $this->buatSatker();
-        [$nip, $auth]   = $this->aktorStudi(Role::PEGAWAI, [], $idSatker);
-        [, $lain]       = $this->aktorStudi(Role::PEGAWAI, [], $this->buatSatker());
-        [, $admin3]     = $this->aktorStudi(Role::ADMIN_SATKER, [], $idSatker);
-        [, $admin3Luar] = $this->aktorStudi(Role::ADMIN_SATKER, [], $this->buatSatker());
-        [, $su]         = $this->aktorStudi(Role::SUPER_ADMIN);
-        $id             = $this->riwayat($nip);
-        $idLain         = $this->riwayat($nip);
-        $svc            = new RiwayatPmkService();
-        $arsip          = $svc->tambahArsip($su, $id, $this->berkasPdf('sk-asli.pdf'));
-        $idArsip        = (int) $arsip[0]['id_attachment'];
-        $arsipLain      = $svc->tambahArsip($su, $idLain, $this->berkasPdf('sk-lain.pdf'));
+        $idSatker     = $this->buatSatker();
+        [$nip, $auth] = $this->aktorStudi(Role::PEGAWAI, [], $idSatker);
+        [, $lain]     = $this->aktorStudi(Role::PEGAWAI, [], $this->buatSatker());
+        [, $admin3]   = $this->aktorStudi(Role::ADMIN_SATKER, [], $idSatker);
+        [, $su]       = $this->aktorStudi(Role::SUPER_ADMIN);
+        $id           = $this->riwayat($nip);
+        $idLain       = $this->riwayat($nip);
+        $svc          = new RiwayatPmkService();
+        $arsip        = $svc->tambahArsip($su, $id, $this->berkasPdf('sk-asli.pdf'));
+        $idArsip      = (int) $arsip[0]['id_attachment'];
+        $arsipLain    = $svc->tambahArsip($su, $idLain, $this->berkasPdf('sk-lain.pdf'));
 
-        foreach ([$auth, $admin3, $su] as $pelihat) {
+        foreach ([$auth, $su] as $pelihat) {
             $hasil = $svc->unduhArsip($pelihat, $id, $idArsip);
             $this->assertSame('sk-asli.pdf', $hasil['lampiran']['display_name']);
             $this->assertNotSame('', $hasil['isi']);
             $this->assertArrayNotHasKey('path', $hasil['lampiran'], 'path internal tidak keluar');
         }
 
-        foreach ([$lain, $admin3Luar] as $tidakBerhak) {
+        foreach ([$lain, $admin3] as $tidakBerhak) {
             $this->assertSame(404, $this->kodeGalat(fn () => $svc->unduhArsip($tidakBerhak, $id, $idArsip)), 'riwayat tak terlihat → 404');
         }
 

@@ -94,13 +94,11 @@ final class LayananStatusEksporTest extends DatabaseTestCase
 
     /**
      * CR-160 (B-07): ekspor role 3 tidak lagi menjalankan cek akses detail per pegawai (hasilnya tidak dipakai kolom
-     * ekspor), jadi jumlah kueri tidak bertambah mengikuti jumlah pegawai; isi kolom PIC tetap terisi.
+     * ekspor), jadi jumlah kueri tidak bertambah mengikuti jumlah pegawai.
      */
     public function testEksporRole3JumlahKueriTidakMengikutiJumlahPegawai(): void
     {
         [$adminSatker] = $this->aktorStudi(Role::ADMIN_SATKER, [], $this->satker);
-        [$pic]         = $this->aktorStudi(Role::PEGAWAI, ['nama' => 'Petugas Tugas Belajar']);
-        $this->jadikanPic($pic, PetugasLayananService::JENIS_TB);
 
         $ekspor = function () use ($adminSatker): array {
             $kueri  = [];
@@ -121,7 +119,7 @@ final class LayananStatusEksporTest extends DatabaseTestCase
         };
 
         [$barisAwal, $kueriAwal] = $ekspor();
-        $this->assertCount(1 + 4, $barisAwal, 'header + cuti/TB/IB/PMK satu pegawai satker');
+        $this->assertCount(1 + 1, $barisAwal, 'header + cuti satu pegawai satker (CR-404)');
 
         for ($i = 0; $i < 4; $i++) {
             [$nip] = $this->aktorStudi(Role::PEGAWAI, [], $this->satker);
@@ -130,15 +128,10 @@ final class LayananStatusEksporTest extends DatabaseTestCase
         }
 
         [$baris, $kueri] = $ekspor();
-        $this->assertCount(1 + 4 + 8, $baris);
+        $this->assertCount(1 + 1 + 4, $baris);
         $this->assertSame($kueriAwal, $kueri, 'jumlah kueri sama walau pegawai bertambah (tanpa N+1 cek akses detail)');
 
-        $tb = array_values(array_filter($baris, static fn (array $b): bool => ($b[3] ?? '') === 'Tugas Belajar'));
-        $this->assertCount(5, $tb);
-
-        foreach ($tb as $b) {
-            $this->assertStringStartsWith('PIC: Petugas Tugas Belajar', $b[7]);
-        }
+        $this->assertNotContains('Tugas Belajar', array_column($baris, 3), 'CR-404: Tugas Belajar bukan urusan Admin Satker');
     }
 
     /**
@@ -196,7 +189,7 @@ final class LayananStatusEksporTest extends DatabaseTestCase
 
         $this->assertStringContainsString($this->dalam, $csv3);
         $this->assertStringNotContainsString($this->luar, $csv3, 'lingkup role 3 dipaksa server');
-        $this->assertSame(4, substr_count($csv3, '=""' . $this->dalam . '""'), 'empat jenis layanan milik NIP dalam lingkup');
+        $this->assertSame(1, substr_count($csv3, '=""' . $this->dalam . '""'), 'cuti milik NIP dalam lingkup (CR-404)');
 
         $csv2 = $this->sebagai($this->dalam)->get('api/v1/layanan/status/ekspor?format=csv&id_satker=' . $this->buatSatker())->response()->getBody();
         $this->assertStringNotContainsString($this->luar, $csv2, 'role 2 hanya data sendiri');
@@ -211,7 +204,8 @@ final class LayananStatusEksporTest extends DatabaseTestCase
         $this->sisipStudi('ib', $ptt);
 
         $csv = $this->sebagai($ptt)->get('api/v1/layanan/status/ekspor?format=csv')->response()->getBody();
-        $this->assertStringContainsString('Tugas Belajar', $csv);
+        $this->assertStringContainsString($ptt, $csv);
+        $this->assertStringNotContainsString('Tugas Belajar', $csv);
         $this->assertStringNotContainsString('Izin Belajar', $csv);
 
         [$pimpinan] = $this->aktorStudi(Role::PIMPINAN);

@@ -60,21 +60,12 @@ final class PmkRoleTest extends DatabaseTestCase
     }
 
     #[DataProvider('routePmk')]
-    public function testRole4Sampai8Ditolak403DiSetiapEndpoint(string $method, string $path): void
+    public function testRole3Sampai8Ditolak403DiSetiapEndpoint(string $method, string $path): void
     {
-        foreach ([Role::ADMIN_VIEW_ESELON1, Role::MENTERI, Role::PTT, Role::PPPK, Role::PIMPINAN] as $role) {
+        foreach ([Role::ADMIN_SATKER, Role::ADMIN_VIEW_ESELON1, Role::MENTERI, Role::PTT, Role::PPPK, Role::PIMPINAN] as $role) {
             [$nip] = $this->aktorStudi($role);
             $this->sebagai($nip)->call($method, $path)->assertStatus(403);
         }
-    }
-
-    public function testRole3TidakBisaMengajukan(): void
-    {
-        [$nip] = $this->aktorStudi(Role::ADMIN_SATKER);
-        [$pns] = $this->aktorStudi(Role::PEGAWAI);
-
-        $this->sebagai($nip)->post('api/v1/pmk/pengajuan', ['nip' => $pns, 'jenis_pmk' => 'Swasta'])->assertStatus(403);
-        $this->sebagai($nip)->get('api/v1/pmk/pengajuan')->assertStatus(200);
     }
 
     public function testHitungMker(): void

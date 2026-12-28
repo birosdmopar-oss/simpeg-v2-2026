@@ -68,9 +68,9 @@ final class TbRoleTest extends DatabaseTestCase
     }
 
     #[DataProvider('routeTb')]
-    public function testRole7Ditolak403DiSetiapEndpoint(string $method, string $path): void
+    public function testRoleSelainPengajuDitolak403DiSetiapEndpoint(string $method, string $path): void
     {
-        foreach ([Role::PPPK, Role::ADMIN_VIEW_ESELON1, Role::MENTERI, Role::PIMPINAN] as $role) {
+        foreach ([Role::ADMIN_SATKER, Role::PTT, Role::PPPK, Role::ADMIN_VIEW_ESELON1, Role::MENTERI, Role::PIMPINAN] as $role) {
             [$nip] = $this->aktorStudi($role);
             $res   = $this->sebagai($nip, $role)->call($method, $path);
 

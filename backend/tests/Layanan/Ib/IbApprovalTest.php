@@ -52,7 +52,7 @@ final class IbApprovalTest extends DatabaseTestCase
         $this->notif = new NotifikasiRekam();
         Services::injectMock('notifikasiLayanan', $this->notif);
 
-        [$this->nip, $this->pemohon] = $this->aktorStudi(Role::PPPK, ['id_jenis_pegawai' => 6]);
+        [$this->nip, $this->pemohon] = $this->aktorStudi(Role::PEGAWAI);
         [$picNip, $this->pic]        = $this->aktorStudi(Role::PEGAWAI, [], $this->buatSatker());
         $this->jadikanPic($picNip, PetugasLayananService::JENIS_IB);
         $this->siapkanKabiroUji();

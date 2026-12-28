@@ -49,7 +49,7 @@ final class LayananTanpaTiketTest extends DatabaseTestCase
         Services::injectMock('notifikasiLayanan', new NotifikasiService($this->db, static fn (int $id): bool => true));
 
         foreach ([PetugasLayananService::JENIS_TB => 'picTb', PetugasLayananService::JENIS_IB => 'picIb', PetugasLayananService::JENIS_PMK => 'picPmk'] as $jenis => $prop) {
-            [$nip, $this->{$prop}] = $this->aktorStudi(Role::ADMIN_SATKER, [], $this->buatSatker());
+            [$nip, $this->{$prop}] = $this->aktorStudi(Role::PEGAWAI, [], $this->buatSatker());
             $this->jadikanPic($nip, $jenis);
         }
     }
@@ -138,7 +138,7 @@ final class LayananTanpaTiketTest extends DatabaseTestCase
 
     private function ajukanIb(): int
     {
-        [, $pemohon] = $this->aktorStudi(Role::PPPK, ['id_jenis_pegawai' => 6]);
+        [, $pemohon] = $this->aktorStudi(Role::PEGAWAI);
 
         return (int) (new IbService())->tambah($pemohon, $this->isianStudi(), $this->berkasSemuaSlot(AturanStudi::JENIS_IB))['id_riwayat_ib'];
     }

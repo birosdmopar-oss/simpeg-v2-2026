@@ -55,7 +55,7 @@ const role = computed(() => auth.role)
 const tabs = computed(() => [
   ...(role.value === Role.PEGAWAI ? [{ value: 'saya', label: 'Pengajuan Saya' }] : []),
   ...(adalahPic.value === false ? [] : [{ value: 'pic', label: 'Perlu Persetujuan' }]),
-  ...(role.value === Role.SUPER_ADMIN || role.value === Role.ADMIN_SATKER ? [{ value: 'admin', label: 'Monitoring' }] : []),
+  ...(role.value === Role.SUPER_ADMIN ? [{ value: 'admin', label: 'Monitoring' }] : []),
 ])
 
 /** CR-306: tab yang punya pemilih tampilan Pengajuan | Riwayat SK. */

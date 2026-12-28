@@ -45,15 +45,14 @@ class RiwayatPmkService extends DasarPmkService
     protected function bolehLihat(AuthContext $auth, array $row): bool
     {
         return match (true) {
-            $auth->role() === Role::SUPER_ADMIN                                                             => true,
-            $this->pemilik($auth, $row)                                                                     => true,
-            $auth->role() === Role::ADMIN_SATKER && $this->scope()->bolehLihat($auth, (string) $row['nip']) => true,
-            default                                                                                         => false,
+            $auth->role() === Role::SUPER_ADMIN => true,
+            $this->pemilik($auth, $row)         => true,
+            default                             => false,
         };
     }
 
     /**
-     * @param array<string, mixed> $filter `nip`, `search` (nama atau NIP, CR-396 U-49; hanya role 1/3, di dalam lingkupnya), `page`, `per_page`
+     * @param array<string, mixed> $filter `nip`, `search` (nama atau NIP, CR-396 U-49; hanya role 1), `page`, `per_page`
      *
      * @return array{items: list<array<string, mixed>>, total: int, page: int, per_page: int, can_edit: bool}
      */
@@ -66,13 +65,9 @@ class RiwayatPmkService extends DasarPmkService
         $db      = $this->koneksi();
         $builder = $db->table($t)->join('pegawai', "pegawai.nip = {$t}.nip", 'left');
 
-        if ($auth->role() === Role::PEGAWAI) {
+        if ($auth->role() !== Role::SUPER_ADMIN) {
             $builder->where("{$t}.nip", (string) $auth->nip() !== '' ? (string) $auth->nip() : '__tanpa_nip__');
         } else {
-            if ($auth->role() === Role::ADMIN_SATKER) {
-                $this->scope()->terapkanKeQuery($builder, $auth, "{$t}.nip");
-            }
-
             if ($query->filled('nip')) {
                 $builder->where("{$t}.nip", $query->string('nip'));
             }

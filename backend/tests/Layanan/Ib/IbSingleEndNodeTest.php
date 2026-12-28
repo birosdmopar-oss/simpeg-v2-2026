@@ -43,7 +43,7 @@ final class IbSingleEndNodeTest extends DatabaseTestCase
 
     public function testSemuaJalurBerakhirDiStatusFinal(): void
     {
-        [$nip, $pemohon] = $this->aktorStudi(Role::PPPK, ['id_jenis_pegawai' => 6], $this->buatSatker());
+        [$nip, $pemohon] = $this->aktorStudi(Role::PEGAWAI, [], $this->buatSatker());
         [, $su]          = $this->aktorStudi(Role::SUPER_ADMIN);
         [$picNip, $pic]  = $this->aktorStudi(Role::PEGAWAI, [], $this->buatSatker());
         $this->jadikanPic($picNip, PetugasLayananService::JENIS_IB);

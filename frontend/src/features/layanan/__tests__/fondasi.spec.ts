@@ -31,15 +31,15 @@ describe('roles.ts — matriks menu PRD §6.11.2', () => {
     expect(menu(CUTI_ADMIN_ROLES)).toEqual([1, 3])
   })
 
-  it('TB tanpa role 7, IB tanpa role 6', () => {
-    expect(menu(TB_ROLES)).toEqual([1, 2, 3, 6])
-    expect(menu(IB_ROLES)).toEqual([1, 2, 3, 7])
+  it('CR-404: TB 1,2; IB 1,2,7 (Admin Satker dan PTT tidak terlibat)', () => {
+    expect(menu(TB_ROLES)).toEqual([1, 2])
+    expect(menu(IB_ROLES)).toEqual([1, 2, 7])
     expect(TB_ROLES).not.toContain(Role.PPPK)
     expect(IB_ROLES).not.toContain(Role.PTT)
   })
 
-  it('PMK 1,2,3; Status Layanan 1–7; PIC hanya 1', () => {
-    expect(menu(PMK_ROLES)).toEqual([1, 2, 3])
+  it('PMK 1,2; Status Layanan 1–7; PIC hanya 1', () => {
+    expect(menu(PMK_ROLES)).toEqual([1, 2])
     expect(menu(STATUS_LAYANAN_ROLES)).toEqual([1, 2, 3, 4, 5, 6, 7])
     expect(menu(PETUGAS_LAYANAN_ROLES)).toEqual([1])
   })

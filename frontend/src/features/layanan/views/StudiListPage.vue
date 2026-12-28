@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Daftar Tugas Belajar / Izin Belajar (berparameter `jenis`; PRD Fase 4 §6.7–6.8). Tab Saya (pegawai/PTT/PPPK), Perlu
+ * Daftar Tugas Belajar / Izin Belajar (berparameter `jenis`; PRD Fase 4 §6.7–6.8). Tab Saya (pegawai/PPPK), Perlu
  * Persetujuan (hanya bila server memberi `adalah_pic` = true), dan Monitoring (role 1/3). Tombol Ajukan hanya bila
  * `can_create` dari respons daftar. Item ⋮ dari `aksi {}` server; Hapus lewat ConfirmDialog. Halaman daftar ber-tabel
  * memakai pola gulir CR-069/CR-070.
@@ -41,8 +41,8 @@ const auth = useAuthStore()
 const PER_PAGE = 20
 
 const crumbs = [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Layanan' }, { label: cfg.judul }]
-const admin = computed(() => auth.role === Role.SUPER_ADMIN || auth.role === Role.ADMIN_SATKER)
-const pegawai = computed(() => auth.role === Role.PEGAWAI || auth.role === Role.PTT || auth.role === Role.PPPK)
+const admin = computed(() => auth.role === Role.SUPER_ADMIN)
+const pegawai = computed(() => auth.role === Role.PEGAWAI || auth.role === Role.PPPK)
 
 const opsi = ref<StudiOpsi | null>(null)
 const tab = ref<ModeStudi>(admin.value ? 'admin' : 'saya')

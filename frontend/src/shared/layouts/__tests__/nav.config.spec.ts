@@ -385,30 +385,30 @@ describe('buildNav — `rilis` & `NavChild.roles` (F5-18, PRD Fase 5A §7.8.2)',
 })
 
 describe('buildNav — grup Layanan Fase 4 per role (PRD Fase 4 §6.11.2, AC-11.5)', () => {
-  const layanan = (role: RoleCode | null, phase?: number) =>
-    buildNav(role, phase)
+  const layanan = (role: RoleCode | null, phase?: number, termasukTersembunyi = false) =>
+    buildNav(role, phase, null, termasukTersembunyi)
       .flatMap((g) => g.items)
       .find((i) => i.key === 'layanan')
 
   const anak = (role: RoleCode) => layanan(role)?.children?.map((c) => c.label)
 
   it.each([
-    [Role.SUPER_ADMIN, ['Cuti', 'Saldo Cuti', 'Tugas Belajar', 'Izin Belajar', 'Peninjauan Masa Kerja', 'Status Layanan']],
-    [Role.PEGAWAI, ['Cuti', 'Tugas Belajar', 'Izin Belajar', 'Peninjauan Masa Kerja', 'Status Layanan']],
-    [Role.ADMIN_SATKER, ['Cuti', 'Saldo Cuti', 'Tugas Belajar', 'Izin Belajar', 'Peninjauan Masa Kerja', 'Status Layanan']],
+    [Role.SUPER_ADMIN, ['Cuti', 'Saldo Cuti', 'Tugas Belajar', 'Peninjauan Masa Kerja', 'Status Layanan']],
+    [Role.PEGAWAI, ['Cuti', 'Tugas Belajar', 'Peninjauan Masa Kerja', 'Status Layanan']],
+    [Role.ADMIN_SATKER, ['Cuti', 'Saldo Cuti', 'Status Layanan']],
     [Role.ADMIN_VIEW_ESELON1, ['Status Layanan']],
     [Role.MENTERI, ['Status Layanan']],
-    [Role.PTT, ['Cuti', 'Tugas Belajar', 'Status Layanan']],
-    [Role.PPPK, ['Cuti', 'Izin Belajar', 'Status Layanan']],
+    [Role.PTT, ['Cuti', 'Status Layanan']],
+    [Role.PPPK, ['Cuti', 'Status Layanan']],
   ])('role %i melihat anak Layanan %j', (role, harapan) => {
     expect(anak(role)).toEqual(harapan)
   })
 
-  it('role 8 dan tanpa role tidak melihat grup Layanan; Tugas Belajar tanpa role 7, Izin Belajar tanpa role 6', () => {
+  it('role 8 dan tanpa role tidak melihat grup Layanan; CR-404: Izin Belajar tersembunyi untuk semua role tetapi tetap terdaftar', () => {
     expect(layanan(Role.PIMPINAN)).toBeUndefined()
     expect(layanan(null)).toBeUndefined()
-    expect(anak(Role.PPPK)).not.toContain('Tugas Belajar')
-    expect(anak(Role.PTT)).not.toContain('Izin Belajar')
+    for (const role of Object.values(Role)) expect(anak(role) ?? [], `role ${role}`).not.toContain('Izin Belajar')
+    expect(layanan(Role.PEGAWAI, undefined, true)?.children?.map((c) => c.label)).toContain('Izin Belajar')
   })
 
   it('tujuan menu = path route layanan', () => {
@@ -416,7 +416,6 @@ describe('buildNav — grup Layanan Fase 4 per role (PRD Fase 4 §6.11.2, AC-11.
       '/layanan/cuti',
       '/layanan/cuti/saldo',
       '/layanan/tb',
-      '/layanan/ib',
       '/layanan/pmk',
       '/layanan/status',
     ])
@@ -429,7 +428,7 @@ describe('buildNav — grup Layanan Fase 4 per role (PRD Fase 4 §6.11.2, AC-11.
   it('anak menu sama dengan role route (menu tidak menjanjikan halaman yang ditolak guard)', async () => {
     const { layananRoutes } = await import('@/features/layanan/routes.layanan')
     const roleRute = (path: string) => layananRoutes.find((r) => r.path === path)?.meta?.roles
-    for (const c of layanan(Role.SUPER_ADMIN)?.children ?? []) {
+    for (const c of layanan(Role.SUPER_ADMIN, undefined, true)?.children ?? []) {
       expect(c.roles, c.key).toEqual(roleRute(c.to as string))
     }
   })

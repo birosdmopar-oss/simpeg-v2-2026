@@ -113,6 +113,8 @@ export interface NavChild {
   roles?: readonly RoleCode[]
   /** CR-240: angka hitung kecil di kanan label submenu (`UiCountBadge`), mis. jumlah Butuh Approval. */
   badge?: number
+  /** CR-404: submenu tetap terdaftar tetapi tidak dirender (arti sama dengan `NavItem.hidden`). */
+  hidden?: true
 }
 
 export interface NavItem {
@@ -208,7 +210,7 @@ const NAV: NavGroup[] = [
           { key: 'layanan-cuti', label: 'Cuti', to: '/layanan/cuti', roles: CUTI_ROLES },
           { key: 'layanan-cuti-saldo', label: 'Saldo Cuti', to: '/layanan/cuti/saldo', roles: CUTI_ADMIN_ROLES },
           { key: 'layanan-tb', label: 'Tugas Belajar', to: '/layanan/tb', roles: TB_ROLES },
-          { key: 'layanan-ib', label: 'Izin Belajar', to: '/layanan/ib', roles: IB_ROLES },
+          { key: 'layanan-ib', label: 'Izin Belajar', to: '/layanan/ib', roles: IB_ROLES, hidden: true },
           { key: 'layanan-pmk', label: 'Peninjauan Masa Kerja', to: '/layanan/pmk', roles: PMK_ROLES },
           { key: 'layanan-status', label: 'Status Layanan', to: '/layanan/status', roles: STATUS_LAYANAN_ROLES },
           // CR-302: Petugas Approval Cuti dan Petugas Layanan pindah ke Pengaturan → Petugas.
@@ -398,9 +400,9 @@ const bolehRole = (roles: readonly RoleCode[] | undefined, role: RoleCode | null
  * Submenu yang boleh dilihat `role`; item ber-anak yang semua anaknya tersaring → null (dibuang). CR-135: item tanpa `to`
  * dan tanpa anak yang lolos (placeholder tanpa halaman, mis. E-Kinerja/E-Talenta) juga dibuang — tidak ada menu mati.
  */
-function saringAnak(item: NavItem, role: RoleCode | null): NavItem | null {
+function saringAnak(item: NavItem, role: RoleCode | null, termasukTersembunyi: boolean): NavItem | null {
   if (!item.children || item.children.length === 0) return item.to !== undefined ? item : null
-  const children = item.children.filter((c) => bolehRole(c.roles, role))
+  const children = item.children.filter((c) => bolehRole(c.roles, role) && (termasukTersembunyi || c.hidden !== true))
   return children.length > 0 ? { ...item, children } : null
 }
 
@@ -423,7 +425,7 @@ export function buildNav(
       .filter((item) => !item.nipAkun || Boolean(nip))
       // `nipAkun` diberi tujuan sebelum `saringAnak`, karena item tanpa `to` dan tanpa anak dibuang di sana.
       .map((item) => (item.nipAkun && nip ? { ...item, to: { name: 'pegawai-detail', params: { nip } } } : item))
-      .map((item) => saringAnak(item, role))
+      .map((item) => saringAnak(item, role, termasukTersembunyi))
       .filter((item): item is NavItem => item !== null),
   })).filter((group) => group.items.length > 0)
 }

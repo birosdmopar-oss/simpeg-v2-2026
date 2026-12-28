@@ -31,11 +31,6 @@ const KOLOM_TETAP = ['id_jenjang_pendidikan', 'institusi_pendidikan', 'jurusan_p
 
 const auth = useAuthStore()
 const admin = computed(() => auth.role === Role.SUPER_ADMIN)
-/**
- * Role 1 dan 3 mengajukan untuk pegawai lain (kontrak `POST tb|ib`: role 3 `nip` dalam lingkup). CR-389: dulu pemilih
- * pegawai hanya tampil untuk role 1, sehingga Simpan Admin Satker ditolak tanpa pesan yang terlihat.
- */
-const memilihPegawai = computed(() => admin.value || auth.role === Role.ADMIN_SATKER)
 const edit = computed(() => props.row !== null)
 const sk = computed(() => kolomSkStudi(props.cfg.jenis))
 
@@ -153,7 +148,7 @@ watch(
     memuat.value = false
     if (!open) return
     reset()
-    await muatOpsi(props.row && memilihPegawai.value ? props.row.nip : undefined)
+    await muatOpsi(props.row && admin.value ? props.row.nip : undefined)
   },
   { immediate: true },
 )
@@ -181,7 +176,7 @@ function payload(): StudiIsian {
     tembusan: isian.tembusan,
     keterangan: isian.keterangan,
   }
-  if (memilihPegawai.value && !edit.value) data.nip = isian.nip.trim()
+  if (admin.value && !edit.value) data.nip = isian.nip.trim()
   if (admin.value) {
     if (tampilStatus.value) data.status = isian.status
     if (tampilSk.value) {
@@ -198,7 +193,7 @@ function payload(): StudiIsian {
 
 /** Kolom yang isiannya sedang tampil; galat kolom lain naik ke pesan umum supaya tidak hilang (CR-389, U-24). */
 function kolomTampil(): string[] {
-  const pegawai = memilihPegawai.value && !edit.value ? ['nip'] : []
+  const pegawai = admin.value && !edit.value ? ['nip'] : []
   if (!opsi.value || !(opsi.value.can_create || edit.value)) return pegawai
   return [...pegawai, ...KOLOM_TETAP, ...(tampilStatus.value ? ['status'] : []), ...(tampilSk.value ? Object.values(sk.value) : []), ...opsi.value.slot_berkas.map((s) => s.tag)]
 }
@@ -239,12 +234,12 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
     :testid="`${cfg.testid}-form-dialog`"
     @update:open="(v) => (v ? emit('update:open', true) : tutup())"
   >
-    <UiContentSkeleton v-if="memuat && !(memilihPegawai && !edit)" varian="form" class="py-6" :data-testid="`${cfg.testid}-form-memuat`" />
+    <UiContentSkeleton v-if="memuat && !(admin && !edit)" varian="form" class="py-6" :data-testid="`${cfg.testid}-form-memuat`" />
 
     <form v-else :id="`${cfg.testid}-form`" :class="FORM_GRID_CLASS" novalidate :data-testid="`${cfg.testid}-form`" @submit.prevent="simpan">
       <p v-if="umum" role="alert" :class="FORM_ALERT_CLASS" :data-testid="`${cfg.testid}-form-error`">{{ umum }}</p>
 
-      <PegawaiPicker v-if="memilihPegawai && !edit" :class="tampilStatus && opsi && (opsi.can_create || edit) ? '' : FORM_WIDE_CLASS" :nip="isian.nip" :error="errors.nip" @pilih="onPilihPegawai" />
+      <PegawaiPicker v-if="admin && !edit" :class="tampilStatus && opsi && (opsi.can_create || edit) ? '' : FORM_WIDE_CLASS" :nip="isian.nip" :error="errors.nip" @pilih="onPilihPegawai" />
       <UiSelect v-if="tampilStatus && opsi && (opsi.can_create || edit)" v-model="isian.status" label="Status Awal" :options="STATUS_OPSI" :state="state('status')" :help-text="pesan('status')" />
       <UiNotice v-if="opsi && !opsi.can_create && !edit" appearance="v5" tone="warning" :class="FORM_WIDE_CLASS">Pengajuan {{ cfg.judul }} tidak dapat dibuat untuk pegawai ini.</UiNotice>
 
