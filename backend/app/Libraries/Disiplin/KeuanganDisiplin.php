@@ -80,7 +80,9 @@ final class KeuanganDisiplin extends LayananDisiplin
 
             if ($r['keuangan_selesai_at'] !== null && is_string($r['periode_realisasi'])) {
                 $kpi['tepat_periode']['total']++;
-                $kpi['tepat_periode']['tepat'] += is_string($r['periode_seharusnya']) && $r['periode_realisasi'] <= $r['periode_seharusnya'] ? 1 : 0;
+                // CR-411: realisasi lebih awal dari bulan efektif bukan "tepat periode" (selisih periode, K-58 butir H).
+                $kpi['tepat_periode']['tepat'] += is_string($r['periode_seharusnya'])
+                    && ! PenyampaianPenutupan::selisihPeriode($r['periode_realisasi'], $r['periode_seharusnya'], substr((string) $r['tgl_efektif'], 0, 7)) ? 1 : 0;
             }
         }
 

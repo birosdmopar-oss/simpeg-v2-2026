@@ -8,6 +8,9 @@
  *   Mencatat pengajuan oleh PIC dan menandai tanpa upaya tidak dapat dibatalkan → ConfirmDialog (AGENTS.md §1.6).
  * - CR-409 (prinsip peringatan, butir G dan I): PIC tetap dapat mencatat pengajuan sesudah batas P07 atau untuk jenis tanpa hak
  *   upaya (dengan peringatan); urutan tanggal tidak dibatasi pemilih tanggal (`min`) — peringatan server di ringkasan panel.
+ * - CR-411: "Tandai tidak ada upaya" juga tersedia selama masa upaya berjalan (penyisiran 1, dengan peringatan); pemutus pada baris
+ *   upaya dapat disesuaikan PIC sesuai dokumen (asumsi 1 CR-409 diubah); tanggal efektif ditetapkan di dialog selesaikan
+ *   (terisi hasil hitungan, dapat diubah dengan alasan — K-58 butir F).
  */
 import { computed, ref, watch } from 'vue'
 
@@ -69,12 +72,27 @@ const namaBerkas = (kode: string) => props.dokumen.find((d) => d.kode === kode)?
 
 // Teks
 const nomorPutusan = ref('')
+const pemutus = ref('')
 watch(
-  () => props.upaya?.nomor_putusan,
-  (v) => {
-    nomorPutusan.value = v ?? ''
+  () => [props.upaya?.nomor_putusan, props.upaya?.pemutus],
+  () => {
+    nomorPutusan.value = props.upaya?.nomor_putusan ?? ''
+    pemutus.value = props.upaya?.pemutus ?? ''
   },
   { immediate: true },
+)
+function simpanPemutus(): void {
+  // Pemutus wajib (BE 422 bila kosong); kosong dikembalikan ke nilai tersimpan tanpa mengirim.
+  if (pemutus.value.trim() === '') {
+    pemutus.value = props.upaya?.pemutus ?? ''
+    return
+  }
+  simpanTeks('upaya_pemutus', pemutus.value, props.upaya?.pemutus)
+}
+const deskripsiTanpa = computed(() =>
+  keadaan.value === 'menunggu'
+    ? `Masa ${labelJenisUpaya(py.value.jenis_upaya).toLowerCase()} masih berjalan sampai ${formatTanggal(py.value.batas_upaya)}. Tandai hanya bila terlapor menyatakan tidak mengajukan (sesuai dokumen); upaya yang masuk kemudian dalam batas ditangani lewat koreksi/pemulihan.`
+    : 'Keputusan ditandai tanpa upaya administratif; tanggal efektif dapat langsung ditetapkan sesuai rencana.',
 )
 function simpanTeks(kolom: string, nilai: string, lama: string | null | undefined): void {
   if (nilai.trim() === (lama ?? '').trim()) return
@@ -179,9 +197,20 @@ const st = (kolom: string) => (props.galat[kolom] ? 'error' : 'default')
             {{ labelJenisUpaya(upaya.jenis) }} dicatat {{ upaya.dicatat_peran === 'terlapor' ? 'terlapor' : 'PIC Disiplin' }} · PP 79/2021
           </p>
           <dl class="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-            <div>
-              <dt class="text-slate-500">Diajukan kepada</dt>
-              <dd class="font-medium text-slate-900">{{ upaya.pemutus ?? '—' }}</dd>
+            <div class="sm:col-span-2">
+              <dt class="sr-only">Diajukan kepada</dt>
+              <dd>
+                <UiTextField
+                  v-model="pemutus"
+                  label="Diajukan kepada"
+                  :max-chars="255"
+                  required
+                  :state="st('upaya_pemutus')"
+                  :help-text="galat.upaya_pemutus ?? 'Sesuaikan dengan pejabat yang dituju pada surat pengajuan bila berbeda.'"
+                  data-testid="disiplin-py-pemutus"
+                  @blur="simpanPemutus"
+                />
+              </dd>
             </div>
             <div>
               <dt class="text-slate-500">Tanggal pengajuan</dt>
@@ -277,9 +306,15 @@ const st = (kolom: string) => (props.galat[kolom] ? 'error' : 'default')
 
       <template v-else-if="keadaan === 'menunggu'">
         <UiNotice tone="info" data-testid="disiplin-py-menunggu">
-          Masa {{ labelJenisUpaya(py.jenis_upaya).toLowerCase() }} berjalan sampai {{ formatTanggal(py.batas_upaya) }}. Tanggal efektif dapat
-          ditetapkan sesudah masa itu berakhir, atau sesudah putusan atas pengajuan dicatat.
+          Masa {{ labelJenisUpaya(py.jenis_upaya).toLowerCase() }} berjalan sampai {{ formatTanggal(py.batas_upaya) }}. Tanggal efektif sebaiknya
+          ditetapkan sesudah masa itu berakhir atau sesudah putusan atas pengajuan dicatat; bila ditetapkan lebih awal sesuai dokumen, tampil
+          peringatan dan upaya yang masuk kemudian dalam batas ditangani lewat koreksi/pemulihan.
         </UiNotice>
+        <div>
+          <UiButton variant="secondary" appearance="outline" :disabled="menyimpan" data-testid="disiplin-py-tanpa-upaya" @click="konfirmasiTanpa = true">
+            Tandai tidak ada upaya administratif
+          </UiButton>
+        </div>
       </template>
       <template v-else-if="keadaan === 'tanpa_upaya'">
         <UiNotice tone="info">Jenis hukuman ini tanpa upaya administratif.</UiNotice>
@@ -328,7 +363,6 @@ const st = (kolom: string) => (props.galat[kolom] ? 'error' : 'default')
           </div>
         </div>
       </div>
-      <UiNotice v-if="galat.batas_upaya" tone="warning" data-testid="disiplin-py-galat-batas">{{ galat.batas_upaya }}</UiNotice>
     </template>
 
     <ConfirmDialog
@@ -341,7 +375,7 @@ const st = (kolom: string) => (props.galat[kolom] ? 'error' : 'default')
     <ConfirmDialog
       v-model:open="konfirmasiTanpa"
       title="Tandai tidak ada upaya administratif?"
-      description="Keputusan ditandai tanpa upaya administratif; tanggal efektif dapat langsung ditetapkan sesuai rencana."
+      :description="deskripsiTanpa"
       confirm-label="Ya, tandai"
       @confirm="tandaiTanpa"
     />

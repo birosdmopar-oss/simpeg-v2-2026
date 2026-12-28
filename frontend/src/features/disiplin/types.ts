@@ -311,7 +311,11 @@ export interface Penyampaian {
   masa_upaya_lewat: boolean | null
   tanpa_upaya: boolean
   rencana_efektif: string | null
+  /** CR-411 (K-58 butir F): tanggal efektif hasil hitungan (fase `masa`/`selesai`); isian awal "Tetapkan tanggal efektif". */
+  efektif_hitungan?: string | null
   tgl_efektif: string | null
+  /** CR-411 (DBV-513): alasan bila tanggal efektif yang ditetapkan berbeda dari hitungan. */
+  alasan_tgl_efektif?: string | null
   tgl_akhir: string | null
   blokir: Blokir[]
   diubah_pada: string | null
@@ -371,7 +375,15 @@ export interface Penutupan extends Record<CekPenutupan, boolean> {
     nomor_keputusan: string | null
     riwayat: { id: number; jenis_hukdis: string | null; tmtsk: string | null; akhir_hukdis: string | null; no_sk: string | null; status: number } | null
     berdampak_keuangan: boolean
-    realisasi_keuangan: { periode: string | null; nilai_potongan: string | null } | null
+    realisasi_keuangan: {
+      periode: string | null
+      nilai_potongan: string | null
+      /** CR-411 (K-58 butir H): periode seharusnya, selisih (terlambat/sebelum bulan efektif) dan alasannya. */
+      seharusnya?: string | null
+      sebelum_efektif?: boolean
+      selisih?: boolean
+      alasan_selisih?: string | null
+    } | null
     blokir: Blokir[]
     jumlah_dokumen: number
   }

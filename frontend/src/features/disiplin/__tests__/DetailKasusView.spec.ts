@@ -93,7 +93,7 @@ describe('AC-D04.2 selesaikan tahap', () => {
     svc.selesaikan.mockResolvedValue(detailKasus({ kasus: { tahap: 2 } }))
     tombol('Ya, selesaikan')!.click()
     await flushPromises()
-    expect(svc.selesaikan).toHaveBeenCalledWith(7, 1)
+    expect(svc.selesaikan).toHaveBeenCalledWith(7, 1, {})
     expect(q('[data-testid="disiplin-panel-tahap"]')!.textContent).toContain('Tahap 2 · Verifikasi')
   })
 

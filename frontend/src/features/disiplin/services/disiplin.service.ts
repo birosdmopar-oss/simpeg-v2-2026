@@ -150,8 +150,9 @@ export const disiplinService = {
     return data
   },
 
-  async selesaikan(id: number, tahap: number): Promise<DetailKasus> {
-    const { data } = await api.post<DetailKasus>(`${BASIS_DISIPLIN}/kasus/${id}/selesaikan`, { tahap })
+  /** `ekstra` (CR-411): Tahap 6 fase `masa` mengirim `tgl_efektif` + `alasan_tgl_efektif` ("Tetapkan tanggal efektif"). */
+  async selesaikan(id: number, tahap: number, ekstra: Record<string, unknown> = {}): Promise<DetailKasus> {
+    const { data } = await api.post<DetailKasus>(`${BASIS_DISIPLIN}/kasus/${id}/selesaikan`, { ...ekstra, tahap })
     return data
   },
 

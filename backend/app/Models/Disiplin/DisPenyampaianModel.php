@@ -19,6 +19,6 @@ final class DisPenyampaianModel extends BaseAuditableModel
     protected $useAutoIncrement = false;
     protected $allowedFields    = [
         'id_kasus', 'fase', 'tgl_penyampaian', 'hadir', 'tgl_diterima', 'batas_upaya', 'tanpa_upaya', 'tanpa_upaya_at',
-        'rencana_efektif', 'tgl_efektif', 'tgl_akhir', 'dilihat_at', 'updated_at',
+        'rencana_efektif', 'tgl_efektif', 'alasan_tgl_efektif', 'tgl_akhir', 'dilihat_at', 'updated_at',
     ];
 }

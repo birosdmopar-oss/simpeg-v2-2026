@@ -429,10 +429,12 @@ Selesaikan = **"Tetapkan tanggal efektif"**:
 - Ada upaya: wajib `putusan`, `nomor_putusan`, `tgl_putusan`; `id_jenis_hukuman_pengganti` untuk memperingan/memperberat/mengubah
   (pengganti pada putusan lain → `isian_tidak_konsisten`); `tgl_berlaku` kecuali mencabut/membatalkan/tidak_diterima; dokumen
   **D6.2 + D6.3**; `tgl_putusan` < pengajuan atau `tgl_berlaku` < diterima → `isian_tidak_konsisten`.
-- Tanpa upaya dan tanpa tanda: hari ini harus melewati `batas_upaya`, selain itu `isian_tidak_konsisten` `errors.batas_upaya`
-  (AC-D07.3).
+- Tanpa upaya dan masa upaya belum berakhir: tanggal efektif tetap dapat ditetapkan dan "tidak ada upaya" dapat ditandai (juga untuk
+  jenis yang berhak upaya) dengan **peringatan** `batas_upaya` (CR-411, penyisiran 1–2; sebelumnya 422 AC-D07.3); upaya yang masuk
+  kemudian dalam batas ditangani lewat koreksi/pemulihan FD-21.
 - **Mencabut/Membatalkan** → fase `selesai` tanpa tanggal efektif, **Tahap 9**, tanpa blokir/riwayat (AC-D07.4); N09 + N12.
-- Selain itu: efektif = `tgl_berlaku` putusan, atau `rencana_efektif` (tanpa putusan / tidak dapat diterima); `tgl_akhir` = efektif
+- Selain itu: efektif = tanggal yang ditetapkan PIC di body selesaikan (`tgl_efektif`, CR-411) atau hasil hitungan (`efektif_hitungan`:
+  `tgl_berlaku` putusan, atau `rencana_efektif` tanpa putusan / tidak dapat diterima); `tgl_akhir` = efektif
   + `hk_masa_bulan` (null bila masa 0); baris `dis_blokir` `kgb_pangkat`/`promosi` sesuai `hk_blokir_*` bila masa > 0 (FD-14);
   **Tahap 7**; **N10** ke terlapor (+ petugas Biro Keuangan aktif bila `hk_berdampak_keuangan`); N09 bila ada putusan.
   Jenis pengganti menentukan masa, blokir, dan dampak keuangan (AC-D07.5).
@@ -457,8 +459,10 @@ modul Disiplin · <nomor kasus>", lampiran SK (kode 7) = salinan versi terakhir 
 
 Saat dimulai: `periode_seharusnya` = bulan efektif bila tanggal efektif ≤ **P09**, selain itu bulan berikutnya (AC-D07.9).
 Isian: `periode_realisasi` (`YYYY-MM`), `nilai_potongan` (angka ≥ 0, ≤ 2 desimal; dikirim sebagai string/angka, dikembalikan
-string), `alasan_terlambat` (≤ 500). Selesaikan: wajib realisasi + nilai; realisasi sebelum bulan efektif → `isian_tidak_konsisten`;
-realisasi sesudah periode seharusnya → `alasan_terlambat` wajib; dokumen **D8.1 + D8.2**. → `keuangan_selesai_at`, **Tahap 9**.
+string), `alasan_terlambat` (≤ 500). **Arti `alasan_terlambat` sejak CR-411 = alasan selisih periode** (label layar "Alasan selisih
+periode"): wajib bila periode realisasi **sesudah** periode seharusnya (terlambat) **atau sebelum** bulan tanggal efektif (lebih awal;
+juga `kelengkapan.peringatan` `periode_realisasi`, bukan 422 seperti CR-270). Selesaikan: wajib realisasi + nilai (+ alasan bila
+berselisih); dokumen **D8.1 + D8.2**. → `keuangan_selesai_at`, **Tahap 9** (alasan dikosongkan bila tidak berselisih).
 `isian.eksekusi` = `{id_riwayat_hukdis, riwayat_ditulis_pada, sdm_selesai_pada, dampak[], periode_seharusnya, periode_realisasi,
 nilai_potongan, alasan_terlambat, keuangan_selesai_pada, diubah_pada}`.
 
@@ -1642,4 +1646,71 @@ Asumsi [I] CR-410:
 3. KPI `potongan_berjalan` mempertahankan kunci lama (kompatibilitas) dengan arti baru "potongan/penyesuaian berjalan".
 4. N11 ke Biro Keuangan hanya terpicu bersama pembukaan blokir (pola N11 yang ada); kasus berdampak keuangan tanpa blokir tidak
    mendapat N11.
+
+## CR-411 — tanggal efektif ditetapkan PIC, selisih periode Tahap 8, masa upaya dan pemutus, N11 Biro Keuangan (K-58 butir F dan H, penyisiran 1–2, asumsi CR-409/410; keputusan Sahisnu 28-12-2026)
+
+Nomor CR mengikuti aturan K-57 (dihitung ulang tepat sebelum commit pertama: tertinggi CR-410 → CR-411). Skema: DBV-513
+(`dis_penyampaian.alasan_tgl_efektif`, APPROVE WS-2 @`f1605b43`); tanpa migration baru.
+
+**F · "Tetapkan tanggal efektif" (Tahap 6 fase `masa`).** `POST kasus/{id}/selesaikan` menerima `{tahap, tgl_efektif?,
+alasan_tgl_efektif?}`:
+
+- `isian.penyampaian.efektif_hitungan` = hasil hitungan (tanggal berlaku putusan selain Tidak dapat diterima/Mencabut/Membatalkan;
+  selain itu `rencana_efektif` = hari kerja ke-15 PNS / ke-10 PPPK sejak diterima); `alasan_tgl_efektif` ikut di DTO.
+- `tgl_efektif` kosong = hasil hitungan. Tanggal di masa depan diperbolehkan (jadwal berlaku). Format salah → 422 `errors.tgl_efektif`.
+- Berbeda dari hitungan → `alasan_tgl_efektif` wajib (≤ 500): kosong → **422 `tahap_belum_lengkap`** `kurang.isian =
+  ['alasan_tgl_efektif']` (tahap tidak berubah); > 500 → 422 per kolom. Sama dengan hitungan → alasan diabaikan (NULL).
+- Tanggal akhir, blokir (`dis_blokir.mulai/akhir`), N10, riwayat hukdis (TMT, Tahap 7), dan periode seharusnya (P09, Tahap 8)
+  mengikuti tanggal yang ditetapkan.
+- Audit: `audit_logs.entity = dis_tgl_efektif` (entity_id = id kasus, label Jejak Audit "Penetapan tanggal efektif") dengan
+  `{tgl_efektif_hitungan, tgl_efektif, alasan_tgl_efektif, peringatan}`; peringatan = "Tanggal efektif berbeda dari hitungan
+  (<tanggal Indonesia>); pastikan sesuai dokumen." (null bila sama). Perubahan `dis_penyampaian` juga tercatat lewat model beraudit.
+- FE: dialog konfirmasi "Tetapkan tanggal efektif?" memuat isian tanggal efektif (terisi hasil hitungan); bila diubah tampil
+  peringatan + isian alasan wajib; nilai dikirim bersama selesaikan.
+
+**Penyisiran 1–2 · masa upaya berjalan.** Tanpa pengajuan dan hari ini ≤ `batas_upaya` (jenis berhak upaya): `kelengkapan.peringatan`
+`{kolom: 'batas_upaya', pesan: "Masa pengajuan <jenis> belum berakhir (batas <tanggal>); upaya yang masuk kemudian dalam batas
+ditangani lewat koreksi/pemulihan (FD-21)."}`. "Tetapkan tanggal efektif" dan `PATCH tanpa_upaya` (kini juga untuk jenis berhak
+upaya) tidak lagi ditolak (sebelumnya 422 `batas_upaya` / "tunggu batas upaya administratif berakhir"). Terlapor tidak dapat
+mencatat upaya sesudah ditandai tanpa upaya (aturan yang ada); upaya yang masuk kemudian → koreksi/pemulihan.
+
+**Asumsi 1 CR-409 (diubah Sahisnu) · pemutus upaya.** `PATCH isian` Tahap 6 fase `masa` menerima `upaya_pemutus` (teks wajib,
+≤ 255) bila baris upaya sudah ada (sebelumnya: catat tanggal pengajuan lebih dulu); disimpan di `dis_upaya_administratif.pemutus`
+(audit lewat model). FE: isian "Diajukan kepada" pada kotak upaya (simpan saat blur).
+
+**H · selisih periode Tahap 8.** Lihat bagian Tahap 8 (arti `alasan_terlambat`). `kelengkapan.peringatan` Tahap 8:
+`periode_realisasi` "Periode realisasi lebih awal dari bulan tanggal efektif; pastikan sesuai bukti realisasi (D8.2) dan isi alasan
+selisih periode." Tahap 9 `pencocokan.realisasi_keuangan` + `seharusnya`, `sebelum_efektif`, `selisih`, `alasan_selisih`; FE baris
+"Realisasi keuangan" berstatus **Periksa** bila berselisih (terlambat atau sebelum bulan efektif), beserta alasannya. KPI "Tindak
+lanjut dimulai tepat periode" (Kasus Berdampak Keuangan, kepatuhan eksekusi dashboard/laporan) = bulan efektif ≤ realisasi ≤
+seharusnya. Mengganti syarat asumsi 13 MAKE-509 (CR-270: PATCH 422).
+
+**Asumsi 8 CR-410 (diubah Sahisnu) · N11 Biro Keuangan.** Job `disiplin:harian`: N11 tipe 4 ke petugas Biro Keuangan aktif dikirim
+saat masa hukuman berakhir (`dis_penyampaian.tgl_akhir` ≤ tanggal job) untuk kasus berdampak keuangan (`hk_berdampak_keuangan` = 1)
+yang tidak dibatalkan, **terlepas dari ada/tidaknya blokir**; sekali per kasus dengan penanda `audit_logs.entity = dis_n11_keuangan`
+(entity_id = id kasus; label Jejak Audit "Masa hukuman berakhir (Biro Keuangan)"), diperiksa ulang di bawah kunci baris kasus
+sehingga aman dijalankan ulang/bersamaan. N11 ke terlapor dan PIC tetap bersama pembukaan blokir. Hasil job + `keuangan`;
+keluaran CLI "…; N11 Biro Keuangan dikirim n kasus." (`[dry-run]`: "akan dikirim"; tanpa menulis/mengirim).
+
+Uji: `PenyampaianPenutupanTest::testAcD071Dan072Dan073…` (peringatan masa upaya, tanda tanpa upaya), `testCr411TanggalEfektif…`,
+`testCr411PemutusUpaya…`, `testCr411SelisihPeriode`, `testAcD076Dan077…` (Tahap 8 sebelum bulan efektif + alasan, Tahap 9 selisih);
+`MenuPegawaiKoreksiTest::testCr411N11BiroKeuanganSaatMasaBerakhirTanpaBlokirSekaliPerKasus`, `testJobHarian…`;
+`IrisanEmpatDisiplinTest` (fixture tepat periode). Vitest `PenyampaianPenutupanPanel` (dialog tanggal efektif, pemutus, tanda tanpa
+upaya selama masa, Tahap 8 sebelum efektif, baris realisasi Tahap 9), `DetailKasusView`, `PemeriksaanKeputusanPanel`.
+
+Status asumsi lama yang tergantikan: AC-D07.3 (tanggal efektif sebelum batas upaya) → peringatan; asumsi 5 CR-409 (penyisiran 1–2
+tetap ditolak) → peringatan; asumsi 13 MAKE-509 / CR-270 (PATCH periode realisasi sebelum bulan efektif 422) → peringatan + alasan;
+asumsi 1 CR-409 → pemutus dapat diubah PIC; asumsi 4 CR-410 → N11 Biro Keuangan saat masa berakhir tanpa bergantung blokir.
+
+Asumsi [I] CR-411:
+
+1. Tanggal efektif ditetapkan lewat body `selesaikan` (bukan `PATCH isian`), karena `dis_penyampaian.tgl_efektif` yang terisi dibaca
+   konsumen lain sebagai "sudah efektif" (Keputusan Saya, Biro Keuangan, validasi, koreksi); nilai hitungan diturunkan ulang, tidak
+   disimpan (DBV-513 §3).
+2. Alasan tanggal efektif yang dikirim tetapi tanggalnya sama dengan hitungan diabaikan (disimpan NULL).
+3. "Tepat periode" mensyaratkan realisasi tidak lebih awal dari bulan efektif; realisasi lebih awal dihitung tidak tepat.
+4. Tahap 9 menandai "Periksa" juga untuk realisasi terlambat (selisih periode mana pun), tidak hanya yang lebih awal dari bulan efektif.
+5. Penanda N11 Biro Keuangan memakai `audit_logs` (tanpa kolom baru); kasus yang `tgl_akhir`-nya sudah lewat sebelum job pertama
+   berjalan menerima N11 sekali pada run berikutnya.
+6. Peringatan masa upaya berjalan tetap tampil sesudah ditandai "tidak ada upaya" selama masa upaya belum berakhir.
 
