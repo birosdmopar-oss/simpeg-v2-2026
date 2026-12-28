@@ -6,6 +6,8 @@
  *   diputus); upaya yang dicatat terlapor (`saya/keputusan`) atau PIC (K-7) → putusan, nomor, tanggal, hukuman pengganti
  *   (memperingan/memperberat/mengubah), tanggal berlaku; jenis tanpa upaya → "Tandai tidak ada upaya administratif".
  *   Mencatat pengajuan oleh PIC dan menandai tanpa upaya tidak dapat dibatalkan → ConfirmDialog (AGENTS.md §1.6).
+ * - CR-409 (prinsip peringatan, butir G dan I): PIC tetap dapat mencatat pengajuan sesudah batas P07 atau untuk jenis tanpa hak
+ *   upaya (dengan peringatan); urutan tanggal tidak dibatasi pemilih tanggal (`min`) — peringatan server di ringkasan panel.
  */
 import { computed, ref, watch } from 'vue'
 
@@ -19,6 +21,7 @@ import {
   LABEL_TINGKAT,
   MAKS_ALASAN_UPAYA,
   OPSI_HADIR,
+  PESAN_TANPA_HAK_UPAYA,
   PUTUSAN_PENGGANTI,
   PUTUSAN_TANPA_BERLAKU,
 } from '../constants'
@@ -43,6 +46,8 @@ const hariIni = hariIniLokal()
 const berlaku = computed(() => hariBerlaku(props.kasus.terlapor.jenis_asn))
 const keadaan = computed(() => keadaanMasa(py.value, props.upaya))
 const banding = computed(() => (props.upaya?.jenis ?? py.value.jenis_upaya) === 'banding')
+/** Jenis upaya yang dicatat PIC; jenis tanpa hak upaya dicatat sebagai keberatan (CR-409 [I], sama dengan BE). */
+const jenisCatat = computed(() => py.value.jenis_upaya ?? 'keberatan')
 
 /** Prototipe `putOpts()`: banding administratif tanpa putusan Mencabut. */
 const opsiPutusan = computed(() =>
@@ -117,7 +122,6 @@ const st = (kolom: string) => (props.galat[kolom] ? 'error' : 'default')
           :model-value="py.tgl_penyampaian ?? ''"
           type="date"
           label="Tanggal penyampaian"
-          :min="keputusan?.tanggal ?? undefined"
           :max="hariIni"
           required
           :state="st('tgl_penyampaian')"
@@ -141,7 +145,6 @@ const st = (kolom: string) => (props.galat[kolom] ? 'error' : 'default')
           :model-value="py.tgl_diterima ?? ''"
           type="date"
           label="Tanggal diterima terlapor"
-          :min="py.tgl_penyampaian ?? undefined"
           :max="hariIni"
           required
           :state="st('tgl_diterima')"
@@ -227,7 +230,6 @@ const st = (kolom: string) => (props.galat[kolom] ? 'error' : 'default')
             :model-value="upaya.tgl_putusan ?? ''"
             type="date"
             label="Tanggal putusan"
-            :min="upaya.tgl_pengajuan"
             :max="hariIni"
             required
             :state="st('tgl_putusan')"
@@ -261,7 +263,6 @@ const st = (kolom: string) => (props.galat[kolom] ? 'error' : 'default')
             :model-value="upaya.tgl_berlaku ?? ''"
             type="date"
             label="Berlaku mulai (sesuai putusan)"
-            :min="py.tgl_diterima ?? undefined"
             required
             :state="st('tgl_berlaku')"
             :help-text="galat.tgl_berlaku ?? (banding ? 'Putusan BPASN berlaku sejak ditetapkan (PP 79/2021 Ps 16 ayat 4)' : 'Keputusan yang diajukan keberatan berlaku sesuai putusannya (PP 94/2021 Ps 38 ayat 2)')"
@@ -279,31 +280,6 @@ const st = (kolom: string) => (props.galat[kolom] ? 'error' : 'default')
           Masa {{ labelJenisUpaya(py.jenis_upaya).toLowerCase() }} berjalan sampai {{ formatTanggal(py.batas_upaya) }}. Tanggal efektif dapat
           ditetapkan sesudah masa itu berakhir, atau sesudah putusan atas pengajuan dicatat.
         </UiNotice>
-        <div class="flex flex-col gap-3 rounded-lg border border-slate-200 p-4" data-testid="disiplin-py-catat-pic">
-          <p class="text-sm font-medium text-slate-900">Catat pengajuan {{ labelJenisUpaya(py.jenis_upaya).toLowerCase() }} oleh PIC</p>
-          <p class="text-xs text-slate-500">
-            Gunakan bila terlapor menyerahkan pengajuannya langsung kepada Biro SDMO. Terlapor juga dapat mencatatnya sendiri di Keputusan Saya.
-          </p>
-          <div class="grid gap-4 sm:grid-cols-2">
-            <UiTextField
-              v-model="tglPengajuan"
-              type="date"
-              label="Tanggal pengajuan"
-              :min="py.tgl_diterima ?? undefined"
-              :max="hariIni"
-              required
-              :state="st('upaya_tgl_pengajuan')"
-              :help-text="galat.upaya_tgl_pengajuan ?? 'Sesuai tanda terima pengajuan'"
-              data-testid="disiplin-py-pic-tgl"
-            />
-          </div>
-          <UiTextarea v-model="alasanPengajuan" label="Ringkasan alasan (opsional)" :max-chars="MAKS_ALASAN_UPAYA" :rows="2" testid="disiplin-py-pic-alasan" />
-          <div>
-            <UiButton variant="secondary" appearance="outline" :disabled="menyimpan || tglPengajuan === ''" data-testid="disiplin-py-pic-catat" @click="konfirmasiPengajuan = true">
-              Catat pengajuan
-            </UiButton>
-          </div>
-        </div>
       </template>
       <template v-else-if="keadaan === 'tanpa_upaya'">
         <UiNotice tone="info">Jenis hukuman ini tanpa upaya administratif.</UiNotice>
@@ -318,12 +294,46 @@ const st = (kolom: string) => (props.galat[kolom] ? 'error' : 'default')
         Masa {{ labelJenisUpaya(py.jenis_upaya).toLowerCase() }} berakhir {{ formatTanggal(py.batas_upaya) }} tanpa pengajuan. Tanggal efektif
         dapat ditetapkan ({{ formatTanggal(py.rencana_efektif) }}).
       </UiNotice>
+      <!-- CR-409 (butir G): PIC dapat mencatat pengajuan juga sesudah batas P07 atau untuk jenis tanpa hak upaya (dengan peringatan). -->
+      <div v-if="!upaya && !py.tanpa_upaya" class="contents">
+        <div class="flex flex-col gap-3 rounded-lg border border-slate-200 p-4" data-testid="disiplin-py-catat-pic">
+          <p class="text-sm font-medium text-slate-900">Catat pengajuan {{ labelJenisUpaya(jenisCatat).toLowerCase() }} oleh PIC</p>
+          <p class="text-xs text-slate-500">
+            Gunakan bila terlapor menyerahkan pengajuannya langsung kepada Biro SDMO. Terlapor juga dapat mencatatnya sendiri di Keputusan Saya.
+          </p>
+          <UiNotice v-if="keadaan !== 'menunggu'" tone="warning" data-testid="disiplin-py-catat-luar-ketentuan">
+            {{
+              keadaan === 'tanpa_upaya'
+                ? PESAN_TANPA_HAK_UPAYA
+                : `Masa ${labelJenisUpaya(py.jenis_upaya).toLowerCase()} sudah berakhir ${formatTanggal(py.batas_upaya)}. Pengajuan tetap dapat dicatat sesuai dokumen; pemutus dapat menetapkan tidak dapat diterima.`
+            }}
+          </UiNotice>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <UiTextField
+              v-model="tglPengajuan"
+              type="date"
+              label="Tanggal pengajuan"
+              :max="hariIni"
+              required
+              :state="st('upaya_tgl_pengajuan')"
+              :help-text="galat.upaya_tgl_pengajuan ?? 'Sesuai tanda terima pengajuan'"
+              data-testid="disiplin-py-pic-tgl"
+            />
+          </div>
+          <UiTextarea v-model="alasanPengajuan" label="Ringkasan alasan (opsional)" :max-chars="MAKS_ALASAN_UPAYA" :rows="2" testid="disiplin-py-pic-alasan" />
+          <div>
+            <UiButton variant="secondary" appearance="outline" :disabled="menyimpan || tglPengajuan === ''" data-testid="disiplin-py-pic-catat" @click="konfirmasiPengajuan = true">
+              Catat pengajuan
+            </UiButton>
+          </div>
+        </div>
+      </div>
       <UiNotice v-if="galat.batas_upaya" tone="warning" data-testid="disiplin-py-galat-batas">{{ galat.batas_upaya }}</UiNotice>
     </template>
 
     <ConfirmDialog
       v-model:open="konfirmasiPengajuan"
-      :title="`Catat pengajuan ${labelJenisUpaya(py.jenis_upaya).toLowerCase()}?`"
+      :title="`Catat pengajuan ${labelJenisUpaya(jenisCatat).toLowerCase()}?`"
       :description="`Pengajuan tanggal ${formatTanggal(tglPengajuan)} dicatat dan tidak dapat dihapus. Kasus menunggu putusan; unggah salinan surat (D6.2) dan putusan (D6.3).`"
       confirm-label="Ya, catat"
       @confirm="catatPengajuan"

@@ -347,12 +347,14 @@ export function galatBerkasPegawai(berkas: File | null, ekstensi: string[], maks
   return null
 }
 
-/** AC-D08.2: form catat pengajuan mewajibkan dua berkas + pernyataan (pemeriksaan klien; server tetap mengikat). */
-export function periksaUpaya(isian: IsianUpayaSaya, hariIni: string, minimal: string | null): Record<string, string> {
+/**
+ * AC-D08.2: form catat pengajuan mewajibkan dua berkas + pernyataan (pemeriksaan klien; server tetap mengikat). CR-409: tanggal sebelum
+ * keputusan diterima atau sesudah batas P07 tidak ditolak (peringatan dari server).
+ */
+export function periksaUpaya(isian: IsianUpayaSaya, hariIni: string): Record<string, string> {
   const g: Record<string, string> = {}
   if (isian.tgl_pengajuan === '') g.tgl_pengajuan = 'Tanggal pengajuan wajib diisi.'
   else if (isian.tgl_pengajuan > hariIni) g.tgl_pengajuan = 'Tanggal tidak boleh melewati hari ini.'
-  else if (minimal && isian.tgl_pengajuan < minimal) g.tgl_pengajuan = 'Tanggal tidak boleh sebelum keputusan diterima.'
   const surat = galatBerkasPegawai(isian.salinan_surat, ['pdf'], 10, 'Salinan surat wajib diunggah.')
   if (surat) g.salinan_surat = surat
   const terima = galatBerkasPegawai(isian.tanda_terima, ['pdf', 'jpg', 'jpeg', 'png'], 10, 'Tanda terima wajib diunggah.')

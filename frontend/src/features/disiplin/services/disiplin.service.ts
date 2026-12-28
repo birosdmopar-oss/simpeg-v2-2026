@@ -25,6 +25,7 @@ import type {
   MatriksKewenangan,
   ParameterDisiplin,
   PeranPetugas,
+  Peringatan,
   Petugas,
   Validasi,
   DetailKasus,
@@ -242,14 +243,15 @@ export const disiplinService = {
     return ambilBerkas(`${BASIS_DISIPLIN}/saya/keputusan/${id}/dokumen/${dok.id}/berkas`, dok.kode)
   },
 
-  async catatUpaya(id: number, isian: IsianUpayaSaya): Promise<KeputusanSaya> {
+  /** Respons = item keputusan + `peringatan` (CR-409: pengajuan sesudah batas P07 dll. tetap dicatat). */
+  async catatUpaya(id: number, isian: IsianUpayaSaya): Promise<KeputusanSaya & { peringatan?: Peringatan[] }> {
     const form = new FormData()
     form.append('tgl_pengajuan', isian.tgl_pengajuan)
     if (isian.salinan_surat) form.append('salinan_surat', isian.salinan_surat)
     if (isian.tanda_terima) form.append('tanda_terima', isian.tanda_terima)
     if (isian.alasan.trim() !== '') form.append('alasan', isian.alasan.trim())
     form.append('pernyataan', isian.pernyataan ? '1' : '0')
-    const { data } = await api.post<KeputusanSaya>(`${BASIS_DISIPLIN}/saya/keputusan/${id}/upaya-administratif`, form)
+    const { data } = await api.post<KeputusanSaya & { peringatan?: Peringatan[] }>(`${BASIS_DISIPLIN}/saya/keputusan/${id}/upaya-administratif`, form)
     return data
   },
 

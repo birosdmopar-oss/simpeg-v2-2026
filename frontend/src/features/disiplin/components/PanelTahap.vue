@@ -22,6 +22,7 @@ import {
   KODE_DK1,
   KODE_DK2,
   KODE_SK,
+  JUDUL_PERINGATAN,
   KODE_SURAT_TUGAS,
   NAMA_TAHAP,
 } from '../constants'
@@ -66,6 +67,16 @@ const penyampaian = computed(() => isian.value?.penyampaian ?? null)
 const kurang = computed(() => props.detail.kelengkapan?.kurang ?? { isian: [], dokumen: [] })
 const lengkapi = computed(() => butirLengkapi(kurang.value, kasus.value.tahap, koreksi.value !== null))
 const lengkap = computed(() => kurangKosong(kurang.value))
+/**
+ * CR-409 (prinsip peringatan): peringatan server tidak menahan selesaikan. Peringatan Plt/Plh tampil di kolomnya (Tahap 5);
+ * selebihnya di ringkasan dekat tombol selesaikan.
+ */
+const peringatan = computed(() => props.detail.kelengkapan?.peringatan ?? [])
+const peringatanKolom = computed<Record<string, string>>(() =>
+  Object.fromEntries(peringatan.value.map((p) => [p.kolom, p.pesan])),
+)
+const KOLOM_PERINGATAN_SEBARIS = ['penandatangan_sebagai']
+const peringatanRingkas = computed(() => peringatan.value.filter((p) => !KOLOM_PERINGATAN_SEBARIS.includes(p.kolom)))
 /** Galat konsistensi (`kelengkapan.galat` / 422) masih ada: selesaikan akan ditolak server. */
 const adaGalat = computed(() => Object.keys(props.galat).length > 0)
 const verifikasi = computed(() => props.detail.isian?.verifikasi ?? null)
@@ -206,6 +217,7 @@ const tenggat = computed(() => teksTenggat(kasus.value.batas_tahap, kasus.value.
       :keputusan="isian?.keputusan ?? null"
       :referensi="referensi"
       :galat="galat"
+      :peringatan="peringatanKolom"
       :menyimpan="menyimpan"
       @simpan="emit('simpan', $event)"
     />
@@ -247,6 +259,12 @@ const tenggat = computed(() => teksTenggat(kasus.value.batas_tahap, kasus.value.
       <p v-if="kasus.tahap === 4 && !koreksi" class="mb-2 text-xs text-slate-500">Dokumen hasil analisis (D4.1) dapat diunggah bila ada; tidak wajib.</p>
       <DaftarDokumenTahap :id-kasus="kasus.id" :baris="barisDokumen" :kurang="kurang.dokumen" boleh-unggah @unggah="emit('unggah', $event)" />
     </div>
+
+    <UiNotice v-if="peringatanRingkas.length > 0" tone="warning" :title="JUDUL_PERINGATAN" data-testid="disiplin-peringatan">
+      <ul class="list-disc pl-5">
+        <li v-for="p in peringatanRingkas" :key="`${p.kolom}-${p.pesan}`" :data-kolom="p.kolom">{{ p.pesan }}</li>
+      </ul>
+    </UiNotice>
 
     <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
       <p v-if="!lengkap" class="text-sm text-amber-800" role="status" data-testid="disiplin-lengkapi">Lengkapi: {{ lengkapi.join(', ') }}</p>

@@ -32,6 +32,7 @@ vi.mock('@/features/kepegawaian/services/berkasUnduhan', async (asli) => ({
 
 import { Role } from '@/features/auth/types'
 import { buildNav } from '@/shared/layouts/nav.config'
+import { useToast } from '@/shared/ui'
 
 import { kalimatBatasUpaya, kalimatDiajukanKepada, kalimatHakUpaya } from '../kasus'
 import { KUNCI_GRUP_DISIPLIN, saringMenuDisiplin } from '../navBadge'
@@ -271,7 +272,7 @@ describe('Keputusan Saya', () => {
 })
 
 describe('Catat Pengajuan (AC-D08.2)', () => {
-  it('dua berkas + pernyataan wajib (klien) → ConfirmDialog → POST; 422 masa_upaya_berakhir tampil di kolom', async () => {
+  it('dua berkas + pernyataan wajib (klien) → ConfirmDialog → POST; 422 kolom tampil di kolom', async () => {
     svc.keputusanSayaSatu.mockResolvedValue(keputusanSaya())
     await pasang(CatatUpayaView, { idKasus: 7 }, '/disiplin/keputusan/7/upaya')
     expect(svc.keputusanSayaSatu, 'CR-270: GET saya/keputusan/{id}').toHaveBeenCalledWith(7)
@@ -293,7 +294,7 @@ describe('Catat Pengajuan (AC-D08.2)', () => {
     q<HTMLButtonElement>('[data-testid="disiplin-upaya-kirim"]')!.click()
     await flushPromises()
     expect(svc.catatUpaya, 'menunggu konfirmasi').not.toHaveBeenCalled()
-    svc.catatUpaya.mockRejectedValue(galatApi(422, { code: 'masa_upaya_berakhir', message: 'Masa pengajuan keberatan sudah berakhir.', errors: { tgl_pengajuan: 'Masa pengajuan keberatan sudah berakhir.' } }))
+    svc.catatUpaya.mockRejectedValue(galatApi(422, { code: 'validation', message: 'Isian tidak valid.', errors: { tgl_pengajuan: 'Tanggal tidak boleh melewati hari ini.' } }))
     tombol('Ya, catat')!.click()
     await flushPromises()
     const kirim = svc.catatUpaya.mock.calls[0]!
@@ -301,7 +302,32 @@ describe('Catat Pengajuan (AC-D08.2)', () => {
     expect(kirim[1]).toMatchObject({ pernyataan: true })
     expect(kirim[1].salinan_surat?.name).toBe('keberatan.pdf')
     expect(kirim[1].tanda_terima?.name).toBe('tanda-terima.png')
-    expect(q('[data-testid="disiplin-upaya-tgl"]')!.textContent).toContain('Masa pengajuan keberatan sudah berakhir.')
+    expect(q('[data-testid="disiplin-upaya-tgl"]')!.textContent).toContain('Tanggal tidak boleh melewati hari ini.')
+  })
+
+  it('CR-409 (butir G): sesudah batas P07 tetap dapat dicatat — peringatan di form dan di kartu; peringatan respons → toast peringatan', async () => {
+    const lewat = keputusanSaya({ upaya: { ...keputusanSaya().upaya!, masa_lewat: true, sisa_hari_kerja: null, bisa_dicatat: true, alasan_tidak_bisa: null } })
+    svc.keputusanSaya.mockResolvedValue({ items: [lewat], total: 1, page: 1, per_page: 10 })
+    const { w } = await pasang(KeputusanSayaView, {}, '/disiplin/keputusan')
+    expect(q('[data-testid="disiplin-keputusan-catat-7"]'), 'tombol catat tetap ada').not.toBeNull()
+    expect(q('[data-testid="disiplin-keputusan-lewat-batas-7"]')!.textContent).toContain('pemutus dapat menetapkan tidak dapat diterima')
+    w.unmount()
+
+    svc.keputusanSayaSatu.mockResolvedValue(lewat)
+    await pasang(CatatUpayaView, { idKasus: 7 }, '/disiplin/keputusan/7/upaya')
+    expect(q('[data-testid="disiplin-upaya-lewat-batas"]')!.textContent).toContain('Pengajuan tetap dapat dicatat sesuai dokumen')
+    pilihBerkas('[data-testid="disiplin-upaya-surat"]', 'keberatan.pdf', 'application/pdf')
+    pilihBerkas('[data-testid="disiplin-upaya-terima"]', 'tanda-terima.png', 'image/png')
+    q<HTMLInputElement>('input[type="checkbox"]')!.click()
+    await flushPromises()
+    const pesan = 'Pengajuan keberatan tercatat sesudah batas 2027-01-05 (masa upaya administratif P07); pemutus dapat menetapkan tidak dapat diterima.'
+    svc.catatUpaya.mockResolvedValue({ ...lewat, peringatan: [{ kolom: 'tgl_pengajuan', pesan }] })
+    q<HTMLButtonElement>('[data-testid="disiplin-upaya-kirim"]')!.click()
+    await flushPromises()
+    tombol('Ya, catat')!.click()
+    await flushPromises()
+    expect(svc.catatUpaya).toHaveBeenCalled()
+    expect(useToast().items.value.map((t) => t.message)).toContain(pesan)
   })
 
   it('CR-270: keputusan bukan milik akun (404) → "Keputusan tidak ditemukan"', async () => {

@@ -3,7 +3,7 @@
  * Catat Pengajuan keberatan/banding oleh terlapor (PRD §6.2/§7.8, prototipe v31 `vKeberatan()`; K-7 = A): tanggal pengajuan,
  * salinan surat (D6.2, PDF), tanda terima (D6.5, PDF/JPG/PNG; DBV-507), ringkasan alasan (opsional), pernyataan. AC-D08.2: dua
  * berkas + pernyataan wajib (klien; server tetap mengikat). Kirim lewat ConfirmDialog → `POST saya/keputusan/{id}/upaya-administratif`
- * (409 `upaya_sudah_dicatat`, 422 `masa_upaya_berakhir`/`upaya_tidak_tersedia`). Keputusan diambil dari `GET saya/keputusan/{id}`
+ * (409 `upaya_sudah_dicatat`, 422 `upaya_tidak_tersedia`; CR-409: sesudah batas P07 tetap dicatat + `peringatan`). Keputusan diambil dari `GET saya/keputusan/{id}`
  * (CR-270); batas pengajuan menyebut lama P07 dari server.
  */
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -55,7 +55,7 @@ async function muat(): Promise<void> {
 
 function ajukan(): void {
   galatUmum.value = ''
-  galat.value = periksaUpaya(isian, hariIni, item.value?.penyampaian.tgl_diterima ?? null)
+  galat.value = periksaUpaya(isian, hariIni)
   if (Object.keys(galat.value).length === 0) konfirmasi.value = true
 }
 
@@ -63,9 +63,11 @@ async function kirim(): Promise<void> {
   if (!item.value) return
   mengirim.value = true
   try {
-    await disiplinService.catatUpaya(item.value.id, isian)
+    const hasil = await disiplinService.catatUpaya(item.value.id, isian)
     konfirmasi.value = false
     toast.success(`Pengajuan ${jenis.value.toLowerCase()} dicatat. Biro SDMO akan memantau putusannya.`)
+    // CR-409 (butir G): pengajuan di luar ketentuan tetap dicatat; peringatan server ditampilkan sebagai toast peringatan.
+    for (const p of hasil.peringatan ?? []) toast.warning(p.pesan)
     void router.push({ name: 'disiplin-keputusan' })
   } catch (err) {
     konfirmasi.value = false
@@ -102,6 +104,10 @@ onMounted(muat)
       </div>
 
       <UiNotice v-if="!upaya.bisa_dicatat" tone="warning" data-testid="disiplin-upaya-tidak-bisa">{{ upaya.alasan_tidak_bisa }}</UiNotice>
+      <UiNotice v-else-if="upaya.masa_lewat" tone="warning" data-testid="disiplin-upaya-lewat-batas">
+        Masa pengajuan {{ jenis.toLowerCase() }} sudah berakhir {{ formatTanggal(upaya.batas) }}. Pengajuan tetap dapat dicatat sesuai dokumen;
+        pemutus dapat menetapkan tidak dapat diterima.
+      </UiNotice>
 
       <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <UiCard>

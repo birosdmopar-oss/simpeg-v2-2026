@@ -471,7 +471,7 @@ describe('Tahap 4 · Analisis', () => {
   })
 })
 
-describe('Tahap 5 · K-44 (CR-265) Plt/Plh hanya hukuman tingkat ringan', () => {
+describe('Tahap 5 · K-44 (CR-409) Plt/Plh + sedang/berat = peringatan, bukan penolakan', () => {
   it('melanggarPlt: plt/plh + terbukti + sedang/berat saja', () => {
     expect(melanggarPlt('plt', 'terbukti', { tingkat: 'berat' })).toBe(true)
     expect(melanggarPlt('plh', 'terbukti', { tingkat: 'sedang' })).toBe(true)
@@ -480,30 +480,31 @@ describe('Tahap 5 · K-44 (CR-265) Plt/Plh hanya hukuman tingkat ringan', () => 
     expect(melanggarPlt(null, 'terbukti', { tingkat: 'berat' })).toBe(false)
   })
 
-  it('Plt + berat → petunjuk klien di kolom "Menandatangani sebagai"; Plt + ringan tanpa petunjuk', async () => {
-    const w = await pasang(detail(5, { keputusan: keputusan({ id_jenis_hukuman: 3, penandatangan: 'Plt. Kepala Biro Contoh', penandatangan_sebagai: 'plt' }) }))
+  it('Plt + berat → peringatan di bawah "Menandatangani sebagai" (bukan galat merah); Plt + ringan tanpa peringatan', async () => {
+    expect(PESAN_PLT).toBe('Menurut SE Kepala BKN Nomor 1/SE/I/2021, Plt/Plh hanya berwenang menjatuhkan hukuman disiplin tingkat ringan.')
+    const d = detail(5, { keputusan: keputusan({ id_jenis_hukuman: 3, penandatangan: 'Plt. Kepala Biro Contoh', penandatangan_sebagai: 'plt' }) })
+    d.kelengkapan!.peringatan = [{ kolom: 'penandatangan_sebagai', pesan: PESAN_PLT }]
+    const w = await pasang(d)
     const kolom = q('[data-testid="disiplin-k-ttd-sebagai"]')!
-    expect(kolom.textContent).toContain(PESAN_PLT)
-    expect(kolom.querySelector('[role="combobox"]')!.getAttribute('aria-invalid')).toBe('true')
+    expect(kolom.querySelector('[role="combobox"]')!.getAttribute('aria-invalid')).toBeNull()
+    expect(q('[data-testid="disiplin-k-ttd-peringatan"]')!.textContent).toContain(PESAN_PLT)
+    // Peringatan Plt tampil di kolomnya saja, tidak diulang di ringkasan; tombol selesaikan tetap aktif.
+    expect(q('[data-testid="disiplin-peringatan"]')).toBeNull()
+    expect(q<HTMLButtonElement>('[data-testid="disiplin-selesaikan"]')!.disabled).toBe(false)
 
     w.unmount()
     await pasang(detail(5, { keputusan: keputusan({ id_jenis_hukuman: 1, penandatangan: 'Plt. Kepala Biro Contoh', penandatangan_sebagai: 'plt' }) }))
-    expect(q('[data-testid="disiplin-k-ttd-sebagai"]')!.textContent).not.toContain(PESAN_PLT)
+    expect(q('[data-testid="disiplin-k-ttd-peringatan"]')).toBeNull()
   })
 
-  it('selesaikan → 422 isian_tidak_konsisten errors.penandatangan_sebagai tampil di kolom', async () => {
-    // Server menolak walau klien tidak mendeteksi (mis. tingkat jenis berubah di master).
-    await pasang(detail(5, { keputusan: keputusan({ id_jenis_hukuman: 1, penandatangan: 'Plh. Sekretaris Contoh', penandatangan_sebagai: 'plh' }) }))
-    svc.selesaikan.mockRejectedValue(
-      galatApi(422, { code: 'isian_tidak_konsisten', message: 'Isian tidak konsisten.', errors: { penandatangan_sebagai: [PESAN_PLT] } }),
-    )
-    q<HTMLButtonElement>('[data-testid="disiplin-selesaikan"]')!.click()
-    await flushPromises()
-    qs('button').find((b) => b.textContent?.trim() === 'Ya, selesaikan')!.click()
-    await flushPromises()
-    expect(svc.selesaikan).toHaveBeenCalledWith(7, 5)
-    expect(q('[data-testid="disiplin-k-ttd-sebagai"]')!.textContent).toContain(PESAN_PLT)
-    expect(q('[data-testid="disiplin-periksa-galat"]')!.textContent).toContain('isian bertanda merah')
+  it('peringatan kolom lain tampil di ringkasan "Peringatan" dekat tombol selesaikan', async () => {
+    const d = detail(5)
+    d.kelengkapan!.peringatan = [{ kolom: 'tgl_penyampaian', pesan: 'Tanggal penyampaian lebih awal dari tanggal keputusan; pastikan sesuai dokumen.' }]
+    await pasang(d)
+    const ringkas = q('[data-testid="disiplin-peringatan"]')!
+    expect(ringkas.getAttribute('role')).toBe('alert')
+    expect(ringkas.textContent).toContain('tidak menghalangi penyelesaian tahap')
+    expect(ringkas.querySelector('li[data-kolom="tgl_penyampaian"]')!.textContent).toContain('pastikan sesuai dokumen')
   })
 
   it('isi penandatangan sebagai → PATCH; "Lengkapi" memakai label Tahap 5', async () => {
