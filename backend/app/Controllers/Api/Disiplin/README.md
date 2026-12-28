@@ -1133,7 +1133,7 @@ galat).
   "kpi": {"teregistrasi": 14, "berjalan": 6, "selesai": 6, "tidak_dilanjutkan": 2, "lewat_tenggat": 1},
   "per_tahap": [{"tahap": 1, "label": "Registrasi", "jumlah": 1}, {"tahap": 2, "label": "Verifikasi", "jumlah": 0}],
   "jenis_keputusan": {"ringan": 2, "sedang": 1, "berat": 1, "sanksi_moral": 0, "tidak_terbukti": 3, "total": 7},
-  "ketepatan_waktu": {"tahap_selesai": 40, "tepat_waktu": 36, "persen": 90, "median_hari_kerja": 31},
+  "ketepatan_waktu": {"tahap_selesai": 40, "tepat_waktu": 36, "persen": 90, "median_hari_kerja": 31, "median_dari": 9},
   "pola": [{"kode": 1, "label": "Menjadi perantara …", "jumlah": 2}, {"kode": 0, "label": "Di luar Tabel 1", "jumlah": 1}],
   "pola_lainnya_uraian": ["Menggunakan kendaraan dinas untuk keperluan pribadi …"],
   "tren": [{"bulan": "2026-07", "masuk": 3, "diputus": 1}],
@@ -1205,7 +1205,8 @@ lewat tenggat, pola, tren, maupun unduh.
 }
 ```
 
-Angka jumlah 0–4 → `"<5"`; persentase dan median tidak disamarkan (bukan jumlah orang) [P]; tanpa data → `"—"`. XLSX: satu sheet
+Angka jumlah 0–4 → `"<5"`; persen `"—"` bila penyebutnya < 5 dan median `"—"` bila dihitung dari < 5 kasus (asumsi 6, diubah
+Sahisnu 28-12-2026; PIC di dashboard operasional tetap angka asli, `median_dari` = jumlah kasus dasar median); tanpa data → `"—"`. XLSX: satu sheet
 (Indikator, Nilai, Definisi) lewat `EksporTabel::xlsx` (sel teks `inlineStr`, tidak pernah dievaluasi sebagai rumus; AC-D09.4).
 PDF: kop kementerian (`KopDokumen::html`), judul "Statistik Anonim Penanganan Disiplin", periode, tabel yang sama, kaki "Dicetak …".
 
@@ -1251,11 +1252,14 @@ PDF: kop kementerian (`KopDokumen::html`), judul "Statistik Anonim Penanganan Di
 - `nip` wajib, digit 9..30 → selain itu 422 `errors.nip`; pegawai tidak ada → 404 "Pegawai tidak ditemukan.". `jenis` =
   `promosi` \| `mutasi` \| `penugasan_berisiko` → selain itu 422 `errors.jenis`.
 - Butir (1) **status hukuman**: baris `dis_blokir` `jenis = promosi`, `nip`, `dibuka_at` NULL, `mulai` ≤ hari ini ≤ `akhir` (WIB) →
-  `diblokir` (AC-D09.5: blokir berakhir kemarin, meski belum dibuka job, → tidak menghalangi); berlaku untuk ketiga jenis usulan [P].
+  `diblokir` untuk usulan **promosi dan mutasi** (SK E.2.b; AC-D09.5: blokir berakhir kemarin, meski belum dibuka job, → tidak
+  menghalangi). Untuk **penugasan berisiko** blokir aktif = `peringatan` (dasar SK D.2), bukan pemblokiran (asumsi 7b, diubah Sahisnu).
   (2) **Pembelajaran Integritas** (K-13 = C): `data_belum_tersedia`, teks "Data belum tersedia", tidak memblokir. (3) **Persyaratan
   integritas lain**: teks tetap "Mengikuti kebijakan internal yang berlaku".
-- `hasil` = `tidak_dapat_diproses` bila butir (1) diblokir, selain itu `dapat_diproses`. `pemberitahuan` (SK E.2.f) = teks untuk pegawai
-  bila tidak dapat diproses, selain itu `null`; modul **tidak** mengirim notifikasi (tidak ada kode N di katalog §7.12) [I].
+- `hasil` = `tidak_dapat_diproses` bila butir (1) diblokir; `dapat_diproses_dengan_catatan` bila penugasan berisiko dengan hukuman
+  aktif (`peringatan[]` berisi catatan untuk PIC: "… usulan tetap dapat diproses dengan catatan PIC"); selain itu `dapat_diproses`
+  (`peringatan` = `[]`). `pemberitahuan` (SK E.2.f) = teks untuk pegawai bila tidak dapat diproses, selain itu `null`; validasi tidak
+  mengirim notifikasi. Notifikasi otomatis kepada terlapor saat pemblokiran mulai berlaku dikirim N10 (lihat "Pesan N10" di bawah).
 
 ```json
 {
@@ -1266,6 +1270,7 @@ PDF: kop kementerian (`KopDokumen::html`), judul "Statistik Anonim Penanganan Di
     {"kode": "pembelajaran_integritas", "label": "Kelulusan Pembelajaran Integritas", "status": "data_belum_tersedia", "rincian": [], "dasar": "SK E.2.a"},
     {"kode": "integritas_lain", "label": "Persyaratan integritas lain", "status": "kebijakan_internal", "rincian": [], "dasar": "SK E.2.b"}
   ],
+  "peringatan": [],
   "pemberitahuan": "Usulan promosi belum dapat diproses karena sedang menjalani hukuman disiplin (DT-2026-0007). …",
   "catatan": "Pemblokiran adalah kontrol kelayakan administratif (SK E.2.c) …"
 }
@@ -1277,7 +1282,8 @@ PDF: kop kementerian (`KopDokumen::html`), judul "Statistik Anonim Penanganan Di
   `memenuhi`/`tidak_memenuhi`, `alasan` = ringkasan sebab bila tidak memenuhi, ≤ 500) lewat model beraudit (`audit_logs` entitas
   `dis_validasi`).
 - `jenis = penugasan_berisiko` → **422** `errors.jenis` "Hasil validasi penugasan berisiko belum dapat dicatat." — CHECK
-  `chk_dis_validasi_jenis_usulan` (DBV-501) hanya `promosi`/`mutasi` (lihat "Kebutuhan skema").
+  `chk_dis_validasi_jenis_usulan` (DBV-501) hanya `promosi`/`mutasi`; diterima sesudah DBV-510 (branch `fitur/disiplin-dbv-510`,
+  menunggu review WS-2).
 - Respons: `{id, jenis, hasil, alasan, dicatat_pada, validasi: <objek GET>}`.
 
 ### `GET keuangan?page=&per_page=` (K) — Kasus Berdampak Keuangan (K-50, AC-D09.13) [P `vKeu()`, `perKeu()`]
@@ -1346,11 +1352,12 @@ AC-D09.8 (batas semester WIB, 422 G/K), AC-D09.9 (unit snapshot, 422 G/K), AC-D0
 ### Kebutuhan skema
 
 - **Validasi penugasan berisiko**: `dis_validasi.jenis_usulan` VARCHAR(7) + CHECK `IN ('promosi','mutasi')` (DBV-501) tidak dapat
-  menyimpan `penugasan_berisiko` (18 karakter). Rancangan (DBV nomor berikutnya, menunggu keputusan): perlebar kolom ke VARCHAR(18) dan
-  ganti CHECK menjadi `IN ('promosi','mutasi','penugasan_berisiko')`, pola DBV-503/505. Sampai itu, `GET validasi` menerima ketiga jenis,
-  `POST validasi` menolak `penugasan_berisiko` (422).
+  menyimpan `penugasan_berisiko` (18 karakter). Rancangan **DBV-510** (disetujui Sahisnu 28-12-2026): perlebar kolom ke VARCHAR(18) dan
+  ganti CHECK menjadi `IN ('promosi','mutasi','penugasan_berisiko')`, pola DBV-503/505; migration + dokumen di branch
+  `fitur/disiplin-dbv-510` menunggu review WS-2. Sampai DBV-510 digabung, `GET validasi` menerima ketiga jenis, `POST validasi` menolak
+  `penugasan_berisiko` (422).
 
-### Asumsi [I] MAKE-510 (perlu keputusan Sahisnu)
+### Asumsi [I] MAKE-510
 
 1. Tahun `periode`/`tahun` dibatasi 2020..tahun berjalan; G/K boleh memilih tahun mana pun dalam rentang itu (bukan hanya 4 pilihan
    [P `perOpts()`]).
@@ -1368,6 +1375,35 @@ AC-D09.8 (batas semester WIB, 422 G/K), AC-D09.9 (unit snapshot, 422 G/K), AC-D0
 10. Jejak Audit: saringan `jenis` = nama entitas `dis_*`; saringan `kasus` mencocokkan `entity_id` atau `id_kasus` di before/after;
     identitas pelapor disamarkan juga untuk Super Admin.
 11. Kandidat petugas (K-40): batas 3 karakter / 6 hasil menggantikan 2 / 20; `label` lama tetap dikirim.
+
+Status review Sahisnu (28-12-2026):
+
+- Asumsi 1, 3, 4, 8, 9, 10, 11 **disetujui**; 7a (definisi blokir aktif) **disetujui**.
+- **2 diubah**: Beranda (`saya/beranda`) dan dashboard memakai cakupan yang sama = semua jalur. Statistik Beranda kini dihitung oleh
+  `StatistikDisiplin::ringkasAnonim()` tahun berjalan (sumber yang sama dengan dashboard G/K), sehingga `keputusan_ditetapkan` juga
+  mengikuti definisi dashboard (Tahap ≥ 6 dengan keputusan); daftar Keputusan Saya tetap kasus milik sendiri (MAKE-516 asumsi 2).
+- **5**: penyebut kepatuhan eksekusi SDM (`sdm_total`) = kasus terbukti yang bertanggal efektif, tanpa hasil tidak terbukti, tanpa
+  yang dicabut/dibatalkan lewat upaya, dan tanpa koreksi batal (`dibatalkan`) — sudah demikian sejak MAKE-510, kini diuji khusus.
+- **6 diubah**: di laporan anonim (JSON/XLSX/PDF) dan versi anonim dashboard, persen `"—"` bila penyebut < 5 dan median `"—"` bila
+  dari < 5 kasus; PIC tetap angka asli. DTO anonim dashboard G/K saat ini tidak memuat persen/median. Definisi "kasus selesai",
+  tanggal penetapan, dan periode `semua` **disetujui**.
+- **7b diubah**: blokir hanya untuk promosi dan mutasi (SK E.2.b); penugasan berisiko = peringatan (SK D.2), hasil
+  `dapat_diproses_dengan_catatan`.
+- **7c**: teks pemberitahuan untuk PIC disetujui; pesan N10 kepada terlapor saat hukuman/pemblokiran mulai berlaku dilengkapi (SK
+  E.2.f), juga pesan N12 sesudah koreksi `ubah`/`tanggal`:
+
+  **Pesan N10** (`PenyampaianPenutupan::teksPemblokiran()`, ≤ 500 karakter; dasar hukum dipendekkan dengan "…" bila perlu):
+  "Hukuman disiplin <jenis hukuman> (keputusan <nomor>) berlaku <tgl mulai> s.d. <tgl akhir>. Dasar pemblokiran: hukuman tersebut
+  (<dasar hukum jenis>). Layanan diblokir: <KGB/kenaikan pangkat, promosi/mutasi> sejak <tgl mulai> sampai akhir masa hukuman atau
+  keputusan dibatalkan; dibuka otomatis. Bila data keliru, ajukan koreksi melalui menu Koreksi Data." Tanpa pemblokiran: "… berlaku
+  mulai <tgl>. Tidak ada pemblokiran layanan. Bila data keliru, …". Tanggal ditulis "1 Desember 2026".
+
+Asumsi [I] baru sesudah review:
+
+12. Penugasan berisiko memakai deteksi yang sama dengan promosi/mutasi (blokir `promosi` aktif) sebagai tanda "sedang menjalani
+    hukuman disiplin"; hukuman tanpa blokir promosi (mis. ringan) tidak memunculkan peringatan.
+13. Sesudah DBV-510, hasil penugasan berisiko dengan peringatan dicatat `hasil = memenuhi` dengan `alasan` = sebab peringatan (kolom
+    `hasil` tetap `memenuhi|tidak_memenuhi`, DBV-501).
 
 ## CR-405 — `level_penetap` dari snapshot `dis_keputusan` (DBV-509; asumsi 1 CR-270 diubah Sahisnu, 28-12-2026)
 
