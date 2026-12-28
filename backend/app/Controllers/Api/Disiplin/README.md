@@ -1087,3 +1087,283 @@ Status review Sahisnu (28-12-2026): CR-270 **disetujui**.
 - Asumsi 1 **diubah**: level pejabat penetap harus **snapshot** seperti `pejabat_penetap`/`pemutus_keberatan` (FD-17). Dikerjakan
   sebagai **DBV-509** terpisah sesudah merge CR-270: kolom snapshot level di `dis_keputusan`, diisi saat snapshot Tahap 5, baris lama
   di-backfill dari matriks. Sampai DBV-509 masuk, `level_penetap` tetap dibaca dari baris matriks Tahap 4. Tidak menahan MAKE-510.
+
+## MAKE-510 — kontrak beku: dashboard, laporan anonim, laporan semester, validasi promosi/mutasi, Kasus Berdampak Keuangan, Jejak Audit (PRD v1.12 §6.1, §7.9; K-13, K-40, K-45, K-50..K-52, K-54)
+
+Semua angka dihitung langsung dari tabel modul saat diminta (tanpa tabel ringkasan). Tidak ada perubahan skema, kecuali catatan
+"Kebutuhan skema" di akhir bagian ini.
+
+### Gerbang dan akses
+
+| Endpoint | Filter route | Service |
+|---|---|---|
+| `GET dashboard` | role 2/6/7 (G, P, K) | PIC aktif → operasional (angka asli); selain itu (pegawai biasa, Biro Keuangan) → anonim |
+| `GET laporan-anonim`, `GET laporan-semester[/{xlsx|pdf}]`, `GET validasi`, `POST validasi` | role 2 | PIC aktif, selain itu 403 `bukan_petugas_aktif` |
+| `GET keuangan` | role 2 | Petugas Biro Keuangan aktif, selain itu 403 `bukan_petugas_aktif` (PIC yang bukan K juga 403) |
+| `GET audit` | role 1 | Super Admin (role lain ditolak filter route, 403) |
+| `GET pengaturan/petugas/kandidat` | role 1 | tidak berubah, hanya bentuk item dan batas (K-40, lihat di bawah) |
+
+### Saringan periode (K-51, K-52, AC-D09.8)
+
+- `periode` = `semua` \| `tahun-YYYY` \| `semester-1-YYYY` \| `semester-2-YYYY`; `YYYY` 2020..tahun berjalan (WIB) [I]. Nilai lain → 422
+  `errors.periode`.
+- Rentang dihitung dalam **WIB** lalu dibandingkan dengan `dis_kasus.created_at` (UTC): Semester I = 1 Januari 00:00–1 Juli 00:00
+  WIB, Semester II = 1 Juli 00:00–1 Januari tahun berikutnya 00:00 WIB. Registrasi 30 Juni 23:59 WIB → Semester I; 1 Juli 00:00 WIB →
+  Semester II.
+- Bawaan: P → `semua`; G/K → `tahun-<tahun berjalan>`. G/K mengirim `periode=semua` → **422** `errors.periode` "Periode semua hanya
+  untuk PIC Disiplin."; G/K mengirim `unit` (nilai apa pun, termasuk kosong) → **422** `errors.unit` "Saringan unit hanya untuk PIC
+  Disiplin." (K-54 butir 9).
+- Objek `periode` di respons: `{kode, label, dari, sampai}` — `dari`/`sampai` tanggal WIB inklusif (`null` untuk `semua`). Label:
+  "Semua periode", "Tahun 2026", "Semester I 2026", "Semester II 2026".
+
+### `GET dashboard?periode=&unit=` (G, P, K)
+
+**P (PIC aktif) — operasional, angka asli** [P `vDashboard()`, `stats()`]. Kasus = `dis_kasus` yang lolos saringan periode
+(tanggal registrasi) dan `unit` (= `dis_kasus.id_unit` snapshot, bilangan bulat; tidak cocok satu kasus pun → hasil kosong, bukan
+galat).
+
+```json
+{
+  "jenis": "operasional",
+  "periode": {"kode": "semua", "label": "Semua periode", "dari": null, "sampai": null},
+  "unit": null,
+  "pilihan_unit": [{"id": 12, "nama": "Deputi Bidang Contoh"}],
+  "cakupan": 14,
+  "kpi": {"teregistrasi": 14, "berjalan": 6, "selesai": 6, "tidak_dilanjutkan": 2, "lewat_tenggat": 1},
+  "per_tahap": [{"tahap": 1, "label": "Registrasi", "jumlah": 1}, {"tahap": 2, "label": "Verifikasi", "jumlah": 0}],
+  "jenis_keputusan": {"ringan": 2, "sedang": 1, "berat": 1, "sanksi_moral": 0, "tidak_terbukti": 3, "total": 7},
+  "ketepatan_waktu": {"tahap_selesai": 40, "tepat_waktu": 36, "persen": 90, "median_hari_kerja": 31},
+  "pola": [{"kode": 1, "label": "Menjadi perantara …", "jumlah": 2}, {"kode": 0, "label": "Di luar Tabel 1", "jumlah": 1}],
+  "pola_lainnya_uraian": ["Menggunakan kendaraan dinas untuk keperluan pribadi …"],
+  "tren": [{"bulan": "2026-07", "masuk": 3, "diputus": 1}],
+  "upaya_administratif": {"diajukan": 3, "menguatkan": 1, "mengubah": 1, "membatalkan": 0, "tidak_dapat_diterima": 0, "belum_diputus": 1},
+  "kepatuhan_eksekusi": {"sdm_selesai": 3, "sdm_total": 4, "blokir_aktif": 2, "potongan_tepat": 1, "potongan_total": 2, "koreksi_pemulihan": 1}
+}
+```
+
+- `unit`: `{id, nama}` unit yang dipilih, atau `null`. `pilihan_unit`: semua `id_unit` (bukan NULL) yang ada di `dis_kasus` (tanpa
+  saringan periode), label = `terlapor_unit` snapshot kasus terbaru unit itu, urut nama (B-19) [I].
+- `kpi`: `berjalan`/`selesai`/`tidak_dilanjutkan` = `keadaan`; `lewat_tenggat` = berjalan, `batas_tahap` < hari ini (WIB), **bukan**
+  menunggu putusan upaya administratif (`KasusDisiplin::sqlMenungguPutusan`, CR-266).
+- `per_tahap`: kasus berjalan per tahap 1..9 (selalu 9 baris).
+- `jenis_keputusan`: kasus Tahap ≥ 6 (keputusan sudah ditetapkan). `tidak_terbukti` = hasil Tahap 5 `tidak_terbukti`, **atau**
+  kasus `dibatalkan` lewat koreksi, **atau** putusan upaya `mencabut`/`membatalkan` (K-54 butir 6); selain itu menurut
+  `dis_keputusan.hk_tingkat` snapshot. `sanksi_moral` selalu dikirim (0 selama jalur Kode Etik belum ada, K-3). `total` = jumlah semua.
+- `ketepatan_waktu`: baris `dis_tahap_log` jenis `tahap` yang sudah `selesai` dari kasus tercakup; `tepat_waktu` = `lewat` = 0
+  (CR-266: masa menunggu putusan tidak membuat Tahap 6 lewat); `persen` = bulat(tepat/selesai × 100), `null` bila 0 tahap.
+  `median_hari_kerja` = hari kerja (libur SIMPEG) dari tanggal registrasi (WIB) ke `dis_keputusan.tanggal`, nilai ke-⌊n/2⌋ (0-based)
+  sesudah diurutkan, seperti [P `stats()`] [I]; `null` bila tidak ada keputusan bertanggal.
+- `pola` (AC-D09.10): pola utama Tahap 3 (`dis_pemeriksaan.pola_utama`), atau perkiraan Tahap 2 (`dis_verifikasi.pola_perkiraan`) bila
+  Tahap 3 belum mengisi; 14 baris tetap (1..13 lalu 0 "Di luar Tabel 1"); kasus tanpa pola tidak dihitung. `pola_lainnya_uraian` =
+  `pola_lainnya_uraian` dari sumber pola yang sama untuk kasus berpola 0, urut id kasus.
+- `tren` (AC-D09.11): 6 bulan terakhir s.d. bulan berjalan (WIB), urut naik; `masuk` = bulan registrasi, `diputus` = bulan
+  `dis_keputusan.tanggal`; atas kasus yang lolos saringan.
+- `upaya_administratif` (AC-D09.12): baris `dis_upaya_administratif` kasus tercakup; `menguatkan` = `memperkuat`; `mengubah` =
+  `memperingan`/`memperberat`/`mengubah`; `membatalkan` = `mencabut`/`membatalkan`; `tidak_dapat_diterima` = `tidak_diterima`;
+  `belum_diputus` = `putusan` NULL.
+- `kepatuhan_eksekusi`: `sdm_total` = kasus terbukti (bukan dibatalkan/dicabut) ber-`tgl_efektif`; `sdm_selesai` = yang
+  `dis_eksekusi.sdm_selesai_at` terisi [I]; `blokir_aktif` = kasus dengan baris `dis_blokir` `dibuka_at` NULL; `potongan_total` =
+  kasus dengan Tahap 8 selesai (`keuangan_selesai_at` dan `periode_realisasi` terisi), `potongan_tepat` = yang `periode_realisasi`
+  ≤ `periode_seharusnya`; `koreksi_pemulihan` = kasus dengan koreksi FD-21 yang tidak dibatalkan (DBV-508).
+- AC-D09.2: tidak ada kunci keadilan/konsistensi sanksi maupun Pembelajaran Integritas.
+
+**G dan K — anonim** (K-51, AC-D09.1) [P `vDashPeg()`]: hanya kunci di bawah, semua angka berupa teks, 0–4 → `"<5"` (FD-24).
+
+```json
+{
+  "jenis": "anonim",
+  "periode": {"kode": "tahun-2026", "label": "Tahun 2026", "dari": "2026-01-01", "sampai": "2026-12-31"},
+  "teregistrasi": "12", "selesai": "<5", "keputusan_ditetapkan": "7",
+  "keputusan_per_tingkat": {"ringan": "<5", "sedang": "<5", "berat": "<5", "tidak_terbukti": "<5"}
+}
+```
+
+`keputusan_ditetapkan` = `jenis_keputusan.total` versi P (termasuk sanksi moral). Tanpa nama, NIP, unit, nomor kasus, per tahap,
+lewat tenggat, pola, tren, maupun unduh.
+
+### `GET laporan-anonim?periode=&format=` (P) — statistik anonim SK F.6 [P `vPublik()`]
+
+- `periode` seperti di atas (bawaan `tahun-<tahun berjalan>`; `semua` boleh). Tanpa `format` → JSON pratinjau; `format=xlsx|pdf` →
+  berkas (`Content-Disposition: attachment`, `Cache-Control: private, no-store`); nilai lain → 422 `errors.format`.
+- Unduhan berkas dicatat di `audit_logs` entitas `dis_laporan_unduh` (event `create`, after `{laporan: "anonim", periode, format}`;
+  AC-D09.7). Pratinjau JSON tidak diaudit.
+- Aturan tanggal per indikator [P catatan `vPublik`] [I]: kasus = tanggal registrasi; keputusan = `dis_keputusan.tanggal`; tahap =
+  tanggal `selesai` log tahap; upaya = `tgl_pengajuan`.
+
+```json
+{
+  "periode": {"kode": "tahun-2026", "label": "Tahun 2026", "dari": "2026-01-01", "sampai": "2026-12-31"},
+  "indikator": [
+    {"kode": "teregistrasi", "label": "Kasus teregistrasi", "nilai": "12", "definisi": "Pengaduan dan temuan yang mendapat nomor kasus"},
+    {"kode": "selesai", "label": "Kasus selesai", "nilai": "<5", "definisi": "Kasus teregistrasi pada periode ini yang berstatus selesai"},
+    {"kode": "keputusan_per_tingkat", "label": "Keputusan ringan / sedang / berat / tidak terbukti", "nilai": "<5 / <5 / <5 / 5", "definisi": "Menurut tanggal penetapan keputusan"},
+    {"kode": "tepat_waktu", "label": "Tahap selesai tepat waktu", "nilai": "90%", "definisi": "Tahap yang selesai dalam batas parameter"},
+    {"kode": "median_keputusan", "label": "Median registrasi → keputusan", "nilai": "31 hari kerja", "definisi": "Dihitung dari tanggal registrasi ke tanggal keputusan"},
+    {"kode": "upaya_diajukan", "label": "Keberatan/banding diajukan", "nilai": "<5", "definisi": "Terhadap keputusan yang disampaikan"}
+  ]
+}
+```
+
+Angka jumlah 0–4 → `"<5"`; persentase dan median tidak disamarkan (bukan jumlah orang) [P]; tanpa data → `"—"`. XLSX: satu sheet
+(Indikator, Nilai, Definisi) lewat `EksporTabel::xlsx` (sel teks `inlineStr`, tidak pernah dievaluasi sebagai rumus; AC-D09.4).
+PDF: kop kementerian (`KopDokumen::html`), judul "Statistik Anonim Penanganan Disiplin", periode, tabel yang sama, kaki "Dicetak …".
+
+### `GET laporan-semester?semester=1|2&tahun=YYYY` (+ `laporan-semester/xlsx`, `laporan-semester/pdf`) (P) [P `vSemester()`; SK F.1, F.3, F.4]
+
+- `semester` wajib `1`\|`2`, `tahun` wajib 2020..tahun berjalan → selain itu 422 per kolom. Unduhan xlsx/pdf diaudit (`dis_laporan_unduh`,
+  after `{laporan: "semester", semester, tahun, format}`).
+- Aturan tanggal (AC-D09.3): kasus = tanggal registrasi; keputusan = `dis_keputusan.tanggal`; eksekusi = `tgl_efektif`; tahap = tanggal
+  `selesai` log; koreksi = `mulai_at` (FD-21) / `diajukan_at` (Koreksi Data). Kasus di luar semester tidak dihitung.
+- Angka asli (monitoring internal, bukan untuk publik; F.6 lewat `laporan-anonim`).
+
+```json
+{
+  "semester": 1, "tahun": 2026, "dari": "2026-01-01", "sampai": "2026-06-30",
+  "indikator": [
+    {"acuan": "F.3", "kode": "penugasan_berisiko", "label": "Kepatuhan penugasan berisiko", "nilai": null, "data": null, "rincian": null, "catatan": "Dari modul pengendalian risiko (di luar sistem); dilengkapi manual oleh Biro SDMO."},
+    {"acuan": "F.3", "kode": "laporan_per_sumber", "label": "Jumlah dan jenis laporan", "nilai": "5", "data": {"jumlah": 5}, "rincian": [{"kode": 1, "label": "Kanal pelaporan pelanggaran (WBS Kemenpar)", "jumlah": 2}], "catatan": null},
+    {"acuan": "F.3/F.4", "kode": "ketepatan_waktu", "label": "Ketepatan waktu penanganan setiap tahap", "nilai": "90% dari 20 tahap", "data": {"tepat": 18, "selesai": 20, "persen": 90}, "rincian": [{"tahap": 1, "label": "Registrasi", "selesai": 4, "tepat": 4}], "catatan": null},
+    {"acuan": "F.3", "kode": "pelaksanaan_sdm", "label": "Ketepatan pelaksanaan keputusan (SDM)", "nilai": "3 / 4", "data": {"selesai": 3, "total": 4}, "rincian": null, "catatan": null},
+    {"acuan": "F.4", "kode": "tindak_lanjut_keuangan", "label": "Kesesuaian tindak lanjut keuangan", "nilai": "1 / 2 tepat periode", "data": {"tepat": 1, "total": 2}, "rincian": null, "catatan": null},
+    {"acuan": "F.3/F.4", "kode": "koreksi", "label": "Jumlah koreksi data atau pemulihan", "nilai": "3", "data": {"koreksi_pemulihan": 1, "koreksi_data": 2}, "rincian": null, "catatan": null},
+    {"acuan": "F.3", "kode": "kepatuhan_unit", "label": "Kepatuhan unit kerja", "nilai": null, "data": null, "rincian": null, "catatan": "Dari laporan unit kerja (di luar sistem); dilengkapi manual oleh Biro SDMO."},
+    {"acuan": "F.4", "kode": "teregistrasi_berjalan", "label": "Kasus teregistrasi / berjalan", "nilai": "5 / 2", "data": {"teregistrasi": 5, "berjalan": 2}, "rincian": null, "catatan": null},
+    {"acuan": "F.4", "kode": "rekonsiliasi", "label": "Kelengkapan rekonsiliasi", "nilai": "2 / 2 kasus selesai", "data": {"lengkap": 2, "selesai": 2}, "rincian": null, "catatan": null},
+    {"acuan": "F.4", "kode": "dashboard", "label": "Dashboard", "nilai": "Tersedia dan diperbarui otomatis", "data": null, "rincian": null, "catatan": null},
+    {"acuan": "C.4.f", "kode": "itikad_buruk", "label": "Laporan dinilai beritikad buruk", "nilai": "0", "data": {"jumlah": 0}, "rincian": null, "catatan": null}
+  ]
+}
+```
+
+- `laporan_per_sumber`: kasus teregistrasi per `sumber` 1..7 (hanya sumber berjumlah > 0).
+- `ketepatan_waktu`: log tahap `selesai` dalam semester; rincian per tahap 1..9 yang punya log.
+- `pelaksanaan_sdm`: kasus terbukti (bukan dibatalkan/dicabut) dengan `tgl_efektif` dalam semester; selesai = `sdm_selesai_at` terisi.
+- `tindak_lanjut_keuangan`: kasus dengan `tgl_efektif` dalam semester dan Tahap 8 selesai; tepat = `periode_realisasi` ≤
+  `periode_seharusnya`.
+- `rekonsiliasi`: kasus teregistrasi dalam semester yang `keadaan = selesai`; lengkap = semua butir daftar periksa Tahap 9 yang wajib
+  untuk jalurnya bernilai 1 (`PenyampaianPenutupan::cekWajib`).
+- XLSX satu sheet (Acuan, Indikator, Nilai, Rincian/Catatan); PDF kop kementerian, judul "Laporan Pelaksanaan Semester I 2026 —
+  Disiplin Terintegrasi".
+
+### `GET validasi?nip=&jenis=` (P) — Validasi Promosi/Mutasi [P `vValidasi()`; SK E.2]
+
+- `nip` wajib, digit 9..30 → selain itu 422 `errors.nip`; pegawai tidak ada → 404 "Pegawai tidak ditemukan.". `jenis` =
+  `promosi` \| `mutasi` \| `penugasan_berisiko` → selain itu 422 `errors.jenis`.
+- Butir (1) **status hukuman**: baris `dis_blokir` `jenis = promosi`, `nip`, `dibuka_at` NULL, `mulai` ≤ hari ini ≤ `akhir` (WIB) →
+  `diblokir` (AC-D09.5: blokir berakhir kemarin, meski belum dibuka job, → tidak menghalangi); berlaku untuk ketiga jenis usulan [P].
+  (2) **Pembelajaran Integritas** (K-13 = C): `data_belum_tersedia`, teks "Data belum tersedia", tidak memblokir. (3) **Persyaratan
+  integritas lain**: teks tetap "Mengikuti kebijakan internal yang berlaku".
+- `hasil` = `tidak_dapat_diproses` bila butir (1) diblokir, selain itu `dapat_diproses`. `pemberitahuan` (SK E.2.f) = teks untuk pegawai
+  bila tidak dapat diproses, selain itu `null`; modul **tidak** mengirim notifikasi (tidak ada kode N di katalog §7.12) [I].
+
+```json
+{
+  "pegawai": {"nip": "199001012020011001", "nama": "Budi Contoh, S.T.", "jabatan": "Analis Contoh", "unit": "Biro Contoh"},
+  "jenis": "promosi", "hasil": "tidak_dapat_diproses",
+  "butir": [
+    {"kode": "status_hukuman", "label": "Status hukuman", "status": "diblokir", "rincian": [{"nomor_kasus": "DT-2026-0007", "hukuman": "Penurunan pangkat …", "akhir": "2027-12-31"}], "dasar": "SK E.2.b"},
+    {"kode": "pembelajaran_integritas", "label": "Kelulusan Pembelajaran Integritas", "status": "data_belum_tersedia", "rincian": [], "dasar": "SK E.2.a"},
+    {"kode": "integritas_lain", "label": "Persyaratan integritas lain", "status": "kebijakan_internal", "rincian": [], "dasar": "SK E.2.b"}
+  ],
+  "pemberitahuan": "Usulan promosi belum dapat diproses karena sedang menjalani hukuman disiplin (DT-2026-0007). …",
+  "catatan": "Pemblokiran adalah kontrol kelayakan administratif (SK E.2.c) …"
+}
+```
+
+### `POST validasi` `{nip, jenis}` (P) → 201
+
+- Hasil dihitung ulang di server (masukan klien selain `nip`/`jenis` diabaikan), disimpan ke `dis_validasi` (`hasil` =
+  `memenuhi`/`tidak_memenuhi`, `alasan` = ringkasan sebab bila tidak memenuhi, ≤ 500) lewat model beraudit (`audit_logs` entitas
+  `dis_validasi`).
+- `jenis = penugasan_berisiko` → **422** `errors.jenis` "Hasil validasi penugasan berisiko belum dapat dicatat." — CHECK
+  `chk_dis_validasi_jenis_usulan` (DBV-501) hanya `promosi`/`mutasi` (lihat "Kebutuhan skema").
+- Respons: `{id, jenis, hasil, alasan, dicatat_pada, validasi: <objek GET>}`.
+
+### `GET keuangan?page=&per_page=` (K) — Kasus Berdampak Keuangan (K-50, AC-D09.13) [P `vKeu()`, `perKeu()`]
+
+- Cakupan: kasus Tahap ≥ 6 dengan `dis_keputusan.hasil = terbukti` dan `hk_berdampak_keuangan = 1` (sama dengan cakupan lihat
+  Biro Keuangan FD-06). **Bergantung pada K-45**: jenis hukuman b1/b2/b3/pb2/pb3 belum berdampak keuangan di seed sampai dikoreksi.
+- Periode: `mulai` = `dis_eksekusi.periode_seharusnya`, atau dihitung dari `tgl_efektif` + P09 bila Tahap 8 belum dimulai
+  (`PenyampaianPenutupan::periodeSeharusnya`); `akhir` = `mulai` + `hk_masa_bulan` − 1 bulan; masa 0/NULL → `akhir` null,
+  `seterusnya` true.
+- `status` (urutan uji): kasus `dibatalkan` atau putusan upaya `mencabut`/`membatalkan` → `dibatalkan` "Keputusan dibatalkan" [I];
+  tanpa `tgl_efektif` → `menunggu_tanggal_efektif`; Tahap 8 berjalan → `perlu_tindak_lanjut` "Perlu tindak lanjut (Tahap 8)"; masa
+  0/NULL → `gaji_dihentikan` "Gaji dan tunjangan dihentikan"; `akhir` ≥ bulan berjalan (WIB) → `potongan_berjalan`; selain itu `selesai`.
+- KPI: `perlu_tindak_lanjut`, `potongan_berjalan`, `menunggu_tanggal_efektif` (jumlah status), `tepat_periode` `{tepat, total}` (total =
+  Tahap 8 selesai dengan `periode_realisasi` terisi; tepat = realisasi ≤ seharusnya). Kasus `dibatalkan` tidak masuk KPI.
+- Urutan daftar: `perlu_tindak_lanjut` dulu, lalu id kasus menurun; halaman dipotong sesudah diurutkan [I].
+- Tanpa pelapor, uraian, pelanggaran, pejabat, maupun dokumen pemeriksaan (FD-06).
+
+```json
+{
+  "kpi": {"perlu_tindak_lanjut": 1, "potongan_berjalan": 2, "menunggu_tanggal_efektif": 1, "tepat_periode": {"tepat": 3, "total": 4}},
+  "items": [{
+    "id": 7, "nomor": "DT-2026-0007", "tahap": 8, "keadaan": "berjalan",
+    "terlapor": {"nama": "Budi Contoh, S.T.", "unit": "Biro Contoh"},
+    "hukuman": {"nama": "Pemotongan tunjangan kinerja 25% selama 6 bulan", "persen_tunkin": 25, "masa_bulan": 6},
+    "dampak_keuangan": "Pemotongan tunjangan kinerja 25% selama 6 bulan", "tgl_efektif": "2027-01-15",
+    "periode": {"mulai": "2027-01", "akhir": "2027-06", "seterusnya": false},
+    "status": "perlu_tindak_lanjut", "status_label": "Perlu tindak lanjut (Tahap 8)"
+  }],
+  "total": 4, "page": 1, "per_page": 20
+}
+```
+
+### `GET audit?dari=&sampai=&pengguna=&jenis=&kasus=&q=&page=&per_page=` (A) — Jejak Audit (FD-33, AC-D09.6)
+
+- Hanya baris `audit_logs.entity` berawalan `dis_`; urut terbaru dulu.
+- Saringan: `dari`/`sampai` tanggal WIB inklusif (`YYYY-MM-DD`, `dari` ≤ `sampai`); `pengguna` = `id_pengguna` pelaku; `jenis` = salah satu
+  entitas di `pilihan_jenis`; `kasus` = nomor kasus `DT-YYYY-NNNN` → baris yang `entity_id` = id kasus pada entitas ber-PK `id_kasus`,
+  atau yang `before_json`/`after_json`-nya memuat `id_kasus` itu [I]; `q` (2..100 karakter) = nama/username/NIP pelaku atau isi
+  before/after. Nilai tidak sah → 422 per kolom.
+- Ringkas (before/after): kunci berisi path/berkas penyimpanan (`path`, `storage`, `path_bukti`, `path_berkas`) dibuang; identitas
+  pelapor (`pelapor_nama`, `pelapor_kontak`, `nip_pelapor`) diganti `"(disamarkan)"` [I]; teks > 200 karakter dipotong dengan "…";
+  nilai bersarang ditulis sebagai JSON terpotong.
+
+```json
+{
+  "items": [{"id": 901, "waktu": "2026-12-28T03:15:00Z", "pengguna": {"id": 5, "nama": "Dewi Contoh", "nip": "198001012006041009"},
+             "entitas": "dis_kasus", "entitas_id": "7", "event": "update", "sebelum": {"tahap": 5}, "sesudah": {"tahap": 6}}],
+  "pilihan_jenis": [{"kode": "dis_kasus", "label": "Kasus"}],
+  "total": 1, "page": 1, "per_page": 20
+}
+```
+
+### `GET pengaturan/petugas/kandidat?q=&peran=` (A) — pola pencarian Registrasi (K-40 = B)
+
+- Kata kunci minimal **3** karakter, hasil maksimal **6** (sebelumnya 2 dan 20; `Config\Disiplin::$kandidatCariMin`/`$kandidatMaks`).
+- Item = `{id_pengguna, label, nip, nama, jabatan, unit}` (`label` lama tetap dikirim untuk kompatibilitas); FE MAKE-511 menampilkan
+  "jabatan · unit" dan kartu pegawai + "Ganti". Aturan kandidat (role 2, akun & pegawai aktif, belum ditugaskan peran itu) tetap.
+
+### Rujukan AC
+
+AC-D09.1 (bentuk JSON per peran), AC-D09.2 (tanpa keadilan/konsistensi), AC-D09.3 (laporan semester memisah periode), AC-D09.4
+(xlsx sel teks), AC-D09.5 (blokir aktif/berakhir kemarin), AC-D09.6 (audit role 1, entitas `dis_%`), AC-D09.7 (unduhan diaudit),
+AC-D09.8 (batas semester WIB, 422 G/K), AC-D09.9 (unit snapshot, 422 G/K), AC-D09.10 (pola 0 + uraian, perkiraan Tahap 2), AC-D09.11
+(tren), AC-D09.12 (empat kategori upaya), AC-D09.13 (keuangan status/KPI, hanya K, tanpa pelapor/uraian).
+
+### Kebutuhan skema
+
+- **Validasi penugasan berisiko**: `dis_validasi.jenis_usulan` VARCHAR(7) + CHECK `IN ('promosi','mutasi')` (DBV-501) tidak dapat
+  menyimpan `penugasan_berisiko` (18 karakter). Rancangan (DBV nomor berikutnya, menunggu keputusan): perlebar kolom ke VARCHAR(18) dan
+  ganti CHECK menjadi `IN ('promosi','mutasi','penugasan_berisiko')`, pola DBV-503/505. Sampai itu, `GET validasi` menerima ketiga jenis,
+  `POST validasi` menolak `penugasan_berisiko` (422).
+
+### Asumsi [I] MAKE-510 (perlu keputusan Sahisnu)
+
+1. Tahun `periode`/`tahun` dibatasi 2020..tahun berjalan; G/K boleh memilih tahun mana pun dalam rentang itu (bukan hanya 4 pilihan
+   [P `perOpts()`]).
+2. Dashboard tidak menyaring `jalur` (Beranda MAKE-516 menghitung `jalur = disiplin`); angka sama selama jalur Kode Etik belum ada (K-3).
+3. `pilihan_unit` diambil dari semua kasus (tanpa saringan periode); label = `terlapor_unit` kasus terbaru per `id_unit`.
+4. Median registrasi → keputusan memakai nilai ke-⌊n/2⌋ sesudah diurutkan, seperti [P `stats()`].
+5. Eksekusi SDM selesai = `dis_eksekusi.sdm_selesai_at` terisi (v31 memakai "tahap > 7 atau ditutup").
+6. Laporan anonim: kasus selesai = kasus teregistrasi pada periode itu yang `keadaan = selesai`; keputusan per tingkat menurut tanggal
+   penetapan; persen dan median tidak disamarkan; `semua` diperbolehkan.
+7. Validasi: blokir dianggap aktif bila `mulai` ≤ hari ini ≤ `akhir` dan belum dibuka; blokir promosi berlaku untuk promosi, mutasi, dan
+   penugasan berisiko [P]; modul tidak mengirim notifikasi pemberitahuan (SK E.2.f) — teks pemberitahuan dikembalikan untuk PIC.
+8. Kasus Berdampak Keuangan yang keputusannya dibatalkan (koreksi FD-21 atau putusan Mencabut/Membatalkan) tetap tampil berstatus
+   "Keputusan dibatalkan" (untuk pengembalian potongan, keputusan 14 MAKE-516) tetapi tidak masuk KPI.
+9. Daftar Kasus Berdampak Keuangan diurutkan dan dipotong halamannya di aplikasi (data modul kecil).
+10. Jejak Audit: saringan `jenis` = nama entitas `dis_*`; saringan `kasus` mencocokkan `entity_id` atau `id_kasus` di before/after;
+    identitas pelapor disamarkan juga untuk Super Admin.
+11. Kandidat petugas (K-40): batas 3 karakter / 6 hasil menggantikan 2 / 20; `label` lama tetap dikirim.
