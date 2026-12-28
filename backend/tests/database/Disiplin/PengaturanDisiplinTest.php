@@ -119,6 +119,25 @@ final class PengaturanDisiplinTest extends DatabaseTestCase
         $res->assertStatus(201);
         $baru = $this->data($res);
         $this->assertSame(['id_pengguna' => $akun, 'peran' => 'pic', 'status' => 1, 'akun_memenuhi_syarat' => true, 'bisa_hapus' => true], array_intersect_key($baru, array_flip(['id_pengguna', 'peran', 'status', 'akun_memenuhi_syarat', 'bisa_hapus'])));
+
+        // CR-407: DTO petugas memuat data pegawai terpisah (bentuk sama dengan item kandidat K-40); `label` tetap dikirim.
+        $pmj     = $this->db->table('pegawai_mutasi_jabatan')->select('jabatan, unit')->where('nip', $nip)->get()->getRowArray();
+        $pegawai = [
+            'nip'     => $nip,
+            'nama'    => 'Calon Petugas Disiplin',
+            'jabatan' => trim((string) ($pmj['jabatan'] ?? '')) !== '' ? trim((string) $pmj['jabatan']) : null,
+            'unit'    => trim((string) ($pmj['unit'] ?? '')) !== '' ? trim((string) $pmj['unit']) : null,
+        ];
+        $this->assertSame(
+            ['id', 'id_pengguna', 'label', 'nip', 'nama', 'jabatan', 'unit', 'peran', 'status', 'akun_memenuhi_syarat', 'bisa_hapus', 'alasan_tidak_bisa_hapus', 'dibuat_pada', 'diubah_pada'],
+            array_keys($baru),
+        );
+        $this->assertSame($pegawai, array_intersect_key($baru, $pegawai));
+        $this->assertSame($pegawai, array_intersect_key($kandidat[0], $pegawai), 'sama dengan item kandidat');
+        $this->assertSame($kandidat[0]['label'], $baru['label'], 'label lama tetap');
+        $this->assertNotNull($pegawai['jabatan'], 'fixture punya jabatan');
+        $daftar = $this->data($this->kirim('get', 'pengaturan/petugas?peran=pic'))['items'];
+        $this->assertSame($pegawai, array_intersect_key($daftar[0], $pegawai), 'daftar petugas');
         $this->harapGalat($this->kirim('post', 'pengaturan/petugas', ['id_pengguna' => $akun, 'peran' => 'pic']), 422, 'petugas_duplikat', 'Akun ini sudah ditugaskan pada peran tersebut.');
         $this->assertSame([], $this->data($this->kirim('get', 'pengaturan/petugas/kandidat?peran=pic&q=Calon'))['items'], 'sudah ditugaskan');
         $this->kirim('post', 'pengaturan/petugas', ['id_pengguna' => $akun, 'peran' => 'keuangan'])->assertStatus(201);

@@ -48,7 +48,7 @@ final class PetugasDisiplin extends LayananDisiplin
 
     private const KOLOM = 'dp.id_petugas, dp.id_pengguna, dp.peran, dp.status, dp.created_at, dp.updated_at, u.name AS nama_akun, '
         . 'u.username, u.nip, u.user_level, u.status AS status_akun, u.deleted_at AS akun_dihapus, p.status AS status_pegawai, '
-        . 'p.glr_awal, p.nama, p.glr_akhir, pmj.jabatan';
+        . 'p.glr_awal, p.nama, p.glr_akhir, pmj.jabatan, pmj.unit';
 
     /**
      * Peran petugas **aktif** akun (urut `keuangan`, `pic`); [] bila bukan petugas aktif.
@@ -209,11 +209,7 @@ final class PetugasDisiplin extends LayananDisiplin
         return ['items' => array_map(static fn (array $r): array => [
             'id_pengguna' => (int) $r['id_pengguna'],
             'label'       => self::label($r),
-            'nip'         => $r['nip'] === null ? null : (string) $r['nip'],
-            'nama'        => $r['nama'] === null ? null : StrukturService::namaGelar($r['glr_awal'], (string) $r['nama'], $r['glr_akhir']),
-            'jabatan'     => trim((string) ($r['jabatan'] ?? '')) !== '' ? trim((string) $r['jabatan']) : null,
-            'unit'        => trim((string) ($r['unit'] ?? '')) !== '' ? trim((string) $r['unit']) : null,
-        ], $rows)];
+        ] + self::pegawai($r), $rows)];
     }
 
     /**
@@ -339,10 +335,10 @@ final class PetugasDisiplin extends LayananDisiplin
             $idAkun  = (int) $r['id_pengguna'];
             $menang  = $this->pernahMenangani($idAkun);
             $hasil[] = [
-                'id'                      => (int) $r['id_petugas'],
-                'id_pengguna'             => $idAkun,
-                'label'                   => self::label($r),
-                'nip'                     => $r['nip'] === null ? null : (string) $r['nip'],
+                'id'          => (int) $r['id_petugas'],
+                'id_pengguna' => $idAkun,
+                'label'       => self::label($r),
+            ] + self::pegawai($r) + [
                 'peran'                   => (string) $r['peran'],
                 'status'                  => (int) $r['status'],
                 'akun_memenuhi_syarat'    => $this->memenuhiSyarat($r),
@@ -365,6 +361,24 @@ final class PetugasDisiplin extends LayananDisiplin
     {
         return (string) $r['status_akun'] === '1' && $r['akun_dihapus'] === null && in_array((int) $r['user_level'], $this->config->rolePetugas, true)
             && $r['status_pegawai'] !== null && (int) $r['status_pegawai'] === 1;
+    }
+
+    /**
+     * Data pegawai akun terpisah (`nip`, `nama` bergelar, `jabatan`, `unit`), bentuk sama untuk item kandidat (MAKE-510, K-40) dan
+     * daftar petugas (CR-407); `null` bila tidak ada. `label` tetap dikirim untuk kompatibilitas.
+     *
+     * @param array<string, mixed> $r
+     *
+     * @return array{nip: string|null, nama: string|null, jabatan: string|null, unit: string|null}
+     */
+    private static function pegawai(array $r): array
+    {
+        return [
+            'nip'     => $r['nip'] === null ? null : (string) $r['nip'],
+            'nama'    => $r['nama'] === null ? null : StrukturService::namaGelar($r['glr_awal'], (string) $r['nama'], $r['glr_akhir']),
+            'jabatan' => trim((string) ($r['jabatan'] ?? '')) !== '' ? trim((string) $r['jabatan']) : null,
+            'unit'    => trim((string) ($r['unit'] ?? '')) !== '' ? trim((string) $r['unit']) : null,
+        ];
     }
 
     /**
