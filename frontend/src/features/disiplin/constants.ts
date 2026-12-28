@@ -398,7 +398,7 @@ export const LABEL_ISIAN_TAHAP: Record<number, Record<string, string>> = {
     id_jenis_hukuman_pengganti: 'hukuman pengganti',
     tgl_berlaku: 'tanggal berlaku menurut putusan',
   },
-  8: { periode_realisasi: 'periode realisasi pertama', nilai_potongan: 'nilai potongan sesuai D8.2', alasan_terlambat: 'alasan keterlambatan' },
+  8: { periode_realisasi: 'periode realisasi pertama', nilai_potongan: 'nilai potongan/penyesuaian sesuai D8.2', alasan_terlambat: 'alasan selisih periode' },
   9: {
     cek_riwayat: 'daftar periksa: riwayat disiplin',
     cek_keuangan: 'daftar periksa: keuangan',
