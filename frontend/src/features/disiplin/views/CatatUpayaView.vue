@@ -3,12 +3,13 @@
  * Catat Pengajuan keberatan/banding oleh terlapor (PRD §6.2/§7.8, prototipe v31 `vKeberatan()`; K-7 = A): tanggal pengajuan,
  * salinan surat (D6.2, PDF), tanda terima (D6.5, PDF/JPG/PNG; DBV-507), ringkasan alasan (opsional), pernyataan. AC-D08.2: dua
  * berkas + pernyataan wajib (klien; server tetap mengikat). Kirim lewat ConfirmDialog → `POST saya/keputusan/{id}/upaya-administratif`
- * (409 `upaya_sudah_dicatat`, 422 `masa_upaya_berakhir`/`upaya_tidak_tersedia`). Keputusan diambil dari `saya/keputusan` (tanpa
- * endpoint satu keputusan) [I].
+ * (409 `upaya_sudah_dicatat`, 422 `masa_upaya_berakhir`/`upaya_tidak_tersedia`). Keputusan diambil dari `GET saya/keputusan/{id}`
+ * (CR-270); batas pengajuan menyebut lama P07 dari server.
  */
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
+import { isApiError } from '@/lib/axios'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import { UiBadge, UiButton, UiCard, UiCheckbox, UiContentSkeleton, UiFileField, UiNotice, UiStateMessage, UiTextarea, UiTextField, useToast } from '@/shared/ui'
 
@@ -42,10 +43,11 @@ async function muat(): Promise<void> {
     return
   }
   try {
-    const hasil = await disiplinService.keputusanSaya(1, 100)
-    item.value = hasil.items.find((i) => i.id === props.idKasus) ?? null
+    // CR-270: satu keputusan lewat `GET saya/keputusan/{id}` (menggantikan asumsi 5 MAKE-509); 404 → "tidak ditemukan".
+    item.value = await disiplinService.keputusanSayaSatu(props.idKasus)
   } catch (err) {
-    galatMuat.value = pesanGalat(err, 'Keputusan gagal dimuat.')
+    if (isApiError(err) && err.status === 404) item.value = null
+    else galatMuat.value = pesanGalat(err, 'Keputusan gagal dimuat.')
   } finally {
     memuat.value = false
   }
@@ -185,7 +187,9 @@ onMounted(muat)
               </div>
               <div>
                 <dt class="text-xs text-slate-500">Batas pengajuan</dt>
-                <dd class="text-slate-900">{{ formatTanggal(upaya.batas) }}</dd>
+                <dd class="text-slate-900" data-testid="disiplin-upaya-batas-pengajuan">
+                  {{ formatTanggal(upaya.batas) }}<template v-if="upaya.lama_hari_kerja"> · {{ upaya.lama_hari_kerja }} hari kerja</template>
+                </dd>
               </div>
             </dl>
           </UiCard>

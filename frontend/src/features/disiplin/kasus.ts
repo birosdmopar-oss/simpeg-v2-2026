@@ -287,15 +287,30 @@ export function keadaanMasa(py: Penyampaian, upaya: Upaya | null | undefined): '
   return py.masa_upaya_lewat ? 'siap' : 'menunggu'
 }
 
-/** Kalimat hak upaya (prototipe v31 `vKeputusan()`; keputusan 5 Sahisnu: pemutus + jabatan pejabat penetap). */
+/**
+ * Tembusan keberatan [P `pejLvl()`]: penetap PPK → tanpa tembusan (keberatan langsung kepada PPK); selain itu "dengan tembusan kepada
+ * pejabat yang menetapkan (<jabatan>)" (CR-270; keputusan 5 Sahisnu: jabatan tanpa nama orang).
+ */
+function tembusanKeberatan(k: KeputusanSaya['keputusan']): string {
+  if (k.level_penetap === 'ppk') return ''
+  return k.pejabat_penetap ? ` dengan tembusan kepada pejabat yang menetapkan (${k.pejabat_penetap})` : ' dengan tembusan kepada pejabat yang menetapkan'
+}
+
+/** "Batas dihitung 14 hari kerja sejak keputusan Anda terima (…)" — lama dari P07 server (CR-270, asumsi 7 diubah Sahisnu). */
+export function kalimatBatasUpaya(item: Pick<KeputusanSaya, 'upaya' | 'penyampaian'>): string {
+  const lama = item.upaya?.lama_hari_kerja
+  const diterima = formatTanggal(item.penyampaian.tgl_diterima ?? item.penyampaian.tgl_penyampaian)
+  return lama ? `Batas dihitung ${lama} hari kerja sejak keputusan Anda terima (${diterima}).` : `Batas dihitung sejak keputusan Anda terima (${diterima}).`
+}
+
+/** Kalimat hak upaya (prototipe v31 `vKeputusan()`; keputusan 5 Sahisnu: pemutus + jabatan pejabat penetap; CR-270 tembusan per level). */
 export function kalimatHakUpaya(item: Pick<KeputusanSaya, 'upaya' | 'keputusan'>): string {
   const u = item.upaya
   if (!u?.jenis) return ''
   if (u.jenis === 'banding') {
     return `Ajukan banding administratif secara tertulis kepada ${u.pemutus ?? PEMUTUS_BANDING} dengan tembusan kepada PPK (PP 79/2021 Ps 10–11).`
   }
-  const tembusan = item.keputusan.pejabat_penetap ? ` dengan tembusan kepada pejabat yang menetapkan (${item.keputusan.pejabat_penetap})` : ''
-  return `Ajukan keberatan secara tertulis, disertai alasan dan data pendukung, kepada ${u.pemutus ?? 'pejabat yang berwenang'}${tembusan} (PP 79/2021 Ps 3–7).`
+  return `Ajukan keberatan secara tertulis, disertai alasan dan data pendukung, kepada ${u.pemutus ?? 'pejabat yang berwenang'}${tembusanKeberatan(item.keputusan)} (PP 79/2021 Ps 3–7).`
 }
 
 /** Kalimat ringkas tujuan pengajuan (Catat Pengajuan, Keputusan Saya). */
@@ -303,8 +318,7 @@ export function kalimatDiajukanKepada(item: Pick<KeputusanSaya, 'upaya' | 'keput
   const u = item.upaya
   if (!u?.jenis) return ''
   if (u.jenis === 'banding') return `Diajukan kepada ${u.pemutus ?? PEMUTUS_BANDING} dengan tembusan kepada PPK (PP 79/2021 Ps 10–11).`
-  const tembusan = item.keputusan.pejabat_penetap ? ` dengan tembusan kepada pejabat yang menetapkan (${item.keputusan.pejabat_penetap})` : ''
-  return `Diajukan kepada ${u.pemutus ?? 'pejabat yang berwenang'}${tembusan} (PP 79/2021 Ps 3–7).`
+  return `Diajukan kepada ${u.pemutus ?? 'pejabat yang berwenang'}${tembusanKeberatan(item.keputusan)} (PP 79/2021 Ps 3–7).`
 }
 
 export const labelJenisUpaya = (jenis: string | null | undefined): string => (jenis ? (LABEL_JENIS_UPAYA[jenis] ?? jenis) : '—')

@@ -58,6 +58,9 @@ export interface JenisHukuman {
   status: number
 }
 
+/** Level baris matriks pejabat penetap (DBV-501 `dis_matriks_kewenangan.level`). */
+export type LevelPenetap = 'ppk' | 'jptm' | 'jptp' | 'adm' | 'pgw' | 'dir'
+
 /** Pejabat penetap pilihan Tahap 4: baris matriks aktif yang `ditetapkan` (AC-D05.5). */
 export interface PenetapMatriks {
   id: number
@@ -402,9 +405,22 @@ export interface KoreksiRiwayat {
   dibatalkan_pada: string | null
 }
 
-/** `GET kasus/{id}` — PIC lengkap; Biro Keuangan hanya `kasus` (DTO terbatas) + `dokumen`. */
+/** CR-270: ringkasan keputusan untuk Biro Keuangan (`GET kasus/{id}` peran K; [P `vDetail`] keuangan). */
+export interface KeputusanKeuangan {
+  nomor: string | null
+  tanggal: string | null
+  hukuman: { nama: string | null; persen_tunkin: number | null; masa_bulan: number | null } | null
+  dampak_keuangan: string | null
+  tgl_efektif: string | null
+  tgl_akhir: string | null
+  periode_potongan: { seharusnya: string | null; realisasi: string | null }
+}
+
+/** `GET kasus/{id}` — PIC lengkap; Biro Keuangan hanya `kasus` (DTO terbatas) + `keputusan` (CR-270) + `dokumen`. */
 export interface DetailKasus {
   kasus: Kasus
+  /** Hanya untuk Biro Keuangan (CR-270). */
+  keputusan?: KeputusanKeuangan
   isian?: {
     verifikasi: Verifikasi | null
     pemeriksaan?: Pemeriksaan | null
@@ -527,11 +543,16 @@ export interface KeputusanSaya {
   hasil: 'terbukti' | 'tidak_terbukti' | null
   status: StatusKeputusanSaya
   hukuman: { nama: string | null; tingkat: string | null; masa_bulan: number | null } | null
-  /** Keputusan 5 Sahisnu: `pejabat_penetap` = jabatan (snapshot matriks), tanpa nama orang. */
-  keputusan: { nomor: string | null; tanggal: string | null; pejabat_penetap: string | null }
+  /**
+   * Keputusan 5 Sahisnu: `pejabat_penetap` = jabatan (snapshot matriks), tanpa nama orang. CR-270: `level_penetap` = level baris
+   * matriks (`ppk` → kalimat keberatan tanpa tembusan, [P `pejLvl()`]).
+   */
+  keputusan: { nomor: string | null; tanggal: string | null; pejabat_penetap: string | null; level_penetap: LevelPenetap | null }
   penyampaian: { tgl_penyampaian: string | null; hadir: boolean | null; tgl_diterima: string | null }
   upaya: {
     jenis: 'keberatan' | 'banding' | null
+    /** CR-270: lama masa upaya (P07, hari kerja) — dari server, bukan konstanta. */
+    lama_hari_kerja: number | null
     pemutus: string | null
     batas: string | null
     sisa_hari_kerja: number | null

@@ -16,6 +16,7 @@ vi.mock('../services/disiplin.service', async (asli) => {
       saya: vi.fn(),
       beranda: vi.fn(),
       keputusanSaya: vi.fn(),
+      keputusanSayaSatu: vi.fn(),
       dilihat: vi.fn(),
       unduhBerkasSaya: vi.fn(),
       catatUpaya: vi.fn(),
@@ -32,7 +33,7 @@ vi.mock('@/features/kepegawaian/services/berkasUnduhan', async (asli) => ({
 import { Role } from '@/features/auth/types'
 import { buildNav } from '@/shared/layouts/nav.config'
 
-import { kalimatDiajukanKepada, kalimatHakUpaya } from '../kasus'
+import { kalimatBatasUpaya, kalimatDiajukanKepada, kalimatHakUpaya } from '../kasus'
 import { KUNCI_GRUP_DISIPLIN, saringMenuDisiplin } from '../navBadge'
 import { arahAwalDisiplin, wajibPegawai } from '../routes.disiplin'
 import { disiplinService } from '../services/disiplin.service'
@@ -145,6 +146,7 @@ describe('Keputusan Saya', () => {
     expect(q('[data-testid="disiplin-keputusan-kalimat-7"]')!.textContent).toContain(
       'kepada Sekretaris Kementerian Contoh dengan tembusan kepada pejabat yang menetapkan (Kepala Biro Contoh) (PP 79/2021 Ps 3–7)',
     )
+    expect(q('[data-testid="disiplin-keputusan-kalimat-7"]')!.textContent).toContain('Batas dihitung 14 hari kerja sejak keputusan Anda terima (14 Des 2026).')
     expect(q('[data-testid="disiplin-keputusan-batas-7"]')!.textContent).toContain('5 Jan 2027 · sisa 9 HK')
     expect(q<HTMLAnchorElement>('[data-testid="disiplin-keputusan-catat-7"]')!.getAttribute('href')).toBe('/disiplin/keputusan/7/upaya')
     expect(q('[data-testid="disiplin-keputusan-langkah-7"]')!.textContent).toContain('Masa keberatan')
@@ -162,6 +164,21 @@ describe('Keputusan Saya', () => {
       expect(teks).toContain('(PP 79/2021 Ps 3–7).')
       expect(teks).not.toContain('Ps 10–11')
     }
+  })
+
+  it('CR-270: penetap PPK → keberatan tanpa kalimat tembusan [P pejLvl()]; lama masa upaya dari server (P07), bukan konstanta', () => {
+    const ppk = keputusanSaya({ keputusan: { ...keputusanSaya().keputusan, pejabat_penetap: 'Menteri Pariwisata (PPK)', level_penetap: 'ppk' } })
+    expect(kalimatHakUpaya(ppk)).toBe(
+      'Ajukan keberatan secara tertulis, disertai alasan dan data pendukung, kepada Sekretaris Kementerian Contoh (PP 79/2021 Ps 3–7).',
+    )
+    expect(kalimatDiajukanKepada(ppk)).toBe('Diajukan kepada Sekretaris Kementerian Contoh (PP 79/2021 Ps 3–7).')
+    expect(kalimatDiajukanKepada(keputusanSaya())).toBe(
+      'Diajukan kepada Sekretaris Kementerian Contoh dengan tembusan kepada pejabat yang menetapkan (Kepala Biro Contoh) (PP 79/2021 Ps 3–7).',
+    )
+    const banding = keputusanSaya({ keputusan: ppk.keputusan, upaya: { ...keputusanSaya().upaya!, jenis: 'banding', pemutus: null } })
+    expect(kalimatDiajukanKepada(banding), 'banding tetap bertembusan PPK').toContain('dengan tembusan kepada PPK (PP 79/2021 Ps 10–11).')
+    const sepuluh = keputusanSaya({ upaya: { ...keputusanSaya().upaya!, lama_hari_kerja: 10 } })
+    expect(kalimatBatasUpaya(sepuluh)).toBe('Batas dihitung 10 hari kerja sejak keputusan Anda terima (14 Des 2026).')
   })
 
   it('AC-D08.1: sesudah batas lewat kartu hak tidak tampil (hanya alasan); keputusan yang sudah dilihat tidak ditandai ulang', async () => {
@@ -212,9 +229,12 @@ describe('Keputusan Saya', () => {
 
 describe('Catat Pengajuan (AC-D08.2)', () => {
   it('dua berkas + pernyataan wajib (klien) → ConfirmDialog → POST; 422 masa_upaya_berakhir tampil di kolom', async () => {
-    svc.keputusanSaya.mockResolvedValue({ items: [keputusanSaya()], total: 1, page: 1, per_page: 100 })
+    svc.keputusanSayaSatu.mockResolvedValue(keputusanSaya())
     await pasang(CatatUpayaView, { idKasus: 7 }, '/disiplin/keputusan/7/upaya')
+    expect(svc.keputusanSayaSatu, 'CR-270: GET saya/keputusan/{id}').toHaveBeenCalledWith(7)
+    expect(svc.keputusanSaya).not.toHaveBeenCalled()
     expect(q('[data-testid="disiplin-upaya-pemutus"]')!.textContent).toBe('Sekretaris Kementerian Contoh')
+    expect(q('[data-testid="disiplin-upaya-batas-pengajuan"]')!.textContent).toContain('5 Jan 2027 · 14 hari kerja')
     q<HTMLButtonElement>('[data-testid="disiplin-upaya-kirim"]')!.click()
     await flushPromises()
     expect(q('[data-testid="disiplin-upaya-galat-surat"]')!.textContent).toContain('Salinan surat wajib')
@@ -241,8 +261,15 @@ describe('Catat Pengajuan (AC-D08.2)', () => {
     expect(q('[data-testid="disiplin-upaya-tgl"]')!.textContent).toContain('Masa pengajuan keberatan sudah berakhir.')
   })
 
+  it('CR-270: keputusan bukan milik akun (404) → "Keputusan tidak ditemukan"', async () => {
+    svc.keputusanSayaSatu.mockRejectedValue(galatApi(404, { message: 'Keputusan tidak ditemukan.' }))
+    await pasang(CatatUpayaView, { idKasus: 99 }, '/disiplin/keputusan/99/upaya')
+    expect(document.body.textContent).toContain('Keputusan tidak ditemukan')
+    expect(q('[data-testid="disiplin-upaya-form"]')).toBeNull()
+  })
+
   it('salinan surat bukan PDF ditolak di klien (UiFileField) dan tidak dikirim', async () => {
-    svc.keputusanSaya.mockResolvedValue({ items: [keputusanSaya()], total: 1, page: 1, per_page: 100 })
+    svc.keputusanSayaSatu.mockResolvedValue(keputusanSaya())
     await pasang(CatatUpayaView, { idKasus: 7 }, '/disiplin/keputusan/7/upaya')
     pilihBerkas('[data-testid="disiplin-upaya-surat"]', 'keberatan.png', 'image/png')
     await flushPromises()

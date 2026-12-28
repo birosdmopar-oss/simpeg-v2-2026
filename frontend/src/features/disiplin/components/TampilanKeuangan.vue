@@ -2,8 +2,9 @@
 /**
  * Tampilan Biro Keuangan di Detail Kasus (PRD §7.8 AC-D08.4, prototipe v31 `vDetail` role keuangan; BPD-2): kartu keputusan,
  * dokumen keuangan D5.1/D8.1/D8.2 (unduh, AC-D07.14), catatan "tidak tersedia untuk peran Anda", tanpa tab Pihak/Riwayat.
- * DTO K hanya `{id, nomor, tahap, keadaan, mode, terlapor, nomor_arsip, dibatalkan}` + dokumen: nomor/tanggal keputusan dibaca
- * dari metadata D5.1 [I]; jenis hukuman dan tanggal efektif tidak dikirim server (temuan MAKE-509).
+ * DTO K: `kasus` terbatas `{id, nomor, tahap, keadaan, mode, terlapor, nomor_arsip, dibatalkan}` + `keputusan` (CR-270: nomor/tanggal,
+ * jenis hukuman dengan persen tunkin dan masa, dampak keuangan, tanggal efektif/akhir, periode potongan seharusnya/realisasi) +
+ * dokumen keuangan. Nomor/tanggal keputusan memakai `keputusan` (cadangan: metadata D5.1).
  */
 import { Download, Lock } from 'lucide-vue-next'
 import { computed } from 'vue'
@@ -12,7 +13,7 @@ import { UiBadge, UiCard, UiIconButton, UiNotice } from '@/shared/ui'
 
 import { useUnduhDokumen } from '../composables/useUnduhDokumen'
 import { LABEL_KEADAAN, NAMA_TAHAP } from '../constants'
-import { formatTanggal } from '../kasus'
+import { formatBulan, formatTanggal } from '../kasus'
 import type { DetailKasus } from '../types'
 
 const props = defineProps<{ detail: DetailKasus }>()
@@ -31,6 +32,18 @@ const dokumen = computed(() =>
   }),
 )
 const sk = computed(() => dokumen.value[0]?.aktif ?? null)
+const kp = computed(() => props.detail.keputusan ?? null)
+const nomorKeputusan = computed(() => kp.value?.nomor ?? sk.value?.nomor ?? null)
+const tanggalKeputusan = computed(() => kp.value?.tanggal ?? sk.value?.tanggal ?? null)
+/** "Penurunan … · potongan tunkin 25% · 12 bulan" (tanpa bagian yang kosong). */
+const jenisHukuman = computed(() => {
+  const h = kp.value?.hukuman
+  if (!h?.nama) return '—'
+  const bagian = [h.nama]
+  if (h.persen_tunkin) bagian.push(`potongan tunkin ${h.persen_tunkin}%`)
+  if (h.masa_bulan) bagian.push(`${h.masa_bulan} bulan`)
+  return bagian.join(' · ')
+})
 const { mengunduh, unduh } = useUnduhDokumen(() => props.detail.kasus.id)
 </script>
 
@@ -54,12 +67,34 @@ const { mengunduh, unduh } = useUnduhDokumen(() => props.detail.kasus.id)
             <dd class="text-slate-900">{{ kasus.tahap }} · {{ NAMA_TAHAP[kasus.tahap] }}</dd>
           </div>
           <div>
+            <dt class="text-xs text-slate-500">Jenis hukuman</dt>
+            <dd class="text-slate-900" data-testid="disiplin-keu-jenis">{{ jenisHukuman }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-slate-500">Tanggal efektif</dt>
+            <dd class="text-slate-900" data-testid="disiplin-keu-efektif">
+              {{ formatTanggal(kp?.tgl_efektif) }}<template v-if="kp?.tgl_akhir"> s.d. {{ formatTanggal(kp.tgl_akhir) }}</template>
+            </dd>
+          </div>
+          <div>
             <dt class="text-xs text-slate-500">Nomor keputusan</dt>
-            <dd class="text-slate-900">{{ sk?.nomor ?? '—' }}</dd>
+            <dd class="text-slate-900">{{ nomorKeputusan ?? '—' }}</dd>
           </div>
           <div>
             <dt class="text-xs text-slate-500">Tanggal keputusan</dt>
-            <dd class="text-slate-900">{{ formatTanggal(sk?.tanggal) }}</dd>
+            <dd class="text-slate-900">{{ formatTanggal(tanggalKeputusan) }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-slate-500">Periode potongan seharusnya</dt>
+            <dd class="text-slate-900" data-testid="disiplin-keu-periode-seharusnya">{{ formatBulan(kp?.periode_potongan.seharusnya) }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-slate-500">Periode potongan realisasi</dt>
+            <dd class="text-slate-900" data-testid="disiplin-keu-periode-realisasi">{{ formatBulan(kp?.periode_potongan.realisasi) }}</dd>
+          </div>
+          <div v-if="kp?.dampak_keuangan" class="sm:col-span-2">
+            <dt class="text-xs text-slate-500">Dampak keuangan</dt>
+            <dd class="text-slate-900" data-testid="disiplin-keu-dampak">{{ kp.dampak_keuangan }}</dd>
           </div>
           <div v-if="kasus.nomor_arsip">
             <dt class="text-xs text-slate-500">Nomor arsip</dt>

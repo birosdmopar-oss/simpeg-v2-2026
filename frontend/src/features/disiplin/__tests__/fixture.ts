@@ -239,10 +239,11 @@ export const keputusanSaya = (ubah: Partial<KeputusanSaya> = {}): KeputusanSaya 
   hasil: 'terbukti',
   status: 'masa_upaya',
   hukuman: { nama: 'Teguran tertulis', tingkat: 'ringan', masa_bulan: 0 },
-  keputusan: { nomor: 'KEP-07/BUC/XII/2026', tanggal: '2026-12-11', pejabat_penetap: 'Kepala Biro Contoh' },
+  keputusan: { nomor: 'KEP-07/BUC/XII/2026', tanggal: '2026-12-11', pejabat_penetap: 'Kepala Biro Contoh', level_penetap: 'jptp' },
   penyampaian: { tgl_penyampaian: '2026-12-14', hadir: true, tgl_diterima: '2026-12-14' },
   upaya: {
     jenis: 'keberatan',
+    lama_hari_kerja: 14,
     pemutus: 'Sekretaris Kementerian Contoh',
     batas: '2027-01-05',
     sisa_hari_kerja: 9,

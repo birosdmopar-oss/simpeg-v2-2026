@@ -336,6 +336,31 @@ describe('Biro Keuangan', () => {
     expect(q('[data-testid="disiplin-keu-terkunci-pihak"]')!.textContent).toContain('tidak tersedia untuk peran Anda')
     expect(qs('[data-testid^="disiplin-keu-dok-"]').map((e) => e.dataset.testid)).toEqual(['disiplin-keu-dok-D5.1', 'disiplin-keu-dok-D8.1', 'disiplin-keu-dok-D8.2'])
   })
+
+  it('CR-270: jenis hukuman (persen tunkin, masa), tanggal efektif, dan periode potongan dari `keputusan` DTO Biro Keuangan', async () => {
+    const d = detailKasus({ kasus: { tahap: 8 } })
+    await pasang(
+      {
+        kasus: d.kasus,
+        dokumen: [],
+        keputusan: {
+          nomor: 'KEP-07/BUC/XII/2026',
+          tanggal: '2026-12-11',
+          hukuman: { nama: 'Pemotongan tunjangan kinerja 25% selama 6 bulan', persen_tunkin: 25, masa_bulan: 6 },
+          dampak_keuangan: 'Tunjangan kinerja dipotong 25% selama 6 bulan',
+          tgl_efektif: '2027-01-06',
+          tgl_akhir: '2027-07-05',
+          periode_potongan: { seharusnya: '2027-01', realisasi: '2027-02' },
+        },
+      },
+      ['keuangan'],
+    )
+    expect(q('[data-testid="disiplin-keu-jenis"]')!.textContent).toBe('Pemotongan tunjangan kinerja 25% selama 6 bulan · potongan tunkin 25% · 6 bulan')
+    expect(q('[data-testid="disiplin-keu-efektif"]')!.textContent?.replace(/\s+/g, ' ').trim()).toBe('6 Jan 2027 s.d. 5 Jul 2027')
+    expect(q('[data-testid="disiplin-keu-periode-seharusnya"]')!.textContent).toBe('Januari 2027')
+    expect(q('[data-testid="disiplin-keu-periode-realisasi"]')!.textContent).toBe('Februari 2027')
+    expect(q('[data-testid="disiplin-keu-keputusan"]')!.textContent).toContain('KEP-07/BUC/XII/2026')
+  })
 })
 
 describe('CR-260', () => {

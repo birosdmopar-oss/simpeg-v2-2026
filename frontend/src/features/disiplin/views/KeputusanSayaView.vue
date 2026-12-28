@@ -13,7 +13,7 @@ import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 import { UiBadge, UiButton, UiCard, UiContentSkeleton, UiNotice, UiPagination, UiStateMessage, UiStepper, useToast, type Step } from '@/shared/ui'
 
 import { CATATAN_UPAYA_BERJALAN, LABEL_STATUS_KEPUTUSAN, NADA_STATUS_KEPUTUSAN } from '../constants'
-import { formatBulan, formatTanggal, kalimatHakUpaya, labelJenisUpaya } from '../kasus'
+import { formatBulan, formatTanggal, kalimatBatasUpaya, kalimatHakUpaya, labelJenisUpaya } from '../kasus'
 import { disiplinService, pesanGalat } from '../services/disiplin.service'
 import type { Halaman, KeputusanSaya } from '../types'
 
@@ -209,7 +209,7 @@ onMounted(muat)
                 </UiBadge>
               </div>
               <p class="mt-2 text-sm text-slate-700" :data-testid="`disiplin-keputusan-kalimat-${item.id}`">
-                {{ kalimatHakUpaya(item) }} Batas dihitung sejak keputusan Anda terima ({{ formatTanggal(item.penyampaian.tgl_diterima) }}).
+                {{ kalimatHakUpaya(item) }} {{ kalimatBatasUpaya(item) }}
               </p>
               <p class="mt-1 text-xs text-slate-500">
                 Setelah mengajukan, catat di sini dengan mengunggah salinan surat dan tanda terimanya agar Biro SDMO dapat memantau.

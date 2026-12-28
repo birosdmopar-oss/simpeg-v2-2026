@@ -207,6 +207,12 @@ export const disiplinService = {
     return data
   },
 
+  /** CR-270: satu keputusan milik akun (Catat Pengajuan); keputusan lain → 404. */
+  async keputusanSayaSatu(id: number): Promise<KeputusanSaya> {
+    const { data } = await api.get<KeputusanSaya>(`${BASIS_DISIPLIN}/saya/keputusan/${id}`)
+    return data
+  },
+
   /** BPD-10: penanda pertama kali dilihat (idempoten). */
   async dilihat(id: number): Promise<{ dilihat_pada: string }> {
     const { data } = await api.post<{ dilihat_pada: string }>(`${BASIS_DISIPLIN}/saya/keputusan/${id}/dilihat`)
