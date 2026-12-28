@@ -447,8 +447,6 @@ export const OPSI_JENIS_USULAN: { value: 'promosi' | 'mutasi' | 'penugasan_beris
   { value: 'penugasan_berisiko', label: 'Penugasan berisiko' },
 ]
 
-/** POST `penugasan_berisiko` → 422 sampai DBV-510 digabung (kontrak MAKE-510 "Kebutuhan skema"). */
-export const ALASAN_CATAT_PENUGASAN_BERISIKO = 'Hasil validasi penugasan berisiko belum dapat dicatat; menunggu pembaruan skema (DBV-510).'
 
 export const LABEL_HASIL_VALIDASI: Record<string, { label: string; tone: 'success' | 'warning' | 'danger' }> = {
   dapat_diproses: { label: 'Dapat diproses', tone: 'success' },

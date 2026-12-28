@@ -1,7 +1,7 @@
 /**
  * MAKE-511 — FE irisan 4 (PRD §7.10; kontrak MAKE-510): Dashboard (PIC operasional vs G/K anonim, AC-D10.3/AC-D10.5/AC-D10.7),
  * Unduh Laporan anonim + Laporan Semester (pratinjau + unduh), Validasi Promosi/Mutasi (tidak dapat diproses + pemberitahuan,
- * penugasan berisiko dengan catatan, catat lewat ConfirmDialog, catat penugasan berisiko nonaktif sampai DBV-510), Kasus Berdampak
+ * penugasan berisiko dengan catatan, catat lewat ConfirmDialog, catat penugasan berisiko sejak DBV-510), Kasus Berdampak
  * Keuangan (KPI + daftar + tombol ikon Buka), Jejak Audit (filter panel + chip). Data fiktif.
  */
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
@@ -260,11 +260,11 @@ describe('Validasi Promosi/Mutasi', () => {
     expect(teks('[data-testid="disiplin-validasi-pesan"]')).toContain('tidak memenuhi')
   })
 
-  it('penugasan berisiko: dapat diproses dengan catatan + peringatan; Catat nonaktif (aria-disabled) dengan tooltip DBV-510', async () => {
+  it('penugasan berisiko: dapat diproses dengan catatan + peringatan; Catat aktif (DBV-510) lewat ConfirmDialog → POST', async () => {
     svc.kartuTerlapor.mockResolvedValue({} as never)
-    svc.validasi.mockResolvedValue(
-      validasi({ jenis: 'penugasan_berisiko', hasil: 'dapat_diproses_dengan_catatan', pemberitahuan: null, peringatan: ['Pegawai sedang menjalani hukuman; usulan tetap dapat diproses dengan catatan PIC.'] }),
-    )
+    const berisiko = validasi({ jenis: 'penugasan_berisiko', hasil: 'dapat_diproses_dengan_catatan', pemberitahuan: null, peringatan: ['Pegawai sedang menjalani hukuman; usulan tetap dapat diproses dengan catatan PIC.'] })
+    svc.validasi.mockResolvedValue(berisiko)
+    svc.catatValidasi.mockResolvedValue({ id: 2, jenis: 'penugasan_berisiko', hasil: 'memenuhi', alasan: 'Peringatan: pegawai sedang menjalani hukuman.', dicatat_pada: '2026-12-28T00:00:00Z', validasi: berisiko })
     const { w } = await pasang(ValidasiView, '/disiplin/validasi')
     w.findComponent(PilihPegawaiDisiplin).vm.$emit('update:pegawai', pegawai)
     w.findAllComponents(UiSelect).at(-1)!.vm.$emit('update:modelValue', 'penugasan_berisiko')
@@ -273,11 +273,15 @@ describe('Validasi Promosi/Mutasi', () => {
     expect(teks('[data-testid="disiplin-validasi-hasil-badge"]')).toBe('Dapat diproses dengan catatan')
     expect(teks('[data-testid="disiplin-validasi-peringatan"]')).toContain('catatan PIC')
     const catat = q<HTMLButtonElement>('[data-testid="disiplin-validasi-catat"]')!
-    expect(catat.getAttribute('aria-disabled')).toBe('true')
-    expect(catat.getAttribute('data-tooltip')).toContain('DBV-510')
+    expect(catat.getAttribute('aria-disabled')).toBeNull()
+    expect(catat.disabled).toBe(false)
     catat.click()
     await flushPromises()
     expect(svc.catatValidasi).not.toHaveBeenCalled()
+    tombol('Ya, lanjutkan')!.click()
+    await flushPromises()
+    expect(svc.catatValidasi).toHaveBeenCalledWith(pegawai.nip, 'penugasan_berisiko')
+    expect(teks('[data-testid="disiplin-validasi-pesan"]')).toContain('memenuhi')
   })
 })
 

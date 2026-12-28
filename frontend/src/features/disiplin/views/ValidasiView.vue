@@ -4,16 +4,16 @@
  * (pola pencarian Registrasi) + jenis usulan → `GET validasi` (server menghitung): status hukuman (blokir promosi aktif →
  * tidak dapat diproses untuk promosi/mutasi; untuk penugasan berisiko → peringatan, dapat diproses dengan catatan PIC, MAKE-510
  * 7b), Pembelajaran Integritas "Data belum tersedia" (K-13 = C), persyaratan lain. "Catat hasil validasi" → ConfirmDialog →
- * `POST validasi`. Penugasan berisiko belum dapat dicatat sampai DBV-510 digabung: tombol nonaktif + tooltip [I].
+ * `POST validasi` untuk ketiga jenis usulan (penugasan berisiko dapat dicatat sejak DBV-510).
  */
 import { ClipboardCheck } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
-import { UiBadge, UiButton, UiCard, UiContentSkeleton, UiNotice, UiSelect, UiTooltip } from '@/shared/ui'
+import { UiBadge, UiButton, UiCard, UiContentSkeleton, UiNotice, UiSelect } from '@/shared/ui'
 
 import PilihPegawaiDisiplin from '../components/PilihPegawaiDisiplin.vue'
-import { ALASAN_CATAT_PENUGASAN_BERISIKO, DESKRIPSI_VALIDASI, LABEL_HASIL_VALIDASI, LABEL_STATUS_BUTIR, OPSI_JENIS_USULAN } from '../constants'
+import { DESKRIPSI_VALIDASI, LABEL_HASIL_VALIDASI, LABEL_STATUS_BUTIR, OPSI_JENIS_USULAN } from '../constants'
 import { formatTanggal } from '../kasus'
 import { disiplinService, pesanGalat } from '../services/disiplin.service'
 import type { JenisUsulanValidasi, PegawaiRingkas, Validasi } from '../types'
@@ -27,9 +27,6 @@ const pesan = ref('')
 const konfirmasi = ref(false)
 const mencatat = ref(false)
 let urutan = 0
-
-/** Sampai DBV-510 digabung, `POST validasi` menolak `penugasan_berisiko` (422) — kontrak MAKE-510 "Kebutuhan skema". */
-const bisaCatat = computed(() => jenis.value !== 'penugasan_berisiko')
 
 async function cek(): Promise<void> {
   const ke = ++urutan
@@ -131,20 +128,9 @@ const statusButir = (s: string) => LABEL_STATUS_BUTIR[s] ?? { label: s, tone: 'n
         </UiNotice>
         <p v-if="hasil.catatan" class="text-xs text-slate-500" data-testid="disiplin-validasi-catatan">{{ hasil.catatan }}</p>
         <div>
-          <UiButton v-if="bisaCatat" :loading="mencatat" data-testid="disiplin-validasi-catat" @click="konfirmasi = true">
+          <UiButton :loading="mencatat" data-testid="disiplin-validasi-catat" @click="konfirmasi = true">
             <ClipboardCheck class="size-4" aria-hidden="true" /> Catat hasil validasi
           </UiButton>
-          <UiTooltip v-else :content="ALASAN_CATAT_PENUGASAN_BERISIKO">
-            <button
-              type="button"
-              aria-disabled="true"
-              class="inline-flex cursor-not-allowed items-center gap-2 rounded-lg bg-v5-disabled px-4 py-2 text-sm font-medium text-v5-text-disabled focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-              data-testid="disiplin-validasi-catat"
-              @click.prevent
-            >
-              <ClipboardCheck class="size-4" aria-hidden="true" /> Catat hasil validasi
-            </button>
-          </UiTooltip>
         </div>
       </div>
     </UiCard>
