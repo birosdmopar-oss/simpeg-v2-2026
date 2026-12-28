@@ -436,7 +436,8 @@ final class KasusDisiplinTest extends DatabaseTestCase
         $this->db->table('dis_keputusan')->insert(['id_kasus' => $id, 'hk_berdampak_keuangan' => 1]);
 
         $data = $this->data($this->asNip($nipKeu)->get(self::URL . "kasus/{$id}"));
-        $this->assertSame(['dokumen', 'kasus'], $this->kunci($data));
+        $this->assertSame(['dokumen', 'kasus', 'keputusan'], $this->kunci($data), 'CR-270: + ringkasan keputusan Biro Keuangan');
+        $this->assertSame(['dampak_keuangan', 'hukuman', 'nomor', 'periode_potongan', 'tanggal', 'tgl_akhir', 'tgl_efektif'], $this->kunci($data['keputusan']));
         $this->assertSame(['dibatalkan', 'id', 'keadaan', 'mode', 'nomor', 'nomor_arsip', 'tahap', 'terlapor'], $this->kunci($data['kasus']));
         $this->assertSame([], $data['dokumen'], 'dokumen tahap 1–4 tidak dikirim');
         $this->assertSame([$id], array_column($this->data($this->asNip($nipKeu)->get(self::URL . 'kasus'))['items'], 'id'));
