@@ -98,6 +98,9 @@ final class PenyampaianPenutupan extends LayananDisiplin
 
     public const MASA_TANPA = 'Tanpa masa hukuman';
 
+    /** Galat periode realisasi Tahap 8 sebelum bulan tanggal efektif (PATCH dan selesaikan; CR-270, AC-D08.3). */
+    public const PESAN_REALISASI_SEBELUM_EFEKTIF = 'Periode realisasi tidak boleh sebelum bulan tanggal efektif.';
+
     private const MAKS_ALASAN = 5000;
 
     private const MAKS_NOMOR = 100;
@@ -838,6 +841,10 @@ final class PenyampaianPenutupan extends LayananDisiplin
 
             if (! isset($errors['periode_realisasi']) && $periode !== '' && preg_match('/^[0-9]{4}-(0[1-9]|1[0-2])\z/', $periode) !== 1) {
                 $errors['periode_realisasi'] = 'Periode tidak valid (YYYY-MM).';
+            } elseif (! isset($errors['periode_realisasi']) && $periode !== '' && $periode < $this->bulanEfektif((int) $k['id_kasus'])) {
+                // CR-270 (syarat asumsi 13 MAKE-509): periode realisasi sebelum bulan tanggal efektif ditolak saat disimpan, tidak
+                // hanya saat Tahap 8 diselesaikan (`kelengkapanKeuangan` tetap memeriksa data lama).
+                $errors['periode_realisasi'] = self::PESAN_REALISASI_SEBELUM_EFEKTIF;
             }
 
             $v['periode_realisasi'] = $periode === '' ? null : $periode;
@@ -892,16 +899,22 @@ final class PenyampaianPenutupan extends LayananDisiplin
         }
 
         $realisasi = $e['periode_realisasi'] ?? null;
-        $efektif   = substr((string) $this->db->table('dis_penyampaian')->select('tgl_efektif')->where('id_kasus', $id)->get()->getRow('tgl_efektif'), 0, 7);
+        $efektif   = $this->bulanEfektif($id);
 
         if ($realisasi !== null && $realisasi < $efektif) {
-            $galat['periode_realisasi'] = 'Periode realisasi tidak boleh sebelum bulan tanggal efektif.';
+            $galat['periode_realisasi'] = self::PESAN_REALISASI_SEBELUM_EFEKTIF;
         } elseif ($realisasi !== null && ($e['periode_seharusnya'] ?? null) !== null && $realisasi > $e['periode_seharusnya']
             && trim((string) ($e['alasan_terlambat'] ?? '')) === '') {
             $isian[] = 'alasan_terlambat';
         }
 
         return [$isian, $galat, ['D8.1', 'D8.2']];
+    }
+
+    /** Bulan tanggal efektif kasus (`YYYY-MM`); string kosong bila belum ada (tidak membatasi). */
+    private function bulanEfektif(int $id): string
+    {
+        return substr((string) $this->db->table('dis_penyampaian')->select('tgl_efektif')->where('id_kasus', $id)->get()->getRow('tgl_efektif'), 0, 7);
     }
 
     /**

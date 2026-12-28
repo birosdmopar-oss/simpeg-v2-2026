@@ -219,7 +219,11 @@ final class KasusDisiplin extends LayananDisiplin
         $kasus = $akses->lihatKasus($id);
 
         if (! $akses->pic()) {
-            return ['kasus' => self::kasusKeuangan($akses->dtoKasus($kasus)), 'dokumen' => $this->dokumen($akses, $id)];
+            return [
+                'kasus'     => self::kasusKeuangan($akses->dtoKasus($kasus)),
+                'keputusan' => $this->keputusanKeuangan($id),
+                'dokumen'   => $this->dokumen($akses, $id),
+            ];
         }
 
         $alur  = new AlurKasus($this->db, $this->config);
@@ -472,6 +476,35 @@ final class KasusDisiplin extends LayananDisiplin
             'dibatalkan'           => (int) $k['dibatalkan'] === 1,
             'dibuat_pada'          => self::iso($k['created_at']),
             'diubah_pada'          => self::iso($k['updated_at']),
+        ];
+    }
+
+    /**
+     * Ringkasan keputusan untuk Biro Keuangan (CR-270, [P `vDetail`] peran keuangan): nomor/tanggal keputusan, jenis hukuman yang
+     * berlaku (nama, persen tunkin, masa bulan), teks dampak keuangan, tanggal efektif/akhir, dan periode potongan
+     * seharusnya/realisasi. Tanpa pelanggaran/diktum, pejabat penetap, penandatangan, maupun isian Tahap 2–4 (BPD-2).
+     *
+     * @return array{nomor: string|null, tanggal: string|null, hukuman: array{nama: string|null, persen_tunkin: int|null, masa_bulan: int|null}|null, dampak_keuangan: string|null, tgl_efektif: string|null, tgl_akhir: string|null, periode_potongan: array{seharusnya: string|null, realisasi: string|null}}
+     */
+    private function keputusanKeuangan(int $id): array
+    {
+        $kp = $this->db->table('dis_keputusan')->select('nomor, tanggal, hasil, hk_nama, hk_persen_tunkin, hk_masa_bulan, dampak_keuangan')
+            ->where('id_kasus', $id)->get()->getRowArray() ?? [];
+        $py = $this->db->table('dis_penyampaian')->select('tgl_efektif, tgl_akhir')->where('id_kasus', $id)->get()->getRowArray() ?? [];
+        $e  = $this->db->table('dis_eksekusi')->select('periode_seharusnya, periode_realisasi')->where('id_kasus', $id)->get()->getRowArray() ?? [];
+
+        return [
+            'nomor'   => $kp['nomor'] ?? null,
+            'tanggal' => $kp['tanggal'] ?? null,
+            'hukuman' => ($kp['hasil'] ?? null) === 'terbukti' ? [
+                'nama'          => $kp['hk_nama'] ?? null,
+                'persen_tunkin' => isset($kp['hk_persen_tunkin']) ? (int) $kp['hk_persen_tunkin'] : null,
+                'masa_bulan'    => isset($kp['hk_masa_bulan']) ? (int) $kp['hk_masa_bulan'] : null,
+            ] : null,
+            'dampak_keuangan'  => $kp['dampak_keuangan'] ?? null,
+            'tgl_efektif'      => $py['tgl_efektif'] ?? null,
+            'tgl_akhir'        => $py['tgl_akhir'] ?? null,
+            'periode_potongan' => ['seharusnya' => $e['periode_seharusnya'] ?? null, 'realisasi' => $e['periode_realisasi'] ?? null],
         ];
     }
 

@@ -19,6 +19,11 @@ final class KeputusanSayaController extends DisiplinController
         return $this->tanpaCache($this->respondSuccess((new KeputusanSaya())->daftar($this->akses(), $this->query())));
     }
 
+    public function show(int|string $id): ResponseInterface
+    {
+        return $this->tanpaCache($this->respondSuccess((new KeputusanSaya())->satu($this->akses(), $this->idValid($id))));
+    }
+
     public function dilihat(int|string $id): ResponseInterface
     {
         return $this->respondSuccess((new KeputusanSaya())->dilihat($this->akses(), $this->idValid($id)));

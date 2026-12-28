@@ -447,9 +447,22 @@ final class PenyampaianPenutupanTest extends DatabaseTestCase
         $this->harapGalat($this->kirim('patch', "kasus/{$id}/isian", ['periode_realisasi' => '2027-13']), 422, null);
         $this->harapGalat($this->kirim('patch', "kasus/{$id}/isian", ['nilai_potongan' => '-5']), 422, null);
         $sebelum = (new DateTimeImmutable($efektif))->modify('first day of -1 month')->format('Y-m');
-        $this->data($this->kirim('patch', "kasus/{$id}/isian", ['periode_realisasi' => $sebelum, 'nilai_potongan' => '1250000.50']));
+        // CR-270: periode realisasi sebelum bulan efektif ditolak saat PATCH (422 di field), tanpa menyimpan kunci lain.
+        $res = $this->kirim('patch', "kasus/{$id}/isian", ['periode_realisasi' => $sebelum, 'nilai_potongan' => '1250000.50']);
+        $this->harapGalat($res, 422, null);
+        $this->assertSame([PenyampaianPenutupan::PESAN_REALISASI_SEBELUM_EFEKTIF], $this->json($res)['errors']['periode_realisasi']);
+        $this->assertSame([null, null], array_values((array) $this->db->table('dis_eksekusi')->select('periode_realisasi, nilai_potongan')->where('id_kasus', $id)->get()->getRowArray()));
+        $this->data($this->kirim('patch', "kasus/{$id}/isian", ['periode_realisasi' => substr($efektif, 0, 7), 'nilai_potongan' => '1250000.50']));
+        $keu = $this->json($this->asNip($this->keuangan)->get(self::URL . "kasus/{$id}"))['data']['keputusan'];
+        $this->assertSame(
+            [$efektif, $py['tgl_akhir'], ['seharusnya' => $data['isian']['eksekusi']['periode_seharusnya'], 'realisasi' => substr($efektif, 0, 7)]],
+            [$keu['tgl_efektif'], $keu['tgl_akhir'], $keu['periode_potongan']],
+            'CR-270: tanggal efektif dan periode potongan untuk Biro Keuangan',
+        );
         $this->unggah($id, 'D8.1')->assertStatus(201);
         $this->unggah($id, 'D8.2')->assertStatus(201);
+        // Data lama yang sudah tersimpan sebelum bulan efektif tetap ditahan saat Tahap 8 diselesaikan.
+        $this->db->table('dis_eksekusi')->where('id_kasus', $id)->update(['periode_realisasi' => $sebelum]);
         $res = $this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 8]);
         $this->harapGalat($res, 422, 'isian_tidak_konsisten');
         $this->assertArrayHasKey('periode_realisasi', $this->json($res)['errors']);
@@ -494,6 +507,19 @@ final class PenyampaianPenutupanTest extends DatabaseTestCase
         $res->assertStatus(200);
         $this->assertArrayNotHasKey('isian', $this->json($res)['data']);
         $this->assertSame(['D5.1'], array_values(array_unique(array_column($this->json($res)['data']['dokumen'], 'kode'))));
+
+        // CR-270: ringkasan keputusan Biro Keuangan [P `vDetail`] tanpa data rahasia.
+        $data = $this->json($res)['data'];
+        $this->assertSame(['kasus', 'keputusan', 'dokumen'], array_keys($data));
+        $kp = $data['keputusan'];
+        $this->assertSame(['nomor', 'tanggal', 'hukuman', 'dampak_keuangan', 'tgl_efektif', 'tgl_akhir', 'periode_potongan'], array_keys($kp));
+        $this->assertSame(['KEP-UJI/01', self::PENURUNAN, 12], [$kp['nomor'], $kp['hukuman']['nama'], $kp['hukuman']['masa_bulan']]);
+        $this->assertSame([null, null, ['seharusnya' => null, 'realisasi' => null]], [$kp['tgl_efektif'], $kp['tgl_akhir'], $kp['periode_potongan']], 'fase ba: belum efektif');
+        $json = (string) json_encode(['kasus' => $data['kasus'], 'keputusan' => $kp]);
+
+        foreach (['pelanggaran', 'pejabat_penetap', 'pemutus', 'penandatangan', 'diktum', 'uraian', 'pelapor'] as $rahasia) {
+            $this->assertStringNotContainsString('"' . $rahasia, $json, "{$rahasia} tidak dikirim ke Biro Keuangan");
+        }
     }
 
     // -------------------------------------------------------------------- Bantuan

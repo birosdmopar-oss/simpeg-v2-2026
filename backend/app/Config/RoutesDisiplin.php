@@ -26,6 +26,7 @@ $routes->group('api/v1/disiplin', ['namespace' => 'App\Controllers\Api\Disiplin'
 
     // Menu pegawai (MAKE-516): Keputusan Saya, pengajuan upaya administratif, Beranda, Koreksi Data.
     $routes->get('saya/keputusan', 'KeputusanSayaController::index', $pegawai);
+    $routes->get('saya/keputusan/(:num)', 'KeputusanSayaController::show/$1', $pegawai);
     $routes->post('saya/keputusan/(:num)/dilihat', 'KeputusanSayaController::dilihat/$1', $pegawai);
     $routes->get('saya/keputusan/(:num)/dokumen/(:num)/berkas', 'KeputusanSayaController::berkas/$1/$2', $pegawai);
     $routes->post('saya/keputusan/(:num)/upaya-administratif', 'KeputusanSayaController::upaya/$1', $pegawai);

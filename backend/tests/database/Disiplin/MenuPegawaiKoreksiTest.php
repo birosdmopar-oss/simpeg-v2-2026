@@ -120,6 +120,15 @@ final class MenuPegawaiKoreksiTest extends DatabaseTestCase
         $this->assertSame(['D5.1', 'D6.1'], array_column($item['dokumen'], 'kode'));
         $this->assertSame(['disampaikan', 'diterima', 'upaya', 'efektif'], array_column($item['kemajuan'], 'langkah'));
 
+        // CR-270: level pejabat penetap (aturan tembusan v31) dan P07; satu keputusan lewat `GET saya/keputusan/{id}`.
+        $this->assertSame(['ppk', 14], [$item['keputusan']['level_penetap'], $item['upaya']['lama_hari_kerja']]);
+        $this->assertSame($item, $this->data($this->sebagai($terlapor, 'get', "saya/keputusan/{$id}")));
+        $this->db->table('dis_parameter')->where('kode', 'P07')->update(['nilai' => 10]);
+        $this->assertSame(10, $this->data($this->sebagai($terlapor, 'get', "saya/keputusan/{$id}"))['upaya']['lama_hari_kerja'], 'P07 dari parameter');
+        $idMatriks = (int) $this->db->table('dis_analisis')->select('id_matriks')->where('id_kasus', $id)->get()->getRow('id_matriks');
+        $this->db->table('dis_matriks_kewenangan')->where('id_matriks', $idMatriks)->update(['level' => 'jptm']);
+        $this->assertSame('jptm', $this->data($this->sebagai($terlapor, 'get', "saya/keputusan/{$id}"))['keputusan']['level_penetap']);
+
         $json = (string) json_encode($item);
 
         foreach (['pelapor', 'uraian', 'asal_bukti', 'pelanggaran', 'penandatangan', 'diktum', 'itikad', 'id_riwayat_hukdis'] as $rahasia) {
@@ -130,6 +139,8 @@ final class MenuPegawaiKoreksiTest extends DatabaseTestCase
         $this->buatAkunUntuk($lain, Role::PEGAWAI);
         $this->assertSame([], $this->data($this->sebagai($lain, 'get', 'saya/keputusan'))['items']);
         $this->sebagai($lain, 'post', "saya/keputusan/{$id}/dilihat")->assertStatus(404);
+        $this->sebagai($lain, 'get', "saya/keputusan/{$id}")->assertStatus(404);
+        $this->asNip($this->bukanPegawai())->get(self::URL . "saya/keputusan/{$id}")->assertStatus(403);
         $this->asNip($this->bukanPegawai())->get(self::URL . 'saya/keputusan')->assertStatus(403);
 
         $pertama = $this->data($this->sebagai($terlapor, 'post', "saya/keputusan/{$id}/dilihat"))['dilihat_pada'];
