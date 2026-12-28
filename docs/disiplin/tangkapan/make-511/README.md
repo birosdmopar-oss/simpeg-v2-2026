@@ -63,3 +63,6 @@ DT-2026-0002). Data tiruan dikoreksi menjadi 2 / 2 dan tangkapan 03, 12, dan 28 
 
 Pembaruan 28-12-2026 (sesudah DBV-510 digabung): tombol "Catat hasil validasi" untuk penugasan berisiko kini aktif. Tangkapan 11
 diambil ulang (tombol aktif) dan `11b-validasi-catat-nonaktif-tooltip.jpg` diganti `11b-validasi-penugasan-berisiko-konfirmasi.jpg`.
+
+CR-407 (28-12-2026): tangkapan 17 dan 18 diambil ulang — kolom Pegawai/Jabatan kini dari kolom `nama`, `jabatan`, `unit` server
+(unit tampil sebagai teks kecil di bawah jabatan), tidak lagi diurai dari `label`.

@@ -789,8 +789,12 @@ export interface FilterAudit {
 export interface Petugas {
   id: number
   id_pengguna: number
+  /** "NIP - nama - jabatan" (kompatibilitas); tampilan memakai kolom terpisah di bawah (CR-407). */
   label: string
   nip: string | null
+  nama: string | null
+  jabatan: string | null
+  unit: string | null
   peran: PeranPetugas
   status: number
   akun_memenuhi_syarat: boolean

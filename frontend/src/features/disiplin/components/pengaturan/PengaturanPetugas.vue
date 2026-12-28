@@ -73,11 +73,9 @@ watch([peran, status], () => {
   void muat()
 })
 
-/** "NIP - nama - jabatan" → bagian tampil. */
-function pecahLabel(p: Petugas): { nama: string; jabatan: string } {
-  const bagian = p.label.split(' - ')
-  if (p.nip && bagian[0] === p.nip) bagian.shift()
-  return { nama: bagian[0] ?? p.label, jabatan: bagian.slice(1).join(' - ') }
+/** Nama tampil petugas (CR-407: kolom `nama` dari server); akun tanpa data pegawai → `label` (nama akun). */
+function namaPetugas(p: Petugas): string {
+  return p.nama ?? p.label
 }
 
 function aksi(p: Petugas): RowAction[] {
@@ -99,7 +97,7 @@ function pilihAksi(p: Petugas, key: string): void {
 const teksKonfirmasi = computed(() => {
   const k = konfirmasi.value
   if (!k) return { judul: '', isi: '' }
-  const nama = pecahLabel(k.petugas).nama
+  const nama = namaPetugas(k.petugas)
   if (k.jenis === 'hapus') return { judul: `Hapus penugasan ${nama}?`, isi: 'Penugasan dihapus dari daftar. Petugas tidak lagi melihat menu penanganan.' }
   if (k.jenis === 'aktifkan') return { judul: `Aktifkan ${nama}?`, isi: 'Status petugas akan diubah. Petugas aktif melihat menu penanganan sesuai perannya.' }
   return { judul: `Nonaktifkan ${nama}?`, isi: 'Status petugas akan diubah. Petugas nonaktif tidak lagi melihat menu penanganan.' }
@@ -213,17 +211,20 @@ onMounted(muat)
             <template v-else>
               <tr v-for="p in data?.items ?? []" :key="p.id" class="group" :data-testid="`disiplin-petugas-baris-${p.id}`">
                 <td class="px-4 py-3">
-                  <p class="font-medium text-slate-900">{{ pecahLabel(p).nama }}</p>
+                  <p class="font-medium text-slate-900">{{ namaPetugas(p) }}</p>
                   <p class="font-mono text-xs text-slate-500">{{ p.nip ?? '—' }}</p>
                 </td>
-                <td class="px-4 py-3 text-slate-700">{{ pecahLabel(p).jabatan || '—' }}</td>
+                <td class="px-4 py-3 text-slate-700">
+                  <p>{{ p.jabatan ?? '—' }}</p>
+                  <p v-if="p.unit" class="text-xs text-slate-500">{{ p.unit }}</p>
+                </td>
                 <td class="px-4 py-3 text-slate-700">{{ PERAN_PETUGAS_LABEL[p.peran] }}</td>
                 <td class="px-4 py-3">
                   <UiBadge :tone="p.status === 1 ? 'success' : 'neutral'" size="sm">{{ p.status === 1 ? 'Aktif' : 'Tidak Aktif' }}</UiBadge>
                   <p v-if="!p.akun_memenuhi_syarat" class="mt-1 text-xs text-amber-700">Akun tidak lagi memenuhi syarat petugas</p>
                 </td>
                 <td class="sticky right-0 z-10 bg-white px-4 py-3 text-right group-hover:bg-slate-50" :class="{ 'shadow-sticky-end': actionsShadow }">
-                  <RowActionsMenu :actions="aksi(p)" :label="`Aksi untuk ${pecahLabel(p).nama}`" :testid="`disiplin-petugas-actions-${p.id}`" @select="pilihAksi(p, $event)" />
+                  <RowActionsMenu :actions="aksi(p)" :label="`Aksi untuk ${namaPetugas(p)}`" :testid="`disiplin-petugas-actions-${p.id}`" @select="pilihAksi(p, $event)" />
                 </td>
               </tr>
             </template>

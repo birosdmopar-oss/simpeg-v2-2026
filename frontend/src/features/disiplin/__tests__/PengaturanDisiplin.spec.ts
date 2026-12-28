@@ -82,6 +82,9 @@ const petugas = (id: number, u: Partial<Petugas> = {}): Petugas => ({
   id_pengguna: 100 + id,
   label: `19800101200604100${id} - Petugas ${id} - Analis SDM`,
   nip: `19800101200604100${id}`,
+  nama: `Petugas ${id}`,
+  jabatan: 'Analis SDM',
+  unit: 'Biro SDMO',
   peran: 'pic',
   status: 1,
   akun_memenuhi_syarat: true,
@@ -203,6 +206,28 @@ describe('Petugas dan peran', () => {
     const hapus = item.find((e) => e.getAttribute('data-action') === 'hapus')!
     expect(hapus.getAttribute('aria-disabled')).toBe('true')
     expect(document.body.textContent).toContain('pernah menangani kasus')
+  })
+
+  it('CR-407 kolom Pegawai/Jabatan memakai nama, jabatan, unit dari server (tanpa mengurai label); akun tanpa data pegawai → label', async () => {
+    svc.petugas.mockResolvedValue({
+      items: [
+        petugas(1, { label: 'label lama yang tidak diurai', nama: 'Sari Contoh, S.E.', jabatan: 'Kepala Subbagian - Kepegawaian', unit: 'Biro SDMO' }),
+        petugas(2, { label: 'Akun Integrasi', nip: null, nama: null, jabatan: null, unit: null }),
+      ],
+      total: 2,
+      page: 1,
+      per_page: 20,
+    })
+    await pasang(PengaturanPetugas)
+    const baris1 = q('[data-testid="disiplin-petugas-baris-1"]')!
+    expect(baris1.textContent).toContain('Sari Contoh, S.E.')
+    expect(baris1.textContent).toContain('Kepala Subbagian - Kepegawaian')
+    expect(baris1.textContent).toContain('Biro SDMO')
+    expect(baris1.textContent).not.toContain('label lama')
+    expect(q('[data-testid="disiplin-petugas-actions-1"]')!.getAttribute('aria-label')).toBe('Aksi untuk Sari Contoh, S.E.')
+    const baris2 = q('[data-testid="disiplin-petugas-baris-2"]')!
+    expect(baris2.textContent).toContain('Akun Integrasi')
+    expect(q('[data-testid="disiplin-petugas-actions-2"]')!.getAttribute('aria-label')).toBe('Aksi untuk Akun Integrasi')
   })
 
   it('AC-D10.4 Tambah petugas: pencarian kandidat (min. 3 huruf, jabatan · unit), kartu + Ganti, tanpa input NIP polos; konfirmasi → POST', async () => {
