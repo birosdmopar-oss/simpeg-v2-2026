@@ -514,6 +514,7 @@ final class PegawaiService implements PegawaiServiceInterface
         $hasil                  = array_diff_key($pegawai, array_flip(self::KOLOM_TERSEMBUNYI));
         $hasil['ada_foto']      = (string) ($pegawai['foto'] ?? '') !== '';
         $hasil['email']         = is_array($akun) ? $akun['email'] : null;
+        $hasil['punya_akun']    = is_array($akun); // CR-407: tanpa akun, isian email tidak ditampilkan
         $hasil['jabatan_aktif'] = is_array($pmj) ? $pmj : null;
         $hasil['pangkat_aktif'] = is_array($kp) ? $kp : null;
         $hasil['pengajuan']     = $this->pengajuanTerakhir($db, $pegawai);

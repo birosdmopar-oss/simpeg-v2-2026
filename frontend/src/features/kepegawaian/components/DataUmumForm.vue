@@ -44,7 +44,7 @@ const emit = defineEmits<{ saved: [result: BiodataResult]; cancel: [] }>()
 
 const auth = useAuthStore()
 
-const fields = computed(() => dataUmumFields(auth.role))
+const fields = computed(() => dataUmumFields(auth.role, props.detail.punya_akun !== false))
 const initial = computed(() => dataUmumInitial(props.detail, props.detail.email, fields.value))
 const langsung = computed(() => props.detail.aksi.ubah_langsung)
 const keteranganKunci = computed(() => langsung.value ? KETERANGAN_DIAJUKAN : KETERANGAN_DITINJAU)
@@ -144,6 +144,10 @@ async function kirim(values: Record<string, string>, berkas: BerkasMap): Promise
 
     <UiNotice v-if="langsung && menunggu" tone="warning" class="mb-4" data-testid="data-umum-peringatan-pengajuan">
       Pegawai ini punya pengajuan yang menunggu verifikasi. Isian yang sedang diajukan dikunci; isian lain tersimpan langsung.
+    </UiNotice>
+
+    <UiNotice v-if="detail.punya_akun === false" tone="info" class="mb-4" data-testid="data-umum-tanpa-akun">
+      Pegawai ini tidak punya akun login, jadi email tidak diisi.
     </UiNotice>
 
     <div v-if="readonlyFields.length" class="mb-5 grid grid-cols-1 gap-x-6 gap-y-5 md:grid-cols-2" data-testid="data-umum-readonly">

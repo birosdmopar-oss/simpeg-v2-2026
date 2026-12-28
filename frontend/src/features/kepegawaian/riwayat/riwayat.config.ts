@@ -30,6 +30,8 @@ export interface FieldCondition {
   field: string
   in?: readonly string[]
   notIn?: readonly string[]
+  /** CR-407: syarat dianggap terpenuhi selama isian `field` masih kosong (bawaan: tidak terpenuhi). */
+  kosong?: boolean
   /** Nilai angka isian syarat ≥ min / ≤ max (mis. skema SKP menurut tahun). */
   min?: number
   max?: number
@@ -279,10 +281,10 @@ export function fieldWajib(field: FieldDef, values: Record<string, string | unde
   return Boolean(field.required) || (field.requiredWhen !== undefined && syaratTerpenuhi(field.requiredWhen, values))
 }
 
-/** Syarat `cond` terpenuhi oleh nilai `nilai` (nilai isian, atau atribut opsi untuk `cond.opsi`); kosong = tidak. */
+/** Syarat `cond` terpenuhi oleh nilai `nilai` (nilai isian, atau atribut opsi untuk `cond.opsi`); kosong = tidak, kecuali `cond.kosong`. */
 export function cocokKondisi(cond: FieldCondition, nilai: string): boolean {
   const value = nilai.trim()
-  if (value === '') return false
+  if (value === '') return cond.kosong === true
   if (cond.in && !cond.in.includes(value)) return false
   if (cond.notIn && cond.notIn.includes(value)) return false
   if (cond.min !== undefined || cond.max !== undefined) {

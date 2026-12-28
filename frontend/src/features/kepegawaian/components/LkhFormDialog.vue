@@ -132,7 +132,7 @@ function tutup(): void {
 const KOLOM: { key: keyof LkhKegiatan; label: string; type?: 'time' }[] = [
   { key: 'kegiatan', label: 'Kegiatan' },
   { key: 'output', label: 'Output' },
-  { key: 'jumlah_diselesaikan', label: 'Jumlah diselesaikan' },
+  { key: 'jumlah_diselesaikan', label: 'Jumlah' },
   { key: 'jam_mulai', label: 'Jam mulai', type: 'time' },
   { key: 'jam_selesai', label: 'Jam selesai', type: 'time' },
 ]

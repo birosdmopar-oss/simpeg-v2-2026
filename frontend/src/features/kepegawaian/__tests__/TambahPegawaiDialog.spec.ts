@@ -9,7 +9,7 @@ vi.mock('../services/pegawai.service', () => ({ pegawaiService: { tambah: vi.fn(
 vi.mock('@/features/master-data/services/master.service', () => ({
   masterService: {
     // Opsi semua isian ref yang dipakai ISIAN (provinsi 31, kabupaten 3171, agama/jenis pegawai/jenis status 1).
-    options: vi.fn().mockResolvedValue(['31', '3171', '1'].map((id) => ({ id, nama: `Opsi ${id}`, parent: null }))),
+    options: vi.fn().mockResolvedValue(['31', '3171', '1', '2'].map((id) => ({ id, nama: `Opsi ${id}`, parent: null }))),
   },
 }))
 
@@ -31,8 +31,8 @@ const ISIAN: Record<string, string> = {
   no_hp: '5', jenis_kerabat: 'Anak', no_telp_kerabat: '6', id_jenis_pegawai: '1', id_jenis_status: '1',
 }
 
-async function isiForm(): Promise<void> {
-  for (const [name, value] of Object.entries(ISIAN)) {
+async function isiForm(isian = ISIAN): Promise<void> {
+  for (const [name, value] of Object.entries(isian)) {
     const el = field(name)
     if (!el) throw new Error(`isian ${name} tidak ada`)
     el.value = value
@@ -124,6 +124,22 @@ describe('TambahPegawaiDialog', () => {
     await vi.waitFor(() => expect(q('[data-testid="tambah-pegawai-tanpa-akun"]')?.textContent).toContain('tanpa akun login'))
     expect(document.body.textContent).not.toContain('Akun login pegawai sudah dibuat')
     expect(q('[data-testid="tambah-pegawai-password"]')).toBeNull()
+  })
+
+  it('CR-407: isian email hilang dan tidak wajib setelah jenis pegawai PTT dipilih', async () => {
+    tambah.mockResolvedValue({
+      pegawai: pegawai({ nip: ISIAN.nip }),
+      akun: { id_pengguna: null, username: ISIAN.nip, user_level: 6, created: false, initial_password: null, email_skipped: false },
+    })
+    mount(TambahPegawaiDialog, { props: { open: true }, global: { plugins: [createShellRouter()] }, attachTo: document.body })
+    await flushPromises()
+    expect(field('email')).not.toBeNull()
+    await isiForm({ ...ISIAN, email: '', id_jenis_pegawai: '2' })
+    expect(field('email')).toBeNull()
+    await pilihFoto()
+    await submit()
+    await vi.waitFor(() => expect(tambah).toHaveBeenCalledTimes(1))
+    expect(tambah.mock.calls[0][0].email ?? '').toBe('')
   })
 
   it('422 errors.nip ditampilkan di isian NIP', async () => {

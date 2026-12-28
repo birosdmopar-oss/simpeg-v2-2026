@@ -111,6 +111,17 @@ final class SiklusPegawaiTest extends DatabaseTestCase
         $this->assertSame(0, $this->db->table('pengguna')->where('nip', $nip)->countAllResults());
     }
 
+    /** CR-407: email hanya disimpan di akun, jadi tidak diwajibkan untuk pegawai PTT; jenis lain tetap wajib. */
+    public function testEmailTidakWajibUntukPtt(): void
+    {
+        $nip   = '198505052010012003';
+        $isian = $this->isian(['nip' => $nip, 'id_jenis_pegawai' => '2', 'email' => '']);
+
+        $this->service()->tambah($this->super(), $isian, $this->berkasPng());
+        $this->assertSame(1, $this->db->table('pegawai')->where('nip', $nip)->countAllResults());
+        $this->assertErrors(['email'], fn () => $this->service()->tambah($this->super(), $this->isian(['email' => '']), $this->berkasPng()));
+    }
+
     public function testValidasiTambah(): void
     {
         $super = $this->super();

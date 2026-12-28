@@ -236,6 +236,8 @@ export interface TambahPegawaiResult {
  */
 export interface PegawaiDetail extends Pegawai {
   email: string | null
+  /** CR-407: false = pegawai tanpa akun login; email tidak bisa disimpan, jadi isiannya tidak ditampilkan. */
+  punya_akun?: boolean
   jabatan_aktif: JabatanAktif | null
   pangkat_aktif: PangkatAktif | null
   pengajuan: PengajuanBiodata | null

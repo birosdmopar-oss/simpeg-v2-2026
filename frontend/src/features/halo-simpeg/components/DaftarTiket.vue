@@ -285,7 +285,7 @@ const teksKosong = computed(() =>
                 {{ t.status === 'open' ? 'Terbuka' : 'Ditutup' }}
               </UiBadge>
             </td>
-            <td :class="[TD, 'max-w-xs text-v5-text-secondary']" data-kolom="pesan-terakhir">
+            <td :class="[TD, idAktif === null ? 'max-w-xs' : 'max-w-[8.5rem] min-[1800px]:max-w-xs', 'text-v5-text-secondary']" data-kolom="pesan-terakhir">
               <template v-if="t.pesan_terakhir">
                 <span class="block text-[0.75rem] leading-4 font-medium text-v5-text-secondary">{{ t.pesan_terakhir.pengirim_label }}</span>
                 <span class="block truncate">{{ t.pesan_terakhir.potongan }}</span>

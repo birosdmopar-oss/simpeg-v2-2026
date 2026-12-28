@@ -113,7 +113,9 @@ final class ValidasiBiodata
         $data['status'] = '1'; // pegawai baru selalu Aktif (MAKE-011)
 
         try {
-            $hasil = $this->periksa(Role::SUPER_ADMIN, $data, $kosong, null);
+            // CR-407: pegawai PTT disimpan tanpa akun login (CR-405), jadi tidak punya tempat menyimpan email.
+            $jenis = $this->teks('id_jenis_pegawai', $data['id_jenis_pegawai'] ?? null);
+            $hasil = $this->periksa(Role::SUPER_ADMIN, $data, $kosong, null, [], AkunPegawai::roleUntukJenisPegawai((int) $jenis) !== Role::PTT);
         } catch (ValidationException $e) {
             throw new ValidationException('Validasi gagal.', $error + (array) $e->getErrors());
         }
@@ -157,12 +159,14 @@ final class ValidasiBiodata
      *                                            diabaikan bila nilainya sama dengan nilai aktif (tidak dikirim / dikirim
      *                                            sama). Data legacy yang kosong di isian wajib tidak boleh memblok pengajuan
      *                                            field lain selama kelompok itu ditinjau; kolom bergalat tidak masuk `param`.
+     * @param bool                 $punyaAkun     CR-407: false = pegawai tanpa akun login; email tidak diperiksa dan
+     *                                            diabaikan (kembali ''), karena email hanya disimpan di akun.
      *
      * @throws ValidationException 422 per kolom
      */
-    public function periksa(int $role, array $data, array $pegawai, ?string $email, array $kolomTerkunci = []): array
+    public function periksa(int $role, array $data, array $pegawai, ?string $email, array $kolomTerkunci = [], bool $punyaAkun = true): array
     {
-        return $this->normalisasi($role, $data, $pegawai, $email, true, $kolomTerkunci);
+        return $this->normalisasi($role, $data, $pegawai, $email, true, $kolomTerkunci, $punyaAkun);
     }
 
     /**
@@ -188,7 +192,7 @@ final class ValidasiBiodata
      *
      * @throws ValidationException 422 per kolom (hanya bila $lempar)
      */
-    private function normalisasi(int $role, array $data, array $pegawai, ?string $email, bool $lempar, array $kolomTerkunci = []): array
+    private function normalisasi(int $role, array $data, array $pegawai, ?string $email, bool $lempar, array $kolomTerkunci = [], bool $punyaAkun = true): array
     {
         $this->errors = [];
         $isian        = self::isianUntuk($role);
@@ -232,10 +236,10 @@ final class ValidasiBiodata
         }
         $param['keterangan'] = $keterangan === '' ? null : $keterangan;
 
-        $emailAkhir = (string) ($nilai['email'] ?? '');
-        if ($emailAkhir === '') {
+        $emailAkhir = $punyaAkun ? (string) ($nilai['email'] ?? '') : '';
+        if ($punyaAkun && $emailAkhir === '') {
             $this->gagal('email', 'Email wajib diisi.');
-        } elseif (strlen($emailAkhir) > 150 || filter_var($emailAkhir, FILTER_VALIDATE_EMAIL) === false) {
+        } elseif ($punyaAkun && (strlen($emailAkhir) > 150 || filter_var($emailAkhir, FILTER_VALIDATE_EMAIL) === false)) {
             $this->gagal('email', 'Format email tidak valid.');
         }
 

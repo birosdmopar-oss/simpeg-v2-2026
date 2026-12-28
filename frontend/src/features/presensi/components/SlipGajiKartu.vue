@@ -60,7 +60,7 @@ const catatanUangMakan = computed(() => {
       </dl>
     </div>
 
-    <div class="grid border-t border-slate-200 xl:grid-cols-3 xl:divide-x xl:divide-slate-200">
+    <div class="grid grid-cols-1 border-t border-slate-200 xl:grid-cols-3 xl:divide-x xl:divide-slate-200">
       <!-- A. GPP — Penghasilan -->
       <section class="flex flex-col p-5 sm:p-6" aria-labelledby="slip-penghasilan">
         <h3 id="slip-penghasilan" class="mb-1 font-semibold text-brand-primary">Penghasilan</h3>
@@ -69,12 +69,12 @@ const catatanUangMakan = computed(() => {
           <p v-if="!datar(k)" class="text-body2 font-semibold text-slate-700">{{ k.judul }}</p>
           <div v-for="kolom in k.kolom" :key="kolom" class="flex justify-between gap-3 py-0.5 text-body2" :data-testid="`slip-${kolom}`">
             <span :class="datar(k) ? '' : 'pl-3'" class="text-slate-700">{{ LABEL_KOLOM[kolom] }}</span>
-            <span class="flex min-w-[8rem] justify-between gap-3 tabular-nums text-slate-900"><span>Rp.</span><span>{{ formatRupiah(nilai(kolom)) }}</span></span>
+            <span class="flex min-w-[6.5rem] shrink-0 sm:min-w-[8rem] justify-between gap-3 tabular-nums text-slate-900"><span>Rp.</span><span>{{ formatRupiah(nilai(kolom)) }}</span></span>
           </div>
         </div>
         <div class="mt-auto flex justify-between gap-3 border-t border-slate-200 pt-3 text-body2 font-semibold text-slate-900">
           <span>Jumlah Penghasilan</span>
-          <span class="flex min-w-[8rem] justify-between gap-3 tabular-nums" data-testid="slip-jumlah-penghasilan"><span>Rp.</span><span>{{ formatRupiah(slip.ringkasan.jumlah_penghasilan_gpp) }}</span></span>
+          <span class="flex min-w-[6.5rem] shrink-0 sm:min-w-[8rem] justify-between gap-3 tabular-nums" data-testid="slip-jumlah-penghasilan"><span>Rp.</span><span>{{ formatRupiah(slip.ringkasan.jumlah_penghasilan_gpp) }}</span></span>
         </div>
       </section>
 
@@ -86,12 +86,12 @@ const catatanUangMakan = computed(() => {
           <p class="text-body2 font-semibold text-slate-700">{{ k.judul }}</p>
           <div v-for="kolom in k.kolom" :key="kolom" class="flex justify-between gap-3 py-0.5 text-body2" :data-testid="`slip-${kolom}`">
             <span class="pl-3 text-slate-700">{{ LABEL_KOLOM[kolom] }}</span>
-            <span class="flex min-w-[8rem] justify-between gap-3 tabular-nums text-red-700"><span>Rp.</span><span>- {{ formatRupiah(nilai(kolom)) }}</span></span>
+            <span class="flex min-w-[6.5rem] shrink-0 sm:min-w-[8rem] justify-between gap-3 tabular-nums text-red-700"><span>Rp.</span><span>- {{ formatRupiah(nilai(kolom)) }}</span></span>
           </div>
         </div>
         <div class="mt-auto flex justify-between gap-3 border-t border-slate-200 pt-3 text-body2 font-semibold text-slate-900">
           <span>Jumlah Potongan</span>
-          <span class="flex min-w-[8rem] justify-between gap-3 tabular-nums text-red-700" data-testid="slip-jumlah-potongan"><span>Rp.</span><span>- {{ formatRupiah(slip.ringkasan.jumlah_potongan_gpp) }}</span></span>
+          <span class="flex min-w-[6.5rem] shrink-0 sm:min-w-[8rem] justify-between gap-3 tabular-nums text-red-700" data-testid="slip-jumlah-potongan"><span>Rp.</span><span>- {{ formatRupiah(slip.ringkasan.jumlah_potongan_gpp) }}</span></span>
         </div>
         <div class="mt-3 flex justify-between gap-3 rounded-lg bg-slate-100 px-3 py-2 text-body2 font-semibold text-slate-900">
           <span>{{ LABEL_GPP_BERSIH }}</span>
@@ -105,7 +105,7 @@ const catatanUangMakan = computed(() => {
         <!-- TK tanpa baris Pajak / Tunjangan Pajak [K _slip_content.php @0cf7e67 :43-46] (CR-067). -->
         <div v-for="kolom in ['kotor', 'potongan', 'bersih_tk']" :key="kolom" class="flex justify-between gap-3 py-0.5 text-body2" :data-testid="`slip-${kolom}`">
           <span class="text-slate-700">{{ LABEL_KOLOM[kolom] }}</span>
-          <span class="flex min-w-[8rem] justify-between gap-3 tabular-nums" :class="kolom === 'potongan' ? 'text-red-700' : 'text-slate-900'">
+          <span class="flex min-w-[6.5rem] shrink-0 sm:min-w-[8rem] justify-between gap-3 tabular-nums" :class="kolom === 'potongan' ? 'text-red-700' : 'text-slate-900'">
             <span>Rp.</span><span>{{ kolom === 'potongan' ? '- ' : '' }}{{ formatRupiah(nilai(kolom)) }}</span>
           </span>
         </div>
@@ -117,7 +117,7 @@ const catatanUangMakan = computed(() => {
         <h3 class="mb-2 mt-5 text-caption font-semibold uppercase tracking-wide text-slate-500">C. Uang Makan</h3>
         <div class="flex justify-between gap-3 text-body2">
           <span class="text-slate-700">Uang Makan</span>
-          <span class="flex min-w-[8rem] justify-between gap-3 tabular-nums text-slate-900" data-testid="slip-uang-makan"><span>Rp.</span><span>{{ formatRupiah(slip.uang_makan.nominal) }}</span></span>
+          <span class="flex min-w-[6.5rem] shrink-0 sm:min-w-[8rem] justify-between gap-3 tabular-nums text-slate-900" data-testid="slip-uang-makan"><span>Rp.</span><span>{{ formatRupiah(slip.uang_makan.nominal) }}</span></span>
         </div>
         <p v-if="catatanUangMakan" class="text-caption text-slate-500" data-testid="slip-uang-makan-catatan">{{ catatanUangMakan }}</p>
 
@@ -133,7 +133,7 @@ const catatanUangMakan = computed(() => {
           </div>
           <div class="flex items-baseline justify-between gap-3 bg-brand-primary px-4 py-3 font-semibold text-white">
             <span>Total Penghasilan {{ slip.label }}</span>
-            <span class="whitespace-nowrap text-h5 tabular-nums" data-testid="slip-total">Rp. {{ formatRupiah(slip.ringkasan.total_penghasilan) }}</span>
+            <span class="whitespace-nowrap text-body1 tabular-nums sm:text-h5" data-testid="slip-total">Rp. {{ formatRupiah(slip.ringkasan.total_penghasilan) }}</span>
           </div>
         </div>
       </section>

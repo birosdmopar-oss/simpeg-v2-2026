@@ -16,6 +16,9 @@ export const KERABAT_LAIN = 'Kerabat Lain'
 /** Pilihan jenis kerabat legacy (form :337-341). */
 export const JENIS_KERABAT: FieldOption[] = ['Orang Tua', 'Suami/Istri', 'Saudara Kandung', 'Anak', KERABAT_LAIN].map((v) => ({ value: v, label: v }))
 
+/** Jenis pegawai PTT (`AkunPegawai::roleUntukJenisPegawai`): disimpan tanpa akun login (CR-405), jadi tanpa email. */
+const JENIS_PTT = '2'
+
 /** Foto profil memakai slot lampiran kode 0 di form (bukan kode `jenis_rwy`); dikirim sebagai berkas `foto`. */
 export const FOTO_SLOT = 0
 
@@ -26,7 +29,8 @@ export function fotoLampiran(): LampiranDef {
 const LAIN = (kode: string): FieldOption[] => [{ value: kode, label: 'LAIN-LAIN' }]
 const DIGIT = 'Hanya angka; tanda baca dibuang otomatis.'
 
-export function dataUmumFields(role: RoleCode | null): FieldDef[] {
+/** `punyaAkun` false (CR-407) = tanpa isian email, karena email hanya disimpan di akun login. */
+export function dataUmumFields(role: RoleCode | null, punyaAkun = true): FieldDef[] {
   const superAdmin = role === Role.SUPER_ADMIN
   const fields: FieldDef[] = []
 
@@ -52,7 +56,7 @@ export function dataUmumFields(role: RoleCode | null): FieldDef[] {
     T('bpjs_kes', 'No. BPJS Kesehatan', { required: true, max: 60, hint: DIGIT }),
     T('bpjs_ket', 'No. BPJS Ketenagakerjaan', { max: 60, hint: DIGIT }),
     T('no_taspen', 'No. TASPEN', { required: true, max: 60, hint: DIGIT }),
-    T('email', 'Email', { required: true, max: 150 }),
+    ...(punyaAkun ? [T('email', 'Email', { required: true, max: 150 })] : []),
     T('no_hp', 'Nomor HP', { required: true, max: 30, hint: DIGIT }),
     S('jenis_kerabat', 'Jenis Kerabat', JENIS_KERABAT, { required: true }),
     T('jenis_kerabat_lain', 'Jenis Kerabat Lain', { required: true, max: 100, showWhen: { field: 'jenis_kerabat', in: [KERABAT_LAIN] } }),
@@ -81,7 +85,13 @@ export function dataUmumFields(role: RoleCode | null): FieldDef[] {
 export function tambahPegawaiFields(): FieldDef[] {
   return [
     T('nip', 'NIP / NI', { required: true, max: 18, hint: 'Angka saja, maksimal 18 digit.' }),
-    ...dataUmumFields(Role.SUPER_ADMIN).filter((f) => f.name !== 'status'),
+    ...dataUmumFields(Role.SUPER_ADMIN)
+      .filter((f) => f.name !== 'status')
+      .map((f) => {
+        if (f.name === 'email') return { ...f, showWhen: { field: 'id_jenis_pegawai', notIn: [JENIS_PTT], kosong: true } }
+        if (f.name === 'id_jenis_pegawai') return { ...f, hint: 'Pegawai Tidak Tetap disimpan tanpa akun login, jadi tanpa email.' }
+        return f
+      }),
   ]
 }
 

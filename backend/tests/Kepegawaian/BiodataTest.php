@@ -201,6 +201,22 @@ final class BiodataTest extends DatabaseTestCase
         $this->assertSame((string) $jenisLain, (string) $this->db->table('pegawai_hist')->where('nip', $dalam)->get()->getRow()->id_jenis_pegawai);
     }
 
+    /** CR-407: pegawai tanpa akun login tidak punya tempat menyimpan email → tidak diwajibkan dan tidak dianggap bentrok. */
+    public function testPegawaiTanpaAkunTanpaEmail(): void
+    {
+        $nip   = $this->pegawaiLengkap();
+        $super = $this->auth(Role::SUPER_ADMIN);
+        $isian = $this->isian(['no_hp' => '0877']);
+        unset($isian['email']);
+
+        $hasil = $this->service()->ubah($super, $nip, $isian);
+        $this->assertSame(['langsung', false], [$hasil['jalur'], $hasil['email_skipped']]);
+        $this->assertSame('0877', $this->db->table('pegawai')->where('nip', $nip)->get()->getRow()->no_hp);
+
+        $this->buatAkunUntuk($this->pegawaiLengkap(), Role::PEGAWAI, ['email' => 'dipakai@contoh.test']);
+        $this->assertFalse($this->service()->ubah($super, $nip, $this->isian(['email' => 'dipakai@contoh.test']))['email_skipped']);
+    }
+
     public function testValidasiLegacyDanV2(): void
     {
         $nip   = $this->pegawaiLengkap();
@@ -208,7 +224,10 @@ final class BiodataTest extends DatabaseTestCase
         $prov2 = $this->master('provinsi', ['id_provinsi' => '32', 'provinsi' => 'Provinsi Dua']);
 
         $this->assertErrors(['id_kabupaten_kota_lahir'], fn () => $this->service()->ubah($super, $nip, $this->isian(['id_provinsi_lahir' => $prov2])));
-        $this->assertErrors(['email'], fn () => $this->service()->ubah($super, $nip, $this->isian(['email' => 'bukan-email'])));
+        $berakun = $this->pegawaiLengkap();
+        $this->buatAkunUntuk($berakun, Role::PEGAWAI);
+        $this->assertErrors(['email'], fn () => $this->service()->ubah($super, $berakun, $this->isian(['email' => 'bukan-email'])));
+        $this->assertErrors(['email'], fn () => $this->service()->ubah($super, $berakun, $this->isian(['email' => ''])));
         $this->assertErrors(['npwp', 'jenis_kelamin'], fn () => $this->service()->ubah($super, $nip, $this->isian(['npwp' => '--', 'jenis_kelamin' => 3])));
         $this->assertErrors(['jenis_kerabat_lain'], fn () => $this->service()->ubah($super, $nip, $this->isian(['jenis_kerabat' => 'Kerabat Lain'])));
         $this->assertErrors(['provinsi_lahir_lain'], fn () => $this->service()->ubah($super, $nip, $this->isian(['id_provinsi_lahir' => '99', 'id_kabupaten_kota_lahir' => '9999'])));

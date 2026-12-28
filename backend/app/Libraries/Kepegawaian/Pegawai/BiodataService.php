@@ -224,7 +224,7 @@ final class BiodataService implements BiodataServiceInterface
         $terkunci   = KelompokBiodata::terkunci($aktif);
         $kolomKunci = [...KelompokBiodata::kolom(array_keys($terkunci)), ...(isset($terkunci['email']) ? ['email'] : [])];
         $validasi   = new ValidasiBiodata($db);
-        $hasil      = $validasi->periksa($role, $data, $pegawai, is_array($akun) ? $akun['email'] : null, $kolomKunci);
+        $hasil      = $validasi->periksa($role, $data, $pegawai, is_array($akun) ? $akun['email'] : null, $kolomKunci, is_array($akun));
         $param      = $hasil['param'];
         $email      = $hasil['email'];
         $adaFoto    = $foto instanceof UploadedFile && $foto->getError() !== UPLOAD_ERR_NO_FILE;
