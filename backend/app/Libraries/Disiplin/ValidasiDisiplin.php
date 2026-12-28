@@ -129,10 +129,15 @@ final class ValidasiDisiplin extends LayananDisiplin
             throw new NotFoundException('Pegawai tidak ditemukan.');
         }
 
-        $hariIni    = self::hariIni();
-        $jenisBlok  = in_array($jenis, self::JENIS_DIBLOKIR, true);
-        $baris      = $jenisBlok ? $this->blokirPromosiAktif($nip, $hariIni) : $this->hukumanBerjalan($nip, $hariIni);
-        $rincian    = array_map(static fn (array $r): array => ['nomor_kasus' => (string) $r['nomor'], 'hukuman' => $r['hk_nama'], 'akhir' => (string) $r['akhir']], $baris);
+        $hariIni   = self::hariIni();
+        $jenisBlok = in_array($jenis, self::JENIS_DIBLOKIR, true);
+        $baris     = $jenisBlok ? $this->blokirPromosiAktif($nip, $hariIni) : $this->hukumanBerjalan($nip, $hariIni);
+        $rincian   = array_map(static fn (array $r): array => [
+            'nomor_kasus' => (string) $r['nomor'],
+            'hukuman'     => $r['hk_nama'],
+            'akhir'       => $r['akhir'] === null ? null : (string) $r['akhir'],
+            'belum_final' => (bool) ($r['belum_final'] ?? false),
+        ], $baris);
         $menjalani  = $rincian !== [];
         $diblok     = $menjalani && $jenisBlok;
         $peringatan = $menjalani && ! $jenisBlok;
@@ -158,7 +163,10 @@ final class ValidasiDisiplin extends LayananDisiplin
                 ['kode' => 'integritas_lain', 'label' => 'Persyaratan integritas lain', 'status' => 'kebijakan_internal', 'rincian' => [], 'dasar' => 'SK E.2.b'],
             ],
             'peringatan' => $peringatan
-                ? ['Pegawai ' . $sebab . '. Pertimbangkan sebagai bahan penilaian risiko penugasan (SK D.2); usulan tetap dapat diproses dengan catatan PIC.']
+                ? ['Pegawai ' . $sebab . '. Pertimbangkan sebagai bahan penilaian risiko penugasan (SK D.2); usulan tetap dapat diproses dengan catatan PIC.'
+                    . (in_array(true, array_column($rincian, 'belum_final'), true)
+                        ? ' Keputusan pemberhentian belum final (masih dalam masa upaya administratif atau menunggu putusan; PP 79/2021 Ps 28).'
+                        : '')]
                 : [],
             'pemberitahuan' => ! $diblok ? null : 'Usulan ' . mb_strtolower(self::JENIS[$jenis]) . ' belum dapat diproses karena ' . $sebab
                 . '. Pemblokiran dibuka otomatis setelah masa hukuman berakhir atau keputusan dibatalkan (SK E.2.d, E.2.g). Bila data keliru, '
@@ -189,6 +197,49 @@ final class ValidasiDisiplin extends LayananDisiplin
      * @return list<array<string, mixed>>
      */
     private function hukumanBerjalan(string $nip, string $hariIni): array
+    {
+        return array_merge($this->masaBerjalan($nip, $hariIni), $this->pemberhentianBelumFinal($nip, $hariIni));
+    }
+
+    /**
+     * Susulan CR-408 (CR-409, keputusan Sahisnu 28-12-2026; PP 79/2021 Ps 28): hukuman pemberhentian yang sudah ditetapkan tetapi
+     * belum final tetap memunculkan peringatan — Tahap 5 selesai (`diputus_at`), tanggal efektif belum ditetapkan, dan masih dalam
+     * masa upaya (belum disampaikan, atau hari ini ≤ batas upaya tanpa pengajuan) atau upaya administratif (mis. banding BPASN)
+     * diajukan dan belum diputus. Sesudah final (tanggal efektif ditetapkan, atau masa upaya lewat tanpa pengajuan) tanpa peringatan.
+     * Kasus dibatalkan lewat koreksi atau dicabut/dibatalkan lewat upaya tidak dihitung. `akhir` = null, `belum_final` = true.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function pemberhentianBelumFinal(string $nip, string $hariIni): array
+    {
+        $baris = $this->db->table('dis_keputusan kp')->select('k.nomor, kp.hk_nama, py.fase, py.batas_upaya, u.id_kasus AS ada_upaya, u.putusan')
+            ->join('dis_kasus k', 'k.id_kasus = kp.id_kasus', 'inner')
+            ->join('dis_penyampaian py', 'py.id_kasus = kp.id_kasus', 'inner')
+            ->join('dis_upaya_administratif u', 'u.id_kasus = kp.id_kasus', 'left')
+            ->where('k.nip_terlapor', $nip)->where('k.dibatalkan', 0)->where('kp.hasil', 'terbukti')->where('kp.hk_pemberhentian', 1)
+            ->where('kp.diputus_at IS NOT NULL')->where('py.tgl_efektif', null)
+            ->orderBy('k.nomor', 'DESC')->get()->getResultArray();
+        $hasil = [];
+
+        foreach ($baris as $r) {
+            $belumFinal = $r['ada_upaya'] !== null
+                ? $r['putusan'] === null
+                : $r['fase'] === 'ba' || ($r['batas_upaya'] !== null && $hariIni <= (string) $r['batas_upaya']);
+
+            if ($belumFinal) {
+                $hasil[] = ['nomor' => $r['nomor'], 'hk_nama' => $r['hk_nama'], 'akhir' => null, 'belum_final' => true];
+            }
+        }
+
+        return $hasil;
+    }
+
+    /**
+     * Hukuman bermasa yang sedang berjalan (CR-408).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function masaBerjalan(string $nip, string $hariIni): array
     {
         return $this->db->table('dis_penyampaian py')->select('k.nomor, kp.hk_nama, py.tgl_akhir AS akhir')
             ->join('dis_kasus k', 'k.id_kasus = py.id_kasus', 'inner')

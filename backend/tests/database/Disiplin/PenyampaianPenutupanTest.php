@@ -164,12 +164,11 @@ final class PenyampaianPenutupanTest extends DatabaseTestCase
         $this->harapGalat($this->kirim('patch', "kasus/{$id}/isian", ['tanpa_upaya' => true]), 422, null);
         $this->harapGalat($this->kirim('patch', "kasus/{$id}/isian", ['putusan' => 'memperkuat']), 422, null);
 
-        // Batas upaya digeser ke masa lalu (fixture): pengajuan sesudah batas → 422 masa_upaya_berakhir (AC-D07.2).
+        // Batas upaya digeser ke masa lalu (fixture) tanpa pengajuan → tanggal efektif dapat ditetapkan (pengajuan sesudah batas:
+        // `testCr409UpayaLewatBatasDanUrutanTanggalPeringatan`).
         $kemarin = (new DateTimeImmutable($hariIni))->modify('-1 day')->format('Y-m-d');
         $lalu    = (new DateTimeImmutable($hariIni))->modify('-40 day')->format('Y-m-d');
         $this->db->table('dis_penyampaian')->where('id_kasus', $id)->update(['tgl_diterima' => $lalu, 'batas_upaya' => $kemarin]);
-        $this->harapGalat($this->kirim('patch', "kasus/{$id}/isian", ['upaya_tgl_pengajuan' => $hariIni]), 422, 'masa_upaya_berakhir');
-        $this->assertSame(0, $this->db->table('dis_upaya_administratif')->where('id_kasus', $id)->countAllResults());
 
         $rencana = (string) $py['rencana_efektif'];
         $data    = $this->data($this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 6]));
@@ -225,14 +224,59 @@ final class PenyampaianPenutupanTest extends DatabaseTestCase
         $this->harapGalat($this->kirim('patch', "kasus/{$id}/isian", ['tanpa_upaya' => true]), 422, null);
     }
 
+    /**
+     * CR-409 (prinsip peringatan, butir G dan I): urutan tanggal Tahap 6 yang janggal dan pengajuan upaya sesudah batas P07
+     * dicatat apa adanya dengan `kelengkapan.peringatan`, tidak menahan PATCH maupun selesaikan.
+     */
+    public function testCr409UpayaLewatBatasDanUrutanTanggalPeringatan(): void
+    {
+        $hariIni = $this->hariIni();
+        $hari    = static fn (int $n): string => (new DateTimeImmutable($hariIni))->modify("{$n} day")->format('Y-m-d');
+
+        // Fase ba: penyampaian sebelum tanggal keputusan; diterima sebelum penyampaian.
+        [$id] = $this->keTahap6('terbukti');
+        $data = $this->data($this->kirim('patch', "kasus/{$id}/isian", ['tgl_penyampaian' => $hari(-1), 'hadir' => false, 'tgl_diterima' => $hari(-2)]));
+        $this->assertSame([], $data['kelengkapan']['galat']);
+        $this->assertSame([
+            ['kolom' => 'tgl_penyampaian', 'pesan' => PenyampaianPenutupan::PESAN_URUTAN['tgl_penyampaian']],
+            ['kolom' => 'tgl_diterima', 'pesan' => PenyampaianPenutupan::PESAN_URUTAN['tgl_diterima']],
+        ], $data['kelengkapan']['peringatan']);
+        $this->unggah($id, 'D6.1')->assertStatus(201);
+        $this->assertSame('masa', $this->data($this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 6]))['isian']['penyampaian']['fase'], 'tidak menahan selesaikan');
+
+        // Fase masa: pengajuan sesudah batas P07; putusan sebelum pengajuan; berlaku sebelum diterima.
+        [$id] = $this->keMasa();
+        $this->db->table('dis_penyampaian')->where('id_kasus', $id)->update(['tgl_diterima' => $hari(-40), 'batas_upaya' => $hari(-1)]);
+        $data = $this->data($this->kirim('patch', "kasus/{$id}/isian", ['upaya_tgl_pengajuan' => $hariIni]));
+        $this->assertSame(1, $this->db->table('dis_upaya_administratif')->where('id_kasus', $id)->countAllResults(), 'dicatat');
+        $this->assertSame([[
+            'kolom' => 'upaya_tgl_pengajuan',
+            'pesan' => 'Pengajuan keberatan tercatat sesudah batas ' . $hari(-1) . ' (masa upaya administratif P07); pemutus dapat menetapkan tidak dapat diterima.',
+        ]], $data['kelengkapan']['peringatan']);
+
+        $data = $this->data($this->kirim('patch', "kasus/{$id}/isian", [
+            'putusan' => 'memperkuat', 'nomor_putusan' => 'PUT-UJI/09', 'tgl_putusan' => $hari(-3), 'tgl_berlaku' => $hari(-41),
+        ]));
+        $this->assertSame([], $data['kelengkapan']['galat']);
+        $this->assertSame(['upaya_tgl_pengajuan', 'tgl_putusan', 'tgl_berlaku'], array_column($data['kelengkapan']['peringatan'], 'kolom'));
+        $this->assertSame(PenyampaianPenutupan::PESAN_URUTAN['tgl_putusan'], $data['kelengkapan']['peringatan'][1]['pesan']);
+        $this->assertSame(PenyampaianPenutupan::PESAN_URUTAN['tgl_berlaku'], $data['kelengkapan']['peringatan'][2]['pesan']);
+        $this->unggah($id, 'D6.2')->assertStatus(201);
+        $this->unggah($id, 'D6.3')->assertStatus(201);
+        $this->assertSame(7, $this->data($this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 6]))['kasus']['tahap'], 'tidak menahan selesaikan');
+    }
+
     public function testAcD074PutusanMembatalkanKeTahap9TanpaBlokirDanRiwayat(): void
     {
         [$id, $terlapor] = $this->keMasa();
         $hariIni         = $this->hariIni();
 
         $this->harapGalat($this->kirim('patch', "kasus/{$id}/isian", ['putusan' => 'membatalkan']), 422, null);
-        $this->harapGalat($this->kirim('patch', "kasus/{$id}/isian", ['upaya_tgl_pengajuan' => '2000-01-01']), 422, null);
-        $data  = $this->data($this->kirim('patch', "kasus/{$id}/isian", ['upaya_tgl_pengajuan' => $hariIni, 'upaya_alasan' => 'Alasan keberatan (uji).']));
+        // CR-409 (butir I): pengajuan bertanggal sebelum keputusan diterima dicatat dengan peringatan, bukan 422.
+        $data = $this->data($this->kirim('patch', "kasus/{$id}/isian", ['upaya_tgl_pengajuan' => '2000-01-01']));
+        $this->assertSame([['kolom' => 'upaya_tgl_pengajuan', 'pesan' => PenyampaianPenutupan::PESAN_URUTAN['upaya_tgl_pengajuan']]], $data['kelengkapan']['peringatan']);
+        $data = $this->data($this->kirim('patch', "kasus/{$id}/isian", ['upaya_tgl_pengajuan' => $hariIni, 'upaya_alasan' => 'Alasan keberatan (uji).']));
+        $this->assertSame([], $data['kelengkapan']['peringatan'], 'tanggal sesuai → peringatan hilang');
         $upaya = $data['isian']['upaya'];
         $this->assertSame(['keberatan', 'pic', 'Menteri Pariwisata selaku PPK (PP 79/2021 Ps 3 ayat 2)'], [$upaya['jenis'], $upaya['dicatat_peran'], $upaya['pemutus']]);
 

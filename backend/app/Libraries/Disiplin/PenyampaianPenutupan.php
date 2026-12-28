@@ -102,6 +102,20 @@ final class PenyampaianPenutupan extends LayananDisiplin
     /** Galat periode realisasi Tahap 8 sebelum bulan tanggal efektif (PATCH dan selesaikan; CR-270, AC-D08.3). */
     public const PESAN_REALISASI_SEBELUM_EFEKTIF = 'Periode realisasi tidak boleh sebelum bulan tanggal efektif.';
 
+    /** CR-409 (butir G): kalimat penutup peringatan upaya administratif di luar ketentuan. */
+    public const PESAN_PEMUTUS_MENILAI = 'pemutus dapat menetapkan tidak dapat diterima.';
+
+    public const PESAN_TANPA_HAK_UPAYA = 'Jenis hukuman ini tidak memberi hak upaya administratif; pemutus dapat menetapkan tidak dapat diterima.';
+
+    /** CR-409 (butir I): urutan tanggal janggal = peringatan "pastikan sesuai dokumen" per kolom. */
+    public const PESAN_URUTAN = [
+        'tgl_penyampaian'     => 'Tanggal penyampaian lebih awal dari tanggal keputusan; pastikan sesuai dokumen.',
+        'tgl_diterima'        => 'Tanggal diterima lebih awal dari tanggal penyampaian; pastikan sesuai dokumen.',
+        'upaya_tgl_pengajuan' => 'Tanggal pengajuan lebih awal dari tanggal keputusan diterima; pastikan sesuai dokumen.',
+        'tgl_putusan'         => 'Tanggal putusan lebih awal dari tanggal pengajuan; pastikan sesuai dokumen.',
+        'tgl_berlaku'         => 'Tanggal berlaku lebih awal dari tanggal keputusan diterima; pastikan sesuai dokumen.',
+    ];
+
     private const MAKS_ALASAN = 5000;
 
     private const MAKS_NOMOR = 100;
@@ -332,11 +346,7 @@ final class PenyampaianPenutupan extends LayananDisiplin
 
         $ubahUpaya = array_intersect(array_keys($in), ['upaya_tgl_pengajuan', 'upaya_alasan', 'putusan', 'nomor_putusan', 'tgl_putusan', 'tgl_berlaku', 'id_jenis_hukuman_pengganti']) !== [];
 
-        if ($ubahUpaya && ! in_array($kp['hk_upaya'], self::UPAYA, true)) {
-            $errors['upaya_tgl_pengajuan'] = 'Jenis hukuman ini tidak dapat diajukan upaya administratif.';
-            self::lemparBilaGalat($errors);
-        }
-
+        // CR-409 (butir G): pengajuan atas jenis tanpa hak upaya tetap dapat dicatat PIC; peringatan di `peringatan()`.
         if ($ubahUpaya && (int) $py['tanpa_upaya'] === 1 && ($py2['tanpa_upaya'] ?? 1) === 1) {
             $errors['upaya_tgl_pengajuan'] = 'Kasus sudah ditandai tidak ada upaya administratif.';
         }
@@ -346,13 +356,10 @@ final class PenyampaianPenutupan extends LayananDisiplin
 
             if ($tgl === null && ! isset($errors['upaya_tgl_pengajuan'])) {
                 $errors['upaya_tgl_pengajuan'] = 'Tanggal pengajuan wajib diisi.';
-            } elseif ($tgl !== null && $tgl < (string) $py['tgl_diterima']) {
-                $errors['upaya_tgl_pengajuan'] = 'Tanggal pengajuan tidak boleh sebelum keputusan diterima.';
-            } elseif ($tgl !== null && $tgl > (string) $py['batas_upaya']) {
-                self::lemparBilaGalat(array_diff_key($errors, ['upaya_tgl_pengajuan' => true]));
-
-                throw self::galatKode('masa_upaya_berakhir', 'Pengajuan ' . $kp['hk_upaya'] . ' melewati batas ' . $py['batas_upaya'] . '.', 'upaya_tgl_pengajuan');
             }
+
+            // CR-409 (butir G dan I): pengajuan lewat batas P07 atau sebelum keputusan diterima dicatat apa adanya; peringatan di
+            // `peringatan()` (pemutus dapat menetapkan tidak dapat diterima).
 
             $u['tgl_pengajuan'] = $tgl;
         }
@@ -420,12 +427,14 @@ final class PenyampaianPenutupan extends LayananDisiplin
         $model = new DisUpayaAdministratifModel($this->db);
 
         if ($upaya === null && $u !== []) {
+            // Jenis tanpa hak upaya (CR-409): dicatat sebagai keberatan kepada pemutus keberatan matriks [I].
+            $jenisUpaya = in_array($kp['hk_upaya'], self::UPAYA, true) ? (string) $kp['hk_upaya'] : 'keberatan';
             $model->insert($u + [
                 'id_kasus'      => $id,
-                'jenis'         => $kp['hk_upaya'],
+                'jenis'         => $jenisUpaya,
                 'dicatat_peran' => 'pic',
                 'dicatat_oleh'  => $oleh,
-                'pemutus'       => $kp['hk_upaya'] === 'banding' ? self::PEMUTUS_BANDING : $kp['pemutus_keberatan'],
+                'pemutus'       => $jenisUpaya === 'banding' ? self::PEMUTUS_BANDING : $kp['pemutus_keberatan'],
                 'created_at'    => $now,
                 'updated_at'    => $now,
             ]);
@@ -533,6 +542,100 @@ final class PenyampaianPenutupan extends LayananDisiplin
     }
 
     /**
+     * Peringatan Tahap 6 (prinsip peringatan, CR-409): urutan tanggal yang janggal menurut dokumen (butir I) dan upaya administratif
+     * di luar ketentuan (butir G). Tidak menahan PATCH maupun selesaikan; aplikasi mencatat kenyataan sesuai dokumen.
+     *
+     * @param array<string, mixed> $k
+     *
+     * @return list<array{kolom: string, pesan: string}>
+     */
+    public function peringatan(array $k): array
+    {
+        $id = (int) $k['id_kasus'];
+        $py = $this->db->table('dis_penyampaian')->where('id_kasus', $id)->get()->getRowArray();
+
+        if (! is_array($py)) {
+            return [];
+        }
+
+        $kp    = $this->keputusan($id);
+        $hasil = [];
+
+        if ($py['fase'] === 'ba') {
+            if ($py['tgl_penyampaian'] !== null && ($kp['tanggal'] ?? null) !== null && $py['tgl_penyampaian'] < $kp['tanggal']) {
+                $hasil[] = ['kolom' => 'tgl_penyampaian', 'pesan' => self::PESAN_URUTAN['tgl_penyampaian']];
+            }
+
+            if ((int) ($py['hadir'] ?? 1) === 0 && $py['tgl_diterima'] !== null && $py['tgl_penyampaian'] !== null && $py['tgl_diterima'] < $py['tgl_penyampaian']) {
+                $hasil[] = ['kolom' => 'tgl_diterima', 'pesan' => self::PESAN_URUTAN['tgl_diterima']];
+            }
+
+            return $hasil;
+        }
+
+        $upaya = $this->upaya($id);
+
+        if ($upaya === null) {
+            return [];
+        }
+
+        return array_merge(self::peringatanUpaya($kp, $py, $upaya), self::peringatanUrutanUpaya($py, $upaya));
+    }
+
+    /**
+     * Peringatan pengajuan upaya administratif (CR-409 butir G; dipakai juga `KeputusanSaya` untuk pengajuan terlapor): jenis
+     * hukuman tanpa hak upaya, atau tanggal pengajuan sesudah batas P07. Pemutus yang menilai (dapat menetapkan tidak dapat diterima).
+     *
+     * @param array<string, mixed> $kp    baris `dis_keputusan`
+     * @param array<string, mixed> $py    baris `dis_penyampaian`
+     * @param array<string, mixed> $upaya `jenis`, `tgl_pengajuan`
+     *
+     * @return list<array{kolom: string, pesan: string}>
+     */
+    public static function peringatanUpaya(array $kp, array $py, array $upaya, string $kolom = 'upaya_tgl_pengajuan'): array
+    {
+        $hasil = [];
+
+        if (! in_array($kp['hk_upaya'] ?? null, self::UPAYA, true)) {
+            $hasil[] = ['kolom' => $kolom, 'pesan' => self::PESAN_TANPA_HAK_UPAYA];
+        }
+
+        $tgl = $upaya['tgl_pengajuan'] ?? null;
+
+        if ($tgl !== null && ($py['batas_upaya'] ?? null) !== null && $tgl > $py['batas_upaya']) {
+            $hasil[] = ['kolom' => $kolom, 'pesan' => 'Pengajuan ' . $upaya['jenis'] . ' tercatat sesudah batas ' . $py['batas_upaya']
+                . ' (masa upaya administratif P07); ' . self::PESAN_PEMUTUS_MENILAI];
+        }
+
+        if ($tgl !== null && ($py['tgl_diterima'] ?? null) !== null && $tgl < $py['tgl_diterima']) {
+            $hasil[] = ['kolom' => $kolom, 'pesan' => self::PESAN_URUTAN['upaya_tgl_pengajuan']];
+        }
+
+        return $hasil;
+    }
+
+    /**
+     * @param array<string, mixed> $py
+     * @param array<string, mixed> $upaya
+     *
+     * @return list<array{kolom: string, pesan: string}>
+     */
+    private static function peringatanUrutanUpaya(array $py, array $upaya): array
+    {
+        $hasil = [];
+
+        if ($upaya['tgl_putusan'] !== null && $upaya['tgl_pengajuan'] !== null && $upaya['tgl_putusan'] < $upaya['tgl_pengajuan']) {
+            $hasil[] = ['kolom' => 'tgl_putusan', 'pesan' => self::PESAN_URUTAN['tgl_putusan']];
+        }
+
+        if ($upaya['tgl_berlaku'] !== null && ($py['tgl_diterima'] ?? null) !== null && $upaya['tgl_berlaku'] < $py['tgl_diterima']) {
+            $hasil[] = ['kolom' => 'tgl_berlaku', 'pesan' => self::PESAN_URUTAN['tgl_berlaku']];
+        }
+
+        return $hasil;
+    }
+
+    /**
      * @param array<string, mixed> $k
      *
      * @return array{0: list<string>, 1: array<string, string>, 2: list<string>}
@@ -556,14 +659,7 @@ final class PenyampaianPenutupan extends LayananDisiplin
                 $isian[] = 'tgl_diterima';
             }
 
-            if ($py['tgl_penyampaian'] !== null && $kp['tanggal'] !== null && $py['tgl_penyampaian'] < $kp['tanggal']) {
-                $galat['tgl_penyampaian'] = 'Tanggal penyampaian tidak boleh sebelum tanggal keputusan.';
-            }
-
-            if ((int) ($py['hadir'] ?? 1) === 0 && $py['tgl_diterima'] !== null && $py['tgl_penyampaian'] !== null && $py['tgl_diterima'] < $py['tgl_penyampaian']) {
-                $galat['tgl_diterima'] = 'Tanggal diterima tidak boleh sebelum tanggal penyampaian.';
-            }
-
+            // Urutan tanggal dengan dokumen lain = peringatan (CR-409, butir I), lihat `peringatan()`.
             return [$isian, $galat, ['D6.1']];
         }
 
@@ -588,14 +684,6 @@ final class PenyampaianPenutupan extends LayananDisiplin
 
             if ($putusan !== null && ! in_array($putusan, self::PUTUSAN_TANPA_BERLAKU, true) && $upaya['tgl_berlaku'] === null) {
                 $isian[] = 'tgl_berlaku';
-            }
-
-            if ($upaya['tgl_putusan'] !== null && $upaya['tgl_putusan'] < $upaya['tgl_pengajuan']) {
-                $galat['tgl_putusan'] = 'Tanggal putusan tidak boleh sebelum tanggal pengajuan.';
-            }
-
-            if ($upaya['tgl_berlaku'] !== null && $upaya['tgl_berlaku'] < (string) $py['tgl_diterima']) {
-                $galat['tgl_berlaku'] = 'Tanggal berlaku tidak boleh sebelum keputusan diterima.';
             }
 
             return [$isian, $galat, ['D6.2', 'D6.3']];

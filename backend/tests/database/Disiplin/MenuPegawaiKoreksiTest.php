@@ -190,13 +190,28 @@ final class MenuPegawaiKoreksiTest extends DatabaseTestCase
 
         $this->harapGalat($this->ajukanUpaya($terlapor, $id, ['tgl_pengajuan' => $hariIni, 'pernyataan' => 'true'], true, true), 409, 'upaya_sudah_dicatat');
 
-        // Kasus lain dengan masa upaya lewat → 422 masa_upaya_berakhir.
+        // CR-409 (butir G): masa upaya lewat → tetap dapat dicatat terlapor, dengan peringatan (bukan 422 masa_upaya_berakhir).
         [$lewat, $terlapor2] = $this->keTahap6('terbukti');
         $this->buatAkunUntuk($terlapor2, Role::PEGAWAI);
         $this->keMasaDari($lewat);
         $kemarin = (new DateTimeImmutable($hariIni))->modify('-1 day')->format('Y-m-d');
         $this->db->table('dis_penyampaian')->where('id_kasus', $lewat)->update(['tgl_diterima' => '2026-01-05', 'batas_upaya' => $kemarin]);
-        $this->harapGalat($this->ajukanUpaya($terlapor2, $lewat, ['tgl_pengajuan' => $kemarin, 'pernyataan' => '1'], true, true), 422, 'masa_upaya_berakhir');
+        $sebelum = $this->data($this->sebagai($terlapor2, 'get', "saya/keputusan/{$lewat}"))['upaya'];
+        $this->assertSame([true, true, null], [$sebelum['masa_lewat'], $sebelum['bisa_dicatat'], $sebelum['alasan_tidak_bisa']], 'lewat batas tetap dapat dicatat');
+
+        $res = $this->ajukanUpaya($terlapor2, $lewat, ['tgl_pengajuan' => $hariIni, 'pernyataan' => '1'], true, true);
+        $res->assertStatus(201);
+        $this->assertSame([[
+            'kolom' => 'tgl_pengajuan',
+            'pesan' => 'Pengajuan keberatan tercatat sesudah batas ' . $kemarin . ' (masa upaya administratif P07); pemutus dapat menetapkan tidak dapat diterima.',
+        ]], $this->data($res)['peringatan']);
+        $this->assertSame(1, $this->db->table('dis_upaya_administratif')->where('id_kasus', $lewat)->countAllResults());
+
+        // PIC melihat peringatan yang sama di kelengkapan Tahap 6 (kolom isian PIC).
+        $this->assertSame(
+            ['upaya_tgl_pengajuan'],
+            array_column($this->data($this->kirim('get', "kasus/{$lewat}"))['kelengkapan']['peringatan'], 'kolom'),
+        );
     }
 
     // -------------------------------------------------------------------- Beranda (AC-D08.5–AC-D08.7)
