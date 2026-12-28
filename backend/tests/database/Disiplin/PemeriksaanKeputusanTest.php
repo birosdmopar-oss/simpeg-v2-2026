@@ -302,6 +302,7 @@ final class PemeriksaanKeputusanTest extends DatabaseTestCase
             $data['isian']['keputusan']['pejabat_penetap'],
             $data['isian']['keputusan']['pemutus_keberatan'],
         ]);
+        $this->assertSame('ppk', $this->db->table('dis_keputusan')->select('level_penetap')->where('id_kasus', $id)->get()->getRow('level_penetap'), 'DBV-509: snapshot level penetap saat Tahap 5 dimulai');
         $this->assertSame(0, $this->db->table('dis_dokumen')->where('id_kasus', $id)->where('kode', 'D4.1')->countAllResults());
     }
 

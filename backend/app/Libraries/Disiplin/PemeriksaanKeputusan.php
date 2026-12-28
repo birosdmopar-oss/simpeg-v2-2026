@@ -163,8 +163,9 @@ final class PemeriksaanKeputusan extends LayananDisiplin
     }
 
     /**
-     * Baris isian tahap baru (4–6) dibuat saat tahap dimulai. Tahap 5: snapshot pejabat penetap dan pemutus keberatan dari
-     * matriks pilihan Tahap 4 [I], pelanggaran terisi awal dari diktum Tahap 3. Tahap 6: `dis_penyampaian` fase `ba`.
+     * Baris isian tahap baru (4–6) dibuat saat tahap dimulai. Tahap 5: snapshot pejabat penetap, level penetap (DBV-509, CR-405)
+     * dan pemutus keberatan dari matriks pilihan Tahap 4 [I], pelanggaran terisi awal dari diktum Tahap 3. Tahap 6:
+     * `dis_penyampaian` fase `ba`.
      */
     public function awali(int $id, int $tahap): void
     {
@@ -173,13 +174,14 @@ final class PemeriksaanKeputusan extends LayananDisiplin
         if ($tahap === 4 && ! $this->ada('dis_analisis', $id)) {
             (new DisAnalisisModel($this->db))->insert(['id_kasus' => $id, 'updated_at' => $now]);
         } elseif ($tahap === 5 && ! $this->ada('dis_keputusan', $id)) {
-            $m = $this->db->table('dis_analisis a')->select('m.penetap, m.pemutus')
+            $m = $this->db->table('dis_analisis a')->select('m.penetap, m.level, m.pemutus')
                 ->join('dis_matriks_kewenangan m', 'm.id_matriks = a.id_matriks')->where('a.id_kasus', $id)->get()->getRowArray();
             $diktum = $this->db->table('dis_pemeriksaan')->select('diktum_ketentuan')->where('id_kasus', $id)->get()->getRow('diktum_ketentuan');
 
             (new DisKeputusanModel($this->db))->insert([
                 'id_kasus'          => $id,
                 'pejabat_penetap'   => $m['penetap'] ?? null,
+                'level_penetap'     => $m['level'] ?? null,
                 'pemutus_keberatan' => $m['pemutus'] ?? null,
                 'pelanggaran'       => $diktum,
                 'updated_at'        => $now,

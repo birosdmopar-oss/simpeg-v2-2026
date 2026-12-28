@@ -30,7 +30,8 @@ use RuntimeException;
  * - DTO tanpa pelapor, uraian, isian Tahap 2–4, pelanggaran/diktum, penandatangan; memuat jabatan pejabat penetap (snapshot matriks,
  *   tanpa nama orang) dan pemutus keberatan/banding (keputusan 5 Sahisnu) untuk kalimat "Diajukan kepada <pemutus> dengan tembusan
  *   kepada pejabat yang menetapkan (PP 79/2021 Ps 3–7)".
- * - CR-270: `keputusan.level_penetap` (level baris matriks Tahap 4; `ppk` → kalimat tanpa tembusan [P `pejLvl()`]),
+ * - CR-270: `keputusan.level_penetap` (`ppk` → kalimat tanpa tembusan [P `pejLvl()`]); sejak CR-405 dibaca dari snapshot
+ *   `dis_keputusan.level_penetap` (DBV-509), bukan dari baris matriks hidup,
  *   `upaya.lama_hari_kerja` = P07, dan `GET saya/keputusan/{id}` (satu keputusan, akses sama dengan daftar).
  */
 final class KeputusanSaya extends LayananDisiplin
@@ -362,12 +363,12 @@ final class KeputusanSaya extends LayananDisiplin
                 'masa_bulan' => $kp['hk_masa_bulan'] === null ? null : (int) $kp['hk_masa_bulan'],
             ] : null,
             // Keputusan 5 Sahisnu: jabatan pejabat penetap (snapshot matriks, tanpa nama orang); tanpa penandatangan/pelanggaran/diktum.
-            // CR-270: level baris matriks pejabat penetap (aturan tembusan [P `pejLvl()`]: `ppk` → tanpa kalimat tembusan).
+            // CR-270: level pejabat penetap (aturan tembusan [P `pejLvl()`]: `ppk` → tanpa kalimat tembusan); CR-405: snapshot DBV-509.
             'keputusan' => [
                 'nomor'           => $kp['nomor'] ?? null,
                 'tanggal'         => $kp['tanggal'] ?? null,
                 'pejabat_penetap' => $kp['pejabat_penetap'] ?? null,
-                'level_penetap'   => $this->levelPenetap($id),
+                'level_penetap'   => $kp['level_penetap'] ?? null,
             ],
             'penyampaian' => [
                 'tgl_penyampaian' => $py['tgl_penyampaian'],
@@ -523,19 +524,6 @@ final class KeputusanSaya extends LayananDisiplin
                 'dibuka_pada' => self::iso($b['dibuka_at']),
             ], $rows),
         ];
-    }
-
-    /**
-     * Level baris matriks pejabat penetap yang dipilih di Tahap 4 (`dis_analisis.id_matriks`; CR-270). Kolom level tidak di-snapshot di
-     * `dis_keputusan`, jadi dibaca dari baris matriks itu [I].
-     */
-    private function levelPenetap(int $id): ?string
-    {
-        $level = $this->db->table('dis_analisis a')->select('m.level')
-            ->join('dis_matriks_kewenangan m', 'm.id_matriks = a.id_matriks', 'inner')
-            ->where('a.id_kasus', $id)->get()->getRow('level');
-
-        return is_string($level) && $level !== '' ? $level : null;
     }
 
     /**

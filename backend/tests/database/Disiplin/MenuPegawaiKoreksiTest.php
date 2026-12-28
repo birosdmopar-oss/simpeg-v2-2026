@@ -125,9 +125,13 @@ final class MenuPegawaiKoreksiTest extends DatabaseTestCase
         $this->assertSame($item, $this->data($this->sebagai($terlapor, 'get', "saya/keputusan/{$id}")));
         $this->db->table('dis_parameter')->where('kode', 'P07')->update(['nilai' => 10]);
         $this->assertSame(10, $this->data($this->sebagai($terlapor, 'get', "saya/keputusan/{$id}"))['upaya']['lama_hari_kerja'], 'P07 dari parameter');
+        // CR-405 (DBV-509): level pejabat penetap = snapshot Tahap 5; perubahan baris matriks sesudahnya tidak mengubah keputusan lama.
+        $this->assertSame('ppk', $this->db->table('dis_keputusan')->select('level_penetap')->where('id_kasus', $id)->get()->getRow('level_penetap'));
         $idMatriks = (int) $this->db->table('dis_analisis')->select('id_matriks')->where('id_kasus', $id)->get()->getRow('id_matriks');
         $this->db->table('dis_matriks_kewenangan')->where('id_matriks', $idMatriks)->update(['level' => 'jptm']);
-        $this->assertSame('jptm', $this->data($this->sebagai($terlapor, 'get', "saya/keputusan/{$id}"))['keputusan']['level_penetap']);
+        $this->assertSame('ppk', $this->data($this->sebagai($terlapor, 'get', "saya/keputusan/{$id}"))['keputusan']['level_penetap'], 'snapshot, bukan matriks hidup');
+        $this->db->table('dis_keputusan')->where('id_kasus', $id)->update(['level_penetap' => 'jptp']);
+        $this->assertSame('jptp', $this->data($this->sebagai($terlapor, 'get', "saya/keputusan/{$id}"))['keputusan']['level_penetap'], 'dibaca dari kolom snapshot');
 
         $json = (string) json_encode($item);
 
