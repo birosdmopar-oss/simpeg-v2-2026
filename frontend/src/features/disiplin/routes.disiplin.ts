@@ -57,7 +57,7 @@ export const disiplinRoutes: RouteRecordRaw[] = [
         name: 'disiplin-beranda',
         component: () => import('./views/BerandaView.vue'),
         beforeEnter: wajibPegawai(),
-        meta: { roles: DISIPLIN_PEGAWAI_ROLES, title: 'Beranda · Disiplin' },
+        meta: { roles: DISIPLIN_PEGAWAI_ROLES, title: 'Beranda Disiplin' },
       },
       {
         path: 'keputusan',

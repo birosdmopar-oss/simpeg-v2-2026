@@ -32,6 +32,7 @@ vi.mock('@/features/kepegawaian/services/berkasUnduhan', async (asli) => ({
 import { Role } from '@/features/auth/types'
 import { buildNav } from '@/shared/layouts/nav.config'
 
+import { kalimatDiajukanKepada, kalimatHakUpaya } from '../kasus'
 import { KUNCI_GRUP_DISIPLIN, saringMenuDisiplin } from '../navBadge'
 import { arahAwalDisiplin, wajibPegawai } from '../routes.disiplin'
 import { disiplinService } from '../services/disiplin.service'
@@ -81,12 +82,12 @@ afterEach(() => {
 enableAutoUnmount(afterEach)
 
 describe('AC-D08.8 menu pegawai & route', () => {
-  it('pegawai (role 2/6/7) tanpa peran petugas: Beranda pertama, Keputusan Saya, Koreksi Data', () => {
-    for (const role of [Role.PEGAWAI, Role.PTT, Role.PPPK]) expect(menu(role, saya([], true))).toEqual(['Beranda', 'Keputusan Saya', 'Koreksi Data'])
+  it('pegawai (role 2/6/7) tanpa peran petugas: Beranda Disiplin pertama, Keputusan Saya, Koreksi Data', () => {
+    for (const role of [Role.PEGAWAI, Role.PTT, Role.PPPK]) expect(menu(role, saya([], true))).toEqual(['Beranda Disiplin', 'Keputusan Saya', 'Koreksi Data'])
   })
 
   it('akun petugas yang juga pegawai: item petugas dulu, lalu item pegawai; tanpa menu_pegawai / saya belum termuat = tanpa item pegawai', () => {
-    expect(menu(Role.PEGAWAI, saya(['pic'], true))).toEqual(['Tugas Saya', 'Daftar Kasus', 'Registrasi Temuan', 'Beranda', 'Keputusan Saya', 'Koreksi Data'])
+    expect(menu(Role.PEGAWAI, saya(['pic'], true))).toEqual(['Tugas Saya', 'Daftar Kasus', 'Registrasi Temuan', 'Beranda Disiplin', 'Keputusan Saya', 'Koreksi Data'])
     expect(menu(Role.PEGAWAI, saya(['keuangan'], false))).toEqual(['Daftar Kasus'])
     expect(menu(Role.PPPK, null)).toEqual([])
   })
@@ -120,17 +121,17 @@ describe('Beranda (AC-D08.5–AC-D08.7)', () => {
     expect(wbs.tagName).toBe('BUTTON')
     expect(wbs.getAttribute('aria-disabled')).toBe('true')
     expect(wbs.hasAttribute('disabled'), 'tetap dapat difokus agar tooltip terbaca').toBe(false)
-    expect(wbs.getAttribute('data-tooltip')).toBe('Alamat WBS Kemenpar belum dikonfigurasi')
+    expect(wbs.getAttribute('data-tooltip')).toBe('Tautan kanal WBS Kemenpar segera tersedia.')
     wbs.focus()
     expect(document.activeElement).toBe(wbs)
   })
 
   it('wbs_url terisi → tautan tab baru dengan rel noopener noreferrer', async () => {
-    svc.beranda.mockResolvedValue(beranda('https://wbs.contoh.go.id/'))
+    svc.beranda.mockResolvedValue(beranda('https://wbs.kemenpar.go.id/'))
     await pasang(BerandaView)
     const a = q<HTMLAnchorElement>('[data-testid="disiplin-beranda-wbs-buka"]')!
     expect(a.tagName).toBe('A')
-    expect(a.getAttribute('href')).toBe('https://wbs.contoh.go.id/')
+    expect(a.getAttribute('href')).toBe('https://wbs.kemenpar.go.id/')
     expect(a.getAttribute('target')).toBe('_blank')
     expect(a.getAttribute('rel')).toBe('noopener noreferrer')
   })
@@ -149,6 +150,18 @@ describe('Keputusan Saya', () => {
     expect(q('[data-testid="disiplin-keputusan-langkah-7"]')!.textContent).toContain('Masa keberatan')
     expect(svc.dilihat).toHaveBeenCalledTimes(1)
     expect(svc.dilihat).toHaveBeenCalledWith(7)
+  })
+
+  it('dasar hukum kalimat upaya: keberatan PP 79/2021 Ps 3–7; banding Ps 10–11 (tembusan PPK, Ps 11 ayat 2), bukan Ps 3–7', () => {
+    const banding = keputusanSaya({ upaya: { ...keputusanSaya().upaya!, jenis: 'banding', pemutus: null } })
+    for (const teks of [kalimatHakUpaya(banding), kalimatDiajukanKepada(banding)]) {
+      expect(teks).toContain('Badan Pertimbangan Aparatur Sipil Negara (BPASN) dengan tembusan kepada PPK (PP 79/2021 Ps 10–11).')
+      expect(teks).not.toContain('Ps 3–7')
+    }
+    for (const teks of [kalimatHakUpaya(keputusanSaya()), kalimatDiajukanKepada(keputusanSaya())]) {
+      expect(teks).toContain('(PP 79/2021 Ps 3–7).')
+      expect(teks).not.toContain('Ps 10–11')
+    }
   })
 
   it('AC-D08.1: sesudah batas lewat kartu hak tidak tampil (hanya alasan); keputusan yang sudah dilihat tidak ditandai ulang', async () => {

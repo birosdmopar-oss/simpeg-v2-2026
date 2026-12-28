@@ -149,7 +149,7 @@ export const DASAR_LAYANAN =
   'Dasar: SK Sesmen 116/2026 tentang Kepatuhan Integritas · PP 94/2021 · Permenparekraf 10/2024 (PPPK) · PP 79/2021 (upaya administratif).'
 export const AJAKAN_WBS =
   'Sampaikan laporan melalui kanal pelaporan pelanggaran WBS Kemenpar. Identitas pelapor dilindungi, dan laporan anonim tetap ditindaklanjuti sepanjang informasinya cukup untuk diverifikasi (SK Sesmen 116/2026 Lampiran huruf C angka 1 huruf c).'
-export const ALASAN_WBS_KOSONG = 'Alamat WBS Kemenpar belum dikonfigurasi'
+export const ALASAN_WBS_KOSONG = 'Tautan kanal WBS Kemenpar segera tersedia.'
 export const PERNYATAAN_UPAYA = 'Saya menyatakan dokumen yang saya unggah adalah salinan pengajuan yang benar.'
 export const OPSI_DATA_KOREKSI: { value: DataKoreksi; label: string }[] = [
   { value: 'potongan_tunkin', label: 'Potongan tunjangan kinerja' },
