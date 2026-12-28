@@ -1,9 +1,9 @@
-# PRD Modul Disiplin v1.12 — Sistem Disiplin Terintegrasi (SIMPEG v2)
+# PRD Modul Disiplin v1.13 — Sistem Disiplin Terintegrasi (SIMPEG v2)
 
 | Butir | Isi |
 |---|---|
 | Dokumen | `docs/disiplin/PRD_Disiplin.md` — acuan utama coder/agen AI modul Disiplin Terintegrasi |
-| Versi | **v1.12 — BERLAKU** (lihat Lampiran D) |
+| Versi | **v1.13 — BERLAKU** (lihat Lampiran D) |
 | Status | **BERLAKU** sejak 09-12-2026: disetujui Sahisnu (pemilik produk, reviewer CR + DB Validator); register keputusan §12 dijawab Sahisnu 09-12-2026. Gerbang koding §0.1 butir PRD terpenuhi; berikutnya M0 lalu DBV-501 (§10) |
 | Prinsip | **"Lingkup SK dulu"**: yang diminta SK Sesmen No. SK/116/2026 dibangun; selebihnya backlog [R §2]. **"Pakai yang ada"**: master dan riwayat hukdis, hari libur, `audit_logs`, notifikasi Inbox v2 + FCM, penyimpanan berkas, PDF/Excel dipakai ulang; hal yang belum ada (penugasan petugas modul, parameter tenggat, matriks kewenangan, kode alasan) menjadi milik modul [R §6] |
 | Basis kode | Rujukan `path:baris` disusun pada `main` **`17d6cb0`**; dicek ulang di M0 pada `main` **`16c4d55`** (sudah di-merge ke `fitur/disiplin`); tiga rujukan frontend yang bergeser diperbarui (`docs/disiplin/M0_Laporan_Pemahaman.md` §2) |
@@ -205,18 +205,19 @@ dan master hari libur (dipakai, tidak diubah); `Libraries/Presensi/Tukin/*` dan 
 |---|---|---|---|---|---|
 | 0a | Folder dokumen | MAKE-501 | `docs/disiplin/README.md`, `RINGKASAN_KEPUTUSAN.md` | — | ✔ `fitur/disiplin` `da0925f` |
 | 0b | PRD | MAKE-502 | dokumen ini + salinan prototipe | — | ▶ draf |
-| 1 | Skema | DBV-501 | dokumen DBV + migration + seeder master awal (§7.1) | PRD v1.0; ⛔ persetujuan dokumen DBV | belum |
-| 2 | Fondasi BE | MAKE-503 | §7.2 | DBV-501 di `fitur/disiplin` | belum |
-| 3 | Irisan 1 BE | MAKE-504 | §7.3 | MAKE-503 | belum |
-| 4 | Irisan 1 FE | MAKE-505 | §7.4 | kontrak MAKE-504 beku | belum |
-| 5 | Irisan 2 BE | MAKE-506 | §7.5 | MAKE-504; K-2 untuk data matriks (tidak menahan kode) | belum |
-| 6 | Irisan 2 FE | MAKE-507 | §7.6 | kontrak MAKE-506 beku | belum |
-| 7 | Irisan 3 BE | MAKE-508 | §7.7 | MAKE-506 (K-12, K-24, K-25, K-26 sudah diputuskan) | belum |
-| 7b | Sisa BE irisan 3 (K-55) | MAKE-516 | §7.7, §7.8 | MAKE-508; kontrak API dibekukan di README sebelum koding | belum |
-| 8 | Irisan 3 FE (murni FE) | MAKE-509 | §7.8 | MAKE-516 selesai, kontrak MAKE-508 + MAKE-516 beku | belum |
-| 9 | Irisan 4 BE | MAKE-510 | §7.9 | MAKE-508 (K-13 = C sekarang, A bila data tersedia) | belum |
-| 10 | Irisan 4 FE | MAKE-511 | §7.10 | kontrak MAKE-510 beku | belum |
+| 1 | Skema | DBV-501 | dokumen DBV + migration + seeder master awal (§7.1) | PRD v1.0; ⛔ persetujuan dokumen DBV | ✔ `fitur/disiplin` |
+| 2 | Fondasi BE | MAKE-503 | §7.2 | DBV-501 di `fitur/disiplin` | ✔ `fitur/disiplin` |
+| 3 | Irisan 1 BE | MAKE-504 | §7.3 | MAKE-503 | ✔ `fitur/disiplin` |
+| 4 | Irisan 1 FE | MAKE-505 | §7.4 | kontrak MAKE-504 beku | ✔ `fitur/disiplin` |
+| 5 | Irisan 2 BE | MAKE-506 | §7.5 | MAKE-504; K-2 untuk data matriks (tidak menahan kode) | ✔ `fitur/disiplin` |
+| 6 | Irisan 2 FE | MAKE-507 | §7.6 | kontrak MAKE-506 beku | ✔ `fitur/disiplin` |
+| 7 | Irisan 3 BE | MAKE-508 | §7.7 | MAKE-506 (K-12, K-24, K-25, K-26 sudah diputuskan) | ✔ `fitur/disiplin` |
+| 7b | Sisa BE irisan 3 (K-55) | MAKE-516 | §7.7, §7.8 | MAKE-508; kontrak API dibekukan di README sebelum koding | ✔ `fitur/disiplin` |
+| 8 | Irisan 3 FE (murni FE) | MAKE-509 | §7.8 | MAKE-516 selesai, kontrak MAKE-508 + MAKE-516 beku | ✔ `fitur/disiplin` |
+| 9 | Irisan 4 BE | MAKE-510 | §7.9 | MAKE-508 (K-13 = C sekarang, A bila data tersedia) | ✔ `fitur/disiplin` |
+| 10 | Irisan 4 FE | MAKE-511 | §7.10 | kontrak MAKE-510 beku | ✔ `fitur/disiplin` |
 | 11 | Jalur Kode Etik | MAKE-512 | §7.11 | K-3 = B: ditunda sampai arahan pimpinan | dicadangkan |
+| 11b | Prinsip "mencatat kenyataan" (K-58) | MAKE-517, DBV-511..513, CR STREAM 2 dan 3 | PRD v1.13; DBV seed keuangan, penandatangan definitif, alasan tanggal efektif; kode B–J | ⛔ persetujuan DBV-511..513 untuk STREAM 3 | ▶ berjalan |
 | 12 | Penutup | MAKE-513 | QA Lapis 1, README, laporan akhir, catatan deploy, PR ke `main` | 1–10 | belum |
 
 ---
@@ -284,13 +285,13 @@ review PRD; **⛔ K-n** = menunggu jawaban register §12.
 | FD-03 | **Peran = penugasan data, bukan role.** PIC Disiplin dan Petugas Biro Keuangan adalah akun pegawai (UserLevel 2) yang ditugaskan Super Admin di tabel modul `dis_petugas` (pola Petugas Layanan / Halo Simpeg); `Role.php` tidak diubah; petugas nonaktif kehilangan akses menu petugas seketika (diperiksa di setiap request) | [R §3]; [V2 pola petugas] | ✔ [R] |
 | FD-04 | **Tanpa Verifikator dan tanpa persetujuan berjenjang.** Setiap tahap diselesaikan PIC sendiri; tidak ada status Diajukan/Dikembalikan; tidak ada P06 | [R §3, §5] | ✔ [R] |
 | FD-05 | **Semua PIC aktif melihat dan mengerjakan semua kasus** (tidak ada penugasan kasus per PIC). "Tugas Saya" = semua kasus aktif yang perlu ditindak, diurut tenggat; pelaksana setiap penyelesaian tahap dicatat | [P `vTugas()`]+[I] | ◻ |
-| FD-06 | **Biro Keuangan hanya baca** dan hanya kasus yang berdampak keuangan sejak Tahap 6, dengan data minimum: terlapor, jenis hukuman, tanggal efektif, nomor keputusan, dokumen D5.1/D8.1/D8.2. Identitas pelapor/saksi dan dokumen tahap 1–4 **tidak** dikirim API (bukan sekadar disembunyikan di UI) | [P `readable()`, `vDetail()`] | ◻ |
+| FD-06 | **Biro Keuangan hanya baca** dan hanya kasus yang berdampak keuangan sejak Tahap 6 (menurut isian per kasus "Berdampak keuangan?" Tahap 5, K-58 butir E), dengan data minimum: terlapor, jenis hukuman, tanggal efektif, nomor keputusan, dokumen D5.1/D8.1/D8.2. Identitas pelapor/saksi dan dokumen tahap 1–4 **tidak** dikirim API (bukan sekadar disembunyikan di UI) | [P `readable()`, `vDetail()`] | ◻ |
 | FD-07 | **Setiap tombol simpan/lanjut memakai `ConfirmDialog`**, kecuali bila isian belum lengkap (tombol disabled + daftar kekurangan "Lengkapi: …") | [R §4] | ✔ [R] |
 | FD-08 | **Kelengkapan tahap diperiksa di backend** (daftar isian wajib + dokumen wajib per tahap, §7); FE hanya menampilkan. Menyelesaikan tahap yang belum lengkap → 422 `tahap_belum_lengkap` + daftar butir | [P `needs()`, `req()`]+[I] | ◻ |
 | FD-09 | **Dokumen bervers.** Unggah ulang kode dokumen yang sama = versi baru (versi lama tidak dihapus); wajib kode alasan K02/K03/K04 bila sudah ada versi; berkas PDF/JPG/PNG maks **10 MB**, isi dicek (tanda tangan berkas), metadata nomor, tanggal, penandatangan | [P modal `upload`, `checkFile()`] | ✔ K-17 |
 | FD-10 | **Hari kerja** dihitung dari Senin–Jumat dikurangi Master Data › Hari Libur SIMPEG; tidak ada daftar libur modul | [R §5] | ✔ [R] |
-| FD-11 | **Tanggal efektif** = hari kerja ke-15 (PNS/CPNS) atau ke-10 (PPPK) sejak keputusan **diterima** terlapor (tanggal penyampaian bila hadir, tanggal tanda terima bila dikirim); bila ada upaya administratif, efektif mengikuti tanggal berlaku putusan; putusan "tidak dapat diterima" → kembali ke rencana semula | [R §4]; [PP PerBKN 6/2022 Ps 50, Permenparekraf 10/2024 Ps 26, PP 94/2021 Ps 38] | ✔ [R] |
-| FD-12 | **Masa keberatan 14 HK (P07)** sejak diterima; tahap 6 tidak dapat ditetapkan efektif sebelum masa berakhir kecuali ada pengajuan yang sudah diputus atau jenis hukuman tanpa upaya administratif | [PP 79/2021]; [P `needs()` t=6] | ✔ [R] |
+| FD-11 | **Tanggal efektif** = hari kerja ke-15 (PNS/CPNS) atau ke-10 (PPPK) sejak keputusan **diterima** terlapor (tanggal penyampaian bila hadir, tanggal tanda terima bila dikirim); bila ada upaya administratif, efektif mengikuti tanggal berlaku putusan; putusan "tidak dapat diterima" → kembali ke rencana semula. **K-58 butir F:** nilai ini hanya isian awal; PIC dapat menetapkan tanggal lain sesuai dokumen, dengan alasan wajib + peringatan bila berbeda dari hitungan (DBV-513) | [R §4]; [PP PerBKN 6/2022 Ps 50, Permenparekraf 10/2024 Ps 26, PP 94/2021 Ps 38] | ✔ [R] |
+| FD-12 | **Masa keberatan 14 HK (P07)** sejak diterima; tahap 6 tidak dapat ditetapkan efektif sebelum masa berakhir kecuali ada pengajuan yang sudah diputus atau jenis hukuman tanpa upaya administratif. **K-58 butir G:** pengajuan lewat batas P07 (oleh PIC maupun terlapor) dan pengajuan atas jenis tanpa hak upaya (oleh PIC) tetap dapat dicatat dengan peringatan "pemutus dapat menetapkan tidak dapat diterima" | [PP 79/2021]; [P `needs()` t=6] | ✔ [R] |
 | FD-13 | **Riwayat hukdis ditulis otomatis** saat Tahap 7 diselesaikan, dari data keputusan (jenis → `id_jenis_hukdis`, nomor/tanggal SK, TMT = tanggal efektif, masa, aturan dilanggar, alasan, lampiran D5.1), lewat `RiwayatServiceInterface::tambah()` yang sudah ada dengan konteks sistem; tanpa centang manual; D7.1 tidak wajib (jalur Disiplin ASN) | [R §4 tahap 7]; [V2 `RiwayatServiceInterface.php:51`] | ✔ [R] (cara teknis §7, K-24) |
 | FD-14 | **Pemblokiran otomatis saat efektif**: KGB + kenaikan pangkat bila jenis bertanda `blokir_kgb_pangkat`; promosi/mutasi bila bertanda `blokir_promosi`; sampai tanggal efektif + masa bulan; dibuka otomatis oleh job harian | [R §4 tahap 7]; [SK C.5, E.2] | ✔ [R] (titik sambung K-12) |
 | FD-15 | **Tabel dampak Tahap 7 hanya kondisi setelah dijatuhi hukuman** (tanpa kolom "sebelum") | [R §4] | ✔ [R] |
@@ -313,6 +314,7 @@ review PRD; **⛔ K-n** = menunggu jawaban register §12.
 | FD-32 | **Super Admin** (role 1) mendapat Pengaturan dan Jejak Audit modul; tidak melihat isi kasus dari menu modul | [R §3]; [P `MENU.pengelola`] | ✔ [R] |
 | FD-33 | **Jejak Audit modul** = halaman baca baru atas `audit_logs` dengan filter entitas berawalan `dis_`, rentang waktu, pengguna, jenis aktivitas, nomor kasus (v2 belum punya penampil `audit_logs`) | [R §6]; [I] | ◻ |
 | FD-34 | **Tidak menyentuh Tukin.** Eksekusi Keuangan mencatat periode realisasi pertama, nilai, dan D8.2 dari Biro Keuangan; modul tidak menulis `penyesuaian_tukin` dan tidak memotong rekap Tukin | [R §4 tahap 8]; [V2 `penyesuaian_tukin`] | ✔ K-27 |
+| FD-35 | **Aplikasi mencatat kenyataan, aturan = peringatan** (K-58, diputuskan Sahisnu 28-12-2026): "Aplikasi mencatat kenyataan sesuai dokumen yang diunggah, bukan menilai keabsahannya. Aturan peraturan ditampilkan sebagai PERINGATAN yang tidak menghalangi. Penolakan (422) hanya untuk kelengkapan, format, konsistensi data, tanggal kejadian di masa depan, atau batas teknis." **Tetap ditolak:** riwayat hukdis gagal ditulis di Tahap 7 (`riwayat_gagal`); batas berkas D5.1/DK.1 untuk lampiran riwayat (CR-266, MAKE-516); kunci jenis hukuman yang sudah dipakai kasus (K-5); daftar periksa Tahap 9; DK.1 wajib untuk koreksi; pelapor = terlapor; tanggal kejadian di masa depan. Penerapan per butir: K-58 butir A–J | [Sahisnu 28-12-2026] | ✔ K-58 |
 
 ---
 
@@ -572,8 +574,15 @@ pesan; **AC-D04.7** store modul kosong sesudah logout/ganti akun; **AC-D04.8** (
 - Wajib: nomor keputusan, tanggal ditetapkan, hasil; bila terbukti: jenis hukuman (dari `dis_jenis_hukuman` aktif sesuai
   `untuk` = PNS/PPPK terlapor), pelanggaran yang dilakukan (terisi awal dari diktum Tahap 3, dapat disunting), dampak keuangan
   (terisi dari jenis, dapat disesuaikan). Dokumen wajib **D5.1**.
-- Opsional: **penandatangan sebenarnya** (nama/jabatan + Plt/Plh) bila keputusan tidak ditandatangani pejabat penetap hasil
-  snapshot; bila salah satu diisi, pasangannya wajib (DBV-504, K-43 butir 6a). Snapshot `pejabat_penetap` tidak berubah.
+- **Berdampak keuangan? Ya/Tidak** per kasus [P v31 t=5] (K-58 butir E, STREAM 2): terisi awal dari jenis hukuman, dapat diubah PIC
+  (tercatat di audit); teks dampak tampil dan wajib bila Ya. Nilai ini (snapshot `dis_keputusan.hk_berdampak_keuangan`, tanpa skema baru)
+  menentukan Tahap 7 → 8 atau 9, cakupan Biro Keuangan (FD-06), serta N10/N11/N12 ke Biro Keuangan. Jenis berganti (hukuman pengganti,
+  koreksi `ubah`) → kembali mengikuti jenis baru; simpanan semula DBV-506 memulihkan pilihan PIC.
+- Opsional: **penandatangan sebenarnya** (nama/jabatan + Plt/Plh, atau **pejabat definitif lain** — K-58 butir J, DBV-512, STREAM 3)
+  bila keputusan tidak ditandatangani pejabat penetap hasil snapshot; bila salah satu diisi, pasangannya wajib (DBV-504, K-43 butir
+  6a). Snapshot `pejabat_penetap` tidak berubah. **Plt/Plh + hukuman sedang/berat = peringatan** (K-44 diputuskan, K-58 butir D,
+  STREAM 2): "Menurut SE Kepala BKN Nomor 1/SE/I/2021, Plt/Plh hanya berwenang menjatuhkan hukuman disiplin tingkat ringan." Tidak
+  menghalangi penyelesaian Tahap 5; SK yang kemudian dibatalkan ditangani lewat koreksi/pemulihan (FD-21).
 - Jenis berkelompok `ditunda` (tunkin 25% PNS) di-seed **nonaktif** (K-11 = A), sehingga tidak muncul di pilihan Tahap 5 sampai
   Super Admin mengaktifkannya saat PP Gaji dan Tunjangan terbit; padanannya [P] tetap tersedia.
 - Info: tanggal berlaku dihitung di Tahap 6 (hari kerja ke-15/10). Saat selesai → **snapshot** atribut jenis (FD-17), Tahap 6
@@ -586,10 +595,13 @@ snapshot tidak berubah walau master jenis diubah sesudahnya; **AC-D05.8** tengga
 itikad buruk dapat dipasang saat Tahap 5 ditutup dengan hasil `tidak_terbukti` untuk pelapor pegawai/manual bernama, ditolak 422
 untuk pelapor anonim atau hasil `terbukti`; "Bukti dan dasar penilaian" wajib (K-43, sama dengan Tahap 2); **AC-D05.10** (K-43)
 D2.2 dapat diganti versi baru selama Tahap 3 dengan alasan K04; tanpa alasan atau kode lain → 422 `errors.alasan_versi`; sesudah
-Tahap 3 → 422. **AC-D05.11** (K-44, CR-265) selesaikan Tahap 5 dengan `penandatangan_sebagai` `plt`/`plh`, hasil
-`terbukti`, dan jenis hukuman tingkat `sedang`/`berat` → 422 `isian_tidak_konsisten` `errors.penandatangan_sebagai` yang menyebut
-SE Kepala BKN Nomor 1/SE/I/2021 butir 3.b.5.f; Plt + terbukti + ringan, Plt + tidak terbukti, dan tingkat berat tanpa
-penandatangan sebenarnya tetap dapat diselesaikan.
+Tahap 3 → 422. **AC-D05.11** (K-44 diputuskan, K-58 butir D; menggantikan aturan CR-265) Tahap 5 dengan
+`penandatangan_sebagai` `plt`/`plh`, hasil `terbukti`, dan jenis hukuman tingkat `sedang`/`berat` **dapat diselesaikan**; DTO memuat
+peringatan "Menurut SE Kepala BKN Nomor 1/SE/I/2021, Plt/Plh hanya berwenang menjatuhkan hukuman disiplin tingkat ringan." (bukan
+422); Plt + ringan, Plt + tidak terbukti, dan `definitif` tanpa peringatan. **AC-D05.12** (K-58 butir E) isian "Berdampak keuangan?"
+terisi dari jenis; PIC mengubahnya → tercatat di audit; Ya tanpa teks dampak → `kurang.isian`; Tidak → Tahap 7 lanjut ke Tahap 9,
+tanpa cakupan Biro Keuangan dan tanpa N10/N11/N12 ke Biro Keuangan; jenis berganti → nilai mengikuti jenis baru. **AC-D05.13** (K-58
+butir J, DBV-512) `penandatangan_sebagai` `definitif` + nama dan jabatan sesuai SK dapat disimpan dan diselesaikan.
 
 ### 7.6 D-06 — Pemeriksaan–Keputusan FE (MAKE-507)
 
@@ -609,7 +621,14 @@ Permenparekraf 10/2024 Ps 26]:
   hukuman pengganti bila Memperingan/Memperberat/Mengubah, tanggal berlaku bila bukan dibatalkan/tidak dapat diterima; dokumen
   **D6.2** (oleh terlapor/PIC) + **D6.3**; (b) tanpa pengajuan → menunggu `batas_upaya` lewat; (c) jenis tanpa upaya → "Tandai tidak
   ada upaya administratif". Pemutus: banding → BPASN; keberatan → pemutus pada matriks untuk pejabat penetap Tahap 4.
-- "Tetapkan tanggal efektif": efektif = tanggal berlaku putusan, atau `rencana_efektif` (termasuk putusan tidak dapat diterima);
+  **K-58 butir G (STREAM 2):** pengajuan lewat batas P07 (oleh PIC maupun terlapor) dan pengajuan atas jenis tanpa hak upaya (oleh PIC)
+  dapat dicatat dengan peringatan "pemutus dapat menetapkan tidak dapat diterima" (bukan 422 `masa_upaya_berakhir`/`upaya_tidak_tersedia`).
+  **K-58 butir I (STREAM 2):** urutan tanggal (penyampaian < keputusan, diterima < penyampaian, pengajuan < diterima, putusan < pengajuan,
+  berlaku < diterima, dan sejenisnya di koreksi) menjadi peringatan "pastikan sesuai dokumen"; tanggal kejadian di masa depan tetap 422.
+- "Tetapkan tanggal efektif": efektif = tanggal berlaku putusan, atau `rencana_efektif` (termasuk putusan tidak dapat diterima) sebagai
+  **isian awal** yang dapat diubah PIC sesuai dokumen; bila berbeda dari hitungan → alasan wajib (`alasan_tgl_efektif`, DBV-513) +
+  peringatan, tercatat di audit; `tgl_akhir`, blokir, riwayat, dan periode seharusnya mengikuti tanggal yang ditetapkan (K-58 butir F,
+  STREAM 3);
   putusan Mencabut/Membatalkan atau hasil Tidak terbukti → **Tahap 9** + N12 (pemulihan nama baik); selain itu pemblokiran
   dibuat (FD-14) dan **Tahap 7** + **N10** ke terlapor (+ Biro Keuangan bila berdampak keuangan). **N09** bila ada putusan.
 
@@ -618,11 +637,14 @@ promosi/mutasi). Selesaikan → **riwayat hukdis ditulis otomatis** (FD-13; data
 pemetaan K-28, `id_pangkat` dari `pegawai_kp` (PPPK: K-26), `tmtsk` = tanggal efektif, `no_sk`/`tgl_sk` = keputusan,
 `akhir_hukdis` = efektif + masa, `aturan_dilanggar` = diktum (dipotong ≤ 255 dengan nomor kasus di `keterangan` [I]),
 `alasan_hukuman` = ringkasan pelanggaran, berkas SK = D5.1) dalam transaksi yang sama; gagal tulis → tahap tidak berpindah, 422
-`riwayat_gagal` dengan pesan validasi riwayat. D7.1 tidak wajib. Lanjut ke Tahap 8 bila dampak keuangan, selain itu Tahap 9.
+`riwayat_gagal` dengan pesan validasi riwayat. D7.1 tidak wajib. Lanjut ke Tahap 8 bila isian per kasus "Berdampak keuangan?" Tahap 5
+= Ya (K-58 butir E), selain itu Tahap 9.
 
 **Tahap 8 Eksekusi Keuangan** [R §4.8; P t=8]: D8.1 nota penerusan + D8.2 bukti realisasi; periode realisasi pertama
-(`YYYY-MM`, tidak sebelum bulan efektif); **periode seharusnya** = bulan efektif bila tanggal efektif ≤ P09, selain itu bulan
-berikutnya [Permenpar 4/2026 Ps 30]; periode lebih lambat → alasan wajib; nilai potongan angka.
+(`YYYY-MM`); **periode seharusnya** = bulan efektif bila tanggal efektif ≤ P09, selain itu bulan berikutnya [Permenpar 4/2026 Ps 30];
+periode lebih lambat → alasan wajib; **periode sebelum bulan efektif dapat dicatat dengan peringatan + alasan wajib** (bukan 422; K-58
+butir H, STREAM 3; alasan memakai kolom `dis_eksekusi.alasan_terlambat` sebagai "alasan selisih periode" [I], tanpa DBV) dan tabel
+pencocokan Tahap 9 menandainya "Periksa"; isian **"Nilai potongan/penyesuaian"** angka (K-58 butir B).
 
 **Tahap 9 Penutupan** [R §4.9; P t=9]: tabel pencocokan otomatis (jenis hukuman ↔ riwayat SIMPEG ↔ realisasi keuangan;
 pemblokiran; jumlah dokumen) + daftar periksa rekonsiliasi 4 butir (+ pemulihan nama baik bila tidak terbukti/dibatalkan) →
@@ -633,8 +655,8 @@ keadaan `selesai`, nomor arsip `ARS-DIS-<tahun>-<urut>` (D9.1 opsional [I]). Tid
 (K-24), kasus kembali ke Tahap 7 (ubah/tanggal; centang Tahap 9 dikosongkan) atau ditutup "Selesai · dibatalkan"; N12 ke terlapor
 dan Biro Keuangan.
 
-**Job `disiplin:harian`** (ADR-037): buka blokir yang `akhir` ≤ hari ini (N11 ke terlapor dan PIC); idempoten; kode keluar
-bermakna; `GET_LOCK`.
+**Job `disiplin:harian`** (ADR-037): buka blokir yang `akhir` ≤ hari ini (N11 ke terlapor dan PIC, **+ Biro Keuangan untuk kasus
+berdampak keuangan** — K-58 butir C, STREAM 2); idempoten; kode keluar bermakna; `GET_LOCK`.
 
 **Menu pegawai:** `saya/keputusan` (DTO: nomor kasus, judul hasil, jenis hukuman, nomor/tanggal keputusan, tanggal diterima,
 batas upaya + sisa HK, pemutus yang dituju, rencana/tanggal efektif, berakhir, dampak (blokir per layanan, dampak keuangan +
@@ -643,12 +665,13 @@ P07, sekali per kasus, berkas wajib); Koreksi Data (hanya untuk kasus berefektif
 menyelesaikan dalam P03 HK → N12).
 
 **AC-D07.1** tanggal efektif PNS = HK ke-15 dan PPPK = HK ke-10 sejak diterima, melewati hari libur (fixture kalender);
-**AC-D07.2** `batas_upaya` = HK ke-14; pengajuan sesudah batas → 422 `masa_upaya_berakhir`; **AC-D07.3** fase masa tanpa pengajuan
+**AC-D07.2** `batas_upaya` = HK ke-14; pengajuan sesudah batas **dicatat dengan peringatan** (K-58 butir G; semula 422
+`masa_upaya_berakhir`); **AC-D07.3** fase masa tanpa pengajuan
 tidak dapat ditetapkan sebelum batas lewat; **AC-D07.4** putusan Membatalkan → Tahap 9 tanpa blokir dan tanpa riwayat hukdis;
 **AC-D07.5** putusan Memperingan dengan pengganti → jenis + blokir + masa mengikuti pengganti; **AC-D07.6** menyelesaikan Tahap 7
 menulis tepat satu baris `riwayat_hukdis` status 1 bertaut di `dis_eksekusi`, snapshot `pegawai_hukdis` ikut, lampiran SK tersimpan;
-**AC-D07.7** kegagalan tulis riwayat membatalkan seluruh transisi (tahap tetap 7, tanpa baris/berkas sisa); **AC-D07.8** jenis
-tanpa dampak keuangan melewati Tahap 8; **AC-D07.9** periode seharusnya: efektif tanggal 20 → bulan sama, tanggal 21 → bulan
+**AC-D07.7** kegagalan tulis riwayat membatalkan seluruh transisi (tahap tetap 7, tanpa baris/berkas sisa); **AC-D07.8** kasus
+dengan isian "Berdampak keuangan?" = Tidak melewati Tahap 8 (K-58 butir E); **AC-D07.9** periode seharusnya: efektif tanggal 20 → bulan sama, tanggal 21 → bulan
 berikutnya (P09 = 20); **AC-D07.10** job membuka blokir tepat pada `akhir` dan tidak mengirim N11 dua kali; **AC-D07.11** koreksi
 `batal` membuka semua blokir dan menandai kasus dibatalkan; **AC-D07.12** `saya/keputusan` akun lain → 404, dan DTO tidak memuat
 kunci pelapor/uraian (test bentuk JSON); **AC-D07.13** N06, N08, N09, N10, N11, N12 terkirim ke penerima yang benar sesudah commit
@@ -656,14 +679,22 @@ dan payload tanpa isi kasus (BPD-8); **AC-D07.14** Biro Keuangan hanya mengunduh
 dengan hasil Tahap 5 `tidak_terbukti` tetap melalui Tahap 6 (penyampaian + pemulihan nama baik), lalu langsung ke **Tahap 9
 Penutupan**: Tahap 7 dan 8 dilewati (tanpa log tahap, tanpa blokir, tanpa riwayat hukdis, tanpa N10); test memeriksa urutan log
 tahap 5 → 6 → 9. Penyelesaian umum MAKE-506 masih `tahap + 1` dengan batas Tahap 5, sehingga aturan ini dipasang MAKE-508.
+**AC-D07.16** (K-58 butir F, DBV-513) tanggal efektif yang ditetapkan berbeda dari hitungan tanpa alasan → `kurang.isian`
+`alasan_tgl_efektif`; dengan alasan → tersimpan, peringatan tampil, audit memuat nilai hitungan dan nilai yang ditetapkan; `tgl_akhir`,
+blokir, riwayat (TMT), dan periode seharusnya mengikuti tanggal yang ditetapkan. **AC-D07.17** (K-58 butir H) periode realisasi
+sebelum bulan efektif tanpa alasan → `kurang.isian`; dengan alasan → tersimpan dengan peringatan; Tahap 9 menandai baris keuangan
+"Periksa". **AC-D07.18** (K-58 butir I) setiap urutan tanggal yang terbalik (mis. diterima < penyampaian) tersimpan dengan peringatan
+"pastikan sesuai dokumen"; tanggal di masa depan tetap 422. **AC-D07.19** (K-58 butir C) N11 untuk kasus berdampak keuangan juga
+terkirim ke petugas Biro Keuangan aktif, sekali per kasus.
 
 ### 7.8 D-08 — Penyampaian–Penutupan FE (MAKE-509)
 
 Panel Tahap 6 (dua fase), 7, 8, 9; koreksi/pemulihan; Keputusan Saya (bar 4 langkah, kartu hak upaya + sisa HK, dampak setelah
 efektif, unduh keputusan/berita acara); Catat Pengajuan; Koreksi Data; tampilan Biro Keuangan (kartu keputusan + dokumen keuangan +
-catatan "tidak tersedia untuk peran Anda") [P]. **AC-D08.1** kartu hak upaya tidak tampil setelah batas lewat; **AC-D08.2**
-form catat pengajuan mewajibkan dua berkas + pernyataan; **AC-D08.3** isian bulan memakai `UiMonthPicker` dan menolak periode
-sebelum bulan efektif; **AC-D08.4** tampilan Biro Keuangan tanpa tab Pihak/Riwayat.
+catatan "tidak tersedia untuk peran Anda") [P]. **AC-D08.1** kartu hak upaya setelah batas lewat tetap menyediakan "Catat pengajuan" dengan peringatan "pemutus dapat menetapkan
+tidak dapat diterima" (K-58 butir G; semula tidak tampil); **AC-D08.2**
+form catat pengajuan mewajibkan dua berkas + pernyataan; **AC-D08.3** isian bulan memakai `UiMonthPicker`; periode
+sebelum bulan efektif menampilkan peringatan dan isian alasan wajib (K-58 butir H; semula ditolak); **AC-D08.4** tampilan Biro Keuangan tanpa tab Pihak/Riwayat.
 
 **Beranda pegawai** (K-49) [P `vBeranda()`]: route `/disiplin/beranda`, menu pertama grup modul untuk pegawai (G); pegawai yang
 membuka grup modul diarahkan ke Beranda [I]. Isi: (1) kartu "Tentang layanan ini" (teks tetap [P], dasar SK Sesmen 116/2026, PP
@@ -717,12 +748,13 @@ atau rincian keputusan selain jumlah milik sendiri (test bentuk JSON `saya/beran
   `mengubah`; Membatalkan = `mencabut`, `membatalkan`; Tidak dapat diterima = `tidak_diterima` (kategori sendiri); belum diputus = diajukan − yang sudah berputusan. Jenis keputusan "Tidak terbukti"
   mencakup kasus yang dibatalkan/dicabut lewat upaya [P `stats()`] [I].
 - **Kasus Berdampak Keuangan** (K-50) [P `vKeu()`, `perKeu()`]: `GET disiplin/keuangan` (K). Cakupan = kasus hasil terbukti dengan
-  `hk_berdampak_keuangan` = 1 yang sudah di Tahap ≥ 6 atau selesai. **Bergantung pada K-45**: nilai `berdampak_keuangan` seed jenis
-  hukuman b1/b2/b3/pb2/pb3 menunggu konfirmasi Biro Keuangan; sampai dikoreksi, kasus dengan jenis itu tidak masuk cakupan. Periode potongan: mulai = `periode_seharusnya` (P09), akhir =
+  `hk_berdampak_keuangan` = 1 (isian per kasus Tahap 5, K-58 butir E) yang sudah di Tahap ≥ 6 atau selesai. K-45 diputuskan: seed
+  b1/b2/b3/pb2/pb3 berdampak keuangan (DBV-511). Periode potongan: mulai = `periode_seharusnya` (P09), akhir =
   mulai + `hk_masa_bulan` − 1 (tanpa masa = "dan seterusnya"). Status per kasus (urutan uji): belum ada tanggal efektif → "Menunggu
   tanggal efektif"; Tahap 8 berjalan → "Perlu tindak lanjut (Tahap 8)"; tanpa masa → "Gaji dan tunjangan dihentikan"; akhir ≥ bulan
-  berjalan → "Potongan berjalan"; selain itu "Selesai". **4 KPI**: Perlu tindak lanjut (Tahap 8), Potongan berjalan, Menunggu tanggal
-  efektif, Potongan dimulai tepat periode = "x / y" (y = kasus Tahap 8 selesai dengan `periode_realisasi` terisi, x = yang
+  berjalan → menurut atribut jenis (K-58 butir B, STREAM 2): persen tunkin > 0 → "Potongan berjalan", bermasa tanpa persen →
+  "Penyesuaian berjalan" (tanpa masa tetap "Gaji dan tunjangan dihentikan"); selain itu "Selesai". **4 KPI**: Perlu tindak lanjut
+  (Tahap 8), **Potongan/penyesuaian berjalan**, Menunggu tanggal efektif, **Tindak lanjut dimulai tepat periode** = "x / y" (y = kasus Tahap 8 selesai dengan `periode_realisasi` terisi, x = yang
   `periode_realisasi` ≤ `periode_seharusnya`). Daftar: Nomor kasus, Terlapor (nama + unit), Dampak keuangan (teks), Tanggal efektif,
   Periode, Status, aksi Buka; "Perlu tindak lanjut" paling atas [P]. Data minimum (tanpa pelapor, uraian, dokumen pemeriksaan;
   FD-06).
@@ -782,8 +814,8 @@ tidak dipakai prototipe v28/v31 [I].
 | N06 | Tahap 6 fase `ba` selesai | Terlapor | "Keputusan disiplin tersedia di Keputusan Saya; batas mengajukan <upaya> <tanggal>" |
 | N08 | Terlapor mencatat upaya administratif | PIC aktif | "<Jenis> dicatat terlapor · <nomor kasus>" |
 | N09 | Putusan upaya administratif dicatat | Terlapor | "<Jenis> diputus: <putusan>" |
-| N10 | Tanggal efektif ditetapkan (terbukti) | Terlapor; Biro Keuangan bila berdampak keuangan | tanggal efektif, layanan yang diblokir, dasar (nomor keputusan), dibuka otomatis, mekanisme koreksi (SK E.2.f) |
-| N11 | Masa hukuman berakhir (job) | Terlapor, PIC aktif | "Masa hukuman berakhir; layanan tidak lagi diblokir" |
+| N10 | Tanggal efektif ditetapkan (terbukti) | Terlapor; Biro Keuangan bila berdampak keuangan (isian per kasus, K-58 butir E) | tanggal efektif, layanan yang diblokir, dasar (nomor keputusan), dibuka otomatis, mekanisme koreksi (SK E.2.f) |
+| N11 | Masa hukuman berakhir (job) | Terlapor, PIC aktif; Biro Keuangan bila berdampak keuangan (K-58 butir C) | "Masa hukuman berakhir; layanan tidak lagi diblokir" |
 | N12 | Tidak terbukti/dibatalkan; koreksi/pemulihan selesai; koreksi data selesai | Terlapor/pemohon; Biro Keuangan untuk koreksi keputusan | ringkas hasil |
 | N13 | Laporan ditandai beritikad buruk | — | **tidak dikirim** (K-14 = A: penanda + indikator semester, tanpa notifikasi) |
 
@@ -829,11 +861,11 @@ tidak dipakai prototipe v28/v31 [I].
 |---|---|---|---|
 | M0 | Laporan pemahaman (tanpa kode): cek ulang rujukan `path:baris`, usulan atas butir [I], rencana berkas bersama ⛔ Sahisnu | — | PRD v1.0 |
 | M1 | Dokumen DBV-501 ⛔ persetujuan DB Validator → migration + seeder | DBV-501 | M0 |
-| M2 | Fondasi BE | MAKE-503 | M1 |
-| M3 | Irisan 1 BE → FE | MAKE-504, MAKE-505 | M2 |
-| M4 | Irisan 2 BE → FE | MAKE-506, MAKE-507 | M3 |
-| M5 | Irisan 3 BE → FE (+ job harian) | MAKE-508, MAKE-516, MAKE-509 | M4 |
-| M6 | Irisan 4 BE → FE | MAKE-510, MAKE-511 | M5 |
+| M2 | Fondasi BE ✔ | MAKE-503 | M1 |
+| M3 | Irisan 1 BE → FE ✔ | MAKE-504, MAKE-505 | M2 |
+| M4 | Irisan 2 BE → FE ✔ | MAKE-506, MAKE-507 | M3 |
+| M5 | Irisan 3 BE → FE (+ job harian) ✔ | MAKE-508, MAKE-516, MAKE-509 | M4 |
+| M6 | Irisan 4 BE → FE ✔ | MAKE-510, MAKE-511 | M5 |
 | M7 | (ditunda, K-3 = B; sesudah arahan pimpinan) Jalur Kode Etik | MAKE-512 | M6 |
 | M8 | QA Lapis 1 modul (checklist `docs/disiplin/Checklist_QA_Disiplin.md`), README, laporan akhir, catatan deploy (crontab `disiplin:harian`, parameter, petugas awal) ⛔ Sahisnu → PR `[CR][DBV]` ke `main` | MAKE-513 | M6 (M7 bila ada) |
 
@@ -927,8 +959,8 @@ DBV-504 disetujui.
 | K-41 | **Perbaikan hasil perbandingan visual MAKE-505** (tujuh butir) | — | (1) Tahap 2: catatan dasar hukum seperti prototipe di bawah Jalur (SK Sesmen 116/2026 Lamp. C angka 3 huruf c), Kewenangan (PP 94/2021 Ps 27–29; PPPK Permenparekraf 10/2024 Ps 24), dan Benturan kepentingan (SK 116 Lamp. C angka 3 huruf b dan e, serta huruf A angka 2 huruf c). (2) Dokumen Tahap 2 mengikuti hasil: belum ada hasil = D2.1; lanjut = D2.1, D2.2; hentikan/alihkan/gabung = D2.1, D2.3 (dokumen yang sudah diunggah tetap tampil). (3) Gabung: catatan "Bukti dan pelapor akan ditautkan ke kasus induk." (4) Tenggat di Tugas Saya, Daftar Kasus, dan panel tahap = tanggal + sisa hari kerja ("18 Des 2026 · sisa 5 HK"; lewat: "… · Lewat n HK"); API + `sisa_hari_kerja`. (5) Daftar Kasus: saringan bawaan layar "Kasus aktif" (bawaan API tetap `semua`). (6) Layar Registrasi: saat daftar hasil pencarian pegawai terbuka, halaman digulir agar hingga 6 hasil terlihat (tanpa animasi bila `prefers-reduced-motion`). (7) Kartu terlapor: + status kepegawaian, pangkat/golongan, atasan langsung (Registrasi lewat `GET disiplin/pegawai/{nip}`, Detail dari snapshot); CPNS: kartu Registrasi dari kolom master `pangkat.cpns` = 1 (CR-263, keputusan Sahisnu 14-12-2026: pakai kolom status CPNS bila ada); kartu Detail dari teks pangkat/golongan snapshot bertanda "CPNS" (snapshot kasus tanpa kolom status) | MAKE-505 | ✔ Diputuskan Sahisnu (11-12-2026): ketujuh butir (CR-262) |
 | K-42 | **Skema Tahap 3–4 (DBV-503)**: (1) `dis_pemeriksaan.indikasi_pidana` NOT NULL DEFAULT 0 sehingga "belum dijawab" sama dengan "tidak ada"; (2) CHECK `dis_analisis.usulan_tingkat` tidak menerima "Tidak terbukti" (prototipe Tahap 4) | (1) **A** wajib dijawab eksplisit: kolom NULL tanpa bawaan, Tahap 3 tidak dapat diselesaikan sebelum dijawab · **B** bawaan "Tidak ada". (2) **A** tambah nilai `tidak_terbukti` (kolom VARCHAR(14)) · **B** usulan tingkat NULL bila rekomendasi "Tidak terbukti" | **A** untuk keduanya | DBV-503, MAKE-506 | ✔ Diputuskan Sahisnu (14-12-2026): **A** untuk keduanya; DBV-503 APPROVE WS-2 @`c568bb9` (14-12-2026) |
 | K-43 | **Asumsi [I] MAKE-506** (README kontrak API Disiplin, bagian MAKE-506) | — | (1) Ketentuan yang dilanggar mendapat kolom `dis_ketentuan.angka` VARCHAR(10) NULL lewat DBV-504, sesuai prototipe (isian Angka di "Tambah ketentuan lain", diktum "… huruf … angka …"); bab/butir Kode Etik ditunda sampai K-3. (2) Tabel 1 SK Sesmen 116/2026 tetap di `Config\Disiplin::$tabelSatu`. (3) Hasil "Tidak terbukti" lanjut ke Tahap 6, lalu melewati Tahap 7 dan 8 langsung ke Penutupan (AC-D07.15). (4) "Bukti dan dasar penilaian" itikad buruk wajib di Tahap 2 dan Tahap 5 (prototipe `itikadHtml`). (5) Usulan Tahap 4 tidak mengikat hasil Tahap 5. (6) Asumsi kecil lain disetujui, dengan (a) Tahap 5 menyediakan isian penandatangan sebenarnya (Plt/Plh) bila berbeda dari pejabat penetap hasil snapshot — kolom baru lewat DBV-504; (b) D2.2 tetap dapat diganti selama Tahap 3 dengan alasan K04 (AC-D05.10) | Sesuai opsi | DBV-504 (butir 1 dan 6a), MAKE-507 | ✔ Diputuskan Sahisnu (14-12-2026); butir 2–5 dan 6b CR-264; DBV-504 APPROVE WS-2 @`d65cb0a7` (14-12-2026) |
-| K-44 | **Plt/Plh hanya hukuman tingkat ringan** (SE Kepala BKN Nomor 1/SE/I/2021 butir 3.b.5.f) | — | Selesaikan Tahap 5 ditolak 422 bila `penandatangan_sebagai` = Plt/Plh, hasil terbukti, dan tingkat jenis hukuman sedang atau berat; pesan galat menyebut SE tersebut (aturan aplikasi, tanpa skema). Hasil tidak terbukti dengan Plt/Plh tetap boleh — **butir yang perlu dikonfirmasi ke Biro Hukum** (apakah Plt/Plh berwenang menandatangani keputusan tidak terbukti) | Sesuai keputusan | CR-265 (AC-D05.11), MAKE-507 (petunjuk FE) | ✔ Diputuskan Sahisnu (14-12-2026); konfirmasi Biro Hukum untuk hasil tidak terbukti ⏳ |
-| K-45 | **Dampak keuangan bawaan di seed jenis hukuman** (`dis_jenis_hukuman.berdampak_keuangan`, seed DBV-501 dari prototipe) | — | Nilai bawaan kemungkinan keliru untuk lima jenis hukuman yang mengubah tunjangan atau menghentikan gaji: PNS b1 penurunan jabatan setingkat lebih rendah selama 12 bulan, b2 pembebasan dari jabatan menjadi pelaksana selama 12 bulan, b3 pemberhentian dengan hormat tidak atas permintaan sendiri; PPPK pb2 pemutusan hubungan perjanjian kerja dengan hormat tidak atas permintaan sendiri, pb3 pemutusan hubungan perjanjian kerja tidak dengan hormat. Seharusnya dampak keuangan = ya (kasus masuk Tahap 8). Setelah dikonfirmasi, koreksi lewat **migration seed baru** (migration DBV-501 tidak diedit) sebelum merge ke `main`; data yang sudah dikelola Super Admin tidak ditimpa diam-diam [I] | Menunggu konfirmasi | Migration seed baru (DBV berikutnya), sebelum M8 | ⏳ Menunggu konfirmasi Biro Keuangan (dicatat Sahisnu 14-12-2026) |
+| K-44 | **Plt/Plh hanya hukuman tingkat ringan** (SE Kepala BKN Nomor 1/SE/I/2021 butir 3.b.5.f) | — | Selesaikan Tahap 5 ditolak 422 bila `penandatangan_sebagai` = Plt/Plh, hasil terbukti, dan tingkat jenis hukuman sedang atau berat; pesan galat menyebut SE tersebut (aturan aplikasi, tanpa skema). Hasil tidak terbukti dengan Plt/Plh tetap boleh — **butir yang perlu dikonfirmasi ke Biro Hukum** (apakah Plt/Plh berwenang menandatangani keputusan tidak terbukti) | Sesuai keputusan | CR-265 (AC-D05.11), MAKE-507 (petunjuk FE) | ✔ Diputuskan Sahisnu (14-12-2026); **diubah 28-12-2026 (K-58 butir D):** Plt/Plh + sedang/berat menjadi peringatan "Menurut SE Kepala BKN Nomor 1/SE/I/2021, Plt/Plh hanya berwenang menjatuhkan hukuman disiplin tingkat ringan." (bukan 422); tidak perlu konfirmasi Biro Hukum; SK yang kemudian dibatalkan → koreksi/pemulihan FD-21; bukan penghalang merge ke `main` |
+| K-45 | **Dampak keuangan bawaan di seed jenis hukuman** (`dis_jenis_hukuman.berdampak_keuangan`, seed DBV-501 dari prototipe) | — | Nilai bawaan kemungkinan keliru untuk lima jenis hukuman yang mengubah tunjangan atau menghentikan gaji: PNS b1 penurunan jabatan setingkat lebih rendah selama 12 bulan, b2 pembebasan dari jabatan menjadi pelaksana selama 12 bulan, b3 pemberhentian dengan hormat tidak atas permintaan sendiri; PPPK pb2 pemutusan hubungan perjanjian kerja dengan hormat tidak atas permintaan sendiri, pb3 pemutusan hubungan perjanjian kerja tidak dengan hormat. Seharusnya dampak keuangan = ya (kasus masuk Tahap 8). Setelah dikonfirmasi, koreksi lewat **migration seed baru** (migration DBV-501 tidak diedit) sebelum merge ke `main`; data yang sudah dikelola Super Admin tidak ditimpa diam-diam [I] | Ya untuk kelimanya | DBV-511 (seed), K-58 butir A | ✔ Diputuskan Sahisnu (28-12-2026): b1, b2, b3, pb2, pb3 berdampak keuangan dengan teks b1 "Tunjangan kinerja disesuaikan dengan kelas jabatan yang lebih rendah selama 12 bulan", b2 "Tunjangan jabatan dihentikan dan tunjangan kinerja disesuaikan dengan jabatan pelaksana selama 12 bulan", b3 "Gaji dan tunjangan dihentikan sejak pemberhentian berlaku", pb2/pb3 "Gaji dan tunjangan dihentikan sejak pemutusan hubungan perjanjian kerja berlaku"; DBV-511 ⏳ review WS-2; bukan penghalang merge ke `main` |
 | K-46 | **Kasus di luar 13 pola Tabel 1** (masukan PIC SDMO) | — | Pertahankan 13 pilihan; label kode 0 menjadi **"Di luar Tabel 1 (lainnya)"**; bila dipilih, uraian perbuatan wajib (teks, maks. 200 karakter). Berlaku untuk perkiraan pola (Tahap 2) dan pola utama (Tahap 3). Untuk pola lainnya: saran Tabel 1 tidak ditampilkan, ketentuan yang dilanggar diisi manual, kategori keterkaitan = "Tidak terkait Tabel 1". Laporan/dashboard mengelompokkannya sebagai "Di luar Tabel 1" beserta daftar uraiannya. Dasar: SK Sesmen 116/2026 Lampiran huruf B dan huruf C angka 2 huruf a–b (Tabel 1 hanya alat bantu identifikasi awal). **Penegasan:** modul menangani semua pelanggaran disiplin, tidak hanya yang terkait perdagangan pengaruh | Sesuai keputusan | DBV-505 (`pola_lainnya_uraian`, keterkaitan `tidak_terkait`); MAKE-514 (BE validasi + FE Tahap 2–4 + tangkapan layar); laporan MAKE-51x | ✔ Diputuskan Sahisnu (14-12-2026); DBV-505 APPROVE WS-2 @`85571c47` (15-12-2026); BE/FE MAKE-514 (asumsi [I] di README kontrak API), menunggu perbandingan tangkapan layar ⏳ |
 | K-47 | **Prototipe acuan [P] = v31** (`docs/disiplin/prototipe/prototipe-disiplin-v31.html`) | — | Mulai 15-12-2026 semua rujukan [P] = v31; v28 disimpan sebagai riwayat. v31 tidak menghapus fungsi v28 (rujukan [P] lama tetap sah) dan menambah Beranda, Kasus Berdampak Keuangan, dashboard anonim G/K, saringan periode/unit, pola di luar Tabel 1, KPI mendekati tenggat. v31 juga menandai dampak keuangan = ya (dengan teks dampak) untuk b1, b2, b3, pb2, pb3 — sejalan dengan usulan K-45 (konfirmasi Biro Keuangan tetap ⏳) | Sesuai keputusan | PRD v1.10 (MAKE-515) | ✔ Diputuskan Sahisnu (15-12-2026) |
 | K-48 | **KPI "Mendekati tenggat (≤ 2 HK)" di Tugas Saya** [P `vTugas()`, `dueInfo()`] | — | Kasus berjalan dengan sisa 0–2 HK (belum lewat); kasus "Menunggu putusan" (CR-266) tidak dihitung; di `GET disiplin/tugas` + kartu FE; batas 2 HK konstanta kode [I], bukan parameter (AC-D03.12, AC-D04.8) | Sesuai keputusan | CR-268 (sebelum MAKE-509) | ✔ Diputuskan Sahisnu (15-12-2026); asumsi fase masa tanpa upaya ikut dihitung ⏳ (K-54 butir 2) |
@@ -940,7 +972,9 @@ DBV-504 disetujui.
 | K-54 | **Asumsi [I] PRD v1.10** | — | (1) Nama endpoint/route: `GET disiplin/saya/beranda`, `GET disiplin/keuangan`, `dashboard?periode=semua\|tahun-YYYY\|semester-1-YYYY\|semester-2-YYYY&unit=`, route `/disiplin/beranda`, `/disiplin/keuangan`. (2) KPI mendekati tenggat menghitung fase masa tanpa upaya terhadap rencana tanggal efektif (v31 tidak). (3) Beranda dikerjakan di MAKE-509 bersama BE kecil `saya/beranda` (commit terpisah); Kasus Berdampak Keuangan BE di MAKE-510, FE di MAKE-511; sampai MAKE-511 menu pertama K tetap Daftar Kasus. (4) `wbs_url` dari `Config\Disiplin` (env `disiplin.wbsUrl`), dikirim lewat `saya/beranda`; kosong → tombol disabled + tooltip. (5) Jumlah "Keputusan disiplin" di Beranda = keputusan yang sudah tampil di Keputusan Saya (B-20). (6) Hasil upaya: `tidak_diterima` dihitung "menguatkan"; kasus dibatalkan/dicabut lewat upaya dihitung "Tidak terbukti" pada jenis keputusan. (7) Tanggal registrasi = `dis_kasus.created_at` (WIB); semester I = Jan–Jun. (8) Unit Eselon I = `id_unit` snapshot, label `terlapor_unit` snapshot; pilihan saringan = unit yang ada pada kasus. (9) `periode=semua` hanya untuk P; G/K bawaan tahun berjalan. (10) Tren 6 bulan dihitung atas kasus yang lolos saringan periode/unit, bulan relatif terhadap bulan berjalan. (11) Kasus Berdampak Keuangan: kasus terbukti dengan `hk_berdampak_keuangan` = 1 dan Tahap ≥ 6 atau selesai; daftar berhalaman (`page`), terpisah dari `kasus`. (12) BE sisa MAKE-508 yang dipakai MAKE-509 (`saya/keputusan`, pencatatan upaya oleh terlapor + N08, Koreksi Data + N03, koreksi/pemulihan FD-21, job `disiplin:harian` + N11) belum ada di `fitur/disiplin` dan dikerjakan sebelum/bersama MAKE-509 | Butir 1, 2, 3, 4, 5, 7, 8, 10, 11 sesuai usulan. **6 diubah**: `tidak_diterima` = kategori sendiri "Tidak dapat diterima"; kategori hasil upaya = Menguatkan (`memperkuat`) / Mengubah (`memperingan`, `memperberat`, `mengubah`) / Membatalkan (`mencabut`, `membatalkan`) / Tidak dapat diterima; dibatalkan/dicabut lewat upaya tetap "Tidak terbukti" pada jenis keputusan. **9**: G/K mengirim `periode=semua` atau `unit` → 422 (bukan diabaikan). **11**: cakupan Kasus Berdampak Keuangan bergantung pada K-45. **12**: lihat K-55. Butir 3 disesuaikan dengan K-55: BE `saya/beranda` masuk MAKE-516 [I] | MAKE-509..511, MAKE-516, CR-268 | ✔ Diputuskan Sahisnu (15-12-2026) |
 | K-55 | **Sisa BE irisan 3 sebagai task terpisah MAKE-516** | — | `saya/keputusan` (+ `dilihat`), pengajuan upaya oleh terlapor + N08, Koreksi Data + N03, koreksi/pemulihan FD-21, job `disiplin:harian` + N11, dan `saya/beranda` (K-49) dikerjakan sebagai task BE MAKE-516 sebelum MAKE-509. Kontrak API dibekukan dulu di README kontrak API Disiplin; MAKE-509 murni FE. Urutan kerja: CR-268 → CR-269 → MAKE-516 → MAKE-509 | Sesuai keputusan | MAKE-516, MAKE-509 | ✔ Diputuskan Sahisnu (15-12-2026); `saya/beranda` di MAKE-516 [I] |
 | K-56 | **Keputusan kontrak beku MAKE-516** (README kontrak API Disiplin, bagian MAKE-516) | — | Asumsi 1, 2, 3, 4, 6, 7, 8, 9, 11, 15, 16, 17, 18 disetujui. **DBV-507 opsi A**: jenis dokumen D6.5 "Tanda terima pengajuan upaya administratif", D6.2 menjadi "Salinan surat keberatan/banding". (5 diubah) Keputusan Saya tetap tanpa penandatangan, pelanggaran, dan diktum, tetapi **wajib** memuat pemutus keberatan/banding dan **jabatan** pejabat penetap (tanpa nama) untuk kalimat v31 "Diajukan kepada <pemutus> dengan tembusan kepada pejabat yang menetapkan (PP 79/2021 Ps 3–7)". (10, dengan syarat) PIC boleh menolak permohonan koreksi data dengan alasan wajib (≤ 2000), dikirim ke pemohon lewat N12, tercatat di audit — **deviasi dari v31** (hanya "Tandai selesai"). (12 diubah) Aksi **"Batalkan koreksi"** selama DK.1 belum diunggah; kasus kembali ke keadaan sebelum koreksi (termasuk kasus selesai yang dibuka sementara), dicatat di audit — penanda lewat **DBV-508**. (13, dengan syarat) Nilai riwayat hukdis sebelum koreksi (nomor/tanggal SK, jenis, masa, tanggal) tercatat lengkap di audit; nomor dan tanggal SK riwayat diganti dengan DK.1. (14 diubah) Koreksi batal untuk keputusan berdampak keuangan yang potongannya sudah terealisasi (Tahap 8 sudah berjalan) → Tahap 9 jalur pemulihan dengan butir tambahan "Pengembalian potongan oleh Biro Keuangan" + N12 ke Biro Keuangan; tanpa realisasi keuangan langsung ditutup; riwayat hukdis modul disalin lengkap ke audit lalu dihapus lunak | Sesuai keputusan | MAKE-516, DBV-507, DBV-508, MAKE-509 (FE) | ✔ Diputuskan Sahisnu (24-12-2026); **DBV-507 APPROVE WS-2 @`88373f7f`**, **DBV-508 APPROVE WS-2 @`f4a423d6`** (24-12-2026; keadaan sebelum koreksi tetap diturunkan dari data yang ada, tanpa kolom snapshot); asumsi [I] baru sesudah keputusan: 1 disetujui dengan label butir pemulihan "Pengembalian potongan oleh Biro Keuangan (atau konfirmasi tidak ada potongan)", 2–7 disetujui, **8 diubah**: riwayat hukdis sesudah koreksi `ubah`/`tanggal` memakai berkas DK.1 sebagai lampiran SK (bukan salinan D5.1) dan DK.1 diperiksa terhadap batas lampiran riwayat (5 MB; jpg/jpeg/png/gif/pdf) saat diunggah dan saat koreksi diselesaikan |
-| K-57 | **Penomoran CR modul Disiplin** (nomor CR-260..262, CR-264..270 Disiplin bentrok dengan nomor tim di `main`/branch lain) | — | Mulai 28-12-2026: **nomor CR berikutnya = nomor CR tertinggi di SEMUA branch remote + 1** (`git fetch origin '+refs/heads/*:refs/remotes/origin/*'` lalu `git log --all --format=%s \| grep -oE 'CR-[0-9]{3}' \| sort -t- -k2 -n \| tail -1`); saat keputusan ini dibuat tertinggi CR-403, jadi CR berikutnya CR-404. MAKE-5xx dan DBV-5xx tetap. Commit lama **tidak ditulis ulang**; nomor yang bentrok dirujuk sebagai "CR-2xx (Disiplin)" dan dipetakan di tabel padanan di bawah register | Sesuai keputusan | Semua CR Disiplin sesudah CR-270 | ✔ Diputuskan Sahisnu (28-12-2026) |
+| K-57 | **Penomoran CR modul Disiplin** (nomor CR-264..270 dan CR-404..405 Disiplin bentrok dengan nomor tim di `main`/branch lain) | — | Mulai 28-12-2026: **nomor CR berikutnya = nomor CR tertinggi di SEMUA branch remote + 1** (`git fetch origin '+refs/heads/*:refs/remotes/origin/*'` lalu `git log --all --format=%s \| grep -oE 'CR-[0-9]{3}' \| sort -t- -k2 -n \| tail -1`); saat keputusan ini dibuat tertinggi CR-403, jadi CR berikutnya CR-404. MAKE-5xx dan DBV-5xx tetap. Commit lama **tidak ditulis ulang**; nomor yang bentrok dirujuk sebagai "CR-2xx (Disiplin)" dan dipetakan di tabel padanan di bawah register | Sesuai keputusan | Semua CR Disiplin sesudah CR-270 | ✔ Diputuskan Sahisnu (28-12-2026) |
+| K-58 | **Prinsip "aplikasi mencatat kenyataan"** (FD-35) | — | "Aplikasi mencatat kenyataan sesuai dokumen yang diunggah, bukan menilai keabsahannya. Aturan peraturan ditampilkan sebagai PERINGATAN yang tidak menghalangi. Penolakan (422) hanya untuk kelengkapan, format, konsistensi data, tanggal kejadian di masa depan, atau batas teknis." Penerapan: **A** K-45 → DBV-511 (seed); **B** istilah Biro Keuangan menurut atribut jenis (persen tunkin > 0 → "Potongan berjalan"; bermasa tanpa persen → "Penyesuaian berjalan"; tanpa masa → "Gaji dan tunjangan dihentikan"), KPI "Potongan/penyesuaian berjalan" dan "Tindak lanjut dimulai tepat periode", isian Tahap 8 "Nilai potongan/penyesuaian"; **C** N11 juga ke Biro Keuangan untuk kasus berdampak keuangan; **D** K-44 → peringatan; **E** isian per kasus "Berdampak keuangan? Ya/Tidak" Tahap 5 [P v31 t=5] (tanpa skema; menentukan Tahap 7→8/9, cakupan Biro Keuangan, N10/N11/N12 ke Biro Keuangan; jenis berganti → ikut jenis baru; simpanan DBV-506 memulihkan pilihan PIC); **F** tanggal efektif dapat diubah PIC sesuai dokumen, alasan wajib + peringatan bila beda hitungan (DBV-513); **G** upaya lewat batas P07 (PIC/terlapor) dan atas jenis tanpa hak upaya (PIC) = peringatan; **H** periode realisasi sebelum bulan efektif = peringatan + alasan wajib, Tahap 9 "Periksa" (mengganti syarat asumsi 13 MAKE-509; pakai ulang `dis_eksekusi.alasan_terlambat` [I]); **I** urutan tanggal = peringatan "pastikan sesuai dokumen", tanggal masa depan tetap 422; **J** penandatangan "pejabat definitif lain" (DBV-512); **K** cek terlapor tugas belajar/CLTN/diberhentikan sementara di Registrasi (laporan temuan, belum diubah). **Tetap ditolak:** riwayat hukdis gagal ditulis Tahap 7; batas berkas D5.1/DK.1 untuk riwayat; kunci jenis K-5; daftar periksa Tahap 9; DK.1 wajib untuk koreksi; pelapor = terlapor; tanggal kejadian di masa depan. K-44 dan K-45 bukan lagi penghalang merge ke `main`; tertunda bukan penghalang: MAKE-512 (jalur Kode Etik), K-12 (titik sambung blokir modul layanan) | Sesuai keputusan | MAKE-517 (PRD v1.13), DBV-511..513 (STREAM 1); CR STREAM 2: B, C, D, E, G, I + susulan CR-408; STREAM 3 sesudah DBV disetujui: F, H, J | ✔ Diputuskan Sahisnu (28-12-2026); DBV-511..513 ⏳ review WS-2; kode STREAM 2/3 ⏳ |
+| K-59 | **Review CR-407 dan CR-408** | — | CR-407: unit tampil di bawah jabatan (tanpa kolom Unit tersendiri) disetujui. CR-408: asumsi 1 **diubah sebagian** — hukuman pemberhentian yang sudah ditetapkan tetapi belum final (masih dalam masa upaya administratif, atau banding BPASN belum diputus) **tetap** memunculkan peringatan penugasan berisiko (PP 79/2021 Ps 28); sesudah final tanpa peringatan. Asumsi 2 (kasus dalam koreksi FD-21 tetap dihitung selama masanya berjalan) disetujui | Sesuai keputusan | CR susulan CR-408 (STREAM 2) | ✔ Diputuskan Sahisnu (28-12-2026) |
 
 **Aturan penomoran CR (K-57).** Sebelum memberi nomor CR baru: `git fetch origin '+refs/heads/*:refs/remotes/origin/*'`, lalu
 `git log --all --format=%s | grep -oE 'CR-[0-9]{3}' | sort -t- -k2 -n | tail -1`; nomor CR baru = hasilnya + 1. Nomor MAKE-5xx dan
@@ -954,9 +988,6 @@ ditulis ulang — pasangan nomor itu ditambahkan ke tabel padanan di bawah.
 
 | CR | Modul Disiplin (`fitur/disiplin`) | Di luar modul |
 |---|---|---|
-| CR-260 | Layar Disiplin di dalam RedesignShell, pencarian pegawai, ubah isian Tahap 1 (K-35..K-38) | Tidak ditemukan di riwayat git (commit `feat(ui)`/`test(kontrak)` CR-260 adalah bagian pekerjaan Disiplin) — menunggu konfirmasi Sahisnu |
-| CR-261 | Konfirmasi Registrasi, saringan terlapor termasuk CPNS, hasil pencarian pegawai ke bawah | Tidak ditemukan di riwayat git (commit `feat(ui)` CR-261 adalah bagian pekerjaan Disiplin) — menunggu konfirmasi Sahisnu |
-| CR-262 | Perbaikan hasil perbandingan visual MAKE-505 (K-41) | Tidak ditemukan di riwayat git (commit `fix(shared-ui)`/`test(kontrak)` CR-262 adalah bagian pekerjaan Disiplin) — menunggu konfirmasi Sahisnu |
 | CR-264 | Catatan itikad buruk wajib di Tahap 2 + uji ganti D2.2 alasan K04 (K-43) | Kolom File popup/banner bertooltip dengan pratinjau gambar dan periode s.d. (konten, `main`) |
 | CR-265 | Plt/Plh hanya hukuman tingkat ringan di Tahap 5 (K-44) | /notifikasi bisa digulir dan item menu Ekspor dua baris (`main`) |
 | CR-266 | Tenggat "Menunggu putusan", snapshot hukuman semula (DBV-506), batas D5.1 | Pesan hasil aksi jadi toast seragam, tooltip kolom Tautan Popup/Banner (`main`) |
@@ -1132,3 +1163,4 @@ Dicek di `main` `17d6cb0` (riset 09-12-2026).
 | v1.10 | 15-12-2026 | Prototipe acuan [P] = **v31** (`prototipe-disiplin-v31.html`; v28 disimpan sebagai riwayat); Acuan, Cara pakai, Lampiran A/B diperbarui (B-18..B-21). §6.1: `tugas` + KPI mendekati tenggat (CR-268), + `saya/beranda`, + `keuangan`, `dashboard?periode=&unit=`. §6.2: menu per peran v31, + Beranda, + Kasus Berdampak Keuangan, Dashboard G/K anonim. §7.3 + CR-268/AC-D03.12; §7.4 + AC-D04.8; §7.8 + Beranda pegawai (AC-D08.5..8); §7.9 + saringan periode/unit, dashboard anonim G/K, pola + uraian, tren 6 bulan, hasil upaya, Kasus Berdampak Keuangan; **AC-D09.1 diubah** (hanya P angka asli), + AC-D09.8..13; §7.10 tambahan v1.10 (AC-D10.5..7). Register §12: + K-47..K-54. Tanpa perubahan skema. Keputusan Sahisnu (15-12-2026) atas K-53/K-54: CR-269; hasil upaya 4 kategori (`tidak_diterima` = Tidak dapat diterima); G/K `semua`/`unit` → 422; Kasus Berdampak Keuangan bergantung K-45; + K-55 (MAKE-516 sisa BE irisan 3, MAKE-509 murni FE; urutan CR-268 → CR-269 → MAKE-516 → MAKE-509) |
 | v1.11 | 24-12-2026 | Register §12: K-12 — titik sambung blokir untuk modul layanan (`StatusBlokirDisiplin`) tertunda, tidak termasuk MAKE-516; + K-56 (keputusan Sahisnu atas kontrak beku MAKE-516: asumsi 5 diubah, 10 dengan syarat/deviasi v31, 12 diubah "Batalkan koreksi", 13 dengan syarat, 14 diubah pemulihan keuangan; DBV-507 opsi A; DBV-508 penanda koreksi dibatalkan). Catatan 24-12-2026: DBV-507/508 APPROVE WS-2; keputusan asumsi [I] baru MAKE-516 (label butir pemulihan; lampiran SK riwayat = DK.1 + batas lampiran riwayat untuk DK.1) di K-56. Catatan 28-12-2026 (tanpa naik versi): K-49 — URL WBS Kemenpar ditetapkan `https://wbs.kemenpar.go.id/` (bawaan `Config\Disiplin::$wbsUrl`), menu "Beranda Disiplin" (review MAKE-509) |
 | v1.12 | 28-12-2026 | Register §12: + K-57 (penomoran CR: nomor tertinggi di semua branch remote + 1, CR berikutnya CR-404; MAKE-5xx/DBV-5xx tetap; commit lama tidak ditulis ulang) + tabel padanan CR Disiplin yang bentrok dengan nomor di luar modul (CR-260..262, CR-264..270). Review CR-270 (Sahisnu 28-12-2026): disetujui; rujukan PP 79/2021 tidak ganda bila teks pemutus sudah memuatnya; level pejabat penetap jadi snapshot lewat DBV-509 (sesudah merge, tidak menahan MAKE-510). MAKE-511 (Sahisnu 28-12-2026): §6.2 + route Unduh Laporan `/disiplin/laporan` (P). CR-407 (Sahisnu 28-12-2026): tabel padanan + CR-404 dan CR-405 (bentrok dengan `main` pada hari yang sama), catatan CR-406 dipakai `main`; aturan K-57 diperjelas (hitung ulang tepat sebelum commit pertama; bentrok tidak ditulis ulang, ditambahkan ke tabel padanan) |
+| v1.13 | 28-12-2026 | + FD-35 / K-58 prinsip "aplikasi mencatat kenyataan" (aturan = peringatan; 422 hanya kelengkapan, format, konsistensi, tanggal masa depan, batas teknis; daftar tetap ditolak); K-45 ✔ (seed b1/b2/b3/pb2/pb3 berdampak keuangan, DBV-511); K-44 ✔ diubah menjadi peringatan; + K-59 (review CR-407/CR-408). FD-06, FD-11, FD-12 diberi catatan K-58. §7.5 + isian "Berdampak keuangan?" Tahap 5, penandatangan definitif, AC-D05.11 diubah, + AC-D05.12, AC-D05.13; §7.7 butir F/G/H/I, AC-D07.2 dan AC-D07.8 diubah, + AC-D07.16..19; §7.8 AC-D08.1 dan AC-D08.3 diubah; §7.9 istilah Biro Keuangan; §7.12 N10/N11. Tabel padanan CR: baris CR-260..262 dihapus (semua commitnya milik modul Disiplin). §3.1/§10: irisan 1–4 dan MAKE-516 selesai, + 11b (K-58) |
