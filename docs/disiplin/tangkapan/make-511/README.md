@@ -56,3 +56,7 @@ Perbedaan dengan prototipe:
   merangkum before/after (identitas pelapor disamarkan server).
 - Menu Super Admin berlabel "Pengaturan" dan "Jejak Audit" di grup "Disiplin Terintegrasi"; menu pegawai "Beranda Disiplin".
 - Widget asisten virtual milik seluruh SIMPEG dan tidak diubah.
+
+Ralat 28-12-2026 (pemeriksaan sebelum review): data tiruan KPI "Potongan dimulai tepat periode" dan "Potongan tunjangan tepat periode"
+semula 1 / 1, padahal daftar Kasus Berdampak Keuangan memuat dua kasus yang Tahap 8-nya sudah selesai (DT-2026-0005 dan
+DT-2026-0002). Data tiruan dikoreksi menjadi 2 / 2 dan tangkapan 03, 12, dan 28 diambil ulang. Tampilan FE tidak berubah.
