@@ -82,7 +82,13 @@ const statusButir = (s: string) => LABEL_STATUS_BUTIR[s] ?? { label: s, tone: 'n
 
     <UiCard>
       <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_16rem]">
-        <PilihPegawaiDisiplin v-model:pegawai="pegawai" label="Pegawai yang diusulkan" untuk="terlapor" testid="disiplin-validasi-pegawai" />
+        <PilihPegawaiDisiplin
+          v-model:pegawai="pegawai"
+          label="Pegawai yang diusulkan"
+          untuk="terlapor"
+          :peringatan-tidak-aktif="false"
+          testid="disiplin-validasi-pegawai"
+        />
         <UiSelect :model-value="jenis" :options="OPSI_JENIS_USULAN" label="Jenis usulan" data-testid="disiplin-validasi-jenis" @update:model-value="pilihJenis" />
       </div>
     </UiCard>

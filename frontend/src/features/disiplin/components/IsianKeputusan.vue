@@ -3,7 +3,8 @@
  * Isian Tahap 5 · Keputusan (PRD §7.6, prototipe v28 `fieldsHtml` t=5 + `itikadHtml`). PATCH sebagian lewat `simpan`.
  * - Jenis hukuman disaring status terlapor (`referensi.jenis_hukuman[jenis_asn]`, aktif saja; AC-D06.2) + info otomatis dasar,
  *   masa, dampak keuangan, pemblokiran, upaya administratif; kelompok `ditunda` diberi peringatan "Belum berlaku".
- * - Penandatangan sebenarnya Plt/Plh (DBV-504, K-43 6a; opsional, berpasangan). K-44 (CR-409, diputuskan Sahisnu 28-12-2026):
+ * - Penandatangan sebenarnya Plt/Plh/pejabat definitif lain (DBV-504/512, K-43 6a; opsional, berpasangan; definitif tanpa
+ *   peringatan SE BKN, CR-412). K-44 (CR-409, diputuskan Sahisnu 28-12-2026):
  *   Plt/Plh + hukuman sedang/berat = PERINGATAN di bawah kolom ini (`kelengkapan.peringatan`), tidak menahan selesaikan.
  * - Hasil tidak terbukti: catatan pemulihan + penanda itikad buruk (pelapor pegawai/manual bernama saja, K-31; catatan wajib, K-43).
  */

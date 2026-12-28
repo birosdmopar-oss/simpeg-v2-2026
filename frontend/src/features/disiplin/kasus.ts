@@ -228,8 +228,8 @@ export function bodyKetentuan(daftar: Ketentuan[]): Ketentuan[] {
 }
 
 /**
- * K-44 (CR-265): petunjuk klien aturan Plt/Plh — true bila penandatangan Plt/Plh menjatuhkan hukuman tingkat sedang/berat.
- * Aturan mengikat tetap di server (422 `errors.penandatangan_sebagai` saat selesaikan).
+ * K-44 (CR-265, CR-409): petunjuk klien aturan Plt/Plh — true bila penandatangan Plt/Plh menjatuhkan hukuman tingkat sedang/berat.
+ * Peringatan server (`kelengkapan.peringatan` kolom `penandatangan_sebagai`); pejabat definitif lain tidak terkena (CR-412).
  */
 export function melanggarPlt(sebagai: string | null | undefined, hasil: string | null | undefined, jenis: Pick<JenisHukuman, 'tingkat'> | null | undefined): boolean {
   return (sebagai === 'plt' || sebagai === 'plh') && hasil === 'terbukti' && !!jenis && TINGKAT_BUKAN_PLT.includes(jenis.tingkat)

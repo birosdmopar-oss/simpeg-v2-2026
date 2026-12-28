@@ -21,6 +21,9 @@ const JENIS: Record<RiwayatTahap['jenis'], string> = {
   koreksi: 'Koreksi data',
 }
 
+/** CR-412: "Tahap 5 · Keputusan" (spasi tidak lagi hilang karena pemadatan spasi template). */
+const judul = (r: RiwayatTahap): string => (r.jenis === 'tahap' && r.tahap ? `${JENIS.tahap} ${r.tahap} · ${NAMA_TAHAP[r.tahap]}` : JENIS[r.jenis])
+
 onMounted(async () => {
   try {
     data.value = await disiplinService.riwayat(props.idKasus)
@@ -39,7 +42,7 @@ onMounted(async () => {
         <li v-for="r in data.tahap" :key="r.id" class="rounded-lg border border-slate-200 px-4 py-3 text-sm">
           <div class="flex flex-wrap items-center gap-2">
             <span class="font-medium text-slate-900">
-              {{ JENIS[r.jenis] }}<template v-if="r.jenis === 'tahap' && r.tahap"> {{ r.tahap }} · {{ NAMA_TAHAP[r.tahap] }}</template>
+              {{ judul(r) }}
             </span>
             <UiBadge v-if="r.lewat" tone="danger" size="sm">Lewat batas</UiBadge>
           </div>

@@ -12,6 +12,7 @@ vi.mock('../services/disiplin.service', async (asli) => {
 
 import { UiCombobox } from '@/shared/ui'
 
+import { LABEL_TIDAK_AKTIF, PESAN_TERLAPOR_TIDAK_AKTIF } from '../constants'
 import { disiplinService } from '../services/disiplin.service'
 import { resetDisiplin } from '../stores/disiplin'
 import RegistrasiView from '../views/RegistrasiView.vue'
@@ -208,5 +209,34 @@ describe('Registrasi Temuan', () => {
     await flushPromises()
     expect(q('[data-testid="disiplin-reg-terlapor-pangkat"]')!.textContent).toBe('—')
     expect(q('[data-testid="disiplin-reg-terlapor-status"]')!.textContent).toBe('—')
+  })
+
+  it('CR-412 (K-58 butir K): terlapor tidak aktif tampil dengan penanda, tetap dapat dipilih, kartu memuat peringatan', async () => {
+    const PENSIUN = { nip: '197001012000031001', nama: 'Bambang Contoh', jabatan: 'Analis Arsip', unit: 'Bagian Arsip', aktif: false }
+    svc.cariPegawai.mockResolvedValue([{ ...BUDI, aktif: true }, PENSIUN])
+    svc.kartuTerlapor.mockResolvedValue({ ...PENSIUN, satker: null, pangkat_gol: 'Penata (III/c)', nama_atasan: 'Kabag Contoh', jenis_asn: 'PNS', penempatan: 'pusat', status_kepegawaian: 'PNS', aktif: false })
+    await pasang()
+    await ketik('[data-testid="disiplin-reg-terlapor-cari"] input', 'contoh')
+    await tunggu(350)
+    await flushPromises()
+    const opsi = [...document.body.querySelectorAll<HTMLElement>('[role="listbox"] [role="option"]')]
+    expect(opsi.map((o) => o.querySelector('[data-testid="ui-combobox-keterangan"]')!.textContent)).toEqual([
+      'Analis SDM · Bagian Contoh',
+      `${LABEL_TIDAK_AKTIF} · Analis Arsip · Bagian Arsip`,
+    ])
+    opsi[1]!.click()
+    await flushPromises()
+    expect(q('[data-testid="disiplin-reg-terlapor-status-aktif"]')!.textContent!.trim()).toBe('Tidak aktif di SIMPEG')
+    expect(q('[data-testid="disiplin-reg-terlapor-tidak-aktif"]')!.textContent).toContain(
+      'Pegawai ini berstatus tidak aktif di SIMPEG; pastikan masih dapat dijatuhi hukuman disiplin.',
+    )
+    expect(PESAN_TERLAPOR_TIDAK_AKTIF).toBe('Pegawai ini berstatus tidak aktif di SIMPEG; pastikan masih dapat dijatuhi hukuman disiplin.')
+
+    q<HTMLButtonElement>('[data-testid="disiplin-reg-terlapor-ganti"]')!.click()
+    await flushPromises()
+    svc.kartuTerlapor.mockResolvedValue({ ...BUDI, satker: null, pangkat_gol: null, nama_atasan: null, jenis_asn: 'PNS', penempatan: 'pusat', aktif: true })
+    await pilihPegawai('disiplin-reg-terlapor', 'contoh', BUDI.nip)
+    expect(q('[data-testid="disiplin-reg-terlapor-tidak-aktif"]')).toBeNull()
+    expect(q('[data-testid="disiplin-reg-terlapor-status-aktif"]')).toBeNull()
   })
 })

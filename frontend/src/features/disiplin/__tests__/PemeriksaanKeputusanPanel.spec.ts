@@ -1,7 +1,7 @@
 /**
  * MAKE-507 — Panel Tahap 3–5 (PRD §7.6): AC-D06.1 chip saran + diktum, AC-D06.2 jenis hukuman mengikuti status terlapor, AC-D06.3
  * keyboard & ARIA editor ketentuan; aturan §6.2 yang dipakai panel: K-42 indikasi pidana tanpa bawaan, D3.3 tanpa pemeriksaan,
- * D2.2 diganti dengan K04 saja (AC-D05.10), pejabat penetap hanya matriks aktif + ditetapkan (AC-D05.5), K-44 Plt/Plh (petunjuk
+ * D2.2 diganti dengan alasan versi apa pun, selain K04 = peringatan (AC-D05.10, penyisiran 4 CR-412), pejabat penetap hanya matriks aktif + ditetapkan (AC-D05.5), K-44 Plt/Plh (petunjuk
  * klien + galat 422 server di kolom), itikad buruk Tahap 5 (K-31/K-43), "Lengkapi", tenggat P02, ConfirmDialog, 409. NIP fiktif.
  */
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
@@ -28,7 +28,7 @@ vi.mock('../services/disiplin.service', async (asli) => {
   }
 })
 
-import { CATATAN_SK_RIWAYAT, PESAN_PLT } from '../constants'
+import { CATATAN_PENANDATANGAN, CATATAN_SK_RIWAYAT, PESAN_PLT, PESAN_SURAT_TUGAS } from '../constants'
 import { diktumKetentuan, labelKetentuan, melanggarPlt } from '../kasus'
 import { disiplinService } from '../services/disiplin.service'
 import { muatSaya, resetDisiplin } from '../stores/disiplin'
@@ -415,7 +415,7 @@ describe('Tahap 3 · Pemeriksaan', () => {
     expect(svc.isian).toHaveBeenCalledWith(7, 3, { indikasi_pidana: 'ada' })
   })
 
-  it('AC-D05.10: D2.2 tampil di dokumen Tahap 3 dan dialog ganti versi hanya menawarkan K04', async () => {
+  it('AC-D05.10 + penyisiran 4 (CR-412): D2.2 tampil di dokumen Tahap 3; dialog ganti versi menawarkan semua alasan versi', async () => {
     const d = detail(3)
     d.dokumen = [
       {
@@ -444,7 +444,15 @@ describe('Tahap 3 · Pemeriksaan', () => {
     q<HTMLButtonElement>('[data-testid="disiplin-dok-unggah-D2.2"]')!.click()
     await flushPromises()
     const opsi = [...document.body.querySelectorAll<HTMLOptionElement>('[role="dialog"] select option')].filter((o) => o.value !== '').map((o) => o.value)
-    expect(opsi).toEqual(['K04'])
+    expect(opsi).toEqual(['K02', 'K03', 'K04'])
+  })
+
+  it('penyisiran 4 (CR-412): D2.2 diganti dengan alasan selain K04 → peringatan di ringkasan, selesaikan tetap aktif', async () => {
+    const d = detail(3, { pemeriksaan: pemeriksaan() })
+    d.kelengkapan!.peringatan = [{ kolom: 'D2.2', pesan: PESAN_SURAT_TUGAS }]
+    await pasang(d)
+    expect(q('[data-testid="disiplin-peringatan"] li[data-kolom="D2.2"]')!.textContent).toBe(PESAN_SURAT_TUGAS)
+    expect(q<HTMLButtonElement>('[data-testid="disiplin-selesaikan"]')!.disabled).toBe(false)
   })
 
   it('409 tahap_berubah saat PATCH → dimuat ulang dengan pesan', async () => {
@@ -492,6 +500,22 @@ describe('Tahap 5 · K-44 (CR-409) Plt/Plh + sedang/berat = peringatan, bukan pe
     expect(melanggarPlt('plt', 'terbukti', { tingkat: 'ringan' })).toBe(false)
     expect(melanggarPlt('plt', 'tidak_terbukti', { tingkat: 'berat' })).toBe(false)
     expect(melanggarPlt(null, 'terbukti', { tingkat: 'berat' })).toBe(false)
+    expect(melanggarPlt('definitif', 'terbukti', { tingkat: 'berat' })).toBe(false)
+  })
+
+  it('CR-412 (K-58 butir J): "Pejabat definitif lain" dapat dipilih; definitif + berat tanpa peringatan SE BKN', async () => {
+    expect(CATATAN_PENANDATANGAN).toContain('Plt, Plh, atau pejabat definitif lain')
+    const d = detail(5, { keputusan: keputusan({ id_jenis_hukuman: 3, penandatangan: 'Kepala Biro Lain Contoh', penandatangan_sebagai: 'definitif' }) })
+    const w = await pasang(d)
+    expect(q('[data-testid="disiplin-k-penandatangan"]')!.textContent).toContain(CATATAN_PENANDATANGAN)
+    expect(q('[data-testid="disiplin-k-ttd-sebagai"]')!.textContent).toContain('Pejabat definitif lain')
+    expect(q('[data-testid="disiplin-k-ttd-peringatan"]')).toBeNull()
+    w.unmount()
+    const d2 = detail(5, { keputusan: keputusan({ penandatangan: 'Kepala Biro Lain Contoh', penandatangan_sebagai: null }) })
+    await pasang(d2)
+    svc.isian.mockResolvedValue(d2)
+    await pilihSelect('disiplin-k-ttd-sebagai', 'Pejabat definitif lain')
+    expect(svc.isian).toHaveBeenCalledWith(7, 5, { penandatangan_sebagai: 'definitif' })
   })
 
   it('Plt + berat → peringatan di bawah "Menandatangani sebagai" (bukan galat merah); Plt + ringan tanpa peringatan', async () => {
