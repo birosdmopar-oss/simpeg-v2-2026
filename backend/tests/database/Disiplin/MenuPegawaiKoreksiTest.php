@@ -512,6 +512,7 @@ final class MenuPegawaiKoreksiTest extends DatabaseTestCase
         $pelaku  = (new AkunSistemIntegrasi($this->db))->id();
         $hariIni = $this->hariIni();
         $this->db->table('dis_blokir')->where('id_kasus', $id)->update(['akhir' => $hariIni]);
+        $this->db->table('dis_penyampaian')->where('id_kasus', $id)->update(['tgl_akhir' => $hariIni]);
         $svc = new HarianDisiplin($this->db);
         // Job CLI tanpa akun login: pelaku aksi bukan PIC, jadi tembusan N11 ke PIC tidak dikecualikan.
         Services::resetSingle('authContext');
@@ -523,8 +524,8 @@ final class MenuPegawaiKoreksiTest extends DatabaseTestCase
         $sebelum = $this->jumlahNotif($terlapor, 3);
         $keu     = $this->jumlahNotif($this->keuangan, 4);
         $hasil   = $svc->jalankan($hariIni, false, $pelaku);
-        $this->assertSame([2, 1, 0], [$hasil['dibuka'], $hasil['kasus'], $hasil['gagal']]);
-        $this->assertSame($keu + 1, $this->jumlahNotif($this->keuangan, 4), 'CR-410 (butir C): N11 ke Biro Keuangan (berdampak keuangan)');
+        $this->assertSame([2, 1, 0, 1], [$hasil['dibuka'], $hasil['kasus'], $hasil['gagal'], $hasil['keuangan']]);
+        $this->assertSame($keu + 1, $this->jumlahNotif($this->keuangan, 4), 'CR-410/CR-411: N11 ke Biro Keuangan (berdampak keuangan)');
         $this->assertSame(['masa_berakhir'], array_values(array_unique(array_column($this->db->table('dis_blokir')->select('alasan_buka')->where('id_kasus', $id)->get()->getResultArray(), 'alasan_buka'))));
         $this->assertSame($sebelum + 1, $this->jumlahNotif($terlapor, 3), 'N11 sekali ke terlapor');
         $this->assertSame(1, $this->jumlahNotif($this->pic, 4), 'N11 tembusan ke PIC');
@@ -533,6 +534,48 @@ final class MenuPegawaiKoreksiTest extends DatabaseTestCase
         $this->assertSame([0, 0, 0], [$lagi['diperiksa'], $lagi['dibuka'], $lagi['kasus']], 'idempoten');
         $this->assertSame($sebelum + 1, $this->jumlahNotif($terlapor, 3));
         $this->assertSame($keu + 1, $this->jumlahNotif($this->keuangan, 4), 'tanpa N11 ganda ke Biro Keuangan');
+    }
+
+    /**
+     * CR-411 (asumsi 8 CR-410 diubah Sahisnu): N11 ke Biro Keuangan saat masa hukuman berakhir (`tgl_akhir` tercapai) untuk kasus
+     * berdampak keuangan, terlepas dari ada/tidaknya blokir; sekali per kasus, aman dijalankan ulang.
+     */
+    public function testCr411N11BiroKeuanganSaatMasaBerakhirTanpaBlokirSekaliPerKasus(): void
+    {
+        [$id, $terlapor] = $this->keTahap7();
+        (new AkunSistemIntegrasi($this->db))->siapkan();
+        $pelaku  = (new AkunSistemIntegrasi($this->db))->id();
+        $hariIni = $this->hariIni();
+        $besok   = (new DateTimeImmutable($hariIni))->modify('+1 day')->format('Y-m-d');
+        $this->db->table('dis_blokir')->where('id_kasus', $id)->delete();
+        $this->db->table('dis_penyampaian')->where('id_kasus', $id)->update(['tgl_akhir' => $besok]);
+        Services::resetSingle('authContext');
+        $svc = new HarianDisiplin($this->db);
+        $keu = $this->jumlahNotif($this->keuangan, 4);
+        $n11 = $this->jumlahNotif($terlapor, 3);
+
+        $this->assertSame(0, $svc->jalankan($hariIni, false, $pelaku)['keuangan'], 'masa belum berakhir');
+        $this->db->table('dis_penyampaian')->where('id_kasus', $id)->update(['tgl_akhir' => $hariIni]);
+
+        $kering = $svc->jalankan($hariIni, true, null);
+        $this->assertSame([0, 1], [$kering['dibuka'], $kering['keuangan']]);
+        $this->assertSame($keu, $this->jumlahNotif($this->keuangan, 4), 'dry-run tanpa N11');
+
+        $hasil = $svc->jalankan($hariIni, false, $pelaku);
+        $this->assertSame([0, 0, 1, 0], [$hasil['dibuka'], $hasil['kasus'], $hasil['keuangan'], $hasil['gagal']]);
+        $this->assertSame($keu + 1, $this->jumlahNotif($this->keuangan, 4), 'N11 ke Biro Keuangan tanpa blokir');
+        $this->assertSame($n11, $this->jumlahNotif($terlapor, 3), 'tanpa blokir yang dibuka: N11 terlapor tidak berubah');
+        $this->assertSame(1, $this->db->table('audit_logs')->where('entity', HarianDisiplin::ENTITAS_N11_KEUANGAN)->where('entity_id', (string) $id)->countAllResults());
+
+        $this->assertSame(0, $svc->jalankan($hariIni, false, $pelaku)['keuangan'], 'jalan ulang');
+        $this->assertSame($keu + 1, $this->jumlahNotif($this->keuangan, 4), 'tanpa N11 ganda');
+
+        // Tidak berdampak keuangan → tidak dikirim.
+        [$id2] = $this->keTahap7();
+        $this->db->table('dis_keputusan')->where('id_kasus', $id2)->update(['hk_berdampak_keuangan' => 0]);
+        $this->db->table('dis_penyampaian')->where('id_kasus', $id2)->update(['tgl_akhir' => $hariIni]);
+        $this->db->table('dis_blokir')->where('id_kasus', $id2)->delete();
+        $this->assertSame(0, $svc->jalankan($hariIni, false, $pelaku)['keuangan']);
     }
 
     public function testCommandDisiplinHarianDryRunJalanNyataDanJalanUlangTanpaN11Ganda(): void

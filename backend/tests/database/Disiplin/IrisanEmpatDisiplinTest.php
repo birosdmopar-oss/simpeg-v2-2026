@@ -80,7 +80,9 @@ final class IrisanEmpatDisiplinTest extends DatabaseTestCase
         $this->keputusan($k4, 'terbukti', 'berat');
         $this->upaya($k4, 'tidak_diterima');
         $this->db->table('dis_penyampaian')->insert(['id_kasus' => $k4, 'fase' => 'selesai', 'tgl_efektif' => $this->geser($hariIni, -40)]);
-        $this->db->table('dis_eksekusi')->insert(['id_kasus' => $k4, 'sdm_selesai_at' => gmdate('Y-m-d H:i:s'), 'periode_seharusnya' => '2026-01', 'periode_realisasi' => '2026-01', 'keuangan_selesai_at' => gmdate('Y-m-d H:i:s')]);
+        // CR-411: tepat periode = bulan efektif ≤ realisasi ≤ seharusnya, jadi periode fixture mengikuti bulan efektif.
+        $bulanK4 = substr($this->geser($hariIni, -40), 0, 7);
+        $this->db->table('dis_eksekusi')->insert(['id_kasus' => $k4, 'sdm_selesai_at' => gmdate('Y-m-d H:i:s'), 'periode_seharusnya' => $bulanK4, 'periode_realisasi' => $bulanK4, 'keuangan_selesai_at' => gmdate('Y-m-d H:i:s')]);
         $this->log($k4, 1, $hariIni, 0);
         $this->log($k4, 2, $hariIni, 0);
         $this->log($k4, 3, $hariIni, 1);

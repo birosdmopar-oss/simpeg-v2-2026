@@ -32,6 +32,8 @@ final class JejakAuditDisiplin extends LayananDisiplin
         'dis_blokir'              => 'Pemblokiran',
         'dis_penutupan'           => 'Isian Tahap 9 Penutupan',
         'dis_tahap_log'           => 'Penyelesaian tahap',
+        'dis_tgl_efektif'         => 'Penetapan tanggal efektif',
+        'dis_n11_keuangan'        => 'Masa hukuman berakhir (Biro Keuangan)',
         'dis_dokumen'             => 'Unggah dokumen',
         'dis_dokumen_unduh'       => 'Unduh dokumen',
         'dis_koreksi'             => 'Koreksi/pemulihan',
@@ -50,7 +52,7 @@ final class JejakAuditDisiplin extends LayananDisiplin
     /** Entitas yang `entity_id`-nya = id kasus (saringan `kasus`). */
     private const ENTITAS_KASUS = [
         'dis_kasus', 'dis_kasus_pelapor', 'dis_verifikasi', 'dis_pemeriksaan', 'dis_analisis', 'dis_keputusan', 'dis_penyampaian',
-        'dis_upaya_administratif', 'dis_eksekusi', 'dis_penutupan',
+        'dis_upaya_administratif', 'dis_eksekusi', 'dis_penutupan', 'dis_tgl_efektif', 'dis_n11_keuangan',
     ];
 
     /** Kunci yang tidak pernah ditampilkan (lokasi berkas di penyimpanan). */

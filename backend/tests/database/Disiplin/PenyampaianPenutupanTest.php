@@ -157,18 +157,23 @@ final class PenyampaianPenutupanTest extends DatabaseTestCase
         $this->assertSame(1, $this->jumlahNotif($terlapor), 'N06 ke terlapor');
         $this->harapGalat($this->kirim('patch', "kasus/{$id}/isian", ['hadir' => true]), 422, null);
 
-        // AC-D07.3: tanpa pengajuan, tanggal efektif belum dapat ditetapkan sebelum batas lewat.
-        $res = $this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 6]);
-        $this->harapGalat($res, 422, 'isian_tidak_konsisten');
-        $this->assertArrayHasKey('batas_upaya', $this->json($res)['errors']);
-        $this->harapGalat($this->kirim('patch', "kasus/{$id}/isian", ['tanpa_upaya' => true]), 422, null);
+        // CR-411 (penyisiran 1 dan 2, K-58): tanpa pengajuan dan masa upaya belum berakhir → peringatan (bukan 422 AC-D07.3);
+        // menandai tidak ada upaya untuk jenis yang berhak upaya juga diperbolehkan dengan peringatan yang sama.
+        $pesanMasa = sprintf(PenyampaianPenutupan::PESAN_MASA_UPAYA_BERJALAN, 'keberatan', TanggalBisnis::formatIndonesia((string) $py['batas_upaya']));
+        $detail    = $this->data($this->kirim('get', "kasus/{$id}"));
+        $this->assertSame([], $detail['kelengkapan']['galat']);
+        $this->assertSame([['kolom' => 'batas_upaya', 'pesan' => $pesanMasa]], $detail['kelengkapan']['peringatan']);
+        $detail = $this->data($this->kirim('patch', "kasus/{$id}/isian", ['tanpa_upaya' => true]));
+        $this->assertTrue($detail['isian']['penyampaian']['tanpa_upaya']);
+        $this->assertSame([['kolom' => 'batas_upaya', 'pesan' => $pesanMasa]], $detail['kelengkapan']['peringatan'], 'masih dalam masa upaya');
         $this->harapGalat($this->kirim('patch', "kasus/{$id}/isian", ['putusan' => 'memperkuat']), 422, null);
 
-        // Batas upaya digeser ke masa lalu (fixture) tanpa pengajuan → tanggal efektif dapat ditetapkan (pengajuan sesudah batas:
+        // Batas upaya digeser ke masa lalu (fixture) → peringatan masa upaya hilang (pengajuan sesudah batas:
         // `testCr409UpayaLewatBatasDanUrutanTanggalPeringatan`).
         $kemarin = (new DateTimeImmutable($hariIni))->modify('-1 day')->format('Y-m-d');
         $lalu    = (new DateTimeImmutable($hariIni))->modify('-40 day')->format('Y-m-d');
         $this->db->table('dis_penyampaian')->where('id_kasus', $id)->update(['tgl_diterima' => $lalu, 'batas_upaya' => $kemarin]);
+        $this->assertSame([], $this->data($this->kirim('get', "kasus/{$id}"))['kelengkapan']['peringatan']);
 
         $rencana = (string) $py['rencana_efektif'];
         $data    = $this->data($this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 6]));
@@ -511,7 +516,8 @@ final class PenyampaianPenutupanTest extends DatabaseTestCase
         $this->assertSame(1, $this->db->table('document_attachment')->where('NIP', $terlapor)->where('id_riwayat', 7)->countAllResults());
         $this->assertCount($berkasAwal + 1, $this->storage->berkas);
 
-        // Tahap 8: periode seharusnya dari P09 (AC-D07.9), realisasi tidak sebelum bulan efektif, terlambat → alasan wajib.
+        // Tahap 8: periode seharusnya dari P09 (AC-D07.9); realisasi sebelum bulan efektif atau terlambat → alasan selisih periode
+        // wajib (CR-411, K-58 butir H; sebelum bulan efektif juga peringatan).
         $efektif = (string) $py['tgl_efektif'];
         $this->assertSame(PenyampaianPenutupan::periodeSeharusnya($efektif, 20), $data['isian']['eksekusi']['periode_seharusnya']);
         $res = $this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 8]);
@@ -519,12 +525,15 @@ final class PenyampaianPenutupanTest extends DatabaseTestCase
         $this->harapGalat($this->kirim('patch', "kasus/{$id}/isian", ['periode_realisasi' => '2027-13']), 422, null);
         $this->harapGalat($this->kirim('patch', "kasus/{$id}/isian", ['nilai_potongan' => '-5']), 422, null);
         $sebelum = (new DateTimeImmutable($efektif))->modify('first day of -1 month')->format('Y-m');
-        // CR-270: periode realisasi sebelum bulan efektif ditolak saat PATCH (422 di field), tanpa menyimpan kunci lain.
-        $res = $this->kirim('patch', "kasus/{$id}/isian", ['periode_realisasi' => $sebelum, 'nilai_potongan' => '1250000.50']);
-        $this->harapGalat($res, 422, null);
-        $this->assertSame([PenyampaianPenutupan::PESAN_REALISASI_SEBELUM_EFEKTIF], $this->json($res)['errors']['periode_realisasi']);
-        $this->assertSame([null, null], array_values((array) $this->db->table('dis_eksekusi')->select('periode_realisasi, nilai_potongan')->where('id_kasus', $id)->get()->getRowArray()));
-        $this->data($this->kirim('patch', "kasus/{$id}/isian", ['periode_realisasi' => substr($efektif, 0, 7), 'nilai_potongan' => '1250000.50']));
+        // CR-411 (mengganti penolakan CR-270): periode realisasi sebelum bulan efektif disimpan apa adanya dengan peringatan, dan
+        // alasan selisih periode (`alasan_terlambat`) menjadi isian wajib.
+        $data = $this->data($this->kirim('patch', "kasus/{$id}/isian", ['periode_realisasi' => $sebelum, 'nilai_potongan' => '1250000.50']));
+        $this->assertSame([$sebelum, '1250000.50'], [$data['isian']['eksekusi']['periode_realisasi'], $data['isian']['eksekusi']['nilai_potongan']]);
+        $this->assertSame([], $data['kelengkapan']['galat']);
+        $this->assertSame([['kolom' => 'periode_realisasi', 'pesan' => PenyampaianPenutupan::PESAN_REALISASI_SEBELUM_EFEKTIF]], $data['kelengkapan']['peringatan']);
+        $this->assertSame(['isian' => ['alasan_terlambat'], 'dokumen' => ['D8.1', 'D8.2']], $data['kelengkapan']['kurang']);
+        $data = $this->data($this->kirim('patch', "kasus/{$id}/isian", ['periode_realisasi' => substr($efektif, 0, 7)]));
+        $this->assertSame([[], ['isian' => [], 'dokumen' => ['D8.1', 'D8.2']]], [$data['kelengkapan']['peringatan'], $data['kelengkapan']['kurang']]);
         $keu = $this->json($this->asNip($this->keuangan)->get(self::URL . "kasus/{$id}"))['data']['keputusan'];
         $this->assertSame(
             [$efektif, $py['tgl_akhir'], ['seharusnya' => $data['isian']['eksekusi']['periode_seharusnya'], 'realisasi' => substr($efektif, 0, 7)]],
@@ -533,11 +542,10 @@ final class PenyampaianPenutupanTest extends DatabaseTestCase
         );
         $this->unggah($id, 'D8.1')->assertStatus(201);
         $this->unggah($id, 'D8.2')->assertStatus(201);
-        // Data lama yang sudah tersimpan sebelum bulan efektif tetap ditahan saat Tahap 8 diselesaikan.
-        $this->db->table('dis_eksekusi')->where('id_kasus', $id)->update(['periode_realisasi' => $sebelum]);
+        // Sebelum bulan efektif tanpa alasan: selesaikan ditahan sebagai isian kurang (bukan galat konsistensi).
+        $this->data($this->kirim('patch', "kasus/{$id}/isian", ['periode_realisasi' => $sebelum]));
         $res = $this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 8]);
-        $this->harapGalat($res, 422, 'isian_tidak_konsisten');
-        $this->assertArrayHasKey('periode_realisasi', $this->json($res)['errors']);
+        $this->assertSame(['isian' => ['alasan_terlambat'], 'dokumen' => []], $this->json($res)['errors']['kurang']);
 
         $telat = (new DateTimeImmutable($data['isian']['eksekusi']['periode_seharusnya'] . '-01'))->modify('+1 month')->format('Y-m');
         $this->data($this->kirim('patch', "kasus/{$id}/isian", ['periode_realisasi' => $telat]));
@@ -559,8 +567,94 @@ final class PenyampaianPenutupanTest extends DatabaseTestCase
             $cocok['realisasi_keuangan']['nilai_potongan'],
             count($cocok['blokir']),
         ]);
+        // CR-411 (K-58 butir H): selisih periode (terlambat) → "Periksa" di Tahap 9, beserta alasannya.
+        $this->assertSame([true, false, 'Data gaji sudah dikunci (uji).'], [
+            $cocok['realisasi_keuangan']['selisih'],
+            $cocok['realisasi_keuangan']['sebelum_efektif'],
+            $cocok['realisasi_keuangan']['alasan_selisih'],
+        ]);
         $this->assertSame('selesai', $this->data($this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 9]))['kasus']['keadaan']);
         $this->assertSame([1, 2, 3, 4, 5, 6, 7, 8, 9], $this->urutanLog($id));
+    }
+
+    /**
+     * CR-411 (K-58 butir F, DBV-513): "Tetapkan tanggal efektif" terisi hitungan dan dapat diubah PIC sesuai dokumen; berbeda dari
+     * hitungan → alasan wajib (422 `tahap_belum_lengkap` tanpa alasan), tercatat di audit (hitungan + ditetapkan). Tanggal akhir,
+     * blokir, riwayat hukdis (TMT), dan periode seharusnya mengikuti tanggal yang ditetapkan.
+     */
+    public function testCr411TanggalEfektifDitetapkanPicBerbedaDariHitunganDenganAlasan(): void
+    {
+        [$id, $terlapor] = $this->keMasa();
+        $kemarin         = (new DateTimeImmutable($this->hariIni()))->modify('-1 day')->format('Y-m-d');
+        $this->db->table('dis_penyampaian')->where('id_kasus', $id)->update(['batas_upaya' => $kemarin]);
+        $py       = $this->data($this->kirim('get', "kasus/{$id}"))['isian']['penyampaian'];
+        $hitungan = (string) $py['rencana_efektif'];
+        $this->assertSame([$hitungan, null], [$py['efektif_hitungan'], $py['alasan_tgl_efektif']], 'isian awal = hasil hitungan');
+        $pilih = (new DateTimeImmutable($hitungan))->modify('+5 day')->format('Y-m-d');
+
+        $this->harapGalat($this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 6, 'tgl_efektif' => '2027-02-30']), 422, null);
+        $res = $this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 6, 'tgl_efektif' => $pilih, 'alasan_tgl_efektif' => str_repeat('a', 501)]);
+        $this->harapGalat($res, 422, null);
+        $this->assertArrayHasKey('alasan_tgl_efektif', $this->json($res)['errors']);
+        $res = $this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 6, 'tgl_efektif' => $pilih, 'alasan_tgl_efektif' => '  ']);
+        $this->harapGalat($res, 422, 'tahap_belum_lengkap');
+        $this->assertSame(['isian' => ['alasan_tgl_efektif'], 'dokumen' => []], $this->json($res)['errors']['kurang']);
+        $this->assertSame(6, (int) $this->db->table('dis_kasus')->select('tahap')->where('id_kasus', $id)->get()->getRow('tahap'), 'tidak berubah');
+
+        $alasan = 'Tanggal berlaku sesuai keputusan yang diterima terlapor (uji).';
+        $data   = $this->data($this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 6, 'tgl_efektif' => $pilih, 'alasan_tgl_efektif' => $alasan]));
+        $akhir  = HukumanDisiplin::hitungTanggalBerakhir($pilih, 12, null)->tanggal;
+        $this->assertSame([7, $pilih, $alasan, $akhir], [$data['kasus']['tahap'], $data['isian']['penyampaian']['tgl_efektif'], $data['isian']['penyampaian']['alasan_tgl_efektif'], $data['isian']['penyampaian']['tgl_akhir']]);
+        $this->assertSame([[$pilih, $akhir], [$pilih, $akhir]], array_map(static fn (array $b): array => [$b['mulai'], $b['akhir']], $data['isian']['penyampaian']['blokir']), 'blokir mengikuti tanggal ditetapkan');
+        $audit = $this->db->table('audit_logs')->where('entity', PenyampaianPenutupan::ENTITAS_TGL_EFEKTIF)->where('entity_id', (string) $id)->get()->getResultArray();
+        $this->assertCount(1, $audit);
+        $this->assertSame([
+            'tgl_efektif_hitungan' => $hitungan,
+            'tgl_efektif'          => $pilih,
+            'alasan_tgl_efektif'   => $alasan,
+            'peringatan'           => sprintf(PenyampaianPenutupan::PESAN_EFEKTIF_BERBEDA, TanggalBisnis::formatIndonesia($hitungan)),
+        ], json_decode((string) $audit[0]['after_json'], true));
+        $this->assertStringContainsString('berlaku ' . TanggalBisnis::formatIndonesia($pilih), $this->isiNotifTerakhir($terlapor), 'N10 memakai tanggal ditetapkan');
+
+        // Riwayat hukdis (TMT) dan periode seharusnya Tahap 8 mengikuti tanggal yang ditetapkan.
+        $this->petakan(self::PENURUNAN);
+        $this->pangkat($terlapor);
+        $data = $this->data($this->kirim('post', "kasus/{$id}/selesaikan", ['tahap' => 7]));
+        $this->assertSame(8, $data['kasus']['tahap']);
+        $this->assertSame($pilih, (string) $this->db->table('riwayat_hukdis')->select('tmtsk')->where('nip', $terlapor)->get()->getRow('tmtsk'));
+        $this->assertSame(PenyampaianPenutupan::periodeSeharusnya($pilih, 20), $data['isian']['eksekusi']['periode_seharusnya']);
+
+        // Sama dengan hitungan → tanpa alasan (alasan yang dikirim diabaikan).
+        [$id2] = $this->keMasa();
+        $this->db->table('dis_penyampaian')->where('id_kasus', $id2)->update(['batas_upaya' => $kemarin]);
+        $rencana = (string) $this->db->table('dis_penyampaian')->select('rencana_efektif')->where('id_kasus', $id2)->get()->getRow('rencana_efektif');
+        $data    = $this->data($this->kirim('post', "kasus/{$id2}/selesaikan", ['tahap' => 6, 'tgl_efektif' => $rencana, 'alasan_tgl_efektif' => 'Tidak perlu.']));
+        $this->assertSame([$rencana, null], [$data['isian']['penyampaian']['tgl_efektif'], $data['isian']['penyampaian']['alasan_tgl_efektif']]);
+    }
+
+    /** CR-411 (asumsi 1 CR-409 diubah Sahisnu): pemutus pada baris upaya dapat disesuaikan PIC sesuai dokumen. */
+    public function testCr411PemutusUpayaDapatDisesuaikanPic(): void
+    {
+        [$id] = $this->keMasa();
+        $this->harapGalat($this->kirim('patch', "kasus/{$id}/isian", ['upaya_pemutus' => 'Sekretaris Kementerian']), 422, null);
+        $this->data($this->kirim('patch', "kasus/{$id}/isian", ['upaya_tgl_pengajuan' => $this->hariIni()]));
+        $this->harapGalat($this->kirim('patch', "kasus/{$id}/isian", ['upaya_pemutus' => '  ']), 422, null);
+        $this->harapGalat($this->kirim('patch', "kasus/{$id}/isian", ['upaya_pemutus' => str_repeat('x', 256)]), 422, null);
+        $data = $this->data($this->kirim('patch', "kasus/{$id}/isian", ['upaya_pemutus' => 'Sekretaris Kementerian Pariwisata (sesuai surat keberatan)']));
+        $this->assertSame('Sekretaris Kementerian Pariwisata (sesuai surat keberatan)', $data['isian']['upaya']['pemutus']);
+        $audit = $this->db->table('audit_logs')->where('entity', 'dis_upaya_administratif')->where('entity_id', (string) $id)->where('event', 'update')->orderBy('id_log', 'DESC')->get()->getRowArray();
+        $this->assertIsArray($audit);
+        $this->assertSame('Sekretaris Kementerian Pariwisata (sesuai surat keberatan)', json_decode((string) $audit['after_json'], true)['pemutus'] ?? null);
+    }
+
+    /** CR-411 (K-58 butir H): selisih periode = sesudah periode seharusnya atau sebelum bulan tanggal efektif. */
+    public function testCr411SelisihPeriode(): void
+    {
+        $this->assertFalse(PenyampaianPenutupan::selisihPeriode(null, '2027-03', '2027-03'));
+        $this->assertFalse(PenyampaianPenutupan::selisihPeriode('2027-03', '2027-03', '2027-03'));
+        $this->assertFalse(PenyampaianPenutupan::selisihPeriode('2027-03', '2027-04', '2027-03'), 'efektif sesudah tanggal tutup, realisasi bulan efektif');
+        $this->assertTrue(PenyampaianPenutupan::selisihPeriode('2027-05', '2027-04', '2027-03'), 'terlambat');
+        $this->assertTrue(PenyampaianPenutupan::selisihPeriode('2027-02', '2027-03', '2027-03'), 'sebelum bulan efektif');
     }
 
     public function testAcD079PeriodeSeharusnyaMengikutiP09(): void

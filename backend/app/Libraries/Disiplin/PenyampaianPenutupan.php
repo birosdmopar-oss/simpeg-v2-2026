@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Libraries\Disiplin;
 
+use App\Exceptions\ApiException;
 use App\Exceptions\ValidationException;
 use App\Libraries\Auth\AuthContext;
 use App\Libraries\Kepegawaian\Kalkulasi\HukumanDisiplin;
 use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use App\Libraries\Kepegawaian\Riwayat\Definisi\Hukdis;
+use App\Models\AuditLogModel;
 use App\Models\Disiplin\DisBlokirModel;
 use App\Models\Disiplin\DisEksekusiModel;
 use App\Models\Disiplin\DisKasusModel;
@@ -99,8 +101,28 @@ final class PenyampaianPenutupan extends LayananDisiplin
 
     public const MASA_TANPA = 'Tanpa masa hukuman';
 
-    /** Galat periode realisasi Tahap 8 sebelum bulan tanggal efektif (PATCH dan selesaikan; CR-270, AC-D08.3). */
-    public const PESAN_REALISASI_SEBELUM_EFEKTIF = 'Periode realisasi tidak boleh sebelum bulan tanggal efektif.';
+    /**
+     * CR-411 (K-58 butir H): periode realisasi Tahap 8 sebelum bulan tanggal efektif = peringatan (bukan 422 seperti CR-270);
+     * alasan selisih periode (`alasan_terlambat`) wajib.
+     */
+    public const PESAN_REALISASI_SEBELUM_EFEKTIF = 'Periode realisasi lebih awal dari bulan tanggal efektif; pastikan sesuai bukti realisasi (D8.2) dan isi alasan selisih periode.';
+
+    /** CR-411 (K-58 butir F): tanggal efektif yang ditetapkan PIC berbeda dari hitungan. */
+    public const PESAN_EFEKTIF_BERBEDA = 'Tanggal efektif berbeda dari hitungan (%s); pastikan sesuai dokumen.';
+
+    /**
+     * CR-411 (penyisiran 1 dan 2): menandai tidak ada upaya atau menetapkan tanggal efektif sebelum masa upaya berakhir =
+     * peringatan, bukan 422; upaya yang masuk kemudian dalam batas ditangani lewat koreksi/pemulihan (FD-21).
+     */
+    public const PESAN_MASA_UPAYA_BERJALAN = 'Masa pengajuan %s belum berakhir (batas %s); upaya yang masuk kemudian dalam batas ditangani lewat koreksi/pemulihan (FD-21).';
+
+    /** Entitas audit penetapan tanggal efektif (nilai hitungan, nilai yang ditetapkan, alasan; CR-411). */
+    public const ENTITAS_TGL_EFEKTIF = 'dis_tgl_efektif';
+
+    /** `dis_penyampaian.alasan_tgl_efektif` VARCHAR(500) (DBV-513); `dis_upaya_administratif.pemutus` VARCHAR(255). */
+    private const MAKS_ALASAN_EFEKTIF = 500;
+
+    private const MAKS_PEMUTUS = 255;
 
     /** CR-409 (butir G): kalimat penutup peringatan upaya administratif di luar ketentuan. */
     public const PESAN_PEMUTUS_MENILAI = 'pemutus dapat menetapkan tidak dapat diterima.';
@@ -198,14 +220,16 @@ final class PenyampaianPenutupan extends LayananDisiplin
 
     /**
      * Penyelesaian tahap berjalan sesudah kelengkapan lolos. Kembalian: tahap berikut; null = tetap di tahap ini (Tahap 6 fase
-     * `ba` → `masa`); 0 = kasus ditutup (Tahap 9).
+     * `ba` → `masa`); 0 = kasus ditutup (Tahap 9). `$in` = body selesaikan: Tahap 6 fase `masa` menerima `tgl_efektif` dan
+     * `alasan_tgl_efektif` (CR-411, K-58 butir F).
      *
      * @param array<string, mixed> $k
+     * @param array<string, mixed> $in
      */
-    public function selesaikan(array $k, int $oleh): ?int
+    public function selesaikan(array $k, int $oleh, array $in = []): ?int
     {
         return match ((int) $k['tahap']) {
-            6       => $this->selesaikanPenyampaian($k),
+            6       => $this->selesaikanPenyampaian($k, $in, $oleh),
             7       => $this->selesaikanSdm($k, $oleh),
             8       => $this->selesaikanKeuangan($k),
             default => $this->selesaikanPenutupan($k, $oleh),
@@ -293,7 +317,7 @@ final class PenyampaianPenutupan extends LayananDisiplin
             }
         }
 
-        $kunciMasa = ['tanpa_upaya', 'upaya_tgl_pengajuan', 'upaya_alasan', 'putusan', 'nomor_putusan', 'tgl_putusan', 'tgl_berlaku', 'id_jenis_hukuman_pengganti'];
+        $kunciMasa = ['tanpa_upaya', 'upaya_tgl_pengajuan', 'upaya_alasan', 'upaya_pemutus', 'putusan', 'nomor_putusan', 'tgl_putusan', 'tgl_berlaku', 'id_jenis_hukuman_pengganti'];
 
         if ($py['fase'] !== 'masa') {
             foreach ($kunciMasa as $kolom) {
@@ -335,16 +359,16 @@ final class PenyampaianPenutupan extends LayananDisiplin
         if (array_key_exists('tanpa_upaya', $in)) {
             $tanpa = self::tandaDari($in, 'tanpa_upaya', 0, $errors);
 
-            if ($tanpa === 1 && in_array($kp['hk_upaya'], self::UPAYA, true)) {
-                $errors['tanpa_upaya'] = 'Jenis hukuman ini dapat diajukan ' . $kp['hk_upaya'] . '; tunggu batas upaya administratif berakhir.';
-            } elseif ($tanpa === 1 && $upaya !== null) {
+            // CR-411 (penyisiran 1): jenis dengan hak upaya boleh ditandai tanpa upaya sesuai dokumen; selama masa upaya berjalan
+            // tampil peringatan (`peringatan()`), bukan 422.
+            if ($tanpa === 1 && $upaya !== null) {
                 $errors['tanpa_upaya'] = 'Upaya administratif sudah dicatat.';
             } elseif ($tanpa !== null) {
                 $py2 = ['tanpa_upaya' => $tanpa, 'tanpa_upaya_at' => $tanpa === 1 ? $now : null];
             }
         }
 
-        $ubahUpaya = array_intersect(array_keys($in), ['upaya_tgl_pengajuan', 'upaya_alasan', 'putusan', 'nomor_putusan', 'tgl_putusan', 'tgl_berlaku', 'id_jenis_hukuman_pengganti']) !== [];
+        $ubahUpaya = array_intersect(array_keys($in), ['upaya_tgl_pengajuan', 'upaya_alasan', 'upaya_pemutus', 'putusan', 'nomor_putusan', 'tgl_putusan', 'tgl_berlaku', 'id_jenis_hukuman_pengganti']) !== [];
 
         // CR-409 (butir G): pengajuan atas jenis tanpa hak upaya tetap dapat dicatat PIC; peringatan di `peringatan()`.
         if ($ubahUpaya && (int) $py['tanpa_upaya'] === 1 && ($py2['tanpa_upaya'] ?? 1) === 1) {
@@ -378,6 +402,19 @@ final class PenyampaianPenutupan extends LayananDisiplin
 
                 $u[$kolom] = $teks === '' ? null : $teks;
             }
+        }
+
+        // CR-411 (asumsi 1 CR-409 diubah Sahisnu): pemutus pada baris upaya dapat disesuaikan PIC sesuai dokumen (audit lewat model).
+        if (array_key_exists('upaya_pemutus', $in)) {
+            $teks = self::teksDari($in, 'upaya_pemutus', $errors);
+
+            if (! isset($errors['upaya_pemutus']) && $teks === '') {
+                $errors['upaya_pemutus'] = 'Pemutus wajib diisi.';
+            } elseif (! isset($errors['upaya_pemutus']) && mb_strlen($teks) > self::MAKS_PEMUTUS) {
+                $errors['upaya_pemutus'] = 'Pemutus maksimal ' . self::MAKS_PEMUTUS . ' karakter.';
+            }
+
+            $u['pemutus'] = $teks;
         }
 
         if (array_key_exists('putusan', $in)) {
@@ -576,10 +613,53 @@ final class PenyampaianPenutupan extends LayananDisiplin
         $upaya = $this->upaya($id);
 
         if ($upaya === null) {
+            // CR-411 (penyisiran 1 dan 2): tanpa pengajuan, masa upaya masih berjalan → peringatan (tanda tidak ada upaya maupun
+            // "Tetapkan tanggal efektif" tetap boleh).
+            if ($py['fase'] === 'masa' && in_array($kp['hk_upaya'] ?? null, self::UPAYA, true) && is_string($py['batas_upaya'])
+                && self::hariIni() <= $py['batas_upaya']) {
+                return [['kolom' => 'batas_upaya', 'pesan' => sprintf(self::PESAN_MASA_UPAYA_BERJALAN, $kp['hk_upaya'], TanggalBisnis::formatIndonesia($py['batas_upaya']))]];
+            }
+
             return [];
         }
 
         return array_merge(self::peringatanUpaya($kp, $py, $upaya), self::peringatanUrutanUpaya($py, $upaya));
+    }
+
+    /**
+     * Peringatan Tahap 8 (CR-411, K-58 butir H): periode realisasi lebih awal dari bulan tanggal efektif.
+     *
+     * @param array<string, mixed> $k
+     *
+     * @return list<array{kolom: string, pesan: string}>
+     */
+    public function peringatanKeuangan(array $k): array
+    {
+        $id        = (int) $k['id_kasus'];
+        $realisasi = $this->eksekusi($id)['periode_realisasi'] ?? null;
+        $efektif   = $this->bulanEfektif($id);
+
+        return is_string($realisasi) && $efektif !== '' && $realisasi < $efektif
+            ? [['kolom' => 'periode_realisasi', 'pesan' => self::PESAN_REALISASI_SEBELUM_EFEKTIF]]
+            : [];
+    }
+
+    /**
+     * Tanggal efektif hasil hitungan (AC-D07.1): tanggal berlaku putusan upaya (selain Tidak dapat diterima/Mencabut/Membatalkan),
+     * selain itu rencana tanggal efektif (hari kerja ke-15 PNS / ke-10 PPPK sejak diterima). Null bila belum fase `masa`.
+     *
+     * @param array<string, mixed>      $py
+     * @param array<string, mixed>|null $upaya
+     */
+    public static function efektifHitungan(array $py, ?array $upaya): ?string
+    {
+        $putusan = $upaya === null ? null : $upaya['putusan'];
+
+        if ($putusan !== null && $putusan !== 'tidak_diterima' && ! in_array($putusan, self::PUTUSAN_PULIH, true) && $upaya['tgl_berlaku'] !== null) {
+            return (string) $upaya['tgl_berlaku'];
+        }
+
+        return is_string($py['rencana_efektif'] ?? null) ? $py['rencana_efektif'] : null;
     }
 
     /**
@@ -644,7 +724,6 @@ final class PenyampaianPenutupan extends LayananDisiplin
     {
         $id    = (int) $k['id_kasus'];
         $py    = $this->penyampaian($id);
-        $kp    = $this->keputusan($id);
         $isian = [];
         $galat = [];
 
@@ -689,18 +768,16 @@ final class PenyampaianPenutupan extends LayananDisiplin
             return [$isian, $galat, ['D6.2', 'D6.3']];
         }
 
-        if ((int) $py['tanpa_upaya'] !== 1 && self::hariIni() <= (string) $py['batas_upaya']) {
-            // AC-D07.3: tanpa pengajuan, tanggal efektif baru dapat ditetapkan sesudah batas upaya lewat.
-            $galat['batas_upaya'] = 'Masa pengajuan ' . $kp['hk_upaya'] . ' belum berakhir (batas ' . $py['batas_upaya'] . ').';
-        }
-
+        // CR-411 (penyisiran 2, K-58): tanggal efektif dapat ditetapkan sebelum masa upaya berakhir dengan peringatan
+        // (`peringatan()`); AC-D07.3 menjadi peringatan.
         return [$isian, $galat, []];
     }
 
     /**
      * @param array<string, mixed> $k
+     * @param array<string, mixed> $in body selesaikan (fase `masa`: `tgl_efektif`, `alasan_tgl_efektif`)
      */
-    private function selesaikanPenyampaian(array $k): ?int
+    private function selesaikanPenyampaian(array $k, array $in, int $oleh): ?int
     {
         $id  = (int) $k['id_kasus'];
         $py  = $this->penyampaian($id);
@@ -755,11 +832,27 @@ final class PenyampaianPenutupan extends LayananDisiplin
             return 9;
         }
 
-        $efektif = $putusan !== null && $putusan !== 'tidak_diterima' && $upaya['tgl_berlaku'] !== null ? (string) $upaya['tgl_berlaku'] : (string) $py['rencana_efektif'];
-        $masa    = (int) $kp['hk_masa_bulan'];
-        $akhir   = $masa > 0 ? HukumanDisiplin::hitungTanggalBerakhir($efektif, $masa, null)->tanggal : null;
+        // CR-411 (K-58 butir F, DBV-513): "Tetapkan tanggal efektif" terisi hasil hitungan, dapat diubah PIC sesuai dokumen; bila
+        // berbeda, alasan wajib dan tercatat (audit nilai hitungan + nilai ditetapkan). Tanggal akhir, blokir, riwayat, dan periode
+        // seharusnya mengikuti tanggal yang ditetapkan.
+        $hitungan                  = (string) self::efektifHitungan($py, $upaya);
+        [$efektif, $alasanEfektif] = $this->tanggalEfektifDitetapkan($in, $hitungan);
+        $masa                      = (int) $kp['hk_masa_bulan'];
+        $akhir                     = $masa > 0 ? HukumanDisiplin::hitungTanggalBerakhir($efektif, $masa, null)->tanggal : null;
 
-        (new DisPenyampaianModel($this->db))->update($id, ['fase' => 'selesai', 'tgl_efektif' => $efektif, 'tgl_akhir' => $akhir, 'updated_at' => $now]);
+        (new DisPenyampaianModel($this->db))->update($id, [
+            'fase'               => 'selesai',
+            'tgl_efektif'        => $efektif,
+            'alasan_tgl_efektif' => $alasanEfektif,
+            'tgl_akhir'          => $akhir,
+            'updated_at'         => $now,
+        ]);
+        (new AuditLogModel($this->db))->record(self::ENTITAS_TGL_EFEKTIF, $id, AuditLogModel::EVENT_CREATE, null, [
+            'tgl_efektif_hitungan' => $hitungan,
+            'tgl_efektif'          => $efektif,
+            'alasan_tgl_efektif'   => $alasanEfektif,
+            'peringatan'           => $alasanEfektif === null ? null : sprintf(self::PESAN_EFEKTIF_BERBEDA, TanggalBisnis::formatIndonesia($hitungan)),
+        ], $oleh, null);
 
         $layanan = [];
 
@@ -787,6 +880,40 @@ final class PenyampaianPenutupan extends LayananDisiplin
         }
 
         return 7;
+    }
+
+    /**
+     * Tanggal efektif yang ditetapkan saat "Tetapkan tanggal efektif" (CR-411, K-58 butir F): `tgl_efektif` dari body (kosong =
+     * hasil hitungan) + `alasan_tgl_efektif` (wajib bila berbeda dari hitungan, ≤ 500). Tanggal di masa depan diperbolehkan
+     * (jadwal berlaku). Format salah → 422 per kolom; alasan kosong → 422 `tahap_belum_lengkap`.
+     *
+     * @param array<string, mixed> $in
+     *
+     * @return array{0: string, 1: string|null}
+     */
+    private function tanggalEfektifDitetapkan(array $in, string $hitungan): array
+    {
+        $errors = [];
+        $tgl    = array_key_exists('tgl_efektif', $in) ? $this->tanggalDari($in, 'tgl_efektif', false, $errors) : null;
+        $alasan = array_key_exists('alasan_tgl_efektif', $in) ? self::teksDari($in, 'alasan_tgl_efektif', $errors) : '';
+
+        if (! isset($errors['alasan_tgl_efektif']) && mb_strlen($alasan) > self::MAKS_ALASAN_EFEKTIF) {
+            $errors['alasan_tgl_efektif'] = 'Alasan maksimal ' . self::MAKS_ALASAN_EFEKTIF . ' karakter.';
+        }
+
+        self::lemparBilaGalat($errors);
+
+        $efektif = $tgl ?? $hitungan;
+
+        if ($efektif === $hitungan) {
+            return [$efektif, null];
+        }
+
+        if ($alasan === '') {
+            throw new ApiException('Isian atau dokumen tahap ini belum lengkap.', 422, ['kurang' => ['isian' => ['alasan_tgl_efektif'], 'dokumen' => []]], 'tahap_belum_lengkap');
+        }
+
+        return [$efektif, $alasan];
     }
 
     /**
@@ -967,12 +1094,10 @@ final class PenyampaianPenutupan extends LayananDisiplin
         if (array_key_exists('periode_realisasi', $in)) {
             $periode = self::teksDari($in, 'periode_realisasi', $errors);
 
+            // CR-411 (K-58 butir H): periode sebelum bulan tanggal efektif dicatat apa adanya (peringatan + alasan selisih periode
+            // wajib, `kelengkapanKeuangan`), mengganti penolakan CR-270.
             if (! isset($errors['periode_realisasi']) && $periode !== '' && preg_match('/^[0-9]{4}-(0[1-9]|1[0-2])\z/', $periode) !== 1) {
                 $errors['periode_realisasi'] = 'Periode tidak valid (YYYY-MM).';
-            } elseif (! isset($errors['periode_realisasi']) && $periode !== '' && $periode < $this->bulanEfektif((int) $k['id_kasus'])) {
-                // CR-270 (syarat asumsi 13 MAKE-509): periode realisasi sebelum bulan tanggal efektif ditolak saat disimpan, tidak
-                // hanya saat Tahap 8 diselesaikan (`kelengkapanKeuangan` tetap memeriksa data lama).
-                $errors['periode_realisasi'] = self::PESAN_REALISASI_SEBELUM_EFEKTIF;
             }
 
             $v['periode_realisasi'] = $periode === '' ? null : $periode;
@@ -1026,17 +1151,26 @@ final class PenyampaianPenutupan extends LayananDisiplin
             }
         }
 
-        $realisasi = $e['periode_realisasi'] ?? null;
-        $efektif   = $this->bulanEfektif($id);
-
-        if ($realisasi !== null && $realisasi < $efektif) {
-            $galat['periode_realisasi'] = self::PESAN_REALISASI_SEBELUM_EFEKTIF;
-        } elseif ($realisasi !== null && ($e['periode_seharusnya'] ?? null) !== null && $realisasi > $e['periode_seharusnya']
+        // `alasan_terlambat` = alasan selisih periode (CR-411, K-58 butir H): wajib bila realisasi sesudah periode seharusnya ATAU
+        // lebih awal dari bulan tanggal efektif (yang kedua juga peringatan, `peringatanKeuangan()`).
+        if (self::selisihPeriode($e['periode_realisasi'] ?? null, $e['periode_seharusnya'] ?? null, $this->bulanEfektif($id))
             && trim((string) ($e['alasan_terlambat'] ?? '')) === '') {
             $isian[] = 'alasan_terlambat';
         }
 
         return [$isian, $galat, ['D8.1', 'D8.2']];
+    }
+
+    /**
+     * Periode realisasi berselisih dari ketentuan (CR-411): sesudah periode seharusnya, atau sebelum bulan tanggal efektif.
+     */
+    public static function selisihPeriode(mixed $realisasi, mixed $seharusnya, string $bulanEfektif): bool
+    {
+        if (! is_string($realisasi)) {
+            return false;
+        }
+
+        return (is_string($seharusnya) && $realisasi > $seharusnya) || ($bulanEfektif !== '' && $realisasi < $bulanEfektif);
     }
 
     /** Bulan tanggal efektif kasus (`YYYY-MM`); string kosong bila belum ada (tidak membatasi). */
@@ -1055,7 +1189,7 @@ final class PenyampaianPenutupan extends LayananDisiplin
         $e   = (array) $this->eksekusi($id);
         $v   = ['keuangan_selesai_at' => $now, 'updated_at' => $now];
 
-        if ($e['periode_seharusnya'] !== null && (string) $e['periode_realisasi'] <= (string) $e['periode_seharusnya']) {
+        if (! self::selisihPeriode($e['periode_realisasi'], $e['periode_seharusnya'], $this->bulanEfektif($id))) {
             $v['alasan_terlambat'] = null;
         }
 
@@ -1165,10 +1299,13 @@ final class PenyampaianPenutupan extends LayananDisiplin
             'masa_upaya_lewat' => $py['batas_upaya'] === null ? null : self::hariIni() > $py['batas_upaya'],
             'tanpa_upaya'      => (int) $py['tanpa_upaya'] === 1,
             'rencana_efektif'  => $py['rencana_efektif'],
-            'tgl_efektif'      => $py['tgl_efektif'],
-            'tgl_akhir'        => $py['tgl_akhir'],
-            'blokir'           => $this->blokir($id),
-            'diubah_pada'      => self::iso($py['updated_at']),
+            // CR-411 (K-58 butir F): nilai hitungan untuk isian "Tetapkan tanggal efektif" + alasan bila berbeda.
+            'efektif_hitungan'   => $py['fase'] === 'ba' ? null : self::efektifHitungan($py, $this->upaya($id)),
+            'tgl_efektif'        => $py['tgl_efektif'],
+            'alasan_tgl_efektif' => $py['alasan_tgl_efektif'] ?? null,
+            'tgl_akhir'          => $py['tgl_akhir'],
+            'blokir'             => $this->blokir($id),
+            'diubah_pada'        => self::iso($py['updated_at']),
         ];
     }
 
@@ -1294,7 +1431,15 @@ final class PenyampaianPenutupan extends LayananDisiplin
                 ] : null,
                 'berdampak_keuangan' => (int) ($kp['hk_berdampak_keuangan'] ?? 0) === 1,
                 'realisasi_keuangan' => $e === null || $e['keuangan_selesai_at'] === null ? null
-                    : ['periode' => $e['periode_realisasi'], 'nilai_potongan' => $e['nilai_potongan']],
+                    : [
+                        'periode'        => $e['periode_realisasi'],
+                        'nilai_potongan' => $e['nilai_potongan'],
+                        // CR-411 (K-58 butir H): selisih periode (terlambat atau sebelum bulan efektif) → "Periksa" di Tahap 9.
+                        'seharusnya'      => $e['periode_seharusnya'],
+                        'sebelum_efektif' => is_string($e['periode_realisasi']) && $this->bulanEfektif($id) !== '' && $e['periode_realisasi'] < $this->bulanEfektif($id),
+                        'selisih'         => self::selisihPeriode($e['periode_realisasi'], $e['periode_seharusnya'], $this->bulanEfektif($id)),
+                        'alasan_selisih'  => $e['alasan_terlambat'],
+                    ],
                 'blokir'         => $this->blokir($id),
                 'jumlah_dokumen' => $this->db->table('dis_dokumen')->where('id_kasus', $id)->countAllResults(),
             ],

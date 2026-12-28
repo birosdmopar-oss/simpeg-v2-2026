@@ -797,7 +797,8 @@ final class StatistikDisiplin extends LayananDisiplin
     }
 
     /**
-     * Potongan tepat periode: kasus dengan Tahap 8 selesai dan periode realisasi terisi; tepat = realisasi ≤ seharusnya.
+     * Potongan tepat periode: kasus dengan Tahap 8 selesai dan periode realisasi terisi; tepat = bulan efektif ≤ realisasi ≤ seharusnya
+     * (CR-411).
      *
      * @param array<int, array<string, mixed>> $kasus
      * @param array<string, mixed>             $d
@@ -816,7 +817,9 @@ final class StatistikDisiplin extends LayananDisiplin
             }
 
             $total++;
-            $tepat += is_string($e['periode_seharusnya']) && $e['periode_realisasi'] <= $e['periode_seharusnya'] ? 1 : 0;
+            // CR-411: realisasi lebih awal dari bulan efektif bukan "tepat periode" (selisih periode, K-58 butir H).
+            $tepat += is_string($e['periode_seharusnya'])
+                && ! PenyampaianPenutupan::selisihPeriode($e['periode_realisasi'], $e['periode_seharusnya'], substr((string) ($d['efektif'][$k['id']] ?? ''), 0, 7)) ? 1 : 0;
         }
 
         return ['tepat' => $tepat, 'total' => $total];

@@ -35,7 +35,7 @@ class DisiplinHarian extends BaseCommand
     protected $description = 'Membuka blokir hukuman disiplin yang masa hukumannya berakhir dan mengirim N11; idempoten.';
     protected $usage       = 'disiplin:harian [--dry-run] [--tanggal=YYYY-MM-DD]';
     protected $options     = [
-        '--dry-run' => 'Hanya melaporkan blokir yang akan dibuka, tanpa menulis dan tanpa notifikasi',
+        '--dry-run' => 'Hanya melaporkan blokir yang akan dibuka dan N11 Biro Keuangan yang akan dikirim, tanpa menulis dan tanpa notifikasi',
         '--tanggal' => 'Tanggal proses (hanya bersama --dry-run bila lampau; masa depan ditolak). Bawaan: hari ini WIB',
     ];
 
@@ -100,7 +100,7 @@ class DisiplinHarian extends BaseCommand
         }
 
         $ringkas = sprintf(
-            '%sJob harian Disiplin %s: blokir berakhir diperiksa %d, %s %d pada %d kasus, gagal %d kasus.',
+            '%sJob harian Disiplin %s: blokir berakhir diperiksa %d, %s %d pada %d kasus, gagal %d kasus; N11 Biro Keuangan %s %d kasus.',
             $dryRun ? '[dry-run] ' : '',
             $hasil['tanggal'],
             $hasil['diperiksa'],
@@ -108,6 +108,8 @@ class DisiplinHarian extends BaseCommand
             $hasil['dibuka'],
             $hasil['kasus'],
             $hasil['gagal'],
+            $dryRun ? 'akan dikirim' : 'dikirim',
+            $hasil['keuangan'],
         );
 
         CLI::write($ringkas);

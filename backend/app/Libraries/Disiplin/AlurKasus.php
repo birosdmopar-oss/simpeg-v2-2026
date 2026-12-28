@@ -98,7 +98,7 @@ final class AlurKasus extends LayananDisiplin
         $akhir      = new PenyampaianPenutupan($this->db, $this->config);
         $koreksi    = new KoreksiKasus($this->db, $this->config);
 
-        $this->dalamTransaksi(function () use ($id, $tahapKlien, $oleh, $akhir, $koreksi): void {
+        $this->dalamTransaksi(function () use ($id, $tahapKlien, $oleh, $akhir, $koreksi, $in): void {
             $k     = $this->kunciKasus($id, $tahapKlien);
             $tahap = (int) $k['tahap'];
             $cek   = $this->kelengkapan($k);
@@ -120,7 +120,7 @@ final class AlurKasus extends LayananDisiplin
             }
 
             if ($tahap > self::TAHAP_KEPUTUSAN) {
-                $this->selesaikanAkhir($k, $akhir, $hariIni, $oleh);
+                $this->selesaikanAkhir($k, $akhir, $hariIni, $oleh, $in);
 
                 return;
             }
@@ -275,6 +275,7 @@ final class AlurKasus extends LayananDisiplin
         return match (true) {
             $tahap === self::TAHAP_KEPUTUSAN => (new PemeriksaanKeputusan($this->db, $this->config))->peringatan($k),
             $tahap === 6                     => (new PenyampaianPenutupan($this->db, $this->config))->peringatan($k),
+            $tahap === 8                     => (new PenyampaianPenutupan($this->db, $this->config))->peringatanKeuangan($k),
             default                          => [],
         };
     }
@@ -605,10 +606,11 @@ final class AlurKasus extends LayananDisiplin
      * terakhir (kasus `selesai`).
      *
      * @param array<string, mixed> $k
+     * @param array<string, mixed> $in body selesaikan (CR-411: `tgl_efektif`, `alasan_tgl_efektif` Tahap 6 fase `masa`)
      */
-    private function selesaikanAkhir(array $k, PenyampaianPenutupan $akhir, string $hariIni, int $oleh): void
+    private function selesaikanAkhir(array $k, PenyampaianPenutupan $akhir, string $hariIni, int $oleh, array $in): void
     {
-        $ke = $akhir->selesaikan($k, $oleh);
+        $ke = $akhir->selesaikan($k, $oleh, $in);
 
         if ($ke === null) {
             return;
