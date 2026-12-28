@@ -52,6 +52,8 @@ class PetugasLayananService
 
     public const PESAN_DUPLIKAT = 'Petugas sudah terdaftar untuk layanan ini.';
 
+    public const PESAN_AKUN_ADMIN_SATKER = 'Akun pegawai ini Admin Satker, sehingga tidak bisa memproses layanan ini.';
+
     /** Batas hasil & panjang kata kunci `GET layanan/petugas/kandidat` (pencarian di server). */
     public const KANDIDAT_MAKS = 50;
 
@@ -291,6 +293,16 @@ class PetugasLayananService
             if ($galat !== null) {
                 $errors['nip'] = $galat;
             }
+        }
+
+        // CR-404: Tugas Belajar, Izin Belajar, dan PMK tertutup bagi Admin Satker, jadi akunnya tidak bisa memprosesnya.
+        if (
+            ! isset($errors['nip'])
+            && in_array($jenis, [self::JENIS_TB, self::JENIS_IB, self::JENIS_PMK], true)
+            && ($lama === null || $nip !== (string) $lama['nip'] || $jenis !== (int) $lama['id_jenis_layanan'])
+            && $this->db()->table('pengguna')->where('nip', $nip)->where('user_level', Role::ADMIN_SATKER)->where('deleted_at IS NULL')->countAllResults() > 0
+        ) {
+            $errors['nip'] = self::PESAN_AKUN_ADMIN_SATKER;
         }
 
         if ($status === null || ! in_array($status, self::STATUS_TULIS, true)) {

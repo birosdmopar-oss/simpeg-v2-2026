@@ -106,6 +106,12 @@ final class IbCrudTest extends DatabaseTestCase
         $daftar = (new IbService())->daftar($a7, []);
         $this->assertSame([1, false], [$daftar['total'], $daftar['can_create']]);
         $this->assertSame($pppk, (new IbService())->detail($a7, $id)['nip']);
+
+        // Super Admin tetap bisa membuka form ubah pengajuan lama itu, tetapi tidak membuat yang baru untuk non-PNS.
+        [, $su] = $this->aktorStudi(Role::SUPER_ADMIN);
+        $opsi   = (new IbService())->opsi($su, $pppk);
+        $this->assertSame([$pppk, false], [$opsi['pegawai']['nip'], $opsi['can_create']]);
+        $this->assertTrue((new IbService())->opsi($su, $nip)['can_create']);
         $this->assertNotSame($nip, $pppk);
     }
 

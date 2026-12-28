@@ -616,7 +616,7 @@ final class KonketService implements KonketServiceInterface
 
         foreach ($peserta as $nip) {
             $baris = $salinan + ['nip' => $nip];
-            $model->withActor($auth, static fn () => isset($lama[$nip]) ? $model->update($lama[$nip], $baris) : $model->insert($baris));
+            $model->withActor($auth, static fn () => isset($lama[$nip]) ? $model->update($lama[$nip], $baris) : $model->insert(['affect_tukin' => 1] + $baris)); // CR-406: peserta baru selalu bebas potongan
             unset($lama[$nip]);
         }
 

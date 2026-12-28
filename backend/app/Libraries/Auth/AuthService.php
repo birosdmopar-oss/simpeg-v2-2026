@@ -141,7 +141,8 @@ class AuthService
         // CR-175: klaim `nip` yang tidak lagi dipegang akun (koreksi NIP / hapus pegawai tanpa pencabutan sesi) → baris
         // dihapus seperti logout lalu "tidak dikenal", simetris dengan JwtAuthFilter (access token basi → 401).
         return $this->jwt->refresh($refreshToken, function (array $claims) use ($refreshToken): array {
-            if (! $this->nipKlaimMasihSesuai($claims)) {
+            // CR-405: sesi akun PTT yang masih berjalan tidak diperpanjang lagi.
+            if (! $this->nipKlaimMasihSesuai($claims) || $this->akunPtt($claims)) {
                 $this->jwt->deleteRefreshToken($refreshToken);
 
                 throw AuthException::unknownToken();
@@ -149,6 +150,17 @@ class AuthService
 
             return $this->withPasswordExpiry($claims);
         });
+    }
+
+    /**
+     * @param array<string, mixed> $claims
+     */
+    private function akunPtt(array $claims): bool
+    {
+        $id   = JwtService::subjectToId($claims['sub'] ?? null);
+        $user = $id === null ? null : $this->pengguna->find($id);
+
+        return is_array($user) && (int) $user['user_level'] === Role::PTT;
     }
 
     /**

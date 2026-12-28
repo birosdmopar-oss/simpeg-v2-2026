@@ -49,6 +49,18 @@ final class AkunPttNonaktifTest extends DatabaseTestCase
         $this->login(self::PTT, AuthSeeder::PASSWORD)->assertStatus(200);
     }
 
+    public function testSesiBerjalanTidakDiperpanjangDanResetPasswordDitolak(): void
+    {
+        $sesi = $this->issueTokensFor(self::PTT);
+        $this->clearAuthState();
+        $this->setRefreshCookie($sesi['refresh_token']);
+        $this->post('api/v1/auth/refresh')->assertStatus(401);
+
+        $this->clearAuthState();
+        $this->forgotPassword(self::PTT)->assertStatus(200);
+        $this->assertSame(0, $this->db->table('forgot_attempts')->where('username', self::PTT)->where('token_hash IS NOT NULL')->countAllResults());
+    }
+
     public function testNonaktifkanHanyaAkunPttDanIdempoten(): void
     {
         $akun = (array) $this->db->table('pengguna')->where('nip', self::PTT)->get()->getRowArray();

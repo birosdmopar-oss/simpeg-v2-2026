@@ -126,6 +126,20 @@ final class PetugasLayananCrudTest extends DatabaseTestCase
         $this->tulis('post', '', ['id_jenis_layanan' => 4, 'nip' => $this->kandidat])->assertStatus(201);
     }
 
+    /** CR-404: akun Admin Satker tidak bisa memproses Tugas Belajar, Izin Belajar, dan PMK, jadi tidak bisa ditunjuk. */
+    public function testAkunAdminSatkerTidakBisaDitunjukUntukLayananStudi(): void
+    {
+        [$nip] = $this->aktorStudi(Role::ADMIN_SATKER, [], $this->satkerKepeg);
+
+        foreach ([PetugasLayananService::JENIS_TB, PetugasLayananService::JENIS_IB, PetugasLayananService::JENIS_PMK] as $jenis) {
+            $this->harap($this->tulis('post', '', ['id_jenis_layanan' => $jenis, 'nip' => $nip]), 422, ['errors' => ['nip' => [PetugasLayananService::PESAN_AKUN_ADMIN_SATKER]]]);
+        }
+
+        // Petugas lama tetap bisa dinonaktifkan.
+        $this->jadikanPic($nip, PetugasLayananService::JENIS_TB);
+        $this->tulis('put', '/' . $this->db->insertID(), ['status' => 0])->assertStatus(200);
+    }
+
     public function testSatkerKepegawaianBelumDiatur422(): void
     {
         service('webConfigService')->delete('id_satker_kepegawaian');

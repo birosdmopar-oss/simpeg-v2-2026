@@ -212,7 +212,7 @@ abstract class StudiPengajuanService extends LayananStudi
             'pegawai'            => $target !== null ? ['nip' => $target] + $this->snapshotPegawai($target) : null,
             'slot_berkas'        => BerkasStudi::slot($this->jenis()),
             'berkas_wajib'       => ! ($this->role1BebasBerkas() && $auth->role() === Role::SUPER_ADMIN),
-            'can_create'         => $this->bolehMengajukan($auth),
+            'can_create'         => $this->bolehMengajukan($auth) && ($target === null || self::pns($this->pegawai($target))),
             // Penanda tampilan (FE menyembunyikan tab Perlu Persetujuan); hak proses tetap ditegakkan service.
             'adalah_pic' => $this->adalahPic($auth),
         ];
@@ -391,7 +391,7 @@ abstract class StudiPengajuanService extends LayananStudi
     }
 
     /**
-     * NIP sasaran pengajuan/opsi: role 1 memakai `nip` isian (`$wajib` → 422 bila kosong), harus PNS; role pengaju = NIP
+     * NIP sasaran pengajuan/opsi: role 1 memakai `nip` isian (`$wajib` → 422 bila kosong atau bukan PNS); role pengaju = NIP
      * sendiri (isian `nip` diabaikan), saat mengajukan harus PNS. Role lain → null.
      */
     protected function nipTarget(AuthContext $auth, ?string $nip, bool $wajib): ?string
@@ -413,7 +413,10 @@ abstract class StudiPengajuanService extends LayananStudi
                 throw ValidationException::forField('nip', 'Pegawai tidak ditemukan.');
             }
 
-            $this->wajibPns($pegawai);
+            // Opsi tetap terbuka untuk pengajuan lama milik non-PNS (form ubah); `can_create` yang menutup pengajuan baru.
+            if ($wajib) {
+                $this->wajibPns($pegawai);
+            }
 
             return $nip;
         }

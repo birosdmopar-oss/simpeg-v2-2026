@@ -54,7 +54,7 @@ final class TbApprovalTest extends DatabaseTestCase
         Services::injectMock('notifikasiLayanan', $this->notif);
 
         [$this->nip, $this->pemohon] = $this->aktorStudi(Role::PEGAWAI);
-        [$this->picNip, $this->pic]  = $this->aktorStudi(Role::ADMIN_SATKER, [], $this->buatSatker());
+        [$this->picNip, $this->pic]  = $this->aktorStudi(Role::PEGAWAI, [], $this->buatSatker());
         $this->jadikanPic($this->picNip, PetugasLayananService::JENIS_TB);
     }
 

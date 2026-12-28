@@ -195,6 +195,20 @@ final class KonketTest extends DatabaseTestCase
         $this->assertSame(0, $this->db->table('absen_ijin')->whereIn('id', $hapus['ids'])->where('status !=', '10')->countAllResults());
     }
 
+    /** CR-406: peserta yang ditambahkan ke dinas lama bernilai 2 tetap bebas potongan; baris lama tidak berubah. */
+    public function testPesertaBaruPadaDinasLamaBebasPotongan(): void
+    {
+        [$p1, $p2] = [$this->buatPegawai(), $this->buatPegawai()];
+        $isian     = ['kategori' => 8, 'jenis_dinas' => 1] + $this->data('2026-10-05');
+        $row       = $this->tambah($this->pegawai, ['peserta' => [$p1]] + $isian);
+        $this->svc()->proses($this->admin, $row['id'], 'setujui', null);
+        $this->db->table('absen_ijin')->whereIn('nip', [$this->nip, $p1])->update(['affect_tukin' => 2]);
+
+        $this->svc()->ubah($this->admin, $row['id'], ['peserta' => [$p1, $p2]] + $isian, null);
+        $nilai = array_map('intval', array_column($this->db->table('absen_ijin')->whereIn('nip', [$this->nip, $p1, $p2])->get()->getResultArray(), 'affect_tukin', 'nip'));
+        $this->assertSame([2, 2, 1], [$nilai[$this->nip], $nilai[$p1], $nilai[$p2]]);
+    }
+
     public function testPushWebRiwayatKonketIkutLegacyBilaDriverFcm(): void
     {
         // F6-13 (Fase 6 MAKE-066) [K `L_konket.php:370/563/1888`]: ajukan → tipe 1 (admin), ubah pegawai (kembali W) → tipe 3,
