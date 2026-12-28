@@ -8,6 +8,8 @@ MAKE-516 (menu pegawai, Koreksi Data, koreksi/pemulihan, Beranda, job harian; K-
 (`git fetch origin '+refs/heads/*:refs/remotes/origin/*'`, lalu `git log --all --format=%s | grep -oE 'CR-[0-9]{3}' | sort -t- -k2 -n | tail -1`);
 MAKE-5xx dan DBV-5xx tetap. Nomor CR-260..262 dan CR-264..270 di dokumen ini adalah **CR Disiplin** dan sebagian juga dipakai pekerjaan
 lain di `main`; padanannya ada di tabel register §12 PRD (`docs/disiplin/PRD_Disiplin.md`, sesudah K-57). Rujuk sebagai "CR-2xx (Disiplin)".
+Hitung ulang nomor **tepat sebelum commit pertama** setiap CR; bila tetap bentrok (mis. CR-404 dan CR-405, dipakai `main` pada hari yang
+sama), commit tidak ditulis ulang — pasangan nomor ditambahkan ke tabel padanan PRD.
 
 ## Umum
 
@@ -63,8 +65,9 @@ Selalu 200.
 | PATCH | `pengaturan/petugas/{id}/status` `{status: 1\|2}` | 200 `Petugas` |
 | DELETE | `pengaturan/petugas/{id}` | 200 `{id}` (status 10) |
 
-`Petugas` = `{id, id_pengguna, label, nip, peran, status, akun_memenuhi_syarat, bisa_hapus, alasan_tidak_bisa_hapus, dibuat_pada,
-diubah_pada}`; `label` = "NIP - nama bergelar - jabatan".
+`Petugas` = `{id, id_pengguna, label, nip, nama, jabatan, unit, peran, status, akun_memenuhi_syarat, bisa_hapus, alasan_tidak_bisa_hapus,
+dibuat_pada, diubah_pada}`; `label` = "NIP - nama bergelar - jabatan" (kompatibilitas); `nip`, `nama` (bergelar), `jabatan`, `unit` terpisah
+sejak CR-407, bentuk sama dengan item kandidat K-40, `null` bila akun tanpa data pegawai (tampilan memakai `label` = nama akun).
 
 - Kandidat = akun aktif role 2 milik pegawai aktif yang belum ditugaskan (status 1/2) pada `peran` itu.
 - POST: `peran` ∉ {`pic`,`keuangan`} → 422 `errors.peran`; akun bukan kandidat → 422 `errors.id_pengguna`; sudah ditugaskan →
@@ -1468,8 +1471,9 @@ Asumsi [I] MAKE-511:
    berubah). Aktifkan/Nonaktifkan baris matriks memakai `PUT pengaturan/matriks/{id}` dengan isi baris lengkap (tidak ada `PATCH status`).
 8. Jenis hukuman: dialog menambah pemetaan "jenis hukdis SIMPEG" (`id_jenis_hukdis`, opsi `GET master/jenis-hukdis/options`, K-28) dan
    urutan; kolom terkunci ditampilkan nonaktif dengan teks + tooltip "Sudah dipakai kasus" pada pembungkus yang bisa difokus.
-9. Petugas: kolom Pegawai/Jabatan diurai dari `label` "NIP - nama - jabatan" (lihat temuan 1); peran tambah petugas dipilih dulu
-   (kandidat bergantung peran), ganti peran mengosongkan pegawai terpilih.
+9. Petugas: kolom Pegawai (`nama`, NIP) dan Jabatan (`jabatan` + `unit` di bawahnya) dari kolom terpisah DTO (CR-407; sebelumnya
+   diurai dari `label`); akun tanpa data pegawai menampilkan `label`. Peran tambah petugas dipilih dulu (kandidat bergantung peran),
+   ganti peran mengosongkan pegawai terpilih.
 10. Jejak Audit: kotak cari (`q`, min. 2 huruf, jeda 300 ms) + panel Filter (dari/sampai, jenis data dari `pilihan_jenis`, nomor
     kasus) + chip aktif; saringan `pengguna` (id) tidak ditampilkan (lihat temuan 2), pelaku dicari lewat `q`. Kolom "Perubahan"
     meringkas maks. 4 kolom before → after.
@@ -1488,3 +1492,18 @@ Status review Sahisnu (28-12-2026): asumsi 1–11 **disetujui** (9 sementara sam
 `unit` terpisah dan FE berhenti mengurai `label`; asumsi 5 diperbarui — catat penugasan berisiko aktif sesudah DBV-510). Temuan 1 →
 **CR-407**. Temuan 2 **tidak dikerjakan**: saringan pelaku cukup lewat `q` (nama/NIP), tanpa menambah daftar akun. Temuan 3: teks bantu
 di bawah isian terkunci sudah tepat. Route Unduh Laporan `/disiplin/laporan` dicatat di PRD §6.2.
+
+Sesudah CR-407: asumsi 9 tidak lagi sementara (kolom terpisah dari server).
+
+## CR-407 — DTO `Petugas` memuat `nama`, `jabatan`, `unit` terpisah (temuan 1 MAKE-511, keputusan Sahisnu 28-12-2026)
+
+Nomor mengikuti K-57 (dihitung ulang tepat sebelum commit pertama): CR-404..406 juga dipakai `main` pada hari yang sama, CR-408 sudah
+dipakai branch Disiplin lain → CR-407.
+
+- `GET pengaturan/petugas`, `POST pengaturan/petugas`, `PATCH pengaturan/petugas/{id}/status` → item `Petugas` + `nip`, `nama`
+  (bergelar, `StrukturService::namaGelar`), `jabatan`, `unit` (dari `pegawai_mutasi_jabatan`; teks kosong → `null`), bentuk dan aturan
+  sama dengan item `pengaturan/petugas/kandidat` (satu fungsi `PetugasDisiplin::pegawai()`). `label` tetap dikirim (kompatibilitas).
+- FE Pengaturan › Petugas berhenti mengurai `label`: kolom Pegawai = `nama` (fallback `label` bila akun tanpa data pegawai) + NIP; kolom
+  Jabatan = `jabatan` + `unit` (teks kecil); `aria-label` ⋮ "Aksi untuk <nama>". Tangkapan `make-511/17` dan `18` diambil ulang.
+- Test: `PengaturanDisiplinTest` (urutan kunci DTO, isi sama dengan item kandidat, `label` tetap, daftar petugas), Vitest
+  `PengaturanDisiplin.spec.ts` (kolom terpisah tanpa mengurai `label`; akun tanpa data pegawai → `label`).

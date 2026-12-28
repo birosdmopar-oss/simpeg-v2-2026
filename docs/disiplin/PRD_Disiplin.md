@@ -944,7 +944,10 @@ DBV-504 disetujui.
 
 **Aturan penomoran CR (K-57).** Sebelum memberi nomor CR baru: `git fetch origin '+refs/heads/*:refs/remotes/origin/*'`, lalu
 `git log --all --format=%s | grep -oE 'CR-[0-9]{3}' | sort -t- -k2 -n | tail -1`; nomor CR baru = hasilnya + 1. Nomor MAKE-5xx dan
-DBV-5xx modul ini tetap berurutan seperti biasa. Commit lama tidak ditulis ulang.
+DBV-5xx modul ini tetap berurutan seperti biasa. Commit lama tidak ditulis ulang. Hitung ulang **tepat sebelum commit pertama** setiap CR
+(bukan hanya saat merencanakan); nomor yang sudah dicadangkan untuk CR Disiplin lain yang belum di-push juga dilewati. Bentrok tetap
+mungkin bila dua tim memilih nomor pada waktu hampir bersamaan (terjadi pada CR-404..406, 28-12-2026); bila terjadi, commit **tidak**
+ditulis ulang — pasangan nomor itu ditambahkan ke tabel padanan di bawah.
 
 **Tabel padanan CR Disiplin yang nomornya juga dipakai di luar modul** (diverifikasi dari subjek commit `origin/main` vs
 `fitur/disiplin`, 28-12-2026). Rujuk CR Disiplin dengan akhiran "(Disiplin)", mis. "CR-266 (Disiplin)", agar tidak tertukar.
@@ -961,6 +964,11 @@ DBV-5xx modul ini tetap berurutan seperti biasa. Commit lama tidak ditulis ulang
 | CR-268 | KPI "Mendekati tenggat (≤ 2 HK)" di Tugas Saya (K-48) | Filter status antrean Usulan Karpeg/Karis sejajar judul kartu (`main`) |
 | CR-269 | Pola pendukung disembunyikan untuk pola di luar Tabel 1 + catatan pelapor anonim (K-53) | Kotak cari tab Riwayat sejajar judul kartu (`main`) |
 | CR-270 | Data Biro Keuangan, level penetap + P07 di `saya/keputusan`, periode realisasi ditolak BE | Struktur Organisasi menampilkan keadaan memuat saat ganti unit atau bulan (`main`) |
+| CR-404 | Aturan penomoran CR dan tabel padanan CR Disiplin (K-57) | Tugas Belajar dan PMK tanpa Admin Satker, pengaju hanya PNS, menu Izin Belajar disembunyikan (`main`, `8fbac6e7`) |
+| CR-405 | `level_penetap` dari snapshot `dis_keputusan` (DBV-509) | Akun PTT dinonaktifkan dan role PTT tidak dapat dipilih lagi (`main`, `16ba2248`) |
+
+CR-406 dipakai `main` (konfirmasi ketidakhadiran yang disetujui selalu bebas potongan tukin, `96a13734`; ketiganya juga dirangkum di
+`057915d3`), sehingga temuan 1 MAKE-511 (DTO Petugas) memakai **CR-407** dan asumsi 12 MAKE-510 memakai **CR-408**.
 
 ## 13. Risiko
 
@@ -1123,4 +1131,4 @@ Dicek di `main` `17d6cb0` (riset 09-12-2026).
 | v1.9 | 14-12-2026 | Register §12: + K-45 (dampak keuangan bawaan seed jenis hukuman b1/b2/b3/pb2/pb3, menunggu konfirmasi Biro Keuangan), + K-46 (pola "Di luar Tabel 1 (lainnya)" dengan uraian wajib; modul menangani semua pelanggaran disiplin); glosarium pola perbuatan; DBV-505 diajukan |
 | v1.10 | 15-12-2026 | Prototipe acuan [P] = **v31** (`prototipe-disiplin-v31.html`; v28 disimpan sebagai riwayat); Acuan, Cara pakai, Lampiran A/B diperbarui (B-18..B-21). §6.1: `tugas` + KPI mendekati tenggat (CR-268), + `saya/beranda`, + `keuangan`, `dashboard?periode=&unit=`. §6.2: menu per peran v31, + Beranda, + Kasus Berdampak Keuangan, Dashboard G/K anonim. §7.3 + CR-268/AC-D03.12; §7.4 + AC-D04.8; §7.8 + Beranda pegawai (AC-D08.5..8); §7.9 + saringan periode/unit, dashboard anonim G/K, pola + uraian, tren 6 bulan, hasil upaya, Kasus Berdampak Keuangan; **AC-D09.1 diubah** (hanya P angka asli), + AC-D09.8..13; §7.10 tambahan v1.10 (AC-D10.5..7). Register §12: + K-47..K-54. Tanpa perubahan skema. Keputusan Sahisnu (15-12-2026) atas K-53/K-54: CR-269; hasil upaya 4 kategori (`tidak_diterima` = Tidak dapat diterima); G/K `semua`/`unit` → 422; Kasus Berdampak Keuangan bergantung K-45; + K-55 (MAKE-516 sisa BE irisan 3, MAKE-509 murni FE; urutan CR-268 → CR-269 → MAKE-516 → MAKE-509) |
 | v1.11 | 24-12-2026 | Register §12: K-12 — titik sambung blokir untuk modul layanan (`StatusBlokirDisiplin`) tertunda, tidak termasuk MAKE-516; + K-56 (keputusan Sahisnu atas kontrak beku MAKE-516: asumsi 5 diubah, 10 dengan syarat/deviasi v31, 12 diubah "Batalkan koreksi", 13 dengan syarat, 14 diubah pemulihan keuangan; DBV-507 opsi A; DBV-508 penanda koreksi dibatalkan). Catatan 24-12-2026: DBV-507/508 APPROVE WS-2; keputusan asumsi [I] baru MAKE-516 (label butir pemulihan; lampiran SK riwayat = DK.1 + batas lampiran riwayat untuk DK.1) di K-56. Catatan 28-12-2026 (tanpa naik versi): K-49 — URL WBS Kemenpar ditetapkan `https://wbs.kemenpar.go.id/` (bawaan `Config\Disiplin::$wbsUrl`), menu "Beranda Disiplin" (review MAKE-509) |
-| v1.12 | 28-12-2026 | Register §12: + K-57 (penomoran CR: nomor tertinggi di semua branch remote + 1, CR berikutnya CR-404; MAKE-5xx/DBV-5xx tetap; commit lama tidak ditulis ulang) + tabel padanan CR Disiplin yang bentrok dengan nomor di luar modul (CR-260..262, CR-264..270). Review CR-270 (Sahisnu 28-12-2026): disetujui; rujukan PP 79/2021 tidak ganda bila teks pemutus sudah memuatnya; level pejabat penetap jadi snapshot lewat DBV-509 (sesudah merge, tidak menahan MAKE-510). MAKE-511 (Sahisnu 28-12-2026): §6.2 + route Unduh Laporan `/disiplin/laporan` (P) |
+| v1.12 | 28-12-2026 | Register §12: + K-57 (penomoran CR: nomor tertinggi di semua branch remote + 1, CR berikutnya CR-404; MAKE-5xx/DBV-5xx tetap; commit lama tidak ditulis ulang) + tabel padanan CR Disiplin yang bentrok dengan nomor di luar modul (CR-260..262, CR-264..270). Review CR-270 (Sahisnu 28-12-2026): disetujui; rujukan PP 79/2021 tidak ganda bila teks pemutus sudah memuatnya; level pejabat penetap jadi snapshot lewat DBV-509 (sesudah merge, tidak menahan MAKE-510). MAKE-511 (Sahisnu 28-12-2026): §6.2 + route Unduh Laporan `/disiplin/laporan` (P). CR-407 (Sahisnu 28-12-2026): tabel padanan + CR-404 dan CR-405 (bentrok dengan `main` pada hari yang sama), catatan CR-406 dipakai `main`; aturan K-57 diperjelas (hitung ulang tepat sebelum commit pertama; bentrok tidak ditulis ulang, ditambahkan ke tabel padanan) |
