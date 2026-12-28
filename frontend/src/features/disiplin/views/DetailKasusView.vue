@@ -42,9 +42,11 @@ import {
   KODE_DK1,
   KODE_SK,
   MAKS_ALASAN_BATAL_KOREKSI,
+  MAKS_ALASAN_EFEKTIF,
   NAMA_TAHAP,
   OPSI_DASAR_KOREKSI,
   OPSI_HASIL_KOREKSI,
+  PESAN_EFEKTIF_BERBEDA,
   PUTUSAN_BATAL,
 } from '../constants'
 import { formatTanggal, hariIniLokal, jalurBerikutnya, langkahKasus } from '../kasus'
@@ -155,6 +157,38 @@ function simpanTahap1(patch: Record<string, unknown>): Promise<boolean> {
 const konfirmasiSelesai = ref(false)
 const memproses = ref(false)
 
+/**
+ * CR-411 (K-58 butir F): "Tetapkan tanggal efektif" (Tahap 6 fase `masa`, bukan putusan Mencabut/Membatalkan) — isian tanggal
+ * terisi hasil hitungan server (`efektif_hitungan`), dapat diubah sesuai dokumen; berbeda dari hitungan → peringatan + alasan wajib.
+ */
+const tetapkanEfektif = computed(() => {
+  const k = kasus.value
+  const put = detail.value?.isian?.upaya?.putusan ?? null
+  return !!k && k.mode !== 'koreksi' && k.tahap === 6 && detail.value?.isian?.penyampaian?.fase === 'masa' && !(put && PUTUSAN_BATAL.includes(put))
+})
+const efektifHitungan = computed(() => detail.value?.isian?.penyampaian?.efektif_hitungan ?? '')
+const tglEfektif = ref('')
+const alasanEfektif = ref('')
+const galatEfektif = ref<Record<string, string>>({})
+const efektifBerbeda = computed(() => tetapkanEfektif.value && tglEfektif.value !== '' && tglEfektif.value !== efektifHitungan.value)
+watch(konfirmasiSelesai, (buka) => {
+  if (!buka) return
+  tglEfektif.value = efektifHitungan.value
+  alasanEfektif.value = ''
+  galatEfektif.value = {}
+})
+
+function mintaSelesaikan(): void {
+  if (tetapkanEfektif.value) {
+    const galat: Record<string, string> = {}
+    if (tglEfektif.value === '') galat.tgl_efektif = 'Tanggal efektif wajib diisi.'
+    else if (efektifBerbeda.value && alasanEfektif.value.trim() === '') galat.alasan_tgl_efektif = 'Alasan wajib diisi karena tanggal berbeda dari hitungan.'
+    galatEfektif.value = galat
+    if (Object.keys(galat).length > 0) return
+  }
+  void selesaikan()
+}
+
 async function selesaikan(): Promise<void> {
   const k = kasus.value
   if (!k) return
@@ -163,17 +197,31 @@ async function selesaikan(): Promise<void> {
   try {
     const tahapLama = k.tahap
     const koreksiLama = k.mode === 'koreksi'
-    detail.value = await disiplinService.selesaikan(k.id, k.tahap)
+    const ekstra = tetapkanEfektif.value
+      ? { tgl_efektif: tglEfektif.value, ...(efektifBerbeda.value ? { alasan_tgl_efektif: alasanEfektif.value.trim() } : {}) }
+      : {}
+    detail.value = await disiplinService.selesaikan(k.id, k.tahap, ekstra)
     galatIsian.value = {}
     konflik.value = ''
     const baru = detail.value.kasus
     toast.success(pesanSelesai(tahapLama, koreksiLama, baru))
     void muatSaya(true)
   } catch (err) {
+    // CR-411: galat isian tanggal efektif (format/alasan) tetap di dialog.
+    const kolom = galatKolom(err)
+    const kurangAlasan = kurangDariGalat(err)?.isian.includes('alasan_tgl_efektif') ?? false
+    if (tetapkanEfektif.value && (kolom.tgl_efektif || kolom.alasan_tgl_efektif || kurangAlasan)) {
+      const g: Record<string, string> = {}
+      if (kolom.tgl_efektif) g.tgl_efektif = kolom.tgl_efektif
+      if (kolom.alasan_tgl_efektif) g.alasan_tgl_efektif = kolom.alasan_tgl_efektif
+      else if (kurangAlasan) g.alasan_tgl_efektif = 'Alasan wajib diisi karena tanggal berbeda dari hitungan.'
+      galatEfektif.value = g
+      return
+    }
     await tanganiGalat(err, 'Tahap gagal diselesaikan.')
   } finally {
     memproses.value = false
-    konfirmasiSelesai.value = false
+    if (Object.keys(galatEfektif.value).length === 0) konfirmasiSelesai.value = false
   }
 }
 
@@ -205,8 +253,7 @@ const deskripsiSelesai = computed(() => {
     }
     const put = isian?.upaya?.putusan
     if (put && PUTUSAN_BATAL.includes(put)) return `Putusan ${put === 'mencabut' ? 'mencabut' : 'membatalkan'} keputusan: tanpa tanggal efektif, tanpa pemblokiran, dan kasus masuk Tahap 9 · Penutupan untuk pemulihan.`
-    const tgl = isian?.upaya?.tgl_berlaku ?? py?.rencana_efektif
-    return `Tanggal efektif ditetapkan ${formatTanggal(put === 'tidak_diterima' ? py?.rencana_efektif : tgl)}. Pemblokiran dibuat sesuai jenis hukuman dan kasus masuk Tahap 7 · Eksekusi SDM.`
+    return `Tanggal efektif terisi hasil hitungan ${formatTanggal(py?.efektif_hitungan ?? null)} dan dapat diubah sesuai dokumen. Tanggal berakhir, pemblokiran, riwayat, dan periode potongan mengikuti tanggal yang ditetapkan; kasus masuk Tahap 7 · Eksekusi SDM.`
   }
   if (k.tahap === 7) {
     const keu = isian?.keputusan?.hukuman?.berdampak_keuangan ?? false
@@ -553,13 +600,37 @@ onMounted(async () => {
 
       <ConfirmDialog
         v-model:open="konfirmasiSelesai"
-        :title="`Selesaikan Tahap ${kasus.tahap}?`"
+        :title="tetapkanEfektif ? 'Tetapkan tanggal efektif?' : `Selesaikan Tahap ${kasus.tahap}?`"
         :description="deskripsiSelesai"
-        confirm-label="Ya, selesaikan"
+        :confirm-label="tetapkanEfektif ? 'Ya, tetapkan' : 'Ya, selesaikan'"
         :loading="memproses"
         keep-open
-        @confirm="selesaikan"
-      />
+        @confirm="mintaSelesaikan"
+      >
+        <div v-if="tetapkanEfektif" class="flex flex-col gap-3" data-testid="disiplin-tetapkan-efektif">
+          <UiTextField
+            v-model="tglEfektif"
+            type="date"
+            label="Tanggal efektif"
+            required
+            :state="galatEfektif.tgl_efektif ? 'error' : 'default'"
+            :help-text="galatEfektif.tgl_efektif ?? `Hasil hitungan: ${formatTanggal(efektifHitungan || null)}. Ubah bila dokumen menetapkan tanggal lain.`"
+            data-testid="disiplin-efektif-tgl"
+          />
+          <template v-if="efektifBerbeda">
+            <UiNotice tone="warning" data-testid="disiplin-efektif-peringatan">{{ PESAN_EFEKTIF_BERBEDA.replace('%s', formatTanggal(efektifHitungan || null)) }}</UiNotice>
+            <UiTextarea
+              v-model="alasanEfektif"
+              label="Alasan tanggal efektif berbeda dari hitungan"
+              :max-chars="MAKS_ALASAN_EFEKTIF"
+              :rows="3"
+              required
+              :error="galatEfektif.alasan_tgl_efektif"
+              testid="disiplin-efektif-alasan"
+            />
+          </template>
+        </div>
+      </ConfirmDialog>
       <ConfirmDialog
         v-model:open="konfirmasiBuka"
         title="Buka kembali kasus?"

@@ -53,6 +53,16 @@ const riwayatTeks = computed(() => {
 const jenisCocok = computed(() => (p.value.jalur_pemulihan ? !riwayatAktif.value : riwayatAktif.value))
 const blokirTerbuka = computed(() => cocok.value.blokir.filter((b) => b.dibuka_pada === null))
 const blokirCocok = computed(() => !p.value.jalur_pemulihan || blokirTerbuka.value.length === 0)
+/** CR-411 (K-58 butir H): realisasi keuangan berselisih periode (terlambat / sebelum bulan efektif) → "Periksa". */
+const realisasi = computed(() => (cocok.value.berdampak_keuangan ? cocok.value.realisasi_keuangan : null))
+const realisasiCocok = computed(() => !!realisasi.value && !realisasi.value.selisih)
+const realisasiKeterangan = computed(() => {
+  const r = realisasi.value
+  if (!r) return cocok.value.berdampak_keuangan ? 'Belum ada realisasi' : '—'
+  if (!r.selisih) return `Sesuai periode seharusnya${r.seharusnya ? ` (${formatBulan(r.seharusnya)})` : ''}`
+  const sebab = r.sebelum_efektif ? 'Lebih awal dari bulan tanggal efektif' : `Terlambat dari periode seharusnya${r.seharusnya ? ` (${formatBulan(r.seharusnya)})` : ''}`
+  return r.alasan_selisih ? `${sebab} · alasan: ${r.alasan_selisih}` : sebab
+})
 const realisasiTeks = computed(() => {
   if (!cocok.value.berdampak_keuangan) return '—'
   const r = cocok.value.realisasi_keuangan
@@ -100,6 +110,16 @@ function simpanCatatan(): void {
             <td class="px-4 py-2 text-slate-700">{{ riwayatTeks }}</td>
             <td class="px-4 py-2 text-slate-700">{{ realisasiTeks }}</td>
             <td class="px-4 py-2"><UiBadge :tone="jenisCocok ? 'success' : 'warning'">{{ jenisCocok ? 'Cocok' : 'Periksa' }}</UiBadge></td>
+          </tr>
+          <tr v-if="cocok.berdampak_keuangan" data-testid="disiplin-tutup-realisasi">
+            <td class="px-4 py-2 font-medium text-slate-900">Realisasi keuangan</td>
+            <td class="px-4 py-2 text-slate-700">{{ realisasi?.seharusnya ? `Mulai ${formatBulan(realisasi.seharusnya)}` : '—' }}</td>
+            <td class="px-4 py-2 text-slate-500">—</td>
+            <td class="px-4 py-2 text-slate-700">
+              {{ realisasi?.periode ? `Mulai ${formatBulan(realisasi.periode)}` : '—' }}
+              <span class="block text-xs text-slate-500" data-testid="disiplin-tutup-realisasi-ket">{{ realisasiKeterangan }}</span>
+            </td>
+            <td class="px-4 py-2"><UiBadge :tone="realisasiCocok ? 'success' : 'warning'">{{ realisasiCocok ? 'Cocok' : 'Periksa' }}</UiBadge></td>
           </tr>
           <tr>
             <td class="px-4 py-2 font-medium text-slate-900">Pemblokiran</td>

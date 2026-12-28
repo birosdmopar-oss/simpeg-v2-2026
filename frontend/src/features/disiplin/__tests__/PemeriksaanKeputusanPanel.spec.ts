@@ -610,7 +610,7 @@ describe('ConfirmDialog selesaikan Tahap 3–5', () => {
     svc.selesaikan.mockResolvedValue(detail(5))
     qs('button').find((b) => b.textContent?.trim() === 'Ya, selesaikan')!.click()
     await flushPromises()
-    expect(svc.selesaikan).toHaveBeenCalledWith(7, 4)
+    expect(svc.selesaikan).toHaveBeenCalledWith(7, 4, {})
     expect(q('[data-testid="disiplin-isian-keputusan"]')).not.toBeNull()
   })
 })

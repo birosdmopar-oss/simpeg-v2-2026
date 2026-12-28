@@ -3,14 +3,16 @@
  * Isian Tahap 7 · Eksekusi SDM dan Tahap 8 · Eksekusi Keuangan (PRD §7.7/§7.8, prototipe v31 `fieldsHtml` t=7/t=8).
  * - Tahap 7: tabel dampak (hanya kondisi sesudah hukuman) dari `isian.eksekusi.dampak` + butir otomatis; tanpa isian. Galat
  *   K-28 (jenis hukuman belum dipetakan) dari `kelengkapan.galat.id_jenis_hukdis`.
- * - Tahap 8: periode seharusnya (dihitung server dari P09), periode realisasi `UiMonthPicker` yang menolak periode sebelum bulan
- *   efektif (AC-D08.3; server tetap mengikat), nilai potongan, alasan keterlambatan bila realisasi sesudah periode seharusnya.
+ * - Tahap 8: periode seharusnya (dihitung server dari P09), periode realisasi `UiMonthPicker`, nilai potongan/penyesuaian, dan
+ *   alasan selisih periode (`alasan_terlambat`) bila realisasi sesudah periode seharusnya ATAU sebelum bulan tanggal efektif.
+ *   CR-411 (K-58 butir H): periode sebelum bulan efektif dicatat apa adanya dengan peringatan (bukan ditolak seperti CR-270).
  */
 import { CircleCheck } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 
 import { UiBadge, UiNotice, UiTextField } from '@/shared/ui'
 
+import { PESAN_REALISASI_SEBELUM_EFEKTIF } from '../constants'
 import { formatBulan, formatRupiah, formatTanggal, nilaiPotongan, tambahBulan } from '../kasus'
 import type { Eksekusi, Kasus, Keputusan, Penyampaian } from '../types'
 
@@ -38,6 +40,7 @@ const rentangSeharusnya = computed(() => {
 })
 const realisasi = computed(() => props.eksekusi?.periode_realisasi ?? null)
 const terlambat = computed(() => !!realisasi.value && !!seharusnya.value && realisasi.value > seharusnya.value)
+const sebelumEfektif = computed(() => !!realisasi.value && !!bulanEfektif.value && realisasi.value < bulanEfektif.value)
 const tepat = computed(() => !!realisasi.value && !!seharusnya.value && realisasi.value <= seharusnya.value && realisasi.value >= bulanEfektif.value)
 
 const galatLokal = ref<Record<string, string>>({})
@@ -45,11 +48,6 @@ const tanpaKunci = (o: Record<string, string>, k: string) => Object.fromEntries(
 const galatKolom = (k: string) => galatLokal.value[k] ?? props.galat[k]
 
 function pilihRealisasi(v: string): void {
-  if (v !== '' && bulanEfektif.value && v < bulanEfektif.value) {
-    // AC-D08.3: tolak periode sebelum bulan efektif tanpa mengirim.
-    galatLokal.value = { ...galatLokal.value, periode_realisasi: 'Periode realisasi tidak boleh sebelum bulan keputusan efektif.' }
-    return
-  }
   galatLokal.value = tanpaKunci(galatLokal.value, 'periode_realisasi')
   emit('simpan', { periode_realisasi: v === '' ? null : v })
 }
@@ -185,19 +183,20 @@ const st = (k: string) => (galatKolom(k) ? 'error' : 'default')
         @blur="simpanNilai"
       />
     </div>
-    <template v-if="terlambat">
-      <UiNotice tone="warning" data-testid="disiplin-keu-terlambat">
+    <template v-if="terlambat || sebelumEfektif">
+      <UiNotice v-if="terlambat" tone="warning" data-testid="disiplin-keu-terlambat">
         Terlambat dari periode seharusnya ({{ formatBulan(seharusnya) }}). Wajib isi alasan; keterlambatan dihitung di indikator ketepatan
         eksekusi keuangan.
       </UiNotice>
+      <UiNotice v-else tone="warning" data-testid="disiplin-keu-sebelum-efektif">{{ PESAN_REALISASI_SEBELUM_EFEKTIF }}</UiNotice>
       <UiTextField
         v-model="alasan"
-        label="Alasan keterlambatan"
+        label="Alasan selisih periode"
         :max-chars="500"
-        placeholder="Contoh: keputusan diterima Biro Keuangan setelah tanggal tutup"
+        :placeholder="terlambat ? 'Contoh: keputusan diterima Biro Keuangan setelah tanggal tutup' : 'Contoh: periode sesuai bukti realisasi D8.2'"
         required
         :state="st('alasan_terlambat')"
-        :help-text="galatKolom('alasan_terlambat')"
+        :help-text="galatKolom('alasan_terlambat') ?? 'Dicatat untuk rekonsiliasi Tahap 9 (status Periksa).'"
         data-testid="disiplin-keu-alasan"
         @blur="simpanAlasan"
       />

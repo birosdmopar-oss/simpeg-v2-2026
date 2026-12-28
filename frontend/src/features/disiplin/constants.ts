@@ -58,7 +58,7 @@ export const CARA_MENGISI: Record<number, string> = {
 /** Prototipe v31 `HOW` 61/62/K. */
 export const CARA_MENGISI_BA = 'Catat tanggal penyampaian; bila terlapor tidak hadir, catat tanggal keputusan diterima. Unggah berita acaranya (D6.1).'
 export const CARA_MENGISI_MASA =
-  'Terlapor dapat mencatat pengajuan keberatan/banding yang ia ajukan langsung kepada pejabat atau BPASN. Bila ada, catat hasil putusan dan unggah D6.3; bila tidak, tunggu masa pengajuan berakhir. Lalu tetapkan tanggal efektif.'
+  'Terlapor dapat mencatat pengajuan keberatan/banding yang ia ajukan langsung kepada pejabat atau BPASN. Bila ada, catat hasil putusan dan unggah D6.3; bila tidak, sebaiknya tunggu masa pengajuan berakhir. Lalu tetapkan tanggal efektif sesuai dokumen (terisi hasil hitungan).'
 export const CARA_MENGISI_KOREKSI = 'Unggah keputusan pengganti (DK.1), selesaikan butir pemulihan, unggah bukti pemulihan (DK.2), lalu ajukan.'
 
 export const OPSI_HADIR = [
@@ -335,6 +335,14 @@ export const PESAN_PLT = 'Menurut SE Kepala BKN Nomor 1/SE/I/2021, Plt/Plh hanya
 export const PESAN_TANPA_HAK_UPAYA = 'Jenis hukuman ini tidak memberi hak upaya administratif; pemutus dapat menetapkan tidak dapat diterima.'
 /** CR-409: judul ringkasan peringatan panel tahap (prinsip peringatan: tidak menghalangi penyelesaian tahap). */
 export const JUDUL_PERINGATAN = 'Peringatan — periksa kembali kesesuaian dengan dokumen (tidak menghalangi penyelesaian tahap)'
+
+/** CR-411 (K-58 butir F): sama dengan BE `PenyampaianPenutupan::PESAN_EFEKTIF_BERBEDA` (`%s` = tanggal hitungan). */
+export const PESAN_EFEKTIF_BERBEDA = 'Tanggal efektif berbeda dari hitungan (%s); pastikan sesuai dokumen.'
+export const MAKS_ALASAN_EFEKTIF = 500
+
+/** CR-411 (K-58 butir H): sama dengan BE `PenyampaianPenutupan::PESAN_REALISASI_SEBELUM_EFEKTIF`. */
+export const PESAN_REALISASI_SEBELUM_EFEKTIF =
+  'Periode realisasi lebih awal dari bulan tanggal efektif; pastikan sesuai bukti realisasi (D8.2) dan isi alasan selisih periode.'
 export const TINGKAT_BUKAN_PLT: string[] = ['sedang', 'berat']
 export const CATATAN_PENANDATANGAN =
   'Isi hanya bila keputusan ditandatangani pejabat lain dari pejabat penetap (Plt/Plh). Plt/Plh hanya dapat menjatuhkan hukuman tingkat ringan (SE Kepala BKN Nomor 1/SE/I/2021 butir 3.b.5.f).'

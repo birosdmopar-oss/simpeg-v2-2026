@@ -35,7 +35,7 @@ vi.mock('../services/disiplin.service', async (asli) => {
   }
 })
 
-import { PESAN_TANPA_HAK_UPAYA } from '../constants'
+import { PESAN_REALISASI_SEBELUM_EFEKTIF, PESAN_TANPA_HAK_UPAYA } from '../constants'
 import { disiplinService } from '../services/disiplin.service'
 import { muatSaya, resetDisiplin } from '../stores/disiplin'
 import type { DetailKasus, JenisHukuman, Keputusan, ReferensiDisiplin } from '../types'
@@ -188,7 +188,9 @@ describe('Tahap 6 · Penyampaian', () => {
   it('fase masa + upaya terlapor: diajukan kepada pemutus, putusan pengganti, dokumen D6.2/D6.3/D6.5, "Tetapkan tanggal efektif"', async () => {
     await pasang(detail(6, { penyampaian: penyampaian(), upaya: upaya({ putusan: 'memperingan' }) }, { kasus: { menunggu_putusan: false } }))
     expect(q('[data-testid="disiplin-py-upaya"]')!.textContent).toContain('Keberatan dicatat terlapor')
-    expect(q('[data-testid="disiplin-py-upaya"]')!.textContent).toContain('Sekretaris Kementerian Contoh')
+    // CR-411 (asumsi 1 CR-409 diubah): pemutus dapat disesuaikan PIC sesuai dokumen.
+    const pemutus = q<HTMLInputElement>('[data-testid="disiplin-py-pemutus"] input')!
+    expect(pemutus.value).toBe('Sekretaris Kementerian Contoh')
     expect(opsiSelect('disiplin-py-putusan')).toContain('Mencabut')
     expect(q('[data-testid="disiplin-py-pengganti"]')).not.toBeNull()
     expect(opsiSelect('disiplin-py-pengganti'), 'tanpa jenis semula').not.toContain('Sedang — Penundaan kenaikan gaji berkala selama 1 tahun')
@@ -196,6 +198,41 @@ describe('Tahap 6 · Penyampaian', () => {
     expect(q('[data-testid="disiplin-selesaikan"]')!.textContent?.trim()).toBe('Tetapkan tanggal efektif')
     await pilihSelect('disiplin-py-pengganti', 'Teguran tertulis')
     expect(svc.isian).toHaveBeenLastCalledWith(7, 6, { id_jenis_hukuman_pengganti: 2 })
+    const ubah = await ketik('[data-testid="disiplin-py-pemutus"] input', 'Sekretaris Kementerian (sesuai surat)')
+    ubah.dispatchEvent(new Event('blur'))
+    await flushPromises()
+    expect(svc.isian).toHaveBeenLastCalledWith(7, 6, { upaya_pemutus: 'Sekretaris Kementerian (sesuai surat)' })
+  })
+
+  it('CR-411 (penyisiran 1): selama masa upaya berjalan, tandai tidak ada upaya tersedia dengan konfirmasi berperingatan', async () => {
+    await pasang(detail(6, { penyampaian: penyampaian() }))
+    q<HTMLButtonElement>('[data-testid="disiplin-py-tanpa-upaya"]')!.click()
+    await flushPromises()
+    expect(document.body.textContent).toContain('Tandai hanya bila terlapor menyatakan tidak mengajukan')
+    tombol('Ya, tandai')!.click()
+    await flushPromises()
+    expect(svc.isian).toHaveBeenLastCalledWith(7, 6, { tanpa_upaya: 1 })
+  })
+
+  it('CR-411 (K-58 butir F): "Tetapkan tanggal efektif" terisi hitungan; berbeda → peringatan + alasan wajib, dikirim saat selesaikan', async () => {
+    const d = detail(6, { penyampaian: penyampaian({ masa_upaya_lewat: true, efektif_hitungan: '2027-01-08' }) })
+    svc.selesaikan.mockResolvedValue(d)
+    await pasang(d)
+    q<HTMLButtonElement>('[data-testid="disiplin-selesaikan"]')!.click()
+    await flushPromises()
+    const tgl = q<HTMLInputElement>('[data-testid="disiplin-efektif-tgl"] input')!
+    expect(tgl.value).toBe('08/01/2027')
+    expect(q('[data-testid="disiplin-efektif-peringatan"]'), 'sama dengan hitungan').toBeNull()
+    await ketik('[data-testid="disiplin-efektif-tgl"] input', '12/01/2027')
+    expect(q('[data-testid="disiplin-efektif-peringatan"]')!.textContent).toContain('Tanggal efektif berbeda dari hitungan (8 Jan 2027)')
+    tombol('Ya, tetapkan')!.click()
+    await flushPromises()
+    expect(svc.selesaikan, 'alasan wajib').not.toHaveBeenCalled()
+    expect(q('[data-testid="disiplin-tetapkan-efektif"]')!.textContent).toContain('Alasan wajib diisi')
+    await ketik('[data-testid="disiplin-efektif-alasan"]', 'Sesuai keputusan yang diterima (uji).')
+    tombol('Ya, tetapkan')!.click()
+    await flushPromises()
+    expect(svc.selesaikan).toHaveBeenCalledWith(7, 6, { tgl_efektif: '2027-01-12', alasan_tgl_efektif: 'Sesuai keputusan yang diterima (uji).' })
   })
 
   it('banding: putusan tanpa "Mencabut"; tenggat "Menunggu putusan" (CR-266)', async () => {
@@ -256,16 +293,22 @@ describe('Tahap 7–8', () => {
     expect(q('[data-testid="disiplin-ajukan-koreksi"]'), 'kasus berefektif Tahap ≥ 7').not.toBeNull()
   })
 
-  it('AC-D08.3 Tahap 8: UiMonthPicker menolak periode sebelum bulan efektif tanpa PATCH; terlambat → alasan wajib', async () => {
+  it('CR-411 (K-58 butir H): periode sebelum bulan efektif dikirim apa adanya; peringatan + alasan selisih periode', async () => {
     const d = detail(8, { penyampaian: penyampaian({ tgl_efektif: '2026-12-21' }), eksekusi: eksekusi({ periode_seharusnya: '2027-01' }) })
     await pasang(d)
     expect(q('[data-testid="disiplin-keu-periode"] input[type="month"]'), 'tanpa input month native').toBeNull()
     expect(q('[data-testid="disiplin-keu-seharusnya"]')!.textContent).toBe('Januari 2027 – Desember 2027')
     await ketik('[data-testid="disiplin-keu-periode"] input', '11/2026')
-    expect(svc.isian).not.toHaveBeenCalled()
-    expect(q('[data-testid="disiplin-keu-periode"]')!.textContent).toContain('tidak boleh sebelum bulan keputusan efektif')
+    expect(svc.isian).toHaveBeenLastCalledWith(7, 8, { periode_realisasi: '2026-11' })
     await ketik('[data-testid="disiplin-keu-periode"] input', '02/2027')
     expect(svc.isian).toHaveBeenLastCalledWith(7, 8, { periode_realisasi: '2027-02' })
+  })
+
+  it('CR-411 (K-58 butir H): realisasi tersimpan sebelum bulan efektif → peringatan dan isian "Alasan selisih periode"', async () => {
+    await pasang(detail(8, { penyampaian: penyampaian({ tgl_efektif: '2026-12-21' }), eksekusi: eksekusi({ periode_seharusnya: '2027-01', periode_realisasi: '2026-11' }) }))
+    expect(q('[data-testid="disiplin-keu-sebelum-efektif"]')!.textContent).toBe(PESAN_REALISASI_SEBELUM_EFEKTIF)
+    expect(q('[data-testid="disiplin-keu-terlambat"]')).toBeNull()
+    expect(q('[data-testid="disiplin-keu-alasan"]')!.textContent).toContain('Alasan selisih periode')
   })
 
   it('Tahap 8: realisasi sesudah periode seharusnya menampilkan alasan keterlambatan; nilai potongan dikirim sebagai angka', async () => {
@@ -275,6 +318,18 @@ describe('Tahap 7–8', () => {
     nilai.dispatchEvent(new Event('blur'))
     await flushPromises()
     expect(svc.isian).toHaveBeenLastCalledWith(7, 8, { nilai_potongan: '1250000' })
+  })
+})
+
+describe('Tahap 9 · Penutupan (CR-411)', () => {
+  it('realisasi keuangan berselisih periode → baris "Realisasi keuangan" berstatus Periksa beserta alasannya', async () => {
+    const p = penutupan()
+    p.pencocokan.berdampak_keuangan = true
+    p.pencocokan.realisasi_keuangan = { periode: '2026-11', nilai_potongan: '1250000', seharusnya: '2027-01', sebelum_efektif: true, selisih: true, alasan_selisih: 'Sesuai D8.2 (uji).' }
+    await pasang(detail(9, { penutupan: p }))
+    const baris = q('[data-testid="disiplin-tutup-realisasi"]')!
+    expect(baris.textContent).toContain('Periksa')
+    expect(q('[data-testid="disiplin-tutup-realisasi-ket"]')!.textContent).toBe('Lebih awal dari bulan tanggal efektif · alasan: Sesuai D8.2 (uji).')
   })
 })
 
