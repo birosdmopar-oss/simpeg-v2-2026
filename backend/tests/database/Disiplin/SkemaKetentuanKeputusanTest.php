@@ -14,8 +14,8 @@ require_once APPPATH . 'Database/Migrations/2026-12-14-110000_AlterDisKetentuanK
 
 /**
  * DBV-504 (K-43 butir 1 dan 6a) — `dis_ketentuan.angka` VARCHAR(10) NULL; `dis_keputusan.penandatangan` VARCHAR(150) NULL +
- * `penandatangan_sebagai` VARCHAR(3) NULL dengan CHECK `IN ('plt', 'plh')`; down() menolak nilai yang akan terbuang; siklus
- * down()/up(). Dokumen: backend/docs/db-review/DBV-504-ketentuan-angka-penandatangan.md.
+ * `penandatangan_sebagai` VARCHAR(3) NULL dengan CHECK `IN ('plt', 'plh')` (sesudah DBV-512: VARCHAR(9) + `definitif`); down()
+ * menolak nilai yang akan terbuang; siklus down()/up(). Dokumen: backend/docs/db-review/DBV-504-ketentuan-angka-penandatangan.md.
  *
  * @internal
  */
@@ -45,7 +45,8 @@ final class SkemaKetentuanKeputusanTest extends DatabaseTestCase
     {
         $this->assertSame('varchar(10) null', $this->skemaColumns('dis_ketentuan')['angka'] ?? null);
         $this->assertSame('varchar(150) null', $this->skemaColumns('dis_keputusan')['penandatangan'] ?? null);
-        $this->assertSame('varchar(3) null', $this->skemaColumns('dis_keputusan')['penandatangan_sebagai'] ?? null);
+        // DBV-512 memperlebar kolom ini menjadi VARCHAR(9) (pilihan `definitif`); bentuk DBV-504 diuji di siklus DBV-512.
+        $this->assertSame('varchar(9) null', $this->skemaColumns('dis_keputusan')['penandatangan_sebagai'] ?? null);
         $this->assertSame(['huruf', 'angka'], $this->urutan('dis_ketentuan', 'huruf'));
         $this->assertSame(['pemutus_keberatan', 'penandatangan'], $this->urutan('dis_keputusan', 'pemutus_keberatan'));
         $this->assertStringContainsString('plh', $this->skemaChecks(['dis_keputusan'])[self::NAMA_CHECK][1] ?? '');
