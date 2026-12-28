@@ -4,7 +4,7 @@
 **Branch:** `fitur/disiplin-dbv-511` (DBV-511..513 ditumpuk berurutan, dari `fitur/disiplin` @`aa886dcf`). Commit ini berisi
 migration, test skema, dan dokumen ini; kode Tahap 5 yang memakai nilai baru dikerjakan sesudah DBV ini disetujui (STREAM 3).
 
-**Status:** ⏳ Menunggu review WS-2 (DB Validator).
+**Status:** ⏳ Menunggu review WS-2 (DB Validator). Review migration + test + dokumen @`de3fc287`; CI hijau run 52302647118 @`f1605b43` (DBV-511..513 ditumpuk; migration tidak berubah sesudah commit review masing-masing).
 
 **Migration:** `backend/app/Database/Migrations/2026-12-28-130000_AlterDisKeputusanPenandatanganDefinitifDbv512.php`
 (`AlterDisKeputusanPenandatanganDefinitifDbv512`). **Test:** `backend/tests/database/Disiplin/SkemaPenandatanganDefinitifTest.php`
@@ -85,9 +85,9 @@ ALTER TABLE `dis_keputusan` ADD CONSTRAINT `chk_dis_keputusan_penandatangan_seba
 
 | Cek | Hasil |
 |---|---|
-| `SkemaPenandatanganDefinitifTest` (struktur VARCHAR(9) NULL + CHECK; `plt`/`plh`/`definitif`/NULL diterima; `pj` dan `penjabat` ditolak CHECK; `down()` fail-closed; siklus `down()`/`up()`) | ⏳ CI |
-| `SkemaKetentuanKeputusanTest` (DBV-504) dan test skema lain | ⏳ CI |
-| MySQL 8.0 dan MariaDB 10.4 (workflow quality gate) | ⏳ CI |
+| `SkemaPenandatanganDefinitifTest` (struktur VARCHAR(9) NULL + CHECK; `plt`/`plh`/`definitif`/NULL diterima; `pj` dan `penjabat` ditolak CHECK; `down()` fail-closed; siklus `down()`/`up()`) | ✅ lolos (run 52302647118 @`f1605b43`) |
+| `SkemaKetentuanKeputusanTest` (DBV-504) dan test skema lain | ✅ lolos (run 52302647118 @`f1605b43`) |
+| MySQL 8.0 dan MariaDB 10.4 (workflow quality gate) | ✅ lolos (run 52302647118 @`f1605b43`) |
 
 ## 7. Checklist DB Validator
 

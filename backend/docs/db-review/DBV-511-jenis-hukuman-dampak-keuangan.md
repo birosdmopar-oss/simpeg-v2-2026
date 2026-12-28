@@ -4,7 +4,7 @@
 Kasus Berdampak Keuangan). **Seed saja**, tanpa ubah struktur (pola DBV-507).
 **Branch:** `fitur/disiplin-dbv-511` (dari `fitur/disiplin` @`aa886dcf`). Commit ini berisi migration, test, dan dokumen ini.
 
-**Status:** ⏳ Menunggu review WS-2 (DB Validator).
+**Status:** ⏳ Menunggu review WS-2 (DB Validator). Review migration + test + dokumen @`01310461`; CI hijau run 52302647118 @`f1605b43` (DBV-511..513 ditumpuk; migration tidak berubah sesudah commit review masing-masing).
 
 **Migration:** `backend/app/Database/Migrations/2026-12-28-120000_SeedDisJenisHukumanKeuanganDbv511.php`
 (`SeedDisJenisHukumanKeuanganDbv511`). **Test:** `backend/tests/database/Disiplin/SkemaJenisHukumanKeuanganTest.php`.
@@ -92,9 +92,9 @@ UPDATE `dis_jenis_hukuman`
 
 | Cek | Hasil |
 |---|---|
-| `SkemaJenisHukumanKeuanganTest` (kelima baris bernilai baru; teguran tidak tersentuh; `up()` idempoten; ubahan Super Admin tidak ditimpa saat `up()` maupun `down()`; `down()` ditolak bila keputusan kasus bergantung dan lolos bila PIC menandai tanpa dampak; siklus `down()`/`up()`) | ⏳ CI |
-| Test skema DBV-501..510 (siklus ikut melepas dan memasang ulang DBV-511) | ⏳ CI |
-| MySQL 8.0 dan MariaDB 10.4 (workflow quality gate) | ⏳ CI |
+| `SkemaJenisHukumanKeuanganTest` (kelima baris bernilai baru; teguran tidak tersentuh; `up()` idempoten; ubahan Super Admin tidak ditimpa saat `up()` maupun `down()`; `down()` ditolak bila keputusan kasus bergantung dan lolos bila PIC menandai tanpa dampak; siklus `down()`/`up()`) | ✅ lolos (run 52302647118 @`f1605b43`) |
+| Test skema DBV-501..510 (siklus ikut melepas dan memasang ulang DBV-511) | ✅ lolos (run 52302647118 @`f1605b43`) |
+| MySQL 8.0 dan MariaDB 10.4 (workflow quality gate) | ✅ lolos (run 52302647118 @`f1605b43`) |
 
 ## 7. Checklist DB Validator
 
