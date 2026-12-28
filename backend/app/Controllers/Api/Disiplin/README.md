@@ -351,11 +351,10 @@ blokir_kgb_pangkat, blokir_promosi, berdampak_keuangan, pemberhentian}` sesudah 
 
 Selesaikan: wajib `nomor`, `tanggal`, `hasil`; bila `terbukti` juga `id_jenis_hukuman`, `pelanggaran`, `dampak_keuangan` (jenis
 nonaktif/tidak sesuai → `isian_tidak_konsisten`); bila salah satu dari `penandatangan`/`penandatangan_sebagai` diisi, pasangannya
-masuk `kurang.isian`. **Plt/Plh (K-44, CR-265, AC-D05.11):** bila `hasil` `terbukti`, `penandatangan_sebagai` `plt|plh`, dan
-tingkat jenis hukuman `sedang|berat` → 422 `isian_tidak_konsisten` `errors.penandatangan_sebagai` = "Plt/Plh hanya dapat
-menjatuhkan hukuman disiplin tingkat ringan (SE Kepala BKN Nomor 1/SE/I/2021 butir 3.b.5.f)." (diperiksa saat selesaikan, bukan
-saat `PATCH isian`; FE menampilkan petunjuk sisi klien). Hasil `tidak_terbukti` dengan Plt/Plh tetap boleh (butir konfirmasi Biro
-Hukum, K-44). Penanda itikad buruk (K-31, AC-D05.9) hanya bila hasil `tidak_terbukti` dan
+masuk `kurang.isian`. **Plt/Plh (K-44; sejak CR-409 PERINGATAN, bukan 422):** bila `hasil` `terbukti`, `penandatangan_sebagai`
+`plt|plh`, dan tingkat jenis hukuman `sedang|berat` → `kelengkapan.peringatan` `{kolom: penandatangan_sebagai, pesan: "Menurut SE
+Kepala BKN Nomor 1/SE/I/2021, Plt/Plh hanya berwenang menjatuhkan hukuman disiplin tingkat ringan."}`; selesaikan tetap diterima
+(lihat bagian CR-409). Penanda itikad buruk (K-31, AC-D05.9) hanya bila hasil `tidak_terbukti` dan
 pelapor pegawai/manual bernama (lainnya `isian_tidak_konsisten` `errors.itikad_buruk`), wajib `itikad_buruk_catatan` (dasar
 penilaian). Dokumen **D5.1**. Saat selesai: `terbukti` → atribut jenis disalin ke kolom `hk_*` + `diputus_at` (snapshot, tidak
 berubah walau master diubah, AC-D05.7); `tidak_terbukti` → `id_jenis_hukuman`, `pelanggaran`, `dampak_keuangan`, `hk_*`
@@ -376,7 +375,7 @@ Asumsi [I] MAKE-506 nomor 1, 3, 4, dan 7 disetujui apa adanya. Perubahan dan pen
    (`penandatangan`, `penandatangan_sebagai`; snapshot `pejabat_penetap` tidak berubah).
 6. D2.2 tetap dapat diganti selama Tahap 3 dengan alasan K04 (CR-264 menambah test tanpa alasan dan dengan kode lain).
 
-### Aturan Plt/Plh Tahap 5 (K-44, Sahisnu 14-12-2026, CR-265)
+### Aturan Plt/Plh Tahap 5 (K-44, Sahisnu 14-12-2026, CR-265) — **diganti CR-409 (28-12-2026): peringatan, bukan 422**
 
 SE Kepala BKN Nomor 1/SE/I/2021 butir 3.b.5.f: Plt/Plh hanya dapat menjatuhkan hukuman disiplin tingkat **ringan**. Selesaikan
 Tahap 5 ditolak 422 `isian_tidak_konsisten` `errors.penandatangan_sebagai` bila hasil `terbukti`, `penandatangan_sebagai`
@@ -409,8 +408,9 @@ tanggal penyampaian bila hadir.
 Isian (dicatat PIC, `dicatat_peran = pic`; pencatatan terlapor lewat `saya/keputusan` menyusul):
 
 - `upaya_tgl_pengajuan` (wajib pertama kali; membuat baris `dis_upaya_administratif` dengan `jenis` = `hk_upaya` keputusan,
-  `pemutus` = BPASN untuk banding, selain itu snapshot `pemutus_keberatan`; tidak boleh sebelum diterima; sesudah `batas_upaya` →
-  **422 `masa_upaya_berakhir`** `errors.upaya_tgl_pengajuan`, AC-D07.2; tidak dapat dikosongkan [I]), `upaya_alasan` (≤ 5000),
+  `pemutus` = BPASN untuk banding, selain itu snapshot `pemutus_keberatan`; **CR-409:** sebelum diterima, sesudah `batas_upaya`,
+  atau jenis tanpa hak upaya (dicatat sebagai `keberatan` [I]) → tetap dicatat + `kelengkapan.peringatan`, bukan 422
+  `masa_upaya_berakhir`; tidak dapat dikosongkan [I]), `upaya_alasan` (≤ 5000),
   `putusan` (`memperkuat|memperingan|memperberat|mengubah|mencabut|membatalkan|tidak_diterima`), `nomor_putusan` (≤ 100),
   `tgl_putusan` (tidak melewati hari ini), `tgl_berlaku` (tanggal), `id_jenis_hukuman_pengganti` (jenis aktif, `untuk` = status
   terlapor; mengganti `dis_keputusan.id_jenis_hukuman` + snapshot `hk_*` + `dampak_keuangan`, jenis semula disimpan di
@@ -728,14 +728,15 @@ Pencatatan pengajuan oleh terlapor (K-7 = A; PIC tetap dapat mencatat lewat `PAT
 
 | Kolom | Aturan |
 |---|---|
-| `tgl_pengajuan` | wajib, `YYYY-MM-DD`, tidak sebelum `tgl_diterima`, tidak melewati hari ini; sesudah `batas_upaya` → **422 `masa_upaya_berakhir`** (AC-D07.2) |
+| `tgl_pengajuan` | wajib, `YYYY-MM-DD`, tidak melewati hari ini (422); **CR-409:** sebelum `tgl_diterima` atau sesudah `batas_upaya` (juga bila diisi sesudah batas lewat) → tetap dicatat + `peringatan[]` di respons (bukan 422 `masa_upaya_berakhir`) |
 | `salinan_surat` | wajib, **PDF**, ≤ 10 MB, isi dicek `ValidasiBerkas` → dokumen **D6.2** |
 | `tanda_terima` | wajib, PDF/JPG/PNG, ≤ 10 MB, isi dicek → dokumen **D6.5** **[DBV-507]** "Tanda terima pengajuan upaya administratif" (D6.2 berganti nama "Salinan surat keberatan/banding") |
 | `alasan` | opsional, ≤ 5000 |
 | `pernyataan` | wajib `true`/`1` ("Saya menyatakan dokumen yang saya unggah adalah salinan pengajuan yang benar."), selain itu 422 `errors.pernyataan` |
 
-- Prasyarat: `upaya.bisa_dicatat`. Sudah ada pengajuan (oleh siapa pun) → **409 `upaya_sudah_dicatat`**; jenis tanpa upaya, fase
-  bukan `masa`, `tanpa_upaya` = 1, atau tidak terbukti → **422 `upaya_tidak_tersedia`**.
+- Prasyarat: `upaya.bisa_dicatat` (CR-409: tetap `true` sesudah batas P07, `masa_lewat` = `true`). Sudah ada pengajuan (oleh siapa
+  pun) → **409 `upaya_sudah_dicatat`**; jenis tanpa upaya (terlapor; PIC tetap dapat mencatat di Tahap 6), fase bukan `masa`,
+  `tanpa_upaya` = 1, atau tidak terbukti → **422 `upaya_tidak_tersedia`**. Respons 201 = item keputusan + `peringatan[]` (CR-409).
 - Efek (satu transaksi, kunci baris kasus): baris `dis_upaya_administratif` (`jenis` = `hk_upaya`, `dicatat_peran = terlapor`,
   `dicatat_oleh` = akun, `pemutus` snapshot seperti MAKE-508); dua baris `dis_dokumen` (`diunggah_peran = terlapor`, `tanggal` =
   `tgl_pengajuan`, nomor kosong; bila kode sudah punya versi → versi berikut tanpa kode alasan [I]); tenggat kasus menjadi
@@ -1545,3 +1546,53 @@ Asumsi [I] CR-408:
    berisiko (pegawai berhenti; penugasan tidak relevan).
 2. Kasus yang sedang dalam mode koreksi FD-21 tetap dihitung selama tanggal efektif/akhirnya berjalan (koreksi belum mengubah
    keputusan).
+
+## CR-409 — prinsip peringatan: aturan peraturan sebagai peringatan, bukan penolakan (keputusan Sahisnu 28-12-2026)
+
+Nomor CR mengikuti aturan K-57 (dihitung ulang tepat sebelum commit pertama: tertinggi CR-408 → CR-409). Prinsip (FD baru, PRD
+register §12): **aplikasi mencatat kenyataan sesuai dokumen yang diunggah, bukan menilai keabsahannya.** Aturan peraturan
+ditampilkan sebagai PERINGATAN yang tidak menghalangi; 422 hanya untuk kelengkapan, format, konsistensi data, tanggal kejadian di
+masa depan, atau batas teknis. Butir yang TETAP DITOLAK tidak berubah (riwayat hukdis gagal ditulis di Tahap 7, batas berkas
+D5.1/DK.1, kunci jenis hukuman K-5, daftar periksa Tahap 9, DK.1 wajib untuk koreksi, pelapor = terlapor, tanggal di masa depan).
+
+**Pola peringatan (satu untuk seluruh modul):**
+
+- `GET kasus/{id}` / respons `PATCH isian` → `kelengkapan.peringatan`: `{kolom, pesan}[]`, dihitung ulang dari data tersimpan setiap
+  kali detail dibentuk (`AlurKasus::peringatan()`), di samping `kurang` (wajib) dan `galat` (konsistensi, menahan selesaikan).
+  Peringatan **tidak** menahan `PATCH` maupun `selesaikan`. Mode koreksi: `[]`.
+- Endpoint pencatatan langsung (`POST saya/keputusan/{id}/upaya-administratif`) → `peringatan: {kolom, pesan}[]` di respons 201.
+- FE: ringkasan `UiNotice` nada peringatan "Peringatan — periksa kembali kesesuaian dengan dokumen (tidak menghalangi penyelesaian
+  tahap)" di atas tombol selesaikan; peringatan yang punya tempat khusus tampil di kolomnya (Plt/Plh di bawah "Menandatangani
+  sebagai") dan tidak diulang di ringkasan. Pencatatan terlapor: toast peringatan.
+
+| Butir | Sebelum | Sesudah (CR-409) | Kolom |
+|---|---|---|---|
+| D · Plt/Plh + hukuman sedang/berat (K-44, Tahap 5) | 422 `isian_tidak_konsisten` (AC-D05.11) | peringatan "Menurut SE Kepala BKN Nomor 1/SE/I/2021, Plt/Plh hanya berwenang menjatuhkan hukuman disiplin tingkat ringan." SK yang kemudian dibatalkan → koreksi/pemulihan (FD-21). Tidak perlu konfirmasi Biro Hukum. | `penandatangan_sebagai` |
+| G · pengajuan upaya sesudah batas P07 (PIC `PATCH` dan terlapor `POST`) | 422 `masa_upaya_berakhir` | dicatat + "Pengajuan <jenis> tercatat sesudah batas <tgl> (masa upaya administratif P07); pemutus dapat menetapkan tidak dapat diterima." Terlapor: `upaya.bisa_dicatat` tetap `true` sesudah batas | `upaya_tgl_pengajuan` / `tgl_pengajuan` |
+| G · pengajuan atas jenis tanpa hak upaya (PIC) | 422 | dicatat sebagai `keberatan` kepada pemutus keberatan matriks [I] + "Jenis hukuman ini tidak memberi hak upaya administratif; pemutus dapat menetapkan tidak dapat diterima." (terlapor tetap 422 `upaya_tidak_tersedia`) | `upaya_tgl_pengajuan` |
+| I · penyampaian < keputusan; diterima < penyampaian | 422 `isian_tidak_konsisten` | "Tanggal … lebih awal dari …; pastikan sesuai dokumen." | `tgl_penyampaian`, `tgl_diterima` |
+| I · pengajuan < diterima | 422 (PATCH) | peringatan | `upaya_tgl_pengajuan` / `tgl_pengajuan` |
+| I · putusan < pengajuan; berlaku < diterima | 422 `isian_tidak_konsisten` | peringatan | `tgl_putusan`, `tgl_berlaku` |
+| Susulan CR-408 · validasi penugasan berisiko | pemberhentian (tanpa masa) tanpa peringatan | pemberhentian **belum final** tetap memunculkan peringatan (PP 79/2021 Ps 28): Tahap 5 selesai, tanggal efektif belum ditetapkan, dan (belum disampaikan, atau hari ini ≤ batas upaya tanpa pengajuan, atau upaya diajukan dan belum diputus). `butir[0].rincian[]` + `belum_final: true`, `akhir: null`; teks peringatan ditambah "Keputusan pemberhentian belum final …". Sesudah final tanpa peringatan; promosi/mutasi tidak berubah | — |
+
+FE: pemilih tanggal Tahap 6 tidak lagi memakai `min` dari tanggal lain (urutan = peringatan server); PIC dapat mencatat pengajuan
+juga saat masa lewat atau jenis tanpa hak upaya (kotak "Catat pengajuan … oleh PIC" dengan peringatan); Keputusan Saya/Catat
+Pengajuan menampilkan peringatan masa lewat dan tetap mengizinkan pencatatan. Uji: `PemeriksaanKeputusanTest::testAcD0511…`,
+`PenyampaianPenutupanTest::testCr409…`, `MenuPegawaiKoreksiTest::testPengajuanUpayaOlehTerlaporDanN08`,
+`IrisanEmpatDisiplinTest::testPenugasanBerisikoPemberhentianBelumFinal`; Vitest `PemeriksaanKeputusanPanel`, `PenyampaianPenutupanPanel`,
+`MenuPegawai`.
+
+Status asumsi lama yang tergantikan: AC-D05.11 (CR-265) → peringatan; AC-D07.2 bagian "sesudah batas → 422" → peringatan; asumsi 1
+CR-408 diubah sebagian (pemberhentian belum final); asumsi 2 CR-408 disetujui.
+
+Asumsi [I] CR-409:
+
+1. Pengajuan PIC atas jenis tanpa hak upaya dicatat dengan `jenis = keberatan` (CHECK DBV-501 hanya `keberatan|banding`) dan
+   `pemutus` = pemutus keberatan matriks.
+2. Peringatan "sesudah batas" dinilai dari **tanggal pengajuan** (tanda terima) dibanding `batas_upaya`, bukan tanggal pencatatan;
+   pengajuan bertanggal ≤ batas yang dicatat sesudah batas tidak diberi peringatan.
+3. Pemberhentian dianggap final bila masa upaya lewat tanpa pengajuan walau tanggal efektif belum ditetapkan PIC.
+4. Peringatan dihitung ulang dari data tersimpan (tidak disimpan); setelah data diperbaiki, peringatan hilang dengan sendirinya.
+5. Penandaan "tidak ada upaya" dan penetapan tanggal efektif sebelum batas upaya lewat (`galat.batas_upaya`, AC-D07.3) tetap
+   ditolak di CR ini (bagian butir F/stream lain; dilaporkan sebagai temuan penyisiran).
+
