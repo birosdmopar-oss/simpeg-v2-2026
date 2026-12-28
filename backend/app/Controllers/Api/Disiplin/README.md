@@ -683,7 +683,8 @@ Halaman keputusan yang tampil, terbaru (tanggal diterima) dulu. Tidak mengubah d
 - **`keputusan.pejabat_penetap`** (keputusan 5): **jabatan** pejabat penetap = snapshot matriks `dis_keputusan.pejabat_penetap`
   (tanpa nama orang; penandatangan Plt/Plh tidak dikirim). Bersama `upaya.pemutus` dipakai FE untuk kalimat v31 "Diajukan kepada
   <pemutus> dengan tembusan kepada pejabat yang menetapkan (PP 79/2021 Ps 3–7)". **`keputusan.level_penetap`** (CR-270) = level
-  baris matriks pejabat penetap (`ppk|jptm|jptp|adm|pgw|dir`; `null` bila tidak ada): `ppk` → kalimat keberatan **tanpa** tembusan
+  pejabat penetap (`ppk|jptm|jptp|adm|pgw|dir`; `null` bila tidak ada), sejak CR-405 dari snapshot `dis_keputusan.level_penetap`
+  (DBV-509, diisi saat Tahap 5 dimulai): `ppk` → kalimat keberatan **tanpa** tembusan
   [P `pejLvl()`]. **`upaya.lama_hari_kerja`** (CR-270) = nilai P07 (hari kerja) untuk teks "Batas dihitung 14 hari kerja sejak …";
   `null` bila `jenis` null.
 - **`upaya`**: `null` bila tidak terbukti; `jenis` = `hk_upaya` (`keberatan|banding`; selain itu `null` + `alasan_tidak_bisa`
@@ -1087,3 +1088,24 @@ Status review Sahisnu (28-12-2026): CR-270 **disetujui**.
 - Asumsi 1 **diubah**: level pejabat penetap harus **snapshot** seperti `pejabat_penetap`/`pemutus_keberatan` (FD-17). Dikerjakan
   sebagai **DBV-509** terpisah sesudah merge CR-270: kolom snapshot level di `dis_keputusan`, diisi saat snapshot Tahap 5, baris lama
   di-backfill dari matriks. Sampai DBV-509 masuk, `level_penetap` tetap dibaca dari baris matriks Tahap 4. Tidak menahan MAKE-510.
+
+## CR-405 — `level_penetap` dari snapshot `dis_keputusan` (DBV-509; asumsi 1 CR-270 diubah Sahisnu, 28-12-2026)
+
+Nomor CR mengikuti aturan K-57 (CR tertinggi di semua branch remote + 1; saat dikerjakan CR-404 → CR-405).
+
+- **Skema (DBV-509, ⏳ menunggu review WS-2):** `dis_keputusan.level_penetap` VARCHAR(4) NULL sesudah `pejabat_penetap`, domain CHECK
+  sama dengan `dis_matriks_kewenangan.level`; baris lama di-backfill dari baris matriks Tahap 4 (nilai saat migration). Dokumen:
+  `backend/docs/db-review/DBV-509-keputusan-level-penetap.md`.
+- **Snapshot:** saat Tahap 5 dimulai (`PemeriksaanKeputusan::awali()`), `level_penetap` diisi dari baris matriks Tahap 4 bersama
+  `pejabat_penetap` dan `pemutus_keberatan` (FD-17). Hukuman pengganti (Tahap 6) dan koreksi FD-21 tidak mengubah pejabat penetap,
+  jadi tidak menyalin/memulihkan level.
+- **`GET saya/keputusan`, `GET saya/keputusan/{id}`:** `keputusan.level_penetap` dibaca dari kolom snapshot, bukan dari baris matriks
+  hidup; perubahan level baris matriks sesudah Tahap 5 tidak mengubah kalimat hak upaya keputusan lama. Bentuk DTO tidak berubah.
+- Asumsi 1 CR-270 di atas tergantikan oleh bagian ini (berlaku sesudah DBV-509 disetujui dan digabung).
+
+Asumsi [I] CR-405:
+
+1. Keputusan yang dibuat sebelum DBV-509 memakai level baris matriks Tahap 4 **saat migration dijalankan** (tidak ada riwayat level
+   matriks); modul belum di `main`, jadi belum ada keputusan nyata.
+2. Keputusan tanpa rujukan matriks Tahap 4 (tidak terjadi pada alur normal; pejabat wajib di Tahap 4) → `level_penetap` null →
+   kalimat keberatan dengan tembusan (perilaku sama dengan level non-PPK tanpa jabatan, asumsi 4 CR-270).

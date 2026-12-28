@@ -18,7 +18,7 @@ final class DisKeputusanModel extends BaseAuditableModel
     protected $useTimestamps    = false;
     protected $useAutoIncrement = false;
     protected $allowedFields    = [
-        'id_kasus', 'nomor', 'tanggal', 'hasil', 'pejabat_penetap', 'pemutus_keberatan', 'penandatangan', 'penandatangan_sebagai',
+        'id_kasus', 'nomor', 'tanggal', 'hasil', 'pejabat_penetap', 'level_penetap', 'pemutus_keberatan', 'penandatangan', 'penandatangan_sebagai',
         'id_jenis_hukuman', 'hk_nama', 'hk_dasar', 'hk_untuk', 'hk_tingkat', 'hk_upaya', 'hk_masa_bulan', 'hk_persen_tunkin',
         'hk_blokir_kgb_pangkat', 'hk_blokir_promosi', 'hk_berdampak_keuangan', 'hk_pemberhentian', 'pelanggaran', 'dampak_keuangan',
         'diputus_at', 'updated_at',
