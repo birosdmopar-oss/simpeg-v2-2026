@@ -1032,6 +1032,104 @@ Contoh Nginx §1 memakai `php8.4-fpm` (seri 8.4 ≥ 8.4.27). Server dengan seri 
   **tidak pernah tertulis**, jadi cek §1m selalu "lolos". Selaraskan sebelum go-live: naikkan threshold produksi (mis. ke 5 untuk
   `warning`) atau ubah langkah cek; keputusan TL/infra.
 
+
+### 1p. Modul Disiplin Terintegrasi (MAKE-501..517, PRD `docs/disiplin/PRD_Disiplin.md`)
+
+Modul baru; tidak ada padanan legacy. Rincian modul: `docs/disiplin/README.md`; checklist uji: `docs/disiplin/Checklist_QA_Disiplin.md`.
+
+**1. Migration (urutan versi; semuanya lewat §3a, DB Validator sudah APPROVE).** Jalankan dari release yang ditahan, lalu cek
+`php spark migrate:status` (semua ber-Batch):
+
+| Versi | Kelas | DBV | Isi |
+|---|---|---|---|
+| `2026-12-10-100000` | `CreateDisiplinTerintegrasi` | DBV-501 | tabel `dis_*` |
+| `2026-12-10-100100` | `AlterInboxModulDisiplin` | DBV-501 | CHECK `inbox.modul` + `disiplin` |
+| `2026-12-10-100200` | `SeedMasterDisiplin` | DBV-501 | parameter, jenis hukuman, matriks, kode alasan, jenis dokumen |
+| `2026-12-11-100000` | `AlterDisVerifikasiBenturanNull` | DBV-502 | |
+| `2026-12-14-100000` | `AlterDisPemeriksaanAnalisisDbv503` | DBV-503 | |
+| `2026-12-14-110000` | `AlterDisKetentuanKeputusanDbv504` | DBV-504 | |
+| `2026-12-14-120000` | `AlterDisPolaLainnyaDbv505` | DBV-505 | |
+| `2026-12-15-100000` | `AlterDisUpayaSemulaDbv506` | DBV-506 | |
+| `2026-12-24-100000` | `SeedDisJenisDokumenDbv507` | DBV-507 | seed D6.5, nama D6.2 |
+| `2026-12-24-110000` | `AlterDisKoreksiBatalDbv508` | DBV-508 | |
+| `2026-12-28-100000` | `AlterDisKeputusanLevelPenetapDbv509` | DBV-509 | + backfill `level_penetap` dari matriks |
+| `2026-12-28-110000` | `AlterDisValidasiJenisUsulanDbv510` | DBV-510 | |
+| `2026-12-28-120000` | `SeedDisJenisHukumanKeuanganDbv511` | DBV-511 | seed b1/b2/b3/pb2/pb3 berdampak keuangan (K-45) |
+| `2026-12-28-130000` | `AlterDisKeputusanPenandatanganDefinitifDbv512` | DBV-512 | |
+| `2026-12-28-140000` | `AlterDisPenyampaianAlasanEfektifDbv513` | DBV-513 | |
+
+Versi Disiplin berselang-seling dengan migration `main` (mis. DBV-039..042 bertanggal 17–26 Desember); CI4 menjalankan semua yang
+belum tercatat menurut urutan versi, jadi tidak perlu urutan khusus. Semua `down()` modul ini fail-closed (menolak bila data akan
+terbuang); rollback DB hanya lewat runbook dokumen DBV masing-masing.
+
+**2. DBV-511: baris jenis hukuman yang dilewati.** Seed hanya mengubah baris yang masih bernilai seed DBV-501 (dikenali dari `untuk` +
+`nama`); baris yang nama/nilainya sudah diubah Super Admin dilewati dan dicatat `log_message('warning', 'DBV-511: … dilewati …')`.
+**Catatan:** `Config\Logger::$threshold` produksi = 4 (hanya `error` ke atas, lihat §1o), sehingga baris `warning` itu **tidak
+tertulis** di produksi. Sesudah migrate, periksa langsung:
+
+```sql
+SELECT untuk, nama, berdampak_keuangan, keterangan_keuangan
+FROM dis_jenis_hukuman
+WHERE (untuk = 'PNS'  AND nama IN ('Penurunan jabatan setingkat lebih rendah selama 12 bulan',
+                                   'Pembebasan dari jabatan menjadi pelaksana selama 12 bulan',
+                                   'Pemberhentian dengan hormat tidak atas permintaan sendiri sebagai PNS'))
+   OR (untuk = 'PPPK' AND nama IN ('Pemutusan hubungan perjanjian kerja dengan hormat tidak atas permintaan sendiri',
+                                   'Pemutusan hubungan perjanjian kerja tidak dengan hormat'));
+-- Harapan: 5 baris, berdampak_keuangan = 1 dan teks dampak K-45. Kurang dari 5 baris = nama sudah diubah (dilewati);
+-- berdampak_keuangan = 0 = nilai sudah diubah sebelum migrate. Laporkan ke Biro SDMO untuk disesuaikan lewat Pengaturan.
+```
+
+**3. Job harian `disiplin:harian`** (MAKE-516, pola §1f). Prasyarat: `php spark integrasi:siapkan-akun-sistem` (run nyata memakai
+pelaku akun sistem; belum siap → kode keluar 1 tanpa menulis). Run nyata memegang `GET_LOCK` sendiri; `flock -n` tetap dipasang
+agar dua cron tidak bertumpuk.
+
+| Command | Jadwal (WIB) | Task |
+|---|---|---|
+| `disiplin:harian` | 00:45 setiap hari (usulan; sesudah `layanan:status-harian` 00:30) | MAKE-516, AC-D07.10, AC-D07.19 |
+
+```bash
+# /etc/cron.d/simpeg-v2-disiplin-harian
+45 0 * * * deploy cd /var/www/simpeg-v2/current/backend && flock -n /tmp/simpeg-v2-disiplin-harian.lock php spark disiplin:harian >> /var/www/simpeg-v2/logs/disiplin-harian.log 2>&1
+```
+
+- **Run pertama di lingkungan baru:** `php spark disiplin:harian --dry-run` dan review jumlahnya (blokir yang akan dibuka, N11 Biro
+  Keuangan yang akan dikirim) bersama PIC Disiplin. `--tanggal=YYYY-MM-DD` lampau hanya bersama `--dry-run`; masa depan ditolak.
+- Fungsi: membuka blokir yang `akhir` ≤ hari ini dan mengirim N11 (terlapor + PIC; Biro Keuangan untuk kasus berdampak keuangan saat
+  `tgl_akhir` tercapai, terlepas dari ada/tidaknya blokir). Idempoten: N11 sekali per kasus (penanda di `audit_logs`). Kasus yang
+  `tgl_akhir`-nya sudah lewat sebelum run pertama menerima N11 sekali pada run berikutnya.
+- Kode keluar: `0` sukses; `1` galat/kunci sibuk/akun sistem belum siap/ada kasus gagal; `7` opsi salah. Keluaran hanya jumlah
+  (tanpa NIP/nama). Server UTC: geser jam seperti catatan §1f (`45 17 * * *` atau `CRON_TZ=Asia/Jakarta`).
+
+**4. Konfigurasi (`shared/backend.env`, opsional).**
+
+```ini
+# Alamat kanal WBS Kemenpar di Beranda Disiplin. Bawaan kode: https://wbs.kemenpar.go.id/ (Config\Disiplin::$wbsUrl).
+# Hanya URL https:// yang dikirim ke layar; nilai kosong = tombol nonaktif dengan tooltip.
+# disiplin.wbsUrl = https://wbs.kemenpar.go.id/
+```
+
+**5. Data awal oleh Super Admin (lewat aplikasi, bukan SQL).** Menu Disiplin Terintegrasi › Pengaturan:
+
+1. **Petugas dan peran:** tunjuk minimal satu **PIC Disiplin** dan satu petugas **Biro Keuangan** (pencarian nama/NIP pegawai aktif).
+   Tanpa PIC aktif, notifikasi N03/N08/N11 tidak punya penerima petugas.
+2. **Parameter tenggat:** periksa P02, P03, P04, P05, P07, P08, P09 (nilai awal seed: 3, 5, 5, 3, 14, 10 HK, P09 = 20). P05 dan P08
+   kebijakan internal.
+3. **Matriks kewenangan:** isi pejabat penetap ↔ pemutus keberatan (Biro Hukum, K-2) dan level (`ppk|jptm|jptp|adm|pgw|dir`); seed
+   hanya memuat baris PPK.
+4. **Jenis hukuman:** petakan setiap jenis ke master `jenis_hukdis` SIMPEG (K-28); tanpa pemetaan, Tahap 7 menolak menulis riwayat
+   hukdis. Periksa hasil DBV-511 (langkah 2).
+5. Pastikan Master Hari Libur tahun berjalan terisi (status 1) — tenggat dan tanggal efektif dihitung dalam hari kerja.
+
+**6. Verifikasi pasca-deploy (smoke test, data uji fiktif lalu dihapus/diarsipkan sesuai kebijakan).**
+
+1. `php spark migrate:status` tanpa `---`; query langkah 2 menghasilkan 5 baris sesuai K-45.
+2. Akun PIC: menu grup "Disiplin Terintegrasi" tampil (Tugas Saya pertama); akun pegawai biasa: Beranda Disiplin pertama, tombol
+   "Buka WBS Kemenpar" aktif; akun Biro Keuangan: Kasus Berdampak Keuangan pertama; Super Admin: Pengaturan dan Jejak Audit.
+3. PIC: Registrasi Temuan (terlapor uji) → unggah D1.2/D1.3 → selesaikan Tahap 1 → kasus tampil di Daftar Kasus dengan tenggat.
+4. `php spark disiplin:harian --dry-run` → kode keluar 0, keluaran hanya jumlah.
+5. Jejak Audit (Super Admin) memuat entri `dis_*` dari langkah 3; tidak ada baris `ERROR` modul Disiplin di `writable/logs`.
+6. Pasang cron (langkah 3) sesudah smoke test lolos.
+
 ## 2. Cara push (operator deploy)
 
 Satu kali: tambahkan remote ke bare repo server dev.
