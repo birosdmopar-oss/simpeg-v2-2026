@@ -335,11 +335,14 @@ final class IrisanEmpatDisiplinTest extends DatabaseTestCase
     {
         $hariIni = $this->hariIni();
         $aktif   = $this->kasus(['tahap' => 9, 'keadaan' => 'selesai']);
-        $this->keputusan($aktif, 'terbukti', 'berat');
+        $this->keputusan($aktif, 'terbukti', 'berat', false, 12);
+        $this->db->table('dis_penyampaian')->insert(['id_kasus' => $aktif, 'fase' => 'selesai', 'tgl_efektif' => $this->geser($hariIni, -10), 'tgl_akhir' => $hariIni]);
         $this->db->table('dis_blokir')->insert(['id_kasus' => $aktif, 'nip' => $this->terlapor, 'jenis' => 'promosi', 'mulai' => $this->geser($hariIni, -10), 'akhir' => $hariIni]);
 
         $lain = $this->buatPegawai(['nama' => 'Pegawai Blokir Berakhir', 'id_jenis_pegawai' => 1]);
         $lalu = $this->kasus(['tahap' => 9, 'keadaan' => 'selesai', 'nip_terlapor' => $lain]);
+        $this->keputusan($lalu, 'terbukti', 'berat', false, 12);
+        $this->db->table('dis_penyampaian')->insert(['id_kasus' => $lalu, 'fase' => 'selesai', 'tgl_efektif' => $this->geser($hariIni, -30), 'tgl_akhir' => $this->geser($hariIni, -1)]);
         $this->db->table('dis_blokir')->insert(['id_kasus' => $lalu, 'nip' => $lain, 'jenis' => 'promosi', 'mulai' => $this->geser($hariIni, -30), 'akhir' => $this->geser($hariIni, -1)]);
 
         $v = $this->data($this->sebagai($this->pic, 'validasi?nip=' . $this->terlapor . '&jenis=promosi'));
@@ -374,7 +377,10 @@ final class IrisanEmpatDisiplinTest extends DatabaseTestCase
         $pb->assertStatus(201);
         $pbData = $this->data($pb);
         $this->assertSame(['penugasan_berisiko', 'memenuhi', 'dapat_diproses_dengan_catatan'], [$pbData['jenis'], $pbData['hasil'], $pbData['validasi']['hasil']]);
+        $this->assertStringStartsWith('Peringatan: sedang menjalani hukuman disiplin (', (string) $pbData['alasan'], 'asumsi 13 MAKE-510: awalan "Peringatan: "');
         $this->assertStringContainsString($this->nomor($aktif), (string) $pbData['alasan']);
+        $this->assertSame($pbData['alasan'], $this->db->table('dis_validasi')->where('id_validasi', $pbData['id'])->get()->getRow('alasan'));
+        $this->assertStringStartsWith('Sedang menjalani', (string) $catat['alasan'], 'promosi diblokir: alasan tanpa awalan peringatan');
         $this->assertSame('penugasan_berisiko', $this->db->table('dis_validasi')->where('id_validasi', $pbData['id'])->get()->getRow('jenis_usulan'));
         $bersih = $this->data($this->sebagai($this->pic, 'validasi', 'post', ['nip' => $lain, 'jenis' => 'penugasan_berisiko']));
         $this->assertSame(['memenuhi', null], [$bersih['hasil'], $bersih['alasan']]);
@@ -383,6 +389,67 @@ final class IrisanEmpatDisiplinTest extends DatabaseTestCase
         $this->harapGalat($this->sebagai($this->pic, 'validasi?nip=12ab&jenis=promosi'), 422, 'nip');
         $this->harapGalat($this->sebagai($this->pic, 'validasi?nip=999999999999999999&jenis=promosi'), 404, null);
         $this->harapGalat($this->sebagai($this->keuangan, 'validasi?nip=' . $lain . '&jenis=promosi'), 403, null, 'bukan_petugas_aktif');
+    }
+
+    /**
+     * CR-408 (asumsi 12 MAKE-510 diubah Sahisnu 28-12-2026): peringatan penugasan berisiko untuk setiap hukuman yang masanya sedang
+     * berjalan (efektif ≤ hari ini ≤ akhir), tidak bergantung pada blokir promosi; hukuman tanpa masa, masa yang berakhir kemarin, kasus
+     * dibatalkan lewat koreksi, dan putusan mencabut tidak memunculkan peringatan; promosi/mutasi tetap hanya blokir promosi (SK E.2.b).
+     */
+    public function testPenugasanBerisikoPeringatanUntukSetiapHukumanYangMasanyaBerjalan(): void
+    {
+        $hariIni = $this->hariIni();
+        $hukuman = function (string $nip, ?string $tingkat, ?int $masa, string $efektif, ?string $akhir, array $kasus = []): int {
+            $id = $this->kasus(array_merge(['tahap' => 9, 'keadaan' => 'selesai', 'nip_terlapor' => $nip], $kasus));
+            $this->keputusan($id, 'terbukti', $tingkat, false, $masa);
+            $this->db->table('dis_penyampaian')->insert(['id_kasus' => $id, 'fase' => 'selesai', 'tgl_efektif' => $efektif, 'tgl_akhir' => $akhir]);
+
+            return $id;
+        };
+        $periksa = fn (string $nip, string $jenis): array => $this->data($this->sebagai($this->pic, 'validasi?nip=' . $nip . '&jenis=' . $jenis));
+
+        // Hukuman sedang yang masanya berjalan, hanya blokir KGB/pangkat (tanpa blokir promosi) → peringatan; promosi/mutasi tetap dapat diproses.
+        $sedang  = $this->buatPegawai(['nama' => 'Pegawai Hukuman Sedang', 'id_jenis_pegawai' => 1]);
+        $kSedang = $hukuman($sedang, 'sedang', 12, $this->geser($hariIni, -5), $this->geser($hariIni, 360));
+        $this->db->table('dis_blokir')->insert(['id_kasus' => $kSedang, 'nip' => $sedang, 'jenis' => 'kgb_pangkat', 'mulai' => $this->geser($hariIni, -5), 'akhir' => $this->geser($hariIni, 360)]);
+        $pb = $periksa($sedang, 'penugasan_berisiko');
+        $this->assertSame(['dapat_diproses_dengan_catatan', 'peringatan', 'SK D.2'], [$pb['hasil'], $pb['butir'][0]['status'], $pb['butir'][0]['dasar']]);
+        $this->assertSame([$this->nomor($kSedang)], array_column($pb['butir'][0]['rincian'], 'nomor_kasus'));
+        $this->assertSame([$this->geser($hariIni, 360)], array_column($pb['butir'][0]['rincian'], 'akhir'));
+        $this->assertCount(1, $pb['peringatan']);
+        foreach (['promosi', 'mutasi'] as $jenis) {
+            $this->assertSame(['dapat_diproses', 'tidak_ada', []], [$periksa($sedang, $jenis)['hasil'], $periksa($sedang, $jenis)['butir'][0]['status'], $periksa($sedang, $jenis)['peringatan']], $jenis . ': hanya blokir promosi (SK E.2.b)');
+        }
+
+        // Hari terakhir masa (akhir = hari ini) masih berjalan; mulai hari ini juga berjalan.
+        $batas = $this->buatPegawai(['nama' => 'Pegawai Batas Masa', 'id_jenis_pegawai' => 1]);
+        $hukuman($batas, 'sedang', 12, $hariIni, $this->geser($hariIni, 365));
+        $this->assertSame('dapat_diproses_dengan_catatan', $periksa($batas, 'penugasan_berisiko')['hasil'], 'efektif = hari ini');
+
+        // Teguran (tanpa masa, tgl_akhir NULL) → tanpa peringatan.
+        $teguran = $this->buatPegawai(['nama' => 'Pegawai Teguran', 'id_jenis_pegawai' => 1]);
+        $hukuman($teguran, 'ringan', null, $this->geser($hariIni, -3), null);
+        $this->assertSame(['dapat_diproses', 'tidak_ada', []], [$periksa($teguran, 'penugasan_berisiko')['hasil'], $periksa($teguran, 'penugasan_berisiko')['butir'][0]['status'], $periksa($teguran, 'penugasan_berisiko')['peringatan']]);
+
+        // Masa berakhir kemarin, efektif besok, kasus dibatalkan lewat koreksi, putusan mencabut → tanpa peringatan.
+        $selesai = $this->buatPegawai(['nama' => 'Pegawai Masa Berakhir', 'id_jenis_pegawai' => 1]);
+        $hukuman($selesai, 'sedang', 12, $this->geser($hariIni, -366), $this->geser($hariIni, -1));
+        $hukuman($selesai, 'sedang', 12, $this->geser($hariIni, 1), $this->geser($hariIni, 366));
+        $hukuman($selesai, 'berat', 12, $this->geser($hariIni, -5), $this->geser($hariIni, 360), ['dibatalkan' => 1]);
+        $dicabut = $hukuman($selesai, 'berat', 12, $this->geser($hariIni, -5), $this->geser($hariIni, 360));
+        $this->upaya($dicabut, 'mencabut');
+        $this->assertSame('dapat_diproses', $periksa($selesai, 'penugasan_berisiko')['hasil']);
+
+        // Putusan lain (memperkuat) tetap dihitung.
+        $kuat = $this->buatPegawai(['nama' => 'Pegawai Putusan Memperkuat', 'id_jenis_pegawai' => 1]);
+        $this->upaya($hukuman($kuat, 'sedang', 12, $this->geser($hariIni, -5), $this->geser($hariIni, 360)), 'memperkuat');
+        $this->assertSame('dapat_diproses_dengan_catatan', $periksa($kuat, 'penugasan_berisiko')['hasil']);
+
+        // POST: alasan berawalan "Peringatan: " (asumsi 13 MAKE-510); tanpa peringatan → alasan NULL.
+        $catat = $this->data($this->sebagai($this->pic, 'validasi', 'post', ['nip' => $sedang, 'jenis' => 'penugasan_berisiko']));
+        $this->assertSame('memenuhi', $catat['hasil']);
+        $this->assertSame('Peringatan: sedang menjalani hukuman disiplin (' . $this->nomor($kSedang) . ').', $catat['alasan']);
+        $this->assertSame([null, 'memenuhi'], [$this->data($this->sebagai($this->pic, 'validasi', 'post', ['nip' => $teguran, 'jenis' => 'penugasan_berisiko']))['alasan'], 'memenuhi']);
     }
 
     // -------------------------------------------------------------------- Kasus Berdampak Keuangan (AC-D09.13)
