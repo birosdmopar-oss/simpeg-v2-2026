@@ -11,7 +11,7 @@ use Throwable;
 /**
  * Job harian modul Disiplin `php spark disiplin:harian` (ADR-037, FD-14, AC-D07.10; MAKE-516): buka blokir yang masa hukumannya
  * berakhir (`akhir` ≤ tanggal) dan kirim N11 sekali per kasus yang blokirnya dibuka pada run itu (tipe 3 ke terlapor, tipe 4 ke
- * PIC aktif). Idempoten: baris yang sudah dibuka tidak disentuh, jadi N11 tidak terkirim dua kali. Satu transaksi per kasus;
+ * PIC aktif; CR-410: juga tipe 4 ke Biro Keuangan bila kasus berdampak keuangan). Idempoten: baris yang sudah dibuka tidak disentuh, jadi N11 tidak terkirim dua kali. Satu transaksi per kasus;
  * kasus yang gagal dihitung dan tidak menghentikan kasus lain. Run nyata dilindungi `GET_LOCK` (tunggu 0); dry-run tidak menulis,
  * tidak mengirim, dan tidak mengunci. Keluaran hanya jumlah (tanpa NIP/nama).
  */
@@ -131,6 +131,21 @@ final class HarianDisiplin extends LayananDisiplin
             'Masa hukuman kasus ' . $k['nomor'] . ' berakhir; blokir layanan dibuka otomatis.',
             '/disiplin/kasus/' . $idKasus,
         );
+
+        // CR-410 (butir C): N11 juga ke Biro Keuangan untuk kasus berdampak keuangan (isian per kasus Tahap 5, snapshot keputusan).
+        $berdampak = $this->db->table('dis_keputusan')->select('hk_berdampak_keuangan')->where('id_kasus', $idKasus)->get()->getRow('hk_berdampak_keuangan');
+
+        if ((int) ($berdampak ?? 0) === 1) {
+            $notif->kirim(
+                $idKasus,
+                (int) $k['tahap'],
+                NotifikasiDisiplin::TIPE_TEMBUSAN,
+                PetugasDisiplin::nipAktif($this->db, $this->config->rolePetugas, 'keuangan'),
+                'Masa hukuman ' . $k['nomor'] . ' berakhir',
+                'Masa hukuman kasus ' . $k['nomor'] . ' berakhir; akhiri potongan/penyesuaian gaji atau tunjangan sesuai periode keputusan.',
+                '/disiplin/kasus/' . $idKasus,
+            );
+        }
 
         return count($rows);
     }

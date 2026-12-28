@@ -557,6 +557,33 @@ final class IrisanEmpatDisiplinTest extends DatabaseTestCase
         $this->harapGalat($this->sebagai($this->pic, 'keuangan'), 403, null, 'bukan_petugas_aktif');
     }
 
+    /**
+     * CR-410 (butir B): istilah status Biro Keuangan dari atribut jenis — persen tunkin > 0 → potongan; bermasa tanpa persen →
+     * penyesuaian; KPI `potongan_berjalan` ("Potongan/penyesuaian berjalan") menghitung keduanya.
+     */
+    public function testCr410StatusPenyesuaianBerjalanDanKpiGabungan(): void
+    {
+        $hariIni = $this->hariIni();
+        $bulan   = substr($hariIni, 0, 7);
+        $buat    = function (bool $persen, int $masa) use ($hariIni, $bulan): int {
+            $id = $this->kasus(['tahap' => 9, 'keadaan' => 'selesai']);
+            $this->keputusan($id, 'terbukti', 'berat', true, $masa);
+            $this->db->table('dis_keputusan')->where('id_kasus', $id)->update(['hk_persen_tunkin' => $persen ? 25 : null]);
+            $this->db->table('dis_penyampaian')->insert(['id_kasus' => $id, 'fase' => 'selesai', 'tgl_efektif' => $hariIni]);
+            $this->db->table('dis_eksekusi')->insert(['id_kasus' => $id, 'periode_seharusnya' => $bulan]);
+
+            return $id;
+        };
+        $potong   = $buat(true, 6);
+        $sesuai   = $buat(false, 12);
+        $berhenti = $buat(false, 0);
+
+        $res    = $this->data($this->sebagai($this->keuangan, 'keuangan'));
+        $status = array_column($res['items'], 'status_label', 'id');
+        $this->assertSame(['Potongan berjalan', 'Penyesuaian berjalan', 'Gaji dan tunjangan dihentikan'], [$status[$potong], $status[$sesuai], $status[$berhenti]]);
+        $this->assertSame(2, $res['kpi']['potongan_berjalan'], 'KPI potongan/penyesuaian berjalan');
+    }
+
     // -------------------------------------------------------------------- Jejak Audit (AC-D09.6)
 
     public function testJejakAuditHanyaSuperAdminEntitasDisDanRingkas(): void
