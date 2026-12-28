@@ -64,6 +64,9 @@ final class StatistikDisiplin extends LayananDisiplin
 
     private const BATAS_ID = 500;
 
+    /** Batas penyamaran keluaran anonim: angka 0–4 → "<5"; persen/median dari < 5 → "—" (FD-24, asumsi 6 MAKE-510). */
+    private const BATAS_ANONIM = 5;
+
     // ------------------------------------------------------------------ Dashboard
 
     /**
@@ -100,26 +103,12 @@ final class StatistikDisiplin extends LayananDisiplin
             $unit = (int) $p->string('unit');
         }
 
+        if (! $pic) {
+            return ['jenis' => 'anonim', 'periode' => $periode->dto()] + $this->ringkasAnonim($periode);
+        }
+
         $kasus = $this->kasus($periode, $unit);
         $d     = $this->muat(array_keys($kasus));
-
-        if (! $pic) {
-            $tingkat = $this->hitungTingkat($kasus, $d);
-
-            return [
-                'jenis'                 => 'anonim',
-                'periode'               => $periode->dto(),
-                'teregistrasi'          => KeputusanSaya::samar(count($kasus)),
-                'selesai'               => KeputusanSaya::samar(count(array_filter($kasus, static fn (array $k): bool => $k['keadaan'] === 'selesai'))),
-                'keputusan_ditetapkan'  => KeputusanSaya::samar($tingkat['total']),
-                'keputusan_per_tingkat' => [
-                    'ringan'         => KeputusanSaya::samar($tingkat['ringan']),
-                    'sedang'         => KeputusanSaya::samar($tingkat['sedang']),
-                    'berat'          => KeputusanSaya::samar($tingkat['berat']),
-                    'tidak_terbukti' => KeputusanSaya::samar($tingkat['tidak_terbukti']),
-                ],
-            ];
-        }
 
         $pilihan = $this->pilihanUnit();
         $pola    = self::pola($kasus, $d);
@@ -140,6 +129,45 @@ final class StatistikDisiplin extends LayananDisiplin
             'upaya_administratif' => self::upaya($d['upaya']),
             'kepatuhan_eksekusi'  => $this->kepatuhan($kasus, $d),
         ];
+    }
+
+    /**
+     * Ringkasan anonim menurut tanggal registrasi, satu sumber untuk dashboard G/K dan Beranda Disiplin (`saya/beranda`), dengan cakupan
+     * sama = semua jalur (asumsi 2 MAKE-510 diubah Sahisnu 28-12-2026). Angka 0–4 → "<5" (FD-24).
+     *
+     * @return array{teregistrasi: string, selesai: string, keputusan_ditetapkan: string, keputusan_per_tingkat: array{ringan: string, sedang: string, berat: string, tidak_terbukti: string}}
+     */
+    public function ringkasAnonim(PeriodeDisiplin $periode): array
+    {
+        $kasus   = $this->kasus($periode, null);
+        $d       = $this->muat(array_keys($kasus));
+        $tingkat = $this->hitungTingkat($kasus, $d);
+
+        return [
+            'teregistrasi'          => KeputusanSaya::samar(count($kasus)),
+            'selesai'               => KeputusanSaya::samar(count(array_filter($kasus, static fn (array $k): bool => $k['keadaan'] === 'selesai'))),
+            'keputusan_ditetapkan'  => KeputusanSaya::samar($tingkat['total']),
+            'keputusan_per_tingkat' => [
+                'ringan'         => KeputusanSaya::samar($tingkat['ringan']),
+                'sedang'         => KeputusanSaya::samar($tingkat['sedang']),
+                'berat'          => KeputusanSaya::samar($tingkat['berat']),
+                'tidak_terbukti' => KeputusanSaya::samar($tingkat['tidak_terbukti']),
+            ],
+        ];
+    }
+
+    /**
+     * Persen untuk keluaran anonim: "—" bila penyebut < 5 atau belum ada (asumsi 6 MAKE-510 diubah Sahisnu 28-12-2026).
+     */
+    public static function persenAnonim(?int $persen, int $penyebut): string
+    {
+        return $persen === null || $penyebut < self::BATAS_ANONIM ? '—' : $persen . '%';
+    }
+
+    /** Median untuk keluaran anonim: "—" bila dihitung dari < 5 kasus (asumsi 6 MAKE-510). */
+    public static function medianAnonim(?int $median, int $jumlah, string $satuan): string
+    {
+        return $median === null || $jumlah < self::BATAS_ANONIM ? '—' : $median . ' ' . $satuan;
     }
 
     // ------------------------------------------------------------------ Laporan anonim (SK F.6)
@@ -172,8 +200,8 @@ final class StatistikDisiplin extends LayananDisiplin
                 ['kode' => 'teregistrasi', 'label' => 'Kasus teregistrasi', 'nilai' => $s(count($reg)), 'definisi' => 'Pengaduan dan temuan yang mendapat nomor kasus'],
                 ['kode' => 'selesai', 'label' => 'Kasus selesai', 'nilai' => $s(count(array_filter($reg, static fn (array $k): bool => $k['keadaan'] === 'selesai'))), 'definisi' => 'Kasus teregistrasi pada periode ini yang berstatus selesai'],
                 ['kode' => 'keputusan_per_tingkat', 'label' => 'Keputusan ringan / sedang / berat / tidak terbukti', 'nilai' => implode(' / ', array_map($s, [$tingkat['ringan'], $tingkat['sedang'], $tingkat['berat'], $tingkat['tidak_terbukti']])), 'definisi' => 'Menurut tanggal penetapan keputusan'],
-                ['kode' => 'tepat_waktu', 'label' => 'Tahap selesai tepat waktu', 'nilai' => $tepat['persen'] === null ? '—' : $tepat['persen'] . '%', 'definisi' => 'Tahap yang selesai dalam batas parameter'],
-                ['kode' => 'median_keputusan', 'label' => 'Median registrasi → keputusan', 'nilai' => $tepat['median_hari_kerja'] === null ? '—' : $tepat['median_hari_kerja'] . ' hari kerja', 'definisi' => 'Dihitung dari tanggal registrasi ke tanggal keputusan'],
+                ['kode' => 'tepat_waktu', 'label' => 'Tahap selesai tepat waktu', 'nilai' => self::persenAnonim($tepat['persen'], $tepat['tahap_selesai']), 'definisi' => 'Tahap yang selesai dalam batas parameter'],
+                ['kode' => 'median_keputusan', 'label' => 'Median registrasi → keputusan', 'nilai' => self::medianAnonim($tepat['median_hari_kerja'], $tepat['median_dari'], 'hari kerja'), 'definisi' => 'Dihitung dari tanggal registrasi ke tanggal keputusan'],
                 ['kode' => 'upaya_diajukan', 'label' => 'Keberatan/banding diajukan', 'nilai' => $s(count($upaya)), 'definisi' => 'Terhadap keputusan yang disampaikan'],
             ],
         ];
@@ -194,7 +222,7 @@ final class StatistikDisiplin extends LayananDisiplin
         $judul   = 'Statistik Anonim Penanganan Disiplin';
         $baris   = array_map(static fn (array $i): array => [$i['label'], $i['nilai'], $i['definisi']], $lap['indikator']);
         $nama    = 'laporan-anonim-disiplin-' . $lap['periode']['kode'] . '.' . $format;
-        $catatan = 'Angka di bawah 5 ditampilkan sebagai "<5". Kasus dihitung menurut tanggal registrasi; keputusan menurut tanggal penetapan; '
+        $catatan = 'Angka di bawah 5 ditampilkan sebagai "<5"; persen dan median yang dihitung dari kurang dari 5 ditampilkan "—". Kasus dihitung menurut tanggal registrasi; keputusan menurut tanggal penetapan; '
             . 'tahap menurut tanggal selesai (SK Sesmen 116/2026 Lampiran huruf F angka 6).';
 
         $hasil = $this->berkas($format, $judul, $lap['periode']['label'], ['Indikator', 'Nilai', 'Definisi'], $baris, $catatan, $nama, $akses);
@@ -602,7 +630,7 @@ final class StatistikDisiplin extends LayananDisiplin
      * @param array<int, array<string, mixed>> $kasus
      * @param array<string, mixed>             $d
      *
-     * @return array{tahap_selesai: int, tepat_waktu: int, persen: int|null, median_hari_kerja: int|null}
+     * @return array{tahap_selesai: int, tepat_waktu: int, persen: int|null, median_hari_kerja: int|null, median_dari: int}
      */
     private function ketepatan(array $kasus, array $d, ?PeriodeDisiplin $periode): array
     {
@@ -642,6 +670,7 @@ final class StatistikDisiplin extends LayananDisiplin
             'tepat_waktu'       => $tepat,
             'persen'            => $selesai === 0 ? null : (int) round($tepat / $selesai * 100),
             'median_hari_kerja' => $median,
+            'median_dari'       => count($pasangan),
         ];
     }
 

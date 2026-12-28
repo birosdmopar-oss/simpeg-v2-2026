@@ -14,10 +14,13 @@ use App\Models\Disiplin\DisValidasiModel;
  * Validasi Promosi/Mutasi (SK Sesmen 116/2026 Lampiran huruf E angka 2; PRD §7.9, AC-D09.5, K-13 = C; [P `vValidasi()`]). Kontrak:
  * README bagian MAKE-510.
  *
- * - Butir (1) status hukuman: blokir `promosi` aktif (belum dibuka, mulai ≤ hari ini ≤ akhir, WIB) → tidak dapat diproses; blokir yang
- *   berakhir kemarin tidak menghalangi walau job harian belum membukanya. (2) Pembelajaran Integritas: "Data belum tersedia", tidak
- *   memblokir (K-13 = C). (3) Persyaratan integritas lain: teks tetap.
- * - Pemberitahuan kepada pegawai (SK E.2.f) dikembalikan sebagai teks untuk PIC; modul tidak mengirim notifikasi [I].
+ * - Butir (1) status hukuman: blokir `promosi` aktif (belum dibuka, mulai ≤ hari ini ≤ akhir, WIB). Untuk usulan **promosi dan mutasi**
+ *   → tidak dapat diproses (SK E.2.b); blokir yang berakhir kemarin tidak menghalangi walau job harian belum membukanya. Untuk
+ *   **penugasan berisiko** blokir aktif hanya peringatan sebagai bahan pertimbangan (SK D.2): hasil `dapat_diproses_dengan_catatan` +
+ *   `peringatan[]`, usulan tetap dapat diproses dengan catatan PIC (asumsi 7b MAKE-510 diubah Sahisnu 28-12-2026). (2) Pembelajaran
+ *   Integritas: "Data belum tersedia", tidak memblokir (K-13 = C). (3) Persyaratan integritas lain: teks tetap.
+ * - Pemberitahuan kepada pegawai (SK E.2.f) untuk usulan yang tidak dapat diproses dikembalikan sebagai teks untuk PIC; notifikasi
+ *   otomatis kepada terlapor saat blokir mulai berlaku dikirim modul (N10, `PenyampaianPenutupan::teksPemblokiran()`).
  * - `POST validasi` menyimpan hasil yang dihitung ulang di server ke `dis_validasi` (model beraudit). `penugasan_berisiko` belum dapat
  *   disimpan (CHECK DBV-501 hanya promosi/mutasi).
  */
@@ -31,6 +34,9 @@ final class ValidasiDisiplin extends LayananDisiplin
 
     /** Jenis yang dapat disimpan ke `dis_validasi.jenis_usulan` (CHECK DBV-501). */
     public const JENIS_SIMPAN = ['promosi', 'mutasi'];
+
+    /** Jenis usulan yang diblokir oleh hukuman disiplin aktif (SK E.2.b); jenis lain = peringatan (SK D.2). */
+    public const JENIS_DIBLOKIR = ['promosi', 'mutasi'];
 
     public const CATATAN = 'Pemblokiran adalah kontrol kelayakan administratif (SK E.2.c) dan hanya berlaku sepanjang ada dasarnya dalam '
         . 'ketentuan manajemen ASN dan kebijakan internal (SK E.2.b).';
@@ -73,8 +79,8 @@ final class ValidasiDisiplin extends LayananDisiplin
             throw ValidationException::forField('jenis', 'Hasil validasi penugasan berisiko belum dapat dicatat.');
         }
 
-        $memenuhi = $hasil['hasil'] === 'dapat_diproses';
-        $alasan   = $memenuhi || $sebab === null ? null : mb_substr(ucfirst($sebab) . '.', 0, self::MAKS_ALASAN);
+        $memenuhi = $hasil['hasil'] !== 'tidak_dapat_diproses';
+        $alasan   = $sebab === null ? null : mb_substr(ucfirst($sebab) . '.', 0, self::MAKS_ALASAN);
         $now      = self::sekarang();
         $id       = (int) (new DisValidasiModel($this->db))->insert([
             'nip'          => $nip,
@@ -128,9 +134,16 @@ final class ValidasiDisiplin extends LayananDisiplin
             ->where('b.nip', $nip)->where('b.jenis', 'promosi')->where('b.dibuka_at', null)
             ->where('b.mulai <=', $hariIni)->where('b.akhir >=', $hariIni)->orderBy('b.akhir', 'DESC')->get()->getResultArray();
 
-        $rincian = array_map(static fn (array $r): array => ['nomor_kasus' => (string) $r['nomor'], 'hukuman' => $r['hk_nama'], 'akhir' => (string) $r['akhir']], $blokir);
-        $diblok  = $rincian !== [];
-        $sebab   = $diblok ? 'sedang menjalani hukuman disiplin (' . implode(', ', array_column($rincian, 'nomor_kasus')) . ')' : null;
+        $rincian    = array_map(static fn (array $r): array => ['nomor_kasus' => (string) $r['nomor'], 'hukuman' => $r['hk_nama'], 'akhir' => (string) $r['akhir']], $blokir);
+        $menjalani  = $rincian !== [];
+        $diblok     = $menjalani && in_array($jenis, self::JENIS_DIBLOKIR, true);
+        $peringatan = $menjalani && ! $diblok;
+        $sebab      = $menjalani ? 'sedang menjalani hukuman disiplin (' . implode(', ', array_column($rincian, 'nomor_kasus')) . ')' : null;
+        $hasil      = match (true) {
+            $diblok     => 'tidak_dapat_diproses',
+            $peringatan => 'dapat_diproses_dengan_catatan',
+            default     => 'dapat_diproses',
+        };
 
         return [[
             'pegawai' => [
@@ -140,13 +153,16 @@ final class ValidasiDisiplin extends LayananDisiplin
                 'unit'    => self::kosongNull($peg['unit']),
             ],
             'jenis' => $jenis,
-            'hasil' => $diblok ? 'tidak_dapat_diproses' : 'dapat_diproses',
+            'hasil' => $hasil,
             'butir' => [
-                ['kode' => 'status_hukuman', 'label' => 'Status hukuman', 'status' => $diblok ? 'diblokir' : 'tidak_ada', 'rincian' => $rincian, 'dasar' => $diblok ? 'SK E.2.b' : 'SK E.2.a'],
+                ['kode' => 'status_hukuman', 'label' => 'Status hukuman', 'status' => $diblok ? 'diblokir' : ($peringatan ? 'peringatan' : 'tidak_ada'), 'rincian' => $rincian, 'dasar' => $diblok ? 'SK E.2.b' : ($peringatan ? 'SK D.2' : 'SK E.2.a')],
                 ['kode' => 'pembelajaran_integritas', 'label' => 'Kelulusan Pembelajaran Integritas', 'status' => 'data_belum_tersedia', 'rincian' => [], 'dasar' => 'SK E.2.a'],
                 ['kode' => 'integritas_lain', 'label' => 'Persyaratan integritas lain', 'status' => 'kebijakan_internal', 'rincian' => [], 'dasar' => 'SK E.2.b'],
             ],
-            'pemberitahuan' => $sebab === null ? null : 'Usulan ' . mb_strtolower(self::JENIS[$jenis]) . ' belum dapat diproses karena ' . $sebab
+            'peringatan' => $peringatan
+                ? ['Pegawai ' . $sebab . '. Pertimbangkan sebagai bahan penilaian risiko penugasan (SK D.2); usulan tetap dapat diproses dengan catatan PIC.']
+                : [],
+            'pemberitahuan' => ! $diblok ? null : 'Usulan ' . mb_strtolower(self::JENIS[$jenis]) . ' belum dapat diproses karena ' . $sebab
                 . '. Pemblokiran dibuka otomatis setelah masa hukuman berakhir atau keputusan dibatalkan (SK E.2.d, E.2.g). Bila data keliru, '
                 . 'ajukan koreksi data.',
             'catatan' => self::CATATAN,

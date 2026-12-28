@@ -7,6 +7,7 @@ namespace App\Libraries\Disiplin;
 use App\Exceptions\ValidationException;
 use App\Libraries\Auth\AuthContext;
 use App\Libraries\Kepegawaian\Kalkulasi\HukumanDisiplin;
+use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use App\Libraries\Kepegawaian\Riwayat\Definisi\Hukdis;
 use App\Models\Disiplin\DisBlokirModel;
 use App\Models\Disiplin\DisEksekusiModel;
@@ -120,6 +121,12 @@ final class PenyampaianPenutupan extends LayananDisiplin
     private const CEK_PULIH = ['cek_dokumen', 'cek_pemulihan_nama_baik'];
 
     private const BLOKIR = ['kgb_pangkat' => 'hk_blokir_kgb_pangkat', 'promosi' => 'hk_blokir_promosi'];
+
+    /** Label layanan per jenis blokir untuk pesan N10 (SK E.2.f). */
+    public const LABEL_BLOKIR = ['kgb_pangkat' => 'KGB/kenaikan pangkat', 'promosi' => 'promosi/mutasi'];
+
+    /** Panjang kolom `inbox_msg.isi`. */
+    private const MAKS_ISI_NOTIF = 500;
 
     /** `inbox_msg.tipe`. */
     private const TIPE_KEPUTUSAN = 2;
@@ -676,7 +683,7 @@ final class PenyampaianPenutupan extends LayananDisiplin
                     continue;
                 }
 
-                $layanan[] = $jenis === 'kgb_pangkat' ? 'KGB/kenaikan pangkat' : 'promosi/mutasi';
+                $layanan[] = self::LABEL_BLOKIR[$jenis];
 
                 if ($this->db->table('dis_blokir')->where('id_kasus', $id)->where('jenis', $jenis)->countAllResults() === 0) {
                     $blokir->insert(['id_kasus' => $id, 'nip' => $k['nip_terlapor'], 'jenis' => $jenis, 'mulai' => $efektif, 'akhir' => $akhir]);
@@ -684,9 +691,7 @@ final class PenyampaianPenutupan extends LayananDisiplin
             }
         }
 
-        $isi = 'Hukuman disiplin berlaku mulai ' . $efektif . ($akhir === null ? '' : ' sampai ' . $akhir)
-            . ($layanan === [] ? '' : '; layanan diblokir: ' . implode(', ', $layanan) . ', dibuka otomatis saat masa berakhir')
-            . '; dasar keputusan ' . $kp['nomor'] . '. Koreksi diajukan melalui menu Keputusan Saya.';
+        $isi = self::teksPemblokiran($kp, $efektif, $akhir, $layanan);
         $this->kirim($k, self::TIPE_KEPUTUSAN, [$nip], 'Tanggal efektif hukuman disiplin', $isi, self::URL_TERLAPOR);
 
         if ((int) $kp['hk_berdampak_keuangan'] === 1) {
@@ -694,6 +699,41 @@ final class PenyampaianPenutupan extends LayananDisiplin
         }
 
         return 7;
+    }
+
+    /**
+     * Pesan N10 untuk terlapor saat hukuman dan pemblokiran mulai berlaku (SK Sesmen 116/2026 Lampiran huruf E angka 2 huruf f; asumsi
+     * 7c MAKE-510): dasar pemblokiran (jenis hukuman + dasar + nomor keputusan), tanggal mulai, jangka waktu/kondisi berakhir, dan
+     * mekanisme koreksi data (menu Koreksi Data). Dipakai juga sesudah koreksi `ubah`/`tanggal` (`KoreksiKasus`). Panjang ≤ 500
+     * karakter (`inbox_msg.isi`): bila lebih, teks dasar hukum dipendekkan lebih dulu.
+     *
+     * @param array<string, mixed> $kp      baris `dis_keputusan`
+     * @param list<string>         $layanan label layanan yang diblokir (kosong = tanpa pemblokiran)
+     */
+    public static function teksPemblokiran(array $kp, string $mulai, ?string $akhir, array $layanan, string $awalan = ''): string
+    {
+        $tgl     = static fn (string $t): string => TanggalBisnis::formatIndonesia($t);
+        $nama    = is_string($kp['hk_nama'] ?? null) && trim($kp['hk_nama']) !== '' ? trim($kp['hk_nama']) : 'hukuman disiplin';
+        $nomor   = is_string($kp['nomor'] ?? null) && trim($kp['nomor']) !== '' ? ' (keputusan ' . trim($kp['nomor']) . ')' : '';
+        $dasar   = is_string($kp['hk_dasar'] ?? null) ? trim($kp['hk_dasar']) : '';
+        $berlaku = $awalan . 'Hukuman disiplin ' . $nama . $nomor . ' berlaku ' . ($akhir === null ? 'mulai ' . $tgl($mulai) : $tgl($mulai) . ' s.d. ' . $tgl($akhir)) . '. ';
+        $koreksi = 'Bila data keliru, ajukan koreksi melalui menu Koreksi Data.';
+
+        if ($layanan === []) {
+            return $berlaku . 'Tidak ada pemblokiran layanan. ' . $koreksi;
+        }
+
+        $sisa = 'Layanan diblokir: ' . implode(', ', $layanan) . ' sejak ' . $tgl($mulai)
+            . ' sampai akhir masa hukuman atau keputusan dibatalkan; dibuka otomatis. ' . $koreksi;
+        $susun = static fn (string $d): string => $berlaku . 'Dasar pemblokiran: hukuman tersebut' . ($d === '' ? '' : ' (' . $d . ')') . '. ' . $sisa;
+        $teks  = $susun($dasar);
+        $lebih = mb_strlen($teks) - self::MAKS_ISI_NOTIF;
+
+        if ($lebih > 0) {
+            $teks = $susun(mb_strlen($dasar) > $lebih + 1 ? rtrim(mb_substr($dasar, 0, mb_strlen($dasar) - $lebih - 1)) . '…' : '');
+        }
+
+        return $teks;
     }
 
     // ------------------------------------------------------------------ Tahap 7 Eksekusi SDM

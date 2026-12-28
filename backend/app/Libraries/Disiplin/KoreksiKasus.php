@@ -389,8 +389,20 @@ final class KoreksiKasus extends LayananDisiplin
             'ubah'  => 'hukuman diubah menjadi ' . $kpBaru['hk_nama'],
             default => 'tanggal mulai hukuman dikoreksi menjadi ' . $this->penyampaian($id)['tgl_efektif'],
         };
-        $tahap = (int) $this->db->table('dis_kasus')->select('tahap')->where('id_kasus', $id)->get()->getRow('tahap');
-        $this->notif->kirim($id, $tahap, NotifikasiDisiplin::TIPE_KEPUTUSAN, [$nip], 'Pemulihan selesai', 'Pemulihan selesai: ' . $ringkas . '.', PenyampaianPenutupan::URL_TERLAPOR);
+        $tahap       = (int) $this->db->table('dis_kasus')->select('tahap')->where('id_kasus', $id)->get()->getRow('tahap');
+        $isiTerlapor = 'Pemulihan selesai: ' . $ringkas . '.';
+
+        if ((string) $r['hasil'] !== 'batal') {
+            // Asumsi 7c MAKE-510 (SK E.2.f): hukuman dan pemblokiran yang berlaku sesudah koreksi disampaikan lengkap.
+            $pyBaru  = $this->penyampaian($id);
+            $layanan = array_values(array_map(
+                static fn (array $b): string => PenyampaianPenutupan::LABEL_BLOKIR[(string) $b['jenis']] ?? (string) $b['jenis'],
+                $this->db->table('dis_blokir')->select('jenis')->where('id_kasus', $id)->where('dibuka_at', null)->orderBy('jenis', 'ASC')->get()->getResultArray(),
+            ));
+            $isiTerlapor = PenyampaianPenutupan::teksPemblokiran($kpBaru, (string) $pyBaru['tgl_efektif'], $pyBaru['tgl_akhir'] === null ? null : (string) $pyBaru['tgl_akhir'], $layanan, $isiTerlapor . ' ');
+        }
+
+        $this->notif->kirim($id, $tahap, NotifikasiDisiplin::TIPE_KEPUTUSAN, [$nip], 'Pemulihan selesai', $isiTerlapor, PenyampaianPenutupan::URL_TERLAPOR);
 
         if ($keuSemula || (int) ($kpBaru['hk_berdampak_keuangan'] ?? 0) === 1) {
             $isi = (string) $r['hasil'] === 'batal' && $this->pernahTahap8($id)

@@ -108,7 +108,7 @@ final class IrisanEmpatDisiplinTest extends DatabaseTestCase
         $this->assertSame([0, 1, 1, 0, 0, 1, 1, 0, 0], array_column($d['per_tahap'], 'jumlah'));
         $this->assertSame(['ringan' => 1, 'sedang' => 1, 'berat' => 1, 'sanksi_moral' => 0, 'tidak_terbukti' => 3, 'total' => 6], $d['jenis_keputusan'], 'dicabut/dibatalkan = tidak terbukti');
         $this->assertSame(['diajukan' => 4, 'menguatkan' => 0, 'mengubah' => 1, 'membatalkan' => 1, 'tidak_dapat_diterima' => 1, 'belum_diputus' => 1], $d['upaya_administratif'], 'AC-D09.12');
-        $this->assertSame(['tahap_selesai' => 3, 'tepat_waktu' => 2, 'persen' => 67, 'median_hari_kerja' => 0], $d['ketepatan_waktu']);
+        $this->assertSame(['tahap_selesai' => 3, 'tepat_waktu' => 2, 'persen' => 67, 'median_hari_kerja' => 0, 'median_dari' => 6], $d['ketepatan_waktu'], 'PIC: angka asli walau penyebut < 5');
         $this->assertSame(['sdm_selesai' => 1, 'sdm_total' => 2, 'blokir_aktif' => 1, 'potongan_tepat' => 1, 'potongan_total' => 1, 'koreksi_pemulihan' => 1], $d['kepatuhan_eksekusi']);
 
         // AC-D09.10: pola utama Tahap 3, atau perkiraan Tahap 2; pola 0 = "Di luar Tabel 1" + uraian dari sumber yang sama.
@@ -208,6 +208,87 @@ final class IrisanEmpatDisiplinTest extends DatabaseTestCase
         $this->harapGalat($this->sebagai($this->keuangan, 'laporan-anonim'), 403, null, 'bukan_petugas_aktif');
     }
 
+    // -------------------------------------------------------------------- Asumsi 2, 5, 6 MAKE-510 (keputusan Sahisnu 28-12-2026)
+
+    public function testBerandaDanDashboardAnonimCakupanSamaSemuaJalur(): void
+    {
+        for ($i = 0; $i < 4; $i++) {
+            $id = $this->kasus(['tahap' => 9, 'keadaan' => 'selesai']);
+            $this->keputusan($id, 'terbukti', 'ringan');
+        }
+
+        $etik = $this->kasus(['jalur' => 'kode_etik', 'tahap' => 9, 'keadaan' => 'selesai']);
+        $this->keputusan($etik, 'terbukti', 'ringan');
+        $this->kasus(['jalur' => 'kode_etik']);
+
+        $pegawai = $this->buatPegawai(['id_jenis_pegawai' => 1]);
+        $this->buatAkunUntuk($pegawai, Role::PEGAWAI);
+
+        $dash    = $this->data($this->sebagai($pegawai, 'dashboard'));
+        $beranda = $this->data($this->sebagai($pegawai, 'saya/beranda'))['statistik'];
+        $this->assertSame(['6', '5', '5'], [$dash['teregistrasi'], $dash['selesai'], $dash['keputusan_ditetapkan']], 'kode etik ikut dihitung');
+        $this->assertSame(
+            [$dash['teregistrasi'], $dash['selesai'], $dash['keputusan_ditetapkan']],
+            [$beranda['teregistrasi'], $beranda['selesai'], $beranda['keputusan_ditetapkan']],
+            'Beranda = dashboard anonim tahun berjalan (asumsi 2)',
+        );
+        $this->assertSame((int) substr($this->hariIni(), 0, 4), $beranda['tahun']);
+    }
+
+    public function testKepatuhanEksekusiSdmHanyaKasusYangWajibTahap7(): void
+    {
+        $hariIni = $this->hariIni();
+        $wajib   = function (array $kolom, string $hasil, ?string $putusan, bool $selesai) use ($hariIni): void {
+            $id = $this->kasus(['tahap' => 9, 'keadaan' => 'selesai'] + $kolom);
+            $this->keputusan($id, $hasil, $hasil === 'terbukti' ? 'sedang' : null);
+
+            if ($putusan !== null) {
+                $this->upaya($id, $putusan);
+            }
+
+            $this->db->table('dis_penyampaian')->insert(['id_kasus' => $id, 'fase' => 'selesai', 'tgl_efektif' => $this->geser($hariIni, -20)]);
+            $this->db->table('dis_eksekusi')->insert(['id_kasus' => $id, 'sdm_selesai_at' => $selesai ? gmdate('Y-m-d H:i:s') : null]);
+        };
+
+        $wajib([], 'terbukti', null, true);
+        $wajib([], 'terbukti', 'memperingan', false);
+        $wajib([], 'tidak_terbukti', null, true);
+        $wajib([], 'terbukti', 'mencabut', true);
+        $wajib([], 'terbukti', 'membatalkan', false);
+        $wajib(['dibatalkan' => 1], 'terbukti', null, true);
+
+        $k = $this->data($this->sebagai($this->pic, 'dashboard'))['kepatuhan_eksekusi'];
+        $this->assertSame([1, 2], [$k['sdm_selesai'], $k['sdm_total']], 'penyebut tanpa tidak terbukti, dicabut/dibatalkan upaya, dan koreksi batal (asumsi 5)');
+    }
+
+    public function testLaporanAnonimPersenDanMedianStripBilaKurangDariLima(): void
+    {
+        $hariIni = $this->hariIni();
+        $tambah  = function () use ($hariIni): void {
+            $id = $this->kasus(['tahap' => 9, 'keadaan' => 'selesai']);
+            $this->keputusan($id, 'terbukti', 'ringan');
+            $this->log($id, 2, $hariIni, 0);
+        };
+
+        for ($i = 0; $i < 4; $i++) {
+            $tambah();
+        }
+
+        $nilai = fn (): array => array_column($this->data($this->sebagai($this->pic, 'laporan-anonim'))['indikator'], 'nilai', 'kode');
+        $n     = $nilai();
+        $this->assertSame(['—', '—'], [$n['tepat_waktu'], $n['median_keputusan']], 'penyebut/jumlah < 5 → "—" (asumsi 6)');
+
+        $pic = $this->data($this->sebagai($this->pic, 'dashboard'))['ketepatan_waktu'];
+        $this->assertSame([4, 100, 0, 4], [$pic['tahap_selesai'], $pic['persen'], $pic['median_hari_kerja'], $pic['median_dari']], 'PIC tetap angka asli');
+
+        $tambah();
+        $n = $nilai();
+        $this->assertSame(['100%', '0 hari kerja'], [$n['tepat_waktu'], $n['median_keputusan']], '≥ 5 → angka tampil');
+
+        $sheet = $this->sheetXlsx((string) $this->sebagai($this->pic, 'laporan-anonim?format=xlsx')->response()->getBody());
+        $this->assertStringContainsString('persen dan median yang dihitung dari kurang dari 5 ditampilkan', $sheet);
+    }
+
     // -------------------------------------------------------------------- Laporan semester (AC-D09.3)
 
     public function testLaporanSemesterMemisahPeriodeMenurutAturanTanggal(): void
@@ -266,10 +347,19 @@ final class IrisanEmpatDisiplinTest extends DatabaseTestCase
         $this->assertSame(['diblokir', 'data_belum_tersedia', 'kebijakan_internal'], array_column($v['butir'], 'status'), 'K-13 = C tidak memblokir');
         $this->assertSame([$this->nomor($aktif)], array_column($v['butir'][0]['rincian'], 'nomor_kasus'));
         $this->assertStringContainsString('belum dapat diproses', (string) $v['pemberitahuan']);
-        $this->assertSame('tidak_dapat_diproses', $this->data($this->sebagai($this->pic, 'validasi?nip=' . $this->terlapor . '&jenis=penugasan_berisiko'))['hasil']);
+        $this->assertSame('tidak_dapat_diproses', $this->data($this->sebagai($this->pic, 'validasi?nip=' . $this->terlapor . '&jenis=mutasi'))['hasil'], 'SK E.2.b: mutasi juga diblokir');
+
+        // Asumsi 7b MAKE-510 (diubah Sahisnu 28-12-2026): penugasan berisiko = peringatan (SK D.2), tetap dapat diproses dengan catatan PIC.
+        $pb = $this->data($this->sebagai($this->pic, 'validasi?nip=' . $this->terlapor . '&jenis=penugasan_berisiko'));
+        $this->assertSame(['dapat_diproses_dengan_catatan', 'peringatan', 'SK D.2', null], [$pb['hasil'], $pb['butir'][0]['status'], $pb['butir'][0]['dasar'], $pb['pemberitahuan']]);
+        $this->assertSame([$this->nomor($aktif)], array_column($pb['butir'][0]['rincian'], 'nomor_kasus'));
+        $this->assertCount(1, $pb['peringatan']);
+        $this->assertStringContainsString('usulan tetap dapat diproses dengan catatan PIC', $pb['peringatan'][0]);
+        $this->assertSame([], $v['peringatan'], 'promosi diblokir: bukan peringatan');
 
         $ok = $this->data($this->sebagai($this->pic, 'validasi?nip=' . $lain . '&jenis=mutasi'));
-        $this->assertSame(['dapat_diproses', 'tidak_ada', null], [$ok['hasil'], $ok['butir'][0]['status'], $ok['pemberitahuan']], 'AC-D09.5: berakhir kemarin');
+        $this->assertSame(['dapat_diproses', 'tidak_ada', null, []], [$ok['hasil'], $ok['butir'][0]['status'], $ok['pemberitahuan'], $ok['peringatan']], 'AC-D09.5: berakhir kemarin');
+        $this->assertSame('dapat_diproses', $this->data($this->sebagai($this->pic, 'validasi?nip=' . $lain . '&jenis=penugasan_berisiko'))['hasil']);
 
         $res = $this->sebagai($this->pic, 'validasi', 'post', ['nip' => $this->terlapor, 'jenis' => 'promosi', 'hasil' => 'memenuhi']);
         $res->assertStatus(201);

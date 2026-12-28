@@ -18,7 +18,6 @@ use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\HTTP\Files\UploadedFile;
 use Config\Disiplin;
 use DateTimeImmutable;
-use DateTimeZone;
 use RuntimeException;
 
 /**
@@ -27,6 +26,8 @@ use RuntimeException;
  *
  * - Hanya akun role 2/6/7 ber-NIP pegawai (selain itu 403 `bukan_pegawai`); data hanya milik NIP akun; kasus lain → 404 (AC-D07.12).
  * - "Keputusan tampil" = kasus jalur disiplin milik NIP akun dengan `dis_penyampaian` fase `masa`/`selesai` (asumsi 2, disetujui).
+ * - Statistik Beranda = `StatistikDisiplin::ringkasAnonim()` tahun berjalan, cakupan sama dengan dashboard G/K (semua jalur; asumsi 2
+ *   MAKE-510 diubah Sahisnu 28-12-2026).
  * - DTO tanpa pelapor, uraian, isian Tahap 2–4, pelanggaran/diktum, penandatangan; memuat jabatan pejabat penetap (snapshot matriks,
  *   tanpa nama orang) dan pemutus keberatan/banding (keputusan 5 Sahisnu) untuk kalimat "Diajukan kepada <pemutus> dengan tembusan
  *   kepada pejabat yang menetapkan (PP 79/2021 Ps 3–7)".
@@ -260,22 +261,19 @@ final class KeputusanSaya extends LayananDisiplin
      */
     public function beranda(AksesKasus $akses): array
     {
-        $nip      = self::nipPegawai($akses);
-        $tahun    = (int) substr(self::hariIni(), 0, 4);
-        $wib      = new DateTimeZone('Asia/Jakarta');
-        $utc      = new DateTimeZone('UTC');
-        $awal     = (new DateTimeImmutable("{$tahun}-01-01 00:00:00", $wib))->setTimezone($utc)->format('Y-m-d H:i:s');
-        $akhir    = (new DateTimeImmutable(($tahun + 1) . '-01-01 00:00:00', $wib))->setTimezone($utc)->format('Y-m-d H:i:s');
-        $tahunIni = fn (): BaseBuilder => $this->db->table('dis_kasus')->where('jalur', 'disiplin')->where('created_at >=', $awal)->where('created_at <', $akhir);
+        $nip     = self::nipPegawai($akses);
+        $periode = PeriodeDisiplin::tahunBerjalan();
+        // Asumsi 2 MAKE-510 (diubah Sahisnu 28-12-2026): statistik Beranda = ringkasan anonim dashboard G/K tahun berjalan (semua jalur).
+        $ringkas = (new StatistikDisiplin($this->db, $this->config))->ringkasAnonim($periode);
 
         return [
             'keputusan'             => $this->tampil($nip)->countAllResults(),
             'koreksi_data_diproses' => $this->db->table('dis_koreksi_data')->where('nip_pemohon', $nip)->where('status', 'diajukan')->countAllResults(),
             'statistik'             => [
-                'tahun'                => $tahun,
-                'teregistrasi'         => self::samar($tahunIni()->countAllResults()),
-                'selesai'              => self::samar($tahunIni()->where('keadaan', 'selesai')->countAllResults()),
-                'keputusan_ditetapkan' => self::samar($tahunIni()->where('tahap >=', 6)->countAllResults()),
+                'tahun'                => PeriodeDisiplin::tahunIni(),
+                'teregistrasi'         => $ringkas['teregistrasi'],
+                'selesai'              => $ringkas['selesai'],
+                'keputusan_ditetapkan' => $ringkas['keputusan_ditetapkan'],
             ],
             'wbs_url' => self::urlWbs($this->config->wbsUrl),
         ];

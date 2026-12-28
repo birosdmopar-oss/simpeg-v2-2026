@@ -8,6 +8,7 @@ use App\Constants\Role;
 use App\Libraries\Disiplin\HariKerjaDisiplin;
 use App\Libraries\Disiplin\PenyampaianPenutupan;
 use App\Libraries\Kepegawaian\Kalkulasi\HukumanDisiplin;
+use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use App\Libraries\Layanan\NotifikasiService;
 use CodeIgniter\Test\FeatureTestTrait;
 use CodeIgniter\Test\TestResponse;
@@ -181,8 +182,35 @@ final class PenyampaianPenutupanTest extends DatabaseTestCase
         ), 'FD-14 pemblokiran');
         $this->assertSame(2, $this->jumlahNotif($terlapor), 'N10 ke terlapor');
         $this->assertSame(1, $this->jumlahNotif($this->keuangan), 'N10 ke Biro Keuangan (berdampak keuangan)');
+
+        // Asumsi 7c MAKE-510 (SK E.2.f): N10 memuat dasar pemblokiran, tanggal mulai, jangka waktu/kondisi berakhir, koreksi data.
+        $kp  = $this->db->table('dis_keputusan')->where('id_kasus', $id)->get()->getRowArray();
+        $n10 = $this->isiNotifTerakhir($terlapor);
+        $this->assertStringContainsString('Hukuman disiplin ' . $kp['hk_nama'] . ' (keputusan ' . $kp['nomor'] . ') berlaku '
+            . TanggalBisnis::formatIndonesia($rencana) . ' s.d. ' . TanggalBisnis::formatIndonesia($akhir) . '.', $n10);
+        $this->assertStringContainsString('Dasar pemblokiran: hukuman tersebut (' . $kp['hk_dasar'] . ').', $n10);
+        $this->assertStringContainsString('Layanan diblokir: KGB/kenaikan pangkat, promosi/mutasi sejak ' . TanggalBisnis::formatIndonesia($rencana)
+            . ' sampai akhir masa hukuman atau keputusan dibatalkan; dibuka otomatis.', $n10);
+        $this->assertStringEndsWith('ajukan koreksi melalui menu Koreksi Data.', $n10);
+        $this->assertLessThanOrEqual(500, mb_strlen($n10));
         $this->assertSame([1, 2, 3, 4, 5, 6, 7], $this->urutanLog($id));
         $this->assertSame(['riwayat_disiplin', 'kgb', 'kenaikan_pangkat', 'promosi_mutasi'], array_column($data['isian']['eksekusi']['dampak'], 'layanan'));
+    }
+
+    public function testTeksPemblokiranSkE2fTanpaBlokirDanDasarPanjangDipendekkan(): void
+    {
+        $kp    = ['hk_nama' => 'Teguran tertulis', 'hk_dasar' => 'PP 94/2021 Ps 8 ayat (2) huruf b', 'nomor' => 'KEP-01/UJI/2026'];
+        $tanpa = PenyampaianPenutupan::teksPemblokiran($kp, '2026-12-01', null, []);
+        $this->assertSame('Hukuman disiplin Teguran tertulis (keputusan KEP-01/UJI/2026) berlaku mulai 1 Desember 2026. Tidak ada pemblokiran layanan. '
+            . 'Bila data keliru, ajukan koreksi melalui menu Koreksi Data.', $tanpa);
+
+        $panjang = ['hk_dasar' => str_repeat('Dasar hukum panjang ', 40)] + ['hk_nama' => 'Penurunan jabatan', 'nomor' => 'KEP-02/UJI/2026'];
+        $teks    = PenyampaianPenutupan::teksPemblokiran($panjang, '2026-12-01', '2027-11-30', ['promosi/mutasi'], 'Pemulihan selesai: uji. ');
+        $this->assertLessThanOrEqual(500, mb_strlen($teks), 'dasar hukum dipendekkan agar muat inbox_msg.isi');
+        $this->assertGreaterThan(480, mb_strlen($teks));
+        $this->assertStringStartsWith('Pemulihan selesai: uji. Hukuman disiplin Penurunan jabatan (keputusan KEP-02/UJI/2026) berlaku 1 Desember 2026 s.d. 30 November 2027.', $teks);
+        $this->assertStringContainsString('…). Layanan diblokir: promosi/mutasi sejak 1 Desember 2026 sampai akhir masa hukuman', $teks);
+        $this->assertStringEndsWith('menu Koreksi Data.', $teks);
     }
 
     public function testAcD071EfektifPppkHariKerjaKe10DanTanpaUpayaDitolakUntukJenisBerupaya(): void
@@ -641,6 +669,12 @@ final class PenyampaianPenutupanTest extends DatabaseTestCase
     {
         return array_map('intval', array_column($this->db->table('dis_tahap_log')->select('tahap')->where('id_kasus', $id)->where('jenis', 'tahap')
             ->orderBy('id_tahap_log', 'ASC')->get()->getResultArray(), 'tahap'));
+    }
+
+    private function isiNotifTerakhir(string $nip): string
+    {
+        return (string) $this->db->table('inbox_msg m')->select('m.isi')->join('inbox i', 'i.id_inbox = m.id_inbox')->where('i.nip_penerima', $nip)
+            ->where('i.modul', 'disiplin')->orderBy('m.id_inbox_msg', 'DESC')->limit(1)->get()->getRow('isi');
     }
 
     private function jumlahNotif(string $nip): int
