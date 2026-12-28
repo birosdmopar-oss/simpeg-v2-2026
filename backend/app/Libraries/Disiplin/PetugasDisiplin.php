@@ -176,11 +176,12 @@ final class PetugasDisiplin extends LayananDisiplin
     }
 
     /**
-     * `GET pengaturan/petugas/kandidat?q=&peran=`: maks `kandidatMaks` akun, urut nama pegawai lalu NIP.
+     * `GET pengaturan/petugas/kandidat?q=&peran=`: maks `kandidatMaks` akun, urut nama pegawai lalu NIP. MAKE-510 (K-40 = B): item +
+     * `nip`, `nama`, `jabatan`, `unit` untuk pola pencarian Registrasi (jabatan · unit, kartu pegawai); `label` lama tetap dikirim.
      *
      * @param array<string, mixed> $query
      *
-     * @return array{items: list<array{id_pengguna: int, label: string}>}
+     * @return array{items: list<array{id_pengguna: int, label: string, nip: string|null, nama: string|null, jabatan: string|null, unit: string|null}>}
      */
     public function kandidat(array $query): array
     {
@@ -205,7 +206,14 @@ final class PetugasDisiplin extends LayananDisiplin
             ->groupStart()->like('p.nama', $like, 'both', null, true)->orLike('p.nip', $like, 'both', null, true)->groupEnd()
             ->orderBy('p.nama', 'ASC')->orderBy('p.nip', 'ASC')->limit($this->config->kandidatMaks)->get()->getResultArray();
 
-        return ['items' => array_map(static fn (array $r): array => ['id_pengguna' => (int) $r['id_pengguna'], 'label' => self::label($r)], $rows)];
+        return ['items' => array_map(static fn (array $r): array => [
+            'id_pengguna' => (int) $r['id_pengguna'],
+            'label'       => self::label($r),
+            'nip'         => $r['nip'] === null ? null : (string) $r['nip'],
+            'nama'        => $r['nama'] === null ? null : StrukturService::namaGelar($r['glr_awal'], (string) $r['nama'], $r['glr_akhir']),
+            'jabatan'     => trim((string) ($r['jabatan'] ?? '')) !== '' ? trim((string) $r['jabatan']) : null,
+            'unit'        => trim((string) ($r['unit'] ?? '')) !== '' ? trim((string) $r['unit']) : null,
+        ], $rows)];
     }
 
     /**
@@ -411,7 +419,7 @@ final class PetugasDisiplin extends LayananDisiplin
         $dp = $this->db->prefixTable('dis_petugas');
 
         return $this->db->table('pegawai p')
-            ->select('u.id_pengguna, u.name AS nama_akun, u.username, p.nip, p.glr_awal, p.nama, p.glr_akhir, pmj.jabatan')
+            ->select('u.id_pengguna, u.name AS nama_akun, u.username, p.nip, p.glr_awal, p.nama, p.glr_akhir, pmj.jabatan, pmj.unit')
             ->join('pengguna u', 'u.nip = p.nip', 'inner')
             ->join('pegawai_mutasi_jabatan pmj', 'pmj.nip = p.nip', 'left')
             ->where('p.status', 1)->where('u.status', '1')->where('u.deleted_at', null)->whereIn('u.user_level', $this->config->rolePetugas)

@@ -103,11 +103,14 @@ final class PengaturanDisiplinTest extends DatabaseTestCase
         $nipPppk      = $this->buatPegawai(['nama' => 'Calon Petugas PPPK']);
         $akunPppk     = $this->buatAkunUntuk($nipPppk, Role::PPPK);
 
-        $this->harapGalat($this->kirim('get', 'pengaturan/petugas/kandidat?peran=pic&q=C'), 422, null, 'Kata kunci minimal 2 karakter.');
+        // MAKE-510 (K-40 = B): pola pencarian Registrasi, minimal 3 karakter dan maksimal 6 hasil.
+        $this->harapGalat($this->kirim('get', 'pengaturan/petugas/kandidat?peran=pic&q=Ca'), 422, null, 'Kata kunci minimal 3 karakter.');
         $this->harapGalat($this->kirim('get', 'pengaturan/petugas/kandidat?peran=hakim&q=Calon'), 422, null, 'Peran tidak valid.');
         $kandidat = $this->data($this->kirim('get', 'pengaturan/petugas/kandidat?peran=pic&q=Calon'))['items'];
         $this->assertSame([$akun], array_column($kandidat, 'id_pengguna'), 'K-19 = A: hanya role 2');
         $this->assertStringStartsWith($nip . ' - Calon Petugas Disiplin', $kandidat[0]['label']);
+        $this->assertSame(['id_pengguna', 'label', 'nip', 'nama', 'jabatan', 'unit'], array_keys($kandidat[0]), 'K-40: item pola Registrasi');
+        $this->assertSame([$nip, 'Calon Petugas Disiplin'], [$kandidat[0]['nip'], $kandidat[0]['nama']]);
 
         $this->harapGalat($this->kirim('post', 'pengaturan/petugas', ['id_pengguna' => $akunPppk, 'peran' => 'pic']), 422, null, 'Akun tidak memenuhi syarat petugas.');
         $this->harapGalat($this->kirim('post', 'pengaturan/petugas', ['id_pengguna' => $akun, 'peran' => 'hakim']), 422, null, 'Peran tidak valid.');

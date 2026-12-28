@@ -1196,7 +1196,7 @@ final class PenyampaianPenutupan extends LayananDisiplin
      *
      * @return list<string>
      */
-    private function cekWajib(int $id): array
+    public function cekWajib(int $id): array
     {
         if (! $this->pulih($id)) {
             return self::CEK_HUKUMAN;

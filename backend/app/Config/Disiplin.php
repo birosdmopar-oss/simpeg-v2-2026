@@ -27,12 +27,15 @@ class Disiplin extends BaseConfig
      */
     public array $rolePetugas = [Role::PEGAWAI];
 
-    /** Kandidat petugas (`GET pengaturan/petugas/kandidat?q=`): panjang kata kunci dan jumlah hasil maksimum. */
-    public int $kandidatCariMin = 2;
+    /**
+     * Kandidat petugas (`GET pengaturan/petugas/kandidat?q=`): panjang kata kunci dan jumlah hasil maksimum. MAKE-510 (K-40 = B): pola
+     * pencarian Registrasi, minimal 3 karakter dan maksimal 6 hasil (sebelumnya 2 dan 20).
+     */
+    public int $kandidatCariMin = 3;
 
     public int $kandidatCariMaks = 50;
 
-    public int $kandidatMaks = 20;
+    public int $kandidatMaks = 6;
 
     /** Pencarian pegawai terlapor/pelapor (`GET pegawai?q=`, K-35): kata kunci minimal 3 dan maksimal 50 karakter, maks 6 hasil. */
     public int $pegawaiCariMin = 3;

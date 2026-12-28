@@ -9,7 +9,8 @@ use CodeIgniter\Router\RouteCollection;
  * Route modul Disiplin Terintegrasi (MAKE-503 fondasi, MAKE-504 kasus Tahap 1–2; PRD Disiplin v1.1 §6.1). Dimuat lewat Config\Routing::$routeFiles. Filter
  * `jwt` di level grup; `role:*` per route = gerbang kasar: `saya` role 1–7; endpoint petugas (P/K) role 2 (K-19 = A, peran aktif
  * dicek di service, BPD-1); Pengaturan "A (GET juga P)" role 1 dan 2; tulis Pengaturan role 1. Route literal didaftarkan sebelum
- * `(:num)`. MAKE-516: menu pegawai `saya/*` role 2/6/7 (`Role::UL_PEGAWAI`, NIP pegawai dicek service). Kontrak:
+ * `(:num)`. MAKE-516: menu pegawai `saya/*` role 2/6/7 (`Role::UL_PEGAWAI`, NIP pegawai dicek service). MAKE-510: `dashboard` role 2/6/7
+ * (PIC → operasional, lainnya → anonim), laporan/validasi/keuangan role 2 (peran dicek service), `audit` role 1. Kontrak:
  * Controllers/Api/Disiplin/README.md.
  *
  * @var RouteCollection $routes
@@ -56,6 +57,16 @@ $routes->group('api/v1/disiplin', ['namespace' => 'App\Controllers\Api\Disiplin'
     $routes->get('koreksi-data', 'KoreksiDataController::index', $petugas);
     $routes->get('koreksi-data/(:num)/bukti', 'KoreksiDataController::bukti/$1', $petugas);
     $routes->post('koreksi-data/(:num)/selesai', 'KoreksiDataController::selesai/$1', $petugas);
+
+    // Irisan 4 (MAKE-510): dashboard (G, P, K), laporan anonim dan semester, validasi (P), Kasus Berdampak Keuangan (K), Jejak Audit (A).
+    $routes->get('dashboard', 'StatistikController::dashboard', $pegawai);
+    $routes->get('laporan-anonim', 'StatistikController::laporanAnonim', $petugas);
+    $routes->get('laporan-semester', 'StatistikController::laporanSemester', $petugas);
+    $routes->get('laporan-semester/(:segment)', 'StatistikController::unduhLaporanSemester/$1', $petugas);
+    $routes->get('validasi', 'ValidasiController::show', $petugas);
+    $routes->post('validasi', 'ValidasiController::create', $petugas);
+    $routes->get('keuangan', 'KeuanganController::index', $petugas);
+    $routes->get('audit', 'AuditController::index', $admin);
 
     // Pengaturan (MAKE-503): petugas dan peran.
     $routes->get('pengaturan/petugas/kandidat', 'PetugasController::kandidat', $admin);
