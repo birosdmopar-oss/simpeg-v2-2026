@@ -4,6 +4,11 @@ Acuan: `docs/disiplin/PRD_Disiplin.md` v1.1 (§6.1, §7.2), skema `backend/docs/
 dibekukan per task: MAKE-503 (fondasi), MAKE-504 (kasus Tahap 1–2), MAKE-506 (Tahap 3–5, §7.5), MAKE-508 (Tahap 6–9, §7.7),
 MAKE-516 (menu pegawai, Koreksi Data, koreksi/pemulihan, Beranda, job harian; K-55).
 
+**Penomoran CR (K-57, keputusan Sahisnu 28-12-2026).** Nomor CR berikutnya = nomor CR tertinggi di **semua** branch remote + 1
+(`git fetch origin '+refs/heads/*:refs/remotes/origin/*'`, lalu `git log --all --format=%s | grep -oE 'CR-[0-9]{3}' | sort -t- -k2 -n | tail -1`);
+MAKE-5xx dan DBV-5xx tetap. Nomor CR-260..262 dan CR-264..270 di dokumen ini adalah **CR Disiplin** dan sebagian juga dipakai pekerjaan
+lain di `main`; padanannya ada di tabel register §12 PRD (`docs/disiplin/PRD_Disiplin.md`, sesudah K-57). Rujuk sebagai "CR-2xx (Disiplin)".
+
 ## Umum
 
 - Amplop v2 `{status, data, message}`; galat menambah `code` snake_case dan `errors.<field>` bila terkait kolom.
