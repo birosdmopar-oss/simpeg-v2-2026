@@ -49,7 +49,7 @@ export const CARA_MENGISI: Record<number, string> = {
   4: 'Catat usulan tingkat hukuman dan pejabat yang berwenang menetapkan, lalu isi catatan hasil telaah kepegawaian (Biro SDMO) dan telaah hukum (Biro Umum dan Hukum) bila ada. Dokumen hasil analisis (D4.1) dapat diunggah bila ada; tidak wajib.',
   5: 'Unggah keputusan bertanda tangan (D5.1) dan salin isinya, termasuk pasal yang dilanggar. Daftar hukuman menyesuaikan status terlapor (PNS/CPNS atau PPPK). Tanggal berlaku tidak diisi di sini; dihitung dari tanggal diterima di Tahap 6.',
   7: 'Periksa data riwayat hukuman disiplin dan pemblokiran di tabel ini, lalu selesaikan tahap. Riwayat hukdis dicatat otomatis ke SIMPEG oleh sistem.',
-  8: 'Teruskan keputusan ke Biro Keuangan (D8.1); setelah potongan dijalankan, unggah bukti realisasi (D8.2) dan catat periodenya.',
+  8: 'Teruskan keputusan ke Biro Keuangan (D8.1); setelah potongan/penyesuaian dijalankan, unggah bukti realisasi (D8.2) dan catat periodenya.',
   9: 'Periksa hasil pencocokan otomatis, centang daftar periksa rekonsiliasi, lalu tutup kasus.',
 }
 
@@ -325,6 +325,11 @@ export const LABEL_UPAYA: Record<string, string> = {
   belum_ditetapkan: 'belum ditetapkan',
 }
 /** K-44 (diputuskan Sahisnu 28-12-2026, CR-409): peringatan, bukan penolakan — teks sama dengan BE `PemeriksaanKeputusan::PESAN_PLT`. */
+/** CR-410 (butir E, [P v31 t=5]): isian per kasus "Berdampak keuangan?". */
+export const OPSI_BERDAMPAK_KEUANGAN = [
+  { value: 'ya', label: 'Ya' },
+  { value: 'tidak', label: 'Tidak' },
+]
 export const PESAN_PLT = 'Menurut SE Kepala BKN Nomor 1/SE/I/2021, Plt/Plh hanya berwenang menjatuhkan hukuman disiplin tingkat ringan.'
 /** CR-409 (butir G): pencatatan upaya untuk jenis tanpa hak upaya (sama dengan BE `PenyampaianPenutupan::PESAN_TANPA_HAK_UPAYA`). */
 export const PESAN_TANPA_HAK_UPAYA = 'Jenis hukuman ini tidak memberi hak upaya administratif; pemutus dapat menetapkan tidak dapat diterima.'
@@ -367,6 +372,7 @@ export const LABEL_ISIAN: Record<string, string> = {
   id_jenis_hukuman: 'jenis hukuman',
   pelanggaran: 'pelanggaran yang dilakukan',
   dampak_keuangan: 'dampak keuangan',
+  berdampak_keuangan: 'berdampak keuangan (Ya/Tidak)',
   penandatangan: 'nama/jabatan penandatangan',
   penandatangan_sebagai: 'penandatangan sebagai Plt/Plh',
 }
@@ -470,11 +476,12 @@ export const DESKRIPSI_KEUANGAN =
   'Ringkasan dan daftar keputusan disiplin yang perlu ditindaklanjuti dalam pembayaran gaji atau tunjangan. Data minimum sesuai matriks hak akses; identitas pelapor dan dokumen pemeriksaan tidak ditampilkan.'
 
 export const TUGAS_BIRO_KEUANGAN =
-  'Jalankan potongan atau penghentian di aplikasi pembayaran mulai periode yang tercantum, lalu serahkan bukti realisasi (D8.2) kepada Biro SDMO.'
+  'Jalankan potongan, penyesuaian, atau penghentian di aplikasi pembayaran mulai periode yang tercantum, lalu serahkan bukti realisasi (D8.2) kepada Biro SDMO.'
 
 export const TONE_STATUS_KEUANGAN: Record<string, 'success' | 'warning' | 'info' | 'neutral' | 'danger'> = {
   perlu_tindak_lanjut: 'warning',
   potongan_berjalan: 'info',
+  penyesuaian_berjalan: 'info',
   menunggu_tanggal_efektif: 'neutral',
   gaji_dihentikan: 'neutral',
   selesai: 'success',

@@ -85,11 +85,11 @@ const { mengunduh, unduh } = useUnduhDokumen(() => props.detail.kasus.id)
             <dd class="text-slate-900">{{ formatTanggal(tanggalKeputusan) }}</dd>
           </div>
           <div>
-            <dt class="text-xs text-slate-500">Periode potongan seharusnya</dt>
+            <dt class="text-xs text-slate-500">Periode potongan/penyesuaian seharusnya</dt>
             <dd class="text-slate-900" data-testid="disiplin-keu-periode-seharusnya">{{ formatBulan(kp?.periode_potongan.seharusnya) }}</dd>
           </div>
           <div>
-            <dt class="text-xs text-slate-500">Periode potongan realisasi</dt>
+            <dt class="text-xs text-slate-500">Periode potongan/penyesuaian realisasi</dt>
             <dd class="text-slate-900" data-testid="disiplin-keu-periode-realisasi">{{ formatBulan(kp?.periode_potongan.realisasi) }}</dd>
           </div>
           <div v-if="kp?.dampak_keuangan" class="sm:col-span-2">
@@ -132,7 +132,7 @@ const { mengunduh, unduh } = useUnduhDokumen(() => props.detail.kasus.id)
     <aside class="flex flex-col gap-4">
       <UiNotice tone="info">Anda melihat data minimum untuk eksekusi dan audit keuangan, sesuai matriks hak akses.</UiNotice>
       <UiCard title="Tugas Biro Keuangan">
-        <p class="text-sm text-slate-700">Jalankan potongan di aplikasi pembayaran mulai periode efektif, lalu serahkan bukti realisasi ke Biro SDMO (D8.2).</p>
+        <p class="text-sm text-slate-700">Jalankan potongan, penyesuaian, atau penghentian di aplikasi pembayaran mulai periode efektif, lalu serahkan bukti realisasi ke Biro SDMO (D8.2).</p>
       </UiCard>
     </aside>
   </div>

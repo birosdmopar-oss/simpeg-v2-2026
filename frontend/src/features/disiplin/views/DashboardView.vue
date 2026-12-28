@@ -106,7 +106,7 @@ const barisKepatuhan = computed(() => {
   return [
     { key: 'sdm', label: 'Eksekusi SDM selesai', nilai: `${k.sdm_selesai} / ${k.sdm_total}` },
     { key: 'blokir', label: 'Pemblokiran aktif', nilai: String(k.blokir_aktif) },
-    { key: 'potongan', label: 'Potongan tunjangan tepat periode', nilai: `${k.potongan_tepat} / ${k.potongan_total}` },
+    { key: 'potongan', label: 'Tindak lanjut keuangan dimulai tepat periode', nilai: `${k.potongan_tepat} / ${k.potongan_total}` },
     { key: 'koreksi', label: 'Koreksi/pemulihan', nilai: String(k.koreksi_pemulihan) },
   ]
 })

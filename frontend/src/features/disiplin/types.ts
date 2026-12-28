@@ -243,6 +243,8 @@ export interface Keputusan {
   id_jenis_hukuman: number | null
   pelanggaran: string | null
   dampak_keuangan: string | null
+  /** CR-410 (butir E): isian per kasus "Berdampak keuangan?" (terisi dari jenis, dapat diubah PIC); null = belum dijawab. */
+  berdampak_keuangan?: 'ya' | 'tidak' | null
   hukuman: SnapshotHukuman | null
   diputus_pada: string | null
   diubah_pada: string | null
@@ -738,7 +740,14 @@ export interface CatatanValidasi {
   validasi: Validasi
 }
 
-export type StatusKeuangan = 'dibatalkan' | 'menunggu_tanggal_efektif' | 'perlu_tindak_lanjut' | 'gaji_dihentikan' | 'potongan_berjalan' | 'selesai'
+export type StatusKeuangan =
+  | 'dibatalkan'
+  | 'menunggu_tanggal_efektif'
+  | 'perlu_tindak_lanjut'
+  | 'gaji_dihentikan'
+  | 'potongan_berjalan'
+  | 'penyesuaian_berjalan'
+  | 'selesai'
 
 /** Item `GET keuangan` (K, K-50; FD-06: tanpa pelapor/uraian/pelanggaran/pejabat). */
 export interface KasusKeuangan {

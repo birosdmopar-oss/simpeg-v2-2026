@@ -19,6 +19,7 @@ import {
   CATATAN_TIDAK_TERBUKTI,
   LABEL_TINGKAT,
   LABEL_UPAYA,
+  OPSI_BERDAMPAK_KEUANGAN,
   OPSI_HASIL_KEPUTUSAN,
   OPSI_SEBAGAI,
   PESAN_PLT,
@@ -59,13 +60,15 @@ const infoJenis = computed(() => {
   return [
     j.dasar,
     `masa ${j.masa_bulan ? `${j.masa_bulan} bulan` : '—'}`,
-    `dampak keuangan: ${j.berdampak_keuangan ? (kp.value?.dampak_keuangan ?? 'ada') : 'tidak ada'}`,
+    `dampak keuangan: ${berdampak.value ? (kp.value?.dampak_keuangan ?? 'ada') : 'tidak ada'}`,
     `pemblokiran: ${blokir || 'tidak ada'}`,
     `upaya administratif: ${LABEL_UPAYA[j.upaya] ?? j.upaya}`,
   ].join(' · ')
 })
 const berlaku = computed(() => hariBerlaku(props.kasus.terlapor.jenis_asn))
-const jalur = computed(() => jalurBerikutnya(hasil.value, jenis.value?.berdampak_keuangan ?? false))
+/** CR-410 (butir E): isian per kasus "Berdampak keuangan?" (terisi dari jenis, dapat diubah PIC) menentukan Tahap 8. */
+const berdampak = computed(() => kp.value?.berdampak_keuangan === 'ya')
+const jalur = computed(() => jalurBerikutnya(hasil.value, berdampak.value))
 
 // K-44 (CR-409): Plt/Plh + sedang/berat = peringatan (server `kelengkapan.peringatan`; petunjuk klien sebelum PATCH kembali).
 const pltDilarang = computed(() => melanggarPlt(kp.value?.penandatangan_sebagai, hasil.value, jenis.value))
@@ -180,17 +183,28 @@ const keadaan = (kolom: string) => (props.galat[kolom] ? 'error' : 'default')
           data-testid="disiplin-k-jenis"
           @update:model-value="pilihJenis"
         />
-        <UiTextField
-          v-model="dampak"
-          label="Dampak keuangan"
-          :max-chars="500"
+        <UiRadioGroup
+          :model-value="kp?.berdampak_keuangan ?? ''"
+          :options="OPSI_BERDAMPAK_KEUANGAN"
+          label="Berdampak keuangan?"
           required
-          :state="keadaan('dampak_keuangan')"
-          :help-text="galat.dampak_keuangan ?? 'Terisi dari tabel jenis hukuman; dapat disesuaikan'"
-          data-testid="disiplin-k-dampak"
-          @blur="simpanTeks('dampak_keuangan', dampak, kp?.dampak_keuangan)"
+          :state="keadaan('berdampak_keuangan')"
+          :help-text="galat.berdampak_keuangan ?? 'Terisi dari tabel jenis hukuman; dapat disesuaikan'"
+          data-testid="disiplin-k-berdampak"
+          @update:model-value="emit('simpan', { berdampak_keuangan: $event })"
         />
       </div>
+      <UiTextField
+        v-if="berdampak"
+        v-model="dampak"
+        label="Dampak keuangan"
+        :max-chars="500"
+        required
+        :state="keadaan('dampak_keuangan')"
+        :help-text="galat.dampak_keuangan ?? 'Uraian dampak sesuai keputusan; terisi dari tabel jenis hukuman bila ada'"
+        data-testid="disiplin-k-dampak"
+        @blur="simpanTeks('dampak_keuangan', dampak, kp?.dampak_keuangan)"
+      />
       <UiNotice v-if="jenis" tone="info" title="Otomatis dari tabel Jenis Hukuman" data-testid="disiplin-k-info-jenis">{{ infoJenis }}</UiNotice>
       <UiNotice v-if="jenis?.kelompok === 'ditunda'" tone="warning" data-testid="disiplin-k-ditunda">{{ CATATAN_DITUNDA }}</UiNotice>
       <UiTextarea

@@ -297,13 +297,27 @@ describe('AC-D06.2 daftar jenis hukuman mengikuti status terlapor', () => {
   })
 
   it('info otomatis jenis terpilih (dasar, masa, pemblokiran, upaya) dan jalur berikutnya', async () => {
-    await pasang(detail(5, { keputusan: keputusan({ id_jenis_hukuman: 2, dampak_keuangan: 'Gaji pokok tertunda' }) }))
+    await pasang(detail(5, { keputusan: keputusan({ id_jenis_hukuman: 2, dampak_keuangan: 'Gaji pokok tertunda', berdampak_keuangan: 'ya' }) }))
     const info = q('[data-testid="disiplin-k-info-jenis"]')!.textContent!
     expect(info).toContain('Dasar Penundaan kenaikan gaji berkala selama 1 tahun')
     expect(info).toContain('masa 12 bulan')
     expect(info).toContain('pemblokiran: KGB dan kenaikan pangkat, promosi/mutasi')
     expect(info).toContain('upaya administratif: keberatan')
     expect(q('[data-testid="disiplin-k-jalur"]')!.textContent).toContain('6 Penyampaian → 7 Eksekusi SDM → 8 Eksekusi Keuangan → 9 Penutupan')
+  })
+
+  it('CR-410 (butir E): "Berdampak keuangan?" Ya/Tidak → PATCH; teks dampak hanya tampil bila Ya; jalur mengikuti pilihan', async () => {
+    const d = detail(5, { keputusan: keputusan({ id_jenis_hukuman: 2, dampak_keuangan: 'Tidak ada', berdampak_keuangan: 'tidak' }) })
+    await pasang(d)
+    const grup = q('[data-testid="disiplin-k-berdampak"]')!
+    expect(grup.textContent).toContain('Berdampak keuangan?')
+    expect(grup.querySelector<HTMLInputElement>('input[value="tidak"]')!.checked).toBe(true)
+    expect(q('[data-testid="disiplin-k-dampak"]'), 'Tidak → teks dampak tidak tampil').toBeNull()
+    expect(q('[data-testid="disiplin-k-jalur"]')!.textContent).toContain('7 Eksekusi SDM → 9 Penutupan')
+    svc.isian.mockResolvedValue(d)
+    grup.querySelector<HTMLInputElement>('input[value="ya"]')!.click()
+    await flushPromises()
+    expect(svc.isian).toHaveBeenLastCalledWith(7, 5, { berdampak_keuangan: 'ya' })
   })
 
   it('memilih jenis → PATCH `id_jenis_hukuman` saja (dampak keuangan diisi server)', async () => {
