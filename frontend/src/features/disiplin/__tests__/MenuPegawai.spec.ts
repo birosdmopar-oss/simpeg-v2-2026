@@ -181,6 +181,28 @@ describe('Keputusan Saya', () => {
     expect(kalimatBatasUpaya(sepuluh)).toBe('Batas dihitung 10 hari kerja sejak keputusan Anda terima (14 Des 2026).')
   })
 
+  it('CR-270: rujukan "(PP 79/2021 …)" tidak ditampilkan bila teks pemutus sudah memuat "PP 79/2021" (tanpa rujukan ganda)', () => {
+    const pemutusPpk = 'Menteri Pariwisata selaku PPK (PP 79/2021 Ps 3 ayat 2)'
+    const ppk = keputusanSaya({
+      keputusan: { ...keputusanSaya().keputusan, pejabat_penetap: 'Menteri Pariwisata (PPK)', level_penetap: 'ppk' },
+      upaya: { ...keputusanSaya().upaya!, pemutus: pemutusPpk },
+    })
+    expect(kalimatHakUpaya(ppk)).toBe(
+      'Ajukan keberatan secara tertulis, disertai alasan dan data pendukung, kepada Menteri Pariwisata selaku PPK (PP 79/2021 Ps 3 ayat 2).',
+    )
+    expect(kalimatDiajukanKepada(ppk)).toBe('Diajukan kepada Menteri Pariwisata selaku PPK (PP 79/2021 Ps 3 ayat 2).')
+    for (const teks of [kalimatHakUpaya(ppk), kalimatDiajukanKepada(ppk)]) expect(teks).not.toContain('Ps 3–7')
+    // Penetap non-PPK dengan pemutus berujukan: tembusan tetap, rujukan tambahan tidak.
+    const nonPpk = keputusanSaya({ upaya: { ...keputusanSaya().upaya!, pemutus: pemutusPpk } })
+    expect(kalimatDiajukanKepada(nonPpk)).toBe(
+      'Diajukan kepada Menteri Pariwisata selaku PPK (PP 79/2021 Ps 3 ayat 2) dengan tembusan kepada pejabat yang menetapkan (Kepala Biro Contoh).',
+    )
+    // Banding: aturan yang sama.
+    const banding = keputusanSaya({ upaya: { ...keputusanSaya().upaya!, jenis: 'banding', pemutus: 'BPASN (PP 79/2021 Ps 10 ayat 1)' } })
+    expect(kalimatDiajukanKepada(banding)).toBe('Diajukan kepada BPASN (PP 79/2021 Ps 10 ayat 1) dengan tembusan kepada PPK.')
+    expect(kalimatHakUpaya(banding)).not.toContain('Ps 10–11')
+  })
+
   it('AC-D08.1: sesudah batas lewat kartu hak tidak tampil (hanya alasan); keputusan yang sudah dilihat tidak ditandai ulang', async () => {
     const lewat = keputusanSaya({
       status: 'menunggu_efektif',
