@@ -603,8 +603,8 @@ final class PenyampaianPenutupan extends LayananDisiplin
         $tgl = $upaya['tgl_pengajuan'] ?? null;
 
         if ($tgl !== null && ($py['batas_upaya'] ?? null) !== null && $tgl > $py['batas_upaya']) {
-            $hasil[] = ['kolom' => $kolom, 'pesan' => 'Pengajuan ' . $upaya['jenis'] . ' tercatat sesudah batas ' . $py['batas_upaya']
-                . ' (masa upaya administratif P07); ' . self::PESAN_PEMUTUS_MENILAI];
+            $hasil[] = ['kolom' => $kolom, 'pesan' => 'Pengajuan ' . $upaya['jenis'] . ' tercatat sesudah batas '
+                . TanggalBisnis::formatIndonesia((string) $py['batas_upaya']) . ' (masa upaya administratif P07); ' . self::PESAN_PEMUTUS_MENILAI];
         }
 
         if ($tgl !== null && ($py['tgl_diterima'] ?? null) !== null && $tgl < $py['tgl_diterima']) {

@@ -10,6 +10,7 @@ use App\Libraries\Disiplin\DokumenKasus;
 use App\Libraries\Disiplin\HarianDisiplin;
 use App\Libraries\Disiplin\KoreksiKasus;
 use App\Libraries\Integrasi\AkunSistemIntegrasi;
+use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use App\Libraries\Layanan\NotifikasiService;
 use CodeIgniter\Test\FeatureTestTrait;
 use CodeIgniter\Test\StreamFilterTrait;
@@ -203,7 +204,7 @@ final class MenuPegawaiKoreksiTest extends DatabaseTestCase
         $res->assertStatus(201);
         $this->assertSame([[
             'kolom' => 'tgl_pengajuan',
-            'pesan' => 'Pengajuan keberatan tercatat sesudah batas ' . $kemarin . ' (masa upaya administratif P07); pemutus dapat menetapkan tidak dapat diterima.',
+            'pesan' => 'Pengajuan keberatan tercatat sesudah batas ' . TanggalBisnis::formatIndonesia($kemarin) . ' (masa upaya administratif P07); pemutus dapat menetapkan tidak dapat diterima.',
         ]], $this->data($res)['peringatan']);
         $this->assertSame(1, $this->db->table('dis_upaya_administratif')->where('id_kasus', $lewat)->countAllResults());
 

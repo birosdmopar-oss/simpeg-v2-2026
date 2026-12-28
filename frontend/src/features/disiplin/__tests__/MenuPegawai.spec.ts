@@ -320,7 +320,7 @@ describe('Catat Pengajuan (AC-D08.2)', () => {
     pilihBerkas('[data-testid="disiplin-upaya-terima"]', 'tanda-terima.png', 'image/png')
     q<HTMLInputElement>('input[type="checkbox"]')!.click()
     await flushPromises()
-    const pesan = 'Pengajuan keberatan tercatat sesudah batas 2027-01-05 (masa upaya administratif P07); pemutus dapat menetapkan tidak dapat diterima.'
+    const pesan = 'Pengajuan keberatan tercatat sesudah batas 5 Januari 2027 (masa upaya administratif P07); pemutus dapat menetapkan tidak dapat diterima.'
     svc.catatUpaya.mockResolvedValue({ ...lewat, peringatan: [{ kolom: 'tgl_pengajuan', pesan }] })
     q<HTMLButtonElement>('[data-testid="disiplin-upaya-kirim"]')!.click()
     await flushPromises()

@@ -251,7 +251,7 @@ final class PenyampaianPenutupanTest extends DatabaseTestCase
         $this->assertSame(1, $this->db->table('dis_upaya_administratif')->where('id_kasus', $id)->countAllResults(), 'dicatat');
         $this->assertSame([[
             'kolom' => 'upaya_tgl_pengajuan',
-            'pesan' => 'Pengajuan keberatan tercatat sesudah batas ' . $hari(-1) . ' (masa upaya administratif P07); pemutus dapat menetapkan tidak dapat diterima.',
+            'pesan' => 'Pengajuan keberatan tercatat sesudah batas ' . TanggalBisnis::formatIndonesia($hari(-1)) . ' (masa upaya administratif P07); pemutus dapat menetapkan tidak dapat diterima.',
         ]], $data['kelengkapan']['peringatan']);
 
         $data = $this->data($this->kirim('patch', "kasus/{$id}/isian", [
