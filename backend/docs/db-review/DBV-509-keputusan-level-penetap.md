@@ -5,7 +5,7 @@ snapshot seperti `pejabat_penetap`/`pemutus_keberatan`, FD-17; PRD §7.5 Tahap 5
 **Branch:** `fitur/disiplin-dbv-509` (dari `fitur/disiplin` @`d5eb76ff`). Commit ini berisi migration, test skema, dan dokumen ini; kode
 yang memakai kolom ini ada di commit sesudahnya (`CR-405`, digabung sesudah persetujuan DBV-509). Tidak menahan MAKE-510.
 
-**Status:** ⏳ Menunggu review WS-2 (DB Validator).
+**Status:** ⏳ Menunggu review WS-2 (DB Validator). Review migration + dokumen @`4d2ad2c7`; test skema diperbaiki @`789672d0` (nilai uji di luar domain sebelumnya melebihi VARCHAR(4) → galat 1406, bukan CHECK). CI hijau run 52225992500 @`789672d0`.
 
 **Migration:** `backend/app/Database/Migrations/2026-12-28-100000_AlterDisKeputusanLevelPenetapDbv509.php`
 (`AlterDisKeputusanLevelPenetapDbv509`). **Test:** `backend/tests/database/Disiplin/SkemaKeputusanLevelPenetapTest.php`.
@@ -106,9 +106,9 @@ WHERE k.`level_penetap` IS NULL;
 
 | Cek | Hasil |
 |---|---|
-| `SkemaKeputusanLevelPenetapTest` (struktur + urutan kolom `AFTER`, domain CHECK sama dengan matriks, NULL tanpa bawaan, nilai di luar domain ditolak, backfill dari matriks Tahap 4 dan NULL tanpa rujukan, `down()` ditolak untuk snapshot yang tidak dapat diturunkan, siklus `down()`/`up()`) | ⏳ CI |
-| `SkemaDisiplinTest`, `SkemaKetentuanKeputusanTest`, `SkemaUpayaSemulaTest`, `SkemaKoreksiBatalTest` (siklus DBV-501..508 ikut melepas dan memasang ulang DBV-509) | ⏳ CI |
-| MySQL 8.0 dan MariaDB 10.4 (workflow quality gate) | ⏳ CI |
+| `SkemaKeputusanLevelPenetapTest` (struktur + urutan kolom `AFTER`, domain CHECK sama dengan matriks, NULL tanpa bawaan, nilai di luar domain ditolak, backfill dari matriks Tahap 4 dan NULL tanpa rujukan, `down()` ditolak untuk snapshot yang tidak dapat diturunkan, siklus `down()`/`up()`) | ✅ lolos (run 52225992500 @`789672d0`) |
+| `SkemaDisiplinTest`, `SkemaKetentuanKeputusanTest`, `SkemaUpayaSemulaTest`, `SkemaKoreksiBatalTest` (siklus DBV-501..508 ikut melepas dan memasang ulang DBV-509) | ✅ lolos (run 52225992500 @`789672d0`) |
+| MySQL 8.0 dan MariaDB 10.4 (workflow quality gate) | ✅ lolos (run 52225992500 @`789672d0`) |
 
 ## 7. Checklist DB Validator
 
