@@ -987,6 +987,8 @@ saat diunggah dan saat koreksi diselesaikan. Daftar semula (untuk jejak):
    audit `dis_koreksi_riwayat`. Berkas D5.1 tetap tersimpan di dokumen kasus.
 2. Batas lampiran riwayat untuk DK.1 tidak diperiksa bila hasil koreksi `batal` (riwayat dihapus lunak, tanpa lampiran baru).
 
+Status review Sahisnu (29-12-2026, Laporan Akhir §6a): asumsi 1 dan 2 **disetujui**.
+
 ## MAKE-509 — FE irisan 3 (PRD §6.2, §7.8; murni FE, K-55)
 
 Tanpa perubahan kontrak/BE. Layar memakai endpoint MAKE-508, CR-266, CR-268, MAKE-516 di atas apa adanya.
@@ -1715,6 +1717,8 @@ Asumsi [I] CR-411:
    berjalan menerima N11 sekali pada run berikutnya.
 6. Peringatan masa upaya berjalan tetap tampil sesudah ditandai "tidak ada upaya" selama masa upaya belum berakhir.
 
+Status review Sahisnu (29-12-2026, Laporan Akhir §6a): asumsi 1–6 **disetujui**.
+
 ## CR-412 — penandatangan definitif, terlapor tidak aktif, D2.2 selain K04, peringatan di log penyelesaian tahap (K-58 butir J dan K, penyisiran 4 dan 7, asumsi 4 CR-409; keputusan Sahisnu 28-12-2026)
 
 Nomor CR mengikuti aturan K-57 (dihitung ulang tepat sebelum commit pertama). Skema: DBV-512 (`penandatangan_sebagai` +
@@ -1769,3 +1773,30 @@ Asumsi [I] CR-412:
 6. Catatan peringatan memakai kolom `dis_tahap_log.catatan` yang ada (tanpa skema baru); entri audit penyelesaian tahap = pembaruan
    baris log itu.
 
+Status review Sahisnu (29-12-2026, Laporan Akhir §6a): asumsi 1–6 **disetujui**.
+
+**Arti `pegawai.status` untuk terlapor (penjelasan asumsi 1, diminta Sahisnu 29-12-2026).** Kolom `pegawai.status` memakai konvensi status
+proyek (AGENTS.md: 1 / 2 / 10):
+
+| `pegawai.status` | Arti | Sebagai terlapor (Registrasi, `pegawai?untuk=terlapor`) |
+|---|---|---|
+| 1 | Aktif | Dapat dipilih (tanpa peringatan). |
+| 2 | Tidak Aktif (masih ada di tabel `pegawai`: mis. pensiun/berhenti tercatat tidak aktif, diberhentikan sementara bila dicatat tidak aktif) | Dapat dipilih dengan peringatan "Pegawai ini berstatus tidak aktif di SIMPEG; pastikan masih dapat dijatuhi hukuman disiplin." dan lencana "Tidak aktif di SIMPEG" (K-58 butir K). |
+| 10 | Dihapus (hapus lunak: baris pegawai sudah dihapus dari SIMPEG) | **Ditolak** (tidak tampil di pencarian; Registrasi 422). |
+| lainnya | Di luar konvensi | Ditolak seperti status 10. |
+
+Status 10 **tidak** ikut dianggap terlapor: keputusan K-58 butir K berlaku untuk terlapor berstatus selain 1 yang "masih ada di tabel pegawai,
+belum dihapus", sedangkan status 10 = baris yang sudah dihapus. Kode: `RegistrasiKasus::STATUS_TERLAPOR` = [1, 2]
+(`backend/app/Libraries/Disiplin/RegistrasiKasus.php`), `PencarianPegawaiDisiplin` menyaring `status IN (1, 2)` untuk `untuk=terlapor`.
+Tugas belajar dan CLTN tetap `status = 1` (dibedakan lewat `id_jenis_status`), jadi selalu dapat dipilih tanpa peringatan.
+
+## MAKE-513 — sinkron `main` dan penutup (29-12-2026)
+
+- Sinkron `origin/main` ke `fitur/disiplin-make-513` (disetujui Sahisnu 29-12-2026): perubahan `main` pada berkas bersama dipertahankan
+  utuh, modul Disiplin ditambahkan di atasnya. Penyesuaian akibat CR-310 `main` (kerangka dipasang sekali oleh `AppLayout`): rute
+  Disiplin menjadi rute tingkat atas `/disiplin/...` (anak langsung layout), setiap view membungkus isinya dengan `<RedesignShell>`
+  (`DisiplinLayout.vue` dihapus); `GET disiplin/saya` dipanggil dari `ShellKerangka.vue` (saat kerangka dipasang dan tiap PATH berpindah
+  untuk akun ber-menu Disiplin; ulang paksa hanya bila `menu_petugas`). Akibat CR-366 `main`: pesan tabel kosong Disiplin memakai
+  pembungkus `.isi-kosong`. URL, nama rute, `meta`, guard, dan kontrak API tidak berubah.
+- Test R8 (penyisiran 3 K-58): `MenuPegawaiKoreksiTest::testTerlaporDitolakAjukanUpayaAtasJenisTanpaHakUpaya` — terlapor yang mengajukan
+  upaya atas jenis tanpa hak upaya → 422 `upaya_tidak_tersedia`, tanpa baris upaya, dokumen D6.2/D6.5, maupun N08.

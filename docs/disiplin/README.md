@@ -152,7 +152,7 @@ depan. Daftar uji lengkap: [Checklist QA](Checklist_QA_Disiplin.md) §3.
 | Berkas | Keterangan |
 |---|---|
 | [README.md](README.md) | Berkas ini |
-| [PRD_Disiplin.md](PRD_Disiplin.md) | PRD modul v1.14 BERLAKU (register keputusan §12, AC per task §7) |
+| [PRD_Disiplin.md](PRD_Disiplin.md) | PRD modul v1.15 BERLAKU (register keputusan §12, AC per task §7) |
 | [RINGKASAN_KEPUTUSAN.md](RINGKASAN_KEPUTUSAN.md) | Ringkasan keputusan modul per 9 Desember 2026 |
 | [M0_Laporan_Pemahaman.md](M0_Laporan_Pemahaman.md) | Laporan pemahaman M0 |
 | [Checklist_QA_Disiplin.md](Checklist_QA_Disiplin.md) | Checklist QA Lapis 1 (per AC, per peran, FD-35) |

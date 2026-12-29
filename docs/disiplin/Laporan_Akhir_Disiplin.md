@@ -3,7 +3,7 @@
 | Butir | Isi |
 |---|---|
 | Tanggal | 28-12-2026 |
-| Basis | `fitur/disiplin` @`2aefe6e6` (merge CR-412); PRD v1.14 |
+| Basis | `fitur/disiplin` @`2aefe6e6` (merge CR-412); sinkron `main` di `fitur/disiplin-make-513` (`b9888cca` + `f54125da`); PRD v1.15 |
 | Status | Irisan 1–4 + K-58 selesai, CI hijau. **Belum disinkronkan dengan `main`** (§8). PR #49 (draft) belum dibuka/di-ready-kan |
 | Pemilik produk, reviewer CR, DB Validator | Sahisnu (Biro SDMO) |
 
@@ -141,7 +141,11 @@ CR-406 hanya dipakai `main`. CR-408..412 tidak bentrok saat diperiksa (28-12-202
 
 ## 6. Asumsi [I] yang masih berlaku
 
-### 6a. Belum diputuskan Sahisnu
+### 6a. Disetujui Sahisnu 29-12-2026 (sebelumnya belum diputuskan)
+
+Semua butir di bawah **disetujui** Sahisnu pada 29-12-2026 (register PRD K-60). Tambahan: arti `pegawai.status` untuk terlapor (CR-412
+butir 1) dijelaskan di README kontrak bagian CR-412 — status 1 dan 2 dapat dipilih (2 dengan peringatan), status 10 (dihapus) **ditolak**;
+test backend R8 ditambahkan (CR-413).
 
 | Asal | No. | Asumsi |
 |---|---|---|
@@ -191,14 +195,10 @@ Tangkapan berpasangan (aplikasi ↔ `p…` prototipe) per task: `docs/disiplin/t
 
 - **MAKE-512 jalur Kode Etik** — menunggu arahan pimpinan (K-3 = B). Bukan penghalang merge.
 - **K-12 titik sambung blokir untuk modul layanan** (`StatusBlokirDisiplin`) — tertunda. Bukan penghalang merge.
-- **Sinkron dengan `main` belum dilakukan.** Per 28-12-2026: `main` @`d329a3f0` maju **339 commit** sejak merge-base `16c4d557`;
-  `fitur/disiplin` maju **206 commit**. **18 berkas** disentuh kedua sisi (calon konflik), antara lain `backend/app/Config/Services.php`,
-  `backend/app/Libraries/Kepegawaian/NipCascadeService.php`, `backend/app/Libraries/Kepegawaian/Riwayat/Definisi/Hukdis.php`,
-  `backend/tests/feature/KontrakMatriksRoleTest.php`, `frontend/src/router/index.ts`, `frontend/src/shared/layouts/nav.config.ts`,
-  `RedesignShell.vue`, `UiCombobox.vue`, `UiPencarianServer.vue`, `shared/ui/index.ts`, `auth.store.ts`. Tidak ada tabrakan versi
-  migration (migration `main` sesudah merge-base: `2026-12-09-100000`, `2026-12-17` DBV-039, `2026-12-20` DBV-040, `2026-12-25`
-  DBV-041, `2026-12-26` DBV-042; tidak menyentuh tabel `dis_*`/`inbox`) dan tidak ada tabrakan nomor DBV (`main` DBV-0xx, modul DBV-5xx).
-  Sinkron (merge `main` → branch, CI penuh) menunggu keputusan Sahisnu; sesudahnya checklist QA diulang pada commit sinkron.
+- **Sinkron dengan `main` sudah dilakukan (disetujui Sahisnu 29-12-2026)** di branch `fitur/disiplin-make-513`: merge `origin/main`
+  @`d329a3f0` (merge-base `16c4d557`; `main` maju 339 commit, `fitur/disiplin` 206 commit) = commit `b9888cca`, lalu perbaikan
+  integrasi `f54125da`. Rincian konflik, nilai FASE, dan hasil CI: bagian 10. Belum digabung ke `fitur/disiplin` (menunggu review
+  Sahisnu atas laporan konflik).
 
 ## 9. Risiko dan catatan operasional
 
@@ -213,3 +213,64 @@ Tangkapan berpasangan (aplikasi ↔ `p…` prototipe) per task: `docs/disiplin/t
 | O7 | Kerahasiaan | Repo publik: tangkapan dan contoh memakai data fiktif; dashboard G/K anonim "<5"; identitas pelapor dirahasiakan |
 | O8 | Tunkin 25% PNS | Jenis potongan tunkin PNS nonaktif sampai PP Gaji dan Tunjangan terbit (K-11); Super Admin mengaktifkan |
 | O9 | Penomoran CR | Bentrok nomor dapat terulang bila dua tim memilih nomor bersamaan; tambahkan ke tabel padanan (K-57), jangan tulis ulang commit |
+
+## 10. Perubahan di luar modul Disiplin
+
+Bagian ini merangkum perubahan modul Disiplin pada berkas milik modul lain (berkas bersama), untuk direview pemilik modulnya. Semua
+perubahan `main` pada berkas itu dipertahankan utuh saat sinkron; perubahan Disiplin ditambahkan di atasnya.
+
+**(a) Riwayat hukdis (pemilik: WS-1 Kepegawaian, B-14 mesin riwayat — `docs/fase3/WS1.md` §M3, MAKE-006) — mohon ikut direview.**
+- `backend/app/Libraries/Kepegawaian/Riwayat/Definisi/Hukdis.php` (MAKE-508 `fa1acbfd`, K-26): `id_pangkat` (Golongan) **tidak wajib
+  untuk pegawai PPPK** (`id_jenis_pegawai` = 6, tidak berpangkat) dan tetap wajib untuk PNS/CPNS. Aturan ini berlaku di **semua jalur
+  penulisan riwayat hukdis, termasuk isian manual Super Admin/pengelola** di tab riwayat Kepegawaian, bukan hanya penulisan oleh modul
+  Disiplin. FE form riwayat hukdis (`frontend/src/features/kepegawaian/riwayat/jenis/hukdis.ts`, CR-267 `177bf171`): Golongan tidak lagi
+  ditandai wajib di form; wajibnya bagi PNS/CPNS ditegakkan backend (422 tampil di isian) dengan petunjuk "Wajib untuk PNS/CPNS; tidak
+  wajib untuk PPPK."
+- Pengecualian **tanggal berakhir boleh kosong** untuk jenis tanpa masa (mis. teguran, pemberhentian) **hanya** untuk penulisan oleh
+  modul Disiplin: konteks sistem ber-claim `sumber = disiplin` (`Hukdis::SUMBER_DISIPLIN`, `Hukdis::dariModulDisiplin()`). Isian
+  manual tetap mengikuti aturan lama (tanggal berakhir dihitung/wajib seperti sebelumnya).
+- Test: `backend/tests/Kepegawaian/Riwayat/HukdisTest.php` (diperluas MAKE-508), `frontend/src/features/kepegawaian/__tests__/registry.spec.ts` (CR-267).
+
+**(b) Registri koreksi NIP (pemilik: WS-2, B-06 Koreksi NIP — `docs/fase3/WS2.md` §M2, MAKE-010) — mohon ikut direview.**
+- `backend/app/Libraries/Kepegawaian/Nip/TabelAnakNip.php` (DBV-501 `9dbccf8c`): 5 kolom tabel modul didaftarkan sebagai
+  `JenisRujukanNip::NonFkFkV2` (FK `RESTRICT` di CREATE DBV-501): `dis_kasus.nip_terlapor`, `dis_kasus.nip_pelapor` (NULL-able: pelapor
+  manual/anonim), `dis_blokir.nip`, `dis_koreksi_data.nip_pemohon`, `dis_validasi.nip`. Registri menjadi 103 entri.
+- **Nilai FASE akhir:** entri `dis_*` = **fase 8**; `NipCascadeService::FASE` = **8**; `TabelAnakNip::FASE_MAX` = **8**. Semua entri dan
+  nilai fase dari `main` dipertahankan (entri `main` maksimal fase 7, `main` `FASE = 7`, `FASE_MAX = 8`), sehingga fase 8 dipakai modul
+  Disiplin tanpa menggeser fase milik modul lain.
+- Test: `backend/tests/unit/Kepegawaian/Nip/TabelAnakNipTest.php` (jumlah entri), `backend/tests/Kepegawaian/NipCascadeTest.php`
+  (koreksi NIP memindahkan baris `dis_*`), `backend/tests/database/Kepegawaian/NipReferenceRegistryTest.php` (FK DBV-501 terdaftar).
+
+**(c) Kerangka aplikasi — `GET disiplin/saya`.** Sejak CR-310 `main`, logika kerangka ada di `frontend/src/shared/layouts/ShellKerangka.vue`
+(dipasang sekali oleh `AppLayout`; `RedesignShell.vue` hanya meneruskan breadcrumb). Tambahan Disiplin di `ShellKerangka.vue` (MAKE-505,
+dipindahkan saat sinkron): bila `buildNav` memuat grup `disiplin` (akun role 1 Super Admin, 2, 6, 7 pada fase aktif) dan sandi tidak wajib diganti,
+kerangka memanggil `GET disiplin/saya` sekali saat dipasang; sesudah itu, pada setiap perpindahan PATH (pola CR-310, bukan perubahan
+query/hash), `saya` dimuat ulang paksa **hanya untuk akun petugas** (`menu_petugas` = true, badge Tugas Saya); akun pegawai biasa
+memakai hasil tersimpan (tidak ada request baru kecuali muatan pertama gagal). Hasilnya menyaring grup menu `disiplin`
+(`saringMenuDisiplin`). Akun tanpa grup `disiplin` tidak mengirim request apa pun. `auth.store.ts` `clearSession` memanggil `resetDisiplin()`.
+
+**(d) Komponen `shared/ui` — hanya prop opsional baru; bawaan = perilaku lama.**
+- `UiCombobox.vue`: prop `keterangan?: (string|null|undefined)[]` (baris kedua per saran; bawaan `[]` = satu baris) dan
+  `tetapDiBawah?: boolean` (daftar selalu membuka ke bawah; bawaan `false` = boleh membalik seperti sebelumnya) — CR-260/261 Disiplin.
+- `UiPencarianServer.vue`: item hasil boleh punya `keterangan?: string`; prop `tetapDiBawah?: boolean` (bawaan `false`). Dengan
+  `tetapDiBawah`, daftar terbuka menggulir halaman agar hingga 6 hasil terlihat (dan menambah ruang gulir sementara) — hanya aktif bila
+  prop itu dipasang (CR-262 Disiplin).
+- `UiRadioGroup.vue`: tipe `RadioOption` mendapat `disabledReason?: string` (ikon info + tooltip + `aria-describedby` untuk opsi nonaktif);
+  tanpa nilai ini tampilan tidak berubah (MAKE-505).
+- `UiBarHorizontal.vue` (baru, MAKE-511) + ekspor di `shared/ui/index.ts`; tidak mengubah komponen lain.
+- Test: `UiCombobox.spec.ts`, `UiPencarianServer.spec.ts`, `UiRadioGroup.spec.ts`, `UiBarHorizontal.spec.ts` (`frontend/src/shared/ui/__tests__/`).
+
+**(e) Test modul lain yang disesuaikan dan alasannya.**
+- `frontend/src/features/halo-simpeg/__tests__/HaloShellNavAsli.spec.ts`, `frontend/src/features/layanan/__tests__/PengingatCutiShell.spec.ts`,
+  `frontend/src/shared/layouts/__tests__/RedesignShell.spec.ts`, `frontend/src/router/__tests__/alurInti.e2e.spec.ts` (alur inti): daftar
+  request yang boleh dikirim kerangka ditambah `GET /disiplin/saya`, karena kerangka kini memuat `saya` untuk akun ber-menu Disiplin (lihat c).
+  Tidak ada assertion perilaku modul itu yang dilonggarkan.
+- `frontend/src/shared/layouts/__tests__/nav.config.spec.ts`: harapan menu per role ditambah item Disiplin (petugas dan pegawai; Super Admin:
+  Pengaturan, Jejak Audit); saat sinkron, harapan menu `main` (mis. "Konfirmasi Ketidakhadiran", "Konfigurasi Web", "Petugas") dipertahankan.
+- `frontend/src/shared/layouts/__tests__/shellReset.ts`: reset state global kerangka ikut `resetDisiplin()`.
+- `backend/tests/feature/KontrakMatriksRoleTest.php`: baris kontrak role route `disiplin/*` ditambahkan; baris `main` (mis. TB/IB/PMK CR-404)
+  dipertahankan.
+- `backend/tests/Kepegawaian/NipCascadeTest.php`, `backend/tests/database/Kepegawaian/NipReferenceRegistryTest.php`,
+  `backend/tests/unit/Kepegawaian/Nip/TabelAnakNipTest.php`: registri koreksi NIP (lihat b).
+- `backend/tests/Kepegawaian/Riwayat/HukdisTest.php`, `frontend/src/features/kepegawaian/__tests__/registry.spec.ts`: K-26 (lihat a).
+

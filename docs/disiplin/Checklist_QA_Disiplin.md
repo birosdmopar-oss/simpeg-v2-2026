@@ -226,7 +226,7 @@ dan teks peringatan yang masih aktif saat tahap diselesaikan tercatat di log tah
 | R5 | DK.1 wajib untuk koreksi | Selesaikan koreksi tanpa DK.1 | 422 `tahap_belum_lengkap` | `MenuPegawaiKoreksiTest::testMulaiDanBatalkanKoreksiSebelumDk1` | |
 | R6 | Pelapor = terlapor | Registrasi dengan pelapor pegawai = terlapor | 422 | `KasusDisiplinTest::testAcD031RegistrasiTanpaIsianWajib422PerKolom` | |
 | R7 | Tanggal kejadian di masa depan | Isi tanggal penyampaian/diterima/pengajuan/putusan besok | 422 "Tanggal tidak boleh melewati hari ini." | sebagian: `KasusDisiplinTest::testAcD031RegistrasiTanpaIsianWajib422PerKolom` (tanggal diterima), `MenuPegawai.spec.ts` (tampilan galat); Tahap 6 manual | |
-| R8 | Terlapor + jenis tanpa hak upaya (penyisiran 3) | Terlapor mencatat upaya atas teguran | 422 `upaya_tidak_tersedia` | manual (belum ada test khusus) | |
+| R8 | Terlapor + jenis tanpa hak upaya (penyisiran 3) | Terlapor mencatat upaya atas teguran | 422 `upaya_tidak_tersedia` | `MenuPegawaiKoreksiTest::testTerlaporDitolakAjukanUpayaAtasJenisTanpaHakUpaya` (CR-413) | |
 | R9 | Pejabat di luar matriks aktif (penyisiran 5) | Tahap 4 pejabat nonaktif | 422 | `PemeriksaanKeputusanTest::testAcD055PejabatDiLuarMatriksAktif422` | |
 | R10 | Jenis hukuman tidak sesuai PNS/PPPK (penyisiran 6) | Terlapor PNS + jenis PPPK | 422 | `PemeriksaanKeputusanTest::testAcD056JenisHukumanPppkUntukTerlaporPns422` | |
 | R11 | Terlapor bukan PNS/PPPK atau sudah dihapus (status 10) | Registrasi terlapor PTT / status 10 | 422 | `KasusDisiplinTest::testAcD032TerlaporBukanPnsPppkAtauDihapusDitolak` | |

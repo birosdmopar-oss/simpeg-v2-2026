@@ -1,7 +1,8 @@
 # Draf deskripsi PR #49 (belum diposting)
 
-> Draf ini disiapkan MAKE-513 untuk PR #49 (draft). **Jangan diposting/di-ready-kan sebelum Sahisnu menyetujui** dan sebelum
-> `fitur/disiplin` disinkronkan dengan `main` serta CI penuh hijau pada commit sinkron. Repo tidak punya template PR
+> Draf ini disiapkan MAKE-513 untuk PR #49 (draft). **Jangan diposting/di-ready-kan sebelum Sahisnu menyetujui.** Sinkron dengan
+> `main` dilakukan di `fitur/disiplin-make-513` (merge `b9888cca` + perbaikan integrasi `f54125da`), menunggu review Sahisnu sebelum
+> digabung ke `fitur/disiplin`. Repo tidak punya template PR
 > (`.github/pull_request_template.md` tidak ada); susunan mengikuti alur merge AGENTS.md §2 (DBV + CR + MAKE → PR, DB Validator
 > review/approve, reviewer CR yang merge).
 
@@ -18,17 +19,18 @@ dashboard operasional dan anonim, laporan anonim dan semester, validasi promosi/
 dan job harian `disiplin:harian`. Prinsip FD-35: aplikasi mencatat kenyataan sesuai dokumen; aturan peraturan tampil sebagai
 peringatan, penolakan hanya untuk kelengkapan, format, konsistensi, tanggal masa depan, atau batas teknis.
 
-Acuan: PRD `docs/disiplin/PRD_Disiplin.md` v1.14; ringkasan modul `docs/disiplin/README.md`; laporan akhir
+Acuan: PRD `docs/disiplin/PRD_Disiplin.md` v1.15; ringkasan modul `docs/disiplin/README.md`; laporan akhir
 `docs/disiplin/Laporan_Akhir_Disiplin.md`; kontrak API `backend/app/Controllers/Api/Disiplin/README.md`.
 
 Tidak termasuk: jalur Kode Etik (MAKE-512, ditunda K-3 = B) dan titik sambung blokir untuk modul layanan (K-12, tertunda).
 
 ## Pekerjaan
 
-- **MAKE:** MAKE-501..511, MAKE-513 (dokumen penutup), MAKE-514..517. Daftar dan SHA: Laporan Akhir §2a.
-- **CR:** CR-259..270 (Disiplin), CR-404, CR-405, CR-407..412. Nomor CR-260..270, CR-404, CR-405, CR-407 juga dipakai pekerjaan
+- **MAKE:** MAKE-501..511, MAKE-513 (dokumen penutup + sinkron `main`), MAKE-514..517. Daftar dan SHA: Laporan Akhir §2a.
+- **CR:** CR-259..270 (Disiplin), CR-404, CR-405, CR-407..413. Nomor CR-260..270, CR-404, CR-405, CR-407 juga dipakai pekerjaan
   lain di `main`; padanan di PRD §12 dan Laporan Akhir §5 (rujuk sebagai "CR-2xx (Disiplin)").
-- **Berkas bersama di luar modul** (commit terpisah): `nav.config.ts`, `RedesignShell.vue`, `router/index.ts`, `auth.store.ts`,
+- **Berkas bersama di luar modul** (commit terpisah; rincian di bagian "Perubahan di luar modul Disiplin"): `nav.config.ts`,
+  `ShellKerangka.vue` (sebelum sinkron: `RedesignShell.vue`), `router/index.ts`, `auth.store.ts`,
   `shared/ui` (`UiBarHorizontal` baru; `UiCombobox`, `UiPencarianServer`, `UiRadioGroup` aditif), `Config/Routing.php`,
   `Config/Services.php`, `Definisi/Hukdis.php` (K-26), `NipCascadeService`/`TabelAnakNip` (FK NIP modul), `KontrakMatriksRoleTest`,
   `README-deploy.md` §1p.
@@ -71,18 +73,47 @@ Langkah deploy: `README-deploy.md` §1p (urutan migration, verifikasi DBV-511, c
 | Tahap | Run | Hasil |
 |---|---|---|
 | `fitur/disiplin` @`2aefe6e6` (kode = CR-412 @`2014b434`) | 52336777725 | ✅ |
-| Commit sinkron dengan `main` | (diisi sesudah sinkron) | ⏳ |
+| Commit sinkron dengan `main` `b9888cca` (merge) | 52469503993 | ✘ frontend (3 test penjaga `main` CR-310/CR-366 atas rute dan tabel kosong Disiplin); backend ✅ |
+| Perbaikan integrasi `f54125da` (kode sinkron yang dipakai) | 52470670226 | lihat Laporan Akhir §10/hasil QA |
 
 ## Checklist
 
-- [ ] `fitur/disiplin` disinkronkan dengan `main` (merge, bukan rebase); konflik berkas bersama diselesaikan dan dicatat
+- [x] `fitur/disiplin-make-513` disinkronkan dengan `main` (merge, bukan rebase); konflik berkas bersama diselesaikan dan dicatat
+- [ ] Sahisnu mereview laporan konflik, lalu sinkron digabung ke `fitur/disiplin`
 - [ ] CI penuh hijau pada commit sinkron (MySQL 8.0 + MariaDB 10.4)
 - [ ] DB Validator mengonfirmasi DBV-501..513 pada commit sinkron
 - [ ] QA Lapis 1 (`Checklist_QA_Disiplin.md`) selesai tanpa temuan terbuka, atau temuan dicatat sebagai CR
-- [ ] Asumsi [I] terbuka diputuskan (Laporan Akhir §6a: MAKE-516 1–2, CR-411 1–6, CR-412 1–6)
+- [x] Asumsi [I] terbuka diputuskan (Laporan Akhir §6a: MAKE-516 1–2, CR-411 1–6, CR-412 1–6 — disetujui 29-12-2026, K-60)
+- [ ] Pemilik modul mereview "Perubahan di luar modul Disiplin" (a) WS-1 riwayat hukdis dan (b) WS-2 koreksi NIP
 - [ ] Catatan deploy `README-deploy.md` §1p direview operator (crontab `disiplin:harian`, akun sistem, data awal)
 - [ ] Tanpa rahasia, kredensial, atau data pegawai nyata di diff (repo publik)
 - [ ] Persetujuan Sahisnu untuk membuka/meng-ready-kan PR dan merge
+
+## Perubahan di luar modul Disiplin
+
+Perubahan `main` pada berkas bersama dipertahankan utuh saat sinkron; perubahan Disiplin ditambahkan di atasnya. Rincian dan rujukan
+commit: Laporan Akhir §10.
+
+**(a) Riwayat hukdis — mohon review WS-1 Kepegawaian (pemilik B-14).** `Definisi/Hukdis.php` (MAKE-508, K-26): Golongan (`id_pangkat`)
+tidak wajib untuk PPPK dan tetap wajib untuk PNS/CPNS, **berlaku juga untuk isian manual Super Admin** di tab riwayat; form FE
+`riwayat/jenis/hukdis.ts` (CR-267) tidak lagi menandai Golongan wajib (petunjuk "Wajib untuk PNS/CPNS; tidak wajib untuk PPPK.").
+Pengecualian tanggal berakhir kosong untuk jenis tanpa masa **hanya** untuk penulisan oleh modul Disiplin (claim `sumber = disiplin`).
+
+**(b) Registri koreksi NIP — mohon review WS-2 (pemilik B-06).** `Nip/TabelAnakNip.php` mendaftarkan `dis_kasus.nip_terlapor`,
+`dis_kasus.nip_pelapor`, `dis_blokir.nip`, `dis_koreksi_data.nip_pemohon`, `dis_validasi.nip` (FK RESTRICT DBV-501). Nilai FASE akhir:
+entri `dis_*` = 8, `NipCascadeService::FASE` = 8, `TabelAnakNip::FASE_MAX` = 8; entri dan fase `main` (maks. 7) tidak berubah.
+
+**(c) Kerangka aplikasi.** `ShellKerangka.vue` (CR-310 `main`) memanggil `GET disiplin/saya` untuk akun yang punya grup menu Disiplin
+(role 1, 2, 6, 7): sekali saat kerangka dipasang, lalu dimuat ulang paksa pada tiap perpindahan PATH **hanya untuk petugas**
+(`menu_petugas`). Akun tanpa grup Disiplin tidak mengirim request. `clearSession` memanggil `resetDisiplin()`.
+
+**(d) Komponen `shared/ui` — hanya prop opsional baru, bawaan = perilaku lama:** `UiCombobox` (`keterangan`, `tetapDiBawah`),
+`UiPencarianServer` (`keterangan` per item, `tetapDiBawah`), `UiRadioGroup` (`disabledReason` pada opsi); komponen baru `UiBarHorizontal`.
+
+**(e) Test modul lain yang disesuaikan:** Halo Simpeg (`HaloShellNavAsli.spec.ts`), pengingat cuti (`PengingatCutiShell.spec.ts`), alur
+inti (`alurInti.e2e.spec.ts`), dan `RedesignShell.spec.ts` — daftar request kerangka yang diizinkan ditambah `GET /disiplin/saya`;
+`nav.config.spec.ts` — harapan menu ditambah item Disiplin; `KontrakMatriksRoleTest` — baris route `disiplin/*`; test registri koreksi NIP
+dan `HukdisTest` (a, b). Tidak ada assertion perilaku modul lain yang dilonggarkan.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
