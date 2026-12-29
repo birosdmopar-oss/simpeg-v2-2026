@@ -67,28 +67,30 @@ class DisiplinDemoSeeder extends Seeder
     public const NIP_TIDAK_AKTIF = '198203032008011901';
 
     /**
-     * Pegawai fiktif tanpa akun (terlapor/pelapor kasus contoh lain): NIP => [nama, id_jenis_pegawai].
+     * Pegawai fiktif tanpa akun (terlapor/pelapor kasus contoh lain): [NIP, nama, id_jenis_pegawai]. Daftar (bukan peta ber-kunci
+     * NIP): kunci string numerik diubah PHP menjadi int.
      *
-     * @var array<string, array{0: string, 1: int}>
+     * @var list<array{0: string, 1: string, 2: int}>
      */
     public const PEGAWAI_LAIN = [
-        '198404042009011902' => ['Agus Demo', 1],
-        '198505052010011903' => ['Sari Demo', 1],
-        '198606062011011904' => ['Tono Demo', 1],
-        '198707072012011905' => ['Wati Demo', 1],
-        '198808082013011906' => ['Yudi Demo', 1],
-        '198909092014011907' => ['Lina Demo', 1],
-        '199010102015011908' => ['Hadi Demo', 1],
-        '199111112016011909' => ['Nina Demo', 1],
-        '199212122017011910' => ['Eko Demo', 1],
-        '199301012018011911' => ['Fajar Demo', 1],
-        '199402022019011912' => ['Gita Demo', 1],
+        ['198404042009011902', 'Agus Demo', 1],
+        ['198505052010011903', 'Sari Demo', 1],
+        ['198606062011011904', 'Tono Demo', 1],
+        ['198707072012011905', 'Wati Demo', 1],
+        ['198808082013011906', 'Yudi Demo', 1],
+        ['198909092014011907', 'Lina Demo', 1],
+        ['199010102015011908', 'Hadi Demo', 1],
+        ['199111112016011909', 'Nina Demo', 1],
+        ['199212122017011910', 'Eko Demo', 1],
+        ['199301012018011911', 'Fajar Demo', 1],
+        ['199402022019011912', 'Gita Demo', 1],
     ];
 
     /**
-     * Kasus contoh: kode (= akhiran nomor sumber) => keterangan singkat (dipakai panduan dan test).
+     * Kasus contoh: kode (= akhiran nomor sumber) => keterangan singkat (dipakai panduan dan test). Kode "10".."14" menjadi kunci
+     * int (aturan kunci PHP), jadi kode selalu dibentuk ulang dengan sprintf('%02d').
      *
-     * @var array<string, string>
+     * @var array<int|string, string>
      */
     public const KASUS = [
         '01' => 'Tahap 1 Registrasi berjalan; terlapor berstatus tidak aktif (peringatan K-58 K)',
@@ -150,7 +152,7 @@ class DisiplinDemoSeeder extends Seeder
     {
         self::pastikanDatabaseDemo($this->db->getDatabase());
 
-        if (! $this->db->tableExists('dis_kasus') || $this->db->table('dis_matriks_kewenangan')->countAllResults() === 0) {
+        if (! $this->db->tableExists('dis_kasus', false) || $this->db->table('dis_matriks_kewenangan')->countAllResults() === 0) {
             throw new RuntimeException('DisiplinDemoSeeder: jalankan dulu "php spark migrate --all" (migration modul Disiplin belum lengkap).');
         }
 
@@ -164,7 +166,7 @@ class DisiplinDemoSeeder extends Seeder
 
         try {
             foreach (array_keys(self::KASUS) as $kode) {
-                $this->kasus($kode);
+                $this->kasus(sprintf('%02d', $kode));
             }
         } finally {
             service('authContext')->clear();
@@ -186,7 +188,7 @@ class DisiplinDemoSeeder extends Seeder
         $this->pegawai(self::NIP_TERLAPOR_PPPK, 'Rina Terlapor PPPK Demo', 6, 1, 4, 3, null);
         $this->pegawai(self::NIP_TIDAK_AKTIF, 'Pegawai Tidak Aktif Demo', 1, 2, 4, 2, 13);
 
-        foreach (self::PEGAWAI_LAIN as $nip => [$nama, $jenis]) {
+        foreach (self::PEGAWAI_LAIN as [$nip, $nama, $jenis]) {
             $this->pegawai($nip, $nama, $jenis, 1, 4, 2, 13);
         }
     }
@@ -257,7 +259,7 @@ class DisiplinDemoSeeder extends Seeder
 
     private function siapkanPetugas(): void
     {
-        foreach ([self::NIP_PIC => 'pic', self::NIP_PIC_2 => 'pic', self::NIP_KEUANGAN => 'keuangan'] as $nip => $peran) {
+        foreach ([[self::NIP_PIC, 'pic'], [self::NIP_PIC_2, 'pic'], [self::NIP_KEUANGAN, 'keuangan']] as [$nip, $peran]) {
             $id = (int) $this->akun($nip)['id_pengguna'];
 
             if ($this->db->table('dis_petugas')->where('id_pengguna', $id)->where('peran', $peran)->countAllResults() === 0) {
@@ -393,9 +395,10 @@ class DisiplinDemoSeeder extends Seeder
 
     private function kasusUpayaDalamBatas(string $sumber): int
     {
-        // Penetap non-PPK: Keputusan Saya menampilkan kalimat keberatan dengan tembusan kepada pejabat yang menetapkan.
-        $id = $this->sampaiTahap5($sumber, self::NIP_TERLAPOR_PNS, $this->hari(-30), 'sedang', self::MATRIKS_DEMO[0]);
-        $this->keputusan($id, 'terbukti', 'PNS', self::PENURUNAN_PANGKAT, $this->hari(-3), 'KEP-DEMO/07');
+        // Penetap non-PPK: Keputusan Saya menampilkan kalimat keberatan dengan tembusan kepada pejabat yang menetapkan. Jenis yang
+        // terpetakan K-28 dan berdampak keuangan, supaya penguji dapat meneruskannya sampai Tahap 7–9 (alur E3 checklist QA).
+        $id = $this->sampaiTahap5($sumber, self::NIP_TERLAPOR_PNS, $this->hari(-30), 'berat', self::MATRIKS_DEMO[0]);
+        $this->keputusan($id, 'terbukti', 'PNS', self::PENURUNAN_JABATAN, $this->hari(-3), 'KEP-DEMO/07');
         $this->penyampaian($id, $this->hari(0));
 
         // Keberatan diajukan sendiri oleh terlapor (menu Keputusan Saya), dalam batas P07.
