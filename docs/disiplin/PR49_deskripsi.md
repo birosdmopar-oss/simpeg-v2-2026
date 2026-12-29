@@ -66,7 +66,11 @@ Langkah deploy: `README-deploy.md` §1p (urutan migration, verifikasi DBV-511, c
 2. QA Lapis 1 mengikuti `docs/disiplin/Checklist_QA_Disiplin.md`: 97 AC (D-01..D-10), alur ujung-ke-ujung per peran (PIC, pegawai,
    Biro Keuangan, Super Admin), prinsip FD-35 (peringatan vs 422), non-fungsional (kerahasiaan, aksesibilitas, layar sempit).
 3. Tangkapan layar berpasangan dengan prototipe v31 per task di `docs/disiplin/tangkapan/` (data fiktif).
-4. Di lingkungan Dev sesudah merge: ikuti `README-deploy.md` §1p langkah 1–6.
+4. Uji manual (27 butir `Hasil_QA_Lapis1_f54125da.md` + skenario fungsi §"Perubahan di luar modul Disiplin" a–b) oleh Sahisnu di
+   **app demo lokal** (pola `docs/fase8/Checklist_QA_Lapis1_Fase8.md` "Lingkungan & persiapan": DB demo, captcha mock, driver integrasi
+   mock, data sintetis, tanpa tunnel) pada `fitur/disiplin` **sebelum PR ini digabung**; panduan dan data contoh
+   `docs/disiplin/Panduan_Uji_Lokal_Disiplin.md` (MAKE-518). Temuan diperbaiki lewat CR sebelum merge.
+5. Langkah deploy saat rilis: `README-deploy.md` §1p langkah 1–6.
 
 ## Gate CI
 
@@ -85,22 +89,25 @@ Langkah deploy: `README-deploy.md` §1p (urutan migration, verifikasi DBV-511, c
 - [ ] DB Validator mengonfirmasi DBV-501..513 pada commit sinkron
 - [ ] QA Lapis 1 (`Checklist_QA_Disiplin.md`) selesai tanpa temuan terbuka, atau temuan dicatat sebagai CR
 - [x] Asumsi [I] terbuka diputuskan (Laporan Akhir §6a: MAKE-516 1–2, CR-411 1–6, CR-412 1–6 — disetujui 29-12-2026, K-60)
-- [ ] Pemilik modul mereview "Perubahan di luar modul Disiplin" (a) WS-1 riwayat hukdis dan (b) WS-2 koreksi NIP
+- [ ] Uji manual di app demo lokal oleh Sahisnu pada `fitur/disiplin` selesai; temuan ditutup lewat CR
+- [ ] "Perubahan di luar modul Disiplin": (a) riwayat hukdis — review fungsi Sahisnu (Biro SDMO) + review kode reviewer CR;
+      (b) koreksi NIP — review kode reviewer CR + uji fungsi
 - [ ] Catatan deploy `README-deploy.md` §1p direview operator (crontab `disiplin:harian`, akun sistem, data awal)
 - [ ] Tanpa rahasia, kredensial, atau data pegawai nyata di diff (repo publik)
 - [ ] Persetujuan Sahisnu untuk membuka/meng-ready-kan PR dan merge
 
 ## Perubahan di luar modul Disiplin
 
-Perubahan `main` pada berkas bersama dipertahankan utuh saat sinkron; perubahan Disiplin ditambahkan di atasnya. Rincian dan rujukan
+Perubahan `main` pada berkas bersama dipertahankan utuh saat sinkron; perubahan Disiplin ditambahkan di atasnya. WS-1/WS-2 di bawah adalah
+*workstream* Fase 3 (`docs/fase3/WS1.md`, `WS2.md`), bukan peran DB Validator. Rincian dan rujukan
 commit: Laporan Akhir §10.
 
-**(a) Riwayat hukdis — mohon review WS-1 Kepegawaian (pemilik B-14).** `Definisi/Hukdis.php` (MAKE-508, K-26): Golongan (`id_pangkat`)
+**(a) Riwayat hukdis (B-14; berkas dibangun di workstream WS-1 Fase 3) — review fungsi oleh Sahisnu (Biro SDMO) + review kode oleh reviewer CR.** `Definisi/Hukdis.php` (MAKE-508, K-26): Golongan (`id_pangkat`)
 tidak wajib untuk PPPK dan tetap wajib untuk PNS/CPNS, **berlaku juga untuk isian manual Super Admin** di tab riwayat; form FE
 `riwayat/jenis/hukdis.ts` (CR-267) tidak lagi menandai Golongan wajib (petunjuk "Wajib untuk PNS/CPNS; tidak wajib untuk PPPK.").
 Pengecualian tanggal berakhir kosong untuk jenis tanpa masa **hanya** untuk penulisan oleh modul Disiplin (claim `sumber = disiplin`).
 
-**(b) Registri koreksi NIP — mohon review WS-2 (pemilik B-06).** `Nip/TabelAnakNip.php` mendaftarkan `dis_kasus.nip_terlapor`,
+**(b) Registri koreksi NIP (B-06; berkas dibangun di workstream WS-2 Fase 3) — review kode oleh reviewer CR + uji fungsi (koreksi NIP pegawai yang punya kasus).** `Nip/TabelAnakNip.php` mendaftarkan `dis_kasus.nip_terlapor`,
 `dis_kasus.nip_pelapor`, `dis_blokir.nip`, `dis_koreksi_data.nip_pemohon`, `dis_validasi.nip` (FK RESTRICT DBV-501). Nilai FASE akhir:
 entri `dis_*` = 8, `NipCascadeService::FASE` = 8, `TabelAnakNip::FASE_MAX` = 8; entri dan fase `main` (maks. 7) tidak berubah.
 

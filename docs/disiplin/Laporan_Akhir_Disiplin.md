@@ -2,9 +2,9 @@
 
 | Butir | Isi |
 |---|---|
-| Tanggal | 28-12-2026 |
-| Basis | `fitur/disiplin` @`2aefe6e6` (merge CR-412); sinkron `main` di `fitur/disiplin-make-513` (`b9888cca` + `f54125da`); PRD v1.15 |
-| Status | Irisan 1–4 + K-58 selesai, CI hijau. **Belum disinkronkan dengan `main`** (§8). PR #49 (draft) belum dibuka/di-ready-kan |
+| Tanggal | 28-12-2026 (diperbarui 29-12-2026) |
+| Basis | `fitur/disiplin` @`2aefe6e6` (merge CR-412); sinkron `main` di `fitur/disiplin-make-513` (`b9888cca` + `f54125da`); PRD v1.16 |
+| Status | Irisan 1–4 + K-58 selesai, CI hijau. Sinkron `main` di `fitur/disiplin-make-513` (CI hijau, §8); uji manual oleh Sahisnu di app demo lokal sebelum PR #49 digabung (§8). PR #49 (draft) belum dibuka/di-ready-kan |
 | Pemilik produk, reviewer CR, DB Validator | Sahisnu (Biro SDMO) |
 
 ## 1. Ringkasan
@@ -199,8 +199,11 @@ Tangkapan berpasangan (aplikasi ↔ `p…` prototipe) per task: `docs/disiplin/t
   @`d329a3f0` (merge-base `16c4d557`; `main` maju 339 commit, `fitur/disiplin` 206 commit) = commit `b9888cca`, lalu perbaikan
   integrasi `f54125da` (CI run 52470670226 ✅; merge `b9888cca` run 52469503993: backend ✅, frontend ✘ pada 3 test penjaga CR-310/CR-366
   yang diperbaiki di `f54125da`). Test R8 `14fe903f` (CR-413) run 52471805987 ✅. Hasil QA ulang: `Hasil_QA_Lapis1_f54125da.md`.
-  Perubahan pada berkas bersama: bagian 10. Belum digabung ke `fitur/disiplin` (menunggu review
-  Sahisnu atas laporan konflik).
+  Perubahan pada berkas bersama: bagian 10. Belum digabung ke `fitur/disiplin` ; penyelesaian konflik, FASE 8, dan `f54125da` disetujui Sahisnu 29-12-2026.
+  Tangkapan sebelum/sesudah sinkron (Tugas Saya, Detail Kasus, Keputusan Saya, Dashboard PIC, Kasus Berdampak Keuangan):
+  `docs/disiplin/tangkapan/sinkron-main/` — isi Disiplin sama; perbedaan hanya dari kerangka `main` (menu samping CR-388, ruang
+  ikon Vanya CR-373, item menu Kepegawaian).
+- **Rencana uji manual (keputusan Sahisnu 29-12-2026).** Butir checklist yang perlu uji manual (27 butir menurut `Hasil_QA_Lapis1_f54125da.md`, ditambah skenario fungsi perubahan di luar modul §10 a–b) diuji **Sahisnu** di **app demo lokal** (pola `docs/fase8/Checklist_QA_Lapis1_Fase8.md` bagian "Lingkungan & persiapan": DB demo, captcha mock, driver integrasi mock, `.env` demo minimal, **data sintetis**, **tanpa tunnel**) pada `fitur/disiplin` **sebelum PR #49 digabung**. Langkah dan data contoh: `docs/disiplin/Panduan_Uji_Lokal_Disiplin.md` (MAKE-518). Temuan diperbaiki lewat CR (nomor K-57) sebelum PR #49 digabung.
 
 ## 9. Risiko dan catatan operasional
 
@@ -215,13 +218,16 @@ Tangkapan berpasangan (aplikasi ↔ `p…` prototipe) per task: `docs/disiplin/t
 | O7 | Kerahasiaan | Repo publik: tangkapan dan contoh memakai data fiktif; dashboard G/K anonim "<5"; identitas pelapor dirahasiakan |
 | O8 | Tunkin 25% PNS | Jenis potongan tunkin PNS nonaktif sampai PP Gaji dan Tunjangan terbit (K-11); Super Admin mengaktifkan |
 | O9 | Penomoran CR | Bentrok nomor dapat terulang bila dua tim memilih nomor bersamaan; tambahkan ke tabel padanan (K-57), jangan tulis ulang commit |
+| O10 | Akun/pegawai PTT (K-61) | Tidak ada perubahan kode: PTT di Kemenpar sudah beralih ke PPPK. Akun PTT (role 6) yang tersisa melihat menu pegawai Disiplin yang kosong. Pegawai yang masih tercatat PTT tidak dapat menjadi terlapor (Registrasi hanya PNS/PPPK, K-23) sampai datanya diperbarui di Kepegawaian |
 
 ## 10. Perubahan di luar modul Disiplin
 
-Bagian ini merangkum perubahan modul Disiplin pada berkas milik modul lain (berkas bersama), untuk direview pemilik modulnya. Semua
+Bagian ini merangkum perubahan modul Disiplin pada berkas milik modul lain (berkas bersama). Catatan istilah: WS-1/WS-2 adalah
+*workstream* Fase 3 (`docs/fase3/WS1.md`, `WS2.md`) tempat berkas itu dibangun, **bukan** peran DB Validator; peninjau tiap butir
+ditulis di butir itu. Semua
 perubahan `main` pada berkas itu dipertahankan utuh saat sinkron; perubahan Disiplin ditambahkan di atasnya.
 
-**(a) Riwayat hukdis (pemilik: WS-1 Kepegawaian, B-14 mesin riwayat — `docs/fase3/WS1.md` §M3, MAKE-006) — mohon ikut direview.**
+**(a) Riwayat hukdis (berkas mesin riwayat B-14, dibangun di workstream WS-1 Fase 3 — `docs/fase3/WS1.md` §M3, MAKE-006). Review: fungsi oleh Sahisnu (Biro SDMO) + kode oleh reviewer CR.**
 - `backend/app/Libraries/Kepegawaian/Riwayat/Definisi/Hukdis.php` (MAKE-508 `fa1acbfd`, K-26): `id_pangkat` (Golongan) **tidak wajib
   untuk pegawai PPPK** (`id_jenis_pegawai` = 6, tidak berpangkat) dan tetap wajib untuk PNS/CPNS. Aturan ini berlaku di **semua jalur
   penulisan riwayat hukdis, termasuk isian manual Super Admin/pengelola** di tab riwayat Kepegawaian, bukan hanya penulisan oleh modul
@@ -233,7 +239,7 @@ perubahan `main` pada berkas itu dipertahankan utuh saat sinkron; perubahan Disi
   manual tetap mengikuti aturan lama (tanggal berakhir dihitung/wajib seperti sebelumnya).
 - Test: `backend/tests/Kepegawaian/Riwayat/HukdisTest.php` (diperluas MAKE-508), `frontend/src/features/kepegawaian/__tests__/registry.spec.ts` (CR-267).
 
-**(b) Registri koreksi NIP (pemilik: WS-2, B-06 Koreksi NIP — `docs/fase3/WS2.md` §M2, MAKE-010) — mohon ikut direview.**
+**(b) Registri koreksi NIP (berkas B-06 Koreksi NIP, dibangun di workstream WS-2 Fase 3 — `docs/fase3/WS2.md` §M2, MAKE-010). Review: kode oleh reviewer CR + uji fungsi (koreksi NIP pegawai yang punya kasus, di app demo lokal).**
 - `backend/app/Libraries/Kepegawaian/Nip/TabelAnakNip.php` (DBV-501 `9dbccf8c`): 5 kolom tabel modul didaftarkan sebagai
   `JenisRujukanNip::NonFkFkV2` (FK `RESTRICT` di CREATE DBV-501): `dis_kasus.nip_terlapor`, `dis_kasus.nip_pelapor` (NULL-able: pelapor
   manual/anonim), `dis_blokir.nip`, `dis_koreksi_data.nip_pemohon`, `dis_validasi.nip`. Registri menjadi 103 entri.

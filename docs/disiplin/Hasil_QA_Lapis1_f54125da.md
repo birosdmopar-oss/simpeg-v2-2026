@@ -5,6 +5,7 @@
 | Commit | `f54125da` = merge `origin/main` `b9888cca` + perbaikan integrasi (branch `fitur/disiplin-make-513`); test R8 ditambahkan di `14fe903f` |
 | CI | run 52470670226 @`f54125da` (PHPStan + CS-Fixer, frontend, PHPUnit 4 shard × MySQL 8.0/MariaDB 10.4); run 52471805987 @`14fe903f` |
 | Metode | Status tiap butir checklist `docs/disiplin/Checklist_QA_Disiplin.md` diturunkan dari test otomatis yang dirujuk dan lolos di CI pada commit itu (rujukan diperiksa ada di kode). **Uji manual belum dilakukan**: lingkungan pengerjaan ini tidak punya DB/aplikasi berjalan untuk uji manual; butir "perlu uji manual" wajib dijalankan penguji QA Lapis 1 |
+| Rencana uji manual | Butir "perlu uji manual" diuji Sahisnu di app demo lokal (data sintetis, tanpa tunnel) pada `fitur/disiplin` sebelum PR #49 digabung; panduan `docs/disiplin/Panduan_Uji_Lokal_Disiplin.md` (MAKE-518); temuan lewat CR |
 | Ringkasan | 115 tertutup otomatis penuh; 3 sebagian otomatis + uji manual; 27 perlu uji manual; 0 rujukan test tidak ditemukan |
 
 | Bagian | Butir | Test otomatis (checklist) | Status |

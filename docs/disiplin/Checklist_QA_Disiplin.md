@@ -4,6 +4,7 @@
 |---|---|
 | Lingkup | Seluruh AC PRD `docs/disiplin/PRD_Disiplin.md` v1.14 §7.1–§7.10 (D-01..D-10), prinsip FD-35, dan alur ujung-ke-ujung per peran. Jalur Kode Etik (D-11, MAKE-512) **tidak** diuji: ditunda (K-3 = B) |
 | Basis kode | `fitur/disiplin` @`2aefe6e6` (sebelum sinkron dengan `main`; lihat Laporan Akhir §8). Ulangi checklist ini pada commit sinkron sebelum PR #49 digabung |
+| Lingkungan uji manual | App demo lokal (pola `docs/fase8/Checklist_QA_Lapis1_Fase8.md` "Lingkungan & persiapan"): DB demo, captcha mock, driver integrasi mock, data sintetis, tanpa tunnel; pada `fitur/disiplin` **sebelum** PR #49 digabung. Panduan: `docs/disiplin/Panduan_Uji_Lokal_Disiplin.md` (MAKE-518) |
 | Penguji | QA Lapis 1 (Biro SDMO) — isi kolom **Hasil** dengan ✔ / ✘ / catatan singkat + tanggal. Temuan ✘ dicatat sebagai kartu CR (nomor CR mengikuti K-57) |
 | Data | **Fiktif saja** (repo publik): NIP berawalan `9000…`, nama "… Contoh". Jangan memakai data pegawai nyata di lingkungan uji bersama |
 
