@@ -152,7 +152,7 @@ class DisiplinDemoSeeder extends Seeder
     {
         self::pastikanDatabaseDemo($this->db->getDatabase());
 
-        if (! $this->db->tableExists('dis_kasus', false) || $this->db->table('dis_matriks_kewenangan')->countAllResults() === 0) {
+        if (! $this->db->tableExists($this->db->prefixTable('dis_kasus'), false) || $this->db->table('dis_matriks_kewenangan')->countAllResults() === 0) {
             throw new RuntimeException('DisiplinDemoSeeder: jalankan dulu "php spark migrate --all" (migration modul Disiplin belum lengkap).');
         }
 
