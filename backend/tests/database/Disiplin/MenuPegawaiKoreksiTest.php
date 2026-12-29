@@ -215,6 +215,30 @@ final class MenuPegawaiKoreksiTest extends DatabaseTestCase
         );
     }
 
+    /**
+     * Review MAKE-513 (Sahisnu 29-12-2026, R8 checklist QA): terlapor yang mengajukan upaya administratif atas jenis hukuman TANPA hak
+     * upaya tetap ditolak 422 `upaya_tidak_tersedia` (penyisiran 3 K-58: tetap untuk terlapor; PIC dapat mencatat dengan peringatan,
+     * CR-409); tidak ada baris upaya maupun dokumen D6.2/D6.5 yang tersimpan, dan tidak ada N08 ke PIC.
+     */
+    public function testTerlaporDitolakAjukanUpayaAtasJenisTanpaHakUpaya(): void
+    {
+        [$id, $terlapor] = $this->keTahap6('terbukti');
+        $this->buatAkunUntuk($terlapor, Role::PEGAWAI);
+        $this->keMasaDari($id);
+        // Jenis tanpa hak upaya (mis. sanksi moral Kode Etik `belum_ditetapkan`): snapshot keputusan tidak berupaya keberatan/banding.
+        $this->db->table('dis_keputusan')->where('id_kasus', $id)->update(['hk_upaya' => 'belum_ditetapkan']);
+        $notifSebelum = $this->jumlahNotif($this->pic, 1);
+
+        $this->harapGalat(
+            $this->ajukanUpaya($terlapor, $id, ['tgl_pengajuan' => $this->hariIni(), 'alasan' => 'Alasan (uji).', 'pernyataan' => '1'], true, true),
+            422,
+            'upaya_tidak_tersedia',
+        );
+        $this->assertSame(0, $this->db->table('dis_upaya_administratif')->where('id_kasus', $id)->countAllResults(), 'tanpa baris upaya');
+        $this->assertSame(0, $this->db->table('dis_dokumen')->where('id_kasus', $id)->whereIn('kode', ['D6.2', 'D6.5'])->countAllResults(), 'tanpa dokumen D6.2/D6.5');
+        $this->assertSame($notifSebelum, $this->jumlahNotif($this->pic, 1), 'tanpa N08');
+    }
+
     // -------------------------------------------------------------------- Beranda (AC-D08.5–AC-D08.7)
 
     public function testBerandaJumlahMilikSendiriStatistikSamarDanWbs(): void
