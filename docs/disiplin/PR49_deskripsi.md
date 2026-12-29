@@ -74,7 +74,8 @@ Langkah deploy: `README-deploy.md` §1p (urutan migration, verifikasi DBV-511, c
 |---|---|---|
 | `fitur/disiplin` @`2aefe6e6` (kode = CR-412 @`2014b434`) | 52336777725 | ✅ |
 | Commit sinkron dengan `main` `b9888cca` (merge) | 52469503993 | ✘ frontend (3 test penjaga `main` CR-310/CR-366 atas rute dan tabel kosong Disiplin); backend ✅ |
-| Perbaikan integrasi `f54125da` (kode sinkron yang dipakai) | 52470670226 | lihat Laporan Akhir §10/hasil QA |
+| Perbaikan integrasi `f54125da` (kode sinkron yang dipakai) | 52470670226 | ✅ |
+| Test R8 `14fe903f` (CR-413) | 52471805987 | ✅ |
 
 ## Checklist
 

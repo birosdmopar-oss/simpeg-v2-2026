@@ -197,7 +197,9 @@ Tangkapan berpasangan (aplikasi ↔ `p…` prototipe) per task: `docs/disiplin/t
 - **K-12 titik sambung blokir untuk modul layanan** (`StatusBlokirDisiplin`) — tertunda. Bukan penghalang merge.
 - **Sinkron dengan `main` sudah dilakukan (disetujui Sahisnu 29-12-2026)** di branch `fitur/disiplin-make-513`: merge `origin/main`
   @`d329a3f0` (merge-base `16c4d557`; `main` maju 339 commit, `fitur/disiplin` 206 commit) = commit `b9888cca`, lalu perbaikan
-  integrasi `f54125da`. Rincian konflik, nilai FASE, dan hasil CI: bagian 10. Belum digabung ke `fitur/disiplin` (menunggu review
+  integrasi `f54125da` (CI run 52470670226 ✅; merge `b9888cca` run 52469503993: backend ✅, frontend ✘ pada 3 test penjaga CR-310/CR-366
+  yang diperbaiki di `f54125da`). Test R8 `14fe903f` (CR-413) run 52471805987 ✅. Hasil QA ulang: `Hasil_QA_Lapis1_f54125da.md`.
+  Perubahan pada berkas bersama: bagian 10. Belum digabung ke `fitur/disiplin` (menunggu review
   Sahisnu atas laporan konflik).
 
 ## 9. Risiko dan catatan operasional
