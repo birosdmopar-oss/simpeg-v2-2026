@@ -9,6 +9,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
+import RedesignShell from '@/shared/layouts/RedesignShell.vue'
 import { UiButton, UiNotice, useToast } from '@/shared/ui'
 
 import FormRegistrasi from '../components/FormRegistrasi.vue'
@@ -88,52 +89,54 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="flex flex-col gap-4" data-testid="disiplin-registrasi">
-    <div>
-      <h1 class="text-xl font-semibold text-slate-900">Registrasi Temuan</h1>
-      <p class="text-sm text-v5-text-secondary">Catat informasi dugaan pelanggaran disiplin. Nomor kasus dibuat otomatis.</p>
-    </div>
+  <RedesignShell>
+    <section class="flex flex-col gap-4" data-testid="disiplin-registrasi">
+      <div>
+        <h1 class="text-xl font-semibold text-slate-900">Registrasi Temuan</h1>
+        <p class="text-sm text-v5-text-secondary">Catat informasi dugaan pelanggaran disiplin. Nomor kasus dibuat otomatis.</p>
+      </div>
 
-    <UiNotice v-if="galatReferensi" tone="danger">{{ galatReferensi }}</UiNotice>
-    <UiNotice v-if="galatUmum" tone="danger" data-testid="disiplin-registrasi-galat">{{ galatUmum }}</UiNotice>
+      <UiNotice v-if="galatReferensi" tone="danger">{{ galatReferensi }}</UiNotice>
+      <UiNotice v-if="galatUmum" tone="danger" data-testid="disiplin-registrasi-galat">{{ galatUmum }}</UiNotice>
 
-    <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
-      <form class="flex flex-col gap-4" novalidate @submit.prevent="mintaRegistrasi">
-        <FormRegistrasi
-          :isian="isian"
-          :referensi="referensi"
-          :galat="galat"
-          :terlapor="terlapor"
-          :pelapor-pegawai="pelaporPegawai"
-          @ubah="ubah"
-          @update:terlapor="pilihTerlapor"
-          @update:pelapor-pegawai="pilihPelapor"
-        />
+      <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+        <form class="flex flex-col gap-4" novalidate @submit.prevent="mintaRegistrasi">
+          <FormRegistrasi
+            :isian="isian"
+            :referensi="referensi"
+            :galat="galat"
+            :terlapor="terlapor"
+            :pelapor-pegawai="pelaporPegawai"
+            @ubah="ubah"
+            @update:terlapor="pilihTerlapor"
+            @update:pelapor-pegawai="pilihPelapor"
+          />
 
-        <div class="flex justify-end gap-2">
-          <UiButton variant="secondary" appearance="outline" :to="{ name: 'disiplin-kasus' }">Batal</UiButton>
-          <UiButton type="submit" :loading="menyimpan" :disabled="!referensi" data-testid="disiplin-reg-simpan">Registrasi</UiButton>
-        </div>
-      </form>
+          <div class="flex justify-end gap-2">
+            <UiButton variant="secondary" appearance="outline" :to="{ name: 'disiplin-kasus' }">Batal</UiButton>
+            <UiButton type="submit" :loading="menyimpan" :disabled="!referensi" data-testid="disiplin-reg-simpan">Registrasi</UiButton>
+          </div>
+        </form>
 
-      <aside class="h-fit rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700" aria-label="Setelah registrasi">
-        <h2 class="mb-2 font-semibold text-slate-900">Setelah registrasi</h2>
-        <ol class="list-decimal space-y-1 pl-4">
-          <li>Nomor kasus <span class="font-medium">DT-tahun-urut</span> dibuat otomatis.</li>
-          <li>Unggah D1.2 (dokumen sumber) dan D1.3 (bukti awal) di halaman detail kasus.</li>
-          <li>Pilih “Registrasi selesai, lanjut ke verifikasi” untuk masuk Tahap 2.</li>
-        </ol>
-      </aside>
-    </div>
+        <aside class="h-fit rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700" aria-label="Setelah registrasi">
+          <h2 class="mb-2 font-semibold text-slate-900">Setelah registrasi</h2>
+          <ol class="list-decimal space-y-1 pl-4">
+            <li>Nomor kasus <span class="font-medium">DT-tahun-urut</span> dibuat otomatis.</li>
+            <li>Unggah D1.2 (dokumen sumber) dan D1.3 (bukti awal) di halaman detail kasus.</li>
+            <li>Pilih “Registrasi selesai, lanjut ke verifikasi” untuk masuk Tahap 2.</li>
+          </ol>
+        </aside>
+      </div>
 
-    <ConfirmDialog
-      v-model:open="konfirmasi"
-      title="Registrasi temuan?"
-      description="Temuan akan diregistrasi dan nomor kasus dibentuk otomatis."
-      confirm-label="Ya, registrasi"
-      :loading="menyimpan"
-      keep-open
-      @confirm="registrasi"
-    />
-  </section>
+      <ConfirmDialog
+        v-model:open="konfirmasi"
+        title="Registrasi temuan?"
+        description="Temuan akan diregistrasi dan nomor kasus dibentuk otomatis."
+        confirm-label="Ya, registrasi"
+        :loading="menyimpan"
+        keep-open
+        @confirm="registrasi"
+      />
+    </section>
+  </RedesignShell>
 </template>

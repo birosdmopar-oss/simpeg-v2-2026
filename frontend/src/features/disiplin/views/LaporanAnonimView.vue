@@ -8,6 +8,7 @@ import { ArrowLeft } from 'lucide-vue-next'
 import { computed, onMounted, ref } from 'vue'
 
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
+import RedesignShell from '@/shared/layouts/RedesignShell.vue'
 import { UiButton, UiCard, UiContentSkeleton, UiExportMenu, UiNotice, UiSelect, type ExportFormat } from '@/shared/ui'
 
 import { CATATAN_LAPORAN_ANONIM, DESKRIPSI_LAPORAN_ANONIM } from '../constants'
@@ -71,52 +72,54 @@ onMounted(muat)
 </script>
 
 <template>
-  <section class="flex flex-col gap-4" data-testid="disiplin-laporan">
-    <div>
-      <UiButton variant="secondary" appearance="ghost" size="sm" :to="{ name: 'disiplin-dashboard' }" data-testid="disiplin-laporan-kembali">
-        <ArrowLeft class="size-4" aria-hidden="true" /> Kembali ke Dashboard
-      </UiButton>
-    </div>
-    <div class="max-w-3xl">
-      <h1 class="text-xl font-semibold text-slate-900">Unduh Laporan</h1>
-      <p class="text-sm text-v5-text-secondary">{{ DESKRIPSI_LAPORAN_ANONIM }}</p>
-    </div>
+  <RedesignShell>
+    <section class="flex flex-col gap-4" data-testid="disiplin-laporan">
+      <div>
+        <UiButton variant="secondary" appearance="ghost" size="sm" :to="{ name: 'disiplin-dashboard' }" data-testid="disiplin-laporan-kembali">
+          <ArrowLeft class="size-4" aria-hidden="true" /> Kembali ke Dashboard
+        </UiButton>
+      </div>
+      <div class="max-w-3xl">
+        <h1 class="text-xl font-semibold text-slate-900">Unduh Laporan</h1>
+        <p class="text-sm text-v5-text-secondary">{{ DESKRIPSI_LAPORAN_ANONIM }}</p>
+      </div>
 
-    <UiNotice v-if="galat" tone="danger" data-testid="disiplin-laporan-galat">{{ galat }}</UiNotice>
-    <UiNotice v-if="pesan" tone="success" data-testid="disiplin-laporan-pesan">{{ pesan }}</UiNotice>
+      <UiNotice v-if="galat" tone="danger" data-testid="disiplin-laporan-galat">{{ galat }}</UiNotice>
+      <UiNotice v-if="pesan" tone="success" data-testid="disiplin-laporan-pesan">{{ pesan }}</UiNotice>
 
-    <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <UiCard flush :title="`Pratinjau · ${labelPeriode}`">
-        <UiContentSkeleton v-if="memuat && !data" />
-        <div v-else class="scrollbar-slim overflow-x-auto">
-          <table class="min-w-full text-sm" data-testid="disiplin-laporan-tabel">
-            <caption class="sr-only">Statistik anonim penanganan disiplin, {{ labelPeriode }}</caption>
-            <thead class="bg-slate-50">
-              <tr>
-                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Indikator</th>
-                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Nilai</th>
-                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Definisi</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100">
-              <tr v-for="i in data?.indikator ?? []" :key="i.kode" :data-testid="`disiplin-laporan-${i.kode}`">
-                <th scope="row" class="px-4 py-3 text-left font-normal text-slate-800">{{ i.label }}</th>
-                <td class="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-slate-900">{{ i.nilai }}</td>
-                <td class="px-4 py-3 text-slate-500">{{ i.definisi }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </UiCard>
-      <aside class="flex flex-col gap-4">
-        <UiCard>
-          <div class="flex flex-col gap-4">
-            <UiSelect :model-value="periode" :options="opsi" label="Periode" data-testid="disiplin-laporan-periode" @update:model-value="pilihPeriode" />
-            <UiExportMenu :formats="FORMAT" label="Unduh laporan" :loading="mengunduh" :disabled="memuat" testid="disiplin-laporan-unduh" @select="unduh" />
+      <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <UiCard flush :title="`Pratinjau · ${labelPeriode}`">
+          <UiContentSkeleton v-if="memuat && !data" />
+          <div v-else class="scrollbar-slim overflow-x-auto">
+            <table class="min-w-full text-sm" data-testid="disiplin-laporan-tabel">
+              <caption class="sr-only">Statistik anonim penanganan disiplin, {{ labelPeriode }}</caption>
+              <thead class="bg-slate-50">
+                <tr>
+                  <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Indikator</th>
+                  <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Nilai</th>
+                  <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Definisi</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr v-for="i in data?.indikator ?? []" :key="i.kode" :data-testid="`disiplin-laporan-${i.kode}`">
+                  <th scope="row" class="px-4 py-3 text-left font-normal text-slate-800">{{ i.label }}</th>
+                  <td class="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-slate-900">{{ i.nilai }}</td>
+                  <td class="px-4 py-3 text-slate-500">{{ i.definisi }}</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </UiCard>
-        <p class="text-xs text-slate-500">{{ CATATAN_LAPORAN_ANONIM }}</p>
-      </aside>
-    </div>
-  </section>
+        <aside class="flex flex-col gap-4">
+          <UiCard>
+            <div class="flex flex-col gap-4">
+              <UiSelect :model-value="periode" :options="opsi" label="Periode" data-testid="disiplin-laporan-periode" @update:model-value="pilihPeriode" />
+              <UiExportMenu :formats="FORMAT" label="Unduh laporan" :loading="mengunduh" :disabled="memuat" testid="disiplin-laporan-unduh" @select="unduh" />
+            </div>
+          </UiCard>
+          <p class="text-xs text-slate-500">{{ CATATAN_LAPORAN_ANONIM }}</p>
+        </aside>
+      </div>
+    </section>
+  </RedesignShell>
 </template>

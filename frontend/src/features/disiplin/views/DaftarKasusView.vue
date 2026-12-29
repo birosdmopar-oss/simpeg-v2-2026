@@ -6,6 +6,7 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
+import RedesignShell from '@/shared/layouts/RedesignShell.vue'
 import { UiButton, UiCard, UiNotice, UiPagination, UiRadioGroup, UiSearchInput, UiSelect } from '@/shared/ui'
 
 import KasusTable from '../components/KasusTable.vue'
@@ -76,29 +77,31 @@ onMounted(muat)
 </script>
 
 <template>
-  <section class="page-fill flex flex-col gap-4" data-testid="disiplin-kasus">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 class="text-xl font-semibold text-slate-900">Daftar Kasus</h1>
-        <p class="text-sm text-v5-text-secondary">
-          {{ petugasPic ? 'Seluruh kasus disiplin pegawai.' : 'Kasus dengan keputusan berdampak keuangan (tahap 6 ke atas).' }}
-        </p>
+  <RedesignShell>
+    <section class="page-fill flex flex-col gap-4" data-testid="disiplin-kasus">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-xl font-semibold text-slate-900">Daftar Kasus</h1>
+          <p class="text-sm text-v5-text-secondary">
+            {{ petugasPic ? 'Seluruh kasus disiplin pegawai.' : 'Kasus dengan keputusan berdampak keuangan (tahap 6 ke atas).' }}
+          </p>
+        </div>
+        <UiButton v-if="petugasPic" :to="{ name: 'disiplin-registrasi' }" data-testid="disiplin-kasus-registrasi">+ Registrasi Temuan</UiButton>
       </div>
-      <UiButton v-if="petugasPic" :to="{ name: 'disiplin-registrasi' }" data-testid="disiplin-kasus-registrasi">+ Registrasi Temuan</UiButton>
-    </div>
 
-    <div class="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-white p-3">
-      <UiSearchInput v-model="cari" placeholder="Cari nomor, nama, atau NIP terlapor" label="Cari kasus" class="w-72" />
-      <UiSelect v-model="tahap" :options="OPSI_TAHAP" clearable size="sm" placeholder="Semua tahap" aria-label="Saring tahap" class="w-56" />
-      <UiRadioGroup v-model="saring" :options="SARING_CEPAT" appearance="pill" label="Saringan cepat" label-hidden />
-    </div>
+      <div class="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-white p-3">
+        <UiSearchInput v-model="cari" placeholder="Cari nomor, nama, atau NIP terlapor" label="Cari kasus" class="w-72" />
+        <UiSelect v-model="tahap" :options="OPSI_TAHAP" clearable size="sm" placeholder="Semua tahap" aria-label="Saring tahap" class="w-56" />
+        <UiRadioGroup v-model="saring" :options="SARING_CEPAT" appearance="pill" label="Saringan cepat" label-hidden />
+      </div>
 
-    <UiNotice v-if="galat" tone="danger" data-testid="disiplin-kasus-galat">{{ galat }}</UiNotice>
+      <UiNotice v-if="galat" tone="danger" data-testid="disiplin-kasus-galat">{{ galat }}</UiNotice>
 
-    <UiCard flush fill>
-      <KasusTable :items="data?.items ?? []" :memuat="memuat" kosong="Tidak ada kasus yang cocok." @buka="buka" />
-    </UiCard>
+      <UiCard flush fill>
+        <KasusTable :items="data?.items ?? []" :memuat="memuat" kosong="Tidak ada kasus yang cocok." @buka="buka" />
+      </UiCard>
 
-    <UiPagination v-if="data && data.total > PER_HALAMAN" :page="halaman" :per-page="PER_HALAMAN" :total="data.total" :disabled="memuat" @update:page="keHalaman" />
-  </section>
+      <UiPagination v-if="data && data.total > PER_HALAMAN" :page="halaman" :per-page="PER_HALAMAN" :total="data.total" :disabled="memuat" @update:page="keHalaman" />
+    </section>
+  </RedesignShell>
 </template>

@@ -8,6 +8,7 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 
+import RedesignShell from '@/shared/layouts/RedesignShell.vue'
 import { UiTabs } from '@/shared/ui'
 
 import PengaturanJenisHukuman from '../components/pengaturan/PengaturanJenisHukuman.vue'
@@ -37,18 +38,20 @@ function pilih(v: string): void {
 </script>
 
 <template>
-  <section class="page-fill flex flex-col gap-4" data-testid="disiplin-pengaturan">
-    <div>
-      <h1 class="text-xl font-semibold text-slate-900">Pengaturan</h1>
-      <p class="text-sm text-v5-text-secondary">Konfigurasi menu Disiplin Terintegrasi.</p>
-    </div>
-    <UiTabs :model-value="aktif" :items="TABS" variant="underline-v5" aria-label="Pengaturan Disiplin" data-testid="disiplin-pengaturan-tab" @update:model-value="pilih" />
-    <div role="tabpanel" :aria-label="TABS.find((t) => t.value === aktif)?.label" class="flex min-h-0 flex-1 flex-col">
-      <PengaturanParameter v-if="aktif === 'parameter'" />
-      <PengaturanPetugas v-else-if="aktif === 'petugas'" />
-      <PengaturanJenisHukuman v-else-if="aktif === 'hukuman'" />
-      <PengaturanMatriks v-else-if="aktif === 'matriks'" />
-      <PengaturanKode v-else />
-    </div>
-  </section>
+  <RedesignShell>
+    <section class="page-fill flex flex-col gap-4" data-testid="disiplin-pengaturan">
+      <div>
+        <h1 class="text-xl font-semibold text-slate-900">Pengaturan</h1>
+        <p class="text-sm text-v5-text-secondary">Konfigurasi menu Disiplin Terintegrasi.</p>
+      </div>
+      <UiTabs :model-value="aktif" :items="TABS" variant="underline-v5" aria-label="Pengaturan Disiplin" data-testid="disiplin-pengaturan-tab" @update:model-value="pilih" />
+      <div role="tabpanel" :aria-label="TABS.find((t) => t.value === aktif)?.label" class="flex min-h-0 flex-1 flex-col">
+        <PengaturanParameter v-if="aktif === 'parameter'" />
+        <PengaturanPetugas v-else-if="aktif === 'petugas'" />
+        <PengaturanJenisHukuman v-else-if="aktif === 'hukuman'" />
+        <PengaturanMatriks v-else-if="aktif === 'matriks'" />
+        <PengaturanKode v-else />
+      </div>
+    </section>
+  </RedesignShell>
 </template>

@@ -10,6 +10,7 @@ import { ClipboardCheck } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
+import RedesignShell from '@/shared/layouts/RedesignShell.vue'
 import { UiBadge, UiButton, UiCard, UiContentSkeleton, UiNotice, UiSelect } from '@/shared/ui'
 
 import PilihPegawaiDisiplin from '../components/PilihPegawaiDisiplin.vue'
@@ -74,82 +75,84 @@ const statusButir = (s: string) => LABEL_STATUS_BUTIR[s] ?? { label: s, tone: 'n
 </script>
 
 <template>
-  <section class="flex flex-col gap-4" data-testid="disiplin-validasi">
-    <div class="max-w-3xl">
-      <h1 class="text-xl font-semibold text-slate-900">Validasi Promosi/Mutasi</h1>
-      <p class="text-sm text-v5-text-secondary">{{ DESKRIPSI_VALIDASI }}</p>
-    </div>
-
-    <UiCard>
-      <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_16rem]">
-        <PilihPegawaiDisiplin
-          v-model:pegawai="pegawai"
-          label="Pegawai yang diusulkan"
-          untuk="terlapor"
-          :peringatan-tidak-aktif="false"
-          testid="disiplin-validasi-pegawai"
-        />
-        <UiSelect :model-value="jenis" :options="OPSI_JENIS_USULAN" label="Jenis usulan" data-testid="disiplin-validasi-jenis" @update:model-value="pilihJenis" />
-      </div>
-    </UiCard>
-
-    <UiNotice v-if="galat" tone="danger" data-testid="disiplin-validasi-galat">{{ galat }}</UiNotice>
-    <UiNotice v-if="pesan" tone="success" data-testid="disiplin-validasi-pesan">{{ pesan }}</UiNotice>
-    <UiContentSkeleton v-if="memuat" />
-
-    <UiCard v-if="hasil && hasilTampil" data-testid="disiplin-validasi-hasil">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="text-base font-semibold text-slate-900">Hasil validasi</h2>
-        <UiBadge :tone="hasilTampil.tone" data-testid="disiplin-validasi-hasil-badge">{{ hasilTampil.label }}</UiBadge>
-      </div>
-      <div class="scrollbar-slim mt-3 overflow-x-auto">
-        <table class="min-w-full text-sm">
-          <caption class="sr-only">Butir validasi usulan {{ labelJenis }} {{ hasil.pegawai.nama }}</caption>
-          <thead class="bg-slate-50">
-            <tr>
-              <th scope="col" class="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Butir</th>
-              <th scope="col" class="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Status</th>
-              <th scope="col" class="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Dasar</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-for="b in hasil.butir" :key="b.kode" :data-testid="`disiplin-validasi-butir-${b.kode}`">
-              <th scope="row" class="px-4 py-3 text-left font-semibold text-slate-900">{{ b.label }}</th>
-              <td class="px-4 py-3">
-                <UiBadge :tone="statusButir(b.status).tone" wrap>{{ statusButir(b.status).label }}</UiBadge>
-                <ul v-if="b.rincian.length" class="mt-1 text-xs text-slate-600">
-                  <li v-for="(r, i) in b.rincian" :key="i">
-                    {{ [r.hukuman, r.nomor_kasus, r.akhir ? `s.d. ${formatTanggal(r.akhir)}` : null, r.belum_final ? 'belum final' : null].filter(Boolean).join(' · ') }}
-                  </li>
-                </ul>
-              </td>
-              <td class="whitespace-nowrap px-4 py-3 text-xs text-slate-500">{{ b.dasar }}</td>
-            </tr>
-          </tbody>
-        </table>
+  <RedesignShell>
+    <section class="flex flex-col gap-4" data-testid="disiplin-validasi">
+      <div class="max-w-3xl">
+        <h1 class="text-xl font-semibold text-slate-900">Validasi Promosi/Mutasi</h1>
+        <p class="text-sm text-v5-text-secondary">{{ DESKRIPSI_VALIDASI }}</p>
       </div>
 
-      <div class="mt-3 flex flex-col gap-3">
-        <UiNotice v-for="(p, i) in hasil.peringatan" :key="i" tone="warning" data-testid="disiplin-validasi-peringatan">{{ p }}</UiNotice>
-        <UiNotice v-if="hasil.pemberitahuan" tone="warning" data-testid="disiplin-validasi-pemberitahuan">
-          <b>Pemberitahuan kepada pegawai (SK E.2.f):</b> {{ hasil.pemberitahuan }}
-        </UiNotice>
-        <p v-if="hasil.catatan" class="text-xs text-slate-500" data-testid="disiplin-validasi-catatan">{{ hasil.catatan }}</p>
-        <div>
-          <UiButton :loading="mencatat" data-testid="disiplin-validasi-catat" @click="konfirmasi = true">
-            <ClipboardCheck class="size-4" aria-hidden="true" /> Catat hasil validasi
-          </UiButton>
+      <UiCard>
+        <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_16rem]">
+          <PilihPegawaiDisiplin
+            v-model:pegawai="pegawai"
+            label="Pegawai yang diusulkan"
+            untuk="terlapor"
+            :peringatan-tidak-aktif="false"
+            testid="disiplin-validasi-pegawai"
+          />
+          <UiSelect :model-value="jenis" :options="OPSI_JENIS_USULAN" label="Jenis usulan" data-testid="disiplin-validasi-jenis" @update:model-value="pilihJenis" />
         </div>
-      </div>
-    </UiCard>
+      </UiCard>
 
-    <ConfirmDialog
-      v-model:open="konfirmasi"
-      title="Catat hasil validasi?"
-      description="Hasil validasi akan dicatat."
-      :loading="mencatat"
-      keep-open
-      @confirm="catat"
-    />
-  </section>
+      <UiNotice v-if="galat" tone="danger" data-testid="disiplin-validasi-galat">{{ galat }}</UiNotice>
+      <UiNotice v-if="pesan" tone="success" data-testid="disiplin-validasi-pesan">{{ pesan }}</UiNotice>
+      <UiContentSkeleton v-if="memuat" />
+
+      <UiCard v-if="hasil && hasilTampil" data-testid="disiplin-validasi-hasil">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base font-semibold text-slate-900">Hasil validasi</h2>
+          <UiBadge :tone="hasilTampil.tone" data-testid="disiplin-validasi-hasil-badge">{{ hasilTampil.label }}</UiBadge>
+        </div>
+        <div class="scrollbar-slim mt-3 overflow-x-auto">
+          <table class="min-w-full text-sm">
+            <caption class="sr-only">Butir validasi usulan {{ labelJenis }} {{ hasil.pegawai.nama }}</caption>
+            <thead class="bg-slate-50">
+              <tr>
+                <th scope="col" class="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Butir</th>
+                <th scope="col" class="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Status</th>
+                <th scope="col" class="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Dasar</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <tr v-for="b in hasil.butir" :key="b.kode" :data-testid="`disiplin-validasi-butir-${b.kode}`">
+                <th scope="row" class="px-4 py-3 text-left font-semibold text-slate-900">{{ b.label }}</th>
+                <td class="px-4 py-3">
+                  <UiBadge :tone="statusButir(b.status).tone" wrap>{{ statusButir(b.status).label }}</UiBadge>
+                  <ul v-if="b.rincian.length" class="mt-1 text-xs text-slate-600">
+                    <li v-for="(r, i) in b.rincian" :key="i">
+                      {{ [r.hukuman, r.nomor_kasus, r.akhir ? `s.d. ${formatTanggal(r.akhir)}` : null, r.belum_final ? 'belum final' : null].filter(Boolean).join(' · ') }}
+                    </li>
+                  </ul>
+                </td>
+                <td class="whitespace-nowrap px-4 py-3 text-xs text-slate-500">{{ b.dasar }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="mt-3 flex flex-col gap-3">
+          <UiNotice v-for="(p, i) in hasil.peringatan" :key="i" tone="warning" data-testid="disiplin-validasi-peringatan">{{ p }}</UiNotice>
+          <UiNotice v-if="hasil.pemberitahuan" tone="warning" data-testid="disiplin-validasi-pemberitahuan">
+            <b>Pemberitahuan kepada pegawai (SK E.2.f):</b> {{ hasil.pemberitahuan }}
+          </UiNotice>
+          <p v-if="hasil.catatan" class="text-xs text-slate-500" data-testid="disiplin-validasi-catatan">{{ hasil.catatan }}</p>
+          <div>
+            <UiButton :loading="mencatat" data-testid="disiplin-validasi-catat" @click="konfirmasi = true">
+              <ClipboardCheck class="size-4" aria-hidden="true" /> Catat hasil validasi
+            </UiButton>
+          </div>
+        </div>
+      </UiCard>
+
+      <ConfirmDialog
+        v-model:open="konfirmasi"
+        title="Catat hasil validasi?"
+        description="Hasil validasi akan dicatat."
+        :loading="mencatat"
+        keep-open
+        @confirm="catat"
+      />
+    </section>
+  </RedesignShell>
 </template>

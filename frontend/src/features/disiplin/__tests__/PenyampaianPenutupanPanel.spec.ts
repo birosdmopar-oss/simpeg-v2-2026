@@ -42,7 +42,7 @@ import type { DetailKasus, JenisHukuman, Keputusan, ReferensiDisiplin } from '..
 import DetailKasusView from '../views/DetailKasusView.vue'
 import TugasSayaView from '../views/TugasSayaView.vue'
 
-import { detailKasus, eksekusi, koreksi, koreksiData, penutupan, penyampaian, referensi as referensiDasar, routerUji, upaya } from './fixture'
+import { detailKasus, eksekusi, koreksi, koreksiData, penutupan, penyampaian, referensi as referensiDasar, routerUji, upaya, STUB_KERANGKA } from './fixture'
 import { galatApi } from './galatApi'
 
 const svc = vi.mocked(disiplinService)
@@ -136,7 +136,7 @@ async function pasang(d: DetailKasus) {
   await muatSaya()
   const router = routerUji()
   await router.push('/disiplin/kasus/7')
-  const w = mount(DetailKasusView, { props: { idKasus: 7 }, global: { plugins: [router] }, attachTo: document.body })
+  const w = mount(DetailKasusView, { props: { idKasus: 7 }, global: { plugins: [router], stubs: STUB_KERANGKA }, attachTo: document.body })
   await flushPromises()
   return w
 }
@@ -446,7 +446,7 @@ describe('Tugas Saya · permohonan koreksi data (PIC)', () => {
     svc.koreksiData.mockResolvedValue({ items: [koreksiData(5, { pemohon: { nip: '199001012020011001', nama: 'Pegawai Contoh' }, batas: '2027-01-24', sisa_hari_kerja: 6 })], total: 1, page: 1, per_page: 20 })
     const router = routerUji()
     await router.push('/disiplin/tugas')
-    mount(TugasSayaView, { global: { plugins: [router] }, attachTo: document.body })
+    mount(TugasSayaView, { global: { plugins: [router], stubs: STUB_KERANGKA }, attachTo: document.body })
     await flushPromises()
   }
 

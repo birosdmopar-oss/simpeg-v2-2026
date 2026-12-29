@@ -163,7 +163,7 @@ onMounted(muat)
               <td colspan="11" class="p-0"><UiTableSkeleton :rows="6" :cols="11" label="Memuat jenis hukuman" /></td>
             </tr>
             <tr v-else-if="(data?.items.length ?? 0) === 0">
-              <td colspan="11" class="px-4 py-8 text-center text-slate-500">Belum ada jenis hukuman yang cocok.</td>
+              <td colspan="11" class="p-0"><div class="isi-kosong px-4 py-8 text-center text-slate-500">Belum ada jenis hukuman yang cocok.</div></td>
             </tr>
             <template v-else>
               <tr v-for="j in data?.items ?? []" :key="j.id" class="group" :class="{ 'text-slate-500': j.status !== 1 }" :data-testid="`disiplin-hukuman-baris-${j.id}`">

@@ -47,7 +47,7 @@ import LaporanAnonimView from '../views/LaporanAnonimView.vue'
 import LaporanSemesterView from '../views/LaporanSemesterView.vue'
 import ValidasiView from '../views/ValidasiView.vue'
 
-import { routerUji } from './fixture'
+import { routerUji, STUB_KERANGKA } from './fixture'
 
 const svc = vi.mocked(disiplinService)
 const q = <T extends Element = HTMLElement>(sel: string) => document.body.querySelector<T>(sel)
@@ -60,7 +60,7 @@ const tombol = (t: string) => qs('button').find((b) => b.textContent?.replace(/\
 async function pasang(komponen: object, path = '/disiplin/dashboard') {
   const router = routerUji()
   await router.push(path)
-  const w = mount(komponen, { global: { plugins: [router] }, attachTo: document.body })
+  const w = mount(komponen, { global: { plugins: [router], stubs: STUB_KERANGKA }, attachTo: document.body })
   await flushPromises()
   return { w, router }
 }

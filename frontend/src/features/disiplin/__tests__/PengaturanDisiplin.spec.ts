@@ -43,7 +43,7 @@ import type { JenisHukumanAdmin, MatriksKewenangan, ParameterDisiplin, Petugas }
 import PengaturanView from '../views/PengaturanView.vue'
 
 import { galatApi } from './galatApi'
-import { routerUji } from './fixture'
+import { routerUji, STUB_KERANGKA } from './fixture'
 
 const svc = vi.mocked(disiplinService)
 const q = <T extends Element = HTMLElement>(sel: string) => document.body.querySelector<T>(sel)
@@ -53,7 +53,7 @@ const tombol = (t: string) => qs('button').find((b) => b.textContent?.replace(/\
 async function pasang(komponen: object, props: Record<string, unknown> = {}) {
   const router = routerUji()
   await router.push('/disiplin/pengaturan/parameter')
-  const w = mount(komponen, { props, global: { plugins: [router] }, attachTo: document.body })
+  const w = mount(komponen, { props, global: { plugins: [router], stubs: STUB_KERANGKA }, attachTo: document.body })
   await flushPromises()
   return { w, router }
 }

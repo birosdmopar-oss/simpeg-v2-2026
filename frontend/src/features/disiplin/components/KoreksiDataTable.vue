@@ -122,7 +122,7 @@ function tenggat(item: KoreksiData): string {
           <td colspan="7" class="p-0"><UiTableSkeleton :rows="3" :cols="7" label="Memuat permohonan koreksi data" /></td>
         </tr>
         <tr v-else-if="items.length === 0">
-          <td colspan="7" class="px-4 py-8 text-center text-slate-500" data-testid="disiplin-koreksi-tabel-kosong">Tidak ada permohonan koreksi data yang menunggu.</td>
+          <td colspan="7" class="p-0" data-testid="disiplin-koreksi-tabel-kosong"><div class="isi-kosong px-4 py-8 text-center text-slate-500">Tidak ada permohonan koreksi data yang menunggu.</div></td>
         </tr>
         <template v-else>
           <tr v-for="r in items" :key="r.id" class="group" :data-testid="`disiplin-koreksi-baris-${r.id}`">

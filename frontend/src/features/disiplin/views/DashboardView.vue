@@ -10,6 +10,7 @@
 import { Download } from 'lucide-vue-next'
 import { computed, onMounted, ref } from 'vue'
 
+import RedesignShell from '@/shared/layouts/RedesignShell.vue'
 import { UiBarHorizontal, UiButton, UiCard, UiContentSkeleton, UiNotice, UiSelect, UiStatTile, type BarHorizontal } from '@/shared/ui'
 
 import { CATATAN_ANONIM, DESKRIPSI_DASHBOARD_ANONIM, DESKRIPSI_DASHBOARD_PIC } from '../constants'
@@ -126,148 +127,150 @@ onMounted(muat)
 </script>
 
 <template>
-  <section class="flex flex-col gap-4" data-testid="disiplin-dashboard">
-    <div class="flex flex-wrap items-start justify-between gap-3">
-      <div class="max-w-3xl">
-        <h1 class="text-xl font-semibold text-slate-900">Dashboard Disiplin</h1>
-        <p class="text-sm text-v5-text-secondary">{{ op || (!data && pic) ? DESKRIPSI_DASHBOARD_PIC : DESKRIPSI_DASHBOARD_ANONIM }}</p>
+  <RedesignShell>
+    <section class="flex flex-col gap-4" data-testid="disiplin-dashboard">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="max-w-3xl">
+          <h1 class="text-xl font-semibold text-slate-900">Dashboard Disiplin</h1>
+          <p class="text-sm text-v5-text-secondary">{{ op || (!data && pic) ? DESKRIPSI_DASHBOARD_PIC : DESKRIPSI_DASHBOARD_ANONIM }}</p>
+        </div>
+        <UiButton v-if="op" :to="{ name: 'disiplin-laporan' }" data-testid="disiplin-dashboard-unduh">
+          <Download class="size-4" aria-hidden="true" /> Unduh laporan
+        </UiButton>
       </div>
-      <UiButton v-if="op" :to="{ name: 'disiplin-laporan' }" data-testid="disiplin-dashboard-unduh">
-        <Download class="size-4" aria-hidden="true" /> Unduh laporan
-      </UiButton>
-    </div>
 
-    <UiCard>
-      <div class="grid gap-4 sm:grid-cols-3">
-        <UiSelect
-          :model-value="nilaiPeriode"
-          :options="opsiPeriodeTampil"
-          :label="op ? 'Periode registrasi' : 'Periode'"
-          :disabled="memuat && !data"
-          data-testid="disiplin-dashboard-periode"
-          @update:model-value="pilihPeriode"
-        />
-        <template v-if="op">
+      <UiCard>
+        <div class="grid gap-4 sm:grid-cols-3">
           <UiSelect
-            :model-value="unit"
-            :options="opsiUnit"
-            label="Unit Eselon I terlapor"
-            searchable
-            data-testid="disiplin-dashboard-unit"
-            @update:model-value="pilihUnit"
+            :model-value="nilaiPeriode"
+            :options="opsiPeriodeTampil"
+            :label="op ? 'Periode registrasi' : 'Periode'"
+            :disabled="memuat && !data"
+            data-testid="disiplin-dashboard-periode"
+            @update:model-value="pilihPeriode"
           />
-          <div class="flex flex-col justify-end">
-            <span class="text-[0.8125rem] text-v5-text">Cakupan</span>
-            <span class="text-base font-semibold text-slate-900" data-testid="disiplin-dashboard-cakupan">{{ op.cakupan }} kasus</span>
-          </div>
-        </template>
-      </div>
-    </UiCard>
-
-    <UiNotice v-if="galat" tone="danger" data-testid="disiplin-dashboard-galat">{{ galat }}</UiNotice>
-    <UiContentSkeleton v-if="memuat && !data" />
-
-    <!-- PIC: dashboard operasional (angka asli) -->
-    <template v-if="op">
-      <div class="grid gap-3 sm:grid-cols-3 lg:grid-cols-5" data-testid="disiplin-dashboard-kpi">
-        <UiStatTile label="Teregistrasi" :value="op.kpi.teregistrasi" tone="primary" outlined data-testid="disiplin-dashboard-kpi-teregistrasi" />
-        <UiStatTile label="Sedang berjalan" :value="op.kpi.berjalan" tone="info" outlined data-testid="disiplin-dashboard-kpi-berjalan" />
-        <UiStatTile label="Selesai" :value="op.kpi.selesai" tone="success" outlined data-testid="disiplin-dashboard-kpi-selesai" />
-        <UiStatTile label="Tidak dilanjutkan" :value="op.kpi.tidak_dilanjutkan" tone="violet" outlined data-testid="disiplin-dashboard-kpi-tidak" />
-        <UiStatTile label="Lewat tenggat" :value="op.kpi.lewat_tenggat" tone="danger" outlined data-testid="disiplin-dashboard-kpi-lewat" />
-      </div>
-
-      <div class="grid gap-4 lg:grid-cols-2">
-        <UiCard title="Kasus berjalan per tahap" data-testid="disiplin-dashboard-tahap">
-          <UiBarHorizontal :items="barTahap" caption="Kasus berjalan per tahap" lebar-label="sm:w-60" testid="disiplin-bar-tahap" />
-        </UiCard>
-        <div class="flex flex-col gap-4">
-          <UiCard :title="`Jenis keputusan (${op.jenis_keputusan.total})`" data-testid="disiplin-dashboard-keputusan">
-            <UiBarHorizontal :items="barKeputusan" :max="Math.max(1, op.jenis_keputusan.total)" caption="Jenis keputusan" lebar-label="sm:w-28" testid="disiplin-bar-keputusan" />
-          </UiCard>
-          <UiCard title="Ketepatan waktu" data-testid="disiplin-dashboard-ketepatan">
-            <UiBarHorizontal :items="barTepat" :max="100" :tone="persenTepat !== null && persenTepat >= 90 ? 'success' : 'warning'" caption="Ketepatan waktu" lebar-label="sm:w-36" testid="disiplin-bar-tepat" />
-            <div class="mt-3 flex items-center justify-between text-sm">
-              <span class="text-slate-700">Median registrasi → keputusan</span>
-              <b class="text-slate-900" data-testid="disiplin-dashboard-median">{{ op.ketepatan_waktu.median_hari_kerja === null ? '—' : `${op.ketepatan_waktu.median_hari_kerja} HK` }}</b>
+          <template v-if="op">
+            <UiSelect
+              :model-value="unit"
+              :options="opsiUnit"
+              label="Unit Eselon I terlapor"
+              searchable
+              data-testid="disiplin-dashboard-unit"
+              @update:model-value="pilihUnit"
+            />
+            <div class="flex flex-col justify-end">
+              <span class="text-[0.8125rem] text-v5-text">Cakupan</span>
+              <span class="text-base font-semibold text-slate-900" data-testid="disiplin-dashboard-cakupan">{{ op.cakupan }} kasus</span>
             </div>
-            <p class="mt-1 text-xs text-slate-500">Dari {{ op.ketepatan_waktu.tahap_selesai }} tahap selesai; batas mengikuti parameter P02 dan P08.</p>
-          </UiCard>
+          </template>
         </div>
-      </div>
+      </UiCard>
 
-      <div class="grid gap-4 lg:grid-cols-2">
-        <UiCard title="Kasus per pola perbuatan" data-testid="disiplin-dashboard-pola">
-          <p class="mb-3 text-xs text-slate-500">
-            Pola utama hasil pemeriksaan, atau perkiraan pola di Tahap 2 bila belum diperiksa (SK Sesmen 116/2026 Tabel 1).
-          </p>
-          <UiBarHorizontal :items="barPola" caption="Kasus per pola perbuatan" lebar-label="sm:w-64" testid="disiplin-bar-pola" />
-          <div v-if="op.pola_lainnya_uraian.length" class="mt-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-700" data-testid="disiplin-dashboard-uraian">
-            <b class="text-slate-900">Uraian di luar Tabel 1:</b>
-            <ul class="mt-1 list-disc pl-5">
-              <li v-for="(u, i) in op.pola_lainnya_uraian" :key="i">{{ u }}</li>
-            </ul>
-          </div>
-        </UiCard>
-        <div class="flex flex-col gap-4">
-          <UiCard title="Tren bulanan" flush data-testid="disiplin-dashboard-tren">
-            <div class="scrollbar-slim overflow-x-auto">
-              <table class="min-w-full text-sm">
-                <caption class="sr-only">Tren 6 bulan: kasus masuk dan keputusan ditetapkan</caption>
-                <thead class="bg-slate-50">
-                  <tr>
-                    <th scope="col" class="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Bulan</th>
-                    <th scope="col" class="px-4 py-2 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">Kasus masuk</th>
-                    <th scope="col" class="px-4 py-2 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">Keputusan ditetapkan</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                  <tr v-for="t in op.tren" :key="t.bulan" :data-testid="`disiplin-tren-${t.bulan}`">
-                    <th scope="row" class="px-4 py-2 text-left font-normal text-slate-700">{{ formatBulan(t.bulan) }}</th>
-                    <td class="px-4 py-2 text-right font-semibold tabular-nums text-slate-900">{{ t.masuk }}</td>
-                    <td class="px-4 py-2 text-right font-semibold tabular-nums text-slate-900">{{ t.diputus }}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+      <UiNotice v-if="galat" tone="danger" data-testid="disiplin-dashboard-galat">{{ galat }}</UiNotice>
+      <UiContentSkeleton v-if="memuat && !data" />
+
+      <!-- PIC: dashboard operasional (angka asli) -->
+      <template v-if="op">
+        <div class="grid gap-3 sm:grid-cols-3 lg:grid-cols-5" data-testid="disiplin-dashboard-kpi">
+          <UiStatTile label="Teregistrasi" :value="op.kpi.teregistrasi" tone="primary" outlined data-testid="disiplin-dashboard-kpi-teregistrasi" />
+          <UiStatTile label="Sedang berjalan" :value="op.kpi.berjalan" tone="info" outlined data-testid="disiplin-dashboard-kpi-berjalan" />
+          <UiStatTile label="Selesai" :value="op.kpi.selesai" tone="success" outlined data-testid="disiplin-dashboard-kpi-selesai" />
+          <UiStatTile label="Tidak dilanjutkan" :value="op.kpi.tidak_dilanjutkan" tone="violet" outlined data-testid="disiplin-dashboard-kpi-tidak" />
+          <UiStatTile label="Lewat tenggat" :value="op.kpi.lewat_tenggat" tone="danger" outlined data-testid="disiplin-dashboard-kpi-lewat" />
+        </div>
+
+        <div class="grid gap-4 lg:grid-cols-2">
+          <UiCard title="Kasus berjalan per tahap" data-testid="disiplin-dashboard-tahap">
+            <UiBarHorizontal :items="barTahap" caption="Kasus berjalan per tahap" lebar-label="sm:w-60" testid="disiplin-bar-tahap" />
           </UiCard>
-          <UiCard title="Keberatan dan banding administratif" data-testid="disiplin-dashboard-upaya">
-            <dl class="divide-y divide-slate-100 text-sm">
-              <div v-for="b in barisUpaya" :key="b.key" class="flex items-center justify-between py-2" :data-testid="`disiplin-upaya-${b.key}`">
-                <dt class="text-slate-700">{{ b.label }}</dt>
-                <dd class="font-semibold tabular-nums text-slate-900">{{ b.nilai }}</dd>
+          <div class="flex flex-col gap-4">
+            <UiCard :title="`Jenis keputusan (${op.jenis_keputusan.total})`" data-testid="disiplin-dashboard-keputusan">
+              <UiBarHorizontal :items="barKeputusan" :max="Math.max(1, op.jenis_keputusan.total)" caption="Jenis keputusan" lebar-label="sm:w-28" testid="disiplin-bar-keputusan" />
+            </UiCard>
+            <UiCard title="Ketepatan waktu" data-testid="disiplin-dashboard-ketepatan">
+              <UiBarHorizontal :items="barTepat" :max="100" :tone="persenTepat !== null && persenTepat >= 90 ? 'success' : 'warning'" caption="Ketepatan waktu" lebar-label="sm:w-36" testid="disiplin-bar-tepat" />
+              <div class="mt-3 flex items-center justify-between text-sm">
+                <span class="text-slate-700">Median registrasi → keputusan</span>
+                <b class="text-slate-900" data-testid="disiplin-dashboard-median">{{ op.ketepatan_waktu.median_hari_kerja === null ? '—' : `${op.ketepatan_waktu.median_hari_kerja} HK` }}</b>
               </div>
-            </dl>
-          </UiCard>
+              <p class="mt-1 text-xs text-slate-500">Dari {{ op.ketepatan_waktu.tahap_selesai }} tahap selesai; batas mengikuti parameter P02 dan P08.</p>
+            </UiCard>
+          </div>
         </div>
-      </div>
 
-      <UiCard title="Kepatuhan eksekusi" data-testid="disiplin-dashboard-kepatuhan">
-        <dl class="grid gap-x-8 text-sm sm:grid-cols-2">
-          <div v-for="b in barisKepatuhan" :key="b.key" class="flex items-center justify-between border-b border-slate-100 py-2" :data-testid="`disiplin-kepatuhan-${b.key}`">
-            <dt class="text-slate-700">{{ b.label }}</dt>
-            <dd class="font-semibold tabular-nums text-slate-900">{{ b.nilai }}</dd>
+        <div class="grid gap-4 lg:grid-cols-2">
+          <UiCard title="Kasus per pola perbuatan" data-testid="disiplin-dashboard-pola">
+            <p class="mb-3 text-xs text-slate-500">
+              Pola utama hasil pemeriksaan, atau perkiraan pola di Tahap 2 bila belum diperiksa (SK Sesmen 116/2026 Tabel 1).
+            </p>
+            <UiBarHorizontal :items="barPola" caption="Kasus per pola perbuatan" lebar-label="sm:w-64" testid="disiplin-bar-pola" />
+            <div v-if="op.pola_lainnya_uraian.length" class="mt-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-700" data-testid="disiplin-dashboard-uraian">
+              <b class="text-slate-900">Uraian di luar Tabel 1:</b>
+              <ul class="mt-1 list-disc pl-5">
+                <li v-for="(u, i) in op.pola_lainnya_uraian" :key="i">{{ u }}</li>
+              </ul>
+            </div>
+          </UiCard>
+          <div class="flex flex-col gap-4">
+            <UiCard title="Tren bulanan" flush data-testid="disiplin-dashboard-tren">
+              <div class="scrollbar-slim overflow-x-auto">
+                <table class="min-w-full text-sm">
+                  <caption class="sr-only">Tren 6 bulan: kasus masuk dan keputusan ditetapkan</caption>
+                  <thead class="bg-slate-50">
+                    <tr>
+                      <th scope="col" class="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Bulan</th>
+                      <th scope="col" class="px-4 py-2 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">Kasus masuk</th>
+                      <th scope="col" class="px-4 py-2 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">Keputusan ditetapkan</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    <tr v-for="t in op.tren" :key="t.bulan" :data-testid="`disiplin-tren-${t.bulan}`">
+                      <th scope="row" class="px-4 py-2 text-left font-normal text-slate-700">{{ formatBulan(t.bulan) }}</th>
+                      <td class="px-4 py-2 text-right font-semibold tabular-nums text-slate-900">{{ t.masuk }}</td>
+                      <td class="px-4 py-2 text-right font-semibold tabular-nums text-slate-900">{{ t.diputus }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </UiCard>
+            <UiCard title="Keberatan dan banding administratif" data-testid="disiplin-dashboard-upaya">
+              <dl class="divide-y divide-slate-100 text-sm">
+                <div v-for="b in barisUpaya" :key="b.key" class="flex items-center justify-between py-2" :data-testid="`disiplin-upaya-${b.key}`">
+                  <dt class="text-slate-700">{{ b.label }}</dt>
+                  <dd class="font-semibold tabular-nums text-slate-900">{{ b.nilai }}</dd>
+                </div>
+              </dl>
+            </UiCard>
           </div>
-        </dl>
-      </UiCard>
-    </template>
+        </div>
 
-    <!-- Pegawai & Biro Keuangan: versi anonim (AC-D09.1, AC-D10.5) -->
-    <template v-else-if="anonim">
-      <div class="grid gap-3 sm:grid-cols-3" data-testid="disiplin-dashboard-kpi">
-        <UiStatTile label="Kasus teregistrasi" :value="anonim.teregistrasi" tone="primary" outlined data-testid="disiplin-dashboard-anonim-teregistrasi" />
-        <UiStatTile label="Kasus selesai" :value="anonim.selesai" tone="success" outlined data-testid="disiplin-dashboard-anonim-selesai" />
-        <UiStatTile label="Keputusan ditetapkan" :value="anonim.keputusan_ditetapkan" tone="violet" outlined data-testid="disiplin-dashboard-anonim-keputusan" />
-      </div>
-      <UiCard title="Keputusan menurut tingkat" data-testid="disiplin-dashboard-tingkat">
-        <dl class="divide-y divide-slate-100 text-sm">
-          <div v-for="b in barisTingkat" :key="b.key" class="flex items-center justify-between py-2" :data-testid="`disiplin-tingkat-${b.key}`">
-            <dt class="text-slate-700">{{ b.label }}</dt>
-            <dd class="font-semibold tabular-nums text-slate-900">{{ b.nilai }}</dd>
-          </div>
-        </dl>
-      </UiCard>
-      <p class="text-xs text-slate-500" data-testid="disiplin-dashboard-catatan-anonim">{{ CATATAN_ANONIM }} Periode: {{ anonim.periode.label }}.</p>
-    </template>
-  </section>
+        <UiCard title="Kepatuhan eksekusi" data-testid="disiplin-dashboard-kepatuhan">
+          <dl class="grid gap-x-8 text-sm sm:grid-cols-2">
+            <div v-for="b in barisKepatuhan" :key="b.key" class="flex items-center justify-between border-b border-slate-100 py-2" :data-testid="`disiplin-kepatuhan-${b.key}`">
+              <dt class="text-slate-700">{{ b.label }}</dt>
+              <dd class="font-semibold tabular-nums text-slate-900">{{ b.nilai }}</dd>
+            </div>
+          </dl>
+        </UiCard>
+      </template>
+
+      <!-- Pegawai & Biro Keuangan: versi anonim (AC-D09.1, AC-D10.5) -->
+      <template v-else-if="anonim">
+        <div class="grid gap-3 sm:grid-cols-3" data-testid="disiplin-dashboard-kpi">
+          <UiStatTile label="Kasus teregistrasi" :value="anonim.teregistrasi" tone="primary" outlined data-testid="disiplin-dashboard-anonim-teregistrasi" />
+          <UiStatTile label="Kasus selesai" :value="anonim.selesai" tone="success" outlined data-testid="disiplin-dashboard-anonim-selesai" />
+          <UiStatTile label="Keputusan ditetapkan" :value="anonim.keputusan_ditetapkan" tone="violet" outlined data-testid="disiplin-dashboard-anonim-keputusan" />
+        </div>
+        <UiCard title="Keputusan menurut tingkat" data-testid="disiplin-dashboard-tingkat">
+          <dl class="divide-y divide-slate-100 text-sm">
+            <div v-for="b in barisTingkat" :key="b.key" class="flex items-center justify-between py-2" :data-testid="`disiplin-tingkat-${b.key}`">
+              <dt class="text-slate-700">{{ b.label }}</dt>
+              <dd class="font-semibold tabular-nums text-slate-900">{{ b.nilai }}</dd>
+            </div>
+          </dl>
+        </UiCard>
+        <p class="text-xs text-slate-500" data-testid="disiplin-dashboard-catatan-anonim">{{ CATATAN_ANONIM }} Periode: {{ anonim.periode.label }}.</p>
+      </template>
+    </section>
+  </RedesignShell>
 </template>

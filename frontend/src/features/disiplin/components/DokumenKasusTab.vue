@@ -37,7 +37,7 @@ const TH = 'px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide te
       </thead>
       <tbody class="divide-y divide-slate-100">
         <tr v-if="baris.length === 0">
-          <td colspan="6" class="px-4 py-6 text-center text-slate-500">Belum ada dokumen.</td>
+          <td colspan="6" class="p-0"><div class="isi-kosong px-4 py-6 text-center text-slate-500">Belum ada dokumen.</div></td>
         </tr>
         <tr v-for="v in baris" :key="v.id" class="group">
           <td class="px-4 py-3">

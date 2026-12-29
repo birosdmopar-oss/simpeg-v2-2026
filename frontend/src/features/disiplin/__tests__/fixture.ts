@@ -294,3 +294,9 @@ export const koreksiData = (id: number, ubah: Partial<KoreksiData> = {}): Koreks
   selesai_pada: null,
   ...ubah,
 })
+
+/**
+ * MAKE-513 (sinkron main CR-310): tiap view Disiplin membungkus isinya dengan `<RedesignShell>`. Spec view memasang halaman
+ * tanpa kerangka induk, jadi kerangka di-stub (pola `HomeView.spec.ts`): yang diuji isi halaman, bukan sidebar/navbar.
+ */
+export const STUB_KERANGKA = { RedesignShell: { template: '<div><slot /></div>' } }

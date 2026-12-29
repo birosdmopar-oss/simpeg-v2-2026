@@ -32,7 +32,7 @@ import { muatSaya, resetDisiplin } from '../stores/disiplin'
 import type { DetailKasus } from '../types'
 import DetailKasusView from '../views/DetailKasusView.vue'
 
-import { detailKasus, itemKasus, referensi, routerUji, verifikasiKosong } from './fixture'
+import { detailKasus, itemKasus, referensi, routerUji, verifikasiKosong, STUB_KERANGKA } from './fixture'
 import { galatApi } from './galatApi'
 
 const svc = vi.mocked(disiplinService)
@@ -47,7 +47,7 @@ async function pasang(detail: DetailKasus, peran: ('pic' | 'keuangan')[] = ['pic
   await muatSaya()
   const router = routerUji()
   await router.push('/disiplin/kasus/7')
-  const w = mount(DetailKasusView, { props: { idKasus: 7 }, global: { plugins: [router] }, attachTo: document.body })
+  const w = mount(DetailKasusView, { props: { idKasus: 7 }, global: { plugins: [router], stubs: STUB_KERANGKA }, attachTo: document.body })
   await flushPromises()
   return w
 }

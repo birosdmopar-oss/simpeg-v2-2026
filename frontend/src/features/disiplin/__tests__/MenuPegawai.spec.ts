@@ -45,7 +45,7 @@ import CatatUpayaView from '../views/CatatUpayaView.vue'
 import KeputusanSayaView from '../views/KeputusanSayaView.vue'
 import KoreksiDataView from '../views/KoreksiDataView.vue'
 
-import { keputusanSaya, koreksiData, routerUji } from './fixture'
+import { keputusanSaya, koreksiData, routerUji, STUB_KERANGKA } from './fixture'
 import { galatApi } from './galatApi'
 
 const svc = vi.mocked(disiplinService)
@@ -62,7 +62,7 @@ const guard = (g: unknown) => (g as any)({}, {}, () => undefined)
 async function pasang(komponen: object, props: Record<string, unknown> = {}, path = '/disiplin/beranda') {
   const router = routerUji()
   await router.push(path)
-  const w = mount(komponen, { props, global: { plugins: [router] }, attachTo: document.body })
+  const w = mount(komponen, { props, global: { plugins: [router], stubs: STUB_KERANGKA }, attachTo: document.body })
   await flushPromises()
   return { w, router }
 }

@@ -17,7 +17,7 @@ import { disiplinService } from '../services/disiplin.service'
 import { resetDisiplin } from '../stores/disiplin'
 import RegistrasiView from '../views/RegistrasiView.vue'
 
-import { detailKasus, referensi, routerUji } from './fixture'
+import { detailKasus, referensi, routerUji, STUB_KERANGKA } from './fixture'
 import { galatApi } from './galatApi'
 
 const svc = vi.mocked(disiplinService)
@@ -28,7 +28,7 @@ async function pasang() {
   svc.saya.mockResolvedValue({ peran: ['pic'], menu_petugas: true, menu_pegawai: true, menu_pengaturan: false, jumlah_tugas: 0 })
   const router = routerUji()
   await router.push('/disiplin/registrasi')
-  const w = mount(RegistrasiView, { global: { plugins: [router] }, attachTo: document.body })
+  const w = mount(RegistrasiView, { global: { plugins: [router], stubs: STUB_KERANGKA }, attachTo: document.body })
   await flushPromises()
   return { w, router }
 }

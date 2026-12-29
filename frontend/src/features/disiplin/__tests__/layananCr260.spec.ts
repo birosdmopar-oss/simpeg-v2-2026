@@ -73,7 +73,7 @@ describe('CR-260 isian Tahap 1', () => {
 describe('CR-260 route Disiplin di dalam RedesignShell', () => {
   const router = createRouter({ history: createMemoryHistory(), routes: [...disiplinRoutes, { path: '/403', name: 'forbidden', component: { template: '<div />' } }] })
 
-  it('setiap layar Disiplin bersarang di DisiplinLayout; meta & nama route tetap', () => {
+  it('setiap layar Disiplin = rute tingkat atas `/disiplin/...` (anak langsung layout CR-310); meta & nama route tetap', () => {
     for (const [path, nama] of [
       ['/disiplin/tugas', 'disiplin-tugas'],
       ['/disiplin/kasus', 'disiplin-kasus'],
@@ -82,15 +82,15 @@ describe('CR-260 route Disiplin di dalam RedesignShell', () => {
     ] as const) {
       const r = router.resolve(path)
       expect(r.name).toBe(nama)
-      expect(r.matched).toHaveLength(2)
-      expect(r.matched[0]!.path).toBe('/disiplin')
+      expect(r.matched).toHaveLength(1)
       expect(r.meta.roles).toBeDefined()
     }
     expect(router.resolve('/disiplin/kasus/abc').matched).toHaveLength(0)
+    for (const r of disiplinRoutes) expect(r.children, String(r.name)).toBeUndefined()
   })
 
   it('/disiplin diarahkan guard `arahAwalDisiplin` (petugas → Daftar Kasus, pegawai → Beranda; MAKE-509)', () => {
-    const anak = disiplinRoutes[0]!.children!.find((c) => c.path === '')
+    const anak = disiplinRoutes.find((c) => c.path === '/disiplin')
     expect(anak?.beforeEnter).toBe(arahAwalDisiplin)
   })
 })

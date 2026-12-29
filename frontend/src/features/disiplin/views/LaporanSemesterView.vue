@@ -7,6 +7,7 @@
 import { computed, onMounted, ref } from 'vue'
 
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
+import RedesignShell from '@/shared/layouts/RedesignShell.vue'
 import { UiCard, UiContentSkeleton, UiExportMenu, UiNotice, UiSelect, type ExportFormat } from '@/shared/ui'
 
 import { CATATAN_LAPORAN_SEMESTER, DESKRIPSI_LAPORAN_SEMESTER } from '../constants'
@@ -90,54 +91,56 @@ onMounted(muat)
 </script>
 
 <template>
-  <section class="flex flex-col gap-4" data-testid="disiplin-semester">
-    <div class="max-w-3xl">
-      <h1 class="text-xl font-semibold text-slate-900">Laporan Pelaksanaan Semester</h1>
-      <p class="text-sm text-v5-text-secondary">{{ DESKRIPSI_LAPORAN_SEMESTER }}</p>
-    </div>
+  <RedesignShell>
+    <section class="flex flex-col gap-4" data-testid="disiplin-semester">
+      <div class="max-w-3xl">
+        <h1 class="text-xl font-semibold text-slate-900">Laporan Pelaksanaan Semester</h1>
+        <p class="text-sm text-v5-text-secondary">{{ DESKRIPSI_LAPORAN_SEMESTER }}</p>
+      </div>
 
-    <UiNotice v-if="galat" tone="danger" data-testid="disiplin-semester-galat">{{ galat }}</UiNotice>
-    <UiNotice v-if="pesan" tone="success" data-testid="disiplin-semester-pesan">{{ pesan }}</UiNotice>
+      <UiNotice v-if="galat" tone="danger" data-testid="disiplin-semester-galat">{{ galat }}</UiNotice>
+      <UiNotice v-if="pesan" tone="success" data-testid="disiplin-semester-pesan">{{ pesan }}</UiNotice>
 
-    <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <UiCard flush :title="judul">
-        <UiContentSkeleton v-if="memuat && !data" />
-        <div v-else class="scrollbar-slim overflow-x-auto">
-          <table class="min-w-full text-sm" data-testid="disiplin-semester-tabel">
-            <caption class="sr-only">Indikator laporan pelaksanaan {{ judul }}</caption>
-            <thead class="bg-slate-50">
-              <tr>
-                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Acuan</th>
-                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Indikator</th>
-                <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Nilai</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100">
-              <tr v-for="i in data?.indikator ?? []" :key="i.kode" :data-testid="`disiplin-semester-${i.kode}`">
-                <td class="whitespace-nowrap px-4 py-3 font-mono text-xs text-slate-500">{{ i.acuan }}</td>
-                <th scope="row" class="px-4 py-3 text-left font-normal text-slate-800">{{ i.label }}</th>
-                <td class="px-4 py-3">
-                  <span v-if="i.nilai !== null" class="font-semibold text-slate-900">{{ i.nilai }}</span>
-                  <span v-else class="text-slate-500">{{ i.catatan }}</span>
-                  <ul v-if="rincian(i).length" class="mt-1 text-xs text-slate-500">
-                    <li v-for="(r, k) in rincian(i)" :key="k">{{ r }}</li>
-                  </ul>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </UiCard>
-      <aside class="flex flex-col gap-4">
-        <UiCard>
-          <div class="flex flex-col gap-4">
-            <UiSelect :model-value="semester" :options="OPSI_SEMESTER" label="Semester" data-testid="disiplin-semester-pilih" @update:model-value="pilihSemester" />
-            <UiSelect :model-value="tahun" :options="opsiThn" label="Tahun" data-testid="disiplin-semester-tahun" @update:model-value="pilihTahun" />
-            <UiExportMenu :formats="FORMAT" label="Unduh laporan semester" :loading="mengunduh" :disabled="memuat" testid="disiplin-semester-unduh" @select="unduh" />
+      <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <UiCard flush :title="judul">
+          <UiContentSkeleton v-if="memuat && !data" />
+          <div v-else class="scrollbar-slim overflow-x-auto">
+            <table class="min-w-full text-sm" data-testid="disiplin-semester-tabel">
+              <caption class="sr-only">Indikator laporan pelaksanaan {{ judul }}</caption>
+              <thead class="bg-slate-50">
+                <tr>
+                  <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Acuan</th>
+                  <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Indikator</th>
+                  <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Nilai</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr v-for="i in data?.indikator ?? []" :key="i.kode" :data-testid="`disiplin-semester-${i.kode}`">
+                  <td class="whitespace-nowrap px-4 py-3 font-mono text-xs text-slate-500">{{ i.acuan }}</td>
+                  <th scope="row" class="px-4 py-3 text-left font-normal text-slate-800">{{ i.label }}</th>
+                  <td class="px-4 py-3">
+                    <span v-if="i.nilai !== null" class="font-semibold text-slate-900">{{ i.nilai }}</span>
+                    <span v-else class="text-slate-500">{{ i.catatan }}</span>
+                    <ul v-if="rincian(i).length" class="mt-1 text-xs text-slate-500">
+                      <li v-for="(r, k) in rincian(i)" :key="k">{{ r }}</li>
+                    </ul>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </UiCard>
-        <p class="text-xs text-slate-500">{{ CATATAN_LAPORAN_SEMESTER }}</p>
-      </aside>
-    </div>
-  </section>
+        <aside class="flex flex-col gap-4">
+          <UiCard>
+            <div class="flex flex-col gap-4">
+              <UiSelect :model-value="semester" :options="OPSI_SEMESTER" label="Semester" data-testid="disiplin-semester-pilih" @update:model-value="pilihSemester" />
+              <UiSelect :model-value="tahun" :options="opsiThn" label="Tahun" data-testid="disiplin-semester-tahun" @update:model-value="pilihTahun" />
+              <UiExportMenu :formats="FORMAT" label="Unduh laporan semester" :loading="mengunduh" :disabled="memuat" testid="disiplin-semester-unduh" @select="unduh" />
+            </div>
+          </UiCard>
+          <p class="text-xs text-slate-500">{{ CATATAN_LAPORAN_SEMESTER }}</p>
+        </aside>
+      </div>
+    </section>
+  </RedesignShell>
 </template>

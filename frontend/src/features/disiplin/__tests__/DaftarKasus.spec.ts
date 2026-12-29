@@ -15,7 +15,7 @@ import { muatSaya, resetDisiplin } from '../stores/disiplin'
 import DaftarKasusView from '../views/DaftarKasusView.vue'
 import TugasSayaView from '../views/TugasSayaView.vue'
 
-import { itemKasus, routerUji } from './fixture'
+import { itemKasus, routerUji, STUB_KERANGKA } from './fixture'
 
 const svc = vi.mocked(disiplinService)
 const q = <T extends Element = HTMLElement>(sel: string) => document.body.querySelector<T>(sel)
@@ -25,7 +25,7 @@ async function pasang(komponen: typeof DaftarKasusView | typeof TugasSayaView, p
   await muatSaya()
   const router = routerUji()
   await router.push('/disiplin/kasus')
-  const w = mount(komponen, { global: { plugins: [router] }, attachTo: document.body })
+  const w = mount(komponen, { global: { plugins: [router], stubs: STUB_KERANGKA }, attachTo: document.body })
   await flushPromises()
   return { w, router }
 }

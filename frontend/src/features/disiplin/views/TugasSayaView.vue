@@ -7,6 +7,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
+import RedesignShell from '@/shared/layouts/RedesignShell.vue'
 import { UiButton, UiCard, UiNotice, UiPagination, UiStatTile, UiTabs } from '@/shared/ui'
 
 import KasusTable from '../components/KasusTable.vue'
@@ -95,46 +96,48 @@ onMounted(muat)
 </script>
 
 <template>
-  <section class="page-fill flex flex-col gap-4" data-testid="disiplin-tugas">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 class="text-xl font-semibold text-slate-900">Tugas Saya</h1>
-        <p class="text-sm text-v5-text-secondary">Kasus disiplin berjalan yang perlu Anda tindak lanjuti, diurutkan dari tenggat terdekat.</p>
+  <RedesignShell>
+    <section class="page-fill flex flex-col gap-4" data-testid="disiplin-tugas">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-xl font-semibold text-slate-900">Tugas Saya</h1>
+          <p class="text-sm text-v5-text-secondary">Kasus disiplin berjalan yang perlu Anda tindak lanjuti, diurutkan dari tenggat terdekat.</p>
+        </div>
+        <UiButton :to="{ name: 'disiplin-registrasi' }" data-testid="disiplin-tugas-registrasi">+ Registrasi Temuan</UiButton>
       </div>
-      <UiButton :to="{ name: 'disiplin-registrasi' }" data-testid="disiplin-tugas-registrasi">+ Registrasi Temuan</UiButton>
-    </div>
 
-    <!-- CR-268: urutan kartu mengikuti [P vTugas()] v31; kasus "Menunggu putusan" tidak dihitung mendekati/lewat tenggat (server). -->
-    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="disiplin-kpi">
-      <UiStatTile label="Perlu dilengkapi" :value="data?.kpi.perlu_ditindak ?? '—'" tone="info" outlined data-testid="disiplin-kpi-perlu" />
-      <UiStatTile :label="LABEL_MENDEKATI" :value="data?.kpi.mendekati_tenggat ?? '—'" tone="warning" outlined data-testid="disiplin-kpi-mendekati" />
-      <UiStatTile label="Lewat tenggat" :value="data?.kpi.lewat_tenggat ?? '—'" tone="danger" outlined data-testid="disiplin-kpi-lewat" />
-      <UiStatTile label="Permohonan koreksi data" :value="data?.kpi.koreksi_data ?? '—'" tone="primary" outlined data-testid="disiplin-kpi-koreksi" />
-    </div>
+      <!-- CR-268: urutan kartu mengikuti [P vTugas()] v31; kasus "Menunggu putusan" tidak dihitung mendekati/lewat tenggat (server). -->
+      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="disiplin-kpi">
+        <UiStatTile label="Perlu dilengkapi" :value="data?.kpi.perlu_ditindak ?? '—'" tone="info" outlined data-testid="disiplin-kpi-perlu" />
+        <UiStatTile :label="LABEL_MENDEKATI" :value="data?.kpi.mendekati_tenggat ?? '—'" tone="warning" outlined data-testid="disiplin-kpi-mendekati" />
+        <UiStatTile label="Lewat tenggat" :value="data?.kpi.lewat_tenggat ?? '—'" tone="danger" outlined data-testid="disiplin-kpi-lewat" />
+        <UiStatTile label="Permohonan koreksi data" :value="data?.kpi.koreksi_data ?? '—'" tone="primary" outlined data-testid="disiplin-kpi-koreksi" />
+      </div>
 
-    <UiNotice v-if="galat" tone="danger" data-testid="disiplin-tugas-galat">{{ galat }}</UiNotice>
+      <UiNotice v-if="galat" tone="danger" data-testid="disiplin-tugas-galat">{{ galat }}</UiNotice>
 
-    <UiTabs :model-value="tab" :items="tabs" variant="underline-v5" aria-label="Daftar tugas" data-testid="disiplin-tugas-tab" @update:model-value="pilihTab" />
+      <UiTabs :model-value="tab" :items="tabs" variant="underline-v5" aria-label="Daftar tugas" data-testid="disiplin-tugas-tab" @update:model-value="pilihTab" />
 
-    <template v-if="tab === 'kasus'">
-      <UiCard flush fill role="tabpanel" aria-label="Kasus perlu ditindak">
-        <KasusTable :items="data?.items ?? []" :memuat="memuat" kosong="Tidak ada tugas yang perlu ditindak." @buka="buka" />
-      </UiCard>
-      <UiPagination v-if="data && data.total > PER_HALAMAN" :page="halaman" :per-page="PER_HALAMAN" :total="data.total" :disabled="memuat" @update:page="keHalaman" />
-    </template>
-    <template v-else>
-      <UiNotice v-if="galatKoreksi" tone="danger" data-testid="disiplin-koreksi-galat-muat">{{ galatKoreksi }}</UiNotice>
-      <UiCard flush fill role="tabpanel" aria-label="Permohonan koreksi data">
-        <KoreksiDataTable :items="koreksi?.items ?? []" :memuat="memuatKoreksi" @diproses="sesudahDiproses" />
-      </UiCard>
-      <UiPagination
-        v-if="koreksi && koreksi.total > PER_HALAMAN"
-        :page="halamanKoreksi"
-        :per-page="PER_HALAMAN"
-        :total="koreksi.total"
-        :disabled="memuatKoreksi"
-        @update:page="keHalamanKoreksi"
-      />
-    </template>
-  </section>
+      <template v-if="tab === 'kasus'">
+        <UiCard flush fill role="tabpanel" aria-label="Kasus perlu ditindak">
+          <KasusTable :items="data?.items ?? []" :memuat="memuat" kosong="Tidak ada tugas yang perlu ditindak." @buka="buka" />
+        </UiCard>
+        <UiPagination v-if="data && data.total > PER_HALAMAN" :page="halaman" :per-page="PER_HALAMAN" :total="data.total" :disabled="memuat" @update:page="keHalaman" />
+      </template>
+      <template v-else>
+        <UiNotice v-if="galatKoreksi" tone="danger" data-testid="disiplin-koreksi-galat-muat">{{ galatKoreksi }}</UiNotice>
+        <UiCard flush fill role="tabpanel" aria-label="Permohonan koreksi data">
+          <KoreksiDataTable :items="koreksi?.items ?? []" :memuat="memuatKoreksi" @diproses="sesudahDiproses" />
+        </UiCard>
+        <UiPagination
+          v-if="koreksi && koreksi.total > PER_HALAMAN"
+          :page="halamanKoreksi"
+          :per-page="PER_HALAMAN"
+          :total="koreksi.total"
+          :disabled="memuatKoreksi"
+          @update:page="keHalamanKoreksi"
+        />
+      </template>
+    </section>
+  </RedesignShell>
 </template>

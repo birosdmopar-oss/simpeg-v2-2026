@@ -167,7 +167,7 @@ onMounted(muat)
               <td colspan="6" class="p-0"><UiTableSkeleton :rows="4" :cols="6" label="Memuat matriks kewenangan" /></td>
             </tr>
             <tr v-else-if="daftar.length === 0">
-              <td colspan="6" class="px-4 py-8 text-center text-slate-500">Belum ada baris matriks.</td>
+              <td colspan="6" class="p-0"><div class="isi-kosong px-4 py-8 text-center text-slate-500">Belum ada baris matriks.</div></td>
             </tr>
             <template v-else>
               <tr v-for="m in daftar" :key="m.id" class="group" :data-testid="`disiplin-matriks-baris-${m.id}`">

@@ -26,6 +26,7 @@ import {
   useToast,
 } from '@/shared/ui'
 import { isApiError } from '@/lib/axios'
+import RedesignShell from '@/shared/layouts/RedesignShell.vue'
 
 import DokumenKasusTab from '../components/DokumenKasusTab.vue'
 import KartuRingkas from '../components/KartuRingkas.vue'
@@ -448,199 +449,201 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="flex flex-col gap-4" data-testid="disiplin-detail">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 class="text-xl font-semibold text-slate-900">Detail Kasus</h1>
-        <p class="text-sm text-v5-text-secondary">Penanganan dugaan pelanggaran disiplin pegawai.</p>
-      </div>
-      <UiButton variant="secondary" appearance="outline" :to="{ name: 'disiplin-kasus' }">Kembali ke Daftar Kasus</UiButton>
-    </div>
-
-    <UiContentSkeleton v-if="memuat" />
-    <UiStateMessage v-else-if="tidakDitemukan" type="no-data" title="Kasus tidak ditemukan" description="Kasus tidak ada atau di luar cakupan akses Anda." />
-    <UiNotice v-else-if="galatMuat && !detail" tone="danger">{{ galatMuat }}</UiNotice>
-
-    <template v-else-if="detail && kasus">
-      <UiNotice v-if="konflik" tone="warning" dismissible data-testid="disiplin-konflik" @dismiss="konflik = ''">{{ konflik }}</UiNotice>
-
-      <TampilanKeuangan v-if="!pic" :detail="detail" />
-
-      <template v-else>
-        <KartuRingkas :kasus="kasus" :referensi="referensi" />
-
-        <UiCard>
-          <UiStepper :steps="langkah" variant="chip" size="ringkas" aria-label="Langkah penanganan kasus" data-testid="disiplin-langkah" />
-        </UiCard>
-
-        <UiNotice
-          v-for="lain in detail.pemeriksaan_otomatis?.kasus_aktif_lain ?? []"
-          :key="lain.id"
-          tone="warning"
-          data-testid="disiplin-kasus-lain"
-        >
-          Terlapor juga tercatat pada kasus aktif {{ lain.nomor }} (Tahap {{ lain.tahap }}).
-        </UiNotice>
-
-        <PanelTahap
-          v-if="kasus.keadaan === 'berjalan'"
-          :detail="detail"
-          :referensi="referensi"
-          :galat="galatGabungan"
-          :kandidat-induk="kandidatInduk"
-          :menyimpan="menyimpan || memproses"
-          :simpan-tahap1="simpanTahap1"
-          @simpan="simpanIsian"
-          @selesaikan="konfirmasiSelesai = true"
-          @unggah="bukaUnggah"
-          @koreksi="bukaKoreksi"
-          @batal-koreksi="mintaBatalKoreksi"
-        />
-        <PanelSelesai v-else-if="kasus.keadaan === 'selesai'" :detail="detail" :boleh-koreksi="bolehKoreksiSelesai" @koreksi="bukaKoreksi" />
-        <UiCard v-else-if="kasus.keadaan === 'tidak_dilanjutkan'" title="Kasus tidak dilanjutkan">
-          <PanelTidakDilanjutkan
-            :kasus="kasus"
-            :verifikasi="detail.isian?.verifikasi ?? null"
-            :referensi="referensi"
-            :boleh-buka="true"
-            :galat="galatBuka"
-            @buka-kembali="mintaBukaKembali"
-          />
-        </UiCard>
-
-        <UiCard>
-          <UiTabs v-model="tab" :items="tabs" variant="underline-v5" aria-label="Informasi kasus" class="mb-4" />
-          <div role="tabpanel" :aria-label="tabs.find((t) => t.value === tab)?.label">
-            <DokumenKasusTab v-if="tab === 'dokumen'" :id-kasus="kasus.id" :dokumen="detail.dokumen" />
-            <RiwayatKasus v-else-if="tab === 'riwayat'" :id-kasus="kasus.id" />
-            <PihakKasus v-else-if="tab === 'pihak'" :kasus="kasus" :boleh-lihat-pelapor="pic" />
-          </div>
-        </UiCard>
-      </template>
-
-      <UnggahDokumenDialog
-        v-if="barisUnggah"
-        v-model:open="dialogUnggah"
-        :id-kasus="kasus.id"
-        :kode="barisUnggah.kode"
-        :nama="barisUnggah.nama"
-        :aktif="barisUnggah.aktif"
-        :kode-alasan="referensi?.kode_alasan ?? []"
-        :alasan-diizinkan="barisUnggah.alasanVersi"
-        :wajib-nomor-tanggal="unggahDk1Riwayat"
-        :catatan="catatanUnggah"
-        @terunggah="muat"
-        @galat="galatUnggah"
-      />
-
-      <UiFormDialog v-model:open="dialogKoreksi" title="Ajukan koreksi/pemulihan" :description="`Kasus ${kasus.nomor}`" size="md" testid="disiplin-koreksi-dialog">
-        <form id="disiplin-koreksi-form" class="flex flex-col gap-4" novalidate @submit.prevent="mulaiKoreksi">
-          <p class="text-sm text-slate-600">
-            Untuk keputusan yang berubah sesudah efektif (putusan keberatan/banding, putusan pengadilan, atau pembatalan oleh pejabat yang
-            berwenang). Kasus dibuka sementara dengan tenggat pemulihan P04.
-          </p>
-          <UiSelect
-            v-model="isianKoreksi.dasar"
-            :options="OPSI_DASAR_KOREKSI"
-            label="Dasar koreksi"
-            placeholder="Pilih dasar koreksi"
-            required
-            :state="galatKoreksi.dasar ? 'error' : 'default'"
-            :help-text="galatKoreksi.dasar"
-            data-testid="disiplin-koreksi-dasar"
-          />
-          <UiSelect
-            v-model="isianKoreksi.hasil"
-            :options="OPSI_HASIL_KOREKSI"
-            label="Hasil"
-            placeholder="Pilih hasil koreksi"
-            required
-            :state="galatKoreksi.hasil ? 'error' : 'default'"
-            :help-text="galatKoreksi.hasil"
-            data-testid="disiplin-koreksi-hasil"
-          />
-          <div class="grid gap-4 sm:grid-cols-2">
-            <UiTextField v-model="isianKoreksi.nomor_dasar" label="Nomor dasar (opsional)" :max-chars="100" :state="galatKoreksi.nomor_dasar ? 'error' : 'default'" :help-text="galatKoreksi.nomor_dasar" />
-            <UiTextField
-              v-model="isianKoreksi.tgl_dasar"
-              type="date"
-              label="Tanggal dasar (opsional)"
-              :max="hariIniLokal()"
-              :state="galatKoreksi.tgl_dasar ? 'error' : 'default'"
-              :help-text="galatKoreksi.tgl_dasar"
-            />
-          </div>
-        </form>
-        <template #footer>
-          <UiButton variant="secondary" appearance="outline" :disabled="memproses" @click="dialogKoreksi = false">Batal</UiButton>
-          <UiButton type="submit" form="disiplin-koreksi-form" :loading="memproses" data-testid="disiplin-koreksi-mulai">Mulai koreksi/pemulihan</UiButton>
-        </template>
-      </UiFormDialog>
-
-      <ConfirmDialog
-        v-model:open="konfirmasiBatalKoreksi"
-        title="Batalkan koreksi/pemulihan?"
-        description="Koreksi yang belum diunggah DK.1-nya dibatalkan dan kasus kembali ke keadaan sebelum koreksi. Isian dan dokumen koreksi tetap tersimpan sebagai jejak."
-        confirm-label="Ya, batalkan koreksi"
-        danger
-        :loading="memproses"
-        keep-open
-        @confirm="batalKoreksi"
-      >
-        <UiTextarea
-          v-model="alasanBatalKoreksi"
-          label="Alasan pembatalan"
-          :max-chars="MAKS_ALASAN_BATAL_KOREKSI"
-          :rows="3"
-          required
-          :error="galatBatalKoreksi"
-          testid="disiplin-koreksi-batal-alasan"
-        />
-      </ConfirmDialog>
-
-      <ConfirmDialog
-        v-model:open="konfirmasiSelesai"
-        :title="tetapkanEfektif ? 'Tetapkan tanggal efektif?' : `Selesaikan Tahap ${kasus.tahap}?`"
-        :description="deskripsiSelesai"
-        :confirm-label="tetapkanEfektif ? 'Ya, tetapkan' : 'Ya, selesaikan'"
-        :loading="memproses"
-        keep-open
-        @confirm="mintaSelesaikan"
-      >
-        <div v-if="tetapkanEfektif" class="flex flex-col gap-3" data-testid="disiplin-tetapkan-efektif">
-          <UiTextField
-            v-model="tglEfektif"
-            type="date"
-            label="Tanggal efektif"
-            required
-            :state="galatEfektif.tgl_efektif ? 'error' : 'default'"
-            :help-text="galatEfektif.tgl_efektif ?? `Hasil hitungan: ${formatTanggal(efektifHitungan || null)}. Ubah bila dokumen menetapkan tanggal lain.`"
-            data-testid="disiplin-efektif-tgl"
-          />
-          <template v-if="efektifBerbeda">
-            <UiNotice tone="warning" data-testid="disiplin-efektif-peringatan">{{ PESAN_EFEKTIF_BERBEDA.replace('%s', formatTanggal(efektifHitungan || null)) }}</UiNotice>
-            <UiTextarea
-              v-model="alasanEfektif"
-              label="Alasan tanggal efektif berbeda dari hitungan"
-              :max-chars="MAKS_ALASAN_EFEKTIF"
-              :rows="3"
-              required
-              :error="galatEfektif.alasan_tgl_efektif"
-              testid="disiplin-efektif-alasan"
-            />
-          </template>
+  <RedesignShell>
+    <section class="flex flex-col gap-4" data-testid="disiplin-detail">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-xl font-semibold text-slate-900">Detail Kasus</h1>
+          <p class="text-sm text-v5-text-secondary">Penanganan dugaan pelanggaran disiplin pegawai.</p>
         </div>
-      </ConfirmDialog>
-      <ConfirmDialog
-        v-model:open="konfirmasiBuka"
-        title="Buka kembali kasus?"
-        description="Kasus kembali ke Tahap 2 · Verifikasi. Isian verifikasi dan nomor arsip dikosongkan; dokumen lama tetap tersimpan."
-        confirm-label="Ya, buka kembali"
-        tone="warning"
-        :loading="memproses"
-        keep-open
-        @confirm="bukaKembali"
-      />
-    </template>
-  </section>
+        <UiButton variant="secondary" appearance="outline" :to="{ name: 'disiplin-kasus' }">Kembali ke Daftar Kasus</UiButton>
+      </div>
+
+      <UiContentSkeleton v-if="memuat" />
+      <UiStateMessage v-else-if="tidakDitemukan" type="no-data" title="Kasus tidak ditemukan" description="Kasus tidak ada atau di luar cakupan akses Anda." />
+      <UiNotice v-else-if="galatMuat && !detail" tone="danger">{{ galatMuat }}</UiNotice>
+
+      <template v-else-if="detail && kasus">
+        <UiNotice v-if="konflik" tone="warning" dismissible data-testid="disiplin-konflik" @dismiss="konflik = ''">{{ konflik }}</UiNotice>
+
+        <TampilanKeuangan v-if="!pic" :detail="detail" />
+
+        <template v-else>
+          <KartuRingkas :kasus="kasus" :referensi="referensi" />
+
+          <UiCard>
+            <UiStepper :steps="langkah" variant="chip" size="ringkas" aria-label="Langkah penanganan kasus" data-testid="disiplin-langkah" />
+          </UiCard>
+
+          <UiNotice
+            v-for="lain in detail.pemeriksaan_otomatis?.kasus_aktif_lain ?? []"
+            :key="lain.id"
+            tone="warning"
+            data-testid="disiplin-kasus-lain"
+          >
+            Terlapor juga tercatat pada kasus aktif {{ lain.nomor }} (Tahap {{ lain.tahap }}).
+          </UiNotice>
+
+          <PanelTahap
+            v-if="kasus.keadaan === 'berjalan'"
+            :detail="detail"
+            :referensi="referensi"
+            :galat="galatGabungan"
+            :kandidat-induk="kandidatInduk"
+            :menyimpan="menyimpan || memproses"
+            :simpan-tahap1="simpanTahap1"
+            @simpan="simpanIsian"
+            @selesaikan="konfirmasiSelesai = true"
+            @unggah="bukaUnggah"
+            @koreksi="bukaKoreksi"
+            @batal-koreksi="mintaBatalKoreksi"
+          />
+          <PanelSelesai v-else-if="kasus.keadaan === 'selesai'" :detail="detail" :boleh-koreksi="bolehKoreksiSelesai" @koreksi="bukaKoreksi" />
+          <UiCard v-else-if="kasus.keadaan === 'tidak_dilanjutkan'" title="Kasus tidak dilanjutkan">
+            <PanelTidakDilanjutkan
+              :kasus="kasus"
+              :verifikasi="detail.isian?.verifikasi ?? null"
+              :referensi="referensi"
+              :boleh-buka="true"
+              :galat="galatBuka"
+              @buka-kembali="mintaBukaKembali"
+            />
+          </UiCard>
+
+          <UiCard>
+            <UiTabs v-model="tab" :items="tabs" variant="underline-v5" aria-label="Informasi kasus" class="mb-4" />
+            <div role="tabpanel" :aria-label="tabs.find((t) => t.value === tab)?.label">
+              <DokumenKasusTab v-if="tab === 'dokumen'" :id-kasus="kasus.id" :dokumen="detail.dokumen" />
+              <RiwayatKasus v-else-if="tab === 'riwayat'" :id-kasus="kasus.id" />
+              <PihakKasus v-else-if="tab === 'pihak'" :kasus="kasus" :boleh-lihat-pelapor="pic" />
+            </div>
+          </UiCard>
+        </template>
+
+        <UnggahDokumenDialog
+          v-if="barisUnggah"
+          v-model:open="dialogUnggah"
+          :id-kasus="kasus.id"
+          :kode="barisUnggah.kode"
+          :nama="barisUnggah.nama"
+          :aktif="barisUnggah.aktif"
+          :kode-alasan="referensi?.kode_alasan ?? []"
+          :alasan-diizinkan="barisUnggah.alasanVersi"
+          :wajib-nomor-tanggal="unggahDk1Riwayat"
+          :catatan="catatanUnggah"
+          @terunggah="muat"
+          @galat="galatUnggah"
+        />
+
+        <UiFormDialog v-model:open="dialogKoreksi" title="Ajukan koreksi/pemulihan" :description="`Kasus ${kasus.nomor}`" size="md" testid="disiplin-koreksi-dialog">
+          <form id="disiplin-koreksi-form" class="flex flex-col gap-4" novalidate @submit.prevent="mulaiKoreksi">
+            <p class="text-sm text-slate-600">
+              Untuk keputusan yang berubah sesudah efektif (putusan keberatan/banding, putusan pengadilan, atau pembatalan oleh pejabat yang
+              berwenang). Kasus dibuka sementara dengan tenggat pemulihan P04.
+            </p>
+            <UiSelect
+              v-model="isianKoreksi.dasar"
+              :options="OPSI_DASAR_KOREKSI"
+              label="Dasar koreksi"
+              placeholder="Pilih dasar koreksi"
+              required
+              :state="galatKoreksi.dasar ? 'error' : 'default'"
+              :help-text="galatKoreksi.dasar"
+              data-testid="disiplin-koreksi-dasar"
+            />
+            <UiSelect
+              v-model="isianKoreksi.hasil"
+              :options="OPSI_HASIL_KOREKSI"
+              label="Hasil"
+              placeholder="Pilih hasil koreksi"
+              required
+              :state="galatKoreksi.hasil ? 'error' : 'default'"
+              :help-text="galatKoreksi.hasil"
+              data-testid="disiplin-koreksi-hasil"
+            />
+            <div class="grid gap-4 sm:grid-cols-2">
+              <UiTextField v-model="isianKoreksi.nomor_dasar" label="Nomor dasar (opsional)" :max-chars="100" :state="galatKoreksi.nomor_dasar ? 'error' : 'default'" :help-text="galatKoreksi.nomor_dasar" />
+              <UiTextField
+                v-model="isianKoreksi.tgl_dasar"
+                type="date"
+                label="Tanggal dasar (opsional)"
+                :max="hariIniLokal()"
+                :state="galatKoreksi.tgl_dasar ? 'error' : 'default'"
+                :help-text="galatKoreksi.tgl_dasar"
+              />
+            </div>
+          </form>
+          <template #footer>
+            <UiButton variant="secondary" appearance="outline" :disabled="memproses" @click="dialogKoreksi = false">Batal</UiButton>
+            <UiButton type="submit" form="disiplin-koreksi-form" :loading="memproses" data-testid="disiplin-koreksi-mulai">Mulai koreksi/pemulihan</UiButton>
+          </template>
+        </UiFormDialog>
+
+        <ConfirmDialog
+          v-model:open="konfirmasiBatalKoreksi"
+          title="Batalkan koreksi/pemulihan?"
+          description="Koreksi yang belum diunggah DK.1-nya dibatalkan dan kasus kembali ke keadaan sebelum koreksi. Isian dan dokumen koreksi tetap tersimpan sebagai jejak."
+          confirm-label="Ya, batalkan koreksi"
+          danger
+          :loading="memproses"
+          keep-open
+          @confirm="batalKoreksi"
+        >
+          <UiTextarea
+            v-model="alasanBatalKoreksi"
+            label="Alasan pembatalan"
+            :max-chars="MAKS_ALASAN_BATAL_KOREKSI"
+            :rows="3"
+            required
+            :error="galatBatalKoreksi"
+            testid="disiplin-koreksi-batal-alasan"
+          />
+        </ConfirmDialog>
+
+        <ConfirmDialog
+          v-model:open="konfirmasiSelesai"
+          :title="tetapkanEfektif ? 'Tetapkan tanggal efektif?' : `Selesaikan Tahap ${kasus.tahap}?`"
+          :description="deskripsiSelesai"
+          :confirm-label="tetapkanEfektif ? 'Ya, tetapkan' : 'Ya, selesaikan'"
+          :loading="memproses"
+          keep-open
+          @confirm="mintaSelesaikan"
+        >
+          <div v-if="tetapkanEfektif" class="flex flex-col gap-3" data-testid="disiplin-tetapkan-efektif">
+            <UiTextField
+              v-model="tglEfektif"
+              type="date"
+              label="Tanggal efektif"
+              required
+              :state="galatEfektif.tgl_efektif ? 'error' : 'default'"
+              :help-text="galatEfektif.tgl_efektif ?? `Hasil hitungan: ${formatTanggal(efektifHitungan || null)}. Ubah bila dokumen menetapkan tanggal lain.`"
+              data-testid="disiplin-efektif-tgl"
+            />
+            <template v-if="efektifBerbeda">
+              <UiNotice tone="warning" data-testid="disiplin-efektif-peringatan">{{ PESAN_EFEKTIF_BERBEDA.replace('%s', formatTanggal(efektifHitungan || null)) }}</UiNotice>
+              <UiTextarea
+                v-model="alasanEfektif"
+                label="Alasan tanggal efektif berbeda dari hitungan"
+                :max-chars="MAKS_ALASAN_EFEKTIF"
+                :rows="3"
+                required
+                :error="galatEfektif.alasan_tgl_efektif"
+                testid="disiplin-efektif-alasan"
+              />
+            </template>
+          </div>
+        </ConfirmDialog>
+        <ConfirmDialog
+          v-model:open="konfirmasiBuka"
+          title="Buka kembali kasus?"
+          description="Kasus kembali ke Tahap 2 · Verifikasi. Isian verifikasi dan nomor arsip dikosongkan; dokumen lama tetap tersimpan."
+          confirm-label="Ya, buka kembali"
+          tone="warning"
+          :loading="memproses"
+          keep-open
+          @confirm="bukaKembali"
+        />
+      </template>
+    </section>
+  </RedesignShell>
 </template>
