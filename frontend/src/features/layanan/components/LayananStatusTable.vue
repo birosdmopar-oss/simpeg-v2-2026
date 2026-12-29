@@ -31,9 +31,9 @@ const kunci = (row: LayananStatusItem): string => `${row.jenis}-${row.id}`
 
 <template>
   <div ref="wadah" class="table-fill scrollbar-slim overflow-x-auto" @scroll.passive="updateActionsShadow">
-    <table class="w-full min-w-[60rem] border-collapse text-left text-body1" data-testid="layanan-status-table">
+    <table class="tabel-hp w-full min-w-[60rem] border-collapse text-left text-body1" data-testid="layanan-status-table">
       <thead>
-        <tr class="border-b border-v5-border-subtle text-body2 text-v5-text-muted [&>th]:bg-white">
+        <tr class="border-b border-v5-border-subtle text-body2 text-v5-text-muted">
           <th scope="col" class="font-medium px-4 py-3">Nama Pegawai</th>
           <th scope="col" class="font-medium px-4 py-3">Jenis Layanan</th>
           <th scope="col" class="font-medium px-4 py-3">Status Layanan</th>

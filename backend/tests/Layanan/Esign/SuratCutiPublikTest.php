@@ -65,7 +65,7 @@ final class SuratCutiPublikTest extends DatabaseTestCase
 
         $this->assertSame('ditandatangani', $sudah['status_tte']);
         $this->assertNotNull($sudah['penanda_tangan']);
-        $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2} WIB$/', (string) $sudah['tanggal_tanda_tangan']);
+        $this->assertMatchesRegularExpression('/^\d{1,2} \p{L}+ \d{4}, \d{2}:\d{2} WIB$/u', (string) $sudah['tanggal_tanda_tangan']);
 
         $json = (string) json_encode($sudah);
         $this->assertStringNotContainsString($a['pemohon']['nip'], $json, 'tanpa NIP pemohon');

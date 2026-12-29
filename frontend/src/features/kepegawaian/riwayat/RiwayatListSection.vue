@@ -20,7 +20,7 @@
  * simpan/hapus/proses = toast (teks main), badge "Hanya lihat" bila descriptor tidak memberi aksi apa pun, dialog form V5.
  * Pegawai (role 2/6/7) yang menyimpan = pengajuan (alur SelfService, status Menunggu): dikonfirmasi dulu (P-15).
  */
-import { LifeBuoy, Plus } from 'lucide-vue-next'
+import { Eye, LifeBuoy, Plus, RotateCw } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
@@ -55,11 +55,16 @@ import { STATUS_RIWAYAT, STATUS_RIWAYAT_LABELS, type JenisEngine, type RiwayatRo
 import RiwayatFormDialog from './RiwayatFormDialog.vue'
 import BerkasKolomDialog from './BerkasKolomDialog.vue'
 import KeluargaAnakDialog from './KeluargaAnakDialog.vue'
+import RiwayatDetailDialog from './RiwayatDetailDialog.vue'
 import RiwayatLampiranDialog from './RiwayatLampiranDialog.vue'
-import { A, S, type ColumnDef, type FieldDef, type RiwayatJenisConfig } from './riwayat.config'
+import { formatRibuan, A, S, type ColumnDef, type FieldDef, type RiwayatJenisConfig } from './riwayat.config'
+import { adaBerkas } from './penandaBerkas'
 import { riwayatService, type BerkasMap, type RiwayatValues } from './riwayat.service'
+import { arahBerikut, urutkanBaris, type ArahUrut } from './riwayatUrut'
 
-const props = defineProps<{ nip: string; config: RiwayatJenisConfig; descriptor: RiwayatTabDescriptor }>()
+const props = withDefaults(defineProps<{ nip: string; config: RiwayatJenisConfig; descriptor: RiwayatTabDescriptor; muatUlang?: number }>(), { muatUlang: 0 })
+/** CR-361: data jenis ini berubah dari bagian ini (bagian lain berjenis sama memuat ulang). */
+const emit = defineEmits<{ berubah: [] }>()
 
 const PER_PAGE = 5
 
@@ -97,6 +102,9 @@ const lampiranTersimpan = ref<Record<number, number>>({})
 
 const lampiranRow = ref<RiwayatRow | null>(null)
 const lampiranOpen = ref(false)
+/** CR-350 (Q-350-1): baris yang dibuka di dialog baca-saja "Lihat detail". */
+const detailRow = ref<RiwayatRow | null>(null)
+const detailOpen = ref(false)
 
 const anakRow = ref<RiwayatRow | null>(null)
 const anakOpen = ref(false)
@@ -106,7 +114,7 @@ const berkasOpen = ref(false)
 
 /** Kolom berkas yang sudah terisi pada baris yang diedit (tidak diwajibkan lagi). */
 const kolomTerisi = computed<Record<string, boolean>>(() =>
-  Object.fromEntries(berkasKolom.value.map((b) => [b.kolom, String(editing.value?.[b.kolom] ?? '').trim() !== ''])),
+  Object.fromEntries(berkasKolom.value.map((b) => [b.kolom, adaBerkas(editing.value?.[b.kolom])])),
 )
 
 const deleting = ref<RiwayatRow | null>(null)
@@ -145,6 +153,7 @@ async function load(): Promise<void> {
     const result = await riwayatService.list(props.nip, jenis.value)
     if (current !== requestId) return
     rows.value = result
+    page.value = Math.min(page.value, Math.max(1, Math.ceil(filtered.value.length / PER_PAGE))) // CR-378
   } catch (error) {
     if (current !== requestId) return
     rows.value = []
@@ -162,6 +171,7 @@ watch(
     void load()
   },
 )
+watch(() => props.muatUlang, () => void load())
 watch(search, () => (page.value = 1))
 
 const filtered = computed(() => {
@@ -169,30 +179,37 @@ const filtered = computed(() => {
   if (!needle) return rows.value
   return rows.value.filter((r) => props.config.columns.some((c) => cell(r, c).toLowerCase().includes(needle)))
 })
-/** Urutan klik header (CR-049 D-F7): null = urutan server; klik kolom sama membalik arah. */
-const urut = ref<{ key: string; arah: 'ascending' | 'descending' } | null>(null)
+/**
+ * Urutan klik header (CR-049 D-F7; CR-309): null = urutan bawaan server. Siklus klik kolom yang sama: naik → turun →
+ * kembali ke urutan server; kolom lain mulai dari naik. Keadaan ini milik satu bagian (satu instans komponen), jadi urutan
+ * bagian lain tidak terpengaruh.
+ */
+const urut = ref<{ key: string; arah: ArahUrut } | null>(null)
+/** Kolom Status (badge) ikut bisa diurutkan menurut labelnya. */
+const KOLOM_STATUS = '__status'
 
-const urutAktif = (col: ColumnDef): boolean => urut.value?.key === col.key
+const urutAktif = (key: string): boolean => urut.value?.key === key
 const urutArah = (): 'asc' | 'desc' => (urut.value?.arah === 'descending' ? 'desc' : 'asc')
 
-function urutkan(col: ColumnDef): void {
-  urut.value = urut.value?.key === col.key && urut.value.arah === 'ascending' ? { key: col.key, arah: 'descending' } : { key: col.key, arah: 'ascending' }
+function urutkan(key: string): void {
+  const arah = arahBerikut(urut.value?.key === key ? urut.value.arah : null)
+  urut.value = arah === null ? null : { key, arah }
   page.value = 1
 }
 
 const sorted = computed(() => {
   const u = urut.value
-  const col = u ? props.config.columns.find((c) => c.key === u.key) : undefined
-  if (!u || !col) return filtered.value
-  // Tanggal dibandingkan dari nilai mentah (ISO); selain itu teks tampilan (angka dibandingkan sebagai angka). Kosong di akhir.
-  const kunci = (r: RiwayatRow): string => (col.format === 'date' ? String(r[col.key] ?? '') : cell(r, col) === '—' ? '' : cell(r, col))
-  const arah = u.arah === 'ascending' ? 1 : -1
-  return [...filtered.value].sort((a, b) => {
-    const ka = kunci(a)
-    const kb = kunci(b)
-    if (ka === '' || kb === '') return ka === kb ? 0 : ka === '' ? 1 : -1
-    return ka.localeCompare(kb, 'id', { numeric: true, sensitivity: 'base' }) * arah
-  })
+  if (!u) return filtered.value
+  if (u.key === KOLOM_STATUS) {
+    const label = (r: RiwayatRow): string => STATUS_RIWAYAT_LABELS[rowStatus(r) as keyof typeof STATUS_RIWAYAT_LABELS] ?? String(rowStatus(r))
+    return urutkanBaris(filtered.value, { jenis: 'text', mentah: label, tampil: label }, u.arah)
+  }
+  const col = props.config.columns.find((c) => c.key === u.key)
+  if (!col) return filtered.value
+  // Jenis nilai per kolom (`ColumnDef.sort`): tanggal dari nilai mentah ISO, angka, golongan, atau teks tampilan. Kolom
+  // berkode (`options`) diurutkan menurut labelnya. Kosong selalu di akhir.
+  const jenisUrut = col.options ? 'text' : (col.sort ?? (col.format === 'date' ? 'date' : 'text'))
+  return urutkanBaris(filtered.value, { jenis: jenisUrut, mentah: (r) => r[col.key], tampil: (r) => cell(r, col) }, u.arah)
 })
 const paged = computed(() => sorted.value.slice((page.value - 1) * PER_PAGE, page.value * PER_PAGE))
 
@@ -205,6 +222,7 @@ function cell(row: RiwayatRow, col: ColumnDef): string {
     const d = new Date(`${value.slice(0, 10)}T00:00:00`)
     return Number.isNaN(d.getTime()) ? value : d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
   }
+  if (col.format === 'ribuan') return formatRibuan(value)
   return value
 }
 
@@ -241,6 +259,8 @@ function rowActions(row: RiwayatRow): RowAction[] {
   const ditinjau = sedangDitinjau(row)
   return [
     { key: 'edit', label: 'Edit', hidden: !canEdit.value, disabled: ditinjau || terkunci(row, props.config.kunciUbahDisetujuiRole) },
+    // CR-350 (putusan Horii Q-350-1): dialog baca-saja, sesudah Edit (AGENTS §1), untuk semua yang boleh melihat jenis.
+    { key: 'detail', label: 'Lihat detail', icon: Eye, hidden: props.config.fields.length === 0 },
     ...approvalRowActions({ canProcess: props.descriptor.can_process, status: rowStatus(row), busy }),
     { key: 'lampiran', label: 'Lampiran', hidden: !hasLampiran.value },
     { key: 'anak', label: 'Anak', hidden: !props.config.kelolaAnak },
@@ -272,6 +292,15 @@ async function muatLampiranTersimpan(row: RiwayatRow): Promise<void> {
   if (editing.value === row) lampiranTersimpan.value = hasil
 }
 
+/** CR-350: chip lampiran di dialog detail → tutup detail, buka dialog Lampiran baris yang sama. */
+function lampiranDariDetail(): void {
+  const row = detailRow.value
+  detailOpen.value = false
+  if (!row) return
+  lampiranRow.value = row
+  lampiranOpen.value = true
+}
+
 function onAction(key: string, row: RiwayatRow): void {
   if (key === 'edit') {
     editing.value = row
@@ -279,6 +308,9 @@ function onAction(key: string, row: RiwayatRow): void {
     lampiranTersimpan.value = {}
     formOpen.value = true
     void muatLampiranTersimpan(row)
+  } else if (key === 'detail') {
+    detailRow.value = row
+    detailOpen.value = true
   } else if (key === 'lampiran') {
     lampiranRow.value = row
     lampiranOpen.value = true
@@ -358,6 +390,7 @@ async function simpan(teks: Record<string, string>, berkas: BerkasMap, jamak: Re
     page.value = 1
     if (mengajukan.value) toast.success(`Data ${props.config.singular} diajukan dan menunggu persetujuan admin.`, { title: 'Pengajuan terkirim' })
     else toast.success(`Data ${props.config.singular} tersimpan.`)
+    emit('berubah')
     await load()
   } catch (error) {
     const split = splitValidationErrors(
@@ -372,6 +405,12 @@ async function simpan(teks: Record<string, string>, berkas: BerkasMap, jamak: Re
   }
 }
 
+/** CR-396 (U-58): Jumlah Anak ikut berubah, jadi bagian lain berjenis sama (kartu dan panel riwayat) juga memuat ulang. */
+function onAnakBerubah(): void {
+  emit('berubah')
+  void load()
+}
+
 async function confirmDelete(): Promise<void> {
   deleteOpen.value = false
   const row = deleting.value
@@ -379,6 +418,7 @@ async function confirmDelete(): Promise<void> {
   try {
     await riwayatService.remove(props.nip, jenis.value, rowId(row))
     toast.success(`Data ${rowLabel(row)} dihapus.`)
+    emit('berubah')
     await load()
     if (page.value > 1 && paged.value.length === 0) page.value -= 1
   } catch (error) {
@@ -395,6 +435,7 @@ async function onProcess(payload: ApprovalPayload): Promise<void> {
     await riwayatService.process(props.nip, jenis.value, rowId(row), { ...payload, versi: (row.updated_at as string | null | undefined) ?? null })
     processOpen.value = false
     toast.success(payload.aksi === 'setujui' ? `Data ${rowLabel(row)} disetujui.` : `Data ${rowLabel(row)} ditolak.`)
+    emit('berubah')
     await load()
   } catch (error) {
     const konflik = galatKonflikProses(error)
@@ -431,13 +472,21 @@ const failureType = computed<StateMessageType>(() => {
 const bisaCobaLagi = computed(() => failure.value?.kind === 'other' || failure.value?.kind === 'network')
 const bisaHalo = computed(() => bisaCobaLagi.value && auth.role !== null && HALO_ROLES.includes(auth.role))
 
-const TH = 'bg-slate-50 px-5 pb-3 pt-4 align-bottom text-[0.8125rem] font-semibold text-v5-text shadow-[inset_0_-1px_0_rgb(226_232_240)]'
+/** CR-395 (U-31): riwayat berkolom banyak (mis. Jabatan) dipadatkan supaya No. SK dan Status terbaca di laptop. */
+const KOLOM_BANYAK = 8
+// CR-350 (Figma `2909:182918`): header tabel riwayat berlatar primary-subtle seperti frame Kelola Data V2.
+const TH = 'bg-brand-secondary px-5 pb-3 pt-4 align-bottom text-[0.8125rem] font-semibold text-v5-text shadow-[inset_0_-1px_0_rgb(226_232_240)]'
 </script>
 
 <template>
   <div class="space-y-4" :data-testid="`riwayat-section-${config.jenis}`">
-    <UiCard :title="config.title" :subtitle="config.subtitle" flush>
+    <UiCard :title="config.title" :subtitle="config.subtitle" flush actions-full>
       <template #actions>
+        <!-- CR-269 (perintah Horii 14-12): kotak cari sejajar judul kartu (slot actions), bukan baris sendiri; di layar
+             sempit turun di bawah judul dengan lebar penuh. Disembunyikan saat gagal memuat (pola CR-268). -->
+        <div v-if="!failure" class="w-full sm:w-64" data-testid="riwayat-cari">
+          <UiSearchInput v-model="search" :placeholder="`Cari ${config.title.toLowerCase()}...`" :label="`Cari ${config.title.toLowerCase()}`" />
+        </div>
         <UiBadge v-if="hanyaLihat" tone="neutral" data-testid="riwayat-hanya-lihat">Hanya lihat</UiBadge>
         <UiButton v-if="canCreate" data-testid="riwayat-add" @click="openCreate">
           <template #icon-left><Plus class="h-4 w-4" aria-hidden="true" /></template>
@@ -448,7 +497,10 @@ const TH = 'bg-slate-50 px-5 pb-3 pt-4 align-bottom text-[0.8125rem] font-semibo
       <div v-if="failure" class="mt-3 border-t border-slate-200" data-testid="riwayat-failure" :data-kind="failure.kind">
         <UiStateMessage :type="failureType" :title="failure.message" compact>
           <template v-if="bisaCobaLagi" #actions>
-            <UiButton variant="primary" data-testid="riwayat-retry" @click="load">Coba lagi</UiButton>
+            <UiButton variant="primary" data-testid="riwayat-retry" @click="load">
+              <template #icon-left><RotateCw class="h-4 w-4" aria-hidden="true" /></template>
+              Coba lagi
+            </UiButton>
             <UiButton v-if="bisaHalo" variant="primary" appearance="ghost" :to="{ name: 'halo-simpeg' }" data-testid="riwayat-halo">
               <template #icon-left><LifeBuoy class="h-4 w-4" aria-hidden="true" /></template>
               Hubungi Halo Simpeg
@@ -458,14 +510,11 @@ const TH = 'bg-slate-50 px-5 pb-3 pt-4 align-bottom text-[0.8125rem] font-semibo
       </div>
 
       <template v-else>
-        <div class="mt-3 flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 px-5 py-4">
-          <!-- CR-231 R1: jumlah hasil diumumkan pembaca layar (pengganti penghitung "N data" yang terlihat). -->
-          <p class="sr-only" aria-live="polite" data-testid="riwayat-jumlah">{{ filtered.length }} data</p>
-          <div class="w-64 max-w-full"><UiSearchInput v-model="search" :placeholder="`Cari ${config.title.toLowerCase()}...`" :label="`Cari ${config.title.toLowerCase()}`" /></div>
-        </div>
+        <!-- CR-231 R1: jumlah hasil diumumkan pembaca layar (pengganti penghitung "N data" yang terlihat). -->
+        <p class="sr-only" aria-live="polite" data-testid="riwayat-jumlah">{{ filtered.length }} data</p>
 
-        <div class="scrollbar-slim overflow-x-auto">
-          <table class="w-full min-w-[40rem] border-collapse text-left text-body1" data-testid="riwayat-table">
+        <div class="scrollbar-slim mt-3 overflow-x-auto border-t border-slate-200">
+          <table class="tabel-rapat w-full min-w-[40rem] border-collapse text-left text-body1" :class="{ 'tabel-padat': config.columns.length >= KOLOM_BANYAK }" data-testid="riwayat-table">
             <thead>
               <tr>
                 <UiSortableTh
@@ -473,12 +522,19 @@ const TH = 'bg-slate-50 px-5 pb-3 pt-4 align-bottom text-[0.8125rem] font-semibo
                   :key="col.key"
                   :class="TH"
                   :label="col.label"
-                  :active="urutAktif(col)"
+                  :active="urutAktif(col.key)"
                   :order="urutArah()"
                   :testid="`riwayat-sort-${col.key}`"
-                  @sort="urutkan(col)"
+                  @sort="urutkan(col.key)"
                 />
-                <th scope="col" :class="TH">Status</th>
+                <UiSortableTh
+                  :class="TH"
+                  label="Status"
+                  :active="urutAktif(KOLOM_STATUS)"
+                  :order="urutArah()"
+                  testid="riwayat-sort-status"
+                  @sort="urutkan(KOLOM_STATUS)"
+                />
                 <th v-if="hasActions" scope="col" :class="[TH, 'sticky right-0 text-right']">Aksi</th>
               </tr>
             </thead>
@@ -500,7 +556,7 @@ const TH = 'bg-slate-50 px-5 pb-3 pt-4 align-bottom text-[0.8125rem] font-semibo
               </tr>
               <template v-else>
                 <tr v-for="row in paged" :key="rowId(row)" class="transition-colors hover:bg-slate-50/70" :data-testid="`riwayat-row-${rowId(row)}`">
-                  <td v-for="col in config.columns" :key="col.key" class="px-5 py-4 text-[0.875rem] text-v5-text">{{ cell(row, col) }}</td>
+                  <td v-for="col in config.columns" :key="col.key" class="px-5 py-4 text-[0.875rem] text-v5-text" :class="{ 'min-w-[4rem] [overflow-wrap:anywhere]': col.key === 'no_sk' }"><template v-if="col.key === 'no_sk'"><template v-for="(bagian, i) in cell(row, col).split('/')" :key="i"><template v-if="i">/<wbr /></template>{{ bagian }}</template></template><template v-else>{{ cell(row, col) }}</template></td>
                   <td class="px-5 py-4">
                     <StatusBadge :status="rowStatus(row)" />
                     <p v-if="rowStatus(row) === STATUS_RIWAYAT.DITOLAK && row.reason_note" class="mt-1 max-w-56 text-caption text-v5-text-muted">
@@ -539,6 +595,8 @@ const TH = 'bg-slate-50 px-5 pb-3 pt-4 align-bottom text-[0.8125rem] font-semibo
       @submit="onSubmit"
     />
 
+    <RiwayatDetailDialog v-model:open="detailOpen" :config="config" :row="detailRow" :ada-lampiran="hasLampiran" @lampiran="lampiranDariDetail" />
+
     <RiwayatLampiranDialog
       v-if="lampiranRow"
       v-model:open="lampiranOpen"
@@ -548,6 +606,7 @@ const TH = 'bg-slate-50 px-5 pb-3 pt-4 align-bottom text-[0.8125rem] font-semibo
       :id-entri="rowId(lampiranRow)"
       :subject="rowLabel(lampiranRow)"
       :baca-saja="bacaSaja(lampiranRow)"
+      :nilai="lampiranRow"
       :ringkasan="config.columns.map((c) => ({ label: c.label, nilai: cell(lampiranRow!, c) }))"
     />
 
@@ -560,7 +619,7 @@ const TH = 'bg-slate-50 px-5 pb-3 pt-4 align-bottom text-[0.8125rem] font-semibo
       :izin-ubah="descriptor.can_edit && !bacaSaja(anakRow)"
       :terkunci-ubah="terkunci(anakRow, config.kunciUbahDisetujuiRole)"
       :terkunci-hapus="terkunci(anakRow, config.kunciHapusDisetujuiRole)"
-      @changed="load"
+      @changed="onAnakBerubah"
     />
 
     <BerkasKolomDialog

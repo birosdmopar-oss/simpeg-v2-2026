@@ -31,6 +31,11 @@ interface LkhServiceInterface
     public function verifikasi(AuthContext $auth, array $filter = []): array;
 
     /**
+     * CR-311: jumlah antrean verifikasi Menunggu (badge Butuh Approval), sama dengan `total` {@see verifikasi()} tanpa filter.
+     */
+    public function jumlahVerifikasiMenunggu(AuthContext $auth): int;
+
+    /**
      * Rentang tanggal laporan & atasan langsung untuk form (bawaan: pegawai pemanggil).
      *
      * @return array<string, mixed>

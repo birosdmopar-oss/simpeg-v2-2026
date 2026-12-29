@@ -106,7 +106,7 @@ final class AntreanApprovalTest extends DatabaseTestCase
         $this->assertSame(6, $data['total']);
         $this->assertEquals(['biodata' => 1, 'alamat' => 1, 'pendidikan' => 1, 'kp' => 1, 'ak' => 1, 'karpeg' => 1], $data['jumlah_per_jenis']);
         $this->assertSame(
-            ['Data Umum', 'KARPEG', 'Angka Kredit', 'Kenaikan Pangkat', 'Pendidikan', 'Alamat'],
+            ['Data Umum', 'Kartu Pegawai', 'Angka Kredit', 'Kenaikan Pangkat', 'Pendidikan', 'Alamat'],
             array_column($data['items'], 'label_jenis'),
         );
         $this->assertSame([
@@ -326,7 +326,8 @@ final class AntreanApprovalTest extends DatabaseTestCase
         $this->assertStringStartsWith('attachment; filename="butuh_approval_', $res->response()->getHeaderLine('Content-Disposition'));
         $sel = $this->sel((string) $res->response()->getBody());
         $this->assertSame(PusatNotifikasiService::KOLOM_EKSPOR, $sel[0]);
-        $this->assertSame(['01 Dec 2026, 08:00', 'Alamat', '(Alamat DOMISILI) Jl. Dua', $this->nipA, 'Andi Uji, S.E.', 'Satker Satu'], array_map('strval', $sel[1]));
+        $this->assertSame('DIPERBARUI', $sel[0][0], 'CR-397 U-38: bukan "UPDATED AT"');
+        $this->assertSame(['01 Des 2026, 08:00', 'Alamat', '(Alamat DOMISILI) Jl. Dua', $this->nipA, 'Andi Uji, S.E.', 'Satker Satu'], array_map('strval', $sel[1]));
         $this->assertCount(2, $sel, 'hanya satker 1');
 
         $audit = $this->db->table('audit_logs')->where('entity', DokumenService::ENTITY_AUDIT)->where('entity_id', 'butuh-approval')->get()->getRowArray();

@@ -4,6 +4,7 @@
  * server dari body Blob tampil apa adanya), filter Pensiun, Baperjakat (centang lintas halaman + judul → POST), aksi
  * baris "Lihat DRH" lewat menu ⋮, galat daftar sebagai notice.
  */
+import { UiPagination } from '@/shared/ui'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { h } from 'vue'
@@ -235,7 +236,7 @@ describe('DokumenPage — Baperjakat (MAKE-037)', () => {
     await wrapper.get('[data-testid="dokumen-pilih-196805152000032001"] input').setValue(false)
     await wrapper.get('[data-testid="dokumen-baperjakat"] input[name="judul"]').setValue('  Rapat Baperjakat  ')
     await wrapper.get('[data-testid="dokumen-bap-teks"]').setValue('Catatan')
-    expect(wrapper.get('[data-testid="dokumen-baperjakat"]').text()).toContain('1 pegawai dipilih')
+    expect(wrapper.get('[data-testid="dokumen-terpilih"]').text()).toBe('1 pegawai dipilih')
 
     await pilihEkspor('xlsx')
     await flushPromises()
@@ -253,7 +254,7 @@ describe('DokumenPage — Baperjakat (MAKE-037)', () => {
     await wrapper.findAll('button').find((b) => b.text() === '2')?.trigger('click')
     await flushPromises()
     expect(panggilDaftar('baperjakat').at(-1)?.[1]).toEqual({ params: { page: '2', per_page: '20' } })
-    expect(wrapper.get('[data-testid="dokumen-baperjakat"]').text()).toContain('1 pegawai dipilih')
+    expect(wrapper.get('[data-testid="dokumen-terpilih"]').text()).toBe('1 pegawai dipilih')
 
     vi.mocked(kirimBerkas).mockRejectedValueOnce(galatBlob(422, { status: 'error', message: 'Validasi gagal.', errors: { nip: ['NIP tidak ditemukan, nonaktif, atau di luar lingkup Anda: 198501012010011002.'] } }))
     await pilihEkspor('pdf')
@@ -317,6 +318,15 @@ describe('DokumenPage — 5 jenis CR-227 (XLSX saja, filter per jenis)', () => {
     expect(ambilBerkas).toHaveBeenLastCalledWith('/dokumen/kp/xlsx', 'dokumen_kp', { lingkup: 'satker', id: '31', search: 'budi', periode_kp: 'oktober' })
   })
 
+  it('CR-386 (P-F): keterangan PPPK hanya di KGB per unit/satker; tabel mengisi layar (U-23, page-fill)', async () => {
+    pasangApi()
+    const wrapper = await mountPage('kgb')
+    expect(wrapper.find('[data-testid="dokumen-kgb-cakupan"]').exists()).toBe(false)
+    await pilihLingkup(wrapper, 'satker:31')
+    expect(wrapper.get('[data-testid="dokumen-kgb-cakupan"]').text()).toContain('PPPK tidak termasuk')
+    expect(wrapper.get('[data-testid="dokumen-table"]').element.closest('.table-fill')?.closest('.page-fill')).not.toBeNull()
+  })
+
   it('KGB: "Jenis Pegawai" PNS/PPPK → jenis_pegawai', async () => {
     pasangApi()
     const wrapper = await mountPage('kgb')
@@ -378,7 +388,7 @@ describe('DokumenPage — CR-227 R1', () => {
   it('5 jenis XLSX-saja: tooltip ".xlsx" tanpa "Kolom lengkap", subtitle filter disembunyikan', async () => {
     pasangApi()
     const wrapper = await mountPage('kp')
-    expect(wrapper.get('[data-testid="dokumen-ekspor"]').attributes('data-tooltip')).toBe('.xlsx')
+    expect(wrapper.get('[data-testid="dokumen-ekspor"]').attributes('data-tooltip')).toBe('Excel (.xlsx)')
     expect(wrapper.text()).not.toContain('Kolom lengkap')
   })
 
@@ -461,4 +471,141 @@ describe('DokumenPage — CR-227 R1', () => {
     expect(p.params).not.toHaveProperty('id')
     expect(p.params.bulan).toBe(String(new Date().getMonth() + 1))
   })
+})
+
+describe('DokumenPage — baris filter sejajar (CR-271)', () => {
+  it('CR-388 (menggantikan rata bawah CR-271): baris-filter — kotak cari sejajar isian berlabel, juga saat ada petunjuk atau galat', async () => {
+    pasangApi()
+    const wrapper = await mountPage('duk')
+    const filter = wrapper.get('[data-testid="dokumen-filter"]')
+    expect(filter.classes()).toEqual(expect.arrayContaining(['grid', 'baris-filter', 'md:grid-cols-3']))
+    expect(filter.find('[data-testid="dokumen-lingkup"]').exists()).toBe(true)
+    expect(filter.find('label.sr-only').text()).toBe('Cari pegawai')
+  })
+})
+
+describe('DokumenPage — celah header tabel dan tata letak Baperjakat (CR-288)', () => {
+  const SEMUA: DokumenJenis[] = ['duk', 'nominatif', 'kp', 'pensiun', 'kgb', 'tanda-jasa', 'alamat-struktural', 'ulang-tahun', 'baperjakat']
+
+  it.each(SEMUA)('%s: baris header tanpa border <tr> (collapse tidak ikut sticky); garis = bayangan inset pada tiap <th>', async (jenis) => {
+    pasangApi()
+    const wrapper = await mountPage(jenis)
+    const tr = wrapper.get('[data-testid="dokumen-table"] thead tr')
+    expect(tr.classes().some((c) => c.startsWith('border'))).toBe(false)
+    const th = wrapper.findAll('[data-testid="dokumen-table"] thead th')
+    expect(th.length).toBeGreaterThan(2)
+    for (const h of th) expect(h.classes().join(' ')).toContain('inset_0_-1px_0_rgb(226_232_240)')
+    expect(wrapper.get('.table-fill').find('thead').exists()).toBe(true)
+  })
+
+  it('kartu "Filter" terpisah dihapus: filter jadi toolbar di dalam kartu tabel (semua jenis)', async () => {
+    pasangApi()
+    for (const jenis of SEMUA) {
+      const wrapper = await mountPage(jenis)
+      expect(wrapper.findAll('h2').map((h) => h.text())).not.toContain('Filter')
+      const kartuTabel = wrapper.get('[data-testid="dokumen-table"]').element.closest('section')!
+      expect(kartuTabel.querySelector('[data-testid="dokumen-filter"]')).not.toBeNull()
+      wrapper.unmount()
+    }
+  })
+
+  it('Baperjakat: isian (Judul, Subjudul, Teks) satu kartu ringkas; "N pegawai dipilih" di toolbar tabel; teks 2 baris tanpa resize bawaan', async () => {
+    pasangApi()
+    const wrapper = await mountPage('baperjakat')
+    const kartu = wrapper.get('[data-testid="dokumen-baperjakat"]')
+    expect(kartu.text()).not.toContain('pegawai dipilih')
+    expect(kartu.find('input[name="judul"]').exists()).toBe(true)
+    expect(kartu.find('input[name="subjudul"]').exists()).toBe(true)
+    // P-1: Teks memakai shared/ui UiTextarea (label terhubung, penghitung karakter dari maxChars, 2 baris).
+    const teks = kartu.get('[data-testid="dokumen-bap-teks"]')
+    expect(teks.element.tagName).toBe('TEXTAREA')
+    expect(teks.attributes('rows')).toBe('2')
+    expect(kartu.find('[data-ui="textarea"]').exists()).toBe(true)
+    const label = kartu.get('[data-ui="textarea"] label')
+    expect(label.text()).toBe('Teks')
+    expect(label.attributes('for')).toBe(teks.attributes('id'))
+    expect(kartu.get('[data-ui="textarea"]').text()).toMatch(/0\s*\/\s*\d+/)
+    const terpilih = wrapper.get('[data-testid="dokumen-terpilih"]')
+    expect(terpilih.element.closest('[data-testid="dokumen-filter"]')).not.toBeNull()
+    expect(terpilih.text()).toBe('0 pegawai dipilih')
+    expect(terpilih.attributes('aria-live')).toBe('polite')
+    expect(terpilih.attributes('aria-atomic')).toBe('true')
+    // Urutan DOM: isian → toolbar + tabel (satu kartu sejak CR-395).
+    const posisi = kartu.element.compareDocumentPosition(wrapper.get('[data-testid="dokumen-table"]').element)
+    expect(posisi & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('Baperjakat: label kotak centang (pilih semua / pilih pegawai) hanya untuk pembaca layar, tidak memperlebar kolom', async () => {
+    pasangApi()
+    const wrapper = await mountPage('baperjakat')
+    const semua = wrapper.get('[data-testid="dokumen-pilih-halaman"]')
+    expect(semua.find('span.sr-only').text()).toBe('Pilih semua di halaman ini')
+    const baris = wrapper.get('[data-testid^="dokumen-pilih-1"]')
+    expect(baris.find('span.sr-only').exists()).toBe(true)
+    expect(baris.find('input').exists()).toBe(true)
+  })
+
+  it('jenis non-Baperjakat tidak punya "N pegawai dipilih"', async () => {
+    pasangApi()
+    const wrapper = await mountPage('duk')
+    expect(wrapper.find('[data-testid="dokumen-terpilih"]').exists()).toBe(false)
+  })
+})
+
+describe('DokumenPage — satu kartu dan baris rapat (CR-395)', () => {
+  it.each(['duk', 'kgb', 'alamat-struktural', 'baperjakat'] as DokumenJenis[])('%s: judul, keterangan, Ekspor, filter, dan tabel dalam satu kartu', async (jenis) => {
+    pasangApi()
+    const wrapper = await mountPage(jenis)
+    const kartu = wrapper.get('[data-testid="dokumen-table"]').element.closest('.glass-regular')!
+    expect(wrapper.findAll('[data-testid="dokumen-page"] .glass-regular')).toHaveLength(1)
+    expect(kartu.querySelector('h1')).not.toBeNull()
+    expect(kartu.textContent).toMatch(/pegawai · Data per/)
+    for (const id of ['dokumen-ekspor', 'dokumen-filter']) expect(kartu.querySelector(`[data-testid="${id}"]`), id).not.toBeNull()
+    // U-31: judul kolom boleh turun baris di laptop.
+    expect(wrapper.get('[data-testid="dokumen-table"]').classes()).toContain('tabel-padat')
+  })
+
+  it('Baperjakat: keterangan cara memilih pegawai tetap tampil', async () => {
+    pasangApi()
+    expect((await mountPage('baperjakat')).text()).toContain('Daftar pegawai aktif; centang pegawai yang dimasukkan ke dokumen')
+  })
+})
+
+describe('DokumenPage — CR-324 (N4)', () => {
+  it('lingkup di halaman 2 → satu request; ganti jenis → satu request (dulu hingga 3)', async () => {
+    pasangApi({ total: 120 })
+    const wrapper = await mountPage('duk')
+    wrapper.findComponent(UiPagination).vm.$emit('update:page', 2)
+    await flushPromises()
+    expect(String((panggilDaftar('duk').at(-1)?.[1] as { params: { page: unknown } }).params.page)).toBe('2')
+
+    get.mockClear()
+    await pilihLingkup(wrapper, 'satker:31')
+    await new Promise((r) => setTimeout(r, 350))
+    await flushPromises()
+    expect(panggilDaftar('duk')).toHaveLength(1)
+    expect(String((panggilDaftar('duk')[0][1] as { params: { page: unknown } }).params.page)).toBe('1')
+
+    get.mockClear()
+    await wrapper.vm.$router.push('/dokumen/kp')
+    await new Promise((r) => setTimeout(r, 350))
+    await flushPromises()
+    expect(panggilDaftar('kp')).toHaveLength(1)
+    expect(panggilDaftar('duk')).toHaveLength(0)
+  })
+})
+
+it('CR-396 (P-X): rentang tahun ditolak server → judul tetap, pesan di area isi', async () => {
+  pasangApi()
+  vi.useFakeTimers()
+  const wrapper = await mountPage('pensiun')
+  expect(wrapper.text()).toContain('Judul pensiun')
+  get.mockRejectedValue({ status: 422, message: 'Rentang tahun tidak sah.', errors: { sampai: ['Rentang tahun tidak sah.'] }, isNetworkError: false, original: {} })
+  await wrapper.get('[data-testid="dokumen-rentang"] input[name="tahun"]').setValue('2029')
+  await wrapper.get('[data-testid="dokumen-rentang"] input[name="sampai"]').setValue('2027')
+  await vi.advanceTimersByTimeAsync(350)
+  vi.useRealTimers()
+  await flushPromises()
+  expect(wrapper.find('[data-testid="dokumen-failure"]').exists()).toBe(true)
+  expect(wrapper.text()).toContain('Judul pensiun')
 })

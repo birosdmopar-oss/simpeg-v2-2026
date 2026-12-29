@@ -35,8 +35,27 @@ export interface BarisRekapKehadiran {
 /** Satu baris uang makan: satu per hari dibayar (F5B-2, F5B-20). */
 export interface BarisUangMakan {
   nip: string
+  /** CR-307: nama bergelar (kosong bila server lama). */
+  nama: string
   /** `YYYY-MM-DD`. */
   tgl_absen: string
+}
+
+/** CR-307: tampilan Per Pegawai — satu baris per pegawai ber-hari dibayar ≥ 1. */
+export interface BarisUangMakanPegawai {
+  nip: string
+  nama: string
+  satker: string
+  jumlah_hari: number
+}
+
+/** CR-307: `harian` = rincian per hari (bentuk legacy); `pegawai` = rekap per pegawai. */
+export type TampilanUangMakan = 'harian' | 'pegawai'
+
+/** CR-307: parameter tambahan rekap uang makan (cari nama/NIP + tampilan). */
+export interface QueryUangMakan extends QueryRekap {
+  search?: string
+  tampilan?: TampilanUangMakan
 }
 
 export interface DaftarRekap<T> {
@@ -98,7 +117,26 @@ const kehadiranBaris = (b: BarisRekapKehadiran): BarisRekapKehadiran => ({
   tb: angka(b.tb),
 })
 
-const uangMakanBaris = (b: BarisUangMakan): BarisUangMakan => ({ nip: String(b.nip), tgl_absen: String(b.tgl_absen) })
+const uangMakanBaris = (b: BarisUangMakan): BarisUangMakan => ({ nip: String(b.nip), nama: String(b.nama ?? ''), tgl_absen: String(b.tgl_absen) })
+const uangMakanPegawai = (b: BarisUangMakanPegawai): BarisUangMakanPegawai => ({
+  nip: String(b.nip),
+  nama: String(b.nama ?? ''),
+  satker: String(b.satker ?? ''),
+  jumlah_hari: angka(b.jumlah_hari),
+})
+
+/** CR-307: `search` + `tampilan` ikut (DH dan IL). */
+function paramUangMakan(q: QueryUangMakan, il: boolean, halaman: boolean): Params {
+  const params: Params = il ? { bulan: q.bulan } : paramRekap(q, false)
+  if (halaman) {
+    params.page = q.page ?? 1
+    params.per_page = q.per_page ?? 25
+  }
+  const cari = q.search?.trim()
+  if (cari) params.search = cari
+  if (q.tampilan) params.tampilan = q.tampilan
+  return params
+}
 
 export const rekapKehadiranService = {
   async daftar(q: QueryRekap): Promise<DaftarRekap<BarisRekapKehadiran>> {
@@ -113,14 +151,27 @@ export const rekapKehadiranService = {
 }
 
 export const rekapUangMakanService = {
-  async daftar(q: QueryRekap, il: boolean): Promise<DaftarRekap<BarisUangMakan>> {
+  async daftar(q: QueryUangMakan, il: boolean): Promise<DaftarRekap<BarisUangMakan>> {
     const { data } = await api.get<DaftarRekap<BarisUangMakan>>(il ? '/presensi/uang-makan/rekap-il' : '/presensi/uang-makan/rekap', {
-      params: il ? { bulan: q.bulan, page: q.page ?? 1, per_page: q.per_page ?? 25 } : paramRekap(q, true),
+      params: paramUangMakan({ ...q, tampilan: 'harian' }, il, true),
     })
     return daftarDari(data, uangMakanBaris, q.per_page ?? 25)
   },
 
-  async unduh(q: QueryRekap, il: boolean): Promise<BerkasUnduhan> {
-    return ambilBerkas(il ?'/presensi/uang-makan/rekap-il/xlsx' : '/presensi/uang-makan/rekap/xlsx', `rekap_uang_makan_${il ? 'il_' : ''}${q.bulan}`, il ? { bulan: q.bulan } : paramRekap(q, false))
+  /** CR-307: rekap per pegawai (`tampilan=pegawai`). */
+  async perPegawai(q: QueryUangMakan, il: boolean): Promise<DaftarRekap<BarisUangMakanPegawai>> {
+    const { data } = await api.get<DaftarRekap<BarisUangMakanPegawai>>(il ? '/presensi/uang-makan/rekap-il' : '/presensi/uang-makan/rekap', {
+      params: paramUangMakan({ ...q, tampilan: 'pegawai' }, il, true),
+    })
+    return daftarDari(data, uangMakanPegawai, q.per_page ?? 25)
+  },
+
+  async unduh(q: QueryUangMakan, il: boolean): Promise<BerkasUnduhan> {
+    const per = q.tampilan === 'pegawai'
+    return ambilBerkas(
+      il ? '/presensi/uang-makan/rekap-il/xlsx' : '/presensi/uang-makan/rekap/xlsx',
+      `rekap_uang_makan_${per ? 'per_pegawai_' : ''}${il ? 'il_' : ''}${q.bulan}`,
+      paramUangMakan(q, il, false),
+    )
   },
 }

@@ -5,14 +5,15 @@
  * Form yang sudah memiliki jawaban TERKUNCI pertanyaannya (Q7-25): area pertanyaan baca-saja; server tetap menolak 409.
  * Label/opsi teks polos; validasi mengikat di server (422 per field ditampilkan).
  */
-import { ArrowDown, ArrowUp, Plus, Trash2, X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
-import { computed, reactive, ref, watch } from 'vue'
+import { batasUnggahMb } from '@/shared/batasUnggah'
+import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-vue-next'
+import { computed, reactive, ref, useId, watch } from 'vue'
 
 import { pegawaiService } from '@/features/kepegawaian/services/pegawai.service'
 import { TargetPicker } from '@/features/konten'
 import { isApiError } from '@/lib/axios'
 import FormField from '@/shared/components/FormField.vue'
+import { useGalatForm } from '@/shared/composables/useGalatForm'
 import { UiContentSkeleton } from '@/shared/ui'
 import type { SelectOption } from '@/shared/ui'
 import UiButton from '@/shared/ui/UiButton.vue'
@@ -23,6 +24,7 @@ import UiTextField from '@/shared/ui/UiTextField.vue'
 
 import { formDigitalService } from '../services/formDigital.service'
 import { TIPE_BERKAS, TIPE_PERTANYAAN, type FormInput, type Pertanyaan, type TargetForm, type TipePertanyaan } from '../types'
+import UiFormDialog from '@/shared/ui/UiFormDialog.vue'
 
 const open = defineModel<boolean>('open', { required: true })
 const props = defineProps<{ idForm: number | null }>()
@@ -44,7 +46,6 @@ interface DrafPertanyaan {
 }
 
 const OPSI_TIPE: SelectOption[] = TIPE_PERTANYAAN.map((t) => ({ value: t.value, label: t.label }))
-const OPSI_MB: SelectOption[] = ['1', '2', '5'].map((v) => ({ value: v, label: `${v} MB` }))
 
 const form = reactive({ judul_form: '', tgl_mulai: '', tgl_akhir: '', order: '1', keterangan: '' })
 const target = ref<TargetForm>({ unit_satker: [], pegawai: [], kecuali: [] })
@@ -52,16 +53,43 @@ const labelPegawai = ref<Record<string, string>>({})
 const pertanyaan = ref<DrafPertanyaan[]>([])
 const opsiUnitSatker = ref<SelectOption[]>([])
 const terkunci = ref(false)
+const pilihanMb = computed(() => [1, 2, 5].filter((mb) => terkunci.value || mb <= batasUnggahMb.value))
+const opsiMb = computed<SelectOption[]>(() => pilihanMb.value.map((mb) => ({
+  value: String(mb),
+  label: String(mb) + ' MB',
+})))
+const formId = `form-digital-editor-${useId()}`
 const memuat = ref(false)
 const menyimpan = ref(false)
 const galat = ref<Record<string, string>>({})
 const formError = ref('')
+
+/** CR-389: gulir/fokus ke isian galat pertama setelah ditolak; galat hilang saat isiannya diubah. */
+useGalatForm({
+  galat,
+  umum: formError,
+  isian: () => ({
+    ...form,
+    target: target.value,
+    'form.pertanyaan': pertanyaan.value.length,
+    ...Object.fromEntries(
+      pertanyaan.value.flatMap((p, i) => [
+        [`form.pertanyaan.${i}.label`, p.label],
+        [`form.pertanyaan.${i}.bantuan`, p.bantuan],
+        [`form.pertanyaan.${i}.opsi`, `${p.tipe}|${p.opsiTeks}`],
+        [`form.pertanyaan.${i}.maks_angka`, `${p.min}|${p.maksAngka}`],
+        [`form.pertanyaan.${i}.berkas.tipe`, p.berkasTipe.join()],
+      ]),
+    ),
+  }),
+  ikut: { tgl_mulai: ['tgl_akhir'], tgl_akhir: ['tgl_mulai'] },
+})
 let urut = 0
 
 const isEdit = computed(() => props.idForm !== null)
 
 function drafBaru(tipe: TipePertanyaan = 'teks'): DrafPertanyaan {
-  return { kunci: ++urut, id: '', tipe, label: '', wajib: false, bantuan: '', opsiTeks: '', min: '', maksAngka: '', berkasTipe: ['pdf'], maksMb: '2' }
+  return { kunci: ++urut, id: '', tipe, label: '', wajib: false, bantuan: '', opsiTeks: '', min: '', maksAngka: '', berkasTipe: ['pdf'], maksMb: String(Math.min(2, batasUnggahMb.value)) }
 }
 
 function dariPertanyaan(p: Pertanyaan): DrafPertanyaan {
@@ -75,7 +103,7 @@ function dariPertanyaan(p: Pertanyaan): DrafPertanyaan {
     min: p.min === undefined ? '' : String(p.min),
     maksAngka: p.maks_angka === undefined ? '' : String(p.maks_angka),
     berkasTipe: p.berkas?.tipe ?? ['pdf'],
-    maksMb: String(p.berkas?.maks_mb ?? 2),
+    maksMb: String(Math.max(...pilihanMb.value.filter((mb) => mb <= (p.berkas?.maks_mb ?? 2)), 1)),
   }
 }
 
@@ -118,8 +146,8 @@ watch(open, async (buka) => {
       Object.assign(form, { judul_form: d.judul_form, tgl_mulai: d.tgl_mulai, tgl_akhir: d.tgl_akhir, order: String(d.order), keterangan: d.keterangan ?? '' })
       target.value = { unit_satker: d.target.unit_satker, pegawai: d.target.pegawai, kecuali: d.target.kecuali }
       labelPegawai.value = d.target.label_pegawai ?? {}
-      pertanyaan.value = d.form.pertanyaan.map(dariPertanyaan)
       terkunci.value = d.terkunci
+      pertanyaan.value = d.form.pertanyaan.map(dariPertanyaan)
     }
   } catch (e) {
     formError.value = isApiError(e) ? e.message : 'Gagal memuat form.'
@@ -184,30 +212,20 @@ async function simpan(): Promise<void> {
 </script>
 
 <template>
-  <DialogRoot v-model:open="open">
-    <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
-        class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
-        data-testid="form-digital-editor"
-      >
-        <div class="mb-4 flex items-start justify-between">
-          <div>
-            <DialogTitle class="text-h5 font-semibold text-slate-900">{{ isEdit ? 'Ubah form digital' : 'Tambah form digital' }}</DialogTitle>
-            <DialogDescription class="text-sm text-slate-500">
-              Pegawai sasaran wajib mengisi form ini selama periode berlaku. Daftar penerima disimpan saat form disimpan.
-            </DialogDescription>
-          </div>
-          <DialogClose class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Tutup">
-            <X class="h-5 w-5" />
-          </DialogClose>
-        </div>
-
+  <UiFormDialog
+    :open="open"
+    :title="isEdit ? 'Ubah form digital' : 'Tambah form digital'"
+    description="Pegawai sasaran wajib mengisi form ini selama periode berlaku. Daftar penerima disimpan saat form disimpan."
+    size="lg"
+    testid="form-digital-editor"
+    :tahan="menyimpan"
+    @update:open="open = $event"
+  >
         <UiContentSkeleton v-if="memuat" varian="form" class="py-6" />
-        <form v-else class="space-y-5" novalidate data-testid="form-digital-editor-form" @submit.prevent="simpan">
+        <form v-else :id="formId" class="space-y-5" novalidate data-testid="form-digital-editor-form" @submit.prevent="simpan">
           <UiNotice v-if="formError" tone="danger">{{ formError }}</UiNotice>
 
-          <div class="grid gap-4 sm:grid-cols-2">
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div class="sm:col-span-2">
               <FormField v-model="form.judul_form" name="judul_form" label="Judul form" required :error="err('judul_form')" />
             </div>
@@ -220,21 +238,21 @@ async function simpan(): Promise<void> {
           </div>
 
           <section aria-labelledby="fd-pertanyaan" class="space-y-3">
-            <h3 id="fd-pertanyaan" class="text-body1 font-semibold text-slate-900">Pertanyaan</h3>
+            <h3 id="fd-pertanyaan" class="text-[0.9375rem] font-semibold leading-6 text-v5-text">Pertanyaan</h3>
             <UiNotice v-if="terkunci" tone="warning" data-testid="form-digital-terkunci">
               Form ini sudah memiliki jawaban, sehingga pertanyaannya tidak dapat diubah. Judul, periode, urutan, keterangan, dan
               target tetap dapat diubah.
             </UiNotice>
-            <p v-if="err('form.pertanyaan')" class="text-body2 text-danger">{{ err('form.pertanyaan') }}</p>
+            <p v-if="err('form.pertanyaan')" role="alert" class="text-[0.8125rem] leading-5 text-danger-strong">{{ err('form.pertanyaan') }}</p>
             <fieldset :disabled="terkunci" class="space-y-3">
               <div
                 v-for="(d, i) in pertanyaan"
                 :key="d.kunci"
-                class="space-y-3 rounded-lg border border-slate-200 p-4"
+                class="space-y-3 rounded-v5-lg border border-v5-border-subtle bg-white/70 p-4"
                 :data-testid="`form-digital-q-${i}`"
               >
                 <div class="flex items-center justify-between gap-2">
-                  <span class="text-body2 font-medium text-slate-600">Pertanyaan {{ i + 1 }}</span>
+                  <span class="text-[0.8125rem] font-medium leading-5 text-v5-text-secondary">Pertanyaan {{ i + 1 }}</span>
                   <div v-if="!terkunci" class="flex gap-1">
                     <UiButton appearance="ghost" size="sm" variant="secondary" :disabled="i === 0" :aria-label="`Naikkan urutan pertanyaan ${i + 1}`" data-q-aksi="naik" @click="geser(i, -1)">
                       <ArrowUp class="h-4 w-4" />
@@ -247,13 +265,13 @@ async function simpan(): Promise<void> {
                     </UiButton>
                   </div>
                 </div>
-                <div class="grid gap-3 sm:grid-cols-3">
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <div class="sm:col-span-2">
                     <UiTextField v-model="d.label" label="Teks pertanyaan" required :disabled="terkunci" :state="err(`form.pertanyaan.${i}.label`) ? 'error' : 'default'" :help-text="err(`form.pertanyaan.${i}.label`)" />
                   </div>
                   <UiSelect v-model="d.tipe" label="Tipe" :options="OPSI_TIPE" :disabled="terkunci" />
                 </div>
-                <UiTextField v-model="d.bantuan" label="Petunjuk (opsional)" :disabled="terkunci" />
+                <UiTextField v-model="d.bantuan" label="Petunjuk (opsional)" :disabled="terkunci" :state="err(`form.pertanyaan.${i}.bantuan`) ? 'error' : 'default'" :help-text="err(`form.pertanyaan.${i}.bantuan`)" />
                 <FormField
                   v-if="d.tipe === 'pilihan_tunggal' || d.tipe === 'pilihan_ganda'"
                   v-model="d.opsiTeks"
@@ -262,7 +280,7 @@ async function simpan(): Promise<void> {
                   :disabled="terkunci"
                   :error="err(`form.pertanyaan.${i}.opsi`)"
                 />
-                <div v-if="d.tipe === 'angka'" class="grid gap-3 sm:grid-cols-2">
+                <div v-if="d.tipe === 'angka'" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <UiTextField v-model="d.min" label="Nilai minimum (opsional)" type="number" :disabled="terkunci" />
                   <UiTextField
                     v-model="d.maksAngka"
@@ -274,7 +292,7 @@ async function simpan(): Promise<void> {
                   />
                 </div>
                 <div v-if="d.tipe === 'berkas'" class="space-y-2">
-                  <p class="text-body2 font-medium text-slate-700">Jenis berkas</p>
+                  <p class="text-[0.8125rem] font-medium leading-5 text-v5-text">Jenis berkas</p>
                   <div class="flex flex-wrap gap-3">
                     <UiCheckbox
                       v-for="ext in TIPE_BERKAS"
@@ -285,8 +303,8 @@ async function simpan(): Promise<void> {
                       @update:model-value="(v: boolean) => toggleBerkas(d, ext, v)"
                     />
                   </div>
-                  <p v-if="err(`form.pertanyaan.${i}.berkas.tipe`)" class="text-body2 text-danger">{{ err(`form.pertanyaan.${i}.berkas.tipe`) }}</p>
-                  <UiSelect v-model="d.maksMb" label="Ukuran maksimal" :options="OPSI_MB" :disabled="terkunci" class="w-40" />
+                  <p v-if="err(`form.pertanyaan.${i}.berkas.tipe`)" role="alert" class="text-[0.8125rem] leading-5 text-danger-strong">{{ err(`form.pertanyaan.${i}.berkas.tipe`) }}</p>
+                  <UiSelect v-model="d.maksMb" label="Ukuran maksimal" :options="opsiMb" :disabled="terkunci" class="w-40" />
                 </div>
                 <UiCheckbox v-model="d.wajib" label="Wajib diisi" :disabled="terkunci" />
               </div>
@@ -297,23 +315,22 @@ async function simpan(): Promise<void> {
           </section>
 
           <section aria-labelledby="fd-target" class="space-y-2">
-            <h3 id="fd-target" class="text-body1 font-semibold text-slate-900">Target</h3>
+            <h3 id="fd-target" class="text-[0.9375rem] font-semibold leading-6 text-v5-text">Target</h3>
             <TargetPicker
               v-model="target"
               :opsi-unit-satker="opsiUnitSatker"
               :cari-pegawai="cariPegawai"
               :label-pegawai="labelPegawai"
               :invalid="!!err('target')"
+              :pesan-kosong="err('target')"
             />
-            <p v-if="err('target')" class="text-body2 text-danger">{{ err('target') }}</p>
+            <p v-if="err('target') && (target.unit_satker.length > 0 || target.pegawai.length > 0)" role="alert" class="text-[0.8125rem] leading-5 text-danger-strong">{{ err('target') }}</p>
           </section>
-
-          <div class="flex justify-end gap-2 border-t border-slate-200 pt-4">
-            <UiButton appearance="outline" variant="secondary" @click="open = false">Batal</UiButton>
-            <UiButton type="submit" :loading="menyimpan" data-testid="form-digital-simpan">Simpan</UiButton>
-          </div>
         </form>
-      </DialogContent>
-    </DialogPortal>
-  </DialogRoot>
+
+    <template #footer="{ tutup: mintaTutup }">
+      <UiButton variant="secondary" data-testid="form-digital-batal" @click="mintaTutup">Batal</UiButton>
+      <UiButton type="submit" :form="formId" :loading="menyimpan" :disabled="memuat || menyimpan" data-testid="form-digital-simpan">Simpan</UiButton>
+    </template>
+  </UiFormDialog>
 </template>

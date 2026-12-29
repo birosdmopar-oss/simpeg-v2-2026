@@ -7,7 +7,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../services/pegawai.service', () => ({
-  pegawaiService: { detail: vi.fn(), list: vi.fn(), updateBiodata: vi.fn(), koreksiNip: vi.fn(), foto: vi.fn(), pengajuan: vi.fn(), prosesPengajuan: vi.fn(), hapus: vi.fn(), fotoPengajuan: vi.fn(), drh: vi.fn() },
+  pegawaiService: { detail: vi.fn(), list: vi.fn(), updateBiodata: vi.fn(), koreksiNip: vi.fn(), foto: vi.fn(), pengajuan: vi.fn(), prosesPengajuan: vi.fn(), hapus: vi.fn(), fotoPengajuan: vi.fn(), drh: vi.fn(), dataUmum: vi.fn() },
 }))
 vi.mock('@/features/master-data/services/master.service', () => ({ masterService: { options: vi.fn().mockResolvedValue([]) } }))
 vi.mock('../services/lampiran.service', () => ({ lampiranService: { list: vi.fn().mockResolvedValue([]), upload: vi.fn(), download: vi.fn(), remove: vi.fn() } }))
@@ -140,6 +140,15 @@ describe('DetailPegawaiPage — data', () => {
     expect(wrapper.find('[data-testid="btn-ubah-data-umum"]').exists()).toBe(false)
   })
 
+  it('CR-361: tempat lahir LAIN-LAIN menampilkan nama yang diketik', async () => {
+    detail.mockResolvedValue(pegawaiDetail(TABS, { kabupaten_kota_lahir: 'LAIN-LAIN', kabupaten_kota_lahir_lain: 'Leiden', provinsi_lahir: 'LAIN-LAIN', provinsi_lahir_lain: 'Belanda' }))
+    const { wrapper } = await mountDetail()
+    const teks = wrapper.get('[data-testid="data-umum"]').text()
+    expect(teks).toContain('Leiden')
+    expect(teks).toContain('Belanda')
+    expect(teks).not.toContain('LAIN-LAIN')
+  })
+
   it('"Ubah Data Umum" (aksi.ubah_biodata) membuka form; pengajuan → konfirmasi (P-15) → toast "Pengajuan terkirim" + detail dimuat ulang', async () => {
     detail.mockResolvedValue(
       pegawaiDetail(TABS, { npwp: '1', bpjs_kes: '2', no_taspen: '3', jenis_kerabat: 'Anak', no_telp_kerabat: '4', ada_foto: true }, {
@@ -168,6 +177,18 @@ describe('DetailPegawaiPage — data', () => {
   })
 
   it.each([
+    [Role.SUPER_ADMIN, '/pegawai', 'Kembali ke Daftar Pegawai', 'Data Pegawai'],
+    [Role.PEGAWAI, '/', 'Kembali ke Beranda', 'Kelola Data'],
+  ] as const)('CR-357 (U-10, U-13) role %i: tombol kembali ke %s dan judul sesuai menu', async (role, tujuan, label, judul) => {
+    detail.mockRejectedValue(apiError(403))
+    const { wrapper } = await mountDetail(`/pegawai/${NIP}`, role)
+    const tombol = wrapper.get('[data-testid="pegawai-kembali"]')
+    expect(tombol.text()).toBe(label)
+    expect(tombol.attributes('href')).toBe(tujuan)
+    expect(wrapper.get('[data-testid="kelola-data"] h2').text()).toBe(judul)
+  })
+
+  it.each([
     [404, 'not-found', 'Pegawai tidak ditemukan'],
     [403, 'forbidden', 'Akses ditolak'],
     [501, 'unavailable', 'Data pegawai belum tersedia'],
@@ -181,14 +202,18 @@ describe('DetailPegawaiPage — data', () => {
     expect(wrapper.find('[data-testid="pegawai-retry"]').exists()).toBe(false)
   })
 
-  it('CR-230: bingkai kaca "Kelola Data" membungkus kartu identitas (tanpa pita), tab garis bawah (P-25), dan kartu Data Umum', async () => {
+  it('CR-230 + CR-348: bingkai kaca "Data Pegawai" berisi kartu profil vertikal (kiri) dan kartu Data Umum + panel Riwayat tertutup (kanan)', async () => {
+    // CR-348 (putusan Horii 21-12 §5.5): baris tab garis bawah (P-25) diganti panel "Riwayat Kepegawaian" yang bisa dibuka-tutup.
     const { wrapper } = await mountDetail()
     const bingkai = wrapper.get('[data-testid="kelola-data"]')
     expect(bingkai.attributes('data-glass')).toBe('true')
-    expect(bingkai.get('h2').text()).toBe('Kelola Data')
-    expect(bingkai.get('[data-testid="pegawai-header"]').attributes('data-bingkai')).toBe('true')
-    expect(bingkai.get('[data-testid="riwayat-tabs"] [role="tab"][aria-selected="true"]').classes()).toEqual(expect.arrayContaining(['border-b-2', 'border-brand-primary']))
-    expect(bingkai.find('[data-testid="data-umum"]').exists()).toBe(true)
+    expect(bingkai.get('h2').text()).toBe('Data Pegawai')
+    expect(bingkai.get('aside [data-testid="pegawai-header"]').attributes('data-vertikal')).toBe('true')
+    expect(bingkai.find('[data-testid="kartu-data-umum"] [data-testid="data-umum"]').exists()).toBe(true)
+    const toggle = bingkai.get('[data-testid="riwayat-panel-toggle"]')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(bingkai.find('[role="tab"][aria-selected="true"]').exists()).toBe(false)
+    expect(bingkai.find('[data-testid="riwayat-terpilih"]').exists()).toBe(false)
   })
 
   it('CR-230: memuat → skeleton detail di dalam bingkai (aria-busy), bukan blok pulse', async () => {
@@ -232,7 +257,8 @@ describe('DetailPegawaiPage — data', () => {
 describe('DetailPegawaiPage — tab dari descriptor', () => {
   it('urutan backend; can_view=false dan karpeg dibuang; lkh (non-engine) tetap tab', async () => {
     const { wrapper } = await mountDetail()
-    expect(tabLabels(wrapper)).toEqual(['Data Umum', 'Riwayat Jabatan', 'Riwayat Pendidikan', 'Laporan Kerja Harian'])
+    // CR-348: Data Umum kini kartu sendiri, bukan petak di panel Riwayat.
+    expect(tabLabels(wrapper)).toEqual(['Riwayat Jabatan', 'Riwayat Pendidikan', 'Laporan Kerja Harian'])
   })
 
   it('memilih tab merender RiwayatTabHost jenis itu dan menyimpan ?tab=<slug>', async () => {
@@ -243,21 +269,27 @@ describe('DetailPegawaiPage — tab dari descriptor', () => {
     expect(wrapper.find('[data-testid="riwayat-section-pendidikan"]').exists()).toBe(true)
   })
 
-  it('?tab=lkh membuka tab non-engine LKH (GET lkh?nip=, MAKE-014); ?tab yang tidak ada di descriptor kembali ke Data Umum', async () => {
+  it('?tab=lkh memilih tab non-engine LKH (GET lkh?nip=, MAKE-014; panel tertutup "Dipilih", CR-350); ?tab yang tidak ada di descriptor → tanpa pilihan', async () => {
     const lkh = await mountDetail(`/pegawai/${NIP}?tab=lkh`)
+    expect(lkh.wrapper.get('[data-testid="riwayat-panel-toggle"]').attributes('aria-expanded')).toBe('false')
+    expect(lkh.wrapper.get('[role="tab"][aria-selected="true"]').text()).toBe('Laporan Kerja Harian')
     expect(lkh.wrapper.find('[data-testid="riwayat-belum-tersedia"]').exists()).toBe(false)
     expect(lkh.wrapper.find('[data-testid="lkh-tab-table"]').exists()).toBe(true)
     expect(vi.mocked(lkhService.list)).toHaveBeenCalledWith({ page: 1, per_page: 20, nip: NIP })
     lkh.wrapper.unmount()
 
     const { wrapper } = await mountDetail(`/pegawai/${NIP}?tab=kgb`)
-    expect(wrapper.get('[role="tab"][aria-selected="true"]').text()).toBe('Data Umum')
+    expect(wrapper.find('[role="tab"][aria-selected="true"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="riwayat-panel-toggle"]').attributes('aria-expanded')).toBe('false')
+    expect(wrapper.find('[data-testid="kartu-data-umum"]').exists()).toBe(true)
   })
 
-  it('descriptor kosong → hanya tab Data Umum', async () => {
+  it('descriptor kosong → hanya kartu Data Umum, tanpa panel Riwayat', async () => {
     detail.mockResolvedValue(pegawaiDetail([]))
     const { wrapper } = await mountDetail()
-    expect(tabLabels(wrapper)).toEqual(['Data Umum'])
+    expect(tabLabels(wrapper)).toEqual([])
+    expect(wrapper.find('[data-testid="riwayat-panel"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="kartu-data-umum"]').exists()).toBe(true)
   })
 })
 
@@ -286,18 +318,56 @@ describe('DetailPegawaiPage — aksi kartu', () => {
     expect(milik.wrapper.get('nav[aria-label="Jejak halaman"]').text()).not.toContain('Daftar Pegawai')
   })
 
-  it('Cetak → DRH: unduh PDF dari server (nama berkas dari Content-Disposition); Cetak Data Umum tidak ditawarkan', async () => {
+  it('CR-299 Cetak: menu berisi dua item (Cetak Data Umum, Cetak DRH); DRH mengunduh PDF dari server', async () => {
     Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:drh'), revokeObjectURL: vi.fn() })
     const klik = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
     vi.mocked(pegawaiService.drh).mockResolvedValue({ blob: new Blob(['%PDF']), nama: `drh_${NIP}_20261013.pdf` })
     const { wrapper } = await mountDetail()
     await wrapper.get('[data-testid="btn-cetak"]').trigger('click')
     await flushPromises()
-    expect(document.body.querySelector('[data-action="cetak-data-umum"]')).toBeNull()
+    expect([...document.body.querySelectorAll<HTMLElement>('[data-action^="cetak-"]')].map((e) => [e.dataset.action, e.textContent?.trim()])).toEqual([
+      ['cetak-data-umum', 'Cetak Data Umum'],
+      ['cetak-drh', 'Cetak DRH'],
+    ])
     document.body.querySelector<HTMLElement>('[data-action="cetak-drh"]')?.click()
     await flushPromises()
     expect(pegawaiService.drh).toHaveBeenCalledWith(NIP)
+    expect(pegawaiService.dataUmum).not.toHaveBeenCalled()
     expect(klik).toHaveBeenCalled()
+    klik.mockRestore()
+  })
+
+  it('CR-299 Cetak → Data Umum: unduh PDF dari server memakai nama berkas server; DRH tidak ikut dipanggil', async () => {
+    const buat = vi.fn(() => 'blob:du')
+    Object.assign(URL, { createObjectURL: buat, revokeObjectURL: vi.fn() })
+    let namaUnduhan = ''
+    const klik = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      namaUnduhan = this.download
+    })
+    vi.mocked(pegawaiService.drh).mockClear()
+    vi.mocked(pegawaiService.dataUmum).mockResolvedValue({ blob: new Blob(['%PDF']), nama: `du_${NIP}_20261215.pdf` })
+    const { wrapper } = await mountDetail()
+    await wrapper.get('[data-testid="btn-cetak"]').trigger('click')
+    await flushPromises()
+    document.body.querySelector<HTMLElement>('[data-action="cetak-data-umum"]')?.click()
+    await flushPromises()
+    expect(pegawaiService.dataUmum).toHaveBeenCalledWith(NIP)
+    expect(pegawaiService.drh).not.toHaveBeenCalled()
+    expect(klik).toHaveBeenCalledTimes(1)
+    expect(namaUnduhan).toBe(`du_${NIP}_20261215.pdf`)
+    klik.mockRestore()
+  })
+
+  it('CR-299 Cetak Data Umum gagal: toast galat dengan pesan server, tanpa unduhan', async () => {
+    const klik = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
+    vi.mocked(pegawaiService.dataUmum).mockRejectedValue(apiError(403))
+    const { wrapper } = await mountDetail()
+    await wrapper.get('[data-testid="btn-cetak"]').trigger('click')
+    await flushPromises()
+    document.body.querySelector<HTMLElement>('[data-action="cetak-data-umum"]')?.click()
+    await flushPromises()
+    expect(useToast().items.value.map((t) => t.message).join(' ')).toContain('Gagal mencetak Data Umum')
+    expect(klik).not.toHaveBeenCalled()
     klik.mockRestore()
   })
 
@@ -346,6 +416,7 @@ describe('DetailPegawaiPage — aksi kartu', () => {
       pegawai: { nip: NIP, nama: 'Budi Contoh', ada_foto: false, email: null },
       perubahan: [],
       can_process: false,
+      email_skipped: true,
     })
     const { wrapper } = await mountDetail()
 
@@ -367,6 +438,8 @@ describe('DetailPegawaiPage — aksi kartu', () => {
     tolak?.click()
     await vi.waitFor(() => expect(prosesPengajuan).toHaveBeenCalledWith(9, { aksi: 'tolak', reason_note: 'Lengkapi NPWP', versi: null }))
     await vi.waitFor(() => expect(toastTeks()).toContain('|Pengajuan perubahan data umum ditolak.'))
+    // CR-361: email yang dilewati server diberitahukan ke pemroses.
+    expect(toastTeks()).toContain('|Email akun tidak diganti karena sudah dipakai akun lain.')
   })
 
   it('MAKE-014: pemilik melihat perubahan yang diajukannya (tanpa tombol proses)', async () => {

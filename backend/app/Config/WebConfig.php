@@ -52,6 +52,11 @@ class WebConfig extends BaseConfig
      * @var array<string, array<string, mixed>>
      */
     public array $keys = [
+        'batas_unggah_mb' => [
+            'label'       => 'Batas ukuran unggah (MB)', 'group' => 'Unggahan', 'type' => T::INTEGER, 'default' => '5', 'min' => 1, 'max' => 10,
+            'description' => 'Masukkan 1–10 MB per berkas. Ukuran permintaan juga dibatasi oleh konfigurasi server.',
+        ],
+
         // --- Identitas instansi ---
         'nama_kementerian' => [
             'label'       => 'Nama Kementerian', 'group' => self::GROUP_IDENTITAS, 'type' => T::TEXT, 'default' => '', 'maxLength' => 255,

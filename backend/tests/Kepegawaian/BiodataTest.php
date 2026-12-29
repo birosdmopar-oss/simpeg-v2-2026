@@ -13,6 +13,7 @@ use App\Libraries\Kepegawaian\Lampiran\KolomBerkas;
 use App\Libraries\Kepegawaian\Lampiran\LocalStorageAdapter;
 use App\Libraries\Kepegawaian\Pegawai\BiodataService;
 use App\Libraries\Kepegawaian\Pegawai\KelompokBiodata;
+use App\Libraries\Kepegawaian\Pegawai\RiwayatPerubahanBiodata;
 use App\Libraries\Kepegawaian\Scope\PegawaiScope;
 use App\Models\Kepegawaian\PegawaiHistModel;
 use CodeIgniter\Database\Exceptions\DatabaseException;
@@ -81,6 +82,33 @@ final class BiodataTest extends DatabaseTestCase
         $this->assertSame('baru@contoh.test', $this->db->table('pengguna')->where('id_pengguna', $akun)->get()->getRow()->email);
         $this->assertSame(0, $this->db->table('pegawai_hist')->where('nip', $nip)->countAllResults());
         $this->assertNotSame([], $this->db->table('audit_logs')->where('entity', 'pegawai')->where('entity_id', $nip)->get()->getResultArray());
+    }
+
+    /**
+     * CR-243 R1 (F-3): jalur langsung Super Admin lewat `BiodataService::ubah` yang sebenarnya — audit `pegawai` membawa
+     * penanda `langsung`, NIK dimasker saat tulis (`_dimasker_berubah`), dan Riwayat Perubahan menampilkan `sumber = langsung`
+     * dengan NIK hanya tanda.
+     */
+    public function testCr243JalurLangsungMenandaiAuditDanMemaskerNik(): void
+    {
+        $nip   = $this->pegawaiLengkap([], ['nik' => '3171010101900001']);
+        $super = $this->auth(Role::SUPER_ADMIN);
+
+        $this->service()->ubah($super, $nip, $this->isian(['nama' => 'Nama Langsung', 'nik' => '3171010101900099']));
+
+        $audit = $this->db->table('audit_logs')->where('entity', 'pegawai')->where('entity_id', $nip)->orderBy('id_log', 'DESC')->get()->getRowArray();
+        $json  = (string) $audit['before_json'] . (string) $audit['after_json'];
+        $this->assertStringNotContainsString('3171010101900001', $json);
+        $this->assertStringNotContainsString('3171010101900099', $json);
+        $after = json_decode((string) $audit['after_json'], true);
+        $this->assertSame('langsung', $after[RiwayatPerubahanBiodata::KUNCI_JALUR]);
+        $this->assertContains('nik', $after['_dimasker_berubah']);
+
+        $hasil = (new RiwayatPerubahanBiodata($this->db))->daftar($super, $nip, []);
+        $this->assertSame('langsung', $hasil['items'][0]['sumber']);
+        $nik = array_values(array_filter($hasil['items'][0]['perubahan'], static fn (array $p): bool => $p['kolom'] === 'nik'));
+        $this->assertSame([['kolom' => 'nik', 'label' => $nik[0]['label'], 'lama' => null, 'baru' => null, 'disamarkan' => true]], $nik);
+        $this->assertContains('nama', array_column($hasil['items'][0]['perubahan'], 'kolom'));
     }
 
     public function testRole2PengajuanTidakMengubahPegawaiDanSatuHistPerNip(): void
@@ -173,6 +201,22 @@ final class BiodataTest extends DatabaseTestCase
         $this->assertSame((string) $jenisLain, (string) $this->db->table('pegawai_hist')->where('nip', $dalam)->get()->getRow()->id_jenis_pegawai);
     }
 
+    /** CR-407: pegawai tanpa akun login tidak punya tempat menyimpan email → tidak diwajibkan dan tidak dianggap bentrok. */
+    public function testPegawaiTanpaAkunTanpaEmail(): void
+    {
+        $nip   = $this->pegawaiLengkap();
+        $super = $this->auth(Role::SUPER_ADMIN);
+        $isian = $this->isian(['no_hp' => '0877']);
+        unset($isian['email']);
+
+        $hasil = $this->service()->ubah($super, $nip, $isian);
+        $this->assertSame(['langsung', false], [$hasil['jalur'], $hasil['email_skipped']]);
+        $this->assertSame('0877', $this->db->table('pegawai')->where('nip', $nip)->get()->getRow()->no_hp);
+
+        $this->buatAkunUntuk($this->pegawaiLengkap(), Role::PEGAWAI, ['email' => 'dipakai@contoh.test']);
+        $this->assertFalse($this->service()->ubah($super, $nip, $this->isian(['email' => 'dipakai@contoh.test']))['email_skipped']);
+    }
+
     public function testValidasiLegacyDanV2(): void
     {
         $nip   = $this->pegawaiLengkap();
@@ -180,7 +224,10 @@ final class BiodataTest extends DatabaseTestCase
         $prov2 = $this->master('provinsi', ['id_provinsi' => '32', 'provinsi' => 'Provinsi Dua']);
 
         $this->assertErrors(['id_kabupaten_kota_lahir'], fn () => $this->service()->ubah($super, $nip, $this->isian(['id_provinsi_lahir' => $prov2])));
-        $this->assertErrors(['email'], fn () => $this->service()->ubah($super, $nip, $this->isian(['email' => 'bukan-email'])));
+        $berakun = $this->pegawaiLengkap();
+        $this->buatAkunUntuk($berakun, Role::PEGAWAI);
+        $this->assertErrors(['email'], fn () => $this->service()->ubah($super, $berakun, $this->isian(['email' => 'bukan-email'])));
+        $this->assertErrors(['email'], fn () => $this->service()->ubah($super, $berakun, $this->isian(['email' => ''])));
         $this->assertErrors(['npwp', 'jenis_kelamin'], fn () => $this->service()->ubah($super, $nip, $this->isian(['npwp' => '--', 'jenis_kelamin' => 3])));
         $this->assertErrors(['jenis_kerabat_lain'], fn () => $this->service()->ubah($super, $nip, $this->isian(['jenis_kerabat' => 'Kerabat Lain'])));
         $this->assertErrors(['provinsi_lahir_lain'], fn () => $this->service()->ubah($super, $nip, $this->isian(['id_provinsi_lahir' => '99', 'id_kabupaten_kota_lahir' => '9999'])));
@@ -300,22 +347,17 @@ final class BiodataTest extends DatabaseTestCase
         $this->assertNotSame('dipakai@contoh.test', (string) $this->db->table('pengguna')->where('nip', $nip)->get()->getRow()->email);
     }
 
-    public function testGelarTerlaluPanjangUntukPengajuan(): void
+    /**
+     * CR-359 (UAT O-03): `pegawai_hist` sudah VARCHAR(50) sejak DBV-020, jadi gelar panjang tidak menghalangi pengajuan.
+     */
+    public function testGelarPanjangTidakMenghalangiPengajuan(): void
     {
-        // Sementara sampai DBV-020: pegawai_hist.glr_awal VARCHAR(12), glr_akhir VARCHAR(24) [K].
-        $nip  = $this->pegawaiLengkap([], ['glr_awal' => 'Prof. Dr. Ir. H.', 'glr_akhir' => 'S.E., M.M., M.B.A., Ph.D., CPA']);
-        $auth = $this->authUntukAkun($this->buatAkunUntuk($nip, Role::PEGAWAI));
+        $gelar = ['glr_awal' => 'Prof. Dr. Ir. H.', 'glr_akhir' => 'S.E., M.M., M.B.A., Ph.D., CPA'];
+        $nip   = $this->pegawaiLengkap([], $gelar);
+        $auth  = $this->authUntukAkun($this->buatAkunUntuk($nip, Role::PEGAWAI));
 
-        try {
-            $this->service()->ubah($auth, $nip, $this->isian());
-            $this->fail('Seharusnya 422');
-        } catch (ValidationException $e) {
-            $this->assertStringContainsString('hubungi admin', $e->getErrors()['glr_awal'][0]);
-            $this->assertStringContainsString('maks. 24', $e->getErrors()['glr_akhir'][0]);
-        }
-
-        // Super Admin (jalur langsung ke pegawai, VARCHAR 50) tidak dibatasi.
-        $this->assertSame('langsung', $this->service()->ubah($this->auth(Role::SUPER_ADMIN), $nip, $this->isian())['jalur']);
+        $this->assertSame('pengajuan', $this->service()->ubah($auth, $nip, $this->isian(['no_hp' => '0899']))['jalur']);
+        $this->seeInDatabase('pegawai_hist', ['nip' => $nip] + $gelar);
     }
 
     public function testEndpointJsonDanMultipart(): void

@@ -42,8 +42,17 @@ final class SanitasiBeritaTest extends CIUnitTestCase
         $this->assertStringContainsString('<em>miring</em>', $bersih);
         $this->assertStringContainsString('<li>satu</li>', $bersih);
         $this->assertStringContainsString('<a href="https://contoh.test">tautan</a>', $bersih);
-        $this->assertDoesNotMatchRegularExpression('/<(h2|u|s|img|table|td|script)\b|target=|title=|alert/i', $bersih);
-        $this->assertStringContainsString('Judul', $bersih, 'teks di luar tag dipertahankan');
+        $this->assertDoesNotMatchRegularExpression('/<(h3|u|s|img|table|td|script)\b|target=|title=|alert/i', $bersih);
+        $this->assertStringContainsString('sel', $bersih, 'teks di luar tag dipertahankan');
+    }
+
+    public function testSubjudulDanKutipanDiterimaTanpaAtribut(): void
+    {
+        $this->assertSame(
+            '<h2>Ketentuan</h2><blockquote>satu<br />dua</blockquote>',
+            (new SanitasiBerita())->bersihkan('<h2 onclick="x()" style="color:red">Ketentuan</h2><blockquote cite="javascript:alert(1)" class="k">satu<br>dua</blockquote>'),
+        );
+        $this->assertSame('Judul Kutip Isi', SanitasiBerita::ringkasan('<h2>Judul</h2><blockquote>Kutip</blockquote><p>Isi</p>'));
     }
 
     public function testBoleheBolditalicDanListBernomor(): void

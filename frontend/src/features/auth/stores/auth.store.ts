@@ -4,19 +4,23 @@
  * fetchCurrentUser() saat pertama kali diperlukan (ADR-024). Role di FE hanya untuk UX; otorisasi
  * sesungguhnya di RoleFilter backend.
  */
+import { terapkanBatasUnggah } from '@/shared/batasUnggah'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
+import { kosongkanCacheUlangTahun } from '@/features/dashboard/services/beranda.service'
 import { resetDisiplin } from '@/features/disiplin/stores/disiplin'
 import { resetChatbot } from '@/features/halo-simpeg/chatbot/stores/percakapan'
 import { resetHaloSimpeg } from '@/features/halo-simpeg/stores/haloSimpeg'
-import { lepasTokenPush } from '@/features/integrasi/composables/notifikasiPush'
+import { pulihkanTokenPush, lepasTokenPush } from '@/features/integrasi/composables/notifikasiPush'
+import { resetRingkasanNotifikasi } from '@/features/notifikasi/composables/useRingkasanNotifikasi'
 import { resetPengingatCuti } from '@/features/layanan/composables/pengingatCuti'
 import { kosongkanFolderArsip } from '@/features/kepegawaian/arsip.cache'
 import { cabutObjectUrlArsip } from '@/features/kepegawaian/arsip.popup'
 import { resetSesiKonten } from '@/features/konten/sesi'
-import { isApiError } from '@/lib/axios'
+import { isApiError, REFRESH_PATH } from '@/lib/axios'
 import { resetKeadaanSidebar } from '@/shared/layouts/sidebarState'
+import { lupakanSemuaSimpanan } from '@/shared/services/masterOptionsCache'
 
 import { authService } from '../services/auth.service'
 import {
@@ -58,8 +62,15 @@ export const useAuthStore = defineStore('auth', () => {
     resetSesiKonten()
     kosongkanFolderArsip()
     cabutObjectUrlArsip()
+    // CR-313 R1: foto & daftar ulang tahun di memori milik sesi.
+    kosongkanCacheUlangTahun()
+    // CR-325: semua jalur sesi berakhir (Keluar, refresh gagal, 401, ganti password) sama bersihnya — cache opsi/konten per
+    // sesi dan angka lonceng akun sebelumnya tidak boleh terbawa ke akun yang login berikutnya di tab yang sama.
+    lupakanSemuaSimpanan()
+    resetRingkasanNotifikasi()
     resetChatbot()
     resetHaloSimpeg()
+    terapkanBatasUnggah()
     // MAKE-505 (AC-D04.7): peran petugas, badge, dan referensi modul Disiplin milik sesi.
     resetDisiplin()
     user.value = null
@@ -77,17 +88,20 @@ export const useAuthStore = defineStore('auth', () => {
     status.value = 'loading'
     try {
       const me = await authService.me()
+      terapkanBatasUnggah(me.batas_unggah_mb)
       setSession(me.user, me.claims)
       return true
     } catch (err) {
       clearSession()
-      if (isApiError(err) && (err.status === 401 || err.status === null)) return false
+      // Refresh yang gagal karena server (5xx) tetap menuju halaman masuk, bukan layar kosong (CR-360).
+      if (isApiError(err) && (err.status === 401 || err.status === null || err.original?.config?.url === REFRESH_PATH)) return false
       throw err
     }
   }
 
   async function login(payload: LoginPayload): Promise<User> {
     const result = await authService.login(payload)
+    terapkanBatasUnggah(result.batas_unggah_mb)
     setSession(result.user, {
       role: result.user.user_level,
       id_unit: result.user.id_unit,
@@ -107,9 +121,15 @@ export const useAuthStore = defineStore('auth', () => {
     await lepasTokenPush()
     try {
       await authService.logout()
-    } finally {
-      clearSession()
+    } catch (err) {
+      // CR-360: selain 401, cookie sesi masih berlaku; jangan tampak keluar padahal belum.
+      if (!isApiError(err) || err.status !== 401) {
+        // CR-379: pengguna tetap masuk, jadi perangkat ini didaftarkan lagi supaya notifikasi tidak berhenti.
+        void pulihkanTokenPush(() => status.value === 'authenticated')
+        throw err
+      }
     }
+    clearSession()
   }
 
   /**

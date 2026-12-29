@@ -8,6 +8,7 @@ use App\Constants\Role;
 use App\Exceptions\ApiException;
 use App\Exceptions\ValidationException;
 use App\Libraries\Auth\AuthContext;
+use App\Libraries\Kepegawaian\Lampiran\OtorisasiLampiran;
 use App\Libraries\Kepegawaian\Riwayat\AksiRiwayat;
 use App\Libraries\Kepegawaian\Riwayat\Definisi\Alamat;
 use App\Libraries\Kepegawaian\Riwayat\RiwayatDefinisi;
@@ -127,6 +128,23 @@ final class AlamatTest extends DatabaseTestCase
         $this->assertSame('3', (string) $this->tambah($this->dataAlamat(['jenis_alamat' => 3]), [])['jenis_alamat']);
     }
 
+    /**
+     * CR-361: "lampiran wajib terakhir" menurut isi barisnya: KTP alamat kantor boleh dihapus, KTP alamat rumah tidak.
+     */
+    public function testKtpTerakhirBolehDihapusHanyaUntukAlamatKantor(): void
+    {
+        $otorisasi = new OtorisasiLampiran(service('riwayatRegistry'), service('pegawaiScope'));
+        $lampiran  = fn (array $baris): int => (int) $this->db->table('document_attachment')
+            ->where(['nip' => $this->nip, 'id_riwayat' => Alamat::LAMPIRAN_KTP, 'id_entri' => $baris['id_riwayat_alamat']])
+            ->get()->getRow()->id_attachment;
+
+        $kantor = $lampiran($this->tambah($this->dataAlamat(['jenis_alamat' => 3])));
+        $this->assertSame($kantor, (int) $otorisasi->bolehHapus($this->admin, $this->nip, $kantor)['id_attachment']);
+
+        $rumah = $lampiran($this->tambah($this->dataAlamat()));
+        $this->assertErrors(['berkas'], fn () => $otorisasi->bolehHapus($this->admin, $this->nip, $rumah));
+    }
+
     public function testAlamatUtamaWajibKecualiKantor(): void
     {
         $this->assertErrors(['alamat_utama'], fn () => $this->tambah($this->dataAlamat(['alamat_utama' => ''])));
@@ -173,6 +191,39 @@ final class AlamatTest extends DatabaseTestCase
         } catch (ApiException $e) {
             $this->assertSame(403, $e->getStatusCode());
         }
+    }
+
+    public function testAlamatUtamaBaruMenurunkanAlamatUtamaLama(): void
+    {
+        $utama = fn (array $r): int => (int) $this->db->table('riwayat_alamat')->where('id_riwayat_alamat', $r['id_riwayat_alamat'])->get()->getRow()->alamat_utama;
+
+        // Tambah langsung oleh admin (langsung Disetujui).
+        $a = $this->tambah($this->dataAlamat(['alamat_utama' => 1]));
+        $b = $this->tambah($this->dataAlamat(['jenis_alamat' => 2, 'alamat_utama' => 1, 'alamat' => 'Jl. Dua']));
+        $this->assertSame([2, 1], [$utama($a), $utama($b)]);
+
+        // Menyunting alamat utama yang sama tidak menggeser apa pun; menjadikan alamat lama utama kembali menggeser.
+        $this->engine()->ubah($this->admin, $this->nip, 'alamat', (int) $b['id_riwayat_alamat'], ['alamat' => 'Jl. Dua B']);
+        $this->assertSame([2, 1], [$utama($a), $utama($b)]);
+        $this->engine()->ubah($this->admin, $this->nip, 'alamat', (int) $a['id_riwayat_alamat'], ['alamat_utama' => 1]);
+        $this->assertSame([1, 2], [$utama($a), $utama($b)]);
+        $this->assertSame((string) $a['id_riwayat_alamat'], (string) $this->snapshotUji('pegawai_alamat', $this->nip)['id_riwayat_alamat']);
+    }
+
+    public function testAlamatUtamaUsulanBaruBerlakuSaatDisetujui(): void
+    {
+        [$nip, $pegawai] = $this->aktor(Role::PEGAWAI);
+        $ajukan          = fn (string $alamat): int => (int) $this->engine()->tambah($pegawai, $nip, 'alamat', $this->dataAlamat(['alamat_utama' => 1, 'alamat' => $alamat]), [Alamat::LAMPIRAN_KTP => $this->berkasUji('ktp.pdf')])['id_riwayat_alamat'];
+        $utama           = fn (int $id): int => (int) $this->db->table('riwayat_alamat')->where('id_riwayat_alamat', $id)->get()->getRow()->alamat_utama;
+
+        $lama = $ajukan('Jl. Lama');
+        $this->engine()->proses($this->admin, $nip, 'alamat', $lama, 'setujui', null);
+        $baru = $ajukan('Jl. Baru');
+        $this->assertSame(1, $utama($lama), 'usulan Menunggu belum menggeser alamat utama');
+
+        $this->engine()->proses($this->admin, $nip, 'alamat', $baru, 'setujui', null);
+        $this->assertSame([2, 1], [$utama($lama), $utama($baru)]);
+        $this->assertSame((string) $baru, (string) $this->snapshotUji('pegawai_alamat', $nip)['id_riwayat_alamat']);
     }
 
     public function testStatusDiprosesTidakDipetakan(): void

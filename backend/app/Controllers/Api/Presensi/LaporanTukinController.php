@@ -40,27 +40,27 @@ final class LaporanTukinController extends ApiController
 
     public function rekap(): ResponseInterface
     {
-        return $this->respondSuccess((new RekapTukinService())->daftar(service('authContext'), $this->query()));
+        return $this->respondSuccess((new RekapTukinService(null, null, null, null, null, service('cacheService')))->daftar(service('authContext'), $this->query()));
     }
 
     public function rekapXlsx(): ResponseInterface
     {
-        return $this->berkas((new RekapTukinService())->xlsx(service('authContext'), $this->query()));
+        return $this->berkas((new RekapTukinService(null, null, null, null, null, service('cacheService')))->xlsx(service('authContext'), $this->query()));
     }
 
     public function rekapPdf(): ResponseInterface
     {
-        return $this->berkas((new RekapTukinService())->pdf(service('authContext'), $this->query()));
+        return $this->berkas((new RekapTukinService(null, null, null, null, null, service('cacheService')))->pdf(service('authContext'), $this->query()));
     }
 
     public function rekapIl(): ResponseInterface
     {
-        return $this->respondSuccess((new RekapTukinService())->daftar(service('authContext'), $this->query(), true));
+        return $this->respondSuccess((new RekapTukinService(null, null, null, null, null, service('cacheService')))->daftar(service('authContext'), $this->query(), true));
     }
 
     public function rekapIlXlsx(): ResponseInterface
     {
-        return $this->berkas((new RekapTukinService())->xlsx(service('authContext'), $this->query(), true));
+        return $this->berkas((new RekapTukinService(null, null, null, null, null, service('cacheService')))->xlsx(service('authContext'), $this->query(), true));
     }
 
     /**

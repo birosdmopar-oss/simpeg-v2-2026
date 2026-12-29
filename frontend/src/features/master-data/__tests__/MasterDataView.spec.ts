@@ -47,7 +47,7 @@ const metas: MasterMeta[] = [
 ]
 
 const BASE =
-  'Data tidak dihapus permanen: statusnya menjadi Dihapus sehingga hilang dari daftar dan dropdown, sementara data pegawai/riwayat yang sudah memakainya tetap utuh. Bisa dipulihkan lewat filter status Dihapus.'
+  'Data tidak dihapus permanen: statusnya menjadi Dihapus sehingga hilang dari daftar dan pilihan isian, sementara data pegawai/riwayat yang sudah memakainya tetap utuh. Bisa dipulihkan lewat filter status Dihapus.'
 
 /** Mount halaman master `entity` (data dari mock masterService yang sedang aktif). */
 async function mountMaster(entity: string) {
@@ -284,13 +284,13 @@ describe('MasterDataView — mode urutan, lingkup urutan, filter field, rantai s
     wrapper.unmount()
   })
 
-  it('hapus induk dari master ber-status_chain: turunan (semua level) disebut ikut tersembunyi dari dropdown', async () => {
+  it('hapus induk dari master ber-status_chain: turunan (semua level) disebut ikut tersembunyi dari pilihan isian', async () => {
     const wrapper = await mountView('uji-bidang')
     await selectRowAction(wrapper, 'master-actions-1', 'delete')
     const text = (document.body.querySelector('[role="alertdialog"]')?.textContent ?? '').replace(/\s+/g, ' ')
 
     expect(text).toContain(
-      `${BASE} Status Jurusan Uji, Peminatan Uji di bawahnya tidak ikut diubah, tetapi ikut tersembunyi dari dropdown sampai entri ini dipulihkan.`,
+      `${BASE} Status Jurusan Uji, Peminatan Uji di bawahnya tidak ikut diubah, tetapi ikut tersembunyi dari pilihan isian sampai entri ini dipulihkan.`,
     )
     expect(text).not.toContain('FAQ')
     wrapper.unmount()
@@ -343,7 +343,7 @@ describe('MasterDataView — menu aksi baris ⋮ per status (CR-015)', () => {
     await selectRowAction(wrapper, 'master-actions-1', 'deactivate')
     expect(masterService.setStatus).toHaveBeenLastCalledWith('provinsi', '1', '2')
     expect(wrapper.get('[data-testid="master-row-1"] [data-status]').attributes('data-status')).toBe('2')
-    expect(pesanToast()).toEqual(['"Aktif" dinonaktifkan dan tidak lagi muncul di dropdown.'])
+    expect(pesanToast()).toEqual(['"Aktif" dinonaktifkan dan tidak lagi muncul di pilihan isian.'])
     expect(await actionKeys(wrapper, '1')).toEqual(['edit', 'activate', 'delete'])
 
     await selectRowAction(wrapper, 'master-actions-2', 'activate')

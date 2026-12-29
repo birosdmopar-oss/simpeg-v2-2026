@@ -26,6 +26,9 @@ class PetugasApprovalCutiService
 
     private const GOL_GJ = [2, 3];
 
+    /** Pilihan Gol. Ruang Pemohon PNS, sama dengan legacy (`L_cuti.php:3953` `listGR_pemohon`): I/II tanpa ruang. */
+    private const GOL_RUANG_PNS = ['I', 'II', 'III/a', 'III/b', 'III/c', 'III/d', 'IV/a', 'IV/b', 'IV/c', 'IV/d', 'IV/e'];
+
     public function __construct(private readonly BaseConnection $db)
     {
     }
@@ -80,7 +83,7 @@ class PetugasApprovalCutiService
         $baris = $b->orderBy('pa.id_pa_layanan', 'DESC')->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
 
         return [
-            'items'    => array_map(fn (array $r): array => $r + ['petugas' => $this->petugas($r)], $baris),
+            'items'    => $this->denganPetugas($baris),
             'total'    => $total,
             'page'     => $page,
             'per_page' => $perPage,
@@ -91,7 +94,7 @@ class PetugasApprovalCutiService
      * Opsi form petugas approval cuti yang TIDAK tersedia di master options: jabatan koordinasi/sub koordinasi (`koord_<id>`),
      * jenis pemohon yang sah (PNS/PPPK), group jabatan yang memakai golongan/ruang, jenis layanan tetap, dan unit terkunci
      * untuk Admin Satker. Daftar lain memakai `GET master/{entitas}/options`: `unit`, `satker`, `group-jabatan`,
-     * `sub-group-jabatan` (parent group), `pangkat` (gol/ruang), `jabatan` (`struk_<id>`); pegawai lain (`other_<nip>`) lewat
+     * `sub-group-jabatan` (parent group), `jabatan` (`struk_<id>`); pegawai lain (`other_<nip>`) lewat
      * `GET pegawai?search=`.
      *
      * @return array<string, mixed>
@@ -118,8 +121,12 @@ class PetugasApprovalCutiService
             'id_jenis_pa'             => self::ID_JENIS_PA_CUTI,
             'jenis_pegawai'           => array_map(static fn (array $r): array => ['id_jenis_pegawai' => (int) $r['id_jenis_pegawai'], 'jenis_pegawai' => (string) $r['jenis_pegawai']], $jenisPegawai),
             'group_jabatan_pakai_gol' => self::GOL_GJ,
-            'jabatan_koordinasi'      => array_map(static fn (array $r): array => ['id_jabatan_koordinasi' => (int) $r['id_jabatan_koordinasi'], 'jabatan' => (string) $r['jabatan'], 'jenis' => (int) $r['jenis']], $koordinasi),
-            'unit_terkunci'           => $unitTerkunci,
+            'gol_ruang_pemohon'       => [
+                ['id_jenis_pegawai' => AturanJenisCuti::ID_PNS, 'pilihan' => $this->pilihanGol(AturanJenisCuti::ID_PNS)],
+                ['id_jenis_pegawai' => AturanJenisCuti::ID_PPPK, 'pilihan' => $this->pilihanGol(AturanJenisCuti::ID_PPPK)],
+            ],
+            'jabatan_koordinasi' => array_map(static fn (array $r): array => ['id_jabatan_koordinasi' => (int) $r['id_jabatan_koordinasi'], 'jabatan' => (string) $r['jabatan'], 'jenis' => (int) $r['jenis']], $koordinasi),
+            'unit_terkunci'      => $unitTerkunci,
         ];
     }
 
@@ -176,6 +183,24 @@ class PetugasApprovalCutiService
     // ------------------------------------------------------------------
 
     /**
+     * Pilihan `gol_ruang_pemohon` per jenis pegawai, dalam bentuk yang dicocokkan `PejabatBerwenangCuti`: PNS I/II = golongan,
+     * selain itu gol/ruang; PPPK = `gol_pppk` aktif (legacy `listGR_pemohon` / `listGolPPPK`).
+     *
+     * @return list<string>
+     */
+    private function pilihanGol(int $jenisPegawai): array
+    {
+        if ($jenisPegawai !== AturanJenisCuti::ID_PPPK) {
+            return self::GOL_RUANG_PNS;
+        }
+
+        $baris = $this->db->table('gol_pppk')->select('gol_pppk')->where('status', 1)
+            ->orderBy('order', 'ASC')->orderBy('id_gol_pppk', 'ASC')->get()->getResultArray();
+
+        return array_map(static fn (array $r): string => (string) $r['gol_pppk'], $baris);
+    }
+
+    /**
      * @param array<string, mixed> $in
      *
      * @return array<string, mixed>
@@ -192,26 +217,29 @@ class PetugasApprovalCutiService
         $sgj      = $int('id_sub_group_jabatan_pemohon');
         $gol      = isset($in['gol_ruang_pemohon']) && is_string($in['gol_ruang_pemohon']) ? trim($in['gol_ruang_pemohon']) : '';
 
-        $this->wajibAda($errors, 'id_jenis_pa', $jenisPa, 'jenis_pa', 'id_jenis_pa', 'Silahkan pilih layanan.');
-        $this->wajibAda($errors, 'id_unit_pemohon', $unit, 'unit', 'id_unit', 'Silahkan pilih unit pemohon.');
-        $this->wajibAda($errors, 'id_group_jabatan_pemohon', $gj, 'group_jabatan', 'id_group_jabatan', 'Silahkan pilih group jabatan pemohon.');
+        $this->wajibAda($errors, 'id_jenis_pa', $jenisPa, 'jenis_pa', 'id_jenis_pa', 'Silakan pilih layanan.');
+        $this->wajibAda($errors, 'id_unit_pemohon', $unit, 'unit', 'id_unit', 'Silakan pilih unit pemohon.');
+        $this->wajibAda($errors, 'id_group_jabatan_pemohon', $gj, 'group_jabatan', 'id_group_jabatan', 'Silakan pilih group jabatan pemohon.');
 
         if ($jenisPeg === null || ! in_array($jenisPeg, [AturanJenisCuti::ID_PNS, AturanJenisCuti::ID_PPPK], true)) {
-            $errors['id_jenis_pegawai'] = 'Silahkan pilih jenis pemohon (PNS atau PPPK).';
+            $errors['id_jenis_pegawai'] = 'Silakan pilih jenis pemohon (PNS atau PPPK).';
         }
 
         if ($gj !== null && in_array($gj, self::GOL_GJ, true)) {
             if ($gol === '') {
-                $errors['gol_ruang_pemohon'] = 'Silahkan isi golongan/ruang pemohon.';
+                $errors['gol_ruang_pemohon'] = 'Silakan isi golongan/ruang pemohon.';
+            } elseif (! isset($errors['id_jenis_pegawai']) && ! in_array($gol, $this->pilihanGol((int) $jenisPeg), true)) {
+                // CR-352: nilai ini dicocokkan apa adanya dengan golongan pemohon (`PejabatBerwenangCuti`).
+                $errors['gol_ruang_pemohon'] = 'Golongan/ruang pemohon tidak valid untuk jenis pegawai ini.';
             }
         } else {
-            $this->wajibAda($errors, 'id_sub_group_jabatan_pemohon', $sgj, 'sub_group_jabatan', 'id_sub_group_jabatan', 'Silahkan pilih sub group jabatan pemohon.');
+            $this->wajibAda($errors, 'id_sub_group_jabatan_pemohon', $sgj, 'sub_group_jabatan', 'id_sub_group_jabatan', 'Silakan pilih sub group jabatan pemohon.');
         }
 
-        $this->wajibAda($errors, 'id_unit_petugas', $int('id_unit_petugas'), 'unit', 'id_unit', 'Silahkan pilih unit petugas.');
-        $this->wajibAda($errors, 'id_satker_petugas', $int('id_satker_petugas'), 'satker', 'id_satker', 'Silahkan pilih satker petugas.');
-        $this->wajibAda($errors, 'id_group_jabatan_petugas', $int('id_group_jabatan_petugas'), 'group_jabatan', 'id_group_jabatan', 'Silahkan pilih group jabatan petugas.');
-        $this->wajibAda($errors, 'id_sub_group_jabatan_petugas', $int('id_sub_group_jabatan_petugas'), 'sub_group_jabatan', 'id_sub_group_jabatan', 'Silahkan pilih sub group jabatan petugas.');
+        $this->wajibAda($errors, 'id_unit_petugas', $int('id_unit_petugas'), 'unit', 'id_unit', 'Silakan pilih unit petugas.');
+        $this->wajibAda($errors, 'id_satker_petugas', $int('id_satker_petugas'), 'satker', 'id_satker', 'Silakan pilih satker petugas.');
+        $this->wajibAda($errors, 'id_group_jabatan_petugas', $int('id_group_jabatan_petugas'), 'group_jabatan', 'id_group_jabatan', 'Silakan pilih group jabatan petugas.');
+        $this->wajibAda($errors, 'id_sub_group_jabatan_petugas', $int('id_sub_group_jabatan_petugas'), 'sub_group_jabatan', 'id_sub_group_jabatan', 'Silakan pilih sub group jabatan petugas.');
 
         $petugas = $this->urai(isset($in['petugas']) && is_string($in['petugas']) ? $in['petugas'] : '', $errors);
 
@@ -258,7 +286,7 @@ class PetugasApprovalCutiService
         $kosong = ['id_jabatan' => null, 'id_jabatan_koord' => null, 'nip' => null];
 
         if (preg_match('/^(struk|koord|other)_(.+)$/', trim($nilai), $m) !== 1) {
-            $errors['petugas'] = 'Silahkan pilih petugas.';
+            $errors['petugas'] = 'Silakan pilih petugas.';
 
             return $kosong;
         }
@@ -327,7 +355,7 @@ class PetugasApprovalCutiService
     {
         $baris = $this->db->table('pa_layanan')->where('id_pa_layanan', $id)->get()->getRowArray() ?? throw new NotFoundException();
 
-        return $baris + ['petugas' => $this->petugas($baris)];
+        return $this->denganPetugas([$baris])[0];
     }
 
     /**
@@ -337,7 +365,7 @@ class PetugasApprovalCutiService
      *
      * Nama/NIP petugas memakai semantik yang SAMA dengan `petugas()`: `pa.nip` bila terisi → pemegang jabatan koordinasi →
      * pemegang jabatan struktural; pemegang = mutasi jabatan terbaru (pegawai aktif, `tmtsk` DESC, `nip` ASC) dan PLT
-     * aktif hanya bila mutasi kosong (`pemegang()`). Mantan pemegang dan PLT di samping pemegang definitif tidak cocok.
+     * aktif hanya bila mutasi kosong (`pemegangBanyak()`). Mantan pemegang dan PLT di samping pemegang definitif tidak cocok.
      */
     private function terapkanCari(\CodeIgniter\Database\BaseBuilder $b, string $search): void
     {
@@ -359,7 +387,7 @@ class PetugasApprovalCutiService
     }
 
     /**
-     * Ekspresi SQL NIP petugas per baris `pa` — padanan `petugas()` + `pemegang()`.
+     * Ekspresi SQL NIP petugas per baris `pa` — padanan `denganPetugas()` + `pemegangBanyak()`.
      */
     private function ekspresiNipPetugas(): string
     {
@@ -378,53 +406,106 @@ class PetugasApprovalCutiService
     }
 
     /**
-     * Pemegang jabatan saat ini (Plt bila kosong) atau pegawai tertaut (`L:4000-4053`).
+     * Pemegang jabatan saat ini (Plt bila kosong) atau pegawai tertaut (`L:4000-4053`), untuk seluruh baris satu halaman.
      *
-     * @param array<string, mixed> $r
+     * CR-320 (audit optimasi 17-12 P3): dulu per baris hingga 3 kueri (pemegang pmj, Plt, nama) — s.d. ±300 kueri per halaman.
+     * Kini paling banyak 5 kueri per halaman: pemegang per jenis jabatan (`IN`), Plt untuk jabatan tanpa pemegang (`IN`), dan
+     * nama pegawai (`IN`). Pemilihan per id identik dengan kueri lama: pemegang = `p.status = 1` urut `tmtsk DESC, nip ASC`
+     * (tie-break PK, sama dengan `PejabatBerwenangCuti::aktifMenurut`, R1 B-3); Plt = `status = 1` urut `id_pegawai_plt ASC`.
      *
-     * @return array{nip: string|null, nama: string|null, jabatan: string|null}
+     * @param list<array<string, mixed>> $baris
+     *
+     * @return list<array<string, mixed>>
      */
-    private function petugas(array $r): array
+    private function denganPetugas(array $baris): array
     {
-        $nip = null;
+        $idKoord = [];
+        $idJab   = [];
 
-        if (($r['nip'] ?? null) !== null && $r['nip'] !== '') {
-            $nip = (string) $r['nip'];
-        } elseif (($r['id_jabatan_koord'] ?? null) !== null) {
-            $nip = $this->pemegang('pmj.id_jabatan_koord', (int) $r['id_jabatan_koord'], 'plt.id_jabatan_koord');
-        } elseif (($r['id_jabatan'] ?? null) !== null) {
-            $nip = $this->pemegang('pmj.id_jabatan', (int) $r['id_jabatan'], 'plt.id_jabatan');
+        foreach ($baris as $r) {
+            if (($r['nip'] ?? null) !== null && $r['nip'] !== '') {
+                continue;
+            }
+
+            if (($r['id_jabatan_koord'] ?? null) !== null) {
+                $idKoord[(int) $r['id_jabatan_koord']] = true;
+            } elseif (($r['id_jabatan'] ?? null) !== null) {
+                $idJab[(int) $r['id_jabatan']] = true;
+            }
         }
 
-        $jabatan = (string) ($r['jabatan_koordinasi'] ?? $r['jabatan_struktural'] ?? '');
+        $pemegangKoord = $this->pemegangBanyak('id_jabatan_koord', array_keys($idKoord));
+        $pemegangJab   = $this->pemegangBanyak('id_jabatan', array_keys($idJab));
+        $nipBaris      = [];
 
-        if ($nip === null) {
-            return ['nip' => null, 'nama' => null, 'jabatan' => $jabatan === '' ? null : $jabatan];
+        foreach ($baris as $k => $r) {
+            $nipBaris[$k] = match (true) {
+                ($r['nip'] ?? null) !== null && $r['nip'] !== '' => (string) $r['nip'],
+                ($r['id_jabatan_koord'] ?? null) !== null        => $pemegangKoord[(int) $r['id_jabatan_koord']] ?? null,
+                ($r['id_jabatan'] ?? null) !== null              => $pemegangJab[(int) $r['id_jabatan']] ?? null,
+                default                                          => null,
+            };
         }
 
-        $p = $this->db->table('pegawai')->select('glr_awal, nama, glr_akhir')->where('nip', $nip)->get()->getRowArray();
+        $nama = [];
+        $nips = array_values(array_unique(array_filter($nipBaris, static fn (?string $n): bool => $n !== null)));
 
-        return [
-            'nip'     => $nip,
-            'nama'    => $p === null ? null : StrukturService::namaGelar($p['glr_awal'], (string) $p['nama'], $p['glr_akhir']),
-            'jabatan' => $jabatan === '' ? null : $jabatan,
-        ];
+        if ($nips !== []) {
+            foreach ($this->db->table('pegawai')->select('nip, glr_awal, nama, glr_akhir')->whereIn('nip', $nips)->get()->getResultArray() as $p) {
+                $nama[(string) $p['nip']] = StrukturService::namaGelar($p['glr_awal'], (string) $p['nama'], $p['glr_akhir']);
+            }
+        }
+
+        $hasil = [];
+
+        foreach ($baris as $k => $r) {
+            $nip     = $nipBaris[$k];
+            $jabatan = (string) ($r['jabatan_koordinasi'] ?? $r['jabatan_struktural'] ?? '');
+            $hasil[] = $r + ['petugas' => [
+                'nip'     => $nip,
+                'nama'    => $nip === null ? null : ($nama[$nip] ?? null),
+                'jabatan' => $jabatan === '' ? null : $jabatan,
+            ]];
+        }
+
+        return $hasil;
     }
 
-    private function pemegang(string $kolomPmj, int $id, string $kolomPlt): ?string
+    /**
+     * NIP pemegang per id jabatan (kolom `id_jabatan` / `id_jabatan_koord`), Plt bila tanpa pemegang; id tanpa keduanya tidak
+     * ada di hasil.
+     *
+     * @param list<int> $ids
+     *
+     * @return array<int, string>
+     */
+    private function pemegangBanyak(string $kolom, array $ids): array
     {
-        // Tie-break `pmj.nip` (PK) membuat hasil deterministik, sama dengan subquery pencarian (CR-253 K-5) dan dengan
-        // penentu PyB cuti `PejabatBerwenangCuti::aktifMenurut` (R1 B-3): nama yang tampil = pejabat yang dipilih sistem.
-        $p = $this->db->table('pegawai_mutasi_jabatan pmj')->select('p.nip')->join('pegawai p', 'p.nip = pmj.nip', 'inner')
-            ->where($kolomPmj, $id)->where('p.status', 1)->orderBy('pmj.tmtsk', 'DESC')->orderBy('pmj.nip', 'ASC')->limit(1)->get()->getRowArray();
-
-        if ($p !== null) {
-            return (string) $p['nip'];
+        if ($ids === []) {
+            return [];
         }
 
-        $plt = $this->db->table('pegawai_plt plt')->select('plt.nip_plt')->where($kolomPlt, $id)->where('plt.status', 1)->orderBy('plt.id_pegawai_plt', 'ASC')->limit(1)->get()->getRowArray();
+        $hasil = [];
+        $rows  = $this->db->table('pegawai_mutasi_jabatan pmj')->select("pmj.{$kolom} AS id, p.nip")->join('pegawai p', 'p.nip = pmj.nip', 'inner')
+            ->whereIn("pmj.{$kolom}", $ids)->where('p.status', 1)
+            ->orderBy("pmj.{$kolom}", 'ASC')->orderBy('pmj.tmtsk', 'DESC')->orderBy('pmj.nip', 'ASC')->get()->getResultArray();
 
-        return $plt === null ? null : (string) $plt['nip_plt'];
+        foreach ($rows as $r) {
+            $hasil[(int) $r['id']] ??= (string) $r['nip'];
+        }
+
+        $tanpa = array_values(array_diff($ids, array_keys($hasil)));
+
+        if ($tanpa !== []) {
+            $plt = $this->db->table('pegawai_plt plt')->select("plt.{$kolom} AS id, plt.nip_plt")->whereIn("plt.{$kolom}", $tanpa)->where('plt.status', 1)
+                ->orderBy("plt.{$kolom}", 'ASC')->orderBy('plt.id_pegawai_plt', 'ASC')->get()->getResultArray();
+
+            foreach ($plt as $r) {
+                $hasil[(int) $r['id']] ??= (string) $r['nip_plt'];
+            }
+        }
+
+        return $hasil;
     }
 
     private function unitPemanggil(AuthContext $auth): ?int

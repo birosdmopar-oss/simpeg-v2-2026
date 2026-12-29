@@ -58,7 +58,7 @@ final class PenugasanService
 
     public static function aturanLampiran(): AturanLampiran
     {
-        return new AturanLampiran(0, false, 5, self::EKSTENSI);
+        return AturanLampiran::global(0, false, self::EKSTENSI);
     }
 
     /**

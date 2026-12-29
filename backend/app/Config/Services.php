@@ -435,7 +435,7 @@ class Services extends BaseService
             return static::getSharedInstance('strukturService');
         }
 
-        return new StrukturService();
+        return new StrukturService(null, static fn () => service('cacheService'));
     }
 
     /**

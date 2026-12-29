@@ -25,6 +25,7 @@ vi.mock('../services/master.service', async (asli) => ({
 }))
 
 import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/rowActionsMenu.helpers'
+import { useToast } from '@/shared/ui'
 
 import type { BagianAdminHalo } from '../routes.halo'
 import HaloSimpegAdminPage from '../views/HaloSimpegAdminPage.vue'
@@ -53,6 +54,7 @@ const konfirmasi = (label: string) =>
   ([...document.querySelectorAll('[role="alertdialog"] button')].find((b) => b.textContent?.trim() === label) as HTMLButtonElement).click()
 
 beforeEach(() => {
+  useToast().clear()
   setActivePinia(createPinia())
   for (const g of Object.values(svc)) for (const f of Object.values(g)) f.mockReset()
   svc.kategori.list.mockResolvedValue(kategoriDaftar.data)
@@ -92,7 +94,18 @@ describe('admin Kategori', () => {
     await flushPromises()
     expect(svc.kategori.setStatus).toHaveBeenCalledWith(aktif.id, 0)
     expect(svc.kategori.list).toHaveBeenCalledTimes(2)
-    expect(w.text()).toContain('Kategori dinonaktifkan.')
+    expect(useToast().items.value.map((t) => t.message)).toContain('Kategori dinonaktifkan.')
+  })
+
+  it('Nonaktifkan sukses → toast.success persis; UiNotice/role=status lama tidak ada', async () => {
+    const aktif = kategoriDaftar.data.items.find((k) => k.status === 1)!
+    svc.kategori.setStatus.mockResolvedValueOnce({ ...aktif, status: 0, peringatan: null })
+    const w = await pasang('kategori')
+    await selectRowAction(w, `halo-kategori-actions-${aktif.id}`, 'deactivate')
+    await flushPromises()
+    expect(useToast().items.value.map((t) => ({ type: t.type, message: t.message }))).toEqual([{ type: 'success', message: 'Kategori dinonaktifkan.' }])
+    expect(document.body.querySelector('[role="status"]')).toBeNull()
+    expect(w.find('[data-testid="halo-kategori-galat"]').exists()).toBe(false)
   })
 
   it('form tambah: nama wajib (klien); 422 kategori_duplikat tampil di kolom Nama', async () => {
@@ -147,10 +160,11 @@ describe('admin Petugas (AC-E08.16)', () => {
     svc.petugas.hapus.mockRejectedValueOnce(apiError(422, galat422Terakhir))
     const w = await pasang('petugas')
     await selectRowAction(w, `halo-petugas-actions-${bebas.id}`, 'delete')
-    konfirmasi('Hapus')
+    konfirmasi('Ya, Hapus')
     await flushPromises()
     expect(svc.petugas.hapus).toHaveBeenCalledWith(bebas.id)
-    expect(w.get('[data-testid="halo-petugas-galat"]').text()).toBe(galat422Terakhir.message)
+    expect(useToast().items.value.map((t) => t.message)).toContain(galat422Terakhir.message)
+    expect(w.find('[data-testid="halo-petugas-galat"]').exists()).toBe(false)
   })
 
   it('form: kandidat ber-jeda hanya 2..50 karakter + peringatan satker; pilih kandidat + kategori → tambah dengan id_user', async () => {
@@ -346,7 +360,7 @@ describe('R9: halaman kosong sesudah hapus', () => {
     await flushPromises()
     expect(svc.kontak.list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }))
     await selectRowAction(w, `halo-kontak-actions-${k.id}`, 'delete')
-    konfirmasi('Hapus')
+    konfirmasi('Ya, Hapus')
     await flushPromises()
     await flushPromises()
     expect(svc.kontak.list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }))
@@ -403,9 +417,10 @@ describe('R10: test admin yang mengikat perilaku', () => {
     const w = await pasang('kategori')
     const muat0 = svc.kategori.list.mock.calls.length
     await selectRowAction(w, `halo-kategori-actions-${k.id}`, 'delete')
-    konfirmasi('Hapus')
+    konfirmasi('Ya, Hapus')
     await flushPromises()
-    expect(w.get('[data-testid="halo-kategori-galat"]').text()).toBe('Kategori masih dipakai tiket atau petugas. Nonaktifkan kategori ini.')
+    expect(useToast().items.value.map((t) => t.message)).toContain('Kategori masih dipakai tiket atau petugas. Nonaktifkan kategori ini.')
+    expect(w.find('[data-testid="halo-kategori-galat"]').exists()).toBe(false)
     expect(svc.kategori.list.mock.calls.length).toBe(muat0 + 1)
   })
 
@@ -423,5 +438,76 @@ describe('R10: test admin yang mengikat perilaku', () => {
     const ids = (akun.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean)
     expect(ids.map((i) => document.getElementById(i)?.textContent?.trim()).join(' ')).toContain('Akun ini sudah terdaftar sebagai petugas.')
     expect(document.querySelector('[data-testid="halo-petugas-form-galat"]')).toBeNull()
+  })
+})
+
+describe('CR-367: tampilan V5 Kelola Halo', () => {
+  it('petugas dengan lebih dari dua kategori diringkas "nama +n", daftar lengkap terbaca lewat fokus; dua kategori ditulis penuh', async () => {
+    const k = (id: number, nama: string, status = 1) => ({ id, nama, status })
+    const dasar = petugasDaftar.data.items[0]!
+    const banyak = { ...dasar, id: 901, kategori: [k(1, 'Mutasi'), k(2, 'Cuti'), k(3, 'Lama', 0)] }
+    const dua = { ...dasar, id: 902, kategori: [k(1, 'Mutasi'), k(2, 'Cuti')] }
+    svc.petugas.list.mockResolvedValue({ ...petugasDaftar.data, items: [banyak, dua], total: 2 })
+    const w = await pasang('petugas')
+    const ringkas = w.get('[data-testid="halo-petugas-kategori-ringkas-901"]')
+    expect(ringkas.text()).toBe('Mutasi +2')
+    expect(ringkas.attributes('tabindex')).toBe('0')
+    expect(ringkas.attributes('aria-label')).toBe('Kategori: Mutasi, Cuti, Lama (Tidak Aktif)')
+    expect(w.get('[data-testid="halo-petugas-row-902"] [data-kolom="kategori"]').text()).toBe('Mutasi, Cuti')
+  })
+
+  it('dialog Tambah menampilkan Status (bawaan Aktif) dan mengirim pilihan Tidak Aktif', async () => {
+    svc.kategori.tambah.mockResolvedValueOnce(kategoriDaftar.data.items[0])
+    const w = await pasang('kategori')
+    await w.get('[data-testid="halo-kategori-tambah"]').trigger('click')
+    await flushPromises()
+    const form = document.querySelector('[data-testid="halo-kategori-form"]') as HTMLFormElement
+    const [aktif, tidak] = [...form.querySelectorAll<HTMLInputElement>('input[name="status"]')]
+    expect(aktif!.checked).toBe(true)
+    tidak!.checked = true
+    tidak!.dispatchEvent(new Event('change'))
+    const nama = form.querySelector('input[name="nama"]') as HTMLInputElement
+    nama.value = 'Arsip lama'
+    nama.dispatchEvent(new Event('input'))
+    form.dispatchEvent(new Event('submit'))
+    await flushPromises()
+    expect(svc.kategori.tambah).toHaveBeenCalledWith({ nama: 'Arsip lama', status: 0 })
+  })
+
+  it('galat muat → pesan + Coba lagi memuat ulang daftar; pencarian tanpa hasil memakai teks "yang cocok"', async () => {
+    svc.kategori.list.mockRejectedValueOnce(apiError(500, { message: 'Server galat.' }))
+    const w = await pasang('kategori')
+    expect(w.get('[data-testid="halo-kategori-galat"] [role="alert"]').text()).toContain('Server galat.')
+    await w.get('[data-testid="halo-kategori-coba-lagi"]').trigger('click')
+    await flushPromises()
+    expect(w.find('[data-testid="halo-kategori-galat"]').exists()).toBe(false)
+    svc.kategori.list.mockResolvedValue({ items: [], total: 0, page: 1, per_page: 20 })
+    w.findAllComponents({ name: 'UiSelect' })[0]!.vm.$emit('update:modelValue', '0')
+    await flushPromises()
+    expect(w.get('[data-testid="halo-kategori-kosong"]').text()).toContain('Belum ada kategori yang cocok.')
+  })
+})
+
+describe('Admin master Halo — kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  const ada = () => document.querySelector('[data-testid="halo-kategori-kosong"]') !== null
+
+  it('render pertama & selama daftar tertunda tanpa teks kosong; sesudah respons kosong tampil (CR-267)', async () => {
+    let selesai!: (v: unknown) => void
+    svc.kategori.list.mockReturnValue(new Promise((r) => (selesai = r)))
+    mount(HaloSimpegAdminPage, { props: { bagian: 'kategori' }, attachTo: document.body })
+    expect(ada()).toBe(false)
+    await flushPromises()
+    expect(svc.kategori.list).toHaveBeenCalled()
+    expect(ada()).toBe(false)
+
+    selesai({ ...kategoriDaftar.data, items: [], total: 0 })
+    await flushPromises()
+    expect(ada()).toBe(true)
+  })
+
+  it('galat muat tanpa teks kosong (CR-267)', async () => {
+    svc.kategori.list.mockRejectedValue(apiError(500, { message: 'Server galat.' }))
+    await pasang('kategori')
+    expect(ada()).toBe(false)
   })
 })

@@ -14,6 +14,7 @@ use App\Libraries\Kepegawaian\Lampiran\ValidasiBerkas;
 use App\Libraries\Kepegawaian\Riwayat\AturanLampiran;
 use App\Libraries\Kepegawaian\Struktur\StrukturService;
 use App\Libraries\ListQuery;
+use App\Libraries\Notifikasi\Pusat\CacheRingkasan;
 use App\Models\HaloSimpeg\DisiplinTicketModel;
 use App\Models\HaloSimpeg\DisiplinTicketMsgModel;
 use CodeIgniter\Database\BaseBuilder;
@@ -42,7 +43,7 @@ final class TiketService extends MasterHaloSimpeg
     /** Pesan sukses buat tiket [K] (PRD Fase 8 §7.3, CR-143). */
     public const PESAN_BUAT = 'Berhasil menambahkan data halo simpeg.';
 
-    public const PESAN_PEGAWAI = 'Data pegawai tidak ditemukan didalam sistem.';
+    public const PESAN_PEGAWAI = 'Data pegawai tidak ditemukan di dalam sistem.';
 
     public const PESAN_THROTTLE_TIKET = 'Terlalu banyak pertanyaan baru. Coba lagi dalam 10 menit.';
 
@@ -203,7 +204,13 @@ final class TiketService extends MasterHaloSimpeg
     {
         $akses = $this->akses($auth);
 
-        return (new RingkasanTiket($this->db))->hitung($akses->idPengguna, $akses->kategoriPetugas());
+        // CR-311: cache singkat per pengguna (`Config\HaloSimpeg::$ttlRingkasanTiketDetik`), dibuang saat pengguna mengubah data.
+        return (new CacheRingkasan())->ingat(
+            CacheRingkasan::JENIS_TIKET,
+            $auth,
+            config(\Config\HaloSimpeg::class)->ttlRingkasanTiketDetik,
+            fn (): array => (new RingkasanTiket($this->db))->hitung($akses->idPengguna, $akses->kategoriPetugas()),
+        );
     }
 
     /**
@@ -437,6 +444,9 @@ final class TiketService extends MasterHaloSimpeg
         } elseif ((int) $t['is_read_off'] !== 1) {
             (new DisiplinTicketModel($this->db))->update($id, ['is_read_off' => 1]);
         }
+
+        // CR-364: angka lonceng tersimpan masih menghitung tiket ini; dibuang dulu agar jawaban sudah berkurang.
+        (new CacheRingkasan())->lupakan($auth);
 
         return $this->ringkasan($auth);
     }
@@ -782,7 +792,7 @@ final class TiketService extends MasterHaloSimpeg
         }
 
         try {
-            $hasil = ValidasiBerkas::periksa($arsip, new AturanLampiran(0, false, $this->config->lampiranMaksMb, $this->config->lampiranEkstensi), 'arsip');
+            $hasil = ValidasiBerkas::periksa($arsip, AturanLampiran::global(0, false, $this->config->lampiranEkstensi), 'arsip');
         } catch (ValidationException $e) {
             $errors['arsip'] = (string) ($e->getErrors()['arsip'][0] ?? $e->getMessage());
 

@@ -11,6 +11,8 @@ import type { RoleCode } from '@/features/auth/types'
 
 import type { AturanLampiran, JenisTab } from '../types'
 
+import type { JenisUrut } from './riwayatUrut'
+
 export type FieldType = 'text' | 'date' | 'number' | 'select' | 'textarea' | 'ref' | 'multiselect'
 
 export interface FieldOption {
@@ -28,6 +30,8 @@ export interface FieldCondition {
   field: string
   in?: readonly string[]
   notIn?: readonly string[]
+  /** CR-407: syarat dianggap terpenuhi selama isian `field` masih kosong (bawaan: tidak terpenuhi). */
+  kosong?: boolean
   /** Nilai angka isian syarat ≥ min / ≤ max (mis. skema SKP menurut tahun). */
   min?: number
   max?: number
@@ -76,8 +80,12 @@ export interface FieldDef {
   /** Panjang maksimum teks (default 255; textarea 1000) — ikuti panjang kolom DDL. */
   max?: number
   placeholder?: string
+  /** CR-389 (U-49, aditif): isian NIP dipilih lewat pencarian nama atau NIP (`PegawaiPicker`); nilai tetap NIP. */
+  pemilihPegawai?: boolean
   /** Lebar penuh (2 kolom) pada form. */
   wide?: boolean
+  /** CR-389 (U-28): nilai ditampilkan bertitik ribuan di dialog Detail; isian form tetap angka polos. */
+  ribuan?: boolean
   /**
    * CR-230 (aditif): isian `select` ditampilkan sebagai pilihan radio (`UiRadioGroup`) bila form ber-`appearance="v5"`.
    * Pilihan, nilai, dan validasi tetap sama dengan `select`.
@@ -127,6 +135,14 @@ export interface FieldDef {
   loadFrom?: LoadFromDef
   /** `ref`: filter master tetap (`?<kolom>=<nilai>`), mis. jabatan JF tertentu `{ id_group_jabatan: '2' }` (AK SIASN). */
   optionsQuery?: Readonly<Record<string, string>>
+  /** `ref`: dropdown dengan kotak cari (UiSelect `searchable`), mis. jabatan yang daftarnya panjang (CR-300). */
+  searchable?: boolean
+  /**
+   * `ref` jabatan (CR-300): tombol "Tambah Jabatan" di samping dropdown bila Group Jabatan = Lain-lain (id 5) dan
+   * pengguna Super Admin; dialog menyimpan lewat master `jabatan`, opsi dimuat ulang, jabatan baru langsung terpilih.
+   * Isian group/sub group/satker dibaca dari form (nama field tetap `id_group_jabatan`, `id_sub_group_jabatan`, `id_satker`).
+   */
+  tambahJabatan?: boolean
   /** `ref`: opsi tambahan di akhir daftar master, mis. baris sistem LAIN-LAIN wilayah yang tidak ikut `options`. */
   extraOptions?: readonly FieldOption[]
   /** `text`: saran nilai dari nama master (`<datalist>`); nilai bebas tetap boleh (mis. bidang/instansi kursus). */
@@ -143,14 +159,22 @@ export interface FieldDef {
   batasAtas?: (values: Record<string, string>) => number | null
 }
 
+/** Angka bertitik ribuan, mis. 2700000 → "2.700.000"; teks bukan angka dikembalikan apa adanya. */
+export function formatRibuan(nilai: string): string {
+  const n = Number(nilai)
+  return nilai.trim() === '' || Number.isNaN(n) ? nilai : n.toLocaleString('id-ID')
+}
+
 export interface ColumnDef {
   /** Nama kolom DDL pada baris respons. */
   key: string
   label: string
-  /** `date` = "1 Januari 2026"; default teks apa adanya. */
-  format?: 'date'
+  /** `date` = "1 Januari 2026"; `ribuan` = "2.700.000" (CR-389); default teks apa adanya. */
+  format?: 'date' | 'ribuan'
   /** Kolom berkode (mis. `jenis_alamat`): tampilkan label opsi, bukan kodenya. */
   options?: FieldOption[]
+  /** CR-309: jenis nilai untuk urut kolom (`riwayatUrut.ts`); bawaan `date` bila `format: 'date'`, selain itu `text`. */
+  sort?: JenisUrut
 }
 
 /** Berkas yang disimpan di kolom tabel riwayat (`berkas[<kolom>]`, `RiwayatDefinisi::kolomBerkas()`, MAKE-007). */
@@ -161,7 +185,6 @@ export interface BerkasKolomDef {
   /** Wajib hanya bila syarat ini terpenuhi (salinan `kolomBerkasWajib()`). */
   wajibBila?: FieldCondition
   /** Batas & ekstensi (salinan AturanLampiran kolom itu); kosong = ikut pemanggil. */
-  batas_mb?: number
   ekstensi?: string[]
 }
 
@@ -179,7 +202,7 @@ export interface PratinjauDef {
 }
 
 /** Aturan lampiran + label isian berkas. Kunci form/422 = `berkas.<id_riwayat>`. */
-export interface LampiranDef extends AturanLampiran {
+export interface LampiranDef extends Omit<AturanLampiran, 'batas_mb'> {
   label: string
   /** `wajib` hanya bila syarat ini terpenuhi (salinan `RiwayatDefinisi::lampiranWajib()`, mis. KTP bukan untuk kantor). */
   wajibBila?: FieldCondition
@@ -258,10 +281,10 @@ export function fieldWajib(field: FieldDef, values: Record<string, string | unde
   return Boolean(field.required) || (field.requiredWhen !== undefined && syaratTerpenuhi(field.requiredWhen, values))
 }
 
-/** Syarat `cond` terpenuhi oleh nilai `nilai` (nilai isian, atau atribut opsi untuk `cond.opsi`); kosong = tidak. */
+/** Syarat `cond` terpenuhi oleh nilai `nilai` (nilai isian, atau atribut opsi untuk `cond.opsi`); kosong = tidak, kecuali `cond.kosong`. */
 export function cocokKondisi(cond: FieldCondition, nilai: string): boolean {
   const value = nilai.trim()
-  if (value === '') return false
+  if (value === '') return cond.kosong === true
   if (cond.in && !cond.in.includes(value)) return false
   if (cond.notIn && cond.notIn.includes(value)) return false
   if (cond.min !== undefined || cond.max !== undefined) {

@@ -18,6 +18,8 @@ import { ambilBerkas, simpanBerkas } from '@/features/kepegawaian/services/berka
 import { api } from '@/lib/axios'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
 
+import { useToast } from '@/shared/ui'
+
 import SlipGajiPage from '../views/SlipGajiPage.vue'
 
 const get = vi.mocked(api.get)
@@ -55,6 +57,7 @@ const BUKA = {
   pegawai: { nip: '199001012020011001', nama: 'Dr. Budi Santoso, M.Si.', pangkat: 'Penata / III/c', jabatan: 'Analis Uji', unit: 'Biro Uji', satker: 'Satker Uji' },
 }
 
+const toastTeks = () => useToast().items.value.map((t) => `${t.type}|${t.message}`)
 const ok = <T>(data: T) => Promise.resolve({ data, headers: {} })
 const gagal = (status: number, message = 'x') => Promise.reject({ status, message, errors: null, isNetworkError: false, original: {} })
 
@@ -77,6 +80,7 @@ const $ = (sel: string) => document.body.querySelector(sel)
 const testid = (id: string) => $(`[data-testid="${id}"]`)
 
 beforeEach(() => {
+  useToast().clear()
   get.mockReset()
   post.mockReset()
 })
@@ -121,6 +125,22 @@ describe('SlipGajiPage — keadaan legacy', () => {
 })
 
 describe('SlipGajiPage — buka sekali & cetak', () => {
+  it.each(['batal', 'esc'] as const)('CR-295 lanjutan: sesudah mencentang persetujuan, %s langsung menutup tanpa konfirmasi "Tutup formulir?"', async (tutup) => {
+    daftar([ITEM()])
+    await mountPage()
+    ;(testid('slip-lihat') as HTMLButtonElement).click()
+    await flushPromises()
+    ;($('[data-testid="buka-slip-setuju"] input[type="checkbox"]') as HTMLInputElement).click()
+    await flushPromises()
+    const dialog = testid('buka-slip-dialog') as HTMLElement
+    if (tutup === 'batal') [...dialog.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Batal')!.click()
+    else dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull()
+    expect(testid('buka-slip-dialog')).toBeNull()
+    expect(post).not.toHaveBeenCalled()
+  })
+
   it('Lihat Slip Gaji → modal; Lanjutkan nonaktif sampai centang; buka → kartu + total + Cetak PDF', async () => {
     daftar([ITEM()])
     post.mockImplementation(() => ok(BUKA) as never)
@@ -159,6 +179,20 @@ describe('SlipGajiPage — buka sekali & cetak', () => {
     await flushPromises()
     expect(ambilBerkas).toHaveBeenCalledWith('/slip-gaji/saya/2026-09/pdf', 'slip_gaji_2026-09')
     expect(simpanBerkas).toHaveBeenCalledWith({ blob: expect.any(Blob), nama: 'slip.pdf' })
+    // CR-285: hasil cetak lewat toast (pola CR-266 / CR-283).
+    expect(toastTeks()).toEqual(['success|Berkas slip.pdf diunduh.'])
+
+    // Cetak gagal → toast error berpesan server; tanpa notice lama; slip tetap tampil dan galat-muat tidak muncul.
+    useToast().clear()
+    vi.mocked(simpanBerkas).mockClear()
+    vi.mocked(ambilBerkas).mockRejectedValue({ status: 422, message: 'Slip gaji periode September 2026 belum tersedia.', errors: null, isNetworkError: false, original: {} })
+    ;(testid('slip-cetak-pdf') as HTMLButtonElement).click()
+    await flushPromises()
+    expect(toastTeks()).toEqual(['error|Slip gaji periode September 2026 belum tersedia.'])
+    expect(simpanBerkas).not.toHaveBeenCalled()
+    expect(testid('slip-cetak-error')).toBeNull()
+    expect(testid('slip-failure')).toBeNull()
+    expect(testid('slip-kartu')).not.toBeNull()
   })
 
   it('nominal tidak disimpan di storage browser', async () => {
@@ -196,7 +230,9 @@ describe('SlipGajiPage — buka sekali & cetak', () => {
     await flushPromises()
 
     expect(testid('buka-slip-dialog')).toBeNull()
-    expect(testid('slip-failure')?.textContent).toContain('sudah dibuka')
+    // CR-285: modal sudah ditutup → pesan lewat toast; `failure` (galat muat) tidak dipakai, keadaan halaman dari server.
+    expect(toastTeks()).toEqual(['error|Slip gaji periode September 2026 sudah dibuka.'])
+    expect(testid('slip-failure')).toBeNull()
     expect(testid('slip-sudah-dibuka')?.textContent).toContain('27 Oktober 2026, 08:00 WIB')
   })
 
@@ -211,12 +247,77 @@ describe('SlipGajiPage — buka sekali & cetak', () => {
     ;(testid('buka-slip-lanjutkan') as HTMLButtonElement).click()
     await flushPromises()
     expect(testid('buka-slip-error')?.textContent).toContain('Tidak dapat terhubung ke server')
+    // CR-285: galat di dalam dialog yang masih terbuka tetap inline, tidak dobel sebagai toast.
+    expect(toastTeks()).toEqual([])
+    expect(testid('buka-slip-dialog')).not.toBeNull()
     expect(testid('slip-kartu')).toBeNull()
+
+    // CR-363: dialog ditutup lalu dibuka lagi → galat percobaan sebelumnya hilang.
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(testid('buka-slip-dialog')).toBeNull()
+    ;(testid('slip-lihat') as HTMLButtonElement).click()
+    await flushPromises()
+    expect(testid('buka-slip-dialog')).not.toBeNull()
+    expect(testid('buka-slip-error')).toBeNull()
   })
 
   it('403 saat memuat daftar → pesan "tidak berhak"', async () => {
     get.mockImplementation(() => gagal(403) as never)
     await mountPage()
     expect(testid('slip-failure')?.textContent).toContain('Anda tidak berhak')
+  })
+
+  it('CR-274: kartu kaca "Slip Gaji" dengan notice V5 berjudul; keadaan tersedia di dalam kartu; tanpa Cetak PDF sebelum dibuka', async () => {
+    daftar([ITEM()])
+    await mountPage()
+    const panel = testid('slip-panel')
+    expect(panel?.getAttribute('data-glass')).toBe('true')
+    expect(panel?.querySelector('header h2')?.textContent).toBe('Slip Gaji')
+    expect(document.body.querySelector('[data-testid="slip-gaji-page"] h1')?.className).toContain('sr-only')
+    const notice = Array.from(panel?.querySelectorAll('[data-appearance="v5"]') ?? []).map((n) => n.textContent ?? '')
+    expect(notice.some((t) => t.includes('Informasi Slip Gaji.') && t.includes('Biro Perencanaan Keuangan'))).toBe(true)
+    expect(notice.some((t) => t.includes('Perhatian.') && t.includes('1x per bulan'))).toBe(true)
+    expect(panel?.querySelector('[data-testid="slip-tersedia"]')?.textContent).toContain('Data Slip Gaji Tersedia')
+    expect(panel?.querySelector('[data-testid="slip-periode"]')).not.toBeNull()
+    expect(testid('slip-cetak-pdf')).toBeNull()
+  })
+
+  it('CR-274: sesudah dibuka, Cetak PDF berada di header kartu dan rincian di dalam kartu', async () => {
+    daftar([ITEM()])
+    post.mockImplementation(((url: string) => (url === '/slip-gaji/saya/2026-09/buka' ? ok(BUKA) : gagal(404))) as never)
+    await mountPage()
+    document.body.querySelector<HTMLElement>('[data-testid="slip-lihat"]')?.click()
+    await flushPromises()
+    expect(testid('buka-slip-dialog')?.className).toContain('rounded-v5-xl')
+    testid('buka-slip-setuju')?.querySelector<HTMLInputElement>('input')?.click()
+    await flushPromises()
+    document.body.querySelector<HTMLElement>('[data-testid="buka-slip-lanjutkan"]')?.click()
+    await flushPromises()
+    const panel = testid('slip-panel')
+    expect(panel?.querySelector('header [data-testid="slip-cetak-pdf"]')).not.toBeNull()
+    expect(panel?.querySelector('[data-testid="slip-kartu"]')).not.toBeNull()
+  })
+
+  it('CR-274: tanpa periode → keadaan kosong lewat UiStateMessage', async () => {
+    daftar([])
+    await mountPage()
+    expect(testid('slip-kosong')?.querySelector('[data-ui="state-message"]')?.textContent).toContain('Tidak ada periode slip gaji yang tersedia saat ini.')
+  })
+
+  it('CR-280: ikon keadaan mengikuti Figma B-01 — dokumen (tersedia), kaca pembesar (belum tersedia), pindai (sudah dibuka)', async () => {
+    daftar([ITEM()])
+    const w1 = await mountPage()
+    expect(testid('slip-tersedia')?.querySelector('svg.lucide-file-text')).not.toBeNull()
+    w1.unmount()
+
+    daftar([ITEM({ ada_data: false })])
+    const w2 = await mountPage()
+    expect(testid('slip-belum-tersedia')?.querySelector('svg.lucide-search')).not.toBeNull()
+    w2.unmount()
+
+    daftar([ITEM({ dibuka: true, viewed_at: '2026-10-04T03:00:00Z', viewed_at_wib: '4 Oktober 2026, 10:00 WIB' })])
+    await mountPage()
+    expect(testid('slip-sudah-dibuka')?.querySelector('svg.lucide-scan-face')).not.toBeNull()
   })
 })

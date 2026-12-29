@@ -85,7 +85,8 @@ final class KontenGambarEndpointTest extends DatabaseTestCase
 
         $this->assertCount(1, $data);
         $this->assertSame($this->idPopup, $data[0]['id']);
-        $this->assertSame("/konten/popup/{$this->idPopup}/gambar", $data[0]['gambar_url']);
+        // CR-330 R1: path tetap + penanda versi berkas.
+        $this->assertMatchesRegularExpression("#^/konten/popup/{$this->idPopup}/gambar\\?v=[0-9a-f]{12}$#", $data[0]['gambar_url']);
 
         // bukan penerima → kosong; role 1 tidak ber-NIP → 403 (Q7-05)
         $this->assertSame([], json_decode($this->asRole(Role::ADMIN_SATKER)->get('api/v1/konten/popup/aktif')->getJSON(), true)['data']);
@@ -135,6 +136,28 @@ final class KontenGambarEndpointTest extends DatabaseTestCase
         $this->assertSame('private, no-store', $ok->response()->getHeaderLine('Cache-Control'), 'Cache-Control persis (CR-151)');
         $this->assertStringStartsWith("\x89PNG", $ok->response()->getBody());
 
+        $this->asRole(Role::SUPER_ADMIN)->get($url)->assertStatus(200);
+        $this->asRole(Role::ADMIN_SATKER)->get($url)->assertStatus(404);
+        $this->clearAuthState();
+        $this->withHeaders([])->get($url)->assertStatus(401);
+    }
+
+    public function testCr330GambarDenganPenandaVersiTetapSamaPerilakuDanOtorisasinya(): void
+    {
+        $data = json_decode($this->asRole(Role::PEGAWAI)->get('api/v1/konten/popup/aktif')->getJSON(), true)['data'];
+        $url  = 'api/v1' . $data[0]['gambar_url'];
+        $this->assertStringContainsString('?v=', $url);
+
+        Services::resetSingle('response');
+        $ok = $this->asRole(Role::PEGAWAI)->get($url);
+        $ok->assertStatus(200);
+        $ok->assertHeader('Content-Type', 'image/png');
+        $this->assertSame('private, no-store', $ok->response()->getHeaderLine('Cache-Control'));
+        $this->assertStringStartsWith("\x89PNG", $ok->response()->getBody());
+
+        // Query diabaikan: penanda salah/kosong tetap melayani berkas yang sama; otorisasi tidak berubah.
+        Services::resetSingle('response');
+        $this->asRole(Role::PEGAWAI)->get("api/v1/konten/popup/{$this->idPopup}/gambar?v=000000000000")->assertStatus(200);
         $this->asRole(Role::SUPER_ADMIN)->get($url)->assertStatus(200);
         $this->asRole(Role::ADMIN_SATKER)->get($url)->assertStatus(404);
         $this->clearAuthState();

@@ -21,6 +21,16 @@ final class CutiController extends ApiController
         return $this->respondSuccess($this->cuti()->daftar(service('authContext'), $this->query()));
     }
 
+    /**
+     * `GET cuti/ketua-tim?search=` — CR-316: calon ketua tim (≤ 20, min. 3 huruf).
+     */
+    public function ketuaTim(): ResponseInterface
+    {
+        $q = $this->request->getGet('search');
+
+        return $this->respondSuccess($this->cuti()->cariKetuaTim(service('authContext'), is_string($q) ? $q : ''));
+    }
+
     public function opsi(): ResponseInterface
     {
         $nip = $this->request->getGet('nip');

@@ -68,9 +68,9 @@ final class TbRoleTest extends DatabaseTestCase
     }
 
     #[DataProvider('routeTb')]
-    public function testRole7Ditolak403DiSetiapEndpoint(string $method, string $path): void
+    public function testRoleSelainPengajuDitolak403DiSetiapEndpoint(string $method, string $path): void
     {
-        foreach ([Role::PPPK, Role::ADMIN_VIEW_ESELON1, Role::MENTERI, Role::PIMPINAN] as $role) {
+        foreach ([Role::ADMIN_SATKER, Role::PTT, Role::PPPK, Role::ADMIN_VIEW_ESELON1, Role::MENTERI, Role::PIMPINAN] as $role) {
             [$nip] = $this->aktorStudi($role);
             $res   = $this->sebagai($nip, $role)->call($method, $path);
 
@@ -95,6 +95,8 @@ final class TbRoleTest extends DatabaseTestCase
         $this->sebagai($nip, Role::PEGAWAI)->get("api/v1/tb/{$id}/surat")->assertStatus(404);
 
         $this->db->table('riwayat_tb')->where('id_riwayat_tb', $id)->update(['status' => 1] + $this->dataSkTb());
+        $this->sebagai($su, Role::SUPER_ADMIN)->get("api/v1/tb/{$id}/surat")->assertStatus(422);
+        $this->siapkanKabiroUji();
         $surat = $this->sebagai($su, Role::SUPER_ADMIN)->get("api/v1/tb/{$id}/surat");
         $surat->assertStatus(200);
         $this->assertStringStartsWith('%PDF', (string) $surat->response()->getBody());

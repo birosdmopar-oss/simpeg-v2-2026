@@ -17,15 +17,15 @@ use Config\Layanan;
  * Dasar pengajuan PMK (PRD Fase 4 §5.4, §6.9) di atas `LayananStudi` (kunci, transaksi, notifikasi, PIC): tabel
  * `riwayat_pmk_req`, PIC jenis 5, aturan hak PMK [K]:
  *
- * - Lihat: pemilik, PIC PMK aktif, role 1, role 3 lingkup (`bolehLihat`); lainnya 404. Status 0 boleh dibuka (Q-16).
- * - Tulis: pemilik role 2 dan role 1; role 3 lihat saja (403). Ubah **tanpa syarat status** dan status tidak berubah
+ * - Lihat: pemilik, PIC PMK aktif, role 1; lainnya 404 (CR-404: Admin Satker tidak terlibat). Status 0 boleh dibuka (Q-16).
+ * - Tulis: pemilik role 2 dan role 1. Ubah **tanpa syarat status** dan status tidak berubah
  *   [K `Pmk.php:289-346, 625-682`, D19/ISSUE-048]; hapus ditolak bila status 1 [K `Pmk.php:357, 693`] → 422 `errors.status`.
  * - Proses: PIC PMK aktif, status 0 atau 3 (`TransisiPmk`).
  */
 abstract class DasarPmkService extends LayananStudi
 {
-    /** Role route PMK (PRD §5.4; role 4..8 → 403, DoD 072-4) — dipakai RoutesLayananStudi.php & KontrakMatriksRoleTest. */
-    public const ROLE_ROUTE = [Role::SUPER_ADMIN, Role::PEGAWAI, Role::ADMIN_SATKER];
+    /** Role route PMK (CR-404: selain Super Admin dan pegawai PNS → 403) — dipakai RoutesLayananStudi.php & KontrakMatriksRoleTest. */
+    public const ROLE_ROUTE = [Role::SUPER_ADMIN, Role::PEGAWAI];
 
     /** PMK hanya PNS (P-17 [K]): pengajuan pegawai role 2. */
     public const ROLE_PENGAJU = [Role::PEGAWAI];
@@ -92,7 +92,8 @@ abstract class DasarPmkService extends LayananStudi
 
     protected function galatUbah(string $pelaku, array $row): ?string
     {
-        return null;
+        // CR-356 (K-04, putusan Horii 22-12): terkunci sesudah Selesai, sama dengan hapus.
+        return (int) $row['status'] === StatusPmk::SELESAI ? 'Pengajuan PMK yang sudah selesai tidak dapat diubah.' : null;
     }
 
     protected function galatHapus(string $pelaku, array $row): ?string
@@ -110,7 +111,7 @@ abstract class DasarPmkService extends LayananStudi
         $status = (int) $row['status'];
         $pelaku = $this->pelakuTulis($auth, $row);
         $aksi   = [
-            'ubah'   => $pelaku !== null,
+            'ubah'   => $pelaku !== null && $this->galatUbah($pelaku, $row) === null,
             'hapus'  => $pelaku !== null && $this->galatHapus($pelaku, $row) === null,
             'proses' => $this->bolehProses($auth, $row),
         ];

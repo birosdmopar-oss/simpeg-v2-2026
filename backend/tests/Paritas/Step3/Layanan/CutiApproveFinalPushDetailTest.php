@@ -139,7 +139,8 @@ final class CutiApproveFinalPushDetailTest extends DatabaseTestCase
             [$detail['status'], $detail['status_al'], $detail['status_pyb'], $detail['reason_note_al'], $detail['reason_note_pyb'], $detail['reason_note'], $detail['label_status'], $detail['nada_status']],
         );
         // perilaku sekarang (dikunci CR-164): tahap "pejabat" tetap 'todo' sementara "selesai" sudah 'done'.
-        $this->assertSame(['done', 'done', 'todo', 'done'], array_column($detail['tahap'], 'state'));
+        // CR-255: tahap atasan yang menolak = 'rejected'.
+        $this->assertSame(['done', 'rejected', 'todo', 'done'], array_column($detail['tahap'], 'state'));
         $this->assertSame([], array_keys(array_filter($detail['aksi'])), 'tidak ada aksi tersisa bagi AL');
         $this->assertSame(0, $this->penerbitUji()->dipanggil, 'tolak tidak menerbitkan surat');
     }

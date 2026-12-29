@@ -73,6 +73,6 @@ final class BerandaController extends ApiController
 
     private function ulangTahunBeranda(): UlangTahunBeranda
     {
-        return new UlangTahunBeranda(db_connect(), config(Dashboard::class), TanggalBisnis::hariIni());
+        return new UlangTahunBeranda(db_connect(), config(Dashboard::class), TanggalBisnis::hariIni(), service('cacheService'));
     }
 }

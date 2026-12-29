@@ -4,7 +4,7 @@
  * portal <body>.
  */
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import UiTooltip from '../UiTooltip.vue'
 
@@ -12,6 +12,8 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 enableAutoUnmount(afterEach)
+// Fokus di berkas ini = fokus keyboard (Tab); fokus program diuji di UiTooltip.cr388.spec.ts.
+beforeEach(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })))
 
 const tooltip = () => document.body.querySelector<HTMLElement>('[role="tooltip"], [data-testid="ui-tooltip"]')
 
@@ -116,5 +118,45 @@ describe('UiTooltip', () => {
     await w.setProps({ open: false })
     await flushPromises()
     expect(tooltip()).toBeNull()
+  })
+})
+
+describe('UiTooltip tembus (CR-257)', () => {
+  const pembungkus = () => tooltip()?.closest<HTMLElement>('[data-radix-popper-content-wrapper]') ?? null
+
+  async function fokus(props: Record<string, unknown>) {
+    const w = mountTip(props)
+    const p = w.get('[data-testid="pemicu"]').element as HTMLElement
+    p.focus()
+    p.dispatchEvent(new FocusEvent('focus'))
+    await flushPromises()
+    return w
+  }
+
+  it('tembus: konten !pointer-events-none + data-tembus; pembungkus popper radix pointer-events none', async () => {
+    await fokus({ tembus: true })
+    expect(tooltip()!.className).toContain('!pointer-events-none')
+    expect(tooltip()!.getAttribute('data-tembus')).toBe('true')
+    expect(pembungkus()!.style.pointerEvents).toBe('none')
+    expect(pembungkus()!.getAttribute('data-tembus')).toBe('true')
+  })
+
+  it('tembus: tidak bisa di-hover — pointer keluar dari pemicu menutup tooltip', async () => {
+    const w = await fokus({ tembus: true })
+    // pemicu dibuka lewat hover dulu supaya penutupan pointerleave berlaku
+    const p = w.get('[data-testid="pemicu"]').element as HTMLElement
+    p.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', bubbles: true }))
+    await flushPromises()
+    p.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse', bubbles: true, clientX: 500, clientY: 500 }))
+    await flushPromises()
+    expect(tooltip()).toBeNull()
+  })
+
+  it('bawaan (tanpa tembus): tidak ada pointer-events-none, pembungkus tanpa gaya, sisi atas', async () => {
+    await fokus({})
+    expect(tooltip()!.className).not.toContain('pointer-events-none')
+    expect(tooltip()!.hasAttribute('data-tembus')).toBe(false)
+    expect(pembungkus()!.style.pointerEvents).toBe('')
+    expect(tooltip()!.getAttribute('data-side')).toBe('top')
   })
 })

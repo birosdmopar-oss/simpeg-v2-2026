@@ -184,6 +184,8 @@ final class QnaService
             $this->db->transException(false);
         }
 
+        CacheChatbot::buang(CacheChatbot::KORPUS);
+
         return $this->detail($id);
     }
 
@@ -202,6 +204,8 @@ final class QnaService
 
         (new QnaModel($this->db))->update($id, ['status_qna_fk' => (int) $status, 'updated_at' => gmdate('Y-m-d H:i:s')]);
 
+        CacheChatbot::buang(CacheChatbot::KORPUS);
+
         return $this->detail($id);
     }
 
@@ -209,6 +213,7 @@ final class QnaService
     {
         $this->ambil($id);
         (new QnaModel($this->db))->update($id, ['status_qna_fk' => self::DIHAPUS, 'updated_at' => gmdate('Y-m-d H:i:s')]);
+        CacheChatbot::buang(CacheChatbot::KORPUS);
     }
 
     /**

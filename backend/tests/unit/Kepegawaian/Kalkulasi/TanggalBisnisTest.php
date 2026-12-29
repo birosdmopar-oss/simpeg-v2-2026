@@ -194,6 +194,23 @@ final class TanggalBisnisTest extends CIUnitTestCase
         $this->assertSame((int) substr($akhir, 8) . " {$bulan} 2026", TanggalBisnis::formatIndonesia($akhir));
     }
 
+    /** CR-357 (U-11): tanggal tabel dokumen memakai singkatan bulan Indonesia, bukan "Oct"/"May". */
+    public function testFormatSingkatBulanIndonesia(): void
+    {
+        $singkat = array_map(static fn (int $b): string => TanggalBisnis::formatSingkat(sprintf('2023-%02d-01', $b)), range(1, 12));
+
+        $this->assertSame(
+            ['01 Jan 2023', '01 Feb 2023', '01 Mar 2023', '01 Apr 2023', '01 Mei 2023', '01 Jun 2023', '01 Jul 2023', '01 Agt 2023', '01 Sep 2023', '01 Okt 2023', '01 Nov 2023', '01 Des 2023'],
+            $singkat,
+        );
+    }
+
+    /** CR-358 (U-11): periode Daftar Kenaikan Pangkat. */
+    public function testFormatBulanSingkatIndonesia(): void
+    {
+        $this->assertSame(['Mei 2026', 'Agt 2026', 'Okt 2026', 'Des 2026'], array_map(TanggalBisnis::formatBulanSingkat(...), ['2026-05-01', '2026-08-17', '2026-10-01', '2026-12-31']));
+    }
+
     public function testFormatIndonesiaJamZonaWibDanTanpaNolDepanHari(): void
     {
         // UTC 03:15 = WIB 10:15 (legacy `dateTimeToUserFull_local` "j F Y, H:i").

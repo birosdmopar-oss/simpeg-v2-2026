@@ -208,13 +208,14 @@ final class TiketHaloSimpegTest extends DatabaseTestCase
 
     public function testPesanTerakhirSeriWaktuMemilihIdTerbesar(): void
     {
-        $t  = $this->tiket($this->pemilik, $this->k1, null);
-        $m1 = $this->buatPesanHs($t, $this->pemilik, 'pertama', '2026-11-17 05:00:00');
-        $m2 = $this->buatPesanHs($t, $this->pemilik, 'kedua', '2026-11-17 05:00:00');
+        $t         = $this->tiket($this->pemilik, $this->k1, null);
+        $m1        = $this->buatPesanHs($t, $this->pemilik, 'pertama', '2026-11-17 05:00:00');
+        $m2        = $this->buatPesanHs($t, $this->pemilik, 'kedua', '2026-11-17 05:00:00');
+        $lebihLama = $this->buatPesanHs($t, $this->pemilik, 'terlambat masuk', '2026-11-17 04:00:00');
         $this->assertGreaterThan($m1, $m2);
         $baris = $this->data($this->sebagai($this->pemilik)->get(self::URL . 'tiket'))['items'][0];
         $this->assertSame([$m2, 'kedua'], [$baris['pesan_terakhir']['id_inbox_msg'], $baris['pesan_terakhir']['potongan']]);
-        $this->assertSame([$m1, $m2], array_column($this->data($this->sebagai($this->pemilik)->get(self::URL . "tiket/{$t}"))['pesan'], 'id_inbox_msg'));
+        $this->assertSame([$lebihLama, $m1, $m2], array_column($this->data($this->sebagai($this->pemilik)->get(self::URL . "tiket/{$t}"))['pesan'], 'id_inbox_msg'));
     }
 
     public function testFilterBacaDanPerluTindakSamaDenganRingkasan(): void
@@ -298,8 +299,9 @@ final class TiketHaloSimpegTest extends DatabaseTestCase
         $r = $this->data($this->sebagai($this->pemilik)->post(self::URL . "tiket/{$t}/baca"));
         $this->assertSame(['is_read' => 1, 'is_read_off' => 2], $baca());
         $this->assertSame(['belum_dibaca_saya', 'belum_dibaca_petugas', 'perlu_tindak', 'badge', 'total'], array_keys($r));
-        // (ii) petugas POST baca → is_read_off = 1; berulang idempoten tanpa audit.
-        $this->sebagai($this->admin)->post(self::URL . "tiket/{$t}/baca")->assertStatus(200);
+        // (ii) petugas POST baca → is_read_off = 1; berulang idempoten tanpa audit. CR-364: angka lonceng langsung berkurang.
+        $this->assertSame(1, $this->data($this->sebagai($this->admin)->get(self::URL . 'tiket/ringkasan'))['belum_dibaca_petugas']);
+        $this->assertSame(0, $this->data($this->sebagai($this->admin)->post(self::URL . "tiket/{$t}/baca"))['belum_dibaca_petugas']);
         $this->assertSame(['is_read' => 1, 'is_read_off' => 1], $baca());
         $audit = $this->db->table('audit_logs')->where('entity', 'disiplin_ticket')->countAllResults();
         $this->sebagai($this->admin)->post(self::URL . "tiket/{$t}/baca")->assertStatus(200);
@@ -410,14 +412,15 @@ final class TiketHaloSimpegTest extends DatabaseTestCase
         $this->db->table('pengguna')->where('id_pengguna', $nonaktif)->update(['status' => '0']);
         $this->db->table('pengguna')->where('id_pengguna', $terhapus)->update(['deleted_at' => '2026-11-01 00:00:00']);
 
+        // CR-356 (K-02): sesi akun nonaktif/terhapus langsung ditolak filter JWT (401); di tingkat service pun bukan petugas.
         foreach ([$nonaktif, $terhapus] as $akun) {
-            foreach ([['get', "tiket/{$t}"], ['post', "tiket/{$t}/baca"], ['post', "tiket/{$t}/tutup"], ['delete', "tiket/{$t}"]] as [$verb, $jalur]) {
-                $this->sebagai($akun)->{$verb}(self::URL . $jalur)->assertStatus(404);
+            foreach ([['get', "tiket/{$t}"], ['get', 'tiket?peran=petugas'], ['get', 'tiket/ringkasan'], ['post', "tiket/{$t}/baca"], ['post', "tiket/{$t}/tutup"], ['delete', "tiket/{$t}"]] as [$verb, $jalur]) {
+                $this->sebagai($akun)->{$verb}(self::URL . $jalur)->assertStatus(401);
             }
 
-            $this->sebagai($akun)->post(self::URL . "tiket/{$t}/pesan", ['msg' => 'x'])->assertStatus(404);
-            $this->assertSame(0, $this->data($this->sebagai($akun)->get(self::URL . 'tiket?peran=petugas'))['total']);
-            $this->assertSame(0, $this->data($this->sebagai($akun)->get(self::URL . 'tiket/ringkasan'))['belum_dibaca_petugas']);
+            $this->sebagai($akun)->post(self::URL . "tiket/{$t}/pesan", ['msg' => 'x'])->assertStatus(401);
+            $this->assertSame([], AksesTiket::kategoriAktif($this->db, $akun));
+            $this->assertSame(0, (new RingkasanTiket($this->db))->hitung($akun)['belum_dibaca_petugas']);
         }
 
         // Role 8 ditolak filter route (F8-04); di tingkat service pun bukan petugas.

@@ -36,7 +36,7 @@ use Throwable;
  */
 final class AksiArsip
 {
-    public const PESAN_SUDAH_TERHUBUNG = 'Data arsip ini telah terhubung ke data riwayat pegawai. Silahkan hubungkan data arsip lain yang belum terhubung ke data riwayat.';
+    public const PESAN_SUDAH_TERHUBUNG = 'Data arsip ini telah terhubung ke data riwayat pegawai. Silakan hubungkan data arsip lain yang belum terhubung ke data riwayat.';
 
     public const TAG_MAKS = 255;
 

@@ -8,7 +8,7 @@ import { UiCard } from '@/shared/ui'
 
 const props = defineProps<{ title: string }>()
 
-const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: props.title }]
+const crumbs = [{ label: 'Beranda', to: { name: 'home' } }, { label: props.title }]
 </script>
 
 <template>

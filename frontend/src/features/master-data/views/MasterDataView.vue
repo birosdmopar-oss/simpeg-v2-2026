@@ -27,13 +27,14 @@
  * CTA "Tambah <label>": sebelum meta siap hanya placeholder (label belum diketahui), aktif begitu meta siap.
  */
 import { ArrowDown, ArrowUp, Pencil, Plus, Power, PowerOff, RotateCcw, Trash2 } from 'lucide-vue-next'
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { isApiError } from '@/lib/axios'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
+import { useIsDesktop } from '@/shared/composables/useIsDesktop'
 import { useStickyActionsShadow } from '@/shared/composables/useStickyActionsShadow'
 import {
   UiButton,
@@ -51,7 +52,7 @@ import MasterFormDialog from '../components/MasterFormDialog.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import { useCascadeOptions } from '../composables/useCascadeOptions'
 import { kelompokkanMaster } from '../masterGroups'
-import { ancestorChain, formatDerivedName, isManualOrder } from '../schemas/master.schema'
+import { ancestorChain, formatDerivedName, isManualOrder, KOLOM_TAMBAHAN } from '../schemas/master.schema'
 import { masterService } from '../services/master.service'
 import type { MasterFieldMeta, MasterMeta, MasterOption, MasterRow, MasterStatus } from '../types'
 
@@ -88,6 +89,19 @@ async function tampilkanMasterAktif(): Promise<void> {
   }
 }
 
+/**
+ * CR-388: menu berganti bentuk (tegak di lg, mendatar di layar sempit) saat lebar jendela berubah atau perangkat diputar, dan
+ * posisi gulirnya hilang; tampilkan lagi master aktifnya. Perubahan tinggi saja (bilah alamat HP) tidak menggeser menu.
+ */
+let lebarJendela = window.innerWidth
+function saatUbahUkuran(): void {
+  if (window.innerWidth === lebarJendela) return
+  lebarJendela = window.innerWidth
+  void tampilkanMasterAktif()
+}
+onMounted(() => window.addEventListener('resize', saatUbahUkuran))
+onBeforeUnmount(() => window.removeEventListener('resize', saatUbahUkuran))
+
 const items = ref<MasterRow[]>([])
 const total = ref(0)
 const page = ref(1)
@@ -108,9 +122,12 @@ const search = ref('')
 const statusFilter = ref<MasterStatus | ''>('')
 
 /** Header tabel menempel di atas area gulir tabel (CR-060); sel Aksi punya sticky kanan sendiri (z-30). */
+/** CR-395 (K-31): di bawah 1024 px kolom Status pindah ke depan, terlihat tanpa menggeser tabel; desktop urutannya tetap. */
+const isDesktop = useIsDesktop()
 const thSticky = 'sticky top-0 z-20 bg-slate-50'
 /** Sel header V5 (pola Akun CR-197). */
-const TH = 'whitespace-nowrap px-4 py-3 text-[0.75rem] font-semibold uppercase leading-5 tracking-[0.4px] text-v5-text-muted'
+const TOMBOL_IKUT_ISI = 'max-sm:h-auto max-sm:min-h-[2.375rem] max-sm:py-2'
+const TH = 'max-lg:whitespace-normal max-sm:!text-[0.6875rem] max-sm:!tracking-normal whitespace-nowrap px-4 py-3 text-[0.75rem] font-semibold uppercase leading-5 tracking-[0.4px] text-v5-text-muted'
 
 /** Filter status: kosong = Aktif & Tidak Aktif (tanpa Dihapus), lewat `clearable` UiSelect. */
 const STATUS_FILTER_OPTIONS = [
@@ -146,7 +163,7 @@ const { actionsShadow, updateActionsShadow } = useStickyActionsShadow(tableScrol
  */
 const deleteDescription = computed(() => {
   const base =
-    'Data tidak dihapus permanen: statusnya menjadi Dihapus sehingga hilang dari daftar dan dropdown, sementara data pegawai/riwayat yang sudah memakainya tetap utuh. Bisa dipulihkan lewat filter status Dihapus.'
+    'Data tidak dihapus permanen: statusnya menjadi Dihapus sehingga hilang dari daftar dan pilihan isian, sementara data pegawai/riwayat yang sudah memakainya tetap utuh. Bisa dipulihkan lewat filter status Dihapus.'
   const current = meta.value
   const key = current?.key ?? ''
   const children = metas.value.filter((m) => m.parent?.entity === key).map((m) => m.label)
@@ -154,12 +171,12 @@ const deleteDescription = computed(() => {
   if (key.startsWith('faq-')) {
     return `${base} Status ${children.join(', ')} di bawahnya tidak ikut diubah, tetapi ikut tersembunyi dari halaman FAQ pegawai sampai entri ini dipulihkan.`
   }
-  // CR-009: master turunan ber-status_chain (di level mana pun) ikut tersembunyi dari dropdown selama entri ini tidak aktif.
+  // CR-009: master turunan ber-status_chain (di level mana pun) ikut tersembunyi dari pilihan isian selama entri ini tidak aktif.
   const chained = metas.value
     .filter((m) => m.status_chain && ancestorChain(m, metas.value).some((a) => a.key === key))
     .map((m) => m.label)
   if (chained.length > 0) {
-    return `${base} Status ${chained.join(', ')} di bawahnya tidak ikut diubah, tetapi ikut tersembunyi dari dropdown sampai entri ini dipulihkan.`
+    return `${base} Status ${chained.join(', ')} di bawahnya tidak ikut diubah, tetapi ikut tersembunyi dari pilihan isian sampai entri ini dipulihkan.`
   }
   return `${base} Status data turunan tidak ikut diubah.`
 })
@@ -253,13 +270,20 @@ function nameOf(row: MasterRow): string {
   return meta.value.name_required === false ? formatDerivedName(name) : name
 }
 
+const kolomTambahan = computed(() => KOLOM_TAMBAHAN[activeKey.value] ?? [])
+
+function nilaiTambahan(row: MasterRow, kolom: (typeof kolomTambahan.value)[number]): string {
+  const v = String(row[kolom.key] ?? '')
+  return (kolom.format ? kolom.format(v) : v) || '—'
+}
+
 async function loadMeta(): Promise<void> {
   metaError.value = ''
   metaLoading.value = true
   try {
     metas.value = await masterService.meta()
     const requested = typeof route.params.entity === 'string' ? route.params.entity : ''
-    activeKey.value = metas.value.some((m) => m.key === requested) ? requested : (metas.value[0]?.key ?? '')
+    activeKey.value = metas.value.some((m) => m.key === requested) ? requested : (grupMaster.value[0]?.items[0]?.key ?? '')
   } catch (err) {
     metaError.value = isApiError(err) ? err.message : 'Gagal memuat daftar master.'
     metaErrorType.value = tipeStateGalat(err)
@@ -438,7 +462,7 @@ async function toggleStatus(row: MasterRow, active: boolean): Promise<void> {
   try {
     const updated = await masterService.setStatus(meta.value.key, idOf(row), active ? '1' : '2')
     row.status = updated.status
-    toast.success(active ? `"${nameOf(row)}" diaktifkan dan kembali muncul di dropdown.` : `"${nameOf(row)}" dinonaktifkan dan tidak lagi muncul di dropdown.`)
+    toast.success(active ? `"${nameOf(row)}" diaktifkan dan kembali muncul di pilihan isian.` : `"${nameOf(row)}" dinonaktifkan dan tidak lagi muncul di pilihan isian.`)
   } catch (err) {
     toast.error(isApiError(err) ? err.message : 'Gagal mengubah status.')
   } finally {
@@ -584,10 +608,11 @@ onMounted(() => {
         >
           Master Data
         </h1>
-        <p class="mt-0.5 text-[0.8125rem] leading-5 text-v5-text-secondary">Referensi yang dipakai dropdown seluruh modul. Hanya Super Admin.</p>
+        <p class="mt-0.5 text-[0.8125rem] leading-5 text-v5-text-secondary">Referensi yang dipakai sebagai pilihan isian di seluruh modul. Hanya Super Admin.</p>
       </template>
       <template v-if="meta || metaLoading" #actions>
-        <UiButton v-if="meta" variant="accent" class="muncul" data-testid="master-add" @click="openCreate"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah {{ meta.label }}</UiButton>
+        <!-- CR-395 (U-64): nama master yang panjang turun baris di HP; tinggi tombol mengikuti tulisan. -->
+        <UiButton v-if="meta" :class="['muncul', TOMBOL_IKUT_ISI]" data-testid="master-add" @click="openCreate"><Plus class="h-4 w-4 shrink-0" aria-hidden="true" /> Tambah {{ meta.label }}</UiButton>
         <!-- CR-200 (B1): tempat CTA selama meta dimuat (label master belum diketahui) supaya header tidak bergeser. -->
         <span v-else class="block h-10 w-40 rounded-full bg-[rgb(15_23_42/0.12)] motion-safe:animate-pulse" aria-hidden="true" data-testid="master-add-placeholder" />
       </template>
@@ -629,7 +654,7 @@ onMounted(() => {
           >
             <p
               :id="`master-grup-${grup.key}`"
-              class="whitespace-nowrap px-2 text-[0.6875rem] font-semibold uppercase leading-4 tracking-[0.88px] text-v5-text-muted lg:px-3 lg:pb-1"
+              class="whitespace-nowrap px-2 text-[0.6875rem] font-semibold uppercase leading-4 tracking-[0.88px] text-v5-text-muted lg:whitespace-normal lg:break-words lg:px-3 lg:pb-1"
             >
               {{ grup.label }}
             </p>
@@ -727,7 +752,7 @@ onMounted(() => {
             </UiStateMessage>
             <UiStateMessage v-else type="no-data">
               <template #actions>
-                <UiButton variant="accent" data-testid="master-empty-add" @click="tambahDariStateKosong"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah {{ meta.label }}</UiButton>
+                <UiButton :class="TOMBOL_IKUT_ISI" data-testid="master-empty-add" @click="tambahDariStateKosong"><Plus class="h-4 w-4 shrink-0" aria-hidden="true" /> Tambah {{ meta.label }}</UiButton>
               </template>
             </UiStateMessage>
           </div>
@@ -738,14 +763,16 @@ onMounted(() => {
             data-testid="master-table-scroll"
             @scroll.passive="updateActionsShadow"
           >
-            <table class="min-w-full text-[0.875rem] leading-5">
+            <table class="tabel-rapat min-w-full text-[0.875rem] leading-5">
               <thead class="text-left" data-testid="master-thead">
                 <tr class="border-b border-v5-border-subtle">
                   <th v-if="meta.has_order" :class="[thSticky, TH, 'w-16']">Urutan</th>
                   <th :class="[thSticky, TH]">Kode</th>
                   <th :class="[thSticky, TH]">{{ meta.name_label }}</th>
+                  <th v-if="!isDesktop" :class="[thSticky, TH]">Status</th>
                   <th v-if="meta.parent" :class="[thSticky, TH]">{{ metas.find((m) => m.key === meta?.parent?.entity)?.label ?? 'Induk' }}</th>
-                  <th :class="[thSticky, TH]">Status</th>
+                  <th v-for="k in kolomTambahan" :key="k.key" :class="[thSticky, TH]">{{ k.label }}</th>
+                  <th v-if="isDesktop" :class="[thSticky, TH]">Status</th>
                   <th
                     :class="[TH, 'sticky right-0 top-0 z-30 bg-slate-50 text-right', { 'shadow-sticky-end': actionsShadow }]"
                     data-testid="master-col-actions"
@@ -759,8 +786,10 @@ onMounted(() => {
                   <td v-if="meta.has_order" class="px-4 py-4 text-v5-text-secondary">{{ row.order }}</td>
                   <td class="whitespace-nowrap px-4 py-4 font-mono text-[0.8125rem] text-v5-text-secondary">{{ idOf(row) }}</td>
                   <td class="px-4 py-4 font-medium text-v5-text">{{ nameOf(row) }}</td>
+                  <td v-if="!isDesktop" class="px-4 py-4"><StatusBadge :status="row.status ?? '1'" /></td>
                   <td v-if="meta.parent" class="px-4 py-4 text-v5-text-secondary">{{ row.parent_nama ?? '—' }}</td>
-                  <td class="px-4 py-4">
+                  <td v-for="k in kolomTambahan" :key="k.key" class="max-w-xs break-words px-4 py-4 text-v5-text-secondary" :data-kolom="k.key">{{ nilaiTambahan(row, k) }}</td>
+                  <td v-if="isDesktop" class="px-4 py-4">
                     <StatusBadge :status="row.status ?? '1'" />
                   </td>
                   <td class="sticky right-0 z-10 bg-white px-4 py-4 text-right group-hover:bg-slate-50" :class="{ 'shadow-sticky-end': actionsShadow }">

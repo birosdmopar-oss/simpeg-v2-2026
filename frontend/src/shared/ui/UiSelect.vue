@@ -23,6 +23,7 @@ import { PopoverAnchor, PopoverContent, PopoverPortal, PopoverRoot } from 'radix
 import { computed, nextTick, onBeforeUnmount, ref, useAttrs, useId, watch } from 'vue'
 
 import { hasWidthClass } from './widthClass'
+import { useTandaiIsian } from './dialogTutup'
 
 export type SelectOption = { value: string | number; label: string; disabled?: boolean }
 
@@ -71,6 +72,8 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{ 'update:modelValue': [value: string]; blur: [] }>()
+// CR-295: perubahan oleh pengguna menandai formulir modal "terisi/diubah" (tanpa peristiwa asli yang bisa ditangkap).
+const tandaiIsian = useTandaiIsian()
 
 /** `w-full` hanya bila pemanggil tidak memberi kelas lebar (mis. `w-52` di baris filter), CR-060. */
 const attrs = useAttrs()
@@ -105,7 +108,7 @@ const tone = computed(() => {
   // Field terkunci tetap menampilkan pesan error berwarna merah (mis. dropdown induk belum dipilih saat form dikirim).
   // CR-195: warna field V5 (label tetap gelap saat galat; galat ditandai border + helper berikon).
   if (props.disabled) {
-    return { border: 'border-v5-border', label: 'text-v5-text-disabled', help: props.state === 'error' ? 'text-danger' : 'text-v5-text-disabled' }
+    return { border: props.state === 'error' ? 'border-danger' : 'border-v5-border', label: 'text-v5-text-disabled', help: props.state === 'error' ? 'text-danger' : 'text-v5-text-disabled' }
   }
   if (props.state === 'error') return { border: 'border-danger', label: 'text-v5-text', help: 'text-danger' }
   if (props.state === 'success') return { border: 'border-success', label: 'text-v5-text', help: 'text-success-strong' }
@@ -159,7 +162,10 @@ function closeList(refocus = false): void {
 
 function choose(item: Item | undefined): void {
   if (!item || item.disabled) return
-  if (item.value !== current.value) emit('update:modelValue', item.value)
+  if (item.value !== current.value) {
+    tandaiIsian()
+    emit('update:modelValue', item.value)
+  }
   closeList(true)
 }
 
@@ -402,7 +408,7 @@ const displayText = computed(() => (selected.value ? selected.value.label : ''))
               @mousemove="!item.disabled && (active = index)"
               @click="choose(item)"
             >
-              <span class="truncate">{{ item.label }}</span>
+              <span class="min-w-0 break-words">{{ item.label }}</span>
               <Check v-if="!item.clear && item.value === current" class="h-4 w-4 shrink-0 text-brand-tertiary" aria-hidden="true" />
             </li>
             <li v-if="items.length === 0" class="px-3 py-2 text-slate-400" role="presentation">Tidak ada pilihan.</li>

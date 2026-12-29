@@ -10,11 +10,13 @@ use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Libraries\Auth\AuthContext;
 use App\Libraries\Kepegawaian\Lampiran\ValidasiBerkas;
+use App\Libraries\Layanan\Studi\AturanStudi;
 use App\Libraries\Layanan\Studi\BerkasStudi;
 use App\Libraries\Layanan\Studi\StatusStudi;
 use App\Libraries\Layanan\Studi\ValidasiStudi;
 use App\Libraries\ListQuery;
 use App\Models\Kepegawaian\DocumentAttachmentModel;
+use CodeIgniter\Database\BaseBuilder;
 use CodeIgniter\HTTP\Files\UploadedFile;
 
 /**
@@ -65,6 +67,26 @@ abstract class StudiPengajuanService extends LayananStudi
     abstract protected function efekFinalSetuju(AuthContext $auth, array $row): void;
 
     /**
+     * Isi baris yang sudah disetujui berubah lewat ubah() (CR-362; IB: surat dibuat ulang) — di dalam transaksi.
+     *
+     * @param array<string, mixed> $row baris sesudah update
+     */
+    protected function sesudahUbahFinal(array $row): void
+    {
+    }
+
+    /**
+     * @param array<string, mixed> $lama
+     * @param array<string, mixed> $baru
+     */
+    private function isiBerubah(array $lama, array $baru): bool
+    {
+        $abaikan = ['updated_at' => 0, 'updated_by' => 0];
+
+        return array_diff_key($lama, $abaikan) != array_diff_key($baru, $abaikan);
+    }
+
+    /**
      * Pembersihan sebelum hapus fisik (anak, berkas, efek balik) — di dalam transaksi.
      *
      * @param array<string, mixed> $row
@@ -99,7 +121,7 @@ abstract class StudiPengajuanService extends LayananStudi
         $query   = ListQuery::from($filter, ['mode', 'status', 'search', 'page', 'per_page']);
         $page    = $query->page();
         $perPage = $query->perPage(self::PER_PAGE_DEFAULT, self::PER_PAGE_MAX);
-        $admin   = in_array($auth->role(), [Role::SUPER_ADMIN, Role::ADMIN_SATKER], true);
+        $admin   = $auth->role() === Role::SUPER_ADMIN;
         $mode    = $query->filled('mode') ? $query->string('mode') : ($admin ? 'admin' : 'saya');
         $isPic   = $this->adalahPic($auth);
 
@@ -113,8 +135,8 @@ abstract class StudiPengajuanService extends LayananStudi
 
         match ($mode) {
             'saya'  => $builder->where("{$t}.nip", (string) $auth->nip() !== '' ? (string) $auth->nip() : '__tanpa_nip__'),
-            'pic'   => $isPic ? $builder->where("{$t}.status", StatusStudi::PENGAJUAN) : throw new ForbiddenException("Anda bukan PIC {$this->namaKecil()} aktif."),
-            default => $admin ? ($auth->role() === Role::ADMIN_SATKER ? $this->scope()->terapkanKeQuery($builder, $auth, "{$t}.nip") : null) : throw new ForbiddenException('Mode admin hanya untuk Super Admin dan Admin Satker.'),
+            'pic'   => $isPic ? $this->terapkanAntreanPic($builder) : throw new ForbiddenException("Anda bukan PIC {$this->namaKecil()} aktif."),
+            default => $admin ? null : throw new ForbiddenException('Mode admin hanya untuk Super Admin.'),
         };
 
         if ($query->filled('status')) {
@@ -148,7 +170,29 @@ abstract class StudiPengajuanService extends LayananStudi
     }
 
     /**
-     * Opsi form: jenjang (`status = 1`, id > batas), `up` bawaan, snapshot pemohon (`nip` hanya role 1/3), `can_create`, `adalah_pic`.
+     * CR-311: jumlah antrean PIC (badge Butuh Approval) — sama dengan `total` {@see daftar()} `mode=pic` tanpa filter, hanya
+     * COUNT; bukan PIC aktif = 0 (daftar mode pic = 403).
+     */
+    public function jumlahAntreanPic(AuthContext $auth): int
+    {
+        if (! $this->adalahPic($auth)) {
+            return 0;
+        }
+
+        $b = $this->koneksi()->table($this->tabel());
+        $this->terapkanAntreanPic($b);
+
+        return $b->countAllResults();
+    }
+
+    /** Antrean PIC = status Pengajuan (satu sumber untuk daftar & badge). */
+    private function terapkanAntreanPic(BaseBuilder $b): BaseBuilder
+    {
+        return $b->where($this->tabel() . '.status', StatusStudi::PENGAJUAN);
+    }
+
+    /**
+     * Opsi form: jenjang (`status = 1`, id > batas), `up` bawaan, snapshot pemohon (`nip` hanya role 1), `can_create`, `adalah_pic`.
      *
      * @return array<string, mixed>
      */
@@ -168,7 +212,7 @@ abstract class StudiPengajuanService extends LayananStudi
             'pegawai'            => $target !== null ? ['nip' => $target] + $this->snapshotPegawai($target) : null,
             'slot_berkas'        => BerkasStudi::slot($this->jenis()),
             'berkas_wajib'       => ! ($this->role1BebasBerkas() && $auth->role() === Role::SUPER_ADMIN),
-            'can_create'         => $this->bolehMengajukan($auth),
+            'can_create'         => $this->bolehMengajukan($auth) && ($target === null || self::pns($this->pegawai($target))),
             // Penanda tampilan (FE menyembunyikan tab Perlu Persetujuan); hak proses tetap ditegakkan service.
             'adalah_pic' => $this->adalahPic($auth),
         ];
@@ -279,6 +323,8 @@ abstract class StudiPengajuanService extends LayananStudi
                 $this->notifikasiKeputusan($auth, $baru);
             } elseif ((int) $baru['status'] === StatusStudi::PENGAJUAN) {
                 $this->notifikasiPic($auth, $baru, false);
+            } elseif ((int) $baru['status'] === StatusStudi::DISETUJUI && $this->isiBerubah($row, $baru)) {
+                $this->sesudahUbahFinal($baru);
             }
         });
 
@@ -334,20 +380,25 @@ abstract class StudiPengajuanService extends LayananStudi
 
     // ------------------------------------------------------------------------------------------------------------
 
+    /** CR-404: Super Admin, atau pegawai PNS untuk dirinya sendiri. */
     public function bolehMengajukan(AuthContext $auth): bool
     {
-        return in_array($auth->role(), [Role::SUPER_ADMIN, Role::ADMIN_SATKER, ...$this->rolePengaju()], true);
+        if ($auth->role() === Role::SUPER_ADMIN) {
+            return true;
+        }
+
+        return in_array($auth->role(), $this->rolePengaju(), true) && self::pns($this->pegawai((string) $auth->nip()));
     }
 
     /**
-     * NIP sasaran pengajuan/opsi: role 1 & 3 memakai `nip` isian (3: dalam lingkup ubah, `$wajib` → 422 bila kosong);
-     * role pengaju = NIP sendiri (isian `nip` diabaikan). Role lain → null.
+     * NIP sasaran pengajuan/opsi: role 1 memakai `nip` isian (`$wajib` → 422 bila kosong atau bukan PNS); role pengaju = NIP
+     * sendiri (isian `nip` diabaikan), saat mengajukan harus PNS. Role lain → null.
      */
     protected function nipTarget(AuthContext $auth, ?string $nip, bool $wajib): ?string
     {
         $role = $auth->role();
 
-        if ($role === Role::SUPER_ADMIN || $role === Role::ADMIN_SATKER) {
+        if ($role === Role::SUPER_ADMIN) {
             if ($nip === null || $nip === '') {
                 if ($wajib) {
                     throw ValidationException::forField('nip', 'Pegawai wajib dipilih.');
@@ -358,21 +409,24 @@ abstract class StudiPengajuanService extends LayananStudi
 
             $pegawai = $this->pegawai($nip);
 
-            if ($role === Role::ADMIN_SATKER && ($pegawai === null || ! $this->scope()->bolehUbah($auth, $nip))) {
-                throw new ForbiddenException('Pegawai di luar lingkup Anda.');
-            }
-
             if ($pegawai === null) {
                 throw ValidationException::forField('nip', 'Pegawai tidak ditemukan.');
             }
 
-            $this->periksaPegawaiAdmin($auth, $pegawai);
+            // Opsi tetap terbuka untuk pengajuan lama milik non-PNS (form ubah); `can_create` yang menutup pengajuan baru.
+            if ($wajib) {
+                $this->wajibPns($pegawai);
+            }
 
             return $nip;
         }
 
         if (in_array($role, $this->rolePengaju(), true)) {
             $sendiri = (string) $auth->nip();
+
+            if ($wajib && $sendiri !== '') {
+                $this->wajibPns($this->pegawai($sendiri));
+            }
 
             return $sendiri !== '' ? $sendiri : null;
         }
@@ -381,12 +435,23 @@ abstract class StudiPengajuanService extends LayananStudi
     }
 
     /**
-     * Syarat pegawai untuk input admin (TB role 1: PNS, §5.2). Bawaan tanpa syarat.
+     * CR-404 (putusan Horii 28-12): Tugas Belajar dan Izin Belajar hanya untuk PNS.
      *
-     * @param array<string, mixed> $pegawai
+     * @param array<string, mixed>|null $pegawai
      */
-    protected function periksaPegawaiAdmin(AuthContext $auth, array $pegawai): void
+    private function wajibPns(?array $pegawai): void
     {
+        if (! self::pns($pegawai)) {
+            throw ValidationException::forField('nip', "{$this->judulNama()} hanya untuk Pegawai Negeri Sipil.");
+        }
+    }
+
+    /**
+     * @param array<string, mixed>|null $pegawai
+     */
+    private static function pns(?array $pegawai): bool
+    {
+        return (int) ($pegawai['id_jenis_pegawai'] ?? 0) === self::JENIS_PEGAWAI_PNS;
     }
 
     /**
@@ -427,6 +492,11 @@ abstract class StudiPengajuanService extends LayananStudi
         $aturan = $this->aturan();
         $hasil  = ValidasiStudi::periksa($this->jenis(), $data, $kirim, $aturan);
         $errors = $hasil['errors'];
+
+        // CR-362: TB yang tetap Disetujui tidak boleh kehilangan data SK walau `status` tidak dikirim.
+        if ($kirim === null && $status === StatusStudi::DISETUJUI && $this->jenis() === AturanStudi::JENIS_TB) {
+            $errors += ValidasiStudi::periksaSk($data + $baris);
+        }
 
         $jenjang = null;
 

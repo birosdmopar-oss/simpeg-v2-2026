@@ -5,12 +5,13 @@
  * bulan yang sama (semua status kecuali dihapus). Penentuan bawahan oleh server.
  */
 import { Eye } from 'lucide-vue-next'
+import { labelBulan } from '@/features/presensi/formatLaporan'
 import { formatTanggalIndonesia as tgl } from '@/shared/utils/dateTime'
 import { ref, watch } from 'vue'
 
 import { UiBadge, UiButton, UiIconButton, UiNotice, UiTextField, UiTableSkeleton } from '@/shared/ui'
 
-import { describeApiError } from '../services/apiErrors'
+import { pesanGalatPermintaan } from '../services/apiErrors'
 import { lkhService } from '../services/lkh.service'
 import type { LkhRekap, LkhRekapBawahan, LkhRekapItem, StatusLkh } from '../types'
 
@@ -24,7 +25,8 @@ const STATUS: Record<StatusLkh, { label: string; tone: 'warning' | 'success' | '
 const bulan = ref('')
 const rekap = ref<LkhRekap | null>(null)
 const detail = ref<LkhRekapBawahan | null>(null)
-const memuat = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const memuat = ref(true)
 const galat = ref('')
 let token = 0
 
@@ -41,7 +43,7 @@ async function muat(): Promise<void> {
   } catch (e) {
     if (saya !== token) return
     rekap.value = null
-    galat.value = describeApiError(e).message
+    galat.value = pesanGalatPermintaan(e)
   } finally {
     if (saya === token) memuat.value = false
   }
@@ -59,7 +61,7 @@ async function lihat(row: LkhRekapItem): Promise<void> {
   try {
     detail.value = await lkhService.rekapBawahan(row.nip, bulan.value || undefined)
   } catch (e) {
-    galat.value = describeApiError(e).message
+    galat.value = pesanGalatPermintaan(e)
   }
 }
 </script>
@@ -88,8 +90,8 @@ async function lihat(row: LkhRekapItem): Promise<void> {
           <tr v-if="memuat && !rekap">
             <td colspan="7" class="p-0"><UiTableSkeleton :rows="6" :cols="7" /></td>
           </tr>
-          <tr v-else-if="!rekap || rekap.items.length === 0">
-            <td colspan="7" class="px-4 py-10 text-center text-body2 text-slate-500" data-testid="lkh-rekap-empty">Tidak ada bawahan langsung.</td>
+          <tr v-else-if="rekap && rekap.items.length === 0">
+            <td colspan="7" class="p-0" data-testid="lkh-rekap-empty"><div class="isi-kosong px-4 py-10 text-center text-body2 text-slate-500">Tidak ada bawahan langsung.</div></td>
           </tr>
           <tr v-for="row in rekap?.items ?? []" v-else :key="row.nip" :data-testid="`lkh-rekap-row-${row.nip}`">
             <td class="px-4 py-3">
@@ -113,7 +115,7 @@ async function lihat(row: LkhRekapItem): Promise<void> {
       <div class="mb-3 flex items-start justify-between gap-3">
         <div>
           <h3 class="text-h6 text-slate-900">LKH {{ detail.pegawai.nama }}</h3>
-          <p class="text-body2 text-slate-500">{{ detail.pegawai.nip }} · bulan {{ detail.bulan }}</p>
+          <p class="text-body2 text-slate-500">{{ detail.pegawai.nip }} · bulan {{ labelBulan(detail.bulan) }}</p>
         </div>
         <UiButton variant="secondary" appearance="soft" @click="detail = null">Tutup</UiButton>
       </div>

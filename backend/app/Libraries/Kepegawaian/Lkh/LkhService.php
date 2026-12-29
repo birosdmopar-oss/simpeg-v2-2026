@@ -20,8 +20,11 @@ use App\Libraries\Pdf\Pdf;
 use App\Libraries\Waktu\StempelUtc;
 use App\Models\Kepegawaian\LkhModel;
 use CodeIgniter\Database\BaseConnection;
+use CodeIgniter\Database\ResultInterface;
 use CodeIgniter\I18n\Time;
 use DateTimeImmutable;
+use RuntimeException;
+use Throwable;
 
 /**
  * B-12b Laporan Kerja Harian (WS-2 M5 MAKE-013) — service di luar engine, tabel `riwayat_lckh`.
@@ -62,6 +65,17 @@ final class LkhService implements LkhServiceInterface
     public const REVISI    = 3;
     public const DIHAPUS   = 10;
 
+    /**
+     * Predikat positif (CR-328): domain `status` dikunci CHECK `chk_riwayat_lckh_status` = {0,1,2,3,10}, sehingga
+     * `status != 10` ≡ IN (0,1,2,3) dan `NOT IN (2,10)` ≡ IN (0,1,3). Bentuk IN memakai indeks DBV-039
+     * (nip|nip_atasan, status, tgl_laporan) untuk rentang tanggal.
+     */
+    private const STATUS_TAMPIL       = [self::MENUNGGU, self::DISETUJUI, self::DITOLAK, self::REVISI];
+    private const STATUS_AKTIF_DAFTAR = [self::MENUNGGU, self::DISETUJUI, self::REVISI];
+
+    /** Kolom daftar: tanpa MEDIUMTEXT yang tak dipakai respons daftar (output, jumlah_diselesaikan, jam_*). */
+    private const KOLOM_DAFTAR = 'id_riwayat_lckh, nip, nama, unit, satker, tgl_laporan, nip_atasan, nama_atasan, status, catatan, kegiatan';
+
     /** @var list<int> */
     public const ROLE_LKH = [Role::SUPER_ADMIN, Role::PEGAWAI, Role::ADMIN_SATKER, Role::PTT, Role::PPPK];
 
@@ -80,6 +94,8 @@ final class LkhService implements LkhServiceInterface
         4 => [],
     ];
 
+    public const PESAN_BERUBAH = 'Laporan ini baru saja berubah. Muat ulang halaman, lalu periksa kembali sebelum melanjutkan.';
+
     public function __construct(
         private readonly ?BaseConnection $db = null,
         private readonly ?PegawaiScopeInterface $scope = null,
@@ -93,13 +109,15 @@ final class LkhService implements LkhServiceInterface
         $nip              = $this->nipSasaran($auth, $filter['nip'] ?? null, false);
         [$page, $perPage] = $this->halaman(ListQuery::from($filter, ['page', 'per_page']));
 
-        $builder = $this->db()->table('riwayat_lckh')->where('nip', $nip)->whereNotIn('status', [self::DITOLAK, self::DIHAPUS]);
+        $builder = $this->db()->table('riwayat_lckh')->where('nip', $nip)->whereIn('status', self::STATUS_TAMPIL);
         $total   = $builder->countAllResults(false);
-        // Legacy list(): Revisi lalu Menunggu (tanggal naik), lalu Disetujui (tanggal turun).
+        $builder->select(self::KOLOM_DAFTAR);
+        // Legacy list(): Revisi lalu Menunggu (tanggal naik), lalu Disetujui (tanggal turun). [V2] CR-384 (keputusan Horii
+        // 25-12-2026): Ditolak ikut tampil bersama Disetujui, hanya baca, supaya pegawai bisa membaca alasannya.
         $rows = $builder
             ->orderBy('CASE status WHEN 3 THEN 0 WHEN 0 THEN 1 ELSE 2 END', 'ASC', false)
-            ->orderBy('CASE WHEN status = 1 THEN NULL ELSE tgl_laporan END', 'ASC', false)
-            ->orderBy('tgl_laporan', 'DESC')
+            ->orderBy('CASE WHEN status IN (1, 2) THEN NULL ELSE tgl_laporan END', 'ASC', false)
+            ->orderBy('tgl_laporan', 'DESC')->orderBy('id_riwayat_lckh', 'DESC')
             ->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
 
         return [
@@ -117,13 +135,15 @@ final class LkhService implements LkhServiceInterface
         $query            = ListQuery::from($filter, ['page', 'per_page', 'search', 'status']);
         [$page, $perPage] = $this->halaman($query);
 
-        $builder = $this->db()->table('riwayat_lckh')->where('nip_atasan', $nipSaya === '' ? '-' : $nipSaya)->where('status !=', self::DIHAPUS);
+        $builder = $this->db()->table('riwayat_lckh')->where('nip_atasan', $nipSaya === '' ? '-' : $nipSaya);
         // Jebakan (dijaga CR-184): `status` TIDAK dikirim = Menunggu (antrean legacy), sedangkan `status=` kosong = semua.
         // ListQuery::string() menyamakan keduanya, jadi keberadaan key dibaca dari $filter mentah. Nilai di luar 0..3 = semua (tanpa 422).
         $status = array_key_exists('status', $filter) ? $query->string('status') : (string) self::MENUNGGU;
 
         if (in_array($status, ['0', '1', '2', '3'], true)) {
             $builder->where('status', (int) $status);
+        } else {
+            $builder->whereIn('status', self::STATUS_TAMPIL);
         }
 
         foreach (['ds' => '>=', 'de' => '<='] as $k => $op) {
@@ -139,12 +159,24 @@ final class LkhService implements LkhServiceInterface
         }
 
         $total = $builder->countAllResults(false);
-        $rows  = $builder->orderBy('tgl_laporan', 'ASC')->orderBy('id_riwayat_lckh', 'ASC')->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
+        $rows  = $builder->select(self::KOLOM_DAFTAR)->orderBy('tgl_laporan', 'ASC')->orderBy('id_riwayat_lckh', 'ASC')->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
 
         return [
             'items' => array_map(fn (array $r): array => $this->bentuk($r, $auth), $rows),
             'meta'  => ['page' => $page, 'per_page' => $perPage, 'total' => $total],
         ];
+    }
+
+    /**
+     * CR-311: jumlah antrean verifikasi Menunggu milik atasan ini untuk badge Butuh Approval — kondisi sama dengan
+     * {@see verifikasi()} tanpa filter (`status` tidak dikirim = Menunggu), hanya COUNT.
+     */
+    public function jumlahVerifikasiMenunggu(AuthContext $auth): int
+    {
+        $this->wajibRole($auth);
+        $nipSaya = (string) $auth->nip();
+
+        return $this->db()->table('riwayat_lckh')->where('nip_atasan', $nipSaya === '' ? '-' : $nipSaya)->where('status', self::MENUNGGU)->countAllResults();
     }
 
     public function opsi(AuthContext $auth, ?string $nip = null): array
@@ -179,7 +211,7 @@ final class LkhService implements LkhServiceInterface
             ->where('p.nip', $nip)->get()->getRowArray();
 
         if ($pegawai === null || $pegawai['ada_jabatan'] === null) {
-            throw ValidationException::forField('nip', 'Data unit dan satker pegawai tidak terdaftar didalam sistem, silahkan periksa riwayat jabatan anda.');
+            throw ValidationException::forField('nip', 'Data unit dan satker pegawai tidak terdaftar di dalam sistem, silakan periksa riwayat jabatan anda.');
         }
 
         $atasan = $this->atasanManual($auth, $data) ?? $this->atasan()->untuk($nip);
@@ -237,8 +269,7 @@ final class LkhService implements LkhServiceInterface
             $param['status'] = self::MENUNGGU;
         }
 
-        $model = new LkhModel($this->db());
-        $model->withActor($auth, static fn () => $model->update($id, $param));
+        $this->simpanTerkunci($auth, $lama, $param);
 
         // F6-13 (Fase 6 MAKE-066): perubahan yang kembali menunggu → push web ke atasan [K `L_lkh.php:540-543`].
         if (($param['status'] ?? null) === self::MENUNGGU) {
@@ -261,8 +292,7 @@ final class LkhService implements LkhServiceInterface
 
         $this->wajibTerbuka($auth, $row, LkhAturan::batasHapus(TanggalBisnis::hariIni()), [self::MENUNGGU, self::DISETUJUI], 'menghapus', true);
 
-        $model = new LkhModel($this->db());
-        $model->withActor($auth, static fn () => $model->update($id, ['status' => self::DIHAPUS, 'updated_by' => $auth->idPengguna()]));
+        $this->simpanTerkunci($auth, $row, ['status' => self::DIHAPUS, 'updated_by' => $auth->idPengguna()]);
 
         return ['deleted' => true, 'id' => $id];
     }
@@ -294,14 +324,13 @@ final class LkhService implements LkhServiceInterface
             throw new ValidationException('Validasi gagal.', $errors);
         }
 
-        $model = new LkhModel($this->db());
-        $model->withActor($auth, static fn () => $model->update($id, [
+        $this->simpanTerkunci($auth, $row, [
             'status'      => $status,
             'catatan'     => $catatan === '' ? null : $catatan,
             'approved_by' => $auth->idPengguna(),
             'updated_by'  => $auth->idPengguna(),
             'show_notif'  => 1,
-        ]));
+        ]);
         // F6-13 (Fase 6 MAKE-066): hasil verifikasi → push web ke pegawai [K `L_lkh.php:1065-1067`].
         (new \App\Libraries\Push\AntrePushRiwayat())->antre(2, 'lkh', $id, [self::DISETUJUI => 'Disetujui', self::DITOLAK => 'Ditolak'][$status] ?? 'Butuh Revisi');
         // F6-13 (review MAKE-066 P1): push Android ke pegawai [K `L_lkh.php:1071-1140`].
@@ -389,7 +418,7 @@ final class LkhService implements LkhServiceInterface
         if ($bawahan !== []) {
             $rows = $this->db()->table('riwayat_lckh')->select('nip, status, COUNT(*) AS n', false)
                 ->whereIn('nip', array_keys($bawahan))->where('tgl_laporan >=', $awal)->where('tgl_laporan <=', $akhir)
-                ->where('status !=', self::DIHAPUS)->groupBy(['nip', 'status'])->get()->getResultArray();
+                ->whereIn('status', self::STATUS_TAMPIL)->groupBy(['nip', 'status'])->get()->getResultArray();
 
             foreach ($rows as $r) {
                 $jumlah[(string) $r['nip']][(int) $r['status']] = (int) $r['n'];
@@ -423,7 +452,7 @@ final class LkhService implements LkhServiceInterface
         }
 
         $rows = $this->db()->table('riwayat_lckh')->where('nip', $nip)->where('tgl_laporan >=', $awal)->where('tgl_laporan <=', $akhir)
-            ->where('status !=', self::DIHAPUS)->orderBy('tgl_laporan', 'ASC')->orderBy('id_riwayat_lckh', 'ASC')->get()->getResultArray();
+            ->whereIn('status', self::STATUS_TAMPIL)->select(self::KOLOM_DAFTAR)->orderBy('tgl_laporan', 'ASC')->orderBy('id_riwayat_lckh', 'ASC')->get()->getResultArray();
 
         return [
             'bulan'   => $bulan,
@@ -505,7 +534,7 @@ final class LkhService implements LkhServiceInterface
 
         // [V2] + pegawai yang LKH-nya pada rentang itu diajukan ke pemanggil.
         $lckh = array_column($db->table('riwayat_lckh')->distinct()->select('nip')->where('nip_atasan', $saya)
-            ->where('tgl_laporan >=', $awal)->where('tgl_laporan <=', $akhir)->where('status !=', self::DIHAPUS)
+            ->where('tgl_laporan >=', $awal)->where('tgl_laporan <=', $akhir)->whereIn('status', self::STATUS_TAMPIL)
             ->get()->getResultArray(), 'nip');
         $nip = array_values(array_unique(array_map('strval', [...$nip, ...$lckh])));
 
@@ -585,10 +614,10 @@ final class LkhService implements LkhServiceInterface
 
         if ($tanggal < $minimal || $tanggal > $hariIni) {
             throw ValidationException::forField('tgl_laporan', 'Periode tanggal laporan LKH yang diterima sistem adalah ' . TanggalBisnis::formatIndonesia($minimal)
-                . ' s/d ' . TanggalBisnis::formatIndonesia($hariIni) . '. Silahkan gunakan tanggal laporan yang valid.');
+                . ' s/d ' . TanggalBisnis::formatIndonesia($hariIni) . '. Silakan gunakan tanggal laporan yang valid.');
         }
 
-        $ada = $this->db()->table('riwayat_lckh')->where('nip', $nip)->where('tgl_laporan', $tanggal)->whereNotIn('status', [self::DITOLAK, self::DIHAPUS]);
+        $ada = $this->db()->table('riwayat_lckh')->where('nip', $nip)->where('tgl_laporan', $tanggal)->whereIn('status', self::STATUS_AKTIF_DAFTAR);
 
         if ($lama !== null) {
             $ada->where('id_riwayat_lckh !=', (int) $lama['id_riwayat_lckh']);
@@ -596,7 +625,7 @@ final class LkhService implements LkhServiceInterface
 
         if ($ada->countAllResults() > 0) {
             throw ValidationException::forField('tgl_laporan', 'Laporan kerja harian dengan tanggal ' . TanggalBisnis::formatIndonesia($tanggal)
-                . ' sudah terdaftar pada riwayat LKH pegawai. Silahkan gunakan tanggal laporan yang berbeda.');
+                . ' sudah terdaftar pada riwayat LKH pegawai. Silakan gunakan tanggal laporan yang berbeda.');
         }
 
         return $tanggal;
@@ -645,13 +674,18 @@ final class LkhService implements LkhServiceInterface
                 }
             }
 
+            // CR-355 (T-09): `JJ:MM` 24 jam, jadi perbandingan teks = perbandingan jam.
+            if (! isset($errors["kegiatan.{$i}"]) && $isi['jam_selesai'] < $isi['jam_mulai']) {
+                $errors["kegiatan.{$i}"] = ['Jam selesai tidak boleh sebelum jam mulai.'];
+            }
+
             foreach ($isi as $k => $v) {
                 $kolom[$k][] = $v;
             }
         }
 
         if ($errors === [] && $kolom['kegiatan'] === []) {
-            $errors['kegiatan'] = ['Silahkan isi minimal satu kegiatan.'];
+            $errors['kegiatan'] = ['Silakan isi minimal satu kegiatan.'];
         }
 
         if ($errors !== []) {
@@ -673,6 +707,11 @@ final class LkhService implements LkhServiceInterface
         // Legacy edit/delete: UL_PEGAWAI tidak bisa mengubah/menghapus LKH Disetujui.
         if (in_array($auth->role(), Role::UL_PEGAWAI, true) && (int) $row['status'] === self::DISETUJUI) {
             throw new ForbiddenException('Laporan kerja harian yang sudah disetujui tidak dapat diubah atau dihapus.');
+        }
+
+        // CR-384: Ditolak bersifat final. Tanggalnya boleh dipakai LKH baru, jadi mengaktifkannya lagi bisa membuat LKH ganda.
+        if ((int) $row['status'] === self::DITOLAK) {
+            throw new ForbiddenException('Laporan kerja harian yang ditolak tidak dapat diubah atau dihapus. Buat laporan baru untuk tanggal tersebut.');
         }
     }
 
@@ -717,6 +756,44 @@ final class LkhService implements LkhServiceInterface
     }
 
     /**
+     * CR-363: kunci baris dan pastikan isinya masih sama dengan yang diperiksa pemanggil, lalu simpan. Perubahan pegawai
+     * dan keputusan atasan yang bersamaan tidak saling menimpa.
+     *
+     * @param array<string, mixed> $dilihat baris yang sudah diperiksa
+     * @param array<string, mixed> $param
+     */
+    private function simpanTerkunci(AuthContext $auth, array $dilihat, array $param): void
+    {
+        $db = $this->db();
+        $id = (int) $dilihat['id_riwayat_lckh'];
+        $db->transBegin();
+
+        try {
+            $hasil = $db->query('SELECT * FROM ' . $db->prefixTable('riwayat_lckh') . ' WHERE id_riwayat_lckh = ? FOR UPDATE', [$id]);
+            $kini  = $hasil instanceof ResultInterface ? $hasil->getRowArray() : null;
+
+            if ($kini === null || array_intersect_key($dilihat, $kini) != $kini) {
+                throw ValidationException::forField('status', self::PESAN_BERUBAH);
+            }
+
+            $model = new LkhModel($db);
+            $model->withActor($auth, static fn () => $model->update($id, $param));
+
+            if ($db->transStatus() === false) {
+                throw new RuntimeException('Laporan kerja harian gagal disimpan.');
+            }
+
+            $db->transCommit();
+        } catch (Throwable $e) {
+            $db->transRollback();
+
+            throw $e;
+        } finally {
+            $db->resetTransStatus();
+        }
+    }
+
+    /**
      * @return array<string, mixed>|null
      */
     private function baris(int $id): ?array
@@ -733,7 +810,8 @@ final class LkhService implements LkhServiceInterface
     {
         $kolom = [];
 
-        foreach (self::KOLOM_KEGIATAN as $k) {
+        // Daftar (non-lengkap) hanya memuat `kegiatan` untuk menghitung `jumlah`; kolom lain tak dipilih (CR-328).
+        foreach ($lengkap ? self::KOLOM_KEGIATAN : ['kegiatan'] as $k) {
             $kolom[$k] = json_decode((string) ($r[$k] ?? '[]'), true);
             $kolom[$k] = is_array($kolom[$k]) ? array_values($kolom[$k]) : [];
         }
@@ -767,9 +845,9 @@ final class LkhService implements LkhServiceInterface
             'catatan'     => $r['catatan'],
             'jumlah'      => count($kegiatan),
             'aksi'        => [
-                'ubah' => $kelola && ! ($pegawai && $status === self::DISETUJUI)
+                'ubah' => $kelola && $status !== self::DITOLAK && ! ($pegawai && $status === self::DISETUJUI)
                     && ! ($r['tgl_laporan'] < LkhAturan::batasUbah($hariIni) && in_array($status, [0, 1, 3], true)),
-                'hapus' => $kelola && ! ($status === self::DISETUJUI && $auth->role() !== Role::SUPER_ADMIN)
+                'hapus' => $kelola && $status !== self::DITOLAK && ! ($status === self::DISETUJUI && $auth->role() !== Role::SUPER_ADMIN)
                     && ! ($r['tgl_laporan'] <= LkhAturan::batasHapus($hariIni) && in_array($status, [0, 1], true)),
                 'proses' => $saya !== '' && (string) $r['nip_atasan'] === $saya && $status === self::MENUNGGU,
             ],

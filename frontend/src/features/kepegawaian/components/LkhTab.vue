@@ -2,7 +2,7 @@
 /**
  * Tab LKH di Detail Pegawai (B-12b × B-20 penutup, pemilik WS-2, MAKE-014) — tab non-engine `lkh` dari descriptor
  * server (`PegawaiService::detail` → `LkhService::descriptorTab`: pemilik, role 1, role 3 dalam lingkup).
- * Data `GET lkh?nip=` (urut legacy Revisi → Menunggu → Disetujui), Tambah untuk pegawai itu (`can_create`), menu ⋮ per
+ * Data `GET lkh?nip=` (urut legacy Revisi → Menunggu → Disetujui/Ditolak), Tambah untuk pegawai itu (`can_create`), menu ⋮ per
  * baris dari `aksi` server: Edit → Unduh PDF (hanya Disetujui) → Hapus (ConfirmDialog). Verifikasi tetap di halaman
  * Verifikasi LKH (atasan langsung).
  */
@@ -13,9 +13,10 @@ import { onMounted, ref, watch } from 'vue'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
-import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiTableSkeleton } from '@/shared/ui'
+import { mundurBilaKosong } from '@/shared/composables/useMuatDaftar'
+import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiTableSkeleton, useToast } from '@/shared/ui'
 
-import { describeApiError } from '../services/apiErrors'
+import { describeApiError, pesanGalatPermintaan } from '../services/apiErrors'
 import { simpanBerkas } from '../services/berkasUnduhan'
 import { lkhService } from '../services/lkh.service'
 import type { LkhItem, LkhListResponse, LkhOpsi, RiwayatTabDescriptor, StatusLkh } from '../types'
@@ -35,8 +36,10 @@ const STATUS: Record<StatusLkh, { label: string; tone: 'warning' | 'success' | '
 const data = ref<LkhListResponse | null>(null)
 const opsi = ref<LkhOpsi | null>(null)
 const page = ref(1)
-const memuat = ref(false)
-const notice = ref<{ tone: 'danger' | 'success'; text: string } | null>(null)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const memuat = ref(true)
+const toast = useToast()
+const notice = ref<{ tone: 'danger'; text: string } | null>(null)
 const formOpen = ref(false)
 const editing = ref<LkhItem | null>(null)
 const hapusOpen = ref(false)
@@ -50,12 +53,13 @@ async function muat(): Promise<void> {
   try {
     const hasil = await lkhService.list({ page: page.value, per_page: PER_PAGE, nip: props.nip })
     if (saya !== token) return
+    if (mundurBilaKosong(page, { jumlah: hasil.items.length, total: hasil.meta.total, perPage: PER_PAGE })) return
     data.value = hasil
-    if (notice.value?.tone === 'danger') notice.value = null
+    if (notice.value) notice.value = null
   } catch (e) {
     if (saya !== token) return
     data.value = null
-    notice.value = { tone: 'danger', text: describeApiError(e).message }
+    notice.value = { tone: 'danger', text: pesanGalatPermintaan(e) }
   } finally {
     if (saya === token) memuat.value = false
   }
@@ -105,7 +109,7 @@ async function unduh(row: LkhItem): Promise<void> {
   try {
     simpanBerkas(await lkhService.pdf(row.id))
   } catch (e) {
-    notice.value = { tone: 'danger', text: describeApiError(e).message }
+    toast.error(describeApiError(e).message)
   } finally {
     busyId.value = null
   }
@@ -118,10 +122,10 @@ async function hapus(): Promise<void> {
   busyId.value = row.id
   try {
     await lkhService.remove(row.id)
-    notice.value = { tone: 'success', text: 'Laporan kerja harian dihapus.' }
+    toast.success('Laporan kerja harian dihapus.')
     await muat()
   } catch (e) {
-    notice.value = { tone: 'danger', text: describeApiError(e).message }
+    toast.error(describeApiError(e).message)
   } finally {
     busyId.value = null
     hapusRow.value = null
@@ -129,7 +133,7 @@ async function hapus(): Promise<void> {
 }
 
 function tersimpan(): void {
-  notice.value = { tone: 'success', text: 'Laporan kerja harian disimpan.' }
+  toast.success('Laporan kerja harian disimpan.')
   void muat()
 }
 
@@ -150,7 +154,7 @@ function tambah(): void {
     <UiNotice v-if="notice" :tone="notice.tone" class="mb-4" data-testid="lkh-tab-notice">{{ notice.text }}</UiNotice>
 
     <div class="scrollbar-slim overflow-x-auto">
-      <table class="w-full min-w-[40rem] border-collapse text-left text-body1" data-testid="lkh-tab-table">
+      <table class="tabel-hp w-full min-w-[40rem] border-collapse text-left text-body1" data-testid="lkh-tab-table">
         <thead>
           <tr class="border-b border-slate-200 text-body2 font-semibold text-slate-900">
             <th scope="col" class="px-4 py-3">Tanggal</th>
@@ -164,8 +168,8 @@ function tambah(): void {
           <tr v-if="memuat && !data">
             <td colspan="5" class="p-0"><UiTableSkeleton :rows="6" :cols="5" /></td>
           </tr>
-          <tr v-else-if="!data || data.items.length === 0">
-            <td colspan="5" class="px-4 py-10 text-center text-body2 text-slate-500" data-testid="lkh-tab-empty">Belum ada laporan kerja harian.</td>
+          <tr v-else-if="data && data.items.length === 0">
+            <td colspan="5" class="p-0" data-testid="lkh-tab-empty"><div class="isi-kosong px-4 py-10 text-center text-body2 text-slate-500">Belum ada laporan kerja harian.</div></td>
           </tr>
           <tr v-for="row in data?.items ?? []" v-else :key="row.id" :data-testid="`lkh-tab-row-${row.id}`">
             <td class="px-4 py-3 text-slate-700">{{ tgl(row.tgl_laporan) }}</td>
@@ -173,7 +177,7 @@ function tambah(): void {
               {{ row.jumlah }} kegiatan
               <span v-if="row.catatan" class="block text-caption text-slate-500">Catatan: {{ row.catatan }}</span>
             </td>
-            <td class="px-4 py-3 text-slate-700">{{ row.nama_atasan }}</td>
+            <td data-label="Atasan" class="px-4 py-3 text-slate-700">{{ row.nama_atasan }}</td>
             <td class="px-4 py-3"><UiBadge :tone="STATUS[row.status].tone">{{ STATUS[row.status].label }}</UiBadge></td>
             <td class="sticky right-0 bg-white px-4 py-3 text-right">
               <RowActionsMenu

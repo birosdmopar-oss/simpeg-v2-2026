@@ -48,9 +48,9 @@ final class CutiSingleEndNodeTest extends DatabaseTestCase
             $this->assertLessThanOrEqual(2, count($jalur['aksi']), 'maksimal 2 keputusan');
         }
 
-        // Dua langkah/atas nama dua tahap: setujui>setujui, setujui>tolak, setujui>tangguhkan, tolak, tangguhkan = 5 jalur;
-        // langkah tunggal dan eselon I: 3 jalur.
-        $this->assertCount(in_array($skenario, ['dua_langkah', 'atas_nama'], true) ? 5 : 3, $paths);
+        // Dua langkah: setujui>setujui, setujui>tolak, setujui>tangguhkan, tolak, tangguhkan = 5 jalur; langkah tunggal,
+        // eselon I, dan atas nama (CR-297: keputusan Super Admin langsung final): 3 jalur.
+        $this->assertCount($skenario === 'dua_langkah' ? 5 : 3, $paths);
     }
 
     /**

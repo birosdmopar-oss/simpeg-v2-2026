@@ -43,7 +43,7 @@ export const DOKUMEN_ROLES_JENIS: Readonly<Record<DokumenJenis, readonly RoleCod
 export const DOKUMEN_LABEL: Record<DokumenJenis, string> = {
   duk: 'DUK',
   nominatif: 'Nominatif',
-  kp: 'Daftar KP',
+  kp: 'Daftar Kenaikan Pangkat', // CR-397 (U-38): sama dengan menu
   pensiun: 'Proyeksi Pensiun',
   kgb: 'Daftar KGB',
   'tanda-jasa': 'Tanda Jasa',
@@ -103,7 +103,8 @@ export const BAPERJAKAT_TEKS_MAKS = 1000
 
 export type DokumenFormat = 'pdf' | 'xlsx'
 
-export type DokumenItem = { no: number } & Record<string, string | number>
+/** `boleh_drh` (CR-364): false = pegawai di luar lingkup, tombol Lihat DRH tidak ditampilkan. */
+export type DokumenItem = { no: number; boleh_drh?: boolean } & Record<string, string | number | boolean | undefined>
 
 /** `GET dokumen/{jenis}` → `data`. */
 export interface DokumenData {

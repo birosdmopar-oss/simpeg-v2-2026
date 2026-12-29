@@ -60,6 +60,16 @@ final class PetugasLayananCrudTest extends DatabaseTestCase
         parent::tearDown();
     }
 
+    public function testNamaLayananMemakaiIstilahBakuCr397(): void
+    {
+        $nama = array_column($this->json($this->sebagai($this->admin)->get('api/v1/layanan/jenis')), 'jenis_layanan');
+
+        $this->assertSame([], array_values(array_intersect($nama, ['KARPEG', 'KARISKARSU'])), 'kode legacy tidak tampil');
+        $this->assertContains('Kartu Pegawai', $nama);
+        $this->assertContains('Karis/Karsu', $nama);
+        $this->assertContains('Tugas Belajar', $nama);
+    }
+
     public function testRole1MenunjukPicDanTercatatAudit(): void
     {
         $res = $this->sebagai($this->admin)->withBodyFormat('json')->post('api/v1/layanan/petugas', ['id_jenis_layanan' => 3, 'nip' => $this->kandidat]);
@@ -114,6 +124,20 @@ final class PetugasLayananCrudTest extends DatabaseTestCase
         $this->tulis('post', '', ['id_jenis_layanan' => 3, 'nip' => $this->kandidat])->assertStatus(201);
         $this->harap($this->tulis('post', '', ['id_jenis_layanan' => 3, 'nip' => $this->kandidat]), 422, ['errors' => ['nip' => [PetugasLayananService::PESAN_DUPLIKAT]]]);
         $this->tulis('post', '', ['id_jenis_layanan' => 4, 'nip' => $this->kandidat])->assertStatus(201);
+    }
+
+    /** CR-404: akun Admin Satker tidak bisa memproses Tugas Belajar, Izin Belajar, dan PMK, jadi tidak bisa ditunjuk. */
+    public function testAkunAdminSatkerTidakBisaDitunjukUntukLayananStudi(): void
+    {
+        [$nip] = $this->aktorStudi(Role::ADMIN_SATKER, [], $this->satkerKepeg);
+
+        foreach ([PetugasLayananService::JENIS_TB, PetugasLayananService::JENIS_IB, PetugasLayananService::JENIS_PMK] as $jenis) {
+            $this->harap($this->tulis('post', '', ['id_jenis_layanan' => $jenis, 'nip' => $nip]), 422, ['errors' => ['nip' => [PetugasLayananService::PESAN_AKUN_ADMIN_SATKER]]]);
+        }
+
+        // Petugas lama tetap bisa dinonaktifkan.
+        $this->jadikanPic($nip, PetugasLayananService::JENIS_TB);
+        $this->tulis('put', '/' . $this->db->insertID(), ['status' => 0])->assertStatus(200);
     }
 
     public function testSatkerKepegawaianBelumDiatur422(): void

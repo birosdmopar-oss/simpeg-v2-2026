@@ -13,11 +13,14 @@
  * - CR-214 (putusan Horii 03-12): Enter di kotak satu baris (teks, angka, tanggal) TIDAK mengirim kuesioner — kuesioner
  *   hanya dikirim lewat tombol Simpan. Enter di textarea tetap baris baru; Enter/Spasi pada tombol tetap berfungsi.
  */
+import { batasUnggahMb } from '@/shared/batasUnggah'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
 import { computed, reactive, ref, useId, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import FormField from '@/shared/components/FormField.vue'
+import { useGalatForm } from '@/shared/composables/useGalatForm'
+import { Save } from 'lucide-vue-next'
 import UiButton from '@/shared/ui/UiButton.vue'
 import UiCheckbox from '@/shared/ui/UiCheckbox.vue'
 import UiDatePicker from '@/shared/ui/UiDatePicker.vue'
@@ -42,6 +45,13 @@ const idForm = useId()
 const pesanTanggal = (id: string): string => galatTanggal[id] || galat.value[id] || ''
 const umum = ref('')
 const sibuk = ref(false)
+
+/** CR-389: gulir/fokus ke isian galat pertama setelah ditolak; galat hilang saat isiannya diubah. */
+useGalatForm({
+  galat,
+  umum,
+  isian: () => ({ ...teks, ...Object.fromEntries(Object.entries(ganda).map(([k, v]) => [k, v.join('\n')])), ...berkas }),
+})
 
 const pertanyaan = computed<Pertanyaan[]>(() => props.form.form.pertanyaan)
 
@@ -111,6 +121,9 @@ async function simpan(): Promise<void> {
   } catch (e) {
     if (isApiError(e) && e.status === 409) {
       emit('selesai', 'Form ini sudah pernah Anda isi.')
+    } else if (isApiError(e) && e.status === 404) {
+      // CR-364: form dinonaktifkan, dihapus, atau berakhir saat dialog terbuka; dialog wajib ini tidak boleh macet.
+      emit('selesai', 'Form ini sudah tidak tersedia, jadi tidak perlu diisi.')
     } else if (isApiError(e) && e.status === 422 && e.errors) {
       const per: Record<string, string> = {}
       for (const [k, v] of Object.entries(e.errors)) {
@@ -145,21 +158,21 @@ const opsiRadio = (p: Pertanyaan) => (p.opsi ?? []).map((o) => ({ value: o, labe
 <template>
   <DialogRoot :open="true">
     <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
+      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/20 backdrop-blur-[6px]" />
       <DialogContent
-        class="fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl bg-white shadow-panel"
+        class="fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-v5-xl border border-white/75 bg-white shadow-v5-glass-thick"
         data-testid="form-isian-dialog"
         @escape-key-down="tahan"
         @pointer-down-outside="tahan"
         @interact-outside="tahan"
       >
-        <div class="border-b border-slate-200 px-5 py-4">
-          <DialogTitle class="text-h6 font-semibold text-slate-900">{{ form.judul_form }}</DialogTitle>
-          <DialogDescription class="mt-1 whitespace-pre-line text-body2 text-slate-600">
+        <div class="px-6 pb-4 pt-6">
+          <DialogTitle class="text-[1.375rem] font-semibold leading-[1.875rem] tracking-[-0.3px] text-v5-text">{{ form.judul_form }}</DialogTitle>
+          <DialogDescription class="mt-1 whitespace-pre-line text-[0.8125rem] leading-5 text-v5-text-muted">
             {{ form.keterangan || 'Mohon lengkapi form berikut.' }}
           </DialogDescription>
         </div>
-        <form :id="idForm" class="flex-1 space-y-5 overflow-y-auto px-5 py-4" novalidate @submit.prevent="simpan" @keydown="tahanEnter">
+        <form :id="idForm" class="flex-1 space-y-5 overflow-y-auto px-6 pb-6" novalidate @submit.prevent="simpan" @keydown="tahanEnter">
           <UiNotice v-if="umum" tone="danger" data-testid="form-isian-galat">{{ umum }}</UiNotice>
           <div v-for="p in pertanyaan" :key="p.id" :data-testid="`form-isian-q-${p.id}`">
             <FormField
@@ -199,7 +212,7 @@ const opsiRadio = (p: Pertanyaan) => (p.opsi ?? []).map((o) => ({ value: o, labe
               @update:model-value="(v: string) => (teks[p.id] = v)"
             />
             <fieldset v-else-if="p.tipe === 'pilihan_ganda'">
-              <legend class="mb-2 text-body1 font-medium text-slate-800">
+              <legend class="mb-2 text-[0.875rem] font-medium leading-[1.375rem] text-v5-text">
                 {{ p.label }}<span v-if="p.wajib" class="text-danger"> *</span>
               </legend>
               <div class="space-y-2">
@@ -212,12 +225,12 @@ const opsiRadio = (p: Pertanyaan) => (p.opsi ?? []).map((o) => ({ value: o, labe
                   @update:model-value="(v: boolean) => toggle(p.id, o, v)"
                 />
               </div>
-              <p v-if="galat[p.id] || p.bantuan" class="mt-1 text-body2" :class="galat[p.id] ? 'text-danger' : 'text-slate-500'">
+              <p v-if="galat[p.id] || p.bantuan" class="mt-1 text-body2" :class="galat[p.id] ? 'text-danger' : 'text-v5-text-muted'">
                 {{ galat[p.id] ?? p.bantuan }}
               </p>
             </fieldset>
             <div v-else-if="p.tipe === 'tanggal'">
-              <label :for="`fi-${p.id}`" class="mb-1 block text-body1 font-medium text-slate-800">
+              <label :for="`fi-${p.id}`" class="mb-1 block text-[0.875rem] font-medium leading-[1.375rem] text-v5-text">
                 {{ p.label }}<span v-if="p.wajib" class="text-danger"> *</span>
               </label>
               <UiDatePicker
@@ -232,7 +245,7 @@ const opsiRadio = (p: Pertanyaan) => (p.opsi ?? []).map((o) => ({ value: o, labe
                 v-if="pesanTanggal(p.id) || p.bantuan"
                 :id="`fi-${p.id}-bantu`"
                 class="mt-1 text-body2"
-                :class="pesanTanggal(p.id) ? 'text-danger' : 'text-slate-500'"
+                :class="pesanTanggal(p.id) ? 'text-danger' : 'text-v5-text-muted'"
                 :role="pesanTanggal(p.id) ? 'alert' : undefined"
                 :data-testid="`form-isian-galat-${p.id}`"
               >
@@ -243,16 +256,19 @@ const opsiRadio = (p: Pertanyaan) => (p.opsi ?? []).map((o) => ({ value: o, labe
               <UiFileField
                 :label="p.wajib ? `${p.label} *` : p.label"
                 :allowed="p.berkas?.tipe ?? []"
-                :max-mb="p.berkas?.maks_mb ?? 5"
+                :max-mb="Math.min(p.berkas?.maks_mb ?? batasUnggahMb, batasUnggahMb)"
                 :hint="p.bantuan ?? ''"
+                :error="galat[p.id]"
                 @change="(f: File | null) => (berkas[p.id] = f)"
               />
-              <p v-if="galat[p.id]" class="mt-1 text-body2 text-danger">{{ galat[p.id] }}</p>
             </div>
           </div>
         </form>
-        <div class="flex justify-end border-t border-slate-200 px-5 py-3">
-          <UiButton type="submit" :form="idForm" :loading="sibuk" data-testid="form-isian-simpan">Simpan</UiButton>
+        <div class="flex justify-end border-t border-v5-border-subtle px-6 py-4">
+          <UiButton type="submit" :form="idForm" :loading="sibuk" data-testid="form-isian-simpan">
+            <template #icon-left><Save class="h-4 w-4" aria-hidden="true" /></template>
+            Simpan
+          </UiButton>
         </div>
       </DialogContent>
     </DialogPortal>

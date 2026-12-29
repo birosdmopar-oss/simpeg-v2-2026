@@ -5,18 +5,21 @@
  * server tetap menegakkan izin Definisi, lingkup, kunci baris, dan lampiran wajib terakhir.
  *
  * CR-244 (P2-b, Figma Flow 03 frame 2495:65138 "Ganti Dokumen · Dialog"): TAMPILAN saja, alur ikut main (P-8). Kerangka
- * `UiFormDialog` V5 (judul + ×, badan bergulir, latar blur), data baris tampil sebagai isian terkunci hanya-baca (label =
- * kolom tabel jenis itu), lalu kartu lampiran per kode. Judul tetap "Lampiran …" (label aksi AGENTS §1; judul Figma
+ * `UiFormDialog` V5 (judul + ×, badan bergulir, latar blur), data baris (label = kolom tabel jenis itu), lalu kartu lampiran per kode. Judul tetap "Lampiran …" (label aksi AGENTS §1; judul Figma
  * "Ganti Dokumen" = usulan teks). Unggah/hapus tetap langsung lewat ArsipTable (P-18), termasuk mode baca CR-228.
+ * CR-389 (U-29): data baris tampil sebagai daftar deskripsi (seperti dialog Detail), bukan kotak isian nonaktif yang pucat
+ * dan memotong teks panjang.
  */
-import { UiFormDialog, UiTextField } from '@/shared/ui'
+import { computed } from 'vue'
+
+import { UiDescriptionList, UiFormDialog } from '@/shared/ui'
 
 import ArsipTable from '../components/ArsipTable.vue'
-import type { RiwayatTabDescriptor } from '../types'
+import type { RiwayatRow, RiwayatTabDescriptor } from '../types'
 
-import type { RiwayatJenisConfig } from './riwayat.config'
+import { syaratTerpenuhi, type RiwayatJenisConfig } from './riwayat.config'
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     /** CR-228: mode baca (admin pada baris yang sedang ditinjau) — hanya melihat/mengunduh, tanpa unggah/hapus. */
     bacaSaja?: boolean
@@ -27,12 +30,23 @@ withDefaults(
     /** PK baris riwayat (`id_entri` lampiran). */
     idEntri: string
     subject: string
-    /** CR-244: data baris (label kolom tabel → nilai tampil) sebagai isian terkunci hanya-baca. */
+    /** CR-244: data baris (label kolom tabel → nilai tampil) sebagai daftar deskripsi. */
     ringkasan?: Array<{ label: string; nilai: string }>
+    /** CR-361: isi baris, penentu lampiran wajib bersyarat (`wajibBila`). */
+    nilai?: RiwayatRow | null
   }>(),
-  { bacaSaja: false, ringkasan: () => [] },
+  { bacaSaja: false, ringkasan: () => [], nilai: null },
 )
 const emit = defineEmits<{ 'update:open': [value: boolean] }>()
+
+/** Lampiran yang tidak wajib untuk baris ini boleh dihapus semua, sama dengan aturan server. */
+const lampiran = computed(() => {
+  const nilai = Object.fromEntries(Object.entries(props.nilai ?? {}).map(([k, v]) => [k, v === null || v === undefined ? '' : String(v)]))
+  return props.config.lampiran.map((def) => ({
+    ...def,
+    wajib: def.wajib && (!props.nilai || !def.wajibBila || syaratTerpenuhi(def.wajibBila, nilai)),
+  }))
+})
 </script>
 
 <template>
@@ -42,24 +56,14 @@ const emit = defineEmits<{ 'update:open': [value: boolean] }>()
     :description="config.title"
     size="lg"
     testid="riwayat-lampiran-dialog"
+    :dirty="false"
     @update:open="emit('update:open', $event)"
   >
-    <div v-if="ringkasan.length" class="mb-6 grid gap-x-6 gap-y-4 md:grid-cols-2" data-testid="riwayat-lampiran-ringkasan">
-      <UiTextField
-        v-for="(r, i) in ringkasan"
-        :key="`${r.label}-${i}`"
-        :model-value="r.nilai || '—'"
-        :label="r.label"
-        readonly
-        disabled
-        appearance="v5"
-        :data-ringkasan="r.label"
-      />
-    </div>
+    <UiDescriptionList v-if="ringkasan.length" class="mb-6" :items="ringkasan.map((r, i) => ({ key: String(i), label: r.label, value: r.nilai }))" testid="riwayat-lampiran-ringkasan" />
 
     <div class="space-y-4">
       <section
-        v-for="def in config.lampiran"
+        v-for="def in lampiran"
         :key="def.id_riwayat"
         class="rounded-v5-lg border border-v5-border-subtle bg-white p-4"
         :data-testid="`riwayat-lampiran-kartu-${def.id_riwayat}`"

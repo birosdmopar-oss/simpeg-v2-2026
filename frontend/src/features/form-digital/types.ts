@@ -89,6 +89,12 @@ export interface Halaman<T> {
   per_page: number
 }
 
+/** Daftar penerima + jumlah terbaru (CR-389). */
+export interface HalamanTarget extends Halaman<BarisTarget> {
+  jumlah_target?: number
+  sudah_mengisi?: number
+}
+
 export interface KolomRespons {
   id: string
   label: string
@@ -107,6 +113,8 @@ export interface BarisRespons {
 }
 
 export interface RekapRespons extends Halaman<BarisRespons> {
+  /** Judul form (CR-390). */
+  judul_form?: string
   kolom: KolomRespons[]
 }
 

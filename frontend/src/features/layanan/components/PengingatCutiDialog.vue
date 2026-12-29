@@ -3,29 +3,32 @@
  * Pengingat cuti (PRD §6.4.7): daftar pengajuan yang menunggu persetujuan pemanggil dan belum ditunda
  * (`GET cuti/pengingat`). Tiap baris: "Proses" (buka detail) dan "Tunda" (hanya bila `aksi.tunda` dari server).
  * Tombol di dalam dialog (bukan baris tabel), jadi bukan menu ⋮. Pemanggil menutup/menyaring daftar setelah Tunda.
+ * CR-305: tombol "Lihat di Monitoring" (`monitoring`) membuka tab Monitoring halaman Cuti dengan filter "Perlu tindakan saya".
  */
 import { formatTanggalIndonesia as tgl } from '@/shared/utils/dateTime'
 import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
+import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
 
 import { UiButton, UiNotice } from '@/shared/ui'
 
 import type { CutiItem } from '../types'
 
 import StatusLayananBadge from './StatusLayananBadge.vue'
+import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
+import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 withDefaults(defineProps<{ open: boolean; items: CutiItem[]; busyId?: number | null; error?: string }>(), { busyId: null, error: '' })
 
-const emit = defineEmits<{ 'update:open': [value: boolean]; proses: [row: CutiItem]; tunda: [row: CutiItem] }>()
+const emit = defineEmits<{ 'update:open': [value: boolean]; proses: [row: CutiItem]; tunda: [row: CutiItem]; monitoring: [] }>()
 
 const periode = (r: CutiItem): string => (r.tgl_mulai === r.tgl_akhir ? tgl(r.tgl_mulai) : `${tgl(r.tgl_mulai)} s.d. ${tgl(r.tgl_akhir)}`)
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="emit('update:open', $event)">
+  <UiDialogRoot :open="open" @update:open="emit('update:open', $event)">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-white/20 backdrop-blur-sm" />
-      <DialogContent
+      <UiDialogContent
         class="fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[calc(100%-2rem)] max-w-[45rem] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-hidden rounded-v5-xl border border-white/75 bg-white/95 p-5 shadow-v5-glass-thick focus:outline-none sm:p-8"
         data-testid="pengingat-cuti-dialog"
       >
@@ -74,7 +77,11 @@ const periode = (r: CutiItem): string => (r.tgl_mulai === r.tgl_akhir ? tgl(r.tg
             </li>
           </ul>
         </div>
-      </DialogContent>
+
+        <footer class="flex justify-end">
+          <UiButton appearance="v5" variant="secondary" data-testid="pengingat-monitoring" @click="emit('monitoring')">Lihat di Monitoring</UiButton>
+        </footer>
+      </UiDialogContent>
     </DialogPortal>
-  </DialogRoot>
+  </UiDialogRoot>
 </template>

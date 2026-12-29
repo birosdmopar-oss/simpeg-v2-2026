@@ -62,6 +62,24 @@ final class SinkronEkinerjaTest extends DatabaseTestCase
         $this->assertSame('sangat baik', $tukin->predikatSkp($nip1, 'PER-UJI-2026-10'));
     }
 
+    /**
+     * CR-326: Statistik membaca `riwayat_skp_periodik` langsung → sinkron SKP periodik membuang cache Statistik saja (sesudah commit).
+     */
+    public function testSinkronSkpMembuangCacheStatistikSaja(): void
+    {
+        $this->buatPegawai(['nip' => '199001012020011001', 'id_pns_siasn' => 'PNS-UJI-001']);
+        $cache = new \App\Libraries\CacheService(new \CodeIgniter\Test\Mock\MockCache(), '');
+        \Config\Services::injectMock('cacheService', $cache);
+
+        try {
+            $this->sisaCacheDomain($cache, true);
+            (new SinkronEkinerja($this->db))->simpanSkpPeriodik(PemetaEkinerja::skpPeriodik($this->fixture('skp_periodik_ok.json'))['baris']);
+            $this->assertSame(['ultah', 'struktur', 'dokumen'], $this->sisaCacheDomain($cache));
+        } finally {
+            \Config\Services::resetSingle('cacheService');
+        }
+    }
+
     public function testNipTidakDikenalTetapDisimpanDanDihitung(): void
     {
         $baris = PemetaEkinerja::skpPeriodik($this->fixture('skp_periodik_ok.json'))['baris'];
@@ -159,5 +177,30 @@ final class SinkronEkinerjaTest extends DatabaseTestCase
     private function fixture(string $nama): array
     {
         return (array) json_decode((string) file_get_contents(SUPPORTPATH . 'Integrasi/Bkn/' . $nama), true);
+    }
+
+    /**
+     * @return list<string> domain cache (CR-326) yang kuncinya masih ada sesudah antrean sesudah-commit dijalankan
+     */
+    private function sisaCacheDomain(\App\Libraries\CacheService $cache, bool $isi = false): array
+    {
+        $kunci = [
+            'statistik' => \App\Libraries\Dashboard\Statistik\StatistikCache::PREFIKS . 'uji',
+            'ultah'     => \App\Libraries\Dashboard\Beranda\UlangTahunBeranda::PREFIKS . 'uji',
+            'struktur'  => \App\Libraries\Kepegawaian\Struktur\StrukturService::PREFIKS_CACHE . 'uji',
+            'dokumen'   => \App\Libraries\Dashboard\Dokumen\DokumenService::PREFIKS_CACHE . 'uji',
+        ];
+
+        if ($isi) {
+            foreach ($kunci as $k) {
+                $cache->set($k, ['x' => 1], 900);
+            }
+
+            return array_keys($kunci);
+        }
+
+        \App\Libraries\Database\SesudahCommit::jalankanBilaBebas($this->db);
+
+        return array_keys(array_filter($kunci, static fn (string $k): bool => $cache->get($k) !== null));
     }
 }

@@ -18,6 +18,7 @@ import { pegawaiRoutes } from '../routes.pegawai'
 import { penugasanService } from '../services/penugasan.service'
 import type { PenugasanItem, PenugasanListResponse } from '../types'
 import PenugasanPage from '../views/PenugasanPage.vue'
+import { useToast } from '@/shared/ui'
 
 const svc = vi.mocked(penugasanService)
 
@@ -66,6 +67,7 @@ afterEach(() => {
 enableAutoUnmount(afterEach)
 
 beforeEach(() => {
+  useToast().clear()
   for (const fn of Object.values(svc)) fn.mockReset()
   svc.list.mockResolvedValue(respons(true))
 })
@@ -87,6 +89,30 @@ describe('PenugasanPage', () => {
 
     await mountPage(Role.SUPER_ADMIN, '?jenis=plh')
     expect(svc.list).toHaveBeenLastCalledWith('plh', { page: 1, per_page: 20, search: '' })
+  })
+
+  it.each(['plt', 'plh'])('CR-397 (P-W): %s aktif yang periodenya lewat (WIB) → "Berakhir"; hari terakhir masih Aktif', async (jenis) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    // 25 Des 2026 00:30 WIB = 24 Des 17:30 UTC
+    vi.setSystemTime(new Date('2026-12-24T17:30:00Z'))
+    try {
+      svc.list.mockResolvedValue(
+        respons(true, [
+          baris(1, { tgl_akhir: '2026-12-24' }),
+          baris(2, { tgl_akhir: '2026-12-25' }),
+          baris(3, { tgl_akhir: '2026-12-01', status: 2 }),
+        ]),
+      )
+      const { wrapper } = await mountPage(Role.SUPER_ADMIN, `?jenis=${jenis}`)
+      const lencana = (id: number) => wrapper.get(`[data-testid="penugasan-row-${id}"]`).text()
+      expect(lencana(1)).toContain('Berakhir')
+      expect(lencana(1)).not.toContain('Aktif')
+      expect(lencana(2)).toContain('Aktif')
+      expect(lencana(2)).not.toContain('Berakhir')
+      expect(lencana(3)).toContain('Tidak Aktif')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('menu ⋮ penulis: Edit → Unduh lampiran → Hapus; lampiran tersembunyi bila tidak ada', async () => {
@@ -116,7 +142,8 @@ describe('PenugasanPage', () => {
 
     expect(svc.remove).toHaveBeenCalledWith('plt', 2)
     expect(svc.list).toHaveBeenCalledTimes(2)
-    expect(wrapper.get('[data-testid="penugasan-notice"]').text()).toContain('dihapus')
+    expect(useToast().items.value.map((t) => t.message).join(' | ')).toContain('dihapus')
+    expect(wrapper.find('[data-testid="penugasan-notice"]').exists()).toBe(false)
   })
 
   it('Unduh lampiran → berkas diunduh dengan nama dari server', async () => {
@@ -140,5 +167,14 @@ describe('PenugasanPage', () => {
   it('isian form mengikuti jenis (kolom *_plt / *_plh)', () => {
     expect(penugasanFields('plh').map((f) => f.name)).toContain('nip_plh')
     expect(penugasanFields('plt').map((f) => f.name)).toContain('id_satker_plt')
+  })
+})
+
+describe('PenugasanPage — galat muat (CR-267 4D)', () => {
+  it('galat muat: hanya pesan galat, tanpa teks kosong', async () => {
+    svc.list.mockRejectedValue(new Error('x'))
+    const { wrapper } = await mountPage()
+    expect(wrapper.find('[data-testid="penugasan-notice"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="penugasan-empty"]').exists()).toBe(false)
   })
 })

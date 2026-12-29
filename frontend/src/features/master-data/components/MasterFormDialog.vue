@@ -27,8 +27,10 @@ import { type TypedSchema, useForm } from 'vee-validate'
 import { computed, ref, useId, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
+import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import FormField from '@/shared/components/FormField.vue'
 import { FORM_INLINE_ALERT_CLASS, FORM_INLINE_CLASS } from '@/shared/components/formLayout'
+import { fokusGalat, RINGKASAN_GALAT } from '@/shared/composables/useGalatForm'
 import UiButton from '@/shared/ui/UiButton.vue'
 import UiFormDialog from '@/shared/ui/UiFormDialog.vue'
 
@@ -200,7 +202,21 @@ function fieldError(field: string): string | undefined {
 
 function updateField(field: string, value: string): void {
   interacted.value.add(field)
+  // CR-389 (U-25): galat server (mis. "Kode 8 sudah dipakai.") tidak menempel setelah isiannya diubah.
+  setFieldError(field, undefined)
+  lepasBanner(field)
   setFieldValue(field, value)
+}
+
+/**
+ * CR-396 (U-25): banner penolakan server hanya mengulang galat isian (mis. "Kode 5 sudah dipakai."), jadi ikut hilang setelah
+ * semua isian yang ditolak diubah.
+ */
+let kolomBanner: string[] = []
+function lepasBanner(field: string): void {
+  if (!kolomBanner.includes(field)) return
+  kolomBanner = kolomBanner.filter((k) => k !== field)
+  if (kolomBanner.length === 0) formError.value = ''
 }
 
 const rowId = computed(() => (props.row ? String(props.row[props.meta.primary_key] ?? '') : ''))
@@ -267,6 +283,7 @@ watch(
     detailToken++
     if (!open) return
     formError.value = ''
+    kolomBanner = []
     const m = props.meta
     const initial: MasterFormValues = {
       [m.primary_key]: row ? String(row[m.primary_key] ?? '') : '',
@@ -291,8 +308,15 @@ watch(
 
     if (m.parent) {
       const directParent = row ? String(row[m.parent.field] ?? '') : ''
-      const path = directParent ? await resolveAncestorPath(chain.value, directParent) : []
-      await cascade.init(path)
+      const token = detailToken
+      let path: string[] = []
+      try {
+        if (directParent) path = await resolveAncestorPath(chain.value, directParent)
+        if (token !== detailToken) return
+        await cascade.init(path)
+      } catch (err) {
+        if (token === detailToken) galatInduk(err)
+      }
     }
   },
   { immediate: true },
@@ -368,12 +392,24 @@ async function onRefChange(field: MasterFieldMeta, value: string): Promise<void>
 }
 
 async function resetDependents(name: string): Promise<void> {
+  clearDependents(name)
+  await loadDependents(name)
+}
+
+/** CR-377: seluruh turunan dikosongkan seketika, sebelum pilihannya dimuat, supaya Simpan tidak membawa nilai induk lama. */
+function clearDependents(name: string): void {
   const parentIsSystem = isSystemField(name)
   for (const child of dependentsOf(name)) {
     const lainLain = parentIsSystem ? systemOption(child) : null
     setFieldValue(child.name, lainLain ? lainLain.id : '', false)
+    clearDependents(child.name)
+  }
+}
+
+async function loadDependents(name: string): Promise<void> {
+  for (const child of dependentsOf(name)) {
     await loadRefOptions(child)
-    await resetDependents(child.name)
+    await loadDependents(child.name)
   }
 }
 
@@ -401,16 +437,49 @@ function refSelectOptions(field: MasterFieldMeta): Array<{ value: string; label:
   return (refState.value[field.name]?.options ?? []).map((o) => ({ value: o.id, label: codeAsName && o.nama === o.id ? o.nama : `${o.nama} (${o.id})` }))
 }
 
-async function onLevelChange(index: number, value: string): Promise<void> {
-  await cascade.select(index, value)
-  if (props.meta.parent) updateField(props.meta.parent.field, cascade.leafValue())
+/** CR-365: pilihan induk yang gagal dimuat diberi pesan, bukan dropdown kosong tanpa keterangan. */
+function galatInduk(err: unknown): void {
+  formError.value = `Gagal memuat pilihan induk. ${isApiError(err) ? err.message : ''} Tutup lalu buka kembali form ini.`.replace('  ', ' ')
 }
+
+async function onLevelChange(index: number, value: string): Promise<void> {
+  const memuat = cascade.select(index, value)
+  // CR-377: nilai induk mengikuti pilihan baru seketika, tidak menunggu pilihan level berikutnya termuat.
+  if (props.meta.parent) updateField(props.meta.parent.field, cascade.leafValue())
+  try {
+    await memuat
+  } catch (err) {
+    galatInduk(err)
+  }
+}
+
+/**
+ * CR-391 (P-J): periode aktif terbaru menjadi acuan seluruh aplikasi (bagan, atasan, penanda tangan), jadi menambahnya
+ * meminta konfirmasi. Nilai form yang sudah lolos validasi ditahan di sini sampai dikonfirmasi.
+ */
+const konfirmasiPeriode = ref(false)
+let nilaiTertahan: Record<string, unknown> = {}
+
+/** CR-389 (U-25): banner ringkas ikut hilang setelah isian bertanda terakhir dibetulkan. */
+watch(errors, (e) => {
+  if (Object.keys(e).length === 0 && RINGKASAN_GALAT.includes(formError.value)) formError.value = ''
+})
 
 const onSubmit = handleSubmit(async (formValues) => {
   // Nilai field listExclude belum termuat: jangan kirim (akan terkirim kosong / menghapus isi).
   if (pendingFields.value.size > 0 || detailFailed.value) return
+  if (!isEdit.value && props.meta.key === 'periode-struktur-jabatan') {
+    nilaiTertahan = formValues
+    konfirmasiPeriode.value = true
+    return
+  }
+  await simpan(formValues)
+}, () => void fokusGalat())
+
+async function simpan(formValues: Record<string, unknown>): Promise<void> {
   submitting.value = true
   formError.value = ''
+  kolomBanner = []
   const m = props.meta
   const payload: Record<string, string | number> = { [m.name_field]: String(formValues[m.name_field] ?? '').trim() }
   if (m.parent) payload[m.parent.field] = String(formValues[m.parent.field] ?? '')
@@ -442,16 +511,19 @@ const onSubmit = handleSubmit(async (formValues) => {
       for (const [field, messages] of Object.entries(err.errors)) {
         setFieldError(field, messages[0])
       }
+      kolomBanner = Object.keys(err.errors)
       formError.value = err.message
     } else if (isApiError(err)) {
       formError.value = err.message
     } else {
       formError.value = 'Terjadi kesalahan. Silakan coba lagi.'
     }
+    // CR-394: gulir/fokus SESUDAH galat server dipasang; bila dipanggil lebih dulu, ia berjalan sebelum galat dirender.
+    void fokusGalat()
   } finally {
     submitting.value = false
   }
-})
+}
 
 /** CR-028: field teks panjang (textarea/html) memakai dua kolom penuh pada grid form. */
 function isWideField(field: MasterFieldMeta): boolean {
@@ -657,8 +729,18 @@ const { levels } = cascade
 
         </form>
 
-    <template #footer>
-      <UiButton variant="secondary" data-testid="master-form-cancel" @click="emit('update:open', false)">Batal</UiButton>
+        <ConfirmDialog
+          :open="konfirmasiPeriode"
+          tone="warning"
+          title="Ganti periode struktur jabatan?"
+          description="Periode baru langsung menggantikan periode yang berjalan di seluruh aplikasi: struktur organisasi, atasan pada data jabatan, dan pejabat penanda tangan laporan. Struktur jabatan periode lama tidak ikut pindah."
+          confirm-label="Ya, simpan"
+          @update:open="konfirmasiPeriode = $event"
+          @confirm="simpan(nilaiTertahan)"
+        />
+
+    <template #footer="{ tutup: mintaTutup }">
+      <UiButton variant="secondary" data-testid="master-form-cancel" @click="mintaTutup">Batal</UiButton>
       <UiButton
         type="submit"
         :form="formId"

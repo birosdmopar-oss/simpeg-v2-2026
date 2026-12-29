@@ -75,6 +75,17 @@ final class LocalStorageAdapter implements StorageAdapterInterface
         return $lengkap !== null && is_file($lengkap);
     }
 
+    /**
+     * Ukuran berkas dalam byte tanpa membaca isinya; null bila berkas tidak ada (CR-398).
+     */
+    public function ukuran(string $path): ?int
+    {
+        $lengkap = $this->lengkapBaca($path);
+        $ukuran  = $lengkap !== null && is_file($lengkap) ? @filesize($lengkap) : false;
+
+        return $ukuran === false ? null : $ukuran;
+    }
+
     public function baca(string $path): string
     {
         $lengkap = $this->lengkapBaca($path);

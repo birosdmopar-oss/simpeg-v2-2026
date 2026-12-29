@@ -116,6 +116,25 @@ class PenggunaModel extends BaseAuditableModel
     }
 
     /**
+     * CR-356 (K-02, putusan Horii 22-12): sesi akun masih berlaku — akun aktif dan belum dihapus, dan (bila klaim ber-NIP)
+     * masih memegang NIP itu (CR-175). Satu kueri lewat PK. Akun yang barisnya tidak ada hanya ditolak bila klaimnya ber-NIP,
+     * sama seperti sebelumnya (hapus akun = soft delete, baris selalu ada).
+     *
+     * @phpstan-impure
+     */
+    public function sesiMasihBerlaku(int $idPengguna, ?string $nip): bool
+    {
+        $akun = $this->db->table($this->table)->select('nip, status, deleted_at')->where('id_pengguna', $idPengguna)->get()->getRowArray();
+
+        if ($akun === null) {
+            return $nip === null;
+        }
+
+        return (string) $akun['status'] === self::STATUS_ACTIVE && $akun['deleted_at'] === null
+            && ($nip === null || (string) $akun['nip'] === $nip);
+    }
+
+    /**
      * Email sudah dipakai akun lain yang belum dihapus, aktif maupun nonaktif (syarat DBV-010 D-6: email unik selama
      * menjadi kanal reset password; UNIQUE di DB menunggu audit data legacy). Dibandingkan MySQL dengan collation kolom
      * `utf8mb4_unicode_ci` (huruf besar/kecil dianggap sama) — sengaja tidak di-lower-case di PHP. Akun terhapus tidak
@@ -222,6 +241,42 @@ class PenggunaModel extends BaseAuditableModel
             // MAKE-028: password kedaluwarsa (`expired_at` lewat) juga berarti wajib ganti, sama dengan claim sesi.
             'must_change_password' => self::wajibGantiPassword($row) || PasswordExpiry::isExpired($row['expired_at'] ?? null, time()),
         ];
+    }
+
+    /**
+     * Nama satker per `id_satker` akun (CR-390): tampilan memakai nama, bukan kode. Satker yang tidak ditemukan tidak ikut.
+     *
+     * @param list<mixed> $idSatker
+     *
+     * @return array<string, string>
+     */
+    public function namaSatker(array $idSatker): array
+    {
+        $id = array_values(array_unique(array_filter(array_map(static fn (mixed $v): string => (string) $v, $idSatker), ctype_digit(...))));
+
+        if ($id === []) {
+            return [];
+        }
+
+        $nama = [];
+
+        foreach ($this->db->table('satker')->select('id_satker, satker')->whereIn('id_satker', $id)->get()->getResultArray() as $r) {
+            $nama[(string) $r['id_satker']] = (string) $r['satker'];
+        }
+
+        return $nama;
+    }
+
+    /**
+     * {@see self::toPublic()} + `nama_satker` untuk sesi (login, `auth/me`).
+     *
+     * @param array<string, mixed> $row
+     *
+     * @return array<string, mixed>
+     */
+    public function untukSesi(array $row): array
+    {
+        return self::toPublic($row) + ['nama_satker' => $this->namaSatker([$row['id_satker'] ?? null])[(string) ($row['id_satker'] ?? '')] ?? null];
     }
 
     /**

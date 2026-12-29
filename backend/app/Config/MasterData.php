@@ -56,6 +56,7 @@ use CodeIgniter\Config\BaseConfig;
  *     'systemIds'     => kode baris sistem (CR-010, mis. sentinel LAIN-LAIN wilayah): tidak tampil di options/daftar
  *                        admin, tidak ikut urutan, tidak bisa diubah/dihapus/menjadi induk; hanya bisa dirujuk field
  *                        ref ber-allowSystem,
+ *     'optionsOrder'  => kolom urutan khusus dropdown `options` (CR-300; bawaan: lingkup urutan, order, nama),
  *     'hasOrder'      => false bila tabel tanpa kolom `order` (bawaan true; mis. jabatan & kelas jabatan, DBV-008),
  *     'codeAsName'    => kode (PK) sekaligus nama tampilan: nameField = primaryKey, tidak bisa diubah (CR-026, mis.
  *                        kelas_jabatan — PK alami tanpa kolom nama),
@@ -179,7 +180,9 @@ class MasterData extends BaseConfig
      *     hasOrder?: bool,
      *     hasStatus?: bool,
      *     codeAsName?: bool,
-     *     idRange?: array{0: int, 1: int}
+     *     idRange?: array{0: int, 1: int},
+     *     optionsExtra?: list<string>,
+     *     optionsOrder?: list<string>
      * }>
      */
     public array $entities = [
@@ -727,16 +730,7 @@ class MasterData extends BaseConfig
                     'type'     => 'int',
                     'required' => true,
                     'min'      => 1,
-                    'hint'     => 'Kode yang disimpan di pengajuan konket (absen_ijin.kategori). Unik. Mengubahnya memutus pengajuan lama yang memakai kode ini.',
-                ],
-                // K5a: nilai awal "Pengaruh ke Tukin" pengajuan (label legacy rwy/konket/form_ad.php:113). Wajib: kosong akan
-                // menjadi NULL di kolom NOT NULL (1048 → 500). Default kolom 1 tetap berlaku untuk impor/SQL.
-                'affect_tukin' => [
-                    'label'    => 'Pengaruh ke Tukin',
-                    'type'     => 'select',
-                    'required' => true,
-                    'options'  => [1 => 'Ya', 2 => 'Tidak'],
-                    'hint'     => 'Nilai awal saat pengajuan konket; admin tetap bisa mengubahnya per pengajuan.',
+                    'hint'     => 'Kode yang disimpan di pengajuan konfirmasi ketidakhadiran. Unik. Mengubahnya memutus pengajuan lama yang memakai kode ini.',
                 ],
             ],
             'uniqueFields'    => ['old_id'],
@@ -796,6 +790,7 @@ class MasterData extends BaseConfig
             'parent'        => ['field' => 'id_unit', 'entity' => 'unit'],
             'fields'        => [
                 // DoD G-02: offset waktu presensi (legacy "WIB + N menit", mask 0-120); CHECK chk_satker_zonasi lapis kedua.
+                // CR-387: hanya 0/60/120, ditegakkan SatkerHooks (min/max tetap untuk form).
                 'zonasi' => [
                     'label'    => 'Zonasi Presensi (menit)',
                     'type'     => 'int',
@@ -810,6 +805,7 @@ class MasterData extends BaseConfig
                 'lokasi_kppn'       => self::DBV008_LOKASI_KPPN,
             ],
             'hiddenColumns'   => ['logo_uns'],
+            'hooks'           => \App\Libraries\MasterData\SatkerHooks::class,
             'auditColumns'    => self::AUDIT,
             'orderColumnType' => 'smallint',
             'statusChain'     => true,
@@ -887,7 +883,8 @@ class MasterData extends BaseConfig
         // Jabatan [K]: group & sub group wajib (dropdown berjenjang, sub group harus di bawah group yang dipilih), satker
         // dan kelas opsional (JF/Pelaksana tanpa satker, legacy form.php). Nama unik per (sub group, satker) — termasuk
         // satker kosong, yang hanya ditegakkan aplikasi (UNIQUE DB tidak membandingkan NULL). Tanpa `order` (legacy
-        // urut kelas/id). `id_jenjang_jf` tidak dikelola engine (FK ke jenjang_jf dibuat DBV-018, tanpa CRUD — G-02b Bagian 4 #12).
+        // urut kelas/id). `id_jenjang_jf` opsional (legacy form.php:98-112), pilihannya isi tabel `jenjang_jf` (tanpa CRUD);
+        // dipakai Angka Kredit JF dan target kenaikan pangkat (CR-365).
         'jabatan' => [
             'label'         => 'Jabatan',
             'controller'    => 'JabatanController',
@@ -914,6 +911,12 @@ class MasterData extends BaseConfig
                     'entity' => 'satker',
                     'hint'   => 'Kosongkan untuk jabatan yang tidak terikat satuan kerja (mis. jabatan fungsional/pelaksana).',
                 ],
+                'id_jenjang_jf' => [
+                    'label'       => 'Jenjang JF',
+                    'type'        => 'select',
+                    'optionsFrom' => \App\Libraries\MasterData\PilihanJenjangJf::class,
+                    'hint'        => 'Untuk jabatan fungsional. Tanpa jenjang, jabatan tidak muncul di Angka Kredit JF.',
+                ],
                 'kelas_jabatan' => ['label' => 'Kelas Jabatan', 'type' => 'ref', 'entity' => 'kelas-jabatan'],
                 // Legacy mask 50-80 (views/hr/master/jabatan/form.php:164-168), opsional.
                 'umur_pensiun' => [
@@ -924,10 +927,12 @@ class MasterData extends BaseConfig
                     'hint'  => 'Opsional, 50 sampai 80. Kosongkan bila mengikuti batas usia pensiun umum.',
                 ],
             ],
-            'uniqueScope'   => ['id_sub_group_jabatan', 'id_satker'],
-            'filters'       => ['id_group_jabatan', 'id_sub_group_jabatan', 'id_satker', 'kelas_jabatan'],
-            'hiddenColumns' => ['id_jenjang_jf'],
-            'auditColumns'  => self::AUDIT,
+            'uniqueScope' => ['id_sub_group_jabatan', 'id_satker'],
+            'filters'     => ['id_group_jabatan', 'id_sub_group_jabatan', 'id_satker', 'kelas_jabatan'],
+            // CR-300: dropdown jabatan di form riwayat mengikuti legacy (Local.php list_all_atasan/list_atasan_jabatan,
+            // getList tanpa ORDER BY → urutan id); bukan abjad. Daftar admin tidak terpengaruh.
+            'optionsOrder' => ['id_jabatan'],
+            'auditColumns' => self::AUDIT,
         ],
         // --- /DBV-008 ---
 

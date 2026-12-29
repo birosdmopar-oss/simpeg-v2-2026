@@ -10,12 +10,14 @@ import type { NavigationGuard, RouteRecordRaw } from 'vue-router'
 import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { Role } from '@/features/auth/types'
 
-import { NOTIFIKASI_APPROVAL_ROLES, NOTIFIKASI_DAFTAR_ROLES, NOTIFIKASI_PENGAJUAN_ROLES, NOTIFIKASI_ROLES } from './roles'
+import { NOTIFIKASI_APPROVAL_ROLES, NOTIFIKASI_DAFTAR_ROLES, NOTIFIKASI_DETAIL_APPROVAL_ROLES, NOTIFIKASI_PENGAJUAN_ROLES, NOTIFIKASI_ROLES } from './roles'
 import { notifikasiService } from './services/notifikasi.service'
 
 export const NOTIFIKASI_ROUTE = 'notifikasi' as const
 export const BUTUH_APPROVAL_ROUTE = 'notifikasi-butuh-approval' as const
 export const HISTORI_APPROVAL_ROUTE = 'notifikasi-histori-approval' as const
+export const DETAIL_REVIEW_ROUTE = 'notifikasi-detail-review' as const
+export const DETAIL_HISTORI_ROUTE = 'notifikasi-detail-histori' as const
 export const DETAIL_PENGAJUAN_ROUTE = 'notifikasi-detail-pengajuan' as const
 
 /** `/notifikasi`: alihkan `?tab=` lama; role tanpa daftar notifikasi (role 1) → Butuh Approval. */
@@ -66,6 +68,18 @@ export const notifikasiRoutes: RouteRecordRaw[] = [
     component: () => import('./views/HistoriApprovalPage.vue'),
     beforeEnter: wajibAksesApproval,
     meta: { roles: NOTIFIKASI_APPROVAL_ROLES, title: 'Histori Approval' },
+  },
+  {
+    path: '/notifikasi/butuh-approval/:jenis/:id',
+    name: DETAIL_REVIEW_ROUTE,
+    component: () => import('./views/DetailApprovalPage.vue'),
+    meta: { roles: NOTIFIKASI_DETAIL_APPROVAL_ROLES, title: 'Detail Review', mode: 'review' },
+  },
+  {
+    path: '/notifikasi/histori-approval/:jenis/:id',
+    name: DETAIL_HISTORI_ROUTE,
+    component: () => import('./views/DetailApprovalPage.vue'),
+    meta: { roles: NOTIFIKASI_DETAIL_APPROVAL_ROLES, title: 'Detail Pengajuan', mode: 'histori' },
   },
   {
     // CR-242: Detail Pengajuan pegawai (= `url_fe` server); daftarnya tab `?tab=pengajuan` di `/notifikasi`.

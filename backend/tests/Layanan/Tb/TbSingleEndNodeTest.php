@@ -33,6 +33,7 @@ final class TbSingleEndNodeTest extends DatabaseTestCase
     {
         parent::setUp();
         $this->siapkanLayananStudi();
+        $this->siapkanKabiroUji(); // CR-397 (P-R): persetujuan TB butuh penanda tangan
     }
 
     protected function tearDown(): void
@@ -44,7 +45,7 @@ final class TbSingleEndNodeTest extends DatabaseTestCase
     public function testSemuaJalurBerakhirDiStatusFinal(): void
     {
         [$nip, $pemohon] = $this->aktorStudi(Role::PEGAWAI, [], $this->buatSatker());
-        [$picNip, $pic]  = $this->aktorStudi(Role::PTT, ['id_jenis_pegawai' => 2], $this->buatSatker());
+        [$picNip, $pic]  = $this->aktorStudi(Role::PEGAWAI, [], $this->buatSatker());
         [, $su]          = $this->aktorStudi(Role::SUPER_ADMIN);
         $this->jadikanPic($picNip, PetugasLayananService::JENIS_TB);
 

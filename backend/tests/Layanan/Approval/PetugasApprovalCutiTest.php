@@ -6,6 +6,7 @@ namespace Tests\Layanan\Approval;
 
 use App\Exceptions\ForbiddenException;
 use App\Exceptions\ValidationException;
+use App\Libraries\Layanan\Cuti\PejabatBerwenangCuti;
 use App\Libraries\Layanan\Cuti\PetugasApprovalCutiService;
 use Tests\Support\Database\Seeds\MasterDataSeeder;
 use Tests\Support\DatabaseTestCase;
@@ -78,6 +79,41 @@ final class PetugasApprovalCutiTest extends DatabaseTestCase
         $this->assertSame($pej['nip'], $hasil['nip']);
         $this->assertSame('III/a', $hasil['gol_ruang_pemohon']);
         $this->assertNull($hasil['id_sub_group_jabatan_pemohon']);
+    }
+
+    /**
+     * CR-352 (UAT T-05): form dulu mengirim ID pangkat ("9"), sehingga aturan tidak pernah cocok dengan golongan pemohon.
+     */
+    public function testGolRuangHarusPilihanJenisPegawaiDanCocokDenganPemohon(): void
+    {
+        $admin = $this->buatPemohon(1);
+        $pej   = $this->buatPejabat(2);
+        $this->db->table('group_jabatan')->ignore(true)->insert(['id_group_jabatan' => 2, 'group_jabatan' => 'JF', 'status' => 1]);
+        $this->db->table('gol_pppk')->ignore(true)->insert(['id_gol_pppk' => 9, 'gol_pppk' => 'IX', 'order' => 9, 'status' => 1]);
+        $isi = fn (int $jenis, string $gol): array => $this->isian(['petugas' => 'struk_' . $pej['id_jabatan'], 'id_jenis_pegawai' => $jenis, 'id_group_jabatan_pemohon' => 2, 'gol_ruang_pemohon' => $gol]);
+
+        foreach ([[1, '9'], [1, 'IX'], [1, 'II/a'], [6, 'III/a'], [6, '9']] as [$jenis, $gol]) {
+            try {
+                $this->service()->tambah($admin['auth'], $isi($jenis, $gol));
+                $this->fail("{$jenis}/{$gol} seharusnya ditolak");
+            } catch (ValidationException $e) {
+                $this->assertSame(['gol_ruang_pemohon'], array_keys($e->getErrors()), "{$jenis}/{$gol}");
+            }
+        }
+
+        $pilihan = array_column($this->service()->opsi($admin['auth'])['gol_ruang_pemohon'], 'pilihan', 'id_jenis_pegawai');
+        $this->assertSame(['I', 'II', 'III/a', 'III/b', 'III/c', 'III/d', 'IV/a', 'IV/b', 'IV/c', 'IV/d', 'IV/e'], $pilihan[1]);
+        $this->assertContains('IX', $pilihan[6]);
+
+        // Aturan yang disimpan benar-benar ditemukan untuk pemohon bergolongan sama.
+        foreach ([[1, 'III/a', ['gol' => 'III', 'ruang' => 'a']], [1, 'II', ['gol' => 'II', 'ruang' => 'c']], [6, 'IX', ['gol_pppk' => 'IX']]] as [$jenis, $gol, $golPemohon]) {
+            $aturan  = $this->service()->tambah($admin['auth'], $isi($jenis, $gol));
+            $pejabat = (new PejabatBerwenangCuti($this->db))->daftar($golPemohon + [
+                'id_jenis_pegawai' => $jenis, 'id_group_jabatan' => 2, 'id_sub_group_jabatan' => 1,
+                'id_unit'          => $aturan['id_unit_pemohon'], 'id_satker' => $aturan['id_satker_petugas'],
+            ], date('Y-m-d'));
+            $this->assertSame([$pej['nip']], array_column($pejabat, 'nip'), "{$jenis}/{$gol}");
+        }
     }
 
     public function testValidasiKolomWajibDikumpulkanBersama(): void
@@ -277,6 +313,85 @@ final class PetugasApprovalCutiTest extends DatabaseTestCase
         $this->assertSame([$nip], $cari('Unit Petugas Unik R1'));
         $this->assertSame([$nip], $cari('Satker Petugas Unik R1'));
         $this->assertSame([$nip], $cari('Group Petugas Unik R1'));
+    }
+
+    /**
+     * CR-320 (audit optimasi 17-12 P3): petugas per baris dihitung batch per halaman — NIP sama dengan ekspresi SQL pencarian
+     * (`ekspresiNipPetugas`, satu sumber semantik) untuk semua cabang, nama = nama bergelar pegawai itu, dan jumlah kueri
+     * daftar tidak bertambah per baris.
+     */
+    public function testPetugasBatchSamaDenganEkspresiSqlDanKueriTetap(): void
+    {
+        $admin  = $this->buatPemohon(1);
+        $unit   = $this->buatJabatan()['id_unit'];
+        $baris  = static fn (array $lebih): array => $lebih + ['id_jenis_pa' => 1, 'id_jenis_pegawai' => 1, 'id_unit_pemohon' => $unit, 'status' => 1];
+        $tambah = function (array $lebih) use ($baris): void {
+            $this->db->table('pa_layanan')->insert($baris($lebih));
+        };
+
+        // Struktural: dua pemegang tmtsk sama → nip terkecil; satu pemegang nonaktif lebih baru diabaikan.
+        $j1 = $this->buatJabatan();
+        $this->buatPegawai(['nama' => 'Seri B'], ['id_jabatan' => $j1['id_jabatan'], 'tmtsk' => '2020-01-01']);
+        $this->buatPegawai(['nama' => 'Seri A'], ['id_jabatan' => $j1['id_jabatan'], 'tmtsk' => '2020-01-01']);
+        $this->buatPegawai(['nama' => 'Nonaktif', 'status' => 2], ['id_jabatan' => $j1['id_jabatan'], 'tmtsk' => '2025-01-01']);
+        // Tanpa pemegang: dua PLT aktif → id terkecil; jabatan tanpa pemegang & PLT → null.
+        $j2 = $this->buatJabatan();
+        $j3 = $this->buatJabatan();
+        $this->db->table('pegawai_mutasi_jabatan')->whereIn('id_jabatan', [$j2['id_jabatan'], $j3['id_jabatan']])->delete();
+        $this->db->table('pegawai_plt')->insert(['nip_plt' => $this->buatPegawai(['nama' => 'Plt Pertama']), 'id_jabatan' => $j2['id_jabatan'], 'status' => 1]);
+        $this->db->table('pegawai_plt')->insert(['nip_plt' => $this->buatPegawai(['nama' => 'Plt Kedua']), 'id_jabatan' => $j2['id_jabatan'], 'status' => 1]);
+        // Koordinasi: pemegang terbaru; koordinasi kedua hanya PLT.
+        $k1 = $this->buatJabatanKoordinasi();
+        $k2 = $this->buatJabatanKoordinasi();
+        $this->buatPegawai(['nama' => 'Koord Lama'], ['id_jabatan_koord' => $k1, 'tmtsk' => '2015-01-01']);
+        $this->buatPegawai(['nama' => 'Koord Baru'], ['id_jabatan_koord' => $k1, 'tmtsk' => '2022-01-01']);
+        $this->db->table('pegawai_plt')->insert(['nip_plt' => $this->buatPegawai(['nama' => 'Plt Koord']), 'id_jabatan_koord' => $k2, 'status' => 1]);
+
+        foreach ([['id_jabatan' => $j1['id_jabatan']], ['id_jabatan' => $j2['id_jabatan']], ['id_jabatan' => $j3['id_jabatan']], ['id_jabatan_koord' => $k1, 'id_jabatan' => $j1['id_jabatan']], ['id_jabatan_koord' => $k2], ['nip' => $this->buatPegawai(['nama' => 'Eksplisit'])], ['id_jabatan' => $j1['id_jabatan']]] as $lebih) {
+            $tambah($lebih);
+        }
+
+        $ekspresi = (new \ReflectionMethod(PetugasApprovalCutiService::class, 'ekspresiNipPetugas'))->invoke($this->service());
+        $acuan    = [];
+
+        foreach ($this->db->table('pa_layanan pa')->select("pa.id_pa_layanan, {$ekspresi} AS nip_petugas", false)->where('pa.id_unit_pemohon', $unit)->get()->getResultArray() as $r) {
+            $acuan[(int) $r['id_pa_layanan']] = $r['nip_petugas'] === null ? null : (string) $r['nip_petugas'];
+        }
+
+        $kueri  = 0;
+        $hitung = static function () use (&$kueri): void {
+            $kueri++;
+        };
+        \CodeIgniter\Events\Events::on('DBQuery', $hitung);
+        $items = $this->service()->daftar($admin['auth'], ['per_page' => 100])['items'];
+        \CodeIgniter\Events\Events::removeListener('DBQuery', $hitung);
+
+        $items = array_values(array_filter($items, static fn (array $i): bool => isset($acuan[(int) $i['id_pa_layanan']]) || array_key_exists((int) $i['id_pa_layanan'], $acuan)));
+        $this->assertCount(7, $items);
+        // Urutan sisip (daftar `id DESC` dibalik): pemegang seri (nip terkecil), PLT pertama, kosong, koordinasi terbaru, PLT
+        // koordinasi, pa.nip, pemegang seri lagi.
+        $nama = ['Seri', 'Plt Pertama', null, 'Koord Baru', 'Plt Koord', 'Eksplisit', 'Seri'];
+
+        foreach (array_reverse($items) as $i => $item) {
+            $nip = $acuan[(int) $item['id_pa_layanan']];
+            $this->assertSame($nip, $item['petugas']['nip'], "baris {$i}: nip = ekspresi SQL");
+
+            if ($nama[$i] === null) {
+                $this->assertNull($nip);
+                $this->assertNull($item['petugas']['nama']);
+
+                continue;
+            }
+
+            $this->assertStringContainsString($nama[$i], (string) $item['petugas']['nama'], "baris {$i}");
+            $this->assertStringContainsString((string) $this->db->table('pegawai')->where('nip', $nip)->get()->getRow('nama'), (string) $item['petugas']['nama']);
+        }
+
+        $seri = array_column($this->db->table('pegawai')->select('nip')->whereIn('nama', ['Seri A', 'Seri B'])->orderBy('nip')->get()->getResultArray(), 'nip');
+        $this->assertSame($seri[0], $acuan[array_key_first($acuan)], 'tmtsk sama → nip terkecil');
+
+        // 2 (hitung + daftar) + paling banyak 5 kueri petugas (pemegang ×2, PLT ×2, nama), tidak tumbuh per baris.
+        $this->assertLessThanOrEqual(7, $kueri);
     }
 
     public function testOpsiMemuatJabatanKoordinasiJenisPegawaiDanUnitTerkunciRole3(): void

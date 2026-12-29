@@ -47,6 +47,12 @@ async function pilihBudi(w: ReturnType<typeof pasangInduk>['w']) {
 }
 
 describe('PegawaiPicker (R1 P1)', () => {
+  it('CR-389: nama pegawai terpilih tetap terbaca di bawah kotak cari', async () => {
+    const { w } = pasangInduk()
+    await pilihBudi(w)
+    expect(w.text()).toContain(`Pegawai terpilih: ${LABEL}`)
+  })
+
   it('pilih → ketik 1 huruf: pilihan dilepas, input yang sama tetap fokus dan nilainya tetap; pencarian berjalan lagi', async () => {
     const { w, nip } = pasangInduk()
     const input = await pilihBudi(w)

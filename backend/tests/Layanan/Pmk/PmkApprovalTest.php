@@ -74,6 +74,7 @@ final class PmkApprovalTest extends DatabaseTestCase
         (new PmkApprovalService())->proses($this->pic, $id, ['aksi' => 'setujui']);
         $this->assertSame(1, (int) $this->baris($id)['status']);
         $this->assertSame('Peninjauan Masa Kerja Selesai', end($this->notif->kirim)['judul']);
+        $this->assertSame("/layanan/pmk/pengajuan/{$id}", end($this->notif->kirim)['url']);
 
         $this->assertSame(0, $this->db->table('riwayat_pmk')->countAllResults(), 'tanpa salin ke riwayat_pmk (D16)');
         $this->assertSame($sebelum, $this->jejakPegawai(), 'pegawai & snapshot masa kerja tidak berubah (D16)');
@@ -137,11 +138,18 @@ final class PmkApprovalTest extends DatabaseTestCase
         (new PmkApprovalService())->proses($this->pic, $id, ['aksi' => 'tolak', 'reason_note' => 'Kontrak tidak sah']);
         $tahap = (new PmkPengajuanService())->detail($this->pemohon, $id)['tahap'][1];
         $this->assertSame(['Ditolak oleh ' . $nama, $nama], [$tahap['label'], $tahap['nama_petugas']]);
+        $this->assertSame('rejected', $tahap['state'], 'CR-255: tahap PIC yang menolak');
 
         $item = (new PmkPengajuanService())->daftar($this->pemohon, [])['items'][0];
         $this->assertSame([null, 'Ditolak oleh PIC'], [$item['tahap'][1]['nama_petugas'], $item['tahap'][1]['label']], 'daftar tanpa lookup nama');
 
         $this->db->table('riwayat_pmk_req')->where('id_riwayat_pmk_req', $id)->update(['approved_by' => 987654]);
+        $tahap = (new PmkPengajuanService())->detail($this->pemohon, $id)['tahap'][1];
+        $this->assertSame([null, 'Ditolak oleh PIC'], [$tahap['nama_petugas'], $tahap['label']]);
+
+        // CR-241 K-5: NamaPemroses → null bila nama pegawai pemroses kosong (tanpa gelar saja / string kosong).
+        $this->db->table('riwayat_pmk_req')->where('id_riwayat_pmk_req', $id)->update(['approved_by' => $this->pic->idPengguna()]);
+        $this->db->table('pegawai')->where('nip', (string) $this->pic->nip())->update(['nama' => '', 'glr_awal' => 'Dr.']);
         $tahap = (new PmkPengajuanService())->detail($this->pemohon, $id)['tahap'][1];
         $this->assertSame([null, 'Ditolak oleh PIC'], [$tahap['nama_petugas'], $tahap['label']]);
     }

@@ -10,7 +10,6 @@ use App\Exceptions\ValidationException;
 use App\Libraries\Auth\AuthContext;
 use App\Libraries\Layanan\Cuti\CutiService;
 use App\Libraries\Layanan\Cuti\EsignCutiService;
-use App\Libraries\Layanan\Cuti\TteAtasNama;
 use Tests\Support\Database\Seeds\MasterDataSeeder;
 use Tests\Support\DatabaseTestCase;
 use Tests\Support\Layanan\EsignUjiTrait;
@@ -18,9 +17,11 @@ use Tests\Support\Layanan\EsignUjiTrait;
 /**
  * MAKE-075 (Q6-40, ISSUE-055 opsi d) — TTE surat cuti "atas nama" penanda tangan oleh Super Admin dengan passphrase pejabat:
  * hanya bila keputusan final diproses atas nama (audit `cuti.process_atas_nama` terakhir yang final), TTE atas identitas
- * PyB (`esign_hist.nip`/`nik` PyB), audit pelaku = admin + `atas_nama`, pembatas Q6-20 per PyB + cuti dipakai bersama
- * (admin A, admin B, dan PyB), tanpa passphrase → surat tanpa TTE, F6-18 tetap untuk kasus lain. Alur persetujuan nyata
- * lewat {@see \App\Libraries\Layanan\Cuti\CutiApprovalService} (AL & PyB role 4 = tak terjangkau).
+ * penanda tangan, audit pelaku = admin + `atas_nama`, pembatas Q6-20 per penanda tangan + cuti dipakai bersama
+ * (admin A, admin B, dan penanda tangan), tanpa passphrase → surat tanpa TTE, F6-18 tetap untuk kasus lain. Alur persetujuan
+ * nyata lewat {@see \App\Libraries\Layanan\Cuti\CutiApprovalService}: AL (role 2) menyetujui sendiri, PyB role 4 (tak
+ * terjangkau) diputus Super Admin atas nama. CR-297 (K-3): penanda tangan cuti yang difinalkan Super Admin = Atasan Langsung
+ * (`esign_hist.nip`/`nik` AL).
  *
  * @internal
  */
@@ -28,28 +29,28 @@ final class EsignAtasNamaTest extends DatabaseTestCase
 {
     use EsignUjiTrait;
 
-    private const NIK_PYB = '3171000000000077';
+    private const NIK_AL = '3171000000000077';
 
     protected $seed = MasterDataSeeder::class;
 
     /**
-     * Cuti dua langkah dengan AL & PyB role 4 (tak terjangkau, punya akun), disetujui atas nama sampai final.
+     * Cuti dua langkah: AL role 2 menyetujui sendiri (status 3), PyB role 4 (tak terjangkau) diputus Super Admin atas nama.
      *
      * @return array{id: int, a: array<string, mixed>, admin: array<string, mixed>}
      */
     private function finalAtasNama(string $aksiPyb = 'setujui'): array
     {
-        $al    = $this->buatPejabat(4);
+        $al    = $this->buatPejabat(2);
         $pyb   = $this->buatPejabat(4);
         $p     = $this->buatPemohon(2, [], [], ['id_atasan_es_4' => $al['id_jabatan']]);
         $admin = $this->buatPemohon(1);
         $this->aturanPyb($p['jabatan'], $pyb['id_jabatan'], 'III/a');
         $this->buatSaldo($p['nip'], 2026);
-        $this->db->table('pegawai')->where('nip', $pyb['nip'])->update(['nik' => self::NIK_PYB]);
+        $this->db->table('pegawai')->where('nip', $al['nip'])->update(['nik' => self::NIK_AL]);
 
         $id  = (int) $this->cutiService()->tambah($p['auth'], $this->isianCuti($al['nip'], $pyb['nip']), null)['id_riwayat_cuti'];
         $svc = $this->approvalService();
-        $svc->process($admin['auth'], $id, ['aksi' => 'setujui', 'atas_nama' => true, 'reason_note' => 'AL tak terjangkau']);
+        $svc->process($al['auth'], $id, ['aksi' => 'setujui']);
         $svc->process($admin['auth'], $id, ['aksi' => $aksiPyb, 'atas_nama' => true, 'reason_note' => 'PyB tak terjangkau']);
 
         return ['id' => $id, 'a' => ['pemohon' => $p, 'al' => $al, 'pyb' => $pyb], 'admin' => $admin];
@@ -65,7 +66,7 @@ final class EsignAtasNamaTest extends DatabaseTestCase
         return $svc->itemDetail($auth, (array) $svc->ambil($id))['aksi'];
     }
 
-    public function testAtasNamaSuksesTteIdentitasPybAuditAdminLaluTersembunyiDanPybTidakBisaUlang(): void
+    public function testAtasNamaSuksesTteIdentitasAlAuditAdminLaluTersembunyiDanAlTidakBisaUlang(): void
     {
         ['id' => $id, 'a' => $a, 'admin' => $admin] = $this->finalAtasNama();
 
@@ -78,25 +79,25 @@ final class EsignAtasNamaTest extends DatabaseTestCase
 
         $this->assertCount(1, $this->lampiranUji->daftar($a['pemohon']['nip'], CutiService::ID_SURAT_TTE, $id));
         $hist = $this->db->table('esign_hist')->where('id_rw', $id)->get()->getResultArray();
-        $this->assertSame([['1', $a['pyb']['nip'], self::NIK_PYB, '10.0.0.9']], array_map(static fn (array $h): array => [$h['status'], $h['nip'], $h['nik'], $h['ip_address']], $hist), 'esign_hist mencatat PyB');
+        $this->assertSame([['1', $a['al']['nip'], self::NIK_AL, '10.0.0.9']], array_map(static fn (array $h): array => [$h['status'], $h['nip'], $h['nik'], $h['ip_address']], $hist), 'esign_hist mencatat AL (CR-297)');
 
         $audit = $this->auditEsign($id);
-        $this->assertSame([true, $a['pyb']['nip']], [$audit['after']['atas_nama'] ?? null, $audit['after']['nip_penanda']]);
+        $this->assertSame([true, $a['al']['nip']], [$audit['after']['atas_nama'] ?? null, $audit['after']['nip_penanda']]);
         $this->assertSame([(int) $admin['id_pengguna'], $admin['nip']], [(int) $audit['id_pengguna_actor'], $audit['nip_actor']], 'pelaku = admin');
 
         $this->assertFalse($hasil['aksi']['esign_atas_nama'], 'sesudah TTE: item ⋮ tersembunyi');
-        $this->assertFalse($this->aksi($a['pyb']['auth'], $id)['esign'], 'PyB tidak bisa menandatangani ulang');
+        $this->assertFalse($this->aksi($a['al']['auth'], $id)['esign'], 'AL tidak bisa menandatangani ulang');
 
         try {
-            $this->esignService()->terbitkan($a['pyb']['auth'], $id, ['passphrase' => self::PASSPHRASE_UJI], null, null);
-            $this->fail('PyB menandatangani ulang harus ditolak');
+            $this->esignService()->terbitkan($a['al']['auth'], $id, ['passphrase' => self::PASSPHRASE_UJI], null, null);
+            $this->fail('AL menandatangani ulang harus ditolak');
         } catch (ValidationException $e) {
             $this->assertSame(EsignCutiService::PESAN_SUDAH_TTE, $e->getErrors()['status'][0] ?? null);
         }
 
         $semua = json_encode([$hasil, $this->db->table('audit_logs')->get()->getResultArray(), $hist], JSON_THROW_ON_ERROR);
         $this->assertStringNotContainsString(self::PASSPHRASE_UJI, $semua);
-        $this->assertStringNotContainsString(self::NIK_PYB, json_encode($hasil, JSON_THROW_ON_ERROR), 'NIK tidak di respons');
+        $this->assertStringNotContainsString(self::NIK_AL, json_encode($hasil, JSON_THROW_ON_ERROR), 'NIK tidak di respons');
     }
 
     public function testTanpaPassphraseSuratTanpaTteDanBisaDiulang(): void
@@ -132,21 +133,21 @@ final class EsignAtasNamaTest extends DatabaseTestCase
         $this->assertSame(0, $this->db->table('esign_hist')->countAllResults());
     }
 
-    public function testDuaAdminBerbedaKunciQ620BersamaDenganPyb(): void
+    public function testDuaAdminBerbedaKunciQ620BersamaDenganPenandaTangan(): void
     {
         ['id' => $id, 'a' => $a, 'admin' => $adminA] = $this->finalAtasNama();
         $adminB                                      = $this->buatPemohon(1);
-        $gagal                                       = $this->esignService([$a['pyb']['nip']]);
+        $gagal                                       = $this->esignService([$a['al']['nip']]);
 
         for ($i = 0; $i < EsignCutiService::BATAS_PERCOBAAN; $i++) {
             try {
                 $gagal->terbitkan($adminA['auth'], $id, ['passphrase' => self::PASSPHRASE_UJI, 'atas_nama' => true], null, null);
             } catch (ValidationException) {
-                // sertifikat PyB tidak aktif → percobaan gagal dicatat atas NIP PyB
+                // sertifikat AL (penanda tangan, CR-297) tidak aktif → percobaan gagal dicatat atas NIP AL
             }
         }
 
-        foreach (['admin B' => [$adminB['auth'], true], 'PyB' => [$a['pyb']['auth'], false]] as $siapa => [$auth, $atasNama]) {
+        foreach (['admin B' => [$adminB['auth'], true], 'AL' => [$a['al']['auth'], false]] as $siapa => [$auth, $atasNama]) {
             try {
                 $this->esignService()->terbitkan($auth, $id, ['passphrase' => self::PASSPHRASE_UJI] + ($atasNama ? ['atas_nama' => true] : []), null, null);
                 $this->fail("{$siapa} harus terkunci Q6-20");
@@ -155,7 +156,7 @@ final class EsignAtasNamaTest extends DatabaseTestCase
             }
         }
 
-        $this->assertSame(EsignCutiService::BATAS_PERCOBAAN, $this->db->table('esign_hist')->where(['id_rw' => $id, 'nip' => $a['pyb']['nip']])->countAllResults());
+        $this->assertSame(EsignCutiService::BATAS_PERCOBAAN, $this->db->table('esign_hist')->where(['id_rw' => $id, 'nip' => $a['al']['nip']])->countAllResults());
 
         // Jendela lewat → admin B boleh mengulang sesudah admin A gagal.
         $this->db->table('esign_hist')->where('id_rw', $id)->update(['created_at' => gmdate('Y-m-d H:i:s', time() - 16 * 60)]);
@@ -174,17 +175,9 @@ final class EsignAtasNamaTest extends DatabaseTestCase
         $this->assertDitolak(fn () => $this->esignService()->statusSertifikat($admin['auth'], $id, true));
         $this->assertDitolak(fn () => $this->esignService()->terbitkan($admin['auth'], $id, ['passphrase' => self::PASSPHRASE_UJI], null, null), 'tanpa atas_nama: F6-18 tetap');
 
-        // Atas nama hanya di tahap AL (status 3, belum final) → tidak membuka TTE (Q2).
-        $al  = $this->buatPejabat(4);
-        $pyb = $this->buatPejabat(2);
-        $p   = $this->buatPemohon(2, [], [], ['id_atasan_es_4' => $al['id_jabatan']]);
-        $this->aturanPyb($p['jabatan'], $pyb['id_jabatan'], 'III/a');
-        $this->buatSaldo($p['nip'], 2026);
-        $id2 = (int) $this->cutiService()->tambah($p['auth'], $this->isianCuti($al['nip'], $pyb['nip']), null)['id_riwayat_cuti'];
-        $this->approvalService()->process($admin['auth'], $id2, ['aksi' => 'setujui', 'atas_nama' => true, 'reason_note' => 'AL tak terjangkau']);
-
-        $this->assertFalse(TteAtasNama::finalAtasNama($this->db, (array) $this->cutiService()->ambil($id2)));
-        $this->assertDitolak(fn () => $this->esignService()->terbitkan($admin['auth'], $id2, ['passphrase' => self::PASSPHRASE_UJI, 'atas_nama' => true], null, null), 'non-final');
+        // Dulu (Q2): atas nama hanya di tahap AL (status 3, belum final) tidak membuka TTE. CR-297: keputusan atas nama
+        // Super Admin selalu final, jadi kasus non-final tidak ada lagi — TTE atas nama terbuka dengan penanda tangan AL
+        // (diuji {@see \Tests\Layanan\Approval\CutiSuperAdminFinalTest}).
         $this->assertSame(0, $this->db->table('esign_hist')->countAllResults(), 'penolakan tidak menulis percobaan');
     }
 
@@ -197,8 +190,9 @@ final class EsignAtasNamaTest extends DatabaseTestCase
             $this->assertDitolak(fn () => $this->esignService()->terbitkan($auth, $id, ['passphrase' => self::PASSPHRASE_UJI, 'atas_nama' => true], null, null), $siapa);
         }
 
-        // PyB sendiri tetap boleh lewat alur F6-18 biasa (bukan atas nama).
-        $this->assertTrue($this->aksi($a['pyb']['auth'], $id)['esign']);
+        // Penanda tangan (AL, CR-297) sendiri tetap boleh lewat alur F6-18 biasa (bukan atas nama); PyB tidak.
+        $this->assertTrue($this->aksi($a['al']['auth'], $id)['esign']);
+        $this->assertFalse($this->aksi($a['pyb']['auth'], $id)['esign']);
 
         // Tolak atas nama (status 2) → tidak ada surat, tidak ada TTE.
         ['id' => $idTolak] = $this->finalAtasNama('tolak');

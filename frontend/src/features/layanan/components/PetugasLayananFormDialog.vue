@@ -9,6 +9,7 @@ import { computed, reactive, ref, watch } from 'vue'
 
 import { describeApiError, splitValidationErrors } from '@/features/kepegawaian/services/apiErrors'
 import { FORM_ALERT_CLASS, FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
+import { useGalatForm } from '@/shared/composables/useGalatForm'
 import { UiButton, UiFormDialog, UiTextField, UiNotice, UiSelect } from '@/shared/ui'
 import type { SelectOption } from '@/shared/ui'
 
@@ -37,6 +38,9 @@ const peringatan = ref<string | null>(null)
 const errors = ref<Record<string, string>>({})
 const umum = ref('')
 const busy = ref(false)
+
+/** CR-389: gulir/fokus ke isian galat pertama setelah ditolak; galat hilang saat isiannya diubah. */
+useGalatForm({ galat: errors, umum, isian: () => ({ ...isian }), ikut: { id_jenis_layanan: ['nip'], nip: ['id_jenis_layanan'] } })
 let timer: ReturnType<typeof setTimeout> | undefined
 
 const labelKandidat = (k: KandidatPetugas): string => `${k.nip} — ${k.nama}`
@@ -117,6 +121,7 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
 
 <template>
   <UiFormDialog
+    :tahan="busy"
     :open="open"
     :title="edit ? 'Ubah PIC Layanan' : 'Tambah PIC Layanan'"
     description="Pilih pegawai dari kandidat satker kepegawaian dan jenis layanannya."
@@ -165,8 +170,8 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
         :class="FORM_WIDE_CLASS"
       />
     </form>
-    <template #footer>
-      <UiButton variant="secondary" :disabled="busy" @click="tutup">Batal</UiButton>
+    <template #footer="{ tutup: mintaTutup }">
+      <UiButton variant="secondary" :disabled="busy" @click="mintaTutup">Batal</UiButton>
       <UiButton type="submit" form="layanan-petugas-form" :disabled="busy || !isian.nip || !isian.id_jenis_layanan" data-testid="layanan-petugas-simpan">
         {{ busy ? 'Menyimpan…' : 'Simpan' }}
       </UiButton>

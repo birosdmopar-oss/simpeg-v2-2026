@@ -14,6 +14,9 @@ use App\Models\BaseAuditableModel;
  */
 class RiwayatCutiModel extends BaseAuditableModel
 {
+    /** CR-329 R1: rentang yang dibaca rekap uang makan ({@see \App\Models\BaseAuditableModel::$rentangUangMakan}). */
+    protected array $rentangUangMakan = [['tgl_mulai', 'tgl_akhir']];
+
     /** Kolom yang tidak pernah dikirim ke klien. */
     public const KOLOM_INTERNAL = CutiPenyaji::KOLOM_INTERNAL;
 

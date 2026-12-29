@@ -19,25 +19,32 @@ import UiIconButton from './UiIconButton.vue'
 const props = withDefaults(
   defineProps<{
     nama: string
+    /**
+     * CR-248 R1 (aditif): ekstensi berkas dari server (mis. `file_ext` = "pdf"), dipakai untuk meta dan ikon bila diisi;
+     * kosong = diturunkan dari `nama` seperti sebelumnya. Untuk baris yang namanya label ("Surat cuti"), bukan nama berkas.
+     */
+    ekstensi?: string
     bisaUnduh?: boolean
     disabled?: boolean
     disabledReason?: string
     mengunduh?: boolean
     testid?: string
   }>(),
-  { bisaUnduh: false, disabled: false, disabledReason: '', mengunduh: false, testid: 'ui-baris-berkas' },
+  { ekstensi: '', bisaUnduh: false, disabled: false, disabledReason: '', mengunduh: false, testid: 'ui-baris-berkas' },
 )
 
 const emit = defineEmits<{ unduh: [] }>()
 
-const ekstensi = computed(() => {
+const ekstensiBerkas = computed(() => {
+  const dariServer = props.ekstensi.trim().replace(/^\./, '').toLowerCase()
+  if (/^[a-z0-9]{1,8}$/.test(dariServer)) return dariServer
   const m = /\.([a-z0-9]{1,8})$/i.exec(props.nama.trim())
   return m ? m[1].toLowerCase() : ''
 })
-const format = computed(() => ekstensi.value.toUpperCase())
+const format = computed(() => ekstensiBerkas.value.toUpperCase())
 
 const ikon = computed(() => {
-  const e = ekstensi.value
+  const e = ekstensiBerkas.value
   if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg'].includes(e)) return FileImage
   if (['xls', 'xlsx', 'csv', 'ods'].includes(e)) return FileSpreadsheet
   if (['pdf', 'doc', 'docx', 'odt', 'txt', 'rtf'].includes(e)) return FileText

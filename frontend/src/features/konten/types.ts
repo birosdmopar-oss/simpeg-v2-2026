@@ -24,6 +24,7 @@ export interface BeritaRingkasApi {
   judul: string
   ringkasan?: string | null
   kategori?: string | null
+  penulis?: string | null
   /** ISO 8601 (waktu terbit). */
   tanggal?: string | null
   foto_url?: string | null
@@ -48,6 +49,7 @@ export interface BeritaRingkas {
   judul: string
   ringkasan: string
   kategori: string
+  penulis: string
   tanggal: string | null
   foto_url: string | null
 }
@@ -119,6 +121,7 @@ export interface BeritaKelolaRowApi {
   publish_at?: string | null
   ada_lampiran?: boolean
   status?: number | string | null
+  alasan?: string | null
 }
 
 export interface BeritaKelolaRow {
@@ -130,6 +133,8 @@ export interface BeritaKelolaRow {
   publish_at: string
   ada_lampiran: boolean
   status: StatusBerita
+  /** Alasan penolakan (hanya berstatus Ditolak, CR-390). */
+  alasan?: string
 }
 
 export interface BeritaForm {
@@ -143,6 +148,8 @@ export interface BeritaForm {
   publish_jam: string
   /** Target tunggal: "0" seluruh kementerian, "<id_unit>", atau "sat_<id_satker>" (berita tidak memakai daftar pegawai). */
   target: string
+  /** Teks polos di bawah gambar (opsional, hanya bila beritanya bergambar). */
+  keterangan_gambar: string
 }
 
 /** Lampiran berita (satu berkas JPG/JPEG/PNG/GIF/PDF ≤ 5 MB, paritas legacy); `url` relatif terhadap base API. */
@@ -150,6 +157,8 @@ export interface LampiranBerita {
   nama: string
   tipe: string
   url: string
+  /** Byte; null bila berkasnya tidak ditemukan di penyimpanan. */
+  ukuran?: number | null
 }
 
 export interface DiboRowApi {
@@ -212,8 +221,14 @@ export interface BeritaDetailApi {
   judul: string
   kategori?: string | null
   penulis?: string | null
+  /** Satker/unit pembuat; kosong untuk berita admin pusat. */
+  asal?: string | null
+  /** Potongan teks polos isi berita. */
+  ringkasan?: string | null
   tanggal?: string | null
   foto_url?: string | null
+  /** Teks polos di bawah gambar; null bila tanpa gambar atau tanpa keterangan. */
+  keterangan_gambar?: string | null
   /** HTML terbatas; dibersihkan ulang di FE sebelum ditampilkan. */
   isi?: string | null
   lampiran?: LampiranBerita | null
@@ -224,8 +239,11 @@ export interface BeritaDetail {
   judul: string
   kategori: string
   penulis: string
+  asal: string
+  ringkasan: string
   tanggal: string | null
   foto_url: string | null
+  keterangan_gambar: string
   isi: string
   lampiran: LampiranBerita | null
 }

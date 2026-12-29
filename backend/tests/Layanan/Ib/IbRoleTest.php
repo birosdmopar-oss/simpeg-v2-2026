@@ -61,9 +61,9 @@ final class IbRoleTest extends DatabaseTestCase
     }
 
     #[DataProvider('routeIb')]
-    public function testRole6Ditolak403DiSetiapEndpoint(string $method, string $path): void
+    public function testRoleSelainPengajuDitolak403DiSetiapEndpoint(string $method, string $path): void
     {
-        foreach ([Role::PTT, Role::ADMIN_VIEW_ESELON1, Role::MENTERI, Role::PIMPINAN] as $role) {
+        foreach ([Role::ADMIN_SATKER, Role::PTT, Role::ADMIN_VIEW_ESELON1, Role::MENTERI, Role::PIMPINAN] as $role) {
             [$nip] = $this->aktorStudi($role);
             $this->sebagai($nip)->call($method, $path)->assertStatus(403);
         }
@@ -71,9 +71,10 @@ final class IbRoleTest extends DatabaseTestCase
 
     public function testUnduhSuratIbSesudahDisetujui(): void
     {
-        [$nip, $auth]   = $this->aktorStudi(Role::PPPK, ['id_jenis_pegawai' => 6]);
+        [$nip, $auth]   = $this->aktorStudi(Role::PEGAWAI);
         [$picNip, $pic] = $this->aktorStudi(Role::PEGAWAI);
         $this->jadikanPic($picNip, PetugasLayananService::JENIS_IB);
+        $this->siapkanKabiroUji();
         $id = (int) (new IbService())->tambah($auth, $this->isianStudi(), $this->berkasSemuaSlot(AturanStudi::JENIS_IB))['id_riwayat_ib'];
 
         $this->sebagai($nip)->get("api/v1/ib/{$id}/surat")->assertStatus(404);

@@ -25,10 +25,11 @@ use RuntimeException;
  */
 class SuratCutiService implements PenerbitSuratCutiInterface
 {
-    public const BATAS_MB = 5;
-
     /** Kaki PDF cetak langsung (CR-211, keputusan Horii 02-12-2026 K-2; legacy "SIMPEG Kemenpar" `rwy/L_cuti.php:856`). */
     public const KAKI_CETAK = 'SIMPEG v2 Kemenpar';
+
+    /** PDF buatan server memakai batas tetap, terlepas dari Web Config batas_unggah_mb (CR-301 R1). */
+    private const BATAS_MB = 5;
 
     public function __construct(
         private readonly ?BaseConnection $db = null,
@@ -152,6 +153,7 @@ class SuratCutiService implements PenerbitSuratCutiInterface
             'tglSurat' => $this->tanggalSurat((string) ($cuti['created_at'] ?? '')),
             'qr'       => $url === null ? '' : Pdf::qrImg($url),
             'cetak'    => false,
+            'ttdAl'    => $this->ttdDiKotakAl($cuti),
         ], ['saveData' => false]);
 
         return Pdf::renderer()->render(new DokumenPdf('Surat Cuti ' . (string) $cuti['nama'], $html, KopDokumen::htmlSurat($this->db), marginAtasKop: 42));
@@ -187,9 +189,25 @@ class SuratCutiService implements PenerbitSuratCutiInterface
             'tglSurat' => $this->tanggalSurat((string) ($cuti['created_at'] ?? '')),
             'qr'       => '',
             'cetak'    => true,
+            'ttdAl'    => $this->ttdDiKotakAl($cuti, $db),
         ], ['saveData' => false]); // data view tidak terbawa ke render berkas resmi berikutnya dalam request yang sama
 
         return Pdf::renderer()->render(new DokumenPdf('Surat Cuti ' . (string) $cuti['nama'], $html, $kop, kakiHtml: self::KAKI_CETAK, marginAtasKop: 42));
+    }
+
+    /**
+     * CR-297: cuti yang keputusan finalnya diproses Super Admin atas nama ditandatangani Atasan Langsung — tag koordinat
+     * TTE pindah ke kotak AL ({@see EsignCutiService::ttdDiKotakAl()}).
+     *
+     * @param array<string, mixed> $cuti
+     */
+    private function ttdDiKotakAl(array $cuti, ?BaseConnection $db = null): bool
+    {
+        if (! isset($cuti['id_riwayat_cuti'])) {
+            return false;
+        }
+
+        return EsignCutiService::ttdDiKotakAl(TteAtasNama::finalAtasNama($db ?? $this->db ?? db_connect(), $cuti), $cuti);
     }
 
     /**

@@ -25,7 +25,10 @@ const s = vi.hoisted(() => ({
 vi.mock('../services/formDigital.service', () => ({ formDigitalService: s.svc }))
 vi.mock('@/features/kepegawaian/services/pegawai.service', () => ({ pegawaiService: { list: vi.fn().mockResolvedValue({ items: [] }) } }))
 
+import { UiSelect, UiTextField, useToast } from '@/shared/ui'
+
 import FormDigitalEditorDialog from '../components/FormDigitalEditorDialog.vue'
+import FormDigitalTargetDialog from '../components/FormDigitalTargetDialog.vue'
 import { formDigitalRoutes } from '../routes'
 import type { FormDetail, FormRingkas } from '../types'
 import FormDigitalKelolaView from '../views/FormDigitalKelolaView.vue'
@@ -62,6 +65,7 @@ async function aksi(testid: string): Promise<string[]> {
 }
 
 beforeEach(() => {
+  useToast().clear()
   document.body.innerHTML = ''
   setActivePinia(createPinia())
   for (const fn of Object.values(s.svc)) fn.mockClear()
@@ -81,6 +85,33 @@ describe('FormDigitalKelolaView', () => {
     q<HTMLElement>('[data-action="deactivate"]')!.click()
     await flushPromises()
     expect(s.svc.setStatus).toHaveBeenCalledWith(5, 2)
+  })
+
+  const toasts = () => useToast().items.value.map((t) => ({ type: t.type, message: t.message }))
+  const pasangKelola = async () => {
+    const w = mount(FormDigitalKelolaView, { global: { plugins: [router()], stubs: { FormDigitalEditorDialog: true, FormDigitalTargetDialog: true } }, attachTo: document.body })
+    await flushPromises()
+    return w
+  }
+
+  it('ubah status sukses → toast.success persis, tanpa notice lama', async () => {
+    await pasangKelola()
+    await aksi('form-digital-actions-5')
+    q<HTMLElement>('[data-action="deactivate"]')!.click()
+    await flushPromises()
+    expect(toasts()).toEqual([{ type: 'success', message: 'Form dinonaktifkan.' }])
+    expect(q('[role="status"]')).toBeNull()
+  })
+
+  it('ubah status gagal → toast.error, tanpa galat-muat, daftar tetap tampil', async () => {
+    s.svc.setStatus.mockRejectedValue(new Error('x'))
+    const w = await pasangKelola()
+    await aksi('form-digital-actions-5')
+    q<HTMLElement>('[data-action="deactivate"]')!.click()
+    await flushPromises()
+    expect(toasts()).toEqual([{ type: 'error', message: 'Gagal mengubah status.' }])
+    expect(q('p.text-red-700[role="alert"]')).toBeNull()
+    expect(w.text()).toContain('Form 5')
   })
 
   it('Hapus lewat ConfirmDialog', async () => {
@@ -168,5 +199,139 @@ describe('FormDigitalResponsView', () => {
     expect(q('[data-testid="form-digital-respons-9"] img')).toBeNull()
     expect(q('[data-testid="form-digital-respons-9"]')!.textContent).toContain('<img src=x>')
     expect(q('[data-testid="form-digital-berkas-9-bukti"]')).not.toBeNull()
+  })
+})
+
+describe('Form digital — kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  const stubs = { FormDigitalEditorDialog: true, FormDigitalTargetDialog: true }
+  const kosong = { items: [], total: 0, page: 1, per_page: 20 }
+
+  it('Kelola: render pertama & selama daftar tertunda tanpa teks kosong; sesudah respons kosong tampil (CR-267)', async () => {
+    let selesai!: (v: unknown) => void
+    s.svc.daftar.mockReturnValue(new Promise((r) => (selesai = r)))
+    const w = mount(FormDigitalKelolaView, { global: { plugins: [router()], stubs }, attachTo: document.body })
+    expect(w.text()).not.toContain('Belum ada form digital yang cocok.')
+    await flushPromises()
+    expect(w.text()).not.toContain('Belum ada form digital yang cocok.')
+    selesai(kosong)
+    await flushPromises()
+    expect(w.text()).toContain('Belum ada form digital yang cocok.')
+  })
+
+  it('Kelola: galat muat tanpa teks kosong (CR-267)', async () => {
+    s.svc.daftar.mockRejectedValue(new Error('x'))
+    const w = mount(FormDigitalKelolaView, { global: { plugins: [router()], stubs }, attachTo: document.body })
+    await flushPromises()
+    expect(w.text()).not.toContain('Belum ada form digital yang cocok.')
+  })
+
+  it('Respons: render pertama & selama daftar tertunda tanpa teks kosong; sesudah respons kosong tampil (CR-267)', async () => {
+    let selesai!: (v: unknown) => void
+    s.svc.respons.mockReturnValue(new Promise((r) => (selesai = r)))
+    const w = mount(FormDigitalResponsView, { props: { idForm: 7 }, global: { plugins: [router()] }, attachTo: document.body })
+    expect(w.text()).not.toContain('Belum ada jawaban.')
+    await flushPromises()
+    expect(w.text()).not.toContain('Belum ada jawaban.')
+    selesai({ ...kosong, kolom: [] })
+    await flushPromises()
+    expect(w.text()).toContain('Belum ada jawaban.')
+  })
+
+  it('Respons: galat muat tanpa teks kosong (CR-267)', async () => {
+    s.svc.respons.mockRejectedValue(new Error('x'))
+    const w = mount(FormDigitalResponsView, { props: { idForm: 7 }, global: { plugins: [router()] }, attachTo: document.body })
+    await flushPromises()
+    expect(w.text()).not.toContain('Belum ada jawaban.')
+  })
+
+  it('Target: dialog dibuka & daftar tertunda tanpa teks kosong; sesudah respons kosong tampil (CR-267)', async () => {
+    let selesai!: (v: unknown) => void
+    s.svc.target.mockReturnValue(new Promise((r) => (selesai = r)))
+    const w = mount(FormDigitalTargetDialog, { props: { row: null }, attachTo: document.body })
+    await w.setProps({ row: baris(5) })
+    expect(document.body.textContent).not.toContain('Tidak ada penerima.')
+    await flushPromises()
+    expect(document.body.textContent).not.toContain('Tidak ada penerima.')
+    selesai(kosong)
+    await flushPromises()
+    expect(document.body.textContent).toContain('Tidak ada penerima.')
+    w.unmount()
+  })
+
+  it('Target: jumlah pengisi memakai angka terbaru dari respons, bukan baris daftar yang sudah lama (CR-389)', async () => {
+    s.svc.target.mockResolvedValue({ ...kosong, jumlah_target: 4, sudah_mengisi: 2 })
+    const w = mount(FormDigitalTargetDialog, { props: { row: null }, attachTo: document.body })
+    await w.setProps({ row: baris(5) })
+    await flushPromises()
+    expect(document.body.textContent).toContain('2 dari 4')
+    w.unmount()
+  })
+
+  it('Target: galat muat tanpa teks kosong (CR-267)', async () => {
+    s.svc.target.mockRejectedValue(new Error('x'))
+    const w = mount(FormDigitalTargetDialog, { props: { row: null }, attachTo: document.body })
+    await w.setProps({ row: baris(5) })
+    await flushPromises()
+    expect(document.body.textContent).not.toContain('Tidak ada penerima.')
+    w.unmount()
+  })
+})
+
+describe('FormDigitalKelolaView — CR-323 (audit #13)', () => {
+  it('mengetik 10 huruf di Cari → satu request daftar sesudah jeda 300 ms (dulu satu per ketikan)', async () => {
+    const w = mount(FormDigitalKelolaView, { global: { plugins: [router()], stubs: { FormDigitalEditorDialog: true, FormDigitalTargetDialog: true } }, attachTo: document.body })
+    await flushPromises()
+    s.svc.daftar.mockClear()
+    const kotak = w.get('input[aria-label="Cari judul form"], [aria-label="Cari judul form"] input')
+    let teks = ''
+    for (const huruf of 'survei pkl'.split('')) {
+      teks += huruf
+      await kotak.setValue(teks)
+    }
+    await flushPromises()
+    expect(s.svc.daftar).not.toHaveBeenCalled()
+    await new Promise((r) => setTimeout(r, 350))
+    await flushPromises()
+    expect(s.svc.daftar).toHaveBeenCalledTimes(1)
+    expect(s.svc.daftar).toHaveBeenCalledWith(expect.objectContaining({ page: 1, q: 'survei pkl' }))
+    w.unmount()
+  })
+})
+
+describe('CR-396', () => {
+  it('O-76: Petunjuk yang ditolak server ditandai di bawah isiannya dan hilang setelah diubah', async () => {
+    const pesan = 'Bantuan maksimal 500 karakter, teks polos.'
+    s.svc.buat.mockRejectedValue({ status: 422, message: 'Periksa kembali isian yang ditandai.', errors: { 'form.pertanyaan.0.bantuan': [pesan] }, isNetworkError: false, original: new Error('x') })
+    const w = mount(FormDigitalEditorDialog, { props: { open: false, idForm: null }, attachTo: document.body })
+    await w.setProps({ open: true })
+    await flushPromises()
+    q<HTMLButtonElement>('[data-testid="form-digital-simpan"]')!.click()
+    await flushPromises()
+    const petunjuk = () => w.findAllComponents(UiTextField).find((c) => c.props('label') === 'Petunjuk (opsional)')!
+    expect(petunjuk().props('helpText')).toBe(pesan)
+    expect(petunjuk().props('state')).toBe('error')
+    petunjuk().vm.$emit('update:modelValue', 'singkat')
+    await flushPromises()
+    expect(petunjuk().props('state')).toBe('default')
+    w.unmount()
+  })
+
+  it('O-80: jawaban saringan sebelumnya yang datang terlambat diabaikan', async () => {
+    const lepas: ((v: unknown) => void)[] = []
+    s.svc.target.mockImplementation(() => new Promise((r) => lepas.push(r)))
+    const hasil = (nama: string) => ({ items: [{ nip: nama, nama, unit: 'U', satker: 'S', sudah: false }], total: 1, page: 1, per_page: 20, jumlah_target: 1, sudah_mengisi: 0 })
+    const w = mount(FormDigitalTargetDialog, { props: { row: null }, attachTo: document.body })
+    await w.setProps({ row: baris(5) })
+    await flushPromises()
+    w.findComponent(UiSelect).vm.$emit('update:modelValue', 'sudah')
+    await flushPromises()
+    expect(lepas).toHaveLength(2)
+    lepas[1]!(hasil('Pegawai Baru'))
+    await flushPromises()
+    lepas[0]!(hasil('Pegawai Lama'))
+    await flushPromises()
+    expect(document.body.textContent).toContain('Pegawai Baru')
+    expect(document.body.textContent).not.toContain('Pegawai Lama')
+    w.unmount()
   })
 })

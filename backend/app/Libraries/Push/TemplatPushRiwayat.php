@@ -48,8 +48,8 @@ final class TemplatPushRiwayat
         'seminar'    => ['Riwayat Kursus/Seminar', 'riwayat_seminar', 'id_riwayat_seminar', null],
         'tanda-jasa' => ['Riwayat Tanda Jasa', 'riwayat_tanda_jasa', 'id_riwayat_tanda_jasa', null],
         'skp'        => ['Riwayat SKP', 'riwayat_skp', 'id_riwayat_skp', null],
-        'karpeg'     => ['KARPEG', 'riwayat_karpeg', 'id_riwayat_karpeg', 1],
-        'kariskarsu' => ['KARISKARSU', 'riwayat_kariskarsu', 'id_riwayat_kariskarsu', 2],
+        'karpeg'     => ['Kartu Pegawai', 'riwayat_karpeg', 'id_riwayat_karpeg', 1],
+        'kariskarsu' => ['Karis/Karsu', 'riwayat_kariskarsu', 'id_riwayat_kariskarsu', 2],
         'lkh'        => ['Data LKH', 'riwayat_lckh', 'id_riwayat_lckh', null],
         'konket'     => ['Konfirmasi Ketidakhadiran', 'absen_ijin', 'id', null],
     ];

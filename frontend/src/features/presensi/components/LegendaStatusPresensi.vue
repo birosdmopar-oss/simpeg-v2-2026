@@ -15,9 +15,9 @@ const kode = legendaKode()
 <template>
   <section class="flex flex-col gap-4" aria-label="Legenda status presensi" data-testid="legenda-status-presensi">
     <div v-if="!ringkas" data-testid="legenda-warna-baris">
-      <h3 class="mb-2 text-body2 font-semibold text-slate-700">Warna baris</h3>
+      <h3 class="mb-2 text-[0.875rem] font-semibold leading-5 text-v5-text">Warna baris</h3>
       <ul class="grid gap-x-6 gap-y-1.5 sm:grid-cols-2 xl:grid-cols-3">
-        <li v-for="e in baris" :key="e.kunci" class="flex items-center gap-2 text-body2 text-slate-600" :data-kode="e.kunci">
+        <li v-for="e in baris" :key="e.kunci" class="flex items-center gap-2 text-[0.875rem] leading-5 text-v5-text-secondary" :data-kode="e.kunci">
           <span class="inline-flex min-w-[3.25rem] justify-center whitespace-nowrap rounded-full px-2 py-0.5 text-caption font-semibold" :class="NADA_STATUS[e.nada].chip">
             {{ e.kode }}
           </span>
@@ -26,9 +26,9 @@ const kode = legendaKode()
       </ul>
     </div>
     <div data-testid="legenda-kode">
-      <h3 class="mb-2 text-body2 font-semibold text-slate-700">Kode</h3>
+      <h3 class="mb-2 text-[0.875rem] font-semibold leading-5 text-v5-text">Kode</h3>
       <ul class="grid gap-x-6 gap-y-1.5 sm:grid-cols-2 xl:grid-cols-3">
-        <li v-for="e in kode" :key="e.kunci" class="flex items-center gap-2 text-body2 text-slate-600" :data-kode="e.kunci">
+        <li v-for="e in kode" :key="e.kunci" class="flex items-center gap-2 text-[0.875rem] leading-5 text-v5-text-secondary" :data-kode="e.kunci">
           <span class="inline-flex min-w-[3.25rem] justify-center whitespace-nowrap rounded-full px-2 py-0.5 text-caption font-semibold" :class="NADA_STATUS[e.nada].chip">
             {{ e.kode }}
           </span>

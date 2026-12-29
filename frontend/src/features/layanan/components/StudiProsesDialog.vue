@@ -10,7 +10,9 @@
 import { computed, reactive, ref, watch } from 'vue'
 
 import { describeApiError, splitValidationErrors } from '@/features/kepegawaian/services/apiErrors'
+import { segarkanRingkasanNotifikasi } from '@/features/notifikasi/composables/useRingkasanNotifikasi'
 import { FORM_ALERT_CLASS, FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
+import { useGalatForm } from '@/shared/composables/useGalatForm'
 import { UiButton, UiFileField, UiFormDialog, UiTextarea, UiTextField } from '@/shared/ui'
 
 import type { StudiConfig } from '../studiConfig'
@@ -30,6 +32,17 @@ const busy = ref(false)
 const isian = reactive({ no_sk: '', tgl_sk: '', ds: '', no_ds: '', tgl_ds: '', perihal_ds: '', reason_note: '' })
 
 const sk = computed(() => kolomSkStudi(props.cfg.jenis))
+
+/** CR-389: gulir/fokus ke isian galat pertama setelah ditolak; galat hilang saat isiannya diubah. */
+useGalatForm({
+  galat: errors,
+  umum,
+  isian: () => {
+    const { no_sk, tgl_sk, ds, no_ds, tgl_ds, perihal_ds, reason_note } = isian
+    const k = sk.value
+    return { reason_note, no_sk, tgl_sk, [k.no_sk]: no_sk, [k.tgl_sk]: tgl_sk, [k.ds]: ds, [k.no_ds]: no_ds, [k.tgl_ds]: tgl_ds, [k.perihal_ds]: perihal_ds, ...berkas }
+  },
+})
 const judulAksi = computed(() => (props.aksi === 'setujui' ? 'Setujui' : 'Tolak'))
 const bytes = computed(() => new TextEncoder().encode(isian.reason_note).length)
 const KOLOM_KNOWN = computed(() => ['aksi', 'reason_note', 'no_sk', 'tgl_sk', ...Object.values(sk.value), ...(props.cfg.berkasProses ? [props.cfg.berkasProses] : [])])
@@ -67,6 +80,7 @@ async function simpan(): Promise<void> {
   umum.value = ''
   try {
     await props.service.proses(props.row.id, payload(), berkas)
+    void segarkanRingkasanNotifikasi() // CR-325: lonceng "Butuh approval" turun sesudah setujui/tolak.
     emit('saved')
     emit('update:open', false)
   } catch (e) {
@@ -88,6 +102,7 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
 
 <template>
   <UiFormDialog
+    :tahan="busy"
     :open="open"
     :title="`${judulAksi} ${cfg.judul}`"
     :description="aksi === 'setujui' ? 'Isi data SK. Persetujuan bersifat final.' : 'Tulis alasan penolakan untuk pegawai.'"
@@ -114,7 +129,7 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
           required
           :rows="4"
           :error="pesan('reason_note')"
-          :hint="`${bytes}/${MAKS_ALASAN_BYTE} byte`"
+          :hint="`${bytes}/${MAKS_ALASAN_BYTE} byte. Huruf biasa 1 byte; tanda kutip dari Word dan emoji 3 sampai 4 byte.`"
           :testid="`${cfg.testid}-alasan`"
         />
       </div>
@@ -125,16 +140,15 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
           appearance="dropzone"
           label="Surat (opsional, PDF)"
           :allowed="['pdf']"
-          :max-mb="5"
+          :error="pesan(cfg.berkasProses)"
           @change="(f: File | null) => (berkas[cfg.berkasProses as string] = f ?? undefined)"
         />
-        <p v-if="pesan(cfg.berkasProses)" role="alert" class="mt-1 text-caption text-danger">{{ pesan(cfg.berkasProses) }}</p>
       </div>
     </form>
 
-    <template #footer>
-      <UiButton variant="secondary" appearance="soft" :disabled="busy" @click="tutup">Batal</UiButton>
-      <UiButton type="submit" :form="`${cfg.testid}-proses-form`" :disabled="busy" :data-testid="`${cfg.testid}-proses-simpan`">{{ busy ? 'Memproses…' : judulAksi }}</UiButton>
+    <template #footer="{ tutup: mintaTutup }">
+      <UiButton variant="secondary" appearance="soft" :disabled="busy" @click="mintaTutup">Batal</UiButton>
+      <UiButton type="submit" :variant="aksi === 'tolak' ? 'error' : 'primary'" :form="`${cfg.testid}-proses-form`" :disabled="busy" :data-testid="`${cfg.testid}-proses-simpan`">{{ busy ? 'Memproses…' : judulAksi }}</UiButton>
     </template>
   </UiFormDialog>
 </template>

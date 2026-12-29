@@ -10,12 +10,17 @@ import { computed, getCurrentScope, onScopeDispose, readonly, ref, type Computed
 import { notifikasiService } from '../services/notifikasi.service'
 import type { RingkasanNotifikasi } from '../types'
 
-export const INTERVAL_POLLING_MS = 60_000
+// CR-310: 60 dtk → 180 dtk (beban server); jeda saat tab tersembunyi dan muat segera saat terlihat lagi tetap.
+export const INTERVAL_POLLING_MS = 180_000
+/** CR-324 (N5): tab kembali terlihat → muat hanya bila muat terakhir lebih tua dari ini. */
+export const SEGAR_SAAT_TERLIHAT_MS = 60_000
 
 const ringkasan = ref<RingkasanNotifikasi | null>(null)
 let pemakai = 0
 let timer: ReturnType<typeof setInterval> | null = null
 let berjalan: Promise<void> | null = null
+/** `Date.now()` saat muat terakhir dimulai (0 = belum pernah). */
+let terakhirMuat = 0
 
 function terlihat(): boolean {
   return typeof document === 'undefined' || document.visibilityState !== 'hidden'
@@ -24,6 +29,7 @@ function terlihat(): boolean {
 async function muatUlang(): Promise<void> {
   if (berjalan) return berjalan
 
+  terakhirMuat = Date.now()
   berjalan = (async () => {
     try {
       ringkasan.value = await notifikasiService.ringkasan()
@@ -38,7 +44,7 @@ async function muatUlang(): Promise<void> {
 }
 
 function saatTerlihat(): void {
-  if (terlihat()) void muatUlang()
+  if (terlihat() && Date.now() - terakhirMuat > SEGAR_SAAT_TERLIHAT_MS) void muatUlang()
 }
 
 function mulai(): void {
@@ -84,10 +90,19 @@ export function useRingkasanNotifikasi(): {
   return { ringkasan: readonly(ringkasan), total: computed(() => totalRingkasan(ringkasan.value)), muatUlang }
 }
 
+/**
+ * CR-325: segarkan angka lonceng sekarang (mis. sesudah menyetujui/menolak pengajuan, supaya "Butuh approval" turun tanpa
+ * menunggu polling). Aman dipanggil dari mana saja (bukan dari setup): tidak mendaftarkan pemakai/polling baru.
+ */
+export function segarkanRingkasanNotifikasi(): Promise<void> {
+  return muatUlang()
+}
+
 /** Hanya untuk test & saat logout: lupakan ringkasan dan hentikan polling. */
 export function resetRingkasanNotifikasi(): void {
   berhenti()
   pemakai = 0
   ringkasan.value = null
   berjalan = null
+  terakhirMuat = 0
 }

@@ -191,23 +191,23 @@ final class KueriStatistik
     private function golongan(AuthContext $auth, LingkupStatistik $l): array
     {
         // PNS: pangkat aktif dari snapshot pegawai_kp; PPPK: gol_pppk dari snapshot pmj (F7-7). Dua kueri, digabung.
+        // CR-386 (K-21, keputusan 25-12-2026): LEFT JOIN + "Tanpa data" (id 0) seperti Pendidikan dan Agama, supaya total =
+        // jumlah pegawai.
         $pns = $this->agregat(
             $this->dasar($auth, $l)
-                ->join('pegawai_kp pkp', 'pkp.nip = peg.nip')
-                ->join('pangkat pang', 'pang.id_pangkat = pkp.id_pangkat')
-                ->where('pang.status', 1)
+                ->join('pegawai_kp pkp', 'pkp.nip = peg.nip', 'left')
+                ->join('pangkat pang', 'pang.id_pangkat = pkp.id_pangkat AND pang.status = 1', 'left')
                 ->where('peg.id_jenis_pegawai', 1),
             $l,
-            'pang.id_pangkat',
+            'COALESCE(pang.id_pangkat, 0)',
             static fn (string $d): string => 'p' . $d,
         );
         $pppk = $this->agregat(
             $this->dasar($auth, $l)
-                ->join('gol_pppk gpp', 'gpp.id_gol_pppk = pmj.id_gol_pppk')
-                ->where('gpp.status', 1)
+                ->join('gol_pppk gpp', 'gpp.id_gol_pppk = pmj.id_gol_pppk AND gpp.status = 1', 'left')
                 ->where('peg.id_jenis_pegawai', 6),
             $l,
-            'gpp.id_gol_pppk',
+            'COALESCE(gpp.id_gol_pppk, 0)',
             static fn (string $d): string => 'k' . $d,
         );
 
@@ -226,16 +226,18 @@ final class KueriStatistik
             }
         }
 
-        $pangkat = $idPangkat === [] ? [] : $this->db->table('pangkat')->select('id_pangkat, gol_ruang, `order`')->whereIn('id_pangkat', array_unique($idPangkat))->get()->getResultArray();
+        $master  = $this->db->table('pangkat')->select('id_pangkat, gol_ruang, `order`')->where('status', 1)->get()->getResultArray();
+        $pangkat = array_values(array_filter($master, static fn (array $p): bool => in_array((int) $p['id_pangkat'], $idPangkat, true)));
         $gol     = $idGol === [] ? [] : $this->db->table('gol_pppk')->select('id_gol_pppk, gol_pppk, `order`')->whereIn('id_gol_pppk', array_unique($idGol))->get()->getResultArray();
-        $urutan  = UrutanGolongan::susun($pangkat, $gol);
+        $urutan  = UrutanGolongan::susun($pangkat, $gol, $master);
+        $peta    = $urutan['peta'] + ['p0' => 'tanpa', 'k0' => 'tanpa'];
 
         $matriks = [];
 
         foreach ([$pns, $pppk] as $sumber) {
             foreach ($sumber as $kategori => $perSeri) {
                 foreach ($perSeri as $k => $n) {
-                    $key = $urutan['peta'][$k] ?? null;
+                    $key = $peta[$k] ?? null;
 
                     if ($key !== null) {
                         $matriks[$kategori][$key] = ($matriks[$kategori][$key] ?? 0) + $n;
@@ -244,7 +246,7 @@ final class KueriStatistik
             }
         }
 
-        return ['seri' => $urutan['seri'], 'matriks' => $matriks];
+        return ['seri' => [...$urutan['seri'], ['key' => 'tanpa', 'label' => 'Tanpa data']], 'matriks' => $matriks];
     }
 
     // ------------------------------------------------------------------
@@ -276,8 +278,9 @@ final class KueriStatistik
     }
 
     /**
-     * Formasi Agama [K `L_chart.php`:3704-3871]: seri = master `agama` status 1 urut `order`; pegawai tanpa agama tidak
-     * dihitung (INNER JOIN, :3755).
+     * Formasi Agama [K `L_chart.php`:3704-3871]: seri = master `agama` status 1 urut `order`. CR-356 (K-10, putusan Horii
+     * 22-12): pegawai tanpa agama (atau agamanya tidak aktif lagi) masuk kolom "Tanpa data" supaya total sama dengan laporan
+     * lain; legacy tidak menghitungnya (INNER JOIN, :3755).
      *
      * @return array{seri: list<array{key: string, label: string}>, matriks: array<string, array<string, int>>}
      */
@@ -289,11 +292,11 @@ final class KueriStatistik
             $seri[] = ['key' => 'a' . $r['id_agama'], 'label' => (string) $r['agama']];
         }
 
-        $b = $this->dasar($auth, $l)
-            ->join('agama aga', 'aga.id_agama = peg.id_agama')
-            ->where('aga.status', 1);
+        $seri[] = ['key' => 'a0', 'label' => 'Tanpa data'];
 
-        return ['seri' => $seri, 'matriks' => $this->agregat($b, $l, 'aga.id_agama', static fn (string $d): string => 'a' . $d)];
+        $b = $this->dasar($auth, $l)->join('agama aga', 'aga.id_agama = peg.id_agama AND aga.status = 1', 'left');
+
+        return ['seri' => $seri, 'matriks' => $this->agregat($b, $l, 'COALESCE(aga.id_agama, 0)', static fn (string $d): string => 'a' . $d)];
     }
 
     /**

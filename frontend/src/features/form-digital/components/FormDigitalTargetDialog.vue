@@ -4,7 +4,7 @@
  * Baca-saja; berhalaman; filter sudah/belum.
  */
 import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
+import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
 import { computed, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
@@ -13,6 +13,8 @@ import { UiSelect, UiTableSkeleton } from '@/shared/ui'
 
 import { formDigitalService } from '../services/formDigital.service'
 import type { BarisTarget, FormRingkas } from '../types'
+import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
+import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 const props = defineProps<{ row: FormRingkas | null }>()
 const emit = defineEmits<{ close: [] }>()
@@ -24,10 +26,15 @@ const FILTER: SelectOption[] = [
 
 const items = ref<BarisTarget[]>([])
 const total = ref(0)
+/** Jumlah dari respons daftar target, supaya keterangan sama dengan isi tabel (CR-389, U-55). */
+const jumlah = ref({ target: 0, sudah: 0 })
 const page = ref(1)
 const perPage = 20
 const isi = ref('')
-const loading = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const loading = ref(true)
+/** CR-267: true hanya sesudah respons daftar berhasil; teks kosong tidak tampil sebelum muat/sesudah galat. */
+const dimuat = ref(false)
 const error = ref('')
 
 const open = computed({
@@ -38,18 +45,26 @@ const open = computed({
 })
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / perPage)))
 
+/** CR-396 (O-80): jawaban untuk saringan, halaman, atau form yang sudah berganti diabaikan. */
+let permintaan = 0
 async function load(): Promise<void> {
   if (!props.row) return
+  const ini = ++permintaan
   loading.value = true
   error.value = ''
   try {
     const r = await formDigitalService.target(props.row.id, { page: page.value, per_page: perPage, isi: (isi.value || undefined) as 'sudah' | 'belum' | undefined })
+    if (ini !== permintaan) return
     items.value = r.items
     total.value = r.total
+    jumlah.value = { target: r.jumlah_target ?? props.row?.jumlah_target ?? 0, sudah: r.sudah_mengisi ?? props.row?.sudah_mengisi ?? 0 }
+    dimuat.value = true
   } catch (e) {
+    if (ini !== permintaan) return
+    dimuat.value = false
     error.value = isApiError(e) ? e.message : 'Gagal memuat target.'
   } finally {
-    loading.value = false
+    if (ini === permintaan) loading.value = false
   }
 }
 
@@ -57,8 +72,10 @@ watch(
   () => props.row?.id,
   (id) => {
     if (id === undefined) return
+    jumlah.value = { target: props.row?.jumlah_target ?? 0, sudah: props.row?.sudah_mengisi ?? 0 }
     page.value = 1
     isi.value = ''
+    dimuat.value = false
     void load()
   },
 )
@@ -74,10 +91,10 @@ function goTo(n: number): void {
 </script>
 
 <template>
-  <DialogRoot v-model:open="open">
+  <UiDialogRoot v-model:open="open" :dirty="false">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
+      <UiDialogContent
         class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
         data-testid="form-digital-target"
       >
@@ -85,7 +102,7 @@ function goTo(n: number): void {
           <div>
             <DialogTitle class="text-h5 font-semibold text-slate-900">Target: {{ row?.judul_form }}</DialogTitle>
             <DialogDescription class="text-sm text-slate-500">
-              {{ row?.sudah_mengisi ?? 0 }} dari {{ row?.jumlah_target ?? 0 }} pegawai sudah mengisi.
+              {{ jumlah.sudah }} dari {{ jumlah.target }} pegawai sudah mengisi.
             </DialogDescription>
           </div>
           <DialogClose class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Tutup">
@@ -106,8 +123,9 @@ function goTo(n: number): void {
             <tr v-if="loading">
               <td colspan="3" class="p-0"><UiTableSkeleton :rows="6" :cols="3" /></td>
             </tr>
-            <tr v-else-if="items.length === 0">
-              <td colspan="3" class="px-3 py-6 text-center text-slate-500">Tidak ada penerima.</td>
+            <!-- CR-267: kosong hanya sesudah respons berhasil. -->
+            <tr v-else-if="dimuat && items.length === 0">
+              <td colspan="3" class="p-0"><div class="isi-kosong px-3 py-6 text-center text-slate-500">Tidak ada penerima.</div></td>
             </tr>
             <tr v-for="t in items" v-else :key="t.nip" :data-testid="`form-digital-target-${t.nip}`">
               <td class="whitespace-nowrap px-3 py-2 text-slate-700">{{ t.nip }}</td>
@@ -127,7 +145,7 @@ function goTo(n: number): void {
             <button type="button" class="rounded-md border border-slate-300 px-3 py-1.5 disabled:opacity-40" :disabled="page >= totalPages" @click="goTo(page + 1)">Berikutnya</button>
           </div>
         </div>
-      </DialogContent>
+      </UiDialogContent>
     </DialogPortal>
-  </DialogRoot>
+  </UiDialogRoot>
 </template>

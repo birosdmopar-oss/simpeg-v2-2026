@@ -23,6 +23,9 @@ $routes->group('api/v1', ['namespace' => 'App\Controllers\Api\Notifikasi', 'filt
     $antrean = ['filter' => Role::filter(Role::SUPER_ADMIN, Role::ADMIN_SATKER)];
     $routes->get('notifikasi/butuh-approval/antrean', 'NotifikasiController::antrean', $antrean);
     $routes->get('notifikasi/butuh-approval/antrean/xlsx', 'NotifikasiController::antreanXlsx', $antrean);
+    // CR-241 (P-6): Detail Review / detail History Approval + unduh berkas lingkup proses (K-10), role 1/3.
+    $routes->get('notifikasi/approval/(:segment)/(:num)', 'DetailApprovalController::show/$1/$2', $antrean);
+    $routes->get('notifikasi/approval/(:segment)/(:num)/berkas/(:segment)', 'DetailApprovalController::berkas/$1/$2/$3', $antrean);
     $routes->get('notifikasi/butuh-approval', 'NotifikasiController::butuhApproval', $approval);
     $routes->get('notifikasi/histori-approval', 'NotifikasiController::historiApproval', $approval);
     $routes->post('notifikasi/baca', 'NotifikasiController::baca', $daftar);

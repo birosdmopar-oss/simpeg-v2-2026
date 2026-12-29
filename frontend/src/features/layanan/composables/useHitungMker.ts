@@ -19,6 +19,9 @@ export function useHitungMker(isian: { tgl_awal: string; tgl_akhir: string }, ak
   const galatUmum = ref('')
   let timer: ReturnType<typeof setTimeout> | undefined
   let token = 0
+  /** Tanggal yang menghasilkan `hasil`; dipakai memastikan masa kerja yang dikirim milik tanggal terbaru (CR-362). */
+  let kunciHasil = ''
+  const kunci = (): string => `${isian.tgl_awal}|${isian.tgl_akhir}`
 
   async function hitung(): Promise<void> {
     const saya = ++token
@@ -30,10 +33,12 @@ export function useHitungMker(isian: { tgl_awal: string; tgl_akhir: string }, ak
       return
     }
     memuat.value = true
+    const diminta = kunci()
     try {
       const h = await pmkService.hitungMker(isian.tgl_awal, isian.tgl_akhir)
       if (saya !== token) return
       hasil.value = h
+      kunciHasil = diminta
       galat.value = {}
       galatUmum.value = ''
     } catch (e) {
@@ -59,10 +64,20 @@ export function useHitungMker(isian: { tgl_awal: string; tgl_akhir: string }, ak
       timer = setTimeout(() => void hitung(), JEDA_MKER_MS)
     },
   )
+  /** Hitung sekarang bila hasilnya belum milik tanggal terbaru; false = belum ada hasil yang boleh dikirim. */
+  async function pastikan(): Promise<boolean> {
+    if (!isian.tgl_awal || !isian.tgl_akhir) return true
+    if (!hasil.value || kunciHasil !== kunci()) {
+      clearTimeout(timer)
+      await hitung()
+    }
+    return hasil.value !== null && kunciHasil === kunci()
+  }
+
   onBeforeUnmount(() => {
     clearTimeout(timer)
     token++
   })
 
-  return { hasil, memuat, galat, galatUmum }
+  return { hasil, memuat, galat, galatUmum, pastikan }
 }

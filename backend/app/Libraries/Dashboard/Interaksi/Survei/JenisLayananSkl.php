@@ -10,18 +10,21 @@ use CodeIgniter\Database\BaseConnection;
 /**
  * Kode jenis layanan SKL (`skl.jenis_rwy`, Q7-22) [K `libraries/hr/L_survey.php:15-21`]: angka legacy 1–5 dipetakan ke tabel
  * riwayat. Label dibaca dari master `jenis_layanan` berdasarkan kolom `table` (BUKAN id: id master v2 berbeda, 1 = KARPEG);
- * bila baris master tidak ada, label bawaan di bawah dipakai.
+ * bila baris master tidak ada, atau namanya masih kode legacy (KARPEG/KARISKARSU; CR-397 U-38), label bawaan di bawah dipakai.
  */
 final class JenisLayananSkl
 {
     /** kode => [tabel riwayat, PK, label bawaan]. */
     public const PETA = [
         1 => ['riwayat_cuti', 'id_riwayat_cuti', 'Cuti'],
-        2 => ['riwayat_kariskarsu', 'id_riwayat_kariskarsu', 'KARIS/KARSU'],
-        3 => ['riwayat_karpeg', 'id_riwayat_karpeg', 'KARPEG'],
+        2 => ['riwayat_kariskarsu', 'id_riwayat_kariskarsu', 'Karis/Karsu'],
+        3 => ['riwayat_karpeg', 'id_riwayat_karpeg', 'Kartu Pegawai'],
         4 => ['riwayat_tb', 'id_riwayat_tb', 'Tugas Belajar'],
         5 => ['riwayat_ib', 'id_riwayat_ib', 'Izin Belajar'],
     ];
+
+    /** Kode legacy di master yang tidak ditampilkan ke pengguna. */
+    private const KODE_LEGACY = ['KARPEG', 'KARISKARSU'];
 
     private function __construct()
     {
@@ -69,7 +72,7 @@ final class JenisLayananSkl
         $hasil = [];
 
         foreach (self::PETA as $k => [$t, , $bawaan]) {
-            $hasil[$k] = isset($nama[$t]) && trim($nama[$t]) !== '' ? $nama[$t] : $bawaan;
+            $hasil[$k] = isset($nama[$t]) && trim($nama[$t]) !== '' && ! in_array(trim($nama[$t]), self::KODE_LEGACY, true) ? $nama[$t] : $bawaan;
         }
 
         return $hasil;

@@ -19,6 +19,7 @@ use App\Libraries\ListQuery;
 use App\Models\Kepegawaian\KonketModel;
 use CodeIgniter\Database\BaseBuilder;
 use CodeIgniter\Database\BaseConnection;
+use CodeIgniter\Database\ResultInterface;
 use CodeIgniter\HTTP\Files\UploadedFile;
 use CodeIgniter\I18n\Time;
 use Config\Konket;
@@ -36,7 +37,7 @@ use Throwable;
  *
  * Hak akses (keputusan user 13-10-2026; tulis/proses ikut legacy):
  * - pegawai (2/6/7): mengajukan untuk diri sendiri (add, status W), mengubah miliknya selama W (edit), menghapus miliknya
- *   (delete legacy tanpa syarat status), melihat miliknya;
+ *   selama W (CR-356; delete legacy tanpa syarat status), melihat miliknya;
  * - role 1: semua pegawai (add_ad, edit_ad, delete, process); role 3: pegawai dalam lingkup (PegawaiScope: lihat/ubah
  *   = daftar, proses = jalur proses CR-045, sama dengan legacy process() UNIT_DESTINASI + BPO); peserta dinas
  *   gabungan yang diisi role 3 wajib dalam lingkupnya (legacy form_ad.php:152-171 hanya menawarkan pegawai satker/unit);
@@ -81,6 +82,8 @@ final class KonketService implements KonketServiceInterface
     /** @var list<string> */
     public const EKSTENSI = ['jpg', 'jpeg', 'png', 'gif', 'pdf', 'xls', 'xlsx', 'doc', 'docx'];
 
+    public const PESAN_BERUBAH = 'Data konfirmasi ketidakhadiran ini baru saja berubah. Muat ulang halaman, lalu periksa kembali sebelum melanjutkan.';
+
     public function __construct(
         private readonly ?BaseConnection $db = null,
         private readonly ?PegawaiScopeInterface $scope = null,
@@ -90,7 +93,7 @@ final class KonketService implements KonketServiceInterface
 
     public static function aturanBerkas(): AturanLampiran
     {
-        return new AturanLampiran(0, true, 5, self::EKSTENSI);
+        return AturanLampiran::global(0, true, self::EKSTENSI);
     }
 
     public function daftar(AuthContext $auth, array $filter = []): array
@@ -139,7 +142,7 @@ final class KonketService implements KonketServiceInterface
     {
         $this->wajibRole($auth, self::ROLE_LIHAT);
 
-        $rows = $this->db()->table('jenis_konket')->select('id_jenis_konket, old_id, jenis_konket, affect_tukin')
+        $rows = $this->db()->table('jenis_konket')->select('id_jenis_konket, old_id, jenis_konket')
             ->where('status', 1)->whereNotIn('id_jenis_konket', $this->jenisTerlarang($auth))
             ->orderBy('order', 'ASC')->orderBy('id_jenis_konket', 'ASC')->get()->getResultArray();
 
@@ -153,7 +156,6 @@ final class KonketService implements KonketServiceInterface
             'jenis'           => array_map(static fn (array $r): array => [
                 'kategori'     => (int) $r['old_id'],
                 'jenis_konket' => (string) $r['jenis_konket'],
-                'affect_tukin' => (int) $r['affect_tukin'],
             ], $rows),
         ];
     }
@@ -190,10 +192,6 @@ final class KonketService implements KonketServiceInterface
 
         $param = $this->validasi($auth, $data, $berkas, $pegawai, null);
         $param += ['nip' => $nip, 'status' => self::W];
-
-        // Pegawai tidak mengisi pengaruh tukin (legacy form.php); admin boleh (form_ad.php). Nilai awal dari master jenis
-        // (validasi(), [V2] CR-050); 1 bila tidak ada.
-        $param['affect_tukin'] ??= 1;
 
         $id = $this->tulis($auth, null, $param, $berkas, $this->daftarPeserta($auth, $param, $data, $nip));
         // F6-13 (Fase 6 MAKE-066): push web ke admin pembawah sesudah commit [K `L_konket.php:368-371`].
@@ -242,12 +240,16 @@ final class KonketService implements KonketServiceInterface
 
         // Dinas gabungan: induk + semua peserta dihapus bersama (legacy delete :897-925).
         $idInduk = $row['id_parent'] !== null ? (int) $row['id_parent'] : $id;
-        $ids     = $this->dinasGabungan($row)
-            ? array_merge([$idInduk], array_map('intval', array_column($this->db()->table('absen_ijin')->select('id')->where('id_parent', $idInduk)->where('status !=', self::HAPUS)->get()->getResultArray(), 'id')))
-            : [$id];
+        $ids     = [$id];
 
         $model = new KonketModel($this->db());
-        $this->transaksi(function () use ($model, $auth, $ids): void {
+        $this->transaksi(function () use ($model, $auth, $row, $idInduk, &$ids): void {
+            $this->kunciTetap($row);
+
+            if ($this->dinasGabungan($row)) {
+                $ids = array_merge([$idInduk], $this->idPeserta($idInduk));
+            }
+
             foreach ($ids as $idHapus) {
                 $model->withActor($auth, static fn () => $model->update($idHapus, ['status' => self::HAPUS, 'updated_by' => $auth->idPengguna()]));
             }
@@ -302,6 +304,10 @@ final class KonketService implements KonketServiceInterface
             'notif_date'  => Time::now('UTC')->toDateTimeString(),
         ];
 
+        if ($param['status'] === self::V) {
+            $param['affect_tukin'] = 1; // CR-406: pengajuan lama yang masih menunggu bisa bernilai 2.
+        }
+
         // Penanda riwayat pemroses (legacy set_param_process :2010-2023).
         if ($auth->role() === Role::SUPER_ADMIN) {
             $param['show_ua_biro'] = 1;
@@ -311,14 +317,11 @@ final class KonketService implements KonketServiceInterface
             $param['show_ua_deputi'] = 1;
         }
 
-        $ids = [$id];
-
-        if ($this->dinasGabungan($row)) {
-            $ids = array_merge($ids, array_map('intval', array_column($this->db()->table('absen_ijin')->select('id')->where('id_parent', $id)->where('status !=', self::HAPUS)->get()->getResultArray(), 'id')));
-        }
-
         $model = new KonketModel($this->db());
-        $this->transaksi(function () use ($model, $auth, $ids, $param): void {
+        $this->transaksi(function () use ($model, $auth, $id, $row, $param): void {
+            $this->kunciTetap($row);
+            $ids = $this->dinasGabungan($row) ? array_merge([$id], $this->idPeserta($id)) : [$id];
+
             foreach ($ids as $idProses) {
                 $model->withActor($auth, static fn () => $model->update($idProses, $param));
             }
@@ -419,16 +422,6 @@ final class KonketService implements KonketServiceInterface
             }
         }
 
-        $affect = null;
-
-        if ($this->adalahAdmin($auth) && $v('affect_tukin') !== '') {
-            $affect = (int) $v('affect_tukin');
-
-            if (! in_array($affect, [1, 2], true)) {
-                $errors['affect_tukin'] = ['Pengaruh ke tukin tidak valid.'];
-            }
-        }
-
         $nip = (string) ($lama['nip'] ?? $pegawai['nip'] ?? '');
 
         if (! isset($errors['date_start']) && ! isset($errors['date_end'])) {
@@ -440,7 +433,7 @@ final class KonketService implements KonketServiceInterface
             }
 
             if ($irisan->countAllResults() > 0) {
-                $errors['date_start'] = ['Tanggal konfirmasi ketidakhadiran sudah terdaftar didalam sistem, silahkan gunakan tanggal konfirmasi ketidakhadiran yang berbeda.'];
+                $errors['date_start'] = ['Tanggal konfirmasi ketidakhadiran sudah terdaftar di dalam sistem, silakan gunakan tanggal konfirmasi ketidakhadiran yang berbeda.'];
             } elseif ($lama === null && (int) $kategori === self::KATEGORI_SAKIT && (int) ($pegawai['id_jenis_pegawai'] ?? 0) !== self::JENIS_PEGAWAI_PTT) {
                 $errors += $this->periksaSakit($nip, $mulai, $akhir);
             }
@@ -460,14 +453,10 @@ final class KonketService implements KonketServiceInterface
             'updated_by'   => $auth->idPengguna(),
         ];
 
-        if ($affect !== null) {
-            $param['affect_tukin'] = $affect;
-        } elseif ($lama === null || (int) $kategori !== (int) ($lama['kategori'] ?? 0)) {
-            // [V2] CR-050 (QA B-F1, DoD B-13 "flag affect_tukin dari master terbawa"; dok G-06 K5a): pengajuan baru memakai
-            // `jenis_konket.affect_tukin` sebagai nilai awal (legacy selalu 1 = default kolom). CR-051 (QA R1F-F1): ubah yang
-            // MENGGANTI jenis juga mengambil nilai master jenis baru (pegawai 2/6/7, atau admin tanpa `affect_tukin`); jenis
-            // tetap → nilai tersimpan dipertahankan. Admin (1/3) yang mengirim `affect_tukin` selalu menimpa.
-            $param['affect_tukin'] = (int) ($jenis['affect_tukin'] ?? 1);
+        // CR-406 (putusan Horii 28-12): ketidakhadiran yang disetujui selalu bebas potongan tukin, jadi nilainya selalu 1 dan
+        // tidak dipilih lagi. Data lama yang sudah disetujui tidak diubah agar rekap bulan lalu tetap.
+        if ($lama === null || $lama['status'] !== self::V) {
+            $param['affect_tukin'] = 1;
         }
 
         return $param;
@@ -498,7 +487,7 @@ final class KonketService implements KonketServiceInterface
 
             if ($ada !== null) {
                 return ['kategori' => ['Pengajuan izin sakit tidak boleh dihari yang berturut-turut. Anda telah memiliki pengajuan izin sakit pada tanggal '
-                    . TanggalBisnis::formatIndonesia(substr((string) $ada['date_start'], 0, 10)) . '. Silahkan Pengajuan Melalui Cuti Sakit Online.']];
+                    . TanggalBisnis::formatIndonesia(substr((string) $ada['date_start'], 0, 10)) . '. Silakan Pengajuan Melalui Cuti Sakit Online.']];
             }
         }
 
@@ -568,6 +557,10 @@ final class KonketService implements KonketServiceInterface
         $db->transBegin();
 
         try {
+            if ($lama !== null) {
+                $this->kunciTetap($lama);
+            }
+
             if ($berkas !== null) {
                 $param['file_bukti'] = $kolom->simpan($berkas, self::aturanBerkas(), 'absen_ijin', 'file_bukti', 'file_bukti');
                 $kolom->hapus($lama['file_bukti'] ?? null, 'absen_ijin', 'file_bukti');
@@ -623,13 +616,38 @@ final class KonketService implements KonketServiceInterface
 
         foreach ($peserta as $nip) {
             $baris = $salinan + ['nip' => $nip];
-            $model->withActor($auth, static fn () => isset($lama[$nip]) ? $model->update($lama[$nip], $baris) : $model->insert($baris));
+            $model->withActor($auth, static fn () => isset($lama[$nip]) ? $model->update($lama[$nip], $baris) : $model->insert(['affect_tukin' => 1] + $baris)); // CR-406: peserta baru selalu bebas potongan
             unset($lama[$nip]);
         }
 
         foreach ($lama as $idLama) {
             $model->withActor($auth, static fn () => $model->update($idLama, ['status' => self::HAPUS, 'updated_by' => $auth->idPengguna()]));
         }
+    }
+
+    /**
+     * CR-363: kunci baris di dalam transaksi dan pastikan isinya masih sama dengan yang diperiksa pemanggil, supaya
+     * perubahan pegawai dan keputusan admin yang bersamaan tidak saling menimpa.
+     *
+     * @param array<string, mixed> $dilihat
+     */
+    private function kunciTetap(array $dilihat): void
+    {
+        $db    = $this->db();
+        $hasil = $db->query('SELECT * FROM ' . $db->prefixTable('absen_ijin') . ' WHERE id = ? FOR UPDATE', [(int) $dilihat['id']]);
+        $kini  = $hasil instanceof ResultInterface ? $hasil->getRowArray() : null;
+
+        if ($kini === null || array_intersect_key($dilihat, $kini) != $kini) {
+            throw ValidationException::forField('status', self::PESAN_BERUBAH);
+        }
+    }
+
+    /**
+     * @return list<int> id peserta dinas gabungan yang belum dihapus
+     */
+    private function idPeserta(int $idInduk): array
+    {
+        return array_map('intval', array_column($this->db()->table('absen_ijin')->select('id')->where('id_parent', $idInduk)->where('status !=', self::HAPUS)->get()->getResultArray(), 'id'));
     }
 
     /**
@@ -710,9 +728,10 @@ final class KonketService implements KonketServiceInterface
         }
 
         if (! $this->adalahAdmin($auth)) {
-            $milik = $nip === (string) $auth->nip();
+            // CR-356 (K-07, putusan Horii 22-12): sesudah diputuskan (V/X) terkunci untuk pemiliknya; admin tetap boleh.
+            $terbuka = $nip === (string) $auth->nip() && $row['status'] === self::W;
 
-            return ['ubah' => $milik && $induk && $row['status'] === self::W, 'hapus' => $milik, 'proses' => false];
+            return ['ubah' => $terbuka && $induk, 'hapus' => $terbuka, 'proses' => false];
         }
 
         $ubah = $this->scope()->bolehUbah($auth, $nip);

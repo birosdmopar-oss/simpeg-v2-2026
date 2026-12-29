@@ -242,6 +242,50 @@ final class RekapKehadiranTest extends DatabaseTestCase
         $this->assertSame($kecil, $besar, 'jumlah kueri tidak tumbuh dengan jumlah pegawai');
     }
 
+    /**
+     * CR-329: populasi DH Rekap Kehadiran di-cache per (awal, akhir, jenis, lingkup, hari ini) — hasil identik dengan tanpa cache
+     * untuk beberapa bentuk permintaan dan populasi tidak dibaca ulang; hari berganti → dihitung ulang.
+     */
+    public function testCr329PopulasiTercacheIdentik(): void
+    {
+        foreach ([$this->satkerA, $this->satkerA, $this->satkerB] as $s) {
+            $this->hadir($this->pegawaiRekap($s), '2026-09-01');
+        }
+
+        $cache  = new \App\Libraries\CacheService(new \CodeIgniter\Test\Mock\MockCache(), '');
+        $tanpa  = $this->serviceKehadiran();
+        $dengan = new \App\Libraries\Presensi\Laporan\RekapKehadiranService($this->db, self::jamRekap('2026-10-27 09:00:00'), $this->tbPalsu(), null, null, $cache);
+        $admin  = $this->adminRekap();
+
+        foreach ([['bulan' => '2026-09'], ['bulan' => '2026-09', 'unit_satker' => 'sat_' . $this->satkerA], ['bulan' => '2026-09', 'per_page' => '1', 'page' => '2']] as $q) {
+            $this->assertSame($tanpa->daftar($admin, $q), $dengan->daftar($admin, $q), json_encode($q));
+        }
+
+        $populasi = function (\App\Libraries\Presensi\Laporan\RekapKehadiranService $svc) use ($admin): int {
+            $n      = 0;
+            $dengar = static function (Query $q) use (&$n): void {
+                if (preg_match('/FROM\s+`?\w*pegawai`?\s+WHERE/i', $q->getQuery()) === 1) {
+                    $n++;
+                }
+            };
+            Events::on('DBQuery', $dengar);
+
+            try {
+                $svc->daftar($admin, ['bulan' => '2026-09', 'page' => '2', 'per_page' => '1']);
+            } finally {
+                Events::removeListener('DBQuery', $dengar);
+            }
+
+            return $n;
+        };
+        $this->assertGreaterThan(0, $populasi($tanpa), 'tanpa cache populasi dibaca');
+        $this->assertSame(0, $populasi($dengan), 'populasi dari cache');
+
+        $this->pegawaiRekap($this->satkerA); // tanpa invalidasi: basi ≤ TTL, hari berikutnya kunci baru
+        $besok = new \App\Libraries\Presensi\Laporan\RekapKehadiranService($this->db, self::jamRekap('2026-10-28 09:00:00'), $this->tbPalsu(), null, null, $cache);
+        $this->assertSame($this->serviceKehadiran('2026-10-28 09:00:00')->daftar($admin, ['bulan' => '2026-09']), $besok->daftar($admin, ['bulan' => '2026-09']));
+    }
+
     public function testXlsxRingkasDanHarianDibacaUlang(): void
     {
         $a = $this->pegawaiRekap($this->satkerA, ['nip' => '199001012020121001']);

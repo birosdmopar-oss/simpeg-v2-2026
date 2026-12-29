@@ -191,6 +191,33 @@ describe('LayananStatusPage', () => {
     expect(baris.get('[data-testid="layanan-petugas"]').text()).toContain('PIC: Contoh PIC')
   })
 
+  it('CR-395 (U-63): kotak jumlah baris rata bawah dengan filter lain (mengalahkan `sm:items-center` bawaan toolbar)', async () => {
+    server.balasan['get /layanan/status'] = daftar([item()])
+    const { wrapper } = await mountPage()
+    expect(wrapper.get('[data-ui="table-toolbar"]').classes()).toContain('sm:!items-end')
+  })
+
+  it('CR-255: tahap ber-state rejected tampil sebagai chip merah di stepper ringkas (teks pembaca layar "ditolak")', async () => {
+    server.balasan['get /layanan/status'] = daftar([
+      item({
+        status: '2',
+        label_status: 'Ditolak',
+        nada_status: 'danger',
+        tahap: [
+          { kode: 'diajukan', label: 'Diajukan', state: 'done', nama_petugas: null, waktu: '2026-10-21 01:00:00' },
+          { kode: 'pic', label: 'Ditolak oleh Contoh PIC', state: 'rejected', nama_petugas: 'Contoh PIC', waktu: '2026-10-22 01:00:00' },
+          { kode: 'selesai', label: 'Selesai', state: 'done', nama_petugas: null, waktu: '2026-10-22 01:00:00' },
+        ],
+      }),
+    ])
+    const { wrapper } = await mountPage()
+
+    const langkah = wrapper.get('[data-testid="layanan-row-tb-12"]').findAll('[data-ui="stepper-chip"] li')
+    expect(langkah.map((l) => l.attributes('data-state'))).toEqual(['done', 'rejected', 'done'])
+    expect(langkah[1]!.text()).toContain('Ditolak oleh Contoh PIC, ditolak')
+    expect(langkah[1]!.attributes('aria-current')).toBeUndefined()
+  })
+
   it('tanpa PIC: catatan server tampil; tombol ikon Lihat detail (MAKE-099) membuka url_detail', async () => {
     server.balasan['get /layanan/status'] = daftar([item({ petugas: [], catatan: 'PIC belum ditunjuk' })])
     const { wrapper, router } = await mountPage()
@@ -223,6 +250,14 @@ describe('LayananStatusPage', () => {
     await mountPage(Role.SUPER_ADMIN)
     expect(q('[data-testid="layanan-status-filter"]')?.textContent).toContain('Unit')
     expect(options).toHaveBeenCalledWith('unit', undefined)
+  })
+
+  it('CR-404: pilihan Jenis Admin Satker hanya Cuti', async () => {
+    server.balasan['get /layanan/status'] = daftar([])
+    const { wrapper } = await mountPage(Role.ADMIN_SATKER)
+    const pilihan = wrapper.get('[data-testid="layanan-status-filter"]').findAll('select').map((s) => s.findAll('option').map((o) => o.element.value).filter(Boolean))
+    expect(pilihan).toContainEqual(['cuti'])
+    expect(pilihan.flat()).not.toContain('tb')
   })
 
   it('filter Jenis dan Status mengirim parameter ke server dan kembali ke halaman 1', async () => {
@@ -313,5 +348,40 @@ describe('LayananStatusPage', () => {
     const { wrapper } = await mountPage()
     expect(wrapper.text()).toContain('35')
     expect(wrapper.find('nav[aria-label], [role="navigation"]').exists()).toBe(true)
+  })
+})
+
+describe('LayananStatusPage — kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  async function mountTanpaTunggu() {
+    loginAs(Role.PEGAWAI as never)
+    const router = createShellRouter()
+    router.addRoute({ path: '/layanan/status', name: 'layanan-status', component: LayananStatusPage })
+    await router.push('/layanan/status')
+    await router.isReady()
+    return mount(LayananStatusPage, { global: { plugins: [router] }, attachTo: document.body })
+  }
+
+  afterEach(() => vi.restoreAllMocks())
+
+  it('daftar tertunda: bukan teks kosong; sesudah respons kosong: teks kosong tampil', async () => {
+    type Res = Awaited<ReturnType<typeof layananStatusService.list>>
+    let selesai!: (v: Res) => void
+    vi.spyOn(layananStatusService, 'list').mockReturnValue(new Promise((r) => (selesai = r)))
+    const w = await mountTanpaTunggu()
+    expect(w.find('[data-testid="layanan-status-empty"]').exists()).toBe(false)
+    await flushPromises()
+    expect(w.find('[data-testid="layanan-status-empty"]').exists()).toBe(false)
+
+    selesai({ items: [], total: 0, page: 1, per_page: 10, jenis: [], can_export: false } as unknown as Res)
+    await flushPromises()
+    expect(w.find('[data-testid="layanan-status-empty"]').exists()).toBe(true)
+  })
+
+  it('galat muat: hanya galat, tanpa teks kosong', async () => {
+    vi.spyOn(layananStatusService, 'list').mockRejectedValue(new Error('x'))
+    const w = await mountTanpaTunggu()
+    await flushPromises()
+    expect(w.find('[data-testid="layanan-status-error"]').exists()).toBe(true)
+    expect(w.find('[data-testid="layanan-status-empty"]').exists()).toBe(false)
   })
 })

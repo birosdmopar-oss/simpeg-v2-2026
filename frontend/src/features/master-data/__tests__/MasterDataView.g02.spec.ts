@@ -173,7 +173,19 @@ async function choose(selector: string, value: string): Promise<void> {
   await flushPromises()
 }
 
+/**
+ * Penolakan form selesai diproses: isian galat difokus (fokusGalat dipanggil setelah pemeriksaan submit tuntas). Pesan galat
+ * saja belum cukup karena bisa muncul dari pemeriksaan saat mengetik, ketika submit itu sendiri belum selesai.
+ */
+async function tungguDitolak(selector: string, pesan: string): Promise<void> {
+  await vi.waitFor(() => {
+    expect(document.body.textContent).toContain(pesan)
+    expect(document.activeElement).toBe(el(selector))
+  })
+}
+
 async function submitForm(): Promise<void> {
+  ;(document.activeElement as HTMLElement | null)?.blur()
   el<HTMLFormElement>('form[data-testid="master-form"]').dispatchEvent(new Event('submit', { cancelable: true }))
   await flushPromises()
 }
@@ -293,7 +305,7 @@ describe('MasterFormDialog — master G-02 (DBV-008/CR-026)', () => {
     await typeInto('input[name="satker"]', 'Biro Uji')
     await typeInto('input[name="zonasi"]', '121')
     await submitForm()
-    await vi.waitFor(() => expect(document.body.textContent).toContain('Zonasi Presensi (menit) maksimal 120.'))
+    await tungguDitolak('input[name="zonasi"]', 'Zonasi Presensi (menit) maksimal 120.')
     expect(masterService.create).not.toHaveBeenCalled()
 
     vi.mocked(masterService.create).mockResolvedValue({ id_satker: '9', id_unit: '1', satker: 'Biro Uji', zonasi: '60', status: '1' })
@@ -315,11 +327,11 @@ describe('MasterFormDialog — master G-02 (DBV-008/CR-026)', () => {
     await typeInto('input[name="kelas_jabatan"]', '07')
     await typeInto('input[name="tukin"]', '17064000')
     await submitForm()
-    await vi.waitFor(() => expect(document.body.textContent).toContain('Kelas Jabatan harus bilangan bulat 1 sampai 20 (tanpa nol di depan).'))
+    await tungguDitolak('input[name="kelas_jabatan"]', 'Kelas Jabatan harus bilangan bulat 1 sampai 20 (tanpa nol di depan).')
 
     await typeInto('input[name="kelas_jabatan"]', '21')
     await submitForm()
-    await vi.waitFor(() => expect(document.body.textContent).toContain('Kelas Jabatan harus bilangan bulat 1 sampai 20.'))
+    await tungguDitolak('input[name="kelas_jabatan"]', 'Kelas Jabatan harus bilangan bulat 1 sampai 20.')
     expect(masterService.create).not.toHaveBeenCalled()
 
     vi.mocked(masterService.create).mockResolvedValue({ kelas_jabatan: '15', tukin: '17064000', status: '1' })
@@ -327,6 +339,20 @@ describe('MasterFormDialog — master G-02 (DBV-008/CR-026)', () => {
     await submitForm()
     await vi.waitFor(() => expect(masterService.create).toHaveBeenCalled())
     expect(masterService.create).toHaveBeenCalledWith('kelas-jabatan', { kelas_jabatan: '15', tukin: '17064000' })
+    wrapper.unmount()
+  })
+
+  it('CR-389 (U-25): galat server "sudah dipakai" beserta banner hilang setelah isiannya diubah', async () => {
+    vi.mocked(masterService.update).mockRejectedValue({ status: 422, message: 'Validasi gagal.', errors: { tukin: ['Nilai ini sudah dipakai.'] }, isNetworkError: false, original: new Error('x') })
+    const wrapper = mountForm(KELAS, { kelas_jabatan: '9', tukin: '6335750', status: '1' })
+    await flushPromises()
+    await typeInto('input[name="tukin"]', '6400000')
+    await submitForm()
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Nilai ini sudah dipakai.'))
+    await typeInto('input[name="tukin"]', '6500000')
+    await flushPromises()
+    expect(document.body.textContent).not.toContain('Nilai ini sudah dipakai.')
+    expect(document.body.textContent).not.toContain('Validasi gagal.')
     wrapper.unmount()
   })
 

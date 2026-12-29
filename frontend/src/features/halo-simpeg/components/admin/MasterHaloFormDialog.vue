@@ -1,22 +1,24 @@
 <script setup lang="ts">
 /**
  * Form Tambah/Edit master Kategori atau Kontak Halo Simpeg (B3, E-02/E-07; role 1). Edit memakai baris daftar (S9, tanpa GET
- * detail). Status (Aktif/Tidak Aktif) hanya saat Edit; POST tanpa status = bawaan 1 (S11). Validasi klien = batas & teks BE
+ * detail). Status (Aktif/Tidak Aktif) di Tambah dan Edit, bawaan Aktif
+ * (CR-367, Figma `3207:231999` / `3207:232884`; tampilan dialog V5 `UiFormDialog`, label kiri). Validasi klien = batas & teks BE
  * (`kategoriFormSchema` / `kontakFormSchema`); 422 BE per kolom (`question_category`, `name`, `contact`, `email`) dan
  * duplikat (`kategori_duplikat`, `kontak_duplikat`) tampil di kolom, tanpa notice ganda (pola CR-134 T-02).
  */
-import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
-import { computed, reactive, ref, watch } from 'vue'
+import { Save } from 'lucide-vue-next'
+import { computed, reactive, ref, useId, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import FormField from '@/shared/components/FormField.vue'
-import { FORM_ACTIONS_CLASS, FORM_ALERT_CLASS, FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
-import { UiButton, UiRadioGroup } from '@/shared/ui'
+import { FORM_INLINE_ALERT_CLASS, FORM_INLINE_CLASS } from '@/shared/components/formLayout'
+import { fokusGalat, useGalatForm } from '@/shared/composables/useGalatForm'
+import { UiButton, UiFormDialog, UiRadioGroup } from '@/shared/ui'
 import { galatPerKolom } from '@/shared/utils/galatKolom'
 
 import { kategoriFormSchema, kontakFormSchema } from '../../schemas'
 import { kategoriHaloService, kontakHaloService } from '../../services/master.service'
+import { BARIS_FORM_CLASS as BARIS_CLASS } from '../../tampilan'
 import type { Kategori, Kontak, StatusMaster } from '../../types'
 import { BATAS_MASTER } from '../../constants'
 
@@ -31,12 +33,16 @@ const STATUS = [
 ]
 const JUDUL = { kategori: 'Kategori', kontak: 'Kontak' } as const
 
+const formId = `${useId()}-form`
 const isEdit = computed(() => props.row !== null)
 const form = reactive({ nama: '', kontak: '', email: '', status: '1' })
 const submitting = ref(false)
 const submitted = ref(false)
 const formError = ref('')
 const serverErrors = ref<Record<string, string>>({})
+
+/** CR-389: gulir/fokus ke isian galat pertama setelah ditolak; galat hilang saat isiannya diubah. */
+useGalatForm({ galat: serverErrors, umum: formError, isian: () => ({ ...form }) })
 
 watch(
   () => [props.open, props.row] as const,
@@ -74,7 +80,8 @@ async function onSubmit(): Promise<void> {
   submitted.value = true
   formError.value = ''
   serverErrors.value = {}
-  if (Object.keys(galatKlien.value).length > 0 || submitting.value) return
+  if (Object.keys(galatKlien.value).length > 0) return void fokusGalat()
+  if (submitting.value) return
   submitting.value = true
   try {
     const id = props.row?.id ?? null
@@ -100,49 +107,38 @@ async function onSubmit(): Promise<void> {
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="emit('update:open', $event)">
-    <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
-        class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
-        :data-testid="`halo-${jenis}-dialog`"
-      >
-        <div class="mb-4 flex items-start justify-between">
-          <div>
-            <DialogTitle class="text-h5 font-semibold text-slate-900">{{ isEdit ? 'Edit' : 'Tambah' }} {{ JUDUL[jenis] }}</DialogTitle>
-            <DialogDescription class="text-sm text-slate-500">Master {{ JUDUL[jenis].toLowerCase() }} Halo Simpeg.</DialogDescription>
-          </div>
-          <DialogClose class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Tutup">
-            <X class="h-5 w-5" />
-          </DialogClose>
-        </div>
-
-        <form :class="FORM_GRID_CLASS" novalidate :data-testid="`halo-${jenis}-form`" @submit.prevent="onSubmit">
-          <p v-if="formError" :class="FORM_ALERT_CLASS" role="alert" :data-testid="`halo-${jenis}-form-galat`">{{ formError }}</p>
-          <FormField
-            v-model="form.nama"
-            name="nama"
-            :label="jenis === 'kategori' ? 'Nama Kategori' : 'Nama'"
-            required
-            :max-chars="jenis === 'kategori' ? BATAS_MASTER.namaKategori : BATAS_MASTER.namaKontak"
-            :error="err('nama')"
-            :class="FORM_WIDE_CLASS"
-          />
-          <template v-if="jenis === 'kontak'">
-            <FormField v-model="form.kontak" name="kontak" label="Nomor Kontak" required :max-chars="BATAS_MASTER.nomorKontak" :error="err('kontak')" />
-            <FormField v-model="form.email" name="email" label="Email" :max-chars="BATAS_MASTER.emailKontak" :error="err('email')" />
-          </template>
-          <div v-if="isEdit" :class="FORM_WIDE_CLASS">
-            <UiRadioGroup v-model="form.status" name="status" label="Status" :options="STATUS" />
-          </div>
-          <div :class="FORM_ACTIONS_CLASS">
-            <DialogClose as-child>
-              <UiButton variant="secondary" appearance="soft">Batal</UiButton>
-            </DialogClose>
-            <UiButton type="submit" :disabled="submitting" :data-testid="`halo-${jenis}-simpan`">{{ submitting ? 'Menyimpan...' : 'Simpan' }}</UiButton>
-          </div>
-        </form>
-      </DialogContent>
-    </DialogPortal>
-  </DialogRoot>
+  <UiFormDialog
+    :open="open"
+    :title="`${isEdit ? 'Edit' : 'Tambah'} ${JUDUL[jenis]}`"
+    size="md"
+    :tahan="submitting"
+    :testid="`halo-${jenis}-dialog`"
+    @update:open="emit('update:open', $event)"
+  >
+    <form :id="formId" :class="FORM_INLINE_CLASS" novalidate :data-testid="`halo-${jenis}-form`" @submit.prevent="onSubmit">
+      <p v-if="formError" :class="FORM_INLINE_ALERT_CLASS" role="alert" :data-testid="`halo-${jenis}-form-galat`">{{ formError }}</p>
+      <FormField
+        v-model="form.nama"
+        layout="inline"
+        name="nama"
+        :label="jenis === 'kategori' ? 'Nama Kategori' : 'Nama'"
+        :placeholder="jenis === 'kategori' ? 'Masukkan nama kategori' : 'Masukkan nama kontak'"
+        required
+        :max-chars="jenis === 'kategori' ? BATAS_MASTER.namaKategori : BATAS_MASTER.namaKontak"
+        :error="err('nama')"
+      />
+      <template v-if="jenis === 'kontak'">
+        <FormField v-model="form.kontak" layout="inline" name="kontak" label="Nomor Kontak" placeholder="Masukkan nomor kontak" required :max-chars="BATAS_MASTER.nomorKontak" :error="err('kontak')" />
+        <FormField v-model="form.email" layout="inline" name="email" label="Email" placeholder="Masukkan email" :max-chars="BATAS_MASTER.emailKontak" :error="err('email')" />
+      </template>
+      <div :class="BARIS_CLASS">
+        <span class="mb-1 text-[0.8125rem] font-medium leading-5 text-v5-text sm:mb-0" aria-hidden="true">Status<span class="text-danger-strong"> *</span></span>
+        <UiRadioGroup v-model="form.status" name="status" label="Status" label-hidden required :options="STATUS" />
+      </div>
+    </form>
+    <template #footer="{ tutup }">
+      <UiButton variant="secondary" @click="tutup">Batal</UiButton>
+      <UiButton type="submit" :form="formId" :disabled="submitting" :data-testid="`halo-${jenis}-simpan`"><Save class="h-4 w-4" aria-hidden="true" /> {{ submitting ? 'Menyimpan...' : 'Simpan' }}</UiButton>
+    </template>
+  </UiFormDialog>
 </template>

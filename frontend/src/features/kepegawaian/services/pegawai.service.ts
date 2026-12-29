@@ -8,6 +8,7 @@
  *   PUT  pegawai/{nip}/biodata       ubah biodata dua jalur (JSON; dengan foto: POST multipart + `_method=PUT`)
  *   GET  pegawai/{nip}/foto          foto profil terkini (blob)
  *   POST pegawai/{nip}/koreksi-nip   koreksi NIP (role 1)
+ *   GET  pegawai/{nip}/riwayat-perubahan   Riwayat Perubahan biodata dari audit (role 1, 3 dalam lingkup; CR-243)
  *   POST pegawai / DELETE pegawai/{nip}   tambah (multipart + foto) / hapus permanen ikut legacy (role 1, B-05 MAKE-011)
  *   GET  biodata/pengajuan[/{id}[/foto]], POST biodata/pengajuan/{id}/process   approval biodata (B-04 MAKE-011)
  * Tidak ada data contoh di runtime — fixture hanya di `__tests__/`.
@@ -27,6 +28,7 @@ import type {
   PegawaiListQuery,
   PegawaiListResponse,
   PengajuanBiodataDetail,
+  RiwayatPerubahanResponse,
   KatalogPencarian,
   KriteriaPencarian,
   TambahPegawaiResult,
@@ -45,7 +47,7 @@ function normalDetailPengajuan(d: PengajuanBiodataDetail): PengajuanBiodataDetai
   return { ...d, pengajuan: normalPengajuan(d.pengajuan) }
 }
 
-const FILTER_KEYS = ['search', 'status', 'id_unit', 'id_satker', 'id_jenis_pegawai', 'sort', 'order'] as const
+const FILTER_KEYS = ['search', 'status', 'id_unit', 'id_satker', 'id_group_jabatan', 'id_sub_group_jabatan', 'id_jenis_pegawai', 'periode_skp', 'sort', 'order'] as const
 
 function filterParams(query: Omit<PegawaiListQuery, 'page' | 'per_page'>): Record<string, string> {
   const params: Record<string, string> = {}
@@ -65,6 +67,12 @@ export const pegawaiService = {
   /** Ekspor daftar terfilter; `kolom` = kunci kolom tampil (Nama/NIP selalu ikut). */
   ekspor(format: 'csv' | 'xlsx', kolom: string[], query: Omit<PegawaiListQuery, 'page' | 'per_page'>): Promise<BerkasUnduhan> {
     return ambilBerkas('/pegawai/export', 'daftar_pegawai', { format, kolom: kolom.join(','), ...filterParams(query) })
+  },
+
+  /** CR-308 R1: pilihan Periode SKP Periodik `[{id, label}]` (`GET pegawai/periode-skp`). */
+  async periodeSkp(): Promise<{ id: string; label: string }[]> {
+    const { data } = await api.get<{ id: string; label: string }[]>('/pegawai/periode-skp')
+    return (Array.isArray(data) ? data : []).map((o) => ({ id: String(o.id), label: String(o.label) }))
   },
 
   async katalogPencarian(): Promise<KatalogPencarian> {
@@ -90,6 +98,12 @@ export const pegawaiService = {
       flag_update: angka(data.flag_update),
       pengajuan: data.pengajuan ? normalPengajuan(data.pengajuan) : null,
     }
+  },
+
+  /** CR-243: Riwayat Perubahan biodata (selisih dari audit; nilai pribadi sudah disamarkan server). */
+  async riwayatPerubahan(nip: string, page: number, perPage: number): Promise<RiwayatPerubahanResponse> {
+    const { data } = await api.get<RiwayatPerubahanResponse>(`${item(nip)}/riwayat-perubahan`, { params: { page, per_page: perPage } })
+    return data
   },
 
   /** Ubah biodata; dengan `foto` dikirim multipart (`POST` + `_method=PUT`, PHP tidak mem-parse multipart pada PUT). */
@@ -138,6 +152,11 @@ export const pegawaiService = {
   async prosesPengajuan(id: number, payload: ApprovalPayload): Promise<PengajuanBiodataDetail> {
     const { data } = await api.post<PengajuanBiodataDetail>(`/biodata/pengajuan/${id}/process`, payload)
     return normalDetailPengajuan(data)
+  },
+
+  /** Cetak Data Umum PDF (CR-299, legacy print_du; nama berkas dari server). */
+  dataUmum(nip: string): Promise<BerkasUnduhan> {
+    return ambilBerkas(`${item(nip)}/data-umum`, `du_${nip}`)
   },
 
   /** Cetak DRH PDF (MAKE-014; nama berkas dari server). */

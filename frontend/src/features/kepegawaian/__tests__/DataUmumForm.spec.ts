@@ -81,6 +81,12 @@ beforeEach(() => {
 })
 
 describe('DataUmumForm — isian per role', () => {
+  it('CR-407: pegawai tanpa akun login → tanpa isian email, dengan keterangan', async () => {
+    await mountForm(Role.SUPER_ADMIN, lengkap({ punya_akun: false }))
+    expect(q('[data-field="email"]')).toBeNull()
+    expect(q('[data-testid="data-umum-tanpa-akun"]')?.textContent).toContain('tidak punya akun login')
+  })
+
   it('Super Admin: nama, gelar, tanggal lahir, jenis pegawai, jenis status, TMT status tersedia', async () => {
     await mountForm(Role.SUPER_ADMIN, lengkap())
     for (const name of ['nama', 'glr_awal', 'glr_akhir', 'tgl_lahir', 'id_jenis_pegawai', 'id_jenis_status', 'tmt_status', 'email']) {

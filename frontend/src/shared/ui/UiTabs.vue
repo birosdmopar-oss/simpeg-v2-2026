@@ -86,14 +86,14 @@ function move(delta: number): void {
       :class="[
         variant === 'underline-v5'
           ? [
-              'border-b-2 px-4 py-3 text-[0.875rem] leading-5',
+              'border-b-2 px-4 py-3 max-sm:px-3 text-[0.875rem] leading-5',
               item.value === modelValue
                 ? 'border-brand-primary font-semibold text-brand-primary'
                 : 'border-transparent text-v5-text-secondary hover:border-v5-border hover:text-v5-text',
             ]
           : variant === 'underline'
           ? [
-              'border-b-2 px-4 py-2.5 text-[0.875rem]',
+              'border-b-2 px-4 py-2.5 max-sm:px-3 text-[0.875rem]',
               item.value === modelValue
                 ? 'border-brand-tertiary text-brand-tertiary'
                 : 'border-transparent text-v5-text-muted hover:text-v5-text',

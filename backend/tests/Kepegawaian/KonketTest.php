@@ -86,45 +86,38 @@ final class KonketTest extends DatabaseTestCase
     }
 
     /**
-     * [V2] CR-050 (QA B-F1): pengajuan baru menyalin `affect_tukin` dari master jenis; admin tetap bisa mengubahnya; ubah
-     * tidak menyalin ulang dari master.
+     * CR-406 (putusan Horii 28-12): pengajuan selalu bebas potongan tukin, apa pun nilai master lama atau kiriman admin.
      */
-    public function testAffectTukinAwalDariMasterJenis(): void
+    public function testPengajuanSelaluBebasPotonganTukin(): void
     {
         $this->db->table('jenis_konket')->where('old_id', 8)->update(['affect_tukin' => 2]);
         $dinas = ['kategori' => 8] + $this->data('2026-10-05');
 
         $row = $this->tambah($this->pegawai, $dinas);
-        $this->assertSame(2, $row['affect_tukin'], 'pegawai: nilai master');
-        $this->assertSame(1, $this->tambah($this->pegawai, $this->data('2026-10-06'))['affect_tukin'], 'master jenis lain = 1');
-
-        $admin = $this->tambah($this->admin, array_merge($dinas, ['nip' => $this->nip, 'affect_tukin' => 1, 'date_start' => '2026-10-07', 'date_end' => '2026-10-07']));
-        $this->assertSame(1, $admin['affect_tukin'], 'admin menimpa nilai master');
-
-        $this->db->table('jenis_konket')->where('old_id', 8)->update(['affect_tukin' => 1]);
-        $ubah = $this->svc()->ubah($this->pegawai, $row['id'], ['alasan' => 'Diubah'] + $dinas, null);
-        $this->assertSame(2, $ubah['affect_tukin'], 'jenis tetap: nilai tersimpan dipertahankan');
+        $this->assertSame(1, $row['affect_tukin']);
+        $admin = $this->tambah($this->admin, ['nip' => $this->nip, 'affect_tukin' => 2] + $this->data('2026-10-07'));
+        $this->assertSame(1, $admin['affect_tukin'], 'kiriman admin diabaikan');
+        $this->assertArrayNotHasKey('affect_tukin', $this->svc()->opsi($this->admin)['jenis'][0]);
     }
 
     /**
-     * CR-051 (QA R1F-F1): ubah yang mengganti jenis mengambil `affect_tukin` dari master jenis baru (pegawai, atau admin tanpa
-     * `affect_tukin`); admin yang mengirim `affect_tukin` tetap menimpa.
+     * CR-406: pengajuan lama bernilai 2 yang masih menunggu menjadi 1 saat disetujui; yang sudah disetujui tidak diubah.
      */
-    public function testUbahJenisMengambilAffectTukinMasterJenisBaru(): void
+    public function testNilaiLamaDisetujuiDanDipertahankan(): void
     {
-        $this->db->table('jenis_konket')->where('old_id', 8)->update(['affect_tukin' => 2]);
-        $row = $this->tambah($this->pegawai, $this->data('2026-10-05'));
-        $this->assertSame(1, $row['affect_tukin']);
+        $lama = fn (int $id) => $this->db->table('absen_ijin')->where('id', $id)->update(['affect_tukin' => 2]);
 
-        // Pegawai mengganti jenis 1 → 8 (master 2).
-        $dinas = ['kategori' => 8, 'jenis_dinas' => 0] + $this->data('2026-10-05');
-        $this->assertSame(2, $this->svc()->ubah($this->pegawai, $row['id'], $dinas, null)['affect_tukin'], 'pegawai: master jenis baru');
+        $tunggu = $this->tambah($this->pegawai, $this->data('2026-10-05'));
+        $lama($tunggu['id']);
+        $this->assertSame(1, $this->svc()->proses($this->admin, $tunggu['id'], 'setujui', null)['affect_tukin']);
 
-        // Admin mengganti jenis 8 → 1 tanpa affect_tukin → master jenis 1 (= 1).
-        $this->assertSame(1, $this->svc()->ubah($this->admin, $row['id'], $this->data('2026-10-05'), null)['affect_tukin'], 'admin tanpa affect_tukin: master');
+        $tolak = $this->tambah($this->pegawai, $this->data('2026-10-06'));
+        $lama($tolak['id']);
+        $this->assertSame(2, $this->svc()->proses($this->admin, $tolak['id'], 'tolak', 'Tidak sesuai')['affect_tukin'], 'ditolak: tidak diubah');
 
-        // Admin mengganti jenis 1 → 8 sambil mengirim affect_tukin 1 → menimpa master (2).
-        $this->assertSame(1, $this->svc()->ubah($this->admin, $row['id'], ['affect_tukin' => 1] + $dinas, null)['affect_tukin'], 'admin menimpa');
+        $lama($tunggu['id']);
+        $ubah = $this->svc()->ubah($this->admin, $tunggu['id'], ['alasan' => 'Diperbaiki'] + $this->data('2026-10-05'), null);
+        $this->assertSame(['V', 2], [$ubah['status'], $ubah['affect_tukin']], 'sudah disetujui: nilai lama tetap');
     }
 
     public function testValidasiTanggalJenisBerkasDanIrisan(): void
@@ -202,6 +195,20 @@ final class KonketTest extends DatabaseTestCase
         $this->assertSame(0, $this->db->table('absen_ijin')->whereIn('id', $hapus['ids'])->where('status !=', '10')->countAllResults());
     }
 
+    /** CR-406: peserta yang ditambahkan ke dinas lama bernilai 2 tetap bebas potongan; baris lama tidak berubah. */
+    public function testPesertaBaruPadaDinasLamaBebasPotongan(): void
+    {
+        [$p1, $p2] = [$this->buatPegawai(), $this->buatPegawai()];
+        $isian     = ['kategori' => 8, 'jenis_dinas' => 1] + $this->data('2026-10-05');
+        $row       = $this->tambah($this->pegawai, ['peserta' => [$p1]] + $isian);
+        $this->svc()->proses($this->admin, $row['id'], 'setujui', null);
+        $this->db->table('absen_ijin')->whereIn('nip', [$this->nip, $p1])->update(['affect_tukin' => 2]);
+
+        $this->svc()->ubah($this->admin, $row['id'], ['peserta' => [$p1, $p2]] + $isian, null);
+        $nilai = array_map('intval', array_column($this->db->table('absen_ijin')->whereIn('nip', [$this->nip, $p1, $p2])->get()->getResultArray(), 'affect_tukin', 'nip'));
+        $this->assertSame([2, 2, 1], [$nilai[$this->nip], $nilai[$p1], $nilai[$p2]]);
+    }
+
     public function testPushWebRiwayatKonketIkutLegacyBilaDriverFcm(): void
     {
         // F6-13 (Fase 6 MAKE-066) [K `L_konket.php:370/563/1888`]: ajukan → tipe 1 (admin), ubah pegawai (kembali W) → tipe 3,
@@ -266,6 +273,20 @@ final class KonketTest extends DatabaseTestCase
         $this->assertSame((int) $row['id'], (int) $baris['id']);
     }
 
+    /**
+     * CR-363: isi yang berubah sesudah diperiksa (perubahan pegawai & keputusan admin bersamaan) → 422, tidak ditimpa.
+     */
+    public function testBarisYangBerubahSesudahDiperiksaDitolak(): void
+    {
+        $row     = $this->tambah($this->pegawai, $this->data('2026-10-05'));
+        $dilihat = (new \ReflectionMethod($this->svc(), 'baris'))->invoke($this->svc(), $row['id']);
+        $kunci   = new \ReflectionMethod($this->svc(), 'kunciTetap');
+
+        $kunci->invoke($this->svc(), $dilihat);
+        $this->db->table('absen_ijin')->where('id', $row['id'])->update(['status' => 'V']);
+        $this->assertErrors(['status'], fn () => $kunci->invoke($this->svc(), $dilihat));
+    }
+
     public function testProsesTolakWajibAlasanDanHanyaMenunggu(): void
     {
         $row = $this->tambah($this->pegawai, $this->data('2026-10-05'));
@@ -306,10 +327,12 @@ final class KonketTest extends DatabaseTestCase
         $this->assertSame([$row['id']], array_column($this->svc()->daftar($this->adminSatker)['items'], 'id'));
         $this->assertSame([], $this->svc()->daftar($adminLain)['items']);
 
-        // Pegawai tidak bisa mengubah setelah diproses, tetapi tetap boleh menghapus (legacy delete tanpa syarat status).
+        // Pegawai tidak bisa mengubah setelah diproses, dan (CR-356 K-07) tidak bisa menghapusnya; admin tetap boleh.
         $this->svc()->proses($this->admin, $row['id'], 'setujui', null);
         $this->assertStatusApi(403, fn () => $this->svc()->ubah($this->pegawai, $row['id'], $this->data('2026-10-05'), null));
-        $this->assertSame([$row['id']], $this->svc()->hapus($this->pegawai, $row['id'])['ids']);
+        $this->assertFalse($this->svc()->detail($this->pegawai, $row['id'])['aksi']['hapus']);
+        $this->assertStatusApi(403, fn () => $this->svc()->hapus($this->pegawai, $row['id']));
+        $this->assertSame([$row['id']], $this->svc()->hapus($this->admin, $row['id'])['ids']);
         $this->assertStatusApi(404, fn () => $this->svc()->detail($this->pegawai, $row['id']));
         $this->assertSame('10', (string) $this->db->table('absen_ijin')->where('id', $row['id'])->get()->getRow()->status);
     }
@@ -342,14 +365,14 @@ final class KonketTest extends DatabaseTestCase
     public function testDaftarDanOpsiPerRole(): void
     {
         $this->tambah($this->pegawai, $this->data('2026-10-05'));
-        $this->tambah($this->admin, ['nip' => $this->nip, 'affect_tukin' => 2] + $this->data('2026-10-09'));
+        $this->tambah($this->admin, ['nip' => $this->nip] + $this->data('2026-10-09'));
 
         $milik = $this->svc()->daftar($this->pegawai);
         $this->assertSame(['pegawai', 2], [$milik['mode'], $milik['meta']['total']]);
         $this->assertSame(['2026-10-09', '2026-10-05'], array_column($milik['items'], 'date_start'));
 
         $admin = $this->svc()->daftar($this->admin, ['ds' => '2026-10-06', 'de' => '2026-10-31']);
-        $this->assertSame(['admin', ['2026-10-09'], 2], [$admin['mode'], array_column($admin['items'], 'date_start'), $admin['items'][0]['affect_tukin']]);
+        $this->assertSame(['admin', ['2026-10-09'], 1], [$admin['mode'], array_column($admin['items'], 'date_start'), $admin['items'][0]['affect_tukin']]);
 
         $opsi = $this->svc()->opsi($this->pegawai);
         $this->assertSame('2026-10-01', $opsi['tanggal_minimal']);

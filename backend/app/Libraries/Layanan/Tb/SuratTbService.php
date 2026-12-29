@@ -54,7 +54,7 @@ class SuratTbService
 
         $ttd    = new PenandaTanganKabiro();
         $tujuan = $ttd->unitKepegawaian() ?? 'Sekretaris ' . (string) service('webConfigService')->value('nama_kementerian');
-        $html   = view('pdf/surat_tb', ['tb' => $row, 'kabiro' => $ttd->kabiro(), 'tujuan' => $tujuan]);
+        $html   = view('pdf/surat_tb', ['tb' => $row, 'kabiro' => $ttd->wajibKabiro(), 'pangkat' => $ttd->pangkatGolongan($row), 'tujuan' => $tujuan]);
         $isi    = Pdf::renderer()->render(new DokumenPdf('Surat Tugas Belajar ' . (string) $row['nama'], $html, KopDokumen::htmlSurat(), marginAtasKop: 42));
 
         return ['isi' => $isi, 'nama' => "surat_tb_{$nip}_{$id}.pdf", 'pdf' => true, 'mime' => 'application/pdf'];

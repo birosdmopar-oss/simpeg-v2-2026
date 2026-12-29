@@ -75,7 +75,10 @@ final class KonfigurasiTukinDariWebConfigTest extends DatabaseTestCase
     public function testTarifYangDitolakLibraryJadiGalatTerkendali(): void
     {
         // 0.01% × faktor 0,2 tidak bulat dalam basis poin → library menolak; adapter membungkusnya.
-        $this->aturWebConfig(['TL1/PSW1' => '0.01'] + self::TARIF_UJI);
+        // CR-365: form sudah menolak nilai ini, jadi ditulis langsung (nilai lama atau hasil impor).
+        $this->aturWebConfig(self::TARIF_UJI);
+        $this->db->table('web_config')->where('config_name', 'TL1/PSW1')->update(['config_value' => '0.01']);
+        service('cacheService')->invalidate(\App\Libraries\MasterData\WebConfigService::CACHE_KEY);
 
         $this->expectException(DataTukinTidakSah::class);
         $this->adapter()->untuk($this->maret);

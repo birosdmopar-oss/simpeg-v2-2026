@@ -84,6 +84,23 @@ describe('VerifikasiSlipPage', () => {
     expect(wrapper.find('[data-testid="verifikasi-galat"]').text()).toContain('Tidak dapat terhubung')
   })
 
+  it('CR-280: ikon mengikuti Figma H-01 — dokumen di kepala; seru lingkaran (404); segitiga peringatan (429 dan galat)', async () => {
+    get.mockImplementation(() => gagal(404, 'Dokumen tidak ditemukan atau tidak valid.') as never)
+    const w404 = await mountPage()
+    expect(w404.find('h2').element.closest('div.flex')?.parentElement?.querySelector('svg.lucide-file-text')).not.toBeNull()
+    expect(w404.get('[data-testid="verifikasi-tidak-ditemukan"]').find('svg.lucide-circle-alert').exists()).toBe(true)
+    w404.unmount()
+
+    get.mockImplementation(() => gagal(429, 'Terlalu banyak permintaan. Coba lagi nanti.') as never)
+    const w429 = await mountPage()
+    expect(w429.get('[data-testid="verifikasi-429"]').find('svg.lucide-triangle-alert').exists()).toBe(true)
+    w429.unmount()
+
+    get.mockImplementation(() => gagal(500) as never)
+    const w500 = await mountPage()
+    expect(w500.get('[data-testid="verifikasi-galat"]').find('svg.lucide-triangle-alert').exists()).toBe(true)
+  })
+
   it('meta robots noindex terpasang selama halaman aktif lalu dilepas', async () => {
     get.mockImplementation(() => gagal(404) as never)
     const wrapper = await mountPage()
@@ -92,11 +109,24 @@ describe('VerifikasiSlipPage', () => {
     expect(robots()).toBeNull()
   })
 
-  it('tombol "Masuk" satu-satunya tautan ke halaman berlogin', async () => {
-    get.mockImplementation(() => gagal(404) as never)
-    const wrapper = await mountPage()
-    const tautan = wrapper.findAll('a')
-    expect(tautan.map((a) => [a.text(), a.attributes('href')])).toEqual([['Masuk', '/login']])
+  it('CR-290: tidak ada tombol/tautan "Masuk" di semua keadaan (asli, 404, 429, galat, memuat)', async () => {
+    const asli = { status_keaslian: 'asli', periode: '2026-09', label_periode: 'September 2026', satker_penerbit: 'Sekretariat Uji', waktu_terbit: '27 Oktober 2026, 09:00 WIB', nama: 'B*** S***' }
+    const keadaan: Array<[string, () => unknown]> = [
+      ['verifikasi-asli', () => Promise.resolve({ data: asli, headers: {} })],
+      ['verifikasi-tidak-ditemukan', () => gagal(404)],
+      ['verifikasi-429', () => gagal(429)],
+      ['verifikasi-galat', () => gagal(null)],
+      ['', () => new Promise(() => {})],
+    ]
+    for (const [testid, balasan] of keadaan) {
+      get.mockImplementation(balasan as never)
+      const wrapper = await mountPage()
+      if (testid !== '') expect(wrapper.find(`[data-testid="${testid}"]`).exists()).toBe(true)
+      else expect(wrapper.get('[data-testid="verifikasi-slip"]').attributes('aria-busy')).toBe('true')
+      expect(wrapper.findAll('a, button')).toHaveLength(0)
+      expect(wrapper.text()).not.toContain('Masuk')
+      wrapper.unmount()
+    }
   })
 })
 
@@ -184,5 +214,12 @@ describe('VerifikasiSlipPage — pola auth V5 (CR-200 A)', () => {
     expect(wrapper.get('[data-testid="verifikasi-asli"] h3').text()).toBe('Dokumen Asli')
     expect(wrapper.get('[data-testid="verifikasi-periode"]').text()).toBe('November 2026')
     expect(wrapper.get('[data-testid="verifikasi-nama"]').text()).toBe('Nama Uji')
+  })
+
+  it('CR-355 T-11: tanpa segel "Tersertifikasi Sertifikat Elektronik"', async () => {
+    get.mockRejectedValue({ status: 404, message: 'x', errors: null, isNetworkError: false, original: {} })
+    await mountPage()
+    expect(document.body.querySelector('[data-testid="auth-card"]')).not.toBeNull()
+    expect(document.body.textContent).not.toContain('Tersertifikasi')
   })
 })

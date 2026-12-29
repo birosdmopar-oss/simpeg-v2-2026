@@ -29,7 +29,8 @@ import { WEB_CONFIG_TYPE_LABELS, type WebConfigItem } from '../webConfig.types'
 const toast = useToast()
 const items = ref<WebConfigItem[]>([])
 const search = ref('')
-const loading = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const loading = ref(true)
 const error = ref('')
 const offline = ref(false)
 
@@ -170,7 +171,7 @@ const TH = 'whitespace-nowrap px-4 py-3 text-[0.75rem] font-semibold uppercase l
           tabindex="-1"
           class="rounded-v5-sm text-[1.375rem] font-semibold leading-[1.875rem] tracking-[-0.3px] text-v5-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
         >
-          Web Config
+          Konfigurasi Web
         </h1>
         <p class="mt-0.5 max-w-3xl text-[0.8125rem] leading-5 text-v5-text-secondary">
           Parameter sistem (identitas instansi, kop PDF, tarif potongan tukin, uang makan, dll.). Perubahan langsung dipakai
@@ -207,7 +208,7 @@ const TH = 'whitespace-nowrap px-4 py-3 text-[0.75rem] font-semibold uppercase l
         data-testid="web-config-table-scroll"
         @scroll.passive="updateActionsShadow"
       >
-        <table class="min-w-full text-[0.875rem] leading-5">
+        <table class="tabel-hp min-w-full text-[0.875rem] leading-5">
           <thead class="text-left">
             <tr class="border-b border-v5-border-subtle">
               <th :class="TH">Nama</th>

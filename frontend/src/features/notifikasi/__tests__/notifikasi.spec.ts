@@ -20,6 +20,7 @@ import { Role, type RoleCode } from '@/features/auth/types'
 import { resetHaloSimpeg, setRingkasanHalo } from '@/features/halo-simpeg/stores/haloSimpeg'
 import { api } from '@/lib/axios'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
+import { useToast } from '@/shared/ui'
 
 import DaftarNotifikasiTab from '../components/DaftarNotifikasiTab.vue'
 import { INTERVAL_POLLING_MS, resetRingkasanNotifikasi, totalRingkasan, useRingkasanNotifikasi } from '../composables/useRingkasanNotifikasi'
@@ -32,7 +33,7 @@ const post = vi.mocked(api.post)
 const del = vi.mocked(api.delete)
 const stub = { render: () => h('div') }
 
-const RINGKASAN = { notifikasi_belum_dibaca: 2, butuh_approval: 1, akses_approval: true, berita_belum_dibaca: null, tiket_belum_dibaca: null, diperbarui_at: '2026-11-10T08:00:00Z' }
+const RINGKASAN = { notifikasi_belum_dibaca: 2, butuh_approval: 1, akses_approval: true, berita_belum_dibaca: null, tiket_belum_dibaca: null, pengajuan_belum_dibaca: null, diperbarui_at: '2026-11-10T08:00:00Z' }
 
 const ITEM_RIWAYAT = {
   id: 'alamat:5', sumber: 'alamat', judul: 'Riwayat Alamat', keterangan: 'Riwayat Alamat disetujui.', status_label: 'Disetujui',
@@ -80,7 +81,7 @@ describe('notifikasi.service', () => {
     const r = await notifikasiService.ringkasan()
     expect(get).toHaveBeenCalledWith('/notifikasi/ringkasan')
     // `akses_approval` (CR-240) bukan `true` → false (fail-closed).
-    expect(r).toEqual({ notifikasi_belum_dibaca: 3, butuh_approval: 0, akses_approval: false, berita_belum_dibaca: null, tiket_belum_dibaca: null, diperbarui_at: 'x' })
+    expect(r).toEqual({ notifikasi_belum_dibaca: 3, butuh_approval: 0, akses_approval: false, berita_belum_dibaca: null, tiket_belum_dibaca: null, pengajuan_belum_dibaca: null, diperbarui_at: 'x' })
     get.mockResolvedValueOnce({ data: { akses_approval: true } } as never)
     expect((await notifikasiService.ringkasan()).akses_approval).toBe(true)
   })
@@ -210,6 +211,37 @@ describe('DaftarNotifikasiTab', () => {
     expect(dialog?.textContent).toContain('Hapus notifikasi?')
     expect(del).not.toHaveBeenCalled()
   })
+
+  const konfirmasiHapus = async (wrapper: Awaited<ReturnType<typeof mountTab>>['wrapper']) => {
+    await clickIconAction(wrapper, 'notifikasi-hapus-alamat-5')
+    await flushPromises()
+    const ya = [...document.body.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button, [role="dialog"] button')].find((b) => b.textContent?.includes('Ya, hapus'))
+    ya?.click()
+    await flushPromises()
+  }
+
+  it('CR-266: konfirmasi "Ya, hapus" memanggil API (bug: dialog mengosongkan baris sebelum confirm) → toast sukses, dialog tertutup', async () => {
+    useToast().clear()
+    const { wrapper } = await mountTab()
+    await konfirmasiHapus(wrapper)
+    expect(del).toHaveBeenCalledTimes(1)
+    expect(del.mock.calls[0][0]).toContain('alamat')
+    expect(useToast().items.value.map((t) => t.message)).toContain('Notifikasi dihapus.')
+    expect(document.body.querySelector('[role="alertdialog"]')).toBeNull()
+    expect(wrapper.find('[data-testid="notifikasi-notice"]').exists()).toBe(false)
+  })
+
+  it('CR-266: hapus gagal → toast error, dialog tertutup, daftar tetap tampil', async () => {
+    useToast().clear()
+    del.mockRejectedValue({ status: 500, message: 'Server sibuk.', errors: null, isNetworkError: false, original: new Error('x') })
+    const { wrapper } = await mountTab()
+    await konfirmasiHapus(wrapper)
+    expect(del).toHaveBeenCalledTimes(1)
+    const t = useToast().items.value
+    expect(t.some((x) => x.type === 'error' && x.message.includes('Server sibuk.'))).toBe(true)
+    expect(document.body.querySelector('[role="alertdialog"]')).toBeNull()
+    expect(wrapper.find('[data-testid="notifikasi-row-alamat:5"]').exists()).toBe(true)
+  })
 })
 
 describe('NotifikasiPage — daftar saja (CR-240: tab Approval pindah ke submenu, Q7-29 per role di nav.config)', () => {
@@ -273,3 +305,63 @@ describe('NotifikasiPage — entri Tiket Halo Simpeg (H8-15 (b), MAKE-073)', () 
 })
 
 // CR-135: test "ACTIVE_PHASE < FASE_LONCENG" dipindah ke loncengNonaktif.spec.ts (ACTIVE_PHASE asli kini 8, di sana dimock 6).
+
+describe('DaftarNotifikasiTab — kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  async function mountTanpaTunggu() {
+    loginAs(Role.PEGAWAI)
+    const router = routerUji()
+    await router.push('/notifikasi')
+    return mount(DaftarNotifikasiTab, { props: { bolehHapus: true }, global: { plugins: [router] }, attachTo: document.body })
+  }
+
+  it('daftar tertunda: bukan teks kosong; sesudah respons kosong: teks kosong tampil', async () => {
+    let selesai!: (v: unknown) => void
+    get.mockImplementation(((path: string) =>
+      path === '/notifikasi' ? new Promise((r) => (selesai = r)) : Promise.resolve({ data: jawab(path) })) as never)
+    const w = await mountTanpaTunggu()
+    expect(w.find('[data-testid="notifikasi-empty"]').exists()).toBe(false)
+    await flushPromises()
+    expect(w.find('[data-testid="notifikasi-empty"]').exists()).toBe(false)
+
+    selesai({ data: { items: [], total: 0, belum_dibaca: 0, page: 1, per_page: 20 } })
+    await flushPromises()
+    expect(w.find('[data-testid="notifikasi-empty"]').exists()).toBe(true)
+  })
+
+  it('galat muat: tanpa teks kosong', async () => {
+    get.mockImplementation((async (path: string) => {
+      if (path === '/notifikasi') throw new Error('x')
+      return { data: jawab(path) }
+    }) as never)
+    const w = await mountTanpaTunggu()
+    await flushPromises()
+    expect(w.find('[data-testid="notifikasi-notice"]').exists()).toBe(true)
+    expect(w.find('[data-testid="notifikasi-empty"]').exists()).toBe(false)
+
+    // CR-355 (T-19): Coba Lagi memuat ulang dan menghapus pesan galat.
+    get.mockImplementation((async (path: string) => ({ data: jawab(path) })) as never)
+    await w.get('[data-testid="notifikasi-coba-lagi"]').trigger('click')
+    await flushPromises()
+    expect(w.find('[data-testid="notifikasi-notice"]').exists()).toBe(false)
+  })
+
+  it('R1 F-2: muat ULANG gagal sesudah daftar kosong tampil → kosong lama tidak ikut tampil', async () => {
+    let gagal = false
+    get.mockImplementation((async (path: string) => {
+      if (path === '/notifikasi') {
+        if (gagal) throw new Error('x')
+        return { data: { items: [], total: 0, belum_dibaca: 0, page: 1, per_page: 20 } }
+      }
+      return { data: jawab(path) }
+    }) as never)
+    const w = await mountTanpaTunggu()
+    await flushPromises()
+    expect(w.find('[data-testid="notifikasi-empty"]').exists()).toBe(true)
+
+    gagal = true
+    w.findComponent({ name: 'UiSelect' }).vm.$emit('update:modelValue', 'belum')
+    await flushPromises()
+    expect(w.find('[data-testid="notifikasi-notice"]').exists()).toBe(true)
+    expect(w.find('[data-testid="notifikasi-empty"]').exists()).toBe(false)
+  })
+})

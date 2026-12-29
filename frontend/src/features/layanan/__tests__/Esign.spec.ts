@@ -7,6 +7,8 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { konfirmasiTutup, setujuTutupFormulir } from '@/shared/ui/__tests__/dialogTutup.helpers'
+
 vi.mock('../services/cuti.service', () => ({
   cutiService: {
     list: vi.fn(),
@@ -30,7 +32,9 @@ import { Role } from '@/features/auth/types'
 import type { ApiError } from '@/lib/axios'
 import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/rowActionsMenu.helpers'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
+import { useToast } from '@/shared/ui'
 
+import { namaPenandaAtasNama } from '../composables/useCutiAksi'
 import EsignDialog from '../components/EsignDialog.vue'
 import { cutiService } from '../services/cuti.service'
 import type { CutiItem, CutiListResponse } from '../types'
@@ -89,6 +93,7 @@ afterEach(() => {
   document.body.innerHTML = ''
   window.sessionStorage.clear()
   window.localStorage.clear()
+  useToast().clear()
 })
 enableAutoUnmount(afterEach)
 
@@ -97,6 +102,14 @@ beforeEach(() => {
   svc.pengingat.mockResolvedValue({ items: [], total: 0 })
   svc.list.mockImplementation(async () => daftar([]))
   svc.esignStatus.mockResolvedValue({ status: 'aktif', pesan: 'Sertifikat elektronik aktif.' })
+})
+
+describe('namaPenandaAtasNama (CR-297)', () => {
+  it('AL lebih dulu; AL kosong → PyB; keduanya kosong → teks umum', () => {
+    expect(namaPenandaAtasNama({ nama_atasan_langsung: 'Atasan Uji', nama_yang_menyetujui: 'Pejabat Uji' })).toBe('Atasan Uji')
+    expect(namaPenandaAtasNama({ nama_atasan_langsung: null, nama_yang_menyetujui: 'Pejabat Uji' })).toBe('Pejabat Uji')
+    expect(namaPenandaAtasNama({ nama_atasan_langsung: null, nama_yang_menyetujui: null })).toBe('pejabat penanda tangan')
+  })
 })
 
 describe('EsignDialog — passphrase', () => {
@@ -131,8 +144,29 @@ describe('EsignDialog — passphrase', () => {
     await flushPromises()
     expect(wrapper.emitted('confirm')?.[0]).toEqual([PASS])
 
+    // CR-295 R1: sesudah kirim passphrase dikosongkan → Esc langsung menutup, tanpa konfirmasi.
     dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await flushPromises()
+    expect(konfirmasiTutup()).toBeNull()
+    expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false])
+  })
+
+  it('CR-295: passphrase sudah diketik tetapi belum dikirim → Esc meminta konfirmasi dulu; "Tutup" baru menutup', async () => {
+    const wrapper = await bukaDialog()
+    ketik('[data-testid="esign-passphrase"] input', PASS)
+    q('[role="dialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(wrapper.emitted('update:open')).toBeUndefined()
+    expect(konfirmasiTutup()).not.toBeNull()
+    await setujuTutupFormulir()
+    expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false])
+  })
+
+  it('CR-295: Esc pada dialog tanpa isian langsung menutup', async () => {
+    const wrapper = await bukaDialog()
+    q('[role="dialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(konfirmasiTutup()).toBeNull()
     expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false])
   })
 
@@ -141,6 +175,28 @@ describe('EsignDialog — passphrase', () => {
     q('[role="dialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await flushPromises()
     expect(wrapper.emitted('update:open')).toBeUndefined()
+  })
+
+  it('CR-295 R1: selama memuat, Esc pada dialog yang sudah diisi diabaikan seluruhnya (tanpa konfirmasi, tanpa update:open)', async () => {
+    const wrapper = await bukaDialog()
+    ketik('[data-testid="esign-passphrase"] input', PASS)
+    await wrapper.setProps({ loading: true })
+    q('[role="dialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(konfirmasiTutup()).toBeNull()
+    expect(wrapper.emitted('update:open')).toBeUndefined()
+  })
+
+  it('CR-295 R1: sesudah kirim (passphrase dikosongkan), Batal/Esc tidak lagi meminta konfirmasi', async () => {
+    const wrapper = await bukaDialog()
+    ketik('[data-testid="esign-passphrase"] input', PASS)
+    q<HTMLButtonElement>('[data-testid="esign-confirm"]')!.click()
+    await flushPromises()
+    await wrapper.setProps({ errors: { passphrase: 'Passphrase salah.' } })
+    q('[role="dialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(konfirmasiTutup()).toBeNull()
+    expect(wrapper.emitted('update:open')?.at(-1)).toEqual([false])
   })
 
   it('CR-250 galat: aria-invalid pada input, pesan server di V5 Alert, passphrase kosong sesudah galat', async () => {
@@ -243,7 +299,8 @@ describe('CutiPage — Tanda tangani', () => {
 
     expect(svc.esign).toHaveBeenCalledWith(7, PASS, false)
     expect(q('[data-testid="esign-dialog"]')).toBeNull()
-    expect(q('[data-testid="cuti-notice"]')?.textContent).toContain('ditandatangani secara elektronik')
+    expect(useToast().items.value.map((t) => [t.type, t.message])).toEqual([['success', 'Surat cuti ditandatangani secara elektronik.']])
+    expect(q('[data-testid="cuti-notice"]')).toBeNull()
     expect(svc.list.mock.calls.length).toBeGreaterThan(panggilanAwal)
     expect(document.body.innerHTML).not.toContain(PASS)
     expect(JSON.stringify({ ...window.sessionStorage, ...window.localStorage })).not.toContain(PASS)
@@ -296,7 +353,8 @@ describe('CutiPage — dua langkah PyB (F6-18 K1/K3a)', () => {
 
     expect(svc.process).toHaveBeenCalledWith(7, { aksi: 'setujui', reason_note: '' })
     expect(q('[data-testid="esign-dialog"]')).not.toBeNull()
-    expect(q('[data-testid="cuti-notice"]')?.textContent).toContain('Lanjutkan tanda tangan elektronik')
+    expect(useToast().items.value.map((t) => [t.type, t.message])).toEqual([['success', 'Pengajuan cuti disetujui. Lanjutkan tanda tangan elektronik.']])
+    expect(q('[data-testid="cuti-notice"]')).toBeNull()
 
     ketik('[data-testid="esign-passphrase"] input', PASS)
     q<HTMLButtonElement>('[data-testid="esign-confirm"]')!.click()
@@ -360,7 +418,11 @@ describe('CutiPage — cek sertifikat sebelum passphrase', () => {
 
     expect(svc.esignStatus).toHaveBeenCalledWith(7, false)
     expect(q('[data-testid="esign-dialog"]')).toBeNull()
-    expect(q('[data-testid="cuti-notice"]')?.textContent).toContain('tidak aktif')
+    // CR-249 (D-7): galat aksi baris tampil sebagai toast, bukan notice di atas tabel.
+    expect(useToast().items.value.map((t) => [t.type, t.message])).toEqual([['error', expect.stringContaining('tidak aktif')]])
+    expect(q('[data-testid="cuti-notice"]')).toBeNull()
+    // CR-249 R1 F-4: cek sertifikat yang gagal tidak memuat ulang daftar (data tidak berubah).
+    expect(svc.list.mock.calls.filter((c) => c[0].per_page !== 1)).toHaveLength(1)
   })
 
   it('layanan tidak terhubung: pesan galat, coba lagi berhasil membuka dialog', async () => {
@@ -371,7 +433,7 @@ describe('CutiPage — cek sertifikat sebelum passphrase', () => {
     await selectRowAction(wrapper, 'cuti-actions-7', 'esign')
     await flushPromises()
     expect(q('[data-testid="esign-dialog"]')).toBeNull()
-    expect(q('[data-testid="cuti-notice"]')?.textContent).toContain('tidak dapat dihubungi')
+    expect(useToast().items.value.map((t) => [t.type, t.message])).toEqual([['error', expect.stringContaining('tidak dapat dihubungi')]])
 
     await selectRowAction(wrapper, 'cuti-actions-7', 'esign')
     await flushPromises()
@@ -390,7 +452,8 @@ describe('CutiPage — TTE atas nama (Q6-40, MAKE-075)', () => {
 
   it('Setujui atas nama final lalu dialog atas nama terbuka; passphrase dikirim dengan atas_nama dan tidak tertinggal', async () => {
     svc.list.mockImplementation(async () => daftar([baris(7, { proses_atas_nama: true })]))
-    svc.process.mockResolvedValue({ ...baris(7, { esign_atas_nama: true }), nama_yang_menyetujui: 'Pejabat Uji' } as CutiItem)
+    // CR-297: surat yang difinalkan Super Admin ditandatangani Atasan Langsung.
+    svc.process.mockResolvedValue({ ...baris(7, { esign_atas_nama: true }), nama_atasan_langsung: 'Atasan Uji', nama_yang_menyetujui: 'Pejabat Uji' } as CutiItem)
     svc.esign.mockResolvedValue(baris(7))
     const wrapper = await mountPage(Role.SUPER_ADMIN)
 
@@ -403,7 +466,8 @@ describe('CutiPage — TTE atas nama (Q6-40, MAKE-075)', () => {
     expect(svc.process).toHaveBeenCalledWith(7, expect.objectContaining({ aksi: 'setujui', atas_nama: true }))
     expect(svc.esignStatus).toHaveBeenCalledWith(7, true)
     expect(q('[data-testid="esign-dialog"]')).not.toBeNull()
-    expect(q('[data-testid="esign-atas-nama"]')?.textContent).toContain('Pejabat Uji')
+    expect(q('[data-testid="esign-atas-nama"]')?.textContent).toContain('Atasan Uji')
+    expect(q('[data-testid="esign-atas-nama"]')?.textContent).not.toContain('Pejabat Uji')
 
     ketik('[data-testid="esign-passphrase"] input', PASS)
     q<HTMLButtonElement>('[data-testid="esign-confirm"]')!.click()

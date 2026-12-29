@@ -219,7 +219,7 @@ describe('ArsipHubungkanDialog (dua langkah)', () => {
   })
 
   it('POST 422 errors.id_attachment (sudah terhubung) → pesan legacy apa adanya', async () => {
-    const pesan = 'Data arsip ini telah terhubung ke data riwayat pegawai. Silahkan hubungkan data arsip lain yang belum terhubung ke data riwayat.'
+    const pesan = 'Data arsip ini telah terhubung ke data riwayat pegawai. Silakan hubungkan data arsip lain yang belum terhubung ke data riwayat.'
     hubungkan.mockRejectedValue(galat(422, 'Periksa kembali isian yang ditandai.', { id_attachment: [pesan] }))
     await pasang([38])
     await pilih('[data-testid="arsip-hubungkan-jenis"]', '38')

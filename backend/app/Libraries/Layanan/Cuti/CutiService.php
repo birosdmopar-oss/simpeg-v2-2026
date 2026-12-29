@@ -11,6 +11,7 @@ use App\Exceptions\ValidationException;
 use App\Interfaces\Kepegawaian\AttachmentServiceInterface;
 use App\Interfaces\Kepegawaian\PegawaiScopeInterface;
 use App\Libraries\Auth\AuthContext;
+use App\Libraries\Kepegawaian\Kalkulasi\MasaKerja;
 use App\Libraries\Kepegawaian\Lampiran\ValidasiBerkas;
 use App\Libraries\Kepegawaian\Riwayat\AturanLampiran;
 use App\Libraries\Kepegawaian\Struktur\StrukturService;
@@ -36,11 +37,22 @@ use Throwable;
  */
 class CutiService
 {
+    /** CR-316: minimal huruf dan batas hasil pencarian ketua tim. */
+    public const KETUA_TIM_MIN = 3;
+
+    public const KETUA_TIM_BATAS = 20;
+
     public const MODE_SAYA = 'saya';
 
     public const MODE_PERSETUJUAN = 'persetujuan';
 
     public const MODE_ADMIN = 'admin';
+
+    /**
+     * CR-305: tab Monitoring gabungan (semua role route). Role 1/3 = lingkup mode admin + antrean persetujuan sendiri;
+     * role 2/6/7 = antrean persetujuan + cuti yang pernah diproses sebagai AL/PyB. `tindakan=1` = hanya antrean.
+     */
+    public const MODE_MONITORING = 'monitoring';
 
     /** Kode `jenis_rwy` lampiran pengajuan cuti (§6.1.1 #21). */
     public const ID_LAMPIRAN = 43;
@@ -98,7 +110,7 @@ class CutiService
         $this->wajibRoleRoute($auth);
 
         if (! in_array((int) $auth->role(), self::ROLE_AJUKAN, true)) {
-            return ['jenis_cuti' => [], 'atasan_langsung' => null, 'pyb' => [], 'langkah_tunggal' => false, 'eselon_i' => false, 'saldo' => null, 'tgl_akhir_maks' => null, 'ketua_tim' => [], 'can_create' => false];
+            return ['jenis_cuti' => [], 'atasan_langsung' => null, 'pyb' => [], 'langkah_tunggal' => false, 'eselon_i' => false, 'saldo' => null, 'tgl_akhir_maks' => null, 'can_create' => false, 'pesan_tidak_bisa' => null, 'pesan_tanpa_pejabat' => null, 'pegawai' => null];
         }
 
         $nip    = $this->nipPemohon($auth, $nipQuery, 'nip');
@@ -127,17 +139,119 @@ class CutiService
             'eselon_i'        => $eselonI,
             'saldo'           => $saldo === null ? null : ['tahun' => $tahun] + $saldo->keBaris() + ['saldo_tahun_ini' => $saldo->total(), 'saldo_tahun_depan' => $saldo->saldoTahunDepan($this->aturan)],
             'tgl_akhir_maks'  => sprintf('%04d-12-31', $tahun + 1),
-            'ketua_tim'       => $this->daftarKetuaTim(),
             'can_create'      => $jenis !== [],
+            // CR-362: alasan untuk ditampilkan layar.
+            'pesan_tidak_bisa' => $jenis === [] && (int) $profil['id_jenis_pegawai'] === AturanJenisCuti::ID_PTT ? 'PTT tidak memiliki hak cuti.' : null,
+            // CR-391 (P-K): tanpa pejabat penyetuju pengajuan pasti ditolak saat disimpan; form memberi tahu sejak dibuka.
+            'pesan_tanpa_pejabat' => $eselonI || $pyb !== [] ? null : $this->pesanTanpaPejabat($auth, $profil),
+            'pegawai'             => $this->kartuPegawai($profil),
         ];
     }
 
     /**
+     * CR-391 (P-K): aturan petugas approval cuti untuk unit, jabatan, dan golongan pemohon belum ada (atau pejabatnya kosong).
+     * CR-394: bila penyebabnya data kepegawaian pemohon sendiri yang kosong (jabatan, satuan kerja, atau golongan — syarat yang
+     * sama dengan {@see PejabatBerwenangCuti::daftar()}), pesannya mengarahkan untuk melengkapi data itu, bukan Petugas
+     * Approval Cuti.
+     *
+     * @param array<string, mixed> $profil
+     */
+    private function pesanTanpaPejabat(AuthContext $auth, array $profil): string
+    {
+        $admin  = (int) $auth->role() === Role::SUPER_ADMIN;
+        $kosong = $this->dataPemohonKosong($profil);
+
+        if ($kosong !== []) {
+            $daftar = implode(', ', $kosong);
+
+            return $admin
+                ? "Data kepegawaian pegawai ini belum lengkap ({$daftar}), jadi pejabat yang menyetujui cuti belum dapat ditentukan. Lengkapi dulu data tersebut, lalu buka lagi formulir ini."
+                : "Data kepegawaian Anda belum lengkap ({$daftar}), jadi pejabat yang menyetujui cuti belum dapat ditentukan dan pengajuan belum dapat disimpan. Hubungi admin kepegawaian satuan kerja Anda agar melengkapi data tersebut.";
+        }
+
+        return $admin
+            ? 'Belum ada pejabat yang menyetujui cuti untuk unit, jabatan, dan golongan pegawai ini. Lengkapi dulu di menu Petugas Approval Cuti, lalu buka lagi formulir ini.'
+            : 'Belum ada pejabat yang menyetujui cuti untuk unit, jabatan, dan golongan Anda, jadi pengajuan belum dapat disimpan. Hubungi admin kepegawaian satuan kerja Anda agar melengkapi Petugas Approval Cuti.';
+    }
+
+    /**
+     * CR-394: data pemohon yang kosong sehingga {@see PejabatBerwenangCuti::daftar()} pasti mengembalikan daftar kosong —
+     * jabatan (grup/sub grup jabatan), satuan kerja (unit/satker), golongan (PNS: golongan/ruang; PPPK: golongan PPPK).
+     *
+     * @param array<string, mixed> $profil
+     *
+     * @return list<string>
+     */
+    private function dataPemohonKosong(array $profil): array
+    {
+        $ada    = static fn (string $kunci): bool => trim((string) ($profil[$kunci] ?? '')) !== '';
+        $jenis  = (string) ($profil['id_jenis_pegawai'] ?? '');
+        $kosong = [];
+
+        if (! $ada('id_group_jabatan') || ! $ada('id_sub_group_jabatan')) {
+            $kosong[] = 'jabatan';
+        }
+
+        if (! $ada('id_unit') || ! $ada('id_satker')) {
+            $kosong[] = 'satuan kerja';
+        }
+
+        if (($jenis === '1' && (! $ada('gol') || ! $ada('ruang'))) || ($jenis === '6' && ! $ada('gol_pppk'))) {
+            $kosong[] = 'golongan';
+        }
+
+        return $kosong;
+    }
+
+    /**
+     * CR-304 — kartu detail pegawai di form Ajukan/Ubah Cuti (read-only). Semua nilai dari `profil()`; masa kerja = nilai
+     * yang sama dengan aturan jenis cuti (CR-303, sejak TMT CPNS / awal MHPK PPPK), tidak dihitung ulang di sini.
+     *
+     * @param array<string, mixed> $profil
+     *
+     * @return array{nip: string, nama: string, jabatan: string|null, pangkat: string|null, golongan: string|null, satker: string|null, masa_kerja: array{tahun: int, bulan: int}}
+     */
+    private function kartuPegawai(array $profil): array
+    {
+        $teks = static fn (mixed $v): ?string => $v === null || trim((string) $v) === '' ? null : trim((string) $v);
+
+        return [
+            'nip'        => (string) $profil['nip'],
+            'nama'       => StrukturService::namaGelar($profil['glr_awal'], (string) $profil['nama'], $profil['glr_akhir']),
+            'jabatan'    => $teks($profil['jabatan'] ?? null),
+            'pangkat'    => $teks($profil['pangkat'] ?? null),
+            'golongan'   => $teks($profil['gol_ruang'] ?? null) ?? $teks($profil['gol_pppk'] ?? null),
+            'satker'     => $teks($profil['satker'] ?? null),
+            'masa_kerja' => ['tahun' => (int) ($profil['mker_th'] ?? 0), 'bulan' => (int) ($profil['mker_bl'] ?? 0)],
+        ];
+    }
+
+    /**
+     * CR-316 (optimasi P1-5): pencarian ketua tim untuk form Ajukan/Ubah Cuti — menggantikan daftar ±5.700 pegawai di
+     * `cuti/opsi`. Himpunan calon sama dengan aturan lama (`pegawai` status 1) dan validasi simpan tidak berubah
+     * ({@see self::ketuaTim()}); hanya cara memilih: nama/NIP, minimal {@see self::KETUA_TIM_MIN} huruf, paling banyak
+     * {@see self::KETUA_TIM_BATAS} hasil urut nama.
+     *
      * @return list<array{nip: string, nama: string}>
      */
-    private function daftarKetuaTim(): array
+    public function cariKetuaTim(AuthContext $auth, string $search): array
     {
-        $rows = $this->db->table('pegawai')->select('nip, nama, glr_awal, glr_akhir')->where('status', 1)->orderBy('nama', 'ASC')->get()->getResultArray();
+        $this->wajibRoleRoute($auth);
+
+        if (! in_array((int) $auth->role(), self::ROLE_AJUKAN, true)) {
+            throw new ForbiddenException('Anda tidak berhak mengajukan cuti.');
+        }
+
+        $kata = trim($search);
+
+        if (mb_strlen($kata) < self::KETUA_TIM_MIN || mb_strlen($kata) > 100) {
+            throw ValidationException::forField('search', 'Ketik minimal ' . self::KETUA_TIM_MIN . ' huruf NIP atau nama pegawai.');
+        }
+
+        $like = ListQuery::likeLiteral($this->db, $kata);
+        $rows = $this->db->table('pegawai')->select('nip, nama, glr_awal, glr_akhir')->where('status', 1)
+            ->groupStart()->like('nama', $like)->orLike('nip', $like)->groupEnd()
+            ->orderBy('nama', 'ASC')->orderBy('nip', 'ASC')->limit(self::KETUA_TIM_BATAS)->get()->getResultArray();
 
         return array_map(
             static fn (array $p): array => ['nip' => (string) $p['nip'], 'nama' => StrukturService::namaGelar($p['glr_awal'], (string) $p['nama'], $p['glr_akhir'])],
@@ -179,7 +293,7 @@ class CutiService
         $errors = $cek['errors'];
 
         if ($jenis === null || ! $this->aturan->jenisDikenal($jenis)) {
-            $errors['id_jenis_cuti'] = 'Silahkan pilih jenis cuti.';
+            $errors['id_jenis_cuti'] = 'Silakan pilih jenis cuti.';
         }
 
         if ($errors !== [] || $cek['tgl_akhir'] === null) {
@@ -223,11 +337,11 @@ class CutiService
     {
         $this->wajibRoleRoute($auth);
 
-        $q    = ListQuery::from($query, ['mode', 'status', 'id_jenis_cuti', 'tahun', 'search', 'id_unit', 'id_satker', 'page', 'per_page']);
+        $q    = ListQuery::from($query, ['mode', 'tindakan', 'status', 'id_jenis_cuti', 'tahun', 'search', 'id_unit', 'id_satker', 'page', 'per_page']);
         $role = (int) $auth->role();
         $mode = $q->filled('mode') ? $q->string('mode') : (in_array($role, [Role::SUPER_ADMIN, Role::ADMIN_SATKER], true) ? self::MODE_ADMIN : self::MODE_SAYA);
 
-        if (! in_array($mode, [self::MODE_SAYA, self::MODE_PERSETUJUAN, self::MODE_ADMIN], true)) {
+        if (! in_array($mode, [self::MODE_SAYA, self::MODE_PERSETUJUAN, self::MODE_ADMIN, self::MODE_MONITORING], true)) {
             throw ValidationException::forField('mode', 'Mode tidak dikenal.');
         }
 
@@ -235,24 +349,40 @@ class CutiService
             throw new ForbiddenException('Anda tidak berhak melihat daftar admin cuti.');
         }
 
-        $nip = $auth->nip();
+        $nip      = $auth->nip();
+        $roleAdm  = in_array($role, [Role::SUPER_ADMIN, Role::ADMIN_SATKER], true);
+        $lingkup  = $mode === self::MODE_ADMIN || ($mode === self::MODE_MONITORING && $roleAdm);
+        $tindakan = $mode === self::MODE_MONITORING && $q->filled('tindakan') && $q->string('tindakan') === '1';
+        $tahunAw  = ($q->filled('tahun') && ctype_digit($q->string('tahun')) ? (int) $q->string('tahun') : (int) substr($this->hariIni(), 0, 4)) - 2;
 
-        $bangun = function () use ($q, $mode, $nip, $auth): BaseBuilder {
+        $bangun = function () use ($q, $mode, $nip, $auth, $roleAdm, $lingkup, $tindakan, $tahunAw): BaseBuilder {
             $b = $this->db->table('riwayat_cuti rc');
 
             if ($mode === self::MODE_SAYA) {
                 $nip === null ? $b->where('1 = 0', null, false) : $b->where('rc.nip', $nip);
-                $b->orderBy('rc.tgl_mulai', 'DESC');
-            } elseif ($mode === self::MODE_PERSETUJUAN) {
+            } elseif ($mode === self::MODE_PERSETUJUAN || $tindakan) {
                 $this->terapkanPersetujuan($b, $nip, false);
-
-                $b->orderBy('rc.tgl_mulai', 'ASC');
-            } else {
-                $tahun = $q->filled('tahun') ? (int) $q->string('tahun') : (int) substr($this->hariIni(), 0, 4);
-                $b->where('YEAR(rc.tgl_mulai) >=', $tahun - 2, false);
+            } elseif ($mode === self::MODE_ADMIN) {
+                self::sejakTahun($b, 'rc.tgl_mulai', $tahunAw);
                 $this->scope->terapkanKeQuery($b, $auth, 'rc.nip');
-                $b->orderBy('rc.tgl_mulai', 'DESC');
+            } else {
+                // CR-305 Monitoring: antrean (tanpa batas tahun) ATAU data ≥ tahun−2 (lingkup admin / pernah diproses).
+                $b->groupStart();
+                $this->terapkanPersetujuan($b, $nip, false);
+                $b->orGroupStart();
+                self::sejakTahun($b, 'rc.tgl_mulai', $tahunAw);
+
+                if ($roleAdm) {
+                    $this->scope->terapkanKeQuery($b, $auth, 'rc.nip');
+                } else {
+                    $this->terapkanPernahDiproses($b, $nip);
+                }
+
+                $b->groupEnd()->groupEnd();
             }
+
+            // CR-304: semua tab terbaru dulu; pemecah seri id agar paging stabil.
+            $b->orderBy('rc.tgl_mulai', 'DESC')->orderBy('rc.id_riwayat_cuti', 'DESC');
 
             if ($q->filled('status') && ctype_digit($q->string('status'))) {
                 $b->where('rc.status', (int) $q->string('status'));
@@ -262,8 +392,8 @@ class CutiService
                 $b->where('rc.id_jenis_cuti', (int) $q->string('id_jenis_cuti'));
             }
 
-            if ($mode !== self::MODE_ADMIN && $q->filled('tahun') && ctype_digit($q->string('tahun'))) {
-                $b->where('YEAR(rc.tgl_mulai)', (int) $q->string('tahun'), false);
+            if (! $lingkup && $mode !== self::MODE_MONITORING && $q->filled('tahun') && ctype_digit($q->string('tahun'))) {
+                self::dalamTahun($b, 'rc.tgl_mulai', (int) $q->string('tahun'));
             }
 
             if ($q->filled('search')) {
@@ -271,7 +401,7 @@ class CutiService
                 $b->groupStart()->like('rc.nama', $like, 'both', null, true)->orLike('rc.nip', $like, 'both', null, true)->groupEnd();
             }
 
-            if ($mode === self::MODE_ADMIN && ($q->filled('id_unit') || $q->filled('id_satker'))) {
+            if ($lingkup && ($q->filled('id_unit') || $q->filled('id_satker'))) {
                 $b->join('pegawai_mutasi_jabatan pmj', 'pmj.nip = rc.nip', 'left');
 
                 if ($q->filled('id_unit') && ctype_digit($q->string('id_unit'))) {
@@ -292,9 +422,9 @@ class CutiService
         $baris   = $bangun()->select('rc.*')->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
         $adaFile = $this->adaBerkas(array_map(static fn (array $r): int => (int) $r['id_riwayat_cuti'], $baris));
 
-        $pra = $this->praHalaman($auth, $baris, $adaFile, $mode === self::MODE_ADMIN);
+        $pra = $this->praHalaman($auth, $baris, $adaFile, $lingkup);
 
-        $items = array_map(fn (array $r): array => $this->item($auth, $r, $adaFile[(int) $r['id_riwayat_cuti']] ?? ['lampiran' => false, 'surat' => false], $mode === self::MODE_ADMIN, $pra), $baris);
+        $items = array_map(fn (array $r): array => $this->item($auth, $r, $adaFile[(int) $r['id_riwayat_cuti']] ?? ['lampiran' => false, 'surat' => false], $lingkup, $pra), $baris);
 
         return [
             'items'      => $items,
@@ -343,6 +473,38 @@ class CutiService
         $b->groupEnd();
 
         $b->groupEnd();
+    }
+
+    /**
+     * CR-305: cuti yang pernah diproses NIP sebagai AL (`status_al` ≠ 0) atau PyB (`status_pyb` ≠ 0), termasuk keputusan
+     * yang dibuat Super Admin atas namanya.
+     */
+    private function terapkanPernahDiproses(BaseBuilder $b, ?string $nip): void
+    {
+        if ($nip === null) {
+            $b->where('1 = 0', null, false);
+
+            return;
+        }
+
+        $b->groupStart()
+            ->groupStart()->where('rc.nip_atasan_langsung', $nip)->where('COALESCE(rc.status_al, 0) !=', 0, false)->groupEnd()
+            ->orGroupStart()->where('rc.nip_yang_menyetujui', $nip)->where('COALESCE(rc.status_pyb, 0) !=', 0, false)->groupEnd()
+            ->groupEnd();
+    }
+
+    /**
+     * CR-311: jumlah antrean persetujuan pemanggil (badge Butuh Approval) — sama dengan `total` {@see daftar()}
+     * `mode=persetujuan` tanpa filter, hanya COUNT.
+     */
+    public function jumlahPersetujuan(AuthContext $auth): int
+    {
+        $this->wajibRoleRoute($auth);
+
+        $b = $this->db->table('riwayat_cuti rc');
+        $this->terapkanPersetujuan($b, $auth->nip(), false);
+
+        return $b->countAllResults();
     }
 
     /**
@@ -662,6 +824,13 @@ class CutiService
         $tunda    = $proses && $flag !== null && (int) ($cuti[$flag] ?? 0) === 0 && PengingatCuti::bolehTunda($this->sekarang(), (string) $cuti['tgl_mulai'], $this->aturan);
         $atasNama = $role === Role::SUPER_ADMIN && $tunggu && $this->tahapTakTerjangkau($cuti, $pra) !== null;
 
+        // CR-297: penanda tangan efektif — keputusan final atas nama Super Admin → Atasan Langsung. Audit hanya dibaca
+        // bila hasilnya bisa mengubah aksi (Super Admin, atau akun ini AL/PyB baris itu) pada cuti final tanpa TTE.
+        $finalTanpaTte = in_array($status, StatusCuti::EFEK_FINAL, true) && ! $adaSuratTte;
+        $perluCek      = $finalTanpaTte && ($role === Role::SUPER_ADMIN || ($nip !== null && ($nip === $nipAl || $nip === $nipPyb)));
+        $finalAtasNama = $perluCek && ($pra['atas_nama'][(int) $cuti['id_riwayat_cuti']] ?? TteAtasNama::finalAtasNama($this->db, $cuti));
+        $penanda       = EsignCutiService::penandaTangan($cuti, $finalAtasNama);
+
         return [
             'ubah'       => $ubah,
             'hapus'      => $hapus,
@@ -669,13 +838,11 @@ class CutiService
             'tangguhkan' => $proses && (int) $cuti['id_jenis_cuti'] === AturanCuti::JENIS_TAHUNAN,
             'tunda'      => $tunda,
             // F6-18 K1 (keputusan Horii 03-11-2026): hanya penanda tangan pemilik tugas, sesudah final, belum ber-TTE.
-            'esign'            => $nip !== null && $nip === EsignCutiService::penandaTangan($cuti) && in_array($status, StatusCuti::EFEK_FINAL, true) && ! $adaSuratTte,
+            'esign'            => $nip !== null && $nip === $penanda && $finalTanpaTte,
             'unduh_surat'      => in_array($status, StatusCuti::EFEK_FINAL, true) && $adaSurat,
             'proses_atas_nama' => $atasNama,
             // Q6-40 (MAKE-075): Super Admin, keputusan final diproses atas nama, belum ber-TTE, bukan penanda tangan sendiri.
-            'esign_atas_nama' => $role === Role::SUPER_ADMIN && in_array($status, StatusCuti::EFEK_FINAL, true) && ! $adaSuratTte
-                && $nip !== EsignCutiService::penandaTangan($cuti)
-                && ($pra['atas_nama'][(int) $cuti['id_riwayat_cuti']] ?? TteAtasNama::finalAtasNama($this->db, $cuti)),
+            'esign_atas_nama'      => $role === Role::SUPER_ADMIN && $finalTanpaTte && $nip !== $penanda && $finalAtasNama,
             'tangguhkan_atas_nama' => $atasNama && (int) $cuti['id_jenis_cuti'] === AturanCuti::JENIS_TAHUNAN,
         ];
     }
@@ -731,8 +898,11 @@ class CutiService
                 $pelaku[] = TransisiCuti::nipPelaku($status, $this->tekstuPlain($r['nip_atasan_langsung'] ?? null), $this->tekstuPlain($r['nip_yang_menyetujui'] ?? null));
             }
 
-            if ($superAdmin && in_array($status, StatusCuti::EFEK_FINAL, true) && ! ($adaFile[(int) $r['id_riwayat_cuti']]['tte'] ?? false)
-                && ! SuratCutiService::tteLegacy($r) && $auth->nip() !== EsignCutiService::penandaTangan($r)) {
+            // CR-297: juga untuk baris yang AL/PyB-nya akun ini (penanda tangan efektif bisa bergeser ke AL).
+            $pejabat = $auth->nip() !== null && in_array($auth->nip(), [(string) ($r['nip_atasan_langsung'] ?? ''), (string) ($r['nip_yang_menyetujui'] ?? '')], true);
+
+            if (($superAdmin || $pejabat) && in_array($status, StatusCuti::EFEK_FINAL, true) && ! ($adaFile[(int) $r['id_riwayat_cuti']]['tte'] ?? false)
+                && ! SuratCutiService::tteLegacy($r)) {
                 $final[] = $r;
             }
         }
@@ -870,7 +1040,7 @@ class CutiService
         $jenis  = $this->angka($in['id_jenis_cuti'] ?? null);
 
         if ($jenis === null || $jenis === 0) {
-            $errors['id_jenis_cuti'] = 'Silahkan pilih jenis cuti.';
+            $errors['id_jenis_cuti'] = 'Silakan pilih jenis cuti.';
         } elseif (! in_array($jenis, $this->daftarJenisId($profil, $auth), true)) {
             $errors['id_jenis_cuti'] = AturanJenisCuti::PESAN_JENIS_TIDAK_TERSEDIA;
         }
@@ -929,9 +1099,9 @@ class CutiService
         $nipPyb  = $this->teks($in['nip_yang_menyetujui'] ?? null);
 
         if (! $eselonI) {
-            foreach ([['nip_atasan_langsung', $nipAl, 'Silahkan pilih pejabat atasan langsung.'], ['nip_yang_menyetujui', $nipPyb, 'Silahkan pilih pejabat yang berwenang menyetujui cuti.']] as [$f, $v, $pesan]) {
+            foreach ([['nip_atasan_langsung', $nipAl, 'Silakan pilih pejabat atasan langsung.'], ['nip_yang_menyetujui', $nipPyb, 'Silakan pilih pejabat yang berwenang menyetujui cuti.']] as [$f, $v, $pesan]) {
                 if ($v === null || $v === '') {
-                    $errors[$f] = $pesan;
+                    $errors[$f] = $f === 'nip_yang_menyetujui' && $this->pejabat->daftar($profil, $hari) === [] ? $this->pesanTanpaPejabat($auth, $profil) : $pesan;
                 } elseif ($this->db->table('pegawai')->where('nip', $v)->countAllResults() === 0) {
                     $errors[$f] = 'Pegawai tidak ditemukan.';
                 }
@@ -1007,7 +1177,7 @@ class CutiService
         }
 
         $besar = $this->db->table('riwayat_cuti')->where('nip', $nip)->where('id_jenis_cuti', AturanCuti::JENIS_BESAR)->where('status', StatusCuti::DISETUJUI)
-            ->where('YEAR(tgl_akhir)', (int) substr($mulai, 0, 4), false)->where('tgl_akhir <', $mulai)->countAllResults();
+            ->where('tgl_akhir >=', substr($mulai, 0, 4) . '-01-01')->where('tgl_akhir <', $mulai)->countAllResults(); // CR-318: = YEAR(tgl_akhir) tahun $mulai
 
         if ($besar > 0) {
             $errors['id_jenis_cuti'] = AturanJenisCuti::PESAN_KEHILANGAN_TAHUNAN;
@@ -1154,21 +1324,49 @@ class CutiService
     }
 
     /**
-     * Profil pemohon: data pegawai aktif + pangkat/masa kerja terakhir + jabatan. Null = tidak ada/tidak aktif.
+     * Profil pemohon: data pegawai aktif + pangkat terakhir + jabatan. Null = tidak ada/tidak aktif.
+     * CR-303: `mker_th`/`mker_bl` = masa kerja sejak TMT CPNS ({@see tmtMasaKerja()}), bukan `pegawai_kp.mker_*`.
      *
      * @return array<string, mixed>|null
      */
     private function profil(string $nip): ?array
     {
         $r = $this->db->table('pegawai p')
-            ->select('p.nip, p.nama, p.glr_awal, p.glr_akhir, p.jenis_kelamin, p.id_jenis_pegawai, kp.pangkat, kp.gol, kp.ruang, kp.gol_ruang, kp.mker_th, kp.mker_bl, kp.id_jenis_kp, '
-                . 'pmj.jabatan, pmj.satker, pmj.id_group_jabatan, pmj.id_sub_group_jabatan, pmj.id_unit, pmj.id_satker, pmj.gol_pppk')
+            ->select('p.nip, p.nama, p.glr_awal, p.glr_akhir, p.jenis_kelamin, p.id_jenis_pegawai, kp.pangkat, kp.gol, kp.ruang, kp.gol_ruang, kp.id_jenis_kp, '
+                . 'pmj.jabatan, pmj.satker, pmj.id_group_jabatan, pmj.id_sub_group_jabatan, pmj.id_unit, pmj.id_satker, pmj.gol_pppk, pmj.mhpk_mulai')
             ->join('pegawai_kp kp', 'kp.nip = p.nip', 'left')
             ->join('pegawai_mutasi_jabatan pmj', 'pmj.nip = p.nip', 'left')
             ->where('p.nip', $nip)->where('p.status', 1)
             ->get()->getRowArray();
 
-        return $r;
+        if ($r === null) {
+            return null;
+        }
+
+        $tmt = $this->tmtMasaKerja($nip, (int) $r['id_jenis_pegawai'], $r['mhpk_mulai'] === null ? null : (string) $r['mhpk_mulai']);
+        unset($r['mhpk_mulai']);
+
+        return [...$r, ...AturanJenisCuti::masaKerja($tmt, $this->hariIni())];
+    }
+
+    /**
+     * CR-303 — awal masa kerja seperti legacy `getMker`: PPPK = tanggal mulai masa hubungan perjanjian kerja
+     * (`pegawai_mutasi_jabatan.mhpk_mulai`); lainnya = TMT SK CPNS (`pegawai_cpns.tmtsk`), dan hanya bila baris CPNS tidak
+     * ada dipakai perkiraan dari digit 9–14 NIP.
+     */
+    private function tmtMasaKerja(string $nip, int $idJenisPegawai, ?string $mhpkMulai): ?string
+    {
+        if ($idJenisPegawai === AturanJenisCuti::ID_PPPK) {
+            return $mhpkMulai;
+        }
+
+        $cpns = $this->db->table('pegawai_cpns')->select('tmtsk')->where('nip', $nip)->get()->getRowArray();
+
+        if ($cpns !== null) {
+            return $cpns['tmtsk'] === null ? null : (string) $cpns['tmtsk'];
+        }
+
+        return MasaKerja::tmtCpnsDariNip($nip);
     }
 
     /**
@@ -1191,8 +1389,9 @@ class CutiService
             }
         }
 
-        $besarTahunIni = $this->db->table('riwayat_cuti')->where('nip', $nip)->where('id_jenis_cuti', AturanCuti::JENIS_BESAR)->where('status', StatusCuti::DISETUJUI)
-            ->where('YEAR(tgl_mulai)', (int) substr($this->hariIni(), 0, 4), false)->countAllResults() > 0;
+        $b = $this->db->table('riwayat_cuti')->where('nip', $nip)->where('id_jenis_cuti', AturanCuti::JENIS_BESAR)->where('status', StatusCuti::DISETUJUI);
+        self::dalamTahun($b, 'tgl_mulai', (int) substr($this->hariIni(), 0, 4));
+        $besarTahunIni = $b->countAllResults() > 0;
 
         return AturanJenisCuti::jenisBoleh(
             $aktif,
@@ -1455,7 +1654,31 @@ class CutiService
 
     private function aturanLampiran(): AturanLampiran
     {
-        return new AturanLampiran(self::ID_LAMPIRAN, false, 5, ['jpg', 'jpeg', 'png', 'gif', 'pdf']);
+        return AturanLampiran::global(self::ID_LAMPIRAN, false, ['jpg', 'jpeg', 'png', 'gif', 'pdf']);
+    }
+
+    /**
+     * CR-318 (DBV-039): `YEAR(kolom) >= tahun` ditulis sargable `kolom >= 'tahun-01-01'` (kolom DATE `tgl_mulai`/`tgl_akhir`,
+     * NOT NULL; indeks `idx_rcuti_mulai_id`). Tahun dijepit ke 1..9999 agar literal tanggal selalu sah.
+     */
+    private static function sejakTahun(BaseBuilder $b, string $kolom, int $tahun): void
+    {
+        $b->where("{$kolom} >=", sprintf('%04d-01-01', max(1, min(9999, $tahun))));
+    }
+
+    /**
+     * CR-318: `YEAR(kolom) = tahun` ditulis sargable `kolom >= 'tahun-01-01' AND kolom < 'tahun+1-01-01'`; tahun di luar
+     * 1..9998 tidak cocok dengan tanggal mana pun (sama dengan YEAR() untuk tanggal sah).
+     */
+    private static function dalamTahun(BaseBuilder $b, string $kolom, int $tahun): void
+    {
+        if ($tahun < 1 || $tahun > 9998) {
+            $b->where('1 = 0', null, false);
+
+            return;
+        }
+
+        $b->where("{$kolom} >=", sprintf('%04d-01-01', $tahun))->where("{$kolom} <", sprintf('%04d-01-01', $tahun + 1));
     }
 
     private function wajibRoleRoute(AuthContext $auth): void

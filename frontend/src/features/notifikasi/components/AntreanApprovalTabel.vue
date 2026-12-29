@@ -8,21 +8,24 @@
  *   paginasi server (`per_page` 20). Filter + halaman disinkron ke URL (`jenis`, `unit`|`satker`, `search`, `page`), sehingga
  *   `?jenis=biodata&search=<nip>` (tautan Detail Pegawai / redirect `/biodata/pengajuan`) langsung memfilter.
  * - Ekspor XLSX (`UiExportMenu`, filter sama); 422 "Persempit filter" dan 429 tampil sebagai toast berpesan server.
- * - Aksi baris = tombol ikon "Proses" (AGENTS §1, antrean persetujuan): biodata → `PengajuanBiodataDialog` (setujui/tolak;
- *   `versi` dikirim dialog); riwayat/usulan → `tautan.fe`. 409/404 → toast + muat ulang tabel dan ringkasan (badge).
+ * - Aksi baris = tombol ikon "Proses" (AGENTS §1, antrean persetujuan) → halaman Detail Review
+ *   `/notifikasi/butuh-approval/:jenis/:id` (CR-241: biodata, riwayat, usulan; query filter ikut supaya "Kembali" memulihkannya).
+ *   Setujui/Tolak, `versi`, 409/404 ditangani halaman itu; antrean dimuat ulang saat kembali.
  * - State V5: memuat `UiTableSkeleton`, kosong `UiStateMessage`, galat "Muat Ulang", jaringan terputus "Coba Lagi".
  * - `table-fill` di dalam `UiCard fill` halaman (header sticky, hanya badan tabel yang menggulir).
+ * - CR-296 (Catatan Evaluasi Horii 15-12): dropdown Jenis Data diganti kategori horizontal "Semua · <jenis> (jumlah)" (pill);
+ *   Unit/Satker jadi DRAF yang berlaku lewat "Terapkan" ("Reset" mengosongkan), saringan berlaku tampil sebagai chip; cari
+ *   tetap langsung (debounce). Aksi baris berlabel "Lihat Detail" (ikon tetap) → halaman detail tempat Setujui/Tolak (K-2: role 1/3).
  */
 import { ClipboardCheck } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import PengajuanBiodataDialog from '@/features/kepegawaian/components/PengajuanBiodataDialog.vue'
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 import { isApiError } from '@/lib/axios'
-import type { ApprovalAksi } from '@/shared/components/approvalActions'
 import {
   UiButton,
+  UiChip,
   UiExportMenu,
   UiIconButton,
   UiPagination,
@@ -30,14 +33,16 @@ import {
   UiSelect,
   UiStateMessage,
   UiTableSkeleton,
+  UiTabs,
   tipeStateGalat,
   useToast,
   type SelectOption,
   type StateMessageType,
+  type TabItem,
 } from '@/shared/ui'
 import { formatApiDateTime } from '@/shared/utils/dateTime'
 
-import { useRingkasanNotifikasi } from '../composables/useRingkasanNotifikasi'
+import { DETAIL_REVIEW_ROUTE } from '../routes.notifikasi'
 import { notifikasiService } from '../services/notifikasi.service'
 import type { AntreanApproval, ItemAntrean, QueryAntrean } from '../types'
 
@@ -48,7 +53,6 @@ const TH = 'bg-slate-50 px-5 pb-3 pt-4 align-bottom text-[0.8125rem] font-semibo
 const route = useRoute()
 const router = useRouter()
 const toast = useToast()
-const { muatUlang: muatUlangRingkasan } = useRingkasanNotifikasi()
 
 const data = ref<AntreanApproval | null>(null)
 const memuat = ref(false)
@@ -130,9 +134,14 @@ onBeforeUnmount(() => {
   token++
 })
 
-const opsiJenis = computed<SelectOption[]>(() =>
-  (data.value?.opsi_jenis ?? []).map((o) => ({ value: o.kode, label: `${o.label} (${data.value?.jumlah_per_jenis[o.kode] ?? 0})` })),
-)
+/** CR-296: kategori horizontal "Semua · <jenis>" dengan jumlah per jenis (server, saringan lain kecuali jenis). */
+const kategori = computed<TabItem[]>(() => {
+  const jumlah = data.value?.jumlah_per_jenis ?? {}
+  return [
+    { value: 'semua', label: 'Semua', badge: Object.values(jumlah).reduce((a, b) => a + b, 0) },
+    ...(data.value?.opsi_jenis ?? []).map((o) => ({ value: o.kode, label: o.label, badge: jumlah[o.kode] ?? 0 })),
+  ]
+})
 
 const opsiLingkup = computed<SelectOption[]>(() =>
   (data.value?.opsi_lingkup ?? []).flatMap((u) => [
@@ -148,36 +157,28 @@ const satkerTerkunci = computed(() => {
   return unik.size === 1 ? ([...unik][0] ?? '') : ''
 })
 
-function pilihLingkup(v: string | number | null | undefined): void {
-  const nilai = String(v ?? '')
-  const [tipe, id] = nilai.split(':')
+/** CR-296: Unit/Satker = draf; berlaku setelah "Terapkan". */
+const drafLingkup = ref(lingkup.value)
+watch(lingkup, (v) => (drafLingkup.value = v))
+
+function terapkan(): void {
+  const [tipe, id] = drafLingkup.value.split(':')
   setQuery({ unit: tipe === 'unit' ? id : undefined, satker: tipe === 'satker' ? id : undefined })
 }
+
+function reset(): void {
+  drafLingkup.value = ''
+  setQuery({ unit: undefined, satker: undefined })
+}
+
+const labelLingkup = computed(() => opsiLingkup.value.find((o) => o.value === lingkup.value)?.label.replace(/^— /, '') ?? '')
 
 const adaFilter = computed(() => Boolean(jenis.value || lingkup.value || search.value))
 
 // ── Aksi Proses ──────────────────────────────────────────────────────────────────────────────────────────────────
-const prosesOpen = ref(false)
-const prosesMode = ref<ApprovalAksi>('setujui')
-const prosesBaris = ref<ItemAntrean | null>(null)
-
+/** CR-241: semua jenis di antrean membuka Detail Review (halaman penuh). `id` rute = id baris; query filter ikut. */
 function proses(row: ItemAntrean): void {
-  if (row.jenis === 'biodata') {
-    prosesBaris.value = row
-    prosesMode.value = 'setujui'
-    prosesOpen.value = true
-    return
-  }
-  if (row.tautan.fe) void router.push(row.tautan.fe)
-}
-
-async function segarkan(): Promise<void> {
-  await Promise.all([muat(), muatUlangRingkasan()])
-}
-
-function onProcessed(hasil: { pengajuan: { flag_update: number | string } }): void {
-  toast.success(Number(hasil.pengajuan.flag_update) === 3 ? 'Pengajuan perubahan data umum disetujui.' : 'Pengajuan perubahan data umum ditolak.')
-  void segarkan()
+  void router.push({ name: DETAIL_REVIEW_ROUTE, params: { jenis: row.jenis, id: String(row.id) }, query: route.query })
 }
 
 // ── Ekspor ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -197,18 +198,26 @@ async function ekspor(): Promise<void> {
 
 <template>
   <div class="flex min-h-0 flex-1 flex-col" data-testid="antrean-approval">
+    <UiTabs
+      :model-value="jenis || 'semua'"
+      :items="kategori"
+      variant="pill"
+      aria-label="Kategori approval"
+      class="mb-4"
+      data-testid="antrean-kategori"
+      @update:model-value="(v) => setQuery({ jenis: v === 'semua' ? undefined : v })"
+    />
     <div class="mb-4 flex flex-wrap items-end gap-3">
       <div class="w-full sm:w-64">
         <UiSelect
           v-if="!lingkupTerkunci"
-          :model-value="lingkup"
+          v-model="drafLingkup"
           label="Unit / Satker"
           placeholder="Semua unit / satker"
           :options="opsiLingkup"
           clearable
           searchable
           data-testid="antrean-filter-lingkup"
-          @update:model-value="pilihLingkup"
         />
         <UiSelect
           v-else
@@ -220,16 +229,9 @@ async function ekspor(): Promise<void> {
           data-testid="antrean-lingkup-terkunci"
         />
       </div>
-      <div class="w-full sm:w-64">
-        <UiSelect
-          :model-value="jenis"
-          label="Jenis Data"
-          placeholder="Semua jenis data"
-          :options="opsiJenis"
-          clearable
-          data-testid="antrean-filter-jenis"
-          @update:model-value="(v) => setQuery({ jenis: String(v ?? '') || undefined })"
-        />
+      <div v-if="!lingkupTerkunci" class="flex gap-2">
+        <UiButton variant="secondary" appearance="soft" data-testid="antrean-reset" @click="reset">Reset</UiButton>
+        <UiButton variant="primary" data-testid="antrean-terapkan" @click="terapkan">Terapkan</UiButton>
       </div>
       <div class="w-full sm:w-64">
         <UiSearchInput v-model="cari" placeholder="Cari nama / NIP" label="Cari antrean" data-testid="antrean-cari" />
@@ -245,7 +247,11 @@ async function ekspor(): Promise<void> {
       </div>
     </div>
 
-    <div v-if="galat" class="rounded-v5-lg border border-slate-200" data-testid="antrean-galat" :data-state="galat.tipe">
+    <ul v-if="lingkup && labelLingkup" class="mb-4 flex flex-wrap gap-2" aria-label="Saringan aktif" data-testid="antrean-chips">
+      <li><UiChip :label="`Unit / Satker: ${labelLingkup}`" testid="antrean-chip-lingkup" @remove="reset" /></li>
+    </ul>
+
+    <div v-if="galat" class="rounded-v5-lg border border-v5-border-subtle" data-testid="antrean-galat" :data-state="galat.tipe">
       <UiStateMessage :type="galat.tipe" :title="galat.pesan" compact>
         <template #actions>
           <UiButton variant="primary" data-testid="antrean-muat-ulang" @click="muat">{{ galat.tipe === 'offline' ? 'Coba Lagi' : 'Muat Ulang' }}</UiButton>
@@ -255,10 +261,10 @@ async function ekspor(): Promise<void> {
 
     <template v-else>
       <div class="table-fill scrollbar-slim overflow-x-auto">
-        <table class="w-full min-w-[56rem] border-collapse text-left text-body1" data-testid="antrean-table">
+        <table class="tabel-hp w-full min-w-[56rem] border-collapse text-left text-body1" data-testid="antrean-table">
           <thead>
             <tr>
-              <th scope="col" :class="TH">UPDATED AT</th>
+              <th scope="col" :class="TH">DIPERBARUI</th>
               <th scope="col" :class="TH">JENIS DATA</th>
               <th scope="col" :class="TH">KETERANGAN</th>
               <th scope="col" :class="TH">NIP</th>
@@ -267,7 +273,7 @@ async function ekspor(): Promise<void> {
               <th scope="col" :class="[TH, 'sticky right-0 text-right']">Aksi</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-200">
+          <tbody class="divide-y divide-v5-border-subtle">
             <tr v-if="memuat && !data">
               <td :colspan="KOLOM" class="p-0" data-testid="antrean-loading"><UiTableSkeleton :rows="8" :cols="KOLOM - 1" /></td>
             </tr>
@@ -284,7 +290,7 @@ async function ekspor(): Promise<void> {
               v-for="row in data?.items ?? []"
               v-else
               :key="row.ref"
-              class="transition-colors hover:bg-slate-50/70"
+              class="transition-colors hover:bg-brand-secondary/40"
               :data-testid="`antrean-row-${row.ref.replace(':', '-')}`"
             >
               <td class="whitespace-nowrap px-5 py-4 text-[0.875rem] text-v5-text">{{ formatApiDateTime(row.waktu) ?? '—' }}</td>
@@ -296,7 +302,8 @@ async function ekspor(): Promise<void> {
               <td class="sticky right-0 bg-white px-5 py-4 text-right">
                 <UiIconButton
                   :icon="ClipboardCheck"
-                  :label="`Proses ${row.nama}`"
+                  :label="`Lihat Detail ${row.nama}`"
+                  tooltip="Lihat Detail"
                   :testid="`butuh-approval-proses-${row.ref.replace(':', '-')}`"
                   @click="proses(row)"
                 />
@@ -316,16 +323,5 @@ async function ekspor(): Promise<void> {
         @update:page="(p) => setQuery({ page: p > 1 ? String(p) : undefined }, false)"
       />
     </template>
-
-    <PengajuanBiodataDialog
-      v-if="prosesBaris"
-      v-model:open="prosesOpen"
-      v-model:mode="prosesMode"
-      mode-bisa-ganti
-      :id-hist="prosesBaris.id"
-      :nama="prosesBaris.nama"
-      @processed="onProcessed"
-      @stale="segarkan"
-    />
   </div>
 </template>

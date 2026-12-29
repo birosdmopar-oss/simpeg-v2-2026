@@ -121,6 +121,26 @@ final class FormDigitalIsianTest extends DatabaseTestCase
         $this->asNip($nipAdmin)->post('api/v1/form-digital/1/isi', [])->assertStatus(403);
     }
 
+    public function testBatasGlobalBaruBerlakuPadaPertanyaanTersimpan(): void
+    {
+        $skema = SkemaForm::normalisasi([['id' => 'bukti', 'tipe' => 'berkas', 'label' => 'Bukti', 'berkas' => ['maks_mb' => 5]]]);
+        $id    = $this->form(['form_digital' => SkemaForm::keJson($skema)], [$this->nip]);
+        service('webConfigService')->set('batas_unggah_mb', ['config_value' => '1']);
+        $auth = new AuthContext();
+        $auth->setClaims($this->claimsForNip($this->nip));
+        $berkas = $this->png();
+        file_put_contents($berkas->getTempName(), str_repeat(' ', 1024 * 1024), FILE_APPEND);
+        clearstatcache(true, $berkas->getTempName());
+        try {
+            (new IsianFormDigital($this->db, $this->createStub(StorageAdapterInterface::class)))->isi($auth, $id, [], ['bukti' => $berkas]);
+            $this->fail('Unggahan harus ditolak setelah batas global diturunkan.');
+        } catch (\App\Exceptions\ValidationException $e) {
+            $this->assertSame(['Ukuran berkas melebihi 1 MB.'], $e->getErrors()['berkas_bukti']);
+        } finally {
+            unlink($berkas->getTempName());
+        }
+    }
+
     public function testCabangUniqueRace409DanBerkasDibersihkan(): void
     {
         $id      = $this->form(['form_digital' => SkemaForm::keJson(SkemaForm::normalisasi([['id' => 'bukti', 'tipe' => 'berkas', 'label' => 'Bukti', 'wajib' => true, 'berkas' => ['tipe' => ['png'], 'maks_mb' => 1]]]))], [$this->nip]);
@@ -185,6 +205,71 @@ final class FormDigitalIsianTest extends DatabaseTestCase
 
         $this->assertSame([], $storage->isi, 'berkas unggahan dihapus lagi saat 409');
         $this->assertSame(1, $this->db->table('filled_form_digital')->where('id_form_digital', $id)->countAllResults(), 'hanya jawaban pesaing');
+    }
+
+    /** CR-364: berkas opsional yang gagal terunggah ditolak, bukan disimpan tanpa berkas. */
+    public function testBerkasOpsionalGagalUnggahDitolak(): void
+    {
+        $id   = $this->form(['form_digital' => SkemaForm::keJson(SkemaForm::normalisasi([['id' => 'bukti', 'tipe' => 'berkas', 'label' => 'Bukti', 'berkas' => ['tipe' => ['png'], 'maks_mb' => 1]]]))], [$this->nip]);
+        $auth = new AuthContext();
+        $auth->setClaims($this->claimsForNip($this->nip));
+
+        try {
+            (new IsianFormDigital($this->db, $this->createMock(StorageAdapterInterface::class)))->isi($auth, $id, [], ['bukti' => new UploadedFile('', 'bukti.png', 'image/png', 0, UPLOAD_ERR_INI_SIZE)]);
+            $this->fail('seharusnya 422');
+        } catch (\App\Exceptions\ValidationException $e) {
+            $this->assertArrayHasKey('berkas_bukti', $e->getErrors() ?? []);
+        }
+
+        $this->assertSame(0, $this->db->table('filled_form_digital')->countAllResults());
+    }
+
+    /** CR-364: pertanyaan diubah admin sesudah jawaban diperiksa → ditolak, berkas dibersihkan, tidak ada jawaban tersimpan. */
+    public function testPertanyaanBerubahSaatMengisiDitolak(): void
+    {
+        $id      = $this->form(['form_digital' => SkemaForm::keJson(SkemaForm::normalisasi([['id' => 'bukti', 'tipe' => 'berkas', 'label' => 'Bukti', 'wajib' => true, 'berkas' => ['tipe' => ['png'], 'maks_mb' => 1]]]))], [$this->nip]);
+        $storage = new class ($this->db, $id) implements StorageAdapterInterface {
+            /** @var array<string, string> */
+            public array $isi = [];
+
+            public function __construct(private readonly \CodeIgniter\Database\BaseConnection $db, private readonly int $id)
+            {
+            }
+
+            public function simpan(string $path, string $isi): void
+            {
+                $this->isi[$path] = $isi;
+                $this->db->table('form_digital')->where('id_form_digital', $this->id)->update(['form_digital' => SkemaForm::keJson(SkemaForm::normalisasi([['id' => 'lain', 'tipe' => 'teks', 'label' => 'Lain']]))]);
+            }
+
+            public function hapus(string $path): void
+            {
+                unset($this->isi[$path]);
+            }
+
+            public function ada(string $path): bool
+            {
+                return isset($this->isi[$path]);
+            }
+
+            public function baca(string $path): string
+            {
+                return $this->isi[$path] ?? '';
+            }
+        };
+        $auth = new AuthContext();
+        $auth->setClaims($this->claimsForNip($this->nip));
+
+        try {
+            (new IsianFormDigital($this->db, $storage))->isi($auth, $id, [], ['bukti' => $this->png()]);
+            $this->fail('seharusnya 422');
+        } catch (ApiException $e) {
+            $this->assertSame(422, $e->getStatusCode());
+            $this->assertStringContainsString('baru saja diubah', $e->getMessage());
+        }
+
+        $this->assertSame([], $storage->isi);
+        $this->assertSame(0, $this->db->table('filled_form_digital')->countAllResults());
     }
 
     /**

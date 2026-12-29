@@ -11,7 +11,7 @@
  * ekstensi, tanpa ukuran). Periode tetap tanggal penuh (D-5). Path berkas mentah (`file_sp`, `file_1..3`) tidak dipakai.
  */
 import { Plus } from 'lucide-vue-next'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
@@ -22,7 +22,7 @@ import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiBarisBerkas, UiBadge, UiButton, UiCard, UiNotice, UiStepper, UiContentSkeleton } from '@/shared/ui'
+import { UiBarisBerkas, UiBadge, UiButton, UiCard, UiNotice, UiStepper, UiContentSkeleton, useToast } from '@/shared/ui'
 import type { Step } from '@/shared/ui'
 import { formatApiDateTime } from '@/shared/utils/dateTime'
 
@@ -33,6 +33,8 @@ import { STUDI_CONFIG } from '../studiConfig'
 import { aksiBarisStudi, labelAksiStudi } from '../rowActionsStudi'
 import { ibService, tbService, type PerpanjanganStudi, type StudiItem, type StudiDetail, type StudiJenis, type StudiOpsi, type StudiService } from '../services/studi.service'
 
+const toast = useToast()
+
 const props = defineProps<{ jenis: StudiJenis }>()
 
 const auth = useAuthStore()
@@ -40,41 +42,53 @@ const cfg = STUDI_CONFIG[props.jenis]
 const service: StudiService = props.jenis === 'tb' ? tbService : ibService
 const route = useRoute()
 const router = useRouter()
-const id = computed(() => Number(route.params.id))
+/** CR-258: id rute; `null` bila param kosong/tidak valid (mis. rute sudah berpindah) → tidak memuat. */
+const id = computed<number | null>(() => {
+  const n = Number(route.params.id)
+  return Number.isInteger(n) && n > 0 ? n : null
+})
 
 const crumbs = computed(() => [
-  { label: 'Home', to: { name: 'home' } },
+  { label: 'Beranda', to: { name: 'home' } },
   { label: 'Layanan' },
   { label: cfg.judul, to: { name: cfg.routeList } },
-  { label: detail.value?.nama ?? `#${id.value}` },
+  { label: detail.value?.nama ?? `#${id.value ?? ''}` },
 ])
 
 const detail = ref<StudiDetail | null>(null)
 const opsi = ref<StudiOpsi | null>(null)
 const memuat = ref(false)
 const failure = ref<string | null>(null)
-const notice = ref('')
+
+/** CR-258: token urutan — respons detail lama yang datang terlambat (id sudah berganti) diabaikan. */
+let token = 0
 
 async function muat(): Promise<void> {
+  const sasaran = id.value
+  if (sasaran === null) return
+  const saya = ++token
   memuat.value = true
   failure.value = null
   try {
-    detail.value = await service.detail(id.value)
+    const hasil = await service.detail(sasaran)
+    if (saya !== token) return
+    detail.value = hasil
   } catch (err) {
+    if (saya !== token) return
     detail.value = null
     failure.value = describeApiError(err).message
   } finally {
-    memuat.value = false
+    if (saya === token) memuat.value = false
   }
 }
 
+// CR-258: detail dimuat oleh watcher id (di akhir script); opsi (label slot berkas) cukup sekali.
 onMounted(async () => {
   try {
     opsi.value = await service.opsi()
   } catch {
     opsi.value = null
   }
-  void muat()
 })
 
 const labelSlot = (tag: string | null): string => opsi.value?.slot_berkas.find((s) => s.tag === tag)?.label ?? tag ?? 'Berkas'
@@ -88,23 +102,25 @@ const hapus = ref<{ open: boolean; loading: boolean; perpanjangan: PerpanjanganS
 const hapusInduk = ref(false)
 
 function onSelesai(pesan: string): void {
-  notice.value = pesan
+  toast.success(pesan)
   void muat()
 }
 
 async function unduhLampiran(idAttachment: number, tag: string | null): Promise<void> {
   try {
+    if (id.value === null) return
     simpanBerkas(await service.lampiran(id.value, idAttachment, `${cfg.jenis}-${labelSlot(tag)}`))
   } catch (err) {
-    failure.value = describeApiError(err).message
+    toast.error(describeApiError(err).message)
   }
 }
 
 async function unduhSurat(): Promise<void> {
   try {
+    if (id.value === null) return
     simpanBerkas(await service.surat(id.value, `${cfg.jenis}-surat`))
   } catch (err) {
-    failure.value = describeApiError(err).message
+    toast.error(describeApiError(err).message)
   }
 }
 
@@ -131,9 +147,10 @@ async function unduhSuratBaris(idAttachment: number): Promise<void> {
   mengunduh.value = `s-${idAttachment}`
   try {
     // CR-251 R1 F-7: unduh berkas baris itu lewat endpoint lampiran ber-id (BE menerima kode surat), bukan selalu surat terbaru.
+    if (id.value === null) return
     simpanBerkas(await service.lampiran(id.value, idAttachment, `${cfg.jenis}-surat`))
   } catch (err) {
-    failure.value = describeApiError(err).message
+    toast.error(describeApiError(err).message)
   } finally {
     mengunduh.value = null
   }
@@ -141,7 +158,6 @@ async function unduhSuratBaris(idAttachment: number): Promise<void> {
 
 /** ⋮ kepala detail (a12): aksi yang sama dengan baris daftar, tanpa "Lihat detail". */
 function onAksiKepala(key: string): void {
-  notice.value = ''
   if (key === 'edit') formOpen.value = true
   else if (key === 'setujui' || key === 'tolak') proses.value = { open: true, aksi: key }
   else if (key === 'perpanjangan') perpan.value = { open: true, row: null }
@@ -167,10 +183,10 @@ async function konfirmasiHapus(): Promise<void> {
   try {
     if (hapus.value.perpanjangan) {
       await service.hapusPerpanjangan(hapus.value.perpanjangan.id)
-      notice.value = 'Perpanjangan dihapus.'
+      toast.success('Perpanjangan dihapus.')
     }
   } catch (err) {
-    failure.value = describeApiError(err).message
+    toast.error(describeApiError(err).message)
   } finally {
     hapus.value = { open: false, loading: false, perpanjangan: null }
     void muat()
@@ -179,21 +195,48 @@ async function konfirmasiHapus(): Promise<void> {
 
 async function hapusPengajuan(): Promise<void> {
   try {
+    if (id.value === null) return
     await service.hapus(id.value)
     await router.push({ name: cfg.routeList })
   } catch (err) {
-    failure.value = describeApiError(err).message
+    toast.error(describeApiError(err).message)
     hapusInduk.value = false
   }
 }
 
 const bolehPerpanjangan = computed(() => detail.value?.aksi.perpanjangan === true && cfg.perpanjanganDiizinkan)
+
+/**
+ * CR-258: Vue Router memakai ulang halaman ini saat berpindah detail → detail (lonceng, back/forward, tautan). Saat id
+ * berubah, keadaan detail lama dibersihkan (data, galat, notice, unduhan, dialog) lalu detail baru dimuat; param kosong
+ * (meninggalkan halaman) tidak memicu GET.
+ */
+function bersihkan(): void {
+  token++
+  detail.value = null
+  failure.value = null
+  mengunduh.value = null
+  formOpen.value = false
+  proses.value = { open: false, aksi: 'setujui' }
+  perpan.value = { open: false, row: null }
+  hapus.value = { open: false, loading: false, perpanjangan: null }
+  hapusInduk.value = false
+}
+
+watch(
+  id,
+  (baru, lama) => {
+    if (baru === null) return
+    if (lama !== undefined && lama !== baru) bersihkan()
+    void muat()
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
   <RedesignShell :breadcrumbs="crumbs">
     <div class="flex flex-col gap-4" :data-testid="`${cfg.testid}-detail-page`">
-      <UiNotice v-if="notice" appearance="v5" tone="success" :data-testid="`${cfg.testid}-detail-notice`">{{ notice }}</UiNotice>
       <UiNotice v-if="failure" appearance="v5" tone="danger" :data-testid="`${cfg.testid}-detail-failure`">{{ failure }}</UiNotice>
       <UiContentSkeleton v-if="memuat && !detail" varian="detail" class="py-6" />
 

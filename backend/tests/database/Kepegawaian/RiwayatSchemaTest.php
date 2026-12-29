@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Database\Kepegawaian;
 
+use App\Database\Migrations\AlterIndeksOptimasiDbv039;
+use App\Database\Migrations\AlterIndeksOptimasiDbv040;
 use App\Database\Migrations\AlterRiwayatIndeksStatusAntrean;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\Support\DatabaseTestCase;
@@ -13,6 +15,8 @@ use Tests\Support\Layanan\SkemaLayanan;
 use Throwable;
 
 require_once APPPATH . 'Database/Migrations/2026-12-09-100000_AlterRiwayatIndeksStatusAntrean.php';
+require_once APPPATH . 'Database/Migrations/2026-12-17-100000_AlterIndeksOptimasiDbv039.php';
+require_once APPPATH . 'Database/Migrations/2026-12-20-100000_AlterIndeksOptimasiDbv040.php';
 
 /**
  * DBV-013 — skema B-02 hasil migration 2026-09-30-130000..130900 harus sama dengan DDL produksi D1 (dump struktur
@@ -110,7 +114,7 @@ final class RiwayatSchemaTest extends DatabaseTestCase
 
     /**
      * Ekspektasi D1 B-02 ditambah deviasi [V2] migration sesudahnya: UNIQUE `uq_rsp_pns_periode_skp` (id_pns, periode_id,
-     * skp_id) di `riwayat_skp_periodik` (DBV-027, Q6-10), dan indeks `(status)` DBV-038.
+     * skp_id) di `riwayat_skp_periodik` (DBV-027, Q6-10), indeks `(status)` DBV-038, indeks gabungan DBV-039 (CR-318), dan indeks `notif_date` DBV-040.
      *
      * @return array<string, array<string, mixed>>
      */
@@ -122,6 +126,24 @@ final class RiwayatSchemaTest extends DatabaseTestCase
 
         // DBV-038 (CR-240): indeks aditif (status) untuk antrean Butuh Approval.
         foreach (AlterRiwayatIndeksStatusAntrean::INDEKS as $nama => [$tabel, $kolom]) {
+            if (isset($spek[$tabel])) {
+                $spek[$tabel]['indexes'][$nama] = $kolom;
+            }
+        }
+
+        // DBV-039 (CR-318): indeks gabungan optimasi; `nip_atasan_status` riwayat_lckh diganti indeks yang mencakupnya.
+        foreach (AlterIndeksOptimasiDbv039::INDEKS as $nama => [$tabel, $kolom]) {
+            if (isset($spek[$tabel])) {
+                $spek[$tabel]['indexes'][$nama] = $kolom;
+            }
+        }
+
+        foreach (AlterIndeksOptimasiDbv039::DIGANTI as $lama => [$tabel]) {
+            unset($spek[$tabel]['indexes'][$lama]);
+        }
+
+        // DBV-040 (Q3): indeks `notif_date` Histori Approval.
+        foreach (AlterIndeksOptimasiDbv040::INDEKS as $nama => [$tabel, $kolom]) {
             if (isset($spek[$tabel])) {
                 $spek[$tabel]['indexes'][$nama] = $kolom;
             }

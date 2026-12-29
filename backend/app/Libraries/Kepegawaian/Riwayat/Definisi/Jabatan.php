@@ -232,9 +232,9 @@ final class Jabatan extends RiwayatDefinisi
     public function lampiran(): array
     {
         return [
-            new AturanLampiran(self::LAMPIRAN_SK, true, 5, self::EKSTENSI),
-            new AturanLampiran(self::LAMPIRAN_PS_JFT, true, 5, self::EKSTENSI),
-            new AturanLampiran(self::LAMPIRAN_PERJANJIAN, false, 5, self::EKSTENSI),
+            AturanLampiran::global(self::LAMPIRAN_SK, true, self::EKSTENSI),
+            AturanLampiran::global(self::LAMPIRAN_PS_JFT, true, self::EKSTENSI),
+            AturanLampiran::global(self::LAMPIRAN_PERJANJIAN, false, self::EKSTENSI),
         ];
     }
 
@@ -262,7 +262,7 @@ final class Jabatan extends RiwayatDefinisi
 
     public function kolomBerkas(): array
     {
-        $aturan = new AturanLampiran(0, false, 5, self::EKSTENSI);
+        $aturan = AturanLampiran::global(0, false, self::EKSTENSI);
 
         return ['ser_dosen' => $aturan, 'f_spmt' => $aturan, 'f_bapel' => $aturan];
     }
@@ -332,6 +332,11 @@ final class Jabatan extends RiwayatDefinisi
 
             if ($this->pegawaiPppk((string) $n[$this->kolomNip()])) {
                 $wajib('id_gol_pppk', 'Silakan pilih Golongan PPPK.');
+
+                // CR-361: hanya PPPK; untuk pegawai lain masa perjanjian dibuang di beforeSave().
+                if (($n['mhpk_mulai'] ?? '') !== '' && ($n['mhpk_akhir'] ?? '') !== '' && $n['mhpk_akhir'] < $n['mhpk_mulai']) {
+                    $errors['mhpk_akhir'] = ['Akhir masa perjanjian tidak boleh sebelum tanggal mulai.'];
+                }
             }
         }
 

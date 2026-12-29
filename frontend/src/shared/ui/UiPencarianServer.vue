@@ -26,6 +26,7 @@ import { Search } from 'lucide-vue-next'
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 
 import UiCombobox from './UiCombobox.vue'
+import { useTandaiIsian } from './dialogTutup'
 
 export interface SaranServer {
   value: string
@@ -74,6 +75,8 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{ pilih: [value: string, label: string]; ubah: [] }>()
+// CR-295: perubahan oleh pengguna menandai formulir modal "terisi/diubah" (tanpa peristiwa asli yang bisa ditangkap).
+const tandaiIsian = useTandaiIsian()
 
 const id = useId()
 const akar = ref<HTMLElement | null>(null)
@@ -152,6 +155,7 @@ function onPilih(indeks: number): void {
   tundaPersis = -1
   const s = saran.value[indeks]
   if (!s) return
+  tandaiIsian()
   emit('pilih', s.value, s.label)
   token++
   clearTimeout(timer)

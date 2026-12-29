@@ -6,6 +6,7 @@ namespace App\Libraries\Layanan\Cuti;
 
 use App\Exceptions\NotFoundException;
 use App\Interfaces\Layanan\TokenSuratCutiInterface;
+use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use App\Libraries\Presensi\SlipGaji\TokenQr;
 use CodeIgniter\Database\BaseConnection;
 use DateTimeImmutable;
@@ -57,7 +58,7 @@ final class VerifikasiSuratCutiService
             'status_keaslian'      => 'asli',
             'jenis_surat'          => self::JENIS_SURAT,
             'jenis_cuti'           => $this->teks($cuti['nama_jenis_cuti'] ?? null),
-            'penanda_tangan'       => $adaTte ? $this->teks($ttd['nama_lengkap']) : $this->teks($cuti['nama_yang_menyetujui'] ?? null) ?? $this->teks($cuti['nama_atasan_langsung'] ?? null),
+            'penanda_tangan'       => $adaTte ? $this->teks($ttd['nama_lengkap']) : $this->namaPenanda($cuti),
             'tanggal_tanda_tangan' => $adaTte ? $this->wib((string) $ttd['created_at']) : null,
             'status_tte'           => $adaTte ? self::STATUS_DITANDATANGANI : self::STATUS_BELUM,
         ];
@@ -88,7 +89,7 @@ final class VerifikasiSuratCutiService
     {
         $id   = TokenQr::valid($token) ? $this->token->idCutiAktif($token) : null;
         $cuti = $id === null ? null : $this->koneksi()->table('riwayat_cuti c')
-            ->select('c.id_riwayat_cuti, c.nip, c.status, c.nama_yang_menyetujui, c.nama_atasan_langsung, j.nama_jenis_cuti')
+            ->select('c.id_riwayat_cuti, c.nip, c.status, c.nip_yang_menyetujui, c.nama_yang_menyetujui, c.nip_atasan_langsung, c.nama_atasan_langsung, j.nama_jenis_cuti')
             ->join('jenis_cuti j', 'j.id_jenis_cuti = c.id_jenis_cuti', 'left')
             ->where('c.id_riwayat_cuti', $id)->get(1)->getRowArray();
 
@@ -103,13 +104,27 @@ final class VerifikasiSuratCutiService
         return $cuti;
     }
 
+    /**
+     * Nama penanda tangan surat belum TTE: PyB lalu AL; CR-297 — keputusan final atas nama Super Admin → AL lalu PyB
+     * (sama dengan {@see EsignCutiService::penandaTangan()}).
+     *
+     * @param array<string, mixed> $cuti
+     */
+    private function namaPenanda(array $cuti): ?string
+    {
+        $pyb = $this->teks($cuti['nama_yang_menyetujui'] ?? null);
+        $al  = $this->teks($cuti['nama_atasan_langsung'] ?? null);
+
+        return TteAtasNama::finalAtasNama($this->koneksi(), $cuti) ? ($al ?? $pyb) : ($pyb ?? $al);
+    }
+
     private function wib(string $utc): ?string
     {
         if ($utc === '') {
             return null;
         }
 
-        return (new DateTimeImmutable($utc, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Asia/Jakarta'))->format('Y-m-d H:i') . ' WIB';
+        return TanggalBisnis::formatIndonesiaJam(new DateTimeImmutable($utc, new DateTimeZone('UTC'))) . ' WIB';
     }
 
     private function teks(mixed $nilai): ?string

@@ -228,8 +228,8 @@ describe('alur inti — tamu login sampai beranda (MAKE-038)', () => {
     await tungguRoute('home')
 
     expect(payloadLogin).toEqual({ username: 'admin.e2e', password: 'rahasia-uji', captcha_token: 'mock-dev-token' })
-    expect(wrapper.get('[data-testid="home-role"]').text()).toContain('1 — ')
-    expect(wrapper.text()).toContain('Selamat datang, admin.e2e')
+    expect(wrapper.get('[data-testid="home-role"]').text()).toBe('Super Admin')
+    expect(wrapper.text()).toContain('Selamat datang, Admin E2E')
   })
 })
 

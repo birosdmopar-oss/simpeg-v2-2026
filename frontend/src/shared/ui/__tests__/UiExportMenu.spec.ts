@@ -1,7 +1,8 @@
 /**
  * CR-212 (permintaan Horii 02-12, usulan reviewer): label ekspor seragam.
- * - Satu pilihan → tombol langsung "Ekspor <Format>" + tooltip ".<ekst> — <isi>"; tanpa menu.
- * - Lebih dari satu → tombol "Ekspor" ber-chevron, menu `role="menu"`; item "<Format> (.<ekst>) — <isi>"; keyboard
+ * - Satu pilihan → tombol langsung "Ekspor <Format>" + tooltip "<Format> (.<ekst>): <Isi>"; tanpa menu.
+ * - Lebih dari satu → tombol "Ekspor" ber-chevron, menu `role="menu"`; item dua baris (CR-265): "<Format> (.<ekst>)" +
+ *   keterangan kecil, tanpa "—"; keyboard
  *   (Enter/panah/Esc), item nonaktif tidak memancarkan `select`; varian berformat sama dibedakan `id`.
  */
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
@@ -20,9 +21,9 @@ const teksItem = () => [...document.body.querySelectorAll('[data-testid="export-
 
 describe('UiExportMenu — satu format (CR-212)', () => {
   it.each([
-    ['xlsx', 'Ekspor Excel', '.xlsx — Daftar tag'],
-    ['pdf', 'Ekspor PDF', '.pdf — Daftar tag'],
-    ['csv', 'Ekspor CSV', '.csv — Daftar tag'],
+    ['xlsx', 'Ekspor Excel', 'Excel (.xlsx): Daftar tag'],
+    ['pdf', 'Ekspor PDF', 'PDF (.pdf): Daftar tag'],
+    ['csv', 'Ekspor CSV', 'CSV (.csv): Daftar tag'],
   ] as const)('%s → tombol "%s", tooltip "%s", klik langsung memancarkan select', async (key, teks, tooltip) => {
     const w = mount(UiExportMenu, { props: { formats: [{ key, isi: 'Daftar tag' }] }, attachTo: document.body })
     const tombol = w.get('[data-testid="export-trigger"]')
@@ -41,7 +42,7 @@ describe('UiExportMenu — satu format (CR-212)', () => {
     const w = mount(UiExportMenu, { props: { formats: [{ key: 'xlsx' }], disabled: true }, attachTo: document.body })
     // R1: saat nonaktif, pemicu tooltip = span pembungkus (tombol disabled tidak menerima hover).
     const bungkus = w.get('[data-ui="ekspor-nonaktif"]')
-    expect(bungkus.attributes('data-tooltip')).toBe('.xlsx')
+    expect(bungkus.attributes('data-tooltip')).toBe('Excel (.xlsx)')
     expect(bungkus.get('[data-testid="export-trigger"]').attributes('disabled')).toBeDefined()
     await w.get('[data-testid="export-trigger"]').trigger('click')
     await w.setProps({ disabled: false, loading: true })
@@ -57,7 +58,7 @@ describe('UiExportMenu — lebih dari satu (CR-212)', () => {
     { key: 'pdf' as const, isi: 'Daftar tampil', disabled: true },
   ]
 
-  it('tombol "Ekspor" + chevron membuka menu berpola "<Format> (.<ekst>) — <isi>"; varian dipilih lewat id', async () => {
+  it('tombol "Ekspor" + chevron membuka menu; tiap item dua baris "<Format> (.<ekst>)" + keterangan kecil tanpa "—"; varian dipilih lewat id', async () => {
     const w = mount(UiExportMenu, { props: { formats: FORMATS }, attachTo: document.body })
     const tombol = w.get('[data-testid="export-trigger"]')
     expect(tombol.text()).toBe('Ekspor')
@@ -66,7 +67,12 @@ describe('UiExportMenu — lebih dari satu (CR-212)', () => {
     ;(tombol.element as HTMLElement).click()
     await flushPromises()
     expect(q('[data-testid="export-menu"]')?.getAttribute('role')).toBe('menu')
-    expect(teksItem()).toEqual(['Excel (.xlsx) — Ringkas, seluruh lingkup', 'Excel (.xlsx) — Harian, seluruh lingkup', 'PDF (.pdf) — Daftar tampil'])
+    expect(teksItem()).toEqual(['Excel (.xlsx) Ringkas, seluruh lingkup', 'Excel (.xlsx) Harian, seluruh lingkup', 'PDF (.pdf) Daftar tampil'])
+    const dua = item('[data-id="ringkas"]')!
+    expect(dua.querySelector('[data-ui="ekspor-utama"]')?.textContent).toBe('Excel (.xlsx)')
+    expect(dua.querySelector('[data-ui="ekspor-keterangan"]')?.textContent).toBe('Ringkas, seluruh lingkup')
+    expect(dua.querySelector('[data-ui="ekspor-keterangan"]')?.className).toContain('text-slate-500')
+    expect(teksItem().join('|')).not.toContain('—')
     item('[data-id="harian"]')?.click()
     await flushPromises()
     expect(w.emitted('select')).toEqual([['xlsx', 'harian']])

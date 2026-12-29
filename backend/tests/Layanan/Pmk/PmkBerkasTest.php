@@ -75,14 +75,14 @@ final class PmkBerkasTest extends DatabaseTestCase
         $this->assertSame('nosniff', $res->response()->getHeaderLine('X-Content-Type-Options'));
         $this->assertSame('private, no-store', $res->response()->getHeaderLine('Cache-Control'), 'Cache-Control persis (CR-151)');
 
-        [$picNip] = $this->aktorStudi(Role::ADMIN_SATKER, [], $this->buatSatker());
+        [$picNip] = $this->aktorStudi(Role::PEGAWAI, [], $this->buatSatker());
         $this->jadikanPic($picNip, PetugasLayananService::JENIS_PMK);
         $this->sebagai($picNip)->get("api/v1/pmk/pengajuan/{$this->id}/berkas/file_slip_gaji")->assertStatus(200);
     }
 
-    public function testRole4Sampai8Ditolak403(): void
+    public function testRole3Sampai8Ditolak403(): void
     {
-        foreach ([Role::ADMIN_VIEW_ESELON1, Role::MENTERI, Role::PTT, Role::PPPK, Role::PIMPINAN] as $role) {
+        foreach ([Role::ADMIN_SATKER, Role::ADMIN_VIEW_ESELON1, Role::MENTERI, Role::PTT, Role::PPPK, Role::PIMPINAN] as $role) {
             [$nip] = $this->aktorStudi($role);
             $this->sebagai($nip)->get("api/v1/pmk/pengajuan/{$this->id}/berkas/file_kontrak")->assertStatus(403);
         }

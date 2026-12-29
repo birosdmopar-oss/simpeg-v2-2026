@@ -211,7 +211,7 @@ final class JabatanSisaTest extends DatabaseTestCase
     }
 
     /**
-     * FK jabatan → jenjang_jf (DBV-018): kolom tetap tidak dikelola API (hiddenColumns), nilai yang ada di jenjang_jf
+     * FK jabatan → jenjang_jf (DBV-018): nilai yang ada di jenjang_jf
      * diterima DB, nilai yatim ditolak DB (RESTRICT), dan jenjang yang dirujuk tidak bisa dihapus.
      */
     public function testJenjangJfForeignKeyGuardsJabatan(): void
@@ -238,6 +238,5 @@ final class JabatanSisaTest extends DatabaseTestCase
         }
 
         $this->assertTrue($failed, 'jenjang_jf yang dirujuk jabatan tidak bisa dihapus');
-        $this->assertStringNotContainsString('id_jenjang_jf', (string) $this->get('api/v1/master/jabatan/3')->getJSON());
     }
 }

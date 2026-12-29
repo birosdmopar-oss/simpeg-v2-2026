@@ -11,6 +11,7 @@ import { computed, reactive, ref, watch } from 'vue'
 
 import { describeApiError, splitValidationErrors } from '@/features/kepegawaian/services/apiErrors'
 import { FORM_ALERT_CLASS, FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
+import { useGalatForm } from '@/shared/composables/useGalatForm'
 import { UiButton, UiFileField, UiFormDialog, UiNotice, UiTextField } from '@/shared/ui'
 
 import type { PerpanjanganStudi, StudiItem, StudiService } from '../services/studi.service'
@@ -26,6 +27,14 @@ const errors = ref<Record<string, string>>({})
 const umum = ref('')
 const busy = ref(false)
 const isian = reactive({ tgl_mulai_perpan: '', tgl_akhir_perpan: '' })
+
+/** CR-389: gulir/fokus ke isian galat pertama setelah ditolak; galat hilang saat isiannya diubah. */
+useGalatForm({
+  galat: errors,
+  umum,
+  isian: () => ({ ...isian, file_sperpan: berkas.value }),
+  ikut: { tgl_mulai_perpan: ['tgl_akhir_perpan'], tgl_akhir_perpan: ['tgl_mulai_perpan'] },
+})
 
 watch(
   () => props.open,
@@ -72,9 +81,10 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
 
 <template>
   <UiFormDialog
+    :tahan="busy"
     :open="open"
     :title="`${edit ? 'Ubah' : 'Tambah'} Perpanjangan`"
-    :description="`Perpanjangan untuk Tugas Belajar ${induk.nama ?? induk.nip}.`"
+    :description="`Perpanjangan untuk Tugas Belajar ${induk.nama ?? induk.nip}`.replace(/\.?$/, '.')"
     testid="tb-perpanjangan-dialog"
     @update:open="(v) => (v ? emit('update:open', true) : tutup())"
   >
@@ -91,16 +101,15 @@ const pesan = (k: string): string | undefined => errors.value[k] || undefined
           appearance="dropzone"
           label="Surat Perpanjangan *"
           :allowed="['jpg', 'jpeg', 'png', 'gif', 'pdf', 'doc', 'docx']"
-          :max-mb="5"
           hint="Wajib diunggah."
+          :error="pesan('file_sperpan')"
           @change="(f: File | null) => (berkas = f ?? undefined)"
         />
-        <p v-if="pesan('file_sperpan')" role="alert" class="mt-1 text-caption text-danger">{{ pesan('file_sperpan') }}</p>
       </div>
     </form>
 
-    <template #footer>
-      <UiButton variant="secondary" appearance="soft" :disabled="busy" @click="tutup">Batal</UiButton>
+    <template #footer="{ tutup: mintaTutup }">
+      <UiButton variant="secondary" appearance="soft" :disabled="busy" @click="mintaTutup">Batal</UiButton>
       <UiButton type="submit" form="tb-perpanjangan-form" :disabled="busy" data-testid="tb-perpanjangan-simpan">{{ busy ? 'Menyimpan…' : 'Simpan' }}</UiButton>
     </template>
   </UiFormDialog>

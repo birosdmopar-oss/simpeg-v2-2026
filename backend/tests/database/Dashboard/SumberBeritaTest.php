@@ -113,7 +113,10 @@ final class SumberBeritaTest extends DatabaseTestCase
         $this->assertSame('/konten/berita', $antre['url_fe']);
         $this->assertNotNull($antre['items'][0]['nama']);
 
-        $bulan   = gmdate('Y-m');
+        // CR-364: 30 Nov 17:00 UTC = 1 Des 00:00 WIB → bulan Desember.
+        $this->db->table('news')->where('id_news', $b)->update(['approved_at' => '2026-11-30 17:00:00']);
+        $this->assertSame(0, $this->sumber->histori($this->admin, '2026-11', 1, 10)['total']);
+        $bulan   = '2026-12';
         $histori = $this->sumber->histori($this->admin, $bulan, 1, 10);
         $this->assertSame([$b], array_column($histori['items'], 'id'));
         $this->assertSame(0, $this->sumber->histori($this->admin, '2000-01', 1, 10)['total']);

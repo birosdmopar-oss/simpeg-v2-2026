@@ -45,6 +45,7 @@ import kp from '../riwayat/jenis/kp'
 import lkh from '../riwayat/jenis/lkh'
 import pendidikan from '../riwayat/jenis/pendidikan'
 import { D, R, T, type RiwayatJenisConfig } from '../riwayat/riwayat.config'
+import KeluargaAnakDialog from '../riwayat/KeluargaAnakDialog.vue'
 import RiwayatFormDialog from '../riwayat/RiwayatFormDialog.vue'
 import RiwayatTabHost from '../riwayat/RiwayatTabHost.vue'
 import { riwayatService } from '../riwayat/riwayat.service'
@@ -67,7 +68,7 @@ const uji: RiwayatJenisConfig = {
   lampiran: [],
   pilihStatusSaatUbah: undefined,
 }
-const ujiBerlampiran: RiwayatJenisConfig = { ...uji, lampiran: [{ id_riwayat: 14, label: 'Ijazah', wajib: true, batas_mb: 5, ekstensi: ['pdf'] }] }
+const ujiBerlampiran: RiwayatJenisConfig = { ...uji, lampiran: [{ id_riwayat: 14, label: 'Ijazah', wajib: true, ekstensi: ['pdf'] }] }
 
 function akun(level: RoleCode): User {
   return {
@@ -166,6 +167,43 @@ describe('RiwayatListSection — data & tampilan', () => {
     expect(cari.attributes('placeholder')).not.toBe('Search')
   })
 
+  it('CR-269: kotak cari di header kartu (sejajar judul, bersama tombol Tambah), tanpa baris cari terpisah; tetap menyaring', async () => {
+    const wrapper = await mountTab()
+    const header = wrapper.get('[data-testid="riwayat-section-pendidikan"] header')
+    expect(header.text()).toContain(uji.title)
+    const cari = header.get('[data-testid="riwayat-cari"]')
+    expect(cari.classes()).toEqual(expect.arrayContaining(['w-full', 'sm:w-64']))
+    expect(cari.get('label').text()).toBe(`Cari ${uji.title.toLowerCase()}`)
+    expect(cari.get('label').attributes('for')).toBe(cari.get('input[type="search"]').attributes('id'))
+    // Urutan di wadah aksi: cari, lalu tombol Tambah; wadah melebar penuh di bawah sm.
+    const aksi = cari.element.parentElement as HTMLElement
+    expect(aksi.classList.contains('max-sm:w-full')).toBe(true)
+    expect(Array.from(aksi.children).map((el) => el.getAttribute('data-testid'))).toEqual(['riwayat-cari', 'riwayat-add'])
+    // Hanya satu kotak cari, dan bukan di badan kartu; pemisah border-t tepat sebelum tabel.
+    expect(wrapper.findAll('input[type="search"]')).toHaveLength(1)
+    const gulir = wrapper.get('[data-testid="riwayat-table"]').element.parentElement as HTMLElement
+    expect(gulir.classList.contains('border-t')).toBe(true)
+    expect(gulir.previousElementSibling?.getAttribute('data-testid')).toBe('riwayat-jumlah')
+    // Jumlah hasil (sr-only, aria-live) tetap ada dan ikut hasil cari.
+    const jumlah = wrapper.get('[data-testid="riwayat-jumlah"]')
+    expect(jumlah.classes()).toContain('sr-only')
+    expect(jumlah.attributes('aria-live')).toBe('polite')
+    expect(jumlah.text()).toBe('3 data')
+    await cari.get('input[type="search"]').setValue('tidak-ada-yang-cocok')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="riwayat-jumlah"]').text()).toBe('0 data')
+    expect(wrapper.get('[data-testid="riwayat-empty"]').text()).toContain('Tidak ada data yang cocok')
+  })
+
+  it('CR-269: gagal memuat → tanpa kotak cari dan tanpa jumlah hasil', async () => {
+    svc.list.mockRejectedValue(apiError(403))
+    const wrapper = await mountTab()
+    expect(wrapper.find('[data-testid="riwayat-failure"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="riwayat-cari"]').exists()).toBe(false)
+    expect(wrapper.find('input[type="search"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="riwayat-jumlah"]').exists()).toBe(false)
+  })
+
   it('CR-049 D-F7: klik header mengurutkan (aria-sort naik → turun); tanggal dari nilai mentah', async () => {
     svc.list.mockResolvedValue([
       pendidikanRow(1, { tgl_lulus: '2012-08-30', institusi_pendidikan: 'Beta' }),
@@ -226,19 +264,20 @@ describe('RiwayatListSection — hak dari descriptor & menu ⋮', () => {
     const wrapper = await mountTab({ can_process: true })
     expect(wrapper.find('[data-testid="riwayat-add"]').exists()).toBe(true)
     const items = await rowMenuActions(wrapper, 'riwayat-actions-2')
-    expect(items.map((i) => i.label)).toEqual(['Edit', 'Setujui', 'Tolak', 'Hapus'])
+    // CR-350 (Q-350-1): "Lihat detail" sesudah Edit.
+    expect(items.map((i) => i.label)).toEqual(['Edit', 'Lihat detail', 'Setujui', 'Tolak', 'Hapus'])
     expect(items.at(-1)?.danger).toBe(true)
     expect(wrapper.get('[data-testid="riwayat-actions-2"]').attributes('aria-label')).toBe('Aksi untuk S1')
   })
 
   it('jenis berlampiran: item Lampiran sesudah Setujui/Tolak, sebelum Hapus', async () => {
     const wrapper = await mountTab({ can_process: true }, ujiBerlampiran)
-    expect((await rowMenuActions(wrapper, 'riwayat-actions-2')).map((i) => i.label)).toEqual(['Edit', 'Setujui', 'Tolak', 'Lampiran', 'Hapus'])
+    expect((await rowMenuActions(wrapper, 'riwayat-actions-2')).map((i) => i.label)).toEqual(['Edit', 'Lihat detail', 'Setujui', 'Tolak', 'Lampiran', 'Hapus'])
   })
 
   it('baris Disetujui: Setujui/Tolak tidak tampil', async () => {
     const wrapper = await mountTab({ can_process: true })
-    expect((await rowMenuActions(wrapper, 'riwayat-actions-1')).map((i) => i.key)).toEqual(['edit', 'hapus'])
+    expect((await rowMenuActions(wrapper, 'riwayat-actions-1')).map((i) => i.key)).toEqual(['edit', 'detail', 'hapus'])
   })
 
   it('tanpa hak apa pun: tanpa tombol tambah dan tanpa kolom Aksi (jenis tanpa lampiran)', async () => {
@@ -250,12 +289,12 @@ describe('RiwayatListSection — hak dari descriptor & menu ⋮', () => {
 
   it('lihat saja pada jenis berlampiran: menu hanya Lampiran (unduh arsip)', async () => {
     const wrapper = await mountTab({ can_create: false, can_edit: false, can_delete: false, can_process: false }, ujiBerlampiran)
-    expect((await rowMenuActions(wrapper, 'riwayat-actions-1')).map((i) => i.key)).toEqual(['lampiran'])
+    expect((await rowMenuActions(wrapper, 'riwayat-actions-1')).map((i) => i.key)).toEqual(['detail', 'lampiran'])
   })
 
   it('hanya can_process: menu berisi Setujui/Tolak saja', async () => {
     const wrapper = await mountTab({ can_create: false, can_edit: false, can_delete: false, can_process: true })
-    expect((await rowMenuActions(wrapper, 'riwayat-actions-2')).map((i) => i.key)).toEqual(['setujui', 'tolak'])
+    expect((await rowMenuActions(wrapper, 'riwayat-actions-2')).map((i) => i.key)).toEqual(['detail', 'setujui', 'tolak'])
   })
 })
 
@@ -446,7 +485,7 @@ describe('RiwayatListSection — tambah/ubah/hapus', () => {
     }
   })
 
-  it('CR-244: dialog Lampiran V5 (UiFormDialog) — judul tetap "Lampiran …", data baris sebagai isian terkunci hanya-baca, kartu lampiran per kode', async () => {
+  it('CR-244: dialog Lampiran V5 (UiFormDialog) — judul tetap "Lampiran …", data baris sebagai daftar deskripsi (CR-389), kartu lampiran per kode', async () => {
     const wrapper = await mountTab({}, pendidikan)
     await selectRowAction(wrapper, 'riwayat-actions-2', 'lampiran')
     await flushPromises()
@@ -454,13 +493,10 @@ describe('RiwayatListSection — tambah/ubah/hapus', () => {
     expect(dialog.getAttribute('role')).toBe('dialog')
     expect(dialog.textContent).toContain('Lampiran S1')
     expect(dialog.textContent).not.toContain('Ganti Dokumen')
-    const isian = [...dialog.querySelectorAll<HTMLInputElement>('[data-testid="riwayat-lampiran-ringkasan"] input')]
-    expect(isian.length).toBe(pendidikan.columns.length)
-    for (const el of isian) {
-      expect(el.disabled).toBe(true)
-      expect(el.readOnly).toBe(true)
-    }
-    expect(isian.map((i) => i.value)).toContain('30 Agustus 2012')
+    expect(dialog.querySelector('[data-testid="riwayat-lampiran-ringkasan"] input')).toBeNull()
+    const nilai = [...dialog.querySelectorAll('[data-testid="riwayat-lampiran-ringkasan"] dd')].map((el) => el.textContent?.trim())
+    expect(nilai.length).toBe(pendidikan.columns.length)
+    expect(nilai).toContain('30 Agustus 2012')
     expect(dialog.textContent).toContain(pendidikan.columns[0]!.label)
     for (const kode of [14, 39, 40]) expect(dialog.querySelector(`[data-testid="riwayat-lampiran-kartu-${kode}"] [data-testid="arsip-${kode}-2"]`)).not.toBeNull()
   })
@@ -686,7 +722,7 @@ describe('RiwayatListSection — opsi ref MAKE-007 (filter, induk tetap, LAIN-LA
   it('keluarga: item ⋮ Anak (sesudah Lampiran) membuka dialog anak', async () => {
     svc.list.mockResolvedValue([{ id_riwayat_keluarga: 5, status: 0, nama_pasangan: 'Pasangan', urutan_perkawinan: 1 }])
     const wrapper = await mountTab({ can_process: true }, keluarga)
-    expect((await rowMenuActions(wrapper, 'riwayat-actions-5')).map((i) => i.key)).toEqual(['edit', 'setujui', 'tolak', 'lampiran', 'anak', 'hapus'])
+    expect((await rowMenuActions(wrapper, 'riwayat-actions-5')).map((i) => i.key)).toEqual(['edit', 'detail', 'setujui', 'tolak', 'lampiran', 'anak', 'hapus'])
   })
 
   it('diklat: respons opsi lama tidak menimpa yang baru; nilai turunan dikosongkan sinkron saat pemicu berubah', async () => {
@@ -750,8 +786,8 @@ describe('RiwayatListSection — SKP periodik, AK, AK SIASN (MAKE-008)', () => {
 
   it('SKP periodik: tanpa Tambah; Edit = unggah arsip saja (wajib bila kosong) → update(…, [], {}, { f_arsip_1 }); ⋮ Berkas mengunduh', async () => {
     svc.list.mockResolvedValue([
-      { id_riwayat_skp_periodik: 9, nip: NIP, tahun_skp: 2024, status: 1, f_arsip_1: null },
-      { id_riwayat_skp_periodik: 10, nip: NIP, tahun_skp: 2023, status: 1, f_arsip_1: 'arsip/x/skp.pdf' },
+      { id_riwayat_skp_periodik: 9, nip: NIP, tahun_skp: 2024, status: 1, f_arsip_1: { ada: false, format: null } },
+      { id_riwayat_skp_periodik: 10, nip: NIP, tahun_skp: 2023, status: 1, f_arsip_1: { ada: true, format: 'pdf' } },
     ] as never)
     svc.update.mockResolvedValue({})
     svc.unduhKolomBerkas.mockResolvedValue(new Blob(['%PDF']))
@@ -846,8 +882,8 @@ describe('RiwayatListSection — aturan form legacy SKP & AK Current (perbaikan 
 
   it('AK edit Current AK (jenis_ak 1): jumlah AK menampilkan nilai tersimpan dan tidak dihitung ulang', async () => {
     svc.list.mockResolvedValue([
-      { id_riwayat_ak: 3, nip: NIP, jenis_ak: 1, no_hpak: 'PAK-1', tgl_pak: '2020-01-01', ak_terakhir: 25, pengajuan_ak: 12.5, nilai_ak: 123.5, file_pak: 'x.pdf', status: 1 },
-      { id_riwayat_ak: 4, nip: NIP, jenis_ak: 2, no_hpak: 'PAK-2', tgl_pak: '2021-01-01', ak_terakhir: 25, pengajuan_ak: 12.5, nilai_ak: 37.5, file_pak: 'x.pdf', status: 1 },
+      { id_riwayat_ak: 3, nip: NIP, jenis_ak: 1, no_hpak: 'PAK-1', tgl_pak: '2020-01-01', ak_terakhir: 25, pengajuan_ak: 12.5, nilai_ak: 123.5, file_pak: { ada: true, format: 'pdf' }, status: 1 },
+      { id_riwayat_ak: 4, nip: NIP, jenis_ak: 2, no_hpak: 'PAK-2', tgl_pak: '2021-01-01', ak_terakhir: 25, pengajuan_ak: 12.5, nilai_ak: 37.5, file_pak: { ada: true, format: 'pdf' }, status: 1 },
     ] as never)
     const wrapper = await mountTab({}, ak)
     await selectRowAction(wrapper, 'riwayat-actions-3', 'edit')
@@ -900,7 +936,7 @@ describe('RiwayatListSection — pratinjau isian turunan AK (MAKE-017)', () => {
   })
 
   it('galat pratinjau tampil sebagai pesan; form tetap bisa diisi. Edit tidak memuat pratinjau', async () => {
-    svc.list.mockResolvedValue([{ id_riwayat_ak: 4, nip: NIP, jenis_ak: 2, no_hpak: 'PAK-2', tgl_pak: '2021-01-01', ak_terakhir: 25, pengajuan_ak: 12.5, nilai_ak: 37.5, file_pak: 'x.pdf', status: 1 }] as never)
+    svc.list.mockResolvedValue([{ id_riwayat_ak: 4, nip: NIP, jenis_ak: 2, no_hpak: 'PAK-2', tgl_pak: '2021-01-01', ak_terakhir: 25, pengajuan_ak: 12.5, nilai_ak: 37.5, file_pak: { ada: true, format: 'pdf' }, status: 1 }] as never)
     svc.pratinjau.mockRejectedValue(apiError(403))
     const wrapper = await mountTab({}, ak)
     await openCreate(wrapper)
@@ -1040,5 +1076,45 @@ describe('RiwayatListSection — tampilan V5 (CR-231)', () => {
     expect(q('[data-testid="riwayat-dialog"]')?.textContent).toContain('Tanggal lulus tidak valid.')
     expect(q('[data-testid="riwayat-general-error"]')?.textContent).toContain('Periksa kembali isian Anda')
     expect(toastTeks()).toEqual([])
+  })
+})
+
+it('CR-378 (O-66): data terakhir di halaman 2 hilang → panel mundur ke halaman 1', async () => {
+  svc.list.mockResolvedValueOnce([1, 2, 3, 4, 5, 6].map((n) => pendidikanRow(n, { status: 1 }))).mockResolvedValue([1, 2, 3, 4, 5].map((n) => pendidikanRow(n, { status: 1 })))
+  const w = await mountTab()
+  w.getComponent({ name: 'UiPagination' }).vm.$emit('update:page', 2)
+  await flushPromises()
+  expect(w.findAll('tbody tr')).toHaveLength(1)
+  svc.remove.mockResolvedValue(undefined)
+  await selectRowAction(w, 'riwayat-actions-6', 'hapus')
+  ;([...document.querySelectorAll('[role="alertdialog"] button')].find((b) => /hapus/i.test(b.textContent ?? '')) as HTMLButtonElement).click()
+  await flushPromises()
+  expect(w.findAll('tbody tr')).toHaveLength(5)
+})
+
+it('CR-396 (U-58): data anak berubah → daftar dimuat ulang dan bagian lain diberi tahu', async () => {
+  svc.list.mockResolvedValue([{ id_riwayat_keluarga: 5, status: 0, nama_pasangan: 'Pasangan', urutan_perkawinan: 1 }])
+  const wrapper = await mountTab({ can_process: true }, keluarga)
+  await selectRowAction(wrapper, 'riwayat-actions-5', 'anak')
+  await flushPromises()
+  const awal = svc.list.mock.calls.length
+  wrapper.findComponent(KeluargaAnakDialog).vm.$emit('changed')
+  await flushPromises()
+  expect(svc.list.mock.calls.length).toBe(awal + 1)
+  expect(wrapper.emitted('berubah')).toHaveLength(1)
+})
+
+describe('RiwayatListSection — riwayat berkolom banyak (CR-395, U-31)', () => {
+  const kolom = (n: number) => [...uji.columns.slice(0, 1), ...Array.from({ length: n - 2 }, (_, i) => ({ key: `k${i}`, label: `Kolom ${i}` })), { key: 'no_sk', label: 'No. SK' }]
+
+  it('mulai 8 kolom tabel dipadatkan, di bawah itu tidak; No. SK hanya turun baris sesudah garis miring dan teksnya utuh', async () => {
+    svc.list.mockResolvedValue([{ id: 1, status: 1, no_sk: 'KP.648/SK/2010' }] as never)
+    const banyak = await mountTab({}, { ...uji, columns: kolom(8) })
+    expect(banyak.get('[data-testid="riwayat-table"]').classes()).toContain('tabel-padat')
+    const sk = banyak.findAll('[data-testid="riwayat-table"] tbody td')[7]!
+    expect(sk.text()).toBe('KP.648/SK/2010')
+    expect(sk.findAll('wbr')).toHaveLength(2)
+    const sedikit = await mountTab({}, { ...uji, columns: kolom(7) })
+    expect(sedikit.get('[data-testid="riwayat-table"]').classes()).not.toContain('tabel-padat')
   })
 })

@@ -98,6 +98,8 @@ final class SinkronEkinerja
                 return $rencana['sisip'] === []
                     || $this->db->table('riwayat_skp_periodik')->insertBatch(array_map(static fn (array $b): array => $b + ['created_at' => $sekarang], $rencana['sisip'])) !== false;
             });
+            // CR-326: Statistik membaca riwayat_skp_periodik langsung (filter Periode SKP); dibuang sesudah commit.
+            \App\Libraries\Dashboard\InvalidasiCacheDomain::tandai($this->db, \App\Libraries\Dashboard\InvalidasiCacheDomain::STATISTIK);
         }
 
         return [...$rencana['hasil'], ...$this->pemasangan(array_values(array_unique(array_column($baris, 'nip'))))];

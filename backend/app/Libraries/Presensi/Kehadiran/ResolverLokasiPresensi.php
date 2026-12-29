@@ -49,6 +49,19 @@ final class ResolverLokasiPresensi
             ->where('p.status', 1)
             ->get(1)->getRowArray();
 
+        return $this->untukPegawai($pegawai, $tanggalLokal);
+    }
+
+    /**
+     * CR-321: sama dengan {@see untuk()} dengan data pegawai yang sudah dibaca pemanggil ({@see ZonaSatker::konteks()}:
+     * `nip, id_jenis_pegawai, id_unit, id_satker`, null bila tidak ada/nonaktif) — tanpa kueri pegawai kedua.
+     *
+     * @param array<string, mixed>|null $pegawai
+     *
+     * @return array{tercakup: bool, lokasi: list<LokasiGeofence>, tidak_sah: int}
+     */
+    public function untukPegawai(?array $pegawai, DateTimeInterface $tanggalLokal): array
+    {
         if ($pegawai === null) {
             return ['tercakup' => false, 'lokasi' => [], 'tidak_sah' => 0];
         }

@@ -11,6 +11,7 @@ vi.mock('../angka-kredit/akJf.service', () => ({
 }))
 
 import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/rowActionsMenu.helpers'
+import { useToast } from '@/shared/ui'
 
 import MasterAkJfView from '../angka-kredit/MasterAkJfView.vue'
 import { akJfService, type AkJfRow } from '../angka-kredit/akJf.service'
@@ -33,6 +34,7 @@ afterEach(() => {
 enableAutoUnmount(afterEach)
 
 beforeEach(() => {
+  useToast().clear()
   for (const fn of Object.values(svc)) fn.mockReset()
   svc.list.mockResolvedValue([baris(), baris({ id_jabatan: 12, jabatan: 'Pranata Komputer Ahli Pertama', ak: 50 })])
   svc.opsi.mockResolvedValue({
@@ -81,7 +83,7 @@ describe('MasterAkJfView', () => {
     expect(wrapper.findAll('thead th').at(-1)?.classes()).toEqual(expect.arrayContaining(['sticky', 'right-0', 'z-10']))
     expect(wrapper.get('[data-testid="ak-jf-row-11-9"]').findAll('td').at(-1)?.classes()).toEqual(expect.arrayContaining(['sticky', 'right-0', 'z-10', 'bg-white']))
 
-    await wrapper.get('[data-testid="ak-jf-search"]').setValue('pranata')
+    await wrapper.get('input[type="search"]').setValue('pranata')
     expect(wrapper.findAll('[data-testid^="ak-jf-row-"]')).toHaveLength(1)
   })
 
@@ -116,7 +118,7 @@ describe('MasterAkJfView', () => {
 
     // Isi tabel berubah (pencarian) → dihitung ulang sesudah render.
     setScrollSize(scroller.element as HTMLElement, { scrollWidth: 700, clientWidth: 390, scrollLeft: 0 })
-    await wrapper.get('[data-testid="ak-jf-search"]').setValue('pranata')
+    await wrapper.get('input[type="search"]').setValue('pranata')
     await flushPromises()
     expect(header().classes()).toContain('shadow-sticky-end')
   })
@@ -155,7 +157,7 @@ describe('MasterAkJfView', () => {
     await kirim()
     await flushPromises()
     expect(svc.list).toHaveBeenCalledTimes(2)
-    expect(document.body.textContent).toContain('tersimpan')
+    expect(useToast().items.value.map((t) => t.message).join(' ')).toContain('tersimpan')
   })
 
   it('tambah: kombinasi tanpa jabatan menampilkan keterangan (CR-052 Q4P-I2)', async () => {
@@ -170,6 +172,21 @@ describe('MasterAkJfView', () => {
     expect(q('[data-testid="ak-jf-form"]')?.textContent).toContain('Tidak ada jabatan untuk pilihan ini')
   })
 
+  it('CR-377 (O-65): daftar jabatan yang terlambat datang sesudah Group diganti diabaikan', async () => {
+    const wrapper = await mountView()
+    await wrapper.get('[data-testid="ak-jf-add"]').trigger('click')
+    await flushPromises()
+    let lepas: (v: { id_jabatan: number; jabatan: string }[]) => void = () => {}
+    svc.jabatan.mockReturnValueOnce(new Promise((r) => (lepas = r)) as never)
+    await isi('id_group_jabatan', '2')
+    await isi('id_sub_group_jabatan', '5')
+    await isi('id_jenjang_jf', '1')
+    await isi('id_group_jabatan', '')
+    lepas([{ id_jabatan: 11, jabatan: 'Jabatan group lama' }])
+    await flushPromises()
+    expect(q('[data-testid="ak-jf-form"]')?.textContent).not.toContain('Jabatan group lama')
+  })
+
   it('tambah: validasi klien (wajib, AK angka maks 3 desimal) tanpa memanggil API', async () => {
     const wrapper = await mountView()
     await wrapper.get('[data-testid="ak-jf-add"]').trigger('click')
@@ -177,8 +194,8 @@ describe('MasterAkJfView', () => {
     await isi('ak', '1,2345')
     await kirim()
     const teks = q('[data-testid="ak-jf-form"]')?.textContent ?? ''
-    expect(teks).toContain('Silahkan pilih jabatan.')
-    expect(teks).toContain('Silahkan pilih gol. ruang.')
+    expect(teks).toContain('Silakan pilih jabatan.')
+    expect(teks).toContain('Silakan pilih gol. ruang.')
     expect(teks).toContain('paling banyak 3 angka desimal')
     expect(svc.create).not.toHaveBeenCalled()
   })
@@ -196,5 +213,30 @@ describe('MasterAkJfView', () => {
     await kirim()
     expect(svc.update).toHaveBeenCalledWith(11, 9, '80')
     expect(svc.opsi).not.toHaveBeenCalled()
+  })
+})
+
+describe('MasterAkJfView — kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  it('render pertama & selama daftar tertunda tanpa teks kosong; sesudah respons kosong tampil (CR-267)', async () => {
+    let selesai!: (v: AkJfRow[]) => void
+    svc.list.mockReturnValue(new Promise((r) => (selesai = r)))
+    mount(MasterAkJfView, { attachTo: document.body })
+    expect(q('[data-testid="ak-jf-kosong"]')).toBeNull()
+    await flushPromises()
+    expect(q('[data-testid="ak-jf-kosong"]')).toBeNull()
+    selesai([])
+    await flushPromises()
+    expect(q('[data-testid="ak-jf-kosong"]')).not.toBeNull()
+  })
+
+  it('galat muat tanpa teks kosong (CR-267); Coba lagi memuat ulang (CR-369)', async () => {
+    svc.list.mockRejectedValueOnce(new Error('x'))
+    const wrapper = await mountView()
+    expect(q('[data-testid="ak-jf-kosong"]')).toBeNull()
+    expect(q('[data-testid="ak-jf-galat"]')?.textContent).toContain('Gagal memuat data.')
+    await wrapper.get('[data-testid="ak-jf-coba-lagi"]').trigger('click')
+    await flushPromises()
+    expect(q('[data-testid="ak-jf-galat"]')).toBeNull()
+    expect(q('[data-testid="ak-jf-row-11-9"]')).not.toBeNull()
   })
 })

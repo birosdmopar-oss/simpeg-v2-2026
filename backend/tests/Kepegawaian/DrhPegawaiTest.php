@@ -58,6 +58,10 @@ final class DrhPegawaiTest extends DatabaseTestCase
         $auth = $this->aktor(Role::SUPER_ADMIN)[1];
         $this->db->table('riwayat_seminar')->insert(['nip' => $nip, 'nama_seminar' => 'Seminar <b>Arsip</b>', 'jenis_seminar' => 1, 'status' => 1, 'tgl_sertifikat' => '2020-05-02']);
         $this->db->table('riwayat_seminar')->insert(['nip' => $nip, 'nama_seminar' => 'Seminar Ditolak', 'jenis_seminar' => 1, 'status' => 2]);
+        $this->db->table('riwayat_diklat')->insert(['nip' => $nip, 'jenis_diklat' => 5, 'nama_diklat' => 'Sertifikasi Disetujui', 'deskripsi' => 'Auditor', 'status' => 1, 'tgl_sertifikat' => '2024-02-10']);
+        $this->db->table('riwayat_diklat')->insert(['nip' => $nip, 'jenis_diklat' => 4, 'nama_diklat' => 'Prajabatan Disetujui', 'deskripsi' => 'Golongan III', 'status' => 1, 'tgl_sertifikat' => '2021-02-10']);
+        $this->db->table('riwayat_diklat')->insert(['nip' => $nip, 'jenis_diklat' => 4, 'nama_diklat' => 'Prajabatan Menunggu', 'status' => 0, 'tgl_sertifikat' => '2021-02-11']);
+        $this->db->table('riwayat_diklat')->insert(['nip' => $nip, 'jenis_diklat' => 5, 'nama_diklat' => 'Sertifikasi Menunggu', 'status' => 0, 'tgl_sertifikat' => '2024-02-11']);
 
         $renderer = new class () implements PdfRendererInterface {
             public string $html = '';
@@ -105,6 +109,12 @@ final class DrhPegawaiTest extends DatabaseTestCase
         $this->assertStringContainsString('Kota Uji', $html);
         $this->assertStringContainsString('Seminar &lt;b&gt;Arsip&lt;/b&gt;', $html, 'data di-escape');
         $this->assertStringNotContainsString('Seminar Ditolak', $html, 'hanya status 1');
+        // CR-385 (K-20): diklat Sertifikasi yang disetujui tercetak setelah Fungsional, sebelum bagian F.
+        $this->assertMatchesRegularExpression('/E\.4\. PELATIHAN SERTIFIKASI.*Sertifikasi Disetujui<\/td><td[^>]*>Auditor<\/td><td[^>]*>2024<\/td>.*F\. RIWAYAT KURSUS/s', $html);
+        $this->assertStringNotContainsString('Sertifikasi Menunggu', $html);
+        // CR-397 (P-T): diklat Prajabatan yang disetujui tercetak dengan cara yang sama.
+        $this->assertMatchesRegularExpression('/E\.5\. PELATIHAN PRAJABATAN.*Prajabatan Disetujui<\/td><td[^>]*>Golongan III<\/td><td[^>]*>2021<\/td>.*F\. RIWAYAT KURSUS/s', $html);
+        $this->assertStringNotContainsString('Prajabatan Menunggu', $html);
         foreach (['A. DATA PRIBADI', 'B. RIWAYAT KEPANGKATAN', 'E.3. PELATIHAN FUNGSIONAL', 'J. KENAIKAN GAJI BERKALA TERAKHIR', 'L. RIWAYAT HUKUMAN DISIPLIN'] as $judul) {
             $this->assertStringContainsString($judul, $html);
         }
@@ -174,7 +184,7 @@ final class DrhPegawaiTest extends DatabaseTestCase
             }
         }
 
-        $this->assertSame(15, $judul, '12 judul bagian A–L + 3 subjudul E.1–E.3');
+        $this->assertSame(17, $judul, '12 judul bagian A–L + 5 subjudul E.1–E.5');
     }
 
     /**

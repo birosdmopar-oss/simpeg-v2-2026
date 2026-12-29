@@ -58,7 +58,7 @@ final class BiodataService implements BiodataServiceInterface
      */
     public static function aturanFoto(): AturanLampiran
     {
-        return new AturanLampiran(0, false, 5, ['jpg', 'jpeg', 'png']);
+        return AturanLampiran::global(0, false, ['jpg', 'jpeg', 'png']);
     }
 
     public function __construct(
@@ -224,7 +224,7 @@ final class BiodataService implements BiodataServiceInterface
         $terkunci   = KelompokBiodata::terkunci($aktif);
         $kolomKunci = [...KelompokBiodata::kolom(array_keys($terkunci)), ...(isset($terkunci['email']) ? ['email'] : [])];
         $validasi   = new ValidasiBiodata($db);
-        $hasil      = $validasi->periksa($role, $data, $pegawai, is_array($akun) ? $akun['email'] : null, $kolomKunci);
+        $hasil      = $validasi->periksa($role, $data, $pegawai, is_array($akun) ? $akun['email'] : null, $kolomKunci, is_array($akun));
         $param      = $hasil['param'];
         $email      = $hasil['email'];
         $adaFoto    = $foto instanceof UploadedFile && $foto->getError() !== UPLOAD_ERR_NO_FILE;
@@ -270,7 +270,11 @@ final class BiodataService implements BiodataServiceInterface
             $param['updated_at']  = $sekarang;
             $param['updated_by']  = $auth->idPengguna();
             $lamaSimapi           = PencatatPerubahan::baca($db, 'pegawai', 'nip', $nip);
-            $pegawaiModel->withActor($auth, static fn () => $pegawaiModel->update($nip, $param));
+            // CR-243 (K-12): penanda jalur di audit supaya Riwayat Perubahan bisa menulis "diubah langsung".
+            $pegawaiModel->denganCatatanAudit(
+                [RiwayatPerubahanBiodata::KUNCI_JALUR => 'langsung'],
+                static fn () => $pegawaiModel->withActor($auth, static fn () => $pegawaiModel->update($nip, $param)),
+            );
             PencatatPerubahan::sesudahUbah($db, 'pegawai', 'nip', $nip, $lamaSimapi); // MAKE-060 A5b
 
             // B-05 [K] trigger pegawai_afUpd (D1:7975): status 1 → 2 menonaktifkan akun UserLevel 2 (PNS) + sesi dicabut.
@@ -382,7 +386,7 @@ final class BiodataService implements BiodataServiceInterface
             (int) $akun['id_pengguna'],
             AuditLogModel::EVENT_UPDATE,
             ['email' => $akun['email']],
-            ['email' => $email],
+            ['email' => $email, RiwayatPerubahanBiodata::KUNCI_JALUR => 'langsung'],
             $auth->idPengguna(),
             $auth->nip(),
         );

@@ -125,6 +125,7 @@ describe('cutiPetugasApprovalService (amplop nyata)', () => {
       id_jenis_pa: '1',
       jenis_pegawai: [{ id_jenis_pegawai: '1', jenis_pegawai: 'PNS' }],
       group_jabatan_pakai_gol: ['2', '3'],
+      gol_ruang_pemohon: [{ id_jenis_pegawai: '1', pilihan: ['II', 'III/a'] }],
       jabatan_koordinasi: [{ id_jabatan_koordinasi: '9', jabatan: 'Koordinator', jenis: '1' }],
       unit_terkunci: null,
     })
@@ -133,6 +134,7 @@ describe('cutiPetugasApprovalService (amplop nyata)', () => {
 
     expect(opsi.id_jenis_pa).toBe(1)
     expect(opsi.group_jabatan_pakai_gol).toEqual([2, 3])
+    expect(opsi.gol_ruang_pemohon).toEqual([{ id_jenis_pegawai: 1, pilihan: ['II', 'III/a'] }])
     expect(opsi.jabatan_koordinasi).toEqual([{ id_jabatan_koordinasi: 9, jabatan: 'Koordinator', jenis: 1 }])
     expect(opsi.unit_terkunci).toBeNull()
   })

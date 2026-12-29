@@ -6,7 +6,7 @@
 import type { AksiLayanan, NadaStatus, StateTahap, TahapLayanan, TampilanStatus } from '../types'
 
 const NADA: readonly NadaStatus[] = ['neutral', 'primary', 'success', 'warning', 'danger', 'info', 'secondary']
-const STATE: readonly StateTahap[] = ['done', 'current', 'todo']
+const STATE: readonly StateTahap[] = ['done', 'current', 'todo', 'rejected']
 
 /** Angka dari nilai server (`"3"` → 3); bukan angka hingga → `fallback`. */
 export function num(value: unknown, fallback = 0): number {
@@ -51,6 +51,7 @@ export function normalisasiTahap(value: unknown): TahapLayanan[] {
       state: STATE.includes(row.state as StateTahap) ? (row.state as StateTahap) : 'todo',
       nama_petugas: teksOrNull(row.nama_petugas),
       ...('waktu' in row ? { waktu: teksOrNull(row.waktu) } : {}),
+      ...(row.nada === 'warning' ? { nada: 'warning' as const } : {}),
     }
   })
 }

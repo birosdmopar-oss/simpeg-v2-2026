@@ -1,7 +1,7 @@
 /**
  * Skema form akun pengguna (A-12) — mengikuti aturan validasi backend UserService (DBV-010/CR-013):
  * - NIP opsional di bentuk (angka, maks. 18 digit — NIK 16 digit Non-PNS diterima), tetapi WAJIB untuk role
- *   Pegawai/PTT/PPPK (UL_PEGAWAI 2/6/7).
+ *   Pegawai/PPPK, dan PTT lama (UL_PEGAWAI 2/6/7).
  * - Akun tanpa NIP (role 1/3/4/5/8) wajib punya nama dan username.
  * - Email opsional, harus valid; username ≤ 100; password sesuai kebijakan K4 (password.schema.ts); role 1-8.
  * - Edit: NIP hanya bisa diisi untuk akun yang belum punya NIP (makeUserUpdateSchema); NIP yang sudah ada tetap.
@@ -13,7 +13,7 @@ import { ACCOUNT_EMAIL_MAX, ACCOUNT_NAME_MAX, NIP_MAX_DIGITS, UL_PEGAWAI, USERNA
 import { newPasswordSchema } from './password.schema'
 import { panjangKarakter } from '@/shared/ui/batasKarakter'
 
-export const NIP_REQUIRED_MESSAGE = 'NIP wajib diisi untuk role Pegawai/PTT/PPPK.'
+export const NIP_REQUIRED_MESSAGE = 'NIP wajib diisi untuk role Pegawai/PPPK.'
 export const NAME_REQUIRED_MESSAGE = 'Nama wajib diisi untuk akun tanpa NIP.'
 export const USERNAME_REQUIRED_MESSAGE = 'Username wajib diisi untuk akun tanpa NIP.'
 

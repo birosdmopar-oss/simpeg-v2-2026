@@ -102,6 +102,16 @@ describe('FormIsianDialog', () => {
     expect(w.emitted('selesai')).toEqual([['Form ini sudah pernah Anda isi.']])
   })
 
+  it('CR-364: 404 (form dinonaktifkan saat dialog terbuka) → selesai dengan pesan, dialog tidak macet', async () => {
+    svc.isi.mockRejectedValue(apiError(404, 'Form tidak ditemukan.'))
+    const w = mount(FormIsianDialog, { props: { form }, attachTo: document.body })
+    await flushPromises()
+    isiTeks('[data-testid="form-isian-q-nama"] input', 'Budi')
+    q<HTMLButtonElement>('[data-testid="form-isian-simpan"]')!.click()
+    await flushPromises()
+    expect(w.emitted('selesai')?.[0]?.[0]).toContain('sudah tidak tersedia')
+  })
+
   it('422 → galat server di bawah pertanyaan, dialog tetap', async () => {
     svc.isi.mockRejectedValue(apiError(422, 'Jawaban tidak valid.', { 'jawaban.umur': ['Minimal 18.'] }))
     const w = mount(FormIsianDialog, { props: { form }, attachTo: document.body })

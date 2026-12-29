@@ -216,6 +216,7 @@ final class KpTest extends DatabaseTestCase
 
         $row = $this->engine()->ubah($this->admin, $this->nip, 'kp', $id, ['status' => '2', 'reason_note' => 'Tidak sesuai SK']);
         $this->assertSame('2', (string) $row['status']);
+        $this->assertSame((string) $this->admin->idPengguna(), (string) $row['approved_by'], 'CR-361: pemutus lewat form edit dicatat');
         $this->assertNull($this->snapshotUji('pegawai_kp', $this->nip), 'keluar dari status 1 → snapshot dihitung ulang');
 
         $row = $this->engine()->ubah($this->admin, $this->nip, 'kp', $id, ['status' => 0]);
@@ -224,6 +225,7 @@ final class KpTest extends DatabaseTestCase
         $row = $this->engine()->ubah($this->admin, $this->nip, 'kp', $id, ['status' => '1', 'no_sk' => 'SK-OK']);
         $this->assertSame('1', (string) $row['status']);
         $this->assertSame('1', (string) $row['show_notif'], 'transisi 0 → 1 menandai notifikasi');
+        $this->assertNull($row['reason_note'], 'CR-361: alasan penolakan lama tidak tertinggal');
         $this->assertSame('SK-OK', $this->snapshotUji('pegawai_kp', $this->nip)['no_sk']);
 
         // Tanpa field status: tidak berubah.

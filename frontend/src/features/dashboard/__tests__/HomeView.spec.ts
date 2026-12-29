@@ -12,7 +12,13 @@ import { AxiosError } from 'axios'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('../services/beranda.service', () => ({
+// CR-343: kartu Presensi Beranda memanggil layanan presensi; di-mock supaya spec ini tidak membuat request nyata.
+vi.mock('@/features/presensi/services/presensi.service', async (asli) => ({
+  ...(await asli<typeof import('@/features/presensi/services/presensi.service')>()),
+  presensiService: { hariIni: vi.fn(async () => Promise.reject(new Error('tiruan'))), riwayatSaya: vi.fn() },
+}))
+vi.mock('../services/beranda.service', async (asli) => ({
+  ...(await asli<typeof import('../services/beranda.service')>()),
   berandaService: { ringkasan: vi.fn(), direktur: vi.fn(), ulangTahun: vi.fn(), fotoUlangTahun: vi.fn(), ringkasanSkl: vi.fn() },
 }))
 vi.mock('@/shared/layouts/nav.config', async (asli) => ({ ...(await asli<typeof import('@/shared/layouts/nav.config')>()), ACTIVE_PHASE: 6 }))
@@ -24,7 +30,7 @@ import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { resetSesiKonten } from '@/features/konten'
 import { kontenService } from '@/features/konten/services/konten.service'
 import { resetAntreanDialog } from '@/shared/composables/antreanDialog'
-import { Role, type RoleCode, type User } from '@/features/auth/types'
+import { Role, ROLE_LABELS, type RoleCode, type User } from '@/features/auth/types'
 import router from '@/router'
 
 import { berandaService } from '../services/beranda.service'
@@ -63,6 +69,8 @@ const admin = (tampilan: RingkasanAdmin['tampilan_komposisi']): RingkasanAdmin =
 async function mountAs(role: RoleCode) {
   setActivePinia(createPinia())
   useAuthStore().user = { username: 'uji', user_level: role } as User
+  // MAKE-104: tanpa ini router memanggil auth/me sungguhan dan galatnya bisa muncul setelah test selesai.
+  useAuthStore().status = 'authenticated'
   const wrapper = mount(HomeView, { attachTo: document.body, global: { plugins: [router], stubs: { RedesignShell: { template: '<div><slot /></div>' } } } })
   await flushPromises()
   return wrapper
@@ -96,8 +104,8 @@ describe('HomeView — kartu admin M2a', () => {
     const wrapper = await mountAs(Role.SUPER_ADMIN)
 
     const kartu = wrapper.findAll('[data-testid^="beranda-pengingat-"]')
-    expect(kartu.map((k) => k.text())).toEqual(['12Pensiun', '1.340Naik Pangkat', '7Tanda Jasa', '0KGB'])
-    const tujuan = { pensiun: ['/dokumen/pensiun', 'Proyeksi Pensiun'], kp: ['/dokumen/kp', 'Daftar KP'], tj: ['/dokumen/tanda-jasa', 'Tanda Jasa'], kgb: ['/dokumen/kgb', 'Daftar KGB'] }
+    expect(kartu.map((k) => k.text())).toEqual(['Pensiun12', 'Naik Pangkat1.340', 'Tanda Jasa7', 'KGB0'])
+    const tujuan = { pensiun: ['/dokumen/pensiun', 'Proyeksi Pensiun'], kp: ['/dokumen/kp', 'Daftar Kenaikan Pangkat'], tj: ['/dokumen/tanda-jasa', 'Tanda Jasa'], kgb: ['/dokumen/kgb', 'Daftar KGB'] }
     for (const [kode, [href, label]] of Object.entries(tujuan)) {
       const a = wrapper.get(`[data-testid="beranda-pengingat-${kode}"] a`)
       expect(a.attributes('href'), kode).toBe(href)
@@ -118,6 +126,12 @@ describe('HomeView — kartu admin M2a', () => {
     expect(wrapper.find('[data-testid="beranda-butuh-approval"]').exists()).toBe(approval)
     expect(wrapper.find('[data-testid="beranda-direktur"]').exists()).toBe(direktur)
     expect(berandaService.direktur).toHaveBeenCalledTimes(direktur ? 1 : 0)
+
+    // CR-400: satu baris 6 kolom (4 pengingat @1 + Butuh Approval 2); tanpa Butuh Approval tetap 4 kolom.
+    const baris = wrapper.get('[data-testid="beranda-pengingat"]')
+    expect(baris.classes()).toContain(approval ? 'xl:grid-cols-6' : 'xl:grid-cols-4')
+    expect(baris.findAll(':scope > li')).toHaveLength(approval ? 5 : 4)
+    expect(baris.find('li.sm\\:col-span-2 [data-testid="beranda-butuh-approval"]').exists()).toBe(approval)
   })
 
   it('Butuh Approval "—" tanpa tautan selama lonceng Jalur C belum dibuka (ACTIVE_PHASE < FASE_LONCENG)', async () => {
@@ -130,12 +144,12 @@ describe('HomeView — kartu admin M2a', () => {
     expect(kartu.find('a').exists()).toBe(false)
   })
 
-  it('tabel direktur: Nama, Politeknik, Masa Kerja ("—" bila kosong)', async () => {
+  it('kartu direktur (CR-343: bukan tabel): Nama, Politeknik, Masa Kerja ("—" bila kosong)', async () => {
     vi.mocked(berandaService.ringkasan).mockResolvedValue(admin('donut'))
     const wrapper = await mountAs(Role.SUPER_ADMIN)
 
-    expect(wrapper.get('[data-testid="beranda-direktur-0"]').findAll('td').map((t) => t.text())).toEqual(['Dr. Direktur Fixture, M.Par.', 'Politeknik Fixture', '2 Tahun 3 Bulan'])
-    expect(wrapper.get('[data-testid="beranda-direktur-1"]').findAll('td')[2]?.text()).toBe('—')
+    expect(wrapper.get('[data-testid="beranda-direktur-0"]').findAll('[data-kolom]').map((t) => t.text())).toEqual(['Dr. Direktur Fixture, M.Par.', 'Politeknik Fixture', '2 Tahun 3 Bulan'])
+    expect(wrapper.get('[data-testid="beranda-direktur-1"]').findAll('[data-kolom]')[2]?.text()).toBe('—')
   })
 
   it('galat tabel direktur hanya di kartunya', async () => {
@@ -155,7 +169,7 @@ describe('HomeView — keluarga admin', () => {
 
     expect(wrapper.find('[data-testid="beranda-admin"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="beranda-pegawai"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="home-role"]').text()).toContain(`${role} — `)
+    expect(wrapper.get('[data-testid="home-role"]').text()).toBe(ROLE_LABELS[role])
   })
 
   it('mode donut: donut komposisi (jenis pegawai) + tile status hari ini saja', async () => {
@@ -347,6 +361,8 @@ describe('HomeView — kelengkapan data pegawai', () => {
     })
     setActivePinia(createPinia())
     useAuthStore().user = { username: 'uji', user_level: Role.PEGAWAI, nip: '199001012020011001' } as User
+    // MAKE-104: tanpa ini router memanggil auth/me sungguhan dan galatnya bisa muncul setelah test selesai.
+    useAuthStore().status = 'authenticated'
     const wrapper = mount(HomeView, { global: { plugins: [router], stubs: { RedesignShell: { template: '<div><slot /></div>' } } } })
     await flushPromises()
 
@@ -381,7 +397,7 @@ describe('HomeView — keluarga pegawai & galat', () => {
     const wrapper = await mountAs(Role.SUPER_ADMIN)
 
     expect(wrapper.get('[role="alert"]').text()).toBe('Server sedang bermasalah.')
-    expect(wrapper.get('[data-testid="home-role"]').text()).toContain('1 — ')
+    expect(wrapper.get('[data-testid="home-role"]').text()).toBe('Super Admin')
     expect(wrapper.find('[data-testid="beranda-admin"]').exists()).toBe(false)
   })
 })
@@ -393,7 +409,7 @@ describe('HomeView — konten Jalur A digerbang fase (ACTIVE_PHASE 6 < FASE_KONT
     vi.mocked(berandaService.ringkasan).mockResolvedValue(role === Role.SUPER_ADMIN ? admin('donut') : pegawai([]))
     vi.mocked(kontenService.bannerAktif).mockResolvedValue([gambar('b1')])
     vi.mocked(kontenService.popupAktif).mockResolvedValue([gambar('p1')])
-    vi.mocked(kontenService.beritaTerbaru).mockResolvedValue([{ id: '7', judul: 'Berita Uji', ringkasan: '', kategori: '', tanggal: null, foto_url: null }])
+    vi.mocked(kontenService.beritaTerbaru).mockResolvedValue([{ id: '7', judul: 'Berita Uji', ringkasan: '', kategori: '', penulis: '', tanggal: null, foto_url: null }])
     const wrapper = await mountAs(role)
 
     expect(wrapper.find('[data-testid="konten-banner"]').exists()).toBe(false)

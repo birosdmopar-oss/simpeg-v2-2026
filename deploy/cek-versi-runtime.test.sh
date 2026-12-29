@@ -40,7 +40,7 @@ harap 1 php 8.4.30-rc2
 harap 1 php 8.3.36beta1
 harap 1 php 8.4.28-alpha
 harap 1 node v24.22.1-pre
-harap 1 node v26.12.1-nightly20261101abc
+harap 1 node v26.15.1-nightly20261216abc
 harap 1 node v24.23.0-RC.1
 harap 0 php 8.4.28-2+deb12u1
 # Node aman
@@ -48,8 +48,8 @@ harap 0 node v24.22.1
 harap 0 node 24.30.0
 harap 0 node v22.23.4
 harap 0 node 22.24.0
-harap 0 node v26.12.1
-harap 0 node v26.13.1
+harap 0 node v26.15.1
+harap 0 node 26.16.0
 # Node rentan / seri di luar daftar
 harap 1 node v24.22.0
 harap 1 node v24.10.0
@@ -57,6 +57,10 @@ harap 1 node v22.23.3
 harap 1 node v20.19.0
 harap 1 node v25.0.0
 harap 1 node v26.12.0
+# CR-335: 26.x <= 26.15.0 rentan CVE-2026-143945 (ISSUE-055)
+harap 1 node v26.12.1
+harap 1 node v26.13.1
+harap 1 node v26.15.0
 harap 1 node v27.0.0
 harap 1 node v23.11.0
 # Argumen salah

@@ -309,3 +309,17 @@ describe('MasterFormDialog — pilihan LAIN-LAIN kantor (CR-010)', () => {
     wrapper.unmount()
   })
 })
+
+it('CR-377 (O-55): semua turunan kosong seketika, sebelum pilihan barunya termuat', async () => {
+  const w = mountKantor({ id_kantor: 2, nama_kantor: 'Kantor', id_provinsi: '31', id_kabupaten: '3171', id_kecamatan: '3171010', id_kelurahan: '3171010001', status: '1' })
+  await flushPromises()
+  expect(select('id_kelurahan').value).toBe('3171010001')
+  vi.mocked(masterService.options).mockReturnValue(new Promise(() => {}))
+  await choose('id_provinsi', '')
+  await choose('id_provinsi', '31')
+  expect(LEVELS.slice(1).map((n) => select(n).value)).toEqual(['', '', ''])
+  await submitForm()
+  await new Promise((r) => setTimeout(r, 30))
+  expect(masterService.update).not.toHaveBeenCalled()
+  w.unmount()
+})

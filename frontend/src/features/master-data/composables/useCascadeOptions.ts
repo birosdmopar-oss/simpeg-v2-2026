@@ -17,28 +17,38 @@ export interface CascadeLevel {
 
 export function useCascadeOptions(chain: Ref<MasterMeta[]>) {
   const levels = ref<CascadeLevel[]>([])
+  /** Nomor permintaan terakhir per level (CR-365): jawaban yang bukan permintaan terakhir diabaikan. */
+  const tokens: number[] = []
+  let pembangunan = 0
 
   async function loadLevel(index: number): Promise<void> {
     const level = levels.value[index]
     if (!level) return
+    const token = (tokens[index] = (tokens[index] ?? 0) + 1)
     const parentValue = index === 0 ? null : (levels.value[index - 1]?.value ?? '')
     if (index > 0 && !parentValue) {
       level.options = []
+      level.loading = false
       return
     }
     level.loading = true
     try {
-      level.options = await masterService.options(level.meta.key, parentValue)
+      const options = await masterService.options(level.meta.key, parentValue)
+      if (token === tokens[index]) level.options = options
+    } catch (err) {
+      if (token === tokens[index]) throw err
     } finally {
-      level.loading = false
+      if (token === tokens[index]) level.loading = false
     }
   }
 
   /** Bangun ulang level dari chain; `path` = nilai terpilih per level (akar → induk langsung). */
   async function init(path: string[] = []): Promise<void> {
+    const ini = ++pembangunan
     levels.value = chain.value.map((meta, i) => ({ meta, options: [], value: path[i] ?? '', loading: false }))
     for (let i = 0; i < levels.value.length; i++) {
       await loadLevel(i)
+      if (ini !== pembangunan) return
     }
   }
 
@@ -52,6 +62,8 @@ export function useCascadeOptions(chain: Ref<MasterMeta[]>) {
       if (next) {
         next.value = ''
         next.options = []
+        next.loading = false
+        tokens[i] = (tokens[i] ?? 0) + 1
       }
     }
     if (index + 1 < levels.value.length) await loadLevel(index + 1)

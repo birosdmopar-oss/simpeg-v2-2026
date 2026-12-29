@@ -160,7 +160,8 @@ final class StatistikCacheParitasTest extends DatabaseTestCase
         $nip                  = $this->nipSintetis();
         $model->withActor($aktor, static fn () => $model->insert(['nip' => $nip, 'nama' => 'Pegawai Baru', 'tgl_lahir' => '1990-01-01', 'jenis_kelamin' => 1, 'status' => 1]));
 
-        $this->assertSame(['dashboard_stat_*'], $this->spy->polaHapus, 'afterInsert → satu kali invalidateMatching(dashboard_stat_*)');
+        // CR-326: insert → keempat domain, masing-masing awalan sendiri (statistik tetap `dashboard_stat_*`).
+        $this->assertSame(['dashboard_stat_*', 'beranda_ultah_*', 'struktur_bagan_*', 'dokumen_populasi_*'], $this->spy->polaHapus, 'afterInsert → keempat domain');
         $this->assertNull($this->cacheUji->get('dashboard_stat_unit-kerja_kementerian_0_all'));
         $this->assertNull($this->cacheUji->get('dashboard_stat_jenis-kelamin_satker_' . $this->satker['A1'] . '_s' . $this->satker['A1']), 'segmen Admin Satker ikut terhapus');
         $this->assertSame(['x' => 1], $this->cacheUji->get('dashboard_lain'), 'kunci di luar pola tetap');
@@ -168,8 +169,10 @@ final class StatistikCacheParitasTest extends DatabaseTestCase
 
         $this->spy->polaHapus = [];
         $model->withActor($aktor, static fn () => $model->update($nip, ['nama' => 'Pegawai Ubah']));
+        $this->assertSame(['beranda_ultah_*', 'struktur_bagan_*', 'dokumen_populasi_*'], $this->spy->polaHapus, 'CR-326 afterUpdate `nama`: Statistik tidak membaca nama → tidak dibuang');
+        $this->spy->polaHapus = [];
         $model->withActor($aktor, static fn () => $model->delete($nip));
-        $this->assertSame(['dashboard_stat_*', 'dashboard_stat_*'], $this->spy->polaHapus, 'afterUpdate dan afterDelete');
+        $this->assertSame(['dashboard_stat_*', 'beranda_ultah_*', 'struktur_bagan_*', 'dokumen_populasi_*'], $this->spy->polaHapus, 'afterDelete → keempat domain');
 
         // perilaku sekarang (dikunci CR-164): tulis tabel `pegawai` lewat query builder (bukan model) TIDAK invalidasi.
         $this->svc()->statistik($super, StatistikService::UNIT_KERJA, []);
@@ -179,28 +182,19 @@ final class StatistikCacheParitasTest extends DatabaseTestCase
         $this->assertTrue($this->svc()->statistik($super, StatistikService::UNIT_KERJA, [])['cache']['hit']);
     }
 
-    public function testInvalidasiDariEventRiwayatSemuaPayload(): void
+    /**
+     * CR-326: event riwayat (payload apa pun) tidak lagi membuang cache statistik — pemicunya `SnapshotSync::sinkronkan()`.
+     */
+    public function testEventRiwayatTidakLagiMembuangCache(): void
     {
-        $ada = array_filter(Events::listeners(RiwayatEngine::EVENT_NOTIFIKASI), static fn ($l): bool => $l === [StatistikCache::class, 'invalidasiDariEvent']);
-
-        if ($ada === []) {
-            Events::on(RiwayatEngine::EVENT_NOTIFIKASI, [StatistikCache::class, 'invalidasiDariEvent']);
-        }
-
         $super = $this->auth(Role::SUPER_ADMIN);
         $this->svc()->statistik($super, StatistikService::USIA, []);
         $this->assertTrue($this->svc()->statistik($super, StatistikService::USIA, [])['cache']['hit']);
 
         $this->spy->polaHapus = [];
-        Events::trigger(RiwayatEngine::EVENT_NOTIFIKASI, []);
-        $this->assertSame(['dashboard_stat_*'], $this->spy->polaHapus, 'payload kosong tetap memicu');
-        $this->assertFalse($this->svc()->statistik($super, StatistikService::USIA, [])['cache']['hit']);
-
-        // Pemanggilan langsung listener (tanpa argumen) juga menghapus.
-        $this->spy->polaHapus = [];
-        StatistikCache::invalidasiDariEvent();
-        $this->assertSame(['dashboard_stat_*'], $this->spy->polaHapus);
-        $this->assertFalse($this->svc()->statistik($super, StatistikService::USIA, [])['cache']['hit']);
+        Events::trigger(RiwayatEngine::EVENT_NOTIFIKASI, ['tipe' => RiwayatEngine::NOTIF_DIPROSES, 'jenis' => 'kp', 'nip' => '-', 'id' => 1, 'status' => 1]);
+        $this->assertSame([], $this->spy->polaHapus);
+        $this->assertTrue($this->svc()->statistik($super, StatistikService::USIA, [])['cache']['hit']);
     }
 
     public function testCacheGagalDiGetDihitungLangsungTanpa500(): void

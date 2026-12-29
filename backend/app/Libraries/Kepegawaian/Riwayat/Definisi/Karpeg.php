@@ -120,7 +120,7 @@ final class Karpeg extends RiwayatDefinisi
         $aturan = [];
 
         foreach (array_keys(self::BERKAS) as $kolom) {
-            $aturan[$kolom] = new AturanLampiran(0, $kolom !== self::SURAT_HILANG, 5, self::EKSTENSI);
+            $aturan[$kolom] = AturanLampiran::global(0, $kolom !== self::SURAT_HILANG, self::EKSTENSI);
         }
 
         return $aturan;

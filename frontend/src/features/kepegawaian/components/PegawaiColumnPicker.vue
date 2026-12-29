@@ -111,7 +111,7 @@ function terapkan(next: Set<string>): void {
             @update:model-value="toggleAll"
           />
 
-          <p class="mb-2 mt-4 text-overline uppercase text-slate-400">
+          <p class="mb-2 mt-4 text-overline uppercase text-v5-text-muted">
             {{ searching ? 'Hasil pencarian ditemukan' : 'Daftar kolom' }}
           </p>
 
@@ -121,7 +121,7 @@ function terapkan(next: Set<string>): void {
 
           <div v-else>
             <section v-for="group in groups" :key="group.letter" class="mb-3">
-              <p class="mb-1 text-overline text-slate-400">{{ group.letter }}</p>
+              <p class="mb-1 text-overline text-v5-text-muted">{{ group.letter }}</p>
               <ul class="space-y-2">
                 <li v-for="column in group.columns" :key="column.key">
                   <UiCheckbox

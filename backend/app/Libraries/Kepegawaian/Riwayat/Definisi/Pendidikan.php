@@ -171,9 +171,9 @@ final class Pendidikan extends RiwayatDefinisi
     public function lampiran(): array
     {
         return [
-            new AturanLampiran(self::LAMPIRAN_IJAZAH, true, 5, self::EKSTENSI),
-            new AturanLampiran(self::LAMPIRAN_PENCANTUMAN_GELAR, false, 5, self::EKSTENSI),
-            new AturanLampiran(self::LAMPIRAN_TRANSKRIP_NILAI, false, 5, self::EKSTENSI),
+            AturanLampiran::global(self::LAMPIRAN_IJAZAH, true, self::EKSTENSI),
+            AturanLampiran::global(self::LAMPIRAN_PENCANTUMAN_GELAR, false, self::EKSTENSI),
+            AturanLampiran::global(self::LAMPIRAN_TRANSKRIP_NILAI, false, self::EKSTENSI),
         ];
     }
 

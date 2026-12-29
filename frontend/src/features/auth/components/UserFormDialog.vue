@@ -2,11 +2,11 @@
 /**
  * Form tambah/edit akun (A-12) — Radix Vue Dialog + VeeValidate/Zod. Error 422 backend dipetakan ke field.
  *
- * Akun non-pegawai (DBV-010/CR-013): NIP wajib untuk role Pegawai/PTT/PPPK, opsional untuk role lain; akun tanpa NIP
+ * Akun non-pegawai (DBV-010/CR-013): NIP wajib untuk role Pegawai/PPPK, opsional untuk role lain; akun tanpa NIP
  * wajib nama dan username. Saat edit, NIP yang sudah ada tampil read-only (ganti NIP = fitur B-06); akun tanpa NIP bisa
  * ditautkan ke pegawai dengan mengisi NIP.
  *
- * Admin Satker (legacy L_user): pilihan role hanya Pegawai/PTT/PPPK (ditambah role akun yang sedang diedit agar tetap
+ * Admin Satker (legacy L_user): pilihan role hanya Pegawai/PPPK (ditambah role akun yang sedang diedit agar tetap
  * tampil), dan role akunnya sendiri tidak bisa diubah. Backend UserService tetap penentu akhir (403).
  *
  * CR-197 (V5): kerangka UiFormDialog (640, judul + ×, footer Batal abu + Simpan navy) dengan field `layout="inline"`
@@ -21,11 +21,15 @@ import { computed, ref, useId, watch } from 'vue'
 import { isApiError } from '@/lib/axios'
 import FormField from '@/shared/components/FormField.vue'
 import { FORM_INLINE_ALERT_CLASS, FORM_INLINE_CLASS } from '@/shared/components/formLayout'
+import { fokusGalat, RINGKASAN_GALAT } from '@/shared/composables/useGalatForm'
 import UiButton from '@/shared/ui/UiButton.vue'
 import UiFormDialog from '@/shared/ui/UiFormDialog.vue'
 
+import { masterService } from '@/features/master-data/services/master.service'
+import type { MasterOption } from '@/features/master-data/types'
+
 import { PASSWORD_POLICY_HINT } from '../schemas/password.schema'
-import { KODE_UNIT_SATKER_MAX, makeUserUpdateSchema, userCreateSchema } from '../schemas/user.schema'
+import { makeUserUpdateSchema, userCreateSchema } from '../schemas/user.schema'
 import { usersService } from '../services/users.service'
 import { useAuthStore } from '../stores/auth.store'
 import { ACCOUNT_EMAIL_MAX, ACCOUNT_NAME_MAX, NIP_MAX_DIGITS, Role, ROLE_LABELS, type RoleCode, UL_PEGAWAI, type User, type UserUpdatePayload, USERNAME_MAX } from '../types'
@@ -44,12 +48,14 @@ const formError = ref('')
 
 const roleOptions = computed(() =>
   (Object.keys(ROLE_LABELS).map(Number) as RoleCode[])
-    // Admin Satker hanya boleh membuat/memberi role Pegawai/PTT/PPPK (aturan backend UserService, legacy L_user).
+    // Admin Satker hanya boleh membuat/memberi role Pegawai/PPPK (aturan backend UserService, legacy L_user).
+    // CR-405: PTT tidak ditawarkan lagi; hanya tampil sebagai role sekarang pada akun PTT lama.
     .filter(
       (code) =>
-        auth.role === Role.SUPER_ADMIN || (UL_PEGAWAI as readonly number[]).includes(code) || code === props.user?.user_level,
+        code === props.user?.user_level ||
+        (code !== Role.PTT && (auth.role === Role.SUPER_ADMIN || (UL_PEGAWAI as readonly number[]).includes(code))),
     )
-    .map((code) => ({ value: code, label: `${code} — ${ROLE_LABELS[code]}` })),
+    .map((code) => ({ value: code, label: ROLE_LABELS[code] })),
 )
 
 /** Admin Satker mengedit akunnya sendiri: role dikunci (backend menolak perubahan role akun sendiri). */
@@ -94,7 +100,7 @@ const nipRequired = computed(() => (UL_PEGAWAI as readonly number[]).includes(Nu
 /** Akun (hasil akhir) tanpa NIP → nama dan username wajib. */
 const withoutNip = computed(() => existingNip.value === null && (formValues.nip ?? '').trim() === '')
 
-const nipHint = `Wajib untuk Pegawai/PTT/PPPK; opsional untuk role lain. Angka, maks. ${NIP_MAX_DIGITS} digit (NIK 16 digit diterima).`
+const nipHint = `Wajib untuk Pegawai/PPPK; opsional untuk role lain. Angka, maks. ${NIP_MAX_DIGITS} digit (NIK 16 digit diterima).`
 
 watch(
   () => [props.open, props.user] as const,
@@ -130,10 +136,49 @@ watch(
   { immediate: true },
 )
 
+const unit = ref<MasterOption[]>([])
+const satker = ref<MasterOption[]>([])
+const galatOpsi = ref('')
+
+async function muatOpsi(): Promise<void> {
+  if (unit.value.length > 0) return
+  galatOpsi.value = ''
+  try {
+    ;[unit.value, satker.value] = await Promise.all([masterService.options('unit'), masterService.options('satker')])
+  } catch {
+    galatOpsi.value = 'Pilihan unit dan satker gagal dimuat. Tutup lalu buka lagi formulir ini.'
+  }
+}
+watch(() => props.open, (open) => open && void muatOpsi(), { immediate: true })
+
+/** Kode akun yang tidak ada di daftar aktif tetap tampil supaya tidak hilang saat akun disimpan. */
+function opsi(daftar: MasterOption[], nilai: string | undefined): { value: string; label: string }[] {
+  const hasil = daftar.map((o) => ({ value: String(o.id), label: o.nama }))
+  if (!nilai || hasil.some((o) => o.value === nilai)) return hasil
+  // CR-377: satker yang sudah pindah unit tetap tampil dengan namanya.
+  const nama = daftar === unit.value ? undefined : satker.value.find((o) => String(o.id) === nilai)?.nama
+  return [...hasil, { value: nilai, label: nama ?? `Kode ${nilai}` }]
+}
+const opsiUnit = computed(() => opsi(unit.value, id_unit.value))
+const opsiSatker = computed(() => opsi(satker.value.filter((s) => !id_unit.value || String(s.parent) === id_unit.value), id_satker.value))
+
+/** Satker yang bukan milik unit baru dikosongkan (hanya saat pengguna mengganti Unit). */
+function gantiUnit(nilai: unknown): void {
+  const baru = nilai === null || nilai === undefined ? '' : String(nilai)
+  id_unit.value = baru
+  const s = satker.value.find((o) => String(o.id) === id_satker.value)
+  if (baru && s && String(s.parent) !== baru && auth.role !== Role.ADMIN_SATKER) id_satker.value = ''
+}
+
 function trimmedOrNull(value: string | undefined): string | null {
   const trimmed = (value ?? '').trim()
   return trimmed === '' ? null : trimmed
 }
+
+/** CR-389 (U-25): banner ringkas ikut hilang setelah isian bertanda terakhir dibetulkan. */
+watch(errors, (e) => {
+  if (Object.keys(e).length === 0 && RINGKASAN_GALAT.includes(formError.value)) formError.value = ''
+})
 
 const onSubmit = handleSubmit(async (values) => {
   submitting.value = true
@@ -181,10 +226,12 @@ const onSubmit = handleSubmit(async (values) => {
     } else {
       formError.value = 'Terjadi kesalahan. Silakan coba lagi.'
     }
+    // CR-394: gulir/fokus SESUDAH galat server dipasang; bila dipanggil lebih dulu, ia berjalan sebelum galat dirender.
+    void fokusGalat()
   } finally {
     submitting.value = false
   }
-})
+}, () => void fokusGalat())
 </script>
 
 <template>
@@ -264,17 +311,20 @@ const onSubmit = handleSubmit(async (values) => {
         layout="inline"
         autocomplete="new-password"
         :required="!isEdit"
-        :hint="isEdit ? `Kosongkan jika tidak diganti. ${PASSWORD_POLICY_HINT} Mengganti password mencabut seluruh sesi akun.` : PASSWORD_POLICY_HINT"
+        :hint="isEdit ? `Kosongkan jika tidak diganti. ${PASSWORD_POLICY_HINT} Setelah diganti, sesi akun yang masih terbuka berakhir paling lama 60 menit.` : PASSWORD_POLICY_HINT"
         :error="errors.password"
       />
-      <FormField v-model="id_unit" name="id_unit" label="Unit" layout="inline" placeholder="mis. U01" :max-chars="KODE_UNIT_SATKER_MAX" :error="errors.id_unit" />
+      <!-- CR-357 (U-16): Unit dan Satker dipilih dari master, bukan mengetik kode; pilihan Satker mengikuti Unit. -->
+      <FormField :model-value="id_unit" name="id_unit" label="Unit" type="select" layout="inline" placeholder="Pilih unit" allow-empty :options="opsiUnit" @update:model-value="gantiUnit" :disabled="auth.role === Role.ADMIN_SATKER" :hint="galatOpsi || (auth.role === Role.ADMIN_SATKER ? 'Admin Satker tidak dapat mengubah unit akun.' : '')" :error="errors.id_unit" />
       <FormField
         v-model="id_satker"
         name="id_satker"
         label="Satker"
-        :max-chars="KODE_UNIT_SATKER_MAX"
+        type="select"
         layout="inline"
-        placeholder="mis. S01"
+        placeholder="Pilih satker"
+        allow-empty
+        :options="opsiSatker"
         :disabled="auth.role === Role.ADMIN_SATKER"
         :hint="auth.role === Role.ADMIN_SATKER ? 'Admin Satker hanya dapat mengelola satkernya sendiri.' : ''"
         :error="errors.id_satker"
@@ -293,8 +343,8 @@ const onSubmit = handleSubmit(async (values) => {
       />
     </form>
 
-    <template #footer>
-      <UiButton variant="secondary" data-testid="user-form-cancel" @click="emit('update:open', false)">Batal</UiButton>
+    <template #footer="{ tutup: mintaTutup }">
+      <UiButton variant="secondary" data-testid="user-form-cancel" @click="mintaTutup">Batal</UiButton>
       <UiButton type="submit" :form="formId" :loading="submitting" :disabled="submitting" data-testid="user-form-submit">
         {{ submitting ? 'Menyimpan...' : 'Simpan' }}
       </UiButton>

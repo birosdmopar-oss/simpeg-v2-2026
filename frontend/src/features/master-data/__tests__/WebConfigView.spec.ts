@@ -12,11 +12,14 @@ vi.mock('../services/webConfig.service', () => ({
   webConfigService: { list: vi.fn(), get: vi.fn(), save: vi.fn(), remove: vi.fn() },
 }))
 
+vi.mock('../services/master.service', () => ({ masterService: { options: vi.fn() } }))
+
 import { Role } from '@/features/auth/types'
 import router from '@/router'
 import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/rowActionsMenu.helpers'
 import { useToast } from '@/shared/ui'
 
+import { masterService } from '../services/master.service'
 import { webConfigService } from '../services/webConfig.service'
 import WebConfigView from '../views/WebConfigView.vue'
 import type { WebConfigItem } from '../webConfig.types'
@@ -101,6 +104,21 @@ describe('WebConfigView', () => {
     expect((await rowMenuActions(wrapper, 'web-config-actions-TL1-PSW1')).map((a) => a.key)).toEqual(['edit'])
     expect((await rowMenuActions(wrapper, 'web-config-actions-key_lama')).map((a) => a.key)).toEqual(['delete'])
     expect(wrapper.get('[data-testid="web-config-actions-TK"]').attributes('aria-label')).toBe('Aksi untuk TK')
+    wrapper.unmount()
+  })
+
+  it('CR-365: key id_ref dipilih lewat nama; ID tersimpan yang tidak aktif ditandai', async () => {
+    vi.mocked(webConfigService.list).mockResolvedValue([
+      item({ config_name: 'id_unit_kepegawaian', label: 'Unit Kepegawaian', id_web_config: 5, config_value: '99', effective: '99', is_default: false, type: 'id_ref', constraints: { ref: 'unit' } }),
+    ])
+    vi.mocked(masterService.options).mockResolvedValue([{ id: '8', nama: 'Sekretariat', parent: null }])
+    const wrapper = await mountView()
+    await selectRowAction(wrapper, 'web-config-actions-id_unit_kepegawaian', 'edit')
+    await flushPromises()
+    expect(masterService.options).toHaveBeenCalledWith('unit')
+    const pilihan = [...document.body.querySelectorAll('[role="dialog"] select option')].map((o) => o.textContent?.trim())
+    expect(pilihan).toContain('Sekretariat (8)')
+    expect(pilihan).toContain('ID 99 — tidak aktif atau tidak ditemukan')
     wrapper.unmount()
   })
 
@@ -267,5 +285,30 @@ describe('WebConfigView — kolom Aksi sticky di layar sempit (ISSUE-029 / CR-05
     await flushPromises()
     expect(header().classes()).not.toContain('shadow-sticky-end')
     wrapper.unmount()
+  })
+})
+
+describe('WebConfigView — kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  it('selama daftar tertunda tidak ada teks kosong; sesudah respons kosong ada (CR-267)', async () => {
+    let selesai!: (v: WebConfigItem[]) => void
+    vi.mocked(webConfigService.list).mockReset().mockReturnValue(new Promise((r) => (selesai = r)))
+    setActivePinia(createPinia())
+    const w = mount(WebConfigView, { attachTo: document.body })
+    expect(w.find('[data-testid="web-config-empty"]').exists()).toBe(false)
+    await flushPromises()
+    expect(w.find('[data-testid="web-config-empty"]').exists()).toBe(false)
+    selesai([])
+    await flushPromises()
+    expect(w.find('[data-testid="web-config-empty"]').exists()).toBe(true)
+    w.unmount()
+  })
+
+  it('galat muat tidak menampilkan teks kosong (CR-267)', async () => {
+    vi.mocked(webConfigService.list).mockReset().mockRejectedValue(new Error('x'))
+    setActivePinia(createPinia())
+    const w = mount(WebConfigView, { attachTo: document.body })
+    await flushPromises()
+    expect(w.find('[data-testid="web-config-empty"]').exists()).toBe(false)
+    w.unmount()
   })
 })

@@ -70,8 +70,10 @@ describe('Detail berita — lampiran', () => {
     const tab = { location: { href: '' }, close: vi.fn() }
     vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window)
     portal.lampiranBlob.mockResolvedValue(new Blob(['x']))
-    const w = await pasangDetail({ nama: 'lampiran-berita-7.pdf', tipe: 'application/pdf', url: '/konten/berita/7/lampiran' })
+    const w = await pasangDetail({ nama: 'lampiran-berita-7.pdf', tipe: 'application/pdf', url: '/konten/berita/7/lampiran', ukuran: 245760 })
 
+    // CR-398: kartu lampiran menampilkan nama dan ukuran berkas.
+    expect(w.get('[data-testid="berita-lampiran"]').text()).toMatch(/lampiran-berita-7\.pdf[\s\S]*Lampiran  ·  240 KB/)
     await w.get('[data-testid="berita-lihat-lampiran"]').trigger('click')
     await flushPromises()
 
@@ -97,7 +99,7 @@ describe('Detail berita — lampiran', () => {
 })
 
 describe('beritaKelolaService — multipart', () => {
-  const form = { judul: ' Judul ', id_kategori: '3', isi: '<p>x</p>', publish_at: '2026-11-01', publish_jam: '08:30', target: 'sat_5' }
+  const form = { judul: ' Judul ', id_kategori: '3', isi: '<p>x</p>', publish_at: '2026-11-01', publish_jam: '08:30', target: 'sat_5', keterangan_gambar: ' Gunung Bromo ' }
 
   it('create mengirim FormData dengan jam terbit dan lampiran', async () => {
     post.mockResolvedValue({ data: { id: 1, judul: 'Judul', status: 1 } })
@@ -110,6 +112,7 @@ describe('beritaKelolaService — multipart', () => {
     expect(body.get('judul')).toBe('Judul')
     expect(body.get('publish_at')).toBe('2026-11-01 08:30')
     expect(body.get('target')).toBe('sat_5')
+    expect(body.get('keterangan_gambar')).toBe('Gunung Bromo')
     expect((body.get('lampiran') as File).name).toBe('l.pdf')
   })
 
@@ -120,6 +123,17 @@ describe('beritaKelolaService — multipart', () => {
 
     const [url, body] = post.mock.calls[0] as [string, FormData]
     expect(url).toBe('/konten/berita/9')
+    expect(body.has('lampiran')).toBe(false)
+    expect(body.has('gambar')).toBe(false)
+  })
+
+  it('CR-392: gambar dikirim sebagai berkas terpisah dari lampiran', async () => {
+    post.mockResolvedValue({ data: { id: 1, judul: 'Judul', status: 1 } })
+
+    await beritaKelolaService.create(form, null, new File(['x'], 'g.png', { type: 'image/png' }))
+
+    const [, body] = post.mock.calls[0] as [string, FormData]
+    expect((body.get('gambar') as File).name).toBe('g.png')
     expect(body.has('lampiran')).toBe(false)
   })
 })

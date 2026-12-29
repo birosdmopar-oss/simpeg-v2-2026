@@ -68,7 +68,7 @@ export const layananRoutes: RouteRecordRaw[] = [
     meta: { roles: TB_ROLES, title: 'Detail Tugas Belajar' },
   },
   {
-    // Izin Belajar (C-08): daftar + detail; role 1, 2, 3, 7 (role 6 → 403).
+    // Izin Belajar (C-08): daftar + detail; role 1, 2, 7 (CR-404: tanpa menu).
     path: '/layanan/ib',
     name: LAYANAN_ROUTE.IB,
     component: () => import('./views/IbPage.vue'),
@@ -86,6 +86,11 @@ export const layananRoutes: RouteRecordRaw[] = [
     name: LAYANAN_ROUTE.PMK,
     component: () => import('./views/PmkPage.vue'),
     meta: { roles: PMK_ROLES, title: 'PMK' },
+  },
+  {
+    // CR-362: alamat notifikasi PMK lama yang sudah tersimpan.
+    path: '/layanan/pmk/:id(\\d+)',
+    redirect: (to) => ({ name: LAYANAN_ROUTE.PMK_DETAIL, params: { id: to.params.id } }),
   },
   {
     path: '/layanan/pmk/pengajuan/:id(\\d+)',

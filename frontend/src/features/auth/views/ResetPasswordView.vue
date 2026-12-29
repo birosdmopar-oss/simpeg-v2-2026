@@ -131,8 +131,8 @@ const onSubmit = handleSubmit(async (values) => {
           <FormField
             v-model="token"
             name="token"
-            label="Token reset"
-            placeholder="Tempel token dari tautan reset"
+            label="Kode reset"
+            placeholder="Tempel kode dari tautan reset"
             autocomplete="off"
             required
             appearance="v5"

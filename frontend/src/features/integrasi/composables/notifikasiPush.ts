@@ -39,8 +39,36 @@ export const BATAS_LEPAS_MS = 3000
 type Messaging = import('@firebase/messaging').Messaging
 
 let tokenAktif: string | null = null
+/** CR-310: token yang sudah berhasil dikirim ke server pada sesi ini — tidak dikirim ulang selama tidak berubah. */
+let tokenTerkirim: string | null = null
 let messagingAktif: Messaging | null = null
 let pendaftaran: Promise<boolean> | null = null
+
+/** Jeda dan jumlah percobaan {@link pulihkanTokenPush}. */
+const JEDA_PULIH_MS = 60_000
+const MAKS_PULIH = 5
+let putaranPulih = 0
+let pewaktuPulih: ReturnType<typeof setTimeout> | undefined
+
+/** Percobaan ulang dihentikan begitu token dilepas, supaya perangkat tidak terdaftar lagi di tengah Keluar. */
+function batalkanPulih(): void {
+  putaranPulih++
+  clearTimeout(pewaktuPulih)
+}
+
+/**
+ * CR-379: Keluar gagal sesudah token dilepas → daftarkan lagi. Server yang sedang galat biasanya juga menolak pendaftaran,
+ * jadi dicoba lagi tiap menit (paling banyak {@link MAKS_PULIH} kali) selama pengguna masih masuk.
+ */
+export async function pulihkanTokenPush(masihMasuk: () => boolean, sisa = MAKS_PULIH): Promise<void> {
+  const putaran = putaranPulih
+  if ((await daftarkanTokenPush()) || sisa <= 1 || izinNotifikasi() !== 'granted') return
+  if (putaran !== putaranPulih) return
+  clearTimeout(pewaktuPulih)
+  pewaktuPulih = setTimeout(() => {
+    if (masihMasuk()) void pulihkanTokenPush(masihMasuk, sisa - 1)
+  }, JEDA_PULIH_MS)
+}
 
 /** Selesai dalam `ms` atau berhenti menunggu (hasil `undefined`); galat ditelan. */
 async function denganBatas<T>(kerja: Promise<T>, ms: number): Promise<T | undefined> {
@@ -111,6 +139,8 @@ export function daftarkanTokenPush(): Promise<boolean> {
   const konfigurasi = konfigurasiFirebase()
 
   if (konfigurasi === null || izinNotifikasi() !== 'granted') return Promise.resolve(false)
+  // CR-310: pendaftaran yang sedang berjalan dipakai bersama, bukan dimulai dua kali.
+  if (pendaftaran !== null) return pendaftaran
 
   const kerja = (async (): Promise<boolean> => {
     try {
@@ -118,7 +148,10 @@ export function daftarkanTokenPush(): Promise<boolean> {
       if (!token) return false
       // Token dicatat sebelum POST supaya Keluar di tengah pendaftaran tetap melepasnya.
       tokenAktif = token
+      // CR-310: token yang sama sudah tercatat di server pada sesi ini → tanpa POST ulang.
+      if (token === tokenTerkirim) return true
       await fcmTokenService.daftar(token)
+      tokenTerkirim = token
       return true
     } catch {
       console.warn('[notifikasi-push] pendaftaran token push gagal; aplikasi tetap berjalan.')
@@ -151,10 +184,12 @@ export async function aktifkanNotifikasiPush(): Promise<IzinNotifikasi> {
 
 /** Lepas token perangkat ini dari akun (dipanggil saat Keluar, sebelum sesi diakhiri). Gagal/lambat → diabaikan. */
 export async function lepasTokenPush(): Promise<void> {
+  batalkanPulih()
   if (pendaftaran !== null) await denganBatas(pendaftaran, BATAS_LEPAS_MS)
 
   const token = tokenAktif
   tokenAktif = null
+  tokenTerkirim = null
 
   // Gagal/timeout: token server tetap tercatat untuk akun ini sampai dilepas lagi atau dibuang karena tidak sah di FCM;
   // token di klien tetap dihapus sehingga perangkat tidak menerima push lagi.
@@ -164,9 +199,11 @@ export async function lepasTokenPush(): Promise<void> {
 
 /** Hapus token FCM di klien (`deleteToken`) — saat Keluar dan saat sesi berakhir (refresh gagal). Gagal → diabaikan. */
 export async function hapusTokenPushLokal(): Promise<void> {
+  batalkanPulih()
   const messaging = messagingAktif
   messagingAktif = null
   tokenAktif = null
+  tokenTerkirim = null
 
   if (messaging === null) return
 
@@ -195,7 +232,9 @@ export function tandaiDitunda(): void {
 
 /** Untuk test. */
 export function _resetNotifikasiPush(): void {
+  batalkanPulih()
   tokenAktif = null
+  tokenTerkirim = null
   messagingAktif = null
   pendaftaran = null
 }

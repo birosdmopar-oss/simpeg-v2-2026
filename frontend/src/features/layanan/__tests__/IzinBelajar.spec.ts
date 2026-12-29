@@ -111,14 +111,14 @@ beforeEach(() => {
 describe('(a) meta route roles TB dan IB', () => {
   const roles = (name: string) => layananRoutes.find((r) => r.name === name)?.meta?.roles as readonly number[]
 
-  it('IB: role 1, 2, 3, 7 diizinkan; role 6 (PTT) tidak', () => {
-    expect(roles(LAYANAN_ROUTE.IB)).toEqual([Role.SUPER_ADMIN, Role.PEGAWAI, Role.ADMIN_SATKER, Role.PPPK])
+  it('IB: role 1, 2, 7 diizinkan; Admin Satker dan PTT tidak (CR-404)', () => {
+    expect(roles(LAYANAN_ROUTE.IB)).toEqual([Role.SUPER_ADMIN, Role.PEGAWAI, Role.PPPK])
     expect(roles(LAYANAN_ROUTE.IB)).not.toContain(Role.PTT)
     expect(roles(LAYANAN_ROUTE.IB_DETAIL)).toEqual(IB_ROLES)
   })
 
-  it('TB: role 1, 2, 3, 6 diizinkan; role 7 (PPPK) tidak', () => {
-    expect(roles(LAYANAN_ROUTE.TB)).toEqual([Role.SUPER_ADMIN, Role.PEGAWAI, Role.ADMIN_SATKER, Role.PTT])
+  it('TB: role 1, 2 saja (CR-404)', () => {
+    expect(roles(LAYANAN_ROUTE.TB)).toEqual([Role.SUPER_ADMIN, Role.PEGAWAI])
     expect(roles(LAYANAN_ROUTE.TB)).not.toContain(Role.PPPK)
     expect(roles(LAYANAN_ROUTE.TB_DETAIL)).toEqual(TB_ROLES)
   })
@@ -162,6 +162,17 @@ describe('(c) berkas IB wajib untuk semua role, sumber server', () => {
     await flushPromises()
 
     expect(document.body.textContent).toContain('Wajib diunggah.')
+  })
+
+  it('Super Admin memilih pegawai lewat pencarian; pegawai sendiri tidak', async () => {
+    for (const [role, ada] of [[Role.SUPER_ADMIN, true], [Role.PEGAWAI, false]] as const) {
+      loginAs(role as never)
+      svc.opsi.mockResolvedValue(opsiIb())
+      const w = mount(StudiFormDialog, { props: { open: true, row: null, cfg: STUDI_CONFIG.ib, service: ibService }, attachTo: document.body })
+      await flushPromises()
+      expect(q('[data-testid="pegawai-picker"]') !== null, `role ${role}`).toBe(ada)
+      w.unmount()
+    }
   })
 
   it('slot berkas diambil dari opsi server (label dari server, bukan konfigurasi FE)', async () => {

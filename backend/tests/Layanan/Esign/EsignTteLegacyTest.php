@@ -242,8 +242,8 @@ final class EsignTteLegacyTest extends DatabaseTestCase
 
         $id  = (int) $this->cutiService()->tambah($p['auth'], $this->isianCuti($al['nip'], $pyb['nip']), null)['id_riwayat_cuti'];
         $svc = $this->approvalService();
+        // CR-297: keputusan atas nama Super Admin di tahap AL langsung final (tanpa tahap PyB).
         $svc->process($admin['auth'], $id, ['aksi' => 'setujui', 'atas_nama' => true, 'reason_note' => 'AL tak terjangkau']);
-        $svc->process($admin['auth'], $id, ['aksi' => 'setujui', 'atas_nama' => true, 'reason_note' => 'PyB tak terjangkau']);
 
         return ['id' => $id, 'admin' => $admin];
     }

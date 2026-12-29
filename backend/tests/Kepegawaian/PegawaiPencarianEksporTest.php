@@ -60,6 +60,26 @@ final class PegawaiPencarianEksporTest extends DatabaseTestCase
         }
     }
 
+    /**
+     * CR-356 (K-01, putusan Horii 22-12): Hukuman Disiplin tertutup untuk role 4/5 di katalog, pencarian, dan ekspor.
+     */
+    public function testHukumanDisiplinTertutupUntukRole4Dan5(): void
+    {
+        $hd = [$this->k('hd', 'rwy', array_key_first(PencarianLanjutan::ATRIBUT['hd']), 'LIKE', 'x')];
+
+        foreach ([Role::ADMIN_VIEW_ESELON1, Role::MENTERI] as $role) {
+            [, , $u] = $this->aktor($role);
+            $jenis   = array_column($this->json($this->asUser($u)->get('api/v1/pegawai/pencarian/katalog'))['data']['jenis'], 'key');
+            $this->assertSame(array_values(array_diff(array_keys(PencarianLanjutan::JENIS), ['hd'])), $jenis);
+            $this->assertArrayHasKey('kriteria.0.jenis_rwy', $this->galat422($this->asUser($u)->withBodyFormat('json')->post('api/v1/pegawai/pencarian', ['kriteria' => $hd])));
+            $this->assertArrayHasKey('kriteria.0.jenis_rwy', $this->galat422($this->asUser($u)->withBodyFormat('json')->post('api/v1/pegawai/pencarian/export', ['format' => 'csv', 'kriteria' => $hd])));
+        }
+
+        [, , $satker] = $this->aktor(Role::ADMIN_SATKER);
+        $this->assertContains('hd', array_column($this->json($this->asUser($satker)->get('api/v1/pegawai/pencarian/katalog'))['data']['jenis'], 'key'));
+        $this->asUser($satker)->withBodyFormat('json')->post('api/v1/pegawai/pencarian', ['kriteria' => $hd])->assertStatus(200);
+    }
+
     public function testKriteriaUmumDanSnapshotDenganAndOr(): void
     {
         [, , $super] = $this->aktor(Role::SUPER_ADMIN);
@@ -141,6 +161,10 @@ final class PegawaiPencarianEksporTest extends DatabaseTestCase
             $this->k('umum', 'rwy', 'nama', 'LIKE', 'Budi'), $this->k('umum', 'rwy', 'nama', 'LIKE', 'x', 'XOR'),
         ]])));
         $this->assertArrayHasKey('kriteria.0.atribut', $this->galat422($post(['kriteria' => [$this->k('pelatihan', 'last', 'jenis_diklat', '=', '1')]])), 'atribut hanya riwayat');
+
+        // CR-389 (U-51): pilihan kosong diminta dipilih, bukan "tidak dikenal".
+        $this->assertSame(['Jenis riwayat wajib dipilih.'], $this->galat422($post(['kriteria' => [['jenis_rwy' => ''] + $this->k('umum', 'rwy', 'nama', '=', 'x')]]))['kriteria.0.jenis_rwy']);
+        $this->assertSame(['Atribut wajib dipilih.'], $this->galat422($post(['kriteria' => [['atribut' => ''] + $this->k('umum', 'rwy', 'nama', '=', 'x')]]))['kriteria.0.atribut']);
 
         // Nilai berkutip/komentar SQL diperlakukan sebagai data (tanpa galat SQL, tanpa hasil).
         $this->assertSame([], $this->cari($super, [$this->k('umum', 'rwy', 'nama', '=', "x' OR '1'='1")]));

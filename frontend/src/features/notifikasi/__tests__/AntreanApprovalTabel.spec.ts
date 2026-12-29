@@ -1,8 +1,8 @@
 /**
  * AntreanApprovalTabel (CR-240 P5-b): tabel terpadu `GET notifikasi/butuh-approval/antrean` — kolom legacy, filter
  * Unit/Satker + Jenis + cari yang disinkron ke URL, paginasi server, ekspor XLSX, state V5, tombol ikon "Proses" per jenis
- * (biodata → PengajuanBiodataDialog; riwayat/usulan → tautan.fe), 409/404 → toast + muat ulang tabel dan ringkasan.
- * Menggantikan cakupan `AntreanBiodataPage.spec.ts` dan blok antrean `KunciPengajuan.cr228.spec.ts` (halaman lama dihapus).
+ * → Detail Review (CR-241: semua jenis navigasi ke halaman penuh; aksi Setujui/Tolak/versi/409/404 dipindah ke
+ * `DetailApprovalPage.spec.ts`). Menggantikan cakupan `AntreanBiodataPage.spec.ts` (halaman lama dihapus).
  */
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -23,6 +23,7 @@ import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTest
 import { UiPagination, useToast } from '@/shared/ui'
 
 import AntreanApprovalTabel from '../components/AntreanApprovalTabel.vue'
+import { DETAIL_REVIEW_ROUTE } from '../routes.notifikasi'
 import { notifikasiService } from '../services/notifikasi.service'
 import type { AntreanApproval, ItemAntrean } from '../types'
 
@@ -32,7 +33,7 @@ const ringkasan = vi.mocked(notifikasiService.ringkasan)
 const peg = vi.mocked(pegawaiService)
 
 const NIP = '198001012005011001'
-const RING = { notifikasi_belum_dibaca: 0, butuh_approval: 3, akses_approval: true, berita_belum_dibaca: null, tiket_belum_dibaca: null, diperbarui_at: 'x' }
+const RING = { notifikasi_belum_dibaca: 0, butuh_approval: 3, akses_approval: true, berita_belum_dibaca: null, tiket_belum_dibaca: null, pengajuan_belum_dibaca: null, diperbarui_at: 'x' }
 
 const baris = (o: Partial<ItemAntrean> = {}): ItemAntrean => ({
   ref: 'pendidikan:123', jenis: 'pendidikan', label_jenis: 'Pendidikan', id: 123, nip: NIP, nama: 'Dr. Budi, S.E.', satker: 'Pusdatin', id_unit: 3, id_satker: 12,
@@ -77,6 +78,7 @@ beforeEach(() => {
 async function pasang(role: RoleCode = Role.SUPER_ADMIN, url = '/notifikasi/butuh-approval') {
   loginAs(role)
   const router = createShellRouter()
+  router.addRoute({ path: '/notifikasi/butuh-approval/:jenis/:id', name: DETAIL_REVIEW_ROUTE, component: { template: '<div />' } })
   await router.push(url)
   await router.isReady()
   const wrapper = mount(AntreanApprovalTabel, { global: { plugins: [router] }, attachTo: document.body })
@@ -98,7 +100,7 @@ describe('tabel antrean — kolom legacy dan isi', () => {
   it('memuat dengan query awal, header legacy, dan sel per kolom', async () => {
     const { wrapper } = await pasang()
     expect(terakhir()).toEqual({ jenis: undefined, unit: undefined, satker: undefined, search: undefined, page: 1, per_page: 20 })
-    expect(wrapper.findAll('thead th').map((t) => t.text())).toEqual(['UPDATED AT', 'JENIS DATA', 'KETERANGAN', 'NIP', 'NAMA', 'SATUAN KERJA', 'Aksi'])
+    expect(wrapper.findAll('thead th').map((t) => t.text())).toEqual(['DIPERBARUI', 'JENIS DATA', 'KETERANGAN', 'NIP', 'NAMA', 'SATUAN KERJA', 'Aksi'])
     const kolom = wrapper.get('[data-testid="antrean-row-pendidikan-123"]').findAll('td').map((t) => t.text())
     expect(kolom.slice(1)).toEqual(['Pendidikan', '(S.1) Universitas Indonesia', NIP, 'Dr. Budi, S.E.', 'Pusdatin', ''])
     expect(kolom[0]).toMatch(/2026/)
@@ -121,25 +123,37 @@ describe('filter, cari, paginasi — disinkron ke URL', () => {
     expect(wrapper.get<HTMLInputElement>('[data-testid="antrean-cari"]').element.value).toBe(NIP)
   })
 
-  it('opsi Jenis memuat jumlah per jenis; memilih jenis → URL + API, halaman kembali ke 1', async () => {
+  it('CR-296: kategori horizontal "Semua · <jenis>" memuat jumlah per jenis; memilih jenis → URL + API, halaman kembali ke 1', async () => {
     const { wrapper, router } = await pasang(Role.SUPER_ADMIN, '/notifikasi/butuh-approval?page=3')
-    await wrapper.get('[data-testid="antrean-filter-jenis"] [role="combobox"]').trigger('click')
-    await flushPromises()
-    expect([...document.body.querySelectorAll('[role="option"]')].map((o) => o.textContent?.trim())).toEqual(expect.arrayContaining(['Data Umum (1)', 'Pendidikan (2)']))
-    ;[...document.body.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent?.trim() === 'Pendidikan (2)')?.click()
+    expect(wrapper.find('[data-testid="antrean-filter-jenis"]').exists()).toBe(false) // dropdown Jenis Data diganti kategori
+    const tab = wrapper.findAll('[data-testid="antrean-kategori"] [role="tab"]')
+    expect(tab.map((t) => t.text().replace(/\s+/g, ' '))).toEqual(expect.arrayContaining(['Semua 3', 'Data Umum 1', 'Pendidikan 2']))
+    await tab.find((t) => t.text().startsWith('Pendidikan'))!.trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.query).toEqual({ jenis: 'pendidikan' })
     expect(terakhir()).toMatchObject({ jenis: 'pendidikan', page: 1 })
+    await wrapper.findAll('[data-testid="antrean-kategori"] [role="tab"]')[0]!.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({})
   })
 
-  it('Unit/Satker: memilih satker → ?satker=ID (tanpa unit); memilih unit → ?unit=ID', async () => {
+  it('CR-296: Unit/Satker draf — baru berlaku setelah Terapkan (satker → ?satker=ID, unit → ?unit=ID); chip; Reset', async () => {
     const { wrapper, router } = await pasang()
     await pilih(wrapper, 'antrean-filter-lingkup', '— Pusdatin')
+    expect(router.currentRoute.value.query).toEqual({}) // belum berlaku
+    await wrapper.get('[data-testid="antrean-terapkan"]').trigger('click')
+    await flushPromises()
     expect(router.currentRoute.value.query).toEqual({ satker: '12' })
     expect(terakhir()).toMatchObject({ satker: 12, unit: undefined })
+    expect(wrapper.get('[data-testid="antrean-chips"]').text()).toContain('Unit / Satker: Pusdatin')
     await pilih(wrapper, 'antrean-filter-lingkup', 'Unit Teknologi')
+    await wrapper.get('[data-testid="antrean-terapkan"]').trigger('click')
+    await flushPromises()
     expect(router.currentRoute.value.query).toEqual({ unit: '3' })
     expect(terakhir()).toMatchObject({ unit: 3, satker: undefined })
+    await wrapper.get('[data-testid="antrean-reset"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({})
   })
 
   it('cari: di-debounce lalu masuk URL dan API; mengosongkan menghapus parameter', async () => {
@@ -284,97 +298,37 @@ describe('state V5', () => {
   })
 })
 
-describe('tombol ikon "Proses" (AGENTS §1 antrean persetujuan)', () => {
-  it('satu tombol ikon per baris berlabel "Proses <nama>"; tanpa menu ⋮', async () => {
+describe('tombol ikon "Lihat Detail" (AGENTS §1 antrean persetujuan; CR-296)', () => {
+  it('satu tombol ikon per baris berlabel "Lihat Detail <nama>"; tanpa menu ⋮', async () => {
     const { wrapper } = await pasang()
     const tombol = wrapper.get('[data-testid="butuh-approval-proses-pendidikan-123"]')
-    expect(tombol.attributes('aria-label')).toBe('Proses Dr. Budi, S.E.')
-    expect(wrapper.get('[data-testid="butuh-approval-proses-biodata-9"]').attributes('aria-label')).toBe('Proses Budi')
+    expect(tombol.attributes('aria-label')).toBe('Lihat Detail Dr. Budi, S.E.')
+    expect(wrapper.get('[data-testid="butuh-approval-proses-biodata-9"]').attributes('aria-label')).toBe('Lihat Detail Budi')
     expect(wrapper.find('[data-testid^="riwayat-actions-"], [data-testid^="biodata-actions-"]').exists()).toBe(false)
   })
 
-  it('riwayat → navigasi ke tautan.fe; usulan → /karpeg-karis', async () => {
-    antrean.mockResolvedValue(jawaban([baris(), baris({ ref: 'karpeg:4', jenis: 'karpeg', label_jenis: 'KARPEG', id: 4, nama: 'Sari', tautan: { fe: '/karpeg-karis?jenis=karpeg', api_detail: null, api_proses: null } })]))
+  it('semua jenis (biodata, riwayat, usulan) → Detail Review /notifikasi/butuh-approval/:jenis/:id (CR-241)', async () => {
+    antrean.mockResolvedValue(jawaban([baris(), biodata(), baris({ ref: 'karpeg:4', jenis: 'karpeg', label_jenis: 'KARPEG', id: 4, nama: 'Sari' })]))
     const { wrapper, router } = await pasang()
-    await wrapper.get('[data-testid="butuh-approval-proses-pendidikan-123"]').trigger('click')
-    await flushPromises()
-    expect(router.currentRoute.value.fullPath).toBe(`/pegawai/${NIP}?tab=pendidikan`)
-    await router.push('/notifikasi/butuh-approval')
-    await wrapper.get('[data-testid="butuh-approval-proses-karpeg-4"]').trigger('click')
-    await flushPromises()
-    expect(router.currentRoute.value.fullPath).toBe('/karpeg-karis?jenis=karpeg')
+    for (const [testid, path] of [
+      ['butuh-approval-proses-pendidikan-123', '/notifikasi/butuh-approval/pendidikan/123'],
+      ['butuh-approval-proses-biodata-9', '/notifikasi/butuh-approval/biodata/9'],
+      ['butuh-approval-proses-karpeg-4', '/notifikasi/butuh-approval/karpeg/4'],
+    ] as const) {
+      await router.push('/notifikasi/butuh-approval')
+      await wrapper.get(`[data-testid="${testid}"]`).trigger('click')
+      await flushPromises()
+      expect(router.currentRoute.value.path).toBe(path)
+    }
+    // Dialog tidak lagi dibuka dari antrean; Setujui/Tolak/versi/409/404 diuji di DetailApprovalPage.spec.ts.
     expect(q('[data-testid="approval-dialog"]')).toBeNull()
   })
 
-  it('biodata → PengajuanBiodataDialog dengan perubahan; pilihan Setujui/Tolak ada di dalam dialog', async () => {
-    const { wrapper } = await pasang()
+  it('filter antrean (jenis, search, page) ikut ke rute detail supaya Kembali memulihkannya', async () => {
+    const { wrapper, router } = await pasang(Role.SUPER_ADMIN, '/notifikasi/butuh-approval?jenis=biodata&search=Budi')
     await wrapper.get('[data-testid="butuh-approval-proses-biodata-9"]').trigger('click')
     await flushPromises()
-    expect(peg.pengajuan).toHaveBeenCalledWith(9)
-    expect(q('[data-testid="pengajuan-diff"] [data-kolom="no_hp"]')?.textContent).toContain('0822')
-    expect(q('[data-testid="approval-dialog"]')?.getAttribute('data-mode')).toBe('setujui')
-    const radio = [...document.body.querySelectorAll<HTMLInputElement>('[data-testid="approval-mode"] input[type="radio"]')]
-    expect(radio.map((r) => r.value)).toEqual(['setujui', 'tolak'])
-    expect(radio.find((r) => r.checked)?.value).toBe('setujui')
-  })
-
-  it('Setujui → kirim versi dialog; hasil = toast; tabel dan ringkasan dimuat ulang', async () => {
-    peg.prosesPengajuan.mockResolvedValue({
-      pengajuan: { id_pegawai_hist: 9, flag_update: 3, reason_note: null, created_at: null, updated_at: null, notif_date: null, nip: NIP, nama: 'Budi', ada_foto: false },
-      pegawai: { nip: NIP, nama: 'Budi', ada_foto: false, email: null }, perubahan: [], can_process: false,
-    })
-    const { wrapper } = await pasang()
-    await wrapper.get('[data-testid="butuh-approval-proses-biodata-9"]').trigger('click')
-    await flushPromises()
-    const antreanAwal = antrean.mock.calls.length
-    const ringkasanAwal = ringkasan.mock.calls.length
-    q<HTMLButtonElement>('[data-testid="approval-confirm"]')?.click()
-    await vi.waitFor(() => expect(peg.prosesPengajuan).toHaveBeenCalledWith(9, { aksi: 'setujui', reason_note: '', versi: 'v9' }))
-    await vi.waitFor(() => expect(useToast().items.value.map((t) => t.message)).toContain('Pengajuan perubahan data umum disetujui.'))
-    await vi.waitFor(() => expect(antrean.mock.calls.length).toBe(antreanAwal + 1))
-    expect(ringkasan.mock.calls.length).toBeGreaterThan(ringkasanAwal)
-  })
-
-  it('ganti ke Tolak di dalam dialog → alasan wajib; kirim aksi tolak + alasan + versi', async () => {
-    peg.prosesPengajuan.mockResolvedValue({
-      pengajuan: { id_pegawai_hist: 9, flag_update: 2, reason_note: 'Foto buram', created_at: null, updated_at: null, notif_date: null, nip: NIP, nama: 'Budi', ada_foto: false },
-      pegawai: { nip: NIP, nama: 'Budi', ada_foto: false, email: null }, perubahan: [], can_process: false,
-    })
-    const { wrapper } = await pasang()
-    await wrapper.get('[data-testid="butuh-approval-proses-biodata-9"]').trigger('click')
-    await flushPromises()
-    const tolak = document.body.querySelector<HTMLInputElement>('[data-testid="approval-mode"] input[value="tolak"]')!
-    tolak.click()
-    await flushPromises()
-    expect(q('[data-testid="approval-dialog"]')?.getAttribute('data-mode')).toBe('tolak')
-    q<HTMLButtonElement>('[data-testid="approval-confirm"]')?.click()
-    await flushPromises()
-    expect(q('[data-testid="approval-reason-error"]')).not.toBeNull()
-    expect(peg.prosesPengajuan).not.toHaveBeenCalled()
-
-    const ta = q<HTMLTextAreaElement>('[data-testid="approval-reason"]')!
-    ta.value = 'Foto buram'
-    ta.dispatchEvent(new Event('input'))
-    await flushPromises()
-    q<HTMLButtonElement>('[data-testid="approval-confirm"]')?.click()
-    await vi.waitFor(() => expect(peg.prosesPengajuan).toHaveBeenCalledWith(9, { aksi: 'tolak', reason_note: 'Foto buram', versi: 'v9' }))
-    await vi.waitFor(() => expect(useToast().items.value.map((t) => t.message)).toContain('Pengajuan perubahan data umum ditolak.'))
-  })
-
-  it.each([
-    [409, 'Pengajuan berubah sejak dibuka; muat ulang.'],
-    [404, 'Pengajuan tidak ditemukan.'],
-  ])('%i saat proses → toast berpesan server + tabel dan ringkasan dimuat ulang', async (status, pesan) => {
-    peg.prosesPengajuan.mockRejectedValue(galat(status, pesan))
-    const { wrapper } = await pasang()
-    await wrapper.get('[data-testid="butuh-approval-proses-biodata-9"]').trigger('click')
-    await flushPromises()
-    const antreanAwal = antrean.mock.calls.length
-    const ringkasanAwal = ringkasan.mock.calls.length
-    q<HTMLButtonElement>('[data-testid="approval-confirm"]')?.click()
-    await vi.waitFor(() => expect(useToast().items.value.map((t) => t.message)).toContain(pesan))
-    await vi.waitFor(() => expect(antrean.mock.calls.length).toBe(antreanAwal + 1))
-    expect(ringkasan.mock.calls.length).toBeGreaterThan(ringkasanAwal)
-    await vi.waitFor(() => expect(q('[data-testid="approval-dialog"]')).toBeNull())
+    expect(router.currentRoute.value.fullPath).toBe('/notifikasi/butuh-approval/biodata/9?jenis=biodata&search=Budi')
+    expect(peg.pengajuan).not.toHaveBeenCalled()
   })
 })

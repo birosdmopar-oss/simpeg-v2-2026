@@ -123,7 +123,7 @@ final class RenderDokumenPdfTest extends CIUnitTestCase
             preg_match('#<thead>(.*?)</thead>#s', $html, $head);
             preg_match('#<tbody>(.*?)</tbody>#s', $html, $body);
             preg_match_all('#<th width="(\d+)%">#', $head[1], $th);
-            preg_match_all('#<tr>(.*?)</tr>#s', $body[1], $trs);
+            preg_match_all('#<tr nobr="true">(.*?)</tr>#s', $body[1], $trs);
 
             $this->assertCount(count($kolom) + 1, $th[1], "{$jenis}: jumlah <th> = No + kolom (tanpa sel ekstra)");
             $this->assertSame(100, array_sum(array_map('intval', $th[1])), "{$jenis}: jumlah lebar header = 100");
@@ -132,6 +132,78 @@ final class RenderDokumenPdfTest extends CIUnitTestCase
             foreach ($trs[1] as $i => $tr) {
                 preg_match_all('#<td width="(\d+)%">#', $tr, $td);
                 $this->assertSame($th[1], $td[1], "{$jenis}: lebar <td> baris " . ($i + 1) . ' == lebar <th> per kolom (termasuk No)');
+            }
+        }
+    }
+
+    /**
+     * CR-385 (U-34): satu pegawai tidak boleh terbelah di pergantian halaman (dulu sisa kotak kosong di bawah halaman 1 dan
+     * isinya mulai di halaman 2 tanpa nomor).
+     */
+    public function testBarisPegawaiTidakTerbelahAntarHalaman(): void
+    {
+        $kolom = KolomDokumen::kolomPdf('duk');
+        $baris = [];
+
+        for ($i = 1; $i <= 24; $i++) {
+            $baris[]                  = array_fill_keys(array_keys($kolom), 'x');
+            $baris[$i - 1]['nama']    = "AWAL{$i} Nama Pegawai Contoh Yang Panjang Sekali, S.Kom., M.Si. AKHIR{$i}";
+            $baris[$i - 1]['jabatan'] = str_repeat('Analis Kebijakan Ahli Madya ', 1 + $i % 4);
+        }
+
+        $pdf = new TCPDF('L', 'mm', 'A4');
+        $pdf->setPrintHeader(false);
+        $pdf->setPrintFooter(false);
+        $pdf->SetMargins(10, 10, 10);
+        $pdf->SetAutoPageBreak(true, 20);
+        $pdf->SetCompression(false);
+        $pdf->SetFont('helvetica', '', 9);
+        $pdf->AddPage();
+        $pdf->writeHTML(RenderDokumenPdf::tabel($kolom, $baris));
+
+        $this->assertGreaterThan(1, $pdf->getNumPages());
+        $halaman = new ReflectionMethod(TCPDF::class, 'getPageBuffer');
+        $awal    = [];
+        $akhir   = [];
+
+        for ($h = 1; $h <= $pdf->getNumPages(); $h++) {
+            $isi = (string) $halaman->invoke($pdf, $h);
+            preg_match_all('/AWAL(\d+)/', $isi, $a);
+            preg_match_all('/AKHIR(\d+)/', $isi, $b);
+            $awal[$h]  = $a[1];
+            $akhir[$h] = $b[1];
+        }
+
+        $this->assertSame($awal, $akhir, 'awal dan akhir nama setiap pegawai berada di halaman yang sama');
+        $this->assertCount(24, array_merge(...$awal));
+    }
+
+    /**
+     * CR-385 (U-34): judul kolom Agama (7 seri) tidak terpenggal di tengah kata ("KONGHUC U").
+     */
+    public function testJudulKolomAgamaMuatSatuKata(): void
+    {
+        $seri = ['Islam', 'Kristen', 'Katolik', 'Hindu', 'Buddha', 'Konghucu', 'Tanpa data'];
+        $html = RenderStatistikPdf::html([
+            'jenis'          => 'agama', 'judul' => 'Formasi Agama', 'periode' => '2026-08-17',
+            'lingkup'        => ['tipe' => 'kementerian', 'id' => null, 'nama' => 'Kementerian Contoh'],
+            'label_kategori' => 'Unit Kerja Eselon I',
+            'seri'           => array_map(static fn (string $s): array => ['key' => $s, 'label' => $s], $seri),
+            'baris'          => [], 'subtotal' => array_fill(0, 7, 0), 'total' => 0,
+        ]);
+        preg_match_all('#<th width="([\d.]+)%">([^<]*)</th>#', $html, $th, PREG_SET_ORDER);
+
+        $pdf = new TCPDF('P', 'mm', 'A4');
+        $pdf->SetFont('helvetica', 'B', 7);
+        $this->assertCount(10, $th);
+        $this->assertLessThanOrEqual(100.1, array_sum(array_map(static fn (array $t): float => (float) $t[1], $th)));
+
+        foreach ($th as $t) {
+            // A4 potret 190 mm; padding sel 3 px per sisi + garis tepi.
+            $ruang = (float) $t[1] / 100 * 190 - 2 * 1.06 - 0.3;
+
+            foreach (explode(' ', $t[2]) as $kata) {
+                $this->assertLessThanOrEqual($ruang, $pdf->GetStringWidth($kata), "{$kata} harus muat satu baris");
             }
         }
     }

@@ -85,9 +85,12 @@ final class PenyajiPegawaiLama
                 throw new RuntimeException('Kunci klien pegawai_update gagal.', (int) ($this->db->error()['code'] ?? 0));
             }
 
+            $batas = $this->sqlBatasBawah($idKlien);
+
             $hasil = $this->db->table('simapi_update su')
                 ->select('su.id_simapi_update AS id, su.nip, su.last_action, su.last_update, su.nama_field, su.nilai_lama, su.nilai_baru')
                 ->join('simapi_update_hist h', 'h.id_simapi_update = su.id_simapi_update AND h.id_klien = ' . $idKlien, 'left')
+                ->where("su.id_simapi_update >= ({$batas})", null, false)
                 ->where('h.id_simapi_update', null)
                 ->orderBy('su.id_simapi_update', 'ASC')
                 ->limit(self::BATAS)
@@ -138,5 +141,21 @@ final class PenyajiPegawaiLama
         }
 
         return (new DateTimeImmutable((string) $utc, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Asia/Jakarta'))->format('Y-m-d H:i:s');
+    }
+
+    /**
+     * CR-327 (watermark toleran celah, pengganti syarat rentang rapat CR-319): X = penanda terbesar klien. Penanda
+     * (PK id_klien+id, FK RESTRICT ke log) selalu id log yang ada dan ≤ X, jadi bila jumlah penanda klien = jumlah
+     * baris log ber-id ≤ X, SEMUA log ≤ X sudah terkirim → pindai mulai X+1. Celah id AUTO_INCREMENT (insert log
+     * di savepoint yang di-rollback) tidak dihitung di kedua sisi, jadi tidak menggugurkan batas. Belum ada penanda
+     * → X = 0 → batas 1. Selisih jumlah (id kecil commit belakangan) → batas 0, pindai penuh seperti dulu.
+     */
+    private function sqlBatasBawah(int $idKlien): string
+    {
+        $log  = $this->db->escapeIdentifiers($this->db->prefixTable('simapi_update'));
+        $hist = $this->db->escapeIdentifiers($this->db->prefixTable('simapi_update_hist'));
+
+        return "SELECT CASE WHEN w.n = (SELECT COUNT(*) FROM {$log} l WHERE l.id_simapi_update <= w.x) THEN w.x + 1 ELSE 0 END"
+            . " FROM (SELECT COALESCE(MAX(id_simapi_update), 0) AS x, COUNT(*) AS n FROM {$hist} WHERE id_klien = {$idKlien}) w";
     }
 }

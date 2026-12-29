@@ -153,7 +153,7 @@ final class Skp extends RiwayatDefinisi
      */
     public function lampiran(): array
     {
-        return [new AturanLampiran(self::LAMPIRAN_SKP, true, 5, self::EKSTENSI)];
+        return [AturanLampiran::global(self::LAMPIRAN_SKP, true, self::EKSTENSI)];
     }
 
     public function urutanTab(): int
@@ -163,7 +163,8 @@ final class Skp extends RiwayatDefinisi
 
     /**
      * Legacy `validate_param()`: isian wajib menurut skema tahun; periode (tahun + tanggal mulai + akhir) tidak kembar
-     * dengan baris berstatus 1 (legacy hanya memeriksa status 1) — atas nilai akhir baris.
+     * dengan baris lain selain Ditolak/Dihapus (CR-361; legacy hanya status 1), dan akhir tidak sebelum mulai — atas nilai
+     * akhir baris.
      */
     public function validate(array $data, ?array $lama, AuthContext $auth): array
     {
@@ -185,12 +186,16 @@ final class Skp extends RiwayatDefinisi
             }
         }
 
+        if ((int) ($nilai['tahun'] ?? 0) !== self::TAHUN_MAKS && ($nilai['tgl_mulai'] ?? '') !== '' && ($nilai['tgl_akhir'] ?? '') !== '' && $nilai['tgl_akhir'] < $nilai['tgl_mulai']) {
+            $errors['tgl_akhir'] = ['Tanggal akhir tidak boleh sebelum tanggal mulai.'];
+        }
+
         $kembar = db_connect()->table($this->tabel())
             ->where($this->kolomNip(), $nilai[$this->kolomNip()])
             ->where('tahun', $nilai['tahun'] ?? null)
             ->where('tgl_mulai', $nilai['tgl_mulai'] ?? null)
             ->where('tgl_akhir', $nilai['tgl_akhir'] ?? null)
-            ->where($this->kolomStatus(), StatusRiwayat::Disetujui->value);
+            ->whereNotIn($this->kolomStatus(), [StatusRiwayat::Ditolak->value, StatusRiwayat::Dihapus->value]);
 
         if ($lama !== null) {
             $kembar->where($this->primaryKey() . ' !=', $lama[$this->primaryKey()]);

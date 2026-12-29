@@ -63,9 +63,6 @@ class HaloSimpeg extends BaseConfig
     /** Potongan isi pesan terakhir di daftar (code point). */
     public int $panjangPotongan = 100;
 
-    /** Lampiran tiket/pesan: 5 MB, 9 ekstensi legacy [K `LS:963-975`] (BP8-5). */
-    public int $lampiranMaksMb = 5;
-
     /** @var list<string> */
     public array $lampiranEkstensi = ['jpg', 'jpeg', 'png', 'gif', 'pdf', 'doc', 'docx', 'xls', 'xlsx'];
 
@@ -77,4 +74,11 @@ class HaloSimpeg extends BaseConfig
      * (`EksporTiketVolumeTest`, hasil di README bagian ekspor dan `docs/progress/08-HaloSimpeg.md`).
      */
     public int $eksporMaksKarakter = 5000000;
+
+    /**
+     * CR-311: TTL cache `GET tiket/ringkasan` per pengguna (detik). Dibuang saat pengguna itu mengubah data (POST/PUT/PATCH/
+     * DELETE, {@see \App\Filters\JwtAuthFilter::after()}); perubahan oleh pengguna lain terlihat paling lambat sesudah TTL.
+     * 0 = tanpa cache (bawaan PHPUnit lewat `phpunit.dist.xml`).
+     */
+    public int $ttlRingkasanTiketDetik = 30;
 }

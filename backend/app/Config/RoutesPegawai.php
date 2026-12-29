@@ -40,6 +40,8 @@ $routes->group('api/v1', ['namespace' => 'App\Controllers\Api\Kepegawaian', 'fil
     $pencarian = ['filter' => Role::filter(Role::SUPER_ADMIN, Role::ADMIN_SATKER, Role::ADMIN_VIEW_ESELON1, Role::MENTERI)];
     $routes->get('pegawai/export', 'PegawaiController::ekspor', $daftar);
     $routes->get('pegawai/pencarian/katalog', 'PegawaiController::katalogPencarian', $pencarian);
+    // CR-308 R1: pilihan Periode SKP Periodik (daftar bkn_periode_ekinper seperti dropdown legacy); peran = daftar.
+    $routes->get('pegawai/periode-skp', 'PegawaiController::periodeSkp', $daftar);
     $routes->post('pegawai/pencarian', 'PegawaiController::pencarian', $pencarian);
     $routes->post('pegawai/pencarian/export', 'PegawaiController::eksporPencarian', $pencarian);
     $routes->get('pegawai/(:segment)', 'PegawaiController::show/$1');
@@ -48,8 +50,12 @@ $routes->group('api/v1', ['namespace' => 'App\Controllers\Api\Kepegawaian', 'fil
     $routes->delete('pegawai/(:segment)', 'PegawaiController::delete/$1', ['filter' => Role::filter(Role::SUPER_ADMIN)]);
     $routes->put('pegawai/(:segment)/biodata', 'PegawaiController::updateBiodata/$1');
     $routes->get('pegawai/(:segment)/foto', 'PegawaiController::foto/$1');
+    // CR-243: Riwayat Perubahan biodata dari audit — role 1, 3 saja (role lain 403 walau bisa melihat detail); lingkup di service.
+    $routes->get('pegawai/(:segment)/riwayat-perubahan', 'PegawaiController::riwayatPerubahan/$1', ['filter' => Role::filter(Role::SUPER_ADMIN, Role::ADMIN_SATKER)]);
     // B-20 penutup (MAKE-014): Cetak DRH PDF — hak di DrhPegawai (UL_ALL; 2/6/7 sendiri).
     $routes->get('pegawai/(:segment)/drh', 'PegawaiController::drh/$1');
+    // CR-299: Cetak Data Umum (legacy print_du), hak sama dengan DRH.
+    $routes->get('pegawai/(:segment)/data-umum', 'PegawaiController::dataUmum/$1');
     $routes->post('pegawai/(:segment)/koreksi-nip', 'PegawaiController::koreksiNip/$1', ['filter' => Role::filter(Role::SUPER_ADMIN)]);
 
     // B-04 approval pengajuan biodata (MAKE-011). Detail/foto: pemroses atau pemilik (service); antrean/proses role 1, 3.

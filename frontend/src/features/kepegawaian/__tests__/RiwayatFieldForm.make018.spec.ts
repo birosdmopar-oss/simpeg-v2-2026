@@ -349,7 +349,6 @@ describe('MAKE-018 susulan: requiredWhen di UsulanFormDialog', () => {
         S('alasan', 'Alasan', [{ value: 'x', label: 'X' }], { requiredWhen: { field: 'jenis_permohonan', in: ['B'] } }),
       ],
       berkas: [],
-      batas_mb: 5,
       ekstensi: ['pdf'],
     }
     const wrapper = mount(UsulanFormDialog, { props: { open: true, config, row: null }, attachTo: document.body })

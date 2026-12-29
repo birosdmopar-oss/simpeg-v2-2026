@@ -65,6 +65,16 @@ final class ApprovalBiodata
     ];
 
     /**
+     * Kolom ID master => kolom namanya. Bila namanya ikut berubah, baris ID tidak dikirim (CR-361).
+     *
+     * @var array<string, string>
+     */
+    private const NAMA_MASTER = [
+        'id_provinsi_lahir' => 'provinsi_lahir', 'id_kabupaten_kota_lahir' => 'kabupaten_kota_lahir', 'id_agama' => 'agama',
+        'id_jenis_pegawai'  => 'jenis_pegawai', 'id_jenis_status' => 'jenis_status',
+    ];
+
+    /**
      * Role proses pengajuan biodata (Matriks `hr/employee/process/{id_hist}`).
      *
      * @var list<int>
@@ -277,7 +287,10 @@ final class ApprovalBiodata
 
         $pegawaiModel = new PegawaiModel($this->db);
         $lamaSimapi   = PencatatPerubahan::baca($this->db, 'pegawai', 'nip', $nip);
-        $pegawaiModel->withActor($auth, static fn () => $pegawaiModel->update($nip, $ubahPegawai));
+        // CR-243 (K-12): baris audit `pegawai` hasil approval membawa `id_pegawai_hist` supaya Riwayat Perubahan bisa menulis
+        // "via pengajuan #…" tanpa menebak dari urutan log. Penolakan tidak menyalin biodata, jadi tanpa penanda.
+        $catatan = $flag === PegawaiHistModel::FLAG_DISETUJUI ? [RiwayatPerubahanBiodata::KUNCI_JALUR => 'approval', RiwayatPerubahanBiodata::KUNCI_PENGAJUAN => $id] : [];
+        $pegawaiModel->denganCatatanAudit($catatan, static fn () => $pegawaiModel->withActor($auth, static fn () => $pegawaiModel->update($nip, $ubahPegawai)));
         PencatatPerubahan::sesudahUbah($this->db, 'pegawai', 'nip', $nip, $lamaSimapi); // MAKE-060 A5b
 
         if ($flag !== PegawaiHistModel::FLAG_DISETUJUI) {
@@ -292,7 +305,7 @@ final class ApprovalBiodata
         }
 
         if ($kelompok === null || in_array('email', $kelompok, true)) {
-            $this->emailDilewati = ! $this->sinkronEmail($auth, $nip, $hist['email'] === null ? null : (string) $hist['email']);
+            $this->emailDilewati = ! $this->sinkronEmail($auth, $id, $nip, $hist['email'] === null ? null : (string) $hist['email']);
         }
     }
 
@@ -300,7 +313,7 @@ final class ApprovalBiodata
      * Email akun aktif disamakan dengan email pengajuan [K] (:1083-1090, akun `status` 1). Email yang sementara itu sudah
      * dipakai akun lain (A-01 D-6) TIDAK disinkron → false (`email_skipped` di respons proses, MAKE-011).
      */
-    private function sinkronEmail(AuthContext $auth, string $nip, ?string $email): bool
+    private function sinkronEmail(AuthContext $auth, int $id, string $nip, ?string $email): bool
     {
         $akun = $this->db->table('pengguna')->select('id_pengguna, email')->where('nip', $nip)->where('status', '1')->get()->getRowArray();
 
@@ -322,7 +335,7 @@ final class ApprovalBiodata
 
         PencatatPerubahan::sesudahUbah($this->db, 'pengguna', 'id_pengguna', (int) $akun['id_pengguna'], $lamaSimapi); // MAKE-060 A5b
 
-        (new AuditLogModel($this->db))->record('pengguna', (int) $akun['id_pengguna'], AuditLogModel::EVENT_UPDATE, ['email' => $akun['email']], ['email' => $email], $auth->idPengguna(), $auth->nip());
+        (new AuditLogModel($this->db))->record('pengguna', (int) $akun['id_pengguna'], AuditLogModel::EVENT_UPDATE, ['email' => $akun['email']], ['email' => $email, RiwayatPerubahanBiodata::KUNCI_JALUR => 'approval', RiwayatPerubahanBiodata::KUNCI_PENGAJUAN => $id], $auth->idPengguna(), $auth->nip());
 
         return true;
     }
@@ -353,6 +366,9 @@ final class ApprovalBiodata
                     : ['kolom' => $kolom, 'lama' => $lama, 'baru' => $baru];
             }
         }
+
+        $berubah = array_column($hasil, 'kolom');
+        $hasil   = array_values(array_filter($hasil, static fn (array $h): bool => ! in_array(self::NAMA_MASTER[$h['kolom']] ?? '', $berubah, true)));
 
         if (($kelompok === null || in_array('email', $kelompok, true)) && (string) $email !== (string) ($hist['email'] ?? '')) {
             $hasil[] = ['kolom' => 'email', 'lama' => $email, 'baru' => $hist['email']];

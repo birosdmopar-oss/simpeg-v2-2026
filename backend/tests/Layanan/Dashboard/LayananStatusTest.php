@@ -124,6 +124,21 @@ final class LayananStatusTest extends DatabaseTestCase
         $this->assertSame('Swasta - PT Uji, 01-01-2010 s/d 31-12-2012', $pmk['ringkasan']);
     }
 
+    /**
+     * CR-255: di dasbor, tahap yang menolak ber-state 'rejected' (PMK ditolak PIC; cuti ditolak atasan → pejabat tetap 'todo').
+     */
+    public function testTahapYangMenolakBerStateRejected(): void
+    {
+        $this->db->table('riwayat_pmk_req')->where('id_riwayat_pmk_req', $this->id['pmk'])->update(['status' => 2]);
+        $this->db->table('riwayat_cuti')->where('id_riwayat_cuti', $this->id['cuti'])->update(['status' => 2, 'status_al' => 2]);
+
+        $hasil = $this->dasbor($this->pegawai);
+
+        $this->assertSame(['done', 'rejected', 'done'], array_column($this->item($hasil, 'pmk')['tahap'], 'state'));
+        $this->assertSame(['done', 'rejected', 'todo', 'done'], array_column($this->item($hasil, 'cuti')['tahap'], 'state'));
+        $this->assertNotContains('rejected', array_column($this->item($hasil, 'tb')['tahap'], 'state'));
+    }
+
     public function testPetugasCutiAlPybDanPicAktifSaja(): void
     {
         [$picTb]  = $this->aktorStudi(Role::PEGAWAI);
@@ -205,6 +220,16 @@ final class LayananStatusTest extends DatabaseTestCase
         $this->assertSame(5, $hal['total']);
         $this->assertSame(2, $hal['per_page']);
         $this->assertSame(['pmk', 'tb'], array_column($hal['items'], 'jenis'));
+
+        // CR-321: total ikut kueri halaman (UNION sekali); halaman terakhir parsial & halaman di luar jangkauan tetap total benar.
+        $akhir = $this->dasbor($admin, ['per_page' => '2', 'page' => '3']);
+        $this->assertSame(5, $akhir['total']);
+        $this->assertCount(1, $akhir['items']);
+        $this->assertSame(['id', 'jenis'], array_values(array_intersect(['id', 'jenis'], array_keys($akhir['items'][0]))));
+        $this->assertArrayNotHasKey('total_baris', $akhir['items'][0], 'kolom bantu tidak bocor ke item');
+        $luar = $this->dasbor($admin, ['per_page' => '2', 'page' => '9']);
+        $this->assertSame(5, $luar['total']);
+        $this->assertSame([], $luar['items']);
     }
 
     public function testParameterTidakSah422(): void

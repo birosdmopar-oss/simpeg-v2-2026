@@ -5,17 +5,19 @@
  * pertanyaan wajib, jawaban HTML wajib + pratinjau `SafeHtml` (field `html` `FormField`, pola FAQ). Ubah mengganti seluruh set
  * tag. Status induk (F8-49): kategori Tidak Aktif boleh dipertahankan; kategori Dihapus harus diganti (BE 422); tag Tidak Aktif
  * terpasang tetap terpilih sampai dilepas; tag Dihapus tidak tampil dan tidak dikirim.
+ * CR-371: dialog V5 (`UiFormDialog`, label kiri).
  */
-import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
-import { computed, reactive, ref, watch } from 'vue'
+import { RotateCw, Save } from 'lucide-vue-next'
+import { computed, reactive, ref, useId, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import FormField from '@/shared/components/FormField.vue'
-import { FORM_ACTIONS_CLASS, FORM_ALERT_CLASS, FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
-import { type OpsiPilihBanyak, UiButton, UiNotice, UiPilihBanyak, UiRadioGroup, UiContentSkeleton } from '@/shared/ui'
+import { FORM_INLINE_ALERT_CLASS, FORM_INLINE_CLASS } from '@/shared/components/formLayout'
+import { fokusGalat, useGalatForm } from '@/shared/composables/useGalatForm'
+import { type OpsiPilihBanyak, UiButton, UiFormDialog, UiNotice, UiPilihBanyak, UiRadioGroup, UiContentSkeleton } from '@/shared/ui'
 import { galatPerKolom } from '@/shared/utils/galatKolom'
 
+import { BARIS_FORM_CLASS } from '../../../tampilan'
 import { qnaChatbotService } from '../../services/chatbot.service'
 import type { OpsiQna, QnaDetail, QnaRow, RujukanBerstatus, StatusUbah } from '../../types'
 
@@ -35,14 +37,22 @@ const STATUS = [
 ]
 
 const isEdit = computed(() => props.row !== null)
+const formId = `${useId()}-form`
 const form = reactive({ id_kategori: '', tag: [] as number[], fallback: '0', status: '1', pertanyaan: '', jawaban: '' })
 const kategoriAwal = ref<RujukanBerstatus | null>(null)
 const tagAwal = ref<RujukanBerstatus[]>([])
 const memuatDetail = ref(false)
+/** CR-377: detail gagal dimuat → Simpan ditahan supaya tag dan status tersimpan tidak tertimpa nilai awal. */
+const detailGagal = ref(false)
+/** CR-377: hanya jawaban pembukaan form terakhir yang dipakai. */
+let urutanDetail = 0
 const submitting = ref(false)
 const submitted = ref(false)
 const formError = ref('')
 const serverErrors = ref<Record<string, string>>({})
+
+/** CR-389: gulir/fokus ke isian galat pertama setelah ditolak; galat hilang saat isiannya diubah. */
+useGalatForm({ galat: serverErrors, umum: formError, isian: () => ({ ...form }) })
 
 function isiDari(d: QnaDetail | null): void {
   kategoriAwal.value = d?.kategori ?? null
@@ -58,6 +68,9 @@ function isiDari(d: QnaDetail | null): void {
 watch(
   () => [props.open, props.row] as const,
   async ([open, row]) => {
+    const urutan = ++urutanDetail
+    memuatDetail.value = false
+    detailGagal.value = false
     if (!open) return
     submitted.value = false
     formError.value = ''
@@ -67,11 +80,13 @@ watch(
     memuatDetail.value = true
     try {
       const d = await qnaChatbotService.detail(row.id)
-      if (props.open && props.row?.id === row.id) isiDari(d)
+      if (urutan === urutanDetail) isiDari(d)
     } catch (e) {
-      formError.value = isApiError(e) ? e.message : 'Gagal memuat QnA.'
+      if (urutan !== urutanDetail) return
+      detailGagal.value = true
+      formError.value = `${isApiError(e) ? e.message : 'Gagal memuat QnA.'} Simpan ditahan. Tutup lalu buka kembali form ini.`
     } finally {
-      memuatDetail.value = false
+      if (urutan === urutanDetail) memuatDetail.value = false
     }
   },
   { immediate: true },
@@ -118,10 +133,12 @@ function err(f: string): string | undefined {
 }
 
 async function onSubmit(): Promise<void> {
+  if (detailGagal.value) return
   submitted.value = true
   formError.value = ''
   serverErrors.value = {}
-  if (Object.keys(errors.value).length > 0 || submitting.value || memuatDetail.value || !props.opsiSiap) return
+  if (Object.keys(errors.value).length > 0) return void fokusGalat()
+  if (submitting.value || memuatDetail.value || !props.opsiSiap) return
   submitting.value = true
   try {
     await qnaChatbotService.simpan(props.row?.id ?? null, {
@@ -147,88 +164,82 @@ async function onSubmit(): Promise<void> {
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="emit('update:open', $event)">
-    <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
-        class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
-      >
-        <div class="mb-4 flex items-start justify-between">
-          <div>
-            <DialogTitle class="text-h5 font-semibold text-slate-900">{{ isEdit ? 'Ubah QnA' : 'Tambah QnA' }}</DialogTitle>
-            <DialogDescription class="text-sm text-slate-500">Pasangan pertanyaan dan jawaban yang dipakai Vanya.</DialogDescription>
-          </div>
-          <DialogClose class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Tutup">
-            <X class="h-5 w-5" />
-          </DialogClose>
+  <UiFormDialog
+    :open="open"
+    :title="isEdit ? 'Edit QnA' : 'Tambah QnA'"
+    description="Pasangan pertanyaan dan jawaban yang dipakai Vanya."
+    size="lg"
+    :tahan="submitting"
+    testid="chatbot-qna-dialog"
+    @update:open="emit('update:open', $event)"
+  >
+    <UiContentSkeleton v-if="memuatDetail" varian="form" class="py-6" data-testid="chatbot-qna-memuat" />
+    <form v-else :id="formId" :class="FORM_INLINE_CLASS" novalidate data-testid="chatbot-qna-form" @submit.prevent="onSubmit">
+      <p v-if="formError" :class="FORM_INLINE_ALERT_CLASS" role="alert">{{ formError }}</p>
+      <p v-if="!opsiSiap && opsiMemuat" class="text-[0.8125rem] leading-5 text-v5-text-muted" data-testid="chatbot-qna-opsi-memuat">
+        Memuat pilihan kategori dan tag... Simpan ditahan sampai pilihan termuat.
+      </p>
+      <div v-else-if="!opsiSiap" :class="[FORM_INLINE_ALERT_CLASS, 'flex flex-wrap items-center justify-between gap-2']" role="alert" data-testid="chatbot-qna-opsi-galat">
+        <span>{{ opsiGalat || 'Pilihan kategori dan tag belum termuat.' }} Simpan ditahan sampai pilihan termuat.</span>
+        <UiButton size="sm" variant="secondary" data-testid="chatbot-qna-opsi-muat-ulang" @click="emit('muat-ulang-opsi')"><RotateCw class="h-3.5 w-3.5" aria-hidden="true" /> Muat ulang</UiButton>
+      </div>
+      <FormField
+        v-model="form.id_kategori"
+        layout="inline"
+        name="id_kategori"
+        label="Kategori"
+        type="select"
+        required
+        placeholder="Pilih kategori"
+        :options="opsiKategori"
+        :error="err('id_kategori')"
+      />
+      <div :class="BARIS_FORM_CLASS" data-testid="chatbot-qna-fallback">
+        <span class="mb-1 text-[0.8125rem] font-medium leading-5 text-v5-text sm:mb-0" aria-hidden="true">Opsi Alternatif</span>
+        <div>
+          <UiRadioGroup v-model="form.fallback" name="is_fallback_option" label="Opsi Alternatif" label-hidden :options="YA_TIDAK" />
+          <p class="mt-1 text-[0.8125rem] leading-5 text-v5-text-muted">Ditampilkan di tombol "Pertanyaan Populer" saat bot tidak paham. Maks. 3 QnA unggulan.</p>
         </div>
-
-        <UiContentSkeleton v-if="memuatDetail" varian="form" class="py-6" data-testid="chatbot-qna-memuat" />
-        <form v-else :class="FORM_GRID_CLASS" novalidate data-testid="chatbot-qna-form" @submit.prevent="onSubmit">
-          <p v-if="formError" :class="FORM_ALERT_CLASS" role="alert">{{ formError }}</p>
-          <p v-if="!opsiSiap && opsiMemuat" :class="FORM_WIDE_CLASS" class="text-sm text-slate-500" data-testid="chatbot-qna-opsi-memuat">
-            Memuat pilihan kategori dan tag... Simpan ditahan sampai pilihan termuat.
-          </p>
-          <div v-else-if="!opsiSiap" :class="[FORM_WIDE_CLASS, FORM_ALERT_CLASS, 'flex flex-wrap items-center justify-between gap-2']" role="alert" data-testid="chatbot-qna-opsi-galat">
-            <span>{{ opsiGalat || 'Pilihan kategori dan tag belum termuat.' }} Simpan ditahan sampai pilihan termuat.</span>
-            <UiButton size="sm" variant="secondary" appearance="outline" data-testid="chatbot-qna-opsi-muat-ulang" @click="emit('muat-ulang-opsi')">Muat ulang</UiButton>
-          </div>
-          <FormField
-            v-model="form.id_kategori"
-            name="id_kategori"
-            label="Kategori"
-            type="select"
-            required
-            placeholder="Pilih kategori"
-            :options="opsiKategori"
-            :error="err('id_kategori')"
-          />
-          <div data-testid="chatbot-qna-fallback">
-            <UiRadioGroup v-model="form.fallback" name="is_fallback_option" label="Opsi Alternatif" :options="YA_TIDAK" />
-            <p class="mt-1 text-caption text-slate-500">Ditampilkan di tombol "Pertanyaan Populer" saat bot tidak paham. Maks. 3 QnA unggulan.</p>
-          </div>
-          <!-- CR-134 T-02: penanda keadaan awal; sesudah submit, galat 422 kategori tampil di field saja (tanpa teks ganda). -->
-          <div v-if="(kategoriDihapus || kategoriTidakAktif) && !serverErrors.id_kategori" :class="FORM_WIDE_CLASS">
-            <UiNotice :tone="kategoriDihapus ? 'warning' : 'info'" data-testid="chatbot-qna-kategori-induk">
-              {{ kategoriDihapus ? 'Kategori QnA sudah dihapus. Pilih kategori lain.' : 'Kategori QnA ini Tidak Aktif; boleh dipertahankan.' }}
-            </UiNotice>
-          </div>
-          <div :class="FORM_WIDE_CLASS">
-            <UiPilihBanyak
-              v-model="form.tag"
-              :opsi="opsiTag"
-              legend="Tag"
-              label-cari="Cari tag"
-              petunjuk="Opsional. Kata kunci tambahan yang ikut dicocokkan mesin NLP."
-              teks-kosong="Tidak ada tag yang cocok."
-              testid="chatbot-qna-tag"
-              :disabled="submitting"
-              :error="err('tag')"
-            />
-          </div>
-          <div v-if="isEdit" :class="FORM_WIDE_CLASS" data-testid="chatbot-qna-status">
-            <UiRadioGroup v-model="form.status" name="status" label="Status" :options="STATUS" />
-          </div>
-          <FormField v-model="form.pertanyaan" name="pertanyaan" label="Pertanyaan" type="textarea" required :class="FORM_WIDE_CLASS" :error="err('pertanyaan')" />
-          <FormField
-            v-model="form.jawaban"
-            name="jawaban"
-            label="Jawaban"
-            type="html"
-            required
-            placeholder="<p>Tulis jawaban dalam format HTML...</p>"
-            hint="Tag/atribut di luar daftar yang diizinkan dibuang saat disimpan."
-            :class="FORM_WIDE_CLASS"
-            :error="err('jawaban')"
-          />
-          <div :class="FORM_ACTIONS_CLASS">
-            <DialogClose as-child>
-              <UiButton variant="secondary" appearance="soft">Batal</UiButton>
-            </DialogClose>
-            <UiButton type="submit" :disabled="submitting || !opsiSiap">{{ submitting ? 'Menyimpan...' : 'Simpan' }}</UiButton>
-          </div>
-        </form>
-      </DialogContent>
-    </DialogPortal>
-  </DialogRoot>
+      </div>
+      <!-- CR-134 T-02: penanda keadaan awal; sesudah submit, galat 422 kategori tampil di field saja (tanpa teks ganda). -->
+      <div v-if="(kategoriDihapus || kategoriTidakAktif) && !serverErrors.id_kategori">
+        <UiNotice :tone="kategoriDihapus ? 'warning' : 'info'" data-testid="chatbot-qna-kategori-induk">
+          {{ kategoriDihapus ? 'Kategori QnA sudah dihapus. Pilih kategori lain.' : 'Kategori QnA ini Tidak Aktif; boleh dipertahankan.' }}
+        </UiNotice>
+      </div>
+      <div>
+        <UiPilihBanyak
+          v-model="form.tag"
+          :opsi="opsiTag"
+          legend="Tag"
+          label-cari="Cari tag"
+          petunjuk="Opsional. Kata kunci tambahan yang ikut dicocokkan mesin NLP."
+          teks-kosong="Tidak ada tag yang cocok."
+          testid="chatbot-qna-tag"
+          :disabled="submitting"
+          :error="err('tag')"
+        />
+      </div>
+      <div v-if="isEdit" :class="BARIS_FORM_CLASS" data-testid="chatbot-qna-status">
+        <span class="mb-1 text-[0.8125rem] font-medium leading-5 text-v5-text sm:mb-0" aria-hidden="true">Status</span>
+        <UiRadioGroup v-model="form.status" name="status" label="Status" label-hidden :options="STATUS" />
+      </div>
+      <FormField v-model="form.pertanyaan" layout="inline" placeholder="Tulis pertanyaan" name="pertanyaan" label="Pertanyaan" type="textarea" required :error="err('pertanyaan')" />
+      <FormField
+        v-model="form.jawaban"
+        layout="inline"
+        name="jawaban"
+        label="Jawaban"
+        type="html"
+        required
+        placeholder="<p>Tulis jawaban dalam format HTML...</p>"
+        hint="Tag/atribut di luar daftar yang diizinkan dibuang saat disimpan."
+        :error="err('jawaban')"
+      />
+    </form>
+    <template #footer="{ tutup }">
+      <UiButton variant="secondary" @click="tutup">Batal</UiButton>
+      <UiButton type="submit" :form="formId" :disabled="submitting || memuatDetail || detailGagal || !opsiSiap"><Save class="h-4 w-4" aria-hidden="true" /> {{ submitting ? 'Menyimpan...' : 'Simpan' }}</UiButton>
+    </template>
+  </UiFormDialog>
 </template>

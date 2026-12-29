@@ -12,10 +12,13 @@ use App\Exceptions\ValidationException;
 use App\Interfaces\Kepegawaian\PegawaiScopeInterface;
 use App\Libraries\Auth\AuthContext;
 use App\Libraries\Dashboard\Statistik\LingkupStatistik;
+use App\Libraries\Dashboard\Statistik\StatistikCache;
 use App\Libraries\Dashboard\Statistik\StatistikService;
 use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use App\Libraries\Kepegawaian\Pegawai\EksporTabel;
+use App\Libraries\Kepegawaian\Scope\PegawaiScope;
 use App\Libraries\ListQuery;
+use App\Libraries\Waktu\StempelUtc;
 use App\Models\AuditLogModel;
 use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\Throttle\ThrottlerInterface;
@@ -109,6 +112,9 @@ final class DokumenService
 
     private ?StatistikService $statistik = null;
 
+    /** CR-326: awalan cache populasi daftar (dulu `dashboard_stat_dok_`). */
+    public const PREFIKS_CACHE = 'dokumen_populasi_';
+
     public function __construct(
         private readonly ?BaseConnection $db = null,
         private readonly ?PegawaiScopeInterface $scope = null,
@@ -144,7 +150,7 @@ final class DokumenService
 
         if ($jenis === KolomDokumen::PENSIUN) {
             $rentang = ProyeksiPensiun::rentang($q->string('tahun'), $q->string('sampai'), $hariIni);
-            $semua   = $this->barisPensiun($auth, $lingkup, $q->string('search'), $rentang);
+            $semua   = $this->populasi(KolomDokumen::PENSIUN, $auth, $lingkup, $rentang, $q->string('search'), $hariIni, fn (string $cari): array => $this->barisPensiun($auth, $lingkup, $cari, $rentang));
             $total   = count($semua);
             $rows    = array_slice($semua, ($page - 1) * $perPage, $perPage);
             $param   = $rentang;
@@ -169,12 +175,30 @@ final class DokumenService
             'lingkup'   => $lingkup->toArray(),
             'parameter' => $param,
             'kolom'     => $jenis === KolomDokumen::PENSIUN ? KolomDokumen::KOLOM_PENSIUN : KolomDokumen::KOLOM_LENGKAP,
-            'items'     => $items,
+            'items'     => $this->tandaiDrh($auth, $items),
             'total'     => $total,
             'page'      => $page,
             'per_page'  => $perPage,
             'periode'   => $hariIni,
         ];
+    }
+
+    /**
+     * CR-364: baris yang DRH-nya tidak boleh dibuka pemanggil diberi `boleh_drh: false` (tombolnya disembunyikan). Baris lain
+     * tidak diberi kunci tambahan.
+     *
+     * @param list<array<string, mixed>> $items
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function tandaiDrh(AuthContext $auth, array $items): array
+    {
+        $scope = $this->scope ?? Services::pegawaiScope();
+        $nips  = array_values(array_unique(array_map('strval', array_column($items, 'nip'))));
+        $boleh = $scope instanceof PegawaiScope ? $scope->nipBolehLihat($auth, $nips) : array_values(array_filter($nips, static fn (string $n): bool => $scope->bolehLihat($auth, $n)));
+        $boleh = array_flip($boleh);
+
+        return array_map(static fn (array $i): array => isset($i['nip']) && ! isset($boleh[(string) $i['nip']]) ? $i + ['boleh_drh' => false] : $i, $items);
     }
 
     /**
@@ -302,7 +326,7 @@ final class DokumenService
         $dok     = $this->lanjutan($hariIni);
         // Urutan galat F-09: lingkup lebih dulu, lalu validasi parameter per jenis.
         $filter = $dok->filter($jenis, $q);
-        $semua  = $dok->baris($auth, $jenis, $lingkup, $filter, $q->string('search'));
+        $semua  = $this->populasi($jenis, $auth, $lingkup, $filter, $q->string('search'), $hariIni, static fn (string $cari): array => $dok->baris($auth, $jenis, $lingkup, $filter, $cari));
         $total  = count($semua);
         $items  = [];
 
@@ -333,7 +357,7 @@ final class DokumenService
             'lingkup'   => $lingkup->toArray(),
             'parameter' => $filter,
             'kolom'     => DokumenLanjutan::KOLOM[$jenis],
-            'items'     => $items,
+            'items'     => $this->tandaiDrh($auth, $items),
             'total'     => $total,
             'page'      => $page,
             'per_page'  => $perPage,
@@ -377,7 +401,7 @@ final class DokumenService
         }
 
         $atas[] = ['teks' => ''];
-        $nama   = sprintf('dokumen_%s%s_%s%s_%s.xlsx', $jenis, DokumenLanjutan::akhiranBerkas($filter), $lingkup->tipe, $lingkup->id ?? '', date('YmdHis'));
+        $nama   = sprintf('dokumen_%s%s_%s%s_%s.xlsx', $jenis, DokumenLanjutan::akhiranBerkas($filter), $lingkup->tipe, $lingkup->id ?? '', StempelUtc::sekarangWib('YmdHis'));
         $isi    = EksporTabel::xlsx(['NO', ...array_values(DokumenLanjutan::KOLOM[$jenis])], $rows, DokumenLanjutan::JUDUL[$jenis], $atas);
 
         $this->catatUnduhan($auth, $jenis, 'xlsx', $lingkup, $filter + ['search' => $search], count($rows));
@@ -434,7 +458,7 @@ final class DokumenService
      */
     private function berkas(string $jenis, string $format, array &$baris, LingkupStatistik $lingkup, string $hariIni, string $pencetak, array $ekstra = []): array
     {
-        $dasar = sprintf('%s_%s%s_%s', $jenis, $lingkup->tipe, $lingkup->id ?? '', date('YmdHis'));
+        $dasar = sprintf('%s_%s%s_%s', $jenis, $lingkup->tipe, $lingkup->id ?? '', StempelUtc::sekarangWib('YmdHis'));
 
         if ($format === 'pdf') {
             $kolom = KolomDokumen::kolomPdf($jenis);
@@ -485,6 +509,98 @@ final class DokumenService
         $atas[] = ['teks' => ''];
 
         return $atas;
+    }
+
+    /**
+     * CR-320 (audit optimasi 17-12 P3): populasi penuh daftar yang disaring/diurut di PHP di-cache supaya pindah halaman tidak
+     * memuat ulang seluruh populasi. Kunci = jenis + lingkup + segmen scope akun ({@see StatistikCache::segmenScope()}, hasil satu
+     * satker tidak pernah tampil untuk satker lain) + tanggal bisnis + sidik filter & cari. CR-326: awalan sendiri
+     * {@see self::PREFIKS_CACHE} (dulu `dashboard_stat_dok_`), dibuang terarah lewat `InvalidasiCacheDomain` (riwayat
+     * kp/jabatan/pendidikan/kgb/diklat/tanda jasa/alamat dan kolom pegawai yang dibaca). Hanya jalur daftar JSON; unduhan tetap membaca langsung.
+     * Galat cache tidak menggagalkan permintaan.
+     *
+     * CR-329 (B-7): kunci TANPA kata cari — satu populasi per (jenis, lingkup, filter, scope, tanggal). Kata cari dijalankan
+     * sebagai satu kueri NIP ringan dengan predikat SQL yang sama persis dengan builder (`peg.nama LIKE … OR peg.nip LIKE …`,
+     * collation DB), lalu populasi ter-cache disaring per NIP dengan urutan tetap — kata cari tidak menulis berkas cache baru.
+     * Sah karena saringan cari hanya membaca kolom `pegawai` baris itu sendiri (tidak mengubah baris lain/urutan).
+     *
+     * @param array<string, mixed>                         $filter
+     * @param \Closure(string): list<array<string, mixed>> $muat  pemuat populasi untuk kata cari tertentu ('' = tanpa cari)
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function populasi(string $jenis, AuthContext $auth, LingkupStatistik $lingkup, array $filter, string $search, string $hariIni, \Closure $muat): array
+    {
+        $ttl = config(\Config\Dashboard::class)->ttlDokumenDetik;
+
+        if ($ttl <= 0) {
+            return $muat($search);
+        }
+
+        $semua = $this->populasiTanpaCari($jenis, $auth, $lingkup, $filter, $hariIni, $ttl, $muat);
+
+        if ($search === '') {
+            return $semua;
+        }
+
+        $cocok = $this->nipCocokCari($search);
+
+        return array_values(array_filter($semua, static fn (array $r): bool => isset($cocok[(string) ($r['nip'] ?? '')])));
+    }
+
+    /**
+     * NIP pegawai yang cocok kata cari — predikat yang sama dengan `KueriDaftarPegawai::builder()` / `DokumenLanjutan`.
+     *
+     * @return array<string, true>
+     */
+    private function nipCocokCari(string $search): array
+    {
+        $db    = $this->koneksi();
+        $s     = ListQuery::likeLiteral($db, $search);
+        $hasil = [];
+
+        foreach ($db->table('pegawai peg')->select('peg.nip')->groupStart()->like('peg.nama', $s)->orLike('peg.nip', $s)->groupEnd()->get()->getResultArray() as $r) {
+            $hasil[(string) $r['nip']] = true;
+        }
+
+        return $hasil;
+    }
+
+    /**
+     * @param array<string, mixed>                         $filter
+     * @param \Closure(string): list<array<string, mixed>> $muat
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function populasiTanpaCari(string $jenis, AuthContext $auth, LingkupStatistik $lingkup, array $filter, string $hariIni, int $ttl, \Closure $muat): array
+    {
+
+        \App\Libraries\Database\SesudahCommit::jalankanBilaBebas($this->db);
+        $kunci = self::PREFIKS_CACHE . $jenis . '_' . $lingkup->tipe . '_' . ($lingkup->id ?? 0) . '_' . StatistikCache::segmenScope($auth)
+            . '_' . str_replace('-', '', $hariIni) . '_' . md5((string) json_encode([$filter, '']));
+
+        $cache = Services::cacheService();
+
+        try {
+            $simpan = $cache->get($kunci);
+
+            if (is_array($simpan)) {
+                /** @var list<array<string, mixed>> $simpan */
+                return $simpan;
+            }
+        } catch (\Throwable) {
+            return $muat('');
+        }
+
+        $semua = $muat('');
+
+        try {
+            $cache->set($kunci, $semua, $ttl);
+        } catch (\Throwable) {
+            // tidak tersimpan: hasil tetap benar
+        }
+
+        return $semua;
     }
 
     /**

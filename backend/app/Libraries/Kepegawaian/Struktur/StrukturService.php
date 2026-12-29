@@ -7,14 +7,15 @@ namespace App\Libraries\Kepegawaian\Struktur;
 use App\Exceptions\ValidationException;
 use App\Interfaces\Kepegawaian\StrukturServiceInterface;
 use App\Libraries\Auth\AuthContext;
+use App\Libraries\CacheService;
 use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
-use App\Libraries\Pdf\DokumenPdf;
 use App\Libraries\Pdf\KopDokumen;
-use App\Libraries\Pdf\Pdf;
 use App\Libraries\Waktu\StempelUtc;
+use Closure;
 use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\I18n\Time;
 use DateTimeImmutable;
+use Throwable;
 
 /**
  * B-19 Struktur Organisasi (WS-2 M4 MAKE-012) — IKUT TEMPLAT LEGACY (keputusan user 13-10-2026).
@@ -34,7 +35,7 @@ use DateTimeImmutable;
  * Pejabat per jabatan pada tanggal acuan (MAKE-013, legacy so() :1187 + so_012025 maxRwyDate): `bulan` YYYY-MM sejak
  * 2025-01 (legacy `month` n-Y sejak Jan 2022; bulan sebelum 2025-01 memakai templat legacy lain yang belum di-port —
  * keputusan user 13-10-2026, TODO BULAN_AWAL); bulan berjalan → hari ini, bulan lalu → hari terakhir bulan itu. Plt/Plh
- * dan golongan dimuat sekaligus (tanpa N+1). Ekspor PDF = tabel hierarki [V2] (ADR-033 tidak memakai wkhtmltopdf):
+ * dan golongan dimuat sekaligus (tanpa N+1). Ekspor PDF = bagan vektor TCPDF (CR-349, `BaganPdf`; ADR-033 tanpa wkhtmltopdf):
  *  - definitif = `riwayat_mutasi_jabatan` status 1, jenis 1, TMT ≤ tanggal, pegawai dibuat sebelum tanggal dan
  *    (aktif dengan jenis status 1/12, atau nonaktif dengan TMT status sesudah tanggal); per NIP baris TMT terbaru; kunci
  *    `koord_<id_jabatan_koord>` (koordinator/subkoordinator), `struk_<id_jabatan>` (group 1), `ll_<id_jabatan>` (group 5);
@@ -45,7 +46,10 @@ use DateTimeImmutable;
  *    Aktif (legacy getPLT tanpa saring status; keputusan user 13-10-2026); [V2] lalu Plh (`pegawai_plh`, aturan sama,
  *    "Plh. …") bila tidak ada definitif maupun Plt — legacy bagan tidak memakai Plh (disetujui user 13-10-2026).
  *
- * [V2] simpul diambil dari `struktur_jabatan` periode aktif saja (legacy LEFT JOIN tanpa saring periode + GROUP BY).
+ * [V2] simpul diambil dari `struktur_jabatan` periode aktif saja (legacy LEFT JOIN tanpa saring periode + GROUP BY),
+ * kecuali Es.I aktif bagan kementerian tanpa baris struktur periode aktif: tetap tampil seperti legacy (CR-339).
+ * [V2] CR-397 (K-30): bagan Sekretariat Kementerian juga memuat Pusat langsung di bawah Sekretaris Kementerian yang tidak
+ * punya bagan sendiri (Pusat Data dan Sistem Informasi) beserta bawahannya; legacy hanya memuat "Kepala Biro".
  * Format `pusat` tidak punya view di legacy 2025 (bagan kosong); v2 merendernya dengan tata letak UPT.
  */
 final class StrukturService implements StrukturServiceInterface
@@ -91,8 +95,35 @@ final class StrukturService implements StrukturServiceInterface
      */
     public const BULAN_AWAL = '2025-01';
 
-    public function __construct(private readonly ?BaseConnection $db = null)
+    /**
+     * Awalan kunci cache hasil bagan. CR-326: awalan sendiri (dulu `dashboard_stat_struktur_`, ikut tersapu setiap invalidasi
+     * statistik); dibuang terarah lewat {@see \App\Libraries\Dashboard\InvalidasiCacheDomain}.
+     */
+    public const PREFIKS_CACHE = 'struktur_bagan_';
+
+    /** TTL bulan berjalan (data jabatan bisa berubah hari ini) dan bulan lampau (hanya berubah lewat koreksi mundur). */
+    public const TTL_BULAN_BERJALAN = 600;
+
+    public const TTL_BULAN_LAMPAU = 3600;
+
+    /**
+     * @param Closure(): CacheService|null $cache penyedia cache (lazy, mengikuti reset service di test); null = tanpa cache
+     */
+    public function __construct(private readonly ?BaseConnection $db = null, private readonly ?Closure $cache = null)
     {
+    }
+
+    /**
+     * Hapus seluruh cache bagan (mutasi jabatan, Plt/Plh, master struktur, Web Config). Aman dipanggil dari hook: kegagalan hanya
+     * dicatat. Dari jalur tulis, pakai `InvalidasiCacheDomain::tandai()` (sesudah commit).
+     */
+    public static function invalidasi(?CacheService $cache = null): void
+    {
+        try {
+            ($cache ?? service('cacheService'))->invalidateMatching(self::PREFIKS_CACHE . '*');
+        } catch (Throwable $e) {
+            log_message('warning', '[struktur] invalidasi cache bagan gagal: {msg}', ['msg' => $e->getMessage()]);
+        }
     }
 
     public function pohon(AuthContext $auth, array $filter = []): array
@@ -114,7 +145,38 @@ final class StrukturService implements StrukturServiceInterface
 
         [$bulan, $this->tanggal] = $this->bulanDanTanggal($filter['bulan'] ?? null);
         $periode                 = $this->periodeAktif();
-        $this->muatPejabat();
+        $cache                   = $this->cache === null ? null : ($this->cache)();
+
+        if ($cache === null) {
+            return $this->susunPohon($pilihan, $kunci, $bulan, $periode);
+        }
+
+        // CR-326: pembuangan yang diantre sesudah commit dijalankan dulu sebelum membaca.
+        \App\Libraries\Database\SesudahCommit::jalankanBilaBebas($this->db);
+        // CR-314: hasil bagan sama untuk semua akun; layar dan PDF berbagi cache ini. Kunci memuat unit/satker, tanggal acuan, dan periode.
+        $ttl = $bulan === substr(TanggalBisnis::hariIni(), 0, 7) ? self::TTL_BULAN_BERJALAN : self::TTL_BULAN_LAMPAU;
+
+        /** @var array<string, mixed> $hasil */
+        $hasil = $cache->remember(
+            sprintf('%s%s_%s_%s', self::PREFIKS_CACHE, $kunci, $this->tanggal, $periode['id_periode_struktur_jabatan'] ?? 0),
+            $ttl,
+            fn (): array => $this->susunPohon($pilihan, $kunci, $bulan, $periode),
+        );
+        // Pilihan unit/satker dari kueri request ini (murah), jadi daftar pilihan tidak ikut basi.
+        $hasil['pilihan'] = $pilihan;
+
+        return $hasil;
+    }
+
+    /**
+     * @param list<array{value: string, label: string, level: int, disabled: bool}>                $pilihan
+     * @param array{id_periode_struktur_jabatan: int, periode_struktur_jabatan: string}|null $periode
+     *
+     * @return array<string, mixed>
+     */
+    private function susunPohon(array $pilihan, string $kunci, string $bulan, ?array $periode): array
+    {
+        $this->muatPejabat($periode['id_periode_struktur_jabatan'] ?? null);
         $this->muatPenugasan();
 
         $wc    = $this->webConfig();
@@ -218,6 +280,10 @@ final class StrukturService implements StrukturServiceInterface
             ->where('jab.id_group_jabatan', 1)->where('jab.id_sub_group_jabatan', 1)
             ->get()->getResultArray();
 
+        if ($idPeriode !== null) {
+            $es1 = array_merge($this->es1TanpaStruktur($es1), $es1);
+        }
+
         // Es.II semua sekretaris/deputi dimuat SEKALI (CR-166; dulu satu kueri per es1), lalu dipilah per es1 di bawah dengan
         // syarat yang sama. Urutan kueri (level, urutan, id_struktur_jabatan) terbawa ke tiap kelompok atasan.
         $idAtasan = [];
@@ -278,8 +344,42 @@ final class StrukturService implements StrukturServiceInterface
     }
 
     /**
+     * CR-339: Es.I aktif (group 1, sub group 1) yang tidak punya baris `struktur_jabatan` aktif di periode berjalan.
+     * Legacy so_012025 (:6496) mengambil Es.I lewat LEFT JOIN `struktur_jabatan` tanpa saring periode, sehingga jabatan
+     * aktif tanpa baris struktur tetap tampil (sj NULL → paling depan pada ORDER BY level, urutan). Contoh data nyata:
+     * Staf Ahli aktif yang baris strukturnya masih menunjuk jabatan lama bernama sama yang sudah nonaktif.
+     * Hanya dipakai bila ada periode aktif (tanpa periode bagan tetap kosong, [V2]).
+     *
+     * @param list<array<string, mixed>> $es1 Es.I yang sudah diambil dari struktur periode aktif
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function es1TanpaStruktur(array $es1): array
+    {
+        $ada = [];
+
+        foreach ($es1 as $row) {
+            $ada[(int) $row['id_jabatan']] = true;
+        }
+
+        $baris = $this->db()->table('jabatan jab')
+            ->select('jab.id_jabatan, jab.jabatan, jab.id_satker, jab.id_group_jabatan, s.satker, s.id_unit')
+            ->join('satker s', 's.id_satker = jab.id_satker', 'left')
+            ->where('jab.status', 1)
+            ->where('jab.id_group_jabatan', 1)->where('jab.id_sub_group_jabatan', 1)
+            ->orderBy('jab.id_jabatan', 'ASC')
+            ->get()->getResultArray();
+
+        return array_values(array_map(
+            static fn (array $r): array => $r + ['level_struktur' => null, 'id_jabatan_atasan' => null],
+            array_filter($baris, static fn (array $r): bool => ! isset($ada[(int) $r['id_jabatan']])),
+        ));
+    }
+
+    /**
      * so_012025 cabang unit (:6820-6965). Sesmen: Es.I staf ahli dilewati, Es.II hanya "Kepala Biro", Es.IV satker
-     * pusat 49/50 dilewati.
+     * pusat 49/50 dilewati. [V2] CR-397 (K-30): Es.II "Kepala Pusat" langsung di bawah Sekretaris Kementerian ikut tampil,
+     * kecuali satker 49/50 yang punya bagan sendiri; dikenali dari nama dan atasannya, bukan ID jabatan.
      *
      * @return array<string, mixed>
      */
@@ -298,7 +398,7 @@ final class StrukturService implements StrukturServiceInterface
             $nama  = strtolower((string) $row['jabatan']);
 
             if ($sesmen && (($level === 2 && str_starts_with($nama, 'staf ahli'))
-                || ($level === 3 && ! str_starts_with($nama, 'kepala biro'))
+                || ($level === 3 && ! str_starts_with($nama, 'kepala biro') && ! self::pusatSesmen($row, $nama, $data['es1']))
                 || ($level === 5 && in_array((int) $row['id_satker'], self::SATKER_PUSAT, true)))) {
                 continue;
             }
@@ -344,6 +444,19 @@ final class StrukturService implements StrukturServiceInterface
         $data['es2']     = $daftar($es2);
 
         return $data;
+    }
+
+    /**
+     * [V2] CR-397 (K-30): Pusat yang dibawahkan langsung Sekretaris Kementerian (baris urut level, Es.I sudah terbaca).
+     *
+     * @param array<string, mixed>      $row
+     * @param array<string, mixed>|null $es1
+     */
+    private static function pusatSesmen(array $row, string $nama, ?array $es1): bool
+    {
+        return $es1 !== null && str_starts_with($nama, 'kepala pusat')
+            && (int) $row['id_jabatan_atasan'] === (int) $es1['id_jabatan']
+            && ! in_array((int) $row['id_satker'], self::SATKER_PUSAT, true);
     }
 
     /**
@@ -485,25 +598,62 @@ final class StrukturService implements StrukturServiceInterface
 
     /**
      * Pejabat definitif per kunci (so_012025 :6430-6460).
+     *
+     * CR-314: dulu memuat SEMUA baris `riwayat_mutasi_jabatan` jenis 1 (±23 rb baris + join pegawai + filesort) lalu menyaring di
+     * PHP. Kini dua langkah dengan hasil identik: (1) NIP kandidat = NIP yang punya baris jabatan struktural/lain-lain
+     * (group 1/5) pada jabatan simpul bagan periode aktif; (2) seluruh baris NIP kandidat itu dimuat dan disaring persis seperti
+     * dulu (terbaru per NIP dari SEMUA jenis baris, baru dipetakan ke kunci). NIP yang baris terbarunya bukan simpul bagan tidak
+     * berpengaruh pada hasil, jadi tidak perlu dimuat.
      */
-    private function muatPejabat(): void
+    private function muatPejabat(?int $idPeriode): void
     {
-        $tgl  = $this->tanggal;
-        $rows = $this->db()->table('riwayat_mutasi_jabatan rmj')
-            ->select('rmj.nip, rmj.id_group_jabatan, rmj.jenis_jabatan_koord, rmj.id_jabatan_koord, rmj.id_jabatan, p.glr_awal, p.nama, p.glr_akhir')
-            ->join('pegawai p', 'p.nip = rmj.nip', 'left')
-            // `p.created_at` UTC vs tanggal bisnis WIB (CR-083): legacy `created_at < 'Y-m-d'` = sebelum 00:00 WIB.
-            ->where('rmj.status', 1)->where('rmj.tmtsk <=', $tgl)->where('rmj.jenis_jabatan', 1)->where('p.created_at <', StempelUtc::awalHari($tgl))
-            ->groupStart()
-            ->groupStart()->where('p.status', 1)->whereIn('p.id_jenis_status', [1, 12])->groupEnd()
-            ->orGroupStart()->where('p.status', 2)->where('p.tmt_status >', $tgl)->groupEnd()
-            ->groupEnd()
-            ->orderBy('rmj.nip', 'ASC')->orderBy('rmj.tmtsk', 'DESC')
-            ->get()->getResultArray();
+        $tgl = $this->tanggal;
 
         $this->pejabat  = [];
-        $sudah          = [];
         $this->golongan = [];
+
+        $idJabatan = [self::JABATAN_INSPEKTORAT];
+
+        if ($idPeriode !== null) {
+            $baris = $this->db()->table('struktur_jabatan')->select('id_jabatan')->distinct()
+                ->where('status', 1)->where('id_periode_struktur_jabatan', $idPeriode)->where('id_jabatan IS NOT NULL', null, false)
+                ->get()->getResultArray();
+            $idJabatan = array_merge($idJabatan, array_map(static fn (array $r): int => (int) $r['id_jabatan'], $baris));
+            // CR-339: Es.I aktif tanpa baris struktur tetap tampil di bagan kementerian → pejabatnya ikut dimuat.
+            $es1 = $this->db()->table('jabatan')->select('id_jabatan')
+                ->where('status', 1)->where('id_group_jabatan', 1)->where('id_sub_group_jabatan', 1)
+                ->get()->getResultArray();
+            $idJabatan = array_merge($idJabatan, array_map(static fn (array $r): int => (int) $r['id_jabatan'], $es1));
+        }
+
+        $kandidat = $this->db()->table('riwayat_mutasi_jabatan')->select('nip')->distinct()
+            ->where('status', 1)->where('jenis_jabatan', 1)->where('tmtsk <=', $tgl)
+            ->whereIn('id_group_jabatan', [1, 5])->whereIn('id_jabatan', array_values(array_unique($idJabatan)))
+            ->get()->getResultArray();
+        $nipKandidat = array_values(array_unique(array_map(static fn (array $r): string => (string) $r['nip'], $kandidat)));
+
+        if ($nipKandidat === []) {
+            return;
+        }
+
+        $rows = [];
+
+        foreach (array_chunk($nipKandidat, 1000) as $potong) {
+            $rows = array_merge($rows, $this->db()->table('riwayat_mutasi_jabatan rmj')
+                ->select('rmj.nip, rmj.id_group_jabatan, rmj.jenis_jabatan_koord, rmj.id_jabatan_koord, rmj.id_jabatan, p.glr_awal, p.nama, p.glr_akhir')
+                ->join('pegawai p', 'p.nip = rmj.nip', 'left')
+                // `p.created_at` UTC vs tanggal bisnis WIB (CR-083): legacy `created_at < 'Y-m-d'` = sebelum 00:00 WIB.
+                ->where('rmj.status', 1)->where('rmj.tmtsk <=', $tgl)->where('rmj.jenis_jabatan', 1)->where('p.created_at <', StempelUtc::awalHari($tgl))
+                ->whereIn('rmj.nip', $potong)
+                ->groupStart()
+                ->groupStart()->where('p.status', 1)->whereIn('p.id_jenis_status', [1, 12])->groupEnd()
+                ->orGroupStart()->where('p.status', 2)->where('p.tmt_status >', $tgl)->groupEnd()
+                ->groupEnd()
+                ->orderBy('rmj.nip', 'ASC')->orderBy('rmj.tmtsk', 'DESC')
+                ->get()->getResultArray());
+        }
+
+        $sudah = [];
 
         foreach ($rows as $row) {
             if (isset($sudah[$row['nip']])) {
@@ -522,8 +672,6 @@ final class StrukturService implements StrukturServiceInterface
                 $this->pejabat[$kunci] = $row;
             }
         }
-
-        $this->golongan = [];
     }
 
     /**
@@ -611,8 +759,11 @@ final class StrukturService implements StrukturServiceInterface
     }
 
     /**
-     * Ekspor PDF bagan (legacy export_so :1281 dengan wkhtmltopdf) — [V2] lewat pembungkus TCPDF (ADR-033) sebagai tabel
-     * hierarki berindentasi (jabatan | pejabat) mengikuti susunan templat yang sama dengan layar.
+     * Ekspor PDF bagan (legacy export_so :1281 dengan wkhtmltopdf). CR-349: bagan vektor TCPDF lewat {@see BaganPdf} (ADR-033)
+     * menggantikan tabel hierarki — A4 lanskap satu halaman, warna V5 per eselon, legenda, kaki; kop teks ikut frame Figma
+     * Flow 43 (nama kementerian, nama unit/satker untuk bagan unit/satker, alamat; tanpa logo — putusan Horii Q-S2 21-12-2026,
+     * menggantikan kop seragam CR-191 khusus dokumen ini). Isi kop dari sumber yang sama dengan kop seragam
+     * ({@see KopDokumen::data()}).
      *
      * @param array<string, mixed> $filter
      *
@@ -620,119 +771,40 @@ final class StrukturService implements StrukturServiceInterface
      */
     public function pdf(AuthContext $auth, array $filter = []): array
     {
-        $so    = $this->pohon($auth, $filter);
-        $baris = '';
+        $isi = $this->isiPdf($auth, $filter);
 
-        foreach ($this->barisPdf($so['format'], $so['data']) as [$level, $kotak]) {
-            $pejabat = (string) ($kotak['pejabat'] ?? '');
-            $baris .= '<tr><td style="padding-left:' . ($level * 12) . 'px;">' . str_repeat('&nbsp;&nbsp;&nbsp;', $level) . esc((string) $kotak['jabatan'])
-                . ($kotak['satker'] ?? null ? '<br/><span style="font-size:7pt;color:#555;">' . esc((string) $kotak['satker']) . '</span>' : '')
-                . '</td><td>' . ($pejabat === '' ? '<i>Lowong</i>' : esc($pejabat)) . '</td></tr>';
-        }
-
-        $html = '<h3 style="text-align:center;">STRUKTUR ORGANISASI<br/>' . esc(mb_strtoupper((string) $so['judul'])) . '</h3>'
-            . '<p style="text-align:center;font-size:8pt;">Kondisi ' . esc(TanggalBisnis::formatIndonesia((string) $so['tanggal']))
-            . ($so['periode'] ? ' · Periode struktur ' . esc((string) $so['periode']['periode_struktur_jabatan']) : '') . '</p>'
-            . '<table border="1" cellpadding="4" width="100%"><tr style="font-weight:bold;background-color:#eeeeee;"><td width="55%">Jabatan</td><td width="45%">Pejabat</td></tr>'
-            . ($baris === '' ? '<tr><td colspan="2">Tidak ada jabatan struktural.</td></tr>' : $baris) . '</table>';
-
-        // [CATAT] Kop seragam (keputusan Horii 24-11-2026, CR-191): bagan sebelumnya TANPA kop; kini kop unit/satker
-        // bagan yang dipilih (aturan `KopDokumen`; kementerian → tanpa baris unit). Isi bagan tidak berubah.
-        $kunci = (string) $so['id_unit_satker'];
-        $kop   = KopDokumen::html(
-            $kunci === '0' || str_starts_with($kunci, 'sat_') ? null : (int) $kunci,
-            str_starts_with($kunci, 'sat_') ? (int) substr($kunci, 4) : null,
-            $this->db(),
-            true,
-        );
-
-        $isi = Pdf::renderer()->render(new DokumenPdf(
-            'Struktur Organisasi ' . $so['judul'],
-            $html,
-            kopHtml: $kop,
-            kakiHtml: 'SIMPEG v2, ' . Time::now('Asia/Jakarta')->format('d-m-Y H:i'),
-            orientasi: 'L',
-            marginAtasKop: 40.0,
-        ));
-
-        return ['isi' => $isi, 'nama' => 'struktur_organisasi_' . $so['id_unit_satker'] . '_' . $so['bulan'] . '.pdf'];
+        return ['isi' => (new BaganPdf())->render($isi), 'nama' => $isi['nama']];
     }
 
     /**
-     * Baris PDF berurutan [level, kotak] — susunan sama dengan `soTemplat.ts` FE.
+     * Isi lembar PDF bagan (kop, judul, keterangan, kaki, simpul) — dipisah dari gambar supaya bisa diuji tanpa mengurai PDF.
      *
-     * @param array<string, mixed> $d
+     * @param array<string, mixed> $filter
      *
-     * @return list<array{0: int, 1: array<string, mixed>}>
+     * @return array{judul: string, kop1: string, kop2: string, alamat: string, keterangan: string, kaki: string, simpul: list<array<string, mixed>>, kosong: string, nama: string}
      */
-    private function barisPdf(string $format, array $d): array
+    public function isiPdf(AuthContext $auth, array $filter = []): array
     {
-        $hasil  = [];
-        $jf     = ['jabatan' => 'Jabatan Fungsional dan Jabatan Pelaksana', 'pejabat' => '-'];
-        $tambah = static function (int $level, ?array $k) use (&$hasil): void {
-            if ($k !== null) {
-                $hasil[] = [$level, $k];
-            }
-        };
+        $so    = $this->pohon($auth, $filter);
+        $kunci = (string) $so['id_unit_satker'];
+        $kop   = KopDokumen::data(
+            $kunci === '0' || str_starts_with($kunci, 'sat_') ? null : (int) $kunci,
+            str_starts_with($kunci, 'sat_') ? (int) substr($kunci, 4) : null,
+            $this->db(),
+        );
 
-        if ($format === 'kementerian') {
-            $tambah(0, $d['menteri'] ?? null);
-            $tambah(0, $d['wakil_menteri'] ?? null);
-
-            foreach ($d['staf_ahli'] ?? [] as $k) {
-                $tambah(1, $k);
-            }
-
-            $tambah(1, $d['inspektorat'] ?? null);
-
-            foreach (array_merge(($d['sekretaris'] ?? null) ? [$d['sekretaris']] : [], $d['deputi'] ?? []) as $es1) {
-                $tambah(1, $es1);
-
-                foreach ($es1['list_es2'] ?? [] as $es2) {
-                    $tambah(2, $es2);
-                }
-            }
-
-            return $hasil;
-        }
-
-        if (in_array($format, ['sesmen', 'deputi', 'inspektorat_unit'], true)) {
-            $tambah(0, $d['es1'] ?? null);
-
-            foreach (array_merge($d['es2_sek'] ?? [], $d['es2'] ?? []) as $es2) {
-                $tambah(1, $es2);
-
-                foreach ($es2['es3'] ?? [] as $es3) {
-                    $tambah(2, $es3);
-
-                    foreach ($es3['es4'] ?? [] as $es4) {
-                        $tambah(3, $es4);
-                    }
-                }
-            }
-
-            return $hasil;
-        }
-
-        $tambah(0, $d['es2'] ?? null);
-        $tambah(1, $d['es2_sek'] ?? null);
-        $tambah(1, $d['es3_sek'] ?? null);
-
-        foreach ($d['es3'] ?? [] as $es3) {
-            $tambah(1, $es3);
-
-            foreach ($es3['es4'] ?? [] as $es4) {
-                $tambah(2, $es4);
-            }
-        }
-
-        foreach ($d['es4'] ?? [] as $es4) {
-            $tambah(1, $es4);
-        }
-
-        $tambah(1, $jf);
-
-        return $hasil;
+        return [
+            'judul'      => 'STRUKTUR ORGANISASI ' . mb_strtoupper((string) $so['judul']),
+            'kop1'       => $kop['baris1'],
+            'kop2'       => $kunci === '0' ? '' : $kop['baris2'],
+            'alamat'     => implode(' · ', $kop['alamat']),
+            'keterangan' => 'Kondisi ' . TanggalBisnis::formatIndonesia((string) $so['tanggal'])
+                . ($so['periode'] ? ' · Periode struktur ' . $so['periode']['periode_struktur_jabatan'] : ''),
+            'kaki'   => 'SIMPEG v2, ' . TanggalBisnis::formatIndonesiaJam(Time::now('Asia/Jakarta')),
+            'simpul' => $so['periode'] ? BaganPdf::susun((string) $so['format'], $so['data']) : [],
+            'kosong' => $so['periode'] ? 'Tidak ada jabatan struktural pada pilihan ini.' : 'Belum ada periode struktur jabatan yang aktif.',
+            'nama'   => 'struktur_organisasi_' . $kunci . '_' . $so['bulan'] . '.pdf',
+        ];
     }
 
     private function golonganPegawai(string $nip): string

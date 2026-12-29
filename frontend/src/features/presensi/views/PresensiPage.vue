@@ -3,31 +3,31 @@
  * Presensi Saya (D-02, PRD Fase 5A §7.8.1; role 2, 6, 7) — mobile-first, dirancang dari 390 px [K `dashboard_pns.php`
  * panel presensi]. Tanggal & jam lokal, jendela, dan `boleh_masuk`/`boleh_pulang` dari server (zonasi satker); jam
  * berjalan di layar hanya tampilan. Panel status lokasi sebelum submit: izin lokasi, koordinat & akurasi, putusan
- * `POST presensi/cek-lokasi` (maks sekali per 10 detik) + indikator radius SVG. Bila `wajib_geofence` dan di luar
+ * `POST presensi/cek-lokasi` (CR-324: di dalam radius hanya bila bergeser > 15 m / akurasi berubah > 15 m / putusan > 60 detik / dipaksa; di luar radius tiap pembacaan) + indikator radius SVG. Bila `wajib_geofence` dan di luar
  * radius / lokasi belum terbaca → tombol dinonaktifkan dengan alasan (UX; server tetap penentu, ADR-025). Riwayat
- * pribadi per bulan + paginasi. Tanpa frame Figma → pola komponen Fase 3 (AGENTS §3.6).
+ * pribadi per bulan + paginasi. CR-272: tampilan V5 mengikuti Figma Fase 5 A-01 (kartu kaca; riwayat = daftar di bawah md).
  */
-import { CheckCircle2, Clock, LogIn, LogOut, MapPin, XCircle } from 'lucide-vue-next'
+import { CheckCircle2, Clock, XCircle } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
+import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiBadge, UiButton, UiMonthPicker, UiNotice, UiPagination, UiTableSkeleton, UiContentSkeleton } from '@/shared/ui'
+import { UiBadge, UiButton, UiCard, UiContentSkeleton, UiMonthPicker, UiNotice, UiPagination, UiStateMessage, UiTableSkeleton, useToast } from '@/shared/ui'
 
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 
 import IndikatorRadius from '../components/IndikatorRadius.vue'
-import { INTERVAL_GEOLOKASI_MS, useGeolokasi } from '../composables/useGeolokasi'
+import { AKURASI_BERUBAH_M, GESER_CEK_M, jarakMeter, UMUR_PUTUSAN_MS, useGeolokasi } from '../composables/useGeolokasi'
 import { formatJam, formatTanggal, labelSumber, presensiService } from '../services/presensi.service'
 import type { CekLokasi, PresensiHariIni, RiwayatPresensi } from '../types'
 
-const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Presensi' }, { label: 'Presensi Saya' }]
+const crumbs = [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Presensi' }, { label: 'Presensi Saya' }]
 
 const hariIni = ref<PresensiHariIni | null>(null)
 const memuat = ref(true)
 const failure = ref<string | null>(null)
-const notice = ref('')
-const galatRekam = ref('')
+const toast = useToast()
 const merekam = ref<'masuk' | 'pulang' | null>(null)
 
 // --- Jam tampilan (dari jam server + waktu berjalan; tidak dipakai menentukan apa pun) -----------------------------
@@ -50,20 +50,43 @@ const cek = ref<CekLokasi | null>(null)
 const mengecek = ref(false)
 const galatCek = ref('')
 let cekTerakhir = 0
+/** Posisi yang dikirim pada putusan terakhir (pembanding perlu-tidaknya cek ulang). */
+let posisiPutusan: { latitude: number; longitude: number; akurasi: number | null } | null = null
+
+/**
+ * CR-324: `POST presensi/cek-lokasi` hanya bila (a) dipaksa, (b) belum ada putusan, (c) posisi bergeser lebih dari
+ * `GESER_CEK_M` dari posisi putusan terakhir, (d) akurasi berubah lebih dari `AKURASI_BERUBAH_M`, atau (e) putusan
+ * terakhir lebih tua dari `UMUR_PUTUSAN_MS` (toleransi 500 ms terhadap timer). Jarak di sini hanya pergeseran perangkat;
+ * dalam/luar radius tetap diputus server (ADR-025).
+ * R1 (review): aturan hemat hanya bila putusan terakhir sah DAN tidak menahan tombol (di dalam radius, atau presensi tidak
+ * terikat lokasi). Di luar radius → dicek di setiap pembacaan GPS (tiap 10 detik, pola lama) supaya pegawai yang berjalan
+ * masuk area tidak menunggu 60 detik / 15 m.
+ */
+function perluCek(p: { latitude: number; longitude: number; akurasi: number | null }): boolean {
+  if (!posisiPutusan || !cek.value) return true
+  if (cek.value.wajib_geofence && !cek.value.dalam_radius) return true
+  if (Date.now() - cekTerakhir >= UMUR_PUTUSAN_MS - 500) return true
+  if (jarakMeter(posisiPutusan, p) > GESER_CEK_M) return true
+  const a = posisiPutusan.akurasi
+  const b = p.akurasi
+  if ((a === null) !== (b === null)) return true
+  return a !== null && b !== null && Math.abs(a - b) > AKURASI_BERUBAH_M
+}
 
 async function cekLokasi(paksa = false): Promise<void> {
   const p = geo.posisi.value
   if (!p || mengecek.value) return
-  // Maks sekali per pembacaan lokasi (tiap 10 detik). Toleransi 500 ms supaya pembacaan yang datang beberapa
-  // milidetik lebih awal dari timer tidak terlewat (kalau terlewat, putusan baru tertunda 20 detik).
-  if (!paksa && Date.now() - cekTerakhir < INTERVAL_GEOLOKASI_MS - 500) return
+  if (!paksa && !perluCek(p)) return
   cekTerakhir = Date.now()
+  posisiPutusan = { latitude: p.latitude, longitude: p.longitude, akurasi: p.akurasi }
   mengecek.value = true
   galatCek.value = ''
   try {
     cek.value = await presensiService.cekLokasi({ latitude: p.latitude, longitude: p.longitude, akurasi: p.akurasi })
   } catch (err) {
     galatCek.value = isApiError(err) && err.status === 422 && err.message ? err.message : describeApiError(err).message
+    // Gagal → pembacaan berikutnya mencoba lagi (tidak menunggu 60 detik).
+    posisiPutusan = null
   } finally {
     mengecek.value = false
   }
@@ -97,6 +120,7 @@ const alasanMasuk = computed(() => alasan('masuk'))
 const alasanPulang = computed(() => alasan('pulang'))
 
 async function muatHariIni(): Promise<void> {
+  terakhirHariIni = Date.now()
   try {
     hariIni.value = await presensiService.hariIni()
     dasarMs = Date.now()
@@ -109,20 +133,27 @@ async function muatHariIni(): Promise<void> {
   }
 }
 
+/** CR-387: jam pulang yang sudah terekam saat Rekam Pulang ditekan lagi; terisi = dialog konfirmasi terbuka. */
+const pulangLama = ref<string | null>(null)
+function tekanPulang(): void {
+  const sudah = hariIni.value?.presensi?.jam_pulang ?? null
+  if (sudah) pulangLama.value = sudah
+  else void rekam('pulang')
+}
+
 async function rekam(jenis: 'masuk' | 'pulang'): Promise<void> {
   if (merekam.value) return
   merekam.value = jenis
-  galatRekam.value = ''
-  notice.value = ''
   const p = geo.posisi.value
   try {
     const hasil = await presensiService.rekam(jenis, p ? { latitude: p.latitude, longitude: p.longitude, akurasi: p.akurasi } : null)
     const jam = jenis === 'masuk' ? hasil.jam_masuk : hasil.jam_pulang
-    notice.value = `Presensi ${jenis} tanggal ${formatTanggal(hasil.tgl).tanggal} terekam pukul ${formatJam(jam)}.`
+    toast.success(`Presensi ${jenis} tanggal ${formatTanggal(hasil.tgl).tanggal} terekam pukul ${formatJam(jam)}.`)
     await Promise.all([muatHariIni(), muatRiwayat()])
   } catch (err) {
-    galatRekam.value = isApiError(err) && err.status === 422 && err.message ? err.message : describeApiError(err).message
-    await muatHariIni()
+    toast.error(isApiError(err) && err.status === 422 && err.message ? err.message : describeApiError(err).message)
+    // CR-387: ditolak karena sudah terekam di tab/perangkat lain → riwayat ikut disegarkan, bukan hanya kartu jam.
+    await Promise.all([muatHariIni(), muatRiwayat()])
     void cekLokasi(true)
   } finally {
     merekam.value = null
@@ -157,14 +188,32 @@ async function muatRiwayat(): Promise<void> {
   }
   memuatRiwayat.value = false
 }
-watch(bulan, (_baru, lama) => {
-  if (lama === '') return
-  page.value = 1
+// CR-323 (audit #12): ganti bulan dari halaman > 1 dulu = 2 request (watch bulan + watch page); kini halaman direset
+// sinkron dan satu pemantau gabungan memuat sekali. Bulan awal yang diisi dari respons pertama tidak memuat ulang.
+watch(
+  bulan,
+  (_baru, lama) => {
+    if (lama !== '' && page.value !== 1) page.value = 1
+  },
+  { flush: 'sync' },
+)
+watch([bulan, page], ([b], [lamaBulan]) => {
+  if (lamaBulan === '' && b !== lamaBulan) return
   void muatRiwayat()
 })
-watch(page, () => void muatRiwayat())
 
 let segar: ReturnType<typeof setInterval> | undefined
+/** CR-323 (audit #12): waktu muat "hari ini" terakhir — tab tersembunyi tidak polling; kembali terlihat → segarkan bila basi. */
+let terakhirHariIni = 0
+const SEGAR_MS = 60_000
+function segarkanHariIni(): void {
+  if (document.visibilityState === 'hidden') return
+  if (Date.now() - terakhirHariIni < SEGAR_MS - 1000) return
+  void muatHariIni()
+}
+function saatTerlihat(): void {
+  if (document.visibilityState === 'visible') segarkanHariIni()
+}
 onMounted(async () => {
   await muatHariIni()
   void muatRiwayat()
@@ -173,11 +222,13 @@ onMounted(async () => {
     detikBerjalan.value = Math.floor((Date.now() - dasarMs) / 1000)
   }, 1000)
   // `boleh_*` bisa berubah saat jendela terlewati; disegarkan dari server tiap menit.
-  segar = setInterval(() => void muatHariIni(), 60_000)
+  segar = setInterval(segarkanHariIni, SEGAR_MS)
+  document.addEventListener('visibilitychange', saatTerlihat)
 })
 onBeforeUnmount(() => {
   clearInterval(tick)
   clearInterval(segar)
+  document.removeEventListener('visibilitychange', saatTerlihat)
 })
 
 const statusIzin = computed(() => {
@@ -194,159 +245,188 @@ const statusIzin = computed(() => {
       return { label: 'Meminta izin…', tone: 'neutral' as const }
   }
 })
+
+// CR-272: sel tabel V5 (sama dengan tabel V5 lain, mis. Saldo Cuti).
+const TH = 'whitespace-nowrap border-y border-v5-border-subtle bg-slate-50 px-5 py-3 text-[0.75rem] font-normal leading-4 text-v5-text-muted'
+const TD = 'border-b border-v5-border-subtle px-5 py-4 text-[0.875rem] leading-5 text-v5-text'
+const toneSumber = (sumber: number | null) => (sumber === 2 ? ('warning' as const) : sumber === 1 ? ('info' as const) : ('neutral' as const))
 </script>
 
 <template>
   <RedesignShell :breadcrumbs="crumbs">
-    <div class="mx-auto max-w-5xl space-y-5" data-testid="presensi-page" :aria-busy="memuat">
-      <div>
-        <h1 class="text-h2 font-semibold text-slate-900">Presensi Saya</h1>
-        <p class="text-body2 text-v5-text-secondary">Rekam presensi masuk dan pulang dari perangkat Anda.</p>
-      </div>
+    <!-- CR-272: tampilan V5 (Figma Fase 5 A-01) — kartu kaca "Presensi Saya" / "Status Lokasi" / "Riwayat Presensi"; alur,
+         aturan tombol, dan API tidak berubah. Di bawah lg kedua kartu atas ditumpuk; di bawah md riwayat berupa daftar. -->
+    <div class="space-y-4" data-testid="presensi-page" :aria-busy="memuat">
+      <h1 class="sr-only">Presensi Saya</h1>
 
       <UiNotice v-if="failure" tone="danger" data-testid="presensi-failure">{{ failure }}</UiNotice>
-      <UiNotice v-if="notice" tone="success" data-testid="presensi-notice">{{ notice }}</UiNotice>
-      <UiNotice v-if="galatRekam" tone="danger" data-testid="presensi-galat-rekam">{{ galatRekam }}</UiNotice>
 
       <div v-if="hariIni" class="grid gap-4 lg:grid-cols-2">
         <!-- Rekam -->
-        <section class="space-y-4 rounded-2xl border border-slate-200 bg-white p-5" aria-labelledby="presensi-hari-ini">
-          <h2 id="presensi-hari-ini" class="sr-only">Presensi hari ini</h2>
-          <div class="text-center" data-testid="presensi-waktu">
-            <p class="text-body2 text-slate-500">{{ tanggalTampil?.hari }}, {{ tanggalTampil?.tanggal }}</p>
-            <p class="text-h2 font-semibold tabular-nums text-slate-900" aria-live="off">{{ jamTampil }}</p>
-            <p v-if="hariIni.zonasi_menit > 0" class="text-caption text-slate-500">Waktu setempat (WIB + {{ hariIni.zonasi_menit }} menit)</p>
-          </div>
-
-          <dl class="grid grid-cols-2 gap-3 text-center" data-testid="presensi-status-hari-ini">
-            <div class="rounded-xl bg-slate-50 p-3">
-              <dt class="text-caption text-slate-500">Jam Masuk</dt>
-              <dd class="text-h4 font-semibold tabular-nums text-slate-900">{{ formatJam(hariIni.presensi?.jam_masuk ?? null) }}</dd>
+        <UiCard glass title="Presensi Saya" data-testid="presensi-panel-rekam">
+          <div class="space-y-4">
+            <p class="text-[0.875rem] leading-5 text-v5-text-secondary">Rekam presensi masuk dan pulang dari perangkat Anda.</p>
+            <div class="text-center" data-testid="presensi-waktu">
+              <p class="text-[0.875rem] leading-5 text-v5-text-secondary">{{ tanggalTampil?.hari }}, {{ tanggalTampil?.tanggal }}</p>
+              <p class="text-[1.5rem] font-semibold leading-8 tabular-nums text-v5-text" aria-live="off">{{ jamTampil }}</p>
+              <p v-if="hariIni.zonasi_menit > 0" class="text-[0.75rem] leading-4 text-v5-text-muted">Waktu setempat (WIB + {{ hariIni.zonasi_menit }} menit)</p>
             </div>
-            <div class="rounded-xl bg-slate-50 p-3">
-              <dt class="text-caption text-slate-500">Jam Pulang</dt>
-              <dd class="text-h4 font-semibold tabular-nums text-slate-900">{{ formatJam(hariIni.presensi?.jam_pulang ?? null) }}</dd>
-            </div>
-          </dl>
 
-          <div class="space-y-2">
-            <UiButton
-              variant="success"
-              class="w-full justify-center"
-              :disabled="alasanMasuk !== null || merekam !== null"
-              :loading="merekam === 'masuk'"
-              :aria-describedby="alasanMasuk ? 'alasan-masuk' : undefined"
-              data-testid="presensi-masuk"
-              @click="rekam('masuk')"
-            >
-              <LogIn class="h-4 w-4" aria-hidden="true" /> Rekam Masuk
-            </UiButton>
-            <p v-if="alasanMasuk" id="alasan-masuk" class="text-center text-caption text-slate-500" data-testid="presensi-alasan-masuk">{{ alasanMasuk }}</p>
-            <UiButton
-              variant="error"
-              class="w-full justify-center"
-              :disabled="alasanPulang !== null || merekam !== null"
-              :loading="merekam === 'pulang'"
-              :aria-describedby="alasanPulang ? 'alasan-pulang' : undefined"
-              data-testid="presensi-pulang"
-              @click="rekam('pulang')"
-            >
-              <LogOut class="h-4 w-4" aria-hidden="true" /> Rekam Pulang
-            </UiButton>
-            <p v-if="alasanPulang" id="alasan-pulang" class="text-center text-caption text-slate-500" data-testid="presensi-alasan-pulang">{{ alasanPulang }}</p>
+            <dl class="grid grid-cols-2 gap-3 text-center" data-testid="presensi-status-hari-ini">
+              <div class="rounded-v5-lg border border-v5-border-subtle bg-white px-3 py-3">
+                <dt class="text-[0.75rem] leading-4 text-v5-text-muted">Jam Masuk</dt>
+                <dd class="text-[1.125rem] font-semibold leading-7 tabular-nums text-v5-text">{{ formatJam(hariIni.presensi?.jam_masuk ?? null) }}</dd>
+              </div>
+              <div class="rounded-v5-lg border border-v5-border-subtle bg-white px-3 py-3">
+                <dt class="text-[0.75rem] leading-4 text-v5-text-muted">Jam Pulang</dt>
+                <dd class="text-[1.125rem] font-semibold leading-7 tabular-nums text-v5-text">{{ formatJam(hariIni.presensi?.jam_pulang ?? null) }}</dd>
+              </div>
+            </dl>
+
+            <div class="space-y-2">
+              <UiButton
+                appearance="v5"
+                class="w-full justify-center"
+                :disabled="alasanMasuk !== null || merekam !== null"
+                :loading="merekam === 'masuk'"
+                :aria-describedby="alasanMasuk ? 'alasan-masuk' : undefined"
+                data-testid="presensi-masuk"
+                @click="rekam('masuk')"
+              >
+                Rekam Masuk
+              </UiButton>
+              <p v-if="alasanMasuk" id="alasan-masuk" class="text-center text-[0.75rem] leading-4 text-v5-text-secondary" data-testid="presensi-alasan-masuk">{{ alasanMasuk }}</p>
+              <!-- CR-272 R1: Rekam Pulang yang bisa ditekan = merah (Figma A-01 "Siap rekam pulang"); saat tidak boleh = abu V5. -->
+              <UiButton
+                variant="error"
+                :appearance="alasanPulang !== null ? 'v5' : 'solid'"
+                class="w-full justify-center"
+                :disabled="alasanPulang !== null || merekam !== null"
+                :loading="merekam === 'pulang'"
+                :aria-describedby="alasanPulang ? 'alasan-pulang' : undefined"
+                data-testid="presensi-pulang"
+                @click="tekanPulang"
+              >
+                Rekam Pulang
+              </UiButton>
+              <p v-if="alasanPulang" id="alasan-pulang" class="text-center text-[0.75rem] leading-4 text-v5-text-secondary" data-testid="presensi-alasan-pulang">{{ alasanPulang }}</p>
+            </div>
           </div>
-        </section>
+        </UiCard>
 
         <!-- Status lokasi -->
-        <section class="space-y-3 rounded-2xl border border-slate-200 bg-white p-5" aria-labelledby="presensi-lokasi" data-testid="presensi-panel-lokasi">
-          <h2 id="presensi-lokasi" class="flex items-center gap-2 text-h5 text-slate-900"><MapPin class="h-5 w-5 text-brand-primary" aria-hidden="true" /> Status Lokasi</h2>
-          <p class="text-body2 text-slate-600" data-testid="presensi-wajib-geofence">
-            {{ hariIni.wajib_geofence ? 'Presensi Anda wajib dilakukan di dalam radius lokasi yang ditetapkan.' : 'Presensi Anda tidak terikat lokasi; koordinat tetap dikirim bila tersedia.' }}
-          </p>
-          <dl class="space-y-1 text-body2">
-            <div class="flex justify-between gap-3">
-              <dt class="text-slate-500">Izin lokasi</dt>
-              <dd data-testid="presensi-izin"><UiBadge :tone="statusIzin.tone" size="sm">{{ statusIzin.label }}</UiBadge></dd>
-            </div>
-            <div v-if="geo.posisi.value" class="flex justify-between gap-3">
-              <dt class="text-slate-500">Koordinat</dt>
-              <dd class="tabular-nums text-slate-800" data-testid="presensi-koordinat">{{ geo.posisi.value.latitude.toFixed(6) }}, {{ geo.posisi.value.longitude.toFixed(6) }}</dd>
-            </div>
-            <div v-if="geo.posisi.value" class="flex justify-between gap-3">
-              <dt class="text-slate-500">Akurasi</dt>
-              <dd class="tabular-nums text-slate-800">{{ geo.posisi.value.akurasi === null ? '-' : `±${Math.round(geo.posisi.value.akurasi)} m` }}</dd>
-            </div>
-          </dl>
-          <p v-if="geo.pesan.value" class="text-caption text-amber-800" role="status" data-testid="presensi-pesan-geo">{{ geo.pesan.value }}</p>
+        <UiCard glass title="Status Lokasi" data-testid="presensi-panel-lokasi">
+          <div class="space-y-3">
+            <p class="text-[0.875rem] leading-5 text-v5-text-secondary" data-testid="presensi-wajib-geofence">
+              {{ hariIni.wajib_geofence ? 'Presensi Anda wajib dilakukan di dalam radius lokasi yang ditetapkan.' : 'Presensi Anda tidak terikat lokasi; koordinat tetap dikirim bila tersedia.' }}
+            </p>
+            <dl class="space-y-1.5 text-[0.875rem] leading-5">
+              <div class="flex items-center justify-between gap-3">
+                <dt class="text-v5-text-secondary">Izin lokasi</dt>
+                <dd data-testid="presensi-izin"><UiBadge :tone="statusIzin.tone" size="sm" dot>{{ statusIzin.label }}</UiBadge></dd>
+              </div>
+              <div v-if="geo.posisi.value" class="flex justify-between gap-3">
+                <dt class="text-v5-text-secondary">Koordinat</dt>
+                <dd class="tabular-nums text-v5-text" data-testid="presensi-koordinat">{{ geo.posisi.value.latitude.toFixed(6) }}, {{ geo.posisi.value.longitude.toFixed(6) }}</dd>
+              </div>
+              <div v-if="geo.posisi.value" class="flex justify-between gap-3">
+                <dt class="text-v5-text-secondary">Akurasi</dt>
+                <dd class="tabular-nums text-v5-text">{{ geo.posisi.value.akurasi === null ? '-' : `±${Math.round(geo.posisi.value.akurasi)} m` }}</dd>
+              </div>
+            </dl>
+            <p v-if="geo.pesan.value" class="text-[0.75rem] leading-4 text-warning-strong" role="status" data-testid="presensi-pesan-geo">{{ geo.pesan.value }}</p>
 
-          <div
-            v-if="cek && cek.lokasi_terdekat && hariIni.wajib_geofence"
-            class="flex items-start gap-2 rounded-xl p-3 text-body2"
-            :class="cek.dalam_radius ? 'bg-success-soft text-success-strong' : 'bg-danger-soft text-danger-strong'"
-            role="status"
-            data-testid="presensi-hasil-cek"
-          >
-            <CheckCircle2 v-if="cek.dalam_radius" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <XCircle v-else class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>
-              {{ cek.dalam_radius ? 'Di dalam radius' : 'Di luar radius' }} {{ cek.lokasi_terdekat.nama }} — jarak ±{{ cek.lokasi_terdekat.jarak_m }} m,
-              radius {{ cek.lokasi_terdekat.radius }} m.
-            </span>
+            <div
+              v-if="cek && cek.lokasi_terdekat && hariIni.wajib_geofence"
+              class="flex items-start gap-2 rounded-v5-md px-3 py-2.5 text-[0.875rem] leading-5"
+              :class="cek.dalam_radius ? 'bg-success-soft text-success-strong' : 'bg-danger-soft text-danger-strong'"
+              role="status"
+              data-testid="presensi-hasil-cek"
+            >
+              <CheckCircle2 v-if="cek.dalam_radius" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <XCircle v-else class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>
+                {{ cek.dalam_radius ? 'Di dalam radius' : 'Di luar radius' }} {{ cek.lokasi_terdekat.nama }} — jarak ±{{ cek.lokasi_terdekat.jarak_m }} m,
+                radius {{ cek.lokasi_terdekat.radius }} m.
+              </span>
+            </div>
+            <p v-else-if="mengecek" class="flex items-center gap-1 text-[0.75rem] leading-4 text-v5-text-muted"><Clock class="h-3.5 w-3.5" aria-hidden="true" /> Memeriksa lokasi…</p>
+            <p v-if="galatCek" class="text-[0.75rem] leading-4 text-danger-strong" role="alert" data-testid="presensi-galat-cek">{{ galatCek }}</p>
+
+            <IndikatorRadius
+              v-if="hariIni.wajib_geofence && lokasiTerdekat"
+              :lokasi="lokasiTerdekat"
+              :posisi="geo.posisi.value"
+              :dalam-radius="cek ? cek.dalam_radius : null"
+            />
           </div>
-          <p v-else-if="mengecek" class="flex items-center gap-1 text-caption text-slate-500"><Clock class="h-3.5 w-3.5" aria-hidden="true" /> Memeriksa lokasi…</p>
-          <p v-if="galatCek" class="text-caption text-red-700" role="alert" data-testid="presensi-galat-cek">{{ galatCek }}</p>
-
-          <IndikatorRadius
-            v-if="hariIni.wajib_geofence && lokasiTerdekat"
-            :lokasi="lokasiTerdekat"
-            :posisi="geo.posisi.value"
-            :dalam-radius="cek ? cek.dalam_radius : null"
-          />
-        </section>
+        </UiCard>
       </div>
       <UiContentSkeleton v-else-if="memuat" varian="kartu-aksi" label="Memuat status presensi" />
 
       <!-- Riwayat -->
-      <section class="space-y-3" aria-labelledby="presensi-riwayat">
-        <div class="flex flex-wrap items-end justify-between gap-3">
-          <h2 id="presensi-riwayat" class="text-h4 font-semibold text-slate-900">Riwayat Presensi</h2>
-          <div class="w-44">
+      <UiCard glass title="Riwayat Presensi" flush actions-full data-testid="presensi-panel-riwayat">
+        <template #actions>
+          <div class="w-full sm:w-44" data-testid="presensi-bulan-wadah">
             <UiMonthPicker v-model="bulan" aria-label="Bulan riwayat presensi" data-testid="presensi-bulan" />
           </div>
+        </template>
+
+        <div v-if="galatRiwayat" class="border-t border-v5-border-subtle p-5">
+          <UiNotice tone="danger" data-testid="presensi-riwayat-galat">{{ galatRiwayat }}</UiNotice>
         </div>
-        <UiNotice v-if="galatRiwayat" tone="danger">{{ galatRiwayat }}</UiNotice>
-        <div class="scrollbar-slim overflow-x-auto rounded-2xl border border-slate-200 bg-white">
-          <table class="min-w-full text-sm" data-testid="presensi-riwayat-tabel">
-            <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
-              <tr>
-                <th class="px-4 py-3">Hari</th>
-                <th class="px-4 py-3">Tanggal</th>
-                <th class="whitespace-nowrap px-4 py-3">Jam Masuk</th>
-                <th class="whitespace-nowrap px-4 py-3">Jam Pulang</th>
-                <th class="px-4 py-3">Sumber</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100">
-              <tr v-if="memuatRiwayat">
-                <td colspan="5" class="p-0"><UiTableSkeleton :rows="6" :cols="5" /></td>
-              </tr>
-              <tr v-else-if="riwayat && riwayat.items.length === 0">
-                <td colspan="5" class="px-4 py-6 text-center text-slate-500" data-testid="presensi-riwayat-kosong">Belum ada data presensi pada bulan ini.</td>
-              </tr>
-              <tr v-for="r in riwayat?.items ?? []" v-else :key="r.tgl" :data-testid="`presensi-riwayat-${r.tgl}`">
-                <td class="px-4 py-3 text-slate-600">{{ formatTanggal(r.tgl).hari }}</td>
-                <td class="whitespace-nowrap px-4 py-3 text-slate-800">{{ formatTanggal(r.tgl).tanggal }}</td>
-                <td class="px-4 py-3 tabular-nums text-slate-800">{{ formatJam(r.jam_masuk) }}</td>
-                <td class="px-4 py-3 tabular-nums text-slate-800">{{ formatJam(r.jam_pulang) }}</td>
-                <td class="px-4 py-3">
-                  <UiBadge :tone="r.sumber === 2 ? 'warning' : r.sumber === 1 ? 'info' : 'neutral'" size="sm">{{ labelSumber(r.sumber) }}</UiBadge>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+        <div v-else-if="memuatRiwayat" class="border-t border-v5-border-subtle"><UiTableSkeleton :rows="6" :cols="5" /></div>
+        <div v-else-if="riwayat && riwayat.items.length === 0" class="border-t border-v5-border-subtle p-5" data-testid="presensi-riwayat-kosong">
+          <UiStateMessage type="no-data" title="Belum ada data presensi pada bulan ini." compact />
         </div>
-        <UiPagination v-if="riwayat && riwayat.total > perPage" v-model:page="page" :per-page="perPage" :total="riwayat.total" />
-      </section>
+        <template v-else-if="riwayat">
+          <!-- Di bawah md: daftar ringkas (Figma A-01 390). -->
+          <ul class="divide-y divide-v5-border-subtle border-t border-v5-border-subtle md:hidden" data-testid="presensi-riwayat-daftar">
+            <li v-for="r in riwayat.items" :key="r.tgl" class="flex items-center justify-between gap-3 px-5 py-3" :data-testid="`presensi-riwayat-item-${r.tgl}`">
+              <div class="min-w-0">
+                <p class="text-[0.875rem] font-medium leading-5 text-v5-text">{{ formatTanggal(r.tgl).hari }}, {{ formatTanggal(r.tgl).tanggal }}</p>
+                <p class="text-[0.8125rem] leading-5 tabular-nums text-v5-text-secondary">Jam Masuk {{ formatJam(r.jam_masuk) }} · Jam Pulang {{ formatJam(r.jam_pulang) }}</p>
+              </div>
+              <UiBadge :tone="toneSumber(r.sumber)" size="sm" dot class="shrink-0">{{ labelSumber(r.sumber) }}</UiBadge>
+            </li>
+          </ul>
+          <div class="scrollbar-slim hidden overflow-x-auto md:block">
+            <table class="w-full border-collapse text-left" data-testid="presensi-riwayat-tabel">
+              <thead>
+                <tr>
+                  <th scope="col" :class="TH">Hari</th>
+                  <th scope="col" :class="TH">Tanggal</th>
+                  <th scope="col" :class="TH">Jam Masuk</th>
+                  <th scope="col" :class="TH">Jam Pulang</th>
+                  <th scope="col" :class="TH">Sumber</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="r in riwayat.items" :key="r.tgl" class="hover:bg-slate-50/70" :data-testid="`presensi-riwayat-${r.tgl}`">
+                  <td :class="TD">{{ formatTanggal(r.tgl).hari }}</td>
+                  <td :class="[TD, 'whitespace-nowrap']">{{ formatTanggal(r.tgl).tanggal }}</td>
+                  <td :class="[TD, 'tabular-nums']">{{ formatJam(r.jam_masuk) }}</td>
+                  <td :class="[TD, 'tabular-nums']">{{ formatJam(r.jam_pulang) }}</td>
+                  <td :class="TD"><UiBadge :tone="toneSumber(r.sumber)" size="sm" dot>{{ labelSumber(r.sumber) }}</UiBadge></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </template>
+        <div v-if="riwayat && riwayat.total > perPage" class="border-t border-v5-border-subtle p-4">
+          <UiPagination v-model:page="page" :per-page="perPage" :total="riwayat.total" />
+        </div>
+      </UiCard>
     </div>
+
+    <ConfirmDialog
+      :open="pulangLama !== null"
+      tone="warning"
+      title="Rekam pulang lagi?"
+      :description="`Presensi pulang hari ini sudah terekam pukul ${formatJam(pulangLama)}. Bila dilanjutkan, jam itu diganti dengan jam sekarang.`"
+      confirm-label="Ya, rekam lagi"
+      @update:open="(v: boolean) => { if (!v) pulangLama = null }"
+      @confirm="rekam('pulang')"
+    />
   </RedesignShell>
 </template>

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Libraries\Layanan\Tb;
 
 use App\Constants\Role;
-use App\Exceptions\ValidationException;
 use App\Libraries\Auth\AuthContext;
 use App\Libraries\Layanan\PetugasLayananService;
 use App\Libraries\Layanan\Studi\AturanStudi;
@@ -19,19 +18,19 @@ use App\Models\Layanan\RiwayatTbPerpanModel;
 
 /**
  * Tugas Belajar C-07 — CRUD pengajuan (PRD Fase 4 §5.2, §6.7.2, §6.7.3 baris "input role 1 status 1", §6.7.5
- * `status_penuh`). Role 2/6 diri sendiri status 0; role 3 `nip` dalam lingkup status 0; role 1 `nip` PNS status 0|1
- * (1 = efek final yang sama dengan approval, TB-07). Role 7 ditolak route (DoD 070-4). Berkas 4 slot; role 1
+ * `status_penuh`). Role 2 (PNS) diri sendiri status 0; role 1 `nip` PNS status 0|1
+ * (1 = efek final yang sama dengan approval, TB-07). Role lain ditolak route (CR-404, putusan Horii 28-12: PNS saja, Admin Satker tidak terlibat). Berkas 4 slot; role 1
  * dibebaskan [K]. Data SK role 1 ikut tersimpan pada tambah/ubah (TB-09).
  */
 class TbService extends StudiPengajuanService
 {
     use EfekTbTrait;
 
-    /** Role route TB (PRD §5.2; role 7 → 403, DoD 070-4) — dipakai RoutesLayananStudi.php & KontrakMatriksRoleTest. */
-    public const ROLE_ROUTE = [Role::SUPER_ADMIN, Role::PEGAWAI, Role::ADMIN_SATKER, Role::PTT];
+    /** Role route TB (CR-404: selain Super Admin dan pegawai PNS → 403) — dipakai RoutesLayananStudi.php & KontrakMatriksRoleTest. */
+    public const ROLE_ROUTE = [Role::SUPER_ADMIN, Role::PEGAWAI];
 
     /** Role yang mengajukan untuk diri sendiri (status 0). */
-    public const ROLE_PENGAJU = [Role::PEGAWAI, Role::PTT];
+    public const ROLE_PENGAJU = [Role::PEGAWAI];
 
     /** Kolom SK yang boleh diisi role 1 saat tambah/ubah. */
     private const KOLOM_SK = ['no_sk', 'tgl_sk', 'ds_tb', 'no_ds_tb', 'tgl_ds_tb', 'perihal_ds_tb'];
@@ -76,13 +75,6 @@ class TbService extends StudiPengajuanService
     protected function kolomSkAdmin(): array
     {
         return self::KOLOM_SK;
-    }
-
-    protected function periksaPegawaiAdmin(AuthContext $auth, array $pegawai): void
-    {
-        if ($auth->role() === Role::SUPER_ADMIN && (int) ($pegawai['id_jenis_pegawai'] ?? 0) !== self::JENIS_PEGAWAI_PNS) {
-            throw ValidationException::forField('nip', 'Tugas belajar hanya untuk Pegawai Negeri Sipil.');
-        }
     }
 
     protected function aksi(AuthContext $auth, array $row, ?string $pelaku): array

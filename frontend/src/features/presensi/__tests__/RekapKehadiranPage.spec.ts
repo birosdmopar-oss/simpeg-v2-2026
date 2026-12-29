@@ -19,6 +19,7 @@ vi.mock('@/features/kepegawaian/services/berkasUnduhan', async (importOriginal) 
 })
 
 import { Role } from '@/features/auth/types'
+import { useToast } from '@/shared/ui'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 
@@ -66,6 +67,7 @@ afterEach(() => {
 enableAutoUnmount(afterEach)
 
 beforeEach(() => {
+  useToast().clear()
   svc.daftar.mockReset()
   svc.unduh.mockReset()
   vi.mocked(simpanBerkas).mockReset()
@@ -82,7 +84,7 @@ describe('tabel ringkas', () => {
   it('CR-078 T-07: header kolom TB polos; penjelasan v2 ada di catatan bawah tabel (TB tidak mengurangi kolom lain)', async () => {
     const { wrapper } = await mountPage(Role.SUPER_ADMIN)
     expect(wrapper.get('[data-testid="rekap-kehadiran-kolom-tb"]').text()).toBe('TB')
-    expect(wrapper.get('[data-testid="rekap-kehadiran-catatan-tb"]').text()).toContain('tambahan v2')
+    expect(wrapper.get('[data-testid="rekap-kehadiran-catatan-tb"]').text()).toContain('Kolom TB berisi jumlah hari tugas belajar')
     expect(wrapper.get('[data-testid="rekap-kehadiran-catatan-tb"]').text()).toContain('tidak mengurangi kolom lain')
   })
 
@@ -147,5 +149,102 @@ describe('ekspor', () => {
     expect(svc.unduh).toHaveBeenCalledWith('xlsx-harian', expect.objectContaining({ bulan: expect.any(String) }))
     expect(svc.unduh.mock.calls.at(-1)?.[1]).not.toHaveProperty('page')
     expect(simpanBerkas).toHaveBeenCalledWith(berkas)
+  })
+
+  it('CR-266: unduh sukses → toast success "Berkas … diunduh." persis; tanpa notice lama', async () => {
+    svc.unduh.mockResolvedValue({ blob: new Blob(['x']), nama: 'rekap_kehadiran_2026-10.xlsx' })
+    const { wrapper } = await mountPage(Role.SUPER_ADMIN)
+    wrapper.findComponent({ name: 'UiExportMenu' }).vm.$emit('select', 'xlsx', 'ringkas')
+    await flushPromises()
+    expect(useToast().items.value.map((t) => [t.type, t.message])).toEqual([['success', 'Berkas rekap_kehadiran_2026-10.xlsx diunduh.']])
+    expect(wrapper.find('[data-testid="rekap-kehadiran-notice"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="rekap-kehadiran-failure"]').exists()).toBe(false)
+  })
+
+  it('CR-266: unduh gagal → toast error (pesan server 4xx); galat-muat tidak muncul, tabel tetap', async () => {
+    svc.unduh.mockRejectedValue({ status: 422, message: 'Bulan belum tersedia.', errors: null, isNetworkError: false, original: {} })
+    const { wrapper } = await mountPage(Role.SUPER_ADMIN)
+    wrapper.findComponent({ name: 'UiExportMenu' }).vm.$emit('select', 'xlsx', 'harian')
+    await flushPromises()
+    expect(useToast().items.value.map((t) => [t.type, t.message])).toEqual([['error', 'Bulan belum tersedia.']])
+    expect(simpanBerkas).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="rekap-kehadiran-failure"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Budi Santoso')
+  })
+})
+
+describe('kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  type DaftarRes = Awaited<ReturnType<typeof rekapKehadiranService.daftar>>
+  const kosong = () => ({ items: [], total: 0, page: 1, per_page: 25, bulan: '2026-10', lingkup: {} }) as unknown as DaftarRes
+
+  async function mountTanpaTunggu() {
+    loginAs(Role.SUPER_ADMIN as never)
+    const router = createShellRouter()
+    router.addRoute({ path: '/presensi/rekap-kehadiran', name: 'presensi-rekap-kehadiran', component: RekapKehadiranPage })
+    await router.push('/presensi/rekap-kehadiran')
+    await router.isReady()
+    return mount(RekapKehadiranPage, { global: { plugins: [router] }, attachTo: document.body })
+  }
+
+  it('render pertama dan selama daftar tertunda: bukan teks kosong; sesudah respons kosong: teks kosong', async () => {
+    let selesai!: (v: DaftarRes) => void
+    svc.daftar.mockReturnValue(new Promise((r) => (selesai = r)))
+    const w = await mountTanpaTunggu()
+    expect(w.find('[data-testid="rekap-kehadiran-kosong"]').exists()).toBe(false)
+    await flushPromises()
+    expect(w.find('[data-testid="rekap-kehadiran-kosong"]').exists()).toBe(false)
+    selesai(kosong())
+    await flushPromises()
+    expect(w.find('[data-testid="rekap-kehadiran-kosong"]').exists()).toBe(true)
+    // CR-279: keadaan kosong lewat UiStateMessage, teks sama.
+    expect(w.get('[data-testid="rekap-kehadiran-kosong"] [data-ui="state-message"]').text()).toContain('Tidak ada data untuk filter ini.')
+  })
+
+  it('CR-363: balasan lama yang datang belakangan tidak menimpa hasil terbaru', async () => {
+    const tunda: ((v: DaftarRes) => void)[] = []
+    svc.daftar.mockImplementation(() => new Promise((r) => tunda.push(r)))
+    const w = await mountTanpaTunggu()
+    await flushPromises()
+    w.findComponent({ name: 'FilterLaporanBar' }).vm.$emit('update:bulan', '2026-09')
+    await vi.waitFor(() => expect(tunda.length).toBe(2), { timeout: 2000 })
+    tunda[1]!(kosong())
+    await flushPromises()
+    tunda[0]!({ ...kosong(), total: 999 })
+    await flushPromises()
+    expect(w.find('[data-testid="rekap-kehadiran-kosong"]').exists()).toBe(true)
+    expect(w.text()).not.toContain('999')
+  })
+
+  it('galat muat: tanpa teks kosong', async () => {
+    svc.daftar.mockRejectedValue(new Error('x'))
+    const w = await mountTanpaTunggu()
+    await flushPromises()
+    expect(w.find('[data-testid="rekap-kehadiran-kosong"]').exists()).toBe(false)
+  })
+})
+
+describe('CR-279: tampilan V5 (Figma Fase 5 G-01)', () => {
+  it('satu kartu kaca "Rekap Kehadiran": Ekspor di header, keterangan dan filter di badan, tabel berkepala V5, legenda Kode di kaki kartu yang sama (CR-284)', async () => {
+    const { wrapper } = await mountPage(Role.SUPER_ADMIN)
+    const panel = wrapper.get('[data-testid="rekap-kehadiran-panel"]')
+    expect(panel.attributes('data-glass')).toBe('true')
+    expect(panel.get('header h2').text()).toBe('Rekap Kehadiran')
+    expect(wrapper.get('[data-testid="rekap-kehadiran-page"] h1').classes()).toContain('sr-only')
+    expect(panel.find('header [data-testid="rekap-kehadiran-ekspor"]').exists()).toBe(true)
+    expect(panel.find('[data-testid="filter-laporan"]').exists()).toBe(true)
+    expect(panel.text()).toContain('Rekap kehadiran per pegawai untuk')
+    const th = panel.get('[data-testid="rekap-kehadiran-tabel"] th')
+    expect(th.classes()).toEqual(expect.arrayContaining(['col-sticky-kiri', '!bg-slate-50']))
+    expect(panel.find('[data-testid="rekap-kehadiran-catatan-tb"]').exists()).toBe(true)
+    // CR-284: legenda Kode di dalam kartu utama, di kaki kartu sesudah bingkai tabel; tidak ada kartu kaca kedua.
+    const legenda = wrapper.get('[data-testid="legenda-status-presensi"]')
+    expect(panel.element.contains(legenda.element)).toBe(true)
+    const kaki = panel.get('[data-testid="rekap-kehadiran-legenda"]')
+    expect(kaki.element.contains(legenda.element)).toBe(true)
+    expect(kaki.classes()).toContain('shrink-0')
+    const bingkai = panel.get('[data-testid="rekap-kehadiran-bingkai"]').element
+    expect(bingkai.contains(kaki.element)).toBe(false)
+    expect(bingkai.compareDocumentPosition(kaki.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(wrapper.findAll('[data-testid="rekap-kehadiran-page"] section[data-glass="true"]')).toHaveLength(1)
   })
 })

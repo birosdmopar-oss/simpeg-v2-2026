@@ -36,7 +36,8 @@ final class MasaKerjaPmk
     }
 
     /**
-     * Penanda klien [K]: hasil 0 th 0 bl dianggap kurang dari sebulan (peringatan kalkulator, bukan penolakan server).
+     * Penanda klien [K]: hasil 0 th 0 bl dianggap kurang dari sebulan. Kalkulator memperingatkan; sejak CR-356 (K-03)
+     * {@see ValidasiPmk} juga menolaknya.
      */
     public static function kurangSebulan(int $tahun, int $bulan): bool
     {

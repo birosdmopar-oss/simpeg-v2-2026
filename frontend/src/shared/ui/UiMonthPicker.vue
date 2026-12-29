@@ -15,6 +15,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 
 import { formatMonthDisplay, MONTH_NAMES, parseMonth, parseMonthTyped, toMonth, today, type YM } from './dateUtils'
 import { kelasKontrolPicker } from './pickerControl'
+import { useTandaiIsian } from './dialogTutup'
 
 const props = withDefaults(
   defineProps<{
@@ -46,6 +47,8 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{ 'update:modelValue': [value: string]; blur: []; focus: []; invalid: [message: string] }>()
+// CR-295: perubahan oleh pengguna menandai formulir modal "terisi/diubah" (tanpa peristiwa asli yang bisa ditangkap).
+const tandaiIsian = useTandaiIsian()
 
 /** Kelas input: dari `controlClass` (UiTextField) atau gaya bawaan; selalu mengisi wadah (CR-081). */
 const kelasKontrol = computed(() => kelasKontrolPicker(props.controlClass, props.invalid, props.disabled))
@@ -72,6 +75,7 @@ const now = today()
 
 function setValue(value: string): void {
   lastEmitted = value
+  tandaiIsian()
   emit('update:modelValue', value)
 }
 

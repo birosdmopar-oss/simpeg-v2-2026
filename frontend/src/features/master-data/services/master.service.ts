@@ -3,6 +3,7 @@
  * Otorisasi ditegakkan backend (CRUD role 1; options UL_ALL, kecuali master FAQ yang hanya role 1).
  */
 import { api } from '@/lib/axios'
+import { lupakanOpsiMaster } from '@/shared/services/masterOptionsCache'
 
 import type {
   MasterDeleteResponse,
@@ -61,28 +62,33 @@ export const masterService = {
 
   async create(entity: string, payload: Record<string, string | number>): Promise<MasterRow> {
     const { data } = await api.post<MasterRow>(base(entity), payload)
+    lupakanOpsiMaster(entity) // CR-317: opsi dropdown entitas ini dimuat ulang.
     return data
   },
 
   async update(entity: string, id: string, payload: Record<string, string | number>): Promise<MasterRow> {
     const { data } = await api.put<MasterRow>(item(entity, id), payload)
+    lupakanOpsiMaster(entity) // CR-317: opsi dropdown entitas ini dimuat ulang.
     return data
   },
 
   /** 1 Aktif / 2 Tidak Aktif; dipakai juga untuk memulihkan entri berstatus 10 (Dihapus). */
   async setStatus(entity: string, id: string, status: MasterSettableStatus): Promise<MasterRow> {
     const { data } = await api.patch<MasterRow>(`${item(entity, id)}/status`, { status })
+    lupakanOpsiMaster(entity) // CR-317: opsi dropdown entitas ini dimuat ulang.
     return data
   },
 
   async reorder(entity: string, id: string, order: number): Promise<MasterRow> {
     const { data } = await api.patch<MasterRow>(`${item(entity, id)}/order`, { order })
+    lupakanOpsiMaster(entity) // CR-317: opsi dropdown entitas ini dimuat ulang.
     return data
   },
 
   /** Soft delete — backend mengubah status menjadi 10 (Dihapus), data tidak dihapus permanen. */
   async remove(entity: string, id: string): Promise<MasterDeleteResponse> {
     const { data } = await api.delete<MasterDeleteResponse>(item(entity, id))
+    lupakanOpsiMaster(entity) // CR-317: opsi dropdown entitas ini dimuat ulang.
     return data
   },
 }

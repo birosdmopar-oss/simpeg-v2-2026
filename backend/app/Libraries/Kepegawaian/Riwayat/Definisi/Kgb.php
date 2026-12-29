@@ -130,7 +130,7 @@ final class Kgb extends RiwayatDefinisi
      */
     public function lampiran(): array
     {
-        return [new AturanLampiran(self::LAMPIRAN_SK_KGB, true, 5, self::EKSTENSI)];
+        return [AturanLampiran::global(self::LAMPIRAN_SK_KGB, true, self::EKSTENSI)];
     }
 
     public function urutanTab(): int

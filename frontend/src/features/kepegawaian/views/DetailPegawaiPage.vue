@@ -9,14 +9,26 @@
  * Koreksi NIP (B-06, `aksi.koreksi_nip`) lewat menu ⋯ kartu identitas; sukses → pindah ke URL NIP baru.
  *
  * Galat: 403 (izin/lingkup — termasuk NIP yang tidak ada bagi role ber-lingkup), 404, 501 (stub) ditampilkan sebagai
- * keadaan halaman, tidak pernah sebagai data contoh. Cetak DRH, Arsip Data Umum (MAKE-014) dan hapus pegawai (B-05) tersambung; Cetak Data Umum belum.
+ * keadaan halaman, tidak pernah sebagai data contoh. Cetak DRH, Arsip Data Umum (MAKE-014), hapus pegawai (B-05), dan Cetak Data Umum (CR-299) tersambung.
  *
  * CR-230 (P1-a Kelola Data V5, Figma 2431:23505 / 2431:24295 / 2431:24977 / 2508:222718): kartu kaca berjudul "Kelola Data"
  * membungkus kartu identitas + tab (garis bawah, P-25) + kartu isi; memuat = `UiContentSkeleton varian="detail"`; galat =
  * `UiStateMessage` (tombol "Coba lagi" + "Kembali ke Daftar Pegawai" tetap main, tautan "Hubungi Halo Simpeg" hanya bagi
  * role Halo, P-24); hasil simpan/ajukan/proses/hapus/koreksi = toast (teks tetap main; judul "Pengajuan terkirim", P-26).
+ *
+ * CR-243: tab terakhir "Riwayat Perubahan" hanya bila server mengirim `aksi.lihat_riwayat_perubahan` (role 1/3 dalam
+ * lingkup, K-8/F-11). Query `?edit=data-umum` (⋮ "Edit Biodata" Daftar Pegawai, K-3) membuka form Data Umum hanya bila
+ * `aksi.ubah_biodata`; query selalu dibuang sesudah dibaca — hak tetap dari server.
+ *
+ * CR-348 (Kelola Data V2, Figma "Flow 01 V2 · Biodata collapsible" `2897:181201`; putusan Horii 21-12 §5.5 — pengecualian
+ * RULE tata letak ikut legacy khusus halaman ini): baris tab diganti tata letak dua kolom — kiri kartu profil vertikal
+ * (PegawaiHeaderCard `vertikal`), kanan kartu bertumpuk Data Umum → Data Alamat → Data Keluarga → panel "Riwayat
+ * Kepegawaian" yang bisa dibuka-tutup (RiwayatPanel; petak jenis dari descriptor + "Riwayat Perubahan"), lalu bagian jenis
+ * terpilih di bawah panel. Alamat & Keluarga tampil sebagai kartu DAN tetap ada sebagai jenis di panel. `?tab=<jenis>` =
+ * bagian jenis itu tampil (panel tertutup, "Dipilih: …", CR-350); tanpa `tab` / `tab=data-umum` / jenis tak dikenal = tanpa pilihan. Kunci pengajuan
+ * per field (CR-228), proses, hak cetak (CR-299), `?edit=data-umum` tetap.
  */
-import { LifeBuoy } from 'lucide-vue-next'
+import { ArrowLeft, Check, LifeBuoy, PencilLine, RotateCw, X } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -26,7 +38,7 @@ import { Role } from '@/features/auth/types'
 import { HALO_ROLES } from '@/features/halo-simpeg/constants'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiButton, UiCard, UiContentSkeleton, UiNotice, UiStateMessage, tipeStateKegagalan, useToast, type StateMessageType } from '@/shared/ui'
+import { UiButton, UiCard, UiContentSkeleton, UiNotice, UiSkeleton, UiStateMessage, tipeStateKegagalan, useToast, type StateMessageType } from '@/shared/ui'
 
 import DataUmumForm from '../components/DataUmumForm.vue'
 import DataUmumView from '../components/DataUmumView.vue'
@@ -35,7 +47,8 @@ import ArsipKepegawaianDialog from '../components/ArsipKepegawaianDialog.vue'
 import PengajuanBiodataDialog from '../components/PengajuanBiodataDialog.vue'
 import PerubahanBiodataTabel from '../components/PerubahanBiodataTabel.vue'
 import PegawaiHeaderCard from '../components/PegawaiHeaderCard.vue'
-import RiwayatMenuTabs from '../components/RiwayatMenuTabs.vue'
+import RiwayatPanel, { ID_ISI_RIWAYAT, idPetakRiwayat } from '../components/RiwayatPanel.vue'
+import RiwayatPerubahanTab from '../components/RiwayatPerubahanTab.vue'
 import RiwayatTabHost from '../riwayat/RiwayatTabHost.vue'
 import { tabsFromDescriptors } from '../riwayat/registry'
 import { ARSIP_ROLES, PEGAWAI_LIST_ROLES } from '../roles'
@@ -48,6 +61,7 @@ import type { ApprovalAksi } from '@/shared/components/approvalActions'
 import type { BiodataResult, KoreksiNipResult, PegawaiDetail, PengajuanBiodataDetail, PerubahanBiodata, RiwayatMenu } from '../types'
 
 const DATA_UMUM = 'data-umum'
+const RIWAYAT_PERUBAHAN = 'riwayat-perubahan'
 
 const route = useRoute()
 const router = useRouter()
@@ -79,13 +93,16 @@ const canPrint = computed(() => {
 })
 const mencetak = ref(false)
 
-async function cetakDrh(): Promise<void> {
+/** CR-299: Cetak Data Umum (legacy print_du) dan Cetak DRH — hak yang sama (`canPrint`), satu pintu supaya tidak dobel klik. */
+async function cetak(jenis: 'data-umum' | 'drh'): Promise<void> {
   if (!detail.value || mencetak.value) return
   mencetak.value = true
   try {
-    simpanBerkas(await pegawaiService.drh(detail.value.nip))
+    simpanBerkas(jenis === 'drh' ? await pegawaiService.drh(detail.value.nip) : await pegawaiService.dataUmum(detail.value.nip))
   } catch (error) {
-    toast.error(`Gagal mencetak DRH: ${describeApiError(error).message}`)
+    // CR-350 (QA Cetak `3222:16575`): toast galat berjudul "Gagal mencetak <jenis>"; isi tetap teks main.
+    const label = jenis === 'drh' ? 'DRH' : 'Data Umum'
+    toast.error(`Gagal mencetak ${label}: ${describeApiError(error).message}`, { title: `Gagal mencetak ${label}` })
   } finally {
     mencetak.value = false
   }
@@ -93,11 +110,13 @@ async function cetakDrh(): Promise<void> {
 const canDelete = computed(() => role.value === Role.SUPER_ADMIN)
 
 const riwayatTabs = computed(() => tabsFromDescriptors(detail.value?.tabs ?? []))
+/** CR-348: isi panel Riwayat — jenis dari descriptor (urutan backend) + "Riwayat Perubahan" bila boleh. */
 const menus = computed<RiwayatMenu[]>(() => [
-  { key: DATA_UMUM, label: 'Data Umum' },
-  ...riwayatTabs.value.map((t) => ({ key: t.descriptor.jenis, label: t.descriptor.label })),
+  ...riwayatTabs.value.map((t) => ({ key: t.descriptor.jenis, label: t.descriptor.label, bisaTambah: t.descriptor.can_create })),
+  ...(detail.value?.aksi?.lihat_riwayat_perubahan ? [{ key: RIWAYAT_PERUBAHAN, label: 'Riwayat Perubahan' }] : []),
 ])
 
+/** `?tab=<jenis>` = jenis terpilih di panel Riwayat; selain jenis yang ada → DATA_UMUM (tanpa pilihan). */
 const tab = computed<string>({
   get: () => {
     const q = String(route.query.tab ?? '')
@@ -106,6 +125,24 @@ const tab = computed<string>({
   set: (key) => void router.replace({ query: { ...route.query, tab: key } }),
 })
 const activeTab = computed(() => riwayatTabs.value.find((t) => t.descriptor.jenis === tab.value) ?? null)
+
+/** CR-348: kartu Data Alamat / Data Keluarga di atas panel — jenis yang sama dengan di panel (bila descriptor mengizinkan). */
+const tabAlamat = computed(() => riwayatTabs.value.find((t) => t.descriptor.jenis === 'alamat') ?? null)
+const tabKeluarga = computed(() => riwayatTabs.value.find((t) => t.descriptor.jenis === 'keluarga') ?? null)
+
+/**
+ * CR-350 (Q-350-2, ikut frame `2909:182431`): buka/tutup panel Riwayat tidak mengubah `?tab`; memilih jenis menutup panel
+ * dan menampilkan bagiannya di bawah panel (kepala panel bersubjudul "Dipilih: …"). `?tab=<jenis>` = bagian tampil, panel
+ * tertutup.
+ */
+const panelBuka = ref(false)
+/** CR-361: alamat/keluarga bisa tampil di kartu dan di panel sekaligus; perubahan di satu sisi memuat ulang sisi lain. */
+const muatKartu = ref(0)
+const muatPanel = ref(0)
+function pilihJenis(key: string): void {
+  tab.value = key
+  panelBuka.value = false
+}
 
 let requestId = 0
 async function load(): Promise<void> {
@@ -116,6 +153,7 @@ async function load(): Promise<void> {
     const result = await pegawaiService.detail(nip.value)
     if (current !== requestId) return
     detail.value = result
+    bukaEditDariQuery(result)
   } catch (error) {
     if (current !== requestId) return
     detail.value = null
@@ -124,6 +162,16 @@ async function load(): Promise<void> {
     if (current === requestId) loading.value = false
   }
 }
+/** CR-243 (K-3): `?edit=data-umum` → buka form Data Umum bila server mengizinkan; query selalu dibuang. */
+function bukaEditDariQuery(d: PegawaiDetail): void {
+  if (route.query.edit === undefined) return
+  const buka = route.query.edit === DATA_UMUM && d.aksi?.ubah_biodata === true
+  const sisa = { ...route.query }
+  delete sisa.edit
+  if (buka) editing.value = true
+  void router.replace({ query: buka ? { ...sisa, tab: DATA_UMUM } : sisa })
+}
+
 watch(nip, () => {
   editing.value = false
   void load()
@@ -170,6 +218,7 @@ function bukaProses(mode: ApprovalAksi): void {
 
 function onProcessed(hasil: PengajuanBiodataDetail): void {
   toast.success(Number(hasil.pengajuan.flag_update) === 3 ? 'Pengajuan perubahan data umum disetujui.' : 'Pengajuan perubahan data umum ditolak.')
+  if (hasil.email_skipped) toast.warning('Email akun tidak diganti karena sudah dipakai akun lain.')
   void load()
 }
 
@@ -221,28 +270,45 @@ const bisaCobaLagi = computed(() => failure.value?.kind === 'other' || failure.v
 /** P-24: tautan Halo Simpeg di state galat hanya untuk role yang boleh membuka Halo Simpeg. */
 const bisaHalo = computed(() => bisaCobaLagi.value && role.value !== null && HALO_ROLES.includes(role.value))
 
+/** CR-357 (U-10): judul = nama menu ("Kelola Data") untuk data sendiri; role yang melihat pegawai lain = "Data Pegawai". */
+const bolehDaftar = computed(() => role.value !== null && PEGAWAI_LIST_ROLES.includes(role.value))
+const judulHalaman = computed(() => (bolehDaftar.value ? 'Data Pegawai' : 'Kelola Data'))
+
 /** D-F15: "Daftar Pegawai" hanya ditautkan bagi role yang boleh membukanya (1, 3, 4, 5, 8). */
 const crumbs = computed(() => [
-  { label: 'Home', to: { name: 'home' } },
-  ...(role.value !== null && PEGAWAI_LIST_ROLES.includes(role.value) ? [{ label: 'Daftar Pegawai', to: { name: 'pegawai-list' } }] : []),
-  { label: 'Data Pegawai' },
+  { label: 'Beranda', to: { name: 'home' } },
+  ...(bolehDaftar.value ? [{ label: 'Daftar Pegawai', to: { name: 'pegawai-list' } }] : []),
+  { label: judulHalaman.value },
 ])
 </script>
 
 <template>
   <RedesignShell :breadcrumbs="crumbs">
-    <UiCard glass title="Kelola Data" flush data-testid="kelola-data">
+    <UiCard glass :title="judulHalaman" flush data-testid="kelola-data">
       <div class="border-t border-white/60">
-        <div v-if="loading" class="space-y-4 p-5" aria-busy="true">
-          <UiContentSkeleton varian="baris" :jumlah="3" label="Memuat data pegawai" />
-          <div class="rounded-card bg-white px-5 py-4"><UiContentSkeleton varian="detail" label="Memuat data umum" /></div>
+        <!-- CR-348 (Figma Loading `2891:179867`): kerangka dua kolom — kartu profil + kartu Data Umum. -->
+        <div v-if="loading" class="grid items-start gap-4 p-5 lg:grid-cols-[17.5rem_minmax(0,1fr)]" aria-busy="true">
+          <div class="flex flex-col items-center gap-3 rounded-v5-lg border border-v5-border-subtle bg-white p-5" data-testid="skeleton-profil">
+            <UiSkeleton shape="circle" width="6rem" class="h-24" />
+            <UiSkeleton shape="title" width="70%" />
+            <UiContentSkeleton varian="baris" :jumlah="3" label="Memuat data pegawai" />
+            <UiSkeleton shape="button" width="100%" />
+            <UiSkeleton shape="button" width="100%" />
+          </div>
+          <div class="rounded-v5-lg border border-v5-border-subtle bg-white px-5 py-4"><UiContentSkeleton varian="detail" label="Memuat data umum" /></div>
         </div>
 
         <div v-else-if="failure || !detail" class="m-5 rounded-card bg-white" data-testid="pegawai-failure" :data-kind="failure?.kind">
           <UiStateMessage :type="failureType" :title="failureTitle" :description="failure?.message" title-tag="h2">
             <template #actions>
-              <UiButton v-if="bisaCobaLagi" variant="primary" data-testid="pegawai-retry" @click="load">Coba lagi</UiButton>
-              <UiButton variant="primary" appearance="soft" :to="{ name: 'pegawai-list' }">Kembali ke Daftar Pegawai</UiButton>
+              <UiButton v-if="bisaCobaLagi" variant="primary" data-testid="pegawai-retry" @click="load">
+                <template #icon-left><RotateCw class="h-4 w-4" aria-hidden="true" /></template>
+                Coba lagi
+              </UiButton>
+              <UiButton variant="primary" appearance="soft" :to="{ name: bolehDaftar ? 'pegawai-list' : 'home' }" data-testid="pegawai-kembali">
+                <template #icon-left><ArrowLeft class="h-4 w-4" aria-hidden="true" /></template>
+                {{ bolehDaftar ? 'Kembali ke Daftar Pegawai' : 'Kembali ke Beranda' }}
+              </UiButton>
               <UiButton v-if="bisaHalo" variant="primary" appearance="ghost" :to="{ name: 'halo-simpeg' }" data-testid="pegawai-halo">
                 <template #icon-left><LifeBuoy class="h-4 w-4" aria-hidden="true" /></template>
                 Hubungi Halo Simpeg
@@ -251,34 +317,42 @@ const crumbs = computed(() => [
           </UiStateMessage>
         </div>
 
-        <template v-else>
-          <PegawaiHeaderCard
-            :detail="detail"
-            :can-print="canPrint"
-            :can-delete="canDelete"
-            :can-koreksi-nip="detail.aksi?.koreksi_nip ?? false"
-            :can-buka-arsip="canBukaArsip"
-            :deleting="busyDelete"
-            dalam-bingkai
-            @koreksi-nip="koreksiOpen = true"
-            @arsip="arsipOpen = true"
-            :print-kinds="['drh']"
-            @print="(kind) => kind === 'drh' && cetakDrh()"
-            @delete="confirmDelete = true"
-          />
+        <div v-else class="grid items-start gap-4 p-5 lg:grid-cols-[17.5rem_minmax(0,1fr)]" data-testid="kelola-data-isi">
+          <aside aria-label="Profil pegawai">
+            <PegawaiHeaderCard
+              :detail="detail"
+              :can-print="canPrint"
+              :can-delete="canDelete"
+              :can-koreksi-nip="detail.aksi?.koreksi_nip ?? false"
+              :can-buka-arsip="canBukaArsip"
+              :deleting="busyDelete"
+              :printing="mencetak"
+              vertikal
+              :print-kinds="['data-umum', 'drh']"
+              @koreksi-nip="koreksiOpen = true"
+              @arsip="arsipOpen = true"
+              @print="cetak"
+              @delete="confirmDelete = true"
+            />
+          </aside>
 
-          <div class="px-5">
-            <RiwayatMenuTabs v-model="tab" :menus="menus" />
-          </div>
-
-          <div class="p-5">
-            <UiCard v-if="tab === DATA_UMUM" title="Data Umum" subtitle="Biodata pegawai" flush>
+          <div class="flex min-w-0 flex-col gap-4">
+            <UiCard title="Data Umum" subtitle="Biodata pegawai" flush data-testid="kartu-data-umum">
               <template v-if="(detail.aksi?.ubah_biodata || detail.aksi?.proses_biodata) && !editing" #actions>
                 <template v-if="detail.aksi?.proses_biodata && pengajuan && jumlahPengajuanAktif <= 1">
-                  <UiButton variant="success" appearance="soft" data-testid="btn-setujui-pengajuan" @click="bukaProses('setujui')">Setujui Pengajuan</UiButton>
-                  <UiButton variant="error" appearance="soft" data-testid="btn-tolak-pengajuan" @click="bukaProses('tolak')">Tolak Pengajuan</UiButton>
+                  <UiButton variant="success" appearance="soft" data-testid="btn-setujui-pengajuan" @click="bukaProses('setujui')">
+                    <template #icon-left><Check class="h-4 w-4" aria-hidden="true" /></template>
+                    Setujui Pengajuan
+                  </UiButton>
+                  <UiButton variant="error" appearance="soft" data-testid="btn-tolak-pengajuan" @click="bukaProses('tolak')">
+                    <template #icon-left><X class="h-4 w-4" aria-hidden="true" /></template>
+                    Tolak Pengajuan
+                  </UiButton>
                 </template>
-                <UiButton v-if="detail.aksi?.ubah_biodata" variant="secondary" appearance="soft" class="whitespace-nowrap" data-testid="btn-ubah-data-umum" @click="editing = true">Ubah Data Umum</UiButton>
+                <UiButton v-if="detail.aksi?.ubah_biodata" variant="secondary" appearance="soft" class="whitespace-nowrap" data-testid="btn-ubah-data-umum" @click="editing = true">
+                  <template #icon-left><PencilLine class="h-4 w-4" aria-hidden="true" /></template>
+                  Ubah Data Umum
+                </UiButton>
               </template>
               <div class="mt-3 border-t border-slate-200">
                 <UiNotice v-if="jumlahPengajuanAktif > 1" tone="info" class="mx-5 mt-4" data-testid="pengajuan-banyak">
@@ -312,15 +386,35 @@ const crumbs = computed(() => [
               </div>
             </UiCard>
 
-            <RiwayatTabHost
-              v-else-if="activeTab"
-              :key="`${detail.nip}-${activeTab.descriptor.jenis}`"
-              :nip="detail.nip"
-              :descriptor="activeTab.descriptor"
-              :config="activeTab.config"
-            />
+            <div v-if="tabAlamat" data-testid="kartu-data-alamat">
+              <RiwayatTabHost :key="`${detail.nip}-kartu-alamat`" :nip="detail.nip" :descriptor="tabAlamat.descriptor" :config="tabAlamat.config" :muat-ulang="muatKartu" @berubah="muatPanel++" />
+            </div>
+            <div v-if="tabKeluarga" data-testid="kartu-data-keluarga">
+              <RiwayatTabHost :key="`${detail.nip}-kartu-keluarga`" :nip="detail.nip" :descriptor="tabKeluarga.descriptor" :config="tabKeluarga.config" :muat-ulang="muatKartu" @berubah="muatPanel++" />
+            </div>
+
+            <RiwayatPanel v-if="menus.length > 0" v-model:open="panelBuka" :model-value="tab" :menus="menus" @update:model-value="pilihJenis" />
+
+            <div
+              v-if="tab !== DATA_UMUM"
+              :id="ID_ISI_RIWAYAT"
+              role="tabpanel"
+              :aria-labelledby="idPetakRiwayat(tab)"
+              data-testid="riwayat-terpilih"
+            >
+              <RiwayatPerubahanTab v-if="tab === RIWAYAT_PERUBAHAN" :key="`${detail.nip}-${RIWAYAT_PERUBAHAN}`" :nip="detail.nip" />
+              <RiwayatTabHost
+                v-else-if="activeTab"
+                :key="`${detail.nip}-${activeTab.descriptor.jenis}`"
+                :nip="detail.nip"
+                :descriptor="activeTab.descriptor"
+                :config="activeTab.config"
+                :muat-ulang="muatPanel"
+                @berubah="muatKartu++"
+              />
+            </div>
           </div>
-        </template>
+        </div>
       </div>
     </UiCard>
 

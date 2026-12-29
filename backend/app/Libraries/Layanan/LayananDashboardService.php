@@ -31,7 +31,7 @@ use CodeIgniter\Database\BaseConnection;
  * dengan tahap & petugas yang dihitung server. Lihat saja — tidak ada aksi tulis.
  *
  * Lingkup = `PegawaiScope::terapkanKeQuery` per cabang (role 1/4/5 semua, role 2/6/7 NIP sendiri, role 3 jalur daftar);
- * modul per role: 6 cuti + TB, 7 cuti + IB, lainnya keempatnya. Aturan tampilan memakai penyaji murni modul masing-masing
+ * modul per role: 3 dan 6 cuti, 7 cuti + IB, lainnya keempatnya (CR-404). Aturan tampilan memakai penyaji murni modul masing-masing
  * (CutiPenyaji, TampilanStudi, TampilanPmk) agar tahap & label sama dengan halaman modul. Aksi "Lihat detail" hanya bila
  * pemanggil punya route detail modul itu (role 4/5 tidak), dan untuk role 3 bila detail pegawainya terlihat (jalur detail).
  */
@@ -58,8 +58,8 @@ class LayananDashboardService
 
     private const CHUNK_EKSPOR = 500;
 
-    /** Modul yang dilihat role pegawai non-PNS (§6.10.1): PTT cuti + TB, PPPK cuti + IB. */
-    private const MODUL_ROLE = [Role::PTT => ['cuti', 'tb'], Role::PPPK => ['cuti', 'ib']];
+    /** Modul yang dilihat role tertentu (CR-404: Admin Satker tidak terlibat TB/IB/PMK; PPPK melihat IB lamanya). */
+    private const MODUL_ROLE = [Role::ADMIN_SATKER => ['cuti'], Role::PTT => ['cuti'], Role::PPPK => ['cuti', 'ib']];
 
     /** Role route detail modul (RoutesLayanan / RoutesLayananStudi). */
     private const ROLE_DETAIL = [
@@ -76,6 +76,9 @@ class LayananDashboardService
         'ib'   => ['riwayat_ib', 'id_riwayat_ib', StatusStudi::FINAL],
         'pmk'  => ['riwayat_pmk_req', 'id_riwayat_pmk_req', StatusPmk::FINAL],
     ];
+
+    /** Urutan baris gabungan (daftar & ekspor). */
+    private const URUT_UNION = 'ORDER BY u.created_at DESC, u.jenis ASC, u.id DESC';
 
     private const JENIS_LAYANAN = ['tb' => PetugasLayananService::JENIS_TB, 'ib' => PetugasLayananService::JENIS_IB, 'pmk' => PetugasLayananService::JENIS_PMK];
 
@@ -102,18 +105,22 @@ class LayananDashboardService
             throw new ForbiddenException();
         }
 
-        $q               = ListQuery::from($query, ['jenis', 'status', 'id_unit', 'id_satker', 'search', 'page', 'per_page']);
-        $page            = $q->page();
-        $perPage         = $q->perPage(20, 100);
-        [$modul, $union] = $this->rencana($auth, $q);
+        $q       = ListQuery::from($query, ['jenis', 'status', 'id_unit', 'id_satker', 'search', 'page', 'per_page']);
+        $page    = $q->page();
+        $perPage = $q->perPage(20, 100);
+        $modul   = $this->rencana($auth, $q);
 
         if ($modul === []) {
             return ['items' => [], 'total' => 0, 'page' => $page, 'per_page' => $perPage, 'jenis' => [], 'can_export' => true];
         }
 
-        $db    = $this->koneksi();
-        $total = (int) ($db->query("SELECT COUNT(*) AS n FROM ({$union}) u")->getRowArray()['n'] ?? 0);
-        $baris = $db->query("SELECT * FROM ({$union}) u ORDER BY u.created_at DESC, u.jenis ASC, u.id DESC LIMIT ? OFFSET ?", [$perPage, ($page - 1) * $perPage])->getResultArray();
+        // CR-331 (DBV-040): halaman = top-N per cabang (N = offset + per_page, urut `created_at DESC, pk DESC` lewat indeks
+        // `idx_rcuti_dibuat_id`) lalu diurut ulang di luar — hasil identik dengan UNION penuh + `COUNT(*) OVER()` (CR-321) karena
+        // di dalam satu jenis urutan luar = urutan cabang. Total = jumlah COUNT per cabang (kueri terpisah, murah).
+        $offset = ($page - 1) * $perPage;
+        $db     = $this->koneksi();
+        $baris  = $db->query('SELECT u.* FROM (' . $this->unionTeratas($auth, $q, $modul, $offset + $perPage) . ') u ' . self::URUT_UNION . ' LIMIT ? OFFSET ?', [$perPage, $offset])->getResultArray();
+        $total  = $this->hitung($auth, $q, $modul);
 
         // `can_export`: pemanggil sudah lolos ROLE_ROUTE, jadi boleh mengekspor lingkup yang sama (hanya untuk tampilan tombol).
         return ['items' => $this->isi($auth, $baris), 'total' => $total, 'page' => $page, 'per_page' => $perPage, 'jenis' => $modul, 'can_export' => true];
@@ -140,18 +147,20 @@ class LayananDashboardService
             throw ValidationException::forField('format', 'Format ekspor harus csv atau xlsx.');
         }
 
-        $q               = ListQuery::from($query, ['jenis', 'status', 'id_unit', 'id_satker', 'search']);
-        [$modul, $union] = $this->rencana($auth, $q);
-        $baris           = [];
+        $q     = ListQuery::from($query, ['jenis', 'status', 'id_unit', 'id_satker', 'search']);
+        $modul = $this->rencana($auth, $q);
+        $baris = [];
 
         if ($modul !== []) {
             $db = $this->koneksi();
 
-            if ((int) ($db->query("SELECT COUNT(*) AS n FROM ({$union}) u")->getRowArray()['n'] ?? 0) > $this->maksEkspor()) {
+            // CR-321: dimuat paling banyak maks+1 baris kunci (jenis, id, created_at); lebih dari maks → galat yang sama seperti
+            // dulu, sebelum baris lengkap dimuat `isi()`. CR-331: maks+1 teratas per cabang lalu diurut ulang (hasil identik).
+            $urut = $db->query('SELECT u.* FROM (' . $this->unionTeratas($auth, $q, $modul, $this->maksEkspor() + 1) . ') u ' . self::URUT_UNION . ' LIMIT ?', [$this->maksEkspor() + 1])->getResultArray();
+
+            if (count($urut) > $this->maksEkspor()) {
                 throw ValidationException::forField('format', 'Data terlalu banyak untuk diekspor (maksimal ' . $this->maksEkspor() . ' baris); persempit filter.');
             }
-
-            $urut = $db->query("SELECT * FROM ({$union}) u ORDER BY u.created_at DESC, u.jenis ASC, u.id DESC")->getResultArray();
 
             // Ekspor tidak memakai `url_detail`/`aksi` (lihat `barisEkspor`), jadi cek akses detail per pegawai dilewati;
             // PIC aktif per jenis dimuat sekali untuk seluruh berkas, bukan sekali per potongan (CR-160).
@@ -167,7 +176,7 @@ class LayananDashboardService
         // NIP (kolom 1) ditulis sebagai teks Excel di CSV.
         return [
             'isi'  => $format === EksporTabel::CSV ? EksporTabel::csv(self::HEADER_EKSPOR, $baris, [1]) : EksporTabel::xlsx(self::HEADER_EKSPOR, $baris, 'Status Layanan'),
-            'nama' => 'status_layanan_' . date('Ymd_His') . '.' . $format,
+            'nama' => 'status_layanan_' . StempelUtc::sekarangWib('Ymd_His') . '.' . $format,
             'mime' => EksporTabel::MIME[$format],
         ];
     }
@@ -202,9 +211,9 @@ class LayananDashboardService
     }
 
     /**
-     * Validasi filter, modul yang boleh, dan SQL UNION (satu sumber untuk daftar dan ekspor).
+     * Validasi filter dan modul yang boleh (satu sumber untuk daftar dan ekspor).
      *
-     * @return array{0: list<string>, 1: string}
+     * @return list<string>
      */
     private function rencana(AuthContext $auth, ListQuery $q): array
     {
@@ -221,13 +230,37 @@ class LayananDashboardService
             }
         }
 
-        if ($modul === []) {
-            return [[], ''];
-        }
+        return $modul;
+    }
 
-        $union = implode(' UNION ALL ', array_map(fn (string $j): string => '(' . $this->cabang($auth, $j, $q, $status)->getCompiledSelect() . ')', $modul));
+    /**
+     * CR-331: UNION ALL `$n` baris teratas per cabang (`created_at DESC, pk DESC`, indeks DBV-040 `idx_rcuti_dibuat_id`).
+     * Diurut ulang pemanggil dengan {@see self::URUT_UNION}: `$n` = offset + batas halaman sudah cukup untuk hasil identik.
+     *
+     * @param list<string> $modul
+     */
+    private function unionTeratas(AuthContext $auth, ListQuery $q, array $modul, int $n): string
+    {
+        $status = $this->filterStatus($q);
 
-        return [$modul, $union];
+        return implode(' UNION ALL ', array_map(function (string $j) use ($auth, $q, $status, $n): string {
+            $pk = self::SUMBER[$j][1];
+
+            return '(' . $this->cabang($auth, $j, $q, $status)->orderBy('x.created_at', 'DESC')->orderBy("x.{$pk}", 'DESC')->limit($n)->getCompiledSelect() . ')';
+        }, $modul));
+    }
+
+    /**
+     * CR-331: total = jumlah COUNT per cabang (UNION ALL tanpa duplikat lintas cabang), satu kueri.
+     *
+     * @param list<string> $modul
+     */
+    private function hitung(AuthContext $auth, ListQuery $q, array $modul): int
+    {
+        $status = $this->filterStatus($q);
+        $bagian = array_map(fn (string $j): string => '(SELECT COUNT(*) FROM (' . $this->cabang($auth, $j, $q, $status)->getCompiledSelect() . ') c)', $modul);
+
+        return (int) ($this->koneksi()->query('SELECT ' . implode(' + ', $bagian) . ' AS n')->getRowArray()['n'] ?? 0);
     }
 
     /**

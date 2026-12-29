@@ -17,8 +17,8 @@ use Tests\Support\Kepegawaian\RiwayatUjiTrait;
 /**
  * CR-164 pagar paritas step 3 (no. 4) — test karakterisasi urutan LKH: mengunci perilaku SEKARANG, bukan memperbaiki.
  *
- * - `LkhService::daftar()` ORDER BY: Revisi (3) lalu Menunggu (0) dengan tanggal naik, lalu Disetujui (1) tanggal turun;
- *   Ditolak (2) dan Dihapus (10) tidak tampil.
+ * - `LkhService::daftar()` ORDER BY: Revisi (3) lalu Menunggu (0) dengan tanggal naik, lalu Disetujui (1) dan Ditolak (2)
+ *   tanggal turun; Dihapus (10) tidak tampil. Ditolak ikut tampil sejak CR-384 (keputusan Horii 25-12-2026; legacy menyembunyikannya).
  * - `LkhService::verifikasi()` ORDER BY `tgl_laporan` ASC lalu `id_riwayat_lckh` ASC; bawaan hanya status Menunggu.
  *
  * Baris disisipkan langsung ke `riwayat_lckh` (data sintetis) agar status/tanggal campuran benar-benar menguji urutan.
@@ -73,9 +73,9 @@ final class LkhUrutanParitasTest extends DatabaseTestCase
         $this->assertSame([
             ['2026-10-03', 3], ['2026-10-08', 3],
             ['2026-10-01', 0], ['2026-10-09', 0],
-            ['2026-10-07', 1], ['2026-10-05', 1], ['2026-10-02', 1],
+            ['2026-10-07', 1], ['2026-10-06', 2], ['2026-10-05', 1], ['2026-10-02', 1],
         ], $this->tglStatus($hasil['items']), 'urutan daftar LKH (LkhService::daftar ORDER BY CASE)');
-        $this->assertSame(7, $hasil['meta']['total'], 'Ditolak dan Dihapus tidak dihitung');
+        $this->assertSame(8, $hasil['meta']['total'], 'Dihapus tidak dihitung');
     }
 
     public function testDaftarUrutanBerlakuLintasHalaman(): void

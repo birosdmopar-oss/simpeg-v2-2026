@@ -4,6 +4,7 @@
  * `data-action`), 403/422, tarik ulang e-Kinerja (payload per jenis, 202 → pesan antre, 422 per field), route /integrasi
  * hanya role 1, dan menu Pengaturan → Integrasi hanya untuk role 1.
  */
+import { barisMenurutKolom, siapkanLayarSempit } from '@/test/layarSempit'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { AxiosError } from 'axios'
 import { createPinia, setActivePinia } from 'pinia'
@@ -18,7 +19,7 @@ import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { Role, type User } from '@/features/auth/types'
 import router from '@/router'
 import { buildNav } from '@/shared/layouts/nav.config'
-import { UiTextField } from '@/shared/ui'
+import { UiTextField, useToast } from '@/shared/ui'
 
 import TarikEkinerjaDialog from '../components/TarikEkinerjaDialog.vue'
 import { formatWaktuWib, type DaftarLogIntegrasi, type LogIntegrasiRow } from '../integrasi.types'
@@ -94,6 +95,7 @@ function lastQuery(): unknown {
 }
 
 beforeEach(() => {
+  useToast().clear()
   document.body.innerHTML = ''
   vi.mocked(logIntegrasiService.list).mockReset().mockResolvedValue(daftar())
   vi.mocked(logIntegrasiService.tarikEkinerja).mockReset().mockResolvedValue({ jenis: 'skp_periodik', tahun: 2026, bulan: 10, antre: true })
@@ -194,15 +196,16 @@ describe('IntegrasiAdminView — log integrasi', () => {
     vi.mocked(logIntegrasiService.list).mockRejectedValue(apiError(403, 'Akses ditolak.'))
     const wrapper = await mountView()
 
-    expect(wrapper.get('[role="alert"]').text()).toBe('Akses ditolak.')
-    expect(wrapper.text()).toContain('Belum ada log integrasi yang cocok.')
+    expect(wrapper.get('[data-testid="integrasi-galat"] [role="alert"]').text()).toContain('Akses ditolak.')
+    // CR-267: sesudah galat muat, teks kosong tidak lagi ditampilkan (dulu dikunci tampil).
+    expect(wrapper.text()).not.toContain('Belum ada log integrasi yang cocok.')
   })
 
   it('422 filter ditandai per field', async () => {
     vi.mocked(logIntegrasiService.list).mockRejectedValue(apiError(422, 'Parameter daftar tidak valid.', { tanggal_selesai: ['Tanggal selesai tidak boleh sebelum tanggal mulai.'] }))
     const wrapper = await mountView()
 
-    expect(wrapper.get('[role="alert"]').text()).toContain('Filter tidak valid')
+    expect(wrapper.get('[data-testid="integrasi-galat"]').text()).toContain('Filter tidak valid')
     expect(wrapper.get('[data-testid="integrasi-filter-selesai"]').text()).toContain('Tanggal selesai tidak boleh sebelum tanggal mulai.')
   })
 })
@@ -228,7 +231,8 @@ describe('IntegrasiAdminView — tarik ulang e-Kinerja', () => {
     await kirim()
 
     expect(logIntegrasiService.tarikEkinerja).toHaveBeenCalledWith({ jenis: 'skp_periodik', tahun: 2026, bulan: 10 })
-    expect(wrapper.get('[role="status"]').text()).toContain('SKP periodik 10/2026 masuk antrean')
+    expect(useToast().items.value.map((t) => t.message).join(' ')).toContain('SKP periodik 10/2026 masuk antrean')
+    expect(wrapper.find('[role="status"]').exists()).toBe(false)
   })
 
   it('SKP periodik tanpa bulan → hanya {jenis} (periode terpilih otomatis)', async () => {
@@ -238,7 +242,8 @@ describe('IntegrasiAdminView — tarik ulang e-Kinerja', () => {
     await kirim()
 
     expect(logIntegrasiService.tarikEkinerja).toHaveBeenCalledWith({ jenis: 'skp_periodik' })
-    expect(wrapper.get('[role="status"]').text()).toContain('periode terpilih otomatis')
+    expect(useToast().items.value.map((t) => t.message).join(' ')).toContain('periode terpilih otomatis')
+    expect(wrapper.find('[role="status"]').exists()).toBe(false)
   })
 
   it('jenis periode → hanya {jenis: periode}, tanpa isian bulan', async () => {
@@ -252,7 +257,8 @@ describe('IntegrasiAdminView — tarik ulang e-Kinerja', () => {
     await kirim()
 
     expect(logIntegrasiService.tarikEkinerja).toHaveBeenCalledWith({ jenis: 'periode' })
-    expect(wrapper.get('[role="status"]').text()).toContain('daftar periode masuk antrean')
+    expect(useToast().items.value.map((t) => t.message).join(' ')).toContain('daftar periode masuk antrean')
+    expect(wrapper.find('[role="status"]').exists()).toBe(false)
   })
 
   it('422 tahun/bulan tampil di isian bulan; dialog tetap terbuka', async () => {
@@ -267,6 +273,7 @@ describe('IntegrasiAdminView — tarik ulang e-Kinerja', () => {
 
     expect(document.body.querySelector('[data-testid="integrasi-tarik-dialog"]')!.textContent).toContain('Bulan wajib 1-12 bila tahun diisi.')
     expect(wrapper.find('[role="status"]').exists()).toBe(false)
+    expect(useToast().items.value).toHaveLength(0)
   })
 })
 
@@ -285,5 +292,51 @@ describe('route & menu Integrasi', () => {
     for (const role of [Role.PEGAWAI, Role.ADMIN_SATKER, Role.ADMIN_VIEW_ESELON1, Role.MENTERI, Role.PTT, Role.PPPK, Role.PIMPINAN]) {
       expect(punya(role)).toBe(false)
     }
+  })
+})
+
+describe('IntegrasiAdminView — kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  const TEKS = 'Belum ada log integrasi yang cocok.'
+
+  it('render pertama & selama daftar tertunda tanpa teks kosong; sesudah respons kosong tampil (CR-267)', async () => {
+    let selesai!: (v: DaftarLogIntegrasi) => void
+    vi.mocked(logIntegrasiService.list).mockReturnValue(new Promise((r) => (selesai = r)))
+    setActivePinia(createPinia())
+    useAuthStore().user = { username: 'admin.uji', user_level: Role.SUPER_ADMIN } as User
+    const w = mount(IntegrasiAdminView, { attachTo: document.body })
+    expect(w.text()).not.toContain(TEKS)
+    await flushPromises()
+    expect(w.text()).not.toContain(TEKS)
+    selesai({ items: [], total: 0, page: 1, per_page: 20, layanan_tersedia: [] } as unknown as DaftarLogIntegrasi)
+    await flushPromises()
+    expect(w.text()).toContain(TEKS)
+    w.unmount()
+  })
+
+  it('galat muat tanpa teks kosong (CR-267)', async () => {
+    vi.mocked(logIntegrasiService.list).mockRejectedValue(apiError(500, 'Server galat.'))
+    const w = await mountView()
+    expect(w.text()).not.toContain(TEKS)
+    w.unmount()
+  })
+})
+
+describe('IntegrasiAdminView — HP (CR-395, K-31)', () => {
+  const sempit = siapkanLayarSempit()
+
+  it('Status tepat sesudah Layanan di bawah 1024 px, sel cocok dengan judul; desktop tetap', async () => {
+    sempit()
+    const hp = await mountView()
+    const a = barisMenurutKolom(hp.element, hp.get('[data-testid="integrasi-log-row-9"]').element)
+    expect(a.judul).toEqual(['Waktu (WIB)', 'Layanan', 'Status', 'Arah', 'Operasi', 'HTTP', 'Kode', 'Aksi'])
+    expect(a.isi).toMatchObject({ Layanan: 'BSrE (e-sign)', Status: 'Gagal', Arah: 'Keluar', Kode: 'E500' })
+    hp.unmount()
+
+    vi.unstubAllGlobals()
+    const lap = await mountView()
+    const b = barisMenurutKolom(lap.element, lap.get('[data-testid="integrasi-log-row-9"]').element)
+    expect(b.judul).toEqual(['Waktu (WIB)', 'Layanan', 'Arah', 'Operasi', 'HTTP', 'Kode', 'Status', 'Aksi'])
+    expect(b.isi).toMatchObject({ Status: 'Gagal', Kode: 'E500' })
+    lap.unmount()
   })
 })

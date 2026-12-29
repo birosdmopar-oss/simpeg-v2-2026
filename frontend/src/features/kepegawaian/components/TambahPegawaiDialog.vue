@@ -6,9 +6,10 @@
  * bila email tidak disimpan di akun karena sudah dipakai akun lain. Galat 422 per kolom diteruskan ke form (`nip`, `foto`, …).
  */
 import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
+import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
+import { Role } from '@/features/auth/types'
 import { isApiError } from '@/lib/axios'
 import { UiButton, UiNotice } from '@/shared/ui'
 
@@ -18,6 +19,8 @@ import type { BerkasMap } from '../riwayat/riwayat.service'
 import { describeApiError, splitValidationErrors, type RiwayatValidationErrors } from '../services/apiErrors'
 import { pegawaiService } from '../services/pegawai.service'
 import type { TambahPegawaiResult } from '../types'
+import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
+import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ 'update:open': [value: boolean]; created: [result: TambahPegawaiResult] }>()
@@ -43,6 +46,8 @@ onBeforeUnmount(() => {
   hasil.value = null
 })
 
+/** CR-405: pegawai PTT disimpan tanpa akun login. */
+const tanpaAkun = computed(() => hasil.value !== null && !hasil.value.akun.created && hasil.value.akun.user_level === Role.PTT)
 const judul = computed(() => (hasil.value ? 'Pegawai berhasil ditambahkan' : 'Tambah Pegawai'))
 
 function submit(values: Record<string, string>, berkas: BerkasMap): void {
@@ -78,10 +83,10 @@ function tutup(): void {
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="(v) => (v ? emit('update:open', true) : tutup())">
+  <UiDialogRoot v-slot="{ tutup: mintaTutup }" :tahan="busy" :dirty="hasil ? false : undefined" :open="open" @update:open="(v) => (v ? emit('update:open', true) : tutup())">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
+      <UiDialogContent
         class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
         data-testid="tambah-pegawai-dialog"
       >
@@ -89,7 +94,8 @@ function tutup(): void {
           <div>
             <DialogTitle class="text-h5 text-slate-900">{{ judul }}</DialogTitle>
             <DialogDescription class="text-body2 text-slate-500">
-              <template v-if="hasil">Akun login pegawai sudah dibuat.</template>
+              <template v-if="tanpaAkun">Data pegawai sudah disimpan.</template>
+              <template v-else-if="hasil">Akun login pegawai sudah dibuat.</template>
               <template v-else>Akun login pegawai dibuat otomatis (username = NIP). Kolom bertanda (*) wajib diisi.</template>
             </DialogDescription>
           </div>
@@ -99,9 +105,9 @@ function tutup(): void {
         </div>
 
         <div v-if="hasil" data-testid="tambah-pegawai-hasil">
-          <dl class="grid gap-3 text-body1 md:grid-cols-2">
+          <dl class="grid grid-cols-1 gap-3 text-body1 md:grid-cols-2">
             <div>
-              <dt class="text-body2 text-slate-500">NIP / Username</dt>
+              <dt class="text-body2 text-slate-500">{{ tanpaAkun ? 'NIP' : 'NIP / Username' }}</dt>
               <dd class="font-medium text-slate-900">{{ hasil.akun.username }}</dd>
             </div>
             <div v-if="hasil.akun.initial_password">
@@ -112,6 +118,7 @@ function tutup(): void {
           <UiNotice v-if="hasil.akun.created" tone="warning" class="mt-4" data-testid="tambah-pegawai-ganti-password">
             Password awal sama dengan NIP. Minta pegawai segera masuk dan mengganti password.
           </UiNotice>
+          <UiNotice v-else-if="tanpaAkun" tone="info" class="mt-4" data-testid="tambah-pegawai-tanpa-akun">Pegawai PTT disimpan tanpa akun login.</UiNotice>
           <UiNotice v-else tone="info" class="mt-4">Akun untuk NIP ini sudah ada sebelumnya; password tidak diubah.</UiNotice>
           <UiNotice v-if="hasil.akun.email_skipped" tone="warning" class="mt-4" data-testid="tambah-pegawai-email-skipped">
             Email sudah dipakai akun lain, sehingga tidak disimpan di akun pegawai ini.
@@ -133,9 +140,9 @@ function tutup(): void {
           cancel-label="Batal"
           testid="tambah-pegawai"
           @submit="submit"
-          @cancel="tutup"
+          @cancel="mintaTutup"
         />
-      </DialogContent>
+      </UiDialogContent>
     </DialogPortal>
-  </DialogRoot>
+  </UiDialogRoot>
 </template>

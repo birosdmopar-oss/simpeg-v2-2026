@@ -49,11 +49,12 @@ final class TbApprovalTest extends DatabaseTestCase
     {
         parent::setUp();
         $this->siapkanLayananStudi();
+        $this->siapkanKabiroUji(); // CR-397 (P-R): persetujuan TB butuh penanda tangan
         $this->notif = new NotifikasiRekam();
         Services::injectMock('notifikasiLayanan', $this->notif);
 
         [$this->nip, $this->pemohon] = $this->aktorStudi(Role::PEGAWAI);
-        [$this->picNip, $this->pic]  = $this->aktorStudi(Role::ADMIN_SATKER, [], $this->buatSatker());
+        [$this->picNip, $this->pic]  = $this->aktorStudi(Role::PEGAWAI, [], $this->buatSatker());
         $this->jadikanPic($this->picNip, PetugasLayananService::JENIS_TB);
     }
 
@@ -94,6 +95,29 @@ final class TbApprovalTest extends DatabaseTestCase
 
         $keputusan = end($this->notif->kirim);
         $this->assertSame([[$this->nip], 'Tugas Belajar Disetujui', 2, 1], [$keputusan['penerima'], $keputusan['judul'], $keputusan['tipe'], $keputusan['status']]);
+    }
+
+    public function testTanpaPenandaTanganPersetujuanDitolakDanStatusTetapCr397(): void
+    {
+        $id = $this->ajukan();
+        $this->db->table('riwayat_tb')->where('id_riwayat_tb', $id)->update(['tgl_mulai' => '2026-10-01']);
+        $this->db->table('web_config')->where('config_name', 'id_jabatan_kabiro_kepegawaian')->delete();
+        service('cacheService')->invalidate(\App\Libraries\MasterData\WebConfigService::CACHE_KEY);
+
+        try {
+            (new TbApprovalService())->proses($this->pic, $id, ['aksi' => 'setujui'] + $this->dataSkTb());
+            $this->fail('persetujuan harus ditolak');
+        } catch (ValidationException $e) {
+            $this->assertSame(['penanda_tangan'], array_keys($e->getErrors()));
+        }
+
+        $row = $this->db->table('riwayat_tb')->where('id_riwayat_tb', $id)->get()->getRowArray();
+        $this->assertSame([0, null], [(int) $row['status'], $row['no_sk']]);
+        $this->assertSame(1, $this->jenisStatus());
+
+        // Menolak tidak menerbitkan surat, jadi tetap bisa.
+        (new TbApprovalService())->proses($this->pic, $id, ['aksi' => 'tolak', 'reason_note' => 'Uji']);
+        $this->assertSame(2, (int) $this->db->table('riwayat_tb')->where('id_riwayat_tb', $id)->get()->getRow()->status);
     }
 
     public function testSetujuiTbMasaDepanTidakMengubahStatusPegawai(): void
@@ -145,6 +169,7 @@ final class TbApprovalTest extends DatabaseTestCase
         $nama  = StrukturService::namaGelar($p['glr_awal'] ?? null, (string) $p['nama'], $p['glr_akhir'] ?? null);
         $tahap = (new TbService())->detail($this->pemohon, $id)['tahap'][1];
         $this->assertSame(['Ditolak oleh ' . $nama, $nama], [$tahap['label'], $tahap['nama_petugas']]);
+        $this->assertSame('rejected', $tahap['state'], 'CR-255: tahap PIC yang menolak');
 
         $item = (new TbService())->daftar($this->pemohon, [])['items'][0];
         $this->assertSame([null, 'Ditolak oleh PIC'], [$item['tahap'][1]['nama_petugas'], $item['tahap'][1]['label']]);

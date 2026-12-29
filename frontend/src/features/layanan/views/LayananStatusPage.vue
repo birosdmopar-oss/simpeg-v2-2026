@@ -5,13 +5,15 @@
  * 10/25/50, tabel + ⋮ "Lihat detail" (hanya bila `aksi.lihat_detail` server), paginasi. Lingkup data dan hak lihat
  * ditegakkan server; halaman read-only (tanpa aksi tulis). Role 8 → 403.
  */
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
+import { Role, type RoleCode } from '@/features/auth/types'
 import { pesanGalatUnduhan } from '@/features/dokumen/dokumen.service'
+import { useMuatDaftar } from '@/shared/composables/useMuatDaftar'
 import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
-import { masterService } from '@/features/master-data/services/master.service'
+import { masterOptionsTersimpan } from '@/shared/services/masterOptions'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 import { UiButton, UiCard, UiExportMenu, UiNotice, UiPagination, UiSearchInput, UiSelect, UiStateMessage, UiTableToolbar, type SelectOption } from '@/shared/ui'
@@ -23,7 +25,7 @@ import type { FormatEksporStatus, LayananStatusItem, LayananStatusResponse } fro
 
 const router = useRouter()
 const auth = useAuthStore()
-const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Layanan' }, { label: 'Status Layanan' }]
+const crumbs = [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Layanan' }, { label: 'Status Layanan' }]
 
 const PER_PAGE_OPTIONS = ['10', '25', '50'].map((v) => ({ value: v, label: v }))
 const STATUS_OPSI = [
@@ -37,11 +39,18 @@ const JENIS_OPSI: SelectOption[] = [
   { value: 'ib', label: 'Izin Belajar' },
   { value: 'pmk', label: 'PMK' },
 ]
+/** Modul per role, sama dengan `LayananDashboardService::MODUL_ROLE` (CR-404); role lain melihat semuanya. */
+const JENIS_ROLE: Partial<Record<RoleCode, string[]>> = { [Role.ADMIN_SATKER]: ['cuti'], [Role.PTT]: ['cuti'], [Role.PPPK]: ['cuti', 'ib'] }
+const jenisOpsi = computed(() => {
+  const boleh = auth.role !== null ? JENIS_ROLE[auth.role] : undefined
+  return boleh ? JENIS_OPSI.filter((o) => boleh.includes(String(o.value))) : JENIS_OPSI
+})
 
 const filterUnit = computed(() => auth.role !== null && STATUS_LAYANAN_FILTER_UNIT_ROLES.includes(auth.role))
 
 const data = ref<LayananStatusResponse | null>(null)
-const memuat = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const memuat = ref(true)
 const errorMuat = ref('')
 const page = ref(1)
 const perPage = ref('10')
@@ -59,11 +68,8 @@ const FORMAT_EKSPOR = [
 ]
 const unitOpsi = ref<SelectOption[]>([])
 const satkerOpsi = ref<SelectOption[]>([])
-let token = 0
-let timer: ReturnType<typeof setTimeout> | undefined
-
 async function muat(): Promise<void> {
-  const saya = ++token
+  const saya = pemuat.mulai()
   memuat.value = true
   errorMuat.value = ''
   try {
@@ -74,16 +80,16 @@ async function muat(): Promise<void> {
       status: status.value,
       id_unit: idUnit.value,
       id_satker: idSatker.value,
-      search: search.value.trim(),
+      search: pemuat.cariBerlaku.value,
     })
-    if (saya !== token) return
+    if (!pemuat.terkini(saya)) return
     data.value = hasil
   } catch (e) {
-    if (saya !== token) return
+    if (!pemuat.terkini(saya)) return
     data.value = null
     errorMuat.value = describeApiError(e).message
   } finally {
-    if (saya === token) memuat.value = false
+    if (pemuat.terkini(saya)) memuat.value = false
   }
 }
 
@@ -91,7 +97,7 @@ const keOpsi = (list: { id: string; nama: string }[]): SelectOption[] => list.ma
 
 async function muatOpsiMaster(entity: string, parent?: string): Promise<SelectOption[]> {
   try {
-    return keOpsi(await masterService.options(entity, parent))
+    return keOpsi(await masterOptionsTersimpan(entity, parent))
   } catch {
     // Opsi filter gagal dimuat: filter itu kosong; daftar tetap bisa dipakai.
     return []
@@ -103,23 +109,24 @@ onMounted(async () => {
   if (filterUnit.value) unitOpsi.value = await muatOpsiMaster('unit')
 })
 
+/**
+ * CR-317 (audit #7): satu request per perubahan filter. Satker milik unit lama dikosongkan SINKRON saat Unit berganti
+ * (dulu dikosongkan sesudah opsi satker dimuat, sehingga daftar dimuat dua kali), lalu `useMuatDaftar` memuat sekali.
+ */
+watch(
+  idUnit,
+  () => {
+    idSatker.value = ''
+    satkerOpsi.value = []
+  },
+  { flush: 'sync' },
+)
 watch(idUnit, async (unit) => {
-  satkerOpsi.value = unit ? await muatOpsiMaster('satker', unit) : []
-  if (idSatker.value && !satkerOpsi.value.some((o) => String(o.value) === idSatker.value)) idSatker.value = ''
+  if (!unit) return
+  const opsi = await muatOpsiMaster('satker', unit)
+  if (idUnit.value === unit) satkerOpsi.value = opsi
 })
-watch(page, () => void muat())
-watch([jenis, status, idUnit, idSatker, perPage], () => {
-  page.value = 1
-  void muat()
-})
-watch(search, () => {
-  clearTimeout(timer)
-  timer = setTimeout(() => {
-    page.value = 1
-    void muat()
-  }, 300)
-})
-onBeforeUnmount(() => clearTimeout(timer))
+const pemuat = useMuatDaftar({ page, filter: [jenis, status, idUnit, idSatker, perPage], cari: search, muat })
 
 /** Ekspor data sesuai filter aktif (bukan hanya halaman ini); lingkup dan batas baris ditegakkan server. */
 async function ekspor(format: 'pdf' | 'xlsx' | 'csv'): Promise<void> {
@@ -159,17 +166,18 @@ function onAction(key: string, row: LayananStatusItem): void {
         <template #actions>
           <UiExportMenu v-if="data?.can_export" :formats="FORMAT_EKSPOR" :loading="mengekspor" @select="ekspor" />
         </template>
-        <UiTableToolbar class="sm:items-end [&>[data-slot=left]]:shrink-0">
+        <!-- CR-395 (U-63): `!` karena `sm:items-center` bawaan toolbar menang urutan CSS, sehingga kotak jumlah baris lebih tinggi. -->
+        <UiTableToolbar class="sm:!items-end [&>[data-slot=left]]:shrink-0 [&>[data-slot=right]]:flex-1">
           <template #left>
             <UiSelect v-model="perPage" class="w-20" :options="PER_PAGE_OPTIONS" placeholder="10" aria-label="Jumlah baris" />
           </template>
           <template #right>
-            <div class="flex flex-wrap items-end gap-2 sm:justify-end" data-testid="layanan-status-filter">
-              <UiSelect v-if="filterUnit" v-model="idUnit" class="w-36" label="Unit" placeholder="Semua Unit" :options="unitOpsi" clearable />
-              <UiSelect v-if="filterUnit" v-model="idSatker" class="w-36" label="Satker" :placeholder="idUnit ? 'Semua Satker' : 'Pilih Unit Dulu'" :options="satkerOpsi" :disabled="!idUnit" clearable />
-              <UiSelect v-model="jenis" class="w-44" label="Jenis Layanan" placeholder="Semua Jenis Layanan" :options="JENIS_OPSI" clearable />
-              <UiSelect v-model="status" class="w-40" label="Status" placeholder="Semua Status" :options="STATUS_OPSI" clearable />
-              <UiSearchInput v-model="search" class="sm:w-48" label="Cari pegawai" placeholder="Cari nama atau NIP" />
+            <div class="flex w-full flex-wrap items-end gap-2 sm:justify-end" data-testid="layanan-status-filter">
+              <UiSelect v-if="filterUnit" v-model="idUnit" class="w-full sm:w-auto sm:min-w-[11.5rem] sm:flex-1" label="Unit" placeholder="Semua Unit" :options="unitOpsi" clearable />
+              <UiSelect v-if="filterUnit" v-model="idSatker" class="w-full sm:w-auto sm:min-w-[11.5rem] sm:flex-1" label="Satker" :placeholder="idUnit ? 'Semua Satker' : 'Pilih Unit Dulu'" :options="satkerOpsi" :disabled="!idUnit" clearable />
+              <UiSelect v-model="jenis" class="w-full sm:w-auto sm:min-w-[13rem] sm:flex-1" label="Jenis Layanan" placeholder="Semua Jenis Layanan" :options="jenisOpsi" clearable />
+              <UiSelect v-model="status" class="w-full sm:w-auto sm:min-w-[11rem] sm:flex-1" label="Status" placeholder="Semua Status" :options="STATUS_OPSI" clearable />
+              <UiSearchInput v-model="search" class="sm:w-auto sm:min-w-[12.5rem] sm:flex-1" label="Cari pegawai" placeholder="Cari nama atau NIP" />
             </div>
           </template>
         </UiTableToolbar>
@@ -179,7 +187,7 @@ function onAction(key: string, row: LayananStatusItem): void {
         <UiStateMessage v-if="errorMuat" type="error" :title="errorMuat" data-testid="layanan-status-error">
           <template #actions><UiButton @click="muat">Muat Ulang</UiButton></template>
         </UiStateMessage>
-        <LayananStatusTable v-else :items="data?.items ?? []" :memuat="memuat" @action="onAction" />
+        <LayananStatusTable v-else :items="data?.items ?? []" :memuat="memuat || data === null" @action="onAction" />
 
         <UiPagination v-if="data && data.total > Number(perPage)" v-model:page="page" class="p-4" :per-page="Number(perPage)" :total="data.total" />
       </UiCard>

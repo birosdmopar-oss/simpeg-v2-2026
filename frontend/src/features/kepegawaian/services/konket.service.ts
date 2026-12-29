@@ -33,7 +33,6 @@ export interface KonketIsian {
   date_end: string
   kategori: string
   jenis_dinas?: string
-  affect_tukin?: string
   alasan: string
   peserta?: string[]
 }

@@ -170,7 +170,7 @@ final class WebConfigTypesTest extends CIUnitTestCase
 
         // 24 key kode baseline (J4.04 §2) + pdf_header_nama_unit (Slip Gaji) + 10 key L_presensi.php:1483 (DBV-006)
         // + 7 key jam kerja & puasa Fase 5A (F5-16).
-        $this->assertCount(42, $keys);
+        $this->assertCount(43, $keys);
 
         foreach (['TL1/PSW1', 'TL2/PSW2', 'TL3/PSW3', 'TA', 'TK', 'LKH'] as $name) {
             $this->assertSame(T::DECIMAL, $keys[$name]['type'], $name);

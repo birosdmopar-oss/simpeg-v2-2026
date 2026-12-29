@@ -21,7 +21,7 @@ use CodeIgniter\Router\RouteCollection;
  * @var RouteCollection $routes
  */
 $routes->group('api/v1', ['namespace' => 'App\Controllers\Api\Layanan', 'filter' => 'jwt'], static function (RouteCollection $routes): void {
-    // C-07 Tugas Belajar — role 1, 2, 3, 6 (role 7 → 403, DoD 070).
+    // C-07 Tugas Belajar — role 1, 2 (CR-404: Admin Satker, PTT, PPPK → 403).
     $tb = ['filter' => Role::filter(...TbService::ROLE_ROUTE)];
     $routes->get('tb', 'TbController::index', $tb);
     $routes->get('tb/opsi', 'TbController::opsi', $tb);
@@ -36,7 +36,7 @@ $routes->group('api/v1', ['namespace' => 'App\Controllers\Api\Layanan', 'filter'
     $routes->get('tb/(:num)/lampiran/(:num)', 'TbController::lampiran/$1/$2', $tb);
     $routes->get('tb/(:num)/surat', 'TbController::surat/$1', $tb);
 
-    // C-08 Izin Belajar — role 1, 2, 3, 7 (role 6 → 403, DoD 071-3).
+    // C-08 Izin Belajar — role 1, 2, 7 (CR-404: Admin Satker → 403; role 7 hanya melihat pengajuan lamanya).
     $ib = ['filter' => Role::filter(...IbService::ROLE_ROUTE)];
     $routes->get('ib', 'IbController::index', $ib);
     $routes->get('ib/opsi', 'IbController::opsi', $ib);
@@ -48,7 +48,7 @@ $routes->group('api/v1', ['namespace' => 'App\Controllers\Api\Layanan', 'filter'
     $routes->get('ib/(:num)/lampiran/(:num)', 'IbController::lampiran/$1/$2', $ib);
     $routes->get('ib/(:num)/surat', 'IbController::surat/$1', $ib);
 
-    // C-09 PMK — role 1, 2, 3 (role 4..8 → 403, DoD 072-4).
+    // C-09 PMK — role 1, 2 (CR-404: Admin Satker → 403).
     $pmk = ['filter' => Role::filter(...DasarPmkService::ROLE_ROUTE)];
     $routes->get('pmk/opsi', 'PmkController::opsi', $pmk);
     $routes->post('pmk/hitung-mker', 'PmkController::hitungMker', $pmk);

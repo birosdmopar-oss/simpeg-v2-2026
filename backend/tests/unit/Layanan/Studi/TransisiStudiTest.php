@@ -55,7 +55,7 @@ final class TransisiStudiTest extends CIUnitTestCase
         $a = AturanStudi::bawaan();
 
         $aksi = TransisiStudi::proses(AturanStudi::JENIS_TB, 0, 'tangguhkan', [], null, $a);
-        $this->assertSame(['aksi', 'Silahkan setujui atau tolak permohonan data tugas belajar pegawai.'], [$aksi->kode, $aksi->pesan]);
+        $this->assertSame(['aksi', 'Silakan setujui atau tolak permohonan data tugas belajar pegawai.'], [$aksi->kode, $aksi->pesan]);
 
         $kosong = TransisiStudi::proses(AturanStudi::JENIS_IB, 0, TransisiStudi::AKSI_TOLAK, [], '   ', $a);
         $this->assertSame(['reason_note', TransisiStudi::PESAN_REASON_WAJIB], [$kosong->kode, $kosong->pesan]);

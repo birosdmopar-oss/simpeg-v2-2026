@@ -107,7 +107,7 @@ export const changePasswordSchema = z
  */
 export const resetPasswordSchema = z
   .object({
-    token: z.string({ message: 'Token reset wajib diisi.' }).trim().min(1, 'Token reset wajib diisi.'),
+    token: z.string({ message: 'Kode reset wajib diisi.' }).trim().min(1, 'Kode reset wajib diisi.'),
     new_password: newPasswordSchema,
     new_password_confirmation: confirmation,
   })

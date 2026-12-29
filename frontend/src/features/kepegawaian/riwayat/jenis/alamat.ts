@@ -53,7 +53,7 @@ export default defineRiwayatJenis({
     A('keterangan', 'Keterangan', { max: 255 }),
   ],
   // Alamat::lampiran() + lampiranWajib(): KTP kode 1 wajib kecuali alamat kantor; 5 MB.
-  lampiran: [{ id_riwayat: 1, label: 'KTP', wajib: true, wajibBila: BUKAN_KANTOR, batas_mb: 5, ekstensi: ['jpg', 'jpeg', 'png', 'gif', 'pdf'] }],
+  lampiran: [{ id_riwayat: 1, label: 'KTP', wajib: true, wajibBila: BUKAN_KANTOR, ekstensi: ['jpg', 'jpeg', 'png', 'gif', 'pdf'] }],
   pilihStatusSaatUbah: [Role.SUPER_ADMIN],
   kunciHapusDisetujuiRole: [Role.ADMIN_SATKER, ...UL_PEGAWAI],
   kunciUbahDisetujuiRole: UL_PEGAWAI,

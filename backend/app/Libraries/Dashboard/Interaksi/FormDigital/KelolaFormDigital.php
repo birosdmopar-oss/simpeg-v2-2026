@@ -152,16 +152,19 @@ final class KelolaFormDigital
             throw new ApiException('Form yang sudah dihapus tidak dapat diubah.', 409);
         }
 
-        [$nilai, $target, $nip] = $this->validasi($input, false);
         $jawaban                = $this->nipSudahMengisi($id);
+        [$nilai, $target, $nip] = $this->validasi($input, false, $jawaban !== []);
 
-        if ($jawaban !== [] && ! SkemaForm::sama(SkemaForm::dariJson((string) $lama['form_digital']), SkemaForm::dariJson((string) $nilai['form_digital']))) {
-            throw new ApiException('Pertanyaan form yang sudah memiliki jawaban tidak dapat diubah.', 409, ['form' => ['Form terkunci karena sudah dijawab.']], self::KODE_TERKUNCI);
-        }
+        $this->wajibTidakTerkunci($jawaban, (string) $lama['form_digital'], (string) $nilai['form_digital']);
 
         $aktor = (int) $auth->idPengguna();
 
-        $this->dalamTransaksi(function () use ($id, $nilai, $target, $nip, $jawaban, $aktor): int {
+        $this->dalamTransaksi(function () use ($id, $nilai, $target, $nip, $aktor): int {
+            // CR-364: jawaban pertama bisa masuk sesudah pemeriksaan di atas; kunci baris form lalu periksa ulang.
+            $kini    = $this->db->query('SELECT `form_digital` FROM ' . $this->db->prefixTable('form_digital') . ' WHERE `id_form_digital` = ? FOR UPDATE', [$id])->getRowArray();
+            $jawaban = $this->nipSudahMengisi($id);
+            $this->wajibTidakTerkunci($jawaban, (string) ($kini['form_digital'] ?? ''), (string) $nilai['form_digital']);
+
             $this->db->table('form_digital')->where('id_form_digital', $id)->update($nilai + $target->keKolom() + [
                 'updated_at' => gmdate('Y-m-d H:i:s'),
                 'updated_by' => $aktor,
@@ -175,6 +178,16 @@ final class KelolaFormDigital
         $this->catat($auth, $id, 'update', $this->jejak($this->lengkap($lama)), $this->jejak($hasil));
 
         return $hasil;
+    }
+
+    /**
+     * @param array<string, bool> $jawaban
+     */
+    private function wajibTidakTerkunci(array $jawaban, string $lama, string $baru): void
+    {
+        if ($jawaban !== [] && ! SkemaForm::sama(SkemaForm::dariJson($lama), SkemaForm::dariJson($baru))) {
+            throw new ApiException('Pertanyaan form yang sudah memiliki jawaban tidak dapat diubah.', 409, ['form' => ['Form terkunci karena sudah dijawab.']], self::KODE_TERKUNCI);
+        }
     }
 
     public function setStatus(AuthContext $auth, int $id, mixed $status): void
@@ -259,7 +272,7 @@ final class KelolaFormDigital
             'total'    => $total,
             'page'     => $page,
             'per_page' => $perPage,
-        ];
+        ] + $this->jumlahPengisi($id);
     }
 
     // ------------------------------------------------------------------
@@ -271,7 +284,7 @@ final class KelolaFormDigital
      *
      * @return array{0: array<string, mixed>, 1: SpesifikasiTarget, 2: list<string>}
      */
-    private function validasi(array $input, bool $baru): array
+    private function validasi(array $input, bool $baru, bool $terkunci = false): array
     {
         $galat = [];
         $judul = is_string($input['judul_form'] ?? null) ? trim($input['judul_form']) : '';
@@ -310,7 +323,9 @@ final class KelolaFormDigital
         }
 
         try {
-            $skema = SkemaForm::normalisasi($input['form'] ?? null);
+            // Skema terkunci dibandingkan dengan skema tersimpan sebelum tulis; pengaturan baru tetap membatasi unggahannya.
+            $batas = $terkunci ? null : service('webConfigService')->batasUnggahMb();
+            $skema = SkemaForm::normalisasi($input['form'] ?? null, $batas);
         } catch (ValidationException $e) {
             $galat += (array) $e->getErrors();
             $skema = null;
@@ -391,13 +406,24 @@ final class KelolaFormDigital
     private function lengkap(array $row): array
     {
         $id      = (int) $row['id_form_digital'];
-        $target  = $this->db->table('user_form_digital')->where('id_form_digital', $id)->countAllResults();
         $jawaban = $this->db->table('filled_form_digital')->where('id_form_digital', $id)->countAllResults();
-        $sudah   = $this->db->table('filled_form_digital j')->join('user_form_digital u', 'u.id_form_digital = j.id_form_digital AND u.nip = j.nip')->where('j.id_form_digital', $id)->countAllResults();
 
-        return $this->baris($row + ['jumlah_target' => $target, 'jumlah_jawaban' => $jawaban, 'sudah_mengisi' => $sudah]) + [
+        return $this->baris($row + ['jumlah_jawaban' => $jawaban] + $this->jumlahPengisi($id)) + [
             'form'   => SkemaForm::dariJson((string) $row['form_digital']),
             'target' => LabelTarget::untuk($this->db, SpesifikasiTarget::dariKolom(self::str($row['target_uns'] ?? null), self::str($row['target_peg'] ?? null), self::str($row['excl_peg'] ?? null))),
+        ];
+    }
+
+    /**
+     * Jumlah penerima dan yang sudah mengisi saat ini (CR-389: keterangan dialog Target ikut data terbaru).
+     *
+     * @return array{jumlah_target: int, sudah_mengisi: int}
+     */
+    private function jumlahPengisi(int $id): array
+    {
+        return [
+            'jumlah_target' => (int) $this->db->table('user_form_digital')->where('id_form_digital', $id)->countAllResults(),
+            'sudah_mengisi' => (int) $this->db->table('filled_form_digital j')->join('user_form_digital u', 'u.id_form_digital = j.id_form_digital AND u.nip = j.nip')->where('j.id_form_digital', $id)->countAllResults(),
         ];
     }
 

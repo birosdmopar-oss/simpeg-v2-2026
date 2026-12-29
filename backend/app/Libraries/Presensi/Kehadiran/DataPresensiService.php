@@ -9,6 +9,7 @@ use App\Exceptions\ForbiddenException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Libraries\Auth\AuthContext;
+use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use App\Libraries\Kepegawaian\Scope\PegawaiScope;
 use App\Libraries\ListQuery;
 use App\Libraries\Presensi\SlipGaji\PencocokanNama;
@@ -74,8 +75,11 @@ final class DataPresensiService
             return $b;
         };
 
-        $total = $builder()->countAllResults();
-        $rows  = $builder()->select('p.nip, p.nama, p.glr_awal, p.glr_akhir, u.unit, s.satker')
+        // CR-328: join pmj/unit/satker (LEFT JOIN, kunci nip/PK) tidak mengubah jumlah baris; tanpa filter unit/satker COUNT tanpa join.
+        $total = ($q->filled('id_unit') || $q->filled('id_satker'))
+            ? $builder()->countAllResults()
+            : $this->hitungTanpaJoin($db, $auth, $q);
+        $rows = $builder()->select('p.nip, p.nama, p.glr_awal, p.glr_akhir, u.unit, s.satker')
             ->orderBy('p.nama')->orderBy('p.nip')->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
 
         return [
@@ -125,8 +129,8 @@ final class DataPresensiService
 
             foreach (['tgl_mulai' => '>=', 'tgl_akhir' => '<='] as $f => $op) {
                 if ($q->filled($f)) {
-                    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $q->string($f)) !== 1) {
-                        throw ValidationException::forField($f, 'Format tanggal harus YYYY-MM-DD.');
+                    if (! TanggalBisnis::valid($q->string($f))) {
+                        throw ValidationException::forField($f, 'Tanggal tidak valid. Gunakan format YYYY-MM-DD.');
                     }
 
                     $b->where("d.tgl {$op}", $q->string($f));
@@ -165,6 +169,19 @@ final class DataPresensiService
     private function scope(): PegawaiScope
     {
         return $this->scope ?? new PegawaiScope($this->db);
+    }
+
+    private function hitungTanpaJoin(BaseConnection $db, AuthContext $auth, ListQuery $q): int
+    {
+        $b = $db->table('pegawai p');
+        $this->scope()->terapkanKeQuery($b, $auth, 'p.nip');
+
+        if ($q->filled('search')) {
+            $cari = ListQuery::likeLiteral($db, $q->string('search'));
+            $b->groupStart()->like('p.nip', $cari, 'both', null, true)->orLike('p.nama', $cari, 'both', null, true)->groupEnd();
+        }
+
+        return $b->countAllResults();
     }
 
     private function koneksi(): BaseConnection

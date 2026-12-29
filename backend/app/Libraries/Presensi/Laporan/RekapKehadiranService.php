@@ -7,6 +7,7 @@ namespace App\Libraries\Presensi\Laporan;
 use App\Exceptions\ApiException;
 use App\Interfaces\Layanan\StatusTugasBelajarInterface;
 use App\Libraries\Auth\AuthContext;
+use App\Libraries\CacheService;
 use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use App\Libraries\MasterData\HariLiburService;
 use App\Libraries\MasterData\WebConfigService;
@@ -58,6 +59,7 @@ final class RekapKehadiranService
         private readonly ?StatusTugasBelajarInterface $tb = null,
         private readonly ?HariLiburService $hariLibur = null,
         private readonly ?WebConfigService $webConfig = null,
+        private readonly ?CacheService $cache = null,
     ) {
         $this->db  = $db ?? db_connect();
         $this->jam = $jam ?? static fn (): DateTimeInterface => new DateTimeImmutable('now', new DateTimeZone('UTC'));
@@ -148,7 +150,7 @@ final class RekapKehadiranService
         $p       = ParameterRekap::dari($query, $this->hariIni(), $this->db);
         $lingkup = (new CakupanLaporan($this->db, $this->webConfig))->lingkup($auth, $p->unitSatker);
 
-        return [$p, $lingkup, (new PopulasiRekap($this->db))->dh($p->awal, $p->akhir, $lingkup, $p->jenisPegawai)];
+        return [$p, $lingkup, (new PopulasiRekap($this->db))->dhTercache($this->cache, $this->hariIni(), $p->awal, $p->akhir, $lingkup, $p->jenisPegawai)];
     }
 
     /**

@@ -41,6 +41,17 @@ function mountDialog(row: MasterRow | null) {
   })
 }
 
+const metaProvinsi: MasterMeta = { ...meta, key: 'provinsi', label: 'Provinsi', primary_key: 'id_provinsi', name_field: 'provinsi', fields: [] }
+const metaKota: MasterMeta = { ...metaProvinsi, key: 'kabupaten-kota', label: 'Kabupaten/Kota', primary_key: 'id_kabupaten_kota', name_field: 'kabupaten_kota', parent: { field: 'id_provinsi', entity: 'provinsi' } }
+
+it('CR-365: pilihan induk gagal dimuat → ada pesan', async () => {
+  vi.mocked(masterService.options).mockRejectedValueOnce({ status: 500, message: 'Server sibuk.', errors: null, isNetworkError: false, original: new AxiosError('x') })
+  const w = mount(MasterFormDialog, { props: { open: true, meta: metaKota, allMeta: [metaProvinsi, metaKota], row: null }, attachTo: document.body })
+  await flushPromises()
+  expect(document.body.querySelector('[data-testid="master-form"] [role="alert"]')?.textContent).toContain('Gagal memuat pilihan induk. Server sibuk.')
+  w.unmount()
+})
+
 function submitButton(): HTMLButtonElement {
   const button = document.body.querySelector<HTMLButtonElement>('button[type="submit"]')
   if (!button) throw new Error('tombol simpan tidak ditemukan')
@@ -208,6 +219,25 @@ describe('MasterFormDialog — payload simpan field html (CR-003)', () => {
       '7',
       expect.objectContaining({ content: '<p>Buka menu <strong>Profil</strong>.</p>' }),
     )
+    wrapper.unmount()
+  })
+
+  it('CR-394: 422 server yang datang TERTUNDA → fokus pindah ke isian yang ditolak', async () => {
+    const galat = { status: 422, message: 'Validasi gagal.', errors: { title: ['Judul ditolak server.'] }, isNetworkError: false, original: new AxiosError('x') }
+    vi.mocked(masterService.create).mockImplementation(() => new Promise<never>((_, tolak) => setTimeout(() => tolak(galat), 30)))
+    const wrapper = mountArticleDialog(null)
+    await flushPromises()
+
+    await chooseOption(0, '2')
+    await chooseOption(1, '5')
+    typeInto('input[name="title"]', 'Cara ganti foto')
+    typeInto('textarea[name="content"]', '<p>Buka menu Profil.</p>')
+    await flushPromises()
+    document.body.querySelector<HTMLTextAreaElement>('textarea[name="content"]')?.focus()
+    await submitForm()
+
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Judul ditolak server.'))
+    await vi.waitFor(() => expect(document.activeElement).toBe(document.body.querySelector('input[name="title"]')))
     wrapper.unmount()
   })
 
@@ -638,3 +668,17 @@ describe('MasterFormDialog — tata letak redesign (CR-028 / ISSUE-007)', () => 
   })
 })
 
+it('CR-377 (O-55): induk tingkat atas diganti lalu langsung Simpan → induk lama tidak ikut tersimpan', async () => {
+  const kec: MasterMeta = { ...metaProvinsi, key: 'kecamatan', label: 'Kecamatan', primary_key: 'id_kecamatan', name_field: 'kecamatan', has_order: false, parent: { field: 'id_kabupaten_kota', entity: 'kabupaten-kota' } }
+  vi.mocked(masterService.options).mockImplementation(async (entity) => (entity === 'provinsi' ? [{ id: '31', nama: 'A', parent: null }, { id: '32', nama: 'B', parent: null }] : [{ id: '3171', nama: 'Kota A', parent: '31' }]))
+  vi.mocked(masterService.get).mockResolvedValue({ id_kabupaten_kota: '3171', id_provinsi: '31' })
+  const w = mount(MasterFormDialog, { props: { open: true, meta: kec, allMeta: [metaProvinsi, metaKota, kec], row: { id_kecamatan: '3171010', kecamatan: 'Gambir', id_kabupaten_kota: '3171', status: '1' } }, attachTo: document.body })
+  await flushPromises()
+  vi.mocked(masterService.options).mockReturnValue(new Promise(() => {}))
+  await chooseOption(0, '32')
+  await submitForm()
+  await new Promise((r) => setTimeout(r, 30))
+  expect(masterService.update).not.toHaveBeenCalled()
+  expect(document.body.querySelector('[data-testid="master-form"]')?.textContent).toMatch(/wajib/i)
+  w.unmount()
+})

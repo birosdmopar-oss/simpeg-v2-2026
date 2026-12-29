@@ -71,8 +71,9 @@ describe('rekapUangMakanService — amplop backend nyata lewat klien asli', () =
 
     const hasil = await rekapUangMakanService.daftar({ bulan: '2026-10', page: 1, per_page: 25 }, false)
 
-    expect(hasil.items).toEqual([{ nip: '198001012005011001', tgl_absen: '2026-10-05' }])
-    expect(server.panggilan[0]?.params).toEqual({ bulan: '2026-10', page: 1, per_page: 25 })
+    // CR-307: `nama` dinormalkan ('' bila server lama tidak mengirim) dan `tampilan=harian` selalu dikirim.
+    expect(hasil.items).toEqual([{ nip: '198001012005011001', nama: '', tgl_absen: '2026-10-05' }])
+    expect(server.panggilan[0]?.params).toEqual({ bulan: '2026-10', page: 1, per_page: 25, tampilan: 'harian' })
   })
 
   it('daftar(il): endpoint Instansi Lain hanya membawa bulan dan paginasi', async () => {
@@ -81,7 +82,7 @@ describe('rekapUangMakanService — amplop backend nyata lewat klien asli', () =
     await rekapUangMakanService.daftar({ bulan: '2026-10', unit_satker: '0', jenis_pegawai: ['1'], page: 1, per_page: 25 }, true)
 
     expect(server.panggilan[0]?.url).toBe('/presensi/uang-makan/rekap-il')
-    expect(server.panggilan[0]?.params).toEqual({ bulan: '2026-10', page: 1, per_page: 25 })
+    expect(server.panggilan[0]?.params).toEqual({ bulan: '2026-10', page: 1, per_page: 25, tampilan: 'harian' })
   })
 
   it('unduh(il): berkas XLSX IL hanya dengan bulan', async () => {

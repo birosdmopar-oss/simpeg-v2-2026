@@ -55,16 +55,16 @@ final class PmkMurniTest extends CIUnitTestCase
         $a = AturanPmk::bawaan();
 
         $this->assertSame([], ValidasiPmk::periksa(self::sah(), '2015-03-01', $a));
-        $this->assertSame([], ValidasiPmk::periksa(self::sah(['mker_th' => '0', 'mker_bl' => '0']), null, $a), '"0" lolos [K]; TMT tak diketahui tidak dicek');
+        $this->assertSame([], ValidasiPmk::periksa(self::sah(['mker_th' => '0', 'mker_bl' => '1']), null, $a), '"0" tahun lolos [K]; TMT tak diketahui tidak dicek');
+        $this->assertSame(['mker_bl' => MasaKerjaPmk::PESAN_KURANG_SEBULAN], ValidasiPmk::periksa(self::sah(['mker_th' => '0', 'mker_bl' => '0']), null, $a), 'CR-356 K-03');
 
         $this->assertSame([
             'jenis_pmk' => ValidasiPmk::PESAN_JENIS_WAJIB,
             'instansi'  => ValidasiPmk::PESAN_INSTANSI_WAJIB,
             'tgl_awal'  => 'Tanggal awal wajib diisi.',
             'tgl_akhir' => 'Tanggal akhir wajib diisi.',
-            'mker_th'   => 'Masa kerja (th.) wajib diisi.',
-            'mker_bl'   => 'Masa kerja (bl.) wajib diisi.',
-        ], ValidasiPmk::periksa([], '2015-03-01', $a));
+        ], ValidasiPmk::periksa([], '2015-03-01', $a), 'CR-397 U-38: masa kerja dihitung sistem, cukup tanggal yang diminta');
+        $this->assertSame(['mker_th', 'mker_bl'], array_keys(ValidasiPmk::periksa(self::sah(['mker_th' => '', 'mker_bl' => '']), null, $a)), 'tanggal lengkap: masa kerja kosong tetap ditolak');
 
         $this->assertSame(['jenis_pmk' => ValidasiPmk::PESAN_JENIS_TIDAK_VALID], ValidasiPmk::periksa(self::sah(['jenis_pmk' => 'swasta']), null, $a), 'enum peka huruf [V2 P-5]');
         $this->assertSame(['tgl_akhir' => ValidasiPmk::PESAN_URUTAN], ValidasiPmk::periksa(self::sah(['tgl_akhir' => '2009-12-31']), null, $a));

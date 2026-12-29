@@ -7,5 +7,11 @@
  * dengan `global: { stubs: { InteraksiPopupHost: false } }`. Mount langsung `InteraksiPopupHost` (komponen akar) tidak terpengaruh.
  */
 import { config } from '@vue/test-utils'
+import { beforeEach } from 'vitest'
+
+import { lupakanSemuaSimpanan } from '@/shared/services/masterOptionsCache'
 
 config.global.stubs = { ...config.global.stubs, InteraksiPopupHost: true }
+
+// CR-317: cache opsi master/periode per sesi dikosongkan sebelum tiap test (mock API berbeda antar-test).
+beforeEach(() => lupakanSemuaSimpanan())

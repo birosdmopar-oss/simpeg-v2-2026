@@ -118,6 +118,23 @@ final class SessionRevocationTest extends DatabaseTestCase
         $this->assertStaleDeviceCannotRevokeNewSession(self::NIP, $passwordAfter, $deviceA);
     }
 
+    /**
+     * CR-360: form edit mengirim status dan satker apa adanya; tanpa perubahan nilai, sesi pengguna tetap hidup.
+     */
+    public function testMenyimpanEditTanpaMengubahStatusAtauSatkerTidakMencabutSesi(): void
+    {
+        $this->deviceSession(self::NIP);
+        $akun = $this->db->table('pengguna')->where('nip', self::NIP)->get()->getRowArray();
+
+        $this->clearAuthState();
+        $this->asNip(self::SUPER_ADMIN)->withBodyFormat('json')->put('api/v1/auth/users/' . $akun['id_pengguna'], [
+            'name'    => 'Nama Baru', 'user_level' => (int) $akun['user_level'], 'status' => $akun['status'],
+            'id_unit' => $akun['id_unit'], 'id_satker' => $akun['id_satker'],
+        ])->assertStatus(200);
+
+        $this->seeInDatabase('token', ['nip' => self::NIP, 'revoked' => 0]);
+    }
+
     public function testStaleSessionAfterAccountDeletionIsUnknownToken(): void
     {
         $deviceA = $this->deviceSession(self::NIP);

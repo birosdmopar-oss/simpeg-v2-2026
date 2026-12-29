@@ -13,6 +13,7 @@ use App\Libraries\Auth\AuthContext;
 use App\Libraries\Kepegawaian\Riwayat\AksiRiwayat;
 use App\Libraries\Kepegawaian\Riwayat\AlurRiwayat;
 use App\Libraries\Kepegawaian\Riwayat\Definisi\Kariskarsu;
+use App\Libraries\Kepegawaian\Riwayat\PenyajiKolomBerkas;
 use App\Libraries\Kepegawaian\Riwayat\RiwayatDefinisi;
 use App\Libraries\Kepegawaian\Riwayat\StatusRiwayat;
 use App\Libraries\Kepegawaian\Usulan\TandaTerimaUsulan;
@@ -58,7 +59,8 @@ final class UsulanController extends ApiController
             'can_edit'         => $d->boleh(AksiRiwayat::Ubah, $auth->role()),
             'can_delete'       => $d->boleh(AksiRiwayat::Hapus, $auth->role()),
             'syarat_terpenuhi' => ! $d instanceof Kariskarsu || Kariskarsu::punyaKeluarga($nip),
-            'items'            => service('riwayatService')->daftar($auth, $nip, $jenis),
+            // CR-256: kolom berkas tanpa path (`{ada, format}`).
+            'items' => PenyajiKolomBerkas::sajikanDaftar($d, service('riwayatService')->daftar($auth, $nip, $jenis)),
         ]);
     }
 
@@ -96,7 +98,7 @@ final class UsulanController extends ApiController
 
         return $this->respondSuccess([
             'can_process' => $d->boleh(AksiRiwayat::Proses, $role),
-            'items'       => $builder->get()->getResultArray(),
+            'items'       => PenyajiKolomBerkas::sajikanDaftar($d, $builder->get()->getResultArray()),
         ]);
     }
 

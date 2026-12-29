@@ -320,6 +320,21 @@ abstract class RiwayatDefinisi
     }
 
     /**
+     * Perubahan pada baris LAIN jenis & pegawai yang sama karena baris ini tersimpan berstatus Disetujui (aditif CR-355).
+     * Engine menulisnya di transaksi yang sama, tepat SEBELUM SnapshotSync, dengan audit dan log SIMAPI seperti ubah biasa.
+     * Default tanpa perubahan.
+     *
+     * @param array<string, mixed>      $baris baris sesudah disimpan
+     * @param array<string, mixed>|null $lama  baris sebelum disimpan (null saat tambah)
+     *
+     * @return array<int, array<string, mixed>> id baris lain => kolom yang diubah
+     */
+    public function ubahanBarisLain(array $baris, ?array $lama): array
+    {
+        return [];
+    }
+
+    /**
      * Hook setelah baris disetujui (approval final), di dalam transaksi engine, setelah SnapshotSync. Dipanggil pada
      * transisi MASUK status Disetujui: proses `setujui`, tambah langsung oleh admin, atau ubah oleh role 3.
      *

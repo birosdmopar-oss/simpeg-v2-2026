@@ -94,12 +94,25 @@ final class PmkPengajuanTest extends DatabaseTestCase
         [, $auth] = $this->aktorStudi(Role::PEGAWAI);
         $berkas   = $this->berkasPmk();
         unset($berkas['file_slip_gaji']);
-        $berkas['file_surat_phk'] = $this->berkasPdf('besar.pdf', 3 * 1024 * 1024);
+        $berkas['file_surat_phk'] = $this->berkasPdf('besar.pdf', 6 * 1024 * 1024);
 
         $errors = $this->galat(fn () => (new PmkPengajuanService())->tambah($auth, $this->isianPmk(['jenis_pmk' => 'Lainnya', 'tgl_akhir' => '2009-12-31', 'mker_th' => '']), $berkas));
 
         $this->assertSame(['file_slip_gaji', 'file_surat_phk', 'jenis_pmk', 'mker_th', 'tgl_akhir'], $this->urut(array_keys($errors)));
         $this->assertSame(ValidasiPmk::PESAN_URUTAN, $errors['tgl_akhir'][0]);
+    }
+
+    /**
+     * CR-356 (K-03, putusan Horii 22-12).
+     */
+    public function testLamaMasaKerjaNolDitolak(): void
+    {
+        [, $auth] = $this->aktorStudi(Role::PEGAWAI);
+        $isian    = $this->isianPmk(['tgl_akhir' => '2010-01-10', 'mker_th' => '0', 'mker_bl' => '0']);
+
+        $this->assertSame(['mker_bl'], $this->kunci(fn () => (new PmkPengajuanService())->tambah($auth, $isian, $this->berkasPmk())));
+        $satu = (new PmkPengajuanService())->tambah($auth, ['tgl_akhir' => '2010-02-10', 'mker_bl' => '1'] + $isian, $this->berkasPmk());
+        $this->assertSame([0, 1], [(int) $satu['mker_th'], (int) $satu['mker_bl']]);
     }
 
     public function testBatasTmtCpnsDanOpsi(): void
@@ -112,6 +125,19 @@ final class PmkPengajuanTest extends DatabaseTestCase
 
         $this->assertSame(['tgl_akhir'], $this->kunci(fn () => (new PmkPengajuanService())->tambah($auth, $this->isianPmk(['tgl_akhir' => '2015-03-01']), $this->berkasPmk())), 'tgl_akhir harus < TMT CPNS (P-3)');
         $this->assertSame(0, (int) (new PmkPengajuanService())->tambah($auth, $this->isianPmk(['tgl_akhir' => '2015-02-28']), $this->berkasPmk())['status']);
+    }
+
+    /**
+     * CR-389 (U-54): pegawai bukan PNS ditolak saat dipilih, bukan baru saat disimpan.
+     */
+    public function testOpsiPegawaiBukanPnsTidakBisaMengajukan(): void
+    {
+        [, $su]  = $this->aktorStudi(Role::SUPER_ADMIN);
+        [$pns]   = $this->aktorStudi(Role::PEGAWAI);
+        [$pppk]  = $this->aktorStudi(Role::PEGAWAI, ['id_jenis_pegawai' => 6]);
+        $layanan = new PmkPengajuanService();
+
+        $this->assertSame([true, true, false], [$layanan->opsi($su, null)['can_create'], $layanan->opsi($su, $pns)['can_create'], $layanan->opsi($su, $pppk)['can_create']]);
     }
 
     public function testOpsiMemuatPenandaAdalahPic(): void
@@ -137,7 +163,7 @@ final class PmkPengajuanTest extends DatabaseTestCase
         $this->assertSame(0, (int) (new PmkPengajuanService())->tambah($auth, $this->isianPmk(['tgl_awal' => '2012-06-01']), $this->berkasPmk())['status'], 'yang ditolak tidak ikut tumpang tindih [K]');
     }
 
-    public function testUbahTanpaSyaratStatusDanStatusTetap(): void
+    public function testUbahSelamaBelumSelesaiDanStatusTetap(): void
     {
         [$nip, $auth]   = $this->aktorStudi(Role::PEGAWAI);
         [$picNip, $pic] = $this->aktorStudi(Role::PEGAWAI);
@@ -163,6 +189,9 @@ final class PmkPengajuanTest extends DatabaseTestCase
 
         (new PmkApprovalService())->proses($pic, $a, ['aksi' => 'setujui']);
         $this->assertSame(['status'], $this->kunci(fn () => (new PmkPengajuanService())->hapus($auth, $a)));
+        // CR-356 (K-04): ubah juga terkunci sesudah Selesai.
+        $this->assertSame(['status'], $this->kunci(fn () => (new PmkPengajuanService())->ubah($auth, $a, $this->isianPmk(['instansi' => 'PT Lain']), [])));
+        $this->assertSame('PT Uji', $this->db->table('riwayat_pmk_req')->where('id_riwayat_pmk_req', $a)->get()->getRow()->instansi);
 
         (new PmkPengajuanService())->hapus($auth, $b);
         $this->assertSame(0, $this->db->table('riwayat_pmk_req')->where('id_riwayat_pmk_req', $b)->countAllResults());

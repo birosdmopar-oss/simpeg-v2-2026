@@ -89,6 +89,9 @@ final class MasterDefinition
      * @param list<string>                $optionsExtra    field yang ikut dikirim di `options` sebagai `extra` {field: nilai}
      *                                                     (aditif MAKE-018), mis. `need_satker` sub group jabatan untuk
      *                                                     filter bersyarat form riwayat jabatan; kosong = tanpa `extra`
+     * @param list<string>                $optionsOrder    kolom urutan khusus dropdown `options` (CR-300, mis. `jabatan` urut
+     *                                                     id seperti legacy); kosong = urutan bawaan (lingkup urutan, `order`,
+     *                                                     nama). Tidak memengaruhi daftar admin
      */
     public function __construct(
         public readonly string $key,
@@ -125,6 +128,7 @@ final class MasterDefinition
         public readonly bool $codeAsName = false,
         public readonly ?array $idRange = null,
         public readonly array $optionsExtra = [],
+        public readonly array $optionsOrder = [],
     ) {
         if (! in_array($orderMode, [self::ORDER_SHIFT, self::ORDER_MANUAL], true)) {
             throw new LogicException("orderMode master {$key} tidak dikenal: {$orderMode}.");
@@ -141,6 +145,12 @@ final class MasterDefinition
         foreach ($optionsExtra as $extra) {
             if (! in_array($extra, $namaField, true)) {
                 throw new LogicException("optionsExtra master {$key}: '{$extra}' bukan field definisi.");
+            }
+        }
+
+        foreach ($optionsOrder as $kolom) {
+            if ($kolom !== $primaryKey && $kolom !== $nameField && ! in_array($kolom, $namaField, true)) {
+                throw new LogicException("optionsOrder master {$key}: '{$kolom}' bukan kunci, nama, atau field definisi.");
             }
         }
     }
@@ -169,7 +179,8 @@ final class MasterDefinition
      *     systemIds?: list<string>,
      *     codeAsName?: bool,
      *     idRange?: array{0: int, 1: int},
-     *     optionsExtra?: list<string>
+     *     optionsExtra?: list<string>,
+     *     optionsOrder?: list<string>
      * } $config
      */
     public static function fromConfig(string $key, array $config): self
@@ -226,6 +237,7 @@ final class MasterDefinition
             codeAsName: $config['codeAsName'] ?? false,
             idRange: $config['idRange'] ?? null,
             optionsExtra: $config['optionsExtra'] ?? [],
+            optionsOrder: $config['optionsOrder'] ?? [],
         );
     }
 

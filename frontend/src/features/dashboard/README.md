@@ -43,3 +43,18 @@ Komponen yang dipakai modul kedua dipindah ke `src/shared/`.
   (endpoint F-11 Jalur B; bawaan 12 bulan terakhir): rata-rata total (dibobot jumlah) + tabel lima jenis layanan, satu
   desimal koma, "—" bila jenis belum dinilai; total 0 → "Belum ada penilaian"; galat/403 → kartu tidak dirender; `sebaran`
   tidak ditampilkan; digerbang `FASE_KONTEN`. Figma kartu belum ada (pola `DirekturCard`).
+
+## CR-343 — Beranda Opsi 4 (Figma `3164:223786`, putusan Horii 21-12)
+
+- Pegawai (role 2/6/7): dua kolom. Utama = banner, `PrediksiCards` (ubin berwarna `UbinBeranda`), `KelengkapanCards`,
+  `BawahanCards`, ulang tahun, berita (kartu bergambar geser mendatar). Kanan = `KartuSapaan` (navy, teks tetap teks main,
+  `home-role`), `PresensiSayaCard`, `ButuhApprovalCard`. Di bawah `xl` kolom kanan tampil lebih dulu.
+- `PresensiSayaCard` HANYA-BACA: `presensi/saya/hari-ini` + `presensi/saya?bulan=` (cache 1 menit); tombol besar = tautan ke
+  Presensi Saya ("Rekam Masuk" / "Rekam Pulang" / "Presensi Saya" mengikuti status). Tidak merekam dari Beranda. "Kehadiran
+  bulan ini" di frame tidak ditampilkan (riwayat tanpa field status).
+- Admin (role 1/3/4/5/8): satu kolom tanpa kartu sapaan; sapaan + `home-role` tetap ada sebagai teks `sr-only` (MTC-001).
+  `PengingatCards` ubin berwarna, `DirekturCard` = kartu berhalaman (3 per halaman) menggantikan tabel, berita dengan kartu
+  pengantar (`pengantar`).
+- Tidak dibuat (frame bertanda data contoh, tanpa data di API): Indeks Profesionalitas ASN, Pegawai per Unit Kerja + Ekspor
+  Excel, Demografi Pegawai bertab, donut Jenis kelamin. CR terpisah bila diminta.
+- Banner: pembingkai navy, gambar utuh (`object-contain`); Popup Aktif: panel sudut 30 + navigasi `UiButton` (`3113:220064`).

@@ -13,6 +13,8 @@ use App\Models\BaseAuditableModel;
 class KonketModel extends BaseAuditableModel
 {
     use PelakuAuditTrait;
+    /** CR-329 R1: rentang yang dibaca rekap uang makan ({@see \App\Models\BaseAuditableModel::$rentangUangMakan}). */
+    protected array $rentangUangMakan = [['date_start', 'date_end']];
 
     protected $table         = 'absen_ijin';
     protected $primaryKey    = 'id';

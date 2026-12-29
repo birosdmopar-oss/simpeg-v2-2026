@@ -106,17 +106,30 @@ final class SkpTest extends DatabaseTestCase
         $this->assertSame(['88.00', null], [(string) $lama['nilai_prestasi_kerja'], $lama['rating_skp']]);
     }
 
-    public function testDuplikatPeriodeHanyaTerhadapBarisDisetujui(): void
+    public function testDuplikatPeriodeTerhadapBarisSelainDitolakDanDihapus(): void
     {
         $this->tambah($this->rating2022());
         $this->assertErrors(['tahun'], fn () => $this->tambah($this->rating2022()));
 
-        // Baris menunggu dengan periode sama tidak memblok (legacy hanya memeriksa status 1).
-        $this->sisipRiwayat($this->d, $this->nip, ['tahun' => 2021, 'tgl_mulai' => '2021-01-02', 'tgl_akhir' => '2021-12-31', 'kategori_nilai_prestasi' => 'Baik', 'status' => 0]);
-        $this->assertSame('2021', (string) $this->tambah([
+        // CR-361: baris menunggu dengan periode sama ikut memblok; baris Ditolak dan Dihapus tidak.
+        $skp2021 = [
             'tahun'          => 2021, 'tgl_mulai' => '2021-01-02', 'tgl_akhir' => '2021-12-31', 'nilai_skp' => 100, 'nilai_skp_60_persen' => 60,
             'nilai_perilaku' => 100, 'nilai_perilaku_40_persen' => 40, 'nilai_prestasi_kerja' => 100, 'kategori_nilai_prestasi' => 'Baik',
-        ])['tahun']);
+        ];
+        $id = $this->sisipRiwayat($this->d, $this->nip, ['tahun' => 2021, 'tgl_mulai' => '2021-01-02', 'tgl_akhir' => '2021-12-31', 'kategori_nilai_prestasi' => 'Baik', 'status' => 0]);
+        $this->assertErrors(['tahun'], fn () => $this->tambah($skp2021));
+
+        $this->db->table('riwayat_skp')->where('id_riwayat_skp', $id)->update(['status' => 10]);
+        $this->sisipRiwayat($this->d, $this->nip, ['tahun' => 2021, 'tgl_mulai' => '2021-01-02', 'tgl_akhir' => '2021-12-31', 'kategori_nilai_prestasi' => 'Baik', 'status' => 2]);
+        $this->assertSame('2021', (string) $this->tambah($skp2021)['tahun']);
+    }
+
+    public function testAkhirTidakBolehSebelumMulai(): void
+    {
+        $this->assertErrors(['tgl_akhir'], fn () => $this->tambah([
+            'tahun'          => 2020, 'tgl_mulai' => '2020-12-31', 'tgl_akhir' => '2020-01-02', 'nilai_skp' => 90, 'nilai_skp_60_persen' => 54,
+            'nilai_perilaku' => 85, 'nilai_perilaku_40_persen' => 34, 'nilai_prestasi_kerja' => 88, 'kategori_nilai_prestasi' => 'Baik',
+        ]));
     }
 
     /**

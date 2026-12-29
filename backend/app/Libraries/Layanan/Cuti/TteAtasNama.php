@@ -10,7 +10,8 @@ use CodeIgniter\Database\BaseConnection;
 
 /**
  * Q6-40 (ISSUE-055 opsi d, PRD Fase 6 v1.0m; MAKE-075) — kapan Super Admin boleh menandatangani surat cuti "atas nama"
- * penanda tangan (PyB; langkah tunggal tanpa PyB → AL) dengan passphrase pejabat itu, ikut legacy `L_cuti.php:3668-3673`,
+ * penanda tangan (PyB; langkah tunggal tanpa PyB → AL; CR-297: keputusan final atas nama → AL, AL kosong → PyB, lihat
+ * {@see EsignCutiService::penandaTangan()}) dengan passphrase pejabat itu, ikut legacy `L_cuti.php:3668-3673`,
  * `Cuti.php:796` (siapa pun yang memproses persetujuan boleh mencentang `allow_esign` dan mengetik passphrase).
  *
  * Tafsir [V2] "berhak atas nama" (putusan reviewer 06-11-2026): role 1 (Super Admin mana pun, bukan hanya yang memproses)

@@ -13,9 +13,6 @@ use CodeIgniter\Config\BaseConfig;
  */
 class Konten extends BaseConfig
 {
-    /** Ukuran maksimum gambar (MB) — salah satu dari 1, 2, 5 (AturanLampiran). */
-    public int $gambarMaksMb = 5;
-
     /**
      * @var list<string>
      */
@@ -35,6 +32,11 @@ class Konten extends BaseConfig
     public int $popupSisiMin = 200;
 
     public int $popupSisiMaks = 4000;
+
+    /** Gambar berita (CR-392): sisi terpendek/terpanjang (px) yang diterima; rasio bebas. */
+    public int $beritaGambarSisiMin = 200;
+
+    public int $beritaGambarSisiMaks = 4000;
 
     /**
      * Berita (F-07): role 3 mengubah berita → status kembali menunggu persetujuan? Keputusan Horii (10-11): FALSE = langsung berlaku

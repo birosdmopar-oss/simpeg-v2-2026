@@ -80,7 +80,7 @@ final class LayananStatusRoleTest extends DatabaseTestCase
         $this->assertSame([$this->dalam], array_values(array_unique(array_column($data['items'], 'nip'))), 'data NIP lain tidak muncul');
     }
 
-    public function testPttHanyaCutiDanTbPppkHanyaCutiDanIb(): void
+    public function testPttHanyaCutiPppkHanyaCutiDanIb(): void
     {
         [$ptt] = $this->aktorStudi(Role::PTT);
         $this->sisipCuti($ptt);
@@ -89,8 +89,8 @@ final class LayananStatusRoleTest extends DatabaseTestCase
         $this->sisipPmk($ptt);
 
         $data = $this->data($ptt);
-        $this->assertEqualsCanonicalizing(['cuti', 'tb'], array_column($data['items'], 'jenis'));
-        $this->assertSame(['cuti', 'tb'], $data['jenis']);
+        $this->assertSame(['cuti'], array_column($data['items'], 'jenis'));
+        $this->assertSame(['cuti'], $data['jenis']);
         $this->assertSame(0, $this->data($ptt, '?jenis=ib')['total'], 'jenis di luar modul role → kosong');
 
         [$pppk] = $this->aktorStudi(Role::PPPK);
@@ -107,7 +107,7 @@ final class LayananStatusRoleTest extends DatabaseTestCase
 
         $data = $this->data($admin);
 
-        $this->assertSame(4, $data['total']);
+        $this->assertSame([1, ['cuti']], [$data['total'], $data['jenis']], 'CR-404: tanpa TB/IB/PMK');
         $this->assertSame([$this->dalam], array_values(array_unique(array_column($data['items'], 'nip'))));
 
         foreach ($data['items'] as $item) {

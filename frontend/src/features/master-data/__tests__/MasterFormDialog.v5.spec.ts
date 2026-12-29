@@ -84,3 +84,21 @@ describe('MasterFormDialog V5', () => {
     expect(document.body.querySelector('[data-ui="form-dialog"] iframe, [data-ui="form-dialog"] [data-peta]')).toBeNull()
   })
 })
+
+describe('MasterFormDialog — CR-396 (U-25)', () => {
+  it('banner penolakan server hilang setelah isian yang ditolak diubah', async () => {
+    const pesan = 'Nama sudah dipakai.'
+    vi.mocked(masterService.update).mockRejectedValue({ status: 422, message: pesan, errors: { nama_lokasi: [pesan] }, isNetworkError: false, original: new Error('x') })
+    const w = pasang('lokasi-presensi', { id_lokasi_presensi: 3, nama_lokasi: 'Kantor Contoh', latitude: -6.2, longitude: 106.8, radius: 100, status: '1' })
+    await flushPromises()
+    document.body.querySelector('form[data-testid="master-form"]')!.dispatchEvent(new Event('submit'))
+    await flushPromises()
+    await vi.waitFor(() => expect(document.body.textContent!.split(pesan)).toHaveLength(3))
+    w.findAllComponents(FormField).find((f) => f.props('name') === 'radius')!.vm.$emit('update:modelValue', '120')
+    await flushPromises()
+    expect(document.body.textContent).toContain(pesan)
+    w.findAllComponents(FormField).find((f) => f.props('name') === 'nama_lokasi')!.vm.$emit('update:modelValue', 'Kantor Baru')
+    await flushPromises()
+    expect(document.body.textContent).not.toContain(pesan)
+  })
+})

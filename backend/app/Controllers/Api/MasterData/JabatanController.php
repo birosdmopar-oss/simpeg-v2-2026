@@ -14,7 +14,7 @@ namespace App\Controllers\Api\MasterData;
  *   - `group-jabatan/options` → `sub-group-jabatan/options?parent={id_group_jabatan}` (`statusChain`);
  *   - `jabatan/options?id_sub_group_jabatan=&id_satker=` (juga `id_group_jabatan`, `kelas_jabatan`);
  *   - `kelas-jabatan/options` (id = nama = nomor kelas, codeAsName CR-026).
- * `satker.zonasi` (offset jam presensi dari WIB, 0–120 menit) wajib. `satker.logo_uns` dan `jabatan.id_jenjang_jf`
+ * `satker.zonasi` (offset jam presensi dari WIB, 0–120 menit) wajib. `satker.logo_uns`
  * disimpan tetapi tidak dikelola/diekspos (hiddenColumns). Pindah group sub group yang sudah dirujuk jabatan ditolak
  * (SubGroupJabatanHooks).
  *

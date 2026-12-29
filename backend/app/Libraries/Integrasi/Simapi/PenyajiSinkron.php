@@ -23,6 +23,15 @@ final class PenyajiSinkron
      */
     public function riwayatMutasi(): array
     {
+        // CR-327: respons ±23 rb baris di-cache (domain mutasi), dibuang sesudah commit saat baris riwayat berubah.
+        return \App\Libraries\Integrasi\CacheIntegrasi::ingat($this->db, \App\Libraries\Integrasi\CacheIntegrasi::MUTASI, 'riwayat', fn (): array => $this->bacaRiwayatMutasi());
+    }
+
+    /**
+     * @return list<array<string, string|null>>
+     */
+    private function bacaRiwayatMutasi(): array
+    {
         $rows = $this->db->table('riwayat_mutasi_jabatan')
             ->select('nip, rumpun_jabatan, subrumpun_jabatan, tmtsk')
             ->where('status !=', 10)

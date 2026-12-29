@@ -71,7 +71,7 @@ final class RekapSkl
         $baris = array_map(static function (array $r) use ($label): array {
             $b = self::baris($r, $label);
 
-            return [$b['jenis_layanan'], $b['nip'], $b['nama'], $b['unit'], $b['satker'], (string) ($b['kritik_saran'] ?? ''), $b['dinilai_at'], (string) $b['rate']];
+            return [$b['jenis_layanan'], $b['nip'], $b['nama'], $b['unit'], $b['satker'], (string) ($b['kritik_saran'] ?? ''), StempelUtc::teksWib((string) $r['created_at']), (string) $b['rate']];
         }, $rows);
 
         $isi = EksporTabel::xlsx(['Jenis Layanan', 'NIP', 'Nama', 'Unit Es.I', 'Unit Es.II', 'Kritik & Saran', 'Tgl. Penilaian (WIB)', 'Rating'], $baris, 'Survei Layanan');

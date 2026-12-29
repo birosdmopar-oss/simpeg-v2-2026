@@ -29,6 +29,7 @@ import {
   izinNotifikasi,
   konfigurasiFirebase,
   lepasTokenPush,
+  pulihkanTokenPush,
   SW_PATH,
 } from '../composables/notifikasiPush'
 
@@ -192,5 +193,100 @@ describe('lepas saat Keluar (review MAKE-066 P2)', () => {
 
     await lepasTokenPush()
     expect(svc.lepas).toHaveBeenCalledOnce()
+  })
+})
+
+describe('CR-310: token dikirim hanya bila belum terkirim di sesi ini atau berubah', () => {
+  it('pendaftaran ulang dengan token yang sama tidak mengirim POST lagi', async () => {
+    izin = 'granted'
+    expect(await daftarkanTokenPush()).toBe(true)
+    expect(await daftarkanTokenPush()).toBe(true)
+    expect(await daftarkanTokenPush()).toBe(true)
+    expect(svc.daftar).toHaveBeenCalledTimes(1)
+    expect(svc.daftar).toHaveBeenCalledWith('tok-perangkat')
+  })
+
+  it('token berubah → dikirim lagi sekali', async () => {
+    izin = 'granted'
+    await daftarkanTokenPush()
+    fb.getToken.mockResolvedValueOnce('tok-baru')
+    await daftarkanTokenPush()
+    fb.getToken.mockResolvedValue('tok-baru')
+    await daftarkanTokenPush()
+    expect(svc.daftar.mock.calls.map((c) => (c as unknown as [string])[0])).toEqual(['tok-perangkat', 'tok-baru'])
+    fb.getToken.mockResolvedValue('tok-perangkat')
+  })
+
+  it('POST gagal → percobaan berikutnya mengirim lagi (belum tercatat terkirim)', async () => {
+    izin = 'granted'
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    svc.daftar.mockRejectedValueOnce(new Error('jaringan'))
+    expect(await daftarkanTokenPush()).toBe(false)
+    expect(await daftarkanTokenPush()).toBe(true)
+    expect(svc.daftar).toHaveBeenCalledTimes(2)
+  })
+
+  it('dua pendaftaran bersamaan berbagi satu proses (satu POST)', async () => {
+    izin = 'granted'
+    const [a, b] = await Promise.all([daftarkanTokenPush(), daftarkanTokenPush()])
+    expect([a, b]).toEqual([true, true])
+    expect(svc.daftar).toHaveBeenCalledTimes(1)
+  })
+
+  it('sesudah Keluar (token dilepas) atau sesi berakhir, sesi berikutnya mengirim lagi', async () => {
+    izin = 'granted'
+    await daftarkanTokenPush()
+    await lepasTokenPush()
+    await daftarkanTokenPush()
+    expect(svc.daftar).toHaveBeenCalledTimes(2)
+    await hapusTokenPushLokal()
+    await daftarkanTokenPush()
+    expect(svc.daftar).toHaveBeenCalledTimes(3)
+  })
+
+  it('CR-379: server masih galat sesudah Keluar gagal → dicoba lagi tiap menit selama masih masuk', async () => {
+    izin = 'granted'
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    svc.daftar.mockRejectedValueOnce(new Error('503'))
+    vi.useFakeTimers()
+    let masuk = true
+    try {
+      await pulihkanTokenPush(() => masuk)
+      expect(svc.daftar).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(svc.daftar).toHaveBeenCalledTimes(2)
+      await vi.advanceTimersByTimeAsync(600_000)
+      expect(svc.daftar).toHaveBeenCalledTimes(2)
+
+      _resetNotifikasiPush()
+      svc.daftar.mockClear().mockRejectedValueOnce(new Error('503'))
+      await pulihkanTokenPush(() => masuk)
+      masuk = false
+      await vi.advanceTimersByTimeAsync(600_000)
+      expect(svc.daftar).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('CR-379: Keluar lagi membatalkan percobaan ulang, termasuk yang pendaftarannya sedang berjalan', async () => {
+    izin = 'granted'
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    vi.useFakeTimers()
+    svc.daftar.mockRejectedValueOnce(new Error('503'))
+    await pulihkanTokenPush(() => true)
+    await lepasTokenPush()
+    await vi.advanceTimersByTimeAsync(600_000)
+    expect(svc.daftar).toHaveBeenCalledTimes(1)
+
+    let gagal: (e: Error) => void = () => undefined
+    svc.daftar.mockImplementationOnce(() => new Promise<never>((_, tolak) => (gagal = tolak)))
+    const pulih = pulihkanTokenPush(() => true)
+    await vi.advanceTimersByTimeAsync(0)
+    const lepas = lepasTokenPush()
+    gagal(new Error('503'))
+    await Promise.all([pulih, lepas])
+    await vi.advanceTimersByTimeAsync(600_000)
+    expect(svc.daftar).toHaveBeenCalledTimes(2)
   })
 })

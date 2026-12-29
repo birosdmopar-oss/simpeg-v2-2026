@@ -13,13 +13,14 @@
  * 422 dari server (mis. hitungan di server berbeda) tampil dengan pesan `errors.berkas`-nya.
  * Aksi baris lewat menu ⋮ (AGENTS.md §1): Unduh → Hapus.
  */
+import { batasUnggahMb } from '@/shared/batasUnggah'
 import { FileSearch, FileText, Upload } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
-import { UiButton, UiNotice, UiTooltip } from '@/shared/ui'
+import { UiButton, UiNotice, UiTooltip, useToast } from '@/shared/ui'
 import { formatApiDateTime } from '@/shared/utils/dateTime'
 import { fileExtensionError } from '@/shared/utils/fileExtension'
 
@@ -32,7 +33,7 @@ const props = withDefaults(
     nip: string
     target: LampiranTarget
     /** Aturan kode ini (jenis & batas untuk petunjuk/cek awal); null = tanpa cek awal. */
-    aturan?: AturanLampiran | null
+    aturan?: Omit<AturanLampiran, 'batas_mb'> | null
     canUpload?: boolean
     canDelete?: boolean
     /** Judul kecil di atas tabel, mis. "Arsip Ijazah". */
@@ -52,7 +53,7 @@ const emit = defineEmits<{ changed: [rows: DocumentAttachment[]] }>()
 const rows = ref<DocumentAttachment[]>([])
 const loading = ref(true)
 const failure = ref<ApiFailure | null>(null)
-const notice = ref<{ tone: 'success' | 'danger'; text: string } | null>(null)
+const toast = useToast()
 const uploading = ref(false)
 const busyId = ref<number | null>(null)
 
@@ -64,7 +65,7 @@ const fileInput = ref<HTMLInputElement | null>(null)
 
 const accept = computed(() => (props.aturan ? props.aturan.ekstensi.map((ext) => `.${ext}`).join(',') : undefined))
 const hint = computed(() =>
-  props.aturan ? `Jenis ${props.aturan.ekstensi.map((e) => e.toUpperCase()).join(', ')}, maksimal ${props.aturan.batas_mb} MB.` : '',
+  props.aturan ? `Jenis ${props.aturan.ekstensi.map((e) => e.toUpperCase()).join(', ')}, maksimal ${batasUnggahMb.value} MB.` : '',
 )
 
 let requestId = 0
@@ -88,7 +89,6 @@ onMounted(load)
 watch(
   () => [props.nip, props.target.id_riwayat, props.target.id_entri],
   () => {
-    notice.value = null
     void load()
   },
 )
@@ -113,7 +113,7 @@ function rowActions(row: DocumentAttachment): RowAction[] {
   const adaProses = busyId.value !== null
   return [
     { key: 'unduh', label: 'Unduh', disabled: busy },
-    { key: 'hapus', label: 'Hapus', danger: true, hidden: !props.canDelete, disabled: adaProses || terakhirWajib.value },
+    { key: 'hapus', label: 'Hapus', danger: true, hidden: !props.canDelete, disabled: adaProses || terakhirWajib.value, keterangan: terakhirWajib.value ? 'Lampiran wajib. Unggah berkas baru dulu, lalu hapus yang lama.' : undefined },
   ]
 }
 
@@ -159,28 +159,27 @@ async function unggah(file: File): Promise<void> {
   if (aturan) {
     const salahJenis = fileExtensionError(file.name, aturan.ekstensi)
     if (salahJenis !== null) {
-      notice.value = { tone: 'danger', text: salahJenis }
+      toast.error(salahJenis)
       return
     }
-    if (file.size > aturan.batas_mb * 1024 * 1024) {
-      notice.value = { tone: 'danger', text: `Ukuran berkas melebihi ${aturan.batas_mb} MB.` }
+    if (file.size > batasUnggahMb.value * 1024 * 1024) {
+      toast.error(`Ukuran berkas melebihi ${batasUnggahMb.value} MB.`)
       return
     }
   }
 
   uploading.value = true
-  notice.value = null
   const gambar = /\.(jpe?g|png|gif|webp)$/i.test(file.name) && typeof URL.createObjectURL === 'function'
   sedangDiunggah.value = { nama: file.name, ukuran: file.size, url: gambar ? URL.createObjectURL(file) : null }
   try {
     await lampiranService.upload(props.nip, props.target, file, props.isianUnggah)
-    notice.value = { tone: 'success', text: `${file.name} diunggah.` }
+    toast.success(`${file.name} diunggah.`)
     await load()
     emit('changed', rows.value)
   } catch (error) {
     const failed = describeApiError(error)
     const split = splitValidationErrors(error)
-    notice.value = { tone: 'danger', text: failed.kind === 'validation' ? (split.general[0] ?? Object.values(split.fields)[0] ?? failed.message) : failed.message }
+    toast.error(failed.kind === 'validation' ? (split.general[0] ?? Object.values(split.fields)[0] ?? failed.message) : failed.message)
   } finally {
     uploading.value = false
     lepasPratinjau()
@@ -201,7 +200,7 @@ async function download(row: DocumentAttachment): Promise<void> {
     // Dicabut tertunda: sebagian browser baru membaca blob setelah click() kembali.
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   } catch (error) {
-    notice.value = { tone: 'danger', text: describeApiError(error).message }
+    toast.error(describeApiError(error).message)
   } finally {
     busyId.value = null
   }
@@ -214,13 +213,13 @@ async function confirmDelete(): Promise<void> {
   busyId.value = row.id_attachment
   try {
     await lampiranService.remove(props.nip, row.id_attachment)
-    notice.value = { tone: 'success', text: `${nama(row)} dihapus.` }
+    toast.success(`${nama(row)} dihapus.`)
     await load()
     emit('changed', rows.value)
   } catch (error) {
     const failed = describeApiError(error)
     const split = splitValidationErrors(error)
-    notice.value = { tone: 'danger', text: failed.kind === 'validation' ? (split.general[0] ?? Object.values(split.fields)[0] ?? failed.message) : failed.message }
+    toast.error(failed.kind === 'validation' ? (split.general[0] ?? Object.values(split.fields)[0] ?? failed.message) : failed.message)
   } finally {
     busyId.value = null
   }
@@ -233,13 +232,13 @@ const colspan = computed(() => (props.tampilTag ? 5 : 4))
   <section class="space-y-3" :data-testid="`arsip-${target.id_riwayat}-${target.id_entri}`">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h3 class="text-body1 font-semibold text-slate-900">{{ title }}</h3>
-        <p v-if="hint" class="text-caption text-slate-500">{{ hint }}</p>
+        <h3 class="text-[0.9375rem] font-semibold leading-6 text-v5-text">{{ title }}</h3>
+        <p v-if="hint" class="text-[0.8125rem] leading-5 text-v5-text-muted">{{ hint }}</p>
       </div>
       <template v-if="canUpload">
         <input ref="fileInput" type="file" class="sr-only" :accept="accept" data-testid="arsip-input" :aria-label="`Pilih berkas ${title}`" @change="onPick" />
         <UiButton
-          appearance="soft"
+          variant="secondary"
           :loading="uploading"
           :disabled="Boolean(unggahDitahan)"
           :aria-describedby="unggahDitahan ? `arsip-tahan-${target.id_riwayat}` : undefined"
@@ -252,8 +251,8 @@ const colspan = computed(() => (props.tampilTag ? 5 : 4))
       </template>
       <div
         v-if="canUpload"
-        class="flex w-full flex-col items-center justify-center gap-1 rounded-lg border border-dashed px-4 py-4 text-center text-body2 transition"
-        :class="seret ? 'border-brand-tertiary bg-brand-tertiary/5 text-brand-tertiary' : 'border-slate-300 text-slate-500'"
+        class="flex w-full flex-col items-center justify-center gap-1 rounded-v5-md border border-dashed px-4 py-4 text-center text-[0.8125rem] leading-5 transition"
+        :class="seret ? 'border-brand-tertiary bg-brand-tertiary/5 text-brand-tertiary' : 'border-v5-border-strong text-v5-text-muted'"
         data-testid="arsip-dropzone"
         @dragenter.prevent="seret = !unggahDitahan"
         @dragover.prevent="seret = !unggahDitahan"
@@ -277,21 +276,19 @@ const colspan = computed(() => (props.tampilTag ? 5 : 4))
       <p
         v-if="canUpload && unggahDitahan"
         :id="`arsip-tahan-${target.id_riwayat}`"
-        class="w-full text-right text-caption text-slate-500"
+        class="w-full text-right text-[0.8125rem] leading-5 text-v5-text-muted"
         data-testid="arsip-tahan"
       >
         {{ unggahDitahan }}
       </p>
     </div>
 
-    <UiNotice v-if="notice" :tone="notice.tone" dismissible data-testid="arsip-notice" @dismiss="notice = null">{{ notice.text }}</UiNotice>
-
     <UiNotice v-if="failure" :tone="failure.kind === 'unavailable' ? 'info' : 'danger'" data-testid="arsip-failure">{{ failure.message }}</UiNotice>
 
-    <div v-else class="scrollbar-slim overflow-x-auto rounded-lg border border-slate-200">
-      <table class="w-full min-w-[32rem] border-collapse text-left text-body2" data-testid="arsip-table">
+    <div v-else class="scrollbar-slim overflow-x-auto rounded-v5-md border border-v5-border-subtle">
+      <table class="w-full min-w-[32rem] border-collapse text-left text-[0.8125rem] leading-5" data-testid="arsip-table">
         <thead>
-          <tr class="border-b border-slate-200 font-semibold text-slate-900">
+          <tr class="border-b border-v5-border-subtle font-semibold text-v5-text">
             <th v-if="tampilTag" scope="col" class="px-4 py-2.5">Jenis</th>
             <th scope="col" class="px-4 py-2.5">Nama berkas</th>
             <th scope="col" class="px-4 py-2.5">Ukuran</th>
@@ -299,26 +296,28 @@ const colspan = computed(() => (props.tampilTag ? 5 : 4))
             <th scope="col" class="sticky right-0 bg-white px-4 py-2.5 text-right">Aksi</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-slate-200">
+        <tbody class="divide-y divide-v5-border-subtle">
           <template v-if="loading">
             <tr v-for="n in 2" :key="`s-${n}`" aria-hidden="true">
-              <td :colspan="colspan" class="px-4 py-3"><div class="h-4 w-2/3 animate-pulse rounded bg-slate-200" /></td>
+              <td :colspan="colspan" class="px-4 py-3"><div class="h-4 w-2/3 animate-pulse rounded bg-v5-disabled" /></td>
             </tr>
           </template>
           <tr v-else-if="rows.length === 0">
-            <td :colspan="colspan" class="px-4 py-8 text-center" data-testid="arsip-empty">
-              <FileSearch class="mx-auto mb-2 h-6 w-6 text-slate-300" aria-hidden="true" />
-              <p class="text-slate-600">Belum ada berkas.</p>
+            <td :colspan="colspan" class="p-0" data-testid="arsip-empty">
+              <div class="isi-kosong px-4 py-8 text-center">
+                <FileSearch class="mx-auto mb-2 h-6 w-6 text-v5-border-strong" aria-hidden="true" />
+                <p class="text-v5-text-secondary">Belum ada berkas.</p>
+              </div>
             </td>
           </tr>
           <template v-else>
             <tr v-for="row in rows" :key="row.id_attachment" :data-testid="`arsip-row-${row.id_attachment}`">
-              <td v-if="tampilTag" class="px-4 py-2.5 text-slate-800">{{ row.tag || '—' }}</td>
-              <td class="max-w-72 px-4 py-2.5 text-slate-800">
+              <td v-if="tampilTag" class="px-4 py-2.5 text-v5-text">{{ row.tag || '—' }}</td>
+              <td class="max-w-72 px-4 py-2.5 text-v5-text">
                 <UiTooltip :content="nama(row)"><span class="block truncate">{{ nama(row) }}</span></UiTooltip>
               </td>
-              <td class="px-4 py-2.5 text-slate-600">{{ ukuran(row.file_size) }}</td>
-              <td class="px-4 py-2.5 text-slate-600">{{ formatApiDateTime(row.created_at) || '—' }}</td>
+              <td class="px-4 py-2.5 text-v5-text-secondary">{{ ukuran(row.file_size) }}</td>
+              <td class="px-4 py-2.5 text-v5-text-secondary">{{ formatApiDateTime(row.created_at) || '—' }}</td>
               <td class="sticky right-0 bg-white px-4 py-2.5 text-right">
                 <RowActionsMenu
                   :actions="rowActions(row)"
@@ -339,6 +338,7 @@ const colspan = computed(() => (props.tampilTag ? 5 : 4))
       :description="deleting ? `${nama(deleting)} akan dihapus permanen.` : ''"
       confirm-label="Ya, hapus"
       danger
+      tone="destructive"
       @update:open="(v) => (deleteOpen = v)"
       @confirm="confirmDelete"
     />

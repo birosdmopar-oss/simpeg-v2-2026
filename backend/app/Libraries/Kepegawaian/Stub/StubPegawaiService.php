@@ -45,6 +45,11 @@ final class StubPegawaiService implements PegawaiServiceInterface
         throw new BelumTersediaException('pencarian pegawai');
     }
 
+    public function periodeSkp(): array
+    {
+        throw new BelumTersediaException('periode SKP periodik');
+    }
+
     public function ekspor(AuthContext $auth, array $filter, bool $lanjutan = false): array
     {
         throw new BelumTersediaException('ekspor pegawai');

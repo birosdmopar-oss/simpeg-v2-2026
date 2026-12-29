@@ -68,6 +68,25 @@ describe('SurveiLayananDialog', () => {
     expect(w.emitted('selesai')).toHaveLength(1)
   })
 
+  it.each([
+    ['404', 404, undefined],
+    ['tidak perlu dinilai', 422, 'tidak_perlu_dinilai'],
+  ])('CR-364: %s → butir dilewati, tidak macet', async (_n, status, code) => {
+    const original = Object.assign(new AxiosError('x'), { response: { data: { code } } })
+    svc.kirim.mockRejectedValue({ status, message: 'x', errors: null, isNetworkError: false, original })
+    const w = mount(SurveiLayananDialog, { props: { tagihan }, attachTo: document.body })
+    await flushPromises()
+    await isi(3, 'Uji')
+    q<HTMLButtonElement>('[data-testid="skl-simpan"]')!.click()
+    await flushPromises()
+    expect(q('[data-testid="skl-info"]')!.textContent).toContain('Info karpeg')
+    expect(q('[data-testid="skl-dilewati"]')).not.toBeNull()
+    await isi(3, 'Uji')
+    q<HTMLButtonElement>('[data-testid="skl-simpan"]')!.click()
+    await flushPromises()
+    expect(w.emitted('selesai')).toHaveLength(1)
+  })
+
   it('galat → pesan dan tetap di butir yang sama', async () => {
     svc.kirim.mockRejectedValue({ status: 500, message: 'Server sibuk', errors: null, isNetworkError: false, original: new AxiosError('x') })
     const w = mount(SurveiLayananDialog, { props: { tagihan }, attachTo: document.body })

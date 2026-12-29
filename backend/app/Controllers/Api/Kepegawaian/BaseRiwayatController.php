@@ -9,6 +9,7 @@ use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Interfaces\Kepegawaian\RiwayatServiceInterface;
 use App\Libraries\Auth\AuthContext;
+use App\Libraries\Kepegawaian\Riwayat\PenyajiKolomBerkas;
 use App\Libraries\Kepegawaian\Riwayat\RiwayatEngine;
 use CodeIgniter\HTTP\Files\UploadedFile;
 use CodeIgniter\HTTP\ResponseInterface;
@@ -29,24 +30,27 @@ abstract class BaseRiwayatController extends ApiController
 
     public function index(string $nip, string $jenis): ResponseInterface
     {
-        return $this->respondSuccess($this->service()->daftar($this->auth(), $nip, $jenis));
+        $rows = $this->service()->daftar($this->auth(), $nip, $jenis);
+        $d    = service('riwayatRegistry')->definisi($jenis);
+
+        return $this->respondSuccess($d === null ? $rows : PenyajiKolomBerkas::sajikanDaftar($d, $rows));
     }
 
     public function show(string $nip, string $jenis, string $id): ResponseInterface
     {
-        return $this->respondSuccess($this->service()->detail($this->auth(), $nip, $jenis, (int) $id));
+        return $this->respondSuccess($this->tanpaPathBerkas($jenis, $this->service()->detail($this->auth(), $nip, $jenis, (int) $id)));
     }
 
     public function create(string $nip, string $jenis): ResponseInterface
     {
         $row = $this->service()->tambah($this->auth(), $nip, $jenis, $this->payload(), $this->berkas());
 
-        return $this->respondSuccess($row, 201);
+        return $this->respondSuccess($this->tanpaPathBerkas($jenis, $row), 201);
     }
 
     public function update(string $nip, string $jenis, string $id): ResponseInterface
     {
-        return $this->respondSuccess($this->service()->ubah($this->auth(), $nip, $jenis, (int) $id, $this->payload(), $this->berkas()));
+        return $this->respondSuccess($this->tanpaPathBerkas($jenis, $this->service()->ubah($this->auth(), $nip, $jenis, (int) $id, $this->payload(), $this->berkas())));
     }
 
     public function delete(string $nip, string $jenis, string $id): ResponseInterface
@@ -75,7 +79,7 @@ abstract class BaseRiwayatController extends ApiController
         $note  = isset($data['reason_note']) ? (string) $data['reason_note'] : null;
         $versi = isset($data['versi']) ? (string) $data['versi'] : null; // CR-228: pengaman versi (opsional)
 
-        return $this->respondSuccess($this->service()->proses($this->auth(), $nip, $jenis, (int) $id, $aksi, $note, $versi));
+        return $this->respondSuccess($this->tanpaPathBerkas($jenis, $this->service()->proses($this->auth(), $nip, $jenis, (int) $id, $aksi, $note, $versi)));
     }
 
     /**
@@ -117,6 +121,20 @@ abstract class BaseRiwayatController extends ApiController
             ->removeHeader('Cache-Control')
             ->setHeader('Cache-Control', 'private, no-store')
             ->setBody($hasil['isi']);
+    }
+
+    /**
+     * CR-256: kolom berkas Definisi tidak pernah keluar sebagai path — diganti `{ada, format}` di batas keluaran.
+     *
+     * @param array<string, mixed> $row
+     *
+     * @return array<string, mixed>
+     */
+    private function tanpaPathBerkas(string $jenis, array $row): array
+    {
+        $d = service('riwayatRegistry')->definisi($jenis);
+
+        return $d === null ? $row : PenyajiKolomBerkas::sajikan($d, $row);
     }
 
     protected function service(): RiwayatServiceInterface

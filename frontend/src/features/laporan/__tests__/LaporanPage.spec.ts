@@ -15,7 +15,7 @@ import { api } from '@/lib/axios'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
 
 import { isLaporanTipe, lingkupKeQuery } from '../laporan.service'
-import type { DetailJfData, LingkupTersedia, StatistikData } from '../types'
+import { warnaSeri, type DetailJfData, type LingkupTersedia, type StatistikData } from '../types'
 import LaporanPage from '../views/LaporanPage.vue'
 
 const get = vi.mocked(api.get)
@@ -98,6 +98,7 @@ describe('LaporanPage', () => {
     expect(get).toHaveBeenCalledWith('/statistik/lingkup')
     expect(get).toHaveBeenCalledWith('/statistik/unit-kerja', { params: {} })
     expect(wrapper.text()).toContain('Formasi unit-kerja')
+    expect(wrapper.get('[data-testid="laporan-cakupan"]').text()).toBe('Hanya PNS dan PPPK yang memiliki unit kerja.')
     expect(wrapper.findAll('[data-testid^="laporan-row-"]')).toHaveLength(2)
     expect(wrapper.get('[data-testid="laporan-row-3"]').text()).toContain('1.500')
     const sub = wrapper.get('[data-testid="laporan-subtotal"]').text()
@@ -166,12 +167,12 @@ describe('LaporanPage', () => {
     expect(wrapper.text()).toContain('Komposisi per Unit Kerja Eselon I')
   })
 
-  it('CR-064 T4 + CR-212: satu format (Usia, tanpa PDF K-1) → tombol langsung "Ekspor Excel" berbahasa Indonesia, tooltip ".xlsx — isi"', async () => {
+  it('CR-064 T4 + CR-212: satu format (Usia, tanpa PDF K-1) → tombol langsung "Ekspor Excel" berbahasa Indonesia, tooltip "Excel (.xlsx): Isi"', async () => {
     const { wrapper } = await mountPage('usia')
     const tombol = wrapper.get('[data-testid="export-trigger"]')
     expect(tombol.text()).toBe('Ekspor Excel')
     expect(tombol.attributes('data-format')).toBe('xlsx')
-    expect(tombol.attributes('data-tooltip')).toBe('.xlsx — Jumlah pegawai sesuai lingkup')
+    expect(tombol.attributes('data-tooltip')).toBe('Excel (.xlsx): Jumlah pegawai sesuai lingkup')
     expect(wrapper.text()).not.toContain('Export')
     expect(document.body.textContent).not.toContain('Export')
   })
@@ -217,7 +218,8 @@ describe('LaporanPage', () => {
   it('CR-064 T12: lingkup tanpa pegawai menampilkan "Tidak ada data pada lingkup ini" tanpa diagram, donat, dan tabel 0', async () => {
     pasangApi({ kosong: true })
     const { wrapper } = await mountPage('golongan')
-    expect(wrapper.get('[data-testid="laporan-kosong"]').text()).toBe('Tidak ada data pada lingkup ini')
+    // CR-346: keadaan kosong = UiStateMessage (judul sama + deskripsi frame `3201:229089`).
+    expect(wrapper.get('[data-testid="laporan-kosong"] [data-ui="state-message"] p').text()).toBe('Tidak ada data pada lingkup ini')
     expect(wrapper.find('figure').exists()).toBe(false)
     expect(wrapper.find('svg[role="img"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="laporan-table"]').exists()).toBe(false)
@@ -322,7 +324,7 @@ describe('LaporanPage — CR-225 (11 laporan, PDF/Cetak/Unduh semua)', () => {
     await tombol.trigger('click')
     await flushPromises()
     const item = [...document.body.querySelectorAll('[data-testid="export-menu"] [role="menuitem"]')].map((e) => e.textContent?.trim())
-    expect(item).toEqual(['Excel (.xlsx) — Jumlah pegawai sesuai lingkup', 'PDF (.pdf) — Jumlah pegawai sesuai lingkup'])
+    expect(item).toEqual(['Excel (.xlsx) Jumlah pegawai sesuai lingkup', 'PDF (.pdf) Jumlah pegawai sesuai lingkup'])
   })
 
   it('PDF mengunduh statistik/{jenis}/pdf dengan lingkup aktif', async () => {
@@ -444,5 +446,149 @@ describe('LaporanPage — CR-225 R1 (lingkup terpilih, race)', () => {
     await flushPromises()
     expect(wrapper.get('[data-testid="laporan-page"] h1').text()).toBe('Detil Jabatan Fungsional')
     expect(wrapper.find('[data-testid="laporan-pohon"]').exists()).toBe(true)
+  })
+})
+
+describe('LaporanPage — loading state saat berganti sub menu (CR-287)', () => {
+  /** Respons yang bisa diselesaikan manual per tipe (promise tertunda). */
+  function tunda(tipeTunda: string) {
+    let selesai!: (v: unknown) => void
+    const janji = new Promise((r) => { selesai = r })
+    get.mockImplementation((url: string) => {
+      if (url === '/statistik/lingkup') return envelope(LINGKUP) as never
+      const jenis = url.replace('/statistik/', '')
+      if (jenis === tipeTunda) return janji.then((v) => ({ data: v, headers: {} })) as never
+      return envelope(statistik(jenis as StatistikData['jenis'])) as never
+    })
+    return (jenis: string) => selesai(statistik(jenis as StatistikData['jenis']))
+  }
+
+  it('ganti tipe: isi tipe lama hilang, skeleton tampil, teks kosong tidak tampil; setelah resolve → data tipe baru', async () => {
+    const { wrapper, router } = await mountPage('unit-kerja')
+    expect(wrapper.find('[data-testid="laporan-row-3"]').exists() || wrapper.findAll('[data-testid^="laporan-row-"]').length > 0).toBe(true)
+    expect(wrapper.text()).toContain('Formasi unit-kerja')
+
+    const selesai = tunda('golongan')
+    await router.push('/laporan/golongan')
+    await flushPromises()
+
+    expect(wrapper.findAll('[data-testid^="laporan-row-"]')).toHaveLength(0)
+    expect(wrapper.text()).not.toContain('Formasi unit-kerja')
+    expect(wrapper.find('[data-ui="content-skeleton"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="laporan-kosong"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="laporan-empty"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="laporan-page"]').attributes('aria-busy')).toBe('true')
+
+    selesai('golongan')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Formasi golongan')
+    expect(wrapper.find('[data-ui="content-skeleton"]').exists()).toBe(false)
+    expect(wrapper.findAll('[data-testid^="laporan-row-"]').length).toBeGreaterThan(0)
+  })
+
+  it('respons usang (tipe lama datang belakangan) dibuang', async () => {
+    let selesaiLama!: (v: unknown) => void
+    get.mockImplementation((url: string) => {
+      if (url === '/statistik/lingkup') return envelope(LINGKUP) as never
+      if (url === '/statistik/jabatan') return new Promise((r) => { selesaiLama = (v) => r({ data: v, headers: {} }) }) as never
+      return envelope(statistik(url.replace('/statistik/', '') as StatistikData['jenis'])) as never
+    })
+    const { wrapper, router } = await mountPage('jabatan')
+    await router.push('/laporan/golongan')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Formasi golongan')
+    selesaiLama(statistik('jabatan'))
+    await flushPromises()
+    expect(wrapper.text()).toContain('Formasi golongan')
+    expect(wrapper.text()).not.toContain('Formasi jabatan')
+  })
+
+  it('muat ulang tipe yang SAMA (ganti lingkup) mempertahankan baris lama sampai data baru tiba (CR-082)', async () => {
+    const { wrapper } = await mountPage('unit-kerja')
+    const awal = wrapper.findAll('[data-testid^="laporan-row-"]').length
+    expect(awal).toBeGreaterThan(0)
+
+    let selesai!: (v: unknown) => void
+    get.mockImplementation((url: string) => {
+      if (url === '/statistik/lingkup') return envelope(LINGKUP) as never
+      return new Promise((r) => { selesai = (v) => r({ data: v, headers: {} }) }) as never
+    })
+    const combo = wrapper.get('[data-testid="laporan-page"] [role="combobox"]')
+    await combo.trigger('click')
+    await flushPromises()
+    ;[...document.body.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.dataset.value === 'satker:31')?.click()
+    await flushPromises()
+
+    expect(wrapper.findAll('[data-testid^="laporan-row-"]')).toHaveLength(awal)
+    expect(wrapper.find('[data-ui="content-skeleton"]').exists()).toBe(false)
+    selesai(statistik('unit-kerja', { tipe: 'satker', id: 31, nama: 'Satker 31' }))
+    await flushPromises()
+    expect(wrapper.findAll('[data-testid^="laporan-row-"]').length).toBeGreaterThan(0)
+  })
+
+  it('galat tipe baru: hanya pesan galat (tanpa isi tipe lama maupun teks kosong)', async () => {
+    const { wrapper, router } = await mountPage('unit-kerja')
+    get.mockImplementation((url: string) => {
+      if (url === '/statistik/lingkup') return envelope(LINGKUP) as never
+      return Promise.reject({ status: 500, message: 'Gagal memuat.', errors: null, isNetworkError: false, original: {} }) as never
+    })
+    await router.push('/laporan/golongan')
+    await flushPromises()
+    expect(wrapper.findAll('[data-testid^="laporan-row-"]')).toHaveLength(0)
+    expect(wrapper.find('[data-testid="laporan-failure"]').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('Formasi unit-kerja')
+    expect(wrapper.find('[data-ui="content-skeleton"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="laporan-kosong"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="laporan-empty"]').exists()).toBe(false)
+  })
+})
+
+describe('CR-386 — grafik Golongan/Pendidikan dan tebal Detail JF', () => {
+  const PNS = ['I/a', 'I/b', 'I/c', 'I/d', 'II/a', 'II/b', 'II/c', 'II/d', 'III/a', 'III/b', 'III/c', 'III/d', 'IV/a', 'IV/b', 'IV/c', 'IV/d', 'IV/e']
+  const PPPK = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII']
+  const golongan = [
+    ...PNS.map((label) => ({ key: `pns_${label.toLowerCase().replace('/', '_')}`, label })),
+    ...PPPK.map((label) => ({ key: `pppk_${label.toLowerCase()}`, label })),
+    { key: 'tanpa', label: 'Tanpa data' },
+  ]
+
+  it('U-21: setiap golongan punya warna sendiri dan warnanya tidak bergantung pada posisi kolom', () => {
+    const warna = golongan.map((s, i) => warnaSeri(s, i))
+    expect(new Set(warna).size).toBe(golongan.length)
+    expect(warnaSeri({ key: 'pns_iii_a', label: 'III/a' }, 0)).toBe(warnaSeri({ key: 'pns_iii_a', label: 'III/a' }, 7))
+  })
+
+  it('U-22: "Tanpa data" Pendidikan (seri ke-9) tidak sewarna dengan SD maupun jenjang lain', () => {
+    const seri = ['SD', 'SLTP', 'SLTA', 'D.III', 'D.IV', 'S.1', 'S.2', 'S.3', 'Tanpa data'].map((label, i) => ({ key: i === 8 ? 'tanpa' : `j${i}`, label }))
+    expect(new Set(seri.map((s, i) => warnaSeri(s, i))).size).toBe(9)
+  })
+
+  it('U-21: lebar grafik mengikuti jumlah seri sehingga batang tetap punya lebar di HP; seri sedikit tetap 88px', async () => {
+    const lebar = (w: Awaited<ReturnType<typeof mountPage>>['wrapper']) => w.get('figure [style*="min-width"]').attributes('style')
+    const seri = golongan.slice(0, 18)
+    pasangApi({
+      data: (jenis) => {
+        if (jenis !== 'golongan') return undefined
+        const nilai = seri.map(() => 1)
+        return { ...statistik('golongan'), seri, subtotal: nilai, total: 18, baris: ['A', 'B', 'C', 'D'].map((label) => ({ kategori_id: label, label, nilai, total: 18 })) }
+      },
+    })
+    const { wrapper, router } = await mountPage('golongan')
+    expect(lebar(wrapper)).toContain(`min-width: ${(4 * (18 * 14 + 16)) / 16}rem`)
+    await router.push('/laporan/unit-kerja')
+    await flushPromises()
+    expect(lebar(wrapper)).toContain('min-width: 20rem')
+  })
+
+  it('U-36: Detail JF — baris kelompok tebal, baris rincian biasa', async () => {
+    const pohon: DetailJfData = {
+      jenis: 'detail-jf', judul: 'Detail JF', lingkup: { tipe: 'kementerian', id: null, nama: 'Kementerian Uji' }, kolom: ['PNS', 'PPPK', 'TOTAL'],
+      kelompok: [{ label: 'Analis', pns: 1, pppk: 0, total: 1, jabatan: [{ label: 'Analis Muda', pns: 1, pppk: 0, total: 1 }] }],
+      grand_total: { pns: 1, pppk: 0, total: 1 }, periode: '2026-12-25', cache: { hit: false, ttl: 900 },
+    }
+    pasangApi({ data: (jenis) => (jenis === 'detail-jf' ? pohon : undefined) })
+    const { wrapper } = await mountPage('detail-jf')
+    expect(wrapper.get('[data-testid="laporan-kelompok-0"]').classes()).toContain('font-semibold')
+    expect(wrapper.get('[data-testid="laporan-jabatan-0-0"]').classes()).not.toContain('font-semibold')
   })
 })

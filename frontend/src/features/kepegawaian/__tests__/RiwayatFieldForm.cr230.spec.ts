@@ -14,7 +14,7 @@ const FIELDS: FieldDef[] = [
   { name: 'jenis_kelamin', label: 'Jenis Kelamin', type: 'select', required: true, kontrol: 'radio', options: [{ value: '1', label: 'Laki-laki' }, { value: '2', label: 'Perempuan' }] },
   { name: 'npwp', label: 'NPWP', type: 'text' },
 ]
-const LAMPIRAN: LampiranDef[] = [{ id_riwayat: 0, label: 'Foto', ekstensi: ['jpg'], batas_mb: 1, wajib: false } as LampiranDef]
+const LAMPIRAN: LampiranDef[] = [{ id_riwayat: 0, label: 'Foto', ekstensi: ['jpg'], wajib: false } as LampiranDef]
 
 afterEach(() => {
   document.body.innerHTML = ''

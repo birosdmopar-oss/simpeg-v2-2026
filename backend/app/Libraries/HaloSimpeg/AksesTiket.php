@@ -27,9 +27,9 @@ final class AksesTiket
 {
     public const PESAN_404 = 'Data percakapan tidak ditemukan.';
 
-    public const PESAN_DITUTUP = 'Percakapan ini telah di tutup oleh admin. Silahkan tambah pertanyaan baru untuk memulai percakapan baru.';
+    public const PESAN_DITUTUP = 'Percakapan ini telah di tutup oleh admin. Silakan tambah pertanyaan baru untuk memulai percakapan baru.';
 
-    public const PESAN_TANPA_BALASAN = 'Percakapan ini tidak memerlukan balasan. Silahkan tambah pertanyaan baru untuk memulai percakapan baru.';
+    public const PESAN_TANPA_BALASAN = 'Percakapan ini tidak memerlukan balasan. Silakan tambah pertanyaan baru untuk memulai percakapan baru.';
 
     public const PESAN_SUDAH_DITUTUP = 'Percakapan ini telah ditutup sebelumnya.';
 

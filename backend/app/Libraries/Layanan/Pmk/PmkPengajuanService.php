@@ -14,12 +14,13 @@ use App\Libraries\Kepegawaian\Riwayat\AturanLampiran;
 use App\Libraries\Layanan\NamaPemroses;
 use App\Libraries\Layanan\Studi\RentangTanggal;
 use App\Libraries\ListQuery;
+use CodeIgniter\Database\BaseBuilder;
 use CodeIgniter\HTTP\Files\UploadedFile;
 use InvalidArgumentException;
 
 /**
  * Pengajuan PMK C-09 (PRD Fase 4 §5.4, §6.9.1): daftar `mode=saya|pic|admin`, opsi (`tmt_cpns`, `tgl_awal_maks`),
- * kalkulator `hitung-mker`, detail, tambah (role 2 PNS diri sendiri; role 1 `nip` PNS; role 3 → 403), ubah, hapus fisik +
+ * kalkulator `hitung-mker`, detail, tambah (role 2 PNS diri sendiri; role 1 `nip` PNS), ubah, hapus fisik +
  * audit + berkas. Isian `jenis_pmk`, `instansi`, `tgl_awal`, `tgl_akhir`, `mker_th`/`mker_bl` **dari klien** [K D19/P-4];
  * empat berkas kolom [K] (`file_kontrak`, `file_paklaring`, `file_surat_phk`, `file_slip_gaji`) wajib saat tambah, saat ubah
  * wajib bila kolom kosong; 2 MB, `jpg jpeg png gif pdf` [K P-6]; disimpan lewat KolomBerkas (pola transBegin §7.4).
@@ -31,7 +32,6 @@ class PmkPengajuanService extends DasarPmkService
 
     public const PER_PAGE_MAX = 100;
 
-    public const BATAS_MB = 2;
 
     public const EKSTENSI = ['jpg', 'jpeg', 'png', 'gif', 'pdf'];
 
@@ -45,7 +45,7 @@ class PmkPengajuanService extends DasarPmkService
         $query   = ListQuery::from($filter, ['mode', 'status', 'search', 'page', 'per_page']);
         $page    = $query->page();
         $perPage = $query->perPage(self::PER_PAGE_DEFAULT, self::PER_PAGE_MAX);
-        $admin   = in_array($auth->role(), [Role::SUPER_ADMIN, Role::ADMIN_SATKER], true);
+        $admin   = $auth->role() === Role::SUPER_ADMIN;
         $mode    = $query->filled('mode') ? $query->string('mode') : ($admin ? 'admin' : 'saya');
         $isPic   = $this->adalahPic($auth);
 
@@ -60,8 +60,8 @@ class PmkPengajuanService extends DasarPmkService
         match ($mode) {
             'saya' => $builder->where("{$t}.nip", (string) $auth->nip() !== '' ? (string) $auth->nip() : '__tanpa_nip__'),
             // Antrean PIC = status 0 dan 3, tanpa batas unit [K P-19].
-            'pic'   => $isPic ? $builder->whereIn("{$t}.status", [StatusPmk::PENGAJUAN, StatusPmk::PROSES]) : throw new ForbiddenException('Anda bukan PIC peninjauan masa kerja aktif.'),
-            default => $admin ? ($auth->role() === Role::ADMIN_SATKER ? $this->scope()->terapkanKeQuery($builder, $auth, "{$t}.nip") : null) : throw new ForbiddenException('Mode admin hanya untuk Super Admin dan Admin Satker.'),
+            'pic'   => $isPic ? $this->terapkanAntreanPic($builder) : throw new ForbiddenException('Anda bukan PIC peninjauan masa kerja aktif.'),
+            default => $admin ? null : throw new ForbiddenException('Mode admin hanya untuk Super Admin.'),
         };
 
         if ($query->filled('status')) {
@@ -95,6 +95,28 @@ class PmkPengajuanService extends DasarPmkService
     }
 
     /**
+     * CR-311: jumlah antrean PIC (badge Butuh Approval) — sama dengan `total` {@see daftar()} `mode=pic` tanpa filter, hanya
+     * COUNT (tanpa join pegawai: LEFT JOIN tidak mengubah jumlah baris); bukan PIC aktif = 0 (daftar mode pic = 403).
+     */
+    public function jumlahAntreanPic(AuthContext $auth): int
+    {
+        if (! $this->adalahPic($auth)) {
+            return 0;
+        }
+
+        $b = $this->koneksi()->table($this->tabel());
+        $this->terapkanAntreanPic($b);
+
+        return $b->countAllResults();
+    }
+
+    /** Antrean PIC = status 0 dan 3, tanpa batas unit [K P-19] (satu sumber untuk daftar & badge). */
+    private function terapkanAntreanPic(BaseBuilder $b): BaseBuilder
+    {
+        return $b->whereIn($this->tabel() . '.status', [StatusPmk::PENGAJUAN, StatusPmk::PROSES]);
+    }
+
+    /**
      * @return array{jenis_pmk: list<string>, pegawai: array<string, mixed>|null, tmt_cpns: ?string, tgl_awal_maks: ?string, berkas: array<string, string>, can_create: bool, adalah_pic: bool}
      */
     public function opsi(AuthContext $auth, ?string $nip): array
@@ -114,7 +136,8 @@ class PmkPengajuanService extends DasarPmkService
             'tmt_cpns'      => $tmt,
             'tgl_awal_maks' => $tmt !== null ? RentangTanggal::tambahHari($tmt, -1) : null,
             'berkas'        => self::BERKAS,
-            'can_create'    => $this->bolehMengajukan($auth),
+            // CR-389 (U-54): pegawai bukan PNS ditolak saat dipilih, bukan baru saat disimpan.
+            'can_create' => $this->bolehMengajukan($auth) && ($target === null || $this->pns($target)),
             // Penanda tampilan (FE menyembunyikan tab Perlu Persetujuan); hak proses tetap ditegakkan service.
             'adalah_pic' => $this->adalahPic($auth),
         ];
@@ -209,14 +232,16 @@ class PmkPengajuanService extends DasarPmkService
      */
     public function ubah(AuthContext $auth, int $id, array $data, array $berkas): array
     {
-        $awal = $this->barisTerlihat($auth, $id);
-        $this->pelakuTulis($auth, $awal) ?? $this->terlarang();
+        $awal   = $this->barisTerlihat($auth, $id);
+        $pelaku = $this->pelakuTulis($auth, $awal) ?? $this->terlarang();
+        $this->tolakBila($this->galatUbah($pelaku, $awal));
 
         $nip = (string) $awal['nip'];
 
         $this->transaksi(function () use ($auth, $id, $nip, $data, $berkas): void {
-            $row = $this->kunciBaris($nip, $id);
-            $this->pelakuTulis($auth, $row) ?? $this->terlarang();
+            $row    = $this->kunciBaris($nip, $id);
+            $pelaku = $this->pelakuTulis($auth, $row) ?? $this->terlarang();
+            $this->tolakBila($this->galatUbah($pelaku, $row));
 
             $param = $this->validasi($nip, $data, $berkas, $row);
             $this->periksaBentrok($nip, (string) $param['tgl_awal'], (string) $param['tgl_akhir'], $id);
@@ -300,22 +325,14 @@ class PmkPengajuanService extends DasarPmkService
 
     protected function aturanBerkas(int $kode = 0, array $ekstensi = self::EKSTENSI): AturanLampiran
     {
-        return new AturanLampiran($kode, true, self::BATAS_MB, $ekstensi);
+        return AturanLampiran::global($kode, true, $ekstensi);
     }
 
     /**
-     * NIP pengaju: role 1 `nip` isian (PNS); role 2 diri sendiri (harus PNS); role 3 → 403 (lihat saja).
+     * NIP pengaju: role 1 `nip` isian (PNS); role 2 diri sendiri (harus PNS); role lain → null.
      */
     private function nipPengaju(AuthContext $auth, ?string $nip, bool $wajib): ?string
     {
-        if ($auth->role() === Role::ADMIN_SATKER) {
-            if ($wajib) {
-                throw new ForbiddenException('Admin Satker hanya dapat melihat pengajuan PMK.');
-            }
-
-            return $nip !== null && $this->scope()->bolehLihat($auth, $nip) ? $nip : null;
-        }
-
         if ($auth->role() === Role::SUPER_ADMIN) {
             if ($nip === null || $nip === '') {
                 if ($wajib) {
@@ -345,6 +362,11 @@ class PmkPengajuanService extends DasarPmkService
         }
 
         return $nip;
+    }
+
+    private function pns(string $nip): bool
+    {
+        return (int) ($this->pegawai($nip)['id_jenis_pegawai'] ?? 0) === self::JENIS_PEGAWAI_PNS;
     }
 
     private function tmtCpns(string $nip): ?string

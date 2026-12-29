@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Daftar Tugas Belajar / Izin Belajar (berparameter `jenis`; PRD Fase 4 §6.7–6.8). Tab Saya (pegawai/PTT/PPPK), Perlu
+ * Daftar Tugas Belajar / Izin Belajar (berparameter `jenis`; PRD Fase 4 §6.7–6.8). Tab Saya (pegawai/PPPK), Perlu
  * Persetujuan (hanya bila server memberi `adalah_pic` = true), dan Monitoring (role 1/3). Tombol Ajukan hanya bila
  * `can_create` dari respons daftar. Item ⋮ dari `aksi {}` server; Hapus lewat ConfirmDialog. Halaman daftar ber-tabel
  * memakai pola gulir CR-069/CR-070.
@@ -20,7 +20,7 @@ import { describeApiError } from '@/features/kepegawaian/services/apiErrors'
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { tipeStateGalat, UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiSelect, UiStateMessage, UiTableToolbar, UiTabs } from '@/shared/ui'
+import { tipeStateGalat, UiButton, UiCard, UiPagination, UiSearchInput, UiSelect, UiStateMessage, UiTableToolbar, UiTabs, useToast } from '@/shared/ui'
 import type { SelectOption, StateMessageType, TabItem } from '@/shared/ui'
 
 import StudiFormDialog from '../components/StudiFormDialog.vue'
@@ -30,6 +30,8 @@ import StudiTable from '../components/StudiTable.vue'
 import { STUDI_CONFIG } from '../studiConfig'
 import { ibService, tbService, type ModeStudi, type StudiItem, type StudiJenis, type StudiListResponse, type StudiOpsi, type StudiService } from '../services/studi.service'
 
+const toast = useToast()
+
 const props = defineProps<{ jenis: StudiJenis }>()
 
 const cfg = STUDI_CONFIG[props.jenis]
@@ -38,20 +40,19 @@ const router = useRouter()
 const auth = useAuthStore()
 const PER_PAGE = 20
 
-const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Layanan' }, { label: cfg.judul }]
-const admin = computed(() => auth.role === Role.SUPER_ADMIN || auth.role === Role.ADMIN_SATKER)
-const pegawai = computed(() => auth.role === Role.PEGAWAI || auth.role === Role.PTT || auth.role === Role.PPPK)
+const crumbs = [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Layanan' }, { label: cfg.judul }]
+const admin = computed(() => auth.role === Role.SUPER_ADMIN)
+const pegawai = computed(() => auth.role === Role.PEGAWAI || auth.role === Role.PPPK)
 
 const opsi = ref<StudiOpsi | null>(null)
 const tab = ref<ModeStudi>(admin.value ? 'admin' : 'saya')
 const search = ref('')
 const page = ref(1)
 const hasil = ref<StudiListResponse | null>(null)
-const memuat = ref(false)
-const failure = ref<string | null>(null)
-/** Galat memuat daftar (state V5 di area tabel); `failure` untuk galat aksi baris. */
+/** CR-267 (4A): awal = memuat — tab bergantung opsi, jadi skeleton tampil selama opsi lalu daftar dimuat (bukan teks kosong). */
+const memuat = ref(true)
+/** Galat memuat daftar (state V5 di area tabel). Galat aksi baris (hapus/unduh surat) tampil sebagai toast, bukan state ini. */
 const galat = ref<{ tipe: StateMessageType; pesan: string } | null>(null)
-const notice = ref('')
 const status = ref('')
 const jumlahPic = ref<number | null>(null)
 
@@ -70,18 +71,25 @@ const tabItems = computed<TabItem[]>(() => {
   return out
 })
 
+/** CR-363: hanya permintaan terbaru yang boleh menulis hasil, galat, dan tanda memuat. */
+let token = 0
+
 async function muat(): Promise<void> {
+  const saya = ++token
   memuat.value = true
   galat.value = null
   try {
-    hasil.value = await service.list({ mode: tab.value, search: search.value, page: page.value, per_page: PER_PAGE, ...(tab.value === 'admin' && status.value !== '' ? { status: status.value } : {}) })
+    const r = await service.list({ mode: tab.value, search: search.value, page: page.value, per_page: PER_PAGE, ...(tab.value === 'admin' && status.value !== '' ? { status: status.value } : {}) })
+    if (saya !== token) return
+    hasil.value = r
     // CR-251 R1 F-1: angka tab hanya dari daftar tanpa pencarian (pola CutiPage).
-    if (tab.value === 'pic' && search.value.trim() === '') jumlahPic.value = hasil.value.total
+    if (tab.value === 'pic' && search.value.trim() === '') jumlahPic.value = r.total
   } catch (err) {
+    if (saya !== token) return
     hasil.value = null
     galat.value = { tipe: tipeStateGalat(err), pesan: describeApiError(err).message }
   } finally {
-    memuat.value = false
+    if (saya === token) memuat.value = false
   }
 }
 
@@ -130,14 +138,11 @@ const hapus = ref<{ open: boolean; row: StudiItem | null; loading: boolean }>({ 
 const perpan = ref<{ open: boolean; row: StudiItem | null }>({ open: false, row: null })
 
 function tambah(): void {
-  notice.value = ''
   formRow.value = null
   formOpen.value = true
 }
 
 async function onAksi(row: StudiItem, key: string): Promise<void> {
-  notice.value = ''
-  failure.value = null
   if (key === 'edit') {
     formRow.value = row
     formOpen.value = true
@@ -151,7 +156,7 @@ async function onAksi(row: StudiItem, key: string): Promise<void> {
     try {
       simpanBerkas(await service.surat(row.id, `${cfg.jenis}-surat-${row.nip}`))
     } catch (err) {
-      failure.value = describeApiError(err).message
+      toast.error(describeApiError(err).message)
     }
   } else if (key === 'hapus') {
     hapus.value = { open: true, row, loading: false }
@@ -159,7 +164,7 @@ async function onAksi(row: StudiItem, key: string): Promise<void> {
 }
 
 function onSelesai(pesan: string): void {
-  notice.value = pesan
+  toast.success(pesan)
   void muat()
   if (tab.value !== 'pic') void muatJumlahPic()
 }
@@ -170,9 +175,9 @@ async function konfirmasiHapus(): Promise<void> {
   hapus.value.loading = true
   try {
     await service.hapus(row.id)
-    notice.value = `${cfg.judul} ${row.nama ?? row.nip} dihapus.`
+    toast.success(`${cfg.judul} ${row.nama ?? row.nip} dihapus.`)
   } catch (err) {
-    failure.value = describeApiError(err).message
+    toast.error(describeApiError(err).message)
   } finally {
     hapus.value = { open: false, row: null, loading: false }
     void muat()
@@ -222,11 +227,6 @@ const kosongPesan = computed(() => (tab.value === 'pic' ? `Tidak ada ${cfg.judul
             <UiSearchInput v-model="search" placeholder="Cari NIP / nama" :label="`Cari ${cfg.judul}`" class="w-full sm:w-[17.5rem]" :data-testid="`${cfg.testid}-search`" />
           </template>
         </UiTableToolbar>
-
-        <div v-if="notice || failure" class="shrink-0 space-y-2 px-5 pt-3">
-          <UiNotice v-if="notice" appearance="v5" tone="success" :data-testid="`${cfg.testid}-notice`">{{ notice }}</UiNotice>
-          <UiNotice v-if="failure" appearance="v5" tone="danger" :data-testid="`${cfg.testid}-failure`">{{ failure }}</UiNotice>
-        </div>
 
         <div v-if="galat" class="p-5" :data-testid="`${cfg.testid}-galat`" :data-state="galat.tipe">
           <UiStateMessage :type="galat.tipe" :title="galat.pesan" compact>

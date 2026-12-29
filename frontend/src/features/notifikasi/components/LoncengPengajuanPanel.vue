@@ -15,6 +15,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { isApiError } from '@/lib/axios'
+import { CheckCheck } from 'lucide-vue-next'
 import { UiBadge, UiButton, UiSkeleton, UiStateMessage, tipeStateGalat, useToast, type StateMessageType } from '@/shared/ui'
 
 import { useRingkasanNotifikasi } from '../composables/useRingkasanNotifikasi'
@@ -81,15 +82,10 @@ function lihatSemua(): void {
   <div class="flex min-h-0 flex-col" data-testid="lonceng-panel">
     <div class="flex items-center justify-between gap-3 pb-3">
       <p id="lonceng-panel-judul" class="text-[1.0625rem] font-semibold leading-6 text-v5-text">Notifikasi</p>
-      <button
-        type="button"
-        class="rounded-full px-2 py-1 text-[0.875rem] font-medium text-brand-primary transition hover:bg-brand-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary disabled:cursor-not-allowed disabled:text-v5-text-muted disabled:hover:bg-transparent"
-        :disabled="!adaBelum || menandai"
-        data-testid="lonceng-baca-semua"
-        @click="tandaiSemua"
-      >
+      <UiButton variant="primary" appearance="ghost" size="sm" :disabled="!adaBelum || menandai" data-testid="lonceng-baca-semua" @click="tandaiSemua">
+        <template #icon-left><CheckCheck class="h-4 w-4" aria-hidden="true" /></template>
         Tandai semua dibaca
-      </button>
+      </UiButton>
     </div>
 
     <div v-if="items === null && !galat" class="flex flex-col gap-3 py-2" data-testid="lonceng-loading" aria-busy="true">
@@ -109,7 +105,7 @@ function lihatSemua(): void {
       <li v-for="item in items ?? []" :key="item.id">
         <button
           type="button"
-          class="flex w-full flex-col gap-1 rounded-v5-md px-1 py-3 text-left transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
+          class="flex w-full flex-col gap-1 rounded-v5-md px-1 py-3 text-left transition hover:bg-[rgb(29_29_31/0.05)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary"
           :data-testid="`lonceng-item-${item.id.replace(':', '-')}`"
           :data-dibaca="item.dibaca === null ? undefined : String(item.dibaca)"
           :disabled="!pathAman(item.url_fe)"

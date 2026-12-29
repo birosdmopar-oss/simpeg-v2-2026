@@ -176,7 +176,7 @@ describe('ResetPasswordView', () => {
     const wrapper = await mountAt('/reset-password')
 
     await fillAndSubmit(wrapper)
-    await vi.waitFor(() => expect(wrapper.text()).toContain('Token reset wajib diisi.'))
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Kode reset wajib diisi.'))
     expect(authService.resetPassword).not.toHaveBeenCalled()
 
     await wrapper.get('input[name="token"]').setValue('  manual456  ')

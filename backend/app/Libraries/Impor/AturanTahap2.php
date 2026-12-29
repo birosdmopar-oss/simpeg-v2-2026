@@ -105,6 +105,23 @@ final class AturanTahap2
     }
 
     /**
+     * INFO CR-391 (P-P): email yang dipakai lebih dari satu akun (tanpa akun terhapus, collation kolom — aturan
+     * `PenggunaModel::emailTaken()`). Akun tetap diimpor apa adanya; hanya jumlah yang dilaporkan, bukan alamatnya.
+     *
+     * @return array<string, int>
+     */
+    public static function emailBentrok(BaseConnection $tujuan): array
+    {
+        $p     = $tujuan->prefixTable('pengguna');
+        $ganda = "SELECT email FROM `{$p}` WHERE deleted_at IS NULL AND TRIM(COALESCE(email, '')) <> '' GROUP BY email HAVING COUNT(*) > 1";
+
+        return array_filter([
+            'INFO email dipakai lebih dari satu akun' => self::hitung($tujuan, "SELECT COUNT(*) AS n FROM ({$ganda}) g"),
+            'INFO akun dengan email bentrok'          => self::hitung($tujuan, "SELECT COUNT(*) AS n FROM `{$p}` a JOIN ({$ganda}) g ON g.email = a.email WHERE a.deleted_at IS NULL"),
+        ]);
+    }
+
+    /**
      * T8 — `must_change_password` (K-M1/K-M2): role 1 selalu; role 2/6 bila hash legacy = md5(NIP), padanan popup
      * paksa ganti legacy (`MY_Controller.php:209-238`). Hanya hash yang dibandingkan.
      *

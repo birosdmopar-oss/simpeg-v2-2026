@@ -43,9 +43,9 @@ final class IbCrudTest extends DatabaseTestCase
         parent::tearDown();
     }
 
-    public function testPppkMengajukanDenganTigaBerkasStatus0(): void
+    public function testPnsMengajukanDenganTigaBerkasStatus0(): void
     {
-        [$nip, $auth] = $this->aktorStudi(Role::PPPK, ['id_jenis_pegawai' => 6]);
+        [$nip, $auth] = $this->aktorStudi(Role::PEGAWAI);
 
         $ib = (new IbService())->tambah($auth, $this->isianStudi(), $this->berkasSemuaSlot(self::IB));
 
@@ -67,17 +67,52 @@ final class IbCrudTest extends DatabaseTestCase
         $this->assertSame([$nip, 0], [$ib['nip'], (int) $ib['status']], 'input admin berfungsi dengan berkas (IB-01)');
     }
 
-    public function testRole3DalamLingkupSaja(): void
+    /** CR-404 (putusan Horii 28-12): hanya PNS; Admin Satker dan PPPK tidak mengajukan. */
+    public function testHanyaPnsYangDapatMengajukan(): void
     {
-        $idSatker  = $this->buatSatker();
-        [, $admin] = $this->aktorStudi(Role::ADMIN_SATKER, [], $idSatker);
-        [$dalam]   = $this->aktorStudi(Role::PPPK, ['id_jenis_pegawai' => 6], $idSatker);
-        [$luar]    = $this->aktorStudi(Role::PPPK, ['id_jenis_pegawai' => 6], $this->buatSatker());
+        $idSatker     = $this->buatSatker();
+        [, $admin]    = $this->aktorStudi(Role::ADMIN_SATKER, [], $idSatker);
+        [$pns]        = $this->aktorStudi(Role::PEGAWAI, [], $idSatker);
+        [$pppk, $a7]  = $this->aktorStudi(Role::PPPK, ['id_jenis_pegawai' => 6]);
+        [, $bukanPns] = $this->aktorStudi(Role::PEGAWAI, ['id_jenis_pegawai' => 6]);
+        [, $su]       = $this->aktorStudi(Role::SUPER_ADMIN);
+        $svc          = new IbService();
 
-        $this->assertSame($dalam, (new IbService())->tambah($admin, $this->isianStudi(['nip' => $dalam]), $this->berkasSemuaSlot(self::IB))['nip']);
+        foreach ([$su, $bukanPns] as $auth) {
+            $this->assertSame(['nip'], $this->kunci(fn () => $svc->tambah($auth, $this->isianStudi(['nip' => $pppk]), $this->berkasSemuaSlot(self::IB))));
+        }
 
-        $this->expectException(ForbiddenException::class);
-        (new IbService())->tambah($admin, $this->isianStudi(['nip' => $luar]), $this->berkasSemuaSlot(self::IB));
+        foreach ([$admin, $a7] as $auth) {
+            $this->assertFalse($svc->bolehMengajukan($auth));
+
+            try {
+                $svc->tambah($auth, $this->isianStudi(['nip' => $pns]), $this->berkasSemuaSlot(self::IB));
+                $this->fail('Seharusnya 403');
+            } catch (ForbiddenException) {
+            }
+        }
+
+        $this->assertSame(0, $this->db->table('riwayat_ib')->countAllResults());
+    }
+
+    /** CR-404: pengajuan lama PPPK tetap terbaca oleh pemiliknya. */
+    public function testPengajuanLamaPppkTetapTerlihat(): void
+    {
+        [$nip, $auth] = $this->aktorStudi(Role::PEGAWAI);
+        $id           = (int) (new IbService())->tambah($auth, $this->isianStudi(), $this->berkasSemuaSlot(self::IB))['id_riwayat_ib'];
+        [$pppk, $a7]  = $this->aktorStudi(Role::PPPK, ['id_jenis_pegawai' => 6]);
+        $this->db->table('riwayat_ib')->where('id_riwayat_ib', $id)->update(['nip' => $pppk]);
+
+        $daftar = (new IbService())->daftar($a7, []);
+        $this->assertSame([1, false], [$daftar['total'], $daftar['can_create']]);
+        $this->assertSame($pppk, (new IbService())->detail($a7, $id)['nip']);
+
+        // Super Admin tetap bisa membuka form ubah pengajuan lama itu, tetapi tidak membuat yang baru untuk non-PNS.
+        [, $su] = $this->aktorStudi(Role::SUPER_ADMIN);
+        $opsi   = (new IbService())->opsi($su, $pppk);
+        $this->assertSame([$pppk, false], [$opsi['pegawai']['nip'], $opsi['can_create']]);
+        $this->assertTrue((new IbService())->opsi($su, $nip)['can_create']);
+        $this->assertNotSame($nip, $pppk);
     }
 
     public function testSlotIbTanpaFile3DanSlotImporLolos(): void
@@ -118,7 +153,7 @@ final class IbCrudTest extends DatabaseTestCase
 
     public function testHapusMenghapusBerkas(): void
     {
-        [, $auth] = $this->aktorStudi(Role::PPPK, ['id_jenis_pegawai' => 6]);
+        [, $auth] = $this->aktorStudi(Role::PEGAWAI);
         $id       = (int) (new IbService())->tambah($auth, $this->isianStudi(), $this->berkasSemuaSlot(self::IB))['id_riwayat_ib'];
 
         (new IbService())->hapus($auth, $id);

@@ -143,3 +143,48 @@ describe('StudiListPage — Tugas Belajar', () => {
     expect(menu.map((m) => m.key)).toEqual(['edit', 'detail'])
   })
 })
+
+describe('StudiListPage — kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  type OpsiRes = Awaited<ReturnType<typeof tbService.opsi>>
+  type ListRes = Awaited<ReturnType<typeof tbService.list>>
+  const OPSI = { jenjang_pendidikan: [], up: 'Pusat', pegawai: null, slot_berkas: [], berkas_wajib: true, can_create: true, adalah_pic: false } as unknown as OpsiRes
+
+  async function mountTanpaTunggu() {
+    loginAs(Role.PEGAWAI as never)
+    const router = createShellRouter()
+    router.addRoute({ path: '/layanan/tb', name: 'layanan-tb', component: TbPage })
+    router.addRoute({ path: '/layanan/tb/:id', name: 'layanan-tb-detail', component: { render: () => null } })
+    router.addRoute({ path: '/layanan/cuti', name: 'layanan-cuti', component: { render: () => null } })
+    await router.push('/layanan/tb')
+    await router.isReady()
+    return mount(StudiListPage, { props: { jenis: 'tb' }, global: { plugins: [router] }, attachTo: document.body })
+  }
+
+  it('render pertama, selama opsi lalu daftar tertunda: skeleton, bukan teks kosong', async () => {
+    let opsiSelesai!: (v: OpsiRes) => void
+    let selesai!: (v: ListRes) => void
+    svc.opsi.mockReturnValue(new Promise((r) => (opsiSelesai = r)))
+    svc.list.mockReturnValue(new Promise((r) => (selesai = r)))
+    const w = await mountTanpaTunggu()
+
+    expect(w.find('[data-testid="tb-kosong"]').exists()).toBe(false)
+    await flushPromises()
+    expect(w.find('[data-testid="tb-kosong"]').exists()).toBe(false)
+    opsiSelesai(OPSI)
+    await flushPromises()
+    expect(w.find('[data-testid="tb-kosong"]').exists()).toBe(false)
+
+    selesai({ items: [], total: 0, page: 1, per_page: 20, mode: 'saya', can_create: true, can_process: false } as ListRes)
+    await flushPromises()
+    expect(w.find('[data-testid="tb-kosong"]').exists()).toBe(true)
+  })
+
+  it('galat muat: hanya pesan galat, tanpa teks kosong', async () => {
+    svc.opsi.mockResolvedValue(OPSI)
+    svc.list.mockRejectedValue(new Error('x'))
+    const w = await mountTanpaTunggu()
+    await flushPromises()
+    expect(w.find('[data-testid="tb-galat"]').exists()).toBe(true)
+    expect(w.find('[data-testid="tb-kosong"]').exists()).toBe(false)
+  })
+})

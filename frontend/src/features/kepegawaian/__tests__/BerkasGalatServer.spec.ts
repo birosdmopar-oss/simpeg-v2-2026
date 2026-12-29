@@ -34,8 +34,8 @@ async function pilihBerkas(container: string, file: File): Promise<void> {
 }
 
 const lampiran: LampiranDef[] = [
-  { id_riwayat: 14, label: 'Ijazah', wajib: true, batas_mb: 5, ekstensi: ['pdf'] },
-  { id_riwayat: 15, label: 'Transkrip', wajib: false, batas_mb: 5, ekstensi: ['pdf'] },
+  { id_riwayat: 14, label: 'Ijazah', wajib: true, ekstensi: ['pdf'] },
+  { id_riwayat: 15, label: 'Transkrip', wajib: false, ekstensi: ['pdf'] },
 ]
 const berkasKolom: BerkasKolomDef[] = [
   { kolom: 'file_1', label: 'SK CPNS', wajib: false },
@@ -106,7 +106,6 @@ describe('UsulanFormDialog — galat server berkas hilang saat berkas diganti (Q
       { kolom: 'file_1', label: 'SK CPNS', wajib: false },
       { kolom: 'file_2', label: 'Foto', wajib: false },
     ],
-    batas_mb: 5,
     ekstensi: ['pdf'],
   }
 

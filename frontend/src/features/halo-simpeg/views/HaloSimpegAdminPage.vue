@@ -12,7 +12,7 @@ import MasterHaloView from './admin/MasterHaloView.vue'
 
 const props = defineProps<{ bagian: BagianAdminHalo }>()
 
-const crumbs = computed<Crumb[]>(() => [{ label: 'Home', to: { name: 'home' } }, { label: 'Halo Simpeg' }, { label: BAGIAN_ADMIN_HALO[props.bagian] }])
+const crumbs = computed<Crumb[]>(() => [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Halo Simpeg' }, { label: BAGIAN_ADMIN_HALO[props.bagian] }])
 </script>
 
 <template>

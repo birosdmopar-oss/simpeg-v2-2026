@@ -97,6 +97,9 @@ class MasterService
 
     private BaseConnection $db;
 
+    /** CR-326: master yang dibaca bagan Struktur (`StrukturService::susunPohon`). */
+    private const TABEL_STRUKTUR = ['unit', 'satker', 'jabatan', 'periode_struktur_jabatan', 'jabatan_koordinasi', 'struktur_jabatan'];
+
     public function __construct(
         private MasterRegistry $registry,
         private CacheService $cache,
@@ -187,6 +190,8 @@ class MasterService
         /** @var list<array<string, mixed>> $rows */
         $rows = $builder
             ->orderBy($def->nameField, 'ASC')
+            // CR-365: nama boleh sama; tanpa kode sebagai penentu akhir, baris bisa terulang atau terlewat antar-halaman.
+            ->orderBy($def->primaryKey, 'ASC')
             ->limit($perPage, ($page - 1) * $perPage)
             ->get()
             ->getResultArray();
@@ -257,16 +262,27 @@ class MasterService
                 $builder->where($column, $value);
             }
 
-            foreach ($def->orderScope as $column) {
-                $builder->orderBy($column, 'ASC');
-            }
+            if ($def->optionsOrder !== []) {
+                // Urutan khusus dropdown (CR-300): mengikuti legacy, mis. jabatan urut id; PK jadi penentu akhir.
+                foreach ($def->optionsOrder as $column) {
+                    $builder->orderBy($column, 'ASC');
+                }
 
-            if ($def->hasOrder) {
-                $builder->orderBy(MasterDefinition::ORDER_FIELD, 'ASC');
+                $builder->orderBy($def->primaryKey, 'ASC');
+            } else {
+                foreach ($def->orderScope as $column) {
+                    $builder->orderBy($column, 'ASC');
+                }
+
+                if ($def->hasOrder) {
+                    $builder->orderBy(MasterDefinition::ORDER_FIELD, 'ASC');
+                }
+
+                $builder->orderBy($def->nameField, 'ASC');
             }
 
             /** @var list<array<string, mixed>> $rows */
-            $rows = $builder->orderBy($def->nameField, 'ASC')->get()->getResultArray();
+            $rows = $builder->get()->getResultArray();
 
             return array_map(static function (array $row) use ($def): array {
                 $opsi = [
@@ -1517,6 +1533,8 @@ class MasterService
 
         // Definisi ber-optionsExtra memakai kunci sendiri agar cache lama (tanpa `extra`) tidak terbaca (MAKE-018).
         $versi = $def->optionsExtra !== [] ? 'x1_' : '';
+        // Urutan khusus (CR-300) memakai kunci sendiri agar cache urutan abjad lama tidak terbaca setelah deploy.
+        $versi .= $def->optionsOrder !== [] ? 'o1_' : '';
 
         return "master_opt_{$def->key}_{$versi}{$suffix}";
     }
@@ -1528,6 +1546,19 @@ class MasterService
     private function invalidate(MasterDefinition $def): void
     {
         $this->cache->invalidateMatching("master_opt_{$def->key}_*");
+
+        // CR-326: bagan Struktur membaca nama/urutan unit, satker, jabatan, dan periode struktur → dibuang sesudah commit.
+        if (in_array($def->table, self::TABEL_STRUKTUR, true)) {
+            \App\Libraries\Dashboard\InvalidasiCacheDomain::tandai($this->db, \App\Libraries\Dashboard\InvalidasiCacheDomain::STRUKTUR);
+        }
+
+        // CR-327: populasi s_stat membaca master pangkat/jabatan/jenjang_pendidikan.
+        \App\Libraries\Integrasi\CacheIntegrasi::dariPerubahan($this->db, $def->table, null, null);
+
+        // CR-329 R1: Dokumen (Pensiun) dan pengingat Beranda membaca `jabatan.umur_pensiun` → domain Dokumen sesudah commit.
+        if ($def->table === 'jabatan') {
+            \App\Libraries\Dashboard\InvalidasiCacheDomain::tandai($this->db, \App\Libraries\Dashboard\InvalidasiCacheDomain::DOKUMEN);
+        }
 
         foreach ($this->registry->all() as $other) {
             if ($other->statusChain && in_array($def->key, $this->registry->ancestorsOf($other), true)) {

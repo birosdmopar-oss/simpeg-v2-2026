@@ -32,12 +32,15 @@ import { Role, type RoleCode } from '@/features/auth/types'
 import * as berkas from '@/features/kepegawaian/services/berkasUnduhan'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
 
+import { rekapTukinService } from '../services/rekapTukin.service'
 import RekapTukinPage from '../views/RekapTukinPage.vue'
 
 enableAutoUnmount(afterEach)
 
 const sukses = (data: unknown) => ({ status: 200, body: { status: 'success', data } })
 const galat = (status: number, errors?: Record<string, string[]>) => ({ status, body: { status: 'error', message: 'x', ...(errors ? { errors } : {}) } })
+import { useToast } from '@/shared/ui'
+const toastTeks = () => useToast().items.value.map((t) => `${t.type}|${t.message}`)
 const minta = (url: string) => server.permintaan.filter((p) => p.url === url)
 
 const baris = (nip: string, nama: string, ekstra: Record<string, unknown> = {}) => ({
@@ -75,6 +78,7 @@ const pilihFormat = async (f: string) => {
 }
 
 beforeEach(() => {
+  useToast().clear()
   server.balasan = {}
   server.permintaan = []
 })
@@ -151,6 +155,8 @@ describe('RekapTukinPage', () => {
     expect(minta('/presensi/tukin/rekap')[0]!.params).not.toHaveProperty('unit_satker')
     expect(wrapper.get('[data-testid="filter-laporan"]').text()).not.toMatch(/Unit|Satker/)
     expect(wrapper.find('[data-testid="rekap-tab-il"]').exists()).toBe(false)
+    // CR-286 R1 (N-6): Ekspor tetap di header kartu untuk role 3 (tanpa tab); grup Jenis Pegawai bernama.
+    expect(wrapper.find('header [data-testid="export-trigger"]').exists()).toBe(true)
   })
 
   it('ekspor Excel memakai filter aktif dan menyimpan berkas dari server', async () => {
@@ -167,6 +173,8 @@ describe('RekapTukinPage', () => {
     expect(minta('/presensi/tukin/rekap/xlsx')[0]!.params).toMatchObject({ unit_satker: '0' })
     expect(minta('/presensi/tukin/rekap/xlsx')[0]!.params).not.toHaveProperty('page')
     expect(simpan).toHaveBeenCalledWith({ blob: expect.any(Blob), nama: 'laporan_tukin_0_2026-10.xlsx' })
+    // CR-283: hasil ekspor lewat toast (pola CR-266).
+    expect(toastTeks()).toEqual(['success|Berkas laporan_tukin_0_2026-10.xlsx diunduh.'])
     simpan.mockRestore()
   })
 
@@ -178,7 +186,11 @@ describe('RekapTukinPage', () => {
     await bukaEkspor(wrapper)
     await pilihFormat('pdf')
 
-    expect(wrapper.get('[data-testid="rekap-ekspor-galat"]').text()).toContain('Persempit lingkup atau unduh XLSX.')
+    // CR-283: galat ekspor = toast error; notice lama tidak ada, galat-muat tidak muncul, tabel tetap.
+    expect(toastTeks()).toEqual(['error|Gagal mengekspor: Persempit lingkup atau unduh XLSX.'])
+    expect(wrapper.find('[data-testid="rekap-ekspor-galat"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="rekap-tukin-galat"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="tabel-rekap-tukin"]').exists()).toBe(true)
     expect(simpan).not.toHaveBeenCalled()
     simpan.mockRestore()
   })
@@ -219,5 +231,91 @@ describe('RekapTukinPage', () => {
 
     server.balasan['get /presensi/tukin/rekap'] = galat(403)
     expect((await mountRekap()).wrapper.get('[data-testid="rekap-tukin-galat"]').text()).toContain('tidak berhak')
+  })
+})
+
+describe('RekapTukinPage — kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  type DaftarRes = Awaited<ReturnType<typeof rekapTukinService.daftar>>
+
+  async function mountTanpaTunggu() {
+    loginAs(Role.SUPER_ADMIN)
+    const router = createShellRouter()
+    router.addRoute({ path: '/presensi/tukin/rekap', name: 'presensi-rekap-tukin', component: { render: () => null } })
+    await router.push('/presensi/tukin/rekap')
+    return mount(RekapTukinPage, { props: { il: false }, global: { plugins: [router] }, attachTo: document.body })
+  }
+
+  it('render pertama dan selama daftar tertunda: bukan teks kosong; sesudah respons kosong: teks kosong', async () => {
+    let selesai!: (v: DaftarRes) => void
+    const spy = vi.spyOn(rekapTukinService, 'daftar').mockReturnValue(new Promise((r) => (selesai = r)))
+    try {
+      const w = await mountTanpaTunggu()
+      expect(w.find('[data-testid="rekap-tukin-kosong"]').exists()).toBe(false)
+      await flushPromises()
+      expect(spy).toHaveBeenCalled()
+      expect(w.find('[data-testid="rekap-tukin-kosong"]').exists()).toBe(false)
+      selesai({ ...rekap([]), total: 0, page: 1, per_page: 25, jumlah_galat: 0 } as unknown as DaftarRes)
+      await flushPromises()
+      expect(w.find('[data-testid="rekap-tukin-kosong"]').exists()).toBe(true)
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('galat muat: hanya pesan galat, tanpa teks kosong', async () => {
+    server.balasan['get /presensi/tukin/rekap'] = galat(500)
+    const w = await mountTanpaTunggu()
+    await flushPromises()
+    await flushPromises()
+    expect(w.find('[data-testid="rekap-tukin-galat"]').exists()).toBe(true)
+    expect(w.find('[data-testid="rekap-tukin-kosong"]').exists()).toBe(false)
+  })
+})
+
+describe('CR-277: tampilan V5 (Figma Fase 5 E-01/E-01b)', () => {
+  it('kartu kaca berjudul halaman; pemilih Pegawai / Instansi Lain di header; subjudul sejajar Ekspor; kepala tabel V5', async () => {
+    server.balasan['get /presensi/tukin/rekap'] = sukses(rekap(ITEMS))
+    const { wrapper: w } = await mountRekap()
+    const panel = w.get('[data-testid="rekap-tukin-panel"]')
+    expect(panel.attributes('data-glass')).toBe('true')
+    expect(panel.get('header h2').text()).toBe('Rekap Tukin')
+    expect(w.get('[data-testid="rekap-tukin-page"] h1').classes()).toContain('sr-only')
+    expect(panel.get('header [data-testid="rekap-tab-pegawai"]').attributes('aria-pressed')).toBe('true')
+    expect(panel.get('header [data-testid="rekap-tab-pegawai"]').classes()).toContain('bg-v5-primary')
+    expect(panel.get('header [data-testid="rekap-tab-il"]').classes()).toContain('bg-v5-disabled')
+    // CR-286: judul seksi ganda dihapus; Ekspor di header kartu; ringkasan + per halaman satu toolbar dengan Jenis Pegawai.
+    expect(panel.findAll('h2').map((j) => j.text())).toEqual(['Rekap Tukin'])
+    expect(panel.get('header').text()).toContain('Rekap potongan tunjangan kinerja seluruh pegawai pada lingkup dan bulan yang dipilih.')
+    expect(panel.find('header [data-testid="export-trigger"]').exists()).toBe(true)
+    // R1 (N-2): urutan DOM/fokus — pemilih Pegawai / Instansi Lain sebelum Ekspor.
+    const tab = panel.get('header [data-testid="rekap-tab-il"]').element
+    const eks = panel.get('header [data-testid="export-trigger"]').element
+    expect(tab.compareDocumentPosition(eks) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const toolbar = panel.get('[data-testid="filter-toolbar"]')
+    expect(toolbar.find('[data-testid="rekap-ringkas"]').exists()).toBe(true)
+    expect(toolbar.find('[aria-label="Jumlah baris"]').exists()).toBe(true)
+    expect(w.get('[data-testid="tabel-rekap-tukin"] th').classes()).toEqual(expect.arrayContaining(['col-sticky-kiri', '!bg-slate-50']))
+    expect(w.find('[data-testid="rekap-legenda"]').exists()).toBe(true)
+  })
+
+  it('varian Instansi Lain: judul kartu dan tombol aktif berpindah', async () => {
+    server.balasan['get /presensi/tukin/rekap-il'] = sukses(rekap(ITEMS, { lingkup: null }))
+    const { wrapper: w } = await mountRekap(Role.SUPER_ADMIN, true)
+    const panel = w.get('[data-testid="rekap-tukin-panel"]')
+    expect(panel.get('header h2').text()).toBe('Rekap Tukin Instansi Lain')
+    expect(panel.get('header [data-testid="rekap-tab-il"]').attributes('aria-pressed')).toBe('true')
+  })
+
+  it('kosong → UiStateMessage tanpa tabel; galat muat → UiStateMessage tanpa tabel', async () => {
+    server.balasan['get /presensi/tukin/rekap'] = sukses(rekap([]))
+    const { wrapper: w } = await mountRekap()
+    expect(w.get('[data-testid="rekap-tukin-kosong"] [data-ui="state-message"]').text()).toContain('Tidak ada data untuk filter ini.')
+    expect(w.find('[data-testid="tabel-rekap-tukin"]').exists()).toBe(false)
+    w.unmount()
+
+    server.balasan['get /presensi/tukin/rekap'] = galat(500)
+    const { wrapper: w2 } = await mountRekap()
+    expect(w2.find('[data-testid="rekap-tukin-galat"] [data-ui="state-message"]').exists()).toBe(true)
+    expect(w2.find('[data-testid="tabel-rekap-tukin"]').exists()).toBe(false)
   })
 })

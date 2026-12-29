@@ -4,26 +4,29 @@
  * tahun, tentang, keterangan, dan berkas 1–3 (PDF/XLS/XLSX/DOC/DOCX ≤ 5 MB). Berkas 1 wajib saat tambah; saat ubah, berkas yang
  * tidak dipilih dipertahankan, berkas 2/3 bisa dihapus lewat kotak centang (padanan `deleted_file[]` legacy). Validasi di sini
  * untuk UX; yang mengikat di server.
+ *
+ * CR-341 (V5 Fase 7, B-07 Dialog Tambah `3022:195926` / Ubah `3022:196138`): `UiFormDialog` satu kolom, footer Batal + Simpan.
  */
-import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
-import { computed, reactive, ref, watch } from 'vue'
+import { Save } from 'lucide-vue-next'
+import { computed, reactive, ref, useId, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
 import FormField from '@/shared/components/FormField.vue'
-import { FORM_ACTIONS_CLASS, FORM_ALERT_CLASS, FORM_GRID_CLASS, FORM_WIDE_CLASS } from '@/shared/components/formLayout'
+import { FORM_INLINE_ALERT_CLASS } from '@/shared/components/formLayout'
+import { fokusGalat, useGalatForm } from '@/shared/composables/useGalatForm'
 import type { SelectOption } from '@/shared/ui'
 import { UiCheckbox, UiFileField } from '@/shared/ui'
 import UiButton from '@/shared/ui/UiButton.vue'
+import UiFormDialog from '@/shared/ui/UiFormDialog.vue'
 
 import { diboKelolaService } from '../services/kelolaTeks.service'
 import type { DiboBerkasInput, DiboForm, DiboRow } from '../types'
 
 const props = defineProps<{ open: boolean; row: DiboRow | null; opsiJenis: SelectOption[] }>()
 const emit = defineEmits<{ 'update:open': [value: boolean]; saved: [row: DiboRow] }>()
+const formId = `dibo-form-${useId()}`
 
 const BERKAS_EKSTENSI = ['pdf', 'xls', 'xlsx', 'doc', 'docx']
-const BERKAS_MAKS_MB = 5
 const NOMOR_BERKAS = [1, 2, 3] as const
 
 const isEdit = computed(() => props.row !== null)
@@ -34,6 +37,9 @@ const submitting = ref(false)
 const submitted = ref(false)
 const formError = ref('')
 const serverErrors = ref<Record<string, string>>({})
+
+/** CR-389: gulir/fokus ke isian galat pertama setelah ditolak; galat hilang saat isiannya diubah. */
+useGalatForm({ galat: serverErrors, umum: formError, isian: () => ({ ...form, file_1: berkas.value[1], file_2: berkas.value[2], file_3: berkas.value[3] }) })
 
 watch(
   () => [props.open, props.row] as const,
@@ -72,14 +78,15 @@ async function onSubmit(): Promise<void> {
   submitted.value = true
   formError.value = ''
   serverErrors.value = {}
-  if (Object.keys(errors.value).length > 0 || submitting.value) return
+  if (Object.keys(errors.value).length > 0) return void fokusGalat()
+  if (submitting.value) return
   submitting.value = true
   try {
     const saved = await diboKelolaService.simpan(props.row?.id ?? null, form, berkas.value)
     emit('saved', saved)
     emit('update:open', false)
   } catch (e) {
-    if (isApiError(e) && e.errors) for (const [f, m] of Object.entries(e.errors)) serverErrors.value[f] = m[0]
+    if (isApiError(e) && e.errors) serverErrors.value = Object.fromEntries(Object.entries(e.errors).map(([f, m]) => [f, m[0]]))
     formError.value = isApiError(e) ? e.message : 'Terjadi kesalahan. Silakan coba lagi.'
   } finally {
     submitting.value = false
@@ -88,24 +95,17 @@ async function onSubmit(): Promise<void> {
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="emit('update:open', $event)">
-    <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
-        class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
-      >
-        <div class="mb-4 flex items-start justify-between">
-          <div>
-            <DialogTitle class="text-h5 font-semibold text-slate-900">{{ isEdit ? 'Ubah Kamus Kepegawaian' : 'Tambah Kamus Kepegawaian' }}</DialogTitle>
-            <DialogDescription class="text-sm text-slate-500">Pegawai hanya melihat kamus kepegawaian berstatus Aktif.</DialogDescription>
-          </div>
-          <DialogClose class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Tutup">
-            <X class="h-5 w-5" />
-          </DialogClose>
-        </div>
-
-        <form :class="FORM_GRID_CLASS" novalidate data-testid="dibo-form" @submit.prevent="onSubmit">
-          <p v-if="formError" :class="FORM_ALERT_CLASS" role="alert">{{ formError }}</p>
+  <UiFormDialog
+    :open="open"
+    :title="isEdit ? 'Ubah Kamus Kepegawaian' : 'Tambah Kamus Kepegawaian'"
+    description="Pegawai hanya melihat kamus kepegawaian berstatus Aktif."
+    size="md"
+    :tahan="submitting"
+    testid="dibo-form-dialog"
+    @update:open="emit('update:open', $event)"
+  >
+        <form :id="formId" class="flex flex-col gap-4" novalidate data-testid="dibo-form" @submit.prevent="onSubmit">
+          <p v-if="formError" :class="FORM_INLINE_ALERT_CLASS" role="alert">{{ formError }}</p>
 
           <FormField
             v-model="form.id_jenis"
@@ -114,22 +114,22 @@ async function onSubmit(): Promise<void> {
             type="select"
             required
             placeholder="Pilih jenis"
-            :class="FORM_WIDE_CLASS"
+           
             :options="opsiJenis.map((o) => ({ value: o.value, label: o.label }))"
             :error="err('id_jenis')"
           />
           <FormField v-model="form.nomor" name="nomor" label="Nomor" required :error="err('nomor')" />
           <FormField v-model="form.tahun" name="tahun" label="Tahun" required inputmode="numeric" :error="err('tahun')" />
-          <FormField v-model="form.tentang" name="tentang" label="Tentang" type="textarea" required :class="FORM_WIDE_CLASS" :error="err('tentang')" />
-          <FormField v-model="form.keterangan" name="keterangan" label="Keterangan" type="textarea" :class="FORM_WIDE_CLASS" :error="err('keterangan')" />
+          <FormField v-model="form.tentang" name="tentang" label="Tentang" type="textarea" required :error="err('tentang')" />
+          <FormField v-model="form.keterangan" name="keterangan" label="Keterangan" type="textarea" :error="err('keterangan')" />
 
-          <div v-for="no in NOMOR_BERKAS" :key="no" :class="FORM_WIDE_CLASS" :data-testid="`dibo-berkas-${no}`">
+          <div v-for="no in NOMOR_BERKAS" :key="no" :data-testid="`dibo-berkas-${no}`">
             <UiFileField
-              :label="`Berkas ${no}${no === 1 ? '' : ' (opsional)'}`"
+              :label="`Berkas ${no}${no !== 1 ? ' (opsional)' : isEdit ? '' : ' *'}`"
               :allowed="BERKAS_EKSTENSI"
-              :max-mb="BERKAS_MAKS_MB"
               :hint="isEdit && ada(no) ? 'Sudah ada berkas. Pilih berkas baru untuk menggantinya.' : 'PDF, XLS, XLSX, DOC, atau DOCX'"
               :disabled="submitting"
+              :error="err(`file_${no}`)"
               @change="pilih(no, $event)"
             />
             <UiCheckbox
@@ -139,17 +139,11 @@ async function onSubmit(): Promise<void> {
               :disabled="submitting"
               @update:model-value="berkas = { ...berkas, [no === 2 ? 'hapus2' : 'hapus3']: $event === true }"
             />
-            <p v-if="err(`file_${no}`)" class="mt-1 text-body2 text-danger" role="alert">{{ err(`file_${no}`) }}</p>
-          </div>
-
-          <div :class="FORM_ACTIONS_CLASS">
-            <DialogClose as-child>
-              <UiButton variant="secondary" appearance="soft">Batal</UiButton>
-            </DialogClose>
-            <UiButton type="submit" :disabled="submitting">{{ submitting ? 'Menyimpan...' : 'Simpan' }}</UiButton>
           </div>
         </form>
-      </DialogContent>
-    </DialogPortal>
-  </DialogRoot>
+    <template #footer="{ tutup }">
+      <UiButton variant="secondary" data-testid="dibo-form-batal" @click="tutup">Batal</UiButton>
+      <UiButton type="submit" :form="formId" :disabled="submitting" data-testid="dibo-form-simpan"><Save class="h-4 w-4" aria-hidden="true" /> {{ submitting ? 'Menyimpan...' : 'Simpan' }}</UiButton>
+    </template>
+  </UiFormDialog>
 </template>

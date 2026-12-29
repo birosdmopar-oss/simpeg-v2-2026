@@ -6,6 +6,7 @@ namespace App\Libraries\Presensi\Laporan;
 
 use App\Exceptions\ApiException;
 use App\Libraries\Auth\AuthContext;
+use App\Libraries\CacheService;
 use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use App\Libraries\MasterData\WebConfigService;
 use App\Libraries\Pdf\Pdf;
@@ -24,7 +25,7 @@ use DateTimeZone;
  *
  * - Populasi {@see PopulasiRekap::dh()} atas **periode Tukin** (awal/akhir BKN atau 16–15): status 1 atau (2 & `tmt_status >`
  *   awal periode), `DATE(created_at) ≤` akhir periode, jenis pegawai, jabatan berlaku per akhir periode; IL
- *   {@see PopulasiRekap::il()} [K `:13802-13831`].
+ *   {@see PopulasiRekap::il()} [K `:13802-13831`]; pegawai IL tidak ikut di DH (CR-387).
  * - Baris = {@see KalkulasiLaporanTukin} (sama dengan laporan per pegawai, K-1): `pengurangan {TL, PSW, TK, TA, CUTI, TB}`
  *   (TB selalu 0 [K]), `total_presensi`, `total_skp`, `total_potongan` (persen dua desimal), `keterangan`, `penyesuaian`;
  *   pegawai yang gagal dihitung tetap tampil dengan `galat {code, message}` [V2]. JSON: kalkulasi hanya untuk halaman.
@@ -55,6 +56,7 @@ final class RekapTukinService
         ?KalkulasiLaporanTukin $kalkulasi = null,
         private readonly ?WebConfigService $webConfig = null,
         private readonly ?Presensi $config = null,
+        private readonly ?CacheService $cache = null,
     ) {
         $this->db        = $db ?? db_connect();
         $this->jam       = $jam ?? static fn (): DateTimeInterface => new DateTimeImmutable('now', new DateTimeZone('UTC'));
@@ -156,7 +158,7 @@ final class RekapTukinService
             $populasi = (new PopulasiRekap($this->db))->il($periode->awal);
         } else {
             $lingkup  = (new CakupanLaporan($this->db, $this->webConfig))->lingkup($auth, $p->unitSatker);
-            $populasi = (new PopulasiRekap($this->db))->dh($periode->awal, $periode->akhir, $lingkup, $p->jenisPegawai);
+            $populasi = (new PopulasiRekap($this->db))->dhTercache($this->cache, $this->hariIni(), $periode->awal, $periode->akhir, $lingkup, $p->jenisPegawai, true);
         }
 
         return [$p, $lingkup, $periode, $populasi];

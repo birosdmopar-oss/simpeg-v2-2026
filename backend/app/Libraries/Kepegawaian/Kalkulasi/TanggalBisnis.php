@@ -144,6 +144,21 @@ final class TanggalBisnis
     }
 
     /**
+     * Hari kalender berikutnya (`2026-12-31` → `2027-01-01`). CR-318: batas atas eksklusif rentang sargable pada kolom
+     * DATETIME (`kolom < hariBerikut(akhir)` ⇔ `DATE(kolom) <= akhir`).
+     */
+    public static function hariBerikut(string $tanggal): string
+    {
+        [$tahun, $bulan, $hari] = self::urai($tanggal);
+
+        if ($hari < self::jumlahHari($tahun, $bulan)) {
+            return self::susun($tahun, $bulan, $hari + 1);
+        }
+
+        return $bulan === 12 ? self::susun($tahun + 1, 1, 1) : self::susun($tahun, $bulan + 1, 1);
+    }
+
+    /**
      * Tambah `$tahun` (≥ 0) tahun = {@see self::tambahBulan()} 12 × `$tahun` (`2024-02-29` + 2 = `2026-02-28`).
      */
     public static function tambahTahun(string $tanggal, int $tahun): string
@@ -197,6 +212,31 @@ final class TanggalBisnis
         [$tahun, $bulan, $hari] = self::urai($tanggal);
 
         return sprintf('%d %s %d', $hari, self::NAMA_BULAN[$bulan], $tahun);
+    }
+
+    /**
+     * Format tabel "01 Okt 2023" (legacy `dateToUser` berbulan Inggris; CR-357 U-11).
+     */
+    public static function formatSingkat(string $tanggal): string
+    {
+        [$tahun, $bulan, $hari] = self::urai($tanggal);
+
+        return sprintf('%02d %s %d', $hari, self::bulanSingkat($bulan), $tahun);
+    }
+
+    /**
+     * Format periode "Okt 2026" (CR-358, U-11).
+     */
+    public static function formatBulanSingkat(string $tanggal): string
+    {
+        [$tahun, $bulan] = self::urai($tanggal);
+
+        return sprintf('%s %d', self::bulanSingkat($bulan), $tahun);
+    }
+
+    private static function bulanSingkat(int $bulan): string
+    {
+        return $bulan === 8 ? 'Agt' : substr(self::NAMA_BULAN[$bulan], 0, 3);
     }
 
     /**

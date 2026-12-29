@@ -15,7 +15,7 @@ import { notifikasiService } from '../services/notifikasi.service'
 const histori = vi.mocked(notifikasiService.historiApproval)
 
 const ITEM = { id: 'alamat:5', sumber: 'alamat', judul: 'Riwayat Alamat', nama: 'Budi', nip: '198001012005011001', status_label: 'Disetujui', url_fe: '/pegawai/1', waktu: '2026-11-02T09:00:00Z' }
-const dasar = { bulan: '2026-11', pilihan_bulan: ['2026-11'], total: 1, page: 1, per_page: 20 }
+const dasar = { bulan: '2026-11', pilihan_bulan: ['2026-11'], total: 1, page: 1, per_page: 20, jumlah_per_jenis: {}, opsi_jenis: [], opsi_lingkup: [] }
 
 enableAutoUnmount(afterEach)
 beforeEach(() => histori.mockReset())
@@ -37,7 +37,7 @@ describe('HistoriApprovalTab V5', () => {
 
     expect(wrapper.find('.table-fill [data-testid="histori-table"]').exists()).toBe(true)
     expect(wrapper.findAll('thead th')[0].classes()).toContain('bg-slate-50')
-    expect(wrapper.findAll('thead th').map((th) => th.text())).toEqual(['Waktu', 'Jenis', 'Pegawai', 'Status', 'Aksi'])
+    expect(wrapper.findAll('thead th').map((th) => th.text())).toEqual(['Waktu', 'Jenis', 'Pegawai', 'Status', 'Approver', 'Alasan', 'Aksi'])
     const badge = wrapper.get('[data-testid="histori-row-alamat:5"] td:nth-child(4) span')
     expect(badge.text()).toBe('Disetujui')
     expect(badge.find('span.rounded-full[aria-hidden="true"]').exists()).toBe(true)

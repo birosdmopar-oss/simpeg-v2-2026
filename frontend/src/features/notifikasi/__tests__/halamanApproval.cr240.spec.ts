@@ -77,7 +77,9 @@ describe('ButuhApprovalPage', () => {
     expect(konket.attributes('href')).toBe('/konket')
     expect(wrapper.find('[data-testid="antrean-approval"]').exists()).toBe(true)
     expect(get).toHaveBeenCalledWith('/notifikasi/butuh-approval/antrean', expect.anything())
-    expect(wrapper.get('[data-testid="butuh-approval-page"]').classes()).toContain('page-fill')
+    // CR-265: page-fill di pembungkus (bukan di UiCard: overflow-hidden kartu mengalahkan gulir cadangan).
+    expect(wrapper.get('[data-testid="butuh-approval-page"]').element.closest('.page-fill')).not.toBeNull()
+    expect(wrapper.get('[data-testid="butuh-approval-page"]').classes()).not.toContain('page-fill')
   })
 
   it('CR-240 R1: muat pertama = satu panggilan butuh-approval walau ringkasan baru termuat; angka ringkasan berubah → muat ulang', async () => {
@@ -119,7 +121,8 @@ describe('ButuhApprovalPage', () => {
 describe('HistoriApprovalPage', () => {
   it('isi Histori Approval pindah ke halaman sendiri (kartu page-fill, tabel V5)', async () => {
     const { wrapper } = await pasang(HistoriApprovalPage, Role.SUPER_ADMIN, '/notifikasi/histori-approval')
-    expect(wrapper.get('[data-testid="histori-approval-page"]').classes()).toContain('page-fill')
+    expect(wrapper.get('[data-testid="histori-approval-page"]').element.closest('.page-fill')).not.toBeNull()
+    expect(wrapper.get('[data-testid="histori-approval-page"]').classes()).not.toContain('page-fill')
     expect(wrapper.find('[data-testid="notifikasi-histori"]').exists()).toBe(true)
     expect(get).toHaveBeenCalledWith('/notifikasi/histori-approval', expect.anything())
   })

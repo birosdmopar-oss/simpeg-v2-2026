@@ -257,8 +257,8 @@ final class CutiDaftarPrefetchTest extends DatabaseTestCase
 
         $final   = (int) $this->cutiService()->tambah($p['auth'], $this->isianCuti($al4['nip'], $pyb4['nip']), null)['id_riwayat_cuti'];
         $approve = $this->approvalService();
+        // CR-297: keputusan atas nama Super Admin di tahap AL langsung final (tanpa tahap PyB).
         $approve->process($admin['auth'], $final, ['aksi' => 'setujui', 'atas_nama' => true, 'reason_note' => 'AL tak terjangkau']);
-        $approve->process($admin['auth'], $final, ['aksi' => 'setujui', 'atas_nama' => true, 'reason_note' => 'PyB tak terjangkau']);
 
         $nip = $this->buatPejabat(2)['nip'];
         $ok  = $this->buatPejabat(2)['nip'];

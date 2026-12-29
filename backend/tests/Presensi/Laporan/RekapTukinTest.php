@@ -147,6 +147,31 @@ final class RekapTukinTest extends DatabaseTestCase
         $this->assertSame([$baris['pengurangan']['TK'], $baris['total_presensi']], [$laporan['rincian']['TK'] ?? null, $laporan['total_presensi']]);
     }
 
+    /**
+     * CR-363: periode BKN tercatat ganda (bulan ini atau bulan sebelumnya) → 422 ber-`code`, bukan 500.
+     */
+    public function testPeriodeBknGandaMenjadi422BerKode(): void
+    {
+        $n = $this->pegawaiRekap($this->satkerA);
+        $this->barisBkn(2026, 8, '07-16', '08-15');
+        $this->barisBkn(2026, 8, '07-14', '08-13', id: 'BKN-2026-08-ganda');
+
+        $aksi = [
+            'rekap bulan ganda'     => fn () => $this->serviceRekapTukin()->daftar($this->adminRekap(), ['bulan' => '2026-08']),
+            'laporan bulan ganda'   => fn () => $this->serviceLaporanTukin()->laporan($this->adminRekap(), $n, ['bulan' => '2026-08']),
+            'laporan bulan sesudah' => fn () => $this->serviceLaporanTukin()->laporan($this->adminRekap(), $n, ['bulan' => '2026-09']),
+        ];
+
+        foreach ($aksi as $nama => $jalankan) {
+            try {
+                $jalankan();
+                $this->fail("{$nama} harus 422");
+            } catch (ApiException $e) {
+                $this->assertSame([422, 'data_tukin_tidak_sah'], [$e->getStatusCode(), $e->getKode()], $nama);
+            }
+        }
+    }
+
     public function testTarifBelumLengkapSemuaBarisGalatDanUbahTarifBerlaku(): void
     {
         $n = $this->pegawaiRekap($this->satkerA);

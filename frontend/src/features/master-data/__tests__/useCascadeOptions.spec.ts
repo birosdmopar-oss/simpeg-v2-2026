@@ -74,6 +74,19 @@ describe('useCascadeOptions', () => {
     expect(c.levels.value.map((l) => l.value)).toEqual(['', '', ''])
     expect(c.levels.value[2]?.options).toEqual([])
   })
+
+  it('CR-365: jawaban pilihan lama yang datang terakhir diabaikan', async () => {
+    const c = useCascadeOptions(ref(chain))
+    await c.init()
+    let lepasX: (o: MasterOption[]) => void = () => {}
+    vi.mocked(masterService.options).mockImplementationOnce(() => new Promise((r) => (lepasX = r)))
+    const lambat = c.select(0, '32')
+    await c.select(0, '31')
+    lepasX([{ id: '3201', nama: 'Bogor', parent: '32' }])
+    await lambat
+    expect(c.levels.value[1]?.options.map((o) => o.id)).toEqual(['3171'])
+    expect(c.levels.value[1]?.loading).toBe(false)
+  })
 })
 
 describe('resolveAncestorPath', () => {

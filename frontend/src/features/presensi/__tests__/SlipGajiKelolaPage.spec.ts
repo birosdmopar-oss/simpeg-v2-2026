@@ -17,6 +17,7 @@ import { Role, type RoleCode } from '@/features/auth/types'
 import { ambilBerkas, simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 import { api } from '@/lib/axios'
 import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/rowActionsMenu.helpers'
+import { useToast } from '@/shared/ui'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
 
 import SlipGajiKelolaPage from '../views/SlipGajiKelolaPage.vue'
@@ -83,6 +84,7 @@ const testid = (id: string) => document.body.querySelector<HTMLElement>(`[data-t
 const tombol = (teks: string) => Array.from(document.body.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === teks)
 
 beforeEach(() => {
+  useToast().clear()
   get.mockReset()
   post.mockReset()
   put.mockReset()
@@ -101,7 +103,8 @@ describe('SlipGajiKelolaPage — Monitoring', () => {
     await mountPage()
     expect(periodeDiminta.length).toBe(2)
     expect(periodeDiminta[1]).toBe('2020-01')
-    expect(testid('slipgaji-ringkasan')?.textContent).toMatch(/2\s*Total Data/)
+    // CR-275: stat tile berikon (label di atas angka, Figma C-01).
+    expect(testid('slipgaji-ringkasan')?.textContent).toMatch(/Total Data\s*2/)
     expect(testid('slipgaji-status-11')?.textContent).toContain('Belum Dibuka')
     expect(testid('slipgaji-status-12')?.textContent).toContain('Sudah Dibuka')
     expect(testid('slipgaji-row-12')?.textContent).toContain('4 Oktober 2026, 10:00 WIB')
@@ -156,7 +159,8 @@ describe('SlipGajiKelolaPage — Monitoring', () => {
     tombol('Ya, Buka Akses')?.click()
     await flushPromises()
     expect(post).toHaveBeenCalledWith('/slip-gaji/12/buka-ulang')
-    expect(testid('slipgaji-notice')?.textContent).toContain('dibuka kembali')
+    expect(useToast().items.value.map((t) => t.message).join(' ')).toContain('dibuka kembali')
+    expect(testid('slipgaji-notice')).toBeNull()
     expect(periodeDiminta.length).toBe(sebelum + 1)
   })
 
@@ -202,10 +206,73 @@ describe('SlipGajiKelolaPage — Monitoring', () => {
     expect(testid('slip-koreksi-form')?.textContent).toContain('Nilai harus berupa angka non-negatif.')
   })
 
+  it('CR-356 (K-15): Gaji Bersih tidak cocok → peringatan, Simpan tetap bisa; cocok → peringatan hilang', async () => {
+    server()
+    const wrapper = await mountPage()
+    await selectRowAction(wrapper, 'slipgaji-actions-11', 'edit')
+    await flushPromises()
+    const selisih = () => testid('slip-koreksi-selisih')
+    expect(selisih()?.textContent).toContain('3.000.000')
+    expect((testid('slip-koreksi-simpan') as HTMLButtonElement).disabled).toBe(false)
+
+    const bersih = document.body.querySelector<HTMLInputElement>('[data-testid="slip-koreksi-bersih_gpp"] input, input[data-testid="slip-koreksi-bersih_gpp"]')!
+    bersih.value = '3000000.00'
+    bersih.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+    expect(selisih()).toBeNull()
+
+    // CR-377 (O-71): selisih di bawah satu rupiah tidak memunculkan dua angka yang sama.
+    for (const [nilai, tampil] of [['3000000.40', false], ['3000001.00', true]] as const) {
+      bersih.value = nilai
+      bersih.dispatchEvent(new Event('input', { bubbles: true }))
+      await flushPromises()
+      expect(selisih() !== null).toBe(tampil)
+    }
+  })
+
   it('403 saat memuat → pesan "tidak berhak"', async () => {
     get.mockImplementation(() => gagal(403) as never)
     await mountPage(Role.ADMIN_SATKER)
     expect(testid('slipgaji-failure')?.textContent).toContain('Anda tidak berhak')
+  })
+
+  it('CR-266: galat cetak (403/404) → toast error; galat-muat tidak muncul, tabel tetap', async () => {
+    server()
+    vi.mocked(ambilBerkas).mockRejectedValue({ status: 403, message: 'Tidak berhak mencetak.', errors: null, isNetworkError: false, original: {} })
+    const wrapper = await mountPage()
+    await selectRowAction(wrapper, 'slipgaji-actions-11', 'cetak')
+    await flushPromises()
+    const toasts = useToast().items.value
+    expect(toasts.some((t) => t.type === 'error' && t.message.length > 0)).toBe(true)
+    expect(testid('slipgaji-failure')).toBeNull()
+    expect(testid('slipgaji-row-11')).not.toBeNull()
+  })
+
+  it('CR-266: Buka ulang gagal 422 → toast error berpesan server; galat-muat tidak muncul, tabel tetap', async () => {
+    server()
+    post.mockImplementation(() => gagal(422, 'Slip belum pernah dibuka pegawai.') as never)
+    const wrapper = await mountPage()
+    await selectRowAction(wrapper, 'slipgaji-actions-12', 'buka-ulang')
+    tombol('Ya, Buka Akses')?.click()
+    await flushPromises()
+    expect(useToast().items.value.some((t) => t.type === 'error' && t.message === 'Slip belum pernah dibuka pegawai.')).toBe(true)
+    expect(useToast().items.value.some((t) => t.type === 'success')).toBe(false)
+    expect(testid('slipgaji-failure')).toBeNull()
+    expect(testid('slipgaji-row-12')).not.toBeNull()
+  })
+
+  it('CR-266: koreksi sukses → toast success teks persis; tanpa notice lama', async () => {
+    server()
+    put.mockImplementation(() => ok(DETAIL) as never)
+    const wrapper = await mountPage()
+    await selectRowAction(wrapper, 'slipgaji-actions-11', 'edit')
+    await flushPromises()
+    testid('slip-koreksi-simpan')?.click()
+    await flushPromises()
+    const sukses = useToast().items.value.filter((t) => t.type === 'success')
+    expect(sukses.map((t) => t.message)).toEqual(['Data slip gaji Budi Santoso, S.E. periode September 2026 diperbarui.'])
+    expect(testid('slipgaji-notice')).toBeNull()
+    expect(testid('slipgaji-failure')).toBeNull()
   })
 
   it('periode tanpa data → ajakan impor', async () => {
@@ -235,5 +302,76 @@ describe('CR-082 T5A-04: fokus setelah Buka ulang memuat ulang daftar', () => {
     expect(post).toHaveBeenCalledWith('/slip-gaji/12/buka-ulang')
     expect(testid('slipgaji-actions-12')).not.toBeNull()
     expect(document.activeElement).toBe(testid('slipgaji-actions-12'))
+  })
+})
+
+describe('SlipGajiMonitoring — kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  it('render pertama dan selama daftar tertunda: bukan teks kosong; sesudah respons kosong: teks kosong', async () => {
+    let selesai!: (v: unknown) => void
+    const tertunda = new Promise((r) => (selesai = r))
+    get.mockImplementation(((url: string) => (url === '/slip-gaji' ? tertunda : ok([]))) as never)
+    loginAs(Role.SUPER_ADMIN)
+    const router = createShellRouter()
+    router.addRoute({ path: '/presensi/slip-gaji/kelola', name: 'presensi-slip-gaji-kelola', component: { render: () => null } })
+    await router.push('/presensi/slip-gaji/kelola')
+    await router.isReady()
+    mount(SlipGajiKelolaPage, { global: { plugins: [router] }, attachTo: document.body })
+
+    expect(testid('slipgaji-kosong')).toBeNull()
+    await flushPromises()
+    expect(testid('slipgaji-kosong')).toBeNull()
+    selesai({ data: DAFTAR([], []), headers: {} })
+    await flushPromises()
+    expect(testid('slipgaji-kosong')).not.toBeNull()
+  })
+
+  it('galat muat: tanpa teks kosong', async () => {
+    get.mockImplementation(((url: string) => (url === '/slip-gaji' ? gagal(500) : ok([]))) as never)
+    await mountPage()
+    expect(testid('slipgaji-kosong')).toBeNull()
+  })
+})
+
+describe('CR-275: tampilan V5 (Figma Fase 5 C-01/C-02)', () => {
+  it('satu kartu kaca "Kelola Slip Gaji" berisi keterangan, tab, stat tile berikon, filter berlabel, dan tabel V5', async () => {
+    server()
+    await mountPage()
+    const panel = testid('slip-kelola-panel')
+    expect(panel?.getAttribute('data-glass')).toBe('true')
+    expect(panel?.querySelector('header h2')?.textContent).toBe('Kelola Slip Gaji')
+    expect(document.body.querySelector('[data-testid="slip-gaji-kelola-page"] h1')?.className).toContain('sr-only')
+    expect(testid('slip-kelola-keterangan')?.textContent).toContain('Monitor dan kelola slip gaji seluruh pegawai.')
+    expect(panel?.querySelector('[data-testid="slip-kelola-tabs"]')).not.toBeNull()
+    expect(panel?.querySelectorAll('[data-testid="slipgaji-ringkasan"] svg').length).toBe(3)
+    const label = Array.from(panel?.querySelectorAll('label') ?? []).map((l) => l.textContent?.trim())
+    expect(label).toEqual(expect.arrayContaining(['Periode', 'Unit / Satker', 'Status']))
+    expect(panel?.querySelector('[data-testid="slipgaji-table-scroll"]')).not.toBeNull()
+  })
+
+  it('tidak ada data yang cocok → UiStateMessage di dalam kartu, tabel tidak dirender', async () => {
+    server({ ...DAFTAR([]), ringkasan: { jumlah: '5', dibuka: '1', belum_dibuka: '4' } })
+    await mountPage()
+    expect(testid('slipgaji-kosong')?.querySelector('[data-ui="state-message"]')?.textContent).toContain('Tidak ada data slip gaji yang cocok.')
+    expect(testid('slipgaji-table-scroll')).toBeNull()
+  })
+
+  it('tab Impor: panel Langkah 1 di dalam kartu kaca yang sama', async () => {
+    server()
+    await mountPage()
+    tombol('Impor')?.click()
+    await flushPromises()
+    const panel = testid('slip-kelola-panel')
+    expect(panel?.textContent).toContain('Langkah 1: Unggah Berkas')
+    expect(panel?.querySelector('[data-testid="impor-validasi"]')).not.toBeNull()
+    expect(testid('slipgaji-ringkasan')).toBeNull()
+  })
+
+  it('dialog Rincian memakai kulit modal V5 dengan tombol Tutup Secondary V5', async () => {
+    server()
+    const wrapper = await mountPage()
+    await selectRowAction(wrapper, 'slipgaji-actions-11', 'lihat')
+    await flushPromises()
+    expect(testid('slip-detail-dialog')?.className).toContain('rounded-v5-xl')
+    expect(tombol('Tutup')?.className).toContain('bg-v5-disabled')
   })
 })

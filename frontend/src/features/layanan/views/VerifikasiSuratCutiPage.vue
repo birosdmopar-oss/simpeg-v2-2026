@@ -4,7 +4,8 @@
  * tanpa layout aplikasi; memanggil hanya `GET publik/surat-cuti/{token}` (tanpa jwt). Selama aktif memasang
  * `<meta name="robots" content="noindex, nofollow">`. Keadaan: memuat / "Dokumen Asli" (jenis surat, penanda tangan, tanggal
  * tanda tangan, status TTE "ditandatangani"/"belum" — tanpa NIP dan tanpa unduh PDF) / tidak ditemukan (pesan seragam) /
- * terlalu banyak permintaan (429). Satu-satunya tautan ke halaman berlogin = tombol "Masuk".
+ * terlalu banyak permintaan (429).
+ * CR-290: tombol "Masuk" dihapus — halaman ini tidak memuat tautan ke halaman berlogin.
  * CR-200 (A): tampilan memakai pola halaman auth V5 (AuthCardLayout, CR-190); judul halaman = h2 di bawah brand h1.
  */
 import { BadgeCheck, CircleX, Clock, LoaderCircle, ShieldCheck } from 'lucide-vue-next'
@@ -13,7 +14,6 @@ import { onBeforeRouteUpdate, useRoute } from 'vue-router'
 
 import { isApiError } from '@/lib/axios'
 import AuthCardLayout from '@/features/auth/components/AuthCardLayout.vue'
-import { UiButton } from '@/shared/ui'
 
 import { suratCutiPublikService, type VerifikasiSuratCuti } from '../services/suratCutiPublik.service'
 
@@ -73,7 +73,7 @@ onBeforeUnmount(() => {
 <template>
   <!-- CR-200 (A): pola halaman auth V5 (AuthCardLayout CR-190): latar foto, kartu glass, brand SIMPEG (h1). Figma
        halaman verifikasi belum ada; isi, teks, dan alur tetap seperti sebelumnya. -->
-  <AuthCardLayout>
+  <AuthCardLayout :segel-bsre="false">
     <div class="flex flex-col gap-5">
       <div class="flex items-start gap-3">
         <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-v5-md bg-v5-primary/10 text-v5-primary">
@@ -136,10 +136,6 @@ onBeforeUnmount(() => {
           <p class="text-[0.875rem] leading-5 text-v5-text">{{ pesan }}</p>
         </div>
       </section>
-
-      <div class="border-t border-v5-border-subtle pt-4">
-        <UiButton appearance="v5" variant="secondary" block :to="{ name: 'login' }">Masuk</UiButton>
-      </div>
     </div>
   </AuthCardLayout>
 </template>

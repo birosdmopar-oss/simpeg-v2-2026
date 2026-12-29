@@ -5,6 +5,7 @@
  * bertanda bahaya), kolom Status hanya badge. Item urutan hanya untuk master ber-`order` dan hanya saat satu lingkup utuh
  * tampil: rumpun global, sub rumpun per rumpun; jabatan akademik & periode struktur tanpa urutan.
  */
+import { barisMenurutKolom, siapkanLayarSempit } from '@/test/layarSempit'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -241,5 +242,68 @@ describe('MasterFormDialog — master G-02 sisa (DBV-018/CR-032)', () => {
       expect(masterService.create).toHaveBeenCalledWith('subrumpun-jabatan', expect.objectContaining({ id_rumpun_jabatan: '2', subrumpun_jabatan: 'Ekonomi Kreatif' })),
     )
     wrapper.unmount()
+  })
+
+  it('CR-391 (P-J): menambah periode struktur meminta konfirmasi sebelum disimpan; mengubah tidak', async () => {
+    const dialog = () => document.body.querySelector<HTMLElement>('[role="alertdialog"]')
+    const klik = async (teks: string) => {
+      ;[...dialog()!.querySelectorAll('button')].find((b) => b.textContent?.trim() === teks)!.click()
+      await flushPromises()
+    }
+    const baris: MasterRow = { id_periode_struktur_jabatan: '3', periode_struktur_jabatan: '2027', status: '1' }
+    vi.mocked(masterService.create).mockResolvedValue(baris)
+    let wrapper = mount(MasterFormDialog, { props: { open: true, meta: PERIODE, allMeta: G02B, row: null }, attachTo: document.body })
+    await flushPromises()
+    await typeInto('input[name="periode_struktur_jabatan"]', '2027')
+    await submitForm()
+    await vi.waitFor(() => expect(dialog()?.textContent).toContain('langsung menggantikan periode yang berjalan di seluruh aplikasi'))
+    expect(masterService.create).not.toHaveBeenCalled()
+    await klik('Batal')
+    expect(dialog()).toBeNull()
+    expect(masterService.create).not.toHaveBeenCalled()
+    expect(el<HTMLInputElement>('input[name="periode_struktur_jabatan"]').value).toBe('2027')
+
+    await submitForm()
+    await vi.waitFor(() => expect(dialog()).not.toBeNull())
+    await klik('Ya, simpan')
+    expect(masterService.create).toHaveBeenCalledWith('periode-struktur-jabatan', expect.objectContaining({ periode_struktur_jabatan: '2027' }))
+    expect(wrapper.emitted('saved')).toHaveLength(1)
+    wrapper.unmount()
+
+    vi.mocked(masterService.update).mockResolvedValue(baris)
+    wrapper = mount(MasterFormDialog, { props: { open: true, meta: PERIODE, allMeta: G02B, row: baris }, attachTo: document.body })
+    await flushPromises()
+    await submitForm()
+    await vi.waitFor(() => expect(masterService.update).toHaveBeenCalled())
+    expect(dialog()).toBeNull()
+    wrapper.unmount()
+  })
+})
+
+describe('MasterDataView — HP (CR-395)', () => {
+  const sempit = siapkanLayarSempit()
+  const PIMPINAN_UTAMA = { id_subrumpun_jabatan: '7', subrumpun_jabatan: 'Pimpinan Utama', id_rumpun_jabatan: '1', parent_nama: 'Manajemen', order: 1, status: '2' } as MasterRow
+
+  it('K-31: di bawah 1024 px Status tepat sesudah nama, sel cocok dengan judulnya; desktop tetap di belakang', async () => {
+    sempit()
+    let w = await mountMaster('subrumpun-jabatan', [PIMPINAN_UTAMA])
+    let hasil = barisMenurutKolom(w.element, w.get('[data-testid="master-row-7"]').element)
+    expect(hasil.judul.indexOf('Status')).toBe(hasil.judul.indexOf('Rumpun Jabatan') - 1)
+    expect(hasil.judul.filter((j) => j === 'Status')).toHaveLength(1)
+    expect(hasil.isi).toMatchObject({ Status: 'Tidak Aktif', 'Rumpun Jabatan': 'Manajemen' })
+    w.unmount()
+
+    vi.unstubAllGlobals()
+    w = await mountMaster('subrumpun-jabatan', [PIMPINAN_UTAMA])
+    hasil = barisMenurutKolom(w.element, w.get('[data-testid="master-row-7"]').element)
+    expect(hasil.judul.slice(-2)).toEqual(['Status', 'Aksi'])
+    expect(hasil.isi.Status).toBe('Tidak Aktif')
+    w.unmount()
+  })
+
+  it('U-64: tinggi tombol "Tambah …" mengikuti tulisan di HP', async () => {
+    const w = await mountMaster('rumpun-jabatan', [])
+    for (const id of ['master-add', 'master-empty-add']) expect(w.get(`[data-testid="${id}"]`).classes()).toEqual(expect.arrayContaining(['max-sm:h-auto', 'max-sm:min-h-[2.375rem]']))
+    w.unmount()
   })
 })

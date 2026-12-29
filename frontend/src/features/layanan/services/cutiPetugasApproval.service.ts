@@ -1,7 +1,7 @@
 /**
  * Klien Modul C — Petugas Approval Cuti (aturan `pa_layanan` jenis 1; PRD Fase 4 §6.2, README Layanan). Role 1, 3.
  * `api` sudah membuka amplop, jadi service membaca `res.data` langsung (CR-059); id dan flag dinormalkan (CR-049).
- *   GET    cuti/petugas-approval                 daftar (`items`, `total`) — role 3 hanya unit sendiri
+ *   GET    cuti/petugas-approval?search=         daftar (`items`, `total`) — role 3 hanya unit sendiri; `search` CR-253
  *   GET    cuti/petugas-approval/opsi            opsi form (jenis pegawai, group jabatan pakai gol, koordinasi, unit terkunci)
  *   POST   cuti/petugas-approval                 tambah
  *   PUT    cuti/petugas-approval/{id}            ubah (hanya baris status 1)
@@ -43,6 +43,8 @@ export interface PetugasApprovalCuti {
 export interface PetugasListQuery {
   page: number
   per_page: number
+  /** CR-249: kotak cari pemohon/petugas (server CR-253). */
+  search?: string
 }
 
 export interface PetugasListResponse {
@@ -56,6 +58,8 @@ export interface PetugasOpsi {
   id_jenis_pa: number
   jenis_pegawai: { id_jenis_pegawai: number; jenis_pegawai: string }[]
   group_jabatan_pakai_gol: number[]
+  /** Pilihan `gol_ruang_pemohon` per jenis pegawai; nilainya disimpan apa adanya (CR-352). */
+  gol_ruang_pemohon: { id_jenis_pegawai: number; pilihan: string[] }[]
   jabatan_koordinasi: { id_jabatan_koordinasi: number; jabatan: string; jenis: number }[]
   unit_terkunci: { id_unit: number; unit: string } | null
 }
@@ -112,7 +116,7 @@ export function normalisasiPetugas(raw: Record<string, unknown>): PetugasApprova
 
 export const cutiPetugasApprovalService = {
   async list(query: PetugasListQuery): Promise<PetugasListResponse> {
-    const { data } = await api.get<Record<string, unknown>>('/cuti/petugas-approval', { params: { page: query.page, per_page: query.per_page } })
+    const { data } = await api.get<Record<string, unknown>>('/cuti/petugas-approval', { params: { page: query.page, per_page: query.per_page, ...(query.search ? { search: query.search } : {}) } })
     return {
       items: daftarRecord(data.items).map(normalisasiPetugas),
       total: num(data.total),
@@ -128,6 +132,10 @@ export const cutiPetugasApprovalService = {
       id_jenis_pa: num(data.id_jenis_pa),
       jenis_pegawai: daftarRecord(data.jenis_pegawai).map((j) => ({ id_jenis_pegawai: num(j.id_jenis_pegawai), jenis_pegawai: String(j.jenis_pegawai ?? '') })),
       group_jabatan_pakai_gol: (Array.isArray(data.group_jabatan_pakai_gol) ? data.group_jabatan_pakai_gol : []).map((g) => num(g)),
+      gol_ruang_pemohon: daftarRecord(data.gol_ruang_pemohon).map((g) => ({
+        id_jenis_pegawai: num(g.id_jenis_pegawai),
+        pilihan: (Array.isArray(g.pilihan) ? g.pilihan : []).map((p) => String(p)),
+      })),
       jabatan_koordinasi: daftarRecord(data.jabatan_koordinasi).map((k) => ({
         id_jabatan_koordinasi: num(k.id_jabatan_koordinasi),
         jabatan: String(k.jabatan ?? ''),

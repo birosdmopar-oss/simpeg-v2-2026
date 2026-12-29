@@ -23,6 +23,12 @@ import logoBsre from '@/assets/auth/logo-bsre.png'
 import logoKemenpar from '@/assets/auth/logo-kemenpar-128.png'
 import logoKemenpar256 from '@/assets/auth/logo-kemenpar-256.png'
 import logoWonderful from '@/assets/auth/logo-wonderful-indonesia.png'
+
+/**
+ * CR-355 (T-11): segel "Tersertifikasi Sertifikat Elektronik" adalah identitas halaman masuk, bukan status dokumen. Halaman
+ * verifikasi surat/slip mematikannya supaya dokumen tidak valid tidak terlihat tersertifikasi.
+ */
+withDefaults(defineProps<{ segelBsre?: boolean }>(), { segelBsre: true })
 </script>
 
 <template>
@@ -83,6 +89,7 @@ import logoWonderful from '@/assets/auth/logo-wonderful-indonesia.png'
         </div>
 
         <footer
+          v-if="segelBsre"
           class="flex flex-col items-center justify-center gap-2 border-t border-v5-border-subtle bg-white px-4 py-4 min-[360px]:flex-row min-[480px]:gap-3 min-[480px]:px-10"
           data-testid="auth-footer"
         >

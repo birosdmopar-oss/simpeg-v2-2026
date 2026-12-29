@@ -15,7 +15,7 @@ use Throwable;
  */
 final class KeteranganAntrean
 {
-    /** kode jenis antrean => label legacy "Jenis Data" (`LN:2367-2385`, "KARPEG"/"KARISKARSU" `LN:1602, 1607`). */
+    /** kode jenis antrean => label legacy "Jenis Data" (`LN:2367-2385`, istilah baku Kartu Pegawai dan Karis/Karsu: CR-397 U-38). */
     public const LABEL = [
         AntreanApproval::BIODATA => 'Data Umum',
         'pendidikan'             => 'Pendidikan',
@@ -30,8 +30,8 @@ final class KeteranganAntrean
         'kgb'                    => 'KGB',
         'tanda-jasa'             => 'Tanda Jasa',
         'ak'                     => 'Angka Kredit',
-        'karpeg'                 => 'KARPEG',
-        'kariskarsu'             => 'KARISKARSU',
+        'karpeg'                 => 'Kartu Pegawai',
+        'kariskarsu'             => 'Karis/Karsu',
     ];
 
     private const BULAN = [1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];

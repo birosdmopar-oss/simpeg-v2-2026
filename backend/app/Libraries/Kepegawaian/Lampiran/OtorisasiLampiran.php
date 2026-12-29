@@ -421,9 +421,27 @@ final class OtorisasiLampiran
      */
     private function bukanLampiranWajibTerakhir(string $nip, int $idRiwayat, string $idEntri, bool $kunci): void
     {
-        if ($this->aturan($idRiwayat)->wajib && $this->jumlahLampiran($nip, $idRiwayat, $idEntri, $kunci) <= 1) {
+        if ($this->wajibUntukBaris($idRiwayat, $idEntri) && $this->jumlahLampiran($nip, $idRiwayat, $idEntri, $kunci) <= 1) {
             throw ValidationException::forField('berkas', 'Lampiran wajib tidak boleh dihapus semua. Unggah berkas pengganti dulu, lalu hapus yang lama.');
         }
+    }
+
+    /**
+     * CR-361: wajib menurut isi barisnya ({@see RiwayatDefinisi::lampiranWajib()}, sama dengan saat simpan); entri baris
+     * anak memakai aturan dasarnya.
+     */
+    private function wajibUntukBaris(int $idRiwayat, string $idEntri): bool
+    {
+        $aturan   = $this->aturan($idRiwayat);
+        $definisi = $this->definisi($idRiwayat);
+
+        if (! $aturan->wajib || $definisi->entriLampiran($idRiwayat) !== null) {
+            return $aturan->wajib;
+        }
+
+        $baris = $this->koneksi()->table($definisi->tabel())->where($definisi->primaryKey(), $idEntri)->get()->getRowArray();
+
+        return $definisi->lampiranWajib($aturan, $baris ?? []);
     }
 
     private function jumlahLampiran(string $nip, int $idRiwayat, string $idEntri, bool $kunci): int

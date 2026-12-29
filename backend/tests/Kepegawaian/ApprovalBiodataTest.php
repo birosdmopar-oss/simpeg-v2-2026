@@ -175,6 +175,29 @@ final class ApprovalBiodataTest extends DatabaseTestCase
         $this->assertForbidden(fn () => $this->service()->pengajuan($lain, $id));
     }
 
+    /**
+     * CR-361: ID master tidak dikirim bila namanya ikut berubah; ID tanpa perubahan nama tetap terlihat.
+     */
+    public function testDetailPerubahanTanpaIdMasterYangBernama(): void
+    {
+        $agama = [];
+
+        foreach (['Agama Uji A', 'Agama Uji B'] as $nama) {
+            $this->db->table('agama')->insert(['agama' => $nama, 'status' => 1]);
+            $agama[$nama] = (int) $this->db->insertID();
+        }
+
+        $this->db->table('provinsi')->insert(['id_provinsi' => '97', 'provinsi' => 'Provinsi Uji', 'status' => 1]);
+        $nip = $this->buatPegawai(['id_agama' => $agama['Agama Uji A'], 'agama' => 'Agama Uji A', 'provinsi_lahir' => 'Provinsi Uji']);
+        $id  = $this->ajukan($nip, ['id_agama' => $agama['Agama Uji B'], 'agama' => 'Agama Uji B', 'id_provinsi_lahir' => '97']);
+
+        $kolom = array_column($this->service()->pengajuan($this->auth(Role::SUPER_ADMIN), $id)['perubahan'], 'kolom');
+
+        $this->assertContains('agama', $kolom);
+        $this->assertNotContains('id_agama', $kolom);
+        $this->assertContains('id_provinsi_lahir', $kolom);
+    }
+
     public function testEndpointProsesDanDetail(): void
     {
         $nip           = $this->buatPegawai(['no_hp' => '0811']);

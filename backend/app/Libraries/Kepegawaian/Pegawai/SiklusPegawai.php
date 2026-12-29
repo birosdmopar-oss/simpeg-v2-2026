@@ -242,6 +242,11 @@ final class SiklusPegawai
             . ((string) ($param['glr_akhir'] ?? '') !== '' ? ', ' . $param['glr_akhir'] : '');
         $role = AkunPegawai::roleUntukJenisPegawai(isset($param['id_jenis_pegawai']) ? (int) $param['id_jenis_pegawai'] : null);
 
+        // CR-405: akun PTT tidak dipakai lagi, jadi pegawai PTT disimpan tanpa akun login.
+        if ($role === Role::PTT) {
+            return ['id_pengguna' => null, 'username' => $nip, 'user_level' => $role, 'created' => false, 'initial_password' => null, 'email_skipped' => false];
+        }
+
         $akun = $this->provisioner->provisionDenganPasswordNip(['nip' => $nip, 'name' => mb_substr($nama, 0, 150), 'email' => $email], $role);
 
         if (! $akun['created']) {

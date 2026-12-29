@@ -68,7 +68,8 @@ final class KontenGambarServiceTest extends DatabaseTestCase
         $this->assertSame(1, $r['urutan']);
         $this->assertSame(2, $s['urutan']);
         $this->assertSame(1, $r['jumlah_penerima']);
-        $this->assertSame('/konten/popup/' . $r['id'] . '/gambar', $r['gambar_url']);
+        // CR-330 R1: path tetap + penanda versi berkas (12 hex).
+        $this->assertMatchesRegularExpression('#^/konten/popup/' . $r['id'] . '/gambar\?v=[0-9a-f]{12}$#', $r['gambar_url']);
         $this->assertSame('2026-11-01 08:00:00', $r['tgl_mulai']);
 
         $row = $this->db->table('popup')->where('id_popup', $r['id'])->get()->getRowArray();
@@ -144,6 +145,52 @@ final class KontenGambarServiceTest extends DatabaseTestCase
         $this->assertSame($baru['file'], $this->db->table('popup')->where('id_popup', $r['id'])->get()->getRowArray()['file']);
     }
 
+    public function testCr330PenandaVersiGambarHanyaBerubahSaatBerkasDiganti(): void
+    {
+        [, $p1, $p2] = $this->satkerDenganDuaPegawai();
+        $svc         = $this->service(JenisGambar::Popup);
+        $input       = $this->input(['target' => ['pegawai' => [$p1, $p2]]]);
+        $a           = $svc->buat($input, $this->gambar(300, 200), 1);
+        $b           = $svc->buat($input, $this->gambar(300, 200), 1);
+        $v           = static fn (string $url): string => (string) parse_url($url, PHP_URL_QUERY);
+        $daftar      = fn (int $id): string => array_column($svc->daftar([])['items'], 'gambar_url', 'id')[$id];
+        $aktif       = fn (int $id): string => array_column($svc->aktif($p1), 'gambar_url', 'id')[$id];
+        $awal        = $a['gambar_url'];
+
+        $this->assertMatchesRegularExpression('/^v=[0-9a-f]{12}$/', $v($awal));
+        $this->assertNotSame($v($awal), $v($b['gambar_url']), 'penanda berbeda antar konten');
+        // Bentuk yang sama di semua respons: buat, daftar kelola, dan aktif.
+        $this->assertSame($awal, $daftar($a['id']));
+        $this->assertSame($awal, $aktif($a['id']));
+
+        // Ubah keterangan/periode/target tanpa berkas, dan geser urutan → penanda tetap.
+        $tanpaBerkas = $svc->ubah($a['id'], $this->input(['target' => ['pegawai' => [$p1]], 'keterangan' => 'berubah', 'tgl_akhir' => '2026-11-29 12:00']), null, 2);
+        $this->assertSame($awal, $tanpaBerkas['gambar_url']);
+        $svc->geser($a['id'], 'turun');
+        $this->assertSame($awal, $daftar($a['id']));
+        $this->assertSame($awal, $aktif($a['id']));
+
+        // Ganti berkas → penanda berubah; path tetap.
+        $ganti = $svc->ubah($a['id'], $this->input(['target' => ['pegawai' => [$p1]]]), $this->gambar(320, 220), 2);
+        $this->assertNotSame($v($awal), $v($ganti['gambar_url']));
+        $this->assertSame(strtok($awal, '?'), strtok($ganti['gambar_url'], '?'));
+        $this->assertSame($ganti['gambar_url'], $aktif($a['id']));
+
+        // Nama/kunci berkas acak dan kolom internal tidak muncul di respons mana pun.
+        $kunci = (string) $this->db->table('popup')->where('id_popup', $a['id'])->get()->getRowArray()['file'];
+        $acak  = pathinfo($kunci, PATHINFO_FILENAME);
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{32}$/', $acak);
+
+        foreach ([$ganti, $svc->daftar([]), $svc->aktif($p1)] as $respons) {
+            $json = (string) json_encode($respons);
+            $this->assertStringNotContainsString($acak, $json);
+            $this->assertStringNotContainsString(substr($acak, 0, 12), $json, 'penanda bukan potongan kunci berkas');
+            $this->assertStringNotContainsString('updated_at', $json);
+        }
+
+        $this->assertSame(['id', 'url', 'gambar_url', 'keterangan'], array_keys($svc->aktif($p1)[0]), 'bentuk respons aktif tetap');
+    }
+
     public function testGeserDanHapus(): void
     {
         $svc = $this->service(JenisGambar::Banner);
@@ -202,6 +249,44 @@ final class KontenGambarServiceTest extends DatabaseTestCase
 
         $this->assertCount(1, $svc->aktif($p1), 'hari terakhir masih berlaku');
         $this->assertCount(0, $this->service(JenisGambar::Banner, '2026-12-01 00:00:00')->aktif($p1));
+    }
+
+    public function testBannerSeluruhKementerianSampaiKePegawaiYangDitambahkanKemudian(): void
+    {
+        [$satker, $p1, $p2] = $this->satkerDenganDuaPegawai();
+        $periode            = ['tgl_mulai' => '2026-11-01', 'tgl_akhir' => '2026-11-30'];
+        $svc                = $this->service(JenisGambar::Banner, '2026-11-15 10:00:00');
+        $semua              = $svc->buat($periode + ['target' => ['unit_satker' => ['0'], 'kecuali' => [$p2]]], $this->gambar(1600, 400), 1);
+        $unit               = $svc->buat($periode + ['target' => ['unit_satker' => ["sat_{$satker}"]]], $this->gambar(1600, 400), 1);
+        $popup              = $this->service(JenisGambar::Popup, '2026-11-15 10:00:00');
+        $popup->buat($this->input(['target' => ['unit_satker' => ['0']]]), $this->gambar(300, 200), 1);
+
+        $baru  = $this->buatPegawaiDiSatker($satker);
+        $nonak = $this->buatPegawaiDiSatker($satker);
+        $this->db->table('pegawai')->where('nip', $nonak)->update(['status' => 2]);
+
+        // Hanya banner seluruh kementerian; target satker dan popup tetap penerima saat disimpan.
+        $this->assertSame([$semua['id']], array_column($svc->aktif($baru), 'id'));
+        $this->assertSame([], $popup->aktif($baru));
+        $this->assertSame([$semua['id'], $unit['id']], array_column($svc->aktif($p1), 'id'));
+        $this->assertSame([$unit['id']], array_column($svc->aktif($p2), 'id'), 'dikecualikan');
+        $this->assertSame([], $svc->aktif($nonak), 'pegawai tidak aktif');
+        $this->assertSame('image/png', $svc->bacaGambar($semua['id'], Role::PEGAWAI, $baru)['mime']);
+
+        $jumlah   = array_column($svc->daftar([])['items'], 'jumlah_penerima', 'id');
+        $penerima = $svc->penerima($semua['id'], []);
+        $this->assertSame([$semua['jumlah_penerima'] + 1, 2], [$jumlah[$semua['id']], $jumlah[$unit['id']]]);
+        $this->assertSame($jumlah[$semua['id']], $penerima['total']);
+        $this->assertContains($baru, array_column($penerima['items'], 'nip'));
+        $this->assertNotContains($p2, array_column($penerima['items'], 'nip'));
+
+        // Penerima lama yang kemudian tidak aktif tetap penerima, dan jumlahnya tidak berubah.
+        $this->db->table('pegawai')->where('nip', $p1)->update(['status' => 2]);
+        $this->assertSame([$semua['id'], $unit['id']], array_column($svc->aktif($p1), 'id'));
+        $this->assertSame($penerima['total'], $svc->penerima($semua['id'], [])['total']);
+
+        $this->expectException(NotFoundException::class);
+        $svc->bacaGambar($unit['id'], Role::PEGAWAI, $baru);
     }
 
     public function testAksesGambarHanyaRole1AtauPenerima(): void

@@ -10,6 +10,7 @@
  *    lihat. Sesudah mutasi daftar dimuat ulang, cache folder dikosongkan dan folder dimuat ulang (AC2-12).
  * Tanpa data contoh. Semua teks diinterpolasi (tanpa `v-html`).
  */
+import { FolderOpen, RefreshCw } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
@@ -18,7 +19,7 @@ import { Role } from '@/features/auth/types'
 import { isApiError } from '@/lib/axios'
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiButton, UiCard, UiCheckbox, UiExportMenu, UiNotice, UiPagination, UiSearchInput, UiSelect } from '@/shared/ui'
+import { UiButton, UiCard, UiCheckbox, UiExportMenu, UiNotice, UiPagination, UiSearchInput, UiSelect, UiStateMessage, useToast } from '@/shared/ui'
 import type { Crumb, ExportFormat, SelectOption } from '@/shared/ui'
 
 import { ambilFolderArsip, kosongkanFolderArsip, simpanFolderArsip } from '../arsip.cache'
@@ -80,7 +81,8 @@ const kataCari = ref('')
 const page = ref(1)
 const jenisDipilih = ref('')
 const belumTerhubung = ref(false)
-const pesan = ref<{ tone: 'success' | 'danger'; text: string } | null>(null)
+const toast = useToast()
+const pesan = ref<{ tone: 'danger'; text: string } | null>(null)
 /** Galat memuat folder (identitas / `aksi.jenis_hubungkan`); tampil dengan "Coba lagi". */
 const galatRingkas = ref<string | null>(null)
 const memuatRingkas = ref(false)
@@ -224,6 +226,7 @@ const namaPegawai = computed(() => (ringkas.value ? namaPegawaiArsip(ringkas.val
 const namaFolder = computed(() => labelFolder(folderParam.value, ringkas.value?.folder ?? []))
 
 const crumbs = computed<Crumb[]>(() => [
+  { label: 'Beranda', to: { name: 'home' } },
   { label: 'Arsip', to: { name: 'arsip' } },
   { label: namaPegawai.value, to: { name: 'arsip-pegawai', params: { nip: nip.value } } },
   { label: namaFolder.value },
@@ -258,7 +261,7 @@ function bukaHapus(item: ArsipBerkas): void {
 
 /** Sesudah mutasi: daftar dimuat ulang, cache folder dikosongkan dan folder dimuat ulang (jumlah per folder, AC2-12). */
 async function sesudahMutasi(teks: string): Promise<void> {
-  pesan.value = { tone: 'success', text: teks }
+  toast.success(teks)
   kosongkanFolderArsip()
   await Promise.all([muatRingkas(true), muatBerkas()])
 }
@@ -280,7 +283,7 @@ async function konfirmasiHapus(): Promise<void> {
     await sesudahMutasi('Arsip dihapus.')
   } catch (error) {
     const galat = urainGalatAksi(error, ['id_attachment'])
-    pesan.value = { tone: 'danger', text: galat.kolom.id_attachment ?? galat.umum }
+    toast.error(galat.kolom.id_attachment ?? galat.umum)
     if (galat.basi) await muatUlangBasi()
   } finally {
     menghapus.value = false
@@ -295,7 +298,7 @@ async function ekspor(format: ExportFormat['key']): Promise<void> {
   try {
     simpanBerkas(await arsipService.ekspor(nip.value, format as FormatEksporArsip, kueri))
   } catch (error) {
-    pesan.value = { tone: 'danger', text: urainGalatAksi(error).umum }
+    toast.error(urainGalatAksi(error).umum)
   } finally {
     mengekspor.value = false
   }
@@ -305,7 +308,7 @@ async function ekspor(format: ExportFormat['key']): Promise<void> {
 <template>
   <RedesignShell :breadcrumbs="crumbs">
     <!-- CR-234 (P6, AGENTS §3.4): halaman tabel = page-fill + kartu kaca fill + table-fill; judul di dalam kartu.
-         Figma V5 untuk halaman Arsip belum ada (AGENTS §3.6): pola mengikuti Manajemen Akun. -->
+         CR-370 (Figma Flow 41): tabel tembus di atas kartu kaca, header kolom abu. -->
     <section class="page-fill flex flex-col" data-testid="arsip-folder-page" :aria-busy="loading">
       <UiCard glass fill flush>
         <template #header>
@@ -318,7 +321,10 @@ async function ekspor(format: ExportFormat['key']): Promise<void> {
           <div v-if="!folderTidakAda" data-testid="arsip-ekspor">
             <UiExportMenu :formats="FORMAT_EKSPOR" :disabled="loading" :loading="mengekspor" @select="ekspor" />
           </div>
-          <UiButton appearance="outline" :to="{ name: 'arsip-pegawai', params: { nip } }" data-testid="arsip-kembali">Semua folder</UiButton>
+          <UiButton variant="secondary" :to="{ name: 'arsip-pegawai', params: { nip } }" data-testid="arsip-kembali">
+            <template #icon-left><FolderOpen class="h-4 w-4" aria-hidden="true" /></template>
+            Semua folder
+          </UiButton>
         </template>
 
         <div v-if="pesan || galatRingkas" class="space-y-3 px-5 pb-3">
@@ -330,7 +336,7 @@ async function ekspor(format: ExportFormat['key']): Promise<void> {
         </div>
 
         <div v-if="folderTidakAda" class="px-5 pb-5">
-          <UiNotice tone="danger" data-testid="arsip-failure">{{ failure }}</UiNotice>
+          <UiStateMessage type="error" :title="failure ?? ''" compact data-testid="arsip-failure" />
         </div>
 
         <template v-else>
@@ -354,11 +360,15 @@ async function ekspor(format: ExportFormat['key']): Promise<void> {
             </div>
           </template>
         </div>
-        <div v-if="failure" class="table-fill bg-white p-5">
-          <UiNotice tone="danger" data-testid="arsip-failure">
-            <span>{{ failure }}</span>
-            <UiButton size="sm" appearance="outline" class="ml-3" data-testid="arsip-coba-lagi" @click="muatBerkas">Coba lagi</UiButton>
-          </UiNotice>
+        <div v-if="failure" class="table-fill p-5">
+          <UiStateMessage type="error" :title="failure" compact data-testid="arsip-failure">
+            <template #actions>
+              <UiButton variant="secondary" data-testid="arsip-coba-lagi" @click="muatBerkas">
+                <template #icon-left><RefreshCw class="h-4 w-4" aria-hidden="true" /></template>
+                Coba lagi
+              </UiButton>
+            </template>
+          </UiStateMessage>
         </div>
         <ArsipBerkasTable
           v-else
@@ -372,7 +382,7 @@ async function ekspor(format: ExportFormat['key']): Promise<void> {
           @hubungkan="bukaHubungkan"
           @hapus="bukaHapus"
         />
-        <div v-if="hasil && hasil.total > hasil.per_page" class="border-t border-v5-border-subtle bg-white px-5 py-4">
+        <div v-if="hasil && hasil.total > hasil.per_page" class="border-t border-v5-border-subtle px-5 py-4">
           <UiPagination v-model:page="page" :per-page="hasil.per_page" :total="hasil.total" />
         </div>
         </template>
@@ -397,6 +407,7 @@ async function ekspor(format: ExportFormat['key']): Promise<void> {
       :description="hapusItem ? `${hapusItem.nama_arsip} akan dihapus dari daftar arsip. Berkas fisik tidak ikut dihapus.` : ''"
       confirm-label="Ya, hapus"
       danger
+      tone="destructive"
       @confirm="konfirmasiHapus"
     />
   </RedesignShell>

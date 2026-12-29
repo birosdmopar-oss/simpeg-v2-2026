@@ -29,6 +29,7 @@ import RedesignShell from '@/shared/layouts/RedesignShell.vue'
 
 import { cutiService } from '../services/cuti.service'
 import type { CutiItem } from '../types'
+import { tungguKomponenMalas } from '@/test/komponenMalas'
 
 const svc = vi.mocked(cutiService)
 
@@ -55,7 +56,8 @@ async function mountShell(role: RoleCode, extra: Parameters<typeof loginAs>[1] =
   await router.push('/')
   await router.isReady()
   const wrapper = mount(RedesignShell, { slots: { default: '<p>beranda</p>' }, global: { plugins: [router], stubs: { ...STUB_HOST_SHELL, PengingatCutiShell: false } }, attachTo: document.body })
-  await flushPromises()
+  // CR-330: dialog pengingat dimuat malas saat pertama dibuka.
+  await tungguKomponenMalas()
   return { wrapper, router, auth }
 }
 
@@ -65,7 +67,8 @@ async function mountShellDenganStore() {
   await router.push('/')
   await router.isReady()
   const wrapper = mount(RedesignShell, { slots: { default: '<p>beranda</p>' }, global: { plugins: [router], stubs: { ...STUB_HOST_SHELL, PengingatCutiShell: false } }, attachTo: document.body })
-  await flushPromises()
+  // CR-330: dialog pengingat dimuat malas saat pertama dibuka.
+  await tungguKomponenMalas()
   return wrapper
 }
 
@@ -134,6 +137,17 @@ describe('PengingatCutiShell', () => {
     q<HTMLButtonElement>('[data-testid="pengingat-proses-5"]')!.click()
     await flushPromises()
     expect(router.currentRoute.value.fullPath).toBe('/layanan/cuti/5')
+    expect(q('[data-testid="pengingat-cuti-dialog"]')).toBeNull()
+  })
+
+  it('CR-305: "Lihat di Monitoring" membuka tab Monitoring dengan filter Perlu tindakan saya dan menutup dialog', async () => {
+    svc.pengingat.mockResolvedValue({ items: [baris(5)], total: 1 })
+    const { router } = await mountShell(Role.PEGAWAI)
+    router.addRoute({ path: '/layanan/cuti', name: 'layanan-cuti', component: { render: () => null } })
+
+    q<HTMLButtonElement>('[data-testid="pengingat-monitoring"]')!.click()
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/layanan/cuti?tab=monitoring&tindakan=1')
     expect(q('[data-testid="pengingat-cuti-dialog"]')).toBeNull()
   })
 

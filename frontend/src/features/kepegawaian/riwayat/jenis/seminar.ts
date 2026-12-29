@@ -33,7 +33,7 @@ export default defineRiwayatJenis({
     A('keterangan', 'Keterangan', { max: 255 }),
   ],
   // Seminar::lampiran(): sertifikat kode 22 wajib, 1 MB (legacy).
-  lampiran: [{ id_riwayat: 22, label: 'Sertifikat', wajib: true, batas_mb: 1, ekstensi: ['jpg', 'jpeg', 'png', 'gif', 'pdf'] }],
+  lampiran: [{ id_riwayat: 22, label: 'Sertifikat', wajib: true, ekstensi: ['jpg', 'jpeg', 'png', 'gif', 'pdf'] }],
   pilihStatusSaatUbah: [Role.SUPER_ADMIN],
   kunciHapusDisetujuiRole: [Role.ADMIN_SATKER, ...UL_PEGAWAI],
   kunciUbahDisetujuiRole: UL_PEGAWAI,

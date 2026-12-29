@@ -77,7 +77,7 @@ final class PusatNotifikasiTest extends DatabaseTestCase
             $this->assertSame('private, no-store', $res->response()->getHeaderLine('Cache-Control'), 'CR-147: tepat satu nilai');
 
             $data = $this->json($res)['data'];
-            $this->assertSame(['notifikasi_belum_dibaca', 'butuh_approval', 'akses_approval', 'berita_belum_dibaca', 'tiket_belum_dibaca', 'diperbarui_at'], array_keys($data), "role {$role}");
+            $this->assertSame(['notifikasi_belum_dibaca', 'butuh_approval', 'akses_approval', 'berita_belum_dibaca', 'tiket_belum_dibaca', 'pengajuan_belum_dibaca', 'diperbarui_at'], array_keys($data), "role {$role}");
             // CR-240 K-5: role 1/3 selalu; role 2 tanpa bawahan LKH / petugas layanan aktif = false; role lain false.
             $this->assertSame(in_array($role, [Role::SUPER_ADMIN, Role::ADMIN_SATKER], true), $data['akses_approval'], "akses_approval role {$role}");
             $this->assertSame(0, $data['notifikasi_belum_dibaca']);
@@ -185,6 +185,41 @@ final class PusatNotifikasiTest extends DatabaseTestCase
         $this->assertSame([], $this->json($this->asRole(Role::PEGAWAI)->get(self::BASE, ['status' => 'belum']))['data']['items']);
     }
 
+    /**
+     * CR-384: alasan LKH ditolak (`riwayat_lckh.catatan`) ikut tampil seperti alasan sumber lain; catatan revisi lama pada LKH yang
+     * sudah disetujui atau kembali menunggu tidak ditampilkan.
+     */
+    public function testNotifikasiLkhMemuatAlasan(): void
+    {
+        foreach ([[2, 'Output belum sesuai', '2026-10-07 01:00:00'], [3, 'Rinci output', '2026-10-06 01:00:00'], [1, 'Catatan revisi lama', '2026-10-05 01:00:00'], [0, 'Catatan revisi lama', '2026-10-04 01:00:00']] as [$status, $catatan, $waktu]) {
+            $this->db->table('riwayat_lckh')->insert([
+                'nip'         => $this->nipPegawai, 'nama' => 'Pegawai Uji', 'tgl_laporan' => '2026-10-05', 'nip_atasan' => AuthSeeder::nipForRole(Role::SUPER_ADMIN),
+                'nama_atasan' => 'Atasan Uji', 'kegiatan' => 'Uji', 'output' => 'Uji', 'status' => $status, 'catatan' => $catatan, 'show_notif' => 1, 'updated_at' => $waktu,
+            ]);
+        }
+
+        $items = $this->json($this->asRole(Role::PEGAWAI)->get(self::BASE))['data']['items'];
+        $this->assertSame([['Ditolak', 'Output belum sesuai'], ['Revisi', 'Rinci output'], ['Disetujui', null], ['Menunggu', null]], array_map(static fn (array $i): array => [$i['status_label'], $i['reason_note']], $items));
+    }
+
+    /**
+     * CR-383: membaca atau menghapus notifikasi tidak mengubah waktu keputusan LKH (`updated_at`).
+     */
+    public function testBacaDanHapusTidakMengubahWaktuKeputusan(): void
+    {
+        $this->db->table('riwayat_lckh')->insert([
+            'nip'         => $this->nipPegawai, 'nama' => 'Pegawai Uji', 'tgl_laporan' => '2026-10-05', 'nip_atasan' => AuthSeeder::nipForRole(Role::SUPER_ADMIN),
+            'nama_atasan' => 'Atasan Uji', 'kegiatan' => 'Uji', 'output' => 'Uji', 'status' => 1, 'show_notif' => 1, 'updated_at' => '2026-10-05 01:00:00',
+        ]);
+        $id    = (int) $this->db->insertID();
+        $baris = fn (): array => array_map('strval', $this->db->table('riwayat_lckh')->select('show_notif, updated_at')->where('id_riwayat_lckh', $id)->get()->getRowArray());
+
+        $this->asRole(Role::PEGAWAI)->withBodyFormat('json')->post(self::BASE . '/baca', ['ids' => ["lkh:{$id}"]])->assertStatus(200);
+        $this->assertSame(['show_notif' => '3', 'updated_at' => '2026-10-05 01:00:00'], $baris());
+        $this->asRole(Role::PEGAWAI)->delete(self::BASE . "/lkh/{$id}")->assertStatus(200);
+        $this->assertSame(['show_notif' => '2', 'updated_at' => '2026-10-05 01:00:00'], $baris());
+    }
+
     public function testTandaiSemuaDanValidasiId(): void
     {
         $this->notifLayanan($this->nipPegawai, '2026-11-01 08:00:00');
@@ -282,6 +317,12 @@ final class PusatNotifikasiTest extends DatabaseTestCase
         $data = $this->json($this->asRole(Role::PEGAWAI)->get(self::BASE . '/butuh-approval'))['data'];
         $this->assertSame([['kode' => 'lkh', 'label' => 'Verifikasi LKH', 'jumlah' => 2, 'url_fe' => '/lkh/verifikasi?tab=verifikasi']], $data['grup']);
         $this->assertSame(2, $this->ringkasan(Role::PEGAWAI)['butuh_approval']);
+
+        // CR-311: penghitung badge LKH = total antrean verifikasi tanpa filter.
+        $atasan = new \App\Libraries\Auth\AuthContext();
+        $atasan->setClaims(['sub' => 1, 'role' => Role::PEGAWAI, 'nip' => $this->nipPegawai]);
+        $this->assertSame(2, service('lkhService')->jumlahVerifikasiMenunggu($atasan));
+        $this->assertSame(2, service('lkhService')->verifikasi($atasan)['meta']['total']);
     }
 
     public function testHistoriApprovalBulanDanKolomUa(): void
@@ -300,6 +341,147 @@ final class PusatNotifikasiTest extends DatabaseTestCase
         $this->assertSame('Disetujui', $data['items'][0]['status_label']);
 
         $this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/histori-approval', ['bulan' => '2020-01'])->assertStatus(422);
+    }
+
+    /**
+     * CR-380 (O-59): banyak keputusan pada detik yang sama tetap terurut sama di setiap halaman (id 9 dan 10 tidak tertukar).
+     */
+    public function testHistoriApprovalWaktuSamaTidakBerulangAntarHalaman(): void
+    {
+        $waktu = Time::now('Asia/Jakarta')->format('Y-m') . '-01 03:00:00';
+
+        foreach (range(95, 106) as $id) {
+            $this->riwayatAlamat($this->nipPegawai, ['id_riwayat_alamat' => $id, 'status' => 1, 'show_ua_biro' => 1, 'notif_date' => $waktu]);
+        }
+
+        $ids = [];
+
+        foreach ([1, 2, 3] as $hal) {
+            $data = $this->json($this->asRole(Role::SUPER_ADMIN)->get(self::BASE . '/histori-approval', ['page' => $hal, 'per_page' => 5]))['data'];
+            array_push($ids, ...array_column($data['items'], 'id_baris'));
+        }
+
+        $this->assertSame(range(106, 95), $ids);
+    }
+
+    /**
+     * CR-296: saringan histori — kategori jenis (+ jumlah & opsi), status, rentang tanggal (menggantikan bulan), validasi.
+     */
+    public function testHistoriApprovalSaringanCr296(): void
+    {
+        $bulan  = Time::now('Asia/Jakarta')->format('Y-m');
+        $waktu  = $bulan . '-01 03:00:00';
+        $setuju = $this->riwayatAlamat($this->nipPegawai, ['status' => 1, 'show_ua_biro' => 1, 'notif_date' => $waktu]);
+        $tolak  = $this->riwayatAlamat($this->nipPegawai, ['status' => 2, 'show_ua_biro' => 1, 'notif_date' => $waktu]);
+        $lampau = $this->riwayatAlamat($this->nipPegawai, ['status' => 1, 'show_ua_biro' => 1, 'notif_date' => '2020-01-15 03:00:00']);
+        $url    = self::BASE . '/histori-approval';
+
+        $semua = $this->json($this->asRole(Role::SUPER_ADMIN)->get($url))['data'];
+        $this->assertSame(2, $semua['jumlah_per_jenis']['alamat']);
+        $this->assertContains('alamat', array_column($semua['opsi_jenis'], 'kode'));
+        $this->assertIsArray($semua['opsi_lingkup']);
+
+        $ditolak = $this->json($this->asRole(Role::SUPER_ADMIN)->get($url, ['status' => 'Ditolak']))['data'];
+        $this->assertSame(["alamat:{$tolak}"], array_column($ditolak['items'], 'id'));
+        $this->assertSame(1, $ditolak['jumlah_per_jenis']['alamat']);
+
+        $perJenis = $this->json($this->asRole(Role::SUPER_ADMIN)->get($url, ['jenis' => 'alamat']))['data'];
+        $this->assertSame(2, $perJenis['total']);
+        $this->assertSame(['alamat'], array_values(array_unique(array_column($perJenis['items'], 'jenis'))));
+
+        // Rentang tanggal menggantikan bulan.
+        $rentang = $this->json($this->asRole(Role::SUPER_ADMIN)->get($url, ['tgl_mulai' => '2020-01-01', 'tgl_akhir' => '2020-01-31']))['data'];
+        $this->assertSame(["alamat:{$lampau}"], array_column($rentang['items'], 'id'));
+        $this->assertNotContains("alamat:{$setuju}", array_column($rentang['items'], 'id'));
+
+        $this->asRole(Role::SUPER_ADMIN)->get($url, ['jenis' => 'tidak-ada'])->assertStatus(422);
+        $this->asRole(Role::SUPER_ADMIN)->get($url, ['status' => 'Menunggu'])->assertStatus(422);
+        $this->asRole(Role::SUPER_ADMIN)->get($url, ['tgl_mulai' => '2020-02-01', 'tgl_akhir' => '2020-01-01'])->assertStatus(422);
+        $this->asRole(Role::SUPER_ADMIN)->get($url, ['tgl_mulai' => '2020-01-01', 'tgl_akhir' => '2021-06-01'])->assertStatus(422);
+        $this->asRole(Role::SUPER_ADMIN)->get($url, ['tgl_mulai' => '2020-13-01', 'tgl_akhir' => '2020-12-31'])->assertStatus(422);
+        $this->asRole(Role::SUPER_ADMIN)->get($url, ['unit' => '1', 'satker' => '1'])->assertStatus(422);
+        $this->asRole(Role::SUPER_ADMIN)->get($url, ['satker' => '999999'])->assertStatus(403);
+        // Role 2 tidak punya saringan unit/satker.
+        $this->asRole(Role::PEGAWAI)->get($url, ['satker' => '1'])->assertStatus(422);
+    }
+
+    /**
+     * CR-296 lanjutan (putusan Horii b): histori cuti role 2 berlabel keputusan pemanggil — AL `status_al`, PyB
+     * `status_pyb` (didahulukan bila sudah memutus); 4 = "Ditangguhkan" (Usulan) — dan ikut saringan Status.
+     */
+    public function testHistoriCutiBerlabelKeputusanPemanggilDanIkutSaringanStatus(): void
+    {
+        $pemohon = AuthSeeder::nipForRole(Role::ADMIN_SATKER);
+        $waktu   = Time::now('UTC')->format('Y-m-d H:i:s');
+        $cuti    = function (array $lebih) use ($pemohon, $waktu): int {
+            $this->db->table('riwayat_cuti')->insert($lebih + [
+                'nip'        => $pemohon, 'status' => 1, 'id_jenis_cuti' => 1, 'nama_jenis_cuti' => 'Cuti Tahunan',
+                'tgl_mulai'  => '2026-12-21', 'tgl_akhir' => '2026-12-21', 'lama_cuti' => 1, 'nama_atasan_langsung' => 'Atasan Uji',
+                'updated_at' => $waktu,
+            ]);
+
+            return (int) $this->db->insertID();
+        };
+        $al   = $cuti(['nip_atasan_langsung' => $this->nipPegawai, 'status_al' => 1, 'nip_yang_menyetujui' => $pemohon, 'status_pyb' => 2]);
+        $pyb  = $cuti(['nip_atasan_langsung' => $pemohon, 'status_al' => 1, 'nip_yang_menyetujui' => $this->nipPegawai, 'status_pyb' => 2]);
+        $tund = $cuti(['nip_atasan_langsung' => $this->nipPegawai, 'status_al' => 4, 'nip_yang_menyetujui' => '', 'status_pyb' => 0]);
+        $url  = self::BASE . '/histori-approval';
+
+        $semua = array_column($this->json($this->asRole(Role::PEGAWAI)->get($url, ['jenis' => 'cuti']))['data']['items'], 'status_label', 'id');
+        $this->assertSame(['Disetujui', 'Ditolak', 'Ditangguhkan'], [$semua["cuti:{$al}"], $semua["cuti:{$pyb}"], $semua["cuti:{$tund}"]]);
+
+        $setuju = $this->json($this->asRole(Role::PEGAWAI)->get($url, ['status' => 'Disetujui']))['data'];
+        $this->assertSame(["cuti:{$al}"], array_column(array_filter($setuju['items'], static fn (array $i): bool => $i['jenis'] === 'cuti'), 'id'));
+        $this->assertSame(1, $setuju['jumlah_per_jenis']['cuti']);
+
+        $tolak = $this->json($this->asRole(Role::PEGAWAI)->get($url, ['status' => 'Ditolak', 'jenis' => 'cuti']))['data'];
+        $this->assertSame(["cuti:{$pyb}"], array_column($tolak['items'], 'id'), 'PyB: status_pyb, bukan status_al');
+
+        $this->assertSame(0, $this->json($this->asRole(Role::PEGAWAI)->get($url, ['status' => 'Revisi', 'jenis' => 'cuti']))['data']['total']);
+
+        $tangguh = $this->asRole(Role::PEGAWAI)->get($url, ['status' => 'Ditangguhkan']);
+        $tangguh->assertStatus(200);
+        $this->assertSame(["cuti:{$tund}"], array_column($this->json($tangguh)['data']['items'], 'id'), 'CR-390: Ditangguhkan bisa disaring');
+    }
+
+    /** CR-391 (P-B): histori cuti dan LKH role 2 memuat penyetuju dan alasan tahap yang ditampilkan. */
+    public function testHistoriCutiDanLkhMemuatPenyetujuDanAlasan(): void
+    {
+        $pemohon = AuthSeeder::nipForRole(Role::ADMIN_SATKER);
+        $saya    = $this->nipPegawai;
+        $waktu   = Time::now('UTC')->format('Y-m-d H:i:s');
+        $akun    = (int) $this->db->table('pengguna')->select('id_pengguna')->where('nip', $saya)->get()->getRow()->id_pengguna;
+        $cuti    = function (array $lebih) use ($pemohon, $waktu): string {
+            $this->db->table('riwayat_cuti')->insert($lebih + [
+                'nip'       => $pemohon, 'status' => 2, 'id_jenis_cuti' => 1, 'nama_jenis_cuti' => 'Cuti Tahunan', 'tgl_mulai' => '2026-12-21', 'tgl_akhir' => '2026-12-21',
+                'lama_cuti' => 1, 'nama_atasan_langsung' => 'Atasan Uji, S.E.', 'nama_yang_menyetujui' => 'Pejabat Uji, M.M.', 'updated_at' => $waktu,
+            ]);
+
+            return 'cuti:' . $this->db->insertID();
+        };
+        $lkh = function (int $status, string $catatan) use ($pemohon, $saya, $akun, $waktu): string {
+            $this->db->table('riwayat_lckh')->insert([
+                'nip'        => $pemohon, 'nama' => 'Pemohon Uji', 'tgl_laporan' => '2026-12-01', 'kegiatan' => '-', 'output' => '-', 'jumlah_diselesaikan' => '-', 'jam_mulai' => '-', 'jam_selesai' => '-', 'nip_atasan' => $saya, 'nama_atasan' => 'Atasan Uji', 'status' => $status, 'catatan' => $catatan, 'approved_by' => $akun,
+                'updated_at' => $waktu, 'show_history_atasan' => 1,
+            ]);
+
+            return 'lkh:' . $this->db->insertID();
+        };
+        $al     = $cuti(['nip_atasan_langsung' => $saya, 'status_al' => 1, 'nip_yang_menyetujui' => $pemohon, 'status_pyb' => 2, 'reason_note_pyb' => 'Alasan PyB', 'reason_note' => 'Alasan PyB']);
+        $pyb    = $cuti(['nip_atasan_langsung' => $pemohon, 'status_al' => 1, 'nip_yang_menyetujui' => $saya, 'status_pyb' => 2, 'reason_note_pyb' => 'Jadwal bentrok', 'reason_note' => 'Jadwal bentrok']);
+        $lama   = $cuti(['nip_atasan_langsung' => $saya, 'status_al' => 2, 'nip_yang_menyetujui' => $pemohon, 'status_pyb' => 0, 'reason_note' => 'Alasan data lama']);
+        $revisi = $lkh(3, 'Lengkapi output');
+        $setuju = $lkh(1, 'Catatan revisi lama');
+
+        $items = array_column($this->json($this->asRole(Role::PEGAWAI)->get(self::BASE . '/histori-approval'))['data']['items'], null, 'id');
+        $isi   = static fn (string $id): array => [$items[$id]['approver']['nama'] ?? null, $items[$id]['reason_note']];
+        $this->assertSame(['Atasan Uji, S.E.', null], $isi($al), 'keputusan AL, bukan alasan PyB');
+        $this->assertSame(['Pejabat Uji, M.M.', 'Jadwal bentrok'], $isi($pyb));
+        $this->assertSame(['Atasan Uji, S.E.', 'Alasan data lama'], $isi($lama));
+        $this->assertSame('Lengkapi output', $items[$revisi]['reason_note']);
+        $this->assertNotEmpty($items[$revisi]['approver']['nama']);
+        $this->assertNull($items[$setuju]['reason_note']);
+        $this->assertArrayNotHasKey('_approved_by', $items[$revisi]);
     }
 
     public function testAlurPusatNotifikasiTidakMenyentuhTicketing(): void

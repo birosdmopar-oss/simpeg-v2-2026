@@ -17,7 +17,7 @@ const angka = (n: number): string => String(n).replace('.', ',')
 
 <template>
   <div class="flex flex-col gap-4" data-testid="beranda-bawahan">
-    <UiCard title="Presensi Bawahan Hari Ini" flush data-testid="beranda-bawahan-presensi">
+    <UiCard glass title="Presensi Bawahan Hari Ini" flush data-testid="beranda-bawahan-presensi">
       <div class="max-h-96 overflow-auto">
         <table class="min-w-full text-sm">
           <thead class="sticky top-0 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
@@ -38,7 +38,7 @@ const angka = (n: number): string => String(n).replace('.', ',')
       </div>
     </UiCard>
 
-    <UiCard v-if="bawahan.ak.length > 0" title="AK Bawahan" flush data-testid="beranda-bawahan-ak">
+    <UiCard v-if="bawahan.ak.length > 0" glass title="AK Bawahan" flush data-testid="beranda-bawahan-ak">
       <div class="max-h-96 overflow-auto">
         <table class="min-w-full text-sm">
           <thead class="sticky top-0 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">

@@ -95,6 +95,30 @@ final class RekomendasiKpTest extends CIUnitTestCase
         $this->assertSame($idJenis === null ? null : ($idJenis === '3' ? 'Reguler' : 'Pilihan'), $hasil['jenis_kp']);
     }
 
+    /**
+     * CR-361 (K-17): percepatan dari tahun-tahun lalu tidak menggeser jadwal reguler tahun ini; percepatan tahun berjalan
+     * dan pegawai tanpa jadwal reguler tidak berubah.
+     */
+    public function testPercepatanLewatMemakaiJadwalReguler(): void
+    {
+        $p = ['gol_ruang' => 'III/b', 'eselon' => 'E.IV', 'tmtsk_pangkat' => '2022-10-01', 'id_jenis_kp' => '3', 'strata' => 'S.1'];
+
+        $this->assertSame(['2021-04-01', '4'], $this->tglJenis($this->kelas->deteksi($p, '2020-01-15')), 'bawaan = legacy');
+        $this->assertSame(['2026-10-01', '3'], $this->tglJenis($this->kelas->deteksi($p, '2020-01-15', true)));
+        $this->assertSame(['2026-04-01', '4'], $this->tglJenis($this->kelas->deteksi($p, '2025-01-15', true)));
+        $this->assertSame(['2021-04-01', '4'], $this->tglJenis($this->kelas->deteksi(['tmtsk_pangkat' => '2023-01-01'] + $p, '2020-01-15', true)));
+    }
+
+    /**
+     * @param array{tgl_kp: string, id_jenis_kp: string|null, jenis_kp: string|null} $hasil
+     *
+     * @return array{string, string|null}
+     */
+    private function tglJenis(array $hasil): array
+    {
+        return [$hasil['tgl_kp'], $hasil['id_jenis_kp']];
+    }
+
     public function testTurunanMudigMasaKerjaDariMasaKerjaLama(): void
     {
         $m = ['nip' => '199001012015011001', 'tmt_kp_old' => '2022-04-01', 'mker_th_old' => '10', 'mker_bl_old' => '5', 'order_pangkat_old' => '16'];

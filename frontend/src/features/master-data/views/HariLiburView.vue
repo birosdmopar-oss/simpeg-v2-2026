@@ -64,7 +64,8 @@ const perPage = 20
 const tahun = ref(String(currentYear))
 const search = ref('')
 const statusFilter = ref<MasterStatus | ''>('')
-const loading = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const loading = ref(true)
 /** Muat pertama belum selesai (skeleton 8 baris; muat ulang 6 baris, paginasi tetap — U7). */
 const firstLoad = ref(true)
 const error = ref('')
@@ -105,7 +106,11 @@ function messageOf(err: unknown, fallback: string): string {
   return isApiError(err) ? err.message : fallback
 }
 
+/** CR-363: hanya permintaan terbaru yang boleh menulis hasil, galat, dan tanda memuat. */
+let token = 0
+
 async function load(): Promise<void> {
+  const saya = ++token
   loading.value = true
   error.value = ''
   offline.value = false
@@ -117,21 +122,24 @@ async function load(): Promise<void> {
       page: page.value,
       per_page: perPage,
     })
+    if (saya !== token) return
     const lastPage = Math.max(1, Math.ceil(result.total / perPage))
     if (result.items.length === 0 && result.total > 0 && page.value > lastPage) {
       page.value = lastPage
-      loading.value = false
       await load()
       return
     }
     items.value = result.items
     total.value = result.total
   } catch (err) {
+    if (saya !== token) return
     error.value = messageOf(err, 'Gagal memuat hari libur.')
     offline.value = tipeStateGalat(err) === 'offline'
   } finally {
-    loading.value = false
-    firstLoad.value = false
+    if (saya === token) {
+      loading.value = false
+      firstLoad.value = false
+    }
   }
 }
 
@@ -310,7 +318,7 @@ const TH = 'whitespace-nowrap px-4 py-3 text-[0.75rem] font-semibold uppercase l
         </p>
       </template>
       <template v-if="canWrite" #actions>
-        <UiButton variant="accent" data-testid="hari-libur-add" @click="openCreate"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah Hari Libur</UiButton>
+        <UiButton data-testid="hari-libur-add" @click="openCreate"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah Hari Libur</UiButton>
       </template>
 
       <!-- U6: pencarian satu baris dengan filter berlabel (turun ke baris berikut di layar sempit). -->
@@ -349,7 +357,7 @@ const TH = 'whitespace-nowrap px-4 py-3 text-[0.75rem] font-semibold uppercase l
         </UiStateMessage>
         <UiStateMessage v-else type="no-data" description="Belum ada hari libur yang cocok.">
           <template v-if="canWrite" #actions>
-            <UiButton variant="accent" data-testid="hari-libur-empty-add" @click="tambahDariStateKosong"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah Hari Libur</UiButton>
+            <UiButton data-testid="hari-libur-empty-add" @click="tambahDariStateKosong"><Plus class="h-4 w-4" aria-hidden="true" /> Tambah Hari Libur</UiButton>
           </template>
         </UiStateMessage>
       </div>
@@ -360,7 +368,7 @@ const TH = 'whitespace-nowrap px-4 py-3 text-[0.75rem] font-semibold uppercase l
         data-testid="hari-libur-table-scroll"
         @scroll.passive="updateActionsShadow"
       >
-        <table class="min-w-full text-[0.875rem] leading-5">
+        <table class="tabel-hp min-w-full text-[0.875rem] leading-5">
           <thead class="text-left">
             <tr class="border-b border-v5-border-subtle">
               <th :class="TH">Tanggal</th>
@@ -381,10 +389,10 @@ const TH = 'whitespace-nowrap px-4 py-3 text-[0.75rem] font-semibold uppercase l
           <tbody class="divide-y divide-v5-border-subtle">
             <tr v-for="row in items" :key="idOf(row)" class="group hover:bg-slate-50" :data-testid="`hari-libur-row-${idOf(row)}`">
               <td class="whitespace-nowrap px-4 py-4 text-v5-text">{{ rentang(row) }}</td>
-              <td class="px-4 py-4 text-v5-text-secondary">{{ jumlahHari(row.tgl_mulai, row.tgl_akhir) }}</td>
+              <td data-label="Hari" class="px-4 py-4 text-v5-text-secondary">{{ jumlahHari(row.tgl_mulai, row.tgl_akhir) }}</td>
               <td class="px-4 py-4 font-medium text-v5-text">{{ row.nama_libur }}</td>
-              <td class="px-4 py-4 text-v5-text-secondary">{{ row.jenis_libur ?? '—' }}</td>
-              <td class="px-4 py-4 text-v5-text-secondary">{{ row.keterangan ?? '' }}</td>
+              <td data-label="Jenis" class="px-4 py-4 text-v5-text-secondary">{{ row.jenis_libur ?? '—' }}</td>
+              <td data-label="Keterangan" class="px-4 py-4 text-v5-text-secondary">{{ row.keterangan ?? '' }}</td>
               <td class="px-4 py-4">
                 <StatusBadge :status="row.status ?? '1'" />
               </td>

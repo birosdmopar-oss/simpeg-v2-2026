@@ -35,6 +35,22 @@ trait LayananStudiUjiTrait
         Services::injectMock('attachmentService', new AttachmentService(new LocalStorageAdapter($this->akarLampiranUji())));
     }
 
+    /**
+     * Penanda tangan surat TB/IB: jabatan Kabiro di `web_config` + pejabatnya (CR-362: tanpa ini surat ditolak).
+     */
+    protected function siapkanKabiroUji(): string
+    {
+        $jabatan = $this->buatJabatan();
+        $nip     = $this->buatPegawai(['nama' => 'Kabiro Uji']);
+        $this->db->table('pegawai_mutasi_jabatan')->where('nip', $nip)->delete();
+        $this->db->table('pegawai_mutasi_jabatan')->insert(['nip' => $nip, 'id_jabatan' => $jabatan['id_jabatan'], 'jabatan' => 'Kepala Biro Uji', 'tmtsk' => '2020-01-01']);
+        $this->db->table('web_config')->where('config_name', 'id_jabatan_kabiro_kepegawaian')->delete();
+        $this->db->table('web_config')->insert(['config_name' => 'id_jabatan_kabiro_kepegawaian', 'config_value' => (string) $jabatan['id_jabatan']]);
+        service('cacheService')->invalidate(\App\Libraries\MasterData\WebConfigService::CACHE_KEY);
+
+        return $nip;
+    }
+
     protected function bersihkanLayananStudi(): void
     {
         Time::setTestNow();

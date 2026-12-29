@@ -89,7 +89,7 @@ final class Kariskarsu extends RiwayatDefinisi
         $aturan = [];
 
         foreach (array_keys(self::BERKAS) as $kolom) {
-            $aturan[$kolom] = new AturanLampiran(0, ! in_array($kolom, self::OPSIONAL, true), 5, Karpeg::EKSTENSI);
+            $aturan[$kolom] = AturanLampiran::global(0, ! in_array($kolom, self::OPSIONAL, true), Karpeg::EKSTENSI);
         }
 
         return $aturan;

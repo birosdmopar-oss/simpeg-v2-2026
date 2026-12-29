@@ -13,7 +13,7 @@ export default defineRiwayatJenis({
   singular: 'kenaikan pangkat',
   primaryKey: 'id_riwayat_kp',
   columns: [
-    { key: 'gol_ruang', label: 'Gol/Ruang' },
+    { key: 'gol_ruang', label: 'Gol/Ruang', sort: 'golongan' },
     { key: 'pangkat', label: 'Pangkat' },
     { key: 'jenis_kp', label: 'Jenis KP' },
     { key: 'no_sk', label: 'No. SK' },
@@ -25,13 +25,13 @@ export default defineRiwayatJenis({
     D('tmtsk', 'TMT SK', { required: true, hint: 'KP selain pengangkatan CPNS/PNS ber-TMT 1 April atau 1 Oktober.' }),
     T('no_sk', 'Nomor SK', { required: true, max: 100 }),
     D('tgl_sk', 'Tanggal SK', { required: true }),
-    N('gaji_pokok', 'Gaji Pokok', { required: true }),
+    N('gaji_pokok', 'Gaji Pokok', { required: true, ribuan: true }),
     N('mker_th', 'Masa Kerja (Tahun)', { required: true }),
     N('mker_bl', 'Masa Kerja (Bulan)', { required: true }),
     A('keterangan', 'Keterangan', { max: 255 }),
   ],
   // Kp::lampiran(): SK wajib (saat tambah, dan saat ubah bila belum ada); 5 MB.
-  lampiran: [{ id_riwayat: 11, label: 'SK Kenaikan Pangkat', wajib: true, batas_mb: 5, ekstensi: ['jpg', 'jpeg', 'png', 'gif', 'pdf'] }],
+  lampiran: [{ id_riwayat: 11, label: 'SK Kenaikan Pangkat', wajib: true, ekstensi: ['jpg', 'jpeg', 'png', 'gif', 'pdf'] }],
   // Kp::rolePilihStatusSaatUbah() — legacy kp/form.php:59-74 (keputusan user 09-10-2026).
   pilihStatusSaatUbah: [Role.SUPER_ADMIN],
   // RiwayatDefinisi::roleKunciHapusDisetujui() bawaan [3] (legacy Kp.php/Kgb.php delete): Hapus baris Disetujui nonaktif.

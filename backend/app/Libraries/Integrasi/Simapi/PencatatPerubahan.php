@@ -36,6 +36,9 @@ final class PencatatPerubahan
      */
     public static function catat(BaseConnection $db, string $tabel, string $peristiwa, ?array $lama, ?array $baru): void
     {
+        // CR-327: titik tulis tercatat yang sama dipakai untuk membuang cache integrasi terkait (sesudah commit).
+        \App\Libraries\Integrasi\CacheIntegrasi::dariPerubahan($db, $tabel, $lama, $baru);
+
         if ($db->transDepth === 0) {
             try {
                 self::tulisLangsung($db, self::susun($db, $tabel, $peristiwa, $lama, $baru));

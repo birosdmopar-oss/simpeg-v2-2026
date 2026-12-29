@@ -13,7 +13,7 @@ import { Role } from '@/features/auth/types'
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
 import { formatTanggalIndonesia as tgl } from '@/shared/utils/dateTime'
-import { UiButton, UiCard, UiExportMenu, UiNotice, UiPagination, UiSelect } from '@/shared/ui'
+import { UiButton, UiCard, UiExportMenu, UiNotice, UiPagination, UiSelect, UiStateMessage, useToast } from '@/shared/ui'
 
 import FilterLaporanBar from '../components/FilterLaporanBar.vue'
 import TabelRekapTukin from '../components/TabelRekapTukin.vue'
@@ -26,7 +26,7 @@ const props = withDefaults(defineProps<{ il?: boolean }>(), { il: false })
 
 const router = useRouter()
 const auth = useAuthStore()
-const crumbs = computed(() => [{ label: 'Home', to: { name: 'home' } }, { label: 'Presensi' }, { label: props.il ? 'Rekap Tukin Instansi Lain' : 'Rekap Tukin' }])
+const crumbs = computed(() => [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Presensi' }, { label: props.il ? 'Rekap Tukin Instansi Lain' : 'Rekap Tukin' }])
 
 const bisaPilihUnit = !props.il && auth.role === Role.SUPER_ADMIN
 const { filter, param, unitOpsi, satkerOpsi, jenisPegawaiOpsi, muatOpsi } = useFilterLaporan({ bisaPilihUnit, bulanTukin: true })
@@ -40,9 +40,11 @@ const FORMAT_EKSPOR = computed(() => [
 ])
 
 const data = ref<RekapTukin | null>(null)
-const memuat = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const memuat = ref(true)
 const galat = ref('')
-const noticeEkspor = ref('')
+// CR-283 (keputusan Horii 14-12): hasil aksi unduh/ekspor lewat toast (pola CR-266); galat muat tetap di dalam halaman.
+const toast = useToast()
 const mengekspor = ref(false)
 let token = 0
 
@@ -72,11 +74,12 @@ watch(() => [filter.bulan, filter.idUnit, filter.idSatker, filter.jenisPegawai.j
 async function ekspor(format: string): Promise<void> {
   if (format !== 'xlsx' && format !== 'pdf') return
   mengekspor.value = true
-  noticeEkspor.value = ''
   try {
-    simpanBerkas(await rekapTukinService.ekspor(format as FormatEksporRekap, param.value, props.il))
+    const berkas = await rekapTukinService.ekspor(format as FormatEksporRekap, param.value, props.il)
+    simpanBerkas(berkas)
+    toast.success(`Berkas ${berkas.nama} diunduh.`)
   } catch (e) {
-    noticeEkspor.value = `Gagal mengekspor: ${pesanGalatRekap(e)}`
+    toast.error(`Gagal mengekspor: ${pesanGalatRekap(e)}`)
   } finally {
     mengekspor.value = false
   }
@@ -87,62 +90,64 @@ const mulaiNomor = computed(() => (filter.page - 1) * filter.perPage + 1)
 
 <template>
   <RedesignShell :breadcrumbs="crumbs">
+    <!-- CR-277: tampilan V5 (Figma Fase 5 E-01/E-01b) — satu kartu kaca berjudul halaman; pemilih Pegawai / Instansi Lain di
+         header kartu; subjudul "Rekap Potongan Tukin" sejajar tombol Ekspor; filter; tabel lebar V5 selebar kartu. -->
     <div class="page-fill flex flex-col gap-4" data-testid="rekap-tukin-page">
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 class="text-h2 font-semibold text-slate-900">{{ il ? 'Rekap Tukin Instansi Lain' : 'Rekap Tukin' }}</h1>
-          <p class="text-body2 text-v5-text-secondary">Rekap potongan tunjangan kinerja seluruh pegawai pada lingkup dan bulan yang dipilih.</p>
-        </div>
-        <div v-if="auth.role === Role.SUPER_ADMIN" class="flex gap-2">
-          <UiButton :appearance="il ? 'outline' : 'solid'" data-testid="rekap-tab-pegawai" @click="router.push({ name: 'presensi-rekap-tukin' })">Pegawai</UiButton>
-          <UiButton :appearance="il ? 'solid' : 'outline'" data-testid="rekap-tab-il" @click="router.push({ name: 'presensi-rekap-tukin-il' })">Instansi Lain</UiButton>
-        </div>
-      </div>
+      <h1 class="sr-only">{{ il ? 'Rekap Tukin Instansi Lain' : 'Rekap Tukin' }}</h1>
 
-      <UiCard title="Rekap Potongan Tukin" class="flex min-h-0 flex-1 flex-col" fill>
+      <UiCard glass :title="il ? 'Rekap Tukin Instansi Lain' : 'Rekap Tukin'" subtitle="Rekap potongan tunjangan kinerja seluruh pegawai pada lingkup dan bulan yang dipilih." flush fill class="flex min-h-0 flex-1 flex-col" data-testid="rekap-tukin-panel">
+        <!-- CR-286: judul seksi ganda "Rekap Potongan Tukin" dihapus; Ekspor pindah ke header kartu (sejajar pemilih Pegawai / Instansi Lain). -->
         <template #actions>
+          <!-- R1 (N-2): urutan DOM/fokus = pemilih Pegawai / Instansi Lain dulu, lalu Ekspor (aksi halaman di ujung). -->
+          <template v-if="auth.role === Role.SUPER_ADMIN">
+            <UiButton :variant="il ? 'secondary' : 'primary'" appearance="v5" :aria-pressed="!il" data-testid="rekap-tab-pegawai" @click="router.push({ name: 'presensi-rekap-tukin' })">Pegawai</UiButton>
+            <UiButton :variant="il ? 'primary' : 'secondary'" appearance="v5" :aria-pressed="il" data-testid="rekap-tab-il" @click="router.push({ name: 'presensi-rekap-tukin-il' })">Instansi Lain</UiButton>
+          </template>
           <UiExportMenu :formats="FORMAT_EKSPOR" :disabled="data === null" :loading="mengekspor" @select="ekspor" />
         </template>
 
-        <FilterLaporanBar
-          v-model:bulan="filter.bulan"
-          v-model:id-unit="filter.idUnit"
-          v-model:id-satker="filter.idSatker"
-          v-model:jenis-pegawai="filter.jenisPegawai"
-          class="mb-4"
-          :bisa-pilih-unit="bisaPilihUnit"
-          :unit-opsi="unitOpsi"
-          :satker-opsi="satkerOpsi"
-          :jenis-pegawai-opsi="il ? [] : jenisPegawaiOpsi"
-          :tampil-cari="false"
-        />
+        <div class="shrink-0 space-y-3 border-t border-white/60 px-5 pb-3 pt-3">
+          <FilterLaporanBar
+            v-model:bulan="filter.bulan"
+            v-model:id-unit="filter.idUnit"
+            v-model:id-satker="filter.idSatker"
+            v-model:jenis-pegawai="filter.jenisPegawai"
+            :bisa-pilih-unit="bisaPilihUnit"
+            :unit-opsi="unitOpsi"
+            :satker-opsi="satkerOpsi"
+            :jenis-pegawai-opsi="il ? [] : jenisPegawaiOpsi"
+            :tampil-cari="false"
+          >
+            <template #toolbar>
+              <p v-if="data" class="text-[0.875rem] leading-5 text-v5-text-secondary" data-testid="rekap-ringkas">
+                <span v-if="data.lingkup">Lingkup: <strong class="font-semibold text-v5-text">{{ data.lingkup.nama }}</strong> · </span>
+                Periode {{ tgl(data.periode.awal) }} s.d. {{ tgl(data.periode.akhir) }} · {{ data.total }} pegawai
+              </p>
+              <div class="w-24"><UiSelect v-model="perPage" :options="perPageOpsi" aria-label="Jumlah baris" /></div>
+            </template>
+          </FilterLaporanBar>
 
-        <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <p v-if="data" class="text-body2 text-slate-600" data-testid="rekap-ringkas">
-            <span v-if="data.lingkup">Lingkup: <strong class="font-semibold text-slate-900">{{ data.lingkup.nama }}</strong> · </span>
-            Periode {{ tgl(data.periode.awal) }} s.d. {{ tgl(data.periode.akhir) }} · {{ data.total }} pegawai
-          </p>
-          <span v-else />
-          <div class="w-24"><UiSelect v-model="perPage" :options="perPageOpsi" aria-label="Jumlah baris" /></div>
+          <UiNotice v-if="data && data.jumlah_galat > 0" appearance="v5" tone="warning" data-testid="rekap-jumlah-galat">
+            {{ data.jumlah_galat }} pegawai pada halaman ini tidak dapat dihitung; barisnya ditandai Galat.
+          </UiNotice>
         </div>
 
-        <UiNotice v-if="galat" tone="danger" class="mb-4" data-testid="rekap-tukin-galat">{{ galat }}</UiNotice>
-        <UiNotice v-if="noticeEkspor" tone="danger" class="mb-4" data-testid="rekap-ekspor-galat">{{ noticeEkspor }}</UiNotice>
-        <UiNotice v-if="data && data.jumlah_galat > 0" tone="warning" class="mb-4" data-testid="rekap-jumlah-galat">
-          {{ data.jumlah_galat }} pegawai pada halaman ini tidak dapat dihitung; barisnya ditandai Galat.
-        </UiNotice>
+        <div v-if="galat" class="border-t border-v5-border-subtle p-5" data-testid="rekap-tukin-galat">
+          <UiStateMessage type="error" :title="galat" compact />
+        </div>
+        <TabelRekapTukin v-else :items="data?.items ?? []" :memuat="memuat" :ada-hasil="data !== null" :mulai-nomor="mulaiNomor" />
 
-        <TabelRekapTukin :items="data?.items ?? []" :memuat="memuat" :mulai-nomor="mulaiNomor" />
-
-        <dl class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-caption text-slate-500" data-testid="rekap-legenda">
-          <div><dt class="inline font-semibold text-slate-700">TL</dt> <dd class="inline">Datang terlambat</dd></div>
-          <div><dt class="inline font-semibold text-slate-700">PSW</dt> <dd class="inline">Pulang sebelum waktunya</dd></div>
-          <div><dt class="inline font-semibold text-slate-700">TK</dt> <dd class="inline">Tanpa keterangan</dd></div>
-          <div><dt class="inline font-semibold text-slate-700">TA</dt> <dd class="inline">Tanpa absen</dd></div>
-          <div><dt class="inline font-semibold text-slate-700">TB</dt> <dd class="inline">Tugas belajar</dd></div>
+        <dl class="flex shrink-0 flex-wrap gap-x-5 gap-y-1 px-5 py-3 text-[0.75rem] leading-4 text-v5-text-muted" data-testid="rekap-legenda">
+          <div><dt class="inline font-semibold text-v5-text-secondary">TL</dt> <dd class="inline">Datang terlambat</dd></div>
+          <div><dt class="inline font-semibold text-v5-text-secondary">PSW</dt> <dd class="inline">Pulang sebelum waktunya</dd></div>
+          <div><dt class="inline font-semibold text-v5-text-secondary">TK</dt> <dd class="inline">Tanpa keterangan</dd></div>
+          <div><dt class="inline font-semibold text-v5-text-secondary">TA</dt> <dd class="inline">Tanpa absen</dd></div>
+          <div><dt class="inline font-semibold text-v5-text-secondary">TB</dt> <dd class="inline">Tugas belajar</dd></div>
         </dl>
 
-        <UiPagination v-if="data && data.total > filter.perPage" v-model:page="filter.page" class="mt-4" :per-page="filter.perPage" :total="data.total" />
+        <div v-if="data && data.total > filter.perPage" class="shrink-0 border-t border-v5-border-subtle p-4">
+          <UiPagination v-model:page="filter.page" :per-page="filter.perPage" :total="data.total" />
+        </div>
       </UiCard>
     </div>
   </RedesignShell>

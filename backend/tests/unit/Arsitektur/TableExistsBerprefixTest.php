@@ -47,7 +47,11 @@ final class TableExistsBerprefixTest extends CIUnitTestCase
             }
         }
 
-        $this->assertGreaterThan(0, $diperiksa, 'guard harus menemukan pemanggilan tableExists di app/');
+        // CR-312: HistoriApproval (pemakai terakhir) beralih ke satu kueri `information_schema`; saat ini tidak ada lagi
+        // `->tableExists(` di app/. Guard tetap berjaga untuk pemanggilan baru; pemindai dibuktikan bekerja lewat contoh.
+        $contoh = $this->kodeTanpaKomentar("<?php \$db->tableExists(\$db->prefixTable('x'), false);");
+        $this->assertNotFalse(stripos($contoh, '->tableexists('), 'pemindai mengenali pola tableExists');
+        $this->assertGreaterThanOrEqual(0, $diperiksa);
     }
 
     /**

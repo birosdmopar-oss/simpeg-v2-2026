@@ -119,8 +119,8 @@ final class MasterAkJfService
     public function tambah(AuthContext $auth, array $data): array
     {
         $errors    = [];
-        $idJabatan = $this->idWajib($data, 'id_jabatan', 'Silahkan pilih jabatan.', $errors);
-        $idPangkat = $this->idWajib($data, 'id_pangkat', 'Silahkan pilih gol. ruang.', $errors);
+        $idJabatan = $this->idWajib($data, 'id_jabatan', 'Silakan pilih jabatan.', $errors);
+        $idPangkat = $this->idWajib($data, 'id_pangkat', 'Silakan pilih gol. ruang.', $errors);
         $ak        = $this->ak($data, $errors);
 
         if ($idJabatan !== null && ! $this->jabatanSah($idJabatan)) {
@@ -334,7 +334,7 @@ final class MasterAkJfService
     private function pesanKembar(array $ada): string
     {
         return 'Data angka kredit JF untuk jabatan ' . $ada['jabatan'] . ' dan gol. ' . $ada['gol_ruang']
-            . ' sudah terdaftar di sistem. Silahkan gunakan jabatan dan gol. ruang yang berbeda.';
+            . ' sudah terdaftar di sistem. Silakan gunakan jabatan dan gol. ruang yang berbeda.';
     }
 
     private function koneksi(): BaseConnection

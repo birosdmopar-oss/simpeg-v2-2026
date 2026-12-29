@@ -26,9 +26,7 @@ final class BerkasStudi
 
     public const KODE_SURAT_IB = 50;
 
-    /** Batas ukuran (MB) dan whitelist ekstensi TB/IB — satu whitelist tambah & ubah [V2 TB-05, Q-15]. */
-    public const BATAS_MB = 5;
-
+    /** Whitelist ekstensi TB/IB — satu whitelist tambah & ubah [V2 TB-05, Q-15]. */
     public const EKSTENSI = ['jpg', 'jpeg', 'png', 'gif', 'pdf', 'doc', 'docx'];
 
     /** SK TB unggahan PIC (`file_surat_tb`) dan berkas perpanjangan: PDF 5 MB [K]. */

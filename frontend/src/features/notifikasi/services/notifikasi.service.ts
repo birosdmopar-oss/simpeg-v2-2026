@@ -11,6 +11,8 @@
  *   GET    notifikasi/histori-approval?bulan=&page=     histori per bulan
  *   GET    notifikasi/pengajuan?jenis=&status=&q=&page=&per_page=   History Pengajuan pegawai (CR-242, role 2/6/7)
  *   GET    notifikasi/pengajuan/{jenis}/{id}            Detail Pengajuan (CR-242)
+ *   GET    notifikasi/approval/{jenis}/{id}             Detail Review / Detail History (CR-241, role 1/3)
+ *   GET    notifikasi/approval/{jenis}/{id}/berkas/{kunci}  unduh berkas lingkup proses (CR-241, K-10)
  */
 import { api } from '@/lib/axios'
 import { ambilBerkas, type BerkasUnduhan } from '@/features/kepegawaian/services/berkasUnduhan'
@@ -19,13 +21,16 @@ import { pathAman } from '../pengajuan'
 
 import type {
   AntreanApproval,
+  BerkasApproval,
   BerkasPengajuan,
   ButuhApproval,
   DaftarNotifikasi,
   DaftarPengajuan,
+  DetailApproval,
   DetailPengajuan,
   GrupApproval,
   HistoriApproval,
+  QueryHistori,
   ItemAntrean,
   ItemApproval,
   ItemNotifikasi,
@@ -52,6 +57,7 @@ export function normalisasiRingkasan(raw: Raw): RingkasanNotifikasi {
     akses_approval: raw.akses_approval === true,
     berita_belum_dibaca: angkaAtauNull(raw.berita_belum_dibaca),
     tiket_belum_dibaca: angkaAtauNull(raw.tiket_belum_dibaca),
+    pengajuan_belum_dibaca: angkaAtauNull(raw.pengajuan_belum_dibaca),
     diperbarui_at: teks(raw.diperbarui_at),
   }
 }
@@ -71,6 +77,11 @@ export function normalisasiItem(raw: Raw): ItemNotifikasi {
   }
 }
 
+function namaApprover(v: unknown): { nama: string } | null {
+  const ap = v as Raw | null | undefined
+  return ap && teks(ap.nama) !== '' ? { nama: teks(ap.nama) } : null
+}
+
 function normalisasiApproval(raw: Raw): ItemApproval {
   return {
     id: teks(raw.id),
@@ -82,6 +93,11 @@ function normalisasiApproval(raw: Raw): ItemApproval {
     nama: teksAtauNull(raw.nama),
     url_fe: teks(raw.url_fe),
     waktu: teksAtauNull(raw.waktu),
+    jenis: teksAtauNull(raw.jenis),
+    id_baris: raw.id_baris === null || raw.id_baris === undefined ? null : angka(raw.id_baris),
+    approver: namaApprover(raw.approver),
+    reason_note: teksAtauNull(raw.reason_note),
+    url_detail_fe: teksAtauNull(raw.url_detail_fe),
   }
 }
 
@@ -144,10 +160,60 @@ function normalisasiDetailPengajuan(raw: Raw): DetailPengajuan {
   return {
     ...normalisasiPengajuan(raw),
     approver: ap && teks(ap.nama) !== '' ? { nama: teks(ap.nama) } : null,
-    nilai_diajukan: daftar(raw.nilai_diajukan).map((n) => ({ field: teks(n.field), label: teks(n.label), nilai: n.nilai ?? null })),
-    perubahan: perubahan === null ? null : perubahan.map((p) => ({ field: teks(p.field), label: teks(p.label), lama: p.lama ?? null, baru: p.baru ?? null })),
-    berkas: daftar(raw.berkas).map((b): BerkasPengajuan => ({ label: teks(b.label), nama_berkas: teks(b.nama_berkas), url_unduh: teks(b.url_unduh) })),
+    nilai_diajukan: daftar(raw.nilai_diajukan).map((n) => ({ field: teks(n.field), label: teks(n.label), nilai: n.nilai ?? null, nilai_tampil: teksAtauNull(n.nilai_tampil) })),
+    perubahan: perubahan === null ? null : perubahan.map((p) => ({ field: teks(p.field), label: teks(p.label), lama: p.lama ?? null, baru: p.baru ?? null, lama_tampil: teksAtauNull(p.lama_tampil), baru_tampil: teksAtauNull(p.baru_tampil) })),
+    berkas: daftar(raw.berkas).map((b): BerkasPengajuan => ({ label: teks(b.label), nama_berkas: teks(b.nama_berkas), format: teksAtauNull(b.format), url_unduh: teks(b.url_unduh) })),
     url_kelola_data: teks(raw.url_kelola_data),
+  }
+}
+
+const STATE_TAHAP = ['done', 'current', 'todo', 'rejected'] as const
+
+/** CR-241: detail seragam (bentuk datar sejajar CR-242). Status di luar 0–3 → 0; state tahap tak dikenal → `todo`. */
+export function normalisasiDetailApproval(raw: Raw): DetailApproval {
+  const dasar = normalisasiPengajuan(raw)
+  const perubahan = Array.isArray(raw.perubahan) ? (raw.perubahan as Raw[]) : null
+  const tautan = (raw.tautan ?? {}) as Raw
+  return {
+    id: dasar.id,
+    id_baris: angka(raw.id_baris),
+    jenis: dasar.jenis,
+    kelompok: dasar.kelompok,
+    label_jenis: dasar.label_jenis,
+    ringkasan: dasar.ringkasan,
+    status: dasar.status,
+    status_label: dasar.status_label,
+    tanggal_pengajuan: dasar.tanggal_pengajuan,
+    tanggal_diproses: dasar.tanggal_diproses,
+    reason_note: dasar.reason_note,
+    approver: namaApprover(raw.approver),
+    nip: teks(raw.nip),
+    nama: teks(raw.nama),
+    satker: teksAtauNull(raw.satker),
+    milik_sendiri: raw.milik_sendiri === true,
+    versi: teksAtauNull(raw.versi),
+    nilai_diajukan: daftar(raw.nilai_diajukan).map((n) => ({ field: teks(n.field), label: teks(n.label), nilai: n.nilai ?? null, nilai_tampil: teksAtauNull(n.nilai_tampil) })),
+    perubahan:
+      perubahan === null
+        ? null
+        : perubahan.map((p) => ({
+            field: teks(p.field),
+            label: teks(p.label),
+            lama: p.lama ?? null,
+            baru: p.baru ?? null,
+            lama_tampil: teksAtauNull(p.lama_tampil),
+            baru_tampil: teksAtauNull(p.baru_tampil),
+          })),
+    berkas: daftar(raw.berkas).map((b): BerkasApproval => ({ label: teks(b.label), nama_berkas: teks(b.nama_berkas), format: teksAtauNull(b.format), url_unduh: teks(b.url_unduh) })),
+    tahap: daftar(raw.tahap).map((t) => ({
+      kode: teks(t.kode),
+      label: teks(t.label),
+      state: (STATE_TAHAP as readonly string[]).includes(teks(t.state)) ? (teks(t.state) as (typeof STATE_TAHAP)[number]) : 'todo',
+      nama_petugas: teksAtauNull(t.nama_petugas),
+      waktu: teksAtauNull(t.waktu),
+    })),
+    aksi: { proses: ((raw.aksi ?? {}) as Raw).proses === true },
+    tautan: { api_proses: teksAtauNull(tautan.api_proses), fe_sumber: teksAtauNull(tautan.fe_sumber) },
   }
 }
 
@@ -260,7 +326,30 @@ export const notifikasiService = {
     return ambilBerkas(url, berkas.nama_berkas || 'berkas')
   },
 
-  async historiApproval(query: { bulan?: string; page?: number; per_page?: number } = {}): Promise<HistoriApproval> {
+  /** CR-241: Detail Review / Detail History (role 1/3, lingkup proses; 404 di luar lingkup). `id` = bagian id dari `jenis:id`. */
+  async detailApproval(jenis: string, id: string | number): Promise<DetailApproval> {
+    const res = await api.get<Raw>(`/notifikasi/approval/${encodeURIComponent(jenis)}/${encodeURIComponent(String(id))}`)
+    return normalisasiDetailApproval(res.data ?? {})
+  },
+
+  /**
+   * CR-241: proses lewat `tautan.api_proses` apa adanya (tanpa cabang per jenis): body `{aksi, reason_note, versi}` →
+   * 409 `pengajuan_berubah`/`pengajuan_sudah_diproses`, 404 ditarik (CR-228). Path wajib relatif aman.
+   */
+  async prosesApproval(detail: DetailApproval, payload: { aksi: 'setujui' | 'tolak'; reason_note: string }): Promise<void> {
+    const url = pathAman(detail.tautan.api_proses ? `/${detail.tautan.api_proses.replace(/^\/+/, '')}` : null)
+    if (url === null) throw new Error('Alamat proses tidak valid.')
+    await api.post(url, { ...payload, versi: detail.versi })
+  },
+
+  /** CR-241: unduh berkas lewat endpoint berlingkup proses (`url_unduh`, K-10). */
+  async unduhBerkasApproval(berkas: BerkasApproval): Promise<BerkasUnduhan> {
+    const url = pathAman(berkas.url_unduh)
+    if (url === null) throw new Error('Alamat berkas tidak valid.')
+    return ambilBerkas(url, berkas.nama_berkas || berkas.label || 'berkas')
+  },
+
+  async historiApproval(query: QueryHistori = {}): Promise<HistoriApproval> {
     const res = await api.get<Raw>('/notifikasi/histori-approval', { params: query })
     const d = res.data ?? {}
     return {
@@ -270,6 +359,9 @@ export const notifikasiService = {
       total: angka(d.total),
       page: angka(d.page) || 1,
       per_page: angka(d.per_page) || 20,
+      jumlah_per_jenis: Object.fromEntries(Object.entries((d.jumlah_per_jenis ?? {}) as Raw).map(([k, v]) => [k, angka(v)])),
+      opsi_jenis: daftar(d.opsi_jenis).map((o) => ({ kode: teks(o.kode), label: teks(o.label) })),
+      opsi_lingkup: daftar(d.opsi_lingkup).map(normalisasiLingkup),
     }
   },
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Libraries\Auth;
 
+use App\Constants\Role;
 use App\Exceptions\AuthException;
 use App\Exceptions\LockedException;
 use App\Exceptions\ValidationException;
@@ -61,6 +62,7 @@ class AuthService
         $user = $this->pengguna->findByUsername($username);
 
         if ($user === null) {
+            $this->passwords->samakanWaktu($password);
             $this->lockout->recordFailure($username, $ip);
 
             throw AuthException::invalidCredentials(AuthException::REASON_NOT_FOUND);
@@ -68,12 +70,15 @@ class AuthService
 
         // DBV-027 T3: akun sistem integrasi bukan akun manusia — ditolak walau diaktifkan/diberi password.
         if (\App\Constants\AkunSistem::adalah($user)) {
+            $this->passwords->samakanWaktu($password);
             $this->lockout->recordFailure($username, $ip);
 
             throw AuthException::invalidCredentials(AuthException::REASON_INACTIVE);
         }
 
-        if ((string) $user['status'] !== PenggunaModel::STATUS_ACTIVE) {
+        // CR-405: akun PTT tidak dipakai lagi — ditolak walau statusnya belum dinonaktifkan (mis. sesudah impor legacy).
+        if ((string) $user['status'] !== PenggunaModel::STATUS_ACTIVE || (int) $user['user_level'] === Role::PTT) {
+            $this->passwords->samakanWaktu($password);
             $this->lockout->recordFailure($username, $ip);
 
             throw AuthException::invalidCredentials(AuthException::REASON_INACTIVE);
@@ -82,6 +87,9 @@ class AuthService
         $result = $this->passwords->verify($user, $password);
 
         if (! $result['ok']) {
+            if ($result['path'] !== 'argon2id') {
+                $this->passwords->samakanWaktu($password);
+            }
             $this->lockout->recordFailure($username, $ip);
 
             throw AuthException::invalidCredentials();
@@ -133,7 +141,8 @@ class AuthService
         // CR-175: klaim `nip` yang tidak lagi dipegang akun (koreksi NIP / hapus pegawai tanpa pencabutan sesi) → baris
         // dihapus seperti logout lalu "tidak dikenal", simetris dengan JwtAuthFilter (access token basi → 401).
         return $this->jwt->refresh($refreshToken, function (array $claims) use ($refreshToken): array {
-            if (! $this->nipKlaimMasihSesuai($claims)) {
+            // CR-405: sesi akun PTT yang masih berjalan tidak diperpanjang lagi.
+            if (! $this->nipKlaimMasihSesuai($claims) || $this->akunPtt($claims)) {
                 $this->jwt->deleteRefreshToken($refreshToken);
 
                 throw AuthException::unknownToken();
@@ -141,6 +150,17 @@ class AuthService
 
             return $this->withPasswordExpiry($claims);
         });
+    }
+
+    /**
+     * @param array<string, mixed> $claims
+     */
+    private function akunPtt(array $claims): bool
+    {
+        $id   = JwtService::subjectToId($claims['sub'] ?? null);
+        $user = $id === null ? null : $this->pengguna->find($id);
+
+        return is_array($user) && (int) $user['user_level'] === Role::PTT;
     }
 
     /**

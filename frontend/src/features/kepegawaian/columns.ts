@@ -5,6 +5,8 @@
  * `GET pegawai` (MAKE-010): biodata `pegawai` + snapshot jabatan (`pegawai_mutasi_jabatan`) + pangkat (`pegawai_kp`).
  * Kolom legacy lain (90 kolom `L_employee::list`) belum dibawa (kartu lanjutan); ekspor memakai kolom yang sama (MAKE-014).
  */
+import { formatTanggalIndonesia } from '@/shared/utils/dateTime'
+
 import type { PegawaiListItem, PegawaiListQuery } from './types'
 
 export type KunciUrut = NonNullable<PegawaiListQuery['sort']>
@@ -16,6 +18,8 @@ export interface PegawaiColumn {
   sort?: KunciUrut
   /** Kolom terkunci selalu tampil dan tidak ada di popup Filter Kolom. */
   locked?: boolean
+  /** CR-308: kolom SKP Periodik — tidak ada di popup Filter Kolom; tampil bila filter Periode SKP Periodik diisi. */
+  skp?: boolean
   /** Teks yang dipakai untuk filter kolom & isi sel. */
   value: (row: PegawaiListItem) => string
 }
@@ -40,6 +44,12 @@ export const COLUMNS: PegawaiColumn[] = [
   { key: 'tmt_status', label: 'TMT Status', value: (r) => text(r.tmt_status) },
   { key: 'jenis_kelamin', label: 'Jenis Kelamin', value: (r) => JENIS_KELAMIN[r.jenis_kelamin] ?? '' },
   { key: 'agama', label: 'Agama', value: (r) => text(r.agama) },
+  // CR-308 (K-5, label legacy `L_employee.php:6251`): tampil otomatis bila filter Periode SKP Periodik diisi (bukan pilihan Filter Kolom).
+  { key: 'skp_periode_awal', label: 'Periode Awal SKP Periodik', skp: true, value: (r) => text(formatTanggalIndonesia(r.skp_periode_awal)) },
+  { key: 'skp_periode_akhir', label: 'Periode Akhir SKP Periodik', skp: true, value: (r) => text(formatTanggalIndonesia(r.skp_periode_akhir)) },
+  { key: 'skp_hasil_kerja', label: 'Nilai Sasaran Kerja Periodik', skp: true, value: (r) => text(r.skp_hasil_kerja) },
+  { key: 'skp_perilaku_kerja', label: 'Nilai Perilaku Kerja Periodik', skp: true, value: (r) => text(r.skp_perilaku_kerja) },
+  { key: 'skp_hasil_akhir', label: 'Nilai Akhir SKP Periodik', skp: true, value: (r) => text(r.skp_hasil_akhir) },
 ]
 
 /**
@@ -63,6 +73,9 @@ export function nadaJenisPegawai(idJenis: number | string | null | undefined): '
 /** Kolom bawaan. */
 export const DEFAULT_COLUMN_KEYS: string[] = ['nama_nip', 'jabatan', 'satker', 'gol_ruang', 'jenis_pegawai']
 
+/** CR-308: kunci kolom SKP Periodik (urut tampil). */
+export const SKP_COLUMN_KEYS: string[] = ['skp_periode_awal', 'skp_periode_akhir', 'skp_hasil_kerja', 'skp_perilaku_kerja', 'skp_hasil_akhir']
+
 export const COLUMN_BY_KEY: Record<string, PegawaiColumn> = Object.fromEntries(COLUMNS.map((c) => [c.key, c]))
 
 /** Kolom yang boleh dipilih di popup, dikelompokkan per huruf awal label (A, E, J, K, N, S, U…). */
@@ -70,7 +83,7 @@ export function groupPickableColumns(query = ''): Array<{ letter: string; column
   const needle = query.trim().toLowerCase()
   const groups = new Map<string, PegawaiColumn[]>()
 
-  COLUMNS.filter((c) => !c.locked && c.label.toLowerCase().includes(needle))
+  COLUMNS.filter((c) => !c.locked && !c.skp && c.label.toLowerCase().includes(needle))
     .sort((a, b) => a.label.localeCompare(b.label, 'id'))
     .forEach((column) => {
       const letter = column.label[0].toUpperCase()

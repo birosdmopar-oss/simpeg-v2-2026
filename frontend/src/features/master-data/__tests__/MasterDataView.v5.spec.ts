@@ -1,5 +1,5 @@
 /**
- * CR-198 (V5, izin #26.5) — Master Data generik mengikuti pola halaman Akun CR-197: kartu kaca + CTA accent, menu kiri
+ * CR-198 (V5, izin #26.5) — Master Data generik mengikuti pola halaman Akun CR-197: kartu kaca + CTA primary, menu kiri
  * per grup (K2), cari satu baris dengan filter (U6), kolom tetap main (K6, tanpa kode tambahan di bawah nama), state +
  * tombol (K8), toast (K4), Hapus = ConfirmDialog merah keep-open + fokus kembali, paginasi tetap saat muat ulang (U7).
  */
@@ -81,15 +81,52 @@ afterEach(() => {
 // Hook after berjalan terbalik (stack): pembersihan body didaftarkan dulu agar jalan SETELAH auto-unmount.
 enableAutoUnmount(afterEach)
 
+describe('MasterDataView — master aktif di menu (CR-388 U-48)', () => {
+  it('lebar jendela berubah: panel menu digulir lagi sampai master aktif terlihat; perubahan tinggi saja tidak', async () => {
+    vi.mocked(masterService.meta).mockResolvedValue(metas)
+    vi.mocked(masterService.list).mockResolvedValue(hasil([]))
+    const lebar = window.innerWidth
+    const kotak = (top: number, bottom: number) => ({ top, bottom, left: 0, right: 100, width: 100, height: bottom - top, x: 0, y: top, toJSON: () => ({}) }) as DOMRect
+    const mata = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return this.dataset.testid === 'master-nav-jenis-libur' ? kotak(900, 940) : kotak(0, 400)
+    })
+    try {
+      const w = await mountMaster('jenis-libur')
+      await flushPromises()
+      const nav = w.get('[data-testid="master-nav-jenis-libur"]').element.closest('nav') as HTMLElement
+      nav.scrollTop = 0
+      window.dispatchEvent(new Event('resize'))
+      await flushPromises()
+      expect(nav.scrollTop).toBe(0)
+      window.innerWidth = lebar - 300
+      window.dispatchEvent(new Event('resize'))
+      await flushPromises()
+      expect(nav.scrollTop).toBe(860)
+    } finally {
+      window.innerWidth = lebar
+      mata.mockRestore()
+    }
+  })
+
+  it('tanpa master di alamat: yang terbuka adalah item pertama di menu, bukan yang pertama dari server', async () => {
+    vi.mocked(masterService.meta).mockResolvedValue([...metas].reverse())
+    vi.mocked(masterService.list).mockResolvedValue(hasil([]))
+    const w = await mountMaster('')
+    await flushPromises()
+    const pertama = w.findAll('[data-testid^="master-nav-"]').find((b) => b.element.tagName === 'BUTTON')!
+    expect(pertama.attributes('aria-current')).toBe('page')
+  })
+})
+
 describe('MasterDataView V5 — tata letak', () => {
-  it('kartu kaca: h1 "Master Data" + subjudul main + CTA accent "Tambah <label>"', async () => {
+  it('kartu kaca: h1 "Master Data" + subjudul main + CTA primary "Tambah <label>"', async () => {
     const w = await mountMaster('agama')
     const kartu = w.get('[data-glass]')
     expect(kartu.get('h1').text()).toBe('Master Data')
-    expect(kartu.text()).toContain('Referensi yang dipakai dropdown seluruh modul. Hanya Super Admin.')
+    expect(kartu.text()).toContain('Referensi yang dipakai sebagai pilihan isian di seluruh modul. Hanya Super Admin.')
     const tambah = kartu.get('[data-testid="master-add"]')
     expect(tambah.text()).toContain('Tambah Agama')
-    expect(tambah.classes()).toContain('bg-brand-accent')
+    expect(tambah.classes()).toContain('bg-brand-primary')
   })
 
   it('K2: menu kiri dikelompokkan per grup (urutan peta) + "Lainnya"; aria-current di master aktif', async () => {
@@ -243,14 +280,14 @@ describe('MasterDataView V5 — toast (K4) dan Hapus keep-open', () => {
     vi.mocked(masterService.setStatus).mockResolvedValue(baris('1', 'Satu', '2'))
     await selectRowAction(w, 'master-actions-1', 'deactivate')
     await flushPromises()
-    expect(toasts()).toEqual([['success', '"Satu" dinonaktifkan dan tidak lagi muncul di dropdown.']])
+    expect(toasts()).toEqual([['success', '"Satu" dinonaktifkan dan tidak lagi muncul di pilihan isian.']])
     expect(dialogText()).toBeNull()
 
     useToast().clear()
     vi.mocked(masterService.setStatus).mockResolvedValue(baris('2', 'Dua', '1'))
     await selectRowAction(w, 'master-actions-2', 'activate')
     await flushPromises()
-    expect(toasts()).toEqual([['success', '"Dua" diaktifkan dan kembali muncul di dropdown.']])
+    expect(toasts()).toEqual([['success', '"Dua" diaktifkan dan kembali muncul di pilihan isian.']])
 
     useToast().clear()
     vi.mocked(masterService.setStatus).mockResolvedValue(baris('3', 'Tiga', '1'))

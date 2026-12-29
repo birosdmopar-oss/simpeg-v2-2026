@@ -32,6 +32,7 @@ final class IbSingleEndNodeTest extends DatabaseTestCase
     {
         parent::setUp();
         $this->siapkanLayananStudi();
+        $this->siapkanKabiroUji();
     }
 
     protected function tearDown(): void
@@ -42,7 +43,7 @@ final class IbSingleEndNodeTest extends DatabaseTestCase
 
     public function testSemuaJalurBerakhirDiStatusFinal(): void
     {
-        [$nip, $pemohon] = $this->aktorStudi(Role::PPPK, ['id_jenis_pegawai' => 6], $this->buatSatker());
+        [$nip, $pemohon] = $this->aktorStudi(Role::PEGAWAI, [], $this->buatSatker());
         [, $su]          = $this->aktorStudi(Role::SUPER_ADMIN);
         [$picNip, $pic]  = $this->aktorStudi(Role::PEGAWAI, [], $this->buatSatker());
         $this->jadikanPic($picNip, PetugasLayananService::JENIS_IB);
@@ -55,7 +56,9 @@ final class IbSingleEndNodeTest extends DatabaseTestCase
         foreach ($jalur as $nama => [$aktor, $nipIsian, $mulai, $aksi, $akhir]) {
             $id = (int) (new IbService())->tambah($aktor, $this->isianStudi($nipIsian + ['tgl_mulai' => $mulai, 'tgl_akhir' => ((int) substr($mulai, 0, 4) + 1) . substr($mulai, 4)]), $this->berkasSemuaSlot(AturanStudi::JENIS_IB))['id_riwayat_ib'];
             $this->assertSame(StatusStudi::PENGAJUAN, $this->statusIb($id), "{$nama}: selalu mulai 0");
-            $this->assertContains($id, array_map(static fn (array $r): int => (int) $r['id_riwayat_ib'], (new IbService())->daftar($pic, ['mode' => 'pic'])['items']), "{$nama}: punya pelaku");
+            $antrean = (new IbService())->daftar($pic, ['mode' => 'pic']);
+            $this->assertContains($id, array_map(static fn (array $r): int => (int) $r['id_riwayat_ib'], $antrean['items']), "{$nama}: punya pelaku");
+            $this->assertSame($antrean['total'], (new IbService())->jumlahAntreanPic($pic), "{$nama}: badge CR-311 = total daftar");
 
             (new IbApprovalService())->proses($pic, $id, $aksi);
             $this->assertSame($akhir, $this->statusIb($id), $nama);

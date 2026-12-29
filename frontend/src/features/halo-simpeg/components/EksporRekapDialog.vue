@@ -10,15 +10,16 @@
  *   bila 422 datang dari server.
  * - Hasil: kosong (200 JSON) → `UiNotice` pesan BE tanpa unduhan; berkas → `simpanBerkas` + dialog tertutup; 403 `bukan_petugas`
  *   → pesan BE + `petugas/saya` disegarkan; 422 per kolom → galat kolom; 422 `ekspor_terlalu_besar` → pesan BE.
+ * CR-368: dialog V5 (`UiFormDialog`, label kiri; Figma `3227:278342`).
  */
-import { X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
-import { computed, reactive, ref, watch } from 'vue'
+import { Download } from 'lucide-vue-next'
+import { computed, reactive, ref, useId, watch } from 'vue'
 
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 import { isApiError } from '@/lib/axios'
-import { FORM_ACTIONS_CLASS, FORM_GRID_CLASS } from '@/shared/components/formLayout'
-import { UiButton, UiNotice, UiTextField } from '@/shared/ui'
+import { FORM_INLINE_CLASS } from '@/shared/components/formLayout'
+import { fokusGalat } from '@/shared/composables/useGalatForm'
+import { UiButton, UiFormDialog, UiNotice, UiTextField } from '@/shared/ui'
 import { galatPerKolom } from '@/shared/utils/galatKolom'
 
 import { hariIniWib, TEKS_EKSPOR } from '../constants'
@@ -29,6 +30,7 @@ import { muatPetugasSaya } from '../stores/haloSimpeg'
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ 'update:open': [value: boolean]; berhasil: [nama: string] }>()
 
+const formId = `${useId()}-form`
 const form = reactive({ ds: '', de: '' })
 const mengunduh = ref(false)
 const submitted = ref(false)
@@ -82,7 +84,8 @@ async function onSubmit(): Promise<void> {
   kosong.value = ''
   galatUmum.value = ''
   galatServer.value = {}
-  if (Object.keys(galatKlien.value).length > 0 || mengunduh.value) return
+  if (Object.keys(galatKlien.value).length > 0) return void fokusGalat()
+  if (mengunduh.value) return
   const gen = generasi
   mengunduh.value = true
   try {
@@ -98,6 +101,7 @@ async function onSubmit(): Promise<void> {
   } catch (e) {
     if (gen !== generasi) return
     galatServer.value = galatPerKolom(e)
+    void fokusGalat()
     const pesan = isApiError(e) ? e.message : 'Ekspor gagal. Silakan coba lagi.'
     galatUmum.value = Object.values(galatServer.value).includes(pesan) ? '' : pesan
     if (kodeGalat(e) === 'bukan_petugas') void muatPetugasSaya(true)
@@ -108,58 +112,48 @@ async function onSubmit(): Promise<void> {
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="emit('update:open', $event)">
-    <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
-        class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
-        data-testid="halo-ekspor-dialog"
-      >
-        <div class="mb-4 flex items-start justify-between">
-          <div>
-            <DialogTitle class="text-h5 font-semibold text-slate-900">Ekspor Rekap</DialogTitle>
-            <DialogDescription class="text-sm text-slate-500">Rekap pertanyaan dan jawaban Halo Simpeg per periode (Excel).</DialogDescription>
-          </div>
-          <DialogClose class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Tutup">
-            <X class="h-5 w-5" />
-          </DialogClose>
-        </div>
-
-        <form :class="FORM_GRID_CLASS" novalidate data-testid="halo-ekspor-form" @submit.prevent="onSubmit">
-          <UiTextField
-            :model-value="form.ds"
-            name="ds"
-            label="Tanggal Awal"
-            type="date"
-            required
-            :max="maksDs"
-            :state="err('ds') ? 'error' : 'default'"
-            :help-text="err('ds')"
-            @update:model-value="ubah('ds', $event)"
-          />
-          <UiTextField
-            :model-value="form.de"
-            name="de"
-            label="Tanggal Akhir"
-            type="date"
-            required
-            :min="minDe"
-            :max="maks"
-            :state="err('de') ? 'error' : 'default'"
-            :help-text="err('de')"
-            @update:model-value="ubah('de', $event)"
-          />
-          <UiNotice v-if="kosong" tone="info" class="sm:col-span-2" data-testid="halo-ekspor-kosong">{{ kosong }}</UiNotice>
-          <!-- Review B4 T5: UiNotice danger sudah role="alert" (tanpa alert bersarang). -->
-          <UiNotice v-if="galatUmum" tone="danger" class="sm:col-span-2" data-testid="halo-ekspor-galat">{{ galatUmum }}</UiNotice>
-          <div :class="FORM_ACTIONS_CLASS">
-            <DialogClose as-child>
-              <UiButton variant="secondary" appearance="soft">Batal</UiButton>
-            </DialogClose>
-            <UiButton type="submit" :disabled="mengunduh" data-testid="halo-ekspor-kirim">{{ mengunduh ? 'Mengekspor...' : 'Ekspor Excel' }}</UiButton>
-          </div>
-        </form>
-      </DialogContent>
-    </DialogPortal>
-  </DialogRoot>
+  <UiFormDialog
+    :open="open"
+    title="Ekspor Rekap"
+    description="Rekap pertanyaan dan jawaban Halo Simpeg per periode (Excel)."
+    size="sm"
+    testid="halo-ekspor-dialog"
+    @update:open="emit('update:open', $event)"
+  >
+    <form :id="formId" :class="FORM_INLINE_CLASS" novalidate data-testid="halo-ekspor-form" @submit.prevent="onSubmit">
+      <UiTextField
+        layout="inline"
+        :model-value="form.ds"
+        name="ds"
+        label="Tanggal Awal"
+        type="date"
+        required
+        :max="maksDs"
+        :state="err('ds') ? 'error' : 'default'"
+        :help-text="err('ds')"
+        @update:model-value="ubah('ds', $event)"
+      />
+      <UiTextField
+        layout="inline"
+        :model-value="form.de"
+        name="de"
+        label="Tanggal Akhir"
+        type="date"
+        required
+        :min="minDe"
+        :max="maks"
+        :state="err('de') ? 'error' : 'default'"
+        :help-text="err('de')"
+        @update:model-value="ubah('de', $event)"
+      />
+      <p class="-mt-2 text-[0.8125rem] leading-5 text-v5-text-muted sm:pl-[12.25rem]" data-testid="halo-ekspor-petunjuk">Tanggal tidak boleh melewati hari ini.</p>
+      <UiNotice v-if="kosong" tone="info" data-testid="halo-ekspor-kosong">{{ kosong }}</UiNotice>
+      <!-- Review B4 T5: UiNotice danger sudah role="alert" (tanpa alert bersarang). -->
+      <UiNotice v-if="galatUmum" tone="danger" data-testid="halo-ekspor-galat">{{ galatUmum }}</UiNotice>
+    </form>
+    <template #footer="{ tutup }">
+      <UiButton variant="secondary" @click="tutup">Batal</UiButton>
+      <UiButton type="submit" :form="formId" :disabled="mengunduh" data-testid="halo-ekspor-kirim"><Download class="h-4 w-4" aria-hidden="true" /> {{ mengunduh ? 'Mengekspor...' : 'Ekspor Excel' }}</UiButton>
+    </template>
+  </UiFormDialog>
 </template>

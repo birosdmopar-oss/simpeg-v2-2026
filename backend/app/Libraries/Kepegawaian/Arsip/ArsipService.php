@@ -13,6 +13,7 @@ use App\Interfaces\Kepegawaian\StorageAdapterInterface;
 use App\Libraries\Auth\AuthContext;
 use App\Libraries\Kepegawaian\Pegawai\EksporTabel;
 use App\Libraries\ListQuery;
+use App\Libraries\Waktu\StempelUtc;
 use App\Models\AuditLogModel;
 use CodeIgniter\Cache\CacheInterface;
 use CodeIgniter\Database\BaseBuilder;
@@ -217,7 +218,7 @@ final class ArsipService
 
         return [
             'isi'  => $format === EksporTabel::CSV ? EksporTabel::csv($header, $baris) : EksporTabel::xlsx($header, $baris, 'Arsip'),
-            'nama' => 'Arsip_' . preg_replace('/[^0-9A-Za-z]+/', '', $nip) . '_' . date('Ymd') . '.' . $format,
+            'nama' => 'Arsip_' . preg_replace('/[^0-9A-Za-z]+/', '', $nip) . '_' . StempelUtc::sekarangWib('Ymd') . '.' . $format,
             'mime' => EksporTabel::MIME[$format],
         ];
     }

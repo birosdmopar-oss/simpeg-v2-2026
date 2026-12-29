@@ -8,13 +8,20 @@
  * hasil server tanpa saring ulang, pilih lewat indeks saran). `nip` dikosongkan induk → kotak ikut dikosongkan lewat
  * `kosongkan()`; pengosongan akibat ketikan pengguna sendiri tidak mengosongkan kotak (fokus & ketikan tetap, R1 P1).
  */
-import { ref, useTemplateRef, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 
 import { pegawaiService } from '@/features/kepegawaian/services/pegawai.service'
 import { UiPencarianServer, type SaranServer } from '@/shared/ui'
 
-const props = withDefaults(defineProps<{ nip?: string; invalid?: boolean; error?: string; label?: string }>(), { nip: '', invalid: false, error: '', label: 'Pegawai' })
+const props = withDefaults(defineProps<{ nip?: string; /** Nama pegawai untuk `nip` awal (form ubah). */ nama?: string; disabled?: boolean; invalid?: boolean; error?: string; label?: string }>(), { nip: '', nama: '', disabled: false, invalid: false, error: '', label: 'Pegawai' })
 const emit = defineEmits<{ pilih: [nip: string] }>()
+
+/** CR-389 (U-49): NIP dan nama pegawai yang dipilih, supaya pilihan bisa dicek tanpa menghafal NIP. */
+const terpilih = ref({ nip: '', label: '' })
+function onPilih(nip: string, label: string): void {
+  terpilih.value = { nip, label }
+  emit('pilih', nip)
+}
 
 const kotak = useTemplateRef<{ kosongkan: () => void }>('kotak')
 /** true = nip dikosongkan karena pengguna mengetik ulang (bukan oleh induk) → kotak jangan dikosongkan. */
@@ -31,6 +38,11 @@ function labelPegawai(p: { nip: string; nama: string; glr_awal: string | null; g
   const nama = [p.glr_awal, p.nama].filter(Boolean).join(' ') + (p.glr_akhir ? `, ${p.glr_akhir}` : '')
   return `${p.nip} — ${nama}`
 }
+
+const keterangan = computed(() => {
+  if (terpilih.value.nip === props.nip) return `Pegawai terpilih: ${terpilih.value.label}`
+  return props.nama ? `Pegawai terpilih: ${props.nip} — ${props.nama}` : `NIP terpilih: ${props.nip}`
+})
 
 async function cari(kata: string): Promise<SaranServer[]> {
   const hasil = await pegawaiService.list({ page: 1, per_page: 10, search: kata })
@@ -52,16 +64,17 @@ function onUbah(): void {
       :label="label"
       label-terlihat
       required
+      :disabled="disabled"
       :invalid="invalid || !!error"
       teks-petunjuk="Ketik minimal 3 huruf NIP atau nama pegawai."
       teks-memuat="Mencari pegawai..."
       teks-kosong="Pegawai tidak ditemukan."
       teks-galat="Pencarian pegawai gagal. Coba lagi."
       testid="pegawai-picker-cari"
-      @pilih="(nip) => emit('pilih', nip)"
+      @pilih="onPilih"
       @ubah="onUbah"
     />
     <span v-if="error" role="alert" class="block text-caption text-danger">{{ error }}</span>
-    <span v-else-if="nip" class="block text-caption text-v5-text-muted" data-testid="pegawai-picker-terpilih">NIP terpilih: {{ nip }}</span>
+    <span v-else-if="nip" class="block text-caption text-v5-text-muted" data-testid="pegawai-picker-terpilih">{{ keterangan }}</span>
   </div>
 </template>

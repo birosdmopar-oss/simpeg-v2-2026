@@ -4,6 +4,7 @@
  */
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
+import { createMemoryHistory, createRouter, type RouteRecordRaw } from 'vue-router'
 
 import { Role, type RoleCode } from '@/features/auth/types'
 
@@ -30,15 +31,15 @@ describe('roles.ts — matriks menu PRD §6.11.2', () => {
     expect(menu(CUTI_ADMIN_ROLES)).toEqual([1, 3])
   })
 
-  it('TB tanpa role 7, IB tanpa role 6', () => {
-    expect(menu(TB_ROLES)).toEqual([1, 2, 3, 6])
-    expect(menu(IB_ROLES)).toEqual([1, 2, 3, 7])
+  it('CR-404: TB 1,2; IB 1,2,7 (Admin Satker dan PTT tidak terlibat)', () => {
+    expect(menu(TB_ROLES)).toEqual([1, 2])
+    expect(menu(IB_ROLES)).toEqual([1, 2, 7])
     expect(TB_ROLES).not.toContain(Role.PPPK)
     expect(IB_ROLES).not.toContain(Role.PTT)
   })
 
-  it('PMK 1,2,3; Status Layanan 1–7; PIC hanya 1', () => {
-    expect(menu(PMK_ROLES)).toEqual([1, 2, 3])
+  it('PMK 1,2; Status Layanan 1–7; PIC hanya 1', () => {
+    expect(menu(PMK_ROLES)).toEqual([1, 2])
     expect(menu(STATUS_LAYANAN_ROLES)).toEqual([1, 2, 3, 4, 5, 6, 7])
     expect(menu(PETUGAS_LAYANAN_ROLES)).toEqual([1])
   })
@@ -48,7 +49,7 @@ describe('routes.layanan.ts', () => {
   it('nama route tetap; halaman cuti dan PMK terdaftar (menu tersembunyi)', () => {
     expect(LAYANAN_ROUTE.STATUS).toBe('layanan-status')
     expect(LAYANAN_ROUTE.CUTI_DETAIL).toBe('layanan-cuti-detail')
-    expect(layananRoutes.map((r) => r.name)).toEqual([
+    expect(layananRoutes.filter((r) => !r.redirect).map((r) => r.name)).toEqual([
       LAYANAN_ROUTE.CUTI,
       LAYANAN_ROUTE.CUTI_DETAIL,
       LAYANAN_ROUTE.CUTI_SALDO,
@@ -63,6 +64,14 @@ describe('routes.layanan.ts', () => {
       LAYANAN_ROUTE.PETUGAS,
       LAYANAN_ROUTE.VERIFIKASI_SURAT_CUTI,
     ])
+  })
+})
+
+describe('CR-362: alamat notifikasi PMK lama', () => {
+  it('/layanan/pmk/:id dialihkan ke halaman detail pengajuan', async () => {
+    const router = createRouter({ history: createMemoryHistory(), routes: layananRoutes.map((r) => (r.redirect ? r : { ...r, component: { template: '<i />' } })) as RouteRecordRaw[] })
+    await router.push('/layanan/pmk/31')
+    expect(router.currentRoute.value.fullPath).toBe('/layanan/pmk/pengajuan/31')
   })
 })
 
@@ -101,6 +110,31 @@ describe('normalisasi — payload string MySQLi', () => {
       { kode: '', label: '', state: 'todo', nama_petugas: null },
     ])
     expect(normalisasiTahap(undefined)).toEqual([])
+  })
+
+  it('CR-255: state rejected dari server dipertahankan (tidak jatuh ke todo) dan diteruskan ke Stepper', () => {
+    const tahap = normalisasiTahap([
+      { kode: 'diajukan', label: 'Diajukan', state: 'done', nama_petugas: null },
+      { kode: 'pic', label: 'Ditolak oleh Contoh PIC', state: 'rejected', nama_petugas: 'Contoh PIC' },
+      { kode: 'selesai', label: 'Selesai', state: 'done', nama_petugas: null },
+    ])
+    expect(tahap.map((t) => t.state)).toEqual(['done', 'rejected', 'done'])
+    expect(tahapKeSteps(tahap)).toEqual([
+      { label: 'Diajukan', state: 'done' },
+      { label: 'Ditolak oleh Contoh PIC', state: 'rejected', nama: 'Contoh PIC' },
+      { label: 'Selesai', state: 'done' },
+    ])
+  })
+
+  it('CR-397: nada warning tahap yang menangguhkan diteruskan ke Stepper; nilai lain diabaikan', () => {
+    const tahap = normalisasiTahap([
+      { kode: 'atasan', label: 'Ditangguhkan oleh Atasan Langsung', state: 'done', nama_petugas: null, nada: 'warning' },
+      { kode: 'selesai', label: 'Selesai', state: 'done', nama_petugas: null, nada: 'merah' },
+    ])
+    expect(tahapKeSteps(tahap)).toEqual([
+      { label: 'Ditangguhkan oleh Atasan Langsung', state: 'done', nada: 'warning' },
+      { label: 'Selesai', state: 'done' },
+    ])
   })
 
   it('normalisasiTampilan menggabungkan label, nada, tahap, aksi', () => {
@@ -212,5 +246,33 @@ describe('CutiProsesDialog', () => {
     tombol.click()
     await flushPromises()
     expect(wrapper.emitted('confirm')).toEqual([[{ aksi: 'setujui', reason_note: '' }]])
+  })
+
+  it('CR-297: atas nama menjelaskan keputusan langsung final; tanpa atas nama tidak', async () => {
+    const teks = 'Keputusan ini langsung final tanpa persetujuan lanjutan'
+    const { dialog, wrapper } = await buka('setujui', true)
+    expect(dialog.textContent).toContain(teks)
+    wrapper.unmount()
+    const biasa = await buka('setujui')
+    expect(biasa.dialog.textContent).not.toContain(teks)
+  })
+})
+
+describe('tahapKeSteps — caption hanya dari data server (CR-248)', () => {
+  it('tanpa nama_petugas/waktu: keluaran sama persis dengan sebelum CR-248 (tanpa kunci tambahan)', async () => {
+    const { tahapKeSteps } = await import('../tahapStepper')
+    expect(tahapKeSteps([{ kode: 'a', label: 'Diajukan', state: 'done', nama_petugas: null }])).toEqual([{ label: 'Diajukan', state: 'done' }])
+    expect(tahapKeSteps([{ kode: 'a', label: 'Diajukan', state: 'done', nama_petugas: null, waktu: null }])).toEqual([{ label: 'Diajukan', state: 'done' }])
+    expect(tahapKeSteps([{ kode: 'a', label: 'Diajukan', state: 'done', nama_petugas: '', waktu: '' }])).toEqual([{ label: 'Diajukan', state: 'done' }])
+  })
+
+  it('dengan nama_petugas dan waktu: diteruskan; waktu tak terbaca tidak dipasang', async () => {
+    const { tahapKeSteps } = await import('../tahapStepper')
+    const [satu] = tahapKeSteps([{ kode: 'a', label: 'Diajukan', state: 'done', nama_petugas: 'Pegawai Contoh', waktu: '2026-11-01 08:15:00' }])
+    expect(satu.nama).toBe('Pegawai Contoh')
+    expect(typeof satu.waktu).toBe('string')
+    expect(satu.waktu).toContain('2026')
+    const [dua] = tahapKeSteps([{ kode: 'b', label: 'Atasan', state: 'current', nama_petugas: 'Atasan Contoh', waktu: 'bukan-tanggal' }])
+    expect(dua).toEqual({ label: 'Atasan', state: 'current', nama: 'Atasan Contoh' })
   })
 })

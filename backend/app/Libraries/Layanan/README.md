@@ -114,7 +114,7 @@ Service ber-DB membungkus kelas murni di atas; DILARANG ada aturan tumpang tindi
 
 | Kelas | Isi |
 |---|---|
-| `LayananStudi` (abstrak) | dasar TB/IB: kunci pegawai `FOR UPDATE` + baca ulang baris, hak lihat (pemilik, PIC aktif, role 1, role 3 `bolehLihat`), pelaku tulis (`admin1`/`admin3`/`pemilik`), tampilan (`label_status`, `nada_status`, `tahap[]`, `aksi {}`), lampiran ber-slot, notifikasi, transaksi pola RiwayatEngine (push sesudah commit, berkas direkonsiliasi) |
+| `LayananStudi` (abstrak) | dasar TB/IB: kunci pegawai `FOR UPDATE` + baca ulang baris, hak lihat (pemilik, PIC aktif, role 1), pelaku tulis (`admin1`/`pemilik`); **CR-404 (putusan Horii 28-12-2026):** pengajuan hanya dari pegawai PNS (atau role 1 untuk PNS), diproses PIC; Admin Satker tidak terlibat, tampilan (`label_status`, `nada_status`, `tahap[]`, `aksi {}`), lampiran ber-slot, notifikasi, transaksi pola RiwayatEngine (push sesudah commit, berkas direkonsiliasi) |
 | `StudiPengajuanService` (abstrak) | daftar `mode`, opsi, detail, tambah, ubah, hapus, unduh lampiran — `ValidasiStudi`, `BerkasStudi`, master jenjang, snapshot pemohon server |
 | `StudiApprovalService` (abstrak) | proses PIC satu langkah — `TransisiStudi`; `show_notif`/`notif_date` pengganti trigger `riwayat_*_beUpd` |
 | `PetugasLayananService` | `adalahPic(nip, jenis)`, `nipPicAktif(jenis)` (status 1, tanpa batas unit) — dipakai M5 dan M6 |
@@ -125,7 +125,7 @@ Service ber-DB membungkus kelas murni di atas; DILARANG ada aturan tumpang tindi
 | `Tb/StatusTugasBelajar` | implementasi `StatusTugasBelajarInterface` (`Config\Services::statusTugasBelajar()`, Fase 5 D-06) — dua kueri lalu `BebasPresensiTb`; versi massal `rentangBebasPresensiBanyak(nip[], dari, sampai)` (MAKE-044, PRD Fase 5B F5B-18): per batch `BATCH_NIP` = 1000 NIP satu kueri `riwayat_tb` status 1 (WHERE IN) + satu kueri `riwayat_tb_perpan` (WHERE IN id, dilewati bila batch tanpa TB); masukan kosong → `[]` tanpa kueri; hasil per NIP identik dengan versi tunggal; metode tunggal tidak berubah |
 | `Tb/SuratTbService` | SK unggahan (kode 47) atau render `Views/pdf/surat_tb.php` |
 | `Ib/IbService`, `Ib/IbApprovalService` | C-08; status selalu 0, tiga slot wajib semua role, efek final = surat |
-| `Pmk/DasarPmkService` | dasar PMK di atas LayananStudi: hak lihat/tulis PMK (role 3 lihat saja, ubah tanpa syarat status [K D19], hapus ditolak bila status 1), tampilan `TampilanPmk`, isi notifikasi |
+| `Pmk/DasarPmkService` | dasar PMK di atas LayananStudi: hak lihat/tulis PMK (role 1, pemilik, PIC; ubah tanpa syarat status [K D19], hapus ditolak bila status 1), tampilan `TampilanPmk`, isi notifikasi |
 | `Pmk/PmkPengajuanService` | C-09 pengajuan: daftar `mode`, opsi (`tmt_cpns` dari `pegawai_cpns.tmtsk`), `hitung-mker`, CRUD; berkas kolom lewat `KolomBerkas` |
 | `Pmk/PmkApprovalService` | C-09 proses PIC (`TransisiPmk`); tanpa efek `riwayat_pmk`/masa kerja (D16) |
 | `Pmk/RiwayatPmkService` | riwayat PMK final: daftar, arsip SK kode 42 (min 1 tersisa), hapus |

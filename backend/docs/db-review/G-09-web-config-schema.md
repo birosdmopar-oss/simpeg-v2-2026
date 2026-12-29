@@ -64,6 +64,7 @@ Catatan MTC-012: kasus uji menyebut `tarif_uang_makan_pns`; key legacy sebenarny
 
 | Kelompok | Key | Tipe v2 | Bawaan | Sumber pemakaian [K] |
 |---|---|---|---|---|
+| Unggahan | `batas_unggah_mb` | integer 1–10 | 5 | [V2] Batas per berkas dokumen, lampiran dan foto (CR-301). |
 | Identitas | `nama_kementerian` | text ≤255 | `''` | banyak (J4.04 #1), mis. `Cron.php:471`, `L_user.php:3437` |
 | | `nama_kementerian_short` | text ≤100 | `''` | `L_user.php:3442` |
 | | `alamat_kementerian` | textarea | `''` | `Cron.php:476`, `L_presensi.php:2338` |

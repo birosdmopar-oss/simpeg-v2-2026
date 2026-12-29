@@ -11,6 +11,22 @@ vi.mock('../services/users.service', () => ({
   usersService: { create: vi.fn(), update: vi.fn() },
 }))
 
+vi.mock('@/features/master-data/services/master.service', () => ({
+  masterService: {
+    options: vi.fn(async (entitas: string) =>
+      entitas === 'unit'
+        ? [
+            { id: 'U01', nama: 'Unit Satu', parent: null },
+            { id: 'U02', nama: 'Unit Dua', parent: null },
+          ]
+        : [
+            { id: 'S01', nama: 'Satker Satu', parent: 'U01' },
+            { id: 'S02', nama: 'Satker Dua', parent: 'U02' },
+          ],
+    ),
+  },
+}))
+
 import FormField from '@/shared/components/FormField.vue'
 
 import UserFormDialog from '../components/UserFormDialog.vue'
@@ -116,26 +132,34 @@ describe('UserFormDialog — penanda wajib (*) mengikuti role dan NIP', () => {
 })
 
 describe('UserFormDialog — pilihan role per admin', () => {
-  it('Super Admin: role 1-8', async () => {
+  it('Super Admin: role 1-8 tanpa PTT (CR-405)', async () => {
     const wrapper = mountDialog(null)
     await flushPromises()
 
-    expect(roleOptionValues()).toEqual(['1', '2', '3', '4', '5', '6', '7', '8'])
+    expect(roleOptionValues()).toEqual(['1', '2', '3', '4', '5', '7', '8'])
     expect(field<HTMLSelectElement>('user_level').disabled).toBe(false)
     wrapper.unmount()
   })
 
-  it('Admin Satker: hanya Pegawai/PTT/PPPK; akun lain ber-role 3 tetap menampilkan role-nya', async () => {
+  it('Admin Satker: hanya Pegawai/PPPK; akun lain ber-role 3 tetap menampilkan role-nya', async () => {
     useAuthStore().setSession(account({ id_pengguna: 30, username: 'admin.s01', user_level: Role.ADMIN_SATKER }))
     const wrapper = mountDialog(null)
     await flushPromises()
-    expect(roleOptionValues()).toEqual(['2', '6', '7'])
+    expect(roleOptionValues()).toEqual(['2', '7'])
     wrapper.unmount()
 
     const edit = mountDialog(account({ id_pengguna: 31, username: 'admin.lain', user_level: Role.ADMIN_SATKER }))
     await flushPromises()
-    expect(roleOptionValues()).toEqual(['2', '3', '6', '7'])
+    expect(roleOptionValues()).toEqual(['2', '3', '7'])
     expect(field<HTMLSelectElement>('user_level').disabled).toBe(false)
+    edit.unmount()
+  })
+
+  it('CR-405: akun PTT lama tetap menampilkan role-nya saat diedit', async () => {
+    const edit = mountDialog(account({ id_pengguna: 32, username: 'ptt.lama', user_level: Role.PTT }))
+    await flushPromises()
+    expect(roleOptionValues()).toContain('6')
+    expect(field<HTMLSelectElement>('user_level').value).toBe('6')
     edit.unmount()
   })
 
@@ -192,14 +216,14 @@ describe('UserFormDialog — tambah akun', () => {
     const wrapper = mountDialog(null)
     await flushPromises()
 
-    await chooseRole('6')
+    await chooseRole('7')
     typeInto('nip', '3171012345678901')
     typeInto('password', 'AkunBaru2026')
     await flushPromises()
     await submitForm()
     await vi.waitFor(() => expect(usersService.create).toHaveBeenCalledTimes(1))
 
-    expect(usersService.create).toHaveBeenCalledWith(expect.objectContaining({ nip: '3171012345678901', name: null, username: undefined, user_level: 6 }))
+    expect(usersService.create).toHaveBeenCalledWith(expect.objectContaining({ nip: '3171012345678901', name: null, username: undefined, user_level: 7 }))
     wrapper.unmount()
   })
 
@@ -309,4 +333,81 @@ describe('UserFormDialog — tata letak V5 (CR-197, pola UiFormDialog)', () => {
     ])
     expect(w.findAllComponents(FormField).every((f) => f.props('layout') === 'inline')).toBe(true)
   })
+})
+
+describe('UserFormDialog — Unit dan Satker dari master (CR-357, U-16)', () => {
+  const labelOpsi = (name: string): string[] => [...field<HTMLSelectElement>(name).options].map((o) => o.textContent?.trim() ?? '')
+
+  it('pilihan Satker mengikuti Unit; mengganti Unit mengosongkan Satker unit lama', async () => {
+    const wrapper = mountDialog(account())
+    await flushPromises()
+    expect(labelOpsi('id_unit')).toEqual(expect.arrayContaining(['Unit Satu', 'Unit Dua']))
+    expect(labelOpsi('id_satker')).toContain('Satker Satu')
+    expect(labelOpsi('id_satker')).not.toContain('Satker Dua')
+
+    const unit = field<HTMLSelectElement>('id_unit')
+    unit.value = 'U02'
+    unit.dispatchEvent(new Event('change'))
+    await flushPromises()
+    expect(field<HTMLSelectElement>('id_satker').value).toBe('')
+    expect(labelOpsi('id_satker')).toContain('Satker Dua')
+    wrapper.unmount()
+  })
+
+  it('kode akun yang tidak ada di daftar aktif tetap tampil dan tidak hilang', async () => {
+    const wrapper = mountDialog(account({ id_unit: 'U99', id_satker: 'S99' }))
+    await flushPromises()
+    expect(field<HTMLSelectElement>('id_unit').value).toBe('U99')
+    expect(field<HTMLSelectElement>('id_satker').value).toBe('S99')
+    expect(labelOpsi('id_satker')).toContain('Kode S99')
+    wrapper.unmount()
+  })
+
+  it('Admin Satker tidak bisa mengubah Unit maupun Satker (CR-359)', async () => {
+    useAuthStore().setSession(account({ id_pengguna: 1, username: 'admin', user_level: 3 }))
+    const wrapper = mountDialog(account())
+    await flushPromises()
+    expect(field<HTMLSelectElement>('id_unit').disabled).toBe(true)
+    expect(field<HTMLSelectElement>('id_satker').disabled).toBe(true)
+    wrapper.unmount()
+  })
+})
+
+it('CR-377 (O-60): satker yang sudah pindah unit tidak terhapus saat form dibuka; mengganti Unit tetap mengosongkannya', async () => {
+  const wrapper = mountDialog(account({ id_unit: 'U01', id_satker: 'S02' }))
+  await flushPromises()
+  const satker = field<HTMLSelectElement>('id_satker')
+  expect(satker.value).toBe('S02')
+  expect(satker.selectedOptions[0]?.textContent).toContain('Satker Dua')
+
+  const unit = field<HTMLSelectElement>('id_unit')
+  unit.value = 'U02'
+  unit.dispatchEvent(new Event('change'))
+  await flushPromises()
+  expect(field<HTMLSelectElement>('id_satker').value).toBe('S02')
+  unit.value = 'U01'
+  unit.dispatchEvent(new Event('change'))
+  await flushPromises()
+  expect(field<HTMLSelectElement>('id_satker').value).toBe('')
+  wrapper.unmount()
+})
+
+it('CR-394: 422 server yang datang TERTUNDA → fokus pindah ke isian pertama yang ditolak', async () => {
+  // Balasan tertunda (bukan mock yang langsung menolak): gulir/fokus harus terjadi sesudah galat dirender.
+  const galat = { status: 422, message: 'Validasi gagal.', errors: { email: ['Email ditolak server.'] }, isNetworkError: false, original: new AxiosError('x') }
+  vi.mocked(usersService.create).mockImplementation(() => new Promise<never>((_, tolak) => setTimeout(() => tolak(galat), 30)))
+  const wrapper = mountDialog(null)
+  await flushPromises()
+
+  await chooseRole('5')
+  typeInto('name', 'Menteri')
+  typeInto('username', 'menteri')
+  typeInto('password', 'AkunBaru2026')
+  await flushPromises()
+  field('username').focus()
+  await submitForm()
+
+  await vi.waitFor(() => expect(field('email').getAttribute('aria-invalid')).toBe('true'))
+  await vi.waitFor(() => expect(document.activeElement).toBe(field('email')))
+  wrapper.unmount()
 })

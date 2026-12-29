@@ -155,18 +155,36 @@ final class PengajuanSayaTest extends DatabaseTestCase
         $this->assertSame([false, null], [$data['items'][1]['dibaca'], $data['items'][0]['dibaca']]);
 
         $d = $this->json($this->asRole(Role::PEGAWAI)->get(self::BASE . "/biodata/{$menunggu}"))['data'];
-        $this->assertSame([['field' => 'nama', 'label' => 'Nama', 'nilai' => 'Nama Baru']], $d['nilai_diajukan']);
-        $this->assertSame([['field' => 'nama', 'label' => 'Nama', 'lama' => 'Pegawai Uji ' . $this->nip, 'baru' => 'Nama Baru']], $d['perubahan'], '"Data saat ini" hanya untuk Menunggu');
+        // CR-241 K-4: `nilai_tampil` / `lama_tampil` / `baru_tampil` aditif.
+        $this->assertSame([['field' => 'nama', 'label' => 'Nama', 'nilai' => 'Nama Baru', 'nilai_tampil' => 'Nama Baru']], $d['nilai_diajukan']);
+        $this->assertSame([['field' => 'nama', 'label' => 'Nama', 'lama' => 'Pegawai Uji ' . $this->nip, 'baru' => 'Nama Baru', 'lama_tampil' => 'Pegawai Uji ' . $this->nip, 'baru_tampil' => 'Nama Baru']], $d['perubahan'], '"Data saat ini" hanya untuk Menunggu');
 
         $d = $this->json($this->asRole(Role::PEGAWAI)->get(self::BASE . "/biodata/{$ditolak}"))['data'];
         $this->assertNull($d['perubahan'], 'sudah diputus → tanpa perbandingan (P-6)');
-        $this->assertSame([['field' => 'no_hp', 'label' => 'No. HP', 'nilai' => '0800']], $d['nilai_diajukan']);
+        $this->assertSame([['field' => 'no_hp', 'label' => 'No. HP', 'nilai' => '0800', 'nilai_tampil' => '0800']], $d['nilai_diajukan']);
         $this->assertSame('Tidak valid', $d['reason_note']);
 
         $d = $this->json($this->asRole(Role::PEGAWAI)->get(self::BASE . "/biodata/{$disetujui}"))['data'];
         $this->assertGreaterThan(5, count($d['nilai_diajukan']), 'kolom_diajukan NULL = semua kelompok');
 
         $this->asRole(Role::PPPK)->get(self::BASE . "/biodata/{$menunggu}")->assertStatus(404);
+    }
+
+    public function testCariBiodataMenurutIsianYangDiajukan(): void
+    {
+        $this->hist(['flag_update' => 1, 'kolom_diajukan' => 'no_hp,no_taspen', 'created_at' => '2026-11-03 08:00:00']);
+        $this->hist(['flag_update' => 1, 'kolom_diajukan' => 'nama', 'created_at' => '2026-11-02 08:00:00']);
+
+        $this->assertSame(1, $this->daftar('?q=taspen')['total']);
+        $this->assertSame(1, $this->daftar('?q=HP')['total']);
+        $this->assertSame(2, $this->daftar('?q=biodata')['total'], 'judul tetap dicari');
+        // CR-380 (O-64): "per" cocok dengan judul (PERubahan) dan satu nama isian (PERnikahan) → semua pengajuan tampil.
+        $this->assertSame(2, $this->daftar('?q=per')['total'], 'judul yang cocok tidak dipersempit nama isian');
+        $this->assertSame(0, $this->daftar('?q=agama')['total']);
+
+        // Pengajuan lama (NULL) memuat semua isian.
+        $this->hist(['flag_update' => 1, 'kolom_diajukan' => null, 'created_at' => '2026-11-01 08:00:00']);
+        $this->assertSame(1, $this->daftar('?q=agama')['total']);
     }
 
     public function testPttHanyaJenisLegacyUl6(): void
@@ -219,7 +237,8 @@ final class PengajuanSayaTest extends DatabaseTestCase
 
         $d = $this->json($this->asRole(Role::PEGAWAI)->get(self::BASE . "/karpeg/{$menunggu}"))['data'];
         $this->assertSame(
-            ['label' => 'SK CPNS', 'nama_berkas' => 'sk-cpns.pdf', 'url_unduh' => '/pegawai/' . rawurlencode($this->nip) . "/riwayat/karpeg/{$menunggu}/berkas/file_1"],
+            // CR-241 (T-11): nama berkas kolom = label + ekstensi, bukan basename path penyimpanan; `format` aditif.
+            ['label' => 'SK CPNS', 'nama_berkas' => 'SK CPNS.pdf', 'format' => 'pdf', 'url_unduh' => '/pegawai/' . rawurlencode($this->nip) . "/riwayat/karpeg/{$menunggu}/berkas/file_1"],
             $d['berkas'][0],
             'label dari Karpeg::BERKAS; url relatif baseURL api/v1',
         );
@@ -271,7 +290,30 @@ final class PengajuanSayaTest extends DatabaseTestCase
         $this->assertSame(["alamat:{$b}", "alamat:{$a}"], array_column($this->daftar()['items'], 'id'));
     }
 
-    public function testApproverNamaDanCadanganUsername(): void
+    /**
+     * CR-356 (K-16): angka lonceng pegawai = hasil (Disetujui/Ditolak) yang belum dibaca; menunggu dan yang sudah dibaca
+     * tidak ikut.
+     */
+    public function testJumlahBelumDibacaSamaDenganIsiPanel(): void
+    {
+        $this->alamat(['status' => 0, 'alamat' => 'Menunggu', 'show_notif' => 1]);
+        $this->alamat(['status' => 1, 'alamat' => 'Setuju baru', 'show_notif' => 1, 'notif_date' => '2026-11-02 08:00:00']);
+        $this->alamat(['status' => 2, 'alamat' => 'Tolak baru', 'show_notif' => 1]);
+        $this->alamat(['status' => 1, 'alamat' => 'Sudah dibaca', 'show_notif' => 2, 'notif_date' => '2026-11-02 08:00:00']);
+
+        $belum = count(array_filter($this->daftar()['items'], static fn (array $i): bool => $i['dibaca'] === false));
+        $this->assertSame(2, $belum);
+
+        $ringkasan = $this->json($this->asRole(Role::PEGAWAI)->get('api/v1/notifikasi/ringkasan'))['data'];
+        $this->assertSame($belum, $ringkasan['pengajuan_belum_dibaca']);
+        $this->assertNull($this->json($this->asRole(Role::SUPER_ADMIN)->get('api/v1/notifikasi/ringkasan'))['data']['pengajuan_belum_dibaca'], 'role tanpa panel');
+    }
+
+    /**
+     * CR-241 K-5 (putusan Horii 09-12-2026): nama approver = `NamaPemroses` (bergelar); akun tanpa nama pegawai → null,
+     * cadangan username dihapus.
+     */
+    public function testApproverNamaBergelarTanpaCadanganUsername(): void
     {
         $admin = $this->idPengguna(Role::SUPER_ADMIN);
         $satu  = $this->alamat(['status' => 1, 'alamat' => 'A', 'approved_by' => $admin, 'notif_date' => '2026-11-02 08:00:00']);
@@ -281,9 +323,15 @@ final class PengajuanSayaTest extends DatabaseTestCase
         $pimpinan = $this->idPengguna(Role::PIMPINAN);
         $username = AuthSeeder::nipForRole(Role::PIMPINAN);
         $this->db->table('pegawai')->where('nip', $username)->update(['nama' => '']);
+        $this->db->table('pengguna')->where('id_pengguna', $pimpinan)->update(['name' => null]);
         $dua = $this->alamat(['status' => 2, 'alamat' => 'B', 'approved_by' => $pimpinan]);
         $d   = $this->json($this->asRole(Role::PEGAWAI)->get(self::BASE . "/alamat/{$dua}"))['data'];
-        $this->assertSame(['nama' => $username], $d['approver'], 'nama pegawai kosong → username');
+        $this->assertNull($d['approver'], 'nama pegawai kosong → null (username tidak pernah dikirim)');
+
+        // CR-356 (K-14): akun tanpa pegawai (nama pegawai kosong) → nama akun; username tetap tidak dikirim.
+        $this->db->table('pengguna')->where('id_pengguna', $pimpinan)->update(['name' => 'Admin Biro']);
+        $d = $this->json($this->asRole(Role::PEGAWAI)->get(self::BASE . "/alamat/{$dua}"))['data'];
+        $this->assertSame(['nama' => 'Admin Biro'], $d['approver']);
 
         $tiga = $this->alamat(['status' => 2, 'alamat' => 'C', 'approved_by' => 999999]);
         $this->assertNull($this->json($this->asRole(Role::PEGAWAI)->get(self::BASE . "/alamat/{$tiga}"))['data']['approver']);

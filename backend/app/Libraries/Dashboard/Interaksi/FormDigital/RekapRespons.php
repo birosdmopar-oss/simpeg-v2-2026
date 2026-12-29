@@ -9,6 +9,7 @@ use App\Exceptions\ApiException;
 use App\Exceptions\NotFoundException;
 use App\Interfaces\Kepegawaian\StorageAdapterInterface;
 use App\Libraries\Auth\AuthContext;
+use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use App\Libraries\Kepegawaian\Pegawai\EksporTabel;
 use App\Libraries\ListQuery;
 use App\Libraries\Waktu\StempelUtc;
@@ -44,7 +45,7 @@ final class RekapRespons
     /**
      * @param array<string, mixed> $query `q`, `page`, `per_page`
      *
-     * @return array{kolom: list<array{id: string, label: string, tipe: string}>, items: list<array<string, mixed>>, total: int, page: int, per_page: int}
+     * @return array{judul_form: string, kolom: list<array{id: string, label: string, tipe: string}>, items: list<array<string, mixed>>, total: int, page: int, per_page: int}
      */
     public function halaman(AuthContext $auth, int $idForm, array $query): array
     {
@@ -58,11 +59,12 @@ final class RekapRespons
         $rows    = $b->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
 
         return [
-            'kolom'    => self::kolom($skema),
-            'items'    => array_map(fn (array $r): array => $this->baris($r, $skema), $rows),
-            'total'    => $total,
-            'page'     => $page,
-            'per_page' => $perPage,
+            'judul_form' => (string) $this->db->table('form_digital')->select('judul_form')->where('id_form_digital', $idForm)->get()->getRow('judul_form'),
+            'kolom'      => self::kolom($skema),
+            'items'      => array_map(fn (array $r): array => $this->baris($r, $skema), $rows),
+            'total'      => $total,
+            'page'       => $page,
+            'per_page'   => $perPage,
         ];
     }
 
@@ -79,10 +81,11 @@ final class RekapRespons
 
         foreach ($rows as $r) {
             $b       = $this->baris($r, $skema);
+            $isi     = $b['jawaban'];
             $baris[] = [
                 (string) $b['unit'], (string) $b['satker'], (string) $b['nama'], (string) $b['nip'],
-                ...array_map(static fn (array $k): string => (string) ($b['jawaban'][$k['id']] ?? ''), $kolom),
-                (string) $b['diisi_at'],
+                ...array_map(static fn (array $k): string => self::teksXlsx($k['tipe'], (string) ($isi[$k['id']] ?? '')), $kolom),
+                StempelUtc::teksWib((string) $r['created_at']),
             ];
         }
 
@@ -97,6 +100,14 @@ final class RekapRespons
         ], $auth->idPengguna(), $auth->nip());
 
         return ['nama' => 'respons-form-digital-' . $idForm . '.xlsx', 'mime' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'isi' => $isi];
+    }
+
+    /**
+     * CR-397 (U-43): jawaban tanggal di XLSX ditulis "28 Desember 2026"; JSON tetap `YYYY-MM-DD`.
+     */
+    private static function teksXlsx(string $tipe, string $nilai): string
+    {
+        return $tipe === 'tanggal' && TanggalBisnis::valid($nilai) ? TanggalBisnis::formatIndonesia($nilai) : $nilai;
     }
 
     /**

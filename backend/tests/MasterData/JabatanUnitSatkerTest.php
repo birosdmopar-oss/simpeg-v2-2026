@@ -108,7 +108,7 @@ final class JabatanUnitSatkerTest extends DatabaseTestCase
         $this->assertSame(['int', true, 0, 2147483647], [$tukin['type'], $tukin['required'], $tukin['min'], $tukin['max']]);
 
         $jabatan = $fields('jabatan');
-        $this->assertSame(['id_group_jabatan', 'id_sub_group_jabatan', 'id_satker', 'kelas_jabatan', 'umur_pensiun'], array_keys($jabatan));
+        $this->assertSame(['id_group_jabatan', 'id_sub_group_jabatan', 'id_satker', 'id_jenjang_jf', 'kelas_jabatan', 'umur_pensiun'], array_keys($jabatan));
         $this->assertSame(
             [
                 ['ref', true, 'group-jabatan', null],
@@ -122,7 +122,6 @@ final class JabatanUnitSatkerTest extends DatabaseTestCase
 
         $json = (string) json_encode(array_intersect_key($meta, array_flip(self::G02)));
         $this->assertStringNotContainsString('logo_uns', $json);
-        $this->assertStringNotContainsString('id_jenjang_jf', $json);
     }
 
     /**
@@ -224,6 +223,19 @@ final class JabatanUnitSatkerTest extends DatabaseTestCase
         $this->sendJson('PUT', "api/v1/master/satker/{$id}", ['zonasi' => ''])->assertStatus(422);
         $this->sendJson('PUT', "api/v1/master/satker/{$id}", ['zonasi' => '120'])->assertStatus(200);
         $this->seeInDatabase('satker', ['id_satker' => $id, 'zonasi' => 120]);
+
+        // CR-387 (P-Q): hanya 0/60/120; nilai lama selain itu tidak menahan perubahan kolom lain.
+        foreach (['7', '1', '90'] as $value) {
+            $result = $this->sendJson('POST', 'api/v1/master/satker', ['id_unit' => '1', 'satker' => 'Biro Zona Lain', 'zonasi' => $value]);
+            $result->assertStatus(422);
+            $this->assertSame(['Zonasi Presensi harus 0 (WIB), 60 (WITA), atau 120 (WIT) menit.'], $this->json($result)['errors']['zonasi']);
+            $this->sendJson('PUT', "api/v1/master/satker/{$id}", ['zonasi' => $value])->assertStatus(422);
+        }
+
+        $this->db->table('satker')->where('id_satker', $id)->update(['zonasi' => 7]);
+        $this->sendJson('PUT', "api/v1/master/satker/{$id}", ['satker' => 'Biro Zona Lama', 'zonasi' => '7'])->assertStatus(200);
+        $this->seeInDatabase('satker', ['id_satker' => $id, 'satker' => 'Biro Zona Lama', 'zonasi' => 7]);
+        $this->sendJson('PUT', "api/v1/master/satker/{$id}", ['zonasi' => '60'])->assertStatus(200);
 
         // Seed: satker 3 (UPT, WITA) tersimpan 60; is_upt boolean 1/0.
         $this->assertSame(['60', '1'], [(string) $this->json($this->get('api/v1/master/satker/3'))['data']['zonasi'], (string) $this->json($this->get('api/v1/master/satker/3'))['data']['is_upt']]);
@@ -492,7 +504,7 @@ final class JabatanUnitSatkerTest extends DatabaseTestCase
     {
         $this->assertSame(['1'], $this->optionIds('jabatan', null, ['id_sub_group_jabatan' => '1', 'id_satker' => '1']));
         $this->assertSame(['3'], $this->optionIds('jabatan', null, ['id_sub_group_jabatan' => '3']));
-        $this->assertSame(['2', '1'], $this->optionIds('jabatan', null, ['id_group_jabatan' => '1']), 'tanpa order: urut nama');
+        $this->assertSame(['1', '2'], $this->optionIds('jabatan', null, ['id_group_jabatan' => '1']), 'tanpa order: urut id_jabatan (legacy, CR-300)');
         $this->assertSame(['4'], $this->optionIds('jabatan', null, ['kelas_jabatan' => '7']));
         $this->get('api/v1/master/jabatan/options', ['id_satker' => 'x y'])->assertStatus(422);
         $this->get('api/v1/master/jabatan/options', ['id_satker' => ['1']])->assertStatus(422);
@@ -552,25 +564,23 @@ final class JabatanUnitSatkerTest extends DatabaseTestCase
     }
 
     /**
-     * `jabatan.id_jenjang_jf` (FK ke jenjang_jf DBV-018, tanpa CRUD) disimpan tetapi tidak dikirim maupun ditulis lewat API.
-     * Nilai 5 = jenjang seed MasterDataSeeder::seedG02b.
+     * CR-365: Jenjang JF jabatan diisi lewat form (pilihan = isi tabel jenjang_jf), opsional, dan nilai asing ditolak.
      */
-    public function testJenjangJfColumnIsNotManaged(): void
+    public function testJenjangJfDiisiLewatForm(): void
     {
-        $this->db->table('jabatan')->where('id_jabatan', 3)->update(['id_jenjang_jf' => 5]);
+        $meta    = array_column($this->json($this->get('api/v1/master/meta'))['data'], null, 'key')['jabatan'];
+        $jenjang = array_column($meta['fields'], null, 'name')['id_jenjang_jf'];
+        $this->assertSame(['select', false], [$jenjang['type'], $jenjang['required']]);
+        $this->assertContains(['value' => '2', 'label' => 'Ahli Muda'], $jenjang['options']);
 
-        foreach ([$this->get('api/v1/master/jabatan'), $this->get('api/v1/master/jabatan/3')] as $response) {
-            $response->assertStatus(200);
-            $this->assertStringNotContainsString('id_jenjang_jf', (string) $response->getJSON());
-        }
+        $data = ['id_group_jabatan' => '2', 'id_sub_group_jabatan' => '3', 'jabatan' => 'Analis Uji'];
+        $id   = $this->json($this->sendJson('POST', 'api/v1/master/jabatan', $data + ['id_jenjang_jf' => '2']))['data']['id_jabatan'];
+        $this->seeInDatabase('jabatan', ['id_jabatan' => $id, 'id_jenjang_jf' => 2]);
+        $this->assertSame('2', (string) $this->json($this->get("api/v1/master/jabatan/{$id}"))['data']['id_jenjang_jf']);
 
-        $this->sendJson('PUT', 'api/v1/master/jabatan/3', ['id_jenjang_jf' => '9', 'jabatan' => 'Analis SDM Aparatur Ahli Pertama'])->assertStatus(200);
-        $this->seeInDatabase('jabatan', ['id_jabatan' => 3, 'id_jenjang_jf' => 5, 'jabatan' => 'Analis SDM Aparatur Ahli Pertama']);
-
-        $created = $this->json($this->sendJson('POST', 'api/v1/master/jabatan', [
-            'id_group_jabatan' => '2', 'id_sub_group_jabatan' => '3', 'jabatan' => 'Analis Uji', 'id_jenjang_jf' => '9',
-        ]))['data'];
-        $this->seeInDatabase('jabatan', ['id_jabatan' => $created['id_jabatan'], 'id_jenjang_jf' => null]);
+        $this->sendJson('PUT', "api/v1/master/jabatan/{$id}", ['id_jenjang_jf' => '99'])->assertStatus(422);
+        $this->sendJson('PUT', "api/v1/master/jabatan/{$id}", ['id_jenjang_jf' => ''])->assertStatus(200);
+        $this->seeInDatabase('jabatan', ['id_jabatan' => $id, 'id_jenjang_jf' => null]);
     }
 
     /**
@@ -589,5 +599,30 @@ final class JabatanUnitSatkerTest extends DatabaseTestCase
 
         $adminId = (int) $this->db->table('pengguna')->select('id_pengguna')->where('nip', self::ADMIN_NIP)->get()->getRowArray()['id_pengguna'];
         $this->seeInDatabase('kelas_jabatan', ['kelas_jabatan' => 17, 'status' => 10, 'updated_by' => $adminId]);
+    }
+
+    /**
+     * CR-300: dropdown jabatan (form riwayat jabatan) mengikuti legacy — urutan id (getList tanpa ORDER BY), bukan abjad.
+     * Daftar admin tetap boleh diurut abjad lewat `?sort`/bawaan; di sini yang dikunci hanya options.
+     */
+    public function testJabatanOptionsFollowLegacyIdOrderNotAlphabet(): void
+    {
+        $base = ['id_group_jabatan' => '1', 'id_sub_group_jabatan' => '1', 'id_satker' => '1', 'kelas_jabatan' => '13'];
+        $ids  = [];
+
+        foreach (['Zeta Uji Urutan', 'Alfa Uji Urutan', 'Metro Uji Urutan'] as $nama) {
+            $result = $this->sendJson('POST', 'api/v1/master/jabatan', ['jabatan' => $nama] + $base);
+            $result->assertStatus(201);
+            $ids[] = (string) $this->json($result)['data']['id_jabatan'];
+        }
+
+        $opsi = $this->json($this->get('api/v1/master/jabatan/options'))['data'];
+        $urut = array_values(array_filter(array_column($opsi, 'id'), static fn (string $id): bool => in_array($id, $ids, true)));
+        $this->assertSame($ids, $urut, 'urutan options = urutan id, bukan abjad');
+
+        // Cache options diisi ulang setelah tulis berikutnya: entri baru muncul paling akhir.
+        $baru = $this->json($this->sendJson('POST', 'api/v1/master/jabatan', ['jabatan' => 'Beta Uji Urutan'] + $base))['data']['id_jabatan'];
+        $opsi = array_column($this->json($this->get('api/v1/master/jabatan/options'))['data'], 'id');
+        $this->assertSame((string) $baru, (string) end($opsi));
     }
 }

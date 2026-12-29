@@ -19,6 +19,7 @@ import { PopoverAnchor, PopoverContent, PopoverPortal, PopoverRoot } from 'radix
 import { computed, nextTick, ref } from 'vue'
 
 import { vBatasKarakter } from './batasKarakter'
+import { useTandaiIsian } from './dialogTutup'
 
 const props = withDefaults(
   defineProps<{
@@ -71,6 +72,8 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{ 'update:modelValue': [value: string]; blur: []; focus: []; pilih: [indeks: number] }>()
+// CR-295: perubahan oleh pengguna menandai formulir modal "terisi/diubah" (tanpa peristiwa asli yang bisa ditangkap).
+const tandaiIsian = useTandaiIsian()
 
 const MAX_SHOWN = 50
 
@@ -114,6 +117,7 @@ function onInput(e: Event): void {
 }
 
 function choose(value: string, asal?: number): void {
+  tandaiIsian()
   emit('update:modelValue', value)
   if (asal !== undefined) emit('pilih', asal)
   hide()
@@ -205,7 +209,7 @@ function onPointerDownOutside(e: CustomEvent<{ originalEvent: PointerEvent }>): 
             role="option"
             :aria-selected="i === active ? 'true' : 'false'"
             :data-active="i === active || undefined"
-            class="cursor-pointer select-none truncate rounded-lg px-3 py-2 text-slate-700"
+            class="cursor-pointer select-none break-words rounded-lg px-3 py-2 text-slate-700"
             :class="i === active ? 'bg-brand-secondary' : ''"
             @mousedown.prevent
             @mousemove="active = i"

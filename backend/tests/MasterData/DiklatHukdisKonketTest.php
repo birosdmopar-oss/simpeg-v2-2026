@@ -21,7 +21,7 @@ use Tests\Support\MasterDataTestTrait;
  *  - diklat: pilihan jenis 1–5, urutan & keunikan nama per jenis, filter per jenis;
  *  - tingkat hukdis: `bobot_ipasn` disimpan tetapi tidak pernah dikirim/ditulis (B5);
  *  - jenis hukdis: dropdown ikut status tingkat (statusChain), `masa_sanksi_bulan` opsional 1–255 (K5b);
- *  - jenis konket: `old_id` wajib, unik, bisa diubah (B2); `affect_tukin` wajib 1/2 (K5a);
+ *  - jenis konket: `old_id` wajib, unik, bisa diubah (B2); `affect_tukin` tidak dikelola lagi (CR-406);
  *  - baris ber-ID hard-coded legacy tidak dikunci (B6);
  *  - kolom `order` TINYINT (batas 127) dan kolom audit pola `diklat` (updated_at/updated_by saja).
  *
@@ -119,8 +119,7 @@ final class DiklatHukdisKonketTest extends DatabaseTestCase
             $field('masa_sanksi_bulan', 'Masa Sanksi (bulan)', 'int', false, null, 'Opsional. Nilai awal hitung akhir hukuman (TMT + masa); kosongkan bila tanpa masa. Riwayat tetap menyimpan masa per SK.', 1, 255),
         ], $meta['jenis-hukdis']['fields']);
         $this->assertSame([
-            $field('old_id', 'Kode Kategori', 'int', true, null, 'Kode yang disimpan di pengajuan konket (absen_ijin.kategori). Unik. Mengubahnya memutus pengajuan lama yang memakai kode ini.', 1, 2147483647),
-            $field('affect_tukin', 'Pengaruh ke Tukin', 'select', true, $options([1 => 'Ya', 2 => 'Tidak']), 'Nilai awal saat pengajuan konket; admin tetap bisa mengubahnya per pengajuan.'),
+            $field('old_id', 'Kode Kategori', 'int', true, null, 'Kode yang disimpan di pengajuan konfirmasi ketidakhadiran. Unik. Mengubahnya memutus pengajuan lama yang memakai kode ini.', 1, 2147483647),
         ], $meta['jenis-konket']['fields']);
         $this->assertSame([], $meta['tanda-jasa']['fields']);
 
@@ -404,7 +403,7 @@ final class DiklatHukdisKonketTest extends DatabaseTestCase
     public function testJenisKonketOldIdIsRequiredUniqueAndEditable(): void
     {
         $base  = 'api/v1/master/jenis-konket';
-        $valid = ['jenis_konket' => 'Tugas Belajar', 'affect_tukin' => '1'];
+        $valid = ['jenis_konket' => 'Tugas Belajar'];
         $count = $this->db->table('jenis_konket')->countAllResults();
 
         $this->assertSame(['Kode Kategori wajib diisi.'], $this->rejected('POST', $base, $valid, 'old_id'));
@@ -440,39 +439,18 @@ final class DiklatHukdisKonketTest extends DatabaseTestCase
     }
 
     /**
-     * jenis konket: `affect_tukin` (nilai awal "Pengaruh ke Tukin" pengajuan, K5a) wajib dipilih 1 Ya / 2 Tidak — kosong
-     * akan menjadi NULL di kolom NOT NULL dan nilai lain melanggar CHECK chk_jenis_konket_affect_tukin.
+     * CR-406: `affect_tukin` tidak dikelola lagi — kiriman diabaikan, baris baru memakai DEFAULT 1, nilai lama tetap.
      */
-    public function testJenisKonketAffectTukinChoices(): void
+    public function testJenisKonketAffectTukinTidakDikelolaLagi(): void
     {
-        $base  = 'api/v1/master/jenis-konket';
-        $count = $this->db->table('jenis_konket')->countAllResults();
+        $base = 'api/v1/master/jenis-konket';
+        $this->sendJson('POST', $base, ['old_id' => '30', 'jenis_konket' => 'Tanpa Pengaruh', 'affect_tukin' => '2'])->assertStatus(201);
+        $this->seeInDatabase('jenis_konket', ['old_id' => 30, 'affect_tukin' => 1]);
 
-        $this->assertSame(['Pengaruh ke Tukin wajib diisi.'], $this->rejected('POST', $base, ['old_id' => '30', 'jenis_konket' => 'Tanpa Pengaruh'], 'affect_tukin'));
-
-        foreach (['', null, '0', '3', 'ya', 0, [], ['1']] as $invalid) {
-            $this->rejected('POST', $base, ['old_id' => '30', 'jenis_konket' => 'Pengaruh Salah', 'affect_tukin' => $invalid], 'affect_tukin');
-        }
-
-        $this->assertSame($count, $this->db->table('jenis_konket')->countAllResults());
-
-        $ya = $this->sendJson('POST', $base, ['old_id' => '30', 'jenis_konket' => 'Pengaruh Ya', 'affect_tukin' => '1']);
-        $ya->assertStatus(201);
-        $yaId = (string) $this->json($ya)['data']['id_jenis_konket'];
-        $this->sendJson('POST', $base, ['old_id' => '31', 'jenis_konket' => 'Pengaruh Tidak', 'affect_tukin' => 2])->assertStatus(201);
-        $this->seeInDatabase('jenis_konket', ['id_jenis_konket' => $yaId, 'affect_tukin' => 1]);
-        $this->seeInDatabase('jenis_konket', ['old_id' => 31, 'affect_tukin' => 2]);
-
-        $this->sendJson('PUT', "{$base}/{$yaId}", ['affect_tukin' => '2'])->assertStatus(200);
-        $this->seeInDatabase('jenis_konket', ['id_jenis_konket' => $yaId, 'affect_tukin' => 2]);
-
-        foreach (['', null, '3'] as $invalid) {
-            $this->rejected('PUT', "{$base}/{$yaId}", ['affect_tukin' => $invalid], 'affect_tukin');
-        }
-
-        // Field tidak dikirim = tidak berubah.
-        $this->sendJson('PUT', "{$base}/{$yaId}", ['jenis_konket' => 'Pengaruh Diubah'])->assertStatus(200);
-        $this->seeInDatabase('jenis_konket', ['id_jenis_konket' => $yaId, 'affect_tukin' => 2, 'jenis_konket' => 'Pengaruh Diubah']);
+        $this->db->table('jenis_konket')->where('old_id', 30)->update(['affect_tukin' => 2]);
+        $id = (int) $this->db->table('jenis_konket')->where('old_id', 30)->get()->getRow()->id_jenis_konket;
+        $this->sendJson('PUT', "{$base}/{$id}", ['jenis_konket' => 'Diubah'])->assertStatus(200);
+        $this->seeInDatabase('jenis_konket', ['id_jenis_konket' => $id, 'jenis_konket' => 'Diubah', 'affect_tukin' => 2]);
     }
 
     /**

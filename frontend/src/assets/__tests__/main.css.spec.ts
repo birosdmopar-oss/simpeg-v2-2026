@@ -83,10 +83,16 @@ describe('main.css', () => {
     const media = css.match(/@media \(min-width: 1024px\)\s*\{(?:\s|\/\*[\s\S]*?\*\/)*\.page-fill\s*\{[^}]*\}[\s\S]*?\.table-fill\s*\{[^}]*\}/)
     expect(media, 'tiga utilitas di dalam satu media lg').not.toBeNull()
     const blok = media?.[0] ?? ''
-    expect(blok).toMatch(/\.page-fill\s*\{[^}]*calc\(100dvh - var\(--page-top\) - var\(--shell-gap\)\)[^}]*overflow:\s*hidden/s)
+    expect(blok).toMatch(/\.page-fill\s*\{[^}]*calc\(100dvh - var\(--page-top\) - var\(--shell-gap\) - var\(--ruang-vanya\)\)[^}]*overflow:\s*hidden/s)
     expect(blok).toMatch(/\.pane-fill\s*\{[^}]*height:\s*100%[^}]*overflow-y:\s*auto/s)
     expect(blok).toMatch(/\.table-fill\s*\{[^}]*flex:\s*1 1 0%[^}]*min-height:\s*0[^}]*overflow-y:\s*auto/s)
     expect(css).toMatch(/--page-top:\s*calc\(/)
+  })
+
+  it('CR-373: ruang ikon Vanya nol secara bawaan dan hanya terisi di shell yang memuat widget', () => {
+    expect(css).toMatch(/--ruang-vanya:\s*0px/)
+    expect(css).toMatch(/\.ada-vanya\s*\{[^}]*--ruang-vanya:\s*4\.5rem/s)
+    expect(css).toMatch(/\.ada-vanya \.sisi-vanya\s*\{[^}]*padding-right/s)
   })
 
   it('utilitas isi-penuh adalah kotak penampung (position: relative) dan window tidak menggulir selama ada .page-fill', () => {
@@ -120,6 +126,18 @@ describe('main.css', () => {
     expect(zPojok).toBeLessThan(20)
   })
 
+  it('CR-388: baris-filter mulai 768 px rata atas; kontrol tanpa label terlihat turun setinggi label', () => {
+    expect(css).toMatch(/@media \(min-width: 768px\) \{\s*\.baris-filter \{\s*align-items: flex-start;/)
+    expect(css).toMatch(/\.baris-filter > :not\(:has\(label:not\(\.sr-only\)\)\) \{\s*margin-top: 1\.5rem;/)
+  })
+
+  it('CR-388: tabel-hp hanya di bawah 640 px dan header tetap sticky; latar kolom Aksi punya cadangan tanpa scroll timeline', () => {
+    expect(css).toMatch(/@media \(max-width: 639\.98px\) \{\s*table\.tabel-hp \{[^}]*display: block;[^}]*min-width: 0;/)
+    expect(css).toMatch(/\.tabel-hp > thead \{[^}]*position: sticky;/)
+    expect(css).toMatch(/tbody td\.sticky\.right-0 \{\s*background-color: var\(--sel-sticky, rgb\(255 255 255\)\);/)
+    expect(css).toMatch(/@supports \(animation-timeline: scroll\(\)\)/)
+  })
+
   it('CR-069: header tabel sticky di dalam .table-fill (spesifisitas nol lewat :where), kelas utilitas Aksi tetap menang', () => {
     expect(css).toMatch(/:where\(\.table-fill\) thead th\s*\{[^}]*position: sticky;[^}]*top: 0;/)
   })
@@ -133,6 +151,18 @@ describe('main.css', () => {
     expect(mobile?.[1]).toMatch(/max-height: calc\(100dvh - var\(--sticky-top\) - var\(--shell-gap\) - var\(--table-foot\)\);/)
     expect(css).toMatch(/--table-foot: 6rem;/)
     expect(mobile?.[1]).not.toMatch(/(^|[\s;])height:/)
+  })
+
+  it('CR-395 (U-57): di bawah lg gulir vertikal tabel diteruskan ke halaman, ke samping tetap ditahan; desktop tetap mandiri', () => {
+    const mobile = css.match(/@media \(max-width: 1023\.98px\) \{\s*\.table-fill \{([^}]*)\}/)?.[1] ?? ''
+    expect(mobile).toMatch(/overscroll-behavior: contain auto;/)
+    const desktop = css.match(/@media \(min-width: 1024px\)\s*\{[\s\S]*?html:has\(\.page-fill\)/)?.[0] ?? ''
+    expect(desktop).toMatch(/\.table-fill \{[^}]*overscroll-behavior: contain;/)
+  })
+
+  it('CR-395 (U-31): tabel-padat hanya 1024 sampai 1599 px dan judul kolom boleh turun baris', () => {
+    expect(css).toMatch(/@media \(min-width: 1024px\) and \(max-width: 1599\.98px\) \{\s*\.tabel-padat/)
+    expect(css).toMatch(/\.tabel-padat > thead > tr > th:not\(\[colspan\]\) \{\s*white-space: normal;/)
   })
 
   it('variabel jarak shell terdefinisi (tinggi navbar dan batas atas sticky)', () => {

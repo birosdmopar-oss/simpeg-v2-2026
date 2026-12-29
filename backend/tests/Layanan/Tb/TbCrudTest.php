@@ -59,11 +59,21 @@ final class TbCrudTest extends DatabaseTestCase
         $this->assertSame(0, $tb['status_penuh']);
     }
 
-    public function testPttBolehMengajukan(): void
+    /** CR-404 (putusan Horii 28-12): hanya PNS yang mengajukan; akun Pegawai milik non-PNS ikut ditolak. */
+    public function testPegawaiBukanPnsDitolak(): void
     {
-        [, $auth] = $this->aktorStudi(Role::PTT, ['id_jenis_pegawai' => 2]);
+        foreach ([2, 6] as $jenis) {
+            [, $auth] = $this->aktorStudi(Role::PEGAWAI, ['id_jenis_pegawai' => $jenis]);
+            $svc      = new TbService();
 
-        $this->assertSame(0, (int) (new TbService())->tambah($auth, $this->isianStudi(), $this->berkasSemuaSlot(self::TB))['status']);
+            $this->assertFalse($svc->daftar($auth, [])['can_create']);
+            $errors = $this->galat(fn () => $svc->tambah($auth, $this->isianStudi(), $this->berkasSemuaSlot(self::TB)));
+            $this->assertSame('Tugas Belajar hanya untuk Pegawai Negeri Sipil.', $errors['nip'][0]);
+        }
+
+        [, $ptt] = $this->aktorStudi(Role::PTT, ['id_jenis_pegawai' => 2]);
+        $this->expectException(ForbiddenException::class);
+        (new TbService())->tambah($ptt, $this->isianStudi(), $this->berkasSemuaSlot(self::TB));
     }
 
     public function testValidasiMengumpulkanSemuaGalat(): void
@@ -125,20 +135,24 @@ final class TbCrudTest extends DatabaseTestCase
         $this->assertSame([1, 1, 'SK/TB/001'], [(int) $tb['status'], (int) $tb['show_pl'], $tb['no_sk']]);
         $this->assertSame(2, (int) $this->db->table('pegawai')->where('nip', $nip)->get()->getRow()->id_jenis_status, 'hari ini dalam rentang → Tugas Belajar');
         $this->assertSame(1, $tb['status_penuh']);
+
+        // CR-362: ubah TB yang sudah disetujui tanpa `status` tidak boleh mengosongkan data SK.
+        $id   = (int) $tb['id_riwayat_tb'];
+        $ubah = array_diff_key($isian, ['status' => 0]);
+        $this->assertSame(['no_sk'], $this->kunci($this->galat(fn () => (new TbService())->ubah($su, $id, ['no_sk' => ''] + $ubah, []))));
+        $this->assertSame('SK/TB/001', (new TbService())->ubah($su, $id, $ubah, [])['no_sk']);
     }
 
-    public function testRole3HanyaDalamLingkup(): void
+    /** CR-404: Admin Satker tidak terlibat, juga untuk pegawai satkernya sendiri. */
+    public function testAdminSatkerTidakDapatMengajukan(): void
     {
         $idSatker  = $this->buatSatker();
         [, $admin] = $this->aktorStudi(Role::ADMIN_SATKER, [], $idSatker);
         [$dalam]   = $this->aktorStudi(Role::PEGAWAI, [], $idSatker);
-        [$luar]    = $this->aktorStudi(Role::PEGAWAI, [], $this->buatSatker());
 
-        $this->assertSame($dalam, (new TbService())->tambah($admin, $this->isianStudi(['nip' => $dalam, 'status' => '1']), $this->berkasSemuaSlot(self::TB))['nip']);
-        $this->assertSame(0, (int) $this->db->table('riwayat_tb')->where('nip', $dalam)->get()->getRow()->status, 'role 3 selalu status 0');
-
+        $this->assertFalse((new TbService())->bolehMengajukan($admin));
         $this->expectException(ForbiddenException::class);
-        (new TbService())->tambah($admin, $this->isianStudi(['nip' => $luar]), $this->berkasSemuaSlot(self::TB));
+        (new TbService())->tambah($admin, $this->isianStudi(['nip' => $dalam]), $this->berkasSemuaSlot(self::TB));
     }
 
     public function testTumpangTindihDenganStatusAktifDitolak(): void
@@ -214,21 +228,25 @@ final class TbCrudTest extends DatabaseTestCase
         $this->assertSame(1, (int) $this->db->table('pegawai')->where('nip', $nip)->get()->getRow()->id_jenis_status, 'hapus TB disetujui dalam rentang → status kembali Aktif');
     }
 
-    public function testLihatDetailPemilikPicAdminLingkupLainnya404(): void
+    public function testLihatDetailPemilikPicLainnya404(): void
     {
         $idSatker       = $this->buatSatker();
         [, $auth]       = $this->aktorStudi(Role::PEGAWAI, [], $idSatker);
-        [$picNip, $pic] = $this->aktorStudi(Role::PTT, ['id_jenis_pegawai' => 2], $this->buatSatker());
+        [$picNip, $pic] = $this->aktorStudi(Role::PEGAWAI, [], $this->buatSatker());
         [, $lain]       = $this->aktorStudi(Role::PEGAWAI);
         [, $admin3]     = $this->aktorStudi(Role::ADMIN_SATKER, [], $idSatker);
         $this->jadikanPic($picNip, PetugasLayananService::JENIS_TB);
         $id = (int) (new TbService())->tambah($auth, $this->isianStudi(), $this->berkasSemuaSlot(self::TB))['id_riwayat_tb'];
 
         $this->assertTrue((new TbService())->detail($pic, $id)['aksi']['proses'], 'PIC unit lain melihat & boleh proses (D14)');
-        $this->assertFalse((new TbService())->detail($admin3, $id)['aksi']['proses']);
 
-        $this->expectException(NotFoundException::class);
-        (new TbService())->detail($lain, $id);
+        foreach ([$lain, $admin3] as $tidakBerhak) {
+            try {
+                (new TbService())->detail($tidakBerhak, $id);
+                $this->fail('Seharusnya 404');
+            } catch (NotFoundException) {
+            }
+        }
     }
 
     /**
@@ -272,6 +290,8 @@ final class TbCrudTest extends DatabaseTestCase
         $this->assertSame(1, (new TbService())->daftar($a, [])['total'], 'saya = milik sendiri');
         $antrean = (new TbService())->daftar($pic, ['mode' => 'pic']);
         $this->assertSame([2, true], [$antrean['total'], $antrean['can_process']]);
+        // CR-311: penghitung badge = total daftar mode pic; bukan PIC = 0 (daftar mode pic 403).
+        $this->assertSame([2, 0], [(new TbService())->jumlahAntreanPic($pic), (new TbService())->jumlahAntreanPic($a)]);
 
         $this->expectException(ForbiddenException::class);
         (new TbService())->daftar($a, ['mode' => 'pic']);

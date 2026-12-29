@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Libraries\Dashboard\Interaksi\FormDigital;
 
 use App\Exceptions\ValidationException;
-use App\Libraries\Kepegawaian\Riwayat\AturanLampiran;
 
 /**
  * Skema form digital v2 (F-06, PRD Fase 7 §5.7, Q7-18) yang disimpan di `form_digital.form_digital`:
@@ -13,7 +12,7 @@ use App\Libraries\Kepegawaian\Riwayat\AturanLampiran;
  *     {"versi":1,"pertanyaan":[{"id":"q1","tipe":"teks","label":"…","wajib":true,"bantuan":"…", …}]}
  *
  * Tipe: teks (`maks` ≤ 255), paragraf (`maks` ≤ 5000), pilihan_tunggal / pilihan_ganda (`opsi` 1..50 butir unik ≤ 200
- * karakter), tanggal, angka (`min`/`maks_angka` opsional), berkas (`berkas.tipe` ⊆ daftar, `berkas.maks_mb` 1, 2, atau 5 = AturanLampiran::BATAS_MB).
+ * karakter), tanggal, angka (`min`/`maks_angka` opsional), berkas (`berkas.tipe` ⊆ daftar, `berkas.maks_mb` 1, 2, atau 5 sesuai batas global).
  * Label/bantuan/opsi = teks polos (tanpa tag HTML; FE merender sebagai teks — menutup XSS formBuilder legacy).
  * `id` pertanyaan dibuat server bila kosong dan dipertahankan saat edit (jawaban merujuknya).
  *
@@ -32,7 +31,7 @@ final class SkemaForm
 
     public const MAKS_OPSI = 50;
 
-    public const MAKS_MB_BERKAS = 5;
+    public const PILIHAN_MB = [1, 2, 5];
 
     private const MAKS_TEKS = ['teks' => 255, 'paragraf' => 5000];
 
@@ -47,7 +46,7 @@ final class SkemaForm
      *
      * @throws ValidationException
      */
-    public static function normalisasi(mixed $masukan): array
+    public static function normalisasi(mixed $masukan, ?int $batasUnggahMb = null): array
     {
         if (is_array($masukan) && array_key_exists('pertanyaan', $masukan)) {
             $masukan = $masukan['pertanyaan'];
@@ -110,7 +109,7 @@ final class SkemaForm
                 $q['bantuan'] = $bantuan;
             }
 
-            $q += self::aturanTipe($tipe, $p, $f, $galat);
+            $q += self::aturanTipe($tipe, $p, $f, $galat, $batasUnggahMb);
 
             if ($id !== '') {
                 $idDipakai[$id] = true;
@@ -185,7 +184,7 @@ final class SkemaForm
      *
      * @return array<string, mixed>
      */
-    private static function aturanTipe(string $tipe, array $p, string $f, array &$galat): array
+    private static function aturanTipe(string $tipe, array $p, string $f, array &$galat, ?int $batasUnggahMb): array
     {
         switch ($tipe) {
             case 'teks':
@@ -259,9 +258,13 @@ final class SkemaForm
                 return $hasil;
 
             case 'berkas':
-                $b    = is_array($p['berkas'] ?? null) ? $p['berkas'] : [];
-                $jens = $b['tipe'] ?? self::TIPE_BERKAS;
-                $mb   = $b['maks_mb'] ?? self::MAKS_MB_BERKAS;
+                $b       = is_array($p['berkas'] ?? null) ? $p['berkas'] : [];
+                $jens    = $b['tipe'] ?? self::TIPE_BERKAS;
+                $pilihan = $batasUnggahMb === null ? self::PILIHAN_MB : array_filter(
+                    self::PILIHAN_MB,
+                    static fn (int $mb): bool => $mb <= $batasUnggahMb,
+                );
+                $mb = $b['maks_mb'] ?? max($pilihan);
 
                 if (! is_array($jens) || ! array_is_list($jens) || $jens === [] || array_diff($jens, self::TIPE_BERKAS) !== []) {
                     $galat["{$f}.berkas.tipe"] = ['Jenis berkas hanya: ' . implode(', ', self::TIPE_BERKAS) . '.'];
@@ -269,8 +272,8 @@ final class SkemaForm
                     return [];
                 }
 
-                if (! is_int($mb) || ! in_array($mb, AturanLampiran::BATAS_MB, true)) {
-                    $galat["{$f}.berkas.maks_mb"] = ['Ukuran maksimal hanya 1, 2, atau 5 MB.'];
+                if (! is_int($mb) || ! in_array($mb, $pilihan, true)) {
+                    $galat["{$f}.berkas.maks_mb"] = ['Pilihan ukuran berkas: ' . implode(', ', $pilihan) . ' MB.'];
 
                     return [];
                 }

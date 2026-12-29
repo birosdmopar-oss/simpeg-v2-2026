@@ -50,6 +50,7 @@ import RedesignShell from '@/shared/layouts/RedesignShell.vue'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
 
 import { resetChatbot } from '../stores/percakapan'
+import { tungguKomponenMalas } from '@/test/komponenMalas'
 
 async function mountShell(role: RoleCode, extra: Parameters<typeof loginAs>[1] = {}) {
   resetChatbot()
@@ -77,16 +78,20 @@ enableAutoUnmount(afterEach)
 describe('RedesignShell — widget Vanya', () => {
   it('ACTIVE_PHASE 8 + pegawai → tepat satu launcher', async () => {
     const w = await mountShell(Role.PEGAWAI)
+    // CR-330: widget dimuat malas.
+    await tungguKomponenMalas()
     expect(w.findAll('[data-testid="vanya-launcher"]')).toHaveLength(1)
   })
 
   it('wajib ganti password → tidak ada launcher', async () => {
     const w = await mountShell(Role.PEGAWAI, { must_change_password: true })
+    await tungguKomponenMalas()
     expect(w.find('[data-testid="vanya-launcher"]').exists()).toBe(false)
   })
 
   it('role 1 → tidak ada launcher', async () => {
     const w = await mountShell(Role.SUPER_ADMIN)
+    await tungguKomponenMalas()
     expect(w.find('[data-testid="vanya-launcher"]').exists()).toBe(false)
   })
 })

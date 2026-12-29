@@ -8,17 +8,18 @@
  */
 import { formatTanggalIndonesia as tgl } from '@/shared/utils/dateTime'
 import { Plus } from 'lucide-vue-next'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import ConfirmDialog from '@/shared/components/ConfirmDialog.vue'
 import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import type { RowAction } from '@/shared/components/rowActions'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiTabs, UiTableSkeleton } from '@/shared/ui'
+import { UiBadge, UiButton, UiCard, UiNotice, UiPagination, UiSearchInput, UiTabs, UiTableSkeleton, useToast } from '@/shared/ui'
 
 import PenugasanFormDialog from '../components/PenugasanFormDialog.vue'
 import { LABEL_PENUGASAN } from '../penugasan.config'
+import { mundurBilaKosong, useMuatDaftar } from '@/shared/composables/useMuatDaftar'
 import { describeApiError } from '../services/apiErrors'
 import { penugasanService } from '../services/penugasan.service'
 import type { JenisPenugasan, PenugasanItem, PenugasanListResponse } from '../types'
@@ -36,55 +37,47 @@ const jenis = computed<JenisPenugasan>({
   set: (value) => void router.replace({ query: { ...route.query, jenis: value } }),
 })
 
-const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Plt/Plh' }]
+const crumbs = [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Plt/Plh' }]
 const PER_PAGE = 20
 
 const page = ref(1)
 const search = ref('')
 const data = ref<PenugasanListResponse | null>(null)
 const memuat = ref(false)
-const notice = ref<{ tone: 'danger' | 'success'; text: string } | null>(null)
+const toast = useToast()
+const notice = ref<{ tone: 'danger'; text: string } | null>(null)
 const dialogOpen = ref(false)
 const editing = ref<PenugasanItem | null>(null)
 const deleting = ref<PenugasanItem | null>(null)
 const deleteOpen = ref(false)
 const busyId = ref<number | null>(null)
-let token = 0
-let searchTimer: ReturnType<typeof setTimeout> | undefined
-
 async function muat(): Promise<void> {
-  const saya = ++token
+  const saya = pemuat.mulai()
   memuat.value = true
   try {
-    const hasil = await penugasanService.list(jenis.value, { page: page.value, per_page: PER_PAGE, search: search.value.trim() })
-    if (saya === token) data.value = hasil
+    const hasil = await penugasanService.list(jenis.value, { page: page.value, per_page: PER_PAGE, search: pemuat.cariBerlaku.value })
+    if (!pemuat.terkini(saya)) return
+    if (mundurBilaKosong(page, { jumlah: hasil.items.length, total: hasil.meta.total, perPage: PER_PAGE })) return
+    data.value = hasil
   } catch (e) {
-    if (saya !== token) return
+    if (!pemuat.terkini(saya)) return
     data.value = null
     notice.value = { tone: 'danger', text: describeApiError(e).message }
   } finally {
-    if (saya === token) memuat.value = false
+    if (pemuat.terkini(saya)) memuat.value = false
   }
 }
 
+// CR-317 (audit #7): ganti jenis = notifikasi dibersihkan sinkron; `useMuatDaftar` memuat sekali.
 watch(
   jenis,
   () => {
-    page.value = 1
     notice.value = null
-    void muat()
   },
-  { immediate: true },
+  { flush: 'sync' },
 )
-watch(page, () => void muat())
-watch(search, () => {
-  clearTimeout(searchTimer)
-  searchTimer = setTimeout(() => {
-    page.value = 1
-    void muat()
-  }, 300)
-})
-onBeforeUnmount(() => clearTimeout(searchTimer))
+const pemuat = useMuatDaftar({ page, filter: [jenis], cari: search, muat })
+onMounted(() => void muat())
 
 const canWrite = computed(() => data.value?.can_create ?? false)
 const label = computed(() => LABEL_PENUGASAN[jenis.value])
@@ -127,7 +120,7 @@ async function unduh(row: PenugasanItem): Promise<void> {
     link.remove()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   } catch (e) {
-    notice.value = { tone: 'danger', text: describeApiError(e).message }
+    toast.error(describeApiError(e).message)
   } finally {
     busyId.value = null
   }
@@ -140,10 +133,10 @@ async function confirmDelete(): Promise<void> {
   busyId.value = row.id
   try {
     await penugasanService.remove(jenis.value, row.id)
-    notice.value = { tone: 'success', text: `Penugasan ${label.value} ${row.nama_lengkap ?? row.nip} dihapus.` }
+    toast.success(`Penugasan ${label.value} ${row.nama_lengkap ?? row.nip} dihapus.`)
     await muat()
   } catch (e) {
-    notice.value = { tone: 'danger', text: describeApiError(e).message }
+    toast.error(describeApiError(e).message)
   } finally {
     busyId.value = null
     deleting.value = null
@@ -151,13 +144,18 @@ async function confirmDelete(): Promise<void> {
 }
 
 function onSaved(): void {
-  notice.value = { tone: 'success', text: `Penugasan ${label.value} disimpan.` }
+  toast.success(`Penugasan ${label.value} disimpan.`)
   void muat()
 }
 
 const jabatanRow = (row: PenugasanItem): string => row.jabatan ?? row.jabatan_koord ?? '—'
 const periode = (row: PenugasanItem): string => [tgl(row.tgl_mulai), tgl(row.tgl_akhir)].filter(Boolean).join(' s.d. ') || '—'
 const aktif = (row: PenugasanItem): boolean => String(row.status) === '1'
+/** CR-397 (P-W): penugasan aktif yang periodenya sudah lewat (tanggal WIB) → "Berakhir"; hanya tampilan, data tidak berubah. */
+const hariIniWib = (): string => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+const berakhir = (row: PenugasanItem): boolean => aktif(row) && /^\d{4}-\d{2}-\d{2}/.test(row.tgl_akhir ?? '') && (row.tgl_akhir ?? '').slice(0, 10) < hariIniWib()
+const lencana = (row: PenugasanItem): { tone: 'success' | 'warning' | 'neutral'; teks: string } =>
+  berakhir(row) ? { tone: 'warning', teks: 'Berakhir' } : aktif(row) ? { tone: 'success', teks: 'Aktif' } : { tone: 'neutral', teks: 'Tidak Aktif' }
 </script>
 
 <template>
@@ -179,7 +177,7 @@ const aktif = (row: PenugasanItem): boolean => String(row.status) === '1'
         <UiNotice v-if="notice" :tone="notice.tone" class="mb-4" data-testid="penugasan-notice">{{ notice.text }}</UiNotice>
 
         <div class="table-fill scrollbar-slim overflow-x-auto">
-          <table class="w-full min-w-[48rem] border-collapse text-left text-body1" data-testid="penugasan-table">
+          <table class="tabel-hp w-full min-w-[48rem] border-collapse text-left text-body1" data-testid="penugasan-table">
             <thead>
               <tr class="border-b border-slate-200 text-body2 font-semibold text-slate-900">
                 <th scope="col" class="px-4 py-3">Pegawai</th>
@@ -194,9 +192,12 @@ const aktif = (row: PenugasanItem): boolean => String(row.status) === '1'
               <tr v-if="memuat && !data">
                 <td colspan="6" class="p-0"><UiTableSkeleton :rows="6" :cols="6" /></td>
               </tr>
-              <tr v-else-if="!data || data.items.length === 0">
-                <td colspan="6" class="px-4 py-10 text-center text-body2 text-slate-500" data-testid="penugasan-empty">
-                  Belum ada penugasan {{ label }}.
+              <!-- CR-267 (4D): kosong hanya sesudah respons berhasil, tidak bersama galat. -->
+              <tr v-else-if="data && data.items.length === 0">
+                <td colspan="6" class="p-0" data-testid="penugasan-empty">
+                  <div class="isi-kosong px-4 py-10 text-center text-body2 text-slate-500">
+                    Belum ada penugasan {{ label }}.
+                  </div>
                 </td>
               </tr>
               <tr v-for="row in data?.items ?? []" v-else :key="row.id" :data-testid="`penugasan-row-${row.id}`">
@@ -208,7 +209,7 @@ const aktif = (row: PenugasanItem): boolean => String(row.status) === '1'
                 <td class="px-4 py-3 text-slate-700">{{ [row.unit, row.satker].filter(Boolean).join(' / ') || '—' }}</td>
                 <td class="px-4 py-3 text-slate-700">{{ periode(row) }}</td>
                 <td class="px-4 py-3">
-                  <UiBadge :tone="aktif(row) ? 'success' : 'neutral'">{{ aktif(row) ? 'Aktif' : 'Tidak Aktif' }}</UiBadge>
+                  <UiBadge :tone="lencana(row).tone">{{ lencana(row).teks }}</UiBadge>
                 </td>
                 <td class="sticky right-0 bg-white px-4 py-3 text-right">
                   <RowActionsMenu

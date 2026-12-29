@@ -23,6 +23,11 @@ final class StubLkhService implements LkhServiceInterface
         throw new BelumTersediaException('lkh');
     }
 
+    public function jumlahVerifikasiMenunggu(AuthContext $auth): int
+    {
+        throw new BelumTersediaException('lkh');
+    }
+
     public function opsi(AuthContext $auth, ?string $nip = null): array
     {
         throw new BelumTersediaException('lkh');

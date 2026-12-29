@@ -22,11 +22,12 @@ const namaRute = (to: RouteLocationRaw | undefined): string | null =>
 /**
  * CR-135: sejak ACTIVE_PHASE 8 menu Fase 6–8 tampil, jadi setiap nama route yang dirujuk menu (semua role, semua fase) didaftarkan
  * sebagai rute tiruan `/__nav/<nama>` bila belum ada di daftar tetap di bawah — menu baru tidak perlu ditambah manual di sini.
+ * CR-302: item `hidden` (mis. Verifikasi LKH) ikut didaftarkan, karena halamannya tetap dituju dari tautan lain.
  */
 function ruteMenuTiruan(sudahAda: ReadonlySet<string>): RouteRecordRaw[] {
   const nama = new Set<string>()
   for (const role of Object.values(Role) as RoleCode[]) {
-    for (const g of buildNav(role, Number.MAX_SAFE_INTEGER, '197001011995011001')) {
+    for (const g of buildNav(role, Number.MAX_SAFE_INTEGER, '197001011995011001', true)) {
       for (const item of g.items) {
         for (const n of [namaRute(item.to), ...(item.children ?? []).map((c) => namaRute(c.to))]) if (n) nama.add(n)
       }

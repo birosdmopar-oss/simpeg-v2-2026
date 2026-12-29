@@ -7,17 +7,20 @@
  */
 import { formatTanggalIndonesia as tgl } from '@/shared/utils/dateTime'
 import { Plus, Trash2, X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
+import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
 import { computed, reactive, ref, watch } from 'vue'
 
 import { Role } from '@/features/auth/types'
 import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { isApiError } from '@/lib/axios'
-import { UiButton, UiNotice, UiTextField } from '@/shared/ui'
+import { useGalatForm } from '@/shared/composables/useGalatForm'
+import { UiButton, UiNotice, UiTextarea, UiTextField } from '@/shared/ui'
 
 import { describeApiError } from '../services/apiErrors'
 import { lkhService } from '../services/lkh.service'
 import type { LkhItem, LkhKegiatan, LkhOpsi } from '../types'
+import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
+import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 const props = defineProps<{ open: boolean; opsi: LkhOpsi | null; row: LkhItem | null }>()
 const emit = defineEmits<{ 'update:open': [value: boolean]; saved: [row: LkhItem] }>()
@@ -35,6 +38,38 @@ const isian = reactive<{ tgl_laporan: string; nip_atasan: string; kegiatan: Bari
 const errors = ref<Record<string, string>>({})
 const umum = ref('')
 const busy = ref(false)
+
+/** CR-389: gulir/fokus ke isian galat pertama setelah ditolak; galat hilang saat isiannya diubah. */
+useGalatForm({
+  galat: errors,
+  umum,
+  isian: () => ({
+    tgl_laporan: isian.tgl_laporan,
+    nip_atasan: isian.nip_atasan,
+    kegiatan: isian.kegiatan.length,
+    ...Object.fromEntries(isian.kegiatan.map(({ kegiatan, output, jumlah_diselesaikan, jam_mulai, jam_selesai }, i) => [`kegiatan.${i}`, JSON.stringify([kegiatan, output, jumlah_diselesaikan, jam_mulai, jam_selesai])])),
+  }),
+})
+
+/** Pesan kotak merah dari galat 422 yang bukan milik satu isian (mis. `kegiatan` = "minimal satu kegiatan"). */
+const gabungUmum = (galat: Record<string, string>): string =>
+  Object.entries(galat)
+    .filter(([k]) => k !== 'tgl_laporan' && k !== 'nip_atasan' && !k.startsWith('kegiatan.'))
+    .map(([, v]) => v)
+    .join(' ')
+
+// CR-394: galat daftar kegiatan (`kegiatan`, "minimal satu kegiatan") hilang begitu isi salah satu baris diubah — di bawah
+// daftar maupun di kotak merah — tanpa menekan Simpan lagi. `useGalatForm` hanya menghapusnya saat JUMLAH baris berubah.
+watch(
+  () => JSON.stringify(isian.kegiatan.map(({ kegiatan, output, jumlah_diselesaikan, jam_mulai, jam_selesai }) => [kegiatan, output, jumlah_diselesaikan, jam_mulai, jam_selesai])),
+  () => {
+    if (!('kegiatan' in errors.value)) return
+    const kotakDariGalat = umum.value === gabungUmum(errors.value)
+    delete errors.value.kegiatan
+    if (kotakDariGalat) umum.value = gabungUmum(errors.value)
+  },
+  { flush: 'sync' },
+)
 
 watch(
   () => props.open,
@@ -81,10 +116,7 @@ async function simpan(): Promise<void> {
   } catch (e) {
     if (isApiError(e) && e.status === 422 && e.errors) {
       errors.value = Object.fromEntries(Object.entries(e.errors).map(([k, v]) => [k, v?.[0] ?? '']))
-      umum.value = Object.entries(errors.value)
-        .filter(([k]) => k !== 'tgl_laporan' && k !== 'nip_atasan' && !k.startsWith('kegiatan.'))
-        .map(([, v]) => v)
-        .join(' ')
+      umum.value = gabungUmum(errors.value)
     } else {
       umum.value = describeApiError(e).message
     }
@@ -97,20 +129,20 @@ function tutup(): void {
   if (!busy.value) emit('update:open', false)
 }
 
-const KOLOM: { key: keyof LkhKegiatan; label: string; type?: string }[] = [
+const KOLOM: { key: keyof LkhKegiatan; label: string; type?: 'time' }[] = [
   { key: 'kegiatan', label: 'Kegiatan' },
   { key: 'output', label: 'Output' },
-  { key: 'jumlah_diselesaikan', label: 'Jumlah diselesaikan' },
+  { key: 'jumlah_diselesaikan', label: 'Jumlah' },
   { key: 'jam_mulai', label: 'Jam mulai', type: 'time' },
   { key: 'jam_selesai', label: 'Jam selesai', type: 'time' },
 ]
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="(v) => (v ? emit('update:open', true) : tutup())">
+  <UiDialogRoot v-slot="{ tutup: mintaTutup }" :tahan="busy" :open="open" @update:open="(v) => (v ? emit('update:open', true) : tutup())">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
+      <UiDialogContent
         class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-4xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
         data-testid="lkh-dialog"
       >
@@ -119,7 +151,7 @@ const KOLOM: { key: keyof LkhKegiatan; label: string; type?: string }[] = [
             <DialogTitle class="text-h5 text-slate-900">{{ row ? 'Ubah' : 'Tambah' }} Laporan Kerja Harian</DialogTitle>
             <DialogDescription class="text-body2 text-slate-500">
               <template v-if="opsi">Tanggal laporan {{ tgl(opsi.tanggal_minimal) }} s.d. {{ tgl(opsi.tanggal_maksimal) }}.</template>
-              <template v-if="opsi?.atasan"> Diverifikasi oleh atasan langsung: {{ opsi.atasan.nama }}.</template>
+              <template v-if="opsi?.atasan"> Diverifikasi oleh atasan langsung: {{ opsi.atasan.nama.replace(/\.$/, '') }}.</template>
             </DialogDescription>
           </div>
           <DialogClose :disabled="busy" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Tutup">
@@ -158,20 +190,13 @@ const KOLOM: { key: keyof LkhKegiatan; label: string; type?: string }[] = [
             <div
               v-for="(baris, i) in isian.kegiatan"
               :key="baris._kunci"
-              class="grid gap-2 rounded-xl border border-slate-200 p-3 md:grid-cols-[2fr_2fr_1fr_1fr_1fr_auto]"
+              class="grid grid-cols-1 gap-2 rounded-xl border border-slate-200 p-3 md:grid-cols-2 lg:grid-cols-[2fr_2fr_1.1fr_1.2fr_1.2fr_auto]"
               :data-testid="`lkh-baris-${i}`"
             >
-              <label v-for="k in KOLOM" :key="k.key" class="text-caption text-slate-600">
-                {{ k.label }}
-                <textarea
-                  v-if="!k.type && (k.key === 'kegiatan' || k.key === 'output')"
-                  v-model="baris[k.key]"
-                  rows="2"
-                  class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1 text-body2"
-                  :data-field="k.key"
-                />
-                <input v-else v-model="baris[k.key]" :type="k.type ?? 'text'" class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1 text-body2" :data-field="k.key" />
-              </label>
+              <template v-for="k in KOLOM" :key="k.key">
+                <UiTextarea v-if="k.key === 'kegiatan' || k.key === 'output'" v-model="baris[k.key]" :label="k.label" :rows="2" :data-field="k.key" />
+                <UiTextField v-else v-model="baris[k.key]" :type="k.type ?? 'text'" :label="k.label" :data-field="k.key" />
+              </template>
               <button
                 type="button"
                 class="self-end rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-danger"
@@ -180,7 +205,7 @@ const KOLOM: { key: keyof LkhKegiatan; label: string; type?: string }[] = [
               >
                 <Trash2 class="h-4 w-4" aria-hidden="true" />
               </button>
-              <p v-if="errors[`kegiatan.${i}`]" role="alert" class="text-caption text-danger md:col-span-6">{{ errors[`kegiatan.${i}`] }}</p>
+              <p v-if="errors[`kegiatan.${i}`]" role="alert" class="text-caption text-danger col-span-full">{{ errors[`kegiatan.${i}`] }}</p>
             </div>
             <p v-if="errors.kegiatan" role="alert" class="text-caption text-danger">{{ errors.kegiatan }}</p>
             <UiButton type="button" variant="secondary" data-testid="lkh-tambah-baris" @click="tambahBaris">
@@ -191,11 +216,11 @@ const KOLOM: { key: keyof LkhKegiatan; label: string; type?: string }[] = [
           <UiNotice v-if="umum" tone="danger" data-testid="lkh-error">{{ umum }}</UiNotice>
 
           <div class="flex justify-end gap-2">
-            <UiButton type="button" variant="secondary" appearance="soft" :disabled="busy" @click="tutup">Batal</UiButton>
+            <UiButton type="button" variant="secondary" appearance="soft" :disabled="busy" @click="mintaTutup">Batal</UiButton>
             <UiButton type="submit" :loading="busy" data-testid="lkh-simpan">Simpan</UiButton>
           </div>
         </form>
-      </DialogContent>
+      </UiDialogContent>
     </DialogPortal>
-  </DialogRoot>
+  </UiDialogRoot>
 </template>

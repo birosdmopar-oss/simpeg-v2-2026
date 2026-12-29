@@ -2,7 +2,7 @@
  * Klien Modul C — Cuti (PRD Fase 4 §6.2–§6.4, README controller Layanan). `api` sudah membuka amplop `{status, data}`
  * (interceptor), jadi service membaca `res.data` langsung — BUKAN `res.data.data` (CR-059). Semua kode/angka dinormalkan
  * di sini (CR-049); halaman menerima nilai bertipe.
- *   GET    cuti?mode=&status=&search=&page=&per_page=   daftar (`items`, `total`, `can_create`)
+ *   GET    cuti?mode=&tindakan=&status=&search=&page=&per_page=   daftar (`items`, `total`, `can_create`)
  *   GET    cuti/{id}                                    detail (+ lampiran, surat, riwayat approval)
  *   POST   cuti/{id}/process                            `{aksi, reason_note?, atas_nama?}`
  *   POST   cuti/{id}/tunda                              tunda pengingat
@@ -22,6 +22,7 @@ import type {
   HitungLamaCuti,
   HitungLamaPayload,
   KuotaHitung,
+  PegawaiCutiOpsi,
   PejabatCuti,
   CutiItem,
   CutiListQuery,
@@ -31,11 +32,12 @@ import type {
   LampiranCuti,
   ModeCuti,
   SuratCuti,
+  KetuaTimCuti,
 } from '../types'
 
 import { flag, normalisasiTampilan, num, teksOrNull } from './normalisasi'
 
-const MODE: readonly ModeCuti[] = ['saya', 'persetujuan', 'admin']
+const MODE: readonly ModeCuti[] = ['saya', 'persetujuan', 'admin', 'monitoring']
 
 export function normalisasiCuti(raw: Record<string, unknown>): CutiItem {
   return {
@@ -81,6 +83,7 @@ function normalisasiDetail(raw: Record<string, unknown>): CutiDetail {
         jenis: s.jenis === 'tte' ? 'tte' : 'belum_tte',
         display_name: teksOrNull(s.display_name),
         created_at: teksOrNull(s.created_at),
+        file_ext: teksOrNull(s.file_ext),
       }),
     ),
     riwayat_approval: {
@@ -95,6 +98,22 @@ function normalisasiPejabat(raw: unknown): PejabatCuti | null {
   if (typeof raw !== 'object' || raw === null) return null
   const r = raw as Record<string, unknown>
   return { nip: String(r.nip ?? ''), nama: String(r.nama ?? ''), jabatan: teksOrNull(r.jabatan), bisa_memproses: flag(r.bisa_memproses) }
+}
+
+/** CR-304: kartu pegawai `opsi.pegawai` (null untuk role yang tidak dapat mengajukan). */
+function normalisasiPegawaiOpsi(raw: unknown): PegawaiCutiOpsi | null {
+  if (typeof raw !== 'object' || raw === null) return null
+  const r = raw as Record<string, unknown>
+  const mk = (typeof r.masa_kerja === 'object' && r.masa_kerja !== null ? r.masa_kerja : {}) as Record<string, unknown>
+  return {
+    nip: String(r.nip ?? ''),
+    nama: String(r.nama ?? ''),
+    jabatan: teksOrNull(r.jabatan),
+    pangkat: teksOrNull(r.pangkat),
+    golongan: teksOrNull(r.golongan),
+    satker: teksOrNull(r.satker),
+    masa_kerja: { tahun: num(mk.tahun), bulan: num(mk.bulan) },
+  }
 }
 
 function normalisasiKuota(raw: unknown): KuotaHitung | null {
@@ -131,6 +150,12 @@ function formData(isian: CutiIsian, berkas: File | null, method?: 'PUT'): FormDa
 }
 
 export const cutiService = {
+  /** CR-316: calon ketua tim `GET cuti/ketua-tim?search=` (min. 3 huruf, maks. 20; menggantikan daftar penuh di opsi). */
+  async ketuaTim(search: string): Promise<KetuaTimCuti[]> {
+    const { data } = await api.get<unknown>('/cuti/ketua-tim', { params: { search } })
+    return daftarRecord(data).map((k) => ({ nip: String(k.nip ?? ''), nama: String(k.nama ?? '') }))
+  },
+
   async opsi(nip?: string): Promise<CutiOpsi> {
     const { data } = await api.get<Record<string, unknown>>('/cuti/opsi', { params: nip ? { nip } : undefined })
     const saldo = data.saldo as Record<string, unknown> | null
@@ -156,8 +181,10 @@ export const cutiService = {
           }
         : null,
       tgl_akhir_maks: teksOrNull(data.tgl_akhir_maks),
-      ketua_tim: daftarRecord(data.ketua_tim).map((k) => ({ nip: String(k.nip ?? ''), nama: String(k.nama ?? '') })),
       can_create: flag(data.can_create),
+      pesan_tidak_bisa: teksOrNull(data.pesan_tidak_bisa),
+      pesan_tanpa_pejabat: teksOrNull(data.pesan_tanpa_pejabat),
+      pegawai: normalisasiPegawaiOpsi(data.pegawai),
     }
   },
 
@@ -186,6 +213,7 @@ export const cutiService = {
     const params: Record<string, string | number> = { mode: query.mode, page: query.page, per_page: query.per_page }
     if (query.status) params.status = query.status
     if (query.search) params.search = query.search
+    if (query.tindakan) params.tindakan = 1
     const { data } = await api.get<Record<string, unknown>>('/cuti', { params })
     return {
       items: daftarRecord(data.items).map(normalisasiCuti),

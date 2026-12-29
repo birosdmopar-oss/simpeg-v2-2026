@@ -12,6 +12,7 @@ import {
   REKAP_TUKIN_ROLES,
   REKAP_KEHADIRAN_ROLES,
   REKAP_UANG_MAKAN_ROLES,
+  REKAP_UANG_MAKAN_IL_ROLES,
   SLIP_GAJI_ADMIN_ROLES,
   SLIP_GAJI_PEGAWAI_ROLES,
   TUKIN_DAFTAR_ROLES,
@@ -92,6 +93,13 @@ export const presensiRoutes: RouteRecordRaw[] = [
     name: 'presensi-uang-makan',
     component: () => import('./views/RekapUangMakanPage.vue'),
     meta: { roles: REKAP_UANG_MAKAN_ROLES, title: 'Rekap Uang Makan' },
+  },
+  {
+    // CR-307: Rekap Uang Makan pegawai Instansi Lain (role 1; pola Rekap Tukin IL).
+    path: '/presensi/uang-makan/il',
+    name: 'presensi-uang-makan-il',
+    component: () => import('./views/RekapUangMakanIlPage.vue'),
+    meta: { roles: REKAP_UANG_MAKAN_IL_ROLES, title: 'Rekap Uang Makan Instansi Lain', menuAktif: '/presensi/uang-makan' },
   },
   {
     // D-12 Rekap Tukin (5C MAKE-049; `laporan_tukin_us_skp` = 1, 3): rekap potongan seluruh lingkup.

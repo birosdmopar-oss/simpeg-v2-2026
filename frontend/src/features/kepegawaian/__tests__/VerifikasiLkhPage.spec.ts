@@ -17,6 +17,7 @@ import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTest
 import { lkhService } from '../services/lkh.service'
 import type { LkhItem } from '../types'
 import VerifikasiLkhPage from '../views/VerifikasiLkhPage.vue'
+import { UiPagination, UiSelect, useToast } from '@/shared/ui'
 
 const svc = vi.mocked(lkhService)
 const q = <T extends Element = HTMLElement>(sel: string) => document.body.querySelector<T>(sel)
@@ -60,6 +61,7 @@ afterEach(() => {
 enableAutoUnmount(afterEach)
 
 beforeEach(() => {
+  useToast().clear()
   for (const fn of Object.values(svc)) fn.mockReset()
   svc.opsi.mockResolvedValue({ nip: '198001012005011001', tanggal_minimal: '2026-10-08', tanggal_maksimal: '2026-10-13', atasan: { nip: '1970', nama: 'Atasan' }, punya_jabatan: true })
   svc.list.mockResolvedValue({ items: [baris(1), baris(2, { status: 1, aksi: { ubah: false, hapus: false, proses: false } })], meta: { page: 1, per_page: 20, total: 2 } })
@@ -77,11 +79,11 @@ describe('VerifikasiLkhPage', () => {
     await w.get('[data-testid="lkh-tambah"]').trigger('click')
     await flushPromises()
     const b = q('[data-testid="lkh-baris-0"]')
-    isi(b?.querySelector('[data-field="kegiatan"]') ?? null, 'Menyusun laporan')
-    isi(b?.querySelector('[data-field="output"]') ?? null, 'Draf')
-    isi(b?.querySelector('[data-field="jumlah_diselesaikan"]') ?? null, '1')
-    isi(b?.querySelector('[data-field="jam_mulai"]') ?? null, '08:00')
-    isi(b?.querySelector('[data-field="jam_selesai"]') ?? null, '09:00')
+    isi(b?.querySelector('[data-field="kegiatan"] textarea') ?? null, 'Menyusun laporan')
+    isi(b?.querySelector('[data-field="output"] textarea') ?? null, 'Draf')
+    isi(b?.querySelector('[data-field="jumlah_diselesaikan"] input') ?? null, '1')
+    isi(b?.querySelector('[data-field="jam_mulai"] input') ?? null, '08:00')
+    isi(b?.querySelector('[data-field="jam_selesai"] input') ?? null, '09:00')
     q('[data-testid="lkh-form"]')?.dispatchEvent(new Event('submit'))
     await flushPromises()
 
@@ -90,7 +92,8 @@ describe('VerifikasiLkhPage', () => {
       nip: '198001012005011001',
       kegiatan: [{ kegiatan: 'Menyusun laporan', output: 'Draf', jumlah_diselesaikan: '1', jam_mulai: '08:00', jam_selesai: '09:00' }],
     })
-    expect(w.get('[data-testid="lkh-notice"]').text()).toContain('disimpan')
+    expect(useToast().items.value.map((t) => t.message).join(' | ')).toContain('disimpan')
+    expect(w.find('[data-testid="lkh-notice"]').exists()).toBe(false)
     expect(q('[data-testid="lkh-nip-atasan"]')).toBeNull()
   })
 
@@ -103,7 +106,7 @@ describe('VerifikasiLkhPage', () => {
     await selectRowAction(w, 'lkh-actions-1', 'edit')
     await flushPromises()
     expect(svc.detail).toHaveBeenCalledWith(1)
-    expect(q<HTMLTextAreaElement>('[data-testid="lkh-baris-0"] [data-field="kegiatan"]')?.value).toBe('Rapat')
+    expect(q<HTMLTextAreaElement>('[data-testid="lkh-baris-0"] [data-field="kegiatan"] textarea')?.value).toBe('Rapat')
     isi(q('[data-testid="lkh-nip-atasan"] input'), '197501012000011001')
     q('[data-testid="lkh-form"]')?.dispatchEvent(new Event('submit'))
     await flushPromises()
@@ -183,5 +186,77 @@ describe('VerifikasiLkhPage', () => {
     await w.get('[data-testid="lkh-rekap-bulan"] input').setValue('2026-09')
     await flushPromises()
     expect(svc.rekap).toHaveBeenLastCalledWith('2026-09')
+  })
+})
+
+describe('VerifikasiLkhPage — galat muat (CR-267 4D)', () => {
+  it('galat muat: hanya pesan galat, tanpa teks kosong', async () => {
+    svc.opsi.mockResolvedValue(null as never)
+    svc.list.mockRejectedValue(new Error('x'))
+    svc.verifikasi.mockRejectedValue(new Error('x'))
+    const wrapper = await mountPage()
+    expect(wrapper.find('[data-testid="lkh-notice"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="lkh-empty"]').exists()).toBe(false)
+  })
+})
+
+describe('VerifikasiLkhPage — CR-324 (N4)', () => {
+  it('ganti tab dari halaman 2 → satu request halaman 1 (dulu dua)', async () => {
+    svc.opsi.mockResolvedValue(null as never)
+    svc.list.mockResolvedValue({ items: [baris(1)], meta: { total: 60, page: 1, per_page: 20 } } as never)
+    svc.verifikasi.mockResolvedValue({ items: [baris(2)], meta: { total: 60, page: 1, per_page: 20 } } as never)
+    const wrapper = await mountPage('?tab=verifikasi', Role.SUPER_ADMIN)
+    wrapper.findComponent(UiPagination).vm.$emit('update:page', 2)
+    await flushPromises()
+    expect(svc.verifikasi).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }))
+
+    svc.list.mockClear()
+    svc.verifikasi.mockClear()
+    await wrapper.vm.$router.replace({ query: { tab: 'saya' } })
+    await flushPromises()
+    expect(svc.verifikasi).not.toHaveBeenCalled()
+    expect(svc.list.mock.calls).toEqual([[expect.objectContaining({ page: 1 })]])
+  })
+})
+
+describe('VerifikasiLkhPage — CR-363', () => {
+  const respons = (items: LkhItem[], total: number) => ({ items, meta: { page: 1, per_page: 20, total } })
+
+  it('ganti Status dari halaman 2 → satu request halaman 1', async () => {
+    svc.verifikasi.mockResolvedValue(respons([baris(2)], 60))
+    const w = await mountPage('?tab=verifikasi')
+    w.findComponent(UiPagination).vm.$emit('update:page', 2)
+    await flushPromises()
+    svc.verifikasi.mockClear()
+    w.findComponent(UiSelect).vm.$emit('update:modelValue', '1')
+    await flushPromises()
+    expect(svc.verifikasi.mock.calls).toEqual([[expect.objectContaining({ page: 1 })]])
+  })
+
+  it('halaman terakhir habis setelah diproses → mundur ke halaman yang masih berisi', async () => {
+    svc.verifikasi.mockImplementation((async (p: { page: number }) => respons(p.page === 2 ? [] : [baris(1)], p.page === 2 ? 20 : 21)) as never)
+    const w = await mountPage('?tab=verifikasi')
+    w.findComponent(UiPagination).vm.$emit('update:page', 2)
+    await flushPromises()
+    expect(svc.verifikasi.mock.calls.map(([p]) => (p as { page: number }).page)).toEqual([1, 2, 1])
+    expect(q('[data-testid="lkh-row-1"]')).not.toBeNull()
+  })
+
+  it('pesan galat hilang setelah muat berhasil', async () => {
+    svc.verifikasi.mockRejectedValueOnce({ status: 500, message: 'x', errors: null, isNetworkError: false })
+    const w = await mountPage('?tab=verifikasi')
+    expect(q('[data-testid="lkh-notice"]')).not.toBeNull()
+    w.findComponent(UiSelect).vm.$emit('update:modelValue', '1')
+    await flushPromises()
+    expect(q('[data-testid="lkh-notice"]')).toBeNull()
+  })
+})
+
+describe('VerifikasiLkhPage — CR-396 (U-54)', () => {
+  it('akun tanpa data pegawai: dijelaskan belum terhubung, bukan "Periksa kembali isian"', async () => {
+    svc.list.mockRejectedValue({ status: 422, message: 'Periksa kembali isian yang ditandai.', errors: { nip: ['Silakan pilih pegawai.'] }, isNetworkError: false, original: new Error('x') })
+    const w = await mountPage('', Role.SUPER_ADMIN)
+    expect(w.text()).toContain('belum terhubung ke data pegawai')
+    expect(w.text()).not.toContain('Periksa kembali isian')
   })
 })

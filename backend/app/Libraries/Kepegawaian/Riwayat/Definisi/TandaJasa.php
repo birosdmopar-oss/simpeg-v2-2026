@@ -128,7 +128,7 @@ final class TandaJasa extends RiwayatDefinisi
      */
     public function lampiran(): array
     {
-        return [new AturanLampiran(self::LAMPIRAN_TANDA_JASA, true, 5, self::EKSTENSI)];
+        return [AturanLampiran::global(self::LAMPIRAN_TANDA_JASA, true, self::EKSTENSI)];
     }
 
     public function urutanTab(): int

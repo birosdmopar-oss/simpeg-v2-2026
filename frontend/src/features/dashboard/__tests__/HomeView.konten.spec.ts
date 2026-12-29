@@ -9,7 +9,13 @@ import { AxiosError } from 'axios'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('../services/beranda.service', () => ({
+// CR-343: kartu Presensi Beranda memanggil layanan presensi; di-mock supaya spec ini tidak membuat request nyata.
+vi.mock('@/features/presensi/services/presensi.service', async (asli) => ({
+  ...(await asli<typeof import('@/features/presensi/services/presensi.service')>()),
+  presensiService: { hariIni: vi.fn(async () => Promise.reject(new Error('tiruan'))), riwayatSaya: vi.fn() },
+}))
+vi.mock('../services/beranda.service', async (asli) => ({
+  ...(await asli<typeof import('../services/beranda.service')>()),
   berandaService: { ringkasan: vi.fn(), direktur: vi.fn(), ulangTahun: vi.fn(), fotoUlangTahun: vi.fn(), ringkasanSkl: vi.fn() },
 }))
 vi.mock('@/shared/layouts/nav.config', async (asli) => ({ ...(await asli<typeof import('@/shared/layouts/nav.config')>()), ACTIVE_PHASE: 7 }))
@@ -69,6 +75,8 @@ const ADMIN: readonly RoleCode[] = [Role.SUPER_ADMIN, Role.ADMIN_SATKER]
 async function mountAs(role: RoleCode) {
   setActivePinia(createPinia())
   useAuthStore().user = { username: 'uji', user_level: role } as User
+  // MAKE-104: tanpa ini router memanggil auth/me sungguhan dan galatnya bisa muncul setelah test selesai.
+  useAuthStore().status = 'authenticated'
   const wrapper = mount(HomeView, { attachTo: document.body, global: { plugins: [router], stubs: { RedesignShell: { template: '<div><slot /></div>' } } } })
   await flushPromises()
   return wrapper
@@ -95,9 +103,9 @@ afterEach(() => {
 
 describe('HomeView — konten Jalur A (M3, ACTIVE_PHASE 7)', () => {
   const gambar = (id: string) => ({ id, gambar_url: `/g/${id}.png`, url: null, keterangan: `Ket ${id}` })
-  const berita = { id: '7', judul: 'Berita Uji', ringkasan: '', kategori: 'Umum', tanggal: null, foto_url: null }
+  const berita = { id: '7', judul: 'Berita Uji', ringkasan: '', kategori: 'Umum', penulis: '', tanggal: null, foto_url: null }
 
-  it.each([Role.SUPER_ADMIN, Role.ADMIN_SATKER, Role.PEGAWAI, Role.PTT, Role.PPPK])('role %i: banner di bawah sapaan + berita terbaru', async (role) => {
+  it.each([Role.SUPER_ADMIN, Role.ADMIN_SATKER, Role.PEGAWAI, Role.PTT, Role.PPPK])('role %i: banner + sapaan + berita terbaru', async (role) => {
     vi.mocked(berandaService.ringkasan).mockResolvedValue(ADMIN.includes(role) ? admin() : pegawai())
     vi.mocked(kontenService.bannerAktif).mockResolvedValue([gambar('b1')])
     vi.mocked(kontenService.beritaTerbaru).mockResolvedValue([berita])
@@ -106,7 +114,10 @@ describe('HomeView — konten Jalur A (M3, ACTIVE_PHASE 7)', () => {
     const beranda = wrapper.get('[data-testid="beranda"]').element
     const banner = beranda.querySelector('[data-testid="konten-banner"]')
     expect(banner).not.toBeNull()
-    expect(banner?.previousElementSibling?.querySelector('[data-testid="home-role"]')).not.toBeNull()
+    // CR-343 (Opsi 4): admin = sapaan khusus pembaca layar tepat sebelum banner; pegawai = banner di kolom utama, sapaan di kolom kanan.
+    if (ADMIN.includes(role)) expect(banner?.previousElementSibling?.querySelector('[data-testid="home-role"]')).not.toBeNull()
+    else expect(banner?.closest('[data-testid="beranda-kolom-utama"]')).not.toBeNull()
+    expect(wrapper.find('[data-testid="home-role"]').exists()).toBe(true)
     const keluarga = wrapper.get(ADMIN.includes(role) ? '[data-testid="beranda-admin"]' : '[data-testid="beranda-pegawai"]')
     expect(keluarga.find('[data-testid="konten-berita-terbaru"]').text()).toContain('Berita Uji')
     expect(kontenService.beritaTerbaru).toHaveBeenCalledWith(5)

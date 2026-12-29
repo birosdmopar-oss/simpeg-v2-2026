@@ -107,7 +107,7 @@ final class DokumenLanjutanTest extends DatabaseTestCase
         $this->assertSame(['Ani April', 'Budi Oktober'], array_column($data['items'], 'nama'), 'gol & satker sama → nama ASC');
         $this->assertSame(['nama', 'nip', 'gol_ruang', 'tmtsk_pangkat', 'periode_kp', 'pangkat', 'jabatan', 'satker', 'strata'], array_keys(array_diff_key($data['items'][0], ['no' => 1])));
         $this->assertSame('Daftar pegawai yang akan naik pangkat pada tahun 2026', $data['subjudul']);
-        $this->assertSame(['Apr 2026', 'Oct 2026'], array_column($data['items'], 'periode_kp'));
+        $this->assertSame(['Apr 2026', 'Okt 2026'], array_column($data['items'], 'periode_kp'));
 
         $this->assertSame([$april], array_column($this->data($super, 'kp', ['periode_kp' => 'april'])['items'], 'nip'));
         $this->assertSame([$oktober], array_column($this->data($super, 'kp', ['periode_kp' => 'Oktober'])['items'], 'nip'));
@@ -115,6 +115,23 @@ final class DokumenLanjutanTest extends DatabaseTestCase
 
         // Kartu beranda Naik Pangkat (kementerian) = jumlah baris dokumen.
         $this->assertSame($data['total'], $this->kartu($super, 'kp'));
+    }
+
+    /**
+     * CR-386 (K-23, keputusan 25-12-2026): PNS tanpa pangkat tidak ikut Daftar Kenaikan Pangkat maupun kartunya (dulu ikut di
+     * tahun berkelipatan 4 karena TMT kosong dibaca legacy sebagai tahun 1970).
+     */
+    public function testKpTanpaPangkatTidakIkut(): void
+    {
+        Time::setTestNow('2026-05-10 09:00:00', 'Asia/Jakarta');
+        $ada   = $this->pnsKp('2022-03-01');
+        $tanpa = $this->buatPegawaiDiSatker($this->satker, ['id_jenis_pegawai' => 1]);
+        $this->db->table('pegawai_pendidikan')->insert(['nip' => $tanpa, 'tgl_lulus' => '2010-08-30', 'jenjang_pendidikan_singkat' => 'S.1']);
+        $super = $this->akun(Role::SUPER_ADMIN);
+
+        $this->assertSame([$ada], array_column($this->data($super, 'kp')['items'], 'nip'));
+        $this->assertSame(1, $this->kartu($super, 'kp'));
+        $this->assertSame(1, $this->kartu($this->adminSatker(), 'kp'));
     }
 
     public function testKpUrutanSekunderGolSatkerNamaNip(): void
@@ -159,6 +176,91 @@ final class DokumenLanjutanTest extends DatabaseTestCase
         $this->assertSame(count($this->data($this->adminSatker(), 'kgb')['items']), $this->kartu($this->adminSatker(), 'kgb'));
     }
 
+    /**
+     * CR-320 (audit optimasi 17-12 P3): populasi daftar di-cache (MockCache) — pindah halaman tidak memuat ulang populasi,
+     * total/isi sama dengan tanpa cache, hasil Admin Satker tidak memakai cache Super Admin, dan invalidasi statistik membuang
+     * cache sehingga data baru terlihat.
+     */
+    public function testCachePopulasiDaftarPerLingkupDanInvalidasi(): void
+    {
+        Time::setTestNow('2026-05-10 09:00:00', 'Asia/Jakarta');
+        $a      = $this->pnsCpns('2024-03-01', ['nama' => 'Kgb Satu']);
+        $b      = $this->pnsCpns('2024-04-01', ['nama' => 'Kgb Dua']);
+        $c      = $this->pnsCpns('2024-05-01', ['nama' => 'Kgb Lain'], $this->satker2);
+        $super  = $this->akun(Role::SUPER_ADMIN);
+        $tanpa1 = $this->data($super, 'kgb', ['per_page' => '1']);
+        $tanpa2 = $this->data($super, 'kgb', ['per_page' => '1', 'page' => '2']);
+
+        Services::injectMock('cacheService', new \App\Libraries\CacheService(new MockCache(), '')); // MockCache tanpa prefiks: deleteMatching cocok pola
+        config(Dashboard::class)->ttlDokumenDetik = 900;
+
+        try {
+            $kueri  = 0;
+            $hitung = static function () use (&$kueri): void {
+                $kueri++;
+            };
+            \CodeIgniter\Events\Events::on('DBQuery', $hitung);
+            $hal1      = $this->data($super, 'kgb', ['per_page' => '1']);
+            $kueriHal1 = $kueri;
+            $kueri     = 0;
+            $hal2      = $this->data($super, 'kgb', ['per_page' => '1', 'page' => '2']);
+            $kueriHal2 = $kueri;
+            \CodeIgniter\Events\Events::removeListener('DBQuery', $hitung);
+
+            $this->assertSame([$tanpa1['total'], $tanpa1['items'], $tanpa2['items']], [$hal1['total'], $hal1['items'], $hal2['items']], 'hasil sama dengan tanpa cache');
+            $this->assertSame(3, $hal1['total']);
+            $this->assertLessThan($kueriHal1, $kueriHal2, 'halaman 2 memakai populasi tersimpan');
+
+            // Admin Satker: segmen scope berbeda → tidak memakai cache Super Admin.
+            $this->assertEqualsCanonicalizing([$a, $b], array_column($this->data($this->adminSatker(), 'kgb')['items'], 'nip'));
+
+            // Data baru tanpa invalidasi belum terlihat (≤ TTL); invalidasi statistik membuangnya.
+            $d = $this->pnsCpns('2024-06-01', ['nama' => 'Kgb Baru']);
+            $this->assertSame(3, $this->data($super, 'kgb')['total']);
+            \App\Libraries\Dashboard\InvalidasiCacheDomain::buang(\App\Libraries\Dashboard\InvalidasiCacheDomain::DOKUMEN); // CR-326: awalan dokumen sendiri
+            $this->assertContains($d, array_column($this->data($super, 'kgb')['items'], 'nip'));
+            $this->assertNotContains($c, array_column($this->data($this->adminSatker(), 'kgb')['items'], 'nip'));
+        } finally {
+            config(Dashboard::class)->ttlDokumenDetik = 0;
+        }
+    }
+
+    /**
+     * CR-329 (B-7): kata cari menyaring populasi ter-cache tanpa kata cari — hasil identik dengan cari di SQL (huruf besar/kecil,
+     * NIP sebagian, wildcard literal, tanpa hasil), dan berkas populasi tetap satu walau kata cari berganti.
+     */
+    public function testCariDariPopulasiTanpaCariIdentikDanSatuBerkas(): void
+    {
+        Time::setTestNow('2026-05-10 09:00:00', 'Asia/Jakarta');
+        $a = $this->pnsCpns('2024-03-01', ['nama' => 'Kgb Satu']);
+        $this->pnsCpns('2024-04-01', ['nama' => 'Kgb Dua']);
+        $this->pnsCpns('2024-05-01', ['nama' => 'Kgb Lain'], $this->satker2);
+        $super = $this->akun(Role::SUPER_ADMIN);
+        $kata  = ['satu', 'KGB', substr($a, 4, 8), '%', 'tidak-ada', 'gb d'];
+        $tanpa = [];
+
+        foreach ($kata as $k) {
+            $tanpa[$k] = $this->data($super, 'kgb', ['search' => $k]);
+        }
+
+        $mock = new MockCache();
+        Services::injectMock('cacheService', new \App\Libraries\CacheService($mock, ''));
+        config(Dashboard::class)->ttlDokumenDetik = 900;
+
+        try {
+            foreach ($kata as $k) {
+                $dengan = $this->data($super, 'kgb', ['search' => $k]);
+                $this->assertSame([$tanpa[$k]['total'], $tanpa[$k]['items']], [$dengan['total'], $dengan['items']], "cari '{$k}' identik");
+            }
+
+            $this->assertSame(1, $tanpa['satu']['total']);
+            $berkas = array_filter($mock->getCacheInfo(), static fn ($k): bool => str_starts_with((string) $k, 'dokumen_populasi_'));
+            $this->assertCount(1, $berkas, 'satu populasi untuk semua kata cari');
+        } finally {
+            config(Dashboard::class)->ttlDokumenDetik = 0;
+        }
+    }
+
     public function testKgbCabangTertunggakDanKartuSamaDenganDokumen(): void
     {
         // Cabang RekomendasiKgb [K] LE:4175-4192 per 2026-05-10: > 36 bulan → acuan + 4, lalu + 2 sampai ≥ hari ini;
@@ -171,7 +273,7 @@ final class DokumenLanjutanTest extends DatabaseTestCase
         $super       = $this->akun(Role::SUPER_ADMIN);
 
         $tmt = array_column($this->data($super, 'kgb')['items'], 'tmtsk_kgb', 'nip');
-        $this->assertEquals([$lama36 => '01 Jul 2026', $antara => '10 May 2026', $baru => '01 Jun 2026'], array_intersect_key($tmt, array_flip([$lama36, $antara, $baru])));
+        $this->assertEquals([$lama36 => '01 Jul 2026', $antara => '10 Mei 2026', $baru => '01 Jun 2026'], array_intersect_key($tmt, array_flip([$lama36, $antara, $baru])));
         $this->assertArrayNotHasKey($lama36Lewat, $tmt, 'TMT 2028 → bukan tahun berjalan');
 
         // Kartu "≤ tahun berjalan" = dokumen "= tahun berjalan" pada ketiga cabang (kementerian dan satker).
@@ -201,7 +303,11 @@ final class DokumenLanjutanTest extends DatabaseTestCase
 
         $this->assertContains($kpSendiri, array_column($this->data($admin, 'kp')['items'], 'nip'));
         // K-5: Ulang Tahun Mei menampilkan pegawai satker lain untuk Admin Satker.
-        $this->assertContains($kpLain, array_column($this->data($admin, 'ulang-tahun', ['bulan' => '5'])['items'], 'nip'));
+        $mei = array_column($this->data($admin, 'ulang-tahun', ['bulan' => '5'])['items'], null, 'nip');
+        $this->assertArrayHasKey($kpLain, $mei);
+        // CR-364: DRH pegawai di luar satker tidak boleh dibuka → tombolnya disembunyikan.
+        $this->assertFalse($mei[$kpLain]['boleh_drh'] ?? true);
+        $this->assertArrayNotHasKey('boleh_drh', $this->data($admin, 'kp')['items'][0]);
     }
 
     public function testKgbRole7DitolakPutusanA(): void
@@ -229,8 +335,13 @@ final class DokumenLanjutanTest extends DatabaseTestCase
         $this->assertEqualsCanonicalizing([$x, $xx], array_column($data['items'], 'nip'));
         $this->assertSame('Daftar pegawai yang akan menerima penghargaan pada tahun 2026', $data['subjudul']);
         $baris = array_column($data['items'], null, 'nip')[$xx];
-        $this->assertSame(['21 Tahun', 'SL X Tahun', '17 Aug 2015', 'Satyalancana Karya Satya XX Tahun'], [$baris['lama_bekerja'], $baris['tanda_jasa_terakhir'], $baris['tgl_penghargaan_terakhir'], $baris['tanda_jasa']]);
+        $this->assertSame(['21 Tahun', 'SL X Tahun', '17 Agt 2015', 'Satyalancana Karya Satya XX Tahun'], [$baris['lama_bekerja'], $baris['tanda_jasa_terakhir'], $baris['tgl_penghargaan_terakhir'], $baris['tanda_jasa']]);
         $this->assertSame($data['total'], $this->kartu($super, 'tj'), 'kartu TJ kementerian = baris');
+
+        // CR-386 (K-19, keputusan 25-12-2026): kartu satker = isi daftar yang dibukanya, termasuk yang tertunggak.
+        $satker = $this->adminSatker();
+        $this->assertSame(2, $this->data($satker, 'tanda-jasa')['total']);
+        $this->assertSame(2, $this->kartu($satker, 'tj'), 'kartu TJ satker = baris');
     }
 
     public function testTandaJasaMulaiSeptemberAcuanTahunDepan(): void
@@ -324,7 +435,7 @@ final class DokumenLanjutanTest extends DatabaseTestCase
         $this->assertMatchesRegularExpression('/filename="dokumen_kp_oktober_kementerian_\d{14}\.xlsx"/', $res->response()->getHeaderLine('Content-Disposition'));
         $sel  = $this->sel((string) $res->response()->getBody());
         $teks = array_map(static fn (array $b): string => (string) ($b[0] ?? ''), $sel);
-        $this->assertSame(['Kenaikan Pangkat', 'Daftar pegawai yang akan naik pangkat pada tahun 2026'], array_slice($teks, 0, 2));
+        $this->assertSame(['Daftar Kenaikan Pangkat', 'Daftar pegawai yang akan naik pangkat pada tahun 2026'], array_slice($teks, 0, 2));
         $this->assertContains('Periode: Oktober', $teks);
         $this->assertContains('Pencarian: budi', $teks);
         $header = array_search('NO', $teks, true);

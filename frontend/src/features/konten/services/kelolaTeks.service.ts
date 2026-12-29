@@ -3,6 +3,7 @@
  * Bentuk endpoint masih draf (PRD Fase 7 v2.0 §5.5-5.6) sampai BE F-07/F-12 masuk.
  */
 import { api } from '@/lib/axios'
+import { lupakanSimpanan } from '@/shared/services/masterOptionsCache'
 
 import type {
   BeritaForm,
@@ -35,6 +36,7 @@ export function mapBerita(r: BeritaKelolaRowApi): BeritaKelolaRow {
     penulis: r.penulis ?? '',
     publish_at: r.publish_at ?? '',
     ada_lampiran: r.ada_lampiran === true,
+    ...(r.alasan ? { alasan: r.alasan } : {}),
     status: (['0', '1', '2', '10'].includes(s) ? s : '0') as StatusBerita,
   }
 }
@@ -53,14 +55,16 @@ export function mapDibo(r: DiboRowApi): DiboRow {
   }
 }
 
-function toFormData(form: BeritaForm, lampiran: File | null): FormData {
+function toFormData(form: BeritaForm, lampiran: File | null, gambar: File | null): FormData {
   const fd = new FormData()
   fd.append('judul', form.judul.trim())
   fd.append('id_kategori', form.id_kategori)
   fd.append('isi', form.isi)
   fd.append('publish_at', form.publish_jam ? `${form.publish_at} ${form.publish_jam}` : form.publish_at)
   fd.append('target', form.target)
+  fd.append('keterangan_gambar', form.keterangan_gambar.trim())
   if (lampiran) fd.append('lampiran', lampiran)
+  if (gambar) fd.append('gambar', gambar)
   return fd
 }
 
@@ -69,7 +73,7 @@ export const beritaKelolaService = {
     const { data } = await api.get<Daftar<BeritaKelolaRowApi>>('/konten/berita', { params: { ...params, kelola: 1 } })
     return { items: (data?.items ?? []).map(mapBerita), total: data?.total ?? 0 }
   },
-  async detail(id: string): Promise<{ form: BeritaForm; lampiran: LampiranBerita | null }> {
+  async detail(id: string): Promise<{ form: BeritaForm; lampiran: LampiranBerita | null; gambarUrl: string | null }> {
     const { data } = await api.get<{
       judul: string
       id_kategori: number | string
@@ -78,6 +82,8 @@ export const beritaKelolaService = {
       publish_jam?: string
       target?: string
       lampiran?: LampiranBerita | null
+      foto_url?: string | null
+      keterangan_gambar?: string | null
     }>(`/konten/berita/${id}`)
     return {
       form: {
@@ -87,25 +93,31 @@ export const beritaKelolaService = {
         publish_at: data.publish_at ?? '',
         publish_jam: data.publish_jam ?? '',
         target: data.target ?? '',
+        keterangan_gambar: data.keterangan_gambar ?? '',
       },
       lampiran: data.lampiran ?? null,
+      gambarUrl: data.foto_url ?? null,
     }
   },
-  /** Multipart: lampiran opsional (satu berkas); tanpa berkas saat ubah, lampiran lama dipertahankan. */
-  async create(form: BeritaForm, lampiran: File | null): Promise<BeritaKelolaRow> {
-    const { data } = await api.post<BeritaKelolaRowApi>('/konten/berita', toFormData(form, lampiran))
+  /** Multipart: lampiran dan gambar opsional (masing-masing satu berkas); tanpa berkas saat ubah, yang lama dipertahankan. */
+  async create(form: BeritaForm, lampiran: File | null, gambar: File | null = null): Promise<BeritaKelolaRow> {
+    const { data } = await api.post<BeritaKelolaRowApi>('/konten/berita', toFormData(form, lampiran, gambar))
+    lupakanSimpanan('beranda:konten:') // CR-323: Beranda memuat ulang banner/berita sesudah konten diubah.
     return mapBerita(data)
   },
-  async update(id: string, form: BeritaForm, lampiran: File | null): Promise<BeritaKelolaRow> {
-    const { data } = await api.post<BeritaKelolaRowApi>(`/konten/berita/${id}`, toFormData(form, lampiran))
+  async update(id: string, form: BeritaForm, lampiran: File | null, gambar: File | null = null): Promise<BeritaKelolaRow> {
+    const { data } = await api.post<BeritaKelolaRowApi>(`/konten/berita/${id}`, toFormData(form, lampiran, gambar))
+    lupakanSimpanan('beranda:konten:') // CR-323: Beranda memuat ulang banner/berita sesudah konten diubah.
     return mapBerita(data)
   },
   /** Persetujuan (role 1): setuju / tolak (Q7-07/08). */
   async proses(id: string, aksi: 'setuju' | 'tolak', alasan?: string): Promise<void> {
     await api.post(`/konten/berita/${id}/proses`, aksi === 'tolak' ? { aksi, alasan } : { aksi })
+    lupakanSimpanan('beranda:konten:') // CR-323: Beranda memuat ulang banner/berita sesudah konten diubah.
   },
   async remove(id: string): Promise<void> {
     await api.delete(`/konten/berita/${id}`)
+    lupakanSimpanan('beranda:konten:') // CR-323: Beranda memuat ulang banner/berita sesudah konten diubah.
   },
 }
 

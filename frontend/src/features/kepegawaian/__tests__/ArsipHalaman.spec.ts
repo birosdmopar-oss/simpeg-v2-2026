@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Router } from 'vue-router'
 
 vi.mock('../services/arsip.service', () => ({ arsipService: { folder: vi.fn(), berkas: vi.fn() } }))
-vi.mock('../services/pegawai.service', () => ({ pegawaiService: { list: vi.fn() } }))
+vi.mock('../services/pegawai.service', () => ({ pegawaiService: { list: vi.fn(), detail: vi.fn() } }))
 
 import { Role, type RoleCode } from '@/features/auth/types'
 import { createShellRouter, loginAs } from '@/shared/layouts/__tests__/shellTestUtils'
@@ -27,6 +27,7 @@ import { NIP } from './fixtures'
 const folderApi = vi.mocked(arsipService.folder)
 const berkasApi = vi.mocked(arsipService.berkas)
 const pegawaiList = vi.mocked(pegawaiService.list)
+const pegawaiDetail = vi.mocked(pegawaiService.detail)
 
 const NIP_LAIN = '198505052010012002'
 afterEach(() => {
@@ -86,6 +87,12 @@ function hasilBerkas(items: ArsipBerkas[], total = items.length, page = 1): Arsi
   return { items, total, page, per_page: 25 }
 }
 
+const rincianPegawai = {
+  jenis_pegawai: 'PNS',
+  jabatan_aktif: { jabatan: 'Analis Kepegawaian Ahli Muda', jabatan_lain: null, satker: 'Biro Contoh' },
+  pangkat_aktif: { pangkat: 'Penata', gol_ruang: 'III/c' },
+}
+
 async function routerArsip(path: string, role: RoleCode = Role.SUPER_ADMIN, extra: { nip?: string | null } = {}): Promise<Router> {
   loginAs(role, { nip: extra.nip ?? null })
   const router = createShellRouter()
@@ -99,6 +106,7 @@ beforeEach(() => {
   folderApi.mockReset()
   berkasApi.mockReset()
   pegawaiList.mockReset()
+  pegawaiDetail.mockReset().mockResolvedValue(rincianPegawai as never)
 })
 
 describe('alihkanArsipSendiri — role 2/6/7 selalu ke arsip sendiri tanpa pesan galat (AC1-03)', () => {
@@ -187,10 +195,39 @@ describe('ArsipPage', () => {
     expect(wrapper.find('[data-testid="arsip-pemilih-pegawai"]').exists()).toBe(false)
   })
 
+  it('CR-370: admin melihat kartu identitas (jabatan, satker, pangkat, status) dan jumlah berkas di kepala kartu folder', async () => {
+    folderApi.mockResolvedValue(ringkas())
+    const { wrapper } = await pasang(`/arsip/${NIP}`)
+    expect(pegawaiDetail).toHaveBeenCalledWith(NIP)
+    const kartu = wrapper.get('[data-testid="arsip-identitas"]')
+    expect(kartu.text()).toContain(`NIP ${NIP}`)
+    expect(kartu.findAll('dt').map((x) => x.text())).toEqual(['Jabatan', 'Satuan Kerja', 'Pangkat / Golongan', 'Status Pegawai'])
+    expect(kartu.findAll('dd').map((x) => x.text())).toEqual(['Analis Kepegawaian Ahli Muda', 'Biro Contoh', 'Penata, III/c', 'PNS'])
+    expect(wrapper.get('[data-testid="arsip-jumlah"]').text()).toBe('15 berkas')
+  })
+
+  it('CR-370: rincian pegawai gagal dimuat → kartu tetap menampilkan nama + NIP dan folder tetap bisa dibuka', async () => {
+    folderApi.mockResolvedValue(ringkas())
+    pegawaiDetail.mockRejectedValue({ status: 500, message: 'x', errors: null, isNetworkError: false, original: {} })
+    const { wrapper } = await pasang(`/arsip/${NIP}`)
+    expect(wrapper.get('[data-testid="arsip-identitas"]').text()).toContain(NIP)
+    expect(wrapper.find('[data-testid="arsip-identitas-rincian"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="arsip-folder-grid"]').exists()).toBe(true)
+  })
+
+  it('CR-370: pegawai di arsip sendiri tanpa kartu identitas dan tanpa memanggil rincian pegawai', async () => {
+    folderApi.mockResolvedValue(ringkas())
+    const { wrapper } = await pasang(`/arsip/${NIP}`, Role.PEGAWAI)
+    expect(wrapper.find('[data-testid="arsip-identitas"]').exists()).toBe(false)
+    expect(pegawaiDetail).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-testid="arsip-pegawai-nama"]').text()).toBe('Dr. Budi Contoh, S.H.')
+  })
+
   it('/arsip tanpa NIP: tampil pemilih pegawai, tidak memanggil API folder', async () => {
     const { wrapper } = await pasang('/arsip')
     expect(wrapper.find('[data-testid="arsip-pemilih-pegawai"]').exists()).toBe(true)
     expect(folderApi).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-testid="arsip-belum-pilih"]').text()).toContain('Cari pegawai untuk membuka arsipnya')
   })
 
   it('pemilih: ≥ 3 huruf memanggil GET pegawai?search= (debounce 300 ms); memilih saran membuka /arsip/<nip>', async () => {
@@ -297,11 +334,11 @@ describe('ArsipFolderPage', () => {
     expect(wrapper.get('[data-testid="arsip-failure"]').text()).toBe('Folder tidak ditemukan.')
   })
 
-  it('breadcrumb: Arsip › nama pegawai (gelar) › nama folder', async () => {
+  it('breadcrumb: Beranda › Arsip › nama pegawai (gelar) › nama folder', async () => {
     const { wrapper } = await pasang(`/arsip/${NIP}/9`)
     const crumb = wrapper.get('nav[aria-label="Jejak halaman"]')
-    expect(crumb.findAll('li').map((li) => li.text())).toEqual(['Arsip', 'Dr. Budi Contoh, S.H.', 'Jabatan'])
-    expect(crumb.findAll('a').map((a) => a.attributes('href'))).toEqual(['/arsip', `/arsip/${NIP}`])
+    expect(crumb.findAll('li').map((li) => li.text())).toEqual(['Beranda', 'Arsip', 'Dr. Budi Contoh, S.H.', 'Jabatan'])
+    expect(crumb.findAll('a').map((a) => a.attributes('href'))).toEqual(['/', '/arsip', `/arsip/${NIP}`])
     expect(wrapper.get('[data-testid="arsip-kembali"]').attributes('href')).toBe(`/arsip/${NIP}`)
   })
 

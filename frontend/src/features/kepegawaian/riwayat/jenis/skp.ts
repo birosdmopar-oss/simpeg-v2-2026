@@ -59,11 +59,11 @@ export default defineRiwayatJenis({
   singular: 'SKP',
   primaryKey: 'id_riwayat_skp',
   columns: [
-    { key: 'tahun', label: 'Tahun' },
+    { key: 'tahun', label: 'Tahun', sort: 'number' },
     { key: 'tgl_mulai', label: 'Mulai', format: 'date' },
     { key: 'tgl_akhir', label: 'Akhir', format: 'date' },
     { key: 'nama_penilai', label: 'Pejabat Penilai' },
-    { key: 'nilai_prestasi_kerja', label: 'Nilai' },
+    { key: 'nilai_prestasi_kerja', label: 'Nilai', sort: 'number' },
     { key: 'kategori_nilai_prestasi', label: 'Kategori/Predikat' },
   ],
   fields: [
@@ -111,7 +111,7 @@ export default defineRiwayatJenis({
     A('keterangan', 'Keterangan', { max: 255 }),
   ],
   // Skp::lampiran(): kode 32 wajib, 5 MB.
-  lampiran: [{ id_riwayat: 32, label: 'Dokumen SKP', wajib: true, batas_mb: 5, ekstensi: ['jpg', 'jpeg', 'png', 'gif', 'pdf'] }],
+  lampiran: [{ id_riwayat: 32, label: 'Dokumen SKP', wajib: true, ekstensi: ['jpg', 'jpeg', 'png', 'gif', 'pdf'] }],
   pilihStatusSaatUbah: [Role.SUPER_ADMIN],
   kunciHapusDisetujuiRole: [Role.ADMIN_SATKER, ...UL_PEGAWAI],
   kunciUbahDisetujuiRole: UL_PEGAWAI,

@@ -21,6 +21,7 @@ import { penyesuaianTukinService, type PenyesuaianTukin } from '../services/peny
 import PenyesuaianTukinPage from '../views/PenyesuaianTukinPage.vue'
 import { PENYESUAIAN_TUKIN_ROLES } from '../roles'
 import { presensiRoutes } from '../routes.presensi'
+import { useToast } from '@/shared/ui'
 
 const svc = vi.mocked(penyesuaianTukinService)
 const q = <T extends Element = HTMLElement>(sel: string) => document.body.querySelector<T>(sel)
@@ -66,6 +67,7 @@ afterEach(() => {
 enableAutoUnmount(afterEach)
 
 beforeEach(() => {
+  useToast().clear()
   svc.daftar.mockReset()
   svc.tambah.mockReset()
   svc.ubah.mockReset()
@@ -120,7 +122,8 @@ describe('daftar penyesuaian', () => {
     expect(svc.ubahStatus).toHaveBeenCalledWith(expect.objectContaining({ id: 4, status: 1 }), 2)
     expect(document.body.textContent).not.toContain('Ya, hapus')
     expect(svc.daftar).toHaveBeenCalledTimes(2)
-    expect(wrapper.find('[data-testid="penyesuaian-tukin-notice"]').text()).toContain('dinonaktifkan')
+    expect(useToast().items.value.map((t) => t.message).join(' | ')).toContain('dinonaktifkan')
+    expect(wrapper.find('[data-testid="penyesuaian-tukin-notice"]').exists()).toBe(false)
   })
 
   it('Aktifkan memanggil ubahStatus dengan status 1', async () => {
@@ -204,5 +207,76 @@ describe('CR-082 T5A-04: fokus setelah Nonaktifkan memuat ulang daftar', () => {
 
     expect(svc.daftar.mock.calls.length).toBeGreaterThan(1)
     expect(document.activeElement).toBe(q('[data-testid="penyesuaian-actions-4"]'))
+  })
+})
+
+describe('kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  type DaftarRes = Awaited<ReturnType<typeof penyesuaianTukinService.daftar>>
+
+  async function mountTanpaTunggu() {
+    loginAs(Role.SUPER_ADMIN as never)
+    const router = createShellRouter()
+    router.addRoute({ path: '/presensi/tukin/penyesuaian', name: 'presensi-penyesuaian-tukin', component: PenyesuaianTukinPage })
+    await router.push('/presensi/tukin/penyesuaian')
+    await router.isReady()
+    return mount(PenyesuaianTukinPage, { global: { plugins: [router] }, attachTo: document.body })
+  }
+
+  it('render pertama dan selama daftar tertunda: bukan teks kosong; sesudah respons kosong: teks kosong', async () => {
+    let selesai!: (v: DaftarRes) => void
+    svc.daftar.mockReturnValue(new Promise((r) => (selesai = r)))
+    const w = await mountTanpaTunggu()
+    expect(w.find('[data-testid="penyesuaian-tukin-kosong"]').exists()).toBe(false)
+    await flushPromises()
+    expect(w.find('[data-testid="penyesuaian-tukin-kosong"]').exists()).toBe(false)
+    selesai({ items: [], total: 0, page: 1, per_page: 25 } as unknown as DaftarRes)
+    await flushPromises()
+    expect(w.find('[data-testid="penyesuaian-tukin-kosong"]').exists()).toBe(true)
+  })
+
+  it('galat muat: tanpa teks kosong', async () => {
+    svc.daftar.mockRejectedValue(new Error('x'))
+    const w = await mountTanpaTunggu()
+    await flushPromises()
+    expect(w.find('[data-testid="penyesuaian-tukin-kosong"]').exists()).toBe(false)
+  })
+})
+
+describe('CR-278: tampilan V5 (Figma Fase 5 F-01/F-02)', () => {
+  it('satu kartu kaca "Penyesuaian Tukin" dengan Tambah Penyesuaian di header, keterangan, filter, dan tabel V5', async () => {
+    await mountPage()
+    const panel = q('[data-testid="penyesuaian-tukin-panel"]')
+    expect(panel?.getAttribute('data-glass')).toBe('true')
+    expect(panel?.querySelector('header h2')?.textContent).toBe('Penyesuaian Tukin')
+    expect(q('[data-testid="penyesuaian-tukin-page"] h1')?.className).toContain('sr-only')
+    expect(panel?.querySelector('header [data-testid="penyesuaian-tukin-tambah"]')?.className).toContain('bg-v5-primary')
+    expect(panel?.textContent).toContain('Penyesuaian persen Tukin per NIP dan rentang bulan. Hanya Super Admin.')
+    expect(panel?.querySelector('[data-testid="penyesuaian-tukin-tabel"] th')?.className).toContain('bg-slate-50')
+    // Hover: baris dan sel Aksi sticky bernada sama, sel sticky tetap opak.
+    const barisPertama = panel?.querySelector('tbody tr')
+    expect(barisPertama?.className).toContain('hover:bg-slate-50')
+    expect(barisPertama?.querySelector('td:last-child')?.className).toContain('bg-white')
+    expect(barisPertama?.querySelector('td:last-child')?.className).toContain('group-hover:bg-slate-50')
+  })
+
+  it('tanpa data → UiStateMessage di dalam kartu, tabel tidak dirender', async () => {
+    await mountPage(Role.SUPER_ADMIN, [])
+    expect(q('[data-testid="penyesuaian-tukin-kosong"] [data-ui="state-message"]')?.textContent).toContain('Tidak ada penyesuaian untuk filter ini.')
+    expect(q('[data-testid="penyesuaian-tukin-tabel"]')).toBeNull()
+  })
+
+  it('dialog Tambah memakai kerangka dialog V5: lima isian label-kiri, Batal Secondary V5 dan Simpan di footer', async () => {
+    await mountPage()
+    q('[data-testid="penyesuaian-tukin-tambah"]')?.click()
+    await flushPromises()
+    const dialog = q('[data-testid="penyesuaian-tukin-dialog"]')
+    expect(dialog?.getAttribute('data-ui')).toBe('form-dialog')
+    expect(dialog?.textContent).toContain('Tambah Penyesuaian Tukin')
+    expect(dialog?.querySelectorAll('[data-layout="inline"]').length).toBe(5)
+    const simpan = q<HTMLButtonElement>('[data-testid="penyesuaian-tukin-simpan"]')
+    expect(simpan?.getAttribute('form')).toBe('penyesuaian-tukin-form')
+    expect(simpan?.closest('form')).toBeNull()
+    const batal = Array.from(dialog?.querySelectorAll('button') ?? []).find((b) => b.textContent?.trim() === 'Batal')
+    expect(batal?.className).toContain('bg-v5-disabled')
   })
 })

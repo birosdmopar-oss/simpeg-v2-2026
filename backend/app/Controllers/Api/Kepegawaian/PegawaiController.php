@@ -8,10 +8,13 @@ use App\Controllers\Api\ApiController;
 use App\Interfaces\Kepegawaian\BiodataServiceInterface;
 use App\Interfaces\Kepegawaian\NipCascadeInterface;
 use App\Interfaces\Kepegawaian\PegawaiServiceInterface;
+use App\Libraries\Kepegawaian\Pegawai\DataUmumPegawai;
 use App\Libraries\Kepegawaian\Pegawai\DrhPegawai;
+use App\Libraries\Kepegawaian\Pegawai\RiwayatPerubahanBiodata;
 use App\Libraries\Pdf\Pdf;
 use CodeIgniter\HTTP\Files\UploadedFile;
 use CodeIgniter\HTTP\ResponseInterface;
+use RuntimeException;
 
 /**
  * Endpoint pegawai WS-2 (MAKE-010) — kontrak: README.md bagian "Kontrak API Modul B" dan "Pegawai, biodata, koreksi NIP".
@@ -28,6 +31,7 @@ use CodeIgniter\HTTP\ResponseInterface;
  *        (dengan foto: POST multipart + `_method=PUT`, berkas `foto`)
  *   GET  pegawai/{nip}/foto             foto profil terkini (UL_ALL + PegawaiScope)
  *   GET  pegawai/{nip}/drh              Cetak DRH PDF (UL_ALL; 2/6/7 sendiri, lainnya PegawaiScope) — B-20 penutup
+ *   GET  pegawai/{nip}/data-umum        Cetak Data Umum PDF (hak sama dengan DRH)                    — CR-299
  *   POST pegawai/{nip}/koreksi-nip      `{ nip_baru }` (role 1)                              — B-06
  *   GET  biodata/pengajuan              antrean pengajuan menunggu (role 1, 3; lingkup jalur proses) — B-04
  *   GET  biodata/pengajuan/{id}         detail + perubahan (pemroses dalam lingkup / pemilik)
@@ -55,6 +59,14 @@ class PegawaiController extends ApiController
         return $this->kirimEkspor($this->pegawai()->ekspor(service('authContext'), is_array($query) ? $query : []));
     }
 
+    /**
+     * `GET pegawai/periode-skp` — CR-308 R1: pilihan Periode SKP Periodik `[{id, label}]`.
+     */
+    public function periodeSkp(): ResponseInterface
+    {
+        return $this->respondSuccess($this->pegawai()->periodeSkp());
+    }
+
     public function katalogPencarian(): ResponseInterface
     {
         return $this->respondSuccess($this->pegawai()->katalogPencarian(service('authContext')));
@@ -71,10 +83,17 @@ class PegawaiController extends ApiController
     }
 
     /**
-     * @param array{isi: string, nama: string, mime: string} $berkas
+     * @param array{berkas: string, nama: string, mime: string} $berkas CR-332: path berkas sementara; dibaca lalu dihapus
      */
     private function kirimEkspor(array $berkas): ResponseInterface
     {
+        $isi = file_get_contents($berkas['berkas']);
+        @unlink($berkas['berkas']);
+
+        if ($isi === false) {
+            throw new RuntimeException('Tidak dapat membaca berkas ekspor.');
+        }
+
         return $this->response
             ->setStatusCode(200)
             ->setHeader('Content-Type', $berkas['mime'])
@@ -82,12 +101,22 @@ class PegawaiController extends ApiController
             ->setHeader('X-Content-Type-Options', 'nosniff')
             ->removeHeader('Cache-Control')
             ->setHeader('Cache-Control', 'no-store')
-            ->setBody($berkas['isi']);
+            ->setBody($isi);
     }
 
     public function show(string $nip): ResponseInterface
     {
         return $this->respondSuccess($this->pegawai()->detail(service('authContext'), $nip));
+    }
+
+    /**
+     * `GET pegawai/{nip}/riwayat-perubahan` — CR-243: selisih biodata dari audit (role 1, 3 dalam lingkup).
+     */
+    public function riwayatPerubahan(string $nip): ResponseInterface
+    {
+        $query = $this->request->getGet();
+
+        return $this->respondSuccess((new RiwayatPerubahanBiodata())->daftar(service('authContext'), $nip, is_array($query) ? $query : []));
     }
 
     public function create(): ResponseInterface
@@ -118,6 +147,13 @@ class PegawaiController extends ApiController
     public function drh(string $nip): ResponseInterface
     {
         $pdf = (new DrhPegawai())->pdf(service('authContext'), $nip);
+
+        return Pdf::respon($this->response, $pdf['isi'], $pdf['nama'], $this->request->getGet('inline') === '1');
+    }
+
+    public function dataUmum(string $nip): ResponseInterface
+    {
+        $pdf = (new DataUmumPegawai())->pdf(service('authContext'), $nip);
 
         return Pdf::respon($this->response, $pdf['isi'], $pdf['nama'], $this->request->getGet('inline') === '1');
     }

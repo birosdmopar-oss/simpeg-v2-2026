@@ -33,19 +33,31 @@ final class BeritaController extends ApiController
 
     public function create(): ResponseInterface
     {
-        return $this->respondSuccess($this->service()->buat(service('authContext'), $this->payload(), $this->request->getFile('lampiran')), 201);
+        return $this->respondSuccess($this->service()->buat(service('authContext'), $this->payload(), $this->request->getFile('lampiran'), $this->request->getFile('gambar')), 201);
     }
 
     public function update(int|string $id): ResponseInterface
     {
-        return $this->respondSuccess($this->service()->ubah(service('authContext'), $this->idValid($id), $this->payload(), $this->request->getFile('lampiran')));
+        return $this->respondSuccess($this->service()->ubah(service('authContext'), $this->idValid($id), $this->payload(), $this->request->getFile('lampiran'), $this->request->getFile('gambar')));
     }
 
     /** Lampiran berita (satu berkas) terautentikasi: aturan visibilitas sama dengan detail; tanpa cache. */
     public function lampiran(int|string $id): ResponseInterface
     {
-        $hasil = $this->service()->bacaLampiran(service('authContext'), $this->idValid($id));
+        return $this->berkas($this->service()->bacaLampiran(service('authContext'), $this->idValid($id)));
+    }
 
+    /** Gambar berita terautentikasi (CR-392): aturan visibilitas sama dengan detail; tanpa cache. */
+    public function gambar(int|string $id): ResponseInterface
+    {
+        return $this->berkas($this->service()->bacaGambar(service('authContext'), $this->idValid($id)));
+    }
+
+    /**
+     * @param array{isi: string, mime: string, nama: string} $hasil
+     */
+    private function berkas(array $hasil): ResponseInterface
+    {
         return $this->response
             ->setStatusCode(200)
             ->setContentType($hasil['mime'], '')

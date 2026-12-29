@@ -87,7 +87,11 @@ final class PmkSingleEndNodeTest extends DatabaseTestCase
      */
     private function antrean(\App\Libraries\Auth\AuthContext $pic): array
     {
-        return array_map(static fn (array $r): int => (int) $r['id_riwayat_pmk_req'], (new PmkPengajuanService())->daftar($pic, ['mode' => 'pic', 'per_page' => '100'])['items']);
+        $daftar = (new PmkPengajuanService())->daftar($pic, ['mode' => 'pic', 'per_page' => '100']);
+        // CR-311: penghitung badge = total daftar mode pic.
+        $this->assertSame($daftar['total'], (new PmkPengajuanService())->jumlahAntreanPic($pic));
+
+        return array_map(static fn (array $r): int => (int) $r['id_riwayat_pmk_req'], $daftar['items']);
     }
 
     private function statusPmk(int $id): int

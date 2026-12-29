@@ -19,6 +19,8 @@ use CodeIgniter\Database\BaseConnection;
  * - `perlu_tindak` = sisi petugas aktif, bukan milik sendiri: Open AND (`is_read_off = 2` OR pengingat 24 jam jatuh tempo).
  * - `badge` = tiket distinct (belum dibaca di sisi mana pun ∪ `perlu_tindak`); `total` = `belum_dibaca_saya + belum_dibaca_petugas`.
  *
+ * CR-311: ketiga angka sisi petugas dihitung dalam satu kueri `SUM(CASE …)` (satu pindaian indeks kategori).
+ *
  * Kueri sisi petugas menulis `status IN (0, 1)` eksplisit agar indeks `idx_dticket_kategori_status_baca` (kategori, status,
  * is_read_off) terpakai penuh — syarat DB Validator DBV-028 Q6, diuji EXPLAIN (`TiketEksplainTest`).
  */
@@ -52,11 +54,18 @@ final class RingkasanTiket implements RingkasanTiketInterface
         $gabungan = 0;
 
         if ($kategori !== []) {
-            $petugas  = $this->kueriBelumDibacaPetugas($idPengguna, $kategori)->countAllResults();
-            $tindak   = $this->kueriPetugas($idPengguna, $kategori)->where('status', 0)->where(self::sqlPerluTindak($this->db, ''), null, false)->countAllResults();
-            $gabungan = $this->kueriPetugas($idPengguna, $kategori)
-                ->groupStart()->where('is_read_off', 2)->orGroupStart()->where('status', 0)->where(self::sqlPengingatJatuhTempo($this->db, ''), null, false)->groupEnd()->groupEnd()
-                ->countAllResults();
+            // CR-311: tiga hitungan sisi petugas dalam SATU pindaian rentang kategori (dulu tiga COUNT terpisah). Ekspresi tiap
+            // SUM = syarat WHERE COUNT lama; baris dengan hasil NULL/0 tidak dihitung, sama seperti COUNT dengan WHERE.
+            $jatuhTempo = self::sqlPengingatJatuhTempo($this->db, '');
+            $baris      = $this->kueriPetugas($idPengguna, $kategori)->select(
+                'COALESCE(SUM(CASE WHEN is_read_off = 2 THEN 1 ELSE 0 END), 0) AS petugas, '
+                . 'COALESCE(SUM(CASE WHEN status = 0 AND ' . self::sqlPerluTindak($this->db, '') . ' THEN 1 ELSE 0 END), 0) AS tindak, '
+                . "COALESCE(SUM(CASE WHEN is_read_off = 2 OR (status = 0 AND {$jatuhTempo}) THEN 1 ELSE 0 END), 0) AS gabungan",
+                false,
+            )->get()->getRowArray() ?? [];
+            $petugas  = (int) ($baris['petugas'] ?? 0);
+            $tindak   = (int) ($baris['tindak'] ?? 0);
+            $gabungan = (int) ($baris['gabungan'] ?? 0);
         }
 
         return [

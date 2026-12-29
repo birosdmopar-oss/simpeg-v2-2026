@@ -72,6 +72,12 @@ final class TemplatPushRiwayatTest extends CIUnitTestCase
         }
     }
 
+    public function testJudulKartuMemakaiIstilahBakuCr397(): void
+    {
+        $this->assertStringContainsString('Kartu Pegawai', T::susun(2, 'karpeg', [], null, 'Disetujui')['judul'] ?? '');
+        $this->assertStringContainsString('Karis/Karsu', T::susun(2, 'kariskarsu', [], null, 'Disetujui')['judul'] ?? '');
+    }
+
     public function testPenerimaDanTautan(): void
     {
         $this->assertSame([T::PENERIMA_ADMIN, T::PENERIMA_ADMIN, T::PENERIMA_PEGAWAI], [T::penerima(1, 'kp'), T::penerima(3, 'kp'), T::penerima(2, 'kp')]);

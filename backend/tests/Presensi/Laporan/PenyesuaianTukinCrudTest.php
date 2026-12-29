@@ -77,6 +77,7 @@ final class PenyesuaianTukinCrudTest extends DatabaseTestCase
         yield 'nip kosong' => [['nip' => ''], 'nip'];
         yield 'nip tidak ada' => [['nip' => '199912312099121099'], 'nip'];
         yield 'bulan format' => [['bulan_mulai' => '2024-4'], 'bulan_mulai'];
+        yield 'bulan kosong' => [['bulan_mulai' => ''], 'bulan_mulai'];
         yield 'bulan 13' => [['bulan_akhir' => '2024-13'], 'bulan_akhir'];
         yield 'bulan sebelum 2024-04' => [['bulan_mulai' => '2024-03'], 'bulan_mulai'];
         yield 'akhir sebelum mulai' => [['bulan_mulai' => '2024-06', 'bulan_akhir' => '2024-05'], 'bulan_akhir'];
@@ -88,6 +89,18 @@ final class PenyesuaianTukinCrudTest extends DatabaseTestCase
         yield 'alasan kosong' => [['alasan' => '   '], 'alasan'];
         yield 'alasan 256' => [['alasan' => str_repeat('a', 256)], 'alasan'];
         yield 'status 10' => [['status' => 10], 'status'];
+    }
+
+    public function testPesanBulanTanpaPolaMentahCr397(): void
+    {
+        foreach (['', '2024-13'] as $bulan) {
+            try {
+                $this->service()->tambah($this->admin(), $this->isi($this->buatPegawai(), ['bulan_mulai' => $bulan]));
+                $this->fail('harus 422');
+            } catch (ValidationException $e) {
+                $this->assertStringNotContainsString('YYYY', $e->getErrors()['bulan_mulai'][0]);
+            }
+        }
     }
 
     /**

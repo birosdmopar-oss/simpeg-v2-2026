@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Tests\Kepegawaian;
 
 use App\Constants\Role;
+use App\Libraries\Kepegawaian\Pegawai\PegawaiService;
 use App\Libraries\Kepegawaian\Riwayat\Definisi\Hukdis;
 use App\Libraries\Kepegawaian\Riwayat\Definisi\Kp;
 use App\Libraries\Kepegawaian\Riwayat\Definisi\Pendidikan;
 use App\Libraries\Kepegawaian\Scope\PegawaiScope;
+use CodeIgniter\Events\Events;
 use CodeIgniter\Test\FeatureTestTrait;
 use Config\Services;
 use Tests\Support\AuthTestTrait;
@@ -86,6 +88,174 @@ final class PegawaiEndpointTest extends DatabaseTestCase
         $this->asUser($super)->get('api/v1/pegawai?page=abc')->assertStatus(422);
     }
 
+    public function testCr298FilterGroupDanSubGroupJabatan(): void
+    {
+        [, , $super] = $this->aktor(Role::SUPER_ADMIN);
+        $jabA        = $this->buatJabatan();
+        $jabB        = $this->buatJabatan();
+        $a           = $this->buatPegawai(['nama' => 'Filter Group Alfa'], ['id_jabatan' => $jabA['id_jabatan']]);
+        $b           = $this->buatPegawai(['nama' => 'Filter Group Beta'], ['id_jabatan' => $jabB['id_jabatan']]);
+        $nip         = fn (string $q): array => array_column($this->json($this->asUser($super)->get('api/v1/pegawai?search=Filter+Group&' . $q))['data']['items'], 'nip');
+
+        $this->assertSame([$a], $nip('id_group_jabatan=' . $jabA['id_group_jabatan']));
+        $this->assertSame([$b], $nip('id_sub_group_jabatan=' . $jabB['id_sub_group_jabatan']));
+        $this->assertSame([$a], $nip('id_group_jabatan=' . $jabA['id_group_jabatan'] . '&id_sub_group_jabatan=' . $jabA['id_sub_group_jabatan']));
+        $this->assertSame([], $nip('id_group_jabatan=' . $jabA['id_group_jabatan'] . '&id_sub_group_jabatan=' . $jabB['id_sub_group_jabatan']), 'group dan sub group berbeda rantai');
+        $this->assertSame([], $nip('id_group_jabatan=abc'), 'nilai bukan angka tidak cocok dengan apa pun');
+        $this->assertSame([$a, $b], $nip('id_group_jabatan='), 'kosong = tanpa filter');
+    }
+
+    public function testCr298PencarianMencocokkanNamaUnitDanSatker(): void
+    {
+        [, , $super] = $this->aktor(Role::SUPER_ADMIN);
+        $idUnit      = $this->buatUnit(['unit' => 'Deputi Uji Cr298 Zeta']);
+        $idSatker    = $this->buatSatker($idUnit, ['satker' => 'Biro Uji Cr298 Kappa']);
+        $dalam       = $this->buatPegawaiDiSatker($idSatker, ['nama' => 'Orang Pertama']);
+        $luar        = $this->buatPegawai(['nama' => 'Orang Kedua']);
+        $nip         = fn (string $cari): array => array_column($this->json($this->asUser($super)->get('api/v1/pegawai?per_page=100&search=' . rawurlencode($cari)))['data']['items'], 'nip');
+
+        $this->assertSame([$dalam], $nip('Cr298 Zeta'), 'nama unit');
+        $this->assertSame([$dalam], $nip('cr298 kappa'), 'nama satker, tanpa peka huruf besar');
+        $this->assertSame([$luar], $nip('Orang Kedua'), 'nama pegawai tetap dicari');
+        $this->assertSame([$dalam], $nip($dalam), 'NIP tetap dicari');
+        $this->assertSame([], $nip('Cr298 %'), 'wildcard tetap teks biasa');
+    }
+
+    /**
+     * CR-308 (K-5) R1 (putusan Horii 16-12): `periode_skp` = id periode dari `GET pegawai/periode-skp` (semua jenis periode,
+     * seperti dropdown legacy); hanya SKP final (status 1); id tak dikenal → 422; tanpa periode tidak ada kunci SKP;
+     * nilai `ucwords`; ekspor ikut kolom SKP.
+     */
+    public function testCr308PeriodeSkpPeriodik(): void
+    {
+        [, , $super] = $this->aktor(Role::SUPER_ADMIN);
+        $final       = $this->buatPegawai(['nama' => 'Skp Periodik Final']);
+        $tanpa       = $this->buatPegawai(['nama' => 'Skp Periodik Tanpa']);
+        $menunggu    = $this->buatPegawai(['nama' => 'Skp Periodik Menunggu']);
+        $this->db->table('bkn_periode_ekinper')->insertBatch([
+            ['id' => 'uji-cr308-2026-11', 'nama' => 'November 2026', 'tahun' => 2026, 'bulan' => '11', 'periode_awal' => '11-01', 'periode_akhir' => '11-30', 'jenis_periode' => null, 'status' => 1],
+            ['id' => 'uji-cr308-2026-tw4', 'nama' => 'Triwulan IV 2026', 'tahun' => 2026, 'bulan' => '12', 'periode_awal' => '10-01', 'periode_akhir' => '12-31', 'jenis_periode' => 'triwulan', 'status' => 1],
+            ['id' => 'uji-cr308-nonaktif', 'nama' => 'Nonaktif', 'tahun' => 2026, 'bulan' => '10', 'periode_awal' => '10-01', 'periode_akhir' => '10-31', 'jenis_periode' => null, 'status' => 0],
+            ['id' => 'uji-cr308-2023', 'nama' => 'Lama 2023', 'tahun' => 2023, 'bulan' => '01', 'periode_awal' => '01-01', 'periode_akhir' => '01-31', 'jenis_periode' => null, 'status' => 1],
+        ]);
+        $baris = static fn (string $nip, string $per, string $hasil, int $status = 1): array => ['id_pns' => 'pns-' . $nip . $per, 'nip' => $nip, 'nama' => 'x', 'periode_id' => $per, 'hasil_kerja' => $hasil, 'perilaku_kerja' => 'sesuai ekspektasi', 'hasil_akhir' => 'baik', 'status' => $status];
+        $this->db->table('riwayat_skp_periodik')->insertBatch([
+            $baris($final, 'uji-cr308-2026-11', 'di atas ekspektasi'),
+            $baris($final, 'uji-cr308-2026-tw4', 'triwulan'),
+            $baris($menunggu, 'uji-cr308-2026-11', 'belum final', 0),
+        ]);
+
+        // Daftar pilihan: status 1, tahun ≥ 2024, semua jenis periode (termasuk triwulan).
+        $opsi = $this->json($this->asUser($super)->get('api/v1/pegawai/periode-skp'))['data'];
+        $id   = array_column($opsi, 'label', 'id');
+        $this->assertSame('November 2026', $id['uji-cr308-2026-11']);
+        $this->assertSame('Triwulan IV 2026', $id['uji-cr308-2026-tw4']);
+        $this->assertArrayNotHasKey('uji-cr308-nonaktif', $id);
+        $this->assertArrayNotHasKey('uji-cr308-2023', $id);
+
+        $daftar = fn (string $q): array => array_column($this->json($this->asUser($super)->get('api/v1/pegawai?per_page=100&search=Skp+Periodik' . $q))['data']['items'], null, 'nip');
+
+        $this->assertArrayNotHasKey('skp_hasil_akhir', $daftar('')[$final]);
+
+        $dgn = $daftar('&periode_skp=uji-cr308-2026-11');
+        $this->assertSame(['2026-11-01', '2026-11-30', 'Di Atas Ekspektasi', 'Sesuai Ekspektasi', 'Baik'], [
+            $dgn[$final]['skp_periode_awal'], $dgn[$final]['skp_periode_akhir'], $dgn[$final]['skp_hasil_kerja'], $dgn[$final]['skp_perilaku_kerja'], $dgn[$final]['skp_hasil_akhir'],
+        ]);
+        $this->assertNull($dgn[$tanpa]['skp_hasil_akhir']);
+        $this->assertNull($dgn[$menunggu]['skp_hasil_akhir'], 'hanya SKP final (status 1)');
+        $this->assertCount(3, $dgn, 'join tidak menggandakan baris');
+
+        // CR-322: COUNT tidak lagi memuat subkueri Periode SKP Periodik (tidak memengaruhi total); data tetap memuatnya.
+        $sql      = [];
+        $pencatat = static function ($query) use (&$sql): void {
+            $sql[] = (string) $query->getQuery();
+        };
+        Events::on('DBQuery', $pencatat);
+
+        try {
+            $res = $this->json($this->asUser($super)->get('api/v1/pegawai?per_page=100&search=Skp+Periodik&periode_skp=uji-cr308-2026-11'))['data'];
+        } finally {
+            Events::removeListener('DBQuery', $pencatat);
+        }
+
+        $this->assertSame(3, $res['total']);
+        $hitung = array_values(array_filter($sql, static fn (string $q): bool => str_contains($q, 'COUNT(') && str_contains($q, 'pegawai')));
+        $this->assertNotSame([], $hitung);
+        $this->assertSame([], array_values(array_filter($hitung, static fn (string $q): bool => str_contains($q, 'riwayat_skp_periodik'))), 'COUNT tanpa join SKP');
+        $this->assertNotSame([], array_values(array_filter($sql, static fn (string $q): bool => str_contains($q, 'riwayat_skp_periodik') && ! str_contains($q, 'COUNT('))), 'query data tetap memuat kolom SKP');
+
+        $tw = $daftar('&periode_skp=uji-cr308-2026-tw4');
+        $this->assertSame(['2026-10-01', 'Triwulan'], [$tw[$final]['skp_periode_awal'], $tw[$final]['skp_hasil_kerja']]);
+
+        $this->asUser($super)->get('api/v1/pegawai?periode_skp=tidak-ada')->assertStatus(422);
+        $this->asUser($super)->get('api/v1/pegawai?periode_skp=uji-cr308-nonaktif')->assertStatus(422);
+
+        $berkas = $this->asUser($super)->get('api/v1/pegawai/export?format=csv&kolom=skp_hasil_akhir&search=Skp+Periodik+Final&periode_skp=uji-cr308-2026-11');
+        $berkas->assertStatus(200);
+        $isi = (string) $berkas->response()->getBody();
+        $this->assertStringContainsString('Nilai Akhir SKP Periodik', $isi);
+        $this->assertStringContainsString('Baik', $isi);
+    }
+
+    /**
+     * CR-328: total Daftar Pegawai tanpa pencarian/filter jabatan dihitung tanpa join jabatan/KP; angkanya identik dengan
+     * perhitungan langsung, dan dengan pencarian (jalur join) total tetap sama dengan jumlah baris.
+     */
+    public function testCr328TotalTanpaJoinSamaDenganHitungLangsung(): void
+    {
+        [, , $super] = $this->aktor(Role::SUPER_ADMIN);
+        $this->buatPegawai(['nama' => 'Hitung Tanpa Join A']);
+        $this->buatPegawai(['nama' => 'Hitung Tanpa Join B']);
+        $this->buatPegawai(['nama' => 'Hitung Tanpa Join C', 'status' => 2]);
+
+        $sql      = [];
+        $pencatat = static function ($query) use (&$sql): void {
+            $sql[] = (string) $query->getQuery();
+        };
+        Events::on('DBQuery', $pencatat);
+
+        try {
+            $semua = $this->json($this->asUser($super)->get('api/v1/pegawai?per_page=5'))['data'];
+        } finally {
+            Events::removeListener('DBQuery', $pencatat);
+        }
+
+        $this->assertSame($this->db->table('pegawai')->whereIn('status', [1, 2])->countAllResults(), $semua['total']);
+        $hitung = array_values(array_filter($sql, static fn (string $q): bool => str_contains($q, 'COUNT(') && str_contains($q, 'pegawai')));
+        $this->assertNotSame([], $hitung);
+        $this->assertSame([], array_values(array_filter($hitung, static fn (string $q): bool => str_contains($q, 'pegawai_mutasi_jabatan') || str_contains($q, 'pegawai_kp'))), 'COUNT tanpa join jabatan/KP');
+
+        $aktif = $this->json($this->asUser($super)->get('api/v1/pegawai?per_page=5&status=2'))['data'];
+        $this->assertSame($this->db->table('pegawai')->where('status', 2)->countAllResults(), $aktif['total']);
+
+        $cari = $this->json($this->asUser($super)->get('api/v1/pegawai?per_page=100&search=Hitung+Tanpa+Join'))['data'];
+        $this->assertSame(3, $cari['total']);
+        $this->assertCount(3, $cari['items']);
+    }
+
+    public function testCr298PerPageSemuaMengembalikanSeluruhHasilDalamSatuHalaman(): void
+    {
+        [, , $super] = $this->aktor(Role::SUPER_ADMIN);
+
+        for ($i = 1; $i <= 12; $i++) {
+            $this->buatPegawai(['nama' => sprintf('Semua Baris %02d', $i)]);
+        }
+
+        $bawaan = $this->json($this->asUser($super)->get('api/v1/pegawai?search=Semua+Baris'))['data'];
+        $this->assertSame([10, 12, 10], [count($bawaan['items']), $bawaan['total'], $bawaan['per_page']]);
+
+        foreach (['semua', 'SEMUA'] as $nilai) {
+            $semua = $this->json($this->asUser($super)->get('api/v1/pegawai?search=Semua+Baris&per_page=' . $nilai))['data'];
+            $this->assertSame([12, 12, 1, PegawaiService::PER_PAGE_SEMUA_MAKS], [count($semua['items']), $semua['total'], $semua['page'], $semua['per_page']]);
+        }
+
+        $seratus = $this->json($this->asUser($super)->get('api/v1/pegawai?search=Semua+Baris&per_page=100'))['data'];
+        $this->assertSame([12, 100], [count($seratus['items']), $seratus['per_page']]);
+        $dijepit = $this->json($this->asUser($super)->get('api/v1/pegawai?search=Semua+Baris&per_page=5000'))['data'];
+        $this->assertSame(PegawaiService::PER_PAGE_MAX, $dijepit['per_page'], 'angka di atas 100 tetap dijepit; hanya "semua" yang melewati');
+        $this->assertSame(20000, PegawaiService::PER_PAGE_SEMUA_MAKS);
+    }
+
     public function testDaftarRole4Dan5TanpaBatasLingkup(): void
     {
         $a = $this->buatPegawaiDiSatker($this->buatSatker());
@@ -148,7 +318,7 @@ final class PegawaiEndpointTest extends DatabaseTestCase
         $this->assertSame('pegawai@contoh.test', $data['email']);
         $this->assertTrue($data['ada_foto']);
         $this->assertArrayNotHasKey('foto', $data);
-        $this->assertSame(['ubah_biodata' => true, 'ubah_langsung' => true, 'koreksi_nip' => true, 'proses_biodata' => false], $data['aksi']);
+        $this->assertSame(['ubah_biodata' => true, 'ubah_langsung' => true, 'koreksi_nip' => true, 'lihat_riwayat_perubahan' => true, 'proses_biodata' => false], $data['aksi']);
         $this->assertNotNull($data['jabatan_aktif']);
         $this->assertNull($data['pengajuan']);
     }
@@ -162,7 +332,7 @@ final class PegawaiEndpointTest extends DatabaseTestCase
 
         $milik = $this->json($this->asUser($pegawai)->get("api/v1/pegawai/{$diri}"))['data'];
         $this->assertContains('lkh', array_column($milik['tabs'], 'jenis'), 'pemilik melihat tab LKH miliknya');
-        $this->assertSame(['ubah_biodata' => true, 'ubah_langsung' => false, 'koreksi_nip' => false, 'proses_biodata' => false], $milik['aksi']);
+        $this->assertSame(['ubah_biodata' => true, 'ubah_langsung' => false, 'koreksi_nip' => false, 'lihat_riwayat_perubahan' => false, 'proses_biodata' => false], $milik['aksi']);
 
         $this->asUser($pegawai)->get("api/v1/pegawai/{$lain}")->assertStatus(403);
         $this->asUser($pegawai)->get('api/v1/pegawai/' . self::NIP_TIDAK_ADA)->assertStatus(403);
@@ -199,5 +369,13 @@ final class PegawaiEndpointTest extends DatabaseTestCase
         $data = $this->json($this->asUser($pegawai)->get("api/v1/pegawai/{$nip}"))['data'];
 
         $this->assertSame(['2', 'Lengkapi NPWP'], [(string) $data['pengajuan']['flag_update'], $data['pengajuan']['reason_note']]);
+
+        // CR-361: pengajuan yang masih menunggu didahulukan walau ada yang lebih baru dan sudah diproses.
+        $this->db->table('pegawai_hist')->insert(['nip' => $nip, 'nama' => 'X', 'tgl_lahir' => '1990-01-01', 'flag_update' => 1]);
+        $menunggu = (int) $this->db->insertID();
+        $this->db->table('pegawai_hist')->insert(['nip' => $nip, 'nama' => 'X', 'tgl_lahir' => '1990-01-01', 'flag_update' => 3]);
+
+        $data = $this->json($this->asUser($pegawai)->get("api/v1/pegawai/{$nip}"))['data'];
+        $this->assertSame([$menunggu, '1'], [(int) $data['pengajuan']['id_pegawai_hist'], (string) $data['pengajuan']['flag_update']]);
     }
 }

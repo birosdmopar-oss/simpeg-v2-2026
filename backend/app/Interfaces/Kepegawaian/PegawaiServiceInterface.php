@@ -44,12 +44,19 @@ interface PegawaiServiceInterface
     public function katalogPencarian(AuthContext $auth): array;
 
     /**
+     * CR-308 R1: pilihan Periode SKP Periodik (`bkn_periode_ekinper`, seperti dropdown legacy).
+     *
+     * @return list<array{id: string, label: string}>
+     */
+    public function periodeSkp(): array;
+
+    /**
      * Ekspor daftar (`format` csv|xlsx, `kolom` kunci kolom dipisah koma; filter daftar, atau `kriteria` bila
      * `$lanjutan`) dengan lingkup sama — role daftar (1, 3, 4, 5, 8); pencarian lanjutan role 1, 3, 4, 5.
      *
      * @param array<string, mixed> $filter
      *
-     * @return array{isi: string, nama: string, mime: string}
+     * @return array{berkas: string, nama: string, mime: string}  CR-332: `berkas` = path berkas sementara (pemanggil membaca lalu menghapusnya)
      */
     public function ekspor(AuthContext $auth, array $filter, bool $lanjutan = false): array;
 

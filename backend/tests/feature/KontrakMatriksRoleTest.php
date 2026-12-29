@@ -126,6 +126,9 @@ final class KontrakMatriksRoleTest extends CIUnitTestCase
             // CR-242 History Pengajuan pegawai (UL_PEGAWAI).
             'GET api/v1/notifikasi/pengajuan'                  => [2, 6, 7],
             'GET api/v1/notifikasi/pengajuan/([^/]+)/([0-9]+)' => [2, 6, 7],
+            // CR-241: detail approval + unduh berkas lingkup proses.
+            'GET api/v1/notifikasi/approval/([^/]+)/([0-9]+)'                => [1, 3],
+            'GET api/v1/notifikasi/approval/([^/]+)/([0-9]+)/berkas/([^/]+)' => [1, 3],
             // F-04 Popup / F-05 Banner (MAKE-079/080, PRD Fase 7 v2.0 §5.3/5.4, §6): kelola = role 1; aktif = role ber-NIP 2–8
             // (Q7-05); gambar = semua role login (penerima/role 1 dicek di service, selain itu 404).
             'GET api/v1/konten/opsi/unit-satker'         => [1, 3],
@@ -153,6 +156,7 @@ final class KontrakMatriksRoleTest extends CIUnitTestCase
             'POST api/v1/konten/berita/dibuka'                    => [1, 2, 3, 4, 5, 6, 7, 8],
             'GET api/v1/konten/berita/([0-9]+)'                   => [1, 2, 3, 4, 5, 6, 7, 8],
             'GET api/v1/konten/berita/([0-9]+)/lampiran'          => [1, 2, 3, 4, 5, 6, 7, 8],
+            'GET api/v1/konten/berita/([0-9]+)/gambar'            => [1, 2, 3, 4, 5, 6, 7, 8],
             'POST api/v1/konten/berita/([0-9]+)'                  => [1, 3],
             'PUT api/v1/konten/berita/([0-9]+)'                   => [1, 3],
             'DELETE api/v1/konten/berita/([0-9]+)'                => [1, 3],
@@ -299,53 +303,54 @@ final class KontrakMatriksRoleTest extends CIUnitTestCase
             'POST api/v1/disiplin/validasi'                => [2],
             'GET api/v1/disiplin/keuangan'                 => [2],
             'GET api/v1/disiplin/audit'                    => [1],
-            // Modul C — Fase 4 C-07 Tugas Belajar (MAKE-024 M5): PRD §5.2, Matriks `hr/rwy/tb/*` = 1, 2, 3, 6 (role 7 → 403,
-            // DoD 070-4); aturan pemilik/PIC/lingkup/role 1 di service (TbService::ROLE_ROUTE).
-            'GET api/v1/tb'                            => [1, 2, 3, 6],
-            'GET api/v1/tb/opsi'                       => [1, 2, 3, 6],
-            'POST api/v1/tb'                           => [1, 2, 3, 6],
-            'GET api/v1/tb/([0-9]+)'                   => [1, 2, 3, 6],
-            'PUT api/v1/tb/([0-9]+)'                   => [1, 2, 3, 6],
-            'DELETE api/v1/tb/([0-9]+)'                => [1, 2, 3, 6],
-            'POST api/v1/tb/([0-9]+)/process'          => [1, 2, 3, 6],
-            'POST api/v1/tb/([0-9]+)/perpanjangan'     => [1, 2, 3, 6],
-            'PUT api/v1/tb/perpanjangan/([0-9]+)'      => [1, 2, 3, 6],
-            'DELETE api/v1/tb/perpanjangan/([0-9]+)'   => [1, 2, 3, 6],
-            'GET api/v1/tb/([0-9]+)/lampiran/([0-9]+)' => [1, 2, 3, 6],
-            'GET api/v1/tb/([0-9]+)/surat'             => [1, 2, 3, 6],
-            // C-08 Izin Belajar (MAKE-024 M5): PRD §5.3, Matriks `hr/rwy/ib/*` = 1, 2, 3, 7 (role 6 → 403, DoD 071-3)
+            // Modul C — Fase 4 C-07 Tugas Belajar (MAKE-024 M5): PRD §5.2, Matriks `hr/rwy/tb/*`; CR-404 (putusan Horii 28-12): 1, 2 saja (
+            // Admin Satker, PTT, PPPK → 403); aturan pemilik/PIC/role 1 di service (TbService::ROLE_ROUTE).
+            'GET api/v1/tb'                            => [1, 2],
+            'GET api/v1/tb/opsi'                       => [1, 2],
+            'POST api/v1/tb'                           => [1, 2],
+            'GET api/v1/tb/([0-9]+)'                   => [1, 2],
+            'PUT api/v1/tb/([0-9]+)'                   => [1, 2],
+            'DELETE api/v1/tb/([0-9]+)'                => [1, 2],
+            'POST api/v1/tb/([0-9]+)/process'          => [1, 2],
+            'POST api/v1/tb/([0-9]+)/perpanjangan'     => [1, 2],
+            'PUT api/v1/tb/perpanjangan/([0-9]+)'      => [1, 2],
+            'DELETE api/v1/tb/perpanjangan/([0-9]+)'   => [1, 2],
+            'GET api/v1/tb/([0-9]+)/lampiran/([0-9]+)' => [1, 2],
+            'GET api/v1/tb/([0-9]+)/surat'             => [1, 2],
+            // C-08 Izin Belajar (MAKE-024 M5): PRD §5.3, Matriks `hr/rwy/ib/*`; CR-404: 1, 2, 7 (role 3 dan 6 → 403)
             // (IbService::ROLE_ROUTE).
-            'GET api/v1/ib'                            => [1, 2, 3, 7],
-            'GET api/v1/ib/opsi'                       => [1, 2, 3, 7],
-            'POST api/v1/ib'                           => [1, 2, 3, 7],
-            'GET api/v1/ib/([0-9]+)'                   => [1, 2, 3, 7],
-            'PUT api/v1/ib/([0-9]+)'                   => [1, 2, 3, 7],
-            'DELETE api/v1/ib/([0-9]+)'                => [1, 2, 3, 7],
-            'POST api/v1/ib/([0-9]+)/process'          => [1, 2, 3, 7],
-            'GET api/v1/ib/([0-9]+)/lampiran/([0-9]+)' => [1, 2, 3, 7],
-            'GET api/v1/ib/([0-9]+)/surat'             => [1, 2, 3, 7],
-            // C-09 PMK (MAKE-024 M5): PRD §5.4, Matriks `hr/rwy/pmk/*` = 1, 2, 3 (role 4..8 → 403, DoD 072-4); role 3 lihat
-            // saja, PIC/pemilik/role 1 di service (DasarPmkService::ROLE_ROUTE).
-            'GET api/v1/pmk/opsi'                        => [1, 2, 3],
-            'POST api/v1/pmk/hitung-mker'                => [1, 2, 3],
-            'GET api/v1/pmk/pengajuan'                   => [1, 2, 3],
-            'POST api/v1/pmk/pengajuan'                  => [1, 2, 3],
-            'GET api/v1/pmk/pengajuan/([0-9]+)'          => [1, 2, 3],
-            'PUT api/v1/pmk/pengajuan/([0-9]+)'          => [1, 2, 3],
-            'DELETE api/v1/pmk/pengajuan/([0-9]+)'       => [1, 2, 3],
-            'POST api/v1/pmk/pengajuan/([0-9]+)/process' => [1, 2, 3],
+            'GET api/v1/ib'                            => [1, 2, 7],
+            'GET api/v1/ib/opsi'                       => [1, 2, 7],
+            'POST api/v1/ib'                           => [1, 2, 7],
+            'GET api/v1/ib/([0-9]+)'                   => [1, 2, 7],
+            'PUT api/v1/ib/([0-9]+)'                   => [1, 2, 7],
+            'DELETE api/v1/ib/([0-9]+)'                => [1, 2, 7],
+            'POST api/v1/ib/([0-9]+)/process'          => [1, 2, 7],
+            'GET api/v1/ib/([0-9]+)/lampiran/([0-9]+)' => [1, 2, 7],
+            'GET api/v1/ib/([0-9]+)/surat'             => [1, 2, 7],
+            // C-09 PMK (MAKE-024 M5): PRD §5.4, Matriks `hr/rwy/pmk/*`; CR-404: 1, 2 (role 3..8 → 403);
+            // PIC/pemilik/role 1 di service (DasarPmkService::ROLE_ROUTE).
+            'GET api/v1/pmk/opsi'                        => [1, 2],
+            'POST api/v1/pmk/hitung-mker'                => [1, 2],
+            'GET api/v1/pmk/pengajuan'                   => [1, 2],
+            'POST api/v1/pmk/pengajuan'                  => [1, 2],
+            'GET api/v1/pmk/pengajuan/([0-9]+)'          => [1, 2],
+            'PUT api/v1/pmk/pengajuan/([0-9]+)'          => [1, 2],
+            'DELETE api/v1/pmk/pengajuan/([0-9]+)'       => [1, 2],
+            'POST api/v1/pmk/pengajuan/([0-9]+)/process' => [1, 2],
             // [V2] gap PRD §5.4 (disetujui Horii 27-10-2026): unduh berkas kolom pengajuan, hak = lihat detail.
-            'GET api/v1/pmk/pengajuan/([0-9]+)/berkas/([^/]+)' => [1, 2, 3],
-            'GET api/v1/pmk'                                   => [1, 2, 3],
-            'PUT api/v1/pmk/([0-9]+)'                          => [1, 2, 3],
-            'GET api/v1/pmk/([0-9]+)/arsip/([0-9]+)'           => [1, 2, 3],
-            'DELETE api/v1/pmk/([0-9]+)/arsip/([0-9]+)'        => [1, 2, 3],
-            'DELETE api/v1/pmk/([0-9]+)'                       => [1, 2, 3],
+            'GET api/v1/pmk/pengajuan/([0-9]+)/berkas/([^/]+)' => [1, 2],
+            'GET api/v1/pmk'                                   => [1, 2],
+            'PUT api/v1/pmk/([0-9]+)'                          => [1, 2],
+            'GET api/v1/pmk/([0-9]+)/arsip/([0-9]+)'           => [1, 2],
+            'DELETE api/v1/pmk/([0-9]+)/arsip/([0-9]+)'        => [1, 2],
+            'DELETE api/v1/pmk/([0-9]+)'                       => [1, 2],
             'GET api/v1/dokumen/([^/]+)'                       => [1, 3, 4, 5, 8],
 
             // Modul C — Fase 4 Cuti (MAKE-022, PRD §5.1): route role 1, 2, 3, 6, 7; hak per baris (pemilik, AL/PyB, ketua tim,
             // lingkup) di CutiService. `hitung-lama` = semua login (jwt saja).
             'GET api/v1/cuti/opsi'                         => [1, 2, 3, 6, 7],
+            'GET api/v1/cuti/ketua-tim'                    => [1, 2, 3, 6, 7], // CR-316 pencarian ketua tim (role 3/6 → 403 di service)
             'POST api/v1/cuti/hitung-lama'                 => self::JWT,
             'GET api/v1/cuti/saldo'                        => [1, 3],
             'POST api/v1/cuti/saldo'                       => [1, 3],
@@ -492,11 +497,13 @@ final class KontrakMatriksRoleTest extends CIUnitTestCase
             'GET api/v1/pegawai'                             => [1, 3, 4, 5, 8], // index
             'GET api/v1/pegawai/export'                      => [1, 3, 4, 5, 8], // index (ekspor daftar)
             'GET api/v1/pegawai/pencarian/katalog'           => [1, 3, 4, 5],    // advsearch
+            'GET api/v1/pegawai/periode-skp'                 => [1, 3, 4, 5, 8], // CR-308 R1 pilihan Periode SKP Periodik
             'POST api/v1/pegawai/pencarian'                  => [1, 3, 4, 5],
             'POST api/v1/pegawai/pencarian/export'           => [1, 3, 4, 5],
             'POST api/v1/pegawai'                            => [1],             // add
             'DELETE api/v1/pegawai/([^/]+)'                  => [1],             // delete
             'POST api/v1/pegawai/([^/]+)/koreksi-nip'        => [1],             // edit_nip
+            'GET api/v1/pegawai/([^/]+)/riwayat-perubahan'   => [1, 3],          // CR-243 Riwayat Perubahan (lingkup di service)
             'GET api/v1/biodata/pengajuan'                   => [1, 3],          // process (antrean)
             'POST api/v1/biodata/pengajuan/([0-9]+)/process' => [1, 3],       // process
             // detail (UL_ALL) / edit (1,2,3,6,7) / print_drh: lingkup & role dicek PegawaiService.
@@ -504,6 +511,7 @@ final class KontrakMatriksRoleTest extends CIUnitTestCase
             'PUT api/v1/pegawai/([^/]+)/biodata'         => self::JWT,
             'GET api/v1/pegawai/([^/]+)/foto'            => self::JWT,
             'GET api/v1/pegawai/([^/]+)/drh'             => self::JWT,
+            'GET api/v1/pegawai/([^/]+)/data-umum'       => self::JWT,       // CR-299 Cetak Data Umum (hak di DataUmumPegawai)
             'GET api/v1/biodata/pengajuan/([0-9]+)'      => self::JWT,
             'GET api/v1/biodata/pengajuan/([0-9]+)/foto' => self::JWT,
             // Lampiran pegawai: lingkup pegawai di service.
@@ -785,9 +793,9 @@ final class KontrakMatriksRoleTest extends CIUnitTestCase
         $this->assertSame([1, 2, 3, 6, 7], PegawaiService::ROLE_UBAH_BIODATA);
         // hr/rwy/lkh/* = 1, 2, 3, 6, 7.
         $this->assertSame([1, 2, 3, 6, 7], LkhService::ROLE_LKH);
-        $this->assertSame([1, 2, 3, 6], TbService::ROLE_ROUTE);
-        $this->assertSame([1, 2, 3, 7], IbService::ROLE_ROUTE);
-        $this->assertSame([1, 2, 3], DasarPmkService::ROLE_ROUTE);
+        $this->assertSame([1, 2], TbService::ROLE_ROUTE);
+        $this->assertSame([1, 2, 7], IbService::ROLE_ROUTE);
+        $this->assertSame([1, 2], DasarPmkService::ROLE_ROUTE);
         $this->assertSame([1, 2, 3, 4, 5, 6, 7], LayananDashboardService::ROLE_ROUTE);
         $this->assertSame([1, 2, 3, 4, 5, 6, 7], PetugasLayananService::ROLE_ROUTE);
         // hr/rwy/konket/* = 1, 2, 3, 6, 7 (tulis); lihat + pengamat 4, 5 (legacy list_ad/detail, lihat saja).

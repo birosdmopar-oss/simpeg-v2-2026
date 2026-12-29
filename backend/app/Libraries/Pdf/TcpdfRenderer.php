@@ -100,7 +100,7 @@ final class TcpdfRenderer implements PdfRendererInterface
      * `TCPDF_SILENCE_DEPRECATION` — hanya notice milik TCPDF itu, didefinisikan di sini (sebelum `new TCPDF`), bukan
      * meredam deprecation lain secara global. Migrasi ke tc-lib-pdf dicatat di ADR-033 (keputusan terpisah).
      */
-    private static function siapkanKonfigurasi(): void
+    public static function siapkanKonfigurasi(): void
     {
         if (! defined('TCPDF_SILENCE_DEPRECATION')) {
             define('TCPDF_SILENCE_DEPRECATION', true);

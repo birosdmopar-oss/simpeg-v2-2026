@@ -61,12 +61,13 @@ import PegawaiFilterPanel, { type LabelFilter, type PegawaiFilter } from '../com
 import PencarianLanjutanPanel from '../components/PencarianLanjutanPanel.vue'
 import PegawaiTable from '../components/PegawaiTable.vue'
 import TambahPegawaiDialog from '../components/TambahPegawaiDialog.vue'
-import { DEFAULT_COLUMN_KEYS, fullName, type KunciUrut } from '../columns'
+import { fullName, SKP_COLUMN_KEYS, type KunciUrut } from '../columns'
+import { bacaKolomTersimpan, simpanKolom } from '../kolomTersimpan'
 import { describeApiError, type ApiFailure } from '../services/apiErrors'
 import { simpanBerkas } from '../services/berkasUnduhan'
 import { pegawaiService } from '../services/pegawai.service'
 import { teksKonfirmasiHapusPegawai } from '../teksHapusPegawai'
-import type { KriteriaPencarian, PegawaiListItem } from '../types'
+import type { AksiPegawaiBaris, KriteriaPencarian, PegawaiListItem } from '../types'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -82,19 +83,20 @@ const galatKriteria = ref<Record<string, string>>({})
 /** Galat non-422 (500/jaringan) saat "Cari" pencarian lanjutan; tampil di dalam panel. */
 const galatCari = ref('')
 const mengekspor = ref(false)
-// CR-212: pola label ekspor seragam "<Format> (.<ekst>) — <isi>" (UiExportMenu).
+// CR-212 + CR-265: item ekspor dua baris "<Format> (.<ekst>)" + keterangan kecil (UiExportMenu).
 const EXPORT_FORMATS = [
-  { key: 'xlsx' as const, isi: 'Kolom tampil sesuai filter' },
-  { key: 'csv' as const, isi: 'Kolom tampil sesuai filter' },
+  { key: 'xlsx' as const, isi: 'Sesuai filter dan kolom yang tampil' },
+  { key: 'csv' as const, isi: 'Sesuai filter dan kolom yang tampil' },
 ]
 /** Status bawaan Aktif (legacy list.php initComplete; keputusan user 13-10-2026 Q-M6-3). */
-const BAWAAN: PegawaiFilter = { status: '1', id_unit: '', id_satker: '', id_jenis_pegawai: '', sort: 'nama', order: 'asc' }
+const BAWAAN: PegawaiFilter = { status: '1', id_unit: '', id_satker: '', id_group_jabatan: '', id_sub_group_jabatan: '', id_jenis_pegawai: '', periode_skp: '', sort: 'nama', order: 'asc' }
+const LABEL_KOSONG: LabelFilter = { unit: '', satker: '', group: '', subGroup: '', jenis: '', periode: '' }
 /** Filter yang BERLAKU (dikirim ke server). */
 const filter = ref<PegawaiFilter>({ ...BAWAAN })
 /** Draf di panel samping; disalin dari `filter` tiap panel dibuka, berlaku saat "Terapkan". */
 const draf = ref<PegawaiFilter>({ ...BAWAAN })
 /** Nama opsi filter yang berlaku, untuk teks chip. */
-const labelFilter = ref<LabelFilter>({ unit: '', satker: '', jenis: '' })
+const labelFilter = ref<LabelFilter>({ ...LABEL_KOSONG })
 
 type TabPanel = 'cepat' | 'lanjutan'
 const panelOpen = ref(false)
@@ -122,13 +124,19 @@ const idFormLanjutan = useId()
 const idCariNonaktif = useId()
 
 const search = ref('')
-const columnKeys = ref<string[]>([...DEFAULT_COLUMN_KEYS])
+/** CR-356 (K-11): pilihan Filter Kolom diingat per akun di browser ini. */
+const columnKeys = ref<string[]>(bacaKolomTersimpan(auth.user?.id_pengguna))
+watch(columnKeys, (kolom) => simpanKolom(auth.user?.id_pengguna, kolom), { deep: true })
+/** CR-308: kolom SKP Periodik ikut tampil (dan ikut ekspor, seperti legacy) bila filter Periode SKP Periodik berlaku. */
+const kolomTampil = computed(() => (filter.value.periode_skp && !kriteria.value ? [...columnKeys.value, ...SKP_COLUMN_KEYS] : columnKeys.value))
+
 const perPage = ref('10')
 const page = ref(1)
 
 const rows = ref<PegawaiListItem[]>([])
 const total = ref(0)
-const loading = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const loading = ref(true)
 const failure = ref<ApiFailure | null>(null)
 
 const notice = ref<string | null>(null)
@@ -138,7 +146,13 @@ const deleteOpen = ref(false)
 const tambahOpen = ref(false)
 const busyNip = ref<string | null>(null)
 
-const PER_PAGE_OPTIONS = ['10', '25', '50'].map((v) => ({ value: v, label: v }))
+// CR-298: + 100 dan "Semua" (`per_page=semua`; server membatasi BATAS_SEMUA baris per halaman).
+const SEMUA = 'semua'
+const BATAS_SEMUA = 20000
+const PER_PAGE_OPTIONS = [...['10', '25', '50', '100'].map((v) => ({ value: v, label: v })), { value: SEMUA, label: 'Semua' }]
+/** Jumlah baris per halaman yang berlaku untuk hitungan paginasi. */
+const barisPerHalaman = computed(() => (perPage.value === SEMUA ? BATAS_SEMUA : Number(perPage.value)))
+const perPageKirim = (): number | 'semua' => (perPage.value === SEMUA ? SEMUA : Number(perPage.value))
 
 let requestId = 0
 let timer: ReturnType<typeof setTimeout> | null = null
@@ -160,10 +174,10 @@ async function load(opsi: { pertahankanGalat?: boolean } = {}): Promise<HasilMua
   const kataKunci = search.value
   try {
     const result = kriteria.value
-      ? await pegawaiService.pencarian(kriteria.value, { page: page.value, per_page: Number(perPage.value), ...urutBerlaku() })
+      ? await pegawaiService.pencarian(kriteria.value, { page: page.value, per_page: perPageKirim(), ...urutBerlaku() })
       : await pegawaiService.list({
           page: page.value,
-          per_page: Number(perPage.value),
+          per_page: perPageKirim(),
           search: kataKunci || undefined,
           ...paramFilter(),
         })
@@ -171,7 +185,7 @@ async function load(opsi: { pertahankanGalat?: boolean } = {}): Promise<HasilMua
     if (current !== requestId) return 'basi'
     cariBerlaku.value = kriteria.value ? '' : kataKunci
     // Halaman lewat batas (mis. baris terakhir di halaman terakhir dihapus): mundur ke halaman terakhir, satu muat ulang.
-    const terakhir = Math.max(1, Math.ceil(result.total / Number(perPage.value)))
+    const terakhir = Math.max(1, Math.ceil(result.total / barisPerHalaman.value))
     if (result.items.length === 0 && result.total > 0 && page.value > terakhir) {
       halamanDilewati = terakhir
       page.value = terakhir
@@ -198,8 +212,8 @@ async function load(opsi: { pertahankanGalat?: boolean } = {}): Promise<HasilMua
 
 /** Urutan selalu dikirim (juga role 8 yang tidak punya filter): judul kolom bisa diklik oleh semua role. */
 const urutBerlaku = (): Pick<PegawaiFilter, 'sort' | 'order'> => ({ sort: filter.value.sort, order: filter.value.order })
-/** Status/unit/satker/jenis hanya untuk role yang punya filter; urutan untuk semua. */
-const paramFilter = (): Partial<PegawaiFilter> => (bolehFilter.value ? filter.value : urutBerlaku())
+/** Unit/satker/jenis hanya untuk role yang punya filter; role tanpa filter memakai status bawaan Aktif (CR-355, T-12). */
+const paramFilter = (): Partial<PegawaiFilter> => (bolehFilter.value ? filter.value : { status: BAWAAN.status, ...urutBerlaku() })
 
 function schedule(resetPage: boolean): void {
   if (resetPage) page.value = 1
@@ -281,7 +295,7 @@ async function cariLanjutan(isi: KriteriaPencarian[]): Promise<void> {
   if (hasil !== 'ok') return
   // Berhasil: Filter Cepat dilepas (kembali ke bawaan) supaya keduanya tidak aktif bersamaan.
   filter.value = { ...BAWAAN, sort: filter.value.sort, order: filter.value.order }
-  labelFilter.value = { unit: '', satker: '', jenis: '' }
+  labelFilter.value = { ...LABEL_KOSONG }
   panelOpen.value = false
 }
 
@@ -314,7 +328,7 @@ function hapusPencarian(): void {
 }
 
 // ── Chip filter aktif ───────────────────────────────────────────────────────────────────────────────────────────
-type KunciChip = 'status' | 'id_unit' | 'id_satker' | 'id_jenis_pegawai'
+type KunciChip = 'status' | 'id_unit' | 'id_satker' | 'id_group_jabatan' | 'id_sub_group_jabatan' | 'id_jenis_pegawai' | 'periode_skp'
 const chips = computed<{ kunci: KunciChip; teks: string }[]>(() => {
   const f = filter.value
   const daftar: { kunci: KunciChip; teks: string }[] = []
@@ -322,12 +336,15 @@ const chips = computed<{ kunci: KunciChip; teks: string }[]>(() => {
   daftar.push({ kunci: 'status', teks: `Status: ${f.status === '1' ? 'Aktif' : f.status === '2' ? 'Tidak Aktif' : 'Semua'}` })
   if (f.id_unit) daftar.push({ kunci: 'id_unit', teks: `Unit Kerja: ${labelFilter.value.unit || f.id_unit}` })
   if (f.id_satker) daftar.push({ kunci: 'id_satker', teks: `Satuan Kerja: ${labelFilter.value.satker || f.id_satker}` })
+  if (f.id_group_jabatan) daftar.push({ kunci: 'id_group_jabatan', teks: `Group Jabatan: ${labelFilter.value.group || f.id_group_jabatan}` })
+  if (f.id_sub_group_jabatan) daftar.push({ kunci: 'id_sub_group_jabatan', teks: `Sub Group Jabatan: ${labelFilter.value.subGroup || f.id_sub_group_jabatan}` })
   if (f.id_jenis_pegawai) daftar.push({ kunci: 'id_jenis_pegawai', teks: `Jenis Pegawai: ${labelFilter.value.jenis || f.id_jenis_pegawai}` })
+  if (f.periode_skp) daftar.push({ kunci: 'periode_skp', teks: `SKP Periodik: ${labelFilter.value.periode || f.periode_skp}` })
   return daftar
 })
 const filterBawaan = computed(() => {
   const f = filter.value
-  return f.status === BAWAAN.status && !f.id_unit && !f.id_satker && !f.id_jenis_pegawai
+  return f.status === BAWAAN.status && !f.id_unit && !f.id_satker && !f.id_group_jabatan && !f.id_sub_group_jabatan && !f.id_jenis_pegawai && !f.periode_skp
 })
 /** Angka pada tombol Filter: jumlah chip filter, atau jumlah kriteria saat pencarian lanjutan aktif. */
 const jumlahAktif = computed(() => (kriteria.value ? kriteria.value.length : chips.value.length))
@@ -355,15 +372,16 @@ function hapusChip(kunci: KunciChip): void {
   const indeks = chips.value.findIndex((c) => c.kunci === kunci)
   // × pada chip Status: Aktif / Tidak Aktif → "Semua"; × pada "Status: Semua" → kembali ke bawaan (Aktif).
   const nilai = kunci === 'status' && filter.value.status === '' ? BAWAAN.status : ''
-  // Melepas Unit Kerja ikut melepas Satuan Kerja di bawahnya (berjenjang).
-  filter.value = { ...filter.value, [kunci]: nilai, ...(kunci === 'id_unit' ? { id_satker: '' } : {}) }
+  // Melepas Unit Kerja ikut melepas Satuan Kerja di bawahnya; melepas Group Jabatan ikut melepas Sub Group (berjenjang).
+  const ikut = kunci === 'id_unit' ? { id_satker: '' } : kunci === 'id_group_jabatan' ? { id_sub_group_jabatan: '' } : {}
+  filter.value = { ...filter.value, [kunci]: nilai, ...ikut }
   fokusSetelahChip(indeks)
   void muatSegera()
 }
 
 function resetFilter(): void {
   filter.value = { ...BAWAAN, sort: filter.value.sort, order: filter.value.order }
-  labelFilter.value = { unit: '', satker: '', jenis: '' }
+  labelFilter.value = { ...LABEL_KOSONG }
   fokusSetelahChip(0)
   void muatSegera()
 }
@@ -372,7 +390,7 @@ async function ekspor(format: 'pdf' | 'xlsx' | 'csv'): Promise<void> {
   if (format === 'pdf') return
   mengekspor.value = true
   // Kolom tampil tanpa Nama/NIP (server selalu menyertakannya paling kiri).
-  const kolom = columnKeys.value.filter((k) => k !== 'nama_nip')
+  const kolom = kolomTampil.value.filter((k) => k !== 'nama_nip')
   try {
     // Selalu memakai sumber yang BERLAKU (kriteria atau filter), bukan draf di panel.
     const berkas = kriteria.value
@@ -386,8 +404,10 @@ async function ekspor(format: 'pdf' | 'xlsx' | 'csv'): Promise<void> {
   }
 }
 
-function onAction(key: 'detail' | 'hapus', row: PegawaiListItem): void {
+function onAction(key: AksiPegawaiBaris, row: PegawaiListItem): void {
   if (key === 'detail') void router.push({ name: 'pegawai-detail', params: { nip: row.nip } })
+  // CR-243 (K-3): buka Detail Pegawai dengan form Data Umum (hak tetap dari server).
+  else if (key === 'edit-biodata') void router.push({ name: 'pegawai-detail', params: { nip: row.nip }, query: { edit: 'data-umum' } })
   else {
     deleting.value = row
     deleteOpen.value = true
@@ -423,7 +443,7 @@ function onCreated(): void {
   void load()
 }
 
-const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawai' }]
+const crumbs = [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Daftar Pegawai' }]
 </script>
 
 <template>
@@ -435,15 +455,16 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
       <template #actions>
         <!-- R1: di ≥ xl tombol ini pindah ke toolbar (lihat `add-pegawai-toolbar`); di bawah xl tetap di kepala kartu —
              di lg (1024) lima kontrol tidak muat sebaris dan toolbar justru turun ke baris kedua (terukur −30 px tabel). -->
-        <UiButton v-if="isSuperAdmin" variant="accent" class="whitespace-nowrap xl:hidden" data-testid="add-pegawai" @click="tambahOpen = true">
+        <UiButton v-if="isSuperAdmin" class="whitespace-nowrap xl:hidden" data-testid="add-pegawai" @click="tambahOpen = true">
           <template #icon-left><Plus class="h-4 w-4" aria-hidden="true" /></template>
           Data Pegawai
         </UiButton>
       </template>
 
       <div class="mt-2 flex min-h-0 flex-1 flex-col gap-4 pb-5">
-        <!-- CR-217: toolbar satu baris (Cari · Filter · Filter Kolom · Ekspor). CR-200 (D2): < sm satu kolom (kontrol
-             selebar kartu, tinggi 38 seragam); ≥ sm satu baris, cari min 200 px. -->
+        <!-- CR-217: toolbar satu baris (Cari · Filter · Filter Kolom · Ekspor). CR-200 (D2): ≥ sm satu baris, cari min
+             200 px. CR-338: < sm cari selebar kartu, lalu Filter · Filter Kolom · Ekspor sebaris (flex, lebar ikut isi + sisa
+             dibagi, teks tidak dilipat, padding/teks ringkas; layar < 360 px → tombol boleh turun ke baris kedua); ≥ sm pembungkus `sm:contents` sehingga tata letak tetap. -->
         <div class="flex flex-col gap-3 px-5 sm:flex-row sm:flex-wrap sm:items-start" data-testid="pegawai-toolbar">
           <div class="w-full sm:min-w-[12.5rem] sm:flex-1">
             <UiSearchInput
@@ -457,29 +478,34 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
               Tidak dipakai saat pencarian lanjutan aktif.
             </p>
           </div>
-          <UiButton
-            v-if="bolehFilter"
-            variant="secondary"
-            appearance="soft"
-            class="w-full whitespace-nowrap sm:w-auto"
-            data-testid="filter-trigger"
-            aria-haspopup="dialog"
-            :aria-label="jumlahAktif > 0 ? `Filter, ${jumlahAktif} aktif` : 'Filter'"
-            @click="bukaPanel(kriteria ? 'lanjutan' : 'cepat')"
+          <div
+            class="flex gap-1.5 max-[359px]:flex-wrap sm:contents max-sm:[&>*]:w-auto max-sm:[&>*]:grow max-sm:min-[360px]:[&>*]:min-w-0 max-sm:[&>*_button]:w-full max-sm:[&_button]:gap-1 max-sm:[&_button]:whitespace-nowrap max-sm:[&_button]:px-2 max-sm:[&_button]:text-[0.8125rem] max-sm:[&_svg]:shrink-0"
+            data-testid="pegawai-toolbar-aksi"
           >
-            <template #icon-left><SlidersHorizontal class="h-4 w-4" aria-hidden="true" /></template>
-            Filter
-            <span
-              v-if="jumlahAktif > 0"
-              class="ml-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-primary px-1.5 text-[0.6875rem] font-semibold leading-none tabular-nums text-white"
-              aria-hidden="true"
-              data-testid="filter-jumlah"
-              >{{ jumlahAktif }}</span
+            <UiButton
+              v-if="bolehFilter"
+              variant="secondary"
+              appearance="soft"
+              class="w-full whitespace-nowrap sm:w-auto"
+              data-testid="filter-trigger"
+              aria-haspopup="dialog"
+              :aria-label="jumlahAktif > 0 ? `Filter, ${jumlahAktif} aktif` : 'Filter'"
+              @click="bukaPanel(kriteria ? 'lanjutan' : 'cepat')"
             >
-          </UiButton>
-          <PegawaiColumnPicker v-model="columnKeys" />
-          <UiExportMenu :formats="EXPORT_FORMATS" :loading="mengekspor" @select="ekspor" />
-          <UiButton v-if="isSuperAdmin" variant="accent" class="hidden whitespace-nowrap xl:inline-flex" data-testid="add-pegawai-toolbar" @click="tambahOpen = true">
+              <template #icon-left><SlidersHorizontal class="h-4 w-4" aria-hidden="true" /></template>
+              Filter
+              <span
+                v-if="jumlahAktif > 0"
+                class="ml-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-primary px-1.5 text-[0.6875rem] font-semibold leading-none tabular-nums text-white"
+                aria-hidden="true"
+                data-testid="filter-jumlah"
+                >{{ jumlahAktif }}</span
+              >
+            </UiButton>
+            <PegawaiColumnPicker v-model="columnKeys" />
+            <UiExportMenu :formats="EXPORT_FORMATS" :loading="mengekspor" @select="ekspor" />
+          </div>
+          <UiButton v-if="isSuperAdmin" class="hidden whitespace-nowrap xl:inline-flex" data-testid="add-pegawai-toolbar" @click="tambahOpen = true">
             <template #icon-left><Plus class="h-4 w-4" aria-hidden="true" /></template>
             Data Pegawai
           </UiButton>
@@ -513,7 +539,7 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
             </li>
           </template>
           <template v-else>
-            <li v-for="c in chips" :key="c.kunci">
+            <li v-for="c in chips" :key="c.kunci" class="flex min-w-0 max-w-full">
               <UiChip :label="c.teks" :remove-label="`Hapus filter ${c.teks}`" :testid="`chip-${c.kunci}`" @remove="hapusChip(c.kunci)" />
             </li>
             <li v-if="!filterBawaan">
@@ -541,9 +567,10 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
         <PegawaiTable
           v-if="!failure"
           :rows="rows"
-          :column-keys="columnKeys"
+          :column-keys="kolomTampil"
           :loading="loading"
           :can-delete="isSuperAdmin"
+          :can-edit-biodata="isSuperAdmin"
           :busy-nip="busyNip"
           :sort="filter.sort"
           :order="filter.order"
@@ -586,7 +613,7 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
             </UiStateMessage>
             <UiStateMessage v-else type="no-data" title="Belum ada data pegawai" data-sebab="belum-ada">
               <template v-if="isSuperAdmin" #actions>
-                <UiButton variant="accent" data-testid="kosong-tambah" @click="tambahOpen = true">
+                <UiButton data-testid="kosong-tambah" @click="tambahOpen = true">
                   <template #icon-left><Plus class="h-4 w-4" aria-hidden="true" /></template>
                   Data Pegawai
                 </UiButton>
@@ -602,13 +629,13 @@ const crumbs = [{ label: 'Home', to: { name: 'home' } }, { label: 'Daftar Pegawa
             <span class="text-[0.8125rem] leading-5 text-v5-text-secondary lg:hidden xl:inline" aria-hidden="true" data-testid="label-per-halaman">Baris per halaman</span>
             <div class="w-24 lg:w-20 xl:w-24"><UiSelect v-model="perPage" :options="PER_PAGE_OPTIONS" placeholder="10" aria-label="Baris per halaman" data-testid="pegawai-per-halaman" /></div>
           </div>
-          <div class="min-w-0 flex-1"><UiPagination v-model:page="page" :per-page="Number(perPage)" :total="total" /></div>
+          <div class="min-w-0 flex-1"><UiPagination v-model:page="page" :per-page="barisPerHalaman" :total="total" /></div>
         </div>
       </div>
     </UiCard>
     </div>
 
-    <UiDrawer v-if="bolehFilter" v-model:open="panelOpen" title="Filter" testid="filter-panel">
+    <UiDrawer v-if="bolehFilter" v-model:open="panelOpen" title="Filter" testid="filter-panel" :dirty="false">
       <template v-if="bolehLanjutan" #tabs>
         <UiTabs v-model="tab" :items="TAB" aria-label="Jenis filter" />
       </template>

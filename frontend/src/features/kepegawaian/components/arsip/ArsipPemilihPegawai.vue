@@ -29,6 +29,7 @@ async function cari(kata: string): Promise<SaranServer[]> {
     <UiPencarianServer
       :cari="cari"
       label="Pegawai"
+      label-terlihat
       teks-petunjuk="Ketik minimal 3 huruf NIP atau nama pegawai."
       teks-memuat="Mencari pegawai..."
       teks-kosong="Pegawai tidak ditemukan."

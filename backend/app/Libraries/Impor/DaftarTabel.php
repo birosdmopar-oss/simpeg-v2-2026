@@ -380,6 +380,7 @@ final class DaftarTabel
                 petaKolom: ['id_pengguna' => 'id', 'nip' => 'id_pegawai', 'user_level' => 'UserLevel', 'password_legacy' => 'password'],
                 konstanta: ['password' => null, 'last_login_at' => null, 'password_changed_at' => null],
                 praPindai: AturanTahap2::penggunaValid(...),
+                pascaImpor: AturanTahap2::emailBentrok(...),
                 kolomDilarang: ['password_decode'],
                 rujukan: ['nip' => ['pegawai', 'nip']],
             ),

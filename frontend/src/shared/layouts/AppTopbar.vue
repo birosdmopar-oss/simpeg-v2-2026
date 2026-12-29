@@ -14,10 +14,11 @@ import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'radi
 
 import { UiCountBadge } from '@/shared/ui'
 
-withDefaults(defineProps<{ title?: string; unread?: number; panelOpen?: boolean }>(), {
+withDefaults(defineProps<{ title?: string; unread?: number; panelOpen?: boolean; /** CR-356 (K-16): false = role tanpa tujuan notifikasi. */ lonceng?: boolean }>(), {
   title: 'Sistem Informasi Kepegawaian',
   unread: 0,
   panelOpen: false,
+  lonceng: true,
 })
 
 defineEmits<{ 'open-menu': []; 'open-notifikasi': []; 'update:panelOpen': [value: boolean] }>()
@@ -44,7 +45,7 @@ const KELAS_LONCENG =
       <p class="truncate text-[0.875rem] font-medium">{{ title }}</p>
     </div>
 
-    <PopoverRoot v-if="$slots.panel" :open="panelOpen" @update:open="$emit('update:panelOpen', $event)">
+    <PopoverRoot v-if="lonceng && $slots.panel" :open="panelOpen" @update:open="$emit('update:panelOpen', $event)">
       <PopoverTrigger as-child>
         <button
           type="button"
@@ -71,7 +72,7 @@ const KELAS_LONCENG =
       </PopoverPortal>
     </PopoverRoot>
     <button
-      v-else
+      v-else-if="lonceng"
       type="button"
       :class="KELAS_LONCENG"
       :aria-label="unread > 0 ? `Notifikasi, ${unread} perlu perhatian` : 'Notifikasi'"

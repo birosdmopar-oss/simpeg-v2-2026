@@ -2,16 +2,17 @@
 /**
  * Laporan Tukin — daftar pegawai (PRD 5C §7.3; role 1, 3; varian Instansi Lain role 1). `GET presensi/tukin/pegawai[-il]`:
  * filter Unit/Satker (role 1), Jenis Pegawai, Cari; Bulan dipakai saat membuka/mengunduh laporan per pegawai (daftar
- * sendiri tidak bergantung bulan). Aksi ⋮: Lihat laporan, Unduh PDF. Tanpa frame Figma (QAUI-005) → pola Status Layanan.
+ * sendiri tidak bergantung bulan). Aksi baris lewat menu ⋮: Lihat laporan, Unduh PDF (CR-282, keputusan Horii 14-12). CR-276:
+ * tampilan V5 mengikuti Figma Fase 5 D-01 (kartu kaca).
  */
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { Role } from '@/features/auth/types'
 import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 import RedesignShell from '@/shared/layouts/RedesignShell.vue'
-import { UiButton, UiCard, UiNotice, UiPagination, UiSelect } from '@/shared/ui'
+import { UiButton, UiCard, UiPagination, UiSelect, UiStateMessage, useToast } from '@/shared/ui'
 
 import DaftarPegawaiTukinTable from '../components/DaftarPegawaiTukinTable.vue'
 import FilterLaporanBar from '../components/FilterLaporanBar.vue'
@@ -24,20 +25,21 @@ const props = withDefaults(defineProps<{ il?: boolean }>(), { il: false })
 
 const router = useRouter()
 const auth = useAuthStore()
-const crumbs = computed(() => [{ label: 'Home', to: { name: 'home' } }, { label: 'Presensi' }, { label: props.il ? 'Laporan Tukin Instansi Lain' : 'Laporan Tukin' }])
+const crumbs = computed(() => [{ label: 'Beranda', to: { name: 'home' } }, { label: 'Presensi' }, { label: props.il ? 'Laporan Tukin Instansi Lain' : 'Laporan Tukin' }])
 
 const bisaPilihUnit = !props.il && auth.role === Role.SUPER_ADMIN
-const { filter, param, unitOpsi, satkerOpsi, jenisPegawaiOpsi, muatOpsi } = useFilterLaporan({ bisaPilihUnit, bulanTukin: true })
+const { filter, param, unitOpsi, satkerOpsi, jenisPegawaiOpsi, muatOpsi, cariBerlaku } = useFilterLaporan({ bisaPilihUnit, bulanTukin: true })
 const perPageOpsi = PER_PAGE_LAPORAN.map((n) => ({ value: String(n), label: String(n) }))
 const perPage = computed({ get: () => String(filter.perPage), set: (v: string) => (filter.perPage = Number(v)) })
 
 const data = ref<DaftarPegawaiTukin | null>(null)
-const memuat = ref(false)
+/** CR-267: awal = memuat supaya teks kosong tidak tampil sebelum respons pertama. */
+const memuat = ref(true)
 const galat = ref('')
-const noticeUnduh = ref('')
+// CR-283 (keputusan Horii 14-12): hasil aksi unduh/ekspor lewat toast (pola CR-266); galat muat tetap di dalam halaman.
+const toast = useToast()
 const mengunduh = ref<string | null>(null)
 let token = 0
-let timer: ReturnType<typeof setTimeout> | undefined
 
 async function muat(): Promise<void> {
   const saya = ++token
@@ -59,19 +61,12 @@ onMounted(async () => {
   void muat()
   if (!props.il) await muatOpsi()
 })
-// Bulan tidak memuat ulang daftar; filter lain, halaman, dan jumlah baris ya (pencarian ditunda 300 ms).
+// Bulan tidak memuat ulang daftar; filter lain, halaman, dan jumlah baris ya. CR-317: pencarian memakai `cariBerlaku`
+// (sudah ditunda 300 ms di `useFilterLaporan`) dalam pemantau yang sama → satu request per perubahan.
 watch(
-  () => [filter.idUnit, filter.idSatker, filter.jenisPegawai.join(','), filter.perPage, filter.page],
+  () => [filter.idUnit, filter.idSatker, filter.jenisPegawai.join(','), filter.perPage, filter.page, cariBerlaku.value],
   () => void muat(),
 )
-watch(
-  () => filter.search,
-  () => {
-    clearTimeout(timer)
-    timer = setTimeout(() => void muat(), 300)
-  },
-)
-onBeforeUnmount(() => clearTimeout(timer))
 
 async function onAction(key: 'lihat' | 'pdf', row: PegawaiTukin): Promise<void> {
   if (key === 'lihat') {
@@ -79,11 +74,12 @@ async function onAction(key: 'lihat' | 'pdf', row: PegawaiTukin): Promise<void> 
     return
   }
   mengunduh.value = row.nip
-  noticeUnduh.value = ''
   try {
-    simpanBerkas(await laporanTukinService.pdf(row.nip, filter.bulan))
+    const berkas = await laporanTukinService.pdf(row.nip, filter.bulan)
+    simpanBerkas(berkas)
+    toast.success(`Berkas ${berkas.nama} diunduh.`)
   } catch (e) {
-    noticeUnduh.value = `Gagal mengunduh PDF: ${pesanGalatLaporan(e)}`
+    toast.error(`Gagal mengunduh PDF: ${pesanGalatLaporan(e)}`)
   } finally {
     mengunduh.value = null
   }
@@ -92,41 +88,43 @@ async function onAction(key: 'lihat' | 'pdf', row: PegawaiTukin): Promise<void> 
 
 <template>
   <RedesignShell :breadcrumbs="crumbs">
+    <!-- CR-276: tampilan V5 (Figma Fase 5 D-01/D-01b) — satu kartu kaca berjudul halaman; pemilih Pegawai / Instansi Lain di
+         header kartu; keterangan, subjudul "Daftar Pegawai", filter, lalu tabel V5 selebar kartu. Alur dan API tidak berubah. -->
     <div class="page-fill flex flex-col gap-4" data-testid="tukin-daftar-page">
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 class="text-h2 font-semibold text-slate-900">{{ il ? 'Laporan Tukin Instansi Lain' : 'Laporan Tukin' }}</h1>
-          <p class="text-body2 text-v5-text-secondary">Pilih bulan, lalu buka laporan tunjangan kinerja per pegawai atau unduh PDF-nya.</p>
-        </div>
-        <div v-if="auth.role === Role.SUPER_ADMIN" class="flex gap-2">
-          <UiButton :appearance="il ? 'outline' : 'solid'" data-testid="tukin-tab-pegawai" @click="router.push({ name: 'presensi-tukin' })">Pegawai</UiButton>
-          <UiButton :appearance="il ? 'solid' : 'outline'" data-testid="tukin-tab-il" @click="router.push({ name: 'presensi-tukin-il' })">Instansi Lain</UiButton>
-        </div>
-      </div>
+      <h1 class="sr-only">{{ il ? 'Laporan Tukin Instansi Lain' : 'Laporan Tukin' }}</h1>
 
-      <UiCard title="Daftar Pegawai" class="flex min-h-0 flex-1 flex-col" fill>
-        <FilterLaporanBar
-          v-model:bulan="filter.bulan"
-          v-model:id-unit="filter.idUnit"
-          v-model:id-satker="filter.idSatker"
-          v-model:jenis-pegawai="filter.jenisPegawai"
-          v-model:search="filter.search"
-          class="mb-4"
-          :bisa-pilih-unit="bisaPilihUnit"
-          :unit-opsi="unitOpsi"
-          :satker-opsi="satkerOpsi"
-          :jenis-pegawai-opsi="il ? [] : jenisPegawaiOpsi"
-        />
-        <div class="mb-3 flex justify-end">
-          <div class="w-24"><UiSelect v-model="perPage" :options="perPageOpsi" aria-label="Jumlah baris" /></div>
+      <UiCard glass :title="il ? 'Laporan Tukin Instansi Lain' : 'Laporan Tukin'" subtitle="Pilih bulan, lalu buka laporan tunjangan kinerja per pegawai atau unduh PDF-nya." flush fill class="flex min-h-0 flex-1 flex-col" data-testid="tukin-daftar-panel">
+        <template v-if="auth.role === Role.SUPER_ADMIN" #actions>
+          <UiButton :variant="il ? 'secondary' : 'primary'" appearance="v5" :aria-pressed="!il" data-testid="tukin-tab-pegawai" @click="router.push({ name: 'presensi-tukin' })">Pegawai</UiButton>
+          <UiButton :variant="il ? 'primary' : 'secondary'" appearance="v5" :aria-pressed="il" data-testid="tukin-tab-il" @click="router.push({ name: 'presensi-tukin-il' })">Instansi Lain</UiButton>
+        </template>
+
+        <div class="shrink-0 border-t border-white/60 px-5 pb-3 pt-3">
+          <FilterLaporanBar
+            v-model:bulan="filter.bulan"
+            v-model:id-unit="filter.idUnit"
+            v-model:id-satker="filter.idSatker"
+            v-model:jenis-pegawai="filter.jenisPegawai"
+            v-model:search="filter.search"
+            :bisa-pilih-unit="bisaPilihUnit"
+            :unit-opsi="unitOpsi"
+            :satker-opsi="satkerOpsi"
+            :jenis-pegawai-opsi="il ? [] : jenisPegawaiOpsi"
+          >
+            <template #toolbar>
+              <div class="w-24"><UiSelect v-model="perPage" :options="perPageOpsi" aria-label="Jumlah baris" /></div>
+            </template>
+          </FilterLaporanBar>
         </div>
 
-        <UiNotice v-if="galat" tone="danger" class="mb-4" data-testid="tukin-daftar-galat">{{ galat }}</UiNotice>
-        <UiNotice v-if="noticeUnduh" tone="danger" class="mb-4" data-testid="tukin-unduh-galat">{{ noticeUnduh }}</UiNotice>
+        <div v-if="galat" class="border-t border-v5-border-subtle p-5" data-testid="tukin-daftar-galat">
+          <UiStateMessage type="error" :title="galat" compact />
+        </div>
+        <DaftarPegawaiTukinTable v-else :items="data?.items ?? []" :memuat="memuat" :ada-hasil="data !== null" :mengunduh="mengunduh" @action="onAction" />
 
-        <DaftarPegawaiTukinTable :items="data?.items ?? []" :memuat="memuat" :mengunduh="mengunduh" @action="onAction" />
-
-        <UiPagination v-if="data && data.total > filter.perPage" v-model:page="filter.page" class="mt-4" :per-page="filter.perPage" :total="data.total" />
+        <div v-if="data && data.total > filter.perPage" class="shrink-0 border-t border-v5-border-subtle p-4">
+          <UiPagination v-model:page="filter.page" :per-page="filter.perPage" :total="data.total" />
+        </div>
       </UiCard>
     </div>
   </RedesignShell>

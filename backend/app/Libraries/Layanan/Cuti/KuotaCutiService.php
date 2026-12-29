@@ -78,6 +78,8 @@ class KuotaCutiService
 
     /**
      * Jumlah porsi cuti Tahunan status {0,3} milik NIP (dihitung ulang dari tanggal, A-10), tanpa baris `$kecuali`.
+     * Hanya hari di tahun acuan dan tahun berikutnya yang dihitung: pengajuan tahun lain yang belum diputuskan tidak
+     * memakai kuota kedua tahun itu (CR-359, UAT O-04).
      *
      * @return array{tahun_ini: int, tahun_depan: int}
      */
@@ -93,10 +95,19 @@ class KuotaCutiService
             $b->where('id_riwayat_cuti !=', $kecuali);
         }
 
-        $ini = $depan = 0;
+        $ini   = $depan = 0;
+        $awal  = sprintf('%04d-01-01', $tahunAcuan);
+        $batas = sprintf('%04d-12-31', $tahunAcuan + 1);
 
         foreach ($b->get()->getResultArray() as $baris) {
-            $p = $this->porsi(AturanCuti::JENIS_TAHUNAN, (string) $baris['tgl_mulai'], (string) $baris['tgl_akhir'], $tahunAcuan);
+            $mulai = max((string) $baris['tgl_mulai'], $awal);
+            $akhir = min((string) $baris['tgl_akhir'], $batas);
+
+            if ($mulai > $akhir) {
+                continue;
+            }
+
+            $p = $this->porsi(AturanCuti::JENIS_TAHUNAN, $mulai, $akhir, $tahunAcuan);
             $ini += $p['tahun_ini'];
             $depan += $p['tahun_depan'];
         }

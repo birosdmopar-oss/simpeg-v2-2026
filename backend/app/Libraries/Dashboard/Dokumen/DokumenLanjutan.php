@@ -13,6 +13,7 @@ use App\Libraries\Integrasi\Stat\KalenderStat;
 use App\Libraries\Integrasi\Stat\PenyajiStat;
 use App\Libraries\Integrasi\Stat\RekomendasiKgb;
 use App\Libraries\Integrasi\Stat\RekomendasiKp;
+use App\Libraries\Kepegawaian\Kalkulasi\TanggalBisnis;
 use App\Libraries\ListQuery;
 use CodeIgniter\Database\BaseBuilder;
 use CodeIgniter\Database\BaseConnection;
@@ -25,11 +26,11 @@ use CodeIgniter\Database\BaseConnection;
  * Satu sumber baris untuk JSON dan XLSX (K-1: tanpa PDF, K-2: tanpa CSV). Baris = kolom yang diekspor legacy
  * (`exportOptions ':visible'`, K-3). Kalkulasi KP/KGB/TJ memakai ulang port murni MAKE-061/F-13 ({@see RekomendasiKp},
  * {@see RekomendasiKgb}, {@see ProyeksiTandaJasa}) dengan populasi per lingkup yang sama dengan kartu beranda
- * (`PengingatBeranda`), sehingga hitungan kartu KP/TJ kementerian = jumlah baris dokumen.
+ * (`PengingatBeranda`), sehingga hitungan kartu KP/TJ di semua lingkup = jumlah baris dokumen.
  *
  * Aturan per jenis [K] (path:baris di spesifikasi):
  * - KP: PNS aktif; `tgl_kp` (deteksi `get_all_kp`) di tahun berjalan (LD:178-186); satker/unit memakai perilaku
- *   `get_all_kp` (deviasi tepi `gol_ruang` kosong, sama dengan beranda). Filter `periode_kp` april|oktober (K-9).
+ *   `get_all_kp`. CR-386 (K-23): PNS tanpa pangkat tidak ikut, sama dengan beranda. Filter `periode_kp` april|oktober (K-9).
  * - KGB: K-4 = B per LINGKUP (= beranda): kementerian PNS + PPPK (`id_jenis_pegawai` 1, 6), unit/satker PNS saja; TMT
  *   KGB berikutnya di tahun berjalan (LD:276-283; kartu memakai ≤, sengaja berbeda). Filter `jenis_pegawai` 1|6.
  * - Tanda Jasa: PNS aktif; tahun acuan = tahun berjalan bila bulan < 9, selain itu tahun depan (LD:341-343); baris bila
@@ -60,12 +61,12 @@ final class DokumenLanjutan
     public const JENIS = [self::KP, self::KGB, self::TANDA_JASA, self::ALAMAT, self::ULANG_TAHUN];
 
     /**
-     * Judul halaman legacy (`$param['page']['title']`).
+     * Judul halaman legacy (`$param['page']['title']`); KP memakai nama menunya (CR-397 U-38).
      *
      * @var array<string, string>
      */
     public const JUDUL = [
-        self::KP          => 'Kenaikan Pangkat',
+        self::KP          => 'Daftar Kenaikan Pangkat',
         self::KGB         => 'Kenaikan Gaji Berkala',
         self::TANDA_JASA  => 'Tanda Jasa',
         self::ALAMAT      => 'Alamat Struktural',
@@ -264,7 +265,7 @@ final class DokumenLanjutan
             self::KP         => "Daftar pegawai yang akan naik pangkat pada tahun {$tahun}",
             self::KGB        => "Daftar pegawai yang akan naik gaji pada tahun {$tahun}",
             self::TANDA_JASA => 'Daftar pegawai yang akan menerima penghargaan pada tahun ' . $this->tahunAcuanTj(),
-            self::ALAMAT     => 'Daftar alamat pejabat struktural yang terdaftar didalam simpeg',
+            self::ALAMAT     => 'Daftar alamat pejabat struktural yang terdaftar di dalam SIMPEG',
             // [K] Document.php:220 (bulan ada di baris filter XLSX / `parameter`).
             default => 'Daftar pegawai yang berulang tahun per bulan',
         };
@@ -377,7 +378,8 @@ final class DokumenLanjutan
         $b     = $this->dasar($auth, $lingkup, $search, true)
             ->select('peg.nip, peg.glr_awal, peg.nama, peg.glr_akhir, pkp.gol_ruang, pkp.pangkat, pkp.tmtsk AS tmtsk_pangkat, pkp.id_jenis_kp, '
                 . 'pmj.jabatan, pmj.id_sub_group_jabatan, pmj.id_satker, pmj.satker, ppen.jenjang_pendidikan_singkat')
-            ->join('pegawai_kp pkp', 'pkp.nip = peg.nip', 'left')
+            // CR-386 (K-23, keputusan 25-12-2026): tanpa pangkat tidak ikut; TMT kosong terbaca tahun 1970 oleh kalkulasi legacy.
+            ->join('pegawai_kp pkp', "pkp.nip = peg.nip AND pkp.gol_ruang <> ''")
             ->join('pegawai_pendidikan ppen', 'ppen.nip = peg.nip', 'left')
             ->where('peg.id_jenis_pegawai', 1);
         $rows       = $b->get()->getResultArray();
@@ -395,7 +397,7 @@ final class DokumenLanjutan
                 'id_jenis_kp'   => $r['id_jenis_kp'] ?? '',
                 'strata'        => $r['jenjang_pendidikan_singkat'] ?? '',
                 'eselon'        => $eselon,
-            ], $subId === null ? null : ($struktural[$nip][$subId] ?? null));
+            ], $subId === null ? null : ($struktural[$nip][$subId] ?? null), true);
 
             if ($det['tgl_kp'] === '' || KalenderStat::tahunLegacy($det['tgl_kp']) !== $this->tahun()) {
                 continue;
@@ -409,8 +411,8 @@ final class DokumenLanjutan
                 'nama'          => PenyajiStat::namaGelar($r['glr_awal'], (string) $r['nama'], $r['glr_akhir']),
                 'nip'           => $nip,
                 'gol_ruang'     => self::teks($r['gol_ruang'] ?? null),
-                'tmtsk_pangkat' => PenyajiStat::tanggalPengguna($r['tmtsk_pangkat'] ?? null),
-                'periode_kp'    => PenyajiStat::periodeKp($det['tgl_kp']),
+                'tmtsk_pangkat' => self::tanggal($r['tmtsk_pangkat'] ?? null),
+                'periode_kp'    => TanggalBisnis::formatBulanSingkat($det['tgl_kp']),
                 'pangkat'       => self::teks($r['pangkat'] ?? null),
                 'jabatan'       => self::teks($r['jabatan'] ?? null),
                 'satker'        => self::teks($r['satker'] ?? null),
@@ -469,11 +471,11 @@ final class DokumenLanjutan
             $hasil[] = [
                 'nama'           => PenyajiStat::namaGelar($r['glr_awal'], (string) $r['nama'], $r['glr_akhir']),
                 'nip'            => (string) $r['nip'],
-                'tmtsk_kgb'      => PenyajiStat::tanggalPengguna($k['tmtsk_kgb']),
+                'tmtsk_kgb'      => self::tanggal($k['tmtsk_kgb']),
                 'kgb_th'         => (string) $k['kgb_th'],
                 'kgb_bl'         => (string) $k['kgb_bl'],
                 'no_sk_last_kgb' => self::teks($k['no_sk_last_kgb']),
-                'tmtsk_last_kgb' => $k['tmtsk_last_kgb'] === '' ? '' : PenyajiStat::tanggalPengguna($k['tmtsk_last_kgb']),
+                'tmtsk_last_kgb' => $k['tmtsk_last_kgb'] === '' ? '' : self::tanggal($k['tmtsk_last_kgb']),
                 // [K] LD:280 formatUang: number_format(…, 0, ',', '.') bila > 0.
                 'gaji_last_kgb' => is_numeric($gaji) && (float) $gaji > 0 ? number_format((float) $gaji, 0, ',', '.') : '',
                 'eselon'        => PenyajiStat::eselon($r['id_sub_group_jabatan'] ?? null),
@@ -523,10 +525,10 @@ final class DokumenLanjutan
             $hasil[] = [
                 'nama'                     => PenyajiStat::namaGelar($r['glr_awal'], (string) $r['nama'], $r['glr_akhir']),
                 'nip'                      => $nip,
-                'tmtsk_cpns'               => PenyajiStat::tanggalPengguna($r['tmtsk_cpns'] ?? null),
+                'tmtsk_cpns'               => self::tanggal($r['tmtsk_cpns'] ?? null),
                 'lama_bekerja'             => $lama > 0 ? "{$lama} Tahun" : '',
                 'tanda_jasa_terakhir'      => $tj['terakhir'] === null ? '' : $tj['terakhir']['tanda_jasa'],
-                'tgl_penghargaan_terakhir' => $tj['terakhir'] === null ? '' : PenyajiStat::tanggalPengguna($tj['terakhir']['tgl']),
+                'tgl_penghargaan_terakhir' => $tj['terakhir'] === null ? '' : self::tanggal($tj['terakhir']['tgl']),
                 'tanda_jasa'               => $p['tanda_jasa'],
                 'jabatan'                  => self::teks($r['jabatan'] ?? null),
                 'satker'                   => self::teks($r['satker'] ?? null),
@@ -671,7 +673,7 @@ final class DokumenLanjutan
             $hasil[] = [
                 'nama'      => PenyajiStat::namaGelar($r['glr_awal'], (string) $r['nama'], $r['glr_akhir']),
                 'nip'       => (string) $r['nip'],
-                'tgl_lahir' => PenyajiStat::tanggalPengguna($tgl),
+                'tgl_lahir' => self::tanggal($tgl),
                 // [K] LD:497-500: umur pada hari ini (`DateTime::diff`).
                 'usia_th' => (string) $kini->diff(KalenderStat::parse($tgl))->y,
                 'satker'  => self::teks($r['satker'] ?? null),
@@ -690,6 +692,12 @@ final class DokumenLanjutan
     // ------------------------------------------------------------------
     // Bersama
     // ------------------------------------------------------------------
+
+    /** Tanggal tabel berbulan Indonesia (CR-358, U-11); `PenyajiStat` tetap berformat legacy untuk API stat. */
+    private static function tanggal(?string $ymd): string
+    {
+        return KalenderStat::valid($ymd) ? TanggalBisnis::formatSingkat((string) $ymd) : '';
+    }
 
     /**
      * Pegawai aktif + snapshot jabatan (LEFT) pada lingkup, pencarian nama/NIP, dan `PegawaiScope` (F7-22).

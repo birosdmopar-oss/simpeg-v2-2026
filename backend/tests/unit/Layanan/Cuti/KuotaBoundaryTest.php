@@ -252,7 +252,7 @@ final class KuotaBoundaryTest extends CIUnitTestCase
 
         $this->assertFalse($hasil->valid);
         $this->assertSame(KuotaCuti::KODE_SALDO_TIDAK_TERDAFTAR, $hasil->kode);
-        $this->assertStringStartsWith('Saldo cuti anda tidak terdaftar didalam sistem.', (string) $hasil->pesan);
+        $this->assertStringStartsWith('Saldo cuti anda tidak terdaftar di dalam sistem.', (string) $hasil->pesan);
     }
 
     public function testK21JenisSelainTahunanTidakMemotongKuota(): void

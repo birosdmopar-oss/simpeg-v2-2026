@@ -6,7 +6,8 @@
 /** Nada badge dari server (`nada_status`) — sama dengan `UiBadge`. */
 export type NadaStatus = 'neutral' | 'primary' | 'success' | 'warning' | 'danger' | 'info' | 'secondary'
 
-export type StateTahap = 'done' | 'current' | 'todo'
+/** `rejected` (CR-255) = tahap yang menolak pengajuan; dikirim server, ditampilkan merah oleh Stepper chip. */
+export type StateTahap = 'done' | 'current' | 'todo' | 'rejected'
 
 /** Satu langkah stepper dari `tahap[]`. */
 export interface TahapLayanan {
@@ -16,6 +17,8 @@ export interface TahapLayanan {
   nama_petugas: string | null
   /** CR-251 (aditif): waktu tahap dari server (`TampilanStudi::tahap`), caption Stepper chip; null bila tidak dikirim. */
   waktu?: string | null
+  /** CR-397 (P-W): tahap yang menangguhkan (`state` tetap `done`) ditampilkan kuning. */
+  nada?: 'warning'
 }
 
 /** `aksi {}` per baris: kunci → boleh/tidak (server; FE hanya menyembunyikan/menonaktifkan item ⋮). */
@@ -33,7 +36,8 @@ export interface TampilanStatus {
 export type AksiProsesCuti = 'setujui' | 'tolak' | 'tangguhkan'
 
 /** Mode daftar cuti (`GET cuti?mode=`). */
-export type ModeCuti = 'saya' | 'persetujuan' | 'admin'
+/** CR-305: `monitoring` = tab Monitoring gabungan; `persetujuan`/`admin` tetap ada di API (hitungan antrean, kompatibilitas). */
+export type ModeCuti = 'saya' | 'persetujuan' | 'admin' | 'monitoring'
 
 /** Satu langkah keputusan approver pada detail (`riwayat_approval`). */
 export interface RiwayatApprovalCuti {
@@ -52,6 +56,8 @@ export interface SuratCuti {
   jenis: 'belum_tte' | 'tte'
   display_name: string | null
   created_at: string | null
+  /** CR-253 K-3 (a): ekstensi berkas surat dari `document_attachment` (mis. "pdf"); null bila tidak dikirim. */
+  file_ext: string | null
 }
 
 export interface KetuaTimCuti {
@@ -111,6 +117,8 @@ export interface CutiListQuery {
   per_page: number
   status?: string
   search?: string
+  /** CR-305: `true` = hanya antrean persetujuan pemanggil (chip "Perlu tindakan saya", mode `monitoring`). */
+  tindakan?: boolean
 }
 
 /** Body `POST cuti/{id}/process`. */
@@ -147,6 +155,17 @@ export interface SaldoCutiOpsi {
   saldo_tahun_depan: number
 }
 
+/** CR-304 — kartu data pegawai di form cuti (`GET cuti/opsi`); masa kerja = nilai aturan cuti (CR-303). */
+export interface PegawaiCutiOpsi {
+  nip: string
+  nama: string
+  jabatan: string | null
+  pangkat: string | null
+  golongan: string | null
+  satker: string | null
+  masa_kerja: { tahun: number; bulan: number }
+}
+
 export interface CutiOpsi {
   jenis_cuti: JenisCutiOpsi[]
   atasan_langsung: PejabatCuti | null
@@ -155,8 +174,13 @@ export interface CutiOpsi {
   eselon_i: boolean
   saldo: SaldoCutiOpsi | null
   tgl_akhir_maks: string | null
-  ketua_tim: KetuaTimCuti[]
   can_create: boolean
+  /** CR-362: alasan tidak bisa mengajukan (mis. PTT); null = pesan umum. */
+  pesan_tidak_bisa?: string | null
+  /** CR-391: belum ada pejabat penyetuju; berisi siapa yang harus dihubungi. */
+  pesan_tanpa_pejabat?: string | null
+  /** CR-304: null untuk role yang tidak dapat mengajukan. */
+  pegawai: PegawaiCutiOpsi | null
 }
 
 /** Panel kuota `POST cuti/hitung-lama` (hanya jenis 1) — semua angka dari server, FE tidak menghitung. */
@@ -240,6 +264,8 @@ export interface PmkItem extends TampilanStatus {
   status: number
   reason_note: string | null
   berkas: Record<KolomBerkasPmk, boolean>
+  /** CR-253 K-3 (a): ekstensi berkas per kolom (mis. "pdf") dari server; null bila berkas tidak ada / tanpa ekstensi. */
+  format_berkas: Record<KolomBerkasPmk, string | null>
   /** Server: aksi proses yang boleh pada status sekarang (kosong bila bukan PIC atau status final). */
   aksi_tersedia: AksiProsesPmk[]
   created_at: string | null
@@ -265,6 +291,8 @@ export interface ArsipPmk {
 export interface RiwayatPmkItem {
   id: number
   nip: string
+  /** Nama pegawai dari server (CR-389); null bila pegawai tak ditemukan. */
+  nama?: string | null
   no_sk: string
   tgl_sk: string
   instansi: string | null

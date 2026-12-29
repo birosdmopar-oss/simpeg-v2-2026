@@ -30,8 +30,10 @@ import { simpanBerkas } from '@/features/kepegawaian/services/berkasUnduhan'
 import router from '@/router'
 import { rowMenuActions, selectRowAction } from '@/shared/components/__tests__/rowActionsMenu.helpers'
 import { buildNav } from '@/shared/layouts/nav.config'
+import { useToast } from '@/shared/ui'
 
 import MasterChatbotView from '../views/admin/MasterChatbotView.vue'
+import QnaFormDialog from '../components/admin/QnaFormDialog.vue'
 import QnaChatbotView from '../views/admin/QnaChatbotView.vue'
 import RiwayatChatbotView from '../views/admin/RiwayatChatbotView.vue'
 import StatistikChatbotView from '../views/admin/StatistikChatbotView.vue'
@@ -77,6 +79,7 @@ async function pasang<C>(komponen: C, props: Record<string, unknown> = {}): Prom
 }
 
 beforeEach(() => {
+  useToast().clear()
   setActivePinia(createPinia())
   useAuthStore().user = { username: 'admin.uji', user_level: Role.SUPER_ADMIN } as User
   document.body.innerHTML = ''
@@ -122,11 +125,11 @@ describe('Chatbot Manager — Kategori', () => {
 
     await selectRowAction(w, 'chatbot-kategori-actions-4', 'delete')
     expect(svc.kategori.hapus).not.toHaveBeenCalled()
-    const konfirmasi = [...document.querySelectorAll('[role="alertdialog"] button')].find((b) => b.textContent?.trim() === 'Hapus') as HTMLButtonElement
+    const konfirmasi = [...document.querySelectorAll('[role="alertdialog"] button')].find((b) => b.textContent?.trim() === 'Ya, Hapus') as HTMLButtonElement
     konfirmasi.click()
     await flushPromises()
     expect(svc.kategori.hapus).toHaveBeenCalledWith(4)
-    expect(w.text()).toContain('Kategori berhasil dihapus.')
+    expect(useToast().items.value.map((t) => t.message)).toContain('Kategori berhasil dihapus.')
   })
 
   it('form: judul wajib; galat 422 per kolom dari server ditampilkan', async () => {
@@ -200,7 +203,7 @@ describe('Chatbot Manager — QnA', () => {
       pertanyaan: 'Berapa jatah cuti tahunan?',
       jawaban: '<p>Dua belas hari</p>',
     })
-    expect(w.text()).toContain('QnA berhasil diperbarui.')
+    expect(useToast().items.value.map((t) => t.message)).toContain('QnA berhasil diperbarui.')
   })
 
   it('form ubah QnA berkategori Dihapus: penanda + galat 422 BE ditampilkan', async () => {
@@ -262,7 +265,7 @@ describe('Chatbot Manager — QnA', () => {
     await flushPromises()
     expect(document.querySelector('[data-testid="impor-ditambah"]')?.textContent).toBe('5')
     expect(document.querySelector('[data-testid="impor-daftar-dilewati"]')?.textContent).toContain('Baris 7')
-    expect(w.text()).toContain('Data QnA beserta Kategori dan Tag berhasil diimpor!')
+    expect(useToast().items.value.map((t) => t.message)).toContain('Data QnA beserta Kategori dan Tag berhasil diimpor!')
   })
 
   it('CR-134 T-03: galat dan ringkasan unggahan lama hilang saat berkas berganti atau ditolak sisi klien', async () => {
@@ -359,7 +362,7 @@ function tunda<T>() {
 }
 
 const klikKonfirmasi = (): void => {
-  ;([...document.querySelectorAll('[role="alertdialog"] button')].find((b) => b.textContent?.trim() === 'Hapus') as HTMLButtonElement).click()
+  ;([...document.querySelectorAll('[role="alertdialog"] button')].find((b) => b.textContent?.trim() === 'Ya, Hapus') as HTMLButtonElement).click()
 }
 
 describe('Chatbot Manager — Riwayat: Atur ulang tanggal tidak sah (CR-212 R2 N1)', () => {
@@ -410,7 +413,7 @@ describe('Chatbot Manager — review CR (M-1..M-3, M-9, M-11)', () => {
     await selectRowAction(w, 'chatbot-qna-actions-12', 'edit')
     await flushPromises()
     expect(document.querySelector('[data-testid="chatbot-qna-opsi-galat"]')?.textContent).toContain('Server galat.')
-    const simpan = document.querySelector('[data-testid="chatbot-qna-form"] button[type="submit"]') as HTMLButtonElement
+    const simpan = document.querySelector('[data-testid="chatbot-qna-dialog"] button[type="submit"]') as HTMLButtonElement
     expect(simpan.disabled).toBe(true)
     expect(document.querySelector('[data-testid="chatbot-qna-tag-4"]')).not.toBeNull()
 
@@ -584,6 +587,102 @@ describe('Chatbot Manager — route & menu', () => {
     const item = buildNav(Role.SUPER_ADMIN, 8)
       .flatMap((g) => g.items)
       .find((i) => i.key === 'chatbot-manager')
-    expect(item?.children?.map((c) => c.label)).toEqual(['Kategori', 'Tag', 'QnA', 'Statistik', 'Riwayat'])
+    expect(item?.children?.map((c) => c.label)).toEqual(['Kategori', 'Tag', 'Tanya Jawab', 'Statistik', 'Riwayat'])
+  })
+})
+
+describe('Chatbot Manager — kosong tidak tampil sebelum data dimuat (CR-267)', () => {
+  const kasus = [
+    { nama: 'Kategori', komponen: MasterChatbotView, props: { jenis: 'kategori' }, list: () => svc.kategori.list, teks: 'Belum ada kategori yang cocok.' },
+    { nama: 'Tag', komponen: MasterChatbotView, props: { jenis: 'tag' }, list: () => svc.tag.list, teks: 'Belum ada tag yang cocok.' },
+    { nama: 'QnA', komponen: QnaChatbotView, props: {}, list: () => svc.qna.list, teks: 'Belum ada QnA yang cocok.' },
+    { nama: 'Riwayat', komponen: RiwayatChatbotView, props: {}, list: () => svc.stat.riwayat, teks: 'Belum ada riwayat chat.' },
+  ] as const
+
+  for (const k of kasus) {
+    it(`${k.nama}: render pertama & selama daftar tertunda tanpa teks kosong; sesudah respons kosong tampil (CR-267)`, async () => {
+      let selesai!: (v: unknown) => void
+      k.list().mockReturnValue(new Promise((r) => (selesai = r)))
+      wrapper = mount(k.komponen as never, { props: k.props, attachTo: document.body } as never)
+      expect(wrapper.text()).not.toContain(k.teks)
+      await flushPromises()
+      expect(k.list()).toHaveBeenCalled()
+      expect(wrapper.text()).not.toContain(k.teks)
+
+      selesai(daftar([]))
+      await flushPromises()
+      expect(wrapper.text()).toContain(k.teks)
+    })
+
+    it(`${k.nama}: galat muat tanpa teks kosong (CR-267)`, async () => {
+      k.list().mockRejectedValue(apiError(500, 'Server galat.'))
+      const w = await pasang(k.komponen, k.props)
+      expect(w.text()).not.toContain(k.teks)
+    })
+
+    it(`${k.nama}: galat muat → pesan BE di area tabel + "Coba lagi" memuat ulang (CR-371)`, async () => {
+      k.list().mockReset().mockRejectedValueOnce(apiError(500, 'Server galat.')).mockResolvedValue(daftar([]))
+      const w = await pasang(k.komponen, k.props)
+      const kunci = `chatbot-${k.nama.toLowerCase()}`
+      expect(w.get(`[data-testid="${kunci}-galat"]`).text()).toContain('Server galat.')
+      expect(w.text().split('Server galat.')).toHaveLength(2)
+      await w.get(`[data-testid="${kunci}-coba-lagi"]`).trigger('click')
+      await flushPromises()
+      expect(w.find(`[data-testid="${kunci}-galat"]`).exists()).toBe(false)
+      expect(w.text()).toContain(k.teks)
+    })
+  }
+})
+
+describe('Chatbot Manager — temuan review kode (CR-377, CR-378)', () => {
+  const simpan = () => document.querySelector('[data-testid="chatbot-qna-dialog"] button[type="submit"]') as HTMLButtonElement
+
+  it('O-56: detail QnA gagal dimuat → Simpan ditahan, tidak ada yang terkirim', async () => {
+    svc.qna.detail.mockRejectedValue(apiError(500, 'Server galat.'))
+    const w = await pasang(QnaChatbotView)
+    await selectRowAction(w, 'chatbot-qna-actions-12', 'edit')
+    await flushPromises()
+    const form = document.querySelector('[data-testid="chatbot-qna-form"]') as HTMLFormElement
+    expect(form.textContent).toContain('Server galat. Simpan ditahan.')
+    expect(simpan().disabled).toBe(true)
+    form.dispatchEvent(new Event('submit'))
+    await flushPromises()
+    expect(svc.qna.simpan).not.toHaveBeenCalled()
+  })
+
+  it('O-61: detail QnA pertama yang gagal terlambat tidak mengganggu QnA kedua', async () => {
+    let tolak: (e: unknown) => void = () => {}
+    svc.qna.detail.mockReturnValueOnce(new Promise((_, t) => (tolak = t))).mockResolvedValueOnce({ ...qna[1]!, jawaban: '<p>Kedua</p>' })
+    const props = { open: true, row: qna[0]!, opsi: { kategori: [], tag: [] }, opsiSiap: true, opsiGalat: '', opsiMemuat: false }
+    const w = await pasang(QnaFormDialog, props)
+    await w.setProps({ row: qna[1]! })
+    await flushPromises()
+    tolak(apiError(500, 'Galat QnA pertama.'))
+    await flushPromises()
+    const form = document.querySelector('[data-testid="chatbot-qna-form"]')!
+    expect(form.textContent).not.toContain('Galat QnA pertama.')
+    expect((document.querySelector('textarea[name="jawaban"], textarea.font-mono') as HTMLTextAreaElement).value).toBe('<p>Kedua</p>')
+    expect(simpan().disabled).toBe(false)
+  })
+
+  it('O-62: Unduh template sesudah daftar gagal dimuat → "Coba lagi" tetap ada', async () => {
+    svc.qna.list.mockRejectedValue(apiError(500, 'Server galat.'))
+    const w = await pasang(QnaChatbotView)
+    await w.get('[data-testid="chatbot-qna-template"]').trigger('click')
+    await flushPromises()
+    expect(w.find('[data-testid="chatbot-qna-coba-lagi"]').exists()).toBe(true)
+  })
+
+  it('O-58: baris terakhir halaman 2 dihapus → mundur ke halaman 1', async () => {
+    svc.tag.list.mockResolvedValueOnce(daftar(tags, 21)).mockResolvedValueOnce(daftar(tags, 21)).mockResolvedValueOnce(daftar([], 20)).mockResolvedValue(daftar(tags, 20))
+    svc.tag.hapus.mockResolvedValue(undefined)
+    const w = await pasang(MasterChatbotView, { jenis: 'tag' })
+    w.getComponent({ name: 'UiPagination' }).vm.$emit('update:page', 2)
+    await flushPromises()
+    await selectRowAction(w, 'chatbot-tag-actions-6', 'delete')
+    ;([...document.querySelectorAll('[role="alertdialog"] button')].find((b) => b.textContent?.trim() === 'Ya, Hapus') as HTMLButtonElement).click()
+    await flushPromises()
+    expect(svc.tag.list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }))
+    expect(w.find('[data-testid="chatbot-tag-row-6"]').exists()).toBe(true)
   })
 })

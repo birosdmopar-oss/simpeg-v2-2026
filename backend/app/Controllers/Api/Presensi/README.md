@@ -208,6 +208,7 @@ Route di `Config/RoutesPresensiLaporan.php`, `RekapController` → `Laporan\Reka
 | `GET api/v1/presensi/uang-makan/rekap?bulan=&unit_satker=&jenis_pegawai[]=&page=&per_page=` | 1, 3 | `items[] {nip, tgl_absen}` satu per hari dibayar (aturan slip, F5B-2), tanpa nominal (F5B-20) |
 | `GET api/v1/presensi/uang-makan/rekap/xlsx?…` | 1, 3 | XLSX dua kolom `NIP \| TGL_ABSEN` (`rekap_uang_makan_<lingkup>_<YYYY-MM>.xlsx`) |
 | `GET api/v1/presensi/uang-makan/rekap-il[/xlsx]?bulan=` | 1 | Varian Instansi Lain (`jenis_jabatan = 2`), tanpa lingkup & jenis pegawai (F5B-6) |
+| CR-307 (aditif, keempat endpoint di atas) | 1, 3 / 1 | `search` (nama/NIP, ≤ 100 karakter; menyaring populasi sebelum hari dihitung) dan `tampilan` = `harian` (bawaan; `items[] {nip, nama, tgl_absen}`) \| `pegawai` (`items[] {nip, nama, satker, jumlah_hari}`, hanya pegawai ber-hari dibayar ≥ 1, urut nama lalu NIP, paging per pegawai); nilai lain → 422. Respons + `tampilan`. XLSX `harian` tetap `NIP \| TGL_ABSEN`; XLSX `pegawai` = `NIP \| NAMA \| SATUAN KERJA \| JUMLAH HARI` (`rekap_uang_makan_per_pegawai_<lingkup\|il>_<YYYY-MM>.xlsx`). Perhitungan hari dibayar tidak berubah |
 
 - Parameter: `bulan` wajib `YYYY-MM`, tidak melewati bulan berjalan (422 `errors.bulan`); `unit_satker` = `0` (bawaan) /
   `<id_unit>` / `sat_<id_satker>`, harus ada & aktif (422 `errors.unit_satker`); `jenis_pegawai[]` id master (bawaan `[1]`,
@@ -236,3 +237,20 @@ Dieksekusi tim infra saat cutover; tanpa nama host/IP di repo.
 - **Di belakang reverse proxy / load balancer:** isi `Config\App::$proxyIPs` (lewat `.env`) dengan alamat proxy
   agar IP klien dibaca dari header proxy; tanpa itu throttle verifikasi publik (30/60 dtk per IP) menghitung semua
   permintaan sebagai satu IP proxy.
+
+## CR-394 — tab Pegawai / Instansi Lain memakai posisi pada periode rekap (penyimpangan dari legacy)
+
+Berlaku untuk Rekap Tukin dan Rekap Uang Makan (layar dan Excel); Rekap Kehadiran tidak berubah.
+
+- Legacy menentukan pegawai Instansi Lain dari `pegawai_mutasi_jabatan` (jabatan saat ini), sehingga rekap bulan lampau ikut
+  berubah ketika pegawai pindah. Sejak CR-394 (disetujui Horii 25-12-2026) penentunya **posisi pada awal periode rekap**:
+  baris `riwayat_mutasi_jabatan` `status = 1` terbaru dengan `tmtsk ≤` awal periode (semua jenis jabatan; seri → id terbesar).
+  Berjenis 2 → tab Instansi Lain; selain itu → tab Pegawai. Tiap pegawai muncul tepat satu kali.
+- Pindah di tengah periode berlaku mulai periode berikutnya: pindah ke Instansi Lain di tengah periode → periode itu masih di
+  tab Pegawai (satker lama); kembali dari Instansi Lain di tengah periode → periode itu masih di tab Instansi Lain.
+- Pegawai tanpa riwayat jabatan sampai awal periode (termasuk tanpa riwayat sama sekali, walau jabatan saat ini Instansi
+  Lain) masuk tab Pegawai, jadi tidak hilang dari kedua tab. Tanpa jabatan → hanya tampil di lingkup kementerian (seperti
+  sebelumnya).
+- Syarat lain tetap: tab Instansi Lain hanya pegawai yang dibuat ≤ awal periode, tanpa saringan jenis pegawai dan lingkup;
+  lingkup Admin Satker di tab Pegawai memakai jabatan DH terbaru ≤ akhir periode.
+- Kode: `App\Libraries\Presensi\Laporan\PopulasiRekap` (`sqlNipIl`); test `PopulasiRekapPosisiPeriodeTest`.

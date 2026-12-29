@@ -117,6 +117,9 @@ final class EksporRekapXlsx
 
         $sheet->getStyle([1, 7, $akhir, 8])->getFont()->setBold(true);
         $r = 8;
+        // CR-321: warna hari non-kerja diterapkan per rentang vertikal berurutan (kolom tanggal × baris berturut-turut dengan
+        // warna sama), bukan per sel — warna tiap sel tetap sama persis, objek gaya jauh lebih sedikit. [kolom => [warna, baris awal]]
+        $rentang = [];
 
         foreach ($baris as $b) {
             $r++;
@@ -129,9 +132,19 @@ final class EksporRekapXlsx
             foreach ($tanggal as $i => $t) {
                 $kode = $b['harian'][$t] ?? null;
 
-                if ($kode === KlasifikasiKehadiran::WEEKEND || $kode === KlasifikasiKehadiran::LIBUR) {
-                    $warna = $kode === KlasifikasiKehadiran::WEEKEND ? self::WARNA_WEEKEND : self::WARNA_LIBUR;
-                    $sheet->getStyle([6 + $i, $r])->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB($warna);
+                $warna = match ($kode) {
+                    KlasifikasiKehadiran::WEEKEND => self::WARNA_WEEKEND,
+                    KlasifikasiKehadiran::LIBUR   => self::WARNA_LIBUR,
+                    default                       => null,
+                };
+
+                if (isset($rentang[$i]) && $rentang[$i][0] !== $warna) {
+                    self::warnai($sheet, 6 + $i, $rentang[$i][1], $r - 1, $rentang[$i][0]);
+                    unset($rentang[$i]);
+                }
+
+                if ($warna !== null) {
+                    $rentang[$i] ??= [$warna, $r];
 
                     continue;
                 }
@@ -140,6 +153,10 @@ final class EksporRekapXlsx
                     self::teks($sheet, 6 + $i, $r, $kode);
                 }
             }
+        }
+
+        foreach ($rentang as $i => [$warna, $awal]) {
+            self::warnai($sheet, 6 + $i, $awal, $r, $warna);
         }
 
         $sheet->getPageSetup()->setOrientation(PageSetup::ORIENTATION_LANDSCAPE)->setPaperSize(PageSetup::PAPERSIZE_A4)->setFitToWidth(1)->setFitToHeight(0);
@@ -160,6 +177,12 @@ final class EksporRekapXlsx
         PenataLembar::terapkan($sheet, 7, 8, $akhir, 3, false, false);
 
         return self::tulis($buku);
+    }
+
+    /** Isi solid `$warna` pada kolom `$kolom` baris `$awal`..`$akhir` (CR-321). */
+    private static function warnai(Worksheet $sheet, int $kolom, int $awal, int $akhir, string $warna): void
+    {
+        $sheet->getStyle([$kolom, $awal, $kolom, $akhir])->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB($warna);
     }
 
     private static function teks(Worksheet $sheet, int $kolom, int $baris, string $nilai): void

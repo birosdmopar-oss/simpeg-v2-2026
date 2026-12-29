@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Libraries\Presensi\Laporan;
 
+use App\Exceptions\ApiException;
 use App\Libraries\Presensi\Rekap\PenyesuaianTukin;
 use App\Libraries\Presensi\Tukin\DataPegawaiTukin;
 use App\Libraries\Presensi\Tukin\HasilTukin;
@@ -39,9 +40,16 @@ final class KalkulasiLaporanTukin
         $this->data = $data;
     }
 
+    /**
+     * Periode BKN ganda/salah format → 422 ber-`code` (CR-363), bukan galat 500.
+     */
     public function periode(int $tahun, int $bulan): PeriodeTukin
     {
-        return $this->data()->periode($tahun, $bulan);
+        try {
+            return $this->data()->periode($tahun, $bulan);
+        } catch (GalatDataTukin $e) {
+            throw self::sebagaiApi($e);
+        }
     }
 
     /**
@@ -55,7 +63,13 @@ final class KalkulasiLaporanTukin
      */
     public function hitung(array $nip, int $tahun, int $bulan, string $hariIni, bool $il = false): array
     {
-        $argumen = $this->data()->siapkanBanyak($nip, $tahun, $bulan, $hariIni, tanpaPegawaiBaru: $il);
+        try {
+            $argumen = $this->data()->siapkanBanyak($nip, $tahun, $bulan, $hariIni, tanpaPegawaiBaru: $il);
+        } catch (GalatDataTukin $e) {
+            // Galat yang berlaku untuk semua pegawai, mis. periode BKN bulan ini atau bulan sebelumnya.
+            throw self::sebagaiApi($e);
+        }
+
         $periode = $this->periode($tahun, $bulan);
         $bulanTk = sprintf('%04d-%02d-01', $tahun, $bulan);
         $hasil   = [];
@@ -138,6 +152,13 @@ final class KalkulasiLaporanTukin
     public static function persen(int $bp): string
     {
         return ($bp < 0 ? '-' : '') . intdiv(abs($bp), 100) . '.' . str_pad((string) (abs($bp) % 100), 2, '0', STR_PAD_LEFT);
+    }
+
+    private static function sebagaiApi(GalatDataTukin $e): ApiException
+    {
+        $galat = self::galat($e);
+
+        return new ApiException($galat['message'], 422, null, $galat['code']);
     }
 
     /**

@@ -75,6 +75,7 @@ $routes->group('api/v1', ['namespace' => 'App\Controllers\Api\Konten', 'filter' 
     $routes->post('konten/berita', 'BeritaController::create', $kelolaBerita);
     $routes->get('konten/berita/(:num)', 'BeritaController::show/$1', $semua);
     $routes->get('konten/berita/(:num)/lampiran', 'BeritaController::lampiran/$1', $semua);
+    $routes->get('konten/berita/(:num)/gambar', 'BeritaController::gambar/$1', $semua);
     // Ubah dengan lampiran = multipart (PHP tidak mengurai multipart pada PUT) → POST ke id; PUT JSON tetap untuk tanpa berkas.
     $routes->post('konten/berita/(:num)', 'BeritaController::update/$1', $kelolaBerita);
     $routes->put('konten/berita/(:num)', 'BeritaController::update/$1', $kelolaBerita);

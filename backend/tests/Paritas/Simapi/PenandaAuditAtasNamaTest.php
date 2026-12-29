@@ -35,8 +35,8 @@ final class PenandaAuditAtasNamaTest extends DatabaseTestCase
 
         $id  = (int) $this->cutiService()->tambah($p['auth'], $this->isianCuti($al['nip'], $pyb['nip']), null)['id_riwayat_cuti'];
         $svc = $this->approvalService();
+        // CR-297: keputusan atas nama Super Admin di tahap AL langsung final (tanpa tahap PyB).
         $svc->process($admin['auth'], $id, ['aksi' => 'setujui', 'atas_nama' => true, 'reason_note' => 'AL tak terjangkau']);
-        $svc->process($admin['auth'], $id, ['aksi' => 'setujui', 'atas_nama' => true, 'reason_note' => 'PyB tak terjangkau']);
 
         $cuti = (array) $this->cutiService()->ambil($id);
         $this->assertSame(1, (int) $cuti['status']);
@@ -46,7 +46,7 @@ final class PenandaAuditAtasNamaTest extends DatabaseTestCase
 
         $entri = $this->db->table('audit_logs')->where(['entity' => 'riwayat_cuti', 'entity_id' => (string) $id])
             ->like('after_json', CutiApprovalService::JENIS_AUDIT_ATAS_NAMA)->countAllResults();
-        $this->assertSame(2, $entri, 'satu entri per langkah atas nama (AL + PyB)');
+        $this->assertSame(1, $entri, 'satu entri: keputusan atas nama langsung final (CR-297)');
 
         // Simulasi purge: hapus entri audit atas nama cuti ini.
         $this->db->table('audit_logs')->where(['entity' => 'riwayat_cuti', 'entity_id' => (string) $id])

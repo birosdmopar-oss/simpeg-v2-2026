@@ -53,6 +53,8 @@ export interface User {
   user_level: RoleCode
   id_unit: string | null
   id_satker: string | null
+  /** CR-390: nama satker akun (login, auth/me, dan daftar akun); kosong bila tidak dikirim atau satkernya tidak ada. */
+  nama_satker?: string | null
   status: '0' | '1'
   last_login_at: string | null
   created_at: string | null
@@ -78,6 +80,7 @@ export interface LoginPayload {
 }
 
 export interface LoginResponse {
+  batas_unggah_mb?: number
   user: User
   access_token: string
   access_expires_at: number
@@ -85,6 +88,7 @@ export interface LoginResponse {
 }
 
 export interface MeResponse {
+  batas_unggah_mb?: number
   user: User
   claims: SessionClaims
 }

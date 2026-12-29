@@ -95,12 +95,13 @@ final class PresensiOnlineService
     {
         $nip    = $this->nipPegawai($auth);
         $db     = $this->koneksi();
-        $zonasi = (new ZonaSatker($db))->zonasi($nip);
+        $kts    = (new ZonaSatker($db))->konteks($nip);
+        $zonasi = $kts['zonasi'];
         $lokal  = ZonaSatker::waktuLokal(($this->jam)(), $zonasi);
         $tgl    = $lokal->format('Y-m-d');
         $jam    = $lokal->format('H:i:s');
         $row    = $this->baris($db, $nip, $tgl);
-        $aturan = (new ResolverLokasiPresensi($db))->untuk($nip, $lokal);
+        $aturan = (new ResolverLokasiPresensi($db))->untukPegawai($kts['pegawai'], $lokal);
 
         return [
             'tanggal_lokal' => $tgl,
@@ -135,8 +136,9 @@ final class PresensiOnlineService
     {
         $nip                      = $this->nipPegawai($auth);
         $db                       = $this->koneksi();
-        $lokal                    = ZonaSatker::waktuLokal(($this->jam)(), (new ZonaSatker($db))->zonasi($nip));
-        [$wajib, $posisi, $hasil] = $this->nilaiLokasi($db, $nip, $lokal, $body);
+        $kts                      = (new ZonaSatker($db))->konteks($nip);
+        $lokal                    = ZonaSatker::waktuLokal(($this->jam)(), $kts['zonasi']);
+        [$wajib, $posisi, $hasil] = $this->nilaiLokasi($db, $kts['pegawai'], $lokal, $body);
 
         return [
             'wajib_geofence'  => $wajib,
@@ -215,7 +217,8 @@ final class PresensiOnlineService
     {
         $nip   = $this->nipPegawai($auth);
         $db    = $this->koneksi();
-        $lokal = ZonaSatker::waktuLokal(($this->jam)(), (new ZonaSatker($db))->zonasi($nip));
+        $kts   = (new ZonaSatker($db))->konteks($nip);
+        $lokal = ZonaSatker::waktuLokal(($this->jam)(), $kts['zonasi']);
         $tgl   = $lokal->format('Y-m-d');
         $jam   = $lokal->format('H:i:s');
 
@@ -232,7 +235,7 @@ final class PresensiOnlineService
             $this->tolakBilaSudahMasuk($this->baris($db, $nip, $tgl), $tgl);
         }
 
-        [$wajib, $posisi, $hasil] = $this->nilaiLokasi($db, $nip, $lokal, $body);
+        [$wajib, $posisi, $hasil] = $this->nilaiLokasi($db, $kts['pegawai'], $lokal, $body);
 
         if ($wajib && ($hasil === null || ! $hasil->dalamRadius())) {
             $t = $hasil?->terdekat;
@@ -438,13 +441,14 @@ final class PresensiOnlineService
     /**
      * Penilaian lokasi bersama rekam & cek-lokasi: [wajib geofence, posisi tersimpan, hasil penilaian].
      *
-     * @param array<string, mixed> $body
+     * @param array<string, mixed>|null $pegawai data pegawai resolver dari {@see ZonaSatker::konteks()} (CR-321)
+     * @param array<string, mixed>      $body
      *
      * @return array{0: bool, 1: Koordinat|null, 2: HasilGeofence|null}
      */
-    private function nilaiLokasi(BaseConnection $db, string $nip, DateTimeInterface $lokal, array $body): array
+    private function nilaiLokasi(BaseConnection $db, ?array $pegawai, DateTimeInterface $lokal, array $body): array
     {
-        $aturan  = (new ResolverLokasiPresensi($db))->untuk($nip, $lokal);
+        $aturan  = (new ResolverLokasiPresensi($db))->untukPegawai($pegawai, $lokal);
         $dikirim = ($body['latitude'] ?? null) !== null || ($body['longitude'] ?? null) !== null;
         $posisi  = $dikirim ? Koordinat::dariInput($body['latitude'] ?? null, $body['longitude'] ?? null) : null;
 

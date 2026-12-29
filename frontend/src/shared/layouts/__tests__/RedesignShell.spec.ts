@@ -54,16 +54,28 @@ beforeEach(() => {
   vi.mocked(authService.logout).mockClear()
 })
 
+describe('RedesignShell — ruang ikon Vanya (CR-373)', () => {
+  it.each([
+    ['Pegawai', Role.PEGAWAI, true],
+    ['Super Admin', Role.SUPER_ADMIN, false],
+  ])('%s: ruang bawah hanya disediakan bila widget dimuat', async (_nama, role, ada) => {
+    const { wrapper } = await mountShell(role)
+    expect(wrapper.get('[data-testid="app-shell"]').classes().includes('ada-vanya')).toBe(ada)
+    expect(wrapper.get('#main-content').classes().includes('pb-16')).toBe(ada)
+  })
+})
+
 describe('RedesignShell — menu', () => {
   it('Super Admin melihat menu Fase 3 + menu main dan slot konten dirender di <main>', async () => {
     const { wrapper } = await mountShell(Role.SUPER_ADMIN)
     const links = wrapper.get('[data-testid="nav-main"]').findAll('a').map((a) => a.text())
 
+    // CR-302: Plt/Plh kini anak grup "Petugas" (tombol grup, bukan <a>); Verifikasi LKH disembunyikan dari sidebar.
     // CR-135 (ACTIVE_PHASE 8): tautan langsung (item ber-anak = tombol grup, bukan <a>; sejak CR-240 "Notifikasi" ber-submenu) termasuk menu Fase 6–8.
     expect(links).toEqual([
-      'Beranda', 'Daftar Pegawai', 'Struktur Organisasi', 'Plt/Plh', 'Usulan Konket', 'Usulan Karpeg/Karis', 'Verifikasi LKH', 'Arsip',
+      'Beranda', 'Daftar Pegawai', 'Struktur Organisasi', 'Konfirmasi Ketidakhadiran', 'Usulan Karpeg/Karis', 'Arsip',
       'Portal Berita', 'Kamus Kepegawaian', 'Kelola Berita', 'Form Digital', 'Survei Layanan',
-      'Master Data', 'Angka Kredit JF', 'Web Config', 'Hari Libur', 'Manajemen Akun', 'Integrasi', 'Halo Simpeg', 'FAQ',
+      'Master Data', 'Angka Kredit JF', 'Konfigurasi Web', 'Hari Libur', 'Manajemen Akun', 'Integrasi', 'Halo Simpeg', 'FAQ',
     ])
     expect(wrapper.get('[data-testid="nav-web-config"]').attributes('href')).toBe('/web-config')
     expect(wrapper.get('main#main-content [data-testid="content"]').text()).toBe('isi halaman')
@@ -72,7 +84,7 @@ describe('RedesignShell — menu', () => {
   it('Pegawai melihat menu Fase 3 miliknya tanpa Daftar Pegawai', async () => {
     const { wrapper } = await mountShell(Role.PEGAWAI)
     expect(wrapper.get('[data-testid="nav-main"]').findAll('a').map((a) => a.text())).toEqual([
-      'Beranda', 'Arsip', 'Struktur Organisasi', 'Usulan Konket', 'Usulan Karpeg/Karis', 'Verifikasi LKH', 'Portal Berita', 'Kamus Kepegawaian', 'Halo Simpeg', 'FAQ',
+      'Beranda', 'Arsip', 'Struktur Organisasi', 'Konfirmasi Ketidakhadiran', 'Usulan Karpeg/Karis', 'Portal Berita', 'Kamus Kepegawaian', 'Halo Simpeg', 'FAQ',
     ])
     expect(wrapper.find('[data-testid="nav-pegawai"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="nav-struktur"]').attributes('href')).toBe('/struktur-organisasi')
@@ -172,11 +184,11 @@ describe('RedesignShell — sidebar & layout', () => {
     const toggle = wrapper.get('[data-testid="sidebar-collapse"]')
 
     expect(toggle.attributes('aria-expanded')).toBe('true')
-    expect(sidebar.classes()).toContain('lg:w-[19rem]')
+    expect(sidebar.classes()).toContain('lg:w-[17.5rem]')
 
     await toggle.trigger('click')
     expect(toggle.attributes('aria-expanded')).toBe('false')
-    expect(sidebar.classes()).toContain('lg:w-[6.5rem]')
+    expect(sidebar.classes()).toContain('lg:w-[5.375rem]')
     // Label tetap ada untuk pembaca layar.
     expect(wrapper.get('[data-testid="nav-master-data"] span').classes()).toContain('sr-only')
     expect(window.localStorage.getItem('simpeg.sidebar.collapsed')).toBe('1')
@@ -185,7 +197,7 @@ describe('RedesignShell — sidebar & layout', () => {
   it('status collapse tersimpan dibaca lagi saat dibuka ulang', async () => {
     window.localStorage.setItem('simpeg.sidebar.collapsed', '1')
     const { wrapper } = await mountShell(Role.SUPER_ADMIN)
-    expect(wrapper.get('[data-testid="app-sidebar"]').classes()).toContain('lg:w-[6.5rem]')
+    expect(wrapper.get('[data-testid="app-sidebar"]').classes()).toContain('lg:w-[5.375rem]')
   })
 
   it('mobile: sidebar tersembunyi (-translate-x-full), hamburger membuka drawer + overlay, overlay menutup', async () => {
@@ -290,7 +302,7 @@ describe('RedesignShell — sidebar: tombol ciut di tepi, dropdown profil, ciut 
     // absolut di luar tepi panel (dulu anak langsung <aside> dengan -right-3).
     expect(nav.element.contains(toggle.element)).toBe(false)
     expect(toggle.element.parentElement).toBe(wrapper.get('[data-testid="sidebar-header"]').element)
-    expect(toggle.classes()).toEqual(expect.arrayContaining(['rounded-full', 'h-8', 'w-8']))
+    expect(toggle.classes()).toEqual(expect.arrayContaining(['rounded-v5-md', 'h-[1.875rem]', 'w-[1.875rem]']))
     expect(toggle.classes()).not.toEqual(expect.arrayContaining(['absolute']))
     expect(nav.classes()).toContain('overflow-y-auto')
     // Di atas konten/navbar sticky tetapi di bawah dialog/dropdown (z-50).
@@ -298,13 +310,13 @@ describe('RedesignShell — sidebar: tombol ciut di tepi, dropdown profil, ciut 
 
     expect(toggle.attributes('aria-label')).toBe('Ciutkan menu')
     expect(toggle.attributes('aria-expanded')).toBe('true')
-    expect(sidebar.classes()).toContain('lg:w-[19rem]')
+    expect(sidebar.classes()).toContain('lg:w-[17.5rem]')
     expect(wrapper.get('[data-testid="nav-master-data"] span').classes()).not.toContain('sr-only')
 
     await toggle.trigger('click')
     expect(toggle.attributes('aria-label')).toBe('Perluas menu')
     expect(toggle.attributes('aria-expanded')).toBe('false')
-    expect(sidebar.classes()).toContain('lg:w-[6.5rem]')
+    expect(sidebar.classes()).toContain('lg:w-[5.375rem]')
     // Ciut: logo, avatar, dan ikon menu satu kolom terpusat; tombol tetap di luar kontainer gulir.
     expect(wrapper.get('[data-testid="user-menu"]').classes()).toContain('justify-center')
     expect(wrapper.get('[data-testid="nav-master-data"]').classes()).toEqual(expect.arrayContaining(['justify-center', 'gap-0']))
@@ -328,15 +340,16 @@ describe('RedesignShell — sidebar: tombol ciut di tepi, dropdown profil, ciut 
       expect(item).not.toBeNull()
       const cls = [...(item?.classList ?? [])]
       // Padding horizontal, radius, dan w-full sama dengan item navigasi.
-      for (const shared of ['w-full', 'px-3', 'py-2.5', 'rounded-v5-md']) {
+      for (const shared of ['w-full', 'px-3', 'rounded-v5-md']) {
         expect(cls, shared).toContain(shared)
         expect(navItem, shared).toContain(shared)
       }
     }
 
-    // Nama panjang: dipotong (truncate) dan nama lengkap lewat UiTooltip, bukan atribut title.
+    // Nama panjang: turun baris (CR-388, U-32; dulu dipotong) dan nama lengkap lewat UiTooltip, bukan atribut title.
     const name = wrapper.get('[data-testid="user-name"]')
-    expect(name.classes()).toContain('truncate')
+    expect(name.classes()).toContain('line-clamp-3')
+    expect(name.classes()).not.toContain('truncate')
     expect(name.attributes('title')).toBeUndefined()
     expect(name.attributes('data-tooltip')).toBe('Hadi Wibowo Susanto Kusumawardhani, S.Kom., M.M.')
   })
@@ -348,8 +361,8 @@ describe('RedesignShell — sidebar: tombol ciut di tepi, dropdown profil, ciut 
     const sidebar = wrapper.get('[data-testid="app-sidebar"]')
 
     // Mobile: mode penuh walau preferensi ciut = 1.
-    expect(sidebar.classes()).toContain('lg:w-[19rem]')
-    expect(sidebar.classes()).not.toContain('lg:w-[6.5rem]')
+    expect(sidebar.classes()).toContain('lg:w-[17.5rem]')
+    expect(sidebar.classes()).not.toContain('lg:w-[5.375rem]')
     expect(wrapper.find('[data-testid="sidebar-collapse"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="nav-master-data"] span').classes()).not.toContain('sr-only')
     expect(wrapper.get('[data-testid="nav-master-data"] span').text()).not.toBe('')
@@ -363,7 +376,7 @@ describe('RedesignShell — sidebar: tombol ciut di tepi, dropdown profil, ciut 
     // Kembali ke desktop: ciut aktif lagi sesuai preferensi, tombol ada kembali.
     viewport.set(true)
     await flushPromises()
-    expect(sidebar.classes()).toContain('lg:w-[6.5rem]')
+    expect(sidebar.classes()).toContain('lg:w-[5.375rem]')
     expect(wrapper.get('[data-testid="sidebar-collapse"]').attributes('aria-label')).toBe('Perluas menu')
     expect(wrapper.get('[data-testid="nav-master-data"] span').classes()).toContain('sr-only')
     expect(window.localStorage.getItem('simpeg.sidebar.collapsed')).toBe('1')
@@ -371,7 +384,7 @@ describe('RedesignShell — sidebar: tombol ciut di tepi, dropdown profil, ciut 
     // Pindah ke mobile lagi lalu kembali: preferensi tetap.
     viewport.set(false)
     await flushPromises()
-    expect(sidebar.classes()).toContain('lg:w-[19rem]')
+    expect(sidebar.classes()).toContain('lg:w-[17.5rem]')
     viewport.set(true)
     await flushPromises()
     expect(window.localStorage.getItem('simpeg.sidebar.collapsed')).toBe('1')

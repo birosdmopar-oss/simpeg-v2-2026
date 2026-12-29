@@ -8,9 +8,12 @@
  * Hak dari pemanggil (AGENTS.md §1.4): `izinUbah` (descriptor `can_edit`) menentukan aksi tampil (hidden bila tidak berhak);
  * `terkunciUbah`/`terkunciHapus` (keluarga Disetujui terkunci untuk role pengguna, salinan aturan Definisi) membuat aksi
  * tampil nonaktif. Server tetap menegakkan izin, lingkup, dan kunci baris (galatnya ditampilkan).
+ *
+ * CR-350 (Kelola Data V2, Figma `2986:*` / `2952:*`): kerangka disamakan dengan `UiFormDialog` V5 — latar blur, sudut V5,
+ * tombol × bulat abu. Isi, alur, dan teks tetap main.
  */
 import { FileSearch, Plus, X } from 'lucide-vue-next'
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'radix-vue'
+import { DialogClose, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from 'radix-vue'
 import { computed, ref, watch } from 'vue'
 
 import { isApiError } from '@/lib/axios'
@@ -28,6 +31,8 @@ import { anakService, LAMPIRAN_AKTE_ANAK } from './anak.service'
 import RiwayatFieldForm from './RiwayatFieldForm.vue'
 import { A, D, N, T, type LampiranDef } from './riwayat.config'
 import type { BerkasMap } from './riwayat.service'
+import UiDialogContent from '@/shared/ui/UiDialogContent.vue'
+import UiDialogRoot from '@/shared/ui/UiDialogRoot.vue'
 
 const props = defineProps<{
   open: boolean
@@ -51,7 +56,7 @@ const FIELDS = [
   D('tgl_lahir', 'Tanggal Lahir', { required: true }),
   A('keterangan', 'Keterangan', { max: 255 }),
 ]
-const AKTE: LampiranDef = { id_riwayat: LAMPIRAN_AKTE_ANAK, label: 'Akte Lahir', wajib: true, batas_mb: 5, ekstensi: ['jpg', 'jpeg', 'png', 'gif', 'pdf'] }
+const AKTE: LampiranDef = { id_riwayat: LAMPIRAN_AKTE_ANAK, label: 'Akte Lahir', wajib: true, ekstensi: ['jpg', 'jpeg', 'png', 'gif', 'pdf'] }
 
 type Mode = 'daftar' | 'form' | 'akte'
 
@@ -60,6 +65,9 @@ const loading = ref(false)
 const failure = ref('')
 const notice = ref<{ tone: 'success' | 'danger'; text: string } | null>(null)
 const mode = ref<Mode>('daftar')
+// CR-295: isian form anak yang sudah disimpan/dibatalkan (kembali ke daftar) tidak lagi dihitung "belum disimpan".
+const akar = ref<InstanceType<typeof UiDialogRoot> | null>(null)
+watch(mode, () => akar.value?.bersihkan())
 const editing = ref<RiwayatRow | null>(null)
 const saving = ref(false)
 const formErrors = ref<RiwayatValidationErrors | null>(null)
@@ -180,11 +188,11 @@ function tanggal(value: unknown): string {
 </script>
 
 <template>
-  <DialogRoot :open="open" @update:open="emit('update:open', $event)">
+  <UiDialogRoot ref="akar" :open="open" @update:open="emit('update:open', $event)">
     <DialogPortal>
-      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/50" />
-      <DialogContent
-        class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-6 shadow-panel focus:outline-none"
+      <DialogOverlay class="fixed inset-0 z-40 bg-slate-900/20 backdrop-blur-[6px]" />
+      <UiDialogContent
+        class="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-v5-xl border border-white/75 bg-white p-6 shadow-v5-glass-thick focus:outline-none"
         data-testid="keluarga-anak-dialog"
       >
         <div class="mb-5 flex items-start justify-between gap-3">
@@ -192,7 +200,7 @@ function tanggal(value: unknown): string {
             <DialogTitle class="text-h5 text-slate-900">Data Anak — Perkawinan dengan {{ subject }}</DialogTitle>
             <DialogDescription class="text-body2 text-slate-500">Data anak dan akte lahir.</DialogDescription>
           </div>
-          <DialogClose class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Tutup">
+          <DialogClose class="-mr-1 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-100 text-v5-text-muted transition hover:bg-slate-200 hover:text-v5-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-tertiary focus-visible:ring-offset-2" aria-label="Tutup">
             <X class="h-5 w-5" aria-hidden="true" />
           </DialogClose>
         </div>
@@ -220,9 +228,11 @@ function tanggal(value: unknown): string {
               <tbody class="divide-y divide-slate-200">
                 <tr v-if="loading"><td colspan="4" class="px-4 py-3"><div class="h-4 w-2/3 animate-pulse rounded bg-slate-200" /></td></tr>
                 <tr v-else-if="rows.length === 0">
-                  <td colspan="4" class="px-4 py-8 text-center" data-testid="anak-empty">
-                    <FileSearch class="mx-auto mb-2 h-6 w-6 text-slate-300" aria-hidden="true" />
-                    <p class="text-slate-600">Belum ada data anak.</p>
+                  <td colspan="4" class="p-0" data-testid="anak-empty">
+                    <div class="isi-kosong px-4 py-8 text-center">
+                      <FileSearch class="mx-auto mb-2 h-6 w-6 text-slate-300" aria-hidden="true" />
+                      <p class="text-slate-600">Belum ada data anak.</p>
+                    </div>
                   </td>
                 </tr>
                 <tr v-for="row in rows" v-else :key="idAnak(row)" :data-testid="`anak-row-${idAnak(row)}`">
@@ -255,6 +265,7 @@ function tanggal(value: unknown): string {
           :busy="saving"
           :submit-label="editing ? 'Simpan Perubahan' : 'Simpan'"
           testid="anak"
+          appearance="v5"
           @submit="onSubmit"
           @cancel="mode = 'daftar'"
         />
@@ -270,9 +281,9 @@ function tanggal(value: unknown): string {
           />
           <div class="flex justify-end"><UiButton variant="secondary" appearance="soft" data-testid="anak-kembali" @click="mode = 'daftar'">Kembali</UiButton></div>
         </div>
-      </DialogContent>
+      </UiDialogContent>
     </DialogPortal>
-  </DialogRoot>
+  </UiDialogRoot>
 
   <ConfirmDialog
     :open="deleteOpen"

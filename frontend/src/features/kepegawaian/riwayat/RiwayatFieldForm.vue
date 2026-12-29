@@ -30,7 +30,11 @@ import { toTypedSchema } from '@vee-validate/zod'
 import { useForm } from 'vee-validate'
 import { computed, onMounted, reactive, ref, type Ref, watch } from 'vue'
 
+import { useAuthStore } from '@/features/auth/stores/auth.store'
+import { Role } from '@/features/auth/types'
+import PegawaiPicker from '@/features/layanan/components/PegawaiPicker.vue'
 import FormField from '@/shared/components/FormField.vue'
+import { fokusGalat } from '@/shared/composables/useGalatForm'
 import { UiButton, UiCheckbox, UiContentSkeleton, UiFieldMarker, UiFileField, UiNotice, UiRadioGroup, UiSelect, UiTextField } from '@/shared/ui'
 
 import type { RiwayatValidationErrors } from '../services/apiErrors'
@@ -38,6 +42,7 @@ import type { RiwayatValidationErrors } from '../services/apiErrors'
 import { fieldVisible, fieldWajib, type BerkasKolomDef, type FieldDef, type LampiranDef, type PratinjauDef } from './riwayat.config'
 import { buildRiwayatSchema } from './riwayat.schema'
 import type { BerkasMap } from './riwayat.service'
+import TambahJabatanDialog from './TambahJabatanDialog.vue'
 import { useRiwayatRefOptions } from './riwayatCascade'
 import { batasField } from './riwayat.schema'
 
@@ -165,12 +170,26 @@ const berkasError = reactive<Record<number | string, string>>({})
  * tidak ditampilkan lagi sampai galat server baru datang (Q4R3-I1; sebelumnya pesan lama tetap tampil walau berkasnya sudah diganti).
  */
 const berkasServerDijawab = reactive<Record<number | string, true>>({})
+/** CR-389 (U-25): hal yang sama untuk isian — galat server sebuah isian hilang begitu isian itu diubah. */
+const isianServerDijawab = reactive<Record<string, true>>({})
+const formEl = ref<HTMLFormElement | null>(null)
+/** CR-389 (U-24): gulir dan fokus ke isian galat pertama form ini. */
+const keGalat = (): void => void fokusGalat(() => formEl.value)
 
 watch(
   () => props.serverErrors,
-  () => {
+  (galat) => {
     for (const key of Object.keys(berkasServerDijawab)) delete berkasServerDijawab[key]
+    for (const key of Object.keys(isianServerDijawab)) delete isianServerDijawab[key]
+    if (galat) keGalat()
   },
+)
+watch(
+  () => ({ ...values }) as Record<string, string>,
+  (baru, lama) => {
+    for (const k of Object.keys(baru)) if (baru[k] !== lama[k]) isianServerDijawab[k] = true
+  },
+  { flush: 'sync' },
 )
 
 const refs = useRiwayatRefOptions(props.fields)
@@ -223,6 +242,7 @@ function kosongkan(name: string): void {
 
 function onEdited(name: string): void {
   disentuh.add(name)
+  isianServerDijawab[name] = true
   for (const g of props.fields) {
     if (g.resetOn?.includes(name)) kosongkan(g.name)
   }
@@ -363,7 +383,7 @@ const submit = handleSubmit(
   (submitted) => {
     const lewat = lewatBatas(submitted)
     const kurang = jamakKurang()
-    if (missingWajib() || lewat || kurang) return
+    if (missingWajib() || lewat || kurang) return keGalat()
     // Isian bersyarat yang tersembunyi dikirim kosong (= NULL), bukan nilai lama yang tak terlihat.
     const out = Object.fromEntries(props.fields.filter((f) => f.type !== 'multiselect').map((f) => [f.name, visible(f) ? (submitted[f.name] ?? '') : '']))
     const pilihan = Object.fromEntries(jamakFields.map((f) => [f.name, visible(f) ? [...(jamak[f.name] ?? [])] : []]))
@@ -373,6 +393,7 @@ const submit = handleSubmit(
     lewatBatas(values as Record<string, string>)
     jamakKurang()
     missingWajib()
+    keGalat()
   },
 )
 
@@ -381,18 +402,54 @@ function cancel(): void {
   emit('cancel')
 }
 
-const fieldError = (name: string): string => galatJamak[name] || (errors.value[name] ?? props.serverErrors?.fields[name] ?? '')
+const galatServer = (name: string): string => (isianServerDijawab[name] ? '' : (props.serverErrors?.fields[name] ?? ''))
+const fieldError = (name: string): string => galatJamak[name] || (errors.value[name] ?? galatServer(name))
 const fileError = (id: number): string => berkasError[id] ?? (berkasServerDijawab[id] ? '' : (props.serverErrors?.berkas[id] ?? ''))
 const kolomError = (def: BerkasKolomDef): string =>
   berkasError[def.kolom] || (berkasServerDijawab[`berkas.${def.kolom}`] ? '' : (props.serverErrors?.fields[`berkas.${def.kolom}`] ?? ''))
 // CR-239: keterangan kunci tidak lagi teks bantu polos — tampil sebagai UiFieldMarker di bawah isian.
+// CR-300: "Tambah Jabatan" hanya untuk Super Admin dan hanya bila Group Jabatan = Lain-lain (id 5, legacy Local.php).
+// Store hanya dibaca bila ada isian ber-tambahJabatan (form lain tidak butuh Pinia).
+const auth = props.fields.some((f) => f.tambahJabatan) ? useAuthStore() : null
+const GROUP_LAIN_LAIN = '5'
+const tampilTambahJabatan = (f: FieldDef): boolean =>
+  f.tambahJabatan === true && auth?.role === Role.SUPER_ADMIN && String(values.id_group_jabatan ?? '') === GROUP_LAIN_LAIN && String(values.id_sub_group_jabatan ?? '') !== ''
+const bukaTambah = ref(false)
+const bukaTambahJabatan = (): void => {
+  bukaTambah.value = true
+}
+const labelOpsi = (name: string): string => refs.options(name).find((o) => o.value === String(values[name] ?? ''))?.label ?? ''
+/** Satker hanya ikut dibuat bila sub group `need_satker` = 1 (sama dengan filter dropdown jabatan, Local.php:779). */
+const satkerTambah = computed(() => {
+  const sub = refs.options('id_sub_group_jabatan').find((o) => o.value === String(values.id_sub_group_jabatan ?? ''))
+  return String(sub?.extra?.need_satker ?? '') === '1' ? String(values.id_satker ?? '') : ''
+})
+async function jabatanBaru(id: string): Promise<void> {
+  await refs.muatUlang('id_jabatan', values as Record<string, string>)
+  setFieldValue('id_jabatan', id, false)
+  setFieldError('id_jabatan', undefined)
+  onEdited('id_jabatan')
+}
+
+/** Nama pegawai baris yang diedit, selama NIP-nya belum diganti. */
+const namaPegawaiAwal = (name: string): string => (models[name]?.value === props.initial[name] ? String(props.baris?.nama_lengkap ?? '') : '')
+function pilihPegawai(name: string, nip: string): void {
+  setFieldValue(name, nip, false)
+  if (nip !== '') setFieldError(name, undefined)
+  onEdited(name)
+}
+
 const helpText = (f: FieldDef): string => fieldError(f.name) || f.hint || ''
 /** CR-239 R1: id UiFieldMarker isian terkunci, dirujuk aria-describedby isiannya (keterangan tetap terbaca saat fokus). */
 const penandaId = (f: FieldDef): string | undefined => (props.terkunci[f.name] ? `${props.testid}-${f.name}-penanda` : undefined)
 
 const v5 = computed(() => props.appearance === 'v5')
 /** CR-230: jumlah isian yang ditolak server (422) — untuk banner galat V5. */
-const jumlahGalatServer = computed(() => Object.keys(props.serverErrors?.fields ?? {}).length + Object.keys(props.serverErrors?.berkas ?? {}).length)
+const jumlahGalatServer = computed(
+  () =>
+    Object.keys(props.serverErrors?.fields ?? {}).filter((k) => !isianServerDijawab[k] && !berkasServerDijawab[k]).length +
+    Object.keys(props.serverErrors?.berkas ?? {}).filter((k) => !berkasServerDijawab[k]).length,
+)
 const bannerV5 = computed(() => v5.value && Boolean(props.serverErrors) && (props.serverErrors!.general.length > 0 || jumlahGalatServer.value > 0))
 const judulBanner = computed(() => {
   if (props.serverErrors?.kind === 'network') return 'Tidak dapat terhubung ke server'
@@ -402,8 +459,8 @@ const judulBanner = computed(() => {
 </script>
 
 <template>
-  <form novalidate :data-testid="`${testid}-form`" @submit.prevent="submit">
-    <div class="grid gap-x-6 gap-y-5 md:grid-cols-2">
+  <form ref="formEl" novalidate :data-testid="`${testid}-form`" @submit.prevent="submit">
+    <div class="grid grid-cols-1 gap-x-6 gap-y-5 md:grid-cols-2">
       <template v-for="f in fields" :key="f.name">
         <div v-if="visible(f)" :class="f.wide ? 'md:col-span-2' : ''">
           <FormField
@@ -420,26 +477,50 @@ const judulBanner = computed(() => {
             :max-chars="batasField(f)"
             :data-field="f.name"
           />
-          <UiSelect
-            v-else-if="f.type === 'ref'"
-            :model-value="models[f.name].value"
+          <PegawaiPicker
+            v-else-if="f.pemilihPegawai"
+            :nip="models[f.name].value"
+            :nama="namaPegawaiAwal(f.name)"
             :label="f.label"
-            :required="wajib(f)"
             :disabled="busy || terkunciIsian(f)"
-            :options="refs.options(f.name)"
-            :placeholder="`Pilih ${f.label.toLowerCase()}...`"
-            :clearable="!wajib(f)"
-            :state="fieldError(f.name) ? 'error' : 'default'"
-            :help-text="helpText(f)"
-            :describedby="penandaId(f)"
+            :error="fieldError(f.name)"
             :data-field="f.name"
-            @update:model-value="(v) => onRefChange(f, v)"
+            @pilih="(nip) => pilihPegawai(f.name, nip)"
           />
+          <div v-else-if="f.type === 'ref'" class="flex items-start gap-2">
+            <div class="min-w-0 flex-1">
+              <UiSelect
+                :model-value="models[f.name].value"
+                :label="f.label"
+                :required="wajib(f)"
+                :disabled="busy || terkunciIsian(f)"
+                :options="refs.options(f.name)"
+                :placeholder="`Pilih ${f.label.toLowerCase()}...`"
+                :clearable="!wajib(f)"
+                :searchable="f.searchable === true"
+                :state="fieldError(f.name) ? 'error' : 'default'"
+                :help-text="helpText(f)"
+                :describedby="penandaId(f)"
+                :data-field="f.name"
+                @update:model-value="(v) => onRefChange(f, v)"
+              />
+            </div>
+            <UiButton
+              v-if="tampilTambahJabatan(f)"
+              variant="secondary"
+              class="mt-[1.625rem] shrink-0"
+              :disabled="busy || terkunciIsian(f)"
+              :data-testid="`${testid}-tambah-jabatan`"
+              @click="bukaTambahJabatan"
+            >
+              Tambah Jabatan
+            </UiButton>
+          </div>
           <fieldset v-else-if="f.type === 'multiselect'" :data-field="f.name" :aria-describedby="keteranganJamak(f) || undefined">
             <legend class="mb-2 text-body2 font-medium text-slate-700">
               {{ f.label }}<span v-if="wajib(f)" class="text-danger" aria-hidden="true"> *</span>
             </legend>
-            <div class="grid gap-2 sm:grid-cols-2">
+            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <span v-for="o in refs.options(f.name)" :key="o.value" :data-opsi="o.value">
                 <UiCheckbox
                   :model-value="(jamak[f.name] ?? []).includes(o.value)"
@@ -520,7 +601,7 @@ const judulBanner = computed(() => {
     <section v-if="pratinjau && mode === 'create'" class="mt-6 border-t border-slate-200 pt-5" :data-testid="`${testid}-pratinjau`">
       <h3 class="mb-3 text-body1 font-semibold text-slate-900">Diisi otomatis dari data pegawai</h3>
       <p v-if="galatPratinjau" role="alert" class="text-body2 text-danger" :data-testid="`${testid}-pratinjau-galat`">{{ galatPratinjau }}</p>
-      <dl v-else-if="hasilPratinjau" class="grid gap-x-6 gap-y-2 text-body2 md:grid-cols-2">
+      <dl v-else-if="hasilPratinjau" class="grid grid-cols-1 gap-x-6 gap-y-2 text-body2 md:grid-cols-2">
         <div v-for="t in pratinjau.def.tampil" :key="t.label">
           <dt class="text-slate-500">{{ t.label }}</dt>
           <dd class="text-slate-900">{{ t.nilai(hasilPratinjau) || '—' }}</dd>
@@ -532,46 +613,37 @@ const judulBanner = computed(() => {
     <fieldset v-if="lampiran.length" class="mt-6 border-t border-slate-200 pt-5">
       <legend class="mb-3 text-body1 font-semibold text-slate-900">Lampiran</legend>
       <p v-if="mode === 'edit'" class="mb-3 text-body2 text-slate-500">Berkas yang dipilih ditambahkan ke lampiran data ini.</p>
-      <div class="grid gap-x-6 gap-y-5 md:grid-cols-2">
+      <div class="grid grid-cols-1 gap-x-6 gap-y-5 md:grid-cols-2">
         <div v-for="def in lampiran" :key="def.id_riwayat" :data-testid="`${testid}-berkas-${def.id_riwayat}`">
           <UiFileField
             :key="resetKe"
             :label="fileRequired(def) ? `${def.label} *` : def.label"
             :allowed="def.ekstensi"
-            :max-mb="def.batas_mb"
             :disabled="busy"
             :appearance="v5 ? 'dropzone' : 'default'"
+            :error="fileError(def.id_riwayat)"
+            :error-testid="`${testid}-berkas-error-${def.id_riwayat}`"
             @change="(file) => onFile(def, file)"
           />
-          <p v-if="fileError(def.id_riwayat)" role="alert" class="mt-1 text-caption text-danger" :data-testid="`${testid}-berkas-error-${def.id_riwayat}`">
-            {{ fileError(def.id_riwayat) }}
-          </p>
         </div>
       </div>
     </fieldset>
 
     <fieldset v-if="berkasKolom.length" class="mt-6 border-t border-slate-200 pt-5">
       <legend class="mb-3 text-body1 font-semibold text-slate-900">Berkas</legend>
-      <div class="grid gap-x-6 gap-y-5 md:grid-cols-2">
+      <div class="grid grid-cols-1 gap-x-6 gap-y-5 md:grid-cols-2">
         <div v-for="def in berkasKolom" :key="def.kolom" :data-testid="`${testid}-berkas-${def.kolom}`">
           <UiFileField
             :key="resetKe"
             :label="kolomWajib(def) ? `${def.label} *` : def.label"
             :allowed="def.ekstensi ?? ['pdf']"
-            :max-mb="def.batas_mb ?? 5"
             :disabled="busy"
             :appearance="v5 ? 'dropzone' : 'default'"
+            :error="kolomError(def)"
+            :error-testid="`${testid}-berkas-error-${def.kolom}`"
             @change="(file) => onFileKolom(def, file)"
           />
           <p v-if="kolomTerisi[def.kolom]" class="mt-1 text-caption text-slate-500">Sudah ada; pilih berkas untuk mengganti.</p>
-          <p
-            v-if="kolomError(def)"
-            role="alert"
-            class="mt-1 text-caption text-danger"
-            :data-testid="`${testid}-berkas-error-${def.kolom}`"
-          >
-            {{ kolomError(def) }}
-          </p>
         </div>
       </div>
     </fieldset>
@@ -590,5 +662,17 @@ const judulBanner = computed(() => {
       <UiButton v-if="cancelLabel" variant="secondary" appearance="soft" :disabled="busy" :data-testid="`${testid}-cancel`" @click="cancel">{{ cancelLabel }}</UiButton>
       <UiButton type="submit" :loading="busy" :data-testid="`${testid}-save`">{{ submitLabel }}</UiButton>
     </div>
+
+    <TambahJabatanDialog
+      v-if="fields.some((f) => f.tambahJabatan)"
+      v-model:open="bukaTambah"
+      :id-group="String(values.id_group_jabatan ?? '')"
+      :id-sub-group="String(values.id_sub_group_jabatan ?? '')"
+      :id-satker="satkerTambah"
+      :label-group="labelOpsi('id_group_jabatan')"
+      :label-sub-group="labelOpsi('id_sub_group_jabatan')"
+      :label-satker="labelOpsi('id_satker')"
+      @created="jabatanBaru"
+    />
   </form>
 </template>

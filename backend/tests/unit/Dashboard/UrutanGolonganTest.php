@@ -58,6 +58,24 @@ final class UrutanGolonganTest extends CIUnitTestCase
         $this->assertSame('pppk_v', $hasil['peta']['k5']);
     }
 
+    /**
+     * CR-386 (U-21): urutan gol ruang dari baris PNS master; order baris "CPNS …" hanya cadangan.
+     */
+    public function testOrderCpnsTidakMenggeserGolRuangPns(): void
+    {
+        $muncul = [
+            ['id_pangkat' => 19, 'gol_ruang' => 'CPNS II/c', 'order' => 2],
+            ['id_pangkat' => 20, 'gol_ruang' => 'CPNS III/a', 'order' => 3],
+            ['id_pangkat' => 9, 'gol_ruang' => 'III/a', 'order' => 13],
+            ['id_pangkat' => 5, 'gol_ruang' => 'II/a', 'order' => 9],
+        ];
+        // II/c hanya berisi CPNS; urutannya tetap dari baris II/c di master.
+        $hasil = UrutanGolongan::susun($muncul, [], [...$muncul, ['id_pangkat' => 7, 'gol_ruang' => 'II/c', 'order' => 11]]);
+
+        $this->assertSame(['II/a', 'II/c', 'III/a'], array_column($hasil['seri'], 'label'));
+        $this->assertSame(['p19', 'p20', 'p9', 'p5'], array_keys($hasil['peta']));
+    }
+
     public function testKosong(): void
     {
         $this->assertSame(['seri' => [], 'peta' => []], UrutanGolongan::susun([], []));

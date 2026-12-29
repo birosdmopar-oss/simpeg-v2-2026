@@ -279,13 +279,13 @@ final class KolomDokumen
     }
 
     /**
-     * Tanggal `d M Y` [K `dateToUser`]; '' bila kosong/tidak valid.
+     * Tanggal "01 Okt 2023" [K `dateToUser`, bulan Indonesia sejak CR-357 U-11]; '' bila kosong/tidak valid.
      */
     public static function tanggal(mixed $tanggal): string
     {
         $t = (string) ($tanggal ?? '');
 
-        return TanggalBisnis::valid($t) ? date('d M Y', (int) strtotime($t)) : '';
+        return TanggalBisnis::valid($t) ? TanggalBisnis::formatSingkat($t) : '';
     }
 
     /**

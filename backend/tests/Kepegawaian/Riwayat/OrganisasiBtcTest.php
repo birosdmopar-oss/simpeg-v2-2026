@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Kepegawaian\Riwayat;
 
+use App\Constants\Role;
 use App\Libraries\Kepegawaian\Riwayat\Definisi\Organisasi;
 use App\Libraries\Kepegawaian\Riwayat\RiwayatDefinisi;
 use CodeIgniter\Test\FeatureTestTrait;
@@ -65,5 +66,15 @@ final class OrganisasiBtcTest extends DatabaseTestCase
     protected function btcScopeRole3(array $nipDalam): null
     {
         return null;
+    }
+
+    public function testTanggalAkhirTidakBolehSebelumMulai(): void
+    {
+        $auth = $this->aktor(Role::SUPER_ADMIN)[1];
+
+        $this->assertSame(['tgl_akhir' => ['Tanggal akhir tidak boleh sebelum tanggal mulai.']], $this->d->validate(['tgl_mulai' => '2015-01-02', 'tgl_akhir' => '2015-01-01'], null, $auth));
+        // Ubah sebagian kolom: dibandingkan dengan nilai baris tersimpan.
+        $this->assertArrayHasKey('tgl_akhir', $this->d->validate(['tgl_akhir' => '2014-12-31'], ['tgl_mulai' => '2015-01-01'], $auth));
+        $this->assertArrayNotHasKey('tgl_akhir', $this->d->validate(['nip' => '198001012005011001', 'nama_organisasi' => 'Korpri', 'tgl_mulai' => '2015-01-01', 'tgl_akhir' => '2015-01-01'], null, $auth));
     }
 }
