@@ -86,7 +86,8 @@ php spark integrasi:siapkan-akun-sistem
 - `MasterDataSeeder` **memuat `AuthSeeder`** (akun uji role 1–8) dan master referensi; seeder ini **tidak idempoten**: jalankan sekali
   pada database kosong. Bila diulang dan galat "Duplicate entry", reset database (§9).
 - `DisiplinDemoSeeder` idempoten (aman diulang) dan menolak berjalan bila nama database tidak mengandung `demo`/`test` atau
-  `CI_ENVIRONMENT = production`. Keluarannya mencantumkan nomor kasus `DT-…` per kasus contoh.
+  `CI_ENVIRONMENT = production`. Keluarannya mencantumkan nomor kasus `DT-…` per kasus contoh. Menjalankan versi seeder yang lebih
+  baru pada database demo lama hanya menambah kasus contoh yang belum ada (mis. DEMO-DIS-15/16 dari MAKE-519); kasus lama tidak diubah.
 - `integrasi:siapkan-akun-sistem` membuat akun sistem untuk run nyata `disiplin:harian` (butir 0.2).
 
 ### 3.4 Menjalankan backend
@@ -132,7 +133,7 @@ pegawai berjenis PTT tidak dapat dipilih sebagai terlapor (hanya PNS/PPPK, butir
 `DisiplinDemoSeeder` juga: menugaskan PIC (dua akun) dan Biro Keuangan langsung (tanpa lewat layar Pengaturan); memetakan jenis
 hukuman *Teguran lisan* (PNS), *Penurunan jabatan setingkat lebih rendah selama 12 bulan* (PNS), dan *Pemotongan tunjangan kinerja 25%
 selama 6 bulan* (PPPK) ke master jenis hukdis (K-28, hanya bila belum dipetakan); menambah satu baris matriks kewenangan non-PPK
-**Sekretaris Kementerian (Demo)**; dan membuat 11 pegawai fiktif lain (nama berakhiran "Demo").
+**Sekretaris Kementerian (Demo)**; dan membuat 13 pegawai fiktif lain (nama berakhiran "Demo").
 
 **Kasus contoh** (nomor `DT-…` dibuat saat seeder berjalan; kenali dari nama terlapor di Daftar Kasus). Semua tanggal relatif terhadap
 hari seeder dijalankan.
@@ -153,10 +154,27 @@ hari seeder dijalankan.
 | 12 | Selesai | Budi Terlapor Demo | Keputusan Saya berefektif; ada permohonan Koreksi Data (tab Permohonan koreksi data di Tugas Saya) |
 | 13 | Selesai, tidak terbukti | Fajar Demo | Jalur pemulihan nama baik |
 | 14 | Koreksi/pemulihan FD-21 berjalan | Eko Demo | DK.1 belum diunggah, "Batalkan koreksi" tersedia |
+| 15 | Tahap 1 Registrasi, **lewat tenggat** | Joko Demo | Kartu KPI "Lewat tenggat"; tenggat "… · Lewat n HK" (n ≥ 3 pada hari seeder dijalankan) |
+| 16 | Tahap 1 Registrasi, **mendekati tenggat** | Maya Demo | Kartu KPI "Mendekati tenggat (≤ 2 HK)"; tenggat "… · sisa n HK" (n = 0–2, biasanya 2) |
 
 Kasus 06 dan 08 memakai jenis *Penurunan pangkat setingkat lebih rendah selama 1 tahun* yang sengaja **tidak** dipetakan ke master
 jenis hukdis: bila diteruskan sampai Tahap 7, penyelesaian ditolak (butir R1) sampai jenis itu dipetakan di Pengaturan › Jenis hukuman.
-Nomor sumber kasus contoh = `DEMO-DIS-01` … `DEMO-DIS-14` (kolom `nomor_sumber` tabel `dis_kasus`, berguna untuk kueri HeidiSQL).
+Nomor sumber kasus contoh = `DEMO-DIS-01` … `DEMO-DIS-16` (kolom `nomor_sumber` tabel `dis_kasus`, berguna untuk kueri HeidiSQL).
+
+**Kasus 15 dan 16 (MAKE-519)**: tanggal mulai tahap dan tenggatnya **dimundurkan khusus data demo** (di aplikasi nyata tenggat tidak
+pernah diubah manual), dihitung dengan kalender hari kerja dan parameter P08 yang sama dengan aplikasi, relatif terhadap hari seeder
+**pertama kali** menambahkan kasus itu. Karena itu angka tenggat bergeser seiring waktu: kasus 16 menjadi lewat tenggat sesudah ±3 hari
+kerja, dan kasus lain (tenggat 10 hari kerja) mulai lewat tenggat sekitar dua minggu kemudian. Untuk menyegarkan, reset database demo
+(§9) lalu jalankan ulang §3.3; menjalankan ulang seeder saja **tidak** menyegarkan kasus yang sudah ada.
+
+**Kartu KPI Tugas Saya yang diharapkan** (login PIC Dewi, pada hari seeder dijalankan di database demo baru):
+
+| Kartu | Nilai | Kasus |
+|---|---|---|
+| Perlu dilengkapi | 14 | semua kasus berjalan: 01–11, 14, 15, 16 (12 dan 13 sudah selesai) |
+| Mendekati tenggat (≤ 2 HK) | 1 | 16 |
+| Lewat tenggat | 1 | 15 (kasus 07 dan 08 "Menunggu putusan" tidak dihitung) |
+| Permohonan koreksi data | 1 | permohonan dari kasus 12 |
 
 Dokumen contoh = PDF kecil sintetis (tersimpan di `backend/writable/uploads/lampiran/disiplin/…`).
 
@@ -186,6 +204,8 @@ muncul sebelum aksi disimpan.
 | AC-D02.6 (sebagian) | Buka dua peramban (biasa + mode penyamaran). Login PIC (Dewi) dan PIC kedua (Sinta). Keduanya: Registrasi Temuan › isi (terlapor "Nina", pelapor anonim, asal bukti, uraian) › tekan **Registrasi** hampir bersamaan › konfirmasi "Ya, registrasi" | Dua kasus baru dengan nomor `DT-…` berbeda dan berurutan | | |
 | AC-D07.14 (sebagian) | Login PIC › kasus 10 (Rina, Tahap 8) › isi periode realisasi + nilai › unggah D8.1 dan D8.2. Login Biro Keuangan › Kasus Berdampak Keuangan › tombol Buka kasus Rina | Biro Keuangan hanya melihat/mengunduh D5.1, D8.1, D8.2; dokumen tahap 1–6 lain dan tab Pihak/Riwayat tidak tampil | | |
 | R7 (sebagian) | Login PIC › kasus 06 (Yudi, berita acara) › isi Tanggal penyampaian = besok › simpan | Galat di isian "Tanggal tidak boleh melewati hari ini."; tidak tersimpan | | |
+| KPI-1 (MAKE-519) | Database demo baru (§9 + §3.3). Login PIC (Dewi) › **Tugas Saya** › perhatikan empat kartu KPI di atas tabel, lalu baris kasus Joko Demo (15) dan Maya Demo (16) di tabel | Kartu sesuai tabel "Kartu KPI Tugas Saya yang diharapkan" di §5 (Perlu dilengkapi 14, Mendekati tenggat 1, Lewat tenggat 1, Permohonan koreksi data 1); kartu "Mendekati tenggat" berwarna kuning; baris 15 paling atas dengan tenggat "… · Lewat n HK" (n ≥ 3), baris 16 berikutnya dengan "… · sisa n HK" (n = 0–2). Bila seeder dijalankan beberapa hari sebelumnya, angka dapat bergeser (§5) | | |
+| KPI-2 (MAKE-519) | Login PIC › **Daftar Kasus** › saringan **Lewat tenggat** › lalu saringan **Kasus aktif** dan cari "Maya" | Saringan Lewat tenggat hanya menampilkan Joko Demo (15) dengan teks tenggat sama seperti di Tugas Saya; kasus 07/08 tidak termasuk (tampil "Menunggu putusan" di saringan Kasus aktif); Maya Demo (16) tampil dengan "… · sisa n HK" | | |
 
 ### 6.3 Alur ujung-ke-ujung per peran (E1–E11)
 
