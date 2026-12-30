@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Database\Disiplin;
 
+use App\Libraries\Disiplin\AksesKasus;
+use App\Libraries\Disiplin\HariKerjaDisiplin;
+use App\Libraries\Disiplin\KasusDisiplin;
 use App\Libraries\Layanan\NotifikasiService;
 use Config\Database;
 use Config\Services;
@@ -16,7 +19,9 @@ use Tests\Support\Kepegawaian\FakeStorageAdapter;
 /**
  * MAKE-518 — seeder data sintetis modul Disiplin untuk app demo lokal: penjaga nama database demo/test, kasus contoh di setiap
  * tahap 1–9 (termasuk berdampak keuangan, upaya dalam/lewat batas, tidak terbukti, Plt, koreksi FD-21, permohonan Koreksi Data),
- * dan idempoten (jalan dua kali tidak menambah data). Kasus dibangun lewat pustaka modul (sama dengan endpoint).
+ * dan idempoten (jalan dua kali tidak menambah data). Kasus dibangun lewat pustaka modul (sama dengan endpoint). MAKE-519: DEMO-DIS-15
+ * lewat tenggat dan DEMO-DIS-16 mendekati tenggat (≤ 2 HK) terhitung di KPI `GET disiplin/tugas`; seeder versi lama (01–14) yang
+ * dijalankan ulang dengan versi baru hanya menambah 15–16.
  *
  * @internal
  */
@@ -104,7 +109,57 @@ final class DisiplinDemoSeederTest extends DatabaseTestCase
         $this->assertSame(1, $this->db->table('dis_matriks_kewenangan')->where('penetap', DisiplinDemoSeeder::MATRIKS_DEMO[0])->where('level', 'jptm')->countAllResults());
         $this->assertGreaterThan(0, $hitung['dis_dokumen']);
 
+        // MAKE-519: kartu KPI Tugas Saya PIC demo (pada hari seeder dijalankan).
+        $tugas = (new KasusDisiplin($this->db))->tugas($this->aksesPic(), []);
+        $this->assertSame(['perlu_ditindak' => 14, 'lewat_tenggat' => 1, 'mendekati_tenggat' => 1, 'koreksi_data' => 1], $tugas['kpi']);
+        $item = array_column($tugas['items'], null, 'id');
+        $k15  = $item[(int) $k('15')['id_kasus']] ?? null;
+        $k16  = $item[(int) $k('16')['id_kasus']] ?? null;
+        $this->assertIsArray($k15);
+        $this->assertIsArray($k16);
+        $this->assertSame([1, null], [$k15['tahap'], $k15['sisa_hari_kerja']], 'DEMO-DIS-15 lewat tenggat');
+        $this->assertGreaterThanOrEqual(DisiplinDemoSeeder::LEWAT_DEMO_HK, $k15['lewat_hari']);
+        $this->assertSame(1, $k16['tahap']);
+        $this->assertContains($k16['sisa_hari_kerja'], range(0, KasusDisiplin::BATAS_MENDEKATI_TENGGAT_HK), 'DEMO-DIS-16 mendekati tenggat');
+
+        // Tenggat = tanggal mulai + P08 hari kerja (hitungan aplikasi); log tahap ikut dimundurkan.
+        foreach (['15', '16'] as $kode) {
+            $row = $k($kode);
+            $this->assertSame($row['batas_tahap'], HariKerjaDisiplin::kalenderTambah((string) $row['tahap_mulai'], (new KasusDisiplin($this->db))->batasHari('P08')), $kode);
+            $this->assertSame($row['tahap_mulai'], $this->db->table('dis_tahap_log')->where('id_kasus', $row['id_kasus'])->where('tahap', 1)->get()->getRow('mulai'), $kode);
+        }
+
         // Jalan kedua: tidak ada data baru.
+        $this->jalankan();
+        $this->assertSame($hitung, $this->hitung());
+    }
+
+    public function testSeederVersiLamaDitambahKasus15Dan16Saja(): void
+    {
+        // Seeder versi MAKE-518 (hanya 01–14) sudah dijalankan di database demo.
+        $lama = new class (config(Database::class), $this->db) extends DisiplinDemoSeeder {
+            protected function kodeKasus(): array
+            {
+                return array_values(array_filter(parent::kodeKasus(), static fn (string $k): bool => $k <= '14'));
+            }
+        };
+        $lama->run();
+        $this->assertSame(14, $this->db->table('dis_kasus')->countAllResults());
+        $sebelum = $this->db->table('dis_kasus')->select('id_kasus, nomor_sumber, tahap, keadaan, mode, tahap_mulai, batas_tahap, updated_at')
+            ->orderBy('id_kasus', 'ASC')->get()->getResultArray();
+        $dokumen = $this->db->table('dis_dokumen')->countAllResults();
+
+        // Versi baru: hanya DEMO-DIS-15 dan DEMO-DIS-16 yang ditambah; kasus lama tidak berubah.
+        $this->jalankan();
+        $baru = array_column($this->db->table('dis_kasus')->select('nomor_sumber')->whereNotIn('id_kasus', array_column($sebelum, 'id_kasus'))
+            ->orderBy('nomor_sumber', 'ASC')->get()->getResultArray(), 'nomor_sumber');
+        $this->assertSame([DisiplinDemoSeeder::PENANDA . '15', DisiplinDemoSeeder::PENANDA . '16'], $baru);
+        $this->assertSame($sebelum, $this->db->table('dis_kasus')->select('id_kasus, nomor_sumber, tahap, keadaan, mode, tahap_mulai, batas_tahap, updated_at')
+            ->whereIn('id_kasus', array_column($sebelum, 'id_kasus'))->orderBy('id_kasus', 'ASC')->get()->getResultArray());
+        $this->assertSame($dokumen, $this->db->table('dis_dokumen')->countAllResults(), 'kasus 15/16 tanpa dokumen; dokumen lama tetap');
+
+        // Jalan ulang: tidak menduplikasi.
+        $hitung = $this->hitung();
         $this->jalankan();
         $this->assertSame($hitung, $this->hitung());
     }
@@ -112,6 +167,14 @@ final class DisiplinDemoSeederTest extends DatabaseTestCase
     private function jalankan(): void
     {
         (new DisiplinDemoSeeder(config(Database::class), $this->db))->run();
+    }
+
+    private function aksesPic(): AksesKasus
+    {
+        $akun = $this->db->table('pengguna')->where('nip', DisiplinDemoSeeder::NIP_PIC)->get()->getRowArray();
+        $this->assertIsArray($akun);
+
+        return new AksesKasus($this->db, (int) $akun['id_pengguna'], (int) $akun['user_level'], DisiplinDemoSeeder::NIP_PIC);
     }
 
     /**

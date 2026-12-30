@@ -9,6 +9,7 @@ use App\Exceptions\ApiException;
 use App\Libraries\Auth\AuthService;
 use App\Libraries\Disiplin\AksesKasus;
 use App\Libraries\Disiplin\AlurKasus;
+use App\Libraries\Disiplin\HariKerjaDisiplin;
 use App\Libraries\Disiplin\KasusDisiplin;
 use App\Libraries\Disiplin\KeputusanSaya;
 use App\Libraries\Disiplin\KoreksiDataDisiplin;
@@ -34,7 +35,12 @@ use Throwable;
  *
  * Kasus dibangun lewat pustaka modul yang sama dengan endpoint (`KasusDisiplin`, `AlurKasus`, `KeputusanSaya`, `KoreksiKasus`,
  * `KoreksiDataDisiplin`), sebagai akun PIC demo, sehingga snapshot, log tahap, tenggat, kelengkapan, notifikasi, dan audit konsisten
- * dengan aturan bisnis. Tanggal kejadian dibuat di masa lalu relatif terhadap hari ini (WIB); tidak ada penulisan langsung ke tabel kasus.
+ * dengan aturan bisnis. Tanggal kejadian dibuat di masa lalu relatif terhadap hari ini (WIB); tidak ada penulisan langsung ke tabel kasus,
+ * kecuali MAKE-519: DEMO-DIS-15 dan DEMO-DIS-16 (Tahap 1) dimundurkan tanggal mulai dan tenggatnya KHUSUS data demo agar kartu KPI Tugas
+ * Saya "Lewat tenggat" dan "Mendekati tenggat (≤ 2 HK)" dapat diuji visual (`mundurkanTenggat()`: `dis_kasus.tahap_mulai`,
+ * `batas_tahap`, `created_at` dan `dis_tahap_log.mulai` diubah bersama, tenggat dihitung ulang dengan `HariKerjaDisiplin` + P08).
+ * Tenggat dihitung terhadap tanggal seeder PERTAMA dijalankan; lama-kelamaan DEMO-DIS-16 menjadi lewat tenggat (segarkan dengan
+ * reset database demo, panduan §9).
  * Semua NIP dan nama fiktif (repo publik); password akun = `AuthSeeder::PASSWORD`.
  */
 class DisiplinDemoSeeder extends Seeder
@@ -84,6 +90,8 @@ class DisiplinDemoSeeder extends Seeder
         ['199212122017011910', 'Eko Demo', 1],
         ['199301012018011911', 'Fajar Demo', 1],
         ['199402022019011912', 'Gita Demo', 1],
+        ['199404042019011913', 'Joko Demo', 1],
+        ['199505052020011914', 'Maya Demo', 1],
     ];
 
     /**
@@ -107,7 +115,15 @@ class DisiplinDemoSeeder extends Seeder
         '12' => 'Selesai; teguran lisan milik terlapor PNS (ada permohonan Koreksi Data)',
         '13' => 'Selesai; hasil tidak terbukti (pemulihan nama baik)',
         '14' => 'Koreksi/pemulihan FD-21 berjalan (DK.1 belum diunggah, dapat dibatalkan)',
+        '15' => 'Tahap 1 Registrasi; lewat tenggat (tenggat dimundurkan khusus data demo, MAKE-519)',
+        '16' => 'Tahap 1 Registrasi; mendekati tenggat, sisa ≤ 2 hari kerja (tenggat dimundurkan khusus data demo, MAKE-519)',
     ];
+
+    /** MAKE-519: kasus 15 lewat tenggat sekurang-kurangnya sekian hari kerja saat seeder dijalankan. */
+    public const LEWAT_DEMO_HK = 3;
+
+    /** Batas pencarian mundur tanggal mulai kasus 15/16 (hari kalender). */
+    private const CARI_HARI_MAKS = 400;
 
     /** PDF minimal sah (sama dengan berkas uji modul). */
     private const PDF = "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n";
@@ -165,8 +181,8 @@ class DisiplinDemoSeeder extends Seeder
         $this->siapkanPemetaan();
 
         try {
-            foreach (array_keys(self::KASUS) as $kode) {
-                $this->kasus(sprintf('%02d', $kode));
+            foreach ($this->kodeKasus() as $kode) {
+                $this->kasus($kode);
             }
         } finally {
             service('authContext')->clear();
@@ -175,6 +191,16 @@ class DisiplinDemoSeeder extends Seeder
         foreach ($this->catatan as $baris) {
             $this->tulis($baris);
         }
+    }
+
+    /**
+     * Kode kasus contoh yang dibuat (dua digit). Dapat dipersempit subkelas test untuk meniru seeder versi lama (MAKE-518: 01–14).
+     *
+     * @return list<string>
+     */
+    protected function kodeKasus(): array
+    {
+        return array_map(static fn (int|string $k): string => sprintf('%02d', $k), array_keys(self::KASUS));
     }
 
     // -------------------------------------------------------------------- Persiapan (idempoten)
@@ -326,6 +352,8 @@ class DisiplinDemoSeeder extends Seeder
                 '12'    => $this->kasusSelesai($sumber),
                 '13'    => $this->kasusTidakTerbukti($sumber),
                 '14'    => $this->kasusKoreksi($sumber),
+                '15'    => $this->kasusLewatTenggat($sumber),
+                '16'    => $this->kasusMendekatiTenggat($sumber),
                 default => throw new RuntimeException("Kode kasus {$kode} tidak dikenal."),
             };
         } catch (ApiException $e) {
@@ -508,6 +536,69 @@ class DisiplinDemoSeeder extends Seeder
         $this->tutup($id);
 
         (new KoreksiKasus($this->db))->mulai($this->aksesPic(), $id, ['dasar' => KoreksiKasus::DASAR[0], 'hasil' => 'tanggal']);
+
+        return $id;
+    }
+
+    /** MAKE-519: Tahap 1 dengan tenggat sudah lewat ≥ LEWAT_DEMO_HK hari kerja (khusus data demo). */
+    private function kasusLewatTenggat(string $sumber): int
+    {
+        $hariIni = $this->hari(0);
+        $p08     = (new KasusDisiplin($this->db))->batasHari('P08');
+
+        for ($d = 1; $d <= self::CARI_HARI_MAKS; $d++) {
+            $mulai = $this->hari(-$d);
+            $batas = HariKerjaDisiplin::kalenderTambah($mulai, $p08);
+
+            if ($batas < $hariIni && HariKerjaDisiplin::kalenderSelisih($batas, $hariIni) >= self::LEWAT_DEMO_HK) {
+                return $this->kasusTenggatDemo($sumber, '199404042019011913', $mulai, $batas);
+            }
+        }
+
+        throw new RuntimeException('DisiplinDemoSeeder: tanggal mulai DEMO-DIS-15 (lewat tenggat) tidak ditemukan.');
+    }
+
+    /**
+     * MAKE-519: Tahap 1 dengan tenggat dalam jendela KPI CR-268 (hari ini ≤ tenggat < hari kerja ke-3 sesudah hari ini). Tanggal mulai
+     * dicari mundur dari kemarin; yang pertama masuk jendela memberi sisa terbesar (biasanya 2 HK), sehingga kasus bertahan paling lama
+     * sebagai "mendekati" sebelum menjadi lewat.
+     */
+    private function kasusMendekatiTenggat(string $sumber): int
+    {
+        $hariIni = $this->hari(0);
+        $p08     = (new KasusDisiplin($this->db))->batasHari('P08');
+        $jendela = HariKerjaDisiplin::kalenderTambah($hariIni, KasusDisiplin::BATAS_MENDEKATI_TENGGAT_HK + 1);
+
+        for ($d = 1; $d <= self::CARI_HARI_MAKS; $d++) {
+            $mulai = $this->hari(-$d);
+            $batas = HariKerjaDisiplin::kalenderTambah($mulai, $p08);
+
+            if ($batas < $jendela) {
+                if ($batas < $hariIni) {
+                    break;
+                }
+
+                return $this->kasusTenggatDemo($sumber, '199505052020011914', $mulai, $batas);
+            }
+        }
+
+        throw new RuntimeException('DisiplinDemoSeeder: tenggat DEMO-DIS-16 tidak dapat ditempatkan di jendela "mendekati" (periksa hari libur).');
+    }
+
+    /**
+     * Registrasi lewat pustaka modul (Tahap 1, tanpa dokumen), lalu tanggal mulai dan tenggatnya dimundurkan KHUSUS data demo:
+     * `dis_kasus.tahap_mulai`/`batas_tahap`/`created_at` dan `dis_tahap_log.mulai`/`created_at` diubah bersama sehingga tenggat =
+     * `HariKerjaDisiplin::kalenderTambah(tahap_mulai, P08)`, sama dengan hitungan aplikasi.
+     */
+    private function kasusTenggatDemo(string $sumber, string $terlapor, string $mulai, string $batas): int
+    {
+        $diterima = (new DateTimeImmutable($mulai, new DateTimeZone('Asia/Jakarta')))->modify('-3 day')->format('Y-m-d');
+        $id       = $this->registrasi($sumber, $terlapor, $diterima);
+        $dibuat   = $mulai . ' 01:00:00';
+
+        $this->db->table('dis_kasus')->where('id_kasus', $id)->update(['tahap_mulai' => $mulai, 'batas_tahap' => $batas, 'created_at' => $dibuat]);
+        $this->db->table('dis_tahap_log')->where('id_kasus', $id)->where('jenis', 'tahap')->where('tahap', 1)->where('selesai', null)
+            ->update(['mulai' => $mulai, 'created_at' => $dibuat]);
 
         return $id;
     }
