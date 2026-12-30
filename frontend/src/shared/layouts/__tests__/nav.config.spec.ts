@@ -27,13 +27,24 @@ describe('buildNav — fase aktif 8 (rilis menu Fase 8, CR-135)', () => {
 
   // Menu lengkap per role (urut sidebar). Role 1: "Halo Simpeg" dua kali = master admin (Pengaturan) + halaman tiket (Pusat Bantuan).
   const BERITA = ['Portal Berita', 'Kamus Kepegawaian']
+  // MAKE-509: menu pegawai Disiplin (role 2/6/7); shell menyaringnya dengan `saya.menu_pegawai` (`saringMenuDisiplin`).
+  const DISIPLIN_PEGAWAI = ['Beranda Disiplin', 'Keputusan Saya', 'Koreksi Data']
+  // MAKE-511: + Dashboard Disiplin (G/P/K, role 2/6/7); petugas role 2: + Kasus Berdampak Keuangan, Validasi, Laporan Semester;
+  // Super Admin: Pengaturan + Jejak Audit (shell menyaring dengan `saya.menu_pengaturan`).
+  const DISIPLIN_PETUGAS_BARU = ['Kasus Berdampak Keuangan', 'Validasi Promosi/Mutasi']
   it.each([
     [
       Role.SUPER_ADMIN,
-      ['Beranda', 'Notifikasi', ...FASE3_MENUS, 'Arsip', 'Layanan', 'Presensi', 'Laporan', 'Dokumen', ...BERITA, 'Kelola Berita', 'Kelola Konten', 'Form Digital', 'Survei Layanan',
+      ['Beranda', 'Notifikasi', ...FASE3_MENUS, 'Arsip', 'Layanan', 'Presensi', 'Laporan', 'Dokumen', 'Pengaturan', 'Jejak Audit', ...BERITA, 'Kelola Berita', 'Kelola Konten', 'Form Digital', 'Survei Layanan',
         'Master Data', 'Angka Kredit JF', 'Konfigurasi Web', 'Hari Libur', 'Manajemen Akun', 'Petugas', 'Integrasi', 'Chatbot Manager', 'Halo Simpeg', 'Halo Simpeg', 'FAQ'],
     ],
-    [Role.PEGAWAI, ['Beranda', 'Notifikasi', 'Arsip', 'Struktur Organisasi', 'Konfirmasi Ketidakhadiran', 'Usulan Karpeg/Karis', 'Layanan', 'Presensi', ...BERITA, 'Halo Simpeg', 'FAQ']],
+    // MAKE-505: grup Disiplin Terintegrasi ada di buildNav role 2; shell menyaringnya per peran petugas (`saringMenuDisiplin`).
+    // MAKE-509: + menu pegawai (Beranda Disiplin, Keputusan Saya, Koreksi Data) untuk role 2/6/7.
+    [
+      Role.PEGAWAI,
+      ['Beranda', 'Notifikasi', 'Arsip', 'Struktur Organisasi', 'Konfirmasi Ketidakhadiran', 'Usulan Karpeg/Karis', 'Layanan', 'Presensi',
+        'Tugas Saya', 'Daftar Kasus', 'Registrasi Temuan', ...DISIPLIN_PEGAWAI, ...DISIPLIN_PETUGAS_BARU, 'Dashboard Disiplin', 'Laporan Semester', ...BERITA, 'Halo Simpeg', 'FAQ'],
+    ],
     [
       Role.ADMIN_SATKER,
       ['Beranda', 'Notifikasi', 'Daftar Pegawai', 'Struktur Organisasi', 'Konfirmasi Ketidakhadiran', 'Arsip', 'Layanan', 'Presensi', 'Laporan', 'Dokumen',
@@ -47,8 +58,11 @@ describe('buildNav — fase aktif 8 (rilis menu Fase 8, CR-135)', () => {
       Role.MENTERI,
       ['Beranda', 'Daftar Pegawai', 'Struktur Organisasi', 'Konfirmasi Ketidakhadiran', 'Usulan Karpeg/Karis', 'Arsip', 'Layanan', 'Presensi', 'Laporan', 'Dokumen', ...BERITA, 'Hari Libur', 'Petugas', 'Halo Simpeg', 'FAQ'],
     ],
-    [Role.PTT, ['Beranda', 'Notifikasi', 'Arsip', 'Struktur Organisasi', 'Konfirmasi Ketidakhadiran', 'Layanan', 'Presensi', ...BERITA, 'Halo Simpeg', 'FAQ']],
-    [Role.PPPK, ['Beranda', 'Notifikasi', 'Arsip', 'Struktur Organisasi', 'Konfirmasi Ketidakhadiran', 'Usulan Karpeg/Karis', 'Layanan', 'Presensi', ...BERITA, 'Halo Simpeg', 'FAQ']],
+    [Role.PTT, ['Beranda', 'Notifikasi', 'Arsip', 'Struktur Organisasi', 'Konfirmasi Ketidakhadiran', 'Layanan', 'Presensi', ...DISIPLIN_PEGAWAI, 'Dashboard Disiplin', ...BERITA, 'Halo Simpeg', 'FAQ']],
+    [
+      Role.PPPK,
+      ['Beranda', 'Notifikasi', 'Arsip', 'Struktur Organisasi', 'Konfirmasi Ketidakhadiran', 'Usulan Karpeg/Karis', 'Layanan', 'Presensi', ...DISIPLIN_PEGAWAI, 'Dashboard Disiplin', ...BERITA, 'Halo Simpeg', 'FAQ'],
+    ],
     [Role.PIMPINAN, ['Beranda', 'Daftar Pegawai', 'Struktur Organisasi', 'Laporan', 'Dokumen', ...BERITA, 'Hari Libur', 'FAQ']],
   ])('role %i melihat menu sesuai Matriks v2 + menu Fase 6–8', (role, harapan) => {
     expect(labels(role)).toEqual(harapan)
@@ -150,7 +164,7 @@ describe('buildNav — fase aktif 8 (rilis menu Fase 8, CR-135)', () => {
   })
 
   it('grup tanpa item dibuang (Pegawai tidak punya grup Pengaturan; Karier kosong karena itemnya tanpa tujuan)', () => {
-    expect(buildNav(Role.PEGAWAI).map((g) => g.key)).toEqual(['main', 'kepegawaian', 'berita', 'bantuan'])
+    expect(buildNav(Role.PEGAWAI).map((g) => g.key)).toEqual(['main', 'kepegawaian', 'disiplin', 'berita', 'bantuan'])
   })
 
   it('tujuan menu memakai nama route yang sama dengan router', () => {
@@ -174,6 +188,9 @@ describe('buildNav — fase aktif 8 (rilis menu Fase 8, CR-135)', () => {
       presensi: undefined,
       laporan: undefined,
       dokumen: undefined,
+      // MAKE-511: menu Super Admin modul Disiplin.
+      'disiplin-pengaturan': { name: 'disiplin-pengaturan', params: { tab: 'parameter' } },
+      'disiplin-audit': { name: 'disiplin-audit' },
       berita: { name: 'konten-berita' },
       'konten-dibo-baca': { name: 'konten-dibo' },
       'konten-berita-kelola': { name: 'konten-berita-kelola' },

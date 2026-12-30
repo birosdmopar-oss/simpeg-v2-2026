@@ -9,6 +9,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
 import { kosongkanCacheUlangTahun } from '@/features/dashboard/services/beranda.service'
+import { resetDisiplin } from '@/features/disiplin/stores/disiplin'
 import { resetChatbot } from '@/features/halo-simpeg/chatbot/stores/percakapan'
 import { resetHaloSimpeg } from '@/features/halo-simpeg/stores/haloSimpeg'
 import { pulihkanTokenPush, lepasTokenPush } from '@/features/integrasi/composables/notifikasiPush'
@@ -70,6 +71,8 @@ export const useAuthStore = defineStore('auth', () => {
     resetChatbot()
     resetHaloSimpeg()
     terapkanBatasUnggah()
+    // MAKE-505 (AC-D04.7): peran petugas, badge, dan referensi modul Disiplin milik sesi.
+    resetDisiplin()
     user.value = null
     claims.value = null
     status.value = 'guest'

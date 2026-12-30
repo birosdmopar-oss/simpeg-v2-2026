@@ -229,8 +229,36 @@ final class HukdisTest extends DatabaseTestCase
             $this->tambah(['tmtsk' => '2025-01-01']);
             $this->fail('422 diharapkan');
         } catch (ValidationException $e) {
-            $this->assertSame(['id_tingkat_hukdis', 'id_jenis_hukdis', 'id_pangkat', 'no_sk', 'tgl_sk', 'aturan_dilanggar', 'alasan_hukuman'], array_keys($e->getErrors() ?? []));
+            // K-26: id_pangkat diperiksa validate() (wajib kecuali PPPK), sesudah field wajib lain lolos.
+            $this->assertSame(['id_tingkat_hukdis', 'id_jenis_hukdis', 'no_sk', 'tgl_sk', 'aturan_dilanggar', 'alasan_hukuman'], array_keys($e->getErrors() ?? []));
         }
+    }
+
+    /** K-26 (MAKE-508): golongan wajib kecuali pegawai PPPK. */
+    public function testGolonganWajibKecualiPppk(): void
+    {
+        $this->assertErrors(['id_pangkat'], fn () => $this->tambah($this->dataHukdis('2024-01-01', ['id_pangkat' => ''])));
+
+        if ($this->db->table('jenis_pegawai')->where('id_jenis_pegawai', 6)->countAllResults() === 0) {
+            $this->db->table('jenis_pegawai')->insert(['id_jenis_pegawai' => 6, 'jenis_pegawai' => 'PPPK Uji', 'order' => 6, 'status' => 1]);
+        }
+
+        $this->db->table('pegawai')->where('nip', $this->nip)->update(['id_jenis_pegawai' => 6]);
+        $row = $this->tambah($this->dataHukdis('2024-01-01', ['id_pangkat' => '']));
+        $this->assertNull($row['id_pangkat']);
+    }
+
+    /** K-26 (MAKE-508): penulisan modul Disiplin (claim `sumber`) boleh tanpa tanggal berakhir untuk jenis tanpa masa. */
+    public function testModulDisiplinTanpaAkhirUntukJenisTanpaMasa(): void
+    {
+        $data   = $this->dataHukdis('2026-01-01', ['id_jenis_hukdis' => self::JENIS_TANPA_MASA, 'masa_hukuman' => 'Tanpa masa', 'akhir_hukdis' => '']);
+        $sistem = new AuthContext();
+        $sistem->setClaims($this->admin->claims() + ['sumber' => Hukdis::SUMBER_DISIPLIN]);
+
+        $this->assertErrors(['akhir_hukdis'], fn () => $this->tambah($data));
+
+        $row = $this->engine()->tambah($sistem, $this->nip, 'hukdis', $data, $this->berkasSk());
+        $this->assertNull($row['akhir_hukdis']);
     }
 
     public function testSkHukdisWajib(): void

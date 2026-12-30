@@ -3,6 +3,7 @@
  * dengan saran custom; ARIA combobox/listbox/option, keyboard, penyaringan, Esc, dan tanpa <datalist> bawaan browser.
  */
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { PopoverContent } from 'radix-vue'
 import { afterEach, describe, expect, it } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 
@@ -172,5 +173,25 @@ describe('UiCombobox — saringLokal & pilih (MAKE-073 review B3 R8)', () => {
     await w.get('input').trigger('keydown', { key: 'ArrowDown' })
     await w.get('input').trigger('keydown', { key: 'Enter' })
     expect(w.emitted('pilih')?.at(-1)).toEqual([0])
+  })
+
+  it('CR-261 tetapDiBawah: daftar tidak membalik ke atas (avoidCollisions false), tinggi mengikuti ruang bawah; keyboard tetap', async () => {
+    const w = mountLangsung({ suggestions: ['Budi Contoh', 'Siti Contoh'], saringLokal: false, modelValue: '', tetapDiBawah: true })
+    await ketik(w, 'con')
+    const konten = w.findComponent(PopoverContent)
+    expect(konten.props('side')).toBe('bottom')
+    expect(konten.props('avoidCollisions')).toBe(false)
+    expect(q<HTMLElement>('[role="listbox"]')!.style.maxHeight).toContain('--radix-popper-available-height')
+    await w.get('input').trigger('keydown', { key: 'ArrowDown' })
+    expect(q('input')!.getAttribute('aria-activedescendant')).toBe(opts()[0]!.id)
+    await w.get('input').trigger('keydown', { key: 'Enter' })
+    expect(w.emitted('pilih')?.at(-1)).toEqual([0])
+  })
+
+  it('CR-261 bawaan (tetapDiBawah=false): perilaku lama, boleh membalik bila ruang sempit', async () => {
+    const w = mountLangsung({ suggestions: ['Budi Contoh'], saringLokal: false, modelValue: '' })
+    await ketik(w, 'con')
+    expect(w.findComponent(PopoverContent).props('avoidCollisions')).toBe(true)
+    expect(q<HTMLElement>('[role="listbox"]')!.style.maxHeight).toBe('')
   })
 })

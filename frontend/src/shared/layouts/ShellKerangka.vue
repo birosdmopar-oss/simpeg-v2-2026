@@ -19,6 +19,8 @@ import { useRoute, useRouter, type RouteLocationNormalized, type RouteLocationRa
 
 import { useAuthStore } from '@/features/auth/stores/auth.store'
 import { ROLE_LABELS } from '@/features/auth/types'
+import { KUNCI_GRUP_DISIPLIN, saringMenuDisiplin } from '@/features/disiplin/navBadge'
+import { disiplinState, muatSaya as muatSayaDisiplin } from '@/features/disiplin/stores/disiplin'
 import InteraksiPopupHost from '@/features/form-digital/components/InteraksiPopupHost.vue'
 import { CHATBOT_WIDGET_ROLES, FASE_CHATBOT } from '@/features/halo-simpeg/chatbot/constants'
 import { useRingkasanHalo } from '@/features/halo-simpeg/composables/useRingkasanHalo'
@@ -231,6 +233,19 @@ const loncengAktif = ACTIVE_PHASE >= FASE_LONCENG
 const lonceng = loncengAktif ? useRingkasanNotifikasi() : null
 const unread = computed(() => (lonceng === null || auth.mustChangePassword ? 0 : lonceng.total.value))
 let tampilanTerakhir: { groups: NavGroup[]; userName: string; userSubtitle: string } = { groups: [], userName: '', userSubtitle: '' }
+/**
+ * MAKE-505 (FD-30, AC-D04.1): menu modul Disiplin hanya untuk peran petugas aktif dari `GET disiplin/saya`. Request hanya
+ * dikirim bila `buildNav` memuat grup `disiplin` (role akun petugas, fase aktif) dan sandi tidak wajib diganti; sesudah
+ * termuat, petugas memuat ulang `saya` tiap pindah halaman (PATH, pola CR-310) untuk badge Tugas Saya. Akun tanpa menu
+ * Disiplin tidak terpengaruh.
+ */
+const navDasar = computed(() => buildNav(auth.role, undefined, auth.user?.nip ?? null))
+const punyaMenuDisiplin = computed(() => !auth.mustChangePassword && navDasar.value.some((g) => g.key === KUNCI_GRUP_DISIPLIN))
+function segarkanDisiplin(paksa: boolean): void {
+  if (!punyaMenuDisiplin.value || sesiBerakhir.value) return
+  void muatSayaDisiplin(paksa && disiplinState.saya?.menu_petugas === true)
+}
+onMounted(() => segarkanDisiplin(false))
 const tampilan = computed(() => {
   if (sesiBerakhir.value) return tampilanTerakhir
   tampilanTerakhir = {
@@ -239,7 +254,11 @@ const tampilan = computed(() => {
       ? []
       : sisipBadgeAnak(
           sisipBadgeMenu(
-            saringAksesApproval(sisipBadgeHalo(buildNav(auth.role, undefined, auth.user?.nip ?? null), ringkasanHalo.badge.value), auth.role, lonceng?.ringkasan.value?.akses_approval),
+            saringAksesApproval(
+              saringMenuDisiplin(sisipBadgeHalo(navDasar.value, ringkasanHalo.badge.value), disiplinState.saya),
+              auth.role,
+              lonceng?.ringkasan.value?.akses_approval,
+            ),
             'notifikasi',
             unread.value,
           ),
@@ -269,6 +288,8 @@ watch(
     if (lonceng !== null && !auth.mustChangePassword && halamanTerkait(path, '/notifikasi')) void lonceng.muatUlang()
     // Muat ulang lembut ringkasan helpdesk (tanpa efek bila gerbang tertutup).
     if (halamanTerkait(path, '/halo-simpeg')) ringkasanHalo.muatUlang()
+    // MAKE-505: badge Tugas Saya Disiplin (hanya akun ber-menu Disiplin).
+    segarkanDisiplin(true)
     // Kerangka kini bertahan antarhalaman: yang dulu tertutup sendiri karena kerangka dipasang ulang ditutup di sini.
     mobileOpen.value = false
     panelLonceng.value = false

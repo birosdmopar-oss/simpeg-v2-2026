@@ -22,7 +22,9 @@ export default defineRiwayatJenis({
   fields: [
     R('id_tingkat_hukdis', 'Tingkat Hukuman Disiplin', 'tingkat-hukdis', { required: true }),
     R('id_jenis_hukdis', 'Jenis Hukuman Disiplin', 'jenis-hukdis', { required: true, dependsOn: 'id_tingkat_hukdis' }),
-    R('id_pangkat', 'Golongan', 'pangkat', { required: true }),
+    // CR-267 (K-26): golongan tidak wajib untuk PPPK (`Hukdis::rules()` menegakkan wajibnya bagi PNS/CPNS, galat 422 tampil di
+    // isian). Form tidak memuat jenis pegawai, jadi wajibnya dinyatakan lewat petunjuk (preseden Golongan PPPK di jabatan.ts).
+    R('id_pangkat', 'Golongan', 'pangkat', { hint: 'Wajib untuk PNS/CPNS; tidak wajib untuk PPPK.' }),
     D('tmtsk', 'TMT SK', { required: true }),
     T('no_sk', 'Nomor SK', { required: true, max: 100 }),
     D('tgl_sk', 'Tanggal SK', { required: true }),
