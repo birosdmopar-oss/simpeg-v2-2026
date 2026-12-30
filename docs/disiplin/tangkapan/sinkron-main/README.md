@@ -33,3 +33,6 @@ pesan kosong tidak tampil di kelima layar ini).
 Pixel diff (ambang 40) menandai hampir seluruh area karena pergeseran horizontal akibat lebar menu samping; pemeriksaan visual per
 pasangan memastikan isinya identik. Skrip, log request, dan berkas selisih: scratchpad sesi (`sinkron-shots/`), tidak disimpan di repo.
 Widget asisten virtual milik seluruh SIMPEG dan tidak diubah.
+
+**Keputusan Sahisnu (30-12-2026, K-62):** perbedaan tampilan di atas (kerangka `main`: CR-388, CR-373, menu Kepegawaian, widget
+Vanya) **DITERIMA**; isi Disiplin identik. Sesudahnya `fitur/disiplin-make-513` digabung fast-forward ke `fitur/disiplin` @`a72155eb`.

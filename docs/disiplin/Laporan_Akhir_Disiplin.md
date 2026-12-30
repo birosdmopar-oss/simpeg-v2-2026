@@ -199,7 +199,13 @@ Tangkapan berpasangan (aplikasi ↔ `p…` prototipe) per task: `docs/disiplin/t
   @`d329a3f0` (merge-base `16c4d557`; `main` maju 339 commit, `fitur/disiplin` 206 commit) = commit `b9888cca`, lalu perbaikan
   integrasi `f54125da` (CI run 52470670226 ✅; merge `b9888cca` run 52469503993: backend ✅, frontend ✘ pada 3 test penjaga CR-310/CR-366
   yang diperbaiki di `f54125da`). Test R8 `14fe903f` (CR-413) run 52471805987 ✅. Hasil QA ulang: `Hasil_QA_Lapis1_f54125da.md`.
-  Perubahan pada berkas bersama: bagian 10. Belum digabung ke `fitur/disiplin` ; penyelesaian konflik, FASE 8, dan `f54125da` disetujui Sahisnu 29-12-2026.
+  Perubahan pada berkas bersama: bagian 10. Penyelesaian konflik, FASE 8, dan `f54125da` disetujui Sahisnu 29-12-2026.
+- **Penggabungan ke `fitur/disiplin` (30-12-2026, K-62).** Perbedaan tampilan sesudah sinkron (kerangka `main`: CR-388, CR-373,
+  menu Kepegawaian, widget Vanya) **diterima** Sahisnu; isi Disiplin identik. Digabung: make-513 fast-forward @`a72155eb`, lalu make-518
+  merge @`0875af11` (tree non-dokumen identik dengan `a5e74224`, CI run 52531552634 ✅). `0875af11` = head untuk uji lokal Sahisnu.
+  MAKE-518 (panduan uji lokal + `DisiplinDemoSeeder`) disetujui beserta asumsi 1–4 (asumsi 4: lembar uji mengikuti perilaku
+  sebenarnya — tanggal berakhir riwayat hukdis dihitung otomatis untuk jenis bermasa di master). MAKE-519 menambah kasus demo
+  DEMO-DIS-15 (lewat tenggat) dan DEMO-DIS-16 (mendekati tenggat) untuk uji visual kartu KPI Tugas Saya; tidak menahan uji lokal.
   Tangkapan sebelum/sesudah sinkron (Tugas Saya, Detail Kasus, Keputusan Saya, Dashboard PIC, Kasus Berdampak Keuangan):
   `docs/disiplin/tangkapan/sinkron-main/` — isi Disiplin sama; perbedaan hanya dari kerangka `main` (menu samping CR-388, ruang
   ikon Vanya CR-373, item menu Kepegawaian).
